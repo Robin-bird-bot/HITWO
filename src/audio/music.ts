@@ -23,7 +23,16 @@ const M = BALANCE.audio.music;
 export interface Piece {
   bpm: number;
   beatsPerBar: number;
+  /** The bars in its loop. */
   bars: number;
+  /** Where the first beat falls (s); bar lines count from it (36-phase-12b.md, section 9). */
+  firstBeat?: number;
+  /**
+   * An intro: it plays once from the start, then loops from `loopStart` to
+   * `loopEnd` (s). Without them it loops from 0 to `bars` bars.
+   */
+  loopStart?: number;
+  loopEnd?: number;
   /** Version name → file (a base name: `.ogg` or `.mp3` is added, like the sounds). */
   versions: Readonly<Record<string, string>>;
 }
@@ -47,7 +56,22 @@ export function parseMusicManifest(raw: unknown): MusicManifest {
       Object.entries(p.versions).filter((e): e is [string, string] => typeof e[1] === 'string'),
     );
     if (!Object.keys(versions).length) continue;
-    pieces[id] = { bpm: p.bpm, beatsPerBar: p.beatsPerBar, bars: p.bars, versions };
+    const at = (v: unknown) => (typeof v === 'number' && v >= 0 ? v : undefined);
+    const firstBeat = at(p.firstBeat);
+    const loopStart = at(p.loopStart);
+    const loopEnd = at(p.loopEnd);
+    const loop =
+      loopStart !== undefined && loopEnd !== undefined && loopEnd > loopStart
+        ? { loopStart, loopEnd }
+        : {};
+    pieces[id] = {
+      bpm: p.bpm,
+      beatsPerBar: p.beatsPerBar,
+      bars: p.bars,
+      ...(firstBeat !== undefined ? { firstBeat } : {}),
+      ...loop,
+      versions,
+    };
   }
   return { pieces };
 }
@@ -56,12 +80,35 @@ export function parseMusicManifest(raw: unknown): MusicManifest {
 export const barSeconds = (p: Piece): number => (p.beatsPerBar * 60) / p.bpm;
 export const loopSeconds = (p: Piece): number => p.bars * barSeconds(p);
 
-/** The first bar line at or after `now`, for a piece that started at `startedAt` (s). */
+/** Where the loop starts and ends in the file (s): after the intro, or the whole piece. */
+export function loopRange(p: Piece): { start: number; end: number } {
+  if (p.loopStart !== undefined && p.loopEnd !== undefined) {
+    return { start: p.loopStart, end: p.loopEnd };
+  }
+  return { start: 0, end: loopSeconds(p) };
+}
+
+/**
+ * The first bar line at or after `now`, for a piece that started at
+ * `startedAt` (s). In the intro, bar lines count from `firstBeat`; in the
+ * loop, from `loopStart` (the loop's join is a bar line).
+ */
 export function nextBarLine(p: Piece, startedAt: number, now: number): number {
   if (now <= startedAt) return startedAt;
   const bar = barSeconds(p);
-  const bars = Math.ceil((now - startedAt) / bar - 1e-9);
-  return startedAt + bars * bar;
+  const { start, end } = loopRange(p);
+  const first = p.firstBeat ?? 0;
+  // The loop's bar lines: from its start when it has an intro, else from the first beat.
+  const origin = p.loopStart ?? first;
+  const up = (from: number, t: number) => from + Math.ceil((t - from) / bar - 1e-9) * bar;
+  const elapsed = now - startedAt;
+  if (elapsed < start) {
+    return startedAt + (elapsed <= first ? first : Math.min(start, up(first, elapsed)));
+  }
+  if (elapsed < end) return startedAt + Math.min(end, up(origin, elapsed));
+  // Looping: where in the file it is now, to the loop's next bar line.
+  const pos = start + ((elapsed - end) % (end - start));
+  return now + (up(origin, pos) - pos);
 }
 
 export type MusicPlace =
@@ -144,8 +191,13 @@ export function piecesFor(scene: MusicScene): string[] {
       return [];
     case 'trail':
       return scene.biome ? [BIOME_PIECE[scene.biome]] : [];
+    // The wacky places play Wyatt's Andante until they have a song of their own (section 12).
     case 'packing':
-      return ['packing'];
+      return ['packing', 'andante'];
+    case 'select':
+    case 'station':
+    case 'briefing':
+      return [scene.place, 'andante'];
     case 'minigame':
       return scene.game ? minigamePieces(scene.game, scene.boss) : [];
     case 'nightEvent':

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { known } from '../../audio/testManifest';
 import { LOADING_TIPS } from '../../content/loadingTips';
-import { preloadPlan } from './preload';
+import { BALANCE } from '../../config/balance';
+import { loadingView, preloadPlan } from './preload';
 import { FLOOR, hopHeight, startRunner, stepRunner, type RunnerState } from './runner';
 
 const ON_DISK = new Set(
@@ -56,5 +57,24 @@ describe('the loading screens (35-ui-overhaul.md, section 9)', () => {
     expect(jumps).toBeGreaterThanOrEqual(swaps * 4);
     expect([...dirs].sort()).toEqual([-1, 1]);
     expect(FLOOR).toBeLessThan(1000);
+  });
+
+  it('waits for the painted trail before READY, and the bar is full only then (36, section 2)', () => {
+    const n = BALANCE.ui.overhaul.loading.segments;
+    expect(loadingView({ progress: 1, loaded: true, painted: false }, n)).toEqual({
+      ready: false,
+      filled: n - 1,
+    });
+    expect(loadingView({ progress: 0.5, loaded: false, painted: true }, n)).toEqual({
+      ready: false,
+      filled: Math.floor(n / 2),
+    });
+    expect(loadingView({ progress: 1, loaded: true, painted: true }, n)).toEqual({
+      ready: true,
+      filled: n,
+    });
+    // READY stays a while for the tip, and nothing else plays meanwhile.
+    expect(BALANCE.ui.overhaul.loading.readyMs).toBeGreaterThan(0);
+    expect(BALANCE.ui.overhaul.loading.ambience).toBe(0);
   });
 });

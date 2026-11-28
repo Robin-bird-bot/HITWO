@@ -4,6 +4,7 @@ import { MINIGAMES } from '../minigames/catalog';
 import {
   barSeconds,
   chooseMusic,
+  loopRange,
   dbToGain,
   hurryRate,
   loopSeconds,
@@ -38,6 +39,22 @@ const FAKE: MusicManifest = parseMusicManifest({
     },
     broken: { bpm: 0, beatsPerBar: 4, bars: 8, versions: { day: 'x' } },
     empty: { bpm: 100, beatsPerBar: 4, bars: 8, versions: {} },
+  },
+});
+
+/** A piece with an intro: 120 bpm (2 s a bar), first beat at 0.5 s, the loop from 8.5 s for 8 bars. */
+const INTRO = parseMusicManifest({
+  pieces: {
+    song: {
+      bpm: 120,
+      beatsPerBar: 4,
+      bars: 8,
+      firstBeat: 0.5,
+      loopStart: 8.5,
+      loopEnd: 24.5,
+      versions: { day: 'song-day', night: 'song-night' },
+    },
+    andante: { bpm: 78.989, beatsPerBar: 4, bars: 26, versions: { main: 'andante' } },
   },
 });
 
@@ -175,5 +192,65 @@ describe('the music player (32-audio-system.md, section 5)', () => {
         { layer: 2, scene: { place: 'minigame', game: 'dodge' }, at: 2 },
       ]),
     ).toEqual({ place: 'minigame', game: 'dodge' });
+  });
+
+  it('plays an intro once, then loops between the loop points (36-phase-12b.md, section 9)', () => {
+    const song = INTRO.pieces.song!;
+    expect(song).toMatchObject({ firstBeat: 0.5, loopStart: 8.5, loopEnd: 24.5 });
+    expect(loopRange(song)).toEqual({ start: 8.5, end: 24.5 });
+    // Without loop points: the whole piece, bars long.
+    expect(loopRange(FAKE.pieces.meadow!)).toEqual({ start: 0, end: 16 });
+    // Loop points the wrong way round are left out.
+    const bad = parseMusicManifest({
+      pieces: {
+        x: { bpm: 100, beatsPerBar: 4, bars: 4, loopStart: 9, loopEnd: 3, versions: { a: 'x' } },
+      },
+    });
+    expect(bad.pieces.x).not.toHaveProperty('loopStart');
+    // The game's Meadow and Andante have theirs.
+    const real = parseMusicManifest(
+      Object.values(
+        import.meta.glob('../../public/assets/audio/music/manifest.json', {
+          eager: true,
+          import: 'default',
+        }),
+      )[0],
+    );
+    for (const id of ['meadow', 'andante']) {
+      const p = real.pieces[id]!;
+      expect(p.loopEnd! - p.loopStart!).toBeCloseTo(loopSeconds(p), 1);
+    }
+  });
+
+  it('counts bar lines from the first beat in the intro, and from the loop’s start after', () => {
+    const song = INTRO.pieces.song!;
+    // Started at 0: in the intro, bars fall at 0.5, 2.5, 4.5…
+    expect(nextBarLine(song, 0, 0.2)).toBe(0.5);
+    expect(nextBarLine(song, 0, 3)).toBe(4.5);
+    expect(nextBarLine(song, 0, 8.4)).toBe(8.5);
+    // In the first pass of the loop.
+    expect(nextBarLine(song, 0, 10)).toBe(10.5);
+    // Looping: 25 s in is 0.5 s into the second pass (the file at 9 s), so 1.5 s to go.
+    expect(nextBarLine(song, 0, 25)).toBeCloseTo(26.5, 6);
+  });
+
+  it('keeps every version of an intro piece starting together', () => {
+    const plan = planMusic(null, { piece: 'song', version: 'night' }, INTRO, 3);
+    expect(plan).toMatchObject({ kind: 'start', at: 3, volumes: { day: 0, night: 1 } });
+  });
+
+  it('plays the Andante in the four wacky places until they have their own (section 12)', () => {
+    for (const scene of [
+      { place: 'select' },
+      { place: 'packing', look: 'trailmate' },
+      { place: 'packing', look: 'cabinet' },
+      { place: 'station' },
+      { place: 'briefing' },
+    ] as const) {
+      expect(chooseMusic(scene, INTRO)).toEqual({ piece: 'andante', version: 'main' });
+    }
+    // A place's own song wins; with no Andante in the manifest, they're quiet.
+    expect(chooseMusic({ place: 'packing', look: 'cabinet' }, FAKE)?.piece).toBe('packing');
+    expect(chooseMusic({ place: 'select' }, FAKE)).toBeNull();
   });
 });

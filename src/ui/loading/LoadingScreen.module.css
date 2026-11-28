@@ -221,3 +221,21 @@
     transition: none;
   }
 }
+
+/* Loaded: READY, gently blinking while the tip is read. */
+.label[data-ready] {
+  letter-spacing: 0.4em;
+  animation: readyBlink 1.1s steps(2, jump-none) infinite;
+}
+
+@keyframes readyBlink {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .label[data-ready] {
+    animation: none;
+  }
+}

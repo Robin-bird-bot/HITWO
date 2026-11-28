@@ -38,7 +38,6 @@ import { Stage } from './ui/stage/Stage';
 import { describeSave } from './ui/title/describeSave';
 import { TitleScreen } from './ui/title/TitleScreen';
 import { MinigameTesting } from './ui/minigames/MinigameTesting';
-import { LoadingScreen } from './ui/loading/LoadingScreen';
 import { Spotlight } from './ui/transition/Spotlight';
 import { spotlight } from './ui/transition/transition';
 
@@ -68,9 +67,7 @@ export function App() {
 function Screens() {
   const hash = useHash();
   const game = useGame();
-  const [screen, setScreen] = useState<
-    'title' | 'select' | 'pack' | 'loading' | 'game' | 'minigames'
-  >('title');
+  const [screen, setScreen] = useState<'title' | 'select' | 'pack' | 'game' | 'minigames'>('title');
   /**
    * The party a new hike will start with, waiting for "replace my saved
    * hike?": packing first (hiker select), or straight in (the test hikers).
@@ -87,16 +84,11 @@ function Screens() {
   );
   const skipPacking = useSkipPacking();
   const packingLook = usePackingLook();
-  // The title's evening forest; the game screen sets its own; loading plays
-  // where the party is going (at half, 35-ui-overhaul.md, section 9).
+  /** Just in from the title or packing: the hike opens on its loading screen. */
+  const [entering, setEntering] = useState(false);
+  // The title's evening forest; the game screen sets its own.
   useAmbience(
-    screen === 'title'
-      ? { place: 'title' }
-      : screen === 'loading' && game
-        ? { place: 'trail', biome: game.section.biome, night: game.phase === 'night' }
-        : screen === 'game' && game
-          ? null
-          : { place: 'none' },
+    screen === 'title' ? { place: 'title' } : screen === 'game' && game ? null : { place: 'none' },
   );
 
   // The screen's music (32-audio-system.md, section 5); the hike and minigames set their own.
@@ -107,9 +99,7 @@ function Screens() {
         ? { place: 'select' }
         : screen === 'pack'
           ? { place: 'packing', look: packingLook }
-          : screen === 'loading'
-            ? { place: 'loading' }
-            : null,
+          : null,
   );
 
   if (hash.startsWith('#debug-map')) return <DebugMap hash={hash} />;
@@ -129,11 +119,12 @@ function Screens() {
     gameStore.newGame(createGame({ seed, hikers, ...(packed ? { packed } : {}) }));
     sfx('hike.start');
     setPending(null);
-    // Packing → loading → the map.
+    // Packing → the hike's loading screen → the map.
     go(() => {
       setPacking(null);
       setSelection(null);
-      setScreen('loading');
+      setEntering(true);
+      setScreen('game');
     });
   };
   /** Hiker select's Start: the party packs for the hike (Testing → Skip packing: at random). */
@@ -167,7 +158,13 @@ function Screens() {
   if (screen === 'game' && game) {
     return (
       <>
-        <GameScreen key={game.seed} state={game} onQuit={toTitle} onNewHike={newHike} />
+        <GameScreen
+          key={game.seed}
+          state={game}
+          onQuit={toTitle}
+          onNewHike={newHike}
+          entering={entering}
+        />
         {debugEnabled() && (
           <DebugPanel
             state={game}
@@ -248,15 +245,6 @@ function Screens() {
     );
   }
 
-  // Loading the biome before the map (Continue, or a new hike after packing).
-  if (screen === 'loading' && game) {
-    return (
-      <Stage>
-        <LoadingScreen biome={game.section.biome} onDone={() => go(() => setScreen('game'))} />
-      </Stage>
-    );
-  }
-
   const problem = gameStore.loadProblem;
   return (
     <Stage>
@@ -264,8 +252,12 @@ function Screens() {
         saved={game ? `${describeSave(game)} · ${partyWords(game)}` : null}
         notice={!game && problem ? NOTICES[problem] : null}
         onContinue={() => {
-          // A finished hike opens straight onto its end; one still going loads first.
-          if (game) go(() => setScreen(isHikeOver(game) ? 'game' : 'loading'));
+          // The hike opens on its loading screen (a finished one, straight onto its end).
+          if (!game) return;
+          go(() => {
+            setEntering(!isHikeOver(game));
+            setScreen('game');
+          });
         }}
         onNewHike={newHike}
         onMinigames={() => go(() => setScreen('minigames'))}

@@ -4847,11 +4847,10 @@ export const BALANCE = {
      * Ambience (section 4). The bed crossfades over `bedFadeSec` at dusk and
      * dawn (`placeFadeSec` when the place changes: title, trail, station);
      * layers fade over `layerFadeSec`. One-shots come every so many seconds
-     * ([min, max]), panned ±pan, at a random level. Minigames duck it to
-     * `minigameDuck`, loading screens to `loadingDuck`. TODO(wyatt): [6 s],
+     * ([min, max]), panned ±pan, at a random level. TODO(wyatt): [6 s],
      * [3 s], Meadow [6–14 s], Rainforest [5–12 s], Alpine [12–25 s], night
      * [10–25 s], the far wolf about every [4 min], thunder [40–120 s], pan
-     * [0.8], level [0.4–1.0], [30%] and [50%]; the place fade is a first guess.
+     * [0.8], level [0.4–1.0]; the place fade is a first guess.
      */
     ambience: {
       bedFadeSec: 6,
@@ -4874,7 +4873,6 @@ export const BALANCE = {
        */
       minigameDuck: 0,
       minigameFadeSec: 0.4,
-      loadingDuck: 0.5,
     },
     /** Settings → Sound: how quickly (s) a new level or the mute takes effect. */
     levelRampSeconds: 0.05,
@@ -4971,11 +4969,15 @@ export const BALANCE = {
        * Loading screens (section 9): shown at least `minMs`; a tip every
        * `tipMs`; a bar of `segments`; the Node wheel's photos `photoMs` each;
        * the Runner's sprites at `pixel`× and its speed in stage px a second.
-       * TODO(wyatt): [1.5 s], [3.4 s], [24], [2.4 s], [5×]; the speed and
-       * the jump are the prototype's.
+       * Once loaded (and the trail painted), it stays `readyMs` more with
+       * READY so the tip can be read (a click or key skips it). Nothing else
+       * plays meanwhile: the ambience waits (`ambience` 0) (36-phase-12b.md,
+       * section 2). TODO(wyatt): [1.5 s], [3.4 s], [24], [2.4 s], [5×],
+       * [2.5 s]; the speed and the jump are the prototype's.
        */
       loading: {
         minMs: 1500,
+        readyMs: 2500,
         tipMs: 3400,
         segments: 24,
         photoMs: 2400,
@@ -4983,7 +4985,7 @@ export const BALANCE = {
         runSpeed: 300,
         jumpMs: 600,
         jumpPx: 150,
-        ambience: 0.5,
+        ambience: 0,
       },
       /**
        * The spotlight (section 10): closes to `minR` px around the click in

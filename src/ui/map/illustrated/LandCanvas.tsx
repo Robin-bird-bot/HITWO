@@ -52,6 +52,8 @@ interface LandCanvasProps {
   debug?: LandDebug;
   /** The mask changed: how much paint shows at a world point, 0–1. */
   onMask?(paintAt: (x: number, y: number) => number): void;
+  /** A new land's first frame is on screen (the loading screen waits for it). */
+  onDrawn?(): void;
 }
 
 const GROW_MS = MAP_STYLE.reveal.growSeconds * 1000;
@@ -66,10 +68,11 @@ export function LandCanvas({
   reduceMotion,
   debug,
   onMask,
+  onDrawn,
 }: LandCanvasProps) {
   const glCanvas = useRef<HTMLCanvasElement>(null);
   const flatCanvas = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ grade, debug, onMask, reduceMotion });
+  const live = useRef({ grade, debug, onMask, onDrawn, reduceMotion });
   const engine = useRef<{
     gl: LandGl | null;
     mask: MaskGrid;
@@ -81,7 +84,7 @@ export function LandCanvas({
   } | null>(null);
 
   useEffect(() => {
-    live.current = { grade, debug, onMask, reduceMotion };
+    live.current = { grade, debug, onMask, onDrawn, reduceMotion };
   });
 
   const spotFor = (id: string): RevealSpot | undefined => {
@@ -174,6 +177,7 @@ export function LandCanvas({
     gl?.uploadMask(mask.alpha, mask.w, { x0: 0, y0: 0, x1: mask.w - 1, y1: mask.h - 1 });
     engine.current = e;
     e.draw();
+    live.current.onDrawn?.();
     live.current.onMask?.((x, y) => paintAt(mask, x, y));
     return () => {
       cancelAnimationFrame(e.frame);

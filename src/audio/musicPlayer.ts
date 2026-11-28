@@ -14,7 +14,7 @@ import { audio } from './engine';
 import { pickFormat } from './manifest';
 import {
   chooseMusic,
-  loopSeconds,
+  loopRange,
   parseMusicManifest,
   planMusic,
   weatherEffects,
@@ -178,6 +178,12 @@ class MusicPlayer {
     const names = Object.keys(piece.versions);
     void Promise.all(names.map((n) => this.load(c, piece.versions[n] ?? ''))).then((buffers) => {
       if (turn !== this.turn) return;
+      // A missing file (the Andante on the live site) plays nothing, quietly.
+      if (!buffers.some((b) => b)) {
+        this.info();
+        return;
+      }
+      const range = loopRange(piece);
       const chain = this.ensureChain(c);
       // Loading may have taken a while: the bar line it waits for is still the plan's, or the next one.
       const at = Math.max(plan.at, c.currentTime + LEAD);
@@ -191,9 +197,10 @@ class MusicPlayer {
         if (!buffer || !name) return;
         const source = c.createBufferSource();
         source.buffer = buffer;
+        // The intro plays once; then it loops between the loop points.
         source.loop = true;
-        source.loopStart = 0;
-        source.loopEnd = Math.min(loopSeconds(piece), buffer.duration);
+        source.loopStart = Math.min(range.start, buffer.duration);
+        source.loopEnd = Math.min(range.end, buffer.duration);
         source.playbackRate.value = this.rate;
         chain.wobble.connect(source.detune);
         const gain = c.createGain();

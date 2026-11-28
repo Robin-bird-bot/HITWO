@@ -36,10 +36,13 @@ export function preloadPlan(biome: BiomeId): PreloadPlan {
   return { images: [...new Set(images)], sounds: [...new Set(sounds)] };
 }
 
+/** Loads and decodes an image (decoded, it draws at once). */
 function loadImage(src: string): Promise<void> {
   return new Promise((done) => {
     const img = new Image();
-    img.onload = () => done();
+    img.onload = () => {
+      img.decode().then(done, done);
+    };
     img.onerror = () => done();
     img.src = src;
   });
@@ -78,4 +81,20 @@ export async function preloadBiome(
       .catch(() => undefined),
   ]);
   onProgress(1);
+}
+
+/**
+ * What the loading screen shows (36-phase-12b.md, section 2): it's READY
+ * only once everything has loaded, the least time has passed and the trail
+ * is painted; until then the bar never shows full.
+ */
+export function loadingView(
+  s: { progress: number; loaded: boolean; painted: boolean },
+  segments: number,
+): { ready: boolean; filled: number } {
+  const ready = s.loaded && s.painted;
+  return {
+    ready,
+    filled: ready ? segments : Math.min(segments - 1, Math.floor(s.progress * segments)),
+  };
 }
