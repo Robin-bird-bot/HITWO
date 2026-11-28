@@ -199,7 +199,8 @@ describe('ambience (32-audio-system.md, section 4)', () => {
     expect(bedFor(trail({ biome: 'temperateRainforest' }))).toBe('amb.rainforest.day');
     expect(bedFor(trail({ biome: 'alpine', night: true }))).toBe('amb.alpine.night');
     expect(bedFor({ place: 'title' })).toBe('amb.title');
-    expect(bedFor({ place: 'station', biome: 'meadow' })).toBe('amb.station');
+    // The station has no bed: its radio plays instead (36-phase-12b.md, section 6).
+    expect(bedFor({ place: 'station', biome: 'meadow' })).toBeNull();
     expect(bedFor({ place: 'none' })).toBeNull();
   });
 

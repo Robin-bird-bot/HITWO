@@ -22,6 +22,18 @@
 }
 
 :root {
+  /*
+   * The stacking scale (36-phase-12b.md, section 1): every layer on the stage,
+   * bottom to top. Mirrored in src/ui/stage/layers.ts. Inside a component, a
+   * small z-index only orders its own parts.
+   */
+  --layer-map: 0;
+  --layer-map-ui: 30;
+  --layer-windows: 100;
+  --layer-overlays: 200;
+  --layer-transitions: 300;
+  --layer-toasts: 400;
+
   /* Fonts */
   --font-pixel: 'EditUndo', monospace; /* headings, labels, numbers */
   --font-lcd: 'Pixelify Sans', monospace; /* the TrailMate item cards' text (31) */

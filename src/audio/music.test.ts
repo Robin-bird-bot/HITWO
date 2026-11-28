@@ -42,7 +42,7 @@ const FAKE: MusicManifest = parseMusicManifest({
 });
 
 describe('the music player (32-audio-system.md, section 5)', () => {
-  it('reads the manifest, leaving out incomplete pieces; the game’s is empty for now', () => {
+  it('reads the manifest, leaving out incomplete pieces; the game’s has the Meadow and the Andante', () => {
     expect(Object.keys(FAKE.pieces).sort()).toEqual([
       'meadow',
       'packing',
@@ -56,7 +56,7 @@ describe('the music player (32-audio-system.md, section 5)', () => {
         import: 'default',
       }),
     )[0];
-    expect(parseMusicManifest(real)).toEqual({ pieces: {} });
+    expect(Object.keys(parseMusicManifest(real).pieces).sort()).toEqual(['andante', 'meadow']);
     expect(chooseMusic({ place: 'title' }, parseMusicManifest(real))).toBeNull();
   });
 

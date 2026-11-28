@@ -171,11 +171,12 @@ export function MinigameFlow({
     start();
   };
 
-  // Minigames duck the ambience while they play (32-audio-system.md, section 4).
+  // No ambience while a minigame plays (36-phase-12b.md, section 8).
   useEffect(() => {
     if (stage !== 'playing') return;
-    audio.duck('ambience', 'minigame', BALANCE.audio.ambience.minigameDuck, 0.5);
-    return () => audio.duck('ambience', 'minigame', 1, 1);
+    const { minigameDuck, minigameFadeSec } = BALANCE.audio.ambience;
+    audio.duck('ambience', 'minigame', minigameDuck, minigameFadeSec);
+    return () => audio.duck('ambience', 'minigame', 1, minigameFadeSec);
   }, [stage]);
 
   const turned = stage === 'turning' || stage === 'playing';

@@ -3,7 +3,7 @@
 .screen {
   position: absolute;
   inset: 0;
-  z-index: 45;
+  z-index: var(--layer-overlays);
   color: #f1eadb;
   font-family: var(--font-body);
   outline: none;

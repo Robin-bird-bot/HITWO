@@ -455,21 +455,7 @@
 }
 
 .count {
-  position: absolute;
-  right: -6px;
-  bottom: -6px;
-  min-width: 22px;
-  height: 20px;
-  box-sizing: border-box;
-  padding: 0 5px;
-  border-radius: 10px;
-  background: #f1eadb;
-  color: #1d2220;
-  font-family: var(--font-pixel);
-  font-size: 11px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  composes: tag from '../items/CountTag.module.css';
 }
 
 .smallPrice {
@@ -671,14 +657,15 @@
   object-fit: contain;
 }
 
+/* The packs' small resources: a smaller tag, still readable. */
 .packRes .count {
-  right: -4px;
-  bottom: -4px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 3px;
-  border-radius: 8px;
-  font-size: 9px;
+  right: -5px;
+  bottom: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 1px 3px 0;
+  border-radius: 4px;
+  font-size: 11px;
 }
 
 /* Hovering a pack card: bigger, with what it sells for here. */

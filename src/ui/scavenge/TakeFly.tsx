@@ -2,14 +2,18 @@
  * After a scavenge (Nov 14 update, in place of the result window): the kept
  * card slides from where it lay into the hiker's pack (the turn panel's pack
  * when they're selected, their party portrait otherwise), then a small label
- * ("+1 Fur", "Trail Mix", "Empty") floats up there and fades. Under reduced
- * motion the label just appears for a moment. Drawn in screen pixels, over
- * everything; it never takes a click.
+ * ("+1 Fur", "Trail Mix", "Empty") floats up there and fades. An item find
+ * first turns into its TrailMate card where it lay, for a moment, so the item
+ * is the surprise (36-phase-12b.md, section 8). Under reduced motion the label
+ * just appears for a moment. Drawn in screen pixels, over everything; it
+ * never takes a click.
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { HikerId, ScavengeCard } from '../../engine';
+import { BALANCE } from '../../config/balance';
+import type { HikerId, ItemId, ScavengeCard } from '../../engine';
 import { useReducedMotion } from '../app/useReducedMotion';
+import { ItemCard } from '../items/ItemCard';
 import { ScavCard } from './ScavCard';
 import styles from './TakeFly.module.css';
 
@@ -23,6 +27,8 @@ export interface Fly {
   from: { x: number; y: number; width: number; height: number } | null;
   /** Which part of the pack: resources and caps, or the bag. */
   into: 'resources' | 'bag';
+  /** An item find: the item, shown as its card before it flies. */
+  itemId?: ItemId;
 }
 
 const SLIDE_MS = 600;
@@ -42,14 +48,14 @@ export function TakeFly({ fly, onDone }: { fly: Fly; onDone(): void }) {
   const labelRef = useRef<HTMLDivElement>(null);
   // Measured once the screen has updated (the next hiker may be selected by now).
   const [target, setTarget] = useState<DOMRect | null | undefined>(undefined);
-  const [phase, setPhase] = useState<'wait' | 'slide' | 'label'>('wait');
+  const [phase, setPhase] = useState<'wait' | 'reveal' | 'slide' | 'label'>('wait');
   const start = useRef({ fly, reduced });
   useEffect(() => {
     const id = requestAnimationFrame(() => {
       const { fly: f, reduced: r } = start.current;
       const t = packOf(f);
       setTarget(t);
-      setPhase(r || !f.from || !t ? 'label' : 'slide');
+      setPhase(r || !f.from || !t ? 'label' : f.itemId ? 'reveal' : 'slide');
     });
     return () => cancelAnimationFrame(id);
   }, []);
@@ -57,6 +63,24 @@ export function TakeFly({ fly, onDone }: { fly: Fly; onDone(): void }) {
   useEffect(() => {
     done.current = onDone;
   });
+
+  // An item's card flips up where it lay, then goes.
+  useEffect(() => {
+    if (phase !== 'reveal') return;
+    const flip = cardRef.current?.animate(
+      [
+        { transform: 'rotateY(90deg) scale(0.9)' },
+        { transform: 'rotateY(0) scale(1.06)', offset: 0.6 },
+        { transform: 'rotateY(0) scale(1)' },
+      ],
+      { duration: 420, easing: 'ease-out' },
+    );
+    const t = window.setTimeout(() => setPhase('slide'), BALANCE.ui.overhaul.itemRevealMs);
+    return () => {
+      flip?.cancel();
+      window.clearTimeout(t);
+    };
+  }, [phase]);
 
   // The card slides into the pack, shrinking as it goes.
   useEffect(() => {
@@ -98,19 +122,23 @@ export function TakeFly({ fly, onDone }: { fly: Fly; onDone(): void }) {
   const at = target ?? fly.from;
   return createPortal(
     <div className={styles.layer} aria-hidden="true">
-      {phase === 'slide' && fly.from && (
+      {(phase === 'slide' || phase === 'reveal') && fly.from && (
         <div
           ref={cardRef}
           className={styles.card}
           style={{ left: fly.from.x, top: fly.from.y, width: fly.from.width }}
         >
-          <ScavCard
-            card={{ ...fly.card, flipped: true }}
-            size={fly.from.width}
-            faceUp
-            reveal
-            caption="none"
-          />
+          {fly.itemId ? (
+            <ItemCard itemId={fly.itemId} width={fly.from.width} />
+          ) : (
+            <ScavCard
+              card={{ ...fly.card, flipped: true }}
+              size={fly.from.width}
+              faceUp
+              reveal
+              caption="none"
+            />
+          )}
         </div>
       )}
       {phase === 'label' && at && (

@@ -369,16 +369,8 @@
 }
 
 .chip b {
-  position: absolute;
   right: -7px;
   bottom: -7px;
-  min-width: 21px;
-  height: 21px;
-  border-radius: 11px;
-  background: var(--ink);
-  color: var(--paper);
-  font: 700 12px/21px var(--font-body);
-  text-align: center;
 }
 
 .chip[data-zero] {

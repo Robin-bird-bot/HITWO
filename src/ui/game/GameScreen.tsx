@@ -17,7 +17,7 @@ import { dbToGain } from '../../audio/music';
 import { NIGHT_GROUP } from '../../audio/gameSounds';
 import { MAP_STYLE, u } from '../../config/mapStyle';
 import { landRect } from '../map/illustrated/land/model';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { BALANCE } from '../../config/balance';
 import {
   actionLosses,
@@ -172,7 +172,8 @@ import {
 import { NightEventWindow, type NightEventShown } from '../night/NightEventWindow';
 import { NightCamp } from '../night/NightCamp';
 import { LoadingScreen } from '../loading/LoadingScreen';
-import { spotlight, stageToClient, type Point } from '../transition/transition';
+import { spotlight, spotlightView, stageToClient, type Point } from '../transition/transition';
+import { canOpenBigScreen, dueAfterStation, dueBeforeCheckIn, type ScreenView } from './bigScreens';
 import { STATION_THEME_BY_ID } from '../../content/stations';
 import { HikerPicker } from '../night/HikerPicker';
 import { SkillTrails } from '../trails/SkillTrails';
@@ -197,9 +198,6 @@ interface CampOpen {
   hikerId?: string;
   ending: boolean;
 }
-
-/** What fills the screen: the map, the ranger station, or the hike's end. */
-type ScreenView = 'map' | 'station' | 'over';
 
 /** How long scouting effects stay on the map. */
 const FX_MS = 5500;
@@ -789,6 +787,7 @@ export function GameScreen({
         label: tookLabel(event),
         from: at ? { x: at.x, y: at.y, width: at.width, height: at.height } : null,
         into: event.items?.length ? 'bag' : 'resources',
+        ...(event.items?.[0] ? { itemId: event.items[0] } : {}),
       },
     ]);
   };
@@ -1196,6 +1195,12 @@ export function GameScreen({
     !!state.station ||
     groupBusy;
   const wheelAt = selected ? worldToStage(camera, centerOf(selected.tileId)) : null;
+  // A window opening over the map closes the wheel (36-phase-12b.md, section 1).
+  const [coveredBefore, setCoveredBefore] = useState(windowOpen);
+  if (windowOpen !== coveredBefore) {
+    setCoveredBefore(windowOpen);
+    if (windowOpen) setWheelOpen(false);
+  }
   // The campfire glows on the tile with the most of the party.
   const campTile = camp ? busiestTile(hikers) : undefined;
   const campGlow = campTile ? worldToStage(camera, centerOf(campTile)) : null;
@@ -1209,6 +1214,32 @@ export function GameScreen({
   // The station as it was, so the spotlight can close on it after Rest & Go.
   const [stationState, setStationState] = useState<GameState | null>(state.station ? state : null);
   if (state.station && stationState !== state) setStationState(state);
+
+  // One gate for the big screens (36-phase-12b.md, section 13): never over the
+  // station, during a change of screen, or while loading.
+  const moving = useSyncExternalStore(spotlightView.subscribe, () => spotlightView.get().active);
+  const bigOk = canOpenBigScreen({ view, moving, loading: !!loadingBiome });
+  // Checking in: a level-up, a trait pick or points to spend play first, on the map.
+  const checkInKey = target === 'station' && view === 'map' ? `in-${state.sectionIndex}` : null;
+  const [checkInAsked, setCheckInAsked] = useState<string | null>(null);
+  if (checkInKey && checkInAsked !== checkInKey) {
+    setCheckInAsked(checkInKey);
+    const due = dueBeforeCheckIn(state);
+    if (due === 'recap') setCamp({ step: 'recap', ending: false });
+    else if (due === 'picker') setCamp({ step: 'picker', ending: false });
+  }
+  const holdCheckIn = !!checkInKey && (checkInAsked !== checkInKey || !!camp || !!state.traitPick);
+  // Leaving: one that came up inside waits for the map.
+  const [inStation, setInStation] = useState(view === 'station');
+  const [afterStation, setAfterStation] = useState(false);
+  if ((view === 'station') !== inStation) {
+    setInStation(view === 'station');
+    if (view !== 'station') setAfterStation(true);
+  }
+  if (afterStation && bigOk) {
+    setAfterStation(false);
+    if (dueAfterStation(state) === 'recap' && !camp) setCamp({ step: 'recap', ending: false });
+  }
   const partyPoint = useRef<() => Point | null>(() => null);
   useEffect(() => {
     partyPoint.current = () => {
@@ -1220,6 +1251,8 @@ export function GameScreen({
   useEffect(() => {
     const newSection = state.sectionIndex !== shownSection;
     if (changing.current || (target === view && !newSection)) return;
+    // A check-in waits for the level-up (or picks) it found to close.
+    if (target === 'station' && holdCheckIn) return;
     changing.current = true;
     const done = () => {
       changing.current = false;
@@ -1249,7 +1282,15 @@ export function GameScreen({
         ...(target === 'map' ? { to: () => partyPoint.current() } : {}),
       }).finally(done);
     }
-  }, [target, view, state.sectionIndex, shownSection, state.section.biome, state.station]);
+  }, [
+    target,
+    view,
+    state.sectionIndex,
+    shownSection,
+    state.section.biome,
+    state.station,
+    holdCheckIn,
+  ]);
   const stationShown = view === 'station' ? (state.station ? state : stationState) : null;
 
   // The music (32-audio-system.md, section 5): the biome's piece on the map (its
@@ -1606,6 +1647,7 @@ export function GameScreen({
                   />
                   <MenuButton onTitle={onQuit} {...(debugOn ? { testing } : {})} />
                   <PartyFrames
+                    covered={windowOpen}
                     top={66}
                     state={state}
                     selectedId={selected?.id ?? null}
@@ -1664,6 +1706,7 @@ export function GameScreen({
                   />
                   <MenuButton onTitle={onQuit} {...(debugOn ? { testing } : {})} />
                   <PartyFrames
+                    covered={windowOpen}
                     top={156}
                     state={state}
                     selectedId={selected?.id ?? null}
@@ -1892,7 +1935,8 @@ export function GameScreen({
                   onClose={() => setNightShown(null)}
                 />
               )}
-              {weatherShown && (
+              {/* The weather waits for a recap or level-up that's up first. */}
+              {weatherShown && !(camp && bigOk) && (
                 <WeatherScreen
                   weather={weatherShown.weather}
                   days={weatherShown.days}
@@ -1900,7 +1944,7 @@ export function GameScreen({
                 />
               )}
               {/* A level-up (or an Old Photo) waits for the night and the weather to be read. */}
-              {state.traitPick && !nightShown && !weatherShown && (
+              {state.traitPick && !nightShown && !weatherShown && bigOk && (
                 <LevelUpScreen
                   // A new pick (the next level-up, or the next hiker's) starts fresh.
                   key={`${state.traitPick.hikerId}-${state.traitPick.source}-${state.traitPick.level ?? state.traitPick.slot}`}
@@ -1908,8 +1952,8 @@ export function GameScreen({
                   onAction={dispatch}
                 />
               )}
-              {/* At a station it waits for the spotlight to open onto the station. */}
-              {trailsOpen && !nightShown && !weatherShown && view === target && (
+              {/* Never over the station (36-phase-12b.md, section 13). */}
+              {trailsOpen && !nightShown && !weatherShown && bigOk && (
                 <SkillTrails
                   state={state}
                   hikerId={trailsOpen.hikerId}
@@ -1919,7 +1963,7 @@ export function GameScreen({
                   onClose={() => setTrailsOpen(null)}
                 />
               )}
-              {camp?.step === 'recap' && (
+              {camp?.step === 'recap' && bigOk && (
                 <NightCamp
                   state={state}
                   glow={campGlow}
@@ -1928,14 +1972,14 @@ export function GameScreen({
                   onDone={endNight}
                 />
               )}
-              {camp?.step === 'picker' && (
+              {camp?.step === 'picker' && bigOk && (
                 <HikerPicker
                   state={state}
                   onPick={(id) => setCamp({ ...camp, step: 'trails', hikerId: id })}
                   onClose={closeCamp}
                 />
               )}
-              {camp?.step === 'trails' && camp.hikerId && (
+              {camp?.step === 'trails' && camp.hikerId && bigOk && (
                 <SkillTrails
                   state={state}
                   hikerId={camp.hikerId}

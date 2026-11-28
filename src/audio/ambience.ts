@@ -3,8 +3,8 @@
  *
  * - **The bed:** `amb.<biome>.<day|night>` loops all the time on the map,
  *   crossfading slowly when night falls and when morning comes. The title
- *   has its own (`amb.title`), and the Ranger Station replaces the bed with
- *   `amb.station`.
+ *   has its own (`amb.title`). The Ranger Station has none: its radio plays
+ *   instead (36-phase-12b.md, section 6).
  * - **Layers**, each fading in and out: the weather (rain, wind, snow, or
  *   heat by day only), the river (the selected hiker's tile has a River
  *   node), and the fire (at night on a campsite, and under the camp recap).
@@ -42,7 +42,6 @@ const BIOME_KEY: Record<BiomeId, 'meadow' | 'rainforest' | 'alpine'> = {
 /** The loop under everything, or none. */
 export function bedFor(scene: AmbienceScene): string | null {
   if (scene.place === 'title') return 'amb.title';
-  if (scene.place === 'station') return 'amb.station';
   if (scene.place !== 'trail' || !scene.biome) return null;
   return `amb.${BIOME_KEY[scene.biome]}.${scene.night ? 'night' : 'day'}`;
 }

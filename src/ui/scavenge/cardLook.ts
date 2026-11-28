@@ -6,7 +6,7 @@
 import { ITEMS, SCAVENGE_CARDS } from '../../content';
 import { RESOURCES } from '../../content/resources';
 import { ASSETS } from '../../config/assets';
-import type { ItemType } from '../../engine';
+import { cardGains, type ItemId, type ItemType } from '../../engine';
 import type { NodeType, Rarity, ResourceId, ScavengeCard } from '../../engine';
 import { NODE_NAME } from '../map/looks';
 
@@ -160,4 +160,21 @@ export function cardItemType(card: ScavengeCard): ItemType | null {
 
 export function itemName(id: string): string {
   return ITEMS[id]?.name ?? id;
+}
+
+/**
+ * The Take button's words. An item find says only what kind of item it is,
+ * like its card (TAKE CLOTHES, TAKE TOOL…), never the item's name: the item
+ * shows itself after the take (36-phase-12b.md, section 8).
+ */
+export function takeLabel(card: ScavengeCard, picks: ResourceId[], item: ItemId | null): string {
+  const gains = cardGains(card, picks, item ?? undefined);
+  if (card.empty) return 'TAKE EMPTY';
+  if (card.pick) return gains.resources.length ? `TAKE ${resourcesTitle(gains.resources)}` : 'TAKE';
+  if (card.caps) return `TAKE ${card.caps} CAP${card.caps === 1 ? '' : 'S'}`;
+  if (card.items) {
+    const type = cardItemType(card);
+    return type ? `TAKE ${type.toUpperCase()}` : 'TAKE ITEM';
+  }
+  return `TAKE ${cardTitle(card)}`;
 }

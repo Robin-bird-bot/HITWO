@@ -56,7 +56,7 @@ import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/paths';
 import { NODE_IMAGE, NODE_NAME } from '../map/looks';
 import { useDraggable } from '../windows/useDraggable';
-import { cardItemType, cardTitle, itemName, resourceName, resourcesTitle } from './cardLook';
+import { cardItemType, itemName, resourceName, takeLabel } from './cardLook';
 import { ItemCard as CardFace } from '../items/ItemCard';
 import { ScavCard, type ScavCardProps } from './ScavCard';
 import { usePreview, withPreview } from '../preview/preview';
@@ -506,18 +506,6 @@ const ROW_ROOM = 800;
 const cardFit = (count: number) => fitCardRow(count, CARD + 20, CARD_GAP, ROW_ROOM);
 function cardSize(count: number): number {
   return Math.floor(CARD * cardFit(count).scale);
-}
-
-function takeLabel(card: ScavengeCard, picks: ResourceId[], item: ItemId | null): string {
-  const gains = cardGains(card, picks, item ?? undefined);
-  if (card.empty) return 'TAKE EMPTY';
-  if (card.pick) return gains.resources.length ? `TAKE ${resourcesTitle(gains.resources)}` : 'TAKE';
-  if (card.caps) return `TAKE ${card.caps} CAP${card.caps === 1 ? '' : 'S'}`;
-  if (card.items) {
-    const id = gains.items[0];
-    return id ? `TAKE ${itemName(id).toUpperCase()}` : 'TAKE';
-  }
-  return `TAKE ${cardTitle(card)}`;
 }
 
 const TONE_ICON: Record<ScavengeBonus['tone'], IconName> = {

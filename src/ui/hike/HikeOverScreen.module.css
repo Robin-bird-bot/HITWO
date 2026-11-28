@@ -3,7 +3,7 @@
 .screen {
   position: absolute;
   inset: 0;
-  z-index: 50;
+  z-index: var(--layer-overlays);
   animation: fade 400ms ease-out;
 }
 

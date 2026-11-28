@@ -8,7 +8,7 @@
   --text-muted: var(--ink-2);
   --text-faint: var(--ink-3);
   position: absolute;
-  z-index: 15;
+  z-index: var(--layer-windows);
   box-sizing: border-box;
   padding: 12px;
   border: 2px solid var(--ink);

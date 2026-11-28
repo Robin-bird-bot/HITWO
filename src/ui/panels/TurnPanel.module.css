@@ -459,20 +459,9 @@ button.itemCard:focus-visible > * {
 }
 
 .badge {
-  position: absolute;
-  right: -4px;
-  bottom: -4px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: 9px;
-  background: var(--text);
-  color: var(--page);
-  font-family: var(--font-pixel);
-  font-size: 11px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  composes: tag from '../items/CountTag.module.css';
+  right: -5px;
+  bottom: -5px;
 }
 
 /* ── Footer ── */

@@ -11,13 +11,13 @@
   justify-content: center;
   background: rgba(10, 12, 11, 0.45);
   backdrop-filter: blur(6px);
-  z-index: 60;
+  z-index: calc(var(--layer-windows) + 5);
 }
 
 .full {
   position: absolute;
   inset: 0;
-  z-index: 60;
+  z-index: calc(var(--layer-overlays) + 4);
 }
 
 .window {

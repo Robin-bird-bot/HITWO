@@ -353,22 +353,8 @@
 }
 
 .res b {
-  position: absolute;
   right: -5px;
   bottom: -5px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 3px;
-  box-sizing: border-box;
-  border-radius: 8px;
-  background: #f1eadb;
-  color: #1d2220;
-  font-family: var(--font-pixel);
-  font-size: 9px;
-  font-weight: normal;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .res[data-used] {

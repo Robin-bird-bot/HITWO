@@ -3,7 +3,7 @@
 .screen {
   position: absolute;
   inset: 0;
-  z-index: 40;
+  z-index: calc(var(--layer-windows) + 10);
   outline: none;
   animation: fade 250ms ease-out;
 }
