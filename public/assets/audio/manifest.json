@@ -369,12 +369,49 @@
    "bus": "sfx",
    "status": "made"
   },
-  "trans.door": {
+  "trans.sign": {
    "files": [
-    "trans-door"
+    "trans-sign"
    ],
    "bus": "sfx",
    "status": "made"
+  },
+  "trans.wipe": {
+   "files": [
+    "trans-wipe"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "camp.nightRoll": {
+   "files": [
+    "camp-nightRoll"
+   ],
+   "bus": "ui",
+   "status": "made"
+  },
+  "xp.fill": {
+   "files": [
+    "xp-fill"
+   ],
+   "bus": "ui",
+   "status": "made",
+   "loop": true
+  },
+  "ui.allActed": {
+   "files": [
+    "ui-allActed"
+   ],
+   "bus": "ui",
+   "status": "made"
+  },
+  "ui.tmHum": {
+   "files": [
+    "ui-tmHum"
+   ],
+   "bus": "ui",
+   "status": "made",
+   "loop": true
   },
   "load.jump": {
    "files": [
@@ -1103,6 +1140,91 @@
     "station-enter"
    ],
    "bus": "sfx",
+   "status": "made"
+  },
+  "station.radio": {
+   "files": [
+    "station-radio"
+   ],
+   "bus": "ambience",
+   "status": "made",
+   "loop": true
+  },
+  "station.radioOn": {
+   "files": [
+    "station-radioOn"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "station.radioOff": {
+   "files": [
+    "station-radioOff"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "station.jukeboxOn": {
+   "files": [
+    "station-jukeboxOn"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "station.jukeboxOff": {
+   "files": [
+    "station-jukeboxOff"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "talk.finn": {
+   "files": [
+    "talk-finn"
+   ],
+   "bus": "ui",
+   "status": "made"
+  },
+  "talk.ellie": {
+   "files": [
+    "talk-ellie"
+   ],
+   "bus": "ui",
+   "status": "made"
+  },
+  "talk.wink": {
+   "files": [
+    "talk-wink"
+   ],
+   "bus": "ui",
+   "status": "made"
+  },
+  "talk.business": {
+   "files": [
+    "talk-business"
+   ],
+   "bus": "ui",
+   "status": "made"
+  },
+  "talk.rocco": {
+   "files": [
+    "talk-rocco"
+   ],
+   "bus": "ui",
+   "status": "made"
+  },
+  "talk.sckhunk": {
+   "files": [
+    "talk-sckhunk"
+   ],
+   "bus": "ui",
+   "status": "made"
+  },
+  "talk.bear": {
+   "files": [
+    "talk-bear"
+   ],
+   "bus": "ui",
    "status": "made"
   },
   "station.leave": {
@@ -1929,6 +2051,94 @@
    "bus": "minigame",
    "status": "placeholder"
   },
+  "dodge.warn": {
+   "files": [
+    "dodge-warn"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "dodge.whoosh": {
+   "files": [
+    "dodge-whoosh-1",
+    "dodge-whoosh-2",
+    "dodge-whoosh-3"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "dodge.throw": {
+   "files": [
+    "dodge-throw-1",
+    "dodge-throw-2"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "dodge.splat": {
+   "files": [
+    "dodge-splat-1",
+    "dodge-splat-2"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "dodge.flame": {
+   "files": [
+    "dodge-flame"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "dodge.boom": {
+   "files": [
+    "dodge-boom"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "dodge.ice": {
+   "files": [
+    "dodge-ice"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "dodge.spooky": {
+   "files": [
+    "dodge-spooky"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "dodge.gust": {
+   "files": [
+    "dodge-gust"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "dodge.crumbs": {
+   "files": [
+    "dodge-crumbs"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "dodge.herd": {
+   "files": [
+    "dodge-herd"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "dodge.roundClear": {
+   "files": [
+    "dodge-roundClear"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
   "squirrel.scurry": {
    "files": [
     "squirrel-scurry"
@@ -2176,27 +2386,7 @@
    "bus": "sfx",
    "status": "need"
   },
-  "voice.man.oof": {
-   "files": [],
-   "bus": "sfx",
-   "status": "need"
-  },
-  "voice.man.yawn": {
-   "files": [],
-   "bus": "sfx",
-   "status": "need"
-  },
   "voice.woman.cheer": {
-   "files": [],
-   "bus": "sfx",
-   "status": "need"
-  },
-  "voice.woman.oof": {
-   "files": [],
-   "bus": "sfx",
-   "status": "need"
-  },
-  "voice.woman.yawn": {
    "files": [],
    "bus": "sfx",
    "status": "need"
@@ -2230,6 +2420,40 @@
    "files": [],
    "bus": "sfx",
    "status": "need"
+  },
+  "voice.man.oof": {
+   "files": [
+    "voice-man-oof-1",
+    "voice-man-oof-2",
+    "voice-man-oof-3",
+    "voice-man-oof-4"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "voice.woman.oof": {
+   "files": [
+    "voice-woman-oof-1",
+    "voice-woman-oof-2",
+    "voice-woman-oof-3",
+    "voice-woman-oof-4"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "voice.man.yawn": {
+   "files": [
+    "voice-man-yawn"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "voice.woman.yawn": {
+   "files": [
+    "voice-woman-yawn"
+   ],
+   "bus": "sfx",
+   "status": "made"
   },
   "voice.plush.cheer": {
    "files": [
@@ -2346,14 +2570,6 @@
    ],
    "bus": "ambience",
    "status": "made",
-   "loop": true
-  },
-  "amb.station": {
-   "files": [
-    "amb-station"
-   ],
-   "bus": "ambience",
-   "status": "placeholder",
    "loop": true
   },
   "amb.title": {

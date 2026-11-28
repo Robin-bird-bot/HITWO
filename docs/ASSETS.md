@@ -151,7 +151,9 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 ## Phase 12: sound and the UI overhaul
 
 - **Sounds** (`public/assets/audio/`): `manifest.json` lists every sound id (342) with its files, bus and status; `sfx/` has each file as `.ogg` and `.mp3` (410 files). They were made in code by `tools/audio/` (Python), some cut from Pixabay recordings (credits in `tools/audio/rec/CREDITS.md`; the recordings themselves aren't in the repo). The sound list is `docs/design/33-sound-list.md`.
-- **Music** (`public/assets/audio/music/`): none yet. Wyatt is making the 30 songs in Suno (`docs/design/34-music.md`); each piece drops into the music manifest.
+- **Music** (`public/assets/audio/music/`): the Meadow, Day and Night (Phase 12b), with the music manifest and its loop points. Wyatt is making the other songs in Suno (`docs/design/34-music.md`); each piece drops into the manifest. **The Andante** (`andante.ogg`, `.mp3`) is Wyatt's bought copy for the wacky places: it's in `.gitignore`, kept on his computer only and never deployed, so those places are silent on the live site.
+- **Phase 12b sounds:** the manifest now lists 370 ids (454 files), with Wyatt's recordings for the river, eating and the man's and woman's hurt sounds and yawns, the TrailMate hum, the rangers' voices and the new Dodge sounds. `trans.door` and `amb.station` are gone.
+- **Phase 12b art** (`public/assets/ui/`): the token's lantern (`lantern.svg`), the station's radio and jukebox (`station-radio.svg`, `station-jukebox.svg`) and an example station sign (`station-sign-example.svg`, the look the game's sign follows).
 - **UI art** (`public/assets/ui/`): the title logo (`logo-4-mint-grown-over.png`, 2200 × 940, Wyatt's mint lettering grown over, for now), the workbench top (`workbench.svg`) and the station's front doors (`station-door-left.svg`, `station-door-right.svg`). Wyatt's stone square, the reference for the Mountain brush cover, is with the mockups (`docs/mockups/ui-overhaul/stone-square-wyatt.png`). The deer on the Wildlife scavenge poster (`deer.png`) is the prototype's. The poster scenes, brush covers and loading-screen sprites are drawn in code, ported from the prototype.
 
 ## Still missing
@@ -179,8 +181,8 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 - **Empty scavenge card (Phase 9.5):** a placeholder face, drawn in code. It shows the node's backdrop, faded, with "EMPTY" in Edit Undo (`src/ui/scavenge/ScavCard.tsx`). Wyatt may want to paint one.
 - **Test hikers (Phase 10a):** no art, on purpose. They're drawn as a colored circle with their initials (`src/ui/hikers/portraitArt.ts`) and never appear in the real roster.
 
-- **Sounds that need recordings (Phase 12):** 17 sounds have no file yet and stay silent until they arrive: the night animals (raccoons, foxes, coyotes, hyenas, the Raccoon Gang) and the man, woman, dog and cat voices (a cheer, an "oof", a yawn). 11 more are placeholders a real recording would improve (birds, an owl, a frog, a far wolf, the wolves, opossums, the station room, raccoon and squirrel chitters, the Woods Monster). The list is in `docs/design/33-sound-list.md` and the debug panel's Sound tab. Pixabay or Freesound (CC0) is fine.
-- **Music (Phase 12):** all 30 songs (`docs/design/34-music.md`).
+- **Sounds that need recordings (Phase 12b):** 13 sounds have no file yet and stay silent until they arrive: the night animals (raccoons, foxes, coyotes, hyenas, the Raccoon Gang), the man's and woman's cheers, and the dog and cat voices (a cheer, an "oof", a yawn). 10 more are placeholders a real recording would improve (birds, an owl, a frog, a far wolf, the wolves, opossums, raccoon and squirrel chitters, the Woods Monster). The list is in `docs/design/33-sound-list.md` and the debug panel's Sound tab. Pixabay or Freesound (CC0) is fine.
+- **Music (Phase 12):** the songs after the Meadow (`docs/design/34-music.md`, "Made so far").
 
 Until real art arrives, use clearly marked placeholders.
 

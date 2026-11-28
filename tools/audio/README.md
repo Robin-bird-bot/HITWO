@@ -9,4 +9,5 @@ The game's sound effects are made in code. Python 3 with numpy and scipy, plus f
 - `python3 build_board.py`: builds the sound board page (`board/`).
 - `rec/CREDITS.md`: the recordings some sounds are cut from (Pixabay). The recordings themselves aren't in the repo (about 24 MB); the sounds made from them are already in `public/assets/audio/`. `render.py` needs them only for those ids, so without them remake just the ids you changed (`python3 render.py ui. card.`).
 
-Copy the files in `out/ogg` and `out/mp3` to `public/assets/audio/sfx/`, and `out/manifest.json` to `public/assets/audio/`, after a change.
+Copy `out/ogg`, `out/mp3` and `out/manifest.json` to `public/assets/audio/` after a change.
+- Levels: `render.py` sets each sound's loudness by its `level` (soft, normal, loud, bed, and `quietBed` for the very quiet loops: the river, the station radio and the TrailMate hum).

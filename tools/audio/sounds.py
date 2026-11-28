@@ -215,9 +215,24 @@ snd('trans.irisIn', A, 'The spotlight transition closes in on a point (a click, 
 snd('trans.irisOut', A, 'The spotlight transition opens on the new scene.',
     'A rising, airy whoosh with a light shimmer at the top.',
     fn=lambda v: mix(whoosh(0.7, 380, 3200, 1.1, peak=0.35) * 0.8, *[(glock(_m, 0.5) * 0.12, 0.42 + _k * 0.05) for _k, _m in enumerate([86, 91])]))
-snd('trans.door', A, 'The Ranger Station doors swing open after the party checks in.',
-    'A wooden latch clack, a long creak of two heavy doors, and a little shop bell.', level='loud',
-    fn=lambda v: mix(wood(900, 0.08, 0.9), (creak(0.9, env=swell(0.9, 0.3)) * 0.55, 0.1), (bell(hz(88), 1.2, tau=0.5) * 0.25, 0.55), (bell(hz(93), 1.0, tau=0.4) * 0.18, 0.62)))
+snd('trans.sign', A, 'Checking in: the station\'s name sign swings down onto the black screen.',
+    'A short wooden creak and a solid thunk as the sign lands.', level='loud',
+    fn=lambda v: mix(creak(0.4, env=swell(0.4, 0.3)) * 0.35, (thump(75, 0.22, 0.05) * 0.8, 0.38), (wood(650, 0.12, 0.8) * 0.55, 0.38)))
+snd('trans.wipe', A, 'The clock wipe from the station sign into the station (and any other wipe).',
+    'A soft tick, then an airy sweep that rises as the wipe goes round.',
+    fn=lambda v: mix(wood(2400, 0.03, 0.9) * 0.35, (whoosh(0.7, 450, 2600, 1.0, peak=0.65) * 0.6, 0.02)))
+snd('camp.nightRoll', A, 'The night recap: the night number rolls over to the next one, like a flip clock.',
+    'A quick flutter of flip-clock clacks slowing down, then a soft glockenspiel note as it lands.', bus='ui',
+    fn=lambda v: mix(*[(wood(2100 + 120 * (_k % 2), 0.035, 0.9) * 0.3, _t) for _k, _t in enumerate([0, 0.05, 0.1, 0.16, 0.23, 0.31, 0.4])], (glock(91, 0.9) * 0.3, 0.5)))
+snd('xp.fill', A, 'The night recap: the party XP bar fills smoothly (a loop; the game raises its pitch as the bar fills, from rate 1 to [1.6]).',
+    'A soft, airy shimmer: two high sine tones with a gentle flutter and a little breath.', level='soft', bus='ui', loop=2,
+    fn=lambda v: stereo((osc(hz(84), 3.2) * 0.25 + osc(hz(91), 3.2) * 0.18) * (0.8 + 0.2 * np.sin(2 * np.pi * 6 * T(3.2))) + hp(pink(3.2), 4000) * 0.04, 0.0))
+snd('ui.allActed', A, 'Every hiker has acted: the big next-day button pops up.',
+    'Two warm kalimba notes going up, like "all done".', bus='ui',
+    fn=lambda v: mix(kalimba(76, 0.8) * 0.45, (kalimba(83, 1.0) * 0.45, 0.12)))
+snd('ui.tmHum', A, 'Quietly under every TrailMate screen: the loading screens, minigame previews, and the TrailMate looks for crafting and packing.',
+    'A low computer hum (Wyatt\'s recording, an 18 s loop).', level='quietBed', bus='ui', loop=18, note=PIX.format('soul_serenity_sounds'),
+    fn=lambda v: rec('soul_serenity_sounds-computer-humming-236384', 2.0, 21.0, fin=0, fout=0))
 snd('load.jump', A, 'The little hiker jumps on the loading screen (runner and jumper).',
     'A soft TrailMate boop sliding up.', level='soft',
     fn=lambda v: chip(72, 0.12, 0.25, slide=84, vol=0.7))
@@ -284,9 +299,10 @@ snd('item.ledDown', A, "A use is spent: one LED on the card goes dark.",
 snd('item.break', A, 'An item is used up or breaks.',
     'A crunch and a snap.',
     fn=lambda v: mix(grains(0.2, 260, 800, 5000, env=np.linspace(1, 0.2, 20)), (burst(0.04, 800, 6000, 0.01), 0), (thump(110, 0.12, 0.03) * 0.5, 0)))
+_MUNCH = [(1.10, 2.15), (3.65, 4.95), (8.05, 9.15)]
 snd('item.eat', A, 'Eating a bite of food.',
-    'A crunchy bite.', variants=3,
-    fn=lambda v: mix(grains(0.16, 300, 900, 4000, (0.002, 0.008), env=np.linspace(1, 0.2, 10)), (thump(150, 0.08, 0.02) * 0.4, 0)))
+    'Two quick munches (Wyatt\'s recording, cut three ways).', variants=3, note=PIX.format('freesound_community'),
+    fn=lambda v: rec('freesound_community-munchin-95618', *_MUNCH[v], fin=0.01, fout=0.08))
 snd('item.drink', A, 'Taking a sip of a drink.',
     'A little gulp: two bubbly blips.', variants=2,
     fn=lambda v: mix(osc(glide(V(v, 260, 300), 520, 0.07), 0.07) * expdec(0.07, 0.03, 0.005), (osc(glide(320, 650, 0.06), 0.06) * expdec(0.06, 0.025, 0.005) * 0.7, 0.13)))
@@ -545,6 +561,50 @@ A = 'Ranger Station'
 snd('station.enter', A, 'Entering the Ranger Station.',
     'A shop door bell jingling and the door creaking shut.', level='loud',
     fn=lambda v: mix(*[(bell(_f, 0.9, 1.41, 3, 0.1, 0.25) * 0.4, _t) for _f, _t in ((2800, 0), (3150, 0.07), (2950, 0.15), (3300, 0.24))], (creak(0.5, (60, 140), (500, 1100, 2100)) * 0.3, 0.3)))
+def _radio(x):
+    """An old radio: mono, a narrow band, a little overdrive, hiss and crackle."""
+    m = x.mean(axis=1)
+    d = len(m) / SR
+    m = bp(m, 380, 2900, 4)
+    m = np.tanh(m * 3.0) / np.tanh(3.0)
+    n = len(m)
+    hiss = bp(pink(d), 600, 5000)[:n] * 0.035
+    crackle = clicks(d, 7, 1500, 6000, 4, amp=(0.1, 0.6)).reshape(-1)[:n] * 0.12
+    k = min(n, len(hiss), len(crackle))
+    return stereo(m[:k] + hiss[:k] + crackle[:k], 0.0)
+snd('station.radio', A, 'The station radio, quietly in the background while it\'s on (a loop; on when you arrive). Click the radio to turn it off and on.',
+    'A goofy voice babbling on an old radio: narrow, a little crunchy, with hiss and crackle (Wyatt\'s "blablabla" recording, a 30 s loop).',
+    level='quietBed', bus='ambience', loop=30, note=PIX.format('freesound_community'),
+    fn=lambda v: _radio(rec('freesound_community-blablabla-c2h5oh-53622', 540.0, 571.0, fin=0, fout=0)))
+snd('station.radioOn', A, 'Clicking the radio on.',
+    'A knob click and a short sweep of static finding the station.',
+    fn=lambda v: mix(wood(1800, 0.04, 0.9) * 0.6, (bp(white(0.4), 700, 4500) * swell(0.4, 0.15) * 0.35, 0.03), (osc(glide(400, 1400, 0.3), 0.3) * swell(0.3, 0.5) * 0.08, 0.05)))
+snd('station.radioOff', A, 'Clicking the radio off.',
+    'A knob click and the sound dropping out with a little "bloop".',
+    fn=lambda v: mix(wood(1500, 0.04, 0.9) * 0.6, (bp(white(0.12), 800, 4000) * expdec(0.12, 0.04) * 0.3, 0.02), (osc(glide(900, 200, 0.16), 0.16) * expdec(0.16, 0.05) * 0.18, 0.02)))
+snd('station.jukeboxOn', A, 'Clicking the jukebox on (the music starts after it).',
+    'A coin clinking in, the jukebox mechanism whirring, the arm dropping, and a little record crackle.', level='loud',
+    fn=lambda v: mix(bell(4200, 0.3, 2.4, 3, 0.05, 0.08) * 0.3, (bell(3700, 0.3, 2.4, 3, 0.05, 0.08) * 0.25, 0.08), (clicks(0.45, 30, 600, 2000, 6, amp=(0.3, 0.8)) * 0.4, 0.22), (thump(90, 0.1, 0.03) * 0.4, 0.7), (grains(0.5, 25, 2000, 7000, amp=(0.05, 0.3)) * 0.4, 0.72)))
+snd('station.jukeboxOff', A, 'Clicking the jukebox off (the music fades out with it).',
+    'The record slowing to a stop ("wow-w-w") and the arm lifting off.',
+    fn=lambda v: mix(lp(osc(glide(330, 70, 0.6), 0.6, 'tri'), 2500) * expdec(0.6, 0.3) * 0.3, (wood(2500, 0.03, 0.9) * 0.4, 0.55)))
+# Ranger voices (Wyatt, November 28): an Undertale-style blip for every couple of letters as a ranger talks.
+def _blip(f, d, wave='square', duty=0.5, glide_to=None, lowp=4500, vib=0.0, breath=0.0):
+    fr = f if glide_to is None else glide(f, glide_to, d)
+    y = osc(fr, d, wave, duty, vib=vib, vib_rate=9) * adsr(d, 0.003, d * 0.35, 0.55, min(0.025, d * 0.4))
+    if breath:
+        y = y + bp(white(d), 600, 3000) * expdec(d, d * 0.6) * breath
+    return lp(y, lowp) * 0.5
+for _id, _who, _desc, _fn in (
+    ('finn', 'Finn (Fancy Finn\'s Fashion Franchise)', 'A bright, posh little "pip" that lifts at the end.', lambda v: _blip(980, 0.05, 'square', 0.3, 1120, 5000)),
+    ('ellie', 'Chef Bear Ellie', 'A warm, round, friendly "bup" with a little wobble.', lambda v: _blip(540, 0.065, 'tri', vib=0.02, lowp=3000)),
+    ('wink', 'Sleepy Wink (also types slowly)', 'A soft, low, breathy "mmh", like talking half asleep.', lambda v: _blip(250, 0.12, 'sine', lowp=1200, breath=0.25)),
+    ('business', 'The Serious Businessman', 'A flat, clipped monotone beep.', lambda v: _blip(420, 0.04, 'square', 0.5, lowp=2800)),
+    ('rocco', 'Rocco the raccoon (both of his stations)', 'A quick, squeaky chirp sliding up.', lambda v: _blip(1150, 0.035, 'saw', glide_to=1500, lowp=6000)),
+    ('sckhunk', 'Dr. Sckhunk', 'A nasal, reedy "nyeh".', lambda v: bp(_blip(700, 0.055, 'saw', lowp=7000), 800, 1700) * 2.2),
+    ('bear', 'The bears (Hoomhen Bean; Bearry a little lower)', 'A deep, growly "hrm".', lambda v: _blip(165, 0.075, 'square', 0.4, lowp=1500, breath=0.35)),
+):
+    snd(f'talk.{_id}', A, f'{_who}: while their words type out, one blip every 2 letters (not spaces or punctuation), its pitch jittered ±[4%].', _desc, level='soft', bus='ui', fn=_fn)
 snd('station.leave', A, 'Leaving the station.',
     'The door bell, shorter.',
     fn=lambda v: mix(*[(bell(_f, 0.7, 1.41, 3, 0.1, 0.2) * 0.4, _t) for _f, _t in ((3000, 0), (3200, 0.08))]))
@@ -821,6 +881,30 @@ G('Dodge', 'dodge.bearRoar', 'Bear with a Sword or Gun arrives.', 'The bear grow
   fn=lambda v: rec('universfield-bear-growl-191995', 0.03, 1.25, speed=0.92, fout=0.12, wet=0.15))
 G('Dodge', 'dodge.monster', 'the Woods Monster attacks.', 'A deep, weird growl.', status='placeholder',
   fn=lambda v: lp(osc(glide(70, 50, 1.2), 1.2, 'saw', vib=0.06, vib_rate=7) + 0.6 * osc(glide(105, 74, 1.2), 1.2, 'saw'), 900) * swell(1.2, 0.3) * (1 + 0.4 * np.sin(2 * np.pi * 17 * T(1.2))) * 0.5)
+G('Dodge', 'dodge.warn', 'a danger zone flashes its warning before it goes live (once per wave of them).', 'Two quick, soft high blips.', level='soft',
+  fn=lambda v: chips([96, 96], 0.09, 0.04, duty=0.5, vol=0.6))
+G('Dodge', 'dodge.whoosh', 'a fast move goes live: a dash, swoop, leap, pounce, slash, claw, talon, tail, jab, poke or grab.', 'A quick air whoosh.', variants=3,
+  fn=lambda v: whoosh(V(v, 0.18, 0.22, 0.27), V(v, 900, 1200, 700), V(v, 4000, 5000, 3500), 0.9, 'pink', 0.5) * 0.9)
+G('Dodge', 'dodge.throw', 'something is thrown: a nut, pinecone, acorn, snowball, icicle or anything else tossed.', 'A small launch click and a tossing whoosh.', variants=2,
+  fn=lambda v: mix(wood(V(v, 600, 760), 0.07, 0.8) * 0.5, (whoosh(0.25, 700, 2200, 1.0, peak=0.4) * 0.6, 0.02)))
+G('Dodge', 'dodge.splat', 'a puddle, oil, honey or a drip lands.', 'A wet splat.', variants=2,
+  fn=lambda v: mix(lp(white(0.18), V(v, 1800, 1400)) * expdec(0.18, 0.04) * 0.8, grains(0.15, 220, 400, 2500, env=np.linspace(1, 0, 10)) * 0.5, osc(glide(300, 120, 0.12), 0.12) * expdec(0.12, 0.04) * 0.4))
+G('Dodge', 'dodge.flame', 'fire or a flame bursts up.', 'A "whoomph" of fire with a crackle.',
+  fn=lambda v: mix(lp(pink(0.6), 2500) * swell(0.6, 0.15) * 0.8, grains(0.6, 60, 1500, 6000, env=swell(0.6, 0.2), amp=(0.2, 0.6)) * 0.4, thump(60, 0.3, 0.1) * 0.4))
+G('Dodge', 'dodge.boom', 'a bomb goes off, or shrapnel bursts.', 'A cartoon boom with bits scattering.', level='loud',
+  fn=lambda v: verb(mix(thump(50, 0.5, 0.15), lp(white(0.4), 1200) * expdec(0.4, 0.1) * 0.8, (grains(0.5, 150, 800, 5000, env=np.linspace(1, 0, 20)) * 0.4, 0.05)), 1.2, 0.2))
+G('Dodge', 'dodge.ice', 'icicles or snowflakes come in.', 'Icy tinkles and a crack.',
+  fn=lambda v: mix(burst(0.03, 2000, 9000, 0.005) * 0.5, *[(glass(_f, 0.4, 0.12) * 0.25, _t) for _f, _t in ((3300, 0), (4100, 0.04), (2900, 0.08), (4700, 0.11))]))
+G('Dodge', 'dodge.spooky', 'the Woods Monster\'s wisps, ritual, dark or glare.', 'An eerie, wavering shimmer.',
+  fn=lambda v: verb(mix(osc(glide(660, 620, 1.0), 1.0, vib=0.01, vib_rate=5) * swell(1.0, 0.4) * 0.25, osc(glide(990, 930, 1.0), 1.0, vib=0.012, vib_rate=6) * swell(1.0, 0.5) * 0.18, lp(pink(1.0), 900) * swell(1.0, 0.5) * 0.3), 2.0, 0.4))
+G('Dodge', 'dodge.gust', 'a gust or a wave sweeps across.', 'A wide wind whoosh.',
+  fn=lambda v: whoosh(0.7, 300, 1500, 1.5, 'pink', 0.5))
+G('Dodge', 'dodge.crumbs', 'crumbs scatter (Crumb Rush).', 'A crunchy scatter.',
+  fn=lambda v: grains(0.35, 160, 1500, 6000, env=swell(0.35, 0.2), amp=(0.2, 0.8)) * 0.6)
+G('Dodge', 'dodge.herd', 'a herd stampedes (a loop while it runs).', 'A low rumble of hooves.', level='soft',
+  fn=lambda v: mix(lp(brown(1.3), 260) * 0.6, *[(thump(V(_k % 2, 85, 70), 0.09, 0.025) * 0.5, _k * 0.105) for _k in range(12)]))
+G('Dodge', 'dodge.roundClear', 'an attack ends and the party is still standing.', 'Two soft kalimba notes going up: "phew".', level='soft',
+  fn=lambda v: mix(kalimba(79, 0.6) * 0.4, (kalimba(84, 0.7) * 0.4, 0.09)))
 G('Squirrel Theft', 'squirrel.scurry', 'a squirrel scurries.', 'Tiny claws pattering on bark.',
   lambda v: clicks(0.45, 45, 2500, 5000, 10, env=swell(0.45)) * 0.5)
 G('Squirrel Theft', 'squirrel.chitter', 'a squirrel steals something.', 'A squirrel chitter (a real recording would be better).', status='placeholder',
@@ -895,13 +979,27 @@ for name, what in [('raccoons', 'Raccoon chitters and trash rattling'), ('foxes'
 
 # ══════════════════════════════════════════════════════════ HIKER VOICES ═══
 A = 'Hiker voices'
+_VOICE_RECS = {('man', 'oof'), ('man', 'yawn'), ('woman', 'oof'), ('woman', 'yawn')}
+_MAN_OOF = [('freesound_community-male_hurt7-48124', 0.06, 0.78), ('freesound_community-grunts-33249', 5.58, 6.05),
+            ('freesound_community-grunts-33249', 13.31, 13.85), ('freesound_community-grunts-33249', 28.22, 28.75)]
+_WOMAN_OOF = [(28.83, 29.25), (37.45, 37.98), (40.85, 41.75), (97.68, 98.18)]
 VOICE_WHEN = {'cheer': 'a level up, a passed challenge, a Wonder', 'oof': 'an injury, a failed part, passing out', 'yawn': 'Sleep'}
 for kind, sounds_ in [('man', [('cheer', 'A happy "Yes!" or "Woo!"'), ('oof', 'An "oof" or a hurt grunt'), ('yawn', 'A big yawn')]),
                       ('woman', [('cheer', 'A happy "Yay!" or "Woo!"'), ('oof', 'An "oof" or a hurt grunt'), ('yawn', 'A big yawn')]),
                       ('dog', [('cheer', 'A happy bark or two'), ('oof', 'A whimper'), ('yawn', 'A dog yawn or a big sigh')]),
                       ('cat', [('cheer', 'A happy meow'), ('oof', 'A hiss or yowl'), ('yawn', 'A purr')])]:
     for what, desc in sounds_:
+        if (kind, what) in _VOICE_RECS:
+            continue
         snd(f'voice.{kind}.{what}', A, f'Any {kind} hiker: {VOICE_WHEN[what]}.', desc + '. A generic stock sound.', status='need', fn=None)
+snd('voice.man.oof', A, 'Any man hiker: ' + VOICE_WHEN['oof'] + '.', 'A short hurt grunt (Wyatt\'s recordings: one hurt sound and three grunts).', variants=4,
+    note=PIX.format('freesound_community'), fn=lambda v: rec(*_MAN_OOF[v], fin=0.005, fout=0.08))
+snd('voice.woman.oof', A, 'Any woman hiker: ' + VOICE_WHEN['oof'] + '.', 'A short hurt cry (the quick, falling cries from Wyatt\'s battle-cries recording).', variants=4,
+    note=PIX.format('freesound_community'), fn=lambda v: rec('freesound_community-female-battle-cries-v1-mp3-17275', *_WOMAN_OOF[v], fin=0.005, fout=0.1))
+snd('voice.man.yawn', A, 'Any man hiker: Sleep.', 'A big, deep yawn (Wyatt\'s recording).', note=PIX.format('dragon-studio'),
+    fn=lambda v: rec('dragon-studio-male-yawn-effect-376879', 0.2, 2.1, fout=0.3))
+snd('voice.woman.yawn', A, 'Any woman hiker: Sleep.', 'A yawn (Wyatt\'s recording).', note=PIX.format('freesound_community'),
+    fn=lambda v: rec('freesound_community-bocejo_feminino-40775', 0.03, 1.22, fout=0.12))
 snd('voice.plush.cheer', A, 'Any plush hiker: a level up, a passed challenge, a Wonder.', 'Two happy squeaks of a squeaky toy, going up.',
     fn=lambda v: mix(lp(osc(glide(1300, 1900, 0.12), 0.14, 'tri', vib=0.04, vib_rate=40), 5000) * swell(0.14, 0.3) * 0.6, (lp(osc(glide(1500, 2300, 0.14), 0.16, 'tri', vib=0.04, vib_rate=40), 5000) * swell(0.16, 0.3) * 0.6, 0.2)))
 snd('voice.plush.oof', A, 'Any plush hiker: an injury, a failed part, passing out.', 'A long, deflating squeak going down.',
@@ -994,8 +1092,8 @@ def rain(dur, vol=0.6):
     return np.stack([y + drops * 0.4, np.roll(y, N(0.2)) + np.roll(drops, N(0.07)) * 0.4], 1) * vol
 
 
-def amb(id, when, sound, gen, status='placeholder', note=None, loop=L):
-    snd(id, A, when, sound, status=status, level='bed', loop=loop, bus='ambience', fn=gen, note=note)
+def amb(id, when, sound, gen, status='placeholder', note=None, loop=L, level='bed'):
+    snd(id, A, when, sound, status=status, level=level, loop=loop, bus='ambience', fn=gen, note=note)
 
 
 def bed(name, a, length, lowpass=None, vol=1.0):
@@ -1016,7 +1114,7 @@ amb('amb.alpine.day', 'The Alpine biome by day.',
 amb('amb.alpine.night', 'The Alpine biome at night.',
     'A cold, hollow blizzard wind, softened.', bed('dragon-studio-blizzard-wind-463217', 0.5, 16, lowpass=2500), status='made', loop=16, note=PIX.format('dragon-studio'))
 amb('amb.river', 'Layered on top when the selected hiker is on a tile with a River node.',
-    'A babbling stream.', lambda v: stream(L + 1, 0.6), status='made')
+    'A gentle, quiet stream (Wyatt\'s pick, November 28).', bed('dragon-studio-quiet-stream-420899', 20.0, 40), status='made', loop=40, level='quietBed', note=PIX.format('dragon-studio'))
 amb('amb.fire', 'Layered on at night when someone sits by the fire, at campsites, and in the station.',
     'A crackling campfire.', lambda v: fire(L + 1), status='made')
 amb('amb.rain', 'Layered on while it rains (any biome).',
@@ -1028,9 +1126,6 @@ amb('amb.snow', 'Layered on while it snows.',
 amb('amb.heat', 'Layered on during a heatwave (by day).',
     'Cicadas buzzing in slow waves.',
     lambda v: stereo(bp(white(L + 1) * (1 + np.sin(2 * np.pi * 180 * T(L + 1))), 4200, 7200) * (0.4 + 0.6 * np.sin(np.linspace(0, 6 * np.pi, N(L + 1))) ** 2) * 0.25, 0.2), status='made')
-amb('amb.station', 'Inside the Ranger Station.',
-    'A quiet room: the fireplace, a ticking clock, an old radio murmuring very low.',
-    lambda v: fire(L + 1, 0.35) + stereo(fit(mix(*[(wood(2000 if i % 2 else 1700, 0.05, 0.6) * 0.15, i * 0.5) for i in range(int(L * 2) + 2)]), L + 1), 0.5) + stereo(bp(pink(L + 1), 400, 2500) * 0.03, -0.4))
 amb('amb.title', 'The title screen (under the menu music).',
     'Evening forest: a few crickets and a soft breeze.',
     lambda v: crickets(L + 1, 3) * 0.6 + breeze(L + 1, 250, 800, 0.2), status='made')

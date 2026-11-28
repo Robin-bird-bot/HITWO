@@ -1,6 +1,6 @@
 # Sound
 
-Every sound the game needs: where it plays, what it sounds like, and whether it's made. **342 sounds** (412 files, counting variations): **309 made**, **11 placeholders** (made, but a real recording would be better), **17 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
+Every sound the game needs: where it plays, what it sounds like, and whether it's made. **370 sounds** (454 files, counting variations): **342 made**, **10 placeholders** (made, but a real recording would be better), **13 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
 
 ## How the sound works
 - **Two families, like the art.** The trail side (menus, cards, the map) sounds organic: wood clicks, marimba, kalimba, paper, cloth. The TrailMate side (items, the packing machine, minigames) uses soft device bleeps.
@@ -87,7 +87,12 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `scav.uncover` | A covered card is fully brushed clear and pops up. | A puff, then a little rising sparkle. | Made |
 | `trans.irisIn` | The spotlight transition closes in on a point (a click, a tile, a button). | A soft, falling whoosh that tightens, ending in a small low thump as it goes dark. | Made |
 | `trans.irisOut` | The spotlight transition opens on the new scene. | A rising, airy whoosh with a light shimmer at the top. | Made |
-| `trans.door` | The Ranger Station doors swing open after the party checks in. | A wooden latch clack, a long creak of two heavy doors, and a little shop bell. | Made |
+| `trans.sign` | Checking in: the station's name sign swings down onto the black screen. | A short wooden creak and a solid thunk as the sign lands. | Made |
+| `trans.wipe` | The clock wipe from the station sign into the station (and any other wipe). | A soft tick, then an airy sweep that rises as the wipe goes round. | Made |
+| `camp.nightRoll` | The night recap: the night number rolls over to the next one, like a flip clock. | A quick flutter of flip-clock clacks slowing down, then a soft glockenspiel note as it lands. | Made |
+| `xp.fill` (loop) | The night recap: the party XP bar fills smoothly (a loop; the game raises its pitch as the bar fills, from rate 1 to [1.6]). | A soft, airy shimmer: two high sine tones with a gentle flutter and a little breath. | Made |
+| `ui.allActed` | Every hiker has acted: the big next-day button pops up. | Two warm kalimba notes going up, like "all done". | Made |
+| `ui.tmHum` (loop) | Quietly under every TrailMate screen: the loading screens, minigame previews, and the TrailMate looks for crafting and packing. | A low computer hum (Wyatt's recording, an 18 s loop). From Pixabay (soul_serenity_sounds), Pixabay Content License. | Made |
 | `load.jump` | The little hiker jumps on the loading screen (runner and jumper). | A soft TrailMate boop sliding up. | Made |
 | `title.logo` | The title logo drops in on the title screen. | A heavy wooden thunk and a puff of leaves. | Made |
 | `card.reveal.uncommon` | A card flips face up and is uncommon (slot-machine style: one more chime per rarity step). Common cards just snap. | 2 quick bell chimes going up. | Made |
@@ -121,7 +126,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `item.use` (2 versions) | Using a tool (a Shovel, the Binoculars, a Swiss Army Knife). | A small metal clink. | Made |
 | `item.ledDown` | A use is spent: one LED on the card goes dark. | A TrailMate blip going down, with a flicker. | Made |
 | `item.break` | An item is used up or breaks. | A crunch and a snap. | Made |
-| `item.eat` (3 versions) | Eating a bite of food. | A crunchy bite. | Made |
+| `item.eat` (3 versions) | Eating a bite of food. | Two quick munches (Wyatt's recording, cut three ways). From Pixabay (freesound_community), Pixabay Content License. | Made |
 | `item.drink` (2 versions) | Taking a sip of a drink. | A little gulp: two bubbly blips. | Made |
 | `item.drop` | Dropping an item on the ground. | A thud on dirt. | Made |
 | `item.give` | Giving an item or resource to another hiker. | A quick hand-off swish. | Made |
@@ -232,6 +237,18 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | Sound | When it plays | What it sounds like | Status |
 | --- | --- | --- | --- |
 | `station.enter` | Entering the Ranger Station. | A shop door bell jingling and the door creaking shut. | Made |
+| `station.radio` (loop) | The station radio, quietly in the background while it's on (a loop; on when you arrive). Click the radio to turn it off and on. | A goofy voice babbling on an old radio: narrow, a little crunchy, with hiss and crackle (Wyatt's "blablabla" recording, a 30 s loop). From Pixabay (freesound_community), Pixabay Content License. | Made |
+| `station.radioOn` | Clicking the radio on. | A knob click and a short sweep of static finding the station. | Made |
+| `station.radioOff` | Clicking the radio off. | A knob click and the sound dropping out with a little "bloop". | Made |
+| `station.jukeboxOn` | Clicking the jukebox on (the music starts after it). | A coin clinking in, the jukebox mechanism whirring, the arm dropping, and a little record crackle. | Made |
+| `station.jukeboxOff` | Clicking the jukebox off (the music fades out with it). | The record slowing to a stop ("wow-w-w") and the arm lifting off. | Made |
+| `talk.finn` | Finn (Fancy Finn's Fashion Franchise): while their words type out, one blip every 2 letters (not spaces or punctuation), its pitch jittered ±[4%]. | A bright, posh little "pip" that lifts at the end. | Made |
+| `talk.ellie` | Chef Bear Ellie: while their words type out, one blip every 2 letters (not spaces or punctuation), its pitch jittered ±[4%]. | A warm, round, friendly "bup" with a little wobble. | Made |
+| `talk.wink` | Sleepy Wink (also types slowly): while their words type out, one blip every 2 letters (not spaces or punctuation), its pitch jittered ±[4%]. | A soft, low, breathy "mmh", like talking half asleep. | Made |
+| `talk.business` | The Serious Businessman: while their words type out, one blip every 2 letters (not spaces or punctuation), its pitch jittered ±[4%]. | A flat, clipped monotone beep. | Made |
+| `talk.rocco` | Rocco the raccoon (both of his stations): while their words type out, one blip every 2 letters (not spaces or punctuation), its pitch jittered ±[4%]. | A quick, squeaky chirp sliding up. | Made |
+| `talk.sckhunk` | Dr. Sckhunk: while their words type out, one blip every 2 letters (not spaces or punctuation), its pitch jittered ±[4%]. | A nasal, reedy "nyeh". | Made |
+| `talk.bear` | The bears (Hoomhen Bean; Bearry a little lower): while their words type out, one blip every 2 letters (not spaces or punctuation), its pitch jittered ±[4%]. | A deep, growly "hrm". | Made |
 | `station.leave` | Leaving the station. | The door bell, shorter. | Made |
 | `station.buy` | Buying something. | A cash register: "ka-ching". | Made |
 | `station.sell` | Selling something. | Caps poured onto the counter. | Made |
@@ -361,6 +378,18 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `dodge.snowgirl` | **Dodge:** the Abominable Snowgirl roars. | A smaller, higher roar: the bear growl sped up, with an icy echo. *(Claude's pick)* From Pixabay (universfield), Pixabay Content License. | Made |
 | `dodge.bearRoar` | **Dodge:** Bear with a Sword or Gun arrives. | The bear growl, a little bigger. From Pixabay (universfield), Pixabay Content License. | Made |
 | `dodge.monster` | **Dodge:** the Woods Monster attacks. | A deep, weird growl. | Placeholder |
+| `dodge.warn` | **Dodge:** a danger zone flashes its warning before it goes live (once per wave of them). | Two quick, soft high blips. | Made |
+| `dodge.whoosh` (3 versions) | **Dodge:** a fast move goes live: a dash, swoop, leap, pounce, slash, claw, talon, tail, jab, poke or grab. | A quick air whoosh. | Made |
+| `dodge.throw` (2 versions) | **Dodge:** something is thrown: a nut, pinecone, acorn, snowball, icicle or anything else tossed. | A small launch click and a tossing whoosh. | Made |
+| `dodge.splat` (2 versions) | **Dodge:** a puddle, oil, honey or a drip lands. | A wet splat. | Made |
+| `dodge.flame` | **Dodge:** fire or a flame bursts up. | A "whoomph" of fire with a crackle. | Made |
+| `dodge.boom` | **Dodge:** a bomb goes off, or shrapnel bursts. | A cartoon boom with bits scattering. | Made |
+| `dodge.ice` | **Dodge:** icicles or snowflakes come in. | Icy tinkles and a crack. | Made |
+| `dodge.spooky` | **Dodge:** the Woods Monster's wisps, ritual, dark or glare. | An eerie, wavering shimmer. | Made |
+| `dodge.gust` | **Dodge:** a gust or a wave sweeps across. | A wide wind whoosh. | Made |
+| `dodge.crumbs` | **Dodge:** crumbs scatter (Crumb Rush). | A crunchy scatter. | Made |
+| `dodge.herd` | **Dodge:** a herd stampedes (a loop while it runs). | A low rumble of hooves. | Made |
+| `dodge.roundClear` | **Dodge:** an attack ends and the party is still standing. | Two soft kalimba notes going up: "phew". | Made |
 | `squirrel.scurry` | **Squirrel Theft:** a squirrel scurries. | Tiny claws pattering on bark. | Made |
 | `squirrel.chitter` | **Squirrel Theft:** a squirrel steals something. | A squirrel chitter (a real recording would be better). | Placeholder |
 | `pack.drop` (2 versions) | **Pack It Up:** an item drops into the pack grid. | A soft canvas thunk. | Made |
@@ -407,17 +436,17 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | Sound | When it plays | What it sounds like | Status |
 | --- | --- | --- | --- |
 | `voice.man.cheer` | Any man hiker: a level up, a passed challenge, a Wonder. | A happy "Yes!" or "Woo!". A generic stock sound. | **Needs a recording** |
-| `voice.man.oof` | Any man hiker: an injury, a failed part, passing out. | An "oof" or a hurt grunt. A generic stock sound. | **Needs a recording** |
-| `voice.man.yawn` | Any man hiker: Sleep. | A big yawn. A generic stock sound. | **Needs a recording** |
 | `voice.woman.cheer` | Any woman hiker: a level up, a passed challenge, a Wonder. | A happy "Yay!" or "Woo!". A generic stock sound. | **Needs a recording** |
-| `voice.woman.oof` | Any woman hiker: an injury, a failed part, passing out. | An "oof" or a hurt grunt. A generic stock sound. | **Needs a recording** |
-| `voice.woman.yawn` | Any woman hiker: Sleep. | A big yawn. A generic stock sound. | **Needs a recording** |
 | `voice.dog.cheer` | Any dog hiker: a level up, a passed challenge, a Wonder. | A happy bark or two. A generic stock sound. | **Needs a recording** |
 | `voice.dog.oof` | Any dog hiker: an injury, a failed part, passing out. | A whimper. A generic stock sound. | **Needs a recording** |
 | `voice.dog.yawn` | Any dog hiker: Sleep. | A dog yawn or a big sigh. A generic stock sound. | **Needs a recording** |
 | `voice.cat.cheer` | Any cat hiker: a level up, a passed challenge, a Wonder. | A happy meow. A generic stock sound. | **Needs a recording** |
 | `voice.cat.oof` | Any cat hiker: an injury, a failed part, passing out. | A hiss or yowl. A generic stock sound. | **Needs a recording** |
 | `voice.cat.yawn` | Any cat hiker: Sleep. | A purr. A generic stock sound. | **Needs a recording** |
+| `voice.man.oof` (4 versions) | Any man hiker: an injury, a failed part, passing out. | A short hurt grunt (Wyatt's recordings: one hurt sound and three grunts). From Pixabay (freesound_community), Pixabay Content License. | Made |
+| `voice.woman.oof` (4 versions) | Any woman hiker: an injury, a failed part, passing out. | A short hurt cry (the quick, falling cries from Wyatt's battle-cries recording). From Pixabay (freesound_community), Pixabay Content License. | Made |
+| `voice.man.yawn` | Any man hiker: Sleep. | A big, deep yawn (Wyatt's recording). From Pixabay (dragon-studio), Pixabay Content License. | Made |
+| `voice.woman.yawn` | Any woman hiker: Sleep. | A yawn (Wyatt's recording). From Pixabay (freesound_community), Pixabay Content License. | Made |
 | `voice.plush.cheer` | Any plush hiker: a level up, a passed challenge, a Wonder. | Two happy squeaks of a squeaky toy, going up. | Made |
 | `voice.plush.oof` | Any plush hiker: an injury, a failed part, passing out. | A long, deflating squeak going down. | Made |
 | `voice.plush.yawn` | Any plush hiker: Sleep. | A slow, soft squeak like air leaving a cushion. | Made |
@@ -432,13 +461,12 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `amb.rainforest.night` (loop) | The Temperate Rainforest at night. | Frogs and crickets pulsing together. From Pixabay (eryliaa), Pixabay Content License. | Made |
 | `amb.alpine.day` (loop) | The Alpine biome by day. | A steady mountain wind (the one-shot birds still come now and then). From Pixabay (soundreality), Pixabay Content License. | Made |
 | `amb.alpine.night` (loop) | The Alpine biome at night. | A cold, hollow blizzard wind, softened. From Pixabay (dragon-studio), Pixabay Content License. | Made |
-| `amb.river` (loop) | Layered on top when the selected hiker is on a tile with a River node. | A babbling stream. | Made |
+| `amb.river` (loop) | Layered on top when the selected hiker is on a tile with a River node. | A gentle, quiet stream (Wyatt's pick, November 28). From Pixabay (dragon-studio), Pixabay Content License. | Made |
 | `amb.fire` (loop) | Layered on at night when someone sits by the fire, at campsites, and in the station. | A crackling campfire. | Made |
 | `amb.rain` (loop) | Layered on while it rains (any biome). | Steady rain in a forest. From Pixabay (soundsforyou), Pixabay Content License. | Made |
 | `amb.wind` (loop) | Layered on while it's windy. | Strong winter gusts. From Pixabay (dragon-studio), Pixabay Content License. | Made |
 | `amb.snow` (loop) | Layered on while it snows. | A hush: very soft, muffled wind. | Made |
 | `amb.heat` (loop) | Layered on during a heatwave (by day). | Cicadas buzzing in slow waves. | Made |
-| `amb.station` (loop) | Inside the Ranger Station. | A quiet room: the fireplace, a ticking clock, an old radio murmuring very low. | Placeholder |
 | `amb.title` (loop) | The title screen (under the menu music). | Evening forest: a few crickets and a soft breeze. | Made |
 
 ### Ambience one-shots
