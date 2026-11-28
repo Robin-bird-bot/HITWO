@@ -4938,23 +4938,28 @@ export const BALANCE = {
         newMs: 1500,
       },
       /**
-       * The night camp recap (section 7): the lines come in `lineGapMs`
-       * apart after `startMs`; the party bar fills one XP every `tickMs`,
-       * several per tick when that would take longer than `maxFillMs`
-       * (Claude's idea), with `xp.gain` rising by `xpRate` over a level; a
-       * level-up holds `levelMs` before the bar starts over. TODO(wyatt):
-       * lines [0.42 s] apart, [70 ms] an XP, [3 s] at most, [1.1 s] after a
-       * level-up; the rest are the prototype's.
+       * The night camp recap (36-phase-12b.md, section 5): after `startMs`
+       * the strip of nights slides over `rollMs` to tonight; the XP chips
+       * come in `chipGapMs` apart, then the day's total. The bar fills
+       * smoothly, `fillMsPerXp` an XP but at least `fillMinMs`, its
+       * `xp.fill` loop rising from 1 to `fillRate`; a level-up holds
+       * `levelMs` before the bar fills again from 0. The screen is a navy
+       * cover at `cover` (`coverSolid` where the browser can't blur).
+       * TODO(wyatt): [1.1 s], [70 ms] an XP, at least [0.3 s], [1.6],
+       * [1.2 s], [45%], [85%]; the rest are the prototype's.
        */
       camp: {
-        startMs: 900,
-        lineGapMs: 420,
-        totalMs: 500,
-        tickMs: 70,
-        maxFillMs: 3000,
-        xpRate: 0.35,
-        levelMs: 1100,
+        startMs: 700,
+        rollMs: 1100,
+        chipGapMs: 90,
+        todayMs: 600,
+        fillMsPerXp: 70,
+        fillMinMs: 300,
+        fillRate: 1.6,
+        levelMs: 1200,
         buttonsMs: 400,
+        cover: 0.45,
+        coverSolid: 0.85,
         fireflies: 26,
         dealGapMs: 110,
       },

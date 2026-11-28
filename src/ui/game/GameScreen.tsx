@@ -1217,9 +1217,6 @@ export function GameScreen({
     setCoveredBefore(windowOpen);
     if (windowOpen) setWheelOpen(false);
   }
-  // The campfire glows on the tile with the most of the party.
-  const campTile = camp ? busiestTile(hikers) : undefined;
-  const campGlow = campTile ? worldToStage(camera, centerOf(campTile)) : null;
 
   // Full-screen changes in the hike go through the spotlight (35-ui-overhaul.md,
   // section 10): the map to the ranger station (onto its doors) and back, a new
@@ -1984,7 +1981,7 @@ export function GameScreen({
               {camp?.step === 'recap' && bigOk && (
                 <NightCamp
                   state={state}
-                  glow={campGlow}
+                  night={camp.ending}
                   onSeen={() => dispatch({ type: 'campRecap' })}
                   onSpend={() => setCamp({ ...camp, step: 'picker' })}
                   onDone={closeCamp}

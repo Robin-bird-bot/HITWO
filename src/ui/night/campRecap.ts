@@ -7,7 +7,7 @@
 import { BALANCE } from '../../config/balance';
 import { partyOf, xpForLevel, type GameEvent, type GameState, type XpSource } from '../../engine';
 import type { IconName } from '../icons/paths';
-import { lastRecap, levelFill } from '../trails/partyProgress';
+import { lastRecap } from '../trails/partyProgress';
 
 const C = BALANCE.ui.overhaul.camp;
 
@@ -131,56 +131,47 @@ export function recapPlan(state: GameState): RecapPlan {
   };
 }
 
-export interface BarTick {
-  xp: number;
+/**
+ * One smooth stretch of the party bar (36-phase-12b.md, section 5): within a
+ * level, from one XP to another; `levelUp` when it ends on a new level.
+ */
+export interface BarFill {
   level: number;
-  /** How far through the level the bar is (0–1). */
-  fill: number;
-  /** The bar reached this party level here: the level-up plays. */
+  from: number;
+  to: number;
   levelUp?: number;
 }
 
-/** XP per tick: one, or several when one at a time would take longer than [3 s]. */
-export function xpPerTick(total: number): number {
-  return Math.max(1, Math.ceil((total * C.tickMs) / C.maxFillMs));
-}
-
-/**
- * The bar's fill, one tick at a time, from the last recap to now. Each level
- * reached adds a tick with `levelUp` (and the bar starts over after it).
- */
-export function barTicks(plan: Pick<RecapPlan, 'from' | 'to'>): BarTick[] {
-  const ticks: BarTick[] = [];
-  const step = xpPerTick(plan.to.xp - plan.from.xp);
+/** The bar's fills from the last recap to now: one per level it passes through. */
+export function barFills(plan: Pick<RecapPlan, 'from' | 'to'>): BarFill[] {
+  const fills: BarFill[] = [];
   let { xp, level } = plan.from;
-  const up = () => {
+  while (level < plan.to.level) {
+    const edge = Math.max(xp, xpForLevel(level + 1));
+    fills.push({ level, from: xp, to: edge, levelUp: level + 1 });
+    xp = edge;
     level += 1;
-    ticks.push({ xp, level, fill: levelFill(xp, level), levelUp: level });
-  };
-  while (xp < plan.to.xp) {
-    const edge = xpForLevel(level + 1);
-    const canLevel = level < plan.to.level;
-    xp = Math.min(plan.to.xp, xp + step, canLevel ? edge : Infinity);
-    ticks.push({ xp, level, fill: canLevel && xp >= edge ? 1 : levelFill(xp, level) });
-    if (canLevel && xp >= edge) up();
   }
-  // XP lost overall: the bar drops to where it is now.
-  if (xp > plan.to.xp) {
-    xp = plan.to.xp;
-    ticks.push({ xp, level, fill: levelFill(xp, level) });
-  }
-  // Levels the engine gave that the XP left behind (XP lost after them).
-  while (level < plan.to.level) up();
-  return ticks;
+  if (plan.to.xp !== xp) fills.push({ level, from: xp, to: plan.to.xp });
+  return fills;
 }
 
-/** One moment of the recap: a line comes in, the bar moves, a level-up, the buttons. */
+/** How long a fill takes: [70 ms] an XP, at least [0.3 s]. */
+export const fillMs = (f: BarFill): number =>
+  Math.max(C.fillMinMs, Math.abs(f.to - f.from) * C.fillMsPerXp);
+
+/** The bar's ease: slow, fast, slow. */
+export const easeInOut = (t: number): number =>
+  t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+/** One moment of the recap. */
 export type CampStep =
-  | { at: number; kind: 'line'; index: number; sound?: CampSound }
-  | { at: number; kind: 'total'; sound?: CampSound }
-  | { at: number; kind: 'tick'; index: number; sound?: CampSound }
-  | { at: number; kind: 'levelUp'; level: number; sound?: CampSound }
+  | { at: number; kind: 'roll'; sound?: CampSound }
   | { at: number; kind: 'chips'; sound?: CampSound }
+  | { at: number; kind: 'today'; sound?: CampSound }
+  | { at: number; kind: 'fill'; index: number; ms: number; sound?: CampSound }
+  | { at: number; kind: 'levelUp'; level: number; sound?: CampSound }
+  | { at: number; kind: 'news'; sound?: CampSound }
   | { at: number; kind: 'done'; sound?: CampSound };
 
 export interface CampSound {
@@ -190,50 +181,72 @@ export interface CampSound {
 }
 
 /**
- * When each part of the recap happens (ms from the start), with its sound.
- * Reduced motion: everything at once, and only the last level-up's jingle.
+ * When each part of the recap happens (ms from the start), with its sound:
+ * the nights roll to tonight (only at the night's end), the chips and the
+ * total come in, the bar fills (a fill's own loop, `xp.fill`, plays in
+ * `NightCamp`), each level-up holds, then the news and the buttons.
+ * Reduced motion: everything at once, with the bar at its end and one jingle.
  */
 export function campTimeline(
   plan: RecapPlan,
-  ticks: readonly BarTick[],
-  { reduced = false }: { reduced?: boolean } = {},
+  fills: readonly BarFill[],
+  { reduced = false, night = true }: { reduced?: boolean; night?: boolean } = {},
 ): CampStep[] {
+  const steps: CampStep[] = [];
   if (reduced) {
-    const steps: CampStep[] = plan.lines.map((_, index) => ({ at: 0, kind: 'line', index }));
-    steps.push({ at: 0, kind: 'total' });
-    if (ticks.length) steps.push({ at: 0, kind: 'tick', index: ticks.length - 1 });
+    steps.push({ at: 0, kind: 'roll' }, { at: 0, kind: 'chips' }, { at: 0, kind: 'today' });
+    if (fills.length) steps.push({ at: 0, kind: 'fill', index: fills.length - 1, ms: 0 });
     plan.levels.forEach((level, i) => {
       const last = i === plan.levels.length - 1;
       steps.push({ at: 0, kind: 'levelUp', level, ...(last ? { sound: { id: 'levelUp' } } : {}) });
     });
-    if (plan.levels.length) steps.push({ at: 0, kind: 'chips' });
+    if (plan.levels.length) steps.push({ at: 0, kind: 'news' });
     steps.push({ at: 0, kind: 'done' });
     return steps;
   }
-  const steps: CampStep[] = [];
   let at = C.startMs;
-  plan.lines.forEach((_, index) => {
-    steps.push({ at, kind: 'line', index, sound: { id: 'ui.tab', volume: 0.7 } });
-    at += C.lineGapMs;
-  });
-  steps.push({ at, kind: 'total' });
-  at += C.totalMs;
-  ticks.forEach((t, index) => {
-    if (t.levelUp !== undefined) {
-      steps.push({ at, kind: 'levelUp', level: t.levelUp, sound: { id: 'levelUp' } });
-      // The stamp, the rays and the confetti, then the bar starts over.
+  if (night) {
+    steps.push({ at, kind: 'roll', sound: { id: 'camp.nightRoll' } });
+    at += C.rollMs + 100;
+  }
+  steps.push({ at, kind: 'chips', sound: { id: 'ui.tab', volume: 0.6 } });
+  at += Math.max(C.todayMs, plan.lines.length * C.chipGapMs);
+  steps.push({ at, kind: 'today' });
+  at += C.todayMs - 100;
+  fills.forEach((f, index) => {
+    const ms = fillMs(f);
+    steps.push({ at, kind: 'fill', index, ms });
+    at += ms;
+    if (f.levelUp !== undefined) {
+      steps.push({ at, kind: 'levelUp', level: f.levelUp, sound: { id: 'levelUp' } });
+      // The stamp, the rays and the confetti, then the bar fills again from 0.
       at += C.levelMs;
-      steps.push({ at, kind: 'tick', index });
-      return;
     }
-    const rate = 1 + t.fill * C.xpRate;
-    steps.push({ at, kind: 'tick', index, sound: { id: 'xp.gain', rate, volume: 0.8 } });
-    at += C.tickMs;
   });
   if (plan.levels.length) {
-    steps.push({ at, kind: 'chips', sound: { id: 'trait.learn', volume: 0.7 } });
+    steps.push({ at, kind: 'news', sound: { id: 'trait.learn', volume: 0.7 } });
   }
   at += C.buttonsMs;
   steps.push({ at, kind: 'done' });
   return steps;
 }
+
+/**
+ * The strip of nights (36-phase-12b.md, section 5): last night slides out of
+ * the middle and tonight in. Tonight is the day's number; the strip holds
+ * every night up to two after it.
+ */
+export function nightStrip(day: number): { nights: number[]; from: number; to: number } {
+  const to = Math.max(1, day);
+  return {
+    nights: Array.from({ length: to + 2 }, (_, i) => i + 1),
+    from: Math.max(1, to - 1),
+    to,
+  };
+}
+
+/**
+ * The moon on night `k` grows a little fuller each night (Claude's idea):
+ * where the shadow's middle sits, left of the moon's (the prototype's).
+ */
+export const moonShade = (k: number): number => -(14 + 8 * k);
