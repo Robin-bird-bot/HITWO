@@ -309,9 +309,11 @@ describe('Snores', () => {
   });
 
   it('others sleeping on the tile get 1 less Energy from sleep', () => {
+    // In a shelter, where sleep gives Energy (36-phase-12b.md, section 16).
     const slept = (traits: string[]) => {
       const s = toNight(party({ ash: { traits } }));
-      hiker(s, 'birch').stats.energy = 3;
+      place(s, 'ash', 'R');
+      place(s, 'birch', 'R', { energy: 3 });
       return hiker(run(s, { type: 'sleep', hikerId: 'birch' }), 'birch').stats.energy;
     };
     expect(slept(['snores'])).toBe(slept([]) + N.snores.sleep);

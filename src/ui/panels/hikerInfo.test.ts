@@ -80,9 +80,15 @@ describe('action grid', () => {
   });
 
   it('readies Sleep at night, showing the Energy it gives', () => {
+    // In the open it gives none (36-phase-12b.md, section 16); in a shelter it gives some.
     expect(byId(toNight(fixtureGame()), 'ash').sleep).toMatchObject({
       status: 'ready',
-      sub: `+${BALANCE.sleep.energy} Energy`,
+      sub: 'No Energy lost',
+    });
+    const sheltered = toNight(fixtureGame());
+    place(sheltered, 'ash', 'R');
+    expect(byId(sheltered, 'ash').sleep).toMatchObject({
+      sub: `+${BALANCE.sleep.shelteredEnergy} Energy`,
     });
   });
 
