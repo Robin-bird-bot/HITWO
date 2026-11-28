@@ -352,12 +352,9 @@
 
 /* ── The shopkeeper and their talk ── */
 
+/* Its box is set in code: grown from the bottom right by the shopkeeper's scale. */
 .keeper {
   position: absolute;
-  left: 1092px;
-  top: -14px;
-  width: 268px;
-  height: 461px;
   pointer-events: none;
   filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.55));
 }
@@ -377,11 +374,10 @@
   filter: none;
 }
 
+/* Its left edge and width are set in code, so it never overlaps the ranger. */
 .talk {
   position: absolute;
-  left: 420px;
   top: 134px;
-  width: 650px;
   box-sizing: border-box;
   padding: 14px 18px;
   border-radius: 14px;
@@ -422,6 +418,35 @@
   font-size: 15px;
   line-height: 1.5;
   letter-spacing: 0.02em;
+}
+
+/* The line still to type: in place, so the bubble keeps its size. */
+.unseen {
+  visibility: hidden;
+}
+
+/* Only for screen readers: the whole line while it types. */
+.whole {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The options (and the market's chips) fade in once the line is done. */
+.after {
+  transition: opacity 0.25s ease-out;
+}
+
+.talk:not([data-done]) .after {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.talk:not([data-done]) {
+  cursor: pointer;
 }
 
 .chips {
@@ -503,10 +528,10 @@
   cursor: default;
 }
 
+/* Where the bubble was, at its right end (set in code). */
 .talkAgain {
   position: absolute;
-  left: 960px;
-  top: 300px;
+  top: 140px;
   z-index: 2;
 }
 

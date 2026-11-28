@@ -101,8 +101,6 @@ export const ASSETS = {
   ui: {
     logo: asset('ui/logo-4-mint-grown-over.png'),
     workbench: asset('ui/workbench.svg'),
-    doorLeft: asset('ui/station-door-left.svg'),
-    doorRight: asset('ui/station-door-right.svg'),
     /** The deer on the Wildlife poster (from the prototype). */
     deer: asset('ui/deer.png'),
     /** A token's lantern at night (36-phase-12b.md, section 4), 20 × 28. */

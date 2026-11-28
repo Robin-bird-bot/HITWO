@@ -2,7 +2,8 @@
  * The station's room (docs/mockups/Station.dc.html): the window wall onto a
  * darkened forest (layers 241, 271, 266 and 265), the stone fireplace with its
  * flickering fire and warm light (still under reduced motion), the hanging
- * sign with the theme's name, and the shopkeeper behind the counter.
+ * sign with the theme's name, and the shopkeeper behind the counter, grown
+ * by their `scale` (36-phase-12b.md, section 14).
  *
  * The forest drifts slowly left (Nov 14 update), far layers slower than near
  * ones. Each layer repeats as the image and its mirror, which always meet
@@ -12,6 +13,7 @@ import { ASSETS, asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import type { StationTheme } from '../../engine';
 import stones from './fireplace-stones.svg';
+import { keeperBox } from './rangerLayout';
 import styles from './StationScreen.module.css';
 
 /** Back to front, each a little brighter (BUILD_PLAN: "roughly brightness 0.42–0.6"). */
@@ -80,7 +82,7 @@ export function StationRoom({ theme, checkpoint }: { theme: StationTheme; checkp
         <span className={styles.signSub}>RANGER STATION · CHECKPOINT {checkpoint}</span>
       </div>
 
-      <div className={styles.keeper}>
+      <div className={styles.keeper} style={keeperBox(theme.shopkeeper.scale)}>
         <img
           src={ASSETS.shopkeeper(theme.shopkeeper.portrait)}
           alt={`${theme.shopkeeper.name}, the shopkeeper`}
@@ -95,7 +97,11 @@ export function StationRoom({ theme, checkpoint }: { theme: StationTheme; checkp
 export function KeeperArm({ theme }: { theme: StationTheme }) {
   if (!theme.shopkeeper.arm) return null;
   return (
-    <div className={`${styles.keeper} ${styles.arm}`} aria-hidden="true">
+    <div
+      className={`${styles.keeper} ${styles.arm}`}
+      style={keeperBox(theme.shopkeeper.scale)}
+      aria-hidden="true"
+    >
       <img src={ASSETS.shopkeeper(theme.shopkeeper.arm)} alt="" draggable={false} />
     </div>
   );

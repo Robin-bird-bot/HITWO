@@ -151,7 +151,13 @@ class MusicPlayer {
     if (!c) return;
     this.applyWeather(c);
     const want = chooseMusic(this.scene, this.manifest);
-    const plan = planMusic(this.playing, want, this.manifest, c.currentTime + LEAD);
+    const plan = planMusic(
+      this.playing,
+      want,
+      this.manifest,
+      c.currentTime + LEAD,
+      this.scene.stopSec,
+    );
     const turn = ++this.turn;
     if (plan.kind === 'keep') {
       this.info();

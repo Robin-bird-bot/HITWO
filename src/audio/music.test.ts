@@ -136,6 +136,9 @@ describe('the music player (32-audio-system.md, section 5)', () => {
       at: 9,
       fade: M.fade.piece,
     });
+    // The station's jukebox turned off: at once, over its fade (36-phase-12b.md, section 6).
+    expect(planMusic(playing, null, FAKE, 8.3, 1)).toEqual({ kind: 'stop', at: 8.3, fade: 1 });
+    expect(planMusic(null, null, FAKE, 8.3, 1)).toEqual({ kind: 'keep' });
   });
 
   it('picks versions and pieces with their fallbacks', () => {
