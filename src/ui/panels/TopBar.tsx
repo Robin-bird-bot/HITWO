@@ -32,6 +32,7 @@ import { PACKING_LOOKS, PACKING_LOOK_SETTING, usePackingLook } from '../packing/
 import { Panel } from './Panel';
 import { Popout } from './Popout';
 import { SoundSettings } from './SoundSettings';
+import { MOVE_ON_SETTING, useMoveOn } from '../game/nextStep';
 import { LOOK_SETTINGS, type LookSetting } from '../app/lookSettings';
 import { useDeviceSetting } from '../app/deviceSetting';
 import { usePanelCollapsed } from './panelState';
@@ -251,6 +252,7 @@ export function SettingsBody({
   const showPlaced = useShowPlaced();
   const skipPacking = useSkipPacking();
   const packingLook = usePackingLook();
+  const moveOn = useMoveOn();
   return (
     <>
       <SoundSettings />
@@ -289,6 +291,19 @@ export function SettingsBody({
           ))}
         </div>
         <span className={styles.small}>{WARNINGS.find((w) => w.id === warnings)?.text}</span>
+      </div>
+      <div className={styles.setting}>
+        <label className={styles.switchRow}>
+          <input
+            type="checkbox"
+            checked={moveOn}
+            onChange={(e) => MOVE_ON_SETTING.set(e.target.checked ? 'on' : 'off')}
+          />
+          <span>
+            Move on when everyone has acted
+            <span className={styles.small}> · The next part of the day starts by itself.</span>
+          </span>
+        </label>
       </div>
       <div className={styles.setting}>
         <span className={styles.settingName}>Map style</span>

@@ -1,0 +1,117 @@
+/* The button when everyone has acted (36-phase-12b.md, section 7). Stage pixels. */
+.next {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  z-index: calc(var(--layer-map-ui) + 6);
+  min-width: 420px;
+  height: 84px;
+  padding: 0 28px 0 22px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  transform: translateX(-50%);
+  animation:
+    popIn 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both,
+    pulse 1.8s ease-in-out 1s infinite;
+}
+
+.next:hover {
+  filter: brightness(1.06);
+}
+
+.next:active {
+  transform: translate(calc(-50% + 3px), 3px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.6);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    box-shadow:
+      5px 5px 0 var(--ink),
+      0 0 0 8px rgba(233, 180, 76, 0.35);
+  }
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+
+.words small {
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 1px;
+  opacity: 0.75;
+}
+
+.words b {
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 23px;
+  letter-spacing: 1px;
+}
+
+.arrow {
+  margin-left: auto;
+  font-family: var(--font-pixel);
+  font-size: 28px;
+}
+
+/* Moving on by itself: a ring fills around the button, cream on a dark edge. */
+.ring {
+  position: absolute;
+  inset: -11px;
+  width: calc(100% + 22px);
+  height: calc(100% + 22px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ring rect {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: ring var(--auto) linear forwards;
+}
+
+.ringEdge {
+  stroke: #2b2520;
+  stroke-width: 8;
+}
+
+.ringFill {
+  stroke: #fff6dc;
+  stroke-width: 4;
+}
+
+@keyframes ring {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .next {
+    animation: none;
+  }
+
+  .ring rect {
+    animation-timing-function: steps(1, end);
+  }
+}
