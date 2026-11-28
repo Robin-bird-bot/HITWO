@@ -9,6 +9,7 @@
  * (the game's own ItemCard, unrolled), and the drag and click controls.
  * Nothing is saved mid-pack: Back (or a reload) starts the packing over.
  */
+import { useTmHum } from '../../audio/useTmHum';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { BALANCE } from '../../config/balance';
@@ -86,6 +87,8 @@ export function PackingScreen({
 }) {
   const look = usePackingLook();
   const skin = SKINS[look];
+  // The TrailMate machine hums (36-phase-12b.md, section 3; Claude's idea).
+  useTmHum(look === 'trailmate');
   const [seats] = useState(() => seatsFor(seed, hikers));
   const fit = useStage();
   const reduced = useReducedMotion();

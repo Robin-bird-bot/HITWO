@@ -23,6 +23,8 @@ export interface MinigameHiker {
   pack?: Readonly<Partial<Record<string, number>>>;
   /** The items they carry, for Prepare (20-challenge-popup.md, section 4). */
   items?: readonly { uid: string; itemId: string; usesLeft?: number; durability?: number }[];
+  /** Their voice's recordings (36-phase-12b.md, section 10), or none. */
+  voice?: 'man' | 'woman' | 'dog' | 'cat' | 'plush';
 }
 
 /**

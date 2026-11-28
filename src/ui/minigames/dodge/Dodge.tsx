@@ -21,7 +21,8 @@
  * the mouse) goes down.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { useFrameSounds, useMgLoop, type FrameSound } from '../sound';
+import { mgVoice, useFrameSounds, useMgLoop, type FrameSound } from '../sound';
+import { dodgeFrameSounds } from './dodgeSounds';
 import { BALANCE } from '../../../config/balance';
 import { ANIMALS, EAGLE_NAMES, EAGLE_VERSIONS, isAnimal } from '../../../minigames/dodge/animals';
 import { darkness } from '../../../minigames/dodge/attacks/monster';
@@ -48,7 +49,7 @@ import { dodgeLevelPick } from '../../../minigames/catalog';
 import { dodgeBot } from '../../../minigames/dodge/bot';
 import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
-import { TIER_LABELS, type MinigameSettings } from '../../../minigames/types';
+import { TIER_LABELS, type MinigameHiker, type MinigameSettings } from '../../../minigames/types';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
@@ -160,7 +161,7 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
 
   // The game loop: fixed steps, as fast as the screen draws.
   const running = !game.over && !still;
-  useDodgeSounds(game, running);
+  useDodgeSounds(game, running, hikers);
   useEffect(() => {
     if (!running) return;
     let last = performance.now();
@@ -462,9 +463,14 @@ function roundSound(attacker: Attacker, attack: AttackId): string | null {
  * go off as they hit; bees and ants buzz and skitter while they're out; and
  * the party icon's bump when it's hit.
  */
-function useDodgeSounds(game: DodgeState, running: boolean) {
+function useDodgeSounds(game: DodgeState, running: boolean, hikers: readonly MinigameHiker[]) {
+  // The more-sounds pass (36-phase-12b.md, section 11): its warnings keep apart.
+  const lastWarn = useRef(-Infinity);
   useFrameSounds(game, (a, b) => {
     const out: FrameSound[] = [];
+    const more = dodgeFrameSounds(a, b, lastWarn.current);
+    lastWarn.current = more.warnedAt;
+    out.push(...more.sounds);
     const crossed = (t: number) => a.time < t && b.time >= t;
     if (a.time === 0 && b.time > 0 && (b.animal === 'swordBear' || b.animal === 'gunBear')) {
       out.push('dodge.bearRoar');
@@ -481,9 +487,14 @@ function useDodgeSounds(game: DodgeState, running: boolean) {
       else if (p.kind === 'ricochet') out.push('dodge.ricochet');
       else if (p.kind === 'fireAnts') out.push('dodge.antPop');
     }
-    if (b.lastHit && b.lastHit !== a.lastHit) out.push('dodge.hurt');
+    if (b.lastHit && b.lastHit !== a.lastHit) {
+      out.push('dodge.hurt');
+      // And the hiker's "oof" (36-phase-12b.md, section 10).
+      mgVoice(hikers.find((h) => h.id === b.lastHit?.hikerId)?.voice, 'oof');
+    }
     return out;
   });
+  useMgLoop('dodge.herd', running && game.parts.some((p) => p.kind === 'herd'));
   useMgLoop('dodge.bees', running && game.parts.some((p) => p.kind === 'bee'));
   useMgLoop('dodge.ants', running && game.parts.some((p) => ANT_SWARMS.has(p.kind)));
 }

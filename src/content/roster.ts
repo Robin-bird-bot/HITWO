@@ -28,6 +28,11 @@ export interface RosterHiker extends HikerSetup {
   locked?: true;
   /** A variant: the hiker it's a version of. */
   variantOf?: string;
+  /**
+   * A human hiker's voice recordings (36-phase-12b.md, section 10; Wyatt's
+   * list, Nov 28). A variant uses its base hiker's.
+   */
+  voice?: 'man' | 'woman';
   /** How hard they are to play well, 1–10. Never shown in the game. */
   difficulty: number;
   /**
@@ -78,6 +83,7 @@ const ENTRIES: RosterHiker[] = [
   // ── Starters (07-characters.md, "Roster") ──
   // Nov 26 evening: Scout in place of Smith (26-fixes-and-wyatt-trees.md, section 5.3).
   hiker('wyatt', 'Wyatt', 'human', ['naturalist', 'daredevil', 'scout'], {
+    voice: 'man',
     title: 'Rain Hiker',
     starter: true,
     // Phase 10.7: Skill Trails (src/content/trails/trees.ts) in place of slots.
@@ -87,6 +93,7 @@ const ENTRIES: RosterHiker[] = [
     startingBag: NO_KIT,
   }),
   hiker('mom', 'Mom', 'human', ['support', 'merchant', 'trekker'], {
+    voice: 'woman',
     title: 'Doesn’t Like Photos',
     starter: true,
     // Phase 10.7: Skill Trails (src/content/trails/trees.ts) in place of slots.
@@ -114,6 +121,7 @@ const ENTRIES: RosterHiker[] = [
     startingBag: NO_KIT,
   }),
   hiker('gdog', 'Gdog', 'human', ['chef', 'tailor', 'trekker'], {
+    voice: 'woman',
     title: 'The Tiny',
     starter: true,
     // Phase 10.7: Skill Trails (src/content/trails/trees.ts) in place of slots.
@@ -123,6 +131,7 @@ const ENTRIES: RosterHiker[] = [
     startingBag: { blueprints: { count: 2, tier: 1, type: 'food' } },
   }),
   hiker('grandpaWink', 'Grandpa Wink', 'human', ['leader', 'architect', 'packer'], {
+    voice: 'man',
     title: 'Always Prepared',
     starter: true,
     // Phase 10.7: Skill Trails (src/content/trails/trees.ts) in place of slots.
@@ -141,6 +150,7 @@ const ENTRIES: RosterHiker[] = [
     startingBag: NO_KIT,
   }),
   hiker('grandpaSherman', 'Grandpa Sherman', 'human', ['leader', 'jack'], {
+    voice: 'man',
     title: 'Probably Trespassing',
     starter: true,
     // Location (Beach): +1 on a River node, −1 on a Mountain node.
@@ -253,6 +263,7 @@ const ENTRIES: RosterHiker[] = [
 
   // ── Humans ──
   hiker('catie', 'Catie', 'human', ['crafter', 'entertainer'], {
+    voice: 'woman',
     title: 'The Artist',
     // Action (crafting): +1 crafting, −1 scavenging.
     slots: slots('U nuggetPuker', 'U artist', 'T/U linguist', 'M action:craft/scavenge'),
@@ -261,6 +272,7 @@ const ENTRIES: RosterHiker[] = [
     startingBag: { blueprints: { count: 1, tier: 1 } },
   }),
   hiker('melissa', 'Melissa', 'human', ['support', 'scout'], {
+    voice: 'woman',
     title: 'The Bossy',
     slots: slots('T coach', 'T fast', 'M soccerMom', 'M bossy'),
     difficulty: 6,
@@ -268,6 +280,7 @@ const ENTRIES: RosterHiker[] = [
     startingBag: NO_KIT,
   }),
   hiker('leah', 'Leah', 'human', ['support'], {
+    voice: 'woman',
     title: 'The Short One',
     slots: slots('T rabbitDiet', 'T short', 'T/U supportive', 'M chatty'),
     difficulty: 6,
@@ -275,6 +288,7 @@ const ENTRIES: RosterHiker[] = [
     startingBag: NO_KIT,
   }),
   hiker('erin', 'Erin', 'human', ['crafter', 'support'], {
+    voice: 'woman',
     title: 'Modern Art',
     slots: slots('U artisanArchitect', 'U collaborative', 'U teacher', 'M chatty'),
     difficulty: 4,
@@ -282,6 +296,7 @@ const ENTRIES: RosterHiker[] = [
     startingBag: { blueprints: { count: 1, tier: 1, type: 'shelter' } },
   }),
   hiker('jackson', 'Jackson', 'human', ['scavenger'], {
+    voice: 'man',
     title: 'The Homebody',
     slots: slots('U archaeologist', 'U thumb:forest', 'M conservationist:forest'),
     difficulty: 3,
@@ -289,6 +304,7 @@ const ENTRIES: RosterHiker[] = [
     startingBag: NO_KIT,
   }),
   hiker('anni', 'Anni', 'human', ['scout'], {
+    voice: 'woman',
     title: 'The Traveler',
     slots: slots('T independent', 'T scout', 'M traveler:tend'),
     difficulty: 2,
@@ -296,6 +312,7 @@ const ENTRIES: RosterHiker[] = [
     startingBag: NO_KIT,
   }),
   hiker('mitchell', 'Mitchell', 'human', ['crafter'], {
+    voice: 'man',
     title: 'Cat Lover',
     slots: slots('U stylish', 'U carefulHands', 'M extrinsic', 'M catPerson'),
     difficulty: 5,
@@ -303,6 +320,7 @@ const ENTRIES: RosterHiker[] = [
     startingBag: NO_KIT,
   }),
   hiker('nathan', 'Nathan', 'human', ['entertainer'], {
+    voice: 'man',
     title: 'The Singer',
     slots: slots('U singer', 'U liberal', 'M dressed'),
     difficulty: 4,
@@ -310,16 +328,19 @@ const ENTRIES: RosterHiker[] = [
     startingBag: NO_KIT,
   }),
   hiker('ben', 'Ben', 'human', ['hardy'], {
+    voice: 'man',
     slots: slots('T thrillSeeker', 'T shrugOff', 'M thrillSeekerMorale'),
     difficulty: 3,
     startingBag: NO_KIT,
   }),
   hiker('mindy', 'Mindy', 'human', ['support', 'entertainer'], {
+    voice: 'woman',
     slots: slots('T transparent', 'U therapist', 'M chatty'),
     difficulty: 5,
     startingBag: NO_KIT,
   }),
   hiker('madeline', 'Madeline', 'human', ['support', 'entertainer'], {
+    voice: 'woman',
     title: 'The Crazy Therapist',
     slots: slots('U therapist', 'U comedian', 'M extrovert'),
     difficulty: 4,
@@ -383,6 +404,7 @@ const ENTRIES: RosterHiker[] = [
     startingBag: NO_KIT,
   }),
   hiker('wywee', 'Wywee', 'human', ['leader', 'support'], {
+    voice: 'man',
     variantOf: 'wyatt',
     slots: slots('T easyMode', 'T supportive', 'M rainLover'),
     difficulty: 2,
@@ -534,3 +556,18 @@ export const canJoin = (party: readonly string[], id: string): boolean =>
 export const DEFAULT_PARTY: readonly RosterHiker[] = ROSTER.filter(
   (h) => h.starter && !h.locked,
 ).slice(0, 4);
+
+/** Whose recordings a hiker's voice plays: a man's or woman's, or their family's. */
+export type VoiceKind = 'man' | 'woman' | 'dog' | 'cat' | 'plush';
+
+/**
+ * A hiker's voice (36-phase-12b.md, section 10): dogs, cats and plush use
+ * their family; a human uses the roster's (a variant, its base hiker's), or
+ * none when the roster doesn't say.
+ */
+export function voiceOf(hiker: { characterId?: string; family: Family }): VoiceKind | null {
+  if (hiker.family !== 'human') return hiker.family;
+  const id = hiker.characterId;
+  if (!id) return null;
+  return ROSTER_BY_ID.get(id)?.voice ?? ROSTER_BY_ID.get(baseOf(id))?.voice ?? null;
+}

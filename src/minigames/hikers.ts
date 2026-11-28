@@ -6,7 +6,7 @@
  */
 import { BALANCE } from '../config/balance';
 import { RESOURCES } from '../content/resources';
-import { ROSTER_BY_ID } from '../content/roster';
+import { ROSTER_BY_ID, voiceOf } from '../content/roster';
 import { ITEMS } from '../content/items';
 import { valueAt } from '../engine/items/quality';
 import { int, pick, seedRng } from '../engine/rng';
@@ -22,11 +22,14 @@ const ART_ID: Readonly<Record<string, string>> = { grandpaWink: 'wink' };
 export function minigameHiker(id: string, color?: string): MinigameHiker {
   const roster = ROSTER_BY_ID.get(id);
   const art = ART_ID[id] ?? id;
+  // Their voice (36-phase-12b.md, section 10), for the testing tab's hikers.
+  const voice = roster ? voiceOf(roster) : null;
   return {
     id,
     name: roster?.name.replace(/^Grandpa /, '') ?? id,
     color: color ?? COLORS[art] ?? '#C9C2B2',
     art,
+    ...(voice ? { voice } : {}),
   };
 }
 

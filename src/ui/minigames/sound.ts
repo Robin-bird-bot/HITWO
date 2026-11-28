@@ -13,6 +13,8 @@
  */
 import { useEffect, useRef } from 'react';
 import { loop, sfx, type LoopHandle, type SfxOptions, type SoundHandle } from '../../audio/engine';
+import { playVoice, voiceId, type VoiceMoment } from '../../audio/hikerVoices';
+import type { VoiceKind } from '../../content/roster';
 import { hurryRate } from '../../audio/music';
 import { music } from '../../audio/musicPlayer';
 
@@ -84,6 +86,12 @@ const SILENT: SoundHandle = { stop() {} };
 export function mgSfx(id: string, options?: SfxOptions): SoundHandle {
   if (mutedBy > 0) return SILENT;
   return sfx(id, options);
+}
+
+/** A hiker's voice in a minigame (36-phase-12b.md, section 10): silent in the demo. */
+export function mgVoice(voice: VoiceKind | undefined, moment: VoiceMoment): void {
+  if (mutedBy > 0 || !voice) return;
+  playVoice(voiceId(voice, moment));
 }
 
 /** A game's loop while `on` (and the game is on screen), fading in and out. */
@@ -161,11 +169,17 @@ export function useTurnSound(key: string | number | null | undefined): void {
 }
 
 /** `mg.hikerPassed` or `mg.hikerFailed` as each hiker's part ends. */
-export function useHikerResults(results: Readonly<Record<string, 'passed' | 'failed' | null>>) {
+export function useHikerResults(
+  results: Readonly<Record<string, 'passed' | 'failed' | null>>,
+  voices: Readonly<Record<string, VoiceKind | undefined>> = {},
+) {
   const was = useRef(results);
   useEffect(() => {
     for (const [id, r] of Object.entries(results)) {
-      if (r && was.current[id] !== r) mgSfx(r === 'passed' ? 'mg.hikerPassed' : 'mg.hikerFailed');
+      if (!r || was.current[id] === r) continue;
+      mgSfx(r === 'passed' ? 'mg.hikerPassed' : 'mg.hikerFailed');
+      // A failed part: their "oof".
+      if (r === 'failed') mgVoice(voices[id], 'oof');
     }
     was.current = results;
   });

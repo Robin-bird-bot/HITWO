@@ -10,6 +10,7 @@
  *   for now (the challenge picture, cropped to 2:3 by the frame).
  * - **IF YOU FAIL:** the punishment, with its numbers rolled.
  */
+import { voiceOf } from '../../content/roster';
 import { asset } from '../../config/assets';
 import {
   CHALLENGE_OPTIONS,
@@ -78,6 +79,7 @@ export function minigameHikersFor(state: GameState, open: OpenChallenge): Miniga
   return challengeHikers(state, open).map((h) => {
     const pack = prepPack(h);
     const look = minigameHiker(h.characterId ?? h.id, h.color);
+    const voice = voiceOf(h);
     return {
       id: h.id,
       name: h.name,
@@ -85,6 +87,7 @@ export function minigameHikersFor(state: GameState, open: OpenChallenge): Miniga
       art: look.art,
       pack: pack.resources,
       items: pack.items,
+      ...(voice ? { voice } : {}),
     };
   });
 }

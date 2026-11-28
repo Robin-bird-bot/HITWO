@@ -19,6 +19,7 @@
  * settings: the flow never touches the game store.
  */
 import { audio, sfx } from '../../audio/engine';
+import { useTmHum } from '../../audio/useTmHum';
 import { MUSIC_LAYER, useMusic } from '../../audio/useMusic';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { BALANCE } from '../../config/balance';
@@ -180,6 +181,8 @@ export function MinigameFlow({
   }, [stage]);
 
   const turned = stage === 'turning' || stage === 'playing';
+  // The pop-up's minigame preview is a TrailMate screen: it hums (36-phase-12b.md, section 3).
+  useTmHum(stage === 'popup');
   // The music (32-audio-system.md, section 5): the briefing under the pop-up,
   // the game's piece while it plays (Big Trouble for the Woods Monster).
   useMusic(

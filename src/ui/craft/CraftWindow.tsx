@@ -46,6 +46,7 @@ import { NODE_IMAGE, NODE_NAME } from '../map/looks';
 import { ItemBack } from '../scavenge/ItemBack';
 import { useDraggable } from '../windows/useDraggable';
 import { fitCardRow, rowWidth } from '../layout/fitCardRow';
+import { useTmHum } from '../../audio/useTmHum';
 import styles from './CraftWindow.module.css';
 import { recipeWords, resName } from './craftWords';
 import { keyEnough, swapInto, swapOptions } from './craftSwap';
@@ -89,6 +90,8 @@ export function CraftWindow(props: CraftWindowProps) {
   const type: ItemTypeName = pending?.type ?? 'tool';
   // The Crafting look (35-ui-overhaul.md, section 1): Paper, or the TrailMate handheld.
   const look = useCraftingLook();
+  // The TrailMate look hums (36-phase-12b.md, section 3; Claude's idea).
+  useTmHum(look === 'trailmate');
   // After a craft: the log events from here on say what was made.
   const [madeFrom, setMadeFrom] = useState<number | null>(null);
   const { ref, windowProps, translate } = useDraggable<HTMLDivElement>('craft');
