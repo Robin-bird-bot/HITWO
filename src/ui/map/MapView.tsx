@@ -28,6 +28,8 @@ import {
   type Camera,
 } from './mapLayout';
 import { tileLook } from './looks';
+import { NightLights } from './NightLights';
+import { nightPools } from './nightPools';
 import styles from './MapView.module.css';
 import { LineBadges, TrailLines } from './TrailLines';
 import type { MapGeometry } from './illustrated/geometry';
@@ -100,6 +102,8 @@ interface MapViewProps {
   table?: boolean;
   /** It's snowing: people's footsteps crunch. */
   snowing?: boolean;
+  /** Night: darkness, with a lantern on each token and the campfire (36-phase-12b.md, section 4). */
+  night?: boolean;
   /** Each glowing tile's cost while a hiker picks where to walk (the wheel's Move). */
   costs?: Readonly<Record<string, string>>;
   /** The Illustrated map's bridges, where paths cross water. */
@@ -166,6 +170,7 @@ export function MapView({
   underlay,
   table = false,
   snowing = false,
+  night = false,
   costs,
   bridges,
   labels,
@@ -321,6 +326,15 @@ export function MapView({
           ))}
           <LineBadges section={section} />
           {labels}
+          {night && (
+            <NightLights
+              pools={nightPools(hikers, (id) => {
+                const t = section.tiles[id];
+                return t ? place.center(t) : undefined;
+              })}
+              camera={camera}
+            />
+          )}
           <HikerTokens
             section={section}
             hikers={hikers}
@@ -333,6 +347,7 @@ export function MapView({
             {...(hikerDrag ? { canDrag: hikerDrag.canDrag } : {})}
             {...(order ? { order } : {})}
             snowing={snowing}
+            night={night}
           />
           {overlay}
           {dragged && (
