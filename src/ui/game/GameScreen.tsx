@@ -1986,7 +1986,7 @@ export function GameScreen({
                   glow={campGlow}
                   onSeen={() => dispatch({ type: 'campRecap' })}
                   onSpend={() => setCamp({ ...camp, step: 'picker' })}
-                  onDone={endNight}
+                  onDone={closeCamp}
                 />
               )}
               {camp?.step === 'picker' && bigOk && (
