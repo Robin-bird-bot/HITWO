@@ -1,26 +1,37 @@
 /**
- * The night camp recap (35-ui-overhaul.md, section 7; the prototype's
- * `nightCamp`): when the night ends, the map dims to a night tint with a
- * campfire glow on the party's tile and fireflies, and a paper tag lists
- * TONIGHT AT CAMP: the XP since the last recap, one line at a time, then the
- * total. The party bar fills, and each level reached stamps PARTY LEVEL N!
- * with rays and confetti. Then SPEND POINTS (when there are any) and LATER,
- * or CONTINUE. A click or a key skips to the end first.
+ * The night camp recap (36-phase-12b.md, section 5; the prototype's
+ * `nightCamp`): not a window but the whole screen, covered in a dark blur
+ * with fireflies above it. DAY 3 · MEADOW · THE PARTY MAKES CAMP; a strip of
+ * nights slides from last night to tonight; what earned XP comes in as small
+ * chips, then +15 XP TODAY; one smooth bar fills (no ticks) with `xp.fill`
+ * rising as it goes. At the end of a level PARTY LEVEL 3! stamps on over the
+ * bar with rays and confetti, and the bar fills again from 0 with what's
+ * left. Then SPEND POINTS (when there are any) and LATER, or CONTINUE. A
+ * click or a key skips to the end first.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { sfx } from '../../audio/engine';
+import { loop, sfx, type LoopHandle } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
 import { partyOf, treesOf, xpForLevel, type GameState } from '../../engine';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { Icon } from '../icons/Icon';
 import { BIOME_NAMES } from '../title/describeSave';
-import { levelFill } from '../trails/partyProgress';
-import { barTicks, campTimeline, recapPlan, type CampStep } from './campRecap';
+import {
+  barFills,
+  campTimeline,
+  easeInOut,
+  moonShade,
+  nightStrip,
+  recapPlan,
+  type CampStep,
+} from './campRecap';
 import styles from './NightCamp.module.css';
 
 const C = BALANCE.ui.overhaul.camp;
 const ROMAN = ['', 'I', 'II', 'III'];
 const CONFETTI = ['#E9B44C', '#9466C4', '#fff3c4', '#E2683C', '#4A8FD4'];
+/** The strip's nights, each this wide (stage px). */
+const NIGHT_W = 333;
 
 /** A steady scatter (the same each time), 0–1. */
 const scatter = (i: number, k: number) => {
@@ -30,14 +41,14 @@ const scatter = (i: number, k: number) => {
 
 export function NightCamp({
   state,
-  glow,
+  night = true,
   onSeen,
   onSpend,
   onDone,
 }: {
   state: GameState;
-  /** Where the campfire glows, in stage pixels: the party's tile. */
-  glow: { x: number; y: number } | null;
+  /** At the night's end (the nights roll); otherwise a level-up shown around the station. */
+  night?: boolean;
   /** The recap played to its end: the party bar as it is now is the one to show. */
   onSeen(): void;
   onSpend(): void;
@@ -46,27 +57,82 @@ export function NightCamp({
   const reduced = useReducedMotion();
   // What tonight shows is fixed when it opens.
   const [plan] = useState(() => recapPlan(state));
-  const ticks = useMemo(() => barTicks(plan), [plan]);
-  const steps = useMemo(() => campTimeline(plan, ticks, { reduced }), [plan, ticks, reduced]);
+  const fills = useMemo(() => barFills(plan), [plan]);
+  const steps = useMemo(
+    () => campTimeline(plan, fills, { reduced, night }),
+    [plan, fills, reduced, night],
+  );
   const [upTo, setUpTo] = useState(-1);
   const upToRef = useRef(-1);
   const last = steps.length - 1;
+  // The bar: the XP it shows now, while a fill animates.
+  const [barXp, setBarXp] = useState(plan.from.xp);
+  const frame = useRef(0);
+  const fillSound = useRef<LoopHandle | null>(null);
 
-  useEffect(() => {
-    const play = (step: CampStep) => {
-      if (!step.sound) return;
+  const stopFill = () => {
+    cancelAnimationFrame(frame.current);
+    fillSound.current?.fadeOut(0.15);
+    fillSound.current = null;
+  };
+
+  /** A fill: the bar eases from its start to its end, the loop rising with it. */
+  const runFill = (index: number, ms: number) => {
+    const f = fills[index];
+    if (!f) return;
+    stopFill();
+    const lo = xpForLevel(f.level);
+    const size = Math.max(1, xpForLevel(f.level + 1) - lo);
+    if (ms <= 0) {
+      setBarXp(f.to);
+      return;
+    }
+    fillSound.current = loop('xp.fill', { fadeIn: 0.05 });
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / ms);
+      const xp = f.from + (f.to - f.from) * easeInOut(t);
+      setBarXp(xp);
+      fillSound.current?.setRate(1 + (C.fillRate - 1) * Math.min(1, (xp - lo) / size));
+      if (t < 1) frame.current = requestAnimationFrame(tick);
+      else stopFill();
+    };
+    frame.current = requestAnimationFrame(tick);
+  };
+
+  const apply = (step: CampStep) => {
+    if (step.sound) {
       const { id, rate, volume } = step.sound;
       sfx(id, { ...(rate ? { rate } : {}), ...(volume ? { volume } : {}) });
-    };
+    }
+    if (step.kind === 'fill') runFill(step.index, step.ms);
+    else if (step.kind === 'levelUp') {
+      // The fill before it is done: the bar is at its end.
+      stopFill();
+      const before = [...fills].reverse().find((f) => f.levelUp === step.level);
+      if (before) setBarXp(before.to);
+    }
+  };
+  const applyRef = useRef(apply);
+  useEffect(() => {
+    applyRef.current = apply;
+  });
+
+  useEffect(() => {
     const timers = steps.map((step, i) =>
       setTimeout(() => {
         if (i <= upToRef.current) return;
         upToRef.current = i;
-        play(step);
+        applyRef.current(step);
         setUpTo(i);
       }, step.at),
     );
-    return () => timers.forEach(clearTimeout);
+    return () => {
+      timers.forEach(clearTimeout);
+      cancelAnimationFrame(frame.current);
+      fillSound.current?.fadeOut(0.1);
+      fillSound.current = null;
+    };
   }, [steps]);
 
   // A click or a key skips to the end (a level-up it passes still plays its jingle).
@@ -75,6 +141,8 @@ export function NightCamp({
     const passed = steps.slice(upToRef.current + 1).some((s) => s.kind === 'levelUp');
     upToRef.current = last;
     setUpTo(last);
+    stopFill();
+    setBarXp(plan.to.xp);
     if (passed) sfx('levelUp');
     return true;
   };
@@ -92,29 +160,14 @@ export function NightCamp({
 
   // Where the recap is now.
   const applied = steps.slice(0, upTo + 1);
-  const lines = applied.filter((s) => s.kind === 'line').length;
-  const totalShown = applied.some((s) => s.kind === 'total');
-  const tickAt = applied.findLast((s) => s.kind === 'tick');
-  const tick = tickAt?.kind === 'tick' ? ticks[tickAt.index] : undefined;
+  const has = (kind: CampStep['kind']) => applied.some((s) => s.kind === kind);
+  const fillAt = applied.findLast((s) => s.kind === 'fill');
+  const fill = fillAt?.kind === 'fill' ? fills[fillAt.index] : undefined;
   const levelAt = applied.findLast((s) => s.kind === 'levelUp');
   const leveled = levelAt?.kind === 'levelUp' ? levelAt.level : undefined;
-  const chips = applied.some((s) => s.kind === 'chips');
   const done = upTo >= last;
-
-  // Each level-up shakes the tag.
-  const cardRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (leveled === undefined || reduced) return;
-    cardRef.current?.animate(
-      [
-        { transform: 'translate(0, 0)' },
-        { transform: 'translate(-5px, 3px)' },
-        { transform: 'translate(4px, -2px)' },
-        { transform: 'translate(0, 0)' },
-      ],
-      { duration: 280 },
-    );
-  }, [leveled, reduced]);
+  // A level-up's stamp stays until the bar starts filling again.
+  const stamped = leveled !== undefined && (!fill || fill.level < leveled) ? leveled : undefined;
 
   const seen = useRef(false);
   useEffect(() => {
@@ -123,18 +176,23 @@ export function NightCamp({
     onSeen();
   }, [done, onSeen]);
 
-  const level = tick?.level ?? leveled ?? plan.from.level;
-  const xp = tick?.xp ?? plan.from.xp;
-  // Before a level-up's hold ends, the bar stays full.
-  const full = !!leveled && (!tick || tick.level < leveled);
-  const fill = full ? 1 : levelFill(xp, level);
-  const shownLevel = leveled ?? level;
-  const into = xp - xpForLevel(level);
-  const size = xpForLevel(level + 1) - xpForLevel(level);
+  const level = fill?.level ?? plan.from.level;
+  const lo = xpForLevel(level);
+  const size = Math.max(1, xpForLevel(level + 1) - lo);
+  const shownXp = done ? plan.to.xp : barXp;
+  const shownLevel = done ? plan.to.level : (leveled ?? level);
+  const doneLo = xpForLevel(shownLevel);
+  const doneSize = Math.max(1, xpForLevel(shownLevel + 1) - doneLo);
+  const into = done ? shownXp - doneLo : stamped !== undefined ? size : Math.round(shownXp) - lo;
+  const ofSize = done ? doneSize : size;
+  const width = Math.max(0, Math.min(1, into / ofSize));
 
   const points = partyOf(state).points;
   const canSpend = points > 0 && state.hikers.some((h) => h.status !== 'abandoned' && !!treesOf(h));
   const biome = BIOME_NAMES[state.section.biome].toUpperCase();
+  const strip = nightStrip(state.day);
+  const rolled = !night || has('roll');
+  const centered = rolled ? strip.to : strip.from;
 
   const flies = useMemo(
     () =>
@@ -150,19 +208,8 @@ export function NightCamp({
   );
 
   return (
-    <div
-      className={styles.camp}
-      style={
-        {
-          '--cx': `${glow?.x ?? 800}px`,
-          '--cy': `${glow?.y ?? 500}px`,
-        } as CSSProperties
-      }
-      onPointerDown={() => skip()}
-      data-sound="none"
-    >
-      <div className={styles.veil} aria-hidden="true" />
-      <div className={styles.glow} aria-hidden="true" />
+    <div className={styles.camp} onPointerDown={() => skip()} data-sound="none">
+      <div className={styles.cover} aria-hidden="true" />
       <div className={styles.flies} aria-hidden="true">
         {flies.map((f, i) => (
           <i
@@ -181,68 +228,82 @@ export function NightCamp({
         ))}
       </div>
 
-      <section ref={cardRef} className={styles.card} role="dialog" aria-label="Tonight at camp">
-        {leveled !== undefined && <div className={styles.rays} aria-hidden="true" />}
-        {leveled !== undefined && (
-          <div key={leveled} className={styles.stamp} role="status">
-            PARTY LEVEL {leveled}!
+      <section className={styles.wrap} role="dialog" aria-label="Tonight at camp">
+        {stamped !== undefined && <div className={styles.rays} aria-hidden="true" />}
+        <p className={styles.label}>
+          DAY {state.day} · {biome} · {night ? 'THE PARTY MAKES CAMP' : 'THE PARTY LEVELS UP'}
+        </p>
+
+        {night && (
+          <div className={styles.nights} aria-hidden="true">
+            <div
+              className={styles.track}
+              data-still={!rolled || reduced || undefined}
+              style={{ transform: `translateX(${500 - NIGHT_W / 2 - (centered - 1) * NIGHT_W}px)` }}
+            >
+              {strip.nights.map((k) => (
+                <div key={k} className={styles.night} data-now={k === centered || undefined}>
+                  <Moon k={k} />
+                  <b>NIGHT {k}</b>
+                </div>
+              ))}
+            </div>
           </div>
         )}
-        <header className={styles.top}>
-          <span className={styles.label}>TONIGHT AT CAMP</span>
-          <span className={styles.label}>
-            DAY {state.day} · {biome}
-          </span>
-        </header>
 
-        <div className={styles.rows}>
-          {plan.lines.slice(0, lines).map((l) => (
-            <div key={l.key} className={styles.row}>
-              <Icon name={l.icon} size={17} />
+        <div className={styles.chips} data-on={has('chips') || undefined}>
+          {plan.lines.map((l, i) => (
+            <span
+              key={l.key}
+              className={styles.chip}
+              style={{ transitionDelay: `${i * C.chipGapMs}ms` }}
+            >
+              <Icon name={l.icon} size={15} />
               <span>{l.text}</span>
               <b data-lost={l.xp < 0 || undefined}>
                 {l.xp < 0 ? '−' : '+'}
                 {Math.abs(l.xp)}
               </b>
-            </div>
+            </span>
           ))}
-          {totalShown && !plan.lines.length && <p className={styles.quiet}>No XP today.</p>}
-          {totalShown && (
-            <div className={`${styles.row} ${styles.total}`}>
-              <span />
-              <span className={styles.label}>TODAY</span>
-              <b>
-                {plan.total < 0 ? '−' : '+'}
-                {Math.abs(plan.total)} XP
-              </b>
+          {!plan.lines.length && <span className={styles.quiet}>No XP today.</span>}
+        </div>
+        <p className={styles.today} data-on={has('today') || undefined}>
+          {plan.total < 0 ? '−' : '+'}
+          {Math.abs(plan.total)} XP TODAY
+        </p>
+
+        <div className={styles.xp}>
+          <div className={styles.level} key={shownLevel} data-pop={leveled ?? undefined}>
+            <span>PARTY LV</span>
+            <b>{shownLevel}</b>
+            {stamped !== undefined && !reduced && <Confetti />}
+          </div>
+          <div className={styles.bar} data-flash={stamped ?? undefined}>
+            <i style={{ width: `${width * 100}%` }}>
+              <s />
+            </i>
+          </div>
+          <span className={styles.num}>
+            {Math.max(0, Math.round(into))} / {ofSize} XP
+          </span>
+          {stamped !== undefined && (
+            <div key={stamped} className={styles.stamp} role="status">
+              PARTY LEVEL {stamped}!
             </div>
           )}
         </div>
 
-        <div className={styles.xp}>
-          <div className={styles.level} data-pop={leveled ?? undefined} key={shownLevel}>
-            <span>PARTY LV</span>
-            <b>{shownLevel}</b>
-            {leveled !== undefined && !reduced && <Confetti />}
-          </div>
-          <div className={styles.bar} data-flash={full || undefined}>
-            <i style={{ width: `${fill * 100}%` }} />
-            <span>
-              {full ? size : Math.max(0, into)} / {size} XP
-            </span>
-          </div>
-        </div>
-
-        <div className={styles.chips}>
-          {chips && plan.points > 0 && (
-            <span className={styles.chip} data-tone="pos">
+        <div className={styles.news}>
+          {has('news') && plan.points > 0 && (
+            <span className={styles.newsChip}>
               <Icon name="star" size={14} />+{plan.points} point{plan.points === 1 ? '' : 's'} to
               spend
             </span>
           )}
-          {chips &&
+          {has('news') &&
             plan.opened.map((tier) => (
-              <span key={tier} className={styles.chip}>
+              <span key={tier} className={styles.newsChip}>
                 <Icon name="sparkles" size={14} />
                 Tier {ROMAN[tier]} steps are open
               </span>
@@ -271,6 +332,24 @@ export function NightCamp({
         </div>
       </section>
     </div>
+  );
+}
+
+/** A moon a little fuller each night (Claude's idea). */
+function Moon({ k }: { k: number }) {
+  const id = `moon-${k}`;
+  return (
+    <svg width="64" height="64" viewBox="-30 -30 60 60">
+      <defs>
+        <mask id={id}>
+          <rect x="-30" y="-30" width="60" height="60" fill="#fff" />
+          <circle cx={moonShade(k)} cy="-3" r="25" fill="#000" />
+        </mask>
+      </defs>
+      <circle r="24" fill="#2a2f4a" />
+      <circle r="24" fill="#fff3c4" mask={`url(#${id})`} />
+      <circle r="24" fill="none" stroke="#fff3c4" strokeOpacity="0.35" strokeWidth="1.5" />
+    </svg>
   );
 }
 

@@ -4,7 +4,7 @@ import { fixtureGame, hiker, run } from '../../engine/test/fixtures';
 import { gainXp, loseXp } from '../../engine/xp';
 import { describeLog } from '../log/describeLog';
 import { shownProgress } from '../trails/partyProgress';
-import { barTicks, campTimeline, recapPlan, xpPerTick } from './campRecap';
+import { barFills, campTimeline, fillMs, nightStrip, recapPlan } from './campRecap';
 import { BALANCE } from '../../config/balance';
 
 const C = BALANCE.ui.overhaul.camp;
@@ -80,49 +80,67 @@ describe('the night camp recap (35-ui-overhaul.md, section 7)', () => {
       const s = structuredClone(fixtureGame());
       gainXp(s, hiker(s, 'ash'), xp, 'checkpoint', 'Reached the checkpoint');
       const plan = recapPlan(s);
-      const ticks = barTicks(plan);
+      const fills = barFills(plan);
       expect(plan.levels).toEqual(levels);
-      expect(ticks.filter((t) => t.levelUp).map((t) => t.levelUp)).toEqual(levels);
-      expect(ticks.at(-1)?.xp).toBe(xp);
+      expect(fills.filter((f) => f.levelUp).map((f) => f.levelUp)).toEqual(levels);
+      expect(fills.at(-1)?.to).toBe(xp);
       expect(plan.points).toBe(s.party?.points);
-      const steps = campTimeline(plan, ticks);
+      const steps = campTimeline(plan, fills);
       expect(steps.filter((t) => t.sound?.id === 'levelUp')).toHaveLength(levels.length);
-      expect(steps.filter((t) => t.kind === 'chips')).toHaveLength(levels.length ? 1 : 0);
+      expect(steps.filter((t) => t.kind === 'news')).toHaveLength(levels.length ? 1 : 0);
       // Tier II opens at party level 2.
       expect(plan.opened).toEqual(levels.length === 2 ? [2] : []);
     }
   });
 
-  it('fills one XP a tick, or several when one at a time would take over 3 s', () => {
-    expect(xpPerTick(20)).toBe(1);
-    expect(xpPerTick(Math.floor(C.maxFillMs / C.tickMs))).toBe(1);
-    expect(xpPerTick(100)).toBe(Math.ceil((100 * C.tickMs) / C.maxFillMs));
+  it('fills one smooth bar per level, with no ticks (36-phase-12b.md, section 5)', () => {
     const plan = { from: { xp: 0, level: 0 }, to: { xp: 100, level: 3 } };
-    const ticks = barTicks(plan);
-    const fills = ticks.filter((t) => !t.levelUp);
+    const fills = barFills(plan);
     // It stops at each level's end, so no level is skipped over.
-    expect(fills.filter((t) => t.fill === 1).map((t) => t.xp)).toEqual([20, 50, 90]);
-    expect(ticks.at(-1)?.xp).toBe(100);
+    expect(fills).toEqual([
+      { level: 0, from: 0, to: 20, levelUp: 1 },
+      { level: 1, from: 20, to: 50, levelUp: 2 },
+      { level: 2, from: 50, to: 90, levelUp: 3 },
+      { level: 3, from: 90, to: 100 },
+    ]);
+    // [70 ms] an XP, at least [0.3 s].
+    expect(fillMs(fills[1]!)).toBe(30 * C.fillMsPerXp);
+    expect(fillMs({ level: 0, from: 5, to: 6 })).toBe(C.fillMinMs);
+    const steps = campTimeline(recapPlan(busyDay()), barFills(plan));
+    expect(steps.some((t) => (t.kind as string) === 'tick')).toBe(false);
+    expect(steps.some((t) => t.sound?.id === 'xp.gain')).toBe(false);
   });
 
-  it('brings the lines in 0.42 s apart, then the bar one tick at a time', () => {
+  it('rolls the nights to tonight first, then the chips, the total and the bar', () => {
     const plan = recapPlan(busyDay());
-    const steps = campTimeline(plan, barTicks(plan));
-    const lines = steps.filter((t) => t.kind === 'line').map((t) => t.at);
-    expect(lines).toEqual(plan.lines.map((_, i) => C.startMs + i * C.lineGapMs));
-    const ticks = steps.filter((t) => t.kind === 'tick');
-    expect(ticks[1]!.at - ticks[0]!.at).toBe(C.tickMs);
+    const steps = campTimeline(plan, barFills(plan));
+    expect(steps.map((t) => t.kind).slice(0, 3)).toEqual(['roll', 'chips', 'today']);
+    expect(steps[0]).toMatchObject({ at: C.startMs, sound: { id: 'camp.nightRoll' } });
+    const fill = steps.find((t) => t.kind === 'fill');
+    expect(fill && fill.at).toBeGreaterThan(steps[2]!.at);
     expect(steps.at(-1)?.kind).toBe('done');
+    // Away from the night's end (a level-up after the station): no roll.
+    expect(campTimeline(plan, barFills(plan), { night: false })[0]?.kind).toBe('chips');
+  });
+
+  it('lands the strip on tonight, with last night and tomorrow either side', () => {
+    expect(nightStrip(3)).toMatchObject({ from: 2, to: 3 });
+    expect(nightStrip(3).nights).toEqual([1, 2, 3, 4, 5]);
+    expect(nightStrip(1)).toMatchObject({ from: 1, to: 1 });
+    expect(nightStrip(1).nights[0]).toBe(1);
   });
 
   it('skips the animation with reduced motion: everything at once, one jingle', () => {
     const s = structuredClone(fixtureGame());
     gainXp(s, hiker(s, 'ash'), 55, 'checkpoint', 'Reached the checkpoint');
     const plan = recapPlan(s);
-    const steps = campTimeline(plan, barTicks(plan), { reduced: true });
+    const fills = barFills(plan);
+    const steps = campTimeline(plan, fills, { reduced: true });
     expect(steps.every((t) => t.at === 0)).toBe(true);
     expect(steps.filter((t) => t.sound).map((t) => t.sound?.id)).toEqual(['levelUp']);
     expect(steps.filter((t) => t.kind === 'levelUp')).toHaveLength(2);
+    // The bar jumps to its end.
+    expect(steps.find((t) => t.kind === 'fill')).toMatchObject({ index: fills.length - 1, ms: 0 });
     expect(steps.at(-1)?.kind).toBe('done');
   });
 

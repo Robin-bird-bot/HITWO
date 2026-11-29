@@ -59,6 +59,8 @@ export interface LoopHandle {
   fadeOut(seconds?: number): void;
   /** Glides to a new level (times the sound's own) over this many seconds. */
   setVolume(volume: number, seconds?: number): void;
+  /** Plays faster (higher) or slower: the night recap's rising fill. */
+  setRate(rate: number): void;
 }
 
 /** The levels Settings → Sound sets. */
@@ -82,6 +84,7 @@ class Loop implements LoopHandle {
   private source: AudioBufferSourceNode | null = null;
   private gain: GainNode | null = null;
   private level: number;
+  private rate = 1;
   private stopped = false;
 
   constructor(engine: AudioEngine, id: string, options: LoopOptions) {
@@ -107,6 +110,7 @@ class Loop implements LoopHandle {
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.loop = true;
+    source.playbackRate.value = this.rate;
     source.connect(gain).connect(this.engine.busInput(entry.bus) ?? context.destination);
     source.start(t);
     this.source = source;
@@ -125,6 +129,14 @@ class Loop implements LoopHandle {
     gain.gain.setValueAtTime(gain.gain.value, t);
     gain.gain.linearRampToValueAtTime(0, t + Math.max(0.01, seconds));
     source.stop(t + Math.max(0.01, seconds) + 0.05);
+  }
+
+  setRate(rate: number): void {
+    this.rate = rate;
+    const context = this.engine.context;
+    if (this.source && context && !this.stopped) {
+      this.source.playbackRate.setTargetAtTime(rate, context.currentTime, 0.03);
+    }
   }
 
   setVolume(volume: number, seconds = 0.5): void {
