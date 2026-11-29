@@ -4964,6 +4964,13 @@ export const BALANCE = {
         dealGapMs: 110,
       },
       /**
+       * When everyone has acted (36-phase-12b.md, section 7): the big button
+       * shows `showMs` after the last action; with "Move on when everyone has
+       * acted" on, its ring fills and the phase ends after `autoMs`.
+       * TODO(wyatt): [1.5 s]; the 0.35 s is the prototype's.
+       */
+      next: { showMs: 350, autoMs: 1500 },
+      /**
        * Night on the map (36-phase-12b.md, section 4): a navy darkness at
        * `darkness` from dusk to dawn, with soft pools of light (world px at
        * 100% zoom): each hiker's lantern, beside their token, and the

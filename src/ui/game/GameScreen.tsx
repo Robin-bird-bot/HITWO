@@ -174,6 +174,8 @@ import { NightCamp } from '../night/NightCamp';
 import { LoadingScreen } from '../loading/LoadingScreen';
 import { spotlight, spotlightView, stageToClient, type Point } from '../transition/transition';
 import { canOpenBigScreen, dueAfterStation, dueBeforeCheckIn, type ScreenView } from './bigScreens';
+import { NextStepButton } from './NextStepButton';
+import { nextStep, useMoveOn } from './nextStep';
 import { STATION_THEME_BY_ID } from '../../content/stations';
 import { HikerPicker } from '../night/HikerPicker';
 import { SkillTrails } from '../trails/SkillTrails';
@@ -493,6 +495,8 @@ export function GameScreen({
   const [nightShown, setNightShown] = useNightEvent(state);
   // The night camp recap and the hiker picker (35-ui-overhaul.md, section 7).
   const [camp, setCamp] = useState<CampOpen | null>(null);
+  // "Move on when everyone has acted" (36-phase-12b.md, section 7).
+  const moveOn = useMoveOn();
   // A new biome's loading screen (35-ui-overhaul.md, section 9).
   const [loadingBiome, setLoadingBiome] = useState<BiomeId | null>(() =>
     entering && !isHikeOver(state) ? state.section.biome : null,
@@ -720,8 +724,8 @@ export function GameScreen({
     const actedNow = gameStore.getState()?.hikers.find((h) => h.id === actorId)?.acted;
     if (usedPhase && actorId && actedNow) {
       const next = nextReadyHiker(gameStore.getState() ?? state, actorId);
+      // When nobody's left, the big next-step button says so (36-phase-12b.md, section 7).
       if (next) setSelectedId(next.id);
-      else setNote('Everyone has acted. End the phase when you’re ready.');
     }
     if (action.type === 'abandon' || action.type === 'endPhase') {
       const after = gameStore.getState();
@@ -1761,6 +1765,15 @@ export function GameScreen({
                 </>
               )}
               <TrailLog state={state} />
+              {/* Everyone has acted: move on (36-phase-12b.md, section 7). */}
+              {view === 'map' && !camp && (
+                <NextStepButton
+                  next={nextStep(state)}
+                  covered={windowOpen || !!loadingBiome}
+                  auto={moveOn}
+                  onPress={endThePhase}
+                />
+              )}
 
               {wheelLook && selected && wheelAt && showWheel && (
                 <ActionWheel
