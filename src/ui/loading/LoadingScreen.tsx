@@ -14,6 +14,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { audio, sfx } from '../../audio/engine';
+import { useTmHum } from '../../audio/useTmHum';
 import { BALANCE } from '../../config/balance';
 import { ASSETS } from '../../config/assets';
 import { LOADING_TIPS } from '../../content/loadingTips';
@@ -41,6 +42,8 @@ const H = 1000;
 
 export function LoadingScreen({ biome, onDone }: { biome: BiomeId; onDone(): void }) {
   const look = useLoadingLook();
+  // The TrailMate hum under the screen (36-phase-12b.md, section 3).
+  useTmHum(true);
   const [progress, setProgress] = useState(0);
   const [tip, setTip] = useState(0);
   const doneRef = useRef(onDone);

@@ -8,6 +8,7 @@ import { BALANCE } from '../config/balance';
 import type { GameState } from '../engine';
 import { sfx } from './engine';
 import { cuesFor } from './gameSounds';
+import { playVoice } from './hikerVoices';
 
 export function useGameSounds(state: GameState): void {
   const before = useRef<GameState | null>(null);
@@ -20,6 +21,10 @@ export function useGameSounds(state: GameState): void {
     if (!was || state.nextEventId <= from) return;
     const events = state.log.filter((e) => e.id >= from);
     for (const c of cuesFor(events, was, state, BALANCE.audio.walkSec)) {
+      if (c.voice) {
+        playVoice(c.id, c.delay);
+        continue;
+      }
       sfx(c.id, {
         ...(c.delay ? { delay: c.delay } : {}),
         ...(c.volume !== undefined ? { volume: c.volume } : {}),

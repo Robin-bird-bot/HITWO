@@ -39,6 +39,7 @@ export function TurnBar({
         return [h.id, w === 'PASSED' ? 'passed' : w === 'FAILED' ? 'failed' : null];
       }),
     ),
+    Object.fromEntries(hikers.map((h) => [h.id, h.voice])),
   );
   return (
     <div className={`${ui.box} ${hud.panel}`}>

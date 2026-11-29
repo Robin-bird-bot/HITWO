@@ -4798,6 +4798,15 @@ export const BALANCE = {
      */
     night: { creatureDelaySec: 0.6, endDelaySec: 1.8 },
     /**
+     * Hiker voices (36-phase-12b.md, section 10): at most one every `gapSec`,
+     * at `volume`. TODO(wyatt): [1.5 s], [70%].
+     */
+    voices: { gapSec: 1.5, volume: 0.7 },
+    /** Dodge's warning sound plays at most once every `warnGapSec`. TODO(wyatt): [0.4 s]. */
+    dodge: { warnGapSec: 0.4 },
+    /** The TrailMate hum fades in and out over this long. TODO(wyatt): [0.4 s]. */
+    tmHum: { fadeSec: 0.4 },
+    /**
      * Play on a challenge: `chal.start`, then as the game comes up, three
      * `mg.count` beeps and `mg.go` this far apart (s). A first guess.
      */

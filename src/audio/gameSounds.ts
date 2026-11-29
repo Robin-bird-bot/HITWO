@@ -22,6 +22,7 @@ import { categoriesOf } from '../content/resources';
 import type { GameEvent, GameState, Hiker, ResourceId } from '../engine';
 import { thresholdStates } from '../engine/thresholds';
 import { BAR_LEVELS } from '../ui/panels/hikerInfo';
+import { voiceFor, type VoiceMoment } from './hikerVoices';
 
 const A = BALANCE.audio;
 
@@ -31,6 +32,8 @@ export interface Cue {
   delay?: number;
   volume?: number;
   version?: number;
+  /** A hiker's voice: one at a time (`playVoice`). */
+  voice?: true;
 }
 
 /** Which sting opens each night creature's event (33-sound-list.md, "Night events"). */
@@ -133,6 +136,16 @@ export function cuesFor(
     add(id, delay);
   };
   const newDay = events.some((e) => e.kind === 'phase');
+  // A hiker's voice: the first moment that has one (36-phase-12b.md, section 10).
+  let voiced = false;
+  const say = (hikerId: string | undefined, moment: VoiceMoment, delay = 0) => {
+    const id = hikerId && !voiced ? voiceFor(after, hikerId, moment) : null;
+    if (!id) return;
+    voiced = true;
+    add(id, delay, { voice: true });
+  };
+  // A level up's cheer: whoever's XP did it.
+  const lastXp = events.findLast((e) => e.kind === 'xp' && e.xp > 0);
   const gained: ResourceId[] = [];
   let capsIn = false;
   let itemIn = false;
@@ -156,6 +169,7 @@ export function cuesFor(
         break;
       case 'injury':
         addOnce('injury');
+        say(e.hikerId, 'oof');
         break;
       case 'healed':
       case 'woke':
@@ -163,6 +177,10 @@ export function cuesFor(
         break;
       case 'passedOut':
         addOnce('passedOut');
+        say(e.hikerId, 'oof');
+        break;
+      case 'partyLevel':
+        say(lastXp?.kind === 'xp' ? lastXp.hikerId : after.hikers[0]?.id, 'cheer');
         break;
       case 'learned':
         if (e.level && e.level >= 2)
@@ -208,10 +226,15 @@ export function cuesFor(
         if (sound) addOnce(sound, walkSec);
         break;
       }
-      case 'challenge':
+      case 'challenge': {
         // A failed challenge's punishment.
-        if (e.results.some((r) => !r.passed)) addOnce('mg.punish');
+        const failed = e.results.find((r) => !r.passed);
+        if (failed) {
+          addOnce('mg.punish');
+          say(failed.hikerId, 'oof');
+        } else say(e.results[0]?.hikerId, 'cheer');
         break;
+      }
       case 'revealedCard':
         addOnce('map.reveal');
         break;
@@ -263,6 +286,7 @@ export function cuesFor(
         break;
       case 'sleep':
         addOnce('act.sleep');
+        say(e.hikerId, 'yawn');
         break;
       case 'watch':
         addOnce('act.keepWatch');
@@ -303,6 +327,7 @@ export function cuesFor(
         break;
       case 'wonderAccomplished':
         addOnce('wonder.done');
+        say(Object.keys(e.picks)[0], 'cheer');
         break;
       case 'infoboardPin':
         addOnce('map.pin');
