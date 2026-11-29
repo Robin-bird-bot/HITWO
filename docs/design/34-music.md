@@ -7,7 +7,7 @@ Every place in the game that needs music, in priority order, with a Suno prompt 
 - **Winter colors** for the Alpine, nights and the eerie bits: slow felt piano, glassy synth pads, celesta, glass harmonica. Lonely but warm.
 - **Secret Woods colors** for the Rainforest and anywhere hidden or ancient: mysterious and hushed, a little magical, like stepping off the trail into an old grove.
 - **Minigames:** quirky indie-RPG energy. Acoustic instruments mixed with chiptune leads and arpeggios, punchy drums. Calm games stay acoustic.
-- **Wacky places** (Ranger Station, packing machine, hiker select): a woozy, detuned, psychedelic lounge or casino groove, still cozy.
+- **Wacky places** (Ranger Station, packing machine, hiker select): a woozy, detuned, psychedelic lounge or casino groove, still cozy. **Wyatt's reference (November 28):** the Casio "Piano Concerto 21 – Andante": a bright toy-keyboard lead playing a classical tune over a bouncy beat, chiptune but playful. Lean the wacky prompts toward that.
 - **One theme** *(Claude's idea)*: a short, hopeful five-note "trail call" (D, F#, A, B, A) on the title screen, at the summit, and softly when a hike is over. Suno won't always follow notes, so treat it as a wish, not a rule.
 
 ## How to use the prompts in Suno
@@ -18,6 +18,13 @@ Every place in the game that needs music, in priority order, with a Suno prompt 
 - **Matching versions** (Day, Night, Rain and Snow of one biome; the two packing looks): make the main version first. When one sounds right, use **Cover** on it with the other version's Style, so the tune, tempo and chords carry over. The game crossfades between them while they play, so they need to line up.
 - **Make 4 to 6 takes** of each and keep the best; Suno varies a lot between takes.
 - **Send me what you make.** I'll trim the intros and endings, cut seamless loops, level them, and line up the versions, so length and loudness don't need to be exact.
+
+## Made so far
+
+| Song | Made | Notes |
+| --- | --- | --- |
+| 1–2. Meadow, Day and Night | November 28 | 84.9 BPM, G major, as asked. Night is a true Cover: it follows Day's chords beat for beat, 2.4% slower, so I sped it up to match (too small to hear). They match for the first 1:55, then go different ways, so each plays its intro once (0:35) and then loops the same 1:08 in sync. Both are evened out to the same loudness. |
+| Piano Concerto 21 – Andante (Sunny LA Casio; Wyatt bought it) | November 28 | 79 BPM, F major. Plays its intro once (0:27), then loops 26 bars (1:19); the join lands on a bar line. Levelled to the Meadow. Used for hiker select, packing, the station's jukebox and the challenge pop-up until they have songs of their own. Kept out of the public repository: it's a bought recording, for personal use. |
 
 ## How the game plays them
 - **Day and night:** each biome's versions play in sync and crossfade over [8 s] at dusk and dawn. Rain (and snow in the Alpine) swaps in the same way.

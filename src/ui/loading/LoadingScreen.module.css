@@ -5,7 +5,7 @@
 .screen {
   position: absolute;
   inset: 0;
-  z-index: 900;
+  z-index: calc(var(--layer-overlays) + 50);
   overflow: hidden;
   background: #c3d49a;
   color: #1d2918;

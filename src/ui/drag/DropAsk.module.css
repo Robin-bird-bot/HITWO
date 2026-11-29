@@ -1,7 +1,7 @@
 /* The small question at a drop point (Nov 14 update). Stage pixels. */
 .ask {
   position: absolute;
-  z-index: 45;
+  z-index: calc(var(--layer-windows) + 20);
   box-sizing: border-box;
   padding: 12px 14px;
   border-radius: 12px;

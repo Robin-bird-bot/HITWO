@@ -45,6 +45,7 @@ import { NODE_IMAGE, NODE_NAME } from '../map/looks';
 import { burst } from '../scavenge/brush';
 import { matchBench } from './bench';
 import { RecipeBook } from './RecipeBook';
+import countTag from '../items/CountTag.module.css';
 import styles from './CraftBench.module.css';
 
 const C = BALANCE.ui.overhaul.craft;
@@ -464,7 +465,7 @@ function Tray({
               onClick={() => onAdd(h.id, id)}
             >
               <img src={ASSETS.resources[id]} alt="" />
-              <b>{n}</b>
+              <b className={countTag.tag}>{n}</b>
               {!own && <span className={styles.own} style={{ background: colorOfHiker(h.id) }} />}
             </button>
             <button

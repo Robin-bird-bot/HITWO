@@ -8,7 +8,7 @@
 
 .popout {
   position: absolute;
-  z-index: 15;
+  z-index: calc(var(--layer-map-ui) + 1);
   padding: 14px 16px;
   border-radius: 14px;
   background: rgba(29, 34, 32, 0.97);

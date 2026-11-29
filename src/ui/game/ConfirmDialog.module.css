@@ -1,7 +1,7 @@
 .backdrop {
   position: absolute;
   inset: 0;
-  z-index: 20;
+  z-index: calc(var(--layer-windows) + 30);
   /* A light dim, no blur: drag the dialog aside to see the map behind it (Nov 5, 2a). */
   background: rgba(15, 20, 18, 0.3);
   display: flex;

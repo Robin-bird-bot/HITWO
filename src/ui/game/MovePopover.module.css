@@ -1,6 +1,6 @@
 .popover {
   position: absolute;
-  z-index: 10;
+  z-index: calc(var(--layer-map-ui) + 4);
   box-sizing: border-box;
   padding: 12px 14px;
   border-radius: 12px;

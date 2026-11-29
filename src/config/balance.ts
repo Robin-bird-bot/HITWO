@@ -4866,7 +4866,13 @@ export const BALANCE = {
       thunderEvery: [40, 120] as [number, number],
       pan: 0.8,
       volume: [0.4, 1] as [number, number],
-      minigameDuck: 0.3,
+      /**
+       * No ambience during a minigame (36-phase-12b.md, section 8): from Play
+       * to the end screen it fades to `minigameDuck` (silence) over
+       * `minigameFadeSec`, and back after. TODO(wyatt): [0.4 s].
+       */
+      minigameDuck: 0,
+      minigameFadeSec: 0.4,
       loadingDuck: 0.5,
     },
     /** Settings → Sound: how quickly (s) a new level or the mute takes effect. */
@@ -4902,6 +4908,11 @@ export const BALANCE = {
        * (9 stage px), [0.38 s]; the ribbon's 0.26 s and the 0.8 s are from
        * the prototype.
        */
+      /**
+       * After taking an item find, its TrailMate card shows this long before
+       * it flies to the pack (36-phase-12b.md, section 8). TODO(wyatt): [1.2 s].
+       */
+      itemRevealMs: 1200,
       deal: { tiltDeg: 4, heightPx: 9, popMs: 380, ribbonMs: 260, leaveMs: 800 },
       /**
        * The brush reveal: the cover's canvas size, the brush's width on it

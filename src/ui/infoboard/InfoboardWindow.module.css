@@ -4,7 +4,7 @@
 .root {
   position: absolute;
   inset: 0;
-  z-index: 60;
+  z-index: var(--layer-windows);
   overflow: hidden;
   font-family: var(--font-body);
   color: #f1eadb;

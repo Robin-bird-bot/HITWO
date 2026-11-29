@@ -71,6 +71,8 @@ export interface PartyFramesProps {
   onToggleTrait?(id: HikerId, traitId: string): void;
   /** Where the column starts (stage pixels): lower in Informative, under the biome card. */
   top: number;
+  /** A window is open over the map: the frames show no hints (36-phase-12b.md, section 1). */
+  covered?: boolean;
 }
 
 export function PartyFrames(props: PartyFramesProps) {
@@ -100,7 +102,12 @@ export function PartyFrames(props: PartyFramesProps) {
   };
 
   return (
-    <aside className={styles.column} style={{ top, maxHeight: 1000 - top - 12 }} aria-label="Party">
+    <aside
+      className={styles.column}
+      style={{ top, maxHeight: 1000 - top - 12 }}
+      data-covered={props.covered || undefined}
+      aria-label="Party"
+    >
       {onPicking && (
         <div className={styles.strip}>
           <span>

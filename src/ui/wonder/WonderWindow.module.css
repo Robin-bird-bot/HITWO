@@ -3,7 +3,7 @@
 .overlay {
   position: absolute;
   inset: 0;
-  z-index: 32;
+  z-index: calc(var(--layer-windows) + 2);
   overflow: hidden;
   background: rgba(96, 40, 140, 0.42);
   backdrop-filter: blur(7px) saturate(0.85);

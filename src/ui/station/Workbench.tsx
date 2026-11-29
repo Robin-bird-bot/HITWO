@@ -42,6 +42,7 @@ import { swapInto } from '../craft/craftSwap';
 import { TYPE_ICON, TYPE_LOOK } from '../items/itemLook';
 import { NODE_IMAGE, NODE_NAME } from '../map/looks';
 import { WrapBody } from '../presents/WrapWindow';
+import countTag from '../items/CountTag.module.css';
 import styles from './Workbench.module.css';
 
 const NUMERAL = ['', 'I', 'II', 'III', 'IV'];
@@ -393,7 +394,7 @@ function CraftHere({
                         title={resName(id)}
                       >
                         <img src={ASSETS.resources[id]} alt={resName(id)} />
-                        <b>{used ? `−${used}` : n}</b>
+                        <b className={countTag.tag}>{used ? `−${used}` : n}</b>
                       </span>
                     );
                   })}

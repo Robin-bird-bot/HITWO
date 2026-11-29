@@ -2,7 +2,7 @@
 
 .preview {
   position: absolute;
-  z-index: 60;
+  z-index: var(--layer-toasts);
   display: flex;
   flex-direction: column;
   align-items: center;

@@ -1,3 +1,27 @@
 {
-  "pieces": {}
+ "pieces": {
+  "meadow": {
+   "bpm": 84.938,
+   "beatsPerBar": 4,
+   "bars": 24,
+   "firstBeat": 0.157,
+   "loopStart": 35.4772,
+   "loopEnd": 103.2916,
+   "versions": {
+    "day": "meadow-day",
+    "night": "meadow-night"
+   }
+  },
+  "andante": {
+   "bpm": 78.989,
+   "beatsPerBar": 4,
+   "bars": 26,
+   "firstBeat": 0.4746,
+   "loopStart": 27.0606,
+   "loopEnd": 106.059,
+   "versions": {
+    "main": "andante"
+   }
+  }
+ }
 }

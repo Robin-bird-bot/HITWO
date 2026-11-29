@@ -1891,6 +1891,35 @@ Numbers in [brackets] are first guesses: in `balance.ts` (`audio` and `ui.overha
 
 **Still to come:** Wyatt's music (`34`), the 17 recordings and better versions of the 11 placeholders (`33`), and his reworked logo.
 
+### Phase 12b: fixes and polish after the first playthrough
+
+(New in the Nov 28 update: `docs/UPDATE-2026-11-28-phase-12b.md`. The spec is `docs/design/36-phase-12b.md`, which wins over `32` and `35` where they disagree; `33` and `34` are updated. Prototype: `docs/mockups/phase-12b/prototype/`. Art: `public/assets/ui/` (the lantern, the station radio and jukebox, an example station sign). Sounds: `public/assets/audio/` replaced (370 ids, 454 files). Music: the Meadow in `public/assets/audio/music/`. Built on top of `phase-12-music`.)
+
+**Wyatt's changes (Nov 28):**
+- New windows always go on top of the party frames and the wheel.
+- Loading screens wait for the painted trail and a few seconds more for the tip; no ambience starts until loading is done.
+- Night is darker away from the campers, with lanterns; the night recap covers the screen in a dark blur, shows the nights changing and fills one smooth bar.
+- When everyone has acted, a big button moves on to the next part of the day, and a setting can do it automatically.
+- No doors at the Ranger Station: its sign drops in, then a clock wipe. A radio and a jukebox replace its ambience. The rangers are bigger and talk like Undertale.
+- A random item find's button says only TAKE CLOTHES (or Tool, Food…). Pack resources show their counts.
+- Wyatt's recordings: the river, eating, the men's and women's hurt sounds and yawns. More sounds in the minigames, especially Dodge, and none of the ambience while one plays. A quiet TrailMate hum under the TrailMate screens.
+- The first song, the Meadow; Wyatt's bought Andante for the wacky places, **kept out of git** (`public/assets/audio/music/andante.*` is in `.gitignore`).
+- Bug: a level-up's skill trails opened over the Ranger Station. Level-ups now play before going in or after coming out.
+- Sleeping without a shelter gives no Energy (it just doesn't lose any). The crafters' chance to craft for no Energy is gone (`5694ec6` reverted).
+- Voices: man for Wyatt, Grandpa Wink, Grandpa Sherman, Jackson, Mitchell, Nathan, Ben and Wywee; woman for Mom, Gdog, Catie, Melissa, Leah, Erin, Anni, Mindy and Madeline. Variants use their base's.
+
+**Build, in this order (one PR each)**
+1. **The fixes:** the stacking scale, the smaller fixes and the station bug (`36`, sections 1, 8 and 13).
+2. **Energy and the perks revert** (sections 16 and 17).
+3. **The sounds:** the hum, no ambience in minigames, hiker voices, the Dodge pass (sections 3, 10 and 11).
+4. **Loading screens and the music:** the Meadow, intros, the Andante (sections 2, 9 and 12).
+5. **Night lighting** (section 4).
+6. **The night recap** (section 5).
+7. **The next-step button and its setting** (section 7).
+8. **The Ranger Station:** the sign, the clock wipe, the radio and jukebox, bigger rangers, the typewriter (sections 6, 14 and 15).
+
+**Tests:** `36`, section 18. **Next:** an item and perk audit (Wyatt).
+
 ---
 
 ## Phase 13: Objectives and scoring

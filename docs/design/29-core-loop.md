@@ -104,6 +104,8 @@ Wyatt: "split food items into drinks and food: drinks restore energy, and food r
 ---
 
 ## 4. Crafters: a leveled chance to craft for free
+
+> **Removed (Wyatt, November 28):** the crafters' chance to craft for no Energy is gone and their trees are back to Wyatt's originals (`36-phase-12b.md`, section 17). This section is kept for the record.
 Wyatt: crafters "could have a 25% chance to not consume energy when crafting, which could be upgraded to 50%, then 75%, then 100%." Leveled steps also give a level-1 party something to spend points on.
 
 - **Where:** the Tier 1 step of each crafting tree, for that tree's item type:

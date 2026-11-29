@@ -32,5 +32,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
+    // Stylesheets read as text (`?raw`, the stacking scale's test) go through Vite.
+    css: { include: [/\?raw$/] },
   },
 });

@@ -3,7 +3,7 @@
 .overlay {
   position: absolute;
   inset: 0;
-  z-index: 35;
+  z-index: calc(var(--layer-windows) + 5);
   display: flex;
   align-items: center;
   justify-content: center;

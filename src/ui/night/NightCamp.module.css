@@ -5,7 +5,7 @@
 .camp {
   position: absolute;
   inset: 0;
-  z-index: 60;
+  z-index: var(--layer-overlays);
   cursor: default;
 }
 

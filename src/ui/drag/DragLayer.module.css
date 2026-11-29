@@ -1,7 +1,7 @@
 /* The copy of a dragged thing under the pointer (screen pixels, scaled to the stage). */
 .ghost {
   position: fixed;
-  z-index: 1000;
+  z-index: calc(var(--layer-toasts) + 10);
   pointer-events: none;
   translate: -50% -50%;
   transform-origin: center;

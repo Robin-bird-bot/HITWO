@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="620" viewBox="0 -150 760 620">
+  <path d="M190 -150 V150 M570 -150 V150" stroke="#c9b48a" stroke-width="6" stroke-dasharray="10 6"/>
+  <rect x="20" y="150" width="720" height="210" rx="18" fill="#6b4422" stroke="#1e1008" stroke-width="8"/>
+  <path d="M28 200 H732" stroke="#4a2c13" stroke-opacity=".45" stroke-width="2"/><path d="M28 245 H732" stroke="#4a2c13" stroke-opacity=".45" stroke-width="2"/><path d="M28 290 H732" stroke="#4a2c13" stroke-opacity=".45" stroke-width="2"/><path d="M28 335 H732" stroke="#4a2c13" stroke-opacity=".45" stroke-width="2"/>
+  <rect x="44" y="172" width="672" height="166" rx="10" fill="none" stroke="#e8d3a2" stroke-opacity=".55" stroke-width="3"/>
+  <circle cx="52" cy="182" r="7" fill="#c99a3a" stroke="#1e1008" stroke-width="2.5"/><circle cx="708" cy="182" r="7" fill="#c99a3a" stroke="#1e1008" stroke-width="2.5"/><circle cx="52" cy="328" r="7" fill="#c99a3a" stroke="#1e1008" stroke-width="2.5"/><circle cx="708" cy="328" r="7" fill="#c99a3a" stroke="#1e1008" stroke-width="2.5"/>
+  <text x="380" y="215" text-anchor="middle" font-family="EditUndo" font-size="18" letter-spacing="4" fill="#e8d3a2">RANGER STATION · CHECKPOINT I</text>
+  <text x="380" y="284" text-anchor="middle" font-family="Alfa Slab One" font-size="36" textLength="620" lengthAdjust="spacingAndGlyphs" fill="#f6ebcf" stroke="#1e1008" stroke-width="1.5">FANCY FINN’S FASHION FRANCHISE</text>
+  <path d="M250 312 H510" stroke="#e8d3a2" stroke-opacity=".5" stroke-width="3"/>
+  <circle cx="190" cy="150" r="9" fill="#3a2a18"/><circle cx="570" cy="150" r="9" fill="#3a2a18"/></svg>

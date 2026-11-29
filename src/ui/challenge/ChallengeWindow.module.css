@@ -6,7 +6,7 @@
   --kind-button: #e9b44c;
   position: absolute;
   inset: 0;
-  z-index: 30;
+  z-index: var(--layer-windows);
   overflow: hidden;
   background: rgba(150, 24, 24, 0.46);
   backdrop-filter: blur(7px) saturate(0.85);
@@ -1377,7 +1377,7 @@
 /* The copy that follows the pointer (in screen pixels, scaled like the stage). */
 .dragGhost {
   position: fixed;
-  z-index: 1000;
+  z-index: calc(var(--layer-toasts) + 10);
   translate: -50% -50%;
   transform-origin: center;
   pointer-events: none;

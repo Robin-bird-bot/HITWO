@@ -36,7 +36,7 @@ export type SpotStep =
   | { kind: 'fade'; to: 0 | 1; ms: number }
   | { kind: 'wait'; ms: number }
   | { kind: 'change' }
-  | { kind: 'doors'; waitMs: number; ms: number; sound: string };
+  | { kind: 'doors'; waitMs: number; ms: number };
 
 /** The steps of one spotlight, `cover` being a radius that shows the whole screen. */
 export function spotlightSteps({
@@ -62,9 +62,7 @@ export function spotlightSteps({
     { kind: 'change' },
     { kind: 'wait', ms: S.gapMs },
     { kind: 'iris', r0: 0, r1: cover, ms: S.openMs, ease: 'out', sound: 'trans.irisOut' },
-    ...(doors
-      ? [{ kind: 'doors' as const, waitMs: S.doorWaitMs, ms: S.doorMs, sound: 'trans.door' }]
-      : []),
+    ...(doors ? [{ kind: 'doors' as const, waitMs: S.doorWaitMs, ms: S.doorMs }] : []),
   ];
 }
 
@@ -206,7 +204,6 @@ async function run(req: SpotlightRequest): Promise<void> {
         });
       } else if (step.kind === 'doors') {
         await wait(step.waitMs);
-        sfx(step.sound);
         set({ doors: view.doors && { ...view.doors, open: true } });
         await wait(step.ms);
       }

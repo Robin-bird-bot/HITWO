@@ -1,0 +1,28 @@
+/*
+ * How many of a resource (36-phase-12b.md, section 8): a small cream tag with
+ * an ink border and an ink number on the resource's bottom-right corner, for
+ * every count, 1 included. Rules elsewhere `compose` it and set where it sits.
+ * TODO(wyatt): the number at [13 px].
+ */
+.tag {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  min-width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 1px 4px 0;
+  border: 1.5px solid #2b2520;
+  border-radius: 5px;
+  background: #f4ecd8;
+  color: #2b2520;
+  box-shadow: 1px 1px 0 rgba(43, 37, 32, 0.35);
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  font-weight: normal;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}

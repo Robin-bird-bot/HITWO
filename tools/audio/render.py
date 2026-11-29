@@ -11,7 +11,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
 for d in ('wav', 'ogg', 'mp3'):
     os.makedirs(f'{OUT}/{d}', exist_ok=True)
 
-TARGET = {'soft': -27.0, 'normal': -21.0, 'loud': -17.0, 'bed': -27.0}  # dBFS, loudest 50 ms (beds: overall)
+TARGET = {'soft': -27.0, 'normal': -21.0, 'loud': -17.0, 'bed': -27.0, 'quietBed': -37.0}  # dBFS, loudest 50 ms (beds: overall)
 
 
 def db(x):
@@ -20,7 +20,7 @@ def db(x):
 
 def level(x, kind):
     m = x.mean(axis=1)
-    if kind == 'bed':
+    if kind in ('bed', 'quietBed'):
         return db(np.sqrt(np.mean(m ** 2)))
     w = N(0.05)
     if len(m) <= w:

@@ -15,13 +15,12 @@ describe('the spotlight (35-ui-overhaul.md, section 10)', () => {
     expect(spotlightMs(steps)).toBe(S.closeMs + S.holdMs + S.blackMs + S.gapMs + S.openMs);
   });
 
-  it('checking in, the doors swing open after it opens, with their creak', () => {
+  it('checking in, the doors swing open after it opens', () => {
     const steps = spotlightSteps({ cover: 1500, doors: true });
     expect(steps.at(-1)).toEqual({
       kind: 'doors',
       waitMs: S.doorWaitMs,
       ms: S.doorMs,
-      sound: 'trans.door',
     });
   });
 

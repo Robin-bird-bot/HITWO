@@ -22,3 +22,12 @@ From Pixabay (Pixabay Content License: free to use, no attribution required). Cr
 | soundreality-thunder-375727 | soundreality | weather.thunder (3 strikes) |
 
 The long nature recordings are kept as trimmed mp3 clips (only the part the loops use), not the full originals.
+| dragon-studio-quiet-stream-420899 | dragon-studio | amb.river (a quiet 40 s loop) |
+| freesound_community-munchin-95618 | freesound_community | item.eat (three cuts) |
+| freesound_community-female-battle-cries-v1-mp3-17275 | freesound_community | voice.woman.oof (four short cries) |
+| freesound_community-male_hurt7-48124 | freesound_community | voice.man.oof |
+| freesound_community-grunts-33249 | freesound_community | voice.man.oof (three grunts) |
+| freesound_community-bocejo_feminino-40775 | freesound_community | voice.woman.yawn |
+| dragon-studio-male-yawn-effect-376879 | dragon-studio | voice.man.yawn |
+| soul_serenity_sounds-computer-humming-236384 | soul_serenity_sounds | ui.tmHum (an 18 s loop) |
+| freesound_community-blablabla-c2h5oh-53622 | freesound_community | station.radio (30 s, made to sound like an old radio) |
