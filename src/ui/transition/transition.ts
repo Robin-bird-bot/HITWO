@@ -3,8 +3,9 @@
  * closes the screen to a circle around the click (or the thing that
  * matters), holds, closes to black, makes the change, then opens from the
  * middle of the next screen (or the thing that matters there). Checking in
- * at a station opens onto its doors, which then swing open. Reduced motion:
- * a short fade instead.
+ * at a station (36-phase-12b.md, section 6), the station's sign drops in on
+ * black and a clock wipe reveals the station. Reduced motion: a short fade
+ * instead.
  *
  * One overlay (`Spotlight.tsx`) draws it; this runs it. Points are window
  * pixels; `stageToClient` turns a stage point (a tile's middle) into one.
@@ -27,51 +28,91 @@ export interface SpotlightRequest {
   change(): void | Promise<void>;
   /** Where it opens on the next screen, asked after the change: the middle when left out. */
   to?: () => Point | null;
-  /** Checking in: it opens onto the station's doors, which then swing open. */
-  doors?: { sign: string };
+  /**
+   * Checking in (36-phase-12b.md, section 6): on black, the station's sign
+   * drops in and swings to a stop, holds, then a clock wipe reveals the station.
+   */
+  sign?: StationSign;
+}
+
+/** The station's sign: its name big, RANGER STATION · CHECKPOINT I small. */
+export interface StationSign {
+  name: string;
+  checkpoint: number;
+}
+
+/** The board's room for the name, and the name's size (the prototype's). */
+export const SIGN_NAME_BOX = 620;
+const NAME_PX = 36;
+/** Alfa Slab One's capitals are about 0.68 em wide. */
+const CAP_EM = 0.68;
+/** Squeezed to fit, at most this much (the prototype squeezes Finn's name to about 86%). */
+const MOST_SQUEEZE = 0.84;
+
+/** A long name gets smaller, then squeezed into the board, never much past the prototype's Finn. */
+export function signNameFit(name: string): { size: number; squeeze: boolean } {
+  const wide = name.length * CAP_EM * NAME_PX;
+  const size = Math.min(NAME_PX, (NAME_PX * SIGN_NAME_BOX) / MOST_SQUEEZE / wide);
+  return { size, squeeze: (wide * size) / NAME_PX > SIGN_NAME_BOX };
 }
 
 export type SpotStep =
   | { kind: 'iris'; r0: number; r1: number; ms: number; ease: 'in' | 'out'; sound?: string }
-  | { kind: 'fade'; to: 0 | 1; ms: number }
+  | { kind: 'fade'; to: 0 | 1; ms: number; then?: string }
   | { kind: 'wait'; ms: number }
   | { kind: 'change' }
-  | { kind: 'doors'; waitMs: number; ms: number };
+  | { kind: 'sign'; ms: number; landMs: number; sound: string }
+  | { kind: 'wipe'; ms: number; sound: string; then: string };
 
 /** The steps of one spotlight, `cover` being a radius that shows the whole screen. */
 export function spotlightSteps({
   cover,
   reduced = false,
-  doors = false,
+  sign = false,
 }: {
   cover: number;
   reduced?: boolean;
-  doors?: boolean;
+  sign?: boolean;
 }): SpotStep[] {
   if (reduced) {
+    // Checking in: a slower fade (section 6).
+    if (!sign) {
+      return [
+        { kind: 'fade', to: 1, ms: S.fadeMs },
+        { kind: 'change' },
+        { kind: 'fade', to: 0, ms: S.fadeMs },
+      ];
+    }
+    const ms = S.signFadeMs;
     return [
-      { kind: 'fade', to: 1, ms: S.fadeMs },
+      { kind: 'fade', to: 1, ms },
       { kind: 'change' },
-      { kind: 'fade', to: 0, ms: S.fadeMs },
+      { kind: 'fade', to: 0, ms, then: 'station.enter' },
     ];
   }
-  return [
+  const close: SpotStep[] = [
     { kind: 'iris', r0: cover, r1: S.minR, ms: S.closeMs, ease: 'in', sound: 'trans.irisIn' },
     { kind: 'wait', ms: S.holdMs },
     { kind: 'iris', r0: S.minR, r1: 0, ms: S.blackMs, ease: 'in' },
     { kind: 'change' },
+  ];
+  if (sign) {
+    return [
+      ...close,
+      { kind: 'sign', ms: S.signDropMs + S.signHoldMs, landMs: S.signLandMs, sound: 'trans.sign' },
+      { kind: 'wipe', ms: S.wipeMs, sound: 'trans.wipe', then: 'station.enter' },
+    ];
+  }
+  return [
+    ...close,
     { kind: 'wait', ms: S.gapMs },
     { kind: 'iris', r0: 0, r1: cover, ms: S.openMs, ease: 'out', sound: 'trans.irisOut' },
-    ...(doors ? [{ kind: 'doors' as const, waitMs: S.doorWaitMs, ms: S.doorMs }] : []),
   ];
 }
 
 /** How long a spotlight takes, change aside (ms). */
 export const spotlightMs = (steps: readonly SpotStep[]): number =>
-  steps.reduce(
-    (n, s) => n + (s.kind === 'change' ? 0 : s.kind === 'doors' ? s.waitMs + s.ms : s.ms),
-    0,
-  );
+  steps.reduce((n, s) => n + (s.kind === 'change' ? 0 : s.ms), 0);
 
 /** A radius from this point that reaches every corner of a w × h screen. */
 export function coverRadius(p: Point, w: number, h: number): number {
@@ -93,10 +134,11 @@ export interface SpotlightView {
   y: number;
   r: number;
   fade: number | null;
-  doors: { sign: string; open: boolean; rect: DOMRect | null } | null;
+  /** Checking in: the sign on black, and how far round the clock wipe is (0–1). */
+  sign: (StationSign & { wipe: number; rect: DOMRect | null }) | null;
 }
 
-const IDLE: SpotlightView = { active: false, x: 0, y: 0, r: 0, fade: null, doors: null };
+const IDLE: SpotlightView = { active: false, x: 0, y: 0, r: 0, fade: null, sign: null };
 let view = IDLE;
 const listeners = new Set<() => void>();
 const set = (next: Partial<SpotlightView>) => {
@@ -177,7 +219,7 @@ async function run(req: SpotlightRequest): Promise<void> {
   const from = req.from ?? recentClick() ?? middle();
   const cover = (p: Point) => coverRadius(p, window.innerWidth, window.innerHeight);
   const reduced = reducedMotion();
-  const steps = spotlightSteps({ cover: cover(from), reduced, doors: !!req.doors });
+  const steps = spotlightSteps({ cover: cover(from), reduced, sign: !!req.sign });
   set({ active: true, x: from.x, y: from.y, r: cover(from), fade: reduced ? 0 : null });
   try {
     for (const step of steps) {
@@ -190,22 +232,24 @@ async function run(req: SpotlightRequest): Promise<void> {
       } else if (step.kind === 'fade') {
         const from0 = view.fade ?? 0;
         await tween(step.ms, (t) => set({ fade: from0 + (step.to - from0) * t }));
+        if (step.then) sfx(step.then);
       } else if (step.kind === 'change') {
         await req.change();
         // Let the next screen draw before asking where its thing is.
         await wait(30);
         const to = req.to?.() ?? middle();
-        set({
-          x: to.x,
-          y: to.y,
-          ...(req.doors && !reduced
-            ? { doors: { sign: req.doors.sign, open: false, rect: stageRect() } }
-            : {}),
-        });
-      } else if (step.kind === 'doors') {
-        await wait(step.waitMs);
-        set({ doors: view.doors && { ...view.doors, open: true } });
+        set({ x: to.x, y: to.y });
+      } else if (step.kind === 'sign' && req.sign) {
+        // On black, the sign drops in and swings to a stop, then holds.
+        set({ sign: { ...req.sign, wipe: 0, rect: stageRect() } });
+        window.setTimeout(() => sfx(step.sound), step.landMs);
         await wait(step.ms);
+      } else if (step.kind === 'wipe') {
+        // The station is there underneath: a hand sweeps round from 12 o'clock.
+        sfx(step.sound);
+        set({ r: cover(view) });
+        await tween(step.ms, (t) => set({ sign: view.sign && { ...view.sign, wipe: t } }));
+        sfx(step.then);
       }
     }
   } finally {

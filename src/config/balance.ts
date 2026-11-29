@@ -4971,6 +4971,40 @@ export const BALANCE = {
        */
       next: { showMs: 350, autoMs: 1500 },
       /**
+       * The ranger station (36-phase-12b.md, sections 6, 14 and 15).
+       * - The ranger's box (stage px, 465 × 800 pictures) grows from its
+       *   bottom right by the shopkeeper's `scale`; the speech bubble's right
+       *   edge stays `bubbleGapPx` left of it and the bubble is never
+       *   narrower than `bubbleMinPx`.
+       * - The typewriter: each shopkeeper's `letterMs` a letter, plus
+       *   `stopMs` after . ! ? … and `commaMs` after a comma. Every
+       *   `blipEvery` letters (not spaces or punctuation) plays the ranger's
+       *   `talk.<voice>` at `blipVolume`, its pitch jittered ±`blipJitter`.
+       * - The radio's loop at `radioVolume`, fading over `radioFadeSec`;
+       *   the jukebox's music fades over `jukeboxFadeSec` and starts
+       *   `jukeboxStartMs` after it's turned on. Both are at least `hitPx`.
+       * TODO(wyatt): [24 px], [420 px], [+170 ms], [+90 ms], every [2]
+       * letters, ±[4%], [1 s], [0.9 s], [44 px]. The ranger's box (where
+       * Finn stands today), the bubble's left edge, the blip's volume and
+       * the radio's (the prototype's 0.55) are first guesses.
+       */
+      station: {
+        keeper: { right: 1360, bottom: 447, width: 268, height: 461 },
+        bubbleLeft: 420,
+        bubbleGapPx: 24,
+        bubbleMinPx: 420,
+        stopMs: 170,
+        commaMs: 90,
+        blipEvery: 2,
+        blipJitter: 0.04,
+        blipVolume: 0.7,
+        radioVolume: 0.55,
+        radioFadeSec: 0.6,
+        jukeboxFadeSec: 1,
+        jukeboxStartMs: 900,
+        hitPx: 44,
+      },
+      /**
        * Night on the map (36-phase-12b.md, section 4): a navy darkness at
        * `darkness` from dusk to dawn, with soft pools of light (world px at
        * 100% zoom): each hiker's lantern, beside their token, and the
@@ -5021,10 +5055,14 @@ export const BALANCE = {
       /**
        * The spotlight (section 10): closes to `minR` px around the click in
        * `closeMs`, holds `holdMs`, closes to black in `blackMs`, then opens
-       * in `openMs`. Checking in: the doors swing `doorMs` after `doorWaitMs`.
-       * Reduced motion: a `fadeMs` fade. TODO(wyatt): [0.52 s] to [90 px],
-       * [0.2 s], [0.2 s], [0.7 s]; doors [0.35 s] then [1.3 s]; fade
-       * [0.2 s]. The 0.12 s before opening is the prototype's.
+       * in `openMs`. Reduced motion: a `fadeMs` fade. Checking in
+       * (36-phase-12b.md, section 6): on black the sign drops in and swings
+       * to a stop over `signDropMs` (`trans.sign` as it lands, `signLandMs`
+       * in), holds `signHoldMs`, then a clock wipe reveals the station over
+       * `wipeMs`; reduced motion, a `signFadeMs` fade. TODO(wyatt):
+       * [0.52 s] to [90 px], [0.2 s], [0.2 s], [0.7 s]; fade [0.2 s]; the
+       * sign [1.25 s], held [1.1 s], the wipe [0.85 s], the fade [0.4 s].
+       * The 0.12 s before opening and the landing are the prototype's.
        */
       spotlight: {
         closeMs: 520,
@@ -5033,9 +5071,12 @@ export const BALANCE = {
         blackMs: 200,
         gapMs: 120,
         openMs: 700,
-        doorWaitMs: 350,
-        doorMs: 1300,
         fadeMs: 200,
+        signDropMs: 1250,
+        signLandMs: 470,
+        signHoldMs: 1100,
+        wipeMs: 850,
+        signFadeMs: 400,
       },
     },
     /**

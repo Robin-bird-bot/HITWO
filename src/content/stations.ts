@@ -66,11 +66,19 @@ const BOOKS = [
   'telescope',
 ] as const;
 
+/**
+ * The themes. Each shopkeeper's `scale`, `voice` and `letterMs` are first
+ * guesses (36-phase-12b.md, sections 14 and 15). TODO(wyatt): scales Finn
+ * [1.0], Ellie [1.48], Hoomhen Bean [1.26], Bearry [1.52], Rocco [1.25],
+ * Dr. Sckhunk [1.26], the Businessman [1.7], Sleepy Wink [2.0]; letters
+ * [32], [34], [36], [36], [24], [34], [30], [62] ms; Bearry's voice at
+ * [0.9].
+ */
 export const STATION_THEMES: readonly StationTheme[] = [
   {
     id: 'finn',
     name: 'Fancy Finn’s Fashion Franchise',
-    shopkeeper: { name: 'Finn', portrait: 'fancy-finn' },
+    shopkeeper: { name: 'Finn', portrait: 'fancy-finn', scale: 1, voice: 'finn', letterMs: 32 },
     focus: { type: 'clothes' },
     blueprints: { type: 'clothes' },
     featured: [
@@ -102,7 +110,13 @@ export const STATION_THEMES: readonly StationTheme[] = [
   {
     id: 'chefBear',
     name: 'Chef Bear’s Garbage Grill',
-    shopkeeper: { name: 'Ellie', portrait: 'chef-bear-ellie' },
+    shopkeeper: {
+      name: 'Ellie',
+      portrait: 'chef-bear-ellie',
+      scale: 1.48,
+      voice: 'ellie',
+      letterMs: 34,
+    },
     focus: { type: 'food' },
     blueprints: { type: 'food' },
     featured: [
@@ -132,7 +146,7 @@ export const STATION_THEMES: readonly StationTheme[] = [
   {
     id: 'wink',
     name: 'Sleepy Wink’s Pillow Fort',
-    shopkeeper: { name: 'Wink', portrait: 'sleepy-wink' },
+    shopkeeper: { name: 'Wink', portrait: 'sleepy-wink', scale: 2, voice: 'wink', letterMs: 62 },
     focus: { type: 'shelter' },
     blueprints: { type: 'shelter' },
     featured: [
@@ -166,6 +180,9 @@ export const STATION_THEMES: readonly StationTheme[] = [
       name: 'The Businessman',
       portrait: 'serious-businessman',
       arm: 'serious-businessman-arm',
+      scale: 1.7,
+      voice: 'business',
+      letterMs: 30,
     },
     focus: { type: 'tool' },
     blueprints: { type: 'tool' },
@@ -196,7 +213,13 @@ export const STATION_THEMES: readonly StationTheme[] = [
   {
     id: 'roccoBoutique',
     name: 'Rocco Raccoon’s “Borrowed” Boutique',
-    shopkeeper: { name: 'Rocco', portrait: 'rocco-raccoon' },
+    shopkeeper: {
+      name: 'Rocco',
+      portrait: 'rocco-raccoon',
+      scale: 1.25,
+      voice: 'rocco',
+      letterMs: 24,
+    },
     focus: { usedOrLost: true },
     blueprints: { any: true },
     featured: [],
@@ -215,7 +238,13 @@ export const STATION_THEMES: readonly StationTheme[] = [
   {
     id: 'roccoResale',
     name: 'Rocco Raccoon’s Random Resale',
-    shopkeeper: { name: 'Rocco', portrait: 'rocco-raccoon' },
+    shopkeeper: {
+      name: 'Rocco',
+      portrait: 'rocco-raccoon',
+      scale: 1.25,
+      voice: 'rocco',
+      letterMs: 24,
+    },
     focus: { any: true },
     blueprints: { any: true },
     featured: [],
@@ -236,7 +265,13 @@ export const STATION_THEMES: readonly StationTheme[] = [
   {
     id: 'drSckhunk',
     name: 'Doctor Sckhunk’s Support Service',
-    shopkeeper: { name: 'Dr. Sckhunk', portrait: 'doctor-sckhunk' },
+    shopkeeper: {
+      name: 'Dr. Sckhunk',
+      portrait: 'doctor-sckhunk',
+      scale: 1.26,
+      voice: 'sckhunk',
+      letterMs: 34,
+    },
     focus: { items: DOCTOR },
     blueprints: { items: DOCTOR },
     featured: DOCTOR,
@@ -255,7 +290,13 @@ export const STATION_THEMES: readonly StationTheme[] = [
   {
     id: 'bearEI',
     name: 'Bea-R-E-I',
-    shopkeeper: { name: 'Hoomhen Bean', portrait: 'bear-e-i' },
+    shopkeeper: {
+      name: 'Hoomhen Bean',
+      portrait: 'bear-e-i',
+      scale: 1.26,
+      voice: 'bear',
+      letterMs: 36,
+    },
     focus: { items: HIKING_GEAR },
     blueprints: { items: HIKING_GEAR },
     featured: HIKING_GEAR,
@@ -274,7 +315,14 @@ export const STATION_THEMES: readonly StationTheme[] = [
   {
     id: 'bearnes',
     name: 'Bearnes and Nobles',
-    shopkeeper: { name: 'Bearry', portrait: 'bearnes-and-nobles' },
+    shopkeeper: {
+      name: 'Bearry',
+      portrait: 'bearnes-and-nobles',
+      scale: 1.52,
+      voice: 'bear',
+      voiceRate: 0.9,
+      letterMs: 36,
+    },
     focus: { items: BOOKS },
     blueprints: { items: BOOKS },
     featured: BOOKS,

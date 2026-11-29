@@ -38,6 +38,19 @@ export interface StationTheme {
     portrait: string;
     /** A second layer in front of the counter (the Businessman's resting arm). */
     arm?: string;
+    /**
+     * How much bigger than the shared box, growing from its bottom right so
+     * the feet stay on the floor: everyone as tall as Finn, Sleepy Wink much
+     * bigger (36-phase-12b.md, section 14).
+     */
+    scale: number;
+    /**
+     * How they talk (section 15): their blip (`talk.<voice>`) at this rate,
+     * a letter every `letterMs`.
+     */
+    voice: string;
+    voiceRate?: number;
+    letterMs: number;
   };
   focus: StationFocus;
   blueprints: StationFocus;

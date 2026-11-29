@@ -12,10 +12,13 @@
  * - The Workbench tab (see Workbench.tsx): crafting one tier higher, free.
  * - Preview Next Trail (see PreviewTrail.tsx) and Rest & Go (with a confirm).
  * - Simple mode keeps the same room; Preview Next Trail sits in the talk.
+ * - The ranger types their lines out in their own voice; a radio on the
+ *   mantel and a jukebox at the counter's end play until turned off
+ *   (36-phase-12b.md, sections 6, 14 and 15).
  */
 import { sfx } from '../../audio/engine';
 import { useOpenSound } from '../../audio/uiSounds';
-import { useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ITEMS } from '../../content';
 import { STATION_THEME_BY_ID } from '../../content/stations';
 import {
@@ -26,8 +29,10 @@ import {
   type Action,
   type BiomeId,
   type GameState,
+  type StationTheme,
 } from '../../engine';
 import { useFocusOnOpen } from '../app/useFocusOnOpen';
+import { STAGE_WIDTH } from '../stage/fitStage';
 import { ConfirmDialog } from '../game/ConfirmDialog';
 import { Icon } from '../icons/Icon';
 import type { DropTarget } from '../drag/drag';
@@ -41,6 +46,10 @@ import { Workbench } from './Workbench';
 import { Packs, type SaleRequest } from './Packs';
 import { offerName } from './stationLook';
 import { KeeperArm, StationRoom } from './StationRoom';
+import { Jukebox, Radio } from './RoomDevices';
+import { bubbleBox, bubbleRight } from './rangerLayout';
+import { spotlightView } from '../transition/transition';
+import { useTypewriter } from './useTypewriter';
 import { aheadChips, marketChips, talkLine, type Talk, type TalkChip } from './stationTalk';
 import counterStyles from './Counter.module.css';
 import styles from './StationScreen.module.css';
@@ -62,7 +71,8 @@ export function StationScreen({
   onDispatch(action: Action): boolean;
 }) {
   // Into the station and out again (33-sound-list.md, "Ranger Station").
-  useOpenSound('station.enter', 'station.leave');
+  // The check-in's clock wipe plays station.enter as it finishes (36-phase-12b.md, section 6).
+  useOpenSound(null, 'station.leave');
   const [talk, setTalk] = useState<Talk | null>('greet');
   const [buying, setBuying] = useState<string | null>(null);
   const [selling, setSelling] = useState<SaleRequest | null>(null);
@@ -73,6 +83,8 @@ export function StationScreen({
   const [dropBuy, setDropBuy] = useState<Action | null>(null);
   // Arriving moves the keyboard focus into the station.
   const screen = useFocusOnOpen<HTMLElement>();
+  // The radio and jukebox wait for the check-in's sign and clock wipe.
+  const arrived = !useSyncExternalStore(spotlightView.subscribe, spotlightActive);
 
   const station = state.station;
   if (!station) return null;
@@ -125,12 +137,16 @@ export function StationScreen({
       aria-label={`${theme.name}, a ranger station`}
     >
       <StationRoom theme={theme} checkpoint={station.checkpoint} />
+      <Radio arrived={arrived} />
+      <Jukebox arrived={arrived} />
 
       {talk ? (
         <TalkBubble
+          key={talk}
           state={state}
           talk={talk}
-          name={theme.shopkeeper.name}
+          keeper={theme.shopkeeper}
+          arrived={arrived}
           simple={simple}
           onTalk={setTalk}
           onPreview={() => setPreview('look')}
@@ -139,6 +155,7 @@ export function StationScreen({
         <button
           type="button"
           className={`${styles.option} ${styles.talkAgain}`}
+          style={{ right: STAGE_WIDTH - bubbleRight(theme.shopkeeper.scale) }}
           onClick={() => setTalk('greet')}
         >
           <Icon name="sign" size={14} />
@@ -257,32 +274,72 @@ export function StationScreen({
   );
 }
 
-/** The shopkeeper's speech bubble, with its three options. */
+const spotlightActive = () => spotlightView.get().active;
+
+/**
+ * The shopkeeper's speech bubble: the line types out in their voice (a
+ * click, Space or Enter finishes it), then the three options fade in.
+ */
 function TalkBubble({
   state,
   talk,
-  name,
+  keeper,
+  arrived,
   simple,
   onTalk,
   onPreview,
 }: {
   state: GameState;
   talk: Talk;
-  name: string;
+  keeper: StationTheme['shopkeeper'];
+  /** Typing waits for the check-in's sign and clock wipe. */
+  arrived: boolean;
   simple: boolean;
   onTalk(talk: Talk | null): void;
   onPreview(): void;
 }) {
   const chips: TalkChip[] =
     talk === 'selling' ? marketChips(state) : talk === 'ahead' ? aheadChips(state) : [];
+  const line = talkLine(state, talk);
+  const typed = useTypewriter(arrived ? line : '', keeper);
+  const done = arrived && typed.done;
+  const { finish } = typed;
+  // Space or Enter finishes the line.
+  useEffect(() => {
+    if (done || !arrived) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      e.preventDefault();
+      finish();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [done, arrived, finish]);
   return (
-    <div className={styles.talk} role="group" aria-label={`${name} says`}>
-      <span className={styles.talkWho}>{name.toUpperCase()}</span>
+    <div
+      className={styles.talk}
+      style={bubbleBox(keeper.scale)}
+      role="group"
+      aria-label={`${keeper.name} says`}
+      data-done={done || undefined}
+      onClick={done ? undefined : finish}
+    >
+      <span className={styles.talkWho}>{keeper.name.toUpperCase()}</span>
       <p className={styles.talkLine} aria-live="polite">
-        <ItemText text={talkLine(state, talk)} />
+        {done ? (
+          <ItemText text={line} />
+        ) : (
+          <>
+            <span aria-hidden="true">
+              {typed.shown}
+              <span className={styles.unseen}>{arrived ? typed.rest : line}</span>
+            </span>
+            <span className={styles.whole}>{line}</span>
+          </>
+        )}
       </p>
       {chips.length > 0 && (
-        <ul className={styles.chips}>
+        <ul className={`${styles.chips} ${styles.after}`}>
           {chips.map((c) => (
             <li key={c.key} className={styles.chip} data-tone={c.tone} title={c.label}>
               {c.img ? (
@@ -295,7 +352,7 @@ function TalkBubble({
           ))}
         </ul>
       )}
-      <div className={styles.options}>
+      <div className={`${styles.options} ${styles.after}`}>
         <button
           type="button"
           className={styles.option}

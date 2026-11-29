@@ -133,6 +133,11 @@ export interface MusicScene {
   weather?: WeatherId;
   /** Packing: the machine's look. */
   look?: 'trailmate' | 'cabinet';
+  /**
+   * Silence at once, fading over this many seconds, not on the next bar
+   * line: the station's jukebox turned off (36-phase-12b.md, section 6).
+   */
+  stopSec?: number;
   /** A minigame: which one, and whether it's a Dodge boss. */
   game?: string;
   boss?: boolean;
@@ -270,17 +275,19 @@ export type MusicPlan =
 /**
  * What to do to go from what's playing to what's wanted: nothing, change
  * the versions' volumes, start a piece (on the next bar line if one is
- * playing), or stop.
+ * playing), or stop (on the next bar line, or at once over `stopSec`).
  */
 export function planMusic(
   playing: NowPlaying | null,
   want: MusicChoice | null,
   manifest: MusicManifest,
   now: number,
+  stopSec?: number,
 ): MusicPlan {
   const current = playing && manifest.pieces[playing.piece];
   if (!want) {
     if (!playing || !current) return { kind: 'keep' };
+    if (stopSec !== undefined) return { kind: 'stop', at: now, fade: stopSec };
     return { kind: 'stop', at: nextBarLine(current, playing.startedAt, now), fade: M.fade.piece };
   }
   const piece = manifest.pieces[want.piece];
