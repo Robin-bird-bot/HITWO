@@ -2,7 +2,8 @@
  * The loading screens (35-ui-overhaul.md, section 9): entering the trail
  * after packing, Continue from the title, and a new biome. They load that
  * biome's backdrops, map art and ambience, stay at least [1.5 s] so they
- * don't flash, and leave once everything has loaded after that.
+ * don't flash, wait until the trail is painted, then show READY for [2.5 s]
+ * more so the tip can be read (36-phase-12b.md, section 2).
  *
  * Both looks share the TrailMate's GPS greens with faint scanlines, a tip
  * near the top every [3.4 s], a bar of [24] segments filled by the real
@@ -22,7 +23,7 @@ import type { BiomeId } from '../../engine';
 import { useLoadingLook } from '../app/lookSettings';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { BIOME_NAMES } from '../title/describeSave';
-import { preloadBiome } from './preload';
+import { loadingView, preloadBiome } from './preload';
 import {
   drawSprite,
   FLOOR,
@@ -40,33 +41,63 @@ const L = BALANCE.ui.overhaul.loading;
 const W = 1600;
 const H = 1000;
 
-export function LoadingScreen({ biome, onDone }: { biome: BiomeId; onDone(): void }) {
+export function LoadingScreen({
+  biome,
+  painted = true,
+  onDone,
+}: {
+  biome: BiomeId;
+  /** The trail is painted (the land's first frame is drawn): the screen waits for it. */
+  painted?: boolean;
+  onDone(): void;
+}) {
   const look = useLoadingLook();
   // The TrailMate hum under the screen (36-phase-12b.md, section 3).
   useTmHum(true);
   const [progress, setProgress] = useState(0);
+  const [loaded, setLoaded] = useState(false);
   const [tip, setTip] = useState(0);
   const doneRef = useRef(onDone);
   useEffect(() => {
     doneRef.current = onDone;
   });
 
-  // Load, and leave once loaded and the least time has passed.
+  // Load, and the least time.
   useEffect(() => {
     let live = true;
     const shown = new Promise((r) => setTimeout(r, L.minMs));
-    const loaded = preloadBiome(biome, (p) => {
+    const loading = preloadBiome(biome, (p) => {
       if (live) setProgress(p);
     });
-    Promise.all([shown, loaded]).then(() => {
-      if (live) doneRef.current();
+    Promise.all([shown, loading]).then(() => {
+      if (live) setLoaded(true);
     });
     return () => {
       live = false;
     };
   }, [biome]);
 
-  // The ambience waits at half while it loads.
+  // Then READY for a few seconds more, so the tip can be read; a click or a key skips it.
+  const { ready, filled } = loadingView({ progress, loaded, painted }, L.segments);
+  useEffect(() => {
+    if (!ready) return;
+    let gone = false;
+    const go = () => {
+      if (gone) return;
+      gone = true;
+      doneRef.current();
+    };
+    const t = setTimeout(go, L.readyMs);
+    window.addEventListener('pointerdown', go);
+    window.addEventListener('keydown', go);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('pointerdown', go);
+      window.removeEventListener('keydown', go);
+    };
+  }, [ready]);
+
+  // Nothing else plays while it loads (36-phase-12b.md, section 2).
   useEffect(() => {
     audio.duck('ambience', 'loading', L.ambience);
     return () => audio.duck('ambience', 'loading', 1);
@@ -77,7 +108,6 @@ export function LoadingScreen({ biome, onDone }: { biome: BiomeId; onDone(): voi
     return () => clearInterval(t);
   }, []);
 
-  const filled = Math.min(L.segments, Math.floor(progress * L.segments));
   const name = BIOME_NAMES[biome].toUpperCase();
 
   return (
@@ -97,7 +127,9 @@ export function LoadingScreen({ biome, onDone }: { biome: BiomeId; onDone(): voi
           <i key={i} data-on={i < filled || undefined} />
         ))}
       </div>
-      <p className={styles.label}>LOADING THE {name}</p>
+      <p className={styles.label} data-ready={ready || undefined}>
+        {ready ? 'READY' : `LOADING THE ${name}`}
+      </p>
     </div>
   );
 }

@@ -288,11 +288,14 @@ export function GameScreen({
   state,
   onQuit,
   onNewHike,
+  entering = false,
 }: {
   state: GameState;
   onQuit(): void;
   /** Starts a new hike straight away (from the hike over screen). */
   onNewHike?(): void;
+  /** Just in from the title or packing: it opens on the loading screen (36-phase-12b.md, section 2). */
+  entering?: boolean;
 }) {
   const { section, hikers } = state;
   const uiMode = useUiMode();
@@ -362,6 +365,10 @@ export function GameScreen({
     [mapStyle, sheet, section],
   );
   const landReady = mapStyle === 'illustrated' && land.status === 'ready' ? land.result : undefined;
+  // The loading screen waits for the land's first frame (36-phase-12b.md, section 2).
+  const [landDrawn, setLandDrawn] = useState<string | null>(null);
+  const trailPainted =
+    mapStyle !== 'illustrated' || !landReq || land.status === 'failed' || landDrawn === landReq.key;
   // Place names show once the paint covers their spot (one string, so it only re-renders on a change).
   const [shownKey, setShownKey] = useState('');
   const shown = useMemo(() => new Set(shownKey ? shownKey.split('\n') : []), [shownKey]);
@@ -487,20 +494,29 @@ export function GameScreen({
   // The night camp recap and the hiker picker (35-ui-overhaul.md, section 7).
   const [camp, setCamp] = useState<CampOpen | null>(null);
   // A new biome's loading screen (35-ui-overhaul.md, section 9).
-  const [loadingBiome, setLoadingBiome] = useState<BiomeId | null>(null);
+  const [loadingBiome, setLoadingBiome] = useState<BiomeId | null>(() =>
+    entering && !isHikeOver(state) ? state.section.biome : null,
+  );
   // Sound (Phase 12): what each action did, and the ambience of where the party is.
   useGameSounds(state);
   const selectedTile = selected ? section.tiles[selected.tileId] : undefined;
-  useAmbience({
-    place: state.station ? 'station' : 'trail',
-    biome: section.biome,
-    night: state.phase === 'night',
-    weather: state.weather.today,
-    river: !!selectedTile?.nodes.some((n) => n.type === 'river' && n.revealed),
-    fire:
-      !!camp?.ending ||
-      hikers.some((h) => h.status === 'active' && section.tiles[h.tileId]?.special === 'campsite'),
-  });
+  // Nothing starts until the loading screen is gone (36-phase-12b.md, section 2).
+  useAmbience(
+    loadingBiome
+      ? { place: 'none' }
+      : {
+          place: state.station ? 'station' : 'trail',
+          biome: section.biome,
+          night: state.phase === 'night',
+          weather: state.weather.today,
+          river: !!selectedTile?.nodes.some((n) => n.type === 'river' && n.revealed),
+          fire:
+            !!camp?.ending ||
+            hikers.some(
+              (h) => h.status === 'active' && section.tiles[h.tileId]?.special === 'campsite',
+            ),
+        },
+  );
   // Skill Trails (Phase 10.7): a window from a hiker frame, full screen at night with points.
   const [trailsOpen, setTrailsOpen] = useSkillTrails(state);
   const openTrails = (hikerId?: HikerId) =>
@@ -1513,6 +1529,7 @@ export function GameScreen({
                             grade={landGrade(state, routes, landReady, geo, dbg.grade)}
                             reduceMotion={reduceMotion}
                             onMask={onMask}
+                            onDrawn={() => setLandDrawn(landReq?.key ?? null)}
                             debug={landDebugOf(dbg, wholeMap)}
                           />
                           {(dbg.view === 'type' || dbg.view === 'height') && (
@@ -2015,6 +2032,7 @@ export function GameScreen({
               {loadingBiome && (
                 <LoadingScreen
                   biome={loadingBiome}
+                  painted={trailPainted}
                   onDone={() => {
                     spotlight({
                       change: () => setLoadingBiome(null),
