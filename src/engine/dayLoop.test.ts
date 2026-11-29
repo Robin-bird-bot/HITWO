@@ -31,18 +31,24 @@ describe('the day loop', () => {
     expect(hiker(s, 'birch').stats).toEqual({ energy: 8, appetite: 10, morale: 10 });
   });
 
-  it('sleep gives +2 Energy, or +4 in a shelter (29-core-loop.md, section 2)', () => {
+  it('sleep in the open gives no Energy, +4 in a shelter; no sleep costs 2 (36, section 16)', () => {
     const s = fixtureGame();
     place(s, 'ash', 'L', { energy: 5 });
     place(s, 'birch', 'R', { energy: 5 }); // R is a campsite
+    place(s, 'cedar', 'L', { energy: 5 });
     const night = run(
       toNight(s),
       { type: 'sleep', hikerId: 'ash' },
       { type: 'sleep', hikerId: 'birch' },
     );
-    expect(hiker(night, 'ash').stats.energy).toBe(5 + BALANCE.sleep.energy);
-    expect(hiker(night, 'birch').stats.energy).toBe(5 + BALANCE.sleep.shelteredEnergy);
-    expect(BALANCE.sleep).toMatchObject({ energy: 2, shelteredEnergy: 4 });
+    expect(BALANCE.sleep).toMatchObject({ energy: 0, shelteredEnergy: 4 });
+    expect(hiker(night, 'ash').stats.energy).toBe(5);
+    expect(hiker(night, 'birch').stats.energy).toBe(9);
+    // Cedar stays up: the night costs 2 Energy at camp.
+    const morning = run(night, { type: 'endPhase' });
+    expect(BALANCE.night.noSleepEnergy).toBe(2);
+    expect(hiker(morning, 'cedar').stats.energy).toBe(3);
+    expect(hiker(morning, 'ash').stats.energy).toBe(5);
   });
 
   it('only lets hikers sleep at night', () => {

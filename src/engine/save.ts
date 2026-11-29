@@ -31,7 +31,7 @@ import { CARDS } from '../content/challenges';
 import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 
-export const SAVE_VERSION = 26;
+export const SAVE_VERSION = 27;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -106,7 +106,35 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // section 7). An older save starts it where the bar is now, so its first
   // recap lists the XP from here on.
   25: (save) => campRecapMark(save),
+  // Phase 12b: the crafters' free-crafting levels are gone (36-phase-12b.md,
+  // section 17). A save that bought levels 2 to 4 of those steps gets the
+  // points back.
+  26: (save) => refundFreeCraftLevels(save),
 };
+
+/** The four crafting steps that had levels for crafting with no Energy (Nov 27 to 28). */
+const FREE_CRAFT_STEPS = ['ellie-chef-t1', 'gdog-chef-t1', 'gdog-tailor-t1', 'wink-architect-t1'];
+
+function refundFreeCraftLevels(save: SaveData): SaveData {
+  const hikers = Array.isArray(save.hikers) ? (save.hikers as SaveData[]) : [];
+  let refund = 0;
+  const next = hikers.map((h) => {
+    const trails = h.trails as { levels?: Record<string, number> } | undefined;
+    const levels = trails?.levels;
+    if (!levels) return h;
+    const kept = { ...levels };
+    for (const id of FREE_CRAFT_STEPS) {
+      const level = kept[id];
+      if (typeof level !== 'number') continue;
+      refund += Math.max(0, level - 1) * BALANCE.trails.cost.level;
+      delete kept[id];
+    }
+    return { ...h, trails: { ...trails, levels: kept } };
+  });
+  const party = save.party as { points?: number } | undefined;
+  if (!refund || !party) return { ...save, hikers: next };
+  return { ...save, hikers: next, party: { ...party, points: (party.points ?? 0) + refund } };
+}
 
 function campRecapMark(save: SaveData): SaveData {
   const party = save.party as { xp?: number; level?: number } | undefined;

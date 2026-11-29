@@ -451,7 +451,7 @@ export function actionStates(state: GameState, h: Hiker): ActionState[] {
     id: 'sleep',
     label: 'Sleep',
     icon: 'moon',
-    sub: state.phase === 'night' ? `+${gain} Energy` : 'Night',
+    sub: state.phase !== 'night' ? 'Night' : gain > 0 ? `+${gain} Energy` : 'No Energy lost',
     ...judge(state, [{ type: 'sleep', hikerId: h.id }], ''),
   };
 

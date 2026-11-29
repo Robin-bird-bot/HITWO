@@ -3,6 +3,7 @@
  * confirms. (Who comes along for Move All is picked in the move pop-up.)
  */
 import { useEffect, useRef } from 'react';
+import { BALANCE } from '../../config/balance';
 import styles from './TurnExtras.module.css';
 
 interface SleepConfirmProps {
@@ -27,10 +28,21 @@ export function SleepConfirm({ name, gain, from, to, onConfirm, onCancel }: Slee
 
   return (
     <div className={styles.box}>
-      <span className={styles.kicker}>SLEEP · +{gain} ENERGY</span>
+      <span className={styles.kicker}>
+        {gain > 0 ? `SLEEP · +${gain} ENERGY` : 'SLEEP · NO ENERGY LOST'}
+      </span>
       <span className={styles.text}>
-        {name} sleeps for the night: Energy {from} → <b>{to}</b>. Sleeping also avoids the 2 Energy
-        a night without sleep costs.
+        {gain > 0 ? (
+          <>
+            {name} sleeps for the night: Energy {from} → <b>{to}</b>.
+          </>
+        ) : (
+          <>
+            {name} sleeps for the night and keeps <b>{from}</b> Energy. A shelter gives +
+            {BALANCE.sleep.shelteredEnergy}.
+          </>
+        )}{' '}
+        A night without sleep costs {BALANCE.night.noSleepEnergy} Energy.
       </span>
       <div className={styles.buttons}>
         <button type="button" className={styles.cancel} onClick={onCancel}>

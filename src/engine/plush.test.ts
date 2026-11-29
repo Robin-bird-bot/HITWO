@@ -59,7 +59,10 @@ describe('Stuffing', () => {
     expect(ash(s).stats.energy).toBe(ash(s).stats.appetite);
     expect(stuffing(s)).toBeGreaterThan(8);
     const fed = stuffing(s);
-    s = run(toNight(s), { type: 'sleep', hikerId: 'ash' });
+    // Sleep in a shelter gives Energy (in the open it gives none: 36, section 16).
+    s = toNight(s);
+    place(s, 'ash', 'R');
+    s = run(s, { type: 'sleep', hikerId: 'ash' });
     expect(stuffing(s)).toBeGreaterThan(fed);
     expect(ash(s).stats.energy).toBe(ash(s).stats.appetite);
   });

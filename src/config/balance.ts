@@ -852,16 +852,6 @@ export const BALANCE = {
       chance: [0.25, 0.5, 0.75, 1] as readonly number[],
       reach: [1, 2, 3] as readonly number[],
     },
-    /**
-     * Free crafting (29-core-loop.md, section 4): the chance that crafting a
-     * crafter's type costs no Energy, at the Tier 1 step's levels 1–4
-     * (Garbage Connoisseur, Family Cookbook, Clothing Catalogue, Floor
-     * Plans). Levels 2–4 cost `cost.level` each, like Game Sight.
-     * TODO(wyatt): [25%], [50%], [75%], [100%].
-     */
-    freeCraft: {
-      chance: [0.25, 0.5, 0.75, 1] as readonly number[],
-    },
     garbageConnoisseur: {
       /** Appetite per bite for each resource swapped in (I, II, III). */
       perSwap: { 1: -1, 2: 0, 3: 1 },
@@ -902,12 +892,14 @@ export const BALANCE = {
   },
 
   /**
-   * Sleep (29-core-loop.md, section 2: now that work costs Energy, sleep gives
-   * more back; it was +1, or +2 in a shelter). A night without sleep still
-   * costs night.noSleepEnergy. TODO(wyatt): [+2] and [+4].
+   * Sleep's Energy. Without a shelter it loses none but gains none
+   * (36-phase-12b.md, section 16, Wyatt Nov 28; it was +2); in a shelter it
+   * gains `shelteredEnergy` (29-core-loop.md, section 2). Items and traits
+   * that add to sleep still add, and a night without sleep still costs
+   * night.noSleepEnergy. TODO(wyatt): [0] and [+4].
    */
   sleep: {
-    energy: 2,
+    energy: 0,
     shelteredEnergy: 4,
   },
 
