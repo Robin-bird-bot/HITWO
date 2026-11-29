@@ -1514,6 +1514,7 @@ export function GameScreen({
                 mapStyle={mapStyle}
                 table={mapStyle === 'illustrated'}
                 snowing={state.weather.today === 'snow'}
+                night={state.phase === 'night'}
                 underlay={
                   mapStyle === 'illustrated' && sheet ? (
                     <>

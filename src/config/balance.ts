@@ -4959,6 +4959,25 @@ export const BALANCE = {
         dealGapMs: 110,
       },
       /**
+       * Night on the map (36-phase-12b.md, section 4): a navy darkness at
+       * `darkness` from dusk to dawn, with soft pools of light (world px at
+       * 100% zoom): each hiker's lantern, beside their token, and the
+       * campfire on the party's tile. They flicker ±`flickerPx`; a sleeping
+       * hiker's lantern is at `sleepingDim`; `warmth` is the orange glow's
+       * strength at a pool's middle (over the land's blue night grade).
+       * Redrawn `fps` times a second. TODO(wyatt): [80%], [110 px],
+       * [190 px], [±4 px], [60%], [12]; the warmth is a first guess.
+       */
+      night: {
+        darkness: 0.8,
+        warmth: 0.45,
+        lanternPx: 110,
+        firePx: 190,
+        flickerPx: 4,
+        sleepingDim: 0.6,
+        fps: 12,
+      },
+      /**
        * The title screen (section 8): each backdrop layer drifts with the
        * pointer, from `drift[0]` px for the farthest to the last for the
        * nearest; `leaves` fall; the logo drops in `logoMs` after it opens.

@@ -19,28 +19,10 @@ import { Icon } from '../icons/Icon';
 import { useDrag } from '../drag/drag';
 import { usePlacer } from './illustrated/geometryContext';
 import { useWalks } from './useWalks';
+import { SPREAD } from './tokenSpread';
+import { ASSETS } from '../../config/assets';
 import styles from './MapView.module.css';
 import { HikerPortrait } from '../hikers/HikerPortrait';
-
-/** Where tokens sit on a tile when several hikers share it. */
-const SPREAD: Record<number, [number, number][]> = {
-  1: [[0, -8]],
-  2: [
-    [-22, -10],
-    [24, -8],
-  ],
-  3: [
-    [-24, -16],
-    [24, -16],
-    [0, 16],
-  ],
-  4: [
-    [-22, -22],
-    [22, -22],
-    [-22, 16],
-    [22, 16],
-  ],
-};
 
 /** A carried hiker's token: this size, on the carrier's top outer corner. */
 const CARRIED_SIZE = 28;
@@ -63,6 +45,8 @@ interface HikerTokensProps {
   canDrag?(hiker: Hiker): boolean;
   /** It's snowing: people's footsteps crunch. */
   snowing?: boolean;
+  /** Night: each token carries a lantern. */
+  night?: boolean;
 }
 
 export function HikerTokens({
@@ -74,6 +58,7 @@ export function HikerTokens({
   canDrag,
   order = {},
   snowing = false,
+  night = false,
 }: HikerTokensProps) {
   const place = usePlacer(section);
   const onMap = hikers.filter((h) => h.status !== 'abandoned');
@@ -152,6 +137,25 @@ export function HikerTokens({
             </span>
           )}
         </TokenButton>
+        {/* At night each hiker carries a lantern (36-phase-12b.md, section 4). */}
+        {night && !riding && (
+          <img
+            className={styles.lantern}
+            src={ASSETS.ui.lantern}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            data-dim={h.slept || undefined}
+            style={{
+              left: left + size * 0.72,
+              top: top + size * 0.42,
+              width: Math.round(size * 0.5),
+              height: Math.round(size * 0.7),
+              zIndex: z + 1,
+              animationDelay: `${-(h.id.length % 5) * 0.3}s`,
+            }}
+          />
+        )}
         {order[h.id] !== undefined && (
           <span
             className={styles.tokenTurn}

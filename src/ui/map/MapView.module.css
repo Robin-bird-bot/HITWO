@@ -940,3 +940,49 @@
   color: #5e5648;
   box-shadow: inset 0 0 0 1.5px #5e5648;
 }
+
+/*
+ * Night (36-phase-12b.md, section 4): the darkness with its pools of light,
+ * over the land, paths and tiles, under the tokens (z 2 and up).
+ */
+.nightLights {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  animation: nightIn 1.2s both;
+}
+
+@keyframes nightIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A token's lantern, on its lower right, swinging gently with a warm glow. */
+.lantern {
+  position: absolute;
+  pointer-events: none;
+  transform-origin: 50% 8%;
+  filter: drop-shadow(0 0 6px rgba(255, 190, 90, 0.95));
+  animation: lanternSwing 1.6s ease-in-out infinite alternate;
+}
+
+.lantern[data-dim] {
+  opacity: 0.6;
+}
+
+@keyframes lanternSwing {
+  from {
+    transform: rotate(-6deg);
+  }
+  to {
+    transform: rotate(6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nightLights,
+  .lantern {
+    animation: none;
+  }
+}
