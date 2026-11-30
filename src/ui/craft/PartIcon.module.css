@@ -1,0 +1,28 @@
+/* A recipe slot's pictures (39-phase-12c.md, #13). Each keeps the size its slot gives an img. */
+
+.cycle {
+  display: inline-grid;
+  place-items: center;
+}
+
+.cycle > img {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.cycle > img[data-on] {
+  opacity: 1;
+}
+
+.spread {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cycle > img {
+    transition: none;
+  }
+}

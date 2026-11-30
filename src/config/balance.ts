@@ -5271,6 +5271,12 @@ export const BALANCE = {
   },
   ui: {
     /**
+     * A recipe slot that takes several resources shows each in turn, this
+     * long apiece, with a quick fade (39-phase-12c.md, #13; Claude's idea).
+     * TODO(wyatt): [1.5 s].
+     */
+    recipeCycleMs: 1500,
+    /**
      * The UI overhaul (35-ui-overhaul.md). Sizes are stage pixels (the
      * prototype's 1440 × 900 numbers times 10/9).
      */

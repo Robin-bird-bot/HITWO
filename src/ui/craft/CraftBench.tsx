@@ -42,6 +42,7 @@ import { colorOfHiker } from '../app/hikerLook';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { Icon } from '../icons/Icon';
 import { TYPE_ICON, TYPE_LOOK } from '../items/itemLook';
+import { PartIcon } from './PartIcon';
 import { NODE_IMAGE, NODE_NAME } from '../map/looks';
 import { burst } from '../scavenge/brush';
 import { matchBench } from './bench';
@@ -298,7 +299,7 @@ export function CraftBench({
             const part = target
               ? craftRecipe(state, hiker, target.type, target.blueprint)
               : undefined;
-            const ghostRes = ghost ? part?.[spaceParts(part)[i] ?? 0]?.ids?.[0] : undefined;
+            const ghostPart = ghost ? part?.[spaceParts(part)[i] ?? 0] : undefined;
             return (
               <button
                 key={i}
@@ -313,7 +314,11 @@ export function CraftBench({
                   inBench && s
                     ? `${resourceName(s.resource)} (click to take it back)`
                     : ghost
-                      ? `Missing: ${ghostRes ? resourceName(ghostRes) : 'a resource'}`
+                      ? `Missing: ${
+                          ghostPart?.ids?.length
+                            ? ghostPart.ids.map(resourceName).join(' or ')
+                            : 'a resource'
+                        }`
                       : 'Empty slot'
                 }
                 onClick={() => takeBack(i)}
@@ -321,11 +326,7 @@ export function CraftBench({
                 {inBench && s ? (
                   <img src={ASSETS.resources[s.resource]} alt="" />
                 ) : ghost ? (
-                  ghostRes ? (
-                    <img src={ASSETS.resources[ghostRes]} alt="" />
-                  ) : (
-                    <span className={styles.q}>?</span>
-                  )
+                  <PartIcon part={ghostPart} q={styles.q} />
                 ) : null}
               </button>
             );

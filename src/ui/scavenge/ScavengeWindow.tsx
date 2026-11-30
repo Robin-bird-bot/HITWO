@@ -59,6 +59,7 @@ import { useDraggable } from '../windows/useDraggable';
 import { cardItemType, itemName, resourceName, takeLabel } from './cardLook';
 import { ItemCard as CardFace } from '../items/ItemCard';
 import { ScavCard, type ScavCardProps } from './ScavCard';
+import { PartIcon } from '../craft/PartIcon';
 import { usePreview, withPreview } from '../preview/preview';
 import { fitCardRow } from '../layout/fitCardRow';
 import styles from './ScavengeWindow.module.css';
@@ -1017,7 +1018,6 @@ function LookingFor({ state, hiker, onBook }: { state: GameState; hiker: Hiker; 
           <span className={styles.tokens}>
             {r.spaces.map((sp, k) => {
               const part = r.parts[sp.part];
-              const id = part?.ids?.[0];
               return (
                 <span
                   key={k}
@@ -1025,13 +1025,7 @@ function LookingFor({ state, hiker, onBook }: { state: GameState; hiker: Hiker; 
                   data-missing={!sp.paid || undefined}
                   title={partWords(part)}
                 >
-                  {id ? (
-                    <img src={ASSETS.resources[id]} alt="" />
-                  ) : part?.nodes?.[0] ? (
-                    <img src={NODE_IMAGE[part.nodes[0]]} alt="" />
-                  ) : (
-                    '?'
-                  )}
+                  <PartIcon part={part} />
                 </span>
               );
             })}
