@@ -157,9 +157,9 @@ export function ScavengeWindow({
     setPicks([]);
     setItem(null);
   };
+  // Flip first, then pick (39-phase-12c.md, #4): flipping never picks the card.
   const flip = (i: number) => {
     onFlip([i]);
-    if (selected === null) choose(i);
   };
 
   const nodes = [
@@ -173,19 +173,23 @@ export function ScavengeWindow({
       ? `linear-gradient(100deg, ${GROUND[nodes[0]!]} 45%, ${GROUND[nodes[1]!]} 55%)`
       : GROUND[nodes[0] ?? 'forest'];
   const anyDown = !!open?.cards.some((c) => !c.flipped && !c.taken);
+  const anyUp = !!open?.cards.some((c) => c.flipped && !c.taken);
   const message = !open
     ? ''
     : selected !== null
       ? 'Take it, or pick another card.'
-      : anyDown
-        ? `${brush ? 'Drag across a card to brush it clear.' : 'Click a card to flip it.'}${
-            canCancel ? ' Not now is free until you look.' : ''
-          }`
-        : 'Pick one card to keep.';
+      : anyUp
+        ? anyDown
+          ? 'Click a face-up card to pick it, or flip another.'
+          : 'Click a card to pick it.'
+        : anyDown
+          ? `${brush ? 'Drag across a card to brush it clear.' : 'Click a card to flip it.'}${
+              canCancel ? ' Not now is free until you look.' : ''
+            }`
+          : 'Pick one card to keep.';
   const flipAll = async () => {
     if (!open) return;
     const down = open.cards.flatMap((c, i) => (c.flipped || c.taken ? [] : [i]));
-    if (selected === null && down[0] !== undefined) choose(down[0]);
     if (brush) {
       for (const i of down) {
         await covers.current.get(i)?.brushAll();
