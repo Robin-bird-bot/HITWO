@@ -63,6 +63,16 @@
   gap: 10px;
 }
 
+/* Tier IV recipes take 11 (Phase 12c): smaller slots, so they stay on one row. */
+.slots[data-many] {
+  gap: 7px;
+}
+
+.slots[data-many] .slot {
+  width: 59px;
+  height: 59px;
+}
+
 /* A slot sunk into the wood. */
 .slot {
   position: relative;

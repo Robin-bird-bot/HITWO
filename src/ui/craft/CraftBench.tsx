@@ -285,7 +285,11 @@ export function CraftBench({
         data-hit={hits % 2}
         style={{ backgroundImage: `url(${ASSETS.ui.workbench})` }}
       >
-        <div className={styles.slots} data-crafting={busy === 'craft' || undefined}>
+        <div
+          className={styles.slots}
+          data-crafting={busy === 'craft' || undefined}
+          data-many={shown > 10 || undefined}
+        >
           {Array.from({ length: shown }, (_, i) => {
             const s = bench[i];
             const inBench = i < bench.length && i < landed;
@@ -383,7 +387,7 @@ export function CraftBench({
               <b>
                 {(def?.name ?? `${TYPE_LOOK[match.craftable.type].label} · basic`).toUpperCase()}
               </b>{' '}
-              · {def ? 'blueprint · you get exactly this' : 'basic recipe · pick 1 of a deal'}
+              · {def ? 'blueprint · you get exactly this' : 'basic recipe · flip 3, keep 1'}
               {reason ? ` · ${reason}` : ''}
             </>
           ) : ghosts && target ? (

@@ -22,6 +22,7 @@ import {
   autoPay,
   craftPool,
   craftTier,
+  flipsOf,
   paymentReason,
   spaceParts,
   teachCost,
@@ -45,13 +46,13 @@ import { TYPE_LOOK } from '../items/itemLook';
 import { NODE_IMAGE, NODE_NAME } from '../map/looks';
 import { ItemBack } from '../scavenge/ItemBack';
 import { useDraggable } from '../windows/useDraggable';
-import { fitCardRow, rowWidth } from '../layout/fitCardRow';
 import { useTmHum } from '../../audio/useTmHum';
 import styles from './CraftWindow.module.css';
 import { recipeWords, resName } from './craftWords';
 import { keyEnough, swapInto, swapOptions } from './craftSwap';
 import type { DropProps } from '../drag/drag';
 import { HikerPortrait } from '../hikers/HikerPortrait';
+import { dealKey } from './dealKey';
 
 export type CraftTab = 'craft' | 'teach';
 
@@ -74,13 +75,7 @@ const TYPE_ICON: Record<ItemTypeName, 'hammer' | 'shirt' | 'utensils' | 'tent' |
   trinket: 'sparkles',
 };
 const NODES: readonly NodeType[] = ['forest', 'river', 'wildlife', 'mountain'];
-const NUMERAL = ['', 'I', 'II', 'III', 'IV'];
-const plural = (type: ItemTypeName) =>
-  type === 'clothes'
-    ? 'clothes'
-    : type === 'food'
-      ? 'food'
-      : `${TYPE_LOOK[type].label.toLowerCase()}s`;
+const NUMERAL = ['', 'I', 'II', 'III', 'IV', 'V'];
 
 export function CraftWindow(props: CraftWindowProps) {
   useOpenSound();
@@ -193,10 +188,11 @@ export function CraftWindow(props: CraftWindowProps) {
           />
         ) : pending ? (
           <PickBody
-            key={state.nextEventId}
+            key={dealKey(state)}
             state={state}
             hiker={hiker}
             simple={simple}
+            onFlip={(index) => props.onDispatch({ type: 'craftFlip', index })}
             onTake={(index, node) =>
               dispatch({ type: 'craftTake', index, ...(node ? { node } : {}) })
             }
@@ -414,122 +410,149 @@ function Blueprint({
   );
 }
 
-// ── Pick ────────────────────────────────────────────────────────────────────
+// ── Pick: the 3×3 deal (37-item-tiers.md, section 4; 39-phase-12c.md, section 23) ──
 
 /** The gap between the dealt cards. */
-const CARD_GAP = 36;
+const CARD_GAP = 16;
 
+/** "tool", "clothing item"…: one card of a type, for the words beside the grid. */
+const ONE_OF: Record<ItemTypeName, string> = {
+  tool: 'tool',
+  clothes: 'clothing item',
+  food: 'food or drink',
+  shelter: 'shelter',
+  trinket: 'trinket',
+};
+
+/**
+ * A general recipe's deal: 9 cards face down in a 3×3 grid. The hiker flips
+ * some (3, or more with bonuses), then keeps 1 of the face-up ones. Flips not
+ * used are lost; KEEP works once a card is face up (Claude's call).
+ */
 export function PickBody({
   state,
   hiker,
-  simple,
+  onFlip,
   onTake,
-  cardWidth: fullWidth = 220,
-  room = 900,
+  cardWidth = 160,
 }: {
   state: GameState;
   hiker: Hiker;
-  simple: boolean;
+  /** Simple and Informative read the same here (the words are short). */
+  simple?: boolean;
+  onFlip(index: number): void;
   onTake(index: number, node?: NodeType): void;
   /** The cards' width (the station's Workbench uses smaller ones). */
   cardWidth?: number;
-  /** The width the row of cards has (Phase 10.6: more cards shrink, then wrap). */
-  room?: number;
 }) {
   const open = state.crafting;
-  const cards = open?.options ?? [];
-  // Nothing cut off (Phase 10.6): extra cards shrink evenly to 80%, then wrap.
-  const fit = fitCardRow(cards.length, fullWidth, CARD_GAP, room);
-  const cardWidth = Math.floor(fullWidth * fit.scale);
-  const [flipped, setFlipped] = useState<boolean[]>(() => cards.map(() => false));
   const [chosen, setChosen] = useState<number | null>(null);
   const [node, setNode] = useState<NodeType | null>(null);
-  const flipRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    flipRef.current?.focus();
-  }, []);
+  const keepRef = useRef<HTMLButtonElement>(null);
   if (!open) return null;
-  const allUp = flipped.every(Boolean);
-  const pick = chosen !== null ? cards[chosen] : undefined;
+  const cards = open.options;
+  const { flipped, flips } = flipsOf(open);
+  const flipsLeft = Math.max(0, flips - flipped.length);
+  const up = (i: number) => flipped.includes(i);
+  const pick = chosen !== null && up(chosen) ? cards[chosen] : undefined;
   const pickDef = pick ? ITEMS[pick.itemId] : undefined;
   const needsNode = !!pickDef?.madeWithNode && !node;
   const tier = craftTier(state, hiker, open.type);
   const quality = (q?: number) => (q ? ` · Quality ${q}` : '');
+  const cardHeight = Math.round((cardWidth * 7) / 5);
 
   return (
-    <>
-      <div className={styles.pickBody}>
-        <span className={styles.label}>
-          PICK 1 OF {cards.length} · TIER {NUMERAL[tier]} {plural(open.type).toUpperCase()}
+    <div className={styles.deal}>
+      <div className={styles.dealSide}>
+        <span className={styles.dealTitle}>
+          {TYPE_LOOK[open.type].label.toUpperCase()} · TIER {NUMERAL[tier]}
         </span>
-        {!simple && (
-          <p className={styles.words}>
-            Tap a card to turn it over. Each one’s Quality was rolled with {hiker.name}’s Luck, and
-            any card can come up a tier higher.
-          </p>
-        )}
-        <div
-          className={styles.cards}
-          style={{ maxWidth: rowWidth(fit, fullWidth, CARD_GAP), gap: CARD_GAP }}
-        >
-          {cards.map((c, i) => {
-            const up = flipped[i];
-            const higher = (ITEMS[c.itemId]?.tier ?? 1) > tier;
-            return (
-              <button
-                key={`${c.itemId}-${i}`}
-                type="button"
-                className={styles.card}
-                data-edge-card=""
-                data-sound="none"
-                style={{ width: cardWidth, height: Math.round((cardWidth * 7) / 5) }}
-                data-up={up}
-                aria-pressed={chosen === i}
-                aria-label={
-                  up
-                    ? `${ITEMS[c.itemId]?.name ?? 'Item'}${quality(c.quality)}`
-                    : 'Face down: turn it over'
+        <p className={styles.words}>
+          Flip {flips} card{flips === 1 ? '' : 's'}, then keep 1.
+        </p>
+      </div>
+      <div
+        className={styles.grid}
+        style={{
+          gridTemplateColumns: `repeat(3, ${cardWidth}px)`,
+          gridAutoRows: `${cardHeight}px`,
+          gap: CARD_GAP,
+        }}
+      >
+        {cards.map((c, i) => {
+          const isUp = up(i);
+          const higher = (ITEMS[c.itemId]?.tier ?? 1) > tier;
+          const canFlip = !isUp && flipsLeft > 0;
+          return (
+            <button
+              key={`${c.itemId}-${i}`}
+              type="button"
+              className={styles.card}
+              data-edge-card=""
+              data-sound="none"
+              style={{ width: cardWidth, height: cardHeight }}
+              data-up={isUp}
+              data-spent={(!isUp && flipsLeft === 0) || undefined}
+              disabled={!isUp && !canFlip}
+              aria-pressed={chosen === i}
+              aria-label={
+                isUp
+                  ? `${ITEMS[c.itemId]?.name ?? 'Item'}${quality(c.quality)}`
+                  : canFlip
+                    ? 'Face down: flip it over'
+                    : 'Face down: no flips left'
+              }
+              onClick={() => {
+                if (!isUp) {
+                  if (!canFlip) return;
+                  onFlip(i);
+                  // A card flips; Quality 4 and 5 shimmer (Claude's idea).
+                  sfx('card.flip');
+                  if ((c.quality ?? 0) >= 4) sfx('card.rare', { delay: 0.12 });
+                } else {
+                  setChosen(i);
+                  setNode(null);
+                  keepRef.current?.focus();
                 }
-                onClick={() => {
-                  if (!up) {
-                    setFlipped((f) => f.map((x, j) => (j === i ? true : x)));
-                    // A card flips; Quality 4 and 5 shimmer (Claude's idea).
-                    sfx('card.flip');
-                    if ((c.quality ?? 0) >= 4) sfx('card.rare', { delay: 0.12 });
-                  } else {
-                    setChosen(i);
-                    setNode(null);
-                  }
-                }}
+              }}
+            >
+              <Previewable
+                className={styles.flip}
+                content={
+                  isUp
+                    ? {
+                        kind: 'item',
+                        itemId: c.itemId,
+                        ...(c.quality ? { item: { quality: c.quality } } : {}),
+                      }
+                    : null
+                }
               >
-                <Previewable
-                  className={styles.flip}
-                  content={
-                    up
-                      ? {
-                          kind: 'item',
-                          itemId: c.itemId,
-                          ...(c.quality ? { item: { quality: c.quality } } : {}),
-                        }
-                      : null
-                  }
-                >
-                  <span className={styles.back}>
-                    <ItemBack type={open.type} width={cardWidth} />
-                  </span>
-                  <span className={styles.front}>
-                    <ItemCard
-                      itemId={c.itemId}
-                      {...(c.quality ? { item: { quality: c.quality } } : {})}
-                      width={cardWidth}
-                    />
-                  </span>
-                </Previewable>
-                {up && higher && <span className={styles.higher}>A TIER HIGHER!</span>}
-              </button>
-            );
-          })}
-        </div>
+                <span className={styles.back}>
+                  <ItemBack type={open.type} width={cardWidth} />
+                </span>
+                <span className={styles.front}>
+                  <ItemCard
+                    itemId={c.itemId}
+                    {...(c.quality ? { item: { quality: c.quality } } : {})}
+                    width={cardWidth}
+                  />
+                </span>
+              </Previewable>
+              {isUp && higher && <span className={styles.higher}>A TIER HIGHER!</span>}
+            </button>
+          );
+        })}
+      </div>
+      <div className={styles.dealSide}>
+        <span className={styles.flipsWord}>Flips left</span>
+        <span className={styles.flipsLeft} aria-live="polite">
+          {flipsLeft}
+        </span>
+        <p className={styles.words}>
+          Each card is a random {ONE_OF[open.type]} at {hiker.name}’s tier. Quality shows as green
+          lights.
+        </p>
         {pickDef?.madeWithNode && (
           <div className={styles.nodePick}>
             <span className={styles.label}>MADE FOR WHICH NODE?</span>
@@ -547,35 +570,24 @@ export function PickBody({
             ))}
           </div>
         )}
-      </div>
-      <footer className={styles.foot}>
-        <span className={styles.summary}>
-          {!allUp
-            ? 'Turn the cards over, one at a time or all at once.'
-            : pick
-              ? `${pickDef?.name ?? 'Item'}${quality(pick.quality)}${needsNode ? ' · pick its node' : ''}`
-              : 'Pick the one to keep.'}
+        <span className={styles.dealSummary}>
+          {pick
+            ? `${pickDef?.name ?? 'Item'}${quality(pick.quality)}${needsNode ? ' · pick its node' : ''}`
+            : flipped.length
+              ? 'Pick a face-up card to keep.'
+              : 'Tap a card to flip it.'}
         </span>
-        {!allUp && (
-          <button
-            ref={flipRef}
-            type="button"
-            className={styles.second}
-            onClick={() => setFlipped(cards.map(() => true))}
-          >
-            Flip all
-          </button>
-        )}
         <button
+          ref={keepRef}
           type="button"
-          className={styles.go}
-          disabled={chosen === null || needsNode}
+          className={styles.keep}
+          disabled={!pick || needsNode}
           onClick={() => chosen !== null && onTake(chosen, node ?? undefined)}
         >
-          {pickDef ? `TAKE THE ${pickDef.name.toUpperCase()}` : 'PICK A CARD'}
+          {pickDef ? `KEEP THE ${pickDef.name.toUpperCase()}` : 'KEEP'}
         </button>
-      </footer>
-    </>
+      </div>
+    </div>
   );
 }
 

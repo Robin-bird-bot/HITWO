@@ -103,6 +103,7 @@ export {
   type UseChoice,
 } from './actions/useItem';
 export { biteAppetite } from './actions/eat';
+export { flipsOf } from './actions/craft';
 export { tradesAnywhere } from './effects';
 export {
   QUALITIES,
