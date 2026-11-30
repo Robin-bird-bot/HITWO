@@ -266,3 +266,10 @@
   display: grid;
   place-items: center;
 }
+
+/* At night, an action that costs Energy (no sleep) is purple (39-phase-12c.md, #16). */
+.action[data-night-energy] {
+  background: #cda6ee;
+  color: #2a1840;
+  border-color: #8d6ab0;
+}

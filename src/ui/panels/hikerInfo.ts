@@ -10,6 +10,7 @@ import {
   adjacentTileIds,
   blockedByStatus,
   bringReach,
+  firesFree,
   tileDistance,
   sleepEnergyFor,
   sittersOn,
@@ -323,6 +324,26 @@ export interface ActionState {
   reason?: string;
   /** Sit by the Fire: someone on this tile sits there already, so joining pays (orange). */
   lit?: true;
+  /**
+   * At night, taking it means no sleep, so it costs Energy (purple;
+   * 39-phase-12c.md, #16). Never Sleep or Keep Watch.
+   */
+  nightEnergy?: true;
+}
+
+/**
+ * The night's order (39-phase-12c.md, #16): its main actions first (Sleep,
+ * Keep Watch, Sit by the Fire), then the rest. The wheel puts the first
+ * three on top and the rest below; the side grid keeps the same order.
+ */
+export const NIGHT_MAIN: readonly ActionId[] = ['sleep', 'watch', 'fire'];
+export const NIGHT_REST: readonly ActionId[] = ['scavenge', 'craft', 'tend', 'move', 'moveAll'];
+
+/** Whether taking this action tonight costs Energy (the hiker won't sleep). */
+function costsEnergyTonight(state: GameState, h: Hiker, id: ActionId): boolean {
+  if (state.phase !== 'night' || id === 'sleep' || id === 'watch') return false;
+  // Sitting by the fire doesn't use a Fire Keeper's action, so they can still sleep.
+  return id !== 'fire' || !firesFree(state, h);
 }
 
 /**
@@ -463,7 +484,19 @@ export function actionStates(state: GameState, h: Hiker): ActionState[] {
     ...judge(state, [{ type: 'keepWatch', hikerId: h.id }], ''),
   };
 
-  return [move, moveAll, scavenge, craftAction(state, h), fireAction(state, h), tend, sleep, watch];
+  const all = [
+    move,
+    moveAll,
+    scavenge,
+    craftAction(state, h),
+    fireAction(state, h),
+    tend,
+    sleep,
+    watch,
+  ].map((a) => (costsEnergyTonight(state, h, a.id) ? { ...a, nightEnergy: true as const } : a));
+  if (state.phase !== 'night') return all;
+  const byId = new Map(all.map((a) => [a.id, a]));
+  return [...NIGHT_MAIN, ...NIGHT_REST].flatMap((id) => byId.get(id) ?? []);
 }
 
 /** The actions a group shares (multi-select): each of them does it on their own. */

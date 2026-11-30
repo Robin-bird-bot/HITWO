@@ -123,6 +123,7 @@ export function SimpleTurn({
                       type="button"
                       className={styles.action}
                       data-status={a.status}
+                      data-night-energy={(a.status === 'ready' && a.nightEnergy) || undefined}
                       aria-pressed={red ? undefined : activeAction === a.id}
                       aria-disabled={red || undefined}
                       title={red ? a.reason : undefined}

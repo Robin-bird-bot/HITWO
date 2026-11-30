@@ -190,6 +190,7 @@ function ActionGrid({
             type="button"
             className={styles.action}
             data-status={a.status}
+            data-night-energy={(a.status === 'ready' && a.nightEnergy) || undefined}
             data-lit={(a.status === 'ready' && a.lit) || undefined}
             aria-disabled={a.status !== 'ready'}
             aria-label={`${a.label}: ${a.status === 'ready' ? a.sub : a.reason}`}

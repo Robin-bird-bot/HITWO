@@ -1834,7 +1834,11 @@ export function GameScreen({
                   onPick={(a) => {
                     setWheelOpen(false);
                     if (a.id === 'abilities') setAbilitiesOpen(true);
-                    else onAction(a.id);
+                    else if (a.id === 'useItem') {
+                      // Items are used from the pack (35, section 4): open it and point there.
+                      setPanelCollapsed('turn', false);
+                      setNote('Click an item in the pack to use it.');
+                    } else onAction(a.id);
                   }}
                 />
               )}

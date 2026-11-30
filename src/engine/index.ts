@@ -105,7 +105,7 @@ export {
 export { biteAppetite } from './actions/eat';
 export { flipsOf } from './actions/craft';
 export { fireLitOn, sittersOn } from './actions/fire';
-export { hasFireCompany } from './effects';
+export { firesFree, hasFireCompany } from './effects';
 export { tradesAnywhere } from './effects';
 export {
   QUALITIES,

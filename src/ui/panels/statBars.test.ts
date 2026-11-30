@@ -51,13 +51,14 @@ describe('Simple mode actions', () => {
   it('show only what the hiker can do right now', () => {
     const s = fixtureGame();
     expect(ids(s, 'ash')).toEqual(['move', 'moveAll', 'craft', 'fire']);
+    // At night the night's main actions come first (39-phase-12c.md, #16).
     expect(ids(toNight(fixtureGame()), 'ash')).toEqual([
-      'move',
-      'moveAll',
-      'craft',
-      'fire',
       'sleep',
       'watch',
+      'fire',
+      'craft',
+      'move',
+      'moveAll',
     ]);
   });
 
