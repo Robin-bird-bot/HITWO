@@ -590,6 +590,11 @@ function PickChips({
     else if (picks.length < pick.count) onPicks([...picks, r]);
     else onPicks([...picks.slice(0, -1), r]);
   };
+  /** The − on a picked resource: take 1 back (39-phase-12c.md, #15). */
+  const takeBack = (r: ResourceId) => {
+    const at = picks.lastIndexOf(r);
+    if (at >= 0) onPicks([...picks.slice(0, at), ...picks.slice(at + 1)]);
+  };
   return (
     <div className={styles.chooser} data-wide={options.length > 4}>
       {!simple && <span className={styles.prompt}>{prompt}</span>}
@@ -597,22 +602,34 @@ function PickChips({
         {options.map((r) => {
           const n = picks.filter((p) => p === r).length;
           return (
-            <button
-              key={r}
-              type="button"
-              className={styles.chip}
-              aria-pressed={n > 0}
-              onClick={() => add(r)}
-            >
-              <img src={ASSETS.resources[r]} alt="" />
-              {resourceName(r)}
-              {n > 1 && <span className={styles.chipCount}>×{n}</span>}
-            </button>
+            <span key={r} className={styles.chipGroup}>
+              <button
+                type="button"
+                className={styles.chip}
+                aria-pressed={n > 0}
+                onClick={() => add(r)}
+              >
+                <img src={ASSETS.resources[r]} alt="" />
+                {resourceName(r)}
+                {n > 1 && <span className={styles.chipCount}>×{n}</span>}
+              </button>
+              {n > 0 && (
+                <button
+                  type="button"
+                  className={styles.minus}
+                  aria-label={`Take back 1 ${resourceName(r)}`}
+                  title="Take 1 back"
+                  onClick={() => takeBack(r)}
+                >
+                  −
+                </button>
+              )}
+            </span>
           );
         })}
         {pick.count > 1 && picks.length > 0 && (
           <button type="button" className={styles.clear} onClick={() => onPicks([])}>
-            Clear
+            CLEAR
           </button>
         )}
       </div>
