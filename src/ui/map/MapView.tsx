@@ -17,6 +17,7 @@ import { useDragPointer, useDragState, useDrop, type DropTarget } from '../drag/
 import { NO_DROP } from '../drag/itemDrops';
 import { HikerTokens } from './HikerTokens';
 import { MapTile, type TileMark } from './MapTile';
+import { TileTips } from './TileTips';
 import {
   HEX,
   panBy,
@@ -384,6 +385,7 @@ export function MapView({
           ))}
         </div>
       </MapGeometryContext.Provider>
+      <TileTips root={viewportRef} />
     </div>
   );
 }

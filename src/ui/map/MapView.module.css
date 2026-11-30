@@ -986,3 +986,50 @@
     animation: none;
   }
 }
+
+/* ── Tile popups (39-phase-12c.md, #3): what a tile or icon is ── */
+
+.tileTip {
+  position: absolute;
+  z-index: 1;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 12px 9px;
+  border-radius: 8px;
+  background: rgba(29, 34, 32, 0.95);
+  border: 1px solid rgba(241, 234, 219, 0.18);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  animation: tileTipIn 0.14s ease-out;
+}
+
+.tileTipLine {
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  line-height: 1.25;
+  letter-spacing: 0.5px;
+  color: #f1eadb;
+}
+
+.tileTipLine2 {
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  line-height: 1.25;
+  letter-spacing: 0.5px;
+  color: #e9b44c;
+}
+
+@keyframes tileTipIn {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tileTip {
+    animation: none;
+  }
+}

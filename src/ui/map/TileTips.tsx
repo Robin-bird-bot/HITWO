@@ -1,0 +1,126 @@
+/**
+ * The map's popups (39-phase-12c.md, #3): any element on the map with a
+ * `data-tip` (and maybe a `data-tip2`) gets a small popup saying what it is,
+ * on hover with a mouse and on tap on touch. One line, plus a second when the
+ * tile has something known (a revealed challenge's name and tier).
+ *
+ * One listener on the map finds the nearest tip; the popup renders in the
+ * stage's top layer, so windows and panels never cut it off.
+ */
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { placePopup } from '../layout/placePopup';
+import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
+import { useStage, useTopLayer } from '../stage/StageContext';
+import styles from './MapView.module.css';
+
+interface Shown {
+  el: HTMLElement;
+  line: string;
+  line2: string | undefined;
+}
+
+/** How long a hover waits: an icon's popup comes quickly, a whole tile's a little later. */
+const ICON_DELAY = 120;
+const TILE_DELAY = 550;
+/** A tap's popup goes away by itself. */
+const TAP_MS = 2600;
+
+export function TileTips({ root }: { root: RefObject<HTMLElement | null> }) {
+  const layer = useTopLayer();
+  const fit = useStage();
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [at, setAt] = useState<{ left: number; top: number } | null>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    let timer = 0;
+    const tipOf = (target: EventTarget | null): HTMLElement | null =>
+      target instanceof Element ? (target.closest('[data-tip]') as HTMLElement | null) : null;
+    const show = (t: HTMLElement) =>
+      setShown({ el: t, line: t.dataset.tip ?? '', line2: t.dataset.tip2 || undefined });
+    const over = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      const t = tipOf(e.target);
+      window.clearTimeout(timer);
+      if (!t) {
+        setShown(null);
+        return;
+      }
+      setShown((s) => (s && s.el !== t ? null : s));
+      const delay = t.dataset.tipKind === 'tile' ? TILE_DELAY : ICON_DELAY;
+      timer = window.setTimeout(() => show(t), delay);
+    };
+    const leave = () => {
+      window.clearTimeout(timer);
+      setShown(null);
+    };
+    // On touch, a tap shows it (a drag to pan doesn't), and it fades by itself.
+    let down: { x: number; y: number } | null = null;
+    const pdown = (e: PointerEvent) => {
+      down = { x: e.clientX, y: e.clientY };
+      if (e.pointerType !== 'touch') {
+        window.clearTimeout(timer);
+        setShown(null);
+      }
+    };
+    const pup = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch' || !down) return;
+      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8;
+      down = null;
+      const t = tipOf(e.target);
+      window.clearTimeout(timer);
+      if (moved || !t) {
+        setShown(null);
+        return;
+      }
+      show(t);
+      timer = window.setTimeout(() => setShown(null), TAP_MS);
+    };
+    el.addEventListener('pointerover', over);
+    el.addEventListener('pointerleave', leave);
+    el.addEventListener('pointerdown', pdown);
+    el.addEventListener('pointerup', pup);
+    el.addEventListener('wheel', leave, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      el.removeEventListener('pointerover', over);
+      el.removeEventListener('pointerleave', leave);
+      el.removeEventListener('pointerdown', pdown);
+      el.removeEventListener('pointerup', pup);
+      el.removeEventListener('wheel', leave);
+    };
+  }, [root]);
+
+  useLayoutEffect(() => {
+    if (!shown || !tipRef.current || !shown.el.isConnected) {
+      setAt(null);
+      return;
+    }
+    const r = shown.el.getBoundingClientRect();
+    const a = {
+      left: (r.left - fit.left) / fit.scale,
+      right: (r.right - fit.left) / fit.scale,
+      top: (r.top - fit.top) / fit.scale,
+      bottom: (r.bottom - fit.top) / fit.scale,
+    };
+    const size = { w: tipRef.current.offsetWidth, h: tipRef.current.offsetHeight };
+    setAt(placePopup(a, size, { w: STAGE_WIDTH, h: STAGE_HEIGHT }, 'above', 8));
+  }, [shown, fit]);
+
+  if (!shown || !layer) return null;
+  return createPortal(
+    <div
+      ref={tipRef}
+      role="tooltip"
+      className={styles.tileTip}
+      style={{ left: at?.left ?? 0, top: at?.top ?? 0, visibility: at ? 'visible' : 'hidden' }}
+    >
+      <span className={styles.tileTipLine}>{shown.line}</span>
+      {shown.line2 && <span className={styles.tileTipLine2}>{shown.line2}</span>}
+    </div>,
+    layer,
+  );
+}

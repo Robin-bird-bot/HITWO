@@ -9,6 +9,7 @@ import { MAP_STYLE, u } from '../../config/mapStyle';
 import { CHECKPOINT_HEX, HEX, type Point } from './mapLayout';
 import type { DropProps } from '../drag/drag';
 import styles from './MapView.module.css';
+import { tipProps } from './tipProps';
 import {
   FEATURE_LOOK,
   NODE_IMAGE,
@@ -122,6 +123,13 @@ export function MapTile({
   const describe = wonderName
     ? `Wonder: ${wonderName}${wonderDone ? ' (accomplished)' : ''}`
     : describeTile({ ...tile, nodes }, label);
+  // A popup's second line when the tile's card is known (39-phase-12c.md, #3).
+  const known = knownCard(tile);
+  const specialTip = special
+    ? tile.special === 'narrowPath'
+      ? `Narrow Path: only ${tile.narrowCapacity ?? 'a few'} hikers fit at once.`
+      : special.tip
+    : '';
   return (
     <div
       className={styles.tile}
@@ -132,7 +140,8 @@ export function MapTile({
         height: HEX.h,
         ...(scale !== 1 ? { transform: `scale(${scale})` } : {}),
       }}
-      title={describe}
+      {...tipProps(describe, known)}
+      data-tip-kind="tile"
       data-reach={reach}
       {...drop}
       {...clickable(onClick, reach === 'ok' ? `${reachLabel}: ${describe}` : describe)}
@@ -162,6 +171,7 @@ export function MapTile({
         >
           <div
             className={styles.specialIcon}
+            {...tipProps(specialTip, known)}
             data-pencil={pencil || undefined}
             style={
               pencil
@@ -208,7 +218,7 @@ export function MapTile({
         <div
           className={styles.corner}
           style={{ right: -4, background: special.bg, color: special.fg }}
-          title={special.name}
+          {...tipProps(specialTip, known)}
         >
           {tile.special === 'narrowPath' ? (
             <span className={styles.cornerNumber}>{tile.narrowCapacity}</span>
@@ -222,7 +232,7 @@ export function MapTile({
         <div
           className={styles.corner}
           style={{ left: -4, background: '#E9B44C', color: '#1D2220' }}
-          title={FEATURE_LOOK[tile.feature].name}
+          {...tipProps(FEATURE_LOOK[tile.feature].tip)}
         >
           <Icon name={FEATURE_LOOK[tile.feature].icon} size={14} strokeWidth={2.25} />
         </div>
@@ -236,18 +246,18 @@ export function MapTile({
           className={styles.shelterStamp}
           src={TENT_STAMP}
           alt=""
-          title={shelterWords(tile)}
+          {...tipProps(shelterWords(tile))}
           draggable={false}
         />
       ) : tile.shelters?.length ? (
-        <div className={styles.shelter} title={shelterWords(tile)}>
+        <div className={styles.shelter} {...tipProps(shelterWords(tile))}>
           <Icon name="tent" size={13} strokeWidth={2.5} />
           <span className={styles.shelterNights}>{tile.shelters[0]?.deploymentsLeft ?? 0}</span>
         </div>
       ) : null}
 
       {tile.revealedCard && !tile.revealedCard.hidden && !tile.visited && (
-        <RevealedIcon cardId={tile.revealedCard.cardId} onOpen={onRevealed} />
+        <RevealedIcon cardId={tile.revealedCard.cardId} known={known} onOpen={onRevealed} />
       )}
       {showPlaced && tile.revealedCard?.hidden && !tile.visited && (
         <PlacedName cardId={tile.revealedCard.cardId} alternative={tile.revealedCard.alternative} />
@@ -258,7 +268,7 @@ export function MapTile({
           type="button"
           className={styles.revealed}
           data-kind="kiosk"
-          title="Trail Infoboard"
+          {...tipProps('Trail Infoboard: see this biome’s challenges.')}
           aria-label="Open the Trail Infoboard"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
@@ -275,7 +285,7 @@ export function MapTile({
           type="button"
           className={styles.revealed}
           data-kind={wonderDone ? 'wonderDone' : 'wonder'}
-          title={`${wonderName}: tap to open the Wonder`}
+          {...tipProps('Wonder: tap to open it.', wonderName)}
           aria-label={`Wonder here: ${wonderName}. Open it`}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {
@@ -308,7 +318,7 @@ function NodeBadge({
 }) {
   const name = `${NODE_NAME[node.type]} node${node.bounty ? ' (Bounty)' : ''}`;
   return (
-    <div className={styles.node} title={node.revealed ? name : 'Unknown node'}>
+    <div className={styles.node} {...tipProps(node.revealed ? name : 'Unknown node')}>
       {node.revealed && node.bounty && <div className={styles.bounty} />}
       {!node.revealed ? (
         <div
@@ -376,7 +386,10 @@ function CheckpointTile({
       <div
         className={styles.tile}
         style={{ left: at.x - w / 2, top: at.y - h / 2, width: w, height: h }}
-        title={name}
+        {...tipProps(
+          info.summit ? 'The summit: check in to finish the hike.' : `${name}: check in here.`,
+          `${info.checkedIn} of ${info.total} checked in`,
+        )}
         data-reach={reach}
         {...drop}
         {...clickable(
@@ -430,7 +443,7 @@ const SCAN_LOOK = {
 function ScanBadge({ scan }: { scan: NonNullable<Tile['scan']> }) {
   if (!scan.has) {
     return (
-      <div className={styles.scan} data-has="false" title="Scouted: no challenge here">
+      <div className={styles.scan} data-has="false" {...tipProps('Scouted: no challenge here.')}>
         <Icon name="check" size={13} strokeWidth={3} />
       </div>
     );
@@ -442,16 +455,26 @@ function ScanBadge({ scan }: { scan: NonNullable<Tile['scan']> }) {
       className={styles.scan}
       data-has="true"
       style={{ background: look.bg }}
-      title={
+      {...tipProps(
         scan.kind
-          ? `Scouted: a Tier${tier} ${look.word.toLowerCase()}`
-          : 'Scouted: a challenge here'
-      }
+          ? `Scouted: a Tier${tier} ${look.word.toLowerCase()} here.`
+          : 'Scouted: a challenge here.',
+      )}
     >
       <span className={styles.scanBang}>!</span>
       {scan.kind && <span className={styles.scanTier}>{tier.trim()}</span>}
     </div>
   );
+}
+
+/** A tile's known card: "Bear Country · Tier II" (or both of a Choice's), when it's revealed. */
+function knownCard(tile: Tile): string | undefined {
+  const c = tile.revealedCard;
+  if (!c || c.hidden) return undefined;
+  const names = [c.cardId, c.alternative]
+    .filter((id): id is string => !!id)
+    .map((id) => CARDS[id]?.name ?? id);
+  return `${names.join(' or ')} · Tier ${tierLabel(c.shownTier ?? c.tier)}`;
 }
 
 /** "Tent set up here · 3 left" (Phase 10.6: the times it can still be set up). */
@@ -486,22 +509,31 @@ function PlacedName({ cardId, alternative }: { cardId: string; alternative?: str
     .filter((id): id is string => !!id)
     .map((id) => CARDS[id]?.name ?? id);
   return (
-    <span className={styles.placedName} title={`Placed here: ${names.join(' or ')}`}>
+    <span className={styles.placedName} {...tipProps(`Placed here: ${names.join(' or ')}`)}>
       {names.join(' / ')}
     </span>
   );
 }
 
-function RevealedIcon({ cardId, onOpen }: { cardId: string; onOpen: (() => void) | undefined }) {
+function RevealedIcon({
+  cardId,
+  known,
+  onOpen,
+}: {
+  cardId: string;
+  known: string | undefined;
+  onOpen: (() => void) | undefined;
+}) {
   const card = CARDS[cardId];
   const kind = card?.kind ?? 'challenge';
   const name = card?.name ?? 'A card';
+  const what = kind === 'opportunity' ? 'Opportunity' : kind === 'trial' ? 'Trial' : 'Challenge';
   return (
     <button
       type="button"
       className={styles.revealed}
       data-kind={kind}
-      title={`${name}: tap to read it`}
+      {...tipProps(`${what} found here: tap to read it.`, known ?? name)}
       aria-label={`Revealed here: ${name}. Read the card`}
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
@@ -510,7 +542,7 @@ function RevealedIcon({ cardId, onOpen }: { cardId: string; onOpen: (() => void)
       }}
     >
       <Icon
-        name={kind === 'opportunity' ? 'star' : kind === 'trial' ? 'sign' : 'alert'}
+        name={kind === 'opportunity' ? 'star' : kind === 'trial' ? 'flag' : 'swords'}
         size={17}
         strokeWidth={2.5}
       />
