@@ -58,21 +58,25 @@ const BIOME_TITLE: Record<BiomeId, string> = {
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const roman = (n: number) => ROMAN[n] ?? String(n);
 
-/** The Legend button, fixed to the screen (the compass and section box are on the map now). */
+/**
+ * The Legend button, on top of the map's control stack (39-phase-12c.md, #7;
+ * the compass and section box are on the map). Its card opens beside it.
+ */
 export function MapFurniture({ hikerColors }: { hikerColors: readonly string[] }) {
   const [legend, setLegend] = useState(false);
   return (
-    <>
+    <div className={styles.legendSpot}>
       <button
         type="button"
         className={styles.legendButton}
         aria-expanded={legend}
+        title="What the lines on the map mean"
         onClick={() => setLegend((on) => !on)}
       >
         LEGEND
       </button>
       {legend && <Legend hikerColors={hikerColors} onClose={() => setLegend(false)} />}
-    </>
+    </div>
   );
 }
 

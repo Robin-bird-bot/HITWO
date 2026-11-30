@@ -1671,14 +1671,16 @@ export function GameScreen({
                   }
                   routes={routes}
                   onRoutes={() => setRoutesOn((on) => !on)}
+                  legend={
+                    mapStyle === 'illustrated' && (
+                      <MapFurniture
+                        hikerColors={hikers
+                          .filter((h) => h.status !== 'abandoned')
+                          .map((h) => hikerColor(h))}
+                      />
+                    )
+                  }
                 />
-                {mapStyle === 'illustrated' && (
-                  <MapFurniture
-                    hikerColors={hikers
-                      .filter((h) => h.status !== 'abandoned')
-                      .map((h) => hikerColor(h))}
-                  />
-                )}
                 {chosenStyle === 'illustrated' && land.status === 'drawing' && (
                   <div className={illustrated.drawing} role="status">
                     Drawing the map…

@@ -578,10 +578,13 @@
 
 .controls {
   position: absolute;
-  left: 1184px;
-  top: 802px;
+  /* The map's bottom right: clear of the party tags, the next-step button and the side panel. */
+  right: calc(1600px - 1224px + 8px);
+  bottom: 24px;
+  z-index: var(--layer-map-ui);
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: 6px;
 }
 
