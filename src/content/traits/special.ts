@@ -15,8 +15,6 @@ import { moraleNow, others } from './moraleKit';
 
 const N = BALANCE.traits;
 
-const FIRE = 'Sit by the Fire';
-
 /** Hikers within `reach` lines of this one, them included (Yodeler, Hype Dog). */
 const within = (ctx: QueryContext, reach: number): Hiker[] =>
   ctx.state.hikers.filter(
@@ -406,7 +404,6 @@ export const SPECIAL_TRAITS: readonly TraitDef[] = [
     'When this hiker Sits by the Fire, every other hiker on the tile gains 2 XP.',
     {
       ...special('hershal'),
-      waitsOn: FIRE,
       hooks: {
         onSitByFire(ctx) {
           for (const h of others(ctx)) ctx.gainXp(h, N.storyteller.xp, 'Storyteller');
@@ -643,7 +640,6 @@ export const SPECIAL_TRAITS: readonly TraitDef[] = [
     'When this hiker Sits by the Fire, every hiker on the tile gains 1 Morale and loses Bored.',
     {
       ...special('madeline'),
-      waitsOn: FIRE,
       hooks: {
         onSitByFire(ctx) {
           for (const h of ctx.hikersOnTile(ctx.self.tileId)) {

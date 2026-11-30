@@ -35,7 +35,12 @@ export function endPhase(state: GameState): void {
   checkTrials(state);
   // Morale types (Phase 10.7), while this phase's moves still count.
   checkMoraleTypes(state);
-  for (const h of state.hikers) h.acted = false;
+  for (const h of state.hikers) {
+    h.acted = false;
+    // The fire goes out at the end of the phase.
+    delete h.byFire;
+    delete h.fireMorale;
+  }
   // Conditions that act each phase (Soaked, Allergies, Burning cooling off), then the tick.
   for (const h of state.hikers) if (h.status === 'active') firePhaseEnd(state, h, state.phase);
   tickConditions(state, 'phases');

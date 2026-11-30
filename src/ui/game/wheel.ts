@@ -21,6 +21,8 @@ export interface WheelAction {
   ready: boolean;
   /** What it does (ready), or why it can't be done now (blocked). */
   text: string;
+  /** Sit by the Fire while someone on this tile sits there already: orange (joining pays). */
+  lit?: true;
 }
 
 /** What each action does, in a few plain words. */
@@ -33,10 +35,11 @@ const DOES: Record<WheelId, string> = {
   abilities: 'Use one of this hiker’s abilities.',
   sleep: 'Rest for the night.',
   watch: 'Guard this tile tonight.',
-  fire: 'Sit by the fire tonight.',
+  fire: 'Sit by the fire.',
 };
 
-const DAY: readonly ActionId[] = ['move', 'moveAll', 'scavenge', 'craft', 'tend'];
+/** By day too (39-phase-12c.md, section 22: any phase). */
+const DAY: readonly ActionId[] = ['move', 'moveAll', 'scavenge', 'craft', 'tend', 'fire'];
 const NIGHT: readonly ActionId[] = ['sleep', 'watch', 'fire'];
 
 /**
@@ -63,7 +66,12 @@ function fromState(a: ActionState): WheelAction {
     icon: a.icon,
     cost: ready ? costOf(a.sub) : null,
     ready,
-    text: ready ? DOES[a.id] : (a.reason ?? 'Not right now.'),
+    text: ready
+      ? a.lit
+        ? 'Join the fire: everyone sitting gains Morale.'
+        : DOES[a.id]
+      : (a.reason ?? 'Not right now.'),
+    ...(a.lit && ready ? { lit: true as const } : {}),
   };
 }
 

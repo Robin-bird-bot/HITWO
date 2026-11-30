@@ -30,6 +30,7 @@ import {
 import { tileLook } from './looks';
 import { NightLights } from './NightLights';
 import { nightPools } from './nightPools';
+import { DayFires } from './DayFires';
 import styles from './MapView.module.css';
 import { LineBadges, TrailLines } from './TrailLines';
 import type { MapGeometry } from './illustrated/geometry';
@@ -326,6 +327,15 @@ export function MapView({
           ))}
           <LineBadges section={section} />
           {labels}
+          {!night && (
+            <DayFires
+              hikers={hikers}
+              centerOf={(id) => {
+                const t = section.tiles[id];
+                return t ? place.center(t) : undefined;
+              }}
+            />
+          )}
           {night && (
             <NightLights
               pools={nightPools(hikers, (id) => {

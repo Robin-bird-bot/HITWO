@@ -93,10 +93,8 @@ describe('what the window says', () => {
     expect(badges(s)[0]?.status).toEqual({ text: 'Today: River.', tone: 'info' });
   });
 
-  it('a trait waiting on Sit by the Fire says so', () => {
-    expect(badges(game(['storyteller']))[0]?.status?.text).toBe(
-      'Works once Sit by the Fire is in the game.',
-    );
+  it('a trait that waited on Sit by the Fire works now (Phase 12c)', () => {
+    expect(badges(game(['storyteller']))[0]?.status?.text ?? '').not.toMatch(/Sit by the Fire/);
   });
 
   it('kinds and initials', () => {

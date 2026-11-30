@@ -412,6 +412,21 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
         lines.push({ id: e.id, text, tone: 'challenge' });
         break;
       }
+      case 'satByFire': {
+        const cheered = e.cheered.map(name);
+        const gain =
+          cheered.length > 1
+            ? ` ${cheered.slice(0, -1).join(', ')} and ${cheered.at(-1)} gain Morale.`
+            : cheered.length
+              ? ` ${cheered[0]} gains Morale.`
+              : '';
+        lines.push({
+          id: e.id,
+          text: `${name(e.hikerId)} sits by the fire.${gain}`,
+          tone: 'scavenge',
+        });
+        break;
+      }
       case 'crafted': {
         const item = ITEMS[e.itemId]?.name ?? 'an item';
         const quality = e.quality ? ` (Quality ${e.quality})` : '';

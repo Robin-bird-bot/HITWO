@@ -12,6 +12,7 @@ import {
   bringReach,
   tileDistance,
   sleepEnergyFor,
+  sittersOn,
   moraleLuck,
   moveCost,
   scavengeCost,
@@ -320,25 +321,24 @@ export interface ActionState {
   status: 'ready' | 'blocked' | 'status' | 'soon';
   /** Why it can't be taken, in plain words. */
   reason?: string;
+  /** Sit by the Fire: someone on this tile sits there already, so joining pays (orange). */
+  lit?: true;
 }
 
 /**
- * Actions that aren't built yet, and the phase that builds them.
- * TODO(wyatt): no phase in BUILD_PLAN builds Sit by the Fire yet, so it says "Soon".
+ * Sit by the Fire (39-phase-12c.md, section 22): free, but it uses the
+ * action. It's orange while someone on this tile sits there already, so
+ * joining pays.
  */
-const SOON: Record<'fire', { phase?: number; what: string }> = {
-  fire: { what: 'Sitting by the fire' },
-};
-
-function soon(id: keyof typeof SOON, label: string, icon: IconName): ActionState {
-  const { phase, what } = SOON[id];
+function fireAction(state: GameState, h: Hiker): ActionState {
+  const lit = sittersOn(state, h.tileId).some((x) => x.id !== h.id);
   return {
-    id,
-    label,
-    icon,
-    sub: phase ? `Phase ${phase}` : 'Soon',
-    status: 'soon',
-    reason: phase ? `${what} arrives in Phase ${phase}.` : `${what} isn’t built yet.`,
+    id: 'fire',
+    label: 'Fire',
+    icon: 'flame',
+    sub: lit ? `+${BALANCE.sitByFire.morale} Morale` : 'Free',
+    ...judge(state, [{ type: 'sitByFire', hikerId: h.id }], ''),
+    ...(lit ? { lit: true as const } : {}),
   };
 }
 
@@ -463,16 +463,7 @@ export function actionStates(state: GameState, h: Hiker): ActionState[] {
     ...judge(state, [{ type: 'keepWatch', hikerId: h.id }], ''),
   };
 
-  return [
-    move,
-    moveAll,
-    scavenge,
-    craftAction(state, h),
-    soon('fire', 'Fire', 'flame'),
-    tend,
-    sleep,
-    watch,
-  ];
+  return [move, moveAll, scavenge, craftAction(state, h), fireAction(state, h), tend, sleep, watch];
 }
 
 /** The actions a group shares (multi-select): each of them does it on their own. */

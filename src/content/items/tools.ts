@@ -435,7 +435,7 @@ const CHALLENGES: ItemDef[] = [
     use: { target: 'self', weather: true },
   }),
   tool({
-    // New (Wyatt). It works once Sit by the Fire comes in (39-phase-12c.md, section 22).
+    // New (Wyatt; 39-phase-12c.md, section 22).
     id: 'fireKindling',
     name: 'Fire Kindling',
     tier: 1,
@@ -443,9 +443,8 @@ const CHALLENGES: ItemDef[] = [
     values: { morale: qn(NUM.fireKindling?.morale) },
     text: 'This phase, every hiker who gains Morale sitting by the fire on this tile gains {morale} more.',
     recipe: 'Wood 3, Flint 1, Grass 1, any 1',
-    // Switched on with Sit by the Fire (the phase-12c-fire branch).
-    enabled: false,
-    notYet: 'It works once Sit by the Fire comes in.',
+    use: { target: 'self', boost: { lasts: { unit: 'phases', n: 1 }, tile: true } },
+    boostHooks: (v) => ({ fireMoraleBonus: () => v('morale') }),
   }),
 ];
 

@@ -117,6 +117,53 @@ export function WatchConfirm({ name, others, noSleep, onConfirm, onCancel }: Wat
   );
 }
 
+interface FireConfirmProps {
+  name: string;
+  /** The others sitting by the fire on this tile already. */
+  sitting: readonly string[];
+  /** Morale they'd gain: when someone's already there, or with a Substitute Friend. */
+  morale: number;
+  onConfirm(): void;
+  onCancel(): void;
+}
+
+/** Sit by the Fire (39-phase-12c.md, section 22): no cost, but it uses the action. */
+export function FireConfirm({ name, sitting, morale, onConfirm, onCancel }: FireConfirmProps) {
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    confirmRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onCancel]);
+
+  const with_ = sitting.length
+    ? `${sitting.join(' and ')} ${sitting.length === 1 ? 'is' : 'are'} there already: ${
+        sitting.length === 1 ? 'both' : 'everyone sitting'
+      } gain ${morale} Morale.`
+    : morale
+      ? `${name} gains ${morale} Morale even alone.`
+      : `When someone joins ${name} this phase, they both gain Morale.`;
+  return (
+    <div className={styles.box}>
+      <span className={styles.kicker}>SIT BY THE FIRE · USES THE ACTION</span>
+      <span className={styles.text}>
+        {name} sits by the fire. {with_}
+      </span>
+      <div className={styles.buttons}>
+        <button type="button" className={styles.cancel} onClick={onCancel}>
+          Cancel
+        </button>
+        <button ref={confirmRef} type="button" className={styles.confirm} onClick={onConfirm}>
+          Sit by the Fire
+        </button>
+      </div>
+    </div>
+  );
+}
+
 interface TendConfirmProps {
   name: string;
   /** Abundance now, and after Tend. */

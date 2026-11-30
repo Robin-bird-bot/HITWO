@@ -50,9 +50,23 @@ export function nightPools(
   for (const h of onMap) byTile.set(h.tileId, [...(byTile.get(h.tileId) ?? []), h]);
   const pools: LightPool[] = [];
   const camp = campTile(onMap);
-  const fire = camp && centerOf(camp);
-  if (fire)
-    pools.push({ key: 'fire', x: fire.x, y: fire.y, r: N.firePx, strength: 1, kind: 'fire' });
+  // The camp's fire, and a fire wherever someone sits by it (39-phase-12c.md, section 22).
+  const fireTiles = new Set<TileId>([
+    ...(camp ? [camp] : []),
+    ...onMap.filter((h) => h.byFire).map((h) => h.tileId),
+  ]);
+  for (const tile of fireTiles) {
+    const fire = centerOf(tile);
+    if (!fire) continue;
+    pools.push({
+      key: tile === camp ? 'fire' : `fire:${tile}`,
+      x: fire.x,
+      y: fire.y,
+      r: N.firePx,
+      strength: 1,
+      kind: 'fire',
+    });
+  }
   for (const [tile, group] of byTile) {
     const c = centerOf(tile);
     if (!c) continue;

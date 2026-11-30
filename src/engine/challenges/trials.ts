@@ -412,6 +412,19 @@ export function noteCrafted(state: GameState, hiker: Hiker, type: string): void 
     if (card?.goal.kind === 'roccoCraft' && trial.itemType === type) {
       roccoReward(state, trial, card, hiker.id);
     }
+  }
+  bearCountry(state, hiker);
+}
+
+/** A hiker sat by the fire (Phase 12c): Bear Country fails on its tile, as crafting does. */
+export function noteSatByFire(state: GameState, hiker: Hiker): void {
+  bearCountry(state, hiker);
+}
+
+/** Bear Country: crafting or sitting by the fire on its tile starts its challenge there. */
+function bearCountry(state: GameState, hiker: Hiker): void {
+  for (const trial of [...(state.trials ?? [])]) {
+    const card = trialDef(trial.cardId);
     if (card?.goal.kind === 'noCraftHere' && hiker.tileId === trial.tileId) {
       endTrial(state, trial);
       pushEvent(state, { kind: 'trial', cardId: card.id, outcome: 'failed', hikerIds: [hiker.id] });
