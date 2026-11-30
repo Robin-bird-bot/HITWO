@@ -5428,6 +5428,14 @@ export const BALANCE = {
         flickerPx: 4,
         sleepingDim: 0.6,
         fps: 12,
+        /**
+         * Headlamps (39-phase-12c.md, #17): each hiker's beam, how long and
+         * how wide (degrees), and the small glow around the token so it
+         * stays visible. TODO(wyatt): first guesses (Claude's).
+         */
+        beamPx: 240,
+        beamDeg: 40,
+        glowPx: 38,
       },
       /**
        * The title screen (section 8): each backdrop layer drifts with the

@@ -18,6 +18,7 @@ import { NO_DROP } from '../drag/itemDrops';
 import { HikerTokens } from './HikerTokens';
 import { MapTile, type TileMark } from './MapTile';
 import { TileTips } from './TileTips';
+import type { NightLight } from '../app/lookSettings';
 import {
   HEX,
   panBy,
@@ -106,6 +107,12 @@ interface MapViewProps {
   snowing?: boolean;
   /** Night: darkness, with a lantern on each token and the campfire (36-phase-12b.md, section 4). */
   night?: boolean;
+  /**
+   * Night (39-phase-12c.md, #17): who holds each tile's lantern, and the
+   * Night light setting (Lanterns, Headlamps, Red headlamps).
+   */
+  lanterns?: ReadonlyMap<string, string>;
+  nightLight?: NightLight;
   /** Each glowing tile's cost while a hiker picks where to walk (the wheel's Move). */
   costs?: Readonly<Record<string, string>>;
   /** The Illustrated map's bridges, where paths cross water. */
@@ -173,6 +180,8 @@ export function MapView({
   table = false,
   snowing = false,
   night = false,
+  lanterns,
+  nightLight = 'lanterns',
   costs,
   bridges,
   labels,
@@ -339,11 +348,19 @@ export function MapView({
           )}
           {night && (
             <NightLights
-              pools={nightPools(hikers, (id) => {
-                const t = section.tiles[id];
-                return t ? place.center(t) : undefined;
-              })}
+              pools={nightPools(
+                hikers,
+                (id) => {
+                  const t = section.tiles[id];
+                  return t ? place.center(t) : undefined;
+                },
+                {
+                  ...(lanterns ? { holders: lanterns } : {}),
+                  headlamps: nightLight !== 'lanterns',
+                },
+              )}
               camera={camera}
+              look={nightLight}
             />
           )}
           <HikerTokens
@@ -359,6 +376,8 @@ export function MapView({
             {...(order ? { order } : {})}
             snowing={snowing}
             night={night}
+            {...(lanterns ? { lanternHolders: lanterns } : {})}
+            headlamps={nightLight !== 'lanterns'}
           />
           {overlay}
           {dragged && (

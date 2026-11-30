@@ -1,15 +1,20 @@
 /**
  * Night on the map (36-phase-12b.md, section 4): a deep navy darkness over
  * the land, paths and tiles (under the tokens and all the UI), with soft
- * pools of light cut through it: each hiker's lantern and the campfire.
+ * pools of light cut through it: a lantern on each tile with hikers and the
+ * campfire, or (the Night light setting, 39-phase-12c.md #17) each hiker's
+ * headlamp beam pointing at the mouse, or at the last tap on touch; Red
+ * headlamps are the same in red.
  * One canvas the size of the view, placed in the world so it sits between
  * the tiles and the tokens; it redraws when the map moves, and [12] times a
  * second for the flicker. Reduced motion: no flicker.
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { BALANCE } from '../../config/balance';
+import type { NightLight } from '../app/lookSettings';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
+import { useStage } from '../stage/StageContext';
 import { stageToWorld, worldToStage, type Camera } from './mapLayout';
 import { flicker, type LightPool } from './nightPools';
 import styles from './MapView.module.css';
@@ -18,22 +23,75 @@ const N = BALANCE.ui.overhaul.night;
 const W = STAGE_WIDTH;
 const H = STAGE_HEIGHT;
 
+type Point = { x: number; y: number };
+
+/** A headlamp's beam: a soft wedge from the token toward where it points. */
+function beamPath(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, angle: number) {
+  const half = ((N.beamDeg / 2) * Math.PI) / 180;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.arc(x, y, r, angle - half, angle + half);
+  ctx.closePath();
+}
+
 function paint(
   ctx: CanvasRenderingContext2D,
-  pools: readonly LightPool[],
+  all: readonly LightPool[],
   cam: Camera,
   still: boolean,
+  aim: Point | null,
+  look: NightLight,
 ): void {
   const t = performance.now() / 1000;
   ctx.globalCompositeOperation = 'source-over';
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = `rgba(7, 11, 28, ${N.darkness})`;
   ctx.fillRect(0, 0, W, H);
+  const pools = all.filter((p) => p.kind !== 'beam');
+  const beams = all
+    .filter((p) => p.kind === 'beam')
+    .map((p) => {
+      const s = worldToStage(cam, p);
+      // Toward the pointer; up and to the right until there is one.
+      const angle = aim ? Math.atan2(aim.y - s.y, aim.x - s.x) : -Math.PI / 4;
+      return { x: s.x, y: s.y, r: p.r * cam.zoom, g: N.glowPx * cam.zoom, a: p.strength, angle };
+    });
   const lit = pools.map((p, i) => {
     const s = worldToStage(cam, p);
     const r = Math.max(1, (p.r + (still ? 0 : flicker(t, i))) * cam.zoom);
     return { x: s.x, y: s.y, r, a: p.strength };
   });
+  if (beams.length) {
+    // The beams and a small glow on each token, cut out of the dark…
+    ctx.globalCompositeOperation = 'destination-out';
+    for (const b of beams) {
+      const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+      g.addColorStop(0, `rgba(0, 0, 0, ${b.a})`);
+      g.addColorStop(0.55, `rgba(0, 0, 0, ${0.75 * b.a})`);
+      g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = g;
+      beamPath(ctx, b.x, b.y, b.r, b.angle);
+      ctx.fill();
+      const glow = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.g);
+      glow.addColorStop(0, `rgba(0, 0, 0, ${0.9 * b.a})`);
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.g, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // …tinted cool white, or red.
+    ctx.globalCompositeOperation = 'lighter';
+    const rgb = look === 'red' ? '255, 50, 35' : '225, 235, 255';
+    for (const b of beams) {
+      const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
+      g.addColorStop(0, `rgba(${rgb}, ${0.55 * b.a})`);
+      g.addColorStop(1, `rgba(${rgb}, 0)`);
+      ctx.fillStyle = g;
+      beamPath(ctx, b.x, b.y, b.r, b.angle);
+      ctx.fill();
+    }
+  }
   // The pools: soft holes in the dark…
   ctx.globalCompositeOperation = 'destination-out';
   for (const p of lit) {
@@ -60,26 +118,65 @@ function paint(
   }
 }
 
-export function NightLights({ pools, camera }: { pools: readonly LightPool[]; camera: Camera }) {
+export function NightLights({
+  pools,
+  camera,
+  look = 'lanterns',
+}: {
+  pools: readonly LightPool[];
+  camera: Camera;
+  look?: NightLight;
+}) {
   const reduced = useReducedMotion();
+  const fit = useStage();
   const ref = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ pools, camera, reduced });
+  /** Where the headlamps point, in stage pixels: the mouse, or the last tap. */
+  const aim = useRef<Point | null>(null);
+  const live = useRef({ pools, camera, reduced, look });
+  const draw = (still: boolean) => {
+    const ctx = ref.current?.getContext('2d');
+    const { pools: p, camera: c, look: l } = live.current;
+    if (ctx) paint(ctx, p, c, still, aim.current, l);
+  };
   // Redrawn with the map, in the same frame, so the pools never lag behind it.
   useLayoutEffect(() => {
-    live.current = { pools, camera, reduced };
-    const ctx = ref.current?.getContext('2d');
-    if (ctx) paint(ctx, pools, camera, reduced);
-  }, [pools, camera, reduced]);
+    live.current = { pools, camera, reduced, look };
+    draw(reduced);
+  });
   // The flicker.
   useEffect(() => {
     if (reduced) return;
-    const id = window.setInterval(() => {
-      const ctx = ref.current?.getContext('2d');
-      const { pools: p, camera: c } = live.current;
-      if (ctx) paint(ctx, p, c, false);
-    }, 1000 / N.fps);
+    const id = window.setInterval(() => draw(false), 1000 / N.fps);
     return () => window.clearInterval(id);
   }, [reduced]);
+  // Headlamps follow the mouse; on touch, they point at the last tap.
+  const headlamps = look !== 'lanterns';
+  useEffect(() => {
+    if (!headlamps) return;
+    let frame = 0;
+    const toStage = (e: PointerEvent) => ({
+      x: (e.clientX - fit.left) / fit.scale,
+      y: (e.clientY - fit.top) / fit.scale,
+    });
+    const move = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      aim.current = toStage(e);
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => draw(live.current.reduced));
+    };
+    const tap = (e: PointerEvent) => {
+      if (e.pointerType !== 'touch') return;
+      aim.current = toStage(e);
+      draw(live.current.reduced);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerdown', tap);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerdown', tap);
+    };
+  }, [headlamps, fit]);
   // The view's top left, in the world: the canvas covers the view at any zoom.
   const at = stageToWorld(camera, { x: 0, y: 0 });
   return (

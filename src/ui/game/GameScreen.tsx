@@ -9,7 +9,8 @@ import { ActionWheel, WheelCard } from './ActionWheel';
 import screen from './GameScreen.module.css';
 import wheelStyles from './ActionWheel.module.css';
 import { wheelActions } from './wheel';
-import { useActionsLook } from '../app/lookSettings';
+import { useActionsLook, useNightLight } from '../app/lookSettings';
+import { lanternHolders } from '../map/nightPools';
 import { audio, sfx } from '../../audio/engine';
 import { useGameSounds } from '../../audio/useGameSounds';
 import { useAmbience } from '../../audio/useAmbience';
@@ -422,6 +423,7 @@ export function GameScreen({
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
   // The action wheel (35-ui-overhaul.md, section 4): open over the selected hiker, or the side grid.
   const actionsLook = useActionsLook();
+  const nightLight = useNightLight();
   const wheelLook = actionsLook === 'wheel';
 
   const [pendingTile, setPendingTile] = useState<TileId | null>(null);
@@ -1557,6 +1559,9 @@ export function GameScreen({
                 table={mapStyle === 'illustrated'}
                 snowing={state.weather.today === 'snow'}
                 night={state.phase === 'night'}
+                {...(state.phase === 'night'
+                  ? { lanterns: lanternHolders(state.hikers, state.log), nightLight }
+                  : {})}
                 underlay={
                   mapStyle === 'illustrated' && sheet ? (
                     <>

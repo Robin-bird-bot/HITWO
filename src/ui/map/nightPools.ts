@@ -1,12 +1,15 @@
 /**
  * Night on the map (36-phase-12b.md, section 4): darkness away from the
- * campers, with lanterns. Each hiker on the map carries one, a soft pool of
- * light just beside their token; the party's tile has a campfire. In world
- * space, so the pools pan and zoom with the map. Pure: `NightLights.tsx`
- * draws them.
+ * campers, with lanterns; the party's tile has a campfire. In world space,
+ * so the pools pan and zoom with the map. Pure: `NightLights.tsx` draws them.
+ *
+ * Phase 12c (39-phase-12c.md, #17): **one lantern per tile.** The hiker who
+ * got there first, or led the group there, holds it; a hiker alone keeps
+ * their own. With the Night light setting on Headlamps, each hiker has a
+ * beam instead (`beam` pools; NightLights points them at the pointer).
  */
 import { BALANCE } from '../../config/balance';
-import type { Hiker, TileId } from '../../engine';
+import type { GameState, Hiker, HikerId, TileId } from '../../engine';
 import { spreadAt } from './tokenSpread';
 
 const N = BALANCE.ui.overhaul.night;
@@ -21,7 +24,38 @@ export interface LightPool {
   r: number;
   /** How strongly it lights (a sleeping hiker's lantern is dimmer). */
   strength: number;
-  kind: 'lantern' | 'fire';
+  kind: 'lantern' | 'fire' | 'beam';
+}
+
+/**
+ * Who holds each tile's lantern: of the hikers there, the one who arrived
+ * first (from the trail log), the leader of a Move All before those they
+ * brought. Hikers who never moved count as there from the start, in party order.
+ */
+export function lanternHolders(
+  hikers: readonly Hiker[],
+  log: GameState['log'],
+): ReadonlyMap<TileId, HikerId> {
+  const arrived = new Map<HikerId, { tile: TileId; at: number }>();
+  log.forEach((e, i) => {
+    if (e.kind === 'move') {
+      arrived.set(e.hikerId, { tile: e.to, at: i });
+      for (const id of [...e.brought, ...(e.carried ?? [])]) {
+        arrived.set(id, { tile: e.to, at: i + 0.5 });
+      }
+    } else if (e.kind === 'moved') {
+      arrived.set(e.hikerId, { tile: e.to, at: i });
+    }
+  });
+  const out = new Map<TileId, { id: HikerId; at: number }>();
+  for (const h of hikers) {
+    if (h.status !== 'active' && h.status !== 'passedOut') continue;
+    const a = arrived.get(h.id);
+    const at = a && a.tile === h.tileId ? a.at : -1;
+    const best = out.get(h.tileId);
+    if (!best || at < best.at) out.set(h.tileId, { id: h.id, at });
+  }
+  return new Map([...out].map(([tile, v]) => [tile, v.id]));
 }
 
 /** The tile with the most hikers on the map (the first such, on a tie). */
@@ -40,10 +74,18 @@ export function campTile(hikers: readonly Hiker[]): TileId | undefined {
   return best;
 }
 
-/** The night's pools of light: a lantern for each hiker on the map, and the campfire. */
+/**
+ * The night's pools of light: a lantern for each tile with hikers (held by
+ * `holders`; without it, every hiker's own), or each hiker's headlamp beam,
+ * and the campfire.
+ */
 export function nightPools(
   hikers: readonly Hiker[],
   centerOf: (tileId: TileId) => { x: number; y: number } | undefined,
+  {
+    holders,
+    headlamps = false,
+  }: { holders?: ReadonlyMap<TileId, HikerId>; headlamps?: boolean } = {},
 ): LightPool[] {
   const onMap = hikers.filter((h) => h.status === 'active' || h.status === 'passedOut');
   const byTile = new Map<TileId, Hiker[]>();
@@ -70,8 +112,21 @@ export function nightPools(
   for (const [tile, group] of byTile) {
     const c = centerOf(tile);
     if (!c) continue;
+    const holder = holders?.get(tile);
     group.forEach((h, i) => {
       const [dx, dy] = spreadAt(group.length, i);
+      if (headlamps) {
+        pools.push({
+          key: h.id,
+          x: c.x + dx,
+          y: c.y + dy,
+          r: N.beamPx,
+          strength: h.slept ? N.sleepingDim : 1,
+          kind: 'beam',
+        });
+        return;
+      }
+      if (holder && h.id !== holder) return;
       pools.push({
         key: h.id,
         x: c.x + dx + LANTERN_AT.x,

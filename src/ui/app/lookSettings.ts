@@ -7,6 +7,8 @@
  * - **Scavenge reveal:** deal and flip (the default), or brush the covers away.
  * - **Crafting look:** Paper (the default), or the TrailMate handheld.
  * - **Loading screen:** the Runner (the default, Claude's idea), or the Node wheel.
+ * - **Night light** (39-phase-12c.md, #17): Lanterns (the default), Headlamps
+ *   or Red headlamps.
  */
 import { deviceSetting, useDeviceSetting, type DeviceSetting } from './deviceSetting';
 
@@ -14,6 +16,7 @@ export type ActionsLook = 'wheel' | 'grid';
 export type ScavengeReveal = 'deal' | 'brush';
 export type CraftingLook = 'paper' | 'trailmate';
 export type LoadingLook = 'runner' | 'nodeWheel';
+export type NightLight = 'lanterns' | 'headlamps' | 'red';
 
 export const ACTIONS_SETTING = deviceSetting<ActionsLook>(
   'hike-in-the-woods/actions-look',
@@ -36,7 +39,14 @@ export const LOADING_LOOK_SETTING = deviceSetting<LoadingLook>(
   'runner',
 );
 
+export const NIGHT_LIGHT_SETTING = deviceSetting<NightLight>(
+  'hike-in-the-woods/night-light',
+  ['lanterns', 'headlamps', 'red'],
+  'lanterns',
+);
+
 export const useActionsLook = (): ActionsLook => useDeviceSetting(ACTIONS_SETTING);
+export const useNightLight = (): NightLight => useDeviceSetting(NIGHT_LIGHT_SETTING);
 export const useScavengeReveal = (): ScavengeReveal => useDeviceSetting(SCAVENGE_REVEAL_SETTING);
 export const useCraftingLook = (): CraftingLook => useDeviceSetting(CRAFTING_LOOK_SETTING);
 export const useLoadingLook = (): LoadingLook => useDeviceSetting(LOADING_LOOK_SETTING);
@@ -87,4 +97,13 @@ export const LOOK_SETTINGS = [
       { id: 'nodeWheel', label: 'Node wheel', text: 'The four nodes circle, with trail photos.' },
     ],
   } satisfies LookSetting<LoadingLook>,
+  {
+    name: 'Night light',
+    setting: NIGHT_LIGHT_SETTING,
+    choices: [
+      { id: 'lanterns', label: 'Lanterns', text: 'One lantern on each tile with hikers.' },
+      { id: 'headlamps', label: 'Headlamps', text: 'Each hiker’s beam follows the pointer.' },
+      { id: 'red', label: 'Red headlamps', text: 'The same, in red, like real night mode.' },
+    ],
+  } satisfies LookSetting<NightLight>,
 ] as const;

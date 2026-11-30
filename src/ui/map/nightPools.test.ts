@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { fixtureGame, hiker, place } from '../../engine/test/fixtures';
-import { campTile, flicker, nightPools } from './nightPools';
+import { campTile, flicker, lanternHolders, nightPools } from './nightPools';
+import { run } from '../../engine/test/fixtures';
 
 const N = BALANCE.ui.overhaul.night;
 const centers: Record<string, { x: number; y: number }> = {
@@ -56,5 +57,41 @@ describe('night on the map (36-phase-12b.md, section 4)', () => {
     for (let t = 0; t < 20; t += 0.37) {
       expect(Math.abs(flicker(t, 3))).toBeLessThanOrEqual(N.flickerPx);
     }
+  });
+
+  it('one lantern per tile: the first there, or the leader of a group, holds it (Phase 12c)', () => {
+    const s = fixtureGame();
+    place(s, 'ash', 'L');
+    place(s, 'birch', 'L');
+    place(s, 'cedar', 'L');
+    place(s, 'dot', 'R');
+    // Cedar walks to M first; then Ash leads Birch there.
+    let g = run(s, { type: 'move', hikerId: 'cedar', toTileId: 'M' });
+    g = run(g, { type: 'moveAll', hikerId: 'ash', toTileId: 'M', bring: ['birch'] });
+    const holders = lanternHolders(g.hikers, g.log);
+    expect(holders.get('M')).toBe('cedar');
+    expect(holders.get('R')).toBe('dot');
+    const lanterns = nightPools(g.hikers, (id) => centers[id], { holders }).filter(
+      (p) => p.kind === 'lantern',
+    );
+    expect(lanterns.map((p) => p.key).sort()).toEqual(['cedar', 'dot']);
+  });
+
+  it('a group led onto an empty tile: the leader holds the lantern', () => {
+    const s = fixtureGame();
+    place(s, 'ash', 'L');
+    place(s, 'birch', 'L');
+    const g = run(s, { type: 'moveAll', hikerId: 'birch', toTileId: 'M', bring: ['ash'] });
+    expect(lanternHolders(g.hikers, g.log).get('M')).toBe('birch');
+  });
+
+  it('headlamps: a beam for every hiker on the map, and no lanterns', () => {
+    const s = fixtureGame();
+    const pools = nightPools(s.hikers, (id) => centers[id] ?? { x: 0, y: 0 }, { headlamps: true });
+    expect(pools.filter((p) => p.kind === 'lantern')).toEqual([]);
+    expect(pools.filter((p) => p.kind === 'beam')).toHaveLength(
+      s.hikers.filter((h) => h.status === 'active').length,
+    );
+    expect(pools.every((p) => p.kind !== 'beam' || p.r === N.beamPx)).toBe(true);
   });
 });
