@@ -30,6 +30,20 @@ describe('night on the map (36-phase-12b.md, section 4)', () => {
     expect(campTile(s.hikers)).toBe('L');
   });
 
+  it('lights a fire wherever someone sits by it, as well as the camp’s (Phase 12c)', () => {
+    const s = fixtureGame();
+    place(s, 'ash', 'L');
+    place(s, 'birch', 'L');
+    place(s, 'cedar', 'R');
+    place(s, 'dot', 'R');
+    hiker(s, 'cedar').byFire = true;
+    const fires = nightPools(s.hikers, (id) => centers[id])
+      .filter((p) => p.kind === 'fire')
+      .map((p) => [p.x, p.y]);
+    expect(fires).toHaveLength(2);
+    expect(fires).toContainEqual([500, 100]);
+  });
+
   it('dims a sleeping hiker’s lantern', () => {
     const s = fixtureGame();
     hiker(s, 'ash').slept = true;

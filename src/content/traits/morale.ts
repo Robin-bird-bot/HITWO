@@ -140,8 +140,8 @@ export const MORALE_TRAITS: readonly TraitDef[] = [
       `+1 Morale each time ${actionWord(s.x, 'doing [X]')}, −1 each time ${actionWord(s.y, 'doing [Y]')}.`,
     hooksWith: (s: TraitSetting) => ({
       onAction(e, ctx) {
-        // Doing it: not being brought along by someone else.
-        if (e.role !== 'actor') return;
+        // Doing it: not being brought along by someone else. (Sitting by the fire isn't a setting.)
+        if (e.role !== 'actor' || e.kind === 'fire') return;
         if (e.kind === s.x) moraleNow(ctx, 'Action', ONE, ACTION_WORD[e.kind]);
         else if (e.kind === s.y) moraleNow(ctx, 'Action', -ONE, ACTION_WORD[e.kind]);
       },
@@ -156,7 +156,7 @@ export const MORALE_TRAITS: readonly TraitDef[] = [
     hooksWith: (s: TraitSetting) => ({
       onAction(e, ctx) {
         if (e.kind === 'move') moraleNow(ctx, 'Traveler', ONE, 'on the move');
-        else if (e.kind === s.x && e.role === 'actor') {
+        else if (e.kind !== 'fire' && e.kind === s.x && e.role === 'actor') {
           moraleNow(ctx, 'Traveler', -ONE, ACTION_WORD[e.kind]);
         }
       },
@@ -213,7 +213,6 @@ export const MORALE_TRAITS: readonly TraitDef[] = [
     'Chatty',
     '+1 Morale sitting by the fire with others (they each gain 1 too). Start of day: −1 alone.',
     {
-      waitsOn: 'Sit by the Fire (its +1 part)',
       hooks: {
         ...atStartOfDay('Chatty', (ctx) =>
           ctx.isAlone(ctx.self) ? { delta: -ONE, why: 'alone right now' } : undefined,

@@ -375,7 +375,7 @@ export interface MoveHookEvent {
 
 /** What a hiker did, for traits that react to an action (Action, Traveler, Simple Pleasures). */
 export interface ActionHookEvent {
-  kind: 'move' | 'scavenge' | 'craft' | 'tend' | 'eat' | 'sleep' | 'watch';
+  kind: 'move' | 'scavenge' | 'craft' | 'tend' | 'eat' | 'sleep' | 'watch' | 'fire';
   /** Moves: their own (or leading the group), or being brought along. */
   role: Role;
   tileId: TileId;
@@ -646,6 +646,10 @@ export interface Hooks {
    * TODO(wyatt): Sit by the Fire is still held, so nothing calls this in play yet.
    */
   onSitByFire?(ctx: EffectContext): void;
+  /** Gains the fire's Morale even with nobody else sitting there (Substitute Friend). */
+  fireCompany?(ctx: QueryContext): boolean;
+  /** More Morale for each hiker who gains it by the fire here (Fire Kindling's boost). */
+  fireMoraleBonus?(ctx: QueryContext): number;
   /** Someone else on this hiker's tile Sits by the Fire (Bah Humbug). Waits on the action too. */
   onTileSitByFire?(e: { sitterId: HikerId }, ctx: EffectContext): void;
 
@@ -1995,9 +1999,8 @@ export function fireToolUse(state: GameState, hiker: Hiker, itemId: ItemId): voi
 
 /**
  * A hiker Sits by the Fire: 1 XP (action XP, under the row rule), then the
- * traits that listen (Singer, Chatty, Storyteller, Comedian).
- * TODO(wyatt): the action is still held (the grid shows it as "soon"), so
- * nothing calls this in play yet; only tests do.
+ * traits that listen (Singer, Chatty, Storyteller, Comedian, Bah Humbug).
+ * The action itself is src/engine/actions/fire.ts (Phase 12c).
  */
 export function fireSitByFire(state: GameState, hiker: Hiker): void {
   gainXp(state, hiker, BALANCE.xp.fire, 'fire', 'Sat by the fire');
@@ -2011,6 +2014,21 @@ export function fireSitByFire(state: GameState, hiker: Hiker): void {
       source.hooks.onTileSitByFire?.({ sitterId: hiker.id }, octx);
     }
   }
+}
+
+/** Whether this hiker gains the fire's Morale with nobody else there (Substitute Friend). */
+export function hasFireCompany(state: GameState, hiker: Hiker): boolean {
+  const ctx = queryContext(state, hiker);
+  return effectSourcesFor(state, hiker).some((s) => s.hooks.fireCompany?.(ctx));
+}
+
+/** The extra Morale a hiker gains by the fire (Fire Kindling on their tile). */
+export function fireMoraleBonus(state: GameState, hiker: Hiker): number {
+  const ctx = queryContext(state, hiker);
+  return effectSourcesFor(state, hiker).reduce(
+    (n, s) => n + (s.hooks.fireMoraleBonus?.(ctx) ?? 0),
+    0,
+  );
 }
 
 /** The stat a night without sleep costs this hiker (Energy, or Appetite for a Nocturnal one). */

@@ -17,12 +17,9 @@ const byId = (s: ReturnType<typeof fixtureGame>, id: string) =>
   Object.fromEntries(actionStates(s, hiker(s, id)).map((a) => [a.id, a]));
 
 describe('action grid', () => {
-  it('marks unbuilt actions as not built yet', () => {
-    const a = byId(fixtureGame(), 'ash');
-    expect(a.fire).toMatchObject({
-      status: 'soon',
-      reason: 'Sitting by the fire isn’t built yet.',
-    });
+  it('Sit by the Fire is ready any phase, free (Phase 12c)', () => {
+    expect(byId(fixtureGame(), 'ash').fire).toMatchObject({ status: 'ready', sub: 'Free' });
+    expect(byId(toNight(fixtureGame()), 'ash').fire).toMatchObject({ status: 'ready' });
   });
 
   it('makes Craft ready while the hiker has their action, and says why not', () => {

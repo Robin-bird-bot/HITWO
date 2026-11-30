@@ -133,6 +133,7 @@ export function ActionWheel({ actions, at, title, onPick, onClose }: ActionWheel
             type="button"
             className={styles.button}
             data-ready={a.ready || undefined}
+            data-lit={a.lit || undefined}
             data-shake={shake?.id === a.id ? shake.n % 2 : undefined}
             data-sound="none"
             aria-label={`${i + 1}. ${a.label}: ${a.text}`}

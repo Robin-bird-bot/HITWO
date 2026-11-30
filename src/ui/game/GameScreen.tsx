@@ -34,6 +34,9 @@ import {
   isAccomplished,
   isRevealed,
   sleepEnergyFor,
+  sittersOn,
+  fireLitOn,
+  hasFireCompany,
   statMax,
   STAT_NAMES,
   mapTargets,
@@ -159,6 +162,7 @@ import {
   TacticalPick,
   TendConfirm,
   WatchConfirm,
+  FireConfirm,
 } from './TurnExtras';
 import {
   orderNumbers,
@@ -213,6 +217,7 @@ type Mode =
   | { kind: 'moveAll'; bring: HikerId[] }
   | { kind: 'sleep' }
   | { kind: 'watch' }
+  | { kind: 'fire' }
   | { kind: 'tend' }
   /** A map tool waiting for its tile (a Scanner, a Paver…). */
   | { kind: 'tool'; itemUid: string }
@@ -520,6 +525,7 @@ export function GameScreen({
             hikers.some(
               (h) => h.status === 'active' && section.tiles[h.tileId]?.special === 'campsite',
             ),
+          sitting: !!selected && fireLitOn(state, selected.tileId),
         },
   );
   // Skill Trails (Phase 10.7): a window from a hiker frame, full screen at night with points.
@@ -1123,6 +1129,9 @@ export function GameScreen({
     } else if (id === 'watch') {
       setMode({ kind: 'watch' });
       setNote(undefined);
+    } else if (id === 'fire') {
+      setMode({ kind: 'fire' });
+      setNote(undefined);
     } else if (id === 'tend') {
       setMode({ kind: 'tend' });
       setNote(undefined);
@@ -1413,6 +1422,23 @@ export function GameScreen({
         noSleep={BALANCE.night.noSleepEnergy}
         onCancel={reset}
         onConfirm={() => dispatch({ type: 'keepWatch', hikerId: selected.id })}
+      />
+    );
+  }
+
+  if (selected && mode.kind === 'fire') {
+    const sitting = sittersOn(state, selected.tileId).filter((h) => h.id !== selected.id);
+    const gains = sitting.length > 0 || hasFireCompany(state, selected);
+    slot = (
+      <FireConfirm
+        name={selected.name}
+        sitting={sitting.map((h) => h.name)}
+        morale={gains ? BALANCE.sitByFire.morale : 0}
+        onCancel={reset}
+        onConfirm={() => {
+          sfx('act.sitByFire');
+          dispatch({ type: 'sitByFire', hikerId: selected.id });
+        }}
       />
     );
   }

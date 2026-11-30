@@ -50,11 +50,12 @@ describe('Simple mode actions', () => {
 
   it('show only what the hiker can do right now', () => {
     const s = fixtureGame();
-    expect(ids(s, 'ash')).toEqual(['move', 'moveAll', 'craft']);
+    expect(ids(s, 'ash')).toEqual(['move', 'moveAll', 'craft', 'fire']);
     expect(ids(toNight(fixtureGame()), 'ash')).toEqual([
       'move',
       'moveAll',
       'craft',
+      'fire',
       'sleep',
       'watch',
     ]);
@@ -63,7 +64,11 @@ describe('Simple mode actions', () => {
   it('drop Move All when the hiker is alone', () => {
     const game = createGame({ seed: 1, hikers: STARTING_PARTY });
     for (const h of game.hikers.slice(1)) h.acted = true;
-    expect(readyActions(game, hiker(game, 'hiker-1')).map((a) => a.id)).toEqual(['move', 'craft']);
+    expect(readyActions(game, hiker(game, 'hiker-1')).map((a) => a.id)).toEqual([
+      'move',
+      'craft',
+      'fire',
+    ]);
   });
 
   it('say why when there’s nothing to do', () => {

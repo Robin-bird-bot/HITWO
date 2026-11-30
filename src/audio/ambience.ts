@@ -31,6 +31,8 @@ export interface AmbienceScene {
   river?: boolean;
   /** A fire is going: night on a campsite, or the camp recap. */
   fire?: boolean;
+  /** Someone sits by the fire on the selected hiker's tile (Phase 12c): by day too. */
+  sitting?: boolean;
 }
 
 const BIOME_KEY: Record<BiomeId, 'meadow' | 'rainforest' | 'alpine'> = {
@@ -56,7 +58,7 @@ export function layersFor(scene: AmbienceScene): string[] {
   if (w === 'snow') out.push('amb.snow');
   if (w === 'heatwave' && !scene.night) out.push('amb.heat');
   if (scene.river) out.push('amb.river');
-  if (scene.fire && scene.night) out.push('amb.fire');
+  if ((scene.fire && scene.night) || scene.sitting) out.push('amb.fire');
   return out;
 }
 

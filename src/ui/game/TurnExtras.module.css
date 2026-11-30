@@ -59,7 +59,8 @@
 .text {
   font-size: 12px;
   line-height: 1.4;
-  color: #d8d1c2;
+  /* Ink on the wheel's paper card (it sets --text-muted); light on a dark panel. */
+  color: var(--text-muted, #d8d1c2);
 }
 
 .buttons {

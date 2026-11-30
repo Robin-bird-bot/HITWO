@@ -350,7 +350,6 @@ export const UTILITY_TRAITS: readonly TraitDef[] = [
     'Singer',
     'When this hiker Sits by the Fire, every hiker on the tile gains 1 Morale.',
     {
-      waitsOn: 'Sit by the Fire',
       hooks: {
         onSitByFire(ctx) {
           for (const h of ctx.hikersOnTile(ctx.self.tileId)) {

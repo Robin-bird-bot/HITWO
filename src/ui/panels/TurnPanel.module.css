@@ -644,3 +644,10 @@ button.itemCard:hover {
 .campMeal .small {
   flex: 1;
 }
+
+/* Sit by the Fire while someone here sits there already: orange, joining pays (Phase 12c). */
+.action[data-lit] {
+  background: #f0875a;
+  border-color: #c0562a;
+  color: #2b1708;
+}

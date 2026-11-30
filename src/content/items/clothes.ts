@@ -526,15 +526,13 @@ const SOCKS: ItemDef[] = [
 
 /** Gear (Phase 12c). */
 const SUBSTITUTE_FRIEND: ItemDef = gear({
-  // New (Wyatt). It works once Sit by the Fire comes in (39-phase-12c.md, section 22).
+  // New (Wyatt; 39-phase-12c.md, section 22).
   id: 'substituteFriend',
   name: 'Substitute Friend',
   tier: 1,
   text: 'This hiker gains Morale from sitting by the fire even with no other hiker there.',
   recipe: 'Fur 2, Grass 1, Moss 1, any 2',
-  // Switched on with Sit by the Fire (the phase-12c-fire branch).
-  enabled: false,
-  notYet: 'It works once Sit by the Fire comes in.',
+  hooks: { fireCompany: () => true },
 });
 
 export const CLOTHES: readonly ItemDef[] = [

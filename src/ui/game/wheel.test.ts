@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { fixtureGame, hiker, toNight } from '../../engine/test/fixtures';
+import { fixtureGame, hiker, run, toNight } from '../../engine/test/fixtures';
 import { actionForKey, wheelActions } from './wheel';
 
 describe('the action wheel (35-ui-overhaul.md, section 4)', () => {
-  it('shows six actions by day', () => {
+  it('shows seven actions by day: Sit by the Fire works any phase (Phase 12c)', () => {
     const s = fixtureGame();
     const acts = wheelActions(s, hiker(s, 'ash'));
     expect(acts.map((a) => a.id)).toEqual([
@@ -12,8 +12,18 @@ describe('the action wheel (35-ui-overhaul.md, section 4)', () => {
       'scavenge',
       'craft',
       'tend',
+      'fire',
       'abilities',
     ]);
+  });
+
+  it('Sit by the Fire turns orange while someone on the tile sits there already', () => {
+    let s = fixtureGame();
+    const fire = () => wheelActions(s, hiker(s, 'ash')).find((a) => a.id === 'fire');
+    expect(fire()).toMatchObject({ ready: true, text: 'Sit by the fire.' });
+    expect(fire()?.lit).toBeUndefined();
+    s = run(s, { type: 'sitByFire', hikerId: 'birch' });
+    expect(fire()).toMatchObject({ ready: true, lit: true });
   });
 
   it('shows Sleep, Watch and Sit by the fire at night', () => {
@@ -47,8 +57,9 @@ describe('the action wheel (35-ui-overhaul.md, section 4)', () => {
     const acts = wheelActions(s, hiker(s, 'ash'));
     expect(actionForKey(acts, '1')?.id).toBe('move');
     expect(actionForKey(acts, '3')?.id).toBe('scavenge');
-    expect(actionForKey(acts, '6')?.id).toBe('abilities');
-    expect(actionForKey(acts, '7')).toBeNull();
+    expect(actionForKey(acts, '6')?.id).toBe('fire');
+    expect(actionForKey(acts, '7')?.id).toBe('abilities');
+    expect(actionForKey(acts, '8')).toBeNull();
     expect(actionForKey(acts, '0')).toBeNull();
     expect(actionForKey(acts, 'x')).toBeNull();
   });

@@ -526,6 +526,9 @@ export interface Hiker {
    * (26-fixes-and-wyatt-trees.md, section 5.1).
    */
   trails?: { learned: string[]; off?: string[]; levels?: Partial<Record<string, number>> };
+  /** Sitting by the fire this phase (39-phase-12c.md, section 22), and whether its Morale came. */
+  byFire?: true;
+  fireMorale?: true;
   /** Stat changes waiting for the start of the next phase (LaCroix's −1 Energy). */
   later?: { stat: StatName; n: number; cause: string }[];
   /** Their morale type, checked at the end of every phase (Phase 10.7). */
@@ -995,6 +998,8 @@ export type Action =
     }
   /** Take one of the cards a basic craft dealt (face up). */
   | { type: 'craftTake'; index: number; node?: NodeType }
+  /** Sit by the Fire (any phase; uses the action, costs nothing). */
+  | { type: 'sitByFire'; hikerId: HikerId }
   /** Turn one of a basic craft's cards face up (it uses a flip). */
   | { type: 'craftFlip'; index: number }
   /**
@@ -1276,6 +1281,8 @@ export type GameEventBody =
       auto?: true;
     }
   | { kind: 'shelterWornOut'; tileId: TileId; itemId: ItemId; hikerId?: HikerId }
+  /** A hiker sat by the fire; `cheered` gained its Morale just now. */
+  | { kind: 'satByFire'; hikerId: HikerId; tileId: TileId; cheered: HikerId[] }
   /** A card in a general recipe's deal was flipped face up. */
   | { kind: 'craftFlipped'; hikerId: HikerId; itemId: ItemId }
   /** A hiker crafted an item, from a basic recipe or a blueprint. */

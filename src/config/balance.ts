@@ -1192,6 +1192,14 @@ export const BALANCE = {
     stationEnergy: 4,
   },
 
+  /**
+   * Sit by the Fire (39-phase-12c.md, section 22; Wyatt): any phase, no
+   * Energy or Appetite, but it uses the hiker's action. When `company` or
+   * more hikers sit by the fire on a tile in a phase, each gains `morale`
+   * (a hiker who joins later gains it too). Its XP is xp.fire.
+   */
+  sitByFire: { company: 2, morale: 1 },
+
   chance: {
     /** A "chance" with no number in the trait text. */
     default: 0.25,
