@@ -28,9 +28,9 @@ describe('DEFAULT', () => {
     expect(groups[0]?.ribbon).toBeUndefined();
   });
 
-  it('the 10 starters in roster order, then everyone else by name', () => {
+  it('the 10 hikers who can join, then the other starters, then everyone else by name', () => {
     const list = ids(groups[0]);
-    expect(list.slice(0, 10)).toEqual([
+    expect(list.slice(0, 11)).toEqual([
       'wyatt',
       'mom',
       'ellie',
@@ -40,9 +40,10 @@ describe('DEFAULT', () => {
       'cody',
       'grandpaSherman',
       'pearl',
+      'scarlet',
       'brutus',
     ]);
-    const rest = groups[0]?.hikers.slice(10).map((h) => h.name) ?? [];
+    const rest = groups[0]?.hikers.slice(11).map((h) => h.name) ?? [];
     expect(rest).toEqual([...rest].sort((a, b) => a.localeCompare(b, 'en')));
     expect(rest.slice(0, 3)).toEqual(['Agility Finn', 'Anni', 'Ben']);
     expect(list).toHaveLength(ROSTER.length);
@@ -71,8 +72,8 @@ describe('FAMILY', () => {
       'ellie',
       'finn',
       'cody',
-      'duke',
       'scarlet',
+      'duke',
       'hershal',
       'sinjon',
       'brutus',
@@ -178,7 +179,7 @@ describe('BY STARTING TRAIT', () => {
   it('each designed hiker 3 times, once per tree, each with that class alone; no locked hikers', () => {
     const groups = sortHikers(ROSTER, 'default', 'start');
     const cards = groups.flatMap((g) => g.hikers);
-    expect(cards).toHaveLength(18);
+    expect(cards).toHaveLength(30);
     expect(cards.every((h) => !h.locked)).toBe(true);
     const finn = cards.filter((h) => h.id === 'finn');
     expect(finn.map((h) => [h.start, h.classes])).toEqual([
@@ -186,12 +187,16 @@ describe('BY STARTING TRAIT', () => {
       ['finn-follower', ['follower']],
       ['finn-scavenger', ['scavenger']],
     ]);
-    expect(new Set(cards.map(cardKey)).size).toBe(18);
+    expect(new Set(cards.map(cardKey)).size).toBe(30);
   });
 
   it('sorted by class, each card sits under its tree’s class', () => {
     const groups = sortHikers(ROSTER, 'class', 'start');
-    expect(ids(groups.find((g) => g.key === 'scavenger')).sort()).toEqual(['ellie', 'finn']);
+    expect(ids(groups.find((g) => g.key === 'scavenger')).sort()).toEqual([
+      'ellie',
+      'finn',
+      'pearl',
+    ]);
   });
 });
 
@@ -203,16 +208,17 @@ describe('TRAITS', () => {
       ['3 TRAITS', '#5C7FA3'],
       ['4 TRAITS', '#3F5C82'],
     ]);
-    expect(groups[0]?.hikers).toHaveLength(6);
+    expect(groups[0]?.hikers).toHaveLength(10);
     // Brutus has 4 slots, one of them open.
     expect(ids(groups[1])).toContain('brutus');
     expect(traitCount(ROSTER.find((h) => h.id === 'brutus') as RosterHiker)).toBe(3);
   });
 
   it('any other count gets the dark ribbon', () => {
-    const cody = ROSTER.find((h) => h.id === 'cody') as RosterHiker;
-    const two: RosterHiker = { ...cody, id: 'two', slots: cody.slots.slice(0, 2) };
-    const groups = sortHikers([cody, two], 'traits');
+    // Duke is still on trait slots (Cody has trees since Phase 12c).
+    const duke = ROSTER.find((h) => h.id === 'duke') as RosterHiker;
+    const two: RosterHiker = { ...duke, id: 'two', slots: duke.slots.slice(0, 2) };
+    const groups = sortHikers([duke, two], 'traits');
     expect(groups.map((g) => [g.ribbon?.label, g.ribbon?.color, g.ribbon?.count])).toEqual([
       ['2 TRAITS', '#2E4766', '1 HIKER'],
       ['3 TRAITS', '#5C7FA3', '1 HIKER'],
@@ -244,8 +250,8 @@ describe('DIFFICULTY', () => {
   });
 
   it('inside a band, by rating, then by name', () => {
-    // Unlocked first (Finn, Mom), then the locked ones by rating and name.
-    expect(ids(groups[0]).slice(0, 5)).toEqual(['finn', 'mom', 'anni', 'sinjon', 'wywee']);
+    // Unlocked first (Finn, Mom, Scarlet), then the locked ones by rating and name.
+    expect(ids(groups[0]).slice(0, 5)).toEqual(['finn', 'mom', 'scarlet', 'anni', 'sinjon']);
     expect(ids(groups[3])).toEqual(['bossGracie', 'pepper']);
   });
 });

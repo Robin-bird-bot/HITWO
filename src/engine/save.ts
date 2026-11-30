@@ -32,7 +32,7 @@ import { CARDS } from '../content/challenges';
 import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 
-export const SAVE_VERSION = 28;
+export const SAVE_VERSION = 29;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -116,7 +116,43 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // carried trinkets with Mana get their Quality 3 Mana. An open craft from
   // before the 3×3 deal keeps every card face up.
   27: (save) => phase12cItems(save),
+  // Phase 12c (38-hiker-trees.md, rule 8): the trees changed under existing
+  // steps, so every hiker's Skill Trails reset and their points come back.
+  28: (save) => resetAllTrails(save),
 };
+
+/**
+ * Every hiker's Skill Trails start over from the Path they started on (its
+ * Tier 1, free; the first Path if that one's gone), and every point they
+ * spent comes back: what the log says each step and level cost.
+ */
+function resetAllTrails(save: SaveData): SaveData {
+  const state = save as unknown as GameState;
+  let refund = 0;
+  for (const h of state.hikers ?? []) {
+    const trees = h.characterId ? TREES_BY_HIKER.get(h.characterId) : undefined;
+    if (!trees) continue;
+    // Only what they still hold: an older migration already refunded steps it took away.
+    const held = new Set(h.trails?.learned ?? []);
+    const levels = h.trails?.levels ?? {};
+    for (const e of state.log ?? []) {
+      if (e.kind !== 'learned' || e.hikerId !== h.id || e.start || !held.has(e.stepId)) continue;
+      if (e.level && e.level > (levels[e.stepId] ?? 1)) continue;
+      refund += e.cost;
+    }
+    const first = h.trails?.learned[0];
+    const startTree = trees.trees.find((t) => first?.startsWith(`${t.id}-`)) ?? trees.trees[0];
+    h.classes = trees.trees.map((t) => t.cls);
+    h.moraleType = trees.moraleType;
+    h.trails = { learned: [startTree.steps[0].id] };
+    syncTrailSlots(h);
+  }
+  if (refund) {
+    const party = (state.party ??= { xp: 0, level: 0, points: 0 });
+    party.points += refund;
+  }
+  return save;
+}
 
 /** The four node packs, merged into the Resource Pack (37-item-tiers.md, section 7). */
 const OLD_PACKS: Readonly<Record<string, NodeType>> = {

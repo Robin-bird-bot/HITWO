@@ -1061,26 +1061,51 @@ export const BALANCE = {
     cost: { tier2: 1, tier3: 2, openTree: 2, level: 1 },
     /** The party level each tier needs (Tier 1: any). */
     unlockLevel: { 2: 2, 3: 4 },
-    /** The steps' own numbers, by trait. */
+    /**
+     * The steps' own numbers (38-hiker-trees.md). An array is a step's value
+     * at its levels 1, 2, 3…; every bracketed number is a first guess.
+     * TODO(wyatt): every number from here to the end of `trails`.
+     */
     leashPuller: {
-      /** On: Finn's Move All costs him this much Energy instead of any Appetite. */
-      energy: 2,
-      /** Off (II, III): each hiker brought along may cost no Appetite. */
-      offChance: { 2: 0.25, 3: 0.5 },
+      /** On: Finn's Move All costs him this much Energy at Leash Puller's levels 1–2 (3: a coin flip). */
+      energy: [3, 2] as readonly number[],
+      /** Level 3's coin flip: this much Energy, or `flipLow`. */
+      flipHigh: 1,
+      flipLow: 0,
+      /** II off: each hiker brought along costs no extra Appetite and keeps their action, at II's levels. */
+      offChance: [0.25, 0.5, 0.75, 1] as readonly number[],
+      /** III: each hiker who'd already acted gets their action back, at III's levels 2–3. */
+      actionBack: [0, 0.25, 0.5] as readonly number[],
     },
+    /** Whatcha Up To?: the mover's chance to become Sated, at its levels 2–5, for this many phases. */
+    whatchaUpTo: { sated: [0, 0.15, 0.25, 0.35, 0.45] as readonly number[], phases: 2 },
+    /** Never Alone level 2: Motivated for this many phases. */
+    neverAlone: { motivated: 1 },
     copydog: { cards: 2 },
-    furrager: {
-      /** Fur is this much more likely. */
-      furWeight: 3,
-      /** II: a Fur card comes as ×2 this often, else ×3. */
-      x2: 0.5,
-      /** II: each card's chance to be Fur on a tile with no Wildlife node. */
-      offNodeChance: 0.1,
+    /** Garbage Connoisseur: Quality change for food made with a stand-in, at its levels 1–4. */
+    garbage: {
+      quality: [-2, -1, 0, 1] as readonly number[],
+      /** II: more flips with the Garbage recipe, at II's levels. */
+      flips: [1, 2] as readonly number[],
+      /** III: the food tier the Garbage recipe reaches, at III's levels. */
+      tier: [2, 3] as readonly number[],
     },
-    furTrade: { fur: 3 },
-    singer: { energy: 1, morale: 1, moraleII: 2 },
+    /** Furrager: how much likelier Fur is, at its levels 1–3. */
+    furrager: { weight: [2, 3, 4] as readonly number[] },
+    /** Fur Trade: Fur for 1 resource of Ellie's choice, at its levels. */
+    furTrade: { fur: [5, 4, 3] as readonly number[] },
+    /** Furrager II: the chance of 1 more Fur on top of the +1, at its levels. */
+    furragerII: { extra: [0, 0.25, 0.5] as readonly number[] },
+    /** Singer at its levels 1–4: its Energy cost and the Morale it gives. */
+    singer: {
+      energy: [2, 2, 1, 0] as readonly number[],
+      morale: [1, 2, 2, 2] as readonly number[],
+      /** II level 2: Luck for a phase for everyone it reaches. */
+      luck: 1,
+    },
     agilityClass: { energy: 1 },
     mba: { capsWeight: 2, capsBonus: 2 },
+    /** Wanderlust (was Experienced Traveler; the same numbers). */
     experiencedTraveler: {
       /** Moving alone: no Appetite this often (I, II, III). */
       alone: { 1: 0.25, 2: 0.5, 3: 0.5 },
@@ -1089,23 +1114,40 @@ export const BALANCE = {
       /** III: Morale each time she moves. */
       morale: 1,
     },
-    /** Recipe steps (Family Cookbook, Clothing Catalogue, Floor Plans, Toy Chest). */
-    recipes: 3,
-    /** Artisan and Master steps: more cards when crafting that type. */
-    artisanCards: 1,
-    masterCards: 2,
-    short: { discount: 1, slots: -1 },
-    homemade: { cards: 1, luck: 1 },
-    leadTheWay: { discount: 1 },
-    justAroundTheNextCorner: { tiles: 3, chance: 0.5 },
     /**
-     * Packed Toolbox: learned on the trail, this many random Tier 1 tools;
-     * picked at the start, this many more item picks on the packing machine
-     * (29-core-loop.md, section 7). TODO(wyatt): +[2] picks (Claude's idea).
+     * Gdog's Chef Path and Wink's Architect Path: the Quality limit at each
+     * step's levels 1–3 (37-item-tiers.md, section 3): "2 or less", "3 or
+     * less", any.
      */
-    packedToolbox: { tools: 2, picks: 2 },
-    properWay: { uses: 1 },
-    rainLover: { luck: { 1: 1, 2: 2, 3: 2 }, cards: 1, xpPercent: 100 },
+    qualityLimit: [2, 3, 5] as readonly number[],
+    /** Efficient Crafter: the chance crafting costs no Energy, at its levels 1–4. */
+    efficientCrafter: {
+      free: [0.25, 0.5, 0.75, 1] as readonly number[],
+      /** II: more flips, at II's levels. */
+      flips: [1, 2] as readonly number[],
+      /** III: Quality added, at III's levels. */
+      quality: [1, 2] as readonly number[],
+    },
+    /** Short (I–III): Appetite off, item slots (I −1, II back to 0, III +1), and III's gift to the leader. */
+    short: { discount: 1, slots: { 1: -1, 2: 0, 3: 1 }, leaderAppetite: 1 },
+    /** Lead the Way: Appetite off the whole Move All, at its levels. */
+    leadTheWay: { discount: [1, 2] as readonly number[] },
+    /** Just Around the Next Corner: within this many tiles, each hiker's chance to cost nothing, at its levels. */
+    justAroundTheNextCorner: { tiles: 3, chance: [0.5, 0.75, 1] as readonly number[] },
+    /** Prepper: challenges revealed at the start of each biome, at its levels; level 3 adds opportunities. */
+    prepper: {
+      challenges: [1, 2, 2] as readonly number[],
+      opportunities: [0, 0, 1] as readonly number[],
+    },
+    /** Prepper II: the chance a challenge Wink reveals drops a tier, at its levels. */
+    prepperII: { lower: [0.5, 1] as readonly number[] },
+    /** Rain Lover: Luck and cards in weather, at its levels 1–3. */
+    rainLover: {
+      luck: [1, 2, 2] as readonly number[],
+      cards: [1, 1, 2] as readonly number[],
+      /** II: XP ×(1 + this) in weather, at II's levels (level 3: the whole party's). */
+      xpPercent: [50, 100, 100] as readonly number[],
+    },
     /**
      * Wyatt's Daredevil Loop (26-fixes-and-wyatt-trees.md, section 5.2).
      * Rule Changer: uses per biome, and how many minigame challenges to pick
@@ -1134,10 +1176,54 @@ export const BALANCE = {
       chance: [0.25, 0.5, 0.75, 1] as readonly number[],
       reach: [1, 2, 3] as readonly number[],
     },
-    garbageConnoisseur: {
-      /** Appetite per bite for each resource swapped in (I, II, III). */
-      perSwap: { 1: -1, 2: 0, 3: 1 },
+    // ── Cody ──
+    /** Alpha Dog: Appetite off a Move All onto a challenge, at its levels. */
+    alphaDog: { discount: [1, 2, 3] as readonly number[] },
+    /** Alpha Dog II on: each hiker brought onto a challenge skips it this often (levels 1–3); level 4 Cody faces it alone for `aloneEnergy`. */
+    alphaDogII: { skip: [0.15, 0.25, 0.4] as readonly number[], aloneEnergy: 2 },
+    /** Food Fiend: Appetite added to a double bite, at its levels; level 3 adds `lastBite` on a food's last bite. */
+    foodFiend: { bonus: [1, 2, 2] as readonly number[], lastBite: 2 },
+    /** Bigger Belly: maximum Appetite added, at its levels. */
+    biggerBelly: { max: [1, 2, 4] as readonly number[] },
+    /** Water Dog: Luck on a River tile, and (level 2) cards. */
+    waterDog: { luck: 1, cards: 1 },
+    // ── Grandpa Sherman ──
+    /** Tank Butt: each hiker brought who already acted costs this much more, free this often at its levels 1–5. */
+    tankButt: { appetite: 1, free: [0, 0.25, 0.5, 0.75, 1] as readonly number[] },
+    /** Tank Butt III: each acted hiker brought gets another action this often, at its levels. */
+    tankButtIII: { action: [0.15, 0.25, 0.5] as readonly number[] },
+    /** Trespasser: extra Appetite to cross without a line, at its levels 1–4. */
+    trespasser: { appetite: [3, 2, 1, 0] as readonly number[] },
+    /** Trespasser II: the chance not to set off a challenge he lands on alone, at its levels. */
+    trespasserII: { skip: [0.15, 0.25, 0.5] as readonly number[] },
+    /** Day Napper: Energy from a Morning nap at its levels; II: an Afternoon nap, +more at II's level 2. */
+    dayNapper: { energy: [1, 2] as readonly number[], afternoonExtra: [0, 1] as readonly number[] },
+    /** Day Napper III: Refreshed for this many phases after a day nap, at its levels. */
+    dayNapperIII: { phases: [1, 2] as readonly number[] },
+    // ── Pearl ──
+    /** Wanderer: how much less likely night events hit Pearl alone, at its levels (100: never). */
+    wanderer: { shield: [25, 50, 100] as readonly number[], discount: 1 },
+    /** Pirate: percentage points added to each card's chance to be an Item find, at its levels. */
+    pirate: { points: [5, 10, 25] as readonly number[] },
+    /** Pirate III: the Quality of items Pearl finds by scavenging, at its levels. */
+    pirateIII: { quality: [4, 5] as readonly number[] },
+    /** Pharaoh: the other hikers needed on Pearl's tile for its Luck, at its levels (0: always). */
+    pharaoh: { others: [3, 2, 1, 0] as readonly number[], luck: 1, luckII: 2, cards: 1 },
+    // ── Scarlet ──
+    /** Fiery: the chance everyone by the fire gets more Morale when Scarlet sits, and how much, at its levels. */
+    fiery: {
+      chance: [0.45, 0.75, 1, 1] as readonly number[],
+      morale: [1, 1, 1, 2] as readonly number[],
     },
+    /** Beggar: the chance and the gain when another hiker on Scarlet's tile eats, at its levels. */
+    beggar: {
+      chance: [0.25, 0.5, 1, 1] as readonly number[],
+      gain: [1, 1, 1, 2] as readonly number[],
+    },
+    /** The Proper Way's extra tool use (its step is gone since Phase 12c; the hook stays for others). */
+    properWay: { uses: 1 },
+    /** Red Pack: Appetite off being brought by Cody or Duke; II's conditions last a phase (Motivated: a day). */
+    redPack: { discount: 1 },
   },
 
   /**

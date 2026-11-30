@@ -82,10 +82,11 @@ export const CLASS_AREA: Readonly<Record<ClassId, ClassArea>> = {
 };
 
 /** What each area calls its trees: Leader Trail, Merchant Path, Daredevil Loop. */
+/** Every tree is a Path (39-phase-12c.md, #19; 38-hiker-trees.md, rule 6). */
 export const AREA_WORD: Readonly<Record<ClassArea, string>> = {
-  movement: 'Trail',
+  movement: 'Path',
   resources: 'Path',
-  utility: 'Loop',
+  utility: 'Path',
 };
 
 export const AREA_NAMES: Readonly<Record<ClassArea, string>> = {

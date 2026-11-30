@@ -120,7 +120,7 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'finn',
     startingBag: NO_KIT,
   }),
-  hiker('gdog', 'Gdog', 'human', ['chef', 'tailor', 'trekker'], {
+  hiker('gdog', 'Gdog', 'human', ['chef', 'crafter', 'trekker'], {
     voice: 'woman',
     title: 'The Tiny',
     starter: true,
@@ -140,29 +140,29 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'wink',
     startingBag: NO_KIT,
   }),
-  hiker('cody', 'Cody', 'dog', ['leader'], {
+  hiker('cody', 'Cody', 'dog', ['leader', 'hardy', 'naturalist'], {
     title: 'The King Red',
     starter: true,
-    slots: slots('T alphaDog', 'T humanFood', 'M alpha'),
+    // Phase 12c: Skill Trails instead of trait slots (38-hiker-trees.md).
+    slots: [],
     difficulty: 4,
     portrait: 'cody',
     // Phase 10.6: dillRolls is switched off, so Trail Mix (Quality rolls as before).
     startingBag: NO_KIT,
   }),
-  hiker('grandpaSherman', 'Grandpa Sherman', 'human', ['leader', 'jack'], {
+  hiker('grandpaSherman', 'Grandpa Sherman', 'human', ['leader', 'trekker', 'hardy'], {
     voice: 'man',
     title: 'Probably Trespassing',
     starter: true,
-    // Location (Beach): +1 on a River node, −1 on a Mountain node.
-    slots: slots('T tankButt', 'T trespasser', 'U zany', 'M location:river/mountain'),
+    slots: [],
     difficulty: 7,
     portrait: 'sherman',
     startingBag: NO_KIT,
   }),
-  hiker('pearl', 'Pearl', 'dog', ['scout', 'scavenger'], {
+  hiker('pearl', 'Pearl', 'dog', ['trekker', 'scavenger', 'entertainer'], {
     title: 'The Pirate',
     starter: true,
-    slots: slots('T wanderer', 'U pirate', 'M wanderlust'),
+    slots: [],
     difficulty: 4,
     portrait: 'pearl',
     startingBag: NO_KIT,
@@ -184,9 +184,9 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'duke',
     startingBag: NO_KIT,
   }),
-  hiker('scarlet', 'Scarlet', 'dog', ['hardy'], {
+  hiker('scarlet', 'Scarlet', 'dog', ['entertainer', 'hardy', 'follower'], {
     title: 'The Bossy Red',
-    slots: slots('T strong', 'U spoiled', 'M centerOfAttention'),
+    slots: [],
     difficulty: 3,
     portrait: 'scarlet',
     startingBag: NO_KIT,

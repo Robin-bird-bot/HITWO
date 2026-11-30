@@ -1,5 +1,12 @@
 import { noteSleep } from '../challenges/trials';
-import { computeGain, fireHook, sleepsByDay, fireAction, fireTileSleep } from '../effects';
+import {
+  computeGain,
+  dayNapEnergy,
+  fireHook,
+  sleepsByDay,
+  fireAction,
+  fireTileSleep,
+} from '../effects';
 import { pushEvent } from '../log';
 import { changeStat } from '../stats';
 import type { Action, GameState } from '../types';
@@ -23,8 +30,10 @@ export function validateSleep(state: GameState, action: SleepAction): string | u
 
 export function applySleep(state: GameState, action: SleepAction): void {
   const hiker = mustFindHiker(state, action.hikerId);
-  // The shelter's own Energy, by its Quality (37-item-tiers.md, section 6).
-  const base = sleepEnergyFor(state, hiker);
+  // The shelter's own Energy, by its Quality (37-item-tiers.md, section 6). A nap in
+  // the day gives Day Napper's set amount, shelter or not (Claude's reading).
+  const nap = state.phase !== 'night' ? dayNapEnergy(state, hiker) : undefined;
+  const base = nap ?? sleepEnergyFor(state, hiker);
   const gain = computeGain(
     state,
     [hiker],

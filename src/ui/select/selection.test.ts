@@ -50,8 +50,8 @@ describe('starting a hike', () => {
   });
 
   it('locked hikers can’t be placed, and RANDOM never picks one', () => {
-    expect(canPlace(EMPTY_PARTY, 'cody', 0)).toBe(false);
-    expect(add(EMPTY_PARTY, 'cody')).toEqual(EMPTY_PARTY);
+    expect(canPlace(EMPTY_PARTY, 'duke', 0)).toBe(false);
+    expect(add(EMPTY_PARTY, 'duke')).toEqual(EMPTY_PARTY);
     for (let seed = 1; seed <= 30; seed++) {
       const rng = seedRng(seed);
       const p = fillRandom(EMPTY_PARTY, () => nextFloat(rng));

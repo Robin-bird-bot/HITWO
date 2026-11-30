@@ -231,10 +231,11 @@ describe('Wyatt’s new trees (save v23 → v24)', () => {
     );
     expect(s.saveVersion).toBe(SAVE_VERSION);
     const w = wyattOf(s);
-    expect(w.trails?.learned).toEqual(['wyatt-naturalist-t1', 'wyatt-daredevil-t1']);
-    expect(w.slots.map((x) => x.traitId)).toEqual(['wyatt-naturalist-t1', 'wyatt-daredevil-t1']);
+    // v24 took Smith and the old Daredevil II away (3 back); Phase 12c (v29) resets the rest (2 back).
+    expect(w.trails?.learned).toEqual(['wyatt-naturalist-t1']);
+    expect(w.slots.map((x) => x.traitId)).toEqual(['wyatt-naturalist-t1']);
     expect(w.classes).toEqual(['naturalist', 'daredevil', 'scout']);
-    expect(s.party?.points).toBe(1 + 1 + 2);
+    expect(s.party?.points).toBe(1 + 1 + 2 + 2);
   });
 
   it('a hiker who started on Smith Path starts on the Scout Trail instead, free', () => {
@@ -279,7 +280,7 @@ describe('Phase 12c items (save v27 → v28)', () => {
 
   it('never crashes, and reaches this version', () => {
     expect(oldSave().saveVersion).toBe(SAVE_VERSION);
-    expect(SAVE_VERSION).toBe(28);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(28);
   });
 
   it('the node packs become a Resource Pack of their node; the old one gives every node', () => {

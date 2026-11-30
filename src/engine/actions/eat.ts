@@ -22,6 +22,9 @@ import {
   fireTileEat,
   fireAction,
   hikerHas,
+  bitesAtOnce,
+  eatBonus,
+  lastBiteBonus,
 } from '../effects';
 import type { EatContext } from '../effects';
 import { hikersOnTile } from '../map';
@@ -175,6 +178,16 @@ export function applyEat(state: GameState, action: EatAction): void {
     },
   };
   def.onEat?.(e);
+  // Food Fiend (Cody): 2 bites at once, both bites' Appetite, and a bonus each time he eats.
+  const extra = bitesAtOnce(state, hiker) >= 2 && bitesLeft >= 2 && !def.oneBiteADay ? 1 : 0;
+  if (extra) def.onEat?.({ ...e, bitesLeft: bitesLeft - 1, firstBite: false });
+  const bonus = eatBonus(state, hiker);
+  if (bonus) e.appetite(bonus);
+  // Food Fiend level 3: more from a food's last bite.
+  if (bitesLeft - extra <= 1) {
+    const last = lastBiteBonus(state, hiker);
+    if (last) e.appetite(last);
+  }
   // Food with no Appetite of its own still gives what's been added to the card.
   if (!ateAppetite && (item.appetiteMod ?? 0) > 0) e.appetite(0);
   if (def.oneBiteADay) item.lastBiteDay = state.day;
@@ -191,7 +204,7 @@ export function applyEat(state: GameState, action: EatAction): void {
     pushEvent(state, { kind: 'biteKept', hikerId: hiker.id, itemId: item.itemId });
     return;
   }
-  item.bitesLeft = bitesLeft - 1;
+  item.bitesLeft = bitesLeft - 1 - extra;
   if (item.bitesLeft <= 0) finishFood(state, owner, item);
 }
 

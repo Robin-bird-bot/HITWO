@@ -43,6 +43,10 @@ export interface DealInput {
   nodeTypeWeight?: Partial<Record<NodeType, Partial<Record<ScavengeCardType, number>>>>;
   /** Debug only: deal these types first, in order, where they can happen. */
   forceTypes?: readonly ScavengeCardType[];
+  /** Percentage points added to each card's chance to be an Item find (Pirate). */
+  itemPoints?: number;
+  /** Items found come at this Quality (Pirate III). */
+  itemQuality?: number;
   /**
    * The biome's tier weights that item finds are rolled on (37-item-tiers.md,
    * section 2: the shops' weights), or a set tier.
@@ -231,6 +235,28 @@ function dealContents(rng: RngState, input: DealInput, forced?: ScavengeCardType
     );
   }
 
+  // Pirate: a few points more for an Item find, before the usual draw.
+  if (input.itemPoints && roll(rng, input.itemPoints / 100)) {
+    const items = Object.values(SCAVENGE_CARDS).filter((d) => d.itemCard && possible(d));
+    if (items.length) {
+      const def = weightedPick(
+        rng,
+        items.map((d) => ({ item: d, weight: typeWeight(d, input, spot.bounty, hasCapNode) })),
+      );
+      return withItemQuality(
+        contents(
+          rng,
+          def,
+          spot.node,
+          spot.bounty,
+          otherNodes,
+          input.itemTier,
+          input.resourceWeight,
+        ),
+        input,
+      );
+    }
+  }
   let rarity: Rarity = rollRarity(rng, input.luck);
   for (;;) {
     const candidates = Object.values(SCAVENGE_CARDS).filter(
@@ -246,14 +272,17 @@ function dealContents(rng: RngState, input: DealInput, forced?: ScavengeCardType
             (input.nodeTypeWeight?.[spot.node]?.[d.id] ?? 1),
         })),
       );
-      return contents(
-        rng,
-        def,
-        spot.node,
-        spot.bounty,
-        otherNodes,
-        input.itemTier,
-        input.resourceWeight,
+      return withItemQuality(
+        contents(
+          rng,
+          def,
+          spot.node,
+          spot.bounty,
+          otherNodes,
+          input.itemTier,
+          input.resourceWeight,
+        ),
+        input,
       );
     }
     if (rarity === 'common') throw new Error('dealCard(): no Common card types');
@@ -384,6 +413,14 @@ function contents(
       const shown = def.itemCard && items[0] ? ITEMS[items[0]] : undefined;
       if (shown && hasQuality(shown)) card.itemQuality = rollQuality(rng);
     }
+  }
+  return card;
+}
+
+/** Pirate III: an item card's item comes at a set Quality. */
+function withItemQuality(card: ScavengeCard, input: DealInput): ScavengeCard {
+  if (input.itemQuality && card.itemQuality !== undefined) {
+    card.itemQuality = Math.max(1, Math.min(5, input.itemQuality)) as ScavengeCard['itemQuality'];
   }
   return card;
 }

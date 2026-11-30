@@ -25,6 +25,7 @@ import {
   basicKey,
   blueprintKey,
   craftRecipe,
+  craftSetup,
   craftTier,
   itemText,
   spaceParts,
@@ -170,6 +171,8 @@ export function RecipeBook({
           .filter((id) => ITEMS[id]?.type === tab)
           .flatMap((id) => rowFor(state, hiker, blueprintKey(id)) ?? []);
   const tier = tab === 'starred' ? 0 : craftTier(state, hiker, tab);
+  // Efficient Crafter II and other bonuses add flips (37-item-tiers.md, section 4).
+  const flips = tab === 'starred' ? 0 : craftSetup(state, hiker, tab).flips;
 
   const row = (r: Row) => {
     const miss = missing(r);
@@ -280,7 +283,7 @@ export function RecipeBook({
           ) : (
             <>
               <h5>
-                BASIC RECIPES <span>flip 3, keep 1</span>
+                BASIC RECIPES <span>flip {flips}, keep 1</span>
               </h5>
               {left.map(row)}
             </>

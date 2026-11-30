@@ -43,6 +43,8 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
   let luck = 0;
   const nodeWeight: Partial<Record<NodeType, number>> = {};
   const typeWeight: Partial<Record<ScavengeCardType, number>> = {};
+  let itemPoints = 0;
+  let itemQuality = 0;
   const nodeTypeWeight: Partial<Record<NodeType, Partial<Record<ScavengeCardType, number>>>> = {};
   const bonusOffers: ScavengeBonusOffer[] = [];
   const resourceWeight: Partial<Record<ResourceId, number>> = {};
@@ -87,6 +89,8 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
     for (const [k, v] of Object.entries(m.typeWeight ?? {}) as [ScavengeCardType, number][]) {
       typeWeight[k] = (typeWeight[k] ?? 1) * v;
     }
+    itemPoints += m.itemPoints ?? 0;
+    if (m.itemQuality) itemQuality = Math.max(itemQuality, m.itemQuality);
   }
 
   const bonuses: ScavengeBonus[] = mods.map(({ source, label, tone }) => ({ source, label, tone }));
@@ -112,6 +116,8 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
     nodes: giving,
     abundance: state.abundance,
     itemTier: biomeTierWeights(state),
+    ...(itemPoints ? { itemPoints } : {}),
+    ...(itemQuality ? { itemQuality } : {}),
     resourceWeight,
     extraCards: extraCards.filter((c) => canGive.has(c.node)),
     keeps,

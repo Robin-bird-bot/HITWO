@@ -303,16 +303,28 @@ export function applyMapUse(
     }
     case 'lower': {
       if (!tile) return undefined;
-      tile.tierBonus = (tile.tierBonus ?? 0) - 1;
-      // Its card was picked at the old tier: pick again, and show it again if it was showing.
-      const wasShown = !!tile.revealedCard && !tile.revealedCard.hidden;
-      const knewKind = tile.scan?.kind !== undefined;
-      delete tile.revealedCard;
-      if (wasShown) revealCardOn(state, tile.id, 'Poo Bag');
-      else if (knewKind) tile.scan = peekTile(state, tile.id);
+      lowerTileChallenge(state, tile.id, 'Poo Bag');
       return 'the challenge there is a tier lower';
     }
   }
+}
+
+/**
+ * A tile's challenge drops a tier, never below I (the Poo Bag; Prepper II).
+ * Its card was picked at the old tier: it's picked again, and shown again if
+ * it was showing.
+ */
+export function lowerTileChallenge(state: GameState, tileId: TileId, cause: string): void {
+  const tile = state.section.tiles[tileId];
+  if (!tile) return;
+  const effective = tileTier(state, tile) + (tile.special === 'challenge' ? 1 : 0);
+  if (effective <= 1) return;
+  tile.tierBonus = (tile.tierBonus ?? 0) - 1;
+  const wasShown = !!tile.revealedCard && !tile.revealedCard.hidden;
+  const knewKind = tile.scan?.kind !== undefined;
+  delete tile.revealedCard;
+  if (wasShown) revealCardOn(state, tile.id, cause);
+  else if (knewKind) tile.scan = peekTile(state, tile.id);
 }
 
 /** "2 challenges, 1 opportunity, 0 Trials". */

@@ -118,10 +118,11 @@ export function applyCraft(state: GameState, action: CraftAction): void {
   const hiker = mustFindHiker(state, action.hikerId);
   const slots = slotsFor(state, hiker, action).filter((s): s is PaidSlot => !!s);
   const setup = craftSetup(state, hiker, action.itemType);
-  // Garbage Connoisseur: each resource swapped in changes every bite's Appetite.
+  // Ellie's Garbage recipe (38-hiker-trees.md): food made with a stand-in shifts Quality.
   const recipe = craftRecipe(state, hiker, action.itemType, action.blueprint);
   const subs = recipeSubs(state, hiker, action.itemType);
-  const biteMod = subs && recipe ? subs.perSwap * swapsIn(recipe, slots) : 0;
+  if (subs && recipe && swapsIn(recipe, slots) > 0) setup.quality += subs.quality;
+  const biteMod = 0;
   if (!atWorkbench(state, hiker)) spendAction(state, hiker);
   spend(state, slots);
   // Work costs Energy, a workbench visit too (29-core-loop.md, section 1).

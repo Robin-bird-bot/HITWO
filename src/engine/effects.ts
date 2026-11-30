@@ -6,6 +6,7 @@
  * points, and the engine asks all of a hiker's sources at each point. The
  * engine never checks for a particular trait by name.
  */
+import { lowerTileChallenge } from './items/scout';
 import { BALANCE } from '../config/balance';
 import { FAMILIES, ITEMS, TRAITS } from '../content';
 import { isOffered } from '../content/items';
@@ -192,6 +193,10 @@ export interface ScavengeModifier {
   resourceSwap?: { resource: ResourceId; chance: number };
   /** A card of only this resource comes as ×2 (this often) or ×3 (Furrager II). */
   multiply?: { resource: ResourceId; x2: number };
+  /** Percentage points added to each card's chance to be an Item find (Pirate). */
+  itemPoints?: number;
+  /** Items found by scavenging come at this Quality (Pirate III). */
+  itemQuality?: number;
 }
 
 /** A hiker about to craft an item of this type on a tile. */
@@ -317,6 +322,12 @@ export interface EffectContext extends QueryContext {
   switchChallenge(tileId: TileId, to: string | undefined, cause: string): void;
   /** Shows a tile's card on the map, as the Old Firewatch Tower does (Game Sight). */
   showCard(tileId: TileId, cause: string): void;
+  /** A challenge on a tile drops a tier, never below I (Prepper II; the Poo Bag's rule). */
+  lowerChallenge(tileId: TileId, cause: string): void;
+  /** Learns one blueprint (Rain Lover III: the Weather Totem). */
+  learnBlueprint(hiker: Hiker, itemId: ItemId, cause: string): void;
+  /** Is this hiker's toggle step on? */
+  toggleOn(stepId: string): boolean;
   /** Switches one of this hiker's toggles off (Minigame Master, once it's used). */
   switchOff(traitId: string): void;
   /** Learns up to `count` random blueprints of a type and tier the hiker doesn't know (Family Cookbook). */
@@ -371,6 +382,9 @@ export interface MoveHookEvent {
   via: 'move' | 'moveAll';
   /** Nobody had landed on the tile before (Wanderlust: "an unrevealed tile"). */
   firstVisit?: boolean;
+  /** Move All: who led it, and everyone who moved (Phase 12c: Red Pack, Tank Butt III). */
+  leaderId?: HikerId;
+  group?: readonly HikerId[];
 }
 
 /** What a hiker did, for traits that react to an action (Action, Traveler, Simple Pleasures). */
@@ -403,6 +417,16 @@ export interface StatChangeModifier {
 export interface StatMaxModifier {
   cap?: number;
   delta?: number;
+}
+
+/**
+ * What a hiker may use in place of other resources when crafting (Ellie's
+ * Garbage recipe), and the Quality shift for food made with a stand-in.
+ */
+export interface RecipeSubs {
+  for: readonly ResourceId[];
+  with: readonly ResourceId[];
+  quality: number;
 }
 
 export interface Hooks {
@@ -510,10 +534,7 @@ export interface Hooks {
    * (Garbage Connoisseur), and the Appetite each one swapped in adds to
    * every bite of food made with it.
    */
-  recipeSubs?(
-    type: ItemType,
-    ctx: QueryContext,
-  ): { for: readonly ResourceId[]; with: readonly ResourceId[]; perSwap: number } | undefined;
+  recipeSubs?(type: ItemType, ctx: QueryContext): RecipeSubs | undefined;
   /** Keeping watch also guards tiles this many lines away (Lookout). */
   watchReach?(ctx: QueryContext): number;
   /** Move All can also bring hikers this many tiles away (Sherpa). */
@@ -648,6 +669,22 @@ export interface Hooks {
   onSitByFire?(ctx: EffectContext): void;
   /** Gains the fire's Morale even with nobody else sitting there (Substitute Friend). */
   fireCompany?(ctx: QueryContext): boolean;
+  /** Also counts as sitting by the fire on tiles this many steps away (Scarlet's Fireside). */
+  fireReach?(ctx: QueryContext): number;
+  /** When this hiker gains Morale by the fire, everyone on their tile gains it too (Fireside level 2). */
+  fireShare?(ctx: QueryContext): boolean;
+  /** Sitting by the fire doesn't use this hiker's action (Fire Keeper). */
+  sitsByFireFree?(ctx: QueryContext): boolean;
+  /** The whole party's XP (Rain Lover II level 3): asked of every hiker for each gain. */
+  modifyPartyXp?(q: XpQuery, target: Hiker, ctx: QueryContext): XpModifier | undefined;
+  /** Eats this many bites at once (Food Fiend: 2). */
+  eatsBites?(ctx: QueryContext): number;
+  /** More Appetite from a food's last bite (Food Fiend level 3). */
+  lastBiteBonus?(ctx: QueryContext): number;
+  /** More Appetite each time this hiker eats (Food Fiend). */
+  eatBonus?(ctx: QueryContext): number;
+  /** Energy from sleeping in the day, with or without a shelter (Day Napper). */
+  dayNapEnergy?(ctx: QueryContext): number;
   /** More Morale for each hiker who gains it by the fire here (Fire Kindling's boost). */
   fireMoraleBonus?(ctx: QueryContext): number;
   /** Someone else on this hiker's tile Sits by the Fire (Bah Humbug). Waits on the action too. */
@@ -1512,6 +1549,13 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
     showCard: (tileId, cause) => {
       revealCardOn(state, tileId, cause);
     },
+    lowerChallenge: (tileId, cause) => lowerTileChallenge(state, tileId, cause),
+    learnBlueprint: (hiker, itemId, cause) => {
+      if ((hiker.blueprints ?? []).includes(itemId) || !ITEMS[itemId]) return;
+      hiker.blueprints = [...(hiker.blueprints ?? []), itemId];
+      pushEvent(state, { kind: 'blueprints', hikerId: hiker.id, itemIds: [itemId], cause });
+    },
+    toggleOn: (stepId) => toggleOn(self, stepId),
     switchOff: (traitId) => {
       if (toggleOn(self, traitId)) switchToggle(state, self, traitId);
     },
@@ -1935,11 +1979,7 @@ export function broughtWaivers(
 }
 
 /** What a hiker can use in place of other resources when crafting this type (Garbage Connoisseur). */
-export function recipeSubs(
-  state: GameState,
-  hiker: Hiker,
-  type: ItemType,
-): { for: readonly ResourceId[]; with: readonly ResourceId[]; perSwap: number } | undefined {
+export function recipeSubs(state: GameState, hiker: Hiker, type: ItemType): RecipeSubs | undefined {
   const ctx = queryContext(state, hiker);
   for (const s of effectSourcesFor(state, hiker)) {
     const subs = s.hooks.recipeSubs?.(type, ctx);
@@ -2020,6 +2060,62 @@ export function fireSitByFire(state: GameState, hiker: Hiker): void {
 export function hasFireCompany(state: GameState, hiker: Hiker): boolean {
   const ctx = queryContext(state, hiker);
   return effectSourcesFor(state, hiker).some((s) => s.hooks.fireCompany?.(ctx));
+}
+
+/** How far this hiker's fire counts as company (Scarlet's Fireside: 1); 0 for most. */
+export function fireReachOf(state: GameState, hiker: Hiker): number {
+  const ctx = queryContext(state, hiker);
+  return effectSourcesFor(state, hiker).reduce(
+    (n, s) => Math.max(n, s.hooks.fireReach?.(ctx) ?? 0),
+    0,
+  );
+}
+
+/** When this hiker gains Morale by the fire, everyone on their tile does (Fireside level 2). */
+export function sharesFire(state: GameState, hiker: Hiker): boolean {
+  const ctx = queryContext(state, hiker);
+  return effectSourcesFor(state, hiker).some((s) => s.hooks.fireShare?.(ctx));
+}
+
+/** Sitting by the fire doesn't use this hiker's action (Fire Keeper). */
+export function firesFree(state: GameState, hiker: Hiker): boolean {
+  const ctx = queryContext(state, hiker);
+  return effectSourcesFor(state, hiker).some((s) => s.hooks.sitsByFireFree?.(ctx));
+}
+
+/** How many bites this hiker eats at once (Food Fiend: 2). */
+export function bitesAtOnce(state: GameState, hiker: Hiker): number {
+  const ctx = queryContext(state, hiker);
+  return effectSourcesFor(state, hiker).reduce(
+    (n, s) => Math.max(n, s.hooks.eatsBites?.(ctx) ?? 1),
+    1,
+  );
+}
+
+/** More Appetite each time this hiker eats (Food Fiend). */
+export function eatBonus(state: GameState, hiker: Hiker): number {
+  const ctx = queryContext(state, hiker);
+  return effectSourcesFor(state, hiker).reduce((n, s) => n + (s.hooks.eatBonus?.(ctx) ?? 0), 0);
+}
+
+/** More Appetite from a food's last bite (Food Fiend level 3). */
+export function lastBiteBonus(state: GameState, hiker: Hiker): number {
+  const ctx = queryContext(state, hiker);
+  return effectSourcesFor(state, hiker).reduce(
+    (n, s) => n + (s.hooks.lastBiteBonus?.(ctx) ?? 0),
+    0,
+  );
+}
+
+/** Energy from a nap in the day (Day Napper), or undefined for the usual sleep Energy. */
+export function dayNapEnergy(state: GameState, hiker: Hiker): number | undefined {
+  const ctx = queryContext(state, hiker);
+  let best: number | undefined;
+  for (const s of effectSourcesFor(state, hiker)) {
+    const n = s.hooks.dayNapEnergy?.(ctx);
+    if (n !== undefined) best = Math.max(best ?? 0, n);
+  }
+  return best;
 }
 
 /** The extra Morale a hiker gains by the fire (Fire Kindling on their tile). */

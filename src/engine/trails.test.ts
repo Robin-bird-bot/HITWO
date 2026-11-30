@@ -15,11 +15,9 @@ const B = BALANCE.trails;
 const learn = (hikerId: string, stepId: string): Action => ({ type: 'learnStep', hikerId, stepId });
 
 describe('the trees', () => {
-  it('6 hikers, 3 trees each, 3 steps each: 54 steps, each one a trait', () => {
-    expect(HIKER_TREES.map((h) => h.hikerId).sort()).toEqual(
-      ['ellie', 'finn', 'gdog', 'grandpaWink', 'mom', 'wyatt'].sort(),
-    );
-    expect(STEPS.size).toBe(54);
+  it('10 hikers, 3 trees each, 3 steps each: 90 steps, each one a trait (Phase 12c)', () => {
+    expect(HIKER_TREES).toHaveLength(10);
+    expect(STEPS.size).toBe(90);
     for (const { step } of STEPS.values()) {
       expect(TRAITS[step.id]?.name, step.id).toBe(step.name);
       // An upgrade replaces a step in its own tree, below it.
@@ -36,18 +34,18 @@ describe('the trees', () => {
     }
   });
 
-  it('tree names: the class plus Trail, Path or Loop', () => {
+  it('tree names: the class plus Path, every one (39-phase-12c.md, #19)', () => {
     const finn = HIKER_TREES.find((h) => h.hikerId === 'finn')!;
     expect(finn.trees.map((t) => t.name)).toEqual([
-      'Leader Trail',
-      'Follower Trail',
+      'Leader Path',
+      'Follower Path',
       'Scavenger Path',
     ]);
     const ellie = HIKER_TREES.find((h) => h.hikerId === 'ellie')!;
     expect(ellie.trees.map((t) => t.name)).toEqual([
       'Chef Path',
       'Scavenger Path',
-      'Entertainer Loop',
+      'Entertainer Path',
     ]);
   });
 });
@@ -89,7 +87,8 @@ describe('costs and unlocks', () => {
     expect(validateAction(s, learn('finn', 'finn-leader-t2'))).toBeNull();
     s = run(s, learn('finn', 'finn-leader-t2'));
     expect(s.party?.points).toBe(3 - B.cost.tier2);
-    expect(learnReason(s, finn(), 'finn-leader-t2')).toBe('Already learned.');
+    // Leash Puller II has levels now: pressed again, it raises one.
+    expect(learnReason(s, finn(), 'finn-leader-t2')).toBeUndefined();
     // Tier 3 needs party level 4.
     expect(learnReason(s, finn(), 'finn-leader-t3')).toBe(`Needs party level ${B.unlockLevel[3]}.`);
     // Another tree's Tier 1: any level, 2 points.
@@ -186,11 +185,12 @@ describe('saves', () => {
     const s = trailGame(['finn']);
     const old = JSON.parse(serialize(s));
     old.saveVersion = 20;
+    // Duke is still locked (Cody has trees since Phase 12c).
     old.hikers.push({
       ...old.hikers[0],
-      id: 'cody',
-      name: 'Cody',
-      characterId: 'cody',
+      id: 'duke',
+      name: 'Duke',
+      characterId: 'duke',
       slots: [{ type: 'T', traitId: 'alphaDog' }],
     });
     for (const h of old.hikers) delete h.trails;

@@ -139,6 +139,15 @@ function withBonuses(
       if (m) mods.push(m);
     }
   }
+  // The whole party's XP (Rain Lover II level 3), from any hiker still hiking.
+  for (const other of state.hikers) {
+    if (other.status === 'abandoned') continue;
+    const octx = queryContext(state, other);
+    for (const s of effectSourcesFor(state, other)) {
+      const m = s.hooks.modifyPartyXp?.(each, hiker, octx);
+      if (m) mods.push(m);
+    }
+  }
   const flat = mods.reduce((n, m) => n + (m.flat ?? 0), 0);
   const percent = mods.reduce((n, m) => n + (m.percent ?? 0), 0);
   // Gains round in the player's favor.

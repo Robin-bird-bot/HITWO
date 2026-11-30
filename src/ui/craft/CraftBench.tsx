@@ -26,6 +26,7 @@ import {
   craftCost,
   craftPool,
   craftRecipe,
+  craftSetup,
   fitsPart,
   spaceParts,
   validateAction,
@@ -387,7 +388,10 @@ export function CraftBench({
               <b>
                 {(def?.name ?? `${TYPE_LOOK[match.craftable.type].label} · basic`).toUpperCase()}
               </b>{' '}
-              · {def ? 'blueprint · you get exactly this' : 'basic recipe · flip 3, keep 1'}
+              ·{' '}
+              {def
+                ? 'blueprint · you get exactly this'
+                : `basic recipe · flip ${craftSetup(state, hiker, match.craftable.type).flips}, keep 1`}
               {reason ? ` · ${reason}` : ''}
             </>
           ) : ghosts && target ? (
