@@ -141,14 +141,16 @@
   border-radius: 6px;
   overflow: hidden;
   background: var(--c);
+  /* Its own layer, so the sunburst stays behind the face and under the name banner. */
+  isolation: isolate;
 }
 
-/* The faint sunburst behind the portrait. */
+/* The faint sunburst behind the portrait and its name banner (39-phase-12c.md, #10). */
 .portrait::before {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: -1;
   pointer-events: none;
   background: repeating-conic-gradient(
     from 0deg at 50% 70%,
