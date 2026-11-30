@@ -101,7 +101,7 @@ import { MapView } from '../map/MapView';
 import { SideRail } from '../map/SideRail';
 import type { ActionId } from '../panels/hikerInfo';
 import { PartyFrames } from '../panels/PartyFrames';
-import { AbundanceCard, BiomeCard, DayBar, MenuButton, ObjectiveCard } from '../panels/TopBar';
+import { AbundanceCard, BiomeCard, DayBar, MenuButton } from '../panels/TopBar';
 import { setPanelCollapsed } from '../panels/panelState';
 import { Abilities, TurnPanel, type AbilityFocus, type StashPick } from '../panels/TurnPanel';
 import { ChallengeResult } from '../challenge/ChallengeResult';
@@ -139,7 +139,7 @@ import { ItemDropsContext, type ItemDrops } from '../drag/itemDrops';
 import type { ScoutFx } from '../map/MapView';
 import { usesAfter } from '../items/whatItDoes';
 import { STAT_META, tileName } from '../panels/hikerInfo';
-import { CapsPill, DayPill, GoalPill } from '../simple/SimpleTop';
+import { CapsPill, DayPill } from '../simple/SimpleTop';
 import { SimpleTurn } from '../simple/SimpleTurn';
 import { Stage } from '../stage/Stage';
 import { ConfirmDialog, DontAskAgain } from './ConfirmDialog';
@@ -1703,7 +1703,7 @@ export function GameScreen({
                   <>
                     {/* The biome pill went: the map's plaque already says it (35, section 2). */}
                     <DayPill state={state} />
-                    <GoalPill />
+                    {/* The party goal is out until objectives come in Phase 13 (39-phase-12c.md, #8). */}
                     <CapsPill state={state} />
                     <PartyLevel
                       state={state}
@@ -1761,7 +1761,7 @@ export function GameScreen({
                   <>
                     <BiomeCard state={state} />
                     <DayBar state={state} />
-                    <ObjectiveCard />
+                    {/* The party goal is out until objectives come in Phase 13 (39-phase-12c.md, #8). */}
                     <AbundanceCard state={state} />
                     <PartyLevel
                       state={state}
