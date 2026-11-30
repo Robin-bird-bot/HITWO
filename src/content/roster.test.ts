@@ -370,10 +370,23 @@ describe('the roster’s rules', () => {
     expect(blockedBy(['grinch'], 'cody')).toBeUndefined();
   });
 
-  it('Phase 10.7: only the 6 hikers with Skill Trails can join; everyone else is locked', () => {
+  it('only the 10 hikers with Skill Trails can join; everyone else is locked (Phase 12c)', () => {
     const open = ROSTER.filter((h) => !h.locked).map((h) => h.id);
-    expect(open.sort()).toEqual(['ellie', 'finn', 'gdog', 'grandpaWink', 'mom', 'wyatt']);
-    expect(canJoin([], 'cody')).toBe(false);
+    expect(open.sort()).toEqual(
+      [
+        'cody',
+        'ellie',
+        'finn',
+        'gdog',
+        'grandpaSherman',
+        'grandpaWink',
+        'mom',
+        'pearl',
+        'scarlet',
+        'wyatt',
+      ].sort(),
+    );
+    expect(canJoin([], 'duke')).toBe(false);
     expect(canJoin([], 'finn')).toBe(true);
     expect(canJoin(['finn'], 'finn')).toBe(false);
     expect(DEFAULT_PARTY.every((h) => !h.locked)).toBe(true);
@@ -417,8 +430,8 @@ describe('starting a run with real hikers', () => {
     expect(mom!.inventory.bag).toEqual([]);
     expect(mom!.blueprints).toHaveLength(1);
     expect(ITEMS[mom!.blueprints![0]!]?.tier).toBe(1);
-    // 2 from her bag, and 3 from Family Cookbook, her first tree's start (Phase 10.7).
-    expect(gdog!.blueprints).toHaveLength(5);
+    // 2 from her bag (Family Cookbook is gone in Phase 12c).
+    expect(gdog!.blueprints).toHaveLength(2);
     expect(
       gdog!.blueprints!.every((id) => ITEMS[id]?.type === 'food' && ITEMS[id]?.tier === 1),
     ).toBe(true);

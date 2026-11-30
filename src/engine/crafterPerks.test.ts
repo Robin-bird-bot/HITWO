@@ -4,20 +4,11 @@ import { levelCount, STEPS } from '../content/trails/trees';
 import { deserialize, serialize } from './save';
 import { trailGame } from './test/fixtures';
 
-const CRAFTER_STEPS = ['ellie-chef-t1', 'gdog-chef-t1', 'gdog-tailor-t1', 'wink-architect-t1'];
-
 describe('the crafter perks, back to Wyatt’s trees (36-phase-12b.md, section 17)', () => {
-  it('have no chance to craft for no Energy, and no levels', () => {
-    expect('freeCraft' in BALANCE.trails).toBe(false);
-    for (const id of CRAFTER_STEPS) {
-      const step = STEPS.get(id)?.step;
-      expect(step, id).toBeTruthy();
-      expect(levelCount(step!)).toBe(1);
-    }
-    // Family Cookbook, Clothing Catalogue and Floor Plans give their recipes when learned.
-    for (const id of ['gdog-chef-t1', 'gdog-tailor-t1', 'wink-architect-t1']) {
-      expect(STEPS.get(id)?.step.kind).toBe('grant');
-    }
+  it('Phase 12c brings the free-Energy chance back on purpose, for Gdog only (Efficient Crafter)', () => {
+    expect(STEPS.get('gdog-crafter-t1')?.step.name).toBe('Efficient Crafter');
+    expect(levelCount(STEPS.get('gdog-crafter-t1')!.step)).toBe(4);
+    expect(STEPS.has('gdog-tailor-t1')).toBe(false);
   });
 
   it('give back the points a save spent on their levels 2 to 4', () => {
@@ -32,10 +23,11 @@ describe('the crafter perks, back to Wyatt’s trees (36-phase-12b.md, section 1
     const back = deserialize(JSON.stringify(old));
     expect(back.ok).toBe(true);
     if (!back.ok) return;
-    // Levels 2–3 of one and 2–4 of the other: 2 + 3 points back.
+    // Levels 2–3 of one and 2–4 of the other: 2 + 3 points back. (Phase 12c then resets
+    // every Skill Trail, so no levels are left.)
     expect(back.state.party?.points).toBe(1 + 5 * BALANCE.trails.cost.level);
     const levels = (id: string) => back.state.hikers.find((h) => h.id === id)?.trails?.levels;
-    expect(levels('ellie')).toEqual({ 'ellie-chef-t3': 2 });
-    expect(levels('gdog')).toEqual({});
+    expect(levels('ellie')).toBeUndefined();
+    expect(levels('gdog')).toBeUndefined();
   });
 });

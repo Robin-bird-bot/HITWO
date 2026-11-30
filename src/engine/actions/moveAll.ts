@@ -177,6 +177,8 @@ export function applyMoveAll(state: GameState, action: MoveAllAction): void {
       line,
       via: 'moveAll',
       firstVisit: firstHere,
+      leaderId: mover.id,
+      group: group.map((g) => g.id),
     });
   }
   const arrived = [...group.map((h) => h.id), ...carried];

@@ -395,16 +395,11 @@ describe('the start (29-core-loop.md, section 7)', () => {
     );
   });
 
-  it('Packed Toolbox picked at the start adds 2 item picks instead of tools', () => {
+  it('Prepper picked at the start adds no item picks (Packed Toolbox is gone in Phase 12c)', () => {
     const wink = { ...ROSTER_BY_ID.get('grandpaWink')!, start: 'wink-packer' };
     const seats = seatsFor(9, [wink, ROSTER_BY_ID.get('mom')!]);
-    expect(seats[0]?.start).toEqual([]);
-    expect(seats[0]?.extraPicks).toBe(BALANCE.trails.packedToolbox.picks);
-    expect(seats[1]?.extraPicks).toBe(0);
-    expect(newPacking({ seed: 9, seats }).picksLeft).toBe(picksFor(2) + 2);
-    // Learned on the trail later, it still gives 2 random Tier 1 tools.
-    const game = createGame({ seed: 9, hikers: [wink], startingResources: false });
-    expect(game.hikers[0]?.inventory.bag).toEqual([]);
+    expect(seats[0]?.extraPicks).toBe(0);
+    expect(newPacking({ seed: 9, seats }).picksLeft).toBe(picksFor(2));
   });
 });
 

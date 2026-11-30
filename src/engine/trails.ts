@@ -194,6 +194,10 @@ function raiseLevel(state: GameState, h: Hiker, stepId: string): void {
   const party = (state.party ??= { xp: 0, level: 0, points: 0 });
   party.points = Math.max(0, party.points - cost);
   pushEvent(state, { kind: 'learned', hikerId: h.id, stepId, cost, level });
+  // A gift step pressed again gives again (Wink's Tinkerer: another blueprint).
+  if (STEPS.get(stepId)?.step.kind === 'grant') {
+    TRAITS[stepId]?.hooks?.onLearn?.(effectContext(state, h), { start: false });
+  }
 }
 
 /** Gives a designed hiker their trees, starting with one tree's Tier 1 (the first by default). */

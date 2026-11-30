@@ -22,15 +22,66 @@ import type {
   QueryContext,
   TraitDef,
 } from '../../engine/effects';
-import type { Hiker, ItemTypeName, Tile } from '../../engine/types';
+import type { Hiker, Tile } from '../../engine/types';
 import { CARDS } from '../challenges';
-import { ITEMS, isOffered } from '../items';
 import { RESOURCES } from '../resources';
 import { stepLevelOf } from './trees';
 
-export type StepEffect = Pick<TraitDef, 'hooks' | 'ability' | 'toggle'>;
+export type StepEffect = Pick<TraitDef, 'hooks' | 'ability' | 'toggle' | 'waitsOn'>;
 
 const B = BALANCE.trails;
+
+/** A step's value at a hiker's level of it, from a BALANCE array (level 1 is the first). */
+const atLv = (ctx: QueryContext, stepId: string, values: readonly number[]): number =>
+  values[Math.min(Math.max(1, stepLevelOf(ctx.self, stepId)), values.length) - 1] ?? 0;
+
+/** Number hooks that take the best of two, not the sum, when merged. */
+const PICK: Readonly<Record<string, 'max' | 'min'>> = {
+  craftTier: 'max',
+  craftQualityLimit: 'min',
+  fireReach: 'max',
+  eatsBites: 'max',
+  dayNapEnergy: 'max',
+  watchReach: 'max',
+  bringReach: 'max',
+};
+
+/** Merges hooks: a step that upgrades another keeps the earlier one's hooks (38, rule 4). */
+function merge(...all: Hooks[]): Hooks {
+  const out: Record<string, unknown> = {};
+  for (const h of all) {
+    for (const [k, fn] of Object.entries(h)) {
+      const was = out[k] as ((...a: unknown[]) => unknown) | undefined;
+      if (!was || typeof fn !== 'function') {
+        out[k] = fn;
+        continue;
+      }
+      // Two of the same hook: modifiers are combined, side effects both run.
+      out[k] = (...a: unknown[]) => {
+        const x = was(...a);
+        const y = (fn as (...b: unknown[]) => unknown)(...a);
+        if (x === undefined) return y;
+        if (y === undefined) return x;
+        if (Array.isArray(x) || Array.isArray(y)) return [x, y].flat();
+        if (typeof x === 'boolean' || typeof y === 'boolean') return !!x || !!y;
+        if (typeof x === 'number' && typeof y === 'number') {
+          const how = PICK[k];
+          return how === 'max' ? Math.max(x, y) : how === 'min' ? Math.min(x, y) : x + y;
+        }
+        return [x, y];
+      };
+    }
+  }
+  return out as Hooks;
+}
+
+/** A Move All led by someone (MoveHookEvent.leaderId), and who led it. */
+const leaderOf = (ctx: QueryContext, id: string | undefined) =>
+  ctx.state.hikers.find((h) => h.id === id);
+
+/** Does a tile have a River node? */
+const riverHere = (ctx: QueryContext, tileId: string) =>
+  (ctx.state.section.tiles[tileId]?.nodes ?? []).some((n) => n.type === 'river');
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -71,43 +122,82 @@ function earlierThisPhase(ctx: QueryContext, tileId: string): number {
 /** Everyone else on this hiker's tile has acted this phase (alone counts). */
 const scavengesLast = (ctx: QueryContext) => others(ctx).every((h) => h.acted);
 
-const WORD = { food: 'food', clothes: 'clothes', shelter: 'shelters', tool: 'tools' } as const;
+// ── Finn ───────────────────────────────────────────────────────────────────
 
-/** Artisan (Tier 2) or Master (Tier 3) for one item type: that tier, and more cards. */
-function craftsTier(name: string, type: keyof typeof WORD, tier: 2 | 3): Hooks {
-  const cards = tier === 2 ? B.artisanCards : B.masterCards;
-  return {
-    craftTier: (t) => (t === type ? tier : undefined),
-    modifyCraft: (q): CraftModifier | undefined =>
-      q.type === type
-        ? {
-            source: name,
-            label: `${name}: ${cards} more card${cards === 1 ? '' : 's'} crafting ${WORD[type]}`,
-            tone: 'bonus',
-            cards,
-          }
-        : undefined,
-  };
-}
+const LEASH = 'finn-leader-t1';
+const LEASH_II = 'finn-leader-t2';
+const LEASH_III = 'finn-leader-t3';
 
-/** Learns random Tier 1 recipes of a type (Family Cookbook and the rest). */
-const learnsRecipes = (name: string, type: ItemTypeName): Hooks => ({
-  onLearn: (ctx) => ctx.learnBlueprints(ctx.self, type, 1, B.recipes, name),
+/** Leash Puller on: Finn's Move All costs him Energy instead of Appetite (level 3: a coin flip after). */
+const leashOn: Hooks = {
+  pullsGroup: (ctx) => ({
+    energy:
+      stepLevelOf(ctx.self, LEASH) >= 3
+        ? B.leashPuller.flipHigh
+        : atLv(ctx, LEASH, B.leashPuller.energy),
+    everyone: true,
+  }),
+  onMove: (e, ctx) => {
+    if (e.via !== 'moveAll' || e.role !== 'actor' || stepLevelOf(ctx.self, LEASH) < 3) return;
+    // The coin flip: half the time it costs the low number instead.
+    if (ctx.roll(0.5)) {
+      ctx.changeStat(
+        ctx.self,
+        'energy',
+        B.leashPuller.flipHigh - B.leashPuller.flipLow,
+        'Leash Puller',
+      );
+    }
+  },
+};
+/** Leash Puller II off: each hiker brought rolls at II's level. */
+const leashOffII: Hooks = {
+  broughtWaive: (_e, ctx) =>
+    ctx.roll(atLv(ctx, LEASH_II, B.leashPuller.offChance))
+      ? { appetite: true, keepAction: true }
+      : undefined,
+};
+/** Leash Puller III: brings hikers who already acted, on or off; from level 2 they may get their action back. */
+const leashIII: Hooks = {
+  bringsActed: () => true,
+  onMove: (e, ctx) => {
+    if (e.via !== 'moveAll' || e.role !== 'actor') return;
+    const chance = atLv(ctx, LEASH_III, B.leashPuller.actionBack);
+    if (!chance) return;
+    for (const id of e.group ?? []) {
+      const h = ctx.state.hikers.find((x) => x.id === id);
+      if (h && h.id !== ctx.self.id && h.acted && ctx.roll(chance))
+        ctx.refundAction(h, 'Leash Puller III');
+    }
+  },
+};
+
+const WHATCHA = 'finn-follower-t1';
+const whatcha = (name: string): Hooks => ({
+  modifyCost: broughtFree(name),
+  onMove: (e, ctx) => {
+    if (e.role !== 'brought') return;
+    const chance = atLv(ctx, WHATCHA, B.whatchaUpTo.sated);
+    const mover = leaderOf(ctx, e.leaderId);
+    if (mover && chance && ctx.roll(chance)) {
+      ctx.addCondition(mover, 'sated', B.whatchaUpTo.phases, 'phases', name);
+    }
+  },
 });
 
-// ── Leash Puller ───────────────────────────────────────────────────────────
-
-const leashOn: Hooks = { pullsGroup: () => ({ energy: B.leashPuller.energy, everyone: true }) };
-/** Off (II, III): each hiker brought rolls on its own. III: brings hikers who acted; nobody loses an action. */
-function leashOff(tier: 2 | 3): Hooks {
-  return {
-    broughtWaive: (_e, ctx) =>
-      ctx.roll(B.leashPuller.offChance[tier])
-        ? { appetite: true, ...(tier === 2 ? { keepAction: true as const } : {}) }
-        : undefined,
-    ...(tier === 3 ? { bringsActed: () => true, broughtKeepAction: () => true } : {}),
-  };
-}
+const NEVER_ALONE = 'finn-follower-t3';
+const neverAlone: Hooks = {
+  freeMove: (q, ctx) =>
+    ctx.hikersOnTile(q.toTileId).some((h) => h.id !== ctx.self.id)
+      ? { key: 'neverAlone', per: 'phase', discount: 'all', unlimited: true }
+      : undefined,
+  onMove: (e, ctx) => {
+    if (stepLevelOf(ctx.self, NEVER_ALONE) < 2 || e.role !== 'actor') return;
+    if (ctx.hikersOnTile(e.to).some((h) => h.id !== ctx.self.id)) {
+      ctx.addCondition(ctx.self, 'motivated', B.neverAlone.motivated, 'phases', 'Never Alone');
+    }
+  },
+};
 
 // ── Copydog ────────────────────────────────────────────────────────────────
 
@@ -150,41 +240,64 @@ function copydog(name: string, tier: 1 | 2 | 3): Hooks {
   };
 }
 
-// ── Garbage Connoisseur ────────────────────────────────────────────────────
+// ── Ellie ──────────────────────────────────────────────────────────────────
 
-const garbage = (tier: 1 | 2 | 3): Hooks => ({
-  recipeSubs: (type: ItemType) =>
+const GARBAGE = 'ellie-chef-t1';
+const GARBAGE_II = 'ellie-chef-t2';
+const GARBAGE_III = 'ellie-chef-t3';
+
+/** The Garbage recipe: Metal, Stone or Flint for the key; Quality shifts at Garbage Connoisseur's level. */
+const garbage: Hooks = {
+  recipeSubs: (type: ItemType, ctx) =>
     type === 'food'
       ? {
           for: ['meat', 'fish', 'mushroom'],
           with: ['metal', 'stone', 'flint'],
-          perSwap: B.garbageConnoisseur.perSwap[tier],
+          quality: atLv(ctx, GARBAGE, B.garbage.quality),
         }
       : undefined,
-});
-
-// ── Furrager ───────────────────────────────────────────────────────────────
-
-function furrager(name: string, tier: 1 | 2): Hooks {
-  return {
-    modifyScavenge: () => ({
-      source: name,
-      label:
-        tier === 1
-          ? `${name}: Fur is much likelier`
-          : `${name}: Fur is much likelier, comes ×2 or ×3, and can turn up anywhere`,
+};
+const garbageFlips: Hooks = {
+  modifyCraft: (q, ctx): CraftModifier | undefined => {
+    if (q.type !== 'food') return undefined;
+    const n = atLv(ctx, GARBAGE_II, B.garbage.flips);
+    return {
+      source: 'Garbage Connoisseur II',
+      label: `Garbage Connoisseur II: +${n} flip${n === 1 ? '' : 's'}`,
       tone: 'bonus',
-      resourceWeight: { fur: B.furrager.furWeight },
-      ...(tier === 2
-        ? {
-            multiply: { resource: 'fur', x2: B.furrager.x2 },
-            resourceSwap: { resource: 'fur', chance: B.furrager.offNodeChance },
-          }
-        : {}),
-    }),
-  };
-}
+      cards: n,
+    };
+  },
+};
+const garbageTier: Hooks = {
+  craftTier: (type, ctx) => (type === 'food' ? atLv(ctx, GARBAGE_III, B.garbage.tier) : undefined),
+};
 
+const FURRAGER = 'ellie-scavenger-t1';
+const FUR_TRADE_ID = 'ellie-scavenger-t2';
+const FURRAGER_II = 'ellie-scavenger-t3';
+const furrager: Hooks = {
+  modifyScavenge: (_q, ctx) => {
+    const w = atLv(ctx, FURRAGER, B.furrager.weight);
+    return {
+      source: 'Furrager',
+      label: `Furrager: Fur ×${w} as likely`,
+      tone: 'bonus',
+      resourceWeight: { fur: w },
+    };
+  },
+};
+/** Furrager II: every Fur comes with 1 more, and now and then 1 more on top (a ×2 or ×3 card). */
+const furragerII: Hooks = {
+  modifyScavenge: (_q, ctx) => ({
+    source: 'Furrager II',
+    label: 'Furrager II: Fur comes with 1 more',
+    tone: 'bonus',
+    multiply: { resource: 'fur', x2: 1 - atLv(ctx, FURRAGER_II, B.furragerII.extra) },
+  }),
+};
+
+const furTradeFur = (ctx: QueryContext) => atLv(ctx, FUR_TRADE_ID, B.furTrade.fur);
 const FUR_TRADE: AbilityDef = {
   id: 'furTrade',
   label: 'Fur Trade',
@@ -192,47 +305,46 @@ const FUR_TRADE: AbilityDef = {
   usesAction: true,
   choices: RESOURCES.map((r) => ({ id: r.id, label: r.name })),
   validate: (ctx) =>
-    (ctx.self.inventory.resources.fur ?? 0) < B.furTrade.fur
-      ? `Needs ${B.furTrade.fur} Fur.`
+    (ctx.self.inventory.resources.fur ?? 0) < furTradeFur(ctx)
+      ? `Needs ${furTradeFur(ctx)} Fur.`
       : undefined,
   apply(ctx, choice) {
     if (!choice) return;
     ctx.spendResources(
       ctx.self,
-      Array.from({ length: B.furTrade.fur }, () => 'fur'),
+      Array.from({ length: furTradeFur(ctx) }, () => 'fur'),
       'Fur Trade',
     );
     ctx.gain(ctx.self, [choice], 'Fur Trade');
   },
 };
 
-// ── Singer ─────────────────────────────────────────────────────────────────
-
-const SINGER: AbilityDef = {
-  id: 'singer',
-  label: 'Singer',
-  limit: { per: 'day', uses: 1 },
-  validate: (ctx) =>
-    ctx.self.stats.energy < B.singer.energy ? `Needs ${B.singer.energy} Energy.` : undefined,
-  apply(ctx) {
-    ctx.changeStat(ctx.self, 'energy', -B.singer.energy, 'Singer');
-    for (const h of ctx.hikersOnTile(ctx.self.tileId)) {
-      ctx.changeStat(h, 'morale', B.singer.morale, 'Singer', 'a song');
-    }
-  },
-};
-
-const SINGER_II: AbilityDef = {
-  id: 'singer',
-  label: 'Singer II',
-  limit: { per: 'day', uses: 1 },
-  apply(ctx) {
-    const near = ctx.state.hikers.filter(
-      (h) => h.status === 'active' && ctx.distance(h.tileId, ctx.self.tileId) <= 1,
-    );
-    for (const h of near) ctx.changeStat(h, 'morale', B.singer.moraleII, 'Singer II', 'a song');
-  },
-};
+const SINGER_ID = 'ellie-entertainer-t1';
+const SINGER_II_ID = 'ellie-entertainer-t3';
+function singer(label: string, reach: 0 | 1): AbilityDef {
+  return {
+    id: 'singer',
+    label,
+    limit: { per: 'day', uses: 1 },
+    validate: (ctx) => {
+      const energy = atLv(ctx, SINGER_ID, B.singer.energy);
+      return ctx.self.stats.energy < energy ? `Needs ${energy} Energy.` : undefined;
+    },
+    apply(ctx) {
+      const energy = atLv(ctx, SINGER_ID, B.singer.energy);
+      if (energy) ctx.changeStat(ctx.self, 'energy', -energy, label);
+      const morale = atLv(ctx, SINGER_ID, B.singer.morale);
+      const luck = reach === 1 && stepLevelOf(ctx.self, SINGER_II_ID) >= 2;
+      const near = ctx.state.hikers.filter(
+        (h) => h.status === 'active' && ctx.distance(h.tileId, ctx.self.tileId) <= reach,
+      );
+      for (const h of near) {
+        ctx.changeStat(h, 'morale', morale, label, 'a song');
+        if (luck) ctx.addCondition(h, 'lucky', 1, 'phases', label);
+      }
+    },
+  };
+}
 
 // ── Mom ────────────────────────────────────────────────────────────────────
 
@@ -252,7 +364,6 @@ function agilityClass(label: string, energy: number): AbilityDef {
     id: 'agilityClass',
     label,
     limit: { per: 'day', uses: 1 },
-    // A Dog here who has already acted gets another action this phase.
     choicesFor: (ctx) =>
       others(ctx)
         .filter((h) => h.family === 'dog' && h.acted)
@@ -300,20 +411,102 @@ function traveler(name: string, tier: 1 | 2 | 3): Hooks {
   };
 }
 
-// ── Gdog ───────────────────────────────────────────────────────────────────
+// ── Gdog and Wink: Chef and Architect Paths ────────────────────────────────
 
-const HOMEMADE: Hooks = {
-  modifyCraft: () => ({
-    source: 'Homemade',
-    label: `Homemade: ${B.homemade.cards} more card and +${B.homemade.luck} Luck`,
-    tone: 'bonus',
-    cards: B.homemade.cards,
-    luck: B.homemade.luck,
-  }),
+/**
+ * A tier of a type with a Quality limit by the step's level (37-item-tiers.md,
+ * section 3). An upgrade keeps the steps below it: their tiers keep their limits.
+ */
+function craftPath(type: ItemType, ids: readonly string[]): Hooks[] {
+  return ids.map((id, i) => ({
+    craftTier: (t, ctx) => (t === type && stepLevelOf(ctx.self, id) > 0 ? i + 2 : undefined),
+    craftQualityLimit: (q, ctx) =>
+      q.type === type && q.tier === i + 2 ? atLv(ctx, id, B.qualityLimit) : undefined,
+  }));
+}
+const CHEF = ['gdog-chef-t1', 'gdog-chef-t2', 'gdog-chef-t3'];
+const ARCH = ['wink-architect-t1', 'wink-architect-t2', 'wink-architect-t3'];
+const chef = craftPath('food', CHEF);
+const arch = craftPath('shelter', ARCH);
+
+const EFFICIENT = 'gdog-crafter-t1';
+const EFFICIENT_II = 'gdog-crafter-t2';
+const EFFICIENT_III = 'gdog-crafter-t3';
+/** Efficient Crafter: a chance crafting costs no Energy (given back), never at its last level. */
+const efficient: Hooks = {
+  modifyCost: (q, ctx) =>
+    q.key === 'craft.energy' &&
+    q.subjectId === ctx.self.id &&
+    atLv(ctx, EFFICIENT, B.efficientCrafter.free) >= 1
+      ? { source: 'Efficient Crafter', percent: -100 }
+      : undefined,
+  onCraft: (_e, ctx) => {
+    const chance = atLv(ctx, EFFICIENT, B.efficientCrafter.free);
+    if (chance < 1 && ctx.roll(chance)) {
+      ctx.changeStat(
+        ctx.self,
+        'energy',
+        BALANCE.items.craft.energy,
+        'Efficient Crafter',
+        'crafted for free',
+      );
+    }
+  },
+};
+const efficientFlips: Hooks = {
+  modifyCraft: (_q, ctx) => {
+    const n = atLv(ctx, EFFICIENT_II, B.efficientCrafter.flips);
+    return {
+      source: 'Efficient Crafter II',
+      label: `Efficient Crafter II: +${n} flip${n === 1 ? '' : 's'}`,
+      tone: 'bonus',
+      cards: n,
+    };
+  },
+};
+const efficientQuality: Hooks = {
+  modifyCraft: (_q, ctx) => {
+    const n = atLv(ctx, EFFICIENT_III, B.efficientCrafter.quality);
+    return {
+      source: 'Efficient Crafter III',
+      label: `Efficient Crafter III: +${n} Quality`,
+      tone: 'bonus',
+      quality: n,
+    };
+  },
+};
+
+/** Short: the item slots by tier (−1, back to normal, +1). */
+const shortSlots = (tier: 1 | 2 | 3): Hooks => ({
+  modifyCapacity: (q) =>
+    q.key === 'bag.slots' && B.short.slots[tier]
+      ? { source: 'Short', flat: B.short.slots[tier] }
+      : undefined,
+});
+const shortBrought: Hooks = {
+  modifyCost: (q, ctx) =>
+    q.key === 'moveAll.perHiker' && q.subjectId === ctx.self.id
+      ? { source: 'Short II', flat: -B.short.discount }
+      : undefined,
+};
+const shortIII: Hooks = {
+  onMove: (e, ctx) => {
+    if (e.role !== 'brought') return;
+    const leader = leaderOf(ctx, e.leaderId);
+    if (leader) ctx.changeStat(leader, 'appetite', B.short.leaderAppetite, 'Short III');
+  },
 };
 
 // ── Wink ───────────────────────────────────────────────────────────────────
 
+const LEAD = 'wink-leader-t1';
+const leadTheWay: Hooks = {
+  modifyCost: (q, ctx) =>
+    q.key === 'moveAll.appetite' && q.actorId === ctx.self.id
+      ? { source: 'Lead the Way', flat: -atLv(ctx, LEAD, B.leadTheWay.discount) }
+      : undefined,
+};
+const JUST_AROUND_ID = 'wink-leader-t3';
 const JUST_AROUND: Hooks = {
   // Rolled once they've arrived, so each hiker's tile is where they moved to.
   waiveForGroup: (e, ctx) => {
@@ -321,34 +514,41 @@ const JUST_AROUND: Hooks = {
     const near =
       !!h &&
       ctx.distance(h.tileId, ctx.state.section.checkpointId) <= B.justAroundTheNextCorner.tiles;
-    return near && ctx.roll(B.justAroundTheNextCorner.chance);
+    const chance = atLv(ctx, JUST_AROUND_ID, B.justAroundTheNextCorner.chance);
+    return near && (chance >= 1 || ctx.roll(chance));
   },
 };
 
-/**
- * Packed Toolbox: learned on the trail, 2 random Tier 1 tools. Picked at the
- * start, the party gets 2 more item picks on the packing machine instead
- * (29-core-loop.md, section 7; Claude's idea), so the start stays all slots.
- */
-const PACKED_TOOLBOX: Hooks = {
-  packingPicks: () => B.packedToolbox.picks,
-  onLearn(ctx, { start }) {
-    if (start) return;
-    const pool = Object.values(ITEMS).filter(
-      (d) => d.type === 'tool' && d.tier === 1 && isOffered(d),
-    );
-    for (let i = 0; i < B.packedToolbox.tools && pool.length; i++) {
-      const def = ctx.pick(pool);
-      pool.splice(pool.indexOf(def), 1);
-      if (ctx.bagRoom(ctx.self) > 0) ctx.giveItem(ctx.self, def.id, 'Packed Toolbox');
-      else
-        ctx.note(
-          ctx.self,
-          'Packed Toolbox',
-          `${ctx.self.name}’s pack is full: no room for the ${def.name}.`,
-        );
-    }
+const PREPPER = 'wink-packer-t1';
+const PREPPER_II = 'wink-packer-t3';
+/** Prepper: at the start of each biome, random challenges (and at level 3 an opportunity) are revealed. */
+const prepper: Hooks = {
+  onBiomeStart: (ctx) => {
+    const hidden = (kind: string) =>
+      Object.values(ctx.state.section.tiles).filter(
+        (t) => !t.visited && t.revealedCard?.hidden && CARDS[t.revealedCard.cardId]?.kind === kind,
+      );
+    const show = (kind: string, n: number) => {
+      const pool = [...hidden(kind)];
+      for (let i = 0; i < n && pool.length; i++) {
+        const t = ctx.pick(pool);
+        pool.splice(pool.indexOf(t), 1);
+        ctx.showCard(t.id, 'Prepper');
+        // Prepper II: a chance it drops a tier.
+        const lower = stepLevelOf(ctx.self, PREPPER_II)
+          ? atLv(ctx, PREPPER_II, B.prepperII.lower)
+          : 0;
+        if (kind === 'challenge' && lower && (lower >= 1 || ctx.roll(lower)))
+          ctx.lowerChallenge(t.id, 'Prepper II');
+      }
+    };
+    show('challenge', atLv(ctx, PREPPER, B.prepper.challenges));
+    show('opportunity', atLv(ctx, PREPPER, B.prepper.opportunities));
   },
+};
+/** Tinkerer: 1 random Tier I tool blueprint Wink doesn't know, each time it's learned or pressed again. */
+const tinkerer: Hooks = {
+  onLearn: (ctx) => ctx.learnBlueprints(ctx.self, 'tool', 1, 1, 'Tinkerer'),
 };
 
 // ── Rule Changer ───────────────────────────────────────────────────────────
@@ -453,59 +653,357 @@ const gameSight: Hooks['onPhaseStart'] = (_e, ctx) => {
   }
 };
 
-const rainLover = (name: string, tier: 1 | 2 | 3): Hooks => ({
-  modifyScavenge: (_q, ctx) =>
-    weatherOut(ctx)
+const RAIN = 'wyatt-naturalist-t1';
+const RAIN_II = 'wyatt-naturalist-t2';
+const rainLover: Hooks = {
+  modifyScavenge: (_q, ctx) => {
+    if (!weatherOut(ctx)) return undefined;
+    const luck = atLv(ctx, RAIN, B.rainLover.luck);
+    const cards = atLv(ctx, RAIN, B.rainLover.cards);
+    return {
+      source: 'Rain Lover',
+      label: `Rain Lover: +${luck} Luck and ${cards} more card${cards === 1 ? '' : 's'} in this weather`,
+      tone: 'luck',
+      luck,
+      cards,
+    };
+  },
+};
+/** Rain Lover II: XP in weather; at level 3, the whole party's. */
+const rainLoverII: Hooks = {
+  modifyXp: (_q, ctx) =>
+    weatherOut(ctx) && stepLevelOf(ctx.self, RAIN_II) < 3
+      ? { source: 'Rain Lover II', percent: atLv(ctx, RAIN_II, B.rainLover.xpPercent) }
+      : undefined,
+  modifyPartyXp: (_q, _target, ctx) =>
+    weatherOut(ctx) && stepLevelOf(ctx.self, RAIN_II) >= 3
+      ? { source: 'Rain Lover II', percent: atLv(ctx, RAIN_II, B.rainLover.xpPercent) }
+      : undefined,
+};
+const rainLoverIII: Hooks = {
+  onLearn: (ctx) => ctx.learnBlueprint(ctx.self, 'weatherTotem', 'Rain Lover III'),
+};
+
+// ── Cody ───────────────────────────────────────────────────────────────────
+
+const ALPHA = 'cody-leader-t1';
+const ALPHA_II = 'cody-leader-t2';
+/** Alpha Dog: a Move All onto a challenge costs less, given back once the challenge opens. */
+const alphaDog: Hooks = {
+  onMove: (e, ctx) => {
+    if (e.via !== 'moveAll' || e.role !== 'actor') return;
+    const tile = ctx.state.section.tiles[e.to];
+    const card = tile?.revealedCard ? CARDS[tile.revealedCard.cardId] : undefined;
+    if (!tile || tile.quiet || card?.kind !== 'challenge') return;
+    ctx.changeStat(ctx.self, 'appetite', atLv(ctx, ALPHA, B.alphaDog.discount), 'Alpha Dog');
+  },
+};
+/** Alpha Dog II (level 4) and III: Cody takes the harm for the hikers on his tile. */
+const alphaHarm: Hooks = {
+  takesGroupHarm: (ctx) =>
+    stepLevelOf(ctx.self, ALPHA_II) >= 4 || stepLevelOf(ctx.self, 'cody-leader-t3') > 0,
+};
+
+const FIEND = 'cody-hardy-t1';
+const foodFiend = (two: boolean): Hooks => ({
+  eatsBites: () => (two ? 2 : 1),
+  eatBonus: (ctx) => atLv(ctx, FIEND, B.foodFiend.bonus),
+  lastBiteBonus: (ctx) => (stepLevelOf(ctx.self, FIEND) >= 3 ? B.foodFiend.lastBite : 0),
+});
+const BELLY = 'cody-hardy-t2';
+const biggerBelly: Hooks = {
+  modifyStatMax: (stat, ctx) =>
+    stat === 'appetite' ? { delta: atLv(ctx, BELLY, B.biggerBelly.max) } : undefined,
+};
+
+const WATER = 'cody-naturalist-t1';
+const waterDog: Hooks = {
+  modifyScavenge: (q, ctx) => {
+    if (!riverHere(ctx, q.tileId)) return undefined;
+    const cards = stepLevelOf(ctx.self, WATER) >= 2 ? B.waterDog.cards : 0;
+    return {
+      source: 'Water Dog',
+      label: `Water Dog: +${B.waterDog.luck} Luck${cards ? ` and ${cards} more card` : ''} by the river`,
+      tone: 'luck',
+      luck: B.waterDog.luck,
+      ...(cards ? { cards } : {}),
+    };
+  },
+  // Level 3: his scavenges by the river don't lower Abundance.
+  modifyCost: (q, ctx) =>
+    q.key === 'scavenge.drain' &&
+    q.subjectId === ctx.self.id &&
+    stepLevelOf(ctx.self, WATER) >= 3 &&
+    riverHere(ctx, ctx.self.tileId)
+      ? { source: 'Water Dog', percent: -100 }
+      : undefined,
+};
+const waterDogII: Hooks = {
+  modifyCost: (q, ctx) =>
+    q.key === 'move.appetite' &&
+    q.subjectId === ctx.self.id &&
+    q.role === 'actor' &&
+    !!q.toTileId &&
+    riverHere(ctx, q.toTileId)
+      ? { source: 'Water Dog II', percent: -100 }
+      : undefined,
+};
+const waterDogIII: Hooks = {
+  modifyCost: (q, ctx) =>
+    q.key === 'scavenge.energy' && q.subjectId === ctx.self.id && riverHere(ctx, ctx.self.tileId)
+      ? { source: 'Water Dog III', percent: -100 }
+      : undefined,
+};
+
+// ── Grandpa Sherman ────────────────────────────────────────────────────────
+
+const TANK = 'sherman-leader-t1';
+const TANK_III = 'sherman-leader-t3';
+const tankButt: Hooks = {
+  bringsActed: () => true,
+  modifyCost: (q, ctx) => {
+    if (q.key !== 'moveAll.perHiker' || q.actorId !== ctx.self.id) return undefined;
+    const h = ctx.state.hikers.find((x) => x.id === q.subjectId);
+    if (!h?.acted) return undefined;
+    return atLv(ctx, TANK, B.tankButt.free) >= 1
+      ? { source: 'Tank Butt', percent: -100 }
+      : { source: 'Tank Butt', flat: B.tankButt.appetite };
+  },
+  broughtWaive: (e, ctx) => {
+    const h = ctx.state.hikers.find((x) => x.id === e.hikerId);
+    const free = atLv(ctx, TANK, B.tankButt.free);
+    return h?.acted && free > 0 && free < 1 && ctx.roll(free) ? { appetite: true } : undefined;
+  },
+};
+const tankButtII: Hooks = {
+  modifyCost: (q, ctx) => {
+    if (q.key !== 'moveAll.perHiker' || q.actorId !== ctx.self.id) return undefined;
+    const h = ctx.state.hikers.find((x) => x.id === q.subjectId);
+    return h && !h.acted ? { source: 'Tank Butt II', percent: -100 } : undefined;
+  },
+};
+const tankButtIII: Hooks = {
+  onMove: (e, ctx) => {
+    if (e.via !== 'moveAll' || e.role !== 'actor') return;
+    const chance = atLv(ctx, TANK_III, B.tankButtIII.action);
+    for (const id of e.group ?? []) {
+      const h = ctx.state.hikers.find((x) => x.id === id);
+      if (h && h.id !== ctx.self.id && h.acted && ctx.roll(chance))
+        ctx.refundAction(h, 'Tank Butt III');
+    }
+  },
+};
+
+const NAPPER = 'sherman-hardy-t1';
+const NAPPER_II = 'sherman-hardy-t2';
+const NAPPER_III = 'sherman-hardy-t3';
+const dayNapper = (afternoon: boolean): Hooks => ({
+  sleepsByDay: (ctx) =>
+    ctx.state.phase === 'morning' || (afternoon && ctx.state.phase === 'afternoon'),
+  dayNapEnergy: (ctx) =>
+    atLv(ctx, NAPPER, B.dayNapper.energy) +
+    (ctx.state.phase === 'afternoon' ? atLv(ctx, NAPPER_II, B.dayNapper.afternoonExtra) : 0),
+});
+const dayNapperIII: Hooks = {
+  onSleep: (ctx) => {
+    if (ctx.state.phase === 'night') return;
+    ctx.addCondition(
+      ctx.self,
+      'refreshed',
+      atLv(ctx, NAPPER_III, B.dayNapperIII.phases),
+      'phases',
+      'Day Napper III',
+    );
+  },
+};
+
+// ── Pearl ──────────────────────────────────────────────────────────────────
+
+const WANDERER = 'pearl-trekker-t1';
+const wanderer: Hooks = {
+  nightShield: (ctx) => (ctx.isAlone(ctx.self) ? atLv(ctx, WANDERER, B.wanderer.shield) : 0),
+};
+/** Leaving a shared tile for an empty one. */
+const toEmpty = (ctx: QueryContext, from: string | undefined, to: string | undefined) =>
+  !!from &&
+  !!to &&
+  ctx.hikersOnTile(from).some((h) => h.id !== ctx.self.id) &&
+  !ctx.hikersOnTile(to).some((h) => h.id !== ctx.self.id);
+const wandererII: Hooks = {
+  modifyCost: (q, ctx) =>
+    q.key === 'move.appetite' &&
+    q.via === 'move' &&
+    q.subjectId === ctx.self.id &&
+    toEmpty(ctx, q.fromTileId, q.toTileId)
+      ? { source: 'Wanderer II', flat: -B.wanderer.discount }
+      : undefined,
+};
+const wandererIII: Hooks = {
+  freeMove: (q, ctx) =>
+    toEmpty(ctx, q.fromTileId, q.toTileId) ? { key: 'wanderer', per: 'phase' } : undefined,
+};
+
+const PIRATE_III = 'pearl-scavenger-t3';
+const pirate = (anyNode: boolean): Hooks => ({
+  modifyScavenge: (q, ctx) =>
+    anyNode || riverHere(ctx, q.tileId)
       ? {
-          source: name,
-          label: `${name}: +${B.rainLover.luck[tier]} Luck and ${B.rainLover.cards} more card in this weather`,
-          tone: 'luck',
-          luck: B.rainLover.luck[tier],
-          cards: B.rainLover.cards,
+          source: 'Pirate',
+          label: `Pirate: Item finds +${atLv(ctx, 'pearl-scavenger-t1', B.pirate.points)} points`,
+          tone: 'bonus',
+          itemPoints: atLv(ctx, 'pearl-scavenger-t1', B.pirate.points),
         }
       : undefined,
+});
+const pirateIII: Hooks = {
+  modifyScavenge: (_q, ctx) => ({
+    source: 'Pirate III',
+    label: `Pirate III: items found are Quality ${atLv(ctx, PIRATE_III, B.pirateIII.quality)}`,
+    tone: 'bonus',
+    itemQuality: atLv(ctx, PIRATE_III, B.pirateIII.quality),
+  }),
+};
+
+const PHARAOH = 'pearl-entertainer-t1';
+const PHARAOH_III = 'pearl-entertainer-t3';
+const pharaohOn = (ctx: QueryContext) => others(ctx).length >= atLv(ctx, PHARAOH, B.pharaoh.others);
+const pharaoh = (tier: 1 | 2 | 3): Hooks => ({
+  modifyScavenge: (_q, ctx) => {
+    if (!pharaohOn(ctx)) return undefined;
+    const luck =
+      tier === 3 && stepLevelOf(ctx.self, PHARAOH_III) >= 2 ? B.pharaoh.luckII : B.pharaoh.luck;
+    const cards = tier >= 2 ? B.pharaoh.cards : 0;
+    return {
+      source: 'Pharaoh',
+      label: `Pharaoh: +${luck} Luck${cards ? ` and ${cards} more card` : ''}`,
+      tone: 'luck',
+      luck,
+      ...(cards ? { cards } : {}),
+    };
+  },
   ...(tier === 3
     ? {
-        modifyXp: (_q, ctx) =>
-          weatherOut(ctx) ? { source: name, percent: B.rainLover.xpPercent } : undefined,
+        modifyTileScavenge: (_q, target, ctx) =>
+          target.id !== ctx.self.id && pharaohOn(ctx)
+            ? {
+                source: 'Pharaoh III',
+                label: `Pharaoh III: +${B.pharaoh.luck} Luck`,
+                tone: 'luck',
+                luck: B.pharaoh.luck,
+              }
+            : undefined,
       }
     : {}),
+});
+
+// ── Scarlet ────────────────────────────────────────────────────────────────
+
+const FIERY = 'scarlet-entertainer-t1';
+const FIRESIDE = 'scarlet-entertainer-t2';
+const fiery: Hooks = {
+  onSitByFire: (ctx) => {
+    const chance = atLv(ctx, FIERY, B.fiery.chance);
+    if (!(chance >= 1 || ctx.roll(chance))) return;
+    const n = atLv(ctx, FIERY, B.fiery.morale);
+    for (const h of ctx.hikersOnTile(ctx.self.tileId)) {
+      if (h.byFire) ctx.changeStat(h, 'morale', n, 'Fiery');
+    }
+  },
+};
+const fireside: Hooks = {
+  fireReach: () => 1,
+  fireShare: (ctx) => stepLevelOf(ctx.self, FIRESIDE) >= 2,
+};
+const fireKeeper: Hooks = { sitsByFireFree: () => true };
+
+const BEGGAR = 'scarlet-hardy-t1';
+const beggar = (tier: 1 | 2 | 3): Hooks => ({
+  onTileEat: (e, ctx) => {
+    if (e.eaterId === ctx.self.id) return;
+    const chance = atLv(ctx, BEGGAR, B.beggar.chance);
+    if (!(chance >= 1 || ctx.roll(chance))) return;
+    const n = atLv(ctx, BEGGAR, B.beggar.gain);
+    // Beggar II: switched off, she gains Energy instead.
+    const stat =
+      tier >= 2 && !ctx.toggleOn(tier === 3 ? 'scarlet-hardy-t3' : 'scarlet-hardy-t2')
+        ? 'energy'
+        : 'appetite';
+    const who = [ctx.self];
+    if (tier === 3) {
+      for (const h of ctx.hikersOnTile(ctx.self.tileId)) {
+        if (h.characterId === 'cody' || h.characterId === 'duke') who.push(h);
+      }
+    }
+    for (const h of who) ctx.changeStat(h, stat, n, 'Beggar', 'begging');
+  },
+});
+
+const RED = 'scarlet-follower-t1';
+const RED_II = 'scarlet-follower-t2';
+const redMover = (ctx: QueryContext, leaderId: string | undefined, anyone: boolean) => {
+  const leader = leaderOf(ctx, leaderId);
+  return leader && (anyone || leader.characterId === 'cody' || leader.characterId === 'duke')
+    ? leader
+    : undefined;
+};
+const redPack = (tier: 1 | 2 | 3): Hooks => ({
+  modifyCost: (q, ctx) =>
+    q.key === 'moveAll.perHiker' &&
+    q.subjectId === ctx.self.id &&
+    !!redMover(ctx, q.actorId, tier === 3)
+      ? { source: 'Red Pack', flat: -B.redPack.discount }
+      : undefined,
+  ...(tier >= 2
+    ? {
+        keepsActionWhenBrought: (ctx: QueryContext) =>
+          !!redMover(
+            ctx,
+            ctx.state.hikers.find((h) => h.id !== ctx.self.id && h.tileId === ctx.self.tileId)?.id,
+            tier === 3,
+          ),
+      }
+    : {}),
+  onMove: (e, ctx) => {
+    if (e.role !== 'brought') return;
+    const mover = redMover(ctx, e.leaderId, tier === 3);
+    if (!mover) return;
+    const lvl = stepLevelOf(ctx.self, RED);
+    if (lvl >= 2) ctx.changeStat(mover, 'morale', 1, 'Red Pack');
+    if (lvl >= 3) ctx.addCondition(mover, 'sated', 1, 'phases', 'Red Pack');
+    if (tier < 2) return;
+    const lv2 = stepLevelOf(ctx.self, RED_II);
+    if (lv2 === 2) ctx.addCondition(ctx.self, 'energized', 1, 'phases', 'Red Pack II');
+    if (lv2 >= 3) ctx.addCondition(ctx.self, 'refreshed', 1, 'phases', 'Red Pack II');
+    if (lv2 >= 4) ctx.addCondition(ctx.self, 'motivated', 1, 'days', 'Red Pack II');
+  },
 });
 
 // ── Every step ─────────────────────────────────────────────────────────────
 
 export const STEP_EFFECTS: Readonly<Record<string, StepEffect>> = {
   // Finn
-  'finn-leader-t1': { toggle: { on: leashOn, off: {} } },
-  'finn-leader-t2': { toggle: { on: leashOn, off: leashOff(2) } },
-  'finn-leader-t3': { toggle: { on: leashOn, off: leashOff(3) } },
-  'finn-follower-t1': { hooks: { modifyCost: broughtFree('Whatcha Up To?') } },
+  [LEASH]: { toggle: { on: leashOn, off: {} } },
+  [LEASH_II]: { toggle: { on: leashOn, off: leashOffII } },
+  [LEASH_III]: { toggle: { on: merge(leashOn, leashIII), off: merge(leashOffII, leashIII) } },
+  [WHATCHA]: { hooks: whatcha('Whatcha Up To?') },
   'finn-follower-t2': {
-    hooks: { modifyCost: broughtFree('Whatcha Up To? II'), keepsActionWhenBrought: () => true },
+    hooks: merge(whatcha('Whatcha Up To? II'), { keepsActionWhenBrought: () => true }),
   },
-  'finn-follower-t3': {
-    hooks: {
-      // Onto a tile with someone there: no action and no Appetite, every time.
-      freeMove: (q, ctx) =>
-        ctx.hikersOnTile(q.toTileId).some((h) => h.id !== ctx.self.id)
-          ? { key: 'neverAlone', per: 'phase', discount: 'all', unlimited: true }
-          : undefined,
-    },
-  },
+  [NEVER_ALONE]: { hooks: neverAlone },
   'finn-scavenger-t1': { hooks: copydog('Copydog', 1) },
   'finn-scavenger-t2': { hooks: copydog('Copydog II', 2) },
   'finn-scavenger-t3': { hooks: copydog('Copydog III', 3) },
 
   // Ellie
-  'ellie-chef-t1': { hooks: garbage(1) },
-  'ellie-chef-t2': { hooks: garbage(2) },
-  'ellie-chef-t3': { hooks: garbage(3) },
-  'ellie-scavenger-t1': { hooks: furrager('Furrager', 1) },
-  'ellie-scavenger-t2': { hooks: furrager('Furrager II', 2) },
-  'ellie-scavenger-t3': { ability: FUR_TRADE },
-  'ellie-entertainer-t1': { ability: SINGER },
+  [GARBAGE]: { hooks: garbage },
+  [GARBAGE_II]: { hooks: merge(garbage, garbageFlips) },
+  [GARBAGE_III]: { hooks: merge(garbage, garbageFlips, garbageTier) },
+  [FURRAGER]: { hooks: furrager },
+  [FUR_TRADE_ID]: { ability: FUR_TRADE },
+  [FURRAGER_II]: { hooks: merge(furrager, furragerII) },
+  [SINGER_ID]: { ability: singer('Singer', 0) },
   'ellie-entertainer-t2': { hooks: { watchReach: () => 1 } },
-  'ellie-entertainer-t3': { ability: SINGER_II },
+  [SINGER_II_ID]: { ability: singer('Singer II', 1) },
 
   // Mom
   'mom-support-t1': { hooks: dogMom },
@@ -514,60 +1012,51 @@ export const STEP_EFFECTS: Readonly<Record<string, StepEffect>> = {
   'mom-merchant-t1': { hooks: mba('MBA', 1) },
   'mom-merchant-t2': { hooks: mba('MBA II', 2) },
   'mom-merchant-t3': { hooks: mba('MBA III', 3) },
-  'mom-trekker-t1': { hooks: traveler('Experienced Traveler', 1) },
-  'mom-trekker-t2': { hooks: traveler('Experienced Traveler II', 2) },
-  'mom-trekker-t3': { hooks: traveler('Experienced Traveler III', 3) },
+  'mom-trekker-t1': { hooks: traveler('Wanderlust', 1) },
+  'mom-trekker-t2': { hooks: traveler('Wanderlust II', 2) },
+  'mom-trekker-t3': { hooks: traveler('Wanderlust III', 3) },
 
   // Gdog
-  'gdog-chef-t1': { hooks: learnsRecipes('Family Cookbook', 'food') },
-  'gdog-chef-t2': { hooks: craftsTier('Artisan Chef', 'food', 2) },
-  'gdog-chef-t3': { hooks: craftsTier('Master Chef', 'food', 3) },
-  'gdog-tailor-t1': { hooks: learnsRecipes('Clothing Catalogue', 'clothes') },
-  'gdog-tailor-t2': { hooks: craftsTier('Artisan Seamstress', 'clothes', 2) },
-  'gdog-tailor-t3': { hooks: craftsTier('Master Seamstress', 'clothes', 3) },
+  'gdog-chef-t1': { hooks: chef[0]! },
+  'gdog-chef-t2': { hooks: merge(chef[0]!, chef[1]!) },
+  'gdog-chef-t3': { hooks: merge(chef[0]!, chef[1]!, chef[2]!) },
+  [EFFICIENT]: { hooks: efficient },
+  [EFFICIENT_II]: { hooks: merge(efficient, efficientFlips) },
+  [EFFICIENT_III]: { hooks: merge(efficient, efficientFlips, efficientQuality) },
   'gdog-trekker-t1': {
-    hooks: {
-      modifyCost: aloneDiscount('Short', B.short.discount),
-      modifyCapacity: (q) =>
-        q.key === 'bag.slots' ? { source: 'Short', flat: B.short.slots } : undefined,
-    },
+    hooks: merge({ modifyCost: aloneDiscount('Short', B.short.discount) }, shortSlots(1)),
   },
   'gdog-trekker-t2': {
-    hooks: {
-      // Brought along: 1 less for her part, not when she leads.
-      modifyCost: (q, ctx) =>
-        aloneDiscount('Short II', B.short.discount)?.(q, ctx) ??
-        (q.key === 'moveAll.perHiker' && q.subjectId === ctx.self.id
-          ? { source: 'Short II', flat: -B.short.discount }
-          : undefined),
-    },
+    hooks: merge(
+      { modifyCost: aloneDiscount('Short II', B.short.discount) },
+      shortBrought,
+      shortSlots(2),
+    ),
   },
-  'gdog-trekker-t3': { hooks: HOMEMADE },
+  'gdog-trekker-t3': {
+    hooks: merge(
+      { modifyCost: aloneDiscount('Short III', B.short.discount) },
+      shortBrought,
+      shortSlots(3),
+      shortIII,
+    ),
+  },
 
   // Wink
-  'wink-leader-t1': { hooks: { broughtKeepAction: () => true } },
-  'wink-leader-t2': {
-    hooks: {
-      broughtKeepAction: () => true,
-      // 1 less for the whole Move All, not per hiker.
-      modifyCost: (q, ctx) =>
-        q.key === 'moveAll.appetite' && q.actorId === ctx.self.id
-          ? { source: 'Lead the Way II', flat: -B.leadTheWay.discount }
-          : undefined,
-    },
-  },
-  'wink-leader-t3': { hooks: JUST_AROUND },
-  'wink-architect-t1': { hooks: learnsRecipes('Floor Plans', 'shelter') },
-  'wink-architect-t2': { hooks: craftsTier('Artisan Architect', 'shelter', 2) },
-  'wink-architect-t3': { hooks: craftsTier('Master Architect', 'shelter', 3) },
-  'wink-packer-t1': { hooks: PACKED_TOOLBOX },
-  'wink-packer-t2': { hooks: { extraToolUse: () => true } },
-  'wink-packer-t3': { hooks: { skipsRevealed: () => true } },
+  [LEAD]: { hooks: leadTheWay },
+  'wink-leader-t2': { hooks: merge(leadTheWay, { broughtKeepAction: () => true }) },
+  [JUST_AROUND_ID]: { hooks: JUST_AROUND },
+  'wink-architect-t1': { hooks: arch[0]! },
+  'wink-architect-t2': { hooks: merge(arch[0]!, arch[1]!) },
+  'wink-architect-t3': { hooks: merge(arch[0]!, arch[1]!, arch[2]!) },
+  [PREPPER]: { hooks: prepper },
+  'wink-packer-t2': { hooks: tinkerer },
+  [PREPPER_II]: { hooks: prepper },
 
   // Wyatt
-  'wyatt-naturalist-t1': { hooks: rainLover('Rain Lover', 1) },
-  'wyatt-naturalist-t2': { hooks: rainLover('Rain Lover II', 2) },
-  'wyatt-naturalist-t3': { hooks: rainLover('Rain Lover III', 3) },
+  [RAIN]: { hooks: rainLover },
+  [RAIN_II]: { hooks: merge(rainLover, rainLoverII) },
+  'wyatt-naturalist-t3': { hooks: merge(rainLover, rainLoverII, rainLoverIII) },
   [RULE_CHANGER]: { ability: ruleChanger('Rule Changer') },
   [RULE_CHANGER_II]: {
     ability: ruleChanger('Rule Changer II'),
@@ -577,4 +1066,49 @@ export const STEP_EFFECTS: Readonly<Record<string, StepEffect>> = {
   [GAME_SIGHT]: { hooks: { onPhaseStart: gameSight } },
   [GAME_SIGHT_II]: { hooks: { onPhaseStart: gameSight } },
   [GAME_SIGHT_III]: { hooks: { onPhaseStart: gameSight } },
+
+  // Cody
+  [ALPHA]: { hooks: alphaDog },
+  [ALPHA_II]: { toggle: { on: merge(alphaDog, alphaHarm), off: alphaDog } },
+  'cody-leader-t3': { toggle: { on: merge(alphaDog, alphaHarm), off: alphaDog } },
+  [FIEND]: { hooks: foodFiend(true) },
+  [BELLY]: { hooks: biggerBelly },
+  'cody-hardy-t3': { hooks: foodFiend(false) },
+  [WATER]: { hooks: waterDog },
+  'cody-naturalist-t2': { hooks: merge(waterDog, waterDogII) },
+  'cody-naturalist-t3': { hooks: merge(waterDog, waterDogII, waterDogIII) },
+
+  // Grandpa Sherman
+  [TANK]: { hooks: tankButt },
+  'sherman-leader-t2': { hooks: merge(tankButt, tankButtII) },
+  [TANK_III]: { hooks: merge(tankButt, tankButtII, tankButtIII) },
+  // Crossing where there's no line needs the move rules to change: not in yet.
+  'sherman-trekker-t1': { hooks: {}, waitsOn: 'crossing without a line' },
+  'sherman-trekker-t2': { hooks: {}, waitsOn: 'crossing without a line' },
+  'sherman-trekker-t3': { hooks: {}, waitsOn: 'crossing without a line' },
+  [NAPPER]: { hooks: dayNapper(false) },
+  [NAPPER_II]: { hooks: dayNapper(true) },
+  [NAPPER_III]: { hooks: merge(dayNapper(true), dayNapperIII) },
+
+  // Pearl
+  [WANDERER]: { hooks: wanderer },
+  'pearl-trekker-t2': { hooks: merge(wanderer, wandererII) },
+  'pearl-trekker-t3': { hooks: merge(wanderer, wandererII, wandererIII) },
+  'pearl-scavenger-t1': { hooks: pirate(false) },
+  'pearl-scavenger-t2': { hooks: pirate(true) },
+  [PIRATE_III]: { hooks: merge(pirate(true), pirateIII) },
+  [PHARAOH]: { hooks: pharaoh(1) },
+  'pearl-entertainer-t2': { hooks: pharaoh(2) },
+  [PHARAOH_III]: { hooks: pharaoh(3) },
+
+  // Scarlet
+  [FIERY]: { hooks: fiery },
+  [FIRESIDE]: { hooks: fireside },
+  'scarlet-entertainer-t3': { hooks: fireKeeper },
+  [BEGGAR]: { hooks: beggar(1) },
+  'scarlet-hardy-t2': { toggle: { on: beggar(2), off: beggar(2) } },
+  'scarlet-hardy-t3': { toggle: { on: beggar(3), off: beggar(3) } },
+  [RED]: { hooks: redPack(1) },
+  [RED_II]: { hooks: redPack(2) },
+  'scarlet-follower-t3': { hooks: redPack(3) },
 };
