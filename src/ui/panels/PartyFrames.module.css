@@ -112,7 +112,7 @@
   position: relative;
   display: block;
   width: 100%;
-  min-height: 94px;
+  min-height: 104px;
   padding: 9px 12px 10px 94px;
   border: none;
   background: none;
@@ -595,4 +595,49 @@
   to {
     opacity: 0;
   }
+}
+
+/* ▾ under the portrait opens the tag; ▴ closes it (39-phase-12c.md, #5). */
+.opener,
+.closer {
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-family: var(--font-pixel);
+  line-height: 1;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.opener {
+  position: absolute;
+  left: 22px;
+  top: 84px;
+  width: 48px;
+  height: 18px;
+  border-radius: 0 0 6px 6px;
+  background: var(--c);
+  border: 2px solid var(--ink);
+  border-top: none;
+  font-size: 13px;
+}
+
+.opener:hover,
+.closer:hover {
+  filter: brightness(1.12);
+}
+
+.opener:focus-visible,
+.closer:focus-visible {
+  outline: 3px solid var(--c);
+  outline-offset: 1px;
+}
+
+.closer {
+  display: block;
+  width: 100%;
+  height: 22px;
+  border-top: 1px dashed rgba(43, 37, 32, 0.35);
+  background: transparent;
+  font-size: 14px;
 }
