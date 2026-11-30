@@ -1,216 +1,238 @@
 /*
- * The title screen (35-ui-overhaul.md, section 8; the prototype's `#title`).
- * Sizes are in stage pixels (1600×1000); the Stage scales them to the window.
+ * The pixel-art title (39-phase-12c.md, section 24; the prototype's
+ * index.html). One art pixel is 5 stage pixels: the scene's 320 × 200 fills
+ * the 1600 × 1000 stage, nearest-neighbour.
  */
+
 .scene {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: linear-gradient(180deg, #f3cf96 0%, #f2b47c 38%, #e88f6a 62%, #7b6f9a 100%);
+  background: #0b0920;
 }
 
-/* The slowly turning sunburst behind the sun. */
-.rays {
-  position: absolute;
-  left: 1244px;
-  top: 300px;
-  width: 2900px;
-  height: 2900px;
-  margin: -1450px;
-  background: repeating-conic-gradient(rgba(255, 245, 215, 0.18) 0 6deg, transparent 6deg 14deg);
-  animation: spin 90s linear infinite;
-  pointer-events: none;
-}
-
-@keyframes spin {
-  to {
-    rotate: 360deg;
-  }
-}
-
-.sun {
-  position: absolute;
-  left: 1110px;
-  top: 166px;
-  width: 268px;
-  height: 268px;
-  border-radius: 50%;
-  background: #fff2cf;
-  box-shadow: 0 0 130px 44px rgba(255, 236, 190, 0.55);
-  pointer-events: none;
-}
-
-/* A backdrop layer, wider than the stage so it can drift with the pointer. */
-.layer {
-  position: absolute;
-  left: -44px;
-  width: 1688px;
-  height: 1056px;
-  background-size: 100% 100%;
-  transition: transform 0.25s ease-out;
-  pointer-events: none;
-}
-
-/* Wyatt's pixel halftone, faint. */
-.texture {
+.canvas,
+.over {
   position: absolute;
   inset: 0;
-  background-repeat: repeat;
-  opacity: 0.08;
+  width: 1600px;
+  height: 1000px;
+  image-rendering: pixelated;
+}
+
+/* The logo's puff of leaf bits, above the logo. */
+.over {
+  z-index: 2;
   pointer-events: none;
 }
 
-.leaf {
-  position: absolute;
-  top: -30px;
-  z-index: 3;
-  width: 18px;
-  height: 11px;
-  border-radius: 0 80% 0 80%;
-  animation: fall linear infinite;
-  pointer-events: none;
-}
-
-@keyframes fall {
-  0% {
-    transform: translate(0, 0) rotate(0);
-  }
-  25% {
-    transform: translate(44px, 278px) rotate(140deg);
-  }
-  50% {
-    transform: translate(-22px, 556px) rotate(260deg);
-  }
-  75% {
-    transform: translate(56px, 834px) rotate(380deg);
-  }
-  100% {
-    transform: translate(0, 1110px) rotate(520deg);
-  }
-}
-
-/* Logo 4: Wyatt's mint lettering, grown over (2200 × 940). */
 .logoWrap {
-  position: absolute;
-  left: 189px;
-  top: 12px;
-  z-index: 4;
-  width: 1222px;
-  height: 522px;
   margin: 0;
 }
 
+/* The logo (230 × 74 art px) at left 45, top 6. */
 .logo {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  z-index: 1;
+  left: 225px;
+  top: 30px;
+  width: 1150px;
+  height: 370px;
+  image-rendering: pixelated;
   opacity: 0;
-  filter: drop-shadow(0 14px 18px rgba(40, 20, 10, 0.35));
-  user-select: none;
 }
 
 .logo[data-dropped] {
   opacity: 1;
-  animation: drop 1s cubic-bezier(0.3, 1.35, 0.5, 1) both;
+  animation: drop 0.75s cubic-bezier(0.3, 0, 0.4, 1) both;
+}
+
+.logo[data-reduced] {
+  animation: none;
 }
 
 @keyframes drop {
-  from {
-    transform: translateY(-620px) rotate(-3deg);
+  0% {
+    transform: translateY(-460px);
+  }
+  62% {
+    transform: translateY(0);
+  }
+  76% {
+    transform: translateY(-25px);
+  }
+  88% {
+    transform: translateY(0);
+  }
+  94% {
+    transform: translateY(-5px);
+  }
+  100% {
+    transform: translateY(0);
   }
 }
 
-/* The puff of leaves as it lands. */
-.puff {
+/* The menu: Silkscreen at 8 art px, a dark 1-pixel outline and a shadow. */
+.menu {
   position: absolute;
-  left: 50%;
-  top: 74%;
-  pointer-events: none;
-}
-
-.puff i {
-  position: absolute;
-  width: 14px;
-  height: 9px;
-  border-radius: 0 80% 0 80%;
-  opacity: 0;
-  animation: puff 1.2s cubic-bezier(0.15, 0.7, 0.4, 1) 0.35s;
-}
-
-@keyframes puff {
-  from {
-    opacity: 1;
-    transform: translate(0, 0);
-  }
-  to {
-    opacity: 0;
-    transform: translate(var(--dx), calc(var(--dy) + 90px)) rotate(var(--spin));
-  }
-}
-
-.buttons {
-  position: absolute;
-  left: 50%;
-  top: 600px;
-  z-index: 5;
-  width: 378px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  transform: translateX(-50%);
-  animation: fadeIn 0.6s 0.8s both;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-}
-
-.button {
-  height: 70px;
-  border: 3px solid var(--ink);
-  border-radius: 9px;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-pixel);
-  font-size: 22px;
-  box-shadow: 4px 4px 0 var(--ink);
+  z-index: 3;
+  left: 0;
+  right: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
-  transition: transform 0.1s;
 }
 
-.button small {
-  font-family: var(--font-body);
-  font-size: 14px;
-  color: var(--ink-2);
+.itemRow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
-.go {
-  height: 82px;
-  background: var(--gold);
-  font-size: 27px;
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--step, 60px);
+  margin: 0;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  outline: none;
+  font: 40px/40px var(--font-silk);
+  letter-spacing: 0;
+  color: #f0c48a;
+  text-shadow:
+    5px 0 #231a24,
+    -5px 0 #231a24,
+    0 5px #231a24,
+    0 -5px #231a24,
+    5px 5px #231a24,
+    -5px 5px #231a24,
+    5px -5px #231a24,
+    -5px -5px #231a24,
+    0 10px #231a24;
 }
 
-.button:hover {
-  transform: translateY(-2px);
+/* Picked (hover, focus or the arrow keys): cream, lifted 1 pixel, with the acorn. */
+.item[data-on] {
+  color: #fff1c4;
 }
 
-.button:active {
-  transform: translate(4px, 4px);
-  box-shadow: none;
+.label {
+  display: inline-block;
+  transition: transform 0.08s steps(1);
 }
 
-.button:focus-visible {
-  outline: 4px solid #fff3df;
-  outline-offset: 4px;
+.item[data-on] .label {
+  transform: translateY(-5px);
+}
+
+.item[data-soon] {
+  color: #b89a86;
+}
+
+.item[data-soon][data-on] {
+  color: #e0c8b4;
+}
+
+.acorn {
+  position: absolute;
+  left: -32px;
+  top: 6px;
+  width: 35px;
+  height: 45px;
+  image-rendering: pixelated;
+  visibility: hidden;
+  animation: bob 0.6s steps(2) infinite;
+}
+
+.item[data-on] .acorn {
+  visibility: visible;
+}
+
+.soon {
+  position: relative;
+  top: -5px;
+  width: 100px;
+  height: 45px;
+  margin-left: 15px;
+  image-rendering: pixelated;
+}
+
+.item[data-shake='0'] {
+  animation: shakeA 0.3s steps(6);
+}
+
+.item[data-shake='1'] {
+  animation: shakeB 0.3s steps(6);
+}
+
+@keyframes shakeA {
+  20%,
+  60% {
+    transform: translateX(-10px);
+  }
+  40%,
+  80% {
+    transform: translateX(10px);
+  }
+}
+
+@keyframes shakeB {
+  20%,
+  60% {
+    transform: translateX(-10px);
+  }
+  40%,
+  80% {
+    transform: translateX(10px);
+  }
+}
+
+@keyframes bob {
+  50% {
+    transform: translateX(5px);
+  }
+}
+
+/* The short save line under CONTINUE, in the tiny pixel font. */
+.save {
+  margin: -5px 0 10px;
+}
+
+/* "MULTIPLAYER: COMING SOON!" for a moment under the menu. */
+.note {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  top: 770px;
+  margin: 0;
+  text-align: center;
+  font: 40px var(--font-silk);
+  color: #fff1c4;
+  text-shadow:
+    5px 0 #231a24,
+    -5px 0 #231a24,
+    0 5px #231a24,
+    0 -5px #231a24,
+    5px 5px #231a24,
+    -5px 5px #231a24,
+    5px -5px #231a24,
+    -5px -5px #231a24;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+
+.note[data-show] {
+  opacity: 1;
 }
 
 .notice {
-  margin: 0;
+  margin: 20px 0 0;
   padding: 10px 14px;
   border-radius: 9px;
   background: rgba(29, 34, 32, 0.85);
@@ -277,16 +299,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rays,
-  .buttons {
+  .logo[data-dropped],
+  .acorn,
+  .item[data-shake='0'],
+  .item[data-shake='1'] {
     animation: none;
-  }
-
-  .logo[data-dropped] {
-    animation: none;
-  }
-
-  .layer {
-    transition: none;
   }
 }

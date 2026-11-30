@@ -5451,6 +5451,32 @@ export const BALANCE = {
        */
       title: { drift: [6, 12, 20, 30], leaves: 16, logoMs: 500 },
       /**
+       * The pixel-art title (39-phase-12c.md, section 24; the prototype's
+       * scene.js): one loop of the day, where it opens, how fast the view
+       * pans and the hikers walk (art px/s), the pause before they walk
+       * back, the weather's timing (clear between spells, a spell's length,
+       * its fade, the first spell), the trail's row, and how often the
+       * layers are recoloured. TODO(wyatt): [2 minutes], [16], [5],
+       * [3–6 s], [40–75 s], [14–22 s], [3 s], [25–40 s], [174], [120 ms].
+       */
+      pixelTitle: {
+        daySeconds: 120,
+        startAt: 0.08,
+        camSpeed: 5,
+        walkSpeed: 16,
+        pauseSeconds: [3, 6] as const,
+        weatherEvery: [40, 75] as const,
+        weatherFor: [14, 22] as const,
+        weatherFade: 3,
+        firstWeather: [25, 40] as const,
+        trailY: 174,
+        feetY: 177,
+        recolorMs: 120,
+        /** The menu: its first row and the rows between items (art px). TODO(wyatt): [90], [12]. */
+        menuTop: 90,
+        menuStep: 12,
+      },
+      /**
        * Loading screens (section 9): shown at least `minMs`; a tip every
        * `tipMs`; a bar of `segments`; the Node wheel's photos `photoMs` each;
        * the Runner's sprites at `pixel`× and its speed in stage px a second.

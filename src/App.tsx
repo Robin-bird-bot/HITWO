@@ -35,7 +35,7 @@ import { debugEnabled } from './ui/debug/debugEnabled';
 import { ConfirmDialog } from './ui/game/ConfirmDialog';
 import { GameScreen } from './ui/game/GameScreen';
 import { Stage } from './ui/stage/Stage';
-import { describeSave } from './ui/title/describeSave';
+import { describeSave, shortSave } from './ui/title/describeSave';
 import { TitleScreen } from './ui/title/TitleScreen';
 import { MinigameTesting } from './ui/minigames/MinigameTesting';
 import { Spotlight } from './ui/transition/Spotlight';
@@ -250,6 +250,7 @@ function Screens() {
     <Stage>
       <TitleScreen
         saved={game ? `${describeSave(game)} · ${partyWords(game)}` : null}
+        savedShort={game ? shortSave(game) : null}
         notice={!game && problem ? NOTICES[problem] : null}
         onContinue={() => {
           // The hike opens on its loading screen (a finished one, straight onto its end).
