@@ -4,7 +4,8 @@
  * and the same Equipped, Bag and Resources slot grids as Informative mode,
  * with short labels and counts. Fewer words, not fewer visuals.
  */
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import { BALANCE } from '../../config/balance';
 import { abilitiesFor, type Action, type GameState, type Hiker, type HikerId } from '../../engine';
 import { Icon } from '../icons/Icon';
 import { TraitButtons } from '../traits/TraitButtons';
@@ -114,7 +115,10 @@ export function SimpleTurn({
           ) : wheel ? null : (
             (slot ??
             (actions.length ? (
-              <div className={styles.actions}>
+              <div
+                className={styles.actions}
+                style={{ '--grid-scale': BALANCE.ui.sideGridScale } as CSSProperties}
+              >
                 {actions.map((a) => {
                   const red = a.status === 'status';
                   return (
@@ -131,7 +135,7 @@ export function SimpleTurn({
                         red ? setWhy({ hikerId: hiker.id, action: a.id }) : onAction(a.id)
                       }
                     >
-                      <Icon name={a.icon} size={22} />
+                      <Icon name={a.icon} size={Math.round(22 * BALANCE.ui.sideGridScale)} />
                       {a.label.toUpperCase()}
                     </button>
                   );

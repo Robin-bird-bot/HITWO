@@ -50,11 +50,12 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: calc(8px * var(--grid-scale, 1));
 }
 
+/* Sized by --grid-scale (39-phase-12c.md, #18), with a floor on the text. */
 .action {
-  height: 64px;
+  height: calc(64px * var(--grid-scale, 1));
   padding: 0;
   border-radius: 10px;
   border: 1px solid var(--line);

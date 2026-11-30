@@ -160,11 +160,12 @@
 .actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: calc(10px * var(--grid-scale, 1));
 }
 
+/* Sized by --grid-scale (39-phase-12c.md, #18), with a floor on the text. */
 .action {
-  min-height: 72px;
+  min-height: calc(72px * var(--grid-scale, 1));
   border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--fill);
@@ -173,7 +174,7 @@
   justify-content: center;
   gap: 10px;
   font-family: var(--font-pixel);
-  font-size: 15px;
+  font-size: max(13px, calc(15px * var(--grid-scale, 1)));
   letter-spacing: 0.04em;
 }
 

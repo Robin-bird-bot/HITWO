@@ -5285,6 +5285,12 @@ export const BALANCE = {
      */
     recipeCycleMs: 1500,
     /**
+     * The side grid's action buttons (Actions setting: Side grid) at this
+     * share of their old size (39-phase-12c.md, #18). Text keeps a readable
+     * floor. TODO(wyatt): [80%].
+     */
+    sideGridScale: 0.8,
+    /**
      * The UI overhaul (35-ui-overhaul.md). Sizes are stage pixels (the
      * prototype's 1440 × 900 numbers times 10/9).
      */

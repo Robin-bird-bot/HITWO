@@ -2,7 +2,7 @@
  * The right panel: the selected hiker's turn (docs/mockups/Main.dc.html).
  * Actions, abilities, the current tile, equipped items, bag and resources.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ITEMS } from '../../content';
 import { RESOURCES } from '../../content/resources';
 import { ASSETS } from '../../config/assets';
@@ -183,7 +183,11 @@ function ActionGrid({
 
   return (
     <div className={styles.block}>
-      <div className={styles.grid} onMouseLeave={() => setExplain(null)}>
+      <div
+        className={styles.grid}
+        style={{ '--grid-scale': BALANCE.ui.sideGridScale } as CSSProperties}
+        onMouseLeave={() => setExplain(null)}
+      >
         {actions.map((a) => (
           <button
             key={a.id}
@@ -199,7 +203,7 @@ function ActionGrid({
             onFocus={() => setExplain(a)}
             onClick={() => (a.status === 'ready' ? onAction(a.id) : setExplain(a))}
           >
-            <Icon name={a.icon} size={18} />
+            <Icon name={a.icon} size={Math.round(18 * BALANCE.ui.sideGridScale)} />
             <span className={styles.actionLabel}>{a.label.toUpperCase()}</span>
             <span className={styles.actionSub}>{a.sub}</span>
           </button>
