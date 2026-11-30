@@ -179,3 +179,54 @@
   translate: 0 2px;
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
 }
+
+/* A mix-up's chip opens before and after (39-phase-12c.md, #20). */
+.chipButton {
+  border: none;
+  cursor: pointer;
+}
+
+.chipButton:hover {
+  background: rgba(229, 98, 74, 0.32);
+}
+
+.swap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.swapSide {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.swapSide small {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #c9c2b2;
+}
+
+.swapIcons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.swapIcons img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+.swapArrow {
+  font-family: var(--font-pixel);
+  font-size: 18px;
+  color: #e9b44c;
+}
