@@ -61,8 +61,6 @@ interface TurnPanelProps {
   onFree?(action: Action): void;
   /** Asks to confirm abandoning the hike for this hiker. */
   onAbandon?(id: HikerId): void;
-  /** Opens the hiker's blueprints (the Craft window's Teach tab). */
-  onBlueprints?(): void;
   /** Opens the Merchant or Traveling Trader on the hiker's tile. */
   onFeature?(): void;
   /** Opens the Trail Infoboard (on the trailhead tile, when the biome has one). */
@@ -90,7 +88,6 @@ export function TurnPanel({
   onPick,
   onFree,
   onAbandon,
-  onBlueprints,
   onFeature,
   onInfoboard,
   group,
@@ -144,12 +141,7 @@ export function TurnPanel({
         <Bag state={state} hiker={hiker} onPick={onPick} />
         <Resources state={state} hiker={hiker} onPick={onPick} />
       </div>
-      <Footer
-        state={state}
-        hiker={hiker}
-        onEndPhase={onEndPhase}
-        {...(onBlueprints ? { onBlueprints } : {})}
-      />
+      <Footer state={state} onEndPhase={onEndPhase} />
     </Panel>
   );
 }
@@ -1111,30 +1103,14 @@ export function EndButton({ state, onEndPhase }: { state: GameState; onEndPhase(
   );
 }
 
-function Footer({
-  state,
-  hiker,
-  onEndPhase,
-  onBlueprints,
-}: {
-  state: GameState;
-  hiker: Hiker;
-  onEndPhase(): void;
-  onBlueprints?(): void;
-}) {
-  const n = hiker.blueprints?.length ?? 0;
+/**
+ * The panel's foot: End the phase. The Blueprints button went (39-phase-12c.md,
+ * #6): blueprints are in the Recipe Book, and teaching is the crafting
+ * window's Teach tab.
+ */
+function Footer({ state, onEndPhase }: { state: GameState; onEndPhase(): void }) {
   return (
     <div className={styles.footer}>
-      <button
-        type="button"
-        className={styles.blueprints}
-        data-ready={!!onBlueprints}
-        onClick={onBlueprints}
-        title={`${hiker.name}’s blueprints: teach one to a hiker on this tile`}
-      >
-        <Icon name="book" size={18} />
-        Blueprints{n ? ` · ${n}` : ''}
-      </button>
       <EndButton state={state} onEndPhase={onEndPhase} />
     </div>
   );

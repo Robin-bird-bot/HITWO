@@ -1150,7 +1150,6 @@ export function GameScreen({
     setNote(undefined);
     dispatch({ type: 'move', hikerId: h.id, toTileId: tileId });
   };
-  const openBlueprints = () => selected && setCraftOpen({ hikerId: selected.id, tab: 'teach' });
   // A basic craft waiting for its pick keeps the window open on its crafter.
   const crafter = state.crafting?.hikerId ?? craftOpen?.hikerId;
   const crafterHiker = crafter ? state.hikers.find((h) => h.id === crafter) : undefined;
@@ -1750,7 +1749,6 @@ export function GameScreen({
                         onPick={setStash}
                         onFree={dispatch}
                         onAbandon={setConfirmAbandon}
-                        onBlueprints={openBlueprints}
                         onFeature={() => setShopTile(selected.tileId)}
                         onInfoboard={openInfoboard}
                         group={group}
@@ -1801,7 +1799,6 @@ export function GameScreen({
                         onPick={setStash}
                         onFree={dispatch}
                         onAbandon={setConfirmAbandon}
-                        onBlueprints={openBlueprints}
                         onFeature={() => setShopTile(selected.tileId)}
                         onInfoboard={openInfoboard}
                         group={group}

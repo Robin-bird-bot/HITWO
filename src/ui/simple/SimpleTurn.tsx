@@ -41,8 +41,6 @@ interface SimpleTurnProps {
   activeAction?: ActionId | null;
   /** A resource or bag item was clicked: open its give / return menu. */
   onPick?(pick: StashPick): void;
-  /** Opens the hiker's blueprints (the Craft window's Teach tab). */
-  onBlueprints?(): void;
   /** Opens the Merchant or Traveling Trader on the hiker's tile. */
   onFeature?(): void;
   /** Opens the Trail Infoboard (on the trailhead tile, when the biome has one). */
@@ -67,7 +65,6 @@ export function SimpleTurn({
   onPick,
   onFree,
   onAbandon,
-  onBlueprints,
   onFeature,
   onInfoboard,
   group,
@@ -153,20 +150,6 @@ export function SimpleTurn({
         </div>
       </Panel>
       <div className={styles.end}>
-        {onBlueprints && (
-          <button
-            type="button"
-            className={styles.bookButton}
-            onClick={onBlueprints}
-            aria-label={`${hiker.name}’s blueprints`}
-            title={`${hiker.name}’s blueprints`}
-          >
-            <Icon name="book" size={20} />
-            {hiker.blueprints?.length ? (
-              <span className={styles.bookCount}>{hiker.blueprints.length}</span>
-            ) : null}
-          </button>
-        )}
         <EndButton state={state} onEndPhase={onEndPhase} />
       </div>
     </>
