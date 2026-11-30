@@ -65,8 +65,9 @@ const mix = (a: Rgb, b: Rgb, u: number): Rgb => [
   a[2] + (b[2] - a[2]) * u,
 ];
 const css = (c: Rgb, alpha = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${alpha})`;
-const u32 = (c: Rgb) =>
-  ((255 << 24) | ((c[2] & 255) << 16) | ((c[1] & 255) << 8) | (c[0] & 255)) >>> 0;
+/** A colour as one RGBA pixel. Clamped, so a brightened white (snow) can't wrap round to black. */
+const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+const u32 = (c: Rgb) => ((255 << 24) | (byte(c[2]) << 16) | (byte(c[1]) << 8) | byte(c[0])) >>> 0;
 const lum = (c: Rgb) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
@@ -817,7 +818,8 @@ export interface TitleScene {
   getTime(): number;
   /** 1 = normal, 10 = fast (testing). */
   setSpeed(k: number): void;
-  setWeather(kind: TitleWeather): void;
+  /** `now`: at full strength straight away (testing), instead of fading in. */
+  setWeather(kind: TitleWeather, now?: boolean): void;
   /** Testing: a group of walkers `u` (0–1) across the screen, walking `dir`. */
   placeHikers(u: number, dir?: 1 | -1): void;
   destroy(): void;
@@ -956,7 +958,7 @@ export function createTitleScene(
     SLOTS.forEach((n, i) => {
       if (!i) return;
       const c = n.startsWith('sky') ? p.sky[+n.slice(3)]! : p[n as ColorKey];
-      pal[i] = u32(weatherTint(c, wk, wa).map(Math.round) as Rgb);
+      pal[i] = u32(weatherTint(c, wk, wa));
     });
     return pal;
   };
@@ -1020,7 +1022,7 @@ export function createTitleScene(
     w.amt = w.target > w.amt ? Math.min(w.target, w.amt + rate) : Math.max(w.target, w.amt - rate);
     if (w.amt === 0 && w.target === 0 && !w.forced) w.kind = 'clear';
   };
-  const setWeather = (kind: TitleWeather) => {
+  const setWeather = (kind: TitleWeather, now = false) => {
     const w = st.weather;
     if (kind === 'clear') {
       w.target = 0;
@@ -1032,6 +1034,10 @@ export function createTitleScene(
     w.lastKind = kind;
     w.target = 1;
     w.forced = true;
+    if (now) {
+      w.amt = 1;
+      st.lastRecolor = -1e9;
+    }
   };
 
   // -- particles --

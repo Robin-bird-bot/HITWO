@@ -112,7 +112,7 @@ export function TitleScreen({
     const s = createTitleScene(canvas, { reducedMotion: reduced, overCanvas: overRef.current });
     scene.current = s;
     if (hooks.t !== undefined) s.setTime(hooks.t);
-    if (hooks.weather) s.setWeather(hooks.weather);
+    if (hooks.weather) s.setWeather(hooks.weather, true);
     if (hooks.hx !== undefined && !reduced) s.placeHikers(hooks.hx, hooks.dir);
     return () => {
       s.destroy();

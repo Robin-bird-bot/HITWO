@@ -130,14 +130,24 @@ export function trailMap(width: number, height: number): TrailMapShape {
     ];
     const side = c === 0 ? -1 : 1;
     const first = branch(trailhead, nodes[0]);
-    // The S between two steps straight above each other passes their midpoint.
-    const half = (a: Pt, b: Pt) => ({ x: a.x, y: (a.y + b.y) / 2 });
+    // A gate stands a little below halfway up the S (from the lower step), clear of the
+    // upper step's name and cost.
+    const half = (a: Pt, b: Pt, bend: number) => {
+      const dy = a.y - b.y;
+      return bezier(
+        a,
+        { x: a.x + 30 * bend, y: a.y - dy * 0.35 },
+        { x: b.x - 30 * bend, y: b.y + dy * 0.35 },
+        b,
+        0.36,
+      );
+    };
     return {
       x,
       nameY: 62,
       nodes,
       paths: [first.d, wind(nodes[0], nodes[1], side), wind(nodes[1], nodes[2], -side)],
-      gates: [first.mid, half(nodes[0], nodes[1]), half(nodes[1], nodes[2])],
+      gates: [first.mid, half(nodes[0], nodes[1], side), half(nodes[1], nodes[2], -side)],
     };
   }) as [TrailColumn, TrailColumn, TrailColumn];
   return {
