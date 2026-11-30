@@ -1,8 +1,11 @@
 /**
  * The Skill Trails map's shape (skill-trails-window.jpg, look A): one
- * trailhead at the bottom, a short trunk to a fork, and three trails winding
- * gently up to three columns of steps, plus the topographic lines behind.
- * Worked out from the map's size, in its own pixels. Pure.
+ * trailhead at the bottom and three trails winding gently up from it to
+ * three columns of steps, plus the topographic lines behind. Since Phase 12c
+ * (39-phase-12c.md, #19) each trail starts at the trailhead itself (no trunk
+ * and fork), so the split sits low, clear of the steps' costs. A gate sits
+ * halfway along the trail into a step that waits on party level. Worked out
+ * from the map's size, in its own pixels. Pure.
  */
 
 export interface Pt {
@@ -16,16 +19,16 @@ export interface TrailColumn {
   nameY: number;
   /** The steps, Tier 1 first. */
   nodes: [Pt, Pt, Pt];
-  /** The path up to each step: from the fork to Tier 1, then step to step. */
+  /** The path up to each step: from the trailhead to Tier 1, then step to step. */
   paths: [string, string, string];
+  /** Halfway along each of those paths: where a party-level gate stands. */
+  gates: [Pt, Pt, Pt];
 }
 
 export interface TrailMapShape {
   width: number;
   height: number;
   trailhead: Pt;
-  fork: Pt;
-  trunk: string;
   columns: [TrailColumn, TrailColumn, TrailColumn];
   /** Contour lines for the dark topographic background. */
   contours: string[];
@@ -41,17 +44,34 @@ function wind(a: Pt, b: Pt, side: number): string {
   )} ${f(b.x)} ${f(b.y)}`;
 }
 
-/** From the fork out to a column's first step: across, then up. */
-function branch(fork: Pt, to: Pt): string {
-  const dx = to.x - fork.x;
-  if (Math.abs(dx) < 1) {
-    return `M${f(fork.x)} ${f(fork.y)} C${f(fork.x - 24)} ${f(fork.y - 30)} ${f(to.x + 24)} ${f(
-      to.y + 50,
-    )} ${f(to.x)} ${f(to.y)}`;
-  }
-  return `M${f(fork.x)} ${f(fork.y)} C${f(fork.x + dx * 0.45)} ${f(fork.y + 6)} ${f(to.x - dx * 0.1)} ${f(
-    to.y + (fork.y - to.y) * 0.75,
-  )} ${f(to.x)} ${f(to.y)}`;
+/** A cubic Bézier's point at t. */
+function bezier(p0: Pt, p1: Pt, p2: Pt, p3: Pt, t: number): Pt {
+  const u = 1 - t;
+  const a = u * u * u;
+  const b = 3 * u * u * t;
+  const c = 3 * u * t * t;
+  const d = t * t * t;
+  return {
+    x: a * p0.x + b * p1.x + c * p2.x + d * p3.x,
+    y: a * p0.y + b * p1.y + c * p2.y + d * p3.y,
+  };
+}
+
+/** From the trailhead out to a column's first step: out to its side low down, then up. */
+function branch(from: Pt, to: Pt): { d: string; mid: Pt } {
+  const dx = to.x - from.x;
+  const c1 =
+    Math.abs(dx) < 1
+      ? { x: from.x - 24, y: from.y - 40 }
+      : { x: from.x + dx * 0.55, y: from.y - 8 };
+  const c2 =
+    Math.abs(dx) < 1
+      ? { x: to.x + 24, y: to.y + 50 }
+      : { x: to.x - dx * 0.05, y: to.y + (from.y - to.y) * 0.7 };
+  return {
+    d: `M${f(from.x)} ${f(from.y)} C${f(c1.x)} ${f(c1.y)} ${f(c2.x)} ${f(c2.y)} ${f(to.x)} ${f(to.y)}`,
+    mid: bezier(from, c1, c2, to, 0.5),
+  };
 }
 
 /** A small, stable hash in 0–1 (no randomness: the same map every time). */
@@ -100,7 +120,6 @@ function contourLines(w: number, h: number): string[] {
 
 export function trailMap(width: number, height: number): TrailMapShape {
   const trailhead = { x: width / 2, y: height - 52 };
-  const fork = { x: width / 2, y: height * 0.84 };
   const tierY = [height * 0.71, height * 0.45, height * 0.2] as const;
   const xs = [width * 0.19, width * 0.5, width * 0.81] as const;
   const columns = xs.map((x, c): TrailColumn => {
@@ -110,25 +129,21 @@ export function trailMap(width: number, height: number): TrailMapShape {
       { x, y: tierY[2] },
     ];
     const side = c === 0 ? -1 : 1;
+    const first = branch(trailhead, nodes[0]);
+    // The S between two steps straight above each other passes their midpoint.
+    const half = (a: Pt, b: Pt) => ({ x: a.x, y: (a.y + b.y) / 2 });
     return {
       x,
       nameY: 62,
       nodes,
-      paths: [
-        branch(fork, nodes[0]),
-        wind(nodes[0], nodes[1], side),
-        wind(nodes[1], nodes[2], -side),
-      ],
+      paths: [first.d, wind(nodes[0], nodes[1], side), wind(nodes[1], nodes[2], -side)],
+      gates: [first.mid, half(nodes[0], nodes[1]), half(nodes[1], nodes[2])],
     };
   }) as [TrailColumn, TrailColumn, TrailColumn];
   return {
     width,
     height,
     trailhead,
-    fork,
-    trunk: `M${f(trailhead.x)} ${f(trailhead.y)} C${f(trailhead.x - 6)} ${f(trailhead.y - 30)} ${f(
-      fork.x + 6,
-    )} ${f(fork.y + 30)} ${f(fork.x)} ${f(fork.y)}`,
     columns,
     contours: contourLines(width, height),
   };
