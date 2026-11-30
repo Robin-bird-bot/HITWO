@@ -13,7 +13,15 @@ import { boardOf } from '../../engine/challenges/infoboard';
 import { fixtureHiker, run } from '../../engine/test/fixtures';
 import type { GameState } from '../../engine';
 import { InfoboardWindow } from './InfoboardWindow';
-import { posterOf, prepareWords, spotsFor } from './posters';
+import {
+  BOXES_ON_CORK,
+  CORK_SIZE,
+  MAP_BOX,
+  POSTER,
+  posterOf,
+  prepareWords,
+  spotsFor,
+} from './posters';
 
 const IB = BALANCE.challenges.infoboard;
 const game = (seed = 6): GameState => {
@@ -83,18 +91,19 @@ describe('the Trail Infoboard window', () => {
     expect(new Set(words).size).toBe(words.length);
   });
 
-  it('posters hang on the cork, clear of the printed map', () => {
+  it('posters hang on the cork, clear of the printed map and the fee boxes', () => {
     for (let n = 1; n <= 12; n++) {
       const spots = spotsFor(n);
       expect(spots).toHaveLength(n);
       for (const s of spots) {
-        const w = 156 * s.scale;
-        const h = 214 * s.scale;
+        const w = POSTER.w * s.scale;
+        const h = POSTER.h * s.scale;
         expect(s.x).toBeGreaterThanOrEqual(0);
-        expect(s.x + w).toBeLessThanOrEqual(1084);
-        expect(s.y + h).toBeLessThanOrEqual(556);
-        // The map is at x 372–752, y 24–424.
-        expect(s.x + w <= 372 || s.x >= 752).toBe(true);
+        expect(s.x + w).toBeLessThanOrEqual(CORK_SIZE.w);
+        expect(s.y + h).toBeLessThanOrEqual(CORK_SIZE.h);
+        expect(s.x + w <= MAP_BOX.x || s.x >= MAP_BOX.x + MAP_BOX.w).toBe(true);
+        const overBoxes = s.x + w > BOXES_ON_CORK.x0 && s.x < BOXES_ON_CORK.x1;
+        expect(overBoxes && s.y + h > BOXES_ON_CORK.y).toBe(false);
       }
     }
   });

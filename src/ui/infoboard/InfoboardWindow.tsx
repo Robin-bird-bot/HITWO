@@ -1,10 +1,11 @@
 /**
  * The Trail Infoboard (docs/design/25-challenges-on-the-map.md, section 2),
- * matching docs/mockups/infoboard/prototype.html: a trailhead kiosk with the
- * biome's challenge pool as posters around a printed map, and two tip boxes.
+ * with its Phase 12c look (39-phase-12c.md, #2; mockups/phase-12c/infoboard):
+ * a trailhead kiosk over the blurred trail map, with the biome's challenge
+ * pool as posters around a laminated map, and two park fee boxes.
  *
  * - **PIN ONE MORE** ([1] cap): an acorn cap arcs from the purse into the
- *   box, the box jiggles, and a face-down poster flips up with its pin popping in.
+ *   box's slot, the box jiggles, and a face-down poster flips up with its pin popping in.
  * - **WHERE IS IT?** ([3] caps): the acorn flies, the face-up posters glow,
  *   and picking one finds its nearest tile. The "found" card shows where;
  *   then the board closes, the map pans there and a pin drops. Caps leave
@@ -12,16 +13,34 @@
  * - **Not enough caps:** the box shakes and its price turns red.
  *
  * The clink plays as the acorn lands (`infoboard.clink`); the shake rattles.
+ * Every part is CSS or SVG over the 8 textures in `public/assets/infoboard/`.
  */
 import { useOpenSound } from '../../audio/uiSounds';
 import { sfx } from '../../audio/engine';
-import { useEffect, useRef, useState, type SetStateAction } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type SetStateAction,
+} from 'react';
+import { asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import type { Action, BiomeId, GameState, TileId } from '../../engine';
 import { boardOf, tilesLeft } from '../../engine/challenges/infoboard';
 import { useReducedMotion } from '../app/useReducedMotion';
 import styles from './InfoboardWindow.module.css';
-import { CAP_ICON, hexPoints, miniMap, posterOf, spotsFor, stepsTo, type Poster } from './posters';
+import {
+  CAP_ICON,
+  POSTER,
+  hexPoints,
+  miniMap,
+  posterOf,
+  spotsFor,
+  stepsTo,
+  type Poster,
+} from './posters';
 
 const IB = BALANCE.challenges.infoboard;
 const BIOME_NAME: Record<BiomeId, string> = {
@@ -29,6 +48,7 @@ const BIOME_NAME: Record<BiomeId, string> = {
   temperateRainforest: 'RAINFOREST',
   alpine: 'ALPINE',
 };
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 /** The printed map's land colors, by biome. */
 const LAND: Record<BiomeId, [string, string, string]> = {
   meadow: ['#e8e0c4', '#cfd8a8', '#c4d09a'],
@@ -37,32 +57,43 @@ const LAND: Record<BiomeId, [string, string, string]> = {
 };
 /** The printed map's trees (the prototype's). */
 const TREES: readonly [number, number][] = [
-  [88, 95],
-  [40, 289],
-  [274, 260],
-  [101, 99],
-  [321, 298],
-  [39, 120],
-  [69, 248],
-  [12, 303],
-  [290, 277],
-  [152, 98],
-  [37, 330],
-  [241, 97],
-  [146, 297],
-  [71, 112],
-  [308, 95],
-  [128, 327],
-  [253, 242],
-  [116, 98],
-  [93, 120],
-  [130, 273],
-  [339, 119],
+  [40, 60],
+  [58, 52],
+  [76, 62],
+  [250, 48],
+  [268, 58],
+  [30, 240],
+  [48, 250],
+  [240, 238],
+  [258, 246],
+  [276, 236],
+  [36, 300],
+  [54, 310],
 ];
-/** The cork's corner on the stage (the frame's corner plus its padding). */
-const CORK = { x: 236 + 22, y: 232 + 22 };
-const BOXES = { pin: 612, find: 812 } as const;
+/** The 8 textures (512 px tiles that repeat). */
+const TEXTURES = [
+  'wood-plank',
+  'wood-sign',
+  'bark',
+  'cork',
+  'steel-green',
+  'paper',
+  'kraft',
+  'shingle',
+] as const;
+const TEX_VARS = Object.fromEntries(
+  TEXTURES.map((t) => [`--tex-${t}`, `url("${asset(`infoboard/${t}.webp`)}")`]),
+) as CSSProperties;
+/** Pushpin colors, in turn. */
+const PIN_COLORS = ['red', 'yellow', 'blue', 'green'] as const;
+/** The cork's corner on the stage (the frame's corner plus its 24 px border). */
+const CORK = { x: 236 + 24, y: 190 + 24 };
+const BOXES = { pin: 582, find: 812 } as const;
+const BOX_TOP = 688;
+const BOX_W = 206;
 type BoxId = keyof typeof BOXES;
+/** Where the acorn starts: the purse's acorn. */
+const PURSE_ACORN = [64, 892] as const;
 
 interface Props {
   state: GameState;
@@ -121,8 +152,9 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
       land();
       return;
     }
-    const [sx, sy] = [58, 910];
-    const [bx, by] = [BOXES[flight.box] + 88 - 22, 686 + 15 - 22];
+    const [sx, sy] = PURSE_ACORN;
+    // Into the lid's coin slot.
+    const [bx, by] = [BOXES[flight.box] + BOX_W / 2 - 22, BOX_TOP + 11 - 22];
     const mid = [(sx + bx) / 2, Math.min(sy, by) - 120] as const;
     const steps: Keyframe[] = [];
     for (let k = 0; k <= 20; k++) {
@@ -214,68 +246,42 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
   const foundTile = reveal ? board.found[reveal.at] : undefined;
   const biome = BIOME_NAME[state.section.biome];
 
+  const notes = posters.length <= 6;
   return (
     <div
       className={styles.root}
+      style={TEX_VARS}
       data-picking={picking || undefined}
       role="dialog"
       aria-label="Trail Infoboard"
       onClick={() => setTip(null)}
     >
-      <div className={`${styles.post} ${styles.wood}`} style={{ left: 300 }} />
-      <div className={`${styles.post} ${styles.wood}`} style={{ left: 1260 }} />
-      <div className={styles.roof} />
-      <div className={`${styles.header} ${styles.wood}`}>
-        <span>
-          {biome} TRAILHEAD <small>TRAIL INFORMATION</small>
-        </span>
-      </div>
-      <div className={`${styles.frame} ${styles.wood}`}>
+      <div className={styles.scrim} />
+      <div className={styles.post} style={{ left: 196 }} />
+      <div className={styles.post} style={{ left: 1348 }} />
+      <Roof />
+      <div className={styles.fascia} />
+      <div className={styles.frame}>
+        <Bolt style={{ left: 7, top: 7 }} />
+        <Bolt style={{ right: 7, top: 7 }} />
+        <Bolt style={{ left: 7, bottom: 7 }} />
+        <Bolt style={{ right: 7, bottom: 7 }} />
         <div className={styles.cork}>
           <PrintedMap state={state} biome={biome} />
-          {posters.length <= 6 ? (
+          {notes && (
             <>
-              <div
-                className={styles.note}
-                style={{ left: 8, top: 300, width: 96, rotate: '1.2deg' }}
-              >
+              <div className={styles.sticky} style={{ left: 252, top: 318, rotate: '-4deg' }}>
                 PACK IT IN
                 <br />
                 PACK IT OUT
               </div>
-              <div
-                className={styles.note}
-                style={{
-                  left: 1008,
-                  top: 300,
-                  width: 70,
-                  rotate: '-1.4deg',
-                  background: '#f6e6a6',
-                }}
-              >
+              <span className={styles.tape} style={{ left: 278, top: 308, rotate: '-8deg' }} />
+              <div className={styles.indexCard} style={{ left: 752, top: 372, rotate: '-5deg' }}>
                 STAY ON
                 <br />
-                THE
-                <br />
-                TRAIL
+                THE TRAIL
               </div>
-            </>
-          ) : (
-            <>
-              <div
-                className={styles.note}
-                style={{ left: 392, top: 446, width: 110, rotate: '1.2deg' }}
-              >
-                PACK IT IN
-                <br />
-                PACK IT OUT
-              </div>
-              <div
-                className={styles.note}
-                style={{ left: 640, top: 452, width: 90, rotate: '-1.4deg', background: '#f6e6a6' }}
-              >
-                STAY ON THE TRAIL
-              </div>
+              <Pin color="blue" style={{ left: 810, top: 366 }} />
             </>
           )}
           {posters.map((p, i) => {
@@ -289,6 +295,8 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
                 style={{
                   left: s.x,
                   top: s.y,
+                  width: POSTER.w,
+                  height: POSTER.h,
                   transform: `rotate(${s.r}deg)${s.scale !== 1 ? ` scale(${s.scale})` : ''}`,
                 }}
                 data-up={up || undefined}
@@ -308,14 +316,16 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
                   else if (up) setTip(p.id);
                 }}
               >
-                <span className={styles.pin} />
+                <span className={styles.pin} data-color={PIN_COLORS[i % PIN_COLORS.length]} />
                 <div className={styles.inner}>
                   <div className={styles.face}>
-                    {p.art ? (
-                      <img src={p.art} alt="" draggable={false} />
-                    ) : (
-                      <div className={styles.noArt} />
-                    )}
+                    <div className={styles.art}>
+                      {p.art ? (
+                        <img src={p.art} alt="" draggable={false} />
+                      ) : (
+                        <div className={styles.noArt} />
+                      )}
+                    </div>
                     <div className={styles.posterName}>{p.name.toUpperCase()}</div>
                     <div className={styles.posterKind}>
                       <span>{p.kind}</span>
@@ -332,7 +342,15 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
           })}
         </div>
       </div>
-      <div className={`${styles.shelf} ${styles.wood}`} />
+
+      <div className={styles.sign}>
+        <h1>{biome} TRAILHEAD</h1>
+        <p>TRAIL INFORMATION</p>
+        <Bolt style={{ left: 20, top: 41 }} />
+        <Bolt style={{ right: 20, top: 41 }} />
+      </div>
+
+      <div className={styles.ledge} />
 
       <TipBox
         id="pin"
@@ -341,6 +359,10 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
         closed={allPosted ? 'ALL POSTED' : undefined}
         jiggle={jiggle === 'pin'}
         no={no === 'pin'}
+        chips={[
+          { left: 30, bottom: 14, width: 14 },
+          { right: 44, top: 30, width: 9 },
+        ]}
         onClick={pin}
         onAnimationEnd={() => {
           setJiggle((j) => (j === 'pin' ? null : j));
@@ -354,6 +376,10 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
         closed={nothingLeft ? 'NOTHING LEFT' : undefined}
         jiggle={jiggle === 'find'}
         no={no === 'find'}
+        chips={[
+          { left: 120, bottom: 12, width: 12 },
+          { left: 36, top: 32, width: 8 },
+        ]}
         onClick={find}
         onAnimationEnd={() => {
           setJiggle((j) => (j === 'find' ? null : j));
@@ -361,7 +387,7 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
         }}
       />
 
-      <div className={`${styles.purse} ${styles.wood}`} data-bump={bump || undefined} key={bump}>
+      <div className={styles.purse} data-bump={bump || undefined} key={bump}>
         <img src={CAP_ICON} alt="" />
         <span className={styles.purseLabel}>
           PARTY
@@ -371,15 +397,18 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
         <span className={styles.purseCount}>{state.caps - owed}</span>
       </div>
       <div className={styles.help}>
-        Hover or tap a poster to read it. The tip boxes take caps from the party purse.
+        <b>HOVER A POSTER</b> to read it. Drop {IB.pinCaps} cap{IB.pinCaps === 1 ? '' : 's'} to pin
+        up another, or {IB.findCaps} to find one on the map.
       </div>
       <button
         type="button"
-        className={`${styles.close} ${styles.brass}`}
+        className={styles.close}
+        aria-label="Back to the trail"
+        title="Back to the trail"
         disabled={busy}
         onClick={onClose}
       >
-        BACK TO THE TRAIL
+        ✕
       </button>
 
       {picking && (
@@ -404,9 +433,9 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
           className={styles.tip}
           style={{
             left:
-              CORK.x + tipSpot.x + 156 * tipSpot.scale + 14 + 320 > 1590
+              CORK.x + tipSpot.x + POSTER.w * tipSpot.scale + 14 + 320 > 1590
                 ? CORK.x + tipSpot.x - 334
-                : CORK.x + tipSpot.x + 156 * tipSpot.scale + 14,
+                : CORK.x + tipSpot.x + POSTER.w * tipSpot.scale + 14,
             top: Math.min(CORK.y + tipSpot.y, 1000 - 220),
           }}
         >
@@ -448,6 +477,121 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
   );
 }
 
+const Bolt = ({ style }: { style: CSSProperties }) => (
+  <span className={styles.bolt} style={style} />
+);
+
+const Pin = ({ color, style }: { color: (typeof PIN_COLORS)[number]; style: CSSProperties }) => (
+  <span className={styles.loosePin} data-color={color} style={style} />
+);
+
+/** A fixed seed, so the roof's shingles never change between openings. */
+function shingleRows(): { y: number; row: [number, number, string, number][] }[] {
+  let seed = 7;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const tones = [
+    '#5b4532',
+    '#664d37',
+    '#6f553c',
+    '#5f4834',
+    '#76593f',
+    '#634b36',
+    '#6a5039',
+    '#544030',
+  ];
+  const rows: { y: number; row: [number, number, string, number][] }[] = [];
+  for (let r = 0; r < 7; r++) {
+    const y = r * 24 - 8;
+    let x = -20 - rnd() * 30;
+    const row: [number, number, string, number][] = [];
+    while (x < 1320) {
+      const w = 30 + rnd() * 30;
+      row.push([x, w, tones[Math.floor(rnd() * tones.length)]!, 0]);
+      x += w;
+    }
+    rows.push({ y, row });
+  }
+  // Each shingle's small tilt, drawn last to first like the prototype.
+  for (let r = rows.length - 1; r >= 0; r--) {
+    for (const sh of rows[r]!.row) sh[3] = (rnd() - 0.5) * 2;
+  }
+  return rows;
+}
+const SHINGLES = shingleRows();
+const ROW_H = 24;
+
+/** Cedar shingles on a gabled roof, with a ridge cap and dark barge boards. */
+function Roof() {
+  const bark = asset('infoboard/bark.webp');
+  const parts: ReactNode[] = [];
+  for (let r = SHINGLES.length - 1; r >= 0; r--) {
+    const { y, row } = SHINGLES[r]!;
+    parts.push(
+      <rect
+        key={`s${r}`}
+        x={-20}
+        y={y + ROW_H + 6}
+        width={1340}
+        height={7}
+        fill="rgba(0,0,0,.42)"
+      />,
+    );
+    row.forEach(([x, w, c, tilt], k) => {
+      parts.push(
+        <g key={`${r}-${k}`}>
+          <rect x={x + 1} y={y + tilt} width={w - 2.5} height={ROW_H + 6} rx={1.5} fill={c} />
+          <rect
+            x={x + 1}
+            y={y + tilt}
+            width={w - 2.5}
+            height={ROW_H + 6}
+            fill="url(#ib-grain)"
+            opacity={0.55}
+            style={{ mixBlendMode: 'overlay' }}
+          />
+          <rect
+            x={x + 1}
+            y={y + ROW_H + 3 + tilt}
+            width={w - 2.5}
+            height={2}
+            fill="rgba(255,225,180,.16)"
+          />
+        </g>,
+      );
+    });
+  }
+  return (
+    <div className={styles.roof}>
+      <svg width="1300" height="140" viewBox="0 0 1300 140" aria-hidden>
+        <defs>
+          <clipPath id="ib-roof">
+            <path d="M118 0 H1182 L1300 128 H0 Z" />
+          </clipPath>
+          <pattern id="ib-grain" width="256" height="256" patternUnits="userSpaceOnUse">
+            <image href={bark} width="256" height="256" />
+          </pattern>
+          <linearGradient id="ib-light" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#fff" stopOpacity=".10" />
+            <stop offset="1" stopColor="#000" stopOpacity=".28" />
+          </linearGradient>
+        </defs>
+        <g clipPath="url(#ib-roof)">{parts}</g>
+        <path d="M118 0 H1182 L1300 128 H0 Z" fill="url(#ib-light)" />
+        <rect x={110} y={-2} width={1080} height={12} rx={4} fill="#3a2b20" />
+        <path
+          d="M118 0 L0 128 M1182 0 L1300 128"
+          stroke="#2a1e15"
+          strokeWidth={12}
+          strokeLinecap="round"
+        />
+      </svg>
+    </div>
+  );
+}
+
 function TipBox({
   id,
   price,
@@ -455,6 +599,7 @@ function TipBox({
   closed,
   jiggle,
   no,
+  chips,
   onClick,
   onAnimationEnd,
 }: {
@@ -464,6 +609,8 @@ function TipBox({
   closed: string | undefined;
   jiggle: boolean;
   no: boolean;
+  /** A few paint chips on the steel (where, and how wide). */
+  chips: CSSProperties[];
   onClick(): void;
   onAnimationEnd(): void;
 }) {
@@ -482,97 +629,163 @@ function TipBox({
       }}
       onAnimationEnd={onAnimationEnd}
     >
-      <div className={styles.lid} />
-      <div className={styles.slot} />
-      <div className={`${styles.boxBody} ${styles.wood}`} />
-      <div className={`${styles.plate} ${styles.brass}`}>
-        <img src={CAP_ICON} alt="" />
-        <span className={styles.price}>{price}</span>
-        <span className={styles.what}>{what}</span>
+      <div className={styles.boxBody} />
+      <div className={styles.lid}>
+        <div className={styles.slot} />
+      </div>
+      <span className={styles.rivet} style={{ left: 10, top: 28 }} />
+      <span className={styles.rivet} style={{ right: 10, top: 28 }} />
+      <span className={styles.rivet} style={{ left: 10, bottom: 10 }} />
+      <span className={styles.rivet} style={{ right: 10, bottom: 10 }} />
+      {chips.map((c, k) => (
+        <span key={k} className={styles.chip} style={c} />
+      ))}
+      <div className={styles.plate}>
+        <div className={styles.price}>
+          <img src={CAP_ICON} alt="" />
+          {price}
+        </div>
+        <div className={styles.what}>{what}</div>
       </div>
       {closed && <div className={styles.stamp}>{closed}</div>}
     </button>
   );
 }
 
-/** The printed map in the middle of the cork: this biome's tiles, the trailhead and the checkpoint. */
+/**
+ * The laminated map in the middle of the cork: this biome's land, river and
+ * trees, its tiles and trail, YOU ARE HERE, the checkpoint, found tiles and a
+ * compass, under a white border, a gloss streak and 4 silver tacks.
+ */
 function PrintedMap({ state, biome }: { state: GameState; biome: string }) {
   const [paper, low, high] = LAND[state.section.biome];
-  const { tiles, r, lines } = miniMap(state.section, 356, 340, 30);
+  // The prototype's map: 306 wide, its art 338 tall squeezed into 304.
+  const { tiles, r, lines } = miniMap(state.section, 306, 338, 30);
+  const at = (y: number) => y + 6;
   const found = new Set(boardOf(state).found);
   return (
-    <div className={styles.map}>
-      <svg viewBox="0 0 356 376" aria-hidden>
-        <rect width="356" height="376" fill={paper} />
-        <path d="M0 250 C60 230 90 270 150 250 S260 200 356 230 V376 H0Z" fill={low} />
-        <path d="M0 120 C70 90 120 140 190 110 S300 70 356 90 V0 H0Z" fill={high} />
-        <g fill="none" stroke="#9b8a5e" strokeWidth="1" opacity=".7">
-          <path d="M20 330 C80 300 120 330 170 312 S280 280 340 300" />
-          <path d="M14 300 C70 270 120 300 172 282 S280 250 342 268" />
-          <path d="M30 80 C90 60 140 96 200 70 S300 40 340 56" />
-          <path d="M40 50 C100 34 140 66 196 44 S290 20 330 30" />
-        </g>
-        {/* The prototype's river and trees, printed under the trail. */}
-        <path
-          d="M210 0 C200 60 240 90 230 150 S200 230 240 290 S260 360 250 376"
-          fill="none"
-          stroke="#7fa7c4"
-          strokeWidth="7"
-          opacity=".85"
-        />
-        <g fill="#6f8a4a">
-          {TREES.map(([x, y]) => (
-            <path key={`${x},${y}`} d={`M${x} ${y} l6 14 h-12z`} />
+    <>
+      <div className={styles.map}>
+        <svg viewBox="0 6 306 338" preserveAspectRatio="none" aria-hidden>
+          <rect y="0" width="306" height="350" fill={paper} />
+          <path d="M0 70 C60 50 110 95 170 80 S260 40 306 60 L306 0 L0 0Z" fill={high} />
+          <path d="M0 260 C70 240 120 280 190 262 S270 230 306 250 L306 350 L0 350Z" fill={low} />
+          <path
+            d="M0 175 C80 160 140 200 220 182 S290 170 306 176 L306 214 C260 206 220 224 160 222 S40 196 0 210Z"
+            fill={high}
+            opacity=".55"
+          />
+          <g fill="none" stroke="#9c8f6a" strokeWidth="1" opacity=".55">
+            <path d="M0 110 C70 92 130 132 200 116 S280 92 306 102" />
+            <path d="M0 132 C70 116 140 152 210 138 S280 118 306 126" />
+            <path d="M0 296 C80 276 140 312 210 296 S280 272 306 282" />
+            <path d="M0 316 C80 300 150 330 220 318 S286 298 306 304" />
+          </g>
+          <path
+            d="M196 0 C186 60 212 110 194 170 S172 260 198 350"
+            fill="none"
+            stroke="#7fb0c8"
+            strokeWidth="9"
+            strokeLinecap="round"
+          />
+          <path
+            d="M196 0 C186 60 212 110 194 170 S172 260 198 350"
+            fill="none"
+            stroke="#a7cddd"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <g fill="#4f7a3a">
+            {TREES.map(([x, y]) => (
+              <path key={`${x},${y}`} d={`M${x} ${y}l7 14h-14z`} />
+            ))}
+          </g>
+          {tiles.map((t) => (
+            <polygon
+              key={t.id}
+              points={hexPoints(t.x, at(t.y), r * 0.8)}
+              fill={t.seen ? 'rgba(250,246,232,.55)' : 'none'}
+              stroke="#6b5c3c"
+              strokeWidth="0.8"
+              opacity=".45"
+            />
           ))}
-        </g>
-        {lines.map(([a, b]) => (
-          <line
-            key={`${a.id}-${b.id}`}
-            x1={a.x}
-            y1={a.y}
-            x2={b.x}
-            y2={b.y}
-            stroke="#9b3b2c"
-            strokeWidth="2"
-            strokeDasharray="6 5"
-          />
-        ))}
-        {tiles.map((t) => (
-          <polygon
-            key={t.id}
-            points={hexPoints(t.x, t.y, r * 0.8)}
-            fill={t.seen ? 'rgba(242,235,216,.75)' : 'none'}
-            stroke="#6b5c3c"
-            strokeWidth="1"
-            opacity=".7"
-          />
-        ))}
-        <g fontFamily="EditUndo" fontSize="10" fill="#3a3020">
-          {tiles.map((t) =>
-            t.kind === 'trailhead' ? (
-              <g key={t.id}>
-                <circle cx={t.x} cy={t.y} r="5" fill="#9b3b2c" />
-                <text x={t.x + r + 2} y={t.y + 4}>
-                  YOU ARE HERE
-                </text>
-              </g>
-            ) : t.kind === 'checkpoint' ? (
-              <g key={t.id}>
-                <rect x={t.x - 9} y={t.y - 6} width="18" height="12" fill="#3a3020" />
-                <text x={t.x + r + 2} y={t.y + 4}>
-                  CHECKPOINT
-                </text>
-              </g>
-            ) : found.has(t.id) ? (
-              <circle key={t.id} cx={t.x} cy={t.y} r="4" fill="#c8423a" stroke="#7a1d17" />
-            ) : null,
-          )}
-          <text x="14" y="368">
-            {biome} · BIOME {state.sectionIndex + 1}
-          </text>
-        </g>
-      </svg>
-    </div>
+          {lines.map(([a, b]) => (
+            <line
+              key={`${a.id}-${b.id}`}
+              x1={a.x}
+              y1={at(a.y)}
+              x2={b.x}
+              y2={at(b.y)}
+              stroke="#a8332a"
+              strokeWidth="2.5"
+              strokeDasharray="7 5"
+              strokeLinecap="round"
+            />
+          ))}
+          <g
+            fontFamily="Pixelify Sans"
+            fontWeight="600"
+            fontSize="10"
+            letterSpacing="1.5"
+            fill="#2c2a24"
+          >
+            {tiles.map((t) =>
+              t.kind === 'trailhead' ? (
+                <g key={t.id}>
+                  <circle
+                    cx={t.x}
+                    cy={at(t.y)}
+                    r="7"
+                    fill="#c43a2c"
+                    stroke="#fff"
+                    strokeWidth="2"
+                  />
+                  <text x={t.x + 12} y={at(t.y) + 4}>
+                    YOU ARE HERE
+                  </text>
+                </g>
+              ) : t.kind === 'checkpoint' ? (
+                <g key={t.id} transform={`translate(${t.x - 2} ${at(t.y) - 22})`}>
+                  <rect x="0" y="6" width="22" height="13" fill="#2c2a24" />
+                  <rect x="0" y="0" width="2.5" height="30" fill="#2c2a24" />
+                  <text x="28" y="12">
+                    CHECKPOINT
+                  </text>
+                </g>
+              ) : found.has(t.id) ? (
+                <circle
+                  key={t.id}
+                  cx={t.x}
+                  cy={at(t.y)}
+                  r="5"
+                  fill="#c8423a"
+                  stroke="#7a1d17"
+                  strokeWidth="1.5"
+                />
+              ) : null,
+            )}
+          </g>
+          <g transform="translate(284 318)" fill="#2c2a24">
+            <path d="M0 -14 L5 0 L0 -3 L-5 0Z" />
+            <text x="-3" y="12" fontFamily="Pixelify Sans" fontSize="9">
+              N
+            </text>
+          </g>
+        </svg>
+        <div className={styles.mapCap}>
+          <span>
+            {biome} · BIOME {ROMAN[state.sectionIndex] ?? state.sectionIndex + 1}
+          </span>
+          <span>1 TILE ≈ ¼ MI</span>
+        </div>
+        <div className={styles.gloss} />
+      </div>
+      <span className={styles.tack} style={{ left: 402, top: 60 }} />
+      <span className={styles.tack} style={{ left: 716, top: 60 }} />
+      <span className={styles.tack} style={{ left: 402, top: 398 }} />
+      <span className={styles.tack} style={{ left: 716, top: 398 }} />
+    </>
   );
 }
 
