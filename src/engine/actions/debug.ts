@@ -224,6 +224,9 @@ export function applyDebug(state: GameState, op: DebugOp): void {
           itemId: pool[i % Math.max(1, pool.length)]?.id ?? 'shovel',
           quality: 3 as const,
         })),
+        // Every card face up, so the biggest cards are measured.
+        flips: op.count,
+        flipped: Array.from({ length: op.count }, (_, i) => i),
         paid: [],
       };
       pushEvent(state, { kind: 'debug', note: `Edge test: a craft deal with ${op.count} cards` });

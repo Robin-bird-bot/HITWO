@@ -1,31 +1,39 @@
 /**
- * Trinkets (docs/design/03-items.md, "Trinkets"): no Quality, and only the
- * generic recipe (5 random different resources). Use trinkets are used up;
- * Keep trinkets work while carried.
+ * Trinkets (37-item-tiers.md, section 9): only the generic recipe (5 random
+ * different resources), and a Quality since Phase 12c. Use trinkets are used
+ * up (some for good: the Potions, the Wallet); Keep trinkets work while
+ * carried and have Mana: days, by Quality, dropping 1 at each day's camp step
+ * (BALANCE.items.mana). At 0 Mana a trinket is gone.
  *
  * Phase 10.7 (09-hikers.md): trinkets no longer give or swap traits (those
- * are retired), and new ones wear out: their durability ticks down every
- * phase or each time they take effect, and at 0 they're thrown away.
- * TODO(wyatt): the older Keep trinkets (Postcard, Textbook) don't wear out. Using one is a free action, like a tool
- * (src/engine/actions/useItem.ts). The ones that touch traits and slots use
- * src/engine/traits/levelUp.ts; the XP ones go through src/engine/xp.ts.
+ * are retired). Using one is a free action, like a tool
+ * (src/engine/actions/useItem.ts); the XP ones go through src/engine/xp.ts.
  */
 import { BALANCE } from '../../config/balance';
 import type { ItemDef } from '../../engine/effects';
-import { item } from './build';
+import { NUM, each, item, qn } from './build';
 
 const trinket = (def: Omit<Parameters<typeof item>[0], 'type'>): ItemDef =>
   item({ ...def, type: 'trinket' });
+
+/** A Keep trinket's Mana shows on its card's counter, like durability (no words needed). */
+const MANA = '';
+
+/** +1 Luck while carried (the Lucky Clover), like the Lucky condition. */
+const LUCK = BALANCE.conditions.luck;
+
+/** The YouTube Tutorial's skill points, rolled when it's used. */
+const YT = each(NUM.youtubeTutorial?.pointsEach);
 
 export const TRINKETS: readonly ItemDef[] = [
   trinket({
     id: 'diploma',
     name: 'Diploma',
-    tier: 2,
+    tier: 3,
     trinket: 'use',
     // BALANCE.items.diplomaXp is the doc's first guess (60–100% of a level).
     text: 'Gain a random large amount of XP.',
-    use: { levelXp: true },
+    use: { levelXp: BALANCE.items.diplomaXp },
   }),
   trinket({
     id: 'cherishedPhoto',
@@ -79,18 +87,18 @@ export const TRINKETS: readonly ItemDef[] = [
   trinket({
     id: 'wallet',
     name: 'Wallet',
-    tier: 2,
+    tier: 4,
     trinket: 'use',
-    text: 'Permanently: +1 to all caps the party gains.',
+    text: 'Permanently +1 to all caps the party gains.',
     use: { target: 'self', capsBonus: true },
   }),
   trinket({
     id: 'postcard',
     name: 'Postcard',
-    tier: 1,
+    tier: 2,
     trinket: 'keep',
     // BALANCE.items.postcardXp is the doc's first guess (+5 a checkpoint, +1 a challenge).
-    text: 'More XP from checkpoints and challenges.',
+    text: `More XP from checkpoints and challenges.${MANA}`,
     hooks: {
       xpForSource: ({ source }) =>
         source === 'checkpoint'
@@ -103,9 +111,9 @@ export const TRINKETS: readonly ItemDef[] = [
   trinket({
     id: 'textbook',
     name: 'Textbook',
-    tier: 1,
+    tier: 2,
     trinket: 'keep',
-    text: '+1 XP from every scavenge and craft.',
+    text: `+1 XP from every scavenge and craft.${MANA}`,
     // Action XP, so the row rule still applies; once a scavenge, even with a second card.
     hooks: {
       xpForSource: ({ source, repeat }) =>
@@ -114,73 +122,131 @@ export const TRINKETS: readonly ItemDef[] = [
   }),
   // ── Phase 10.7: trinkets that work from the pack and wear out (names are placeholders) ──
   trinket({
+    // Mana instead of 5 uses (Wyatt, Phase 12c).
     id: 'fieldNotebook',
     name: 'Field Notebook',
-    tier: 2,
+    tier: 1,
     trinket: 'keep',
-    art: null,
-    placeholder: true,
-    lasts: BALANCE.items.fieldNotebook.durability,
-    wear: 'effect',
-    text: `Double XP from scavenging. Wears out after ${BALANCE.items.fieldNotebook.durability} times.`,
-    // Each doubling wears it by 1.
-    hooksAt: (_v, item) => ({
+    text: `Double XP from scavenging.${MANA}`,
+    hooks: {
       modifyXp: (q) =>
         q.source === 'scavenge'
           ? { source: 'Field Notebook', percent: BALANCE.items.fieldNotebook.xpPercent }
           : undefined,
-      onXpGained: (e, ctx) => {
-        if (e.source === 'scavenge' && e.xp > 0)
-          ctx.wearItem(ctx.self, item.uid, 1, 'Field Notebook');
-      },
-    }),
+    },
   }),
   trinket({
+    // Mana instead of 8 phases (Wyatt, Phase 12c).
     id: 'meritBadge',
     name: 'Merit Badge',
-    tier: 2,
+    tier: 1,
     trinket: 'keep',
-    art: null,
-    placeholder: true,
-    lasts: BALANCE.items.meritBadge.durability,
-    wear: 'phase',
-    text: `+${BALANCE.items.meritBadge.xp} XP each time this hiker passes a challenge. Wears out after ${BALANCE.items.meritBadge.durability} phases.`,
+    text: `+${BALANCE.items.meritBadge.xp} XP each time this hiker passes a challenge.${MANA}`,
     hooks: {
       xpForSource: ({ source }) => (source === 'challenge' ? BALANCE.items.meritBadge.xp : 0),
     },
   }),
   trinket({
     id: 'energySerum',
-    name: 'Energy Serum',
-    tier: 3,
+    name: 'Energy Potion',
+    tier: 4,
     trinket: 'use',
+    // The Potions keep the Serums' pictures (37-item-tiers.md, section 8).
+    art: 'energy-serum',
     text: 'Permanently +1 maximum Energy.',
     use: { maxStat: 'energy' },
   }),
   trinket({
     id: 'appetiteSerum',
-    name: 'Appetite Serum',
-    tier: 3,
+    name: 'Appetite Potion',
+    tier: 4,
     trinket: 'use',
+    art: 'appetite-serum',
     text: 'Permanently +1 maximum Appetite.',
     use: { maxStat: 'appetite' },
   }),
   trinket({
     id: 'moraleSerum',
-    name: 'Morale Serum',
-    tier: 3,
+    name: 'Morale Potion',
+    tier: 4,
     trinket: 'use',
+    art: 'morale-serum',
     text: 'Permanently +1 maximum Morale.',
     use: { maxStat: 'morale' },
   }),
   trinket({
+    // Renamed in Phase 12c (was the Ring).
     id: 'ring',
-    name: 'Ring',
+    name: 'Costume',
     tier: 2,
     trinket: 'use',
-    art: null,
-    // TODO(wyatt): which family, and for how many days.
-    text: 'Changes a hiker’s family for a set number of days.',
-    notYet: 'It works once Wyatt decides which family and for how long.',
+    // TODO(wyatt): for how many days.
+    text: 'Changes a hiker’s family to one of their choice for a set number of days.',
+    notYet: 'It works once Wyatt decides for how many days.',
+  }),
+  // ── New in Phase 12c (Wyatt) ──
+  trinket({
+    id: 'fitbit',
+    name: 'Fitbit',
+    tier: 1,
+    trinket: 'keep',
+    values: { xp: qn(NUM.fitbit?.xp) },
+    text: `+{xp} XP each time this hiker moves.${MANA}`,
+    hooksAt: (v) => ({
+      onMove: (_e, ctx) => ctx.gainXp(ctx.self, v('xp'), 'Fitbit'),
+    }),
+  }),
+  trinket({
+    id: 'associatesDegree',
+    name: 'Associate’s Degree',
+    tier: 2,
+    trinket: 'use',
+    text: 'Gain a random small amount of XP.',
+    use: { levelXp: BALANCE.items.associatesDegreeXp },
+  }),
+  trinket({
+    id: 'luckyClover',
+    name: 'Lucky Clover',
+    tier: 2,
+    trinket: 'keep',
+    text: `+${LUCK} Luck while carried.${MANA}`,
+    hooks: {
+      modifyScavenge: () => ({
+        source: 'Lucky Clover',
+        label: `Lucky Clover: +${LUCK} Luck`,
+        tone: 'luck',
+        luck: LUCK,
+      }),
+      modifyCraft: () => ({
+        source: 'Lucky Clover',
+        label: `Lucky Clover: +${LUCK} Luck`,
+        tone: 'luck',
+        luck: LUCK,
+      }),
+    },
+  }),
+  trinket({
+    id: 'mysteriousPen',
+    name: 'Mysterious Pen',
+    tier: 2,
+    trinket: 'use',
+    text: 'Reset a hiker’s Skill Trails and refund all their points.',
+    use: { resetTrails: true },
+  }),
+  trinket({
+    id: 'bookForDummies',
+    name: 'Book for Dummies',
+    tier: 3,
+    trinket: 'use',
+    text: 'Gain 1 skill point.',
+    use: { target: 'self', skillPoints: { lo: 1, hi: 1 } },
+  }),
+  trinket({
+    id: 'youtubeTutorial',
+    name: 'YouTube Tutorial',
+    tier: 4,
+    trinket: 'use',
+    text: `Gain ${YT.lo}–${YT.hi} skill points.`,
+    use: { target: 'self', skillPoints: YT },
   }),
 ];

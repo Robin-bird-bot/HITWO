@@ -235,7 +235,7 @@ describe('Ellie: Chef Path (Garbage Connoisseur)', () => {
         { from: 'ellie', resource: 'grass' },
       ],
     });
-    out = run(out, { type: 'craftTake', index: 0 });
+    out = run(out, { type: 'craftFlip', index: 0 }, { type: 'craftTake', index: 0 });
     return out;
   }
   const crafted = (s: GameState) => hiker(s, 'ellie').inventory.bag.at(-1);
@@ -506,15 +506,16 @@ describe('Gdog and Wink: recipes, Artisan and Master', () => {
       const s = trailGame([[id, tree]]);
       const h = () => hiker(s, id);
       const other: ItemTypeName = type === 'tool' ? 'food' : 'tool';
-      const base = craftSetup(s, h(), type).cards;
-      const otherBase = craftSetup(s, h(), other).cards;
+      // More cards are more flips in the 3×3 deal (Phase 12c), up to 9.
+      const base = craftSetup(s, h(), type).flips;
+      const otherBase = craftSetup(s, h(), other).flips;
       learn(s, id, `${tree}-t2`);
       expect(ownCraftTier(h(), type, s)).toBe(2);
-      expect(craftSetup(s, h(), type).cards).toBe(base + B.artisanCards);
-      expect(craftSetup(s, h(), other).cards).toBe(otherBase);
+      expect(craftSetup(s, h(), type).flips).toBe(base + B.artisanCards);
+      expect(craftSetup(s, h(), other).flips).toBe(otherBase);
       learn(s, id, `${tree}-t3`);
       expect(ownCraftTier(h(), type, s)).toBe(3);
-      expect(craftSetup(s, h(), type).cards).toBe(base + B.masterCards);
+      expect(craftSetup(s, h(), type).flips).toBe(base + B.masterCards);
     },
   );
 });
@@ -545,7 +546,7 @@ describe('Gdog: Trekker Trail', () => {
     const before = craftSetup(s, hiker(s, 'gdog'), 'food');
     learn(s, 'gdog', 'gdog-trekker-t3');
     const after = craftSetup(s, hiker(s, 'gdog'), 'food');
-    expect(after.cards - before.cards).toBe(B.homemade.cards);
+    expect(after.flips - before.flips).toBe(B.homemade.cards);
     expect(after.luck - before.luck).toBe(B.homemade.luck);
   });
 });

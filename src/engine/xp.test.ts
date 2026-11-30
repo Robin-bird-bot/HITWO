@@ -133,6 +133,7 @@ describe('XP from play', () => {
     s = run(
       s,
       { type: 'craft', hikerId: 'ash', itemType: 'tool' },
+      { type: 'craftFlip', index: 0 },
       { type: 'craftTake', index: 0 },
     );
     const made = hiker(s, 'ash').inventory.bag[0]!;

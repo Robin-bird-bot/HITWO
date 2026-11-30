@@ -14,7 +14,10 @@
  *   when it's packed.
  */
 import { noteGone } from './gone';
+import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content/items';
+import { fullSetups, qualityOf } from './make';
+import { valueAt, type Quality } from './quality';
 import { countShelter } from '../counters';
 import type { EffectSource } from '../effects';
 import { bagSlots } from '../inventory';
@@ -30,14 +33,34 @@ import type {
   TileId,
 } from '../types';
 
-/** How many times a shelter can be set up, new. */
-export function shelterDeployments(itemId: ItemId): number {
-  return Math.max(1, ITEMS[itemId]?.deployments ?? 1);
+/** How many times a shelter of this Quality can be set up, new (3 when none is given). */
+export function shelterDeployments(itemId: ItemId, quality: Quality = 3): number {
+  const def = ITEMS[itemId];
+  return def ? fullSetups(def, quality) : 1;
 }
 
 /** A carried shelter's deployments left. */
 export const deploymentsOf = (item: ItemInstance): number =>
-  item.deploymentsLeft ?? shelterDeployments(item.itemId);
+  item.deploymentsLeft ?? shelterDeployments(item.itemId, qualityOf(item));
+
+/**
+ * The Energy a night's sleep gives this hiker where they are (37-item-tiers.md,
+ * section 6): the shelter on their tile, by its Quality; a campsite; or an RV
+ * next door, sleeping at its own number. The best of them; none gives sleep.energy.
+ */
+export function sleepEnergyFor(state: GameState, hiker: Hiker): number {
+  const tile = state.section.tiles[hiker.tileId];
+  const options: number[] = [BALANCE.sleep.energy];
+  if (tile?.special === 'campsite') options.push(BALANCE.sleep.campsiteEnergy);
+  for (const placed of tile?.shelters ?? []) {
+    const def = ITEMS[placed.itemId];
+    if (def) options.push(valueAt(def.sleepEnergy, placed.quality ?? 3));
+  }
+  if (neighborShelter(state, hiker.tileId, 'shelters')) {
+    options.push(BALANCE.items.shelter.rvNeighborEnergy);
+  }
+  return Math.max(...options);
+}
 
 /** The shelter set up on a tile, if any (only 1 at a time). */
 export const shelterOn = (state: GameState, tileId: TileId): PlacedShelter | undefined =>
@@ -54,6 +77,7 @@ export function setUpShelterOn(
   left: number,
   by?: HikerId,
   itemUid?: string,
+  quality?: Quality,
 ): PlacedShelter | undefined {
   const tile = state.section.tiles[tileId];
   if (!tile) return undefined;
@@ -63,6 +87,7 @@ export function setUpShelterOn(
     deploymentsLeft: Math.max(0, left - 1),
     ...(by ? { by } : {}),
     ...(itemUid ? { itemUid } : {}),
+    ...(quality ? { quality } : {}),
   };
   tile.shelters = [placed];
   countShelter(state);
@@ -103,6 +128,7 @@ export function packUpShelter(state: GameState, hiker: Hiker, auto = false): boo
     uid: placed.itemUid ?? placed.uid,
     itemId: placed.itemId,
     deploymentsLeft: placed.deploymentsLeft,
+    ...(placed.quality ? { quality: placed.quality } : {}),
   });
   pushEvent(state, {
     kind: 'shelterPackedUp',

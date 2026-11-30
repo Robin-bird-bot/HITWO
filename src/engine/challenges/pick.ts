@@ -16,7 +16,7 @@
 import { BALANCE } from '../../config/balance';
 import { difficultyOf } from '../../config/difficulty';
 import { CHALLENGES, OPPORTUNITIES, TRIALS } from '../../content/challenges';
-import { seedRng, weightedPick } from '../rng';
+import { nextFloat, seedRng, weightedPick } from '../rng';
 import type { GameState, Hiker, RngState, Tile } from '../types';
 import type { CardDef, ChallengeKind, Gate, Tier } from './types';
 
@@ -109,6 +109,30 @@ function pickOne(
     rng,
     from.map((c) => ({ item: c.id, weight: BALANCE.challenges.weights[c.id] ?? 1 })),
   );
+}
+
+/**
+ * Binoculars' decoys (37-item-tiers.md, section 7): challenges that could be
+ * on this tile at the same tier, from the biome's pool, never the real one.
+ */
+export function decoyChallenges(
+  state: GameState,
+  rng: RngState,
+  tile: Tile,
+  tier: number,
+  realId: string,
+  count: number,
+): string[] {
+  const t = Math.max(1, Math.min(TOP_TIER, tier)) as Tier;
+  const fits = CHALLENGES.filter((c) => c.id !== realId && cardFits(c, state, tile, [], t));
+  const out: string[] = [];
+  const pool = [...fits];
+  while (out.length < count && pool.length) {
+    const i = Math.floor(nextFloat(rng) * pool.length);
+    const [c] = pool.splice(i, 1);
+    if (c) out.push(c.id);
+  }
+  return out;
 }
 
 /** The highest tier a challenge can have. */

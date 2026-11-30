@@ -20,13 +20,13 @@ describe('eating', () => {
   it('a bite gives its Appetite, as a free action, and the last bite finishes it', () => {
     let s = fixtureGame();
     place(s, 'ash', 'T', { appetite: 5 });
-    const uid = food(s, 'ash', 'pelmeni'); // 3 bites at Quality 3
+    const uid = food(s, 'ash', 'pelmeni'); // 4 bites at Quality 3 (Phase 12c)
     s = run(s, eat('ash', uid));
     expect(hiker(s, 'ash').stats.appetite).toBe(6);
     expect(hiker(s, 'ash').acted).toBe(false);
-    expect(bag(s, 'ash')[0]?.bitesLeft).toBe(2);
-    s = run(s, eat('ash', uid), eat('ash', uid));
-    expect(hiker(s, 'ash').stats.appetite).toBe(8);
+    expect(bag(s, 'ash')[0]?.bitesLeft).toBe(3);
+    s = run(s, eat('ash', uid), eat('ash', uid), eat('ash', uid));
+    expect(hiker(s, 'ash').stats.appetite).toBe(9);
     expect(bag(s, 'ash')).toEqual([]);
     expect(s.log.at(-1)).toMatchObject({ kind: 'itemGone', why: 'eaten', itemId: 'pelmeni' });
   });
@@ -55,9 +55,9 @@ describe('eating', () => {
     const j = food(s, 'ash', 'jerky');
     for (const item of bag(s, 'ash')) item.appetiteMod = -1;
     s = run(s, eat('ash', k));
-    expect(hiker(s, 'ash').stats.appetite).toBe(3); // 2 − 1
+    expect(hiker(s, 'ash').stats.appetite).toBe(4); // 3 − 1
     s = run(s, eat('ash', j));
-    expect(hiker(s, 'ash').stats.appetite).toBe(5); // Jerky never loses value
+    expect(hiker(s, 'ash').stats.appetite).toBe(6); // Jerky never loses value
   });
 
   it('Din Tai Fung gives Appetite equal to the bites left', () => {
@@ -88,7 +88,8 @@ describe('eating', () => {
       let s = fixtureGame({ seed });
       const uid = food(s, 'ash', 'costcoSample');
       s = run(s, eat('ash', uid));
-      if (bag(s, 'ash')[0]?.bitesLeft === 3) kept += 1;
+      // 2 bites at Quality 3 (Phase 12c).
+      if (bag(s, 'ash')[0]?.bitesLeft === 2) kept += 1;
     }
     // 45% at Quality 3.
     expect(kept).toBeGreaterThan(8);
@@ -120,8 +121,9 @@ describe('eating', () => {
     const before = hiker(s, 'ash').stats;
     const [appetite, morale] = [before.appetite, before.morale];
     s = run(s, eat('ash', food(s, 'ash', 'smores')));
-    expect(hiker(s, 'ash').stats.appetite).toBe(appetite + 3);
-    expect(hiker(s, 'ash').stats.morale).toBe(morale + 1);
+    // At night: +2 more Appetite and +2 Morale (Phase 12c).
+    expect(hiker(s, 'ash').stats.appetite).toBe(appetite + 4);
+    expect(hiker(s, 'ash').stats.morale).toBe(morale + 2);
   });
 
   it('Dog Food: Dogs +3, anyone else +2; the first bite gives Dogs +1 Morale and anyone else −1', () => {
@@ -146,7 +148,8 @@ describe('eating', () => {
     expect(hiker(s, 'ash').conditions.find((c) => c.id === 'energized')).toMatchObject({
       remaining: 2,
       unit: 'days',
-      then: { id: 'buzzed', remaining: 2, unit: 'days' },
+      // Buzzed for [1–2] days: 1 at Quality 3.
+      then: { id: 'buzzed', remaining: 1, unit: 'days' },
     });
   });
 

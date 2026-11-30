@@ -18,5 +18,7 @@ const SIZE_COLOR: Readonly<Record<number, string>> = {
 };
 export const sizeColor = (n: number) => SIZE_COLOR[Math.min(5, n)] ?? '#FFD23F';
 export const GOLD = '#FFD23F';
+/** Tier III reels (the jackpot, Phase 12c): purple (Claude's pick; challenges have no tier colors). */
+export const TIER3 = '#CDA6EE';
 export const NEON = ['#6BFF8A', '#FFD23F', '#FF6BD6', '#4FC3F7', '#FF9F1C', '#ffffff'];
 export const TIER2_SPARKS = ['#FFD23F', '#FF6BD6', '#6BF2FF', '#ffffff'];

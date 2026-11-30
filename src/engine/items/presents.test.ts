@@ -288,13 +288,14 @@ describe('opening a Present', () => {
     return seen;
   };
 
-  it('a plain one holds Tier 1, 2 or 3, whatever the biome’s tier', () => {
-    expect([...tiers('plain')].sort()).toEqual([1, 2, 3]);
+  it('a plain one holds Tier I to IV, whatever the biome’s tier (37-item-tiers.md, section 2)', () => {
+    expect([...tiers('plain')].sort()).toEqual([1, 2, 3, 4]);
   });
 
-  it('a Tier 2+ one never holds Tier 1; a Tier 3 one always holds Tier 3', () => {
-    expect([...tiers('tier2plus')].sort()).toEqual([2, 3]);
-    expect([...tiers('tier3')]).toEqual([3]);
+  it('the 3-resource wish list holds III or IV; the 5-resource one IV, or now and then a V', () => {
+    expect([...tiers('tier2plus')].sort()).toEqual([3, 4]);
+    expect([...tiers('tier3')].every((t) => t === 4 || t === 5)).toBe(true);
+    expect(BALANCE.presents.tierOdds.tier3).toEqual({ 4: 95, 5: 5 });
   });
 
   it('its item’s Quality rolls on the plain curve, like a found item', () => {
@@ -336,7 +337,7 @@ describe('Choosy', () => {
     s = run(s, { type: 'openPresent', hikerId: 'birch', itemUid: uid });
     const pick = s.presentPick!;
     expect(pick.options).toHaveLength(T.choosy.choices);
-    expect(pick.options.every((o) => ITEMS[o.itemId]?.tier === 3)).toBe(true);
+    expect(pick.options.every((o) => (ITEMS[o.itemId]?.tier ?? 0) >= 4)).toBe(true);
     // Everything else waits for the pick.
     expect(validateAction(s, END)).toBe('Pick an item from the Present first.');
     const chosen = pick.options[1]!;

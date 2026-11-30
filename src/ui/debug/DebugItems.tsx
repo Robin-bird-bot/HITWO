@@ -5,6 +5,9 @@
  */
 import { useState } from 'react';
 import { TABLE_ITEMS } from '../../content/items';
+import { TIER_3_STAND_INS } from '../../content/items/others';
+
+const NUMERAL = ['', 'I', 'II', 'III', 'IV', 'V'];
 import { QUALITIES, recipeSize, type ItemType, type Quality } from '../../engine';
 import { ItemCard } from '../items/ItemCard';
 import { TYPE_LOOK } from '../items/itemLook';
@@ -17,7 +20,14 @@ export function DebugItems() {
   const [quality, setQuality] = useState<Quality>(3);
   const [type, setType] = useState<ItemType | 'all'>('all');
   const [width, setWidth] = useState(210);
-  const items = TABLE_ITEMS.filter((i) => type === 'all' || i.type === type);
+  const [tier, setTier] = useState<number | 'all' | 'each'>('all');
+  // Tier V placeholders are in TIER_3_STAND_INS, not the tables: shown with the tier filter.
+  const all = [...TABLE_ITEMS, ...TIER_3_STAND_INS];
+  const shown = all.filter((i) => (type === 'all' || i.type === type) && i.enabled !== false);
+  const items =
+    tier === 'each'
+      ? [1, 2, 3, 4, 5].flatMap((t) => shown.find((i) => i.tier === t) ?? [])
+      : shown.filter((i) => (tier === 'all' ? i.tier < 5 : i.tier === tier));
   const noArt = TABLE_ITEMS.filter((i) => !i.art).map((i) => i.name);
 
   return (
@@ -58,6 +68,23 @@ export function DebugItems() {
           </select>
         </label>
         <label className={map.field}>
+          Tier
+          <select
+            className={map.select}
+            value={tier}
+            onChange={(e) => {
+              const v = e.target.value;
+              setTier(v === 'all' || v === 'each' ? v : Number(v));
+            }}
+          >
+            {(['all', 'each', 1, 2, 3, 4, 5] as const).map((t) => (
+              <option key={t} value={t}>
+                {t === 'all' ? 'All' : t === 'each' ? 'One of each' : `Tier ${NUMERAL[t]}`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className={map.field}>
           Width
           <select
             className={map.select}
@@ -81,7 +108,7 @@ export function DebugItems() {
             <ItemCard itemId={def.id} quality={quality} width={width} />
             <figcaption className={styles.caption}>
               <span>
-                {def.id} · Tier {def.tier}
+                {def.id} · Tier {NUMERAL[def.tier]}
               </span>
               <span className={styles.compact}>
                 <ItemCard itemId={def.id} quality={quality} width={64} compact />

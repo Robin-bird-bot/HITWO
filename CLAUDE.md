@@ -45,6 +45,9 @@ A browser game version of a co-op card game Wyatt made for his mom. The player g
 | `docs/design/34-music.md` | The music plan: 30 songs with their Suno prompts, the priority list and how the game plays them. No music files yet. |
 | `docs/design/35-ui-overhaul.md` | Phase 12, the UI overhaul: four new settings, paper tags, party frames, the action wheel, using items from the pack, poster scavenging and the brush reveal, the workbench and recipe book, the night camp recap, the title, loading screens and the spotlight. Prototype in `docs/mockups/ui-overhaul/prototype/`. **Source of truth for the Phase 12 UI.** |
 | `docs/design/36-phase-12b.md` | Phase 12b, the fixes and polish after Wyatt's first playthrough: one stacking scale, loading screens that wait, the TrailMate hum, night lanterns, the blurred night recap, the next-step button, the station's sign, clock wipe, radio and jukebox, bigger rangers that talk, hiker voices, more Dodge sounds, the Meadow and the Andante, Energy and the crafter perks revert. Prototype in `docs/mockups/phase-12b/prototype/`. **Wins over 32 and 35 where they disagree.** |
+| `docs/design/37-item-tiers.md` | Phase 12c, items in Tiers I–V: what each tier means (Quality sets the numbers, tier sets the effect), where each tier comes from, crafting and the Quality limit, the general recipes for Tiers I–IV and the 3×3 deal, Quality for shelters and Mana for trinkets, sleep Energy per shelter, the merged Resource Pack, the renames, every item and their successors. **Source of truth for items; wins over 03, 29 and 35 where they disagree.** |
+| `docs/design/38-hiker-trees.md` | Phase 12c, the Skill Trails: levels on low-tier steps, the upgrade rules, the updated trees for the first 6 hikers and new trees for Cody, Grandpa Sherman, Pearl and Scarlet. **Source of truth for hikers' trees; wins over 09 and 26 where they disagree.** |
+| `docs/design/39-phase-12c.md` | Phase 12c, Wyatt's list after playing Phase 12b: 21 game and UI changes (with the Trail Infoboard's new look), Sit by the Fire, the 3×3 crafting deal, the pixel-art title screen and the packing slots' new rows. Prototypes in `docs/mockups/phase-12c/`. **Wins over 27, 35 and 36 where they disagree.** |
 | `docs/mockups/*.dc.html` | UI mockups (layout, sizes, colors). Reference only; see `docs/mockups/README.md`. |
 | `docs/ASSETS.md` | What every art file is, and what art is still missing. |
 | `tools/audio/` | The Python that made the sounds (optional, not part of the build). Python 3, numpy, scipy, ffmpeg; `python3 render.py` remakes the sounds. |
@@ -115,7 +118,8 @@ Fonts (in `assets/fonts/`):
 - **Edit Undo Dot:** big stat readouts.
 - **Game Quotes:** the `?` and `!` glyphs on Wild and Choice cards, ×2/×3/+N badges, and other punchy callouts. Wyatt's license covers web use.
 - **DM Sans** (Google Fonts): body text.
-- **Pixelify Sans** (`@fontsource/pixelify-sans`): the text on the TrailMate item cards only (`31-trailmate-item-cards.md`).
+- **Pixelify Sans** (`@fontsource/pixelify-sans`): the text on the TrailMate item cards (`31-trailmate-item-cards.md`) and the kind line on the Trail Infoboard's posters (`39-phase-12c.md`, #2).
+- **Silkscreen** (`public/assets/fonts/silkscreen-latin-400-normal.woff2`, OFL): the pixel-art title screen's menu only (`39-phase-12c.md`, section 24).
 - **Alfa Slab One** (`@fontsource/alfa-slab-one`): the station's name on its sign at check-in only (`36-phase-12b.md`, section 6).
 
 Which font for what:

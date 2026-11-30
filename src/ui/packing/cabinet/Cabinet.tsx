@@ -22,7 +22,7 @@ import { TYPE_ICON } from '../../items/itemLook';
 import type { Kit, ReelView, SkinFx, SkinProps, StampView } from '../machine';
 import { ReelStrip } from '../parts';
 import { wait } from '../useDirector';
-import { owedWords, TYPE_LABEL } from '../words';
+import { owedWords, TIER_SUFFIX, TYPE_LABEL } from '../words';
 import { CAB_TYPE, LEAVES } from './colors';
 import { CABINET_SOUNDS as SND } from './sounds';
 import { SquirrelWheel, type SquirrelMood } from './SquirrelWheel';
@@ -73,7 +73,7 @@ export function CabinetSymbol({ value }: { value: ReelSymbol }) {
   const [light, mid] = CAB_TYPE[value.type];
   return (
     <div
-      className={join(styles.sym, value.tier === 2 && styles.t2)}
+      className={join(styles.sym, value.tier === 2 && styles.t2, value.tier === 3 && styles.t3)}
       style={{ '--c1': light, '--c2': mid } as CSSProperties}
     >
       {def?.art && <img src={ASSETS.itemArt(def.art)} alt="" draggable={false} />}
@@ -397,9 +397,9 @@ export function CabinetMachine({
     return {
       sounds: SND,
       words: {
-        row3: ['BONUS SPIN!', '3 IN A ROW'],
-        row4: ['4 IN A ROW!', 'ONE TURNS TIER II · FREE SPIN'],
-        jackpot: ['TRAIL JACKPOT!', 'ALL TIER II · TAKE ONE · FREE SPIN'],
+        row3: ['BONUS SPIN!', '3 IN A ROW · ONE TURNS TIER II'],
+        row4: ['4 IN A ROW!', 'ALL FOUR TURN TIER II · FREE SPIN'],
+        jackpot: ['TRAIL JACKPOT!', 'ALL TIER III · TAKE ONE · FREE SPIN'],
         ones: ['BONUS SPIN!', '×1 ×1 ×1'],
         twos: ['BUNDLE BOOST!', 'ONE GROWS TO ×3 · BONUS SPIN'],
         threes: ['BIG BUNDLE!', 'ONE GROWS TO ×5 · BONUS SPIN'],
@@ -479,7 +479,7 @@ export function CabinetMachine({
           decay: 0.04,
         });
         if (
-          (value.kind === 'item' && value.tier === 2) ||
+          (value.kind === 'item' && value.tier >= 2) ||
           (value.kind === 'bundle' && value.resources.length >= 5)
         ) {
           kit.burst(r.x + r.w / 2, r.y + r.h / 2, 'star', 26, {
@@ -721,7 +721,7 @@ export function CabinetMachine({
                 : '—'
               : v.kind === 'bundle'
                 ? `×${v.resources.length} BUNDLE`
-                : `${TYPE_LABEL[v.type]}${v.tier === 2 ? ' · II' : ''}`;
+                : `${TYPE_LABEL[v.type]}${TIER_SUFFIX[v.tier]}`;
             return (
               <span
                 key={i}

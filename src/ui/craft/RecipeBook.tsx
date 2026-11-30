@@ -51,7 +51,8 @@ const TAB_NAME: Record<ItemTypeName, string> = {
   shelter: 'SHELTERS',
   trinket: 'TRINKETS',
 };
-const TIERS = [1, 2, 3] as const;
+/** The general recipes' tiers, I–IV (37-item-tiers.md, section 4: crafting never makes a V). */
+const TIERS = [1, 2, 3, 4] as const;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
 /** A row's recipe: how it's paid now (null spaces: missing), and whether it can be made. */
@@ -279,7 +280,7 @@ export function RecipeBook({
           ) : (
             <>
               <h5>
-                BASIC RECIPES <span>pick 1 of a deal</span>
+                BASIC RECIPES <span>flip 3, keep 1</span>
               </h5>
               {left.map(row)}
             </>

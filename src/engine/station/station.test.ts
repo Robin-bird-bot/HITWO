@@ -96,21 +96,41 @@ describe('stock', () => {
   });
 });
 
+describe('Tier V and the Weather Totem are never sold (37-item-tiers.md, section 2)', () => {
+  it('no station stocks them, over many runs', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const s = fixtureGame({ seed });
+      s.sectionIndex = 2;
+      const visit = openStation(s);
+      const sold = JSON.stringify(visit)
+        .match(/"itemId":"(\w+)"/g)
+        ?.map((m) => m.slice(10, -1));
+      for (const id of sold ?? []) {
+        if (!ITEMS[id]) continue;
+        expect(ITEMS[id].tier, id).toBeLessThanOrEqual(4);
+        expect(id).not.toBe('weatherTotem');
+      }
+    }
+  });
+});
+
 describe('prices', () => {
   it('tier × Quality, to the nearest cap (the doc’s table)', () => {
     const row = (id: string) => ([1, 2, 3, 4, 5] as const).map((q) => itemPrice(id, q));
-    expect(row('bandaid')).toEqual([2, 3, 4, 5, 6]); // Tier 1
-    expect(row('bandages')).toEqual([4, 6, 8, 10, 12]); // Tier 2
-    expect(row('medkit')).toEqual([7, 11, 14, 18, 21]); // Tier 3
-    expect(['bandaid', 'bandages', 'medkit'].map(blueprintPrice)).toEqual([6, 12, 21]);
+    // Tier prices 4 / 6 / 9 / 14 (37-item-tiers.md, section 2).
+    expect(row('bandaid')).toEqual([2, 3, 4, 5, 6]); // Tier I
+    expect(row('bandages')).toEqual([3, 5, 6, 8, 9]); // Tier II
+    expect(row('medkit')).toEqual([5, 7, 9, 11, 14]); // Tier III
+    expect(row('fireFlower')).toEqual([7, 11, 14, 18, 21]); // Tier IV
+    expect(['bandaid', 'bandages', 'medkit'].map(blueprintPrice)).toEqual([6, 9, 14]);
   });
 
   it('selling: half the price new × what’s left, rounded down, at least 1', () => {
     const s = fixtureGame();
-    const jacket = makeItem(s, 'heavyJacket', { quality: 4 }); // Tier 2, 7 durability
+    const jacket = makeItem(s, 'heavyJacket', { quality: 4 }); // Tier II, 7 durability
     jacket.durability = 5;
-    expect(sellPrice(jacket)).toBe(3); // 10 ÷ 2 × 5/7
-    const tent = makeItem(s, 'tent');
+    expect(sellPrice(jacket)).toBe(2); // 8 ÷ 2 × 5/7
+    const tent = makeItem(s, 'tent', { quality: 3 });
     expect(sellPrice(tent)).toBe(2); // a Tier 1 shelter: the full half
     const worn = makeItem(s, 'bandaid', { quality: 1 });
     expect(sellPrice(worn)).toBe(1);
@@ -168,7 +188,7 @@ describe('buying and selling', () => {
       { type: 'sell', hikerId: 'ash', itemUid: item.uid },
       { type: 'sell', hikerId: 'ash', resource: high!, count: 2 },
     );
-    expect(s.caps).toBe(4 + 4);
+    expect(s.caps).toBe(3 + 4);
     expect(hiker(s, 'ash').inventory.bag).toHaveLength(0);
     expect(hiker(s, 'ash').inventory.resources[high!]).toBeUndefined();
   });
@@ -302,7 +322,7 @@ describe('the Workbench', () => {
     hiker(s, 'birch').inventory.resources = Object.fromEntries(RESOURCES.map((r) => [r.id, 3]));
     s = run(s, { type: 'craft', hikerId: 'ash', itemType: 'tool' });
     expect(s.crafting?.options.every((o) => (ITEMS[o.itemId]?.tier ?? 0) >= 2)).toBe(true);
-    s = run(s, { type: 'craftTake', index: 0 });
+    s = run(s, { type: 'craftFlip', index: 0 }, { type: 'craftTake', index: 0 });
     expect(hiker(s, 'ash').inventory.bag).toHaveLength(1);
     expect(hiker(s, 'birch').inventory.resources).not.toEqual(
       Object.fromEntries(RESOURCES.map((r) => [r.id, 3])),
@@ -348,7 +368,7 @@ describe('Rest & Go', () => {
     for (const h of s.hikers) {
       expect(h).toMatchObject({ status: 'active', tileId: s.section.trailheadId, acted: false });
     }
-    expect(hiker(s, 'ash').stats.energy).toBe(5 + BALANCE.sleep.shelteredEnergy);
+    expect(hiker(s, 'ash').stats.energy).toBe(5 + BALANCE.sleep.stationEnergy);
     expect(hiker(s, 'birch').stats.appetite).toBe(before[1]!.appetite);
     expect(hiker(s, 'ash').boosts).toBeUndefined();
     expect(s.log.some((e) => e.kind === 'nextSection')).toBe(true);

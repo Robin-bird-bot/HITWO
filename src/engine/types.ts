@@ -123,6 +123,8 @@ export interface Tile {
   opportunity?: true;
   /** What scouting found out, shown on the map: a card or not, and maybe its kind and tier. */
   scan?: { has: boolean; kind?: 'challenge' | 'opportunity' | 'trial'; tier?: number };
+  /** Binoculars (Phase 12c): the challenges it could be, one of them right, shuffled. */
+  guess?: string[];
   /** Shelters placed on this tile, by a hiker or Ruins. */
   shelters?: PlacedShelter[];
   /** Scavenging here gets extra Luck until a phase number (Hungry Animals). */
@@ -401,14 +403,16 @@ export interface PlacedShelter {
   by?: HikerId;
   /** The pack item it came from, so packing it gives the same card back. */
   itemUid?: string;
-  /** Medic Tent: hikers it has already healed, this time it's up. */
-  healed?: HikerId[];
+  /** Medic Tent: hikers it has healed, as "hikerId@sectionIndex" (once per hiker in each biome). */
+  healed?: string[];
+  /** Its Quality (Phase 12c): sets its sleep Energy. 3 when missing (an older save, Ruins). */
+  quality?: 1 | 2 | 3 | 4 | 5;
 }
 
 export interface ItemInstance {
   uid: string;
   itemId: ItemId;
-  /** Quality 1–5 for tools, food and clothes (3 when missing); none for shelters and trinkets. */
+  /** Quality 1–5 (3 when missing). Shelters and trinkets have one since Phase 12c. */
   quality?: 1 | 2 | 3 | 4 | 5;
   /** Tools: uses left. */
   usesLeft?: number;
@@ -418,14 +422,16 @@ export interface ItemInstance {
   bitesLeft?: number;
   /** Shelters (Phase 10.6): times it can still be set up (full when missing). */
   deploymentsLeft?: number;
-  /** Clothes: days of durability left. */
+  /** Clothes: days of durability left. Trinkets that work while carried: Mana left (days). */
   durability?: number;
   /** Food eaten one bite a day (Advent Calendar): the day of the last bite. */
   lastBiteDay?: number;
   /** Food: gives this much more (or less) Appetite (a challenge's −1, Meatball Soup's +1). */
   appetiteMod?: number;
-  /** Made with a node, which its effect needs (Birkenstocks). */
+  /** Made with a node, which its effect needs (Birkenstocks), or rolled (a Resource Pack). */
   node?: NodeType;
+  /** A Resource Pack that rolled every node (37-item-tiers.md, section 7): any resource. */
+  everyNode?: true;
   /** Clothes: a full durability above the usual (Fort Rock's reward, an Engineering Vest). */
   maxDurability?: number;
   /** Clothes a Stylish hiker has put on: their extra days were given (once per item). */
@@ -520,6 +526,8 @@ export interface Hiker {
    * (26-fixes-and-wyatt-trees.md, section 5.1).
    */
   trails?: { learned: string[]; off?: string[]; levels?: Partial<Record<string, number>> };
+  /** Stat changes waiting for the start of the next phase (LaCroix's −1 Energy). */
+  later?: { stat: StatName; n: number; cause: string }[];
   /** Their morale type, checked at the end of every phase (Phase 10.7). */
   moraleType?: MoraleTypeId;
   /** Has used their action this phase. */
@@ -686,6 +694,13 @@ export interface PendingCraft {
   hikerId: HikerId;
   type: ItemTypeName;
   options: { itemId: ItemId; quality?: 1 | 2 | 3 | 4 | 5 }[];
+  /**
+   * The 3×3 deal (37-item-tiers.md, section 4): how many cards can be flipped,
+   * and which are face up so far. Only a face-up card can be kept. An older
+   * save's deal has neither: every card counts as face up.
+   */
+  flips?: number;
+  flipped?: number[];
   /** Extra durability for clothes (Engineering Vest). */
   durability?: number;
   /** Food: Appetite added to every bite (Garbage Connoisseur's swaps; Phase 10.7). */
@@ -978,8 +993,10 @@ export type Action =
       slots?: PaidSlot[];
       node?: NodeType;
     }
-  /** Take one of the cards a basic craft dealt. */
+  /** Take one of the cards a basic craft dealt (face up). */
   | { type: 'craftTake'; index: number; node?: NodeType }
+  /** Turn one of a basic craft's cards face up (it uses a flip). */
+  | { type: 'craftFlip'; index: number }
   /**
    * Gift Wrapper (uses the action, like crafting): wrap a Present with one of
    * the four recipes. `slots` says who gives what, as for a craft; left out,
@@ -1259,6 +1276,8 @@ export type GameEventBody =
       auto?: true;
     }
   | { kind: 'shelterWornOut'; tileId: TileId; itemId: ItemId; hikerId?: HikerId }
+  /** A card in a general recipe's deal was flipped face up. */
+  | { kind: 'craftFlipped'; hikerId: HikerId; itemId: ItemId }
   /** A hiker crafted an item, from a basic recipe or a blueprint. */
   | {
       kind: 'crafted';

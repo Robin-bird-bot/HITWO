@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { validateAction } from '../applyAction';
-import { lineBetween } from '../map';
+import { besideTileIds, lineBetween } from '../map';
 import { fixtureGame, hiker, place, run } from '../test/fixtures';
 import type { Action, GameState } from '../types';
 import { rolledTier } from '../challenges/pick';
 import { makeItem } from './make';
 
 /** Puts a tool in Ash's bag; returns its uid. */
-function tool(s: GameState, itemId: string): string {
-  const item = makeItem(s, itemId, { quality: 3 });
+function tool(s: GameState, itemId: string, quality: 1 | 2 | 3 | 4 | 5 = 3): string {
+  const item = makeItem(s, itemId, { quality });
   hiker(s, 'ash').inventory.bag.push(item);
   return item.uid;
 }
@@ -45,15 +45,12 @@ describe('scanning', () => {
     );
   });
 
-  it('Security Camera: the kind and tier, and that card opens on landing', () => {
+  it('Trail Camera (was the Security Camera): looks at an adjacent challenge, and it opens on landing', () => {
     let s = game();
     s = run(s, use(tool(s, 'securityCamera'), 'M'));
-    const scan = s.section.tiles.M?.scan;
-    expect(scan?.has).toBe(true);
-    expect(['challenge', 'opportunity', 'trial']).toContain(scan?.kind);
-    expect(scan?.tier).toBe(1);
     const picked = s.section.tiles.M?.revealedCard;
-    expect(picked?.hidden).toBe(true);
+    expect(picked?.cardId).toBeTruthy();
+    expect(picked?.hidden).toBeUndefined();
     s = run(s, { type: 'move', hikerId: 'ash', toTileId: 'M' });
     expect(s.challenge?.cardId).toBe(picked?.cardId);
   });
@@ -75,29 +72,75 @@ describe('scanning', () => {
     }
   });
 
-  it('Linescan: a row, counted', () => {
+  it('Linescan: every challenge in a row is revealed', () => {
     let s = game();
     s = run(s, use(tool(s, 'linescan'), 'M'));
     const event = s.log.findLast((e) => e.kind === 'scouted');
     expect(event).toMatchObject({ row: 1 });
     expect(event?.kind === 'scouted' && [...event.tileIds].sort()).toEqual(['L', 'M', 'R']);
+    for (const id of ['L', 'M', 'R']) {
+      const t = s.section.tiles[id];
+      if (t?.revealedCard) expect(t.revealedCard.hidden, id).toBeUndefined();
+      else expect(t?.scan, id).toEqual({ has: false });
+    }
   });
 });
 
 describe('looking and revealing', () => {
-  it('Binoculars show the card on the map; a Camera shows the nodes too', () => {
+  it('Binoculars: 3 challenges it could be, the real one among them (2 at Quality 5)', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      let s = game(seed);
+      s = run(s, use(tool(s, 'binoculars'), 'M'));
+      const tile = s.section.tiles.M!;
+      if (!tile.guess) {
+        // No challenge there: it says so.
+        expect(tile.scan).toEqual({ has: false });
+        continue;
+      }
+      expect(tile.guess).toHaveLength(3);
+      expect(new Set(tile.guess).size).toBe(3);
+      expect(tile.guess).toContain(tile.revealedCard?.cardId);
+      // The card itself stays hidden.
+      expect(tile.revealedCard?.hidden).toBe(true);
+      expect(validateAction(s, use(tool(s, 'binoculars'), 'M'))).toBe(
+        'Binoculars already looked there.',
+      );
+      let t = game(seed);
+      t = run(t, use(tool(t, 'binoculars', 5), 'M'));
+      expect(t.section.tiles.M?.guess).toHaveLength(2);
+    }
+  });
+
+  it('a Camera reveals the challenge and the nodes', () => {
     let s = game();
     s.section.tiles.M!.nodes = [{ type: 'river', revealed: false }];
-    s = run(s, use(tool(s, 'binoculars'), 'L'), use(tool(s, 'camera'), 'M'));
-    expect(s.section.tiles.L?.revealedCard?.hidden).toBeUndefined();
-    expect(s.section.tiles.L?.revealedCard?.cardId).toBeTruthy();
+    s = run(s, use(tool(s, 'camera'), 'M'));
     expect(s.section.tiles.M?.nodes[0]?.revealed).toBe(true);
-    expect(validateAction(s, use(tool(s, 'binoculars'), 'L'))).toBe('Its card is already showing.');
+    expect(validateAction(s, use(tool(s, 'securityCamera'), 'M'))).toMatch(
+      /Its card is already showing|Someone has already been there/,
+    );
+  });
+
+  it('a Drone Camera reveals a tile and every tile around it', () => {
+    let s = game();
+    s = run(s, use(tool(s, 'droneCamera'), 'M'));
+    const event = s.log.findLast((e) => e.kind === 'scouted');
+    const ids = event?.kind === 'scouted' ? event.tileIds : [];
+    expect(ids).toContain('M');
+    // Every tile around M nobody has reached is in it.
+    for (const id of besideTileIds(s.section, 'M')) {
+      const t = s.section.tiles[id];
+      if (t && !t.visited && t.kind === 'normal') expect(ids, id).toContain(id);
+    }
+    for (const id of ids) {
+      const t = s.section.tiles[id];
+      if (t?.revealedCard) expect(t.revealedCard.hidden, id).toBeUndefined();
+    }
   });
 
   it('a Telescope reaches any tile nobody has been to, and shows a picked card', () => {
     let s = game();
-    s = run(s, use(tool(s, 'securityCamera'), 'M'));
+    s = run(s, use(tool(s, 'binoculars'), 'M'));
     place(s, 'ash', 'L');
     s.section.tiles.L!.visited = true;
     s = run(s, use(tool(s, 'telescope'), 'R'), use(tool(s, 'telescope'), 'M'));

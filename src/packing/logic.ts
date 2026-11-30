@@ -32,8 +32,11 @@ export interface ItemSymbol {
   kind: 'item';
   itemId: ItemId;
   type: PackType;
-  tier: 1 | 2;
+  /** Tier I; Tier II (rare, or a row of 3 or 4); Tier III (the jackpot: 39-phase-12c.md, section 25). */
+  tier: ReelTier;
 }
+
+export type ReelTier = 1 | 2 | 3;
 
 /** A bundle: just its resources (its size is how many). Never in the inventory. */
 export interface BundleSymbol {
@@ -148,7 +151,7 @@ const roomOf = (seat: Seat): number => Math.max(0, seat.bagSlots - seat.start.le
 const pools = new Map<string, readonly ItemId[]>();
 
 /** The items a reel can land on: offered table items of the type and tier, never trait-only ones. */
-export function itemPool(type: PackType, tier: 1 | 2): readonly ItemId[] {
+export function itemPool(type: PackType, tier: ReelTier): readonly ItemId[] {
   const key = `${type}${tier}`;
   let pool = pools.get(key);
   if (!pool) {
@@ -158,9 +161,11 @@ export function itemPool(type: PackType, tier: 1 | 2): readonly ItemId[] {
   return pool;
 }
 
-function itemOf(rng: RngState, type: PackType, tier: 1 | 2): ItemSymbol {
-  const fallback = tier === 2 && !itemPool(type, 2).length ? 1 : tier;
-  return { kind: 'item', itemId: pick(rng, itemPool(type, fallback)), type, tier: fallback };
+/** A random item of a type at a tier, or the nearest lower tier that has one. */
+export function itemOf(rng: RngState, type: PackType, tier: ReelTier): ItemSymbol {
+  let t: ReelTier = tier;
+  while (t > 1 && !itemPool(type, t).length) t = (t - 1) as ReelTier;
+  return { kind: 'item', itemId: pick(rng, itemPool(type, t)), type, tier: t };
 }
 
 function rollType(rng: RngState): PackType {
@@ -284,12 +289,15 @@ export function bestRow(reels: readonly Reel[]): number[] | null {
   return best;
 }
 
-/** Turns a reel's Tier I item into a random Tier II of its type. A Tier II stays as it is. */
-function upgrade(s: PackingState, reel: number): boolean {
+/**
+ * Turns a reel's item into a random one of its type at this tier (Tier II, or
+ * the jackpot's Tier III). One already at that tier or above stays as it is.
+ */
+export function upgrade(s: PackingState, reel: number, tier: ReelTier = 2): boolean {
   const r = s.reels[reel];
   const v = r?.value;
-  if (!r || v?.kind !== 'item' || v.tier === 2 || !itemPool(v.type, 2).length) return false;
-  r.value = itemOf(s.rng, v.type, 2);
+  if (!r || v?.kind !== 'item' || v.tier >= tier || !itemPool(v.type, tier).length) return false;
+  r.value = itemOf(s.rng, v.type, tier);
   return true;
 }
 
@@ -312,22 +320,25 @@ function payBonus(s: PackingState): Bonus | null {
   let kind: BonusKind;
   if (first.kind === 'item') {
     if (row.length >= 5) {
+      // The jackpot: all five turn Tier III (39-phase-12c.md, section 25).
       kind = 'jackpot';
-      for (const i of row) if (upgrade(s, i)) changed.push(i);
+      for (const i of row) if (upgrade(s, i, P.bonuses.jackpotTier)) changed.push(i);
       // Only one of the five can be taken this round.
       s.jackpotOpen = true;
-    } else if (row.length === 4) {
-      kind = 'row4';
+    } else {
+      // A row of 3 turns one of its Tier I reels Tier II; a row of 4 turns all four.
+      kind = row.length === 4 ? 'row4' : 'row3';
       const plain = row.filter((i) => {
         const v = s.reels[i]?.value;
         return v?.kind === 'item' && v.tier === 1;
       });
-      for (let k = 0; k < P.bonuses.fourUpgrades && plain.length; k++) {
+      const n = P.bonuses.rowUpgrades[row.length] ?? 0;
+      for (let k = 0; k < n && plain.length; k++) {
         const i = pick(s.rng, plain);
         plain.splice(plain.indexOf(i), 1);
         if (upgrade(s, i)) changed.push(i);
       }
-    } else kind = 'row3';
+    }
   } else {
     const size = first.resources.length;
     const rowKind = BUNDLE_ROWS[size];

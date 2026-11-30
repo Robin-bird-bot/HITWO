@@ -9,7 +9,7 @@
  */
 import { countSleep } from './counters';
 import { countdownAtCamp } from './health';
-import { wearAtCamp, wearTrinkets } from './items/wear';
+import { drainMana, wearAtCamp } from './items/wear';
 import { tickBoosts } from './items/boosts';
 import { openNext } from './challenges/reveal';
 import { runNightEvent } from './night/nightEvents';
@@ -35,8 +35,6 @@ export function endPhase(state: GameState): void {
   checkTrials(state);
   // Morale types (Phase 10.7), while this phase's moves still count.
   checkMoraleTypes(state);
-  // Trinkets that wear every phase (Merit Badge).
-  wearTrinkets(state);
   for (const h of state.hikers) h.acted = false;
   // Conditions that act each phase (Soaked, Allergies, Burning cooling off), then the tick.
   for (const h of state.hikers) if (h.status === 'active') firePhaseEnd(state, h, state.phase);
@@ -89,6 +87,8 @@ function campStep(state: GameState): void {
   tickConditions(state, 'days');
   // Worn clothes lose a day of durability. (Shelters no longer count nights: Phase 10.6.)
   wearAtCamp(state);
+  // Carried trinkets lose a day of Mana (Phase 12c).
+  drainMana(state);
   // Passed-out hikers left alone count down, last.
   countdownAtCamp(state);
 }

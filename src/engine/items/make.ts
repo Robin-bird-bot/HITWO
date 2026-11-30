@@ -10,7 +10,7 @@
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content/items';
 import type { ItemDef } from '../effects';
-import { pick, weightedPick } from '../rng';
+import { pick, roll, weightedPick } from '../rng';
 import type { GameState, ItemId, ItemInstance, NodeType, RngState } from '../types';
 import { hasQuality, valueAt, type Quality } from './quality';
 
@@ -47,7 +47,7 @@ export function rollQuality(rng: RngState, luck = 0): Quality {
   );
 }
 
-/** An item's Quality: its own, the item's fixed one, or 3. None for shelters and trinkets. */
+/** An item's Quality: its own, the item's fixed one, or 3 (an older save's shelters and trinkets too). */
 export function qualityOf(item: Pick<ItemInstance, 'itemId' | 'quality'>): Quality | undefined {
   const def = ITEMS[item.itemId];
   if (!def || !hasQuality(def)) return undefined;
@@ -60,18 +60,36 @@ export function fullDurability(def: ItemDef, quality: Quality | undefined): numb
   return valueAt(def.durability ?? table, quality);
 }
 
-/** What a full item of this Quality has: uses (tools), bites (food), durability (clothes, worn trinkets). */
+/** A trinket's full Mana at this Quality: its own, or its tier's (37-item-tiers.md, section 5). */
+export function fullMana(def: ItemDef, quality: Quality | undefined): number {
+  const table = BALANCE.items.mana[def.tier] ?? BALANCE.items.mana[1];
+  return valueAt(def.mana ?? table, quality);
+}
+
+/** A shelter's setups at this Quality (37-item-tiers.md, section 6). */
+export const fullSetups = (def: ItemDef, quality: Quality | undefined): number =>
+  Math.max(1, valueAt(def.setups ?? 1, quality));
+
+/**
+ * What a full item of this Quality has: uses (tools), bites (food),
+ * durability (clothes), Mana (trinkets that work while carried) or setups
+ * (shelters).
+ */
 export function fullCounters(
   def: ItemDef,
   quality: Quality | undefined,
-): Pick<ItemInstance, 'usesLeft' | 'bitesLeft' | 'durability'> {
+): Pick<ItemInstance, 'usesLeft' | 'bitesLeft' | 'durability' | 'deploymentsLeft'> {
   if (def.type === 'tool') return { usesLeft: valueAt(def.uses ?? 1, quality) };
   if (def.type === 'food') return { bitesLeft: valueAt(def.bites ?? 1, quality) };
   if (def.type === 'clothes') return { durability: fullDurability(def, quality) };
-  // A trinket that wears out (Phase 10.7).
-  if (def.lasts) return { durability: def.lasts };
+  if (def.type === 'shelter') return { deploymentsLeft: fullSetups(def, quality) };
+  if (hasMana(def)) return { durability: fullMana(def, quality) };
   return {};
 }
+
+/** A trinket that works while carried has Mana; one-use and permanent ones don't. */
+export const hasMana = (def: ItemDef): boolean =>
+  def.type === 'trinket' && def.trinket === 'keep' && !def.retired;
 
 /** Fills in a Quality (3, or the item's fixed one) and full counters where they're missing. */
 export function withDefaults(item: ItemInstance): ItemInstance {
@@ -102,8 +120,21 @@ export function makeItem(
     return { uid, itemId, ...(def ? fullCounters(def, undefined) : {}) };
   const q = def.fixedQuality ?? quality ?? rollQuality(state.rng, luck);
   // A crafter picks the node; found ones get a random one.
-  const made = def.madeWithNode ? { node: node ?? pick(state.rng, NODES) } : {};
+  const made = def.madeWithNode
+    ? { node: node ?? pick(state.rng, NODES) }
+    : def.rollsNode
+      ? rollPackNode(state.rng)
+      : {};
   return { uid, itemId, quality: q, ...fullCounters(def, q), ...made };
+}
+
+/**
+ * A Resource Pack's node, rolled when it's made or found (37-item-tiers.md,
+ * section 7): Forest, River, Wildlife or Mountain, or now and then every node.
+ */
+export function rollPackNode(rng: RngState): { node: NodeType } | { everyNode: true } {
+  if (roll(rng, BALANCE.items.resourcePack.everyNode)) return { everyNode: true };
+  return { node: pick(rng, NODES) };
 }
 
 const NODES: readonly NodeType[] = ['forest', 'river', 'wildlife', 'mountain'];

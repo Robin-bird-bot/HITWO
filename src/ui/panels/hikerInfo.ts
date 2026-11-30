@@ -11,7 +11,7 @@ import {
   blockedByStatus,
   bringReach,
   tileDistance,
-  isSheltered,
+  sleepEnergyFor,
   moraleLuck,
   moveCost,
   scavengeCost,
@@ -446,7 +446,7 @@ export function actionStates(state: GameState, h: Hiker): ActionState[] {
     ...judge(state, [{ type: 'scavenge', hikerId: h.id }], ''),
   };
 
-  const gain = isSheltered(state, h) ? BALANCE.sleep.shelteredEnergy : BALANCE.sleep.energy;
+  const gain = sleepEnergyFor(state, h);
   const sleep: ActionState = {
     id: 'sleep',
     label: 'Sleep',

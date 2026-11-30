@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hike in the Woods: title screen (Phase 12c)</title>
+<style>
+  @font-face { font-family: 'Silkscreen'; src: url('fonts/silkscreen.woff2') format('woff2'); font-display: block; }
+  html, body { margin: 0; height: 100%; background: #0b0920; overflow: hidden; }
+  /* The game's 1600 x 1000 stage, scaled to fit. One art pixel is 5 stage pixels. */
+  #stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 1000px; transform-origin: 0 0; overflow: hidden; }
+  #scene, #over { position: absolute; inset: 0; width: 1600px; height: 1000px; image-rendering: pixelated; }
+  #over { pointer-events: none; }
+  img.px { image-rendering: pixelated; position: absolute; }
+  #logo { left: 225px; top: 30px; width: 1150px; height: 370px; }
+  #logo.drop { animation: drop 0.75s cubic-bezier(.3, .0, .4, 1) both; animation-delay: .35s; }
+  @keyframes drop {
+    0% { transform: translateY(-460px); }
+    62% { transform: translateY(0); }
+    76% { transform: translateY(-25px); }
+    88% { transform: translateY(0); }
+    94% { transform: translateY(-5px); }
+    100% { transform: translateY(0); }
+  }
+
+  /* The menu: Silkscreen at 8 art pixels, a dark 1-pixel outline, cream when picked. */
+  #menu { position: absolute; left: 0; right: 0; top: 450px; display: flex; flex-direction: column; align-items: center; }
+  #menu button {
+    position: relative; display: flex; align-items: center; height: 60px; padding: 0 10px; margin: 0;
+    font: 40px/40px 'Silkscreen', monospace; letter-spacing: 0; color: #f0c48a;
+    background: none; border: 0; cursor: pointer; outline: none;
+    text-shadow: 5px 0 #231a24, -5px 0 #231a24, 0 5px #231a24, 0 -5px #231a24,
+                 5px 5px #231a24, -5px 5px #231a24, 5px -5px #231a24, -5px -5px #231a24, 0 10px #231a24;
+  }
+  #menu button.on { color: #fff1c4; }
+  #menu button.on .label { transform: translateY(-5px); }
+  #menu button.soon { color: #b89a86; }
+  #menu button.soon.on { color: #e0c8b4; }
+  #menu .label { display: inline-block; transition: transform .08s steps(1); }
+  #menu .acorn { position: absolute; left: -32px; top: 6px; width: 35px; height: 45px; visibility: hidden; animation: bob .6s steps(2) infinite; }
+  #menu button.on .acorn { visibility: visible; }
+  #menu .soon-tag { position: relative; margin-left: 15px; width: 100px; height: 45px; top: -5px; }
+  #menu button.shake { animation: shake .3s steps(6); }
+  @keyframes shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-10px); } 40%, 80% { transform: translateX(10px); } }
+  @keyframes bob { 0% { transform: translateX(0); } 50% { transform: translateX(5px); } }
+  #menu .save { margin: -5px 0 10px; }
+  #note { position: absolute; left: 0; right: 0; top: 770px; text-align: center; font: 40px 'Silkscreen', monospace; color: #fff1c4;
+    text-shadow: 5px 0 #231a24, -5px 0 #231a24, 0 5px #231a24, 0 -5px #231a24, 5px 5px #231a24, -5px 5px #231a24, 5px -5px #231a24, -5px -5px #231a24;
+    opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #note.show { opacity: 1; }
+  #build { position: absolute; left: 20px; bottom: 14px; font: 18px system-ui, sans-serif; color: rgba(255, 255, 255, .55); letter-spacing: .04em; }
+
+  /* Preview controls: only in this prototype, not in the game. */
+  body.shot #devbtn { display: none; }
+  #devbtn { position: fixed; right: 10px; top: 10px; z-index: 5; font: 13px system-ui, sans-serif; background: rgba(0,0,0,.55); color: #fff; border: 1px solid rgba(255,255,255,.3); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  #dev { position: fixed; right: 10px; top: 46px; z-index: 5; width: 250px; font: 13px system-ui, sans-serif; color: #fff; background: rgba(10,8,24,.86); border: 1px solid rgba(255,255,255,.2); border-radius: 8px; padding: 10px 12px; display: none; }
+  #dev.open { display: block; }
+  #dev .row { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 10px; }
+  #dev button { font: 12px system-ui, sans-serif; background: #2a2450; color: #fff; border: 1px solid #4a4480; border-radius: 5px; padding: 4px 8px; cursor: pointer; }
+  #dev button.sel { background: #e8733a; border-color: #ffb07a; }
+  #dev input[type=range] { width: 100%; }
+  #dev label { display: block; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <img id="logo" class="px drop" src="logo.png" alt="Hike in the Woods">
+  <canvas id="over" aria-hidden="true"></canvas>
+  <nav id="menu" aria-label="Title menu"></nav>
+  <div id="note">COMING SOON!</div>
+  <div id="build">Hike in the Woods · build 0.12c</div>
+</div>
+
+<button id="devbtn" type="button">Preview controls</button>
+<div id="dev" aria-label="Preview controls">
+  <div>Time of day</div>
+  <input id="time" type="range" min="0" max="1000" value="80">
+  <div class="row" id="jumps">
+    <button data-t="0.15">Day</button><button data-t="0.40">Golden</button><button data-t="0.48">Sunset</button>
+    <button data-t="0.57">Dusk</button><button data-t="0.72">Night</button><button data-t="0.92">Dawn</button>
+  </div>
+  <div>Speed</div>
+  <div class="row" id="speeds"><button data-k="1" class="sel">1×</button><button data-k="4">4×</button><button data-k="12">12×</button></div>
+  <div>Weather (it also comes by itself)</div>
+  <div class="row" id="weathers"><button data-w="clear" class="sel">Clear</button><button data-w="rain">Rain</button><button data-w="snow">Snow</button><button data-w="wind">Wind</button></div>
+  <label><input id="hasSave" type="checkbox" checked> There's a saved hike</label>
+</div>
+
+<script src="scene.js"></script>
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  function fit() {
+    const s = Math.min(innerWidth / 1600, innerHeight / 1000);
+    stage.style.transform = `translate(${-800 * s}px, ${-500 * s}px) scale(${s})`;
+  }
+  addEventListener('resize', fit); fit();
+
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const scene = TitleScene.create(document.getElementById('scene'), { reducedMotion: reduced, overCanvas: document.getElementById('over') });
+  const logo = document.getElementById('logo');
+  if (reduced) logo.classList.remove('drop');
+  else setTimeout(() => scene.puff(160, 76), 350 + 470);
+
+  // ---- A tiny 3x5 pixel font, for the save line under Continue ----
+  const TINY = {
+    A: ['.1.', '1.1', '111', '1.1', '1.1'], B: ['11.', '1.1', '11.', '1.1', '11.'], C: ['.11', '1..', '1..', '1..', '.11'],
+    D: ['11.', '1.1', '1.1', '1.1', '11.'], E: ['111', '1..', '11.', '1..', '111'], F: ['111', '1..', '11.', '1..', '1..'],
+    G: ['.11', '1..', '1.1', '1.1', '.11'], H: ['1.1', '1.1', '111', '1.1', '1.1'], I: ['111', '.1.', '.1.', '.1.', '111'],
+    J: ['..1', '..1', '..1', '1.1', '.1.'], K: ['1.1', '1.1', '11.', '1.1', '1.1'], L: ['1..', '1..', '1..', '1..', '111'],
+    M: ['1...1', '11.11', '1.1.1', '1...1', '1...1'], N: ['1..1', '11.1', '1.11', '1..1', '1..1'], O: ['.1.', '1.1', '1.1', '1.1', '.1.'],
+    P: ['11.', '1.1', '11.', '1..', '1..'], Q: ['.1.', '1.1', '1.1', '11.', '.11'], R: ['11.', '1.1', '11.', '1.1', '1.1'],
+    S: ['.11', '1..', '.1.', '..1', '11.'], T: ['111', '.1.', '.1.', '.1.', '.1.'], U: ['1.1', '1.1', '1.1', '1.1', '111'],
+    V: ['1.1', '1.1', '1.1', '1.1', '.1.'], W: ['1...1', '1...1', '1.1.1', '11.11', '1...1'], X: ['1.1', '1.1', '.1.', '1.1', '1.1'],
+    Y: ['1.1', '1.1', '.1.', '.1.', '.1.'], Z: ['111', '..1', '.1.', '1..', '111'],
+    0: ['111', '1.1', '1.1', '1.1', '111'], 1: ['.1.', '11.', '.1.', '.1.', '111'], 2: ['11.', '..1', '.1.', '1..', '111'],
+    3: ['11.', '..1', '.1.', '..1', '11.'], 4: ['1.1', '1.1', '111', '..1', '..1'], 5: ['111', '1..', '11.', '..1', '11.'],
+    6: ['.11', '1..', '111', '1.1', '111'], 7: ['111', '..1', '.1.', '.1.', '.1.'], 8: ['111', '1.1', '111', '1.1', '111'],
+    9: ['111', '1.1', '111', '..1', '11.'], '·': ['.', '.', '1', '.', '.'], ',': ['.', '.', '.', '1', '1'], ':': ['.', '1', '.', '1', '.'],
+    '-': ['...', '...', '111', '...', '...'], ' ': ['..', '..', '..', '..', '..'],
+  };
+  function tinyText(str, color) {
+    const glyphs = [...str.toUpperCase()].map((ch) => TINY[ch] || TINY[' ']);
+    const w = glyphs.reduce((n, g) => n + g[0].length + 1, 1) + 1, h = 7;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g2 = c.getContext('2d'), on = [];
+    let x = 2;
+    glyphs.forEach((g) => { g.forEach((row, y) => [...row].forEach((ch, i) => { if (ch === '1') on.push([x + i, y + 1]); })); x += g[0].length + 1; });
+    g2.fillStyle = '#231a24';
+    on.forEach(([px, py]) => g2.fillRect(px + 1, py + 1, 1, 1));
+    g2.fillStyle = color;
+    on.forEach(([px, py]) => g2.fillRect(px, py, 1, 1));
+    c.style.width = w * 5 + 'px'; c.style.height = h * 5 + 'px';
+    return c;
+  }
+
+  // ---- The menu ----
+  const MAIN = [
+    { id: 'single', label: 'SINGLEPLAYER' },
+    { id: 'multi', label: 'MULTIPLAYER', soon: true },
+    { id: 'gallery', label: 'GALLERY', soon: true },
+    { id: 'shop', label: 'SHOP', soon: true },
+    { id: 'settings', label: 'SETTINGS' },
+  ];
+  const save = { line: 'DAY 3 · MEADOW' };
+  const hasSave = () => document.getElementById('hasSave').checked;
+  const SINGLE = () => [
+    ...(hasSave() ? [{ id: 'continue', label: 'CONTINUE', save: save.line }] : []),
+    { id: 'new', label: 'NEW HIKE' },
+    { id: 'back', label: 'BACK' },
+  ];
+  const menu = document.getElementById('menu'), note = document.getElementById('note');
+  let page = 'main', items = MAIN, picked = 0;
+
+  function render() {
+    menu.innerHTML = '';
+    items.forEach((it, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = (it.soon ? 'soon ' : '') + (i === picked ? 'on' : '');
+      b.innerHTML = `<img class="px acorn" src="acorn.png" alt=""><span class="label">${it.label}</span>` +
+        (it.soon ? '<img class="px soon-tag" src="soon.png" alt="(coming soon)">' : '');
+      if (it.soon) b.setAttribute('aria-disabled', 'true');
+      b.addEventListener('mouseenter', () => { picked = i; mark(); });
+      b.addEventListener('click', () => { picked = i; mark(); choose(); });
+      menu.appendChild(b);
+      if (it.save) {
+        const s = tinyText(it.save, '#e3c6ee');
+        s.className = 'px save'; s.setAttribute('role', 'img'); s.setAttribute('aria-label', it.save);
+        s.style.position = 'relative';
+        menu.appendChild(s);
+      }
+    });
+  }
+  function mark() { [...menu.querySelectorAll('button')].forEach((b, i) => b.classList.toggle('on', i === picked)); }
+  let noteTimer = 0;
+  function say(text) {
+    note.textContent = text; note.classList.add('show');
+    clearTimeout(noteTimer); noteTimer = setTimeout(() => note.classList.remove('show'), 1300);
+  }
+  function choose() {
+    const it = items[picked];
+    if (it.soon) {
+      const b = menu.querySelectorAll('button')[picked];
+      b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+      say(`${it.label}: COMING SOON!`);
+      return;
+    }
+    if (it.id === 'single') { page = 'single'; items = SINGLE(); picked = 0; render(); return; }
+    if (it.id === 'back') { page = 'main'; items = MAIN; picked = 0; render(); return; }
+    if (it.id === 'continue') return say('CONTINUING YOUR HIKE…');
+    if (it.id === 'new') return say('OFF TO PICK HIKERS…');
+    if (it.id === 'settings') return say('SETTINGS OPEN HERE');
+  }
+  addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (['ArrowDown', 's', 'S'].includes(e.key)) { picked = (picked + 1) % items.length; mark(); e.preventDefault(); }
+    else if (['ArrowUp', 'w', 'W'].includes(e.key)) { picked = (picked + items.length - 1) % items.length; mark(); e.preventDefault(); }
+    else if (e.key === 'Enter' || e.key === ' ') { choose(); e.preventDefault(); }
+    else if (e.key === 'Escape' && page === 'single') { page = 'main'; items = MAIN; picked = 0; render(); }
+  });
+  render();
+
+  // ---- Preview controls ----
+  const dev = document.getElementById('dev');
+  document.getElementById('devbtn').onclick = () => dev.classList.toggle('open');
+  const time = document.getElementById('time');
+  time.oninput = () => scene.setTime(time.value / 1000);
+  setInterval(() => { if (document.activeElement !== time) time.value = Math.round(scene.getTime() * 1000); }, 250);
+  document.querySelectorAll('#jumps button').forEach((b) => b.onclick = () => scene.setTime(+b.dataset.t));
+  function pick(group, b) { group.querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === b)); }
+  document.querySelectorAll('#speeds button').forEach((b) => b.onclick = () => { scene.setSpeed(+b.dataset.k); pick(b.parentNode, b); });
+  document.querySelectorAll('#weathers button').forEach((b) => b.onclick = () => { scene.setWeather(b.dataset.w); pick(b.parentNode, b); });
+  document.getElementById('hasSave').onchange = () => { if (page === 'single') { items = SINGLE(); picked = 0; render(); } };
+  // Testing hooks for screenshots: ?t=0.48&w=rain&page=single
+  const q = new URLSearchParams(location.search);
+  if (q.has('shot')) document.body.classList.add('shot');
+  if (q.has('t')) scene.setTime(+q.get('t'));
+  if (q.has('w')) scene.setWeather(q.get('w'));
+  if (q.get('page') === 'single') { page = 'single'; items = SINGLE(); render(); }
+  if (q.has('hx')) scene.placeHikers(+q.get('hx'), +(q.get('dir') || 1));
+  if (q.has('pick')) { picked = +q.get('pick'); mark(); }
+  window.__scene = scene;
+})();
+</script>
+</body>
+</html>

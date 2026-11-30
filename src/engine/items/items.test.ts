@@ -23,14 +23,44 @@ const wear = (s: GameState, id: string, itemId: string, quality: 1 | 2 | 3 | 4 |
   return item;
 };
 
-describe('finds', () => {
-  it('come at the biome’s tier, one higher about 10% of the time', () => {
+describe('finds (37-item-tiers.md, section 2)', () => {
+  it('come at a set tier, one higher about 10% of the time', () => {
     const rng = seedRng(3);
     let higher = 0;
     const n = 4000;
     for (let i = 0; i < n; i++) if (foundTier(rng, 1) === 2) higher += 1;
     expect(higher / n).toBeCloseTo(BALANCE.items.findHigher, 1);
-    expect(foundTier(seedRng(1), 3)).toBe(3); // never above Tier 3
+    expect(foundTier(seedRng(1), 5)).toBe(5); // never above Tier V
+  });
+
+  it('roll the biome’s shop weights; only the Alpine reaches a V (about 2.5%)', () => {
+    const n = 8000;
+    const share = (biome: number) => {
+      const rng = seedRng(7 + biome);
+      const counts: Record<number, number> = {};
+      const weights = BALANCE.station.tierWeights[biome]!;
+      for (let i = 0; i < n; i++) {
+        const t = foundTier(rng, weights);
+        counts[t] = (counts[t] ?? 0) + 1;
+      }
+      return (t: number) => (counts[t] ?? 0) / n;
+    };
+    const meadow = share(0);
+    expect(meadow(1)).toBeCloseTo(0.75 * 0.9, 1);
+    expect(meadow(3)).toBeCloseTo(0.025, 1);
+    expect(meadow(5)).toBe(0);
+    const alpine = share(2);
+    expect(alpine(2)).toBe(0);
+    expect(alpine(5)).toBeGreaterThan(0.015);
+    expect(alpine(5)).toBeLessThan(0.035);
+  });
+
+  it('shops sell by the same weights: Meadow I and II, Rainforest II and III, Alpine III and IV', () => {
+    expect(BALANCE.station.tierWeights).toEqual([
+      { 1: 75, 2: 25 },
+      { 2: 75, 3: 25 },
+      { 3: 75, 4: 25 },
+    ]);
   });
 });
 
@@ -40,14 +70,15 @@ describe('durability and uses', () => {
     wear(s, 'ash', 'cozySweater');
     give(s, 'ash', 'flannel');
     s = run(toNight(s), END);
-    expect(hiker(s, 'ash').inventory.equipped.body?.durability).toBe(6);
+    // A Tier III sweater (8) and a Tier II flannel (7) at Quality 3.
+    expect(hiker(s, 'ash').inventory.equipped.body?.durability).toBe(7);
     expect(hiker(s, 'ash').inventory.bag[0]?.durability).toBe(7);
   });
 
   it('clothes at 0 durability are gone', () => {
     const s = fixtureGame();
     const sweater = wear(s, 'ash', 'cozySweater');
-    expect(loseDurability(s, hiker(s, 'ash'), sweater, 9, 'test')).toBe(7);
+    expect(loseDurability(s, hiker(s, 'ash'), sweater, 9, 'test')).toBe(8);
     expect(hiker(s, 'ash').inventory.equipped.body).toBeUndefined();
     expect(s.log.at(-1)).toMatchObject({ kind: 'itemGone', itemId: 'cozySweater', why: 'worn' });
   });
@@ -55,7 +86,7 @@ describe('durability and uses', () => {
   it('tools at 0 uses are gone', () => {
     const s = fixtureGame();
     const scanner = give(s, 'ash', 'scanner');
-    loseUses(s, hiker(s, 'ash'), scanner, 2, 'test');
+    loseUses(s, hiker(s, 'ash'), scanner, 3, 'test');
     expect(scanner.usesLeft).toBe(1);
     loseUses(s, hiker(s, 'ash'), scanner, 1, 'test');
     expect(hiker(s, 'ash').inventory.bag).toEqual([]);
@@ -146,10 +177,10 @@ describe('debug and saves', () => {
       op: { kind: 'giveItem', hikerId: 'ash', itemId: 'scanner', quality: 5 },
     });
     const scanner = hiker(s, 'ash').inventory.bag[0] as ItemInstance;
-    expect(scanner).toMatchObject({ quality: 5, usesLeft: 4 });
+    expect(scanner).toMatchObject({ quality: 5, usesLeft: 5 });
     scanner.usesLeft = 1;
     s = run(s, { type: 'debug', op: { kind: 'refillItems', hikerId: 'ash' } });
-    expect(hiker(s, 'ash').inventory.bag[0]?.usesLeft).toBe(4);
+    expect(hiker(s, 'ash').inventory.bag[0]?.usesLeft).toBe(5);
   });
 
   it('an older save’s recorded wear and lost uses come off', () => {
@@ -162,7 +193,8 @@ describe('debug and saves', () => {
     };
     const loaded = deserialize(JSON.stringify({ ...v7, saveVersion: 7 }));
     if (!loaded.ok) throw new Error('not loaded');
-    expect(loaded.state.hikers[0]!.inventory.equipped.body).toMatchObject({ durability: 8 });
+    // Tier V clothes last 12 days at Quality 3 now; 2 days of wear came off.
+    expect(loaded.state.hikers[0]!.inventory.equipped.body).toMatchObject({ durability: 10 });
     expect(loaded.state.hikers[0]!.inventory.equipped.body).not.toHaveProperty('wear');
   });
 });

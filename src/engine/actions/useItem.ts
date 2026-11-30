@@ -28,7 +28,8 @@ import { loseUses, removeItem } from '../items/wear';
 import { noteGone } from '../items/gone';
 import { pushEvent } from '../log';
 import { adjacentTileIds, hikersOnTile, tileNodeTypes } from '../map';
-import { nextFloat, pick } from '../rng';
+import { int, nextFloat, pick } from '../rng';
+import { phaseIndex } from '../challenges/trials';
 import { TRAITS } from '../../content/traits';
 import {
   addTraitSlot,
@@ -53,7 +54,11 @@ import type {
   ResourceId,
   SlotType,
   StatName,
+  WeatherId,
 } from '../types';
+import { WEATHER_IDS, WEATHERS } from '../../content/weather';
+import { restartWeather } from '../weather';
+import { resetTrails } from '../trails';
 import { findHiker, mustFindHiker, notActiveReason } from './common';
 
 type UseAction = Extract<Action, { type: 'useItem' }>;
@@ -72,6 +77,9 @@ const STAT_NAME: Record<StatName, string> = {
   morale: 'Morale',
 };
 
+/** The weathers a Weather Totem can pick (Clear included). */
+export const WEATHER_CHOICES: readonly WeatherId[] = WEATHER_IDS;
+
 /** A hiker's negative conditions: the ones a Bandaid or a Medkit can cure. */
 export function negativeConditions(hiker: Hiker): ConditionInstance[] {
   return hiker.conditions.filter((c) => CONDITIONS[c.id]?.kind === 'negative');
@@ -87,7 +95,8 @@ export type UseChoice =
   | 'tile'
   | 'slotType'
   | 'traitSlot'
-  | 'copy';
+  | 'copy'
+  | 'weather';
 
 export function choiceOfUse(use: ItemUse): UseChoice | undefined {
   if (use.map?.pick) return 'tile';
@@ -95,7 +104,8 @@ export function choiceOfUse(use: ItemUse): UseChoice | undefined {
   if (use.swapTrait) return 'traitSlot';
   if (use.copyTrait) return 'copy';
   if (use.pickCondition) return 'condition';
-  if (use.fillStat) return 'stat';
+  if (use.fillStat || use.raiseStat) return 'stat';
+  if (use.weather) return 'weather';
   if (use.addNode) return 'node';
   if (use.boost?.chooseResource) return 'resource';
   if (use.repair?.which === 'one') return 'clothes';
@@ -180,7 +190,8 @@ function choiceReason(
   if (!kind) return choice === undefined ? undefined : `${def.name} doesn’t need a pick.`;
   if (choice === undefined) {
     return {
-      stat: 'Pick a stat to fill.',
+      stat: use.raiseStat ? 'Pick a stat to raise.' : 'Pick a stat to fill.',
+      weather: 'Pick the weather.',
       node: 'Pick a node to add.',
       resource: 'Pick a resource.',
       clothes: 'Pick a clothing item.',
@@ -207,6 +218,10 @@ function choiceReason(
       return (STATS as readonly string[]).includes(choice)
         ? undefined
         : 'Pick Appetite, Energy or Morale.';
+    case 'weather':
+      return (WEATHER_CHOICES as readonly string[]).includes(choice)
+        ? undefined
+        : 'That isn’t a kind of weather.';
     case 'node':
       return (nodeChoices(state, user) as string[]).includes(choice)
         ? undefined
@@ -262,8 +277,25 @@ function uselessReason(
     }
     return undefined;
   }
-  // Raising a maximum, the caps bonus and XP always do something.
-  if (use.capsBonus || use.maxStat || use.levelXp) return undefined;
+  // Raising a maximum, the caps bonus, XP, skill points and the weather always do something.
+  if (use.capsBonus || use.maxStat || use.levelXp || use.skillPoints || use.weather) {
+    return undefined;
+  }
+  if (use.resetTrails) {
+    return (target.trails?.learned.length ?? 0) > 1 ||
+      Object.keys(target.trails?.levels ?? {}).length
+      ? undefined
+      : `${target.name} has nothing to reset yet.`;
+  }
+  if (use.raiseStat) {
+    const stat = action.choice as StatName;
+    const own = user.inventory.bag.find((i) => i.uid === action.itemUid);
+    const at = valueAt(def.values?.[use.raiseStat], own ? qualityOf(own) : undefined);
+    const to = Math.min(at, statMax(state, target, stat));
+    return target.stats[stat] < to
+      ? undefined
+      : `${target.name}’s ${STAT_NAME[stat]} is already ${target.stats[stat]}.`;
+  }
   if (use.randomTrait) {
     return photoTraitPool(target).length
       ? undefined
@@ -281,6 +313,8 @@ function uselessReason(
       : undefined;
   }
   if (use.abundance) {
+    // The Industrial Fertilizer's Luck still helps when Abundance is full.
+    if (use.tileLuck) return undefined;
     return state.abundance < BALANCE.abundance.max ? undefined : 'Abundance is already full.';
   }
   if (use.addNode) {
@@ -316,7 +350,8 @@ function uselessReason(
       ((use.injuries ?? 0) > 0 && t.injuries > 0) ||
       (use.cures ?? []).some((id) => hasCondition(t, id)) ||
       ((!!use.pickCondition || !!use.allNegative) && negativeConditions(t).length > 0) ||
-      (!!use.morale && t.stats.morale < statMax(state, t, 'morale')),
+      (!!use.morale && t.stats.morale < statMax(state, t, 'morale')) ||
+      (!!use.adds && !hasCondition(t, use.adds.id)),
   );
   return helps ? undefined : no;
 }
@@ -394,12 +429,48 @@ export function applyUse(state: GameState, action: UseAction): void {
       addCondition(state, t, use.gives.id, days, use.gives.unit, def.name);
     }
     if (use.morale) changeStat(state, t, 'morale', v(use.morale), def.name);
+    if (use.adds) addCondition(state, t, use.adds.id, use.adds.n, use.adds.unit, def.name);
   }
 
   if (use.fillStat) {
     const stat = action.choice as StatName;
     const missing = statMax(state, target, stat) - target.stats[stat];
     if (missing > 0) changeStat(state, target, stat, missing, def.name);
+  }
+  if (use.raiseStat) {
+    // Raised to its value, never to more than the maximum (37-item-tiers.md, section 7).
+    const stat = action.choice as StatName;
+    const to = Math.min(v(use.raiseStat), statMax(state, target, stat));
+    if (to > target.stats[stat]) changeStat(state, target, stat, to - target.stats[stat], def.name);
+  }
+  if (use.tileLuck && tile) {
+    // Luck scavenging on this tile for the rest of this phase (Industrial Fertilizer).
+    const now = phaseIndex(state);
+    const amount = v(use.tileLuck);
+    const was = tile.luckBonus && tile.luckBonus.until >= now ? tile.luckBonus.amount : 0;
+    tile.luckBonus = {
+      amount: was + amount,
+      until: Math.max(now, tile.luckBonus?.until ?? now),
+      cause: def.name,
+    };
+    details.push(`+${amount} Luck scavenging here this phase`);
+  }
+  if (use.weather && action.choice) {
+    restartWeather(state, action.choice as WeatherId);
+    details.push(
+      `the weather is now ${WEATHERS[action.choice as WeatherId]?.name ?? action.choice}`,
+    );
+  }
+  if (use.skillPoints) {
+    const { lo, hi } = use.skillPoints;
+    const n = lo === hi ? lo : int(state.rng, lo, hi);
+    const party = (state.party ??= { xp: 0, level: 0, points: 0 });
+    party.points += n;
+    details.push(`+${n} skill point${n === 1 ? '' : 's'}`);
+  }
+  if (use.resetTrails) {
+    const refunded = resetTrails(state, target);
+    details.push(`${refunded} point${refunded === 1 ? '' : 's'} back`);
   }
   if (use.averageStats) {
     // Each stat evened out separately, rounded down. No other effects join in.
@@ -433,7 +504,12 @@ export function applyUse(state: GameState, action: UseAction): void {
     details.push(`a ${NODE_NAME[node]} node added`);
   }
   if (use.resources) {
-    const from = use.resources.node;
+    // A Resource Pack gives its own node's (or, with every node, any).
+    const from = use.resources.ofPack
+      ? item.everyNode
+        ? undefined
+        : item.node
+      : use.resources.node;
     const pool = RESOURCES.filter((r) => !from || r.node === from).map((r) => r.id);
     const got = Array.from({ length: v(use.resources.value) }, () => pick(state.rng, pool));
     gainResources(state, target, got, def.name);
@@ -453,7 +529,7 @@ export function applyUse(state: GameState, action: UseAction): void {
       details.push(`a Choice card for ${NODE_NAME[choice as NodeType]}`);
   }
   if (use.map) {
-    const did = applyMapUse(state, user, item.itemId, use.map, action.choice);
+    const did = applyMapUse(state, user, item.itemId, use.map, action.choice, quality);
     if (did) details.push(did);
   }
   if (use.capsBonus) {
@@ -469,10 +545,10 @@ export function applyUse(state: GameState, action: UseAction): void {
     details.push(`maximum ${STAT_NAME[stat]} now ${statMax(state, target, stat)}`);
   }
   if (use.levelXp) {
-    // A share of what the party's next level takes, rolled (60–100% by default).
+    // A share of what the party's next level takes, rolled (Diploma 60–100%, Associate's 20–40%).
     const level = partyOf(state).level;
     const step = xpForLevel(level + 1) - xpForLevel(level);
-    const { min, max } = BALANCE.items.diplomaXp;
+    const { min, max } = use.levelXp;
     const share = min + nextFloat(state.rng) * (max - min);
     const got = gainXp(state, target, Math.ceil(step * share), 'item', def.name);
     details.push(`+${got} XP`);

@@ -14,8 +14,8 @@ import { PARTY_COLORS } from '../content/partyColors';
 import { TEST_HIKERS } from '../content/testHikers';
 import { STEPS, TREES_BY_HIKER } from '../content/trails/trees';
 import { syncTrailSlots } from './trails';
-import { RENAMED_ITEMS } from '../content/items';
-import { withDefaults } from './items/make';
+import { ITEMS, RENAMED_ITEMS } from '../content/items';
+import { fullMana, hasMana, withDefaults } from './items/make';
 import { shelterDeployments } from './items/shelters';
 import {
   NODE_TYPES,
@@ -23,6 +23,7 @@ import {
   type ActiveTrial,
   type GameState,
   type ItemInstance,
+  type NodeType,
   type Tile,
   type WeatherState,
 } from './types';
@@ -31,7 +32,7 @@ import { CARDS } from '../content/challenges';
 import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 
-export const SAVE_VERSION = 27;
+export const SAVE_VERSION = 28;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -110,7 +111,60 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // section 17). A save that bought levels 2 to 4 of those steps gets the
   // points back.
   26: (save) => refundFreeCraftLevels(save),
+  // Phase 12c (37-item-tiers.md, section 11): the four node packs become a
+  // Resource Pack of their node, shelters and trinkets get Quality 3, and
+  // carried trinkets with Mana get their Quality 3 Mana. An open craft from
+  // before the 3×3 deal keeps every card face up.
+  27: (save) => phase12cItems(save),
 };
+
+/** The four node packs, merged into the Resource Pack (37-item-tiers.md, section 7). */
+const OLD_PACKS: Readonly<Record<string, NodeType>> = {
+  forestPack: 'forest',
+  riverPack: 'river',
+  wildlifePack: 'wildlife',
+  mountainPack: 'mountain',
+};
+
+/** One item (an instance, a placed shelter or a deal's card) for Phase 12c. */
+function phase12cItem(v: SaveData): void {
+  if (!isString(v.itemId)) return;
+  const isInstance = isString(v.uid);
+  const node = OLD_PACKS[v.itemId];
+  if (node) {
+    v.itemId = 'resourcePack';
+    if (isInstance) v.node = node;
+  } else if (v.itemId === 'resourcePack' && isInstance && !v.node && !v.everyNode) {
+    // The old Resource Pack gave resources of any kind: every node.
+    v.everyNode = true;
+  }
+  const def = ITEMS[String(v.itemId)];
+  if (!def || !isInstance) return;
+  if ((def.type === 'shelter' || def.type === 'trinket') && !isNumber(v.quality)) v.quality = 3;
+  // A carried trinket that works while carried: its Quality 3 Mana (placed shelters have none).
+  if (hasMana(def) && !('deploymentsLeft' in v)) v.durability = fullMana(def, 3);
+}
+
+/** Walks the whole save for items and blueprint lists (bags, shops, tiles, the next section). */
+function phase12cWalk(v: unknown, key = ''): unknown {
+  if (Array.isArray(v)) {
+    if ((key === 'blueprints' || key === 'tempBlueprints') && v.every(isString)) {
+      return [...new Set(v.map((id) => (OLD_PACKS[id] ? 'resourcePack' : id)))];
+    }
+    return v.map((x) => phase12cWalk(x));
+  }
+  if (!isRecord(v)) return v;
+  phase12cItem(v);
+  for (const [k, x] of Object.entries(v)) v[k] = phase12cWalk(x, k);
+  return v;
+}
+
+function phase12cItems(save: SaveData): SaveData {
+  // Everything but the RNG might hold an item (the log's ids get renamed too).
+  const { rng, ...rest } = save;
+  const out = phase12cWalk(structuredClone(rest)) as SaveData;
+  return { ...out, ...(rng !== undefined ? { rng } : {}) };
+}
 
 /** The four crafting steps that had levels for crafting with no Energy (Nov 27 to 28). */
 const FREE_CRAFT_STEPS = ['ellie-chef-t1', 'gdog-chef-t1', 'gdog-tailor-t1', 'wink-architect-t1'];

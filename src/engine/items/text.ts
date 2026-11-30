@@ -28,19 +28,37 @@ const NODE_NAME: Record<NodeType, string> = {
   mountain: 'Mountain',
 };
 
+/** An item's node: the one it was made with or rolled, every node (a Resource Pack), or none yet. */
+export type ItemNode = NodeType | 'every';
+
+/** The node words in a card's text: {node} (Birkenstocks) and {packNode} (a Resource Pack). */
+function withNode(text: string, node: ItemNode | undefined): string {
+  return text
+    .replace(
+      '{node}',
+      node && node !== 'every' ? `a ${NODE_NAME[node]} node` : 'its node (picked when made)',
+    )
+    .replace(
+      '{packNode}',
+      node === 'every' ? 'every node' : node ? `the ${NODE_NAME[node]} node` : 'its node',
+    );
+}
+
+/** An item instance's node for its card. */
+export const nodeOfItem = (item: { node?: NodeType; everyNode?: true } | undefined) =>
+  item?.everyNode ? ('every' as const) : item?.node;
+
 /**
  * The effect text as the card shows it, at this Quality. {node} is the node
- * the item was made with (Birkenstocks), or "its node" on a blank card.
+ * the item was made with (Birkenstocks), or "its node" on a blank card;
+ * {packNode} is the node a Resource Pack rolled.
  */
-export function itemText(def: ItemDef, quality?: Quality, node?: NodeType): string {
+export function itemText(def: ItemDef, quality?: Quality, node?: ItemNode): string {
   // A trinket that gave or swapped traits (Phase 10.7).
   if (def.retired) return 'Retired.';
   const value = (key: string) =>
     def.values?.[key] !== undefined ? valueAt(def.values[key], quality) : undefined;
-  const text = def.text.replace(
-    '{node}',
-    node ? `a ${NODE_NAME[node]} node` : 'its node (picked when made)',
-  );
+  const text = withNode(def.text, node);
   // Optional parts: dropped when their value (or any value inside) is 0.
   const kept = text.replace(
     /\[(?:(\w+)\?)?([^\]]*)\]/g,
@@ -74,13 +92,10 @@ export const rangeWords = ({ min, max }: { min: number; max: number }) =>
  * that only shows at some Qualities says from which ("(Quality 4+)").
  * Items with no Quality, or a fixed one, read as usual.
  */
-export function itemRangeText(def: ItemDef, node?: NodeType): string {
+export function itemRangeText(def: ItemDef, node?: ItemNode): string {
   if (!hasQuality(def) || def.fixedQuality) return itemText(def, def.fixedQuality, node);
   const raw = (key: string) => def.values?.[key];
-  const text = def.text.replace(
-    '{node}',
-    node ? `a ${NODE_NAME[node]} node` : 'its node (picked when made)',
-  );
+  const text = withNode(def.text, node);
   // Optional parts: kept at the Qualities where none of their values is 0.
   const kept = text.replace(
     /\[(?:(\w+)\?)?([^\]]*)\]/g,
@@ -131,13 +146,10 @@ function fillRange(
  * across Qualities 1–5 (uses, bites or durability; a shelter's deployments).
  */
 export function counterRange(def: ItemDef): { min: number; max: number } | undefined {
-  if (def.type === 'shelter') {
-    return def.deployments ? { min: def.deployments, max: def.deployments } : undefined;
-  }
   const qualities = def.fixedQuality ? [def.fixedQuality] : QUALITIES;
   const counts = qualities.map((q) => {
     const full = fullCounters(def, q);
-    return full.usesLeft ?? full.bitesLeft ?? full.durability ?? 0;
+    return full.usesLeft ?? full.bitesLeft ?? full.durability ?? full.deploymentsLeft ?? 0;
   });
   const max = Math.max(...counts);
   return max > 0 ? { min: Math.min(...counts), max } : undefined;

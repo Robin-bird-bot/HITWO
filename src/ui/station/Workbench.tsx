@@ -34,6 +34,7 @@ import {
   type PaidSlot,
 } from '../../engine';
 import { Face, Made, PartIcons, PickBody, Slot, Swap } from '../craft/CraftWindow';
+import { dealKey } from '../craft/dealKey';
 import { partLabel, payWords, recipeWords, resName } from '../craft/craftWords';
 import { Icon } from '../icons/Icon';
 import { usePreview, withPreview } from '../preview/preview';
@@ -45,7 +46,7 @@ import { WrapBody } from '../presents/WrapWindow';
 import countTag from '../items/CountTag.module.css';
 import styles from './Workbench.module.css';
 
-const NUMERAL = ['', 'I', 'II', 'III', 'IV'];
+const NUMERAL = ['', 'I', 'II', 'III', 'IV', 'V'];
 const NODES: readonly NodeType[] = ['forest', 'river', 'wildlife', 'mountain'];
 
 export function Workbench({
@@ -93,12 +94,12 @@ export function Workbench({
     return (
       <div className={styles.panelWide}>
         <PickBody
-          key={state.nextEventId}
+          key={dealKey(state)}
           state={state}
           hiker={crafter}
           simple
-          cardWidth={150}
-          room={560}
+          cardWidth={104}
+          onFlip={(index) => onDispatch({ type: 'craftFlip', index })}
           onTake={(index, node) =>
             dispatch({ type: 'craftTake', index, ...(node ? { node } : {}) })
           }
@@ -338,7 +339,7 @@ function CraftHere({
             disabled={!!reason}
             onClick={() => onCraft(action)}
           >
-            {bp ? `CRAFT THE ${bp.name.toUpperCase()}` : 'CRAFT · PICK 1 OF 3'}
+            {bp ? `CRAFT THE ${bp.name.toUpperCase()}` : 'CRAFT · FLIP 3, KEEP 1'}
           </button>
           <span className={styles.small} data-reason={reason ? true : undefined}>
             {reason ?? `Free here: no action. ${payWords(state, slots)}.`}

@@ -343,7 +343,7 @@ describe('the lines', () => {
       { creatureId: 'raccoons', hit: 'ash' },
       'swapItemFar',
     );
-    expect(hit.text).toBe('The raccoons swapped Ash’s Energy Drink for Birch’s Bandaid.');
+    expect(hit.text).toBe('The raccoons swapped Ash’s Kirkland Energy Drink for Birch’s Bandaid.');
     expect(hiker(s, 'ash').inventory.bag.map((i) => i.itemId)).toEqual(['bandaid']);
     expect(hiker(s, 'birch').inventory.bag.map((i) => i.itemId)).toEqual(['energyDrink']);
   });

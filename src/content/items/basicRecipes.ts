@@ -1,39 +1,47 @@
 /**
- * The basic recipes (docs/design/03-items.md, "Basic recipes"): each type has
- * one key resource (pick from 2 or 3, and the key is 2 of the same one: Wyatt,
- * Nov 13) plus a broad part, any mix from a wide group. Trinkets take 5
- * different resources picked at random, a new set after every trinket. Higher
- * tiers add to the key and broad parts (BALANCE.items.craftTierExtra).
+ * The general recipes (37-item-tiers.md, section 4; Phase 12c): each type has
+ * one key resource (2 or 3 of the same one, picked from a list: Wyatt, Nov 13)
+ * plus a broad part (any mix from a wide group), and from Tier II up accent
+ * resources too. Trinkets take 5 different resources picked at random, a new
+ * set after every trinket, plus their accents. The numbers are in
+ * BALANCE.items.craft.general.
  */
+import { BALANCE } from '../../config/balance';
 import type { ItemType } from '../../engine/effects';
-import type { NodeType, ResourceId } from '../../engine/types';
+import type { Recipe, RecipePart } from '../../engine/items/recipe';
+import type { ResourceId } from '../../engine/types';
 
-export interface BasicRecipe {
-  key?: { n: number; ids: readonly ResourceId[] };
-  broad: { n: number; nodes?: readonly NodeType[]; any?: true };
+const G = BALANCE.items.craft.general;
+
+/** Trinkets: this many different random resources. */
+export const TRINKET_RESOURCES = G.trinket.different;
+
+/** A tier's row of a table (Tier I is the first), clamped to the table. */
+const rowOf = <T>(rows: readonly T[], tier: number): T | undefined =>
+  rows[Math.max(0, Math.min(rows.length - 1, tier - 1))];
+
+/**
+ * A type's general recipe at a tier. A trinket's needs its random set
+ * (`different`, at least TRINKET_RESOURCES of them).
+ */
+export function generalRecipe(
+  type: Exclude<ItemType, 'present'>,
+  tier: number,
+  different: readonly ResourceId[] = [],
+): Recipe {
+  if (type === 'trinket') {
+    const row = rowOf(G.trinket.tiers, tier);
+    return [
+      ...different.slice(0, TRINKET_RESOURCES).map((id): RecipePart => ({ n: 1, ids: [id] })),
+      ...(row?.accents ?? []).map((a): RecipePart => ({ n: a.n, ids: a.ids, mix: true })),
+    ];
+  }
+  const t = G[type];
+  const row = rowOf(t.tiers, tier);
+  if (!row) return [];
+  return [
+    { n: row.key, ids: t.key },
+    ...row.accents.map((a): RecipePart => ({ n: a.n, ids: a.ids, mix: true })),
+    { n: row.broad, ...(t.broad.any ? { any: true as const } : { nodes: t.broad.nodes ?? [] }) },
+  ];
 }
-
-export const BASIC_RECIPES: Readonly<
-  Record<Exclude<ItemType, 'trinket' | 'present'>, BasicRecipe>
-> = {
-  tool: {
-    key: { n: 2, ids: ['metal', 'wood'] },
-    broad: { n: 3, nodes: ['mountain', 'forest'] },
-  },
-  clothes: {
-    key: { n: 2, ids: ['fur', 'moss'] },
-    broad: { n: 3, nodes: ['wildlife', 'forest'] },
-  },
-  food: {
-    key: { n: 2, ids: ['fish', 'meat', 'mushroom'] },
-    broad: { n: 2, nodes: ['forest', 'river'] },
-  },
-  // Phase 10.6: 1 less (6 → 5) now that shelters are carried. TODO(wyatt): first guess.
-  shelter: {
-    key: { n: 3, ids: ['wood', 'stone'] },
-    broad: { n: 2, any: true },
-  },
-};
-
-/** Trinkets: this many different random resources at Tier 1. */
-export const TRINKET_RESOURCES = 5;

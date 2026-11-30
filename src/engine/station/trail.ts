@@ -43,7 +43,8 @@ const S = BALANCE.station;
 const WANTS: readonly Wanted[] = ['tool', 'clothes', 'food'];
 const OFFERS = ['tool', 'clothes', 'food', 'shelter'] as const;
 
-const sellable = (d: ItemDef) => !d.notFound;
+/** Never Tier V or an item that isn't sold (the Weather Totem). */
+const sellable = (d: ItemDef) => !d.notFound && !d.notSold && d.tier <= BALANCE.items.craft.maxTier;
 const anything = () => OFFERED_ITEMS.filter((d) => sellable(d) && d.type !== 'trinket');
 const trinkets = () => OFFERED_ITEMS.filter((d) => sellable(d) && d.type === 'trinket');
 
@@ -95,7 +96,7 @@ function rollMerchant(state: GameState): TrailShop {
 }
 
 function rollTrader(state: GameState): TrailShop {
-  const tier = Math.min(3, state.section.tier + S.traderTierAbove);
+  const tier = Math.min(S.traderMaxTier, state.section.tier + S.traderTierAbove);
   const type = pick(state.rng, OFFERS);
   const ofType = OFFERED_ITEMS.filter((d) => sellable(d) && d.type === type);
   const atTier = ofType.filter((d) => d.tier === tier);

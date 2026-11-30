@@ -1,10 +1,9 @@
 import { noteSleep } from '../challenges/trials';
-import { BALANCE } from '../../config/balance';
 import { computeGain, fireHook, sleepsByDay, fireAction, fireTileSleep } from '../effects';
 import { pushEvent } from '../log';
 import { changeStat } from '../stats';
 import type { Action, GameState } from '../types';
-import { isSheltered } from '../map';
+import { sleepEnergyFor } from '../items/shelters';
 import { findHiker, mustFindHiker, phaseActionReason, spendAction } from './common';
 
 type SleepAction = Extract<Action, { type: 'sleep' }>;
@@ -24,7 +23,8 @@ export function validateSleep(state: GameState, action: SleepAction): string | u
 
 export function applySleep(state: GameState, action: SleepAction): void {
   const hiker = mustFindHiker(state, action.hikerId);
-  const base = isSheltered(state, hiker) ? BALANCE.sleep.shelteredEnergy : BALANCE.sleep.energy;
+  // The shelter's own Energy, by its Quality (37-item-tiers.md, section 6).
+  const base = sleepEnergyFor(state, hiker);
   const gain = computeGain(
     state,
     [hiker],

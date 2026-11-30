@@ -1,5 +1,8 @@
 /**
- * Map tools (03-items.md, the Moving and Challenges tools; Phase 8 step 8).
+ * Map tools (37-item-tiers.md, section 7; 03-items.md before it).
+ * Phase 12c: Binoculars show 3 challenges a tile could be (2 at Quality 5),
+ * the Trail Camera looks, Linescan reveals a row, and the Drone Camera
+ * reveals a tile and every tile around it.
  * "Adjacent" is the glossary's: connected to the hiker's tile by a line.
  * TODO(wyatt): "around you" (Minesweeper, Radar Scanner) and the Trampoline's
  * "next to you" read as every tile touching the hiker's on the grid.
@@ -20,7 +23,10 @@ import { bringCarried, carryMoveReason } from '../actions/carry';
 import { enterTile, tileEntryReason } from '../actions/common';
 import { noteArrival } from '../challenges/trials';
 import { peekTile, revealCardOn, revealTile, triggers } from '../challenges/reveal';
-import { tileTier } from '../challenges/pick';
+import { decoyChallenges, tileTier } from '../challenges/pick';
+import { CARDS } from '../../content/challenges';
+import { valueAt, type Quality } from './quality';
+import { pick } from '../rng';
 import type { ItemUse } from '../effects';
 import { pushEvent } from '../log';
 import { checkInArrivals } from '../station/checkIn';
@@ -51,6 +57,13 @@ export function mapTargets(state: GameState, hiker: Hiker, map: MapUse): TileId[
 /** Unvisited trail tiles around the hiker, on the grid. */
 const around = (state: GameState, hiker: Hiker) =>
   besideTileIds(state.section, hiker.tileId).filter((id) => {
+    const t = state.section.tiles[id];
+    return !!t && !t.visited && t.kind === 'normal';
+  });
+
+/** A tile and every tile around it on the grid, the ones nobody has reached (the Drone Camera). */
+const areaOf = (state: GameState, tileId: TileId) =>
+  [tileId, ...besideTileIds(state.section, tileId)].filter((id) => {
     const t = state.section.tiles[id];
     return !!t && !t.visited && t.kind === 'normal';
   });
@@ -92,18 +105,25 @@ export function mapUseReason(
     case 'kind':
     case 'look':
     case 'reveal':
+    case 'guess':
+    case 'revealArea':
     case 'remove':
     case 'lower':
       if (!tile) return 'Pick a tile on the map.';
+      // The Drone Camera's tile can be one reached already, as long as one around it isn't.
+      if (map.does === 'revealArea') {
+        return areaOf(state, tile.id).length ? undefined : 'Every tile there has been reached.';
+      }
       if (tile.visited) return 'Someone has already been there.';
       if (tile.kind !== 'normal') return 'Nothing to find there.';
       if (
-        (map.does === 'look' || map.does === 'reveal') &&
+        (map.does === 'look' || map.does === 'reveal' || map.does === 'guess') &&
         tile.revealedCard &&
         !tile.revealedCard.hidden
       ) {
         return 'Its card is already showing.';
       }
+      if (map.does === 'guess' && tile.guess) return 'Binoculars already looked there.';
       if ((map.does === 'remove' || map.does === 'lower') && tile.scan?.has === false) {
         return `There’s no challenge on ${tileWord(tile)}.`;
       }
@@ -116,6 +136,7 @@ export function mapUseReason(
     case 'countAround':
       return around(state, hiker).length ? undefined : 'Every tile around here has been reached.';
     case 'countRow':
+    case 'revealRow':
       if (!tile) return 'Pick a row on the map.';
       return inRow(state, tile.row).length ? undefined : 'Every tile in that row has been reached.';
     case 'pave': {
@@ -147,6 +168,7 @@ export function applyMapUse(
   itemId: ItemId,
   map: MapUse,
   choice: string | undefined,
+  quality?: Quality,
 ): string | undefined {
   const tile = choice ? state.section.tiles[choice] : undefined;
   const scout = (tileIds: TileId[], counts?: ReturnType<typeof countKinds>, row?: number) =>
@@ -203,6 +225,44 @@ export function applyMapUse(
       if (!shown) tile.scan = { has: false };
       if (map.does === 'reveal') for (const n of tile.nodes) n.revealed = true;
       return shown ? undefined : 'nothing there';
+    }
+    case 'revealRow':
+    case 'revealArea': {
+      if (!tile) return undefined;
+      const ids = map.does === 'revealRow' ? inRow(state, tile.row) : areaOf(state, tile.id);
+      const name = ITEMS[itemId]?.name ?? 'a scouting tool';
+      let found = 0;
+      for (const id of ids) {
+        const t = state.section.tiles[id];
+        if (!t) continue;
+        const shown = revealCardOn(state, id, name);
+        if (shown) found += 1;
+        else if (!t.revealedCard) t.scan = { has: false };
+        for (const n of t.nodes) n.revealed = true;
+      }
+      scout(ids, undefined, map.does === 'revealRow' ? tile.row : undefined);
+      return `${found} challenge${found === 1 ? '' : 's'} revealed`;
+    }
+    case 'guess': {
+      if (!tile) return undefined;
+      const seen = peekTile(state, tile.id);
+      const real = tile.revealedCard;
+      // On a tile with no challenge, it says so (Claude's detail).
+      if (!seen.has || seen.kind !== 'challenge' || !real) {
+        tile.scan = { has: false };
+        scout([tile.id]);
+        return 'no challenge there';
+      }
+      const def = ITEMS[itemId];
+      const options = Math.max(1, valueAt(def?.values?.options ?? 3, quality));
+      const decoys = decoyChallenges(state, state.rng, tile, real.tier, real.cardId, options - 1);
+      // The real one goes in at a random spot among the decoys.
+      const at = decoys.length ? pick(state.rng, [...decoys.keys(), decoys.length]) : 0;
+      const guess = [...decoys.slice(0, at), real.cardId, ...decoys.slice(at)];
+      tile.guess = guess;
+      scout([tile.id]);
+      const names = guess.map((id) => CARDS[id]?.name ?? id);
+      return `it could be ${names.slice(0, -1).join(', ')}${names.length > 1 ? ' or ' : ''}${names.at(-1)}`;
     }
     case 'pave': {
       const line = choice ? lineBetween(state.section, hiker.tileId, choice) : undefined;

@@ -43,8 +43,11 @@ export interface DealInput {
   nodeTypeWeight?: Partial<Record<NodeType, Partial<Record<ScavengeCardType, number>>>>;
   /** Debug only: deal these types first, in order, where they can happen. */
   forceTypes?: readonly ScavengeCardType[];
-  /** The tier item finds come at: the biome's (Wyatt, Nov 7). */
-  itemTier?: number;
+  /**
+   * The biome's tier weights that item finds are rolled on (37-item-tiers.md,
+   * section 2: the shops' weights), or a set tier.
+   */
+  itemTier?: number | Readonly<Record<number, number>>;
   /** Multipliers on single resources, on cards of one resource (Swiss Army Knife). */
   resourceWeight?: Partial<Record<ResourceId, number>>;
   /** Cards dealt on top of `count`, of a set type and node (a Supply Map's Choice card). */
@@ -278,7 +281,7 @@ function contents(
   node: NodeType | null,
   bounty: boolean,
   otherNodes: readonly NodeType[],
-  itemTier = 1,
+  itemTier: DealInput['itemTier'] = 1,
   resourceWeight: DealInput['resourceWeight'] = {},
 ): ScavengeCard {
   const card: ScavengeCard = {
@@ -366,7 +369,15 @@ function contents(
         const options = findableAt(type, foundTier(rng, itemTier)).filter(
           (o) => !items.includes(o.id),
         );
-        if (options.length) items.push(pick(rng, options).id);
+        // A Resource Pack counts as 2 entries (37-item-tiers.md, section 7).
+        if (options.length) {
+          items.push(
+            weightedPick(
+              rng,
+              options.map((o) => ({ item: o.id, weight: o.rollsNode?.entries ?? 1 })),
+            ),
+          );
+        }
       }
       card.items = items;
       // An item card shows the real item: its Quality is rolled now (the plain curve).
@@ -377,10 +388,24 @@ function contents(
   return card;
 }
 
-/** A found item's tier: the biome's, and now and then one higher (BALANCE.items.findHigher). */
-export function foundTier(rng: RngState, tier: number): number {
+/**
+ * A found item's tier (37-item-tiers.md, section 2): rolled on the biome's
+ * weights (or a set tier), and now and then one higher (BALANCE.items.findHigher).
+ * Only an Alpine find one tier up reaches Tier V.
+ */
+export function foundTier(
+  rng: RngState,
+  tier: number | Readonly<Record<number, number>> = 1,
+): number {
+  const base =
+    typeof tier === 'number'
+      ? tier
+      : weightedPick(
+          rng,
+          Object.entries(tier).map(([t, weight]) => ({ item: Number(t), weight })),
+        );
   const top = BALANCE.items.maxFoundTier;
-  return Math.min(top, roll(rng, BALANCE.items.findHigher) ? tier + 1 : tier);
+  return Math.min(top, roll(rng, BALANCE.items.findHigher) ? base + 1 : base);
 }
 
 /** Items of a type to find at a tier, or the nearest lower tier that has some. */

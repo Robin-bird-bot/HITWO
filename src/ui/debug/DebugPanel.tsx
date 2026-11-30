@@ -745,7 +745,7 @@ function CraftDebug({ hikers, onApply }: { hikers: Hiker[]; onApply(action: Acti
           onChange={(e) => setTier(Number(e.target.value))}
           aria-label="Craft tier"
         >
-          {[1, 2, 3].map((t) => (
+          {[1, 2, 3, 4].map((t) => (
             <option key={t} value={t}>
               Tier {t}
             </option>

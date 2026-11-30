@@ -78,6 +78,7 @@ export {
 } from './thresholds';
 export { adjacentTileIds, hikersOnTile, isAlone, lineBetween } from './map';
 export { isSheltered } from './actions/sleep';
+export { sleepEnergyFor } from './items/shelters';
 export { SAVE_VERSION, serialize, deserialize, type LoadResult, type LoadFailure } from './save';
 export { generateSection, type SectionOptions } from './trail/generate';
 export { checkSection } from './trail/check';
@@ -98,9 +99,11 @@ export {
   resourceChoices,
   choiceOfUse,
   targetOfUse,
+  WEATHER_CHOICES,
   type UseChoice,
 } from './actions/useItem';
 export { biteAppetite } from './actions/eat';
+export { flipsOf } from './actions/craft';
 export { tradesAnywhere } from './effects';
 export {
   QUALITIES,
@@ -110,7 +113,14 @@ export {
   type Quality,
   type QualityValues,
 } from './items/quality';
-export { counterRange, itemRangeText, itemText, rangeWords, valueRange } from './items/text';
+export {
+  counterRange,
+  itemRangeText,
+  itemText,
+  nodeOfItem,
+  rangeWords,
+  valueRange,
+} from './items/text';
 export { recipeSize, type Recipe, type RecipePart } from './items/recipe';
 export {
   durabilityLeft,
@@ -118,6 +128,8 @@ export {
   usesLeftOf,
   fullCounters,
   fullDurability,
+  fullMana,
+  hasMana,
   makeItem,
   qualityOdds,
   qualityOf,

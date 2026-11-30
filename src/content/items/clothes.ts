@@ -1,5 +1,6 @@
 /**
- * Clothes (docs/design/03-items.md, "Clothes"): three slots, Gear, Body and
+ * Clothes (docs/design/37-item-tiers.md, section 9; 03-items.md before it). Bracketed first
+ * guesses are in BALANCE.itemNumbers. Three slots, Gear, Body and
  * Feet (shoes or socks: one or the other). Anyone can wear anything.
  * Durability is in days, from the tier (BALANCE.items.durability) unless the
  * item says otherwise. Effects work while worn: hooks (`hooksAt` knows the
@@ -10,9 +11,22 @@ import { BALANCE } from '../../config/balance';
 import type { CostQuery, EffectContext, Hooks, ItemDef } from '../../engine/effects';
 import { isHungry } from '../../engine/thresholds';
 import type { Hiker, Line, StatName } from '../../engine/types';
-import { item, q } from './build';
+import { NUM, item, qn, qnCost } from './build';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** A tier's durability plus some days, at each Quality (the Plain Shirt). */
+const plusDays = (
+  base: readonly number[] | undefined,
+  extra: readonly number[],
+): [number, number, number, number, number] =>
+  [0, 1, 2, 3, 4].map((i) => (base?.[i] ?? 0) + (extra[i] ?? 0)) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
 
 /** What crossing a line costs in Appetite before any change: base, extra and night. */
 const appetiteBefore = (state: EffectContext['state'], line: Line) =>
@@ -74,7 +88,7 @@ const GEAR: ItemDef[] = [
     id: 'hikingStick',
     name: 'Hiking Stick',
     tier: 1,
-    values: { cost: q(3, 2, 2, 2, 1) },
+    values: { cost: qnCost(NUM.hikingStick?.cost) },
     text: 'When Hungry, moving alone costs no Appetite; each time, the stick loses {cost} durability.',
     recipe: 'Wood 3, Fur 1, any 2',
     // TODO(wyatt): "moving alone" read as the Move action (not Move All).
@@ -97,9 +111,9 @@ const GEAR: ItemDef[] = [
   gear({
     id: 'glasses',
     name: 'Glasses',
-    tier: 1,
-    values: { rerolls: q(1, 1, 1, 1, 2) },
-    text: 'When scavenging, reroll {rerolls} card{rerolls:s}.',
+    tier: 2,
+    values: { rerolls: qn(NUM.glasses?.rerolls) },
+    text: 'When scavenging, can reroll {rerolls} card{rerolls:s}.',
     recipe: 'Shell 2, Metal 1, any 3',
     hooksAt: (v) => ({
       modifyScavenge: () => ({
@@ -114,7 +128,7 @@ const GEAR: ItemDef[] = [
     id: 'backpack',
     name: 'Backpack',
     tier: 2,
-    values: { items: q(1, 2, 2, 2, 3) },
+    values: { items: qn(NUM.backpack?.items) },
     text: 'Carry {items} more item{items:s}.',
     recipe: 'Fur 2, Moss 2, Metal 1, any 2',
     hooksAt: (v) => ({
@@ -125,9 +139,9 @@ const GEAR: ItemDef[] = [
   gear({
     id: 'snackPack',
     name: 'Snack Pack',
-    tier: 2,
-    values: { pct: q(10, 15, 15, 15, 20) },
-    text: 'Each phase, a {pct}% chance to gain 1 Appetite; each time it does, it loses 1 durability.',
+    tier: 1,
+    values: { pct: qn(NUM.snackPack?.pct) },
+    text: 'Each phase, a {pct}% chance to gain 1 Appetite; each time, it loses 1 durability.',
     recipe: 'Moss 2, Fur 1, Meat 1, Salt 1, any 2',
     hooksAt: (v, self) => ({
       onPhaseEnd: (_e, ctx) => {
@@ -156,8 +170,8 @@ const GEAR: ItemDef[] = [
   gear({
     id: 'thinkingCap',
     name: 'Thinking Cap',
-    tier: 2,
-    values: { xp: q(1, 1, 1, 1, 2) },
+    tier: 3,
+    values: { xp: qn(NUM.thinkingCap?.xp) },
     text: '+{xp} XP from every source.',
     recipe: 'Fur 2, Moss 1, any 4',
     // Each time the wearer gains XP (not XP passed on by Wise or a VR Headset).
@@ -166,8 +180,8 @@ const GEAR: ItemDef[] = [
   gear({
     id: 'vrHeadset',
     name: 'VR Headset',
-    tier: 2,
-    values: { xp: q(1, 1, 1, 1, 2) },
+    tier: 3,
+    values: { xp: qn(NUM.vrHeadset?.xp) },
     text: 'Gains {xp} XP whenever another hiker on this tile gains XP.',
     recipe: 'Metal 2, Oil 1, Shell 1, Flint 1, any 2',
     hooksAt: (v) => ({
@@ -191,7 +205,7 @@ const GEAR: ItemDef[] = [
     id: 'fannyPack',
     name: 'Fanny Pack',
     tier: 1,
-    values: { resources: q(1, 2, 3, 4, 5) },
+    values: { resources: qn(NUM.fannyPack?.resources) },
     text: 'Carry {resources} more resource{resources:s}.',
     recipe: 'Fur 2, Oil 1, any 3',
     hooksAt: (v) => ({
@@ -205,8 +219,8 @@ const BODY: ItemDef[] = [
   body({
     id: 'harness',
     name: 'Harness',
-    tier: 3,
-    values: { cost: q(5, 4, 4, 4, 3) },
+    tier: 4,
+    values: { cost: qnCost(NUM.harness?.cost) },
     text: 'Turns a failed challenge into a pass, at the cost of {cost} durability.',
     recipe: 'Fur 3, Metal 2, Bones 1, any 3',
     // In the challenge window, when it has that much durability left.
@@ -215,8 +229,8 @@ const BODY: ItemDef[] = [
   body({
     id: 'discoHarness',
     name: 'Disco Harness',
-    tier: 2,
-    values: { pct: q(40, 50, 50, 50, 60) },
+    tier: 3,
+    values: { pct: qn(NUM.discoHarness?.pct) },
     text: 'Hikers on this tile are {pct}% less likely to be hit by night events.',
     recipe: 'Fur 2, Shell 2, Oil 1, any 2',
     hooksAt: (v) => ({ nightShield: () => v('pct') }),
@@ -224,9 +238,9 @@ const BODY: ItemDef[] = [
   body({
     id: 'pajamas',
     name: 'Pajamas',
-    tier: 1,
-    values: { energy: q(1, 1, 1, 1, 2) },
-    text: '+{energy} Energy from sleeping. Scavenging costs this 1 durability.',
+    tier: 2,
+    values: { energy: qn(NUM.pajamas?.energy) },
+    text: '+{energy} Energy from sleeping. Scavenging costs it 1 durability.',
     recipe: 'Fur 2, Moss 2, any 2',
     hooksAt: (v, self) => ({
       modifyGain: (q) =>
@@ -238,17 +252,17 @@ const BODY: ItemDef[] = [
     id: 'plainShirt',
     name: 'Plain Shirt',
     tier: 1,
-    values: { extra: q(1, 2, 2, 2, 3) },
-    // Tier 1's durability (4/5/5/5/6) plus its extra days.
-    durability: q(5, 7, 7, 7, 9),
-    text: 'No ability, but cheap, and it lasts {extra} day{extra:s} longer than other Tier 1 clothes.',
+    values: { extra: qn(NUM.plainShirt?.extra) },
+    // Tier I's durability plus its extra days.
+    durability: plusDays(BALANCE.items.durability[1], qn(NUM.plainShirt?.extra)),
+    text: 'No ability, but cheap, and lasts {extra} day{extra:s} longer than other Tier I clothes.',
     recipe: 'Moss 2, Fur 1, any 2',
   }),
   body({
     id: 'heavyJacket',
     name: 'Heavy Jacket',
     tier: 2,
-    values: { pct: q(20, 25, 25, 25, 35) },
+    values: { pct: qn(NUM.heavyJacket?.pct) },
     text: 'A {pct}% chance not to lose durability, from any source.',
     recipe: 'Fur 3, Oil 1, Metal 1, any 2',
     wearSave: { value: 'pct' },
@@ -257,7 +271,7 @@ const BODY: ItemDef[] = [
     id: 'pufferJacket',
     name: 'Puffer Jacket',
     tier: 3,
-    values: { cost: q(3, 2, 2, 2, 1) },
+    values: { cost: qnCost(NUM.pufferJacket?.cost) },
     text: 'Blocks a negative condition, at the cost of {cost} durability.',
     recipe: 'Fur 3, Oil 2, Seaweed 1, Metal 1, any 2',
     // TODO(wyatt): it blocks every negative condition, on its own.
@@ -271,7 +285,7 @@ const BODY: ItemDef[] = [
   body({
     id: 'jeans',
     name: 'Jeans',
-    tier: 1,
+    tier: 2,
     text: 'Scavenging costs 1 less Energy; each time, it loses 1 durability.',
     recipe: 'Moss 3, Metal 1, any 2',
     hooksAt: (_v, self) => ({
@@ -286,7 +300,7 @@ const BODY: ItemDef[] = [
     id: 'flannel',
     name: 'Flannel',
     tier: 2,
-    values: { cards: q(1, 1, 1, 1, 2) },
+    values: { cards: qn(NUM.flannel?.cards) },
     text: 'When scavenging, see {cards} extra card{cards:s}.',
     recipe: 'Fur 2, Moss 2, any 3',
     hooksAt: (v) => ({
@@ -302,7 +316,7 @@ const BODY: ItemDef[] = [
     id: 'engineeringVest',
     name: 'Engineering Vest',
     tier: 2,
-    values: { durability: q(1, 1, 1, 2, 2) },
+    values: { durability: qn(NUM.engineeringVest?.durability) },
     text: 'Clothes this hiker crafts get +{durability} durability.',
     recipe: 'Fur 2, Metal 1, Oil 1, Moss 1, any 2',
     hooksAt: (v) => ({
@@ -320,8 +334,8 @@ const BODY: ItemDef[] = [
   body({
     id: 'cozySweater',
     name: 'Cozy Sweater',
-    tier: 2,
-    values: { morale: q(1, 1, 1, 1, 2) },
+    tier: 3,
+    values: { morale: qn(NUM.cozySweater?.morale) },
     text: '+{morale} to all Morale this hiker gains.',
     recipe: 'Fur 4, Moss 1, any 2',
     hooksAt: (v) => ({
@@ -333,7 +347,7 @@ const BODY: ItemDef[] = [
     id: 'fancyAttire',
     name: 'Fancy Attire',
     tier: 3,
-    values: { caps: q(1, 1, 1, 1, 2) },
+    values: { caps: qn(NUM.fancyAttire?.caps) },
     text: '+{caps} to all caps the party gains.',
     recipe: 'Fur 2, Shell 2, Metal 1, any 4',
     hooksAt: (v) => ({
@@ -344,7 +358,7 @@ const BODY: ItemDef[] = [
   body({
     id: 'rainJacket',
     name: 'Rain Jacket',
-    tier: 1,
+    tier: 2,
     text: 'Can’t become Wet or Soaked.',
     recipe: 'Seaweed 2, Oil 1, Moss 1, any 2',
     hooks: { blockCondition: (id) => id === 'wet' || id === 'soaked' },
@@ -355,7 +369,7 @@ const SHOES: ItemDef[] = [
   shoes({
     id: 'joggingShoes',
     name: 'Jogging Shoes',
-    tier: 3,
+    tier: 4,
     text: 'This hiker’s first move each phase doesn’t use their action.',
     recipe: 'Fur 2, Oil 2, Metal 1, any 4',
     freeMove: 'eachPhase',
@@ -432,7 +446,7 @@ const SHOES: ItemDef[] = [
     id: 'birkenstocks',
     name: 'Birkenstocks',
     tier: 1,
-    values: { pct: q(60, 75, 75, 75, 90) },
+    values: { pct: qn(NUM.birkenstocks?.pct) },
     // {node} is the node they were made with, or "its node (picked when made)" on a blank card.
     text: 'On a tile with {node}, a {pct}% chance not to lose durability.',
     recipe: 'Wood 2, Fur 1, any 3',
@@ -442,7 +456,7 @@ const SHOES: ItemDef[] = [
   shoes({
     id: 'liftedBoots',
     name: 'Lifted Boots',
-    tier: 3,
+    tier: 4,
     text: 'When using Move All with exactly 1 other hiker, that hiker gets another action.',
     recipe: 'Fur 2, Oil 2, Metal 1, any 4',
     // TODO(wyatt): "another action" read as the move not using theirs.
@@ -460,7 +474,8 @@ const sock = (
     id,
     name,
     tier: 1,
-    values: { pct: q(15, 20, 20, 20, 30) },
+    // Chances raised (Wyatt, 37-item-tiers.md).
+    values: { pct: qn(NUM.socks?.pct) },
     text,
     recipe: 'Fur 2, Moss 1, any 3',
     hooksAt,
@@ -470,13 +485,13 @@ const SOCKS: ItemDef[] = [
   sock(
     'dogSocks',
     'Dog Socks',
-    'At the start of each phase, a {pct}% chance for each Dog on this tile to gain 1 Morale (at most 1).',
+    'At the start of each phase, a {pct}% chance to gain 1 Morale for each Dog on this tile (at most 1).',
     familySocks('dog', 'Dog Socks'),
   ),
   sock(
     'catSocks',
     'Cat Socks',
-    'At the start of each phase, a {pct}% chance for each Cat on this tile to gain 1 Morale (at most 1).',
+    'At the start of each phase, a {pct}% chance to gain 1 Morale for each Cat on this tile (at most 1).',
     familySocks('cat', 'Cat Socks'),
   ),
   sock(
@@ -509,4 +524,23 @@ const SOCKS: ItemDef[] = [
   })),
 ];
 
-export const CLOTHES: readonly ItemDef[] = [...GEAR, ...BODY, ...SHOES, ...SOCKS];
+/** Gear (Phase 12c). */
+const SUBSTITUTE_FRIEND: ItemDef = gear({
+  // New (Wyatt). It works once Sit by the Fire comes in (39-phase-12c.md, section 22).
+  id: 'substituteFriend',
+  name: 'Substitute Friend',
+  tier: 1,
+  text: 'This hiker gains Morale from sitting by the fire even with no other hiker there.',
+  recipe: 'Fur 2, Grass 1, Moss 1, any 2',
+  // Switched on with Sit by the Fire (the phase-12c-fire branch).
+  enabled: false,
+  notYet: 'It works once Sit by the Fire comes in.',
+});
+
+export const CLOTHES: readonly ItemDef[] = [
+  ...GEAR,
+  SUBSTITUTE_FRIEND,
+  ...BODY,
+  ...SHOES,
+  ...SOCKS,
+];

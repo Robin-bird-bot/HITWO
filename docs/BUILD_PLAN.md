@@ -1920,6 +1920,20 @@ Numbers in [brackets] are first guesses: in `balance.ts` (`audio` and `ui.overha
 
 **Tests:** `36`, section 18. **Next:** an item and perk audit (Wyatt).
 
+### Phase 12c: items, trees and fixes
+
+(New in the Nov 29 update: `docs/UPDATE-2026-11-29-phase-12c.md`. The specs are `docs/design/37-item-tiers.md` (items), `38-hiker-trees.md` (trees) and `39-phase-12c.md` (the game and UI changes, Sit by the Fire, the 3×3 deal, the title and the packing rows). Prototypes: `docs/mockups/phase-12c/` (the infoboard and the title). Art: `public/assets/items/` (25 item pictures), `public/assets/infoboard/` (8 textures), `public/assets/title/` (logo, acorn cursor, SOON tag) and the Silkscreen font.)
+
+Wyatt's item audit and his Phase 12b playthrough (Nov 29): items in Tiers I–V with Quality for numbers and tier for effects (`37-item-tiers.md`); updated and new Skill Trails, with levels at low tiers and four more playable hikers (`38-hiker-trees.md`); Sit by the Fire; the 3×3 crafting deal; a new look for the Trail Infoboard; a pixel-art title screen; and Wyatt's other game and UI changes (`39-phase-12c.md`).
+
+**Build, in this order (one branch and PR each)**
+1. **`phase-12c-items`** (`37`): five tiers and the tier tables; Quality for shelters and trinkets, Mana for trinkets, sleep Energy per shelter; the general recipes for Tiers II–IV and the Quality limit; every item change, the 18 new items with Wyatt's art; the 3×3 crafting deal (`37`, section 4; `39`, section 23); the packing slots' new rows (`39`, section 25); the save migration.
+2. **`phase-12c-fire`** (`39`, section 22): Sit by the Fire, and everything that waited on it.
+3. **`phase-12c-trees`** (`38`): the levels and upgrade rules, the 10 hikers' trees, the 4 new hikers unlocked, trails reset in old saves, every tree a "Path".
+4. **`phase-12c-ui`** (`39`, sections 1–21 and 24): #12 (panels over the challenge preview) first, then the rest, with the infoboard's new look (#2) and the pixel-art title screen (section 24).
+
+**Tests:** `37`, section 11; `38`, Tests; `39`, sections 22 and 25.
+
 ---
 
 ## Phase 13: Objectives and scoring

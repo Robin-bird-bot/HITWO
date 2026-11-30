@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { ITEMS, isOffered } from '../../content/items';
 import { itemText } from '../items/text';
-import { gainXp } from '../xp';
+import { gainXp, partyOf } from '../xp';
 import { validateAction } from '../applyAction';
-import { makeItem } from '../items/make';
+import { fullMana, makeItem } from '../items/make';
+import { scavengeSetup } from '../scavenge/setup';
 import type { HikerSetup } from '../newGame';
 import { END, fixtureGame, fixtureHiker, hiker, run } from '../test/fixtures';
 import type { Action, Family, GameState, SlotType } from '../types';
@@ -71,47 +72,92 @@ describe('retired trinkets (Phase 10.7: no more giving or swapping traits)', () 
   );
 });
 
-describe('trinkets that wear out (Phase 10.7)', () => {
+describe('trinkets with Mana (37-item-tiers.md, section 5)', () => {
   const carry = (s: GameState, id: string) => {
-    const item = makeItem(s, id);
+    const item = makeItem(s, id, { quality: 3 });
     hiker(s, 'ash').inventory.bag.push(item);
     return item;
   };
+  const mana = (id: string) => fullMana(ITEMS[id]!, 3);
 
-  it('Field Notebook: XP from scavenging is doubled; −1 durability each time; gone at 0', () => {
+  it('Field Notebook: XP from scavenging is doubled, and it doesn’t wear per use', () => {
     const s = game({ slots: [] });
     const book = carry(s, 'fieldNotebook');
-    expect(book.durability).toBe(BALANCE.items.fieldNotebook.durability);
+    expect(book.durability).toBe(mana('fieldNotebook'));
     expect(gainXp(s, hiker(s, 'ash'), 2, 'scavenge', 'test')).toBe(4);
-    expect(book.durability).toBe(BALANCE.items.fieldNotebook.durability - 1);
-    // Other XP isn't doubled, and doesn't wear it.
     expect(gainXp(s, hiker(s, 'ash'), 2, 'challenge', 'test')).toBe(2);
-    expect(book.durability).toBe(BALANCE.items.fieldNotebook.durability - 1);
-    book.durability = 1;
-    gainXp(s, hiker(s, 'ash'), 2, 'scavenge', 'test');
-    expect(hiker(s, 'ash').inventory.bag).toHaveLength(0);
+    expect(book.durability).toBe(mana('fieldNotebook'));
   });
 
-  it('Merit Badge: +3 XP for each challenge passed; −1 durability every phase', () => {
+  it('Mana drops 1 at each day’s camp step, and the trinket goes at 0', () => {
     let s = game({ slots: [] });
     const badge = carry(s, 'meritBadge');
     expect(gainXp(s, hiker(s, 'ash'), 2, 'challenge', 'test')).toBe(
       2 + BALANCE.items.meritBadge.xp,
     );
-    expect(gainXp(s, hiker(s, 'ash'), 2, 'craft', 'test')).toBe(2);
+    // Not by phase: only at camp.
     s = run(s, END);
+    expect(hiker(s, 'ash').inventory.bag[0]?.durability).toBe(mana('meritBadge'));
+    s = run(s, END, END);
     const worn = hiker(s, 'ash').inventory.bag.find((i) => i.uid === badge.uid);
-    expect(worn?.durability).toBe(BALANCE.items.meritBadge.durability - 1);
+    expect(worn?.durability).toBe(mana('meritBadge') - 1);
     worn!.durability = 1;
-    s = run(s, END);
+    s = run(s, END, END, END);
     expect(hiker(s, 'ash').inventory.bag).toHaveLength(0);
   });
 
-  it('both are offered like other Tier 2 trinkets', () => {
+  it('Mana comes from tier and Quality; one-use and permanent trinkets have none', () => {
+    const s = game({ slots: [] });
+    expect(makeItem(s, 'luckyClover', { quality: 1 }).durability).toBe(4);
+    expect(makeItem(s, 'luckyClover', { quality: 5 }).durability).toBe(7);
+    for (const id of ['diploma', 'associatesDegree', 'mysteriousPen', 'wallet', 'energySerum']) {
+      expect(makeItem(s, id).durability, id).toBeUndefined();
+    }
+  });
+
+  it('Lucky Clover: +1 Luck while carried; Fitbit: XP for each move', () => {
+    let s = game({ slots: [] });
+    const before = scavengeSetup(s, hiker(s, 'ash')).luck;
+    carry(s, 'luckyClover');
+    expect(scavengeSetup(s, hiker(s, 'ash')).luck).toBe(before + 1);
+    carry(s, 'fitbit');
+    const xp = partyOf(s).xp;
+    s = run(s, { type: 'move', hikerId: 'ash', toTileId: 'L' });
+    expect(partyOf(s).xp).toBeGreaterThan(xp);
+  });
+
+  it('both Phase 10.7 trinkets are Tier I now, and offered', () => {
     for (const id of ['fieldNotebook', 'meritBadge']) {
-      expect(ITEMS[id]?.tier).toBe(2);
+      expect(ITEMS[id]?.tier).toBe(1);
       expect(isOffered(ITEMS[id])).toBe(true);
     }
+  });
+});
+
+describe('skill points and the Mysterious Pen (37-item-tiers.md)', () => {
+  const use = (s: GameState, id: string): GameState => {
+    const item = makeItem(s, id);
+    hiker(s, 'ash').inventory.bag.push(item);
+    return run(s, { type: 'useItem', hikerId: 'ash', itemUid: item.uid, targetId: 'ash' });
+  };
+
+  it('Book for Dummies: +1 skill point; YouTube Tutorial: 1 to 5', () => {
+    let s = game({ slots: [] });
+    const points = partyOf(s).points;
+    s = use(s, 'bookForDummies');
+    expect(partyOf(s).points).toBe(points + 1);
+    s = use(s, 'youtubeTutorial');
+    expect(partyOf(s).points).toBeGreaterThanOrEqual(points + 2);
+    expect(partyOf(s).points).toBeLessThanOrEqual(points + 6);
+  });
+
+  it('Associate’s Degree: 20–40% of a level', () => {
+    let s = game({ slots: [] });
+    const xp = partyOf(s).xp;
+    s = use(s, 'associatesDegree');
+    const step = xpForLevel(partyOf(s).level + 1) - xpForLevel(partyOf(s).level);
+    expect(partyOf(s).xp - xp).toBeGreaterThanOrEqual(Math.floor(step * 0.2));
+    expect(partyOf(s).xp - xp).toBeLessThanOrEqual(Math.ceil(step * 0.4) + 1);
   });
 });
 

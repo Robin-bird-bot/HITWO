@@ -50,9 +50,9 @@ const text: SkinText = {
   payItems: 'PAYTABLE · SIDE BY SIDE',
   payBundles: 'PAYTABLE · ALL 3 REELS',
   pay: {
-    row3: ['3 IN A ROW', 'BONUS SPIN'],
-    row4: ['4 IN A ROW', '1 TURNS TIER II + FREE SPIN'],
-    jackpot: ['ALL 5 · JACKPOT', 'ALL TIER II · TAKE 1 + FREE SPIN'],
+    row3: ['3 IN A ROW', '1 TURNS TIER II + BONUS SPIN'],
+    row4: ['4 IN A ROW', 'ALL 4 TURN TIER II + FREE SPIN'],
+    jackpot: ['ALL 5 · JACKPOT', 'ALL TIER III · TAKE 1 + FREE SPIN'],
     ones: ['ALL ×1', 'BONUS SPIN'],
     twos: ['ALL ×2', '1 GROWS TO ×3 + BONUS SPIN'],
     threes: ['ALL ×3', '1 GROWS TO ×5 + BONUS SPIN'],

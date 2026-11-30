@@ -31,6 +31,12 @@ export function foodAppetiteEstimate(def: ItemDef, quality: Quality): number {
       cureRandomNegative: () => {},
       otherFood: () => [],
       keepBite: () => {},
+      everyoneHere: () => [e.hiker],
+      statFor: () => {},
+      appetiteFor: (_h, n) => {
+        total += Math.max(0, n);
+      },
+      later: () => {},
     };
     def.onEat(e);
   }

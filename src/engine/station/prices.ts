@@ -28,7 +28,8 @@ const down = (n: number) => Math.floor(n + 1e-9);
 export function itemPrice(itemId: ItemId, quality?: Quality): number {
   const def = ITEMS[itemId];
   if (!def) return 0;
-  const base = S.tierPrice[def.tier] ?? S.tierPrice[3] ?? 0;
+  // Tier V isn't sold; selling one back prices it as a Tier IV.
+  const base = S.tierPrice[Math.min(def.tier, 4)] ?? S.tierPrice[1] ?? 0;
   const mult = quality ? (S.qualityPrice[quality - 1] ?? 1) : 1;
   return Math.round(base * mult);
 }

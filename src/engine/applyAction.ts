@@ -42,9 +42,11 @@ import {
 import {
   applyCraft,
   applyCraftTake,
+  applyCraftFlip,
   applyTeach,
   validateCraft,
   validateCraftTake,
+  validateCraftFlip,
   validateTeach,
 } from './actions/craft';
 import { applyAbandon, validateAbandon } from './actions/abandon';
@@ -105,6 +107,7 @@ const STATION_STEPS = new Set<Action['type']>([
   'give',
   'craft',
   'craftTake',
+  'craftFlip',
   'wrapPresent',
   'teach',
   'restAndGo',
@@ -158,8 +161,13 @@ export function validateAction(state: GameState, action: Action): string | null 
     return 'Finish the challenge first.';
   }
   // A basic craft waits for its pick.
-  if (state.crafting && action.type !== 'craftTake' && action.type !== 'debug') {
-    return 'Finish crafting first: pick one of the cards.';
+  if (
+    state.crafting &&
+    action.type !== 'craftTake' &&
+    action.type !== 'craftFlip' &&
+    action.type !== 'debug'
+  ) {
+    return 'Finish crafting first: keep one of the cards.';
   }
   // So does a Choosy hiker's Present.
   if (state.presentPick && action.type !== 'presentTake' && action.type !== 'debug') {
@@ -210,6 +218,8 @@ export function validateAction(state: GameState, action: Action): string | null 
       return validateCraft(state, action) ?? null;
     case 'craftTake':
       return validateCraftTake(state, action) ?? null;
+    case 'craftFlip':
+      return validateCraftFlip(state, action) ?? null;
     case 'teach':
       return validateTeach(state, action) ?? null;
     case 'wrapPresent':
@@ -331,6 +341,9 @@ export function applyAction(state: GameState, action: Action): GameState {
       break;
     case 'craftTake':
       applyCraftTake(draft, action);
+      break;
+    case 'craftFlip':
+      applyCraftFlip(draft, action);
       break;
     case 'teach':
       applyTeach(draft, action);

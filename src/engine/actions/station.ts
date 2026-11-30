@@ -261,7 +261,7 @@ export function applyRestAndGo(state: GameState): void {
   if (!station) return;
   const here = state.hikers.filter((h) => h.status === 'checkedIn');
   for (const h of here) {
-    changeStat(state, h, 'energy', BALANCE.sleep.shelteredEnergy, 'The station’s free night');
+    changeStat(state, h, 'energy', BALANCE.sleep.stationEnergy, 'The station’s free night');
   }
 
   // The next section: its Trailhead is free (no challenge or nodes).

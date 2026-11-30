@@ -246,3 +246,77 @@ describe('Wyatt’s new trees (save v23 → v24)', () => {
     expect(s.party?.points).toBe(1);
   });
 });
+
+describe('Phase 12c items (save v27 → v28)', () => {
+  /** A v27 save with these items in Ash's bag, placed shelters and an open craft. */
+  const oldSave = (): GameState => {
+    const game = fixtureGame({ seed: 5 });
+    const ash = game.hikers[0]!;
+    ash.inventory.bag = [
+      { uid: 'p1', itemId: 'forestPack', usesLeft: 1, quality: 4 },
+      { uid: 'p2', itemId: 'mountainPack', usesLeft: 1, quality: 2 },
+      { uid: 'p3', itemId: 'resourcePack', usesLeft: 1, quality: 3 },
+      { uid: 't1', itemId: 'tent', deploymentsLeft: 2 },
+      { uid: 'n1', itemId: 'fieldNotebook', durability: 2 },
+      { uid: 'w1', itemId: 'wallet' },
+    ];
+    ash.blueprints = ['forestPack', 'riverPack', 'shovel'];
+    game.section.tiles.L!.shelters = [{ uid: 's1', itemId: 'cabin', deploymentsLeft: 3 }];
+    game.crafting = {
+      hikerId: ash.id,
+      type: 'tool',
+      options: [
+        { itemId: 'riverPack', quality: 3 },
+        { itemId: 'shovel', quality: 3 },
+      ],
+      paid: [],
+    };
+    const old = { ...JSON.parse(serialize(game)), saveVersion: 27 };
+    const loaded = deserialize(JSON.stringify(old));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    return loaded.state;
+  };
+
+  it('never crashes, and reaches this version', () => {
+    expect(oldSave().saveVersion).toBe(SAVE_VERSION);
+    expect(SAVE_VERSION).toBe(28);
+  });
+
+  it('the node packs become a Resource Pack of their node; the old one gives every node', () => {
+    const bag = oldSave().hikers[0]!.inventory.bag;
+    expect(bag.slice(0, 3)).toEqual([
+      { uid: 'p1', itemId: 'resourcePack', usesLeft: 1, quality: 4, node: 'forest' },
+      { uid: 'p2', itemId: 'resourcePack', usesLeft: 1, quality: 2, node: 'mountain' },
+      { uid: 'p3', itemId: 'resourcePack', usesLeft: 1, quality: 3, everyNode: true },
+    ]);
+  });
+
+  it('shelters and trinkets get Quality 3; trinkets with Mana get their Quality 3 Mana', () => {
+    const s = oldSave();
+    const bag = s.hikers[0]!.inventory.bag;
+    expect(bag.find((i) => i.uid === 't1')).toEqual({
+      uid: 't1',
+      itemId: 'tent',
+      deploymentsLeft: 2,
+      quality: 3,
+    });
+    expect(bag.find((i) => i.uid === 'n1')).toMatchObject({ quality: 3, durability: 4 });
+    // A one-use trinket has no Mana.
+    expect(bag.find((i) => i.uid === 'w1')).toEqual({ uid: 'w1', itemId: 'wallet', quality: 3 });
+    expect(s.section.tiles.L?.shelters?.[0]).toMatchObject({ itemId: 'cabin', quality: 3 });
+  });
+
+  it('pack blueprints merge into one; an open deal keeps every card face up', () => {
+    const s = oldSave();
+    expect(s.hikers[0]!.blueprints).toEqual(['resourcePack', 'shovel']);
+    expect(s.crafting?.options.map((o) => o.itemId)).toEqual(['resourcePack', 'shovel']);
+    // No flips recorded: every card counts as face up, so one can be kept.
+    expect(applyAction(s, { type: 'craftTake', index: 1 }).crafting).toBeUndefined();
+  });
+
+  it('a save made now loads unchanged', () => {
+    const s = oldSave();
+    const again = deserialize(serialize(s));
+    expect(again.ok && again.state).toEqual(s);
+  });
+});

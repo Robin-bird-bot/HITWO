@@ -4,7 +4,7 @@ import { itemText } from '../../engine/items/text';
 import { fullCounters, makeItem, qualityOdds, rollQuality } from '../../engine/items/make';
 import { seedRng } from '../../engine/rng';
 import { fixtureGame } from '../../engine/test/fixtures';
-import type { Quality } from '../../engine/items/quality';
+import { rangeScale, type Quality } from '../../engine/items/quality';
 import { ITEMS, RENAMED_ITEMS, TABLE_ITEMS, findableItems } from '.';
 
 const def = (id: string) => {
@@ -14,18 +14,45 @@ const def = (id: string) => {
 };
 const at = (id: string, q: Quality) => itemText(def(id), q);
 
-describe('the item list (03-items.md)', () => {
+describe('the item list (37-item-tiers.md)', () => {
   it('has every row of the tables, and no Suggested items', () => {
     const count = (type: string) => TABLE_ITEMS.filter((i) => i.type === type).length;
+    // 49 + the Tier V placeholder; the 4 node packs merged into the Resource Pack.
     expect(count('tool')).toBe(50);
-    expect(count('clothes')).toBe(36);
-    expect(count('food')).toBe(36);
+    expect(count('clothes')).toBe(37);
+    // The 33 listed, Puked Nuggets and the 9 still switched off.
+    expect(count('food')).toBe(43);
     expect(count('shelter')).toBe(10);
-    // 12 from the doc, plus the Phase 10.7 Field Notebook and Merit Badge.
-    expect(count('trinket')).toBe(14);
-    for (const suggested of ['flashlight', 'rope', 'woolBeanie', 'hotCocoa', 'igloo']) {
+    // 15 listed (and Lucky Charm at V) plus the 4 retired Photo and Manual trinkets.
+    expect(count('trinket')).toBe(20);
+    for (const id of ['forestPack', 'riverPack', 'wildlifePack', 'mountainPack']) {
+      expect(ITEMS[id]).toBeUndefined();
+    }
+    for (const suggested of ['flashlight', 'rope', 'woolBeanie', 'igloo']) {
       expect(ITEMS[suggested]).toBeUndefined();
     }
+  });
+
+  it('every offered item has a tier from I to V; only the placeholders are V', () => {
+    for (const i of Object.values(ITEMS)) {
+      expect(i.tier, i.id).toBeGreaterThanOrEqual(1);
+      expect(i.tier, i.id).toBeLessThanOrEqual(5);
+    }
+    const fives = Object.values(ITEMS)
+      .filter((i) => i.tier === 5)
+      .map((i) => i.id)
+      .sort();
+    expect(fives).toEqual(['tier3Clothes', 'tier3Tool', 'tier3Trinket']);
+  });
+
+  it('the renames keep their ids', () => {
+    expect(def('securityCamera').name).toBe('Trail Camera');
+    expect(def('dryCleanCoupon').name).toBe('Clothes Iron');
+    expect(def('ring').name).toBe('Costume');
+    expect(def('energySerum').name).toBe('Energy Potion');
+    expect(def('energySerum').art).toBe('energy-serum');
+    expect(def('energyDrink').name).toBe('Kirkland Energy Drink');
+    expect(def('energyDrink').art).toBe('kirkland-energy-drink');
   });
 
   it('gives every item a unique id and the right counter for its type', () => {
@@ -34,28 +61,23 @@ describe('the item list (03-items.md)', () => {
       if (i.type === 'tool') expect(i.uses, i.id).toBeDefined();
       if (i.type === 'food') expect(i.bites, i.id).toBeDefined();
       if (i.type === 'clothes') expect(i.slot, i.id).toBeDefined();
-      if (i.type === 'shelter') expect(i.deployments, i.id).toBeGreaterThan(0);
+      if (i.type === 'shelter') expect(i.setups, i.id).toBeDefined();
+      if (i.type === 'shelter') expect(i.sleepEnergy, i.id).toBeDefined();
       if (i.type === 'trinket') expect(i.trinket, i.id).toBeDefined();
       if (i.slot === 'feet') expect(i.footwear, i.id).toBeDefined();
     }
   });
 
-  it('has art for every item but the three marked "none yet" and the Phase 10.7 trinkets', () => {
+  it('has art for every item (Wyatt’s 25 new pictures in Phase 12c)', () => {
     const missing = TABLE_ITEMS.filter((i) => !i.art).map((i) => i.id);
-    expect(missing.sort()).toEqual([
-      'energyDrink',
-      'fieldNotebook',
-      'meritBadge',
-      'pumpkinPie',
-      'ring',
-    ]);
+    expect(missing).toEqual([]);
     // The game's copies of the art (public/assets/items).
     const files = new Set(
       Object.keys(import.meta.glob('/public/assets/items/*.png')).map((p) =>
         p.replace('/public/assets/items/', '').replace('.png', ''),
       ),
     );
-    expect(files.size).toBe(141);
+    expect(files.size).toBe(166);
     for (const i of TABLE_ITEMS) if (i.art) expect(files.has(i.art), i.art).toBe(true);
   });
 
@@ -70,7 +92,10 @@ describe('the item list (03-items.md)', () => {
       { n: 1, ids: ['metal'] },
       { n: 1, any: true },
     ]);
-    expect(def('forestPack').recipe).toEqual([{ n: 5, nodes: ['forest'] }]);
+    // "5 of its node": all from one node.
+    expect(def('resourcePack').recipe).toEqual([
+      { n: 5, nodes: ['forest', 'river', 'wildlife', 'mountain'], sameNode: true },
+    ]);
   });
 
   it('finds items at a tier, never ones only from events or still to place', () => {
@@ -79,6 +104,8 @@ describe('the item list (03-items.md)', () => {
     expect(findableItems('food', 1).some((i) => i.id === 'pukedNuggets')).toBe(false);
     expect(findableItems('tool', 1).some((i) => i.id === 'phone')).toBe(false);
     expect(findableItems('shelter', 3).map((i) => i.id)).toContain('lodge');
+    // The Weather Totem is learned only through Rain Lover III.
+    expect(findableItems('tool', 4).some((i) => i.id === 'weatherTotem')).toBe(false);
   });
 });
 
@@ -98,12 +125,13 @@ describe('card text at each Quality', () => {
     expect(at('trailMix', 3)).toBe('+2 Appetite, and Lucky this phase.');
     // Drinks restore Energy (29-core-loop.md, section 3).
     expect(at('wine', 1)).toBe('+1 Energy, then Unlucky for 1 day.');
-    expect(at('wine', 3)).toBe('+2 Energy, then Lucky or Unlucky (50/50) for 1 day.');
-    expect(at('energyDrink', 1)).toBe('Buzzed for 2 days.');
-    expect(at('energyDrink', 5)).toBe('Energized for 2 days, then Buzzed for 1 day.');
+    expect(at('wine', 3)).toBe('+2 Energy, then Lucky (50%) or Unlucky for 1 day.');
+    expect(at('energyDrink', 1)).toBe('Buzzed for 1 day.');
+    expect(at('energyDrink', 5)).toBe('Energized for 2 days, then Buzzed for 2 days.');
     expect(at('butterfinger', 2)).toBe(
-      '+1 Appetite, Lucky for 1 phase. Also Butterfingers for 1 phase.',
+      '+2 Appetite, Lucky for 1 phase. Also Butterfingers for 1 phase.',
     );
+    expect(at('tent', 3)).toBe('Sleeping here: +2 Energy.');
   });
 });
 
@@ -126,16 +154,29 @@ describe('Quality', () => {
 
   it('makes items with full uses, bites or durability for their Quality', () => {
     const s = fixtureGame();
-    expect(makeItem(s, 'scanner', { quality: 5 })).toMatchObject({ quality: 5, usesLeft: 4 });
-    expect(makeItem(s, 'pelmeni', { quality: 1 })).toMatchObject({ bitesLeft: 2 });
-    expect(makeItem(s, 'cozySweater', { quality: 3 })).toMatchObject({ durability: 7 });
+    expect(makeItem(s, 'scanner', { quality: 5 })).toMatchObject({ quality: 5, usesLeft: 5 });
+    expect(makeItem(s, 'pelmeni', { quality: 1 })).toMatchObject({ bitesLeft: 3 });
+    expect(makeItem(s, 'cozySweater', { quality: 3 })).toMatchObject({ durability: 8 });
     expect(makeItem(s, 'plainShirt', { quality: 5 })).toMatchObject({ durability: 9 });
     expect(makeItem(s, 'pukedNuggets', { quality: 5 })).toMatchObject({ quality: 1 });
-    expect(makeItem(s, 'tent')).not.toHaveProperty('quality');
+    // Shelters and trinkets have a Quality now: setups and Mana.
+    expect(makeItem(s, 'tent', { quality: 5 })).toMatchObject({ quality: 5, deploymentsLeft: 3 });
+    expect(makeItem(s, 'luckyClover', { quality: 5 })).toMatchObject({ quality: 5, durability: 7 });
+    expect(makeItem(s, 'diploma', { quality: 5 })).not.toHaveProperty('durability');
     const a = makeItem(s, 'tent');
     const b = makeItem(s, 'tent');
     expect(a.uid).not.toBe(b.uid);
     expect(fullCounters(def('medkit'), 3)).toEqual({ usesLeft: 1 });
+  });
+});
+
+describe('the range reading rule (37-item-tiers.md, section 5)', () => {
+  it('gives the doc’s examples', () => {
+    expect(rangeScale(2, 4)).toEqual([2, 3, 3, 3, 4]);
+    expect(rangeScale(1, 3)).toEqual([1, 2, 2, 2, 3]);
+    expect(rangeScale(1, 5)).toEqual([1, 2, 3, 4, 5]);
+    expect(rangeScale(1, 2)).toEqual([1, 1, 1, 1, 2]);
+    expect(rangeScale(1, 4)).toEqual([1, 2, 2, 3, 4]);
   });
 });
 
@@ -159,7 +200,7 @@ describe('saves', () => {
       { uid: 'a', itemId: 'bandaid', quality: 3, usesLeft: 1 },
       { uid: 'b', itemId: 'crutches', quality: 3, usesLeft: 1 },
     ]);
-    expect(inv.equipped.gear).toMatchObject({ itemId: 'vrHeadset', quality: 3, durability: 7 });
+    expect(inv.equipped.gear).toMatchObject({ itemId: 'vrHeadset', quality: 3, durability: 8 });
   });
 
   it('knows every renamed item’s replacement', () => {

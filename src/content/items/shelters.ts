@@ -1,19 +1,18 @@
 /**
- * Shelters (Phase 10.6, docs/design/08-overhaul-plan.md, "Portable shelters"):
- * carried in a pack (1 slot) and set up on a tile, each a set number of times
- * (its deployments, in BALANCE.items.shelterDeployments). While it's up, every
- * hiker on the tile is sheltered (+1 Energy when sleeping, safe from night
- * events) plus its own effect (src/engine/items/shelters.ts). No Quality.
- * Recipes cost 1 "any" less than in 03-items.md [first guess].
+ * Shelters (37-item-tiers.md, section 6; Phase 10.6 before it): carried in a
+ * pack (1 slot) and set up on a tile, each a number of times by its Quality.
+ * While it's up, every hiker on the tile is sheltered (safe from night events)
+ * and sleeps for the shelter's own Energy, by its Quality (BALANCE.items.shelters),
+ * plus its own effect (src/engine/items/shelters.ts).
  */
 import { BALANCE } from '../../config/balance';
 import type { Hooks, ItemDef, ItemType } from '../../engine/effects';
 import { item } from './build';
 
-const N = BALANCE.items.shelterDeployments;
 const S = BALANCE.items.shelter;
+const TABLE = BALANCE.items.shelters;
 
-/** +1 Quality (up to 5) for these types crafted on this tile (Tailgate, Lodge). */
+/** +1 Quality (up to 5) for these types crafted on this tile (the Lodge). */
 const craftQuality = (name: string, types: readonly ItemType[]): Hooks => ({
   modifyCraft: (q) =>
     types.includes(q.type)
@@ -26,44 +25,61 @@ const craftQuality = (name: string, types: readonly ItemType[]): Hooks => ({
       : undefined,
 });
 
-/** More Energy from sleeping here (Cabin, RV). */
-const moreSleep = (name: string): Hooks => ({
-  modifyGain: (q) => (q.key === 'sleep.energy' ? { source: name, flat: S.sleepEnergy } : undefined),
-});
-
-const shelter = (def: Omit<Parameters<typeof item>[0], 'type' | 'deployments'>): ItemDef =>
-  item({ ...def, type: 'shelter', deployments: N[def.id] ?? 1 });
+/** A shelter: its card leads with the Energy a night's sleep under it gives. */
+const shelter = (
+  def: Omit<Parameters<typeof item>[0], 'type' | 'setups' | 'sleepEnergy'>,
+): ItemDef => {
+  const energy = TABLE[def.id]?.energy ?? [0, 0, 0, 0, 0];
+  return item({
+    ...def,
+    type: 'shelter',
+    text: `Sleeping here: +{sleep} Energy.${def.text ? ` ${def.text}` : ''}`,
+    values: { ...def.values, sleep: energy },
+    setups: TABLE[def.id]?.setups ?? [1, 1, 1, 1, 1],
+    sleepEnergy: energy,
+  });
+};
 
 export const SHELTERS: readonly ItemDef[] = [
   shelter({
     id: 'hammock',
     name: 'Hammock',
     tier: 1,
-    text: 'A basic shelter.',
+    text: '',
     recipe: 'Fur 2, Moss 1, Wood 2',
   }),
   shelter({
     id: 'tent',
     name: 'Tent',
     tier: 1,
-    text: 'A basic shelter.',
+    text: '',
     recipe: 'Fur 2, Wood 2, Moss 1, any 1',
   }),
   shelter({
     id: 'cabin',
     name: 'Cabin',
     tier: 2,
-    text: 'Sleeping here gives +1 more Energy.',
+    text: '',
     recipe: 'Wood 4, Stone 2, Metal 1',
-    hooks: moreSleep('Cabin'),
   }),
   shelter({
+    // Reworked (Wyatt): an extra flip for food crafted here, not +1 Quality.
     id: 'tailgate',
     name: 'Tailgate',
     tier: 2,
-    text: 'Food crafted on this tile gets +1 Quality (up to 5).',
+    text: 'Food crafted on this tile gets 1 more flip.',
     recipe: 'Metal 3, Oil 2, any 2',
-    hooks: craftQuality('Tailgate', ['food']),
+    hooks: {
+      modifyCraft: (q) =>
+        q.type === 'food'
+          ? {
+              source: 'Tailgate',
+              label: `Tailgate: +${S.tailgateFlips} flip`,
+              tone: 'bonus',
+              cards: S.tailgateFlips,
+            }
+          : undefined,
+    },
   }),
   shelter({
     id: 'yurt',
@@ -83,8 +99,8 @@ export const SHELTERS: readonly ItemDef[] = [
   shelter({
     id: 'hostel',
     name: 'Hostel',
-    tier: 2,
-    text: '+1 more Energy when sleeping here with 2 or more hikers on the tile, and +1 more again with all 4.',
+    tier: 3,
+    text: '+1 more with 2 or more hikers on the tile, and +1 again with all 4.',
     recipe: 'Wood 2, Stone 2, Clay 2, any 1',
     hooks: {
       modifyGain: (q, ctx) => {
@@ -100,7 +116,7 @@ export const SHELTERS: readonly ItemDef[] = [
   shelter({
     id: 'treeHouse',
     name: 'Tree-House',
-    tier: 3,
+    tier: 4,
     text: 'Also protects every connected tile from night events.',
     recipe: 'Wood 4, Fur 1, Metal 1, Stone 1, any 1',
     shelterReach: 'guards',
@@ -108,23 +124,23 @@ export const SHELTERS: readonly ItemDef[] = [
   shelter({
     id: 'rv',
     name: 'RV',
-    tier: 3,
-    text: 'Every connected tile also counts as sheltered. Sleeping here gives +1 more Energy.',
+    tier: 4,
+    text: `Every connected tile also counts as sheltered, sleeping at ${S.rvNeighborEnergy} Energy.`,
     recipe: 'Metal 4, Oil 2, Shell 1, any 1',
     shelterReach: 'shelters',
-    hooks: moreSleep('RV'),
   }),
   shelter({
     id: 'medicTent',
     name: 'Medic Tent',
     tier: 3,
-    text: 'The first time each hiker sleeps here, they remove 1 injury.',
+    text: 'The first time each hiker sleeps here in each biome, they remove 1 injury.',
     recipe: 'Fur 3, Moss 2, Wood 2, Salt 1',
     // TODO(wyatt): a hiker with no injury to remove keeps their turn for a later night.
     placedHooks: (placed) => ({
       onSleep: (ctx) => {
-        if (ctx.self.injuries === 0 || placed.healed?.includes(ctx.self.id)) return;
-        placed.healed = [...(placed.healed ?? []), ctx.self.id];
+        const key = `${ctx.self.id}@${ctx.state.sectionIndex}`;
+        if (ctx.self.injuries === 0 || placed.healed?.includes(key)) return;
+        placed.healed = [...(placed.healed ?? []), key];
         ctx.heal(ctx.self, S.medicInjuries, 'Medic Tent');
       },
     }),
