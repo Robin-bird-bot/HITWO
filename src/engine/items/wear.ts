@@ -13,7 +13,7 @@ import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content/items';
 import { pushEvent } from '../log';
 import { roll } from '../rng';
-import { fullCounters, fullDurability, qualityOf } from './make';
+import { fullCounters, fullDurability, fullMana, hasMana, qualityOf } from './make';
 import { valueAt } from './quality';
 import type { EquipSlot, GameState, Hiker, ItemInstance, NodeType } from '../types';
 
@@ -42,8 +42,8 @@ export function loseDurability(
   { spent = false }: { spent?: boolean } = {},
 ): number {
   const kind = ITEMS[item.itemId];
-  // Clothes, and trinkets that wear out (Phase 10.7).
-  if (n <= 0 || !kind || (kind.type !== 'clothes' && !kind.lasts)) return 0;
+  // Clothes, and trinkets with Mana (Phase 12c).
+  if (n <= 0 || !kind || (kind.type !== 'clothes' && !hasMana(kind))) return 0;
   if (kind.type === 'trinket') return wearTrinket(state, hiker, item, n, cause);
   // An Umbrella takes what the hiker's other clothes would lose.
   const umbrella = spent
@@ -120,13 +120,17 @@ export function wearAtCamp(state: GameState): void {
   }
 }
 
-/** Trinkets that wear every phase (Merit Badge; Phase 10.7) lose 1 durability; at 0 they're gone. */
-export function wearTrinkets(state: GameState): void {
+/**
+ * The camp step: every carried trinket with Mana loses 1 (37-item-tiers.md,
+ * section 5, like clothing wear); at 0 it's gone.
+ */
+export function drainMana(state: GameState): void {
   for (const h of state.hikers) {
-    if (h.status === 'abandoned') continue;
+    if (h.status !== 'active' && h.status !== 'passedOut') continue;
     for (const item of [...h.inventory.bag]) {
       const def = ITEMS[item.itemId];
-      if (def?.wear === 'phase' && !def.retired) loseDurability(state, h, item, 1, def.name);
+      if (def && hasMana(def))
+        loseDurability(state, h, item, BALANCE.items.campWear, 'its Mana ran low');
     }
   }
 }
@@ -140,7 +144,7 @@ function wearTrinket(
   cause: string,
 ): number {
   const def = ITEMS[item.itemId];
-  const before = item.durability ?? def?.lasts ?? 1;
+  const before = item.durability ?? (def ? fullMana(def, qualityOf(item)) : 1);
   item.durability = Math.max(0, before - n);
   if (item.durability === 0) {
     removeItem(hiker, item.uid);

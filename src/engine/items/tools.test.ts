@@ -73,7 +73,8 @@ describe('using tools', () => {
       'Ukulele works for everyone on the tile at once.',
     );
     s = run(s, use('ash', uid));
-    expect(s.hikers.map((h) => h.stats.morale)).toEqual([7, 7, 7, 7]);
+    // +1 at Quality 3 ([1–2]).
+    expect(s.hikers.map((h) => h.stats.morale)).toEqual([6, 6, 6, 6]);
     expect(s.log.find((e) => e.kind === 'used')).toMatchObject({ everyone: true });
   });
 
@@ -99,16 +100,26 @@ describe('using tools', () => {
     expect(hiker(s, 'birch').stats.morale).toBe(10);
   });
 
-  it('Survival Kit fills the picked stat', () => {
+  it('Survival Kit raises the picked stat to 6/7/7/7/8, not to full (Wyatt)', () => {
     let s = onM();
-    place(s, 'birch', 'M', { energy: 3 });
+    place(s, 'birch', 'M', { energy: 3, morale: 9 });
     const uid = tool(s, 'ash', 'survivalKit');
-    expect(validateAction(s, use('ash', uid, 'birch'))).toBe('Pick a stat to fill.');
+    expect(validateAction(s, use('ash', uid, 'birch'))).toBe('Pick a stat to raise.');
     expect(validateAction(s, use('ash', uid, 'birch', { choice: 'morale' }))).toBe(
-      'Birch’s Morale is already full.',
+      'Birch’s Morale is already 9.',
     );
     s = run(s, use('ash', uid, 'birch', { choice: 'energy' }));
-    expect(hiker(s, 'birch').stats.energy).toBe(10);
+    expect(hiker(s, 'birch').stats.energy).toBe(7);
+  });
+
+  it('Karaoke Machine: everyone here gains Morale and is Motivated for a phase', () => {
+    let s = onM();
+    for (const h of s.hikers) changeStat(s, h, 'morale', -5, 'test');
+    s = run(s, use('ash', tool(s, 'ash', 'karaokeMachine')));
+    for (const h of s.hikers) {
+      expect(h.stats.morale, h.id).toBe(8);
+      expect(hasCondition(h, 'motivated'), h.id).toBe(true);
+    }
   });
 
   it('Liberal Policy evens out each stat, rounded down', () => {
@@ -139,19 +150,34 @@ describe('using tools', () => {
   it('Fertilizer raises Abundance; refused when it’s full', () => {
     let s = onM();
     s.abundance = 5;
-    s = run(s, use('ash', tool(s, 'ash', 'fertilizer'))); // +2 at Quality 3
-    expect(s.abundance).toBe(7);
+    s = run(s, use('ash', tool(s, 'ash', 'fertilizer'))); // +3 at Quality 3 ([1–5])
+    expect(s.abundance).toBe(8);
     s.abundance = 20;
     expect(validateAction(s, use('ash', tool(s, 'ash', 'fertilizer')))).toBe(
       'Abundance is already full.',
     );
   });
 
-  it('Industrial Fertilizer raises it more: 3/4/4/4/6 (Nov 14 update)', () => {
+  it('Industrial Fertilizer: Fertilizer’s Abundance, and Luck scavenging here this phase', () => {
     let s = onM();
     s.abundance = 5;
-    s = run(s, use('ash', tool(s, 'ash', 'industrialFertilizer'))); // +4 at Quality 3
-    expect(s.abundance).toBe(9);
+    const before = scavengeSetup(s, hiker(s, 'ash')).luck;
+    s = run(s, use('ash', tool(s, 'ash', 'industrialFertilizer'))); // +3, +1 Luck at Quality 3
+    expect(s.abundance).toBe(8);
+    expect(scavengeSetup(s, hiker(s, 'ash')).luck).toBe(before + 1);
+    s = run(s, { type: 'endPhase' });
+    expect(scavengeSetup(s, hiker(s, 'ash')).luck).toBe(before);
+  });
+
+  it('Super Fertilizer: and 2 more cards scavenging here for a day', () => {
+    let s = onM();
+    const before = scavengeSetup(s, hiker(s, 'ash')).count;
+    s = run(s, use('ash', tool(s, 'ash', 'superFertilizer')));
+    expect(scavengeSetup(s, hiker(s, 'ash')).count).toBe(before + 2);
+    s = run(s, { type: 'endPhase' }, { type: 'endPhase' });
+    expect(scavengeSetup(s, hiker(s, 'ash')).count).toBe(before + 2);
+    s = run(s, { type: 'endPhase' });
+    expect(scavengeSetup(s, hiker(s, 'ash')).count).toBe(before);
   });
 
   it('Planter adds the picked node, up to 3 on a tile', () => {
@@ -165,14 +191,33 @@ describe('using tools', () => {
     ).toBe('That node can’t be added here.');
   });
 
-  it('a resource pack gives random resources of its node', () => {
+  it('the Resource Pack gives random resources of the node it rolled', () => {
     let s = onM();
-    s = run(s, use('ash', tool(s, 'ash', 'forestPack'))); // 4 at Quality 3
+    const uid = tool(s, 'ash', 'resourcePack');
+    const pack = hiker(s, 'ash').inventory.bag.find((i) => i.uid === uid)!;
+    delete pack.everyNode;
+    pack.node = 'forest';
+    s = run(s, use('ash', uid)); // 4 at Quality 3
     const got = hiker(s, 'ash').inventory.resources;
     expect(Object.values(got).reduce<number>((n, c) => n + (c ?? 0), 0)).toBe(4);
     expect(Object.keys(got).every((r) => ['wood', 'moss', 'mushroom', 'grass'].includes(r))).toBe(
       true,
     );
+  });
+
+  it('the Resource Pack rolls its node when it’s made: one of four, or every node now and then', () => {
+    const s = fixtureGame();
+    let every = 0;
+    const nodes = new Set<string>();
+    for (let i = 0; i < 400; i++) {
+      const p = makeItem(s, 'resourcePack');
+      if (p.everyNode) every += 1;
+      else if (p.node) nodes.add(p.node);
+      else throw new Error('no node');
+    }
+    expect([...nodes].sort()).toEqual(['forest', 'mountain', 'river', 'wildlife']);
+    expect(every / 400).toBeGreaterThan(0.04);
+    expect(every / 400).toBeLessThan(0.18);
   });
 
   it('Star: no negative conditions, injuries or stat losses this phase', () => {

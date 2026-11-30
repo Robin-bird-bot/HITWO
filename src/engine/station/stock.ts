@@ -62,9 +62,17 @@ function pickTheme(state: GameState): StationTheme {
   return pick(state.rng, left.length ? left : STATION_THEMES);
 }
 
-/** Every station sells from the doc's tables; Puked Nuggets only where featured (Chef Bear). */
+/**
+ * Every station sells from the doc's tables; Puked Nuggets only where featured
+ * (Chef Bear). Never Tier V or an item that isn't sold (the Weather Totem).
+ */
 const sellable = (theme: StationTheme) =>
-  OFFERED_ITEMS.filter((d) => !d.notFound || theme.featured.includes(d.id));
+  OFFERED_ITEMS.filter(
+    (d) =>
+      (!d.notFound || theme.featured.includes(d.id)) &&
+      !d.notSold &&
+      d.tier <= BALANCE.items.craft.maxTier,
+  );
 
 /** The items a focus (or a blueprint pool) stands for. Trinkets only come from the trinket chance. */
 function poolOf(theme: StationTheme, focus: StationFocus): ItemDef[] {
@@ -74,9 +82,13 @@ function poolOf(theme: StationTheme, focus: StationFocus): ItemDef[] {
   return all;
 }
 
-/** The biome's tier weights for the section this station ends. */
-const tierWeights = (state: GameState) =>
+/**
+ * The biome's tier weights for this section (the one a station ends): its
+ * shops' and its finds' (37-item-tiers.md, section 2).
+ */
+export const biomeTierWeights = (state: Pick<GameState, 'sectionIndex'>) =>
   S.tierWeights[Math.min(state.sectionIndex, S.tierWeights.length - 1)] ?? { 1: 1 };
+const tierWeights = biomeTierWeights;
 
 /**
  * One item from a pool: a tier rolled by biome (falling back to the biome's

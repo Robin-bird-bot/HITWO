@@ -11,6 +11,7 @@ import { ITEMS } from '../../content';
 import { CONDITIONS } from '../../content/conditions';
 import { presentName } from '../../content/items/presents';
 import { RESOURCES } from '../../content/resources';
+import { WEATHERS } from '../../content/weather';
 import { ASSETS } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import {
@@ -30,6 +31,7 @@ import {
   statMax,
   canHandOver,
   choiceOfUse,
+  WEATHER_CHOICES,
   keepsItemsReason,
   copyChoices,
   readCopy,
@@ -407,12 +409,15 @@ function pickOptions(
         label: RESOURCES.find((x) => x.id === r)?.name ?? r,
         image: ASSETS.resources[r],
       }));
+    case 'weather':
+      return WEATHER_CHOICES.map((w) => ({ value: w, label: WEATHERS[w]?.name ?? w }));
   }
 }
 
 const PICK_QUESTION: Record<UseChoice, string> = {
   condition: 'Which condition should it cure?',
-  stat: 'Which stat should it fill?',
+  stat: 'Which stat?',
+  weather: 'Which weather?',
   clothes: 'Which clothing item?',
   node: 'Which node should it add?',
   resource: 'Which resource?',

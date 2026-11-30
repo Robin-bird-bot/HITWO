@@ -33,7 +33,7 @@ describe('card previews before Quality is rolled (Nov 14 update)', () => {
     for (const def of ranged) {
       const counts = QUALITIES.map((q) => {
         const f = fullCounters(def, q);
-        return f.usesLeft ?? f.bitesLeft ?? f.durability ?? 0;
+        return f.usesLeft ?? f.bitesLeft ?? f.durability ?? f.deploymentsLeft ?? 0;
       });
       const max = Math.max(...counts);
       expect(counterRange(def), def.id).toEqual(
@@ -43,10 +43,14 @@ describe('card previews before Quality is rolled (Nov 14 update)', () => {
   });
 
   it.each([
-    ['fertilizer', 'Gain 1–3 Abundance.'],
-    ['industrialFertilizer', 'Gain 3–6 Abundance.'],
+    ['fertilizer', 'Gain 1–5 Abundance on this tile.'],
+    [
+      'industrialFertilizer',
+      'Gain 1–5 Abundance, and +1–2 Luck when scavenging on this tile this phase.',
+    ],
     ['stuffedAnimal', '+1–3 Morale.'],
-    ['popcorn', '+1 Appetite, +1–2 Morale (Quality 2+).'],
+    ['popcorn', '+1 Appetite, +1 Morale (Quality 2+).'],
+    ['tent', 'Sleeping here: +1–3 Energy.'],
     [
       'stinkyFeetPopcorn',
       '+1 Appetite, +2–3 Morale (Quality 2+). A 25% chance of Nauseous (Quality 1).',
@@ -57,12 +61,13 @@ describe('card previews before Quality is rolled (Nov 14 update)', () => {
     expect(itemRangeText(def)).toBe(text);
   });
 
-  it('a fixed Quality, or none, reads as the card always does', () => {
+  it('a fixed Quality reads as the card always does; shelters have a Quality now', () => {
     const nuggets = ITEMS.pukedNuggets;
     expect(nuggets && itemRangeText(nuggets)).toBe('+1 Appetite.');
     const tent = ITEMS.tent;
-    expect(tent && hasQuality(tent)).toBe(false);
-    expect(tent && counterRange(tent)).toEqual({ min: tent?.deployments, max: tent?.deployments });
+    expect(tent && hasQuality(tent)).toBe(true);
+    // Setups 1/2/2/2/3 (37-item-tiers.md, section 9).
+    expect(tent && counterRange(tent)).toEqual({ min: 1, max: 3 });
   });
 
   it('valueRange and rangeWords', () => {

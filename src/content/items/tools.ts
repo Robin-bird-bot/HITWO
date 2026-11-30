@@ -1,6 +1,7 @@
 /**
- * Tools (docs/design/03-items.md, "Tools"). Uses come from Quality; a tool is
- * gone when they run out. `use` says who a tool is for and what it does
+ * Tools (docs/design/37-item-tiers.md, section 9; 03-items.md before it).
+ * Uses come from Quality; a tool is gone when they run out. Bracketed first
+ * guesses are in BALANCE.itemNumbers. `use` says who a tool is for and what it does
  * (src/engine/actions/useItem.ts); `boostHooks` are what it does while it
  * lasts (src/engine/items/boosts.ts). The moving and scouting tools, Fire
  * Flower and Poo Bag pick a tile on the map (src/engine/items/scout.ts).
@@ -9,7 +10,7 @@ import { BALANCE } from '../../config/balance';
 import type { Hooks, ItemDef, ItemUse, ScavengeModifier } from '../../engine/effects';
 import type { NodeType, ResourceId } from '../../engine/types';
 import { RESOURCES } from '../resources';
-import { item, q } from './build';
+import { NUM, item, q, qn } from './build';
 
 const M = BALANCE.medical;
 const tool = (def: Omit<Parameters<typeof item>[0], 'type'>): ItemDef =>
@@ -49,26 +50,27 @@ const MOVING: ItemDef[] = [
     id: 'scanner',
     name: 'Scanner',
     tier: 1,
-    uses: q(2, 3, 3, 3, 4),
+    uses: q(2, 3, 4, 4, 5),
     text: 'Scan 1 adjacent tile. If it has a challenge, a red ! appears on it.',
     recipe: 'Metal 2, Flint 1, Oil 1, any 2',
     use: { target: 'self', map: { does: 'scan', pick: 'adjacent' } },
   }),
   tool({
+    // Renamed in Phase 12c (was the Security Camera); it took the Binoculars' old effect.
     id: 'securityCamera',
-    name: 'Security Camera',
+    name: 'Trail Camera',
     tier: 2,
     uses: q(1, 2, 2, 3, 3),
-    text: 'Scan 1 adjacent tile: shows whether it has a challenge, an opportunity or a Trial, and its tier.',
+    text: 'Look at the challenge on an adjacent tile.',
     recipe: 'Metal 2, Shell 1, Oil 1, Flint 1, any 2',
-    use: { target: 'self', map: { does: 'kind', pick: 'adjacent' } },
+    use: { target: 'self', map: { does: 'look', pick: 'adjacent' } },
   }),
   tool({
     id: 'minesweeper',
     name: 'Minesweeper',
     tier: 2,
     uses: q(1, 2, 2, 2, 3),
-    text: 'Shows how many challenges, opportunities and Trials are on the tiles around you, as colored numbers that fade away.',
+    text: 'Shows how many challenges, opportunities and Trials are on the tiles around you.',
     recipe: 'Metal 2, Stone 1, Flint 1, Salt 1, any 2',
     use: { target: 'self', map: { does: 'countAround' } },
   }),
@@ -77,9 +79,9 @@ const MOVING: ItemDef[] = [
     name: 'Linescan',
     tier: 3,
     uses: q(1, 1, 1, 2, 2),
-    text: 'Pick a row: shows how many challenges, opportunities and Trials are on it.',
+    text: 'Pick a row: reveal every challenge on it.',
     recipe: 'Metal 3, Flint 2, Shell 1, Oil 1, any 2',
-    use: { target: 'self', map: { does: 'countRow', pick: 'row' } },
+    use: { target: 'self', map: { does: 'revealRow', pick: 'row' } },
   }),
   tool({
     id: 'radarScanner',
@@ -94,16 +96,18 @@ const MOVING: ItemDef[] = [
     id: 'binoculars',
     name: 'Binoculars',
     tier: 1,
-    uses: q(2, 3, 3, 3, 4),
-    text: 'Look at the challenge on an adjacent tile.',
+    uses: q(1, 1, 2, 2, 3),
+    // 3 challenges it could be, 1 of them right; 2 at Quality 5 (Wyatt).
+    values: { options: q(3, 3, 3, 3, 2) },
+    text: 'Look at an adjacent tile: it shows {options} challenges it could be, 1 of them right.',
     recipe: 'Shell 2, Metal 1, Fur 1, any 2',
-    use: { target: 'self', map: { does: 'look', pick: 'adjacent' } },
+    use: { target: 'self', map: { does: 'guess', pick: 'adjacent' } },
   }),
   tool({
     id: 'telescope',
     name: 'Telescope',
     tier: 3,
-    uses: q(1, 2, 2, 2, 3),
+    uses: q(2, 3, 3, 3, 4),
     text: 'Look at the challenge on any tile.',
     recipe: 'Shell 2, Metal 2, Wood 2, Flint 1, any 2',
     use: { target: 'self', map: { does: 'look', pick: 'any' } },
@@ -111,7 +115,7 @@ const MOVING: ItemDef[] = [
   tool({
     id: 'camera',
     name: 'Camera',
-    tier: 2,
+    tier: 3,
     uses: q(1, 2, 2, 2, 3),
     text: 'Reveal the challenge on an adjacent tile.',
     recipe: 'Metal 2, Shell 1, Oil 1, Salt 1, any 2',
@@ -120,16 +124,16 @@ const MOVING: ItemDef[] = [
   tool({
     id: 'droneCamera',
     name: 'Drone Camera',
-    tier: 3,
-    uses: q(1, 1, 1, 2, 2),
-    text: 'Reveal the challenge on any tile.',
+    tier: 4,
+    uses: q(1, 1, 2, 3, 3),
+    text: 'Reveal every challenge on any tile and every tile around it.',
     recipe: 'Metal 3, Oil 2, Shell 1, Flint 1, any 2',
-    use: { target: 'self', map: { does: 'reveal', pick: 'any' } },
+    use: { target: 'self', map: { does: 'revealArea', pick: 'any' } },
   }),
   tool({
     id: 'trampoline',
     name: 'Trampoline',
-    tier: 2,
+    tier: 3,
     uses: q(1, 1, 1, 2, 2),
     text: 'Move to any tile next to you, even without a line, at no Appetite cost.',
     recipe: 'Metal 2, Fur 2, Oil 1, any 2',
@@ -144,7 +148,7 @@ const nodeTool = (id: string, name: string, node: NodeType, recipe: string): Ite
     name,
     tier: 1,
     uses: q(2, 3, 3, 3, 4),
-    values: { mult: q(2, 3, 3, 3, 4) },
+    values: { mult: qn(NUM.nodeTools?.mult) },
     text: `When scavenging this phase on a tile with a ${NODE_NAME[node]} node, ${NODE_NAME[node]} resources are ×{mult} as likely.`,
     recipe,
     use: { ...SCAVENGE_THIS_PHASE, boost: { ...SCAVENGE_THIS_PHASE.boost!, needsNode: node } },
@@ -157,18 +161,8 @@ const nodeTool = (id: string, name: string, node: NodeType, recipe: string): Ite
     }),
   });
 
-/** A resource pack: crafted from 5 of a node's resources, it gives some back at random. */
-const pack = (id: string, name: string, what: string, recipe: string, node?: NodeType): ItemDef =>
-  tool({
-    id,
-    name,
-    tier: 1,
-    uses: 1,
-    values: { n: q(3, 3, 4, 4, 5) },
-    text: `Gives {n} random ${what}.`,
-    recipe,
-    use: { target: 'self', resources: { value: 'n', ...(node ? { node } : {}) } },
-  });
+/** A Fertilizer's Abundance (the Industrial and Super ones give the same, plus more). */
+const ABUNDANCE = { abundance: qn(NUM.fertilizer?.abundance) };
 
 const SCAVENGING: ItemDef[] = [
   tool({
@@ -176,7 +170,7 @@ const SCAVENGING: ItemDef[] = [
     name: 'Sack',
     tier: 1,
     uses: q(1, 2, 2, 2, 3),
-    values: { cards: q(1, 1, 1, 1, 2) },
+    values: { cards: qn(NUM.sack?.cards) },
     text: 'When scavenging this phase, keep {cards} extra card{cards:s}.',
     recipe: 'Grass 3, Fur 1, any 2',
     use: SCAVENGE_THIS_PHASE,
@@ -191,8 +185,8 @@ const SCAVENGING: ItemDef[] = [
   tool({
     id: 'shovel',
     name: 'Shovel',
-    tier: 1,
-    uses: q(2, 3, 3, 3, 4),
+    tier: 2,
+    uses: q(1, 2, 3, 3, 4),
     text: 'Scavenging this phase costs no Energy.',
     recipe: 'Metal 2, Wood 2, any 2',
     use: SCAVENGE_THIS_PHASE,
@@ -207,7 +201,7 @@ const SCAVENGING: ItemDef[] = [
     name: 'Trowel',
     tier: 1,
     uses: q(2, 3, 3, 3, 4),
-    values: { cards: q(1, 1, 1, 1, 2) },
+    values: { cards: qn(NUM.trowel?.cards) },
     text: 'When scavenging this phase, see {cards} extra card{cards:s}.',
     recipe: 'Metal 1, Wood 2, Stone 1, any 2',
     use: SCAVENGE_THIS_PHASE,
@@ -222,9 +216,9 @@ const SCAVENGING: ItemDef[] = [
   tool({
     id: 'wheelbarrow',
     name: 'Wheelbarrow',
-    tier: 2,
+    tier: 3,
     uses: q(1, 2, 2, 2, 3),
-    values: { cards: q(1, 1, 1, 1, 2) },
+    values: { cards: qn(NUM.wheelbarrow?.cards) },
     text: 'Every hiker who scavenges on this tile this phase sees {cards} extra card{cards:s}.',
     recipe: 'Metal 2, Wood 2, Oil 1, any 2',
     use: {
@@ -244,7 +238,7 @@ const SCAVENGING: ItemDef[] = [
     name: 'Supply Map',
     tier: 1,
     uses: q(1, 1, 2, 2, 2),
-    text: 'Your next scavenge on this tile includes a Choice card for a random node on this tile.',
+    text: 'Your next scavenge on this tile includes a Choice card for a random node on it.',
     recipe: 'Grass 2, Oil 1, any 3',
     // The node is picked when it's used; the boost waits for the next scavenge here.
     use: { target: 'self', boost: { lasts: { unit: 'phases', n: 1 }, once: true } },
@@ -264,12 +258,18 @@ const SCAVENGING: ItemDef[] = [
     name: 'Treasure Map',
     tier: 2,
     uses: q(1, 1, 2, 2, 2),
-    values: { luck: q(1, 2, 2, 2, 3) },
-    text: '+{luck} Luck when scavenging this phase.',
+    values: { luck: qn(NUM.treasureMap?.luck), phases: qn(NUM.treasureMap?.phases) },
+    text: '+{luck} Luck for {phases} phase{phases:s}.',
     recipe: 'Grass 2, Oil 1, Bones 1, Salt 1, any 2',
-    use: SCAVENGE_THIS_PHASE,
+    use: { target: 'self', boost: { lasts: { unit: 'phases', n: 'phases' } } },
     boostHooks: (v) => ({
       modifyScavenge: () => ({
+        source: 'Treasure Map',
+        label: `Treasure Map: +${v('luck')} Luck`,
+        tone: 'luck',
+        luck: v('luck'),
+      }),
+      modifyCraft: () => ({
         source: 'Treasure Map',
         label: `Treasure Map: +${v('luck')} Luck`,
         tone: 'luck',
@@ -284,9 +284,9 @@ const SCAVENGING: ItemDef[] = [
   tool({
     id: 'swissArmyKnife',
     name: 'Swiss Army Knife',
-    tier: 3,
+    tier: 2,
     uses: q(2, 2, 3, 3, 3),
-    values: { mult: q(2, 3, 3, 3, 4) },
+    values: { mult: qn(NUM.swissArmyKnife?.mult) },
     text: 'Pick a resource: this phase it’s ×{mult} as likely when scavenging (the tile needs its node).',
     recipe: 'Metal 3, Flint 1, Bones 1, Oil 1, Wood 1, any 2',
     use: {
@@ -304,13 +304,14 @@ const SCAVENGING: ItemDef[] = [
       };
     },
   }),
+  // The Fertilizer line (Wyatt, 37-item-tiers.md, section 7).
   tool({
     id: 'fertilizer',
     name: 'Fertilizer',
     tier: 1,
     uses: q(1, 1, 1, 2, 2),
-    values: { abundance: q(1, 2, 2, 2, 3) },
-    text: 'Gain {abundance} Abundance.',
+    values: ABUNDANCE,
+    text: 'Gain {abundance} Abundance on this tile.',
     recipe: 'Moss 2, Bones 1, Mushroom 1, any 2',
     use: { target: 'self', abundance: { value: 'abundance' } },
   }),
@@ -319,33 +320,68 @@ const SCAVENGING: ItemDef[] = [
     name: 'Industrial Fertilizer',
     tier: 2,
     uses: q(1, 1, 1, 1, 2),
-    values: { abundance: q(3, 4, 4, 4, 6) },
-    text: 'Gain {abundance} Abundance.',
+    values: { ...ABUNDANCE, luck: qn(NUM.industrialFertilizer?.luck) },
+    text: 'Gain {abundance} Abundance, and +{luck} Luck when scavenging on this tile this phase.',
     recipe: 'Moss 2, Bones 2, Oil 1, Mushroom 1, any 1',
-    use: { target: 'self', abundance: { value: 'abundance' } },
+    use: { target: 'self', abundance: { value: 'abundance' }, tileLuck: 'luck' },
+  }),
+  tool({
+    // Its name is a placeholder until Wyatt names it.
+    id: 'superFertilizer',
+    name: 'Super Fertilizer',
+    tier: 3,
+    uses: qn(NUM.superFertilizer?.uses),
+    values: {
+      ...ABUNDANCE,
+      luck: qn(NUM.industrialFertilizer?.luck),
+      cards: q(2, 2, 2, 2, 2),
+    },
+    text: 'Gain {abundance} Abundance and +{luck} Luck when scavenging on this tile this phase. For a day, everyone scavenging here sees {cards} more cards.',
+    recipe: 'Moss 3, Bones 2, Oil 2, Mushroom 1, any 1',
+    use: {
+      target: 'self',
+      abundance: { value: 'abundance' },
+      tileLuck: 'luck',
+      boost: { lasts: { unit: 'phases', n: 3 }, tile: true },
+    },
+    boostHooks: (v) => ({
+      modifyScavenge: onScavenge({
+        source: 'Super Fertilizer',
+        label: `Super Fertilizer: +${cards(v('cards'))}`,
+        cards: v('cards'),
+      }),
+    }),
   }),
   tool({
     id: 'planter',
     name: 'Planter',
-    tier: 3,
-    uses: 1,
+    tier: 4,
+    uses: q(1, 1, 1, 2, 3),
     text: 'Add a node of your choice (Forest, River, Wildlife or Mountain) to this tile.',
     recipe: 'Clay 3, Moss 2, Stone 1, any 3',
     use: { target: 'self', addNode: true },
   }),
-  pack('forestPack', 'Forest Pack', 'Forest resources', '5 forest', 'forest'),
-  pack('wildlifePack', 'Wildlife Pack', 'Wildlife resources', '5 wildlife', 'wildlife'),
-  pack('riverPack', 'River Pack', 'River resources', '5 river', 'river'),
-  pack('mountainPack', 'Mountain Pack', 'Mountain resources', '5 mountain', 'mountain'),
-  pack('resourcePack', 'Resource Pack', 'resources of any kind', '5 any'),
+  tool({
+    // The 5 packs in one (Wyatt): it rolls its node when it's made or found.
+    id: 'resourcePack',
+    name: 'Resource Pack',
+    tier: 1,
+    uses: 1,
+    values: { n: qn(NUM.resourcePack?.resources) },
+    // {node} is the node it rolled ("its node" on a blank card).
+    text: 'Gives {n} random resources of {packNode}.',
+    recipe: '5 one node',
+    rollsNode: { entries: BALANCE.items.resourcePack.entries },
+    use: { target: 'self', resources: { value: 'n', ofPack: true } },
+  }),
 ];
 
 const CHALLENGES: ItemDef[] = [
   tool({
     id: 'fireFlower',
     name: 'Fire Flower',
-    tier: 3,
-    uses: 1,
+    tier: 4,
+    uses: q(1, 1, 1, 1, 2),
     text: 'Remove the challenge on an adjacent tile.',
     recipe: 'Oil 2, Flint 2, Grass 2, Moss 1, any 2',
     use: { target: 'self', map: { does: 'remove', pick: 'adjacent' } },
@@ -353,7 +389,7 @@ const CHALLENGES: ItemDef[] = [
   tool({
     id: 'pooBag',
     name: 'Poo Bag',
-    tier: 1,
+    tier: 2,
     uses: q(1, 1, 1, 1, 2),
     text: 'Lower the challenge on an adjacent tile by 1 tier.',
     recipe: 'Grass 2, Bones 1, Mushroom 1, any 2',
@@ -362,9 +398,9 @@ const CHALLENGES: ItemDef[] = [
   tool({
     id: 'star',
     name: 'Star',
-    tier: 3,
+    tier: 4,
     uses: 1,
-    values: { phases: q(1, 1, 1, 1, 2) },
+    values: { phases: qn(NUM.star?.phases) },
     text: 'For {phases} phase{phases:s}, this hiker is immune to conditions, injuries and stat losses.',
     recipe: 'Salt 2, Flint 2, Shell 2, Metal 1, any 2',
     use: { target: 'self', boost: { lasts: { unit: 'phases', n: 'phases' } } },
@@ -378,11 +414,38 @@ const CHALLENGES: ItemDef[] = [
   tool({
     id: 'campingLamp',
     name: 'Camping Lamp',
-    tier: 2,
+    tier: 3,
     uses: q(1, 2, 2, 2, 3),
     text: 'Tonight, keeps watch over this tile and every tile next to it.',
     recipe: 'Oil 2, Metal 2, Salt 1, any 2',
     use: { target: 'self', lampTonight: true },
+  }),
+  tool({
+    // New (Wyatt): learned only through Wyatt's Rain Lover III; never dealt, found or sold.
+    id: 'weatherTotem',
+    name: 'Weather Totem',
+    tier: 4,
+    uses: 1,
+    text: 'Change the weather to any kind you choose, Clear included. The weather cycle starts over from today.',
+    recipe: 'Metal 3, Wood 2, Flint 2, Shell 2, any 2',
+    notCrafted: true,
+    notFound: true,
+    notSold: true,
+    craftAnyTier: true,
+    use: { target: 'self', weather: true },
+  }),
+  tool({
+    // New (Wyatt). It works once Sit by the Fire comes in (39-phase-12c.md, section 22).
+    id: 'fireKindling',
+    name: 'Fire Kindling',
+    tier: 1,
+    uses: q(1, 1, 2, 2, 3),
+    values: { morale: qn(NUM.fireKindling?.morale) },
+    text: 'This phase, every hiker who gains Morale sitting by the fire on this tile gains {morale} more.',
+    recipe: 'Wood 3, Flint 1, Grass 1, any 1',
+    // Switched on with Sit by the Fire (the phase-12c-fire branch).
+    enabled: false,
+    notYet: 'It works once Sit by the Fire comes in.',
   }),
 ];
 
@@ -392,7 +455,7 @@ const CONDITIONS: ItemDef[] = [
     name: 'Bandaid',
     tier: 1,
     uses: q(1, 1, 1, 1, 2),
-    text: 'Remove 1 negative condition.',
+    text: 'Remove 1 negative condition of your choice.',
     recipe: 'Grass 2, Moss 2, any 2',
     use: { pickCondition: true },
   }),
@@ -401,7 +464,7 @@ const CONDITIONS: ItemDef[] = [
     name: 'Hello Kitty Bandaid',
     tier: 2,
     uses: q(1, 1, 1, 1, 2),
-    values: { morale: q(1, 2, 2, 2, 3) },
+    values: { morale: qn(NUM.helloKittyBandaid?.morale) },
     text: 'Remove 1 negative condition and gain {morale} Morale.',
     recipe: 'Grass 2, Moss 2, Shell 1, any 2',
     use: { pickCondition: true, morale: 'morale' },
@@ -439,10 +502,10 @@ const CONDITIONS: ItemDef[] = [
     name: 'Crutches',
     tier: 1,
     uses: 1,
-    values: { days: q(2, 3, 3, 3, 4) },
+    values: { days: qn(NUM.crutches?.days) },
     text: 'Remove 1 injury for {days} days; then it comes back.',
     recipe: 'Metal 2, Fur 1, Wood 1, any 2',
-    use: { injuries: 1, gives: { id: 'splinted', duration: q(2, 3, 3, 3, 4), unit: 'days' } },
+    use: { injuries: 1, gives: { id: 'splinted', duration: qn(NUM.crutches?.days), unit: 'days' } },
   }),
   tool({
     id: 'medkit',
@@ -454,19 +517,21 @@ const CONDITIONS: ItemDef[] = [
     use: { injuries: M.medkitInjuries, allNegative: true },
   }),
   tool({
+    // Reworked (Wyatt): raises a stat, no longer to full.
     id: 'survivalKit',
     name: 'Survival Kit',
-    tier: 2,
+    tier: 3,
     uses: 1,
-    text: 'Fill Appetite, Energy or Morale (your choice) to full.',
+    values: { to: qn(NUM.survivalKit?.to) },
+    text: 'Raise Appetite, Energy or Morale (your choice) to {to}.',
     recipe: 'Fur 2, Meat 1, Salt 1, Metal 1, any 2',
-    use: { fillStat: true },
+    use: { raiseStat: 'to' },
   }),
   tool({
     id: 'humidifier',
     name: 'Humidifier',
-    tier: 3,
-    uses: 1,
+    tier: 4,
+    uses: q(1, 1, 1, 1, 2),
     text: 'Every hiker on this tile removes 1 injury and every negative condition.',
     recipe: 'Metal 2, Clay 2, Seaweed 2, Moss 1, Oil 1, any 2',
     use: { target: 'tile', injuries: 1, allNegative: true },
@@ -476,7 +541,7 @@ const CONDITIONS: ItemDef[] = [
     name: 'Stuffed Animal',
     tier: 1,
     uses: q(1, 2, 2, 2, 3),
-    values: { morale: q(1, 2, 2, 2, 3) },
+    values: { morale: qn(NUM.stuffedAnimal?.morale) },
     text: '+{morale} Morale.',
     recipe: 'Fur 3, Grass 1, any 2',
     use: { morale: 'morale' },
@@ -486,17 +551,28 @@ const CONDITIONS: ItemDef[] = [
     name: 'Ukulele',
     tier: 2,
     uses: q(1, 2, 2, 2, 3),
-    values: { morale: q(1, 1, 2, 2, 2) },
+    values: { morale: qn(NUM.ukulele?.morale) },
     text: 'Every hiker on this tile gains {morale} Morale.',
     recipe: 'Wood 3, Fur 1, Oil 1, any 2',
     use: { target: 'tile', morale: 'morale' },
   }),
   tool({
+    // New (Wyatt).
+    id: 'karaokeMachine',
+    name: 'Karaoke Machine',
+    tier: 3,
+    uses: qn(NUM.karaokeMachine?.uses),
+    values: { morale: qn(NUM.karaokeMachine?.morale) },
+    text: 'Every hiker on this tile gains {morale} Morale and is Motivated for a phase.',
+    recipe: 'Metal 3, Oil 2, Shell 1, Wood 1, any 2',
+    use: { target: 'tile', morale: 'morale', adds: { id: 'motivated', n: 1, unit: 'phases' } },
+  }),
+  tool({
     id: 'liberalPolicy',
     name: 'Liberal Policy',
-    tier: 2,
+    tier: 3,
     uses: 1,
-    text: 'Even out Appetite, Energy and Morale across every hiker on this tile (each stat averaged separately, rounded down).',
+    text: 'Even out Appetite, Energy and Morale across every hiker on this tile (each averaged, rounded down).',
     recipe: 'Grass 2, Oil 1, any 4',
     use: { target: 'tile', averageStats: true },
   }),
@@ -505,20 +581,21 @@ const CONDITIONS: ItemDef[] = [
     name: 'Clothing Patch',
     tier: 1,
     uses: 1,
-    values: { durability: q(1, 2, 2, 2, 3) },
+    values: { durability: qn(NUM.clothingPatch?.durability) },
     text: 'One clothing item gains {durability} durability.',
     recipe: 'Fur 2, Grass 1, any 3',
     // TODO(wyatt): mended clothes go no higher than their full durability.
     use: { repair: { value: 'durability', which: 'one' } },
   }),
   tool({
+    // Renamed in Phase 12c (was the Dry Clean Coupon); it has a blueprint now (Claude's call).
     id: 'dryCleanCoupon',
-    name: 'Dry Clean Coupon',
+    name: 'Clothes Iron',
     tier: 2,
     uses: 1,
-    values: { durability: q(1, 1, 2, 2, 2) },
-    text: 'Every clothing item this hiker wears gains {durability} durability.',
-    notCrafted: true,
+    values: { durability: qn(NUM.clothesIron?.durability) },
+    text: 'Every clothing item this hiker is wearing gains {durability} durability.',
+    recipe: 'Metal 2, Stone 1, Oil 1, any 3',
     use: { repair: { value: 'durability', which: 'worn' } },
   }),
 ];
@@ -527,7 +604,7 @@ const PARTY: ItemDef[] = [
   tool({
     id: 'walkieTalkie',
     name: 'Walkie-Talkie',
-    tier: 2,
+    tier: 3,
     uses: q(1, 2, 2, 2, 3),
     text: 'For this phase, this hiker can trade items and resources with any hiker on any tile.',
     recipe: 'Metal 2, Oil 1, Shell 1, Flint 1, any 2',
@@ -539,7 +616,7 @@ const PARTY: ItemDef[] = [
     name: 'Bear Spray',
     tier: 2,
     uses: 1,
-    values: { nights: q(1, 2, 2, 2, 3) },
+    values: { nights: qn(NUM.bearSpray?.nights) },
     text: 'This hiker can’t be hit by night events for {nights} night{nights:s}.',
     recipe: 'Oil 2, Salt 2, Metal 1, any 2',
     use: { target: 'self', boost: { lasts: { unit: 'nights', n: 'nights' } } },

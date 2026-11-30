@@ -54,11 +54,17 @@ export const TO_PLACE: readonly ItemDef[] = [
 ];
 
 /**
- * The old Tier III stand-ins. Rewards give real Tier III items now; these stay
- * so a save that already holds one still loads and shows it.
+ * The Tier V placeholders (37-item-tiers.md, section 8; they were the old
+ * Tier III stand-ins). Tier V comes only by chance: an Alpine find one tier
+ * up, or a big wish-list Present. None are designed yet, so they do nothing.
  */
 export const TIER_3_STAND_INS: readonly ItemDef[] = [
-  toPlace('tier3Tool', 'Tier III Tool', 'tool', 'A top-tier tool (placeholder).'),
-  toPlace('tier3Clothes', 'Tier III Clothes', 'clothes', 'Top-tier clothes (placeholder).', 'body'),
-  toPlace('tier3Trinket', 'Lucky Charm', 'trinket', 'A top-tier trinket (placeholder).'),
-].map((d) => ({ ...d, tier: 3 as const }));
+  toPlace('tier3Tool', 'Tier V Tool', 'tool', 'Not designed yet.'),
+  toPlace('tier3Clothes', 'Tier V Clothes', 'clothes', 'Not designed yet.', 'body'),
+  toPlace('tier3Trinket', 'Lucky Charm', 'trinket', 'Not designed yet.'),
+].map((d): ItemDef => {
+  // Found (Tier V finds) but never crafted or sold.
+  const rest: ItemDef = { ...d, tier: 5, notSold: true };
+  delete rest.notFound;
+  return rest;
+});

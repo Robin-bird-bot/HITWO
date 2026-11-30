@@ -207,6 +207,38 @@ export function startTrails(state: GameState, h: Hiker, startTree?: string): voi
   learnStep(state, h, tree.steps[0].id, { start: true });
 }
 
+/**
+ * Every point a hiker's Skill Trails took: each step learned (not the free
+ * starting one) and each level above the first.
+ */
+export function pointsSpentOn(h: Hiker): number {
+  const learned = h.trails?.learned ?? [];
+  let spent = 0;
+  for (const [i, id] of learned.entries()) {
+    const place = placeOf(id);
+    if (!place) continue;
+    if (i > 0) spent += stepCost(place.step);
+    const level = h.trails?.levels?.[id] ?? 1;
+    for (let l = 1; l < level; l++) spent += place.step.levels?.[l - 1]?.cost ?? B.cost.level;
+  }
+  return spent;
+}
+
+/**
+ * Resets a hiker's Skill Trails (the Mysterious Pen; 37-item-tiers.md):
+ * everything learned goes, the points come back to the party, and they start
+ * again from the step they started with. Returns the points refunded.
+ */
+export function resetTrails(state: GameState, h: Hiker): number {
+  const refund = pointsSpentOn(h);
+  const first = h.trails?.learned[0];
+  const startTree = first ? placeOf(first)?.tree.id : undefined;
+  const party = (state.party ??= { xp: 0, level: 0, points: 0 });
+  party.points += refund;
+  startTrails(state, h, startTree);
+  return refund;
+}
+
 /** Switches a toggle trait (by any step of its chain). */
 export function switchToggle(state: GameState, h: Hiker, traitId: string): void {
   const root = rootStep(traitId);

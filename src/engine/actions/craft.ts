@@ -49,9 +49,10 @@ import {
 
 type CraftAction = Extract<Action, { type: 'craft' }>;
 type TakeAction = Extract<Action, { type: 'craftTake' }>;
+type FlipAction = Extract<Action, { type: 'craftFlip' }>;
 type TeachAction = Extract<Action, { type: 'teach' }>;
 
-const NUMERAL = ['', 'I', 'II', 'III', 'IV'];
+const NUMERAL = ['', 'I', 'II', 'III', 'IV', 'V'];
 const TYPE_WORD = {
   tool: 'tools',
   clothes: 'clothes',
@@ -99,7 +100,8 @@ export function validateCraft(state: GameState, action: CraftAction): string | u
     }
     if (!def.recipe) return `The ${def.name} has no recipe of its own.`;
     const tier = craftTier(state, hiker, def.type);
-    if (def.tier > tier) {
+    // The Weather Totem: whatever the crafter's tier (37-item-tiers.md, section 3).
+    if (def.tier > tier && !def.craftAnyTier) {
       return `${hiker.name} crafts ${TYPE_WORD[def.type]} at Tier ${NUMERAL[tier]}: the ${def.name} needs Tier ${NUMERAL[def.tier]}. A ranger station’s workbench raises it.`;
     }
     if (def.madeWithNode && !action.node) return `Pick a node for the ${def.name}.`;
@@ -140,6 +142,8 @@ export function applyCraft(state: GameState, action: CraftAction): void {
     hikerId: hiker.id,
     type: action.itemType,
     options: dealCraft(state, action.itemType, craftTier(state, hiker, action.itemType), setup),
+    flips: setup.flips,
+    flipped: [],
     ...(setup.durability ? { durability: setup.durability } : {}),
     ...(biteMod ? { biteMod } : {}),
     paid: slots,
@@ -148,11 +152,44 @@ export function applyCraft(state: GameState, action: CraftAction): void {
   if (!state.crafting.options.length) delete state.crafting;
 }
 
+/** Cards flipped face up so far, and the flips there are (an older save's deal: every card). */
+export function flipsOf(open: NonNullable<GameState['crafting']>): {
+  flipped: number[];
+  flips: number;
+} {
+  if (open.flips === undefined) return { flipped: open.options.map((_, i) => i), flips: 0 };
+  return { flipped: open.flipped ?? [], flips: open.flips };
+}
+
+export function validateCraftFlip(state: GameState, action: FlipAction): string | undefined {
+  const open = state.crafting;
+  if (!open) return 'Nobody is crafting right now.';
+  if (!open.options[action.index]) return 'That card isn’t on the table.';
+  const { flipped, flips } = flipsOf(open);
+  if (flipped.includes(action.index)) return 'That card is already face up.';
+  if (flipped.length >= flips) return 'No flips left. Keep one of the cards face up.';
+  return undefined;
+}
+
+/** Turns one of the deal's cards face up (37-item-tiers.md, section 4). */
+export function applyCraftFlip(state: GameState, action: FlipAction): void {
+  const open = state.crafting;
+  if (!open) return;
+  open.flipped = [...(open.flipped ?? []), action.index];
+  pushEvent(state, {
+    kind: 'craftFlipped',
+    hikerId: open.hikerId,
+    itemId: open.options[action.index]?.itemId ?? '',
+  });
+}
+
 export function validateCraftTake(state: GameState, action: TakeAction): string | undefined {
   const open = state.crafting;
   if (!open) return 'Nobody is crafting right now.';
   const option = open.options[action.index];
   if (!option) return 'That card isn’t on the table.';
+  // KEEP works once a card is face up (37-item-tiers.md, section 4).
+  if (!flipsOf(open).flipped.includes(action.index)) return 'Flip that card over first.';
   const def = ITEMS[option.itemId];
   if (def?.madeWithNode && !action.node) return `Pick a node for the ${def.name}.`;
   return undefined;
@@ -216,7 +253,7 @@ function finishCraft(
   });
   countCrafted(state, hiker.id, def.type);
   if (def.type === 'food') countFoodCrafted(state, foodAppetiteEstimate(def, qualityOf(item) ?? 3));
-  // Crafting XP by the item's tier: 1, 2, 4 or 8 (action XP, under the row rule).
+  // Crafting XP by the item's tier (action XP, under the row rule).
   const xp = BALANCE.xp.craft[Math.min(def.tier, BALANCE.xp.craft.length) - 1] ?? 0;
   gainXp(state, hiker, xp, 'craft', `Crafted ${def.name}`);
   // Rocco's Rebuilding Trial.
@@ -272,7 +309,7 @@ export function teachCost(state: GameState, teacher: Hiker, itemId: ItemId): num
 /** What teaching this blueprint costs, by its tier (Wyatt, Nov 13). */
 function baseTeachCost(itemId: ItemId): number {
   const tier = ITEMS[itemId]?.tier ?? 1;
-  return BALANCE.items.craft.teachMorale[tier] ?? BALANCE.items.craft.teachMorale[1] ?? 4;
+  return BALANCE.items.craft.teachMorale[tier] ?? BALANCE.items.craft.teachMorale[1] ?? 3;
 }
 
 export function validateTeach(state: GameState, action: TeachAction): string | undefined {

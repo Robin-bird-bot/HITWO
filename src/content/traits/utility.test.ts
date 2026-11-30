@@ -267,11 +267,11 @@ describe('what a crafted item gets: Chef, Careful Hands, Talented, Savvy', () =>
 });
 
 describe('crafting: Handy, Proficient, Artisan and Master', () => {
-  it('Handy +1 card, Proficient +2', () => {
+  it('Handy +1 flip, Proficient +2 (a card is a flip in the 3×3 deal)', () => {
     const s = party({ ash: ['handy'], birch: ['proficient'] });
-    const base = craftSetup(s, hiker(s, 'cedar'), 'tool').cards;
-    expect(craftSetup(s, ash(s), 'tool').cards).toBe(base + 1);
-    expect(craftSetup(s, hiker(s, 'birch'), 'tool').cards).toBe(base + 2);
+    const base = craftSetup(s, hiker(s, 'cedar'), 'tool').flips;
+    expect(craftSetup(s, ash(s), 'tool').flips).toBe(base + 1);
+    expect(craftSetup(s, hiker(s, 'birch'), 'tool').flips).toBe(base + 2);
   });
 
   it('Artisan crafts its type at Tier 2, Master at Tier 3', () => {

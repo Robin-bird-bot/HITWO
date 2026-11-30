@@ -14,8 +14,8 @@ import styles from './DebugPanel.module.css';
 
 /** The most scavenge cards: 3, +1 each for a Dog, Dog Whisperer, Forager, Thumb and a Yurt; 1 spare. */
 const MOST_SCAVENGE = 9;
-/** The most craft cards: 3, +1 Handy, +2 Proficient. */
-const MOST_CRAFT = BALANCE.items.craft.choices + 3;
+/** The most craft cards: the 3×3 deal, every card face up (Phase 12c). */
+const MOST_CRAFT = BALANCE.items.craft.deal.cards;
 
 export function EdgeTest({ state, onApply }: { state: GameState; onApply(action: Action): void }) {
   const [result, setResult] = useState<ReturnType<typeof edgeCheck> | null>(null);

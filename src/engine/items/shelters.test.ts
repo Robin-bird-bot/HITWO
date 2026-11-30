@@ -10,11 +10,12 @@ import { addInjury, statMax } from '../stats';
 import { END, fixtureGame, hiker, place, run, toNight } from '../test/fixtures';
 import type { Action, GameState } from '../types';
 import { makeItem } from './make';
-import { setUpShelterOn, shelterDeployments } from './shelters';
+import { craftSetup } from './craft';
+import { setUpShelterOn, shelterDeployments, sleepEnergyFor } from './shelters';
 
-/** Puts an item in a hiker's bag; returns its uid. */
+/** Puts an item in a hiker's bag (Quality 3); returns its uid. */
 function give(s: GameState, id: string, itemId: string): string {
-  const item = makeItem(s, itemId);
+  const item = makeItem(s, itemId, { quality: 3 });
   hiker(s, id).inventory.bag.push(item);
   return item.uid;
 }
@@ -26,9 +27,21 @@ const setUp = (hikerId: string, itemUid: string): Action => ({
 });
 const packUp = (hikerId: string): Action => ({ type: 'packUpShelter', hikerId });
 
-/** A shelter set up on a tile, new, with nobody as its owner (like Ruins). */
-const up = (s: GameState, tileId: string, itemId: string) =>
-  setUpShelterOn(s, tileId, itemId, shelterDeployments(itemId));
+/** A shelter set up on a tile, new, with nobody as its owner (like Ruins), at a Quality. */
+const up = (s: GameState, tileId: string, itemId: string, quality?: 1 | 2 | 3 | 4 | 5) =>
+  setUpShelterOn(
+    s,
+    tileId,
+    itemId,
+    shelterDeployments(itemId, quality),
+    undefined,
+    undefined,
+    quality,
+  );
+
+/** A shelter's sleep Energy at a Quality (BALANCE.items.shelters). */
+const energyOf = (itemId: string, quality: 1 | 2 | 3 | 4 | 5 = 3) =>
+  BALANCE.items.shelters[itemId]?.energy[quality - 1] ?? NaN;
 
 /** The Energy a hiker gets from sleeping at night on a tile, from Energy 2. */
 function sleepGain(setup: (s: GameState) => void): number {
@@ -47,10 +60,10 @@ describe('portable shelters (Phase 10.6)', () => {
     expect(hiker(s, 'ash').inventory.bag).toEqual([]);
     expect(hiker(s, 'ash').acted).toBe(false);
     expect(s.section.tiles.L?.shelters).toEqual([
-      expect.objectContaining({ itemId: 'tent', deploymentsLeft: 3, by: 'ash' }),
+      expect.objectContaining({ itemId: 'tent', deploymentsLeft: 1, by: 'ash', quality: 3 }),
     ]);
     expect(s.counters.sheltersPlaced[0]).toBe(1);
-    expect(s.log.at(-1)).toMatchObject({ kind: 'shelterSetUp', tileId: 'L', left: 3 });
+    expect(s.log.at(-1)).toMatchObject({ kind: 'shelterSetUp', tileId: 'L', left: 1 });
   });
 
   it('only shelters, only from an active hiker’s pack, and only 1 up on a tile', () => {
@@ -71,7 +84,7 @@ describe('portable shelters (Phase 10.6)', () => {
     place(s, 'ash', 'L');
     s = run(s, setUp('ash', give(s, 'ash', 'tent')));
     for (let i = 0; i < 9; i++) s = run(s, END);
-    expect(s.section.tiles.L?.shelters?.[0]).toMatchObject({ itemId: 'tent', deploymentsLeft: 3 });
+    expect(s.section.tiles.L?.shelters?.[0]).toMatchObject({ itemId: 'tent', deploymentsLeft: 1 });
   });
 
   it('anyone on the tile with room packs it up (free), and it can be set up again', () => {
@@ -82,10 +95,11 @@ describe('portable shelters (Phase 10.6)', () => {
     s = run(s, setUp('ash', uid), packUp('birch'));
     expect(s.section.tiles.L?.shelters).toBeUndefined();
     const tent = hiker(s, 'birch').inventory.bag.find((i) => i.itemId === 'tent');
-    expect(tent).toMatchObject({ uid, deploymentsLeft: 3 });
+    // It keeps its Quality in the pack.
+    expect(tent).toMatchObject({ uid, deploymentsLeft: 1, quality: 3 });
     expect(hiker(s, 'birch').acted).toBe(false);
     s = run(s, setUp('birch', uid));
-    expect(s.section.tiles.L?.shelters?.[0]).toMatchObject({ deploymentsLeft: 2, by: 'birch' });
+    expect(s.section.tiles.L?.shelters?.[0]).toMatchObject({ deploymentsLeft: 0, by: 'birch' });
   });
 
   it('packs itself into its owner’s pack when they leave (a move or a Move All)', () => {
@@ -110,13 +124,13 @@ describe('portable shelters (Phase 10.6)', () => {
   it('a worn-out one can’t be set up, and is thrown away when it’s packed', () => {
     let s = fixtureGame();
     place(s, 'ash', 'L');
-    const uid = give(s, 'ash', 'hammock'); // 2 deployments
+    const uid = give(s, 'ash', 'tent'); // 2 setups at Quality 3
     s = run(s, setUp('ash', uid), packUp('ash'), setUp('ash', uid));
     expect(s.section.tiles.L?.shelters?.[0]?.deploymentsLeft).toBe(0);
     s = run(s, packUp('ash'));
     expect(s.section.tiles.L?.shelters).toBeUndefined();
     expect(hiker(s, 'ash').inventory.bag.some((i) => i.uid === uid)).toBe(false);
-    expect(s.log.at(-1)).toMatchObject({ kind: 'shelterWornOut', itemId: 'hammock' });
+    expect(s.log.at(-1)).toMatchObject({ kind: 'shelterWornOut', itemId: 'tent' });
     const worn = makeItem(s, 'hammock');
     worn.deploymentsLeft = 0;
     hiker(s, 'ash').inventory.bag.push(worn);
@@ -132,10 +146,11 @@ describe('portable shelters (Phase 10.6)', () => {
     expect(isSheltered(s, hiker(s, 'birch'))).toBe(true);
   });
 
-  it('is a basic shelter: the sleep bonus, and safe from night events', () => {
+  it('is a basic shelter: its sleep Energy, and safe from night events', () => {
     const plain = sleepGain(() => {});
     const tent = sleepGain((s) => up(s, 'L', 'tent'));
-    expect(tent - plain).toBe(BALANCE.sleep.shelteredEnergy - BALANCE.sleep.energy);
+    expect(plain).toBe(BALANCE.sleep.energy);
+    expect(tent).toBe(energyOf('tent'));
     const s = fixtureGame();
     place(s, 'ash', 'L');
     up(s, 'L', 'hammock');
@@ -147,20 +162,41 @@ describe('portable shelters (Phase 10.6)', () => {
     const before = s.section.tiles.L?.shelters;
     expect(before).toBeUndefined();
     up(s, 'L', 'tent');
-    expect(s.section.tiles.L?.shelters?.[0]).toMatchObject({ itemId: 'tent', deploymentsLeft: 3 });
+    expect(s.section.tiles.L?.shelters?.[0]).toMatchObject({ itemId: 'tent', deploymentsLeft: 1 });
     expect(s.section.tiles.L?.shelters?.[0]?.by).toBeUndefined();
   });
 });
 
-describe('each shelter’s own effect', () => {
-  it('Cabin: +1 more Energy from sleeping there', () => {
-    const tent = sleepGain((s) => up(s, 'L', 'tent'));
-    const cabin = sleepGain((s) => up(s, 'L', 'cabin'));
-    expect(cabin - tent).toBe(1);
+describe('sleep Energy per shelter and Quality (37-item-tiers.md, section 6)', () => {
+  it('every shelter sleeps at its own number, by Quality; no shelter gives 0', () => {
+    expect(sleepGain(() => {})).toBe(0);
+    for (const id of ['hammock', 'tent', 'cabin', 'tailgate', 'yurt', 'lodge', 'medicTent', 'rv']) {
+      for (const q of [1, 3, 5] as const) {
+        expect(
+          sleepGain((s) => up(s, 'L', id, q)),
+          `${id} at Quality ${q}`,
+        ).toBe(energyOf(id, q));
+      }
+    }
   });
 
+  it('setups come from Quality too', () => {
+    expect(shelterDeployments('hammock', 1)).toBe(BALANCE.items.shelters.hammock?.setups[0]);
+    expect(shelterDeployments('rv', 5)).toBe(BALANCE.items.shelters.rv?.setups[4]);
+  });
+
+  it('a campsite sleeps at its own number; Pajamas still add on top', () => {
+    expect(sleepGain((s) => place(s, 'ash', 'R'))).toBe(BALANCE.sleep.campsiteEnergy);
+    const pj = sleepGain((s) => {
+      up(s, 'L', 'tent');
+      hiker(s, 'ash').inventory.equipped.body = makeItem(s, 'pajamas', { quality: 3 });
+    });
+    expect(pj).toBe(energyOf('tent') + 1);
+  });
+});
+
+describe('each shelter’s own effect', () => {
   it('Hostel: +1 with 2 or more hikers here, +1 more with all 4', () => {
-    const tent = sleepGain((s) => up(s, 'L', 'tent'));
     const four = sleepGain((s) => up(s, 'L', 'hostel'));
     const two = sleepGain((s) => {
       up(s, 'L', 'hostel');
@@ -171,9 +207,9 @@ describe('each shelter’s own effect', () => {
       up(s, 'L', 'hostel');
       for (const id of ['birch', 'cedar', 'dot']) place(s, id, 'M');
     });
-    expect(four - tent).toBe(2);
-    expect(two - tent).toBe(1);
-    expect(alone - tent).toBe(0);
+    expect(alone).toBe(energyOf('hostel'));
+    expect(four - alone).toBe(2);
+    expect(two - alone).toBe(1);
   });
 
   it('Yurt: an extra card when scavenging there', () => {
@@ -193,6 +229,8 @@ describe('each shelter’s own effect', () => {
     up(s, 'M', 'rv');
     expect(isSheltered(s, hiker(s, 'ash'))).toBe(true);
     expect(isSheltered(s, hiker(s, 'birch'))).toBe(true);
+    // Next door, it sleeps at the RV's own number.
+    expect(sleepEnergyFor(s, hiker(s, 'birch'))).toBe(BALANCE.items.shelter.rvNeighborEnergy);
   });
 
   it('Tree-House: the tiles next to it are safe from night events, not sheltered', () => {
@@ -203,7 +241,7 @@ describe('each shelter’s own effect', () => {
     expect(isSheltered(s, hiker(s, 'birch'))).toBe(false);
   });
 
-  it('Medic Tent: heals 1 injury the first time each hiker sleeps there', () => {
+  it('Medic Tent: heals 1 injury the first time each hiker sleeps there in each biome', () => {
     let s = toNight(fixtureGame());
     place(s, 'ash', 'L');
     addInjury(s, hiker(s, 'ash'), 'test');
@@ -214,6 +252,20 @@ describe('each shelter’s own effect', () => {
     s = run(s, END, END, END); // the next night
     s = run(s, { type: 'sleep', hikerId: 'ash' });
     expect(hiker(s, 'ash').injuries).toBe(1);
+    // A new biome: once more.
+    s = run(s, END, END, END);
+    s.sectionIndex += 1;
+    s = run(s, { type: 'sleep', hikerId: 'ash' });
+    expect(hiker(s, 'ash').injuries).toBe(0);
+  });
+
+  it('Tailgate: food crafted on its tile gets 1 more flip', () => {
+    const s = fixtureGame();
+    place(s, 'ash', 'L');
+    const before = craftSetup(s, hiker(s, 'ash'), 'food').flips;
+    up(s, 'L', 'tailgate');
+    expect(craftSetup(s, hiker(s, 'ash'), 'food').flips).toBe(before + 1);
+    expect(craftSetup(s, hiker(s, 'ash'), 'tool').flips).toBe(before);
   });
 });
 
@@ -245,7 +297,7 @@ describe('trinkets', () => {
     });
     // The Phase 10 trinkets work now (src/engine/traits/trinkets.test.ts).
     expect(validateAction(s, use('diploma'))).toBeNull();
-    expect(validateAction(s, use('ring'))).toContain('Ring can’t be used yet.');
+    expect(validateAction(s, use('ring'))).toContain('Costume can’t be used yet.');
   });
 });
 
@@ -259,7 +311,7 @@ describe('saves', () => {
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
     expect(loaded.state.section.tiles.L?.shelters).toEqual([
-      expect.objectContaining({ itemId: 'tent', deploymentsLeft: 3 }),
+      expect.objectContaining({ itemId: 'tent', quality: 3 }),
     ]);
   });
 
@@ -276,7 +328,7 @@ describe('saves', () => {
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
     expect(loaded.state.section.tiles.L?.shelters).toEqual([
-      { uid: 'shelter-1', itemId: 'cabin', deploymentsLeft: 2, by: 'birch' },
+      { uid: 'shelter-1', itemId: 'cabin', deploymentsLeft: 2, by: 'birch', quality: 3 },
     ]);
   });
 

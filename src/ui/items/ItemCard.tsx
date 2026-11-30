@@ -28,8 +28,10 @@ import { ITEMS } from '../../content';
 import { GRADE_TAG, presentArt } from '../../content/items/presents';
 import {
   counterRange,
+  hasMana,
   hasQuality,
   itemRangeText,
+  nodeOfItem,
   itemText,
   qualityOf,
   rangeWords,
@@ -122,6 +124,9 @@ export function ItemCard({
         ? undefined
         : (shown ?? qualityOf({ itemId, ...(item ?? {}) }))
       : undefined;
+  // Trinkets that work while carried count their Mana like durability (37-item-tiers.md, section 5).
+  const countWord =
+    def?.type === 'trinket' ? (hasMana(def) ? 'MANA' : null) : (look?.count ?? null);
   const range = def && unrolled ? counterRange(def) : undefined;
   const { left, max } = range
     ? { left: range.min, max: range.max }
@@ -136,7 +141,9 @@ export function ItemCard({
   }
 
   if (!def || !look) return null;
-  const effect = unrolled ? itemRangeText(def, item?.node) : itemText(def, quality, item?.node);
+  const effect = unrolled
+    ? itemRangeText(def, nodeOfItem(item))
+    : itemText(def, quality, nodeOfItem(item));
   const H = Math.round(W * 1.4);
   const tier = isPresent ? null : TIER_LOOK[def.tier];
   const gradeTag = isPresent ? GRADE_TAG[item?.grade ?? 'plain'] : null;
@@ -146,13 +153,13 @@ export function ItemCard({
     '--a': look.bright,
   } as CSSProperties;
 
-  const label = `${def.name}${gradeTag ? `, ${gradeTag}` : !isPresent && def.tier > 1 ? `, Tier ${def.tier}` : ''}${
+  const label = `${def.name}${gradeTag ? `, ${gradeTag}` : !isPresent && def.tier > 1 ? `, Tier ${TIER_LOOK[def.tier]?.numeral ?? def.tier}` : ''}${
     unrolled ? ', Quality not rolled yet' : quality ? `, Quality ${quality}` : ''
   }${
-    look.count && max
+    countWord && max
       ? range
-        ? `, ${look.count.toLowerCase()} ${rangeWords(range)}`
-        : `, ${look.count.toLowerCase()} ${left} of ${max}`
+        ? `, ${countWord.toLowerCase()} ${rangeWords(range)}`
+        : `, ${countWord.toLowerCase()} ${left} of ${max}`
       : ''
   }`;
 
@@ -192,7 +199,9 @@ export function ItemCard({
   if (compact) {
     const m = W / 48;
     // More than 6 shrink so 9 fit (31, section 6); Tier III clothes have up to 12 (smaller still).
-    const led = max > 9 ? [2.5, 1, 4] : max > 6 ? [3.5, 1.5, 3.5] : [5, 2, 3];
+    // Past 12 (Tier V clothes, Phase 12c): smaller still.
+    const led =
+      max > 12 ? [2, 1, 4] : max > 9 ? [2.5, 1, 4] : max > 6 ? [3.5, 1.5, 3.5] : [5, 2, 3];
     const artSize = 34 * m;
     const screenW = W - 12 * m;
     const screenH = H - 19 * m;
@@ -366,9 +375,9 @@ export function ItemCard({
                 'NO QUALITY'
               )}
             </div>
-            {look.count && max > 0 ? (
+            {countWord && max > 0 ? (
               <div className={styles.count}>
-                {look.count}
+                {countWord}
                 <br />
                 {range ? rangeWords(range) : `${left}/${max}`}
               </div>

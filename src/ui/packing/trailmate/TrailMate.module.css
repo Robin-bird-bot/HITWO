@@ -1783,3 +1783,20 @@
     animation: none !important;
   }
 }
+
+/* Tier III (the jackpot, Phase 12c): purple, with its own III badge (Claude's pick). */
+.gsym.t3 {
+  --tc: #cda6ee;
+}
+.t3 .br {
+  animation: shim 1s linear infinite;
+}
+.gsym.t3 .px {
+  filter: drop-shadow(0 0 6px rgba(205, 166, 238, 0.95));
+}
+.t3c {
+  background: linear-gradient(#f3e4ff, #cda6ee);
+  box-shadow:
+    0 0 0 2px #111a10,
+    0 0 12px rgba(205, 166, 238, 0.95);
+}

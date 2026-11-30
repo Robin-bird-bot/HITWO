@@ -11,6 +11,7 @@ import { DEFAULT_PARTY, ROSTER_BY_ID } from '../content/roster';
 import { bagSlots, createGame, resourceCount, resourceLimit } from '../engine';
 import { seedRng } from '../engine/rng';
 import {
+  upgrade,
   PACK_TYPES,
   autoPack,
   bestRow,
@@ -208,31 +209,53 @@ describe('bonuses', () => {
     ).toEqual([0, 1, 2, 3]);
   });
 
-  it('3 in a row is a bonus spin', () => {
-    const s = spin(fresh(), 'row3');
-    expect(s.last?.bonus).toMatchObject({ kind: 'row3', reels: [0, 1, 2], changed: [] });
-    expect(s.respins).toBe(P.itemRespins + P.bonuses.respins);
-  });
-
-  it('4 in a row turns exactly one Tier II, plus a free spin', () => {
+  it('3 in a row turns exactly one of its Tier I reels Tier II, plus a respin (39, section 25)', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const s = spin(fresh(3, seed), 'row4');
+      const s = spin(fresh(3, seed), 'row3');
       const bonus = s.last?.bonus;
-      expect(bonus?.kind).toBe('row4');
+      expect(bonus).toMatchObject({ kind: 'row3', reels: [0, 1, 2] });
       expect(bonus?.changed).toHaveLength(1);
       const tiers = bonus?.reels.map((i) => (s.reels[i]?.value as { tier: number }).tier);
       expect(tiers?.filter((t) => t === 2)).toHaveLength(1);
-      const up = s.reels[bonus?.changed[0] ?? -1]?.value;
-      const was = s.last?.landed[bonus?.changed[0] ?? -1];
-      expect(up?.kind === 'item' && was?.kind === 'item' && up.type === was.type).toBe(true);
       expect(s.respins).toBe(P.itemRespins + P.bonuses.respins);
     }
   });
 
-  it('the jackpot turns all five Tier II, locks the rest after one is taken, and the next spin unlocks them', () => {
+  it('a reel already Tier II (or higher) doesn’t turn again (Claude’s call for a row of 3)', () => {
+    const s = spin(fresh(3, 1), 'row3');
+    const i = s.last!.bonus!.changed[0]!;
+    expect((s.reels[i]!.value as { tier: number }).tier).toBe(2);
+    expect(upgrade(s, i)).toBe(false);
+    expect(upgrade(s, i, 3)).toBe(true);
+    expect((s.reels[i]!.value as { tier: number }).tier).toBe(3);
+  });
+
+  it('4 in a row turns all four Tier II, plus a free spin', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = spin(fresh(3, seed), 'row4');
+      const bonus = s.last?.bonus;
+      expect(bonus?.kind).toBe('row4');
+      expect(bonus?.changed).toHaveLength(4);
+      const tiers = bonus?.reels.map((i) => (s.reels[i]?.value as { tier: number }).tier);
+      expect(tiers).toEqual([2, 2, 2, 2]);
+      for (const i of bonus?.changed ?? []) {
+        const up = s.reels[i]?.value;
+        const was = s.last?.landed[i];
+        expect(up?.kind === 'item' && was?.kind === 'item' && up.type === was.type).toBe(true);
+      }
+      expect(s.respins).toBe(P.itemRespins + P.bonuses.respins);
+    }
+  });
+
+  it('the jackpot turns all five Tier III, locks the rest after one is taken, and the next spin unlocks them', () => {
     let s = spin(fresh(), 'jackpot');
     expect(s.last?.bonus?.kind).toBe('jackpot');
-    expect(s.reels.every((r) => r.value?.kind === 'item' && r.value.tier === 2)).toBe(true);
+    expect(s.reels.every((r) => r.value?.kind === 'item' && r.value.tier === 3)).toBe(true);
+    // The Tier III items are the Phase 12c ones.
+    for (const r of s.reels) {
+      const v = r.value;
+      if (v?.kind === 'item') expect(ITEMS[v.itemId]?.tier).toBe(3);
+    }
     expect(s.respins).toBe(P.itemRespins + P.bonuses.respins);
     s = take(s, 2, 0);
     expect(s.reels.filter((r) => r.lit).every((r) => r.locked)).toBe(true);
@@ -242,6 +265,12 @@ describe('bonuses', () => {
     s = spin(s);
     expect(s.reels.some((r) => r.locked)).toBe(false);
     expect(s.reels[2]?.lit).toBe(false);
+  });
+
+  it('Tier II is more common: 10% a reel (39, section 25)', () => {
+    expect(P.tier2Chance).toBe(0.1);
+    expect(P.bonuses.rowUpgrades).toEqual({ 3: 1, 4: 4 });
+    expect(P.bonuses.jackpotTier).toBe(3);
   });
 
   it('bundle rows need all 3 reels lit', () => {

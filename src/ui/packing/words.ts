@@ -11,6 +11,9 @@ export const TYPE_LABEL: Readonly<Record<PackType, string>> = {
   shelter: 'SHELTER',
 };
 
+/** A reel's tier after its type: "TOOL · II", "TOOL · III" (39-phase-12c.md, section 25). */
+export const TIER_SUFFIX: Readonly<Record<1 | 2 | 3, string>> = { 1: '', 2: ' · II', 3: ' · III' };
+
 /** The plate's words: what's still owed. */
 export function owedWords(state: PackingState): { big: string; small: string } {
   const n = state.seats.length;

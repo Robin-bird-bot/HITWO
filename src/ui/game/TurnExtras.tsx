@@ -38,8 +38,7 @@ export function SleepConfirm({ name, gain, from, to, onConfirm, onCancel }: Slee
           </>
         ) : (
           <>
-            {name} sleeps for the night and keeps <b>{from}</b> Energy. A shelter gives +
-            {BALANCE.sleep.shelteredEnergy}.
+            {name} sleeps for the night and keeps <b>{from}</b> Energy. A shelter gives Energy.
           </>
         )}{' '}
         A night without sleep costs {BALANCE.night.noSleepEnergy} Energy.

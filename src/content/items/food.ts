@@ -1,16 +1,15 @@
 /**
- * Food (docs/design/03-items.md, "Food"): eaten as a free action, one bite at
- * a time. Quality 1 food is worse: plain food gets a chance of a negative
+ * Food (docs/design/37-item-tiers.md, section 9; 03-items.md before it):
+ * eaten as a free action, one bite at a time. Food gives Appetite and drinks
+ * give Energy (Wyatt); bites change with Quality for most foods. Bracketed
+ * first guesses are in BALANCE.itemNumbers. Quality 1 food is worse: plain food gets a chance of a negative
  * condition (usually Food Poisoning for 1 day), and food with a good extra
  * loses it. Both are values here, so the card shows them only at Quality 1:
  * a `poison` of 25 at Quality 1 and 0 above it, an extra of 0 at Quality 1.
  * Each food's `onEat` is what a bite does (src/engine/actions/eat.ts).
  */
-import { BALANCE } from '../../config/balance';
 import type { EatContext, ItemDef } from '../../engine/effects';
-import { item, q } from './build';
-
-const DRINK = BALANCE.items.drinkEnergy;
+import { NUM, each, item, q, qn, qnCost } from './build';
 
 /**
  * Only these foods are switched on for now (Phase 10.6, 08-overhaul-plan.md).
@@ -28,13 +27,33 @@ export const FOODS_ON: readonly string[] = [
   'fishAndChips',
   'rotisserieChicken',
   'dinTaiFung',
-  // The drinks (29-core-loop.md, section 3). Energy Drink stays off until it has art.
+  // The drinks (29-core-loop.md, section 3).
   'coffee',
   'sevenUp',
   'citroDrink',
   'wine',
   'pinaColada',
   'venteCoffeeMisto',
+  // Switched back on in Phase 12c (37-item-tiers.md, section 7).
+  'khachapuri',
+  'pelmeni',
+  'butterfinger',
+  'dillRolls',
+  'popcorn',
+  'meatballSoup',
+  'oldSpaghettiFactory',
+  'pumpkinPie',
+  'smokedSalmon',
+  'energyDrink',
+  'cheeseSouffle',
+  // New drinks in Phase 12c (their names are placeholders until Wyatt names them).
+  'caprisun',
+  'creekWater',
+  'lacroix',
+  'waterBottle',
+  'hotCocoa',
+  'thermos',
+  'punchBowl',
 ];
 const STAYS_ON = new Set([...FOODS_ON, 'pukedNuggets']);
 
@@ -61,17 +80,26 @@ const poison = (e: EatContext) => {
   if (e.chance(e.v('poison'))) e.condition('foodPoisoning', 1, 'days');
 };
 
-/** Wine and Piña Colada: a coin flip for 1 day, or (at Quality 1) always the bad one. */
-const coinOr = (e: EatContext, good: string, bad: string) => {
-  if (e.v('coin')) e.condition(e.chance(50) ? good : bad, 1, 'days');
-  else if (e.v('always')) e.condition(bad, 1, 'days');
-};
-
 /**
  * TODO(wyatt): how long food's random positive conditions last when the card
  * doesn't say (Chocolate Rose, Advent Calendar, Smoked Salmon): 1 day for now.
  */
 const POSITIVE_DAYS = 1;
+
+/** Quality 1 food loses its good extra (0 at Quality 1, the rest as given). */
+const lose1 = (v: readonly number[]): [number, number, number, number, number] => [
+  0,
+  v[1] ?? 0,
+  v[2] ?? 0,
+  v[3] ?? 0,
+  v[4] ?? 0,
+];
+
+/** Ranges rolled fresh each bite or sip ("[[1–4]]"). */
+const CREEK = each(NUM.creekWater?.energyEach);
+const MYSTERY = each(NUM.mysteryMeat?.appetiteEach);
+const VENTE_E = each(NUM.venteCoffeeMisto?.energyEach);
+const VENTE_M = each(NUM.venteCoffeeMisto?.moraleEach);
 
 export const FOOD: readonly ItemDef[] = [
   food({
@@ -82,7 +110,7 @@ export const FOOD: readonly ItemDef[] = [
       poison(e);
     },
     tier: 1,
-    bites: q(2, 3, 3, 3, 4),
+    bites: qn(NUM.pelmeni?.bites),
     values: { poison: poisonAtQ1(25) },
     text: `+1 Appetite.${POISON}`,
     recipe: 'Meat 2, Grass 1, Salt 1',
@@ -91,13 +119,13 @@ export const FOOD: readonly ItemDef[] = [
     id: 'khachapuri',
     name: 'Khachapuri',
     onEat: (e) => {
-      e.appetite(2);
+      e.appetite(e.v('appetite'));
       poison(e);
     },
-    tier: 2,
-    bites: q(2, 2, 2, 3, 3),
-    values: { poison: poisonAtQ1(25) },
-    text: `+2 Appetite.${POISON}`,
+    tier: 1,
+    bites: 1,
+    values: { appetite: qn(NUM.khachapuri?.appetite), poison: poisonAtQ1(25) },
+    text: `+{appetite} Appetite.${POISON}`,
     recipe: 'Grass 2, Meat 1, Oil 1, Salt 1, any 1',
   }),
   food({
@@ -107,8 +135,8 @@ export const FOOD: readonly ItemDef[] = [
       e.appetite(e.bitesLeft);
       poison(e);
     },
-    tier: 3,
-    bites: q(4, 5, 5, 5, 6),
+    tier: 4,
+    bites: qn(NUM.dinTaiFung?.bites),
     values: { poison: poisonAtQ1(20) },
     text: `Appetite equal to the bites left, counting this one.${POISON}`,
     recipe: 'Meat 2, Grass 2, Fish 1, Mushroom 1, Salt 1, any 1',
@@ -120,9 +148,9 @@ export const FOOD: readonly ItemDef[] = [
       e.appetite(1);
       e.stat('morale', e.v('morale'));
     },
-    tier: 1,
-    bites: 1,
-    values: { morale: q(0, 1, 1, 1, 2) },
+    tier: 2,
+    bites: qn(NUM.popcorn?.bites),
+    values: { morale: q(0, 1, 1, 1, 1) },
     text: '+1 Appetite[, +{morale} Morale].',
     recipe: 'Grass 2, Oil 1, Salt 1',
   }),
@@ -145,27 +173,31 @@ export const FOOD: readonly ItemDef[] = [
     id: 'coffee',
     name: 'Coffee',
     onEat: (e) => {
-      e.stat('energy', DRINK.coffee);
+      e.stat('energy', e.v('energy'));
       e.condition('energized', e.v('phases'), 'phases');
     },
     tier: 1,
-    bites: 1,
-    values: { phases: q(0, 1, 1, 1, 2) },
-    text: `+${DRINK.coffee} Energy[, Energized for {phases} phase{phases:s}].`,
+    bites: qn(NUM.coffee?.bites),
+    values: { energy: qn(NUM.coffee?.energy), phases: q(0, 1, 1, 1, 2) },
+    text: '+{energy} Energy[, Energized for {phases} phase{phases:s}].',
     recipe: 'Grass 2, Clay 1, any 1',
   }),
   food({
     id: 'butterfinger',
     name: 'Butterfinger',
     onEat: (e) => {
-      e.appetite(1);
+      e.appetite(e.v('appetite'));
       e.condition('lucky', e.v('phases'), 'phases');
       e.condition('butterfingers', e.v('butterfingers'), 'phases');
     },
-    tier: 1,
+    tier: 2,
     bites: 1,
-    values: { phases: q(0, 1, 1, 1, 2), butterfingers: q(1, 1, 0, 0, 0) },
-    text: '+1 Appetite[, Lucky for {phases} phase{phases:s}].[ Also Butterfingers for {butterfingers} phase.]',
+    values: {
+      appetite: qn(NUM.butterfinger?.appetite),
+      phases: lose1(qn(NUM.butterfinger?.lucky)),
+      butterfingers: q(1, 1, 0, 0, 0),
+    },
+    text: '+{appetite} Appetite[, Lucky for {phases} phase{phases:s}].[ Also Butterfingers for {butterfingers} phase.]',
     recipe: 'Grass 1, Oil 1, Salt 1, any 1',
   }),
   food({
@@ -198,13 +230,13 @@ export const FOOD: readonly ItemDef[] = [
     id: 'sevenUp',
     name: '7-Up',
     onEat: (e) => {
-      e.stat('energy', DRINK.sevenUp);
+      e.stat('energy', e.v('energy'));
       e.cureRandomNegative(e.v('cure'));
     },
-    tier: 1,
-    bites: 1,
-    values: { cure: q(0, 1, 1, 1, 1) },
-    text: `+${DRINK.sevenUp} Energy[, and remove {cure} random negative condition].`,
+    tier: 2,
+    bites: qn(NUM.sevenUp?.bites),
+    values: { energy: qn(NUM.sevenUp?.energy), cure: q(0, 1, 1, 1, 1) },
+    text: '+{energy} Energy[, and remove {cure} random negative condition].',
     recipe: 'Grass 1, Salt 1, Shell 1, any 1',
   }),
   drink({
@@ -212,32 +244,32 @@ export const FOOD: readonly ItemDef[] = [
     id: 'citroDrink',
     name: 'Citro Drink',
     onEat: (e) => {
-      e.stat('energy', DRINK.citroDrink);
+      e.stat('energy', 2);
       e.condition('energized', e.v('phases'), 'phases', { stacks: 2 });
     },
     tier: 2,
-    bites: 1,
-    values: { phases: q(0, 1, 1, 1, 2) },
-    text: `+${DRINK.citroDrink} Energy[, 2 stacks of Energized for {phases} phase{phases:s}].`,
+    bites: qn(NUM.citroDrink?.bites),
+    values: { phases: lose1(qn(NUM.citroDrink?.phases)) },
+    text: '+2 Energy[, 2 stacks of Energized for {phases} phase{phases:s}].',
     recipe: 'Grass 1, Salt 1, Seaweed 1, any 2',
   }),
   food({
     id: 'costcoSample',
     name: 'Costco Sample',
     onEat: (e) => {
-      e.appetite(2);
+      e.appetite(1);
       if (e.chance(e.v('keep'))) e.keepBite();
       if (e.chance(e.v('positive'))) e.randomPositive(1, 1, 'phases');
       poison(e);
     },
     tier: 1,
-    bites: q(2, 3, 3, 3, 4),
+    bites: qn(NUM.costcoSample?.bites),
     values: {
-      keep: q(35, 45, 45, 45, 55),
+      keep: qn(NUM.costcoSample?.keep),
       positive: q(0, 15, 15, 15, 15),
       poison: poisonAtQ1(20),
     },
-    text: `+2 Appetite. A {keep}% chance not to use up the bite[, and a {positive}% chance of a random positive condition for 1 phase].${POISON}`,
+    text: `+1 Appetite. A {keep}% chance not to use up the bite[, and a {positive}% chance of a random positive condition for 1 phase].${POISON}`,
     recipe: 'Meat 1, Salt 1, any 2',
   }),
   food({
@@ -254,17 +286,17 @@ export const FOOD: readonly ItemDef[] = [
     recipe: 'Grass 2, Meat 1, Mushroom 1, Salt 1, Oil 1, any 1',
   }),
   food({
+    // Reworked (Wyatt): each bite feeds everyone on the tile.
     id: 'rotisserieChicken',
     name: 'Rotisserie Chicken',
-    campMeal: true,
     onEat: (e) => {
-      e.appetite(3);
+      for (const h of e.everyoneHere()) e.appetiteFor(h, 3);
       poison(e);
     },
-    tier: 3,
-    bites: q(3, 4, 4, 4, 5),
+    tier: 4,
+    bites: qn(NUM.rotisserieChicken?.bites),
     values: { poison: poisonAtQ1(30) },
-    text: `+3 Appetite. Camp meal: anyone on this tile can eat a bite.${POISON}`,
+    text: `+3 Appetite to every hiker on this tile.${POISON}`,
     recipe: 'Meat 3, Salt 1, Oil 1, Grass 1, any 1',
   }),
   drink({
@@ -272,12 +304,12 @@ export const FOOD: readonly ItemDef[] = [
     name: 'Wine',
     onEat: (e) => {
       e.stat('energy', e.v('energy'));
-      coinOr(e, 'lucky', 'unlucky');
+      e.condition(e.chance(e.v('good')) ? 'lucky' : 'unlucky', 1, 'days');
     },
     tier: 2,
-    bites: 1,
-    values: { energy: q(1, 2, 2, 2, 3), coin: q(0, 1, 1, 1, 1), always: q(1, 0, 0, 0, 0) },
-    text: '+{energy} Energy, then [coin?Lucky or Unlucky (50/50)][always?Unlucky] for 1 day.',
+    bites: qn(NUM.wine?.bites),
+    values: { energy: qn(NUM.wine?.energy), good: qn(NUM.wine?.good) },
+    text: '+{energy} Energy, then [Lucky ({good}%) or ]Unlucky for 1 day.',
     recipe: 'Grass 2, Clay 1, any 2',
   }),
   drink({
@@ -285,12 +317,12 @@ export const FOOD: readonly ItemDef[] = [
     name: 'Piña Colada',
     onEat: (e) => {
       e.stat('energy', e.v('energy'));
-      coinOr(e, 'energized', 'buzzed');
+      e.condition(e.chance(e.v('good')) ? 'energized' : 'buzzed', 1, 'days');
     },
     tier: 2,
-    bites: 1,
-    values: { energy: q(1, 2, 2, 2, 3), coin: q(0, 1, 1, 1, 1), always: q(1, 0, 0, 0, 0) },
-    text: '+{energy} Energy, then [coin?Energized or Buzzed (50/50)][always?Buzzed] for 1 day.',
+    bites: qn(NUM.pinaColada?.bites),
+    values: { energy: qn(NUM.pinaColada?.energy), good: qn(NUM.pinaColada?.good) },
+    text: '+{energy} Energy, then [Energized ({good}%) or ]Buzzed for 1 day.',
     recipe: 'Grass 1, Shell 1, Salt 1, any 2',
   }),
   food({
@@ -301,7 +333,7 @@ export const FOOD: readonly ItemDef[] = [
       if (e.v('lucky')) e.condition('lucky', 1, 'phases', { thisPhase: true });
     },
     tier: 1,
-    bites: q(2, 3, 3, 3, 4),
+    bites: qn(NUM.trailMix?.bites),
     values: { lucky: q(0, 1, 1, 1, 1) },
     text: '+2 Appetite[lucky?, and Lucky this phase].',
     recipe: 'Grass 1, Salt 1, Mushroom 1, any 1',
@@ -313,9 +345,12 @@ export const FOOD: readonly ItemDef[] = [
       e.appetite(e.v('appetite'));
       e.condition('full', e.v('full'), 'phases');
     },
-    tier: 3,
+    tier: 4,
     bites: 1,
-    values: { appetite: q(4, 5, 5, 5, 6), full: q(0, 3, 3, 3, 4) },
+    values: {
+      appetite: qn(NUM.cheeseSouffle?.appetite),
+      full: lose1(qn(NUM.cheeseSouffle?.full)),
+    },
     text: '+{appetite} Appetite[, Full for {full} phase{full:s}].',
     recipe: 'Meat 1, Oil 1, Grass 1, Salt 1, Mushroom 1, any 2',
   }),
@@ -327,8 +362,8 @@ export const FOOD: readonly ItemDef[] = [
       e.condition('full', e.v('full'), 'phases');
     },
     tier: 2,
-    bites: q(2, 2, 3, 3, 3),
-    values: { full: q(0, 1, 1, 2, 2) },
+    bites: qn(NUM.dillRolls?.bites),
+    values: { full: lose1(qn(NUM.dillRolls?.full)) },
     text: '+2 Appetite[ and Full for {full} phase{full:s}].',
     recipe: 'Grass 3, Oil 1, Salt 1',
   }),
@@ -350,15 +385,19 @@ export const FOOD: readonly ItemDef[] = [
     name: 'Dog Food',
     onEat: (e) => {
       const dog = e.hiker.family === 'dog';
-      e.appetite(dog ? 3 : 2);
+      e.appetite(dog ? e.v('dogs') : e.v('others'));
       if (!e.firstBite) return;
       if (dog) e.stat('morale', e.v('dogMorale'));
       else e.stat('morale', -1);
     },
     tier: 1,
     bites: 2,
-    values: { dogMorale: q(0, 1, 1, 1, 1) },
-    text: 'Dogs: +3 Appetite[, and +{dogMorale} Morale on the first bite]. Anyone else: +2 Appetite, and −1 Morale on the first bite.',
+    values: {
+      dogs: qn(NUM.dogFood?.dogs),
+      others: qn(NUM.dogFood?.others),
+      dogMorale: q(0, 1, 1, 1, 1),
+    },
+    text: 'Dogs: +{dogs} Appetite[, and +{dogMorale} Morale on the first bite]. Anyone else: +{others} Appetite, and −1 Morale on the first bite.',
     recipe: 'Meat 2, Bones 1, any 1',
   }),
   food({
@@ -394,9 +433,9 @@ export const FOOD: readonly ItemDef[] = [
       e.appetite(e.v('appetite'));
       e.condition('inspired', e.v('inspired'), 'days');
     },
-    tier: 2,
-    bites: 1,
-    values: { appetite: q(2, 3, 3, 3, 4), inspired: q(0, 1, 1, 1, 1) },
+    tier: 3,
+    bites: qn(NUM.oldSpaghettiFactory?.bites),
+    values: { appetite: qn(NUM.oldSpaghettiFactory?.appetite), inspired: q(0, 1, 1, 1, 1) },
     text: '+{appetite} Appetite[inspired?, Inspired for 1 day].',
     recipe: 'Grass 2, Meat 1, Salt 1, any 1',
   }),
@@ -421,8 +460,8 @@ export const FOOD: readonly ItemDef[] = [
       e.randomPositive(e.v('positive'), POSITIVE_DAYS, 'days');
     },
     tier: 3,
-    bites: 1,
-    values: { appetite: q(2, 3, 3, 3, 4), positive: q(0, 1, 1, 1, 1) },
+    bites: qn(NUM.smokedSalmon?.bites),
+    values: { appetite: qn(NUM.smokedSalmon?.appetite), positive: q(0, 1, 1, 1, 1) },
     text: '+{appetite} Appetite[positive? and 1 random positive condition].',
     recipe: 'Fish 3, Wood 1, Salt 1, Oil 1',
   }),
@@ -447,10 +486,9 @@ export const FOOD: readonly ItemDef[] = [
       e.appetite(e.v('appetite'));
       e.condition('motivated', e.v('motivated'), 'days');
     },
-    tier: 2,
-    bites: 1,
-    art: null,
-    values: { appetite: q(1, 2, 2, 2, 3), motivated: q(0, 1, 1, 1, 1) },
+    tier: 3,
+    bites: qn(NUM.pumpkinPie?.bites),
+    values: { appetite: qn(NUM.pumpkinPie?.appetite), motivated: q(0, 1, 1, 1, 1) },
     text: '+{appetite} Appetite[motivated?, Motivated for 1 day].',
     recipe: 'Grass 2, Mushroom 1, Oil 1, any 1',
   }),
@@ -469,7 +507,7 @@ export const FOOD: readonly ItemDef[] = [
   }),
   drink({
     id: 'energyDrink',
-    name: 'Energy Drink',
+    name: 'Kirkland Energy Drink',
     onEat: (e) => {
       const buzzed = e.v('buzzed');
       if (e.v('energized') > 0) {
@@ -480,10 +518,9 @@ export const FOOD: readonly ItemDef[] = [
         e.condition('buzzed', buzzed, 'days');
       }
     },
-    tier: 2,
-    bites: 1,
-    art: null,
-    values: { energized: q(0, 2, 2, 2, 2), buzzed: q(2, 2, 2, 2, 1) },
+    tier: 3,
+    bites: qn(NUM.energyDrink?.bites),
+    values: { energized: q(0, 2, 2, 2, 2), buzzed: qn(NUM.energyDrink?.buzzed) },
     text: '[energized?Energized for {energized} days, then ]Buzzed for {buzzed} day{buzzed:s}.',
     recipe: 'Grass 1, Salt 1, Metal 1, any 2',
   }),
@@ -492,42 +529,46 @@ export const FOOD: readonly ItemDef[] = [
     id: 'venteCoffeeMisto',
     name: 'Vente Coffee Misto',
     onEat: (e) => {
-      // Each rolled separately. The Appetite roll is dropped (29-core-loop.md, section 3).
-      e.stat('energy', e.rollY(e.v('low'), e.v('high')));
-      e.stat('morale', e.rollY(e.v('low'), e.v('high')));
+      // Each rolled separately, fresh each sip. Quality 1 loses the Morale.
+      e.stat('energy', e.rollY(VENTE_E.lo, VENTE_E.hi));
+      if (e.v('morale')) e.stat('morale', e.rollY(VENTE_M.lo, VENTE_M.hi));
     },
     tier: 3,
     bites: 1,
-    values: { low: q(0, 1, 1, 1, 1), high: q(5, 10, 10, 10, 10) },
-    text: '+{low}–{high} Energy and +{low}–{high} Morale, each rolled separately.',
+    values: { morale: q(0, 1, 1, 1, 1) },
+    text: `+${VENTE_E.lo}–${VENTE_E.hi} Energy[morale? and +${VENTE_M.lo}–${VENTE_M.hi} Morale, each rolled separately].`,
     recipe: 'Grass 2, Clay 2, Salt 1, Oil 1, Mushroom 1, any 2',
   }),
   food({
     id: 'meatballSoup',
     name: 'Meatball Soup',
     onEat: (e) => {
-      e.appetite(1);
+      e.appetite(e.v('appetite'));
       for (const other of e.otherFood(e.v('others') ? 'tile' : 'own')) {
         other.appetiteMod = (other.appetiteMod ?? 0) + 1;
       }
     },
-    tier: 2,
-    bites: 1,
-    values: { others: q(0, 1, 1, 1, 1), own: q(1, 0, 0, 0, 0) },
-    text: '+1 Appetite. [others?Every other food card carried by hikers on this tile][own?Every other food card this hiker carries] permanently gives +1 Appetite.',
+    tier: 3,
+    bites: qn(NUM.meatballSoup?.bites),
+    values: {
+      appetite: qn(NUM.meatballSoup?.appetite),
+      others: q(0, 1, 1, 1, 1),
+      own: q(1, 0, 0, 0, 0),
+    },
+    text: '+{appetite} Appetite. [others?Every other food card carried by hikers on this tile][own?Every other food card this hiker carries] gives +1 Appetite for good.',
     recipe: 'Meat 2, Mushroom 1, Salt 1, Clay 1',
   }),
   food({
     id: 'mysteryMeat',
     name: 'Mystery Meat',
     onEat: (e) => {
-      e.appetite(e.rollY(2, 10));
+      e.appetite(e.rollY(MYSTERY.lo, MYSTERY.hi));
       if (e.chance(e.v('pct'))) e.randomNegative(e.v('phases'), 'phases');
     },
-    tier: 1,
+    tier: 2,
     bites: 1,
-    values: { pct: q(60, 50, 50, 50, 40), phases: q(3, 2, 2, 2, 1) },
-    text: '+2–10 Appetite, and a {pct}% chance of a random negative condition for {phases} phase{phases:s}.',
+    values: { pct: qnCost(NUM.mysteryMeat?.pct), phases: qnCost(NUM.mysteryMeat?.phases) },
+    text: `+${MYSTERY.lo}–${MYSTERY.hi} Appetite, and a {pct}% chance of a random negative condition for {phases} phase{phases:s}.`,
     recipe: 'Meat 1, Bones 1, any 2',
   }),
   food({
@@ -539,7 +580,7 @@ export const FOOD: readonly ItemDef[] = [
       poison(e);
     },
     tier: 2,
-    bites: q(3, 3, 4, 4, 5),
+    bites: qn(NUM.jerky?.bites),
     values: { poison: poisonAtQ1(20) },
     text: `+2 Appetite. Never loses Appetite value (Flies, night events).${POISON}`,
     recipe: 'Meat 2, Salt 2, any 1',
@@ -551,9 +592,9 @@ export const FOOD: readonly ItemDef[] = [
       e.appetite(2 + (e.night ? e.v('night') : 0));
       if (e.night) e.stat('morale', e.v('morale'));
     },
-    tier: 1,
+    tier: 2,
     bites: 2,
-    values: { night: q(0, 1, 1, 1, 1), morale: q(0, 1, 1, 1, 1) },
+    values: { night: q(0, 2, 2, 2, 2), morale: q(0, 2, 2, 2, 2) },
     text: '+2 Appetite.[ At night: +{night} more Appetite and +{morale} Morale.]',
     recipe: 'Grass 2, Wood 1, any 1',
   }),
@@ -567,8 +608,107 @@ export const FOOD: readonly ItemDef[] = [
     },
     tier: 2,
     bites: 2,
-    values: { appetite: q(2, 3, 3, 3, 4), morale: q(0, 1, 1, 1, 1), poison: poisonAtQ1(25) },
+    values: {
+      appetite: qn(NUM.fishAndChips?.appetite),
+      morale: q(0, 1, 1, 1, 1),
+      poison: poisonAtQ1(25),
+    },
     text: `+{appetite} Appetite[, and +{morale} Morale on the first bite].${POISON}`,
     recipe: 'Fish 2, Grass 1, Oil 1, Salt 1',
+  }),
+  // ── New drinks (Phase 12c). Their names are placeholders until Wyatt names them. ──
+  drink({
+    id: 'caprisun',
+    name: 'Caprisun',
+    onEat: (e) => {
+      e.stat('energy', e.v('energy'));
+      e.appetite(e.v('appetite'));
+    },
+    tier: 1,
+    bites: 1,
+    values: { energy: qn(NUM.caprisun?.energy), appetite: qn(NUM.caprisun?.appetite) },
+    text: '+{energy} Energy and +{appetite} Appetite.',
+    recipe: 'Grass 2, Shell 1, any 1',
+  }),
+  drink({
+    id: 'creekWater',
+    name: 'Creek Water',
+    onEat: (e) => {
+      e.stat('energy', e.rollY(CREEK.lo, CREEK.hi));
+      // TODO(wyatt): how long Nauseous lasts (1 day, as Stinky Feet Popcorn's).
+      if (e.chance(e.v('nauseous'))) e.condition('nauseous', 1, 'days');
+    },
+    tier: 1,
+    bites: 1,
+    values: { nauseous: qn(NUM.creekWater?.nauseous) },
+    text: `+${CREEK.lo}–${CREEK.hi} Energy, and a {nauseous}% chance of Nauseous.`,
+    recipe: 'Seaweed 2, Grass 1, any 1',
+  }),
+  drink({
+    id: 'lacroix',
+    name: 'LaCroix',
+    onEat: (e) => {
+      e.stat('energy', e.v('energy'));
+      e.later('energy', -e.v('after'));
+    },
+    tier: 1,
+    bites: 1,
+    values: { energy: qn(NUM.lacroix?.energy), after: qn(NUM.lacroix?.after) },
+    text: '+{energy} Energy now, then −{after} Energy next phase.',
+    recipe: 'Salt 1, Shell 1, Grass 1, any 1',
+  }),
+  drink({
+    id: 'waterBottle',
+    name: 'Water Bottle',
+    onEat: (e) => e.stat('energy', 1),
+    tier: 1,
+    bites: qn(NUM.waterBottle?.bites),
+    text: '+1 Energy.',
+    recipe: 'Seaweed 1, Clay 1, Grass 1, any 1',
+  }),
+  drink({
+    id: 'hotCocoa',
+    name: 'Hot Cocoa',
+    onEat: (e) => {
+      e.stat('energy', e.v('energy'));
+      e.stat('morale', e.v('morale'));
+    },
+    tier: 2,
+    bites: qn(NUM.hotCocoa?.bites),
+    values: { energy: qn(NUM.hotCocoa?.energy), morale: lose1(qn(NUM.hotCocoa?.morale)) },
+    text: '+{energy} Energy[, +{morale} Morale].',
+    recipe: 'Grass 2, Clay 1, Salt 1, Mushroom 1, any 1',
+  }),
+  drink({
+    id: 'thermos',
+    name: 'Thermos',
+    onEat: (e) => {
+      e.stat('energy', e.v('energy'));
+      // Quality 1 loses its good extra: the share for everyone else here.
+      if (!e.v('share')) return;
+      for (const h of e.everyoneHere()) {
+        if (h !== e.hiker && e.chance(e.v('share'))) e.statFor(h, 'energy', 2);
+      }
+    },
+    tier: 3,
+    bites: qn(NUM.thermos?.bites),
+    values: { energy: qn(NUM.thermos?.energy), share: q(0, 50, 50, 50, 50) },
+    text: '+{energy} Energy[, and each other hiker on this tile has a {share}% chance to gain 2 Energy].',
+    recipe: 'Metal 2, Grass 2, Clay 1, Salt 1, any 2',
+  }),
+  drink({
+    id: 'punchBowl',
+    name: 'Punch Bowl',
+    onEat: (e) => {
+      for (const h of e.everyoneHere()) {
+        e.statFor(h, 'energy', e.v('energy'));
+        e.statFor(h, 'morale', e.v('morale'));
+      }
+    },
+    tier: 4,
+    bites: qn(NUM.punchBowl?.bites),
+    values: { energy: qn(NUM.punchBowl?.energy), morale: qn(NUM.punchBowl?.morale) },
+    text: 'Every hiker on this tile gains {energy} Energy and {morale} Morale.',
+    recipe: 'Grass 3, Shell 2, Salt 2, Clay 1, any 2',
   }),
 ];

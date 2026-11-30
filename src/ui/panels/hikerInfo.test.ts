@@ -88,7 +88,7 @@ describe('action grid', () => {
     const sheltered = toNight(fixtureGame());
     place(sheltered, 'ash', 'R');
     expect(byId(sheltered, 'ash').sleep).toMatchObject({
-      sub: `+${BALANCE.sleep.shelteredEnergy} Energy`,
+      sub: `+${BALANCE.sleep.campsiteEnergy} Energy`,
     });
   });
 

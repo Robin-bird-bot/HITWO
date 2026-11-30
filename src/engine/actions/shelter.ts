@@ -6,6 +6,7 @@
 import { ITEMS } from '../../content/items';
 import { bagSlots } from '../inventory';
 import { deploymentsOf, packUpShelter, setUpShelterOn, shelterOn } from '../items/shelters';
+import { qualityOf } from '../items/make';
 import { removeItem } from '../items/wear';
 import type { Action, GameState } from '../types';
 import { findHiker, mustFindHiker, notActiveReason } from './common';
@@ -32,7 +33,15 @@ export function applySetUpShelter(state: GameState, action: SetUpAction): void {
   const hiker = mustFindHiker(state, action.hikerId);
   const item = removeItem(hiker, action.itemUid);
   if (item) {
-    setUpShelterOn(state, hiker.tileId, item.itemId, deploymentsOf(item), hiker.id, item.uid);
+    setUpShelterOn(
+      state,
+      hiker.tileId,
+      item.itemId,
+      deploymentsOf(item),
+      hiker.id,
+      item.uid,
+      qualityOf(item),
+    );
   }
 }
 

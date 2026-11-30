@@ -541,6 +541,11 @@ export interface Hooks {
   sleepsByDay?(ctx: QueryContext): boolean;
   /** Crafts this type at this tier (Artisan: 2, Master: 3). */
   craftTier?(type: ItemType, ctx: QueryContext): number | undefined;
+  /**
+   * The highest Quality this hiker crafts items of this type and tier at
+   * (37-item-tiers.md, section 3: "Quality 2 or less"). Applied last.
+   */
+  craftQualityLimit?(q: { type: ItemType; tier: number }, ctx: QueryContext): number | undefined;
   /** One random item at each shop is free (Thrifty). */
   freeShopItem?(ctx: QueryContext): boolean;
   // ── Morale traits (Phase 10a) ──
@@ -854,8 +859,20 @@ export interface ItemUse {
   target?: 'self' | 'hiker' | 'tile';
   /** Morale gained, from a value at the item's Quality (Stuffed Animal, Ukulele). */
   morale?: string;
-  /** Fills a stat the player picks to its maximum (Survival Kit). */
+  /** Fills a stat the player picks to its maximum. */
   fillStat?: true;
+  /** Raises a stat the player picks to this value at its Quality, if it's lower (Survival Kit). */
+  raiseStat?: string;
+  /** Gives this condition too, without blocking a target who has it (Karaoke Machine: Motivated). */
+  adds?: { id: string; n: number; unit: 'days' | 'phases' };
+  /** Luck when scavenging on this tile for the rest of this phase, a value (Industrial Fertilizer). */
+  tileLuck?: string;
+  /** Changes the weather to one the player picks, and starts the cycle over (Weather Totem). */
+  weather?: true;
+  /** Skill points for the party, rolled from lo to hi (Book for Dummies, YouTube Tutorial). */
+  skillPoints?: { lo: number; hi: number };
+  /** Resets the target's Skill Trails and refunds their points (Mysterious Pen). */
+  resetTrails?: true;
   /** Evens out each stat across every hiker on the tile, rounded down (Liberal Policy). */
   averageStats?: true;
   /** Clothes gain durability: one item the player picks, or every item worn. */
@@ -864,16 +881,16 @@ export interface ItemUse {
   abundance?: { value: string };
   /** Adds a node the player picks to the tile (Planter). */
   addNode?: true;
-  /** Gives random resources from a node, or any (the resource packs). */
-  resources?: { value: string; node?: NodeType };
+  /** Gives random resources from a node, any, or (ofPack) the node the Resource Pack rolled. */
+  resources?: { value: string; node?: NodeType; ofPack?: true };
   /** Keeps watch over this tile and the ones next to it tonight (Camping Lamp). */
   lampTonight?: true;
   /** For good: every caps gain is bigger (Wallet: BALANCE.items.walletCaps). */
   capsBonus?: true;
   /** For good: the target's maximum of this stat goes up (the Serums: BALANCE.items.serumMax). */
   maxStat?: StatName;
-  /** XP: a rolled share of what the hiker's next level takes (Diploma: BALANCE.items.diplomaXp). */
-  levelXp?: true;
+  /** XP: a rolled share of what the next level takes (Diploma, Associate's Degree). */
+  levelXp?: { min: number; max: number };
   /** A random Trail or Utility trait, into an empty slot that fits (Cherished Photo). */
   randomTrait?: true;
   /** Copies a trait the player picks from another hiker, into an empty slot that fits (Family Photo). */
@@ -896,6 +913,9 @@ export interface ItemUse {
       | 'countRow'
       | 'look'
       | 'reveal'
+      | 'guess'
+      | 'revealRow'
+      | 'revealArea'
       | 'pave'
       | 'hop'
       | 'remove'
@@ -918,6 +938,9 @@ export interface ItemUse {
   };
 }
 
+/** Item tiers I–V (37-item-tiers.md). */
+export type ItemTier = 1 | 2 | 3 | 4 | 5;
+
 export interface ItemDef {
   id: string;
   name: string;
@@ -926,7 +949,11 @@ export interface ItemDef {
   slot?: EquipSlot;
   /** Feet: shoes or socks (a hiker wears one or the other). */
   footwear?: 'shoes' | 'socks';
-  tier: 1 | 2 | 3 | 4;
+  /**
+   * Tiers I–V (37-item-tiers.md, section 1): Quality sets an item's numbers,
+   * its tier sets what kind of effect it has. Tier V comes only by chance.
+   */
+  tier: ItemTier;
   /**
    * The effect, as a template for the card (src/engine/items/text.ts): {key}
    * is a value at this item's Quality, [ ... ] drops out when a value in it is 0.
@@ -948,16 +975,28 @@ export interface ItemDef {
   drink?: true;
   /** Clothes: days of durability, when not the tier's usual (Plain Shirt lasts longer). */
   durability?: QualityValues;
-  /** Shelters: how many times it can be set up (Phase 10.6). */
-  deployments?: number;
+  /** Shelters: how many times it can be set up, by Quality (37-item-tiers.md, section 6). */
+  setups?: QualityValues;
+  /** Shelters: the Energy a night's sleep under it gives, by Quality (37, section 6). */
+  sleepEnergy?: QualityValues;
   /** Trinkets: used up when used, or works while carried. */
   trinket?: 'use' | 'keep';
   /**
-   * A trinket that wears out (Phase 10.7): its durability, which ticks down
-   * every phase or each time it takes effect. At 0 it's thrown away.
+   * A trinket that works while carried has Mana (37-item-tiers.md, section 5):
+   * days, by Quality, dropping 1 at each day's camp step. At 0 it's gone.
+   * One-use and permanent trinkets have none.
    */
-  lasts?: number;
-  wear?: 'phase' | 'effect';
+  mana?: QualityValues;
+  /**
+   * Its blueprint can be crafted whatever the crafter's craft tier (the
+   * Weather Totem, learned through Rain Lover III: 37, section 3).
+   */
+  craftAnyTier?: true;
+  /**
+   * Rolls a node when it's made or found (the Resource Pack: 37, section 7),
+   * and counts as this many entries in the deals and finds of its tier.
+   */
+  rollsNode?: { entries: number };
   /**
    * Retired (Phase 10.7): trinkets that gave or swapped traits. They're never
    * offered, and one already in a pack does nothing.
@@ -967,6 +1006,8 @@ export interface ItemDef {
   recipe?: Recipe;
   /** Only from finds, shops or events. */
   notCrafted?: true;
+  /** Never sold at a station or by a Merchant (Tier V; the Weather Totem). */
+  notSold?: true;
   /** Never found by scavenging either (Puked Nuggets: only from the Nugget Puker). */
   notFound?: true;
   /**
@@ -1063,6 +1104,14 @@ export interface EatContext {
   otherFood(scope: 'tile' | 'own'): ItemInstance[];
   /** This bite isn't used up (Costco Sample). */
   keepBite(): void;
+  /** Every active hiker on the eater's tile, the eater first (Thermos, Punch Bowl). */
+  everyoneHere(): Hiker[];
+  /** A stat change for another hiker here (Punch Bowl). */
+  statFor(hiker: Hiker, stat: StatName, n: number): void;
+  /** Appetite for another hiker here, as eating gives it (Rotisserie Chicken). */
+  appetiteFor(hiker: Hiker, n: number): void;
+  /** A stat change at the start of the next phase (LaCroix). */
+  later(stat: StatName, n: number): void;
 }
 
 /** A family's built-in strengths and drawbacks (always on, no slot). */
@@ -1989,6 +2038,26 @@ export function traitCraftTier(state: GameState, hiker: Hiker, type: ItemType): 
   return best;
 }
 
+/**
+ * The highest Quality this hiker can craft an item of this type and tier at
+ * (37-item-tiers.md, section 3): the lowest limit any source sets (Gdog's
+ * Chef Path, Wink's Architect Path); 5 when none does.
+ */
+export function craftQualityLimit(
+  state: GameState,
+  hiker: Hiker,
+  type: ItemType,
+  tier: number,
+): number {
+  const ctx = queryContext(state, hiker);
+  let limit = 5;
+  for (const s of effectSourcesFor(state, hiker)) {
+    const l = s.hooks.craftQualityLimit?.({ type, tier }, ctx);
+    if (l !== undefined) limit = Math.min(limit, l);
+  }
+  return limit;
+}
+
 /** Does anyone in the party make one item at each shop free (Thrifty)? */
 export function partyGetsFreeItem(state: GameState): boolean {
   return state.hikers.some((h) => {
@@ -2150,6 +2219,14 @@ export function fireStatChange(
 /** A new phase has started (Dog Socks, Sleepy Socks). Active hikers only. */
 export function firePhaseStart(state: GameState): void {
   for (const hiker of state.hikers) {
+    // Stat changes waiting for this phase (LaCroix's −1 Energy).
+    const later = hiker.later;
+    if (later) {
+      delete hiker.later;
+      if (hiker.status === 'active' || hiker.status === 'passedOut') {
+        for (const c of later) changeStat(state, hiker, c.stat, c.n, c.cause);
+      }
+    }
     if (hiker.status !== 'active') continue;
     const ctx = effectContext(state, hiker);
     for (const source of effectSourcesFor(state, hiker)) {

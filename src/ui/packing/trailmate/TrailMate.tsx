@@ -24,8 +24,8 @@ import { portraitArt } from '../../hikers/portraitArt';
 import { useGreenArt } from '../greenify';
 import type { Kit, ReelView, SkinFx, SkinProps, StampView } from '../machine';
 import { ReelStrip } from '../parts';
-import { owedWords, TYPE_LABEL } from '../words';
-import { GOLD, NEON, TIER2_SPARKS, TYPE_COLOR, sizeColor } from './colors';
+import { owedWords, TIER_SUFFIX, TYPE_LABEL } from '../words';
+import { GOLD, NEON, TIER2_SPARKS, TIER3, TYPE_COLOR, sizeColor } from './colors';
 import { wait } from '../useDirector';
 import { TM, TRAILMATE_SOUNDS } from './sounds';
 import styles from './TrailMate.module.css';
@@ -116,7 +116,7 @@ export function TrailMateSymbol({ value }: { value: ReelSymbol }) {
   }
   return (
     <div
-      className={join(styles.gsym, value.tier === 2 && styles.t2)}
+      className={join(styles.gsym, value.tier === 2 && styles.t2, value.tier === 3 && styles.t3)}
       style={{ '--tc': TYPE_COLOR[value.type] } as CSSProperties}
     >
       <Brackets />
@@ -124,7 +124,11 @@ export function TrailMateSymbol({ value }: { value: ReelSymbol }) {
         <Icon name={TYPE_ICON[value.type]} size={16} color="#111A10" strokeWidth={2.4} />
       </span>
       <GreenItem itemId={value.itemId} className={styles.px} />
-      {value.tier === 2 && <span className={styles.t2c}>II</span>}
+      {value.tier >= 2 && (
+        <span className={join(styles.t2c, value.tier === 3 && styles.t3c)}>
+          {value.tier === 3 ? 'III' : 'II'}
+        </span>
+      )}
     </div>
   );
 }
@@ -412,9 +416,9 @@ export function TrailMateMachine({
     return {
       sounds: TRAILMATE_SOUNDS,
       words: {
-        row3: ['BONUS SCAN!', '3 IN A ROW · +1 SCAN'],
-        row4: ['4 IN A ROW!', 'ONE GOES TIER II · FREE SCAN'],
-        jackpot: ['CACHE JACKPOT!', 'ALL TIER II · TAKE ONE · FREE SCAN'],
+        row3: ['BONUS SCAN!', '3 IN A ROW · ONE TURNS TIER II'],
+        row4: ['4 IN A ROW!', 'ALL FOUR TURN TIER II · FREE SCAN'],
+        jackpot: ['CACHE JACKPOT!', 'ALL TIER III · TAKE ONE · FREE SCAN'],
         ones: ['BONUS SCAN!', '×1 ×1 ×1 · +1 SCAN'],
         twos: ['BUNDLE BOOST!', 'ONE GROWS TO ×3 · +1 SCAN'],
         threes: ['BIG BUNDLE!', 'ONE GROWS TO ×5 · +1 SCAN'],
@@ -528,7 +532,7 @@ export function TrailMateMachine({
           decay: 0.04,
         });
         if (
-          (value.kind === 'item' && value.tier === 2) ||
+          (value.kind === 'item' && value.tier >= 2) ||
           (value.kind === 'bundle' && value.resources.length >= 5)
         ) {
           kit.burst(r.x + r.w / 2, r.y + r.h / 2, 'pix', 34, {
@@ -551,7 +555,7 @@ export function TrailMateMachine({
         TRAILMATE_SOUNDS.win();
         showMascot(b.kind === 'jackpot' || b.kind === 'threes' ? 'happy' : 'ok');
         kit.burst(c.x, c.y, 'ring', 1, { colors: ['#6BFF8A'], max: 520, decay: 0.02 });
-        say(b.kind === 'jackpot' ? '!! JACKPOT !!' : b.kind === 'row4' ? 'UPGRADE!' : 'BONUS!');
+        say(b.kind === 'jackpot' ? '!! JACKPOT !!' : b.changed.length ? 'UPGRADE!' : 'BONUS!');
         if (b.kind === 'jackpot') {
           setLed('fast');
           TRAILMATE_SOUNDS.fanfare();
@@ -843,9 +847,11 @@ export function TrailMateMachine({
                 ? '#5e7a52'
                 : v.kind === 'bundle'
                   ? sizeColor(v.resources.length)
-                  : v.tier === 2
-                    ? GOLD
-                    : TYPE_COLOR[v.type];
+                  : v.tier === 3
+                    ? TIER3
+                    : v.tier === 2
+                      ? GOLD
+                      : TYPE_COLOR[v.type];
               const label = off
                 ? rv.lit && rv.spin
                   ? 'SCANNING'
@@ -854,7 +860,7 @@ export function TrailMateMachine({
                     : 'OFFLINE'
                 : v.kind === 'bundle'
                   ? `×${v.resources.length} BUNDLE`
-                  : `${TYPE_LABEL[v.type]}${v.tier === 2 ? ' · II' : ''}`;
+                  : `${TYPE_LABEL[v.type]}${TIER_SUFFIX[v.tier]}`;
               return (
                 <span
                   key={i}

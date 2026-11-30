@@ -1,23 +1,32 @@
 /**
- * Crafting rules (docs/design/03-items.md, "Crafting"):
- * - Every hiker crafts each type at a tier (BALANCE.items.craft.startTier;
- *   a workbench raises it in Phase 9).
- * - A basic recipe is the type's key part (2 of the same key resource) plus a
- *   broad part (any mix), more at higher tiers. Trinkets take different
- *   random resources, a new set after every trinket.
+ * Crafting rules (37-item-tiers.md, sections 3 and 4; 03-items.md before it):
+ * - Every hiker crafts only Tier I (BALANCE.items.craft.startTier); a
+ *   station's Workbench adds 1 tier, and Skill Trail steps unlock higher
+ *   tiers, some with a Quality limit (applied last, after every bonus).
+ * - A general recipe is the type's key part (2 or 3 of the same key
+ *   resource), accents from Tier II up, and a broad part (any mix). Trinkets
+ *   take different random resources, a new set after every trinket. It deals
+ *   9 cards face down; the crafter flips 3 (more with bonuses) and keeps 1.
  * - A known blueprint's recipe makes exactly that item, up to the crafter's
- *   tier for its type.
+ *   tier for its type (the Weather Totem at any tier).
  * - The spaces are paid from the crafter's own resources first, then from the
  *   other active hikers on the tile.
  */
 import { BALANCE } from '../../config/balance';
 import { ITEMS, craftableItems, isOffered } from '../../content/items';
-import { BASIC_RECIPES, TRINKET_RESOURCES } from '../../content/items/basicRecipes';
+import type { ItemDef } from '../effects';
+import { TRINKET_RESOURCES, generalRecipe } from '../../content/items/basicRecipes';
 import { RESOURCES } from '../../content/resources';
-import { craftModifiers, recipeSubs, traitCraftTier, type CraftModifier } from '../effects';
+import {
+  craftModifiers,
+  craftQualityLimit,
+  recipeSubs,
+  traitCraftTier,
+  type CraftModifier,
+} from '../effects';
 import type { Recipe, RecipePart } from './recipe';
 import { hikersOnTile } from '../map';
-import { pick, roll, seedRng, shuffle } from '../rng';
+import { roll, seedRng, shuffle, weightedPick } from '../rng';
 import type {
   GameState,
   Hiker,
@@ -76,30 +85,19 @@ export const canUseBlueprint = (state: GameState, hiker: Hiker, itemId: ItemId):
 export const knowsBlueprint = (hiker: Hiker, itemId: ItemId) =>
   (hiker.blueprints ?? []).includes(itemId);
 
-/** A fresh trinket recipe: the most different resources any tier needs, in a random order. */
+/** A fresh trinket recipe: its different resources, in a random order. */
 export function rollTrinketRecipe(rng: RngState): ResourceId[] {
-  const most = TRINKET_RESOURCES + Math.max(0, ...Object.values(C.tierExtra).map((e) => e.trinket));
-  return shuffle(rng, ALL_RESOURCES).slice(0, most);
+  return shuffle(rng, ALL_RESOURCES).slice(0, TRINKET_RESOURCES);
 }
 
-/** The basic recipe for a type at a tier. */
+/** The general recipe for a type at a tier (37-item-tiers.md, section 4). */
 export function basicRecipe(state: GameState, type: ItemTypeName, tier: number): Recipe {
-  const extra = C.tierExtra[tier] ?? { key: 0, broad: 0, trinket: 0 };
-  if (type === 'trinket') {
-    // Until the first trinket is made, the set comes from the hike's seed.
-    const ids = state.trinketRecipe ?? rollTrinketRecipe(seedRng(state.seed + TRINKET_SEED));
-    return ids
-      .slice(0, TRINKET_RESOURCES + extra.trinket)
-      .map((id): RecipePart => ({ n: 1, ids: [id] }));
-  }
-  const b = BASIC_RECIPES[type];
-  const parts: RecipePart[] = [];
-  if (b.key) parts.push({ n: b.key.n + extra.key, ids: b.key.ids });
-  parts.push({
-    n: b.broad.n + extra.broad,
-    ...(b.broad.any ? { any: true as const } : { nodes: b.broad.nodes ?? [] }),
-  });
-  return parts;
+  // Until the first trinket is made, the trinket set comes from the hike's seed.
+  const ids =
+    type === 'trinket'
+      ? (state.trinketRecipe ?? rollTrinketRecipe(seedRng(state.seed + TRINKET_SEED)))
+      : [];
+  return generalRecipe(type, Math.min(tier, C.maxTier), ids);
 }
 
 /** The recipe a craft pays: a blueprint's own, or the type's basic one at the crafter's tier. */
@@ -133,6 +131,9 @@ export function swapsIn(recipe: Recipe, slots: readonly (PaidSlot | null)[]): nu
 }
 
 const nodeOf = (id: ResourceId) => RESOURCES.find((r) => r.id === id)?.node;
+
+/** The node a resource comes from (none for one without a node). */
+export const resourceNode = (id: ResourceId) => nodeOf(id);
 
 /** Whether a resource can go in a part of a recipe. */
 export function fitsPart(part: RecipePart, id: ResourceId): boolean {
@@ -192,7 +193,16 @@ export function autoPay(state: GameState, crafter: Hiker, recipe: Recipe): (Paid
   const filled: (PaidSlot | null)[][] = recipe.map(() => []);
   const order = recipe.map((part, i) => ({ part, i })).sort((a, b) => rank(a.part) - rank(b.part));
   for (const { part, i } of order) {
-    if (part.ids) {
+    if (part.ids && part.mix) {
+      // Accents: any mix of the ones named.
+      filled[i] = Array.from({ length: part.n }, () => take((id) => fitsPart(part, id)));
+    } else if (part.sameNode) {
+      // All from one node (a Resource Pack): the node with the most to give.
+      const nodeTotal = (node: string) =>
+        ALL_RESOURCES.filter((id) => nodeOf(id) === node).reduce((n, id) => n + total(id), 0);
+      const node = [...(part.nodes ?? [])].sort((a, b) => nodeTotal(b) - nodeTotal(a))[0];
+      filled[i] = Array.from({ length: part.n }, () => take((id) => nodeOf(id) === node));
+    } else if (part.ids) {
       const enough = part.ids.filter((id) => total(id) >= part.n);
       const best = [...(enough.length ? enough : part.ids)].sort(
         (a, b) =>
@@ -275,9 +285,18 @@ export function paymentReason(
       return `${giver.name} doesn’t have that many.`;
     }
   }
+  for (const [i, part] of recipe.entries()) {
+    // A Resource Pack's 5 come from one node.
+    if (part.sameNode) {
+      const nodes = new Set(
+        slots.filter((s, k) => parts[k] === i && !!s).map((s) => nodeOf(s!.resource)),
+      );
+      if (nodes.size > 1) return 'They all have to come from the same node.';
+    }
+  }
   // A key part is 2 (or more) of the same resource (Wyatt, Nov 13). Stand-ins can mix in.
   for (const [i, part] of recipe.entries()) {
-    if (!part.ids || part.ids.length < 2) continue;
+    if (!part.ids || part.ids.length < 2 || part.mix) continue;
     const kinds = new Set(
       slots
         .filter((s, k) => parts[k] === i && !!s && !part.subs?.includes(s.resource))
@@ -302,9 +321,12 @@ export function spend(state: GameState, slots: readonly PaidSlot[]): void {
 /** Everything that changes this craft, added up. */
 export interface CraftSetup {
   luck: number;
-  cards: number;
+  /** Flips in a general recipe's 3×3 deal: 3, plus 1 for each card a bonus would draw. */
+  flips: number;
   quality: number;
   durability: number;
+  /** The crafter's Quality limit for each item tier (Skill Trail steps); 5 when none. */
+  limit: (tier: number) => number;
   mods: CraftModifier[];
 }
 
@@ -312,16 +334,23 @@ export function craftSetup(state: GameState, hiker: Hiker, type: ItemTypeName): 
   const mods = craftModifiers(state, hiker, { type, tileId: hiker.tileId });
   const sum = (k: 'luck' | 'cards' | 'quality' | 'durability') =>
     mods.reduce((n, m) => n + (m[k] ?? 0), 0);
+  const D = C.deal;
   return {
     luck: sum('luck'),
-    cards: Math.max(1, C.choices + sum('cards')),
+    // Anything that "draws another card" gives 1 more flip instead (37, section 4).
+    flips: Math.max(1, Math.min(D.maxFlips, D.flips + sum('cards'))),
     quality: sum('quality'),
     durability: sum('durability'),
+    limit: (tier) => craftQualityLimit(state, hiker, type, tier),
     mods,
   };
 }
 
-/** A crafted item's Quality: the Luck-shifted roll, plus any bonus, up to 5. None for shelters and trinkets. */
+/**
+ * A crafted item's Quality: the Luck-shifted roll, plus any bonus, up to 5;
+ * then lowered to the crafter's Quality limit for its tier, if any (applied
+ * last, so a bonus never lifts it over: 37, section 3).
+ */
 export function craftQuality(
   rng: RngState,
   itemId: ItemId,
@@ -330,29 +359,39 @@ export function craftQuality(
   const def = ITEMS[itemId];
   if (!def || !hasQuality(def)) return undefined;
   if (def.fixedQuality) return def.fixedQuality;
-  return Math.min(5, rollQuality(rng, setup.luck) + setup.quality) as Quality;
+  const rolled = Math.min(5, rollQuality(rng, setup.luck) + setup.quality);
+  return Math.max(1, Math.min(rolled, setup.limit(def.tier))) as Quality;
 }
 
+/** How many entries an item has in a deal or find (a Resource Pack has 2). */
+export const dealEntries = (def: { rollsNode?: { entries: number } }): number =>
+  def.rollsNode?.entries ?? 1;
+
 /**
- * A basic recipe's cards: the crafter's tier, each a tier higher now and
- * then, different items, never "Not crafted" ones. Each card's Quality is
- * rolled now, so it shows when it's turned over.
+ * A general recipe's deal (37-item-tiers.md, section 4): 9 cards face down,
+ * each an item of the crafter's tier, a tier higher now and then (never a V),
+ * never "Not crafted" ones. Different items while there are enough, then
+ * repeats. Each card's Quality is rolled now, so it shows when it's flipped.
  */
 export function dealCraft(
   state: GameState,
   type: ItemTypeName,
   tier: number,
   setup: CraftSetup,
+  cards: number = C.deal.cards,
 ): { itemId: ItemId; quality?: Quality }[] {
   const out: { itemId: ItemId; quality?: Quality }[] = [];
-  for (let i = 0; i < setup.cards; i++) {
+  for (let i = 0; i < cards; i++) {
     const want = Math.min(C.maxTier, roll(state.rng, C.higher) ? tier + 1 : tier);
-    let options: { id: ItemId }[] = [];
-    for (let t = want; t >= 1 && !options.length; t--) {
-      options = craftableItems(type, t).filter((d) => !out.some((o) => o.itemId === d.id));
-    }
-    if (!options.length) break;
-    const itemId = pick(state.rng, options).id;
+    let all: ItemDef[] = [];
+    for (let t = want; t >= 1 && !all.length; t--) all = craftableItems(type, t);
+    if (!all.length) break;
+    const fresh = all.filter((d) => !out.some((o) => o.itemId === d.id));
+    const from = fresh.length ? fresh : all;
+    const itemId = weightedPick(
+      state.rng,
+      from.map((d) => ({ item: d.id, weight: dealEntries(d) })),
+    );
     const quality = craftQuality(state.rng, itemId, setup);
     out.push({ itemId, ...(quality ? { quality } : {}) });
   }

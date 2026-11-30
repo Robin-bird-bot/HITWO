@@ -6,7 +6,10 @@ import { addCondition } from '../conditions';
 import { deserialize, serialize } from '../save';
 import { fixtureGame, hiker, place, run } from '../test/fixtures';
 import type { Action, GameState, ItemTypeName, PaidSlot, ResourceId } from '../types';
-import { autoPay, basicRecipe, craftSetup, paymentReason } from './craft';
+import { craftableItems } from '../../content/items';
+import { seedRng } from '../rng';
+import { autoPay, basicRecipe, craftQuality, craftSetup, dealCraft, paymentReason } from './craft';
+import { recipeSize } from './recipe';
 import { freeMoveFor } from './freeMoves';
 import { makeItem, fullDurability } from './make';
 import { setUpShelterOn } from './shelters';
@@ -17,6 +20,7 @@ const give = (s: GameState, id: string, res: Partial<Record<ResourceId, number>>
 
 const craft = (hikerId: string, itemType: ItemTypeName, extra: Partial<Action> = {}): Action =>
   ({ type: 'craft', hikerId, itemType, ...extra }) as Action;
+const flip = (index: number): Action => ({ type: 'craftFlip', index });
 
 /** Ash with what a Tier 1 tool needs: 2 Wood, then Stone and Moss. */
 function toolReady(seed = 1): GameState {
@@ -32,8 +36,20 @@ describe('recipes', () => {
       { n: 2, ids: ['metal', 'wood'] },
       { n: 3, nodes: ['mountain', 'forest'] },
     ]);
-    expect(basicRecipe(s, 'tool', 2).map((p) => p.n)).toEqual([3, 4]);
-    expect(basicRecipe(s, 'tool', 3).map((p) => p.n)).toEqual([4, 5]);
+    // Key, accents (any mix), broad (37-item-tiers.md, section 4).
+    expect(basicRecipe(s, 'tool', 2)).toEqual([
+      { n: 2, ids: ['metal', 'wood'] },
+      { n: 1, ids: ['flint', 'oil'], mix: true },
+      { n: 4, nodes: ['mountain', 'forest'] },
+    ]);
+    expect(basicRecipe(s, 'tool', 3).map((p) => p.n)).toEqual([3, 2, 4]);
+    expect(basicRecipe(s, 'tool', 4).map((p) => p.n)).toEqual([3, 2, 2, 4]);
+    expect(basicRecipe(s, 'food', 4).map((p) => p.ids ?? p.nodes)).toEqual([
+      ['fish', 'meat', 'mushroom'],
+      ['salt'],
+      ['grass'],
+      ['forest', 'river'],
+    ]);
     // Phase 10.6: the generic shelter craft is 5, not 6.
     expect(basicRecipe(s, 'shelter', 1)).toEqual([
       { n: 3, ids: ['wood', 'stone'] },
@@ -49,11 +65,17 @@ describe('recipes', () => {
     expect(basicRecipe(fixtureGame({ seed: 4 }), 'trinket', 1).map((p) => p.ids?.[0])).toEqual(
       first,
     );
+    // Tier II adds 1 of shell, bones or metal; Tier IV 1 each.
     expect(basicRecipe(s, 'trinket', 2)).toHaveLength(6);
+    expect(basicRecipe(s, 'trinket', 4).slice(5)).toEqual([
+      { n: 1, ids: ['shell'], mix: true },
+      { n: 1, ids: ['bones'], mix: true },
+      { n: 1, ids: ['metal'], mix: true },
+    ]);
 
     let t = fixtureGame({ seed: 4 });
     give(t, 'ash', Object.fromEntries(first.map((id) => [id, 1])));
-    t = run(t, craft('ash', 'trinket'), { type: 'craftTake', index: 0 });
+    t = run(t, craft('ash', 'trinket'), flip(0), { type: 'craftTake', index: 0 });
     expect(basicRecipe(t, 'trinket', 1).map((p) => p.ids?.[0])).not.toEqual(first);
   });
 });
@@ -122,24 +144,37 @@ describe('paying', () => {
 });
 
 describe('a basic craft', () => {
-  it('uses the action, pays, and deals 3 tools to pick from', () => {
+  it('uses the action, pays, and deals 9 tools face down, with 3 flips', () => {
     const s = run(toolReady(), craft('ash', 'tool'));
     expect(hiker(s, 'ash').acted).toBe(true);
     expect(hiker(s, 'ash').inventory.resources).toEqual({});
-    expect(s.crafting?.options).toHaveLength(BALANCE.items.craft.choices);
+    expect(s.crafting?.options).toHaveLength(BALANCE.items.craft.deal.cards);
+    expect(s.crafting).toMatchObject({ flips: BALANCE.items.craft.deal.flips, flipped: [] });
     for (const o of s.crafting?.options ?? []) {
       expect(ITEMS[o.itemId]?.type).toBe('tool');
       expect(o.quality).toBeGreaterThanOrEqual(1);
     }
     expect(validateAction(s, { type: 'endPhase' })).toBe(
-      'Finish crafting first: pick one of the cards.',
+      'Finish crafting first: keep one of the cards.',
     );
+  });
+
+  it('flip 3, then keep 1 of the flipped: no keeping a card face down, no 4th flip', () => {
+    let s = run(toolReady(), craft('ash', 'tool'));
+    expect(validateAction(s, { type: 'craftTake', index: 0 })).toBe('Flip that card over first.');
+    s = run(s, flip(0), flip(4), flip(8));
+    expect(validateAction(s, flip(4))).toBe('That card is already face up.');
+    expect(validateAction(s, flip(2))).toBe('No flips left. Keep one of the cards face up.');
+    expect(validateAction(s, { type: 'craftTake', index: 2 })).toBe('Flip that card over first.');
+    // Flips not used are lost: KEEP works once one card is face up (Claude's call).
+    const t = run(run(toolReady(), craft('ash', 'tool')), flip(3));
+    expect(validateAction(t, { type: 'craftTake', index: 3 })).toBeNull();
   });
 
   it('taking one puts it in the bag and teaches its blueprint', () => {
     let s = run(toolReady(), craft('ash', 'tool'));
     const option = s.crafting?.options[1];
-    s = run(s, { type: 'craftTake', index: 1 });
+    s = run(s, flip(1), { type: 'craftTake', index: 1 });
     expect(s.crafting).toBeUndefined();
     expect(hiker(s, 'ash').inventory.bag[0]).toMatchObject({
       itemId: option?.itemId,
@@ -184,14 +219,14 @@ describe('a basic craft', () => {
 describe('blueprints', () => {
   it('a known blueprint makes exactly that item, no pick', () => {
     let s = fixtureGame();
-    give(s, 'ash', { metal: 2, wood: 2, stone: 2 });
-    expect(validateAction(s, craft('ash', 'tool', { blueprint: 'shovel' }))).toBe(
+    give(s, 'ash', { metal: 1, wood: 2, stone: 3 });
+    expect(validateAction(s, craft('ash', 'tool', { blueprint: 'trowel' }))).toBe(
       'Ash doesn’t know that blueprint.',
     );
-    s = run(s, { type: 'debug', op: { kind: 'learnBlueprint', hikerId: 'ash', itemId: 'shovel' } });
-    s = run(s, craft('ash', 'tool', { blueprint: 'shovel' }));
+    s = run(s, { type: 'debug', op: { kind: 'learnBlueprint', hikerId: 'ash', itemId: 'trowel' } });
+    s = run(s, craft('ash', 'tool', { blueprint: 'trowel' }));
     expect(s.crafting).toBeUndefined();
-    expect(hiker(s, 'ash').inventory.bag[0]?.itemId).toBe('shovel');
+    expect(hiker(s, 'ash').inventory.bag[0]?.itemId).toBe('trowel');
     expect(s.log.findLast((e) => e.kind === 'crafted')).toMatchObject({
       kind: 'crafted',
       blueprint: true,
@@ -206,13 +241,36 @@ describe('blueprints', () => {
       op: { kind: 'learnBlueprint', hikerId: 'ash', itemId: 'swissArmyKnife' },
     });
     expect(validateAction(s, craft('ash', 'tool', { blueprint: 'swissArmyKnife' }))).toContain(
-      'needs Tier III',
+      'needs Tier II',
     );
     s = run(s, {
       type: 'debug',
-      op: { kind: 'setCraftTier', hikerId: 'ash', itemType: 'tool', tier: 3 },
+      op: { kind: 'setCraftTier', hikerId: 'ash', itemType: 'tool', tier: 2 },
     });
     expect(validateAction(s, craft('ash', 'tool', { blueprint: 'swissArmyKnife' }))).toBeNull();
+  });
+
+  it('the Weather Totem: whatever the crafter’s tier (37-item-tiers.md, section 3)', () => {
+    let s = fixtureGame();
+    give(s, 'ash', { metal: 3, wood: 2, flint: 2, shell: 2, stone: 2 });
+    s = run(s, {
+      type: 'debug',
+      op: { kind: 'learnBlueprint', hikerId: 'ash', itemId: 'weatherTotem' },
+    });
+    expect(validateAction(s, craft('ash', 'tool', { blueprint: 'weatherTotem' }))).toBeNull();
+  });
+
+  it('tool and clothes blueprints are 6 / 7 / 9 / 11 resources at Tiers I–IV', () => {
+    const size = BALANCE.items.craft.blueprintSize;
+    for (const def of Object.values(ITEMS)) {
+      if (!def.recipe || (def.type !== 'tool' && def.type !== 'clothes') || def.rollsNode) continue;
+      expect(recipeSize(def.recipe), def.name).toBe(size[def.tier]);
+    }
+    // Poo Bag 6 → 7, Swiss Army Knife 9 → 7, Survival Kit 7 → 9, Drone Camera 9 → 11.
+    expect(recipeSize(ITEMS.pooBag!.recipe!)).toBe(7);
+    expect(recipeSize(ITEMS.swissArmyKnife!.recipe!)).toBe(7);
+    expect(recipeSize(ITEMS.survivalKit!.recipe!)).toBe(9);
+    expect(recipeSize(ITEMS.droneCamera!.recipe!)).toBe(11);
   });
 
   it('Birkenstocks: the crafter picks their node', () => {
@@ -239,16 +297,17 @@ describe('what changes a craft', () => {
     expect(craftSetup(s, ash, 'tool').luck).toBe(base + 1);
     ash.family = 'dog';
     expect(craftSetup(s, ash, 'tool').luck).toBe(base + 1 + BALANCE.items.craft.dogLuck);
+    // A card fewer is a flip fewer now.
     addCondition(s, ash, 'tunnelVision', 1, 'days', 'test');
-    expect(craftSetup(s, ash, 'tool').cards).toBe(BALANCE.items.craft.choices - 1);
+    expect(craftSetup(s, ash, 'tool').flips).toBe(BALANCE.items.craft.deal.flips - 1);
   });
 
-  it('a Tailgate adds Quality to food crafted on its tile; a Lodge to tools and clothes', () => {
+  it('a Tailgate gives food crafted on its tile a flip; a Lodge adds Quality to tools and clothes', () => {
     const s = fixtureGame();
     place(s, 'ash', 'L');
     setUpShelterOn(s, 'L', 'tailgate', 4);
-    expect(craftSetup(s, hiker(s, 'ash'), 'food').quality).toBe(1);
-    expect(craftSetup(s, hiker(s, 'ash'), 'tool').quality).toBe(0);
+    expect(craftSetup(s, hiker(s, 'ash'), 'food').flips).toBe(BALANCE.items.craft.deal.flips + 1);
+    expect(craftSetup(s, hiker(s, 'ash'), 'food').quality).toBe(0);
     delete s.section.tiles.L!.shelters;
     setUpShelterOn(s, 'L', 'lodge', 6);
     expect(craftSetup(s, hiker(s, 'ash'), 'tool').quality).toBe(1);
@@ -270,9 +329,52 @@ describe('what changes a craft', () => {
   it('Work Boots: a free move after crafting', () => {
     let s = toolReady();
     hiker(s, 'ash').inventory.equipped.feet = makeItem(s, 'workBoots', { quality: 3 });
-    s = run(s, craft('ash', 'tool'), { type: 'craftTake', index: 0 });
+    s = run(s, craft('ash', 'tool'), flip(0), { type: 'craftTake', index: 0 });
     expect(freeMoveFor(s, hiker(s, 'ash'))).toMatchObject({ itemId: 'workBoots', discount: 1 });
     expect(validateAction(s, { type: 'move', hikerId: 'ash', toTileId: 'L' })).toBeNull();
+  });
+});
+
+describe('the deal and the Quality limit (37-item-tiers.md, sections 3 and 4)', () => {
+  const setup = (s: GameState, limit = 5) => ({
+    ...craftSetup(s, hiker(s, 'ash'), 'food'),
+    limit: () => limit,
+  });
+
+  it('a Quality limit lowers a roll and never raises it, even with a +Quality bonus', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = fixtureGame({ seed });
+      const free = craftQuality(seedRng(seed), 'pelmeni', { ...setup(s), quality: 2 });
+      const capped = craftQuality(seedRng(seed), 'pelmeni', { ...setup(s, 2), quality: 2 });
+      expect(capped).toBe(Math.min(free ?? 5, 2));
+      expect(capped).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it('a Tier IV deal never holds a V; the Resource Pack counts double in Tier I deals', () => {
+    let packs = 0;
+    let tierOne = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = fixtureGame({ seed });
+      for (const o of dealCraft(s, 'tool', 4, setup(s))) {
+        expect(ITEMS[o.itemId]?.tier).toBeLessThanOrEqual(4);
+      }
+      for (const o of dealCraft(s, 'tool', 1, setup(s))) {
+        if (ITEMS[o.itemId]?.tier !== 1) continue;
+        tierOne += 1;
+        if (o.itemId === 'resourcePack') packs += 1;
+      }
+    }
+    // 2 entries among the Tier I tools: about twice a single tool's share (first deals have no repeats).
+    const share = craftableItems('tool', 1).length;
+    expect(packs / tierOne).toBeGreaterThan(1.3 / share);
+  });
+
+  it('9 cards even when the tier has fewer items: repeats once they run out', () => {
+    const s = fixtureGame();
+    const deal = dealCraft(s, 'shelter', 1, setup(s));
+    expect(deal).toHaveLength(9);
+    expect(new Set(deal.map((o) => o.itemId)).size).toBeLessThan(9);
   });
 });
 
@@ -283,7 +385,7 @@ describe('teaching', () => {
     return s;
   }
 
-  it('costs the teacher 4, 6 or 8 Morale by tier', () => {
+  it('costs the teacher 3, 4, 6 or 8 Morale by tier (the Shovel is II, the Wheelbarrow III)', () => {
     let s = taught();
     s = run(s, { type: 'teach', hikerId: 'ash', toId: 'birch', itemId: 'shovel' });
     expect(hiker(s, 'birch').blueprints).toEqual(['shovel']);

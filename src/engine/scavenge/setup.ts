@@ -3,6 +3,7 @@
  * dealt: how many cards, what Luck, which odds are shifted, and the bonuses
  * the window lists. Also the cost and why a hiker can't scavenge.
  */
+import { biomeTierWeights } from '../station/stock';
 import { BALANCE } from '../../config/balance';
 import { WEATHERS } from '../../content/weather';
 import { computeCost, scavengeModifiers } from '../effects';
@@ -110,7 +111,7 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
   return {
     nodes: giving,
     abundance: state.abundance,
-    itemTier: state.section.tier,
+    itemTier: biomeTierWeights(state),
     resourceWeight,
     extraCards: extraCards.filter((c) => canGive.has(c.node)),
     keeps,

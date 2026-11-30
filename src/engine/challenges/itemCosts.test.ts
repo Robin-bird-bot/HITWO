@@ -239,7 +239,7 @@ describe('Trials that were waiting on items', () => {
     // Two of every resource, so any type's recipe can be paid.
     hiker(s, 'ash').inventory.resources = Object.fromEntries(RESOURCES.map((r) => [r.id, 2]));
     s = run(s, { type: 'craft', hikerId: 'ash', itemType: type! });
-    if (s.crafting) s = run(s, { type: 'craftTake', index: 0 });
+    if (s.crafting) s = run(s, { type: 'craftFlip', index: 0 }, { type: 'craftTake', index: 0 });
     expect(s.trials?.[0]?.done ?? []).toContain('ash');
   });
 
@@ -247,7 +247,7 @@ describe('Trials that were waiting on items', () => {
     let s = started('bear-country');
     hiker(s, 'ash').inventory.resources = Object.fromEntries(RESOURCES.map((r) => [r.id, 2]));
     s = run(s, { type: 'craft', hikerId: 'ash', itemType: 'tool' });
-    if (s.crafting) s = run(s, { type: 'craftTake', index: 0 });
+    if (s.crafting) s = run(s, { type: 'craftFlip', index: 0 }, { type: 'craftTake', index: 0 });
     expect(s.trials).toBeUndefined();
     expect(s.log.findLast((e) => e.kind === 'trial')).toMatchObject({
       outcome: 'failed',

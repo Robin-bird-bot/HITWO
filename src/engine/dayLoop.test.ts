@@ -41,7 +41,8 @@ describe('the day loop', () => {
       { type: 'sleep', hikerId: 'ash' },
       { type: 'sleep', hikerId: 'birch' },
     );
-    expect(BALANCE.sleep).toMatchObject({ energy: 0, shelteredEnergy: 4 });
+    // A campsite sleeps at its own number (Phase 12c: shelters have their own).
+    expect(BALANCE.sleep).toMatchObject({ energy: 0, campsiteEnergy: 4 });
     expect(hiker(night, 'ash').stats.energy).toBe(5);
     expect(hiker(night, 'birch').stats.energy).toBe(9);
     // Cedar stays up: the night costs 2 Energy at camp.

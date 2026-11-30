@@ -158,8 +158,9 @@ describe('scavenging and carrying', () => {
         expect(worn(s, 'ash', 'gear')?.durability).toBe(full(pack) - 1);
       }
     }
-    expect(fed).toBeGreaterThan(1); // 15%
-    expect(fed).toBeLessThan(15);
+    // 40% at Quality 3 (raised to [30–50%]).
+    expect(fed).toBeGreaterThan(6);
+    expect(fed).toBeLessThan(28);
   });
 });
 
@@ -266,8 +267,9 @@ describe('moving', () => {
       s = run(s, move('ash', 'L'));
       if (hiker(s, 'ash').stats.morale === 6) cheered += 1;
     }
-    expect(cheered).toBeGreaterThan(2); // 20%
-    expect(cheered).toBeLessThan(18);
+    // 65% at Quality 3 (raised to [50–80%]).
+    expect(cheered).toBeGreaterThan(14);
+    expect(cheered).toBeLessThan(36);
   });
 });
 

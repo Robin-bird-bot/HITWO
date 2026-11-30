@@ -33,11 +33,12 @@ import {
   resourceCount,
   isAccomplished,
   isRevealed,
-  isSheltered,
+  sleepEnergyFor,
   statMax,
   STAT_NAMES,
   mapTargets,
   itemText,
+  nodeOfItem,
   qualityOf,
   tilesAhead,
   validateAction,
@@ -972,7 +973,7 @@ export function GameScreen({
     const def = item ? ITEMS[item.itemId] : undefined;
     return {
       name: def?.name ?? 'item',
-      text: item && def ? itemText(def, qualityOf(item), item.node) : undefined,
+      text: item && def ? itemText(def, qualityOf(item), nodeOfItem(item)) : undefined,
     };
   };
   const nameOf = (id: HikerId) => hikers.find((h) => h.id === id)?.name ?? 'them';
@@ -1388,9 +1389,7 @@ export function GameScreen({
   if (slot) {
     // The group's box takes the slot.
   } else if (selected && mode.kind === 'sleep') {
-    const gain = isSheltered(state, selected)
-      ? BALANCE.sleep.shelteredEnergy
-      : BALANCE.sleep.energy;
+    const gain = sleepEnergyFor(state, selected);
     const from = selected.stats.energy;
     slot = (
       <SleepConfirm

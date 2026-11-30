@@ -49,10 +49,14 @@ describe('the LEDs: what’s left', () => {
       may: 0,
     });
     const tent = ITEMS.tent!;
-    expect(leds(card('tent', { item: { deploymentsLeft: 1 } }))).toMatchObject({
-      all: tent.deployments,
+    expect(leds(card('tent', { item: { quality: 3, deploymentsLeft: 1 } }))).toMatchObject({
+      all: fullCounters(tent, 3).deploymentsLeft,
       on: 1,
     });
+    // A trinket with Mana counts it like durability.
+    const clover = card('luckyClover', { item: { quality: 3 } });
+    expect(clover).toContain('MANA<br/>');
+    expect(leds(clover).all).toBe(fullCounters(ITEMS.luckyClover!, 3).durability);
     for (const def of ALL) {
       const { left, max } = counterOf(def.id, undefined, 3);
       const got = leds(card(def.id, { item: { quality: 3 } }));
@@ -75,13 +79,13 @@ describe('the LEDs: what’s left', () => {
     if (none) expect(leds(card(none.id)).all).toBe(0);
   });
 
-  it('the most fits the big card and the bag (12: Tier III clothes; 31 says 9)', () => {
+  it('the most fits the big card and the bag (14: Tier V clothes; 31 says 9)', () => {
     const most = Math.max(...ALL.map((d) => counterRange(d)?.max ?? 0));
-    expect(most).toBe(12);
-    // Twelve 8 px LEDs 4 px apart fit under the 200 px face.
+    expect(most).toBe(14);
+    // Fourteen 8 px LEDs 4 px apart fit under the 200 px face.
     expect(most * 8 + (most - 1) * 4).toBeLessThan(200);
-    // In the bag (46 px slots, from a 48 px design): 2.5 px, 1 px apart, past 9.
-    expect(((most * 2.5 + (most - 1) * 1) * 46) / 48).toBeLessThan(46 - 4);
+    // In the bag (46 px slots, from a 48 px design): 2 px, 1 px apart, past 12.
+    expect(((most * 2 + (most - 1) * 1) * 46) / 48).toBeLessThan(46 - 4);
   });
 });
 
@@ -109,7 +113,9 @@ describe('the words', () => {
       count: 'SIPS',
     });
     expect(card('coffee')).toContain('--l:#8BE6DD');
-    expect(card('tent')).toContain('NO QUALITY');
+    // Shelters and trinkets have a Quality since Phase 12c.
+    expect(card('tent', { item: { quality: 4 } })).toContain('QUALITY 4');
+    expect(card('tier3Tool')).toContain('>V<');
     expect(card('scanner', { unrolled: true })).toContain('QUALITY ?');
   });
 

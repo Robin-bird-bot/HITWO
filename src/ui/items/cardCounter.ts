@@ -14,6 +14,7 @@ export type Counters = Pick<
   | 'durability'
   | 'deploymentsLeft'
   | 'node'
+  | 'everyNode'
   | 'colorway'
   | 'grade'
 >;
@@ -27,12 +28,8 @@ export function counterOf(
   const def = ITEMS[itemId];
   if (!def) return { left: 0, max: 0 };
   // Shelters (Phase 10.6): the times it can still be set up.
-  if (def.type === 'shelter') {
-    const max = def.deployments ?? 0;
-    return { left: Math.min(max, item?.deploymentsLeft ?? max), max };
-  }
   const full = fullCounters(def, quality);
-  const max = full.usesLeft ?? full.bitesLeft ?? full.durability ?? 0;
-  const own = item?.usesLeft ?? item?.bitesLeft ?? item?.durability;
+  const max = full.usesLeft ?? full.bitesLeft ?? full.durability ?? full.deploymentsLeft ?? 0;
+  const own = item?.usesLeft ?? item?.bitesLeft ?? item?.durability ?? item?.deploymentsLeft;
   return { left: Math.min(max, own ?? max), max };
 }

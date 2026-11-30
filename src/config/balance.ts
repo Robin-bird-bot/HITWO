@@ -11,6 +11,7 @@ import type {
   LineKind,
   NodeType,
   Rarity,
+  ResourceId,
   ScavengeCardType,
   SpecialSpace,
   StatName,
@@ -67,6 +68,35 @@ const LINE_EXTRA: Record<LineKind, PartialStats> = {
   rough: { morale: 1 },
 };
 
+/**
+ * An item number from 37-item-tiers.md: a lone number, a range [lo, hi] over
+ * Qualities 1–5, or the five values written out (BALANCE.itemNumbers).
+ */
+export type ItemNumber =
+  number | readonly [number, number] | readonly [number, number, number, number, number];
+
+/** An accent part of a general recipe: n resources, any mix of these. */
+export interface RecipeAccent {
+  n: number;
+  ids: readonly ResourceId[];
+}
+
+/** The general recipes by type (BALANCE.items.craft.general). */
+export interface GeneralRecipes {
+  tool: KeyedRecipe;
+  clothes: KeyedRecipe;
+  food: KeyedRecipe;
+  shelter: KeyedRecipe;
+  trinket: { different: number; tiers: readonly { accents: readonly RecipeAccent[] }[] };
+}
+
+/** A type's key (n of one resource from the list), broad part and accents, by tier. */
+export interface KeyedRecipe {
+  key: readonly ResourceId[];
+  broad: { nodes?: readonly NodeType[]; any?: true };
+  tiers: readonly { key: number; broad: number; accents: readonly RecipeAccent[] }[];
+}
+
 export const BALANCE = {
   party: {
     size: 4,
@@ -104,70 +134,101 @@ export const BALANCE = {
      * each (Luck +2: 5/15/40/25/15).
      */
     quality: { odds: [10, 20, 40, 20, 10] as readonly number[], luckStep: 5 },
-    /** A found item is one tier above the biome's this often (Wyatt, Nov 7). */
+    /**
+     * A found item's tier is rolled on the biome's shop weights (station.tierWeights),
+     * then one tier higher this often (37-item-tiers.md, section 2). TODO(wyatt): [10%].
+     */
     findHigher: 0.1,
-    /** The highest tier a find can be: Tier 4 waits on Tier 4 items (Wyatt, Nov 7). */
-    maxFoundTier: 3,
+    /** The highest tier a find can be: a V comes only from an Alpine find one tier up (37, section 2). */
+    maxFoundTier: 5,
     /** Equipped clothes lose this much durability at each camp step. */
     campWear: 1,
-    /** Clothing durability in days, by tier, at Quality 1–5. */
+    /**
+     * Clothing durability in days, by tier I–V, at Quality 1–5 (37-item-tiers.md,
+     * section 2). TODO(wyatt): I [4/5/5/5/6], II [5/7/7/7/9], III [7/8/8/8/10],
+     * IV [8/10/10/10/12], V [10/12/12/12/14].
+     */
     durability: {
       1: [4, 5, 5, 5, 6],
       2: [5, 7, 7, 7, 9],
-      3: [8, 10, 10, 10, 12],
+      3: [7, 8, 8, 8, 10],
+      4: [8, 10, 10, 10, 12],
+      5: [10, 12, 12, 12, 14],
     } as Record<number, readonly [number, number, number, number, number]>,
     /**
-     * Portable shelters (Phase 10.6): how many times each can be set up (the
-     * old nights + 1). At 0 it can't be set up again, and it's thrown away
-     * when it's packed. TODO(wyatt): every number is a first guess.
+     * Mana (37-item-tiers.md, section 5): days a trinket that works while
+     * carried lasts, by tier, at Quality 1–5. It drops 1 at each day's camp
+     * step. TODO(wyatt): I [3/4/4/4/5], II [4/5/5/5/7], III [6/7/7/7/9], IV [8/10/10/10/12].
      */
-    shelterDeployments: {
-      hammock: 2,
-      tent: 4,
-      cabin: 5,
-      tailgate: 4,
-      yurt: 5,
-      hostel: 5,
-      treeHouse: 5,
-      rv: 5,
-      medicTent: 4,
-      lodge: 6,
-    } as Record<string, number>,
+    mana: {
+      1: [3, 4, 4, 4, 5],
+      2: [4, 5, 5, 5, 7],
+      3: [6, 7, 7, 7, 9],
+      4: [8, 10, 10, 10, 12],
+    } as Record<number, readonly [number, number, number, number, number]>,
+    /**
+     * Shelters (37-item-tiers.md, section 6): how many times each can be set
+     * up, and the Energy a night's sleep under it gives, at Quality 1–5.
+     * Within a tier, fewer setups means more Energy (Wyatt). Sleeping without
+     * a shelter gives sleep.energy (0). TODO(wyatt): every number.
+     */
+    shelters: {
+      hammock: { setups: [2, 3, 3, 4, 4], energy: [1, 1, 1, 2, 2] },
+      tent: { setups: [1, 2, 2, 2, 3], energy: [1, 2, 2, 3, 3] },
+      cabin: { setups: [1, 1, 1, 2, 3], energy: [3, 4, 4, 4, 5] },
+      tailgate: { setups: [1, 2, 2, 3, 4], energy: [2, 2, 3, 3, 4] },
+      yurt: { setups: [2, 3, 4, 5, 5], energy: [1, 2, 2, 2, 3] },
+      hostel: { setups: [2, 3, 4, 4, 5], energy: [2, 3, 3, 3, 4] },
+      lodge: { setups: [3, 3, 4, 5, 6], energy: [2, 3, 3, 3, 4] },
+      medicTent: { setups: [2, 2, 3, 3, 4], energy: [3, 4, 4, 4, 5] },
+      rv: { setups: [2, 3, 5, 5, 6], energy: [4, 5, 5, 5, 6] },
+      treeHouse: { setups: [2, 3, 5, 5, 6], energy: [3, 4, 4, 4, 5] },
+    } as Record<
+      string,
+      {
+        setups: readonly [number, number, number, number, number];
+        energy: readonly [number, number, number, number, number];
+      }
+    >,
+    /**
+     * The Resource Pack (37-item-tiers.md, section 7): it rolls every node this
+     * often instead of one, and counts as this many entries in the Tier I deals
+     * and finds. TODO(wyatt): [10%].
+     */
+    resourcePack: { everyNode: 0.1, entries: 2 },
     /**
      * The Diploma's XP: a share of the XP between the hiker's level and the
      * next, rolled. TODO(wyatt): the doc's first guess, 60–100% of a level.
      */
     diplomaXp: { min: 0.6, max: 1 },
+    /** The Associate's Degree's XP, the same way (37-item-tiers.md). TODO(wyatt): [[20–40%]] of a level. */
+    associatesDegreeXp: { min: 0.2, max: 0.4 },
     /** The Postcard's extra XP at each checkpoint and each challenge passed. TODO(wyatt): first guess. */
     postcardXp: { checkpoint: 5, challenge: 1 },
     /** The Textbook's extra XP for every scavenge and craft. */
     textbookXp: 1,
-    /** Phase 10.7 trinkets (names are placeholders). TODO(wyatt): first guesses. */
-    fieldNotebook: { durability: 5, xpPercent: 100 },
-    meritBadge: { durability: 8, xp: 3 },
+    /** Phase 10.7 trinkets; Mana since Phase 12c (items.mana). TODO(wyatt): first guesses. */
+    fieldNotebook: { xpPercent: 100 },
+    meritBadge: { xp: 3 },
     /** A Planter can't add a node to a tile that already has this many. */
     maxNodes: 3,
     /** Hiking Crocs and Work Boots' free move: Appetite off it, and durability it takes. */
     freeMove: { discount: 1, wear: 1 },
-    /**
-     * Drinks restore Energy (29-core-loop.md, section 3): the plain Energy
-     * each gives. Wine, Piña Colada and Vente Coffee Misto keep their own
-     * Quality values. TODO(wyatt): Coffee [+2], 7-Up [+1], Citro Drink [+2].
-     */
-    drinkEnergy: { coffee: 2, sevenUp: 1, citroDrink: 2 },
     /** Jeans: scavenging costs this much less Energy (29-core-loop.md, section 1). */
     jeansEnergy: 1,
-    /** Shelters' own effects (03-items.md, "Shelters"). */
+    /** Shelters' own effects (37-item-tiers.md, section 6). */
     shelter: {
-      /** Cabin and RV: more Energy from sleeping there. */
-      sleepEnergy: 1,
+      /** RV: every connected tile counts as sheltered, sleeping at this much Energy. TODO(wyatt): [3]. */
+      rvNeighborEnergy: 3,
+      /** Tailgate: food crafted on its tile gets this many more flips in the 3×3 deal. */
+      tailgateFlips: 1,
       /** Hostel: more Energy with 2 or more hikers on the tile, and again with all 4. */
       hostel: { company: 2, companyEnergy: 1, everyone: 4, everyoneEnergy: 1 },
       /** Yurt: extra cards when scavenging there. */
       yurtCards: 1,
-      /** Medic Tent: injuries healed, once per hiker. */
+      /** Medic Tent: injuries healed, once per hiker in each biome. */
       medicInjuries: 1,
-      /** Tailgate and Lodge: Quality added to what's crafted there (up to 5). */
+      /** Lodge: Quality added to tools and clothes crafted there (up to 5). */
       craftQuality: 1,
     },
     /** Crafting (03-items.md, "Crafting"; Wyatt, Nov 7 and Nov 13). */
@@ -177,21 +238,118 @@ export const BALANCE = {
        * visit too (29-core-loop.md, section 1; Wyatt: "for now"). TODO(wyatt): [1].
        */
       energy: 1,
-      /** Every hiker crafts every type at this tier until a workbench raises it (Phase 9). */
+      /** Every hiker crafts only Tier I until a workbench or a Skill Trail step raises it (Wyatt). */
       startTier: 1,
-      maxTier: 3,
-      /** A basic recipe deals this many items to pick 1 from. */
-      choices: 3,
-      /** Each one is a tier higher this often. */
+      /** Crafting never makes a Tier V (37-item-tiers.md, section 2). */
+      maxTier: 4,
+      /**
+       * A general recipe's deal (37-item-tiers.md, section 4): this many cards
+       * face down in a 3×3 grid; the hiker flips `flips`, then keeps 1 of them.
+       * Anything that "draws another card" gives 1 more flip, up to `maxFlips`.
+       * TODO(wyatt): [3] flips.
+       */
+      deal: { cards: 9, flips: 3, maxFlips: 9 },
+      /** Each card is a tier higher this often (never a V). TODO(wyatt): [10%]. */
       higher: 0.1,
       /**
-       * Higher tiers add to the basic recipe: key and broad resources.
-       * TODO(wyatt): the doc's first guess. Trinkets add `trinket` more different resources.
+       * A blueprint's size (37-item-tiers.md, section 4): tools and clothes take
+       * this many resources at Tiers I–IV, "any" making up the rest. TODO(wyatt): [6/7/9/11].
        */
-      tierExtra: {
-        2: { key: 1, broad: 1, trinket: 1 },
-        3: { key: 2, broad: 2, trinket: 2 },
-      } as Record<number, { key: number; broad: number; trinket: number }>,
+      blueprintSize: { 1: 6, 2: 7, 3: 9, 4: 11 } as Record<number, number>,
+      /**
+       * The general recipes for Tiers I–IV (37-item-tiers.md, section 4): each
+       * tier keeps the type's key (2 or 3 of one resource from the list) and
+       * broad part (any mix), and adds accent resources (any mix of the ones
+       * named). Food and drinks share one. Trinkets take 5 different random
+       * resources plus their accents. TODO(wyatt): every accent count, and the
+       * key and broad counts from Tier II up.
+       */
+      general: {
+        tool: {
+          key: ['metal', 'wood'],
+          broad: { nodes: ['mountain', 'forest'] },
+          tiers: [
+            { key: 2, broad: 3, accents: [] },
+            { key: 2, broad: 4, accents: [{ n: 1, ids: ['flint', 'oil'] }] },
+            { key: 3, broad: 4, accents: [{ n: 2, ids: ['flint', 'oil'] }] },
+            {
+              key: 3,
+              broad: 4,
+              accents: [
+                { n: 2, ids: ['flint', 'oil'] },
+                { n: 2, ids: ['shell'] },
+              ],
+            },
+          ],
+        },
+        clothes: {
+          key: ['fur', 'moss'],
+          broad: { nodes: ['wildlife', 'forest'] },
+          tiers: [
+            { key: 2, broad: 3, accents: [] },
+            { key: 2, broad: 4, accents: [{ n: 1, ids: ['seaweed', 'grass'] }] },
+            { key: 3, broad: 4, accents: [{ n: 2, ids: ['seaweed', 'grass'] }] },
+            {
+              key: 3,
+              broad: 4,
+              accents: [
+                { n: 2, ids: ['seaweed', 'grass'] },
+                { n: 2, ids: ['oil'] },
+              ],
+            },
+          ],
+        },
+        food: {
+          key: ['fish', 'meat', 'mushroom'],
+          broad: { nodes: ['forest', 'river'] },
+          tiers: [
+            { key: 2, broad: 2, accents: [] },
+            { key: 2, broad: 3, accents: [{ n: 1, ids: ['salt'] }] },
+            { key: 3, broad: 3, accents: [{ n: 2, ids: ['salt'] }] },
+            {
+              key: 3,
+              broad: 3,
+              accents: [
+                { n: 2, ids: ['salt'] },
+                { n: 2, ids: ['grass'] },
+              ],
+            },
+          ],
+        },
+        shelter: {
+          key: ['wood', 'stone'],
+          broad: { any: true },
+          tiers: [
+            { key: 3, broad: 2, accents: [] },
+            { key: 3, broad: 3, accents: [{ n: 1, ids: ['clay'] }] },
+            { key: 4, broad: 3, accents: [{ n: 2, ids: ['clay'] }] },
+            {
+              key: 4,
+              broad: 3,
+              accents: [
+                { n: 2, ids: ['clay'] },
+                { n: 2, ids: ['metal'] },
+              ],
+            },
+          ],
+        },
+        trinket: {
+          /** Different random resources, a new set after every trinket. */
+          different: 5,
+          tiers: [
+            { accents: [] },
+            { accents: [{ n: 1, ids: ['shell', 'bones', 'metal'] }] },
+            { accents: [{ n: 2, ids: ['shell', 'bones', 'metal'] }] },
+            {
+              accents: [
+                { n: 1, ids: ['shell'] },
+                { n: 1, ids: ['bones'] },
+                { n: 1, ids: ['metal'] },
+              ],
+            },
+          ],
+        },
+      } as GeneralRecipes,
       /** TODO(wyatt): Dogs craft with this Luck for Quality (first guess). */
       dogLuck: -1,
       /**
@@ -199,8 +357,11 @@ export const BALANCE = {
        * TODO(wyatt): a blueprint a third of the time (first guess).
        */
       blueprintFind: 1 / 3,
-      /** Teaching a blueprint costs the teacher this much Morale, by its tier (Wyatt, Nov 13). */
-      teachMorale: { 1: 4, 2: 6, 3: 8 } as Record<number, number>,
+      /**
+       * Teaching a blueprint costs the teacher this much Morale, by its tier
+       * (37-item-tiers.md, section 2; a V can't be taught). TODO(wyatt): [3/4/6/8].
+       */
+      teachMorale: { 1: 3, 2: 4, 3: 6, 4: 8 } as Record<number, number>,
     },
     /** Wallet: added to every caps gain, for good. */
     walletCaps: 1,
@@ -222,6 +383,113 @@ export const BALANCE = {
     /** Medkit: injuries cured, plus every negative condition. */
     medkitInjuries: 1,
   },
+
+  /**
+   * Phase 12c's item numbers (37-item-tiers.md, section 9): every number the
+   * doc writes in [brackets], a first guess. A pair [lo, hi] is a range over
+   * Qualities 1–5, read the doc's way (section 5: [2, 4] is 2/3/3/3/4); five
+   * numbers are used as written; a lone number is the same at every Quality.
+   * Ranges marked "each" are rolled fresh for every bite or use ("[[1–4]]").
+   * Costs and bad chances run the other way: Quality 5 pays the low end
+   * (Claude's reading, as today: a better item costs less).
+   * TODO(wyatt): every number in this section.
+   */
+  itemNumbers: {
+    // ── Tools ──
+    clothingPatch: { durability: [1, 3] },
+    crutches: { days: [2, 4] },
+    fertilizer: { abundance: [1, 5] },
+    fireKindling: { morale: [1, 3] },
+    /** Fishing Rod, Pickaxe, Shears and Woodcutting Axe. */
+    nodeTools: { mult: [2, 4] },
+    resourcePack: { resources: [3, 5] },
+    sack: { cards: [1, 2] },
+    stuffedAnimal: { morale: [1, 3] },
+    trowel: { cards: [1, 2] },
+    bearSpray: { nights: [1, 3] },
+    clothesIron: { durability: [1, 2] },
+    helloKittyBandaid: { morale: [1, 3] },
+    industrialFertilizer: { luck: [1, 2] },
+    swissArmyKnife: { mult: [2, 4] },
+    treasureMap: { luck: [1, 3], phases: [1, 3] },
+    ukulele: { morale: [1, 2] },
+    karaokeMachine: { uses: [1, 1, 2, 2, 3], morale: [2, 4] },
+    superFertilizer: { uses: [1, 1, 1, 1, 2] },
+    survivalKit: { to: [6, 7, 7, 7, 8] },
+    wheelbarrow: { cards: [1, 2] },
+    star: { phases: [1, 2] },
+    // ── Clothes ──
+    birkenstocks: { pct: [60, 90] },
+    /** Cat, Dog, Sleepy, Soup and Speedy Socks (chances raised: Wyatt). */
+    socks: { pct: [50, 80] },
+    fannyPack: { resources: [1, 5] },
+    /** A cost: Quality 5 loses the least. */
+    hikingStick: { cost: [1, 3] },
+    plainShirt: { extra: [1, 3] },
+    /** Claude's idea: raised like the socks. */
+    snackPack: { pct: [30, 50] },
+    backpack: { items: [1, 3] },
+    engineeringVest: { durability: [1, 2] },
+    flannel: { cards: [1, 2] },
+    glasses: { rerolls: [1, 2] },
+    heavyJacket: { pct: [20, 35] },
+    pajamas: { energy: [1, 2] },
+    cozySweater: { morale: [1, 2] },
+    discoHarness: { pct: [40, 60] },
+    fancyAttire: { caps: [1, 2] },
+    /** A cost: Quality 5 loses the least. */
+    pufferJacket: { cost: [1, 3] },
+    thinkingCap: { xp: [1, 2] },
+    vrHeadset: { xp: [1, 2] },
+    /** A cost: Quality 5 loses the least. */
+    harness: { cost: [3, 5] },
+    // ── Food and drinks ──
+    costcoSample: { bites: [1, 3], keep: 45 },
+    dogFood: { dogs: 3, others: 2 },
+    khachapuri: { appetite: 3 },
+    pelmeni: { bites: [3, 5] },
+    trailMix: { bites: [2, 4] },
+    caprisun: { energy: 1, appetite: 1 },
+    coffee: { energy: 2, bites: [1, 2] },
+    /** Energy rolled each sip; Nauseous for 1 day (as Stinky Feet Popcorn's). */
+    creekWater: { energyEach: [1, 4], nauseous: 30 },
+    /** Energy now, then this much less at the start of the next phase. */
+    lacroix: { energy: 3, after: 1 },
+    waterBottle: { bites: [3, 5] },
+    butterfinger: { appetite: [1, 3], lucky: [1, 2] },
+    dillRolls: { full: [1, 2], bites: [2, 4] },
+    fishAndChips: { appetite: [2, 4] },
+    jerky: { bites: [2, 4] },
+    /** Appetite rolled each bite; the chance and the phases are bad, so Quality 5 gets the low end. */
+    mysteryMeat: { appetiteEach: [2, 10], pct: [40, 60], phases: [1, 3] },
+    popcorn: { bites: [1, 4] },
+    sevenUp: { energy: [1, 3], bites: [1, 2] },
+    citroDrink: { phases: [1, 2], bites: [1, 2] },
+    hotCocoa: { energy: [1, 3], morale: 1, bites: [1, 3] },
+    /**
+     * Energized or Buzzed: "50/50, better odds at higher Quality" (Wyatt). The
+     * good one's chance at Quality 1–5; Quality 1 food loses its good extra.
+     */
+    pinaColada: { energy: [1, 4], good: [0, 40, 50, 60, 70], bites: [1, 3] },
+    /** Lucky or Unlucky, the same way as the Piña Colada. */
+    wine: { energy: [1, 4], good: [0, 40, 50, 60, 70], bites: [1, 3] },
+    meatballSoup: { appetite: [1, 3], bites: [1, 2] },
+    oldSpaghettiFactory: { appetite: [2, 5], bites: [1, 2] },
+    pumpkinPie: { appetite: [1, 4], bites: [1, 2] },
+    smokedSalmon: { appetite: [2, 5], bites: [1, 2] },
+    energyDrink: { buzzed: [1, 2], bites: [1, 2] },
+    thermos: { energy: 2, bites: [2, 3] },
+    /** Both rolled each sip. */
+    venteCoffeeMisto: { energyEach: [1, 10], moraleEach: [1, 10] },
+    cheeseSouffle: { appetite: [4, 8], full: [3, 4] },
+    dinTaiFung: { bites: [4, 6] },
+    rotisserieChicken: { bites: [2, 4] },
+    punchBowl: { energy: [1, 6], morale: [1, 4], bites: [1, 3] },
+    // ── Trinkets ──
+    fitbit: { xp: 1 },
+    /** Skill points, rolled when it's used. */
+    youtubeTutorial: { pointsEach: [1, 5] },
+  } as Readonly<Record<string, Readonly<Record<string, ItemNumber>>>>,
 
   /** The run: one section per biome, in this order. The last checkpoint is the summit. */
   run: {
@@ -261,13 +529,15 @@ export const BALANCE = {
     /** TODO(wyatt): featured items, and a theme's favored trinkets, are this many times as likely. */
     featuredWeight: 3,
     /**
-     * Item tiers by biome (the section the station ends), as weights.
-     * TODO(wyatt): "mostly Tier 1 with some Tier 2"; "mostly Tier 2"; "Tier 2 and 3".
+     * Item tiers by biome (the section the station ends), as weights: the
+     * challenge table on Normal, so a biome's items match its challenges.
+     * Finds use them too (37-item-tiers.md, section 2). TODO(wyatt): Meadow
+     * I [75] II [25]; Rainforest II [75] III [25]; Alpine III [75] IV [25].
      */
     tierWeights: [
       { 1: 75, 2: 25 },
-      { 1: 15, 2: 75, 3: 10 },
-      { 2: 50, 3: 50 },
+      { 2: 75, 3: 25 },
+      { 3: 75, 4: 25 },
     ] as Record<number, number>[],
     /** TODO(wyatt): every shop item's Quality, the plain curve (Luck doesn't change it). */
     qualityOdds: [10, 20, 40, 20, 10] as readonly number[],
@@ -281,9 +551,12 @@ export const BALANCE = {
     bundlePrice: 4,
     /** TODO(wyatt): Rocco's Random Resale: each of its bundles' chance to be a resource pack. */
     packChance: 0.5,
-    /** An item's price: its tier's price × its Quality's multiplier, to the nearest cap. */
-    tierPrice: { 1: 4, 2: 8, 3: 14 } as Record<number, number>,
-    /** TODO(wyatt): Quality 1–5. Items with no Quality (shelters, trinkets) cost ×1. */
+    /**
+     * An item's price: its tier's price × its Quality's multiplier, to the
+     * nearest cap. Tier V isn't sold. TODO(wyatt): [4 / 6 / 9 / 14].
+     */
+    tierPrice: { 1: 4, 2: 6, 3: 9, 4: 14 } as Record<number, number>,
+    /** TODO(wyatt): Quality 1–5 (shelters and trinkets too, since Phase 12c). */
     qualityPrice: [0.5, 0.75, 1, 1.25, 1.5] as readonly number[],
     /** A blueprint costs this × its item's Quality 3 price. */
     blueprintPrice: 1.5,
@@ -320,8 +593,9 @@ export const BALANCE = {
      * blueprint, at station prices and Quality. TODO(wyatt): how likely each.
      */
     merchant: { cards: 3, kinds: { item: 2, bundle: 1, blueprint: 1 } },
-    /** A Traveling Trader's item is this many tiers above the biome's (Wyatt, Nov 14), at most 3. */
+    /** A Traveling Trader's item is this many tiers above the biome's (Wyatt, Nov 14), at most `traderMaxTier`. */
     traderTierAbove: 1,
+    traderMaxTier: 4,
   },
   /**
    * Carrying a passed-out hiker (Wyatt, Nov 7: pick up, then carry).
@@ -698,8 +972,8 @@ export const BALANCE = {
     itemReels: 5,
     /** The item type each reel lands on, by weight (Wyatt). */
     itemTypeOdds: { tool: 40, food: 30, clothes: 20, shelter: 10 },
-    /** Each item reel's chance to land on a Tier II item of its type instead. TODO(wyatt): [2%]. */
-    tier2Chance: 0.02,
+    /** Each item reel's chance to land on a Tier II item of its type instead (39, section 25). TODO(wyatt): [10%]. */
+    tier2Chance: 0.1,
     /** Respins the party has for the items. TODO(wyatt): [3]. */
     itemRespins: 3,
     /** The resource reels: three side by side (Wyatt). */
@@ -718,8 +992,13 @@ export const BALANCE = {
      */
     bonuses: {
       respins: 1,
-      /** Items: 3 in a row pays respins only; 4 turns this many Tier II; all 5 turn every one. */
-      fourUpgrades: 1,
+      /**
+       * Items (39-phase-12c.md, section 25): a row of 3 turns this many of its
+       * Tier I reels Tier II, a row of 4 turns all four; the jackpot turns all
+       * five this tier.
+       */
+      rowUpgrades: { 3: 1, 4: 4 } as Readonly<Record<number, number>>,
+      jackpotTier: 3 as 2 | 3,
       /** Bundles (all 3 reels lit): ×2 ×2 ×2 grows one to ×3; ×3 ×3 ×3 grows one to ×5. */
       grow: { 2: 3, 3: 5 } as Readonly<Record<number, number>>,
     },
@@ -757,8 +1036,11 @@ export const BALANCE = {
      * Party objectives: 10 × their tier. TODO(wyatt): first guess; objectives come in Phase 13.
      */
     objectivePerTier: 10,
-    /** Action XP (the row rule): crafting by the item's tier (1–4), a lucky draw, the fire. */
-    craft: [1, 2, 4, 8],
+    /**
+     * Action XP (the row rule): crafting by the item's tier (I–V), a lucky
+     * draw, the fire. TODO(wyatt): crafting [1 / 2 / 3 / 5 / 8].
+     */
+    craft: [1, 2, 3, 5, 8],
     luckyDraw: 2,
     fire: 1,
   },
@@ -900,7 +1182,14 @@ export const BALANCE = {
    */
   sleep: {
     energy: 0,
-    shelteredEnergy: 4,
+    /**
+     * A shelter's sleep Energy is its own, by Quality (items.shelters; 37,
+     * section 6). A campsite has none of its own. TODO(wyatt): a campsite
+     * sleeps at [4], today's old sheltered Energy, until you say otherwise.
+     */
+    campsiteEnergy: 4,
+    /** The ranger station's free night (Rest & Go): unchanged by Phase 12c. TODO(wyatt): [4]. */
+    stationEnergy: 4,
   },
 
   chance: {
@@ -1130,14 +1419,16 @@ export const BALANCE = {
     openEnergy: 1,
     /**
      * Which tier is inside, by grade, in percent (the biome's tier doesn't
-     * limit it). TODO(wyatt): plain [50/35/15], Tier 2+ [70/30].
+     * limit it; 37-item-tiers.md, section 2). TODO(wyatt): plain I [40] II [30]
+     * III [20] IV [10]; the 3-resource wish list III [70] IV [30]; the
+     * 5-resource wish list IV [95] V [5].
      */
     tierOdds: {
-      plain: { 1: 50, 2: 35, 3: 15 },
-      tier2plus: { 2: 70, 3: 30 },
-      tier3: { 3: 100 },
+      plain: { 1: 40, 2: 30, 3: 20, 4: 10 },
+      tier2plus: { 3: 70, 4: 30 },
+      tier3: { 4: 95, 5: 5 },
     } as Readonly<
-      Record<'plain' | 'tier2plus' | 'tier3', Readonly<Partial<Record<1 | 2 | 3, number>>>>
+      Record<'plain' | 'tier2plus' | 'tier3', Readonly<Partial<Record<1 | 2 | 3 | 4 | 5, number>>>>
     >,
     /** Stations buy Presents. TODO(wyatt): [first guess] they won't. */
     sellable: false,

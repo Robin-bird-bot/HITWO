@@ -41,7 +41,7 @@ describe('work costs Energy', () => {
       energy: 10 - BALANCE.items.craft.energy,
       appetite: 10,
     });
-    s = run(s, { type: 'craftTake', index: 0 });
+    s = run(s, { type: 'craftFlip', index: 0 }, { type: 'craftTake', index: 0 });
     expect(hiker(s, 'ash').stats.energy).toBe(10 - BALANCE.items.craft.energy);
   });
 

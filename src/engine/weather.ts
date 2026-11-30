@@ -60,6 +60,21 @@ export function weatherDaysLeft(w: WeatherState): number {
   return n;
 }
 
+/**
+ * The Weather Totem (37-item-tiers.md): this weather starts today, Clear
+ * included, and the cycle starts over: it lasts a fresh spell, then the
+ * forecast is drawn anew. A held weather (debug) is let go.
+ */
+export function restartWeather(state: GameState, to: WeatherId): void {
+  const w = state.weather;
+  delete w.hold;
+  if (to !== w.today) changeWeather(state, to);
+  else w.since = state.day;
+  const days = int(w.rng, W.schedule.days.min, W.schedule.days.max);
+  w.ahead = Array.from({ length: Math.max(0, days - 1) }, () => to);
+  fillForecast(w);
+}
+
 /** At the start of a day: tomorrow's weather becomes today's. */
 export function advanceWeather(state: GameState): void {
   const w = state.weather;

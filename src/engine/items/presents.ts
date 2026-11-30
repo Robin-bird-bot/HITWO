@@ -15,7 +15,7 @@ import { BALANCE } from '../../config/balance';
 import { ITEMS, OFFERED_ITEMS } from '../../content/items';
 import { PRESENT_ID } from '../../content/items/presents';
 import { RESOURCES } from '../../content/resources';
-import { presentWeights, type ItemType } from '../effects';
+import { presentWeights, type ItemTier, type ItemType } from '../effects';
 import { int, weightedPick } from '../rng';
 import type {
   GameState,
@@ -165,12 +165,15 @@ export function presentPool(tier: number) {
   return OFFERED_ITEMS.filter((d) => d.tier === tier && !d.notFound && d.type !== 'present');
 }
 
-/** The tier inside a Present of this grade (the biome's tier doesn't limit it). */
-export function rollPresentTier(state: GameState, grade: PresentGrade): 1 | 2 | 3 {
+/**
+ * The tier inside a Present of this grade (the biome's tier doesn't limit it;
+ * 37-item-tiers.md, section 2: the 5-resource wish list can hold a Tier V).
+ */
+export function rollPresentTier(state: GameState, grade: PresentGrade): ItemTier {
   const odds = P.tierOdds[grade];
   return weightedPick(
     state.rng,
-    ([1, 2, 3] as const).map((t) => ({ item: t, weight: odds[t] ?? 0 })),
+    ([1, 2, 3, 4, 5] as const).map((t) => ({ item: t, weight: odds[t] ?? 0 })),
   );
 }
 

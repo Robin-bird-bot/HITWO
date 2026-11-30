@@ -43,9 +43,9 @@ const text: SkinText = {
   payItems: 'PAYTABLE · SIDE BY SIDE',
   payBundles: 'PAYTABLE · ALL 3 SCREENS',
   pay: {
-    row3: ['3 IN A ROW', 'BONUS SCAN'],
-    row4: ['4 IN A ROW', '1 GOES TIER II + FREE SCAN'],
-    jackpot: ['ALL 5 · JACKPOT', 'ALL TIER II · TAKE 1 + FREE SCAN'],
+    row3: ['3 IN A ROW', '1 TURNS TIER II + BONUS SCAN'],
+    row4: ['4 IN A ROW', 'ALL 4 TURN TIER II + FREE SCAN'],
+    jackpot: ['ALL 5 · JACKPOT', 'ALL TIER III · TAKE 1 + FREE SCAN'],
     ones: ['ALL ×1', 'BONUS SCAN'],
     twos: ['ALL ×2', '1 GROWS TO ×3 + BONUS SCAN'],
     threes: ['ALL ×3', '1 GROWS TO ×5 + BONUS SCAN'],

@@ -152,6 +152,27 @@ export function applyEat(state: GameState, action: EatAction): void {
     keepBite: () => {
       keep = true;
     },
+    everyoneHere: () => [
+      hiker,
+      ...hikersOnTile(state, hiker.tileId).filter((h) => h.id !== hiker.id),
+    ],
+    statFor: (h, stat, n) => changeStat(state, h, stat, n, def.name),
+    appetiteFor: (h, n) => {
+      if (h === hiker) {
+        e.appetite(n);
+        return;
+      }
+      const gain = computeGain(
+        state,
+        [h],
+        { key: 'eat.appetite', actorId: h.id, subjectId: h.id, role: 'actor', phase: state.phase },
+        Math.max(0, n),
+      );
+      changeStat(state, h, 'appetite', gain, def.name);
+    },
+    later: (stat, n) => {
+      if (n) hiker.later = [...(hiker.later ?? []), { stat, n, cause: def.name }];
+    },
   };
   def.onEat?.(e);
   // Food with no Appetite of its own still gives what's been added to the card.

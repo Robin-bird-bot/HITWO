@@ -20,6 +20,10 @@ export interface RecipePart {
    * change the food's Appetite.
    */
   subs?: readonly ResourceId[];
+  /** `ids` in any mix (a general recipe's accents); otherwise a part naming several is all one of them. */
+  mix?: true;
+  /** `nodes` all from one node (the Resource Pack's "5 of one node"). */
+  sameNode?: true;
 }
 
 export type Recipe = readonly RecipePart[];
@@ -39,6 +43,7 @@ export function parseRecipe(text: string, known: readonly ResourceId[]): Recipe 
     if (!m || !Number.isFinite(n) || n <= 0)
       throw new Error(`Bad recipe part "${raw}" in "${text}"`);
     if (word === 'any') return { n, any: true };
+    if (word === 'one node') return { n, nodes: NODES, sameNode: true };
     if ((NODES as readonly string[]).includes(word)) return { n, nodes: [word as NodeType] };
     const id = word.replace(/\s+/g, '');
     if (!known.includes(id)) throw new Error(`Unknown resource "${word}" in "${text}"`);
