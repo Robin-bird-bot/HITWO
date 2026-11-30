@@ -129,6 +129,22 @@ export function statNote(stat: BarStat, value: number): string {
   return luck === 0 ? 'Luck 0' : `Luck ${luck > 0 ? '+' : '−'}${Math.abs(luck)}`;
 }
 
+/**
+ * Whether a stat bar is causing a penalty now (39-phase-12c.md, #21): 1 at
+ * the first threshold (Fatigued, Hungry, low Stuffing, bad Luck), 2 at the
+ * worse one (Exhausted, Famished, very low Stuffing, worse Luck); 0 otherwise.
+ * The bar turns yellow, then red.
+ */
+export function barPenalty(stat: BarStat, value: number): 0 | 1 | 2 {
+  if (stat === 'morale') {
+    // Morale's penalty is bad Luck.
+    const luck = moraleLuck(value);
+    return luck <= -2 ? 2 : luck < 0 ? 1 : 0;
+  }
+  const level = barLevel(stat, value);
+  return level === 'critical' ? 2 : level === 'low' ? 1 : 0;
+}
+
 export interface ConditionChip {
   key: string;
   icon: IconName;

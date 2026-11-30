@@ -81,6 +81,22 @@
   opacity: 0.72;
 }
 
+/* A negative condition is active: the tag takes a red tint (39-phase-12c.md, #21). */
+.frame[data-bad] {
+  background: color-mix(in srgb, var(--paper) 84%, #e5624a);
+  box-shadow:
+    inset 0 0 0 3px color-mix(in srgb, var(--paper) 84%, #e5624a),
+    inset 0 0 0 4px rgba(229, 98, 74, 0.55),
+    var(--paper-shadow);
+}
+
+.frame[data-bad][data-selected] {
+  box-shadow:
+    inset 0 0 0 3px color-mix(in srgb, var(--paper) 84%, #e5624a),
+    inset 0 0 0 6px var(--c),
+    0 10px 22px rgba(40, 25, 10, 0.34);
+}
+
 .frame[data-nudge='0'] {
   animation: nudgeA 0.32s ease;
 }
@@ -355,6 +371,19 @@
 
 .bar[data-stat='morale'] .fill {
   background: var(--paper-morale);
+}
+
+/* A bar causing a penalty turns yellow, then red (39-phase-12c.md, #21). */
+.bar[data-penalty='1'] .fill {
+  background: #f0a83a;
+}
+
+.bar[data-penalty='2'] .fill {
+  background: #e5624a;
+}
+
+.bar[data-penalty='2'] b {
+  color: #c0392b;
 }
 
 .notch {

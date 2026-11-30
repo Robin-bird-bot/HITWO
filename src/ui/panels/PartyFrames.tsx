@@ -46,7 +46,15 @@ import { MoraleTypeMark } from '../trails/MoraleTypeMark';
 import { TrailsButton } from '../trails/TrailsButton';
 import { shownProgress } from '../trails/partyProgress';
 import { SelectToggle } from './GroupBits';
-import { BAR_LEVELS, STAT_META, carryNote, hikerBars, statNote, type BarStat } from './hikerInfo';
+import {
+  BAR_LEVELS,
+  STAT_META,
+  barPenalty,
+  carryNote,
+  hikerBars,
+  statNote,
+  type BarStat,
+} from './hikerInfo';
 import styles from './PartyFrames.module.css';
 
 const UI = BALANCE.ui.overhaul;
@@ -210,6 +218,7 @@ function Frame({
       data-acted={(h.acted && !out) || undefined}
       data-out={out || undefined}
       data-nudge={nudge ? nudge % 2 : undefined}
+      data-bad={(tone === 'bad' && !out) || undefined}
       data-grouped={turn !== undefined || undefined}
       style={{ '--c': color, '--slide': `${UI.selectedSlide}px` } as CSSProperties}
     >
@@ -380,6 +389,7 @@ function FrameBar({
     <span
       className={styles.bar}
       data-stat={stat}
+      data-penalty={barPenalty(stat, value) || undefined}
       role="img"
       aria-label={`${meta.label} ${value}/${max}.${coming}`}
       title={`${meta.label} ${value}/${max}`}
