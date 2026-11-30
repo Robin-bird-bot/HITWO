@@ -3541,6 +3541,14 @@ export const BALANCE = {
         5: { upSec: 0.8, nuts: 4, line: 0.6 },
       } as Readonly<Record<MgTier, { upSec: number; nuts: number; line: number }>>,
       introSec: 3,
+      /**
+       * Each hiker's time to throw (39-phase-12c.md, #14). When it runs out,
+       * their nuts left are lost and the next hiker throws; below the line at
+       * the end, the squirrel gets away with what it stole. Claude's reading:
+       * a clock per turn, since hikers throw one after another.
+       * TODO(wyatt): [6 s].
+       */
+      turnSec: 6,
       stolenAuto: 4,
       flightSec: 0.35,
       reach: 7,

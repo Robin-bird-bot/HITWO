@@ -133,6 +133,38 @@
   height: 6px;
 }
 
+/* The thrower's clock under the HAPPY bar (39-phase-12c.md, #14). */
+.clock {
+  position: absolute;
+  left: 100px;
+  top: 21px;
+  width: 151px;
+  height: 7px;
+  border: 1px solid #1d2220;
+  background: rgba(29, 34, 32, 0.75);
+}
+
+.clock > i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background: #e9b44c;
+}
+
+.clock[data-low] > i {
+  background: #e5624a;
+}
+
+.clock > span {
+  position: absolute;
+  right: -12px;
+  top: -1px;
+  font-family: var(--font-pixel);
+  font-size: 6px;
+  color: #f1eadb;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .target {
     animation: none;

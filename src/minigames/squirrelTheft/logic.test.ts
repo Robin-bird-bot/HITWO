@@ -174,3 +174,23 @@ describe('the demo bot', () => {
     expect(total / 6).toBeGreaterThan(5);
   });
 });
+
+describe('the turn clock (39-phase-12c.md, #14)', () => {
+  it('a hiker who doesn’t throw in time loses their nuts, and the next hiker throws', () => {
+    let s = ready(newSquirrelTheft({ tier: 1, packs: PACKS }, THREE, 3));
+    expect(thrower(s)).toBe('finn');
+    s = run(s, ST.turnSec + 0.1);
+    expect(s.nutsLeft.finn).toBe(0);
+    expect(thrower(s)).toBe('mom');
+  });
+
+  it('when every clock runs out below the line, the squirrel gets away with what it stole', () => {
+    let s = ready(newSquirrelTheft({ tier: 1, packs: PACKS, stolen: 3 }, THREE, 3));
+    s = run(s, (ST.turnSec + BALANCE.minigames.quick.handoffSec) * THREE.length + 1);
+    expect(s.over).toBe(true);
+    expect(happyEnough(s)).toBe(false);
+    const r = result(s);
+    expect(r.safe).toEqual([]);
+    expect(r.pays?.finn).toMatchObject({ stolen: expect.any(Array) });
+  });
+});

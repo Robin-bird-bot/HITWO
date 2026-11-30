@@ -13,7 +13,9 @@
  *   feeding whatever is within [7] units of that spot *when it lands*. A
  *   fed squirrel adds 1 to the shared HAPPY bar and ducks; a fed bear takes
  *   [2] off it.
- * - **Turns:** hikers throw in line order, each with their own nuts.
+ * - **Turns:** hikers throw in line order, each with their own nuts and
+ *   [6 s] to throw them (39-phase-12c.md, #14): nuts not thrown in time are
+ *   lost.
  * - **The end,** when every nut has landed: at or above the line (a share of
  *   all the party's nuts), everything stolen comes back and everyone
  *   passes; below it, the stolen things are lost and everyone fails.
@@ -95,6 +97,8 @@ export interface SquirrelTheftState {
   nextId: number;
   upSec: number;
   bears: boolean;
+  /** Seconds left in the thrower's turn (39-phase-12c.md, #14). */
+  turnLeft: number;
   /** The last thing a nut did (for the screen). */
   last?: { kind: 'fed' | 'bear' | 'miss'; at: number; x: number; y: number };
   time: number;
@@ -144,6 +148,7 @@ export function newSquirrelTheft(
     nextId: 1,
     upSec: t.upSec + (options.baitSec ?? 0),
     bears,
+    turnLeft: ST.turnSec,
     time: 0,
     over: order.length === 0,
     rng,
@@ -299,11 +304,19 @@ export function tick(s0: SquirrelTheftState, dt: number): SquirrelTheftState {
   }
   targets = targets.filter((t) => s.time < t.until + 0.5);
   s = { ...s, rng, happy, targets, nuts: flying, ...(last ? { last } : {}) };
-  // A hiker's turn ends when their nuts are thrown and have landed.
+  // The turn's clock: when it runs out, the nuts not thrown are lost.
   const who = thrower(s);
+  if (who && playing(s.turns)) {
+    const turnLeft = Math.max(0, s.turnLeft - dt);
+    s = { ...s, turnLeft };
+    if (turnLeft <= 0 && (s.nutsLeft[who] ?? 0) > 0) {
+      s = { ...s, nutsLeft: { ...s.nutsLeft, [who]: 0 } };
+    }
+  }
+  // A hiker's turn ends when their nuts are thrown (or out of time) and have landed.
   if (who && playing(s.turns) && (s.nutsLeft[who] ?? 0) <= 0 && !s.nuts.some((n) => n.by === who)) {
     const turns = endTurn(s.turns, true);
-    s = { ...s, turns };
+    s = { ...s, turns, turnLeft: ST.turnSec };
     if (allDone(turns)) return { ...s, phase: 'end', over: true };
   }
   return s;

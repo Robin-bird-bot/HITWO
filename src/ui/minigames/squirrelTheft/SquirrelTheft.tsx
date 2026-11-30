@@ -232,6 +232,18 @@ export function SquirrelTheft({ settings, hikers, seed, onDone, still = false }:
           </Bar>
         </div>
         <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[tier]}</div>
+        {/* The thrower's clock (39-phase-12c.md, #14). */}
+        {game.phase === 'play' && !game.over && (
+          <div
+            className={styles.clock}
+            data-low={game.turnLeft <= 2 || undefined}
+            role="timer"
+            aria-label={`${Math.ceil(game.turnLeft)} seconds left to throw`}
+          >
+            <i style={{ width: `${(game.turnLeft / ST.turnSec) * 100}%` }} />
+            <span>{Math.ceil(game.turnLeft)}</span>
+          </div>
+        )}
         <TurnBar
           hikers={hikers}
           word={word}
