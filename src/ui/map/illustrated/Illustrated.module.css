@@ -153,11 +153,13 @@
   letter-spacing: 0.1em;
 }
 
+/* On top of the map's control stack (39-phase-12c.md, #7). */
+.legendSpot {
+  position: relative;
+}
+
 .legendButton {
-  position: absolute;
-  left: 1088px;
-  top: 952px;
-  z-index: 2;
+  position: relative;
   height: 44px;
   padding: 0 14px;
   border: none;
@@ -176,8 +178,8 @@
 
 .legend {
   position: absolute;
-  left: 760px;
-  top: 760px;
+  right: calc(100% + 10px);
+  top: 0;
   z-index: 3;
   padding: 12px 14px;
   border-radius: 12px;

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Icon } from '../icons/Icon';
 import { MAP_VIEW, ZOOM, zoomAt, type Bounds, type Camera, minZoomOf } from './mapLayout';
 import styles from './MapView.module.css';
@@ -10,6 +11,8 @@ interface MapControlsProps {
   /** The route view (Phase 10.5): only walked paths stay bright. */
   routes?: boolean;
   onRoutes?(): void;
+  /** The illustrated map's Legend button, on top of the stack (39-phase-12c.md, #7). */
+  legend?: ReactNode;
 }
 
 const CENTER = { x: MAP_VIEW.x + MAP_VIEW.w / 2, y: MAP_VIEW.y + MAP_VIEW.h / 2 };
@@ -37,9 +40,12 @@ export function MapControls({
   onCenter,
   routes = false,
   onRoutes,
+  legend,
 }: MapControlsProps) {
+  // One small stack at the map's bottom right, like map apps (39-phase-12c.md, #7).
   return (
     <div className={styles.controls}>
+      {legend}
       {onRoutes && (
         <button
           type="button"

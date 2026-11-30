@@ -340,6 +340,7 @@ export function SettingsBody({
       <LookRow look={LOOK_SETTINGS[1]} />
       <LookRow look={LOOK_SETTINGS[2]} />
       <LookRow look={LOOK_SETTINGS[3]} />
+      <LookRow look={LOOK_SETTINGS[4]} />
       <div className={styles.setting}>
         <span className={styles.settingName}>Packing machine</span>
         <div className={styles.segmented} role="radiogroup" aria-label="Packing machine">

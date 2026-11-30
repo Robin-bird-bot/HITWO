@@ -39,6 +39,7 @@ import {
 import type { RecipePart } from '../../engine/items/recipe';
 import { Icon } from '../icons/Icon';
 import { TYPE_ICON, TYPE_LOOK } from '../items/itemLook';
+import { PartIcon } from './PartIcon';
 import { NODE_IMAGE, NODE_NAME } from '../map/looks';
 import { recipeOf } from '../scavenge/needed';
 import styles from './RecipeBook.module.css';
@@ -221,7 +222,9 @@ export function RecipeBook({
           <span className={styles.words}>
             <span className={styles.name}>{r.blueprint ? r.name : r.name.toUpperCase()}</span>
             <small>{r.sub}</small>
-            {r.state !== 'locked' && <Tokens parts={r.parts} paid={r.paid} />}
+            {r.state !== 'locked' && (
+              <Tokens parts={r.parts} paid={r.paid} spread={picked === r.key} />
+            )}
           </span>
           <span className={styles.status} data-ok={r.state === 'open' && !miss ? true : undefined}>
             {r.state === 'locked'
@@ -362,28 +365,35 @@ export function RecipeBook({
 
 const missing = (r: Row) => r.paid.filter((p) => !p).length;
 
-/** The cost as small cards: filled where the party has it, dashed red where it's missing. */
-export function Tokens({ parts, paid }: { parts: Recipe; paid: readonly boolean[] }) {
+/**
+ * The cost as small cards: filled where the party has it, dashed red where
+ * it's missing. A slot that takes several resources shows each in turn, or
+ * all of them side by side on the open row (`spread`; 39-phase-12c.md, #13).
+ */
+export function Tokens({
+  parts,
+  paid,
+  spread = false,
+}: {
+  parts: Recipe;
+  paid: readonly boolean[];
+  spread?: boolean;
+}) {
   const spaces = spaceParts(parts);
   return (
     <span className={styles.tokens}>
       {spaces.map((p, k) => {
         const part = parts[p];
-        const id = part?.ids?.[0];
+        const many = (part?.ids?.length ?? part?.nodes?.length ?? 0) > 1;
         return (
           <span
             key={k}
             className={styles.token}
             data-missing={!paid[k] || undefined}
+            data-spread={(spread && many) || undefined}
             title={partWords(part)}
           >
-            {id ? (
-              <img src={ASSETS.resources[id]} alt="" />
-            ) : part?.nodes?.[0] ? (
-              <img src={NODE_IMAGE[part.nodes[0]]} alt="" />
-            ) : (
-              '?'
-            )}
+            <PartIcon part={part} spread={spread} />
           </span>
         );
       })}

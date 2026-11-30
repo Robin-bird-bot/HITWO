@@ -10,10 +10,12 @@
  *   is colored by the worst condition, with how many; pointing at it (or a
  *   long-press) lists them.
  * - **Selected:** the tag slides out with a party-color outline.
- * - **Opened:** clicking a tag selects the hiker and opens the rest of it:
- *   the numbers with thresholds, condition chips with days left, trait
- *   badges, the party's level and XP, and what they're wearing. Several can
- *   be open at once (Wyatt); clicking an open tag's header closes it.
+ * - **Opened:** the small ▾ under the portrait opens the rest of it: the
+ *   numbers with thresholds, condition chips with days left, trait badges,
+ *   the party's level and XP, and what they're wearing. The ▴ at the bottom
+ *   (or under the portrait) closes it. Neither selects the hiker; clicking
+ *   the tag itself only selects (39-phase-12c.md, #5). Several can be open
+ *   at once (Wyatt).
  * - **When a stat changes:** the bar jumps, a pale ghost of the old amount
  *   drains after it, the change floats up, and the tag nudges on a loss.
  *
@@ -44,7 +46,15 @@ import { MoraleTypeMark } from '../trails/MoraleTypeMark';
 import { TrailsButton } from '../trails/TrailsButton';
 import { shownProgress } from '../trails/partyProgress';
 import { SelectToggle } from './GroupBits';
-import { BAR_LEVELS, STAT_META, carryNote, hikerBars, statNote, type BarStat } from './hikerInfo';
+import {
+  BAR_LEVELS,
+  STAT_META,
+  barPenalty,
+  carryNote,
+  hikerBars,
+  statNote,
+  type BarStat,
+} from './hikerInfo';
 import styles from './PartyFrames.module.css';
 
 const UI = BALANCE.ui.overhaul;
@@ -89,9 +99,12 @@ export function PartyFrames(props: PartyFramesProps) {
       onSelect(h.id, true);
       return;
     }
+    // Clicking the tag only selects (39-phase-12c.md, #5).
     if (h.id !== selectedId) onSelect(h.id);
+  };
+  /** The ▾ / ▴ buttons: open or close the tag without selecting. */
+  const toggle = (h: Hiker) => {
     const open = opened.has(h.id);
-    // A closed tag opens; an open tag's header closes it.
     sfx(open ? 'ui.frameClose' : 'ui.frameOpen');
     setOpened((was) => {
       const next = new Set(was);
@@ -126,6 +139,7 @@ export function PartyFrames(props: PartyFramesProps) {
           turn={order[h.id]}
           drop={portrait.props(h.id)}
           onPress={(add) => press(h, add)}
+          onToggle={() => toggle(h)}
         />
       ))}
     </aside>
@@ -165,6 +179,7 @@ function Frame({
   turn,
   drop,
   onPress,
+  onToggle,
   onAbandon,
   onInjure,
   onUseTrait,
@@ -177,6 +192,7 @@ function Frame({
   turn: number | undefined;
   drop: DropProps;
   onPress(add: boolean): void;
+  onToggle(): void;
 }) {
   const color = hikerColor(h);
   const traitView = useTraitView();
@@ -202,6 +218,7 @@ function Frame({
       data-acted={(h.acted && !out) || undefined}
       data-out={out || undefined}
       data-nudge={nudge ? nudge % 2 : undefined}
+      data-bad={(tone === 'bad' && !out) || undefined}
       data-grouped={turn !== undefined || undefined}
       style={{ '--c': color, '--slide': `${UI.selectedSlide}px` } as CSSProperties}
     >
@@ -212,7 +229,7 @@ function Frame({
         aria-pressed={selected}
         aria-label={`${h.name}${OUT_WORDS[h.status] ?? (h.acted ? ' (has acted)' : '')}${
           names.length ? `: ${names.join(', ')}` : ''
-        }${note ? `. ${note}` : ''}. ${open ? 'Close' : 'Show details'}`}
+        }${note ? `. ${note}` : ''}`}
         onClick={(e) => onPress(e.shiftKey || e.ctrlKey || e.metaKey)}
         {...drop}
       >
@@ -257,14 +274,34 @@ function Frame({
         </span>
         {note && <span className={styles.note}>{note}</span>}
       </button>
+      <button
+        type="button"
+        className={styles.opener}
+        aria-expanded={open}
+        aria-label={open ? `Close ${h.name}’s details` : `Show ${h.name}’s details`}
+        title={open ? 'Close' : 'Show details'}
+        onClick={onToggle}
+      >
+        {open ? '▴' : '▾'}
+      </button>
       {open && (
-        <More
-          state={state}
-          hiker={h}
-          looks={looks}
-          traitView={traitView.view ?? undefined}
-          {...{ onAbandon, onInjure, onUseTrait, onTrails, onToggleTrait }}
-        />
+        <>
+          <More
+            state={state}
+            hiker={h}
+            looks={looks}
+            traitView={traitView.view ?? undefined}
+            {...{ onAbandon, onInjure, onUseTrait, onTrails, onToggleTrait }}
+          />
+          <button
+            type="button"
+            className={styles.closer}
+            aria-label={`Close ${h.name}’s details`}
+            onClick={onToggle}
+          >
+            ▴
+          </button>
+        </>
       )}
     </div>
   );
@@ -352,6 +389,7 @@ function FrameBar({
     <span
       className={styles.bar}
       data-stat={stat}
+      data-penalty={barPenalty(stat, value) || undefined}
       role="img"
       aria-label={`${meta.label} ${value}/${max}.${coming}`}
       title={`${meta.label} ${value}/${max}`}

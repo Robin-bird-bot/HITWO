@@ -4,9 +4,11 @@
  * and the same Equipped, Bag and Resources slot grids as Informative mode,
  * with short labels and counts. Fewer words, not fewer visuals.
  */
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import { BALANCE } from '../../config/balance';
 import { abilitiesFor, type Action, type GameState, type Hiker, type HikerId } from '../../engine';
 import { Icon } from '../icons/Icon';
+import { TraitButtons } from '../traits/TraitButtons';
 import { nothingToDoReason, simpleActions, type ActionId } from '../panels/hikerInfo';
 import { Panel } from '../panels/Panel';
 import {
@@ -41,8 +43,6 @@ interface SimpleTurnProps {
   activeAction?: ActionId | null;
   /** A resource or bag item was clicked: open its give / return menu. */
   onPick?(pick: StashPick): void;
-  /** Opens the hiker's blueprints (the Craft window's Teach tab). */
-  onBlueprints?(): void;
   /** Opens the Merchant or Traveling Trader on the hiker's tile. */
   onFeature?(): void;
   /** Opens the Trail Infoboard (on the trailhead tile, when the biome has one). */
@@ -53,6 +53,10 @@ interface SimpleTurnProps {
   focusAbility?: AbilityFocus | undefined;
   /** The action wheel is on: the actions and abilities are on the wheel (35, section 4). */
   wheel?: boolean;
+  /** A usable trait's button: open the Abilities panel at it (39-phase-12c.md, #9). */
+  onUseTrait?(abilityId: string): void;
+  /** A toggle trait's button: switch it. */
+  onToggleTrait?(traitId: string): void;
 }
 
 export function SimpleTurn({
@@ -67,12 +71,13 @@ export function SimpleTurn({
   onPick,
   onFree,
   onAbandon,
-  onBlueprints,
   onFeature,
   onInfoboard,
   group,
   focusAbility,
   wheel = false,
+  onUseTrait,
+  onToggleTrait,
 }: SimpleTurnProps) {
   const actions = simpleActions(state, hiker, group);
   // Why a red action is stopped, after tapping it.
@@ -97,12 +102,23 @@ export function SimpleTurn({
         aside={<span>{PHASE_NAME[state.phase]}</span>}
       >
         <div className={styles.scroll}>
+          {hiker.status === 'active' && (
+            <TraitButtons
+              state={state}
+              hiker={hiker}
+              {...(onUseTrait ? { onUse: onUseTrait } : {})}
+              {...(onToggleTrait ? { onToggle: onToggleTrait } : {})}
+            />
+          )}
           {hiker.status !== 'active' ? (
             <OutCard state={state} hiker={hiker} {...(onAbandon ? { onAbandon } : {})} />
           ) : wheel ? null : (
             (slot ??
             (actions.length ? (
-              <div className={styles.actions}>
+              <div
+                className={styles.actions}
+                style={{ '--grid-scale': BALANCE.ui.sideGridScale } as CSSProperties}
+              >
                 {actions.map((a) => {
                   const red = a.status === 'status';
                   return (
@@ -111,6 +127,7 @@ export function SimpleTurn({
                       type="button"
                       className={styles.action}
                       data-status={a.status}
+                      data-night-energy={(a.status === 'ready' && a.nightEnergy) || undefined}
                       aria-pressed={red ? undefined : activeAction === a.id}
                       aria-disabled={red || undefined}
                       title={red ? a.reason : undefined}
@@ -118,7 +135,7 @@ export function SimpleTurn({
                         red ? setWhy({ hikerId: hiker.id, action: a.id }) : onAction(a.id)
                       }
                     >
-                      <Icon name={a.icon} size={22} />
+                      <Icon name={a.icon} size={Math.round(22 * BALANCE.ui.sideGridScale)} />
                       {a.label.toUpperCase()}
                     </button>
                   );
@@ -153,20 +170,6 @@ export function SimpleTurn({
         </div>
       </Panel>
       <div className={styles.end}>
-        {onBlueprints && (
-          <button
-            type="button"
-            className={styles.bookButton}
-            onClick={onBlueprints}
-            aria-label={`${hiker.name}’s blueprints`}
-            title={`${hiker.name}’s blueprints`}
-          >
-            <Icon name="book" size={20} />
-            {hiker.blueprints?.length ? (
-              <span className={styles.bookCount}>{hiker.blueprints.length}</span>
-            ) : null}
-          </button>
-        )}
         <EndButton state={state} onEndPhase={onEndPhase} />
       </div>
     </>

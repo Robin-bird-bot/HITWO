@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../../config/balance';
 import { STARTING_PARTY } from '../../content/characters';
 import { createGame } from '../../engine';
 import { fixtureGame, hiker, place, toNight } from '../../engine/test/fixtures';
 import {
+  barPenalty,
   BAR_COLOR,
   BAR_LEVELS,
   barColor,
@@ -51,13 +53,14 @@ describe('Simple mode actions', () => {
   it('show only what the hiker can do right now', () => {
     const s = fixtureGame();
     expect(ids(s, 'ash')).toEqual(['move', 'moveAll', 'craft', 'fire']);
+    // At night the night's main actions come first (39-phase-12c.md, #16).
     expect(ids(toNight(fixtureGame()), 'ash')).toEqual([
-      'move',
-      'moveAll',
-      'craft',
-      'fire',
       'sleep',
       'watch',
+      'fire',
+      'craft',
+      'move',
+      'moveAll',
     ]);
   });
 
@@ -86,5 +89,19 @@ describe('threshold ticks (Nov 5, 2c)', () => {
     expect(THRESHOLD_STATS).toEqual(['energy', 'appetite']);
     expect(BAR_LEVELS.energy).toEqual({ low: 6, critical: 3 });
     expect(BAR_LEVELS.appetite).toEqual({ low: 5, critical: 2 });
+  });
+});
+
+describe('bars causing a penalty (39-phase-12c.md, #21)', () => {
+  it('turn yellow at the first threshold and red at the worse one', () => {
+    const T = BALANCE.thresholds;
+    expect(barPenalty('energy', T.fatigued + 1)).toBe(0);
+    expect(barPenalty('energy', T.fatigued)).toBe(1);
+    expect(barPenalty('energy', T.exhausted)).toBe(2);
+    expect(barPenalty('appetite', T.hungry + 1)).toBe(0);
+    expect(barPenalty('appetite', T.hungry)).toBe(1);
+    expect(barPenalty('appetite', T.famished)).toBe(2);
+    expect(barPenalty('morale', BALANCE.stats.max)).toBe(0);
+    expect(barPenalty('morale', 0)).toBeGreaterThan(0);
   });
 });

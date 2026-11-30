@@ -26,9 +26,33 @@ describe('the action wheel (35-ui-overhaul.md, section 4)', () => {
     expect(fire()).toMatchObject({ ready: true, lit: true });
   });
 
-  it('shows Sleep, Watch and Sit by the fire at night', () => {
+  it('at night: Sleep, Watch and Sit by the fire on top; the rest below (39-phase-12c.md, #16)', () => {
     const s = toNight(fixtureGame());
-    expect(wheelActions(s, hiker(s, 'ash')).map((a) => a.id)).toEqual(['sleep', 'watch', 'fire']);
+    const acts = wheelActions(s, hiker(s, 'ash'));
+    expect(acts.filter((a) => a.half === 'top').map((a) => a.id)).toEqual([
+      'sleep',
+      'watch',
+      'fire',
+    ]);
+    expect(acts.filter((a) => a.half === 'bottom').map((a) => a.id)).toEqual([
+      'scavenge',
+      'craft',
+      'tend',
+      'move',
+      'moveAll',
+      'useItem',
+    ]);
+  });
+
+  it('at night, a ready action that costs Energy is purple, but never Sleep or Keep Watch', () => {
+    const s = toNight(fixtureGame());
+    const acts = wheelActions(s, hiker(s, 'ash'));
+    for (const a of acts) {
+      if (a.id === 'sleep' || a.id === 'watch' || a.id === 'useItem')
+        expect(a.nightEnergy).toBeUndefined();
+      else if (a.ready) expect(a.nightEnergy).toBe(true);
+    }
+    expect(acts.some((a) => a.nightEnergy)).toBe(true);
   });
 
   it('says why a blocked action can’t be done, and puts the cost on a ready one', () => {

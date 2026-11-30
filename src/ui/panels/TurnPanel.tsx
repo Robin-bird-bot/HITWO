@@ -2,7 +2,7 @@
  * The right panel: the selected hiker's turn (docs/mockups/Main.dc.html).
  * Actions, abilities, the current tile, equipped items, bag and resources.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ITEMS } from '../../content';
 import { RESOURCES } from '../../content/resources';
 import { ASSETS } from '../../config/assets';
@@ -39,6 +39,7 @@ import { BoostChips } from '../items/BoostChips';
 import { itemVerbs } from '../items/whatItDoes';
 import { badgeColors, traitBadges } from '../traits/badges';
 import { TraitBadge } from '../traits/TraitBadge';
+import { TraitButtons } from '../traits/TraitButtons';
 import styles from './TurnPanel.module.css';
 
 const PHASE_NAME = { morning: 'Morning', afternoon: 'Afternoon', night: 'Night' } as const;
@@ -61,8 +62,6 @@ interface TurnPanelProps {
   onFree?(action: Action): void;
   /** Asks to confirm abandoning the hike for this hiker. */
   onAbandon?(id: HikerId): void;
-  /** Opens the hiker's blueprints (the Craft window's Teach tab). */
-  onBlueprints?(): void;
   /** Opens the Merchant or Traveling Trader on the hiker's tile. */
   onFeature?(): void;
   /** Opens the Trail Infoboard (on the trailhead tile, when the biome has one). */
@@ -77,6 +76,10 @@ interface TurnPanelProps {
    * End phase.
    */
   wheel?: boolean;
+  /** A usable trait's button: open the Abilities panel at it (39-phase-12c.md, #9). */
+  onUseTrait?(abilityId: string): void;
+  /** A toggle trait's button: switch it. */
+  onToggleTrait?(traitId: string): void;
 }
 
 export function TurnPanel({
@@ -90,12 +93,13 @@ export function TurnPanel({
   onPick,
   onFree,
   onAbandon,
-  onBlueprints,
   onFeature,
   onInfoboard,
   group,
   focusAbility,
   wheel = false,
+  onUseTrait,
+  onToggleTrait,
 }: TurnPanelProps) {
   return (
     <Panel
@@ -109,6 +113,14 @@ export function TurnPanel({
       aside={<span>{PHASE_NAME[state.phase]}</span>}
     >
       <div className={styles.scroll}>
+        {hiker.status === 'active' && (
+          <TraitButtons
+            state={state}
+            hiker={hiker}
+            {...(onUseTrait ? { onUse: onUseTrait } : {})}
+            {...(onToggleTrait ? { onToggle: onToggleTrait } : {})}
+          />
+        )}
         {hiker.status === 'active' ? (
           !wheel && (
             <>
@@ -144,12 +156,7 @@ export function TurnPanel({
         <Bag state={state} hiker={hiker} onPick={onPick} />
         <Resources state={state} hiker={hiker} onPick={onPick} />
       </div>
-      <Footer
-        state={state}
-        hiker={hiker}
-        onEndPhase={onEndPhase}
-        {...(onBlueprints ? { onBlueprints } : {})}
-      />
+      <Footer state={state} onEndPhase={onEndPhase} />
     </Panel>
   );
 }
@@ -176,13 +183,18 @@ function ActionGrid({
 
   return (
     <div className={styles.block}>
-      <div className={styles.grid} onMouseLeave={() => setExplain(null)}>
+      <div
+        className={styles.grid}
+        style={{ '--grid-scale': BALANCE.ui.sideGridScale } as CSSProperties}
+        onMouseLeave={() => setExplain(null)}
+      >
         {actions.map((a) => (
           <button
             key={a.id}
             type="button"
             className={styles.action}
             data-status={a.status}
+            data-night-energy={(a.status === 'ready' && a.nightEnergy) || undefined}
             data-lit={(a.status === 'ready' && a.lit) || undefined}
             aria-disabled={a.status !== 'ready'}
             aria-label={`${a.label}: ${a.status === 'ready' ? a.sub : a.reason}`}
@@ -191,7 +203,7 @@ function ActionGrid({
             onFocus={() => setExplain(a)}
             onClick={() => (a.status === 'ready' ? onAction(a.id) : setExplain(a))}
           >
-            <Icon name={a.icon} size={18} />
+            <Icon name={a.icon} size={Math.round(18 * BALANCE.ui.sideGridScale)} />
             <span className={styles.actionLabel}>{a.label.toUpperCase()}</span>
             <span className={styles.actionSub}>{a.sub}</span>
           </button>
@@ -1111,30 +1123,14 @@ export function EndButton({ state, onEndPhase }: { state: GameState; onEndPhase(
   );
 }
 
-function Footer({
-  state,
-  hiker,
-  onEndPhase,
-  onBlueprints,
-}: {
-  state: GameState;
-  hiker: Hiker;
-  onEndPhase(): void;
-  onBlueprints?(): void;
-}) {
-  const n = hiker.blueprints?.length ?? 0;
+/**
+ * The panel's foot: End the phase. The Blueprints button went (39-phase-12c.md,
+ * #6): blueprints are in the Recipe Book, and teaching is the crafting
+ * window's Teach tab.
+ */
+function Footer({ state, onEndPhase }: { state: GameState; onEndPhase(): void }) {
   return (
     <div className={styles.footer}>
-      <button
-        type="button"
-        className={styles.blueprints}
-        data-ready={!!onBlueprints}
-        onClick={onBlueprints}
-        title={`${hiker.name}’s blueprints: teach one to a hiker on this tile`}
-      >
-        <Icon name="book" size={18} />
-        Blueprints{n ? ` · ${n}` : ''}
-      </button>
       <EndButton state={state} onEndPhase={onEndPhase} />
     </div>
   );

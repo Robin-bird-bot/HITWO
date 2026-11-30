@@ -1,5 +1,9 @@
-/* The Trail Infoboard (25-challenges-on-the-map.md, section 2), ported from
-   docs/mockups/infoboard/prototype.html on the 1600×1000 stage. */
+/*
+ * The Trail Infoboard's Phase 12c look (39-phase-12c.md, #2), from
+ * docs/mockups/phase-12c/infoboard-prototype on the 1600×1000 stage. The
+ * textures come in as `--tex-*` variables (set on the root from
+ * public/assets/infoboard/).
+ */
 
 .root {
   position: absolute;
@@ -8,271 +12,315 @@
   overflow: hidden;
   font-family: var(--font-body);
   color: #f1eadb;
-  --ink: #2a2420;
-  --paper: #f2ebd8;
+  --ink: #2a2118;
   --red: #c8423a;
   --gold: #e8c55a;
-  background:
-    radial-gradient(ellipse at 50% 40%, transparent 40%, rgba(0, 0, 0, 0.55) 100%),
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.3) 0 2px, transparent 2px 44px),
-    repeating-linear-gradient(90deg, rgba(255, 220, 170, 0.025) 0 1px, transparent 1px 9px),
-    linear-gradient(#3e2618, #2a1810);
+  /* No wood: the live trail map behind, blurred (Wyatt). */
+  backdrop-filter: blur(14px) saturate(0.95) brightness(0.6) sepia(0.15);
+  -webkit-backdrop-filter: blur(14px) saturate(0.95) brightness(0.6) sepia(0.15);
+  background: rgba(16, 21, 18, 0.12);
 }
 
-.wood {
-  composes: wood from '../station/StationScreen.module.css';
-}
-
-.brass {
-  composes: brass from '../station/StationScreen.module.css';
-  color: #3a2410;
-}
-
-/* ── The purse and the way back ── */
-
-.purse {
+.scrim {
   position: absolute;
-  left: 36px;
-  top: 900px;
-  width: 230px;
-  height: 64px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 18px;
-  box-shadow:
-    0 6px 0 #2a170c,
-    0 10px 18px rgba(0, 0, 0, 0.4);
-}
-
-.purse img {
-  width: 40px;
-  height: 40px;
-  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.4));
-}
-
-.purseLabel {
-  font-family: var(--font-pixel);
-  font-size: 11px;
-  letter-spacing: 1px;
-  color: #f3dcae;
-}
-
-.purseCount {
-  font-family: var(--font-pixel);
-  font-size: 30px;
-  color: #fff3d2;
-  margin-left: auto;
-  text-shadow: 0 2px 0 #3a2410;
-}
-
-.purse[data-bump] .purseCount {
-  animation: bump 0.35s ease;
-}
-
-@keyframes bump {
-  40% {
-    transform: scale(1.35);
-    color: #ffd36a;
-  }
-}
-
-.help {
-  position: absolute;
-  left: 372px;
-  top: 884px;
-  width: 860px;
-  text-align: center;
-  font-size: 15px;
-  line-height: 1.45;
-  color: #d9c7a6;
-}
-
-.close {
-  position: absolute;
-  right: 36px;
-  top: 900px;
-  height: 64px;
-  padding: 0 24px;
-  border: 0;
-  border-radius: 10px;
-  cursor: pointer;
-  font-family: var(--font-pixel);
-  font-size: 16px;
-  letter-spacing: 2px;
-  color: #3a2410;
-  box-shadow:
-    0 6px 0 #8a6a3a,
-    0 10px 18px rgba(0, 0, 0, 0.4);
-}
-
-.close:hover {
-  filter: brightness(1.06);
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 70% 75% at 50% 45%,
+    rgba(10, 16, 12, 0.05),
+    rgba(8, 12, 10, 0.62) 100%
+  );
 }
 
 /* ── The kiosk ── */
 
-.roof {
+.post {
   position: absolute;
-  left: 170px;
-  top: 40px;
-  width: 1260px;
-  height: 128px;
-  clip-path: polygon(7% 0, 93% 0, 100% 100%, 0 100%);
-  background:
-    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.35) 0 2px, transparent 2px 46px),
-    repeating-linear-gradient(0deg, #4b3a2c 0 30px, #2e231a 30px 32px), #4b3a2c;
-  filter: drop-shadow(0 8px 0 #1c140d);
+  top: 150px;
+  width: 56px;
+  height: 880px;
+  background: var(--tex-bark) 0 0 / 256px;
+  border-radius: 10px 10px 0 0;
+  box-shadow:
+    inset 14px 0 18px rgba(0, 0, 0, 0.55),
+    inset -12px 0 16px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.4),
+    6px 10px 24px rgba(0, 0, 0, 0.5);
 }
 
-.roof::before {
+/* Shaded like a log. */
+.post::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: repeating-linear-gradient(
-      90deg,
-      transparent 0 23px,
-      rgba(0, 0, 0, 0.25) 23px 25px,
-      transparent 25px 46px
-    )
-    0 32px / 100% 32px repeat-y;
-  opacity: 0.9;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.25),
+    rgba(255, 230, 190, 0.1) 40%,
+    rgba(0, 0, 0, 0.15) 70%,
+    rgba(0, 0, 0, 0.4)
+  );
 }
 
-/* Moss along the shingle rows. */
-.roof::after {
-  content: '';
+.roof {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 30px;
-  height: 4px;
-  background: #6f7d3a;
-  box-shadow:
-    0 32px 0 #627033,
-    0 64px 0 #6f7d3a;
-  opacity: 0.8;
+  left: 150px;
+  top: 34px;
+  width: 1300px;
+  height: 140px;
 }
 
-.header {
+.roof svg {
   position: absolute;
-  left: 216px;
-  top: 166px;
-  width: 1168px;
-  height: 64px;
-  border-radius: 4px;
-  display: grid;
-  place-items: center;
+  inset: 0;
+  filter: drop-shadow(0 12px 14px rgba(0, 0, 0, 0.55));
+}
+
+.fascia {
+  position: absolute;
+  left: 176px;
+  top: 164px;
+  width: 1248px;
+  height: 24px;
+  border-radius: 3px;
+  background: var(--tex-wood-sign) 0 0 / 512px;
   box-shadow:
-    inset 0 -4px 0 rgba(0, 0, 0, 0.25),
-    0 4px 0 #1c140d;
-}
-
-.header span {
-  font-family: var(--font-pixel);
-  font-size: 34px;
-  letter-spacing: 6px;
-  color: var(--gold);
-  text-shadow:
-    0 -2px 0 rgba(0, 0, 0, 0.55),
-    0 1px 0 rgba(255, 240, 200, 0.25);
-}
-
-.header small {
-  font-family: var(--font-pixel);
-  font-size: 13px;
-  letter-spacing: 3px;
-  color: #e6cf98;
-  margin-left: 18px;
-  vertical-align: 6px;
+    inset 0 2px 0 rgba(255, 220, 170, 0.12),
+    inset 0 -3px 4px rgba(0, 0, 0, 0.5),
+    0 8px 14px rgba(0, 0, 0, 0.45);
 }
 
 .frame {
   position: absolute;
   left: 236px;
-  top: 232px;
+  top: 190px;
   width: 1128px;
-  height: 600px;
-  border-radius: 6px;
-  padding: 22px;
+  height: 640px;
+  border-radius: 4px;
+  background: var(--tex-wood-plank) 0 0 / 512px;
   box-shadow:
-    0 10px 0 #1c140d,
-    0 20px 30px rgba(0, 0, 0, 0.45);
+    inset 0 0 0 2px rgba(0, 0, 0, 0.35),
+    inset 0 3px 0 rgba(255, 220, 170, 0.12),
+    0 18px 30px rgba(0, 0, 0, 0.5);
+}
+
+.frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background: linear-gradient(180deg, rgba(255, 220, 160, 0.06), rgba(0, 0, 0, 0.18));
 }
 
 .cork {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: 3px;
-  background:
-    radial-gradient(circle at 20% 30%, rgba(90, 55, 25, 0.35) 0 1px, transparent 2px) 0 0 / 9px 11px,
-    radial-gradient(circle at 70% 60%, rgba(255, 230, 180, 0.25) 0 1px, transparent 2px) 0 0 / 13px
-      7px,
-    radial-gradient(circle at 40% 80%, rgba(80, 45, 20, 0.3) 0 1.5px, transparent 2.5px) 0 0 / 17px
-      15px,
-    linear-gradient(#c49a63, #b4874f);
+  position: absolute;
+  left: 24px;
+  top: 24px;
+  right: 24px;
+  bottom: 24px;
+  border-radius: 2px;
+  background: var(--tex-cork) 0 0 / 384px;
   box-shadow:
-    inset 0 0 0 3px #4a2c17,
-    inset 0 6px 14px rgba(0, 0, 0, 0.35);
+    inset 0 0 0 2px rgba(40, 22, 8, 0.55),
+    inset 0 10px 22px rgba(30, 16, 4, 0.55),
+    inset 0 -4px 14px rgba(30, 16, 4, 0.35),
+    inset 8px 0 14px rgba(30, 16, 4, 0.3),
+    inset -8px 0 14px rgba(30, 16, 4, 0.3);
 }
 
-.shelf {
+.bolt {
   position: absolute;
-  left: 216px;
-  top: 828px;
-  width: 1168px;
-  height: 26px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d9cfbd, #7d7466 55%, #3c372f);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+
+/* The header sign: routed wood with cream-filled letters and a carved border. */
+.sign {
+  position: absolute;
+  left: 470px;
+  top: 150px;
+  width: 660px;
+  height: 92px;
+  border-radius: 14px;
+  background: var(--tex-wood-sign) 0 0 / 512px;
+  box-shadow:
+    inset 0 0 0 3px rgba(0, 0, 0, 0.35),
+    inset 0 3px 0 rgba(255, 220, 170, 0.14),
+    inset 0 -6px 10px rgba(0, 0, 0, 0.5),
+    0 14px 22px rgba(0, 0, 0, 0.55);
+}
+
+.sign::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border-radius: 9px;
+  border: 2px solid rgba(233, 220, 184, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(0, 0, 0, 0.6),
+    0 1px 0 rgba(255, 235, 200, 0.12);
+}
+
+.sign h1 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 15px;
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 46px;
+  letter-spacing: 7px;
+  color: #efe3c2;
+  text-shadow:
+    0 -2px 0 rgba(0, 0, 0, 0.75),
+    0 1px 0 rgba(255, 240, 205, 0.25);
+  white-space: nowrap;
+}
+
+.sign p {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 63px;
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-lcd);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 4px;
+  color: #cdbb90;
+  opacity: 0.9;
+}
+
+.ledge {
+  position: absolute;
+  left: 222px;
+  top: 826px;
+  width: 1156px;
+  height: 30px;
   border-radius: 3px;
-  box-shadow: 0 6px 0 #1c140d;
+  background: var(--tex-wood-plank) 0 100px / 512px;
+  box-shadow:
+    inset 0 3px 0 rgba(255, 220, 170, 0.16),
+    inset 0 -6px 8px rgba(0, 0, 0, 0.45),
+    0 16px 24px rgba(0, 0, 0, 0.55);
 }
 
-.post {
-  position: absolute;
-  top: 850px;
-  width: 40px;
-  height: 160px;
-}
-
-/* ── The printed map and the notices ── */
+/* ── The laminated map and the notes ── */
 
 .map {
   position: absolute;
-  left: 372px;
-  top: 24px;
-  width: 380px;
-  height: 400px;
-  background: #efe6cc;
+  left: 400px;
+  top: 58px;
+  width: 330px;
+  height: 352px;
   padding: 12px;
-  transform: rotate(-0.6deg);
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
+  border-radius: 3px;
+  background: #f5f1e6;
+  box-shadow:
+    0 14px 22px rgba(25, 12, 2, 0.5),
+    0 2px 3px rgba(25, 12, 2, 0.4);
 }
 
 .map svg {
-  width: 100%;
-  height: 100%;
   display: block;
+  width: 306px;
+  height: 304px;
 }
 
-.note {
+.gloss {
   position: absolute;
-  background: #fbf5e3;
-  color: var(--ink);
+  inset: 0;
+  border-radius: 3px;
+  pointer-events: none;
+  background: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0) 22%,
+    rgba(255, 255, 255, 0.22) 34%,
+    rgba(255, 255, 255, 0) 46%,
+    rgba(255, 255, 255, 0) 70%,
+    rgba(255, 255, 255, 0.1) 78%,
+    rgba(255, 255, 255, 0) 86%
+  );
+}
+
+.mapCap {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 9px;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-lcd);
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #4b4234;
+}
+
+.tack {
+  position: absolute;
+  z-index: 5;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 35%, #fff, #b9b9b9 45%, #6d6d6d);
+  box-shadow: 2px 3px 3px rgba(20, 8, 0, 0.45);
+}
+
+.sticky {
+  position: absolute;
+  width: 118px;
+  padding: 14px 10px 12px;
+  background: linear-gradient(#f9e27e, #f2d566);
   font-family: var(--font-pixel);
+  font-size: 14px;
+  line-height: 1.35;
+  letter-spacing: 1px;
+  color: #4a3a12;
   text-align: center;
-  padding: 8px;
-  font-size: 9px;
-  line-height: 1.5;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 8px 12px rgba(25, 12, 2, 0.4);
+}
+
+.tape {
+  position: absolute;
+  width: 64px;
+  height: 20px;
+  background: rgba(240, 232, 210, 0.62);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  border-left: 1px dashed rgba(0, 0, 0, 0.08);
+  border-right: 1px dashed rgba(0, 0, 0, 0.08);
+}
+
+/* A lined index card. */
+.indexCard {
+  position: absolute;
+  width: 132px;
+  padding: 16px 10px 12px;
+  background-image:
+    var(--tex-paper),
+    repeating-linear-gradient(transparent 0 17px, rgba(80, 120, 170, 0.25) 17px 18px);
+  background-size: 256px, auto;
+  background-blend-mode: multiply;
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  line-height: 18px;
+  letter-spacing: 1px;
+  color: #2c3e57;
+  text-align: center;
+  box-shadow: 0 8px 12px rgba(25, 12, 2, 0.4);
 }
 
 /* ── Posters ── */
 
 .poster {
   position: absolute;
-  width: 156px;
-  height: 214px;
   perspective: 800px;
   transform-origin: 0 0;
   padding: 0;
@@ -303,22 +351,60 @@
   position: absolute;
   inset: 0;
   backface-visibility: hidden;
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
+  border-radius: 2px;
 }
 
+/* Paper, with a peeled corner. */
 .face {
-  background: var(--paper);
-  padding: 9px 9px 0;
+  padding: 12px;
+  background: var(--tex-paper) 0 0 / 256px;
   color: var(--ink);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.4) inset,
+    0 10px 16px rgba(25, 12, 2, 0.45),
+    0 2px 3px rgba(25, 12, 2, 0.35);
 }
 
-.face img,
+.face::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 0 0 2px 0;
+  background: linear-gradient(
+    135deg,
+    rgba(0, 0, 0, 0) 50%,
+    rgba(120, 95, 60, 0.35) 50%,
+    rgba(240, 230, 205, 0.9) 62%
+  );
+}
+
+/* The art, a little sepia, with the paper's grain over it. */
+.art {
+  position: relative;
+  height: 112px;
+  border: 1px solid rgba(60, 40, 20, 0.5);
+  overflow: hidden;
+}
+
+.art img,
 .noArt {
-  width: 100%;
-  height: 118px;
-  object-fit: cover;
   display: block;
-  filter: sepia(0.15) contrast(1.05);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: sepia(0.18) saturate(0.92) contrast(1.02);
+}
+
+.art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--tex-paper) 0 0 / 256px;
+  mix-blend-mode: multiply;
+  opacity: 0.35;
 }
 
 .noArt {
@@ -326,66 +412,122 @@
 }
 
 .posterName {
+  margin: 9px 0 2px;
   font-family: var(--font-pixel);
-  font-size: 12.5px;
-  letter-spacing: 0.6px;
-  margin-top: 8px;
-  line-height: 1.15;
+  font-size: 16px;
+  line-height: 1.05;
+  letter-spacing: 1px;
+  color: var(--ink);
 }
 
 .posterKind {
-  font-family: var(--font-pixel);
-  font-size: 9px;
-  letter-spacing: 1px;
-  color: #7a6a52;
-  margin-top: 6px;
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
   display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 4px;
+  font-family: var(--font-lcd);
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: #6b5b47;
 }
 
 .posterTier {
-  background: var(--ink);
-  color: var(--paper);
-  padding: 2px 5px;
-  border-radius: 3px;
   white-space: nowrap;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: #f3ead5;
+  background: #2d3a2a;
+  padding: 3px 7px 2px;
+  border-radius: 3px;
 }
 
+/* Face down: kraft, a stamped ? and the price in stamp ink. */
 .back {
   transform: rotateY(180deg);
-  background: #e9dfc3;
-  display: grid;
-  place-items: center;
-  color: #8a7a5a;
+  background: var(--tex-kraft) 0 0 / 256px;
+  box-shadow:
+    0 10px 16px rgba(25, 12, 2, 0.45),
+    0 2px 3px rgba(25, 12, 2, 0.35),
+    inset 0 0 0 1px rgba(60, 40, 20, 0.25);
 }
 
 .back b {
-  font-family: var(--font-callout);
-  font-size: 64px;
-  color: #b9a67d;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 40px;
+  text-align: center;
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 96px;
+  line-height: 1;
+  color: rgba(70, 45, 22, 0.55);
+  transform: rotate(-6deg);
 }
 
 .back i {
   position: absolute;
-  bottom: 14px;
+  left: 18px;
+  right: 18px;
+  bottom: 26px;
+  padding: 4px 0;
+  border: 2px solid rgba(90, 40, 25, 0.6);
+  border-radius: 3px;
+  text-align: center;
   font-style: normal;
-  font-family: var(--font-pixel);
-  font-size: 9px;
-  letter-spacing: 1px;
+  font-family: var(--font-lcd);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: rgba(90, 40, 25, 0.7);
+  transform: rotate(-3deg);
+}
+
+/* A glossy pushpin: red, yellow, blue or green. */
+.pin,
+.loosePin {
+  position: absolute;
+  z-index: 5;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: 3px 5px 4px rgba(20, 8, 0, 0.45);
+  background: radial-gradient(circle at 40% 38%, #ff7b6a, #d23a2a 55%, #8e1d14);
 }
 
 .pin {
-  position: absolute;
   left: 50%;
-  top: -7px;
-  width: 16px;
-  height: 16px;
-  margin-left: -8px;
+  top: -10px;
+  margin-left: -10px;
+}
+
+.pin::after,
+.loosePin::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 4px;
+  width: 6px;
+  height: 5px;
   border-radius: 50%;
-  z-index: 3;
-  background: radial-gradient(circle at 35% 35%, #ff8a7a, #c8423a 55%, #7a1d17);
-  box-shadow: 0 3px 3px rgba(0, 0, 0, 0.4);
+  background: rgba(255, 255, 255, 0.75);
+}
+
+[data-color='yellow'] {
+  background: radial-gradient(circle at 40% 38%, #ffe38a, #e0b129 55%, #9a7410);
+}
+
+[data-color='blue'] {
+  background: radial-gradient(circle at 40% 38%, #8cc6ff, #2f79c8 55%, #1a4a80);
+}
+
+[data-color='green'] {
+  background: radial-gradient(circle at 40% 38%, #a6e39a, #3f9a46 55%, #205a26);
 }
 
 .poster[data-pop] .pin {
@@ -404,12 +546,13 @@
   }
 }
 
-.poster[data-found] .face::after {
+.poster[data-found] .face::before {
   content: 'ALL FOUND';
   position: absolute;
-  left: 10px;
-  right: 10px;
-  top: 62px;
+  z-index: 2;
+  left: 12px;
+  right: 12px;
+  top: 56px;
   font-family: var(--font-pixel);
   font-size: 15px;
   letter-spacing: 2px;
@@ -454,13 +597,13 @@
 
 .tip {
   position: absolute;
+  z-index: 30;
   width: 320px;
   pointer-events: none;
   background: rgba(20, 26, 20, 0.96);
   border: 2px solid #4a5a44;
   border-radius: 10px;
   padding: 14px 16px;
-  z-index: 30;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
 }
 
@@ -491,13 +634,14 @@
   font-weight: normal;
 }
 
-/* ── The tip boxes ── */
+/* ── The park fee boxes ("iron rangers") ── */
 
 .box {
   position: absolute;
-  top: 686px;
-  width: 176px;
-  height: 142px;
+  top: 688px;
+  z-index: 6;
+  width: 206px;
+  height: 150px;
   padding: 0;
   border: 0;
   background: none;
@@ -508,76 +652,116 @@
 
 .boxBody {
   position: absolute;
-  inset: 22px 0 0 0;
-  border-radius: 6px;
+  left: 0;
+  right: 0;
+  top: 14px;
+  bottom: 0;
+  border-radius: 8px;
+  background: var(--tex-steel-green) 0 0 / 256px;
   box-shadow:
-    0 6px 0 #2a170c,
-    inset 0 -6px 0 rgba(0, 0, 0, 0.2);
+    inset 0 2px 0 rgba(200, 255, 220, 0.18),
+    inset 0 -8px 12px rgba(0, 0, 0, 0.45),
+    inset 10px 0 12px rgba(0, 0, 0, 0.25),
+    inset -10px 0 12px rgba(0, 0, 0, 0.3),
+    0 14px 20px rgba(0, 0, 0, 0.55);
 }
 
 .lid {
   position: absolute;
-  left: -6px;
-  right: -6px;
-  top: 8px;
+  left: 14px;
+  right: 14px;
+  top: 0;
   height: 24px;
-  border-radius: 5px;
-  background: linear-gradient(#8a5a34, #6a4224);
-  box-shadow: 0 3px 0 #3c2414;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--tex-steel-green) 40px 0 / 256px;
+  box-shadow:
+    inset 0 2px 0 rgba(200, 255, 220, 0.25),
+    inset 0 -4px 6px rgba(0, 0, 0, 0.45),
+    0 3px 4px rgba(0, 0, 0, 0.4);
 }
 
 .slot {
   position: absolute;
-  left: 50%;
-  top: 15px;
-  width: 56px;
-  height: 8px;
-  margin-left: -28px;
+  left: 44px;
+  right: 44px;
+  top: 8px;
+  height: 7px;
   border-radius: 4px;
-  background: #1a0e06;
-  box-shadow: inset 0 2px 2px #000;
+  background: #0b140e;
+  box-shadow:
+    inset 0 2px 2px rgba(0, 0, 0, 0.9),
+    0 1px 0 rgba(200, 255, 220, 0.2);
+}
+
+.rivet {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #9fbfa9, #2b4635 60%, #14231a);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+
+.chip {
+  position: absolute;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(150, 140, 120, 0.55);
 }
 
 .plate {
   position: absolute;
-  left: 16px;
-  right: 16px;
-  top: 50px;
+  left: 18px;
+  right: 18px;
+  top: 40px;
   height: 76px;
-  border-radius: 6px;
-  display: grid;
-  grid-template-columns: 40px 1fr;
-  align-items: center;
-  gap: 6px;
-  padding: 0 10px;
+  border-radius: 5px;
+  background: linear-gradient(#efe5c9, #dccfa9);
   box-shadow:
-    inset 0 -3px 0 rgba(0, 0, 0, 0.18),
-    0 2px 0 rgba(0, 0, 0, 0.35);
-}
-
-.plate img {
-  width: 38px;
-  height: 38px;
+    inset 0 0 0 2px rgba(60, 40, 20, 0.35),
+    0 2px 2px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
 }
 
 .price {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-family: var(--font-pixel);
-  font-size: 30px;
+  font-size: 34px;
   line-height: 1;
+  color: #2c2014;
+}
+
+.price img {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.35));
 }
 
 .what {
-  grid-column: 1 / 3;
   font-family: var(--font-pixel);
-  font-size: 10.5px;
-  letter-spacing: 1px;
-  text-align: center;
-  margin-top: -8px;
+  font-size: 13px;
+  letter-spacing: 2px;
+  color: #3c4a33;
 }
 
 .box:hover .boxBody,
-.box:focus-visible .boxBody {
-  filter: brightness(1.08);
+.box:focus-visible .boxBody,
+.box:hover .lid,
+.box:focus-visible .lid {
+  filter: brightness(1.12);
+}
+
+.box:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 4px;
+  border-radius: 8px;
 }
 
 .box[data-jiggle] {
@@ -622,17 +806,138 @@
 
 .stamp {
   position: absolute;
-  left: 6px;
-  right: 6px;
+  left: 10px;
+  right: 10px;
   top: 64px;
+  padding: 4px;
+  border-radius: 4px;
   text-align: center;
   font-family: var(--font-pixel);
   font-size: 13px;
   letter-spacing: 1px;
   color: #fff3d2;
   background: rgba(60, 30, 15, 0.85);
-  padding: 4px;
-  border-radius: 4px;
+  transform: rotate(-4deg);
+}
+
+/* ── The purse, the line under the board and the close button ── */
+
+/* A stitched leather tag. */
+.purse {
+  position: absolute;
+  left: 40px;
+  top: 872px;
+  width: 232px;
+  height: 84px;
+  border-radius: 12px;
+  background-color: #6d3f21;
+  background-image:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 220, 180, 0.18), rgba(0, 0, 0, 0) 60%),
+    var(--tex-kraft);
+  background-size: auto, 256px;
+  background-blend-mode: normal, multiply;
+  box-shadow:
+    inset 0 0 0 2px rgba(0, 0, 0, 0.35),
+    inset 0 2px 0 rgba(255, 220, 180, 0.2),
+    0 12px 20px rgba(0, 0, 0, 0.55);
+}
+
+.purse::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 8px;
+  border: 2px dashed rgba(240, 215, 170, 0.55);
+}
+
+.purse img {
+  position: absolute;
+  left: 18px;
+  top: 14px;
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.5));
+}
+
+.purseLabel {
+  position: absolute;
+  left: 86px;
+  top: 24px;
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  letter-spacing: 2px;
+  line-height: 1.2;
+  color: #f1e2bf;
+}
+
+.purseCount {
+  position: absolute;
+  right: 22px;
+  top: 16px;
+  font-family: var(--font-pixel);
+  font-size: 46px;
+  color: #f6e7c2;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+.purse[data-bump] .purseCount {
+  animation: bump 0.35s ease;
+}
+
+@keyframes bump {
+  40% {
+    transform: scale(1.35);
+    color: #ffd36a;
+  }
+}
+
+.help {
+  position: absolute;
+  left: 330px;
+  right: 330px;
+  top: 878px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #e7ddc6;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.help b {
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  letter-spacing: 1.5px;
+  color: #f4e6bd;
+}
+
+/* A round wooden button, top right. */
+.close {
+  position: absolute;
+  right: 40px;
+  top: 36px;
+  width: 58px;
+  height: 58px;
+  border: none;
+  border-radius: 50%;
+  background: var(--tex-wood-sign) 0 0 / 256px;
+  box-shadow:
+    inset 0 0 0 3px rgba(233, 220, 184, 0.5),
+    inset 0 3px 0 rgba(255, 230, 190, 0.15),
+    0 8px 14px rgba(0, 0, 0, 0.55);
+  color: #efe3c2;
+  font-family: var(--font-pixel);
+  font-size: 26px;
+  cursor: pointer;
+}
+
+.close:hover {
+  filter: brightness(1.15);
+}
+
+.close:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
 }
 
 /* ── Picking a poster, and the acorn ── */
@@ -640,7 +945,8 @@
 .banner {
   position: absolute;
   left: 50%;
-  top: 248px;
+  top: 252px;
+  z-index: 25;
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -653,7 +959,6 @@
   font-size: 16px;
   letter-spacing: 2px;
   color: var(--gold);
-  z-index: 25;
 }
 
 .banner button {
@@ -673,9 +978,9 @@
   position: absolute;
   left: 0;
   top: 0;
+  z-index: 40;
   width: 44px;
   height: 44px;
-  z-index: 40;
   pointer-events: none;
   filter: drop-shadow(0 4px 2px rgba(0, 0, 0, 0.45));
 }
@@ -685,17 +990,17 @@
 .reveal {
   position: absolute;
   inset: 0;
-  background: rgba(10, 8, 5, 0.72);
   z-index: 50;
   display: grid;
   place-items: center;
+  background: rgba(10, 8, 5, 0.72);
 }
 
 .revealCard {
   width: 760px;
   border-radius: 14px;
   padding: 22px 26px 24px;
-  background: #efe6cc;
+  background: var(--tex-paper) 0 0 / 256px;
   color: var(--ink);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
 }

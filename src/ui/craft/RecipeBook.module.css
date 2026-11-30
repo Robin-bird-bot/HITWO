@@ -264,6 +264,12 @@
   object-fit: contain;
 }
 
+/* The open row: every choice side by side (39-phase-12c.md, #13). */
+.token[data-spread] {
+  width: auto;
+  padding: 0 3px;
+}
+
 .token[data-missing] {
   border-style: dashed;
   border-color: var(--rust);

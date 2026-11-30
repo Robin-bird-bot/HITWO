@@ -59,6 +59,7 @@ import { useDraggable } from '../windows/useDraggable';
 import { cardItemType, itemName, resourceName, takeLabel } from './cardLook';
 import { ItemCard as CardFace } from '../items/ItemCard';
 import { ScavCard, type ScavCardProps } from './ScavCard';
+import { PartIcon } from '../craft/PartIcon';
 import { usePreview, withPreview } from '../preview/preview';
 import { fitCardRow } from '../layout/fitCardRow';
 import styles from './ScavengeWindow.module.css';
@@ -157,9 +158,9 @@ export function ScavengeWindow({
     setPicks([]);
     setItem(null);
   };
+  // Flip first, then pick (39-phase-12c.md, #4): flipping never picks the card.
   const flip = (i: number) => {
     onFlip([i]);
-    if (selected === null) choose(i);
   };
 
   const nodes = [
@@ -173,19 +174,23 @@ export function ScavengeWindow({
       ? `linear-gradient(100deg, ${GROUND[nodes[0]!]} 45%, ${GROUND[nodes[1]!]} 55%)`
       : GROUND[nodes[0] ?? 'forest'];
   const anyDown = !!open?.cards.some((c) => !c.flipped && !c.taken);
+  const anyUp = !!open?.cards.some((c) => c.flipped && !c.taken);
   const message = !open
     ? ''
     : selected !== null
       ? 'Take it, or pick another card.'
-      : anyDown
-        ? `${brush ? 'Drag across a card to brush it clear.' : 'Click a card to flip it.'}${
-            canCancel ? ' Not now is free until you look.' : ''
-          }`
-        : 'Pick one card to keep.';
+      : anyUp
+        ? anyDown
+          ? 'Click a face-up card to pick it, or flip another.'
+          : 'Click a card to pick it.'
+        : anyDown
+          ? `${brush ? 'Drag across a card to brush it clear.' : 'Click a card to flip it.'}${
+              canCancel ? ' Not now is free until you look.' : ''
+            }`
+          : 'Pick one card to keep.';
   const flipAll = async () => {
     if (!open) return;
     const down = open.cards.flatMap((c, i) => (c.flipped || c.taken ? [] : [i]));
-    if (selected === null && down[0] !== undefined) choose(down[0]);
     if (brush) {
       for (const i of down) {
         await covers.current.get(i)?.brushAll();
@@ -585,6 +590,11 @@ function PickChips({
     else if (picks.length < pick.count) onPicks([...picks, r]);
     else onPicks([...picks.slice(0, -1), r]);
   };
+  /** The − on a picked resource: take 1 back (39-phase-12c.md, #15). */
+  const takeBack = (r: ResourceId) => {
+    const at = picks.lastIndexOf(r);
+    if (at >= 0) onPicks([...picks.slice(0, at), ...picks.slice(at + 1)]);
+  };
   return (
     <div className={styles.chooser} data-wide={options.length > 4}>
       {!simple && <span className={styles.prompt}>{prompt}</span>}
@@ -592,22 +602,34 @@ function PickChips({
         {options.map((r) => {
           const n = picks.filter((p) => p === r).length;
           return (
-            <button
-              key={r}
-              type="button"
-              className={styles.chip}
-              aria-pressed={n > 0}
-              onClick={() => add(r)}
-            >
-              <img src={ASSETS.resources[r]} alt="" />
-              {resourceName(r)}
-              {n > 1 && <span className={styles.chipCount}>×{n}</span>}
-            </button>
+            <span key={r} className={styles.chipGroup}>
+              <button
+                type="button"
+                className={styles.chip}
+                aria-pressed={n > 0}
+                onClick={() => add(r)}
+              >
+                <img src={ASSETS.resources[r]} alt="" />
+                {resourceName(r)}
+                {n > 1 && <span className={styles.chipCount}>×{n}</span>}
+              </button>
+              {n > 0 && (
+                <button
+                  type="button"
+                  className={styles.minus}
+                  aria-label={`Take back 1 ${resourceName(r)}`}
+                  title="Take 1 back"
+                  onClick={() => takeBack(r)}
+                >
+                  −
+                </button>
+              )}
+            </span>
           );
         })}
         {pick.count > 1 && picks.length > 0 && (
           <button type="button" className={styles.clear} onClick={() => onPicks([])}>
-            Clear
+            CLEAR
           </button>
         )}
       </div>
@@ -1013,7 +1035,6 @@ function LookingFor({ state, hiker, onBook }: { state: GameState; hiker: Hiker; 
           <span className={styles.tokens}>
             {r.spaces.map((sp, k) => {
               const part = r.parts[sp.part];
-              const id = part?.ids?.[0];
               return (
                 <span
                   key={k}
@@ -1021,13 +1042,7 @@ function LookingFor({ state, hiker, onBook }: { state: GameState; hiker: Hiker; 
                   data-missing={!sp.paid || undefined}
                   title={partWords(part)}
                 >
-                  {id ? (
-                    <img src={ASSETS.resources[id]} alt="" />
-                  ) : part?.nodes?.[0] ? (
-                    <img src={NODE_IMAGE[part.nodes[0]]} alt="" />
-                  ) : (
-                    '?'
-                  )}
+                  <PartIcon part={part} />
                 </span>
               );
             })}

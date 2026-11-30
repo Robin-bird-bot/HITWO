@@ -1,6 +1,6 @@
 /** Words for the night event window and the trail log. */
 import { ITEMS } from '../../content/items';
-import type { GameEvent } from '../../engine';
+import type { GameEvent, GameState, ResourceId } from '../../engine';
 
 type Safe = Extract<GameEvent, { kind: 'nightEvent' }>['safe'][number];
 
@@ -47,4 +47,18 @@ export function safeLines(
               : `${by ? name(by) : 'Someone'} kept watch: ${names} ${were} safe.`;
     return { why, text };
   });
+}
+
+/** What a night event took from a hiker and gave back in its place (a mix-up), if it did both. */
+export function swapsOf(
+  state: GameState,
+  event: Extract<GameEvent, { kind: 'nightEvent' }>,
+  hikerId: string,
+): { before: ResourceId[]; after: ResourceId[] } | null {
+  const mine = state.log.filter(
+    (e) => e.id >= event.from && e.id < event.id && 'hikerId' in e && e.hikerId === hikerId,
+  );
+  const before = mine.flatMap((e) => (e.kind === 'lost' ? e.resources : []));
+  const after = mine.flatMap((e) => (e.kind === 'gained' ? e.resources : []));
+  return before.length && after.length ? { before, after } : null;
 }

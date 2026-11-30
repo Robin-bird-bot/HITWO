@@ -15,6 +15,13 @@
   font-display: block;
 }
 
+/* The title's menu (39-phase-12c.md, section 24). OFL; its license is beside it. */
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('/assets/fonts/silkscreen-latin-400-normal.woff2') format('woff2');
+  font-display: block;
+}
+
 @font-face {
   font-family: 'GameQuotes';
   src: url('/assets/fonts/game-quotes.otf') format('opentype');
@@ -39,6 +46,7 @@
   --font-lcd: 'Pixelify Sans', monospace; /* the TrailMate item cards' text (31) */
   --font-pixel-dot: 'EditUndoDot', monospace; /* big stat readouts */
   --font-callout: 'GameQuotes', 'EditUndo', monospace; /* ? and ! glyphs, x2/x3/+N badges */
+  --font-silk: 'Silkscreen', 'EditUndo', monospace; /* the title's menu (Phase 12c) */
   --font-body: 'DM Sans Variable', 'DM Sans', system-ui, sans-serif;
 
   /* Surfaces */

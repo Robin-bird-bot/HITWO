@@ -75,23 +75,59 @@ export interface SpecialLook {
   icon: IconName;
   bg: string;
   fg: string;
+  /** Its popup's line (39-phase-12c.md, #3): what it is, in a few words. */
+  tip: string;
 }
 
 export const SPECIAL_LOOK: Record<SpecialSpace, SpecialLook> = {
-  opportunity: { name: 'Opportunity', icon: 'star', bg: '#4F8A63', fg: '#F7F1E4' },
-  challenge: { name: 'Challenge', icon: 'alert', bg: '#C8553D', fg: '#F7F1E4' },
-  choice: { name: 'Choice', icon: 'split', bg: '#4E6A80', fg: '#F7F1E4' },
-  trailSign: { name: 'Trail Sign', icon: 'sign', bg: '#8A6A3E', fg: '#F7F1E4' },
-  geoCache: { name: 'Geo-cache', icon: 'package', bg: '#E9B44C', fg: '#1D2220' },
-  campsite: { name: 'Campsite', icon: 'tent', bg: '#2F4A42', fg: '#F7F1E4' },
-  overlook: { name: 'Overlook', icon: 'eye', bg: '#3E7FA8', fg: '#F7F1E4' },
-  narrowPath: { name: 'Narrow Path', icon: 'users', bg: '#1D2220', fg: '#F7F1E4' },
-  mystery: { name: 'Mystery', icon: 'help', bg: '#7A5AA6', fg: '#F7F1E4' },
+  opportunity: {
+    name: 'Opportunity',
+    icon: 'star',
+    bg: '#4F8A63',
+    fg: '#F7F1E4',
+    tip: 'Opportunity: something good waits here.',
+  },
+  challenge: {
+    name: 'Challenge',
+    icon: 'swords',
+    bg: '#C8553D',
+    fg: '#F7F1E4',
+    tip: 'Challenge space: a tier harder, with a bonus for passing.',
+  },
+  choice: {
+    name: 'Choice',
+    icon: 'split',
+    bg: '#4E6A80',
+    fg: '#F7F1E4',
+    tip: 'Choice: pick one of two challenges.',
+  },
+  trailSign: { name: 'Trail Sign', icon: 'sign', bg: '#8A6A3E', fg: '#F7F1E4', tip: 'Trail Sign' },
+  geoCache: { name: 'Geo-cache', icon: 'package', bg: '#E9B44C', fg: '#1D2220', tip: 'Geo-cache' },
+  campsite: {
+    name: 'Campsite',
+    icon: 'campfire',
+    bg: '#2F4A42',
+    fg: '#F7F1E4',
+    tip: 'Campsite: a sheltered place to sleep.',
+  },
+  overlook: { name: 'Overlook', icon: 'binoculars', bg: '#3E7FA8', fg: '#F7F1E4', tip: 'Overlook' },
+  narrowPath: {
+    name: 'Narrow Path',
+    icon: 'users',
+    bg: '#1D2220',
+    fg: '#F7F1E4',
+    tip: 'Narrow Path: only a few hikers fit at once.',
+  },
+  mystery: { name: 'Mystery', icon: 'help', bg: '#7A5AA6', fg: '#F7F1E4', tip: 'Mystery' },
 };
 
-export const FEATURE_LOOK: Record<SideFeature, { name: string; icon: IconName }> = {
-  merchant: { name: 'Merchant', icon: 'bag' },
-  trader: { name: 'Traveling Trader', icon: 'backpack' },
+export const FEATURE_LOOK: Record<SideFeature, { name: string; icon: IconName; tip: string }> = {
+  merchant: { name: 'Merchant', icon: 'bag', tip: 'Merchant: buy items for caps.' },
+  trader: {
+    name: 'Traveling Trader',
+    icon: 'backpack',
+    tip: 'Traveling Trader: swap one of your items for theirs.',
+  },
 };
 
 export const NODE_IMAGE: Record<Exclude<NodeKind, 'caps'>, string> = ASSETS.nodes;

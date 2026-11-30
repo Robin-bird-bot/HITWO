@@ -1,16 +1,25 @@
 /**
  * The action wheel's buttons (35-ui-overhaul.md, section 4): by day Move,
- * Move all, Scavenge, Craft, Tend and Abilities; at night Sleep, Watch and
- * Sit by the fire. Each has its cost on a badge, and a line that says what it
- * does, or why it can't be done now. The side grid setting shows the same
- * actions in the old grid.
+ * Move all, Scavenge, Craft, Tend, Sit by the fire and Abilities. At night
+ * (39-phase-12c.md, #16) the top half holds the night's main actions (Sleep,
+ * Keep Watch, Sit by the fire) and the bottom half the rest (Scavenge, Craft,
+ * Tend, Move, Move all, Use item); one that will cost Energy tonight is
+ * purple. Each has its cost on a badge, and a line that says what it does,
+ * or why it can't be done now. The side grid setting shows the same actions
+ * in the old grid, in the same order.
  */
 import { BALANCE } from '../../config/balance';
 import { abilitiesFor, type GameState, type Hiker, type HikerId } from '../../engine';
 import type { IconName } from '../icons/paths';
-import { groupActionStates, type ActionId, type ActionState } from '../panels/hikerInfo';
+import {
+  groupActionStates,
+  NIGHT_MAIN,
+  NIGHT_REST,
+  type ActionId,
+  type ActionState,
+} from '../panels/hikerInfo';
 
-export type WheelId = ActionId | 'abilities';
+export type WheelId = ActionId | 'abilities' | 'useItem';
 
 export interface WheelAction {
   id: WheelId;
@@ -23,6 +32,10 @@ export interface WheelAction {
   text: string;
   /** Sit by the Fire while someone on this tile sits there already: orange (joining pays). */
   lit?: true;
+  /** At night: which half of the wheel (39-phase-12c.md, #16). */
+  half?: 'top' | 'bottom';
+  /** At night: taking it means no sleep, so it costs Energy (purple). */
+  nightEnergy?: true;
 }
 
 /** What each action does, in a few plain words. */
@@ -33,6 +46,7 @@ const DOES: Record<WheelId, string> = {
   craft: 'Make an item from your resources.',
   tend: 'Raise the biome’s Abundance.',
   abilities: 'Use one of this hiker’s abilities.',
+  useItem: 'Click an item in the pack to use it.',
   sleep: 'Rest for the night.',
   watch: 'Guard this tile tonight.',
   fire: 'Sit by the fire.',
@@ -40,7 +54,8 @@ const DOES: Record<WheelId, string> = {
 
 /** By day too (39-phase-12c.md, section 22: any phase). */
 const DAY: readonly ActionId[] = ['move', 'moveAll', 'scavenge', 'craft', 'tend', 'fire'];
-const NIGHT: readonly ActionId[] = ['sleep', 'watch', 'fire'];
+/** What a purple night action adds to its line. */
+const NO_SLEEP = ' Costs Energy tonight: no sleep.';
 
 /**
  * "−1 Appetite" → "−1" with the Appetite icon ("−1 per hiker" is Move all's
@@ -67,27 +82,45 @@ function fromState(a: ActionState): WheelAction {
     cost: ready ? costOf(a.sub) : null,
     ready,
     text: ready
-      ? a.lit
-        ? 'Join the fire: everyone sitting gains Morale.'
-        : DOES[a.id]
+      ? `${a.lit ? 'Join the fire: everyone sitting gains Morale.' : DOES[a.id]}${
+          a.nightEnergy ? NO_SLEEP : ''
+        }`
       : (a.reason ?? 'Not right now.'),
     ...(a.lit && ready ? { lit: true as const } : {}),
+    ...(a.nightEnergy && ready ? { nightEnergy: true as const } : {}),
   };
 }
 
-/** The wheel's buttons for this hiker (and their group), in order: keys 1 to 6 press them. */
+/** Use item (night): items are used from the pack, so it points there. Free, and it keeps sleep. */
+function itemAction(hiker: Hiker): WheelAction {
+  const ready = hiker.status === 'active' && hiker.inventory.bag.length > 0;
+  return {
+    id: 'useItem',
+    label: 'Use item',
+    icon: 'backpack',
+    cost: ready ? { text: 'Free' } : null,
+    ready,
+    text: ready ? DOES.useItem : 'Nothing in the pack to use.',
+    half: 'bottom',
+  };
+}
+
+/** The wheel's buttons for this hiker (and their group), in order: number keys press them. */
 export function wheelActions(
   state: GameState,
   hiker: Hiker,
   group?: readonly HikerId[],
 ): WheelAction[] {
   const states = groupActionStates(state, hiker, group);
-  const night = state.phase === 'night';
-  const out = (night ? NIGHT : DAY).flatMap((id) => {
-    const a = states.find((s) => s.id === id);
-    return a ? [fromState(a)] : [];
-  });
-  if (night) return out;
+  const pick = (ids: readonly ActionId[], half?: 'top' | 'bottom') =>
+    ids.flatMap((id) => {
+      const a = states.find((s) => s.id === id);
+      return a ? [{ ...fromState(a), ...(half ? { half } : {}) }] : [];
+    });
+  if (state.phase === 'night') {
+    return [...pick(NIGHT_MAIN, 'top'), ...pick(NIGHT_REST, 'bottom'), itemAction(hiker)];
+  }
+  const out = pick(DAY);
   const usable = abilitiesFor(state, hiker).filter((a) => a.usesLeft > 0).length;
   const acted = hiker.acted && hiker.status === 'active';
   out.push({

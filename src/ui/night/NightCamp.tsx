@@ -1,8 +1,8 @@
 /**
  * The night camp recap (36-phase-12b.md, section 5; the prototype's
  * `nightCamp`): not a window but the whole screen, covered in a dark blur
- * with fireflies above it. DAY 3 · MEADOW · THE PARTY MAKES CAMP; a strip of
- * nights slides from last night to tonight; what earned XP comes in as small
+ * with fireflies above it. A strip of nights slides from last night to
+ * tonight (the top banner went in 39-phase-12c.md, #11); what earned XP comes in as small
  * chips, then +15 XP TODAY; one smooth bar fills (no ticks) with `xp.fill`
  * rising as it goes. At the end of a level PARTY LEVEL 3! stamps on over the
  * bar with rays and confetti, and the bar fills again from 0 with what's
@@ -15,7 +15,6 @@ import { BALANCE } from '../../config/balance';
 import { partyOf, treesOf, xpForLevel, type GameState } from '../../engine';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { Icon } from '../icons/Icon';
-import { BIOME_NAMES } from '../title/describeSave';
 import {
   barFills,
   campTimeline,
@@ -189,7 +188,6 @@ export function NightCamp({
 
   const points = partyOf(state).points;
   const canSpend = points > 0 && state.hikers.some((h) => h.status !== 'abandoned' && !!treesOf(h));
-  const biome = BIOME_NAMES[state.section.biome].toUpperCase();
   const strip = nightStrip(state.day);
   const rolled = !night || has('roll');
   const centered = rolled ? strip.to : strip.from;
@@ -230,9 +228,6 @@ export function NightCamp({
 
       <section className={styles.wrap} role="dialog" aria-label="Tonight at camp">
         {stamped !== undefined && <div className={styles.rays} aria-hidden="true" />}
-        <p className={styles.label}>
-          DAY {state.day} · {biome} · {night ? 'THE PARTY MAKES CAMP' : 'THE PARTY LEVELS UP'}
-        </p>
 
         {night && (
           <div className={styles.nights} aria-hidden="true">

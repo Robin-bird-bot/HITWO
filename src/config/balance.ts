@@ -980,6 +980,13 @@ export const BALANCE = {
     bundleReels: 3,
     /** A bundle's size, by weight: ×5 is rare (Wyatt). TODO(wyatt): [35/40/22/3]. */
     bundleOdds: { 1: 35, 2: 40, 3: 22, 5: 3 } as Readonly<Record<number, number>>,
+    /**
+     * Caps in the bundles (39-phase-12c.md, #1). A caps-only bundle holds
+     * `capsOnly.caps` caps and no resources; any other bundle of 2 or more can
+     * swap one resource for 1 cap. Chances per rolled bundle.
+     * TODO(wyatt): [3] caps, [1 in 6] caps-only, [1 in 4] a cap swap.
+     */
+    caps: { capsOnly: { caps: 3, chance: 1 / 6 }, swapChance: 1 / 4 },
     /** Bundles each hiker takes (Wyatt). */
     bundlesEach: 2,
     /** Each hiker's own respins on their turn (leftovers don't carry over). TODO(wyatt): [2]. */
@@ -3534,6 +3541,14 @@ export const BALANCE = {
         5: { upSec: 0.8, nuts: 4, line: 0.6 },
       } as Readonly<Record<MgTier, { upSec: number; nuts: number; line: number }>>,
       introSec: 3,
+      /**
+       * Each hiker's time to throw (39-phase-12c.md, #14). When it runs out,
+       * their nuts left are lost and the next hiker throws; below the line at
+       * the end, the squirrel gets away with what it stole. Claude's reading:
+       * a clock per turn, since hikers throw one after another.
+       * TODO(wyatt): [6 s].
+       */
+      turnSec: 6,
       stolenAuto: 4,
       flightSec: 0.35,
       reach: 7,
@@ -5264,6 +5279,18 @@ export const BALANCE = {
   },
   ui: {
     /**
+     * A recipe slot that takes several resources shows each in turn, this
+     * long apiece, with a quick fade (39-phase-12c.md, #13; Claude's idea).
+     * TODO(wyatt): [1.5 s].
+     */
+    recipeCycleMs: 1500,
+    /**
+     * The side grid's action buttons (Actions setting: Side grid) at this
+     * share of their old size (39-phase-12c.md, #18). Text keeps a readable
+     * floor. TODO(wyatt): [80%].
+     */
+    sideGridScale: 0.8,
+    /**
      * The UI overhaul (35-ui-overhaul.md). Sizes are stage pixels (the
      * prototype's 1440 × 900 numbers times 10/9).
      */
@@ -5407,6 +5434,14 @@ export const BALANCE = {
         flickerPx: 4,
         sleepingDim: 0.6,
         fps: 12,
+        /**
+         * Headlamps (39-phase-12c.md, #17): each hiker's beam, how long and
+         * how wide (degrees), and the small glow around the token so it
+         * stays visible. TODO(wyatt): first guesses (Claude's).
+         */
+        beamPx: 240,
+        beamDeg: 40,
+        glowPx: 38,
       },
       /**
        * The title screen (section 8): each backdrop layer drifts with the
@@ -5415,6 +5450,32 @@ export const BALANCE = {
        * TODO(wyatt): [±6 px] to [±30 px], [16] leaves, [0.5 s].
        */
       title: { drift: [6, 12, 20, 30], leaves: 16, logoMs: 500 },
+      /**
+       * The pixel-art title (39-phase-12c.md, section 24; the prototype's
+       * scene.js): one loop of the day, where it opens, how fast the view
+       * pans and the hikers walk (art px/s), the pause before they walk
+       * back, the weather's timing (clear between spells, a spell's length,
+       * its fade, the first spell), the trail's row, and how often the
+       * layers are recoloured. TODO(wyatt): [2 minutes], [16], [5],
+       * [3–6 s], [40–75 s], [14–22 s], [3 s], [25–40 s], [174], [120 ms].
+       */
+      pixelTitle: {
+        daySeconds: 120,
+        startAt: 0.08,
+        camSpeed: 5,
+        walkSpeed: 16,
+        pauseSeconds: [3, 6] as const,
+        weatherEvery: [40, 75] as const,
+        weatherFor: [14, 22] as const,
+        weatherFade: 3,
+        firstWeather: [25, 40] as const,
+        trailY: 174,
+        feetY: 177,
+        recolorMs: 120,
+        /** The menu: its first row and the rows between items (art px). TODO(wyatt): [90], [12]. */
+        menuTop: 90,
+        menuStep: 12,
+      },
       /**
        * Loading screens (section 9): shown at least `minMs`; a tip every
        * `tipMs`; a bar of `segments`; the Node wheel's photos `photoMs` each;

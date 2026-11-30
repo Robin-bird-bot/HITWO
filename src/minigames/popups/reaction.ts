@@ -762,7 +762,7 @@ export const SQUIRREL_THEFT_POPUP: GamePopup = {
     ),
   rules: (s) =>
     rulesOf(
-      line('Each hiker throws their own nuts, in turn.'),
+      line(`Each hiker throws their own nuts, in turn, with ${SQT.turnSec} seconds to throw.`),
       tierIn(s) >= SQT.runner.from && line('Some squirrels run along the branches.', fromTier(2)),
       squirrelBears(s) &&
         prepNumber(s, P_('bearSpray')) === 0 &&

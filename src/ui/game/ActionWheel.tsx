@@ -6,10 +6,14 @@
  * can't be done now, in the paper bubble above; blocked ones are hatched and
  * faded, and pressing one shakes it and says why.
  *
- * Keys 1 to 6 press the buttons (Claude's idea); Esc closes it, as do a
+ * Number keys press the buttons (Claude's idea); Esc closes it, as do a
  * click on the map and picking an action. Near the top of the screen it
  * opens below the token instead (Claude's idea). It follows the token as the
  * map pans or zooms: the screen places it from the camera every render.
+ *
+ * At night it's a full circle (39-phase-12c.md, #16): the night's main
+ * actions on the top half, the rest on the bottom half, and an action that
+ * will cost Energy tonight is purple.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { sfx } from '../../audio/engine';
@@ -100,6 +104,30 @@ export function ActionWheel({ actions, at, title, onPick, onClose }: ActionWheel
   };
 
   const n = actions.length;
+  const tops = actions.filter((a) => a.half === 'top');
+  const bottoms = actions.filter((a) => a.half === 'bottom');
+  const halves = tops.length + bottoms.length > 0;
+  /** Where a button sits: on a half circle, or (at night) on its half of a full one. */
+  const place = (a: WheelAction, i: number) => {
+    if (!halves) {
+      // A half circle above the token (left to right), or below it.
+      const angle = n > 1 ? Math.PI + (i * Math.PI) / (n - 1) : (3 * Math.PI) / 2;
+      return {
+        dx: Math.cos(angle) * W.radius,
+        dy: Math.sin(angle) * W.radius * (below ? -1 : 1) - (below ? -W.lift : W.lift),
+      };
+    }
+    // Night: each half spread left to right, leaving a gap at the sides.
+    const gap = 0.22;
+    const top = a.half === 'top';
+    const list = top ? tops : bottoms;
+    const k = list.indexOf(a);
+    const t = list.length > 1 ? k / (list.length - 1) : 0.5;
+    const angle = top
+      ? Math.PI + gap + t * (Math.PI - 2 * gap)
+      : Math.PI - gap - t * (Math.PI - 2 * gap);
+    return { dx: Math.cos(angle) * W.radius, dy: Math.sin(angle) * W.radius };
+  };
   return (
     <div
       className={styles.wheel}
@@ -123,10 +151,7 @@ export function ActionWheel({ actions, at, title, onPick, onClose }: ActionWheel
         )}
       </Bubble>
       {actions.map((a, i) => {
-        // A half circle above the token (left to right), or below it.
-        const angle = n > 1 ? Math.PI + (i * Math.PI) / (n - 1) : (3 * Math.PI) / 2;
-        const dx = Math.cos(angle) * W.radius;
-        const dy = Math.sin(angle) * W.radius * (below ? -1 : 1) - (below ? -W.lift : W.lift);
+        const { dx, dy } = place(a, i);
         return (
           <button
             key={a.id}
@@ -134,6 +159,7 @@ export function ActionWheel({ actions, at, title, onPick, onClose }: ActionWheel
             className={styles.button}
             data-ready={a.ready || undefined}
             data-lit={a.lit || undefined}
+            data-night-energy={a.nightEnergy || undefined}
             data-shake={shake?.id === a.id ? shake.n % 2 : undefined}
             data-sound="none"
             aria-label={`${i + 1}. ${a.label}: ${a.text}`}

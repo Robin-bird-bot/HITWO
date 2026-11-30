@@ -81,6 +81,22 @@
   opacity: 0.72;
 }
 
+/* A negative condition is active: the tag takes a red tint (39-phase-12c.md, #21). */
+.frame[data-bad] {
+  background: color-mix(in srgb, var(--paper) 84%, #e5624a);
+  box-shadow:
+    inset 0 0 0 3px color-mix(in srgb, var(--paper) 84%, #e5624a),
+    inset 0 0 0 4px rgba(229, 98, 74, 0.55),
+    var(--paper-shadow);
+}
+
+.frame[data-bad][data-selected] {
+  box-shadow:
+    inset 0 0 0 3px color-mix(in srgb, var(--paper) 84%, #e5624a),
+    inset 0 0 0 6px var(--c),
+    0 10px 22px rgba(40, 25, 10, 0.34);
+}
+
 .frame[data-nudge='0'] {
   animation: nudgeA 0.32s ease;
 }
@@ -112,7 +128,7 @@
   position: relative;
   display: block;
   width: 100%;
-  min-height: 94px;
+  min-height: 104px;
   padding: 9px 12px 10px 94px;
   border: none;
   background: none;
@@ -141,14 +157,16 @@
   border-radius: 6px;
   overflow: hidden;
   background: var(--c);
+  /* Its own layer, so the sunburst stays behind the face and under the name banner. */
+  isolation: isolate;
 }
 
-/* The faint sunburst behind the portrait. */
+/* The faint sunburst behind the portrait and its name banner (39-phase-12c.md, #10). */
 .portrait::before {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: -1;
   pointer-events: none;
   background: repeating-conic-gradient(
     from 0deg at 50% 70%,
@@ -353,6 +371,19 @@
 
 .bar[data-stat='morale'] .fill {
   background: var(--paper-morale);
+}
+
+/* A bar causing a penalty turns yellow, then red (39-phase-12c.md, #21). */
+.bar[data-penalty='1'] .fill {
+  background: #f0a83a;
+}
+
+.bar[data-penalty='2'] .fill {
+  background: #e5624a;
+}
+
+.bar[data-penalty='2'] b {
+  color: #c0392b;
 }
 
 .notch {
@@ -595,4 +626,49 @@
   to {
     opacity: 0;
   }
+}
+
+/* ▾ under the portrait opens the tag; ▴ closes it (39-phase-12c.md, #5). */
+.opener,
+.closer {
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-family: var(--font-pixel);
+  line-height: 1;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.opener {
+  position: absolute;
+  left: 22px;
+  top: 84px;
+  width: 48px;
+  height: 18px;
+  border-radius: 0 0 6px 6px;
+  background: var(--c);
+  border: 2px solid var(--ink);
+  border-top: none;
+  font-size: 13px;
+}
+
+.opener:hover,
+.closer:hover {
+  filter: brightness(1.12);
+}
+
+.opener:focus-visible,
+.closer:focus-visible {
+  outline: 3px solid var(--c);
+  outline-offset: 1px;
+}
+
+.closer {
+  display: block;
+  width: 100%;
+  height: 22px;
+  border-top: 1px dashed rgba(43, 37, 32, 0.35);
+  background: transparent;
+  font-size: 14px;
 }

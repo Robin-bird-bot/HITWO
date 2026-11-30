@@ -10,6 +10,7 @@ import {
   adjacentTileIds,
   blockedByStatus,
   bringReach,
+  firesFree,
   tileDistance,
   sleepEnergyFor,
   sittersOn,
@@ -126,6 +127,22 @@ export function statNote(stat: BarStat, value: number): string {
   // Morale: no injury at 0 (Wyatt, Nov 5); it sets the hiker's base Luck instead.
   const luck = moraleLuck(value);
   return luck === 0 ? 'Luck 0' : `Luck ${luck > 0 ? '+' : '−'}${Math.abs(luck)}`;
+}
+
+/**
+ * Whether a stat bar is causing a penalty now (39-phase-12c.md, #21): 1 at
+ * the first threshold (Fatigued, Hungry, low Stuffing, bad Luck), 2 at the
+ * worse one (Exhausted, Famished, very low Stuffing, worse Luck); 0 otherwise.
+ * The bar turns yellow, then red.
+ */
+export function barPenalty(stat: BarStat, value: number): 0 | 1 | 2 {
+  if (stat === 'morale') {
+    // Morale's penalty is bad Luck.
+    const luck = moraleLuck(value);
+    return luck <= -2 ? 2 : luck < 0 ? 1 : 0;
+  }
+  const level = barLevel(stat, value);
+  return level === 'critical' ? 2 : level === 'low' ? 1 : 0;
 }
 
 export interface ConditionChip {
@@ -323,6 +340,26 @@ export interface ActionState {
   reason?: string;
   /** Sit by the Fire: someone on this tile sits there already, so joining pays (orange). */
   lit?: true;
+  /**
+   * At night, taking it means no sleep, so it costs Energy (purple;
+   * 39-phase-12c.md, #16). Never Sleep or Keep Watch.
+   */
+  nightEnergy?: true;
+}
+
+/**
+ * The night's order (39-phase-12c.md, #16): its main actions first (Sleep,
+ * Keep Watch, Sit by the Fire), then the rest. The wheel puts the first
+ * three on top and the rest below; the side grid keeps the same order.
+ */
+export const NIGHT_MAIN: readonly ActionId[] = ['sleep', 'watch', 'fire'];
+export const NIGHT_REST: readonly ActionId[] = ['scavenge', 'craft', 'tend', 'move', 'moveAll'];
+
+/** Whether taking this action tonight costs Energy (the hiker won't sleep). */
+function costsEnergyTonight(state: GameState, h: Hiker, id: ActionId): boolean {
+  if (state.phase !== 'night' || id === 'sleep' || id === 'watch') return false;
+  // Sitting by the fire doesn't use a Fire Keeper's action, so they can still sleep.
+  return id !== 'fire' || !firesFree(state, h);
 }
 
 /**
@@ -463,7 +500,19 @@ export function actionStates(state: GameState, h: Hiker): ActionState[] {
     ...judge(state, [{ type: 'keepWatch', hikerId: h.id }], ''),
   };
 
-  return [move, moveAll, scavenge, craftAction(state, h), fireAction(state, h), tend, sleep, watch];
+  const all = [
+    move,
+    moveAll,
+    scavenge,
+    craftAction(state, h),
+    fireAction(state, h),
+    tend,
+    sleep,
+    watch,
+  ].map((a) => (costsEnergyTonight(state, h, a.id) ? { ...a, nightEnergy: true as const } : a));
+  if (state.phase !== 'night') return all;
+  const byId = new Map(all.map((a) => [a.id, a]));
+  return [...NIGHT_MAIN, ...NIGHT_REST].flatMap((id) => byId.get(id) ?? []);
 }
 
 /** The actions a group shares (multi-select): each of them does it on their own. */

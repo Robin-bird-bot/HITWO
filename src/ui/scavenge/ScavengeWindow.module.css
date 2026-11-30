@@ -507,14 +507,45 @@
   gap: 8px;
 }
 
+/* Bigger, in Edit Undo (39-phase-12c.md, #15). */
 .clear {
   min-height: 44px;
-  padding: 0 12px;
-  border: none;
-  background: none;
-  color: var(--text-muted);
-  font-size: 13px;
-  text-decoration: underline;
+  padding: 0 20px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  letter-spacing: 0.08em;
+}
+
+.clear:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* A picked resource and its − to take 1 back. */
+.chipGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.minus {
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--gold);
+  border-radius: 50%;
+  background: rgba(233, 180, 76, 0.15);
+  color: var(--gold);
+  font-family: var(--font-pixel);
+  font-size: 20px;
+  line-height: 1;
+  padding: 0;
+}
+
+.minus:hover {
+  background: rgba(233, 180, 76, 0.3);
 }
 
 .footer {

@@ -5,6 +5,7 @@ import {
   CRAFTING_LOOK_SETTING,
   LOADING_LOOK_SETTING,
   LOOK_SETTINGS,
+  NIGHT_LIGHT_SETTING,
   SCAVENGE_REVEAL_SETTING,
 } from './lookSettings';
 
@@ -25,6 +26,7 @@ describe('the four look settings (35-ui-overhaul.md, section 1)', () => {
     expect(SCAVENGE_REVEAL_SETTING.read(empty)).toBe('deal');
     expect(CRAFTING_LOOK_SETTING.read(empty)).toBe('paper');
     expect(LOADING_LOOK_SETTING.read(empty)).toBe('runner');
+    expect(NIGHT_LIGHT_SETTING.read(empty)).toBe('lanterns');
   });
 
   it('read what was stored, and fall back on a bad value', () => {
@@ -44,8 +46,11 @@ describe('the four look settings (35-ui-overhaul.md, section 1)', () => {
     }
   });
 
-  it('each have their own key and two choices', () => {
-    expect(new Set(LOOK_SETTINGS.map((l) => l.setting.key)).size).toBe(4);
-    for (const l of LOOK_SETTINGS) expect(l.choices).toHaveLength(2);
+  it('each have their own key and their choices (Night light has three: 39-phase-12c.md, #17)', () => {
+    expect(new Set(LOOK_SETTINGS.map((l) => l.setting.key)).size).toBe(LOOK_SETTINGS.length);
+    expect(LOOK_SETTINGS).toHaveLength(5);
+    for (const l of LOOK_SETTINGS) {
+      expect(l.choices).toHaveLength(l.setting === NIGHT_LIGHT_SETTING ? 3 : 2);
+    }
   });
 });

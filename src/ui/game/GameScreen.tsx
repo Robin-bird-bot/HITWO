@@ -6,9 +6,11 @@
  * Move All: pick who comes along, then a tile. Sleep: confirm under the grid.
  */
 import { ActionWheel, WheelCard } from './ActionWheel';
+import screen from './GameScreen.module.css';
 import wheelStyles from './ActionWheel.module.css';
 import { wheelActions } from './wheel';
-import { useActionsLook } from '../app/lookSettings';
+import { useActionsLook, useNightLight } from '../app/lookSettings';
+import { lanternHolders } from '../map/nightPools';
 import { audio, sfx } from '../../audio/engine';
 import { useGameSounds } from '../../audio/useGameSounds';
 import { useAmbience } from '../../audio/useAmbience';
@@ -100,7 +102,7 @@ import { MapView } from '../map/MapView';
 import { SideRail } from '../map/SideRail';
 import type { ActionId } from '../panels/hikerInfo';
 import { PartyFrames } from '../panels/PartyFrames';
-import { AbundanceCard, BiomeCard, DayBar, MenuButton, ObjectiveCard } from '../panels/TopBar';
+import { AbundanceCard, BiomeCard, DayBar, MenuButton } from '../panels/TopBar';
 import { setPanelCollapsed } from '../panels/panelState';
 import { Abilities, TurnPanel, type AbilityFocus, type StashPick } from '../panels/TurnPanel';
 import { ChallengeResult } from '../challenge/ChallengeResult';
@@ -138,7 +140,7 @@ import { ItemDropsContext, type ItemDrops } from '../drag/itemDrops';
 import type { ScoutFx } from '../map/MapView';
 import { usesAfter } from '../items/whatItDoes';
 import { STAT_META, tileName } from '../panels/hikerInfo';
-import { CapsPill, DayPill, GoalPill } from '../simple/SimpleTop';
+import { CapsPill, DayPill } from '../simple/SimpleTop';
 import { SimpleTurn } from '../simple/SimpleTurn';
 import { Stage } from '../stage/Stage';
 import { ConfirmDialog, DontAskAgain } from './ConfirmDialog';
@@ -421,6 +423,7 @@ export function GameScreen({
   const [mode, setMode] = useState<Mode>({ kind: 'idle' });
   // The action wheel (35-ui-overhaul.md, section 4): open over the selected hiker, or the side grid.
   const actionsLook = useActionsLook();
+  const nightLight = useNightLight();
   const wheelLook = actionsLook === 'wheel';
 
   const [pendingTile, setPendingTile] = useState<TileId | null>(null);
@@ -620,7 +623,7 @@ export function GameScreen({
   /** A portrait or token clicked: select them, or (with `add`) put them in or out of the group. */
   // A usable trait's badge was tapped: pick that hiker and open the Abilities panel at it.
   const [abilityFocus, setAbilityFocus] = useState<AbilityFocus | null>(null);
-  const useTrait = (id: HikerId, abilityId: string) => {
+  const focusTrait = (id: HikerId, abilityId: string) => {
     pickHiker(id);
     setPanelCollapsed('turn', false);
     if (wheelLook) {
@@ -1149,7 +1152,6 @@ export function GameScreen({
     setNote(undefined);
     dispatch({ type: 'move', hikerId: h.id, toTileId: tileId });
   };
-  const openBlueprints = () => selected && setCraftOpen({ hikerId: selected.id, tab: 'teach' });
   // A basic craft waiting for its pick keeps the window open on its crafter.
   const crafter = state.crafting?.hikerId ?? craftOpen?.hikerId;
   const crafterHiker = crafter ? state.hikers.find((h) => h.id === crafter) : undefined;
@@ -1521,6 +1523,18 @@ export function GameScreen({
   const pendingCenter = pending ? place.center(pending) : null;
   const halfH = (pending?.kind === 'checkpoint' ? CHECKPOINT_HEX.h : HEX.h) / 2;
 
+  // A main window hides every other panel until it closes (39-phase-12c.md, #12).
+  const mainWindow =
+    windowOpen ||
+    !!scavLeaving ||
+    !!shopTile ||
+    infoboardOpen ||
+    !!result ||
+    !!nightShown ||
+    !!weatherShown ||
+    !!wonderOpen ||
+    !!trialOpen;
+
   return (
     <Stage>
       <TraitViewContext.Provider value={traitView}>
@@ -1545,6 +1559,9 @@ export function GameScreen({
                 table={mapStyle === 'illustrated'}
                 snowing={state.weather.today === 'snow'}
                 night={state.phase === 'night'}
+                {...(state.phase === 'night'
+                  ? { lanterns: lanternHolders(state.hikers, state.log), nightLight }
+                  : {})}
                 underlay={
                   mapStyle === 'illustrated' && sheet ? (
                     <>
@@ -1642,167 +1659,175 @@ export function GameScreen({
                 hikerDrag={hikerDrag}
                 itemDrag={itemDrag}
               />
-              <SideRail
-                section={section}
-                hikers={hikers}
-                camera={camera}
-                bounds={bounds}
-                onJump={setCamera}
-              />
-              <MapControls
-                camera={camera}
-                bounds={bounds}
-                onCamera={setCamera}
-                onCenter={() => setCamera(focusOn(centerOf(selected?.tileId), camera.zoom, bounds))}
-                routes={routes}
-                onRoutes={() => setRoutesOn((on) => !on)}
-              />
-              {mapStyle === 'illustrated' && (
-                <MapFurniture
-                  hikerColors={hikers
-                    .filter((h) => h.status !== 'abandoned')
-                    .map((h) => hikerColor(h))}
+              <div className={screen.panels} data-hidden={mainWindow || undefined}>
+                <SideRail
+                  section={section}
+                  hikers={hikers}
+                  camera={camera}
+                  bounds={bounds}
+                  onJump={setCamera}
                 />
-              )}
-              {chosenStyle === 'illustrated' && land.status === 'drawing' && (
-                <div className={illustrated.drawing} role="status">
-                  Drawing the map…
-                </div>
-              )}
-              {chosenStyle === 'illustrated' && land.status === 'failed' && (
-                <div key={landReq?.key} className={illustrated.toast} role="status">
-                  Using the classic map for this section.
-                </div>
-              )}
-              {routes && (
-                <RouteLegend
-                  hikers={hikers
-                    .filter((h) => h.status !== 'abandoned')
-                    .map((h) => ({ id: h.id, name: h.name, color: hikerColor(h) }))}
+                <MapControls
+                  camera={camera}
+                  bounds={bounds}
+                  onCamera={setCamera}
+                  onCenter={() =>
+                    setCamera(focusOn(centerOf(selected?.tileId), camera.zoom, bounds))
+                  }
+                  routes={routes}
+                  onRoutes={() => setRoutesOn((on) => !on)}
+                  legend={
+                    mapStyle === 'illustrated' && (
+                      <MapFurniture
+                        hikerColors={hikers
+                          .filter((h) => h.status !== 'abandoned')
+                          .map((h) => hikerColor(h))}
+                      />
+                    )
+                  }
                 />
-              )}
+                {chosenStyle === 'illustrated' && land.status === 'drawing' && (
+                  <div className={illustrated.drawing} role="status">
+                    Drawing the map…
+                  </div>
+                )}
+                {chosenStyle === 'illustrated' && land.status === 'failed' && (
+                  <div key={landReq?.key} className={illustrated.toast} role="status">
+                    Using the classic map for this section.
+                  </div>
+                )}
+                {routes && (
+                  <RouteLegend
+                    hikers={hikers
+                      .filter((h) => h.status !== 'abandoned')
+                      .map((h) => ({ id: h.id, name: h.name, color: hikerColor(h) }))}
+                  />
+                )}
 
-              {simple ? (
-                <>
-                  {/* The biome pill went: the map's plaque already says it (35, section 2). */}
-                  <DayPill state={state} />
-                  <GoalPill />
-                  <CapsPill state={state} />
-                  <PartyLevel
-                    state={state}
-                    onOpen={() => setCamp({ step: 'picker', ending: false })}
-                    style={{ left: 16, top: 16 }}
-                  />
-                  <MenuButton onTitle={onQuit} {...(debugOn ? { testing } : {})} />
-                  <PartyFrames
-                    covered={windowOpen}
-                    top={66}
-                    state={state}
-                    selectedId={selected?.id ?? null}
-                    onSelect={pickHiker}
-                    order={orderNumbers(group)}
-                    picking={picking}
-                    onPicking={(on) => {
-                      setPicking(on);
-                      if (!on && group.length < 2) clearGroup();
-                    }}
-                    onAbandon={setConfirmAbandon}
-                    onInjure={setConfirmInjure}
-                    onUseTrait={useTrait}
-                    onTrails={openTrails}
-                    onToggleTrait={toggleTrait}
-                  />
-                  {selected && (
-                    <SimpleTurn
-                      wheel={wheelLook}
-                      focusAbility={focusAbility}
+                {simple ? (
+                  <>
+                    {/* The biome pill went: the map's plaque already says it (35, section 2). */}
+                    <DayPill state={state} />
+                    {/* The party goal is out until objectives come in Phase 13 (39-phase-12c.md, #8). */}
+                    <CapsPill state={state} />
+                    <PartyLevel
                       state={state}
-                      hiker={selected}
-                      note={turnNote}
-                      slot={slot}
-                      activeAction={
-                        mode.kind === 'moveAll' ||
-                        mode.kind === 'sleep' ||
-                        mode.kind === 'watch' ||
-                        mode.kind === 'tend'
-                          ? mode.kind
-                          : null
-                      }
-                      onAction={onAction}
-                      onAbility={onAbility}
-                      onEndPhase={endPhase}
-                      onPick={setStash}
-                      onFree={dispatch}
-                      onAbandon={setConfirmAbandon}
-                      onBlueprints={openBlueprints}
-                      onFeature={() => setShopTile(selected.tileId)}
-                      onInfoboard={openInfoboard}
-                      group={group}
+                      onOpen={() => setCamp({ step: 'picker', ending: false })}
+                      style={{ left: 16, top: 16 }}
                     />
-                  )}
-                </>
-              ) : (
-                <>
-                  <BiomeCard state={state} />
-                  <DayBar state={state} />
-                  <ObjectiveCard />
-                  <AbundanceCard state={state} />
-                  <PartyLevel
-                    state={state}
-                    onOpen={() => setCamp({ step: 'picker', ending: false })}
-                    style={{ left: 470, top: 86 }}
-                  />
-                  <MenuButton onTitle={onQuit} {...(debugOn ? { testing } : {})} />
-                  <PartyFrames
-                    covered={windowOpen}
-                    top={156}
-                    state={state}
-                    selectedId={selected?.id ?? null}
-                    onSelect={pickHiker}
-                    order={orderNumbers(group)}
-                    picking={picking}
-                    onPicking={(on) => {
-                      setPicking(on);
-                      if (!on && group.length < 2) clearGroup();
-                    }}
-                    onAbandon={setConfirmAbandon}
-                    onInjure={setConfirmInjure}
-                    onUseTrait={useTrait}
-                    onTrails={openTrails}
-                    onToggleTrait={toggleTrait}
-                  />
-                  {selected && (
-                    <TurnPanel
-                      wheel={wheelLook}
-                      focusAbility={focusAbility}
+                    <MenuButton onTitle={onQuit} {...(debugOn ? { testing } : {})} />
+                    <PartyFrames
+                      covered={windowOpen}
+                      top={66}
                       state={state}
-                      hiker={selected}
-                      note={turnNote}
-                      slot={slot}
-                      onAction={onAction}
-                      onAbility={onAbility}
-                      onEndPhase={endPhase}
-                      onPick={setStash}
-                      onFree={dispatch}
+                      selectedId={selected?.id ?? null}
+                      onSelect={pickHiker}
+                      order={orderNumbers(group)}
+                      picking={picking}
+                      onPicking={(on) => {
+                        setPicking(on);
+                        if (!on && group.length < 2) clearGroup();
+                      }}
                       onAbandon={setConfirmAbandon}
-                      onBlueprints={openBlueprints}
-                      onFeature={() => setShopTile(selected.tileId)}
-                      onInfoboard={openInfoboard}
-                      group={group}
+                      onInjure={setConfirmInjure}
+                      onUseTrait={focusTrait}
+                      onTrails={openTrails}
+                      onToggleTrait={toggleTrait}
                     />
-                  )}
-                </>
-              )}
-              <TrailLog state={state} />
-              {/* Everyone has acted: move on (36-phase-12b.md, section 7). */}
-              {view === 'map' && !camp && (
-                <NextStepButton
-                  next={nextStep(state)}
-                  covered={windowOpen || !!loadingBiome}
-                  auto={moveOn}
-                  onPress={endThePhase}
-                />
-              )}
+                    {selected && (
+                      <SimpleTurn
+                        wheel={wheelLook}
+                        focusAbility={focusAbility}
+                        state={state}
+                        hiker={selected}
+                        note={turnNote}
+                        slot={slot}
+                        activeAction={
+                          mode.kind === 'moveAll' ||
+                          mode.kind === 'sleep' ||
+                          mode.kind === 'watch' ||
+                          mode.kind === 'tend'
+                            ? mode.kind
+                            : null
+                        }
+                        onAction={onAction}
+                        onAbility={onAbility}
+                        onEndPhase={endPhase}
+                        onPick={setStash}
+                        onFree={dispatch}
+                        onAbandon={setConfirmAbandon}
+                        onFeature={() => setShopTile(selected.tileId)}
+                        onInfoboard={openInfoboard}
+                        group={group}
+                        onUseTrait={(abilityId) => focusTrait(selected.id, abilityId)}
+                        onToggleTrait={(traitId) => toggleTrait(selected.id, traitId)}
+                      />
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <BiomeCard state={state} />
+                    <DayBar state={state} />
+                    {/* The party goal is out until objectives come in Phase 13 (39-phase-12c.md, #8). */}
+                    <AbundanceCard state={state} />
+                    <PartyLevel
+                      state={state}
+                      onOpen={() => setCamp({ step: 'picker', ending: false })}
+                      style={{ left: 470, top: 86 }}
+                    />
+                    <MenuButton onTitle={onQuit} {...(debugOn ? { testing } : {})} />
+                    <PartyFrames
+                      covered={windowOpen}
+                      top={156}
+                      state={state}
+                      selectedId={selected?.id ?? null}
+                      onSelect={pickHiker}
+                      order={orderNumbers(group)}
+                      picking={picking}
+                      onPicking={(on) => {
+                        setPicking(on);
+                        if (!on && group.length < 2) clearGroup();
+                      }}
+                      onAbandon={setConfirmAbandon}
+                      onInjure={setConfirmInjure}
+                      onUseTrait={focusTrait}
+                      onTrails={openTrails}
+                      onToggleTrait={toggleTrait}
+                    />
+                    {selected && (
+                      <TurnPanel
+                        wheel={wheelLook}
+                        focusAbility={focusAbility}
+                        state={state}
+                        hiker={selected}
+                        note={turnNote}
+                        slot={slot}
+                        onAction={onAction}
+                        onAbility={onAbility}
+                        onEndPhase={endPhase}
+                        onPick={setStash}
+                        onFree={dispatch}
+                        onAbandon={setConfirmAbandon}
+                        onFeature={() => setShopTile(selected.tileId)}
+                        onInfoboard={openInfoboard}
+                        group={group}
+                        onUseTrait={(abilityId) => focusTrait(selected.id, abilityId)}
+                        onToggleTrait={(traitId) => toggleTrait(selected.id, traitId)}
+                      />
+                    )}
+                  </>
+                )}
+                <TrailLog state={state} />
+                {/* Everyone has acted: move on (36-phase-12b.md, section 7). */}
+                {view === 'map' && !camp && (
+                  <NextStepButton
+                    next={nextStep(state)}
+                    covered={windowOpen || !!loadingBiome}
+                    auto={moveOn}
+                    onPress={endThePhase}
+                  />
+                )}
+              </div>
 
               {wheelLook && selected && wheelAt && showWheel && (
                 <ActionWheel
@@ -1814,7 +1839,11 @@ export function GameScreen({
                   onPick={(a) => {
                     setWheelOpen(false);
                     if (a.id === 'abilities') setAbilitiesOpen(true);
-                    else onAction(a.id);
+                    else if (a.id === 'useItem') {
+                      // Items are used from the pack (35, section 4): open it and point there.
+                      setPanelCollapsed('turn', false);
+                      setNote('Click an item in the pack to use it.');
+                    } else onAction(a.id);
                   }}
                 />
               )}
@@ -1964,13 +1993,15 @@ export function GameScreen({
                   onPress={(action) => dispatch(action)}
                 />
               )}
-              <TrialChips
-                state={state}
-                style={
-                  simple ? { left: 768, top: 112, translate: '-50% 0' } : { left: 470, top: 84 }
-                }
-                onOpen={setTrialOpen}
-              />
+              <div className={screen.panels} data-hidden={mainWindow || undefined}>
+                <TrialChips
+                  state={state}
+                  style={
+                    simple ? { left: 768, top: 112, translate: '-50% 0' } : { left: 470, top: 84 }
+                  }
+                  onOpen={setTrialOpen}
+                />
+              </div>
               {trialOpen && !state.challenge && (
                 <TrialDetails state={state} uid={trialOpen} onClose={() => setTrialOpen(null)} />
               )}

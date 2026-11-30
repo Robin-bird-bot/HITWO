@@ -102,22 +102,29 @@ export function posterOf(state: GameState, cardId: string): Poster | undefined {
 /** The acorn-cap icon, on the purse and the tip boxes' plates. */
 export const CAP_ICON = asset('icons/acorn-caps.png');
 
+/** A poster's size on the cork (39-phase-12c.md, #2; the prototype's posters). */
+export const POSTER = { w: 164, h: 216 } as const;
+/** The cork inside the frame, and the laminated map on it (cork pixels). */
+export const CORK_SIZE = { w: 1080, h: 592 } as const;
+export const MAP_BOX = { x: 400, y: 58, w: 330, h: 352 } as const;
+/** Where the fee boxes reach up into the cork (stage 582–1018 × 688 on). */
+export const BOXES_ON_CORK = { x0: 322, x1: 758, y: 474 } as const;
+
 /**
- * Where each poster hangs on the cork (x, y, turn), around the map in the
- * middle: the prototype's six spots, then two columns on each side for up
- * to eight, then smaller posters in three columns.
+ * Where each poster hangs on the cork, clear of the map and the fee boxes:
+ * up to 6 in the prototype's spots (left, right, left…), more in two small
+ * grids beside the map.
  */
 export function spotsFor(n: number): { x: number; y: number; r: number; scale: number }[] {
   const PROTOTYPE: [number, number, number][] = [
-    [30, 22, -3],
-    [198, 34, 2.5],
-    [112, 268, -1.5],
-    [772, 30, 2],
-    [924, 20, -2.5],
-    [846, 262, 1.5],
+    [42, 62, -3],
+    [220, 44, 2.5],
+    [70, 328, 1.5],
+    [762, 50, -2],
+    [908, 66, 3],
+    [900, 328, 2],
   ];
   if (n <= 6) {
-    // Fill the sides evenly: left, right, left…
     const order = [0, 3, 1, 4, 2, 5];
     const used = order.slice(0, n).sort((a, b) => a - b);
     return used.map((i) => {
@@ -125,24 +132,33 @@ export function spotsFor(n: number): { x: number; y: number; r: number; scale: n
       return { x, y, r, scale: 1 };
     });
   }
-  const cols = n <= 8 ? 2 : 3;
-  const rows = Math.ceil(n / (cols * 2));
-  const scale = Math.min(1, cols === 2 ? 1 : 0.72, 2.3 / rows);
-  const w = 156 * scale;
-  const h = 214 * scale;
+  const perSide = Math.ceil(n / 2);
+  const cols = perSide <= 6 ? 2 : 3;
+  const rows = Math.ceil(perSide / cols);
+  const sides = [
+    { left: 16, room: BOXES_ON_CORK.x0 - 6 - 16 },
+    { left: BOXES_ON_CORK.x1 + 2, room: CORK_SIZE.w - 16 - (BOXES_ON_CORK.x1 + 2) },
+  ];
+  const gap = 12;
+  const roomH = CORK_SIZE.h - 32;
+  const scale = Math.min(
+    1,
+    (Math.min(...sides.map((s) => s.room)) - (cols - 1) * gap) / (cols * POSTER.w),
+    (roomH - (rows - 1) * gap) / (rows * POSTER.h),
+  );
+  const w = POSTER.w * scale;
+  const h = POSTER.h * scale;
   const turns = [-3, 2.5, -1.5, 2, -2.5, 1.5, -1, 3];
   const spots: { x: number; y: number; r: number; scale: number }[] = [];
   for (let i = 0; i < n; i++) {
-    const side = i % 2;
+    const side = sides[i % 2]!;
     const k = Math.floor(i / 2);
     const col = k % cols;
     const row = Math.floor(k / cols);
-    const left = side === 0 ? 20 : 764;
-    const room = side === 0 ? 340 : 310;
-    const gap = (room - cols * w) / Math.max(1, cols - 1);
+    const spread = (side.room - cols * w) / Math.max(1, cols - 1);
     spots.push({
-      x: Math.round(left + col * (w + gap)),
-      y: Math.round(18 + row * (h + 24) + (col % 2) * 12),
+      x: Math.round(side.left + col * (w + spread)),
+      y: Math.round(16 + row * (h + gap) + (col % 2) * 6),
       r: turns[i % turns.length]!,
       scale,
     });

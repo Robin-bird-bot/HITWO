@@ -47,6 +47,12 @@ interface HikerTokensProps {
   snowing?: boolean;
   /** Night: each token carries a lantern. */
   night?: boolean;
+  /**
+   * Night (39-phase-12c.md, #17): only the hiker holding each tile's lantern
+   * carries one; with headlamps, nobody does (their beams light the way).
+   */
+  lanternHolders?: ReadonlyMap<string, string>;
+  headlamps?: boolean;
 }
 
 export function HikerTokens({
@@ -59,6 +65,8 @@ export function HikerTokens({
   order = {},
   snowing = false,
   night = false,
+  lanternHolders,
+  headlamps = false,
 }: HikerTokensProps) {
   const place = usePlacer(section);
   const onMap = hikers.filter((h) => h.status !== 'abandoned');
@@ -138,24 +146,27 @@ export function HikerTokens({
           )}
         </TokenButton>
         {/* At night each hiker carries a lantern (36-phase-12b.md, section 4). */}
-        {night && !riding && (
-          <img
-            className={styles.lantern}
-            src={ASSETS.ui.lantern}
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-            data-dim={h.slept || undefined}
-            style={{
-              left: left + size * 0.72,
-              top: top + size * 0.42,
-              width: Math.round(size * 0.5),
-              height: Math.round(size * 0.7),
-              zIndex: z + 1,
-              animationDelay: `${-(h.id.length % 5) * 0.3}s`,
-            }}
-          />
-        )}
+        {night &&
+          !riding &&
+          !headlamps &&
+          (!lanternHolders || lanternHolders.get(h.tileId) === h.id) && (
+            <img
+              className={styles.lantern}
+              src={ASSETS.ui.lantern}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              data-dim={h.slept || undefined}
+              style={{
+                left: left + size * 0.72,
+                top: top + size * 0.42,
+                width: Math.round(size * 0.5),
+                height: Math.round(size * 0.7),
+                zIndex: z + 1,
+                animationDelay: `${-(h.id.length % 5) * 0.3}s`,
+              }}
+            />
+          )}
         {order[h.id] !== undefined && (
           <span
             className={styles.tokenTurn}

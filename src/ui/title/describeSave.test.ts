@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STARTING_PARTY } from '../../content/characters';
 import { applyAction, createGame, deserialize, serialize } from '../../engine';
-import { describeSave } from './describeSave';
+import { describeSave, shortSave } from './describeSave';
 
 describe('the Continue button', () => {
   it('describes the saved hike', () => {
@@ -23,5 +23,12 @@ describe('the Continue button', () => {
       game = applyAction(game, { type: 'abandon', hikerId: h.id });
     }
     expect(describeSave(game)).toBe('Hike over · Day 1 · Meadow');
+  });
+});
+
+describe('the pixel title (39-phase-12c.md, section 24)', () => {
+  it('has a short save line under CONTINUE', () => {
+    const game = createGame({ seed: 8, hikers: STARTING_PARTY });
+    expect(shortSave(game)).toBe('DAY 1 · MEADOW');
   });
 });

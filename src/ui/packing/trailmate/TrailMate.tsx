@@ -17,7 +17,7 @@ import {
 import { BALANCE } from '../../../config/balance';
 import { asset, ASSETS } from '../../../config/assets';
 import { ITEMS } from '../../../content/items';
-import { owed, type ReelSymbol } from '../../../packing/logic';
+import { bundleParts, bundleSize, owed, type ReelSymbol } from '../../../packing/logic';
 import { Icon } from '../../icons/Icon';
 import { TYPE_ICON } from '../../items/itemLook';
 import { portraitArt } from '../../hikers/portraitArt';
@@ -91,26 +91,49 @@ function Brackets() {
   );
 }
 
+/** The acorn cap in LCD greens (bundles with caps, 39-phase-12c.md #1). */
+export function GreenCap({ className }: { className?: string }) {
+  const url = useGreenArt(ASSETS.icons.acornCaps);
+  return url ? (
+    <img className={className} src={url} alt="" draggable={false} />
+  ) : (
+    <span className={className} />
+  );
+}
+
 /** A reel's symbol: green art in bright type brackets, or a bundle's green resource icons. */
 export function TrailMateSymbol({ value }: { value: ReelSymbol }) {
   if (value.kind === 'bundle') {
-    const n = value.resources.length;
+    const parts = bundleParts(value);
+    const n = parts.length;
     const rows = n <= 3 ? [n] : n === 4 ? [2, 2] : [3, 2];
     let k = 0;
     return (
       <div
         className={join(styles.gbun, styles[`n${Math.min(n, 5)}`], n >= 5 && styles.b5)}
-        style={{ '--tc': sizeColor(n) } as CSSProperties}
+        style={{ '--tc': value.capsOnly ? GOLD : sizeColor(n) } as CSSProperties}
       >
         <Brackets />
         {rows.map((count, r) => (
           <div key={r} className={styles.brow}>
-            {value.resources.slice(k, (k += count)).map((id, j) => (
-              <img key={j} className={styles.px} src={greenResource(id)} alt="" draggable={false} />
-            ))}
+            {parts
+              .slice(k, (k += count))
+              .map((id, j) =>
+                id === 'cap' ? (
+                  <GreenCap key={j} className={styles.px} />
+                ) : (
+                  <img
+                    key={j}
+                    className={styles.px}
+                    src={greenResource(id)}
+                    alt=""
+                    draggable={false}
+                  />
+                ),
+              )}
           </div>
         ))}
-        <span className={styles.szc}>×{n}</span>
+        <span className={styles.szc}>{value.capsOnly ? 'CAPS' : `×${n}`}</span>
       </div>
     );
   }
@@ -533,7 +556,7 @@ export function TrailMateMachine({
         });
         if (
           (value.kind === 'item' && value.tier >= 2) ||
-          (value.kind === 'bundle' && value.resources.length >= 5)
+          (value.kind === 'bundle' && bundleSize(value) >= 5)
         ) {
           kit.burst(r.x + r.w / 2, r.y + r.h / 2, 'pix', 34, {
             speed: 8,
@@ -846,7 +869,9 @@ export function TrailMateMachine({
               const color = off
                 ? '#5e7a52'
                 : v.kind === 'bundle'
-                  ? sizeColor(v.resources.length)
+                  ? v.capsOnly
+                    ? GOLD
+                    : sizeColor(bundleSize(v))
                   : v.tier === 3
                     ? TIER3
                     : v.tier === 2
@@ -859,7 +884,9 @@ export function TrailMateMachine({
                     ? 'READY'
                     : 'OFFLINE'
                 : v.kind === 'bundle'
-                  ? `×${v.resources.length} BUNDLE`
+                  ? v.capsOnly
+                    ? `${v.caps ?? 0} CAPS`
+                    : `×${bundleSize(v)} BUNDLE`
                   : `${TYPE_LABEL[v.type]}${TIER_SUFFIX[v.tier]}`;
               return (
                 <span

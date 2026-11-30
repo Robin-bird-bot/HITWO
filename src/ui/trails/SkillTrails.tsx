@@ -172,7 +172,6 @@ export function SkillTrails({
               {shape.contours.map((d, i) => (
                 <path key={i} d={d} className={styles.contour} />
               ))}
-              <path d={shape.trunk} className={styles.trunk} />
               {view.map((t, c) =>
                 t.steps.map((s, k) => (
                   <path
@@ -197,6 +196,18 @@ export function SkillTrails({
             >
               TRAILHEAD
             </span>
+            {/* A gate on the path into a step that waits on party level (39-phase-12c.md, #19). */}
+            {view.map((t, c) =>
+              t.steps.map((s, k) =>
+                s.state === 'notYet' && s.needLevel !== undefined ? (
+                  <PartyGate
+                    key={`gate-${s.step.id}`}
+                    at={shape.columns[c]!.gates[k]!}
+                    level={s.needLevel}
+                  />
+                ) : null,
+              ),
+            )}
             {view.map((t, c) => (
               <span
                 key={t.tree.id}
@@ -317,9 +328,6 @@ function StepBadge({
           {step.cost} {step.cost === 1 ? 'PT' : 'PTS'}
         </span>
       )}
-      {step.state === 'notYet' && step.needLevel !== undefined && (
-        <span className={styles.need}>PARTY LV {step.needLevel}</span>
-      )}
       {step.levels > 1 && (
         <span className={styles.pips} aria-hidden="true">
           {Array.from({ length: step.levels }, (_, i) => (
@@ -328,6 +336,27 @@ function StepBadge({
         </span>
       )}
     </button>
+  );
+}
+
+/** A wooden gate across the trail, with its sign: PARTY LEVEL N. */
+function PartyGate({ at, level }: { at: { x: number; y: number }; level: number }) {
+  return (
+    <span
+      className={styles.gate}
+      style={{ left: at.x, top: at.y }}
+      role="img"
+      aria-label={`Gate: opens at party level ${level}`}
+    >
+      <svg width="64" height="30" viewBox="0 0 64 30" aria-hidden="true">
+        <rect x="2" y="2" width="6" height="27" rx="1.5" />
+        <rect x="56" y="2" width="6" height="27" rx="1.5" />
+        <rect x="8" y="8" width="48" height="4" />
+        <rect x="8" y="18" width="48" height="4" />
+        <path d="M10 22 L54 8" />
+      </svg>
+      <span className={styles.gateSign}>PARTY LEVEL {level}</span>
+    </span>
   );
 }
 
