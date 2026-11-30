@@ -1,0 +1,31 @@
+/*
+ * While a main window is open (the challenge preview, crafting, scavenging,
+ * the station, the infoboard and the rest), every other panel hides, and
+ * comes back when it closes (39-phase-12c.md, #12). `display: contents`
+ * keeps each panel in its own place on the stacking scale.
+ */
+.panels {
+  display: contents;
+}
+
+.panels > * {
+  transition:
+    opacity 0.18s ease,
+    visibility 0s linear 0s;
+}
+
+.panels[data-hidden] > * {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transition:
+    opacity 0.18s ease,
+    visibility 0s linear 0.18s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panels > *,
+  .panels[data-hidden] > * {
+    transition: none;
+  }
+}

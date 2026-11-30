@@ -3,6 +3,8 @@
 .flow {
   position: absolute;
   inset: 0;
+  /* A window over the map (36-phase-12b.md, section 1): above the panels. */
+  z-index: var(--layer-windows);
 }
 
 /* Test mode: switch the art style mid-game. On the turned GPS's knob end, outside its screen. */
