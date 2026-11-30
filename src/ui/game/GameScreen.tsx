@@ -621,7 +621,7 @@ export function GameScreen({
   /** A portrait or token clicked: select them, or (with `add`) put them in or out of the group. */
   // A usable trait's badge was tapped: pick that hiker and open the Abilities panel at it.
   const [abilityFocus, setAbilityFocus] = useState<AbilityFocus | null>(null);
-  const useTrait = (id: HikerId, abilityId: string) => {
+  const focusTrait = (id: HikerId, abilityId: string) => {
     pickHiker(id);
     setPanelCollapsed('turn', false);
     if (wheelLook) {
@@ -1725,7 +1725,7 @@ export function GameScreen({
                       }}
                       onAbandon={setConfirmAbandon}
                       onInjure={setConfirmInjure}
-                      onUseTrait={useTrait}
+                      onUseTrait={focusTrait}
                       onTrails={openTrails}
                       onToggleTrait={toggleTrait}
                     />
@@ -1754,6 +1754,8 @@ export function GameScreen({
                         onFeature={() => setShopTile(selected.tileId)}
                         onInfoboard={openInfoboard}
                         group={group}
+                        onUseTrait={(abilityId) => focusTrait(selected.id, abilityId)}
+                        onToggleTrait={(traitId) => toggleTrait(selected.id, traitId)}
                       />
                     )}
                   </>
@@ -1783,7 +1785,7 @@ export function GameScreen({
                       }}
                       onAbandon={setConfirmAbandon}
                       onInjure={setConfirmInjure}
-                      onUseTrait={useTrait}
+                      onUseTrait={focusTrait}
                       onTrails={openTrails}
                       onToggleTrait={toggleTrait}
                     />
@@ -1804,6 +1806,8 @@ export function GameScreen({
                         onFeature={() => setShopTile(selected.tileId)}
                         onInfoboard={openInfoboard}
                         group={group}
+                        onUseTrait={(abilityId) => focusTrait(selected.id, abilityId)}
+                        onToggleTrait={(traitId) => toggleTrait(selected.id, traitId)}
                       />
                     )}
                   </>

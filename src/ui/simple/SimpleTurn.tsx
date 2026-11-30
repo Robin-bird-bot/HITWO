@@ -7,6 +7,7 @@
 import { useState, type ReactNode } from 'react';
 import { abilitiesFor, type Action, type GameState, type Hiker, type HikerId } from '../../engine';
 import { Icon } from '../icons/Icon';
+import { TraitButtons } from '../traits/TraitButtons';
 import { nothingToDoReason, simpleActions, type ActionId } from '../panels/hikerInfo';
 import { Panel } from '../panels/Panel';
 import {
@@ -51,6 +52,10 @@ interface SimpleTurnProps {
   focusAbility?: AbilityFocus | undefined;
   /** The action wheel is on: the actions and abilities are on the wheel (35, section 4). */
   wheel?: boolean;
+  /** A usable trait's button: open the Abilities panel at it (39-phase-12c.md, #9). */
+  onUseTrait?(abilityId: string): void;
+  /** A toggle trait's button: switch it. */
+  onToggleTrait?(traitId: string): void;
 }
 
 export function SimpleTurn({
@@ -70,6 +75,8 @@ export function SimpleTurn({
   group,
   focusAbility,
   wheel = false,
+  onUseTrait,
+  onToggleTrait,
 }: SimpleTurnProps) {
   const actions = simpleActions(state, hiker, group);
   // Why a red action is stopped, after tapping it.
@@ -94,6 +101,14 @@ export function SimpleTurn({
         aside={<span>{PHASE_NAME[state.phase]}</span>}
       >
         <div className={styles.scroll}>
+          {hiker.status === 'active' && (
+            <TraitButtons
+              state={state}
+              hiker={hiker}
+              {...(onUseTrait ? { onUse: onUseTrait } : {})}
+              {...(onToggleTrait ? { onToggle: onToggleTrait } : {})}
+            />
+          )}
           {hiker.status !== 'active' ? (
             <OutCard state={state} hiker={hiker} {...(onAbandon ? { onAbandon } : {})} />
           ) : wheel ? null : (

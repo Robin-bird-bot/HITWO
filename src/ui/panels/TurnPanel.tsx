@@ -39,6 +39,7 @@ import { BoostChips } from '../items/BoostChips';
 import { itemVerbs } from '../items/whatItDoes';
 import { badgeColors, traitBadges } from '../traits/badges';
 import { TraitBadge } from '../traits/TraitBadge';
+import { TraitButtons } from '../traits/TraitButtons';
 import styles from './TurnPanel.module.css';
 
 const PHASE_NAME = { morning: 'Morning', afternoon: 'Afternoon', night: 'Night' } as const;
@@ -75,6 +76,10 @@ interface TurnPanelProps {
    * End phase.
    */
   wheel?: boolean;
+  /** A usable trait's button: open the Abilities panel at it (39-phase-12c.md, #9). */
+  onUseTrait?(abilityId: string): void;
+  /** A toggle trait's button: switch it. */
+  onToggleTrait?(traitId: string): void;
 }
 
 export function TurnPanel({
@@ -93,6 +98,8 @@ export function TurnPanel({
   group,
   focusAbility,
   wheel = false,
+  onUseTrait,
+  onToggleTrait,
 }: TurnPanelProps) {
   return (
     <Panel
@@ -106,6 +113,14 @@ export function TurnPanel({
       aside={<span>{PHASE_NAME[state.phase]}</span>}
     >
       <div className={styles.scroll}>
+        {hiker.status === 'active' && (
+          <TraitButtons
+            state={state}
+            hiker={hiker}
+            {...(onUseTrait ? { onUse: onUseTrait } : {})}
+            {...(onToggleTrait ? { onToggle: onToggleTrait } : {})}
+          />
+        )}
         {hiker.status === 'active' ? (
           !wheel && (
             <>
