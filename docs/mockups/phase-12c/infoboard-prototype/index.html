@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trail Infoboard, Phase 12c</title>
+<style>
+@font-face{font-family:EditUndo;src:url(fonts/edit-undo.ttf) format('truetype');font-display:block}
+@font-face{font-family:'DM Sans';src:url(fonts/dm-sans-latin-400-normal.woff2) format('woff2');font-weight:400}
+@font-face{font-family:'DM Sans';src:url(fonts/dm-sans-latin-500-normal.woff2) format('woff2');font-weight:500}
+@font-face{font-family:'DM Sans';src:url(fonts/dm-sans-latin-700-normal.woff2) format('woff2');font-weight:700}
+@font-face{font-family:'Pixelify Sans';src:url(fonts/pixelify-sans-latin-400-normal.woff2) format('woff2');font-weight:400}
+@font-face{font-family:'Pixelify Sans';src:url(fonts/pixelify-sans-latin-600-normal.woff2) format('woff2');font-weight:600}
+*{box-sizing:border-box}
+body{margin:0;width:1600px;height:1000px;overflow:hidden;background:#101512;font-family:'DM Sans',sans-serif}
+.stage{position:relative;width:1600px;height:1000px;overflow:hidden}
+/* The live map behind, blurred (in the game: backdrop-filter on the map) */
+.bg{position:absolute;inset:-40px;background:url(img/map.jpg) center/cover;filter:blur(14px) saturate(.95) brightness(.6) sepia(.15)}
+.scrim{position:absolute;inset:0;background:radial-gradient(ellipse 70% 75% at 50% 45%,rgba(10,16,12,.05),rgba(8,12,10,.62) 100%)}
+.eu{font-family:EditUndo,monospace}
+.px{font-family:'Pixelify Sans',monospace}
+
+/* Posts */
+.post{position:absolute;top:150px;width:56px;height:880px;background:url(tex/bark.webp) 0 0/256px;border-radius:10px 10px 0 0;
+  box-shadow:inset 14px 0 18px rgba(0,0,0,.55),inset -12px 0 16px rgba(0,0,0,.6),inset 0 0 0 1px rgba(0,0,0,.4),6px 10px 24px rgba(0,0,0,.5)}
+.post::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.25),rgba(255,230,190,.10) 40%,rgba(0,0,0,.15) 70%,rgba(0,0,0,.4));border-radius:inherit}
+.post.l{left:196px}.post.r{left:1348px}
+
+/* Roof */
+.roof{position:absolute;left:150px;top:34px;width:1300px;height:140px}
+.roof svg{position:absolute;inset:0;filter:drop-shadow(0 12px 14px rgba(0,0,0,.55))}
+.fascia{position:absolute;left:176px;top:164px;width:1248px;height:24px;background:url(tex/wood-sign.webp) 0 0/512px;border-radius:3px;
+  box-shadow:inset 0 2px 0 rgba(255,220,170,.12),inset 0 -3px 4px rgba(0,0,0,.5),0 8px 14px rgba(0,0,0,.45)}
+
+/* Board frame and cork */
+.frame{position:absolute;left:236px;top:190px;width:1128px;height:640px;border-radius:4px;
+  background:url(tex/wood-plank.webp) 0 0/512px;box-shadow:inset 0 0 0 2px rgba(0,0,0,.35),inset 0 3px 0 rgba(255,220,170,.12),0 18px 30px rgba(0,0,0,.5)}
+.frame::before{content:'';position:absolute;inset:0;border-radius:4px;background:linear-gradient(180deg,rgba(255,220,160,.06),rgba(0,0,0,.18))}
+.cork{position:absolute;left:24px;top:24px;right:24px;bottom:24px;background:url(tex/cork.webp) 0 0/384px;border-radius:2px;
+  box-shadow:inset 0 0 0 2px rgba(40,22,8,.55),inset 0 10px 22px rgba(30,16,4,.55),inset 0 -4px 14px rgba(30,16,4,.35),inset 8px 0 14px rgba(30,16,4,.3),inset -8px 0 14px rgba(30,16,4,.3)}
+.bolt{position:absolute;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#d9cfbd,#7d7466 55%,#3c372f);box-shadow:0 1px 1px rgba(0,0,0,.6)}
+
+/* Header sign: routed wood with cream-filled letters */
+.sign{position:absolute;left:470px;top:150px;width:660px;height:92px;border-radius:14px;background:url(tex/wood-sign.webp) 0 0/512px;
+  box-shadow:inset 0 0 0 3px rgba(0,0,0,.35),inset 0 3px 0 rgba(255,220,170,.14),inset 0 -6px 10px rgba(0,0,0,.5),0 14px 22px rgba(0,0,0,.55)}
+.sign::before{content:'';position:absolute;inset:9px;border-radius:9px;border:2px solid rgba(233,220,184,.55);box-shadow:inset 0 1px 0 rgba(0,0,0,.6),0 1px 0 rgba(255,235,200,.12)}
+.sign h1{position:absolute;left:0;right:0;top:15px;margin:0;text-align:center;font-family:EditUndo,monospace;font-size:46px;letter-spacing:7px;color:#efe3c2;
+  text-shadow:0 -2px 0 rgba(0,0,0,.75),0 1px 0 rgba(255,240,205,.25)}
+.sign p{position:absolute;left:0;right:0;top:63px;margin:0;text-align:center;font-family:'Pixelify Sans',monospace;font-weight:600;font-size:12px;letter-spacing:4px;color:#cdbb90;opacity:.9}
+
+/* Posters */
+.poster{position:absolute;width:170px;padding:12px 12px 12px;background:url(tex/paper.webp) 0 0/256px;border-radius:2px;
+  box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 10px 16px rgba(25,12,2,.45),0 2px 3px rgba(25,12,2,.35)}
+.poster::after{content:'';position:absolute;right:0;bottom:0;width:26px;height:26px;background:linear-gradient(135deg,rgba(0,0,0,0) 50%,rgba(120,95,60,.35) 50%,rgba(240,230,205,.9) 62%);border-radius:0 0 2px 0}
+.poster .art{height:122px;background-size:cover;background-position:center;border:1px solid rgba(60,40,20,.5);filter:sepia(.18) saturate(.92) contrast(1.02);position:relative}
+.poster .art::after{content:'';position:absolute;inset:0;background:url(tex/paper.webp) 0 0/256px;mix-blend-mode:multiply;opacity:.35}
+.poster h3{margin:10px 0 2px;font-family:EditUndo,monospace;font-size:18px;line-height:1;letter-spacing:1px;color:#2a2118}
+.poster .row{display:flex;justify-content:space-between;align-items:center;margin-top:6px}
+.poster .kind{font-family:'Pixelify Sans',monospace;font-size:11px;letter-spacing:1.5px;color:#6b5b47}
+.tier{white-space:nowrap;font-family:EditUndo,monospace;font-size:12px;letter-spacing:1px;color:#f3ead5;background:#2d3a2a;padding:3px 7px 2px;border-radius:3px}
+.back{position:absolute;width:150px;height:204px;background:url(tex/kraft.webp) 0 0/256px;border-radius:2px;
+  box-shadow:0 10px 16px rgba(25,12,2,.45),0 2px 3px rgba(25,12,2,.35),inset 0 0 0 1px rgba(60,40,20,.25)}
+.back .q{position:absolute;left:0;right:0;top:38px;text-align:center;font-family:EditUndo,monospace;font-size:96px;line-height:1;color:rgba(70,45,22,.55);transform:rotate(-6deg)}
+.back .stamp{position:absolute;left:16px;right:16px;bottom:24px;border:2px solid rgba(90,40,25,.6);color:rgba(90,40,25,.7);border-radius:3px;text-align:center;
+  font-family:'Pixelify Sans',monospace;font-weight:600;font-size:12px;letter-spacing:2px;padding:4px 0;transform:rotate(-3deg)}
+.pin{position:absolute;width:20px;height:20px;border-radius:50%;z-index:5;
+  box-shadow:3px 5px 4px rgba(20,8,0,.45)}
+.pin::after{content:'';position:absolute;left:5px;top:4px;width:6px;height:5px;border-radius:50%;background:rgba(255,255,255,.75)}
+.pin.red{background:radial-gradient(circle at 40% 38%,#ff7b6a,#d23a2a 55%,#8e1d14)}
+.pin.yel{background:radial-gradient(circle at 40% 38%,#ffe38a,#e0b129 55%,#9a7410)}
+.pin.blu{background:radial-gradient(circle at 40% 38%,#8cc6ff,#2f79c8 55%,#1a4a80)}
+.pin.grn{background:radial-gradient(circle at 40% 38%,#a6e39a,#3f9a46 55%,#205a26)}
+.tack{position:absolute;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#fff,#b9b9b9 45%,#6d6d6d);box-shadow:2px 3px 3px rgba(20,8,0,.45);z-index:5}
+
+/* The laminated map */
+.map{position:absolute;left:400px;top:58px;width:330px;height:352px;background:#f5f1e6;padding:12px;border-radius:3px;
+  box-shadow:0 14px 22px rgba(25,12,2,.5),0 2px 3px rgba(25,12,2,.4)}
+.map svg{display:block;width:306px;height:304px}
+.map .gloss{position:absolute;inset:0;border-radius:3px;background:linear-gradient(118deg,rgba(255,255,255,0) 22%,rgba(255,255,255,.22) 34%,rgba(255,255,255,0) 46%,rgba(255,255,255,0) 70%,rgba(255,255,255,.1) 78%,rgba(255,255,255,0) 86%);pointer-events:none}
+.map .cap{position:absolute;left:12px;right:12px;bottom:9px;display:flex;justify-content:space-between;font-family:'Pixelify Sans',monospace;font-weight:600;font-size:11px;letter-spacing:2px;color:#4b4234}
+
+/* Notes */
+.sticky{position:absolute;width:118px;padding:14px 10px 12px;background:linear-gradient(#f9e27e,#f2d566);font-family:EditUndo,monospace;font-size:14px;line-height:1.35;letter-spacing:1px;color:#4a3a12;text-align:center;
+  box-shadow:0 8px 12px rgba(25,12,2,.4)}
+.tape{position:absolute;width:64px;height:20px;background:rgba(240,232,210,.62);box-shadow:0 1px 2px rgba(0,0,0,.2);border-left:1px dashed rgba(0,0,0,.08);border-right:1px dashed rgba(0,0,0,.08)}
+.card{position:absolute;width:132px;padding:16px 10px 12px;background:url(tex/paper.webp) 0 0/256px;
+  background-image:url(tex/paper.webp),repeating-linear-gradient(transparent 0 17px,rgba(80,120,170,.25) 17px 18px);background-blend-mode:multiply;
+  font-family:EditUndo,monospace;font-size:14px;line-height:18px;letter-spacing:1px;color:#2c3e57;text-align:center;box-shadow:0 8px 12px rgba(25,12,2,.4)}
+
+/* The fee boxes ("iron rangers") */
+.box{position:absolute;top:688px;width:206px;height:150px;z-index:6}
+.box .body{position:absolute;left:0;right:0;top:14px;bottom:0;border-radius:8px;background:url(tex/steel-green.webp) 0 0/256px;
+  box-shadow:inset 0 2px 0 rgba(200,255,220,.18),inset 0 -8px 12px rgba(0,0,0,.45),inset 10px 0 12px rgba(0,0,0,.25),inset -10px 0 12px rgba(0,0,0,.3),0 14px 20px rgba(0,0,0,.55)}
+.box .lid{position:absolute;left:14px;right:14px;top:0;height:24px;border-radius:6px 6px 2px 2px;background:url(tex/steel-green.webp) 40px 0/256px;
+  box-shadow:inset 0 2px 0 rgba(200,255,220,.25),inset 0 -4px 6px rgba(0,0,0,.45),0 3px 4px rgba(0,0,0,.4)}
+.box .slot{position:absolute;left:58px;right:58px;top:8px;height:7px;border-radius:4px;background:#0b140e;box-shadow:inset 0 2px 2px rgba(0,0,0,.9),0 1px 0 rgba(200,255,220,.2)}
+.box .plate{position:absolute;left:18px;right:18px;top:40px;height:76px;border-radius:5px;background:linear-gradient(#efe5c9,#dccfa9);
+  box-shadow:inset 0 0 0 2px rgba(60,40,20,.35),0 2px 2px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.box .price{display:flex;align-items:center;gap:8px;font-family:EditUndo,monospace;font-size:34px;color:#2c2014;line-height:1}
+.box .price img{width:40px;height:40px;object-fit:contain;filter:drop-shadow(0 2px 1px rgba(0,0,0,.35))}
+.box .what{font-family:EditUndo,monospace;font-size:13px;letter-spacing:2px;color:#3c4a33}
+.box .rivet{position:absolute;width:8px;height:8px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#9fbfa9,#2b4635 60%,#14231a);box-shadow:0 1px 1px rgba(0,0,0,.6)}
+.box .chip{position:absolute;height:3px;border-radius:2px;background:rgba(150,140,120,.55)}
+
+/* Ledge, purse, close */
+.ledge{position:absolute;left:222px;top:826px;width:1156px;height:30px;border-radius:3px;background:url(tex/wood-plank.webp) 0 100px/512px;
+  box-shadow:inset 0 3px 0 rgba(255,220,170,.16),inset 0 -6px 8px rgba(0,0,0,.45),0 16px 24px rgba(0,0,0,.55)}
+.purse{position:absolute;left:40px;top:872px;width:232px;height:84px;border-radius:12px;background:#6d3f21;
+  background:radial-gradient(ellipse at 30% 20%,rgba(255,220,180,.18),rgba(0,0,0,0) 60%),url(tex/kraft.webp) 0 0/256px;background-color:#6d3f21;background-blend-mode:normal,multiply;
+  box-shadow:inset 0 0 0 2px rgba(0,0,0,.35),inset 0 2px 0 rgba(255,220,180,.2),0 12px 20px rgba(0,0,0,.55)}
+.purse::before{content:'';position:absolute;inset:7px;border-radius:8px;border:2px dashed rgba(240,215,170,.55)}
+.purse img{position:absolute;left:18px;top:14px;width:56px;height:56px;object-fit:contain;filter:drop-shadow(0 3px 2px rgba(0,0,0,.5))}
+.purse .t{position:absolute;left:86px;top:24px;font-family:EditUndo,monospace;font-size:14px;letter-spacing:2px;line-height:1.2;color:#f1e2bf}
+.purse .n{position:absolute;right:22px;top:16px;font-family:EditUndo,monospace;font-size:46px;color:#f6e7c2;text-shadow:0 2px 0 rgba(0,0,0,.45)}
+.close{position:absolute;right:40px;top:36px;width:58px;height:58px;border-radius:50%;border:none;background:url(tex/wood-sign.webp) 0 0/256px;
+  box-shadow:inset 0 0 0 3px rgba(233,220,184,.5),inset 0 3px 0 rgba(255,230,190,.15),0 8px 14px rgba(0,0,0,.55);color:#efe3c2;font-family:EditUndo,monospace;font-size:26px;cursor:pointer}
+.hint{position:absolute;left:330px;right:330px;top:878px;text-align:center;color:#e7ddc6;font-size:15px;line-height:1.5;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.hint b{font-family:EditUndo,monospace;font-weight:400;letter-spacing:1.5px;color:#f4e6bd}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="bg"></div><div class="scrim"></div>
+
+  <div class="post l"></div><div class="post r"></div>
+
+  <div class="roof"><svg id="roof" width="1300" height="140" viewBox="0 0 1300 140" aria-hidden="true"></svg></div>
+  <div class="fascia"></div>
+
+  <div class="frame">
+    <span class="bolt" style="left:7px;top:7px"></span><span class="bolt" style="right:7px;top:7px"></span>
+    <span class="bolt" style="left:7px;bottom:7px"></span><span class="bolt" style="right:7px;bottom:7px"></span>
+    <div class="cork">
+      <!-- left column -->
+      <div class="poster" style="left:42px;top:76px;transform:rotate(-3deg)">
+        <div class="art" style="background-image:url(img/bear-country.jpg)"></div>
+        <h3>BEAR COUNTRY</h3>
+        <div class="row"><span class="kind">MINIGAME</span><span class="tier">TIER I</span></div>
+      </div>
+      <span class="pin red" style="left:116px;top:62px"></span>
+
+      <div class="poster" style="left:220px;top:58px;transform:rotate(2.5deg)">
+        <div class="art" style="background-image:url(img/fox-with-a-specific-taste.jpg)"></div>
+        <h3>FOX WITH A SPECIFIC TASTE</h3>
+        <div class="row"><span class="kind">COST CARD</span><span class="tier">TIER I</span></div>
+      </div>
+      <span class="pin yel" style="left:296px;top:46px"></span>
+
+      <div class="back" style="left:70px;top:342px;transform:rotate(1.5deg)"><div class="q">?</div><div class="stamp">1 CAP TO PIN</div></div>
+      <span class="pin blu" style="left:136px;top:330px"></span>
+
+      <div class="sticky" style="left:252px;top:318px;transform:rotate(-4deg)">PACK IT IN<br>PACK IT OUT</div>
+      <span class="tape" style="left:278px;top:308px;transform:rotate(-8deg)"></span>
+
+      <!-- the map -->
+      <div class="map">
+        <svg viewBox="0 6 306 338" preserveAspectRatio="none" aria-label="Meadow trail map" role="img">
+          <rect width="306" height="350" fill="#e8e0c4"/>
+          <path d="M0 70 C60 50 110 95 170 80 S260 40 306 60 L306 0 L0 0Z" fill="#cfd8a8"/>
+          <path d="M0 260 C70 240 120 280 190 262 S270 230 306 250 L306 350 L0 350Z" fill="#c4d09a"/>
+          <path d="M0 175 C80 160 140 200 220 182 S290 170 306 176 L306 214 C260 206 220 224 160 222 S40 196 0 210Z" fill="#d8dcb2" opacity=".8"/>
+          <g fill="none" stroke="#9c8f6a" stroke-width="1" opacity=".55">
+            <path d="M0 110 C70 92 130 132 200 116 S280 92 306 102"/><path d="M0 132 C70 116 140 152 210 138 S280 118 306 126"/>
+            <path d="M0 296 C80 276 140 312 210 296 S280 272 306 282"/><path d="M0 316 C80 300 150 330 220 318 S286 298 306 304"/>
+          </g>
+          <path d="M196 0 C186 60 212 110 194 170 S172 260 198 350" fill="none" stroke="#7fb0c8" stroke-width="9" stroke-linecap="round"/>
+          <path d="M196 0 C186 60 212 110 194 170 S172 260 198 350" fill="none" stroke="#a7cddd" stroke-width="3" stroke-linecap="round"/>
+          <g fill="#4f7a3a">
+            <path d="M40 60l7 14h-14z"/><path d="M58 52l7 14h-14z"/><path d="M76 62l7 14h-14z"/><path d="M250 48l7 14h-14z"/><path d="M268 58l7 14h-14z"/>
+            <path d="M30 240l7 14h-14z"/><path d="M48 250l7 14h-14z"/><path d="M240 238l7 14h-14z"/><path d="M258 246l7 14h-14z"/><path d="M276 236l7 14h-14z"/>
+            <path d="M36 300l7 14h-14z"/><path d="M54 310l7 14h-14z"/>
+          </g>
+          <path d="M118 318 L108 280 L136 246 L120 210 L150 176 L128 140 L150 104 L132 64 L148 36" fill="none" stroke="#a8332a" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round"/>
+          <g transform="translate(140 18)"><rect x="0" y="6" width="22" height="13" fill="#2c2a24"/><rect x="0" y="0" width="2.5" height="30" fill="#2c2a24"/></g>
+          <text x="168" y="30" font-family="Pixelify Sans" font-weight="600" font-size="10" letter-spacing="1.5" fill="#2c2a24">CHECKPOINT</text>
+          <circle cx="118" cy="318" r="7" fill="#c43a2c" stroke="#fff" stroke-width="2"/>
+          <text x="132" y="322" font-family="Pixelify Sans" font-weight="600" font-size="10" letter-spacing="1.5" fill="#2c2a24">YOU ARE HERE</text>
+          <g transform="translate(270 300)" fill="#2c2a24"><path d="M0 -14 L5 0 L0 -3 L-5 0Z"/><text x="-3" y="12" font-family="Pixelify Sans" font-size="9">N</text></g>
+        </svg>
+        <div class="cap"><span>MEADOW · BIOME I</span><span>1 TILE ≈ ¼ MI</span></div>
+        <div class="gloss"></div>
+      </div>
+      <span class="tack" style="left:402px;top:60px"></span><span class="tack" style="left:716px;top:60px"></span>
+      <span class="tack" style="left:402px;top:398px"></span><span class="tack" style="left:716px;top:398px"></span>
+
+      <!-- right column -->
+      <div class="back" style="left:762px;top:64px;transform:rotate(-2deg)"><div class="q">?</div><div class="stamp">1 CAP TO PIN</div></div>
+      <span class="pin grn" style="left:828px;top:52px"></span>
+
+      <div class="poster" style="left:912px;top:80px;transform:rotate(3deg);width:156px">
+        <div class="art" style="background-image:url(img/leeches.jpg);height:104px"></div>
+        <h3>LEECHES</h3>
+        <div class="row"><span class="kind">MINIGAME</span><span class="tier">TIER II</span></div>
+      </div>
+      <span class="pin red" style="left:980px;top:68px"></span>
+
+      <div class="back" style="left:900px;top:342px;transform:rotate(2deg)"><div class="q">?</div><div class="stamp">1 CAP TO PIN</div></div>
+      <span class="pin yel" style="left:966px;top:330px"></span>
+
+      <div class="card" style="left:758px;top:356px;transform:rotate(-5deg)">STAY ON<br>THE TRAIL</div>
+      <span class="pin blu" style="left:816px;top:350px"></span>
+    </div>
+  </div>
+
+  <div class="sign"><h1>MEADOW TRAILHEAD</h1><p>TRAIL INFORMATION</p>
+    <span class="bolt" style="left:20px;top:41px"></span><span class="bolt" style="right:20px;top:41px"></span></div>
+
+  <!-- the two fee boxes -->
+  <div class="box" style="left:582px">
+    <div class="body"></div><div class="lid"><div class="slot"></div></div>
+    <span class="rivet" style="left:10px;top:28px"></span><span class="rivet" style="right:10px;top:28px"></span><span class="rivet" style="left:10px;bottom:10px"></span><span class="rivet" style="right:10px;bottom:10px"></span>
+    <span class="chip" style="left:30px;bottom:14px;width:14px"></span><span class="chip" style="right:44px;top:30px;width:9px"></span>
+    <div class="plate"><div class="price"><img src="img/acorn-caps.png" alt="">1</div><div class="what">PIN ONE MORE</div></div>
+  </div>
+  <div class="box" style="left:812px">
+    <div class="body"></div><div class="lid"><div class="slot"></div></div>
+    <span class="rivet" style="left:10px;top:28px"></span><span class="rivet" style="right:10px;top:28px"></span><span class="rivet" style="left:10px;bottom:10px"></span><span class="rivet" style="right:10px;bottom:10px"></span>
+    <span class="chip" style="left:120px;bottom:12px;width:12px"></span><span class="chip" style="left:36px;top:32px;width:8px"></span>
+    <div class="plate"><div class="price"><img src="img/acorn-caps.png" alt="">3</div><div class="what">WHERE IS IT?</div></div>
+  </div>
+
+  <div class="ledge"></div>
+
+  <div class="purse"><img src="img/acorn-caps.png" alt=""><div class="t">PARTY<br>PURSE</div><div class="n">5</div></div>
+  <div class="hint"><b>HOVER A POSTER</b> to read it. Drop 1 cap to pin up another, or 3 to find one on the map.</div>
+  <button class="close" aria-label="Close">✕</button>
+</div>
+<script>
+// Cedar shingles on a gabled roof: rows of random-width shingles, clipped to the roof's shape.
+(function(){
+  const svg=document.getElementById('roof'), NS='http://www.w3.org/2000/svg';
+  let seed=7; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+  const defs=document.createElementNS(NS,'defs');
+  defs.innerHTML=`<clipPath id="rc"><path d="M118 0 H1182 L1300 128 H0 Z"/></clipPath>
+   <pattern id="sh" width="512" height="512" patternUnits="userSpaceOnUse"><image href="tex/shingle.webp" width="512" height="512"/></pattern>
+   <linearGradient id="lt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></linearGradient>`;
+  svg.appendChild(defs);
+  const g=document.createElementNS(NS,'g'); g.setAttribute('clip-path','url(#rc)'); svg.appendChild(g);
+  const tones=['#5b4532','#664d37','#6f553c','#5f4834','#76593f','#634b36','#6a5039','#544030'];
+  defs.innerHTML+=`<pattern id="gr" width="256" height="256" patternUnits="userSpaceOnUse"><image href="tex/bark.webp" width="256" height="256"/></pattern>`;
+  const rowH=24, rows=[];
+  for(let r=0;r<7;r++){ const y=r*rowH-8; let x=-20-rnd()*30; const row=[]; while(x<1320){ const w=30+rnd()*30; row.push([x,w,tones[Math.floor(rnd()*tones.length)]]); x+=w; } rows.push([y,row]); }
+  for(let r=rows.length-1;r>=0;r--){
+    const [y,row]=rows[r];
+    const sh=document.createElementNS(NS,'rect'); sh.setAttribute('x',-20); sh.setAttribute('y',y+rowH+6); sh.setAttribute('width',1340); sh.setAttribute('height',7); sh.setAttribute('fill','rgba(0,0,0,.42)'); g.appendChild(sh);
+    for(const [x,w,c] of row){
+      const tilt=(rnd()-.5)*2;
+      const p=document.createElementNS(NS,'rect'); p.setAttribute('x',x+1); p.setAttribute('y',y+tilt); p.setAttribute('width',w-2.5); p.setAttribute('height',rowH+6); p.setAttribute('rx',1.5); p.setAttribute('fill',c); g.appendChild(p);
+      const t=document.createElementNS(NS,'rect'); t.setAttribute('x',x+1); t.setAttribute('y',y+tilt); t.setAttribute('width',w-2.5); t.setAttribute('height',rowH+6); t.setAttribute('fill','url(#gr)'); t.setAttribute('opacity','.55'); t.setAttribute('style','mix-blend-mode:overlay'); g.appendChild(t);
+      const hi=document.createElementNS(NS,'rect'); hi.setAttribute('x',x+1); hi.setAttribute('y',y+rowH+3+tilt); hi.setAttribute('width',w-2.5); hi.setAttribute('height',2); hi.setAttribute('fill','rgba(255,225,180,.16)'); g.appendChild(hi);
+    }
+  }
+  const light=document.createElementNS(NS,'path'); light.setAttribute('d','M118 0 H1182 L1300 128 H0 Z'); light.setAttribute('fill','url(#lt)'); svg.appendChild(light);
+  const ridge=document.createElementNS(NS,'rect'); ridge.setAttribute('x',110);ridge.setAttribute('y',-2);ridge.setAttribute('width',1080);ridge.setAttribute('height',12);ridge.setAttribute('rx',4);ridge.setAttribute('fill','#3a2b20');
+  svg.appendChild(ridge);
+  const edge=document.createElementNS(NS,'path'); edge.setAttribute('d','M118 0 L0 128 M1182 0 L1300 128'); edge.setAttribute('stroke','#2a1e15'); edge.setAttribute('stroke-width','12'); edge.setAttribute('stroke-linecap','round');
+  svg.appendChild(edge);
+})();
+</script>
+</body>
+</html>

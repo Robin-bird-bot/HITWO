@@ -156,6 +156,13 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 - **Phase 12b art** (`public/assets/ui/`): the token's lantern (`lantern.svg`), the station's radio and jukebox (`station-radio.svg`, `station-jukebox.svg`; the game draws them in code from these, so the dial and tubes can glow) and an example station sign (`station-sign-example.svg`, the look the game's sign follows, drawn in code too). The sign's name uses Alfa Slab One (`@fontsource/alfa-slab-one`).
 - **UI art** (`public/assets/ui/`): the title logo (`logo-4-mint-grown-over.png`, 2200 × 940, Wyatt's mint lettering grown over, for now), and the workbench top (`workbench.svg`). The station's front doors were removed in Phase 12b (the check-in's sign and clock wipe replaced them). Wyatt's stone square, the reference for the Mountain brush cover, is with the mockups (`docs/mockups/ui-overhaul/stone-square-wyatt.png`). The deer on the Wildlife scavenge poster (`deer.png`) is the prototype's. The poster scenes, brush covers and loading-screen sprites are drawn in code, ported from the prototype.
 
+## Phase 12c: items, the infoboard and the title
+
+- **Item art** (`assets/items/`, copied to `public/assets/items/`; 384 × 384, transparent): Wyatt's pictures for the 18 new items (fire-kindling, karaoke-machine, super-fertilizer, weather-totem, substitute-friend, caprisun, creek-water, lacroix, water-bottle, hot-cocoa, thermos, punch-bowl, fitbit, associates-degree, lucky-clover, mysterious-pen, book-for-dummies, youtube-tutorial), for four that had none (field-notebook, merit-badge, pumpkin-pie, kirkland-energy-drink) and for three renamed ones (clothes-iron, trail-camera, costume). The Potions keep the Serum pictures (`appetite-serum.png` and the rest).
+- **Trail Infoboard textures** (`assets/infoboard/`, copied to `public/assets/infoboard/`): 8 seamless 512 px WebP tiles made from noise (wood-plank, wood-sign, bark, cork, steel-green, paper, kraft, shingle). Everything else on the kiosk (the shingle roof, the routed sign, the posters, the map, the notes, the fee boxes) is CSS or SVG over them (`39-phase-12c.md`, #2).
+- **Title art** (`assets/title/`, copied to `public/assets/title/`): the pixel logo (`title-logo.png`, 230 × 74), the acorn cursor (`title-cursor-acorn.png`, 7 × 9) and the SOON tag (`title-soon-tag.png`, 20 × 9), all shown at 5× with crisp pixels. The scene behind them is drawn in code from a fixed seed (`39-phase-12c.md`, section 24). Logo 4 (`public/assets/ui/logo-4-mint-grown-over.png`) stays in the assets.
+- **Silkscreen** (`assets/fonts/silkscreen-latin-400-normal.woff2`, copied to `public/assets/fonts/`): the title menu's pixel font. SIL Open Font License, beside it as `silkscreen-OFL.txt`.
+
 ## Still missing
 
 - **Bigger icon:** a hi-res mushroom.
@@ -173,7 +180,7 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
   - The rest reuse the old traits' icons: Leash Puller (`puller`), Whatcha Up To? (`follower`), Copydog, Singer, Loud, Dog Mom, MBA, Experienced Traveler (`wanderlust`), Short, Just Around the Next Corner, Rain Lover, Rule Changer, and the Artisan and Master steps (`artisan-cook`/`master-cook` for Chef, `-tailor` for Seamstress, `-architect`, and `-crafter` for Smith).
 - **Morale type symbols (Phase 10.7):** the 7 types (Extrovert, Introvert, Ambivert, Foody, Energetic, Wanderlust, Homebody) use placeholder line symbols drawn in code (`src/ui/trails/glyphPaths.ts`), from the legend board.
 - **Class glyphs (Phase 10.7):** the 19 small class glyphs in placeholder badges are drawn in code too.
-- **Item art:** the Pumpkin Pie, Energy Drink and Ring (they show their type icon for now), and the Phase 10.7 trinkets Field Notebook and Merit Badge (names are placeholders too).
+- **Item art:** the Tier V placeholders (Tier V Tool, Tier V Clothes, Lucky Charm) show their type icon. The Pumpkin Pie, Kirkland Energy Drink, Costume, Field Notebook and Merit Badge arrived in Phase 12c. Super Fertilizer's name and the seven new drinks' names are placeholders until Wyatt names them.
 - **Special-space icons:** the mockups use simple stroke icons (`docs/mockups/Ic.dc.html` has the SVG paths).
 - **Biome layers:** a rainforest foreground, and alpine snow and rock layers in the flat style.
 - **Ranger station (Phase 9):** the stone fireplace (`src/ui/station/fireplace-stones.svg` and CSS flames), the hanging sign, the counter and the brass caps plaque are drawn in code. The specials (Cement Mixer, Scout Report, Taxi Service) and the shop's blueprint squares use stroke icons. Wyatt may want to paint any of them.
@@ -190,4 +197,5 @@ Until real art arrives, use clearly marked placeholders.
 
 - **Edit Undo:** freeware from Brian Kent. See `fonts/edit-undo-README.txt`.
 - **Game Quotes:** © Typia Nesia. Wyatt confirmed his license covers use in the game on the web.
+- **Silkscreen** (the title menu, Phase 12c): SIL Open Font License, © The Silkscreen Project Authors. See `fonts/silkscreen-OFL.txt`.
 - **DM Sans** and **Fraunces** (the illustrated map's place names, italic 600, Phase 10.5): SIL Open Font License, bundled from the `@fontsource` npm packages, so nothing to copy into `public/`.
