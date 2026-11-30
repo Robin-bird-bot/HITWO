@@ -95,6 +95,8 @@ export interface NewGameOptions {
 export interface PackedHiker {
   items: readonly ItemId[];
   resources: readonly ResourceId[];
+  /** Caps from their bundles (39-phase-12c.md, #1): into the party purse. */
+  caps?: number;
 }
 
 /** A new hike: Day 1 Morning, every hiker on the trailhead. The seed decides the trail. */
@@ -254,6 +256,8 @@ function givePacked(state: GameState, packed: readonly PackedHiker[]): void {
         cause: 'no room in the pack',
       });
     }
+    // Caps take no room: they go straight into the purse (no bonuses yet at the start).
+    state.caps += p.caps ?? 0;
   });
 }
 

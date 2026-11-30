@@ -9,6 +9,8 @@ import { ITEMS } from '../../content/items';
 import { RESOURCE_BY_ID } from '../../content/resources';
 import {
   PACK_TYPES,
+  bundleParts,
+  bundleSize,
   overLimit,
   type BonusKind,
   type PackingState,
@@ -219,7 +221,7 @@ export function PartyRow({
         ];
         const opened = view.opened[i] ?? 0;
         const bundles = pack?.bundles ?? [];
-        const resources = bundles.slice(0, opened).flatMap((b) => b.resources);
+        const resources = bundles.slice(0, opened).flatMap(bundleParts);
         const showBundles = resourceStep || (state.step === 'done' && opened < bundles.length);
         const dropped = state.step === 'done' && opened >= bundles.length ? overLimit(state, i) : 0;
         const bounce = view.bounce?.hiker === i ? view.bounce.id : 0;
@@ -286,13 +288,17 @@ export function PartyRow({
                       className={join(cx.sackslot, popped && cx.slotPop)}
                       title={
                         b
-                          ? b.resources.map((r) => RESOURCE_BY_ID.get(r)?.name ?? r).join(', ')
+                          ? bundleParts(b)
+                              .map((r) =>
+                                r === 'cap' ? 'Cap' : (RESOURCE_BY_ID.get(r)?.name ?? r),
+                              )
+                              .join(', ')
                           : undefined
                       }
                     >
                       {b && (
-                        <span className={cx.sk} style={paint.sizeVars(b.resources.length)}>
-                          ×{b.resources.length}
+                        <span className={cx.sk} style={paint.sizeVars(bundleSize(b))}>
+                          {b.capsOnly ? `${b.caps ?? 0} CAPS` : `×${bundleSize(b)}`}
                         </span>
                       )}
                     </div>
@@ -306,7 +312,12 @@ export function PartyRow({
               )}
               <div className={cx.res}>
                 {resources.map((r, k) => (
-                  <span key={k}>{paint.resourceIcon(r, RESOURCE_BY_ID.get(r)?.name ?? r)}</span>
+                  <span key={k}>
+                    {paint.resourceIcon(
+                      r,
+                      r === 'cap' ? 'Cap' : (RESOURCE_BY_ID.get(r)?.name ?? r),
+                    )}
+                  </span>
                 ))}
               </div>
               {dropped > 0 && <span className={cx.left}>+{dropped} LEFT BEHIND</span>}

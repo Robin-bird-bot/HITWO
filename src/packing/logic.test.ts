@@ -15,6 +15,8 @@ import {
   PACK_TYPES,
   autoPack,
   bestRow,
+  bundleParts,
+  bundleSize,
   bundlesDone,
   canSpin,
   canTake,
@@ -22,6 +24,7 @@ import {
   handover,
   itemPool,
   itemsDone,
+  keyOf,
   newPacking,
   overLimit,
   picksFor,
@@ -131,16 +134,46 @@ describe('the odds', () => {
     const N = 40000;
     const sizes: Record<number, number> = {};
     const seen = new Set<string>();
+    let plain = 0;
     for (let i = 0; i < N; i++) {
       const b = rollBundle(rng);
-      sizes[b.resources.length] = (sizes[b.resources.length] ?? 0) + 1;
+      if (b.capsOnly) continue;
+      plain++;
+      sizes[bundleSize(b)] = (sizes[bundleSize(b)] ?? 0) + 1;
       for (const r of b.resources) seen.add(r);
     }
     const total = Object.values(P.bundleOdds).reduce((a, b) => a + b, 0);
     for (const [size, weight] of Object.entries(P.bundleOdds)) {
-      expect(Math.abs((sizes[Number(size)] ?? 0) / N - weight / total)).toBeLessThan(0.015);
+      expect(Math.abs((sizes[Number(size)] ?? 0) / plain - weight / total)).toBeLessThan(0.015);
     }
     expect(seen.size).toBe(16);
+  });
+
+  it('caps (39-phase-12c.md, #1): caps-only bundles about 1 in 6, a cap swap about 1 in 4', () => {
+    const rng = seedRng(11);
+    const N = 40000;
+    let capsOnly = 0;
+    let canSwap = 0;
+    let swapped = 0;
+    for (let i = 0; i < N; i++) {
+      const b = rollBundle(rng);
+      if (b.capsOnly) {
+        capsOnly++;
+        expect(b.resources).toEqual([]);
+        expect(b.caps).toBe(P.caps.capsOnly.caps);
+        expect(keyOf(b)).toBe('caps');
+        continue;
+      }
+      if (bundleSize(b) >= 2) canSwap++;
+      if (b.caps) {
+        swapped++;
+        expect(b.caps).toBe(1);
+        expect(bundleSize(b)).toBeGreaterThanOrEqual(2);
+        expect(bundleParts(b).at(-1)).toBe('cap');
+      }
+    }
+    expect(Math.abs(capsOnly / N - P.caps.capsOnly.chance)).toBeLessThan(0.01);
+    expect(Math.abs(swapped / canSwap - P.caps.swapChance)).toBeLessThan(0.015);
   });
 
   it('never offers trait-only items or trinkets', () => {
@@ -380,7 +413,8 @@ describe('Skip packing', () => {
       expect(packed).toHaveLength(n);
       expect(packed.reduce((sum, p) => sum + p.items.length, 0)).toBe(2 + n);
       for (const p of packed) expect(p.items.length).toBeLessThanOrEqual(4);
-      for (const p of packed) expect(p.resources.length).toBeGreaterThanOrEqual(2);
+      // Each bundle holds at least 1 thing: a resource or caps (39-phase-12c.md, #1).
+      for (const p of packed) expect(p.resources.length + p.caps).toBeGreaterThanOrEqual(2);
     }
   });
 });
@@ -432,6 +466,23 @@ describe('handing over', () => {
         expect(h.inventory.resources).toEqual(want);
       }
     });
+  });
+
+  it('puts the bundles’ caps in the party purse (39-phase-12c.md, #1)', () => {
+    const seed = 2026;
+    const seats = seatsFor(seed, DEFAULT_PARTY);
+    const s = newPacking({ seed, seats });
+    s.packs[0]!.bundles.push(
+      { kind: 'bundle', resources: [], caps: 3, capsOnly: true },
+      { kind: 'bundle', resources: ['wood'], caps: 1 },
+    );
+    expect(handover(s)[0]).toMatchObject({ resources: ['wood'], caps: 4 });
+    const game = createGame({
+      seed,
+      hikers: DEFAULT_PARTY.slice(0, 1),
+      packed: [{ items: [], resources: ['wood'], caps: 4 }],
+    });
+    expect(game.caps).toBe(4);
   });
 
   it('drops resources over the limit, with a note', () => {

@@ -37,7 +37,13 @@ const paint: Paint = {
     </div>
   ),
   slotArt: (itemId) => <ItemArt itemId={itemId} />,
-  resourceIcon: (id, name) => <img src={ASSETS.resources[id]} alt={name} title={name} />,
+  resourceIcon: (id, name) => (
+    <img
+      src={id === 'cap' ? ASSETS.icons.acornCaps : ASSETS.resources[id]}
+      alt={name}
+      title={name}
+    />
+  ),
 };
 
 const text: SkinText = {

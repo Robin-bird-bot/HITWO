@@ -38,11 +38,31 @@ export interface ItemSymbol {
 
 export type ReelTier = 1 | 2 | 3;
 
-/** A bundle: just its resources (its size is how many). Never in the inventory. */
+/**
+ * A bundle: its resources, and maybe caps (39-phase-12c.md, #1). Its size is
+ * how many things it holds; a caps-only bundle has no size and no row.
+ * Never in the inventory: the caps go to the party purse.
+ */
 export interface BundleSymbol {
   kind: 'bundle';
   resources: ResourceId[];
+  /** Caps it holds: 1 swapped for a resource, or a caps-only bundle's caps. */
+  caps?: number;
+  /** A caps-only bundle (no resources). */
+  capsOnly?: boolean;
 }
+
+/** One thing in a bundle, for drawing it: a resource or a cap. */
+export type BundlePart = ResourceId | 'cap';
+
+/** What a bundle shows, resources first, then caps. */
+export const bundleParts = (b: BundleSymbol): BundlePart[] => [
+  ...b.resources,
+  ...Array.from({ length: b.caps ?? 0 }, () => 'cap' as const),
+];
+
+/** How many things a bundle holds (its ×N); a caps-only bundle counts its caps. */
+export const bundleSize = (b: BundleSymbol): number => b.resources.length + (b.caps ?? 0);
 
 export type ReelSymbol = ItemSymbol | BundleSymbol;
 
@@ -188,18 +208,31 @@ function bundleOf(rng: RngState, size: number): BundleSymbol {
   };
 }
 
-/** A reel's bundle: its size by the odds, each resource any of the 16 (repeats allowed). */
+/**
+ * A reel's bundle: now and then only caps; otherwise its size by the odds,
+ * each resource any of the 16 (repeats allowed), and sometimes one resource
+ * swapped for a cap (39-phase-12c.md, #1).
+ */
 export function rollBundle(rng: RngState): BundleSymbol {
+  if (roll(rng, P.caps.capsOnly.chance)) {
+    return { kind: 'bundle', resources: [], caps: P.caps.capsOnly.caps, capsOnly: true };
+  }
   const sizes = Object.entries(P.bundleOdds).map(([size, weight]) => ({
     item: Number(size),
     weight,
   }));
-  return bundleOf(rng, weightedPick(rng, sizes));
+  const b = bundleOf(rng, weightedPick(rng, sizes));
+  // A swap needs something left: a ×1 bundle stays a resource (Claude's call).
+  if (b.resources.length >= 2 && roll(rng, P.caps.swapChance)) {
+    b.resources.pop();
+    b.caps = 1;
+  }
+  return b;
 }
 
-/** What a row compares: the item's type, or the bundle's size. */
+/** What a row compares: the item's type, or the bundle's size (caps-only bundles match each other). */
 export const keyOf = (v: ReelSymbol): string =>
-  v.kind === 'item' ? v.type : `x${v.resources.length}`;
+  v.kind === 'item' ? v.type : v.capsOnly ? 'caps' : `x${bundleSize(v)}`;
 
 const freshReels = (n: number): Reel[] =>
   Array.from({ length: n }, () => ({ value: null, lit: true, locked: false, takenBy: null }));
@@ -304,8 +337,8 @@ export function upgrade(s: PackingState, reel: number, tier: ReelTier = 2): bool
 /** Grows a bundle to `size` with more random resources. */
 function grow(s: PackingState, reel: number, size: number): boolean {
   const v = s.reels[reel]?.value;
-  if (v?.kind !== 'bundle' || v.resources.length >= size) return false;
-  while (v.resources.length < size) v.resources.push(pick(s.rng, RESOURCES).id);
+  if (v?.kind !== 'bundle' || v.capsOnly || bundleSize(v) >= size) return false;
+  while (bundleSize(v) < size) v.resources.push(pick(s.rng, RESOURCES).id);
   return true;
 }
 
@@ -340,8 +373,9 @@ function payBonus(s: PackingState): Bonus | null {
       }
     }
   } else {
-    const size = first.resources.length;
-    const rowKind = BUNDLE_ROWS[size];
+    const size = bundleSize(first);
+    // A row of caps-only bundles isn't on the paytable either.
+    const rowKind = first.capsOnly ? undefined : BUNDLE_ROWS[size];
     // A row of ×5 bundles isn't on the paytable.
     if (!rowKind) return null;
     kind = rowKind;
@@ -507,12 +541,15 @@ export function finish(s0: PackingState): PackingState {
 export interface Packed {
   items: ItemId[];
   resources: ResourceId[];
+  /** Caps from the hiker's bundles, for the party purse. */
+  caps: number;
 }
 
 export function handover(s: PackingState): Packed[] {
   return s.packs.map((p) => ({
     items: p.items.map((i) => i.itemId),
     resources: p.bundles.flatMap((b) => b.resources),
+    caps: p.bundles.reduce((n, b) => n + (b.caps ?? 0), 0),
   }));
 }
 

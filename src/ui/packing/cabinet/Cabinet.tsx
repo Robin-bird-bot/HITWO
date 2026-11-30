@@ -15,7 +15,7 @@ import {
 import { ASSETS, asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { ITEMS } from '../../../content/items';
-import { owed, type ReelSymbol } from '../../../packing/logic';
+import { bundleParts, bundleSize, owed, type ReelSymbol } from '../../../packing/logic';
 import { portraitArt } from '../../hikers/portraitArt';
 import { Icon } from '../../icons/Icon';
 import { TYPE_ICON } from '../../items/itemLook';
@@ -54,15 +54,21 @@ export function ItemArt({ itemId }: { itemId: string }) {
 /** A reel's symbol: the item on a plaque in its type's colors, or a bundle's resource icons. */
 export function CabinetSymbol({ value }: { value: ReelSymbol }) {
   if (value.kind === 'bundle') {
-    const n = value.resources.length;
+    const parts = bundleParts(value);
+    const n = parts.length;
     const rows = n <= 3 ? [n] : n === 4 ? [2, 2] : [3, 2];
     let k = 0;
     return (
       <div className={join(styles.bun, styles[`n${Math.min(n, 5)}`], n >= 5 && styles.b5)}>
         {rows.map((count, r) => (
           <div key={r} className={styles.brow}>
-            {value.resources.slice(k, (k += count)).map((id, j) => (
-              <img key={j} src={ASSETS.resources[id]} alt="" draggable={false} />
+            {parts.slice(k, (k += count)).map((id, j) => (
+              <img
+                key={j}
+                src={id === 'cap' ? ASSETS.icons.acornCaps : ASSETS.resources[id]}
+                alt=""
+                draggable={false}
+              />
             ))}
           </div>
         ))}
@@ -480,7 +486,7 @@ export function CabinetMachine({
         });
         if (
           (value.kind === 'item' && value.tier >= 2) ||
-          (value.kind === 'bundle' && value.resources.length >= 5)
+          (value.kind === 'bundle' && bundleSize(value) >= 5)
         ) {
           kit.burst(r.x + r.w / 2, r.y + r.h / 2, 'star', 26, {
             speed: 7,
@@ -615,11 +621,11 @@ export function CabinetMachine({
         });
         const before = res.childElementCount;
         await Promise.all(
-          bundle.resources.map((id, j) =>
+          bundleParts(bundle).map((id, j) =>
             wait(j * 70).then(() =>
               flyImg(
                 kit,
-                ASSETS.resources[id] ?? '',
+                (id === 'cap' ? ASSETS.icons.acornCaps : ASSETS.resources[id]) ?? '',
                 { x: rc.x + rc.w / 2, y: rc.y },
                 { x: tr.x + 10 + ((before + j) % 9) * 21, y: tr.y + 10 },
                 26,
@@ -711,7 +717,7 @@ export function CabinetMachine({
             const background = off
               ? '#6e4a2a'
               : v.kind === 'bundle'
-                ? v.resources.length >= 5
+                ? v.capsOnly || bundleSize(v) >= 5
                   ? '#e8c55a'
                   : '#e4c9a0'
                 : CAB_TYPE[v.type][0];
@@ -720,7 +726,9 @@ export function CabinetMachine({
                 ? '· · ·'
                 : '—'
               : v.kind === 'bundle'
-                ? `×${v.resources.length} BUNDLE`
+                ? v.capsOnly
+                  ? `${v.caps ?? 0} CAPS`
+                  : `×${bundleSize(v)} BUNDLE`
                 : `${TYPE_LABEL[v.type]}${TIER_SUFFIX[v.tier]}`;
             return (
               <span

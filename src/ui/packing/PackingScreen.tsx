@@ -20,6 +20,7 @@ import type { HikerSetup } from '../../engine';
 import {
   FORCE_BUNDLES,
   FORCE_ITEMS,
+  bundleParts,
   canTake,
   targets,
   type ForceSpin,
@@ -56,7 +57,7 @@ export function PackingBackdrop() {
 
 type Preview =
   | { kind: 'item'; itemId: string; at: Rect; hint: boolean }
-  | { kind: 'bundle'; resources: string[]; at: Rect };
+  | { kind: 'bundle'; parts: string[]; capsOnly: boolean; at: Rect };
 
 interface Drag {
   reel: number;
@@ -187,7 +188,7 @@ export function PackingScreen({
     setPreview(
       v.kind === 'item'
         ? { kind: 'item', itemId: v.itemId, at, hint }
-        : { kind: 'bundle', resources: v.resources, at },
+        : { kind: 'bundle', parts: bundleParts(v), capsOnly: !!v.capsOnly, at },
     );
   };
 
@@ -422,17 +423,25 @@ export function PackingScreen({
       )}
       {preview?.kind === 'bundle' && card && (
         <div className={cx.tip} style={{ left: card.x, top: card.y }}>
-          <div className={cx.tipTitle}>BUNDLE ×{preview.resources.length}</div>
+          <div className={cx.tipTitle}>
+            {preview.capsOnly ? `${preview.parts.length} CAPS` : `BUNDLE ×${preview.parts.length}`}
+          </div>
           <div className={cx.tipBody}>
-            {preview.resources.map((r, k) => (
+            {preview.parts.map((r, k) => (
               <span key={k}>
                 {k > 0 && ', '}
-                <img src={ASSETS.resources[r]} alt="" />
-                {RESOURCE_BY_ID.get(r)?.name ?? r}
+                <img src={r === 'cap' ? ASSETS.icons.acornCaps : ASSETS.resources[r]} alt="" />
+                {r === 'cap' ? 'Cap' : (RESOURCE_BY_ID.get(r)?.name ?? r)}
               </span>
             ))}
             <br />
-            <span className={cx.tipNote}>Opens into resources when the hike starts.</span>
+            <span className={cx.tipNote}>
+              {preview.capsOnly
+                ? 'Goes into the party purse when the hike starts.'
+                : preview.parts.includes('cap')
+                  ? 'Opens when the hike starts. Caps go into the party purse.'
+                  : 'Opens into resources when the hike starts.'}
+            </span>
           </div>
         </div>
       )}

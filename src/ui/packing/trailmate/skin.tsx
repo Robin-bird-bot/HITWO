@@ -9,7 +9,7 @@ import { itemPool } from '../../../packing/logic';
 import { SelectBackground } from '../../select/background/SelectBackground';
 import type { Paint, Skin, SkinText } from '../machine';
 import { sizeColor, TYPE_COLOR } from './colors';
-import { GreenItem, TrailMateMachine, TrailMateSymbol } from './TrailMate';
+import { GreenCap, GreenItem, TrailMateMachine, TrailMateSymbol } from './TrailMate';
 import styles from './TrailMate.module.css';
 
 const P = BALANCE.packing;
@@ -30,7 +30,8 @@ const paint: Paint = {
     </div>
   ),
   slotArt: (itemId) => <GreenItem itemId={itemId} />,
-  resourceIcon: (id, name) => <img src={greenResource(id)} alt={name} title={name} />,
+  resourceIcon: (id, name) =>
+    id === 'cap' ? <GreenCap /> : <img src={greenResource(id)} alt={name} title={name} />,
 };
 
 const text: SkinText = {

@@ -980,6 +980,13 @@ export const BALANCE = {
     bundleReels: 3,
     /** A bundle's size, by weight: ×5 is rare (Wyatt). TODO(wyatt): [35/40/22/3]. */
     bundleOdds: { 1: 35, 2: 40, 3: 22, 5: 3 } as Readonly<Record<number, number>>,
+    /**
+     * Caps in the bundles (39-phase-12c.md, #1). A caps-only bundle holds
+     * `capsOnly.caps` caps and no resources; any other bundle of 2 or more can
+     * swap one resource for 1 cap. Chances per rolled bundle.
+     * TODO(wyatt): [3] caps, [1 in 6] caps-only, [1 in 4] a cap swap.
+     */
+    caps: { capsOnly: { caps: 3, chance: 1 / 6 }, swapChance: 1 / 4 },
     /** Bundles each hiker takes (Wyatt). */
     bundlesEach: 2,
     /** Each hiker's own respins on their turn (leftovers don't carry over). TODO(wyatt): [2]. */
