@@ -5604,6 +5604,13 @@ export const BALANCE = {
     /** A hiker card turns over in this long (ms). TODO(wyatt): [0.35 s]. */
     cardFlipMs: 350,
     /**
+     * The trading card's hover (41-phase-12d.md, section 1): it tilts toward
+     * the pointer, `tiltUpDown` degrees up and down and `tiltSideways` side
+     * to side, and rises `liftPx` (card pixels), with a holo shine.
+     * TODO(wyatt): [6°], [5°], [6 px].
+     */
+    hikerCard: { tiltUpDown: 6, tiltSideways: 5, liftPx: 6 },
+    /**
      * Hovering a flipped hiker card lifts it to the middle of the screen at
      * this size (times a full 300 × 420 card). TODO(wyatt): [1.2×].
      */

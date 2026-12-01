@@ -1,0 +1,121 @@
+/* The Paths window (PathsWindow.tsx; 41-phase-12d.md, section 2). Stage pixels. */
+
+.veil {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 12, 10, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.window {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 24px;
+  padding: 22px 24px;
+  border-radius: 18px;
+  background: #f6eedb;
+  color: #1f2622;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+
+.left {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding-top: 22px;
+}
+
+.nav {
+  width: 285px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.navButton {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #2b3a33;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.navButton:hover:not(:disabled) {
+  background: #3a4c43;
+}
+
+.navButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.right {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.title {
+  margin: 0 0 4px;
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 26px;
+  letter-spacing: 0.04em;
+}
+
+.sub {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 15px;
+  color: #6d6656;
+}
+
+.close {
+  flex: none;
+  height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #2b3a33;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.close:hover {
+  background: #3a4c43;
+}
+
+/* The hike's Skill Trails, dark, in a rounded frame. */
+.trails {
+  border-radius: 14px;
+  overflow: hidden;
+  background: #121614;
+  color: #f1eadb;
+}

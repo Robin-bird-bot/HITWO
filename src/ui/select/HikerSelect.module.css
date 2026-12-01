@@ -103,18 +103,19 @@
 
 /* ── The four spots ── */
 
+/* Each spot holds the same trading card as the list, a little bigger (41-phase-12d.md, section 1). */
 .spots {
   position: absolute;
   left: 41px;
   top: 100px;
   width: 1518px;
   display: flex;
-  justify-content: space-between;
+  justify-content: space-around;
 }
 
 .spot {
   position: relative;
-  width: 360px;
+  width: 250px;
   height: 350px;
   box-sizing: border-box;
   border-radius: 16px;
@@ -180,58 +181,23 @@
   position: absolute;
   inset: 0;
   border-radius: 16px;
-  overflow: hidden;
-  background: #2c2c2c;
+}
+
+.spotCard {
+  position: absolute;
+  left: 0;
+  top: 0;
 }
 
 .spot[data-leaving] .spotBody {
   opacity: 0.4;
 }
 
-.spotPortrait {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 360px;
-  height: 204px;
-}
-
-.spotPicture {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.bagChip {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  max-width: 300px;
-  height: 22px;
-  padding: 0 9px;
-  border-radius: 6px;
-  background: rgba(29, 34, 32, 0.82);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-pixel);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  color: #f1eadb;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.bagWord {
-  color: #d9a06e;
-}
-
 .removeButton {
   position: absolute;
-  right: 10px;
-  top: 10px;
+  z-index: 4;
+  right: -12px;
+  top: -12px;
   width: 28px;
   height: 28px;
   padding: 0;
@@ -249,80 +215,6 @@
   background: #b4472f;
 }
 
-.spotName {
-  position: absolute;
-  left: 0;
-  top: 204px;
-  width: 360px;
-  height: 52px;
-  background: #ffffff;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-}
-
-.spotNameText,
-.spotTitleText {
-  display: block;
-  width: max-content;
-  font-family: var(--font-pixel);
-  white-space: nowrap;
-}
-
-.spotNameText {
-  line-height: 0.9;
-  color: #111111;
-}
-
-.spotTitleText {
-  line-height: 0.95;
-  color: #5e5e5e;
-}
-
-.spotRoles {
-  position: absolute;
-  left: 0;
-  top: 256px;
-  width: 360px;
-  height: 16px;
-  display: flex;
-}
-
-.spotRoles > span {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-pixel);
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  color: #ffffff;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
-  white-space: nowrap;
-}
-
-.spotBadges {
-  position: absolute;
-  left: 15px;
-  top: 278px;
-  width: 330px;
-  display: flex;
-  justify-content: center;
-}
-
-.spotBadge {
-  display: flex;
-  justify-content: center;
-}
-
-.spotBadge > * {
-  width: 100%;
-  gap: 3px;
-}
-
-/* An empty spot: a dashed outline, a plus and DRAG A HIKER HERE. */
 .empty {
   position: absolute;
   inset: 14px;
@@ -511,19 +403,22 @@
   opacity: 0.85;
 }
 
+/* 5 trading cards to a row (41-phase-12d.md, section 1). */
 .grid {
   flex: none;
   width: 1520px;
   display: grid;
-  grid-template-columns: repeat(9, 160px);
-  justify-content: space-between;
-  row-gap: 14px;
+  grid-template-columns: repeat(5, 240px);
+  justify-content: center;
+  column-gap: 32px;
+  row-gap: 20px;
+  padding-top: 8px;
 }
 
 .cell {
   position: relative;
-  width: 160px;
-  height: 224px;
+  width: 240px;
+  height: 336px;
 }
 
 .cellCard[data-dim] {
@@ -551,7 +446,7 @@
 .outline {
   position: absolute;
   inset: 0;
-  border-radius: 8px;
+  border-radius: 15px;
   border: 2px dashed rgba(255, 255, 255, 0.18);
   pointer-events: none;
 }
@@ -559,8 +454,9 @@
 /* IN PARTY in the spot's color, or who's in the way ("FINN IS IN"). */
 .tag {
   position: absolute;
+  z-index: 2;
   left: 50%;
-  top: 92px;
+  top: 130px;
   transform: translateX(-50%);
   height: 24px;
   padding: 0 10px;
@@ -579,6 +475,7 @@
 /* Debug only: the hidden difficulty, in the card's top-right corner. */
 .difficulty {
   position: absolute;
+  z-index: 2;
   right: 6px;
   top: 6px;
   min-width: 24px;
@@ -636,8 +533,10 @@
 /* A spot's starting trait: 3 buttons; until one is picked, a gold hint pulses. */
 .pickHint {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
+  left: 50%;
+  top: 48px;
+  transform: translateX(-50%);
+  z-index: 3;
   height: 22px;
   line-height: 22px;
   padding: 0 9px;
@@ -655,35 +554,6 @@
   50% {
     box-shadow: 0 0 10px rgba(233, 180, 76, 0.8);
   }
-}
-
-.startOption {
-  display: flex;
-  justify-content: center;
-  padding: 2px 0;
-  border: none;
-  border-radius: 10px;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-}
-
-.startOption:hover {
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.startOption[data-picked] {
-  background: rgba(233, 180, 76, 0.16);
-  box-shadow: inset 0 0 0 2px #e9b44c;
-}
-
-.startOption[data-other] {
-  opacity: 0.45;
-}
-
-.startOption:focus-visible {
-  outline: 2px solid #e9b44c;
-  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {

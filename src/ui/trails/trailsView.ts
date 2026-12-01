@@ -16,6 +16,7 @@ import {
   atLevel,
   levelCount,
   stepLevelOf,
+  TREES_BY_HIKER,
   type TrailStep,
   type Tree,
 } from '../../content/trails/trees';
@@ -99,6 +100,33 @@ export function trailsView(state: GameState, hiker: Hiker): TreeView[] {
         levels,
         ...(party.level < need ? { needLevel: need } : {}),
         ...(reason ? { reason } : {}),
+      };
+    }),
+  }));
+}
+
+/**
+ * A hiker's trails before any hike (41-phase-12d.md, section 2): the select
+ * screen's Paths window, look only. Nothing is learned; each Tier I is open
+ * (a starting trait), and each step past it waits behind its party level's gate.
+ */
+export function previewView(hikerId: string): TreeView[] {
+  const trees = TREES_BY_HIKER.get(hikerId);
+  if (!trees) return [];
+  return trees.trees.map((tree) => ({
+    tree,
+    color: CLASS_COLORS[tree.cls],
+    steps: tree.steps.map((base, i): StepView => {
+      const step = { ...base, ...atLevel(base, 1) };
+      const need = unlockLevel(step);
+      return {
+        step,
+        look: stepLook(base.id)!,
+        state: i === 0 ? 'open' : 'notYet',
+        cost: stepCost(base),
+        level: 0,
+        levels: levelCount(base),
+        ...(need > 0 ? { needLevel: need } : {}),
       };
     }),
   }));

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { givePoints, hiker, toNight, trailGame } from '../../engine/test/fixtures';
 import { trailMap } from './trailMap';
-import { firstStep, marked, stepsToLearn, trailsView } from './trailsView';
+import { TREES_BY_HIKER } from '../../content/trails/trees';
+import { unlockLevel } from '../../engine';
+import { firstStep, marked, previewView, stepsToLearn, trailsView } from './trailsView';
 
 describe('the Skill Trails view', () => {
   it('learned, can learn now, and not yet (with the level it needs)', () => {
@@ -90,5 +92,21 @@ describe('the Skill Trails view', () => {
         expect(g.y).toBeGreaterThan(ends[k + 1]!.y);
       });
     }
+  });
+});
+
+describe('the Paths window, look only (41-phase-12d.md, section 2)', () => {
+  it('shows every designed hiker’s 3 paths, nothing learned, Tier I open and the rest behind gates', () => {
+    for (const id of TREES_BY_HIKER.keys()) {
+      const view = previewView(id);
+      expect(view).toHaveLength(3);
+      for (const t of view) {
+        expect(t.steps.map((s) => s.state)).toEqual(['open', 'notYet', 'notYet']);
+        expect(t.steps.every((s) => s.level === 0)).toBe(true);
+        expect(t.steps[0]?.needLevel).toBeUndefined();
+        for (const s of t.steps.slice(1)) expect(s.needLevel).toBe(unlockLevel(s.step));
+      }
+    }
+    expect(previewView('nobody')).toEqual([]);
   });
 });

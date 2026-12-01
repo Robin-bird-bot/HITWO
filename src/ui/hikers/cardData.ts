@@ -10,12 +10,19 @@
  * the 3 Tier 1 traits they can start with, and on the back the 3 trees with
  * their traits. Every other hiker is locked: a black silhouette, "Locked",
  * and nothing else.
+ *
+ * Phase 12d (41-phase-12d.md, section 1): the trading card adds the frame's
+ * 3 class colors, the morale type and its rule, the scene behind the
+ * portrait, one row per path ("Leader Path", "Starts with Leash Puller"),
+ * and the collector's number ("No. 04 / 10").
  */
+import { asset } from '../../config/assets';
 import { CLASS_COLORS, CLASS_NAMES } from '../../content/classes';
-import { ROSTER_BY_ID, type RosterHiker } from '../../content/roster';
+import { MORALE_TYPES, moraleRule } from '../../content/moraleTypes';
+import { ROSTER, ROSTER_BY_ID, type RosterHiker } from '../../content/roster';
 import { TRAITS } from '../../content/traits';
 import type { StartingBag } from '../../engine/newGame';
-import type { TraitSlot } from '../../engine/types';
+import type { ClassId, MoraleTypeId, TraitSlot } from '../../engine/types';
 import { initials, kindWord, SLOT_WORD, type BadgeInfo } from '../traits/badges';
 import { familyIcon, type FamilyIcon } from './portraitArt';
 import { TREES_BY_HIKER, type HikerTrees } from '../../content/trails/trees';
@@ -61,15 +68,66 @@ export interface HikerCardData {
   locked: boolean;
   /** A designed hiker's 3 trees, for the back (Phase 10.7). */
   trees?: CardTree[];
+  /** The frame's gradient: the 3 classes' colors (fewer classes repeat the last). */
+  frame: readonly [string, string, string];
+  /** The title as the ribbon shows it: The Follower. */
+  titleText?: string;
+  /** The morale type, its name and its rule (designed hikers). */
+  morale?: { id: MoraleTypeId; name: string; rule: string };
+  /** The scene behind the portrait. */
+  scene: string;
+  /** The rows under the art: a path each (designed hikers), or a trait each. */
+  paths: CardPath[];
+  /** The collector's number among the designed hikers, in roster order. */
+  collector?: { no: number; of: number };
+}
+
+export interface CardPath {
+  /** The tree id (a designed hiker's starting-trait pick), or the trait slot. */
+  id: string;
+  cls?: ClassId;
+  color: string;
+  /** "Leader Path", or a trait's name. */
+  name: string;
+  /** "Starts with Leash Puller", or the trait's kind. */
+  sub: string;
 }
 
 export interface CardTree {
   id: string;
+  cls: ClassId;
   /** "Leader Trail". */
   name: string;
   color: string;
   steps: { stepId: string; name: string; text: string; upgrade: boolean }[];
 }
+
+/**
+ * The scene behind the portrait, by family for now (41-phase-12d.md, section
+ * 1, Claude's call): dogs the misty forest, humans the blue mountains, cats the
+ * dense pines; anyone else the mountains.
+ */
+const SCENES: Readonly<Record<string, string>> = {
+  dog: 'backgrounds/239-forest-misty.webp',
+  human: 'backgrounds/241-mountains-blue.webp',
+  cat: 'backgrounds/266-pine-forest-dense.webp',
+};
+export const sceneFor = (family: string): string =>
+  asset(SCENES[family] ?? SCENES.human ?? 'backgrounds/241-mountains-blue.webp');
+
+/** A locked hiker's frame. */
+const LOCKED_FRAME = ['#8a857a', '#5f5b53', '#8a857a'] as const;
+
+/** Three frame colors from 0–3 class colors. */
+function frameOf(colors: readonly string[]): readonly [string, string, string] {
+  const a = colors[0] ?? CLASS_COLORS.jack;
+  const b = colors[1] ?? a;
+  const c = colors[2] ?? b;
+  return [a, b, c];
+}
+
+/** The designed hikers (with trees), in roster order: the collector's numbers. */
+const DESIGNED = ROSTER.filter((h) => !h.locked && TREES_BY_HIKER.has(h.id)).map((h) => h.id);
 
 /** An open slot on a card: filled on a level-up. */
 const OPEN = { name: 'Open slot', text: 'Filled on a level-up.' } as const;
@@ -116,6 +174,9 @@ function lockedCard(hiker: RosterHiker): HikerCardData {
     rows: [],
     bag: '',
     locked: true,
+    frame: LOCKED_FRAME,
+    scene: sceneFor(hiker.family),
+    paths: [],
   };
 }
 
@@ -127,6 +188,8 @@ function trailCard(hiker: RosterHiker, trees: HikerTrees): HikerCardData {
     color: CLASS_COLORS[t.cls],
   }));
   const roleWords = trees.trees.map((t) => CLASS_NAMES[t.cls]).join(', ');
+  const morale = MORALE_TYPES[trees.moraleType];
+  const no = DESIGNED.indexOf(hiker.id);
   return {
     id: hiker.id,
     name: hiker.name,
@@ -140,8 +203,21 @@ function trailCard(hiker: RosterHiker, trees: HikerTrees): HikerCardData {
     rows: [],
     bag: bagWords(hiker.startingBag),
     locked: false,
+    frame: frameOf(roles.map((r) => r.color)),
+    ...(hiker.title ? { titleText: hiker.title } : {}),
+    morale: { id: trees.moraleType, name: morale.name, rule: moraleRule(morale) },
+    scene: sceneFor(hiker.family),
+    paths: trees.trees.map((t) => ({
+      id: t.id,
+      cls: t.cls,
+      color: CLASS_COLORS[t.cls],
+      name: t.name,
+      sub: `Starts with ${t.steps[0].name}`,
+    })),
+    ...(no >= 0 ? { collector: { no: no + 1, of: DESIGNED.length } } : {}),
     trees: trees.trees.map((t) => ({
       id: t.id,
+      cls: t.cls,
       name: t.name,
       color: CLASS_COLORS[t.cls],
       steps: t.steps.map((step) => ({
@@ -217,6 +293,16 @@ export function hikerCardData(hiker: RosterHiker): HikerCardData {
     rows,
     bag: bagWords(hiker.startingBag),
     locked: false,
+    frame: frameOf(roles.map((r) => r.color)),
+    ...(hiker.title ? { titleText: hiker.title } : {}),
+    scene: sceneFor(hiker.family),
+    // An old-style hiker: a row per trait (or open slot), in its kind's words.
+    paths: badges.map((b) => ({
+      id: String(b.slot),
+      color: roles[0]?.color ?? CLASS_COLORS.jack,
+      name: b.name,
+      sub: b.kindWord,
+    })),
   };
 }
 
