@@ -33,22 +33,35 @@ export interface LandResult {
   timings: LandTimings;
 }
 
-let stampLoad: Promise<StampImages> | undefined;
+const stampLoads = new Map<string, Promise<StampImages>>();
 
-/** The stamp images, loaded once. A missing one is left out (and skipped when painting). */
-export function loadStamps(): Promise<StampImages> {
-  stampLoad ??= Promise.all(
-    STAMP_KINDS.map(async (kind): Promise<[StampKind, ImageBitmap | undefined]> => {
+/**
+ * The stamp images for a palette, loaded once: the palette's own
+ * (map/stamps/<palette>/<kind>.png) where it has one, the Meadow's otherwise.
+ * A missing one is left out (and skipped when painting).
+ */
+export function loadStamps(palette = 'meadow'): Promise<StampImages> {
+  let load = stampLoads.get(palette);
+  if (!load) {
+    const one = async (path: string) => {
       try {
-        const res = await fetch(asset(`map/stamps/${kind}.png`));
-        if (!res.ok) return [kind, undefined];
-        return [kind, await createImageBitmap(await res.blob())];
+        const res = await fetch(asset(path));
+        if (!res.ok) return undefined;
+        return await createImageBitmap(await res.blob());
       } catch {
-        return [kind, undefined];
+        return undefined;
       }
-    }),
-  ).then((pairs) => Object.fromEntries(pairs.filter(([, img]) => img)) as StampImages);
-  return stampLoad;
+    };
+    load = Promise.all(
+      STAMP_KINDS.map(async (kind): Promise<[StampKind, ImageBitmap | undefined]> => {
+        const own =
+          palette === 'meadow' ? undefined : await one(`map/stamps/${palette}/${kind}.png`);
+        return [kind, own ?? (await one(`map/stamps/${kind}.png`))];
+      }),
+    ).then((pairs) => Object.fromEntries(pairs.filter(([, img]) => img)) as StampImages);
+    stampLoads.set(palette, load);
+  }
+  return load;
 }
 
 export interface Generated {
@@ -63,7 +76,7 @@ export async function generate(key: string, input: LandInput, scale: number): Pr
   const t1 = performance.now();
   const features = buildFeatures(land, OREGON_NAMES);
   const t2 = performance.now();
-  const images = await loadStamps();
+  const images = await loadStamps(input.palette);
   const t3 = performance.now();
   const p = paintLand(land, features, images, scale);
   const t4 = performance.now();

@@ -54,6 +54,35 @@ export const MAP_STYLE = {
     conifers: 0.42,
     /** The sketch's tree symbols, of all the trees. TODO(wyatt): about [28%]. */
     sketchTrees: 0.28,
+    /**
+     * The Meadow's land rules (41-phase-12d.md, section 5): forest above
+     * `forestAt` and rock above `rockAt` (lower means more), and the trees'
+     * size and spacing (units). Each palette's `land` in
+     * public/assets/map/palettes.json overrides any of them, with `conifers`
+     * and `lakes` (kettle lakes): the Boreal Forest's conifers [0.8], forestAt
+     * [0.2], rockAt [0.68], crownScale [0.92], crownStep [10], lakes [4]; the
+     * Alpine's [1.0], [0.5], [0.42], [0.62], [12].
+     * TODO(wyatt): [0.32], [0.62], [1], [11], and the palettes' numbers.
+     */
+    forestAt: 0.32,
+    rockAt: 0.62,
+    crownScale: 1,
+    crownStep: 11,
+    /**
+     * Kettle lakes (the Boreal Forest): at least `fromTile` units from any
+     * tile, `fromPath` from any path or other pond; `radius` units across the
+     * long way, `squash` the short way; `tries` attempts in all.
+     * TODO(wyatt): [110], [40]; the patch's [24–44], [0.55–0.85], [80].
+     */
+    kettle: {
+      fromTile: 110,
+      fromPath: 40,
+      radius: [24, 44] as const,
+      squash: [0.55, 0.85] as const,
+      tries: 80,
+    },
+    /** The Alpine's snow line: how ragged its edge is (share of the fine noise). TODO(wyatt): [0.06]. */
+    snowEdge: 0.06,
   },
 
   /** Stamps scattered on the painted land (public/assets/map/stamps/). TODO(wyatt): all bracketed. */
@@ -161,12 +190,6 @@ export const MAP_STYLE = {
    * TODO(wyatt): inset [20], box [170 × 74], compass [80].
    */
   corners: { inset: 20, box: { w: 170, h: 74 }, compass: 80 },
-
-  /**
-   * Wind (Phase 10.6): leaves drifting across the land, each crossing in this
-   * many seconds and falling this far on the way. TODO(wyatt): all first guesses.
-   */
-  leaves: { count: 22, seconds: { min: 14, max: 24 }, size: { min: 9, max: 15 }, drop: 140 },
 
   /** The route view (section 11). TODO(wyatt): tiles [25%] fill and [35%] edge, unwalked [25%]. */
   routes: { tileFill: 0.25, tileEdge: 0.35, unwalked: 0.25 },

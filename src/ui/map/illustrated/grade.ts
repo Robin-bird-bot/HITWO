@@ -13,15 +13,27 @@ export interface GradeOverride {
   weather?: WeatherId;
 }
 
+/**
+ * The land's own weather (41-phase-12d.md, section 6): the painted weather
+ * over the map draws the rain, snow and heat now, so the land only bends
+ * under the heat (`shimmer`, land pixels). Without it (the debug map), the
+ * land's old weather grades still apply.
+ */
+export interface LandWeather {
+  shimmer: number;
+}
+
 export function landGrade(
   state: GameState,
   routes: boolean,
   land: { x0: number; y0: number },
   geo: MapGeometry,
   force: GradeOverride = {},
+  painted: LandWeather | null = null,
 ): Omit<Grade, 'time'> {
   const night = force.night ?? state.phase === 'night';
-  const weather = force.weather ?? state.weather?.today ?? 'clear';
+  // With the painted weather on, the land has no weather grade of its own.
+  const weather = painted ? 'clear' : (force.weather ?? state.weather?.today ?? 'clear');
   const glows: { x: number; y: number }[] = [];
   if (night) {
     for (const t of Object.values(state.section.tiles)) {
@@ -40,6 +52,7 @@ export function landGrade(
     heat: weather === 'heatwave' ? 1 : 0,
     routes: routes ? 1 : 0,
     streaks: weather === 'rain' ? 1 : 0,
+    shimmer: painted?.shimmer ?? 0,
     glows,
   };
 }

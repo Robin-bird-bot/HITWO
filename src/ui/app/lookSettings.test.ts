@@ -6,6 +6,7 @@ import {
   LOADING_LOOK_SETTING,
   LOOK_SETTINGS,
   NIGHT_LIGHT_SETTING,
+  WEATHER_EFFECTS_SETTING,
   SCAVENGE_REVEAL_SETTING,
 } from './lookSettings';
 
@@ -46,11 +47,13 @@ describe('the four look settings (35-ui-overhaul.md, section 1)', () => {
     }
   });
 
-  it('each have their own key and their choices (Night light has three: 39-phase-12c.md, #17)', () => {
+  it('each have their own key and their choices (Night light and Weather effects have three)', () => {
     expect(new Set(LOOK_SETTINGS.map((l) => l.setting.key)).size).toBe(LOOK_SETTINGS.length);
-    expect(LOOK_SETTINGS).toHaveLength(5);
+    // Weather effects joined in Phase 12d (41-phase-12d.md, section 6).
+    expect(LOOK_SETTINGS).toHaveLength(6);
     for (const l of LOOK_SETTINGS) {
-      expect(l.choices).toHaveLength(l.setting === NIGHT_LIGHT_SETTING ? 3 : 2);
+      const three = l.setting === NIGHT_LIGHT_SETTING || l.setting === WEATHER_EFFECTS_SETTING;
+      expect(l.choices).toHaveLength(three ? 3 : 2);
     }
   });
 });

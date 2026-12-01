@@ -249,6 +249,16 @@ export function buildLand(input: LandInput): LandModel {
   /** Prototype units → cells. */
   const c = (n: number) => n / PU;
   const pal = PALETTES[input.palette];
+  // The biome's own land rules (41-phase-12d.md, section 5); the Meadow's where it has none.
+  const LK = {
+    conifers: L.conifers,
+    forestAt: L.forestAt,
+    rockAt: L.rockAt,
+    crownScale: L.crownScale,
+    crownStep: L.crownStep,
+    lakes: 0,
+    ...pal.land,
+  };
   const seed = mapSeed(input.runSeed, input.sectionIndex, `land:${input.palette}`);
   const R = input.hexR;
 
@@ -374,6 +384,22 @@ export function buildLand(input: LandInput): LandModel {
       ry: c(44) * uniform(wr, 0.85, 1.1),
     });
   }
+  // The Boreal Forest (Phase 12d): kettle lakes in the woods, clear of tiles, paths and ponds.
+  const K = L.kettle;
+  const lk = rngFor(seed, 71);
+  const pathG = input.paths.flatMap((pa) => pa.pts.map(toG));
+  for (let n = 0, tries = 0; n < LK.lakes && tries < K.tries; tries++) {
+    const cx = uniform(lk, gw * 0.06, gw * 0.94);
+    const cy = uniform(lk, gh * 0.06, gh * 0.94);
+    const rx = c(uniform(lk, K.radius[0], K.radius[1]));
+    const ry = rx * uniform(lk, K.squash[0], K.squash[1]);
+    const near = (q: Point, d: number) => (q.x - cx) ** 2 + (q.y - cy) ** 2 < d * d;
+    if (input.tiles.some((t) => near(toG(t), rx + c(K.fromTile)))) continue;
+    if (pathG.some((q) => near(q, rx + c(K.fromPath)))) continue;
+    if (ponds.some((o) => near({ x: o.cx, y: o.cy }, rx + o.rx + c(K.fromPath)))) continue;
+    ponds.push({ cx, cy, rx, ry });
+    n++;
+  }
   const lakeN = fbm(gw, gh, c(60), 2, seed + 5);
   const lake = new Uint8Array(N);
   for (const p of ponds) {
@@ -464,7 +490,7 @@ export function buildLand(input: LandInput): LandModel {
     for (let x = 0; x < gw; x++) {
       const i = y * gw + x;
       const wd = waterDist[i]!;
-      const rock = peak.a[i]! + 0.35 * n2.a[i]! + 0.15 * n3.a[i]! > 0.62;
+      const rock = peak.a[i]! + 0.35 * n2.a[i]! + 0.15 * n3.a[i]! > LK.rockAt;
       const forestF =
         fst.a[i]! * 0.85 -
         mdw.a[i]! * 1.3 -
@@ -473,7 +499,7 @@ export function buildLand(input: LandInput): LandModel {
         0.12 * n3.a[i]! +
         0.12 +
         0.25 * n1.a[i]!;
-      let forest = forestF > 0.32 && !rock && wd > 9;
+      let forest = forestF > LK.forestAt && !rock && wd > 9;
       if (forest) {
         // Tiles sit in clearings, so no tree is ever inside a hex.
         for (const k of clearR) {
@@ -524,11 +550,13 @@ export function buildLand(input: LandInput): LandModel {
     let r = col[0] * (1 - e) + haze[0] * e;
     let g = col[1] * (1 - e) + haze[1] * e;
     let b = col[2] * (1 - e) + haze[2] * e;
-    // Alpine: rock turns white up high.
-    if (snowAbove !== undefined && t === LAND.rock && heightN[i]! > snowAbove) {
-      r = r * 0.15 + 246 * 0.85;
-      g = g * 0.15 + 245 * 0.85;
-      b = b * 0.15 + 242 * 0.85;
+    // Alpine: open ground turns to snow up high, with a ragged edge.
+    const open = t === LAND.rock || t === LAND.meadowA || t === LAND.meadowB;
+    if (snowAbove !== undefined && open && heightN[i]! + L.snowEdge * n3.a[i]! > snowAbove) {
+      const sn = pal.snow ? rgbOf(pal.snow[tone[i]!]!) : [246, 245, 242];
+      r = sn[0]!;
+      g = sn[1]!;
+      b = sn[2]!;
     }
     rgba[i * 4] = r;
     rgba[i * 4 + 1] = g;
@@ -593,7 +621,7 @@ export function buildLand(input: LandInput): LandModel {
   const cr = rngFor(seed, 61);
   const autumnN = fbm(gw, gh, c(80), 3, seed + 31);
   const crowns: Crown[] = [];
-  const step = c(11);
+  const step = c(LK.crownStep);
   const jit = c(3.5);
   for (let gy = 0; gy < gh; gy += step) {
     for (let gx = 0; gx < gw; gx += step) {
@@ -603,11 +631,11 @@ export function buildLand(input: LandInput): LandModel {
       const iy = Math.min(gh - 1, Math.max(0, Math.floor(y)));
       const i = iy * gw + ix;
       // Always draw the same numbers, so changing one rule doesn't reshuffle the rest.
-      const r = uniform(cr, 6.2, 9.4);
+      const r = uniform(cr, 6.2, 9.4) * LK.crownScale;
       const uu = nextFloat(cr);
       const v = nextFloat(cr) * (autumnN.a[i]! > 0.12 ? 0.2 : 99);
       if (!forestMask[i]) continue;
-      const conifer = uu < L.conifers;
+      const conifer = uu < LK.conifers;
       const autumn =
         !conifer && pal.autumn.length && v < pal.autumnShare
           ? Math.floor(v * 100) % pal.autumn.length

@@ -1,0 +1,116 @@
+/**
+ * Weather on the map (41-phase-12d.md, section 6): one canvas the size of
+ * the view, placed in the world like the night's darkness so it covers the
+ * view at any zoom, while the particles move in screen space. By day it sits
+ * over the land and paths, under the tiles; at night over the darkness
+ * (dimmed), under the tokens. It fades in and out as the weather changes.
+ * The loop runs only while there is weather to draw; under reduced motion it
+ * draws once, with nothing moving.
+ */
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import type { WeatherId } from '../../../engine';
+import { debugEnabled } from '../../debug/debugEnabled';
+import { STAGE_HEIGHT, STAGE_WIDTH } from '../../stage/fitStage';
+import { stageToWorld, type Camera } from '../mapLayout';
+import { WeatherPainter } from './draw';
+import { WeatherSim, type WeatherLevel, type WeatherPalette } from './sim';
+import styles from '../MapView.module.css';
+
+const W = STAGE_WIDTH;
+const H = STAGE_HEIGHT;
+
+export interface MapWeatherProps {
+  kind: WeatherId;
+  palette: WeatherPalette;
+  level: WeatherLevel;
+  night: boolean;
+  reduced: boolean;
+  camera: Camera;
+  /** Testing and screenshots: start at full strength, with the dusting built up. */
+  settled?: boolean;
+}
+
+export function MapWeather({
+  kind,
+  palette,
+  level,
+  night,
+  reduced,
+  camera,
+  settled,
+}: MapWeatherProps) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const sim = useRef<WeatherSim | null>(null);
+  const painter = useRef<WeatherPainter | null>(null);
+  const frame = useRef(0);
+  const last = useRef(0);
+
+  const draw = () => {
+    const ctx = ref.current?.getContext('2d');
+    if (ctx && sim.current && painter.current) painter.current.draw(ctx, sim.current, W, H);
+  };
+  const loop = (now: number) => {
+    const s = sim.current;
+    if (!s) return;
+    const dt = Math.min(0.05, last.current ? (now - last.current) / 1000 : 0);
+    last.current = now;
+    s.step(dt);
+    draw();
+    if (s.idle) {
+      frame.current = 0;
+      last.current = 0;
+      return;
+    }
+    frame.current = requestAnimationFrame(loop);
+  };
+
+  useLayoutEffect(() => {
+    sim.current ??= new WeatherSim(W, H, Math.random);
+    painter.current ??= new WeatherPainter(Math.random);
+    const s = sim.current;
+    s.set({ kind, level, palette, night, reduced });
+    if (settled) s.settle();
+    if (reduced) {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      draw();
+      return;
+    }
+    if (!frame.current && !s.idle) frame.current = requestAnimationFrame(loop);
+    if (s.idle) draw();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, level, palette, night, reduced, settled]);
+
+  useEffect(() => {
+    // Testing (debug tools on): `__mapWeather.settle()` jumps to full strength with
+    // the dusting built up, for screenshots and slow or hidden windows.
+    const hook = debugEnabled()
+      ? {
+          settle: () => {
+            sim.current?.settle();
+            draw();
+          },
+        }
+      : null;
+    if (hook) (window as unknown as { __mapWeather?: typeof hook }).__mapWeather = hook;
+    return () => {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      if (hook) delete (window as unknown as { __mapWeather?: typeof hook }).__mapWeather;
+    };
+  }, []);
+
+  // The view's top left, in the world: the canvas covers the view at any zoom.
+  const at = stageToWorld(camera, { x: 0, y: 0 });
+  return (
+    <canvas
+      ref={ref}
+      className={styles.mapWeather}
+      width={W}
+      height={H}
+      aria-hidden="true"
+      data-night={night || undefined}
+      style={{ left: at.x, top: at.y, width: W / camera.zoom, height: H / camera.zoom }}
+    />
+  );
+}

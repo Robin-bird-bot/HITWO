@@ -1036,3 +1036,17 @@
     animation: none;
   }
 }
+
+/*
+ * Weather on the map (41-phase-12d.md, section 6): over the land and paths,
+ * under the tiles; at night over the darkness (z 1), under the tokens (z 2,
+ * later in the page).
+ */
+.mapWeather {
+  position: absolute;
+  pointer-events: none;
+}
+
+.mapWeather[data-night] {
+  z-index: 2;
+}

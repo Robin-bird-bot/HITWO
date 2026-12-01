@@ -31,6 +31,7 @@ import {
 } from './mapLayout';
 import { tileLook } from './looks';
 import { NightLights } from './NightLights';
+import { MapWeather, type MapWeatherProps } from './weather/MapWeather';
 import { nightPools } from './nightPools';
 import { DayFires } from './DayFires';
 import styles from './MapView.module.css';
@@ -119,6 +120,8 @@ interface MapViewProps {
   bridges?: readonly Bridge[];
   /** Over the tiles, under the tokens: the Illustrated map's place names. */
   labels?: ReactNode;
+  /** Weather on the map (41-phase-12d.md, section 6), in either map style. */
+  weather?: Omit<MapWeatherProps, 'camera' | 'night'>;
 }
 
 /** A scouting tool at work, for a few seconds: tiles to sweep, and counts to fade away. */
@@ -185,6 +188,7 @@ export function MapView({
   costs,
   bridges,
   labels,
+  weather,
 }: MapViewProps) {
   const fit = useStage();
   const drag = useDragState();
@@ -311,6 +315,7 @@ export function MapView({
             illustrated={illustrated}
             {...(bridges ? { bridges } : {})}
           />
+          {weather && <MapWeather {...weather} night={night} camera={camera} />}
           {tiles.map((t) => (
             <MapTile
               key={t.id}
