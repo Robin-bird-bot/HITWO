@@ -1934,6 +1934,12 @@ Wyatt's item audit and his Phase 12b playthrough (Nov 29): items in Tiers I–V 
 
 **Tests:** `37`, section 11; `38`, Tests; `39`, sections 22 and 25.
 
+### Music placeholders (Nov 30)
+
+(New in the Nov 30 update: `docs/UPDATE-2026-11-30-music.md`. The spec is `docs/design/40-music-placeholders.md`. Music: 15 UNDERTALE songs in `public/assets/audio/music/` (`ut-*`), and the manifest replaced.)
+
+Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Suno songs (`34`) are made. **Build** on one branch, `music-placeholders`: the Rainforest and the Alpine, a song for each weather on the trail (Premonition for rain from the Alpine on), and minigame songs by tier (Dodge, puzzles and action games), with the credit line in Settings. **Tests:** `40`, section 5. **Wyatt's decision:** the songs are committed and deployed; if a takedown notice comes, delete the `ut-*` files and their manifest entries, and every spot falls back to what played before.
+
 ---
 
 ## Phase 13: Objectives and scoring

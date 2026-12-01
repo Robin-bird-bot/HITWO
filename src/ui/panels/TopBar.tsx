@@ -413,6 +413,8 @@ export function SettingsBody({
           {moreTesting}
         </div>
       )}
+      {/* The placeholder songs' credit (40-music-placeholders.md, section 4.3): remove it with the ut-* files. */}
+      <p className={styles.credit}>Placeholder music: UNDERTALE Soundtrack by Toby Fox</p>
     </>
   );
 }

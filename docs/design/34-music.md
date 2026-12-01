@@ -26,9 +26,13 @@ Every place in the game that needs music, in priority order, with a Suno prompt 
 | 1–2. Meadow, Day and Night | November 28 | 84.9 BPM, G major, as asked. Night is a true Cover: it follows Day's chords beat for beat, 2.4% slower, so I sped it up to match (too small to hear). They match for the first 1:55, then go different ways, so each plays its intro once (0:35) and then loops the same 1:08 in sync. Both are evened out to the same loudness. |
 | Piano Concerto 21 – Andante (Sunny LA Casio; Wyatt bought it) | November 28 | 79 BPM, F major. Plays its intro once (0:27), then loops 26 bars (1:19); the join lands on a bar line. Levelled to the Meadow. Used for hiker select, packing, the station's jukebox and the challenge pop-up until they have songs of their own. Kept out of the public repository: it's a bought recording, for personal use. |
 
+**Placeholders (November 30):** until these songs are made, 15 songs from the UNDERTALE soundtrack fill the Rainforest, the Alpine, each weather and the minigames by tier. Where each plays, the loops, and how to take them out are in `40-music-placeholders.md`, which wins over this file for the placeholders.
+
 ## How the game plays them
 - **Day and night:** each biome's versions play in sync and crossfade over [8 s] at dusk and dawn. Rain (and snow in the Alpine) swaps in the same way.
-- **Wind and heat need no music** *(Claude's idea)*: wind adds a soft, breathy filter sweep to whatever is playing, and heat a slow, hazy pitch wobble.
+- **Weather songs** (`40`, section 4.1): on the trail, rain, snow, wind and a heat wave each play their own song, which wins over a biome's rain or snow version. Without one, the biome's piece plays.
+- **Wind and heat need no music** *(Claude's idea)*: wind adds a soft, breathy filter sweep to whatever is playing, and heat a slow, hazy pitch wobble. Both are off while that weather's own song plays.
+- **Minigame songs by tier** (`40`, section 4.2): Dodge, puzzles and action games each have songs that grow with the tier, before the group's piece.
 - **Minigames:** in the last [10 s] of a clock, the music speeds up [6%] *(Claude's idea)*.
 - **Ducking:** the music dips under stingers and while a window is open over the map. Birdsong has no music.
 

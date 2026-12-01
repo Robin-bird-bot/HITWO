@@ -135,9 +135,10 @@ class MusicPlayer {
     return this.chain;
   }
 
-  private applyWeather(c: AudioContext): void {
+  /** The weather's effects, off while the weather's own song is the piece. */
+  private applyWeather(c: AudioContext, piece: string | undefined): void {
     const { filter, sweep, wobble } = this.ensureChain(c);
-    const fx = weatherEffects(this.scene.place === 'trail' ? this.scene.weather : undefined);
+    const fx = weatherEffects(this.scene.place === 'trail' ? this.scene.weather : undefined, piece);
     const t = c.currentTime;
     const middle = (M.wind.lowHz + M.wind.highHz) / 2;
     const depth = (M.wind.highHz - M.wind.lowHz) / 2;
@@ -149,8 +150,8 @@ class MusicPlayer {
   private apply(): void {
     const c = audio.context;
     if (!c) return;
-    this.applyWeather(c);
     const want = chooseMusic(this.scene, this.manifest);
+    this.applyWeather(c, want?.piece);
     const plan = planMusic(
       this.playing,
       want,

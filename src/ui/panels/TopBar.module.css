@@ -255,6 +255,14 @@
   text-align: left;
 }
 
+/* The placeholder music's credit, under every setting. */
+.credit {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-faint);
+  text-align: center;
+}
+
 .setting {
   display: flex;
   flex-direction: column;

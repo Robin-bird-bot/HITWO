@@ -184,12 +184,14 @@ export function MinigameFlow({
   // The pop-up's minigame preview is a TrailMate screen: it hums (36-phase-12b.md, section 3).
   useTmHum(stage === 'popup');
   // The music (32-audio-system.md, section 5): the briefing under the pop-up,
-  // the game's piece while it plays (Big Trouble for the Woods Monster).
+  // the game's piece while it plays: its tier's song (40-music-placeholders.md,
+  // section 4.2), or Big Trouble for the Woods Monster once it has a song.
   useMusic(
     turned
       ? {
           place: 'minigame',
           game: challenge.minigame,
+          tier: challenge.tier,
           ...(base.animal === 'monster' ? { boss: true } : {}),
         }
       : { place: 'briefing' },
