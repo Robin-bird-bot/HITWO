@@ -22,6 +22,171 @@
    "versions": {
     "main": "andante"
    }
+  },
+  "rainforest": {
+   "bpm": 92.003,
+   "beatsPerBar": 4,
+   "bars": 34,
+   "firstBeat": 1.289,
+   "loopStart": 0.404,
+   "loopEnd": 89.0964,
+   "versions": {
+    "day": "ut-ruins"
+   }
+  },
+  "alpine": {
+   "bpm": 60.0,
+   "beatsPerBar": 4,
+   "bars": 8,
+   "firstBeat": 0.025,
+   "loopStart": 0.0,
+   "loopEnd": 32.0,
+   "versions": {
+    "day": "ut-quiet-water"
+   }
+  },
+  "weatherRain": {
+   "bpm": 96.001,
+   "beatsPerBar": 4,
+   "bars": 66,
+   "firstBeat": 0.048,
+   "loopStart": 0.048,
+   "loopEnd": 165.0463,
+   "versions": {
+    "main": "ut-its-raining-somewhere-else"
+   }
+  },
+  "weatherRainHigh": {
+   "bpm": 132.13,
+   "beatsPerBar": 4,
+   "bars": 16,
+   "firstBeat": 0.002,
+   "loopStart": 0.002,
+   "loopEnd": 29.0642,
+   "versions": {
+    "main": "ut-premonition"
+   }
+  },
+  "weatherSnow": {
+   "bpm": 122.059,
+   "beatsPerBar": 4,
+   "bars": 50,
+   "firstBeat": 0.025,
+   "loopStart": 0.025,
+   "loopEnd": 98.338,
+   "versions": {
+    "main": "ut-snowy"
+   }
+  },
+  "weatherWind": {
+   "bpm": 102.0,
+   "beatsPerBar": 4,
+   "bars": 8,
+   "firstBeat": 0.158,
+   "loopStart": 0.158,
+   "loopEnd": 18.9815,
+   "versions": {
+    "main": "ut-bird-that-carries-you"
+   }
+  },
+  "weatherHeat": {
+   "bpm": 113.001,
+   "beatsPerBar": 4,
+   "bars": 16,
+   "firstBeat": 0.036,
+   "loopStart": 0.0,
+   "loopEnd": 33.982,
+   "versions": {
+    "main": "ut-uwa-so-heats"
+   }
+  },
+  "dodgeI": {
+   "bpm": 183.553,
+   "beatsPerBar": 4,
+   "bars": 42,
+   "firstBeat": 0.129,
+   "loopStart": 0.129,
+   "loopEnd": 55.045,
+   "versions": {
+    "main": "ut-enemy-approaching"
+   }
+  },
+  "dodgeIII": {
+   "bpm": 175.01,
+   "beatsPerBar": 4,
+   "bars": 45,
+   "firstBeat": 0.153,
+   "loopStart": 0.153,
+   "loopEnd": 61.8638,
+   "versions": {
+    "main": "ut-stronger-monsters"
+   }
+  },
+  "dodgeIV": {
+   "bpm": 115.0,
+   "beatsPerBar": 4,
+   "bars": 18,
+   "firstBeat": 0.048,
+   "loopStart": 0.048,
+   "loopEnd": 37.6132,
+   "versions": {
+    "main": "ut-undyne"
+   }
+  },
+  "puzzleI": {
+   "bpm": 115.0,
+   "beatsPerBar": 4,
+   "bars": 56,
+   "firstBeat": 0.019,
+   "loopStart": 0.0,
+   "loopEnd": 116.87,
+   "versions": {
+    "main": "ut-dating-start"
+   }
+  },
+  "puzzleIII": {
+   "bpm": 140.0,
+   "beatsPerBar": 4,
+   "bars": 20,
+   "firstBeat": 0.007,
+   "loopStart": 0.007,
+   "loopEnd": 34.2927,
+   "versions": {
+    "main": "ut-dating-fight"
+   }
+  },
+  "actionI": {
+   "bpm": 112.5,
+   "beatsPerBar": 4,
+   "bars": 24,
+   "firstBeat": 0.234,
+   "loopStart": 0.234,
+   "loopEnd": 51.434,
+   "versions": {
+    "main": "ut-ghost-fight"
+   }
+  },
+  "actionII": {
+   "bpm": 125.0,
+   "beatsPerBar": 4,
+   "bars": 76,
+   "firstBeat": 0.205,
+   "loopStart": 0.0,
+   "loopEnd": 145.92,
+   "versions": {
+    "main": "ut-dummy"
+   }
+  },
+  "actionIII": {
+   "bpm": 148.0,
+   "beatsPerBar": 4,
+   "bars": 82,
+   "firstBeat": 0.373,
+   "loopStart": 0.373,
+   "loopEnd": 133.346,
+   "versions": {
+    "main": "ut-death-by-glamour"
+   }
   }
  }
 }
