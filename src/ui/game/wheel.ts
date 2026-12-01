@@ -3,8 +3,9 @@
  * Move all, Scavenge, Craft, Tend, Sit by the fire and Abilities. At night
  * (39-phase-12c.md, #16) the top half holds the night's main actions (Sleep,
  * Keep Watch, Sit by the fire) and the bottom half the rest (Scavenge, Craft,
- * Tend, Move, Move all, Use item); one that will cost Energy tonight is
- * purple. Each has its cost on a badge, and a line that says what it does,
+ * Tend, Move, Move all); one that will cost Energy tonight is purple. Use
+ * item went in Phase 12d (41-phase-12d.md, section 3): items are used from
+ * the pack. Each has its cost on a badge, and a line that says what it does,
  * or why it can't be done now. The side grid setting shows the same actions
  * in the old grid, in the same order.
  */
@@ -19,7 +20,7 @@ import {
   type ActionState,
 } from '../panels/hikerInfo';
 
-export type WheelId = ActionId | 'abilities' | 'useItem';
+export type WheelId = ActionId | 'abilities';
 
 export interface WheelAction {
   id: WheelId;
@@ -46,7 +47,6 @@ const DOES: Record<WheelId, string> = {
   craft: 'Make an item from your resources.',
   tend: 'Raise the biome’s Abundance.',
   abilities: 'Use one of this hiker’s abilities.',
-  useItem: 'Click an item in the pack to use it.',
   sleep: 'Rest for the night.',
   watch: 'Guard this tile tonight.',
   fire: 'Sit by the fire.',
@@ -91,20 +91,6 @@ function fromState(a: ActionState): WheelAction {
   };
 }
 
-/** Use item (night): items are used from the pack, so it points there. Free, and it keeps sleep. */
-function itemAction(hiker: Hiker): WheelAction {
-  const ready = hiker.status === 'active' && hiker.inventory.bag.length > 0;
-  return {
-    id: 'useItem',
-    label: 'Use item',
-    icon: 'backpack',
-    cost: ready ? { text: 'Free' } : null,
-    ready,
-    text: ready ? DOES.useItem : 'Nothing in the pack to use.',
-    half: 'bottom',
-  };
-}
-
 /** The wheel's buttons for this hiker (and their group), in order: number keys press them. */
 export function wheelActions(
   state: GameState,
@@ -118,7 +104,7 @@ export function wheelActions(
       return a ? [{ ...fromState(a), ...(half ? { half } : {}) }] : [];
     });
   if (state.phase === 'night') {
-    return [...pick(NIGHT_MAIN, 'top'), ...pick(NIGHT_REST, 'bottom'), itemAction(hiker)];
+    return [...pick(NIGHT_MAIN, 'top'), ...pick(NIGHT_REST, 'bottom')];
   }
   const out = pick(DAY);
   const usable = abilitiesFor(state, hiker).filter((a) => a.usesLeft > 0).length;
@@ -136,6 +122,22 @@ export function wheelActions(
         : 'This hiker has no abilities.',
   });
   return out;
+}
+
+/**
+ * Where the night's top half places its buttons, left to right (41-phase-12d.md,
+ * section 3): Sleep in the middle, at the top of the wheel. The number keys
+ * keep the list's order (1 Sleep, 2 Keep Watch, 3 Sit by the fire).
+ */
+export const NIGHT_TOP_PLACES: readonly WheelId[] = ['fire', 'sleep', 'watch'];
+
+/** The night's top-half buttons in the order they're placed, left to right. */
+export function placedTop(actions: readonly WheelAction[]): WheelAction[] {
+  const at = (a: WheelAction) => {
+    const i = NIGHT_TOP_PLACES.indexOf(a.id);
+    return i < 0 ? NIGHT_TOP_PLACES.length : i;
+  };
+  return actions.filter((a) => a.half === 'top').sort((a, b) => at(a) - at(b));
 }
 
 /** The action a number key presses (1 is the first button). */

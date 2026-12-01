@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureGame, hiker, run, toNight } from '../../engine/test/fixtures';
-import { actionForKey, wheelActions } from './wheel';
+import { actionForKey, placedTop, wheelActions } from './wheel';
 
 describe('the action wheel (35-ui-overhaul.md, section 4)', () => {
   it('shows seven actions by day: Sit by the Fire works any phase (Phase 12c)', () => {
@@ -40,16 +40,31 @@ describe('the action wheel (35-ui-overhaul.md, section 4)', () => {
       'tend',
       'move',
       'moveAll',
-      'useItem',
     ]);
+  });
+
+  it('at night: no Use item; Sleep sits at the top, between Sit by the fire and Keep Watch (Phase 12d)', () => {
+    const s = toNight(fixtureGame());
+    const acts = wheelActions(s, hiker(s, 'ash'));
+    expect(acts.map((a) => a.id)).not.toContain('useItem');
+    // Placed left to right: Sit by the fire, Sleep, Keep Watch.
+    expect(placedTop(acts).map((a) => a.id)).toEqual(['fire', 'sleep', 'watch']);
+    // The number keys don't change: 1 Sleep, 2 Keep Watch, 3 Sit by the fire, then the rest.
+    expect(['1', '2', '3', '4', '8'].map((k) => actionForKey(acts, k)?.id)).toEqual([
+      'sleep',
+      'watch',
+      'fire',
+      'scavenge',
+      'moveAll',
+    ]);
+    expect(actionForKey(acts, '9')).toBe(null);
   });
 
   it('at night, a ready action that costs Energy is purple, but never Sleep or Keep Watch', () => {
     const s = toNight(fixtureGame());
     const acts = wheelActions(s, hiker(s, 'ash'));
     for (const a of acts) {
-      if (a.id === 'sleep' || a.id === 'watch' || a.id === 'useItem')
-        expect(a.nightEnergy).toBeUndefined();
+      if (a.id === 'sleep' || a.id === 'watch') expect(a.nightEnergy).toBeUndefined();
       else if (a.ready) expect(a.nightEnergy).toBe(true);
     }
     expect(acts.some((a) => a.nightEnergy)).toBe(true);
