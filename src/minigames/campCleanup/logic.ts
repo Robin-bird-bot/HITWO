@@ -171,6 +171,39 @@ export function room(
   return seen.size;
 }
 
+/**
+ * The free cells with fewer than 2 free neighbors (walls and obstacles count
+ * as blocked). The line can't reverse, so such a cell is a dead end it can
+ * go into but never leave (Phase 12d, section 9).
+ */
+export function deadEnds(
+  s: Pick<CampCleanupState, 'cols' | 'rows'>,
+  blocked: ReadonlySet<string>,
+): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  for (let y = 0; y < s.rows; y++) {
+    for (let x = 0; x < s.cols; x++) if (isDeadEnd(s, x, y, blocked)) out.push({ x, y });
+  }
+  return out;
+}
+
+/** A free cell inside the board with fewer than 2 free neighbors. */
+function isDeadEnd(
+  s: Pick<CampCleanupState, 'cols' | 'rows'>,
+  x: number,
+  y: number,
+  blocked: ReadonlySet<string>,
+): boolean {
+  if (!inside(s, x, y) || blocked.has(key(x, y))) return false;
+  let free = 0;
+  for (const d of DIRS) {
+    const nx = x + STEP[d].x;
+    const ny = y + STEP[d].y;
+    if (inside(s, nx, ny) && !blocked.has(key(nx, ny))) free++;
+  }
+  return free < 2;
+}
+
 /** The start: the hikers in line order at the left middle, heading right. */
 function startSnake(order: readonly string[], rows: number): Segment[] {
   const y = Math.floor(rows / 2);
@@ -179,8 +212,9 @@ function startSnake(order: readonly string[], rows: number): Segment[] {
 
 /**
  * Obstacles (Tier III and up): never on the start row or within [3] cells
- * of the start, and never closing off part of the board (every free cell
- * stays reachable from the start).
+ * of the start, never closing off part of the board (every free cell stays
+ * reachable from the start), and never leaving a dead end (every free cell
+ * keeps 2 or more free neighbors).
  */
 export function placeObstacles(
   rng: RngState,
@@ -208,6 +242,12 @@ export function placeObstacles(
       cells.some((c) =>
         out.some((p) => cellsOf(p).some((q) => Math.abs(q.x - c.x) + Math.abs(q.y - c.y) <= 1)),
       )
+    )
+      continue;
+    // No free cell may become a dead end (a pocket the line could enter but
+    // not leave). Only the cells next to the new obstacle can change.
+    if (
+      cells.some((c) => DIRS.some((d) => isDeadEnd(s, c.x + STEP[d].x, c.y + STEP[d].y, blocked)))
     )
       continue;
     // Everything free must still be reachable from the start.

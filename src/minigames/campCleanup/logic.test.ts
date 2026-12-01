@@ -17,6 +17,7 @@ import {
   cellsOf,
   newCampCleanup,
   placeObstacles,
+  deadEnds,
   result,
   room,
   tick,
@@ -142,6 +143,39 @@ describe('Camp Cleanup', () => {
       expect(newCampCleanup({ tier: 2 }, THREE, 1).obstacles).toHaveLength(C.tiers[2].obstacles);
     },
   );
+
+  it.each([2, 3, 4, 5] as const)(
+    'Tier %i, 1,000 seeds: no dead ends, everything reachable, every obstacle placed (Phase 12d)',
+    (tier) => {
+      const { cols, rows, obstacles } = C.tiers[tier];
+      const board = { cols, rows };
+      for (let seed = 1; seed <= 1000; seed++) {
+        const obs = placeObstacles(seedRng(seed), board, obstacles);
+        expect(obs.length).toBe(obstacles);
+        const blocked = new Set(obs.flatMap((o) => cellsOf(o).map((c) => `${c.x},${c.y}`)));
+        expect(deadEnds(board, blocked)).toEqual([]);
+        expect(room(board, { x: 1, y: Math.floor(rows / 2) }, blocked)).toBe(
+          cols * rows - blocked.size,
+        );
+      }
+    },
+  );
+
+  it("Wyatt's trap: a log at the far left, one cell below the top wall, leaves a dead end", () => {
+    const board = { cols: C.tiers[5].cols, rows: C.tiers[5].rows };
+    const log = { kind: 'log' as const, x: 0, y: 1, w: 2, h: 1 };
+    const blocked = new Set(cellsOf(log).map((c) => `${c.x},${c.y}`));
+    // Still all reachable, which is why the old check let it through.
+    expect(room(board, { x: 1, y: Math.floor(board.rows / 2) }, blocked)).toBe(
+      board.cols * board.rows - blocked.size,
+    );
+    expect(deadEnds(board, blocked)).toEqual([{ x: 0, y: 0 }]);
+    // And the placer never puts a log there.
+    for (let seed = 1; seed <= 1000; seed++) {
+      const obs = placeObstacles(seedRng(seed), board, C.tiers[5].obstacles);
+      expect(obs.some((o) => o.kind === 'log' && o.x === 0 && o.y === 1)).toBe(false);
+    }
+  });
 
   it('the grid shrinks with the tier, and the time is much shorter (Nov 26 evening)', () => {
     for (const tier of [1, 2, 3, 4, 5] as const) {
