@@ -5161,6 +5161,8 @@ export const BALANCE = {
       wind: { lowHz: 1200, highHz: 4000, sweepSec: 6 },
       heat: { cents: 8, hz: 0.2 },
       hurry: { lastSec: 10, rate: 1.06 },
+      /** Rain plays Premonition from this biome on (40-music-placeholders.md, section 4.1). */
+      highRainFrom: 'alpine' as BiomeId,
       duckDb: { window: -3, stinger: -6 },
       stingerSec: 3,
       stingers: [

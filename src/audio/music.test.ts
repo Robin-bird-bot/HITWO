@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../config/balance';
 import { MINIGAMES } from '../minigames/catalog';
+import type { Tier } from '../minigames/types';
+import type { BiomeId, WeatherId } from '../engine';
 import {
   barSeconds,
   chooseMusic,
@@ -18,6 +20,16 @@ import {
 import { topClaim } from './useMusic';
 
 const M = BALANCE.audio.music;
+
+/** The game's own manifest. */
+const REAL = parseMusicManifest(
+  Object.values(
+    import.meta.glob('../../public/assets/audio/music/manifest.json', {
+      eager: true,
+      import: 'default',
+    }),
+  )[0],
+);
 
 /** A fake piece: 120 bpm in 4, 8 bars (2 s a bar, a 16 s loop). */
 const FAKE: MusicManifest = parseMusicManifest({
@@ -59,7 +71,7 @@ const INTRO = parseMusicManifest({
 });
 
 describe('the music player (32-audio-system.md, section 5)', () => {
-  it('reads the manifest, leaving out incomplete pieces; the game’s has the Meadow and the Andante', () => {
+  it('reads the manifest, leaving out incomplete pieces', () => {
     expect(Object.keys(FAKE.pieces).sort()).toEqual([
       'meadow',
       'packing',
@@ -67,14 +79,7 @@ describe('the music player (32-audio-system.md, section 5)', () => {
       'runForIt',
       'station',
     ]);
-    const real = Object.values(
-      import.meta.glob('../../public/assets/audio/music/manifest.json', {
-        eager: true,
-        import: 'default',
-      }),
-    )[0];
-    expect(Object.keys(parseMusicManifest(real).pieces).sort()).toEqual(['andante', 'meadow']);
-    expect(chooseMusic({ place: 'title' }, parseMusicManifest(real))).toBeNull();
+    expect(chooseMusic({ place: 'title' }, REAL)).toBeNull();
   });
 
   it('starts every version of a piece together, the wanted one up and the rest silent', () => {
@@ -147,16 +152,16 @@ describe('the music player (32-audio-system.md, section 5)', () => {
       chooseMusic({ place: 'trail', biome: 'meadow', night: true, weather: 'snow' }, FAKE)?.version,
     ).toBe('night');
     expect(chooseMusic({ place: 'packing', look: 'cabinet' }, FAKE)?.version).toBe('cabinet');
-    // Shell Game isn't made yet: Raccoon Shuffle plays its group's Quick Draw.
-    expect(minigamePieces('raccoonShuffle')).toEqual(['shellGame', 'quickDraw']);
+    // Shell Game isn't made yet: Raccoon Shuffle plays its tier's song, then its group's Quick Draw.
+    expect(minigamePieces('raccoonShuffle')).toEqual(['shellGame', 'actionI', 'quickDraw']);
     expect(chooseMusic({ place: 'minigame', game: 'raccoonShuffle' }, FAKE)?.piece).toBe(
       'quickDraw',
     );
-    expect(minigamePieces('dodge', true)).toEqual(['bigTrouble', 'runForIt']);
+    expect(minigamePieces('dodge', true)).toEqual(['bigTrouble', 'dodgeI', 'runForIt']);
     expect(chooseMusic({ place: 'minigame', game: 'dodge', boss: true }, FAKE)?.piece).toBe(
       'runForIt',
     );
-    expect(minigamePieces('traildle')).toEqual(['thinkingCap']);
+    expect(minigamePieces('traildle')).toEqual(['puzzleI', 'thinkingCap']);
     // Birdsong is listening: no music.
     expect(chooseMusic({ place: 'minigame', game: 'birdsong' }, FAKE)).toBeNull();
     // A biome with no piece yet is quiet.
@@ -210,17 +215,8 @@ describe('the music player (32-audio-system.md, section 5)', () => {
       },
     });
     expect(bad.pieces.x).not.toHaveProperty('loopStart');
-    // The game's Meadow and Andante have theirs.
-    const real = parseMusicManifest(
-      Object.values(
-        import.meta.glob('../../public/assets/audio/music/manifest.json', {
-          eager: true,
-          import: 'default',
-        }),
-      )[0],
-    );
-    for (const id of ['meadow', 'andante']) {
-      const p = real.pieces[id]!;
+    // Every piece in the game's manifest has its loop points, a whole number of bars long.
+    for (const p of Object.values(REAL.pieces)) {
       expect(p.loopEnd! - p.loopStart!).toBeCloseTo(loopSeconds(p), 1);
     }
   });
@@ -255,5 +251,188 @@ describe('the music player (32-audio-system.md, section 5)', () => {
     // A place's own song wins; with no Andante in the manifest, they're quiet.
     expect(chooseMusic({ place: 'packing', look: 'cabinet' }, FAKE)?.piece).toBe('packing');
     expect(chooseMusic({ place: 'select' }, FAKE)).toBeNull();
+  });
+});
+
+describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
+  /** The real manifest without some pieces, as if their files were deleted. */
+  const without = (...ids: string[]): MusicManifest => ({
+    pieces: Object.fromEntries(Object.entries(REAL.pieces).filter(([id]) => !ids.includes(id))),
+  });
+  const trail = (biome: BiomeId, weather?: WeatherId, night = false, m = REAL) =>
+    chooseMusic({ place: 'trail', biome, night, ...(weather ? { weather } : {}) }, m);
+  const game = (id: string, tier?: Tier, boss = false) =>
+    chooseMusic(
+      { place: 'minigame', game: id, ...(tier ? { tier } : {}), ...(boss ? { boss } : {}) },
+      REAL,
+    )?.piece;
+
+  it('reads all 17 pieces with their loop points (section 2)', () => {
+    expect(Object.keys(REAL.pieces).sort()).toEqual(
+      [
+        'meadow',
+        'andante',
+        'rainforest',
+        'alpine',
+        'weatherRain',
+        'weatherRainHigh',
+        'weatherSnow',
+        'weatherWind',
+        'weatherHeat',
+        'dodgeI',
+        'dodgeIII',
+        'dodgeIV',
+        'puzzleI',
+        'puzzleIII',
+        'actionI',
+        'actionII',
+        'actionIII',
+      ].sort(),
+    );
+    for (const p of Object.values(REAL.pieces)) {
+      expect(p.loopStart).toBeGreaterThanOrEqual(0);
+      expect(p.loopEnd).toBeGreaterThan(p.loopStart!);
+    }
+  });
+
+  it('plays the Rainforest and the Alpine, day and night', () => {
+    expect(trail('temperateRainforest')).toEqual({ piece: 'rainforest', version: 'day' });
+    expect(trail('temperateRainforest', undefined, true)).toEqual({
+      piece: 'rainforest',
+      version: 'day',
+    });
+    expect(trail('alpine', 'clear', true)).toEqual({ piece: 'alpine', version: 'day' });
+    // Clear weather plays the biome's piece, as before.
+    expect(trail('meadow', 'clear', true)).toEqual({ piece: 'meadow', version: 'night' });
+  });
+
+  it('plays each weather’s song on the trail, and Premonition for rain from the Alpine on', () => {
+    expect(trail('meadow', 'rain')?.piece).toBe('weatherRain');
+    expect(trail('temperateRainforest', 'rain')?.piece).toBe('weatherRain');
+    expect(trail('alpine', 'rain')?.piece).toBe('weatherRainHigh');
+    for (const biome of ['meadow', 'temperateRainforest', 'alpine'] as const) {
+      expect(trail(biome, 'snow')?.piece).toBe('weatherSnow');
+      expect(trail(biome, 'wind')?.piece).toBe('weatherWind');
+      expect(trail(biome, 'heatwave')?.piece).toBe('weatherHeat');
+    }
+    // One version, day and night.
+    expect(trail('meadow', 'snow', true)).toEqual({ piece: 'weatherSnow', version: 'main' });
+    // Only on the trail.
+    expect(chooseMusic({ place: 'station', weather: 'rain' }, REAL)?.piece).toBe('andante');
+  });
+
+  it('falls back to the biome’s piece when a weather song is missing', () => {
+    expect(trail('alpine', 'rain', false, without('weatherRainHigh'))?.piece).toBe('weatherRain');
+    expect(trail('alpine', 'rain', false, without('weatherRainHigh', 'weatherRain'))?.piece).toBe(
+      'alpine',
+    );
+    expect(trail('meadow', 'snow', true, without('weatherSnow'))).toEqual({
+      piece: 'meadow',
+      version: 'night',
+    });
+    expect(trail('temperateRainforest', 'wind', false, without('weatherWind'))?.piece).toBe(
+      'rainforest',
+    );
+    expect(trail('alpine', 'heatwave', false, without('weatherHeat'))?.piece).toBe('alpine');
+    // With every ut-* piece gone, the game plays what it did before.
+    const ut = Object.keys(REAL.pieces).filter((id) => !['meadow', 'andante'].includes(id));
+    const before = without(...ut);
+    expect(trail('meadow', 'rain', false, before)?.piece).toBe('meadow');
+    expect(trail('alpine', 'rain', false, before)).toBeNull();
+    expect(chooseMusic({ place: 'minigame', game: 'dodge', tier: 4 }, before)).toBeNull();
+  });
+
+  it('changes to a weather song and back on a bar line, with the crossfade', () => {
+    const meadow = REAL.pieces.meadow!;
+    const inRain = planMusic(
+      { piece: 'meadow', version: 'day', startedAt: 0 },
+      trail('meadow', 'rain'),
+      REAL,
+      50,
+    );
+    expect(inRain).toMatchObject({
+      kind: 'start',
+      piece: 'weatherRain',
+      at: nextBarLine(meadow, 0, 50),
+      fade: M.fade.piece,
+    });
+    const rain = REAL.pieces.weatherRain!;
+    const cleared = planMusic(
+      { piece: 'weatherRain', version: 'main', startedAt: 60 },
+      trail('meadow', 'clear'),
+      REAL,
+      75,
+    );
+    expect(cleared).toMatchObject({
+      kind: 'start',
+      piece: 'meadow',
+      at: nextBarLine(rain, 60, 75),
+      fade: M.fade.piece,
+    });
+    // Day turning to night under a weather song changes nothing.
+    expect(
+      planMusic(
+        { piece: 'weatherRain', version: 'main', startedAt: 60 },
+        trail('meadow', 'rain', true),
+        REAL,
+        75,
+      ),
+    ).toEqual({ kind: 'keep' });
+  });
+
+  it('plays Dodge’s songs by tier: I, I, III, IV, IV', () => {
+    expect([1, 2, 3, 4, 5].map((t) => game('dodge', t as Tier))).toEqual([
+      'dodgeI',
+      'dodgeI',
+      'dodgeIII',
+      'dodgeIV',
+      'dodgeIV',
+    ]);
+    // The Woods Monster plays Dodge's tier song until Big Trouble has one.
+    expect(game('dodge', 5, true)).toBe('dodgeIV');
+    // No tier counts as Tier I.
+    expect(game('dodge')).toBe('dodgeI');
+  });
+
+  it('plays every puzzle, memory and search game’s songs by tier', () => {
+    const calm = MINIGAMES.filter(
+      (m) => ['puzzle', 'memory', 'search'].includes(m.category) && m.id !== 'birdsong',
+    );
+    expect(calm.length).toBeGreaterThan(5);
+    for (const m of calm) {
+      expect([game(m.id, 1), game(m.id, 2), game(m.id, 3), game(m.id, 5)]).toEqual([
+        'puzzleI',
+        'puzzleI',
+        'puzzleIII',
+        'puzzleIII',
+      ]);
+    }
+  });
+
+  it('plays every action game’s songs by tier (all but Dodge)', () => {
+    const action = MINIGAMES.filter(
+      (m) => ['move', 'reaction', 'rhythm', 'luck'].includes(m.category) && m.id !== 'dodge',
+    );
+    expect(action.length).toBeGreaterThan(5);
+    for (const m of action) {
+      expect([game(m.id, 1), game(m.id, 2), game(m.id, 3), game(m.id, 5)]).toEqual([
+        'actionI',
+        'actionII',
+        'actionIII',
+        'actionIII',
+      ]);
+    }
+  });
+
+  it('keeps Birdsong silent', () => {
+    expect(game('birdsong', 3)).toBeUndefined();
+  });
+
+  it('turns off the wind and heat effects while their own song plays', () => {
+    expect(weatherEffects('wind', 'weatherWind')).toEqual({ sweep: false, wobble: false });
+    expect(weatherEffects('heatwave', 'weatherHeat')).toEqual({ sweep: false, wobble: false });
+    // Still on over the biome's piece (the weather song missing).
+    expect(weatherEffects('wind', 'alpine')).toEqual({ sweep: true, wobble: false });
+    expect(weatherEffects('heatwave', 'meadow')).toEqual({ sweep: false, wobble: true });
   });
 });

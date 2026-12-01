@@ -10,13 +10,15 @@
  *   dusk and dawn, [4 s] for weather).
  * - A new piece starts on the current one's next bar line and crossfades
  *   over [2 s].
- * - A piece with no files plays nothing: until Wyatt's songs arrive, the
- *   manifest is empty and the game is quiet.
+ * - A piece with no files plays nothing, and the next piece in line plays
+ *   instead. The UNDERTALE placeholders (40-music-placeholders.md) are all
+ *   `ut-*` files: deleting them and their manifest entries falls back to
+ *   what played before.
  */
 import { BALANCE } from '../config/balance';
 import type { BiomeId, WeatherId } from '../engine';
 import { MINIGAMES } from '../minigames/catalog';
-import type { MinigameCategory } from '../minigames/types';
+import type { MinigameCategory, Tier } from '../minigames/types';
 
 const M = BALANCE.audio.music;
 
@@ -138,8 +140,9 @@ export interface MusicScene {
    * line: the station's jukebox turned off (36-phase-12b.md, section 6).
    */
   stopSec?: number;
-  /** A minigame: which one, and whether it's a Dodge boss. */
+  /** A minigame: which one, its tier (none counts as Tier I) and whether it's a Dodge boss. */
   game?: string;
+  tier?: Tier;
   boss?: boolean;
   /** A night event's group. */
   group?: 'nuisance' | 'danger' | 'eerie';
@@ -152,6 +155,29 @@ const BIOME_PIECE: Record<BiomeId, string> = {
 };
 
 const NIGHT_PIECE = { nuisance: 'nightNuisance', danger: 'nightDanger', eerie: 'nightEerie' };
+
+/**
+ * Each weather's song on the trail (40-music-placeholders.md, section 4.1).
+ * It wins over the biome's own rain or snow version, and falls back to the
+ * biome's piece when it has no files. Rain from `M.highRainFrom` on plays
+ * Premonition first.
+ */
+const WEATHER_PIECE: Partial<Record<WeatherId, string>> = {
+  rain: 'weatherRain',
+  snow: 'weatherSnow',
+  wind: 'weatherWind',
+  heatwave: 'weatherHeat',
+};
+const HIGH_RAIN_PIECE = 'weatherRainHigh';
+
+/** A weather's pieces in this biome, best first (none for clear). */
+function weatherPieces(biome: BiomeId, weather: WeatherId | undefined): string[] {
+  const own = weather ? WEATHER_PIECE[weather] : undefined;
+  if (!own) return [];
+  const order = BALANCE.run.biomes;
+  const high = weather === 'rain' && order.indexOf(biome) >= order.indexOf(M.highRainFrom);
+  return high ? [HIGH_RAIN_PIECE, own] : [own];
+}
 
 /**
  * Each minigame group's piece (34-music.md: Quick Draw for quick reaction
@@ -178,13 +204,49 @@ const OWN_PIECE: Readonly<Record<string, string>> = {
 /** Games with no music (Birdsong is listening). */
 const SILENT_GAMES: readonly string[] = ['birdsong'];
 
-/** The pieces a minigame could play, best first. */
-export function minigamePieces(game: string, boss = false): string[] {
+/**
+ * The songs that grow with the tier (40-music-placeholders.md, section 4.2):
+ * each tier plays the piece of the highest tier listed at or below it.
+ * Dodge has its own row; the rest go by category.
+ */
+type TierRow = 'dodge' | 'puzzle' | 'action';
+const TIER_PIECES: Record<TierRow, Partial<Record<Tier, string>>> = {
+  dodge: { 1: 'dodgeI', 3: 'dodgeIII', 4: 'dodgeIV' },
+  puzzle: { 1: 'puzzleI', 3: 'puzzleIII' },
+  action: { 1: 'actionI', 2: 'actionII', 3: 'actionIII' },
+};
+const TIER_ROW: Record<MinigameCategory, TierRow> = {
+  puzzle: 'puzzle',
+  memory: 'puzzle',
+  search: 'puzzle',
+  move: 'action',
+  reaction: 'action',
+  rhythm: 'action',
+  luck: 'action',
+};
+
+/** A game's piece for its tier, if its row has one (no tier counts as Tier I). */
+function tierPiece(game: string, category: MinigameCategory, tier: Tier = 1): string | undefined {
+  const row = TIER_PIECES[game === 'dodge' ? 'dodge' : TIER_ROW[category]];
+  for (let t = tier; t >= 1; t--) {
+    const piece = row[t as Tier];
+    if (piece) return piece;
+  }
+  return undefined;
+}
+
+/**
+ * The pieces a minigame could play, best first: its own, Big Trouble for the
+ * Woods Monster, its tier's, then its group's.
+ */
+export function minigamePieces(game: string, boss = false, tier?: Tier): string[] {
   if (SILENT_GAMES.includes(game)) return [];
   const category = MINIGAMES.find((m) => m.id === game)?.category;
+  const byTier = category ? tierPiece(game, category, tier) : undefined;
   return [
     ...(OWN_PIECE[game] ? [OWN_PIECE[game]] : []),
     ...(boss && game === 'dodge' ? ['bigTrouble'] : []),
+    ...(byTier ? [byTier] : []),
     ...(category ? [GROUP_PIECE[category]] : []),
   ];
 }
@@ -195,7 +257,9 @@ export function piecesFor(scene: MusicScene): string[] {
     case 'none':
       return [];
     case 'trail':
-      return scene.biome ? [BIOME_PIECE[scene.biome]] : [];
+      return scene.biome
+        ? [...weatherPieces(scene.biome, scene.weather), BIOME_PIECE[scene.biome]]
+        : [];
     // The wacky places play Wyatt's Andante until they have a song of their own (section 12).
     case 'packing':
       return ['packing', 'andante'];
@@ -204,7 +268,7 @@ export function piecesFor(scene: MusicScene): string[] {
     case 'briefing':
       return [scene.place, 'andante'];
     case 'minigame':
-      return scene.game ? minigamePieces(scene.game, scene.boss) : [];
+      return scene.game ? minigamePieces(scene.game, scene.boss, scene.tier) : [];
     case 'nightEvent':
       return scene.group ? [NIGHT_PIECE[scene.group]] : [];
     default:
@@ -310,12 +374,23 @@ export function planMusic(
   };
 }
 
-/** The weather's touch on whatever is playing: a filter sweep in wind, a wobble in heat. */
-export function weatherEffects(weather: WeatherId | undefined): {
+/**
+ * The weather's touch on whatever is playing: a filter sweep in wind, a
+ * wobble in heat. Off while that weather's own song is the piece
+ * (40-music-placeholders.md, section 4.1), so they don't fight it.
+ */
+export function weatherEffects(
+  weather: WeatherId | undefined,
+  piece?: string,
+): {
   sweep: boolean;
   wobble: boolean;
 } {
-  return { sweep: weather === 'wind', wobble: weather === 'heatwave' };
+  const ownSong = weather !== undefined && piece !== undefined && WEATHER_PIECE[weather] === piece;
+  return {
+    sweep: weather === 'wind' && !ownSong,
+    wobble: weather === 'heatwave' && !ownSong,
+  };
 }
 
 /** The playback rate for a minigame clock with this many seconds left (or none). */
