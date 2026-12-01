@@ -196,7 +196,7 @@ describe('ambience (32-audio-system.md, section 4)', () => {
   it('beds each biome by day and night, and the title and station', () => {
     expect(bedFor(trail({}))).toBe('amb.meadow.day');
     expect(bedFor(trail({ night: true }))).toBe('amb.meadow.night');
-    expect(bedFor(trail({ biome: 'temperateRainforest' }))).toBe('amb.rainforest.day');
+    expect(bedFor(trail({ biome: 'borealForest' }))).toBe('amb.rainforest.day');
     expect(bedFor(trail({ biome: 'alpine', night: true }))).toBe('amb.alpine.night');
     expect(bedFor({ place: 'title' })).toBe('amb.title');
     // The station has no bed: its radio plays instead (36-phase-12b.md, section 6).
@@ -221,12 +221,12 @@ describe('ambience (32-audio-system.md, section 4)', () => {
   it('scatters the right one-shots', () => {
     const keys = (s: AmbienceScene) => oneShotsFor(s).flatMap((r) => r.ids);
     expect(keys(trail({}))).toEqual(['amb.bird', 'amb.twig']);
-    expect(keys(trail({ biome: 'temperateRainforest' }))).toContain('amb.woodpecker');
+    expect(keys(trail({ biome: 'borealForest' }))).toContain('amb.woodpecker');
     expect(keys(trail({ night: true }))).toEqual(['amb.owl', 'amb.twig']);
     expect(keys(trail({ biome: 'alpine', night: true }))).toContain('amb.wolfFar');
     expect(keys(trail({ weather: 'rain' }))).toContain('weather.thunder');
     for (const s of [
-      trail({ biome: 'temperateRainforest', night: true, weather: 'rain' }),
+      trail({ biome: 'borealForest', night: true, weather: 'rain' }),
       trail({ biome: 'alpine', night: true, river: true, fire: true, weather: 'wind' }),
     ]) {
       for (const id of [bedFor(s)!, ...layersFor(s), ...keys(s)]) expect(known(id), id).toBe(true);

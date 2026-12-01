@@ -17,7 +17,7 @@ describe('the loading screens (35-ui-overhaul.md, section 9)', () => {
     const meadow = preloadPlan('meadow');
     expect(meadow.images.length).toBeGreaterThan(3);
     expect(meadow.images.every(onDisk)).toBe(true);
-    for (const biome of ['meadow', 'temperateRainforest', 'alpine'] as const) {
+    for (const biome of ['meadow', 'borealForest', 'alpine'] as const) {
       const plan = preloadPlan(biome);
       expect(plan.sounds.some((id) => id.endsWith('.day'))).toBe(true);
       expect(plan.sounds.some((id) => id.endsWith('.night'))).toBe(true);

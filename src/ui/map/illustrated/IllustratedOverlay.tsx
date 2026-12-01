@@ -52,7 +52,7 @@ export function PlaceLabels({
 
 const BIOME_TITLE: Record<BiomeId, string> = {
   meadow: 'MEADOW',
-  temperateRainforest: 'RAINFOREST',
+  borealForest: 'BOREAL FOREST',
   alpine: 'ALPINE',
 };
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];

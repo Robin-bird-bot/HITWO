@@ -45,14 +45,14 @@ import {
 const IB = BALANCE.challenges.infoboard;
 const BIOME_NAME: Record<BiomeId, string> = {
   meadow: 'MEADOW',
-  temperateRainforest: 'RAINFOREST',
+  borealForest: 'BOREAL FOREST',
   alpine: 'ALPINE',
 };
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 /** The printed map's land colors, by biome. */
 const LAND: Record<BiomeId, [string, string, string]> = {
   meadow: ['#e8e0c4', '#cfd8a8', '#c4d09a'],
-  temperateRainforest: ['#e2e0c4', '#b9cc9c', '#a9c08e'],
+  borealForest: ['#e2e0c4', '#b9cc9c', '#a9c08e'],
   alpine: ['#e9e6dc', '#d4d6cc', '#c7ccc6'],
 };
 /** The printed map's trees (the prototype's). */

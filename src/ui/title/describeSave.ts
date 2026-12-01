@@ -4,7 +4,7 @@ const PHASE = { morning: 'Morning', afternoon: 'Afternoon', night: 'Night' } as 
 /** Each biome's name. */
 export const BIOME_NAMES = {
   meadow: 'Meadow',
-  temperateRainforest: 'Temperate Rainforest',
+  borealForest: 'Boreal Forest',
   alpine: 'Alpine',
 } as const;
 

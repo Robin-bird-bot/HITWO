@@ -13,6 +13,7 @@
  *   images (no grades).
  */
 import { useEffect, useRef } from 'react';
+import { BALANCE } from '../../../config/balance';
 import { MAP_STYLE } from '../../../config/mapStyle';
 import type { Section } from '../../../engine';
 import type { MapGeometry } from './geometry';
@@ -57,6 +58,7 @@ interface LandCanvasProps {
 }
 
 const GROW_MS = MAP_STYLE.reveal.growSeconds * 1000;
+const MAP_WEATHER = BALANCE.ui.mapWeather;
 
 export function LandCanvas({
   result,
@@ -80,6 +82,8 @@ export function LandCanvas({
     growth: Record<string, number>;
     starts: Record<string, number>;
     frame: number;
+    shimmer: number;
+    shimmerAt: number;
     draw(): void;
   } | null>(null);
 
@@ -166,10 +170,19 @@ export function LandCanvas({
       growth: {} as Record<string, number>,
       starts: {} as Record<string, number>,
       frame: 0,
+      /** The heat shimmer now (land px): it fades in and out with the weather. */
+      shimmer: 0,
+      shimmerAt: 0,
       draw() {
         const { grade: g, debug: d, reduceMotion: still } = live.current;
+        const t = performance.now() / 1000;
+        const dt = e.shimmerAt ? Math.min(0.1, t - e.shimmerAt) : 0;
+        e.shimmerAt = t;
+        const want = still ? 0 : g.shimmer;
+        const rate = (dt * MAP_WEATHER.heat.shimmerPx) / MAP_WEATHER.fadeSec;
+        e.shimmer += Math.sign(want - e.shimmer) * Math.min(Math.abs(want - e.shimmer), rate);
         // Under reduced motion the rain has no streaks at all, not frozen ones.
-        const now = { ...g, streaks: still ? 0 : g.streaks, time: performance.now() / 1000 };
+        const now = { ...g, streaks: still ? 0 : g.streaks, shimmer: e.shimmer, time: t };
         if (gl) gl.render(now, d?.view === 'mask' ? 'mask' : 'land');
         else drawFlat();
       },
@@ -293,15 +306,18 @@ export function LandCanvas({
     const e = engine.current;
     if (!e) return;
     e.draw();
-    if (!(grade.rain > 0) || reduceMotion || !e.gl) return;
+    const moving = () => grade.rain > 0 || grade.shimmer > 0 || e.shimmer > 0;
+    if (!moving() || reduceMotion || !e.gl) return;
     let frame = 0;
     let last = 0;
     const tick = (t: number) => {
-      // About 30 frames a second is plenty for drifting rain.
+      // About 30 frames a second is plenty for drifting rain and the heat's shimmer.
       if (t - last > 33) {
         last = t;
         e.draw();
       }
+      // The shimmer fading out stops the loop once it's gone.
+      if (!moving()) return;
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);

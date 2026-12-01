@@ -215,7 +215,7 @@ function paintCrowns(ctx: Ctx, crowns: readonly Crown[], land: LandModel) {
   const pal = PALETTES[land.input.palette];
   const FT = pal.crown;
   const shadow = rgba(pal.crownShadow, 0.55);
-  const conifers = MAP_STYLE.land.conifers;
+  const conifers = pal.land?.conifers ?? MAP_STYLE.land.conifers;
   for (const c of crowns) {
     const { x, y, r } = c;
     ctx.fillStyle = shadow;

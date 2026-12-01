@@ -207,7 +207,7 @@ The base game has 3 sections, one per biome, and the difficulty tier rises with 
 | Biome | Section | Favors | Typical weather |
 | --- | --- | --- | --- |
 | Meadow | 1 | Balanced nodes, mild events | Clear skies, light rain |
-| Temperate Rainforest | 2 | Forest, River | Rain, mud |
+| Boreal Forest | 2 | Forest, River | Rain, mud |
 | Alpine | 3 (summit) | Mountain; the old Tier III snow cards | Snow, whiteout |
 
 More biomes and a random biome order are in Later additions.

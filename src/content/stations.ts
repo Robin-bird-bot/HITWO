@@ -366,7 +366,7 @@ export const BIOME_AHEAD: Readonly<
     ],
     placeholder: true,
   },
-  temperateRainforest: {
+  borealForest: {
     chips: [
       { icon: 'rain', text: 'RAIN MOST DAYS', tone: 'info' },
       { icon: 'droplet', text: 'WET MORE LIKELY', tone: 'bad' },

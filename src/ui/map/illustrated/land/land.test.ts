@@ -4,7 +4,7 @@
  * uses 1.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { u } from '../../../../config/mapStyle';
+import { MAP_STYLE, u } from '../../../../config/mapStyle';
 import { STARTING_PARTY } from '../../../../content/characters';
 import { createGame, type Section } from '../../../../engine';
 import { mapGeometry } from '../geometry';
@@ -12,6 +12,7 @@ import { buildFeatures, polyDist, stampBox } from './features';
 import { landInput, OREGON_NAMES } from './input';
 import { maskAt, maskGrid, paintMask, revealedTiles } from './mask';
 import { buildLand, riverChain, type LandInput } from './model';
+import { paletteFor, PALETTES } from './palette';
 
 const CELL = 4;
 // Building land is real work: give it room when the whole suite runs at once.
@@ -229,5 +230,81 @@ describe('the reveal mask (section 6)', () => {
     paintMask(half, spots(ids), Object.fromEntries(ids.map((id) => [id, 0.4])));
     const sum = (x: Uint8Array) => x.reduce((n, v) => n + v, 0);
     expect(sum(half.alpha)).toBeLessThan(sum(a.alpha));
+  });
+});
+
+describe('the Boreal Forest and the Alpine (41-phase-12d.md, section 5)', () => {
+  const { input } = trail();
+  const meadow = buildLand(input);
+  const boreal = buildLand({ ...input, palette: 'boreal' });
+  const alpine = buildLand({ ...input, palette: 'alpine' });
+  const K = MAP_STYLE.land.kettle;
+  const R = input.hexR;
+
+  it('each biome has its own palette; the Meadow keeps today’s rules', () => {
+    expect(paletteFor('meadow')).toBe('meadow');
+    expect(paletteFor('borealForest')).toBe('boreal');
+    expect(paletteFor('alpine')).toBe('alpine');
+    expect(PALETTES.meadow.land).toBeUndefined();
+    const L = MAP_STYLE.land;
+    expect([L.forestAt, L.rockAt, L.crownScale, L.crownStep]).toEqual([0.32, 0.62, 1, 11]);
+  });
+
+  it('the Boreal Forest adds kettle lakes, clear of tiles, paths and other ponds', () => {
+    // The river's ponds are the same; the kettle lakes come after them.
+    expect(boreal.ponds.slice(0, meadow.ponds.length).length).toBe(meadow.ponds.length);
+    const kettles = boreal.ponds.slice(meadow.ponds.length);
+    expect(kettles.length).toBeGreaterThan(0);
+    expect(kettles.length).toBeLessThanOrEqual(PALETTES.boreal.land?.lakes ?? 0);
+    expect(meadow.ponds.length).toBe(alpine.ponds.length);
+    for (const k of kettles) {
+      for (const t of input.tiles)
+        expect(Math.hypot(k.cx - t.x, k.cy - t.y)).toBeGreaterThan(k.rx + u(K.fromTile) - 1);
+      for (const p of input.paths)
+        for (const q of p.pts)
+          expect(Math.hypot(k.cx - q.x, k.cy - q.y)).toBeGreaterThan(k.rx + u(K.fromPath) - 1);
+      for (const o of boreal.ponds) {
+        if (o === k) continue;
+        expect(Math.hypot(k.cx - o.cx, k.cy - o.cy)).toBeGreaterThan(
+          k.rx + o.rx + u(K.fromPath) - 1,
+        );
+      }
+    }
+  });
+
+  it('kettle lakes get place names like other water', () => {
+    const named = (land: typeof boreal) =>
+      buildFeatures(land, OREGON_NAMES).places.filter((p) => p.kind === 'pond').length;
+    expect(named(boreal)).toBeGreaterThan(named(meadow));
+  });
+
+  it('the Alpine has small trees, all conifers, and snow up high; still none in a tile', () => {
+    const conifers = PALETTES.alpine.land?.conifers ?? 0;
+    expect(conifers).toBe(1);
+    expect(alpine.crowns.every((c) => c.u < conifers)).toBe(true);
+    const avg = (land: typeof alpine) =>
+      land.crowns.reduce((n, c) => n + c.r, 0) / Math.max(1, land.crowns.length);
+    expect(avg(alpine)).toBeLessThan(avg(meadow) * 0.75);
+    // Some cells are one of the 4 snow tones; the Meadow has none.
+    const snow = new Set((PALETTES.alpine.snow ?? []).map((h) => h.toLowerCase()));
+    const hexAt = (land: typeof alpine, i: number) =>
+      '#' +
+      [0, 1, 2]
+        .map((k) =>
+          Math.round(land.rgba[i * 4 + k]!)
+            .toString(16)
+            .padStart(2, '0'),
+        )
+        .join('');
+    const snowy = (land: typeof alpine) => {
+      let n = 0;
+      for (let i = 0; i < land.gw * land.gh; i++) if (snow.has(hexAt(land, i))) n++;
+      return n;
+    };
+    expect(snowy(alpine)).toBeGreaterThan(0);
+    expect(snowy(meadow)).toBe(0);
+    for (const c of alpine.crowns)
+      for (const t of input.tiles)
+        expect(Math.hypot(c.x - t.x, c.y - t.y)).toBeGreaterThan(R * t.scale * 0.8);
   });
 });

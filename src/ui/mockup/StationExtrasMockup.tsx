@@ -211,7 +211,7 @@ function WorkbenchScene({ state, pick }: { state: GameState; pick: boolean }) {
       </div>
       <button type="button" className={`${room.restGo} ${room.brass}`}>
         REST & GO
-        <small>Free night, then the Rainforest</small>
+        <small>Free night, then the Boreal Forest</small>
       </button>
       <button type="button" className={`${room.preview} ${room.wood}`}>
         <Icon name="eye" size={18} color="#F0C76A" />
@@ -526,7 +526,7 @@ function PreviewScene({ state, mode }: { state: GameState; mode: 'mixer' | 'scou
       />
       <aside className={styles.pvLeft}>
         <span className={styles.pvTitle}>PREVIEW NEXT TRAIL</span>
-        <span className={styles.kicker}>THE TEMPERATE RAINFOREST · TIER II</span>
+        <span className={styles.kicker}>THE BOREAL FOREST · TIER II</span>
         <p className={styles.small}>
           What the party can see from the Trailhead: the trail’s shape, its special spaces and the
           nodes already showing.

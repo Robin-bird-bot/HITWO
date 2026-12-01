@@ -9,7 +9,7 @@ import { ActionWheel, WheelCard } from './ActionWheel';
 import screen from './GameScreen.module.css';
 import wheelStyles from './ActionWheel.module.css';
 import { wheelActions } from './wheel';
-import { useActionsLook, useNightLight } from '../app/lookSettings';
+import { useActionsLook, useNightLight, useWeatherEffects } from '../app/lookSettings';
 import { lanternHolders } from '../map/nightPools';
 import { audio, sfx } from '../../audio/engine';
 import { useGameSounds } from '../../audio/useGameSounds';
@@ -77,7 +77,8 @@ import { MapCorners, MapFurniture, PlaceLabels } from '../map/illustrated/Illust
 import { Folds, Sheet } from '../map/illustrated/PaperSheet';
 import { paintedPlaces } from '../map/illustrated/land/mask';
 import { FieldView, StampBoxes } from '../map/illustrated/MapDebugLayers';
-import { Leaves } from '../map/illustrated/Leaves';
+import { paletteFor } from '../map/illustrated/land/palette';
+import { shimmerFor } from '../map/weather/sim';
 import { landDebugOf, paintOverridden, useMapDebug } from '../map/illustrated/mapDebug';
 import { landGrade } from '../map/illustrated/grade';
 import { useReducedMotion } from '../app/useReducedMotion';
@@ -424,6 +425,7 @@ export function GameScreen({
   // The action wheel (35-ui-overhaul.md, section 4): open over the selected hiker, or the side grid.
   const actionsLook = useActionsLook();
   const nightLight = useNightLight();
+  const weatherEffects = useWeatherEffects();
   const wheelLook = actionsLook === 'wheel';
 
   const [pendingTile, setPendingTile] = useState<TileId | null>(null);
@@ -1523,6 +1525,12 @@ export function GameScreen({
   const pendingCenter = pending ? place.center(pending) : null;
   const halfH = (pending?.kind === 'checkpoint' ? CHECKPOINT_HEX.h : HEX.h) / 2;
 
+  // Weather on the map (41-phase-12d.md, section 6): on the trail only, not in the
+  // Ranger Station, a minigame or the infoboard; it keeps going under small windows.
+  const weatherKind = dbg.grade?.weather ?? state.weather.today;
+  const weatherOn =
+    !stationShown?.station && !infoboardOpen && !(state.challenge && minigame && !autoPass);
+
   // A main window hides every other panel until it closes (39-phase-12c.md, #12).
   const mainWindow =
     windowOpen ||
@@ -1558,6 +1566,16 @@ export function GameScreen({
                 mapStyle={mapStyle}
                 table={mapStyle === 'illustrated'}
                 snowing={state.weather.today === 'snow'}
+                {...(weatherOn
+                  ? {
+                      weather: {
+                        kind: weatherKind,
+                        palette: paletteFor(section.biome),
+                        level: weatherEffects,
+                        reduced: reduceMotion,
+                      },
+                    }
+                  : {})}
                 night={state.phase === 'night'}
                 {...(state.phase === 'night'
                   ? { lanterns: lanternHolders(state.hikers, state.log), nightLight }
@@ -1574,7 +1592,11 @@ export function GameScreen({
                             geo={geo}
                             runSeed={lookSeed}
                             sectionIndex={state.sectionIndex}
-                            grade={landGrade(state, routes, landReady, geo, dbg.grade)}
+                            grade={landGrade(state, routes, landReady, geo, dbg.grade, {
+                              shimmer: weatherOn
+                                ? shimmerFor(weatherKind, weatherEffects, reduceMotion)
+                                : 0,
+                            })}
                             reduceMotion={reduceMotion}
                             onMask={onMask}
                             onDrawn={() => setLandDrawn(landReq?.key ?? null)}
@@ -1584,8 +1606,6 @@ export function GameScreen({
                             <FieldView result={landReady} view={dbg.view} />
                           )}
                           {dbg.stampBoxes && <StampBoxes result={landReady} />}
-                          {(dbg.grade?.weather ?? state.weather.today) === 'wind' &&
-                            !reduceMotion && <Leaves rect={landReady} />}
                         </>
                       )}
                       <Folds rect={sheet} />

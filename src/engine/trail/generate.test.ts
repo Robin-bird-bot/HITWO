@@ -97,7 +97,7 @@ describe('generateSection', () => {
         .filter((n) => n.type !== 'caps');
       return nodes.filter((n) => types.includes(n.type)).length / nodes.length;
     };
-    expect(share('temperateRainforest', ['forest', 'river'])).toBeGreaterThan(
+    expect(share('borealForest', ['forest', 'river'])).toBeGreaterThan(
       share('meadow', ['forest', 'river']) + 0.1,
     );
     expect(share('alpine', ['mountain'])).toBeGreaterThan(share('meadow', ['mountain']) + 0.1);

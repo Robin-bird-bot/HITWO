@@ -26,7 +26,7 @@ type MgTier = 1 | 2 | 3 | 4 | 5;
 
 /**
  * How often each line kind appears.
- * TODO(wyatt): first guess. Per-biome weights (mud in the Rainforest) come in Phase 11.
+ * TODO(wyatt): first guess. Per-biome weights (mud in the Boreal Forest) come in Phase 11.
  */
 const LINE_KIND_WEIGHTS: Record<LineKind, number> = {
   normal: 60,
@@ -37,12 +37,12 @@ const LINE_KIND_WEIGHTS: Record<LineKind, number> = {
 };
 
 /**
- * Which resource nodes each biome favors (Meadow balanced, Rainforest Forest
+ * Which resource nodes each biome favors (Meadow balanced, the Boreal Forest: Forest
  * and River, Alpine Mountain). TODO(wyatt): first guess at the strengths.
  */
 const BIOME_NODE_WEIGHTS: Record<BiomeId, Record<NodeType, number>> = {
   meadow: { forest: 1, river: 1, wildlife: 1, mountain: 1 },
-  temperateRainforest: { forest: 3, river: 3, wildlife: 2, mountain: 1 },
+  borealForest: { forest: 3, river: 3, wildlife: 2, mountain: 1 },
   alpine: { forest: 1, river: 1, wildlife: 1, mountain: 3 },
 };
 
@@ -493,7 +493,7 @@ export const BALANCE = {
 
   /** The run: one section per biome, in this order. The last checkpoint is the summit. */
   run: {
-    biomes: ['meadow', 'temperateRainforest', 'alpine'] as BiomeId[],
+    biomes: ['meadow', 'borealForest', 'alpine'] as BiomeId[],
     /**
      * How long a run should take, in minutes of play (29-core-loop.md,
      * section 9; Wyatt: "Easy about 30–45 minutes, Medium about an hour").
@@ -532,7 +532,7 @@ export const BALANCE = {
      * Item tiers by biome (the section the station ends), as weights: the
      * challenge table on Normal, so a biome's items match its challenges.
      * Finds use them too (37-item-tiers.md, section 2). TODO(wyatt): Meadow
-     * I [75] II [25]; Rainforest II [75] III [25]; Alpine III [75] IV [25].
+     * I [75] II [25]; Boreal Forest II [75] III [25]; Alpine III [75] IV [25].
      */
     tierWeights: [
       { 1: 75, 2: 25 },
@@ -5254,7 +5254,7 @@ export const BALANCE = {
      * dawn (`placeFadeSec` when the place changes: title, trail, station);
      * layers fade over `layerFadeSec`. One-shots come every so many seconds
      * ([min, max]), panned ±pan, at a random level. TODO(wyatt): [6 s],
-     * [3 s], Meadow [6–14 s], Rainforest [5–12 s], Alpine [12–25 s], night
+     * [3 s], Meadow [6–14 s], Boreal Forest [5–12 s], Alpine [12–25 s], night
      * [10–25 s], the far wolf about every [4 min], thunder [40–120 s], pan
      * [0.8], level [0.4–1.0]; the place fade is a first guess.
      */
@@ -5296,6 +5296,45 @@ export const BALANCE = {
      * floor. TODO(wyatt): [80%].
      */
     sideGridScale: 0.8,
+    /**
+     * Weather on the map (41-phase-12d.md, section 6; the prototype's
+     * weather.js). Stage pixels and seconds. It fades in and out over
+     * `fadeSec`. Rain: `drops` streaks at full (speeds, lengths, the slant),
+     * a cool wet `tint` and `rings` opening on the land. Snow: `flakes`
+     * drifting and swaying, a pale `veil`, and a dusting that builds up over
+     * `dustSec` (to `dustMax`) and melts over `meltSec`. Wind: `swirls` and
+     * `leaves`. Heat wave: a warm `tint` with warmer `edge`s, the land's
+     * shimmer (`shimmerPx`, drawn by the land itself) and rising `lines`.
+     * `light`: the Light setting's share of the particles (no shimmer).
+     * `night`: the particles at night.
+     * TODO(wyatt): [2.5 s], [520], [20%], [320], [40 s], [12], [64],
+     * [2.4 px], [70%]; the rest are the prototype's.
+     */
+    mapWeather: {
+      fadeSec: 2.5,
+      rain: {
+        drops: 520,
+        speed: [620, 900] as const,
+        len: [14, 30] as const,
+        slant: 0.28,
+        tint: 0.2,
+        rings: 14,
+      },
+      snow: {
+        flakes: 320,
+        speed: [26, 64] as const,
+        size: [1.6, 4.2] as const,
+        sway: 18,
+        veil: 0.1,
+        dustMax: 0.32,
+        dustSec: 40,
+        meltSec: 8,
+      },
+      wind: { swirls: 12, leaves: 64, speed: [280, 440] as const },
+      heat: { tint: 0.12, edge: 0.16, shimmerPx: 2.4, lines: 18 },
+      light: 0.5,
+      night: 0.7,
+    },
     /**
      * The UI overhaul (35-ui-overhaul.md). Sizes are stage pixels (the
      * prototype's 1440 × 900 numbers times 10/9).

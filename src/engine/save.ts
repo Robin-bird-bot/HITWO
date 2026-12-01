@@ -32,7 +32,7 @@ import { CARDS } from '../content/challenges';
 import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 
-export const SAVE_VERSION = 29;
+export const SAVE_VERSION = 30;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -119,7 +119,31 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // Phase 12c (38-hiker-trees.md, rule 8): the trees changed under existing
   // steps, so every hiker's Skill Trails reset and their points come back.
   28: (save) => resetAllTrails(save),
+  // Phase 12d (41-phase-12d.md, section 4): Biome 2 is the Boreal Forest. Its old id
+  // becomes the new one everywhere it's stored: sections, the run's biomes, the log.
+  29: (save) => renameBiome(save),
 };
+
+/** Biome 2's old id (before Phase 12d) and its new one. */
+const OLD_BIOME = 'temperateRainforest';
+const NEW_BIOME = 'borealForest';
+
+/** Walks the save, renaming Biome 2's old id as a value and as a key. */
+function renameBiomeIn(v: unknown): unknown {
+  if (v === OLD_BIOME) return NEW_BIOME;
+  if (Array.isArray(v)) return v.map(renameBiomeIn);
+  if (!isRecord(v)) return v;
+  const out: SaveData = {};
+  for (const [k, x] of Object.entries(v)) out[k === OLD_BIOME ? NEW_BIOME : k] = renameBiomeIn(x);
+  return out;
+}
+
+function renameBiome(save: SaveData): SaveData {
+  // The RNG is numbers only; everything else might hold the id.
+  const { rng, ...rest } = save;
+  const out = renameBiomeIn(rest) as SaveData;
+  return { ...out, ...(rng !== undefined ? { rng } : {}) };
+}
 
 /**
  * Every hiker's Skill Trails start over from the Path they started on (its

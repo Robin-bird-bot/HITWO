@@ -21,7 +21,12 @@ export interface Grade {
   routes: number;
   /** The rain's slanted streaks (0 under reduced motion). */
   streaks: number;
-  /** Seconds, for the rain streaks. */
+  /**
+   * The heat wave's shimmer (41-phase-12d.md, section 6): how far the land
+   * bends sideways, in land pixels (0: none).
+   */
+  shimmer: number;
+  /** Seconds, for the rain streaks and the shimmer. */
   time: number;
   /** Warm glows, in land pixels (x, y), at night. */
   glows: readonly { x: number; y: number }[];
@@ -34,6 +39,7 @@ export const NO_GRADE: Grade = {
   heat: 0,
   routes: 0,
   streaks: 0,
+  shimmer: 0,
   time: 0,
   glows: [],
 };
@@ -60,7 +66,7 @@ uniform sampler2D uSketch;
 uniform sampler2D uMask;
 uniform vec2 uMaskScale;
 uniform vec2 uSize;
-uniform float uNight, uRain, uSnow, uHeat, uRoutes, uStreaks, uTime;
+uniform float uNight, uRain, uSnow, uHeat, uRoutes, uStreaks, uShimmer, uTime;
 uniform vec2 uGlow[${MAX_GLOWS}];
 uniform int uGlows;
 uniform int uView;
@@ -68,9 +74,16 @@ uniform int uView;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 void main() {
-  vec3 painted = texture(uPainted, vUv).rgb;
-  vec3 sketch = texture(uSketch, vUv).rgb;
-  float m = texture(uMask, vUv * uMaskScale).r;
+  // The heat's shimmer: each row nudged sideways by two slow waves.
+  vec2 uv = vUv;
+  if (uShimmer > 0.0) {
+    float row = vUv.y * uSize.y;
+    float off = sin(row * 0.045 + uTime * 2.6) * uShimmer + sin(row * 0.011 - uTime * 1.3) * uShimmer / 3.0;
+    uv.x = clamp(uv.x + off / uSize.x, 0.0, 1.0);
+  }
+  vec3 painted = texture(uPainted, uv).rgb;
+  vec3 sketch = texture(uSketch, uv).rgb;
+  float m = texture(uMask, uv * uMaskScale).r;
   if (uView == 1) { outColor = vec4(vec3(m), 1.0); return; }
   // Pigment pooling where the paint meets the paper.
   float rim = clamp(1.0 - abs(m - 0.55) / 0.25, 0.0, 1.0) * ${MAP_STYLE.reveal.rim.toFixed(3)};
@@ -189,6 +202,7 @@ export function createLandGl(
     heat: loc('uHeat'),
     routes: loc('uRoutes'),
     streaks: loc('uStreaks'),
+    shimmer: loc('uShimmer'),
     time: loc('uTime'),
     glow: loc('uGlow'),
     glows: loc('uGlows'),
@@ -226,6 +240,7 @@ export function createLandGl(
       gl.uniform1f(U.heat, g.heat);
       gl.uniform1f(U.routes, g.routes);
       gl.uniform1f(U.streaks, g.streaks);
+      gl.uniform1f(U.shimmer, g.shimmer);
       gl.uniform1f(U.time, g.time);
       const glows = g.glows.slice(0, MAX_GLOWS);
       const flat = new Float32Array(MAX_GLOWS * 2);

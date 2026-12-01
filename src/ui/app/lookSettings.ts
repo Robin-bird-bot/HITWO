@@ -17,6 +17,7 @@ export type ScavengeReveal = 'deal' | 'brush';
 export type CraftingLook = 'paper' | 'trailmate';
 export type LoadingLook = 'runner' | 'nodeWheel';
 export type NightLight = 'lanterns' | 'headlamps' | 'red';
+export type WeatherEffects = 'full' | 'light' | 'off';
 
 export const ACTIONS_SETTING = deviceSetting<ActionsLook>(
   'hike-in-the-woods/actions-look',
@@ -45,7 +46,15 @@ export const NIGHT_LIGHT_SETTING = deviceSetting<NightLight>(
   'lanterns',
 );
 
+/** Weather on the map (41-phase-12d.md, section 6): Full by default. */
+export const WEATHER_EFFECTS_SETTING = deviceSetting<WeatherEffects>(
+  'hike-in-the-woods/weather-effects',
+  ['full', 'light', 'off'],
+  'full',
+);
+
 export const useActionsLook = (): ActionsLook => useDeviceSetting(ACTIONS_SETTING);
+export const useWeatherEffects = (): WeatherEffects => useDeviceSetting(WEATHER_EFFECTS_SETTING);
 export const useNightLight = (): NightLight => useDeviceSetting(NIGHT_LIGHT_SETTING);
 export const useScavengeReveal = (): ScavengeReveal => useDeviceSetting(SCAVENGE_REVEAL_SETTING);
 export const useCraftingLook = (): CraftingLook => useDeviceSetting(CRAFTING_LOOK_SETTING);
@@ -106,4 +115,13 @@ export const LOOK_SETTINGS = [
       { id: 'red', label: 'Red headlamps', text: 'The same, in red, like real night mode.' },
     ],
   } satisfies LookSetting<NightLight>,
+  {
+    name: 'Weather effects',
+    setting: WEATHER_EFFECTS_SETTING,
+    choices: [
+      { id: 'full', label: 'Full', text: 'Rain, snow, wind and heat play on the map.' },
+      { id: 'light', label: 'Light', text: 'Half as much, and no heat shimmer.' },
+      { id: 'off', label: 'Off', text: 'No weather on the map.' },
+    ],
+  } satisfies LookSetting<WeatherEffects>,
 ] as const;

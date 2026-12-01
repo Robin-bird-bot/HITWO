@@ -457,8 +457,8 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | --- | --- | --- | --- |
 | `amb.meadow.day` (loop) | The Meadow by day (loops under everything). | A sunny forest edge full of songbirds. From Pixabay (dany_photo), Pixabay Content License. | Made |
 | `amb.meadow.night` (loop) | The Meadow at night. | A steady chorus of crickets. From Pixabay (capaholiczsfx), Pixabay Content License. | Made |
-| `amb.rainforest.day` (loop) | The Temperate Rainforest by day. | A rich, busy forest: many birds, rustling leaves. From Pixabay (soundreality), Pixabay Content License. | Made |
-| `amb.rainforest.night` (loop) | The Temperate Rainforest at night. | Frogs and crickets pulsing together. From Pixabay (eryliaa), Pixabay Content License. | Made |
+| `amb.rainforest.day` (loop) | The Boreal Forest by day. | A rich, busy forest: many birds, rustling leaves. From Pixabay (soundreality), Pixabay Content License. | Made |
+| `amb.rainforest.night` (loop) | The Boreal Forest at night. | Frogs and crickets pulsing together. From Pixabay (eryliaa), Pixabay Content License. | Made |
 | `amb.alpine.day` (loop) | The Alpine biome by day. | A steady mountain wind (the one-shot birds still come now and then). From Pixabay (soundreality), Pixabay Content License. | Made |
 | `amb.alpine.night` (loop) | The Alpine biome at night. | A cold, hollow blizzard wind, softened. From Pixabay (dragon-studio), Pixabay Content License. | Made |
 | `amb.river` (loop) | Layered on top when the selected hiker is on a tile with a River node. | A gentle, quiet stream (Wyatt's pick, November 28). From Pixabay (dragon-studio), Pixabay Content License. | Made |
@@ -474,10 +474,10 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | Sound | When it plays | What it sounds like | Status |
 | --- | --- | --- | --- |
 | `amb.bird` (4 versions) | Random birds by day (the ambience scheduler plays these now and then, panned). | Songbird calls: a "fee-bee", a trill, a robin phrase, a chirp. | Placeholder |
-| `amb.woodpecker` | Random, in the Forest and Rainforest by day. | A woodpecker drumming. | Made |
+| `amb.woodpecker` | Random, in the Forest and Boreal Forest by day. | A woodpecker drumming. | Made |
 | `amb.owl` | Random at night. | An owl: "hoo, hoo-hoooo". | Placeholder |
 | `amb.twig` | Random, all biomes by day and night. | A twig snapping somewhere nearby. | Made |
-| `amb.frog` | Random near River nodes and in the Rainforest. | A single frog croak. | Placeholder |
+| `amb.frog` | Random near River nodes and in the Boreal Forest. | A single frog croak. | Placeholder |
 | `amb.wolfFar` | Very rarely, Alpine nights. | A wolf howling far away. Uses night.wolves, quieter and with more reverb. | Placeholder |
 
 ### Start and end of a hike

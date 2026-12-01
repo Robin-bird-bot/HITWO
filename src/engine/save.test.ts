@@ -321,3 +321,31 @@ describe('Phase 12c items (save v27 → v28)', () => {
     expect(again.ok && again.state).toEqual(s);
   });
 });
+
+describe('Phase 12d: Biome 2 is the Boreal Forest (save v29 → v30)', () => {
+  it('reads the old id as the new one, as a value and as a key, and leaves the RNG alone', () => {
+    const game = fixtureGame({ seed: 7 });
+    game.section.biome = 'borealForest';
+    const text = serialize(game)
+      .replaceAll('"borealForest"', '"temperateRainforest"')
+      .replace('"saveVersion":' + SAVE_VERSION, '"saveVersion":29');
+    const old = JSON.parse(text) as Record<string, unknown>;
+    // A record keyed by the biome, as some content tables are.
+    old.byBiome = { temperateRainforest: 2, meadow: 1 };
+    const loaded = deserialize(JSON.stringify(old));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.section.biome).toBe('borealForest');
+    expect(JSON.stringify(loaded.state)).not.toContain('temperateRainforest');
+    expect((loaded.state as unknown as Record<string, unknown>).byBiome).toEqual({
+      borealForest: 2,
+      meadow: 1,
+    });
+    expect(loaded.state.rng).toEqual(game.rng);
+  });
+
+  it('a save made now loads unchanged', () => {
+    const game = fixtureGame({ seed: 7 });
+    const again = deserialize(serialize(game));
+    expect(again.ok && again.state).toEqual(game);
+  });
+});

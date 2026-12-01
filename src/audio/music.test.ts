@@ -296,8 +296,8 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
   });
 
   it('plays the Rainforest and the Alpine, day and night', () => {
-    expect(trail('temperateRainforest')).toEqual({ piece: 'rainforest', version: 'day' });
-    expect(trail('temperateRainforest', undefined, true)).toEqual({
+    expect(trail('borealForest')).toEqual({ piece: 'rainforest', version: 'day' });
+    expect(trail('borealForest', undefined, true)).toEqual({
       piece: 'rainforest',
       version: 'day',
     });
@@ -308,9 +308,9 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
 
   it('plays each weather’s song on the trail, and Premonition for rain from the Alpine on', () => {
     expect(trail('meadow', 'rain')?.piece).toBe('weatherRain');
-    expect(trail('temperateRainforest', 'rain')?.piece).toBe('weatherRain');
+    expect(trail('borealForest', 'rain')?.piece).toBe('weatherRain');
     expect(trail('alpine', 'rain')?.piece).toBe('weatherRainHigh');
-    for (const biome of ['meadow', 'temperateRainforest', 'alpine'] as const) {
+    for (const biome of ['meadow', 'borealForest', 'alpine'] as const) {
       expect(trail(biome, 'snow')?.piece).toBe('weatherSnow');
       expect(trail(biome, 'wind')?.piece).toBe('weatherWind');
       expect(trail(biome, 'heatwave')?.piece).toBe('weatherHeat');
@@ -330,9 +330,7 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
       piece: 'meadow',
       version: 'night',
     });
-    expect(trail('temperateRainforest', 'wind', false, without('weatherWind'))?.piece).toBe(
-      'rainforest',
-    );
+    expect(trail('borealForest', 'wind', false, without('weatherWind'))?.piece).toBe('rainforest');
     expect(trail('alpine', 'heatwave', false, without('weatherHeat'))?.piece).toBe('alpine');
     // With every ut-* piece gone, the game plays what it did before.
     const ut = Object.keys(REAL.pieces).filter((id) => !['meadow', 'andante'].includes(id));

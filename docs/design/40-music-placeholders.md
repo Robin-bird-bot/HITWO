@@ -8,7 +8,7 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack (Toby Fox) as placeholders u
 
 | Spot | Song | Piece | File |
 | --- | --- | --- | --- |
-| Biome 2 · Temperate Rainforest (day and night) | Ruins | `rainforest` | `ut-ruins` |
+| Biome 2 · Boreal Forest (day and night) | Ruins | `rainforest` | `ut-ruins` |
 | Biome 3 · Alpine (day and night) | Quiet Water | `alpine` | `ut-quiet-water` |
 | Rain | It's Raining Somewhere Else | `weatherRain` | `ut-its-raining-somewhere-else` |
 | Rain in Biome 3 and later | Premonition | `weatherRainHigh` | `ut-premonition` |
@@ -93,7 +93,7 @@ Bar lines count from `loopStart`, so Ruins' bar lines sit a third of a beat off 
 Add a small line at the bottom of the Settings window: "Placeholder music: UNDERTALE Soundtrack by Toby Fox". Remove it when the placeholders go.
 
 ## 5. Tests (`music.test.ts`)
-- **Weather:** rain picks `weatherRain` in the Meadow and Rainforest, and `weatherRainHigh` in the Alpine. Each other weather picks its piece, and a missing weather piece falls back to the biome's. Clear plays the biome's piece.
+- **Weather:** rain picks `weatherRain` in the Meadow and Boreal Forest, and `weatherRainHigh` in the Alpine. Each other weather picks its piece, and a missing weather piece falls back to the biome's. Clear plays the biome's piece.
 - **Tiers:**
   - Dodge at Tiers I, II, III, IV and V gives I, I, III, IV, IV.
   - A puzzle, a memory and a search game at Tiers II and III give I and III.
@@ -104,7 +104,7 @@ Add a small line at the bottom of the Settings window: "Placeholder music: UNDER
 - **Effects:** the wind and heat effects are off while their weather song plays.
 
 ## 6. Listen for (when it's done)
-- **Trails:** the Rainforest and the Alpine, day and night.
+- **Trails:** the Boreal Forest and the Alpine, day and night.
 - **Weather:** each one on the debug panel, in the Meadow and the Alpine (Premonition plays for rain there). Check the change in and out on a bar line.
 - **Dodge:** Tiers I, III and IV, and the Woods Monster.
 - **Puzzles:** one at Tier I and one at Tier III.
