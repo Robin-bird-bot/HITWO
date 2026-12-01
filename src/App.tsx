@@ -86,20 +86,17 @@ function Screens() {
   const packingLook = usePackingLook();
   /** Just in from the title or packing: the hike opens on its loading screen. */
   const [entering, setEntering] = useState(false);
-  // The title's evening forest; the game screen sets its own.
-  useAmbience(
-    screen === 'title' ? { place: 'title' } : screen === 'game' && game ? null : { place: 'none' },
-  );
+  // The title sets its own wildlife (41-phase-12d.md, section 7), and the game screen its own.
+  useAmbience(screen === 'title' || (screen === 'game' && game) ? null : { place: 'none' });
 
   // The screen's music (32-audio-system.md, section 5); the hike and minigames set their own.
+  // The title plays none: only its wildlife (41-phase-12d.md, section 7).
   useMusic(
-    screen === 'title'
-      ? { place: 'title' }
-      : screen === 'select'
-        ? { place: 'select' }
-        : screen === 'pack'
-          ? { place: 'packing', look: packingLook }
-          : null,
+    screen === 'select'
+      ? { place: 'select' }
+      : screen === 'pack'
+        ? { place: 'packing', look: packingLook }
+        : null,
   );
 
   if (hash.startsWith('#debug-map')) return <DebugMap hash={hash} />;

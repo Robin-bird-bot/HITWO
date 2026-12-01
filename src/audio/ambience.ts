@@ -33,6 +33,11 @@ export interface AmbienceScene {
   fire?: boolean;
   /** Someone sits by the fire on the selected hiker's tile (Phase 12c): by day too. */
   sitting?: boolean;
+  /**
+   * The title screen (41-phase-12d.md, section 7): the Meadow's trail sounds,
+   * plus a woodpecker by day and frogs at night.
+   */
+  title?: boolean;
 }
 
 const BIOME_KEY: Record<BiomeId, 'meadow' | 'rainforest' | 'alpine'> = {
@@ -80,12 +85,16 @@ export function oneShotsFor(scene: AmbienceScene): OneShotRule[] {
     const ids =
       biome === 'rainforest'
         ? ['amb.bird', 'amb.woodpecker', 'amb.frog', 'amb.twig']
-        : ['amb.bird', 'amb.twig'];
+        : scene.title
+          ? ['amb.bird', 'amb.woodpecker', 'amb.twig']
+          : ['amb.bird', 'amb.twig'];
     rules.push({ key: `day.${biome}`, min, max, ids });
   } else {
     const [min, max] = AMB.nightEvery;
     const ids =
-      biome === 'rainforest' ? ['amb.owl', 'amb.twig', 'amb.frog'] : ['amb.owl', 'amb.twig'];
+      biome === 'rainforest' || scene.title
+        ? ['amb.owl', 'amb.twig', 'amb.frog']
+        : ['amb.owl', 'amb.twig'];
     rules.push({ key: `night.${biome}`, min, max, ids });
     if (biome === 'alpine') {
       const [wMin, wMax] = AMB.wolfEvery;

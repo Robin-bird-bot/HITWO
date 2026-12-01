@@ -820,6 +820,8 @@ export interface TitleScene {
   setSpeed(k: number): void;
   /** `now`: at full strength straight away (testing), instead of fading in. */
   setWeather(kind: TitleWeather, now?: boolean): void;
+  /** The weather spell coming in or on ('clear' between spells and while one fades out). */
+  getWeather(): TitleWeather;
   /** Testing: a group of walkers `u` (0–1) across the screen, walking `dir`. */
   placeHikers(u: number, dir?: 1 | -1): void;
   destroy(): void;
@@ -1340,6 +1342,7 @@ export function createTitleScene(
       st.speed = k;
     },
     setWeather,
+    getWeather: () => (st.weather.target > 0 ? st.weather.kind : 'clear'),
     placeHikers: (u, dir = 1) => {
       startGroup(dir);
       st.lead = st.cam + u * W;
