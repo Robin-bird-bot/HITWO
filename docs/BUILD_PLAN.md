@@ -1940,6 +1940,18 @@ Wyatt's item audit and his Phase 12b playthrough (Nov 29): items in Tiers I–V 
 
 Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Suno songs (`34`) are made. **Build** on one branch, `music-placeholders`: the Rainforest and the Alpine, a song for each weather on the trail (Premonition for rain from the Alpine on), and minigame songs by tier (Dodge, puzzles and action games), with the credit line in Settings. **Tests:** `40`, section 5. **Wyatt's decision:** the songs are committed and deployed; if a takedown notice comes, delete the `ut-*` files and their manifest entries, and every spot falls back to what played before.
 
+
+### Phase 12d (Dec 1)
+
+(New in the Dec 1 update: `docs/UPDATE-2026-12-01-phase-12d.md`. The spec is `docs/design/41-phase-12d.md`. Pictures and the card and weather prototypes: `docs/mockups/phase-12d/`. Art: the `boreal` and `alpine` palettes in `public/assets/map/palettes.json`, and their stamps in `public/assets/map/stamps/boreal/` and `alpine/`.)
+
+**Build,** in 3 branches, in order:
+1. **`phase-12d-fixes`:** Camp Cleanup can't trap the line (section 9), caps much rarer in the resource slots plus the cap bonus (8), the night wheel without Use item and with Sleep at the top (3), and wildlife on the title instead of music (7).
+2. **`phase-12d-maps`:** Biome 2 renamed the Boreal Forest (4), its and the Alpine's own maps (5), and painted weather on the map (6).
+3. **`phase-12d-cards`:** trading-card hiker cards (1) and the Paths window (2).
+
+**Tests:** `41`, sections 3, 8 and 9, and the old-save id for the Boreal Forest.
+
 ---
 
 ## Phase 13: Objectives and scoring

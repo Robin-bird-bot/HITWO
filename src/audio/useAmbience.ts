@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { ambience, type AmbienceScene } from './ambience';
 
 export function useAmbience(scene: AmbienceScene | null): void {
-  const { place, biome, night, weather, river, fire, sitting } = scene ?? { place: null };
+  const { place, biome, night, weather, river, fire, sitting, title } = scene ?? { place: null };
   useEffect(() => {
     if (!place) return;
     ambience.set({
@@ -17,6 +17,7 @@ export function useAmbience(scene: AmbienceScene | null): void {
       ...(river ? { river } : {}),
       ...(fire ? { fire } : {}),
       ...(sitting ? { sitting } : {}),
+      ...(title ? { title } : {}),
     });
-  }, [place, biome, night, weather, river, fire, sitting]);
+  }, [place, biome, night, weather, river, fire, sitting, title]);
 }

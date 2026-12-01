@@ -20,15 +20,18 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { sfx } from '../../audio/engine';
+import { useAmbience } from '../../audio/useAmbience';
 import { asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { SettingsWindow } from '../panels/TopBar';
 import { createTitleScene, type TitleScene, type TitleWeather } from './pixelScene';
+import { titleAmbience, titleNight } from './titleAmbience';
 import { TinyText } from './TinyText';
 import styles from './TitleScreen.module.css';
 
 const T = BALANCE.ui.overhaul.title;
+const T_START = BALANCE.ui.overhaul.pixelTitle.startAt;
 const PX = BALANCE.ui.overhaul.pixelTitle;
 const ART = {
   logo: asset('title/title-logo.png'),
@@ -119,6 +122,21 @@ export function TitleScreen({
       scene.current = null;
     };
   }, [reduced, hooks]);
+
+  // The wildlife follows the scene's sky and weather (41-phase-12d.md, section 7),
+  // read every half second; the screen redraws only when night or the weather changes.
+  const [night, setNight] = useState(() => titleNight(hooks.t ?? T_START));
+  const [weather, setWeather] = useState<TitleWeather>(hooks.weather ?? 'clear');
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const s = scene.current;
+      if (!s) return;
+      setNight(titleNight(s.getTime()));
+      setWeather(s.getWeather());
+    }, 500);
+    return () => window.clearInterval(id);
+  }, []);
+  useAmbience(titleAmbience(night, weather));
 
   useEffect(() => {
     const t = window.setTimeout(

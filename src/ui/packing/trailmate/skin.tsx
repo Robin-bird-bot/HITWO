@@ -8,7 +8,7 @@ import { asset } from '../../../config/assets';
 import { itemPool } from '../../../packing/logic';
 import { SelectBackground } from '../../select/background/SelectBackground';
 import type { Paint, Skin, SkinText } from '../machine';
-import { sizeColor, TYPE_COLOR } from './colors';
+import { GOLD, sizeColor, TYPE_COLOR } from './colors';
 import { GreenCap, GreenItem, TrailMateMachine, TrailMateSymbol } from './TrailMate';
 import styles from './TrailMate.module.css';
 
@@ -19,6 +19,7 @@ const greenResource = (id: string) => asset(`resources-green/${id}.png`);
 const paint: Paint = {
   typeVars: (t) => ({ '--tc': TYPE_COLOR[t] }) as CSSProperties,
   sizeVars: (n) => ({ '--tc': sizeColor(n) }) as CSSProperties,
+  capVars: () => ({ '--tc': GOLD }) as CSSProperties,
   typeChip: (t) => (
     <div className={styles.chip}>
       <GreenItem itemId={itemPool(t, 1)[0] ?? ''} />
@@ -51,6 +52,7 @@ const text: SkinText = {
     twos: ['ALL ×2', '1 GROWS TO ×3 + BONUS SCAN'],
     threes: ['ALL ×3', '1 GROWS TO ×5 + BONUS SCAN'],
   },
+  payCapBonus: ['A CAP ON ALL 3', `+${P.caps.allThreeBonus} CAPS`],
   rulesItems: 'Same type, on screens next to each other. An offline screen breaks a row.',
   rulesBundles: 'Only while all 3 screens are on: take a bundle and the row is broken.',
   help: {

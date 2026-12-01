@@ -74,7 +74,10 @@ export interface MachineView {
 
 /** The words one look uses for each moment: [title, the line under it]. */
 export type Words = Readonly<
-  Record<BonusKind | 'secondWind' | 'allPacked' | 'ready' | 'happy', readonly [string, string]>
+  Record<
+    BonusKind | 'capBonus' | 'secondWind' | 'allPacked' | 'ready' | 'happy',
+    readonly [string, string]
+  >
 >;
 
 /**
@@ -165,6 +168,8 @@ export interface Paint {
   /** CSS variables for an item type, and for a bundle size (rows, squares, chips). */
   typeVars(type: PackType): CSSProperties;
   sizeVars(size: number): CSSProperties;
+  /** CSS variables for a cap chip (the cap bonus's paytable row). */
+  capVars(): CSSProperties;
   /** The odds drawer's chip for an item type, and for a bundle size. */
   typeChip(type: PackType): ReactNode;
   sizeChip(size: number): ReactNode;
@@ -180,6 +185,8 @@ export interface SkinText {
   payItems: string;
   payBundles: string;
   pay: Readonly<Record<BonusKind, readonly [string, string]>>;
+  /** The cap bonus's paytable row (41-phase-12d.md, section 8). */
+  payCapBonus: readonly [string, string];
   rulesItems: string;
   rulesBundles: string;
   help: Readonly<Record<'items' | 'resources' | 'done', ReactNode>>;

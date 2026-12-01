@@ -12,15 +12,16 @@
  * map pans or zooms: the screen places it from the camera every render.
  *
  * At night it's a full circle (39-phase-12c.md, #16): the night's main
- * actions on the top half, the rest on the bottom half, and an action that
- * will cost Energy tonight is purple.
+ * actions on the top half (Sit by the fire, Sleep at the top, Keep Watch:
+ * 41-phase-12d.md, section 3), the rest on the bottom half, and an action
+ * that will cost Energy tonight is purple.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { Icon } from '../icons/Icon';
-import { actionForKey, wheelOpensBelow, type WheelAction } from './wheel';
+import { actionForKey, placedTop, wheelOpensBelow, type WheelAction } from './wheel';
 import styles from './ActionWheel.module.css';
 
 const W = BALANCE.ui.overhaul.wheel;
@@ -104,7 +105,8 @@ export function ActionWheel({ actions, at, title, onPick, onClose }: ActionWheel
   };
 
   const n = actions.length;
-  const tops = actions.filter((a) => a.half === 'top');
+  // The top half in its own order: Sleep at the top (41-phase-12d.md, section 3).
+  const tops = placedTop(actions);
   const bottoms = actions.filter((a) => a.half === 'bottom');
   const halves = tops.length + bottoms.length > 0;
   /** Where a button sits: on a half circle, or (at night) on its half of a full one. */

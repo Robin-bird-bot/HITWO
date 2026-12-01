@@ -96,6 +96,8 @@ export interface Seat {
 export interface Pack {
   items: ItemSymbol[];
   bundles: BundleSymbol[];
+  /** Cap bonuses won on this hiker's turn (41-phase-12d.md, section 8): into the party purse. */
+  capBonus?: number;
 }
 
 export type Step = 'items' | 'resources' | 'done';
@@ -115,6 +117,8 @@ export interface SpinReport {
   /** What each reel landed on before any bonus (null: dark). */
   landed: (ReelSymbol | null)[];
   bonus: Bonus | null;
+  /** Caps the cap bonus paid: a cap on all 3 resource reels (0: none). */
+  capBonus: number;
   /** A respin paid for it (false: a free spin). */
   paid: boolean;
 }
@@ -139,7 +143,8 @@ export interface PackingState {
 }
 
 /** Testing (Settings → Testing → Force next spin): the prototype's buttons. */
-export type ForceSpin = 'row3' | 'row4' | 'jackpot' | 'tier2' | 'ones' | 'twos' | 'threes' | 'big';
+export type ForceSpin =
+  'row3' | 'row4' | 'jackpot' | 'tier2' | 'ones' | 'twos' | 'threes' | 'big' | 'capBonus';
 
 export const FORCE_ITEMS: readonly { id: ForceSpin; label: string }[] = [
   { id: 'row3', label: '3 in a row' },
@@ -153,6 +158,7 @@ export const FORCE_BUNDLES: readonly { id: ForceSpin; label: string }[] = [
   { id: 'twos', label: '×2 ×2 ×2' },
   { id: 'threes', label: '×3 ×3 ×3' },
   { id: 'big', label: 'A ×5' },
+  { id: 'capBonus', label: 'Cap bonus' },
 ];
 
 /** Mixed into the run's seed for packing's own stream. */
@@ -389,6 +395,27 @@ function payBonus(s: PackingState): Bonus | null {
   return { kind, reels: row, changed };
 }
 
+/** Caps a bundle shows: a caps-only bundle's, or a swapped cap. */
+export const capsShown = (v: ReelSymbol | null | undefined): number =>
+  v?.kind === 'bundle' ? (v.caps ?? 0) : 0;
+
+/**
+ * The cap bonus is due (41-phase-12d.md, section 8): all 3 resource reels
+ * show at least 1 cap (a caps-only bundle or a swapped cap). A dark reel
+ * shows nothing, so it needs all 3 lit.
+ */
+export const capBonusDue = (landed: readonly (ReelSymbol | null)[]): boolean =>
+  landed.length === P.bundleReels && landed.every((v) => capsShown(v) > 0);
+
+/** Pays the cap bonus once per spin, on top of any row bonus, to the hiker whose turn it is. */
+function payCapBonus(s: PackingState, landed: readonly (ReelSymbol | null)[]): number {
+  if (s.step !== 'resources' || !capBonusDue(landed)) return 0;
+  const pack = s.packs[s.turn];
+  if (!pack) return 0;
+  pack.capBonus = (pack.capBonus ?? 0) + P.caps.allThreeBonus;
+  return P.caps.allThreeBonus;
+}
+
 const ROW_FORCE: Partial<Record<ForceSpin, number>> = { row3: 3, row4: 4, jackpot: 5 };
 const BUNDLE_FORCE: Partial<Record<ForceSpin, number>> = { ones: 1, twos: 2, threes: 3 };
 
@@ -403,6 +430,19 @@ function applyForce(s: PackingState, force: ForceSpin): void {
   if (s.step === 'resources') {
     const size = BUNDLE_FORCE[force];
     if (force === 'big') set(pick(s.rng, lit), bundleOf(s.rng, 5));
+    // A cap on every reel, in mixed bundles so no row pays: caps-only, then swaps.
+    else if (force === 'capBonus' && lit.length === s.reels.length) {
+      lit.forEach((i, k) => {
+        if (k === 0) {
+          set(i, { kind: 'bundle', resources: [], caps: P.caps.capsOnly.caps, capsOnly: true });
+          return;
+        }
+        const b = bundleOf(s.rng, k + 1);
+        b.resources.pop();
+        b.caps = 1;
+        set(i, b);
+      });
+    }
     // A bundle row needs all 3 reels lit.
     else if (size && lit.length === s.reels.length) {
       for (const i of lit) set(i, bundleOf(s.rng, size));
@@ -451,7 +491,8 @@ export function spin(s0: PackingState, force?: ForceSpin): PackingState {
   if (force) applyForce(s, force);
   const landed = s.reels.map((r) => (r.lit && r.value ? structuredClone(r.value) : null));
   const bonus = payBonus(s);
-  s.last = { landed, bonus, paid };
+  const capBonus = payCapBonus(s, landed);
+  s.last = { landed, bonus, capBonus, paid };
   return s;
 }
 
@@ -549,7 +590,7 @@ export function handover(s: PackingState): Packed[] {
   return s.packs.map((p) => ({
     items: p.items.map((i) => i.itemId),
     resources: p.bundles.flatMap((b) => b.resources),
-    caps: p.bundles.reduce((n, b) => n + (b.caps ?? 0), 0),
+    caps: p.bundles.reduce((n, b) => n + (b.caps ?? 0), 0) + (p.capBonus ?? 0),
   }));
 }
 

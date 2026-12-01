@@ -38,6 +38,7 @@ import {
   type Seat,
 } from '../../packing/logic';
 import type { MachineView, Rect, ReelView, SkinFx, Words } from './machine';
+import { CAP_ROW } from './words';
 
 const A = BALANCE.packing.anim;
 
@@ -257,6 +258,18 @@ export class PackingDirector {
     this.render();
   }
 
+  /** The cap bonus (41-phase-12d.md, section 8): its paytable row, the banner and the cap sound. */
+  private async payCaps(s: PackingState): Promise<void> {
+    const f = this.fx();
+    if (!s.last?.capBonus || !f) return;
+    const v = this.view;
+    for (const rv of v.reels) rv.winId = this.id();
+    v.hit = { row: CAP_ROW, id: this.id() };
+    if (!this.payOpen) v.pingId = this.id();
+    sfx('res.caps');
+    await this.stamp('capBonus', true, 1300);
+  }
+
   /** Pulls the lever (or SCAN, or Space). */
   pull(force?: ForceSpin): void {
     void this.spinNow(force);
@@ -340,6 +353,7 @@ export class PackingDirector {
     clearInterval(ticks);
     f.spinEnd();
     await this.pay(next);
+    await this.payCaps(next);
     this.state = next;
     next.reels.forEach((r, i) => {
       const rv = v.reels[i];

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Map weather: prototype (Phase 12d)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #2a211b; overflow: hidden; font: 14px system-ui, sans-serif; }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1600px; height: 1000px; transform-origin: 0 0; }
+  #stage canvas { position: absolute; inset: 0; }
+  #ui { position: fixed; left: 10px; top: 10px; z-index: 5; background: rgba(20,16,12,.85); color: #f4ead8; padding: 10px 12px; border-radius: 10px; display: grid; gap: 8px; }
+  #ui .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  #ui .row span { width: 64px; color: #cbbfa8; }
+  #ui button { font: inherit; background: #3b3128; color: #f4ead8; border: 1px solid #5b4c3e; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  #ui button.sel { background: #e8a33a; color: #1d160f; border-color: #e8a33a; }
+  body.shot #ui { display: none; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="bg" width="1600" height="1000"></canvas><canvas id="fx" width="1600" height="1000"></canvas><canvas id="chrome" width="1600" height="1000"></canvas></div>
+<div id="ui">
+  <div class="row" data-k="biome"><span>Biome</span><button data-v="meadow">Meadow</button><button data-v="boreal">Boreal Forest</button><button data-v="alpine">Alpine</button></div>
+  <div class="row" data-k="kind"><span>Weather</span><button data-v="clear">Clear</button><button data-v="rain">Rain</button><button data-v="snow">Snow</button><button data-v="wind">Wind</button><button data-v="heat">Heat wave</button></div>
+  <div class="row" data-k="level"><span>Setting</span><button data-v="full">Full</button><button data-v="light">Light</button><button data-v="off">Off</button></div>
+  <div class="row" data-k="night"><span>Time</span><button data-v="day">Day</button><button data-v="night">Night</button></div>
+</div>
+<script src="weather.js"></script>
+<script>
+{
+  const stage = document.getElementById('stage');
+  const fit = () => { const s = Math.min(innerWidth / 1600, innerHeight / 1000); stage.style.transform = `translate(${-800 * s}px, ${-500 * s}px) scale(${s})`; };
+  addEventListener('resize', fit); fit();
+  // The panels and buttons sit above the weather in the game: in this prototype they are cut from the screenshot and drawn on top.
+  const CHROME = [[12,12,330,612],[630,10,900,64],[1320,10,1590,72],[1236,68,1590,640],[110,792,316,890],[316,926,546,990],[1138,724,1224,990],[1232,908,1592,976],[1200,190,1236,668]];
+  const imgs = {};
+  const bg = document.getElementById('bg').getContext('2d'), chrome = document.getElementById('chrome').getContext('2d');
+  const fxCanvas = document.getElementById('fx');
+  const fx = MapWeather.create(fxCanvas, {});
+  const q = new URLSearchParams(location.search);
+  const state = { biome: q.get('biome') || 'boreal', kind: q.get('w') || 'rain', level: q.get('level') || 'full', night: q.get('night') || 'day' };
+  if (q.has('shot')) document.body.classList.add('shot');
+  // The map without its chrome, as the shimmer's source.
+  const land = document.createElement('canvas'); land.width = 1600; land.height = 1000;
+  function paint() {
+    const im = imgs[state.biome];
+    if (!im) return;
+    bg.drawImage(im, 0, 0);
+    if (state.night === 'night') { bg.fillStyle = 'rgba(18,24,58,0.5)'; bg.fillRect(0, 0, 1600, 1000); }
+    land.getContext('2d').drawImage(document.getElementById('bg'), 0, 0);
+    chrome.clearRect(0, 0, 1600, 1000);
+    for (const [x0, y0, x1, y1] of CHROME) chrome.drawImage(im, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+    fx.setSource(land);
+    fx.set({ kind: state.kind, level: state.level, biome: state.biome, night: state.night === 'night' });
+    document.querySelectorAll('#ui .row').forEach((r) => r.querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.v === state[r.dataset.k])));
+  }
+  document.querySelectorAll('#ui .row').forEach((r) => r.querySelectorAll('button').forEach((b) => b.onclick = () => { state[r.dataset.k] = b.dataset.v; paint(); }));
+  let left = 3;
+  for (const n of ['meadow', 'boreal', 'alpine']) {
+    const im = new Image(); im.onload = () => { imgs[n] = im; if (--left === 0) { paint(); if (q.has('settle')) fx.settle(); } }; im.src = `img/${n}.jpg`;
+  }
+  window.__fx = fx;
+}
+</script>
+</body>
+</html>

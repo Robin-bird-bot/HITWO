@@ -19,6 +19,7 @@ import {
   bundleSize,
   bundlesDone,
   canSpin,
+  capBonusDue,
   canTake,
   finish,
   handover,
@@ -149,7 +150,8 @@ describe('the odds', () => {
     expect(seen.size).toBe(16);
   });
 
-  it('caps (39-phase-12c.md, #1): caps-only bundles about 1 in 6, a cap swap about 1 in 4', () => {
+  it('caps (41-phase-12d.md, section 8): caps-only bundles about 1 in 30, a cap swap about 1 in 4', () => {
+    expect(P.caps.capsOnly.chance).toBe(1 / 30);
     const rng = seedRng(11);
     const N = 40000;
     let capsOnly = 0;
@@ -184,6 +186,65 @@ describe('the odds', () => {
       expect(itemPool(t, 1).length).toBeGreaterThan(0);
       expect(itemPool(t, 2).length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('the cap bonus (41-phase-12d.md, section 8)', () => {
+  const capsOnly: ReelSymbol = { kind: 'bundle', resources: [], caps: 3, capsOnly: true };
+  const swapped = (size: number): ReelSymbol => ({
+    kind: 'bundle',
+    resources: Array.from({ length: size - 1 }, () => 'wood' as const),
+    caps: 1,
+  });
+
+  it('is due when all 3 reels show a cap: caps-only, swaps, or both mixed', () => {
+    expect(capBonusDue([swapped(2), swapped(3), swapped(2)])).toBe(true);
+    expect(capBonusDue([capsOnly, swapped(2), swapped(5)])).toBe(true);
+    expect(capBonusDue([capsOnly, capsOnly, capsOnly])).toBe(true);
+  });
+
+  it('is not due with 2 of 3, or with a reel dark', () => {
+    expect(capBonusDue([swapped(2), swapped(3), bundle(2)])).toBe(false);
+    expect(capBonusDue([capsOnly, bundle(1), capsOnly])).toBe(false);
+    expect(capBonusDue([swapped(2), null, swapped(2)])).toBe(false);
+  });
+
+  it('pays the hiker on turn, once per spin, and reaches the party purse', () => {
+    let s = toResources(packAllItems(spin(fresh(3))));
+    s = spin(s, 'capBonus');
+    expect(s.last?.capBonus).toBe(P.caps.allThreeBonus);
+    expect(P.caps.allThreeBonus).toBe(5);
+    // Mixed bundles: no row pays with it.
+    expect(s.last?.bonus).toBe(null);
+    expect(s.packs[0]?.capBonus).toBe(P.caps.allThreeBonus);
+    // A paid respin can pay it again.
+    s = spin(s, 'capBonus');
+    expect(s.last?.paid).toBe(true);
+    expect(s.packs[0]?.capBonus).toBe(2 * P.caps.allThreeBonus);
+    s = take(s, 0, 0);
+    s = take(s, 1, 0);
+    const bundleCaps = s.packs[0]!.bundles.reduce((n, b) => n + (b.caps ?? 0), 0);
+    expect(handover(s)[0]?.caps).toBe(bundleCaps + 2 * P.caps.allThreeBonus);
+    // Never on the items step.
+    expect(spin(fresh(3), 'capBonus').last?.capBonus).toBe(0);
+  });
+
+  it('pays whenever all 3 show caps, rows included, and never otherwise', () => {
+    let rowAndCaps = 0;
+    let paid = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      let s: PackingState = { ...toResources(packAllItems(spin(fresh(3, seed)))), respins: 1e6 };
+      for (let k = 0; k < 600; k++) {
+        s = spin(s);
+        const due = capBonusDue(s.last!.landed);
+        expect(s.last!.capBonus).toBe(due ? P.caps.allThreeBonus : 0);
+        if (due) paid++;
+        if (due && s.last!.bonus) rowAndCaps++;
+      }
+    }
+    expect(paid).toBeGreaterThan(0);
+    // A row of ×2 or ×3 bundles, each with a cap, pays both.
+    expect(rowAndCaps).toBeGreaterThan(0);
   });
 });
 
