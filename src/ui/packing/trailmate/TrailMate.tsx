@@ -445,6 +445,7 @@ export function TrailMateMachine({
         ones: ['BONUS SCAN!', '×1 ×1 ×1 · +1 SCAN'],
         twos: ['BUNDLE BOOST!', 'ONE GROWS TO ×3 · +1 SCAN'],
         threes: ['BIG BUNDLE!', 'ONE GROWS TO ×5 · +1 SCAN'],
+        capBonus: ['CAP BONUS!', `+${P.caps.allThreeBonus} CAPS`],
         secondWind: ['REBOOT!', 'EVERY SCREEN BACK ONLINE · FREE SCAN'],
         allPacked: [
           'ALL PACKED!',
@@ -632,6 +633,7 @@ export function TrailMateMachine({
         TM.modem();
         later(80, () => kit.shake(5, 260));
         if (kind === 'allPacked') say('ALL PACKED');
+        else if (kind === 'capBonus') say(`CAP BONUS! +${P.caps.allThreeBonus} CAPS`);
         else if (kind === 'ready') say('ALL SET');
       },
       upgraded(i) {

@@ -983,10 +983,14 @@ export const BALANCE = {
     /**
      * Caps in the bundles (39-phase-12c.md, #1). A caps-only bundle holds
      * `capsOnly.caps` caps and no resources; any other bundle of 2 or more can
-     * swap one resource for 1 cap. Chances per rolled bundle.
-     * TODO(wyatt): [3] caps, [1 in 6] caps-only, [1 in 4] a cap swap.
+     * swap one resource for 1 cap. Chances per rolled bundle. Caps-only went
+     * from 1 in 6 to 1 in 30 (41-phase-12d.md, section 8).
+     * `allThreeBonus`: caps into the party purse when all 3 resource reels
+     * show at least 1 cap, once per spin (41, section 8; the amount is
+     * Claude's call).
+     * TODO(wyatt): [3] caps, [1 in 30] caps-only, [1 in 4] a cap swap, [5] the cap bonus.
      */
-    caps: { capsOnly: { caps: 3, chance: 1 / 6 }, swapChance: 1 / 4 },
+    caps: { capsOnly: { caps: 3, chance: 1 / 30 }, swapChance: 1 / 4, allThreeBonus: 5 },
     /** Bundles each hiker takes (Wyatt). */
     bundlesEach: 2,
     /** Each hiker's own respins on their turn (leftovers don't carry over). TODO(wyatt): [2]. */
@@ -5477,6 +5481,12 @@ export const BALANCE = {
         /** The menu: its first row and the rows between items (art px). TODO(wyatt): [90], [12]. */
         menuTop: 90,
         menuStep: 12,
+        /**
+         * The title's ambience is the Meadow's night bed while the scene's
+         * time is in this range, dusk to dawn (41-phase-12d.md, section 7).
+         * TODO(wyatt): [0.56] to [0.92].
+         */
+        night: [0.56, 0.92] as const,
       },
       /**
        * Loading screens (section 9): shown at least `minMs`; a tip every

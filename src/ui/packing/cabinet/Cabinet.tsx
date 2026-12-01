@@ -409,6 +409,7 @@ export function CabinetMachine({
         ones: ['BONUS SPIN!', '×1 ×1 ×1'],
         twos: ['BUNDLE BOOST!', 'ONE GROWS TO ×3 · BONUS SPIN'],
         threes: ['BIG BUNDLE!', 'ONE GROWS TO ×5 · BONUS SPIN'],
+        capBonus: ['CAP BONUS!', `+${P.caps.allThreeBonus} CAPS`],
         secondWind: ['SECOND WIND!', 'EVERY REEL LIGHTS UP · FREE SPIN'],
         allPacked: [
           'ALL PACKED!',

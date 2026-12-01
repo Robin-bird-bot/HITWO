@@ -19,7 +19,7 @@ import {
 import { FamilyMark } from '../hikers/HikerPortrait';
 import { portraitArt } from '../hikers/portraitArt';
 import type { MachineView, ReelView, Skin } from './machine';
-import { TYPE_LABEL } from './words';
+import { CAP_ROW, TYPE_LABEL } from './words';
 
 const P = BALANCE.packing;
 
@@ -54,6 +54,16 @@ const PAY_BUNDLES: readonly { kind: BonusKind; size: number }[] = [
   { kind: 'twos', size: 2 },
   { kind: 'threes', size: 3 },
 ];
+
+const oneIn = (chance: number) => `1 in ${Math.round(1 / chance)}`;
+/** The bundles' odds note: the resources, then the caps (41, section 8). */
+const CAPS_NOTE = (
+  <>
+    Each resource in a bundle is random: any of the 16. A bundle is all caps{' '}
+    <b>{oneIn(P.caps.capsOnly.chance)}</b>, and a bigger one swaps a resource for a cap{' '}
+    <b>{oneIn(P.caps.swapChance)}</b>. A cap on all 3: <b>+{P.caps.allThreeBonus} caps</b>.
+  </>
+);
 
 /**
  * The odds and the paytable, hidden in pull-out drawers (Wyatt): only their
@@ -116,9 +126,7 @@ export function Drawers({
                 );
               })}
           <div className={cx.note}>
-            {items
-              ? text.oddsNote(`${Math.round(P.tier2Chance * 1000) / 10}%`)
-              : 'Each resource in a bundle is random: any of the 16.'}
+            {items ? text.oddsNote(`${Math.round(P.tier2Chance * 1000) / 10}%`) : CAPS_NOTE}
           </div>
         </div>
         <button
@@ -160,6 +168,25 @@ export function Drawers({
               </div>
             </div>
           ))}
+          {!items && (
+            <div
+              key={`capBonus-${view.hit?.row === CAP_ROW ? view.hit.id : 0}`}
+              className={join(cx.prow, view.hit?.row === CAP_ROW && cx.prowHit)}
+            >
+              <div className={cx.pat}>
+                {[0, 1, 2].map((k) => (
+                  <b key={k} style={paint.capVars()}>
+                    CAP
+                  </b>
+                ))}
+              </div>
+              <div className={cx.pwin}>
+                {text.payCapBonus[0]}
+                <br />
+                <em>{text.payCapBonus[1]}</em>
+              </div>
+            </div>
+          )}
           <div className={cx.note}>{items ? text.rulesItems : text.rulesBundles}</div>
         </div>
         <button

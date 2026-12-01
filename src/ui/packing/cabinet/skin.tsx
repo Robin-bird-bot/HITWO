@@ -23,6 +23,7 @@ const paint: Paint = {
   typeVars: (t) => ({ '--c1': CAB_TYPE[t][0], '--c2': CAB_TYPE[t][1] }) as CSSProperties,
   sizeVars: (n) =>
     ({ '--sz': n >= 5 ? 'linear-gradient(#fff2b0, #e8c55a)' : '#e4c9a0' }) as CSSProperties,
+  capVars: () => ({ background: 'linear-gradient(#fff2b0, #e8c55a)' }) as CSSProperties,
   typeChip: (t) => (
     <div className={styles.chip}>
       <img src={itemArt(itemPool(t, 1)[0] ?? '')} alt="" />
@@ -63,6 +64,7 @@ const text: SkinText = {
     twos: ['ALL ×2', '1 GROWS TO ×3 + BONUS SPIN'],
     threes: ['ALL ×3', '1 GROWS TO ×5 + BONUS SPIN'],
   },
+  payCapBonus: ['A CAP ON ALL 3', `+${P.caps.allThreeBonus} CAPS`],
   rulesItems: 'Same type, on reels next to each other. A dark reel breaks a row.',
   rulesBundles: 'Only while all 3 reels are lit: take a bundle and the row is broken.',
   help: {

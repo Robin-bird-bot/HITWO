@@ -12,6 +12,9 @@ export const TYPE_LABEL: Readonly<Record<PackType, string>> = {
 };
 
 /** A reel's tier after its type: "TOOL · II", "TOOL · III" (39-phase-12c.md, section 25). */
+/** The paytable row of the cap bonus, under the 3 bundle rows (41-phase-12d.md, section 8). */
+export const CAP_ROW = 3;
+
 export const TIER_SUFFIX: Readonly<Record<1 | 2 | 3, string>> = { 1: '', 2: ' · II', 3: ' · III' };
 
 /** The plate's words: what's still owed. */
