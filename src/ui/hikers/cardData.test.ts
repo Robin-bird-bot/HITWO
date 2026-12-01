@@ -138,16 +138,45 @@ describe('the card', () => {
   const html = (props: Parameters<typeof HikerCard>[0]) =>
     renderToStaticMarkup(createElement(HikerCard, props));
 
-  it('the front: name, title, class tabs, starting traits with names, the STARTING BAG tab', () => {
+  it('the front, a trading card (41-phase-12d.md, section 1): name, morale, title, paths, number', () => {
     const out = html({ hikerId: 'finn' });
     expect(out).toContain('FINN');
-    expect(out).toContain('&quot;THE FOLLOWER&quot;');
-    expect(out).toContain('LEADER');
-    expect(out).toContain('LEASH PULLER');
+    expect(out).toContain('EXTROVERT');
+    expect(out).toContain('+1: 3 or more hikers on the tile. −1: Alone.');
+    expect(out).toContain('“The Follower”');
+    expect(out).toContain('Leader Path');
+    expect(out).toContain('Starts with Leash Puller');
+    expect(out).toContain('No. 04 / 10');
+    // The frame runs through the 3 classes' colors.
+    expect(out).toContain('--c1:#DC3B44;--c2:#E8806A;--c3:#93A33A');
     // No starting items now (29-core-loop.md, section 7): only a bag with blueprints shows.
     expect(out).not.toContain('STARTING BAG');
     expect(html({ hikerId: 'mom' })).toContain('STARTING BAG');
     expect(out).toContain('aria-pressed="false"');
+    // PATHS shows only where a Paths window can open (the select screen).
+    expect(out).not.toContain('PATHS');
+  });
+
+  it('the scene behind the portrait is picked by family; numbers count the designed hikers', () => {
+    expect(card('finn').scene).toContain('239-forest-misty');
+    expect(card('wyatt').scene).toContain('241-mountains-blue');
+    const designed = ROSTER.filter((h) => !h.locked);
+    const numbers = designed.map((h) => card(h.id).collector?.no);
+    expect(numbers).toEqual(designed.map((_, i) => i + 1));
+    expect(designed.every((h) => card(h.id).collector?.of === designed.length)).toBe(true);
+    expect(card('duke').collector).toBeUndefined();
+  });
+
+  it('in a spot, the path rows pick the starting trait; the picked one is marked', () => {
+    const out = html({
+      hikerId: 'finn',
+      noFlip: true,
+      pick: { start: 'finn-follower', onPick: () => {} },
+    });
+    expect(out).toContain('role="radiogroup"');
+    expect(out.match(/role="radio"/g)).toHaveLength(3);
+    expect(out).toContain('aria-checked="true"');
+    expect(out).not.toContain('aria-pressed');
   });
 
   it('the back: the 3 trees and the bag bar', () => {

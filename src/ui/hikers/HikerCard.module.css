@@ -1,4 +1,7 @@
-/* The hiker card (HikerCard.tsx, mockups/HikerCards.png). Sizes for a 300 × 420 card. */
+/*
+ * The hiker card as a trading card (HikerCard.tsx; 41-phase-12d.md, section 1;
+ * docs/mockups/phase-12d/hiker-cards-prototype/). Sizes for a 300 × 420 card.
+ */
 
 .card {
   position: relative;
@@ -8,7 +11,7 @@
 
 .live {
   cursor: pointer;
-  border-radius: 14px;
+  border-radius: 19px;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -16,6 +19,28 @@
 .live:focus-visible {
   outline: 3px solid #e9b44c;
   outline-offset: 3px;
+}
+
+/* The hover: a slight tilt toward the pointer, and a rise. */
+.tilt {
+  position: absolute;
+  inset: 0;
+  --rx: 0deg;
+  --ry: 0deg;
+  --mx: 50%;
+  --my: 50%;
+  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform 0.15s ease-out;
+}
+
+.live:hover .tilt {
+  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift));
+}
+
+.tilt[data-still],
+.live:hover .tilt[data-still] {
+  transform: none;
+  transition: none;
 }
 
 /* The 300 × 420 card, scaled to the box from its top-left. */
@@ -34,12 +59,11 @@
 .back {
   position: absolute;
   inset: 0;
-  border-radius: 14px;
-  background: #2c2c2c;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  border-radius: 19px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
 }
 
-/* Turning over: the two sides back to back. */
+/* Turning over, in place: the two sides back to back. */
 .flipper {
   position: absolute;
   inset: 0;
@@ -61,162 +85,452 @@
   transform: rotateY(180deg);
 }
 
-/* The side facing away takes no pointer, so its badges don't open windows. */
+/* The side facing away takes no pointer, so its buttons don't act. */
 .flipper[data-flipped] .front,
 .flipper:not([data-flipped]) .back {
   pointer-events: none;
 }
 
+/* The holo shine: a glare and a rainbow sheen that follow the pointer. */
+.foil {
+  position: absolute;
+  inset: 0;
+  border-radius: 19px;
+  pointer-events: none;
+  mix-blend-mode: color-dodge;
+  opacity: 0;
+  transition: opacity 0.2s;
+  background:
+    radial-gradient(
+      farthest-corner circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 255, 255, 0.65),
+      rgba(255, 255, 255, 0) 42%
+    ),
+    repeating-linear-gradient(
+      115deg,
+      rgba(255, 60, 160, 0.22) 0%,
+      rgba(255, 210, 60, 0.22) 7%,
+      rgba(60, 255, 200, 0.22) 14%,
+      rgba(110, 120, 255, 0.22) 21%,
+      rgba(255, 60, 160, 0.22) 28%
+    );
+  background-size:
+    100% 100%,
+    220% 220%;
+  background-position:
+    center,
+    var(--mx, 50%) var(--my, 50%);
+}
+
+.live:hover .foil,
+.foil[data-on] {
+  opacity: 0.55;
+}
+
+.tilt[data-still] .foil {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  /* The sides just swap. */
+  /* The sides just swap; no tilt and no shine. */
   .flipper {
     transition: none;
   }
+  .tilt,
+  .live:hover .tilt {
+    transition: none;
+    transform: none;
+  }
+  .foil,
+  .live:hover .foil {
+    opacity: 0;
+  }
 }
 
-/* ── Front ── */
+/* ── The frame ── */
 
-.window {
+/* Thick and rounded: a gradient through the 3 classes' colors. */
+.frame {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: 300px;
-  height: 250px;
-  border-radius: 14px 14px 0 0;
-  overflow: hidden;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 8px;
+  border-radius: 19px;
+  background: linear-gradient(
+    140deg,
+    var(--c1) 0%,
+    var(--c1) 30%,
+    var(--c2) 52%,
+    var(--c3) 76%,
+    var(--c3) 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 
-.portrait {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
+/* With a thin gold line inside. */
+.inner {
+  position: relative;
   height: 100%;
-  display: block;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f6eedb;
+  box-shadow: inset 0 0 0 2px #e9c46a;
+  display: flex;
+  flex-direction: column;
 }
 
-.family {
-  position: absolute;
-  left: 11px;
-  top: 11px;
-  width: 26px;
-  height: 26px;
+/* A locked hiker: a grey frame. */
+.frame[data-locked] .inner {
+  background: #d9d3c5;
+  box-shadow: inset 0 0 0 2px #a8a294;
+}
+
+.head {
+  flex: none;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px 0 8px;
+  background: linear-gradient(#fffaf0, #efe3c8);
+  border-bottom: 2px solid #e9c46a;
+}
+
+.fam {
+  flex: none;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: #2b3a33;
+  display: grid;
+  place-items: center;
+}
+
+.famMark {
+  width: 16px;
+  background: #f6eedb;
 }
 
 .star {
-  position: absolute;
-  left: 42px;
-  top: 13px;
-  width: 22px;
-  height: 22px;
+  flex: none;
+  width: 16px;
+  background: #b98a2e;
 }
 
-.nameBand,
-.nameBandBack {
-  position: absolute;
-  left: 0;
-  width: 300px;
-  background: #ffffff;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+.nameBox {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
-}
-
-.nameBand {
-  top: 250px;
-  height: 52px;
-}
-
-.nameBandBack {
-  top: 84px;
-  height: 34px;
-}
-
-.name,
-.title,
-.nameBack {
-  display: block;
-  width: max-content;
-  font-family: var(--font-pixel);
-  white-space: nowrap;
-}
-
-.name,
-.nameBack {
-  color: #111111;
-  letter-spacing: 0.02em;
+  display: flex;
+  align-items: center;
 }
 
 .name {
-  line-height: 0.9;
-}
-
-.nameBack {
-  line-height: 1;
-}
-
-.title {
-  line-height: 0.95;
-  margin-top: -1px;
-  color: #5e5e5e;
-}
-
-/* The role banner: one tab per role, main on the left. */
-.roles {
-  position: absolute;
-  left: 0;
-  width: 300px;
-  height: 17px;
-  display: flex;
-}
-
-.role {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
+  width: max-content;
   font-family: var(--font-pixel);
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  color: #ffffff;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #1f2622;
   white-space: nowrap;
 }
 
-.badges {
+.morale {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px 3px 5px;
+  border-radius: 999px;
+  background: #3d4a6b;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  cursor: help;
+}
+
+.tip {
+  max-width: 240px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: #262c29;
+  border: 1px solid #cda6ee;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  z-index: 50;
+}
+
+.tipName {
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: #cda6ee;
+}
+
+.tipText {
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.35;
+  color: #f1eadb;
+}
+
+/* ── The art window ── */
+
+.art {
+  flex: none;
+  position: relative;
+  margin: 6px 6px 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: #b9c2bf;
+  background-position: center;
+  background-size: cover;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.25);
+}
+
+/* Tinted at the top with the first class's color. */
+.art::before {
+  content: '';
   position: absolute;
-  left: 10px;
-  top: 330px;
-  width: 280px;
-  display: flex;
-  justify-content: center;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c1) 30%, transparent),
+    transparent 55%
+  );
+  pointer-events: none;
 }
 
-.badgeCol {
-  display: flex;
-  justify-content: center;
+.art[data-locked] {
+  filter: grayscale(1) brightness(0.8);
 }
 
-.badgeCol > * {
+.art[data-locked] .cutout {
+  filter: brightness(0);
+}
+
+/* Wyatt's portrait, standing on the window's bottom edge. */
+.cutout {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  height: 112%;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));
+  -webkit-user-drag: none;
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
-/* The STARTING BAG tab, bottom center, in the main role's color. */
+.standIn {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34%;
+  transform: translate(-50%, -50%);
+  opacity: 0.35;
+}
+
+/* The title, on a ribbon at the bottom left. */
+.ribbon {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(20, 24, 22, 0.72);
+  font-family: var(--font-body);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 12.5px;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── The paths ── */
+
+.paths {
+  flex: 1;
+  display: grid;
+  gap: 5px;
+  padding: 8px 8px 0;
+  align-content: start;
+}
+
+.path {
+  display: grid;
+  grid-template-columns: 31px 1fr;
+  align-items: center;
+  gap: 8px;
+  height: 39px;
+  box-sizing: border-box;
+  padding: 0 8px 0 0;
+  border: 0;
+  border-radius: 8px;
+  background: #fffaf0;
+  box-shadow: inset 0 0 0 1px #e4d6b5;
+  text-align: left;
+  font: inherit;
+  overflow: hidden;
+}
+
+button.path {
+  cursor: pointer;
+}
+
+button.path:hover {
+  background: color-mix(in srgb, var(--pc) 8%, #fffaf0);
+}
+
+button.path:focus-visible {
+  outline: 2px solid #e9b44c;
+  outline-offset: 1px;
+}
+
+/* The picked start: outlined in its class color. */
+.path[data-picked] {
+  box-shadow: inset 0 0 0 2px var(--pc);
+  background: color-mix(in srgb, var(--pc) 12%, #fffaf0);
+}
+
+.path[data-other] {
+  opacity: 0.55;
+}
+
+/* No start picked yet: the rows glow gold, asking for one. */
+.paths[data-picking] .path {
+  box-shadow:
+    inset 0 0 0 1px #e9b44c,
+    0 0 8px rgba(233, 180, 76, 0.45);
+}
+
+.glyph {
+  width: 31px;
+  height: 39px;
+  background: var(--pc);
+  display: grid;
+  place-items: center;
+}
+
+.initial {
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  color: #ffffff;
+}
+
+.pathWords {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pathWords b {
+  display: block;
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 13.5px;
+  letter-spacing: 0.03em;
+  line-height: 1.1;
+  color: #26302b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pathWords i {
+  display: block;
+  font-family: var(--font-body);
+  font-style: normal;
+  font-weight: 500;
+  font-size: 12px;
+  color: #6d6656;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lockedBody {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-pixel);
+  font-size: 22px;
+  letter-spacing: 0.2em;
+  color: #8a857a;
+}
+
+/* ── The footer ── */
+
+.foot {
+  position: relative;
+  flex: none;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+}
+
+.pathsButton {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #2b3a33;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.pathsButton:hover:not(:disabled) {
+  background: #3a4c43;
+}
+
+.pathsButton:disabled {
+  cursor: inherit;
+}
+
+.collector {
+  margin-left: auto;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #8a7f66;
+}
+
+/* The BAG tab, bottom center, in the main class's color. */
 .bagTab {
   position: absolute;
-  left: 90px;
+  left: 50%;
   bottom: 0;
-  width: 120px;
+  transform: translateX(-50%);
+  width: 64px;
   height: 18px;
   border-radius: 8px 8px 0 0;
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-pixel);
-  font-size: 9px;
-  letter-spacing: 0.08em;
+  font-size: 10px;
+  letter-spacing: 0.1em;
   color: #ffffff;
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
 }
@@ -261,28 +575,37 @@
   color: #e4ddcd;
 }
 
-/* ── Back ── */
+/* ── The back ── */
 
-.strip {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 300px;
-  height: 84px;
-  border-radius: 14px 14px 0 0;
+.roles {
+  flex: none;
+  height: 18px;
+  margin: 6px 6px 0;
+  border-radius: 5px;
   overflow: hidden;
+  display: flex;
 }
 
-/* The trait rows from 142, then the bag bar 14 from the bottom. */
+.role {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #ffffff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
+  white-space: nowrap;
+}
+
 .backBody {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  top: 142px;
-  bottom: 14px;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  padding: 8px;
 }
 
 .rows {
@@ -303,6 +626,8 @@
   flex: 1 1 0;
   min-height: 0;
   display: flex;
+  border-radius: 4px;
+  overflow: hidden;
 }
 
 /* The icon square, in the ring color, the icon at 90% in the middle color. */
@@ -310,7 +635,6 @@
   height: 100%;
   aspect-ratio: 1;
   flex: none;
-  border-radius: 4px 0 0 4px;
   background: var(--ring);
   overflow: hidden;
   display: flex;
@@ -384,7 +708,7 @@
   min-height: 26px;
   box-sizing: border-box;
   padding: 4px 8px;
-  border-radius: 4px;
+  border-radius: 6px;
   background: #895637;
   display: flex;
   align-items: center;
@@ -395,22 +719,6 @@
   letter-spacing: 0.06em;
   line-height: 1.2;
   color: #ffffff;
-}
-
-/* ── Phase 10.7 ── */
-
-/* A locked hiker: the portrait as a black silhouette against a greyed backdrop. */
-.silhouette {
-  filter: grayscale(1) brightness(0.62);
-}
-
-.silhouette img {
-  filter: brightness(0);
-}
-
-.lockedName {
-  color: #6f6a60;
-  letter-spacing: 2px;
 }
 
 /* A designed hiker's back: 3 trees, each a column of 3 trait names in its class color. */
@@ -425,20 +733,20 @@
 .tree {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px 5px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--c) 16%, #1d2220);
+  gap: 5px;
+  padding: 7px 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c) 12%, #fffaf0);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent);
   min-width: 0;
 }
 
 .treeName {
-  font-family: 'Fraunces', Georgia, serif;
-  font-style: italic;
-  font-size: 13px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
   line-height: 1.1;
-  color: color-mix(in srgb, var(--c) 70%, #f1eadb);
+  letter-spacing: 0.03em;
+  color: color-mix(in srgb, var(--c) 75%, #1f2622);
   margin-bottom: 2px;
 }
 
@@ -447,7 +755,7 @@
   font-family: var(--font-pixel);
   font-size: 11px;
   line-height: 1.15;
-  color: #f1eadb;
+  color: #26302b;
   cursor: help;
   overflow-wrap: anywhere;
 }
@@ -456,12 +764,12 @@
   display: inline-block;
   min-width: 16px;
   margin-right: 3px;
-  color: color-mix(in srgb, var(--c) 75%, #f1eadb);
+  color: color-mix(in srgb, var(--c) 80%, #1f2622);
   font-size: 9px;
 }
 
 .treeUp {
   margin-left: 3px;
   font-size: 8px;
-  color: #e9b44c;
+  color: #b98a2e;
 }

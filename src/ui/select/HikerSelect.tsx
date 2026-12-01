@@ -14,6 +14,10 @@
  * - Phase 10.7: locked hikers are silhouettes that can't be picked. A
  *   designed hiker in a spot shows their 3 starting traits: pick one (it can
  *   change until START). BY STARTING TRAIT lists each hiker once per start.
+ * - Phase 12d (41-phase-12d.md, sections 1 and 2): the cards are trading
+ *   cards, 5 to a row in the list, and the spots use the same card, whose
+ *   path rows pick the starting trait. A flipped card turns in place. PATHS
+ *   (or P on a focused card) opens the hiker's Skill Trails, look only.
  */
 import { sfx } from '../../audio/engine';
 import { useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -25,13 +29,11 @@ import type { HikerSetup } from '../../engine/newGame';
 import { useDrag, useDragState, useDrop } from '../drag/drag';
 import { DragLayer } from '../drag/DragLayer';
 import { cardFor } from '../hikers/cardData';
-import { FitLine, HikerCard } from '../hikers/HikerCard';
-import { HikerPortrait } from '../hikers/HikerPortrait';
+import { HikerCard } from '../hikers/HikerCard';
+import { PathsContext } from '../hikers/pathsContext';
 import { Icon } from '../icons/Icon';
 import { PreviewLayer } from '../preview/PreviewLayer';
-import { TraitBadge } from '../traits/TraitBadge';
-import type { BadgeInfo } from '../traits/badges';
-import type { CardTree } from '../hikers/cardData';
+import { PathsWindow } from './PathsWindow';
 import styles from './HikerSelect.module.css';
 import {
   add,
@@ -62,8 +64,10 @@ import {
   type Ribbon,
 } from './sorting';
 
-/** A list card: 160 × 224. */
-const LIST_SCALE = 160 / 300;
+/** A list card: 240 × 336, 5 to a row (41-phase-12d.md, section 1). */
+const LIST_SCALE = 240 / 300;
+/** A party spot's card: 250 × 350, a little bigger. */
+const SPOT_SCALE = 350 / 420;
 /** The card under the pointer while dragging. */
 const GHOST_SCALE = 0.6;
 
@@ -118,6 +122,19 @@ function SelectScreen({
   const toTop = () => listRef.current?.scrollTo({ top: 0 });
   const drag = useDragState();
   const picking = drag?.payload.kind === 'pick' ? drag.payload : null;
+  /** The Paths window's hiker, and the list's hikers with paths, in order. */
+  const [paths, setPaths] = useState<string | null>(null);
+  const pathOrder = useMemo(
+    () => [
+      ...new Set(
+        groups
+          .flatMap((g) => g.hikers.filter((h) => !h.locked && cardFor(h.id)?.trees))
+          .map((h) => h.id),
+      ),
+    ],
+    [groups],
+  );
+  const opener = useMemo(() => ({ open: (id: string) => setPaths(id) }), [setPaths]);
 
   const spots = useDrop('spot', {
     accepts: (p, arg) => p.kind === 'pick' && canPlace(party, p.hikerId, Number(arg)),
@@ -146,119 +163,129 @@ function SelectScreen({
     picking?.spot !== null && picking?.spot !== undefined && drag?.hover?.id === 'away';
 
   return (
-    <div className={styles.screen} {...away.props()}>
-      <header className={styles.top}>
-        <h1 className={styles.heading}>CHOOSE YOUR HIKERS</h1>
-        <p className={styles.help}>
-          Drag a card into a spot. Click a card to flip it, and hover a flipped card to lift it to
-          the middle. Start with 1 to 4 hikers.
-        </p>
-      </header>
-      <div className={styles.actions}>
-        <button type="button" className={styles.back} onClick={onBack}>
-          BACK
-        </button>
-        <button
-          type="button"
-          className={styles.random}
-          disabled={!party.includes(null)}
-          onClick={() => {
-            const next = fillRandom(party, Math.random);
-            setParty(next);
-            setStarts((s) => randomStarts(next, s, Math.random));
-          }}
-        >
-          RANDOM
-        </button>
-        <button
-          type="button"
-          className={styles.start}
-          disabled={!canStart(party, starts)}
-          data-sound="select.go"
-          title={
-            members(party).some((id) => needsStart(id, starts))
-              ? 'Pick a starting trait for each hiker first.'
-              : undefined
-          }
-          onClick={() => onStart(startingParty(party, starts), { party, starts })}
-        >
-          {startLabel(party)}
-        </button>
-      </div>
-
-      <div className={styles.spots}>
-        {party.map((id, i) => (
-          <Spot
-            key={i}
-            index={i}
-            hikerId={id}
-            dragging={!!picking}
-            leaving={!!id && picking?.hikerId === id && picking.spot !== null}
-            hovered={drag?.hover?.id === 'spot' && drag.hover.arg === String(i)}
-            dropProps={spots.props(String(i))}
-            onRemove={() => {
-              sfx('select.remove');
-              setParty((q) => remove(q, i));
-            }}
-            start={id ? starts[id] : undefined}
-            onPickStart={(tree) => id && setStarts((s) => ({ ...s, [id]: tree }))}
-          />
-        ))}
-      </div>
-
-      <div className={styles.listBar}>
-        <span className={styles.listTitle}>HIKERS</span>
-        {FILTERS.map(([id, label]) => (
+    <PathsContext.Provider value={opener}>
+      <div className={styles.screen} {...away.props()}>
+        <header className={styles.top}>
+          <h1 className={styles.heading}>CHOOSE YOUR HIKERS</h1>
+          <p className={styles.help}>
+            Drag a card into a spot. Click a card to flip it, or press PATHS to see their Skill
+            Trails. Start with 1 to 4 hikers.
+          </p>
+        </header>
+        <div className={styles.actions}>
+          <button type="button" className={styles.back} onClick={onBack}>
+            BACK
+          </button>
           <button
-            key={id}
             type="button"
-            className={styles.chip}
-            aria-pressed={filter === id}
+            className={styles.random}
+            disabled={!party.includes(null)}
             onClick={() => {
-              setFilter(id);
-              toTop();
+              const next = fillRandom(party, Math.random);
+              setParty(next);
+              setStarts((s) => randomStarts(next, s, Math.random));
             }}
           >
-            {label}
+            RANDOM
           </button>
-        ))}
-        <div className={styles.sort}>
-          <span className={styles.sortWord}>SORT</span>
-          <div className={styles.sortOptions} role="group" aria-label="Sort">
-            {SORTS.map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={styles.sortOption}
-                aria-pressed={sort === id}
-                data-sound="select.sort"
-                onClick={() => {
-                  HIKER_SORT.set(id);
-                  toTop();
-                }}
-              >
-                {label}
-              </button>
-            ))}
+          <button
+            type="button"
+            className={styles.start}
+            disabled={!canStart(party, starts)}
+            data-sound="select.go"
+            title={
+              members(party).some((id) => needsStart(id, starts))
+                ? 'Pick a starting trait for each hiker first.'
+                : undefined
+            }
+            onClick={() => onStart(startingParty(party, starts), { party, starts })}
+          >
+            {startLabel(party)}
+          </button>
+        </div>
+
+        <div className={styles.spots}>
+          {party.map((id, i) => (
+            <Spot
+              key={i}
+              index={i}
+              hikerId={id}
+              dragging={!!picking}
+              leaving={!!id && picking?.hikerId === id && picking.spot !== null}
+              hovered={drag?.hover?.id === 'spot' && drag.hover.arg === String(i)}
+              dropProps={spots.props(String(i))}
+              onRemove={() => {
+                sfx('select.remove');
+                setParty((q) => remove(q, i));
+              }}
+              start={id ? starts[id] : undefined}
+              onPickStart={(tree) => id && setStarts((s) => ({ ...s, [id]: tree }))}
+            />
+          ))}
+        </div>
+
+        <div className={styles.listBar}>
+          <span className={styles.listTitle}>HIKERS</span>
+          {FILTERS.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={styles.chip}
+              aria-pressed={filter === id}
+              onClick={() => {
+                setFilter(id);
+                toTop();
+              }}
+            >
+              {label}
+            </button>
+          ))}
+          <div className={styles.sort}>
+            <span className={styles.sortWord}>SORT</span>
+            <div className={styles.sortOptions} role="group" aria-label="Sort">
+              {SORTS.map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={styles.sortOption}
+                  aria-pressed={sort === id}
+                  data-sound="select.sort"
+                  onClick={() => {
+                    HIKER_SORT.set(id);
+                    toTop();
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
 
-      <div ref={listRef} className={styles.list} data-removing={removing || undefined}>
-        {groups.map((group) => (
-          <Group
-            key={group.key}
-            group={group}
-            party={party}
-            starts={starts}
-            lifted={picking?.spot === null ? picking : null}
-            showDifficulty={showDifficulty}
-            onAdd={addHiker}
+        <div ref={listRef} className={styles.list} data-removing={removing || undefined}>
+          {groups.map((group) => (
+            <Group
+              key={group.key}
+              group={group}
+              party={party}
+              starts={starts}
+              lifted={picking?.spot === null ? picking : null}
+              showDifficulty={showDifficulty}
+              onAdd={addHiker}
+            />
+          ))}
+        </div>
+        {removing && <div className={styles.removeHint}>DROP TO REMOVE</div>}
+        {paths && (
+          <PathsWindow
+            hikerId={paths}
+            order={pathOrder.includes(paths) ? pathOrder : [paths, ...pathOrder]}
+            onShow={setPaths}
+            onClose={() => setPaths(null)}
           />
-        ))}
+        )}
       </div>
-      {removing && <div className={styles.removeHint}>DROP TO REMOVE</div>}
-    </div>
+    </PathsContext.Provider>
   );
 }
 
@@ -436,7 +463,6 @@ function Spot({
     hikerId ? { kind: 'pick', hikerId, spot: index } : null,
     hikerId ? <Ghost hikerId={hikerId} /> : null,
   );
-  const colW = data ? 330 / Math.max(1, data.badges.length) : 0;
   return (
     <div
       className={styles.spot}
@@ -451,57 +477,24 @@ function Spot({
       <span className={styles.spotTab}>HIKER {index + 1}</span>
       {data ? (
         <div className={styles.spotBody}>
-          <div className={styles.spotPortrait}>
-            <HikerPortrait
-              hikerId={data.id}
-              view="strip"
-              aspect={360 / 204}
-              className={styles.spotPicture}
-            />
-            {data.trees && !start && <span className={styles.pickHint}>PICK A STARTING TRAIT</span>}
-            <span className={styles.bagChip}>
-              <span className={styles.bagWord}>BAG</span>
-              {data.bag.toUpperCase()}
-            </span>
-            <button
-              type="button"
-              className={styles.removeButton}
-              aria-label={`Take ${data.name} out of the party`}
-              title="Take out of the party"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={onRemove}
-            >
-              <Icon name="x" size={14} strokeWidth={3} />
-            </button>
-          </div>
-          <div className={styles.spotName}>
-            <FitLine text={data.name.toUpperCase()} size={26} className={styles.spotNameText} />
-            {data.title && <FitLine text={data.title} size={16} className={styles.spotTitleText} />}
-          </div>
-          <div className={styles.spotRoles}>
-            {data.roles.map((r) => (
-              <span key={r.id} style={{ background: r.color }}>
-                {r.name}
-              </span>
-            ))}
-          </div>
-          {data.trees ? (
-            <StartPicker
-              trees={data.trees}
-              badges={data.badges}
-              start={start}
-              colW={colW}
-              onPick={onPickStart}
-            />
-          ) : (
-            <div className={styles.spotBadges}>
-              {data.badges.map((b) => (
-                <span key={b.slot} className={styles.spotBadge} style={{ width: colW }}>
-                  <TraitBadge badge={b} size="card" showName as="span" />
-                </span>
-              ))}
-            </div>
-          )}
+          <HikerCard
+            hikerId={data.id}
+            scale={SPOT_SCALE}
+            noFlip
+            className={styles.spotCard}
+            {...(data.trees ? { pick: { start, onPick: onPickStart } } : {})}
+          />
+          <button
+            type="button"
+            className={styles.removeButton}
+            aria-label={`Take ${data.name} out of the party`}
+            title="Take out of the party"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={onRemove}
+          >
+            <Icon name="x" size={14} strokeWidth={3} />
+          </button>
+          {data.trees && !start && <span className={styles.pickHint}>PICK A STARTING TRAIT</span>}
         </div>
       ) : (
         <div className={styles.empty}>
@@ -512,59 +505,6 @@ function Spot({
         </div>
       )}
       {hovered && <div className={styles.dropHere}>{data ? 'DROP TO SWAP' : 'DROP TO ADD'}</div>}
-    </div>
-  );
-}
-
-/**
- * A designed hiker's starting trait (Phase 10.7): their 3 trees' Tier 1
- * traits, one to pick. Until one is picked a gold hint says so; the pick can
- * change until the hike starts.
- */
-function StartPicker({
-  trees,
-  badges,
-  start,
-  colW,
-  onPick,
-}: {
-  trees: readonly CardTree[];
-  badges: readonly BadgeInfo[];
-  start: string | undefined;
-  colW: number;
-  onPick(tree: string): void;
-}) {
-  return (
-    <div
-      className={styles.spotBadges}
-      data-picking={!start || undefined}
-      role="radiogroup"
-      aria-label="Starting trait"
-    >
-      {trees.map((t, i) => {
-        const b = badges[i];
-        if (!b) return null;
-        const picked = start === t.id;
-        return (
-          <button
-            key={t.id}
-            type="button"
-            role="radio"
-            aria-checked={picked}
-            className={styles.startOption}
-            data-picked={picked || undefined}
-            data-other={(!!start && !picked) || undefined}
-            style={{ width: colW }}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              onPick(t.id);
-            }}
-          >
-            <TraitBadge badge={b} size="card" showName as="span" passClick />
-          </button>
-        );
-      })}
     </div>
   );
 }

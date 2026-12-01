@@ -18,7 +18,7 @@
 import { useOpenSound } from '../../audio/uiSounds';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { stepText } from '../../content/trails/traits';
-import { treesOf, type Action, type GameState, type Hiker } from '../../engine';
+import { treesOf, type Action, type GameState } from '../../engine';
 import { hikerColor } from '../../content/characters';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { traitIconUrl } from '../traits/traitIcons';
@@ -27,7 +27,7 @@ import { CLASS_GLYPHS } from './glyphPaths';
 import { partyProgress } from './partyProgress';
 import { shade, type StepLook } from './stepLook';
 import { trailMap } from './trailMap';
-import { firstStep, marked, trailsView, type StepView } from './trailsView';
+import { firstStep, marked, trailsView, type StepView, type TreeView } from './trailsView';
 import styles from './SkillTrails.module.css';
 
 /** The window's size on the stage (1600 × 1000); full screen fills it. */
@@ -58,16 +58,9 @@ export function SkillTrails({
   const hikers = state.hikers.filter((h) => h.status !== 'abandoned' && !!treesOf(h));
   const hiker = hikers.find((h) => h.id === hikerId) ?? hikers[0];
   const view = hiker ? trailsView(state, hiker) : [];
-  const [picked, setPicked] = useState<string | undefined>(undefined);
   const width = full ? 1600 : WINDOW.width;
   const height = full ? 1000 : WINDOW.height;
-  const mapW = width - SIDE;
-  const mapH = height - HEADER;
-  const shape = useMemo(() => trailMap(mapW, mapH), [mapW, mapH]);
   if (!hiker) return null;
-  const all = view.flatMap((t) => t.steps);
-  const selectedId = all.some((s) => s.step.id === picked) ? picked : firstStep(view);
-  const selected = all.find((s) => s.step.id === selectedId);
   const { level, points, fill } = partyProgress(state);
   const color = hikerColor(hiker);
 
@@ -103,10 +96,7 @@ export function SkillTrails({
                 aria-label={h.name}
                 title={h.name}
                 className={styles.partyFace}
-                onClick={() => {
-                  setPicked(undefined);
-                  onPickHiker(h.id);
-                }}
+                onClick={() => onPickHiker(h.id)}
               >
                 <HikerPortrait
                   hikerId={h.id}
@@ -144,102 +134,142 @@ export function SkillTrails({
           </button>
         </header>
 
-        <div className={styles.body} style={{ height: mapH }}>
-          <div
-            className={styles.map}
-            style={{ width: mapW, height: mapH }}
-            data-edge-window="Skill Trails"
-          >
-            <svg className={styles.svg} width={mapW} height={mapH} aria-hidden="true">
-              <defs>
-                {view.map((t, i) => (
-                  <radialGradient key={t.tree.id} id={`glow-${i}`}>
-                    <stop offset="0%" stopColor={t.color} stopOpacity={0.34} />
-                    <stop offset="100%" stopColor={t.color} stopOpacity={0} />
-                  </radialGradient>
-                ))}
-              </defs>
-              {shape.columns.map((c, i) => (
-                <ellipse
-                  key={i}
-                  cx={c.x}
-                  cy={mapH * 0.46}
-                  rx={mapW * 0.24}
-                  ry={mapH * 0.52}
-                  fill={`url(#glow-${i})`}
-                />
-              ))}
-              {shape.contours.map((d, i) => (
-                <path key={i} d={d} className={styles.contour} />
-              ))}
-              {view.map((t, c) =>
-                t.steps.map((s, k) => (
-                  <path
-                    key={s.step.id}
-                    d={shape.columns[c]!.paths[k]}
-                    className={styles.trail}
-                    data-state={s.state}
-                    style={{ '--c': t.color } as CSSProperties}
-                  />
-                )),
-              )}
-              <circle
-                cx={shape.trailhead.x}
-                cy={shape.trailhead.y}
-                r={13}
-                className={styles.trailhead}
-              />
-            </svg>
-            <span
-              className={styles.trailheadWord}
-              style={{ left: shape.trailhead.x, top: shape.trailhead.y + 18 }}
-            >
-              TRAILHEAD
-            </span>
-            {/* A gate on the path into a step that waits on party level (39-phase-12c.md, #19). */}
-            {view.map((t, c) =>
-              t.steps.map((s, k) =>
-                s.state === 'notYet' && s.needLevel !== undefined ? (
-                  <PartyGate
-                    key={`gate-${s.step.id}`}
-                    at={shape.columns[c]!.gates[k]!}
-                    level={s.needLevel}
-                  />
-                ) : null,
-              ),
-            )}
-            {view.map((t, c) => (
-              <span
-                key={t.tree.id}
-                className={styles.treeName}
-                style={{ left: shape.columns[c]!.x, top: shape.columns[c]!.nameY, color: t.color }}
-              >
-                {t.tree.name}
-              </span>
-            ))}
-            {view.map((t, c) =>
-              t.steps.map((s, k) => (
-                <StepBadge
-                  key={s.step.id}
-                  step={s}
-                  at={shape.columns[c]!.nodes[k]!}
-                  selected={s.step.id === selectedId}
-                  onSelect={() => setPicked(s.step.id)}
-                />
-              )),
-            )}
-          </div>
-          {selected && (
-            <SidePanel
-              hiker={hiker}
-              step={selected}
-              onLearn={() =>
-                onAction({ type: 'learnStep', hikerId: hiker.id, stepId: selected.step.id })
-              }
-            />
-          )}
-        </div>
+        <TrailsBody
+          key={hiker.id}
+          view={view}
+          width={width}
+          height={height - HEADER}
+          onLearn={(stepId) => onAction({ type: 'learnStep', hikerId: hiker.id, stepId })}
+          hikerName={hiker.name}
+        />
       </div>
+    </div>
+  );
+}
+
+/**
+ * The trails map and the side panel: the hike's Skill Trails, and look-only
+ * in the select screen's Paths window (41-phase-12d.md, section 2), where
+ * nothing shows a cost and there's nothing to learn.
+ */
+export function TrailsBody({
+  view,
+  width,
+  height,
+  onLearn,
+  hikerName,
+  lookOnly = false,
+}: {
+  view: readonly TreeView[];
+  /** The map and the side panel together. */
+  width: number;
+  height: number;
+  onLearn?: (stepId: string) => void;
+  hikerName: string;
+  lookOnly?: boolean;
+}) {
+  const [picked, setPicked] = useState<string | undefined>(undefined);
+  const mapW = width - SIDE;
+  const mapH = height;
+  const shape = useMemo(() => trailMap(mapW, mapH), [mapW, mapH]);
+  const all = view.flatMap((t) => t.steps);
+  const selectedId = all.some((s) => s.step.id === picked) ? picked : firstStep(view);
+  const selected = all.find((s) => s.step.id === selectedId);
+  return (
+    <div className={styles.body} style={{ height: mapH }}>
+      <div
+        className={styles.map}
+        style={{ width: mapW, height: mapH }}
+        data-edge-window="Skill Trails"
+      >
+        <svg className={styles.svg} width={mapW} height={mapH} aria-hidden="true">
+          <defs>
+            {view.map((t, i) => (
+              <radialGradient key={t.tree.id} id={`glow-${i}`}>
+                <stop offset="0%" stopColor={t.color} stopOpacity={0.34} />
+                <stop offset="100%" stopColor={t.color} stopOpacity={0} />
+              </radialGradient>
+            ))}
+          </defs>
+          {shape.columns.map((c, i) => (
+            <ellipse
+              key={i}
+              cx={c.x}
+              cy={mapH * 0.46}
+              rx={mapW * 0.24}
+              ry={mapH * 0.52}
+              fill={`url(#glow-${i})`}
+            />
+          ))}
+          {shape.contours.map((d, i) => (
+            <path key={i} d={d} className={styles.contour} />
+          ))}
+          {view.map((t, c) =>
+            t.steps.map((s, k) => (
+              <path
+                key={s.step.id}
+                d={shape.columns[c]!.paths[k]}
+                className={styles.trail}
+                data-state={s.state}
+                style={{ '--c': t.color } as CSSProperties}
+              />
+            )),
+          )}
+          <circle
+            cx={shape.trailhead.x}
+            cy={shape.trailhead.y}
+            r={13}
+            className={styles.trailhead}
+          />
+        </svg>
+        <span
+          className={styles.trailheadWord}
+          style={{ left: shape.trailhead.x, top: shape.trailhead.y + 18 }}
+        >
+          TRAILHEAD
+        </span>
+        {/* A gate on the path into a step that waits on party level (39-phase-12c.md, #19). */}
+        {view.map((t, c) =>
+          t.steps.map((s, k) =>
+            s.state === 'notYet' && s.needLevel !== undefined ? (
+              <PartyGate
+                key={`gate-${s.step.id}`}
+                at={shape.columns[c]!.gates[k]!}
+                level={s.needLevel}
+              />
+            ) : null,
+          ),
+        )}
+        {view.map((t, c) => (
+          <span
+            key={t.tree.id}
+            className={styles.treeName}
+            style={{ left: shape.columns[c]!.x, top: shape.columns[c]!.nameY, color: t.color }}
+          >
+            {t.tree.name}
+          </span>
+        ))}
+        {view.map((t, c) =>
+          t.steps.map((s, k) => (
+            <StepBadge
+              key={s.step.id}
+              step={s}
+              at={shape.columns[c]!.nodes[k]!}
+              selected={s.step.id === selectedId}
+              lookOnly={lookOnly}
+              onSelect={() => setPicked(s.step.id)}
+            />
+          )),
+        )}
+      </div>
+      {selected && (
+        <SidePanel
+          hikerName={hikerName}
+          step={selected}
+          lookOnly={lookOnly}
+          onLearn={() => onLearn?.(selected.step.id)}
+        />
+      )}
     </div>
   );
 }
@@ -286,11 +316,14 @@ function StepBadge({
   step,
   at,
   selected,
+  lookOnly,
   onSelect,
 }: {
   step: StepView;
   at: { x: number; y: number };
   selected: boolean;
+  /** The Paths window: no costs. */
+  lookOnly: boolean;
   onSelect(): void;
 }) {
   const upgrade = step.step.step === 'upgrade';
@@ -311,7 +344,9 @@ function StepBadge({
             : 'Learned.'
           : step.needLevel
             ? `Party level ${step.needLevel}.`
-            : `${step.cost} points.`
+            : lookOnly
+              ? ''
+              : `${step.cost} points.`
       }`}
       // The next level, on hover (26-fixes-and-wyatt-trees.md, section 5.1).
       title={step.next ? `Next level: ${stepText(step.next.step)}` : undefined}
@@ -323,7 +358,7 @@ function StepBadge({
         <span className={styles.stepName}>{step.step.name}</span>
         <span className={styles.stepWord}>{step.look.stepWord}</span>
       </span>
-      {step.state === 'open' && (
+      {step.state === 'open' && !lookOnly && (
         <span className={styles.cost}>
           {step.cost} {step.cost === 1 ? 'PT' : 'PTS'}
         </span>
@@ -391,7 +426,17 @@ function StepText({ step }: { step: StepView['step'] }) {
   );
 }
 
-function SidePanel({ hiker, step, onLearn }: { hiker: Hiker; step: StepView; onLearn(): void }) {
+function SidePanel({
+  hikerName,
+  step,
+  lookOnly,
+  onLearn,
+}: {
+  hikerName: string;
+  step: StepView;
+  lookOnly: boolean;
+  onLearn(): void;
+}) {
   const learned = step.state === 'learned';
   // Planning by day: everything else is fine, but Learn waits for night or a station.
   const why = step.reason;
@@ -419,7 +464,16 @@ function SidePanel({ hiker, step, onLearn }: { hiker: Hiker; step: StepView; onL
         )}
       </div>
       <div className={styles.learnBox}>
-        {next ? (
+        {lookOnly ? (
+          // The Paths window: nothing to buy, only when it opens.
+          <span className={styles.why}>
+            {step.needLevel
+              ? `Opens at party level ${step.needLevel}.`
+              : step.step.tier === 1
+                ? 'A starting trait.'
+                : 'Opens once the step before it is learned.'}
+          </span>
+        ) : next ? (
           <>
             {why && <span className={styles.why}>{why}</span>}
             <button
@@ -427,7 +481,7 @@ function SidePanel({ hiker, step, onLearn }: { hiker: Hiker; step: StepView; onL
               className={styles.learn}
               disabled={!!why}
               onClick={onLearn}
-              aria-label={`Raise ${step.step.name} to level ${step.level + 1} for ${next.cost} points (${hiker.name})`}
+              aria-label={`Raise ${step.step.name} to level ${step.level + 1} for ${next.cost} points (${hikerName})`}
             >
               LEVEL UP{' '}
               <span>
@@ -445,7 +499,7 @@ function SidePanel({ hiker, step, onLearn }: { hiker: Hiker; step: StepView; onL
               className={styles.learn}
               disabled={!canLearn}
               onClick={onLearn}
-              aria-label={`Learn ${step.step.name} for ${step.cost} points (${hiker.name})`}
+              aria-label={`Learn ${step.step.name} for ${step.cost} points (${hikerName})`}
             >
               LEARN{' '}
               <span>
