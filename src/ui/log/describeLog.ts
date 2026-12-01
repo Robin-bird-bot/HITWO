@@ -100,7 +100,7 @@ const SPECIAL_NAME: Record<StationSpecialId, string> = {
 
 const BIOME_NAME: Record<BiomeId, string> = {
   meadow: 'the Meadow',
-  temperateRainforest: 'the Temperate Rainforest',
+  borealForest: 'the Boreal Forest',
   alpine: 'the Alpine',
 };
 

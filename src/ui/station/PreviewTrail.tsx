@@ -51,7 +51,7 @@ const PAVES: Partial<Record<LineKind, string>> = {
 
 const BIOME_NAME = {
   meadow: 'THE MEADOW',
-  temperateRainforest: 'THE TEMPERATE RAINFOREST',
+  borealForest: 'THE BOREAL FOREST',
   alpine: 'THE ALPINE',
 } as const;
 const NUMERAL = ['', 'I', 'II', 'III', 'IV'];

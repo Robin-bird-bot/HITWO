@@ -24,7 +24,7 @@ The challenge tiers already run I–V. Item tiers use the same numerals, frames 
 
 Shops and finds follow the challenge table on Normal, so a biome's items match its challenges.
 
-| | Meadow | Rainforest | Alpine |
+| | Meadow | Boreal Forest | Alpine |
 | --- | --- | --- | --- |
 | Challenges (Normal, unchanged) | I 80, II 20 | II 75, III 25 | III 75, IV 25 |
 | `shops.tierWeights` (today 75/25; 15/75/10; 50/50) | I [75], II [25] | II [75], III [25] | III [75], IV [25] |

@@ -26,7 +26,7 @@ import styles from './DebugMap.module.css';
 
 const BIOMES: { id: BiomeId; name: string }[] = [
   { id: 'meadow', name: 'Meadow' },
-  { id: 'temperateRainforest', name: 'Temperate Rainforest' },
+  { id: 'borealForest', name: 'Boreal Forest' },
   { id: 'alpine', name: 'Alpine' },
 ];
 

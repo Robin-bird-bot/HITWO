@@ -150,7 +150,7 @@ export interface MusicScene {
 
 const BIOME_PIECE: Record<BiomeId, string> = {
   meadow: 'meadow',
-  temperateRainforest: 'rainforest',
+  borealForest: 'rainforest',
   alpine: 'alpine',
 };
 

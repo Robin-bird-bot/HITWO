@@ -143,7 +143,7 @@ describe('picking a card for a new tile', () => {
 
 describe('which tier a challenge gets (15-challenge-tiers.md)', () => {
   /** How often each tier comes up over many tiles of one biome. */
-  function shares(biome: 'meadow' | 'temperateRainforest' | 'alpine', nightmare = false) {
+  function shares(biome: 'meadow' | 'borealForest' | 'alpine', nightmare = false) {
     const counts = new Map<number, number>();
     const n = 4000;
     for (let k = 0; k < n; k++) {
@@ -158,7 +158,7 @@ describe('which tier a challenge gets (15-challenge-tiers.md)', () => {
 
   it.each([
     ['meadow', 0],
-    ['temperateRainforest', 1],
+    ['borealForest', 1],
     ['alpine', 2],
   ] as const)('Normal, %s: close to its table', (biome, i) => {
     const table = BALANCE.challenges.tierTables.normal[i]!;
@@ -170,7 +170,7 @@ describe('which tier a challenge gets (15-challenge-tiers.md)', () => {
 
   it.each([
     ['meadow', 0],
-    ['temperateRainforest', 1],
+    ['borealForest', 1],
     ['alpine', 2],
   ] as const)('Nightmare, %s: close to its table', (biome, i) => {
     const table = BALANCE.challenges.tierTables.nightmare[i]!;

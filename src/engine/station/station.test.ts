@@ -363,7 +363,7 @@ describe('Rest & Go', () => {
     s = run(s, { type: 'restAndGo' });
     expect(s).toMatchObject({ day: 2, phase: 'morning', sectionIndex: 1, usedCards: [] });
     expect(s.station).toBeUndefined();
-    expect(s.section.biome).toBe('temperateRainforest');
+    expect(s.section.biome).toBe('borealForest');
     expect(s.section.tier).toBe(2);
     for (const h of s.hikers) {
       expect(h).toMatchObject({ status: 'active', tileId: s.section.trailheadId, acted: false });

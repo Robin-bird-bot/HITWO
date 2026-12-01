@@ -42,7 +42,7 @@ export interface AmbienceScene {
 
 const BIOME_KEY: Record<BiomeId, 'meadow' | 'rainforest' | 'alpine'> = {
   meadow: 'meadow',
-  temperateRainforest: 'rainforest',
+  borealForest: 'rainforest',
   alpine: 'alpine',
 };
 

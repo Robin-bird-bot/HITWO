@@ -39,7 +39,7 @@ export const NODE_TYPES: readonly NodeType[] = ['forest', 'river', 'wildlife', '
 export type NodeKind = NodeType | 'caps';
 export type LineKind = 'normal' | 'paved' | 'steep' | 'muddy' | 'rough';
 export const LINE_KINDS: readonly LineKind[] = ['normal', 'paved', 'steep', 'muddy', 'rough'];
-export type BiomeId = 'meadow' | 'temperateRainforest' | 'alpine';
+export type BiomeId = 'meadow' | 'borealForest' | 'alpine';
 export type TileKind = 'trailhead' | 'normal' | 'checkpoint';
 export type SpecialSpace =
   | 'opportunity'

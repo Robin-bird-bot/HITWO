@@ -41,7 +41,7 @@ import styles from './TopBar.module.css';
 
 const BIOME_NAME: Record<BiomeId, string> = {
   meadow: 'Meadow',
-  temperateRainforest: 'Temperate Rainforest',
+  borealForest: 'Boreal Forest',
   alpine: 'Alpine',
 };
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];

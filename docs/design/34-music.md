@@ -5,7 +5,7 @@ Every place in the game that needs music, in priority order, with a Suno prompt 
 ## The sound of the music
 - **The trail (map, title, summit):** acoustic and woody. Fingerpicked guitar, wooden flute, harp, marimba, celesta and music box, felt piano, pizzicato strings, upright bass, a French horn or a string swell when a moment is big. Background first: sparse, no drum kit on the map.
 - **Winter colors** for the Alpine, nights and the eerie bits: slow felt piano, glassy synth pads, celesta, glass harmonica. Lonely but warm.
-- **Secret Woods colors** for the Rainforest and anywhere hidden or ancient: mysterious and hushed, a little magical, like stepping off the trail into an old grove.
+- **Secret Woods colors** for the Boreal Forest and anywhere hidden or ancient: mysterious and hushed, a little magical, like stepping off the trail into an old grove.
 - **Minigames:** quirky indie-RPG energy. Acoustic instruments mixed with chiptune leads and arpeggios, punchy drums. Calm games stay acoustic.
 - **Wacky places** (Ranger Station, packing machine, hiker select): a woozy, detuned, psychedelic lounge or casino groove, still cozy. **Wyatt's reference (November 28):** the Casio "Piano Concerto 21 – Andante": a bright toy-keyboard lead playing a classical tune over a bouncy beat, chiptune but playful. Lean the wacky prompts toward that.
 - **One theme** *(Claude's idea)*: a short, hopeful five-note "trail call" (D, F#, A, B, A) on the title screen, at the summit, and softly when a hike is over. Suno won't always follow notes, so treat it as a wish, not a rule.
@@ -26,7 +26,7 @@ Every place in the game that needs music, in priority order, with a Suno prompt 
 | 1–2. Meadow, Day and Night | November 28 | 84.9 BPM, G major, as asked. Night is a true Cover: it follows Day's chords beat for beat, 2.4% slower, so I sped it up to match (too small to hear). They match for the first 1:55, then go different ways, so each plays its intro once (0:35) and then loops the same 1:08 in sync. Both are evened out to the same loudness. |
 | Piano Concerto 21 – Andante (Sunny LA Casio; Wyatt bought it) | November 28 | 79 BPM, F major. Plays its intro once (0:27), then loops 26 bars (1:19); the join lands on a bar line. Levelled to the Meadow. Used for hiker select, packing, the station's jukebox and the challenge pop-up until they have songs of their own. Kept out of the public repository: it's a bought recording, for personal use. |
 
-**Placeholders (November 30):** until these songs are made, 15 songs from the UNDERTALE soundtrack fill the Rainforest, the Alpine, each weather and the minigames by tier. Where each plays, the loops, and how to take them out are in `40-music-placeholders.md`, which wins over this file for the placeholders.
+**Placeholders (November 30):** until these songs are made, 15 songs from the UNDERTALE soundtrack fill the Boreal Forest, the Alpine, each weather and the minigames by tier. Where each plays, the loops, and how to take them out are in `40-music-placeholders.md`, which wins over this file for the placeholders.
 
 ## How the game plays them
 - **Day and night:** each biome's versions play in sync and crossfade over [8 s] at dusk and dawn. Rain (and snow in the Alpine) swaps in the same way.
@@ -52,13 +52,13 @@ Every place in the game that needs music, in priority order, with a Suno prompt 
 | 8 | Pick Your Party | Hiker select | Once per run, right after the title. |
 | 9 | Squirrel Wheel Rag (TrailMate) | Packing, the default look | Once per run, a few minutes. |
 | 10 | Briefing | The challenge pop-up | Before every challenge, but only for a moment. |
-| 11–12 | Rainforest, Day and Night | The second biome | Only once a run gets that far. |
+| 11–12 | Boreal Forest, Day and Night | The second biome | Only once a run gets that far. |
 | 13–14 | Alpine, Day and Night | The last biome | The same. |
 | 15 | The Summit | Winning a hike | Rare, but the biggest moment. |
 | 16 | Pack It In | A hike that's over | Rare, short. |
 | 17 | Big Trouble | Dodge bosses | Higher tiers only. |
 | **Later** | | | |
-| 18–20 | Meadow, Rainforest and Alpine, Rain | Rainy days | The rain ambience covers it until then. |
+| 18–20 | Meadow, Boreal Forest and Alpine, Rain | Rainy days | The rain ambience covers it until then. |
 | 21–23 | Uninvited: Nuisance, Danger, Eerie | Night events | Short and occasional. |
 | 24 | Wonder | A Wonder's window | Occasional. |
 | 25 | Lights Out | Spooky Ghost! | One game. |
@@ -209,15 +209,15 @@ Suspenseful video game prep music, curious and a little tense, pizzicato string 
 ```
 **Exclude:** vocals, singing, drum kit, big melody
 
-### 11. Rainforest, Day (next)
+### 11. Boreal Forest, Day (next)
 **Style**
 ```
 Mysterious hidden forest grove video game music, secret woods, damp and curious, harp arpeggios, soft wooden flute, marimba like dripping water, low string drone, 72 BPM in 6/8, E Dorian, ancient ferns and fog, calm wonder, background music, instrumental
 ```
 **Exclude:** vocals, singing, drum kit, electric guitar
 
-### 12. Rainforest, Night (next)
-Make it as a **Cover of Rainforest, Day**.
+### 12. Boreal Forest, Night (next)
+Make it as a **Cover of Boreal Forest, Day**.
 
 **Style**
 ```
@@ -292,7 +292,7 @@ Intense indie RPG boss battle music, dramatic with a wink, crunchy chiptune lead
 [End]
 ```
 
-### 18–20. Rain: Meadow, Rainforest, Alpine (later)
+### 18–20. Rain: Meadow, Boreal Forest, Alpine (later)
 Make each as a **Cover of that biome's Day song**.
 
 **Style**

@@ -5,7 +5,21 @@
  */
 import type { BiomeId } from '../../../../engine';
 
-export type PaletteName = 'meadow' | 'rainforest' | 'alpine';
+export type PaletteName = 'meadow' | 'boreal' | 'alpine';
+
+/**
+ * A biome's own land rules (41-phase-12d.md, section 5): how much is forest
+ * and rock, and its trees. Left out, the Meadow's (`MAP_STYLE.land`) apply.
+ */
+export interface LandLook {
+  conifers?: number;
+  forestAt?: number;
+  rockAt?: number;
+  crownScale?: number;
+  crownStep?: number;
+  /** Extra kettle lakes in the woods (Boreal). */
+  lakes?: number;
+}
 
 export interface Palette {
   meadowA: string[];
@@ -18,6 +32,9 @@ export interface Palette {
   autumn: string[][];
   autumnShare: number;
   snowAbove?: number;
+  /** Snow's 4 tones, shadow to highlight (Alpine). */
+  snow?: string[];
+  land?: LandLook;
   water: { sand: string; shallows: string; water: string; deep: string; ripple: string };
   contour: string;
   haze: string;
@@ -41,21 +58,22 @@ const JSON_PALETTES = Object.values(FILES)[0] as PalettesJson;
 
 export const PALETTES: Readonly<Record<PaletteName, Palette>> = {
   meadow: JSON_PALETTES.meadow,
-  rainforest: JSON_PALETTES.rainforest,
+  boreal: JSON_PALETTES.boreal,
   alpine: JSON_PALETTES.alpine,
 };
 export const PAPER: PaperLook = JSON_PALETTES.paper;
 
 /**
- * Every section uses the Meadow palette until Phase 11 assigns biomes (update,
- * section 9). TODO(phase-11): turn this on to use each section's own biome.
+ * Each section uses its own biome's palette (41-phase-12d.md, section 5): the
+ * Boreal Forest's `boreal` and the Alpine's `alpine`. Off, every section uses
+ * the Meadow's, as it did from Phase 10.5 to Phase 12c.
  */
-export const BIOME_PALETTES = false;
+export const BIOME_PALETTES = true;
 
-/** A section's palette from its biome (the Meadow's, for now). */
+/** A section's palette from its biome. */
 export function paletteFor(biome: BiomeId): PaletteName {
   if (!BIOME_PALETTES) return 'meadow';
-  if (biome === 'temperateRainforest') return 'rainforest';
+  if (biome === 'borealForest') return 'boreal';
   if (biome === 'alpine') return 'alpine';
   return 'meadow';
 }

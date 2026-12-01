@@ -1850,9 +1850,9 @@ Numbers in [brackets] are first guesses: in `balance.ts` with `TODO(wyatt)`. Ide
 Rules only (Nov 14 update): no biome-specific background or trail art. Wyatt is redesigning the trail map's look, so the biome art waits for the UI overhaul (Phase 12).
 
 **Build**
-- Meadow → Temperate Rainforest → Alpine, at Tier 1 → 3.
+- Meadow → Boreal Forest → Alpine, at Tier 1 → 3.
 - Biome node weights, challenge pools and weather schedules per biome. **Fog and Storm are gone** (Phase 10.6); they may come back later as special weather.
-- **The illustrated map (Phase 10.5):** pass each section's biome in, so it uses that biome's palette (`meadow`, `rainforest` or `alpine`).
+- **The illustrated map (Phase 10.5):** pass each section's biome in, so it uses that biome's palette (`meadow`, `boreal` or `alpine`; on since Phase 12d).
 - Challenge spaces draw one tier higher.
 - The snowy, high part of the trail turns on the `[snow only]` challenges, mostly Tier III.
 
@@ -1938,7 +1938,7 @@ Wyatt's item audit and his Phase 12b playthrough (Nov 29): items in Tiers I–V 
 
 (New in the Nov 30 update: `docs/UPDATE-2026-11-30-music.md`. The spec is `docs/design/40-music-placeholders.md`. Music: 15 UNDERTALE songs in `public/assets/audio/music/` (`ut-*`), and the manifest replaced.)
 
-Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Suno songs (`34`) are made. **Build** on one branch, `music-placeholders`: the Rainforest and the Alpine, a song for each weather on the trail (Premonition for rain from the Alpine on), and minigame songs by tier (Dodge, puzzles and action games), with the credit line in Settings. **Tests:** `40`, section 5. **Wyatt's decision:** the songs are committed and deployed; if a takedown notice comes, delete the `ut-*` files and their manifest entries, and every spot falls back to what played before.
+Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Suno songs (`34`) are made. **Build** on one branch, `music-placeholders`: the Rainforest (the Boreal Forest since Phase 12d) and the Alpine, a song for each weather on the trail (Premonition for rain from the Alpine on), and minigame songs by tier (Dodge, puzzles and action games), with the credit line in Settings. **Tests:** `40`, section 5. **Wyatt's decision:** the songs are committed and deployed; if a takedown notice comes, delete the `ut-*` files and their manifest entries, and every spot falls back to what played before.
 
 
 ### Phase 12d (Dec 1)

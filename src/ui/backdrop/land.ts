@@ -9,7 +9,7 @@ export const BIOME_LAND: Record<BiomeId, readonly { src: string; parallax: numbe
     { src: ASSETS.land.greenRidge, parallax: 0.3 },
     { src: ASSETS.land.grassHills, parallax: 0.5 },
   ],
-  // The UI overhaul (Phase 12) adds the Rainforest and Alpine art.
-  temperateRainforest: [],
+  // The UI overhaul (Phase 12) adds the Boreal Forest and Alpine art.
+  borealForest: [],
   alpine: [],
 };

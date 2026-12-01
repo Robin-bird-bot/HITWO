@@ -64,7 +64,7 @@ Numbers in [brackets] are first guesses: put them in `balance.ts` (an `audio` bl
 - **The packing screen's sound button** becomes the same Mute switch.
 
 ## 4. Ambience
-- **The bed:** `amb.<biome>.<day|night>` loops all the time on the map (Meadow, Rainforest, Alpine). It crossfades over [6 s] when night falls and when morning comes.
+- **The bed:** `amb.<biome>.<day|night>` loops all the time on the map (Meadow, Boreal Forest, Alpine). It crossfades over [6 s] when night falls and when morning comes.
 - **Layers** (each fades in and out over [3 s]):
   - **weather:** `amb.rain`, `amb.wind`, `amb.snow`, or `amb.heat` (by day only);
   - **river:** `amb.river`, while the selected hiker is on a tile with a River node;
@@ -74,9 +74,9 @@ Numbers in [brackets] are first guesses: put them in `balance.ts` (an `audio` bl
 | When | Every | Picks from |
 | --- | --- | --- |
 | Day, Meadow | [6–14 s] | `amb.bird`, `amb.twig` |
-| Day, Rainforest | [5–12 s] | `amb.bird`, `amb.woodpecker`, `amb.frog`, `amb.twig` |
+| Day, Boreal Forest | [5–12 s] | `amb.bird`, `amb.woodpecker`, `amb.frog`, `amb.twig` |
 | Day, Alpine | [12–25 s] | `amb.bird`, `amb.twig` |
-| Night, any | [10–25 s] | `amb.owl`, `amb.twig` (and `amb.frog` in the Rainforest) |
+| Night, any | [10–25 s] | `amb.owl`, `amb.twig` (and `amb.frog` in the Boreal Forest) |
 | Night, Alpine | about once every [4 min] | `amb.wolfFar` |
 | Rain | [40–120 s] | `weather.thunder` |
 
