@@ -139,10 +139,10 @@ import {
 } from '../drag/dropRules';
 import { RESOURCES } from '../../content/resources';
 import { packClick, type PackClick } from './packClick';
+import { BinocularsWindow } from '../challenge/BinocularsWindow';
 import { DropAsk, type DropAskProps } from '../drag/DropAsk';
 import { ItemDropsContext, type ItemDrops } from '../drag/itemDrops';
 import type { ScoutFx } from '../map/MapView';
-import { usesAfter } from '../items/whatItDoes';
 import { STAT_META, tileName } from '../panels/hikerInfo';
 import { CapsPill, DayPill } from '../simple/SimpleTop';
 import { SimpleTurn } from '../simple/SimpleTurn';
@@ -441,7 +441,8 @@ export function GameScreen({
   /** Kept scavenge cards on their way into a pack (Nov 14 update). */
   const [flies, setFlies] = useState<Fly[]>([]);
   // A map tool's tile, waiting for the player to say yes.
-  const [toolTile, setToolTile] = useState<TileId | null>(null);
+  // Binoculars' window (42-phase-12e.md, section 5): just used (with uses left), or look only.
+  const [binoculars, setBinoculars] = useState<{ tileId: TileId; usesLeft?: number } | null>(null);
   /** Rule Changer's tile, waiting for "Yes, use it". */
   const [abilityTileId, setAbilityTileId] = useState<TileId | null>(null);
   // Scouting just done: the map plays its sweep and numbers for a few seconds.
@@ -497,6 +498,7 @@ export function GameScreen({
   const [frameNotes, setFrameNotes] = useState<{ hikerId: HikerId; text: string; key: number }[]>(
     [],
   );
+  const noteKey = useRef(0);
   // After a Risk roll, a Challenge space or an opportunity: what happened.
   const [result, setResult] = useState<ResultToShow | null>(null);
   // A Trial in progress whose details are open (from its chip).
@@ -625,7 +627,6 @@ export function GameScreen({
   const reset = () => {
     setMode({ kind: 'idle' });
     setPendingTile(null);
-    setToolTile(null);
     setStash(null);
   };
 
@@ -905,13 +906,13 @@ export function GameScreen({
   useEffect(() => {
     if (mode.kind !== 'tool') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || toolTile) return;
+      if (e.key !== 'Escape') return;
       setMode({ kind: 'idle' });
       setNote(undefined);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [mode.kind, toolTile]);
+  }, [mode.kind]);
 
   // A map tool picks from its own tiles; otherwise the rings show where a move can go.
   const toolItem =
@@ -927,6 +928,20 @@ export function GameScreen({
           choice: tileId,
         }
       : null;
+  /**
+   * A map tool on the tile picked: picking it uses it, with no question
+   * (42-phase-12e.md, section 7). Binoculars then show what they saw (section 5).
+   */
+  const toolOn = (tileId: TileId) => {
+    const a = toolAction(tileId);
+    if (!a || !toolItem) return;
+    const def = ITEMS[toolItem.itemId];
+    const left = (toolItem.usesLeft ?? 1) - 1;
+    if (!dispatch(a)) return;
+    setMode({ kind: 'idle' });
+    said(`Used the ${def?.name ?? 'tool'}.`);
+    if (def?.use?.map?.does === 'guess') setBinoculars({ tileId, usesLeft: Math.max(0, left) });
+  };
   // Tactical: a hiker picks a tile ahead to see, before anything else (Phase 10a).
   const tacticalId = state.tacticalPicks?.[0];
   const tactical = tacticalId ? hikers.find((h) => h.id === tacticalId) : undefined;
@@ -1002,7 +1017,8 @@ export function GameScreen({
   };
   /** A frame says why a drop couldn't be given (42-phase-12e.md, section 7). */
   const frameNote = (hikerId: HikerId, text: string) => {
-    const key = Date.now();
+    noteKey.current += 1;
+    const key = noteKey.current;
     setFrameNotes((all) => [...all.filter((n) => n.hikerId !== hikerId), { hikerId, text, key }]);
     window.setTimeout(
       () => setFrameNotes((all) => all.filter((n) => n.key !== key)),
@@ -1081,9 +1097,19 @@ export function GameScreen({
           p.kind === 'resource'
             ? (RESOURCES.find((r) => r.id === p.resource)?.name ?? 'Resource')
             : describe(p).name;
+        // "TRAIL MIX · 3 BITES", "2 FUR" (42-phase-12e.md, popups.png).
+        const item = packItem(p);
+        const bites = item && ITEMS[item.itemId]?.type === 'food' ? (item.bitesLeft ?? 1) : 0;
+        const count = p.kind === 'resource' ? (h.inventory.resources[p.resource] ?? 0) : 0;
+        const heading =
+          p.kind === 'resource'
+            ? `${count} ${title}`
+            : bites
+              ? `${title} · ${bites} ${ITEMS[item!.itemId]?.drink ? 'sip' : 'bite'}${bites === 1 ? '' : 's'}`
+              : title;
         setAsk({
           at,
-          title: title.toUpperCase(),
+          title: heading.toUpperCase(),
           options: options.map((o) =>
             o.kind === 'use' && p.kind === 'item'
               ? {
@@ -1686,13 +1712,14 @@ export function GameScreen({
                       ),
                     }
                   : {})}
+                onGuessClick={(tileId) => setBinoculars({ tileId })}
                 onTileClick={(tileId) =>
                   tactical
                     ? dispatch({ type: 'tactical', hikerId: tactical.id, tileId })
                     : abilityTile
                       ? setAbilityTileId(tileId)
                       : toolMap
-                        ? setToolTile(tileId)
+                        ? toolOn(tileId)
                         : group.length > 1 && groupAsk?.kind === 'move'
                           ? setGroupAsk({ kind: 'move', tileId })
                           : mode.kind === 'walk' && selected
@@ -2191,20 +2218,12 @@ export function GameScreen({
                   }}
                 />
               )}
-              {toolTile && toolItem && (
-                <ConfirmDialog
-                  title={`Use the ${ITEMS[toolItem.itemId]?.name ?? 'tool'}?`}
-                  message={`On ${
-                    section.tiles[toolTile] ? tileName(section.tiles[toolTile]) : 'that tile'
-                  }. ${usesAfter(toolItem, ITEMS[toolItem.itemId]?.name ?? 'tool')}`}
-                  confirmLabel="Yes, use it"
-                  cancelLabel="Not now"
-                  onCancel={() => setToolTile(null)}
-                  onConfirm={() => {
-                    const a = toolAction(toolTile);
-                    setToolTile(null);
-                    if (a) dispatch(a);
-                  }}
+              {binoculars && (
+                <BinocularsWindow
+                  state={state}
+                  tileId={binoculars.tileId}
+                  {...(binoculars.usesLeft !== undefined ? { usesLeft: binoculars.usesLeft } : {})}
+                  onClose={() => setBinoculars(null)}
                 />
               )}
               {injuring && (

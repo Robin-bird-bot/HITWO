@@ -11,6 +11,8 @@ import styles from './DropAsk.module.css';
 export interface DropAskOption {
   label: string;
   onChoose(): void;
+  /** DROP shows in red. */
+  tone?: 'danger';
 }
 
 export interface DropAskProps {
@@ -69,6 +71,7 @@ export function DropAsk({ at, title, text, options, onCancel }: DropAskProps) {
             ref={i === 0 ? first : undefined}
             type="button"
             className={styles.choose}
+            data-tone={o.tone}
             onClick={o.onChoose}
           >
             {o.label}

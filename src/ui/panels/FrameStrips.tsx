@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
 import type { GameState, HikerId } from '../../engine';
+import { hikerColor } from '../../content/characters';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { stripHoldMs, stripsFrom, type Strip } from './gainStrips';
 import styles from './FrameStrips.module.css';
@@ -98,6 +99,10 @@ export function FrameStrips({
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [shown, hover, reduced]);
 
+  const colorOf = (id: HikerId) => {
+    const h = state.hikers.find((x) => x.id === id);
+    return h ? hikerColor(h) : undefined;
+  };
   return (
     <div className={styles.layer} aria-live="polite">
       {shown.map((s) => (
@@ -110,7 +115,12 @@ export function FrameStrips({
           onPointerEnter={() => setHover(s.key)}
           onPointerLeave={() => setHover((h) => (h === s.key ? null : h))}
         >
-          <span className={styles.tag}>{s.source}</span>
+          <span
+            className={styles.tag}
+            style={s.loss ? undefined : { background: colorOf(s.hikerId) }}
+          >
+            {s.source}
+          </span>
           {s.chips.map((c, i) => (
             <span
               key={c.key}
@@ -120,7 +130,7 @@ export function FrameStrips({
               title={c.name}
             >
               {c.image ? <img src={c.image} alt="" /> : <span className={styles.dot} />}
-              <b>
+              <b className={styles.badge}>
                 {c.noRoom ? '' : c.count > 0 ? '+' : '−'}
                 {Math.abs(c.count)}
               </b>
