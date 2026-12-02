@@ -1,0 +1,498 @@
+/*
+ * Summit Reached and Hike Abandoned, the pixel look (43-phase-12f.md,
+ * sections 12 and 13; docs/mockups/phase-12f/prototype/summit/index.html).
+ */
+
+.screen {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-overlays);
+  overflow: hidden;
+  background: #0b0920;
+  color: #fff6e4;
+  font-family: var(--font-pixel);
+  cursor: pointer;
+}
+
+.screen[data-shake] {
+  animation: shake 0.45s steps(9) 1;
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translate(-10px, 5px);
+  }
+  40% {
+    transform: translate(10px, -5px);
+  }
+  60% {
+    transform: translate(-5px, -5px);
+  }
+  80% {
+    transform: translate(5px, 5px);
+  }
+}
+
+/* 320 × 200 art pixels at 5×, nearest-neighbour. */
+.art {
+  position: absolute;
+  inset: 0;
+  width: 1600px;
+  height: 1000px;
+  image-rendering: pixelated;
+}
+
+/* ── The title: chunky letters dropping in, gold over cream like the logo ── */
+.title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 34px;
+  margin: 0;
+  text-align: center;
+  font: 400 120px/1 var(--font-pixel);
+  letter-spacing: 8px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.title span[data-letter] {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(-260px);
+  background: linear-gradient(#ffd35a 0 46%, #fff3d6 46% 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(5px 0 0 #2b2140) drop-shadow(-5px 0 0 #2b2140) drop-shadow(0 5px 0 #2b2140)
+    drop-shadow(0 -5px 0 #2b2140) drop-shadow(0 10px 0 #2b2140);
+}
+
+.space {
+  display: inline-block;
+  width: 46px;
+}
+
+.title[data-shine] span[data-letter] {
+  animation: shine 1.4s linear 1;
+}
+
+@keyframes shine {
+  50% {
+    filter: drop-shadow(5px 0 0 #2b2140) drop-shadow(-5px 0 0 #2b2140) drop-shadow(0 5px 0 #2b2140)
+      drop-shadow(0 -5px 0 #2b2140) drop-shadow(0 10px 0 #2b2140) brightness(1.5);
+  }
+}
+
+.sub {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 168px;
+  text-align: center;
+  font: 400 30px var(--font-pixel);
+  letter-spacing: 8px;
+  color: #fff6e4;
+  text-shadow: 3px 3px 0 #2b2140;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ── The tally board ── */
+.board {
+  position: absolute;
+  left: 740px;
+  top: 228px;
+  width: 820px;
+  box-sizing: border-box;
+  padding: 20px 30px 18px;
+  background: rgba(17, 14, 38, 0.84);
+  box-shadow:
+    0 0 0 4px #fff6e4,
+    0 0 0 8px #2b2140,
+    0 14px 0 8px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transform: translateY(60px);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 236px 100px;
+  align-items: center;
+  height: 58px;
+  border-bottom: 3px dotted rgba(255, 246, 228, 0.22);
+}
+
+.row:last-of-type {
+  border-bottom: 0;
+}
+
+.name {
+  overflow: hidden;
+  font: 400 32px var(--font-pixel);
+  letter-spacing: 2px;
+  text-shadow: 3px 3px 0 #000000;
+  white-space: nowrap;
+}
+
+/* The block cursor while the name types. */
+.name [data-typing]::after {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 26px;
+  margin-left: 4px;
+  vertical-align: -3px;
+  background: #fff6e4;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.value {
+  padding-right: 22px;
+  color: #ffe7a8;
+  font: 400 32px var(--font-pixel);
+  text-align: right;
+  text-shadow: 3px 3px 0 #000000;
+  opacity: 0;
+}
+
+/* A penalty (injuries, hikers abandoned) in pale red. */
+.value[data-penalty] {
+  color: #ff9b8a;
+}
+
+/* A letter: white on its colour, a dark outline and a shadow; it stamps in from big and tilted. */
+.grade {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 46px;
+  color: #ffffff;
+  font: 400 34px var(--font-pixel);
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55);
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 255, 255, 0.35),
+    0 0 0 3px #2b2140,
+    0 5px 0 3px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transform: scale(2.6) rotate(-14deg);
+}
+
+.grade[data-on] {
+  opacity: 1;
+  transform: scale(1) rotate(-3deg);
+  transition:
+    transform 0.22s cubic-bezier(0.2, 1.6, 0.4, 1),
+    opacity 0.1s;
+}
+
+.grade[data-letter='Pp'] {
+  color: #2b2140;
+  text-shadow: none;
+  background: linear-gradient(115deg, #ff8ac6, #ffe27a, #8af5c8, #7ac8ff, #c3a0ff, #ff8ac6) 0 0 /
+    300% 100%;
+  animation: holo 3s linear infinite;
+}
+
+.grade[data-letter='P'] {
+  color: #2b2140;
+  text-shadow: none;
+  background: linear-gradient(#ffe58a, #f2b632);
+}
+
+.grade[data-letter='Ap'] {
+  background: #2e9e57;
+}
+.grade[data-letter='A'] {
+  background: #4fb565;
+}
+.grade[data-letter='B'] {
+  background: #23a39e;
+}
+.grade[data-letter='C'] {
+  background: #c9a22b;
+}
+.grade[data-letter='D'] {
+  background: #e07a2b;
+}
+.grade[data-letter='F'],
+.grade[data-letter='Fp'],
+.grade[data-letter='Fpp'],
+.grade[data-letter='Fm'] {
+  background: #d2443a;
+}
+.grade[data-letter='none'] {
+  background: transparent;
+  box-shadow: none;
+}
+
+@keyframes holo {
+  to {
+    background-position: 300% 0;
+  }
+}
+
+.overall {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 30px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 4px solid rgba(255, 246, 228, 0.5);
+  opacity: 0;
+}
+
+.overallLabel {
+  font: 400 40px var(--font-pixel);
+  letter-spacing: 6px;
+  text-shadow: 3px 3px 0 #000000;
+}
+
+.overallLabel small {
+  display: block;
+  margin-top: 4px;
+  color: #ffe7a8;
+  font-size: 20px;
+  letter-spacing: 3px;
+}
+
+.grade.big {
+  width: 150px;
+  height: 104px;
+  font-size: 84px;
+  transform: scale(3.4) rotate(-18deg);
+}
+
+.grade.big[data-on] {
+  transform: scale(1) rotate(-5deg);
+  transition:
+    transform 0.3s cubic-bezier(0.2, 1.7, 0.4, 1),
+    opacity 0.1s;
+}
+
+.partial {
+  margin: 10px 0 0;
+  color: rgba(255, 246, 228, 0.65);
+  font: 400 16px var(--font-pixel);
+  letter-spacing: 1px;
+  text-align: center;
+}
+
+/* ── The party, under the summit ── */
+.party {
+  position: absolute;
+  left: 40px;
+  top: 846px;
+  width: 660px;
+  display: flex;
+  justify-content: center;
+  gap: 34px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.party > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font: 400 20px var(--font-pixel);
+  letter-spacing: 2px;
+  text-shadow: 2px 2px 0 #000000;
+}
+
+.face {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #e8dcc2;
+  box-shadow:
+    0 0 0 4px var(--c),
+    0 0 0 7px #2b2140;
+}
+
+.party small {
+  color: #ffe7a8;
+  font-size: 13px;
+}
+
+.buttons {
+  position: absolute;
+  right: 40px;
+  bottom: 36px;
+  display: flex;
+  gap: 16px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.buttons button {
+  padding: 10px 22px;
+  border: 0;
+  background: #fff6e4;
+  color: #2b2140;
+  box-shadow:
+    0 0 0 4px #2b2140,
+    0 6px 0 4px rgba(0, 0, 0, 0.4);
+  font: 400 26px var(--font-pixel);
+  letter-spacing: 3px;
+  cursor: pointer;
+}
+
+.buttons button.alt {
+  background: #b9b2cf;
+}
+
+.buttons button:hover {
+  transform: translateY(-2px);
+}
+
+.buttons button:focus-visible {
+  outline: 3px solid #ffd35a;
+  outline-offset: 6px;
+}
+
+.skip {
+  position: absolute;
+  left: 30px;
+  bottom: 26px;
+  font: 400 18px var(--font-pixel);
+  letter-spacing: 2px;
+  text-shadow: 2px 2px 0 #000000;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* ── Hike Abandoned: red, with scanlines ── */
+.screen[data-look='abandoned'] {
+  color: #ffd9d2;
+}
+
+.scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.34) 0 2px, transparent 2px 5px),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.65) 100%);
+  animation: flicker 4.2s steps(1) infinite;
+}
+
+@keyframes flicker {
+  0%,
+  61%,
+  64%,
+  100% {
+    opacity: 1;
+  }
+  62% {
+    opacity: 0.55;
+  }
+  63% {
+    opacity: 0.85;
+  }
+}
+
+.screen[data-look='abandoned'] .title span[data-letter] {
+  background: linear-gradient(#ff5a4a 0 50%, #b3121c 50% 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(5px 0 0 #200306) drop-shadow(-5px 0 0 #200306) drop-shadow(0 5px 0 #200306)
+    drop-shadow(0 -5px 0 #200306) drop-shadow(0 10px 0 #200306);
+}
+
+/* After it lands it glitches now and then: two slices jump sideways for a frame. */
+.screen[data-look='abandoned'] .title[data-glitch] {
+  animation: glitch 2.6s steps(1) infinite;
+}
+
+@keyframes glitch {
+  0%,
+  88%,
+  100% {
+    transform: none;
+    clip-path: none;
+  }
+  89% {
+    transform: translateX(-14px);
+    clip-path: inset(10% 0 55% 0);
+  }
+  90% {
+    transform: translateX(16px);
+    clip-path: inset(48% 0 12% 0);
+  }
+  91% {
+    transform: translateX(-6px);
+    clip-path: none;
+  }
+}
+
+.screen[data-look='abandoned'] .sub {
+  color: #ff9b8a;
+  text-shadow: 3px 3px 0 #200306;
+}
+
+.screen[data-look='abandoned'] .board {
+  background: rgba(38, 4, 8, 0.86);
+  box-shadow:
+    0 0 0 4px #ff6a5a,
+    0 0 0 8px #200306,
+    0 14px 0 8px rgba(0, 0, 0, 0.45);
+}
+
+.screen[data-look='abandoned'] .value {
+  color: #ffc2b5;
+}
+
+.screen[data-look='abandoned'] .overall {
+  border-top-color: rgba(255, 106, 90, 0.5);
+}
+
+/* The final grade, stamped in red outline like a rubber stamp. */
+.screen[data-look='abandoned'] .grade.big {
+  background: transparent;
+  color: #ff3a2e;
+  text-shadow: none;
+  box-shadow: inset 0 0 0 6px #ff3a2e;
+  font-size: 70px;
+}
+
+.screen[data-look='abandoned'] .face {
+  filter: grayscale(1) sepia(1) hue-rotate(-40deg) saturate(3) brightness(0.8);
+}
+
+.screen[data-look='abandoned'] .buttons button {
+  background: #ffd9d2;
+}
+
+/* The row letters dimmed toward the red. */
+.screen[data-look='abandoned'] .row .grade {
+  filter: saturate(0.45) sepia(0.35) hue-rotate(-18deg) brightness(0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen[data-shake],
+  .title[data-shine] span[data-letter],
+  .screen[data-look='abandoned'] .title[data-glitch],
+  .scan,
+  .grade[data-letter='Pp'] {
+    animation: none;
+  }
+  .grade[data-on],
+  .grade.big[data-on] {
+    transition: none;
+  }
+}

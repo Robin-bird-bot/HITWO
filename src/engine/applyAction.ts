@@ -2,6 +2,7 @@
  * The one way the game changes (CLAUDE.md rule 1): applyAction(state, action)
  * returns a new state and never touches the one passed in.
  */
+import { scoreCaps } from './score';
 import { applyDebug } from './actions/debug';
 import { applyChoose, applyResolve, validateChoose, validateResolve } from './challenges/resolve';
 import { applyAccept, validateAccept } from './challenges/trials';
@@ -458,6 +459,8 @@ export function applyAction(state: GameState, action: Action): GameState {
       applyDebug(draft, action.op);
       break;
   }
+  // The score counts every cap gained, not the purse at the end (the debug panel's aside).
+  if (action.type !== 'debug') scoreCaps(draft, draft.caps - state.caps);
   // A minigame challenge that just opened: Minigame Master may pass it without playing.
   passIfMastered(draft);
   // Scouts see the nodes around wherever they are now.

@@ -1768,6 +1768,54 @@ export const BALANCE = {
     lineKinds: BIOME_LINE_KINDS,
   },
 
+  /**
+   * The hike's score (43-phase-12f.md, section 11; the prototype's score.js).
+   * Every target is per trail row (the hike's middle rows, all sections:
+   * Medium 3 × 5 = 15). TODO(wyatt): every number here is from the spec's
+   * brackets: P and P+ for each row, the letters' points, the injuries' and
+   * abandoned hikers' letters, the letters' points for those two rows, and
+   * Hike Abandoned's F++ [80], F+ [60] and F [35].
+   */
+  score: {
+    /** A row's letter from its points (100 is perfect); below D is F. */
+    letters: [
+      ['A+', 90],
+      ['A', 80],
+      ['B', 70],
+      ['C', 55],
+      ['D', 40],
+    ] as const,
+    /** Challenges: pass rate × Z, Z = faced ÷ the straight route's challenges, at most ×2. */
+    challenges: { zCap: 2, perfect: 1.6, plus: 1.9 },
+    /** Per trail row. */
+    caps: { perfect: 5, plus: 7 },
+    crafted: { perfect: 1, plus: 1.4 },
+    /** Party level: perfect at 2/3 of the rows, P+ two levels past it. */
+    level: { perfect: 2 / 3, plusExtra: 2 },
+    /** Days, fewer better: perfect within 1.2 a row, P+ within 1. */
+    days: { perfect: 1.2, plus: 1.0 },
+    /** Injuries per hiker: at most this many for each letter (more is F). */
+    injuries: [
+      ['P+', 0],
+      ['P', 0.5],
+      ['A+', 0.75],
+      ['A', 1],
+      ['B', 1.5],
+      ['C', 2],
+      ['D', 2.75],
+    ] as const,
+    /** Hikers who left the hike: 0 is P, 1 B, 2 D, more F. Nothing beats P here. */
+    abandoned: ['P', 'B', 'D'] as const,
+    /** Each letter's points, for the two rows that count letters. */
+    letterPoints: { 'P+': 100, P: 100, 'A+': 95, A: 85, B: 75, C: 62, D: 47, F: 20 },
+    /** Hike Abandoned: always F, by the average; below F is F−. */
+    failed: [
+      ['F++', 80],
+      ['F+', 60],
+      ['F', 35],
+    ] as const,
+  },
+
   log: {
     maxEvents: 200,
   },
@@ -5859,6 +5907,27 @@ export const BALANCE = {
      * double-click can still add the hiker to the party.
      */
     cardLift: { height: 0.84, liftMs: 420, turnMs: 550, backMs: 380, waitMs: 220 },
+    /**
+     * Summit Reached and Hike Abandoned (43-phase-12f.md, sections 12 and 13),
+     * in seconds from when the screen opens. TODO(wyatt): the climb's [3%]
+     * between hikers, the pole's [0.35 s], the title's letters [0.06 s] apart,
+     * the rows every [1.15 s] with the name [0.35 s], the count [0.5 s] and the
+     * stamp [0.22 s], the overall [0.6 s] after the rows, the portraits [1.0 s]
+     * after it and the buttons [1.6 s]; Hike Abandoned's lightning every [5.3 s]
+     * and glitch every [2.6 s]. The rest (when the stamp lands, the abandoned
+     * screen's quicker timings) are the prototype's.
+     */
+    summit: {
+      climb: { pan: 3.6, top: 3.4, behind: 0.03, pole: 0.35 },
+      summit: { title: 3.8, letterGap: 0.06, sub: 5.0, board: 5.2, rows: 5.8, rowGap: 1.15 },
+      abandoned: { title: 0.6, letterGap: 0.05, sub: 1.6, board: 1.8, rows: 2.4, rowGap: 1.0 },
+      row: { name: 0.35, count: 0.5, stamp: 0.9 },
+      overallAfter: 0.6,
+      partyAfter: 1.0,
+      buttonsAfter: 1.6,
+      lightningSec: 5.3,
+      glitchSec: 2.6,
+    },
     /**
      * The Trail Post hiker cards (43-phase-12f.md, sections 1 and 2).
      * TODO(wyatt): the stamp's colors mixed [42%] toward #1E1A2A, the window's

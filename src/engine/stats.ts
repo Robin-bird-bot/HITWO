@@ -11,6 +11,7 @@
  * - Changes resolve one at a time: each finishes, injury included, before the
  *   next starts (Wyatt, Nov 3).
  */
+import { scoreInjury } from './score';
 import { BALANCE } from '../config/balance';
 import {
   adjustStatChange,
@@ -156,6 +157,7 @@ export function addInjury(
   // Something blocks it (a Star; the Hardhat), unless the hiker chose it.
   if (!chosen && blocksInjury(state, hiker, cause)) return;
   hiker.injuries += 1;
+  scoreInjury(state);
   pushEvent(state, { kind: 'injury', hikerId: hiker.id, injuries: hiker.injuries, cause });
 
   if (hiker.injuries >= BALANCE.injuries.passOutAt) passOut(state, hiker);

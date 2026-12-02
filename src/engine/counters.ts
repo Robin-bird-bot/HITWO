@@ -2,6 +2,7 @@
  * Run counters (Nov 6 update, 3c): things Wonder goals ask about that the game
  * doesn't otherwise remember.
  */
+import { scoreCrafted, scoreTry } from './score';
 import type { GameState, HikerId, RunCounters } from './types';
 
 export function freshCounters(): RunCounters {
@@ -11,6 +12,8 @@ export function freshCounters(): RunCounters {
 export function countChallenge(state: GameState, hikerId: HikerId, passed: boolean): void {
   const table = passed ? state.counters.passed : state.counters.failed;
   table[hikerId] = (table[hikerId] ?? 0) + 1;
+  // The score's tally: this try, and the challenge as faced (43-phase-12f.md, section 11).
+  scoreTry(state, passed);
 }
 
 /** At camp: a hiker who slept starts over; one who didn't adds a night. */
@@ -39,4 +42,5 @@ export function countFoodCrafted(state: GameState, appetite: number): void {
 export function countCrafted(state: GameState, hikerId: HikerId, type: string): void {
   const mine = (state.counters.crafted[hikerId] ??= {});
   mine[type] = (mine[type] ?? 0) + 1;
+  scoreCrafted(state);
 }

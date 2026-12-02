@@ -3,6 +3,7 @@
  * of GameState changes, and add a migration from the old version. Loading
  * never throws: a save that can't be read comes back as { ok: false }.
  */
+import { freshScore } from './score';
 import { rollTrailShop } from './station/trail';
 import { openStation } from './station/stock';
 import { BALANCE } from '../config/balance';
@@ -33,7 +34,7 @@ import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 32;
+export const SAVE_VERSION = 33;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -131,6 +132,13 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // the state (an older run is the Meadow, the Boreal Forest and the Alpine),
   // and the Cement Mixer and the Taxi Service are gone.
   31: (save) => phase12fRun(save),
+  // Phase 12f (43-phase-12f.md, section 11): the score's tally starts at 0,
+  // marked partial ("Counted from when scoring arrived").
+  32: (save) => {
+    const state = save as unknown as GameState;
+    state.score ??= { ...freshScore(), partial: true };
+    return save;
+  },
 };
 
 /**

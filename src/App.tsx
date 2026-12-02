@@ -24,6 +24,7 @@ import { CraftingMockup } from './ui/mockup/CraftingMockup';
 import { StationExtrasMockup } from './ui/mockup/StationExtrasMockup';
 import { HikerCardsMockup } from './ui/mockup/HikerCardsMockup';
 import { HikerSelect, type Selection } from './ui/select/HikerSelect';
+import { selectionOf } from './ui/select/selection';
 import { PackingBackdrop, PackingScreen } from './ui/packing/PackingScreen';
 import { useSkipPacking } from './ui/debug/testingSettings';
 import { DebugMap } from './ui/debug/DebugMap';
@@ -147,6 +148,12 @@ function Screens() {
       setSelection(null);
       setScreen('select');
     });
+  /** Hike Abandoned's TRY AGAIN: hiker select with the same party and their starts (43, section 13). */
+  const tryAgain = () =>
+    go(() => {
+      setSelection(game ? selectionOf(game.hikers) : null);
+      setScreen('select');
+    });
   const toTitle = () => go(() => setScreen('title'));
   /** Dev only: a hike with test hikers (Phase 10a). */
   const testHikers = (ids: string[]) =>
@@ -160,6 +167,7 @@ function Screens() {
           state={game}
           onQuit={toTitle}
           onNewHike={newHike}
+          onTryAgain={tryAgain}
           entering={entering}
         />
         {debugEnabled() && (

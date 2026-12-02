@@ -1,0 +1,339 @@
+/**
+ * Summit Reached and Hike Abandoned (43-phase-12f.md, sections 12 and 13), in
+ * the pixel look Wyatt picked: they replace the old "hike is over" screen.
+ *
+ * - **Summit Reached:** the view rises up the mountain, the party climbs the
+ *   last switchbacks and the leader plants a flag; SUMMIT REACHED drops in;
+ *   the board slides up and each row types its name, counts its number and
+ *   stamps its letter; then the overall grade (a shake, and fireworks for A
+ *   and better), the party's portraits, and NEW HIKE and TITLE SCREEN.
+ * - **Hike Abandoned:** the same mountain in dark reds, with rain, scanlines
+ *   and a glitching title; the rows against how far the party got, "Days on
+ *   the trail" with no letter, and F− to F++; TRY AGAIN and TITLE SCREEN.
+ * - A click or a key skips to the end. Under reduced motion it shows the end
+ *   at once: no drops, no shake, no fireworks.
+ *
+ * The scene is a canvas (summitScene.ts); the words are drawn over it and
+ * moved each frame by the same clock, without re-rendering.
+ */
+import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { sfx } from '../../audio/engine';
+import { useMusic } from '../../audio/useMusic';
+import { BALANCE } from '../../config/balance';
+import { biome } from '../../content/biomes';
+import { hikerColor } from '../../content/characters';
+import { DIFFICULTY, DEFAULT_DIFFICULTY } from '../../config/difficulty';
+import type { GameState, Hiker } from '../../engine';
+import type { ScoreCard } from '../../engine/score';
+import { runBiomes } from '../../engine/run';
+import { useReducedMotion } from '../app/useReducedMotion';
+import { HikerPortrait } from '../hikers/HikerPortrait';
+import { countUp, gradeKey, spriteOf, summitLookOf } from './summitParty';
+import { createSummitScene, timelineFor, type SummitLook } from './summitScene';
+import styles from './SummitScreen.module.css';
+
+const BALANCE_ROW = BALANCE.ui.summit.row;
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const smooth = (u: number) => u * u * (3 - 2 * u);
+
+export function SummitScreen({
+  state,
+  card,
+  day = state.day,
+  abandoned,
+  partial = false,
+  onNewHike,
+  onTitle,
+  onClose,
+}: {
+  state: GameState;
+  card: ScoreCard;
+  /** The day it shows (a debug sample's own). */
+  day?: number;
+  /** Hike Abandoned (the hike ended early). */
+  abandoned: boolean;
+  /** An older save: "Counted from when scoring arrived". */
+  partial?: boolean;
+  /** NEW HIKE, or TRY AGAIN on Hike Abandoned. */
+  onNewHike?(): void;
+  onTitle(): void;
+  /** Debug only: close the screen and go back to the hike. */
+  onClose?(): void;
+}) {
+  const reduced = useReducedMotion();
+  const look: SummitLook = abandoned ? 'abandoned' : summitLookOf(state);
+  const TL = useMemo(() => timelineFor(abandoned, card.rows.length), [abandoned, card.rows.length]);
+  const great = !abandoned && ['P+', 'P', 'A+', 'A'].includes(card.overall);
+  const difficulty = DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY].name.toUpperCase();
+  const lastBiome = runBiomes(state).at(-1);
+  const peakName = (lastBiome && biome(lastBiome).summitName) ?? 'THE SUMMIT';
+  const title = abandoned ? 'HIKE ABANDONED' : 'SUMMIT REACHED';
+  const sub = abandoned
+    ? `NO ONE IS LEFT WHO CAN KEEP HIKING · DAY ${day}`
+    : `${peakName.toUpperCase()} · DAY ${day}`;
+
+  // The music: the summit's piece, or Hike Abandoned's silence (Claude's call).
+  useMusic(abandoned ? { place: 'over' } : { place: 'summit' });
+
+  const stage = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const subRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const overallRef = useRef<HTMLDivElement>(null);
+  const partyRef = useRef<HTMLDivElement>(null);
+  const buttonsRef = useRef<HTMLDivElement>(null);
+  const skipRef = useRef<HTMLDivElement>(null);
+  const firstButton = useRef<HTMLButtonElement>(null);
+  /** Skipping moves the clock forward by this much. */
+  const offset = useRef(0);
+  const start = useRef(0);
+
+  useLayoutEffect(() => {
+    const cv = canvas.current;
+    const root = stage.current;
+    if (!cv || !root) return;
+    const scene = createSummitScene(cv, {
+      look,
+      party: state.hikers.map(spriteOf),
+      timeline: TL,
+      fireworks: great && !reduced ? (card.overall.startsWith('P') ? 'holo' : 'gold') : null,
+    });
+    const letters = [...(titleRef.current?.querySelectorAll<HTMLElement>('[data-letter]') ?? [])];
+    const rows = [...(boardRef.current?.querySelectorAll<HTMLElement>('[data-row]') ?? [])];
+    const played = new Set<string>();
+    const once = (key: string, id: string | null) => {
+      if (played.has(key)) return;
+      played.add(key);
+      if (id) sfx(id);
+    };
+    let last = 0;
+    let raf = 0;
+    start.current = performance.now();
+
+    const apply = (t: number, quiet: boolean) => {
+      const play = (key: string, id: string) => once(key, quiet ? null : id);
+      // The title drops in letter by letter, falling and bouncing.
+      letters.forEach((el, i) => {
+        const at = TL.title + i * TL.letterGap;
+        const u = clamp((t - at) / 0.45, 0, 1);
+        if (u <= 0) {
+          el.style.opacity = '0';
+          return;
+        }
+        const y =
+          u < 0.7
+            ? -260 * (1 - u / 0.7) ** 2
+            : -26 * Math.sin(((u - 0.7) / 0.3) * Math.PI) * (1 - (u - 0.7) / 0.3);
+        el.style.opacity = '1';
+        el.style.transform = `translateY(${y.toFixed(1)}px)`;
+      });
+      const title = titleRef.current;
+      if (title) {
+        const landed = t > TL.title + letters.length * TL.letterGap + 0.5;
+        title.toggleAttribute('data-shine', !abandoned && landed && !reduced);
+        title.toggleAttribute('data-glitch', abandoned && t > TL.title + 1 && !reduced);
+      }
+      if (subRef.current) subRef.current.style.opacity = String(clamp((t - TL.sub) / 0.5, 0, 1));
+      const bu = smooth(clamp((t - TL.board) / 0.5, 0, 1));
+      if (boardRef.current) {
+        boardRef.current.style.opacity = String(bu);
+        boardRef.current.style.transform = `translateY(${(1 - bu) * 60}px)`;
+      }
+      if (t > TL.top) play('flag', 'score.flag');
+      // Each row: its name types out, its number counts up, its letter stamps in.
+      card.rows.forEach((row, i) => {
+        const el = rows[i];
+        if (!el) return;
+        const t0 = TL.rows + i * TL.rowGap;
+        const nu = clamp((t - t0) / BALANCE_ROW.name, 0, 1);
+        const chars = Math.round(row.name.length * nu);
+        const name = el.querySelector<HTMLElement>('[data-name]');
+        if (name) {
+          name.textContent = row.name.slice(0, chars).toUpperCase();
+          name.toggleAttribute('data-typing', nu > 0 && nu < 1);
+        }
+        if (chars > 0) play(`type-${i}-${chars}`, 'score.type');
+        const cu = clamp((t - t0 - BALANCE_ROW.name) / BALANCE_ROW.count, 0, 1);
+        const value = el.querySelector<HTMLElement>('[data-value]');
+        if (value) {
+          value.style.opacity = cu > 0 ? '1' : '0';
+          value.textContent = cu > 0 ? countUp(row.shown, cu) : '';
+        }
+        if (cu > 0) play(`count-${i}`, 'score.count');
+        const on = t >= t0 + BALANCE_ROW.stamp && row.letter !== null;
+        el.querySelector('[data-grade]')?.toggleAttribute('data-on', on);
+        if (on)
+          play(
+            `stamp-${i}`,
+            row.letter === 'P' || row.letter === 'P+' ? 'score.stampP' : 'score.stamp',
+          );
+      });
+      if (overallRef.current) {
+        overallRef.current.style.opacity = t > TL.overall - 0.3 ? '1' : '0';
+        const on = t >= TL.overall;
+        overallRef.current.querySelector('[data-grade]')?.toggleAttribute('data-on', on);
+        if (on) {
+          play('overall', 'score.overall');
+          if (!quiet && !reduced && !played.has('shake')) {
+            played.add('shake');
+            root.removeAttribute('data-shake');
+            void root.offsetWidth;
+            root.setAttribute('data-shake', '');
+          }
+          played.add('shake');
+        }
+      }
+      if (great && !reduced && t > TL.overall + 0.1) play('fireworks', 'score.fireworks');
+      if (partyRef.current)
+        partyRef.current.style.opacity = String(clamp((t - TL.party) / 0.6, 0, 1));
+      if (buttonsRef.current) {
+        const bu2 = clamp((t - TL.end) / 0.4, 0, 1);
+        buttonsRef.current.style.opacity = String(bu2);
+        buttonsRef.current.style.pointerEvents = bu2 > 0 ? 'auto' : 'none';
+        if (bu2 > 0 && !played.has('focus')) {
+          played.add('focus');
+          firstButton.current?.focus();
+        }
+      }
+      if (skipRef.current) skipRef.current.style.opacity = t < TL.overall ? '0.55' : '0';
+    };
+
+    if (reduced) {
+      // The end at once: the scene still, every row stamped, no shake and no fireworks.
+      scene.draw(TL.end + 1);
+      apply(TL.end + 1, true);
+      return;
+    }
+    const frame = (now: number) => {
+      const t = (now - start.current) / 1000 + offset.current;
+      // A skip jumps the clock: what it jumps over happens without its sounds.
+      apply(t, t - last > 0.5);
+      scene.draw(t);
+      last = t;
+      if (t < TL.end + 60) raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+    // The screen is drawn once for its state and card.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [look, TL, reduced]);
+
+  // Any click or key skips to the end.
+  const skip = () => {
+    const t = (performance.now() - start.current) / 1000 + offset.current;
+    if (t < TL.end) offset.current += TL.end - t;
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') return;
+      const t = (performance.now() - start.current) / 1000 + offset.current;
+      if (t >= TL.end) return;
+      e.preventDefault();
+      skip();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [TL]);
+
+  const ended = (h: Hiker) =>
+    h.status === 'abandoned' ? 'LEFT THE HIKE' : abandoned ? 'PASSED OUT' : 'REACHED THE TOP';
+
+  return (
+    <div
+      ref={stage}
+      className={styles.screen}
+      data-look={abandoned ? 'abandoned' : 'summit'}
+      role="dialog"
+      aria-modal="true"
+      aria-label={abandoned ? 'Hike abandoned' : 'Summit reached'}
+      onClick={skip}
+    >
+      <canvas ref={canvas} className={styles.art} width={320} height={200} aria-hidden="true" />
+      {abandoned && <div className={styles.scan} aria-hidden="true" />}
+      <h1 ref={titleRef} className={styles.title} aria-label={title}>
+        {[...title].map((ch, i) =>
+          ch === ' ' ? (
+            <span key={i} className={styles.space} />
+          ) : (
+            <span key={i} data-letter aria-hidden="true">
+              {ch}
+            </span>
+          ),
+        )}
+      </h1>
+      <div ref={subRef} className={styles.sub}>
+        {sub}
+      </div>
+      <div ref={boardRef} className={styles.board}>
+        {card.rows.map((row) => (
+          <div key={row.id} className={styles.row} data-row>
+            <div className={styles.name}>
+              <span data-name aria-hidden="true" />
+              <span className={styles.sr}>{row.name}</span>
+            </div>
+            <div className={styles.value} data-value data-penalty={row.penalty || undefined} />
+            <div
+              className={styles.grade}
+              data-grade
+              data-letter={gradeKey(row.letter)}
+              aria-label={row.letter ? `${row.shown}, ${row.letter}` : row.shown}
+            >
+              {row.letter ?? ''}
+            </div>
+          </div>
+        ))}
+        <div ref={overallRef} className={styles.overall}>
+          <div className={styles.overallLabel}>
+            {abandoned ? 'FINAL GRADE' : 'OVERALL'}
+            <small>ON {difficulty}</small>
+          </div>
+          <div
+            className={`${styles.grade} ${styles.big}`}
+            data-grade
+            data-letter={gradeKey(abandoned ? 'F' : card.overall)}
+            aria-label={`Overall: ${card.overall}`}
+          >
+            {card.overall}
+          </div>
+        </div>
+        {partial && <p className={styles.partial}>Counted from when scoring arrived</p>}
+      </div>
+      <div ref={partyRef} className={styles.party}>
+        {state.hikers.map((h) => (
+          <div key={h.id} style={{ '--c': hikerColor(h) } as CSSProperties}>
+            <HikerPortrait hikerId={h.id} className={styles.face} />
+            {h.name.toUpperCase()}
+            <small>{ended(h)}</small>
+          </div>
+        ))}
+      </div>
+      <div ref={buttonsRef} className={styles.buttons} onClick={(e) => e.stopPropagation()}>
+        {onNewHike && (
+          <button ref={firstButton} type="button" onClick={onNewHike}>
+            {abandoned ? 'TRY AGAIN' : 'NEW HIKE'}
+          </button>
+        )}
+        {onClose ? (
+          // Debug: the screen is over the hike, so the way out is back to it.
+          <button ref={firstButton} type="button" className={styles.alt} onClick={onClose}>
+            BACK TO THE HIKE
+          </button>
+        ) : (
+          <button
+            ref={onNewHike ? undefined : firstButton}
+            type="button"
+            className={styles.alt}
+            onClick={onTitle}
+          >
+            TITLE SCREEN
+          </button>
+        )}
+      </div>
+      <div ref={skipRef} className={styles.skip} aria-hidden="true">
+        CLICK TO SKIP
+      </div>
+    </div>
+  );
+}

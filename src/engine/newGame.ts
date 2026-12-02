@@ -1,3 +1,4 @@
+import { freshScore } from './score';
 import { makeItem, withDefaults } from './items/make';
 import { ITEMS, isOffered } from '../content/items';
 import { PARTY_COLORS } from '../content/partyColors';
@@ -179,6 +180,7 @@ export function createGame({
     scavengedToday: [],
     usedCards: [],
     counters: freshCounters(),
+    score: freshScore(),
     party: { xp: 0, level: 0, points: 0 },
     nextEventId: 1,
     log: [],

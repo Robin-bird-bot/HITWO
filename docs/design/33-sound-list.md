@@ -1,6 +1,6 @@
 # Sound
 
-Every sound the game needs: where it plays, what it sounds like, and whether it's made. **370 sounds** (454 files, counting variations): **342 made**, **10 placeholders** (made, but a real recording would be better), **13 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
+Every sound the game needs: where it plays, what it sounds like, and whether it's made. **377 sounds** (463 files, counting variations): **349 made**, **10 placeholders** (made, but a real recording would be better), **13 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
 
 ## How the sound works
 - **Two families, like the art.** The trail side (menus, cards, the map) sounds organic: wood clicks, marimba, kalimba, paper, cloth. The TrailMate side (items, the packing machine, minigames) uses soft device bleeps.
@@ -488,6 +488,18 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `hike.summit` | The party reaches the summit (the hike is won). | A big, happy fanfare: marimba, glockenspiel and a cymbal swell, 4 seconds. | Made |
 | `hike.over` | The hike is over: everyone passed out or left. | A gentle, sad phrase going down, 3 seconds. | Made |
 | `hike.tally` | Counting up the final numbers on the end screen. | Quick ticks, one per point. | Made |
+
+### Summit Reached and Hike Abandoned
+
+| Sound | When it plays | What it sounds like | Status |
+| --- | --- | --- | --- |
+| `score.type` | A score row's name types out on the end screen: one per letter. | A soft typewriter tick. | Made |
+| `score.count` | A score row's number counts up (half a second). | Rising ticks. | Made |
+| `score.stamp` | A score row's letter stamps down. | A rubber-stamp thump. | Made |
+| `score.stampP` | A row's letter stamps down at P or P+. | The stamp's thump with a bright chime. | Made |
+| `score.overall` | The overall grade stamps in (the screen shakes). | A bigger stamp with a cymbal swell. | Made |
+| `score.fireworks` | Fireworks burst over the summit (A and better). | Soft pops and crackle. | Made |
+| `score.flag` | The leader plants the flag at the summit. | The flag's flap. | Made |
 
 ### Packing machines
 
