@@ -16,6 +16,7 @@ import { costText } from '../endScreen';
 import { TIERS } from '../types';
 import {
   binAt,
+  cardPay,
   binX,
   fill,
   newRaccoonShuffle,
@@ -62,23 +63,64 @@ describe('Raccoon Shuffle', () => {
         const bins = fill(seedRng(seed), tier, pack, RS.tiers[tier].empty);
         expect(bins).toHaveLength(RS.tiers[tier].bins);
         expect(bins.filter((b) => b.card === null)).toHaveLength(RS.tiers[tier].empty);
-        const shown = bins.flatMap((b) => (b.card?.kind === 'resource' ? [b.card.id] : []));
+        const shown = bins.flatMap((b) =>
+          b.card?.kind === 'resource'
+            ? Array.from({ length: b.card.count }, () => (b.card as { id: string }).id)
+            : [],
+        );
         // Never more of a resource than they carry.
         for (const [id, n] of Object.entries(pack)) {
           expect(shown.filter((x) => x === id).length).toBeLessThanOrEqual(n);
         }
-        // Energy only once the pack has run out.
-        const energy = bins.filter((b) => b.card?.kind === 'energy').length;
-        if (energy > 0) expect(shown).toHaveLength(packUnits(pack).length);
+        // At Tier I, stat cards (Energy) only once the pack has run out.
+        const stats = bins.filter((b) => b.card?.kind === 'stat').length;
+        if (tier === 1 && stats > 0) expect(shown).toHaveLength(packUnits(pack).length);
       }
     },
   );
 
-  it('a hiker with nothing to take gets energy cards', () => {
+  it('a hiker with nothing to take gets stat cards (Energy at Tier I)', () => {
     const bins = fill(seedRng(3), 3, {}, RS.tiers[3].empty);
     const raccoons = bins.filter((b) => b.card);
     expect(raccoons.length).toBe(RS.tiers[3].bins - RS.tiers[3].empty);
-    expect(raccoons.every((b) => b.card!.kind === 'energy')).toBe(true);
+    expect(raccoons.every((b) => b.card!.kind === 'stat')).toBe(true);
+    const tierOne = fill(seedRng(3), 1, {}, RS.tiers[1].empty).filter((b) => b.card);
+    expect(tierOne.every((b) => b.card?.kind === 'stat' && b.card.stat === 'energy')).toBe(true);
+  });
+
+  it('Tier V: cards show ×3, and stat cards come up (42-phase-12e.md, section 2)', () => {
+    let x3 = 0;
+    let stats = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const bins = fill(seedRng(seed), 5, { wood: 9, stone: 9 }, RS.tiers[5].empty);
+      for (const b of bins) {
+        if (b.card?.kind === 'resource' && b.card.count === 3) x3 += 1;
+        if (b.card?.kind === 'stat') {
+          stats += 1;
+          expect(b.card.amount).toBe(RS.steal[5].stat);
+        }
+      }
+    }
+    expect(x3).toBeGreaterThan(0);
+    expect(stats).toBeGreaterThan(0);
+  });
+
+  it('a hiker with 1 Metal never shows Metal ×2', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      for (const tier of [3, 4, 5] as const) {
+        const bins = fill(seedRng(seed), tier, { metal: 1, wood: 4 }, RS.tiers[tier].empty);
+        for (const b of bins) {
+          if (b.card?.kind === 'resource' && b.card.id === 'metal') expect(b.card.count).toBe(1);
+        }
+      }
+    }
+  });
+
+  it('a Plush hiker never gets an Appetite card', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const bins = fill(seedRng(seed), 5, {}, RS.tiers[5].empty, 0, true);
+      expect(bins.some((b) => b.card?.kind === 'stat' && b.card.stat === 'appetite')).toBe(false);
+    }
   });
 
   it.each(TIERS)(
@@ -173,12 +215,10 @@ describe('Raccoon Shuffle', () => {
     const r = result(s);
     expect(r.safe).toEqual(['finn']);
     expect(r.pays!.finn).toBeUndefined();
-    // Mom carries one fish: the card is fish or energy.
-    expect(r.pays!.mom).toEqual(
-      card.kind === 'resource' ? { stolen: [card.id] } : { energy: RS.raccoonEnergy },
-    );
-    expect(r.pays!.mom!.energy ?? 0).toBeLessThanOrEqual(RS.raccoonEnergy);
+    // Mom carries one fish: the card is fish (×1) or a stat.
+    expect(r.pays!.mom).toEqual(cardPay(card));
     if (card.kind === 'resource') expect(costText(r.pays!.mom)).toBe('−1 FISH');
+    else expect(card.amount).toBe(RS.steal[2].stat);
   });
 
   it('picking only works when it’s time to pick; keys move the selection', () => {
@@ -195,14 +235,14 @@ describe('Raccoon Shuffle', () => {
     let s = newRaccoonShuffle({ tier: 3, packs: PACKS }, ['finn', 'ellie'], 9);
     const first = { bins: s.bins, steps: s.steps };
     s = toPick(s);
-    s = pickBin(s, 0);
+    s = pickBin(s, slotOf(s, false));
     s = runUntil(s, (x) => x.turns.at === 1);
     expect(s.turns.handoff).toBeCloseTo(Q.handoffSec);
     expect(s.phase).toBe('show');
     expect(s.swapsDone).toBe(0);
     expect(s.steps).not.toEqual(first.steps);
-    // Ellie carries nothing: every raccoon holds an energy card.
-    expect(s.bins.filter((b) => b.card).every((b) => b.card!.kind === 'energy')).toBe(true);
+    // Ellie carries nothing: every raccoon holds a stat card.
+    expect(s.bins.filter((b) => b.card).every((b) => b.card!.kind === 'stat')).toBe(true);
   });
 
   it('night: Auto uses the tier’s chance (never below Tier III); On and Off force it', () => {

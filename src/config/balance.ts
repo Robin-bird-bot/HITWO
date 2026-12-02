@@ -3244,8 +3244,22 @@ export const BALANCE = {
       /** The picked bin open on its own, then every bin open (seconds). */
       pickedSec: 0.8,
       afterSec: 1,
-      /** A raccoon with an energy card takes this much energy. */
+      /** A raccoon with an energy card takes this much energy (Tier I, once the pack runs out). */
       raccoonEnergy: 1,
+      /**
+       * What each raccoon steals, by tier (42-phase-12e.md, section 2): a
+       * resource card takes [1, 1, 2, 2, 3] of its resource (never more than
+       * the hiker carries); [0, 15, 25, 35, 50]% of the raccoons steal a stat
+       * instead (Energy, Appetite or Morale, [equal chance]), [1, 1, 2, 2, 3]
+       * of it. TODO(wyatt): first guesses.
+       */
+      steal: {
+        1: { take: 1, statShare: 0, stat: 1 },
+        2: { take: 1, statShare: 0.15, stat: 1 },
+        3: { take: 2, statShare: 0.25, stat: 2 },
+        4: { take: 2, statShare: 0.35, stat: 2 },
+        5: { take: 3, statShare: 0.5, stat: 3 },
+      } as Readonly<Record<MgTier, { take: number; statShare: number; stat: number }>>,
       /** Night: the light around the pointer (across, units), its soft edge, and how dark the rest is. */
       light: 40,
       lightEdge: 6,

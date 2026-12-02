@@ -22,6 +22,8 @@ export function costText(p: Pay | undefined): string {
   if (!p) return '';
   const parts: string[] = [];
   if (p.energy) parts.push(`−${p.energy} ENERGY`);
+  if (p.appetite) parts.push(`−${p.appetite} APPETITE`);
+  if (p.morale) parts.push(`−${p.morale} MORALE`);
   if (p.resources) parts.push(`−${p.resources} RESOURCE${p.resources === 1 ? '' : 'S'}`);
   for (const [name, n] of stolenCounts(p.stolen)) parts.push(`−${n} ${name.toUpperCase()}`);
   for (const c of p.conditions ?? []) parts.push(c.toUpperCase());

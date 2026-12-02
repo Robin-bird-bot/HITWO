@@ -193,7 +193,13 @@ import { SkillTrails } from '../trails/SkillTrails';
 import { PartyLevel } from '../trails/PartyLevel';
 import { useSkillTrails } from '../trails/useSkillTrails';
 import { MinigameFlow } from '../minigames/MinigameFlow';
-import { minigameHikersFor, outcomeOf, popupFor, spendsOf } from '../challenge/minigameOnTile';
+import {
+  lossesOf,
+  minigameHikersFor,
+  outcomeOf,
+  popupFor,
+  spendsOf,
+} from '../challenge/minigameOnTile';
 import { atTrailhead } from '../../engine/challenges/infoboard';
 import { debugEnabled } from '../debug/debugEnabled';
 import { useAutoPass, useShowPlaced } from '../debug/testingSettings';
@@ -2050,6 +2056,13 @@ export function GameScreen({
                   settings={minigame.challenge.settings ?? {}}
                   onFinish={(result, spent, skipped) =>
                     dispatch({
+                      type: 'resolveMinigameChallenge',
+                      outcome: outcomeOf(result, skipped),
+                      spent: spendsOf(spent),
+                    })
+                  }
+                  lossesFor={(result, spent, skipped) =>
+                    lossesOf(state, {
                       type: 'resolveMinigameChallenge',
                       outcome: outcomeOf(result, skipped),
                       spent: spendsOf(spent),

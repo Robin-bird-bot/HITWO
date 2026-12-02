@@ -16,6 +16,7 @@
  * - **Reduced motion:** a short crossfade, and the title doesn't flash.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import { nextFloat, seedRng } from '../../engine/rng';
 import {
@@ -66,14 +67,24 @@ function makeDrips(seed: number): Drip[] {
   return out;
 }
 
+/** One thing a hiker lost (42-phase-12e.md, section 1): "r:wood" and how many. */
+export interface EndLoss {
+  key: string;
+  name: string;
+  count: number;
+}
+
 export function EndScreen({
   result,
   hikers,
   subtitle,
   thing,
   seed,
+  losses,
   onContinue,
 }: {
+  /** A real challenge: exactly what each hiker lost, as chips (the punishment and the game's own). */
+  losses?: Readonly<Record<string, readonly EndLoss[]>>;
   result: MinigameResult;
   /** In line order. */
   hikers: readonly MinigameHiker[];
@@ -232,10 +243,25 @@ export function EndScreen({
                 <span className={styles.state} style={{ color: r.passed ? g(9) : RED }}>
                   {r.passed ? 'PASSED' : 'FAILED'}
                 </span>
-                {r.cost && (
-                  <span className={styles.cost} style={{ color: g(7) }}>
-                    {r.cost}
+                {losses?.[r.id]?.length ? (
+                  <span className={styles.losses} style={{ color: RED }}>
+                    {losses[r.id]!.map((c) => (
+                      <span key={c.key} className={styles.loss} title={c.name}>
+                        {c.key.startsWith('r:') ? (
+                          <img src={asset(`resources-green/${c.key.slice(2)}.png`)} alt={c.name} />
+                        ) : (
+                          <b>{c.name.toUpperCase()}</b>
+                        )}
+                        −{Math.abs(c.count)}
+                      </span>
+                    ))}
                   </span>
+                ) : (
+                  r.cost && (
+                    <span className={styles.cost} style={{ color: g(7) }}>
+                      {r.cost}
+                    </span>
+                  )
                 )}
               </span>
             );

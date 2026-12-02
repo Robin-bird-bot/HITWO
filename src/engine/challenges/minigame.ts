@@ -43,7 +43,14 @@ export interface MinigameOutcome {
   /** The game's own costs, by hiker (energy, random resources, stolen resources, conditions). */
   pays?: Record<
     HikerId,
-    { energy?: number; resources?: number; stolen?: string[]; conditions?: string[] }
+    {
+      energy?: number;
+      appetite?: number;
+      morale?: number;
+      resources?: number;
+      stolen?: string[];
+      conditions?: string[];
+    }
   >;
   /** SKIP IT: everyone passes without playing. */
   skipped?: true;
@@ -178,6 +185,8 @@ function payGameCosts(
 ) {
   if (!pay) return;
   if (pay.energy) changeStat(state, h, 'energy', -pay.energy, cause);
+  if (pay.appetite) changeStat(state, h, 'appetite', -pay.appetite, cause);
+  if (pay.morale) changeStat(state, h, 'morale', -pay.morale, cause);
   const stolen = (pay.stolen ?? []).filter(
     (id) => (h.inventory.resources[id as ResourceId] ?? 0) > 0,
   );

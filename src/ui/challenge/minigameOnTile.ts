@@ -18,7 +18,10 @@ import {
   type MinigameChallenge,
 } from '../../content/minigameChallenges';
 import {
+  applyAction,
   challengeHikers,
+  validateAction,
+  type Action,
   type GameState,
   type MinigameOutcome,
   type OpenChallenge,
@@ -36,6 +39,7 @@ import type { Spent } from '../../minigames/prepare';
 import type { MinigameHiker, MinigameResult, Tier } from '../../minigames/types';
 import { minigameHiker } from '../../minigames/hikers';
 import { cardText } from './cardText';
+import { chipsOf } from '../panels/gainStrips';
 
 /** "Alpha Dog: Pearl sits this one out." for each hiker on the tile who does (42, section 15). */
 export function sitOutLine(state: GameState, open: OpenChallenge): string | undefined {
@@ -98,6 +102,7 @@ export function minigameHikersFor(state: GameState, open: OpenChallenge): Miniga
       pack: pack.resources,
       items: pack.items,
       ...(voice ? { voice } : {}),
+      ...(h.family === 'plush' ? { plush: true as const } : {}),
     };
   });
 }
@@ -118,4 +123,29 @@ export function outcomeOf(result: MinigameResult, skipped: boolean): MinigameOut
     passed: [...result.safe],
     ...(result.pays ? { pays: result.pays } : {}),
   };
+}
+
+/**
+ * Exactly what each hiker will lose when this resolves (42-phase-12e.md,
+ * section 1): the engine is pure and seeded, so applying the action to a
+ * copy now gives the same losses as applying it for real on Continue.
+ */
+export function lossesOf(
+  state: GameState,
+  action: Action,
+): Record<string, { key: string; name: string; count: number }[]> {
+  if (validateAction(state, action)) return {};
+  const after = applyAction(state, action);
+  const out: Record<string, { key: string; name: string; count: number }[]> = {};
+  for (const e of after.log) {
+    if (e.id < state.nextEventId || e.kind !== 'lost') continue;
+    const chips = chipsOf(e.resources, e.items, -1);
+    const mine = (out[e.hikerId] ??= []);
+    for (const c of chips) {
+      const was = mine.find((x) => x.key === c.key);
+      if (was) was.count += c.count;
+      else mine.push({ key: c.key, name: c.name, count: c.count });
+    }
+  }
+  return out;
 }

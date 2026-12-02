@@ -565,7 +565,8 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     nodes: [F, W],
     game: { game: 'raccoonShuffle', keepsPays: true },
     penalty: [],
-    penaltyText: 'If failed: the raccoon steals what’s on its card.',
+    penaltyText:
+      'If failed: the raccoon steals what’s on its card: resources, and from Tier II, Energy, Appetite or Morale.',
   }),
   mg({
     name: 'Whackoon',
