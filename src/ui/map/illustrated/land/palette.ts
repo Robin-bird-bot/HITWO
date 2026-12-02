@@ -19,6 +19,10 @@ export interface LandLook {
   crownStep?: number;
   /** Extra kettle lakes in the woods (Boreal). */
   lakes?: number;
+  /** Alpine (42-phase-12e.md, section 16): the forest floor above the snow line is snow too. */
+  snowForest?: boolean;
+  /** Alpine: trees carry snow from this far below the snow line (0–1 of the height), more higher up. */
+  snowTrees?: number;
 }
 
 export interface Palette {

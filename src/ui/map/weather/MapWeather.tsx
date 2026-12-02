@@ -7,6 +7,7 @@
  * The loop runs only while there is weather to draw; under reduced motion it
  * draws once, with nothing moving.
  */
+import { BALANCE } from '../../../config/balance';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { WeatherId } from '../../../engine';
 import { debugEnabled } from '../../debug/debugEnabled';
@@ -110,7 +111,26 @@ export function MapWeather({
       height={H}
       aria-hidden="true"
       data-night={night || undefined}
-      style={{ left: at.x, top: at.y, width: W / camera.zoom, height: H / camera.zoom }}
+      style={{
+        left: at.x,
+        top: at.y,
+        width: W / camera.zoom,
+        height: H / camera.zoom,
+        backdropFilter: tone(kind, level),
+      }}
     />
   );
+}
+
+/**
+ * The map under the weather (42-phase-12e.md, section 8): greyer and darker
+ * under rain, warmer under a heat wave. It eases in and out in CSS.
+ */
+function tone(kind: WeatherId, level: WeatherLevel): string {
+  if (level === 'off') return 'none';
+  const N = BALANCE.ui.mapWeather;
+  if (kind === 'rain')
+    return `saturate(${N.rain.overcast.saturate}) brightness(${N.rain.overcast.brightness})`;
+  if (kind === 'heatwave') return `sepia(${N.heat.warm.sepia}) saturate(${N.heat.warm.saturate})`;
+  return 'none';
 }

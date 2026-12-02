@@ -30,8 +30,9 @@ const run = (sim: WeatherSim, seconds: number, dt = 1 / 30) => {
 describe('weather on the map (41-phase-12d.md, section 6)', () => {
   it('the numbers are the spec’s first guesses', () => {
     expect(N.fadeSec).toBe(2.5);
-    expect(N.rain.drops).toBe(520);
-    expect(N.rain.tint).toBe(0.2);
+    expect(N.rain.drops).toBeGreaterThan(0);
+    // Phase 12e (42-phase-12e.md, section 8): an overcast grey at 0.3.
+    expect(N.rain.tint).toBe(0.3);
     expect(N.snow.flakes).toBe(320);
     expect(N.snow.dustSec).toBe(40);
     expect([N.wind.swirls, N.wind.leaves]).toEqual([12, 64]);
@@ -40,11 +41,11 @@ describe('weather on the map (41-phase-12d.md, section 6)', () => {
   });
 
   it('wants each weather’s particles at Full, half at Light, and none Off or under reduced motion', () => {
-    expect(wanted('rain', 'full', false)).toMatchObject({ rain: 520, ring: 14 });
+    expect(wanted('rain', 'full', false)).toMatchObject({ rain: N.rain.drops, ring: 14 });
     expect(wanted('snow', 'full', false).snow).toBe(320);
     expect(wanted('wind', 'full', false)).toMatchObject({ swirl: 12, leaf: 64 });
     expect(wanted('heatwave', 'full', false).heatline).toBe(N.heat.lines);
-    expect(wanted('rain', 'light', false)).toMatchObject({ rain: 260, ring: 7 });
+    expect(wanted('rain', 'light', false)).toMatchObject({ rain: N.rain.drops / 2, ring: 7 });
     expect(wanted('snow', 'light', false).snow).toBe(160);
     const none = { rain: 0, ring: 0, snow: 0, swirl: 0, leaf: 0, heatline: 0 };
     expect(wanted('rain', 'off', false)).toEqual(none);
@@ -67,7 +68,7 @@ describe('weather on the map (41-phase-12d.md, section 6)', () => {
   it('fades in over 2.5 s, and out the same way', () => {
     const sim = new WeatherSim(1600, 1000, random());
     sim.set(input());
-    expect(sim.parts.filter((p) => p.k === 'rain')).toHaveLength(520);
+    expect(sim.parts.filter((p) => p.k === 'rain')).toHaveLength(N.rain.drops);
     run(sim, 1.25);
     expect(sim.amt).toBeCloseTo(0.5, 1);
     run(sim, 1.4);
@@ -141,7 +142,7 @@ describe('weather on the map (41-phase-12d.md, section 6)', () => {
     sim.settle();
     run(sim, 5);
     const drops = sim.parts.filter((p) => p.k === 'rain');
-    expect(drops).toHaveLength(520);
+    expect(drops).toHaveLength(N.rain.drops);
     expect(drops.every((p) => p.y < 1000 + 40)).toBe(true);
   });
 

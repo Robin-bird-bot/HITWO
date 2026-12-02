@@ -216,6 +216,7 @@ function paintCrowns(ctx: Ctx, crowns: readonly Crown[], land: LandModel) {
   const FT = pal.crown;
   const shadow = rgba(pal.crownShadow, 0.55);
   const conifers = pal.land?.conifers ?? MAP_STYLE.land.conifers;
+  const snowTones = pal.snow ?? ['#C9D3E3', '#DDE4EF', '#EEF2F8', '#FFFFFF'];
   for (const c of crowns) {
     const { x, y, r } = c;
     ctx.fillStyle = shadow;
@@ -261,6 +262,7 @@ function paintCrowns(ctx: Ctx, crowns: readonly Crown[], land: LandModel) {
       ctx.arc(x - r * 0.25, y - r * 0.3, r * 0.28, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
+      if (c.snow) paintSnowCap(ctx, x, y, r, k, c.u * 3, c.snow, snowTones);
     } else {
       ctx.fillStyle = dk;
       ctx.beginPath();
@@ -278,6 +280,45 @@ function paintCrowns(ctx: Ctx, crowns: readonly Crown[], land: LandModel) {
       ctx.globalAlpha = 1;
     }
   }
+}
+
+/**
+ * Snow on a conifer seen from above (42-phase-12e.md, section 16): a white
+ * star inside the tree's own, so its dark tips still show, and a bright spot
+ * where the light hits. More snow higher up.
+ */
+function paintSnowCap(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  r: number,
+  k: number,
+  turn: number,
+  amount: number,
+  tones: readonly string[],
+) {
+  const s = 0.35 + 0.45 * amount;
+  ctx.globalAlpha = 0.45 + 0.45 * amount;
+  ctx.fillStyle = tones[1]!;
+  ctx.beginPath();
+  for (let i = 0; i < k * 2; i++) {
+    const a = (i * Math.PI) / k + turn;
+    const rad = r * s * (i % 2 === 0 ? 0.95 : 0.5);
+    const px = x - r * 0.1 + rad * Math.cos(a);
+    const py = y - r * 0.12 + rad * Math.sin(a);
+    if (i) ctx.lineTo(px, py);
+    else ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  if (amount > 0.5) {
+    ctx.globalAlpha = 0.7 * (amount - 0.5) * 2;
+    ctx.fillStyle = tones[3]!;
+    ctx.beginPath();
+    ctx.arc(x - r * 0.26, y - r * 0.3, r * 0.17, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
 function sketchCrowns(ctx: Ctx, crowns: readonly Crown[]) {

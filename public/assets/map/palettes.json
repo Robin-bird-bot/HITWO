@@ -135,22 +135,22 @@
   },
   "alpine": {
     "meadowA": [
-      "#7C886A",
-      "#98A47C",
-      "#B9C197",
-      "#D9DEBE"
+      "#7E8C80",
+      "#9BA99B",
+      "#BCC6BB",
+      "#DCE3DA"
     ],
     "meadowB": [
-      "#848A80",
-      "#A0A697",
-      "#BFC3B5",
-      "#DEE0D4"
+      "#8A9094",
+      "#A6ABB0",
+      "#C4C8CD",
+      "#E1E4E8"
     ],
     "forestFloor": [
-      "#283D44",
-      "#314D4D",
-      "#3B5B56",
-      "#46675E"
+      "#4E6474",
+      "#5D7385",
+      "#6E8496",
+      "#8093A6"
     ],
     "rock": [
       "#5C607E",
@@ -173,22 +173,22 @@
     "crownShadow": "#162935",
     "autumn": [],
     "autumnShare": 0,
-    "snowAbove": 0.5,
+    "snowAbove": 0.24,
     "snow": [
-      "#B9C5DC",
-      "#D3DCEC",
-      "#E9EEF6",
+      "#AEBBD4",
+      "#CDD7EA",
+      "#E6ECF6",
       "#FBFCFE"
     ],
     "water": {
-      "sand": "#D5D4CA",
-      "shallows": "#A6DFE2",
-      "water": "#5AB4C4",
-      "deep": "#3D90AC",
-      "ripple": "#EAF8FA"
+      "sand": "#DEE1E4",
+      "shallows": "#CDEDF0",
+      "water": "#8CCAD6",
+      "deep": "#5FA3BE",
+      "ripple": "#F4FCFD"
     },
     "contour": "#FFFFFF",
-    "haze": "#D0DAEA",
+    "haze": "#D6DEEC",
     "flowers": [
       "#FFFFFF",
       "#C9B8E8",
@@ -196,10 +196,12 @@
     ],
     "land": {
       "conifers": 1.0,
-      "forestAt": 0.5,
-      "rockAt": 0.42,
-      "crownScale": 0.62,
-      "crownStep": 12
+      "forestAt": 0.56,
+      "rockAt": 0.4,
+      "crownScale": 0.6,
+      "crownStep": 12,
+      "snowForest": true,
+      "snowTrees": 0.3
     }
   },
   "paper": {

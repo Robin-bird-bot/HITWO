@@ -1062,6 +1062,7 @@
 .mapWeather {
   position: absolute;
   pointer-events: none;
+  transition: backdrop-filter 2.5s ease;
 }
 
 .mapWeather[data-night] {

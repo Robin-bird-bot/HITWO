@@ -55,8 +55,38 @@ function makeDust(w: number, h: number, random: () => number): HTMLCanvasElement
   return c;
 }
 
+/** Overcast: soft cloud shadows, drawn once and slid across (42-phase-12e.md, section 8). */
+function makeClouds(w: number, h: number, random: () => number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  if (!g) return c;
+  const r = (a: number, b: number) => a + random() * (b - a);
+  for (let i = 0; i < N.rain.overcast.clouds; i++) {
+    const x = r(0, w);
+    const y = r(0, h);
+    // A cloud is a few overlapping puffs, wrapped so the slide has no seam.
+    for (let k = 0; k < 5; k++) {
+      const px = x + r(-160, 160);
+      const py = y + r(-60, 60);
+      const pr = r(120, 260);
+      for (const dx of [-w, 0, w]) {
+        const grd = g.createRadialGradient(px + dx, py, 0, px + dx, py, pr);
+        grd.addColorStop(0, 'rgba(20,28,40,0.55)');
+        grd.addColorStop(1, 'rgba(20,28,40,0)');
+        g.fillStyle = grd;
+        g.fillRect(px + dx - pr, py - pr, pr * 2, pr * 2);
+      }
+    }
+  }
+  return c;
+}
+
 export class WeatherPainter {
   private readonly flake = makeFlake();
+  private clouds: HTMLCanvasElement | null = null;
+  private cloudsSize = '';
   private dust: HTMLCanvasElement | null = null;
   private dustSize = '';
 
@@ -73,8 +103,10 @@ export class WeatherPainter {
     const k = sim.shown;
     if (k === 'snow' || sim.dust > 0) this.drawDust(ctx, sim, W, H);
     if (a <= 0.001) return;
-    if (k === 'rain') this.rain(ctx, sim.parts, a, dim, W, H);
-    else if (k === 'snow') this.snow(ctx, sim.parts, a, dim);
+    if (k === 'rain') {
+      this.overcast(ctx, sim.t, a, W, H);
+      this.rain(ctx, sim.parts, a, dim, W, H);
+    } else if (k === 'snow') this.snow(ctx, sim.parts, a, dim);
     else if (k === 'wind') this.wind(ctx, sim.parts, a, dim);
     else if (k === 'heatwave') this.heat(ctx, sim, a, dim, W, H);
   }
@@ -96,6 +128,25 @@ export class WeatherPainter {
     ctx.globalAlpha = 1;
   }
 
+  private overcast(
+    ctx: CanvasRenderingContext2D,
+    t: number,
+    a: number,
+    W: number,
+    H: number,
+  ): void {
+    const size = `${W}x${H}`;
+    if (!this.clouds || this.cloudsSize !== size) {
+      this.clouds = makeClouds(W, H, this.random);
+      this.cloudsSize = size;
+    }
+    const off = (t * N.rain.overcast.cloudSpeed) % W;
+    ctx.globalAlpha = N.rain.overcast.cloudAlpha * a;
+    ctx.drawImage(this.clouds, off, 0);
+    ctx.drawImage(this.clouds, off - W, 0);
+    ctx.globalAlpha = 1;
+  }
+
   private rain(
     ctx: CanvasRenderingContext2D,
     parts: readonly Part[],
@@ -104,7 +155,7 @@ export class WeatherPainter {
     W: number,
     H: number,
   ): void {
-    ctx.fillStyle = `rgba(38,58,78,${N.rain.tint * a})`;
+    ctx.fillStyle = `rgba(60,70,82,${N.rain.tint * a})`;
     ctx.fillRect(0, 0, W, H);
     ctx.lineCap = 'round';
     // Streaks in batches of similar opacity and width.
@@ -223,7 +274,7 @@ export class WeatherPainter {
     H: number,
   ): void {
     // The warm haze, warmer at the edges (the shimmer is drawn by the land).
-    ctx.fillStyle = `rgba(255,168,84,${N.heat.tint * a})`;
+    ctx.fillStyle = `rgba(255,140,52,${N.heat.tint * a})`;
     ctx.fillRect(0, 0, W, H);
     const grd = ctx.createRadialGradient(
       W / 2,
@@ -233,8 +284,8 @@ export class WeatherPainter {
       H / 2,
       Math.max(W, H) * 0.75,
     );
-    grd.addColorStop(0, 'rgba(255,200,120,0)');
-    grd.addColorStop(1, `rgba(255,170,90,${N.heat.edge * a})`);
+    grd.addColorStop(0, 'rgba(255,170,90,0)');
+    grd.addColorStop(1, `rgba(255,128,40,${N.heat.edge * a})`);
     ctx.fillStyle = grd;
     ctx.fillRect(0, 0, W, H);
     ctx.lineCap = 'round';

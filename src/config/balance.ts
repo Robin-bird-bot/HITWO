@@ -5454,12 +5454,19 @@ export const BALANCE = {
     mapWeather: {
       fadeSec: 2.5,
       rain: {
-        drops: 520,
+        drops: 900,
         speed: [620, 900] as const,
         len: [14, 30] as const,
         slant: 0.28,
-        tint: 0.2,
+        tint: 0.3,
         rings: 14,
+        /**
+         * 42-phase-12e.md, section 8: an overcast shade. A grey tint, the map
+         * under it a little greyer and darker, and soft cloud shadows drifting
+         * across. TODO(wyatt): [900] drops, [0.3] tint, [72%] colour, [93%]
+         * light, [6] cloud shadows at [0.12], drifting [14 px] a second.
+         */
+        overcast: { saturate: 0.72, brightness: 0.93, clouds: 6, cloudAlpha: 0.12, cloudSpeed: 14 },
       },
       snow: {
         flakes: 320,
@@ -5472,7 +5479,17 @@ export const BALANCE = {
         meltSec: 8,
       },
       wind: { swirls: 12, leaves: 64, speed: [280, 440] as const },
-      heat: { tint: 0.12, edge: 0.16, shimmerPx: 2.4, lines: 18 },
+      /**
+       * 42-phase-12e.md, section 8: more orange. TODO(wyatt): [0.22] tint,
+       * [0.34] at the edges, the map under it [20%] sepia and [115%] colour.
+       */
+      heat: {
+        tint: 0.22,
+        edge: 0.34,
+        shimmerPx: 2.4,
+        lines: 18,
+        warm: { sepia: 0.2, saturate: 1.15 },
+      },
       light: 0.5,
       night: 0.7,
     },
