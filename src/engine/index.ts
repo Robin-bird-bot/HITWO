@@ -245,3 +245,4 @@ export type { CraftModifier } from './effects';
 export { mapTargets } from './items/scout';
 export { deploymentsOf, shelterDeployments, shelterOn } from './items/shelters';
 export { foodAppetiteEstimate } from './items/foodValue';
+export { sleepAllHikers } from './actions/sleep';

@@ -13,6 +13,7 @@ import {
   bagSlots,
   hikersOnTile,
   hikersWhoHaventActed,
+  sleepAllHikers,
   resourceCount,
   resourceLimit,
   validateAction,
@@ -156,7 +157,7 @@ export function TurnPanel({
         <Bag state={state} hiker={hiker} onPick={onPick} />
         <Resources state={state} hiker={hiker} onPick={onPick} />
       </div>
-      <Footer state={state} onEndPhase={onEndPhase} />
+      <Footer state={state} onEndPhase={onEndPhase} {...(onFree ? { onDispatch: onFree } : {})} />
     </Panel>
   );
 }
@@ -1106,20 +1107,60 @@ function endSub(state: GameState): string {
       : `${waiting.length} hikers haven’t acted`;
 }
 
-/** The End phase button: the phase's name, and who still has their action. */
-export function EndButton({ state, onEndPhase }: { state: GameState; onEndPhase(): void }) {
-  const sub = endSub(state);
+/**
+ * SLEEP ALL (42-phase-12e.md, section 6), just above the End button at night
+ * while enough hikers haven't acted: everyone who can sleep goes to sleep.
+ */
+export function SleepAllButton({
+  state,
+  onDispatch,
+}: {
+  state: GameState;
+  onDispatch(a: Action): void;
+}) {
+  const waiting = hikersWhoHaventActed(state);
+  if (state.phase !== 'night' || waiting.length < BALANCE.ui.sleepAllFrom) return null;
+  if (!sleepAllHikers(state).length) return null;
   return (
     <button
       type="button"
-      className={styles.end}
-      onClick={onEndPhase}
-      data-sound="ui.endPhase"
-      aria-label={`End the ${state.phase}. ${sub}.`}
+      className={styles.sleepAll}
+      onClick={() => onDispatch({ type: 'sleepAll' })}
+      data-sound="none"
     >
-      <span className={styles.endLabel}>END {PHASE_NAME[state.phase].toUpperCase()}</span>
-      <span className={styles.endSub}>{sub}</span>
+      <Icon name="moon" size={18} />
+      <span className={styles.sleepAllLabel}>SLEEP ALL</span>
+      <span className={styles.sleepAllSub}>· {waiting.length} haven’t acted</span>
     </button>
+  );
+}
+
+/** The End phase button: the phase's name, and who still has their action. */
+export function EndButton({
+  state,
+  onEndPhase,
+  onDispatch,
+}: {
+  state: GameState;
+  onEndPhase(): void;
+  /** For SLEEP ALL above it at night. */
+  onDispatch?(a: Action): void;
+}) {
+  const sub = endSub(state);
+  return (
+    <>
+      {onDispatch && <SleepAllButton state={state} onDispatch={onDispatch} />}
+      <button
+        type="button"
+        className={styles.end}
+        onClick={onEndPhase}
+        data-sound="ui.endPhase"
+        aria-label={`End the ${state.phase}. ${sub}.`}
+      >
+        <span className={styles.endLabel}>END {PHASE_NAME[state.phase].toUpperCase()}</span>
+        <span className={styles.endSub}>{sub}</span>
+      </button>
+    </>
   );
 }
 
@@ -1128,10 +1169,18 @@ export function EndButton({ state, onEndPhase }: { state: GameState; onEndPhase(
  * #6): blueprints are in the Recipe Book, and teaching is the crafting
  * window's Teach tab.
  */
-function Footer({ state, onEndPhase }: { state: GameState; onEndPhase(): void }) {
+function Footer({
+  state,
+  onEndPhase,
+  onDispatch,
+}: {
+  state: GameState;
+  onEndPhase(): void;
+  onDispatch?(a: Action): void;
+}) {
   return (
     <div className={styles.footer}>
-      <EndButton state={state} onEndPhase={onEndPhase} />
+      <EndButton state={state} onEndPhase={onEndPhase} {...(onDispatch ? { onDispatch } : {})} />
     </div>
   );
 }

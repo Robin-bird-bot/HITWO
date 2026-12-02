@@ -170,7 +170,11 @@ export function SimpleTurn({
         </div>
       </Panel>
       <div className={styles.end}>
-        <EndButton state={state} onEndPhase={onEndPhase} />
+        <EndButton
+          state={state}
+          onEndPhase={onEndPhase}
+          {...(onFree ? { onDispatch: onFree } : {})}
+        />
       </div>
     </>
   );

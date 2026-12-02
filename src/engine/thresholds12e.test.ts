@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../config/balance';
 import { validateAction } from './applyAction';
-import { fixtureGame, hiker, place, run } from './test/fixtures';
+import { END, fixtureGame, fixtureHiker, hiker, place, run } from './test/fixtures';
 import type { Action, GameState } from './types';
 
 const TE = BALANCE.thresholdEffects;
@@ -83,5 +83,30 @@ describe('Hungry', () => {
     expect(
       validateAction(s, { type: 'moveAll', hikerId: 'ash', toTileId: 'M', bring: ['birch'] }),
     ).toMatch(/Hungry/);
+  });
+});
+
+describe('Sleep All (42-phase-12e.md, section 6)', () => {
+  it('puts the hikers who haven’t acted to sleep, skips one who can’t, and leaves one who kept watch', () => {
+    let s = fixtureGame({
+      hikers: ['ash', 'birch', 'cedar', 'dot', 'elm'].map((id) => fixtureHiker(id)),
+    });
+    while (s.phase !== 'night') s = run(s, END);
+    // Elm kept watch already; Dot is passed out and can't sleep.
+    s = run(s, { type: 'keepWatch', hikerId: 'elm' });
+    hiker(s, 'dot').status = 'passedOut';
+    for (const id of ['ash', 'birch', 'cedar']) place(s, id, 'T', { energy: 5 });
+    const after = run(s, { type: 'sleepAll' });
+    for (const id of ['ash', 'birch', 'cedar']) {
+      expect(hiker(after, id).acted).toBe(true);
+      expect(hiker(after, id).slept).toBe(true);
+    }
+    expect(hiker(after, 'dot').slept).toBeFalsy();
+    expect(hiker(after, 'elm').slept).toBeFalsy();
+    expect(after.log.filter((e) => e.kind === 'sleep')).toHaveLength(3);
+  });
+
+  it('only at night', () => {
+    expect(validateAction(fixtureGame(), { type: 'sleepAll' })).toMatch(/night/);
   });
 });

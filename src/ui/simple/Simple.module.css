@@ -232,9 +232,10 @@
 .end {
   position: absolute;
   left: 1240px;
-  top: 916px;
+  bottom: 32px;
   width: 344px;
   display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 

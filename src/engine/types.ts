@@ -915,6 +915,8 @@ export type Action =
   | { type: 'move'; hikerId: HikerId; toTileId: TileId }
   | { type: 'moveAll'; hikerId: HikerId; toTileId: TileId; bring: HikerId[] }
   | { type: 'sleep'; hikerId: HikerId }
+  /** Night: every hiker who hasn't acted and can sleep goes to sleep, in party order (42, section 6). */
+  | { type: 'sleepAll' }
   /** Night only: keeps watch, so hikers on this tile are safe from tonight's night event. */
   | { type: 'keepWatch'; hikerId: HikerId }
   | { type: 'useAbility'; hikerId: HikerId; abilityId: string; choice?: string }

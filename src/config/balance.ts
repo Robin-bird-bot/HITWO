@@ -5307,6 +5307,8 @@ export const BALANCE = {
      * long before it moves on. TODO(wyatt): [60 ms], [0.8 s].
      */
     craftReveal: { gapMs: 60, holdMs: 800 },
+    /** SLEEP ALL shows at night while at least this many hikers haven't acted (42-phase-12e.md, section 6). TODO(wyatt): [2]. */
+    sleepAllFrom: 2,
     /**
      * The side grid's action buttons (Actions setting: Side grid) at this
      * share of their old size (39-phase-12c.md, #18). Text keeps a readable
