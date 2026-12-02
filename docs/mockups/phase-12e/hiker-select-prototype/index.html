@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hiker select: prototype (Phase 12e)</title>
+<style>
+  @font-face { font-family: 'Pixelify'; src: url('fonts/pixelify-sans-latin-700-normal.woff2') format('woff2'); font-weight: 700; }
+  @font-face { font-family: 'DM'; src: url('fonts/dm-sans-latin-wght-normal.woff2') format('woff2'); font-weight: 100 1000; }
+  html, body { margin: 0; color: #f4ecdb; font: 15px/1.4 'DM', system-ui, sans-serif; }
+  body { background: radial-gradient(1200px 700px at 50% 0%, #24392f 0%, #16211c 70%) fixed, #16211c; min-height: 100vh; }
+  main { width: 1600px; margin: 0 auto; padding: 26px 40px 80px; box-sizing: border-box; }
+  .top { display: flex; align-items: baseline; justify-content: space-between; }
+  h1 { font: 700 30px 'Pixelify', monospace; letter-spacing: .06em; margin: 0; color: #fff4dc; }
+  .lead { color: #c9c1ae; margin: 6px 0 16px; }
+  .btns { display: flex; gap: 10px; }
+  .btns button { font: 700 14px 'Pixelify', monospace; letter-spacing: .08em; border-radius: 10px; border: 1px solid #4b5a50; background: #1f2b25; color: #e8e0cc; padding: 12px 18px; }
+  .btns .go { background: #f0b544; color: #2a1d08; border-color: #f0b544; padding: 12px 26px; }
+  .spots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; margin-bottom: 22px; }
+  .spot { position: relative; padding-top: 14px; display: flex; justify-content: center; }
+  .spot .tag { position: absolute; top: 0; left: 50px; z-index: 3; font: 700 12px 'Pixelify', monospace; letter-spacing: .08em; color: #fff; padding: 3px 10px; border-radius: 6px; }
+
+  /* ── The toolbar: everything on one side (#28) ── */
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; margin: 0 -40px 10px; padding: 12px 40px; background: rgba(22,33,28,.92); backdrop-filter: blur(6px); border-bottom: 1px solid #2c3a33; }
+  .bar h2 { font: 700 17px 'Pixelify', monospace; letter-spacing: .1em; margin: 0; flex: 1; }
+  .ctl { display: flex; align-items: center; gap: 8px; font: 700 11px 'Pixelify', monospace; letter-spacing: .1em; color: #9fb0a5; }
+  .dd { position: relative; }
+  .dd button { display: flex; align-items: center; gap: 8px; min-width: 150px; justify-content: space-between; font: 700 12px 'Pixelify', monospace; letter-spacing: .08em; color: #2a1d08; background: #f0b544; border: 0; border-radius: 8px; padding: 9px 12px; cursor: pointer; }
+  .dd button::after { content: '▾'; font: 12px 'DM'; }
+  .dd ul { position: absolute; right: 0; top: calc(100% + 6px); margin: 0; padding: 6px; list-style: none; min-width: 190px; background: #f6eedb; color: #26302b; border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.5); display: none; z-index: 20; }
+  .dd.open ul { display: block; }
+  .dd li { font: 700 12px 'Pixelify', monospace; letter-spacing: .06em; padding: 8px 10px; border-radius: 6px; cursor: pointer; display: flex; justify-content: space-between; }
+  .dd li:hover { background: #ecdfc0; }
+  .dd li.on::after { content: '✓'; color: #3a7752; }
+  .check { display: flex; align-items: center; gap: 8px; font: 700 12px 'Pixelify', monospace; letter-spacing: .06em; color: #e8e0cc; cursor: pointer; padding: 8px 10px; border-radius: 8px; border: 1px solid #33413a; background: #1f2b25; user-select: none; }
+  .check i { width: 16px; height: 16px; border-radius: 4px; border: 2px solid #f0b544; display: grid; place-items: center; font: 700 12px 'DM'; color: #2a1d08; }
+  .check.on i { background: #f0b544; }
+  .check.on i::after { content: '✓'; }
+
+  /* ── The category strip (#29) ── */
+  .strip { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 18px; }
+  .cat { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 10px; background: #f6eedb; color: #26302b; cursor: pointer; user-select: none; box-shadow: 0 2px 0 rgba(0,0,0,.35); transition: opacity .15s, filter .15s; }
+  .cat .ic { width: 30px; height: 30px; border-radius: 8px; background: var(--cc); display: grid; place-items: center; }
+  .cat .ic svg { width: 18px; height: 18px; stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .cat b { font: 700 12px 'Pixelify', monospace; letter-spacing: .06em; }
+  .cat small { font: 600 11px 'DM'; color: #7d7564; }
+  .cat.off { opacity: .45; filter: grayscale(.9); }
+  .cat.off b { text-decoration: line-through; }
+  .cat .find { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; border-radius: 50%; background: #26302b; border: 2px solid #f0b544; display: none; place-items: center; cursor: pointer; }
+  .cat:hover .find { display: grid; }
+  .cat .find svg { width: 12px; height: 12px; stroke: #f0b544; fill: none; stroke-width: 3; stroke-linecap: round; }
+  .cat .all { font: 700 11px 'Pixelify'; }
+  .stripNote { width: 100%; font-size: 12px; color: #8c9a91; margin-top: 2px; }
+
+  .group { margin-bottom: 26px; scroll-margin-top: 80px; }
+  .ribbon { display: inline-flex; align-items: center; gap: 10px; padding: 6px 16px 6px 8px; border-radius: 0 999px 999px 0; background: var(--cc); color: #fff; font: 700 14px 'Pixelify', monospace; letter-spacing: .08em; margin: 4px 0 14px -40px; padding-left: 40px; box-shadow: 0 3px 0 rgba(0,0,0,.3); }
+  .ribbon svg { width: 18px; height: 18px; stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .ribbon small { font: 600 12px 'DM'; letter-spacing: 0; opacity: .85; }
+  .grid { display: grid; grid-template-columns: repeat(5, 288px); gap: 26px 22px; justify-content: space-between; }
+  .flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { 0% { filter: brightness(1.8); } 100% { filter: none; } }
+
+  /* ── The trading card: 288 × 410 (12d look) ── */
+  .tc { --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg; position: relative; width: 288px; height: 410px; cursor: pointer; transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .15s ease-out; }
+  .grid .tc:hover, .spot .tc:hover { transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-6px); }
+  .face { position: absolute; inset: 0; border-radius: 18px; padding: 8px; box-sizing: border-box; backface-visibility: hidden;
+          background: linear-gradient(140deg, var(--c1) 0%, var(--c1) 30%, var(--c2) 52%, var(--c3) 76%, var(--c3) 100%);
+          box-shadow: 0 10px 24px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.35); }
+  .flipper { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .55s cubic-bezier(.3,.7,.3,1); }
+  .back { transform: rotateY(180deg); }
+  .in { position: relative; height: 100%; border-radius: 11px; overflow: hidden; background: #f6eedb; box-shadow: inset 0 0 0 2px #e9c46a; display: flex; flex-direction: column; color: #1f2622; }
+  .head { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 10px 0 8px; background: linear-gradient(#fffaf0, #efe3c8); border-bottom: 2px solid #e9c46a; flex: none; }
+  .fam { width: 24px; height: 24px; border-radius: 50%; background: #2b3a33; display: grid; place-items: center; flex: none; }
+  .fam svg { width: 15px; height: 15px; stroke: #f6eedb; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .nm { font: 700 21px 'Pixelify', monospace; letter-spacing: .04em; color: #1f2622; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mor { display: flex; align-items: center; gap: 4px; font: 700 10px 'Pixelify', monospace; letter-spacing: .08em; color: #fff; background: #3d4a6b; border-radius: 999px; padding: 3px 8px 3px 5px; }
+  .mor svg { width: 13px; height: 13px; stroke: #fff; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .art { position: relative; height: 178px; margin: 6px 6px 0; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 2px rgba(0,0,0,.25); background: var(--bg) center/cover; flex: none; }
+  .art::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--c1) 30%, transparent), transparent 55%); }
+  .art img { position: absolute; left: 50%; bottom: -4px; height: 112%; transform: translateX(-50%); filter: drop-shadow(0 6px 8px rgba(0,0,0,.35)); }
+  .ttl { position: absolute; left: 8px; bottom: 8px; font: italic 600 12px 'DM'; color: #fff; background: rgba(20,24,22,.72); padding: 3px 9px; border-radius: 999px; }
+  .paths { flex: 1; display: grid; gap: 5px; padding: 8px 8px 0; align-content: start; }
+  .path { display: grid; grid-template-columns: 30px 1fr 26px; align-items: center; gap: 8px; height: 38px; border-radius: 8px; background: #fffaf0; box-shadow: inset 0 0 0 1px #e4d6b5; padding-right: 6px; }
+  .path .gl { width: 30px; height: 38px; border-radius: 8px 0 0 8px; background: var(--pc); display: grid; place-items: center; }
+  .path .gl svg { width: 18px; height: 18px; stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .path b { display: block; font: 700 13px 'Pixelify', monospace; letter-spacing: .03em; color: #26302b; line-height: 1.1; }
+  .path i { display: block; font: 500 11.5px 'DM'; color: #6d6656; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .path.dim { opacity: .38; }
+  .path.pick { box-shadow: inset 0 0 0 2px var(--pc); background: color-mix(in srgb, var(--pc) 12%, #fffaf0); }
+  .foot { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 8px; flex: none; }
+  .pbtn { font: 700 12px 'Pixelify', monospace; letter-spacing: .08em; color: #fff; background: #2b3a33; border: 0; border-radius: 8px; padding: 8px 12px; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .pbtn svg { width: 14px; height: 14px; stroke: #f0b544; fill: none; stroke-width: 2.4; stroke-linecap: round; }
+  .no { font: 700 11px 'Pixelify', monospace; color: #8a7f66; letter-spacing: .08em; }
+  .startTag { position: absolute; top: 52px; right: -6px; z-index: 3; background: var(--pc); color: #fff; font: 700 10px 'Pixelify'; letter-spacing: .08em; padding: 3px 8px; border-radius: 4px 0 0 4px; box-shadow: 0 2px 0 rgba(0,0,0,.3); }
+  .foil { position: absolute; inset: 0; border-radius: 18px; pointer-events: none; mix-blend-mode: color-dodge; opacity: 0; transition: opacity .2s;
+          background: radial-gradient(farthest-corner circle at var(--mx) var(--my), rgba(255,255,255,.65), rgba(255,255,255,0) 42%),
+                      repeating-linear-gradient(115deg, rgba(255,60,160,.22) 0%, rgba(255,210,60,.22) 7%, rgba(60,255,200,.22) 14%, rgba(110,120,255,.22) 21%, rgba(255,60,160,.22) 28%);
+          background-size: 100% 100%, 220% 220%; background-position: center, var(--mx) var(--my); }
+  .tc:hover .foil, .tc.shine .foil { opacity: .55; }
+  .tc.locked .face { background: linear-gradient(140deg, #6f746f, #4e534f); }
+  .tc.locked .art img { filter: brightness(0) opacity(.55); }
+  .tc.locked .lockTag { position: absolute; top: 120px; left: 50%; transform: translateX(-50%); z-index: 2; font: 700 12px 'Pixelify'; letter-spacing: .1em; color: #fff; background: rgba(20,24,22,.85); padding: 4px 10px; border-radius: 6px; }
+  .tc.locked .paths { align-content: center; justify-items: center; color: #8a8270; font: 600 12px 'DM'; }
+  .tc.ghost { visibility: hidden; }
+
+  /* ── Trait badges keep their shape (#31) ── */
+  .bdg { position: relative; width: 22px; height: 22px; display: grid; place-items: center; }
+  .bdg::before { content: ''; position: absolute; inset: 2px; background: var(--pc); border: 2px solid color-mix(in srgb, var(--pc) 55%, #000); box-sizing: border-box; }
+  .bdg.diamond::before { transform: rotate(45deg); inset: 4px; border-radius: 2px; }
+  .bdg.circle::before { border-radius: 50%; }
+  .bdg.square::before { border-radius: 5px; }
+  .bdg svg { position: relative; width: 11px; height: 11px; stroke: #fff; fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ── The back (#31) ── */
+  .bk { padding: 8px 9px 0; display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; }
+  .facts { display: flex; flex-wrap: wrap; gap: 4px; }
+  .fact { font: 700 9px 'Pixelify'; letter-spacing: .06em; padding: 3px 6px; border-radius: 5px; background: #ece0c4; color: #4d4535; display: flex; gap: 4px; align-items: center; }
+  .fact.mr { background: #3d4a6b; color: #fff; font: 600 9.5px 'DM'; letter-spacing: 0; }
+  .pp { display: grid; grid-template-columns: 64px 1fr; align-items: center; background: #fffaf0; border-radius: 8px; box-shadow: inset 0 0 0 1px #e4d6b5; overflow: hidden; }
+  .pp .lab { align-self: stretch; background: var(--pc); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font: 700 8.5px 'Pixelify'; letter-spacing: .05em; text-align: center; padding: 2px; }
+  .pp .lab svg { width: 15px; height: 15px; stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .trail { display: grid; grid-template-columns: repeat(3, 1fr); position: relative; padding: 5px 2px 4px; }
+  .trail::before { content: ''; position: absolute; left: 16%; right: 16%; top: 16px; border-top: 2px dashed color-mix(in srgb, var(--pc) 55%, #fff); }
+  .st { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: help; border-radius: 6px; padding: 1px 0; }
+  .st:hover, .st.on { background: color-mix(in srgb, var(--pc) 16%, transparent); }
+  .st .bdg { width: 24px; height: 24px; }
+  .st span { font: 700 8.5px 'DM'; line-height: 1.05; text-align: center; color: #2b2520; max-width: 64px; }
+  .st .dots { display: flex; gap: 2px; }
+  .st .dots i { width: 4px; height: 4px; border-radius: 50%; background: color-mix(in srgb, var(--pc) 70%, #000); opacity: .55; }
+  .read { margin: 0 -9px; flex: 1; min-height: 70px; background: #26302b; color: #efe6d2; padding: 7px 10px; font: 500 10.5px/1.35 'DM'; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #5b6b62 transparent; }
+  .read b { font: 700 10.5px 'Pixelify'; letter-spacing: .05em; color: #fff; display: block; }
+  .read em { font-style: normal; color: #9fb0a5; font-size: 9.5px; }
+  .read .lv { margin-top: 3px; }
+  .read .lv u { text-decoration: none; color: #F2C94C; }
+  .read .hint { color: #9fb0a5; text-align: center; margin-top: 16px; }
+
+  /* ── The lifted card (#31) ── */
+  .veil { position: fixed; inset: 0; z-index: 30; background: rgba(8,12,10,.55); backdrop-filter: blur(5px); opacity: 0; transition: opacity .35s; }
+  .veil.on { opacity: 1; }
+  .lifted { position: fixed; z-index: 31; transform-origin: 0 0; }
+  .lifted .tc { cursor: default; }
+  .liftHint { position: fixed; z-index: 32; left: 50%; top: 14px; transform: translateX(-50%); font: 600 13px 'DM'; color: #e8e0cc; background: rgba(20,24,22,.85); padding: 6px 14px; border-radius: 999px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .liftHint.on { opacity: 1; }
+  .side { position: absolute; top: 0; bottom: 0; width: 50%; z-index: 5; }
+  .side.l { left: 0; cursor: w-resize; } .side.r { right: 0; cursor: e-resize; }
+  .lifted.back-up .side { pointer-events: none; }
+  .lifted.back-up .flipBtns { display: flex; }
+  .flipBtns { display: none; position: absolute; left: 0; right: 0; bottom: -40px; justify-content: center; gap: 10px; }
+  .flipBtns button { font: 700 11px 'Pixelify'; letter-spacing: .08em; background: #f0b544; color: #2a1d08; border: 0; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  @media (prefers-reduced-motion: reduce) { .tc { transform: none !important; transition: none; } .flipper { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><h1>CHOOSE YOUR HIKERS</h1><div class="btns"><button>BACK</button><button>RANDOM</button><button class="go">START HIKE · 4 HIKERS</button></div></div>
+  <p class="lead">Drag a card into a spot. Click a card to lift it up and read it; click its left or right side to turn it over.</p>
+  <div class="spots" id="spots"></div>
+  <div class="bar">
+    <h2>HIKERS <small id="count" style="font:600 13px DM;letter-spacing:0;color:#9fb0a5"></small></h2>
+    <div class="ctl">ORDER <div class="dd" id="ddOrder"></div></div>
+    <div class="ctl">GROUP BY <div class="dd" id="ddGroup"></div></div>
+    <div class="check" id="chkPaths"><i></i>ONE CARD PER PATH</div>
+  </div>
+  <div class="strip" id="strip"></div>
+  <div id="list"></div>
+</main>
+<div class="veil" id="veil"></div>
+<div class="liftHint" id="hint">Click the card’s left or right side to turn it over · click anywhere else to put it back</div>
+<script src="data.js"></script>
+<script>
+const G = D.glyphs;
+const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const FAMILY = { dog: 'M8 16a2 2 0 1 0 0.01 0M16 8a2 2 0 1 0 0.01 0M5 12l2 1M10 12l1 2M13 4l2 1M18 4l1 2', human: 'M12 8a3 3 0 1 0 0.01 0M6 20c0-4 3-6 6-6s6 2 6 6', cat: 'M5 20V9l3-4 2 3h4l2-3 3 4v11z', plush: 'M7 7a3 3 0 1 1 4-2M17 7a3 3 0 1 0-4-2M5 14a7 6 0 1 0 14 0a7 6 0 1 0 -14 0M10 13h.01M14 13h.01M10 16c1 1 3 1 4 0' };
+const SPECIES = [['human', 'Humans', '#5C7FA3'], ['dog', 'Dogs', '#B5543A'], ['cat', 'Cats', '#7A5AA6'], ['plush', 'Plush', '#D27AA0']];
+const BANDS = [['EASY', '#4E9A5F', 3], ['MEDIUM', '#C9A227', 5], ['HARD', '#D9642E', 7], ['EXPERT', '#B23A48', 10]];
+const BG = { dog: '239-forest-misty', human: '241-mountains-blue', cat: '266-pine-forest-dense', plush: '239-forest-misty' };
+const PARTY = ['#E8653A', '#3E8FC9', '#F0B544', '#9B6AD6'];
+const SHAPE = { passive: 'diamond', grant: 'diamond', usable: 'circle', toggle: 'square' };
+const KIND = { passive: 'Always on', grant: 'Always on', usable: 'Use', toggle: 'Turn on or off' };
+const MOR_COL = { extrovert: '#D9642E', introvert: '#3D5A80', ambivert: '#7A5AA6', foody: '#C08A2A', energetic: '#4E9A5F', wanderlust: '#2F8F9D', homebody: '#8A6A3E' };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const band = (d) => BANDS.find((b) => d <= b[2]) || BANDS[3];
+const moraleRule = (id) => id ? `+1: ${D.morale[id].up}. −1: ${D.morale[id].down}.` : '';
+const playable = D.hikers.filter((h) => !h.locked);
+const total = playable.length;
+
+/* highlight the changed parts of a level's text in yellow */
+function marked(text, changed) {
+  let out = esc(text);
+  for (const c of changed || []) { const e = esc(c); if (e && out.includes(e)) out = out.replace(e, `<u>${e}</u>`); }
+  return out;
+}
+
+function front(h, opts) {
+  const pc = (i) => h.paths[i]?.color;
+  const rows = h.locked
+    ? `<div class="paths"><span>Paths coming soon</span></div>`
+    : `<div class="paths">${h.paths.map((p, i) => {
+        const s = p.steps[0];
+        const cls = opts.hl === i ? ' pick' : opts.path === undefined ? '' : opts.path === i ? ' pick' : ' dim';
+        return `<div class="path${cls}" style="--pc:${p.color}"><span class="gl">${svg(G.cls[p.cls] || '')}</span><span><b>${esc(p.name)} Path</b><i>Starts with ${esc(s.name)}</i></span><span class="bdg ${SHAPE[s.kind]}" title="${KIND[s.kind]}">${svg(G.cls[p.cls] || '')}</span></div>`;
+      }).join('')}</div>`;
+  const nmSize = h.name.length > 14 ? 13.5 : h.name.length > 12 ? 15 : h.name.length > 9 ? 17 : 21;
+  return `<div class="face front"><div class="in">
+      <div class="head"><span class="fam">${svg(FAMILY[h.family] || FAMILY.human)}</span><span class="nm" style="font-size:${nmSize}px">${esc(h.name.toUpperCase())}</span>
+        ${h.morale ? `<span class="mor" style="background:${MOR_COL[h.morale]}" title="${esc(D.morale[h.morale].name)}: ${esc(moraleRule(h.morale))}">${svg(G.morale[h.morale] || '')}${esc(D.morale[h.morale].name.toUpperCase())}</span>` : ''}</div>
+      <div class="art" style="--bg:url('img/${BG[h.family] || BG.human}.webp')"><img src="img/${h.img}.webp" alt=""><span class="ttl">“${esc(h.title || '')}”</span></div>
+      ${h.locked ? '<span class="lockTag">LOCKED</span>' : ''}
+      ${rows}
+      <div class="foot">${h.locked ? '<span></span>' : `<button class="pbtn" type="button">${svg('M4 18c4-1 4-11 8-12s4 9 8 8M4 18h.01M12 6h.01M20 14h.01')}PATHS</button>`}<span class="no">${h.no ? `No. ${String(h.no).padStart(2, '0')} / ${total}` : ''}</span></div>
+    </div></div>`;
+}
+
+function backFace(h) {
+  if (h.locked) return `<div class="face back"><div class="in"><div class="head"><span class="nm">${esc(h.name.toUpperCase())}</span></div><div class="bk"><div class="read"><div class="hint">Their paths come in a later update.</div></div></div></div></div>`;
+  const b = band(h.difficulty);
+  const hh = h.hh.map((id) => D.households.find((x) => x.id === id)).filter(Boolean);
+  return `<div class="face back"><div class="in">
+    <div class="head"><span class="fam">${svg(FAMILY[h.family] || FAMILY.human)}</span><span class="nm" style="font-size:18px">${esc(h.name.toUpperCase())}</span><span class="no">No. ${String(h.no).padStart(2, '0')}</span></div>
+    <div class="bk">
+      <div class="facts"><span class="fact mr">${esc(D.morale[h.morale].name)} · ${esc(moraleRule(h.morale))}</span>
+        <span class="fact" style="background:${b[1]};color:#fff">${b[0]}</span>${hh.map((x) => `<span class="fact" style="background:${x.color};color:#fff">${esc(x.name.toUpperCase())}</span>`).join('')}</div>
+      ${h.paths.map((p, pi) => `<div class="pp" style="--pc:${p.color}"><div class="lab">${svg(G.cls[p.cls] || '')}${esc(p.name.toUpperCase())}</div>
+        <div class="trail">${p.steps.map((s, si) => `<div class="st" data-p="${pi}" data-s="${si}"><span class="bdg ${SHAPE[s.kind]}">${svg(G.cls[p.cls] || '')}</span><span>${esc(s.name)}</span><span class="dots">${s.levels.map(() => '<i></i>').join('')}</span></div>`).join('')}</div></div>`).join('')}
+      <div class="read"><div class="hint">Hover a trait to read it.</div></div>
+    </div></div></div>`;
+}
+
+function readout(h, pi, si) {
+  const p = h.paths[pi], s = p.steps[si];
+  const kind = s.kind === 'usable' ? `Use${s.uses ? ` · ${s.uses}` : ''}` : KIND[s.kind];
+  return `<b>${esc(s.name)}</b><em>${esc(p.name)} Path · Tier ${['I', 'II', 'III'][si]} · ${kind} · ${s.levels.length} level${s.levels.length > 1 ? 's' : ''}</em>
+    ${s.levels.map((l, i) => `<div class="lv">${s.levels.length > 1 ? `<em>L${i + 1}</em> ` : ''}${marked(l.text, i === 0 && si === 0 ? [] : l.changed)}</div>`).join('')}`;
+}
+
+function card(h, opts = {}) {
+  const pcs = h.locked ? ['#777', '#777', '#777'] : h.paths.map((p) => p.color);
+  const el = document.createElement('div');
+  el.className = 'tc' + (h.locked ? ' locked' : '');
+  el.style.cssText = `--c1:${pcs[0]};--c2:${pcs[1]};--c3:${pcs[2]}`;
+  el.innerHTML = `<div class="flipper">${front(h, opts)}${backFace(h)}</div><div class="foil"></div>`;
+  if (opts.path !== undefined) el.querySelector('.face.front').insertAdjacentHTML('beforeend', `<span class="startTag" style="--pc:${h.paths[opts.path].color}">${esc(h.paths[opts.path].name.toUpperCase())} START</span>`);
+  el.addEventListener('pointermove', (e) => {
+    const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    el.style.setProperty('--mx', `${x * 100}%`); el.style.setProperty('--my', `${y * 100}%`);
+    el.style.setProperty('--rx', `${(0.5 - y) * 10}deg`); el.style.setProperty('--ry', `${(x - 0.5) * 12}deg`);
+  });
+  el.addEventListener('pointerleave', () => { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg'); });
+  el.querySelectorAll('.st').forEach((st) => {
+    st.addEventListener('pointerenter', () => { el.querySelectorAll('.st').forEach((x) => x.classList.remove('on')); st.classList.add('on'); el.querySelector('.read').innerHTML = readout(h, +st.dataset.p, +st.dataset.s); });
+  });
+  el._h = h; el._opts = opts;
+  el.addEventListener('click', (e) => { if (el.closest('.lifted')) return; lift(el); });
+  return el;
+}
+
+/* ── Lift to the middle, flip by side, put back ── */
+let liftedState = null;
+function lift(src) {
+  if (liftedState) return;
+  const r = src.getBoundingClientRect();
+  const c = card(src._h, src._opts); c.classList.add('shine');
+  const box = document.createElement('div'); box.className = 'lifted';
+  box.style.left = '0px'; box.style.top = '0px';
+  box.innerHTML = '<div class="side l"></div><div class="side r"></div><div class="flipBtns"><button data-d="-1">◂ TURN</button><button data-d="1">TURN ▸</button></div>';
+  box.prepend(c);
+  document.body.append(box);
+  src.classList.add('ghost');
+  const vw = innerWidth, vh = innerHeight;
+  const S = Math.min((vh * 0.84) / 410, (vw * 0.5) / 288);
+  const tx = (vw - 288 * S) / 2, ty = (vh - 410 * S) / 2 - 10;
+  box.style.width = '288px'; box.style.height = '410px';
+  const from = `translate(${r.left}px, ${r.top}px) scale(${r.width / 288})`;
+  const to = `translate(${tx}px, ${ty}px) scale(${S})`;
+  box.animate([{ transform: from }, { transform: to }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+  box.style.transform = to;
+  const veil = document.getElementById('veil'); veil.style.pointerEvents = 'auto'; requestAnimationFrame(() => veil.classList.add('on'));
+  document.getElementById('hint').classList.add('on');
+  let turn = 0;
+  const flip = (d) => { turn += d * 180; c.querySelector('.flipper').style.transform = `rotateY(${turn}deg)`; box.classList.toggle('back-up', Math.round(turn / 180) % 2 !== 0); };
+  box.querySelector('.side.l').onclick = () => flip(-1);
+  box.querySelector('.side.r').onclick = () => flip(1);
+  box.querySelectorAll('.flipBtns button').forEach((b) => (b.onclick = () => flip(+b.dataset.d)));
+  liftedState = { src, box, from, to, c, veil, flip: () => turn };
+}
+function putBack() {
+  if (!liftedState) return;
+  const { src, box, c, veil } = liftedState;
+  const r = src.getBoundingClientRect();
+  c.querySelector('.flipper').style.transform = 'rotateY(0deg)';
+  const from = box.style.transform, to = `translate(${r.left}px, ${r.top}px) scale(${r.width / 288})`;
+  const a = box.animate([{ transform: from }, { transform: to }], { duration: 380, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+  veil.classList.remove('on'); veil.style.pointerEvents = 'none'; document.getElementById('hint').classList.remove('on');
+  a.onfinish = () => { box.remove(); src.classList.remove('ghost'); };
+  liftedState = null;
+}
+document.getElementById('veil').addEventListener('click', putBack);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') putBack(); });
+
+/* ── Order, group by, one card per path ── */
+const ORDERS = [['unlock', 'UNLOCK ORDER'], ['az', 'A TO Z'], ['difficulty', 'DIFFICULTY'], ['species', 'SPECIES']];
+const GROUPS = [['none', 'NONE'], ['class', 'CLASS'], ['morale', 'MORALE TYPE'], ['species', 'SPECIES'], ['difficulty', 'DIFFICULTY'], ['family', 'FAMILY']];
+const q = new URLSearchParams(location.search);
+const state = { order: q.get('order') || 'unlock', group: q.get('group') || 'class', perPath: q.has('perPath'), hidden: new Set((q.get('hide') || '').split(',').filter(Boolean)) };
+
+function dropdown(el, list, key) {
+  const cur = list.find((x) => x[0] === state[key]);
+  el.innerHTML = `<button type="button">${cur[1]}</button><ul>${list.map(([id, lab]) => `<li data-id="${id}" class="${id === state[key] ? 'on' : ''}">${lab}</li>`).join('')}</ul>`;
+  el.querySelector('button').onclick = (e) => { e.stopPropagation(); document.querySelectorAll('.dd').forEach((d) => d !== el && d.classList.remove('open')); el.classList.toggle('open'); };
+  el.querySelectorAll('li').forEach((li) => (li.onclick = () => { state[key] = li.dataset.id; if (key === 'group') state.hidden.clear(); el.classList.remove('open'); render(); }));
+}
+document.addEventListener('click', () => document.querySelectorAll('.dd').forEach((d) => d.classList.remove('open')));
+
+const speciesRank = { human: 0, dog: 1, cat: 2, plush: 3 };
+function sorted(list) {
+  const unlockIdx = (h) => (h.no ?? 100 + D.hikers.indexOf(h));
+  const cmp = {
+    unlock: (a, b) => unlockIdx(a) - unlockIdx(b),
+    az: (a, b) => a.name.localeCompare(b.name),
+    difficulty: (a, b) => a.difficulty - b.difficulty || unlockIdx(a) - unlockIdx(b),
+    species: (a, b) => speciesRank[a.family] - speciesRank[b.family] || unlockIdx(a) - unlockIdx(b),
+  }[state.order];
+  // locked hikers stay at the end of each group
+  return [...list].sort((a, b) => (a.locked - b.locked) || cmp(a, b));
+}
+function categories() {
+  const g = state.group;
+  if (g === 'class') return Object.entries(D.names).map(([id, name]) => ({ id, name, color: D.colors[id], glyph: G.cls[id], has: (h) => (h.locked ? h.classes : h.paths.map((p) => p.cls)).includes(id), path: (h) => h.locked ? undefined : h.paths.findIndex((p) => p.cls === id) }));
+  if (g === 'morale') return [...Object.values(D.morale).map((m) => ({ id: m.id, name: m.name, color: MOR_COL[m.id], glyph: G.morale[m.id], has: (h) => h.morale === m.id, note: `+1: ${m.up}` })), { id: 'none', name: 'Not set yet', color: '#6b6f78', glyph: 'M12 8v5M12 16h.01', has: (h) => !h.morale }];
+  if (g === 'species') return SPECIES.map(([id, name, color]) => ({ id, name, color, glyph: FAMILY[id], has: (h) => h.family === id }));
+  if (g === 'difficulty') return BANDS.map(([name, color, max], i) => ({ id: name, name: name[0] + name.slice(1).toLowerCase(), color, glyph: ['M6 18h3v-3H6z', 'M6 18h3v-3H6zM11 18h3v-6h-3z', 'M6 18h3v-3H6zM11 18h3v-6h-3zM16 18h3v-9h-3z', 'M4 18h3v-3H4zM9 18h3v-6H9zM14 18h3v-9h-3zM19 18h2V6h-2z'][i], has: (h) => band(h.difficulty)[0] === name }));
+  if (g === 'family') return D.households.map((x) => ({ id: x.id, name: x.name, color: x.color, glyph: 'M4 11l8-7 8 7M6 9v11h12V9M10 20v-5h4v5', has: (h) => h.hh.includes(x.id) }));
+  return [];
+}
+function cardsFor(h, cat) {
+  // One card per path: each designed hiker shows once per path (only the matching path inside a class group).
+  if (!state.perPath || h.locked) return [card(h, cat && state.group === 'class' && !h.locked ? { hl: cat.path(h) } : {})];
+  if (cat && state.group === 'class') return [card(h, { path: cat.path(h) })];
+  return h.paths.map((_, i) => card(h, { path: i }));
+}
+function render() {
+  dropdown(document.getElementById('ddOrder'), ORDERS, 'order');
+  dropdown(document.getElementById('ddGroup'), GROUPS, 'group');
+  const chk = document.getElementById('chkPaths'); chk.classList.toggle('on', state.perPath);
+  chk.onclick = () => { state.perPath = !state.perPath; render(); };
+  const strip = document.getElementById('strip'), list = document.getElementById('list');
+  strip.innerHTML = ''; list.innerHTML = '';
+  const cats = categories();
+  let shown = 0;
+  if (!cats.length) {
+    const grid = document.createElement('div'); grid.className = 'grid';
+    sorted(D.hikers).forEach((h) => cardsFor(h).forEach((c) => { grid.append(c); shown++; }));
+    list.append(grid);
+  } else {
+    cats.forEach((cat) => {
+      const members = D.hikers.filter(cat.has);
+      if (!members.length) return;
+      const chip = document.createElement('div');
+      chip.className = 'cat' + (state.hidden.has(cat.id) ? ' off' : '');
+      chip.style.setProperty('--cc', cat.color);
+      chip.title = state.hidden.has(cat.id) ? 'Click to show' : 'Click to hide';
+      chip.innerHTML = `<span class="ic">${svg(cat.glyph)}</span><span><b>${esc(cat.name.toUpperCase())}</b><br><small>${members.filter((h) => !h.locked).length} hiker${members.filter((h) => !h.locked).length === 1 ? '' : 's'}${members.some((h) => h.locked) ? ` · ${members.filter((h) => h.locked).length} locked` : ''}</small></span><span class="find" title="Go to ${esc(cat.name)}">${svg('M10 10m-6 0a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M14.5 14.5L20 20')}</span>`;
+      chip.onclick = () => { state.hidden.has(cat.id) ? state.hidden.delete(cat.id) : state.hidden.add(cat.id); render(); };
+      chip.querySelector('.find').onclick = (e) => {
+        e.stopPropagation();
+        if (state.hidden.has(cat.id)) { state.hidden.delete(cat.id); render(); }
+        const g = document.getElementById('g-' + cat.id); g.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        g.classList.remove('flash'); void g.offsetWidth; g.classList.add('flash');
+      };
+      strip.append(chip);
+      if (state.hidden.has(cat.id)) return;
+      const sec = document.createElement('section'); sec.className = 'group'; sec.id = 'g-' + cat.id;
+      const grid = document.createElement('div'); grid.className = 'grid';
+      sorted(members).forEach((h) => cardsFor(h, cat).forEach((c) => { grid.append(c); shown++; }));
+      sec.innerHTML = `<div class="ribbon" style="--cc:${cat.color}">${svg(cat.glyph)}${esc(cat.name.toUpperCase())} <small>· ${grid.children.length} card${grid.children.length === 1 ? '' : 's'}</small></div>`;
+      sec.append(grid); list.append(sec);
+    });
+    const note = document.createElement('div'); note.className = 'stripNote';
+    note.textContent = 'Click a category to show or hide it. Hover one and press the magnifier to jump to it.';
+    strip.append(note);
+  }
+  document.getElementById('count').textContent = `· ${total} to pick from, ${D.hikers.length - total} locked`;
+}
+render();
+
+/* party spots: Mom, Duke, Brutus, Wyatt */
+const spots = document.getElementById('spots');
+['mom', 'duke', 'brutus', 'wyatt'].forEach((id, i) => {
+  const h = D.hikers.find((x) => x.id === id);
+  const s = document.createElement('div'); s.className = 'spot';
+  s.innerHTML = `<span class="tag" style="background:${PARTY[i]}">HIKER ${i + 1}</span>`;
+  const c = card(h, { path: [2, 1, 0, 0][i] }); c.querySelector('.startTag')?.remove();
+  c.querySelector('.face.front').style.boxShadow = `0 0 0 3px ${PARTY[i]}, 0 10px 24px rgba(0,0,0,.45)`;
+  s.append(c); spots.append(s);
+});
+if (q.has('lift')) setTimeout(() => {
+  const el = [...document.querySelectorAll('.grid .tc')].find((c) => c._h.id === q.get('lift'));
+  lift(el);
+  if (q.has('back')) setTimeout(() => { liftedState.box.querySelector('.side.r').click(); if (q.has('read')) setTimeout(() => { const [p, s] = q.get('read').split('.'); liftedState.c.querySelector(`.st[data-p="${p}"][data-s="${s}"]`).dispatchEvent(new Event('pointerenter')); }, 650); }, 500);
+}, 300);
+if (q.has('scroll')) setTimeout(() => window.scrollTo(0, +q.get('scroll')), 200);
+</script>
+</body>
+</html>
