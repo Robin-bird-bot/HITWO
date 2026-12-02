@@ -95,3 +95,23 @@ describe('strips', () => {
     ]);
   });
 });
+
+describe('a stat a game stole', () => {
+  it('shows as a chip, and in the Trail Log', () => {
+    const s = fixtureGame();
+    const from = s.nextEventId;
+    pushEvent(s, {
+      kind: 'lost',
+      hikerId: 'ash',
+      resources: [],
+      items: [],
+      stats: { morale: 2 },
+      cause: 'Raccoon Shuffle',
+    });
+    const [strip] = stripsFrom(s, since(s, from));
+    expect(strip?.chips).toEqual([
+      expect.objectContaining({ key: 's:morale', name: 'Morale', icon: 'heart', count: -2 }),
+    ]);
+    expect(describeLog(s).map((l) => l.text)).toContain('Ash · Raccoon Shuffle: −2 Morale.');
+  });
+});

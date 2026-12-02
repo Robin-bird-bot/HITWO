@@ -187,6 +187,14 @@ function payGameCosts(
   if (pay.energy) changeStat(state, h, 'energy', -pay.energy, cause);
   if (pay.appetite) changeStat(state, h, 'appetite', -pay.appetite, cause);
   if (pay.morale) changeStat(state, h, 'morale', -pay.morale, cause);
+  // A stat stolen shows by the frame like a resource (42-phase-12e.md, section 2).
+  const stats = {
+    ...(pay.energy ? { energy: pay.energy } : {}),
+    ...(pay.appetite ? { appetite: pay.appetite } : {}),
+    ...(pay.morale ? { morale: pay.morale } : {}),
+  };
+  if (Object.keys(stats).length)
+    pushEvent(state, { kind: 'lost', hikerId: h.id, resources: [], items: [], stats, cause });
   const stolen = (pay.stolen ?? []).filter(
     (id) => (h.inventory.resources[id as ResourceId] ?? 0) > 0,
   );

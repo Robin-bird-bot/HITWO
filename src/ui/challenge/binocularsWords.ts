@@ -4,12 +4,28 @@ import type { GameState, TileId } from '../../engine';
 import { MINIGAME_BY_ID } from '../../minigames/catalog';
 import { cardText } from './cardText';
 
+const KIND_WORD: Readonly<Record<string, string>> = {
+  move: 'Movement',
+  puzzle: 'Puzzle',
+  memory: 'Memory',
+  search: 'Search',
+  reaction: 'Reaction',
+  rhythm: 'Rhythm',
+  luck: 'Luck',
+};
+
 /** "Balance · If failed: lose 2 Energy": its kind, then what failing costs. */
 export function guessLine(cardId: string, tier: number): string {
   const card = CARDS[cardId];
   if (!card) return '';
   const game = 'minigame' in card ? card.minigame : undefined;
-  const kind = game ? (MINIGAME_BY_ID.get(game.game)?.name ?? 'Minigame') : 'Cost card';
+  const info = game ? MINIGAME_BY_ID.get(game.game) : undefined;
+  // The game's name ("Dodge"), or its kind when the card shares it ("Puzzle").
+  const kind = !game
+    ? 'Cost card'
+    : info && info.name !== card.name
+      ? info.name
+      : (KIND_WORD[info?.category ?? ''] ?? 'Minigame');
   const fail = card.penaltyText ? cardText(card, card.penaltyText, { at: tier }) : '';
   return fail ? `${kind} · ${fail}` : kind;
 }

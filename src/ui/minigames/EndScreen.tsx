@@ -247,7 +247,7 @@ export function EndScreen({
                   <span className={styles.losses} style={{ color: RED }}>
                     {losses[r.id]!.map((c) => (
                       <span key={c.key} className={styles.loss} title={c.name}>
-                        {c.key.startsWith('r:') ? (
+                        {c.key.startsWith('r:') || c.key.startsWith('s:') ? (
                           <img src={asset(`resources-green/${c.key.slice(2)}.png`)} alt={c.name} />
                         ) : (
                           <b>{c.name.toUpperCase()}</b>

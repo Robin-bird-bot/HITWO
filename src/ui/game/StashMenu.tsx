@@ -164,7 +164,7 @@ function PackMenu({ state, hiker, pick, onDispatch, onClose, onMapTool }: StashM
 
   return (
     <Popout
-      label={`${name}: ${out ? 'take it' : resource ? 'give or return' : itemVerbs(item?.itemId ?? '')}`}
+      label={`${name}: ${out ? 'take it' : itemVerbs(item?.itemId ?? '')}`}
       dragId="inventory"
       focusFirst
       className={styles.menu}

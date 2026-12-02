@@ -1612,6 +1612,8 @@ export type GameEventBody =
       resources: ResourceId[];
       items: ItemId[];
       caps?: number;
+      /** Stats a game stole (Raccoon Shuffle's stat cards; 42-phase-12e.md, section 2). */
+      stats?: Partial<Record<StatName, number>>;
       cause: string;
     }
   | { kind: 'debug'; note: string };

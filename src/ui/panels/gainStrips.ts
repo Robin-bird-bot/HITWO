@@ -13,12 +13,14 @@ import { ASSETS } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
 import { RESOURCES } from '../../content/resources';
-import type { GameEvent, GameState, HikerId, ResourceId } from '../../engine';
+import type { GameEvent, GameState, HikerId, ResourceId, StatName } from '../../engine';
 
 export interface StripChip {
   key: string;
   name: string;
   image?: string;
+  /** A stat (Raccoon Shuffle's stat cards): drawn with its icon. */
+  icon?: 'zap' | 'utensils' | 'heart';
   /** +2 for a gain, −1 for a loss. */
   count: number;
   /** It didn't fit in the pack: lost. */
@@ -38,12 +40,19 @@ export interface Strip {
 const resName = (id: ResourceId) => RESOURCES.find((r) => r.id === id)?.name ?? id;
 
 /** Same things together: 2 Wood is one chip, +2. */
+const STAT_CHIP = {
+  energy: { name: 'Energy', icon: 'zap' },
+  appetite: { name: 'Appetite', icon: 'utensils' },
+  morale: { name: 'Morale', icon: 'heart' },
+} as const;
+
 export function chipsOf(
   resources: readonly ResourceId[],
   items: readonly string[],
   sign: 1 | -1,
   noRoom: readonly ResourceId[] = [],
   noRoomOther = 0,
+  stats: Partial<Record<StatName, number>> = {},
 ): StripChip[] {
   const out: StripChip[] = [];
   const add = (key: string, name: string, image: string | undefined, extra?: { noRoom: true }) => {
@@ -59,6 +68,9 @@ export function chipsOf(
   for (const r of noRoom) add(`x:${r}`, resName(r), ASSETS.resources[r], { noRoom: true });
   if (noRoomOther > 0) {
     out.push({ key: 'x:other', name: 'Resources', count: noRoomOther * sign, noRoom: true });
+  }
+  for (const [stat, n] of Object.entries(stats) as [StatName, number][]) {
+    if (n) out.push({ key: `s:${stat}`, ...STAT_CHIP[stat], count: n * sign });
   }
   return out;
 }
@@ -87,7 +99,7 @@ export function stripsFrom(state: GameState, events: readonly GameEvent[]): Stri
         break;
       }
       case 'lost': {
-        const chips = chipsOf(e.resources, e.items, -1);
+        const chips = chipsOf(e.resources, e.items, -1, [], 0, e.stats);
         if (chips.length) {
           out.push({
             key: `${e.id}`,

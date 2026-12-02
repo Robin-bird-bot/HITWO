@@ -869,7 +869,11 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
       case 'lost':
         lines.push({
           id: e.id,
-          text: stripLine(name(e.hikerId), e.cause, chipsOf(e.resources, e.items, -1)),
+          text: stripLine(
+            name(e.hikerId),
+            e.cause,
+            chipsOf(e.resources, e.items, -1, [], 0, e.stats),
+          ),
           tone: 'injury',
         });
         break;

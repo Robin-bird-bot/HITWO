@@ -877,8 +877,10 @@ export function GameScreen({
     advanceRunRef.current = advanceRun;
   });
   // The group's next hiker goes a moment after the last, once nothing is open.
-  const groupBusy =
-    !!result || !!nightShown || !!weatherShown || !!pendingTile || !!ask || !!stash || !!wonderOpen;
+  // The drop menu (42-phase-12e.md, section 7) is small: the panels stay while it's open.
+  const busyBesidesAsk =
+    !!result || !!nightShown || !!weatherShown || !!pendingTile || !!stash || !!wonderOpen;
+  const groupBusy = busyBesidesAsk || !!ask;
   useEffect(() => {
     if (!run || groupBusy) return;
     const t = window.setTimeout(() => advanceRunRef.current(), BALANCE.ui.groupStepMs);
@@ -1128,6 +1130,8 @@ export function GameScreen({
               : o.kind !== 'use'
                 ? {
                     label: o.label,
+                    // DROP in red (popups.png).
+                    ...(o.kind === 'drop' ? { tone: 'danger' as const } : {}),
                     onChoose: () => {
                       setAsk(null);
                       if (dispatch(o.action)) {
@@ -1300,7 +1304,7 @@ export function GameScreen({
     !!camp ||
     !!loadingBiome ||
     !!state.station ||
-    groupBusy;
+    busyBesidesAsk;
   const wheelAt = selected ? worldToStage(camera, centerOf(selected.tileId)) : null;
   // A window opening over the map closes the wheel (36-phase-12b.md, section 1).
   const [coveredBefore, setCoveredBefore] = useState(windowOpen);

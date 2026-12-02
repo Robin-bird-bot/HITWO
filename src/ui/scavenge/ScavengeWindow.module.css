@@ -705,10 +705,10 @@
 
 .tiredMark {
   position: absolute;
-  top: 6px;
-  right: 8px;
+  top: 8px;
+  right: 12px;
   font-family: var(--font-pixel);
-  font-size: 22px;
+  font-size: 34px;
   line-height: 1;
   color: #f1eadb;
   text-shadow: 0 1px 0 #1d2220;

@@ -316,6 +316,7 @@ export function ScavengeWindow({
                             size={size}
                             faceUp={false}
                             caption={simple ? 'simple' : 'full'}
+                            backCaption="FATIGUED"
                             selected={false}
                             onClick={() => undefined}
                           />

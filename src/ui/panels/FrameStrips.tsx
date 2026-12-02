@@ -10,6 +10,7 @@ import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
 import type { GameState, HikerId } from '../../engine';
 import { hikerColor } from '../../content/characters';
+import { Icon } from '../icons/Icon';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { stripHoldMs, stripsFrom, type Strip } from './gainStrips';
 import styles from './FrameStrips.module.css';
@@ -129,7 +130,13 @@ export function FrameStrips({
               style={{ '--i': i } as React.CSSProperties}
               title={c.name}
             >
-              {c.image ? <img src={c.image} alt="" /> : <span className={styles.dot} />}
+              {c.image ? (
+                <img src={c.image} alt="" />
+              ) : c.icon ? (
+                <Icon name={c.icon} size={24} strokeWidth={2.5} />
+              ) : (
+                <span className={styles.dot} />
+              )}
               <b className={styles.badge}>
                 {c.noRoom ? '' : c.count > 0 ? '+' : '−'}
                 {Math.abs(c.count)}

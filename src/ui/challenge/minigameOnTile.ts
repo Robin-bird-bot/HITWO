@@ -139,7 +139,7 @@ export function lossesOf(
   const out: Record<string, { key: string; name: string; count: number }[]> = {};
   for (const e of after.log) {
     if (e.id < state.nextEventId || e.kind !== 'lost') continue;
-    const chips = chipsOf(e.resources, e.items, -1);
+    const chips = chipsOf(e.resources, e.items, -1, [], 0, e.stats);
     const mine = (out[e.hikerId] ??= []);
     for (const c of chips) {
       const was = mine.find((x) => x.key === c.key);

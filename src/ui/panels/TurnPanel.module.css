@@ -557,7 +557,7 @@ button.itemCard:focus-visible > * {
   font-size: 11px;
 }
 
-/* Resources and bag items you can click (to give or return). */
+/* Resources and bag items you can click or drag (42-phase-12e.md, section 7). */
 button.resource,
 button.itemCard {
   padding: 0;

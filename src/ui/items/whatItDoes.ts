@@ -160,7 +160,8 @@ export function itemVerbs(itemId: string): string {
             : def?.use
               ? 'use'
               : '';
-  return [first, 'give or drop'].filter(Boolean).join(', ');
+  // Giving and dropping are drags now (42-phase-12e.md, section 7).
+  return first || 'look';
 }
 
 export function usesAfter(item: ItemInstance, name: string): string {

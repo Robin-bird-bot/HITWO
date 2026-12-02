@@ -1057,7 +1057,7 @@ export function Resources({
                 hikerId={dragFrom}
                 resource={r.id}
                 title={`${r.name} ×${n}`}
-                aria-label={`${r.name} ×${n}: give or return`}
+                aria-label={`${r.name} ×${n}: drag to a hiker to give it, or over the map to return it`}
                 onClick={(e) =>
                   onPick({ kind: 'resource', id: r.id, top: stageTop(e.currentTarget) })
                 }
