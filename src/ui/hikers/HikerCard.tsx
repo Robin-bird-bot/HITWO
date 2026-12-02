@@ -16,12 +16,19 @@
  *   Puller". In a party spot (`pick`) they're the starting-trait picker.
  * - **The footer:** PATHS (it opens the hiker's Skill Trails) and the
  *   collector's number. The BAG tab, when there's a bag, sits in the middle.
- * - **The back** keeps the old contents: each trait spelled out, the bag.
+ * - **The back** (42-phase-12e.md, section 19): the header with the
+ *   collector's number, a facts row (the morale type and its rule, the
+ *   difficulty band, the households, the starting bag), a band per path with
+ *   its 3 steps as badges in their shapes along a dashed line, and a dark
+ *   reading panel that reads a step out when its badge is hovered or tapped.
+ * - **Badges keep their shape:** a diamond always on, a circle usable, a
+ *   rounded square a toggle. Each front path row ends with its Tier I badge.
  *
- * A click (or Space) turns it over, in place. Hovering tilts it a little
- * toward the pointer and rises it, with a holo shine following the pointer;
- * none of that under reduced motion. Locked hikers keep their silhouette, in
- * a grey frame, with no paths.
+ * A click (or Space) turns it over in place, unless `onPress` takes the click
+ * (the selection screen lifts the card instead, and the lifted card turns
+ * with `turn`). Hovering tilts it a little toward the pointer and rises it,
+ * with a holo shine following the pointer; none of that under reduced
+ * motion. Locked hikers keep their silhouette, in a grey frame, with no paths.
  */
 import { sfx } from '../../audio/engine';
 import {
@@ -30,9 +37,11 @@ import {
   type CSSProperties,
   type HTMLAttributes,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
 } from 'react';
+import { CLASS_NAMES } from '../../content/classes';
 import { BALANCE } from '../../config/balance';
 import { mergeHandlers } from '../app/mergeHandlers';
 import { useReducedMotion } from '../app/useReducedMotion';
@@ -41,12 +50,16 @@ import { BADGE_COLORS } from '../traits/badges';
 import { traitIconUrl } from '../traits/traitIcons';
 import { Glyph } from '../trails/classGlyphs';
 import { CLASS_GLYPHS, MORALE_GLYPHS } from '../trails/glyphPaths';
+import { shade, SHAPE, stepLook } from '../trails/stepLook';
+import { marked } from '../trails/trailsView';
 import {
   cardFor,
+  stepReadout,
   type CardPath,
   type CardRow,
   type CardTree,
   type HikerCardData,
+  type StepReadout,
 } from './cardData';
 import styles from './HikerCard.module.css';
 import { useFit } from './fitText';
@@ -81,6 +94,9 @@ export function HikerCard({
   pick,
   noFlip = false,
   shine = false,
+  onPress,
+  turn,
+  outline,
 }: {
   /** A roster id. */
   hikerId: string;
@@ -107,16 +123,23 @@ export function HikerCard({
   noFlip?: boolean;
   /** The holo shine shows without hovering (the Paths window's card). */
   shine?: boolean;
+  /** Takes the click instead of turning the card over (the selection screen lifts it). */
+  onPress?(e?: MouseEvent<HTMLDivElement>): void;
+  /** The lifted card: turned this many degrees (a half turn shows the back), either way. */
+  turn?: number | undefined;
+  /** Grouped by class: this path's row is outlined, and nothing is dimmed. */
+  outline?: string | undefined;
 }) {
   const [own, setOwn] = useState(defaultFlipped);
-  const flipped = side ? side === 'back' : !noFlip && (flippedProp ?? own);
+  const turned = turn !== undefined ? Math.abs(Math.round(turn / 180)) % 2 === 1 : undefined;
+  const flipped = side ? side === 'back' : (turned ?? (!noFlip && (flippedProp ?? own)));
   const data = cardFor(hikerId);
   const reduced = useReducedMotion();
   const paths = usePaths();
   if (!data) return null;
 
   const box = { width: CARD_W * scale, height: CARD_H * scale };
-  const picked = pick ? pick.start : start;
+  const picked = pick ? pick.start : (start ?? outline);
   const canPaths = !!paths && !!data.trees && !data.locked;
   const openPaths = canPaths ? () => paths?.open(hikerId) : undefined;
   const front = (
@@ -129,15 +152,21 @@ export function HikerCard({
       showPaths={canPaths}
     />
   );
+  const turning = turn !== undefined;
   const sides = (
     <div className={styles.scaler} style={{ transform: `scale(${scale})` }}>
-      {side || noFlip ? (
+      {side || (noFlip && !turning) ? (
         <div className={styles.static}>{side === 'back' ? <Back data={data} /> : front}</div>
       ) : (
         <div
           className={styles.flipper}
           data-flipped={flipped || undefined}
-          style={{ '--flip-ms': `${BALANCE.ui.cardFlipMs}ms` } as CSSProperties}
+          style={
+            {
+              '--flip-ms': `${turning ? BALANCE.ui.cardLift.turnMs : BALANCE.ui.cardFlipMs}ms`,
+              ...(turning ? { transform: `rotateY(${turn}deg)` } : {}),
+            } as CSSProperties
+          }
         >
           <div className={styles.front} aria-hidden={flipped || undefined}>
             {front}
@@ -151,7 +180,7 @@ export function HikerCard({
     </div>
   );
 
-  if (side || data.locked) {
+  if (side || (data.locked && !onPress && !turning)) {
     return (
       <div
         className={className ? `${styles.card} ${className}` : styles.card}
@@ -193,14 +222,15 @@ export function HikerCard({
   };
   const handlers = mergeHandlers<HTMLAttributes<HTMLDivElement>>(
     {
-      onClick: () => flip(),
+      onClick: (e: MouseEvent<HTMLDivElement>) => (onPress ? onPress(e) : flip()),
       onPointerMove: tiltTo,
       onPointerLeave: untilt,
       onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === ' ' || (e.key === 'Enter' && !onEnter)) {
           e.preventDefault();
-          flip();
+          if (onPress) onPress();
+          else flip();
         } else if (e.key === 'Enter' && onEnter) {
           e.preventDefault();
           onEnter();
@@ -212,14 +242,18 @@ export function HikerCard({
     },
     rootProps ?? {},
   );
-  const label = noFlip
-    ? data.label
-    : `${data.label} ${flipped ? 'Showing the back.' : 'Click to turn it over.'}`;
+  const label = turning
+    ? `${data.label} ${flipped ? 'Showing the back.' : 'Showing the front.'}`
+    : onPress
+      ? `${data.label} Click to lift it up and read it.`
+      : noFlip
+        ? data.label
+        : `${data.label} ${flipped ? 'Showing the back.' : 'Click to turn it over.'}`;
   return (
     <div
-      role={noFlip ? 'group' : 'button'}
+      role={noFlip && !onPress ? 'group' : 'button'}
       tabIndex={0}
-      {...(noFlip ? {} : { 'aria-pressed': flipped })}
+      {...(noFlip || onPress || turning ? {} : { 'aria-pressed': flipped })}
       aria-label={label}
       {...handlers}
       className={[styles.card, styles.live, className, rootProps?.className]
@@ -448,6 +482,7 @@ function PathRows({
           <b>{p.name}</b>
           <i>{p.sub}</i>
         </span>
+        {p.first && <StepShapeBadge stepId={p.first} size={22} />}
       </>
     );
     const vars = { '--pc': p.color } as CSSProperties;
@@ -498,27 +533,209 @@ function PathRows({
   );
 }
 
-/** A designed hiker's back: the 3 trees, each with its 3 traits' names. */
-function TreesBack({ trees }: { trees: readonly CardTree[] }) {
+/**
+ * A step as a small badge in its shape (42-phase-12e.md, section 19): a
+ * diamond always on or a gift, a circle usable, a rounded square a toggle;
+ * the class color, with its icon (or the class glyph) in white.
+ */
+export function StepShapeBadge({ stepId, size }: { stepId: string; size: number }) {
+  const look = stepLook(stepId);
+  if (!look) return null;
+  const icon = traitIconUrl(stepId);
   return (
-    <div className={styles.trees}>
-      {trees.map((t) => (
-        <div key={t.id} className={styles.tree} style={{ '--c': t.color } as CSSProperties}>
-          <span className={styles.treeName}>{t.name}</span>
-          {t.steps.map((step, i) => (
-            <span key={step.stepId} className={styles.treeStep} title={step.text}>
-              <span className={styles.treeTier}>{['I', 'II', 'III'][i]}</span>
-              {step.name}
-              {step.upgrade && <span className={styles.treeUp}>▲</span>}
+    <span
+      className={styles.badge}
+      data-shape={SHAPE[look.step.kind]}
+      style={
+        {
+          '--pc': look.color,
+          '--pd': shade(look.color, 0.55),
+          '--bs': `${size}px`,
+        } as CSSProperties
+      }
+      title={look.step.name}
+      aria-hidden="true"
+    >
+      {icon ? (
+        <span
+          className={styles.badgeArt}
+          style={{ maskImage: `url(${icon})`, WebkitMaskImage: `url(${icon})` }}
+        />
+      ) : (
+        <Glyph path={CLASS_GLYPHS[look.cls]} size={size * 0.5} color="#ffffff" strokeWidth={2.6} />
+      )}
+    </span>
+  );
+}
+
+/** "No. 03". */
+const shortNo = (data: HikerCardData) =>
+  data.collector ? `No. ${String(data.collector.no).padStart(2, '0')}` : '';
+
+/** The back's facts: the morale type and its rule, the difficulty band, the households, the bag. */
+function Facts({ data }: { data: HikerCardData }) {
+  return (
+    <div className={styles.facts}>
+      {data.morale && (
+        <span className={styles.factMorale}>
+          {data.morale.name} · {data.morale.rule}
+        </span>
+      )}
+      {data.band && (
+        <span className={styles.fact} style={{ background: data.band.color }}>
+          {data.band.label}
+        </span>
+      )}
+      {data.households.map((h) => (
+        <span key={h.name} className={styles.fact} style={{ background: h.color }}>
+          {h.name.toUpperCase()}
+        </span>
+      ))}
+      {data.bag && <span className={styles.factBag}>Starts with: {data.bag}</span>}
+    </div>
+  );
+}
+
+/** A path's band: its class on its color, then its 3 steps along a dashed line. */
+function PathBand({
+  tree,
+  reading,
+  onRead,
+}: {
+  tree: CardTree;
+  reading: string | null;
+  onRead(stepId: string): void;
+}) {
+  return (
+    <div className={styles.band} style={{ '--pc': tree.color } as CSSProperties}>
+      <span className={styles.bandLabel}>
+        <Glyph path={CLASS_GLYPHS[tree.cls]} size={15} color="#ffffff" strokeWidth={2.2} />
+        {CLASS_NAMES[tree.cls].toUpperCase()}
+      </span>
+      <span className={styles.bandTrail}>
+        {tree.steps.map((st) => (
+          <button
+            key={st.stepId}
+            type="button"
+            className={styles.bandStep}
+            data-on={reading === st.stepId || undefined}
+            aria-label={`${st.name}: read it`}
+            onPointerEnter={() => onRead(st.stepId)}
+            onFocus={() => onRead(st.stepId)}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onRead(st.stepId);
+            }}
+          >
+            <StepShapeBadge stepId={st.stepId} size={24} />
+            <span className={styles.bandName}>{st.name}</span>
+            <span className={styles.dots} aria-hidden="true">
+              {Array.from({ length: st.levels }, (_, i) => (
+                <i key={i} />
+              ))}
+            </span>
+          </button>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/** A level's words, with what's new in yellow (a toggle reads "On: …" and "Off: …"). */
+function LevelWords({ words }: { words: StepReadout['levels'][number]['words'] }) {
+  const changed = (words.changed ?? []).map((c) => c.replace(/^(on|off): /, ''));
+  const paras =
+    words.kind === 'toggle'
+      ? [
+          { label: 'On: ', text: words.on ?? '' },
+          { label: 'Off: ', text: words.off ?? '' },
+        ]
+      : [{ label: '', text: words.text ?? '' }];
+  return (
+    <>
+      {paras.map((p) => (
+        <span key={p.label} className={styles.readPara}>
+          {p.label && <b>{p.label}</b>}
+          {marked(p.text, changed).map((part, i) =>
+            part.changed ? (
+              <span key={i} className={styles.readNew}>
+                {part.text}
+              </span>
+            ) : (
+              <span key={i}>{part.text}</span>
+            ),
+          )}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** The dark reading panel: a hovered or tapped step, read out with every level. */
+function Reading({ readout, empty }: { readout: StepReadout | undefined; empty: string }) {
+  return (
+    <div className={styles.read} role="status">
+      {readout ? (
+        <>
+          <b className={styles.readName}>{readout.name}</b>
+          <span className={styles.readMeta}>{readout.meta}</span>
+          {readout.levels.map((l) => (
+            <span key={l.n} className={styles.readLevel}>
+              {readout.levels.length > 1 && <em>L{l.n} </em>}
+              <LevelWords words={l.words} />
             </span>
           ))}
-        </div>
-      ))}
+        </>
+      ) : (
+        <span className={styles.readHint}>{empty}</span>
+      )}
     </div>
   );
 }
 
 function Back({ data }: { data: HikerCardData }) {
+  const [reading, setReading] = useState<string | null>(null);
+  if (data.locked) {
+    return (
+      <div className={styles.frame} style={frameVars(data)} data-locked>
+        <div className={styles.inner}>
+          <Header data={data} />
+          <div className={styles.detail}>
+            <Reading readout={undefined} empty="Their paths come in a later update." />
+          </div>
+        </div>
+      </div>
+    );
+  }
+  if (data.trees) {
+    return (
+      <div className={styles.frame} style={frameVars(data)}>
+        <div className={styles.inner}>
+          <div className={styles.head}>
+            <span className={styles.fam}>
+              <FamilyMark icon={data.family} className={styles.famMark} />
+            </span>
+            {data.variant && <FamilyMark icon="variant" className={styles.star} />}
+            <span className={styles.nameBox}>
+              <FitLine text={data.name.toUpperCase()} size={21} pad={4} className={styles.name} />
+            </span>
+            <span className={styles.backNo}>{shortNo(data)}</span>
+          </div>
+          <div className={styles.detail}>
+            <Facts data={data} />
+            {data.trees.map((t) => (
+              <PathBand key={t.id} tree={t} reading={reading} onRead={setReading} />
+            ))}
+            <Reading
+              readout={reading ? stepReadout(data.id, reading) : undefined}
+              empty="Hover a trait to read it."
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
   const dense = data.rows.length >= 4;
   return (
     <div className={styles.frame} style={frameVars(data)}>
@@ -533,15 +750,11 @@ function Back({ data }: { data: HikerCardData }) {
           ))}
         </div>
         <div className={styles.backBody}>
-          {data.trees ? (
-            <TreesBack trees={data.trees} />
-          ) : (
-            <div className={styles.rows} data-dense={dense || undefined}>
-              {data.rows.map((row, i) => (
-                <Row key={i} row={row} />
-              ))}
-            </div>
-          )}
+          <div className={styles.rows} data-dense={dense || undefined}>
+            {data.rows.map((row, i) => (
+              <Row key={i} row={row} />
+            ))}
+          </div>
           {data.bag && <div className={styles.bagBar}>{data.bag.toUpperCase()}</div>}
         </div>
       </div>

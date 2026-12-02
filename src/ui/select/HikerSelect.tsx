@@ -16,22 +16,41 @@
  *   change until START). BY STARTING TRAIT lists each hiker once per start.
  * - Phase 12d (41-phase-12d.md, sections 1 and 2): the cards are trading
  *   cards, 5 to a row in the list, and the spots use the same card, whose
- *   path rows pick the starting trait. A flipped card turns in place. PATHS
- *   (or P on a focused card) opens the hiker's Skill Trails, look only.
+ *   path rows pick the starting trait. PATHS (or P on a focused card) opens
+ *   the hiker's Skill Trails, look only.
+ * - Phase 12e (42-phase-12e.md, sections 18 and 19): the bar's ORDER and
+ *   GROUP BY drop-downs and ONE CARD PER PATH, the category strip (a click
+ *   hides or shows a group; the magnifier jumps to it), and a click on a card
+ *   lifts it to the middle, where a click on its left or right side turns it
+ *   over and a click anywhere else (or Esc) puts it back.
  */
 import { sfx } from '../../audio/engine';
-import { useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
+import { BALANCE } from '../../config/balance';
 import { PARTY_COLORS } from '../../content/partyColors';
 import { ROSTER, ROSTER_BY_ID } from '../../content/roster';
 import { useDeviceSetting } from '../app/deviceSetting';
+import { useReducedMotion } from '../app/useReducedMotion';
 import { useShowDifficulty } from '../debug/debugFlags';
 import type { HikerSetup } from '../../engine/newGame';
 import { useDrag, useDragState, useDrop } from '../drag/drag';
 import { DragLayer } from '../drag/DragLayer';
 import { cardFor } from '../hikers/cardData';
-import { HikerCard } from '../hikers/HikerCard';
+import { CARD_H, CARD_W, HikerCard } from '../hikers/HikerCard';
+import { FamilyMark } from '../hikers/HikerPortrait';
 import { PathsContext } from '../hikers/pathsContext';
 import { Icon } from '../icons/Icon';
+import { Glyph } from '../trails/classGlyphs';
+import { CLASS_GLYPHS, MORALE_GLYPHS } from '../trails/glyphPaths';
 import { PreviewLayer } from '../preview/PreviewLayer';
 import { PathsWindow } from './PathsWindow';
 import styles from './HikerSelect.module.css';
@@ -54,14 +73,22 @@ import {
   type Starts,
 } from './selection';
 import {
-  cardKey,
-  FILTERS,
-  HIKER_SORT,
-  sortHikers,
-  SORTS,
-  type FilterId,
+  cardCount,
+  categoryCount,
+  GROUPS,
+  HIDDEN_GROUPS,
+  hiddenFor,
+  HIKER_GROUP,
+  HIKER_ORDER,
+  listHikers,
+  ONE_CARD_PER_PATH,
+  ORDERS,
+  pickCount,
+  toggleHidden,
+  type Category,
+  type CategoryGlyph,
   type HikerGroup,
-  type Ribbon,
+  type ListEntry,
 } from './sorting';
 
 /** A list card: 240 × 336, 5 to a row (41-phase-12d.md, section 1). */
@@ -113,13 +140,54 @@ function SelectScreen({
   const withStart = (hikerId: string, start?: string) => {
     if (start) setStarts((s) => ({ ...s, [hikerId]: start }));
   };
-  const [filter, setFilter] = useState<FilterId>('all');
-  const sort = useDeviceSetting(HIKER_SORT);
-  const groups = useMemo(() => sortHikers(ROSTER, sort, filter), [sort, filter]);
+  const order = useDeviceSetting(HIKER_ORDER);
+  const grouping = useDeviceSetting(HIKER_GROUP);
+  const perPath = useDeviceSetting(ONE_CARD_PER_PATH) === 'on';
+  const hiddenJson = useDeviceSetting(HIDDEN_GROUPS);
+  const hidden = useMemo(() => hiddenFor(hiddenJson, grouping), [hiddenJson, grouping]);
+  const { groups, categories } = useMemo(
+    () => listHikers(ROSTER, { order, group: grouping, perPath, hidden }),
+    [order, grouping, perPath, hidden],
+  );
   const showDifficulty = useShowDifficulty();
   const listRef = useRef<HTMLDivElement>(null);
-  /** A new filter or sort starts the list from the top. */
+  /** A new order or grouping starts the list from the top. */
   const toTop = () => listRef.current?.scrollTo({ top: 0 });
+  /** The magnifier: show the group if it's hidden, scroll smoothly to its ribbon, and flash it. */
+  const [flash, setFlash] = useState<{ key: string; n: number } | null>(null);
+  const reduced = useReducedMotion();
+  // After the group shows (it may have been hidden), scroll to its ribbon.
+  useEffect(() => {
+    const list = listRef.current;
+    const el = flash && list?.querySelector<HTMLElement>(`[data-group="${flash.key}"]`);
+    if (!el || !list) return;
+    list.scrollTo({
+      top: el.offsetTop - 6,
+      behavior: reduced ? 'auto' : 'smooth',
+    });
+  }, [flash, reduced]);
+  const findGroup = (key: string) => {
+    if (hidden.has(key)) HIDDEN_GROUPS.set(toggleHidden(hiddenJson, grouping, key, false));
+    setFlash((f) => ({ key, n: (f?.n ?? 0) + 1 }));
+  };
+  /** The card lifted to the middle (42-phase-12e.md, section 19). */
+  const [lifted, setLifted] = useState<Lifted | null>(null);
+  const screenRef = useRef<HTMLDivElement>(null);
+  /** Where a card sits on the stage (the stage is scaled to fit the window). */
+  const rectOf = (key: string): Rect | null => {
+    const root = screenRef.current;
+    const el = root?.querySelector<HTMLElement>(`[data-lift-key="${CSS.escape(key)}"]`);
+    if (!root || !el) return null;
+    const box = root.getBoundingClientRect();
+    const k = box.width / 1600 || 1;
+    const r = el.getBoundingClientRect();
+    return { x: (r.left - box.left) / k, y: (r.top - box.top) / k, w: r.width / k };
+  };
+  const lift = (card: Omit<Lifted, 'from'>) => {
+    if (lifted) return;
+    const from = rectOf(card.key);
+    if (from) setLifted({ ...card, from });
+  };
   const drag = useDragState();
   const picking = drag?.payload.kind === 'pick' ? drag.payload : null;
   /** The Paths window's hiker, and the list's hikers with paths, in order. */
@@ -128,13 +196,21 @@ function SelectScreen({
     () => [
       ...new Set(
         groups
-          .flatMap((g) => g.hikers.filter((h) => !h.locked && cardFor(h.id)?.trees))
-          .map((h) => h.id),
+          .flatMap((g) => g.cards.filter((c) => !c.hiker.locked && cardFor(c.hiker.id)?.trees))
+          .map((c) => c.hiker.id),
       ),
     ],
     [groups],
   );
-  const opener = useMemo(() => ({ open: (id: string) => setPaths(id) }), [setPaths]);
+  const opener = useMemo(
+    () => ({
+      open: (id: string) => {
+        setLifted(null);
+        setPaths(id);
+      },
+    }),
+    [setPaths],
+  );
 
   const spots = useDrop('spot', {
     accepts: (p, arg) => p.kind === 'pick' && canPlace(party, p.hikerId, Number(arg)),
@@ -164,12 +240,12 @@ function SelectScreen({
 
   return (
     <PathsContext.Provider value={opener}>
-      <div className={styles.screen} {...away.props()}>
+      <div ref={screenRef} className={styles.screen} {...away.props()}>
         <header className={styles.top}>
           <h1 className={styles.heading}>CHOOSE YOUR HIKERS</h1>
           <p className={styles.help}>
-            Drag a card into a spot. Click a card to flip it, or press PATHS to see their Skill
-            Trails. Start with 1 to 4 hikers.
+            Drag a card into a spot. Click a card to lift it up and read it; click its left or right
+            side to turn it over. Start with 1 to 4 hikers.
           </p>
         </header>
         <div className={styles.actions}>
@@ -220,62 +296,96 @@ function SelectScreen({
               }}
               start={id ? starts[id] : undefined}
               onPickStart={(tree) => id && setStarts((s) => ({ ...s, [id]: tree }))}
+              up={lifted?.key === `spot-${i}`}
+              onLift={() =>
+                id &&
+                lift({
+                  key: `spot-${i}`,
+                  hikerId: id,
+                  ...(starts[id] ? { outline: starts[id] } : {}),
+                })
+              }
             />
           ))}
         </div>
 
         <div className={styles.listBar}>
-          <span className={styles.listTitle}>HIKERS</span>
-          {FILTERS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              className={styles.chip}
-              aria-pressed={filter === id}
-              onClick={() => {
-                setFilter(id);
-                toTop();
-              }}
-            >
-              {label}
-            </button>
-          ))}
-          <div className={styles.sort}>
-            <span className={styles.sortWord}>SORT</span>
-            <div className={styles.sortOptions} role="group" aria-label="Sort">
-              {SORTS.map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={styles.sortOption}
-                  aria-pressed={sort === id}
-                  data-sound="select.sort"
-                  onClick={() => {
-                    HIKER_SORT.set(id);
-                    toTop();
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <h2 className={styles.listTitle}>
+            HIKERS <small>· {pickCount(ROSTER)}</small>
+          </h2>
+          <Dropdown
+            word="ORDER"
+            value={order}
+            options={ORDERS}
+            onPick={(id) => {
+              HIKER_ORDER.set(id);
+              toTop();
+            }}
+          />
+          <Dropdown
+            word="GROUP BY"
+            value={grouping}
+            options={GROUPS}
+            onPick={(id) => {
+              HIKER_GROUP.set(id);
+              toTop();
+            }}
+          />
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={perPath}
+            className={styles.check}
+            data-sound="select.sort"
+            onClick={() => ONE_CARD_PER_PATH.set(perPath ? 'off' : 'on')}
+          >
+            <i aria-hidden="true" />
+            ONE CARD PER PATH
+          </button>
         </div>
 
         <div ref={listRef} className={styles.list} data-removing={removing || undefined}>
+          {categories.length > 0 && (
+            <div className={styles.strip}>
+              {categories.map((c) => (
+                <CategoryChip
+                  key={c.key}
+                  category={c}
+                  hidden={hidden.has(c.key)}
+                  onToggle={() => HIDDEN_GROUPS.set(toggleHidden(hiddenJson, grouping, c.key))}
+                  onFind={() => findGroup(c.key)}
+                />
+              ))}
+              <p className={styles.stripNote}>
+                Click a category to show or hide it. Hover one and press the magnifier to jump to
+                it.
+              </p>
+            </div>
+          )}
           {groups.map((group) => (
             <Group
               key={group.key}
               group={group}
               party={party}
               starts={starts}
-              lifted={picking?.spot === null ? picking : null}
+              dragged={picking?.spot === null ? picking : null}
+              up={lifted?.key}
+              flash={flash?.key === group.key ? flash.n : undefined}
               showDifficulty={showDifficulty}
               onAdd={addHiker}
+              onLift={lift}
             />
           ))}
         </div>
         {removing && <div className={styles.removeHint}>DROP TO REMOVE</div>}
+        {lifted && (
+          <LiftedCard
+            key={lifted.key}
+            lifted={lifted}
+            backTo={() => rectOf(lifted.key)}
+            onDone={() => setLifted(null)}
+          />
+        )}
         {paths && (
           <PathsWindow
             hikerId={paths}
@@ -298,138 +408,487 @@ function Ghost({ hikerId, start }: { hikerId: string; start?: string | undefined
   );
 }
 
-/** A ribbon across the list (none for DEFAULT), then the group's cards. */
+/** A category's glyph: its class, morale type, species mark, difficulty bars or a house. */
+function CategoryIcon({ glyph, size }: { glyph: CategoryGlyph; size: number }) {
+  const path = (() => {
+    switch (glyph.kind) {
+      case 'class':
+        return CLASS_GLYPHS[glyph.cls];
+      case 'morale':
+        return MORALE_GLYPHS[glyph.id];
+      case 'bars':
+        return BARS[glyph.n - 1] ?? BARS[0] ?? '';
+      case 'house':
+        return HOUSE;
+      case 'unknown':
+        return UNKNOWN;
+      case 'family':
+        return undefined;
+    }
+  })();
+  if (glyph.kind === 'family') {
+    return <FamilyMark icon={glyph.family} className={styles.catMark} />;
+  }
+  return <Glyph path={path ?? ''} size={size} color="#ffffff" strokeWidth={2.2} />;
+}
+
+/** Difficulty's bars (1 to 4), a house for Family, and a mark for "Not set yet" (the prototype's). */
+const BARS = [
+  'M6 18h3v-3H6z',
+  'M6 18h3v-3H6zM11 18h3v-6h-3z',
+  'M6 18h3v-3H6zM11 18h3v-6h-3zM16 18h3v-9h-3z',
+  'M4 18h3v-3H4zM9 18h3v-6H9zM14 18h3v-9h-3zM19 18h2V6h-2z',
+];
+const HOUSE = 'M4 11l8-7 8 7M6 9v11h12V9M10 20v-5h4v5';
+const UNKNOWN = 'M12 8v5M12 16h.01';
+const MAGNIFIER = 'M10 10m-6 0a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M14.5 14.5L20 20';
+
+/** A chip in the strip: a click hides or shows the group; the magnifier on hover jumps to it. */
+function CategoryChip({
+  category,
+  hidden,
+  onToggle,
+  onFind,
+}: {
+  category: Category;
+  hidden: boolean;
+  onToggle(): void;
+  onFind(): void;
+}) {
+  return (
+    <span className={styles.cat} data-hidden={hidden || undefined}>
+      <button
+        type="button"
+        className={styles.catButton}
+        aria-pressed={!hidden}
+        aria-label={`${category.name}: ${categoryCount(category)}. ${hidden ? 'Hidden.' : 'Shown.'}`}
+        title={hidden ? 'Click to show' : 'Click to hide'}
+        style={{ '--cc': category.color } as CSSProperties}
+        onClick={onToggle}
+      >
+        <span className={styles.catIcon}>
+          <CategoryIcon glyph={category.glyph} size={18} />
+        </span>
+        <span className={styles.catWords}>
+          <b>{category.name.toUpperCase()}</b>
+          <small>{categoryCount(category)}</small>
+        </span>
+      </button>
+      <button
+        type="button"
+        className={styles.find}
+        aria-label={`Go to ${category.name}`}
+        title={`Go to ${category.name}`}
+        onClick={onFind}
+      >
+        <Glyph path={MAGNIFIER} size={12} color="#f0b544" strokeWidth={3} />
+      </button>
+    </span>
+  );
+}
+
+/** A drop-down: its word, the current choice, and the list it opens (a ✓ on the current one). */
+function Dropdown<T extends string>({
+  word,
+  value,
+  options,
+  onPick,
+}: {
+  word: string;
+  value: T;
+  options: readonly (readonly [T, string])[];
+  onPick(id: T): void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setOpen(false);
+    };
+    window.addEventListener('pointerdown', away, true);
+    window.addEventListener('keydown', esc, true);
+    return () => {
+      window.removeEventListener('pointerdown', away, true);
+      window.removeEventListener('keydown', esc, true);
+    };
+  }, [open]);
+  const label = options.find(([id]) => id === value)?.[1] ?? value;
+  return (
+    <div className={styles.ctl} ref={ref}>
+      <span className={styles.ctlWord}>{word}</span>
+      <div className={styles.dd} data-open={open || undefined}>
+        <button
+          type="button"
+          className={styles.ddButton}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-label={`${word}: ${label}`}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {label}
+          <span aria-hidden="true">▾</span>
+        </button>
+        {open && (
+          <ul className={styles.ddList} role="listbox" aria-label={word}>
+            {options.map(([id, text]) => (
+              <li key={id} role="option" aria-selected={id === value}>
+                <button
+                  type="button"
+                  data-sound="select.sort"
+                  onClick={() => {
+                    setOpen(false);
+                    if (id !== value) onPick(id);
+                  }}
+                >
+                  {text}
+                  {id === value && <span aria-hidden="true">✓</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** A ribbon across the list (none when GROUP BY is None), then the group's cards. */
 function Group({
   group,
   party,
   starts,
-  lifted,
+  dragged,
+  up,
+  flash,
   showDifficulty,
   onAdd,
+  onLift,
 }: {
   group: HikerGroup;
   party: Party;
   starts: Starts;
   /** The list card being dragged, if any. */
-  lifted: { hikerId: string; copy?: string; start?: string } | null;
+  dragged: { hikerId: string; copy?: string; start?: string } | null;
+  /** The lifted card's key: its place stays empty. */
+  up: string | undefined;
+  /** Bumped by the magnifier: the group flashes once. */
+  flash: number | undefined;
   showDifficulty: boolean;
   onAdd(id: string, start?: string): void;
+  onLift(card: Omit<Lifted, 'from'>): void;
 }) {
+  const c = group.category;
   return (
-    <section className={styles.group} aria-label={group.ribbon?.label ?? 'Hikers'}>
-      {group.ribbon && <RibbonBar ribbon={group.ribbon} />}
+    <section
+      className={styles.group}
+      data-group={group.key}
+      id={`group-${group.key}`}
+      aria-label={c?.name ?? 'Hikers'}
+    >
+      {c && (
+        <h2
+          key={flash}
+          className={styles.ribbon}
+          data-flash={flash !== undefined || undefined}
+          style={{ background: c.color }}
+        >
+          <CategoryIcon glyph={c.glyph} size={18} />
+          {c.name.toUpperCase()}
+          <span className={styles.ribbonCount}>· {cardCount(group.cards.length)}</span>
+        </h2>
+      )}
       <div className={styles.grid}>
-        {group.hikers.map((h) => (
-          <ListCard
-            key={cardKey(h)}
-            hikerId={h.id}
-            start={h.start}
-            locked={!!h.locked}
-            copy={group.key}
-            party={party}
-            starts={starts}
-            lifted={
-              lifted?.hikerId === h.id && lifted.copy === group.key && lifted.start === h.start
-            }
-            difficulty={showDifficulty ? h.difficulty : undefined}
-            onAdd={onAdd}
-          />
-        ))}
+        {group.cards.map((entry) => {
+          const key = `${group.key}/${entry.key}`;
+          return (
+            <ListCard
+              key={entry.key}
+              entry={entry}
+              liftKey={key}
+              copy={group.key}
+              party={party}
+              starts={starts}
+              dragged={
+                dragged?.hikerId === entry.hiker.id &&
+                dragged.copy === group.key &&
+                dragged.start === entry.start
+              }
+              up={up === key}
+              difficulty={showDifficulty ? entry.hiker.difficulty : undefined}
+              onAdd={onAdd}
+              onLift={() =>
+                onLift({
+                  key,
+                  hikerId: entry.hiker.id,
+                  ...(entry.start ? { start: entry.start } : {}),
+                  ...(entry.outline ? { outline: entry.outline } : {}),
+                })
+              }
+            />
+          );
+        })}
       </div>
     </section>
   );
 }
 
-/** A colored bar with notched ends: the group's name and how many hikers. */
-function RibbonBar({ ribbon }: { ribbon: Ribbon }) {
-  return (
-    <h2 className={styles.ribbon} style={{ background: ribbon.color }}>
-      {ribbon.label}
-      <span className={styles.ribbonCount}>{ribbon.count}</span>
-    </h2>
-  );
-}
-
 function ListCard({
-  hikerId,
-  start,
-  locked,
+  entry,
+  liftKey,
   copy,
   party,
   starts,
-  lifted,
+  dragged,
+  up,
   difficulty,
   onAdd,
+  onLift,
 }: {
-  hikerId: string;
-  /** BY STARTING TRAIT: the tree this card starts with. */
-  start: string | undefined;
-  /** Locked (Phase 10.7): a silhouette that can't be picked, flipped or dragged. */
-  locked: boolean;
-  /** Which group this copy is in (Mom shows in two families). */
+  entry: ListEntry;
+  liftKey: string;
+  /** Which group this copy is in (Mom shows in several). */
   copy: string;
   party: Party;
   starts: Starts;
   /** Being dragged: a dashed outline stays in its place. */
-  lifted: boolean;
+  dragged: boolean;
+  /** Lifted to the middle: its place stays empty. */
+  up: boolean;
   /** Debug only: the hidden difficulty, in the corner. */
   difficulty: number | undefined;
   onAdd(id: string, start?: string): void;
+  onLift(): void;
 }) {
+  const hikerId = entry.hiker.id;
+  const start = entry.start;
+  const locked = !!entry.hiker.locked;
+  // A click lifts the card a moment later, unless it's the first of a double-click (add).
+  const wait = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(wait.current), []);
+  const press = (e?: MouseEvent<HTMLDivElement>) => {
+    window.clearTimeout(wait.current);
+    if (e && e.detail > 1) return;
+    if (!e) {
+      onLift();
+      return;
+    }
+    wait.current = window.setTimeout(onLift, BALANCE.ui.cardLift.waitMs);
+  };
+  const addNow = () => {
+    window.clearTimeout(wait.current);
+    onAdd(hikerId, start);
+  };
   const drag = useDrag(
     locked ? null : { kind: 'pick', hikerId, spot: null, copy, ...(start ? { start } : {}) },
     locked ? null : <Ghost hikerId={hikerId} start={start} />,
   );
   const spot = spotOf(party, hikerId);
   const inWay = spot < 0 && !locked ? blocker(party, hikerId) : undefined;
-  // BY STARTING TRAIT: once the hiker is in, their other starts grey out.
+  // One card per path: once the hiker is in, their other starts grey out.
   const otherStart = spot >= 0 && !!start && starts[hikerId] !== start;
+  const corner = difficulty !== undefined && (
+    <span className={styles.difficulty} data-difficulty={difficulty} title="Hidden difficulty">
+      {difficulty}
+    </span>
+  );
   if (locked) {
     return (
       <div className={styles.cell}>
-        <div className={styles.cellCard} data-locked>
-          <HikerCard hikerId={hikerId} scale={LIST_SCALE} />
+        <div
+          className={styles.cellCard}
+          data-locked
+          data-lift-key={liftKey}
+          data-up={up || undefined}
+        >
+          <HikerCard hikerId={hikerId} scale={LIST_SCALE} onPress={onLift} />
         </div>
-        {difficulty !== undefined && (
-          <span
-            className={styles.difficulty}
-            data-difficulty={difficulty}
-            title="Hidden difficulty"
-          >
-            {difficulty}
-          </span>
-        )}
+        {corner}
       </div>
     );
   }
+  const startTree = start ? cardFor(hikerId)?.paths.find((p) => p.id === start) : undefined;
   return (
     <div className={styles.cell}>
       <div
         className={styles.cellCard}
         data-dim={spot >= 0 || !!inWay || undefined}
-        data-lifted={lifted || undefined}
+        data-lifted={dragged || undefined}
+        data-lift-key={liftKey}
+        data-up={up || undefined}
       >
         <HikerCard
           hikerId={hikerId}
           start={start}
+          outline={entry.outline}
           scale={LIST_SCALE}
-          onEnter={() => onAdd(hikerId, start)}
-          rootProps={{ ...drag, onDoubleClick: () => onAdd(hikerId, start) }}
+          onEnter={addNow}
+          onPress={press}
+          rootProps={{ ...drag, onDoubleClick: addNow }}
         />
       </div>
+      {startTree && !up && (
+        <span className={styles.startTag} style={{ background: startTree.color }}>
+          {startTree.name.replace(/ (Path|Trail|Loop)$/, '').toUpperCase()} START
+        </span>
+      )}
       {spot >= 0 && !otherStart && (
         <span className={styles.tag} style={{ background: PARTY_COLORS[spot] }}>
           IN PARTY
         </span>
       )}
       {inWay && <span className={styles.tag}>{nameOf(inWay).toUpperCase()} IS IN</span>}
-      {lifted && <span className={styles.outline} />}
-      {difficulty !== undefined && (
-        <span className={styles.difficulty} data-difficulty={difficulty} title="Hidden difficulty">
-          {difficulty}
-        </span>
-      )}
+      {dragged && <span className={styles.outline} />}
+      {corner}
     </div>
+  );
+}
+
+/** A card's place on the stage: its top left and width (the card is 300 × 420, scaled). */
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+}
+
+/** The lifted card: where it came from, and how it shows (a start, an outlined path). */
+interface Lifted {
+  key: string;
+  hikerId: string;
+  start?: string;
+  outline?: string;
+  from: Rect;
+}
+
+const transformOf = (r: Rect) => `translate(${r.x}px, ${r.y}px) scale(${r.w / CARD_W})`;
+
+/**
+ * The card lifted to the middle (42-phase-12e.md, section 19): it grows to
+ * [84%] of the screen's height over a blurred, darkened screen. A click on
+ * its left or right half turns it over that way; on the back, ◂ TURN and
+ * TURN ▸ sit under it. A click anywhere else, or Esc, turns it face up and
+ * flies it back to its place.
+ */
+function LiftedCard({
+  lifted,
+  backTo,
+  onDone,
+}: {
+  lifted: Lifted;
+  /** Where its place is now (the list may have scrolled). */
+  backTo(): Rect | null;
+  onDone(): void;
+}) {
+  const L = BALANCE.ui.cardLift;
+  const reduced = useReducedMotion();
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [turn, setTurn] = useState(0);
+  const [leaving, setLeaving] = useState(false);
+  const w = (1000 * L.height * CARD_W) / CARD_H;
+  const middle: Rect = { x: (1600 - w) / 2, y: (1000 - 1000 * L.height) / 2 - 10, w };
+  const back = Math.abs(Math.round(turn / 180)) % 2 === 1;
+
+  useLayoutEffect(() => {
+    boxRef.current?.animate(
+      [{ transform: transformOf(lifted.from) }, { transform: transformOf(middle) }],
+      {
+        duration: reduced ? 0 : L.liftMs,
+        easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)',
+        fill: 'forwards',
+      },
+    );
+    // Only when it's lifted.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const putBack = () => {
+    if (leaving) return;
+    setLeaving(true);
+    setTurn(0);
+    const to = backTo() ?? lifted.from;
+    const box = boxRef.current;
+    if (!box) {
+      onDone();
+      return;
+    }
+    const a = box.animate([{ transform: transformOf(middle) }, { transform: transformOf(to) }], {
+      duration: reduced ? 0 : L.backMs,
+      easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+      fill: 'forwards',
+    });
+    a.onfinish = onDone;
+  };
+  const latest = useRef(putBack);
+  useEffect(() => {
+    latest.current = putBack;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      latest.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+
+  const turnBy = (d: -1 | 1) => {
+    sfx('select.flip');
+    setTurn((t) => t + d * 180);
+  };
+  const press = (e?: MouseEvent<HTMLDivElement>) => {
+    if (back || leaving) return;
+    if (!e) {
+      turnBy(1);
+      return;
+    }
+    const r = e.currentTarget.getBoundingClientRect();
+    turnBy(e.clientX < r.left + r.width / 2 ? -1 : 1);
+  };
+  return (
+    <>
+      <div className={styles.veil} data-leaving={leaving || undefined} onClick={putBack} />
+      <p className={styles.liftHint} data-leaving={leaving || undefined}>
+        Click the card’s left or right side to turn it over · click anywhere else to put it back
+      </p>
+      <div
+        ref={boxRef}
+        className={styles.liftBox}
+        style={{ width: CARD_W, height: CARD_H, transform: transformOf(lifted.from) }}
+      >
+        <HikerCard
+          hikerId={lifted.hikerId}
+          start={lifted.start}
+          outline={lifted.outline}
+          turn={turn}
+          shine
+          onPress={press}
+          className={styles.liftCard}
+        />
+      </div>
+      {back && !leaving && (
+        <div
+          className={styles.turnButtons}
+          style={{ top: middle.y + CARD_H * (middle.w / CARD_W) + 16 }}
+        >
+          <TurnButton onClick={() => turnBy(-1)}>◂ TURN</TurnButton>
+          <TurnButton onClick={() => turnBy(1)}>TURN ▸</TurnButton>
+        </div>
+      )}
+    </>
+  );
+}
+
+function TurnButton({ onClick, children }: { onClick(): void; children: ReactNode }) {
+  return (
+    <button type="button" className={styles.turn} data-sound="none" onClick={onClick}>
+      {children}
+    </button>
   );
 }
 
@@ -443,9 +902,14 @@ function Spot({
   onRemove,
   start,
   onPickStart,
+  up,
+  onLift,
 }: {
   index: number;
   hikerId: string | null;
+  /** Lifted to the middle: its card's place stays empty. */
+  up: boolean;
+  onLift(): void;
   /** The tree whose Tier 1 this hiker starts with (Phase 10.7). */
   start: string | undefined;
   onPickStart(tree: string): void;
@@ -476,11 +940,12 @@ function Spot({
     >
       <span className={styles.spotTab}>HIKER {index + 1}</span>
       {data ? (
-        <div className={styles.spotBody}>
+        <div className={styles.spotBody} data-lift-key={`spot-${index}`} data-up={up || undefined}>
           <HikerCard
             hikerId={data.id}
             scale={SPOT_SCALE}
             noFlip
+            onPress={onLift}
             className={styles.spotCard}
             {...(data.trees ? { pick: { start, onPick: onPickStart } } : {})}
           />

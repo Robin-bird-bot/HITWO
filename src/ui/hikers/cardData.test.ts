@@ -4,7 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { CLASS_COLORS } from '../../content/classes';
 import { ROSTER, type RosterHiker } from '../../content/roster';
 import { CLASS_IDS } from '../../engine/types';
-import { bagWords, cardFor, DESIGNED, hikerCardData, type HikerCardData } from './cardData';
+import {
+  bagWords,
+  cardFor,
+  DESIGNED,
+  hikerCardData,
+  stepReadout,
+  type HikerCardData,
+} from './cardData';
 import { HikerCard } from './HikerCard';
 
 const card = (id: string): HikerCardData => {
@@ -183,14 +190,62 @@ describe('the card', () => {
     expect(out).not.toContain('aria-pressed');
   });
 
-  it('the back: the 3 trees and the bag bar', () => {
+  it('the back (42-phase-12e.md, section 19): the header, the facts, a band per path, the reading panel', () => {
     const wyatt = html({ hikerId: 'wyatt', side: 'back' });
-    expect(wyatt).toContain('Naturalist Path');
+    expect(wyatt).toContain('No. 01');
+    expect(wyatt).toContain('Energetic · +1: Energy 7 or more.');
+    expect(wyatt).toMatch(/background:#D9642E">HARD</);
+    expect(wyatt).toContain('ELMERS');
+    // A band per path, on its class color: Naturalist, Daredevil, Scout.
+    expect(wyatt.match(/>(NATURALIST|DAREDEVIL|SCOUT)</g)).toEqual([
+      '>NATURALIST<',
+      '>DAREDEVIL<',
+      '>SCOUT<',
+    ]);
     // Nov 26 evening: Minigame Master tops the Daredevil Loop; Scout Trail replaced Smith Path.
     expect(wyatt).toContain('Minigame Master');
-    expect(wyatt).toContain('Scout Path');
-    expect(wyatt).not.toContain('RAIN JACKET');
-    expect(html({ hikerId: 'gdog', side: 'back' })).toContain('2 RANDOM TIER 1 FOOD BLUEPRINTS');
+    expect(wyatt).toContain('Game Sight');
+    // Each step's badge keeps its shape: diamond always on, circle usable, square a toggle.
+    expect(wyatt).toMatch(/data-shape="diamond"[^>]*title="Rain Lover"/);
+    expect(wyatt).toMatch(/data-shape="circle"[^>]*title="Rule Changer"/);
+    expect(wyatt).toMatch(/data-shape="square"[^>]*title="Minigame Master"/);
+    expect(wyatt).toContain('Hover a trait to read it.');
+    // The starting bag moved to the facts row.
+    expect(html({ hikerId: 'gdog', side: 'back' })).toContain(
+      'Starts with: 2 random Tier 1 food blueprints',
+    );
+  });
+
+  it('the reading panel: the step’s name, path, tier, kind and every level, with what’s new marked', () => {
+    const r = stepReadout('mom', 'mom-packer-t2');
+    expect(r?.name).toBe('Travel Planner II');
+    expect(r?.meta).toMatch(/^Packer Path · Tier II · Always on · \d levels?$/);
+    expect(r?.levels.length).toBe(cardFor('mom')?.trees?.[2]?.steps[1]?.levels);
+    expect(r?.levels.some((l) => (l.words.changed ?? []).length > 0)).toBe(true);
+    // Tier I's first level is where the path starts: nothing is marked new.
+    expect(stepReadout('mom', 'mom-packer-t1')?.levels[0]?.words.changed).toEqual([]);
+    expect(stepReadout('wyatt', 'wyatt-daredevil-t1')?.meta).toContain('Use');
+    expect(stepReadout('mom', 'nope')).toBeUndefined();
+  });
+
+  it('each front path row ends with its Tier I step’s badge, in its shape', () => {
+    const out = html({ hikerId: 'wyatt', side: 'front' });
+    expect(out).toMatch(/data-shape="diamond"[^>]*title="Rain Lover"/);
+    expect(out).toMatch(/data-shape="circle"[^>]*title="Rule Changer"/);
+  });
+
+  it('a locked hiker can be lifted and turned: the back says their paths come later', () => {
+    const out = html({ hikerId: 'hershal', turn: 180, onPress: () => {} });
+    expect(out).toContain('Their paths come in a later update.');
+    expect(out).toContain('role="button"');
+  });
+
+  it('the lifted card turns by degrees, either way; a click lifts instead of turning when asked', () => {
+    expect(html({ hikerId: 'finn', turn: -180 })).toContain('rotateY(-180deg)');
+    expect(html({ hikerId: 'finn', turn: 360 })).toContain('Showing the front.');
+    const listCard = html({ hikerId: 'finn', onPress: () => {} });
+    expect(listCard).toContain('Click to lift it up and read it.');
+    expect(listCard).not.toContain('aria-pressed');
   });
 
   it('a locked card: no button, no name, no back', () => {

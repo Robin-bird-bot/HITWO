@@ -5782,6 +5782,14 @@ export const BALANCE = {
      */
     hikerCard: { tiltUpDown: 6, tiltSideways: 5, liftPx: 6 },
     /**
+     * A hiker card lifted to the middle (42-phase-12e.md, section 19): its
+     * height on the screen, how long it takes to lift, to turn over and to
+     * fly back. TODO(wyatt): [84%], [0.42 s], [0.55 s], [0.38 s]. Mine:
+     * a list card waits `waitMs` after a click before it lifts, so a
+     * double-click can still add the hiker to the party.
+     */
+    cardLift: { height: 0.84, liftMs: 420, turnMs: 550, backMs: 380, waitMs: 220 },
+    /**
      * Hovering a flipped hiker card lifts it to the middle of the screen at
      * this size (times a full 300 × 420 card). TODO(wyatt): [1.2×].
      */

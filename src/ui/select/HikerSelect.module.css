@@ -276,82 +276,254 @@
 }
 
 .listTitle {
-  margin-right: 10px;
+  flex: 1;
+  margin: 0;
   font-family: var(--font-pixel);
   font-size: 16px;
+  font-weight: normal;
   letter-spacing: 0.08em;
 }
 
-.chip {
-  height: 28px;
-  padding: 0 12px;
-  border: none;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
-  color: #c9c2b2;
+.listTitle small {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: #9fb0a5;
+}
+
+/* ORDER ▾ and GROUP BY ▾ (42-phase-12e.md, section 18). */
+.ctl {
   display: flex;
   align-items: center;
+  gap: 8px;
+}
+
+.ctlWord {
   font-family: var(--font-pixel);
   font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #9fb0a5;
+}
+
+.dd {
+  position: relative;
+}
+
+.ddButton {
+  min-width: 156px;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #f0b544;
+  color: #2a1d08;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
   letter-spacing: 0.08em;
   cursor: pointer;
 }
 
-.chip:hover {
-  background: rgba(255, 255, 255, 0.12);
+.ddButton:focus-visible {
+  outline: 2px solid #f1eadb;
+  outline-offset: 2px;
 }
 
-.chip[aria-pressed='true'] {
-  background: #e9b44c;
-  color: #1d2220;
+.ddList {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  min-width: 190px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 10px;
+  background: #f6eedb;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
 }
 
-/* SORT, on the right of the filter row. */
-.sort {
-  margin-left: auto;
+.ddList button {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #26302b;
   display: flex;
   align-items: center;
-  gap: 10px;
-}
-
-.sortWord {
+  justify-content: space-between;
   font-family: var(--font-pixel);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  color: #9c9585;
-}
-
-.sortOptions {
-  display: flex;
-  padding: 3px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.sortOption {
-  padding: 6px 12px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: #c9c2b2;
-  font-family: var(--font-pixel);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.06em;
   cursor: pointer;
 }
 
-.sortOption:hover {
-  background: rgba(255, 255, 255, 0.1);
+.ddList button:hover,
+.ddList button:focus-visible {
+  background: #ecdfc0;
 }
 
-.sortOption[aria-pressed='true'] {
-  background: #e9b44c;
-  color: #1d2220;
+.ddList [aria-selected='true'] span {
+  color: #3a7752;
 }
 
-.sortOption:focus-visible {
+/* ☐ ONE CARD PER PATH. */
+.check {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #33413a;
+  border-radius: 8px;
+  background: #1f2b25;
+  color: #e8e0cc;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.check i {
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid #f0b544;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font: 700 12px/1 var(--font-body);
+  color: #2a1d08;
+}
+
+.check[aria-checked='true'] i {
+  background: #f0b544;
+}
+
+.check[aria-checked='true'] i::after {
+  content: '✓';
+}
+
+.check:focus-visible {
   outline: 2px solid #f1eadb;
   outline-offset: 2px;
+}
+
+/* The category strip: a chip per group (42-phase-12e.md, section 18). */
+.strip {
+  flex: none;
+  width: 1520px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.cat {
+  position: relative;
+}
+
+.catButton {
+  height: 46px;
+  padding: 0 12px 0 7px;
+  border: 0;
+  border-radius: 10px;
+  background: #f6eedb;
+  color: #26302b;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    opacity 0.15s,
+    filter 0.15s;
+}
+
+.catButton:focus-visible {
+  outline: 2px solid #f0b544;
+  outline-offset: 2px;
+}
+
+.catIcon {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--cc);
+  display: grid;
+  place-items: center;
+}
+
+.catMark {
+  width: 18px;
+  height: 18px;
+  background-color: #ffffff;
+}
+
+.catWords {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.catWords b {
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  font-weight: normal;
+  letter-spacing: 0.06em;
+}
+
+.catWords small {
+  font-size: 11px;
+  font-weight: 600;
+  color: #7d7564;
+}
+
+/* Hidden: greyed and struck through. */
+.cat[data-hidden] .catButton {
+  opacity: 0.45;
+  filter: grayscale(0.9);
+}
+
+.cat[data-hidden] .catWords b {
+  text-decoration: line-through;
+}
+
+/* The magnifier in the chip's top right, on hover: jump to the group. */
+.find {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid #f0b544;
+  border-radius: 50%;
+  background: #26302b;
+  display: none;
+  place-items: center;
+  cursor: pointer;
+}
+
+.cat:hover .find,
+.find:focus-visible {
+  display: grid;
+}
+
+.stripNote {
+  width: 100%;
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #8c9a91;
 }
 
 /* The cards scroll under the bar. */
@@ -398,9 +570,139 @@
 }
 
 .ribbonCount {
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  margin-left: -6px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
   opacity: 0.85;
+}
+
+/* The magnifier's jump: the group's ribbon flashes once. */
+.ribbon[data-flash] {
+  animation: flash 1.2s ease-out;
+}
+
+@keyframes flash {
+  0% {
+    filter: brightness(1.8);
+  }
+  100% {
+    filter: none;
+  }
+}
+
+/* One card per path: the path's start, on a tab at the card's edge. */
+.startTag {
+  position: absolute;
+  z-index: 2;
+  top: 42px;
+  right: -5px;
+  padding: 2px 7px;
+  border-radius: 4px 0 0 4px;
+  color: #ffffff;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+
+/* Lifted to the middle: its place stays empty (42-phase-12e.md, section 19). */
+.cellCard[data-up],
+.spotBody[data-up] .spotCard {
+  visibility: hidden;
+}
+
+/* The rest of the screen, blurred and darkened behind the lifted card. */
+.veil {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(8, 12, 10, 0.55);
+  backdrop-filter: blur(5px);
+  animation: veilIn 0.35s ease-out;
+}
+
+.veil[data-leaving] {
+  opacity: 0;
+  transition: opacity 0.35s;
+  pointer-events: none;
+}
+
+@keyframes veilIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.liftHint {
+  position: absolute;
+  z-index: 32;
+  left: 50%;
+  top: 14px;
+  margin: 0;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(20, 24, 22, 0.85);
+  color: #e8e0cc;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: veilIn 0.3s ease-out;
+}
+
+.liftHint[data-leaving] {
+  display: none;
+}
+
+.liftBox {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 31;
+  transform-origin: 0 0;
+}
+
+.liftCard {
+  cursor: pointer;
+}
+
+/* On the back: ◂ TURN and TURN ▸ under the card. */
+.turnButtons {
+  position: absolute;
+  z-index: 32;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 20px;
+}
+
+.turn {
+  height: 50px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 12px;
+  background: #f0b544;
+  color: #2a1d08;
+  font-family: var(--font-pixel);
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.turn:hover {
+  filter: brightness(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ribbon[data-flash],
+  .veil,
+  .liftHint {
+    animation: none;
+  }
 }
 
 /* 5 trading cards to a row (41-phase-12d.md, section 1). */
