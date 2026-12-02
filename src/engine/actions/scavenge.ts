@@ -1,7 +1,10 @@
 /**
  * Scavenging: deal the cards face down, flip them, then take one.
- * - Dealing costs nothing. "Not now" is allowed until a card is flipped, and
- *   puts the RNG back, so dealing again gives the same cards.
+ * - Once the window opens, a card has to be taken (42-phase-12e.md, section
+ *   14): there's no Not now. The window only closes without one when no card
+ *   can be taken at all.
+ * - Fatigued greys some of the cards (section 13): they can't be flipped or
+ *   taken.
  * - Taking a card pays the Appetite, uses the hiker's phase, gives what the
  *   card shows, and drains the biome's Abundance (Nov 14 update: one bar).
  * - An Empty card (low Abundance) gives nothing, but still costs the scavenge
@@ -19,7 +22,7 @@ import { RESOURCES } from '../../content/resources';
 import { changeAbundance } from '../abundance';
 import { bagSlots, resourceCount, resourceLimit } from '../inventory';
 import { pushEvent } from '../log';
-import { roll } from '../rng';
+import { roll, shuffle } from '../rng';
 import {
   abilitiesFor,
   abilityPeriod,
@@ -28,6 +31,7 @@ import {
   fireScavenged,
   gainCaps,
   fireAction,
+  tiredCards,
 } from '../effects';
 import { spendOnceBoosts } from '../items/boosts';
 import { dealCard, dealCards } from '../scavenge/deal';
@@ -40,6 +44,7 @@ import type {
   ResourceId,
   RngState,
   ScavengeBonusOffer,
+  ScavengeCard,
 } from '../types';
 import {
   findHiker,
@@ -94,6 +99,7 @@ export function applyScavenge(state: GameState, action: ScavengeAction): void {
     }
     if (cards.every((c) => c.taken)) cards.push(dealCard(state.rng, setup));
   }
+  greyOut(state, cards, tiredCards(state, hiker, 'scavenge'));
   state.scavenge = {
     hikerId: hiker.id,
     tileId: hiker.tileId,
@@ -106,6 +112,14 @@ export function applyScavenge(state: GameState, action: ScavengeAction): void {
     ...(setup.keeps > 0 ? { keeps: setup.keeps } : {}),
     ...(setup.rerolls > 0 ? { rerolls: setup.rerolls } : {}),
   };
+}
+
+/** Fatigued: this many of the cards still on the table are greyed out, at random, always leaving one. */
+function greyOut(state: GameState, cards: ScavengeCard[], n: number): void {
+  const open = cards.flatMap((c, i) => (c.taken ? [] : [i]));
+  for (const i of shuffle(state.rng, open).slice(0, Math.min(n, open.length - 1))) {
+    cards[i]!.tired = true;
+  }
 }
 
 /** The scavenger's reroll ability (Gambler) and its uses left, if they have one. */
@@ -170,23 +184,33 @@ export function validateFlip(state: GameState, action: FlipAction): string | und
   if (!open) return NOTHING_OPEN;
   if (action.cards.length === 0) return 'Pick a card to flip.';
   if (action.cards.some((i) => !open.cards[i])) return 'That card isn’t on the table.';
+  if (action.cards.every((i) => open.cards[i]?.tired)) return 'Fatigued: that card is greyed out.';
   return undefined;
 }
 
+/** Turns cards face up; a card greyed out by Fatigued stays down (Flip all skips it). */
 export function applyFlip(state: GameState, action: FlipAction): void {
   for (const i of action.cards) {
     const card = state.scavenge?.cards[i];
-    if (card) card.flipped = true;
+    if (card && !card.tired) card.flipped = true;
   }
 }
 
+/**
+ * Closing the window without a card: only "Done" after a Sack's first take,
+ * or when no card on the table can be taken at all (a full bag and only
+ * items). Otherwise a card has to be taken (42-phase-12e.md, section 14).
+ */
 export function validateCancel(state: GameState): string | undefined {
   const open = state.scavenge;
   if (!open) return NOTHING_OPEN;
-  // After a Sack's first take, this is "Done".
   if (open.took) return undefined;
-  if (open.cards.some((c) => c.flipped)) return 'A card has been flipped, so pick one to take.';
-  return undefined;
+  const hiker = findHiker(state, open.hikerId);
+  const full = !!hiker && hiker.inventory.bag.length >= bagSlots(state, hiker).total;
+  const takeable = open.cards.some(
+    (c) => !c.taken && !c.tired && !(full && c.items?.length && !c.empty),
+  );
+  return takeable ? 'Pick a card to take.' : undefined;
 }
 
 export function applyCancel(state: GameState): void {
@@ -207,6 +231,7 @@ export function validateTake(state: GameState, action: TakeAction): string | und
   const card = open.cards[action.card];
   if (!card) return 'That card isn’t on the table.';
   if (card.taken) return 'That card is already taken.';
+  if (card.tired) return 'Fatigued: that card is greyed out.';
   if (!card.flipped) return 'Flip that card first.';
   const hiker = findHiker(state, open.hikerId);
   const reason = notActiveReason(hiker);

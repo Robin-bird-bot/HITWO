@@ -117,6 +117,17 @@ export const BALANCE = {
     exhausted: 3, // Energy
   },
 
+  /**
+   * What Fatigued and Hungry do (42-phase-12e.md, section 13). Fatigued: the
+   * scavenge deal greys [2] cards and the crafting deal [6], what's left to
+   * craft is [1] Quality lower, and Tend raises Abundance by [1]. Hungry:
+   * −[1] Luck. TODO(wyatt): first guesses.
+   */
+  thresholdEffects: {
+    fatigued: { scavengeGreyed: 2, craftGreyed: 6, craftQuality: 1, tendAbundance: 1 },
+    hungry: { luck: 1 },
+  },
+
   injuries: {
     /** The 3rd injury passes a hiker out. TODO(wyatt): injuries stop there, so a passed-out hiker gains no more. */
     passOutAt: 3,
@@ -5290,6 +5301,12 @@ export const BALANCE = {
      * TODO(wyatt): [1.5 s].
      */
     recipeCycleMs: 1500,
+    /**
+     * After the pick in a crafting deal (42-phase-12e.md, section 4): the
+     * cards not flipped turn over this far apart, then the window waits this
+     * long before it moves on. TODO(wyatt): [60 ms], [0.8 s].
+     */
+    craftReveal: { gapMs: 60, holdMs: 800 },
     /**
      * The side grid's action buttons (Actions setting: Side grid) at this
      * share of their old size (39-phase-12c.md, #18). Text keeps a readable

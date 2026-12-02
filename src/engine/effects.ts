@@ -466,6 +466,8 @@ export interface Hooks {
   ): ScavengeModifier | ScavengeModifier[] | undefined;
   /** Changes to a craft: Luck, cards, Quality and durability. */
   modifyCraft?(q: CraftQuery, ctx: QueryContext): CraftModifier | CraftModifier[] | undefined;
+  /** How many cards of a scavenge or crafting deal are greyed out (Fatigued). */
+  tiredCards?(deal: 'scavenge' | 'craft', ctx: QueryContext): number;
   /**
    * The hiker crafted an item: the item itself (in their bag, to improve:
    * Chef, Talented, Careful Hands) and the resources it took (Savvy).
@@ -1924,6 +1926,15 @@ export function slipsPast(state: GameState, hiker: Hiker, tileId: TileId): strin
 export function bringsPastChance(state: GameState, leader: Hiker): number {
   const ctx = queryContext(state, leader);
   return Math.max(0, ...effectSourcesFor(state, leader).map((s) => s.hooks.bringsPast?.(ctx) ?? 0));
+}
+
+/** How many cards of this hiker's deal are greyed out (Fatigued), the most any source says. */
+export function tiredCards(state: GameState, hiker: Hiker, deal: 'scavenge' | 'craft'): number {
+  const ctx = queryContext(state, hiker);
+  return Math.max(
+    0,
+    ...effectSourcesFor(state, hiker).map((s) => s.hooks.tiredCards?.(deal, ctx) ?? 0),
+  );
 }
 
 /** This hiker revealed a challenge on a tile (Prepper II rolls to drop it a tier). */

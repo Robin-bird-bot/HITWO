@@ -59,19 +59,12 @@ describe('scavenging: dealing', () => {
     else expect(labels.some((l) => l.includes('Morale'))).toBe(false);
   });
 
-  it('"Not now" before flipping costs nothing and deals the same cards again', () => {
-    const s = onForest();
-    const first = deal(s);
-    const cancelled = run(first, { type: 'scavengeCancel' });
-    expect(cancelled.scavenge).toBeUndefined();
-    expect(cancelled.rng).toEqual(s.rng);
-    expect(deal(cancelled).scavenge?.cards).toEqual(first.scavenge?.cards);
-  });
-
-  it('can’t back out once a card is flipped', () => {
-    const s = run(deal(onForest()), { type: 'scavengeFlip', cards: [1] });
-    expect(s.scavenge?.cards[1]?.flipped).toBe(true);
-    expect(validateAction(s, { type: 'scavengeCancel' })).toMatch(/flipped/);
+  it('has no Not now: once the cards are dealt, one has to be taken (42-phase-12e.md, section 14)', () => {
+    const s = deal(onForest());
+    expect(validateAction(s, { type: 'scavengeCancel' })).toBe('Pick a card to take.');
+    const flipped = run(s, { type: 'scavengeFlip', cards: [1] });
+    expect(flipped.scavenge?.cards[1]?.flipped).toBe(true);
+    expect(validateAction(flipped, { type: 'scavengeCancel' })).toBe('Pick a card to take.');
   });
 
   it('waits for a card before anything else happens', () => {
@@ -92,13 +85,12 @@ describe('scavenging: dealing', () => {
 });
 
 describe('scavenging: who can and where', () => {
-  it.each([
-    [5, /Hungry/],
-    [2, /Famished/],
-  ])('is blocked at Appetite %i', (appetite, reason) => {
+  it('is blocked at Appetite 2 (Famished), not at 5 (Hungry, since Phase 12e)', () => {
     const s = onForest();
-    place(s, 'ash', 'L', { appetite });
-    expect(validateAction(s, { type: 'scavenge', hikerId: 'ash' })).toMatch(reason);
+    place(s, 'ash', 'L', { appetite: 2 });
+    expect(validateAction(s, { type: 'scavenge', hikerId: 'ash' })).toMatch(/Famished/);
+    place(s, 'ash', 'L', { appetite: 5 });
+    expect(validateAction(s, { type: 'scavenge', hikerId: 'ash' })).toBeNull();
   });
 
   it('is blocked on a tile with no nodes', () => {

@@ -671,6 +671,8 @@ export interface ScavengeCard {
   taken?: true;
   /** Turned into the weather's node's resources by the weather (Phase 10.6): shows its icon. */
   weather?: WeatherId;
+  /** Greyed out by Fatigued (42-phase-12e.md, section 13): it can't be flipped or taken. */
+  tired?: true;
 }
 
 /** A line in the scavenge window's bonuses pop-over: what's changing this draw, and why. */
@@ -716,6 +718,8 @@ export interface PendingCraft {
   durability?: number;
   /** Food: Appetite added to every bite (Garbage Connoisseur's swaps; Phase 10.7). */
   biteMod?: number;
+  /** Cards greyed out by Fatigued (42-phase-12e.md, section 13): they can't be flipped or kept. */
+  tired?: number[];
   /** What was paid, for the log. */
   paid: PaidSlot[];
 }
