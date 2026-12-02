@@ -23,10 +23,10 @@ describe('the shopkeeper’s talk', () => {
     expect(chips.every((c) => !!c.img)).toBe(true);
   });
 
-  it('“What’s ahead?”: the next section’s tier and common nodes, then the biome’s chips', () => {
+  it('Preview Next Trail: the next section’s tier and common nodes (the biome’s placeholder chips went)', () => {
     const chips = aheadChips(station());
     expect(chips[0]?.text).toBe('TIER II');
     expect(chips.some((c) => c.text.endsWith('COMMON'))).toBe(true);
-    expect(chips.map((c) => c.text)).toContain('RAIN MOST DAYS');
+    expect(chips).toHaveLength(2);
   });
 });

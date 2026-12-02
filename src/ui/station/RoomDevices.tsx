@@ -1,26 +1,31 @@
 /**
- * The station's radio and jukebox (36-phase-12b.md, section 6; the art is
- * `public/assets/ui/station-radio.svg` and `station-jukebox.svg`, drawn
- * here so their dial and tubes can glow). Both are on when the party
- * arrives; a click turns each off and on, remembered on the device.
+ * The station's radio and record player (36-phase-12b.md, section 6, and
+ * 43-phase-12f.md, section 3; the radio's art is
+ * `public/assets/ui/station-radio.svg`, drawn here so its dial can glow).
+ * Both are on when the party arrives; a click turns each off and on,
+ * remembered on the device.
  *
  * - The radio sits on the mantel and plays `station.radio` quietly on the
  *   ambience bus; when on, its dial glows and little waves rise.
- * - The jukebox stands at the counter's right end, under Rest & Go (the
- *   prototype put it under the bubble, but the bubble grows over it when
- *   the trail's chips show), and plays the station's music; turned off, the
- *   music fades over [1 s]; turned on, it starts [0.9 s] later. When on,
- *   its tubes glow and notes float up.
+ * - The record player stands right of the shopkeeper, under Rest & Go,
+ *   and plays the station's music; turned off, the music fades over [1 s];
+ *   turned on, it starts [0.9 s] later.
  *
  * Neither starts until the check-in's spotlight is done (`arrived`), so the
  * sign and the clock wipe have the room to themselves.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { loop, sfx } from '../../audio/engine';
+import { music } from '../../audio/musicPlayer';
 import { MUSIC_LAYER, useMusic } from '../../audio/useMusic';
 import { BALANCE } from '../../config/balance';
 import { useDeviceSetting } from '../app/deviceSetting';
-import { ROOM_DEVICE_SETTING, setRoomDevice, type RoomDevice } from './stationDevices';
+import {
+  ROOM_DEVICE_SETTING,
+  setRoomDevice,
+  stationTrack,
+  type RoomDevice,
+} from './stationDevices';
 import styles from './RoomDevices.module.css';
 
 const S = BALANCE.ui.overhaul.station;
@@ -77,84 +82,70 @@ export function Radio({ arrived }: { arrived: boolean }) {
   );
 }
 
-/** The tubes, in the party colors. */
-const TUBES = [
-  { color: '#E2683C', x: 15, tall: false },
-  { color: '#E9B44C', x: 27, tall: true },
-  { color: '#9466C4', x: 63, tall: true },
-  { color: '#4A8FD4', x: 75, tall: false },
-];
-
-export function Jukebox({ arrived }: { arrived: boolean }) {
-  const on = useOn('jukebox');
+/**
+ * The record player on its little table, right of the shopkeeper (43-phase-
+ * 12f.md, section 3; the art is the prototype's): a red case, a black record
+ * with a gold label, a tone arm and a brass horn, with the track underneath.
+ * It does what the jukebox did: a click turns the station's music off and
+ * on. When on, the record turns, the arm is down and notes float up.
+ */
+export function RecordPlayer({ arrived }: { arrived: boolean }) {
+  const on = useOn('recordPlayer');
   // The music starts [0.9 s] after it's turned on.
   const [playing, setPlaying] = useState(on);
   const starting = useRef(0);
   useEffect(() => () => window.clearTimeout(starting.current), []);
   // The station's music, or silence fading over [1 s] (also while checking in).
   useMusic(
-    arrived && playing ? { place: 'station' } : { place: 'none', stopSec: S.jukeboxFadeSec },
+    arrived && playing ? { place: 'station' } : { place: 'none', stopSec: S.recordPlayerFadeSec },
     MUSIC_LAYER.hike,
   );
   const toggle = () => {
     window.clearTimeout(starting.current);
-    setRoomDevice('jukebox', !on, sfx);
+    setRoomDevice('recordPlayer', !on, sfx);
     if (on) setPlaying(false);
-    else starting.current = window.setTimeout(() => setPlaying(true), S.jukeboxStartMs);
+    else starting.current = window.setTimeout(() => setPlaying(true), S.recordPlayerStartMs);
   };
+  const track = stationTrack((piece) => music.has(piece));
   return (
     <DeviceButton
-      device="jukebox"
-      label="JUKEBOX"
+      device="recordPlayer"
+      label="RECORD PLAYER"
       on={on}
-      className={styles.jukebox}
+      className={styles.recordPlayer}
       onToggle={toggle}
     >
-      <svg width="96" height="140" viewBox="0 0 96 140" aria-hidden="true">
-        <path d="M6 136V52Q6 4 48 4t42 48v84z" fill="#7a2f22" stroke="#2e1909" strokeWidth="3" />
-        <path d="M14 132V54q0-40 34-40t34 40v78z" fill="#3a1d14" />
-        {TUBES.map((t, k) => (
-          <rect
-            key={t.color}
-            className={styles.tube}
-            style={{ animationDelay: `${k * 0.25}s` }}
-            x={t.x}
-            y={t.tall ? 40 : 46}
-            width="6"
-            height={t.tall ? 86 : 80}
-            rx="3"
-            fill={t.color}
-          />
-        ))}
-        <path d="M30 60q0-26 18-26t18 26v8H30z" fill="#e8d6ae" stroke="#2e1909" strokeWidth="2" />
-        <circle cx="48" cy="58" r="9" fill="#1b1b1b" />
-        <circle cx="48" cy="58" r="2.5" fill="#E9B44C" />
-        <rect
-          x="30"
-          y="74"
-          width="36"
-          height="22"
-          rx="3"
-          fill="#c9c3b5"
-          stroke="#2e1909"
+      <svg width="184" height="152" viewBox="0 0 184 152" aria-hidden="true">
+        <rect x="18" y="104" width="150" height="12" rx="3" fill="#B88352" />
+        <rect x="30" y="116" width="10" height="36" fill="#8A5A34" />
+        <rect x="146" y="116" width="10" height="36" fill="#8A5A34" />
+        <rect x="24" y="58" width="138" height="46" rx="8" fill="#9A3B2E" />
+        <rect x="24" y="58" width="138" height="12" rx="6" fill="#B5483A" />
+        <g transform="translate(82 64) scale(1 0.174)">
+          <g className={styles.record}>
+            <circle r="46" fill="#1A1210" />
+            <circle r="34" fill="none" stroke="#3A2A24" strokeWidth="2" />
+            <circle r="24" fill="none" stroke="#3A2A24" strokeWidth="2" />
+            <path d="M-40 -18A44 44 0 0 1 -18 -40" stroke="#6E5A50" strokeWidth="4" fill="none" />
+            <circle r="13" fill="#E2B35A" />
+          </g>
+        </g>
+        <path
+          className={styles.arm}
+          d="M140 52L110 64"
+          stroke="#E8E2D2"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+        <path
+          d="M122 60C138 26 150 10 176 2L182 40C162 40 148 52 136 66Z"
+          fill="#E2B35A"
+          stroke="#8A5A34"
           strokeWidth="2"
         />
-        {[0, 1, 2, 3].map((k) => (
-          <rect key={k} x="34" y={78 + k * 4.5} width="28" height="2" fill="#7d776a" />
-        ))}
-        <rect
-          x="30"
-          y="102"
-          width="36"
-          height="26"
-          rx="3"
-          fill="#2a1610"
-          stroke="#2e1909"
-          strokeWidth="2"
-        />
-        {[0, 1, 2, 3, 4].map((k) => (
-          <path key={k} d={`M33 ${106 + k * 4.5}h30`} stroke="#5a3a2a" strokeWidth="2" />
-        ))}
+        <text x="40" y="94" className={styles.track}>
+          ♪ {track}
+        </text>
       </svg>
       <span className={styles.notes} aria-hidden="true">
         <b style={{ left: 0, '--nx': '-16px' } as CSSProperties}>♪</b>

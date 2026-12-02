@@ -1,6 +1,8 @@
 /**
- * Every hiker's pack below the counter (docs/mockups/Station.dc.html): their
- * bag and resources, shared while at the station.
+ * Every hiker's pack below the counter (43-phase-12f.md, section 3): a
+ * backpack in their party color, with straps, a flap with their portrait,
+ * name and "BAG 2/4", their item slots (dashed while empty) and their
+ * resources with counts. A hiker who has left the hike has no pack.
  *
  * - Hover (or long-press on a phone) a bag card: the shared card preview,
  *   with what it sells for here.
@@ -10,7 +12,7 @@
  *   or a resource onto a Workbench space (the shared drag, Nov 14 update).
  * - Drag a counter card onto a pack to buy it for that hiker.
  */
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { ASSETS } from '../../config/assets';
 import { hikerColor } from '../../content/characters';
 import { ITEMS } from '../../content';
@@ -36,6 +38,7 @@ import { useDrag, useDrop, type DropTarget } from '../drag/drag';
 import { NO_DROP } from '../drag/itemDrops';
 import { resourceName } from '../scavenge/cardLook';
 import styles from './Counter.module.css';
+import look from './Packs.module.css';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 
 /** What a sale would be, for the confirm. */
@@ -68,89 +71,87 @@ export function Packs({
   const click = (open: Open) => setMenu(same(menu, open) ? null : open);
 
   return (
-    <ul className={styles.packs} aria-label="Packs" style={{ zIndex: 5 }}>
+    <ul className={look.packs} aria-label="Packs">
       {state.hikers.map((h) => {
+        // A hiker who has left the hike has no pack (43-phase-12f.md, section 3).
+        if (h.status === 'abandoned') return null;
         const slots = bagSlots(state, h).total;
-        const gone = h.status === 'abandoned';
         return (
-          <li key={h.id} className={styles.pack} {...(gone ? {} : pack.props(h.id))}>
-            <div className={styles.packHead}>
-              <HikerPortrait
-                hikerId={h.id}
-                className={styles.packFace}
-                style={{ boxShadow: `0 0 0 2px ${hikerColor(h)}` }}
-              />
-              <span className={styles.packName}>{h.name.toUpperCase()}</span>
-              {!gone && (
-                <span className={styles.packCount}>
-                  BAG {h.inventory.bag.length}/{slots}
-                </span>
-              )}
+          <li
+            key={h.id}
+            className={look.pack}
+            style={{ '--c': hikerColor(h) } as CSSProperties}
+            aria-label={`${h.name}’s pack`}
+            {...pack.props(h.id)}
+          >
+            <span className={look.strap} style={{ left: 60 }} aria-hidden="true" />
+            <span className={look.strap} style={{ left: 110 }} aria-hidden="true" />
+            <span className={look.body} aria-hidden="true" />
+            <div className={look.flap}>
+              <HikerPortrait hikerId={h.id} className={look.badge} />
+              <span className={look.name}>{h.name.toUpperCase()}</span>
+              <span className={look.bagCount}>
+                BAG {h.inventory.bag.length}/{slots}
+              </span>
             </div>
-            {gone ? (
-              <p className={styles.packNote}>Left the hike.</p>
-            ) : (
-              <div className={styles.packBody}>
-                <div className={styles.packBag}>
-                  {Array.from({ length: slots }, (_, i) => {
-                    const item = h.inventory.bag[i];
-                    if (!item) return <span key={`empty-${i}`} className={styles.slot} />;
-                    const open = { hikerId: h.id, itemUid: item.uid };
-                    return (
-                      <span key={item.uid} style={{ position: 'relative' }}>
-                        <PackItem
-                          item={item}
-                          price={saleCaps(state, h, sellPrice(item))}
-                          menuOpen={same(menu, open)}
-                          onClick={() => click(open)}
-                          hikerId={h.id}
-                        />
-                        {same(menu, open) && (
-                          <ItemMenu
-                            state={state}
-                            hiker={h}
-                            itemUid={item.uid}
-                            onSell={onSell}
-                            onDispatch={onDispatch}
-                            onClose={() => setMenu(null)}
-                          />
-                        )}
-                      </span>
-                    );
-                  })}
-                </div>
-                <div className={styles.packResources}>
-                  {Object.entries(h.inventory.resources).map(([id, n]) => {
-                    if (!n) return null;
-                    const open = { hikerId: h.id, resource: id };
-                    return (
-                      <span key={id} style={{ position: 'relative' }}>
-                        <PackResource
-                          hikerId={h.id}
-                          resource={id}
-                          open={same(menu, open)}
-                          aria-label={`${n} ${resourceName(id)}: sell or give`}
-                          onClick={() => click(open)}
-                        >
-                          <img src={ASSETS.resources[id]} alt="" draggable={false} />
-                          <span className={styles.count}>{n}</span>
-                        </PackResource>
-                        {same(menu, open) && (
-                          <ResourceMenu
-                            state={state}
-                            hiker={h}
-                            resource={id}
-                            onSell={onSell}
-                            onDispatch={onDispatch}
-                            onClose={() => setMenu(null)}
-                          />
-                        )}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            <div className={look.slots} data-many={slots > 4 || undefined}>
+              {Array.from({ length: slots }, (_, i) => {
+                const item = h.inventory.bag[i];
+                if (!item) return <span key={`empty-${i}`} className={look.slot} />;
+                const open = { hikerId: h.id, itemUid: item.uid };
+                return (
+                  <span key={item.uid} className={look.filled}>
+                    <PackItem
+                      item={item}
+                      price={saleCaps(state, h, sellPrice(item))}
+                      menuOpen={same(menu, open)}
+                      onClick={() => click(open)}
+                      hikerId={h.id}
+                    />
+                    {same(menu, open) && (
+                      <ItemMenu
+                        state={state}
+                        hiker={h}
+                        itemUid={item.uid}
+                        onSell={onSell}
+                        onDispatch={onDispatch}
+                        onClose={() => setMenu(null)}
+                      />
+                    )}
+                  </span>
+                );
+              })}
+            </div>
+            <div className={look.res}>
+              {Object.entries(h.inventory.resources).map(([id, n]) => {
+                if (!n) return null;
+                const open = { hikerId: h.id, resource: id };
+                return (
+                  <span key={id} style={{ position: 'relative' }}>
+                    <PackResource
+                      hikerId={h.id}
+                      resource={id}
+                      open={same(menu, open)}
+                      aria-label={`${n} ${resourceName(id)}: sell or give`}
+                      onClick={() => click(open)}
+                    >
+                      <img src={ASSETS.resources[id]} alt="" draggable={false} />
+                      <b>{n}</b>
+                    </PackResource>
+                    {same(menu, open) && (
+                      <ResourceMenu
+                        state={state}
+                        hiker={h}
+                        resource={id}
+                        onSell={onSell}
+                        onDispatch={onDispatch}
+                        onClose={() => setMenu(null)}
+                      />
+                    )}
+                  </span>
+                );
+              })}
+            </div>
           </li>
         );
       })}
@@ -354,12 +355,12 @@ function PackItem({
   return (
     <button
       type="button"
-      className={styles.packItem}
+      className={look.item}
       data-open={menuOpen || undefined}
       aria-label={`${ITEMS[item.itemId]?.name ?? 'Item'}: sell for ${caps}, or give`}
       {...mergeHandlers({ onClick }, preview, drag)}
     >
-      <ItemCard itemId={item.itemId} item={item} width={46} compact />
+      <img src={ASSETS.itemArt(ITEMS[item.itemId]?.art ?? '')} alt="" draggable={false} />
     </button>
   );
 }
@@ -384,7 +385,7 @@ function PackResource({
   return (
     <button
       type="button"
-      className={styles.packRes}
+      className={look.resource}
       data-open={open || undefined}
       {...mergeHandlers(rest, drag)}
     >

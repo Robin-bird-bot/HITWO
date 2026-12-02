@@ -5673,8 +5673,8 @@ export const BALANCE = {
        *   `blipEvery` letters (not spaces or punctuation) plays the ranger's
        *   `talk.<voice>` at `blipVolume`, its pitch jittered ±`blipJitter`.
        * - The radio's loop at `radioVolume`, fading over `radioFadeSec`;
-       *   the jukebox's music fades over `jukeboxFadeSec` and starts
-       *   `jukeboxStartMs` after it's turned on. Both are at least `hitPx`.
+       *   the record player's music fades over `recordPlayerFadeSec` and
+       *   starts `recordPlayerStartMs` after it's turned on. Both are at least `hitPx`.
        * TODO(wyatt): [24 px], [420 px], [+170 ms], [+90 ms], every [2]
        * letters, ±[4%], [1 s], [0.9 s], [44 px]. The ranger's box (where
        * Finn stands today), the bubble's left edge, the blip's volume and
@@ -5692,9 +5692,15 @@ export const BALANCE = {
         blipVolume: 0.7,
         radioVolume: 0.55,
         radioFadeSec: 0.6,
-        jukeboxFadeSec: 1,
-        jukeboxStartMs: 900,
+        recordPlayerFadeSec: 1,
+        recordPlayerStartMs: 900,
         hitPx: 44,
+        /**
+         * The shelf (43-phase-12f.md, section 3): [6] goods across and [2]
+         * high, then it scrolls sideways. TODO(wyatt): [6], [2]; the column
+         * width (1000 px across, less the gaps) is mine.
+         */
+        shelf: { across: 6, high: 2, columnPx: 160 },
       },
       /**
        * Night on the map (36-phase-12b.md, section 4): a navy darkness at

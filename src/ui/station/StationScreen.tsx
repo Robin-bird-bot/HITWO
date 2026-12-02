@@ -13,7 +13,7 @@
  * - Preview Next Trail (see PreviewTrail.tsx) and Rest & Go (with a confirm).
  * - Simple mode keeps the same room; Preview Next Trail sits in the talk.
  * - The ranger types their lines out in their own voice; a radio on the
- *   mantel and a jukebox at the counter's end play until turned off
+ *   mantel and a record player by the shopkeeper play until turned off
  *   (36-phase-12b.md, sections 6, 14 and 15).
  */
 import { sfx } from '../../audio/engine';
@@ -45,11 +45,11 @@ import { Workbench } from './Workbench';
 import { Packs, type SaleRequest } from './Packs';
 import { offerName } from './stationLook';
 import { KeeperArm, StationRoom } from './StationRoom';
-import { Jukebox, Radio } from './RoomDevices';
+import { Radio, RecordPlayer } from './RoomDevices';
 import { bubbleBox, bubbleRight } from './rangerLayout';
 import { spotlightView } from '../transition/transition';
 import { useTypewriter } from './useTypewriter';
-import { aheadChips, marketChips, talkLine, type Talk, type TalkChip } from './stationTalk';
+import { marketChips, talkLine, type Talk, type TalkChip } from './stationTalk';
 import counterStyles from './Counter.module.css';
 import styles from './StationScreen.module.css';
 import { biome } from '../../content/biomes';
@@ -77,7 +77,7 @@ export function StationScreen({
   const [dropBuy, setDropBuy] = useState<Action | null>(null);
   // Arriving moves the keyboard focus into the station.
   const screen = useFocusOnOpen<HTMLElement>();
-  // The radio and jukebox wait for the check-in's sign and clock wipe.
+  // The radio and record player wait for the check-in's sign and clock wipe.
   const arrived = !useSyncExternalStore(spotlightView.subscribe, spotlightActive);
 
   const station = state.station;
@@ -132,7 +132,7 @@ export function StationScreen({
     >
       <StationRoom theme={theme} checkpoint={station.checkpoint} />
       <Radio arrived={arrived} />
-      <Jukebox arrived={arrived} />
+      <RecordPlayer arrived={arrived} />
 
       {talk ? (
         <TalkBubble
@@ -202,7 +202,13 @@ export function StationScreen({
       </div>
 
       {shown === 'shop' ? (
-        <Counter state={state} flipped={flipped} onPick={pick} sellDrop={sellTarget} />
+        <Counter
+          state={state}
+          flipped={flipped}
+          onPick={pick}
+          sellDrop={sellTarget}
+          ahead={talk === 'ahead'}
+        />
       ) : (
         <div className={counterStyles.counter}>
           <Workbench state={state} simple={simple} onDispatch={onDispatch} />
@@ -292,8 +298,8 @@ function TalkBubble({
   onTalk(talk: Talk | null): void;
   onPreview(): void;
 }) {
-  const chips: TalkChip[] =
-    talk === 'selling' ? marketChips(state) : talk === 'ahead' ? aheadChips(state) : [];
+  // What's ahead is on the corkboard now (43-phase-12f.md, section 3).
+  const chips: TalkChip[] = talk === 'selling' ? marketChips(state) : [];
   const line = talkLine(state, talk);
   const typed = useTypewriter(arrived ? line : '', keeper);
   const done = arrived && typed.done;

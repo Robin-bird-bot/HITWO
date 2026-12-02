@@ -1437,7 +1437,7 @@ export function GameScreen({
   // The music (32-audio-system.md, section 5): the biome's piece on the map (its
   // day, night or rain version), or the hike's end; a Wonder, a night event or
   // a loading screen over it; quieter under a window. At the station its
-  // jukebox has the music (36-phase-12b.md, section 6).
+  // record player has the music (36-phase-12b.md, section 6).
   useMusic(
     view === 'over'
       ? { place: state.summit ? 'summit' : 'over' }
@@ -2237,7 +2237,13 @@ export function GameScreen({
               )}
 
               {stationShown?.station && (
-                <StationScreen state={stationShown} simple={simple} onDispatch={dispatch} />
+                // A new station starts fresh: the greeting, the Shop tab (keyed by its checkpoint).
+                <StationScreen
+                  key={stationShown.station.checkpoint}
+                  state={stationShown}
+                  simple={simple}
+                  onDispatch={dispatch}
+                />
               )}
 
               {view === 'over' && isHikeOver(state) && (
