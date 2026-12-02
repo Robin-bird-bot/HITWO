@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summit Reached and Hike Abandoned: prototype</title>
+<style>
+@font-face { font-family: 'Pixelify'; src: url('pixelify-sans-latin-700-normal.woff2'); font-weight: 700; }
+@font-face { font-family: 'EditUndo'; src: url('edit-undo.ttf'); }
+html, body { margin: 0; height: 100%; background: #0b0920; overflow: hidden; }
+#fit { position: absolute; left: 50%; top: 50%; width: 1600px; height: 1000px; transform-origin: 0 0; }
+#stage { position: relative; width: 1600px; height: 1000px; overflow: hidden; font-family: 'Pixelify', monospace; color: #FFF6E4; cursor: pointer; }
+#art { position: absolute; inset: 0; width: 1600px; height: 1000px; image-rendering: pixelated; }
+.shake { animation: shake .45s steps(9) 1; }
+@keyframes shake { 0%,100% { transform: none; } 20% { transform: translate(-10px, 5px); } 40% { transform: translate(10px, -5px); } 60% { transform: translate(-5px, -5px); } 80% { transform: translate(5px, 5px); } }
+
+/* ── The title: chunky pixel letters that drop in one by one, gold over cream like the logo ── */
+#title { position: absolute; left: 0; right: 0; top: 34px; margin: 0; text-align: center; font: 400 120px/1 'EditUndo'; letter-spacing: 8px; white-space: nowrap; pointer-events: none; }
+#title span { display: inline-block; opacity: 0; transform: translateY(-260px);
+  background: linear-gradient(#FFD35A 0 46%, #FFF3D6 46% 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(5px 0 0 #2B2140) drop-shadow(-5px 0 0 #2B2140) drop-shadow(0 5px 0 #2B2140) drop-shadow(0 -5px 0 #2B2140) drop-shadow(0 10px 0 #2B2140); }
+#title span.sp { width: 46px; }
+#title.shine span { animation: shine 1.4s linear 1; }
+@keyframes shine { 0% { filter: drop-shadow(5px 0 0 #2B2140) drop-shadow(-5px 0 0 #2B2140) drop-shadow(0 5px 0 #2B2140) drop-shadow(0 -5px 0 #2B2140) drop-shadow(0 10px 0 #2B2140) brightness(1); } 50% { filter: drop-shadow(5px 0 0 #2B2140) drop-shadow(-5px 0 0 #2B2140) drop-shadow(0 5px 0 #2B2140) drop-shadow(0 -5px 0 #2B2140) drop-shadow(0 10px 0 #2B2140) brightness(1.5); } }
+#sub { position: absolute; left: 0; right: 0; top: 168px; text-align: center; font: 400 30px 'EditUndo'; letter-spacing: 8px; color: #FFF6E4; text-shadow: 3px 3px 0 #2B2140; opacity: 0; }
+
+/* ── The tally board ── */
+#board { position: absolute; left: 740px; top: 228px; width: 820px; padding: 20px 30px 18px; box-sizing: border-box;
+  background: rgba(17, 14, 38, .84); box-shadow: 0 0 0 4px #FFF6E4, 0 0 0 8px #2B2140, 0 14px 0 8px rgba(0,0,0,.35); opacity: 0; transform: translateY(60px); }
+.row { display: grid; grid-template-columns: 1fr 236px 100px; align-items: center; height: 58px; border-bottom: 3px dotted rgba(255, 246, 228, .22); }
+.row:last-of-type { border-bottom: 0; }
+.row .n { font: 400 32px 'EditUndo'; letter-spacing: 2px; text-shadow: 3px 3px 0 #000; white-space: nowrap; overflow: hidden; }
+.row .n .cur { display: inline-block; width: 14px; height: 26px; background: #FFF6E4; vertical-align: -3px; margin-left: 4px; }
+.row .v { font: 400 32px 'EditUndo'; text-align: right; padding-right: 22px; color: #FFE7A8; text-shadow: 3px 3px 0 #000; opacity: 0; }
+.row .v.pen { color: #FF9B8A; }
+.row .v small { font-size: 20px; color: rgba(255, 246, 228, .65); }
+.ltr { justify-self: center; width: 84px; height: 46px; display: grid; place-items: center; font: 400 34px 'EditUndo'; color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,.55); opacity: 0; transform: scale(2.6) rotate(-14deg);
+  box-shadow: inset 0 0 0 3px rgba(255,255,255,.35), 0 0 0 3px #2B2140, 0 5px 0 3px rgba(0,0,0,.4); }
+.ltr.on { opacity: 1; transform: scale(1) rotate(-3deg); transition: transform .22s cubic-bezier(.2, 1.6, .4, 1), opacity .1s; }
+.g-Pp { color: #2B2140; text-shadow: none; background: linear-gradient(115deg, #FF8AC6, #FFE27A, #8AF5C8, #7AC8FF, #C3A0FF, #FF8AC6) 0 0 / 300% 100%; animation: holo 3s linear infinite; }
+.g-P  { color: #2B2140; text-shadow: none; background: linear-gradient(#FFE58A, #F2B632); }
+.g-Ap { background: #2E9E57; } .g-A { background: #4FB565; } .g-B { background: #23A39E; } .g-C { background: #C9A22B; } .g-D { background: #E07A2B; } .g-F { background: #D2443A; }
+.g-none { background: transparent; box-shadow: none; }
+@keyframes holo { to { background-position: 300% 0; } }
+#overall { display: flex; align-items: center; justify-content: center; gap: 30px; margin-top: 16px; padding-top: 16px; border-top: 4px solid rgba(255, 246, 228, .5); opacity: 0; }
+#overall .lab { font: 400 40px 'EditUndo'; letter-spacing: 6px; text-shadow: 3px 3px 0 #000; }
+#overall .lab small { display: block; font-size: 20px; letter-spacing: 3px; color: #FFE7A8; margin-top: 4px; }
+#overall .ltr { width: 150px; height: 104px; font-size: 84px; transform: scale(3.4) rotate(-18deg); }
+#overall .ltr.on { transform: scale(1) rotate(-5deg); transition: transform .3s cubic-bezier(.2, 1.7, .4, 1), opacity .1s; }
+#party { position: absolute; left: 40px; width: 660px; top: 846px; display: flex; justify-content: center; gap: 34px; opacity: 0; }
+#party div { display: flex; flex-direction: column; align-items: center; gap: 6px; font: 400 20px 'EditUndo'; letter-spacing: 2px; text-shadow: 2px 2px 0 #000; }
+#party img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: #e8dcc2; box-shadow: 0 0 0 4px var(--c), 0 0 0 7px #2B2140; }
+#party small { font-size: 13px; color: #FFE7A8; }
+#btns { position: absolute; right: 40px; bottom: 36px; display: flex; flex-direction: row; gap: 16px; opacity: 0; }
+#btns button { font: 400 26px 'EditUndo'; letter-spacing: 3px; padding: 10px 22px; border: 0; color: #2B2140; background: #FFF6E4; box-shadow: 0 0 0 4px #2B2140, 0 6px 0 4px rgba(0,0,0,.4); cursor: pointer; }
+#btns button.alt { background: #B9B2CF; }
+#skip { position: absolute; left: 30px; bottom: 26px; font: 400 18px 'EditUndo'; letter-spacing: 2px; opacity: .55; text-shadow: 2px 2px 0 #000; }
+
+/* ── Hike Abandoned: red, with scanlines ── */
+#stage.abandoned { color: #FFD9D2; }
+#scan { position: absolute; inset: 0; pointer-events: none; display: none;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.34) 0 2px, transparent 2px 5px), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.65) 100%); }
+#stage.abandoned #scan { display: block; animation: flicker 4.2s steps(1) infinite; }
+@keyframes flicker { 0%, 61%, 64%, 100% { opacity: 1; } 62% { opacity: .55; } 63% { opacity: .85; } }
+#stage.abandoned #title span { background: linear-gradient(#FF5A4A 0 50%, #B3121C 50% 100%); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(5px 0 0 #200306) drop-shadow(-5px 0 0 #200306) drop-shadow(0 5px 0 #200306) drop-shadow(0 -5px 0 #200306) drop-shadow(0 10px 0 #200306); }
+#stage.abandoned #title.glitch { animation: glitch 2.6s steps(1) infinite; }
+@keyframes glitch { 0%, 88%, 100% { transform: none; clip-path: none; } 89% { transform: translateX(-14px); clip-path: inset(10% 0 55% 0); } 90% { transform: translateX(16px); clip-path: inset(48% 0 12% 0); } 91% { transform: translateX(-6px); clip-path: none; } }
+#stage.abandoned #sub { color: #FF9B8A; text-shadow: 3px 3px 0 #200306; }
+#stage.abandoned #board { background: rgba(38, 4, 8, .86); box-shadow: 0 0 0 4px #FF6A5A, 0 0 0 8px #200306, 0 14px 0 8px rgba(0,0,0,.45); }
+#stage.abandoned .row .v { color: #FFC2B5; }
+#stage.abandoned #overall { border-top-color: rgba(255, 106, 90, .5); }
+#stage.abandoned #overall .ltr { background: transparent; color: #FF3A2E; text-shadow: none; box-shadow: inset 0 0 0 6px #FF3A2E; font-size: 70px; }
+#stage.abandoned #party img { filter: grayscale(1) sepia(1) hue-rotate(-40deg) saturate(3) brightness(.8); }
+#stage.abandoned #btns button { background: #FFD9D2; }
+#stage.abandoned .row .ltr { filter: saturate(.45) sepia(.35) hue-rotate(-18deg) brightness(.92); }
+@media (prefers-reduced-motion: reduce) { #title span, .ltr, #board { transition: none !important; animation: none !important; } }
+</style></head>
+<body><div id="fit"><div id="stage">
+  <canvas id="art" width="320" height="200"></canvas>
+  <div id="scan"></div>
+  <h1 id="title"></h1>
+  <div id="sub"></div>
+  <div id="board"></div>
+  <div id="party"></div>
+  <div id="btns"><button type="button">NEW HIKE</button><button type="button" class="alt">TITLE SCREEN</button></div>
+  <div id="skip">CLICK TO SKIP</div>
+  <a id="other" href="painted.html" style="position:absolute;left:30px;top:22px;font:400 18px EditUndo;color:#fff;letter-spacing:2px;text-shadow:2px 2px 0 #000;opacity:.8">PAINTED VERSION →</a>
+</div></div>
+<script src="score.js"></script>
+<script>
+'use strict';
+const q = new URLSearchParams(location.search);
+const MODE = q.get('mode') === 'abandoned' ? 'abandoned' : 'summit';
+const BIOME = ['alpine', 'lava', 'glacier'].includes(q.get('biome')) ? q.get('biome') : 'alpine';
+const FIXED_T = q.has('t') ? +q.get('t') : null;
+const DIFF = q.get('diff') || 'Medium';
+
+// ── Sample hikes for the tally (Medium: 3 sections × 5 rows) ──
+const RUNS = {
+  strong:  { attempts: 48, passes: 41, faced: 14, capsGained: 96, crafted: 14, partyLevel: 11, days: 19, injuries: 2, abandoned: 0 },
+  perfect: { attempts: 52, passes: 44, faced: 15, capsGained: 80, crafted: 16, partyLevel: 10, days: 17, injuries: 2, abandoned: 0 },
+  plus: { attempts: 60, passes: 57, faced: 16, capsGained: 110, crafted: 16, partyLevel: 10, days: 17, injuries: 1, abandoned: 0 },
+  typical: { attempts: 40, passes: 30, faced: 11, capsGained: 52, crafted: 9, partyLevel: 7, days: 24, injuries: 5, abandoned: 0 },
+  failed:  { attempts: 20, passes: 16, faced: 6, capsGained: 31, crafted: 5, partyLevel: 4, days: 9, injuries: 4, abandoned: 2 },
+};
+const run = RUNS[q.get('run')] || (MODE === 'abandoned' ? RUNS.failed : RUNS.strong);
+const card = HikeScore.scoreHike(run, { trailRows: MODE === 'abandoned' ? 7 : 15, challengeShare: 0.5, partySize: 4, reachedSummit: MODE === 'summit' });
+
+// ── The pixel scene: 320 × 200 art px at 5×, as the title screen ──
+const W = 320, H = 200, WORLD_H = 330;
+const cv = document.getElementById('art'), ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]].map((r) => r.map((v) => v / 16));
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const mixc = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
+const css = (c, al = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${al})`;
+const smooth = (u) => u * u * (3 - 2 * u);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function wave(r, wrap, terms) { const ph = terms.map(() => r() * Math.PI * 2); return (x) => terms.reduce((s, [cy, amp], k) => s + amp * Math.sin((x / wrap) * cy * Math.PI * 2 + ph[k]), 0); }
+
+// Each summit's colours. Abandoned is one red palette over the same mountain.
+const PAL = {
+  alpine: { sky: ['#3a4a96', '#555aa8', '#7c66b0', '#ad74ab', '#dc8a9a', '#f3a688', '#fcc48a', '#ffe2a6'], sun: '#fff4cf', glow: '#ffd88a',
+    far: '#6f78b0', farTip: '#c9cfee', far2: '#8b8fc4', cloud: '#ffe8de', cloudShade: '#e6b4b8',
+    shade: '#4a5a86', lit: '#7d90bd', gully: '#3a476c', snow: '#fbfcff', snowShade: '#c3cde8', speck: '#2f3a5a', trail: '#fff0c8', pine: '#24304e', pine2: '#33425f' },
+  lava: { sky: ['#1a1030', '#2e1640', '#4e1d44', '#7a273e', '#a83a34', '#d4582e', '#ee843c', '#ffb65e'], sun: '#ffe0a0', glow: '#ff9a4a',
+    far: '#4a2a3e', farTip: '#7a4a5a', far2: '#5e3448', cloud: '#c8a0a0', cloudShade: '#8a5a6a',
+    shade: '#2a2226', lit: '#4a3c3e', gully: '#18120f', snow: '#9a8f94', snowShade: '#6e6468', speck: '#120c0c', trail: '#e8b070', pine: '#1a1214', pine2: '#2a1c1e', lava: '#ff6a2a', lava2: '#ffc24a' },
+  glacier: { sky: ['#1f4fa8', '#2e60b8', '#4074c4', '#568cd0', '#70a6dc', '#90bce6', '#b4d4f0', '#dcecfa'], sun: '#ffffff', glow: '#e8f4ff',
+    far: '#5c7cb8', farTip: '#e6f0ff', far2: '#7c9ac8', cloud: '#ffffff', cloudShade: '#c8daf0',
+    shade: '#9fb8d8', lit: '#e6f0fb', gully: '#5f86c0', snow: '#ffffff', snowShade: '#cfdff2', speck: '#3a5c94', trail: '#2a4a80', pine: '#1e3550', pine2: '#2c4866' },
+  abandoned: { sky: ['#0a0204', '#16040a', '#22060e', '#300a12', '#420c16', '#56101a', '#6c141e', '#821a22'], sun: '#ff5a4a', glow: '#8a1a1a',
+    far: '#2a060c', farTip: '#4a0e14', far2: '#36080e', cloud: '#5a1218', cloudShade: '#3a0a10',
+    shade: '#1c0408', lit: '#34080e', gully: '#12020a', snow: '#6a1a20', snowShade: '#4a1016', speck: '#0a0004', trail: '#8a2a2a', pine: '#0e0204', pine2: '#18040a' },
+};
+const pal = Object.fromEntries(Object.entries(PAL[MODE === 'abandoned' ? 'abandoned' : BIOME]).map(([k, v]) => [k, Array.isArray(v) ? v.map(hex) : hex(v)]));
+
+function layer(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); return { c, g, img: g.createImageData(w, h) }; }
+function put(L, x, y, col) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= L.c.width || y >= L.c.height) return; const i = (y * L.c.width + x) * 4; L.img.data[i] = col[0]; L.img.data[i + 1] = col[1]; L.img.data[i + 2] = col[2]; L.img.data[i + 3] = 255; }
+const done = (L) => L.g.putImageData(L.img, 0, 0);
+
+// The far ranges and the sea of clouds below the summit.
+const r = rng(7);
+const far = layer(640, WORLD_H);
+{
+  const a = wave(r, 640, [[2, 14], [5, 7], [9, 3]]), b = wave(r, 640, [[3, 10], [7, 4]]);
+  for (let x = 0; x < 640; x++) {
+    const t1 = Math.round(172 + a(x) - Math.abs(Math.sin(x * 0.05)) * 10);
+    for (let y = t1; y < WORLD_H; y++) put(far, x, y, y < t1 + 3 ? pal.farTip : pal.far2);
+    const t2 = Math.round(196 + b(x) - Math.abs(Math.sin(x * 0.083 + 1)) * 8);
+    for (let y = t2; y < WORLD_H; y++) put(far, x, y, y === t2 ? pal.farTip : pal.far);
+  }
+  done(far);
+}
+const clouds = layer(640, WORLD_H);
+{
+  for (let k = 0; k < 22; k++) {
+    const cx = k * 30 + r() * 20, cy = 214 + r() * 26, cw = 24 + r() * 34, ch = 6 + r() * 7;
+    for (let p = 0; p < 4; p++) {
+      const px = cx + (p / 3 - 0.5) * cw, pr = ch * (0.6 + r() * 0.5), py = cy - pr * 0.3;
+      for (let y = Math.floor(py - pr); y <= cy + 3; y++) for (let x = Math.floor(px - pr * 1.6); x <= px + pr * 1.6; x++) {
+        const dx = (x - px) / (pr * 1.6), dy = (y - py) / pr;
+        if (dx * dx + dy * dy <= 1) put(clouds, ((x % 640) + 640) % 640, y, y > cy - 2 && BAYER[y & 3][x & 3] < 0.6 ? pal.cloudShade : pal.cloud);
+      }
+    }
+  }
+  for (let x = 0; x < 640; x++) for (let y = 232; y < 262; y++) if (y > 238 || BAYER[y & 3][x & 3] < (y - 232) / 6) put(clouds, x, y, y > 246 ? pal.cloudShade : pal.cloud);
+  done(clouds);
+}
+// The peak: a lit face and a shaded face, gullies, a snow cap (or ash, ice, a glowing crater) and a switchback trail.
+const APEX = { x: 160, y: 54 };
+const peak = layer(W, WORLD_H);
+const TRAIL = [];
+{
+  const jag = wave(r, 320, [[5, 3.5], [11, 1.8], [23, 0.8]]);
+  const ridge = (y) => APEX.x + 6 * Math.sin(y / 21) + 4 * Math.sin(y / 9 + 1);
+  const snowLine = (x) => 116 + 9 * Math.sin(x / 17) + 5 * Math.sin(x / 7 + 2);
+  const topAt = (x) => Math.round(APEX.y + Math.abs(x - APEX.x) * 1.32 + (Math.abs(x - APEX.x) > 3 ? jag(x) : 0));
+  const inside = (x, y) => y >= topAt(x);
+  // Creases: random walks down from near the top, outward, each a dark line with a lit edge.
+  const crease = new Uint8Array(W * WORLD_H);
+  for (let k = 0; k < 9; k++) {
+    const side = k % 2 ? 1 : -1;
+    let x = APEX.x + side * (4 + r() * 22), y = topAt(Math.round(x)) + 2 + r() * 10;
+    const len = 60 + r() * 150, drift = side * (0.35 + r() * 0.45);
+    for (let i = 0; i < len && y < WORLD_H - 2; i++) {
+      y += 1; x += drift + (r() - 0.5) * 0.9;
+      const xi = Math.round(x), yi = Math.round(y);
+      if (xi > 0 && xi < W - 1 && inside(xi, yi)) { crease[yi * W + xi] = 1; crease[yi * W + xi + side] = crease[yi * W + xi + side] || 2; }
+    }
+  }
+  for (let x = 0; x < W; x++) {
+    const top = topAt(x);
+    for (let y = Math.max(APEX.y, top); y < WORLD_H; y++) {
+      const lit = x > ridge(y);
+      // a little darker toward the foot, dithered
+      const low = clamp((y - 170) / 140, 0, 1);
+      let col = lit ? pal.lit : pal.shade;
+      if (BAYER[y & 3][x & 3] < low * 0.55) col = mixc(col, pal.gully, 0.45);
+      const cr = crease[y * W + x];
+      if (cr === 1) col = pal.gully; else if (cr === 2) col = mixc(col, [255, 255, 255], lit ? 0.22 : 0.1);
+      const sl = snowLine(x) + (cr ? 14 : 0);
+      if (y < sl - 2 || (y < sl + 2 && BAYER[y & 3][x & 3] < (sl + 2 - y) / 4)) col = cr === 1 ? pal.snowShade : lit ? pal.snow : pal.snowShade;
+      if (r() < 0.008) col = pal.speck;
+      if (y === top) col = lit ? mixc(col, [255, 255, 255], 0.35) : col;
+      put(peak, x, y, col);
+    }
+  }
+  if (BIOME === 'glacier' && MODE === 'summit') {
+    // crevasses: short dark-blue cracks across the ice
+    for (let k = 0; k < 30; k++) {
+      let x = 90 + r() * 140, y = 92 + r() * 170; const len = 5 + r() * 10, dir = r() < 0.5 ? -1 : 1;
+      for (let i = 0; i < len; i++) { x += dir; y += r() < 0.35 ? 1 : 0; if (inside(Math.round(x), Math.round(y))) put(peak, x, y, pal.gully); }
+    }
+  }
+  if (BIOME === 'lava' && MODE === 'summit') {
+    // the crater's glow and two lava streaks
+    for (let x = APEX.x - 7; x <= APEX.x + 7; x++) for (let y = APEX.y; y < APEX.y + 4; y++) if (inside(x, y)) put(peak, x, y, y === APEX.y + 1 ? pal.lava2 : pal.lava);
+    for (const sx of [-1, 1]) { let x = APEX.x + sx * 4, y = APEX.y + 4; for (let i = 0; i < 80; i++) { put(peak, x, y, i % 9 < 7 ? pal.lava : pal.lava2); y += 1; x += sx * (0.55 + 0.4 * Math.sin(i / 5)); } }
+  }
+  // the switchback trail, narrowing toward the top
+  const pts = [[160, WORLD_H]]; let y = WORLD_H - 4, side = -1;
+  while (y > APEX.y + 10) {
+    const half = Math.max(4, (y - APEX.y) * 0.62);
+    pts.push([APEX.x + side * half * 0.62, y]); side *= -1; y -= Math.max(11, (y - APEX.y) * 0.26);
+  }
+  pts.push([APEX.x, APEX.y + 1]);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
+    for (let k = 0; k <= n; k++) { const px = x0 + (x1 - x0) * k / n, py = y0 + (y1 - y0) * k / n; TRAIL.push([px, py]); if (k % 3 !== 2) put(peak, px, py, pal.trail); }
+  }
+  done(peak);
+}
+// Pines along the bottom, seen as the view starts low.
+const pines = layer(640, 70);
+{
+  const pine = (x, base, h, col) => { const w = Math.max(3, h >> 1), tiers = Math.max(2, Math.floor(h / 6)), step = Math.max(1, Math.floor(h / tiers));
+    for (let i = 0; i < h; i++) { const yy = base - h + i, tp = (i % step) / step, half = Math.floor((i / h) * w / 2 * (0.65 + 0.35 * tp)) + (i > 1 ? 1 : 0); for (let d = -half; d <= half; d++) put(pines, x + d, yy, col); } };
+  for (let x = 0; x < 640; x += 5) pine(x, 60 + Math.round(r() * 4), 22 + Math.round(r() * 22), pal.pine2);
+  for (let x = 2; x < 640; x += 7) pine(x, 70, 28 + Math.round(r() * 26), pal.pine);
+  done(pines);
+}
+// The party: the title screen's hiker and dog sprites, in party colours.
+const HUMAN = [['...hh..', '..hhhh.', '...ss..', '...ss..', '.bbjj..', '.bbjjj.', '.bbjjs.', '.kbjj..', '...pp..', '..p..p.', '..p..p.', '.oo..oo'],
+  ['...hh..', '..hhhh.', '...ss..', '...ss..', '.bbjj..', '.bbjjj.', '.bbjjs.', '.kbjj..', '...pp..', '...pp..', '...pp..', '...ooo.']];
+const DOG = [['.......e..', '......dde.', 't.....dddn', '.tddddddd.', '..ddddddd.', '..d.d.d.d.', '..d.d.d.d.'],
+  ['.......e..', '......dde.', '.t....dddn', 't.ddddddd.', '..ddddddd.', '..dd...dd.', '.d..d.d..d']];
+const PARTY = [
+  { name: 'WYATT', img: 'wyatt', kind: 'human', c: '#D94A3A', colors: { h: '#3a2a1a', s: '#f1c7a0', j: '#D94A3A', b: '#7a4a2a', k: '#2a1a12', p: '#3a3a4a', o: '#2a1a12' } },
+  { name: 'SCARLET', img: 'scarlet', kind: 'dog', c: '#8A4FC8', colors: { d: '#d8a85a', e: '#a87a3a', t: '#d8a85a', n: '#151010' } },
+  { name: 'DUKE', img: 'duke', kind: 'dog', c: '#3A7BD5', colors: { d: '#a86a3a', e: '#6a3a1a', t: '#a86a3a', n: '#151010' } },
+  { name: 'BRUTUS', img: 'brutus', kind: 'dog', c: '#3FA35A', colors: { d: '#2a2a2a', e: '#111111', t: '#2a2a2a', n: '#151010' } },
+];
+const sprite = (rows, colors, flip) => { const c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length; const g = c.getContext('2d');
+  rows.forEach((row, y) => { for (let x = 0; x < row.length; x++) { const ch = row[x]; if (ch === '.') continue; g.fillStyle = colors[ch]; g.fillRect(flip ? row.length - 1 - x : x, y, 1, 1); } }); return c; };
+PARTY.forEach((m) => { const fr = m.kind === 'dog' ? DOG : HUMAN; m.frames = [fr.map((f) => sprite(f, m.colors, false)), fr.map((f) => sprite(f, m.colors, true))]; });
+
+// Sparks: the flag's burst and the grade's fireworks.
+let sparks = [];
+const burstsDone = new Set();
+function burst(key, x, y, n, cols, power, world = false, size = 1) {
+  if (burstsDone.has(key)) return; burstsDone.add(key);
+  const rr = rng(key.length * 97 + n);
+  for (let i = 0; i < n; i++) { const a = rr() * Math.PI * 2, s = power * (0.4 + rr() * 0.8); sparks.push({ x, y, world, size, vx: Math.cos(a) * s, vy: Math.sin(a) * s - power * 0.3, c: hex(cols[i % cols.length]), born: null, life: 1 + rr() * 0.8 }); }
+}
+
+// ── The timeline (seconds) ──
+const SUMMIT_T = { pan: [0, 3.6], climb: [0, 3.4], flag: 3.4, title: 3.8, letterGap: 0.06, sub: 5.0, board: 5.2, rows: 5.8, rowGap: 1.15, name: 0.35, count: 0.5, stamp: 0.9 };
+const ABANDON_T = { pan: [0, 0], climb: [0, 0], flag: 99, title: 0.6, letterGap: 0.05, sub: 1.6, board: 1.8, rows: 2.4, rowGap: 1.0, name: 0.3, count: 0.45, stamp: 0.8 };
+const TL = MODE === 'abandoned' ? ABANDON_T : SUMMIT_T;
+const ROWS_END = TL.rows + card.rows.length * TL.rowGap;
+const OVERALL_T = ROWS_END + 0.6, PARTY_T = OVERALL_T + 1.0, END_T = PARTY_T + 0.6;
+
+function camAt(t) { if (MODE === 'abandoned') return 64; const u = smooth(clamp((t - TL.pan[0]) / (TL.pan[1] - TL.pan[0]), 0, 1)); return 128 * (1 - u) - 14 * u; }
+/** After the flag, the view slides right so the summit sits left of the board. */
+function camXAt(t) { if (MODE === 'abandoned') return 76; return 76 * smooth(clamp((t - TL.flag - 0.9) / 1.2, 0, 1)); }
+
+function drawScene(t, dt) {
+  const camY = camAt(t), camX = camXAt(t);
+  // sky: 8 dithered bands, fixed to the view
+  const img = ctx.createImageData(W, H), d = img.data;
+  for (let y = 0; y < H; y++) {
+    const f = Math.min(7.999, (y / 175) * 8), band = Math.floor(f), frac = f - band;
+    for (let x = 0; x < W; x++) {
+      let b = band; if (band < 7 && frac > 0.55 && (frac - 0.55) / 0.45 > BAYER[y & 3][x & 3]) b++;
+      const c = pal.sky[Math.min(7, b)], i = (y * W + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  // the sun rising behind the far shoulder, with a dithered glow
+  const sunY = MODE === 'abandoned' ? 150 : 96 - 30 * smooth(clamp(t / 4, 0, 1));
+  const sx = 244 - camX * 0.2;
+  for (let y = sunY - 30; y < sunY + 30; y++) for (let x = sx - 30; x < sx + 30; x++) {
+    const dd = Math.hypot(x - sx, y - sunY);
+    if (dd < 11) { ctx.fillStyle = css(pal.sun); ctx.fillRect(x, y, 1, 1); }
+    else if (dd < 26 && BAYER[y & 3][x & 3] < (1 - (dd - 11) / 15) * 0.55) { ctx.fillStyle = css(pal.glow); ctx.fillRect(x, y, 1, 1); }
+  }
+  // layers, nearer ones moving more as the view rises
+  const drift = (t * 3) % 640;
+  const fx = -((drift * 0.3 + camX * 0.45) % 640), cx2 = -((drift * 0.8 + camX * 0.7) % 640);
+  ctx.drawImage(far.c, fx, -camY * 0.45 - 20); ctx.drawImage(far.c, fx + 640, -camY * 0.45 - 20);
+  ctx.drawImage(clouds.c, cx2, -camY * 0.7 - 14); ctx.drawImage(clouds.c, cx2 + 640, -camY * 0.7 - 14);
+  ctx.save(); ctx.translate(-Math.round(camX), 0);
+  ctx.drawImage(peak.c, 0, -camY);
+  // snow glints
+  if (MODE === 'summit') {
+    const gr = rng(Math.floor(t * 6));
+    for (let k = 0; k < 6; k++) { const x = 110 + gr() * 100, y = 70 + gr() * 50; if (Math.abs(x - APEX.x) * 1.32 + APEX.y < y - 2) { ctx.fillStyle = '#fff'; ctx.fillRect(x, y - camY, 1, 1); } }
+  }
+  // the party climbing the switchbacks, then at the top
+  if (MODE === 'summit') {
+    const prog = 0.5 + 0.5 * smooth(clamp((t - TL.climb[0]) / (TL.climb[1] - TL.climb[0]), 0, 1));
+    PARTY.forEach((m, i) => {
+      let s = clamp(prog - i * 0.03, 0, 1), px, py, flip = false;
+      const at = Math.min(TRAIL.length - 1, Math.floor(s * (TRAIL.length - 1)));
+      [px, py] = TRAIL[at];
+      if (s >= 1 - i * 0.03 - 0.001 && t > TL.flag) { px = APEX.x + [-3, 6, -10, 12][i]; py = APEX.y + 1 + Math.abs(px - APEX.x) * 1.32; }
+      const nx = TRAIL[Math.min(TRAIL.length - 1, at + 3)][0]; flip = nx < px;
+      const f = m.frames[flip ? 1 : 0][t < TL.flag ? Math.floor(t * 6 + i) % 2 : 1];
+      const hop = t > TL.flag + 0.2 && t < TL.flag + 2.5 ? Math.round(Math.abs(Math.sin((t - TL.flag) * 9 + i * 1.3)) * 3) : 0;
+      ctx.drawImage(f, Math.round(px - f.width / 2), Math.round(py - f.height - camY - hop));
+    });
+    // the flag, planted in the leader's colour
+    if (t > TL.flag) {
+      const up = clamp((t - TL.flag) / 0.35, 0, 1), poleH = Math.round(16 * up);
+      ctx.fillStyle = '#3a2a1a'; ctx.fillRect(APEX.x, APEX.y - poleH - camY, 1, poleH);
+      if (up >= 1) { const fl = Math.floor(t * 7) % 3; ctx.fillStyle = PARTY[0].c;
+        for (let yy = 0; yy < 5; yy++) for (let xx = 0; xx < 8; xx++) { const wv = Math.round(Math.sin(xx * 0.9 - fl * 2) * 0.8); ctx.fillRect(APEX.x + 1 + xx, APEX.y - 16 + yy + wv - camY, 1, 1); }
+        ctx.fillStyle = '#fff6e4'; ctx.fillRect(APEX.x + 4, APEX.y - 14 - camY + Math.round(Math.sin(3.6 - fl * 2) * 0.8), 2, 1); }
+      burst('flag', APEX.x + 4, APEX.y - 14, 36, ['#fff6e4', '#ffd35a', PARTY[0].c, '#7ac8ff'], 1.4, true);
+    }
+    ctx.restore();
+  } else {
+    ctx.restore();
+    // Hike Abandoned: rain across the dark mountain, and a lightning flicker now and then
+    const rr = rng(Math.floor(t * 20));
+    ctx.fillStyle = 'rgba(255,90,74,.45)';
+    for (let k = 0; k < 120; k++) { const x = rr() * W, y = (rr() * H + t * 160) % H; ctx.fillRect(Math.round(x - y * 0.25) % W, Math.round(y), 1, 3); }
+    if ((t % 5.3) > 5.15) { ctx.fillStyle = 'rgba(255,120,100,.18)'; ctx.fillRect(0, 0, W, H); }
+  }
+  const px2 = -((drift * 0.2 + camX * 1.25) % 640);
+  ctx.drawImage(pines.c, px2, WORLD_H - 70 - camY * 1.25 + 6); ctx.drawImage(pines.c, px2 + 640, WORLD_H - 70 - camY * 1.25 + 6);
+  // fireworks for a great grade
+  if (MODE === 'summit' && t > OVERALL_T + 0.1 && ['P+', 'P', 'A+', 'A'].includes(card.overall)) {
+    const cols = card.overall.startsWith('P') ? ['#ff8ac6', '#ffe27a', '#8af5c8', '#7ac8ff', '#c3a0ff'] : ['#ffd35a', '#fff6e4', '#ff8a5a'];
+    [[40, 40, 0], [120, 30, 0.35], [70, 22, 0.7], [140, 60, 1.05], [24, 76, 1.4], [100, 84, 1.75]].forEach(([x, y, dl], k) => { if (t > OVERALL_T + 0.1 + dl) burst('fw' + k, x, y, 64, cols, 2.6, false, 2); });
+  }
+  // sparks
+  for (const s of sparks) {
+    if (s.born === null) s.born = t;
+    const age = t - s.born; if (age > s.life) continue;
+    const x = s.x + s.vx * age * 30 - (s.world ? camX : 0), y = s.y + s.vy * age * 30 + 18 * age * age - (s.world ? camY : 0);
+    ctx.fillStyle = css(s.c, 1 - age / s.life); ctx.fillRect(Math.round(x), Math.round(y), s.size, s.size);
+    if (s.size > 1 && age < 0.25) { ctx.fillStyle = css([255, 255, 255], 0.8); ctx.fillRect(Math.round(x), Math.round(y), 1, 1); }
+  }
+}
+
+// ── The words: title, rows, the overall, the party ──
+const title = document.getElementById('title');
+const TEXT = MODE === 'abandoned' ? 'HIKE ABANDONED' : 'SUMMIT REACHED';
+title.innerHTML = [...TEXT].map((ch) => ch === ' ' ? '<span class="sp"></span>' : `<span>${ch}</span>`).join('');
+const letters = [...title.querySelectorAll('span')];
+const sub = document.getElementById('sub');
+sub.textContent = MODE === 'abandoned' ? `NO ONE IS LEFT WHO CAN KEEP HIKING · DAY ${run.days}` : `${BIOME === 'lava' ? 'NEWBERRY CRATER RIM' : BIOME === 'glacier' ? 'MOUNT HOOD' : 'MOUNT JEFFERSON'} · DAY ${run.days}`;
+const board = document.getElementById('board');
+const G = (l) => l === null ? 'g-none' : 'g-' + l.replace('+', 'p');
+board.innerHTML = card.rows.map((rw) => `<div class="row"><div class="n"></div><div class="v${rw.penalty ? ' pen' : ''}"></div><div class="ltr ${G(rw.letter)}">${rw.letter ?? ''}</div></div>`).join('') +
+  `<div id="overall"><div class="lab">${MODE === 'abandoned' ? 'FINAL GRADE' : 'OVERALL'}<small>ON ${DIFF.toUpperCase()}</small></div><div class="ltr ${G(MODE === 'abandoned' ? 'F' : card.overall)}">${card.overall}</div></div>`;
+const rowEls = [...board.querySelectorAll('.row')];
+const party = document.getElementById('party');
+const ENDED = MODE === 'abandoned' ? ['LEFT THE HIKE', 'PASSED OUT', 'LEFT THE HIKE', 'PASSED OUT'] : ['REACHED THE TOP', 'REACHED THE TOP', 'REACHED THE TOP', 'REACHED THE TOP'];
+party.innerHTML = PARTY.map((m, i) => `<div style="--c:${m.c}"><img src="../img/${m.img}.webp" alt="">${m.name}<small>${ENDED[i]}</small></div>`).join('');
+document.querySelector('#btns button').textContent = MODE === 'abandoned' ? 'TRY AGAIN' : 'NEW HIKE';
+
+/** The number as it counts up: "41/48 ×1.8" counts each number in it. */
+function countUp(shown, u) {
+  return shown.replace(/\d+(\.\d+)?/g, (m) => { const v = parseFloat(m) * smooth(u); return m.includes('.') ? v.toFixed(m.split('.')[1].length) : String(Math.round(v)); });
+}
+let shook = new Set();
+function applyWords(t) {
+  letters.forEach((el, i) => {
+    const at = TL.title + i * TL.letterGap, u = clamp((t - at) / 0.45, 0, 1);
+    if (u <= 0) { el.style.opacity = 0; return; }
+    // drop with a bounce
+    const y = u < 0.7 ? -260 * (1 - u / 0.7) ** 2 : -26 * Math.sin(((u - 0.7) / 0.3) * Math.PI) * (1 - (u - 0.7) / 0.3);
+    el.style.opacity = 1; el.style.transform = `translateY(${y.toFixed(1)}px)`;
+  });
+  title.classList.toggle('shine', MODE === 'summit' && t > TL.title + letters.length * TL.letterGap + 0.5);
+  title.classList.toggle('glitch', MODE === 'abandoned' && t > TL.title + 1);
+  sub.style.opacity = clamp((t - TL.sub) / 0.5, 0, 1);
+  const bu = smooth(clamp((t - TL.board) / 0.5, 0, 1));
+  board.style.opacity = bu; board.style.transform = `translateY(${(1 - bu) * 60}px)`;
+  card.rows.forEach((rw, i) => {
+    const el = rowEls[i], t0 = TL.rows + i * TL.rowGap;
+    const nu = clamp((t - t0) / TL.name, 0, 1), chars = Math.round(rw.name.length * nu);
+    el.querySelector('.n').innerHTML = rw.name.slice(0, chars).toUpperCase() + (nu > 0 && nu < 1 ? '<span class="cur"></span>' : '');
+    const cu = clamp((t - t0 - TL.name) / TL.count, 0, 1);
+    const v = el.querySelector('.v'); v.style.opacity = cu > 0 ? 1 : 0; v.textContent = cu > 0 ? countUp(rw.shown, cu) : '';
+    const on = t >= t0 + TL.stamp; el.querySelector('.ltr').classList.toggle('on', on && rw.letter !== null);
+  });
+  const ov = document.getElementById('overall');
+  ov.style.opacity = t > OVERALL_T - 0.3 ? 1 : 0;
+  ov.querySelector('.ltr').classList.toggle('on', t >= OVERALL_T);
+  if (t >= OVERALL_T && !shook.has('ov') && FIXED_T === null) { shook.add('ov'); const st = document.getElementById('stage'); st.classList.remove('shake'); void st.offsetWidth; st.classList.add('shake'); }
+  party.style.opacity = clamp((t - PARTY_T) / 0.6, 0, 1);
+  document.getElementById('btns').style.opacity = clamp((t - END_T) / 0.4, 0, 1);
+  document.getElementById('skip').style.opacity = t < OVERALL_T ? 0.55 : 0;
+}
+
+// ── Run it ──
+const stage = document.getElementById('stage');
+if (MODE === 'abandoned') stage.classList.add('abandoned');
+function fit() { const k = Math.min(innerWidth / 1600, innerHeight / 1000); const f = document.getElementById('fit'); f.style.transformOrigin = 'center'; f.style.transform = `translate(-50%, -50%) scale(${k})`; }
+addEventListener('resize', fit); fit();
+let start = performance.now(), offset = 0;
+stage.addEventListener('click', () => { const t = (performance.now() - start) / 1000 + offset; if (t < END_T) offset += END_T - t; });
+function frame(now) {
+  const t = FIXED_T !== null ? FIXED_T : (now - start) / 1000 + offset;
+  drawScene(t); applyWords(t);
+  if (FIXED_T === null) requestAnimationFrame(frame);
+}
+if (q.has('capture')) {
+  // For recording a clip: the page draws only when asked, in order.
+  window.__at = (t) => { drawScene(t); applyWords(t); };
+  document.fonts.ready.then(() => { document.body.dataset.ready = '1'; });
+} else if (FIXED_T !== null) {
+  // A still: play the sparks forward to the asked moment so bursts show.
+  document.fonts.ready.then(() => { for (let s = 0; s <= FIXED_T; s += 1 / 30) drawScene(s); frame(0); document.body.dataset.ready = '1'; });
+} else { document.fonts.ready.then(() => requestAnimationFrame(frame)); }
+</script></body></html>

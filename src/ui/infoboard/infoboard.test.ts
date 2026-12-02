@@ -27,6 +27,7 @@ const IB = BALANCE.challenges.infoboard;
 const game = (seed = 6): GameState => {
   const s = createGame({
     seed,
+    biome: 'meadow',
     hikers: ['finn', 'mom'].map((id) => fixtureHiker(id)),
     startingResources: false,
   });

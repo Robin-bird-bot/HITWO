@@ -322,9 +322,6 @@ export function cuesFor(
       case 'traded':
         addOnce('station.trade');
         break;
-      case 'rejoined':
-        addOnce('select.add');
-        break;
       case 'wonderAccomplished':
         addOnce('wonder.done');
         say(Object.keys(e.picks)[0], 'cheer');

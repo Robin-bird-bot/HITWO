@@ -4,8 +4,7 @@
  * Workbench are all free, and caps stay one party purse.
  *
  * - Buy: an item or bundle for a hiker with room, a blueprint for a hiker who
- *   doesn't know it, a shared special (its pick is in the next section), or
- *   the rejoin (Taxi Service) for an abandoned hiker.
+ *   doesn’t know it, or the Scout Report (its pick is in the next section).
  * - Sell: a bag item or some of one resource, at this visit's prices.
  * - Rest & Go: the free night (sheltered sleep, nothing lost, no night event),
  *   then the next morning at the next biome's Trailhead.
@@ -20,12 +19,11 @@ import { startNewDay } from '../dayLoop';
 import { bagSlots, resourceCount, resourceLimit } from '../inventory';
 import { dropSectionBoosts, tickBoosts } from '../items/boosts';
 import { knowsBlueprint } from '../items/craft';
-import { PAVED } from '../items/scout';
 import { removeItem } from '../items/wear';
 import { pushEvent } from '../log';
 import { changeStat } from '../stats';
 import { buyPrice, marketMult, resourceSellPrice, saleCaps, sellPrice } from '../station/prices';
-import type { Action, GameState, Hiker, StationVisit, StatName } from '../types';
+import type { Action, GameState, Hiker, StationVisit } from '../types';
 import { findHiker, mustFindHiker } from './common';
 import { fireBiomeStart } from '../effects';
 import { placePool } from '../challenges/pool';
@@ -54,24 +52,9 @@ export function findOffer(station: StationVisit, id: string) {
   );
 }
 
-/** Why the rejoin can't bring this hiker back, if it can't. */
-export function rejoinReason(state: GameState, hikerId: string): string | undefined {
-  const station = state.station;
-  if (!station) return 'There’s no ranger station open.';
-  if (station.rejoined) return 'This station’s Taxi Service has already been used.';
-  if ((state.rejoinsUsed ?? 0) >= S.rejoin.perRun) {
-    return `Only ${S.rejoin.perRun} hikers can rejoin in one hike.`;
-  }
-  const h = findHiker(state, hikerId);
-  if (!h || h.status !== 'abandoned') return 'Pick a hiker who left the hike.';
-  if (state.caps < S.rejoin.price) return `The party needs ${S.rejoin.price} caps.`;
-  return undefined;
-}
-
 export function validateBuy(state: GameState, action: BuyAction): string | undefined {
   const station = state.station;
   if (!station) return 'There’s no ranger station open.';
-  if (action.offerId === 'rejoin') return rejoinReason(state, action.hikerId);
   const offer = findOffer(station, action.offerId);
   if (!offer) return 'That isn’t for sale here.';
   if (offer.sold) return 'That’s already sold.';
@@ -104,11 +87,6 @@ function specialReason(
   pick: BuyAction['pick'],
 ): string | undefined {
   const next = station.next;
-  if (special === 'cementMixer') {
-    const line = next.lines.find((l) => l.id === pick?.lineId);
-    if (!line) return 'Pick a line in the next biome to pave.';
-    return PAVED[line.kind] ? undefined : 'That line is already Paved.';
-  }
   if (special === 'scoutReport') {
     const ids = pick?.tileIds ?? [];
     if (!ids.length) return 'Pick tiles in the next biome.';
@@ -122,10 +100,6 @@ function specialReason(
 export function applyBuy(state: GameState, action: BuyAction): void {
   const station = state.station;
   if (!station) return;
-  if (action.offerId === 'rejoin') {
-    rejoin(state, station, mustFindHiker(state, action.hikerId));
-    return;
-  }
   const offer = findOffer(station, action.offerId);
   if (!offer) return;
   // Frugal: the buyer pays a little less.
@@ -136,13 +110,7 @@ export function applyBuy(state: GameState, action: BuyAction): void {
   delete offer.hidden;
 
   if (offer.kind === 'special') {
-    if (offer.special === 'cementMixer') {
-      const line = station.next.lines.find((l) => l.id === action.pick?.lineId);
-      const paved = line && PAVED[line.kind];
-      if (line && paved) line.kind = paved;
-    } else {
-      station.scout = [...(action.pick?.tileIds ?? [])];
-    }
+    station.scout = [...(action.pick?.tileIds ?? [])];
     pushEvent(state, { kind: 'bought', price, special: offer.special });
     return;
   }
@@ -177,23 +145,6 @@ export function applyBuy(state: GameState, action: BuyAction): void {
   if (!item) return;
   hiker.inventory.bag.push(item);
   pushEvent(state, { kind: 'bought', hikerId: hiker.id, price, itemId: item.itemId, ...mystery });
-}
-
-/** The Taxi Service: an abandoned hiker comes back to the station, hurt and with an empty pack. */
-function rejoin(state: GameState, station: StationVisit, h: Hiker): void {
-  const { price, injuries, stat } = S.rejoin;
-  state.caps -= price;
-  station.rejoined = true;
-  state.rejoinsUsed = (state.rejoinsUsed ?? 0) + 1;
-  h.status = 'checkedIn';
-  h.tileId = state.section.checkpointId;
-  h.injuries = injuries;
-  for (const s of Object.keys(h.stats) as StatName[]) h.stats[s] = stat;
-  h.conditions = [];
-  h.inventory = { bag: [], equipped: {}, resources: {} };
-  delete h.boosts;
-  delete h.countdown;
-  pushEvent(state, { kind: 'rejoined', hikerId: h.id, price });
 }
 
 export function validateSell(state: GameState, action: SellAction): string | undefined {

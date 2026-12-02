@@ -357,7 +357,7 @@ export interface AheadChip {
  * (Phase 11).
  */
 export const BIOME_AHEAD: Readonly<
-  Record<BiomeId, { chips: readonly AheadChip[]; placeholder: true }>
+  Partial<Record<BiomeId, { chips: readonly AheadChip[]; placeholder: true }>>
 > = {
   meadow: {
     chips: [

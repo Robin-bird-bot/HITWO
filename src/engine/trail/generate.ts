@@ -22,6 +22,7 @@ import {
   SPECIAL_SPACES,
   type BiomeId,
   type Line,
+  type LineKind,
   type NodeType,
   type RngState,
   type Section,
@@ -109,7 +110,18 @@ function layoutRows(rng: RngState, middleRows: number): number[][] {
 
 // ── Lines ──────────────────────────────────────────────────────────────────
 
-function makeLines(rng: RngState, rows: number[][]): Line[] {
+/**
+ * The line kinds' weights in this biome (43-phase-12f.md, section 5): the
+ * biome's multipliers on the shared weights, before they're shared out.
+ */
+export function lineKindWeights(biome: BiomeId): Record<LineKind, number> {
+  const mult = BALANCE.biomes.lineKinds[biome] ?? {};
+  return Object.fromEntries(
+    LINE_KINDS.map((k) => [k, cfg.lineKindWeights[k] * (mult[k] ?? 1)]),
+  ) as Record<LineKind, number>;
+}
+
+function makeLines(rng: RngState, rows: number[][], biome: BiomeId): Line[] {
   const lines: { a: TileId; b: TileId }[] = [];
   const add = (a: TileId, b: TileId) => lines.push({ a, b });
 
@@ -155,7 +167,7 @@ function makeLines(rng: RngState, rows: number[][]): Line[] {
     for (const [a, b] of kept) add(tileId(r, a), tileId(r + 1, b));
   }
 
-  const kindWeights = weightsOf(cfg.lineKindWeights, LINE_KINDS);
+  const kindWeights = weightsOf(lineKindWeights(biome), LINE_KINDS);
   return lines.map(({ a, b }) => ({ id: `${a}~${b}`, a, b, kind: weightedPick(rng, kindWeights) }));
 }
 
@@ -331,7 +343,7 @@ export function generateSection(
     }
   });
 
-  const lines = makeLines(rng, rows);
+  const lines = makeLines(rng, rows, biome);
   for (const tile of middle) decorate(rng, tile, biome);
   addSideFeatures(rng, middle);
   // Wonders are switched off for now (Phase 10.6).

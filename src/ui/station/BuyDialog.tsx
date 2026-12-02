@@ -1,14 +1,13 @@
 /**
  * Buying something off the counter (Phase 9): what it is, what it costs the
  * party, and who takes it (asked only when more than one hiker could). A
- * blueprint asks who learns it; the Taxi Service asks who comes back.
+ * blueprint asks who learns it.
  * Spending caps can't be undone, so this is the confirm. Esc or Cancel closes.
  *
  * With `tileId`, it's a trail Merchant's card instead (Phase 9 step 6): any
  * active hiker on that tile can take it.
  */
 import { useEffect, useRef, useState } from 'react';
-import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
 import { buyPrice, findOffer, validateAction, type Action, type GameState } from '../../engine';
 import { useFocusOnOpen } from '../app/useFocusOnOpen';
@@ -34,22 +33,17 @@ export function BuyDialog({
 }) {
   const station = state.station;
   const shop = tileId ? state.section.tiles[tileId]?.shop : undefined;
-  const rejoin = !tileId && offerId === 'rejoin';
   const offer = tileId
     ? shop?.kind === 'merchant'
       ? shop.offers.find((o) => o.id === offerId)
       : undefined
-    : station && !rejoin
+    : station
       ? findOffer(station, offerId)
       : undefined;
-  const listed = rejoin ? BALANCE.station.rejoin.price : (offer?.price ?? 0);
+  const listed = offer?.price ?? 0;
 
   const candidates = state.hikers.filter((h) =>
-    tileId
-      ? h.status === 'active' && h.tileId === tileId
-      : rejoin
-        ? h.status === 'abandoned'
-        : h.status === 'checkedIn',
+    tileId ? h.status === 'active' && h.tileId === tileId : h.status === 'checkedIn',
   );
   const choices = candidates.map((h) => {
     const action: Action = tileId
@@ -64,7 +58,7 @@ export function BuyDialog({
   const pick = choices.find((c) => c.hiker.id === chosen && !c.reason);
   // Frugal: the buyer picked pays a little less.
   const buyer = state.hikers.find((h) => h.id === chosen);
-  const price = rejoin ? listed : buyPrice(state, buyer, listed);
+  const price = buyPrice(state, buyer, listed);
 
   // Focus goes to the dialog, then its first hiker; it comes back on close.
   const dialog = useFocusOnOpen<HTMLDivElement>();
@@ -78,7 +72,7 @@ export function BuyDialog({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  if ((!station && !tileId) || (!rejoin && !offer)) return null;
+  if ((!station && !tileId) || !offer) return null;
 
   const what = tileId
     ? offer?.kind === 'item'
@@ -91,26 +85,21 @@ export function BuyDialog({
     : station
       ? offerName(station, offerId)
       : 'this';
-  const question = rejoin
-    ? 'Who comes back?'
-    : offer?.kind === 'blueprint'
-      ? 'Who learns it?'
-      : 'Who takes it?';
+  const question = offer.kind === 'blueprint' ? 'Who learns it?' : 'Who takes it?';
   const short = state.caps < price;
   // Which picture to show.
-  const picture = rejoin ? (
-    <SpecialCard kind="rejoin" sold={false} />
-  ) : offer?.kind === 'special' ? (
-    <SpecialCard kind={offer.special} sold={false} />
-  ) : offer?.kind === 'item' ? (
-    offer.hidden ? (
-      <MysteryBack tier={ITEMS[offer.item.itemId]?.tier ?? 1} what="ITEM" />
-    ) : (
+  const picture =
+    offer.kind === 'special' ? (
+      <SpecialCard kind={offer.special} sold={false} />
+    ) : offer?.kind === 'item' ? (
+      offer.hidden ? (
+        <MysteryBack tier={ITEMS[offer.item.itemId]?.tier ?? 1} what="ITEM" />
+      ) : (
+        <ItemCard itemId={offer.item.itemId} item={offer.item} width={200} />
+      )
+    ) : offer?.kind === 'bundle' && offer.item ? (
       <ItemCard itemId={offer.item.itemId} item={offer.item} width={200} />
-    )
-  ) : offer?.kind === 'bundle' && offer.item ? (
-    <ItemCard itemId={offer.item.itemId} item={offer.item} width={200} />
-  ) : null;
+    ) : null;
 
   return (
     <div
@@ -142,16 +131,8 @@ export function BuyDialog({
             {offer && 'hidden' in offer && offer.hidden && (
               <p className={styles.note}>It turns over once it’s bought. No peeking!</p>
             )}
-            {rejoin && (
-              <p className={styles.note}>
-                They come back with {BALANCE.station.rejoin.injuries} injuries, low stats and an
-                empty pack.
-              </p>
-            )}
             {choices.length === 0 ? (
-              <p className={styles.note}>
-                {rejoin ? 'Nobody has left the hike.' : 'Nobody here can take it.'}
-              </p>
+              <p className={styles.note}>Nobody here can take it.</p>
             ) : (
               <fieldset className={styles.who}>
                 <legend>{question}</legend>
@@ -197,7 +178,5 @@ function whyNot(reason: string): string {
   if (/already knows/.test(reason)) return 'Knows it';
   if (/room for/.test(reason)) return 'No room';
   if (/caps/.test(reason)) return 'Not enough caps';
-  if (/Taxi Service has already/.test(reason)) return 'Used here';
-  if (/can rejoin/.test(reason)) return 'No more this hike';
   return reason;
 }

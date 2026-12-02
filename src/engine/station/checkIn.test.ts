@@ -100,7 +100,7 @@ describe('everyone in', () => {
 
   it('at the last section the checkpoint is the summit, and the hike is over', () => {
     let s = nearby();
-    s.sectionIndex = BALANCE.run.biomes.length - 1;
+    s.sectionIndex = s.runBiomes.length - 1;
     expect(checkInPreview(s, ALL)).toMatchObject({ last: true, summit: true });
     s = run(s, {
       type: 'moveAll',

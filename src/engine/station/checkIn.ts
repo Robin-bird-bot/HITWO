@@ -19,13 +19,14 @@ import { pushEvent } from '../log';
 import { openStation } from './stock';
 import type { GameState, Hiker, HikerId, TileId } from '../types';
 import { freeItemAtShop } from './prices';
+import { lastSectionIndex } from '../run';
 
 export const isCheckpoint = (state: GameState, tileId: TileId): boolean =>
   state.section.tiles[tileId]?.kind === 'checkpoint';
 
 /** The last section's checkpoint is the summit. */
 export const atLastSection = (state: GameState): boolean =>
-  state.sectionIndex >= BALANCE.run.biomes.length - 1;
+  state.sectionIndex >= lastSectionIndex(state);
 
 /** Hikers who just arrived on a tile: on the checkpoint, they check in. */
 export function checkInArrivals(

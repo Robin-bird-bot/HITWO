@@ -16,6 +16,8 @@ import { STATION_THEMES } from '../../content/stations';
 import { PRESENT_WRAPPINGS, presentName } from '../../content/items/presents';
 import { NIGHT_CREATURES, NIGHT_CREATURE_BY_ID } from '../../content/nightEvents';
 import { BALANCE } from '../../config/balance';
+import { BIOMES } from '../../content/biomes';
+import { runBiomes } from '../../engine/run';
 import {
   PHASES,
   adjacentTileIds,
@@ -25,6 +27,7 @@ import {
   CRAFT_TYPES,
   PRESENT_GRADES,
   type Action,
+  type BiomeId,
   type CardDef,
   type GameState,
   type StationThemeId,
@@ -171,13 +174,36 @@ export function DebugPanel({ state, onQuit, onNewGame, onNewTestHike }: DebugPan
               run({ type: 'debug', op: { kind: 'sectionIndex', index: Number(e.target.value) } })
             }
           >
-            {BALANCE.run.biomes.map((b, i) => (
-              <option key={b} value={i}>
+            {runBiomes(state).map((_, i) => (
+              <option key={i} value={i}>
                 Section {i + 1}
-                {i === BALANCE.run.biomes.length - 1 ? ' (summit)' : ''}
+                {i === runBiomes(state).length - 1 ? ' (summit)' : ''}
               </option>
             ))}
           </select>
+        </div>
+        {/* This run's biomes (43-phase-12f.md, section 4): one select per slot. */}
+        <div className={styles.row}>
+          {BALANCE.run.slots.map((options, slot) => (
+            <select
+              key={slot}
+              className={styles.button}
+              aria-label={`Biome ${slot + 1}`}
+              value={runBiomes(state)[slot] ?? options[0]}
+              onChange={(e) =>
+                run({
+                  type: 'debug',
+                  op: { kind: 'setRunBiome', slot, biome: e.target.value as BiomeId },
+                })
+              }
+            >
+              {options.map((b) => (
+                <option key={b} value={b}>
+                  {slot + 1}: {BIOMES[b].name}
+                </option>
+              ))}
+            </select>
+          ))}
         </div>
         <div className={styles.row}>
           {(['merchant', 'trader'] as const).map((feature) => {

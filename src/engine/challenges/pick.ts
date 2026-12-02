@@ -150,8 +150,8 @@ function hash(text: string): number {
 
 /** Which biome of the run a section is (0, 1 or 2), for the tier tables. */
 function biomeIndex(state: GameState): number {
-  const at = BALANCE.run.biomes.indexOf(state.section.biome);
-  return Math.max(0, Math.min(2, at >= 0 ? at : state.sectionIndex));
+  // The section's place in the run, whichever biome it is (43-phase-12f.md, section 4).
+  return Math.max(0, Math.min(2, state.sectionIndex));
 }
 
 /**

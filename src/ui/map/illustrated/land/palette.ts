@@ -3,6 +3,7 @@
  * 4 tones per land type from shadow to highlight. Read through a glob so it
  * works in the game, a worker and the tests.
  */
+import { BIOMES } from '../../../../content/biomes';
 import type { BiomeId } from '../../../../engine';
 
 export type PaletteName = 'meadow' | 'boreal' | 'alpine';
@@ -74,11 +75,15 @@ export const PAPER: PaperLook = JSON_PALETTES.paper;
  */
 export const BIOME_PALETTES = true;
 
-/** A section's palette from its biome. */
+/**
+ * A section's palette from its biome. A biome without a palette of its own
+ * yet uses its slot's first biome's (43-phase-12f.md, section 4).
+ */
 export function paletteFor(biome: BiomeId): PaletteName {
   if (!BIOME_PALETTES) return 'meadow';
-  if (biome === 'borealForest') return 'boreal';
-  if (biome === 'alpine') return 'alpine';
+  const base = BIOMES[biome]?.base ?? 'meadow';
+  if (base === 'borealForest') return 'boreal';
+  if (base === 'alpine') return 'alpine';
   return 'meadow';
 }
 

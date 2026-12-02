@@ -33,8 +33,10 @@ const nodeOf = (r: string) => RESOURCES.find((x) => x.id === r)?.node;
 describe('the kinds', () => {
   it('are Clear, Rain, Snow, Wind and Heatwave: no Storm or Fog anywhere', () => {
     expect([...WEATHER_IDS].sort()).toEqual(['clear', 'heatwave', 'rain', 'snow', 'wind']);
-    expect(BALANCE.weather.schedule.odds).not.toHaveProperty('storm');
-    expect(BALANCE.weather.schedule.odds).not.toHaveProperty('fog');
+    for (const odds of Object.values(BALANCE.biomes.weatherOdds)) {
+      expect(odds).not.toHaveProperty('storm');
+      expect(odds).not.toHaveProperty('fog');
+    }
   });
 
   it('each is tied to its node, and says so in one line', () => {

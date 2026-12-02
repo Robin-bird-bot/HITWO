@@ -8,6 +8,7 @@
  */
 import type { BiomeId } from '../../engine/types';
 import { BALANCE } from '../../config/balance';
+import { BIOMES, type BaseBiome } from '../../content/biomes';
 
 const L = BALANCE.ui.overhaul.loading;
 
@@ -111,7 +112,9 @@ export interface RunnerColors {
   scan: string;
 }
 
-export const RUNNER_COLORS: Readonly<Record<BiomeId, RunnerColors>> = {
+export const RUNNER_COLORS: Readonly<
+  Record<BaseBiome, RunnerColors> & Partial<Record<BiomeId, RunnerColors>>
+> = {
   meadow: {
     screen: '#C3D49A',
     ink: '#1D2918',
@@ -261,4 +264,9 @@ export function stepRunner(
     }
   }
   return { state: next, jumped, swapped };
+}
+
+/** A biome's loading colors; a biome without its own uses its slot's first biome's. */
+export function runnerColors(id: BiomeId): RunnerColors {
+  return RUNNER_COLORS[id] ?? RUNNER_COLORS[BIOMES[id].base];
 }

@@ -35,6 +35,8 @@ import type {
 } from '../types';
 import { blueprintPrice, itemPrice } from './prices';
 import type { StationFocus, StationTheme } from './types';
+import { biomeOfSection } from '../run';
+import { redrawForecast } from '../weather';
 
 const S = BALANCE.station;
 
@@ -262,9 +264,11 @@ export function openStation(state: GameState): StationVisit {
     state.usedWonders = [...(state.usedWonders ?? []), wonder];
   }
   const nextIndex = state.sectionIndex + 1;
-  const biomes = BALANCE.run.biomes;
+  const nextBiome = biomeOfSection(state, nextIndex);
+  // The station's forecast is the next biome's (43-phase-12f.md, section 5).
+  redrawForecast(state, nextBiome);
   const next = generateSection(state.rng, {
-    biome: biomes[nextIndex] ?? biomes[biomes.length - 1] ?? 'meadow',
+    biome: nextBiome,
     tier: Math.min(nextIndex + 1, 3),
     usedWonders: state.usedWonders ?? [],
     ...(state.difficulty ? { difficulty: state.difficulty } : {}),

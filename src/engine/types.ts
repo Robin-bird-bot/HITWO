@@ -39,7 +39,24 @@ export const NODE_TYPES: readonly NodeType[] = ['forest', 'river', 'wildlife', '
 export type NodeKind = NodeType | 'caps';
 export type LineKind = 'normal' | 'paved' | 'steep' | 'muddy' | 'rough';
 export const LINE_KINDS: readonly LineKind[] = ['normal', 'paved', 'steep', 'muddy', 'rough'];
-export type BiomeId = 'meadow' | 'borealForest' | 'alpine';
+/**
+ * The biomes (43-phase-12f.md, section 4): each run picks one per slot.
+ * Biome 1: the Meadow, the Oregon Coast, the High Desert or Lake Country;
+ * Biome 2: the Boreal Forest, the Marshland, the Painted Hills or the Autumn
+ * Hardwoods; Biome 3: the Alpine, Lava Lands or Glacier Fields.
+ */
+export type BiomeId =
+  | 'meadow'
+  | 'oregonCoast'
+  | 'highDesert'
+  | 'lakeCountry'
+  | 'borealForest'
+  | 'marshland'
+  | 'paintedHills'
+  | 'autumnHardwoods'
+  | 'alpine'
+  | 'lavaLands'
+  | 'glacierFields';
 export type TileKind = 'trailhead' | 'normal' | 'checkpoint';
 export type SpecialSpace =
   | 'opportunity'
@@ -687,8 +704,11 @@ export interface ScavengeCard {
 export interface ScavengeBonus {
   source: string;
   label: string;
-  /** Luck (green), extra cards or better odds (gold), or a drawback (red). */
-  tone: 'luck' | 'bonus' | 'warning';
+  /**
+   * Luck (green), extra cards or better odds (gold), a drawback (red), or
+   * just how this place is (the biome's resources, 43-phase-12f.md section 5).
+   */
+  tone: 'luck' | 'bonus' | 'warning' | 'info';
 }
 
 /** Bonus resources a trait offers on this scavenge (Copier, Copydog). */
@@ -1073,8 +1093,8 @@ export type Action =
   | { type: 'dropItem'; hikerId: HikerId; itemUid: string }
   /**
    * At a ranger station (free): buy something off the counter for the party
-   * purse. `hikerId` takes it (an item, a bundle), learns it (a blueprint) or,
-   * for the rejoin, comes back. Specials pick in the next section.
+   * purse. `hikerId` takes it (an item, a bundle) or learns it (a blueprint).
+   * The Scout Report picks in the next section.
    */
   | {
       type: 'buy';
@@ -1183,6 +1203,11 @@ export type DebugOp =
   | { kind: 'nearCheckpoint' }
   /** Pretend this is section N (0 is the first; the last checkpoint is the summit). */
   | { kind: 'sectionIndex'; index: number }
+  /**
+   * This run's biome for a slot (43-phase-12f.md, section 4). The current
+   * section, or the one a station is about to open, is made again with it.
+   */
+  | { kind: 'setRunBiome'; slot: number; biome: BiomeId }
   /** The next station's theme. */
   | { kind: 'nextStationTheme'; themeId: StationThemeId }
   /** Everyone still hiking checks in now, and the station opens (with this theme, if given). */
@@ -1423,8 +1448,6 @@ export type GameEventBody =
     }
   /** Traded with a Traveling Trader. */
   | { kind: 'traded'; hikerId: HikerId; gave: ItemId; got: ItemId }
-  /** An abandoned hiker came back (the station's rejoin). */
-  | { kind: 'rejoined'; hikerId: HikerId; price: number }
   /** The free night at the station, and the next section starts. */
   | { kind: 'nextSection'; biome: BiomeId; section: number }
   | { kind: 'sleep'; hikerId: HikerId }
@@ -1695,7 +1718,8 @@ export interface BundleOffer extends Offer {
 }
 
 /** The shared specials: one random per visit. */
-export type StationSpecialId = 'cementMixer' | 'scoutReport';
+/** The station's shared special (43-phase-12f.md, section 9: the Cement Mixer went). */
+export type StationSpecialId = 'scoutReport';
 
 export interface SpecialOffer extends Offer {
   kind: 'special';
@@ -1715,8 +1739,6 @@ export interface StationVisit {
   market: { high: ResourceId[]; low: ResourceId[] };
   /** Free at the Workbench for this visit; kept only by crafting the item here. */
   tempBlueprints: ItemId[];
-  /** This station's rejoin was used (one per station). */
-  rejoined?: true;
   /** The next section, made now so Preview Next Trail can show it. */
   next: Section;
   /** Scout Report: the cards on these tiles of the next section are shown when it starts. */
@@ -1740,6 +1762,11 @@ export interface PartyXp {
 export interface GameState {
   saveVersion: number;
   seed: number;
+  /**
+   * The run's biome for each section, picked when the hike starts
+   * (43-phase-12f.md, section 4). Shown nowhere until its section starts.
+   */
+  runBiomes: BiomeId[];
   rng: RngState;
   /** 1 on the first day. */
   day: number;
@@ -1765,8 +1792,6 @@ export interface GameState {
    * "Borrowed" Boutique). Selling doesn't count.
    */
   usedOrLost?: Record<ItemId, number>;
-  /** Abandoned hikers brought back so far this run. */
-  rejoinsUsed?: number;
   /** Wonders already used this run, so each biome gets a new one. */
   usedWonders?: string[];
   /** Debug: the next station's theme. */

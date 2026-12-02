@@ -1966,6 +1966,21 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Su
 
 **Tests:** `42`, the Tests section.
 
+### Phase 12f (Dec 1, late)
+
+(New in the late Dec 1 update: `docs/UPDATE-2026-12-01-phase-12f.md`. The spec is `docs/design/43-phase-12f.md`. Pictures and the working prototypes: `docs/mockups/phase-12f/`. Art: Wyatt's four watercolor card backgrounds in `public/assets/cards/backgrounds/`, eight new palettes in `public/assets/map/palettes.json` with recolored stamps in `public/assets/map/stamps/`, the new biomes' place names in `public/assets/map/oregon-names.json`, and Alphys in `public/assets/audio/music/`.)
+
+**Wyatt's decisions (Dec 1):** the Trail Post stamp for the hiker cards; the station keeps its room and dark wood with a new counter; Biome 1 is one of the Meadow, the Oregon Coast, the High Desert or Lake Country, Biome 2 one of the Boreal Forest, the Marshland, the Painted Hills or the Autumn Hardwoods, and Biome 3 one of the Alpine, Lava Lands or Glacier Fields; no twists; boardwalks only for paved paths; the score's seven rows with scaled targets; **Summit Reached and Hike Abandoned in pixel art** (picked Dec 2).
+
+**Build,** in 5 branches, in order:
+1. **`phase-12f-biomes`:** each run picks its biomes, `src/content/biomes.ts`, and the save bump (section 4); nodes, weather, resources and trail lines by biome, with the forecast redrawn at check-in (5); the Cement Mixer and Taxi Service go (9).
+2. **`phase-12f-maps`:** the reference patch, palettes, stamps and names; the loading colors, leaves and Infoboard colors (6); moving water and lake tiles (7); the Marshland's boardwalks (8).
+3. **`phase-12f-cards`:** the Trail Post look (1) and the hover-only holo shine (2).
+4. **`phase-12f-station`:** the new counter, the record player, the packs and the corkboard (3).
+5. **`phase-12f-score`:** the music (10), the tally and `score.ts` (11), and Summit Reached and Hike Abandoned in pixel art with their sounds (12, 13).
+
+**Tests:** `43`, the Tests section.
+
 ---
 
 ## Phase 13: Objectives and scoring

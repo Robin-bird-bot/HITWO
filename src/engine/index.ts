@@ -157,7 +157,7 @@ export {
   sellPrice,
 } from './station/prices';
 export { stationItemCount, stationTheme } from './station/stock';
-export { findOffer, rejoinReason } from './actions/station';
+export { findOffer } from './actions/station';
 export { tradeable } from './station/trail';
 export type { StationFocus, StationTheme, StationThemeId } from './station/types';
 export { canDeal, dealCard, dealCards, isResourceCard, type DealInput } from './scavenge/deal';

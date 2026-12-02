@@ -19,6 +19,7 @@ import { BALANCE } from '../config/balance';
 import type { BiomeId, WeatherId } from '../engine';
 import { MINIGAMES } from '../minigames/catalog';
 import type { MinigameCategory, Tier } from '../minigames/types';
+import { BIOMES, type BaseBiome } from '../content/biomes';
 
 const M = BALANCE.audio.music;
 
@@ -148,11 +149,13 @@ export interface MusicScene {
   group?: 'nuisance' | 'danger' | 'eerie';
 }
 
-const BIOME_PIECE: Record<BiomeId, string> = {
+/** Each slot's music; a biome without its own plays its slot's first biome's (Claude's call). */
+const BASE_PIECE: Record<BaseBiome, string> = {
   meadow: 'meadow',
   borealForest: 'rainforest',
   alpine: 'alpine',
 };
+const biomePiece = (id: BiomeId): string => BASE_PIECE[BIOMES[id].base];
 
 const NIGHT_PIECE = { nuisance: 'nightNuisance', danger: 'nightDanger', eerie: 'nightEerie' };
 
@@ -174,8 +177,8 @@ const HIGH_RAIN_PIECE = 'weatherRainHigh';
 function weatherPieces(biome: BiomeId, weather: WeatherId | undefined): string[] {
   const own = weather ? WEATHER_PIECE[weather] : undefined;
   if (!own) return [];
-  const order = BALANCE.run.biomes;
-  const high = weather === 'rain' && order.indexOf(biome) >= order.indexOf(M.highRainFrom);
+  // Biome 3 and up (any of its options) plays Premonition first in the rain.
+  const high = weather === 'rain' && BIOMES[biome].slot >= BIOMES[M.highRainFrom].slot;
   return high ? [HIGH_RAIN_PIECE, own] : [own];
 }
 
@@ -258,7 +261,7 @@ export function piecesFor(scene: MusicScene): string[] {
       return [];
     case 'trail':
       return scene.biome
-        ? [...weatherPieces(scene.biome, scene.weather), BIOME_PIECE[scene.biome]]
+        ? [...weatherPieces(scene.biome, scene.weather), biomePiece(scene.biome)]
         : [];
     // The wacky places play Wyatt's Andante until they have a song of their own (section 12).
     case 'packing':

@@ -16,6 +16,7 @@ import type { Place } from './land/features';
 import { cornerBoxes } from './land/corners';
 import { pathStrokes } from './pathLook';
 import styles from './Illustrated.module.css';
+import { BIOMES } from '../../../content/biomes';
 
 export function PlaceLabels({
   places,
@@ -50,11 +51,6 @@ export function PlaceLabels({
   );
 }
 
-const BIOME_TITLE: Record<BiomeId, string> = {
-  meadow: 'MEADOW',
-  borealForest: 'BOREAL FOREST',
-  alpine: 'ALPINE',
-};
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const roman = (n: number) => ROMAN[n] ?? String(n);
 
@@ -103,7 +99,7 @@ export function MapCorners({
         className={styles.corner}
         style={{ left: section.x0, top: section.y0, width: bw, height: bh }}
         viewBox={`0 0 ${bw} ${bh}`}
-        aria-label={`${BIOME_TITLE[biome]}, section ${roman(sectionIndex + 1)}, tier ${roman(tier)}`}
+        aria-label={`${BIOMES[biome].caps}, section ${roman(sectionIndex + 1)}, tier ${roman(tier)}`}
         role="img"
       >
         <rect
@@ -129,10 +125,11 @@ export function MapCorners({
           y={bh * 0.38}
           textAnchor="middle"
           className={styles.cornerTitle}
-          style={{ fontSize: 22 * k }}
+          // Long names (AUTUMN HARDWOODS) shrink to fit the box: up to 13 letters at full size.
+          style={{ fontSize: 22 * k * Math.min(1, 13 / BIOMES[biome].caps.length) }}
           fill={INK}
         >
-          {BIOME_TITLE[biome]}
+          {BIOMES[biome].caps}
         </text>
         <text
           x={bw / 2}

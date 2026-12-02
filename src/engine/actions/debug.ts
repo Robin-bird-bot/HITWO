@@ -30,9 +30,13 @@ import { passOut, wakeUp } from '../health';
 import { resourceCount, resourceLimit } from '../inventory';
 import { pushEvent } from '../log';
 import { adjacentTileIds } from '../map';
-import type { DebugOp, GameState, ItemInstance, NodeType } from '../types';
+import type { BiomeId, DebugOp, GameState, ItemInstance, NodeType } from '../types';
 import { canAddSlot } from '../traits/slots';
 import { setDaily } from '../traits/daily';
+import { biomeOfSection, lastSectionIndex } from '../run';
+import { freshAbundance } from '../abundance';
+import { generateSection } from '../trail/generate';
+import { redrawForecast } from '../weather';
 
 /** Dev tools for the debug panel. They bypass the rules on purpose, and say so in the log. */
 export function applyDebug(state: GameState, op: DebugOp): void {
@@ -321,10 +325,26 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       break;
     }
     case 'sectionIndex': {
-      const biomes = BALANCE.run.biomes;
-      state.sectionIndex = Math.max(0, Math.min(biomes.length - 1, op.index));
-      state.section.biome = biomes[state.sectionIndex] ?? state.section.biome;
+      state.sectionIndex = Math.max(0, Math.min(lastSectionIndex(state), op.index));
+      state.section.biome = biomeOfSection(state, state.sectionIndex);
       pushEvent(state, { kind: 'debug', note: `Section ${state.sectionIndex + 1}` });
+      break;
+    }
+    case 'setRunBiome': {
+      const slot = Math.max(0, Math.min(lastSectionIndex(state), op.slot));
+      state.runBiomes = [...(state.runBiomes ?? [])];
+      state.runBiomes[slot] = op.biome;
+      if (slot === state.sectionIndex && !state.station) remakeSection(state, op.biome);
+      if (slot === state.sectionIndex + 1 && state.station) {
+        state.station.next = generateSection(state.rng, {
+          biome: op.biome,
+          tier: state.station.next.tier,
+          usedWonders: state.usedWonders ?? [],
+          ...(state.difficulty ? { difficulty: state.difficulty } : {}),
+        });
+        redrawForecast(state, op.biome);
+      }
+      pushEvent(state, { kind: 'debug', note: `Biome ${slot + 1}: ${op.biome}` });
       break;
     }
     case 'nextStationTheme':
@@ -553,4 +573,33 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       break;
     }
   }
+}
+
+/**
+ * Debug: this section made again in another biome, at the same tier. The
+ * party goes back to its Trailhead with a fresh Abundance, the biome's pool
+ * is placed, and the days ahead are drawn with its weather.
+ */
+function remakeSection(state: GameState, biome: BiomeId): void {
+  const section = generateSection(state.rng, {
+    biome,
+    tier: state.section.tier,
+    usedWonders: state.usedWonders ?? [],
+    ...(state.difficulty ? { difficulty: state.difficulty } : {}),
+  });
+  const trailhead = section.tiles[section.trailheadId];
+  if (trailhead) trailhead.visited = true;
+  state.section = section;
+  for (const h of state.hikers) {
+    if (h.status === 'active' || h.status === 'passedOut') h.tileId = section.trailheadId;
+    delete h.cameFrom;
+  }
+  delete state.challenge;
+  delete state.challengeQueue;
+  delete state.scavenge;
+  state.abundance = freshAbundance();
+  state.usedCards = [];
+  state.scavengedToday = [];
+  placePool(state);
+  redrawForecast(state, biome);
 }

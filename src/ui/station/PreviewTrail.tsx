@@ -4,9 +4,7 @@
  * spaces and the nodes already showing), over the station.
  *
  * - Just looking: from the Preview Next Trail button (or the talk, in Simple
- *   mode). A Cement Mixer or Scout Report already bought shows here.
- * - Cement Mixer: every line that can be paved gets a gold button; pick one,
- *   then pay.
+ *   mode). A Scout Report already bought shows here.
  * - Scout Report: pick up to 3 tiles, then pay. Their cards show when the
  *   party arrives.
  * Drag or scroll to look around; pinch, ctrl + wheel or the buttons zoom. Esc
@@ -14,46 +12,20 @@
  */
 import { useEffect, useState } from 'react';
 import { BALANCE } from '../../config/balance';
-import {
-  validateAction,
-  type Action,
-  type GameState,
-  type LineKind,
-  type StationSpecialId,
-} from '../../engine';
+import { validateAction, type Action, type GameState, type StationSpecialId } from '../../engine';
 import { useFocusOnOpen } from '../app/useFocusOnOpen';
 import { Icon } from '../icons/Icon';
-import {
-  clampCamera,
-  lastRowOf,
-  mapBounds,
-  MAP_VIEW,
-  tileCenter,
-  zoomAt,
-  ZOOM,
-  type Camera,
-} from '../map/mapLayout';
+import { clampCamera, mapBounds, MAP_VIEW, zoomAt, ZOOM, type Camera } from '../map/mapLayout';
 import { MapView } from '../map/MapView';
 import { SPECIAL_LOOK } from './stationLook';
 import { aheadChips } from './stationTalk';
 import room from './StationScreen.module.css';
 import styles from './PreviewTrail.module.css';
+import { biome } from '../../content/biomes';
+import { runBiomes } from '../../engine/run';
 
 export type PreviewMode = 'look' | StationSpecialId;
 
-/** What paving makes of each line kind (as the Paver does). */
-const PAVES: Partial<Record<LineKind, string>> = {
-  steep: 'normal',
-  muddy: 'normal',
-  rough: 'normal',
-  normal: 'Paved',
-};
-
-const BIOME_NAME = {
-  meadow: 'THE MEADOW',
-  borealForest: 'THE BOREAL FOREST',
-  alpine: 'THE ALPINE',
-} as const;
 const NUMERAL = ['', 'I', 'II', 'III', 'IV'];
 
 export function PreviewTrail({
@@ -82,7 +54,6 @@ export function PreviewTrail({
       bounds,
     );
   });
-  const [line, setLine] = useState<string | null>(null);
   const [tiles, setTiles] = useState<string[]>([]);
   const panel = useFocusOnOpen<HTMLElement>();
 
@@ -95,7 +66,6 @@ export function PreviewTrail({
   }, [onClose]);
 
   if (!station || !next) return null;
-  const lastRow = lastRowOf(next);
   const picking = mode !== 'look';
   const price = station.special?.price ?? 0;
   const hikers = state.hikers
@@ -105,48 +75,15 @@ export function PreviewTrail({
   const scouted = mode === 'look' ? (station.scout ?? []) : tiles;
 
   const action: Action | null =
-    mode === 'cementMixer' && line
-      ? { type: 'buy', offerId: 'special', hikerId: hikers[0]?.id ?? '', pick: { lineId: line } }
-      : mode === 'scoutReport' && tiles.length
-        ? {
-            type: 'buy',
-            offerId: 'special',
-            hikerId: hikers[0]?.id ?? '',
-            pick: { tileIds: tiles },
-          }
-        : null;
-  const reason = action ? validateAction(state, action) : null;
-  const picked = line ? next.lines.find((l) => l.id === line) : undefined;
-
-  const overlay =
-    mode === 'cementMixer'
-      ? next.lines.map((l) => {
-          const a = next.tiles[l.a];
-          const b = next.tiles[l.b];
-          if (!a || !b) return null;
-          const pa = tileCenter(a, lastRow);
-          const pb = tileCenter(b, lastRow);
-          const becomes = PAVES[l.kind];
-          return (
-            <button
-              key={l.id}
-              type="button"
-              className={styles.linePick}
-              data-can={becomes ? true : undefined}
-              aria-pressed={line === l.id}
-              disabled={!becomes}
-              aria-label={
-                becomes ? `Pave this ${l.kind} line: it becomes ${becomes}` : 'Already Paved'
-              }
-              title={becomes ? `A ${l.kind} line: becomes ${becomes}` : 'Already Paved'}
-              style={{ left: (pa.x + pb.x) / 2, top: (pa.y + pb.y) / 2 }}
-              onClick={() => setLine(l.id)}
-            >
-              <Icon name="road" size={18} />
-            </button>
-          );
-        })
+    mode === 'scoutReport' && tiles.length
+      ? {
+          type: 'buy',
+          offerId: 'special',
+          hikerId: hikers[0]?.id ?? '',
+          pick: { tileIds: tiles },
+        }
       : null;
+  const reason = action ? validateAction(state, action) : null;
 
   const zoom = (factor: number) =>
     setCamera((c) =>
@@ -169,7 +106,7 @@ export function PreviewTrail({
         reachLabel="Scout this tile"
         checkpoint={{
           number: station.checkpoint + 1,
-          summit: station.checkpoint + 1 >= BALANCE.run.biomes.length,
+          summit: station.checkpoint + 1 >= runBiomes(state).length,
         }}
         onTileClick={(id) =>
           setTiles((ts) =>
@@ -181,7 +118,6 @@ export function PreviewTrail({
           )
         }
         marks={Object.fromEntries(scouted.map((id) => [id, 'target' as const]))}
-        overlay={overlay}
         selectedId={null}
         onSelectHiker={() => {}}
         camera={camera}
@@ -192,7 +128,7 @@ export function PreviewTrail({
       <aside ref={panel} tabIndex={-1} className={styles.left}>
         <h2 className={styles.title}>PREVIEW NEXT TRAIL</h2>
         <span className={styles.kicker}>
-          {BIOME_NAME[next.biome]} · TIER {NUMERAL[next.tier]}
+          {biome(next.biome).the.toUpperCase()} · TIER {NUMERAL[next.tier]}
         </span>
         <p className={styles.small}>
           What the party can see from the Trailhead: the trail’s shape, its special spaces and the
@@ -205,16 +141,11 @@ export function PreviewTrail({
               {SPECIAL_LOOK[mode].name}
             </span>
             <p>
-              {mode === 'cementMixer'
-                ? 'Pick one line to pave. Steep, Muddy and Rough lines become normal; a normal line becomes Paved.'
-                : `Pick up to ${BALANCE.station.scoutTiles} tiles. Their challenges show on the map when the party arrives.`}
+              Pick up to {BALANCE.station.scoutTiles} tiles. Their challenges show on the map when
+              the party arrives.
             </p>
             <p className={styles.picked} aria-live="polite">
-              {mode === 'cementMixer'
-                ? picked
-                  ? `Picked: a ${picked.kind} line, becoming ${PAVES[picked.kind]}.`
-                  : 'Nothing picked yet: click a gold road button.'
-                : `${tiles.length} of ${BALANCE.station.scoutTiles} tiles picked.`}
+              {tiles.length} of {BALANCE.station.scoutTiles} tiles picked.
             </p>
             {reason && <p className={styles.reason}>{reason}</p>}
           </div>
@@ -225,11 +156,7 @@ export function PreviewTrail({
                 <Icon name={SPECIAL_LOOK[station.special.special].icon} size={18} />
                 {SPECIAL_LOOK[station.special.special].name} · BOUGHT
               </span>
-              <p>
-                {station.special.special === 'cementMixer'
-                  ? 'The paved line shows on the map.'
-                  : 'The marked tiles show their challenges when the party arrives.'}
-              </p>
+              <p>The marked tiles show their challenges when the party arrives.</p>
             </div>
           )
         )}
@@ -243,7 +170,7 @@ export function PreviewTrail({
                 if (action && onBuy(action)) onClose();
               }}
             >
-              {mode === 'cementMixer' ? 'PAVE IT' : 'SCOUT THEM'} · {price} CAPS
+              SCOUT THEM · {price} CAPS
             </button>
           )}
           <button type="button" className={styles.ghost} onClick={onClose}>

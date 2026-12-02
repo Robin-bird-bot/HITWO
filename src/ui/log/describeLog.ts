@@ -12,7 +12,6 @@ import { WEATHERS } from '../../content/weather';
 import { ENABLE_WONDERS, WONDER_BY_ID } from '../../content/wonders';
 import {
   paidCause,
-  type BiomeId,
   type ChallengePaid,
   type GameEvent,
   type GameState,
@@ -28,6 +27,7 @@ import { resourceName, resourcesTitle } from '../scavenge/cardLook';
 import { safeLines } from '../night/nightLines';
 import { TRAITS } from '../../content/traits';
 import { SLOT_WORDS } from '../items/whatItDoes';
+import { biome } from '../../content/biomes';
 
 export interface LogLine {
   /** The event it describes. */
@@ -95,14 +95,7 @@ function riskWords(r: RiskResult): string {
 }
 
 const SPECIAL_NAME: Record<StationSpecialId, string> = {
-  cementMixer: 'the Cement Mixer',
   scoutReport: 'the Scout Report',
-};
-
-const BIOME_NAME: Record<BiomeId, string> = {
-  meadow: 'the Meadow',
-  borealForest: 'the Boreal Forest',
-  alpine: 'the Alpine',
 };
 
 /** "1 food card", "Trail Mix and 2 Wood", "2 Energy". */
@@ -657,17 +650,10 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
           tone: 'scavenge',
         });
         break;
-      case 'rejoined':
-        lines.push({
-          id: e.id,
-          text: `${name(e.hikerId)} rejoined the hike by Taxi Service (${e.price} caps).`,
-          tone: 'phase',
-        });
-        break;
       case 'nextSection':
         lines.push({
           id: e.id,
-          text: `A free night at the station, then on into ${BIOME_NAME[e.biome]} (section ${e.section + 1}).`,
+          text: `A free night at the station, then on into ${biome(e.biome).the} (section ${e.section + 1}).`,
           tone: 'phase',
         });
         break;

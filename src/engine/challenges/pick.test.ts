@@ -112,6 +112,7 @@ describe('picking a card for a new tile', () => {
     }
     // Biome 3 (Alpine) rolls Tier III or IV: a Challenge space is IV or V, a Tier III card scaled up.
     s.section.biome = 'alpine';
+    s.sectionIndex = 2;
     const top = rolledTier(s, forest);
     expect([3, 4]).toContain(top);
     const up = picks({ ...s, snowy: true }, { ...forest, special: 'challenge' }, 50);
@@ -142,13 +143,18 @@ describe('picking a card for a new tile', () => {
 });
 
 describe('which tier a challenge gets (15-challenge-tiers.md)', () => {
-  /** How often each tier comes up over many tiles of one biome. */
+  /**
+   * How often each tier comes up over many tiles of one section of the run.
+   * Phase 12f: the section's place in the run picks the table, whichever biome it is.
+   */
   function shares(biome: 'meadow' | 'borealForest' | 'alpine', nightmare = false) {
     const counts = new Map<number, number>();
     const n = 4000;
+    const index = ['meadow', 'borealForest', 'alpine'].indexOf(biome);
     for (let k = 0; k < n; k++) {
       const s = fixtureGame({ seed: k + 1 });
       s.section.biome = biome;
+      s.sectionIndex = index;
       if (nightmare) s.difficulty = 'nightmare';
       const t = rolledTier(s, { id: `tile-${k % 97}` });
       counts.set(t, (counts.get(t) ?? 0) + 1);

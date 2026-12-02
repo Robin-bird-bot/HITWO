@@ -2,9 +2,10 @@
  * Weather (Phase 10.6, docs/design/08-overhaul-plan.md, "Weather").
  *
  * - The day's weather comes from a forecast, on its own RNG stream: each
- *   weather lasts 1–3 days, then the next is drawn from the odds (every
- *   section uses the Meadow odds until Phase 11 gives each biome its own).
- *   A hike starts Clear.
+ *   weather lasts 1–3 days, then the next is drawn from the biome's odds
+ *   (43-phase-12f.md, section 5: `BALANCE.biomes.weatherOdds`). At check-in
+ *   the days past today are drawn again with the next biome's odds. A hike
+ *   starts Clear.
  * - It changes at the start of a day.
  * - Its only effect is on scavenging (src/content/weather.ts and
  *   src/engine/scavenge/setup.ts). Nothing else: no conditions, no node changes.
@@ -13,14 +14,20 @@ import { BALANCE } from '../config/balance';
 import { endWeatherConditions } from './conditions';
 import { pushEvent } from './log';
 import { int, seedRng, weightedPick } from './rng';
-import type { GameState, WeatherId, WeatherState } from './types';
+import type { BiomeId, GameState, WeatherId, WeatherState } from './types';
 
 const W = BALANCE.weather;
 
-/** How many days a weather lasts, and which comes next. */
-function nextSpell(w: WeatherState): { weather: WeatherId; days: number } {
+/** A biome's weather odds (an unknown biome: the Meadow's). */
+export const weatherOdds = (biome: BiomeId | undefined): Record<WeatherId, number> =>
+  BALANCE.biomes.weatherOdds[biome ?? 'meadow'] ?? BALANCE.biomes.weatherOdds.meadow;
+
+/** How many days a weather lasts, and which comes next, in this biome. */
+export function nextSpell(w: WeatherState, biome?: BiomeId): { weather: WeatherId; days: number } {
   const S = W.schedule;
-  const kinds = Object.entries(S.odds) as [WeatherId, number][];
+  const kinds = (Object.entries(weatherOdds(biome)) as [WeatherId, number][]).filter(
+    ([, weight]) => weight > 0,
+  );
   const weather = weightedPick(
     w.rng,
     kinds.map(([item, weight]) => ({ item, weight })),
@@ -29,7 +36,7 @@ function nextSpell(w: WeatherState): { weather: WeatherId; days: number } {
 }
 
 /** A new hike's weather: Clear to start, for as long as a spell lasts. */
-export function freshWeather(seed: number, day = 1): WeatherState {
+export function freshWeather(seed: number, day = 1, biome?: BiomeId): WeatherState {
   const w: WeatherState = {
     today: 'clear',
     since: day,
@@ -38,14 +45,14 @@ export function freshWeather(seed: number, day = 1): WeatherState {
   };
   const clear = int(w.rng, W.schedule.days.min, W.schedule.days.max);
   for (let i = 1; i < clear; i++) w.ahead.push('clear');
-  fillForecast(w);
+  fillForecast(w, biome);
   return w;
 }
 
-/** Tops up the days ahead with spells of weather. */
-export function fillForecast(w: WeatherState): void {
+/** Tops up the days ahead with spells of this biome's weather. */
+export function fillForecast(w: WeatherState, biome?: BiomeId): void {
   while (w.ahead.length < W.forecastDays) {
-    const { weather, days } = nextSpell(w);
+    const { weather, days } = nextSpell(w, biome);
     for (let i = 0; i < days; i++) w.ahead.push(weather);
   }
 }
@@ -72,7 +79,19 @@ export function restartWeather(state: GameState, to: WeatherId): void {
   else w.since = state.day;
   const days = int(w.rng, W.schedule.days.min, W.schedule.days.max);
   w.ahead = Array.from({ length: Math.max(0, days - 1) }, () => to);
-  fillForecast(w);
+  fillForecast(w, state.section.biome);
+}
+
+/**
+ * At check-in (43-phase-12f.md, section 5): the days past today are drawn
+ * again with the next biome's odds, so the station's forecast is true. A held
+ * weather (debug) keeps its days.
+ */
+export function redrawForecast(state: GameState, biome: BiomeId): void {
+  const w = state.weather;
+  if (w.hold) return;
+  w.ahead = [];
+  fillForecast(w, biome);
 }
 
 /** At the start of a day: tomorrow's weather becomes today's. */
@@ -80,7 +99,7 @@ export function advanceWeather(state: GameState): void {
   const w = state.weather;
   if (w.hold) return;
   const next = w.ahead.shift() ?? 'clear';
-  fillForecast(w);
+  fillForecast(w, state.section.biome);
   if (next !== w.today) changeWeather(state, next);
 }
 
