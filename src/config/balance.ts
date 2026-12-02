@@ -140,6 +140,12 @@ export const BALANCE = {
   /** Items (docs/design/03-items.md). */
   items: {
     /**
+     * The catalogues (42-phase-12e.md, section 12): Keep trinkets of Tier [II]
+     * that let the carrier craft a type one tier higher, at Quality [2] or
+     * less for that extra tier (Claude's call). TODO(wyatt).
+     */
+    catalogue: { tier: 2, quality: 2 },
+    /**
      * Quality rolls: the odds of Quality 1–5 (Wyatt, Nov 7). Each point of the
      * crafter's Luck moves `luckStep` points from Quality 1–2 to 4–5, half from
      * each (Luck +2: 5/15/40/25/15).
@@ -1125,17 +1131,35 @@ export const BALANCE = {
       /** II level 2: Luck for a phase for everyone it reaches. */
       luck: 1,
     },
-    agilityClass: { energy: 1 },
-    mba: { capsWeight: 2, capsBonus: 2 },
-    /** Wanderlust (was Experienced Traveler; the same numbers). */
-    experiencedTraveler: {
-      /** Moving alone: no Appetite this often (I, II, III). */
-      alone: { 1: 0.25, 2: 0.5, 3: 0.5 },
-      /** Being brought along: no Appetite this often (II; III never pays). */
-      brought: { 2: 0.25 },
-      /** III: Morale each time she moves. */
-      morale: 1,
+    /**
+     * Mom's new paths (42-phase-12e.md, section 20). TODO(wyatt): every number
+     * here is a first guess. Dog Mom: the chance, at its levels. Agility Class:
+     * its Energy at its levels; II: Mom's Luck while a Dog is on her tile.
+     */
+    dogMom: { chance: [0.5, 0.75, 1] as readonly number[] },
+    agilityClass: { energy: [2, 1, 0] as readonly number[] },
+    agilityClassII: { luck: [1, 2, 3] as readonly number[] },
+    /**
+     * MBA: Caps cards ×this likely at its levels; at its last level each Caps
+     * card rolls its caps twice and keeps the higher (Claude's call). MBA II:
+     * Caps cards give this many more. MBA III: at level 2, each Caps card kept
+     * draws this many more cards.
+     */
+    mba: { capsWeight: [2, 3, 3] as readonly number[], rollTwiceFrom: 3 },
+    mbaII: { capsBonus: [1, 2, 3] as readonly number[] },
+    mbaIII: { draws: [0, 1] as readonly number[] },
+    /**
+     * Travel Planner: random resources when the party enters a new biome (the
+     * first too, at the start); II: the chance of a random item and the lowest
+     * tier it can be; III: the chance it happens on a tile Mom enters for the
+     * first time this section.
+     */
+    travelPlanner: { resources: [2, 3, 4] as readonly number[] },
+    travelPlannerII: {
+      itemChance: [0.5, 1, 1, 1] as readonly number[],
+      minTier: [1, 1, 2, 3] as readonly number[],
     },
+    travelPlannerIII: { tileChance: [0.05, 0.1, 0.2] as readonly number[] },
     /**
      * Gdog's Chef Path and Wink's Architect Path: the Quality limit at each
      * step's levels 1–3 (37-item-tiers.md, section 3): "2 or less", "3 or
@@ -1150,8 +1174,6 @@ export const BALANCE = {
       /** III: Quality added, at III's levels. */
       quality: [1, 2] as readonly number[],
     },
-    /** Short (I–III): Appetite off, item slots (I −1, II back to 0, III +1), and III's gift to the leader. */
-    short: { discount: 1, slots: { 1: -1, 2: 0, 3: 1 }, leaderAppetite: 1 },
     /** Lead the Way: Appetite off the whole Move All, at its levels. */
     leadTheWay: { discount: [1, 2] as readonly number[] },
     /** Just Around the Next Corner: within this many tiles, each hiker's chance to cost nothing, at its levels. */
@@ -1246,6 +1268,61 @@ export const BALANCE = {
     properWay: { uses: 1 },
     /** Red Pack: Appetite off being brought by Cody or Duke; II's conditions last a phase (Motivated: a day). */
     redPack: { discount: 1 },
+    // ── Duke (42-phase-12e.md, section 20). TODO(wyatt): first guesses. ──
+    /**
+     * Delicate: the chance Abundance doesn't drop when Duke scavenges; II:
+     * it rises this much instead; III: Duke's Luck while Abundance is above
+     * this share of full.
+     */
+    delicate: { keep: [0.25, 0.5, 0.75] as readonly number[] },
+    delicateII: { rise: [1, 2, 3] as readonly number[] },
+    delicateIII: {
+      above: [0.75, 0.5, 0.5] as readonly number[],
+      luck: [1, 1, 2] as readonly number[],
+    },
+    /**
+     * Nose for Trouble: each phase, each tile near Duke with no challenge is
+     * marked safe this often; II: up to this many tiles away; III: moving onto
+     * a marked tile costs this much less Appetite.
+     */
+    noseForTrouble: { chance: [0.1, 0.15, 0.25, 0.35] as readonly number[] },
+    noseForTroubleII: { reach: [2, 3] as readonly number[] },
+    noseForTroubleIII: { discount: 1 },
+    /**
+     * Middle Red: item slots at its levels; II: room for this many more
+     * resources (Wyatt's "+3 additional" read as 3 on top of 2); III: more
+     * scavenge cards.
+     */
+    middleRed: { slots: [1, 2, 2, 2] as readonly number[] },
+    middleRedII: { resources: [2, 5, 5, 5] as readonly number[] },
+    middleRedIII: { cards: [1, 2, 2, 2] as readonly number[] },
+    // ── Brutus ──
+    /**
+     * Chaotic Crafter: Quality off what he crafts, and the chance each card in
+     * his deal is a random item of another type; II: that chance; III: a
+     * changed card's Quality and tiers added (never above Quality 5 or Tier IV).
+     */
+    chaoticCrafter: { quality: [2, 1, 0] as readonly number[], chance: 0.1 },
+    chaoticCrafterII: { chance: [0.15, 0.2, 0.25, 0.3] as readonly number[] },
+    chaoticCrafterIII: {
+      quality: [1, 1, 2, 2] as readonly number[],
+      tiers: [0, 1, 1, 2] as readonly number[],
+    },
+    /**
+     * Lost: the chance each scavenge card comes from a random node; II: more
+     * cards; III: what a switched card becomes, at its levels.
+     */
+    lost: { chance: [0.15, 0.25, 0.35, 0.45] as readonly number[] },
+    lostII: { cards: [1, 2] as readonly number[] },
+    lostIII: {
+      becomes: ['choice', 'pickOfTheWild', 'pairOfTheWild', 'bundleOfTheWild'] as const,
+    },
+    /**
+     * Confused: the chance Brutus gains a random stat at the start of each day;
+     * II: every phase, and this much; III shares it.
+     */
+    confused: { chance: [0.05, 0.1, 0.15, 0.25] as readonly number[] },
+    confusedII: { amount: [1, 2] as readonly number[] },
   },
 
   /**

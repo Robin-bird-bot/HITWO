@@ -33,6 +33,8 @@ export interface ScavengeSetup extends Omit<DealInput, 'forceTypes'> {
   rerolls: number;
   /** Caps cards are kept at once, and the hiker still takes another (MBA III). */
   autoKeep?: true;
+  /** Each Caps card kept at once draws this many more cards (MBA III level 2). */
+  autoKeepDraws?: number;
 }
 
 export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
@@ -52,6 +54,9 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
   let dropChance = 0;
   let capsBonus = 0;
   let autoKeep: true | undefined;
+  let lost: DealInput['lost'];
+  let capsRollTwice: true | undefined;
+  let autoKeepDraws = 0;
   let resourceSwap: DealInput['resourceSwap'];
   let multiply: DealInput['multiply'];
   let keeps = 0;
@@ -61,6 +66,9 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
     if (m.adjacentNodes) adjacent = true;
     capsBonus += m.capsBonus ?? 0;
     if (m.autoKeep) autoKeep = true;
+    if (m.lost && (!lost || m.lost.chance > lost.chance || m.lost.becomes)) lost = m.lost;
+    if (m.capsRollTwice) capsRollTwice = true;
+    autoKeepDraws = Math.max(autoKeepDraws, m.autoKeepDraws ?? 0);
     resourceSwap ??= m.resourceSwap;
     multiply ??= m.multiply;
     dropChance = Math.max(dropChance, m.dropChance ?? 0);
@@ -132,6 +140,9 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
     ...(resourceSwap ? { resourceSwap } : {}),
     ...(multiply ? { multiply } : {}),
     ...(autoKeep ? { autoKeep } : {}),
+    ...(autoKeepDraws ? { autoKeepDraws } : {}),
+    ...(lost ? { lost } : {}),
+    ...(capsRollTwice ? { capsRollTwice } : {}),
     bonuses,
     bonusOffers,
     dropChance,

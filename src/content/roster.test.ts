@@ -370,11 +370,13 @@ describe('the roster’s rules', () => {
     expect(blockedBy(['grinch'], 'cody')).toBeUndefined();
   });
 
-  it('only the 10 hikers with Skill Trails can join; everyone else is locked (Phase 12c)', () => {
+  it('only the 12 hikers with Skill Trails can join; everyone else is locked (Phase 12e)', () => {
     const open = ROSTER.filter((h) => !h.locked).map((h) => h.id);
     expect(open.sort()).toEqual(
       [
+        'brutus',
         'cody',
+        'duke',
         'ellie',
         'finn',
         'gdog',
@@ -386,7 +388,8 @@ describe('the roster’s rules', () => {
         'wyatt',
       ].sort(),
     );
-    expect(canJoin([], 'duke')).toBe(false);
+    expect(canJoin([], 'hershal')).toBe(false);
+    expect(canJoin([], 'duke')).toBe(true);
     expect(canJoin([], 'finn')).toBe(true);
     expect(canJoin(['finn'], 'finn')).toBe(false);
     expect(DEFAULT_PARTY.every((h) => !h.locked)).toBe(true);

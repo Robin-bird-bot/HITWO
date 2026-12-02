@@ -31,6 +31,7 @@ import {
   fireScavenged,
   gainCaps,
   fireAction,
+  keepsAbundance,
   tiredCards,
 } from '../effects';
 import { spendOnceBoosts } from '../items/boosts';
@@ -97,6 +98,9 @@ export function applyScavenge(state: GameState, action: ScavengeAction): void {
         kept: true,
       });
     }
+    // MBA III level 2: each Caps card kept draws more cards.
+    const draws = (setup.autoKeepDraws ?? 0) * cards.filter((c) => c.taken).length;
+    for (let i = 0; i < draws; i++) cards.push(dealCard(state.rng, setup));
     if (cards.every((c) => c.taken)) cards.push(dealCard(state.rng, setup));
   }
   greyOut(state, cards, tiredCards(state, hiker, 'scavenge'));
@@ -364,7 +368,19 @@ export function applyTake(state: GameState, action: TakeAction): void {
       },
       base,
     );
-    changeAbundance(state, -drain);
+    // Delicate (42-phase-12e.md, section 20): a chance it doesn't drop, and (II) rises instead.
+    const keep = drain > 0 ? keepsAbundance(state, hiker) : undefined;
+    if (keep && (keep.chance >= 1 || roll(state.rng, keep.chance))) {
+      if (keep.rise) changeAbundance(state, keep.rise);
+      pushEvent(state, {
+        kind: 'trait',
+        hikerId: hiker.id,
+        trait: keep.source,
+        text: keep.rise
+          ? `Abundance went up by ${keep.rise} instead of dropping.`
+          : 'Abundance didn’t drop.',
+      });
+    } else changeAbundance(state, -drain);
     nodes.push(card.node);
   }
   if (card.node2) nodes.push(card.node2);

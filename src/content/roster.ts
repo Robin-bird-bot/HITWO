@@ -92,7 +92,7 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'wyatt',
     startingBag: NO_KIT,
   }),
-  hiker('mom', 'Mom', 'human', ['support', 'merchant', 'trekker'], {
+  hiker('mom', 'Mom', 'human', ['support', 'merchant', 'packer'], {
     voice: 'woman',
     title: 'Doesn’t Like Photos',
     starter: true,
@@ -120,7 +120,7 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'finn',
     startingBag: NO_KIT,
   }),
-  hiker('gdog', 'Gdog', 'human', ['chef', 'crafter', 'trekker'], {
+  hiker('gdog', 'Gdog', 'human', ['chef', 'crafter', 'tailor'], {
     voice: 'woman',
     title: 'The Tiny',
     starter: true,
@@ -130,7 +130,7 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'gdog',
     startingBag: { blueprints: { count: 2, tier: 1, type: 'food' } },
   }),
-  hiker('grandpaWink', 'Grandpa Wink', 'human', ['leader', 'architect', 'packer'], {
+  hiker('grandpaWink', 'Grandpa Wink', 'human', ['leader', 'smith', 'packer'], {
     voice: 'man',
     title: 'Always Prepared',
     starter: true,
@@ -167,19 +167,21 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'pearl',
     startingBag: NO_KIT,
   }),
-  hiker('brutus', 'Brutus', 'dog', ['hardy'], {
+  hiker('brutus', 'Brutus', 'dog', ['crafter', 'scavenger', 'jack'], {
     title: 'Doesn’t Know Where He Is',
     starter: true,
-    slots: slots('T forgetful', 'U snores', 'T/U -', 'M simplePleasures'),
+    // Phase 12e: Skill Trails instead of trait slots (42-phase-12e.md, section 20).
+    slots: [],
     difficulty: 3,
     portrait: 'brutus',
     startingBag: NO_KIT,
   }),
 
   // ── Dogs ──
-  hiker('duke', 'Duke', 'dog', ['support'], {
+  hiker('duke', 'Duke', 'dog', ['naturalist', 'scout', 'packer'], {
     title: 'The Middle Red',
-    slots: slots('T lanky', 'U goodBoy', 'M closeCompany'),
+    // Phase 12e: Skill Trails instead of trait slots (42-phase-12e.md, section 20).
+    slots: [],
     difficulty: 5,
     portrait: 'duke',
     startingBag: NO_KIT,

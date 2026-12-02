@@ -8,7 +8,8 @@ describe('the crafter perks, back to Wyatt’s trees (36-phase-12b.md, section 1
   it('Phase 12c brings the free-Energy chance back on purpose, for Gdog only (Efficient Crafter)', () => {
     expect(STEPS.get('gdog-crafter-t1')?.step.name).toBe('Efficient Crafter');
     expect(levelCount(STEPS.get('gdog-crafter-t1')!.step)).toBe(4);
-    expect(STEPS.has('gdog-tailor-t1')).toBe(false);
+    // Phase 12e: her third Path is Tailor again, with new steps.
+    expect(STEPS.get('gdog-tailor-t1')?.step.name).toBe('Artisan Seamstress');
   });
 
   it('give back the points a save spent on their levels 2 to 4', () => {

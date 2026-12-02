@@ -28,22 +28,6 @@ function learn(s: GameState, hikerId: string, ...stepIds: string[]): GameState {
   return s;
 }
 
-/** Runs `fn` with a balance number set, then puts it back. */
-function withValue<T extends object, K extends keyof T>(
-  obj: T,
-  key: K,
-  value: T[K],
-  fn: () => void,
-) {
-  const before = obj[key];
-  obj[key] = value;
-  try {
-    fn();
-  } finally {
-    obj[key] = before;
-  }
-}
-
 const moveAll = (hikerId: string, toTileId: string, ...bring: string[]): Action => ({
   type: 'moveAll',
   hikerId,
@@ -169,7 +153,7 @@ describe('Mom: Support Loop', () => {
     expect(forest).toContain(mine[0]);
   });
 
-  it('Agility Class: for 1 Energy, a Dog on her tile who acted gets another action', () => {
+  it('Agility Class: for 2 Energy, a Dog on her tile who acted gets another action', () => {
     let s = learn(trailGame(['mom', 'finn']), 'mom', 'mom-support-t2');
     expect(
       abilitiesFor(s, hiker(s, 'mom')).find((a) => a.ability.id === 'agilityClass')?.choices,
@@ -177,7 +161,7 @@ describe('Mom: Support Loop', () => {
     hiker(s, 'finn').acted = true;
     s = run(s, use('mom', 'agilityClass', 'finn'));
     expect(hiker(s, 'finn').acted).toBe(false);
-    expect(stat(s, 'mom', 'energy')).toBe(10 - B.agilityClass.energy);
+    expect(stat(s, 'mom', 'energy')).toBe(10 - B.agilityClass.energy[0]!);
     expect(hiker(s, 'mom').acted).toBe(false);
   });
 
@@ -200,14 +184,15 @@ describe('Mom: Merchant Path (MBA)', () => {
 
   it('MBA: Caps are more likely', () => {
     const s = trailGame([['mom', 'mom-merchant']]);
-    expect(scavengeSetup(s, hiker(s, 'mom')).typeWeight?.caps).toBe(B.mba.capsWeight);
+    expect(scavengeSetup(s, hiker(s, 'mom')).typeWeight?.caps).toBe(B.mba.capsWeight[0]);
   });
 
-  it('MBA II: Caps cards give 2 more', () => {
+  it('MBA II: Caps cards give 1 more (2, 3 at its levels)', () => {
     const s = learn(trailGame([['mom', 'mom-merchant']]), 'mom', 'mom-merchant-t2');
-    expect(scavengeSetup(s, hiker(s, 'mom')).capsBonus).toBe(B.mba.capsBonus);
-    const card = dealCard(seedRng(4), { ...capsTile, capsBonus: B.mba.capsBonus });
-    expect(card.caps).toBeGreaterThanOrEqual(BALANCE.scavenge.caps.min + B.mba.capsBonus);
+    const bonus = B.mbaII.capsBonus[0]!;
+    expect(scavengeSetup(s, hiker(s, 'mom')).capsBonus).toBe(bonus);
+    const card = dealCard(seedRng(4), { ...capsTile, capsBonus: bonus });
+    expect(card.caps).toBeGreaterThanOrEqual(BALANCE.scavenge.caps.min + bonus);
   });
 
   it('MBA III: Caps cards are kept at once, and she still picks another card', () => {
@@ -224,45 +209,6 @@ describe('Mom: Merchant Path (MBA)', () => {
     expect(s.scavenge?.cards[0]).toMatchObject({ taken: true, flipped: true });
     expect(s.scavenge?.cards.some((c) => !c.taken)).toBe(true);
     expect(hiker(s, 'mom').acted).toBe(false);
-  });
-});
-
-describe('Mom: Trekker Trail (Experienced Traveler)', () => {
-  it('Experienced Traveler: moving alone may cost no Appetite', () => {
-    withValue(B.experiencedTraveler.alone, 1, 1, () => {
-      const s = run(trailGame([['mom', 'mom-trekker']]), move('mom', 'L'));
-      expect(stat(s, 'mom', 'appetite')).toBe(10);
-    });
-    withValue(B.experiencedTraveler.alone, 1, 0, () => {
-      const s = run(trailGame([['mom', 'mom-trekker']]), move('mom', 'L'));
-      expect(stat(s, 'mom', 'appetite')).toBe(9);
-    });
-  });
-
-  it('Experienced Traveler II: brought along, a chance it costs no Appetite', () => {
-    withValue(B.experiencedTraveler.brought, 2, 1, () => {
-      const s = run(
-        learn(trailGame([['mom', 'mom-trekker'], 'ellie']), 'mom', 'mom-trekker-t2'),
-        moveAll('ellie', 'L', 'mom'),
-      );
-      expect(stat(s, 'ellie', 'appetite')).toBe(9);
-      expect(stat(s, 'mom', 'appetite')).toBe(10);
-    });
-  });
-
-  it('Experienced Traveler III: brought along never costs Appetite, +1 Morale each move', () => {
-    let s = learn(
-      trailGame([['mom', 'mom-trekker'], 'ellie']),
-      'mom',
-      'mom-trekker-t2',
-      'mom-trekker-t3',
-    );
-    s = toNight(s);
-    place(s, 'mom', 'T', { morale: 5 });
-    s = run(s, moveAll('ellie', 'L', 'mom'));
-    expect(stat(s, 'mom', 'appetite')).toBe(10);
-    expect(stat(s, 'ellie', 'appetite')).toBe(10 - 2);
-    expect(stat(s, 'mom', 'morale')).toBe(6);
   });
 });
 

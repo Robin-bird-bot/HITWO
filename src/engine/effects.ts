@@ -197,6 +197,15 @@ export interface ScavengeModifier {
   itemPoints?: number;
   /** Items found by scavenging come at this Quality (Pirate III). */
   itemQuality?: number;
+  /**
+   * Each card has this chance to come from a random node, any node, and then
+   * maybe become a set card (Lost, Lost III; 42-phase-12e.md, section 20).
+   */
+  lost?: { chance: number; becomes?: ScavengeCardType };
+  /** Each Caps card rolls its caps twice and keeps the higher (MBA at its last level). */
+  capsRollTwice?: true;
+  /** Each Caps card kept at once draws this many more cards (MBA III level 2). */
+  autoKeepDraws?: number;
 }
 
 /** A hiker about to craft an item of this type on a tile. */
@@ -218,6 +227,12 @@ export interface CraftModifier {
   quality?: number;
   /** Clothes come out with this much more durability (Engineering Vest). */
   durability?: number;
+  /**
+   * Each card in a general recipe's deal has this chance to be a random item
+   * of another type, with this much more Quality and these more tiers
+   * (Chaotic Crafter; 42-phase-12e.md, section 20).
+   */
+  otherType?: { chance: number; quality: number; tiers: number };
 }
 
 export interface ActQuery {
@@ -324,6 +339,8 @@ export interface EffectContext extends QueryContext {
   showCard(tileId: TileId, cause: string): void;
   /** A challenge on a tile drops a tier, never below I (Prepper II; the Poo Bag's rule). */
   lowerChallenge(tileId: TileId, cause: string): void;
+  /** Marks a tile safe: "Scouted: no challenge here." (Nose for Trouble). */
+  markSafe(tileId: TileId): void;
   /**
    * A tile's challenge gets its one roll, ever, to drop a tier at this
    * chance (Prepper II: each challenge rolls once).
@@ -466,6 +483,18 @@ export interface Hooks {
   ): ScavengeModifier | ScavengeModifier[] | undefined;
   /** Changes to a craft: Luck, cards, Quality and durability. */
   modifyCraft?(q: CraftQuery, ctx: QueryContext): CraftModifier | CraftModifier[] | undefined;
+  /**
+   * When this hiker's scavenge would lower Abundance: the chance it doesn't,
+   * and how much it rises instead (Delicate, Delicate II).
+   */
+  keepsAbundance?(ctx: QueryContext): { chance: number; rise: number } | undefined;
+  /**
+   * A cost anyone in the party pays, changed by this hiker wherever they are
+   * (Nose for Trouble III: a tile Duke marked costs less to move onto).
+   */
+  modifyPartyCost?(q: CostQuery, ctx: QueryContext): ModifierResult;
+  /** This hiker crafts this type one tier higher than they could without it (the catalogues). */
+  craftTierBonus?(type: ItemType, ctx: QueryContext): number;
   /** How many cards of a scavenge or crafting deal are greyed out (Fatigued). */
   tiredCards?(deal: 'scavenge' | 'craft', ctx: QueryContext): number;
   /**
@@ -1569,6 +1598,10 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
       revealCardOn(state, tileId, cause, self);
     },
     lowerChallenge: (tileId, cause) => lowerTileChallenge(state, tileId, cause),
+    markSafe: (tileId) => {
+      const tile = state.section.tiles[tileId];
+      if (tile) tile.scan = { has: false, nose: true };
+    },
     lowerOnce: (tileId, chance, cause) => {
       const tile = state.section.tiles[tileId];
       if (!tile || tile.lowerRolled) return;
@@ -1689,6 +1722,14 @@ export function computeCost(
     for (const source of effectSourcesFor(state, owner)) {
       mods.push(...asList(source.hooks.modifyCost?.(q, ctx)));
     }
+  }
+  // Traits that change everyone's costs, wherever they are (Nose for Trouble III).
+  for (const h of state.hikers) {
+    if (h.status !== 'active' && h.status !== 'checkedIn') continue;
+    const sources = effectSourcesFor(state, h).filter((s) => s.hooks.modifyPartyCost);
+    if (!sources.length) continue;
+    const ctx = queryContext(state, h);
+    for (const source of sources) mods.push(...asList(source.hooks.modifyPartyCost?.(q, ctx)));
   }
   return applyModifiers(base, mods, 'cost');
 }
@@ -1926,6 +1967,30 @@ export function slipsPast(state: GameState, hiker: Hiker, tileId: TileId): strin
 export function bringsPastChance(state: GameState, leader: Hiker): number {
   const ctx = queryContext(state, leader);
   return Math.max(0, ...effectSourcesFor(state, leader).map((s) => s.hooks.bringsPast?.(ctx) ?? 0));
+}
+
+/** Delicate: the chance this hiker's scavenge keeps Abundance, and the rise, the best any source gives. */
+export function keepsAbundance(
+  state: GameState,
+  hiker: Hiker,
+): { chance: number; rise: number; source: string } | undefined {
+  const ctx = queryContext(state, hiker);
+  let best: { chance: number; rise: number; source: string } | undefined;
+  for (const s of effectSourcesFor(state, hiker)) {
+    const k = s.hooks.keepsAbundance?.(ctx);
+    if (k && (!best || k.chance > best.chance || k.rise > best.rise))
+      best = { ...k, source: s.name };
+  }
+  return best;
+}
+
+/** The catalogues: one tier higher for this type, not stacking. */
+export function craftTierBonus(state: GameState, hiker: Hiker, type: ItemType): number {
+  const ctx = queryContext(state, hiker);
+  return Math.max(
+    0,
+    ...effectSourcesFor(state, hiker).map((s) => s.hooks.craftTierBonus?.(type, ctx) ?? 0),
+  );
 }
 
 /** How many cards of this hiker's deal are greyed out (Fatigued), the most any source says. */
