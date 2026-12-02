@@ -1,34 +1,30 @@
 /**
  * The hiker card: one component for the selection screen, its spots, the
- * Paths window and anywhere else a whole hiker shows. Laid out at 300 × 420
- * and scaled as a whole.
+ * lifted card, the Paths window and anywhere else a whole hiker shows. Laid
+ * out at 300 × 420 and scaled as a whole.
  *
- * Phase 12d (41-phase-12d.md, section 1; docs/mockups/phase-12d/
- * hiker-cards-prototype/): a trading card.
+ * Phase 12f (43-phase-12f.md, section 1; docs/mockups/phase-12f/prototype/):
+ * the **Trail Post** stamp.
  *
- * - **The frame:** thick and rounded, a gradient through the colors of the
- *   hiker's 3 classes, with a thin gold line inside.
- * - **The header:** the family mark, the name (fitted to the space) and the
- *   morale type as a pill (hover or long-press it for its rule).
- * - **The art window:** the portrait over a scene, tinted at the top with the
- *   first class's color, and the title on a ribbon at the bottom left.
- * - **The paths:** a row per tree, "Leader Path" and "Starts with Leash
- *   Puller". In a party spot (`pick`) they're the starting-trait picker.
- * - **The footer:** PATHS (it opens the hiker's Skill Trails) and the
- *   collector's number. The BAG tab, when there's a bag, sits in the middle.
- * - **The back** (42-phase-12e.md, section 19): the header with the
- *   collector's number, a facts row (the morale type and its rule, the
- *   difficulty band, the households, the starting bag), a band per path with
- *   its 3 steps as badges in their shapes along a dashed line, and a dark
- *   reading panel that reads a step out when its badge is hovered or tapped.
- * - **Badges keep their shape:** a diamond always on, a circle usable, a
- *   rounded square a toggle. Each front path row ends with its Tier I badge.
+ * - **The front:** cream paper with a perforated edge, and on it the engraved
+ *   panel in the stamp's color: the picked path's class color, darkened, or,
+ *   with no tree picked, a slow drift through all three (stampLook.ts). The
+ *   header, the art window (Wyatt's watercolor taken into the stamp's color,
+ *   with the portrait), the family mark, the postmark, the name banner, the
+ *   title, three path tabs (each with its Tier I badge in its shape), the
+ *   holographic morale pill (hover or long-press for its rule) and the footer.
+ * - **The back:** gummed paper with the same edge: "DUKE · SHEET", the facts,
+ *   a 3 × 3 sheet of mini stamps (tiers down, paths across) in their class
+ *   colors, and a reading panel that takes the color of the trait being read,
+ *   each level its own section with what's new in yellow.
+ * - **The shine** (section 2): none at rest, a soft gleam round the pointer
+ *   while it's hovered (the card leans toward it), and a sweep on pick-up and
+ *   drop (the selection screen's ghost and spots). None under reduced motion.
  *
  * A click (or Space) turns it over in place, unless `onPress` takes the click
- * (the selection screen lifts the card instead, and the lifted card turns
- * with `turn`). Hovering tilts it a little toward the pointer and rises it,
- * with a holo shine following the pointer; none of that under reduced
- * motion. Locked hikers keep their silhouette, in a grey frame, with no paths.
+ * (the selection screen lifts the card instead, and the lifted card turns with
+ * `turn`). Only the face toward the player takes clicks. Locked hikers are a
+ * flat grey stamp with their silhouette, and no tabs, pill or postmark.
  */
 import { sfx } from '../../audio/engine';
 import {
@@ -41,22 +37,18 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
-import { CLASS_NAMES } from '../../content/classes';
 import { BALANCE } from '../../config/balance';
+import { CLASS_NAMES } from '../../content/classes';
 import { mergeHandlers } from '../app/mergeHandlers';
 import { useReducedMotion } from '../app/useReducedMotion';
-import { useTooltip } from '../layout/Tooltip';
-import { BADGE_COLORS } from '../traits/badges';
 import { traitIconUrl } from '../traits/traitIcons';
 import { Glyph } from '../trails/classGlyphs';
-import { CLASS_GLYPHS, MORALE_GLYPHS } from '../trails/glyphPaths';
-import { shade, SHAPE, stepLook } from '../trails/stepLook';
+import { CLASS_GLYPHS } from '../trails/glyphPaths';
+import { SHAPE, stepLook } from '../trails/stepLook';
 import { marked } from '../trails/trailsView';
 import {
   cardFor,
   stepReadout,
-  type CardPath,
-  type CardRow,
   type CardTree,
   type HikerCardData,
   type StepReadout,
@@ -66,15 +58,14 @@ import { useFit } from './fitText';
 import { FamilyMark } from './HikerPortrait';
 import { usePaths } from './pathsContext';
 import { portraitArt } from './portraitArt';
+import { inkOn, stampOf } from './stampLook';
 
 /** The card's own size; `scale` sizes it everywhere else. */
 export const CARD_W = 300;
 export const CARD_H = 420;
 
 const TILT = BALANCE.ui.hikerCard;
-
-/** An open slot's row on the back. */
-const OPEN_ROW = { ring: '#55524B', fill: '#3A3833' } as const;
+const TP = BALANCE.ui.trailPost;
 
 /** The PATHS button's glyph: a trail winding up. */
 const PATHS_GLYPH = 'M4 18c4-1 4-11 8-12s4 9 8 8M4 18h.01M12 6h.01M20 14h.01';
@@ -93,7 +84,6 @@ export function HikerCard({
   start,
   pick,
   noFlip = false,
-  shine = false,
   onPress,
   turn,
   outline,
@@ -115,19 +105,17 @@ export function HikerCard({
   rootProps?: HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, unknown>;
   /** Drawn over the card, unscaled (tags like IN PARTY). */
   children?: ReactNode;
-  /** BY STARTING TRAIT: this card starts with this tree (its row is outlined). */
+  /** One card per path: this card is this path (the stamp takes its color). */
   start?: string | undefined;
-  /** In a party spot: the path rows pick the starting trait. */
+  /** In a party spot: the path tabs pick the starting tree (the picked one again unpicks). */
   pick?: { start: string | undefined; onPick(tree: string): void } | undefined;
   /** It never turns over (a party spot). */
   noFlip?: boolean;
-  /** The holo shine shows without hovering (the Paths window's card). */
-  shine?: boolean;
   /** Takes the click instead of turning the card over (the selection screen lifts it). */
   onPress?(e?: MouseEvent<HTMLDivElement>): void;
   /** The lifted card: turned this many degrees (a half turn shows the back), either way. */
   turn?: number | undefined;
-  /** Grouped by class: this path's row is outlined, and nothing is dimmed. */
+  /** Grouped by class: this path's tab is outlined; the stamp still drifts. */
   outline?: string | undefined;
 }) {
   const [own, setOwn] = useState(defaultFlipped);
@@ -139,24 +127,24 @@ export function HikerCard({
   if (!data) return null;
 
   const box = { width: CARD_W * scale, height: CARD_H * scale };
-  const picked = pick ? pick.start : (start ?? outline);
+  const pickedId = pick ? pick.start : start;
   const canPaths = !!paths && !!data.trees && !data.locked;
   const openPaths = canPaths ? () => paths?.open(hikerId) : undefined;
   const front = (
     <Front
       data={data}
-      picked={picked}
-      dimOthers={!pick && !!start}
+      picked={pickedId}
+      outline={outline}
       {...(pick ? { onPick: pick.onPick } : {})}
       {...(openPaths && !side ? { onPaths: openPaths } : {})}
-      showPaths={canPaths}
     />
   );
+  const back = <Back data={data} picked={pickedId} />;
   const turning = turn !== undefined;
   const sides = (
     <div className={styles.scaler} style={{ transform: `scale(${scale})` }}>
       {side || (noFlip && !turning) ? (
-        <div className={styles.static}>{side === 'back' ? <Back data={data} /> : front}</div>
+        <div className={styles.static}>{side === 'back' ? back : front}</div>
       ) : (
         <div
           className={styles.flipper}
@@ -172,11 +160,10 @@ export function HikerCard({
             {front}
           </div>
           <div className={styles.back} aria-hidden={!flipped || undefined}>
-            <Back data={data} />
+            {back}
           </div>
         </div>
       )}
-      <span className={styles.foil} data-on={(shine && !reduced) || undefined} />
     </div>
   );
 
@@ -187,13 +174,15 @@ export function HikerCard({
         style={box}
         {...(data.locked ? { 'aria-label': 'Locked hiker', 'data-locked': true } : {})}
       >
-        {sides}
+        <div className={styles.tilt} data-still>
+          {sides}
+        </div>
         {children}
       </div>
     );
   }
 
-  // The tilt and shine follow the pointer through CSS variables: no re-render.
+  // The lean and the shine follow the pointer through CSS variables: no re-render.
   const tiltOf = (root: HTMLElement) => root.querySelector<HTMLElement>('[data-tilt]');
   const tiltTo = (e: PointerEvent<HTMLDivElement>) => {
     const el = tiltOf(e.currentTarget);
@@ -201,16 +190,19 @@ export function HikerCard({
     const r = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width;
     const y = (e.clientY - r.top) / r.height;
-    el.style.setProperty('--mx', `${x * 100}%`);
-    el.style.setProperty('--my', `${y * 100}%`);
-    el.style.setProperty('--rx', `${(0.5 - y) * 2 * TILT.tiltUpDown}deg`);
-    el.style.setProperty('--ry', `${(x - 0.5) * 2 * TILT.tiltSideways}deg`);
+    el.style.setProperty('--px', `${x * 100}%`);
+    el.style.setProperty('--py', `${y * 100}%`);
+    el.style.setProperty('--gx', `${x * 110 - 5}%`);
+    el.style.setProperty('--go', String(TP.shine.hover));
+    el.style.setProperty('--rx', `${(0.5 - y) * 2 * TILT.tiltSideways}deg`);
+    el.style.setProperty('--ry', `${(x - 0.5) * 2 * TILT.tiltUpDown}deg`);
   };
   const untilt = (e: PointerEvent<HTMLDivElement>) => {
     const el = tiltOf(e.currentTarget);
     if (!el) return;
     el.style.setProperty('--rx', '0deg');
     el.style.setProperty('--ry', '0deg');
+    el.style.setProperty('--go', '0');
   };
 
   const flip = () => {
@@ -295,354 +287,315 @@ export function FitLine({
   );
 }
 
-/** The frame's gradient and the first class's color, as CSS variables. */
-const frameVars = (data: HikerCardData): CSSProperties =>
-  ({
-    '--c1': data.frame[0],
-    '--c2': data.frame[1],
-    '--c3': data.frame[2],
-  }) as CSSProperties;
-
-/** The morale type as a pill; hover or long-press it for the rule. */
-function MoralePill({ morale }: { morale: NonNullable<HikerCardData['morale']> }) {
-  const t = useTooltip(
-    <>
-      <span className={styles.tipName}>{morale.name.toUpperCase()}</span>
-      <span className={styles.tipText}>{morale.rule}</span>
-    </>,
-    { className: styles.tip },
-  );
-  return (
-    <>
-      <span
-        className={styles.morale}
-        role="img"
-        tabIndex={-1}
-        aria-label={`${morale.name}. ${morale.rule}`}
-        // A tap shows the rule; it doesn't turn the card over.
-        onClick={(e) => e.stopPropagation()}
-        {...(t.inline ? { title: `${morale.name}. ${morale.rule}` } : t.anchor)}
-      >
-        <Glyph path={MORALE_GLYPHS[morale.id]} size={13} color="#ffffff" strokeWidth={2.4} />
-        {morale.name.toUpperCase()}
-      </span>
-      {t.tip}
-    </>
-  );
+/** The stamp's colors as CSS variables: its color, or the three it drifts through. */
+function stampVars(
+  data: HikerCardData,
+  picked: string | undefined,
+): {
+  vars: CSSProperties;
+  drift: boolean;
+} {
+  const colors = data.paths.map((p) => p.color);
+  const at = data.paths.findIndex((p) => p.id === picked);
+  const s = stampOf(colors, at >= 0 ? at : undefined);
+  const art = { '--art': `url(${data.cardArt.src})`, '--ay': data.cardArt.y };
+  if (data.locked) {
+    return {
+      drift: false,
+      vars: { ...art, '--sc': '#55524C', '--scd': '#55524C' } as CSSProperties,
+    };
+  }
+  // The drift's colors are always there, so a pick or unpick can fade between them.
+  const d = stampOf(colors, undefined);
+  const darks = d.drift ? d.darks : [];
+  const lights = d.drift ? d.lights : [];
+  const drift = {
+    '--d1': darks[0],
+    '--d2': darks[1],
+    '--d3': darks[2],
+    '--l1': lights[0],
+    '--l2': lights[1],
+    '--l3': lights[2],
+    '--drift-s': `${TP.driftSec}s`,
+    '--fade-s': `${TP.fadeSec}s`,
+  };
+  if (!s.drift) {
+    return {
+      drift: false,
+      vars: { ...art, ...drift, '--sc': s.color, '--scd': s.dark } as CSSProperties,
+    };
+  }
+  return {
+    drift: true,
+    vars: { ...art, ...drift, '--sc': colors[0], '--scd': s.darks[0] } as CSSProperties,
+  };
 }
 
-/** The portrait over its scene, tinted at the top with the first class's color. */
-function Art({
-  data,
-  height,
-  children,
+/** The holo shine: a soft gleam round the light, only while hovered or moved. */
+function Glint() {
+  return <span className={styles.glint} aria-hidden="true" />;
+}
+
+/** The morale type as a holographic pill with just its name; hover, focus or long-press for its rule. */
+function MoralePill({
+  morale,
+  small = false,
 }: {
-  data: HikerCardData;
-  height: number;
-  children?: ReactNode;
+  morale: NonNullable<HikerCardData['morale']>;
+  small?: boolean;
 }) {
-  const art = portraitArt(data.id);
+  const [open, setOpen] = useState(false);
+  const hold = useRef(0);
   return (
-    <div
-      className={styles.art}
-      data-locked={data.locked || undefined}
-      style={{ height, backgroundImage: `url(${data.scene})` }}
+    <span
+      className={styles.mor}
+      data-small={small || undefined}
+      tabIndex={small ? -1 : 0}
+      role="img"
+      aria-label={`${morale.name} morale. +1: ${morale.up}. −1: ${morale.down}.`}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && !small && setOpen(true)}
+      onPointerLeave={() => setOpen(false)}
+      onFocus={() => !small && setOpen(true)}
+      onBlur={() => setOpen(false)}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        if (e.pointerType !== 'mouse' && !small) {
+          hold.current = window.setTimeout(() => setOpen(true), BALANCE.ui.longPressMs);
+        }
+      }}
+      onPointerUp={() => window.clearTimeout(hold.current)}
+      // A tap reads the rule; it doesn't lift or turn the card.
+      onClick={(e) => e.stopPropagation()}
     >
-      {art.kind === 'portrait' && (
-        <img className={styles.cutout} src={art.src} alt="" draggable={false} />
-      )}
-      {art.kind === 'image' && (
-        <img className={styles.fill} src={art.src} alt="" draggable={false} />
-      )}
-      {art.kind === 'icon' && <FamilyMark icon={art.icon} className={styles.standIn} />}
-      {children}
-    </div>
-  );
-}
-
-function Header({ data }: { data: HikerCardData }) {
-  return (
-    <div className={styles.head}>
-      <span className={styles.fam}>
-        <FamilyMark icon={data.family} className={styles.famMark} />
-      </span>
-      {data.variant && <FamilyMark icon="variant" className={styles.star} />}
-      <span className={styles.nameBox}>
-        <FitLine
-          text={data.locked ? 'LOCKED' : data.name.toUpperCase()}
-          size={22}
-          pad={4}
-          className={styles.name}
-        />
-      </span>
-      {data.morale && <MoralePill morale={data.morale} />}
-    </div>
-  );
-}
-
-function Front({
-  data,
-  picked,
-  dimOthers,
-  onPick,
-  onPaths,
-  showPaths,
-}: {
-  data: HikerCardData;
-  picked: string | undefined;
-  /** BY STARTING TRAIT: the rows other than the start are dimmed. */
-  dimOthers: boolean;
-  onPick?: (tree: string) => void;
-  onPaths?: () => void;
-  showPaths: boolean;
-}) {
-  return (
-    <div className={styles.frame} style={frameVars(data)} data-locked={data.locked || undefined}>
-      <div className={styles.inner}>
-        <Header data={data} />
-        <Art data={data} height={183}>
-          {data.titleText && <span className={styles.ribbon}>“{data.titleText}”</span>}
-        </Art>
-        {data.locked ? (
-          <div className={styles.lockedBody}>LOCKED</div>
-        ) : (
-          <PathRows
-            paths={data.paths}
-            picked={picked}
-            dimOthers={dimOthers}
-            {...(onPick ? { onPick } : {})}
-          />
-        )}
-        <div className={styles.foot}>
-          {showPaths && (
-            <button
-              type="button"
-              className={styles.pathsButton}
-              tabIndex={-1}
-              disabled={!onPaths}
-              aria-label={`${data.name}’s paths`}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation();
-                onPaths?.();
-              }}
-            >
-              <Glyph path={PATHS_GLYPH} size={14} color="#f0b544" strokeWidth={2.4} />
-              PATHS
-            </button>
-          )}
-          {data.bag && (
-            <span className={styles.bagTab} style={{ background: data.mainColor }}>
-              BAG
-              <span className={styles.bagTip}>
-                <span className={styles.bagTipHead}>STARTING BAG</span>
-                <span className={styles.bagTipText}>{data.bag.toUpperCase()}</span>
-              </span>
-            </span>
-          )}
-          {data.collector && (
-            <span className={styles.collector}>
-              No. {String(data.collector.no).padStart(2, '0')} / {data.collector.of}
-            </span>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/**
- * The path rows: the class glyph on its color, "Leader Path", and "Starts with
- * Leash Puller". In a party spot they're the starting-trait picker: click a
- * row to start with it; the picked row is outlined in its class color.
- */
-function PathRows({
-  paths,
-  picked,
-  dimOthers,
-  onPick,
-}: {
-  paths: readonly CardPath[];
-  picked: string | undefined;
-  dimOthers: boolean;
-  onPick?: (tree: string) => void;
-}) {
-  const rows = paths.map((p) => {
-    const on = picked === p.id;
-    const inner = (
-      <>
-        <span className={styles.glyph}>
-          {p.cls ? (
-            <Glyph path={CLASS_GLYPHS[p.cls]} size={19} color="#ffffff" strokeWidth={2.2} />
-          ) : (
-            <span className={styles.initial}>{p.name.slice(0, 1)}</span>
-          )}
+      <b>{morale.name.toUpperCase()}</b>
+      {open && (
+        <span className={styles.tip} role="tooltip">
+          <em>{morale.name.toUpperCase()} MORALE</em>
+          <span className={styles.up}>
+            <b>+1</b>
+            {morale.up}
+          </span>
+          <span className={styles.down}>
+            <b>−1</b>
+            {morale.down}
+          </span>
         </span>
-        <span className={styles.pathWords}>
-          <b>{p.name}</b>
-          <i>{p.sub}</i>
-        </span>
-        {p.first && <StepShapeBadge stepId={p.first} size={22} />}
-      </>
-    );
-    const vars = { '--pc': p.color } as CSSProperties;
-    if (onPick) {
-      return (
-        <button
-          key={p.id}
-          type="button"
-          role="radio"
-          aria-checked={on}
-          className={styles.path}
-          data-picked={on || undefined}
-          data-other={(!!picked && !on) || undefined}
-          style={vars}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            onPick(p.id);
-          }}
-        >
-          {inner}
-        </button>
-      );
-    }
-    return (
-      <span
-        key={p.id}
-        className={styles.path}
-        data-picked={on || undefined}
-        data-other={(dimOthers && !on) || undefined}
-        style={vars}
-      >
-        {inner}
-      </span>
-    );
-  });
-  return onPick ? (
-    <div
-      className={styles.paths}
-      role="radiogroup"
-      aria-label="Starting trait"
-      data-picking={!picked || undefined}
-    >
-      {rows}
-    </div>
-  ) : (
-    <div className={styles.paths}>{rows}</div>
+      )}
+    </span>
   );
 }
 
-/**
- * A step as a small badge in its shape (42-phase-12e.md, section 19): a
- * diamond always on or a gift, a circle usable, a rounded square a toggle;
- * the class color, with its icon (or the class glyph) in white.
- */
-export function StepShapeBadge({ stepId, size }: { stepId: string; size: number }) {
+/** A step's badge in its shape on the cards (cream face, dark outline, the class glyph or icon). */
+export function StepShapeBadge({
+  stepId,
+  size,
+  tone = 'class',
+}: {
+  stepId: string;
+  size: number;
+  /** `class`: on the class color (the front's tabs); `cream`: a cream face (the back's minis). */
+  tone?: 'class' | 'cream';
+}) {
   const look = stepLook(stepId);
   if (!look) return null;
   const icon = traitIconUrl(stepId);
+  const glyphColor = tone === 'cream' ? look.color : '#ffffff';
   return (
     <span
       className={styles.badge}
       data-shape={SHAPE[look.step.kind]}
-      style={
-        {
-          '--pc': look.color,
-          '--pd': shade(look.color, 0.55),
-          '--bs': `${size}px`,
-        } as CSSProperties
-      }
+      data-tone={tone}
+      style={{ '--pc': look.color, '--bs': `${size}px` } as CSSProperties}
       title={look.step.name}
       aria-hidden="true"
     >
       {icon ? (
         <span
           className={styles.badgeArt}
-          style={{ maskImage: `url(${icon})`, WebkitMaskImage: `url(${icon})` }}
+          style={{
+            maskImage: `url(${icon})`,
+            WebkitMaskImage: `url(${icon})`,
+            backgroundColor: glyphColor,
+          }}
         />
       ) : (
-        <Glyph path={CLASS_GLYPHS[look.cls]} size={size * 0.5} color="#ffffff" strokeWidth={2.6} />
+        <Glyph
+          path={CLASS_GLYPHS[look.cls]}
+          size={size * 0.5}
+          color={glyphColor}
+          strokeWidth={2.6}
+        />
       )}
     </span>
   );
 }
 
-/** "No. 03". */
-const shortNo = (data: HikerCardData) =>
-  data.collector ? `No. ${String(data.collector.no).padStart(2, '0')}` : '';
+/** The portrait, standing on the window's bottom edge (or a stand-in mark). */
+function Portrait({ data }: { data: HikerCardData }) {
+  const art = portraitArt(data.id);
+  if (art.kind === 'portrait') {
+    return <img className={styles.cutout} src={art.src} alt="" draggable={false} />;
+  }
+  if (art.kind === 'image') {
+    return <img className={styles.fill} src={art.src} alt="" draggable={false} />;
+  }
+  return <FamilyMark icon={art.icon} className={styles.standIn} />;
+}
 
-/** The back's facts: the morale type and its rule, the difficulty band, the households, the bag. */
-function Facts({ data }: { data: HikerCardData }) {
+function Front({
+  data,
+  picked,
+  outline,
+  onPick,
+  onPaths,
+}: {
+  data: HikerCardData;
+  picked: string | undefined;
+  outline: string | undefined;
+  onPick?: (tree: string) => void;
+  onPaths?: () => void;
+}) {
+  const { vars, drift } = stampVars(data, picked);
   return (
-    <div className={styles.facts}>
-      {data.morale && (
-        <span className={styles.factMorale}>
-          {data.morale.name} · {data.morale.rule}
+    <div className={styles.paper} style={vars} data-locked={data.locked || undefined}>
+      <div className={styles.eng} data-drift={drift || undefined}>
+        <span className={styles.scene} aria-hidden="true" />
+        <span className={styles.lines} aria-hidden="true" />
+        <span className={styles.hdr}>HIKE IN THE WOODS</span>
+        <div
+          className={styles.win}
+          data-drift={drift || undefined}
+          data-locked={data.locked || undefined}
+        >
+          <span className={styles.wart} aria-hidden="true" />
+          {!drift && <span className={styles.wfade} aria-hidden="true" />}
+          <Portrait data={data} />
+        </div>
+        <span className={styles.sp} title={data.family}>
+          <FamilyMark icon={data.baseFamily} className={styles.spMark} />
+        </span>
+        <div className={styles.band}>
+          <FitLine
+            text={data.locked ? 'LOCKED' : data.name.toUpperCase()}
+            size={21}
+            pad={8}
+            className={styles.bandName}
+          />
+        </div>
+        {data.titleText && <span className={styles.sub}>“{data.titleText}”</span>}
+        {!data.locked && data.trees && (
+          <PathTabs data={data} picked={picked} outline={outline} {...(onPick ? { onPick } : {})} />
+        )}
+        {!data.locked && data.morale && (
+          <span className={styles.morw}>
+            <MoralePill morale={data.morale} />
+          </span>
+        )}
+        <span className={styles.ft}>
+          {data.collector
+            ? `TRAIL POST · NO. ${String(data.collector.no).padStart(2, '0')}`
+            : 'TRAIL POST'}
+          {onPaths && (
+            <button
+              type="button"
+              className={styles.pathsButton}
+              tabIndex={-1}
+              aria-label={`${data.name}’s paths`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onPaths();
+              }}
+            >
+              <Glyph path={PATHS_GLYPH} size={10} color="#F7F1E3" strokeWidth={2.6} />
+              PATHS
+            </button>
+          )}
+        </span>
+        <Glint />
+      </div>
+      {!data.locked && data.postmark && (
+        <span className={styles.mark} aria-hidden="true">
+          {data.postmark.toUpperCase()}
+          <br />
+          OREGON
+          <br />
+          2026
         </span>
       )}
-      {data.band && (
-        <span className={styles.fact} style={{ background: data.band.color }}>
-          {data.band.label}
-        </span>
-      )}
-      {data.households.map((h) => (
-        <span key={h.name} className={styles.fact} style={{ background: h.color }}>
-          {h.name.toUpperCase()}
-        </span>
-      ))}
-      {data.bag && <span className={styles.factBag}>Starts with: {data.bag}</span>}
     </div>
   );
 }
 
-/** A path's band: its class on its color, then its 3 steps along a dashed line. */
-function PathBand({
-  tree,
-  reading,
-  onRead,
+/**
+ * The path tabs: the class glyph and Tier I badge, the class and the Tier I
+ * step's name. In a party spot they pick the starting tree.
+ */
+function PathTabs({
+  data,
+  picked,
+  outline,
+  onPick,
 }: {
-  tree: CardTree;
-  reading: string | null;
-  onRead(stepId: string): void;
+  data: HikerCardData;
+  picked: string | undefined;
+  outline: string | undefined;
+  onPick?: (tree: string) => void;
 }) {
   return (
-    <div className={styles.band} style={{ '--pc': tree.color } as CSSProperties}>
-      <span className={styles.bandLabel}>
-        <Glyph path={CLASS_GLYPHS[tree.cls]} size={15} color="#ffffff" strokeWidth={2.2} />
-        {CLASS_NAMES[tree.cls].toUpperCase()}
-      </span>
-      <span className={styles.bandTrail}>
-        {tree.steps.map((st) => (
+    <div
+      className={styles.tabs}
+      {...(onPick
+        ? {
+            role: 'radiogroup',
+            'aria-label': 'Starting trait',
+            'data-picking': !picked || undefined,
+          }
+        : {})}
+    >
+      {data.paths.map((p) => {
+        const on = picked === p.id;
+        const inner = (
+          <>
+            {p.first && <StepShapeBadge stepId={p.first} size={22} />}
+            <b>{p.cls ? CLASS_NAMES[p.cls] : p.name}</b>
+            <span>{p.sub.replace(/^Starts with /, '')}</span>
+          </>
+        );
+        const props = {
+          className: styles.tab,
+          'data-on': on || undefined,
+          'data-outline': (!on && outline === p.id) || undefined,
+          style: { '--pc': p.color } as CSSProperties,
+        };
+        if (!onPick) {
+          return (
+            <span key={p.id} {...props}>
+              {inner}
+            </span>
+          );
+        }
+        return (
           <button
-            key={st.stepId}
+            key={p.id}
             type="button"
-            className={styles.bandStep}
-            data-on={reading === st.stepId || undefined}
-            aria-label={`${st.name}: read it`}
-            onPointerEnter={() => onRead(st.stepId)}
-            onFocus={() => onRead(st.stepId)}
-            onPointerDown={(e) => e.stopPropagation()}
+            role="radio"
+            aria-checked={on}
+            {...props}
             onClick={(e) => {
               e.stopPropagation();
-              onRead(st.stepId);
+              onPick(p.id);
             }}
           >
-            <StepShapeBadge stepId={st.stepId} size={24} />
-            <span className={styles.bandName}>{st.name}</span>
-            <span className={styles.dots} aria-hidden="true">
-              {Array.from({ length: st.levels }, (_, i) => (
-                <i key={i} />
-              ))}
-            </span>
+            {inner}
           </button>
-        ))}
-      </span>
+        );
+      })}
     </div>
   );
 }
 
-/** A level's words, with what's new in yellow (a toggle reads "On: …" and "Off: …"). */
+/** A level's words, with what's new highlighted (a toggle reads "On: …" and "Off: …"). */
 function LevelWords({ words }: { words: StepReadout['levels'][number]['words'] }) {
   const changed = (words.changed ?? []).map((c) => c.replace(/^(on|off): /, ''));
   const paras =
@@ -658,13 +611,7 @@ function LevelWords({ words }: { words: StepReadout['levels'][number]['words'] }
         <span key={p.label} className={styles.readPara}>
           {p.label && <b>{p.label}</b>}
           {marked(p.text, changed).map((part, i) =>
-            part.changed ? (
-              <span key={i} className={styles.readNew}>
-                {part.text}
-              </span>
-            ) : (
-              <span key={i}>{part.text}</span>
-            ),
+            part.changed ? <u key={i}>{part.text}</u> : <span key={i}>{part.text}</span>,
           )}
         </span>
       ))}
@@ -672,131 +619,138 @@ function LevelWords({ words }: { words: StepReadout['levels'][number]['words'] }
   );
 }
 
-/** The dark reading panel: a hovered or tapped step, read out with every level. */
-function Reading({ readout, empty }: { readout: StepReadout | undefined; empty: string }) {
+/** The reading panel: the trait being read, in its class color, each level its own section. */
+export function Reading({
+  readout,
+  color,
+  empty,
+}: {
+  readout: StepReadout | undefined;
+  color: string | undefined;
+  empty: string;
+}) {
+  const style = color ? ({ '--rbg': color, '--rink': inkOn(color) } as CSSProperties) : undefined;
   return (
-    <div className={styles.read} role="status">
+    <div
+      className={styles.read}
+      data-on={(!!readout && !!color) || undefined}
+      style={style}
+      role="status"
+    >
       {readout ? (
         <>
           <b className={styles.readName}>{readout.name}</b>
-          <span className={styles.readMeta}>{readout.meta}</span>
+          {/* Each level is its own section below, so the count isn't needed here. */}
+          <span className={styles.readMeta}>{readout.meta.replace(/ · \d+ levels?$/, '')}</span>
           {readout.levels.map((l) => (
-            <span key={l.n} className={styles.readLevel}>
-              {readout.levels.length > 1 && <em>L{l.n} </em>}
+            <span key={l.n} className={styles.lv}>
+              {readout.levels.length > 1 && <s>LEVEL {l.n}</s>}
               <LevelWords words={l.words} />
             </span>
           ))}
         </>
       ) : (
-        <span className={styles.readHint}>{empty}</span>
+        <i className={styles.readHint}>{empty}</i>
       )}
     </div>
   );
 }
 
-function Back({ data }: { data: HikerCardData }) {
+/** The 3 × 3 sheet: tiers down, paths across, each a mini stamp in its class color. */
+function Sheet({
+  trees,
+  picked,
+  reading,
+  onRead,
+}: {
+  trees: readonly CardTree[];
+  picked: string | undefined;
+  reading: string | null;
+  onRead(stepId: string): void;
+}) {
+  return (
+    <div className={styles.sheet}>
+      {[0, 1, 2].map((tier) =>
+        trees.map((t) => {
+          const st = t.steps[tier];
+          if (!st) return <span key={`${t.id}-${tier}`} />;
+          const ink = inkOn(t.color);
+          return (
+            <button
+              key={st.stepId}
+              type="button"
+              className={styles.mini}
+              data-on={reading === st.stepId || undefined}
+              data-start={(tier === 0 && picked === t.id) || undefined}
+              style={
+                {
+                  '--pc': t.color,
+                  '--ink': ink,
+                  '--ts2': ink === '#FFFFFF' ? 0.25 : 0,
+                } as CSSProperties
+              }
+              aria-label={`${st.name}: read it`}
+              onPointerEnter={(e) => e.pointerType === 'mouse' && onRead(st.stepId)}
+              onFocus={() => onRead(st.stepId)}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onRead(st.stepId);
+              }}
+            >
+              <StepShapeBadge stepId={st.stepId} size={18} tone="cream" />
+              <span className={styles.miniName}>{st.name}</span>
+            </button>
+          );
+        }),
+      )}
+    </div>
+  );
+}
+
+function Back({ data, picked }: { data: HikerCardData; picked: string | undefined }) {
   const [reading, setReading] = useState<string | null>(null);
-  if (data.locked) {
-    return (
-      <div className={styles.frame} style={frameVars(data)} data-locked>
-        <div className={styles.inner}>
-          <Header data={data} />
-          <div className={styles.detail}>
-            <Reading readout={undefined} empty="Their paths come in a later update." />
-          </div>
-        </div>
-      </div>
-    );
-  }
-  if (data.trees) {
-    return (
-      <div className={styles.frame} style={frameVars(data)}>
-        <div className={styles.inner}>
-          <div className={styles.head}>
-            <span className={styles.fam}>
-              <FamilyMark icon={data.family} className={styles.famMark} />
-            </span>
-            {data.variant && <FamilyMark icon="variant" className={styles.star} />}
-            <span className={styles.nameBox}>
-              <FitLine text={data.name.toUpperCase()} size={21} pad={4} className={styles.name} />
-            </span>
-            <span className={styles.backNo}>{shortNo(data)}</span>
-          </div>
-          <div className={styles.detail}>
-            <Facts data={data} />
-            {data.trees.map((t) => (
-              <PathBand key={t.id} tree={t} reading={reading} onRead={setReading} />
-            ))}
-            <Reading
-              readout={reading ? stepReadout(data.id, reading) : undefined}
-              empty="Hover a trait to read it."
-            />
-          </div>
-        </div>
-      </div>
-    );
-  }
-  const dense = data.rows.length >= 4;
+  const readTree = data.trees?.find((t) => t.steps.some((s) => s.stepId === reading));
   return (
-    <div className={styles.frame} style={frameVars(data)}>
-      <div className={styles.inner}>
-        <Header data={data} />
-        <Art data={data} height={70} />
-        <div className={styles.roles}>
-          {data.roles.map((r) => (
-            <span key={r.id} className={styles.role} style={{ background: r.color }}>
-              {r.name}
+    <div className={styles.gum} data-locked={data.locked || undefined}>
+      <h3 className={styles.sheetTitle}>
+        {data.locked ? 'LOCKED' : `${data.name.toUpperCase()} · SHEET`}
+      </h3>
+      {data.locked || !data.trees ? (
+        <Reading
+          readout={undefined}
+          color={undefined}
+          empty="Their paths come in a later update."
+        />
+      ) : (
+        <>
+          <div className={styles.facts}>
+            {data.morale && (
+              <span className={styles.moraleFact}>
+                <MoralePill morale={data.morale} small />
+                {data.morale.rule}
+              </span>
+            )}
+            <span className={styles.factLine}>
+              {data.band && (
+                <b className={styles.diff} style={{ background: data.band.color }}>
+                  {data.band.label}
+                </b>
+              )}
+              {[...data.households.map((h) => h.name), data.bag ? `Starts with: ${data.bag}` : '']
+                .filter(Boolean)
+                .join(' · ')}
             </span>
-          ))}
-        </div>
-        <div className={styles.backBody}>
-          <div className={styles.rows} data-dense={dense || undefined}>
-            {data.rows.map((row, i) => (
-              <Row key={i} row={row} />
-            ))}
           </div>
-          {data.bag && <div className={styles.bagBar}>{data.bag.toUpperCase()}</div>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Row({ row }: { row: CardRow }) {
-  const colors = row.open || !row.type ? OPEN_ROW : BADGE_COLORS[row.type];
-  const icon = row.traitId ? traitIconUrl(row.traitId) : undefined;
-  const vars = { '--ring': colors.ring, '--fill': colors.fill } as CSSProperties;
-  return (
-    <div className={styles.row} style={vars}>
-      <span className={styles.rowIcon} data-usable={row.usable || undefined}>
-        {icon && (
-          <span
-            className={styles.rowIconArt}
-            style={{ maskImage: `url(${icon})`, WebkitMaskImage: `url(${icon})` }}
+          <Sheet trees={data.trees} picked={picked} reading={reading} onRead={setReading} />
+          <Reading
+            readout={reading ? stepReadout(data.id, reading) : undefined}
+            color={readTree?.color}
+            empty="Hover or tap a stamp to read it."
           />
-        )}
-      </span>
-      <span className={styles.rowWords}>
-        <span className={styles.rowName}>
-          <span>{row.name.toUpperCase()}</span>
-          {row.usable && <span className={styles.rowTag}>USABLE</span>}
-        </span>
-        <FitBox text={row.text} className={styles.rowText} />
-      </span>
+        </>
+      )}
+      <Glint />
     </div>
-  );
-}
-
-/** The smallest a back row's text gets before it's cut off. */
-const MIN_ROW_TEXT = 7;
-
-/** A back row's text: its font shrinks until it fits the row (long trait texts, four rows). */
-function FitBox({ text, className }: { text: string; className: string | undefined }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useFit(ref, text, { mode: 'height', min: MIN_ROW_TEXT });
-  return (
-    <span ref={ref} className={className}>
-      {text}
-    </span>
   );
 }

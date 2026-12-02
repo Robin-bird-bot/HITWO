@@ -16,11 +16,9 @@ import {
   type DragState,
   type DropSpot,
   type DropTarget,
+  startsDrag,
 } from './drag';
 import styles from './DragLayer.module.css';
-
-/** How far (screen pixels) the pointer moves before a press becomes a drag. */
-const DRAG_START = 6;
 
 /** The first spot under a screen point that the target says would take it. */
 function spotAt(
@@ -90,7 +88,7 @@ export function DragLayer({
         let active = false;
         let hover: DropSpot | null = null;
         const move = (ev: PointerEvent) => {
-          if (!active && Math.hypot(ev.clientX - x0, ev.clientY - y0) < DRAG_START) return;
+          if (!active && !startsDrag(ev.clientX - x0, ev.clientY - y0)) return;
           if (!active) {
             active = true;
             sfx('ui.dragPick');

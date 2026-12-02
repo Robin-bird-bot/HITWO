@@ -45,6 +45,14 @@ export const canStart = (party: Party, starts: Starts = {}): boolean =>
   count(party) <= SPOTS &&
   !members(party).some((id) => needsStart(id, starts));
 
+/** A path tab in a spot: picks that starting tree, or unpicks it if it's already picked. */
+export function toggleStart(starts: Starts, id: string, tree: string): Starts {
+  if (starts[id] !== tree) return { ...starts, [id]: tree };
+  const next = { ...starts };
+  delete next[id];
+  return next;
+}
+
 /** RANDOM: a random start for every hiker in the party who has none yet. */
 export function randomStarts(party: Party, starts: Starts, rand: () => number): Starts {
   const next = { ...starts };

@@ -26,6 +26,7 @@
  */
 import { sfx } from '../../audio/engine';
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -42,7 +43,7 @@ import { useDeviceSetting } from '../app/deviceSetting';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { useShowDifficulty } from '../debug/debugFlags';
 import type { HikerSetup } from '../../engine/newGame';
-import { useDrag, useDragState, useDrop } from '../drag/drag';
+import { useDrag, useDragPointer, useDragState, useDrop } from '../drag/drag';
 import { DragLayer } from '../drag/DragLayer';
 import { cardFor } from '../hikers/cardData';
 import { CARD_H, CARD_W, HikerCard } from '../hikers/HikerCard';
@@ -52,6 +53,7 @@ import { Icon } from '../icons/Icon';
 import { Glyph } from '../trails/classGlyphs';
 import { CLASS_GLYPHS, MORALE_GLYPHS } from '../trails/glyphPaths';
 import { PreviewLayer } from '../preview/PreviewLayer';
+import { useStage } from '../stage/StageContext';
 import { PathsWindow } from './PathsWindow';
 import styles from './HikerSelect.module.css';
 import {
@@ -69,6 +71,7 @@ import {
   spotOf,
   startingParty,
   startLabel,
+  toggleStart,
   type Party,
   type Starts,
 } from './selection';
@@ -212,6 +215,13 @@ function SelectScreen({
     [setPaths],
   );
 
+  /** A dropped card: the shine sweeps across it once as it settles (section 2). */
+  const [swept, setSwept] = useState<{ id: string; to: 'spot' | 'list' } | null>(null);
+  useEffect(() => {
+    if (!swept) return;
+    const t = window.setTimeout(() => setSwept(null), BALANCE.ui.trailPost.sweepSec * 1000);
+    return () => window.clearTimeout(t);
+  }, [swept]);
   const spots = useDrop('spot', {
     accepts: (p, arg) => p.kind === 'pick' && canPlace(party, p.hikerId, Number(arg)),
     onDrop: (p, arg) => {
@@ -219,6 +229,7 @@ function SelectScreen({
       if (p.spot === null) sfx('select.add');
       setParty((q) => place(q, p.hikerId, Number(arg)));
       withStart(p.hikerId, p.start);
+      setSwept({ id: p.hikerId, to: 'spot' });
     },
   });
   // Out of a spot and dropped anywhere else: out of the party.
@@ -228,6 +239,7 @@ function SelectScreen({
       if (p.kind !== 'pick') return;
       sfx('select.remove');
       setParty((q) => remove(q, spotOf(q, p.hikerId)));
+      setSwept({ id: p.hikerId, to: 'list' });
     },
   });
   const addHiker = (id: string, start?: string) => {
@@ -295,7 +307,8 @@ function SelectScreen({
                 setParty((q) => remove(q, i));
               }}
               start={id ? starts[id] : undefined}
-              onPickStart={(tree) => id && setStarts((s) => ({ ...s, [id]: tree }))}
+              sweep={!!id && swept?.to === 'spot' && swept.id === id}
+              onPickStart={(tree) => id && setStarts((s) => toggleStart(s, id, tree))}
               up={lifted?.key === `spot-${i}`}
               onLift={() =>
                 id &&
@@ -368,6 +381,7 @@ function SelectScreen({
               group={group}
               party={party}
               starts={starts}
+              swept={swept?.to === 'list' ? swept.id : null}
               dragged={picking?.spot === null ? picking : null}
               up={lifted?.key}
               flash={flash?.key === group.key ? flash.n : undefined}
@@ -399,11 +413,111 @@ function SelectScreen({
   );
 }
 
-/** The card under the pointer while dragging, tilted a little. */
+const TP = BALANCE.ui.trailPost;
+const clamp = (v: number, max: number) => Math.max(-max, Math.min(max, v));
+/** A four-point star (24 × 24). */
+const STAR =
+  'M12 0C12.9 7.6 16.4 11.1 24 12 16.4 12.9 12.9 16.4 12 24 11.1 16.4 7.6 12.9 0 12 7.6 11.1 11.1 7.6 12 0z';
+
+/**
+ * The card under the pointer while dragging (43-phase-12f.md, section 2). It
+ * lifts, a sweep runs across it and a sparkle pops; then it leans into the
+ * motion, the shine's bands slide with it and it's brighter the faster it
+ * moves. It straightens up when the pointer stops.
+ */
 function Ghost({ hikerId, start }: { hikerId: string; start?: string | undefined }) {
+  const reduced = useReducedMotion();
+  const fit = useStage();
+  const at = useDragPointer();
+  const ref = useRef<HTMLDivElement>(null);
+  const live = useRef({
+    last: null as { x: number; y: number } | null,
+    gx: 50,
+    sparkAt: -Infinity,
+    settle: 0,
+  });
+  const [sweeping, setSweeping] = useState(!reduced);
+  const [spark, setSpark] = useState<{ x: number; y: number; n: number } | null>(null);
+  const pop = useCallback((x: number, y: number) => {
+    const now = performance.now();
+    if (now - live.current.sparkAt < TP.sparkle.everySec * 1000) return;
+    live.current.sparkAt = now;
+    setSpark((s) => ({ x, y, n: (s?.n ?? 0) + 1 }));
+  }, []);
+
+  useEffect(() => {
+    if (reduced) return;
+    const m = live.current;
+    const end = window.setTimeout(() => setSweeping(false), TP.sweepSec * 1000);
+    const first = window.setTimeout(() => pop(70, 14), TP.sparkle.pickUpMs);
+    return () => {
+      window.clearTimeout(end);
+      window.clearTimeout(first);
+      window.clearTimeout(m.settle);
+    };
+  }, [reduced, pop]);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const m = live.current;
+    if (!el || !at || reduced) return;
+    const prev = m.last;
+    m.last = at;
+    if (!prev) return;
+    // In stage pixels, so it feels the same however big the window is.
+    const vx = (at.x - prev.x) / fit.scale;
+    const vy = (at.y - prev.y) / fit.scale;
+    const speed = Math.abs(vx) + Math.abs(vy);
+    if (speed === 0) return;
+    el.style.setProperty('--ry', `${clamp(vx * TP.lean.x, TP.lean.maxX)}deg`);
+    el.style.setProperty('--rx', `${clamp(-vy * TP.lean.y, TP.lean.maxY)}deg`);
+    m.gx = (((m.gx + vx * TP.slide.x + vy * TP.slide.y) % 160) + 160) % 160;
+    const gx = m.gx - 30;
+    el.style.setProperty('--gx', `${gx}%`);
+    const still = TP.shine.dragStill;
+    el.style.setProperty(
+      '--go',
+      String(still + (1 - still) * Math.min(1, speed / TP.shine.fullAtPx)),
+    );
+    if (speed > TP.sparkle.fastPx && gx > 10 && gx < 90) pop(gx + 6, 12 + Math.random() * 18);
+    window.clearTimeout(m.settle);
+    m.settle = window.setTimeout(() => {
+      el.style.setProperty('--rx', '0deg');
+      el.style.setProperty('--ry', '0deg');
+      el.style.setProperty('--go', String(still));
+    }, TP.settleMs);
+  }, [at, reduced, fit.scale, pop]);
+
+  const size = 26 * GHOST_SCALE;
   return (
-    <div className={styles.ghost}>
+    <div
+      ref={ref}
+      className={styles.ghost}
+      data-sweep={sweeping || undefined}
+      data-still={reduced || undefined}
+      style={{ '--go': TP.shine.pickedUp, '--ts': TP.lift } as CSSProperties}
+    >
       <HikerCard hikerId={hikerId} start={start} side="front" scale={GHOST_SCALE} />
+      {spark && !reduced && (
+        <svg
+          key={spark.n}
+          className={styles.spark}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          style={
+            {
+              left: `${spark.x}%`,
+              top: `${spark.y}%`,
+              width: size,
+              height: size,
+              margin: -size / 2,
+              '--spark-s': `${TP.sparkle.sec}s`,
+            } as CSSProperties
+          }
+        >
+          <path d={STAR} />
+        </svg>
+      )}
     </div>
   );
 }
@@ -563,6 +677,7 @@ function Group({
   group,
   party,
   starts,
+  swept,
   dragged,
   up,
   flash,
@@ -573,6 +688,8 @@ function Group({
   group: HikerGroup;
   party: Party;
   starts: Starts;
+  /** The hiker just dropped back in the list: their cards' shine sweeps. */
+  swept: string | null;
   /** The list card being dragged, if any. */
   dragged: { hikerId: string; copy?: string; start?: string } | null;
   /** The lifted card's key: its place stays empty. */
@@ -614,6 +731,7 @@ function Group({
               copy={group.key}
               party={party}
               starts={starts}
+              sweep={swept === entry.hiker.id}
               dragged={
                 dragged?.hikerId === entry.hiker.id &&
                 dragged.copy === group.key &&
@@ -644,6 +762,7 @@ function ListCard({
   copy,
   party,
   starts,
+  sweep,
   dragged,
   up,
   difficulty,
@@ -651,6 +770,8 @@ function ListCard({
   onLift,
 }: {
   entry: ListEntry;
+  /** Just dropped back in the list: the shine sweeps across it. */
+  sweep: boolean;
   liftKey: string;
   /** Which group this copy is in (Mom shows in several). */
   copy: string;
@@ -719,6 +840,7 @@ function ListCard({
         className={styles.cellCard}
         data-dim={spot >= 0 || !!inWay || undefined}
         data-lifted={dragged || undefined}
+        data-sweep={sweep || undefined}
         data-lift-key={liftKey}
         data-up={up || undefined}
       >
@@ -866,7 +988,6 @@ function LiftedCard({
           start={lifted.start}
           outline={lifted.outline}
           turn={turn}
-          shine
           onPress={press}
           className={styles.liftCard}
         />
@@ -901,11 +1022,14 @@ function Spot({
   dropProps,
   onRemove,
   start,
+  sweep,
   onPickStart,
   up,
   onLift,
 }: {
   index: number;
+  /** Just dropped here: the shine sweeps across it. */
+  sweep: boolean;
   hikerId: string | null;
   /** Lifted to the middle: its card's place stays empty. */
   up: boolean;
@@ -925,7 +1049,7 @@ function Spot({
   const data = hikerId ? cardFor(hikerId) : undefined;
   const drag = useDrag(
     hikerId ? { kind: 'pick', hikerId, spot: index } : null,
-    hikerId ? <Ghost hikerId={hikerId} /> : null,
+    hikerId ? <Ghost hikerId={hikerId} start={start} /> : null,
   );
   return (
     <div
@@ -940,7 +1064,12 @@ function Spot({
     >
       <span className={styles.spotTab}>HIKER {index + 1}</span>
       {data ? (
-        <div className={styles.spotBody} data-lift-key={`spot-${index}`} data-up={up || undefined}>
+        <div
+          className={styles.spotBody}
+          data-lift-key={`spot-${index}`}
+          data-up={up || undefined}
+          data-sweep={sweep || undefined}
+        >
           <HikerCard
             hikerId={data.id}
             scale={SPOT_SCALE}

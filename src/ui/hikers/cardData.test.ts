@@ -147,20 +147,21 @@ describe('the card', () => {
   const html = (props: Parameters<typeof HikerCard>[0]) =>
     renderToStaticMarkup(createElement(HikerCard, props));
 
-  it('the front, a trading card (41-phase-12d.md, section 1): name, morale, title, paths, number', () => {
+  it('the front, a Trail Post stamp (43-phase-12f.md, section 1): name, morale, title, paths, number', () => {
     const out = html({ hikerId: 'finn' });
+    expect(out).toContain('HIKE IN THE WOODS');
     expect(out).toContain('FINN');
-    expect(out).toContain('EXTROVERT');
-    expect(out).toContain('+1: 3 or more hikers on the tile. −1: Alone.');
+    // Morale is a holo pill with just its name; the rule is for screen readers and the tooltip.
+    expect(out).toMatch(/<b>EXTROVERT<\/b>/);
+    expect(out).toContain(
+      'aria-label="Extrovert morale. +1: 3 or more hikers on the tile. −1: Alone."',
+    );
     expect(out).toContain('“The Follower”');
-    expect(out).toContain('Leader Path');
-    expect(out).toContain('Starts with Leash Puller');
-    expect(out).toContain('No. 04 / 12');
-    // The frame runs through the 3 classes' colors.
-    expect(out).toContain('--c1:#DC3B44;--c2:#E8806A;--c3:#93A33A');
-    // No starting items now (29-core-loop.md, section 7): only a bag with blueprints shows.
-    expect(out).not.toContain('STARTING BAG');
-    expect(html({ hikerId: 'mom' })).toContain('STARTING BAG');
+    // A tab per path: the class in small capitals, then the Tier I step's name.
+    expect(out).toContain('<b>Leader</b><span>Leash Puller</span>');
+    expect(out).toContain('TRAIL POST · NO. 04');
+    // The postmark: the household, OREGON and 2026.
+    expect(out).toContain('ELMERS<br/>OREGON<br/>2026');
     expect(out).toContain('aria-pressed="false"');
     // PATHS shows only where a Paths window can open (the select screen).
     expect(out).not.toContain('PATHS');
@@ -190,18 +191,19 @@ describe('the card', () => {
     expect(out).not.toContain('aria-pressed');
   });
 
-  it('the back (42-phase-12e.md, section 19): the header, the facts, a band per path, the reading panel', () => {
+  it('the back (43-phase-12f.md, section 1): the header, the facts, a 3 × 3 sheet, the reading panel', () => {
     const wyatt = html({ hikerId: 'wyatt', side: 'back' });
-    expect(wyatt).toContain('No. 01');
-    expect(wyatt).toContain('Energetic · +1: Energy 7 or more.');
+    expect(wyatt).toContain('WYATT · SHEET');
+    expect(wyatt).toMatch(
+      /<b>ENERGETIC<\/b><\/span>\+1: Energy 7 or more\. −1: Energy 3 or less\./,
+    );
     expect(wyatt).toMatch(/background:#D9642E">HARD</);
-    expect(wyatt).toContain('ELMERS');
-    // A band per path, on its class color: Naturalist, Daredevil, Scout.
-    expect(wyatt.match(/>(NATURALIST|DAREDEVIL|SCOUT)</g)).toEqual([
-      '>NATURALIST<',
-      '>DAREDEVIL<',
-      '>SCOUT<',
-    ]);
+    expect(wyatt).toContain('Elmers');
+    // Nine mini stamps, tiers down and paths across, each its full class color.
+    expect(wyatt.match(/aria-label="[^"]*: read it"/g)).toHaveLength(9);
+    expect(wyatt).toMatch(
+      /style="--pc:#4E9A7A;--ink:#FFFFFF[^"]*" aria-label="Rain Lover: read it"/,
+    );
     // Nov 26 evening: Minigame Master tops the Daredevil Loop; Scout Trail replaced Smith Path.
     expect(wyatt).toContain('Minigame Master');
     expect(wyatt).toContain('Game Sight');
@@ -209,8 +211,15 @@ describe('the card', () => {
     expect(wyatt).toMatch(/data-shape="diamond"[^>]*title="Rain Lover"/);
     expect(wyatt).toMatch(/data-shape="circle"[^>]*title="Rule Changer"/);
     expect(wyatt).toMatch(/data-shape="square"[^>]*title="Minigame Master"/);
-    expect(wyatt).toContain('Hover a trait to read it.');
-    // The starting bag moved to the facts row.
+    expect(wyatt).toContain('Hover or tap a stamp to read it.');
+    // The picked path's Tier I stamp carries START.
+    const picked = html({
+      hikerId: 'wyatt',
+      noFlip: true,
+      turn: 180,
+      pick: { start: 'wyatt-scout', onPick: () => {} },
+    });
+    expect(picked.match(/data-start="true"/g)).toHaveLength(1);
     expect(html({ hikerId: 'gdog', side: 'back' })).toContain(
       'Starts with: 2 random Tier 1 food blueprints',
     );

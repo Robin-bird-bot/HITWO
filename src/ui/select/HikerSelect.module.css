@@ -819,9 +819,42 @@
   pointer-events: none;
 }
 
-/* The card under the pointer, tilted a little. */
+/* The card under the pointer (43-phase-12f.md, section 2): lifted, leaning into the motion. */
 .ghost {
-  rotate: 5deg;
+  position: relative;
+  transform: perspective(900px) scale(var(--ts, 1)) rotateX(var(--rx, 0deg))
+    rotateY(var(--ry, 0deg));
+  transition: transform 0.06s linear;
+}
+
+.ghost[data-still] {
+  transform: none;
+}
+
+/* The sparkle: a four-point star that grows, turns and fades. */
+.spark {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  fill: #fffdf4;
+  filter: drop-shadow(0 0 4px rgba(255, 248, 220, 0.95));
+  animation: sparkPop var(--spark-s, 0.55s) ease-out;
+}
+
+@keyframes sparkPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(0deg);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1.1) rotate(35deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.4) rotate(80deg);
+  }
 }
 
 /* ── Phase 10.7 ── */

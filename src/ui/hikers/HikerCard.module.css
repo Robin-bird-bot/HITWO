@@ -1,7 +1,13 @@
 /*
- * The hiker card as a trading card (HikerCard.tsx; 41-phase-12d.md, section 1;
- * docs/mockups/phase-12d/hiker-cards-prototype/). Sizes for a 300 × 420 card.
+ * The Trail Post hiker card (HikerCard.tsx; 43-phase-12f.md, sections 1 and
+ * 2; docs/mockups/phase-12f/prototype/index.html). Sizes for a 300 × 420 card.
  */
+
+@property --gx {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
 
 .card {
   position: relative;
@@ -11,7 +17,6 @@
 
 .live {
   cursor: pointer;
-  border-radius: 19px;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -21,20 +26,18 @@
   outline-offset: 3px;
 }
 
-/* The hover: a slight tilt toward the pointer, and a rise. */
+/* Hovering, the card leans toward the pointer; it settles back when the pointer leaves. */
 .tilt {
   position: absolute;
   inset: 0;
-  --rx: 0deg;
-  --ry: 0deg;
-  --mx: 50%;
-  --my: 50%;
-  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
-  transition: transform 0.15s ease-out;
+  transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.35s cubic-bezier(0.3, 0.7, 0.3, 1);
 }
 
 .live:hover .tilt {
-  transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift));
+  transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
+    translateY(var(--lift));
+  transition: transform 0.15s ease-out;
 }
 
 .tilt[data-still],
@@ -59,8 +62,8 @@
 .back {
   position: absolute;
   inset: 0;
-  border-radius: 19px;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  /* Outside the stamp, so the perforations stay see-through. */
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.35);
 }
 
 /* Turning over, in place: the two sides back to back. */
@@ -68,7 +71,7 @@
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
-  transition: transform var(--flip-ms) ease-in-out;
+  transition: transform var(--flip-ms) cubic-bezier(0.3, 0.7, 0.3, 1);
 }
 
 .flipper[data-flipped] {
@@ -85,239 +88,163 @@
   transform: rotateY(180deg);
 }
 
-/* The side facing away takes no pointer, so its buttons don't act. */
+/* Only the face toward the player takes clicks (some browsers hit-test a hidden backface). */
 .flipper[data-flipped] .front,
 .flipper:not([data-flipped]) .back {
   pointer-events: none;
 }
 
-/* The holo shine: a glare and a rainbow sheen that follow the pointer. */
-.foil {
-  position: absolute;
-  inset: 0;
-  border-radius: 19px;
-  pointer-events: none;
-  mix-blend-mode: color-dodge;
-  opacity: 0;
-  transition: opacity 0.2s;
-  background:
-    radial-gradient(
-      farthest-corner circle at var(--mx, 50%) var(--my, 50%),
-      rgba(255, 255, 255, 0.65),
-      rgba(255, 255, 255, 0) 42%
-    ),
-    repeating-linear-gradient(
-      115deg,
-      rgba(255, 60, 160, 0.22) 0%,
-      rgba(255, 210, 60, 0.22) 7%,
-      rgba(60, 255, 200, 0.22) 14%,
-      rgba(110, 120, 255, 0.22) 21%,
-      rgba(255, 60, 160, 0.22) 28%
-    );
-  background-size:
-    100% 100%,
-    220% 220%;
-  background-position:
-    center,
-    var(--mx, 50%) var(--my, 50%);
-}
+/* ── The front: cream paper, and the engraved panel in the stamp's color ── */
 
-.live:hover .foil,
-.foil[data-on] {
-  opacity: 0.55;
-}
-
-.tilt[data-still] .foil {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  /* The sides just swap; no tilt and no shine. */
-  .flipper {
-    transition: none;
-  }
-  .tilt,
-  .live:hover .tilt {
-    transition: none;
-    transform: none;
-  }
-  .foil,
-  .live:hover .foil {
-    opacity: 0;
-  }
-}
-
-/* ── The frame ── */
-
-/* Thick and rounded: a gradient through the 3 classes' colors. */
-.frame {
+.paper {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  padding: 8px;
-  border-radius: 19px;
-  background: linear-gradient(
-    140deg,
-    var(--c1) 0%,
-    var(--c1) 30%,
-    var(--c2) 52%,
-    var(--c3) 76%,
-    var(--c3) 100%
-  );
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  padding: 15px;
+  background: #f7f1e3;
+  color: #2b2520;
+  font-family: var(--font-stamp);
 }
 
-/* With a thin gold line inside. */
-.inner {
+/* The perforated edge: half-round holes every 15 px all round, cut right through, so whatever
+   is behind the card shows in them. */
+.paper,
+.gum {
+  -webkit-mask:
+    radial-gradient(circle at 50% 0, transparent 5px, #000 5.6px) 0 0 / 15px 100% repeat-x,
+    radial-gradient(circle at 50% 100%, transparent 5px, #000 5.6px) 0 0 / 15px 100% repeat-x,
+    radial-gradient(circle at 0 50%, transparent 5px, #000 5.6px) 0 0 / 100% 15px repeat-y,
+    radial-gradient(circle at 100% 50%, transparent 5px, #000 5.6px) 0 0 / 100% 15px repeat-y;
+  -webkit-mask-composite: source-in;
+  mask:
+    radial-gradient(circle at 50% 0, transparent 5px, #000 5.6px) 0 0 / 15px 100% repeat-x,
+    radial-gradient(circle at 50% 100%, transparent 5px, #000 5.6px) 0 0 / 15px 100% repeat-x,
+    radial-gradient(circle at 0 50%, transparent 5px, #000 5.6px) 0 0 / 100% 15px repeat-y,
+    radial-gradient(circle at 100% 50%, transparent 5px, #000 5.6px) 0 0 / 100% 15px repeat-y;
+  mask-composite: intersect;
+}
+
+.eng {
   position: relative;
   height: 100%;
-  border-radius: 12px;
   overflow: hidden;
-  background: #f6eedb;
-  box-shadow: inset 0 0 0 2px #e9c46a;
   display: flex;
   flex-direction: column;
+  background: var(--scd);
+  box-shadow:
+    inset 0 0 0 2px #f7f1e3,
+    inset 0 0 0 4px color-mix(in srgb, var(--sc) 55%, #f7f1e3);
+  transition:
+    background-color var(--fade-s, 0.5s),
+    box-shadow var(--fade-s, 0.5s);
 }
 
-/* A locked hiker: a grey frame. */
-.frame[data-locked] .inner {
-  background: #d9d3c5;
-  box-shadow: inset 0 0 0 2px #a8a294;
-}
-
-.head {
-  flex: none;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0 9px 0 8px;
-  background: linear-gradient(#fffaf0, #efe3c8);
-  border-bottom: 2px solid #e9c46a;
-}
-
-.fam {
-  flex: none;
-  width: 25px;
-  height: 25px;
-  border-radius: 50%;
-  background: #2b3a33;
-  display: grid;
-  place-items: center;
-}
-
-.famMark {
-  width: 16px;
-  background: #f6eedb;
-}
-
-.star {
-  flex: none;
-  width: 16px;
-  background: #b98a2e;
-}
-
-.nameBox {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-}
-
-.name {
-  display: block;
-  width: max-content;
-  font-family: var(--font-pixel);
-  line-height: 1;
-  letter-spacing: 0.04em;
-  color: #1f2622;
-  white-space: nowrap;
-}
-
-.morale {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px 3px 5px;
-  border-radius: 999px;
-  background: #3d4a6b;
-  font-family: var(--font-pixel);
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  color: #ffffff;
-  cursor: help;
-}
-
-.tip {
-  max-width: 240px;
-  padding: 9px 11px;
-  border-radius: 10px;
-  background: #262c29;
-  border: 1px solid #cda6ee;
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.5);
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  z-index: 50;
-}
-
-.tipName {
-  font-family: var(--font-pixel);
-  font-size: 13px;
-  letter-spacing: 0.06em;
-  color: #cda6ee;
-}
-
-.tipText {
-  font-family: var(--font-body);
-  font-size: 13px;
-  line-height: 1.35;
-  color: #f1eadb;
-}
-
-/* ── The art window ── */
-
-.art {
-  flex: none;
-  position: relative;
-  margin: 6px 6px 0;
-  border-radius: 8px;
-  overflow: hidden;
-  background-color: #b9c2bf;
-  background-position: center;
-  background-size: cover;
-  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.25);
-}
-
-/* Tinted at the top with the first class's color. */
-.art::before {
+/* No tree picked: the panel drifts slowly through the hiker's three colors. A pick or unpick
+   fades this layer out or in. */
+.eng::before,
+.win::before {
   content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--fade-s, 0.5s);
+}
+
+.eng::before {
+  background: linear-gradient(115deg, var(--d1), var(--d2), var(--d3), var(--d1)) 0 0 / 300% 300%;
+}
+
+.win::before {
+  background: linear-gradient(115deg, var(--l1), var(--l2), var(--l3), var(--l1)) 0 0 / 300% 300%;
+}
+
+.eng[data-drift]::before,
+.win[data-drift]::before {
+  opacity: 1;
+  animation: drift var(--drift-s, 9s) ease-in-out infinite alternate;
+}
+
+@keyframes drift {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
+}
+
+/* The background art, mirrored and faint behind the tabs: only its light and dark show. */
+.scene {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 62%;
+  background: var(--art) center 100% / cover;
+  mix-blend-mode: luminosity;
+  opacity: 0.22;
+  transform: scaleX(-1);
+  pointer-events: none;
+}
+
+/* Faint engraving lines. */
+.lines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+}
+
+.hdr {
+  position: relative;
+  padding: 7px 0 3px;
+  text-align: center;
+  color: #f7f1e3;
+  font: 800 10px var(--font-stamp);
+  letter-spacing: 0.32em;
+}
+
+/* The art window: the watercolor in the stamp's color, the portrait in its own. */
+.win {
+  position: relative;
+  flex: none;
+  height: 204px;
+  margin: 0 12px;
+  border: 2px solid #f7f1e3;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--sc) 26%, #f7f1e3),
+    color-mix(in srgb, var(--sc) 58%, #f7f1e3)
+  );
+}
+
+.wart {
+  position: absolute;
+  inset: 0;
+  background: var(--art) center var(--ay, 100%) / cover;
+  mix-blend-mode: luminosity;
+  opacity: 0.62;
+  filter: contrast(0.92);
+}
+
+.wfade {
   position: absolute;
   inset: 0;
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--c1) 30%, transparent),
-    transparent 55%
+    transparent 55%,
+    color-mix(in srgb, var(--sc) 30%, transparent)
   );
-  pointer-events: none;
 }
 
-.art[data-locked] {
-  filter: grayscale(1) brightness(0.8);
-}
-
-.art[data-locked] .cutout {
-  filter: brightness(0);
-}
-
-/* Wyatt's portrait, standing on the window's bottom edge. */
 .cutout {
   position: absolute;
+  z-index: 2;
   left: 50%;
   bottom: -4px;
-  height: 112%;
+  height: 104%;
   transform: translateX(-50%);
   filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));
   -webkit-user-drag: none;
@@ -325,6 +252,7 @@
 
 .fill {
   position: absolute;
+  z-index: 2;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -333,6 +261,7 @@
 
 .standIn {
   position: absolute;
+  z-index: 2;
   left: 50%;
   top: 50%;
   width: 34%;
@@ -340,389 +269,144 @@
   opacity: 0.35;
 }
 
-/* The title, on a ribbon at the bottom left. */
-.ribbon {
+/* A locked hiker: a flat grey stamp and a silhouette. */
+.win[data-locked] .cutout,
+.win[data-locked] .fill {
+  filter: brightness(0) opacity(0.55);
+}
+
+/* The species: the game's own family mark, cream, no label. */
+.sp {
   position: absolute;
-  left: 8px;
-  bottom: 8px;
-  max-width: calc(100% - 16px);
-  box-sizing: border-box;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(20, 24, 22, 0.72);
-  font-family: var(--font-body);
-  font-style: italic;
-  font-weight: 600;
-  font-size: 12.5px;
-  color: #ffffff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* ── The paths ── */
-
-.paths {
-  flex: 1;
-  display: grid;
-  gap: 5px;
-  padding: 8px 8px 0;
-  align-content: start;
-}
-
-.path {
-  display: grid;
-  grid-template-columns: 31px 1fr auto;
-  align-items: center;
-  gap: 8px;
-  height: 39px;
-  box-sizing: border-box;
-  padding: 0 8px 0 0;
-  border: 0;
-  border-radius: 8px;
-  background: #fffaf0;
-  box-shadow: inset 0 0 0 1px #e4d6b5;
-  text-align: left;
-  font: inherit;
-  overflow: hidden;
-}
-
-button.path {
-  cursor: pointer;
-}
-
-button.path:hover {
-  background: color-mix(in srgb, var(--pc) 8%, #fffaf0);
-}
-
-button.path:focus-visible {
-  outline: 2px solid #e9b44c;
-  outline-offset: 1px;
-}
-
-/* The picked start: outlined in its class color. */
-.path[data-picked] {
-  box-shadow: inset 0 0 0 2px var(--pc);
-  background: color-mix(in srgb, var(--pc) 12%, #fffaf0);
-}
-
-.path[data-other] {
-  opacity: 0.55;
-}
-
-/* No start picked yet: the rows glow gold, asking for one. */
-.paths[data-picking] .path {
-  box-shadow:
-    inset 0 0 0 1px #e9b44c,
-    0 0 8px rgba(233, 180, 76, 0.45);
-}
-
-.glyph {
-  width: 31px;
-  height: 39px;
-  background: var(--pc);
+  z-index: 3;
+  left: 17px;
+  top: 26px;
+  width: 38px;
+  height: 38px;
   display: grid;
   place-items: center;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.32));
 }
 
-.initial {
-  font-family: var(--font-pixel);
-  font-size: 15px;
-  color: #ffffff;
+.spMark {
+  width: 34px;
+  height: 34px;
+  background-color: #f7f1e3;
 }
 
-.pathWords {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.pathWords b {
-  display: block;
-  font-family: var(--font-pixel);
-  font-weight: normal;
-  font-size: 13.5px;
-  letter-spacing: 0.03em;
-  line-height: 1.1;
-  color: #26302b;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.pathWords i {
-  display: block;
-  font-family: var(--font-body);
-  font-style: normal;
-  font-weight: 500;
-  font-size: 12px;
-  color: #6d6656;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.lockedBody {
-  flex: 1;
-  display: grid;
-  place-items: center;
-  font-family: var(--font-pixel);
-  font-size: 22px;
-  letter-spacing: 0.2em;
-  color: #8a857a;
-}
-
-/* ── The footer ── */
-
-.foot {
+/* The name banner, edge to edge, with a line of the stamp color above and below. */
+.band {
   position: relative;
+  z-index: 3;
   flex: none;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 8px;
+  height: 34px;
+  margin: -12px -15px 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #f7f1e3;
+  box-shadow:
+    0 -2px 0 color-mix(in srgb, var(--sc) 60%, #f7f1e3) inset,
+    0 2px 0 color-mix(in srgb, var(--sc) 60%, #f7f1e3) inset;
 }
 
-.pathsButton {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 8px;
-  background: #2b3a33;
-  font-family: var(--font-pixel);
-  font-size: 12px;
+.bandName {
+  display: block;
+  max-width: 280px;
+  padding: 0 8px;
+  color: var(--scd);
+  font-family: var(--font-slab);
+  transition: color var(--fade-s, 0.5s);
+  line-height: 1;
   letter-spacing: 0.08em;
-  color: #ffffff;
+  white-space: nowrap;
+}
+
+.eng[data-drift] .bandName {
+  color: #2b2520;
+}
+
+.sub {
+  position: relative;
+  margin: 4px 0 5px;
+  text-align: center;
+  color: #f7f1e3;
+  font: italic 600 10.5px var(--font-stamp);
+}
+
+/* The path tabs: each on its class color over the paper, outlined; the picked one filled. */
+.tabs {
+  position: relative;
+  display: flex;
+  gap: 5px;
+  margin: 0 10px;
+}
+
+.tab {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 2px;
+  border: 0;
+  background: color-mix(in srgb, var(--pc) 16%, #f7f1e3);
+  color: #2b2520;
+  box-shadow: inset 0 0 0 2px var(--pc);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font: inherit;
+  transition:
+    background 0.25s,
+    box-shadow 0.25s;
+}
+
+button.tab {
   cursor: pointer;
 }
 
-.pathsButton:hover:not(:disabled) {
-  background: #3a4c43;
+button.tab:hover {
+  background: color-mix(in srgb, var(--pc) 28%, #f7f1e3);
 }
 
-.pathsButton:disabled {
-  cursor: inherit;
+.tab[data-outline] {
+  box-shadow:
+    inset 0 0 0 2px var(--pc),
+    0 0 0 2px #f7f1e3;
 }
 
-.collector {
-  margin-left: auto;
-  font-family: var(--font-pixel);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  color: #8a7f66;
-}
-
-/* The BAG tab, bottom center, in the main class's color. */
-.bagTab {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
-  width: 64px;
-  height: 18px;
-  border-radius: 8px 8px 0 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-pixel);
-  font-size: 10px;
-  letter-spacing: 0.1em;
+.tab[data-on] {
+  background: var(--pc);
   color: #ffffff;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
+  box-shadow:
+    inset 0 0 0 2px #f7f1e3,
+    0 0 0 2px color-mix(in srgb, var(--pc) 60%, #000000);
 }
 
-.bagTip {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%);
-  width: 200px;
-  display: none;
-  flex-direction: column;
-  gap: 4px;
-  box-sizing: border-box;
-  padding: 9px 11px;
-  border-radius: 10px;
-  background: #262c29;
-  border: 1px solid #b07a4e;
-  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.5);
-  text-align: left;
-  text-shadow: none;
-  pointer-events: none;
-  z-index: 2;
+/* No start picked yet in a party spot: the tabs glow gold, asking for one. */
+.tabs[data-picking] .tab {
+  box-shadow:
+    inset 0 0 0 2px var(--pc),
+    0 0 8px rgba(233, 180, 76, 0.75);
 }
 
-.bagTab:hover .bagTip {
-  display: flex;
+.tab b {
+  margin-top: 2px;
+  font: 800 7.5px var(--font-stamp);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.8;
 }
 
-.bagTipHead {
-  font-family: var(--font-pixel);
-  font-size: 12px;
-  letter-spacing: 0.05em;
-  color: #d9a06e;
-}
-
-.bagTipText {
-  font-family: var(--font-pixel);
-  font-size: 11px;
-  line-height: 1.35;
-  letter-spacing: 0.04em;
-  color: #e4ddcd;
-}
-
-/* ── The back ── */
-
-.roles {
-  flex: none;
-  height: 18px;
-  margin: 6px 6px 0;
-  border-radius: 5px;
+.tab span:last-child {
+  max-width: 100%;
+  padding: 0 2px;
   overflow: hidden;
-  display: flex;
-}
-
-.role {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-pixel);
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  color: #ffffff;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
-  white-space: nowrap;
-}
-
-.backBody {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 8px;
-}
-
-.rows {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  --row-text: 10.5px;
-}
-
-.rows[data-dense] {
-  gap: 6px;
-  --row-text: 9.5px;
-}
-
-.row {
-  flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-/* The icon square, in the ring color, the icon at 90% in the middle color. */
-.rowIcon {
-  height: 100%;
-  aspect-ratio: 1;
-  flex: none;
-  background: var(--ring);
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* A usable trait: a round icon. */
-.rowIcon[data-usable] {
-  border-radius: 50%;
-  margin-right: 4px;
-}
-
-.rowIconArt {
-  width: 90%;
-  height: 90%;
-  background: var(--fill);
-  mask-size: contain;
-  mask-repeat: no-repeat;
-  mask-position: center;
-  -webkit-mask-size: contain;
-  -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: center;
-}
-
-.rowWords {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.rowName {
-  height: 17px;
-  flex: none;
-  box-sizing: border-box;
-  padding: 0 8px;
-  background: var(--ring);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  font-family: var(--font-pixel);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: var(--fill);
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.rowTag {
-  font-size: 8px;
-}
-
-.rowText {
-  flex: 1;
-  min-height: 0;
-  box-sizing: border-box;
-  padding: 4px 8px;
-  background: var(--fill);
-  font-family: var(--font-body);
-  font-size: var(--row-text);
-  line-height: 1.25;
-  color: #ffffff;
-  overflow: hidden;
-}
-
-/* The starting bag in a brown bar. */
-.bagBar {
-  flex: none;
-  min-height: 26px;
-  box-sizing: border-box;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: #895637;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  font: 700 9.5px/1.1 var(--font-stamp);
   text-align: center;
-  font-family: var(--font-pixel);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  line-height: 1.2;
-  color: #ffffff;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* ── Badges keep their shape (42-phase-12e.md, section 19) ── */
-
+/* A step's badge in its shape: diamond always on, circle usable, rounded square a toggle. */
 .badge {
   position: relative;
   width: var(--bs);
@@ -738,22 +422,28 @@ button.path:focus-visible {
   inset: 2px;
   box-sizing: border-box;
   background: var(--pc);
-  border: 2px solid var(--pd);
+  border: 2px solid color-mix(in srgb, var(--pc) 55%, #000000);
 }
 
-/* Always on (and gifts): a diamond. */
+.badge[data-tone='cream']::before {
+  background: #f7f1e3;
+  border-color: #2b2520;
+}
+
+.tab[data-on] .badge::before {
+  background: #f7f1e3;
+}
+
 .badge[data-shape='diamond']::before {
   inset: 15%;
   border-radius: 2px;
   transform: rotate(45deg);
 }
 
-/* Usable: a circle. */
 .badge[data-shape='circle']::before {
   border-radius: 50%;
 }
 
-/* A toggle: a rounded square. */
 .badge[data-shape='square']::before {
   inset: 8%;
   border-radius: 22%;
@@ -766,7 +456,6 @@ button.path:focus-visible {
 .badgeArt {
   width: 52%;
   height: 52%;
-  background-color: #ffffff;
   mask-size: contain;
   mask-repeat: no-repeat;
   mask-position: center;
@@ -775,207 +464,521 @@ button.path:focus-visible {
   -webkit-mask-position: center;
 }
 
-/* ── The back (42-phase-12e.md, section 19) ── */
-
-.backNo {
-  flex: none;
-  font-family: var(--font-pixel);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  color: #8a7f66;
+/* Morale: a holographic pill with just its name; the same foil on every hiker. */
+.morw {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  justify-content: center;
+  margin-top: 7px;
 }
 
-.detail {
-  flex: 1;
-  min-height: 0;
+.mor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 11px;
+  border-radius: 999px;
+  cursor: help;
+  background: linear-gradient(115deg, #ffb6dc, #ffe7a0, #b5f5d8, #a9dcff, #cdb8ff, #ffb6dc) 0 0 /
+    300% 100%;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.85),
+    0 0 0 1px rgba(43, 37, 32, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.25);
+  animation: holoShift 6s linear infinite;
+}
+
+.mor::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+  background:
+    linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.9) 45%, transparent 60%) -150%
+      0 / 250% 100% no-repeat,
+    repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.35) 0 1px, transparent 1px 3px);
+  animation: holoGlare 3.2s ease-in-out infinite;
+}
+
+.mor[data-small] {
+  flex: none;
+  padding: 2px 8px;
+  cursor: default;
+}
+
+.mor > b {
+  position: relative;
+  color: #2b2520;
+  font: 800 9px var(--font-stamp);
+  letter-spacing: 0.16em;
+}
+
+.mor[data-small] > b {
+  font-size: 7.5px;
+}
+
+@keyframes holoShift {
+  to {
+    background-position: 300% 0;
+  }
+}
+
+@keyframes holoGlare {
+  0%,
+  35% {
+    background-position:
+      -150% 0,
+      0 0;
+  }
+  75%,
+  100% {
+    background-position:
+      250% 0,
+      0 0;
+  }
+}
+
+/* The paper tooltip above the pill: the type, then +1 in green and −1 in red. */
+.tip {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  width: 196px;
+  transform: translateX(-50%);
+  padding: 7px 9px;
+  background: #f7f1e3;
+  color: #2b2520;
+  box-shadow:
+    inset 0 0 0 1.5px #2b2520,
+    0 6px 14px rgba(0, 0, 0, 0.3);
+  font: 600 10px/1.35 var(--font-stamp);
+  text-align: left;
+  pointer-events: none;
+}
+
+.tip::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: #2b2520;
+}
+
+.tip em {
+  display: block;
+  margin-bottom: 2px;
+  color: #6b4a8a;
+  font: 800 8px var(--font-stamp);
+  font-style: normal;
+  letter-spacing: 0.14em;
+}
+
+.up,
+.down {
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+}
+
+.up b,
+.down b {
+  flex: none;
+  width: 16px;
+  font: 800 10px var(--font-stamp);
+}
+
+.up b {
+  color: #3e7a43;
+}
+
+.down b {
+  color: #a8323c;
+}
+
+.ft {
+  position: relative;
+  margin-top: auto;
+  padding-bottom: 6px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: #f7f1e3;
+  font: 800 8.5px var(--font-stamp);
+  letter-spacing: 0.35em;
+}
+
+.pathsButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border: 1px solid rgba(247, 241, 227, 0.6);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.18);
+  color: #f7f1e3;
+  font: 800 7px var(--font-stamp);
+  letter-spacing: 0.14em;
+  cursor: pointer;
+}
+
+.pathsButton:hover {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+/* The postmark: a ring with the household, OREGON and the year, and wavy cancel lines. */
+.mark {
+  position: absolute;
+  z-index: 3;
+  right: -10px;
+  top: 34px;
+  width: 86px;
+  height: 86px;
+  box-sizing: border-box;
+  border: 2.5px solid rgba(30, 30, 40, 0.5);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: rgba(30, 30, 40, 0.55);
+  font: 800 7.5px/1.25 var(--font-stamp);
+  letter-spacing: 0.12em;
+  text-align: center;
+  transform: rotate(14deg);
+  pointer-events: none;
+}
+
+.mark::after {
+  content: '';
+  position: absolute;
+  left: -64px;
+  top: 28px;
+  width: 64px;
+  height: 26px;
+  border-radius: 40%;
+  background: repeating-linear-gradient(0deg, rgba(30, 30, 40, 0.45) 0 2px, transparent 2px 7px);
+}
+
+/* ── The shine: only while hovered or moved (section 2) ── */
+
+.glint {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: var(--go, 0);
+  transition: opacity 0.35s;
+}
+
+.gum .glint {
+  opacity: calc(var(--go, 0) * 0.7);
+}
+
+/* The rainbow sheen: thin bands round the light, color-dodge, with a tight mask. */
+.glint::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: color-dodge;
+  opacity: 0.34;
+  background: repeating-linear-gradient(
+      112deg,
+      transparent 0%,
+      hsl(330 90% 70% / 0.8) 2.5%,
+      hsl(45 95% 66% / 0.8) 5%,
+      hsl(160 80% 62% / 0.8) 7.5%,
+      hsl(210 95% 70% / 0.8) 10%,
+      hsl(275 85% 72% / 0.8) 12.5%,
+      transparent 15%,
+      transparent 22%
+    )
+    var(--gx, 50%) var(--py, 30%) / 360% 360%;
+  -webkit-mask: radial-gradient(
+    circle at var(--px, 50%) var(--py, 30%),
+    #000 0%,
+    rgba(0, 0, 0, 0.5) 22%,
+    transparent 48%
+  );
+  mask: radial-gradient(
+    circle at var(--px, 50%) var(--py, 30%),
+    #000 0%,
+    rgba(0, 0, 0, 0.5) 22%,
+    transparent 48%
+  );
+}
+
+/* The glare: a white glow round the light. */
+.glint::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: soft-light;
+  background: radial-gradient(
+    circle at var(--px, 50%) var(--py, 30%),
+    rgba(255, 255, 255, 0.45),
+    rgba(255, 255, 255, 0) 40%
+  );
+}
+
+/* A sweep across the whole panel, on pick-up and drop (any ancestor with data-sweep). */
+[data-sweep] .glint {
+  animation: sweep 0.9s cubic-bezier(0.35, 0.1, 0.3, 1);
+}
+
+[data-sweep] .glint::before {
+  -webkit-mask: none;
+  mask: none;
+}
+
+@keyframes sweep {
+  0% {
+    --gx: 0%;
+    opacity: 0.7;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    --gx: 100%;
+    opacity: var(--go, 0);
+  }
+}
+
+/* ── The back: gummed paper, the sheet and the reading panel ── */
+
+.gum {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 16px 16px 15px;
   display: flex;
   flex-direction: column;
   gap: 5px;
-  padding: 7px 8px 0;
-}
-
-.facts {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-}
-
-.fact {
-  padding: 2px 6px;
-  border-radius: 5px;
-  color: #ffffff;
-  font-family: var(--font-pixel);
-  font-size: 9.5px;
-  line-height: 13px;
-  letter-spacing: 0.06em;
-}
-
-.factMorale {
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: #3d4a6b;
-  color: #ffffff;
-  font-size: 10px;
-  line-height: 13px;
-  font-weight: 600;
-}
-
-.factBag {
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: #ece0c4;
-  color: #4d4535;
-  font-size: 10px;
-  line-height: 13px;
-  font-weight: 600;
-}
-
-/* A band per path: the class on its color, then its 3 steps along a dashed line. */
-.band {
-  flex: none;
-  display: grid;
-  grid-template-columns: 62px 1fr;
-  border-radius: 8px;
-  background: #fffaf0;
-  box-shadow: inset 0 0 0 1px #e4d6b5;
+  background: #efe6cf;
+  color: #2b2520;
+  font-family: var(--font-stamp);
   overflow: hidden;
 }
 
-.bandLabel {
+.gum[data-locked] {
+  background: #d9d3c5;
+}
+
+.sheetTitle {
+  margin: 0;
+  color: #2b2520;
+  font: 400 16px var(--font-slab);
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.facts {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #2b2520;
+}
+
+.moraleFact,
+.factLine {
+  display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 2px;
-  background: var(--pc);
-  color: #ffffff;
-  font-family: var(--font-pixel);
-  font-size: 8.5px;
-  letter-spacing: 0.05em;
+  gap: 6px;
+  font: italic 10px/1.3 var(--font-stamp);
   text-align: center;
 }
 
-.bandTrail {
-  position: relative;
+.factLine {
+  font-size: 9.5px;
+}
+
+/* 12e's difficulty band, as a small tag. */
+.diff {
+  padding: 1px 5px;
+  color: #ffffff;
+  font: 800 7.5px var(--font-stamp);
+  font-style: normal;
+  letter-spacing: 0.12em;
+}
+
+/* The 3 × 3 sheet of mini stamps: tiers down, paths across, each its full class color. */
+.sheet {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  padding: 4px 2px 3px;
+  gap: 4px;
 }
 
-.bandTrail::before {
-  content: '';
-  position: absolute;
-  left: 16%;
-  right: 16%;
-  top: 16px;
-  border-top: 2px dashed color-mix(in srgb, var(--pc) 55%, #ffffff);
-}
-
-.bandStep {
+.mini {
   position: relative;
+  min-height: 36px;
+  padding: 4px 2px 3px;
+  border: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1px;
-  padding: 1px 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  font: inherit;
-  cursor: help;
-}
-
-.bandStep:hover,
-.bandStep[data-on] {
-  background: color-mix(in srgb, var(--pc) 16%, transparent);
-}
-
-.bandStep:focus-visible {
-  outline: 2px solid #e9b44c;
-}
-
-.bandName {
-  max-width: 70px;
-  color: #2b2520;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1.05;
+  background: linear-gradient(
+    170deg,
+    color-mix(in srgb, var(--pc) 88%, #ffffff),
+    var(--pc) 55%,
+    color-mix(in srgb, var(--pc) 82%, #000000)
+  );
+  color: var(--ink, #ffffff);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.45),
+    0 1px 0 rgba(0, 0, 0, 0.25);
+  font: 800 7.5px/1.05 var(--font-stamp);
   text-align: center;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, var(--ts2, 0.25));
+  cursor: pointer;
+  transition:
+    box-shadow 0.2s,
+    transform 0.2s;
 }
 
-.dots {
-  display: flex;
-  gap: 2px;
+.mini:hover {
+  transform: translateY(-1px);
 }
 
-.dots i {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--pc) 70%, #000000);
-  opacity: 0.55;
+.mini[data-on] {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.6),
+    0 0 0 2.5px #2b2520,
+    0 4px 6px rgba(0, 0, 0, 0.3);
 }
 
-/* The dark reading panel at the bottom, like the Skill Trails sidebar. */
+.mini[data-start]::after {
+  content: 'START';
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  padding: 1px 3px;
+  background: #2b2520;
+  color: #ffffff;
+  font: 800 6px var(--font-stamp);
+  letter-spacing: 0.1em;
+  text-shadow: none;
+}
+
+.mini .badge {
+  margin-bottom: 2px;
+}
+
+.miniName {
+  display: block;
+}
+
+/* The reading panel: cream until a stamp is read, then that trait's color. */
 .read {
   flex: 1;
-  min-height: 64px;
-  margin: 0 -8px;
-  padding: 7px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  overflow-y: auto;
+  min-height: 0;
+  padding: 7px 9px 8px;
+  overflow: auto;
+  background: #f7f1e3;
+  color: #2b2520;
+  box-shadow: inset 0 0 0 1.5px #2b2520;
+  font: 500 10px/1.33 var(--font-stamp);
   scrollbar-width: thin;
-  scrollbar-color: #5b6b62 transparent;
-  background: #26302b;
-  color: #efe6d2;
-  font-size: 10.5px;
-  line-height: 1.35;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+
+.read[data-on] {
+  background: var(--rbg);
+  color: var(--rink);
 }
 
 .readName {
-  color: #ffffff;
-  font-family: var(--font-pixel);
-  font-size: 11px;
-  font-weight: 400;
+  display: block;
+  font: 400 12px var(--font-slab);
   letter-spacing: 0.05em;
 }
 
 .readMeta {
-  color: #9fb0a5;
-  font-size: 9.5px;
+  display: block;
+  margin-bottom: 1px;
+  padding-bottom: 5px;
+  border-bottom: 1.5px solid currentColor;
+  font-style: italic;
+  opacity: 0.8;
 }
 
-.readLevel em {
-  font-style: normal;
-  color: #9fb0a5;
+/* Each level its own section, a dashed rule between. */
+.lv {
+  display: block;
+  padding: 5px 0;
+}
+
+.lv + .lv {
+  border-top: 1px dashed color-mix(in srgb, currentColor 55%, transparent);
+}
+
+.lv:last-child {
+  padding-bottom: 0;
+}
+
+.lv s {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 1px 4px;
+  vertical-align: 1px;
+  background: var(--rink, #2b2520);
+  color: var(--rbg, #f7f1e3);
+  font: 800 7px var(--font-stamp);
+  letter-spacing: 0.14em;
+  text-decoration: none;
 }
 
 .readPara {
   display: block;
 }
 
-.readPara + .readPara {
-  margin-top: 2px;
-}
-
-.readLevel {
-  display: block;
-}
-
-.readLevel .readPara:first-of-type {
+.lv .readPara:first-of-type {
   display: inline;
 }
 
-.readNew {
-  color: #f2c94c;
+/* What's new: yellow with dark words, so it shows on any color. */
+.read u {
+  padding: 0 1px;
+  background: #ffd84d;
+  color: #2b2520;
+  text-decoration: none;
 }
 
 .readHint {
-  margin: auto;
-  color: #9fb0a5;
-  text-align: center;
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flipper,
+  .tilt,
+  .live:hover .tilt {
+    transition: none;
+    transform: none;
+  }
+  .eng[data-drift]::before,
+  .win[data-drift]::before,
+  .mor,
+  .mor::before {
+    animation: none;
+  }
+  /* No drift: it holds the first color. */
+  .eng::before {
+    background: var(--d1);
+  }
+  .win::before {
+    background: var(--l1);
+  }
+  .glint {
+    display: none;
+  }
 }
