@@ -1,0 +1,494 @@
+/*
+ * The counter's shelf, sell box and caps jar (43-phase-12f.md, section 3;
+ * docs/mockups/phase-12f/station/station.html). Positions are inside the
+ * counter (1520 × 428, a 4 px border).
+ */
+
+/* ── The sell box ── */
+
+.sellBox {
+  position: absolute;
+  left: 16px;
+  top: 28px;
+  width: 220px;
+  height: 372px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 2.5px dashed #cfc3a8;
+  background: #2a2420;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #f3ead6;
+  text-align: center;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+
+.sellBox svg {
+  width: 34px;
+  height: 34px;
+  fill: none;
+  stroke: #e2b35a;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sellBox b {
+  max-width: 150px;
+  font: 400 16px/1.6 var(--font-pixel);
+  letter-spacing: 0.14em;
+}
+
+/* While a pack card is dragged: it glows, and more with the card over it. */
+.sellBox[data-drop='ok'] {
+  border-color: var(--gold);
+  background: #3a2e1e;
+}
+
+.sellBox[data-drop='hover'] {
+  border-color: var(--gold);
+  background: #4c3a20;
+}
+
+.sellBox[data-drop='no'] {
+  opacity: 0.6;
+}
+
+/* ── The shelf's tabs ── */
+
+.tabs {
+  position: absolute;
+  left: 256px;
+  top: 26px;
+  display: flex;
+  gap: 6px;
+  z-index: 1;
+}
+
+.tab {
+  padding: 7px 14px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: #6e4626;
+  color: #f3e2c0;
+  box-shadow: inset 0 0 0 2.5px #3a2112;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+
+.tab:hover {
+  background: #7d5230;
+}
+
+.tab[aria-selected='true'] {
+  background: #f6eacc;
+  color: #2b2520;
+  box-shadow: inset 0 0 0 2.5px #6e4626;
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.tab small {
+  margin-left: 6px;
+  font: 600 11px var(--font-body);
+  letter-spacing: 0;
+  opacity: 0.75;
+}
+
+/* ── The goods: [6] across, [2] high, scrolling sideways ── */
+
+.scroller {
+  position: absolute;
+  left: 256px;
+  top: 64px;
+  width: 1000px;
+  height: 338px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.goods {
+  display: grid;
+  grid-template-rows: repeat(2, 164px);
+  grid-auto-flow: row;
+  gap: 8px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.empty {
+  margin: 120px 0 0;
+  color: #f3e2c0;
+  font: 400 14px var(--font-pixel);
+  letter-spacing: 0.1em;
+  text-align: center;
+}
+
+.good {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* The short plank each good stands on. */
+.plank {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 82px;
+  height: 8px;
+  border-radius: 3px;
+  background: #8a5a34;
+  box-shadow:
+    inset 0 2px 0 #a8743f,
+    0 3px 0 rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.goodButton {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.goodButton:disabled {
+  cursor: default;
+}
+
+.goodButton:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.goodButton[data-shake] {
+  animation: shake 0.4s ease-in-out;
+}
+
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+/* The icon (about 74 px), standing on the plank. */
+.icon {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 82px;
+}
+
+.art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 80px;
+}
+
+.art img {
+  max-width: 74px;
+  max-height: 74px;
+  filter: drop-shadow(0 6px 4px rgba(10, 5, 0, 0.45));
+  transition: transform 0.15s;
+}
+
+.goodButton:not(:disabled):hover .art img,
+.goodButton:not(:disabled):hover .blueprintIcon,
+.goodButton:not(:disabled):hover .specialIcon {
+  transform: translateY(-3px);
+}
+
+.count {
+  position: absolute;
+  right: 4px;
+  bottom: 6px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: #2b2520;
+  color: #ffffff;
+  font: 400 13px var(--font-pixel);
+}
+
+/* A blueprint: a small blue blueprint card with the item's icon in white. */
+.blueprintIcon {
+  display: grid;
+  place-items: center;
+  width: 78px;
+  height: 66px;
+  margin-top: 8px;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(0deg, rgba(234, 242, 250, 0.18) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(90deg, rgba(234, 242, 250, 0.18) 0 1px, transparent 1px 9px), #3d6fa8;
+  box-shadow:
+    inset 0 0 0 2px #eaf2fa,
+    inset 0 0 0 4px #3d6fa8,
+    0 5px 0 rgba(0, 0, 0, 0.25);
+  transition: transform 0.15s;
+}
+
+.blueprintIcon img {
+  width: 50px;
+  height: 50px;
+  filter: brightness(0) invert(1) opacity(0.92);
+}
+
+/* The station special: its animated gold border, round its icon. */
+.specialIcon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 70px;
+  height: 70px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+}
+
+.specialIcon::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: #2f4a3a;
+}
+
+.specialIcon > svg {
+  position: relative;
+  z-index: 1;
+}
+
+/* A mystery good: "?" until bought. */
+.mysteryIcon {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  margin-top: 6px;
+  border-radius: 12px;
+  background: #2b2520;
+  color: #e9b44c;
+  box-shadow:
+    inset 0 0 0 2px #e9b44c,
+    0 5px 0 rgba(0, 0, 0, 0.3);
+  font: 400 40px var(--font-callout);
+}
+
+/* The paper tag on its string, a little crooked by its slot (the table). */
+.tag {
+  position: relative;
+  box-sizing: border-box;
+  width: 132px;
+  margin-top: 12px;
+  padding: 6px 8px 5px;
+  border: 2px solid #6e4626;
+  border-radius: 4px;
+  background: #f6eacc;
+  color: #2b2520;
+  text-align: left;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2);
+  transform-origin: 50% -8px;
+  transform: translate(var(--ox, 0px), var(--oy, 0px)) rotate(var(--rt, 0deg));
+  transition: opacity 0.2s;
+}
+
+.tag::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  width: 2px;
+  height: 10px;
+  background: #c9a06a;
+}
+
+.tag::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -5px;
+  width: 6px;
+  height: 6px;
+  margin-left: -4px;
+  border: 2px solid #6e4626;
+  border-radius: 50%;
+  background: #f6eacc;
+}
+
+.kind {
+  display: block;
+  font: 400 9px var(--font-pixel);
+  letter-spacing: 0.1em;
+  opacity: 0.65;
+}
+
+.name {
+  display: block;
+  overflow: hidden;
+  font: 400 12px/1.15 var(--font-pixel);
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 3px;
+}
+
+.q {
+  color: #8a5530;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.price {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font: 400 14px var(--font-pixel);
+}
+
+/* Too dear for the party now: the tag dims. Sold: the whole good dims. */
+.good[data-short] .tag {
+  opacity: 0.55;
+}
+
+.good[data-sold] .goodButton {
+  opacity: 0.45;
+}
+
+/* The dark-wood bar under the shelf, when there's more than fits. */
+.bar {
+  position: absolute;
+  left: 272px;
+  width: 968px;
+  bottom: 8px;
+  height: 9px;
+  border-radius: 5px;
+  background: rgba(8, 4, 2, 0.55);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.7);
+  cursor: pointer;
+}
+
+/* ── Party Caps: a glass jar of caps ── */
+
+.caps {
+  position: absolute;
+  right: 16px;
+  top: 28px;
+  width: 226px;
+  height: 372px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 0 0 3px #3a2112;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.capsLabel {
+  color: #f3e2c0;
+  font: 400 14px var(--font-pixel);
+  letter-spacing: 0.14em;
+}
+
+.jar {
+  position: relative;
+  width: 104px;
+  height: 120px;
+  margin-top: 12px;
+  border-radius: 18px 18px 22px 22px;
+  background: rgba(225, 238, 242, 0.55);
+  box-shadow:
+    inset 0 0 0 4px rgba(255, 255, 255, 0.75),
+    0 6px 0 rgba(0, 0, 0, 0.15);
+}
+
+/* The lid. */
+.jar::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: -12px;
+  height: 16px;
+  border-radius: 4px;
+  background: #8a5a34;
+}
+
+/* The caps inside. */
+.jar::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  height: 50px;
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 20% 70%, #8a5530 0 8px, transparent 9px),
+    radial-gradient(circle at 50% 60%, #a0693e 0 8px, transparent 9px),
+    radial-gradient(circle at 80% 72%, #7a4a2c 0 8px, transparent 9px),
+    radial-gradient(circle at 35% 30%, #a0693e 0 8px, transparent 9px),
+    radial-gradient(circle at 66% 30%, #8a5530 0 8px, transparent 9px);
+}
+
+.jar[data-empty]::after {
+  display: none;
+}
+
+.capsValue {
+  color: #f3e2c0;
+  font: 400 36px var(--font-pixel);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goodButton[data-shake] {
+    animation: none;
+  }
+  .art img,
+  .blueprintIcon,
+  .specialIcon {
+    transition: none;
+  }
+}

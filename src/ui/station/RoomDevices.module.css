@@ -1,4 +1,4 @@
-/* The station's radio and jukebox (36-phase-12b.md, section 6). */
+/* The station's radio and record player (36-phase-12b.md, section 6; 43-phase-12f.md, section 3). */
 
 .device {
   position: absolute;
@@ -29,7 +29,7 @@
   display: block;
 }
 
-/* RADIO, JUKEBOX: on hover, focus or a long-press. */
+/* RADIO, RECORD PLAYER: on hover, focus or a long-press. */
 .hint {
   position: absolute;
   left: 50%;
@@ -104,34 +104,49 @@
   }
 }
 
-/* On the counter's right end, under Rest & Go: clear of every ranger and the bubble. */
-.jukebox {
-  left: 1436px;
-  top: 256px;
+/* On its little table right of the shopkeeper, under Rest & Go (the prototype's place). */
+.recordPlayer {
+  left: 1404px;
+  top: 248px;
 }
 
-.tube {
-  opacity: 0.35;
+/* The record turns while it plays, and the arm rests on it. */
+.record {
+  transform-origin: 0 0;
 }
 
-.device[data-on] .tube {
-  opacity: 1;
-  animation: tube 1.2s ease-in-out infinite alternate;
+.device[data-on] .record {
+  animation: spin 1.8s linear infinite;
 }
 
-@keyframes tube {
-  from {
-    filter: brightness(0.8);
-  }
+@keyframes spin {
   to {
-    filter: brightness(1.5) drop-shadow(0 0 4px #fff3c4);
+    transform: rotate(360deg);
   }
+}
+
+.arm {
+  transform-box: view-box;
+  transform-origin: 140px 52px;
+  transform: rotate(-24deg);
+  transition: transform 0.5s ease;
+}
+
+.device[data-on] .arm {
+  transform: none;
+}
+
+.track {
+  fill: #ffe7bf;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  letter-spacing: 2px;
 }
 
 .notes {
   position: absolute;
-  left: 30px;
-  top: -10px;
+  left: 60px;
+  top: 30px;
   width: 60px;
   height: 60px;
   pointer-events: none;
@@ -167,7 +182,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .waves i,
-  .device[data-on] .tube,
+  .device[data-on] .record,
   .device[data-on] .notes b {
     animation: none;
   }
@@ -176,7 +191,7 @@
     opacity: 0.7;
   }
 
-  .device[data-on] .tube {
-    filter: brightness(1.3);
+  .arm {
+    transition: none;
   }
 }

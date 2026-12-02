@@ -1,0 +1,153 @@
+/*
+ * What's ahead: the corkboard in the shelf's place (43-phase-12f.md, section
+ * 3; station-ahead.png). Inside the counter, beside the sell box.
+ */
+
+.cork {
+  position: absolute;
+  left: 256px;
+  top: 24px;
+  width: 1000px;
+  height: 380px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #c79a64;
+  box-shadow:
+    inset 0 0 0 6px #8a5a34,
+    inset 0 0 0 10px #b98552;
+}
+
+/* The cork's grain. */
+.cork::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle, rgba(140, 95, 50, 0.55) 1px, transparent 1.6px) 0 0 / 9px 9px,
+    radial-gradient(circle, rgba(230, 190, 130, 0.4) 1px, transparent 1.6px) 4px 5px / 11px 11px;
+}
+
+.note {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 12px 12px 10px;
+  background: #f8f0dd;
+  color: #2b2520;
+  box-shadow: 0 5px 8px rgba(0, 0, 0, 0.35);
+  font: 600 12.5px/1.35 var(--font-body);
+}
+
+.note > b {
+  display: block;
+  margin-bottom: 4px;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 0.1em;
+}
+
+.note[data-note='forecast'] {
+  left: 26px;
+  top: 30px;
+  width: 270px;
+  transform: rotate(-2deg);
+}
+
+.note[data-note='challenges'] {
+  left: 314px;
+  top: 24px;
+  width: 236px;
+  transform: rotate(1.5deg);
+}
+
+.note[data-note='like'] {
+  left: 566px;
+  top: 30px;
+  width: 196px;
+  transform: rotate(-1deg);
+}
+
+/* The tip is on yellow paper. */
+.note[data-note='tip'] {
+  left: 778px;
+  top: 38px;
+  width: 196px;
+  background: #fff6c9;
+  transform: rotate(1.2deg);
+}
+
+.note[data-note='map'] {
+  left: 50px;
+  top: 206px;
+  width: 900px;
+  height: 152px;
+  background: #efe3c4;
+  transform: rotate(-0.6deg);
+}
+
+.pin {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  box-shadow:
+    inset -2px -2px 0 rgba(0, 0, 0, 0.25),
+    0 2px 2px rgba(0, 0, 0, 0.4);
+}
+
+.days {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.day {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 2px;
+  border-radius: 4px;
+  background: #efe3c4;
+  font: 400 11px var(--font-pixel);
+  letter-spacing: 0.04em;
+}
+
+.tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.tiers span {
+  padding: 3px 7px;
+  border-radius: 4px;
+  color: #ffffff;
+  font: 400 11px var(--font-pixel);
+}
+
+.like {
+  margin: 0;
+  padding: 0 0 0 14px;
+}
+
+.like li + li {
+  margin-top: 2px;
+}
+
+.sketch {
+  display: block;
+  width: 860px;
+  height: 104px;
+  margin: 4px auto 0;
+}
+
+.mapWord {
+  fill: #2b2520;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}

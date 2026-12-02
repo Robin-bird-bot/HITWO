@@ -1,44 +1,59 @@
 /**
- * The station's counter, Shop tab (docs/mockups/Station.dc.html):
- * - row 1: the "Drag here to sell" slot, the item cards and the station
- *   special (an animated gold border), each with a parchment price tag that
- *   dims when the party can't afford it;
- * - row 2: blueprints as blueprint-paper squares in their type's color, then
- *   resource bundles;
- * - both rows scroll sideways together, with one dark-wood bar (drag, wheel
- *   or swipe), and the brass Party Caps plaque stays put at the right.
- * Mystery cards (Rocco's Random Resale) show only their tier until bought,
- * then turn over.
+ * The station's counter, Shop tab (43-phase-12f.md, section 3; the prototype
+ * is docs/mockups/phase-12f/station/station.html):
+ * - the sell box on the left: "DRAG HERE TO SELL", nothing else;
+ * - one shelf with tabs (ALL, ITEMS, RESOURCES, BLUEPRINTS, with counts): each
+ *   good is its icon on a plank with a paper tag hanging a little crooked;
+ *   hovering or long-pressing one shows its full card. [6] across and [2]
+ *   high, scrolling sideways when there's more, with the dark-wood bar;
+ * - What's ahead swaps the shelf for the corkboard (Corkboard.tsx);
+ * - the glass jar of Party Caps on the right.
+ * Mystery goods (Rocco's Random Resale) show "?" until bought, then turn over.
  */
 import {
   useEffect,
   useRef,
   useState,
   type ComponentProps,
+  type CSSProperties,
   type PointerEvent,
   type ReactNode,
 } from 'react';
 import { ASSETS } from '../../config/assets';
-import { ITEMS } from '../../content';
+import { BALANCE } from '../../config/balance';
 import type { GameState, ItemOffer, StationSpecialId } from '../../engine';
 import { mergeHandlers } from '../app/mergeHandlers';
 import { useDrag, useDrop, type DropTarget } from '../drag/drag';
 import { canPickUpOffer } from '../drag/dropRules';
 import { Icon } from '../icons/Icon';
-import { ItemCard } from '../items/ItemCard';
 import { Previewable } from '../preview/Previewable';
-import { TYPE_ICON, TYPE_LOOK } from '../items/itemLook';
+import type { PreviewContent } from '../preview/preview';
+import { Corkboard } from './Corkboard';
 import styles from './Counter.module.css';
-import { SPECIAL_LOOK, bundleName } from './stationLook';
-import room from './StationScreen.module.css';
+import {
+  goodsIn,
+  pips,
+  SHELF_TABS,
+  shelfColumns,
+  shelfGoods,
+  TAB_NAME,
+  tabCounts,
+  tagTilt,
+  type Good,
+  type ShelfTab,
+} from './shelf';
+import shelf from './Shelf.module.css';
+import { SPECIAL_LOOK } from './stationLook';
 
 const NUMERAL = ['', 'I', 'II', 'III', 'IV'];
+const SH = BALANCE.ui.overhaul.station.shelf;
 
 export function Counter({
   state,
   flipped,
   onPick,
   sellDrop,
+  ahead = false,
 }: {
   state: GameState;
   /** The offer that was just bought face-down: it turns over. */
@@ -46,12 +61,17 @@ export function Counter({
   onPick(offerId: string): void;
   /** The sell slot: a pack card dragged onto it (Nov 14 update). */
   sellDrop: DropTarget;
+  /** What's ahead: the corkboard instead of the shelf. */
+  ahead?: boolean;
 }) {
   const station = state.station;
   const scroller = useRef<HTMLDivElement>(null);
   const [thumb, setThumb] = useState({ left: 0, width: 1 });
+  const [tab, setTab] = useState<ShelfTab>('all');
+  const goods = station ? shelfGoods(station) : [];
+  const shown = goodsIn(goods, tab);
 
-  // The wooden bar mirrors the rows' scroll.
+  // The wooden bar mirrors the shelf's scroll.
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
@@ -70,13 +90,14 @@ export function Counter({
       el.removeEventListener('scroll', sync);
       window.removeEventListener('resize', sync);
     };
-  }, [station?.items.length]);
+  }, [shown.length, ahead]);
 
   if (!station) return null;
   const caps = state.caps;
-  const short = (price: number) => (caps < price ? true : undefined);
+  const counts = tabCounts(goods);
+  const cols = shelfColumns(shown.length, SH.across);
 
-  // A mouse wheel scrolls the rows sideways.
+  // A mouse wheel scrolls the shelf sideways.
   const onWheel = (e: React.WheelEvent) => {
     const el = scroller.current;
     if (!el || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
@@ -101,180 +122,198 @@ export function Counter({
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
   };
+  const pickTab = (t: ShelfTab) => {
+    setTab(t);
+    if (scroller.current) scroller.current.scrollLeft = 0;
+  };
 
   return (
     <div className={styles.counter}>
-      <div className={styles.shelf} aria-hidden="true" />
-      <div ref={scroller} id="station-rows" className={styles.scroller} onWheel={onWheel}>
-        <div className={styles.rows}>
-          <ul className={styles.row1} aria-label="For sale">
-            <li className={styles.offer}>
-              <SellSlot target={sellDrop} />
-            </li>
-            {station.items.map((o) => (
-              <li key={o.id} className={styles.offer} data-sold={o.sold || undefined}>
-                <OfferButton
-                  state={state}
-                  offerId={o.id}
-                  ghost={
-                    o.hidden ? (
-                      <MysteryBack tier={ITEMS[o.item.itemId]?.tier ?? 1} what="ITEM" />
-                    ) : (
-                      <ItemCard itemId={o.item.itemId} item={o.item} width={110} />
-                    )
-                  }
-                  className={styles.cardButton}
-                  disabled={!!o.sold}
-                  onPick={() => onPick(o.id)}
-                  aria-label={offerLabel(o)}
-                >
-                  <Previewable
-                    className={flipped === o.id ? styles.flipIn : styles.cardWrap}
-                    content={
-                      o.hidden ? null : { kind: 'item', itemId: o.item.itemId, item: o.item }
-                    }
-                  >
-                    {o.hidden ? (
-                      <MysteryBack tier={ITEMS[o.item.itemId]?.tier ?? 1} what="ITEM" />
-                    ) : (
-                      <ItemCard itemId={o.item.itemId} item={o.item} width={150} />
-                    )}
-                  </Previewable>
-                  {o.sold && <span className={styles.sold}>SOLD</span>}
-                </OfferButton>
-                <PriceTag price={o.price} sold={!!o.sold} short={short(o.price)} />
-              </li>
-            ))}
-            {station.special && (
-              <li className={styles.offer} data-sold={station.special.sold || undefined}>
-                <SpecialCard
-                  kind={station.special.special}
-                  sold={!!station.special.sold}
-                  onPick={() => onPick('special')}
-                />
-                <PriceTag
-                  price={station.special.price}
-                  sold={!!station.special.sold}
-                  short={short(station.special.price)}
-                />
-              </li>
-            )}
-          </ul>
-
-          <div className={styles.row2}>
-            <span className={styles.shelfLabel}>BLUEPRINTS</span>
-            {station.blueprints.map((b) => {
-              const def = ITEMS[b.itemId];
-              const type = def?.type ?? 'tool';
-              return (
-                <OfferButton
-                  key={b.id}
-                  state={state}
-                  offerId={b.id}
-                  ghost={<BlueprintGhost name={b.hidden ? '???' : (def?.name ?? '')} />}
-                  className={styles.small}
-                  data-sold={b.sold || undefined}
-                  disabled={!!b.sold}
-                  onPick={() => onPick(b.id)}
-                  aria-label={
-                    b.hidden
-                      ? `Mystery blueprint, ${b.price} caps`
-                      : `${def?.name} blueprint, ${b.sold ? 'sold' : `${b.price} caps`}`
-                  }
-                >
-                  <Previewable
-                    className={styles.blueprint}
-                    style={
-                      {
-                        '--type': b.hidden ? '#A8743F' : TYPE_LOOK[type].accent,
-                      } as React.CSSProperties
-                    }
-                    content={b.hidden ? null : { kind: 'item', itemId: b.itemId, unrolled: true }}
-                  >
-                    <Icon name={b.hidden ? 'help' : TYPE_ICON[type]} size={24} />
-                    <span className={styles.blueprintName}>
-                      {b.hidden ? '???' : (def?.name ?? '').toUpperCase()}
-                    </span>
-                  </Previewable>
-                  <SmallPrice price={b.price} sold={!!b.sold} short={short(b.price)} />
-                </OfferButton>
-              );
-            })}
-            <span className={styles.divider} aria-hidden="true" />
-            <span className={styles.shelfLabel}>RESOURCES</span>
-            {station.bundles.map((b) => (
-              <OfferButton
-                key={b.id}
-                state={state}
-                offerId={b.id}
-                ghost={
-                  <img
-                    className={styles.bundleGhost}
-                    src={
-                      b.item
-                        ? ASSETS.itemArt(ITEMS[b.item.itemId]?.art ?? '')
-                        : ASSETS.resources[b.resource ?? '']
-                    }
-                    alt=""
-                  />
-                }
-                className={styles.small}
-                data-sold={b.sold || undefined}
-                disabled={!!b.sold}
-                onPick={() => onPick(b.id)}
-                aria-label={`${bundleName(b)}, ${b.sold ? 'sold' : `${b.price} caps`}`}
+      <SellSlot target={sellDrop} />
+      {ahead ? (
+        <Corkboard state={state} />
+      ) : (
+        <>
+          <div className={shelf.tabs} role="tablist" aria-label="What's for sale">
+            {SHELF_TABS.map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={tab === t}
+                className={shelf.tab}
+                data-sound="select.sort"
+                onClick={() => pickTab(t)}
               >
-                <Previewable
-                  className={styles.bundle}
-                  content={b.item ? { kind: 'item', itemId: b.item.itemId, item: b.item } : null}
-                >
-                  <img
-                    src={
-                      b.item
-                        ? ASSETS.itemArt(ITEMS[b.item.itemId]?.art ?? '')
-                        : ASSETS.resources[b.resource ?? '']
-                    }
-                    alt=""
-                    draggable={false}
-                  />
-                  {!b.item && <span className={styles.count}>×{b.count}</span>}
-                </Previewable>
-                <SmallPrice price={b.price} sold={!!b.sold} short={short(b.price)} />
-              </OfferButton>
+                {TAB_NAME[t]}
+                <small>{counts[t]}</small>
+              </button>
             ))}
           </div>
-        </div>
-      </div>
-      <div className={`${styles.caps} ${room.brass}`} aria-live="polite">
-        <span className={styles.capsLabel}>PARTY CAPS</span>
-        <span className={styles.capsValue}>
-          <Icon name="acorn" size={26} />
-          {caps}
-        </span>
-      </div>
-      <div
-        className={styles.bar}
-        role="scrollbar"
-        aria-controls="station-rows"
-        aria-orientation="horizontal"
-        aria-valuenow={Math.round(thumb.left * 100)}
-        onPointerDown={onBar}
-      >
-        <div
-          className={styles.thumb}
-          style={{ left: `${thumb.left * 100}%`, width: `${thumb.width * 100}%` }}
-        />
-      </div>
+          <div ref={scroller} id="station-shelf" className={shelf.scroller} onWheel={onWheel}>
+            <ul
+              className={shelf.goods}
+              aria-label="For sale"
+              style={{ gridTemplateColumns: `repeat(${cols}, ${SH.columnPx}px)` }}
+            >
+              {shown.map((g, slot) => (
+                <GoodSlot
+                  key={g.id}
+                  state={state}
+                  good={g}
+                  slot={slot}
+                  flipped={flipped === g.id}
+                  onPick={() => onPick(g.id)}
+                />
+              ))}
+            </ul>
+            {shown.length === 0 && <p className={shelf.empty}>Nothing here this visit.</p>}
+          </div>
+          {thumb.width < 1 && (
+            <div
+              className={shelf.bar}
+              role="scrollbar"
+              aria-controls="station-shelf"
+              aria-orientation="horizontal"
+              aria-valuenow={Math.round(thumb.left * 100)}
+              onPointerDown={onBar}
+            >
+              <div
+                className={styles.thumb}
+                style={{ left: `${thumb.left * 100}%`, width: `${thumb.width * 100}%` }}
+              />
+            </div>
+          )}
+        </>
+      )}
+      <CapsJar caps={caps} />
     </div>
   );
 }
 
-function offerLabel(o: ItemOffer): string {
-  const def = ITEMS[o.item.itemId];
-  const tier = NUMERAL[def?.tier ?? 1];
-  if (o.hidden) return `Mystery item, Tier ${tier}, ${o.price} caps`;
-  const q = o.item.quality ? `, Quality ${o.item.quality}` : '';
-  return `${def?.name}${q}, ${o.sold ? 'sold' : `${o.price} caps`}`;
+/** A good on the shelf: its icon on a plank, its tag hanging under it. */
+function GoodSlot({
+  state,
+  good,
+  slot,
+  flipped,
+  onPick,
+}: {
+  state: GameState;
+  good: Good;
+  slot: number;
+  flipped: boolean;
+  onPick(): void;
+}) {
+  const t = tagTilt(slot);
+  const short = state.caps < good.price && !good.sold;
+  const content: PreviewContent | null =
+    good.hidden || !good.itemId
+      ? null
+      : good.kind === 'blueprint'
+        ? { kind: 'item', itemId: good.itemId, unrolled: true }
+        : { kind: 'item', itemId: good.itemId, ...itemOf(state, good) };
+  return (
+    <li
+      className={shelf.good}
+      data-sold={good.sold || undefined}
+      data-short={short || undefined}
+      style={{ '--rt': `${t.tilt}deg`, '--ox': `${t.x}px`, '--oy': `${t.y}px` } as CSSProperties}
+    >
+      <span className={shelf.plank} aria-hidden="true" />
+      <OfferButton
+        state={state}
+        offerId={good.id}
+        ghost={<GoodIcon good={good} />}
+        className={shelf.goodButton}
+        disabled={good.sold}
+        onPick={onPick}
+        aria-label={goodLabel(good)}
+        {...(good.kind === 'special' ? { title: SPECIAL_LOOK.scoutReport.desc } : {})}
+      >
+        <Previewable className={flipped ? styles.flipIn : shelf.icon} content={content}>
+          <GoodIcon good={good} />
+        </Previewable>
+        <span className={shelf.tag}>
+          <span className={shelf.kind}>{good.label}</span>
+          <b className={shelf.name}>{good.name.toUpperCase()}</b>
+          <span className={shelf.row}>
+            <span className={shelf.q}>{good.quality ? pips(good.quality) : (good.note ?? '')}</span>
+            <span className={shelf.price}>
+              {good.sold ? (
+                'SOLD'
+              ) : good.price === 0 ? (
+                'FREE'
+              ) : (
+                <>
+                  <Icon name="acorn" size={13} />
+                  {good.price}
+                </>
+              )}
+            </span>
+          </span>
+        </span>
+      </OfferButton>
+    </li>
+  );
+}
+
+/** The item a good is, with its Quality and what's left (for its full card). */
+function itemOf(state: GameState, good: Good): { item?: ItemOffer['item'] } {
+  const station = state.station;
+  const offer =
+    station?.items.find((o) => o.id === good.id) ?? station?.bundles.find((b) => b.id === good.id);
+  return offer?.item ? { item: offer.item } : {};
+}
+
+/** A good's icon: the item, a blueprint card, a resource with ×3, the special, or "?". */
+function GoodIcon({ good }: { good: Good }) {
+  if (good.hidden) {
+    return (
+      <span className={shelf.mysteryIcon} aria-hidden="true">
+        ?
+      </span>
+    );
+  }
+  if (good.kind === 'special') {
+    return (
+      <span className={shelf.specialIcon} aria-hidden="true">
+        <span className={styles.goldShift} />
+        <Icon name={SPECIAL_LOOK.scoutReport.icon} size={40} color="#FFF3DA" strokeWidth={1.9} />
+      </span>
+    );
+  }
+  if (good.kind === 'blueprint') {
+    return (
+      <span className={shelf.blueprintIcon} aria-hidden="true">
+        {good.art && <img src={good.art} alt="" draggable={false} />}
+      </span>
+    );
+  }
+  return (
+    <span className={shelf.art} aria-hidden="true">
+      {good.art && <img src={good.art} alt="" draggable={false} />}
+      {good.count !== undefined && <span className={shelf.count}>×{good.count}</span>}
+    </span>
+  );
+}
+
+function goodLabel(g: Good): string {
+  if (g.hidden) return `${g.label.toLowerCase()}, ${g.sold ? 'sold' : `${g.price} caps`}`;
+  const what = g.kind === 'blueprint' ? `${g.name} blueprint` : g.name;
+  const q = g.quality ? `, Quality ${g.quality}` : '';
+  return `${what}${q}, ${g.sold ? 'sold' : `${g.price} caps`}`;
+}
+
+/** Party Caps: a glass jar of caps, with the number under it. */
+function CapsJar({ caps }: { caps: number }) {
+  return (
+    <div className={shelf.caps} aria-live="polite" aria-label={`Party caps: ${caps}`}>
+      <b className={shelf.capsLabel}>PARTY CAPS</b>
+      <span className={shelf.jar} data-empty={caps <= 0 || undefined} aria-hidden="true" />
+      <span className={shelf.capsValue}>{caps}</span>
+    </div>
+  );
 }
 
 /** A parchment price tag (the Merchant's cards use it too). */
@@ -289,21 +328,6 @@ export function PriceTag({ price, sold, short }: { price: number; sold: boolean;
       ) : (
         <>
           <Icon name="acorn" size={13} />
-          {price}
-        </>
-      )}
-    </span>
-  );
-}
-
-function SmallPrice({ price, sold, short }: { price: number; sold: boolean; short?: true }) {
-  return (
-    <span className={styles.smallPrice} data-short={sold ? true : short}>
-      {sold ? (
-        'SOLD'
-      ) : (
-        <>
-          <Icon name="acorn" size={11} />
           {price}
         </>
       )}
@@ -367,15 +391,20 @@ export function SpecialCard({
   );
 }
 
-/** The sell slot: drop a pack card or resource here to see what it sells for. */
-/** Drop a pack card or resource here to sell it (with a confirm). */
-function SellSlot({ target }: { target: DropTarget }) {
+/**
+ * The sell box: drop a pack card or resource here to sell it (the price shows
+ * first). It says only "DRAG HERE TO SELL" (43-phase-12f.md, section 3).
+ */
+export function SellSlot({ target }: { target: DropTarget }) {
   const drop = useDrop('sell', target);
   return (
-    <div className={styles.sellSlot} {...drop.props()}>
-      <Icon name="acorn" size={34} color="#E9B44C" />
-      <span className={styles.sellTitle}>DRAG HERE TO SELL</span>
-      <span className={styles.sellHint}>You’ll see the price before it sells</span>
+    <div className={shelf.sellBox} {...drop.props()}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4.5 9.5c0-3 3.4-5 7.5-5s7.5 2 7.5 5z" />
+        <path d="M6 9.5h12c0 5.5-2.8 10-6 10s-6-4.5-6-10z" />
+        <path d="M12 4.5V2.5" />
+      </svg>
+      <b>DRAG HERE TO SELL</b>
     </div>
   );
 }
@@ -416,15 +445,5 @@ function OfferButton({
     >
       {children}
     </button>
-  );
-}
-
-/** What follows the pointer while a blueprint is dragged. */
-function BlueprintGhost({ name }: { name: string }) {
-  return (
-    <div className={styles.blueprint} style={{ '--type': '#A8743F' } as React.CSSProperties}>
-      <Icon name="hammer" size={24} />
-      <span className={styles.blueprintName}>{name.toUpperCase()}</span>
-    </div>
   );
 }

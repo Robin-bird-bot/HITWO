@@ -60,6 +60,24 @@ export function challengeTiles(state: GameState): Tile[] {
     .sort((a, b) => a.row - b.row || a.col - b.col);
 }
 
+/**
+ * The next section's challenge tiers, counted, as its pool will place them
+ * once the party moves on (What's ahead at the station, 43-phase-12f.md,
+ * section 3). Tiers are rolled by the run, the section and the tile, so
+ * this is what they'll be.
+ */
+export function nextSectionTiers(state: GameState): Map<number, number> {
+  const next = state.station?.next;
+  const counts = new Map<number, number>();
+  if (!next) return counts;
+  const view: GameState = { ...state, section: next, sectionIndex: state.sectionIndex + 1 };
+  for (const t of challengeTiles(view)) {
+    const tier = placedTier(view, t);
+    counts.set(tier, (counts.get(tier) ?? 0) + 1);
+  }
+  return counts;
+}
+
 /** The tier a tile's challenge plays at (I to V): a Challenge space one higher. */
 export function placedTier(state: GameState, tile: Tile): number {
   const base = tileTier(state, tile) + (tile.special === 'challenge' ? 1 : 0);

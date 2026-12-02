@@ -1,11 +1,11 @@
 /**
  * What the shopkeeper says (docs/BUILD_PLAN.md Phase 9, "Shopkeeper dialogue"):
  * a greeting, "What's selling?" (this visit's market as ×2 and ×½ chips) and
- * "What's ahead?" (the next biome's tier, its common nodes from the trail
- * already made, and placeholder weather and line chips).
+ * "What's ahead?" (the corkboard shows it now, 43-phase-12f.md, section 3;
+ * Preview Next Trail still lists the next biome's tier and common nodes).
  */
 import { ASSETS } from '../../config/assets';
-import { BIOME_AHEAD, STATION_THEME_BY_ID, type AheadChip } from '../../content/stations';
+import { STATION_THEME_BY_ID } from '../../content/stations';
 import { RESOURCES } from '../../content/resources';
 import type { GameState, NodeType } from '../../engine';
 import { NODE_NAME } from '../map/looks';
@@ -18,7 +18,7 @@ export interface TalkChip {
   tone: 'info' | 'good' | 'bad';
   /** A resource's picture, or an icon name. */
   img?: string;
-  icon?: AheadChip['icon'] | 'star' | 'sprout';
+  icon?: 'star' | 'sprout';
   label: string;
 }
 
@@ -49,7 +49,7 @@ export function marketChips(state: GameState): TalkChip[] {
   return [...market.high.map((id) => chip(id, 'good')), ...market.low.map((id) => chip(id, 'bad'))];
 }
 
-/** "What's ahead?": the next section's tier and two most common nodes, then the biome's chips. */
+/** Preview Next Trail: the next section's tier and its two most common nodes. */
 export function aheadChips(state: GameState): TalkChip[] {
   const next = state.station?.next;
   if (!next) return [];
@@ -80,9 +80,6 @@ export function aheadChips(state: GameState): TalkChip[] {
       tone: 'good',
       label: `${common.join(' and ')} nodes are common`,
     });
-  }
-  for (const [i, c] of (BIOME_AHEAD[next.biome]?.chips ?? []).entries()) {
-    chips.push({ key: `biome-${i}`, icon: c.icon, text: c.text, tone: c.tone, label: c.text });
   }
   return chips;
 }

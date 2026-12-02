@@ -1,0 +1,228 @@
+/*
+ * The party's packs under the counter (43-phase-12f.md, section 3;
+ * docs/mockups/phase-12f/station/station.html): each hiker's inventory is a
+ * backpack in their party color.
+ */
+
+.packs {
+  position: absolute;
+  left: 40px;
+  top: 834px;
+  width: 1520px;
+  height: 162px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 16px;
+  list-style: none;
+  z-index: 5;
+}
+
+.pack {
+  position: relative;
+  flex: none;
+  width: 368px;
+  height: 162px;
+}
+
+.strap {
+  position: absolute;
+  top: 0;
+  width: 12px;
+  height: 34px;
+  border-radius: 6px;
+  background: #5a3a22;
+}
+
+.body {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 18px;
+  bottom: 0;
+  border-radius: 22px 22px 14px 14px;
+  background: var(--c);
+  box-shadow:
+    inset 0 0 0 3px rgba(0, 0, 0, 0.25),
+    inset 0 -16px 0 rgba(0, 0, 0, 0.12),
+    0 6px 0 rgba(0, 0, 0, 0.35);
+  transition: box-shadow 0.2s;
+}
+
+/* A shop good dragged over: the pack glows, and more with the good over it. */
+.pack[data-drop='ok'] .body {
+  box-shadow:
+    inset 0 0 0 3px rgba(0, 0, 0, 0.25),
+    0 0 0 3px rgba(233, 180, 76, 0.6),
+    0 6px 0 rgba(0, 0, 0, 0.35);
+}
+
+.pack[data-drop='hover'] .body {
+  box-shadow:
+    inset 0 0 0 3px rgba(0, 0, 0, 0.25),
+    0 0 0 4px var(--gold),
+    0 0 18px rgba(233, 180, 76, 0.6);
+}
+
+.pack[data-drop='no'] {
+  opacity: 0.6;
+}
+
+/* The darker flap on the left: the round portrait badge, the name and BAG 2/4. */
+.flap {
+  position: absolute;
+  left: 22px;
+  top: 18px;
+  width: 118px;
+  height: 134px;
+  border-radius: 22px 14px 14px 22px;
+  background: color-mix(in srgb, var(--c) 80%, #000000);
+  box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.badge {
+  width: 62px;
+  height: 62px;
+  margin-top: 14px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #f8f0dd;
+  box-shadow:
+    0 0 0 3px #f8f0dd,
+    0 0 0 5px rgba(0, 0, 0, 0.3);
+}
+
+.name {
+  margin-top: 10px;
+  max-width: 110px;
+  overflow: hidden;
+  color: #fff7e6;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 0.12em;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+}
+
+.bagCount {
+  margin-top: 2px;
+  color: #fff7e6;
+  font: 400 10.5px var(--font-pixel);
+  letter-spacing: 0.1em;
+  opacity: 0.85;
+}
+
+/* The item slots: dashed while empty. */
+.slots {
+  position: absolute;
+  left: 152px;
+  right: 24px;
+  top: 32px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+/* More than 4 slots (a bigger bag): they shrink to fit one row. */
+.slots[data-many] {
+  grid-template-columns: repeat(auto-fit, minmax(30px, 1fr));
+}
+
+.slot,
+.filled {
+  position: relative;
+  height: 46px;
+  box-sizing: border-box;
+  border-radius: 7px;
+}
+
+.slot {
+  border: 2px dashed rgba(255, 247, 230, 0.7);
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.filled {
+  background: rgba(255, 247, 230, 0.28);
+  box-shadow: inset 0 0 0 2px rgba(255, 247, 230, 0.7);
+}
+
+.item {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  cursor: pointer;
+}
+
+.item img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+}
+
+.item:hover,
+.item[data-open] {
+  background: rgba(255, 247, 230, 0.25);
+}
+
+/* The resources, with counts. */
+.res {
+  position: absolute;
+  left: 152px;
+  right: 24px;
+  top: 90px;
+  max-height: 64px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px;
+}
+
+.resource {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: rgba(255, 247, 230, 0.25);
+  cursor: pointer;
+}
+
+.resource:hover,
+.resource[data-open] {
+  background: rgba(255, 247, 230, 0.45);
+}
+
+.resource img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+.resource b {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: #2b2520;
+  color: #ffffff;
+  font: 400 11px var(--font-pixel);
+}
+
+.item:focus-visible,
+.resource:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}

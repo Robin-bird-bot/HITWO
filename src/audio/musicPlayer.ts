@@ -50,6 +50,11 @@ class MusicPlayer {
   private turn = 0;
   private hadContext = false;
 
+  /** Is this piece in the manifest (loaded)? */
+  has(piece: string): boolean {
+    return piece in this.manifest.pieces;
+  }
+
   /** Loads the music manifest, and starts once the audio does. */
   start(siteBase: string): void {
     this.siteBase = siteBase;
