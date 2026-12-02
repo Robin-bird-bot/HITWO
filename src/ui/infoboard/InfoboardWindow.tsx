@@ -28,7 +28,7 @@ import {
 } from 'react';
 import { asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
-import type { Action, GameState, TileId } from '../../engine';
+import type { Action, BiomeId, GameState, TileId } from '../../engine';
 import { boardOf, tilesLeft } from '../../engine/challenges/infoboard';
 import { useReducedMotion } from '../app/useReducedMotion';
 import styles from './InfoboardWindow.module.css';
@@ -43,15 +43,26 @@ import {
   type Poster,
 } from './posters';
 import { BIOMES, type BaseBiome } from '../../content/biomes';
+import { runnerColors } from '../loading/runner';
 
 const IB = BALANCE.challenges.infoboard;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 /** The printed map's land colors, by biome. */
-const LAND: Record<BaseBiome, [string, string, string]> = {
+const BASE_LAND: Record<BaseBiome, [string, string, string]> = {
   meadow: ['#e8e0c4', '#cfd8a8', '#c4d09a'],
   borealForest: ['#e2e0c4', '#b9cc9c', '#a9c08e'],
   alpine: ['#e9e6dc', '#d4d6cc', '#c7ccc6'],
 };
+/**
+ * The printed map's three tones: the first three biomes' as before, and each
+ * new biome's loading screen color and its two light colors (43-phase-12f.md,
+ * section 6).
+ */
+function landTones(biome: BiomeId): [string, string, string] {
+  if (biome === 'meadow' || biome === 'borealForest' || biome === 'alpine') return BASE_LAND[biome];
+  const c = runnerColors(biome);
+  return [c.screen, c.light, c.light2];
+}
 /** The printed map's trees (the prototype's). */
 const TREES: readonly [number, number][] = [
   [40, 60],
@@ -655,7 +666,7 @@ function TipBox({
  * compass, under a white border, a gloss streak and 4 silver tacks.
  */
 function PrintedMap({ state, biome }: { state: GameState; biome: string }) {
-  const [paper, low, high] = LAND[BIOMES[state.section.biome].base];
+  const [paper, low, high] = landTones(state.section.biome);
   // The prototype's map: 306 wide, its art 338 tall squeezed into 304.
   const { tiles, r, lines } = miniMap(state.section, 306, 338, 30);
   const at = (y: number) => y + 6;

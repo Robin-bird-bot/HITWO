@@ -1125,6 +1125,11 @@
  * under the tiles; at night over the darkness (z 1), under the tokens (z 2,
  * later in the page).
  */
+.mapWater {
+  position: absolute;
+  pointer-events: none;
+}
+
 .mapWeather {
   position: absolute;
   pointer-events: none;

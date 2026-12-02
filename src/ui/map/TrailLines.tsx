@@ -8,6 +8,7 @@ import { LINE_LOOK, VISITED_LINE, walkedStrokes, type LineLook } from './looks';
 import { MAP_STYLE, u } from '../../config/mapStyle';
 import type { Bridge } from './illustrated/land/features';
 import { pathStrokes } from './illustrated/pathLook';
+import { boardwalksIn } from './illustrated/land/palette';
 
 /**
  * Dashed trail lines, styled by kind. Lines between two visited tiles turn
@@ -38,6 +39,7 @@ export function TrailLines({
   bridges?: readonly Bridge[];
 }) {
   const place = usePlacer(section);
+  const boardwalk = boardwalksIn(section.biome);
   const w = bounds.maxX - bounds.minX;
   const h = bounds.maxY - bounds.minY;
   return (
@@ -65,7 +67,7 @@ export function TrailLines({
                 data-walked={walker0 ? line.walkedBy : undefined}
                 opacity={routes && !walker0 ? MAP_STYLE.routes.unwalked : undefined}
               >
-                {pathStrokes(line.kind, walker0, routes).map((s, i) => (
+                {pathStrokes(line.kind, walker0, routes, boardwalk).map((s, i) => (
                   <path
                     key={i}
                     d={d}

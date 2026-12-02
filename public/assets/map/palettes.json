@@ -296,5 +296,643 @@
       "crownStep": 10,
       "lakes": 4
     }
+  },
+  "coast": {
+    "meadowA": [
+      "#9DA86E",
+      "#B4BC82",
+      "#CBCF9A",
+      "#E0E1B6"
+    ],
+    "meadowB": [
+      "#6E8A5E",
+      "#839E6E",
+      "#9BB282",
+      "#B4C69A"
+    ],
+    "forestFloor": [
+      "#203C38",
+      "#284840",
+      "#30544A",
+      "#3A6052"
+    ],
+    "rock": [
+      "#3F4148",
+      "#55575E",
+      "#6E7077",
+      "#8A8B91"
+    ],
+    "bank": [
+      "#D9C9A0",
+      "#E6D8B2",
+      "#EFE4C4",
+      "#F7EFD8"
+    ],
+    "crown": [
+      "#1F4A44",
+      "#285A50",
+      "#356B5C",
+      "#4A7E6A"
+    ],
+    "crownShadow": "#14302E",
+    "autumn": [],
+    "autumnShare": 0,
+    "water": {
+      "sand": "#EFE4C4",
+      "shallows": "#9ED9D4",
+      "water": "#3C8FAE",
+      "deep": "#245F86",
+      "ripple": "#F2FBFA"
+    },
+    "contour": "#F4F1E6",
+    "haze": "#D7E2E6",
+    "flowers": [
+      "#FFF7E2",
+      "#F4A9BB",
+      "#F7D45E",
+      "#C9A2E6"
+    ],
+    "land": {
+      "conifers": 0.95,
+      "forestAt": 0.36,
+      "rockAt": 0.6,
+      "crownScale": 1.0,
+      "crownStep": 11,
+      "ocean": true
+    }
+  },
+  "desert": {
+    "meadowA": [
+      "#B89A6A",
+      "#CDB07C",
+      "#DFC796",
+      "#EEDDB4"
+    ],
+    "meadowB": [
+      "#8C9479",
+      "#A3AB8C",
+      "#BCC2A3",
+      "#D4D8BE"
+    ],
+    "forestFloor": [
+      "#5C5A44",
+      "#6A6850",
+      "#78765C",
+      "#878569"
+    ],
+    "rock": [
+      "#7A3F2E",
+      "#A2563A",
+      "#C77B52",
+      "#E3A878"
+    ],
+    "bank": [
+      "#CDB591",
+      "#DCC6A2",
+      "#E8D6B6",
+      "#F2E5CB"
+    ],
+    "crown": [
+      "#3F5A4C",
+      "#4E6B58",
+      "#617D66",
+      "#789177"
+    ],
+    "crownShadow": "#4A3A2C",
+    "autumn": [],
+    "autumnShare": 0,
+    "water": {
+      "sand": "#E2CFA0",
+      "shallows": "#A9D8C8",
+      "water": "#5FAFB0",
+      "deep": "#3F8E98",
+      "ripple": "#E3F4EC"
+    },
+    "contour": "#FFF3DA",
+    "haze": "#E8D4C0",
+    "flowers": [
+      "#FFF7E2",
+      "#E7B65C",
+      "#C9A2E6"
+    ],
+    "land": {
+      "conifers": 0.7,
+      "forestAt": 0.72,
+      "rockAt": 0.5,
+      "crownScale": 0.6,
+      "crownStep": 13
+    }
+  },
+  "lakes": {
+    "meadowA": [
+      "#6F9A6A",
+      "#8DB07A",
+      "#AFC58E",
+      "#CFDCA8"
+    ],
+    "meadowB": [
+      "#7C9C82",
+      "#97B497",
+      "#B5CAAE",
+      "#D2E0C8"
+    ],
+    "forestFloor": [
+      "#24443F",
+      "#2C5047",
+      "#355D50",
+      "#41695A"
+    ],
+    "rock": [
+      "#5B6478",
+      "#7A8296",
+      "#A0A6B6",
+      "#C9CCD6"
+    ],
+    "bank": [
+      "#C8C2A2",
+      "#D8D1B0",
+      "#E5DFC2",
+      "#F0EBD6"
+    ],
+    "crown": [
+      "#24504A",
+      "#2F6255",
+      "#417662",
+      "#5A8C6E"
+    ],
+    "crownShadow": "#163338",
+    "autumn": [],
+    "autumnShare": 0,
+    "water": {
+      "sand": "#DCD5B4",
+      "shallows": "#8FD3DC",
+      "water": "#2E8FB8",
+      "deep": "#1F6C9E",
+      "ripple": "#D8F2F7"
+    },
+    "contour": "#F7EFD8",
+    "haze": "#C9D6E8",
+    "flowers": [
+      "#FFF7E2",
+      "#F4A9BB",
+      "#F7D45E",
+      "#C9A2E6"
+    ],
+    "land": {
+      "conifers": 0.9,
+      "forestAt": 0.3,
+      "rockAt": 0.66,
+      "crownScale": 0.9,
+      "crownStep": 11,
+      "lakes": 7,
+      "lakeScale": 3.0,
+      "lakeGap": -3000,
+      "lakePathGap": -3000
+    }
+  },
+  "marsh": {
+    "meadowA": [
+      "#5E7044",
+      "#728452",
+      "#869866",
+      "#9CAC7C"
+    ],
+    "meadowB": [
+      "#5E5A3E",
+      "#6E6A48",
+      "#807C56",
+      "#948F68"
+    ],
+    "forestFloor": [
+      "#2E3A28",
+      "#36442E",
+      "#3F4E34",
+      "#4A583C"
+    ],
+    "rock": [
+      "#6A6656",
+      "#7E7A68",
+      "#94907C",
+      "#AAA692"
+    ],
+    "bank": [
+      "#7E7652",
+      "#8E8660",
+      "#A09870",
+      "#B2AA84"
+    ],
+    "crown": [
+      "#3E5636",
+      "#4A6440",
+      "#58744A",
+      "#6A8458"
+    ],
+    "crownShadow": "#24301E",
+    "autumn": [],
+    "autumnShare": 0,
+    "water": {
+      "sand": "#7A7450",
+      "shallows": "#6E8A62",
+      "water": "#4A6656",
+      "deep": "#2E4640",
+      "ripple": "#C8D8B8"
+    },
+    "contour": "#F7EFD8",
+    "haze": "#CBD2C0",
+    "flowers": [
+      "#FFF7E2",
+      "#F4A9BB",
+      "#F7D45E",
+      "#C9A2E6"
+    ],
+    "land": {
+      "conifers": 0.2,
+      "forestAt": 0.5,
+      "rockAt": 0.82,
+      "crownScale": 0.9,
+      "crownStep": 12,
+      "lakes": 80,
+      "lakeScale": 1.05,
+      "lakeGap": 30,
+      "lakePathGap": 14
+    },
+    "paths": {
+      "boardwalk": true
+    }
+  },
+  "hardwoods": {
+    "meadowA": [
+      "#A88A48",
+      "#BFA25A",
+      "#D4BA74",
+      "#E6D296"
+    ],
+    "meadowB": [
+      "#8E8A52",
+      "#A6A064",
+      "#BDB67C",
+      "#D2CC98"
+    ],
+    "forestFloor": [
+      "#6A3A22",
+      "#7A4628",
+      "#8A5230",
+      "#9A5E38"
+    ],
+    "rock": [
+      "#7A6A5E",
+      "#948476",
+      "#AE9E90",
+      "#C8BAAC"
+    ],
+    "bank": [
+      "#C9B98E",
+      "#DCCB9A",
+      "#E9DAAA",
+      "#F3E6BE"
+    ],
+    "crown": [
+      "#5E6E34",
+      "#6E7E3C",
+      "#808E48",
+      "#94A058"
+    ],
+    "crownShadow": "#3A2416",
+    "autumn": [
+      [
+        "#8E2A1E",
+        "#B83A26",
+        "#D85A3A"
+      ],
+      [
+        "#B85A1E",
+        "#D87A2A",
+        "#EE9C46"
+      ],
+      [
+        "#C8962A",
+        "#E2B43C",
+        "#F2CE6A"
+      ],
+      [
+        "#7E2A3A",
+        "#A03A4A",
+        "#C25A64"
+      ]
+    ],
+    "autumnShare": 0.88,
+    "water": {
+      "sand": "#E7D9A9",
+      "shallows": "#9FDCD2",
+      "water": "#4BB0C1",
+      "deep": "#3A92AA",
+      "ripple": "#D6F5EE"
+    },
+    "contour": "#F7EFD8",
+    "haze": "#C9D6E8",
+    "flowers": [
+      "#FFF7E2",
+      "#F4A9BB",
+      "#F7D45E",
+      "#C9A2E6"
+    ],
+    "land": {
+      "conifers": 0.08,
+      "forestAt": 0.28,
+      "rockAt": 0.76,
+      "crownScale": 1.15,
+      "crownStep": 11
+    }
+  },
+  "painted": {
+    "meadowA": [
+      "#8E9070",
+      "#A2A482",
+      "#B6B796",
+      "#CACBAC"
+    ],
+    "meadowB": [
+      "#9A8E6E",
+      "#ACA080",
+      "#BEB394",
+      "#D0C6AA"
+    ],
+    "forestFloor": [
+      "#264B4A",
+      "#2F5B4D",
+      "#3A6A50",
+      "#477954"
+    ],
+    "rock": [
+      "#6E4A3A",
+      "#8A5E48",
+      "#A6765C",
+      "#C29076"
+    ],
+    "bank": [
+      "#C9B98E",
+      "#DCCB9A",
+      "#E9DAAA",
+      "#F3E6BE"
+    ],
+    "crown": [
+      "#3F5A4C",
+      "#4E6B58",
+      "#617D66",
+      "#789177"
+    ],
+    "crownShadow": "#4A3A2C",
+    "autumn": [],
+    "autumnShare": 0,
+    "water": {
+      "sand": "#E7D9A9",
+      "shallows": "#9FDCD2",
+      "water": "#4BB0C1",
+      "deep": "#3A92AA",
+      "ripple": "#D6F5EE"
+    },
+    "contour": "#FFF3DA",
+    "haze": "#EAD8C4",
+    "flowers": [
+      "#FFF7E2",
+      "#F4A9BB",
+      "#F7D45E",
+      "#C9A2E6"
+    ],
+    "stripes": [
+      [
+        "#8E3A26",
+        "#A8482E",
+        "#C25A3A",
+        "#D8735A"
+      ],
+      [
+        "#C88A3A",
+        "#D8A04A",
+        "#E6B864",
+        "#F0CE86"
+      ],
+      [
+        "#5E3A2E",
+        "#6E4636",
+        "#80543E",
+        "#946650"
+      ],
+      [
+        "#B86A3E",
+        "#CC7E4C",
+        "#DC9460",
+        "#E8AA7A"
+      ],
+      [
+        "#7E8A6A",
+        "#929E7A",
+        "#A6B08E",
+        "#BAC2A4"
+      ]
+    ],
+    "land": {
+      "conifers": 0.6,
+      "forestAt": 0.82,
+      "rockAt": 0.72,
+      "crownScale": 0.6,
+      "crownStep": 14,
+      "stripeK": 6
+    }
+  },
+  "lava": {
+    "meadowA": [
+      "#8C8274",
+      "#A39886",
+      "#BAAF9B",
+      "#CFC5B1"
+    ],
+    "meadowB": [
+      "#5A3E33",
+      "#6E4E40",
+      "#83604E",
+      "#97735F"
+    ],
+    "forestFloor": [
+      "#2D3529",
+      "#363F31",
+      "#414B3A",
+      "#4D5845"
+    ],
+    "rock": [
+      "#121115",
+      "#1C1A1F",
+      "#28252C",
+      "#37333B"
+    ],
+    "bank": [
+      "#A69C8A",
+      "#B8AE9B",
+      "#C9C0AE",
+      "#DAD2C2"
+    ],
+    "crown": [
+      "#24412F",
+      "#2F523A",
+      "#3D6347",
+      "#507657"
+    ],
+    "crownShadow": "#0E0D10",
+    "autumn": [],
+    "autumnShare": 0,
+    "snowAbove": 0.88,
+    "snow": [
+      "#B9BBC4",
+      "#D3D5DC",
+      "#E8E9EE",
+      "#FBFBFC"
+    ],
+    "water": {
+      "sand": "#B3A894",
+      "shallows": "#7CC2C7",
+      "water": "#2E7E9C",
+      "deep": "#1D5878",
+      "ripple": "#E2F3F4"
+    },
+    "contour": "#EDE5D8",
+    "haze": "#CFC3B6",
+    "flowers": [
+      "#0B0B10",
+      "#2C3048",
+      "#E6E8F2"
+    ],
+    "land": {
+      "conifers": 0.95,
+      "forestAt": 0.46,
+      "rockAt": 0.22,
+      "crownScale": 0.8,
+      "crownStep": 12
+    }
+  },
+  "glacier": {
+    "meadowA": [
+      "#B6CADF",
+      "#CFDDEC",
+      "#E4EDF6",
+      "#F6FAFD"
+    ],
+    "meadowB": [
+      "#C2CEDC",
+      "#D9E1EB",
+      "#EBF0F6",
+      "#FFFFFF"
+    ],
+    "stripes": [
+      [
+        "#C8D6E6",
+        "#DCE6F1",
+        "#EDF3F9",
+        "#FCFDFF"
+      ],
+      [
+        "#C3D2E3",
+        "#D8E3EF",
+        "#EAF1F8",
+        "#FAFCFE"
+      ],
+      [
+        "#BFD0E3",
+        "#D4E1EF",
+        "#E7EFF8",
+        "#F7FAFD"
+      ],
+      [
+        "#C8D6E6",
+        "#DCE6F1",
+        "#EDF3F9",
+        "#FCFDFF"
+      ],
+      [
+        "#A9C3DE",
+        "#BFD4EA",
+        "#D3E3F2",
+        "#E6F0F9"
+      ],
+      [
+        "#C3D2E3",
+        "#D8E3EF",
+        "#EAF1F8",
+        "#FAFCFE"
+      ],
+      [
+        "#C8D6E6",
+        "#DCE6F1",
+        "#EDF3F9",
+        "#FCFDFF"
+      ],
+      [
+        "#BFD0E3",
+        "#D4E1EF",
+        "#E7EFF8",
+        "#F7FAFD"
+      ],
+      [
+        "#C3D2E3",
+        "#D8E3EF",
+        "#EAF1F8",
+        "#FAFCFE"
+      ],
+      [
+        "#3F6E9E",
+        "#4E80B0",
+        "#5F92C0",
+        "#74A4CE"
+      ]
+    ],
+    "forestFloor": [
+      "#4E6474",
+      "#5D7385",
+      "#6E8496",
+      "#8093A6"
+    ],
+    "rock": [
+      "#55555A",
+      "#6E6D6B",
+      "#898781",
+      "#A7A49C"
+    ],
+    "bank": [
+      "#B8BEC4",
+      "#CBD0D5",
+      "#DCE0E4",
+      "#EDEFF1"
+    ],
+    "crown": [
+      "#1D3E3D",
+      "#284F48",
+      "#355E54",
+      "#4A7264"
+    ],
+    "crownShadow": "#1E2C3A",
+    "autumn": [],
+    "autumnShare": 0,
+    "water": {
+      "sand": "#C9CFD2",
+      "shallows": "#BDE9E7",
+      "water": "#6CC5CB",
+      "deep": "#3E9EB0",
+      "ripple": "#F2FCFC"
+    },
+    "contour": "#FFFFFF",
+    "haze": "#DCE6F2",
+    "flowers": [
+      "#FFFFFF",
+      "#E6F2FF",
+      "#BCD6F0"
+    ],
+    "land": {
+      "conifers": 1.0,
+      "forestAt": 0.8,
+      "rockAt": 0.52,
+      "crownScale": 0.55,
+      "crownStep": 13,
+      "stripeK": 18,
+      "stripeRock": false
+    }
   }
 }

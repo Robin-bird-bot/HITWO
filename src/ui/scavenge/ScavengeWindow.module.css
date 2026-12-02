@@ -387,6 +387,12 @@
   background: rgba(229, 98, 74, 0.12);
 }
 
+/* How this place is: the biome's resources (43-phase-12f.md, section 5). */
+.bonus[data-tone='info'] {
+  color: #e6dfcf;
+  background: rgba(241, 234, 219, 0.08);
+}
+
 .hiker {
   height: 44px;
   padding: 0 14px 0 5px;
