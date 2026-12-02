@@ -5513,7 +5513,20 @@ export const BALANCE = {
        * and buttons [54 px] at the prototype's size (136 and 60 here), and
        * [28 ms] apart; the rest are first guesses.
        */
-      wheel: { radius: 136, button: 60, staggerMs: 28, lift: 7, bubbleRoom: 96 },
+      /**
+       * The round wheel (42-phase-12e.md, section 9): the ring's radius and
+       * the buttons' sizes. TODO(wyatt): [150 px]; big [70], normal [54],
+       * small [44]. Mine: the stagger, the bubble's room above the ring, and
+       * the margins the map scrolls to keep the ring inside the view (under
+       * the top bar, over the map tools, a button's name).
+       */
+      wheel: {
+        radius: 150,
+        sizes: { big: 70, normal: 54, small: 44 },
+        staggerMs: 28,
+        bubbleRoom: 96,
+        fit: { top: 80, bottom: 80, side: 16, label: 24 },
+      },
       /**
        * Scavenging (section 5): each card lands with a random tilt (± degrees)
        * and height (± px); a flip pops over this long (ms); the NEEDED ribbon

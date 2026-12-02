@@ -1558,7 +1558,7 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
     refundAction: (hiker, cause) => {
       if (!hiker.acted) return;
       hiker.acted = false;
-      pushEvent(state, { kind: 'freeAction', hikerId: hiker.id, cause });
+      pushEvent(state, { kind: 'freeAction', hikerId: hiker.id, cause, extra: true });
     },
     cure: (hiker, id, cause) => {
       if (!hiker.conditions.some((c) => c.id === id)) return;

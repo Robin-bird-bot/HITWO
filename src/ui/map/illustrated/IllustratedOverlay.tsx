@@ -7,9 +7,9 @@
  * - **The corner pieces**, printed on the map (map-corners update): the
  *   section box ("MEADOW", "SECTION I · TIER I", a scale bar) in the land's
  *   bottom-left corner and the compass rose in its top-right.
- * - **The Legend button**, fixed to the screen, opening the line legend.
+ * - **The legend card**, opened from the map tools along the bottom
+ *   (42-phase-12e.md, section 10).
  */
-import { useState } from 'react';
 import { MAP_STYLE, u } from '../../../config/mapStyle';
 import type { BiomeId } from '../../../engine';
 import type { Place } from './land/features';
@@ -57,28 +57,6 @@ const BIOME_TITLE: Record<BiomeId, string> = {
 };
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const roman = (n: number) => ROMAN[n] ?? String(n);
-
-/**
- * The Legend button, on top of the map's control stack (39-phase-12c.md, #7;
- * the compass and section box are on the map). Its card opens beside it.
- */
-export function MapFurniture({ hikerColors }: { hikerColors: readonly string[] }) {
-  const [legend, setLegend] = useState(false);
-  return (
-    <div className={styles.legendSpot}>
-      <button
-        type="button"
-        className={styles.legendButton}
-        aria-expanded={legend}
-        title="What the lines on the map mean"
-        onClick={() => setLegend((on) => !on)}
-      >
-        LEGEND
-      </button>
-      {legend && <Legend hikerColors={hikerColors} onClose={() => setLegend(false)} />}
-    </div>
-  );
-}
 
 const INK = '#1D2220';
 const CREAM = '#F4EDDA';
@@ -225,7 +203,14 @@ export function MapCorners({
 }
 
 /** The line legend (MapTopDown.jpg): trail, steep/muddy/rough, paved, and walked colors. */
-function Legend({ hikerColors, onClose }: { hikerColors: readonly string[]; onClose(): void }) {
+/** What the lines on the illustrated map mean: opened by LEGEND in the map tools. */
+export function Legend({
+  hikerColors,
+  onClose,
+}: {
+  hikerColors: readonly string[];
+  onClose(): void;
+}) {
   const sample = (kind: 'normal' | 'steep' | 'paved') => (
     <svg width={76} height={24} viewBox="0 0 76 24" aria-hidden="true">
       {pathStrokes(kind, undefined).map((s, i) => (

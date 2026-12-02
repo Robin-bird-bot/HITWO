@@ -2,7 +2,8 @@
 .next {
   position: absolute;
   left: 50%;
-  bottom: 24px;
+  /* Above the map tools along the bottom (42-phase-12e.md, section 10). */
+  bottom: 96px;
   z-index: calc(var(--layer-map-ui) + 6);
   min-width: 420px;
   height: 84px;

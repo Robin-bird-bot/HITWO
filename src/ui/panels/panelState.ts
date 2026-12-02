@@ -9,7 +9,16 @@ import type { StorageLike } from '../../store/autosave';
 
 export const PANEL_KEY = 'hike-in-the-woods/panels';
 
-export type PanelId = 'biome' | 'day' | 'objective' | 'abundance' | 'party' | 'turn' | 'log';
+export type PanelId =
+  | 'biome'
+  | 'day'
+  | 'objective'
+  | 'abundance'
+  | 'party'
+  | 'turn'
+  | 'log'
+  /** The map's tools along the bottom, folded to ▸ MAP (42-phase-12e.md, section 10). */
+  | 'mapTools';
 
 /** Panels shrunk on a first visit. The mockup draws the trail log minimized. */
 const DEFAULT_COLLAPSED: readonly PanelId[] = ['log'];

@@ -1493,7 +1493,13 @@ export type GameEventBody =
       from: number;
     }
   /** A condition made this action free (Motivated). */
-  | { kind: 'freeAction'; hikerId: HikerId; cause: string }
+  | {
+      kind: 'freeAction';
+      hikerId: HikerId;
+      cause: string;
+      /** Their action came back after it was used: an extra action (Agility Class, Tank Butt III). */
+      extra?: true;
+    }
   /** A trait did something worth a line of its own ("Never Hungry: the move cost no Appetite"). */
   | { kind: 'trait'; hikerId: HikerId; trait: string; text: string }
   /** XP gained (after every bonus), and from what. `none` says why action XP didn't count. */

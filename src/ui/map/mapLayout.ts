@@ -70,6 +70,9 @@ export function mapBounds(section: Section): Bounds {
   };
 }
 
+/** The percent the map tools show for a zoom: 100% at the usual zoom. */
+export const zoomPercent = (zoom: number): string => `${Math.round(zoom * 100)}%`;
+
 /** The smallest zoom these bounds allow. */
 export const minZoomOf = (b: Bounds): number => b.minZoom ?? ZOOM.min;
 
