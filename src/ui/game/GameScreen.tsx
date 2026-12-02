@@ -132,14 +132,17 @@ import {
   canDragHiker,
   hikerDropTiles,
   mapDrop,
+  mapDropOptions,
   portraitDrop,
   slotDrop,
   tileDrop,
 } from '../drag/dropRules';
+import { RESOURCES } from '../../content/resources';
+import { packClick, type PackClick } from './packClick';
+import { BinocularsWindow } from '../challenge/BinocularsWindow';
 import { DropAsk, type DropAskProps } from '../drag/DropAsk';
 import { ItemDropsContext, type ItemDrops } from '../drag/itemDrops';
 import type { ScoutFx } from '../map/MapView';
-import { usesAfter } from '../items/whatItDoes';
 import { STAT_META, tileName } from '../panels/hikerInfo';
 import { CapsPill, DayPill } from '../simple/SimpleTop';
 import { SimpleTurn } from '../simple/SimpleTurn';
@@ -190,7 +193,13 @@ import { SkillTrails } from '../trails/SkillTrails';
 import { PartyLevel } from '../trails/PartyLevel';
 import { useSkillTrails } from '../trails/useSkillTrails';
 import { MinigameFlow } from '../minigames/MinigameFlow';
-import { minigameHikersFor, outcomeOf, popupFor, spendsOf } from '../challenge/minigameOnTile';
+import {
+  lossesOf,
+  minigameHikersFor,
+  outcomeOf,
+  popupFor,
+  spendsOf,
+} from '../challenge/minigameOnTile';
 import { atTrailhead } from '../../engine/challenges/infoboard';
 import { debugEnabled } from '../debug/debugEnabled';
 import { useAutoPass, useShowPlaced } from '../debug/testingSettings';
@@ -438,7 +447,8 @@ export function GameScreen({
   /** Kept scavenge cards on their way into a pack (Nov 14 update). */
   const [flies, setFlies] = useState<Fly[]>([]);
   // A map tool's tile, waiting for the player to say yes.
-  const [toolTile, setToolTile] = useState<TileId | null>(null);
+  // Binoculars' window (42-phase-12e.md, section 5): just used (with uses left), or look only.
+  const [binoculars, setBinoculars] = useState<{ tileId: TileId; usesLeft?: number } | null>(null);
   /** Rule Changer's tile, waiting for "Yes, use it". */
   const [abilityTileId, setAbilityTileId] = useState<TileId | null>(null);
   // Scouting just done: the map plays its sweep and numbers for a few seconds.
@@ -490,6 +500,11 @@ export function GameScreen({
   });
   // The resource or item whose give / return menu is open.
   const [stash, setStash] = useState<StashPick | null>(null);
+  // A frame's short note: why a drop couldn't be given (42-phase-12e.md, section 7).
+  const [frameNotes, setFrameNotes] = useState<{ hikerId: HikerId; text: string; key: number }[]>(
+    [],
+  );
+  const noteKey = useRef(0);
   // After a Risk roll, a Challenge space or an opportunity: what happened.
   const [result, setResult] = useState<ResultToShow | null>(null);
   // A Trial in progress whose details are open (from its chip).
@@ -618,7 +633,6 @@ export function GameScreen({
   const reset = () => {
     setMode({ kind: 'idle' });
     setPendingTile(null);
-    setToolTile(null);
     setStash(null);
   };
 
@@ -863,8 +877,10 @@ export function GameScreen({
     advanceRunRef.current = advanceRun;
   });
   // The group's next hiker goes a moment after the last, once nothing is open.
-  const groupBusy =
-    !!result || !!nightShown || !!weatherShown || !!pendingTile || !!ask || !!stash || !!wonderOpen;
+  // The drop menu (42-phase-12e.md, section 7) is small: the panels stay while it's open.
+  const busyBesidesAsk =
+    !!result || !!nightShown || !!weatherShown || !!pendingTile || !!stash || !!wonderOpen;
+  const groupBusy = busyBesidesAsk || !!ask;
   useEffect(() => {
     if (!run || groupBusy) return;
     const t = window.setTimeout(() => advanceRunRef.current(), BALANCE.ui.groupStepMs);
@@ -898,13 +914,13 @@ export function GameScreen({
   useEffect(() => {
     if (mode.kind !== 'tool') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || toolTile) return;
+      if (e.key !== 'Escape') return;
       setMode({ kind: 'idle' });
       setNote(undefined);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [mode.kind, toolTile]);
+  }, [mode.kind]);
 
   // A map tool picks from its own tiles; otherwise the rings show where a move can go.
   const toolItem =
@@ -920,6 +936,20 @@ export function GameScreen({
           choice: tileId,
         }
       : null;
+  /**
+   * A map tool on the tile picked: picking it uses it, with no question
+   * (42-phase-12e.md, section 7). Binoculars then show what they saw (section 5).
+   */
+  const toolOn = (tileId: TileId) => {
+    const a = toolAction(tileId);
+    if (!a || !toolItem) return;
+    const def = ITEMS[toolItem.itemId];
+    const left = (toolItem.usesLeft ?? 1) - 1;
+    if (!dispatch(a)) return;
+    setMode({ kind: 'idle' });
+    said(`Used the ${def?.name ?? 'tool'}.`);
+    if (def?.use?.map?.does === 'guess') setBinoculars({ tileId, usesLeft: Math.max(0, left) });
+  };
   // Tactical: a hiker picks a tile ahead to see, before anything else (Phase 10a).
   const tacticalId = state.tacticalPicks?.[0];
   const tactical = tacticalId ? hikers.find((h) => h.id === tacticalId) : undefined;
@@ -988,46 +1018,60 @@ export function GameScreen({
     };
   };
   const nameOf = (id: HikerId) => hikers.find((h) => h.id === id)?.name ?? 'them';
-  /** An option that closes the question and does its actions in turn (stopping if one fails). */
-  const choose = (label: string, actions: Action[]) => ({
-    label,
-    onChoose: () => {
-      setAsk(null);
-      for (const a of actions) if (!dispatch(a)) break;
-    },
-  });
+  /** A short line that says what just happened ("Ate a bite of Trail Mix."). */
+  const said = (line: string) => {
+    setNote(line);
+    window.setTimeout(() => setNote((n) => (n === line ? undefined : n)), 3000);
+  };
+  /** A frame says why a drop couldn't be given (42-phase-12e.md, section 7). */
+  const frameNote = (hikerId: HikerId, text: string) => {
+    noteKey.current += 1;
+    const key = noteKey.current;
+    setFrameNotes((all) => [...all.filter((n) => n.hikerId !== hikerId), { hikerId, text, key }]);
+    window.setTimeout(
+      () => setFrameNotes((all) => all.filter((n) => n.key !== key)),
+      BALANCE.ui.strips.noteMs,
+    );
+  };
+  /** A map tool: the map waits for its tile (picking it uses it). */
+  const startTool = (h: Hiker, itemUid: string) => {
+    const name = ITEMS[h.inventory.bag.find((i) => i.uid === itemUid)?.itemId ?? '']?.name;
+    setStash(null);
+    setPendingTile(null);
+    setMode({ kind: 'tool', itemUid });
+    setNote(`Click a tile with a gold ring to use the ${name ?? 'tool'}. Esc to stop.`);
+  };
+  /** What a pack click (or the drop menu's use) does: at once, or its choice first. */
+  const runClick = (h: Hiker, pick: StashPick & { kind: 'item' }, click: PackClick) => {
+    if (click.kind === 'do') {
+      if (dispatch(click.action)) said(click.line);
+    } else if (click.kind === 'tool') startTool(h, pick.uid);
+    else if (click.kind === 'blocked') said(click.why);
+    else setStash(pick);
+  };
+  /**
+   * A click in the pack (42-phase-12e.md, section 7): an item does its one
+   * thing at once; a resource has no menu (its tooltip shows on hover).
+   */
+  const onPackPick = (pick: StashPick) => {
+    if (!selected) return;
+    if (pick.kind === 'resource') return;
+    if (pick.kind !== 'item') {
+      setStash(pick);
+      return;
+    }
+    runClick(selected, pick, packClick(state, selected, pick.uid));
+  };
   const portraitTarget: DropTarget = {
     accepts: (p, id) => !!id && !!portraitDrop(state, p, id),
-    onDrop: (p, id, at) => {
+    onDrop: (p, id) => {
       const d = id ? portraitDrop(state, p, id) : null;
       if (!d || !id) return;
-      const { name, text } = describe(p);
-      if (d.kind === 'give') dispatch(d.action);
-      else if (d.kind === 'eat') {
-        setAsk({ at, title: `Eat the ${name}?`, text, options: [choose('Eat', [d.action])] });
-      } else if (d.kind === 'open') {
-        setAsk({
-          at,
-          title: `Open the ${name}?`,
-          text: `It uses ${nameOf(id)}’s action and ${BALANCE.presents.openEnergy} Energy.`,
-          options: [choose('Open', [d.action])],
-        });
-      } else {
-        const to = nameOf(id);
-        setAsk({
-          at,
-          title: `The ${name}, for ${to}`,
-          text: d.campEat
-            ? `A camp meal: ${to} can eat a bite without taking it.`
-            : d.eat
-              ? `Give it to ${to}, or ${to} eats it now.`
-              : `Give it to ${to}.`,
-          options: [
-            ...(d.campEat ? [choose(`${to} eats a bite`, [d.campEat])] : []),
-            choose('Give', [d.give]),
-            ...(d.eat && !d.campEat ? [choose(`${to} eats it`, [d.give, d.eat])] : []),
-          ],
-        });
+      // No questions: given, eaten or opened at once; or the frame says why not.
+      if (d.kind === 'no') frameNote(id, d.why);
+      else if (dispatch(d.action) && d.kind !== 'give') {
+        const { name } = describe(p);
+        said(d.kind === 'eat' ? `Ate a bite of ${name}.` : `Opened the ${name}.`);
       }
     },
   };
@@ -1039,37 +1083,69 @@ export function GameScreen({
     },
   };
   const itemDrag = {
+    // A map tool on its tile, or a shelter on its own tile: done at once.
     tile: {
       accepts: (p, tileId) => !!tileId && !!tileDrop(state, p, tileId),
-      onDrop: (p, tileId, at) => {
+      onDrop: (p, tileId) => {
         const d = tileId ? tileDrop(state, p, tileId) : null;
-        const item = packItem(p);
-        if (!d || !tileId || !item) return;
-        const { name, text } = describe(p);
-        const where = section.tiles[tileId] ? tileName(section.tiles[tileId]) : 'that tile';
-        setAsk(
-          d.kind === 'place'
-            ? {
-                at,
-                title: `Place the ${name} here?`,
-                text,
-                options: [choose('Place it', [d.action])],
-              }
-            : {
-                at,
-                title: `Use the ${name}?`,
-                text: `On ${where}. ${usesAfter(item, name)}`,
-                options: [choose('Use it', [d.action])],
-              },
-        );
+        if (!d) return;
+        const { name } = describe(p);
+        if (dispatch(d.action))
+          said(d.kind === 'place' ? `Set up the ${name}.` : `Used the ${name}.`);
       },
     } satisfies DropTarget,
-    // A tool with no tile to pick: its menu opens on its Use step.
-    // TODO(wyatt): first guess (rather than using it at once).
+    // Let go over the trail map: a small menu where it landed (use and DROP, or RETURN TO NATURE).
     map: {
       accepts: (p) => mapDrop(state, p),
       onDrop: (p, _arg, at) => {
-        if (p.kind === 'item') setStash({ kind: 'item', uid: p.itemUid, top: at.y });
+        const options = mapDropOptions(state, p);
+        const h = hikers.find((x) => 'hikerId' in p && x.id === p.hikerId);
+        if (!options.length || !h) return;
+        const title =
+          p.kind === 'resource'
+            ? (RESOURCES.find((r) => r.id === p.resource)?.name ?? 'Resource')
+            : describe(p).name;
+        // "TRAIL MIX · 3 BITES", "2 FUR" (42-phase-12e.md, popups.png).
+        const item = packItem(p);
+        const bites = item && ITEMS[item.itemId]?.type === 'food' ? (item.bitesLeft ?? 1) : 0;
+        const count = p.kind === 'resource' ? (h.inventory.resources[p.resource] ?? 0) : 0;
+        const heading =
+          p.kind === 'resource'
+            ? `${count} ${title}`
+            : bites
+              ? `${title} · ${bites} ${ITEMS[item!.itemId]?.drink ? 'sip' : 'bite'}${bites === 1 ? '' : 's'}`
+              : title;
+        setAsk({
+          at,
+          title: heading.toUpperCase(),
+          options: options.map((o) =>
+            o.kind === 'use' && p.kind === 'item'
+              ? {
+                  label: o.label,
+                  onChoose: () => {
+                    setAsk(null);
+                    runClick(h, { kind: 'item', uid: p.itemUid, top: at.y }, o.click);
+                  },
+                }
+              : o.kind !== 'use'
+                ? {
+                    label: o.label,
+                    // DROP in red (popups.png).
+                    ...(o.kind === 'drop' ? { tone: 'danger' as const } : {}),
+                    onChoose: () => {
+                      setAsk(null);
+                      if (dispatch(o.action)) {
+                        said(
+                          o.kind === 'drop'
+                            ? `Dropped the ${title}.`
+                            : `Returned ${title} to nature.`,
+                        );
+                      }
+                    },
+                  }
+                : { label: o.label, onChoose: () => setAsk(null) },
+          ),
+        });
       },
     } satisfies DropTarget,
   };
@@ -1077,6 +1153,7 @@ export function GameScreen({
     packs: !state.challenge && !state.scavenge && !state.station && mode.kind !== 'tool',
     slot: slotTarget,
     portrait: portraitTarget,
+    notes: frameNotes,
   };
 
   const hikerDrag = {
@@ -1227,7 +1304,7 @@ export function GameScreen({
     !!camp ||
     !!loadingBiome ||
     !!state.station ||
-    groupBusy;
+    busyBesidesAsk;
   const wheelAt = selected ? worldToStage(camera, centerOf(selected.tileId)) : null;
   // A window opening over the map closes the wheel (36-phase-12b.md, section 1).
   const [coveredBefore, setCoveredBefore] = useState(windowOpen);
@@ -1645,13 +1722,14 @@ export function GameScreen({
                       ),
                     }
                   : {})}
+                onGuessClick={(tileId) => setBinoculars({ tileId })}
                 onTileClick={(tileId) =>
                   tactical
                     ? dispatch({ type: 'tactical', hikerId: tactical.id, tileId })
                     : abilityTile
                       ? setAbilityTileId(tileId)
                       : toolMap
-                        ? setToolTile(tileId)
+                        ? toolOn(tileId)
                         : group.length > 1 && groupAsk?.kind === 'move'
                           ? setGroupAsk({ kind: 'move', tileId })
                           : mode.kind === 'walk' && selected
@@ -1773,7 +1851,7 @@ export function GameScreen({
                         onAction={onAction}
                         onAbility={onAbility}
                         onEndPhase={endPhase}
-                        onPick={setStash}
+                        onPick={onPackPick}
                         onFree={dispatch}
                         onAbandon={setConfirmAbandon}
                         onFeature={() => setShopTile(selected.tileId)}
@@ -1825,7 +1903,7 @@ export function GameScreen({
                         onAction={onAction}
                         onAbility={onAbility}
                         onEndPhase={endPhase}
-                        onPick={setStash}
+                        onPick={onPackPick}
                         onFree={dispatch}
                         onAbandon={setConfirmAbandon}
                         onFeature={() => setShopTile(selected.tileId)}
@@ -1903,17 +1981,7 @@ export function GameScreen({
                   pick={stash}
                   onDispatch={dispatch}
                   onClose={() => setStash(null)}
-                  onMapTool={(itemUid) => {
-                    const name =
-                      ITEMS[selected.inventory.bag.find((i) => i.uid === itemUid)?.itemId ?? '']
-                        ?.name;
-                    setStash(null);
-                    setPendingTile(null);
-                    setMode({ kind: 'tool', itemUid });
-                    setNote(
-                      `Click a tile with a gold ring to use the ${name ?? 'tool'}. Esc to stop.`,
-                    );
-                  }}
+                  onMapTool={(itemUid) => startTool(selected, itemUid)}
                 />
               )}
 
@@ -1992,6 +2060,13 @@ export function GameScreen({
                   settings={minigame.challenge.settings ?? {}}
                   onFinish={(result, spent, skipped) =>
                     dispatch({
+                      type: 'resolveMinigameChallenge',
+                      outcome: outcomeOf(result, skipped),
+                      spent: spendsOf(spent),
+                    })
+                  }
+                  lossesFor={(result, spent, skipped) =>
+                    lossesOf(state, {
                       type: 'resolveMinigameChallenge',
                       outcome: outcomeOf(result, skipped),
                       spent: spendsOf(spent),
@@ -2160,20 +2235,12 @@ export function GameScreen({
                   }}
                 />
               )}
-              {toolTile && toolItem && (
-                <ConfirmDialog
-                  title={`Use the ${ITEMS[toolItem.itemId]?.name ?? 'tool'}?`}
-                  message={`On ${
-                    section.tiles[toolTile] ? tileName(section.tiles[toolTile]) : 'that tile'
-                  }. ${usesAfter(toolItem, ITEMS[toolItem.itemId]?.name ?? 'tool')}`}
-                  confirmLabel="Yes, use it"
-                  cancelLabel="Not now"
-                  onCancel={() => setToolTile(null)}
-                  onConfirm={() => {
-                    const a = toolAction(toolTile);
-                    setToolTile(null);
-                    if (a) dispatch(a);
-                  }}
+              {binoculars && (
+                <BinocularsWindow
+                  state={state}
+                  tileId={binoculars.tileId}
+                  {...(binoculars.usesLeft !== undefined ? { usesLeft: binoculars.usesLeft } : {})}
+                  onClose={() => setBinoculars(null)}
                 />
               )}
               {injuring && (

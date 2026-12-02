@@ -125,6 +125,8 @@ export interface Tile {
   scan?: { has: boolean; kind?: 'challenge' | 'opportunity' | 'trial'; tier?: number };
   /** Binoculars (Phase 12c): the challenges it could be, one of them right, shuffled. */
   guess?: string[];
+  /** Its challenge has had its one roll to drop a tier when Wink revealed it (Prepper II). */
+  lowerRolled?: true;
   /** Shelters placed on this tile, by a hiker or Ruins. */
   shelters?: PlacedShelter[];
   /** Scavenging here gets extra Luck until a phase number (Hungry Animals). */
@@ -149,6 +151,12 @@ export interface Line {
    * 10.5): its path takes their party color. A Move All counts its mover.
    */
   walkedBy?: HikerId;
+  /**
+   * A crossing where there's no line (Trespasser, 42-phase-12e.md, section 15):
+   * made for the move only, never stored. Each hiker who crosses pays this
+   * much more Appetite.
+   */
+  offTrail?: { appetite: number };
 }
 
 export interface Section {
@@ -663,6 +671,8 @@ export interface ScavengeCard {
   taken?: true;
   /** Turned into the weather's node's resources by the weather (Phase 10.6): shows its icon. */
   weather?: WeatherId;
+  /** Greyed out by Fatigued (42-phase-12e.md, section 13): it can't be flipped or taken. */
+  tired?: true;
 }
 
 /** A line in the scavenge window's bonuses pop-over: what's changing this draw, and why. */
@@ -708,6 +718,8 @@ export interface PendingCraft {
   durability?: number;
   /** Food: Appetite added to every bite (Garbage Connoisseur's swaps; Phase 10.7). */
   biteMod?: number;
+  /** Cards greyed out by Fatigued (42-phase-12e.md, section 13): they can't be flipped or kept. */
+  tired?: number[];
   /** What was paid, for the log. */
   paid: PaidSlot[];
 }
@@ -785,6 +797,8 @@ export interface OpenChallenge {
   presses?: Record<string, number>;
   /** A minigame challenge's version, picked by the tile (24-challenges-reset.md, section 4). */
   version?: number;
+  /** Hikers on the tile who sit this one out, and why (Alpha Dog II: "Alpha Dog"). */
+  sitOut?: { hikerId: HikerId; source: string }[];
 }
 
 /**
@@ -901,6 +915,8 @@ export type Action =
   | { type: 'move'; hikerId: HikerId; toTileId: TileId }
   | { type: 'moveAll'; hikerId: HikerId; toTileId: TileId; bring: HikerId[] }
   | { type: 'sleep'; hikerId: HikerId }
+  /** Night: every hiker who hasn't acted and can sleep goes to sleep, in party order (42, section 6). */
+  | { type: 'sleepAll' }
   /** Night only: keeps watch, so hikers on this tile are safe from tonight's night event. */
   | { type: 'keepWatch'; hikerId: HikerId }
   | { type: 'useAbility'; hikerId: HikerId; abilityId: string; choice?: string }
@@ -1585,6 +1601,8 @@ export type GameEventBody =
       caps?: number;
       /** Resources that didn't fit in the hiker's pack and were left behind. */
       noRoom?: number;
+      /** Which ones (42-phase-12e.md, section 1: they show greyed, "No room"). */
+      noRoomIds?: ResourceId[];
       cause: string;
     }
   /** Resources, items or caps a challenge or night event took. */
@@ -1594,6 +1612,8 @@ export type GameEventBody =
       resources: ResourceId[];
       items: ItemId[];
       caps?: number;
+      /** Stats a game stole (Raccoon Shuffle's stat cards; 42-phase-12e.md, section 2). */
+      stats?: Partial<Record<StatName, number>>;
       cause: string;
     }
   | { kind: 'debug'; note: string };

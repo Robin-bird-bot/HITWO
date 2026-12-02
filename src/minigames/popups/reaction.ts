@@ -64,8 +64,14 @@ export const RACCOON_SHUFFLE_POPUP: GamePopup = {
     ),
   rules(s) {
     const t = RS.tiers[tierIn(s)];
+    const steal = RS.steal[tierIn(s)];
     const empty = t.empty + prepNumber(s, P_('lure'));
     return rulesOf(
+      // What the raccoons steal (42-phase-12e.md, section 2).
+      steal.take > 1 &&
+        line(`Each raccoon takes ×${steal.take} of the resource on its card.`, fromTier(3)),
+      steal.statShare > 0 &&
+        line(`Some raccoons steal ${steal.stat} Energy, Appetite or Morale instead.`, fromTier(2)),
       t.fake > 0 &&
         line('Some swaps are fake-outs: two bins start to cross, then go back.', fromTier(2)),
       t.double > 0 && line('Two pairs of bins can swap at once.', fromTier(2)),
@@ -85,7 +91,11 @@ export const RACCOON_SHUFFLE_POPUP: GamePopup = {
   ],
   chips: (s) => ['ONE AT A TIME', ...(s.night === 'on' ? ['NIGHT'] : [])],
   ifFail: [
-    { who: 'each', label: 'Each hiker who picks a raccoon:', value: 'it steals from their pack' },
+    {
+      who: 'each',
+      label: 'Each hiker who picks a raccoon:',
+      value: 'it steals what’s on its card',
+    },
   ],
   bars(s) {
     const t = RS.tiers[tierIn(s)];

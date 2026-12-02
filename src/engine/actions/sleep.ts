@@ -9,7 +9,7 @@ import {
 } from '../effects';
 import { pushEvent } from '../log';
 import { changeStat } from '../stats';
-import type { Action, GameState } from '../types';
+import type { Action, GameState, Hiker } from '../types';
 import { sleepEnergyFor } from '../items/shelters';
 import { findHiker, mustFindHiker, phaseActionReason, spendAction } from './common';
 
@@ -26,6 +26,32 @@ export function validateSleep(state: GameState, action: SleepAction): string | u
     return 'Hikers sleep at night.';
   }
   return undefined;
+}
+
+/**
+ * Sleep All (42-phase-12e.md, section 6): the hikers who haven't acted and
+ * can sleep, in party order. Hikers who can't are skipped.
+ */
+export function sleepAllHikers(state: GameState): Hiker[] {
+  if (state.phase !== 'night') return [];
+  return state.hikers.filter(
+    (h) =>
+      h.status === 'active' && !h.acted && !validateSleep(state, { type: 'sleep', hikerId: h.id }),
+  );
+}
+
+export function validateSleepAll(state: GameState): string | undefined {
+  if (state.phase !== 'night') return 'Hikers sleep at night.';
+  return sleepAllHikers(state).length ? undefined : 'Nobody here can sleep now.';
+}
+
+/** Each of them gets their own sleep (their shelter, Day Napper and so on). */
+export function applySleepAll(state: GameState): void {
+  for (const h of sleepAllHikers(state)) {
+    if (!validateSleep(state, { type: 'sleep', hikerId: h.id })) {
+      applySleep(state, { type: 'sleep', hikerId: h.id });
+    }
+  }
 }
 
 export function applySleep(state: GameState, action: SleepAction): void {

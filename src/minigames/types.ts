@@ -25,6 +25,8 @@ export interface MinigameHiker {
   items?: readonly { uid: string; itemId: string; usesLeft?: number; durability?: number }[];
   /** Their voice's recordings (36-phase-12b.md, section 10), or none. */
   voice?: 'man' | 'woman' | 'dog' | 'cat' | 'plush';
+  /** A Plush hiker: no Appetite (Raccoon Shuffle steals Morale instead). */
+  plush?: true;
 }
 
 /**
@@ -54,6 +56,9 @@ export interface MinigameResult {
 /** A cost: energy, resources lost at random, resources taken (by id), and conditions gained. */
 export interface Pay {
   energy?: number;
+  /** Raccoon Shuffle's stat cards (42-phase-12e.md, section 2). */
+  appetite?: number;
+  morale?: number;
   resources?: number;
   /** Resources taken, by id, one each (Raccoon Shuffle: what the raccoon stole). */
   stolen?: string[];

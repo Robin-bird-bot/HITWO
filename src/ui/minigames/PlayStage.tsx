@@ -5,7 +5,7 @@
  * screen (Challenge Passed or Challenge Failed). A tap there turns the GPS
  * back, and the pop-up shows how it went (with Play again in test mode).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BALANCE } from '../../config/balance';
 import { endInfo } from '../../minigames/catalog';
 import { needsLineUp } from '../../minigames/lineup';
@@ -15,7 +15,7 @@ import type {
   MinigameResult,
   MinigameSettings,
 } from '../../minigames/types';
-import { EndScreen } from './EndScreen';
+import { EndScreen, type EndLoss } from './EndScreen';
 import { LineUp } from './LineUp';
 import { PUZZLES } from './runners';
 import { mgSfx } from './sound';
@@ -25,12 +25,15 @@ export function PlayStage({
   settings,
   hikers,
   seed,
+  lossesFor,
   onDone,
 }: {
   info: MinigameInfo;
   settings: MinigameSettings;
   hikers: readonly MinigameHiker[];
   seed: number;
+  /** A real challenge: what each hiker will lose, for the end screen (42-phase-12e.md, section 1). */
+  lossesFor?(result: MinigameResult): Readonly<Record<string, readonly EndLoss[]>>;
   onDone(result: MinigameResult): void;
 }) {
   const lineUp = !!info.lineUp && needsLineUp(hikers.length);
@@ -38,6 +41,11 @@ export function PlayStage({
   const [order, setOrder] = useState<string[]>(() => hikers.map((h) => h.id));
   const [result, setResult] = useState<MinigameResult | null>(null);
   const end = endInfo(info, settings);
+  // Worked out once the game ends (the engine previews the resolve).
+  const losses = useMemo(
+    () => (result && lossesFor ? lossesFor(result) : undefined),
+    [result, lossesFor],
+  );
 
   // The game counts itself in as it comes up (after Line up): 3, 2, 1, GO.
   useEffect(() => {
@@ -73,6 +81,7 @@ export function PlayStage({
           subtitle={end.subtitle}
           thing={end.thing}
           seed={seed}
+          {...(losses ? { losses } : {})}
           onContinue={() => onDone(result)}
         />
       )}

@@ -1952,6 +1952,20 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Su
 
 **Tests:** `41`, sections 3, 8 and 9, and the old-save id for the Boreal Forest.
 
+
+### Phase 12e (Dec 1 evening)
+
+(New in the Dec 1 evening update: `docs/UPDATE-2026-12-01-phase-12e.md`. The spec is `docs/design/42-phase-12e.md`. Pictures and the working hiker-select prototype: `docs/mockups/phase-12e/`. Art: a snowier `alpine` palette in `public/assets/map/palettes.json` with snowy stamps in `public/assets/map/stamps/alpine/`, and 15 item sprites for Pack It Up in `public/assets/minigames/pack-it-up/items/`.)
+
+**Wyatt's decisions (Dec 1):** Wink's Smith Path replaces his Architect Path; the new paths' classes are Claude's proposal; Gdog's clothes steps say Seamstress; every Pack It Up block becomes its own item.
+
+**Build,** in 3 branches, in order:
+1. **`phase-12e-rules`:** the four finished steps (section 15), Fatigued and Hungry (13), no Not now in scavenging (14), crafting's reveal (4), Sleep All (6), items without confirmations (7), gains and losses (1), the Binoculars pop-up (5), Raccoon Shuffle (2) and Pack It Up (3).
+2. **`phase-12e-hikers`:** Duke, Brutus and the new trees for Mom, Gdog and Wink (20), with the old-save refund; the catalogue trinkets (12); the written-out steps, the yellow and every level in the sidebar (11).
+3. **`phase-12e-screens`:** the round wheel (9) and the map's tools (10); the weather (8), the Alpine (16) and the loading colors (17); hiker select (18) and the cards (19).
+
+**Tests:** `42`, the Tests section.
+
 ---
 
 ## Phase 13: Objectives and scoring

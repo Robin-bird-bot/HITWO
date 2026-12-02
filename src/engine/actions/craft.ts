@@ -13,7 +13,15 @@ import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content/items';
 import { countCrafted, countFoodCrafted } from '../counters';
 import { foodAppetiteEstimate } from '../items/foodValue';
-import { computeCost, fireCraft, fireAction, recipeSubs, wrapsPresents } from '../effects';
+import {
+  computeCost,
+  fireCraft,
+  fireAction,
+  recipeSubs,
+  tiredCards,
+  wrapsPresents,
+} from '../effects';
+import { shuffle } from '../rng';
 import { bagSlots } from '../inventory';
 import {
   autoPay,
@@ -150,7 +158,18 @@ export function applyCraft(state: GameState, action: CraftAction): void {
     paid: slots,
   };
   // Nothing at all could be dealt (no items of the type): the craft ends with nothing.
-  if (!state.crafting.options.length) delete state.crafting;
+  if (!state.crafting.options.length) {
+    delete state.crafting;
+    return;
+  }
+  // Fatigued greys some of the cards, always leaving one (42-phase-12e.md, section 13).
+  const n = Math.min(tiredCards(state, hiker, 'craft'), state.crafting.options.length - 1);
+  if (n > 0) {
+    const all = state.crafting.options.map((_, i) => i);
+    state.crafting.tired = shuffle(state.rng, all)
+      .slice(0, n)
+      .sort((a, b) => a - b);
+  }
 }
 
 /** Cards flipped face up so far, and the flips there are (an older save's deal: every card). */
@@ -168,6 +187,7 @@ export function validateCraftFlip(state: GameState, action: FlipAction): string 
   if (!open.options[action.index]) return 'That card isn’t on the table.';
   const { flipped, flips } = flipsOf(open);
   if (flipped.includes(action.index)) return 'That card is already face up.';
+  if (open.tired?.includes(action.index)) return 'Fatigued: that card is greyed out.';
   if (flipped.length >= flips) return 'No flips left. Keep one of the cards face up.';
   return undefined;
 }
@@ -189,6 +209,7 @@ export function validateCraftTake(state: GameState, action: TakeAction): string 
   if (!open) return 'Nobody is crafting right now.';
   const option = open.options[action.index];
   if (!option) return 'That card isn’t on the table.';
+  if (open.tired?.includes(action.index)) return 'Fatigued: that card is greyed out.';
   // KEEP works once a card is face up (37-item-tiers.md, section 4).
   if (!flipsOf(open).flipped.includes(action.index)) return 'Flip that card over first.';
   const def = ITEMS[option.itemId];

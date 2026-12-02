@@ -690,3 +690,26 @@
   background: var(--paper);
   color: var(--ink);
 }
+
+/* Greyed out by Fatigued (42-phase-12e.md, section 13): face down, with a small "z". */
+.tired {
+  position: relative;
+  filter: grayscale(1) brightness(0.72);
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.tired > * {
+  pointer-events: none;
+}
+
+.tiredMark {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  font-family: var(--font-pixel);
+  font-size: 34px;
+  line-height: 1;
+  color: #f1eadb;
+  text-shadow: 0 1px 0 #1d2220;
+}

@@ -469,8 +469,37 @@ button.itemCard:focus-visible > * {
 
 .footer {
   display: flex;
+  flex-direction: column;
   gap: 8px;
   padding-top: 4px;
+}
+
+/* SLEEP ALL, above the End button at night (42-phase-12e.md, section 6). */
+.sleepAll {
+  height: 44px;
+  border-radius: 12px;
+  border: 2px solid rgba(205, 166, 238, 0.45);
+  background: #262d4d;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.sleepAll:hover {
+  background: #2f3860;
+}
+
+.sleepAllLabel {
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+}
+
+.sleepAllSub {
+  font-size: 12px;
+  color: var(--text-muted);
 }
 
 .blueprints {
@@ -528,7 +557,7 @@ button.itemCard:focus-visible > * {
   font-size: 11px;
 }
 
-/* Resources and bag items you can click (to give or return). */
+/* Resources and bag items you can click or drag (42-phase-12e.md, section 7). */
 button.resource,
 button.itemCard {
   padding: 0;

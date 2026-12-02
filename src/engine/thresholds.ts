@@ -9,6 +9,7 @@ import { moraleLuck } from './scavenge/rarity';
 import type { Action, Hiker } from './types';
 
 const T = BALANCE.thresholds;
+const TE = BALANCE.thresholdEffects;
 
 const P = BALANCE.plush;
 const plush = (h: Hiker) => h.family === 'plush';
@@ -102,6 +103,19 @@ export function thresholdSources(h: Hiker): EffectSource[] {
           if (q.role === 'brought' && canBeBrought) return undefined;
           return `Fatigued: can only sleep at night (Energy ${T.fatigued} or less).`;
         },
+        // Energy actions are worse (42-phase-12e.md, section 13).
+        tiredCards: (deal) =>
+          deal === 'scavenge' ? TE.fatigued.scavengeGreyed : TE.fatigued.craftGreyed,
+        modifyCraft: () => ({
+          source: 'Fatigued',
+          label: `Fatigued: ${TE.fatigued.craftQuality} Quality lower`,
+          tone: 'warning',
+          quality: -TE.fatigued.craftQuality,
+        }),
+        modifyGain: (q) =>
+          q.key === 'tend.abundance'
+            ? { source: 'Fatigued', flat: TE.fatigued.tendAbundance - BALANCE.abundance.tend }
+            : undefined,
       },
     });
   }
@@ -130,14 +144,23 @@ export function thresholdSources(h: Hiker): EffectSource[] {
       kind: 'threshold',
       name: 'Hungry',
       hooks: {
+        // It no longer stops scavenging (42-phase-12e.md, section 13).
         canAct(q) {
-          if (q.role !== 'actor') return undefined;
-          if (q.action.type === 'scavenge') {
-            return `Hungry: too hungry to scavenge (Appetite ${T.hungry} or less).`;
-          }
-          if (q.action.type !== 'moveAll') return undefined;
+          if (q.role !== 'actor' || q.action.type !== 'moveAll') return undefined;
           return `Hungry: can't move the group (Appetite ${T.hungry} or less).`;
         },
+        modifyScavenge: () => ({
+          source: 'Hungry',
+          label: `Hungry: −${TE.hungry.luck} Luck`,
+          tone: 'warning',
+          luck: -TE.hungry.luck,
+        }),
+        modifyCraft: () => ({
+          source: 'Hungry',
+          label: `Hungry: −${TE.hungry.luck} Luck`,
+          tone: 'warning',
+          luck: -TE.hungry.luck,
+        }),
       },
     });
   }

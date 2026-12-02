@@ -61,6 +61,12 @@ const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
 /** Where a hauled bin ends up: up in the woods. */
 const WOODS_Y = 24;
 const resourceName = (id: string) => RESOURCE_NAME.get(id) ?? id;
+const STAT_WORD = { energy: 'Energy', appetite: 'Appetite', morale: 'Morale' } as const;
+/** "2 Wood", "2 Morale". */
+const cardWords = (card: Card) =>
+  card.kind === 'resource'
+    ? `${card.count} ${resourceName(card.id)}`
+    : `${card.amount} ${STAT_WORD[card.stat]}`;
 
 export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
@@ -72,6 +78,7 @@ export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }
         night: nightPick === 'on' || nightPick === 'off' ? nightPick : 'auto',
         // The hikers' packs (the testing tab's Packs control makes them up).
         packs: Object.fromEntries(hikers.map((h) => [h.id, h.pack ?? testPack(seed, h.id)])),
+        plush: hikers.filter((h) => h.plush).map((h) => h.id),
         // Prepare (20-challenge-popup.md, section 7).
         extraEmpty: prepNumber(settings, 'prep.lure'),
         extraSwapSec: prepNumber(settings, 'prep.slowShuffle'),
@@ -205,10 +212,16 @@ export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }
       <img
         className={`${ui.sprite} ${styles.icon}`}
         style={{ left: C.icon[0], top: C.icon[1] }}
-        src={asset(`resources-green/${card.kind === 'resource' ? card.id : 'energy'}.png`)}
-        alt={card.kind === 'resource' ? resourceName(card.id) : 'Energy'}
+        src={asset(`resources-green/${card.kind === 'resource' ? card.id : card.stat}.png`)}
+        alt={cardWords(card)}
         draggable={false}
       />
+      {/* ×2, ×3 or a stat's amount (42-phase-12e.md, section 2). */}
+      {(card.kind === 'stat' || card.count > 1) && (
+        <span className={styles.amount}>
+          {card.kind === 'resource' ? `×${card.count}` : card.amount}
+        </span>
+      )}
       <span className={styles.stick} style={{ left: C.w / 2 - 0.75, top: C.h }} />
     </span>
   );
@@ -286,11 +299,7 @@ export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }
             <img
               className={`${ui.sprite} ${styles.raccoon}`}
               src={can('raccoon-up.png')}
-              alt={
-                bin.card.kind === 'resource'
-                  ? `A raccoon holding ${resourceName(bin.card.id)}`
-                  : 'A raccoon holding energy'
-              }
+              alt={`A raccoon holding ${cardWords(bin.card)}`}
               draggable={false}
               style={{ left: x - CAN_W / 2, top: canTop - 12 }}
             />
@@ -342,9 +351,7 @@ export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }
   const verdict =
     pickedBin && (game.phase === 'open' || game.phase === 'after')
       ? pickedBin.card
-        ? pickedBin.card.kind === 'resource'
-          ? `−1 ${resourceName(pickedBin.card.id).toUpperCase()}`
-          : `−${RS.raccoonEnergy} ENERGY`
+        ? `−${pickedBin.card.kind === 'resource' ? pickedBin.card.count : pickedBin.card.amount} ${(pickedBin.card.kind === 'resource' ? resourceName(pickedBin.card.id) : STAT_WORD[pickedBin.card.stat]).toUpperCase()}`
         : 'EMPTY! NOTHING TAKEN'
       : null;
 

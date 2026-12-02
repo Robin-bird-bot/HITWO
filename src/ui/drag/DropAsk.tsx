@@ -1,7 +1,8 @@
 /**
- * A small question where something was dropped, for drops that can't be
- * undone (Nov 14 update): eat this, place this shelter, give it or have them
- * eat it. Esc, Cancel or a click elsewhere closes it without doing anything.
+ * A small menu where something was dropped (42-phase-12e.md, section 7): a
+ * pack thing let go over the trail map offers its use and DROP, or RETURN TO
+ * NATURE. Choosing doesn't ask again. The ×, Esc or a click elsewhere closes it
+ * without doing anything, and the thing stays in the pack.
  */
 import { useEffect, useRef } from 'react';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
@@ -10,6 +11,8 @@ import styles from './DropAsk.module.css';
 export interface DropAskOption {
   label: string;
   onChoose(): void;
+  /** DROP shows in red. */
+  tone?: 'danger';
 }
 
 export interface DropAskProps {
@@ -54,18 +57,21 @@ export function DropAsk({ at, title, text, options, onCancel }: DropAskProps) {
       role="dialog"
       aria-label={title}
     >
-      <span className={styles.title}>{title}</span>
+      <span className={styles.head}>
+        <span className={styles.title}>{title}</span>
+        <button type="button" className={styles.close} aria-label="Cancel" onClick={onCancel}>
+          ×
+        </button>
+      </span>
       {text && <span className={styles.text}>{text}</span>}
       <div className={styles.buttons}>
-        <button type="button" className={styles.cancel} onClick={onCancel}>
-          Cancel
-        </button>
         {options.map((o, i) => (
           <button
             key={o.label}
-            ref={i === options.length - 1 ? first : undefined}
+            ref={i === 0 ? first : undefined}
             type="button"
             className={styles.choose}
+            data-tone={o.tone}
             onClick={o.onChoose}
           >
             {o.label}

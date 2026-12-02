@@ -43,7 +43,12 @@ export interface Piece {
   cells: Cell[];
   /** Quarter turns clockwise (0 to 3). */
   rot: number;
+  /** Its name, from the old gear pictures (kept for the piece's name). */
   gear: string;
+  /** One item per cell, in `cells` order (42-phase-12e.md, section 3): turning keeps each with its cell. */
+  items: string[];
+  /** Which of the light green shades it takes (in turn). */
+  shade: number;
   /** Where it sits in the pack (its turned cells' top-left), if placed. */
   at: Cell | null;
   /** The cut it was made from: where it fits, and at what turn (for checking, and the bot). */
@@ -179,11 +184,19 @@ function packFor(s: Pick<PackItUpState, 'tier' | 'options' | 'seed'>, k: number)
         at: null,
         home: { col: minC, row: minR },
         homeRot: rot,
+        items: [],
+        shade: 0,
       };
     }),
   );
   // Draw each shape at a random turn in the tray.
   const tray = pieces.map((p) => ({ ...p, rot: Math.floor(nextFloat(rng) * 4) }));
+  // Its items, from a stream of their own so the cut stays as it was.
+  const itemRng = seedRng(s.seed * 31 + k * 7 + 2);
+  tray.forEach((p, i) => {
+    p.items = shuffle(itemRng, [...PU.items]).slice(0, p.cells.length);
+    p.shade = i % PU.shades.length;
+  });
   const biggest = s.options.sack
     ? ([...tray].sort((a, b) => b.cells.length - a.cells.length)[0]?.id ?? null)
     : null;

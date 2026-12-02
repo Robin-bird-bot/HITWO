@@ -48,6 +48,8 @@ interface MapTileProps {
   onWonder?(): void;
   /** The trailhead's kiosk: opens the Trail Infoboard. */
   onInfoboard?(): void;
+  /** Binoculars looked here: the mark opens their window again, look only (42, section 5). */
+  onGuess?(): void;
   /** Settings → Testing → Show placed cards: show the card placed here, still hidden. */
   showPlaced?: boolean;
   /** The checkpoint: its number (1, 2…), whether it's the summit, and who has checked in. */
@@ -83,6 +85,7 @@ export function MapTile({
   onRevealed,
   onWonder,
   onInfoboard,
+  onGuess,
   showPlaced,
   checkpoint = { number: 1, summit: false, checkedIn: 0, total: 4 },
   drop,
@@ -262,6 +265,22 @@ export function MapTile({
       {showPlaced && tile.revealedCard?.hidden && !tile.visited && (
         <PlacedName cardId={tile.revealedCard.cardId} alternative={tile.revealedCard.alternative} />
       )}
+
+      {tile.guess?.length && !tile.visited && onGuess ? (
+        <button
+          type="button"
+          className={styles.guessMark}
+          {...tipProps(`Binoculars: one of ${tile.guess.length} challenges. Click to see them.`)}
+          aria-label="See what Binoculars saw here"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onGuess();
+          }}
+        >
+          <Icon name="binoculars" size={14} strokeWidth={2.5} />
+        </button>
+      ) : null}
 
       {onInfoboard && (
         <button

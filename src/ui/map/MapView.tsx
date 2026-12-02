@@ -62,6 +62,8 @@ interface MapViewProps {
   onWonderClick?(tileId: string): void;
   /** The trailhead's kiosk was tapped (only when the biome has a Trail Infoboard). */
   onInfoboardClick?(): void;
+  /** A tile's binoculars mark: opens what Binoculars saw there (42-phase-12e.md, section 5). */
+  onGuessClick?(tileId: string): void;
   /** Settings → Testing → Show placed cards: every tile shows its placed card. */
   showPlaced?: boolean;
   /** Scouting just happened: tiles swept, and maybe counts to show where. */
@@ -164,6 +166,7 @@ export function MapView({
   onRevealedClick,
   onWonderClick,
   onInfoboardClick,
+  onGuessClick,
   showPlaced,
   fx = [],
   overlay,
@@ -285,7 +288,7 @@ export function MapView({
       data-routes={routes || undefined}
       data-style={mapStyle}
       style={table ? tableStyle(camera) : undefined}
-      {...(itemDrag ? mapDrop.props() : {})}
+      {...(itemDrag ? { ...mapDrop.props(), 'data-drop-exact': '' } : {})}
       onPointerDown={onPointerDown}
       onClickCapture={(e) => {
         // A drag shouldn't also count as a click on whatever it ended over.
@@ -330,6 +333,7 @@ export function MapView({
               mark={marks?.[t.id]}
               onRevealed={onRevealedClick ? () => onRevealedClick(t.id) : undefined}
               onWonder={onWonderClick ? () => onWonderClick(t.id) : undefined}
+              {...(onGuessClick ? { onGuess: () => onGuessClick(t.id) } : {})}
               {...(t.kind === 'trailhead' && onInfoboardClick
                 ? { onInfoboard: onInfoboardClick }
                 : {})}

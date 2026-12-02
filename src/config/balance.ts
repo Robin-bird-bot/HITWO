@@ -117,6 +117,17 @@ export const BALANCE = {
     exhausted: 3, // Energy
   },
 
+  /**
+   * What Fatigued and Hungry do (42-phase-12e.md, section 13). Fatigued: the
+   * scavenge deal greys [2] cards and the crafting deal [6], what's left to
+   * craft is [1] Quality lower, and Tend raises Abundance by [1]. Hungry:
+   * −[1] Luck. TODO(wyatt): first guesses.
+   */
+  thresholdEffects: {
+    fatigued: { scavengeGreyed: 2, craftGreyed: 6, craftQuality: 1, tendAbundance: 1 },
+    hungry: { luck: 1 },
+  },
+
   injuries: {
     /** The 3rd injury passes a hiker out. TODO(wyatt): injuries stop there, so a passed-out hiker gains no more. */
     passOutAt: 3,
@@ -3233,8 +3244,22 @@ export const BALANCE = {
       /** The picked bin open on its own, then every bin open (seconds). */
       pickedSec: 0.8,
       afterSec: 1,
-      /** A raccoon with an energy card takes this much energy. */
+      /** A raccoon with an energy card takes this much energy (Tier I, once the pack runs out). */
       raccoonEnergy: 1,
+      /**
+       * What each raccoon steals, by tier (42-phase-12e.md, section 2): a
+       * resource card takes [1, 1, 2, 2, 3] of its resource (never more than
+       * the hiker carries); [0, 15, 25, 35, 50]% of the raccoons steal a stat
+       * instead (Energy, Appetite or Morale, [equal chance]), [1, 1, 2, 2, 3]
+       * of it. TODO(wyatt): first guesses.
+       */
+      steal: {
+        1: { take: 1, statShare: 0, stat: 1 },
+        2: { take: 1, statShare: 0.15, stat: 1 },
+        3: { take: 2, statShare: 0.25, stat: 2 },
+        4: { take: 2, statShare: 0.35, stat: 2 },
+        5: { take: 3, statShare: 0.5, stat: 3 },
+      } as Readonly<Record<MgTier, { take: number; statShare: number; stat: number }>>,
       /** Night: the light around the pointer (across, units), its soft edge, and how dark the rest is. */
       light: 40,
       lightEdge: 6,
@@ -3471,6 +3496,30 @@ export const BALANCE = {
       fiveFrom: 4,
       sizes: [2, 3, 3, 4, 4, 4, 5] as const,
       gear: ['map', 'lantern', 'rope', 'sleeping-bag', 'boots', 'pot', 'tent', 'stove'] as const,
+      /**
+       * Every block is an item (42-phase-12e.md, section 3): the 14 × 14
+       * sprites in minigames/pack-it-up/items/, one per cell, no repeats in a
+       * piece. Pieces take these [3] light green shades in turn, so they stay
+       * apart. TODO(wyatt): the shades.
+       */
+      items: [
+        'can',
+        'sock',
+        'apple',
+        'flashlight',
+        'bottle',
+        'mug',
+        'matches',
+        'banana',
+        'paper',
+        'compass',
+        'firstaid',
+        'mitten',
+        'granola',
+        'map',
+        'rope',
+      ] as const,
+      shades: ['#C9D3A8', '#B3C08F', '#DCE4BE'] as const,
       foodSec: 10,
     },
 
@@ -5290,6 +5339,21 @@ export const BALANCE = {
      * TODO(wyatt): [1.5 s].
      */
     recipeCycleMs: 1500,
+    /**
+     * After the pick in a crafting deal (42-phase-12e.md, section 4): the
+     * cards not flipped turn over this far apart, then the window waits this
+     * long before it moves on. TODO(wyatt): [60 ms], [0.8 s].
+     */
+    craftReveal: { gapMs: 60, holdMs: 800 },
+    /**
+     * Gains and losses by the party frames (42-phase-12e.md, section 1): a
+     * strip holds [2.5 s] plus [0.3 s] for each chip after the first; several
+     * for one hiker come [0.4 s] apart. A drop that can't be given shows why
+     * on the frame for [2.5 s]. TODO(wyatt): first guesses.
+     */
+    strips: { holdMs: 2500, perChipMs: 300, gapMs: 400, outMs: 450, noteMs: 2500 },
+    /** SLEEP ALL shows at night while at least this many hikers haven't acted (42-phase-12e.md, section 6). TODO(wyatt): [2]. */
+    sleepAllFrom: 2,
     /**
      * The side grid's action buttons (Actions setting: Side grid) at this
      * share of their old size (39-phase-12c.md, #18). Text keeps a readable

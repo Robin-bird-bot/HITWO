@@ -153,3 +153,20 @@ describe('the demo bot', () => {
     }
   });
 });
+
+describe('every block is an item (42-phase-12e.md, section 3)', () => {
+  it('each piece has one item per cell, none repeated in a piece, the same for the same seed', () => {
+    const PU = BALANCE.minigames.packItUp;
+    for (const seed of [1, 2, 3]) {
+      const s = ready(newPackItUp({ tier: 3 }, ['finn'], seed));
+      const again = ready(newPackItUp({ tier: 3 }, ['finn'], seed));
+      s.pieces.forEach((p, i) => {
+        expect(p.items).toHaveLength(p.cells.length);
+        expect(new Set(p.items).size).toBe(p.items.length);
+        for (const it of p.items) expect(PU.items).toContain(it);
+        expect(p.shade).toBe(i % PU.shades.length);
+        expect(again.pieces[i]?.items).toEqual(p.items);
+      });
+    }
+  });
+});

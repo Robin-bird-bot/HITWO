@@ -180,7 +180,7 @@ export function conditionChips(h: Hiker): ConditionChip[] {
       key: 'hungry',
       icon: 'utensils',
       kind: 'state',
-      label: 'Hungry: can’t scavenge or move the group',
+      label: `Hungry: can’t move the group; −${BALANCE.thresholdEffects.hungry.luck} Luck`,
     });
   }
   if (states.includes('veryLowStuffing')) {
@@ -210,7 +210,7 @@ export function conditionChips(h: Hiker): ConditionChip[] {
       key: 'fatigued',
       icon: 'battery',
       kind: 'state',
-      label: 'Fatigued: at night, can only sleep',
+      label: 'Fatigued: at night, can only sleep; Energy actions are worse',
     });
   }
   if (h.injuries > 0) {

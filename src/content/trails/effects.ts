@@ -533,18 +533,22 @@ const prepper: Hooks = {
       for (let i = 0; i < n && pool.length; i++) {
         const t = ctx.pick(pool);
         pool.splice(pool.indexOf(t), 1);
+        // Prepper II rolls when a challenge is shown (prepperII, below).
         ctx.showCard(t.id, 'Prepper');
-        // Prepper II: a chance it drops a tier.
-        const lower = stepLevelOf(ctx.self, PREPPER_II)
-          ? atLv(ctx, PREPPER_II, B.prepperII.lower)
-          : 0;
-        if (kind === 'challenge' && lower && (lower >= 1 || ctx.roll(lower)))
-          ctx.lowerChallenge(t.id, 'Prepper II');
       }
     };
     show('challenge', atLv(ctx, PREPPER, B.prepper.challenges));
     show('opportunity', atLv(ctx, PREPPER, B.prepper.opportunities));
   },
+};
+/**
+ * Prepper II (42-phase-12e.md, section 15): every challenge Wink reveals,
+ * however he reveals it (Prepper, a tool or trinket he uses, his own
+ * Infoboard check), has its one roll to drop a tier.
+ */
+const prepperII: Hooks = {
+  onRevealChallenge: (e, ctx) =>
+    ctx.lowerOnce(e.tileId, atLv(ctx, PREPPER_II, B.prepperII.lower), 'Prepper II'),
 };
 /** Tinkerer: 1 random Tier I tool blueprint Wink doesn't know, each time it's learned or pressed again. */
 const tinkerer: Hooks = {
@@ -698,6 +702,13 @@ const alphaDog: Hooks = {
     ctx.changeStat(ctx.self, 'appetite', atLv(ctx, ALPHA, B.alphaDog.discount), 'Alpha Dog');
   },
 };
+/** Alpha Dog II, levels 1–3: each hiker Cody brings onto a challenge may sit it out. */
+const alphaSkip: Hooks = {
+  bringsPast: (ctx) => {
+    const lvl = stepLevelOf(ctx.self, ALPHA_II);
+    return lvl >= 1 && lvl <= B.alphaDogII.skip.length ? atLv(ctx, ALPHA_II, B.alphaDogII.skip) : 0;
+  },
+};
 /** Alpha Dog II (level 4) and III: Cody takes the harm for the hikers on his tile. */
 const alphaHarm: Hooks = {
   takesGroupHarm: (ctx) =>
@@ -756,6 +767,25 @@ const waterDogIII: Hooks = {
 };
 
 // ── Grandpa Sherman ────────────────────────────────────────────────────────
+
+const TRESPASS = 'sherman-trekker-t1';
+const TRESPASS_II = 'sherman-trekker-t2';
+/**
+ * Trespasser (42-phase-12e.md, section 15): Sherman can cross to a tile beside
+ * his with no line, moving alone, for extra Appetite; Trespasser III's Move
+ * All crosses too, each hiker paying their own extra.
+ */
+const trespasser = (group: boolean): Hooks => ({
+  crossesOffTrail: (via, ctx) =>
+    via === 'move' || group ? atLv(ctx, TRESPASS, B.trespasser.appetite) : undefined,
+});
+/** Trespasser II: moving alone, a chance not to set off the challenge where he lands. */
+const trespasserII: Hooks = {
+  slipsPast: (_e, ctx) => {
+    const chance = atLv(ctx, TRESPASS_II, B.trespasserII.skip);
+    return chance >= 1 || ctx.roll(chance);
+  },
+};
 
 const TANK = 'sherman-leader-t1';
 const TANK_III = 'sherman-leader-t3';
@@ -955,12 +985,9 @@ const redPack = (tier: 1 | 2 | 3): Hooks => ({
       : undefined,
   ...(tier >= 2
     ? {
-        keepsActionWhenBrought: (ctx: QueryContext) =>
-          !!redMover(
-            ctx,
-            ctx.state.hikers.find((h) => h.id !== ctx.self.id && h.tileId === ctx.self.tileId)?.id,
-            tier === 3,
-          ),
+        // Whoever else comes along, and in whatever order they were picked (42, section 15).
+        keepsActionWhenBrought: (ctx: QueryContext, e: { leaderId: string }) =>
+          !!redMover(ctx, e.leaderId, tier === 3),
       }
     : {}),
   onMove: (e, ctx) => {
@@ -1051,7 +1078,7 @@ export const STEP_EFFECTS: Readonly<Record<string, StepEffect>> = {
   'wink-architect-t3': { hooks: merge(arch[0]!, arch[1]!, arch[2]!) },
   [PREPPER]: { hooks: prepper },
   'wink-packer-t2': { hooks: tinkerer },
-  [PREPPER_II]: { hooks: prepper },
+  [PREPPER_II]: { hooks: merge(prepper, prepperII) },
 
   // Wyatt
   [RAIN]: { hooks: rainLover },
@@ -1069,8 +1096,8 @@ export const STEP_EFFECTS: Readonly<Record<string, StepEffect>> = {
 
   // Cody
   [ALPHA]: { hooks: alphaDog },
-  [ALPHA_II]: { toggle: { on: merge(alphaDog, alphaHarm), off: alphaDog } },
-  'cody-leader-t3': { toggle: { on: merge(alphaDog, alphaHarm), off: alphaDog } },
+  [ALPHA_II]: { toggle: { on: merge(alphaDog, alphaSkip, alphaHarm), off: alphaDog } },
+  'cody-leader-t3': { toggle: { on: merge(alphaDog, alphaSkip, alphaHarm), off: alphaDog } },
   [FIEND]: { hooks: foodFiend(true) },
   [BELLY]: { hooks: biggerBelly },
   'cody-hardy-t3': { hooks: foodFiend(false) },
@@ -1082,10 +1109,9 @@ export const STEP_EFFECTS: Readonly<Record<string, StepEffect>> = {
   [TANK]: { hooks: tankButt },
   'sherman-leader-t2': { hooks: merge(tankButt, tankButtII) },
   [TANK_III]: { hooks: merge(tankButt, tankButtII, tankButtIII) },
-  // Crossing where there's no line needs the move rules to change: not in yet.
-  'sherman-trekker-t1': { hooks: {}, waitsOn: 'crossing without a line' },
-  'sherman-trekker-t2': { hooks: {}, waitsOn: 'crossing without a line' },
-  'sherman-trekker-t3': { hooks: {}, waitsOn: 'crossing without a line' },
+  [TRESPASS]: { hooks: trespasser(false) },
+  [TRESPASS_II]: { hooks: merge(trespasser(false), trespasserII) },
+  'sherman-trekker-t3': { hooks: merge(trespasser(true), trespasserII) },
   [NAPPER]: { hooks: dayNapper(false) },
   [NAPPER_II]: { hooks: dayNapper(true) },
   [NAPPER_III]: { hooks: merge(dayNapper(true), dayNapperIII) },

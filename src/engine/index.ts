@@ -77,6 +77,7 @@ export {
   type ThresholdState,
 } from './thresholds';
 export { adjacentTileIds, hikersOnTile, isAlone, lineBetween } from './map';
+export { offTrailTargets } from './offTrail';
 export { isSheltered } from './actions/sleep';
 export { sleepEnergyFor } from './items/shelters';
 export { SAVE_VERSION, serialize, deserialize, type LoadResult, type LoadFailure } from './save';
@@ -244,3 +245,4 @@ export type { CraftModifier } from './effects';
 export { mapTargets } from './items/scout';
 export { deploymentsOf, shelterDeployments, shelterOn } from './items/shelters';
 export { foodAppetiteEstimate } from './items/foodValue';
+export { sleepAllHikers } from './actions/sleep';

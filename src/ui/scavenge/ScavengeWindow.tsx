@@ -4,8 +4,9 @@
  * flip it (or Flip all), click a flipped card to pick it, then Take. Choice
  * cards open a row of chips to pick the exact resource or item.
  *
- * "Not now" closes it for free until a card has been flipped. After that a
- * card has to be taken. Enter takes the picked card; Esc is "Not now".
+ * Once it opens, a card has to be taken (42-phase-12e.md, section 14): there's
+ * no Not now, and Esc does nothing. Enter takes the picked card. Fatigued
+ * greys some cards with a "z" (section 13): they can't be flipped or taken.
  *
  * A Sack keeps more cards: after the first take the window comes back with
  * that card marked Taken, for another take or Done.
@@ -129,13 +130,14 @@ export function ScavengeWindow({
         }
       : null;
   const takeReason = take ? validateAction(state, take) : null;
-  const canCancel = !!open && !open.took && open.cards.every((c) => !c.flipped);
+  // Only when no card can be taken at all (a full bag and only items) can it close without one.
+  const stuck = !!open && !open.took && validateAction(state, { type: 'scavengeCancel' }) === null;
   const canFinish = !!open?.took;
 
-  // Enter takes the picked card; Esc is "Not now" while it's allowed.
+  // Enter takes the picked card; Esc only closes a Sack's window (Done).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && (canCancel || canFinish)) onCancel();
+      if (e.key === 'Escape' && canFinish) onCancel();
       if (e.key === 'Enter' && take && !takeReason) {
         e.preventDefault();
         onTake(take);
@@ -173,7 +175,7 @@ export function ScavengeWindow({
     nodes.length > 1
       ? `linear-gradient(100deg, ${GROUND[nodes[0]!]} 45%, ${GROUND[nodes[1]!]} 55%)`
       : GROUND[nodes[0] ?? 'forest'];
-  const anyDown = !!open?.cards.some((c) => !c.flipped && !c.taken);
+  const anyDown = !!open?.cards.some((c) => !c.flipped && !c.taken && !c.tired);
   const anyUp = !!open?.cards.some((c) => c.flipped && !c.taken);
   const message = !open
     ? ''
@@ -184,13 +186,13 @@ export function ScavengeWindow({
           ? 'Click a face-up card to pick it, or flip another.'
           : 'Click a card to pick it.'
         : anyDown
-          ? `${brush ? 'Drag across a card to brush it clear.' : 'Click a card to flip it.'}${
-              canCancel ? ' Not now is free until you look.' : ''
-            }`
+          ? brush
+            ? 'Drag across a card to brush it clear.'
+            : 'Click a card to flip it.'
           : 'Pick one card to keep.';
   const flipAll = async () => {
     if (!open) return;
-    const down = open.cards.flatMap((c, i) => (c.flipped || c.taken ? [] : [i]));
+    const down = open.cards.flatMap((c, i) => (c.flipped || c.taken || c.tired ? [] : [i]));
     if (brush) {
       for (const i of down) {
         await covers.current.get(i)?.brushAll();
@@ -307,6 +309,21 @@ export function ScavengeWindow({
                           />
                           <span className={styles.takenLabel}>TAKEN</span>
                         </div>
+                      ) : c.tired ? (
+                        <div className={styles.tired} title="FATIGUED" aria-label="Fatigued">
+                          <ScavCard
+                            card={c}
+                            size={size}
+                            faceUp={false}
+                            caption={simple ? 'simple' : 'full'}
+                            backCaption="FATIGUED"
+                            selected={false}
+                            onClick={() => undefined}
+                          />
+                          <span className={styles.tiredMark} aria-hidden="true">
+                            z
+                          </span>
+                        </div>
                       ) : brush && !c.flipped ? (
                         <Covered
                           ref={(h) => {
@@ -418,14 +435,15 @@ export function ScavengeWindow({
                   <Icon name="dice" size={16} /> Reroll · {reroll.left}
                 </button>
               )}
-              {canCancel && (
+              {stuck && (
                 <button
                   type="button"
                   className={styles.secondary}
                   onClick={onCancel}
                   data-sound="ui.cancel"
+                  title="No card here can be taken."
                 >
-                  Not now
+                  Close
                 </button>
               )}
               {canFinish && (

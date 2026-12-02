@@ -1176,6 +1176,36 @@
   cursor: default;
 }
 
+/* Fatigued (42-phase-12e.md, section 13): greyed, face down, with a small "z". */
+.card[data-tired] .back {
+  filter: grayscale(1) brightness(0.62);
+  opacity: 0.7;
+}
+
+.card[data-tired]:disabled {
+  cursor: not-allowed;
+}
+
+.tiredMark {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  font-family: var(--font-pixel);
+  font-size: 30px;
+  line-height: 1;
+  color: #f1eadb;
+  text-shadow: 0 1px 0 #1d2220;
+}
+
+/* After the pick (section 4): the rest turn over greyed; the kept card stays lit. */
+.card[data-gone] .flip {
+  filter: grayscale(0.85) brightness(0.7);
+}
+
+.deal[data-after] {
+  cursor: pointer;
+}
+
 /* No flips left: the face-down cards dim. */
 .card[data-spent] .back {
   filter: saturate(0.4) brightness(0.7);

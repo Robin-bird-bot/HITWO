@@ -296,6 +296,7 @@ export function ChallengePopup({
             </div>
             <div>
               {challenge.flavor && <p className={styles.flavor}>{challenge.flavor}</p>}
+              {challenge.note && <p className={styles.note}>{challenge.note}</p>}
               <span className={styles.chips}>
                 {chips.map((c, i) => (
                   <span key={`${c}${i}`} className={styles.chip} data-dark={i === 0 || undefined}>

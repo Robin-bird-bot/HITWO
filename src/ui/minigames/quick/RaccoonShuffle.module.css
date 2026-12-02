@@ -43,6 +43,17 @@
   height: 12px;
 }
 
+/* ×2, ×3, or a stat's amount: a tiny pixel number under the icon. */
+.amount {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  line-height: 1;
+  color: #1d2918;
+}
+
 .stick {
   position: absolute;
   width: 1.5px;

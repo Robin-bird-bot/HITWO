@@ -11,6 +11,7 @@ import {
   hikersOnTile,
   moveAllCost,
   moveCost,
+  offTrailTargets,
   STAT_NAMES,
   validateAction,
   type Action,
@@ -35,9 +36,15 @@ function actionFor(hiker: Hiker, mode: MoveMode, toTileId: TileId): Action {
     : { type: 'moveAll', hikerId: hiker.id, toTileId, bring: mode.bring };
 }
 
-/** Every connected tile, and whether the hiker can move there now. */
+/**
+ * Every connected tile, and whether the hiker can move there now. A hiker who
+ * can cross where there's no line (Trespasser) also gets the tiles beside
+ * theirs that no line joins.
+ */
 export function moveTargets(state: GameState, hiker: Hiker, mode: MoveMode): MoveTarget[] {
-  return adjacentTileIds(state.section, hiker.tileId).map((tileId) => ({
+  const lined = adjacentTileIds(state.section, hiker.tileId);
+  const off = offTrailTargets(state, hiker, mode.kind).filter((id) => !lined.includes(id));
+  return [...lined, ...off].map((tileId) => ({
     tileId,
     reason: validateAction(state, actionFor(hiker, mode, tileId)),
   }));

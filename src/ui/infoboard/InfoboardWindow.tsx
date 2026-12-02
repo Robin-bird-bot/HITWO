@@ -15,6 +15,7 @@
  * The clink plays as the acorn lands (`infoboard.clink`); the shake rattles.
  * Every part is CSS or SVG over the 8 textures in `public/assets/infoboard/`.
  */
+import { CARDS } from '../../content/challenges';
 import { useOpenSound } from '../../audio/uiSounds';
 import { sfx } from '../../audio/engine';
 import {
@@ -663,6 +664,15 @@ function PrintedMap({ state, biome }: { state: GameState; biome: string }) {
   const { tiles, r, lines } = miniMap(state.section, 306, 338, 30);
   const at = (y: number) => y + 6;
   const found = new Set(boardOf(state).found);
+  /** "Sketchy Bridge, Bee Trouble or Lost Trail" where Binoculars looked. */
+  const guessOf = (id: string) => {
+    const tile = state.section.tiles[id];
+    if (!tile?.guess?.length || tile.visited) return undefined;
+    const names = tile.guess.map((c) => CARDS[c]?.name ?? c);
+    return names.length > 1
+      ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
+      : (names[0] ?? '');
+  };
   return (
     <>
       <div className={styles.map}>
@@ -751,6 +761,22 @@ function PrintedMap({ state, biome }: { state: GameState; biome: string }) {
                   <rect x="0" y="0" width="2.5" height="30" fill="#2c2a24" />
                   <text x="28" y="12">
                     CHECKPOINT
+                  </text>
+                </g>
+              ) : guessOf(t.id) ? (
+                // Binoculars looked here (42-phase-12e.md, section 5): the options, on hover.
+                <g key={t.id}>
+                  <title>{`Binoculars: one of ${guessOf(t.id)}`}</title>
+                  <circle
+                    cx={t.x}
+                    cy={at(t.y)}
+                    r="6.5"
+                    fill="#2f4a3a"
+                    stroke="#f1eadb"
+                    strokeWidth="1.5"
+                  />
+                  <text x={t.x - 2.6} y={at(t.y) + 3.4} fill="#f1eadb" fontSize="9">
+                    ?
                   </text>
                 </g>
               ) : found.has(t.id) ? (

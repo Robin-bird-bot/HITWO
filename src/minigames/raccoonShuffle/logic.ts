@@ -6,10 +6,12 @@
  * - One hiker at a time, each with their own fill and shuffle.
  * - **The show** ([2.5 s]): the lids open; in most bins a raccoon holds up a
  *   card with what it would steal from this hiker; the empty bins say EMPTY.
- * - **What the raccoons would steal:** each card is a resource from the
- *   hiker's own pack, picked at random without putting it back (one unit
- *   each, so two cards show wood only if they carry two). Once the pack runs
- *   out, the rest show energy ([1] energy).
+ * - **What the raccoons would steal** (42-phase-12e.md, section 2): each card
+ *   is a resource from the hiker's own pack, picked at random without putting
+ *   it back, ×1 to ×3 by tier but never more than they carry (with 1 Metal it
+ *   shows ×1). From Tier II a share of the raccoons steal Energy, Appetite or
+ *   Morale instead (a Plush hiker's Appetite card is Morale). Once the pack
+ *   runs out, the rest are stat cards (Energy at Tier I).
  * - **The shuffle (revised Nov 26, much harder):** two bins swap places at
  *   a time, often bins that aren't neighbors (far swaps); from Tier II two
  *   pairs sometimes swap at once (each pair counts as a swap), and some
@@ -48,8 +50,13 @@ const RS = BALANCE.minigames.raccoonShuffle;
 
 export type Pack = Readonly<Partial<Record<string, number>>>;
 
-/** What a raccoon's card shows: a resource from the hiker's pack, or energy when there's nothing to take. */
-export type Card = { kind: 'resource'; id: string } | { kind: 'energy' };
+/** A stat a raccoon can steal. */
+export type StolenStat = 'energy' | 'appetite' | 'morale';
+
+/** What a raccoon's card shows: a resource from the hiker's pack (×n), or a stat. */
+export type Card =
+  | { kind: 'resource'; id: string; count: number }
+  | { kind: 'stat'; stat: StolenStat; amount: number };
 
 /** A bin: a raccoon with its card, or empty. It keeps its contents as it moves. */
 export interface Bin {
@@ -73,6 +80,8 @@ export interface RaccoonShuffleOptions {
   night?: 'auto' | 'on' | 'off';
   /** What each hiker carries (the raccoons steal from it). */
   packs: Readonly<Record<string, Pack>>;
+  /** Plush hikers (no Appetite: an Appetite card steals Morale). */
+  plush?: readonly string[];
   /** Prepare: more empty bins (Lure one out), and more time on every swap (Slower shuffle). */
   extraEmpty?: number;
   extraSwapSec?: number;
@@ -93,6 +102,7 @@ export interface RaccoonShuffleState {
   extraSwapSec: number;
   night: boolean;
   packs: Readonly<Record<string, Pack>>;
+  plush: readonly string[];
   turns: Turns;
   /** This hiker's turn: the bins (by id), which bin stands in each slot, left to right. */
   bins: Bin[];
@@ -126,8 +136,9 @@ export const packUnits = (pack: Pack | undefined): string[] =>
 
 /**
  * A hiker's fill: the tier's empty bins at random spots, and a raccoon in
- * the rest, each card a random unit from their pack (not put back), energy
- * once it runs out.
+ * the rest. Each raccoon steals a stat at the tier's share; otherwise its card
+ * is a random resource from the pack (not put back), as many as the tier takes
+ * but no more than are left of it. Once the pack runs out, stat cards.
  */
 export function fill(
   rng: RngState,
@@ -135,7 +146,20 @@ export function fill(
   pack: Pack | undefined,
   emptyCount: number,
   lureCount = 0,
+  plush = false,
 ): Bin[] {
+  const steal = RS.steal[tier];
+  const statCard = (anyStat: boolean): Card => {
+    const all: StolenStat[] = ['energy', 'appetite', 'morale'];
+    const picked = anyStat ? all[Math.floor(nextFloat(rng) * all.length)]! : 'energy';
+    // A Plush hiker has no Appetite: it's Morale for them (Claude's call).
+    const stat = plush && picked === 'appetite' ? 'morale' : picked;
+    return {
+      kind: 'stat',
+      stat,
+      amount: anyStat || tier > 1 ? steal.stat : RS.raccoonEnergy,
+    };
+  };
   const n = RS.tiers[tier].bins;
   emptyCount = Math.min(n - 1, emptyCount);
   const order = shuffle(
@@ -146,14 +170,23 @@ export function fill(
   // The last of them are the lure's.
   const lures = new Set(order.slice(Math.max(0, emptyCount - lureCount)));
   const units = shuffle(rng, packUnits(pack));
-  return Array.from({ length: n }, (_, id) => {
+  return Array.from({ length: n }, (_, id): Bin => {
     if (lures.has(id)) return { id, card: null, lure: true as const };
     if (empties.has(id)) return { id, card: null };
+    if (steal.statShare > 0 && nextFloat(rng) < steal.statShare) {
+      return { id, card: statCard(true) };
+    }
     const unit = units.shift();
-    return {
-      id,
-      card: unit ? { kind: 'resource' as const, id: unit } : { kind: 'energy' as const },
-    };
+    if (!unit) return { id, card: statCard(steal.statShare > 0) };
+    // As many of it as the tier takes, of what's left of it.
+    let count = 1;
+    while (count < steal.take) {
+      const more = units.indexOf(unit);
+      if (more < 0) break;
+      units.splice(more, 1);
+      count += 1;
+    }
+    return { id, card: { kind: 'resource', id: unit, count } };
   });
 }
 
@@ -213,7 +246,14 @@ export function planSwaps(rng: RngState, tier: Tier, bins: number, extraSec = 0)
 /** A fresh turn for the hiker now up: a new fill and a new shuffle. */
 function startTurn(s: RaccoonShuffleState, rng: RngState): RaccoonShuffleState {
   const id = current(s.turns);
-  const bins = fill(rng, s.tier, id ? s.packs[id] : undefined, s.emptyCount, s.lureCount);
+  const bins = fill(
+    rng,
+    s.tier,
+    id ? s.packs[id] : undefined,
+    s.emptyCount,
+    s.lureCount,
+    !!id && s.plush.includes(id),
+  );
   return {
     ...s,
     bins,
@@ -245,6 +285,7 @@ export function newRaccoonShuffle(
     extraSwapSec: options.extraSwapSec ?? 0,
     night,
     packs: options.packs,
+    plush: options.plush ?? [],
     turns: newTurns(order),
     bins: [],
     slots: [],
@@ -382,9 +423,11 @@ export function tick(s0: RaccoonShuffleState, dt: number): RaccoonShuffleState {
   }
 }
 
-/** What a card takes: the resource on it, or [1] energy. */
+/** What a card takes: the resource on it (×n), or the stat. */
 export const cardPay = (card: Card): Pay =>
-  card.kind === 'resource' ? { stolen: [card.id] } : { energy: RS.raccoonEnergy };
+  card.kind === 'resource'
+    ? { stolen: Array.from({ length: card.count }, () => card.id) }
+    : { [card.stat]: card.amount };
 
 /** Who picked an empty bin (passed, no cost); a raccoon steals what's on its card. */
 export function result(s: RaccoonShuffleState): MinigameResult {

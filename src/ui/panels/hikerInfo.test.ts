@@ -61,8 +61,8 @@ describe('action grid', () => {
     });
     place(s, 'ash', 'L');
     expect(byId(s, 'ash').scavenge).toMatchObject({ status: 'ready', sub: '−1 Energy' });
-    place(s, 'ash', 'L', { appetite: 5 });
-    expect(byId(s, 'ash').scavenge?.reason).toMatch(/^Hungry/);
+    place(s, 'ash', 'L', { appetite: 2 });
+    expect(byId(s, 'ash').scavenge?.reason).toMatch(/^Famished/);
   });
 
   it('gives the engine’s reason for actions not allowed right now', () => {

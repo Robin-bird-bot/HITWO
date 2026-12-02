@@ -17,6 +17,7 @@ import { CraftBench } from './CraftBench';
 import { colorOfHiker } from '../app/hikerLook';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ASSETS } from '../../config/assets';
+import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
 import {
   autoPay,
@@ -53,6 +54,8 @@ import { keyEnough, swapInto, swapOptions } from './craftSwap';
 import type { DropProps } from '../drag/drag';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { dealKey } from './dealKey';
+import { revealedDeal, revealOrder } from './reveal';
+import { useReducedMotion } from '../app/useReducedMotion';
 
 export type CraftTab = 'craft' | 'teach';
 
@@ -449,11 +452,44 @@ export function PickBody({
   const [chosen, setChosen] = useState<number | null>(null);
   const [node, setNode] = useState<NodeType | null>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
+  const reduced = useReducedMotion();
+  // After KEEP (42-phase-12e.md, section 4): the rest turn over one by one, then the take happens.
+  const [after, setAfter] = useState<{ taken: number; node?: NodeType; shown: number } | null>(
+    null,
+  );
+  const order = open && after ? revealOrder(open) : [];
+  const finish = () => {
+    if (after) onTake(after.taken, after.node);
+  };
+  const latestFinish = useRef(finish);
+  useEffect(() => {
+    latestFinish.current = finish;
+  });
+  useEffect(() => {
+    if (!after) return;
+    if (after.shown < order.length) {
+      const t = window.setTimeout(
+        () => {
+          sfx('card.flip', { volume: 0.35 });
+          setAfter((a) => a && { ...a, shown: reduced ? order.length : a.shown + 1 });
+        },
+        reduced ? 0 : BALANCE.ui.craftReveal.gapMs,
+      );
+      return () => window.clearTimeout(t);
+    }
+    const t = window.setTimeout(
+      () => latestFinish.current(),
+      reduced ? 0 : BALANCE.ui.craftReveal.holdMs,
+    );
+    return () => window.clearTimeout(t);
+  }, [after, order.length, reduced]);
   if (!open) return null;
   const cards = open.options;
   const { flipped, flips } = flipsOf(open);
   const flipsLeft = Math.max(0, flips - flipped.length);
-  const up = (i: number) => flipped.includes(i);
+  const shownAfter = after ? revealedDeal(open, after.taken, after.shown) : undefined;
+  const up = (i: number) => shownAfter?.[i]?.up ?? flipped.includes(i);
+  const tired = (i: number) => !!open.tired?.includes(i);
   const pick = chosen !== null && up(chosen) ? cards[chosen] : undefined;
   const pickDef = pick ? ITEMS[pick.itemId] : undefined;
   const needsNode = !!pickDef?.madeWithNode && !node;
@@ -462,7 +498,16 @@ export function PickBody({
   const cardHeight = Math.round((cardWidth * 7) / 5);
 
   return (
-    <div className={styles.deal}>
+    <div
+      className={styles.deal}
+      data-after={after ? '' : undefined}
+      onClickCapture={(e) => {
+        // A click during the reveal moves on at once.
+        if (!after) return;
+        e.stopPropagation();
+        finish();
+      }}
+    >
       <div className={styles.dealSide}>
         <span className={styles.dealTitle}>
           {TYPE_LOOK[open.type].label.toUpperCase()} · TIER {NUMERAL[tier]}
@@ -482,7 +527,9 @@ export function PickBody({
         {cards.map((c, i) => {
           const isUp = up(i);
           const higher = (ITEMS[c.itemId]?.tier ?? 1) > tier;
-          const canFlip = !isUp && flipsLeft > 0;
+          const grey = tired(i);
+          const canFlip = !isUp && flipsLeft > 0 && !grey && !after;
+          const gone = !!after && after.taken !== i;
           return (
             <button
               key={`${c.itemId}-${i}`}
@@ -493,14 +540,19 @@ export function PickBody({
               style={{ width: cardWidth, height: cardHeight }}
               data-up={isUp}
               data-spent={(!isUp && flipsLeft === 0) || undefined}
-              disabled={!isUp && !canFlip}
-              aria-pressed={chosen === i}
+              data-tired={grey || undefined}
+              data-gone={gone || undefined}
+              title={grey && !after ? 'FATIGUED' : undefined}
+              disabled={(!isUp && !canFlip) || !!after}
+              aria-pressed={after ? after.taken === i : chosen === i}
               aria-label={
-                isUp
-                  ? `${ITEMS[c.itemId]?.name ?? 'Item'}${quality(c.quality)}`
-                  : canFlip
-                    ? 'Face down: flip it over'
-                    : 'Face down: no flips left'
+                grey && !isUp
+                  ? 'Fatigued: greyed out'
+                  : isUp
+                    ? `${ITEMS[c.itemId]?.name ?? 'Item'}${quality(c.quality)}`
+                    : canFlip
+                      ? 'Face down: flip it over'
+                      : 'Face down: no flips left'
               }
               onClick={() => {
                 if (!isUp) {
@@ -539,7 +591,12 @@ export function PickBody({
                   />
                 </span>
               </Previewable>
-              {isUp && higher && <span className={styles.higher}>A TIER HIGHER!</span>}
+              {isUp && higher && !gone && <span className={styles.higher}>A TIER HIGHER!</span>}
+              {grey && !isUp && (
+                <span className={styles.tiredMark} aria-hidden="true">
+                  z
+                </span>
+              )}
             </button>
           );
         })}
@@ -581,8 +638,11 @@ export function PickBody({
           ref={keepRef}
           type="button"
           className={styles.keep}
-          disabled={!pick || needsNode}
-          onClick={() => chosen !== null && onTake(chosen, node ?? undefined)}
+          disabled={!pick || needsNode || !!after}
+          onClick={() => {
+            if (chosen === null || after) return;
+            setAfter({ taken: chosen, ...(node ? { node } : {}), shown: 0 });
+          }}
         >
           {pickDef ? `KEEP THE ${pickDef.name.toUpperCase()}` : 'KEEP'}
         </button>

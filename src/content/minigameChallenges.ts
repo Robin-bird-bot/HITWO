@@ -29,6 +29,8 @@ export interface MinigameChallenge {
   who: string;
   /** In italic, under the poster (none for a test challenge). */
   flavor: string;
+  /** A plain line under it: who sits this one out ("Alpha Dog: Pearl sits this one out."). */
+  note?: string;
   /** Its poster (2:3), when Wyatt has painted one; otherwise its art for now, cropped. */
   poster?: string;
   /** The minigame it plays (src/minigames/catalog.ts), and the settings it plays with. */
@@ -563,7 +565,8 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     nodes: [F, W],
     game: { game: 'raccoonShuffle', keepsPays: true },
     penalty: [],
-    penaltyText: 'If failed: the raccoon steals what’s on its card.',
+    penaltyText:
+      'If failed: the raccoon steals what’s on its card: resources, and from Tier II, Energy, Appetite or Morale.',
   }),
   mg({
     name: 'Whackoon',

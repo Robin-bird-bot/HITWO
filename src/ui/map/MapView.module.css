@@ -216,6 +216,23 @@
 }
 
 /* What scouting found: a red ! (or the kind's color and tier), or a quiet check. */
+/* Binoculars looked here (42-phase-12e.md, section 5): opens what they saw. */
+.guessMark {
+  position: absolute;
+  right: -6px;
+  top: 58px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #f7f1e4;
+  background: #2f4a3a;
+  color: #f1eadb;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
 .scan {
   position: absolute;
   left: -6px;

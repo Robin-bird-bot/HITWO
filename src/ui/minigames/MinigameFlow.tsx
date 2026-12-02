@@ -46,6 +46,7 @@ import { ChallengePopup } from './ChallengePopup';
 import { DemoRunner } from './DemoRunner';
 import { gpsTurned, type Rect } from './gpsLayout';
 import { PartyGps } from './PartyGps';
+import type { EndLoss } from './EndScreen';
 import { PlayStage } from './PlayStage';
 import styles from './MinigameFlow.module.css';
 
@@ -76,6 +77,7 @@ export function MinigameFlow({
   testMode = false,
   onBack,
   onFinish,
+  lossesFor,
 }: {
   challenge: MinigameChallenge;
   hikers: readonly MinigameHiker[];
@@ -85,6 +87,12 @@ export function MinigameFlow({
   onBack?(): void;
   /** A real challenge: Continue with the result, what Prepare spent, and whether SKIP IT skipped it. */
   onFinish?(result: MinigameResult, spent: readonly Spent[], skipped: boolean): void;
+  /** A real challenge: what each hiker will lose, shown on the end screen (42-phase-12e.md, section 1). */
+  lossesFor?(
+    result: MinigameResult,
+    spent: readonly Spent[],
+    skipped: boolean,
+  ): Readonly<Record<string, readonly EndLoss[]>>;
 }) {
   const fit = useStage();
   const layout = gpsTurned(fit.scale < G.phoneBelowScale);
@@ -248,6 +256,9 @@ export function MinigameFlow({
                 settings={prepared}
                 hikers={hikers}
                 seed={seed}
+                {...(lossesFor
+                  ? { lossesFor: (r: MinigameResult) => lossesFor(r, spentRef.current, skip) }
+                  : {})}
                 onDone={done}
               />
             ) : (

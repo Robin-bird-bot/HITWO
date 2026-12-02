@@ -3,27 +3,46 @@
   position: absolute;
   z-index: calc(var(--layer-windows) + 20);
   box-sizing: border-box;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: rgba(29, 34, 32, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 28px rgba(15, 22, 19, 0.4);
+  padding: 10px 12px 12px;
+  border-radius: 6px;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  box-shadow: var(--paper-shadow);
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.close {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .title {
   font-family: var(--font-pixel);
   font-size: 15px;
   letter-spacing: 0.03em;
-  color: #f1eadb;
+  color: var(--ink);
 }
 
 .text {
   font-size: 14px;
   line-height: 1.4;
-  color: #c9c2b2;
+  color: var(--ink-2);
 }
 
 .buttons {
@@ -51,9 +70,14 @@
 }
 
 .choose {
-  border: none;
-  background: var(--gold);
-  color: #1d2220;
+  border: 2px solid var(--ink);
+  background: #3f8a55;
+  color: #fff8ef;
+  box-shadow: 0 2px 0 var(--ink);
+}
+
+.choose[data-tone='danger'] {
+  background: #d84a35;
 }
 
 .cancel:focus-visible,

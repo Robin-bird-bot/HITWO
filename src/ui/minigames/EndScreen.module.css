@@ -87,6 +87,31 @@
   font-size: 3.6px;
 }
 
+.losses {
+  position: absolute;
+  left: 137px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 3.6px;
+}
+
+.loss {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5px;
+}
+
+.loss img {
+  width: 7px;
+  height: 7px;
+  image-rendering: pixelated;
+}
+
+.loss b {
+  font-weight: normal;
+}
+
 .line {
   position: absolute;
   left: 0;

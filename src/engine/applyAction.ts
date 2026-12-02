@@ -28,7 +28,7 @@ import {
   validateScavenge,
   validateTake,
 } from './actions/scavenge';
-import { applySleep, validateSleep } from './actions/sleep';
+import { applySleep, applySleepAll, validateSleep, validateSleepAll } from './actions/sleep';
 import { applyTend, validateTend } from './actions/tend';
 import { applyWatch, validateWatch } from './actions/watch';
 import { applySitByFire, validateSitByFire } from './actions/fire';
@@ -185,6 +185,8 @@ export function validateAction(state: GameState, action: Action): string | null 
       return validateMoveAll(state, action) ?? null;
     case 'sleep':
       return validateSleep(state, action) ?? null;
+    case 'sleepAll':
+      return validateSleepAll(state) ?? null;
     case 'keepWatch':
       return validateWatch(state, action) ?? null;
     case 'sitByFire':
@@ -290,6 +292,9 @@ export function applyAction(state: GameState, action: Action): GameState {
       break;
     case 'moveAll':
       applyMoveAll(draft, action);
+      break;
+    case 'sleepAll':
+      applySleepAll(draft);
       break;
     case 'sleep':
       applySleep(draft, action);

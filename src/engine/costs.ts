@@ -17,7 +17,7 @@ import {
   type Role,
 } from './effects';
 import { freeMoveFor } from './items/freeMoves';
-import { lineBetween } from './map';
+import { routeBetween } from './offTrail';
 import type { GameState, Hiker, HikerId, Line, StatAmounts, TileId } from './types';
 
 export interface HikerCost {
@@ -46,6 +46,8 @@ function crossingCost(
   role: Role,
 ): StatAmounts {
   const extra = BALANCE.lines.extra[line.kind];
+  // Crossing where there's no line costs each crosser more (Trespasser).
+  const offTrail = line.offTrail?.appetite ?? 0;
   const night = state.phase === 'night' ? BALANCE.night.moveExtraAppetite : 0;
   // A brought hiker's base crossing is paid by the mover as the group cost.
   const base = role === 'actor' ? BALANCE.lines.baseAppetite[line.kind] : 0;
@@ -64,7 +66,7 @@ function crossingCost(
   const carry = hiker.carrying
     ? computeCost(state, [hiker], q('move.carry'), BALANCE.carry.appetite)
     : 0;
-  const appetite = { base, line: extra.appetite ?? 0, night };
+  const appetite = { base, line: (extra.appetite ?? 0) + offTrail, night };
   const energy = { base: 0, line: extra.energy ?? 0, night: 0 };
   const morale = { base: 0, line: extra.morale ?? 0, night: 0 };
   const sum = (p: { base: number; line: number; night: number }) => p.base + p.line + p.night;
@@ -94,7 +96,7 @@ export function moveCost(
   toTileId: TileId,
 ): StatAmounts | undefined {
   const hiker = find(state, hikerId);
-  const line = hiker && lineBetween(state.section, hiker.tileId, toTileId);
+  const line = hiker && routeBetween(state, hiker, toTileId, 'move');
   if (!hiker || !line) return undefined;
   const cost = crossingCost(
     state,
@@ -117,7 +119,7 @@ export function moveAllCost(
   bring: readonly HikerId[],
 ): HikerCost[] | undefined {
   const mover = find(state, moverId);
-  const line = mover && lineBetween(state.section, mover.tileId, toTileId);
+  const line = mover && routeBetween(state, mover, toTileId, 'moveAll');
   if (!mover || !line) return undefined;
   const brought = bring.map((id) => find(state, id)).filter((h): h is Hiker => !!h);
   const crossing: Crossing = { line, from: mover.tileId, to: toTileId, via: 'moveAll' };

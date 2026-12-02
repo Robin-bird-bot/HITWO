@@ -25,7 +25,7 @@ const THRESHOLD_LOOKS: Record<string, Omit<ConditionLook, 'tone'>> = {
   hungry: {
     key: 'hungry',
     name: 'Hungry',
-    text: `Can’t scavenge or move the group (Appetite ${BALANCE.thresholds.hungry} or less).`,
+    text: `Can’t move the group. −${BALANCE.thresholdEffects.hungry.luck} Luck.`,
     icon: 'utensils',
   },
   exhausted: {
@@ -37,7 +37,7 @@ const THRESHOLD_LOOKS: Record<string, Omit<ConditionLook, 'tone'>> = {
   fatigued: {
     key: 'fatigued',
     name: 'Fatigued',
-    text: `At night, can only sleep (Energy ${BALANCE.thresholds.fatigued} or less).`,
+    text: 'At night, can only sleep. Energy actions are worse.',
     icon: 'battery',
   },
   // A Plush hiker's limits, in place of the four above.

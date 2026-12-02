@@ -17,7 +17,9 @@
  */
 import { BALANCE } from '../../config/balance';
 import { pushEvent } from '../log';
-import { adjacentTileIds } from '../map';
+import { CARDS } from '../../content/challenges';
+import { fireRevealChallenge } from '../effects';
+import { adjacentTileIds, hikersOnTile } from '../map';
 import { seedRng, shuffle } from '../rng';
 import type { GameState, TileId } from '../types';
 import { revealCardOn } from './reveal';
@@ -123,6 +125,13 @@ export function applyInfoboard(state: GameState, action: InfoboardAction): TileI
   if (!tileId) return undefined;
   state.caps -= IB.findCaps;
   revealCardOn(state, tileId, 'the Trail Infoboard');
+  // A hiker checking the board at the trailhead revealed it (Prepper II rolls once).
+  const shown = state.section.tiles[tileId]?.revealedCard;
+  if (shown && CARDS[shown.cardId]?.kind === 'challenge') {
+    for (const h of hikersOnTile(state, state.section.trailheadId)) {
+      fireRevealChallenge(state, h, tileId);
+    }
+  }
   board.found = [...board.found, tileId];
   state.section.infoboard = board;
   return tileId;

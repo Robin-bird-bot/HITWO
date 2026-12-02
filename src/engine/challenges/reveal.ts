@@ -12,9 +12,9 @@ import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
 import { CARDS, CHALLENGES } from '../../content/challenges';
 import { ENABLE_WONDERS } from '../../content/wonders';
-import { hikerHas, skipsChallenges } from '../effects';
+import { bringsPastChance, fireRevealChallenge, hikerHas, skipsChallenges } from '../effects';
 import { pushEvent } from '../log';
-import { pick } from '../rng';
+import { pick, roll } from '../rng';
 import type { GameState, Hiker, HikerId, OpenChallenge, QueuedReveal, TileId } from '../types';
 import { gatePasses, notPlayableYet, pickForTile, type Picked } from './pick';
 import { fitsTile, poolCards } from './pool';
@@ -100,19 +100,15 @@ export function revealTile(
   const stored = early && CARDS[early.cardId];
   if (early && stored) {
     delete tile.revealedCard;
-    openCard(
-      state,
-      stored,
-      tileId,
-      here.map((h) => h.id),
-      {
-        tier: early.tier,
-        scale: early.scale,
-        ...(early.shownTier ? { shownTier: early.shownTier } : {}),
-        ...(early.alternative ? { alternative: early.alternative } : {}),
-        ...(early.version !== undefined ? { version: early.version } : {}),
-      },
-    );
+    const faced = sitOut(state, stored, here, leaderId);
+    openCard(state, stored, tileId, faced.ids, {
+      ...(faced.sitOut.length ? { sitOut: faced.sitOut } : {}),
+      tier: early.tier,
+      scale: early.scale,
+      ...(early.shownTier ? { shownTier: early.shownTier } : {}),
+      ...(early.alternative ? { alternative: early.alternative } : {}),
+      ...(early.version !== undefined ? { version: early.version } : {}),
+    });
     markLeader(state, tileId, leaderId);
     return;
   }
@@ -132,14 +128,36 @@ export function revealTile(
   const picked = pickForTile(state, state.rng, tile, here);
   const card = picked && CARDS[picked.cardId];
   if (!picked || !card) return;
-  openCard(
-    state,
-    card,
-    tileId,
-    here.map((h) => h.id),
-    picked,
-  );
+  const faced = sitOut(state, card, here, leaderId);
+  openCard(state, card, tileId, faced.ids, {
+    ...picked,
+    ...(faced.sitOut.length ? { sitOut: faced.sitOut } : {}),
+  });
   markLeader(state, tileId, leaderId);
+}
+
+/**
+ * Alpha Dog II (42-phase-12e.md, section 15): each hiker the leader brought
+ * onto a challenge rolls the leader's chance not to face it. A hiker who
+ * skips stays on the tile but sits the challenge out.
+ */
+function sitOut(
+  state: GameState,
+  card: CardDef,
+  here: readonly Hiker[],
+  leaderId: HikerId | undefined,
+): { ids: HikerId[]; sitOut: NonNullable<OpenChallenge['sitOut']> } {
+  const all = { ids: here.map((h) => h.id), sitOut: [] };
+  const leader = leaderId ? here.find((h) => h.id === leaderId) : undefined;
+  if (!leader || card.kind !== 'challenge') return all;
+  const chance = bringsPastChance(state, leader);
+  if (chance <= 0) return all;
+  const out = here.filter((h) => h !== leader && (chance >= 1 || roll(state.rng, chance)));
+  if (!out.length) return all;
+  return {
+    ids: here.filter((h) => !out.includes(h)).map((h) => h.id),
+    sitOut: out.map((h) => ({ hikerId: h.id, source: 'Alpha Dog' })),
+  };
 }
 
 /**
@@ -189,6 +207,7 @@ export function openCard(
     shownTier?: number;
     challengeSpace?: boolean;
     version?: number;
+    sitOut?: OpenChallenge['sitOut'];
   },
 ): void {
   const here = hikersHere(state, tileId, hikerIds);
@@ -218,6 +237,7 @@ export function openCard(
         }
       : {}),
     ...(picked.version !== undefined ? { version: picked.version } : {}),
+    ...(picked.sitOut?.length ? { sitOut: picked.sitOut } : {}),
   };
   const targets = card.kind === 'trial' ? pickTrialTargets(state, card, tileId) : undefined;
   if (targets) open.trial = targets;
@@ -245,7 +265,12 @@ export function openNext(state: GameState): void {
  *
  * A Wonder's tile reveals the Wonder instead (Nov 6 update, 3a).
  */
-export function revealCardOn(state: GameState, tileId: TileId, cause: string): string | undefined {
+export function revealCardOn(
+  state: GameState,
+  tileId: TileId,
+  cause: string,
+  by?: Hiker,
+): string | undefined {
   const tile = state.section.tiles[tileId];
   if (ENABLE_WONDERS && tile?.wonder) {
     return revealWonder(state, tileId, cause) ? tile.wonder.id : undefined;
@@ -255,7 +280,7 @@ export function revealCardOn(state: GameState, tileId: TileId, cause: string): s
   if (tile.revealedCard?.hidden) {
     delete tile.revealedCard.hidden;
     pushEvent(state, { kind: 'revealedCard', tileId, cardId: tile.revealedCard.cardId, cause });
-    return tile.revealedCard.cardId;
+    return revealedBy(state, tileId, tile.revealedCard.cardId, by);
   }
   if (tile.revealedCard) return undefined;
   const picked = pickForTile(state, state.rng, tile, []);
@@ -271,7 +296,17 @@ export function revealCardOn(state: GameState, tileId: TileId, cause: string): s
     if (!state.usedCards.includes(id)) state.usedCards.push(id);
   }
   pushEvent(state, { kind: 'revealedCard', tileId, cardId: picked.cardId, cause });
-  return picked.cardId;
+  return revealedBy(state, tileId, picked.cardId, by);
+}
+
+/**
+ * A hiker revealed a challenge: their traits hear of it (Prepper II may drop
+ * it a tier, which picks its card again). Returns the card now on the tile.
+ */
+function revealedBy(state: GameState, tileId: TileId, cardId: string, by?: Hiker): string {
+  if (!by || CARDS[cardId]?.kind !== 'challenge') return cardId;
+  fireRevealChallenge(state, by, tileId);
+  return state.section.tiles[tileId]?.revealedCard?.cardId ?? cardId;
 }
 
 /**

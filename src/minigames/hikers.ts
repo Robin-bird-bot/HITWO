@@ -30,6 +30,7 @@ export function minigameHiker(id: string, color?: string): MinigameHiker {
     color: color ?? COLORS[art] ?? '#C9C2B2',
     art,
     ...(voice ? { voice } : {}),
+    ...(roster?.family === 'plush' ? { plush: true as const } : {}),
   };
 }
 
