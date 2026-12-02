@@ -83,6 +83,15 @@ export const MAP_STYLE = {
     },
     /** The Alpine's snow line: how ragged its edge is (share of the fine noise). TODO(wyatt): [0.06]. */
     snowEdge: 0.06,
+    /**
+     * The Oregon Coast's ocean (43-phase-12f.md, section 5): its middle sits
+     * `fromTile` units west of the westmost tile plus its own half-width,
+     * `width` of the land wide and `tall` of it tall; `edge` above 1 pushes
+     * its shore out, smooth. TODO(wyatt): [120], [0.9], [1.6], [1.45].
+     */
+    ocean: { fromTile: 120, width: 0.9, tall: 1.6, edge: 1.45 },
+    /** The Painted Hills' bands: how much the fine noise bends them. TODO(wyatt): [0.3]. */
+    stripeWobble: 0.3,
   },
 
   /** Stamps scattered on the painted land (public/assets/map/stamps/). TODO(wyatt): all bracketed. */
@@ -114,6 +123,29 @@ export const MAP_STYLE = {
     dotWidth: 5.6,
     walkedWider: 0.15,
     outline: { color: '#1D2220', opacity: 0.5, extra: 2.6 },
+    /**
+     * The Marshland's boardwalks (43-phase-12f.md, section 7), widths in units
+     * and dashes as [on, off]. TODO(wyatt): the colors and widths below.
+     */
+    boardwalk: {
+      shadow: '#0E0905',
+      shadowOpacity: 0.38,
+      shadowWidth: 22,
+      post: '#21150B',
+      postWidth: 19.5,
+      postDash: [2.2, 15.8] as const,
+      bed: '#2B1B0E',
+      bedWidth: 14.5,
+      plank: '#563820',
+      plankWidth: 12,
+      plankDash: [4.4, 1.5] as const,
+      grain: '#6E4A2B',
+      grainWidth: 6.5,
+      grainDash: [2.6, 3.3] as const,
+      nail: '#3A2514',
+      nailDash: [2.9, 3] as const,
+      walkedWidth: 2.6,
+    },
   },
 
   /** Tiles, the dark glass look (gen11.py → tile_svg). TODO(wyatt): the bracketed numbers. */
@@ -128,6 +160,54 @@ export const MAP_STYLE = {
     pencil: '#5E5648',
   },
 
+  /**
+   * Water that moves (43-phase-12f.md, section 7), in prototype units unless
+   * it says cells or seconds. TODO(wyatt): every bracketed number.
+   * - Glints: [5 × 1.4] flecks, [70] for a lake the size of Lake Country's
+   *   (`refLakeArea`, mine), fewer on small ponds; each flashes on its own clock.
+   * - Ripples: [16–38] long, drifting east at [14] a second, [×2] in the wind.
+   * - The shore: dashes [14] on, [10] off, creeping [18] a second, breathing
+   *   [55–80%] over [4.8 s].
+   * - The ocean's waves: two fronts from [26] cells out every [3.2 s], [1.6]
+   *   cells wide; the sand [5] cells in darkens as each pulls back.
+   * - The Marshland's still ponds: [half] the glints and ripples, no lapping.
+   * - Light: half of everything. Mine: `openCells`, the caps, `fps`.
+   * - A lake tile: a kayak past [24] from the shore (8 here: with the
+   *   patch's lakes no tile centre is ever more than about 17 from a shore,
+   *   so 24 never showed one), bobbing [±2.2] over
+   *   [2.9 s] and rocking [±0.08] rad; waist-deep nearer, the waterline
+   *   rising and falling [1.5], two rings every [2.2 s]; [0.4 s] fades; the
+   *   tile's glass tinted the water's color at [25%].
+   */
+  water: {
+    stillShare: 0.5,
+    lightShare: 0.5,
+    openCells: 2,
+    refLakeArea: 22000,
+    glints: { perLake: 70, max: 160, w: 5, h: 1.4, speed: 1.6 },
+    ripples: { perLake: 26, max: 70, length: [16, 38] as const, drift: 14, wind: 2 },
+    shore: {
+      minPoints: 6,
+      dash: [14, 10] as const,
+      creep: 18,
+      breathe: [0.55, 0.8] as const,
+      cycle: 4.8,
+      width: 2.4,
+    },
+    waves: { reachCells: 26, bandCells: 1.6, period: 3.2, sandCells: 5, glints: 50 },
+    kayakFromShore: 8,
+    ride: {
+      bob: 2.2,
+      bobCycle: 2.9,
+      rock: 0.08,
+      waterline: 1.5,
+      ringCycle: 2.2,
+      fade: 0.4,
+      tint: 0.25,
+    },
+    fps: 30,
+  },
+
   /** Place names. TODO(wyatt): sizes [14–17] px; woods over [6] tiles' area, meadows over [4]. */
   labels: {
     sizeMin: 14,
@@ -138,6 +218,8 @@ export const MAP_STYLE = {
     halo: '#F4EDDA',
     woodsTiles: 6,
     meadowTiles: 4,
+    /** The Oregon Coast's ocean label (43-phase-12f.md, section 6). Mine: [22] px. */
+    oceanSize: 22,
   },
 
   /** Generation time. TODO(wyatt): under [1.5 s] on a laptop; Classic after [6 s]. */

@@ -5,7 +5,7 @@
  */
 import { asset } from '../../../config/assets';
 import { buildFeatures, STAMP_KINDS, type LandFeatures, type StampKind } from './land/features';
-import { OREGON_NAMES } from './land/input';
+import { biomeOfPalette, namesFor } from './land/input';
 import { buildLand, LAND_TIMINGS, type LandInput } from './land/model';
 import { paintLand, type StampImages } from './paint';
 
@@ -29,7 +29,7 @@ export interface LandResult {
   sketch: CanvasImageSource;
   features: LandFeatures;
   /** For the debug panel's views. */
-  debug: { gw: number; gh: number; type: Uint8Array; heightN: Float32Array };
+  debug: { gw: number; gh: number; type: Uint8Array; heightN: Float32Array; lake: Uint8Array };
   timings: LandTimings;
 }
 
@@ -74,7 +74,7 @@ export async function generate(key: string, input: LandInput, scale: number): Pr
   const t0 = performance.now();
   const land = buildLand(input);
   const t1 = performance.now();
-  const features = buildFeatures(land, OREGON_NAMES);
+  const features = buildFeatures(land, namesFor(biomeOfPalette(land.input.palette)));
   const t2 = performance.now();
   const images = await loadStamps(input.palette);
   const t3 = performance.now();
@@ -89,7 +89,13 @@ export async function generate(key: string, input: LandInput, scale: number): Pr
       height: land.height,
       scale,
       features,
-      debug: { gw: land.gw, gh: land.gh, type: land.type, heightN: land.heightN },
+      debug: {
+        gw: land.gw,
+        gh: land.gh,
+        type: land.type,
+        heightN: land.heightN,
+        lake: land.lake,
+      },
       timings: {
         land: t1 - t0,
         features: t2 - t1,

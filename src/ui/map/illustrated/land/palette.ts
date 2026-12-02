@@ -6,7 +6,21 @@
 import { BIOMES } from '../../../../content/biomes';
 import type { BiomeId } from '../../../../engine';
 
-export type PaletteName = 'meadow' | 'boreal' | 'alpine';
+/** Biome 1's options, Biome 2's, then Biome 3's (43-phase-12f.md, section 6). */
+export const PALETTE_NAMES = [
+  'meadow',
+  'coast',
+  'desert',
+  'lakes',
+  'boreal',
+  'marsh',
+  'painted',
+  'hardwoods',
+  'alpine',
+  'lava',
+  'glacier',
+] as const;
+export type PaletteName = (typeof PALETTE_NAMES)[number];
 
 /**
  * A biome's own land rules (41-phase-12d.md, section 5): how much is forest
@@ -24,6 +38,27 @@ export interface LandLook {
   snowForest?: boolean;
   /** Alpine: trees carry snow from this far below the snow line (0–1 of the height), more higher up. */
   snowTrees?: number;
+  /** The Oregon Coast (43-phase-12f.md, section 5): the ocean fills the land west of the tiles. */
+  ocean?: boolean;
+  /** Kettle lakes this many times their usual size (Lake Country's big lakes). */
+  lakeScale?: number;
+  /**
+   * How close a kettle lake may come to a tile and to a path, in units
+   * (`MAP_STYLE.land.kettle`'s `fromTile` and `fromPath` when left out). Below
+   * zero, lakes may lie under tiles and paths: Lake Country's tiles out on the water.
+   */
+  lakeGap?: number;
+  lakePathGap?: number;
+  /** The Painted Hills: how many color bands the height is cut into (`stripes`). */
+  stripeK?: number;
+  /** Rock takes the bands too (default); Glacier Fields leave their moraine rock grey. */
+  stripeRock?: boolean;
+}
+
+/** How a palette's paths look (43-phase-12f.md, section 7). */
+export interface PathLookOverride {
+  /** The Marshland: paved paths are drawn as boardwalks. */
+  boardwalk?: boolean;
 }
 
 export interface Palette {
@@ -40,6 +75,12 @@ export interface Palette {
   /** Snow's 4 tones, shadow to highlight (Alpine). */
   snow?: string[];
   land?: LandLook;
+  /**
+   * The Painted Hills: bands of color for open ground, by height, each 4 tones
+   * shadow to highlight. They replace meadow and rock colors.
+   */
+  stripes?: string[][];
+  paths?: PathLookOverride;
   water: { sand: string; shallows: string; water: string; deep: string; ripple: string };
   contour: string;
   haze: string;
@@ -61,11 +102,9 @@ const FILES = import.meta.glob<PalettesJson>('/public/assets/map/palettes.json',
 });
 const JSON_PALETTES = Object.values(FILES)[0] as PalettesJson;
 
-export const PALETTES: Readonly<Record<PaletteName, Palette>> = {
-  meadow: JSON_PALETTES.meadow,
-  boreal: JSON_PALETTES.boreal,
-  alpine: JSON_PALETTES.alpine,
-};
+export const PALETTES: Readonly<Record<PaletteName, Palette>> = Object.fromEntries(
+  PALETTE_NAMES.map((n) => [n, JSON_PALETTES[n]]),
+) as Record<PaletteName, Palette>;
 export const PAPER: PaperLook = JSON_PALETTES.paper;
 
 /**
@@ -76,15 +115,26 @@ export const PAPER: PaperLook = JSON_PALETTES.paper;
 export const BIOME_PALETTES = true;
 
 /**
- * A section's palette from its biome. A biome without a palette of its own
- * yet uses its slot's first biome's (43-phase-12f.md, section 4).
+ * Dev only: `?mapPalette=marsh` in the address paints every section with that
+ * palette, to look at a biome's map before a run can roll it.
  */
+function devPalette(): PaletteName | undefined {
+  if (!import.meta.env?.DEV || typeof location === 'undefined') return undefined;
+  const p = new URLSearchParams(location.search).get('mapPalette');
+  return p && (PALETTE_NAMES as readonly string[]).includes(p) ? (p as PaletteName) : undefined;
+}
+
+/** A section's palette from its biome (`palette` in src/content/biomes.ts). */
 export function paletteFor(biome: BiomeId): PaletteName {
   if (!BIOME_PALETTES) return 'meadow';
-  const base = BIOMES[biome]?.base ?? 'meadow';
-  if (base === 'borealForest') return 'boreal';
-  if (base === 'alpine') return 'alpine';
-  return 'meadow';
+  const own = BIOMES[biome]?.palette;
+  const known = own && (PALETTE_NAMES as readonly string[]).includes(own);
+  return devPalette() ?? (known ? (own as PaletteName) : 'meadow');
+}
+
+/** The Marshland's boardwalks: does this biome draw paved paths as boardwalks? */
+export function boardwalksIn(biome: BiomeId): boolean {
+  return !!PALETTES[paletteFor(biome)].paths?.boardwalk;
 }
 
 /** "#AABBCC" as 0–255 numbers. */

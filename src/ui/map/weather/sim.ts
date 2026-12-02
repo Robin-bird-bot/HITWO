@@ -15,21 +15,35 @@
  */
 import { BALANCE } from '../../../config/balance';
 import type { WeatherId } from '../../../engine';
+import type { PaletteName } from '../illustrated/land/palette';
 
 const N = BALANCE.ui.mapWeather;
 
 export type WeatherLevel = 'full' | 'light' | 'off';
 /** The map's palette: which leaves the wind blows. */
-export type WeatherPalette = 'meadow' | 'boreal' | 'alpine';
+export type WeatherPalette = PaletteName;
+
+const MEADOW_LEAVES = ['#6E9A5C', '#A6CB78', '#C47E47', '#E2AE6C', '#CDAA52'];
+const BOREAL_LEAVES = ['#4C7A3C', '#6C9A48', '#94BB60', '#2F5B4D'];
+const ALPINE_LEAVES = ['#F4F6FA', '#DCE3EF', '#3B5B56'];
 
 /**
- * Leaves for the wind, per biome: the Meadow's greens and autumn colors, the
- * Boreal Forest's greens, and the Alpine's snow dust and needles.
+ * Leaves for the wind, per biome's palette: the Meadow's greens and autumn
+ * colors, the Boreal Forest's greens, the Alpine's snow dust and needles, and
+ * each new biome's (43-phase-12f.md, section 6).
  */
 export const LEAVES: Readonly<Record<WeatherPalette, readonly string[]>> = {
-  meadow: ['#6E9A5C', '#A6CB78', '#C47E47', '#E2AE6C', '#CDAA52'],
-  boreal: ['#4C7A3C', '#6C9A48', '#94BB60', '#2F5B4D'],
-  alpine: ['#F4F6FA', '#DCE3EF', '#3B5B56'],
+  meadow: MEADOW_LEAVES,
+  coast: BOREAL_LEAVES,
+  desert: ['#B9B38A', '#9AA07A', '#D8C79A', '#8A7A5A'],
+  lakes: MEADOW_LEAVES,
+  boreal: BOREAL_LEAVES,
+  marsh: ['#6E7A4A', '#8A9A5A', '#5A6A3A', '#A8A070'],
+  painted: ['#C9763E', '#E2A35A', '#8A4A2A', '#D9B070'],
+  hardwoods: ['#C2412D', '#E07B2E', '#E8B23A', '#9A3A22', '#D9932E'],
+  alpine: ALPINE_LEAVES,
+  lava: ['#3A3438', '#6A5E54', '#9A8C7C', '#2F4A36'],
+  glacier: ALPINE_LEAVES,
 };
 
 export type PartKind = 'rain' | 'ring' | 'snow' | 'swirl' | 'leaf' | 'heatline';

@@ -1,0 +1,131 @@
+/* Hikers on a lake tile (43-phase-12f.md, section 7). */
+
+.kayak,
+.rings,
+.waterline {
+  position: absolute;
+  pointer-events: none;
+  animation: rideIn var(--ride-fade) ease-out var(--ride-walk) both;
+}
+
+.kayak svg {
+  display: block;
+  overflow: visible;
+}
+
+/* The kayak bobs and rocks; the paddle swings. */
+.hull {
+  transform-origin: 42px 12px;
+  animation: bob var(--ride-bob-s) ease-in-out infinite;
+}
+
+.paddle {
+  transform-origin: 42px 12px;
+  animation: paddle 1.4s ease-in-out infinite alternate;
+}
+
+/* The wake: three fading arcs trailing behind. */
+.wake path {
+  fill: none;
+  stroke: rgba(240, 252, 252, 0.9);
+  stroke-width: 1.6;
+  transform-box: fill-box;
+  transform-origin: right center;
+  animation: wake 1.65s linear infinite;
+}
+
+/* Waist-deep: two rings spread and fade every cycle. */
+.rings i {
+  position: absolute;
+  inset: 0;
+  border: 2px solid rgba(240, 252, 252, 0.85);
+  border-radius: 50%;
+  animation: ring var(--ride-ring-s) ease-out infinite;
+}
+
+.rings i + i {
+  animation-delay: calc(var(--ride-ring-s) / -2);
+}
+
+/* The water over the token's lower part, at a waterline that rises and falls. */
+.waterline {
+  border-radius: 50% / 40% 40% 50% 50%;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--ride-water) 80%, white) 0 10%,
+    color-mix(in srgb, var(--ride-water) 62%, transparent) 11% 100%
+  );
+  box-shadow: inset 0 2px 0 rgba(240, 252, 252, 0.9);
+  animation:
+    rideIn var(--ride-fade) ease-out var(--ride-walk) both,
+    waterline 2s ease-in-out infinite;
+}
+
+@keyframes rideIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(calc(var(--ride-bob) * -1)) rotate(calc(var(--ride-rock) * -1));
+  }
+  50% {
+    transform: translateY(var(--ride-bob)) rotate(var(--ride-rock));
+  }
+}
+
+@keyframes paddle {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}
+
+@keyframes wake {
+  from {
+    opacity: 0.7;
+    transform: translateX(0) scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-26px) scale(1.6);
+  }
+}
+
+@keyframes ring {
+  from {
+    opacity: 0.85;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.35);
+  }
+}
+
+@keyframes waterline {
+  0%,
+  100% {
+    translate: 0 calc(var(--ride-line) * -1);
+  }
+  50% {
+    translate: 0 var(--ride-line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kayak,
+  .rings,
+  .waterline,
+  .hull,
+  .paddle,
+  .wake path,
+  .rings i {
+    animation: none;
+  }
+}

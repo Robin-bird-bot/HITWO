@@ -149,7 +149,10 @@ function segCross(p1: Point, p2: Point, q1: Point, q2: Point): boolean {
 
 // ── The build ────────────────────────────────────────────────────────────────
 
-export function buildFeatures(land: LandModel, lists: NameLists): LandFeatures {
+export function buildFeatures(
+  land: LandModel,
+  lists: NameLists & { ocean?: string },
+): LandFeatures {
   const { input } = land;
   const R = input.hexR;
   const seed = mapSeed(input.runSeed, input.sectionIndex, 'features');
@@ -284,7 +287,7 @@ export function buildFeatures(land: LandModel, lists: NameLists): LandFeatures {
   for (let gy = 1; gy < gh - 1; gy++) {
     for (let gx = 1; gx < gw - 1; gx++) {
       const i = gy * gw + gx;
-      if (!forestMask[i]) continue;
+      if (!forestMask[i] || land.type[i] === LAND.water) continue;
       if (!forestMask[i - 1] || !forestMask[i + 1] || !forestMask[i - gw] || !forestMask[i + gw]) {
         edges.push(i);
       }
@@ -422,6 +425,40 @@ export function buildFeatures(land: LandModel, lists: NameLists): LandFeatures {
     }
     return false;
   };
+  // The Oregon Coast's ocean (43-phase-12f.md, section 6): one label in the
+  // water color, along the middle of the water west of the tiles.
+  if (lists.ocean && tiles.length) {
+    const west = Math.min(...tiles.map((t) => t.x)) - R;
+    let sx = 0;
+    let sy = 0;
+    let n = 0;
+    let ymin = Infinity;
+    let ymax = -Infinity;
+    for (let gy = 0; gy < land.gh; gy++) {
+      for (let gx = 0; gx < land.gw; gx++) {
+        if (land.type[gy * land.gw + gx] !== LAND.water) continue;
+        const x = land.x0 + (gx + 0.5) * land.cell;
+        if (x > west) continue;
+        const y = land.y0 + (gy + 0.5) * land.cell;
+        sx += x;
+        sy += y;
+        n += 1;
+        ymin = Math.min(ymin, y);
+        ymax = Math.max(ymax, y);
+      }
+    }
+    if (n > 0) {
+      const x = sx / n;
+      const y = sy / n;
+      const size = LB.oceanSize;
+      const rot = ymax - ymin > (west - land.x0) * 1.5 ? -90 : 0;
+      const box = boxOf(x, y, lists.ocean, size, rot);
+      if (fits(box)) {
+        places.push({ kind: 'pond', name: lists.ocean, x, y, rot, size, color: LB.water, box });
+      }
+    }
+  }
+
   /** Calm stretches of a line: spots along it, rotated to it, away from its ends. */
   const along = (pts: readonly Point[]) => {
     const out: { x: number; y: number; rot: number; bend: number }[] = [];

@@ -204,13 +204,16 @@ export function MapCorners({
 export function Legend({
   hikerColors,
   onClose,
+  boardwalk = false,
 }: {
   hikerColors: readonly string[];
   onClose(): void;
+  /** The Marshland: paved paths are boardwalks (43-phase-12f.md, section 8). */
+  boardwalk?: boolean;
 }) {
   const sample = (kind: 'normal' | 'steep' | 'paved') => (
     <svg width={76} height={24} viewBox="0 0 76 24" aria-hidden="true">
-      {pathStrokes(kind, undefined).map((s, i) => (
+      {pathStrokes(kind, undefined, false, kind === 'paved' && boardwalk).map((s, i) => (
         <path
           key={i}
           d="M6 12 L70 12"
@@ -240,7 +243,7 @@ export function Legend({
       <div className={styles.legendRow}>
         {sample('paved')}
         <b>Paved</b>
-        <span>solid, free</span>
+        <span>{boardwalk ? 'boardwalk, free' : 'solid, free'}</span>
       </div>
       <div className={styles.legendRow}>
         <div className={styles.legendDots}>

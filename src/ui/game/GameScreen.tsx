@@ -77,7 +77,9 @@ import { Legend, MapCorners, PlaceLabels } from '../map/illustrated/IllustratedO
 import { Folds, Sheet } from '../map/illustrated/PaperSheet';
 import { paintedPlaces } from '../map/illustrated/land/mask';
 import { FieldView, StampBoxes } from '../map/illustrated/MapDebugLayers';
-import { paletteFor } from '../map/illustrated/land/palette';
+import { boardwalksIn, paletteFor, PALETTES } from '../map/illustrated/land/palette';
+import { buildWater, waterRide } from '../map/water/model';
+import type { Ride } from '../map/water/WaterRide';
 import { shimmerFor } from '../map/weather/sim';
 import { landDebugOf, paintOverridden, useMapDebug } from '../map/illustrated/mapDebug';
 import { landGrade } from '../map/illustrated/grade';
@@ -386,6 +388,33 @@ export function GameScreen({
     [mapStyle, sheet, section],
   );
   const landReady = mapStyle === 'illustrated' && land.status === 'ready' ? land.result : undefined;
+  // Water that moves (43-phase-12f.md, section 7): made once from the land's grid. A tile
+  // whose centre is on the water puts its hikers in a kayak or waist-deep.
+  const water = useMemo(() => {
+    if (!landReady || !landReq) return undefined;
+    const name = landReq.input.palette;
+    const pal = PALETTES[name];
+    const model = buildWater(
+      {
+        ...landReady.debug,
+        x0: landReady.x0,
+        y0: landReady.y0,
+        width: landReady.width,
+        height: landReady.height,
+      },
+      {
+        seed: (landReq.input.runSeed * 31 + landReq.input.sectionIndex) >>> 0,
+        ocean: !!pal.land?.ocean,
+        still: name === 'marsh',
+      },
+    );
+    const rides = new Map<string, { kind: Ride; water: string }>();
+    for (const t of landReq.input.tiles) {
+      const kind = waterRide(model, t);
+      if (kind) rides.set(t.id, { kind, water: pal.water.water });
+    }
+    return { model, rides };
+  }, [landReady, landReq]);
   // The loading screen waits for the land's first frame (36-phase-12b.md, section 2).
   const [landDrawn, setLandDrawn] = useState<string | null>(null);
   const trailPainted =
@@ -1666,6 +1695,18 @@ export function GameScreen({
                 {...(state.phase === 'night'
                   ? { lanterns: lanternHolders(state.hikers, state.log), nightLight }
                   : {})}
+                {...(water
+                  ? {
+                      water: {
+                        model: water.model,
+                        level: weatherEffects,
+                        reduced: reduceMotion,
+                        wind: state.weather.today === 'wind',
+                        paused: windowOpen,
+                      },
+                      ...(water.rides.size ? { rideOf: (id: string) => water.rides.get(id) } : {}),
+                    }
+                  : {})}
                 underlay={
                   mapStyle === 'illustrated' && sheet ? (
                     <>
@@ -1798,6 +1839,7 @@ export function GameScreen({
                               .filter((h) => h.status !== 'abandoned')
                               .map((h) => hikerColor(h))}
                             onClose={close}
+                            boardwalk={boardwalksIn(section.biome)}
                           />
                         ),
                       }

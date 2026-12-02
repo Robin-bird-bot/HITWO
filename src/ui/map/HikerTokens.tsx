@@ -23,6 +23,7 @@ import { SPREAD } from './tokenSpread';
 import { ASSETS } from '../../config/assets';
 import styles from './MapView.module.css';
 import { HikerPortrait } from '../hikers/HikerPortrait';
+import { WaterRide, type Ride } from './water/WaterRide';
 
 /** A carried hiker's token: this size, on the carrier's top outer corner. */
 const CARRIED_SIZE = 28;
@@ -53,6 +54,11 @@ interface HikerTokensProps {
    */
   lanternHolders?: ReadonlyMap<string, string>;
   headlamps?: boolean;
+  /**
+   * Lake Country (43-phase-12f.md, section 7): a tile on the water puts its
+   * hikers in a kayak or waist-deep, in the lake's color.
+   */
+  rideOf?(tileId: string): { kind: Ride; water: string } | undefined;
 }
 
 export function HikerTokens({
@@ -67,6 +73,7 @@ export function HikerTokens({
   night = false,
   lanternHolders,
   headlamps = false,
+  rideOf,
 }: HikerTokensProps) {
   const place = usePlacer(section);
   const onMap = hikers.filter((h) => h.status !== 'abandoned');
@@ -105,8 +112,21 @@ export function HikerTokens({
     ].filter(Boolean);
     const z = selected ? 3 : riding ? 4 : 2;
     const small = size < 36;
+    const ride = riding ? undefined : rideOf?.(h.tileId);
     return (
       <Fragment key={h.id}>
+        {ride && (
+          <WaterRide
+            key={`${h.id}-${h.tileId}`}
+            kind={ride.kind}
+            left={left}
+            top={top}
+            size={size}
+            color={color}
+            water={ride.water}
+            z={z}
+          />
+        )}
         <TokenButton
           hiker={h}
           buttonRef={walkRef(h.id)}

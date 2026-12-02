@@ -60,7 +60,8 @@ interface MapTileProps {
    * The illustrated map's tile (Phase 10.5): dark glass once revealed, pencil
    * before. Icons only, no words.
    */
-  illustrated?: { revealed: boolean };
+  /** On the water (Lake Country, 43-phase-12f.md section 7): its glass takes the water's color. */
+  illustrated?: { revealed: boolean; water?: string };
 }
 
 export interface CheckpointInfo {
@@ -158,6 +159,7 @@ export function MapTile({
           h={HEX.h}
           revealed={illustrated.revealed}
           visited={!!tile.visited}
+          {...(illustrated.water ? { water: illustrated.water } : {})}
           {...(look === 'current' && currentColor ? { edge: currentColor } : {})}
         />
       ) : (
@@ -580,11 +582,14 @@ function GlassHex({
   revealed,
   visited,
   edge,
+  water,
 }: {
   w: number;
   h: number;
   revealed: boolean;
   visited: boolean;
+  /** A tile on the water: the water's color over the glass. */
+  water?: string;
   /** The selected hiker's tile: its edge in their color. */
   edge?: string;
 }) {
@@ -608,6 +613,9 @@ function GlassHex({
             strokeOpacity={0.92}
             strokeWidth={T.edgeWidth * k * (edge ? 1.6 : 1)}
           />
+          {water && (
+            <polygon points={pts(1)} fill={water} fillOpacity={MAP_STYLE.water.ride.tint} />
+          )}
           <polygon
             points={pts(0.9)}
             fill="none"

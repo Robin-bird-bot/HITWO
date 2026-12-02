@@ -77,6 +77,8 @@ export interface Pond {
   cy: number;
   rx: number;
   ry: number;
+  /** The Oregon Coast's ocean: one huge pond with a smooth edge. */
+  ocean?: boolean;
 }
 
 export interface Crown {
@@ -109,6 +111,8 @@ export interface LandModel {
   tone: Uint8Array;
   /** Land type (LAND), per cell. */
   type: Uint8Array;
+  /** The lakes, ponds and ocean (not rivers or creeks), per cell: 1 on one. */
+  lake: Uint8Array;
   /** Height, 0 (lowest) to 1, per cell. */
   heightN: Float32Array;
   /** Raw height and peak strength, for features and stamps. */
@@ -390,14 +394,30 @@ export function buildLand(input: LandInput): LandModel {
   const K = L.kettle;
   const lk = rngFor(seed, 71);
   const pathG = input.paths.flatMap((pa) => pa.pts.map(toG));
+  // The Oregon Coast (43-phase-12f.md, section 5): the ocean west of the westmost tile.
+  if (LK.ocean && input.tiles.length) {
+    const minX = Math.min(...input.tiles.map((t) => toG(t).x));
+    const rx = gw * L.ocean.width;
+    ponds.push({
+      cx: minX - c(L.ocean.fromTile) - rx,
+      cy: gh * 0.5,
+      rx,
+      ry: gh * L.ocean.tall,
+      ocean: true,
+    });
+  }
+  // Lake Country's lakes are bigger, and may lie under tiles and paths (lakeGap below zero).
+  const lakeScale = LK.lakeScale ?? 1;
+  const fromTile = LK.lakeGap ?? K.fromTile;
+  const fromPath = LK.lakePathGap ?? K.fromPath;
   for (let n = 0, tries = 0; n < LK.lakes && tries < K.tries; tries++) {
     const cx = uniform(lk, gw * 0.06, gw * 0.94);
     const cy = uniform(lk, gh * 0.06, gh * 0.94);
-    const rx = c(uniform(lk, K.radius[0], K.radius[1]));
+    const rx = c(uniform(lk, K.radius[0], K.radius[1])) * lakeScale;
     const ry = rx * uniform(lk, K.squash[0], K.squash[1]);
     const near = (q: Point, d: number) => (q.x - cx) ** 2 + (q.y - cy) ** 2 < d * d;
-    if (input.tiles.some((t) => near(toG(t), rx + c(K.fromTile)))) continue;
-    if (pathG.some((q) => near(q, rx + c(K.fromPath)))) continue;
+    if (input.tiles.some((t) => near(toG(t), rx + c(fromTile)))) continue;
+    if (pathG.some((q) => near(q, rx + c(fromPath)))) continue;
     if (ponds.some((o) => near({ x: o.cx, y: o.cy }, rx + o.rx + c(K.fromPath)))) continue;
     ponds.push({ cx, cy, rx, ry });
     n++;
@@ -413,7 +433,7 @@ export function buildLand(input: LandInput): LandModel {
       for (let x = x0p; x <= x1p; x++) {
         const i = y * gw + x;
         const e = ((x - p.cx) / p.rx) ** 2 + ((y - p.cy) / p.ry) ** 2;
-        if (e < 1 + 0.35 * lakeN.a[i]!) lake[i] = 1;
+        if (e < (p.ocean ? L.ocean.edge : 1 + 0.35 * lakeN.a[i]!)) lake[i] = 1;
       }
     }
   }
@@ -545,9 +565,19 @@ export function buildLand(input: LandInput): LandModel {
   const haze = rgbOf(pal.haze);
   const snowAbove = pal.snowAbove;
   const rgba = new Uint8ClampedArray(N * 4);
+  // The Painted Hills (and Glacier Fields' ice): open ground in bands of color by height, with a wobble.
+  const stripes = pal.stripes?.map(tones);
+  const stripeK = LK.stripeK ?? 8;
   for (let i = 0; i < N; i++) {
     const t = type[i]!;
-    const col = T[t]![tone[i]!]!;
+    let col = T[t]![tone[i]!]!;
+    if (
+      stripes &&
+      ((t === LAND.rock && LK.stripeRock !== false) || t === LAND.meadowA || t === LAND.meadowB)
+    ) {
+      const band = Math.abs(Math.floor(heightN[i]! * stripeK + L.stripeWobble * n3.a[i]!));
+      col = stripes[band % stripes.length]![tone[i]!]!;
+    }
     const e = heightN[i]! * L.haze;
     let r = col[0] * (1 - e) + haze[0] * e;
     let g = col[1] * (1 - e) + haze[1] * e;
@@ -643,7 +673,8 @@ export function buildLand(input: LandInput): LandModel {
       const r = uniform(cr, 6.2, 9.4) * LK.crownScale;
       const uu = nextFloat(cr);
       const v = nextFloat(cr) * (autumnN.a[i]! > 0.12 ? 0.2 : 99);
-      if (!forestMask[i]) continue;
+      // No trees in the water (Lake Country's lakes reach into the woods).
+      if (!forestMask[i] || type[i] === LAND.water) continue;
       const conifer = uu < LK.conifers;
       const autumn =
         !conifer && pal.autumn.length && v < pal.autumnShare
@@ -685,6 +716,7 @@ export function buildLand(input: LandInput): LandModel {
     rgba,
     tone,
     type,
+    lake,
     heightN,
     heightRaw: Hs.a,
     peak: peak.a,

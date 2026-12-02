@@ -3,21 +3,30 @@
  * section's index and biome, and its tiles, nodes and paths. Nothing else, so
  * the same run always gets the same land and nothing needs saving.
  */
-import type { NodeKind, Section } from '../../../../engine';
+import { BIOME_IDS, BIOMES } from '../../../../content/biomes';
+import type { BiomeId, NodeKind, Section } from '../../../../engine';
 import { HEX } from '../../mapLayout';
 import type { MapGeometry } from '../geometry';
 import type { NameLists } from './features';
 import type { LandInput } from './model';
 import { paletteFor } from './palette';
 
-const NAME_FILES = import.meta.glob<NameLists & { _note?: string }>(
-  '/public/assets/map/oregon-names.json',
-  { eager: true, import: 'default' },
-);
+type NameFile = NameLists & {
+  _note?: string;
+  /** Each new biome's own lists by kind, and the Oregon Coast's ocean (43-phase-12f.md, section 6). */
+  biomes?: Partial<Record<BiomeId, Partial<NameLists> & { ocean?: string[] }>>;
+};
+
+const NAME_FILES = import.meta.glob<NameFile>('/public/assets/map/oregon-names.json', {
+  eager: true,
+  import: 'default',
+});
+
+const NAME_FILE: NameFile = Object.values(NAME_FILES)[0] ?? ({} as NameFile);
 
 /** The Oregon place names (public/assets/map/oregon-names.json). */
 export const OREGON_NAMES: NameLists = (() => {
-  const raw = Object.values(NAME_FILES)[0] ?? ({} as NameLists);
+  const raw = NAME_FILE;
   const { river, creek, pond, lookout, woods, meadow, peak, falls } = raw;
   return {
     river: river ?? [],
@@ -30,6 +39,25 @@ export const OREGON_NAMES: NameLists = (() => {
     falls: falls ?? [],
   };
 })();
+
+/**
+ * A biome's place names: its own list for a kind replaces the shared one, and
+ * kinds it leaves out use the shared list. The Oregon Coast also names its
+ * ocean ("Pacific Ocean").
+ */
+export function namesFor(biome: BiomeId | undefined): NameLists & { ocean?: string } {
+  const own = biome ? NAME_FILE.biomes?.[biome] : undefined;
+  if (!own) return OREGON_NAMES;
+  const out = { ...OREGON_NAMES };
+  for (const k of Object.keys(OREGON_NAMES) as (keyof NameLists)[]) {
+    if (own[k]?.length) out[k] = own[k];
+  }
+  return { ...out, ...(own.ocean?.[0] ? { ocean: own.ocean[0] } : {}) };
+}
+
+/** The biome a palette belongs to (each new biome has its own palette). */
+export const biomeOfPalette = (palette: string): BiomeId | undefined =>
+  BIOME_IDS.find((b) => BIOMES[b].palette === palette);
 
 export function landInput(
   section: Section,

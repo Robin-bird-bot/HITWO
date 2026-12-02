@@ -32,6 +32,8 @@ import {
 import { tileLook } from './looks';
 import { NightLights } from './NightLights';
 import { MapWeather, type MapWeatherProps } from './weather/MapWeather';
+import { MapWater, type MapWaterProps } from './water/MapWater';
+import type { Ride } from './water/WaterRide';
 import { nightPools } from './nightPools';
 import { DayFires } from './DayFires';
 import styles from './MapView.module.css';
@@ -124,6 +126,10 @@ interface MapViewProps {
   labels?: ReactNode;
   /** Weather on the map (41-phase-12d.md, section 6), in either map style. */
   weather?: Omit<MapWeatherProps, 'camera' | 'night'>;
+  /** Water that moves (43-phase-12f.md, section 7): the Illustrated map's lakes and ocean. */
+  water?: Omit<MapWaterProps, 'camera'>;
+  /** Lake Country: a tile on the water, its hikers' ride and the lake's color. */
+  rideOf?(tileId: string): { kind: Ride; water: string } | undefined;
 }
 
 /** A scouting tool at work, for a few seconds: tiles to sweep, and counts to fade away. */
@@ -192,6 +198,8 @@ export function MapView({
   bridges,
   labels,
   weather,
+  water,
+  rideOf,
 }: MapViewProps) {
   const fit = useStage();
   const drag = useDragState();
@@ -308,6 +316,7 @@ export function MapView({
       <MapGeometryContext.Provider value={geo}>
         <div className={styles.world} style={{ transform: worldTransform(camera) }}>
           {underlay}
+          {water && <MapWater {...water} camera={camera} />}
           <TrailLines
             section={section}
             bounds={bounds}
@@ -341,7 +350,14 @@ export function MapView({
               checkpointLabelOnHover={checkpointLabelOnHover}
               onClick={reachOf(t.id) ? () => onTileClick(t.id) : undefined}
               {...(hikerDrag || itemDrag ? { drop: tileDrop.props(t.id) } : {})}
-              {...(painted ? { illustrated: { revealed: painted.has(t.id) } } : {})}
+              {...(painted
+                ? {
+                    illustrated: {
+                      revealed: painted.has(t.id),
+                      ...(rideOf?.(t.id) ? { water: rideOf(t.id)?.water } : {}),
+                    },
+                  }
+                : {})}
             />
           ))}
           <LineBadges section={section} />
@@ -387,6 +403,7 @@ export function MapView({
             night={night}
             {...(lanterns ? { lanternHolders: lanterns } : {})}
             headlamps={nightLight !== 'lanterns'}
+            {...(rideOf ? { rideOf } : {})}
           />
           {overlay}
           {dragged && (
