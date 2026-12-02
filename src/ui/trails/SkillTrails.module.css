@@ -540,7 +540,63 @@
 }
 
 .changed {
-  color: #e9b44c;
+  color: #f2c94c;
+}
+
+/* Every level as a small card (42-phase-12e.md, section 11). */
+.levelCard {
+  margin-bottom: 10px;
+  padding: 10px 12px 2px;
+  border: 1px solid rgba(241, 234, 219, 0.14);
+  border-radius: 6px;
+  background: rgba(241, 234, 219, 0.03);
+}
+
+.levelCard[data-learned] {
+  border: 2px solid #c6cf6a;
+}
+
+.levelCard[data-later] {
+  opacity: 0.72;
+}
+
+.levelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #c9c2b2;
+}
+
+.levelChip {
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(241, 234, 219, 0.1);
+  font-size: 10px;
+}
+
+.levelChip[data-learned] {
+  background: #c6cf6a;
+  color: #1d2220;
+}
+
+.newKey {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #c9c2b2;
+}
+
+.newKey i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: #f2c94c;
 }
 
 .learnBox {

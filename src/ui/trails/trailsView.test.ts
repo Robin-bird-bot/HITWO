@@ -4,7 +4,8 @@ import { givePoints, hiker, toNight, trailGame } from '../../engine/test/fixture
 import { trailMap } from './trailMap';
 import { TREES_BY_HIKER } from '../../content/trails/trees';
 import { unlockLevel } from '../../engine';
-import { firstStep, marked, previewView, stepsToLearn, trailsView } from './trailsView';
+import { firstStep, levelCards, marked, previewView, stepsToLearn, trailsView } from './trailsView';
+import { learnStep } from '../../engine/trails';
 
 describe('the Skill Trails view', () => {
   it('learned, can learn now, and not yet (with the level it needs)', () => {
@@ -108,5 +109,33 @@ describe('the Paths window, look only (41-phase-12d.md, section 2)', () => {
       }
     }
     expect(previewView('nobody')).toEqual([]);
+  });
+});
+
+describe('every level in the sidebar (42-phase-12e.md, section 11)', () => {
+  it('Furrager II learned: its 3 levels, the learned one marked, the next with its cost', () => {
+    const s = trailGame([['ellie', 'ellie-scavenger']]);
+    learnStep(s, hiker(s, 'ellie'), 'ellie-scavenger-t2');
+    learnStep(s, hiker(s, 'ellie'), 'ellie-scavenger-t3');
+    const view = trailsView(s, hiker(s, 'ellie'))
+      .flatMap((t) => t.steps)
+      .find((v) => v.step.id === 'ellie-scavenger-t3')!;
+    const cards = levelCards(view);
+    expect(cards.map((c) => [c.n, c.chip, c.learned, c.later])).toEqual([
+      [1, 'LEARNED ✓', true, false],
+      [2, 'NEXT · 1 POINT', false, true],
+      [3, '1 POINT', false, true],
+    ]);
+    // The first level marks everything Furrager II adds; later ones what changed.
+    expect(cards[0]?.words.changed).toEqual([
+      'Every Fur Ellie gets from scavenging comes with 1 more.',
+    ]);
+    expect(cards[1]?.words.text).toContain('a 25% chance of 1 more on top');
+    expect(cards[1]?.words.changed).toEqual(['25%']);
+    // Look only: no chips, nothing learned.
+    const look = previewView('ellie')
+      .flatMap((t) => t.steps)
+      .find((v) => v.step.id === 'ellie-scavenger-t3')!;
+    expect(levelCards(look, true).every((c) => !c.chip && !c.learned)).toBe(true);
   });
 });

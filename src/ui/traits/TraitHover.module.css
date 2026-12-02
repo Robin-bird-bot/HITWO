@@ -79,3 +79,8 @@
   font-size: 12px;
   color: #9c9585;
 }
+
+/* What's new at a step's level (42-phase-12e.md, section 11). */
+.changed {
+  color: #f2c94c;
+}
