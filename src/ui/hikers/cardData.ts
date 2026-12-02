@@ -67,6 +67,8 @@ export interface HikerCardData {
   /** In capitals and quotes; none yet for Ben, Mindy and the variants. */
   title?: string;
   family: FamilyIcon;
+  /** The hiker's own family (a duo's base), for the Trail Post's mark. */
+  baseFamily: 'human' | 'dog' | 'cat' | 'plush';
   /** Variants show the star next to their family icon. */
   variant: boolean;
   roles: CardRole[];
@@ -84,8 +86,8 @@ export interface HikerCardData {
   frame: readonly [string, string, string];
   /** The title as the ribbon shows it: The Follower. */
   titleText?: string;
-  /** The morale type, its name and its rule (designed hikers). */
-  morale?: { id: MoraleTypeId; name: string; rule: string };
+  /** The morale type, its name and its rule, and its +1 and −1 alone (designed hikers). */
+  morale?: { id: MoraleTypeId; name: string; rule: string; up: string; down: string };
   /** The scene behind the portrait. */
   scene: string;
   /** The rows under the art: a path each (designed hikers), or a trait each. */
@@ -96,6 +98,13 @@ export interface HikerCardData {
   band?: { label: string; color: string };
   /** The back's household tags (not Other). */
   households: { name: string; color: string }[];
+  /**
+   * The Trail Post stamp's background art (43-phase-12f.md, section 1): one
+   * of Wyatt's four watercolors, and where it's anchored (from the top).
+   */
+  cardArt: { src: string; y: string };
+  /** The postmark's household (the first that isn't Other). */
+  postmark?: string;
 }
 
 export interface CardPath {
@@ -142,6 +151,44 @@ const SCENES: Readonly<Record<string, string>> = {
 };
 export const sceneFor = (family: string): string =>
   asset(SCENES[family] ?? SCENES.human ?? 'backgrounds/241-mountains-blue.webp');
+
+/**
+ * The Trail Post stamp's background art (43-phase-12f.md, section 1): Wyatt's
+ * four watercolors (public/assets/cards/backgrounds/). The first twelve are
+ * the spec's table (Claude's call); everyone else takes them in turn. The
+ * mountain range is anchored at [75%], the rest at the bottom.
+ */
+export const CARD_ART = {
+  forestMist: { src: 'cards/backgrounds/forest-mist.webp', y: '100%' },
+  sunsetHills: { src: 'cards/backgrounds/sunset-hills.webp', y: '100%' },
+  mountainRange: { src: 'cards/backgrounds/mountain-range.webp', y: '75%' },
+  mirrorPines: { src: 'cards/backgrounds/mirror-pines.webp', y: '100%' },
+} as const;
+const ART_ORDER = ['forestMist', 'sunsetHills', 'mountainRange', 'mirrorPines'] as const;
+const ART_BY_HIKER: Readonly<Record<string, keyof typeof CARD_ART>> = {
+  finn: 'forestMist',
+  wyatt: 'forestMist',
+  pearl: 'forestMist',
+  ellie: 'sunsetHills',
+  scarlet: 'sunsetHills',
+  grandpaWink: 'sunsetHills',
+  mom: 'mountainRange',
+  duke: 'mountainRange',
+  grandpaSherman: 'mountainRange',
+  gdog: 'mirrorPines',
+  cody: 'mirrorPines',
+  brutus: 'mirrorPines',
+};
+
+/** A hiker's card art: the table's, or the four in turn by collector number (roster order for the rest). */
+export function cardArtFor(hikerId: string): { src: string; y: string } {
+  const own = ART_BY_HIKER[hikerId];
+  const n = DESIGNED.indexOf(hikerId);
+  const i = n >= 0 ? n : ROSTER.findIndex((h) => h.id === hikerId);
+  const key = own ?? ART_ORDER[Math.max(0, i) % ART_ORDER.length] ?? 'forestMist';
+  const art = CARD_ART[key];
+  return { src: asset(art.src), y: art.y };
+}
 
 /** A locked hiker's frame. */
 const LOCKED_FRAME = ['#8a857a', '#5f5b53', '#8a857a'] as const;
@@ -205,6 +252,7 @@ function lockedCard(hiker: RosterHiker): HikerCardData {
     name: 'Locked',
     label: 'A locked hiker.',
     family: familyIcon(hiker),
+    baseFamily: hiker.family,
     variant: false,
     roles: [],
     mainColor: CLASS_COLORS.jack,
@@ -216,6 +264,7 @@ function lockedCard(hiker: RosterHiker): HikerCardData {
     scene: sceneFor(hiker.family),
     paths: [],
     households: [],
+    cardArt: cardArtFor(hiker.id),
   };
 }
 
@@ -235,6 +284,7 @@ function trailCard(hiker: RosterHiker, trees: HikerTrees): HikerCardData {
     label: `${hiker.name}${hiker.title ? `, ${hiker.title}` : ''}. ${roleWords}.`,
     ...(hiker.title ? { title: `"${hiker.title.toUpperCase().replace(/’/g, "'")}"` } : {}),
     family: familyIcon(hiker),
+    baseFamily: hiker.family,
     variant: !!hiker.variantOf,
     roles,
     mainColor: roles[0]?.color ?? CLASS_COLORS.jack,
@@ -244,7 +294,13 @@ function trailCard(hiker: RosterHiker, trees: HikerTrees): HikerCardData {
     locked: false,
     frame: frameOf(roles.map((r) => r.color)),
     ...(hiker.title ? { titleText: hiker.title } : {}),
-    morale: { id: trees.moraleType, name: morale.name, rule: moraleRule(morale) },
+    morale: {
+      id: trees.moraleType,
+      name: morale.name,
+      rule: moraleRule(morale),
+      up: morale.up,
+      down: morale.down,
+    },
     scene: sceneFor(hiker.family),
     paths: trees.trees.map((t) => ({
       id: t.id,
@@ -257,6 +313,8 @@ function trailCard(hiker: RosterHiker, trees: HikerTrees): HikerCardData {
     ...(no >= 0 ? { collector: { no: no + 1, of: DESIGNED.length } } : {}),
     band: { label: bandOf(hiker.difficulty).label, color: bandOf(hiker.difficulty).color },
     households: householdTags(hiker),
+    cardArt: cardArtFor(hiker.id),
+    ...(householdTags(hiker)[0] ? { postmark: householdTags(hiker)[0]?.name } : {}),
     trees: trees.trees.map((t) => ({
       id: t.id,
       cls: t.cls,
@@ -330,6 +388,7 @@ export function hikerCardData(hiker: RosterHiker): HikerCardData {
     label: `${hiker.name}${hiker.title ? `, ${hiker.title}` : ''}.${roleWords ? ` ${roleWords}.` : ''}`,
     ...(hiker.title ? { title: `"${hiker.title.toUpperCase().replace(/’/g, "'")}"` } : {}),
     family: familyIcon(hiker),
+    baseFamily: hiker.family,
     variant: !!hiker.variantOf,
     roles,
     mainColor: roles[0]?.color ?? CLASS_COLORS.jack,
@@ -341,6 +400,7 @@ export function hikerCardData(hiker: RosterHiker): HikerCardData {
     ...(hiker.title ? { titleText: hiker.title } : {}),
     scene: sceneFor(hiker.family),
     households: householdTags(hiker),
+    cardArt: cardArtFor(hiker.id),
     // An old-style hiker: a row per trait (or open slot), in its kind's words.
     paths: badges.map((b) => ({
       id: String(b.slot),

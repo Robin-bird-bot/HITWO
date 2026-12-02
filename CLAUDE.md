@@ -124,7 +124,8 @@ Fonts (in `assets/fonts/`):
 - **DM Sans** (Google Fonts): body text.
 - **Pixelify Sans** (`@fontsource/pixelify-sans`): the text on the TrailMate item cards (`31-trailmate-item-cards.md`) and the kind line on the Trail Infoboard's posters (`39-phase-12c.md`, #2).
 - **Silkscreen** (`public/assets/fonts/silkscreen-latin-400-normal.woff2`, OFL): the pixel-art title screen's menu only (`39-phase-12c.md`, section 24).
-- **Alfa Slab One** (`@fontsource/alfa-slab-one`): the station's name on its sign at check-in only (`36-phase-12b.md`, section 6).
+- **Alfa Slab One** (`@fontsource/alfa-slab-one`): the station's name on its sign at check-in (`36-phase-12b.md`, section 6), and the Trail Post hiker cards' name banner and sheet header (`43-phase-12f.md`, section 1).
+- **Bitter** (`public/assets/fonts/bitter.ttf`, OFL): the rest of the Trail Post hiker cards' text (`43-phase-12f.md`, section 1).
 
 Which font for what:
 - **Edit Undo** for short text people read at a glance: names (including item card names), labels, buttons, numbers, and all shopkeeper or ranger dialogue.

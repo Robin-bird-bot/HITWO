@@ -5854,6 +5854,37 @@ export const BALANCE = {
      */
     cardLift: { height: 0.84, liftMs: 420, turnMs: 550, backMs: 380, waitMs: 220 },
     /**
+     * The Trail Post hiker cards (43-phase-12f.md, sections 1 and 2).
+     * TODO(wyatt): the stamp's colors mixed [42%] toward #1E1A2A, the window's
+     * [55%] toward the paper, white words up to luminance [0.42]; the drift
+     * over [9 s], a pick fading in over [0.5 s]; the morale foil's lap [6 s]
+     * and glint every [3.2 s]. The shine: none at rest, [80%] hovered,
+     * [60%] picked up and [45%] dragged still (full at [12 px] a frame), the
+     * sweep [0.9 s] at [70%], the back at [70%]; a drag leans [1.1°] a px
+     * sideways up to [16°] and [0.9°] up and down up to [12°], the bands
+     * sliding [0.55×] and [0.25×]; it straightens after [90 ms]; the lift
+     * [1.05×]; a sparkle at most every [0.65 s] for [0.55 s]. Mine, from the
+     * prototype: "moving fast" is over 9 px a frame, and picking a card up
+     * pops a sparkle 380 ms in, near the top right.
+     */
+    trailPost: {
+      darkTo: '#1E1A2A',
+      dark: 0.42,
+      light: 0.55,
+      lightInk: 0.42,
+      driftSec: 9,
+      fadeSec: 0.5,
+      foilLapSec: 6,
+      foilGlintSec: 3.2,
+      shine: { hover: 0.8, pickedUp: 0.6, dragStill: 0.45, fullAtPx: 12, sweep: 0.7, back: 0.7 },
+      sweepSec: 0.9,
+      lean: { x: 1.1, maxX: 16, y: 0.9, maxY: 12 },
+      slide: { x: 0.55, y: 0.25 },
+      settleMs: 90,
+      lift: 1.05,
+      sparkle: { everySec: 0.65, sec: 0.55, fastPx: 9, pickUpMs: 380 },
+    },
+    /**
      * Hovering a flipped hiker card lifts it to the middle of the screen at
      * this size (times a full 300 × 420 card). TODO(wyatt): [1.2×].
      */

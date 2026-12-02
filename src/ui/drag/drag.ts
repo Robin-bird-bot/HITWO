@@ -44,6 +44,15 @@ export type DragPayload =
   | { kind: 'resource'; hikerId: HikerId; resource: ResourceId }
   | { kind: 'offer'; offerId: string };
 
+/** How far (screen pixels) the pointer moves before a press becomes a drag. */
+export const DRAG_START = 6;
+
+/**
+ * A press becomes a drag only once it has moved this far, so a plain click
+ * (on a path tab, a mini stamp or the morale pill) still clicks.
+ */
+export const startsDrag = (dx: number, dy: number): boolean => Math.hypot(dx, dy) >= DRAG_START;
+
 /** A spot under the pointer: a target's id, and which of its spots. */
 export interface DropSpot {
   id: string;

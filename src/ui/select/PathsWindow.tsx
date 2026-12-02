@@ -69,7 +69,7 @@ export function PathsWindow({
         onClick={(e) => e.stopPropagation()}
       >
         <div className={styles.left}>
-          <HikerCard key={hikerId} hikerId={hikerId} scale={CARD_SCALE} side="front" shine />
+          <HikerCard key={hikerId} hikerId={hikerId} scale={CARD_SCALE} side="front" />
           <div className={styles.nav}>
             <button
               type="button"

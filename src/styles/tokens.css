@@ -22,6 +22,14 @@
   font-display: block;
 }
 
+/* The Trail Post hiker cards' small print (43-phase-12f.md, section 1). OFL; its license is beside it. */
+@font-face {
+  font-family: 'Bitter';
+  src: url('/assets/fonts/bitter.ttf') format('truetype');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 @font-face {
   font-family: 'GameQuotes';
   src: url('/assets/fonts/game-quotes.otf') format('opentype');
@@ -47,6 +55,8 @@
   --font-pixel-dot: 'EditUndoDot', monospace; /* big stat readouts */
   --font-callout: 'GameQuotes', 'EditUndo', monospace; /* ? and ! glyphs, x2/x3/+N badges */
   --font-silk: 'Silkscreen', 'EditUndo', monospace; /* the title's menu (Phase 12c) */
+  --font-stamp: 'Bitter', Georgia, serif; /* the Trail Post cards' small print (Phase 12f) */
+  --font-slab: 'Alfa Slab One', Georgia, serif; /* the Trail Post cards' names (Phase 12f) */
   --font-body: 'DM Sans Variable', 'DM Sans', system-ui, sans-serif;
 
   /* Surfaces */
