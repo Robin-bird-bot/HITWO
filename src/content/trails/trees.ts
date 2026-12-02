@@ -197,17 +197,22 @@ function crafts(
 ): [TrailStep, TrailStep, TrailStep] {
   const QL = B.qualityLimit;
   const limit = (q: number) => (q >= 5 ? 'any Quality' : `Quality ${q} or less`);
-  const one = (tier: number, roman: string, name: string, upgrades?: string): TrailStep =>
-    at3(tier as 1 | 2 | 3, name, {
+  // An upgrade is written out (42-phase-12e.md, section 11): the tier below at its top level, then the new one.
+  const one = (tier: number, roman: string, name: string, upgrades?: string): TrailStep => {
+    const below =
+      tier > 1 ? `${who} can craft Tier ${ROMAN[tier]} ${what} at any Quality, and ` : '';
+    const words = (q: number) =>
+      below
+        ? `${below}Tier ${roman} ${what} at ${limit(q)}.`
+        : `${who} can craft Tier ${roman} ${what} at ${limit(q)}.`;
+    return at3(tier as 1 | 2 | 3, name, {
       step: upgrades ? 'upgrade' : 'new',
       kind: 'passive',
-      ...(upgrades ? { upgrades } : {}),
-      text: `${who} can craft Tier ${roman} ${what} at ${limit(QL[0]!)}.`,
-      levels: [
-        lv(`${who} can craft Tier ${roman} ${what} at ${limit(QL[1]!)}.`, limit(QL[1]!)),
-        lv(`${who} can craft Tier ${roman} ${what} at ${limit(QL[2]!)}.`, limit(QL[2]!)),
-      ],
+      ...(upgrades ? { upgrades, changed: [`Tier ${roman} ${what} at ${limit(QL[0]!)}`] } : {}),
+      text: words(QL[0]!),
+      levels: [lv(words(QL[1]!), limit(QL[1]!)), lv(words(QL[2]!), limit(QL[2]!))],
     });
+  };
   const a = one(1, 'II', names[0]);
   const b = one(2, 'III', names[1], a.id);
   const c = one(3, 'IV', names[2], b.id);
