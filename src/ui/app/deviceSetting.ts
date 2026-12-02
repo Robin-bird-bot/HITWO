@@ -77,6 +77,11 @@ export function deviceSetting<T extends string>(
   return storedSetting(key, (stored) => values.find((v) => v === stored), fallback);
 }
 
+/** Any text (the hiker select's hidden groups, stored as JSON). */
+export function deviceText(key: string, fallback: string): DeviceSetting<string> {
+  return storedSetting(key, (stored) => stored ?? undefined, fallback);
+}
+
 /** A number from `min` to `max` (a volume slider). Anything else stored reads as the fallback. */
 export function deviceNumber(
   key: string,

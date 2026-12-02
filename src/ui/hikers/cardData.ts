@@ -15,19 +15,31 @@
  * 3 class colors, the morale type and its rule, the scene behind the
  * portrait, one row per path ("Leader Path", "Starts with Leash Puller"),
  * and the collector's number ("No. 04 / 10").
+ *
+ * Phase 12e (42-phase-12e.md, section 19): the back's facts (the morale
+ * type and its rule, the difficulty band, the households) and each step's
+ * kind and levels, for the bands and the reading panel.
  */
 import { asset } from '../../config/assets';
 import { CLASS_COLORS, CLASS_NAMES } from '../../content/classes';
 import { MORALE_TYPES, moraleRule } from '../../content/moraleTypes';
-import { ROSTER, ROSTER_BY_ID, type RosterHiker } from '../../content/roster';
+import { HOUSEHOLDS, ROSTER, ROSTER_BY_ID, type RosterHiker } from '../../content/roster';
 import { TRAITS } from '../../content/traits';
 import type { StartingBag } from '../../engine/newGame';
 import type { ClassId, MoraleTypeId, TraitSlot } from '../../engine/types';
 import { initials, kindWord, SLOT_WORD, type BadgeInfo } from '../traits/badges';
 import { familyIcon, type FamilyIcon } from './portraitArt';
-import { TREES_BY_HIKER, type HikerTrees } from '../../content/trails/trees';
+import {
+  atLevel,
+  levelCount,
+  TREES_BY_HIKER,
+  type HikerTrees,
+  type StepKind,
+  type TrailStep,
+} from '../../content/trails/trees';
 import { stepText } from '../../content/trails/traits';
 import { stepBadge } from '../trails/stepLook';
+import { bandOf } from './difficulty';
 
 export interface CardRole {
   id: string;
@@ -80,6 +92,10 @@ export interface HikerCardData {
   paths: CardPath[];
   /** The collector's number among the designed hikers, in roster order. */
   collector?: { no: number; of: number };
+  /** The back's difficulty band (designed hikers). */
+  band?: { label: string; color: string };
+  /** The back's household tags (not Other). */
+  households: { name: string; color: string }[];
 }
 
 export interface CardPath {
@@ -91,6 +107,8 @@ export interface CardPath {
   name: string;
   /** "Starts with Leash Puller", or the trait's kind. */
   sub: string;
+  /** A designed hiker's path: its Tier I step, drawn as a badge at the row's end. */
+  first?: string;
 }
 
 export interface CardTree {
@@ -99,7 +117,17 @@ export interface CardTree {
   /** "Leader Trail". */
   name: string;
   color: string;
-  steps: { stepId: string; name: string; text: string; upgrade: boolean }[];
+  steps: CardStep[];
+}
+
+export interface CardStep {
+  stepId: string;
+  name: string;
+  text: string;
+  upgrade: boolean;
+  kind: StepKind;
+  /** How many levels it has: a dot each on the back. */
+  levels: number;
 }
 
 /**
@@ -187,6 +215,7 @@ function lockedCard(hiker: RosterHiker): HikerCardData {
     frame: LOCKED_FRAME,
     scene: sceneFor(hiker.family),
     paths: [],
+    households: [],
   };
 }
 
@@ -223,8 +252,11 @@ function trailCard(hiker: RosterHiker, trees: HikerTrees): HikerCardData {
       color: CLASS_COLORS[t.cls],
       name: t.name,
       sub: `Starts with ${t.steps[0].name}`,
+      first: t.steps[0].id,
     })),
     ...(no >= 0 ? { collector: { no: no + 1, of: DESIGNED.length } } : {}),
+    band: { label: bandOf(hiker.difficulty).label, color: bandOf(hiker.difficulty).color },
+    households: householdTags(hiker),
     trees: trees.trees.map((t) => ({
       id: t.id,
       cls: t.cls,
@@ -235,6 +267,8 @@ function trailCard(hiker: RosterHiker, trees: HikerTrees): HikerCardData {
         name: step.name,
         text: stepText(step),
         upgrade: step.step === 'upgrade',
+        kind: step.kind,
+        levels: levelCount(step),
       })),
     })),
   };
@@ -306,6 +340,7 @@ export function hikerCardData(hiker: RosterHiker): HikerCardData {
     frame: frameOf(roles.map((r) => r.color)),
     ...(hiker.title ? { titleText: hiker.title } : {}),
     scene: sceneFor(hiker.family),
+    households: householdTags(hiker),
     // An old-style hiker: a row per trait (or open slot), in its kind's words.
     paths: badges.map((b) => ({
       id: String(b.slot),
@@ -314,6 +349,56 @@ export function hikerCardData(hiker: RosterHiker): HikerCardData {
       sub: b.kindWord,
     })),
   };
+}
+
+/** The household tags on the back: the real families (not Other), in the table's order. */
+function householdTags(hiker: RosterHiker): { name: string; color: string }[] {
+  return HOUSEHOLDS.filter((h) => h.id !== 'other' && hiker.households.includes(h.id)).map((h) => ({
+    name: h.name,
+    color: h.color,
+  }));
+}
+
+/** A step's kind in words: "Always on", "Use · 1 per day", "Turn on or off". */
+export function kindWords(step: Pick<TrailStep, 'kind' | 'uses'>): string {
+  if (step.kind === 'usable') return step.uses ? `Use · ${step.uses}` : 'Use';
+  return step.kind === 'toggle' ? 'Turn on or off' : 'Always on';
+}
+
+export interface StepReadout {
+  name: string;
+  /** "Packer Path · Tier II · Always on · 4 levels". */
+  meta: string;
+  /** Every level's words, with what's new marked (section 11). */
+  levels: { n: number; words: Pick<TrailStep, 'kind' | 'text' | 'on' | 'off' | 'changed'> }[];
+}
+
+const TIER = ['I', 'II', 'III'] as const;
+
+/** What the back's reading panel says for a step (42-phase-12e.md, section 19). */
+export function stepReadout(hikerId: string, stepId: string): StepReadout | undefined {
+  const trees = TREES_BY_HIKER.get(hikerId);
+  for (const tree of trees?.trees ?? []) {
+    const at = tree.steps.findIndex((s) => s.id === stepId);
+    const step = tree.steps[at];
+    if (!step) continue;
+    const n = levelCount(step);
+    return {
+      name: step.name,
+      meta: [tree.name, `Tier ${TIER[at] ?? at + 1}`, kindWords(step), plural(n, 'level')].join(
+        ' · ',
+      ),
+      levels: Array.from({ length: n }, (_, i) => {
+        const words = atLevel(step, i + 1);
+        return {
+          n: i + 1,
+          // Tier I's first level is where the path starts: nothing is new yet.
+          words: { kind: step.kind, ...words, ...(at === 0 && i === 0 ? { changed: [] } : {}) },
+        };
+      }),
+    };
+  }
+  return undefined;
 }
 
 const cache = new Map<string, HikerCardData>();

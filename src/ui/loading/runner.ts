@@ -6,6 +6,7 @@
  * run back. The movement is a pure step function, so it can be tested; the
  * screen draws it.
  */
+import type { BiomeId } from '../../engine/types';
 import { BALANCE } from '../../config/balance';
 
 const L = BALANCE.ui.overhaul.loading;
@@ -92,9 +93,60 @@ export type SpriteName = keyof typeof SPRITES;
 export type Obstacle = 'tree' | 'rock' | 'log' | 'bush';
 const KINDS: readonly Obstacle[] = ['tree', 'rock', 'log', 'bush'];
 
-export const INK = '#1D2918';
-export const MID = '#3C4E2F';
-export const LIGHT = '#859A66';
+/**
+ * The Runner's colors by biome (42-phase-12e.md, section 17): the Meadow's
+ * greens, the Boreal Forest's blues and the Alpine's whites. `ink` draws the
+ * words and the runner, `ink2` the bar's border; `mid` the ground and the
+ * bar's track; `light` the bar's fill and label, `light2` the runner's light;
+ * `floor` the ground below the grass; `scan` the scanlines and vignette (RGB).
+ */
+export interface RunnerColors {
+  screen: string;
+  ink: string;
+  ink2: string;
+  mid: string;
+  light: string;
+  light2: string;
+  floor: string;
+  scan: string;
+}
+
+export const RUNNER_COLORS: Readonly<Record<BiomeId, RunnerColors>> = {
+  meadow: {
+    screen: '#C3D49A',
+    ink: '#1D2918',
+    ink2: '#111A10',
+    mid: '#3C4E2F',
+    light: '#BAC995',
+    light2: '#859A66',
+    floor: '#52653F',
+    scan: '20, 30, 10',
+  },
+  borealForest: {
+    screen: '#B9D0E0',
+    ink: '#0E1A26',
+    ink2: '#0A131C',
+    mid: '#2F4C63',
+    light: '#A9C2D6',
+    light2: '#7F9DB4',
+    floor: '#45637A',
+    scan: '10, 20, 30',
+  },
+  alpine: {
+    screen: '#F3F6FA',
+    ink: '#1C2735',
+    ink2: '#141D28',
+    mid: '#6D7F95',
+    light: '#E6ECF3',
+    light2: '#C9D4E1',
+    floor: '#8D9BAD',
+    scan: '30, 40, 55',
+  },
+};
+
+export const INK = RUNNER_COLORS.meadow.ink;
+export const MID = RUNNER_COLORS.meadow.mid;
+export const LIGHT = RUNNER_COLORS.meadow.light2;
 
 export const spriteWidth = (name: SpriteName) => SPRITES[name][0]!.length * L.pixel;
 export const spriteHeight = (name: SpriteName) => SPRITES[name].length * L.pixel;
@@ -106,6 +158,7 @@ export function drawSprite(
   x: number,
   y: number,
   flip = false,
+  colors: RunnerColors = RUNNER_COLORS.meadow,
 ): void {
   const rows = SPRITES[name];
   const w = rows[0]!.length;
@@ -114,7 +167,7 @@ export function drawSprite(
     for (let i = 0; i < w; i++) {
       const ch = row[flip ? w - 1 - i : i];
       if (ch === '.') continue;
-      ctx.fillStyle = ch === 'K' ? INK : ch === 'g' ? LIGHT : MID;
+      ctx.fillStyle = ch === 'K' ? colors.ink : ch === 'g' ? colors.light2 : colors.mid;
       ctx.fillRect(x + i * px, y + j * px, px, px);
     }
   });

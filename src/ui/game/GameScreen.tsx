@@ -8,7 +8,7 @@
 import { ActionWheel, WheelCard } from './ActionWheel';
 import screen from './GameScreen.module.css';
 import wheelStyles from './ActionWheel.module.css';
-import { wheelActions } from './wheel';
+import { extraActionFrom, ringFit, wheelActions } from './wheel';
 import { useActionsLook, useNightLight, useWeatherEffects } from '../app/lookSettings';
 import { lanternHolders } from '../map/nightPools';
 import { audio, sfx } from '../../audio/engine';
@@ -73,7 +73,7 @@ import { landKey, sectionLandInput } from '../map/illustrated/land/input';
 import { useLand } from '../map/illustrated/landService';
 import { landCellUnits, landScale } from '../map/illustrated/device';
 import { LandCanvas } from '../map/illustrated/LandCanvas';
-import { MapCorners, MapFurniture, PlaceLabels } from '../map/illustrated/IllustratedOverlay';
+import { Legend, MapCorners, PlaceLabels } from '../map/illustrated/IllustratedOverlay';
 import { Folds, Sheet } from '../map/illustrated/PaperSheet';
 import { paintedPlaces } from '../map/illustrated/land/mask';
 import { FieldView, StampBoxes } from '../map/illustrated/MapDebugLayers';
@@ -92,6 +92,7 @@ import {
   HEX,
   MAP_VIEW,
   mapBounds,
+  panBy,
   sheetBounds,
   scrollAbove,
   worldToStage,
@@ -1552,6 +1553,14 @@ export function GameScreen({
     !stash &&
     !abilitiesOpen &&
     !windowOpen;
+  // When the wheel opens, the map scrolls so the whole ring fits in view
+  // (42-phase-12e.md, section 9); panning after that is the player's.
+  const [ringFitted, setRingFitted] = useState(false);
+  if (showWheel !== ringFitted) {
+    setRingFitted(showWheel);
+    const fit = showWheel && wheelAt ? ringFit(wheelAt, MAP_VIEW) : null;
+    if (fit && (fit.dx || fit.dy)) setCamera(panBy(camera, fit.dx, fit.dy, bounds));
+  }
   const wheelCard = !selected ? null : slot ? (
     slot
   ) : abilitiesOpen ? (
@@ -1774,15 +1783,25 @@ export function GameScreen({
                   }
                   routes={routes}
                   onRoutes={() => setRoutesOn((on) => !on)}
-                  legend={
-                    mapStyle === 'illustrated' && (
-                      <MapFurniture
-                        hikerColors={hikers
-                          .filter((h) => h.status !== 'abandoned')
-                          .map((h) => hikerColor(h))}
-                      />
-                    )
+                  routeLegend={
+                    <RouteLegend
+                      hikers={hikers
+                        .filter((h) => h.status !== 'abandoned')
+                        .map((h) => ({ id: h.id, name: h.name, color: hikerColor(h) }))}
+                    />
                   }
+                  {...(mapStyle === 'illustrated'
+                    ? {
+                        legend: (close: () => void) => (
+                          <Legend
+                            hikerColors={hikers
+                              .filter((h) => h.status !== 'abandoned')
+                              .map((h) => hikerColor(h))}
+                            onClose={close}
+                          />
+                        ),
+                      }
+                    : {})}
                 />
                 {chosenStyle === 'illustrated' && land.status === 'drawing' && (
                   <div className={illustrated.drawing} role="status">
@@ -1793,13 +1812,6 @@ export function GameScreen({
                   <div key={landReq?.key} className={illustrated.toast} role="status">
                     Using the classic map for this section.
                   </div>
-                )}
-                {routes && (
-                  <RouteLegend
-                    hikers={hikers
-                      .filter((h) => h.status !== 'abandoned')
-                      .map((h) => ({ id: h.id, name: h.name, color: hikerColor(h) }))}
-                  />
                 )}
 
                 {simple ? (
@@ -1933,6 +1945,8 @@ export function GameScreen({
                   actions={wheelActions(state, selected, group)}
                   at={wheelAt}
                   title={`${selected.name.toUpperCase()}’S TURN`}
+                  night={state.phase === 'night'}
+                  extra={extraActionFrom(state, selected)}
                   onClose={() => setWheelOpen(false)}
                   onPick={(a) => {
                     setWheelOpen(false);

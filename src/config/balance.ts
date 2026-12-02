@@ -5454,12 +5454,19 @@ export const BALANCE = {
     mapWeather: {
       fadeSec: 2.5,
       rain: {
-        drops: 520,
+        drops: 900,
         speed: [620, 900] as const,
         len: [14, 30] as const,
         slant: 0.28,
-        tint: 0.2,
+        tint: 0.3,
         rings: 14,
+        /**
+         * 42-phase-12e.md, section 8: an overcast shade. A grey tint, the map
+         * under it a little greyer and darker, and soft cloud shadows drifting
+         * across. TODO(wyatt): [900] drops, [0.3] tint, [72%] colour, [93%]
+         * light, [6] cloud shadows at [0.12], drifting [14 px] a second.
+         */
+        overcast: { saturate: 0.72, brightness: 0.93, clouds: 6, cloudAlpha: 0.12, cloudSpeed: 14 },
       },
       snow: {
         flakes: 320,
@@ -5472,7 +5479,17 @@ export const BALANCE = {
         meltSec: 8,
       },
       wind: { swirls: 12, leaves: 64, speed: [280, 440] as const },
-      heat: { tint: 0.12, edge: 0.16, shimmerPx: 2.4, lines: 18 },
+      /**
+       * 42-phase-12e.md, section 8: more orange. TODO(wyatt): [0.22] tint,
+       * [0.34] at the edges, the map under it [20%] sepia and [115%] colour.
+       */
+      heat: {
+        tint: 0.22,
+        edge: 0.34,
+        shimmerPx: 2.4,
+        lines: 18,
+        warm: { sepia: 0.2, saturate: 1.15 },
+      },
       light: 0.5,
       night: 0.7,
     },
@@ -5496,7 +5513,20 @@ export const BALANCE = {
        * and buttons [54 px] at the prototype's size (136 and 60 here), and
        * [28 ms] apart; the rest are first guesses.
        */
-      wheel: { radius: 136, button: 60, staggerMs: 28, lift: 7, bubbleRoom: 96 },
+      /**
+       * The round wheel (42-phase-12e.md, section 9): the ring's radius and
+       * the buttons' sizes. TODO(wyatt): [150 px]; big [70], normal [54],
+       * small [44]. Mine: the stagger, the bubble's room above the ring, and
+       * the margins the map scrolls to keep the ring inside the view (under
+       * the top bar, over the map tools, a button's name).
+       */
+      wheel: {
+        radius: 150,
+        sizes: { big: 70, normal: 54, small: 44 },
+        staggerMs: 28,
+        bubbleRoom: 96,
+        fit: { top: 80, bottom: 80, side: 16, label: 24 },
+      },
       /**
        * Scavenging (section 5): each card lands with a random tilt (± degrees)
        * and height (± px); a flip pops over this long (ms); the NEEDED ribbon
@@ -5751,6 +5781,14 @@ export const BALANCE = {
      * TODO(wyatt): [6°], [5°], [6 px].
      */
     hikerCard: { tiltUpDown: 6, tiltSideways: 5, liftPx: 6 },
+    /**
+     * A hiker card lifted to the middle (42-phase-12e.md, section 19): its
+     * height on the screen, how long it takes to lift, to turn over and to
+     * fly back. TODO(wyatt): [84%], [0.42 s], [0.55 s], [0.38 s]. Mine:
+     * a list card waits `waitMs` after a click before it lifts, so a
+     * double-click can still add the hiker to the party.
+     */
+    cardLift: { height: 0.84, liftMs: 420, turnMs: 550, backMs: 380, waitMs: 220 },
     /**
      * Hovering a flipped hiker card lifts it to the middle of the screen at
      * this size (times a full 300 × 420 card). TODO(wyatt): [1.2×].

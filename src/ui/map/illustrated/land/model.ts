@@ -88,6 +88,8 @@ export interface Crown {
   u: number;
   /** An autumn palette's index, or −1. */
   autumn: number;
+  /** 0–1: how much snow sits on it (Alpine). */
+  snow?: number;
 }
 
 export interface LandModel {
@@ -552,8 +554,15 @@ export function buildLand(input: LandInput): LandModel {
     let b = col[2] * (1 - e) + haze[2] * e;
     // Alpine: open ground turns to snow up high, with a ragged edge.
     const open = t === LAND.rock || t === LAND.meadowA || t === LAND.meadowB;
-    if (snowAbove !== undefined && open && heightN[i]! + L.snowEdge * n3.a[i]! > snowAbove) {
-      const sn = pal.snow ? rgbOf(pal.snow[tone[i]!]!) : [246, 245, 242];
+    const under = !!pal.land?.snowForest && t === LAND.forest;
+    if (
+      snowAbove !== undefined &&
+      (open || under) &&
+      heightN[i]! + L.snowEdge * n3.a[i]! > snowAbove
+    ) {
+      // Snow under the trees sits a tone darker, in their shade.
+      const k = under ? Math.max(0, tone[i]! - 1) : tone[i]!;
+      const sn = pal.snow ? rgbOf(pal.snow[k]!) : [246, 245, 242];
       r = sn[0]!;
       g = sn[1]!;
       b = sn[2]!;
@@ -640,7 +649,25 @@ export function buildLand(input: LandInput): LandModel {
         !conifer && pal.autumn.length && v < pal.autumnShare
           ? Math.floor(v * 100) % pal.autumn.length
           : -1;
-      crowns.push({ ...toW({ x, y }), r: u(r), tone: tone[i]!, u: uu, autumn });
+      const snowTrees = pal.land?.snowTrees;
+      const snow =
+        snowTrees && pal.snowAbove !== undefined
+          ? Math.max(
+              0,
+              Math.min(
+                1,
+                (heightN[i]! + L.snowEdge * n3.a[i]! - (pal.snowAbove - snowTrees)) / snowTrees,
+              ),
+            )
+          : 0;
+      crowns.push({
+        ...toW({ x, y }),
+        r: u(r),
+        tone: tone[i]!,
+        u: uu,
+        autumn,
+        ...(snow > 0 ? { snow } : {}),
+      });
     }
   }
   crowns.sort((a, b) => a.y - b.y || a.x - b.x);

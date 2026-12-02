@@ -1,6 +1,7 @@
 /*
- * The action wheel (35-ui-overhaul.md, section 4; the prototype's `#wheel`,
- * `.wb` and `#bubble`). Stage pixels.
+ * The action wheel (35-ui-overhaul.md, section 4; a full ring since
+ * 42-phase-12e.md, section 9). Stage pixels; each button's size and place
+ * come from the component.
  */
 .wheel {
   position: absolute;
@@ -10,12 +11,40 @@
   pointer-events: none;
 }
 
+/* The faint dotted ring through the buttons. */
+.ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  border: 3px dotted rgba(43, 37, 32, 0.45);
+  border-radius: 50%;
+  filter: drop-shadow(0 0 1px rgba(241, 234, 219, 0.9));
+  opacity: 0;
+  scale: 0.4;
+  transition:
+    opacity 0.25s,
+    scale 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.ring[data-out] {
+  opacity: 1;
+  scale: 1;
+}
+
+/* An extra action this phase: the ring turns gold. */
+/* At night, on the dark map: cream dots. */
+.ring[data-night] {
+  border-color: rgba(241, 234, 219, 0.55);
+  filter: drop-shadow(0 0 1px rgba(29, 34, 32, 0.7));
+}
+
+.ring[data-extra] {
+  border-color: rgba(233, 180, 76, 0.85);
+}
+
 .button {
   position: absolute;
-  left: -30px;
-  top: -30px;
-  width: 60px;
-  height: 60px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -74,6 +103,85 @@
   background: #dbbdf4;
 }
 
+/*
+ * Better right now for a limited time (a free move): gold with a soft glow,
+ * and a tag over it naming the bonus.
+ */
+.button[data-bonus] {
+  border-color: #6b4a10;
+  background: #e9b44c;
+  color: #2b1d05;
+  box-shadow:
+    inset 0 0 0 3px #f7d891,
+    inset 0 0 0 4px rgba(107, 74, 16, 0.45),
+    0 0 20px rgba(233, 180, 76, 0.75),
+    var(--paper-shadow);
+}
+
+.button[data-bonus]:hover,
+.button[data-bonus]:focus-visible {
+  background: #f2c460;
+}
+
+.button[data-bonus] .cost {
+  background: #6b4a10;
+  color: #fff3d0;
+}
+
+.button[data-bonus] .name {
+  background: #e9b44c;
+  color: #2b1d05;
+}
+
+/* A purple night action stays purple (42-phase-12e.md, section 9); only its tag is gold. */
+.button[data-bonus][data-night-energy] {
+  border-color: var(--ink);
+  background: #cda6ee;
+  color: #2a1840;
+  box-shadow: inset 0 0 0 3px #ecdcfa;
+}
+
+.button[data-bonus][data-night-energy]:hover,
+.button[data-bonus][data-night-energy]:focus-visible {
+  background: #dbbdf4;
+}
+
+.button[data-bonus][data-night-energy] .cost {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.button[data-bonus][data-night-energy] .name {
+  background: rgba(236, 220, 250, 0.95);
+  color: var(--ink);
+}
+
+/* The bonus's tag over the button (and over the bubble for an extra action). */
+.tag {
+  display: block;
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: #e9b44c;
+  color: #2b1d05;
+  box-shadow: 0 1px 0 rgba(43, 37, 32, 0.45);
+  font: 400 10px/14px var(--font-pixel);
+  font-style: normal;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.button .tag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  translate: -50% 0;
+}
+
+.bubble .tag {
+  width: max-content;
+  margin: -20px auto 4px;
+}
+
 /* Blocked: hatched and faded. */
 .button:not([data-ready]) {
   background: var(--paper-3);
@@ -117,7 +225,7 @@
 .cost {
   position: absolute;
   left: 50%;
-  bottom: -10px;
+  bottom: -8px;
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
@@ -130,11 +238,31 @@
   white-space: nowrap;
 }
 
-/* The paper bubble: the hiker's turn, or the action under the pointer. */
+/* The action's name in small letters under its badge. */
+.name {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  translate: -50% 0;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: rgba(241, 234, 219, 0.92);
+  color: var(--ink);
+  font: 400 10px/14px var(--font-pixel);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.button[data-night-energy] .name {
+  background: rgba(236, 220, 250, 0.95);
+}
+
+/* The paper bubble above the ring: the hiker's turn, or the action under the pointer. */
 .bubble {
   position: absolute;
   left: 0;
-  top: -184px;
   transform: translate(-50%, -100%);
   min-width: 190px;
   max-width: 300px;
@@ -149,11 +277,6 @@
     var(--paper-shadow);
   text-align: center;
   pointer-events: none;
-}
-
-.bubble[data-below] {
-  top: 184px;
-  transform: translate(-50%, 0);
 }
 
 .bubble b {
@@ -241,7 +364,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .button {
+  .button,
+  .ring {
     transition: opacity 0.2s;
   }
   .button[data-shake],

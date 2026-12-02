@@ -3,7 +3,14 @@ import { known } from '../../audio/testManifest';
 import { LOADING_TIPS } from '../../content/loadingTips';
 import { BALANCE } from '../../config/balance';
 import { loadingView, preloadPlan } from './preload';
-import { FLOOR, hopHeight, startRunner, stepRunner, type RunnerState } from './runner';
+import {
+  FLOOR,
+  hopHeight,
+  RUNNER_COLORS,
+  startRunner,
+  stepRunner,
+  type RunnerState,
+} from './runner';
 
 const ON_DISK = new Set(
   Object.keys(import.meta.glob('/public/assets/**/*.{png,jpg,webp,svg}')).map((p) =>
@@ -76,5 +83,13 @@ describe('the loading screens (35-ui-overhaul.md, section 9)', () => {
     // READY stays a while for the tip, and nothing else plays meanwhile.
     expect(BALANCE.ui.overhaul.loading.readyMs).toBeGreaterThan(0);
     expect(BALANCE.ui.overhaul.loading.ambience).toBe(0);
+  });
+});
+
+describe('the Runner in the biome’s colors (42-phase-12e.md, section 17)', () => {
+  it('green for the Meadow, blue for the Boreal Forest, white for the Alpine', () => {
+    expect(RUNNER_COLORS.meadow.screen).toBe('#C3D49A');
+    expect(RUNNER_COLORS.borealForest).toMatchObject({ screen: '#B9D0E0', mid: '#2F4C63' });
+    expect(RUNNER_COLORS.alpine).toMatchObject({ screen: '#F3F6FA', ink: '#1C2735' });
   });
 });

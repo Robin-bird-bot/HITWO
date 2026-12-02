@@ -1,24 +1,22 @@
 /**
- * The action wheel's buttons (35-ui-overhaul.md, section 4): by day Move,
- * Move all, Scavenge, Craft, Tend, Sit by the fire and Abilities. At night
- * (39-phase-12c.md, #16) the top half holds the night's main actions (Sleep,
- * Keep Watch, Sit by the fire) and the bottom half the rest (Scavenge, Craft,
- * Tend, Move, Move all); one that will cost Energy tonight is purple. Use
- * item went in Phase 12d (41-phase-12d.md, section 3): items are used from
- * the pack. Each has its cost on a badge, and a line that says what it does,
- * or why it can't be done now. The side grid setting shows the same actions
- * in the old grid, in the same order.
+ * The action wheel's buttons (42-phase-12e.md, section 9): a full ring,
+ * clockwise from the top. By day Move, Scavenge, Craft, Tend, Abilities, Sit
+ * by the fire and Move all, with Move and Scavenge big. At night Sleep and
+ * Keep Watch side by side at the top (big), then Sit by the fire, Scavenge,
+ * Craft, Tend, Move and Move all (small); one that will cost Energy tonight
+ * is purple. An action that's better right now for a limited time (a free
+ * move) is gold, with a tag naming it and a line that says what ends it. Each
+ * button has its cost on a badge and its name under it. Use item went in
+ * Phase 12d (41-phase-12d.md, section 3): items are used from the pack.
  */
 import { BALANCE } from '../../config/balance';
 import { abilitiesFor, type GameState, type Hiker, type HikerId } from '../../engine';
+import { ITEMS } from '../../content/items';
+import { traitFreeMoves } from '../../engine/effects';
+import { freeMoveFor } from '../../engine/items/freeMoves';
+import { adjacentTileIds } from '../../engine/map';
 import type { IconName } from '../icons/paths';
-import {
-  groupActionStates,
-  NIGHT_MAIN,
-  NIGHT_REST,
-  type ActionId,
-  type ActionState,
-} from '../panels/hikerInfo';
+import { groupActionStates, type ActionId, type ActionState } from '../panels/hikerInfo';
 
 export type WheelId = ActionId | 'abilities';
 
@@ -33,10 +31,12 @@ export interface WheelAction {
   text: string;
   /** Sit by the Fire while someone on this tile sits there already: orange (joining pays). */
   lit?: true;
-  /** At night: which half of the wheel (39-phase-12c.md, #16). */
-  half?: 'top' | 'bottom';
   /** At night: taking it means no sleep, so it costs Energy (purple). */
   nightEnergy?: true;
+  /** Its size on the ring (42-phase-12e.md, section 9). */
+  size: 'big' | 'normal' | 'small';
+  /** Better right now for a limited time (gold): the tag over it ("FREE MOVE"). */
+  bonus?: string;
 }
 
 /** What each action does, in a few plain words. */
@@ -52,8 +52,26 @@ const DOES: Record<WheelId, string> = {
   fire: 'Sit by the fire.',
 };
 
-/** By day too (39-phase-12c.md, section 22: any phase). */
-const DAY: readonly ActionId[] = ['move', 'moveAll', 'scavenge', 'craft', 'tend', 'fire'];
+/** Clockwise from the top (42-phase-12e.md, section 9). */
+const DAY_RING: readonly WheelId[] = [
+  'move',
+  'scavenge',
+  'craft',
+  'tend',
+  'abilities',
+  'fire',
+  'moveAll',
+];
+const NIGHT_RING: readonly WheelId[] = [
+  'sleep',
+  'watch',
+  'fire',
+  'scavenge',
+  'craft',
+  'tend',
+  'move',
+  'moveAll',
+];
 /** What a purple night action adds to its line. */
 const NO_SLEEP = ' Costs Energy tonight: no sleep.';
 
@@ -73,7 +91,7 @@ function costOf(sub: string): WheelAction['cost'] {
   return sub ? { text: sub } : null;
 }
 
-function fromState(a: ActionState): WheelAction {
+function fromState(a: ActionState): Omit<WheelAction, 'size'> {
   const ready = a.status === 'ready';
   return {
     id: a.id,
@@ -91,53 +109,94 @@ function fromState(a: ActionState): WheelAction {
   };
 }
 
-/** The wheel's buttons for this hiker (and their group), in order: number keys press them. */
+/** A button's size: Move and Scavenge by day; Sleep and Keep Watch at night, the rest small. */
+function sizeOf(id: WheelId, night: boolean): WheelAction['size'] {
+  if (!night) return id === 'move' || id === 'scavenge' ? 'big' : 'normal';
+  if (id === 'sleep' || id === 'watch') return 'big';
+  return id === 'fire' ? 'normal' : 'small';
+}
+
+const ENDS = { phase: 'Ends at the end of the phase.', day: 'Ends at the end of the day.' };
+
+/**
+ * A move that's free for a limited time, and its line: shoes (Jogging Shoes
+ * each phase; Hiking Crocs and Work Boots once earned, for the day), or a
+ * trait's limited free move to a tile next to the hiker (Wanderer III,
+ * Stalker, Fast…). Never Alone's, which is never used up, isn't limited.
+ */
+export function freeMoveBonus(state: GameState, hiker: Hiker): string | undefined {
+  const shoes = freeMoveFor(state, hiker);
+  if (shoes?.itemId) {
+    const def = ITEMS[shoes.itemId];
+    const each = def?.freeMove === 'eachPhase';
+    return `${def?.name ?? 'Shoes'}: one free move that doesn’t use an action. ${each ? ENDS.phase : ENDS.day}`;
+  }
+  const next = adjacentTileIds(state.section, hiker.tileId);
+  const found = new Map<string, { per: 'phase' | 'day'; tiles: number }>();
+  for (const to of next) {
+    for (const { source, move } of traitFreeMoves(state, hiker, hiker.tileId, to)) {
+      if (move.unlimited) continue;
+      const f = found.get(source) ?? { per: move.per, tiles: 0 };
+      found.set(source, { ...f, tiles: f.tiles + 1 });
+    }
+  }
+  const [first] = found;
+  if (!first) return undefined;
+  const [source, { per, tiles }] = first;
+  const where = tiles < next.length ? ', to some tiles' : '';
+  return `${source}: one move that doesn’t use an action${where}. ${ENDS[per]}`;
+}
+
+/**
+ * The cause of an extra action this phase (Agility Class, Tank Butt III,
+ * Leash Puller III): the hiker's action came back and hasn't been used yet.
+ */
+export function extraActionFrom(state: GameState, hiker: Hiker): string | undefined {
+  if (hiker.acted || hiker.status !== 'active') return undefined;
+  for (let i = state.log.length - 1; i >= 0; i--) {
+    const e = state.log[i];
+    if (!e || e.day !== state.day || e.phase !== state.phase) break;
+    if (e.kind === 'freeAction' && e.extra && e.hikerId === hiker.id) return e.cause;
+  }
+  return undefined;
+}
+
+/** The wheel's buttons for this hiker (and their group), clockwise from the top: number keys press them. */
 export function wheelActions(
   state: GameState,
   hiker: Hiker,
   group?: readonly HikerId[],
 ): WheelAction[] {
   const states = groupActionStates(state, hiker, group);
-  const pick = (ids: readonly ActionId[], half?: 'top' | 'bottom') =>
-    ids.flatMap((id) => {
-      const a = states.find((s) => s.id === id);
-      return a ? [{ ...fromState(a), ...(half ? { half } : {}) }] : [];
-    });
-  if (state.phase === 'night') {
-    return [...pick(NIGHT_MAIN, 'top'), ...pick(NIGHT_REST, 'bottom')];
-  }
-  const out = pick(DAY);
+  const night = state.phase === 'night';
   const usable = abilitiesFor(state, hiker).filter((a) => a.usesLeft > 0).length;
   const acted = hiker.acted && hiker.status === 'active';
-  out.push({
-    id: 'abilities',
-    label: 'Abilities',
-    icon: 'sparkles',
-    cost: usable ? { text: `${usable} ready` } : null,
-    ready: usable > 0,
-    text: usable
-      ? DOES.abilities
-      : acted || abilitiesFor(state, hiker).length
-        ? 'No abilities ready right now.'
-        : 'This hiker has no abilities.',
+  const alone = !group || group.length <= 1;
+  return (night ? NIGHT_RING : DAY_RING).flatMap((id): WheelAction[] => {
+    const size = sizeOf(id, night);
+    if (id === 'abilities') {
+      return [
+        {
+          id,
+          label: 'Abilities',
+          icon: 'sparkles',
+          cost: usable ? { text: `${usable} ready` } : null,
+          ready: usable > 0,
+          text: usable
+            ? DOES.abilities
+            : acted || abilitiesFor(state, hiker).length
+              ? 'No abilities ready right now.'
+              : 'This hiker has no abilities.',
+          size,
+        },
+      ];
+    }
+    const a = states.find((s) => s.id === id);
+    if (!a) return [];
+    const action: WheelAction = { ...fromState(a), size };
+    const free = id === 'move' && action.ready && alone ? freeMoveBonus(state, hiker) : undefined;
+    return [free ? { ...action, bonus: 'FREE MOVE', text: free } : action];
   });
-  return out;
-}
-
-/**
- * Where the night's top half places its buttons, left to right (41-phase-12d.md,
- * section 3): Sleep in the middle, at the top of the wheel. The number keys
- * keep the list's order (1 Sleep, 2 Keep Watch, 3 Sit by the fire).
- */
-export const NIGHT_TOP_PLACES: readonly WheelId[] = ['fire', 'sleep', 'watch'];
-
-/** The night's top-half buttons in the order they're placed, left to right. */
-export function placedTop(actions: readonly WheelAction[]): WheelAction[] {
-  const at = (a: WheelAction) => {
-    const i = NIGHT_TOP_PLACES.indexOf(a.id);
-    return i < 0 ? NIGHT_TOP_PLACES.length : i;
-  };
-  return actions.filter((a) => a.half === 'top').sort((a, b) => at(a) - at(b));
 }
 
 /** The action a number key presses (1 is the first button). */
@@ -147,8 +206,36 @@ export function actionForKey(actions: readonly WheelAction[], key: string): Whee
   return actions[n - 1] ?? null;
 }
 
-/** Where the arc opens: above the token, or below it near the top edge (Claude's idea). */
-export function wheelOpensBelow(y: number): boolean {
+/**
+ * Where button `i` of `n` sits on the ring, from the token's middle: evenly
+ * around a full circle, clockwise from the top. At night the first two
+ * (Sleep, Keep Watch) sit side by side either side of the top.
+ */
+export function ringPlace(i: number, n: number, night: boolean): { dx: number; dy: number } {
+  const { radius } = BALANCE.ui.overhaul.wheel;
+  const step = (2 * Math.PI) / Math.max(1, n);
+  const angle = -Math.PI / 2 - (night ? step / 2 : 0) + i * step;
+  const round = (v: number) => Math.round(v * 100) / 100;
+  return { dx: round(Math.cos(angle) * radius), dy: round(Math.sin(angle) * radius) };
+}
+
+/**
+ * How far to scroll the map (stage pixels) so the whole ring, its names and
+ * the bubble above it fit in the map's view; zero when they already do.
+ */
+export function ringFit(
+  at: { x: number; y: number },
+  view: { x: number; y: number; w: number; h: number },
+): { dx: number; dy: number } {
   const W = BALANCE.ui.overhaul.wheel;
-  return y - W.radius - W.button - W.bubbleRoom < 0;
+  const out = W.radius + W.sizes.big / 2;
+  const room = {
+    left: view.x + W.fit.side + out + W.fit.label,
+    right: view.x + view.w - W.fit.side - out - W.fit.label,
+    top: view.y + W.fit.top + out + W.bubbleRoom,
+    bottom: view.y + view.h - W.fit.bottom - out - W.fit.label,
+  };
+  const shift = (v: number, min: number, max: number) =>
+    min > max ? (min + max) / 2 - v : v < min ? min - v : v > max ? max - v : 0;
+  return { dx: shift(at.x, room.left, room.right), dy: shift(at.y, room.top, room.bottom) };
 }
