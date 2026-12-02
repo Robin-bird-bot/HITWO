@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summit Reached and Hike Abandoned, painted: prototype</title>
+<style>
+@font-face { font-family: 'Pixelify'; src: url('pixelify-sans-latin-700-normal.woff2'); font-weight: 700; }
+@font-face { font-family: 'EditUndo'; src: url('edit-undo.ttf'); }
+html, body { margin: 0; height: 100%; background: #0b0920; overflow: hidden; }
+#fit { position: absolute; left: 50%; top: 50%; width: 1600px; height: 1000px; transform-origin: 0 0; }
+#stage { position: relative; width: 1600px; height: 1000px; overflow: hidden; font-family: 'Pixelify', monospace; color: #FFF6E4; cursor: pointer; }
+#art { position: absolute; inset: 0; width: 1600px; height: 1000px; image-rendering: pixelated; }
+.shake { animation: shake .45s steps(9) 1; }
+@keyframes shake { 0%,100% { transform: none; } 20% { transform: translate(-10px, 5px); } 40% { transform: translate(10px, -5px); } 60% { transform: translate(-5px, -5px); } 80% { transform: translate(5px, 5px); } }
+
+/* ── The title: chunky pixel letters that drop in one by one, gold over cream like the logo ── */
+#title { position: absolute; left: 0; right: 0; top: 34px; margin: 0; text-align: center; font: 400 120px/1 'EditUndo'; letter-spacing: 8px; white-space: nowrap; pointer-events: none; }
+#title span { display: inline-block; opacity: 0; transform: translateY(-260px);
+  background: linear-gradient(#FFD35A 0 46%, #FFF3D6 46% 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(5px 0 0 #2B2140) drop-shadow(-5px 0 0 #2B2140) drop-shadow(0 5px 0 #2B2140) drop-shadow(0 -5px 0 #2B2140) drop-shadow(0 10px 0 #2B2140); }
+#title span.sp { width: 46px; }
+#title.shine span { animation: shine 1.4s linear 1; }
+@keyframes shine { 0% { filter: drop-shadow(5px 0 0 #2B2140) drop-shadow(-5px 0 0 #2B2140) drop-shadow(0 5px 0 #2B2140) drop-shadow(0 -5px 0 #2B2140) drop-shadow(0 10px 0 #2B2140) brightness(1); } 50% { filter: drop-shadow(5px 0 0 #2B2140) drop-shadow(-5px 0 0 #2B2140) drop-shadow(0 5px 0 #2B2140) drop-shadow(0 -5px 0 #2B2140) drop-shadow(0 10px 0 #2B2140) brightness(1.5); } }
+#sub { position: absolute; left: 0; right: 0; top: 168px; text-align: center; font: 400 30px 'EditUndo'; letter-spacing: 8px; color: #FFF6E4; text-shadow: 3px 3px 0 #2B2140; opacity: 0; }
+
+/* ── The tally board ── */
+#board { position: absolute; left: 740px; top: 228px; width: 820px; padding: 20px 30px 18px; box-sizing: border-box;
+  background: rgba(17, 14, 38, .84); box-shadow: 0 0 0 4px #FFF6E4, 0 0 0 8px #2B2140, 0 14px 0 8px rgba(0,0,0,.35); opacity: 0; transform: translateY(60px); }
+.row { display: grid; grid-template-columns: 1fr 236px 100px; align-items: center; height: 58px; border-bottom: 3px dotted rgba(255, 246, 228, .22); }
+.row:last-of-type { border-bottom: 0; }
+.row .n { font: 400 32px 'EditUndo'; letter-spacing: 2px; text-shadow: 3px 3px 0 #000; white-space: nowrap; overflow: hidden; }
+.row .n .cur { display: inline-block; width: 14px; height: 26px; background: #FFF6E4; vertical-align: -3px; margin-left: 4px; }
+.row .v { font: 400 32px 'EditUndo'; text-align: right; padding-right: 22px; color: #FFE7A8; text-shadow: 3px 3px 0 #000; opacity: 0; }
+.row .v.pen { color: #FF9B8A; }
+.row .v small { font-size: 20px; color: rgba(255, 246, 228, .65); }
+.ltr { justify-self: center; width: 84px; height: 46px; display: grid; place-items: center; font: 400 34px 'EditUndo'; color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,.55); opacity: 0; transform: scale(2.6) rotate(-14deg);
+  box-shadow: inset 0 0 0 3px rgba(255,255,255,.35), 0 0 0 3px #2B2140, 0 5px 0 3px rgba(0,0,0,.4); }
+.ltr.on { opacity: 1; transform: scale(1) rotate(-3deg); transition: transform .22s cubic-bezier(.2, 1.6, .4, 1), opacity .1s; }
+.g-Pp { color: #2B2140; text-shadow: none; background: linear-gradient(115deg, #FF8AC6, #FFE27A, #8AF5C8, #7AC8FF, #C3A0FF, #FF8AC6) 0 0 / 300% 100%; animation: holo 3s linear infinite; }
+.g-P  { color: #2B2140; text-shadow: none; background: linear-gradient(#FFE58A, #F2B632); }
+.g-Ap { background: #2E9E57; } .g-A { background: #4FB565; } .g-B { background: #23A39E; } .g-C { background: #C9A22B; } .g-D { background: #E07A2B; } .g-F { background: #D2443A; }
+.g-none { background: transparent; box-shadow: none; }
+@keyframes holo { to { background-position: 300% 0; } }
+#overall { display: flex; align-items: center; justify-content: center; gap: 30px; margin-top: 16px; padding-top: 16px; border-top: 4px solid rgba(255, 246, 228, .5); opacity: 0; }
+#overall .lab { font: 400 40px 'EditUndo'; letter-spacing: 6px; text-shadow: 3px 3px 0 #000; }
+#overall .lab small { display: block; font-size: 20px; letter-spacing: 3px; color: #FFE7A8; margin-top: 4px; }
+#overall .ltr { width: 150px; height: 104px; font-size: 84px; transform: scale(3.4) rotate(-18deg); }
+#overall .ltr.on { transform: scale(1) rotate(-5deg); transition: transform .3s cubic-bezier(.2, 1.7, .4, 1), opacity .1s; }
+#party { position: absolute; left: 40px; width: 660px; top: 846px; display: flex; justify-content: center; gap: 34px; opacity: 0; }
+#party div { display: flex; flex-direction: column; align-items: center; gap: 6px; font: 400 20px 'EditUndo'; letter-spacing: 2px; text-shadow: 2px 2px 0 #000; }
+#party img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: #e8dcc2; box-shadow: 0 0 0 4px var(--c), 0 0 0 7px #2B2140; }
+#party small { font-size: 13px; color: #FFE7A8; }
+#btns { position: absolute; right: 40px; bottom: 36px; display: flex; flex-direction: row; gap: 16px; opacity: 0; }
+#btns button { font: 400 26px 'EditUndo'; letter-spacing: 3px; padding: 10px 22px; border: 0; color: #2B2140; background: #FFF6E4; box-shadow: 0 0 0 4px #2B2140, 0 6px 0 4px rgba(0,0,0,.4); cursor: pointer; }
+#btns button.alt { background: #B9B2CF; }
+#skip { position: absolute; left: 30px; bottom: 26px; font: 400 18px 'EditUndo'; letter-spacing: 2px; opacity: .55; text-shadow: 2px 2px 0 #000; }
+
+/* ── Hike Abandoned: red, with scanlines ── */
+#stage.abandoned { color: #FFD9D2; }
+#scan { position: absolute; inset: 0; pointer-events: none; display: none;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.34) 0 2px, transparent 2px 5px), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.65) 100%); }
+#stage.abandoned #scan { display: block; animation: flicker 4.2s steps(1) infinite; }
+@keyframes flicker { 0%, 61%, 64%, 100% { opacity: 1; } 62% { opacity: .55; } 63% { opacity: .85; } }
+#stage.abandoned #title span { background: linear-gradient(#FF5A4A 0 50%, #B3121C 50% 100%); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(5px 0 0 #200306) drop-shadow(-5px 0 0 #200306) drop-shadow(0 5px 0 #200306) drop-shadow(0 -5px 0 #200306) drop-shadow(0 10px 0 #200306); }
+#stage.abandoned #title.glitch { animation: glitch 2.6s steps(1) infinite; }
+@keyframes glitch { 0%, 88%, 100% { transform: none; clip-path: none; } 89% { transform: translateX(-14px); clip-path: inset(10% 0 55% 0); } 90% { transform: translateX(16px); clip-path: inset(48% 0 12% 0); } 91% { transform: translateX(-6px); clip-path: none; } }
+#stage.abandoned #sub { color: #FF9B8A; text-shadow: 3px 3px 0 #200306; }
+#stage.abandoned #board { background: rgba(38, 4, 8, .86); box-shadow: 0 0 0 4px #FF6A5A, 0 0 0 8px #200306, 0 14px 0 8px rgba(0,0,0,.45); }
+#stage.abandoned .row .v { color: #FFC2B5; }
+#stage.abandoned #overall { border-top-color: rgba(255, 106, 90, .5); }
+#stage.abandoned #overall .ltr { background: transparent; color: #FF3A2E; text-shadow: none; box-shadow: inset 0 0 0 6px #FF3A2E; font-size: 70px; }
+#stage.abandoned #party img { filter: grayscale(1) sepia(1) hue-rotate(-40deg) saturate(3) brightness(.8); }
+#stage.abandoned #btns button { background: #FFD9D2; }
+#stage.abandoned .row .ltr { filter: saturate(.45) sepia(.35) hue-rotate(-18deg) brightness(.92); }
+
+/* ── Painted: the board is the map's cream paper, the title cream with a dark ink edge ── */
+#art { image-rendering: auto; }
+#title span { background: linear-gradient(#FFE9A8 0 50%, #FFF8E8 50% 100%); -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(4px 0 0 #2B2520) drop-shadow(-4px 0 0 #2B2520) drop-shadow(0 4px 0 #2B2520) drop-shadow(0 -4px 0 #2B2520) drop-shadow(0 10px 8px rgba(0,0,0,.35)); }
+#sub { color: #FFF8E8; text-shadow: 0 2px 0 #2B2520, 0 0 12px rgba(0,0,0,.4); }
+#stage:not(.abandoned) #board { background: #F4EDDA; color: #2B2520; border-radius: 10px; box-shadow: inset 0 0 0 2px #2B2520, 0 18px 34px rgba(30,20,40,.45); }
+#stage:not(.abandoned) .row { border-bottom: 2px dashed rgba(43, 37, 32, .2); }
+#stage:not(.abandoned) .row .n { text-shadow: none; color: #2B2520; }
+#stage:not(.abandoned) .row .n .cur { background: #2B2520; }
+#stage:not(.abandoned) .row .v { color: #6B4A2A; text-shadow: none; }
+#stage:not(.abandoned) .row .v.pen { color: #B3412F; }
+#stage:not(.abandoned) .ltr { border-radius: 8px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35), 0 0 0 2px #2B2520, 0 4px 0 2px rgba(0,0,0,.18); }
+#stage:not(.abandoned) #overall { border-top-color: rgba(43, 37, 32, .35); }
+#stage:not(.abandoned) #overall .lab { text-shadow: none; color: #2B2520; }
+#stage:not(.abandoned) #overall .lab small { color: #6B4A2A; }
+#stage.abandoned #board { border-radius: 10px; }
+#btns button { border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { #title span, .ltr, #board { transition: none !important; animation: none !important; } }
+</style></head>
+<body><div id="fit"><div id="stage">
+  <canvas id="art" width="320" height="200"></canvas>
+  <div id="scan"></div>
+  <h1 id="title"></h1>
+  <div id="sub"></div>
+  <div id="board"></div>
+  <div id="party"></div>
+  <div id="btns"><button type="button">NEW HIKE</button><button type="button" class="alt">TITLE SCREEN</button></div>
+  <div id="skip">CLICK TO SKIP</div>
+  <a id="other" href="index.html" style="position:absolute;left:30px;top:22px;font:400 18px EditUndo;color:#fff;letter-spacing:2px;text-shadow:2px 2px 0 #000;opacity:.8">PIXEL VERSION →</a>
+</div></div>
+<script src="score.js"></script>
+<script>
+'use strict';
+const q = new URLSearchParams(location.search);
+const MODE = q.get('mode') === 'abandoned' ? 'abandoned' : 'summit';
+const BIOME = ['alpine', 'lava', 'glacier'].includes(q.get('biome')) ? q.get('biome') : 'alpine';
+const FIXED_T = q.has('t') ? +q.get('t') : null;
+const DIFF = q.get('diff') || 'Medium';
+
+// ── Sample hikes for the tally (Medium: 3 sections × 5 rows) ──
+const RUNS = {
+  strong:  { attempts: 48, passes: 41, faced: 14, capsGained: 96, crafted: 14, partyLevel: 11, days: 19, injuries: 2, abandoned: 0 },
+  perfect: { attempts: 52, passes: 44, faced: 15, capsGained: 80, crafted: 16, partyLevel: 10, days: 17, injuries: 2, abandoned: 0 },
+  plus: { attempts: 60, passes: 57, faced: 16, capsGained: 110, crafted: 16, partyLevel: 10, days: 17, injuries: 1, abandoned: 0 },
+  typical: { attempts: 40, passes: 30, faced: 11, capsGained: 52, crafted: 9, partyLevel: 7, days: 24, injuries: 5, abandoned: 0 },
+  failed:  { attempts: 20, passes: 16, faced: 6, capsGained: 31, crafted: 5, partyLevel: 4, days: 9, injuries: 4, abandoned: 2 },
+};
+const run = RUNS[q.get('run')] || (MODE === 'abandoned' ? RUNS.failed : RUNS.strong);
+const card = HikeScore.scoreHike(run, { trailRows: MODE === 'abandoned' ? 7 : 15, challengeShare: 0.5, partySize: 4, reachedSummit: MODE === 'summit' });
+
+// ── The painted scene, in the trail map's style ──
+// Drawn at the stage's 1600 × 1000: blotchy colour fields in each palette's four tones, thin
+// contour lines, the map's tree stamps, a dotted trail and round hiker tokens.
+const SW = 1600, SH = 1000, WH = 1650; // the world is taller than the view; the view rises up it
+const cv = document.getElementById('art'); cv.width = SW; cv.height = SH;
+const ctx = cv.getContext('2d');
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const mixc = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u);
+const css = (c, al = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${al})`;
+const smooth = (u) => u * u * (3 - 2 * u);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// value noise, a few octaves
+function noise2(seed) {
+  const r = rng(seed), G = 256, g = new Float32Array(G * G).map(() => r());
+  const at = (x, y) => g[((y & (G - 1)) * G) + (x & (G - 1))];
+  const n = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = smooth(x - xi), fy = smooth(y - yi);
+    const a = at(xi, yi), b = at(xi + 1, yi), c = at(xi, yi + 1), d = at(xi + 1, yi + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
+  return (x, y, oct = 4) => { let s = 0, amp = 0.5, f = 1, tot = 0; for (let o = 0; o < oct; o++) { s += amp * n(x * f, y * f); tot += amp; amp *= 0.5; f *= 2; } return s / tot; };
+}
+const N1 = noise2(11), N2 = noise2(23);
+
+// The map's palettes (palettes.json): rock, snow, forest floor and crowns, four tones each.
+const PAL = {
+  alpine: { sky: ['#4a5aa0', '#8a78b8', '#e49aa4', '#fcd3a0'], sun: '#fff6dc', haze: '#D6DEEC', contour: '#FFFFFF',
+    rock: ['#5C607E', '#7C7F9C', '#A4A6BC', '#D2D3DE'], snow: ['#AEBBD4', '#CDD7EA', '#E6ECF6', '#FBFCFE'], floor: ['#4E6474', '#5D7385', '#6E8496', '#8093A6'],
+    far: ['#7d86b4', '#a3a9cf', '#c4c8e2'], cloud: '#fff1ea', cloudShade: '#e9c2c8', stamp: 'alpine' },
+  lava: { sky: ['#2a1838', '#7a2c44', '#d0602e', '#ffbb66'], sun: '#ffe2a8', haze: '#CFC3B6', contour: '#EDE5D8',
+    rock: ['#121115', '#1C1A1F', '#28252C', '#37333B'], snow: ['#8a8088', '#a8a0a6', '#c8c2c6', '#e2dde0'], floor: ['#2D3529', '#363F31', '#414B3A', '#4D5845'],
+    far: ['#4a2a3e', '#6a3a4c', '#8e5260'], cloud: '#e0b8b0', cloudShade: '#a87078', stamp: 'lava', lava: ['#ff5a1e', '#ffa438', '#ffe08a'] },
+  glacier: { sky: ['#2a62c0', '#4c86d4', '#86b6e8', '#d8ecfa'], sun: '#ffffff', haze: '#DCE6F2', contour: '#FFFFFF',
+    rock: ['#55555A', '#6E6D6B', '#898781', '#A7A49C'], snow: ['#B6CADF', '#CFDDEC', '#E4EDF6', '#F6FAFD'], floor: ['#4E6474', '#5D7385', '#6E8496', '#8093A6'],
+    far: ['#6d8cc4', '#93b0dc', '#bcd2ee'], cloud: '#ffffff', cloudShade: '#c8daf0', stamp: 'glacier', crevasse: '#3F6E9E' },
+  abandoned: { sky: ['#0c0206', '#2a060c', '#5a0e16', '#8a1c22'], sun: '#ff6a5a', haze: '#3a0a10', contour: '#ff7a6a',
+    rock: ['#1a0408', '#2a080e', '#3c0c14', '#521218'], snow: ['#4a1016', '#5e161c', '#742026', '#8a2c30'], floor: ['#120206', '#1a040a', '#24060e', '#300a12'],
+    far: ['#24060c', '#320a12', '#44101a'], cloud: '#4a0e16', cloudShade: '#2a060c', stamp: 'lava' },
+};
+const P = PAL[MODE === 'abandoned' ? 'abandoned' : BIOME];
+const pal = { ...P }; for (const k of ['rock', 'snow', 'floor', 'far', 'sky', 'lava']) if (P[k]) pal[k] = P[k].map(hex);
+for (const k of ['sun', 'haze', 'contour', 'cloud', 'cloudShade', 'crevasse']) if (P[k]) pal[k] = hex(P[k]);
+
+const off = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+const load = (src) => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+
+// The peak's shape, in world px (the view is 1600 wide; the world 1650 tall).
+const APEX = { x: 800, y: 270 };
+const r0 = rng(7);
+const jagPh = [r0() * 6, r0() * 6, r0() * 6];
+const topAt = (x) => { const d = Math.abs(x - APEX.x); return APEX.y + d * 1.32 + (d > 15 ? 16 * Math.sin(x / 61 + jagPh[0]) + 8 * Math.sin(x / 23 + jagPh[1]) + 3 * Math.sin(x / 9 + jagPh[2]) : 0); };
+const ridge = (y) => APEX.x + 30 * Math.sin(y / 105) + 20 * Math.sin(y / 45 + 1);
+const snowLine = (x) => 590 + 45 * Math.sin(x / 85) + 25 * Math.sin(x / 35 + 2);
+const treeLine = (x) => 1180 + 40 * Math.sin(x / 120 + 1);
+
+// Trail switchbacks, as in the pixel version but at full size.
+const TRAIL = [];
+{
+  const pts = [[800, WH]]; let y = WH - 20, side = -1;
+  while (y > APEX.y + 50) { const half = Math.max(20, (y - APEX.y) * 0.62); pts.push([APEX.x + side * half * 0.62, y]); side *= -1; y -= Math.max(55, (y - APEX.y) * 0.26); }
+  pts.push([APEX.x, APEX.y + 6]);
+  for (let i = 0; i < pts.length - 1; i++) { const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2); for (let k = 0; k < n; k++) TRAIL.push([x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n]); }
+  TRAIL.push([APEX.x, APEX.y + 6]);
+}
+
+let layers = null;
+async function build() {
+  const STAMP = await load(`stamps/${P.stamp}/conifer.png`), ROCK = await load(`stamps/${P.stamp}/rock.png`);
+  // sky: a soft painted gradient with the sun's glow (fixed to the view)
+  const [sky, sg] = off(SW, SH);
+  const gr = sg.createLinearGradient(0, 0, 0, SH * 0.9);
+  pal.sky.forEach((c, i) => gr.addColorStop(i / (pal.sky.length - 1), css(c)));
+  sg.fillStyle = gr; sg.fillRect(0, 0, SW, SH);
+  // brushy streaks across the sky
+  const rs = rng(3);
+  for (let k = 0; k < 40; k++) { sg.fillStyle = css(mixc(pal.sky[Math.floor(rs() * 4)], [255, 255, 255], 0.25), 0.07); const y = rs() * SH * 0.7; sg.beginPath(); sg.ellipse(rs() * SW, y, 300 + rs() * 400, 10 + rs() * 22, (rs() - 0.5) * 0.08, 0, Math.PI * 2); sg.fill(); }
+
+  // far ranges: flat bands with lit tips and haze, two layers
+  const [far, fg] = off(SW * 2, WH);
+  const ranges = [[820, 70, pal.far[2]], [930, 55, pal.far[1]], [1030, 40, pal.far[0]]];
+  ranges.forEach(([base, amp, col], li) => {
+    fg.beginPath(); fg.moveTo(0, WH);
+    for (let x = 0; x <= SW * 2; x += 8) { const y = base - amp * (0.6 * Math.abs(Math.sin(x / (230 - li * 40) + li)) + 0.4 * N1(x / 260, li * 3)) - 30 * N2(x / 90, li); fg.lineTo(x, y); }
+    fg.lineTo(SW * 2, WH); fg.closePath(); fg.fillStyle = css(col); fg.fill();
+    // a lit edge
+    fg.save(); fg.clip(); fg.strokeStyle = css(mixc(col, [255, 255, 255], 0.35), 0.6); fg.lineWidth = 3; fg.stroke(); fg.restore();
+  });
+  // haze toward the bottom of the far ranges
+  const hz = fg.createLinearGradient(0, 760, 0, 1100); hz.addColorStop(0, css(pal.haze, 0)); hz.addColorStop(1, css(pal.haze, 0.55));
+  fg.fillStyle = hz; fg.globalCompositeOperation = 'source-atop'; fg.fillRect(0, 700, SW * 2, 500); fg.globalCompositeOperation = 'source-over';
+
+  // the sea of clouds: soft painted puffs
+  const [clouds, cg] = off(SW * 2, WH);
+  const rc = rng(9);
+  for (let k = 0; k < 160; k++) { const x = rc() * SW * 2, y = 1060 + rc() * 170, rx = 60 + rc() * 140, ry = 22 + rc() * 40;
+    cg.fillStyle = css(y > 1150 ? pal.cloudShade : pal.cloud, 0.55 + rc() * 0.35); cg.beginPath(); cg.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); cg.fill(); }
+  cg.fillStyle = css(pal.cloud, 0.9); cg.fillRect(0, 1190, SW * 2, WH - 1190);
+
+  // the peak: blotchy fields in four tones, lit and shaded faces, creases, snow, contours
+  const HS = 2, PW = SW / HS, PH = Math.ceil(WH / HS); // worked out at half size
+  const [peakS, ps] = off(PW, PH);
+  const img = ps.createImageData(PW, PH), d = img.data;
+  const R = rng(5);
+  const crease = new Uint8Array(PW * PH);
+  for (let k = 0; k < 10; k++) {
+    const side = k % 2 ? 1 : -1; let x = APEX.x + side * (20 + R() * 110), y = topAt(x) + 10 + R() * 50;
+    const len = 300 + R() * 750, drift = side * (0.35 + R() * 0.45);
+    for (let i = 0; i < len && y < WH - 4; i++) { y += 1; x += drift + (N1(i / 40, k) - 0.5) * 2.2;
+      for (let w = -1; w <= 1; w++) { const xi = Math.round(x / HS) + w, yi = Math.round(y / HS); if (xi > 0 && xi < PW && yi < PH) crease[yi * PW + xi] = Math.max(crease[yi * PW + xi], w === side ? 2 : 1); } }
+  }
+  const tops = new Float32Array(PW); for (let X = 0; X < PW; X++) tops[X] = topAt(X * HS);
+  for (let Y = Math.floor(APEX.y / HS); Y < PH; Y++) {
+    const y = Y * HS;
+    for (let X = 0; X < PW; X++) {
+      const x = X * HS;
+      if (y < tops[X]) continue;
+      const lit = x > ridge(y);
+      const blot = N1(x / 140, y / 140, 3) * 1.4 + N2(x / 45, y / 45, 2) * 0.5; // painted blotches
+      let tone = (lit ? 2 : 0) + (blot > 0.95 ? 1 : 0) - (blot < 0.62 ? 1 : 0);
+      const cr = crease[Y * PW + X];
+      if (cr) tone -= 1;
+      tone = clamp(tone, 0, 3);
+      const sl = snowLine(x) + (cr ? 40 : 0) + 30 * (N2(x / 60, y / 60, 2) - 0.5);
+      const tl = treeLine(x) + 40 * (N1(x / 70, y / 30, 2) - 0.5);
+      let col = y < sl ? pal.snow[tone] : y > tl ? pal.floor[clamp(tone, 0, 3)] : pal.rock[tone];
+      if (BIOME === 'glacier' && MODE === 'summit' && y < 1100 && N2(x / 18, y / 6, 2) > 0.8 && N1(x / 90, y / 90, 2) > 0.5) col = pal.crevasse;
+      // contour lines: the "height" with a wobble, a thin light line every step
+      const h = (WH - y) / 46 + (N1(x / 180, y / 180, 2) - 0.5) * 2.2;
+      const f = h - Math.floor(h);
+      if (f < 0.09) col = mixc(col, pal.contour, 0.3);
+      // the silhouette's lit rim
+      if (y - tops[X] < 4 && lit) col = mixc(col, [255, 255, 255], 0.35);
+      const i = (Y * PW + X) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
+    }
+  }
+  ps.putImageData(img, 0, 0);
+  const [peak, pg] = off(SW, WH);
+  pg.imageSmoothingEnabled = true; pg.imageSmoothingQuality = 'high'; pg.drawImage(peakS, 0, 0, SW, PH * HS);
+  if (BIOME === 'lava' && MODE === 'summit') {
+    // a glowing crater and two lava runs down the creases
+    const lg = pg.createRadialGradient(APEX.x, APEX.y + 14, 2, APEX.x, APEX.y + 14, 60); lg.addColorStop(0, css(pal.lava[2])); lg.addColorStop(0.4, css(pal.lava[1], 0.9)); lg.addColorStop(1, css(pal.lava[0], 0));
+    pg.fillStyle = lg; pg.beginPath(); pg.ellipse(APEX.x, APEX.y + 14, 60, 22, 0, 0, Math.PI * 2); pg.fill();
+    for (const sx of [-1, 1]) { pg.beginPath(); let x = APEX.x + sx * 20, y = APEX.y + 24; pg.moveTo(x, y); for (let i = 0; i < 40; i++) { y += 11; x += sx * (5 + 3 * Math.sin(i / 3)); pg.lineTo(x, y); }
+      pg.strokeStyle = css(pal.lava[0], 0.95); pg.lineWidth = 7; pg.lineCap = 'round'; pg.stroke(); pg.strokeStyle = css(pal.lava[1], 0.9); pg.lineWidth = 3; pg.stroke(); }
+  }
+  // stamps: conifers below the tree line, thicker toward the bottom; a few rocks above it
+  const rt = rng(31);
+  const trees = [];
+  for (let k = 0; k < 1100; k++) { const x = rt() * SW, y = 1000 + rt() ** 0.5 * (WH - 1000); if (y < topAt(x) + 30) continue; if (y < treeLine(x) - 40 && rt() < 0.9) continue; if (N1(x / 120, y / 120, 2) < 0.38 && rt() < 0.7) continue; trees.push([x, y]); }
+  trees.sort((a, b) => a[1] - b[1]);
+  if (STAMP) for (const [x, y] of trees) { const s = 0.34 + (y - 1000) / (WH - 1000) * 0.55; const w = STAMP.width * s, h = STAMP.height * s; pg.drawImage(STAMP, x - w / 2, y - h, w, h); }
+  if (ROCK) for (let k = 0; k < 18; k++) { const x = APEX.x + (rt() - 0.5) * 700, y = 560 + rt() * 560; if (y < topAt(x) + 20) continue; const s = 0.35 + rt() * 0.25; pg.drawImage(ROCK, x - ROCK.width * s / 2, y - ROCK.height * s, ROCK.width * s, ROCK.height * s); }
+  // a soft paper grain over everything
+  const [grain, gg] = off(SW, SH); const gi = gg.createImageData(SW, SH), gd = gi.data, rg = rng(77);
+  for (let i = 0; i < gd.length; i += 4) { if (rg() < 0.12) { const v = rg() < 0.5 ? 255 : 0; gd[i] = gd[i + 1] = gd[i + 2] = v; gd[i + 3] = 16; } }
+  gg.putImageData(gi, 0, 0);
+  // tokens: each hiker's portrait in a ring of their colour, as on the map
+  const tokens = await Promise.all(PARTY.map(async (m) => { const im = await load(`../img/${m.img}.webp`); const [t, tg] = off(64, 64);
+    tg.beginPath(); tg.arc(32, 32, 30, 0, Math.PI * 2); tg.fillStyle = '#fff'; tg.fill();
+    tg.beginPath(); tg.arc(32, 32, 27, 0, Math.PI * 2); tg.fillStyle = m.c; tg.fill();
+    tg.save(); tg.beginPath(); tg.arc(32, 32, 22, 0, Math.PI * 2); tg.clip(); tg.fillStyle = '#e8dcc2'; tg.fillRect(0, 0, 64, 64);
+    if (im) { const s = Math.max(44 / im.width, 44 / im.height); tg.drawImage(im, 32 - im.width * s / 2, 32 - im.height * s / 2, im.width * s, im.height * s); }
+    tg.restore(); return t; }));
+  layers = { sky, far, clouds, peak, grain, tokens };
+}
+
+// The party, for the tokens and the portraits row.
+const PARTY = [
+  { name: 'WYATT', img: 'wyatt', c: '#D94A3A' }, { name: 'SCARLET', img: 'scarlet', c: '#8A4FC8' },
+  { name: 'DUKE', img: 'duke', c: '#3A7BD5' }, { name: 'BRUTUS', img: 'brutus', c: '#3FA35A' },
+];
+
+// Sparks: soft glowing dots for the flag and the fireworks.
+let sparks = [];
+const burstsDone = new Set();
+function burst(key, x, y, n, cols, power, world = false) {
+  if (burstsDone.has(key)) return; burstsDone.add(key);
+  const rr = rng(key.length * 97 + n);
+  for (let i = 0; i < n; i++) { const a = rr() * Math.PI * 2, s = power * (0.4 + rr() * 0.8); sparks.push({ x, y, world, vx: Math.cos(a) * s, vy: Math.sin(a) * s - power * 0.3, c: hex(cols[i % cols.length]), born: null, life: 1.1 + rr() * 0.9 }); }
+}
+
+const SUMMIT_T = { pan: [0, 3.6], climb: [0, 3.4], flag: 3.4, title: 3.8, letterGap: 0.06, sub: 5.0, board: 5.2, rows: 5.8, rowGap: 1.15, name: 0.35, count: 0.5, stamp: 0.9 };
+const ABANDON_T = { pan: [0, 0], climb: [0, 0], flag: 99, title: 0.6, letterGap: 0.05, sub: 1.6, board: 1.8, rows: 2.4, rowGap: 1.0, name: 0.3, count: 0.45, stamp: 0.8 };
+const TL = MODE === 'abandoned' ? ABANDON_T : SUMMIT_T;
+const ROWS_END = TL.rows + card.rows.length * TL.rowGap;
+const OVERALL_T = ROWS_END + 0.6, PARTY_T = OVERALL_T + 1.0, END_T = PARTY_T + 0.6;
+function camAt(t) { if (MODE === 'abandoned') return 380; const u = smooth(clamp(t / 3.6, 0, 1)); return 650 * (1 - u) - 60 * u; }
+function camXAt(t) { if (MODE === 'abandoned') return 380; return 380 * smooth(clamp((t - TL.flag - 0.9) / 1.2, 0, 1)); }
+
+function drawScene(t) {
+  if (!layers) return;
+  const camY = camAt(t), camX = camXAt(t);
+  ctx.drawImage(layers.sky, 0, 0);
+  // the sun and its glow
+  const sx = 1220 - camX * 0.2, sy = MODE === 'abandoned' ? 760 : 470 - 150 * smooth(clamp(t / 4, 0, 1));
+  const sgl = ctx.createRadialGradient(sx, sy, 10, sx, sy, 260); sgl.addColorStop(0, css(pal.sun, 0.95)); sgl.addColorStop(0.18, css(pal.sun, 0.85)); sgl.addColorStop(0.2, css(pal.sun, 0.45)); sgl.addColorStop(1, css(pal.sun, 0));
+  ctx.fillStyle = sgl; ctx.beginPath(); ctx.arc(sx, sy, 260, 0, Math.PI * 2); ctx.fill();
+  const drift = t * 12;
+  const fx = -((drift * 0.3 + camX * 0.45) % (SW)), cx2 = -((drift + camX * 0.7) % SW);
+  ctx.drawImage(layers.far, fx, -camY * 0.45 - 100);
+  ctx.drawImage(layers.clouds, cx2, -camY * 0.7 - 70);
+  ctx.save(); ctx.translate(-Math.round(camX), -Math.round(camY));
+  ctx.drawImage(layers.peak, 0, 0);
+  if (MODE === 'summit') {
+    // the trail: the map's dotted path with a pale halo; walked, in the leader's colour
+    const prog = 0.5 + 0.5 * smooth(clamp(t / 3.4, 0, 1));
+    const lead = Math.floor(clamp(prog, 0, 1) * (TRAIL.length - 1));
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); TRAIL.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.strokeStyle = 'rgba(244,237,218,.42)'; ctx.lineWidth = 11; ctx.stroke();
+    ctx.setLineDash([11, 8]); ctx.strokeStyle = '#77736A'; ctx.lineWidth = 4.5; ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); for (let i = 0; i <= lead; i++) { const [x, y] = TRAIL[i]; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.strokeStyle = PARTY[0].c; ctx.lineWidth = 5; ctx.stroke();
+    // the flag, a pennant in the leader's colour
+    if (t > TL.flag) {
+      const up = clamp((t - TL.flag) / 0.35, 0, 1), poleH = 92 * up;
+      ctx.fillStyle = '#4a3020'; ctx.fillRect(APEX.x - 3, APEX.y + 4 - poleH, 6, poleH);
+      if (up >= 1) { ctx.beginPath(); const top = APEX.y + 4 - poleH; ctx.moveTo(APEX.x + 3, top);
+        for (let k = 0; k <= 10; k++) { const xx = APEX.x + 3 + k * 7, yy = top + 3 * Math.sin(k * 0.8 - t * 7) + k * 0.8; ctx.lineTo(xx, yy); }
+        for (let k = 10; k >= 0; k--) { const xx = APEX.x + 3 + k * 7, yy = top + 36 - k * 1.8 + 3 * Math.sin(k * 0.8 - t * 7); ctx.lineTo(xx, yy); }
+        ctx.closePath(); ctx.fillStyle = PARTY[0].c; ctx.fill(); ctx.strokeStyle = 'rgba(43,37,32,.6)'; ctx.lineWidth = 2; ctx.stroke(); }
+      burst('flag', APEX.x + 30, APEX.y - 70, 40, ['#fff6e4', '#ffd35a', PARTY[0].c, '#7ac8ff'], 7, true);
+    }
+    // the tokens climbing, then gathered round the flag
+    PARTY.forEach((m, i) => {
+      const s = clamp(prog - i * 0.035, 0, 1); let [px, py] = TRAIL[Math.floor(s * (TRAIL.length - 1))];
+      if (t > TL.flag && s >= 1 - i * 0.035 - 0.001) { px = APEX.x + [-46, 46, -92, 92][i]; py = topAt(px) - 4; }
+      const hop = t > TL.flag + 0.2 && t < TL.flag + 2.5 ? Math.abs(Math.sin((t - TL.flag) * 8 + i * 1.3)) * 14 : 0;
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 4;
+      ctx.drawImage(layers.tokens[i], px - 32, py - 64 - hop, 64, 64); ctx.restore();
+    });
+  }
+  ctx.restore();
+  if (MODE === 'abandoned') {
+    // rain slanting across, and a dim flicker of lightning now and then
+    const rr = rng(Math.floor(t * 20)); ctx.strokeStyle = 'rgba(255,110,96,.35)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let k = 0; k < 160; k++) { const x = rr() * SW, y = (rr() * SH + t * 900) % SH; ctx.moveTo(x, y); ctx.lineTo(x - 10, y + 26); } ctx.stroke();
+    if ((t % 5.3) > 5.15) { ctx.fillStyle = 'rgba(255,120,100,.16)'; ctx.fillRect(0, 0, SW, SH); }
+  }
+  // fireworks for a great grade: soft glowing dots
+  if (MODE === 'summit' && t > OVERALL_T + 0.1 && ['P+', 'P', 'A+', 'A'].includes(card.overall)) {
+    const cols = card.overall.startsWith('P') ? ['#ff8ac6', '#ffe27a', '#8af5c8', '#7ac8ff', '#c3a0ff'] : ['#ffd35a', '#fff6e4', '#ff8a5a'];
+    [[200, 200, 0], [600, 150, 0.35], [350, 110, 0.7], [700, 300, 1.05], [120, 380, 1.4], [500, 420, 1.75]].forEach(([x, y, dl], k) => { if (t > OVERALL_T + 0.1 + dl) burst('fw' + k, x, y, 60, cols, 12); });
+  }
+  for (const s of sparks) {
+    if (s.born === null) s.born = t;
+    const age = t - s.born; if (age > s.life) continue;
+    const x = s.x + s.vx * age * 30 - (s.world ? camX : 0), y = s.y + s.vy * age * 30 + 90 * age * age - (s.world ? camY : 0);
+    const a = 1 - age / s.life, g = ctx.createRadialGradient(x, y, 0, x, y, 9);
+    g.addColorStop(0, css([255, 255, 255], a)); g.addColorStop(0.3, css(s.c, a)); g.addColorStop(1, css(s.c, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1; ctx.drawImage(layers.grain, 0, 0);
+}
+
+// ── The words: title, rows, the overall, the party ──
+const title = document.getElementById('title');
+const TEXT = MODE === 'abandoned' ? 'HIKE ABANDONED' : 'SUMMIT REACHED';
+title.innerHTML = [...TEXT].map((ch) => ch === ' ' ? '<span class="sp"></span>' : `<span>${ch}</span>`).join('');
+const letters = [...title.querySelectorAll('span')];
+const sub = document.getElementById('sub');
+sub.textContent = MODE === 'abandoned' ? `NO ONE IS LEFT WHO CAN KEEP HIKING · DAY ${run.days}` : `${BIOME === 'lava' ? 'NEWBERRY CRATER RIM' : BIOME === 'glacier' ? 'MOUNT HOOD' : 'MOUNT JEFFERSON'} · DAY ${run.days}`;
+const board = document.getElementById('board');
+const G = (l) => l === null ? 'g-none' : 'g-' + l.replace('+', 'p');
+board.innerHTML = card.rows.map((rw) => `<div class="row"><div class="n"></div><div class="v${rw.penalty ? ' pen' : ''}"></div><div class="ltr ${G(rw.letter)}">${rw.letter ?? ''}</div></div>`).join('') +
+  `<div id="overall"><div class="lab">${MODE === 'abandoned' ? 'FINAL GRADE' : 'OVERALL'}<small>ON ${DIFF.toUpperCase()}</small></div><div class="ltr ${G(MODE === 'abandoned' ? 'F' : card.overall)}">${card.overall}</div></div>`;
+const rowEls = [...board.querySelectorAll('.row')];
+const party = document.getElementById('party');
+const ENDED = MODE === 'abandoned' ? ['LEFT THE HIKE', 'PASSED OUT', 'LEFT THE HIKE', 'PASSED OUT'] : ['REACHED THE TOP', 'REACHED THE TOP', 'REACHED THE TOP', 'REACHED THE TOP'];
+party.innerHTML = PARTY.map((m, i) => `<div style="--c:${m.c}"><img src="../img/${m.img}.webp" alt="">${m.name}<small>${ENDED[i]}</small></div>`).join('');
+document.querySelector('#btns button').textContent = MODE === 'abandoned' ? 'TRY AGAIN' : 'NEW HIKE';
+
+/** The number as it counts up: "41/48 ×1.8" counts each number in it. */
+function countUp(shown, u) {
+  return shown.replace(/\d+(\.\d+)?/g, (m) => { const v = parseFloat(m) * smooth(u); return m.includes('.') ? v.toFixed(m.split('.')[1].length) : String(Math.round(v)); });
+}
+let shook = new Set();
+function applyWords(t) {
+  letters.forEach((el, i) => {
+    const at = TL.title + i * TL.letterGap, u = clamp((t - at) / 0.45, 0, 1);
+    if (u <= 0) { el.style.opacity = 0; return; }
+    // drop with a bounce
+    const y = u < 0.7 ? -260 * (1 - u / 0.7) ** 2 : -26 * Math.sin(((u - 0.7) / 0.3) * Math.PI) * (1 - (u - 0.7) / 0.3);
+    el.style.opacity = 1; el.style.transform = `translateY(${y.toFixed(1)}px)`;
+  });
+  title.classList.toggle('shine', MODE === 'summit' && t > TL.title + letters.length * TL.letterGap + 0.5);
+  title.classList.toggle('glitch', MODE === 'abandoned' && t > TL.title + 1);
+  sub.style.opacity = clamp((t - TL.sub) / 0.5, 0, 1);
+  const bu = smooth(clamp((t - TL.board) / 0.5, 0, 1));
+  board.style.opacity = bu; board.style.transform = `translateY(${(1 - bu) * 60}px)`;
+  card.rows.forEach((rw, i) => {
+    const el = rowEls[i], t0 = TL.rows + i * TL.rowGap;
+    const nu = clamp((t - t0) / TL.name, 0, 1), chars = Math.round(rw.name.length * nu);
+    el.querySelector('.n').innerHTML = rw.name.slice(0, chars).toUpperCase() + (nu > 0 && nu < 1 ? '<span class="cur"></span>' : '');
+    const cu = clamp((t - t0 - TL.name) / TL.count, 0, 1);
+    const v = el.querySelector('.v'); v.style.opacity = cu > 0 ? 1 : 0; v.textContent = cu > 0 ? countUp(rw.shown, cu) : '';
+    const on = t >= t0 + TL.stamp; el.querySelector('.ltr').classList.toggle('on', on && rw.letter !== null);
+  });
+  const ov = document.getElementById('overall');
+  ov.style.opacity = t > OVERALL_T - 0.3 ? 1 : 0;
+  ov.querySelector('.ltr').classList.toggle('on', t >= OVERALL_T);
+  if (t >= OVERALL_T && !shook.has('ov') && FIXED_T === null) { shook.add('ov'); const st = document.getElementById('stage'); st.classList.remove('shake'); void st.offsetWidth; st.classList.add('shake'); }
+  party.style.opacity = clamp((t - PARTY_T) / 0.6, 0, 1);
+  document.getElementById('btns').style.opacity = clamp((t - END_T) / 0.4, 0, 1);
+  document.getElementById('skip').style.opacity = t < OVERALL_T ? 0.55 : 0;
+}
+
+// ── Run it ──
+const stage = document.getElementById('stage');
+if (MODE === 'abandoned') stage.classList.add('abandoned');
+function fit() { const k = Math.min(innerWidth / 1600, innerHeight / 1000); const f = document.getElementById('fit'); f.style.transformOrigin = 'center'; f.style.transform = `translate(-50%, -50%) scale(${k})`; }
+addEventListener('resize', fit); fit();
+let start = performance.now(), offset = 0;
+stage.addEventListener('click', () => { const t = (performance.now() - start) / 1000 + offset; if (t < END_T) offset += END_T - t; });
+function frame(now) {
+  const t = FIXED_T !== null ? FIXED_T : (now - start) / 1000 + offset;
+  drawScene(t); applyWords(t);
+  if (FIXED_T === null) requestAnimationFrame(frame);
+}
+const ready = Promise.all([document.fonts.ready, build()]);
+if (q.has('capture')) {
+  // For recording a clip: the page draws only when asked, in order.
+  window.__at = (t) => { drawScene(t); applyWords(t); };
+  ready.then(() => { document.body.dataset.ready = '1'; });
+} else if (FIXED_T !== null) {
+  // A still: play the sparks forward to the asked moment so bursts show.
+  ready.then(() => { for (let s = Math.max(0, FIXED_T - 3); s <= FIXED_T; s += 1 / 10) drawScene(s); frame(0); document.body.dataset.ready = '1'; });
+} else { ready.then(() => { start = performance.now(); requestAnimationFrame(frame); }); }
+</script></body></html>

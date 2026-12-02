@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trail Post hiker cards: prototype</title>
+<style>
+@font-face { font-family: 'Alfa'; src: url('fonts/alfa-slab-one-latin-400-normal.woff2'); }
+@font-face { font-family: 'Pixelify'; src: url('fonts/pixelify-sans-latin-700-normal.woff2'); font-weight: 700; }
+@font-face { font-family: 'DM'; src: url('fonts/dm-sans-latin-wght-normal.woff2'); font-weight: 100 1000; }
+@font-face { font-family: 'Bitter'; src: url('fonts/bitter.ttf'); font-weight: 100 900; }
+@property --gx { syntax: '<percentage>'; inherits: true; initial-value: 50%; }
+html, body { margin: 0; background: #E8DCC2; color: #2B2520; font: 15px/1.45 'DM', system-ui, sans-serif; }
+main { max-width: 1600px; margin: 0 auto; padding: 28px 40px 60px; box-sizing: border-box; }
+h1 { margin: 0; font: 400 34px/1.1 'Alfa'; letter-spacing: .03em; }
+.lead { margin: 6px 0 22px; max-width: 1100px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, 300px); gap: 34px 28px; justify-content: center; }
+.slot { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.hint { font: 700 11px 'Pixelify'; letter-spacing: .1em; opacity: .65; text-align: center; }
+.flipBtn { font: 700 11px 'Pixelify'; letter-spacing: .1em; border: 2px solid #2B2520; background: #F7F1E3; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+
+/* ── the card ── */
+.card { --sc: #4E9A7A; --scd: #263E3A; --scl: #CFE3D8; position: relative; width: 300px; height: 420px; perspective: 1100px; touch-action: none; }
+/* Moving the card: it lifts, tilts toward the motion and a glint runs across it. */
+.tilt { position: absolute; inset: 0; transform-style: preserve-3d; transform: translate(var(--tx, 0px), var(--ty, 0px)) scale(var(--ts, 1)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .35s cubic-bezier(.3,.7,.3,1); }
+.card.dragging .tilt { transition: transform .06s linear; }
+.card.dragging { z-index: 20; cursor: grabbing; }
+.card.dragging .paper, .card.dragging .gum { box-shadow: 0 26px 40px rgba(60,40,20,.32); }
+.flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .6s cubic-bezier(.3,.7,.3,1); }
+.card.back-up .flip { transform: rotateY(180deg); }
+.face { position: absolute; inset: 0; backface-visibility: hidden; }
+.face.b { transform: rotateY(180deg); }
+/* Only the face toward you takes clicks (some browsers hit-test a hidden backface). */
+.card.back-up .face.f, .card:not(.back-up) .face.b { pointer-events: none; }
+.paper { position: absolute; inset: 0; background: #F7F1E3; padding: 15px; box-sizing: border-box; box-shadow: 0 10px 22px rgba(60,40,20,.25); transition: box-shadow .3s; }
+.edge { position: absolute; inset: 0; pointer-events: none; z-index: 5;
+  background: radial-gradient(circle, #E8DCC2 5px, transparent 5.6px) 0 -7.5px / 15px 15px repeat-x, radial-gradient(circle, #E8DCC2 5px, transparent 5.6px) 0 calc(100% + 7.5px) / 15px 15px repeat-x,
+              radial-gradient(circle, #E8DCC2 5px, transparent 5.6px) -7.5px 0 / 15px 15px repeat-y, radial-gradient(circle, #E8DCC2 5px, transparent 5.6px) calc(100% + 7.5px) 0 / 15px 15px repeat-y; }
+/* The holo shine: only when the card is hovered or moved, and soft. A thin rainbow sheen and a
+   glare round the light, fading out within a short reach of it. Nothing at rest. */
+.glint { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; opacity: var(--go, 0); transition: opacity .35s; }
+.face.b .glint { opacity: calc(var(--go, 0) * .7); }
+.glint::before { content: ''; position: absolute; inset: 0; mix-blend-mode: color-dodge; opacity: .34;
+  background: repeating-linear-gradient(112deg, transparent 0%, hsl(330 90% 70% / .8) 2.5%, hsl(45 95% 66% / .8) 5%, hsl(160 80% 62% / .8) 7.5%, hsl(210 95% 70% / .8) 10%, hsl(275 85% 72% / .8) 12.5%, transparent 15%, transparent 22%) var(--gx, 50%) var(--py, 30%) / 360% 360%;
+  -webkit-mask: radial-gradient(circle at var(--px, 50%) var(--py, 30%), #000 0%, rgba(0,0,0,.5) 22%, transparent 48%);
+          mask: radial-gradient(circle at var(--px, 50%) var(--py, 30%), #000 0%, rgba(0,0,0,.5) 22%, transparent 48%); }
+.glint::after { content: ''; position: absolute; inset: 0; mix-blend-mode: soft-light;
+  background: radial-gradient(circle at var(--px, 50%) var(--py, 30%), rgba(255,255,255,.45), rgba(255,255,255,0) 40%); }
+.card.sweep .glint { animation: sweep .9s cubic-bezier(.35,.1,.3,1); }
+@keyframes sweep { 0% { --gx: 0%; opacity: .7; } 85% { opacity: .7; } 100% { --gx: 100%; opacity: var(--go, 0); } }
+.spark { position: absolute; z-index: 6; left: var(--sx, 50%); top: var(--sy, 20%); width: 26px; height: 26px; margin: -13px; pointer-events: none; opacity: 0; transform: scale(.2) rotate(0deg); }
+.spark svg { width: 100%; height: 100%; fill: #FFFDF4; filter: drop-shadow(0 0 4px rgba(255,248,220,.95)); }
+.spark.pop { animation: pop .55s ease-out; }
+@keyframes pop { 0% { opacity: 0; transform: scale(.2) rotate(0deg); } 35% { opacity: 1; transform: scale(1.1) rotate(35deg); } 100% { opacity: 0; transform: scale(.4) rotate(80deg); } }
+
+/* The engraved panel: the stamp color. No tree picked: it drifts through the hiker's 3 colors. */
+.eng { position: relative; height: 100%; overflow: hidden; display: flex; flex-direction: column; box-shadow: inset 0 0 0 2px #F7F1E3, inset 0 0 0 4px color-mix(in srgb, var(--sc) 55%, #F7F1E3);
+  background: var(--scd); transition: background-color .5s; }
+.card.drift .eng { background: linear-gradient(115deg, var(--d1), var(--d2), var(--d3), var(--d1)) 0 0 / 300% 300%; animation: drift 9s ease-in-out infinite alternate; }
+@keyframes drift { 0% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
+/* The background art, taken into the stamp's own color: only its light and dark show. */
+.eng .scene { position: absolute; left: 0; right: 0; bottom: 0; height: 62%; background: var(--art) center 100% / cover; mix-blend-mode: luminosity; opacity: .22; transform: scaleX(-1); }
+.eng .lines { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 1px, transparent 1px 3px); pointer-events: none; }
+.hdr { position: relative; text-align: center; font: 800 10px 'Bitter'; letter-spacing: .32em; color: #F7F1E3; padding: 7px 0 3px; }
+.win { position: relative; margin: 0 12px; height: 204px; border: 2px solid #F7F1E3; overflow: hidden; isolation: isolate;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sc) 26%, #F7F1E3), color-mix(in srgb, var(--sc) 58%, #F7F1E3)); transition: background .5s; }
+.card.drift .win { background: linear-gradient(115deg, var(--l1), var(--l2), var(--l3), var(--l1)) 0 0 / 300% 300%; animation: drift 9s ease-in-out infinite alternate; }
+.win .wart { position: absolute; inset: 0; background: var(--art) center var(--ay, 100%) / cover; mix-blend-mode: luminosity; opacity: .62; filter: contrast(.92); }
+.win .wfade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--sc) 30%, transparent)); }
+.card.drift .win .wfade { background: none; }
+.win img { position: absolute; left: 50%; bottom: -4px; height: 104%; transform: translateX(-50%); filter: drop-shadow(0 6px 8px rgba(0,0,0,.35)); z-index: 2; }
+/* Species: the game's own family mark (public/assets/cards/family/), in cream, no label. */
+.sp { position: absolute; left: 17px; top: 26px; z-index: 3; width: 38px; height: 38px; display: grid; place-items: center; filter: drop-shadow(0 2px 0 rgba(0,0,0,.32)); }
+.sp i { display: block; width: 34px; height: 34px; background: #F7F1E3; -webkit-mask: var(--fm) center / contain no-repeat; mask: var(--fm) center / contain no-repeat; }
+.mark { position: absolute; right: -10px; top: 34px; z-index: 3; width: 86px; height: 86px; border-radius: 50%; border: 2.5px solid rgba(30,30,40,.5); display: grid; place-items: center; text-align: center; font: 800 7.5px/1.25 'Bitter'; letter-spacing: .12em; color: rgba(30,30,40,.55); transform: rotate(14deg); pointer-events: none; }
+.mark::after { content: ''; position: absolute; left: -64px; top: 28px; width: 64px; height: 26px; background: repeating-linear-gradient(0deg, rgba(30,30,40,.45) 0 2px, transparent 2px 7px); border-radius: 40%; }
+.band { position: relative; margin: -12px -15px 0; height: 34px; background: #F7F1E3; display: grid; place-items: center; z-index: 3; box-shadow: 0 -2px 0 color-mix(in srgb, var(--sc) 60%, #F7F1E3) inset, 0 2px 0 color-mix(in srgb, var(--sc) 60%, #F7F1E3) inset; }
+.band b { font: 400 21px/1 'Alfa'; letter-spacing: .08em; text-transform: uppercase; color: var(--scd); transition: color .5s; white-space: nowrap; }
+.card.drift .band b { color: #2B2520; }
+.sub { position: relative; text-align: center; font: italic 600 10.5px 'Bitter'; color: #F7F1E3; margin: 4px 0 5px; }
+.tabs { position: relative; display: flex; gap: 5px; margin: 0 10px; }
+.tab { flex: 1; min-width: 0; background: color-mix(in srgb, var(--pc) 16%, #F7F1E3); color: #2B2520; display: flex; flex-direction: column; align-items: center; padding: 4px 2px 4px; box-shadow: inset 0 0 0 2px var(--pc); cursor: pointer; border: 0; font: inherit; transition: background .25s, box-shadow .25s; }
+.tab:hover { background: color-mix(in srgb, var(--pc) 28%, #F7F1E3); }
+.tab.on { background: var(--pc); color: #FFF; box-shadow: inset 0 0 0 2px #F7F1E3, 0 0 0 2px color-mix(in srgb, var(--pc) 60%, #000); }
+.tab .ic { width: 22px; height: 22px; border-radius: 50%; background: var(--pc); color: #fff; display: grid; place-items: center; }
+.tab.on .ic { background: #F7F1E3; color: var(--pc); }
+.tab .ic svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.tab b { font: 800 7.5px 'Bitter'; letter-spacing: .12em; text-transform: uppercase; margin-top: 2px; opacity: .8; }
+.tab span { font: 700 9.5px/1.1 'Bitter'; text-align: center; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+/* Morale: a small chip with just the name. Hover it for what it does. */
+.morw { position: relative; display: flex; justify-content: center; margin-top: 7px; }
+/* Morale: holographic, text only, like the trading cards' foil. It shimmers on its own. */
+.mor { position: relative; display: inline-flex; align-items: center; border-radius: 999px; padding: 3px 11px 3px; cursor: help; overflow: visible;
+  background: linear-gradient(115deg, #FFB6DC, #FFE7A0, #B5F5D8, #A9DCFF, #CDB8FF, #FFB6DC) 0 0 / 300% 100%;
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.85), 0 0 0 1px rgba(43,37,32,.35), 0 2px 6px rgba(0,0,0,.25); animation: holoShift 6s linear infinite; }
+.mor::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; mix-blend-mode: overlay;
+  background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.9) 45%, transparent 60%) -150% 0 / 250% 100% no-repeat, repeating-linear-gradient(-45deg, rgba(255,255,255,.35) 0 1px, transparent 1px 3px);
+  animation: holoGlare 3.2s ease-in-out infinite; }
+@keyframes holoShift { to { background-position: 300% 0; } }
+@keyframes holoGlare { 0%, 35% { background-position: -150% 0, 0 0; } 75%, 100% { background-position: 250% 0, 0 0; } }
+.mor.sm { padding: 2px 8px; cursor: default; flex: none; } .mor.sm b { font-size: 7.5px; }
+.mor b { position: relative; font: 800 9px 'Bitter'; letter-spacing: .16em; color: #2B2520; text-transform: uppercase; }
+.tip { position: absolute; left: 50%; bottom: calc(100% + 8px); width: 196px; transform: translate(-50%, 4px); background: #F7F1E3; color: #2B2520; box-shadow: inset 0 0 0 1.5px #2B2520, 0 6px 14px rgba(0,0,0,.3); padding: 7px 9px 7px; font: 600 10px/1.35 'Bitter'; text-align: left; opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 8; }
+.tip::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -6px; border: 6px solid transparent; border-top-color: #2B2520; }
+.tip em { display: block; font: 800 8px 'Bitter'; letter-spacing: .14em; color: #6B4A8A; text-transform: uppercase; font-style: normal; margin-bottom: 2px; }
+.tip .up, .tip .dn { display: flex; gap: 5px; align-items: baseline; }
+.tip .up b, .tip .dn b { font: 800 10px 'Bitter'; width: 16px; flex: none; }
+.tip .up b { color: #3E7A43; } .tip .dn b { color: #A8323C; }
+.mor:hover .tip, .mor:focus .tip, .card.tip-on .tip { opacity: 1; transform: translate(-50%, 0); }
+.ft { position: relative; text-align: center; font: 800 8.5px 'Bitter'; letter-spacing: .35em; color: #F7F1E3; margin-top: auto; padding-bottom: 6px; }
+/* back */
+.gum { position: absolute; inset: 0; background: #EFE6CF; padding: 16px 16px 15px; box-sizing: border-box; display: flex; flex-direction: column; gap: 5px; box-shadow: 0 10px 22px rgba(60,40,20,.25); transition: box-shadow .3s; }
+.gum h3 { margin: 0; text-align: center; font: 400 16px 'Alfa'; letter-spacing: .08em; color: #2B2520; }
+.gum .mr { display: flex; align-items: center; justify-content: center; gap: 6px; font: italic 10px/1.3 'Bitter'; border-bottom: 1px solid #2B2520; padding-bottom: 5px; }
+.gum .mr i { width: 18px; height: 18px; border-radius: 50%; background: var(--mc); display: grid; place-items: center; flex: none; }
+.gum .mr i svg { width: 11px; height: 11px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.sheet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+/* Vibrant: each mini stamp in its class color, the words in white (or dark on a light color). */
+.mini { position: relative; background: linear-gradient(170deg, color-mix(in srgb, var(--pc) 88%, #fff), var(--pc) 55%, color-mix(in srgb, var(--pc) 82%, #000)); color: var(--ink, #fff); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.45), 0 1px 0 rgba(0,0,0,.25); padding: 4px 2px 3px; display: flex; flex-direction: column; align-items: center; font: 800 7.5px/1.05 'Bitter'; text-align: center; min-height: 36px; cursor: pointer; transition: box-shadow .2s, transform .2s; text-shadow: 0 1px 0 rgba(0,0,0,var(--ts2, .25)); }
+.mini:hover { transform: translateY(-1px); }
+.mini.sel { transform: translateY(-2px); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.6), 0 0 0 2.5px #2B2520, 0 4px 6px rgba(0,0,0,.3); }
+.mini.start::after { content: 'START'; position: absolute; top: -5px; right: -3px; font: 800 6px 'Bitter'; letter-spacing: .1em; background: #2B2520; color: #fff; padding: 1px 3px; }
+.bd { position: relative; width: 18px; height: 18px; display: grid; place-items: center; flex: none; margin-bottom: 2px; }
+.bd::before { content: ''; position: absolute; inset: 3px; background: #F7F1E3; border: 2px solid #2B2520; box-sizing: border-box; }
+.bd.diamond::before { transform: rotate(45deg); inset: 4px; border-radius: 2px; }
+.bd.circle::before { border-radius: 50%; }
+.bd.square::before { border-radius: 5px; }
+.bd svg { position: relative; width: 10px; height: 10px; fill: none; stroke: color-mix(in srgb, var(--pc) 80%, #000); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.read { flex: 1; min-height: 0; background: #F7F1E3; color: #2B2520; box-shadow: inset 0 0 0 1.5px #2B2520; padding: 7px 9px 8px; font: 500 10px/1.33 'Bitter'; overflow: auto; transition: background-color .3s, color .3s; }
+/* The selected trait's color: the panel turns it, with its own ink. */
+.read.on { background: var(--rbg); color: var(--rink); }
+.read b { font: 400 12px 'Alfa'; letter-spacing: .05em; display: block; }
+.read .meta { display: block; font-style: italic; opacity: .8; padding-bottom: 5px; border-bottom: 1.5px solid currentColor; margin-bottom: 1px; }
+.read u { text-decoration: none; background: #FFD84D; color: #2B2520; padding: 0 1px; }
+/* Each level is its own section, with a rule between. */
+.read .lv { padding: 5px 0 5px; }
+.read .lv + .lv { border-top: 1px dashed color-mix(in srgb, currentColor 55%, transparent); }
+.read .lv:last-child { padding-bottom: 0; }
+.read .lv s { display: inline-block; text-decoration: none; font: 800 7px 'Bitter'; letter-spacing: .14em; color: var(--rbg, #F7F1E3); background: var(--rink, #2B2520); padding: 1px 4px; margin-right: 4px; vertical-align: 1px; }
+@media (prefers-reduced-motion: reduce) { .card.drift .eng, .card.drift .win, .mor, .mor::before { animation: none; } .flip, .tilt { transition: none; } .glint, .spark { display: none; } }
+</style></head>
+<body><main>
+<h1>Trail Post hiker cards</h1>
+<p class="lead"><span style="float:right;display:flex;gap:18px"><a href="summit/index.html" style="font:700 12px Pixelify;letter-spacing:.1em;color:#2B2520">SUMMIT (PIXEL) →</a><a href="summit/painted.html" style="font:700 12px Pixelify;letter-spacing:.1em;color:#2B2520">SUMMIT (PAINTED) →</a><a href="summit/index.html?mode=abandoned" style="font:700 12px Pixelify;letter-spacing:.1em;color:#2B2520">HIKE ABANDONED →</a><a href="water/index.html" style="font:700 12px Pixelify;letter-spacing:.1em;color:#2B2520">WATER →</a></span>Click a trait to pick that tree: the stamp turns that tree’s color. Click it again to unpick, and the stamp drifts through all three colors. Hover the holographic morale to see what it does. Move the pointer over a card, or drag it around, to see the holo shine. “Turn over” shows the back; click a mini-stamp there to read it.</p>
+<div class="grid" id="grid"></div>
+</main>
+<script src="data.js"></script>
+<script>
+const G = D.glyphs;
+const gl = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ART = { finn: 482, wyatt: 482, pearl: 482, ellie: 483, scarlet: 483, grandpaWink: 483, mom: 484, duke: 484, grandpaSherman: 484, gdog: 485, cody: 485, brutus: 485 };
+const ART_Y = { 482: '100%', 483: '100%', 484: '75%', 485: '100%' };
+const SHAPE = { passive: 'diamond', grant: 'diamond', usable: 'circle', toggle: 'square' };
+const MOR_COL = { extrovert: '#D9642E', introvert: '#3D5A80', ambivert: '#7A5AA6', foody: '#C08A2A', energetic: '#4E9A5F', wanderlust: '#2F8F9D', homebody: '#8A6A3E' };
+const STAR = 'M12 0C12.9 7.6 16.4 11.1 24 12 16.4 12.9 12.9 16.4 12 24 11.1 16.4 7.6 12.9 0 12 7.6 11.1 11.1 7.6 12 0z';
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const A = hex(a), B = hex(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const dark = (c) => mix(c, '#1E1A2A', 0.42);
+const lum = (c) => { const [r, g, b] = hex(c).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+/** White words on a class color, or dark ones on a light color. */
+const ink = (c) => (lum(c) > 0.42 ? '#2B2520' : '#FFFFFF');
+const light = (c) => mix(c, '#F7F1E3', 0.55);
+const rule = (m) => `+1: ${D.morale[m].up}. −1: ${D.morale[m].down}.`;
+const HH = (h) => (D.households.find((x) => x.id === h.hh[0]) || { name: 'Woods' }).name.toUpperCase();
+function readout(h, pi, si) {
+  const p = h.paths[pi], s = p.steps[si];
+  const kind = s.kind === 'usable' ? `Use${s.uses ? ` · ${s.uses}` : ''}` : s.kind === 'toggle' ? 'On or off' : 'Always on';
+  return `<b>${s.name}</b><span class="meta">${p.name} Path · Tier ${['I', 'II', 'III'][si]} · ${kind}</span>` +
+    s.levels.map((l, i) => { let t = l.text; if (!(i === 0 && si === 0)) for (const c of l.changed) t = t.replace(c, `<u>${c}</u>`); return `<div class="lv" style="--rc:${dark(p.color)}">${s.levels.length > 1 ? `<s>LEVEL ${i + 1}</s>` : ''}${t}</div>`; }).join('');
+}
+function card(h, pick = null, opts = {}) {
+  const el = document.createElement('div');
+  el.className = 'card';
+  const cs = h.paths.map((p) => p.color);
+  const art = ART[h.id] || 482;
+  el.style.cssText = `--c1:${cs[0]};--c2:${cs[1]};--c3:${cs[2]};--d1:${dark(cs[0])};--d2:${dark(cs[1])};--d3:${dark(cs[2])};--l1:${light(cs[0])};--l2:${light(cs[1])};--l3:${light(cs[2])};--art:url('img/art-${art}.webp');--ay:${ART_Y[art]};--mc:${MOR_COL[h.morale]}`;
+  const M = D.morale[h.morale];
+  el.innerHTML = `<div class="tilt"><div class="flip">
+    <div class="face f"><div class="paper"><div class="eng"><div class="scene"></div><div class="lines"></div>
+      <div class="hdr">HIKE IN THE WOODS</div>
+      <div class="win"><div class="wart"></div><div class="wfade"></div><img src="img/${h.img}.webp" alt=""></div>
+      <div class="sp" title="${h.family[0].toUpperCase() + h.family.slice(1)}"><i style="--fm:url('img/family/${h.family}.png')"></i></div>
+      <div class="band"><b style="font-size:${h.name.length > 13 ? 15 : h.name.length > 9 ? 18 : 21}px">${h.name}</b></div>
+      <div class="sub">“${h.title}”</div>
+      <div class="tabs">${h.paths.map((p, i) => `<button type="button" class="tab" data-i="${i}" style="--pc:${p.color}"><span class="ic">${gl(G.cls[p.cls])}</span><b>${p.name}</b><span>${p.steps[0].name}</span></button>`).join('')}</div>
+      <div class="morw"><span class="mor" tabindex="0"><b>${M.name}</b>
+        <span class="tip"><em>${M.name} morale</em><span class="up"><b>+1</b>${M.up}</span><span class="dn"><b>−1</b>${M.down}</span></span></span></div>
+      <div class="ft">TRAIL POST · NO. ${String(h.no).padStart(2, '0')}</div>
+      <div class="glint"></div></div><div class="mark">${HH(h)}<br>DEC 1<br>2026</div></div><div class="edge"></div></div>
+    <div class="face b"><div class="gum"><h3>${h.name.toUpperCase()} · SHEET</h3>
+      <div class="mr"><span class="mor sm"><b>${M.name}</b></span>${rule(h.morale)}</div>
+      <div class="sheet">${[0, 1, 2].map((si) => h.paths.map((p, pi) => `<div class="mini" data-p="${pi}" data-s="${si}" style="--pc:${p.color};--ink:${ink(p.color)};--ts2:${ink(p.color) === '#FFFFFF' ? .25 : 0}"><span class="bd ${SHAPE[p.steps[si].kind]}">${gl(G.cls[p.cls])}</span>${p.steps[si].name}</div>`).join('')).join('')}</div>
+      <div class="read"><i style="opacity:.6">Click a stamp to read it.</i></div></div><div class="glint"></div><div class="edge"></div></div>
+  </div></div><div class="spark"><svg viewBox="0 0 24 24"><path d="${STAR}"/></svg></div>`;
+  const set = (i) => {
+    el._pick = i;
+    el.classList.toggle('drift', i === null);
+    el.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', +t.dataset.i === i));
+    el.querySelectorAll('.mini').forEach((m) => m.classList.toggle('start', i !== null && +m.dataset.p === i && m.dataset.s === '0'));
+    if (i !== null) { el.style.setProperty('--sc', h.paths[i].color); el.style.setProperty('--scd', dark(h.paths[i].color)); }
+  };
+  el.querySelectorAll('.tab').forEach((t) => (t.onclick = () => { if (!el._moved) set(el._pick === +t.dataset.i ? null : +t.dataset.i); }));
+  const read = (m) => {
+    el.querySelectorAll('.mini').forEach((x) => x.classList.toggle('sel', x === m));
+    const r = el.querySelector('.read'), c = h.paths[+m.dataset.p].color;
+    r.classList.add('on'); r.style.setProperty('--rbg', c); r.style.setProperty('--rink', ink(c));
+    r.innerHTML = readout(h, +m.dataset.p, +m.dataset.s);
+  };
+  el.querySelectorAll('.mini').forEach((m) => (m.onclick = () => { if (!el._moved) read(m); }));
+  set(pick);
+  shine(el);
+  if (opts.back) { el.classList.add('back-up'); const m = el.querySelector(`.mini[data-p="${opts.back[0]}"][data-s="${opts.back[1]}"]`); read(m); }
+  if (opts.phase !== undefined) { el.querySelectorAll('.eng, .win').forEach((e) => { e.style.animation = 'none'; e.style.backgroundPosition = `${opts.phase}% 50%`; }); }
+  if (opts.tip) el.classList.add('tip-on');
+  if (opts.glint) {
+    const g = opts.glint; const st = el.style;
+    st.setProperty('--gx', g.gx + '%'); st.setProperty('--go', 1); st.setProperty('--rx', g.rx + 'deg'); st.setProperty('--ry', g.ry + 'deg'); st.setProperty('--ts', g.ts || 1.04);
+    st.setProperty('--px', g.px + '%'); st.setProperty('--py', g.py + '%');
+    if (g.spark) { st.setProperty('--sx', g.spark[0] + '%'); st.setProperty('--sy', g.spark[1] + '%'); const s = el.querySelector('.spark'); s.style.opacity = 1; s.style.transform = 'scale(1) rotate(30deg)'; }
+    el.querySelector('.tilt').style.transition = 'none';
+    if (g.lift) el.classList.add('dragging');
+  }
+  return el;
+}
+/* The glint. Hovering: the card leans toward the pointer and the shine follows it.
+   Dragging: the card lifts and follows the pointer, leans into the motion, and the shine slides across as it moves. */
+function shine(el) {
+  const st = el.style, spark = el.querySelector('.spark');
+  let drag = null, last = 0, gx = 50, raf = 0;
+  const pop = (x, y) => { const now = performance.now(); if (now - last < 650) return; last = now; st.setProperty('--sx', x + '%'); st.setProperty('--sy', y + '%'); spark.classList.remove('pop'); void spark.offsetWidth; spark.classList.add('pop'); };
+  el.addEventListener('pointermove', (e) => {
+    const r = el.getBoundingClientRect();
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      const vx = e.clientX - drag.lx, vy = e.clientY - drag.ly; drag.lx = e.clientX; drag.ly = e.clientY;
+      st.setProperty('--tx', dx + 'px'); st.setProperty('--ty', dy + 'px');
+      st.setProperty('--ry', Math.max(-16, Math.min(16, vx * 1.1)) + 'deg'); st.setProperty('--rx', Math.max(-12, Math.min(12, -vy * .9)) + 'deg');
+      gx = ((gx + vx * .55 + vy * .25) % 160 + 160) % 160; const at = gx - 30;
+      st.setProperty('--gx', at + '%'); st.setProperty('--go', Math.min(1, .45 + (Math.abs(vx) + Math.abs(vy)) / 22));
+      if (Math.abs(vx) + Math.abs(vy) > 9 && at > 10 && at < 90) pop(at + 6, 12 + Math.random() * 18);
+      clearTimeout(raf); raf = setTimeout(() => { st.setProperty('--rx', '0deg'); st.setProperty('--ry', '0deg'); st.setProperty('--go', .45); }, 90);
+      return;
+    }
+    const px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+    st.setProperty('--ry', ((px - .5) * 12) + 'deg'); st.setProperty('--rx', ((.5 - py) * 10) + 'deg');
+    st.setProperty('--px', px * 100 + '%'); st.setProperty('--py', py * 100 + '%');
+    st.setProperty('--gx', (px * 110 - 5) + '%'); st.setProperty('--go', .8);
+    if (Math.abs(px - (el._lpx ?? px)) > .05) pop(px * 100, 10 + py * 25); el._lpx = px;
+  });
+  el.addEventListener('pointerleave', () => { if (drag) return; ['--rx', '--ry'].forEach((k) => st.setProperty(k, '0deg')); st.setProperty('--go', 0); });
+  /* A press only becomes a drag once the pointer moves, so a plain click still picks a tree or reads a stamp. */
+  let press = null;
+  el.addEventListener('pointerdown', (e) => { if (e.button === 0) press = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+  const startDrag = (e) => {
+    el._moved = true;
+    drag = { x: press.x, y: press.y, lx: e.clientX, ly: e.clientY };
+    try { el.setPointerCapture(press.id); } catch (_) { /* fine */ }
+    el.classList.add('dragging'); st.setProperty('--ts', 1.05); st.setProperty('--go', .6);
+    sweep(); setTimeout(() => pop(70, 14), 380);
+  };
+  el.addEventListener('pointermove', (e) => { if (press && !drag && (e.buttons & 1) && Math.abs(e.clientX - press.x) + Math.abs(e.clientY - press.y) > 6) startDrag(e); }, true);
+  const sweep = () => { el.classList.remove('sweep'); void el.offsetWidth; el.classList.add('sweep'); };
+  el.addEventListener('animationend', (e) => { if (e.animationName === 'sweep') el.classList.remove('sweep'); });
+  const end = () => {
+    press = null;
+    if (!drag) return; drag = null; el.classList.remove('dragging'); sweep();
+    ['--tx', '--ty'].forEach((k) => st.setProperty(k, '0px')); ['--rx', '--ry'].forEach((k) => st.setProperty(k, '0deg')); st.setProperty('--ts', 1); st.setProperty('--go', 0);
+    setTimeout(() => (el._moved = false), 0);
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  window.addEventListener('pointerup', () => { if (!drag) press = null; });
+}
+const q = new URLSearchParams(location.search);
+const grid = document.getElementById('grid');
+const hikers = D.hikers.filter((h) => !h.locked);
+const H = (id) => hikers.find((h) => h.id === id);
+const board = (cols, style = '') => { const m = document.querySelector('main'); m.style.padding = '24px 20px'; m.innerHTML = `<div class="grid" id="grid" style="grid-template-columns:repeat(${cols},300px);gap:14px;justify-content:space-between;${style}"></div>`; return document.getElementById('grid'); };
+const add = (g, el, txt) => { const s = document.createElement('div'); s.className = 'slot'; s.append(el); if (txt) s.insertAdjacentHTML('beforeend', `<div class="hint">${txt}</div>`); g.append(s); };
+if (q.get('board') === '1') {
+  const g = board(5);
+  add(g, card(H('wyatt'), null, { phase: 30 }), 'NO TREE PICKED · DRIFTING');
+  add(g, card(H('scarlet'), 0), 'ENTERTAINER PICKED');
+  add(g, card(H('duke'), 1), 'SCOUT PICKED');
+  add(g, card(H('brutus'), 2), 'JACK PICKED');
+  add(g, card(H('wyatt'), 0, { back: [1, 1] }), 'BACK · RULE CHANGER II PICKED');
+} else if (q.get('board') === '3') {
+  const g = board(5, 'gap:14px 14px');
+  add(g, card(H('duke'), 1, { tip: true }), 'MORALE HOVERED');
+  add(g, card(H('scarlet'), 0, { glint: { gx: 38, rx: 5, ry: -9, px: 30, py: 30, spark: [44, 13], lift: true } }), 'DRAGGED · HOLO');
+  add(g, card(H('ellie'), 0, { glint: { gx: 66, rx: -4, ry: 8, px: 72, py: 40, spark: [74, 20], ts: 1.02 } }), 'HOVERED · HOLO');
+  add(g, card(H('finn'), 0, { back: [1, 0] }), 'BACK · WHATCHA UP TO?');
+  add(g, card(H('cody'), null, { back: [0, 1], phase: 60 }), 'BACK · ALPHA DOG II');
+} else if (q.get('board') === '2') {
+  const g = board(6, 'gap:30px 10px;zoom:.84');
+  hikers.forEach((h, i) => add(g, card(h, i % 4 === 0 ? null : (i % 3), { phase: (i * 37) % 100 })));
+} else if (q.get('board') === 'one') {
+  const m = document.querySelector('main'); m.style.padding = '70px 0 0 230px'; m.innerHTML = '<div id="grid"></div>';
+  document.getElementById('grid').append(card(H(q.get('h') || 'scarlet'), +(q.get('p') ?? 0)));
+} else if (q.get('board') === 'drift') {
+  const g = board(3);
+  [0, 50, 100].forEach((ph) => add(g, card(H('wyatt'), null, { phase: ph })));
+} else {
+  hikers.forEach((h) => {
+    const s = document.createElement('div'); s.className = 'slot';
+    const c = card(h, null);
+    const b = document.createElement('button'); b.className = 'flipBtn'; b.type = 'button'; b.textContent = 'TURN OVER';
+    b.onclick = () => c.classList.toggle('back-up');
+    s.append(c, b); grid.append(s);
+  });
+}
+</script></body></html>

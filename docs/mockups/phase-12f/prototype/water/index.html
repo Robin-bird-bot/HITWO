@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Water on the map: prototype</title>
+<style>
+@font-face { font-family: 'Pixelify'; src: url('../fonts/pixelify-sans-latin-700-normal.woff2'); font-weight: 700; }
+@font-face { font-family: 'DM'; src: url('../fonts/dm-sans-latin-wght-normal.woff2'); font-weight: 100 1000; }
+body { margin: 0; background: #E8DCC2; color: #2B2520; font: 15px/1.45 'DM', sans-serif; }
+main { max-width: 1640px; margin: 0 auto; padding: 24px 20px 40px; }
+h1 { margin: 0 0 4px; font: 700 26px 'Pixelify'; letter-spacing: .06em; }
+p.lead { margin: 0 0 16px; max-width: 1100px; }
+.row { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
+figure { margin: 0; background: #F6EEDC; border: 2px solid #2B2520; border-radius: 12px; overflow: hidden; box-shadow: 0 5px 0 rgba(43,37,32,.25); }
+figure canvas { display: block; }
+figcaption { padding: 10px 14px 12px; font-size: 13.5px; max-width: 760px; }
+figcaption b { font: 700 12px 'Pixelify'; letter-spacing: .1em; display: block; margin-bottom: 2px; }
+</style></head>
+<body><main>
+<h1><a href="../index.html" style="font:700 12px Pixelify;letter-spacing:.1em;color:#2B2520;float:right">← HIKER CARDS</a>WATER ON THE MAP</h1>
+<p class="lead">Lake Country’s big lakes with a tile out on the water, and the Oregon Coast’s waves. The water glints, its edge laps at the shore, slow wind ripples cross it, and the sea rolls in.</p>
+<div class="row">
+  <figure><canvas id="lake" width="780" height="540"></canvas><figcaption><b>LAKE COUNTRY · A TILE ON THE LAKE</b>Hikers on a lake tile ride in a kayak that bobs (left), or stand waist-deep with a ring spreading around them (right). The lake glints, ripples drift with the wind, and the shoreline laps.</figcaption></figure>
+  <figure><canvas id="coast" width="780" height="540"></canvas><figcaption><b>OREGON COAST · WAVES</b>Foam lines roll in toward the beach and fade on the sand, the wet sand darkens as each wave pulls back, and the open sea glints.</figcaption></figure>
+</div>
+</main>
+<script>
+const TAU = Math.PI * 2;
+const rnd = (() => { let s = 7; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; })();
+const still = new URLSearchParams(location.search).has('t');
+const T0 = +(new URLSearchParams(location.search).get('t') || 0);
+
+/* ── Lake Country: painted in the map's flat style ── */
+(function lake() {
+  const cv = document.getElementById('lake'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const base = document.createElement('canvas'); base.width = W; base.height = H; const b = base.getContext('2d');
+  const cx = 400, cy = 270;
+  const R = (a, k = 1) => (190 + 34 * Math.sin(a * 2 + 1) + 22 * Math.sin(a * 3 - .4) + 14 * Math.sin(a * 5 + 2)) * k;
+  const poly = (k, ox = 0, oy = 0) => { b.beginPath(); for (let i = 0; i <= 120; i++) { const a = i / 120 * TAU; const x = cx + ox + Math.cos(a) * R(a, k) * 1.35, y = cy + oy + Math.sin(a) * R(a, k) * .82; i ? b.lineTo(x, y) : b.moveTo(x, y); } b.closePath(); };
+  // meadow
+  b.fillStyle = '#8DB07A'; b.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70; i++) { b.fillStyle = ['#7FA06F', '#9CBB86', '#AFC58E', '#6F9A6A'][i % 4]; b.globalAlpha = .55; b.beginPath(); b.ellipse(rnd() * W, rnd() * H, 30 + rnd() * 60, 18 + rnd() * 40, rnd() * 3, 0, TAU); b.fill(); }
+  b.globalAlpha = 1;
+  poly(1.12); b.fillStyle = '#DCD5B4'; b.fill();
+  poly(1.04); b.fillStyle = '#8FD3DC'; b.fill();
+  poly(.96); b.fillStyle = '#2E8FB8'; b.fill();
+  poly(.58, -20, 6); b.fillStyle = '#1F6C9E'; b.fill();
+  // conifers around
+  const inLake = (x, y) => { const a = Math.atan2((y - cy) / .82, (x - cx) / 1.35); const r = Math.hypot((x - cx) / 1.35, (y - cy) / .82); return r < R(a, 1.2); };
+  for (let i = 0; i < 520; i++) {
+    const x = rnd() * W, y = rnd() * H; if (inLake(x, y)) continue;
+    if (Math.hypot(x - 120, y - 120) > 160 && Math.hypot(x - 700, y - 470) > 150 && Math.hypot(x - 690, y - 70) > 120 && rnd() > .12) continue;
+    const r = 7 + rnd() * 5;
+    b.fillStyle = 'rgba(22,51,56,.55)'; b.beginPath(); b.arc(x + r * .4, y + r * .5, r, 0, TAU); b.fill();
+    b.fillStyle = ['#24504A', '#2F6255', '#417662'][i % 3]; b.beginPath();
+    for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; const rr = r * (k % 2 ? .62 : 1.05); const px = x + rr * Math.cos(a), py = y + rr * Math.sin(a); k ? b.lineTo(px, py) : b.moveTo(px, py); } b.fill();
+    b.fillStyle = '#5A8C6E'; b.beginPath(); b.arc(x - r * .25, y - r * .3, r * .28, 0, TAU); b.fill();
+  }
+  // the trail and tiles
+  const hex = (x, y, r, fill, dash) => { b.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + Math.PI / 6; const px = x + r * Math.cos(a), py = y + r * Math.sin(a); k ? b.lineTo(px, py) : b.moveTo(px, py); } b.closePath(); if (fill) { b.fillStyle = fill; b.fill(); } b.setLineDash(dash || []); b.lineWidth = 4; b.strokeStyle = '#F6EEDC'; b.stroke(); b.setLineDash([]); };
+  b.setLineDash([10, 8]); b.lineWidth = 5; b.strokeStyle = 'rgba(80,90,90,.75)';
+  b.beginPath(); b.moveTo(60, 470); b.bezierCurveTo(160, 420, 220, 360, 330, 300); b.stroke();
+  b.beginPath(); b.moveTo(330, 300); b.bezierCurveTo(430, 250, 520, 240, 640, 160); b.stroke(); b.setLineDash([]);
+  hex(110, 460, 52, 'rgba(246,238,220,.18)', [8, 6]);
+  hex(640, 160, 52, 'rgba(246,238,220,.18)', [8, 6]);
+  const TX = 330, TY = 300;
+  hex(TX, TY, 60, 'rgba(46,143,184,.25)');
+  // the animated layer
+  const glints = Array.from({ length: 70 }, () => { let x, y; do { x = rnd() * W; y = rnd() * H; } while (!inLake(x / 1 + 0, y) || Math.hypot((x - cx) / 1.35, (y - cy) / .82) > 170); return { x, y, ph: rnd() * TAU, s: .6 + rnd() * .8 }; });
+  const wind = Array.from({ length: 26 }, () => ({ x: rnd() * W, y: cy - 150 + rnd() * 300, ph: rnd() * TAU, len: 16 + rnd() * 22 }));
+  function token(x, y, label, color) { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 19, 0, TAU); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#F6EEDC'; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '700 14px DM'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y + 1); }
+  function frame(t) {
+    ctx.drawImage(base, 0, 0);
+    ctx.save(); poly.call(null); // clip to the lake
+    ctx.beginPath(); for (let i = 0; i <= 120; i++) { const a = i / 120 * TAU; const x = cx + Math.cos(a) * R(a, .97) * 1.35, y = cy + Math.sin(a) * R(a, .97) * .82; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); ctx.clip();
+    // slow wind ripples drifting east
+    ctx.lineCap = 'round';
+    for (const w of wind) { const x = (w.x + t * 14) % (W + 60) - 30; const a = .35 + .3 * Math.sin(t * .8 + w.ph); ctx.strokeStyle = `rgba(234,248,250,${a * .55})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, w.y); ctx.quadraticCurveTo(x + w.len / 2, w.y - 3, x + w.len, w.y); ctx.stroke(); }
+    // glints
+    for (const g of glints) { const a = Math.max(0, Math.sin(t * 1.6 * g.s + g.ph)) ** 6; if (a < .02) continue; ctx.fillStyle = `rgba(255,255,255,${a * .9})`; ctx.beginPath(); ctx.ellipse(g.x, g.y, 5 * g.s, 1.4, 0, 0, TAU); ctx.fill(); }
+    ctx.restore();
+    // the shore laps: a light line that breathes in and out along the edge
+    ctx.save(); ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 18;
+    const k = .975 + .012 * Math.sin(t * 1.3);
+    ctx.beginPath(); for (let i = 0; i <= 160; i++) { const a = i / 160 * TAU; const x = cx + Math.cos(a) * R(a, k) * 1.35, y = cy + Math.sin(a) * R(a, k) * .82; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath();
+    ctx.lineWidth = 3; ctx.strokeStyle = `rgba(240,252,252,${.55 + .25 * Math.sin(t * 1.3)})`; ctx.stroke(); ctx.restore();
+    // the kayak hiker
+    const bob = Math.sin(t * 2.2) * 2.2, rock = Math.sin(t * 1.7) * .08;
+    const kx = TX - 24, ky = TY + 6 + bob;
+    ctx.save(); ctx.translate(kx, ky + 12); ctx.rotate(rock);
+    ctx.fillStyle = 'rgba(10,40,60,.35)'; ctx.beginPath(); ctx.ellipse(2, 8, 40, 9, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#E8653A'; ctx.beginPath(); ctx.ellipse(0, 0, 38, 10, 0, 0, TAU); ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#7A2E14'; ctx.stroke();
+    ctx.fillStyle = '#7A2E14'; ctx.beginPath(); ctx.ellipse(0, -1, 14, 5, 0, 0, TAU); ctx.fill();
+    ctx.save(); ctx.rotate(Math.sin(t * 2.2) * .5); ctx.strokeStyle = '#C9A26A'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-30, -8); ctx.lineTo(30, 8); ctx.stroke(); ctx.fillStyle = '#E2B35A'; ctx.beginPath(); ctx.ellipse(-31, -8, 6, 3, .3, 0, TAU); ctx.ellipse(31, 8, 6, 3, .3, 0, TAU); ctx.fill(); ctx.restore();
+    ctx.restore();
+    token(kx, ky - 2, 'MO', '#E8653A');
+    // the wake behind it
+    for (let i = 0; i < 3; i++) { const u = ((t * .6 + i / 3) % 1); ctx.strokeStyle = `rgba(240,252,252,${(1 - u) * .6})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(kx - 30 - u * 30, ky + 14, 8 + u * 18, 3 + u * 5, 0, Math.PI * .6, Math.PI * 1.4); ctx.stroke(); }
+    // the waist-deep hiker: rings spread, the token sits low in the water
+    const sx = TX + 30, sy = TY + 4;
+    for (let i = 0; i < 2; i++) { const u = ((t * .45 + i / 2) % 1); ctx.strokeStyle = `rgba(240,252,252,${(1 - u) * .8})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(sx, sy + 12, 18 + u * 26, 5 + u * 8, 0, 0, TAU); ctx.stroke(); }
+    ctx.save(); ctx.beginPath(); ctx.rect(sx - 30, sy - 40, 60, 50 + Math.sin(t * 2) * 1.5); ctx.clip(); token(sx, sy + 3, 'WY', '#3E8FC9'); ctx.restore();
+    ctx.fillStyle = 'rgba(46,143,184,.55)'; ctx.beginPath(); ctx.ellipse(sx, sy + 12 + Math.sin(t * 2) * 1.5, 22, 6, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(240,252,252,.9)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(sx, sy + 12 + Math.sin(t * 2) * 1.5, 22, 6, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+  }
+  if (still) frame(T0); else { const loop = (ms) => { frame(ms / 1000); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+})();
+
+/* ── Oregon Coast: waves from the real map's colors ── */
+(function coast() {
+  const cv = document.getElementById('coast'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const img = new Image(); img.src = 'coast.png';
+  img.onload = () => {
+    const S = 2, w = Math.ceil(W / S), h = Math.ceil(H / S);
+    const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; const tc = tmp.getContext('2d');
+    tc.drawImage(img, 0, 0, W, H);
+    const px = tc.getImageData(0, 0, W, H).data;
+    const sea = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((y * S) * W + x * S) * 4; const r = px[i], g = px[i + 1], bb = px[i + 2]; sea[y * w + x] = bb > r + 40 && x * S < 330 ? 1 : 0; }
+    // distance (in cells) from the beach for each sea cell
+    const dist = new Int16Array(w * h).fill(-1); const q = [];
+    for (let i = 0; i < w * h; i++) if (sea[i]) { const x = i % w, y = (i / w) | 0; if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const X = x + dx, Y = y + dy; return X >= 0 && Y >= 0 && X < w && Y < h && !sea[Y * w + X] && X * S < 330; })) { dist[i] = 0; q.push(i); } }
+    for (let k = 0; k < q.length; k++) { const i = q[k], x = i % w, y = (i / w) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (sea[j] && dist[j] < 0) { dist[j] = dist[i] + 1; q.push(j); } } }
+    // the sand beside the sea, for the wet-sand darkening
+    const sand = []; for (let i = 0; i < w * h; i++) { if (sea[i]) continue; const x = i % w, y = (i / w) | 0; if (x * S > 360) continue; for (let r = 1; r <= 5; r++) { if (x - r >= 0 && sea[y * w + x - r]) { sand.push([i, r]); break; } } }
+    const over = document.createElement('canvas'); over.width = w; over.height = h; const oc = over.getContext('2d'); const od = oc.createImageData(w, h);
+    const glints = Array.from({ length: 50 }, () => { let i; do { i = (rnd() * w * h) | 0; } while (!sea[i] || dist[i] < 10); return { i, ph: rnd() * TAU, s: .6 + rnd() }; });
+    function frame(t) {
+      ctx.drawImage(tmp, 0, 0);
+      od.data.fill(0);
+      const P = 3.2; // seconds a wave takes to come in
+      for (let i = 0; i < w * h; i++) {
+        const d = dist[i]; if (d < 0 || d > 26) continue;
+        let a = 0;
+        for (let k = 0; k < 2; k++) { const u = ((t / P + k / 2) % 1); const front = 26 * (1 - u); const band = Math.abs(d - front); if (band < 1.6) a = Math.max(a, (1 - band / 1.6) * (u < .85 ? 1 : (1 - u) / .15) * (.45 + .55 * u)); }
+        if (d < 2) a = Math.max(a, .35 + .25 * Math.sin(t * TAU / P));
+        if (a > 0) { const o = i * 4; od.data[o] = 250; od.data[o + 1] = 253; od.data[o + 2] = 252; od.data[o + 3] = a * 230; }
+      }
+      const pull = Math.max(0, Math.sin(t * TAU / P - 1.2));
+      for (const [i, r] of sand) { const o = i * 4; od.data[o] = 120; od.data[o + 1] = 110; od.data[o + 2] = 80; od.data[o + 3] = (r <= 1 + pull * 3 ? 70 : 0); }
+      for (const g of glints) { const a = Math.max(0, Math.sin(t * 1.5 * g.s + g.ph)) ** 8; const o = g.i * 4; if (a > .05) { od.data[o] = 255; od.data[o + 1] = 255; od.data[o + 2] = 255; od.data[o + 3] = a * 255; } }
+      oc.putImageData(od, 0, 0);
+      ctx.imageSmoothingEnabled = true; ctx.drawImage(over, 0, 0, W, H);
+    }
+    if (still) frame(T0); else { const loop = (ms) => { frame(ms / 1000); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  };
+})();
+</script></body></html>
