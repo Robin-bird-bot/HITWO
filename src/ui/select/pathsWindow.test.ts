@@ -53,6 +53,6 @@ describe('the Paths window (41-phase-12d.md, section 2)', () => {
         ),
       );
     expect(inSelect('finn')).toContain('PATHS');
-    expect(inSelect('duke')).not.toContain('PATHS');
+    expect(inSelect('hershal')).not.toContain('PATHS');
   });
 });

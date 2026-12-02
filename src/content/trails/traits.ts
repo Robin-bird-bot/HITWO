@@ -4,9 +4,9 @@
  * each one does is in ./effects.ts.
  *
  * Old traits that are now trees keep their icons (Leash Puller, Copydog,
- * Singer, Dog Mom, Short, Rule Changer, Rain Lover and the rest); Wanderlust
- * is now Experienced Traveler. A step with no icon yet shows a placeholder:
- * its badge shape in the class color with the class glyph.
+ * Singer, Dog Mom, Rule Changer, Rain Lover and the rest). A step with no
+ * icon yet shows a placeholder: its badge shape in the class color with the
+ * class glyph (Duke's and Brutus's steps, and the new Smith Path, for now).
  */
 import type { TraitDef } from '../../engine/effects';
 import { CLASS_AREA } from '../classes';
@@ -25,15 +25,11 @@ const ICONS: Readonly<Record<string, string>> = {
   'ellie-entertainer-t2': 'loud',
   'mom-support-t1': 'dog-mom',
   'mom-merchant-t1': 'mba',
-  'mom-trekker-t1': 'wanderlust',
   'gdog-chef-t2': 'artisan-cook',
   'gdog-chef-t3': 'master-cook',
-  'gdog-tailor-t2': 'artisan-tailor',
+  'gdog-tailor-t1': 'artisan-tailor',
   'gdog-tailor-t3': 'master-tailor',
-  'gdog-trekker-t1': 'short',
   'wink-leader-t3': 'just-around-the-next-corner',
-  'wink-architect-t2': 'artisan-architect',
-  'wink-architect-t3': 'master-architect',
   'wyatt-naturalist-t1': 'rain-lover',
   'wyatt-daredevil-t1': 'rule-changer',
 };

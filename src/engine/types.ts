@@ -122,7 +122,13 @@ export interface Tile {
   /** A plain tile that holds an opportunity, not a challenge (Phase 10.6 difficulty). */
   opportunity?: true;
   /** What scouting found out, shown on the map: a card or not, and maybe its kind and tier. */
-  scan?: { has: boolean; kind?: 'challenge' | 'opportunity' | 'trial'; tier?: number };
+  scan?: {
+    has: boolean;
+    kind?: 'challenge' | 'opportunity' | 'trial';
+    tier?: number;
+    /** Marked safe by Nose for Trouble (42-phase-12e.md, section 20): moving here can cost less. */
+    nose?: true;
+  };
   /** Binoculars (Phase 12c): the challenges it could be, one of them right, shuffled. */
   guess?: string[];
   /** Its challenge has had its one roll to drop a tier when Wink revealed it (Prepper II). */
@@ -673,6 +679,8 @@ export interface ScavengeCard {
   weather?: WeatherId;
   /** Greyed out by Fatigued (42-phase-12e.md, section 13): it can't be flipped or taken. */
   tired?: true;
+  /** Came from a random node (Lost; 42-phase-12e.md, section 20). */
+  lost?: true;
 }
 
 /** A line in the scavenge window's bonuses pop-over: what's changing this draw, and why. */
@@ -706,7 +714,8 @@ export interface PaidSlot {
 export interface PendingCraft {
   hikerId: HikerId;
   type: ItemTypeName;
-  options: { itemId: ItemId; quality?: 1 | 2 | 3 | 4 | 5 }[];
+  /** `changed`: a card Chaotic Crafter turned into another type (42-phase-12e.md, section 20). */
+  options: { itemId: ItemId; quality?: 1 | 2 | 3 | 4 | 5; changed?: true }[];
   /**
    * The 3×3 deal (37-item-tiers.md, section 4): how many cards can be flipped,
    * and which are face up so far. Only a face-up card can be kept. An older

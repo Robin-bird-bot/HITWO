@@ -24,10 +24,12 @@ function learn(s: GameState, hikerId: string, ...stepIds: string[]): GameState {
 }
 
 describe('every tree (38-hiker-trees.md)', () => {
-  it('10 hikers, each with 3 Paths of 3 steps, valid classes, a morale type and unique ids', () => {
+  it('12 hikers, each with 3 Paths of 3 steps, valid classes, a morale type and unique ids', () => {
     expect(HIKER_TREES.map((h) => h.hikerId).sort()).toEqual(
       [
+        'brutus',
         'cody',
+        'duke',
         'ellie',
         'finn',
         'gdog',
@@ -65,15 +67,15 @@ describe('every tree (38-hiker-trees.md)', () => {
     ]);
   });
 
-  it('the 4 new hikers can be picked; Duke can’t', () => {
-    for (const id of ['cody', 'grandpaSherman', 'pearl', 'scarlet'])
+  it('the 4 Phase 12c hikers can be picked, and Duke and Brutus since Phase 12e', () => {
+    for (const id of ['cody', 'grandpaSherman', 'pearl', 'scarlet', 'duke', 'brutus'])
       expect(isPlayable(id), id).toBe(true);
-    expect(isPlayable('duke')).toBe(false);
+    expect(isPlayable('hershal')).toBe(false);
   });
 
-  it('Gdog’s Tailor Path is gone; her Crafter Path replaces it', () => {
-    expect(STEPS.has('gdog-tailor-t1')).toBe(false);
+  it('Gdog: Chef, Crafter and (since Phase 12e) Tailor', () => {
     expect(STEPS.get('gdog-crafter-t1')?.step.name).toBe('Efficient Crafter');
+    expect(STEPS.get('gdog-tailor-t1')?.step.name).toBe('Artisan Seamstress');
   });
 });
 

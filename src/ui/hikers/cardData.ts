@@ -126,8 +126,18 @@ function frameOf(colors: readonly string[]): readonly [string, string, string] {
   return [a, b, c];
 }
 
-/** The designed hikers (with trees), in roster order: the collector's numbers. */
-const DESIGNED = ROSTER.filter((h) => !h.locked && TREES_BY_HIKER.has(h.id)).map((h) => h.id);
+/**
+ * The designed hikers (with trees): the collector's numbers. The first ten in
+ * roster order, then each later one after them as they arrive (Phase 12e:
+ * Duke No. 11, Brutus No. 12; 42-phase-12e.md, section 18).
+ */
+const LATER: readonly string[] = ['duke', 'brutus'];
+export const DESIGNED: readonly string[] = [
+  ...ROSTER.filter((h) => !h.locked && TREES_BY_HIKER.has(h.id) && !LATER.includes(h.id)).map(
+    (h) => h.id,
+  ),
+  ...LATER.filter((id) => TREES_BY_HIKER.has(id)),
+];
 
 /** An open slot on a card: filled on a level-up. */
 const OPEN = { name: 'Open slot', text: 'Filled on a level-up.' } as const;

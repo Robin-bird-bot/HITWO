@@ -15,6 +15,7 @@
  * As a window over the map for planning; full screen after a level-up.
  * Reduced motion: no moving dashes or pulses.
  */
+import { unlockLevel } from '../../engine/trails';
 import { useOpenSound } from '../../audio/uiSounds';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { stepText } from '../../content/trails/traits';
@@ -27,7 +28,14 @@ import { CLASS_GLYPHS } from './glyphPaths';
 import { partyProgress } from './partyProgress';
 import { shade, type StepLook } from './stepLook';
 import { trailMap } from './trailMap';
-import { firstStep, marked, trailsView, type StepView, type TreeView } from './trailsView';
+import {
+  firstStep,
+  levelCards,
+  marked,
+  trailsView,
+  type StepView,
+  type TreeView,
+} from './trailsView';
 import styles from './SkillTrails.module.css';
 
 /** The window's size on the stage (1600 × 1000); full screen fills it. */
@@ -396,7 +404,11 @@ function PartyGate({ at, level }: { at: { x: number; y: number }; level: number 
 }
 
 /** "On: …" and "Off: …" for a toggle; otherwise the text, with what changed in yellow. */
-function StepText({ step }: { step: StepView['step'] }) {
+export function StepText({
+  step,
+}: {
+  step: Pick<StepView['step'], 'kind' | 'text' | 'on' | 'off' | 'changed'>;
+}) {
   const paras =
     step.kind === 'toggle'
       ? [
@@ -449,20 +461,38 @@ function SidePanel({
       <span className={styles.sideTree} style={{ color: step.look.color }}>
         {step.look.tree.name}
       </span>
-      {step.levels > 1 && (
-        <span className={styles.sideLevel}>
-          {learned ? `LEVEL ${step.level} OF ${step.levels}` : `${step.levels} LEVELS`}
-        </span>
-      )}
+      {/* "UPGRADE · 3 LEVELS · PARTY LEVEL 4" (42-phase-12e.md, section 11). */}
+      <span className={styles.sideLevel}>
+        {[
+          step.look.stepWord.toUpperCase(),
+          ...(step.levels > 1 ? [`${step.levels} LEVELS`] : []),
+          ...(unlockLevel(step.base) > 0 ? [`PARTY LEVEL ${unlockLevel(step.base)}`] : []),
+        ].join(' · ')}
+      </span>
+      {/* Every level as a small card, with what's new at it in yellow. */}
       <div className={styles.sideText}>
-        <StepText step={step.step} />
-        {next && (
-          <div className={styles.nextLevel}>
-            <span className={styles.nextLabel}>NEXT LEVEL</span>
-            <StepText step={next.step} />
+        {levelCards(step, lookOnly).map((c) => (
+          <div
+            key={c.n}
+            className={styles.levelCard}
+            data-learned={c.learned || undefined}
+            data-later={c.later || undefined}
+          >
+            <span className={styles.levelHead}>
+              <span>LEVEL {c.n}</span>
+              {c.chip && (
+                <span className={styles.levelChip} data-learned={c.learned || undefined}>
+                  {c.chip}
+                </span>
+              )}
+            </span>
+            <StepText step={c.words} />
           </div>
-        )}
+        ))}
       </div>
+      <span className={styles.newKey}>
+        <i aria-hidden="true" /> New at this level
+      </span>
       <div className={styles.learnBox}>
         {lookOnly ? (
           // The Paths window: nothing to buy, only when it opens.

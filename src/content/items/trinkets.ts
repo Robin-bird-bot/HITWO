@@ -10,7 +10,7 @@
  * (src/engine/actions/useItem.ts); the XP ones go through src/engine/xp.ts.
  */
 import { BALANCE } from '../../config/balance';
-import type { ItemDef } from '../../engine/effects';
+import type { ItemDef, ItemTier } from '../../engine/effects';
 import { NUM, each, item, qn } from './build';
 
 const trinket = (def: Omit<Parameters<typeof item>[0], 'type'>): ItemDef =>
@@ -24,6 +24,31 @@ const LUCK = BALANCE.conditions.luck;
 
 /** The YouTube Tutorial's skill points, rolled when it's used. */
 const YT = each(NUM.youtubeTutorial?.pointsEach);
+
+/**
+ * The catalogues (42-phase-12e.md, section 12): Keep trinkets. The carrier
+ * crafts a type one tier higher than they could without it (never above
+ * IV), and that extra tier is made at Quality [2] or less (Claude's call).
+ * Two of the same don't stack. Art: the Instruction Manual's, as a placeholder.
+ */
+const CAT = BALANCE.items.catalogue;
+function catalogue(
+  id: string,
+  name: string,
+  type: 'tool' | 'food' | 'clothes' | 'shelter',
+  what: string,
+) {
+  return trinket({
+    id,
+    name,
+    tier: CAT.tier as ItemTier,
+    trinket: 'keep',
+    // Placeholder art until Wyatt's: the Instruction Manual's book.
+    art: 'instruction-manual',
+    text: `While carried: craft ${what} one tier higher (at Quality ${CAT.quality} or less).${MANA}`,
+    hooks: { craftTierBonus: (t) => (t === type ? 1 : 0) },
+  });
+}
 
 export const TRINKETS: readonly ItemDef[] = [
   trinket({
@@ -249,4 +274,9 @@ export const TRINKETS: readonly ItemDef[] = [
     text: `Gain ${YT.lo}–${YT.hi} skill points.`,
     use: { target: 'self', skillPoints: YT },
   }),
+  // ── Phase 12e: the catalogues ──
+  catalogue('homeDepotCatalogue', 'Home Depot Catalogue', 'tool', 'Tools'),
+  catalogue('cookBook', 'Cook Book', 'food', 'Food'),
+  catalogue('macysCatalogue', 'Macy’s Catalogue', 'clothes', 'Clothes'),
+  catalogue('ikeaCatalogue', 'Ikea Catalogue', 'shelter', 'Shelters'),
 ];

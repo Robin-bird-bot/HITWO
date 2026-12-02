@@ -20,13 +20,14 @@ import { RESOURCES } from '../../content/resources';
 import {
   craftModifiers,
   craftQualityLimit,
+  craftTierBonus,
   recipeSubs,
   traitCraftTier,
   type CraftModifier,
 } from '../effects';
 import type { Recipe, RecipePart } from './recipe';
 import { hikersOnTile } from '../map';
-import { roll, seedRng, shuffle, weightedPick } from '../rng';
+import { pick, roll, seedRng, shuffle, weightedPick } from '../rng';
 import type {
   GameState,
   Hiker,
@@ -54,6 +55,14 @@ export const CRAFT_TYPES: readonly ItemTypeName[] = [
 
 /** The tier a hiker crafts this type at: their own, or higher with a trait (Artisan, Master). */
 export function ownCraftTier(hiker: Hiker, type: ItemTypeName, state?: GameState): number {
+  const base = baseCraftTier(hiker, type, state);
+  // A catalogue carried: one tier higher (42-phase-12e.md, section 12), never above IV.
+  const bonus = state ? craftTierBonus(state, hiker, type) : 0;
+  return Math.min(C.maxTier, base + bonus);
+}
+
+/** The tier without a catalogue: their own, or a step's. */
+function baseCraftTier(hiker: Hiker, type: ItemTypeName, state?: GameState): number {
   const own = hiker.craftTier?.[type] ?? C.startTier;
   const trait = state ? traitCraftTier(state, hiker, type) : 0;
   return Math.min(C.maxTier, Math.max(own, trait));
@@ -328,6 +337,8 @@ export interface CraftSetup {
   /** The crafter's Quality limit for each item tier (Skill Trail steps); 5 when none. */
   limit: (tier: number) => number;
   mods: CraftModifier[];
+  /** Chaotic Crafter: a card's chance to be another type, and what it gains then. */
+  otherType?: { chance: number; quality: number; tiers: number };
 }
 
 export function craftSetup(state: GameState, hiker: Hiker, type: ItemTypeName): CraftSetup {
@@ -341,9 +352,24 @@ export function craftSetup(state: GameState, hiker: Hiker, type: ItemTypeName): 
     flips: Math.max(1, Math.min(D.maxFlips, D.flips + sum('cards'))),
     quality: sum('quality'),
     durability: sum('durability'),
-    limit: (tier) => craftQualityLimit(state, hiker, type, tier),
+    limit: (tier) => {
+      const limit = craftQualityLimit(state, hiker, type, tier);
+      // The catalogue's extra tier is made at Quality 2 or less (Claude's call).
+      const base = baseCraftTier(hiker, type, state);
+      const caught = craftTierBonus(state, hiker, type) > 0 && tier === base + 1;
+      return caught ? Math.min(limit, BALANCE.items.catalogue.quality) : limit;
+    },
     mods,
+    ...otherTypeOf(mods),
   };
+}
+
+/** The best Chaotic Crafter among the modifiers, if any. */
+function otherTypeOf(mods: readonly CraftModifier[]): Pick<CraftSetup, 'otherType'> {
+  const best = mods
+    .flatMap((m) => (m.otherType ? [m.otherType] : []))
+    .sort((a, b) => b.chance - a.chance || b.quality - a.quality || b.tiers - a.tiers)[0];
+  return best ? { otherType: best } : {};
 }
 
 /**
@@ -379,8 +405,8 @@ export function dealCraft(
   tier: number,
   setup: CraftSetup,
   cards: number = C.deal.cards,
-): { itemId: ItemId; quality?: Quality }[] {
-  const out: { itemId: ItemId; quality?: Quality }[] = [];
+): { itemId: ItemId; quality?: Quality; changed?: true }[] {
+  const out: { itemId: ItemId; quality?: Quality; changed?: true }[] = [];
   for (let i = 0; i < cards; i++) {
     const want = Math.min(C.maxTier, roll(state.rng, C.higher) ? tier + 1 : tier);
     let all: ItemDef[] = [];
@@ -393,7 +419,37 @@ export function dealCraft(
       from.map((d) => ({ item: d.id, weight: dealEntries(d) })),
     );
     const quality = craftQuality(state.rng, itemId, setup);
+    // Chaotic Crafter (42-phase-12e.md, section 20): a random item of another type.
+    const other = setup.otherType;
+    if (other && roll(state.rng, other.chance)) {
+      const swapped = otherTypeCard(state, type, want, other, setup);
+      if (swapped) {
+        out.push(swapped);
+        continue;
+      }
+    }
     out.push({ itemId, ...(quality ? { quality } : {}) });
   }
   return out;
+}
+
+/** A card of another type, at this tier plus Chaotic Crafter III's tiers (never above IV). */
+function otherTypeCard(
+  state: GameState,
+  type: ItemTypeName,
+  tier: number,
+  other: NonNullable<CraftSetup['otherType']>,
+  setup: CraftSetup,
+): { itemId: ItemId; quality?: Quality; changed: true } | undefined {
+  const types = CRAFT_TYPES.filter((t) => t !== type && t !== 'trinket');
+  const to = pick(state.rng, types);
+  let all: ItemDef[] = [];
+  for (let t = Math.min(C.maxTier, tier + other.tiers); t >= 1 && !all.length; t--) {
+    all = craftableItems(to, t);
+  }
+  if (!all.length) return undefined;
+  const itemId = pick(state.rng, all).id;
+  const rolled = craftQuality(state.rng, itemId, { ...setup, limit: () => 5 });
+  const quality = rolled ? (Math.min(5, rolled + other.quality) as Quality) : undefined;
+  return { itemId, ...(quality ? { quality } : {}), changed: true };
 }

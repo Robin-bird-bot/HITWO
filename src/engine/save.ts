@@ -32,7 +32,7 @@ import { CARDS } from '../content/challenges';
 import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 
-export const SAVE_VERSION = 30;
+export const SAVE_VERSION = 31;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -122,7 +122,83 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // Phase 12d (41-phase-12d.md, section 4): Biome 2 is the Boreal Forest. Its old id
   // becomes the new one everywhere it's stored: sections, the run's biomes, the log.
   29: (save) => renameBiome(save),
+  // Phase 12e (42-phase-12e.md, section 20): Mom's three paths, Gdog's Trekker
+  // (now Tailor) and Wink's Architect (now Smith) changed. Their steps there
+  // are reset and the points come back to the party, with a line in the log.
+  30: (save) => phase12eTrees(save),
 };
+
+/** The paths that changed in Phase 12e, by hiker, and the path that starts them in each one's place. */
+const CHANGED_12E: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  mom: {
+    'mom-support': 'mom-support',
+    'mom-merchant': 'mom-merchant',
+    'mom-trekker': 'mom-packer',
+  },
+  gdog: { 'gdog-trekker': 'gdog-tailor' },
+  grandpaWink: { 'wink-architect': 'wink-smith' },
+};
+
+function phase12eTrees(save: SaveData): SaveData {
+  const state = save as unknown as GameState;
+  let total = 0;
+  for (const h of state.hikers ?? []) {
+    const paths = h.characterId ? CHANGED_12E[h.characterId] : undefined;
+    const trees = h.characterId ? TREES_BY_HIKER.get(h.characterId) : undefined;
+    if (!paths || !trees || !h.trails) continue;
+    h.classes = trees.trees.map((t) => t.cls);
+    const treeOf = (id: string) => id.replace(/-t\d$/, '');
+    const gone = h.trails.learned.filter((id) => treeOf(id) in paths);
+    if (!gone.length) continue;
+    // What the log says each step and level cost (the free start costs nothing).
+    let refund = 0;
+    for (const e of state.log ?? []) {
+      if (e.kind === 'learned' && e.hikerId === h.id && gone.includes(e.stepId) && !e.start) {
+        refund += e.cost;
+      }
+    }
+    const first = h.trails.learned[0];
+    const learned = h.trails.learned.filter((id) => !gone.includes(id));
+    // Their starting step was on a changed path: that path's new Tier I starts them, free.
+    if (first && gone.includes(first)) {
+      const start = trees.trees.find((t) => t.id === paths[treeOf(first)]) ?? trees.trees[0];
+      learned.unshift(start.steps[0].id);
+    }
+    // Only their free start, which stays as it was: nothing to reset.
+    const same =
+      learned.length === h.trails.learned.length &&
+      learned.every((id, i) => id === h.trails?.learned[i]) &&
+      !gone.some((id) => (h.trails?.levels?.[id] ?? 1) > 1);
+    if (same) continue;
+    h.trails.learned = learned;
+    if (h.trails.levels) {
+      const levels = { ...h.trails.levels };
+      for (const id of gone) delete levels[id];
+      h.trails.levels = levels;
+    }
+    if (h.trails.off) h.trails.off = h.trails.off.filter((id) => !gone.includes(id));
+    syncTrailSlots(h);
+    total += refund;
+    state.log = [
+      ...(state.log ?? []),
+      {
+        kind: 'trait',
+        hikerId: h.id,
+        trait: 'Skill Trails',
+        text: `${h.name}’s changed paths were reset${refund ? `: ${refund} point${refund === 1 ? '' : 's'} back to the party` : ''}.`,
+        id: state.nextEventId,
+        day: state.day,
+        phase: state.phase,
+      },
+    ];
+    state.nextEventId += 1;
+  }
+  if (total) {
+    const party = (state.party ??= { xp: 0, level: 0, points: 0 });
+    party.points += total;
+  }
+  return save;
+}
 
 /** Biome 2's old id (before Phase 12d) and its new one. */
 const OLD_BIOME = 'temperateRainforest';

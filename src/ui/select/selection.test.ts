@@ -41,17 +41,17 @@ describe('starting a hike', () => {
   it('Phase 10.7: every hiker needs a starting trait first; RANDOM picks one for those without', () => {
     expect(canStart(party('finn', 'mom'), { finn: 'finn-leader' })).toBe(false);
     const starts = randomStarts(party('finn', 'mom'), { finn: 'finn-scavenger' }, () => 0.99);
-    expect(starts).toEqual({ finn: 'finn-scavenger', mom: 'mom-trekker' });
+    expect(starts).toEqual({ finn: 'finn-scavenger', mom: 'mom-packer' });
     expect(canStart(party('finn', 'mom'), starts)).toBe(true);
     const hikers = startingParty(party('finn', 'mom'), starts);
-    expect(hikers.map((h) => h.start)).toEqual(['finn-scavenger', 'mom-trekker']);
+    expect(hikers.map((h) => h.start)).toEqual(['finn-scavenger', 'mom-packer']);
     const game = createGame({ seed: 2, hikers });
     expect(game.hikers[0]?.trails?.learned).toEqual(['finn-scavenger-t1']);
   });
 
   it('locked hikers can’t be placed, and RANDOM never picks one', () => {
-    expect(canPlace(EMPTY_PARTY, 'duke', 0)).toBe(false);
-    expect(add(EMPTY_PARTY, 'duke')).toEqual(EMPTY_PARTY);
+    expect(canPlace(EMPTY_PARTY, 'hershal', 0)).toBe(false);
+    expect(add(EMPTY_PARTY, 'hershal')).toEqual(EMPTY_PARTY);
     for (let seed = 1; seed <= 30; seed++) {
       const rng = seedRng(seed);
       const p = fillRandom(EMPTY_PARTY, () => nextFloat(rng));

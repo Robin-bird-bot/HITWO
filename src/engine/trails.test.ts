@@ -15,9 +15,9 @@ const B = BALANCE.trails;
 const learn = (hikerId: string, stepId: string): Action => ({ type: 'learnStep', hikerId, stepId });
 
 describe('the trees', () => {
-  it('10 hikers, 3 trees each, 3 steps each: 90 steps, each one a trait (Phase 12c)', () => {
-    expect(HIKER_TREES).toHaveLength(10);
-    expect(STEPS.size).toBe(90);
+  it('12 hikers, 3 trees each, 3 steps each: 108 steps, each one a trait (Phase 12e)', () => {
+    expect(HIKER_TREES).toHaveLength(12);
+    expect(STEPS.size).toBe(108);
     for (const { step } of STEPS.values()) {
       expect(TRAITS[step.id]?.name, step.id).toBe(step.name);
       // An upgrade replaces a step in its own tree, below it.
@@ -185,12 +185,12 @@ describe('saves', () => {
     const s = trailGame(['finn']);
     const old = JSON.parse(serialize(s));
     old.saveVersion = 20;
-    // Duke is still locked (Cody has trees since Phase 12c).
+    // Hershal is still locked (Duke has trees since Phase 12e).
     old.hikers.push({
       ...old.hikers[0],
-      id: 'duke',
-      name: 'Duke',
-      characterId: 'duke',
+      id: 'hershal',
+      name: 'Hershal',
+      characterId: 'hershal',
       slots: [{ type: 'T', traitId: 'alphaDog' }],
     });
     for (const h of old.hikers) delete h.trails;

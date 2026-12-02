@@ -11,6 +11,7 @@
  * - **Levels** (26-fixes-and-wyatt-trees.md, section 5.1): a learned step
  *   with levels shows pips (●○○) and can be pressed again for the next one.
  */
+import { BALANCE } from '../../config/balance';
 import { CLASS_COLORS } from '../../content/classes';
 import {
   atLevel,
@@ -38,6 +39,8 @@ export type StepState = 'learned' | 'open' | 'notYet';
 export interface StepView {
   /** The step with its words at the hiker's level. */
   step: TrailStep;
+  /** The step as written (its words at level 1, and every level after). */
+  base: TrailStep;
   look: StepLook;
   state: StepState;
   cost: number;
@@ -75,6 +78,7 @@ export function trailsView(state: GameState, hiker: Hiker): TreeView[] {
         const reason = nextCost === undefined ? undefined : learnReason(state, hiker, base.id);
         return {
           step,
+          base,
           look,
           state: 'learned',
           cost: stepCost(base),
@@ -93,6 +97,7 @@ export function trailsView(state: GameState, hiker: Hiker): TreeView[] {
       const reason = learnReason(state, hiker, step.id);
       return {
         step,
+        base,
         look,
         state: open ? 'open' : 'notYet',
         cost,
@@ -121,6 +126,7 @@ export function previewView(hikerId: string): TreeView[] {
       const need = unlockLevel(step);
       return {
         step,
+        base,
         look: stepLook(base.id)!,
         state: i === 0 ? 'open' : 'notYet',
         cost: stepCost(base),
@@ -153,6 +159,46 @@ export function firstStep(view: readonly TreeView[]): string | undefined {
     all.find((s) => s.state === 'learned')?.step.id ??
     all[0]?.step.id
   );
+}
+
+/** One of a step's levels, as the sidebar lists them (42-phase-12e.md, section 11). */
+export interface LevelCard {
+  n: number;
+  /** Its words at this level, with what's new marked. */
+  words: Pick<TrailStep, 'text' | 'on' | 'off' | 'changed' | 'kind'>;
+  /** LEARNED ✓, NEXT · 1 POINT, or just its cost ("1 POINT"); none on the look-only window. */
+  chip?: string;
+  /** The level the hiker has (outlined). */
+  learned: boolean;
+  /** A level past the one they have (a little dimmer). */
+  later: boolean;
+}
+
+const points = (n: number) => `${n} POINT${n === 1 ? '' : 'S'}`;
+
+/** Every level of a step, for the sidebar: its words, what's new, and where the hiker is. */
+export function levelCards(view: StepView, lookOnly = false): LevelCard[] {
+  const { base, level, levels } = view;
+  return Array.from({ length: levels }, (_, i): LevelCard => {
+    const n = i + 1;
+    const cost = n === 1 ? view.cost : (base.levels?.[n - 2]?.cost ?? BALANCE.trails.cost.level);
+    const chip = lookOnly
+      ? undefined
+      : n === level
+        ? 'LEARNED ✓'
+        : n === level + 1 && level > 0
+          ? `NEXT · ${points(cost)}`
+          : n > level
+            ? points(cost)
+            : undefined;
+    return {
+      n,
+      words: { kind: base.kind, ...atLevel(base, n) },
+      ...(chip ? { chip } : {}),
+      learned: n === level,
+      later: n > level,
+    };
+  });
 }
 
 /** A step's text in parts, with the parts that changed from the tier before marked (shown in yellow). */

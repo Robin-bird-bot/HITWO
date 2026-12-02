@@ -2,9 +2,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CLASS_COLORS } from '../../content/classes';
-import { ROSTER } from '../../content/roster';
+import { ROSTER, type RosterHiker } from '../../content/roster';
 import { CLASS_IDS } from '../../engine/types';
-import { bagWords, cardFor, hikerCardData, type HikerCardData } from './cardData';
+import { bagWords, cardFor, DESIGNED, hikerCardData, type HikerCardData } from './cardData';
 import { HikerCard } from './HikerCard';
 
 const card = (id: string): HikerCardData => {
@@ -81,23 +81,25 @@ describe('the front', () => {
   });
 
   it('a locked hiker shows nothing but “Locked”', () => {
-    const duke = card('duke');
-    expect(duke).toMatchObject({ name: 'Locked', locked: true, roles: [], badges: [], bag: '' });
-    expect(duke.title).toBeUndefined();
+    const locked = card('hershal');
+    expect(locked).toMatchObject({ name: 'Locked', locked: true, roles: [], badges: [], bag: '' });
+    expect(locked.title).toBeUndefined();
   });
 
   it('the old cards (for the locked hikers’ later trees): an open slot, a setting', () => {
-    const unlocked = (id: string) => {
+    const unlocked = (id: string, extra?: RosterHiker['slots'][number]) => {
       const h = ROSTER.find((x) => x.id === id)!;
-      const rest = { ...h };
+      const rest = { ...h, slots: [...h.slots, ...(extra ? [extra] : [])] };
       delete rest.locked;
       return hikerCardData(rest);
     };
-    expect(unlocked('brutus').badges.find((b) => b.shape === 'empty')).toMatchObject({
+    expect(
+      unlocked('hershal', { type: 'T/U', traitId: null }).badges.find((b) => b.shape === 'empty'),
+    ).toMatchObject({
       name: 'Open slot',
       kindWord: 'Trail or Utility slot',
     });
-    expect(unlocked('duke').rows.at(-1)?.name).toBeTruthy();
+    expect(unlocked('hershal').rows.at(-1)?.name).toBeTruthy();
   });
 
   it('titles use a plain apostrophe, for the pixel font', () => {
@@ -146,7 +148,7 @@ describe('the card', () => {
     expect(out).toContain('“The Follower”');
     expect(out).toContain('Leader Path');
     expect(out).toContain('Starts with Leash Puller');
-    expect(out).toContain('No. 04 / 10');
+    expect(out).toContain('No. 04 / 12');
     // The frame runs through the 3 classes' colors.
     expect(out).toContain('--c1:#DC3B44;--c2:#E8806A;--c3:#93A33A');
     // No starting items now (29-core-loop.md, section 7): only a bag with blueprints shows.
@@ -160,11 +162,13 @@ describe('the card', () => {
   it('the scene behind the portrait is picked by family; numbers count the designed hikers', () => {
     expect(card('finn').scene).toContain('239-forest-misty');
     expect(card('wyatt').scene).toContain('241-mountains-blue');
-    const designed = ROSTER.filter((h) => !h.locked);
-    const numbers = designed.map((h) => card(h.id).collector?.no);
-    expect(numbers).toEqual(designed.map((_, i) => i + 1));
-    expect(designed.every((h) => card(h.id).collector?.of === designed.length)).toBe(true);
-    expect(card('duke').collector).toBeUndefined();
+    // The first ten in roster order, then Duke No. 11 and Brutus No. 12 (42-phase-12e.md, section 18).
+    const numbers = DESIGNED.map((id) => card(id).collector?.no);
+    expect(numbers).toEqual(DESIGNED.map((_, i) => i + 1));
+    expect(DESIGNED.every((id) => card(id).collector?.of === 12)).toBe(true);
+    expect(card('duke').collector).toEqual({ no: 11, of: 12 });
+    expect(card('brutus').collector).toEqual({ no: 12, of: 12 });
+    expect(card('hershal').collector).toBeUndefined();
   });
 
   it('in a spot, the path rows pick the starting trait; the picked one is marked', () => {
@@ -190,7 +194,7 @@ describe('the card', () => {
   });
 
   it('a locked card: no button, no name, no back', () => {
-    const out = html({ hikerId: 'duke' });
+    const out = html({ hikerId: 'hershal' });
     expect(out).toContain('LOCKED');
     expect(out).not.toContain('role="button"');
     expect(out).not.toContain('CODY');

@@ -65,6 +65,8 @@ export interface BadgeInfo {
   working?: boolean;
   /** Skill Trails (Phase 10.7): the class color, in place of the type's. */
   color?: string;
+  /** Skill Trails: what's new at this step's level, shown in yellow (42-phase-12e.md, section 11). */
+  changed?: readonly string[];
   /** An upgrade's tag: II or III. */
   tag?: 'II' | 'III';
   /** No icon file yet: the class glyph in place of initials. */
@@ -251,11 +253,16 @@ function trailBase(state: GameState, hiker: Hiker, traitId: string, slot: number
   // A step raised past level 1 says what it does now (26-fixes-and-wyatt-trees.md, section 5.1).
   const step = STEPS.get(traitId)?.step;
   const level = stepLevelOf(hiker, traitId);
-  const base = stepBadge(
-    traitId,
-    slot,
-    step && level > 1 ? { text: stepText({ ...step, ...atLevel(step, level) }) } : {},
-  );
+  const words = step ? atLevel(step, Math.max(1, level)) : undefined;
+  const changed = words?.changed?.map((c) => c.replace(/^(on|off): /, ''));
+  const base = {
+    ...stepBadge(
+      traitId,
+      slot,
+      step && level > 1 ? { text: stepText({ ...step, ...atLevel(step, level) }) } : {},
+    ),
+    ...(changed?.length ? { changed } : {}),
+  };
   if (base.shape !== 'square') return base;
   const on = toggleOn(hiker, traitId);
   const canSwitch = hiker.status === 'active' && !blockingWindow(state);

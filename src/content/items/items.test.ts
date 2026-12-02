@@ -23,8 +23,9 @@ describe('the item list (37-item-tiers.md)', () => {
     // The 33 listed, Puked Nuggets and the 9 still switched off.
     expect(count('food')).toBe(43);
     expect(count('shelter')).toBe(10);
-    // 15 listed (and Lucky Charm at V) plus the 4 retired Photo and Manual trinkets.
-    expect(count('trinket')).toBe(20);
+    // 15 listed (and Lucky Charm at V) plus the 4 retired Photo and Manual trinkets,
+    // and Phase 12e's 4 catalogues.
+    expect(count('trinket')).toBe(24);
     for (const id of ['forestPack', 'riverPack', 'wildlifePack', 'mountainPack']) {
       expect(ITEMS[id]).toBeUndefined();
     }

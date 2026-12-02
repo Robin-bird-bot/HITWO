@@ -16,6 +16,7 @@ import { hasQuality } from '../items/quality';
 import { RESOURCES } from '../../content/resources';
 import { int, pick, roll, shuffle, weightedPick } from '../rng';
 import type { ItemType } from '../effects';
+import { NODE_TYPES } from '../types';
 import type {
   NodeType,
   Rarity,
@@ -67,6 +68,10 @@ export interface DealInput {
   resourceSwap?: { resource: ResourceId; chance: number };
   /** A card of only this resource comes as ×2 (this often) or ×3 (Furrager II). */
   multiply?: { resource: ResourceId; x2: number };
+  /** Each card's chance to come from a random node, any node; and what it then becomes (Lost). */
+  lost?: { chance: number; becomes?: ScavengeCardType };
+  /** Each Caps card rolls its caps twice and keeps the higher (MBA). */
+  capsRollTwice?: true;
 }
 
 interface Spot {
@@ -136,7 +141,22 @@ const resourcesOf = (node: NodeType) => RESOURCES.filter((r) => r.node === node)
 const ALL = RESOURCES.map((r) => r.id);
 
 export function dealCard(rng: RngState, input: DealInput, forced?: ScavengeCardType): ScavengeCard {
+  // Lost (42-phase-12e.md, section 20): the card comes from a random node, any node.
+  if (!forced && input.lost && roll(rng, input.lost.chance)) {
+    const node = pick(rng, NODE_TYPES);
+    const { lost, ...rest } = input;
+    const card = dealCard(rng, { ...rest, nodes: [{ type: node, revealed: true }] }, lost.becomes);
+    card.lost = true;
+    return card;
+  }
   const card = withCapsBonus(dealContents(rng, input, forced), input.capsBonus);
+  // MBA: a Caps card rolls twice and keeps the higher.
+  if (input.capsRollTwice && card.caps !== undefined && !forced) {
+    card.caps = Math.max(
+      card.caps,
+      int(rng, BALANCE.scavenge.caps.min, BALANCE.scavenge.caps.max) + (input.capsBonus ?? 0),
+    );
+  }
   // A card the debug panel asked for is never Empty, so it can be tried.
   if (forced && card.type === forced) return card;
   const swapped = resourceSwap(rng, weatherSwap(rng, card, input.weatherSwap), input);
