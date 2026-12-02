@@ -324,6 +324,11 @@ export interface EffectContext extends QueryContext {
   showCard(tileId: TileId, cause: string): void;
   /** A challenge on a tile drops a tier, never below I (Prepper II; the Poo Bag's rule). */
   lowerChallenge(tileId: TileId, cause: string): void;
+  /**
+   * A tile's challenge gets its one roll, ever, to drop a tier at this
+   * chance (Prepper II: each challenge rolls once).
+   */
+  lowerOnce(tileId: TileId, chance: number, cause: string): void;
   /** Learns one blueprint (Rain Lover III: the Weather Totem). */
   learnBlueprint(hiker: Hiker, itemId: ItemId, cause: string): void;
   /** Is this hiker's toggle step on? */
@@ -502,8 +507,20 @@ export interface Hooks {
   broughtKeepAction?(count: number, ctx: QueryContext): boolean;
 
   // ── Trail traits (Phase 10a) ──
-  /** Being brought along by someone's Move All keeps this hiker's action (Follower). */
-  keepsActionWhenBrought?(ctx: QueryContext): boolean;
+  /** Being brought along by someone's Move All keeps this hiker's action (Follower; Red Pack II: by whom). */
+  keepsActionWhenBrought?(ctx: QueryContext, e: { leaderId: HikerId }): boolean;
+  /**
+   * This hiker can cross to a tile beside theirs with no line, by the Move
+   * action or their Move All: the extra Appetite each crosser pays
+   * (Trespasser, Trespasser III; 42-phase-12e.md, section 15).
+   */
+  crossesOffTrail?(via: 'move' | 'moveAll', ctx: QueryContext): number | undefined;
+  /** Moving alone onto a tile with a challenge: true when it doesn't set it off (Trespasser II). */
+  slipsPast?(e: { tileId: TileId }, ctx: EffectContext): boolean;
+  /** Each hiker this one brings onto a challenge has this chance not to face it (Alpha Dog II). */
+  bringsPast?(ctx: QueryContext): number | undefined;
+  /** This hiker revealed a challenge on a tile, however they did (Prepper II). */
+  onRevealChallenge?(e: { tileId: TileId }, ctx: EffectContext): void;
   /** A move to this tile that doesn't use the action (Fast, Stalker). */
   freeMove?(
     q: { fromTileId: TileId; toTileId: TileId },
@@ -1547,9 +1564,15 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
     },
     switchChallenge: (tileId, to, cause) => switchChallenge(state, tileId, to, cause),
     showCard: (tileId, cause) => {
-      revealCardOn(state, tileId, cause);
+      revealCardOn(state, tileId, cause, self);
     },
     lowerChallenge: (tileId, cause) => lowerTileChallenge(state, tileId, cause),
+    lowerOnce: (tileId, chance, cause) => {
+      const tile = state.section.tiles[tileId];
+      if (!tile || tile.lowerRolled) return;
+      tile.lowerRolled = true;
+      if (chance >= 1 || roll(state.rng, chance)) lowerTileChallenge(state, tileId, cause);
+    },
     learnBlueprint: (hiker, itemId, cause) => {
       if ((hiker.blueprints ?? []).includes(itemId) || !ITEMS[itemId]) return;
       hiker.blueprints = [...(hiker.blueprints ?? []), itemId];
@@ -1864,10 +1887,49 @@ export function nightSafeItem(state: GameState, hiker: Hiker): ItemId | undefine
 
 // ── Trail trait questions (Phase 10a) ──────────────────────────────────────
 
-/** Does being brought along by a Move All keep this hiker's action (Follower)? */
-export function keepsActionWhenBrought(state: GameState, hiker: Hiker): EffectSource | undefined {
+/** Does being brought along by this leader's Move All keep this hiker's action (Follower)? */
+export function keepsActionWhenBrought(
+  state: GameState,
+  hiker: Hiker,
+  leaderId: HikerId,
+): EffectSource | undefined {
   const ctx = queryContext(state, hiker);
-  return effectSourcesFor(state, hiker).find((s) => s.hooks.keepsActionWhenBrought?.(ctx));
+  return effectSourcesFor(state, hiker).find((s) =>
+    s.hooks.keepsActionWhenBrought?.(ctx, { leaderId }),
+  );
+}
+
+/** The extra Appetite for this hiker to cross where there's no line, or undefined if they can't (Trespasser). */
+export function offTrailExtra(
+  state: GameState,
+  hiker: Hiker,
+  via: 'move' | 'moveAll',
+): number | undefined {
+  const ctx = queryContext(state, hiker);
+  let best: number | undefined;
+  for (const s of effectSourcesFor(state, hiker)) {
+    const n = s.hooks.crossesOffTrail?.(via, ctx);
+    if (n !== undefined) best = best === undefined ? n : Math.min(best, n);
+  }
+  return best;
+}
+
+/** Moving alone onto a challenge: the trait that lets this hiker slip past it, if one does (Trespasser II). */
+export function slipsPast(state: GameState, hiker: Hiker, tileId: TileId): string | undefined {
+  const ctx = effectContext(state, hiker);
+  return effectSourcesFor(state, hiker).find((s) => s.hooks.slipsPast?.({ tileId }, ctx))?.name;
+}
+
+/** The chance each hiker this leader brings onto a challenge has not to face it (Alpha Dog II). */
+export function bringsPastChance(state: GameState, leader: Hiker): number {
+  const ctx = queryContext(state, leader);
+  return Math.max(0, ...effectSourcesFor(state, leader).map((s) => s.hooks.bringsPast?.(ctx) ?? 0));
+}
+
+/** This hiker revealed a challenge on a tile (Prepper II rolls to drop it a tier). */
+export function fireRevealChallenge(state: GameState, hiker: Hiker, tileId: TileId): void {
+  const ctx = effectContext(state, hiker);
+  for (const s of effectSourcesFor(state, hiker)) s.hooks.onRevealChallenge?.({ tileId }, ctx);
 }
 
 /** The free moves this hiker's traits give for a move between these tiles, unused so far. */

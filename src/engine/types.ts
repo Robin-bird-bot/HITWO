@@ -125,6 +125,8 @@ export interface Tile {
   scan?: { has: boolean; kind?: 'challenge' | 'opportunity' | 'trial'; tier?: number };
   /** Binoculars (Phase 12c): the challenges it could be, one of them right, shuffled. */
   guess?: string[];
+  /** Its challenge has had its one roll to drop a tier when Wink revealed it (Prepper II). */
+  lowerRolled?: true;
   /** Shelters placed on this tile, by a hiker or Ruins. */
   shelters?: PlacedShelter[];
   /** Scavenging here gets extra Luck until a phase number (Hungry Animals). */
@@ -149,6 +151,12 @@ export interface Line {
    * 10.5): its path takes their party color. A Move All counts its mover.
    */
   walkedBy?: HikerId;
+  /**
+   * A crossing where there's no line (Trespasser, 42-phase-12e.md, section 15):
+   * made for the move only, never stored. Each hiker who crosses pays this
+   * much more Appetite.
+   */
+  offTrail?: { appetite: number };
 }
 
 export interface Section {
@@ -785,6 +793,8 @@ export interface OpenChallenge {
   presses?: Record<string, number>;
   /** A minigame challenge's version, picked by the tile (24-challenges-reset.md, section 4). */
   version?: number;
+  /** Hikers on the tile who sit this one out, and why (Alpha Dog II: "Alpha Dog"). */
+  sitOut?: { hikerId: HikerId; source: string }[];
 }
 
 /**

@@ -77,6 +77,7 @@ export {
   type ThresholdState,
 } from './thresholds';
 export { adjacentTileIds, hikersOnTile, isAlone, lineBetween } from './map';
+export { offTrailTargets } from './offTrail';
 export { isSheltered } from './actions/sleep';
 export { sleepEnergyFor } from './items/shelters';
 export { SAVE_VERSION, serialize, deserialize, type LoadResult, type LoadFailure } from './save';

@@ -15,7 +15,8 @@ import {
 } from '../effects';
 import { pushEvent } from '../log';
 import { checkInArrivals } from '../station/checkIn';
-import { lineBetween, tileDistance } from '../map';
+import { tileDistance } from '../map';
+import { routeBetween } from '../offTrail';
 import type { Action, GameState } from '../types';
 import { bringCarried, carryMoveReason } from './carry';
 import {
@@ -36,7 +37,7 @@ export function validateMoveAll(state: GameState, action: MoveAllAction): string
   const reason = phaseActionReason(state, mover, action);
   if (reason || !mover) return reason;
   if (!state.section.tiles[action.toTileId]) return 'That tile isn’t on the map.';
-  if (!lineBetween(state.section, mover.tileId, action.toTileId)) {
+  if (!routeBetween(state, mover, action.toTileId, 'moveAll')) {
     return 'That tile isn’t connected to this one.';
   }
   const entry = tileEntryReason(state, action.toTileId);
@@ -78,7 +79,7 @@ export function validateMoveAll(state: GameState, action: MoveAllAction): string
 
 export function applyMoveAll(state: GameState, action: MoveAllAction): void {
   const mover = mustFindHiker(state, action.hikerId);
-  const line = lineBetween(state.section, mover.tileId, action.toTileId);
+  const line = routeBetween(state, mover, action.toTileId, 'moveAll');
   const costs = moveAllCost(state, mover.id, action.toTileId, action.bring);
   if (!line || !costs) throw new Error('applyMoveAll: not adjacent');
 
@@ -106,7 +107,9 @@ export function applyMoveAll(state: GameState, action: MoveAllAction): void {
     const keeps =
       h === mover
         ? undefined
-        : (keep?.name ?? waivers.get(h.id)?.keepAction ?? keepsActionWhenBrought(state, h)?.name);
+        : (keep?.name ??
+          waivers.get(h.id)?.keepAction ??
+          keepsActionWhenBrought(state, h, mover.id)?.name);
     if (keeps) {
       pushEvent(state, { kind: 'freeAction', hikerId: h.id, cause: keeps });
       continue;

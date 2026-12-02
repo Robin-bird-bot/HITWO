@@ -29,6 +29,8 @@ export interface MinigameChallenge {
   who: string;
   /** In italic, under the poster (none for a test challenge). */
   flavor: string;
+  /** A plain line under it: who sits this one out ("Alpha Dog: Pearl sits this one out."). */
+  note?: string;
   /** Its poster (2:3), when Wyatt has painted one; otherwise its art for now, cropped. */
   poster?: string;
   /** The minigame it plays (src/minigames/catalog.ts), and the settings it plays with. */

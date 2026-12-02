@@ -27,7 +27,7 @@ import { decoyChallenges, tileTier } from '../challenges/pick';
 import { CARDS } from '../../content/challenges';
 import { valueAt, type Quality } from './quality';
 import { pick } from '../rng';
-import type { ItemUse } from '../effects';
+import { fireRevealChallenge, type ItemUse } from '../effects';
 import { pushEvent } from '../log';
 import { checkInArrivals } from '../station/checkIn';
 import { adjacentTileIds, besideTileIds, lineBetween } from '../map';
@@ -221,7 +221,7 @@ export function applyMapUse(
     case 'look':
     case 'reveal': {
       if (!tile) return undefined;
-      const shown = revealCardOn(state, tile.id, ITEMS[itemId]?.name ?? 'a scouting tool');
+      const shown = revealCardOn(state, tile.id, ITEMS[itemId]?.name ?? 'a scouting tool', hiker);
       if (!shown) tile.scan = { has: false };
       if (map.does === 'reveal') for (const n of tile.nodes) n.revealed = true;
       return shown ? undefined : 'nothing there';
@@ -235,7 +235,7 @@ export function applyMapUse(
       for (const id of ids) {
         const t = state.section.tiles[id];
         if (!t) continue;
-        const shown = revealCardOn(state, id, name);
+        const shown = revealCardOn(state, id, name, hiker);
         if (shown) found += 1;
         else if (!t.revealedCard) t.scan = { has: false };
         for (const n of t.nodes) n.revealed = true;
@@ -245,7 +245,12 @@ export function applyMapUse(
     }
     case 'guess': {
       if (!tile) return undefined;
-      const seen = peekTile(state, tile.id);
+      let seen = peekTile(state, tile.id);
+      // The hiker found a challenge: their traits hear of it first (Prepper II may drop it a tier).
+      if (seen.has && seen.kind === 'challenge') {
+        fireRevealChallenge(state, hiker, tile.id);
+        seen = peekTile(state, tile.id);
+      }
       const real = tile.revealedCard;
       // On a tile with no challenge, it says so (Claude's detail).
       if (!seen.has || seen.kind !== 'challenge' || !real) {

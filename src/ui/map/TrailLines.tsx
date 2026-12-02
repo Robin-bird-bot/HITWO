@@ -124,6 +124,33 @@ export function TrailLines({
             </g>
           );
         })}
+        {/* Where there's no line (Trespasser): a dotted line through the grass. */}
+        {from &&
+          reachable.map((id) => {
+            const a = section.tiles[from];
+            const b = section.tiles[id];
+            if (
+              !a ||
+              !b ||
+              section.lines.some(
+                (l) => (l.a === from && l.b === id) || (l.b === from && l.a === id),
+              )
+            )
+              return null;
+            const p = place.center(a);
+            const q = place.center(b);
+            return (
+              <path
+                key={`off-${id}`}
+                d={`M${p.x} ${p.y}L${q.x} ${q.y}`}
+                stroke="#E9B44C"
+                strokeWidth={4}
+                strokeDasharray="1 10"
+                className={styles.reachLine}
+                data-off-trail
+              />
+            );
+          })}
       </g>
       {illustrated && bridges.map((b, i) => <BridgeMark key={i} bridge={b} />)}
     </svg>

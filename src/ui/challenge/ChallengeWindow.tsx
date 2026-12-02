@@ -13,6 +13,7 @@
  * - The window can be dragged by its banner (2a). Nothing is spent until
  *   Continue.
  */
+import { sitOutLine } from './minigameOnTile';
 import { tierLabel } from '../../minigames/types';
 import { colorOfHiker } from '../app/hikerLook';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -278,6 +279,12 @@ function ChallengeBody({
                     <p className={styles.description}>{card.description}</p>
                   )}
                   {state.debugRolls && <RollsLine state={state} open={open} />}
+                  {sitOutLine(state, open) && (
+                    <p className={styles.spaceReward}>
+                      <Icon name="users" size={16} color="#E9B44C" strokeWidth={2.5} />
+                      {sitOutLine(state, open)}
+                    </p>
+                  )}
                   {open.special === 'challenge' && (
                     <p className={styles.spaceReward}>
                       <Icon name="star" size={16} color="#E9B44C" strokeWidth={2.5} />

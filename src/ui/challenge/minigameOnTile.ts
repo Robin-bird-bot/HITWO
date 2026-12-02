@@ -37,6 +37,15 @@ import type { MinigameHiker, MinigameResult, Tier } from '../../minigames/types'
 import { minigameHiker } from '../../minigames/hikers';
 import { cardText } from './cardText';
 
+/** "Alpha Dog: Pearl sits this one out." for each hiker on the tile who does (42, section 15). */
+export function sitOutLine(state: GameState, open: OpenChallenge): string | undefined {
+  const lines = (open.sitOut ?? []).map((s) => {
+    const name = state.hikers.find((h) => h.id === s.hikerId)?.name ?? s.hikerId;
+    return `${s.source}: ${name} sits this one out.`;
+  });
+  return lines.length ? lines.join(' ') : undefined;
+}
+
 /** The open challenge as the pop-up shows it, or undefined if it isn't a minigame. */
 export function popupFor(state: GameState, open: OpenChallenge): MinigameChallenge | undefined {
   const card = openMinigameCard(open);
@@ -58,6 +67,7 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
     tier,
     who: here.map((h) => h.name).join(', '),
     flavor: card.descriptionPlaceholder ? '' : card.description,
+    ...(sitOutLine(state, open) ? { note: sitOutLine(state, open) } : {}),
     ...(poster ? { poster } : {}),
     minigame: card.minigame.game,
     settings: minigameSettings(card, open),

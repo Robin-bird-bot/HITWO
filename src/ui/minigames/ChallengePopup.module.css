@@ -161,6 +161,15 @@
   line-height: 1.35;
 }
 
+.note {
+  margin: -8px 0 14px;
+  color: #3d4a2c;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
