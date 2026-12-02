@@ -17,6 +17,7 @@
 import { BALANCE } from '../config/balance';
 import type { BiomeId, WeatherId } from '../engine';
 import { audio, loop, sfx, type LoopHandle } from './engine';
+import { BIOMES, type BaseBiome } from '../content/biomes';
 
 const AMB = BALANCE.audio.ambience;
 
@@ -40,17 +41,19 @@ export interface AmbienceScene {
   title?: boolean;
 }
 
-const BIOME_KEY: Record<BiomeId, 'meadow' | 'rainforest' | 'alpine'> = {
+/** Each slot's beds; a biome without its own uses its slot's first biome's (Claude's call). */
+const BASE_KEY: Record<BaseBiome, 'meadow' | 'rainforest' | 'alpine'> = {
   meadow: 'meadow',
   borealForest: 'rainforest',
   alpine: 'alpine',
 };
+const BIOME_KEY = (id: BiomeId) => BASE_KEY[BIOMES[id].base];
 
 /** The loop under everything, or none. */
 export function bedFor(scene: AmbienceScene): string | null {
   if (scene.place === 'title') return 'amb.title';
   if (scene.place !== 'trail' || !scene.biome) return null;
-  return `amb.${BIOME_KEY[scene.biome]}.${scene.night ? 'night' : 'day'}`;
+  return `amb.${BIOME_KEY(scene.biome)}.${scene.night ? 'night' : 'day'}`;
 }
 
 /** The loops on top of the bed. */
@@ -78,7 +81,7 @@ export interface OneShotRule {
 /** The one-shots for this scene (the table in section 4). */
 export function oneShotsFor(scene: AmbienceScene): OneShotRule[] {
   if (scene.place !== 'trail' || !scene.biome) return [];
-  const biome = BIOME_KEY[scene.biome];
+  const biome = BIOME_KEY(scene.biome);
   const rules: OneShotRule[] = [];
   if (!scene.night) {
     const [min, max] = AMB.dayEvery[biome];

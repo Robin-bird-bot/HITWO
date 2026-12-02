@@ -5,7 +5,7 @@
 import { setTraitWarnings, useTraitWarnings, type TraitWarnings } from '../app/traitWarnings';
 import { useRef, useState, type ReactNode } from 'react';
 import { WEATHERS } from '../../content/weather';
-import { PHASES, type BiomeId, type GameState, type Phase } from '../../engine';
+import { PHASES, type GameState, type Phase } from '../../engine';
 import { Icon } from '../icons/Icon';
 import { AbundanceBar } from './AbundanceBar';
 import type { IconName } from '../icons/paths';
@@ -38,12 +38,8 @@ import { useDeviceSetting } from '../app/deviceSetting';
 import { usePanelCollapsed } from './panelState';
 import panel from './Panel.module.css';
 import styles from './TopBar.module.css';
+import { BIOMES } from '../../content/biomes';
 
-const BIOME_NAME: Record<BiomeId, string> = {
-  meadow: 'Meadow',
-  borealForest: 'Boreal Forest',
-  alpine: 'Alpine',
-};
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const SECTIONS = 3;
 
@@ -59,7 +55,7 @@ export function BiomeCard({ state }: { state: GameState }) {
       title={<span className={styles.kicker}>HIKE IN THE WOODS</span>}
     >
       <div className={styles.biomeRow}>
-        <span className={styles.biome}>{BIOME_NAME[biome].toUpperCase()}</span>
+        <span className={styles.biome}>{BIOMES[biome].caps}</span>
         <div className={styles.dashes} aria-hidden="true">
           {Array.from({ length: SECTIONS }, (_, i) => (
             <span key={i} data-done={i <= state.sectionIndex} />

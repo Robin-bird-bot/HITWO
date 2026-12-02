@@ -23,12 +23,12 @@ import { hashParams } from '../app/useHash';
 import { Icon } from '../icons/Icon';
 import { LINE_LOOK as MAP_LINE_LOOK, SPECIAL_LOOK } from '../map/looks';
 import styles from './DebugMap.module.css';
+import { BIOME_IDS, BIOMES } from '../../content/biomes';
 
-const BIOMES: { id: BiomeId; name: string }[] = [
-  { id: 'meadow', name: 'Meadow' },
-  { id: 'borealForest', name: 'Boreal Forest' },
-  { id: 'alpine', name: 'Alpine' },
-];
+const BIOME_LIST: { id: BiomeId; name: string }[] = BIOME_IDS.map((id) => ({
+  id,
+  name: BIOMES[id].name,
+}));
 
 /** The debug map draws each line in one solid color: the kind's main stroke color. */
 const lineColor = (kind: LineKind) => MAP_LINE_LOOK[kind].strokes[0]?.color ?? '#F7F1E4';
@@ -66,7 +66,7 @@ interface DebugParams {
 function readParams(hash: string): DebugParams {
   const p = hashParams(hash);
   const seed = Number.parseInt(p.get('seed') ?? '', 10);
-  const biome = BIOMES.find((b) => b.id === p.get('biome'))?.id ?? 'meadow';
+  const biome = BIOME_LIST.find((b) => b.id === p.get('biome'))?.id ?? 'meadow';
   return { seed: Number.isFinite(seed) ? seed : 1, biome, showHidden: p.get('hidden') === '1' };
 }
 
@@ -120,7 +120,7 @@ export function DebugMap({ hash }: { hash: string }) {
             value={biome}
             onChange={(e) => set({ biome: e.target.value as BiomeId })}
           >
-            {BIOMES.map((b) => (
+            {BIOME_LIST.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
               </option>

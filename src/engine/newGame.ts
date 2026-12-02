@@ -15,6 +15,7 @@ import { resourceCount, resourceLimit } from './inventory';
 import { pick, seedRng, shuffle } from './rng';
 import { SAVE_VERSION } from './save';
 import { generateSection } from './trail/generate';
+import { pickRunBiomes } from './run';
 import { freshWeather } from './weather';
 import type {
   BiomeId,
@@ -104,24 +105,32 @@ export function createGame({
   seed,
   hikers,
   section: given,
-  biome = 'meadow',
+  biome,
   tier = 1,
   startingResources = true,
   packed,
 }: NewGameOptions): GameState {
   const rng = seedRng(seed);
-  const section = structuredClone(given ?? generateSection(rng, { biome, tier }));
+  // Each run picks its biomes (43-phase-12f.md, section 4). A biome asked for
+  // (tests, the debug map) or a ready-made section takes the first slot.
+  const runBiomes = pickRunBiomes(seed);
+  const first = given?.biome ?? biome;
+  if (first) runBiomes[0] = first;
+  const section = structuredClone(
+    given ?? generateSection(rng, { biome: runBiomes[0] ?? 'meadow', tier }),
+  );
   const trailhead = section.tiles[section.trailheadId];
   if (trailhead) trailhead.visited = true;
   const state: GameState = {
     saveVersion: SAVE_VERSION,
     seed,
+    runBiomes,
     rng,
     day: 1,
     phase: 'morning',
     sectionIndex: 0,
     section,
-    weather: freshWeather(seed),
+    weather: freshWeather(seed, 1, section.biome),
     hikers: hikers.map((setup, i): Hiker => ({
       id: setup.id,
       name: setup.name,

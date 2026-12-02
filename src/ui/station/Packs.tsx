@@ -88,9 +88,7 @@ export function Packs({
               )}
             </div>
             {gone ? (
-              <p className={styles.packNote}>
-                Left the hike. The Taxi Service can bring {h.name} back.
-              </p>
+              <p className={styles.packNote}>Left the hike.</p>
             ) : (
               <div className={styles.packBody}>
                 <div className={styles.packBag}>

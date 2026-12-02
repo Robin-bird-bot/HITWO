@@ -1,8 +1,8 @@
 /**
  * The station's counter, Shop tab (docs/mockups/Station.dc.html):
- * - row 1: the "Drag here to sell" slot, the item cards, the station special
- *   (an animated gold border) and the Taxi Service, each with a parchment
- *   price tag that dims when the party can't afford it;
+ * - row 1: the "Drag here to sell" slot, the item cards and the station
+ *   special (an animated gold border), each with a parchment price tag that
+ *   dims when the party can't afford it;
  * - row 2: blueprints as blueprint-paper squares in their type's color, then
  *   resource bundles;
  * - both rows scroll sideways together, with one dark-wood bar (drag, wheel
@@ -19,7 +19,6 @@ import {
   type ReactNode,
 } from 'react';
 import { ASSETS } from '../../config/assets';
-import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
 import type { GameState, ItemOffer, StationSpecialId } from '../../engine';
 import { mergeHandlers } from '../app/mergeHandlers';
@@ -103,7 +102,6 @@ export function Counter({
     window.addEventListener('pointerup', up);
   };
 
-  const rejoinGone = !!station.rejoined;
   return (
     <div className={styles.counter}>
       <div className={styles.shelf} aria-hidden="true" />
@@ -161,14 +159,6 @@ export function Counter({
                 />
               </li>
             )}
-            <li className={styles.offer} data-sold={rejoinGone || undefined}>
-              <SpecialCard kind="rejoin" sold={rejoinGone} onPick={() => onPick('rejoin')} />
-              <PriceTag
-                price={BALANCE.station.rejoin.price}
-                sold={rejoinGone}
-                short={short(BALANCE.station.rejoin.price)}
-              />
-            </li>
           </ul>
 
           <div className={styles.row2}>
@@ -337,13 +327,13 @@ export function MysteryBack({ tier, what }: { tier: number; what: string }) {
   );
 }
 
-/** A shared special or the Taxi Service, with its animated gold border. */
+/** The station special (the Scout Report), with its animated gold border. */
 export function SpecialCard({
   kind,
   sold,
   onPick,
 }: {
-  kind: StationSpecialId | 'rejoin';
+  kind: StationSpecialId;
   sold: boolean;
   onPick?(): void;
 }) {
@@ -372,7 +362,7 @@ export function SpecialCard({
       aria-label={`${look.name}: ${look.desc}${sold ? ' (used)' : ''}`}
     >
       {face}
-      {sold && <span className={styles.sold}>{kind === 'rejoin' ? 'USED' : 'SOLD'}</span>}
+      {sold && <span className={styles.sold}>SOLD</span>}
     </button>
   );
 }

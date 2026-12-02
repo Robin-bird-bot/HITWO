@@ -81,7 +81,7 @@ export function aheadChips(state: GameState): TalkChip[] {
       label: `${common.join(' and ')} nodes are common`,
     });
   }
-  for (const [i, c] of BIOME_AHEAD[next.biome].chips.entries()) {
+  for (const [i, c] of (BIOME_AHEAD[next.biome]?.chips ?? []).entries()) {
     chips.push({ key: `biome-${i}`, icon: c.icon, text: c.text, tone: c.tone, label: c.text });
   }
   return chips;

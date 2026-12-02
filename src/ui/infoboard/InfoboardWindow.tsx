@@ -28,7 +28,7 @@ import {
 } from 'react';
 import { asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
-import type { Action, BiomeId, GameState, TileId } from '../../engine';
+import type { Action, GameState, TileId } from '../../engine';
 import { boardOf, tilesLeft } from '../../engine/challenges/infoboard';
 import { useReducedMotion } from '../app/useReducedMotion';
 import styles from './InfoboardWindow.module.css';
@@ -42,16 +42,12 @@ import {
   stepsTo,
   type Poster,
 } from './posters';
+import { BIOMES, type BaseBiome } from '../../content/biomes';
 
 const IB = BALANCE.challenges.infoboard;
-const BIOME_NAME: Record<BiomeId, string> = {
-  meadow: 'MEADOW',
-  borealForest: 'BOREAL FOREST',
-  alpine: 'ALPINE',
-};
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 /** The printed map's land colors, by biome. */
-const LAND: Record<BiomeId, [string, string, string]> = {
+const LAND: Record<BaseBiome, [string, string, string]> = {
   meadow: ['#e8e0c4', '#cfd8a8', '#c4d09a'],
   borealForest: ['#e2e0c4', '#b9cc9c', '#a9c08e'],
   alpine: ['#e9e6dc', '#d4d6cc', '#c7ccc6'],
@@ -245,7 +241,7 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
   const tipPoster = tip ? posters.find((p) => p.id === tip) : undefined;
   const tipSpot = tipPoster ? spots[posters.indexOf(tipPoster)] : undefined;
   const foundTile = reveal ? board.found[reveal.at] : undefined;
-  const biome = BIOME_NAME[state.section.biome];
+  const biome = BIOMES[state.section.biome].caps;
 
   const notes = posters.length <= 6;
   return (
@@ -659,7 +655,7 @@ function TipBox({
  * compass, under a white border, a gloss streak and 4 silver tacks.
  */
 function PrintedMap({ state, biome }: { state: GameState; biome: string }) {
-  const [paper, low, high] = LAND[state.section.biome];
+  const [paper, low, high] = LAND[BIOMES[state.section.biome].base];
   // The prototype's map: 306 wide, its art 338 tall squeezed into 304.
   const { tiles, r, lines } = miniMap(state.section, 306, 338, 30);
   const at = (y: number) => y + 6;

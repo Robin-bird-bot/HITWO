@@ -22,14 +22,14 @@ import { LOADING_TIPS } from '../../content/loadingTips';
 import type { BiomeId } from '../../engine';
 import { useLoadingLook } from '../app/lookSettings';
 import { useReducedMotion } from '../app/useReducedMotion';
-import { BIOME_NAMES } from '../title/describeSave';
+import { BIOMES } from '../../content/biomes';
 import { loadingView, preloadBiome } from './preload';
 import {
   drawSprite,
   FLOOR,
   hopHeight,
   obstaclesUp,
-  RUNNER_COLORS,
+  runnerColors,
   type RunnerColors,
   spriteHeight,
   spriteWidth,
@@ -109,17 +109,18 @@ export function LoadingScreen({
     return () => clearInterval(t);
   }, []);
 
-  const name = BIOME_NAMES[biome].toUpperCase();
+  const name = BIOMES[biome].caps;
+  const colors = runnerColors(biome);
 
   return (
     <div
       className={styles.screen}
       data-look={look}
       role="status"
-      aria-label={`Loading the ${BIOME_NAMES[biome]}`}
-      style={colorVars(RUNNER_COLORS[biome])}
+      aria-label={`Loading ${BIOMES[biome].the}`}
+      style={colorVars(colors)}
     >
-      {look === 'runner' ? <Runner colors={RUNNER_COLORS[biome]} /> : <NodeWheel />}
+      {look === 'runner' ? <Runner colors={colors} /> : <NodeWheel />}
       <div className={styles.scan} aria-hidden="true" />
       <p key={tip} className={styles.tip}>
         TIP · {LOADING_TIPS[tip]?.toUpperCase()}

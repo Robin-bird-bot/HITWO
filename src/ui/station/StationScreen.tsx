@@ -27,7 +27,6 @@ import {
   saleCaps,
   sellPrice,
   type Action,
-  type BiomeId,
   type GameState,
   type StationTheme,
 } from '../../engine';
@@ -53,12 +52,7 @@ import { useTypewriter } from './useTypewriter';
 import { aheadChips, marketChips, talkLine, type Talk, type TalkChip } from './stationTalk';
 import counterStyles from './Counter.module.css';
 import styles from './StationScreen.module.css';
-
-const BIOME_NAME: Record<BiomeId, string> = {
-  meadow: 'the Meadow',
-  borealForest: 'the Boreal Forest',
-  alpine: 'the Alpine',
-};
+import { biome } from '../../content/biomes';
 
 export function StationScreen({
   state,
@@ -89,7 +83,7 @@ export function StationScreen({
   const station = state.station;
   if (!station) return null;
   const theme = STATION_THEME_BY_ID[station.themeId];
-  const nextBiome = BIOME_NAME[station.next.biome];
+  const nextBiome = biome(station.next.biome).the;
   // A craft waiting for its pick keeps the Workbench open.
   const shown = state.crafting ? 'workbench' : tab;
 

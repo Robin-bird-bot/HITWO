@@ -19,7 +19,7 @@ export interface PreloadPlan {
 /** The biome's art and sounds, by day and by night. */
 export function preloadPlan(biome: BiomeId): PreloadPlan {
   const images = [
-    ...BIOME_LAND[biome].map((l) => l.src),
+    ...BIOME_LAND(biome).map((l) => l.src),
     ASSETS.sky.sun,
     ASSETS.sky.moon,
     ASSETS.textures.halftone,

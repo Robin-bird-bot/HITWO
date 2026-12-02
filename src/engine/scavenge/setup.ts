@@ -5,6 +5,8 @@
  */
 import { biomeTierWeights } from '../station/stock';
 import { BALANCE } from '../../config/balance';
+import { biome } from '../../content/biomes';
+import { RESOURCES } from '../../content/resources';
 import { WEATHERS } from '../../content/weather';
 import { computeCost, scavengeModifiers } from '../effects';
 import { resourceCount, resourceLimit } from '../inventory';
@@ -35,6 +37,33 @@ export interface ScavengeSetup extends Omit<DealInput, 'forceTypes'> {
   autoKeep?: true;
   /** Each Caps card kept at once draws this many more cards (MBA III level 2). */
   autoKeepDraws?: number;
+}
+
+const andList = (names: readonly string[]): string =>
+  names.length <= 1
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+/**
+ * The section's biome's resource weights, and the scavenge window's line for
+ * the ones these nodes give ("Painted Hills: Bones more likely").
+ */
+export function biomeResources(
+  state: GameState,
+  nodes: readonly { type: string }[],
+): { source: string; weights: Partial<Record<ResourceId, number>>; label?: string } | undefined {
+  const weights = BALANCE.biomes.resourceWeights[state.section.biome];
+  if (!weights) return undefined;
+  const source = biome(state.section.biome).name;
+  const types = new Set<string>(nodes.map((n) => n.type));
+  const here = RESOURCES.filter((r) => types.has(r.node) && (weights[r.id] ?? 1) !== 1);
+  const more = here.filter((r) => (weights[r.id] ?? 1) > 1).map((r) => r.name);
+  const less = here.filter((r) => (weights[r.id] ?? 1) < 1).map((r) => r.name);
+  const parts = [
+    ...(more.length ? [`${andList(more)} more likely`] : []),
+    ...(less.length ? [`${andList(less)} less likely`] : []),
+  ];
+  return { source, weights, ...(parts.length ? { label: `${source}: ${parts.join(', ')}` } : {}) };
 }
 
 export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
@@ -102,6 +131,15 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
   }
 
   const bonuses: ScavengeBonus[] = mods.map(({ source, label, tone }) => ({ source, label, tone }));
+  // The biome's resources (43-phase-12f.md, section 5): one more source, through
+  // the same weights as items and weather, labelled for the resources this tile gives.
+  const here = biomeResources(state, tile?.nodes ?? []);
+  if (here) {
+    for (const [k, v] of Object.entries(here.weights) as [ResourceId, number][]) {
+      resourceWeight[k] = (resourceWeight[k] ?? 1) * v;
+    }
+    if (here.label) bonuses.push({ source: here.source, label: here.label, tone: 'info' });
+  }
   // A Luck bonus left on this tile (Hungry Animals), until it runs out.
   const tileLuck = tile?.luckBonus;
   if (tileLuck && tileLuck.until >= phaseIndex(state)) {

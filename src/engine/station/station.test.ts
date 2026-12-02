@@ -275,16 +275,8 @@ describe('Rocco’s Random Resale', () => {
   });
 });
 
-describe('specials and the rejoin', () => {
-  it('Cement Mixer paves a line in the next biome; Scout Report shows its cards when it starts', () => {
-    let s = station('finn');
-    s.caps = 50;
-    const next = s.station!.next;
-    const line = next.lines.find((l) => l.kind === 'normal')!;
-    s.station!.special = { kind: 'special', id: 'special', special: 'cementMixer', price: 6 };
-    s = run(s, buy('special', 'ash', { lineId: line.id }));
-    expect(s.station!.next.lines.find((l) => l.id === line.id)?.kind).toBe('paved');
-
+describe('the special (43-phase-12f.md, section 9: the Cement Mixer and Taxi Service went)', () => {
+  it('the Scout Report shows its cards when the next biome starts', () => {
     let t = station('wink');
     t.caps = 50;
     t.station!.special = { kind: 'special', id: 'special', special: 'scoutReport', price: 6 };
@@ -296,21 +288,16 @@ describe('specials and the rejoin', () => {
     expect(tiles.some((id) => t.section.tiles[id]?.revealedCard)).toBe(true);
   });
 
-  it('the rejoin brings an abandoned hiker back, hurt, once per station and twice per run', () => {
-    let s = station('drSckhunk');
+  it('a station only ever offers the Scout Report, and nothing brings a hiker back', () => {
+    expect(Object.keys(BALANCE.station.specials)).toEqual(['scoutReport']);
+    for (const theme of ['finn', 'wink', 'drSckhunk'] as const) {
+      const s = station(theme);
+      expect([undefined, 'scoutReport']).toContain(s.station!.special?.special);
+    }
+    const s = station('drSckhunk');
     hiker(s, 'dot').status = 'abandoned';
     s.caps = 100;
-    s = run(s, buy('rejoin', 'dot'));
-    expect(hiker(s, 'dot')).toMatchObject({ status: 'checkedIn', injuries: 2 });
-    expect(hiker(s, 'dot').stats).toEqual({ energy: 3, appetite: 3, morale: 3 });
-    expect(s.caps).toBe(100 - BALANCE.station.rejoin.price);
-    hiker(s, 'cedar').status = 'abandoned';
-    expect(validateAction(s, buy('rejoin', 'cedar'))).toBe(
-      'This station’s Taxi Service has already been used.',
-    );
-    s.rejoinsUsed = 2;
-    s.station!.rejoined = undefined;
-    expect(validateAction(s, buy('rejoin', 'cedar'))).toBe('Only 2 hikers can rejoin in one hike.');
+    expect(validateAction(s, buy('rejoin', 'dot'))).toBe('That isn’t for sale here.');
   });
 });
 

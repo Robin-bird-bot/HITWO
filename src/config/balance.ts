@@ -37,13 +37,72 @@ const LINE_KIND_WEIGHTS: Record<LineKind, number> = {
 };
 
 /**
- * Which resource nodes each biome favors (Meadow balanced, the Boreal Forest: Forest
- * and River, Alpine Mountain). TODO(wyatt): first guess at the strengths.
+ * Which resource nodes each biome favors (43-phase-12f.md, section 5).
+ * The Meadow, the Boreal Forest and the Alpine are as before. TODO(wyatt):
+ * every new biome's numbers are first guesses.
  */
 const BIOME_NODE_WEIGHTS: Record<BiomeId, Record<NodeType, number>> = {
   meadow: { forest: 1, river: 1, wildlife: 1, mountain: 1 },
+  oregonCoast: { forest: 2, river: 3, wildlife: 2, mountain: 1 },
+  highDesert: { forest: 1, river: 0.5, wildlife: 2, mountain: 3 },
+  lakeCountry: { forest: 2, river: 4, wildlife: 1, mountain: 1 },
   borealForest: { forest: 3, river: 3, wildlife: 2, mountain: 1 },
+  marshland: { forest: 2, river: 4, wildlife: 2, mountain: 0.5 },
+  paintedHills: { forest: 0.5, river: 1, wildlife: 2, mountain: 3 },
+  autumnHardwoods: { forest: 4, river: 1, wildlife: 3, mountain: 1 },
   alpine: { forest: 1, river: 1, wildlife: 1, mountain: 3 },
+  lavaLands: { forest: 1, river: 0.5, wildlife: 1, mountain: 4 },
+  glacierFields: { forest: 0.5, river: 1, wildlife: 1, mountain: 4 },
+};
+
+/**
+ * Each biome's weather odds, in % (43-phase-12f.md, section 5). The Meadow's
+ * are today's. TODO(wyatt): every other row is a first guess.
+ */
+const BIOME_WEATHER_ODDS: Record<BiomeId, Record<WeatherId, number>> = {
+  meadow: { clear: 40, rain: 25, wind: 20, heatwave: 15, snow: 0 },
+  oregonCoast: { clear: 25, rain: 35, wind: 35, heatwave: 5, snow: 0 },
+  highDesert: { clear: 45, rain: 5, wind: 20, heatwave: 30, snow: 0 },
+  lakeCountry: { clear: 40, rain: 30, wind: 20, heatwave: 10, snow: 0 },
+  borealForest: { clear: 30, rain: 35, wind: 25, heatwave: 5, snow: 5 },
+  marshland: { clear: 25, rain: 45, wind: 15, heatwave: 15, snow: 0 },
+  paintedHills: { clear: 45, rain: 10, wind: 25, heatwave: 20, snow: 0 },
+  autumnHardwoods: { clear: 35, rain: 25, wind: 35, heatwave: 0, snow: 5 },
+  alpine: { clear: 30, rain: 10, wind: 25, heatwave: 0, snow: 35 },
+  lavaLands: { clear: 30, rain: 5, wind: 30, heatwave: 25, snow: 10 },
+  glacierFields: { clear: 25, rain: 5, wind: 30, heatwave: 0, snow: 40 },
+};
+
+/**
+ * A resource's weight on a scavenge card in each biome, against the other
+ * resources of its node (each 1). The Meadow and the Boreal Forest have
+ * none. TODO(wyatt): every number is a first guess.
+ */
+const BIOME_RESOURCE_WEIGHTS: Partial<Record<BiomeId, Partial<Record<ResourceId, number>>>> = {
+  oregonCoast: { shell: 2, seaweed: 2, salt: 1.5 },
+  highDesert: { flint: 2, salt: 1.5, fish: 0.5, moss: 0.5 },
+  lakeCountry: { fish: 2, shell: 1.5 },
+  marshland: { moss: 2, grass: 2, clay: 1.5, stone: 0.5 },
+  paintedHills: { bones: 3, clay: 2, wood: 0.5, fish: 0.5 },
+  autumnHardwoods: { mushroom: 2, wood: 1.5, fur: 1.5 },
+  alpine: { metal: 1.5 },
+  lavaLands: { flint: 2, stone: 1.5, metal: 1.5, fish: 0.5 },
+  glacierFields: { metal: 1.5, wood: 0.5 },
+};
+
+/**
+ * Each biome's trail lines: multipliers on the line kinds' weights, applied
+ * before the weights are shared out. The rest are as now. TODO(wyatt):
+ * first guesses (Claude's call: one more lever that can be cut).
+ */
+const BIOME_LINE_KINDS: Partial<Record<BiomeId, Partial<Record<LineKind, number>>>> = {
+  highDesert: { rough: 2 },
+  marshland: { muddy: 2, paved: 2 },
+  paintedHills: { steep: 1.5, rough: 1.5 },
+  autumnHardwoods: { muddy: 1.5 },
+  alpine: { steep: 2 },
+  lavaLands: { rough: 2 },
+  glacierFields: { steep: 2, rough: 1.5 },
 };
 
 /** How often each special space appears, once a tile is special. TODO(wyatt): first guess. */
@@ -508,9 +567,20 @@ export const BALANCE = {
     youtubeTutorial: { pointsEach: [1, 5] },
   } as Readonly<Record<string, Readonly<Record<string, ItemNumber>>>>,
 
-  /** The run: one section per biome, in this order. The last checkpoint is the summit. */
+  /**
+   * The run: one section per slot, each a biome picked from its slot when the
+   * hike starts (43-phase-12f.md, section 4). The last checkpoint is the
+   * summit. Keeping the Meadow and the Boreal Forest in their pools is
+   * Claude's call.
+   */
   run: {
-    biomes: ['meadow', 'borealForest', 'alpine'] as BiomeId[],
+    slots: [
+      ['meadow', 'oregonCoast', 'highDesert', 'lakeCountry'],
+      ['borealForest', 'marshland', 'paintedHills', 'autumnHardwoods'],
+      ['alpine', 'lavaLands', 'glacierFields'],
+    ] as readonly (readonly BiomeId[])[],
+    /** Each option's chance in its slot (missing: 1). TODO(wyatt): all [1]. */
+    slotWeights: {} as Partial<Record<BiomeId, number>>,
     /**
      * How long a run should take, in minutes of play (29-core-loop.md,
      * section 9; Wyatt: "Easy about 30–45 minutes, Medium about an hour").
@@ -590,19 +660,12 @@ export const BALANCE = {
     /** Selling an item: this share of its new price, times what's left; at least 1 cap. */
     sellShare: 0.5,
     /**
-     * Shared specials: 1 random per visit. TODO(wyatt): the prices; and the
-     * Taxi Service is the rejoin, which every station has, so the random one
-     * comes from the others.
+     * Shared specials: 1 random per visit. The Cement Mixer and the Taxi
+     * Service went in Phase 12f (43-phase-12f.md, section 9). TODO(wyatt): the price.
      */
-    specials: { cementMixer: 6, scoutReport: 6 } as Record<string, number>,
+    specials: { scoutReport: 6 } as Record<string, number>,
     /** Scout Report: the cards on this many tiles of the next biome are shown. */
     scoutTiles: 3,
-    /**
-     * The rejoin (Taxi Service): one per station, at most `perRun` per run.
-     * TODO(wyatt): the price, and the hiker coming back with 2 injuries, 3 in
-     * each stat and an empty pack.
-     */
-    rejoin: { price: 15, perRun: 2, injuries: 2, stat: 3 },
     /** At the station everyone crafts this many tiers above their own (Wyatt, Nov 13). */
     workbenchTiers: 1,
     /**
@@ -1394,13 +1457,11 @@ export const BALANCE = {
   weather: {
     /**
      * The schedule (Phase 10.6): each weather lasts this many days, then the
-     * next is drawn from these odds. Every section uses the Meadow odds until
-     * Phase 11 gives each biome its own (Snow up high).
-     * TODO(wyatt): [1–3] days; Clear [40%], Rain [25%], Wind [20%], Heatwave [15%].
+     * next is drawn from the biome's odds (`biomes.weatherOdds`, Phase 12f).
+     * TODO(wyatt): [1–3] days.
      */
     schedule: {
       days: { min: 1, max: 3 },
-      odds: { clear: 40, rain: 25, wind: 20, heatwave: 15, snow: 0 } as Record<WeatherId, number>,
     },
     /** How many days ahead the forecast shows. */
     forecastDays: 3,
@@ -1702,6 +1763,9 @@ export const BALANCE = {
 
   biomes: {
     nodeWeights: BIOME_NODE_WEIGHTS,
+    weatherOdds: BIOME_WEATHER_ODDS,
+    resourceWeights: BIOME_RESOURCE_WEIGHTS,
+    lineKinds: BIOME_LINE_KINDS,
   },
 
   log: {

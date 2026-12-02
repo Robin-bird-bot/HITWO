@@ -122,7 +122,7 @@ export function Backdrop({ phase, biome, scrollY = 0, faded = false }: BackdropP
         />
       </div>
 
-      {BIOME_LAND[biome].map((layer) => (
+      {BIOME_LAND(biome).map((layer) => (
         <img
           key={layer.src}
           className={styles.land}

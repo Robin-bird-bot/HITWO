@@ -31,8 +31,9 @@ import { freshWeather } from './weather';
 import { CARDS } from '../content/challenges';
 import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
+import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 31;
+export const SAVE_VERSION = 32;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -126,7 +127,39 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // (now Tailor) and Wink's Architect (now Smith) changed. Their steps there
   // are reset and the points come back to the party, with a line in the log.
   30: (save) => phase12eTrees(save),
+  // Phase 12f (43-phase-12f.md, sections 4 and 9): the run's biomes are kept in
+  // the state (an older run is the Meadow, the Boreal Forest and the Alpine),
+  // and the Cement Mixer and the Taxi Service are gone.
+  31: (save) => phase12fRun(save),
 };
+
+/**
+ * A save from before Phase 12f: its run was always the Meadow, the Boreal
+ * Forest and the Alpine. A station's Cement Mixer offer is dropped, as are
+ * the Taxi Service's marks and the log lines of either.
+ */
+function phase12fRun(save: SaveData): SaveData {
+  const state = save as unknown as GameState & {
+    rejoinsUsed?: number;
+    station?: GameState['station'] & { rejoined?: true };
+  };
+  if (!Array.isArray(state.runBiomes) || !state.runBiomes.length) {
+    state.runBiomes = [...CLASSIC_RUN];
+  }
+  delete state.rejoinsUsed;
+  if (state.station) {
+    delete state.station.rejoined;
+    if ((state.station.special?.special as string | undefined) === 'cementMixer') {
+      delete state.station.special;
+    }
+  }
+  state.log = (state.log ?? []).filter((e) => {
+    const kind = e.kind as string;
+    if (kind === 'rejoined') return false;
+    return !(kind === 'bought' && (e as { special?: string }).special === 'cementMixer');
+  });
+  return state as unknown as SaveData;
+}
 
 /** The paths that changed in Phase 12e, by hiker, and the path that starts them in each one's place. */
 const CHANGED_12E: Readonly<Record<string, Readonly<Record<string, string>>>> = {

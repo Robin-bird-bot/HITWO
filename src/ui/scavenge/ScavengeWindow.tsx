@@ -535,6 +535,7 @@ const TONE_ICON: Record<ScavengeBonus['tone'], IconName> = {
   luck: 'sparkles',
   bonus: 'star',
   warning: 'alert',
+  info: 'sign',
 };
 
 function Bonuses({
