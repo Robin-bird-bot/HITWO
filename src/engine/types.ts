@@ -1601,6 +1601,8 @@ export type GameEventBody =
       caps?: number;
       /** Resources that didn't fit in the hiker's pack and were left behind. */
       noRoom?: number;
+      /** Which ones (42-phase-12e.md, section 1: they show greyed, "No room"). */
+      noRoomIds?: ResourceId[];
       cause: string;
     }
   /** Resources, items or caps a challenge or night event took. */

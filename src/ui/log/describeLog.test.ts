@@ -186,7 +186,8 @@ describe('trail log sentences', () => {
     );
     const lines = texts(g);
     expect(lines).toContain('Hikers Exchange: the party spent Wood ×2.');
-    expect(lines.filter((l) => /^Ash got .+ \(Hikers Exchange\)\.$/.test(l))).toHaveLength(2);
+    // "Ash · Hikers Exchange: +1 Stone." (42-phase-12e.md, section 1).
+    expect(lines.filter((l) => /^Ash · Hikers Exchange: \+\d .+\.$/.test(l))).toHaveLength(2);
   });
 
   it('describe a Trial starting and running out (Phase 5)', () => {
@@ -240,10 +241,10 @@ describe('trail log sentences', () => {
     const ash = full.hikers.find((h) => h.id === 'ash')!;
     ash.inventory.resources = { wood: 10 };
     gainResources(full, ash, ['stone', 'clay'], 'Snake Slots');
-    expect(texts(full)).toContain('Ash’s pack is full: 2 resources left behind (Snake Slots).');
+    expect(texts(full)).toContain('Ash · Snake Slots: 1 Stone (no room), 1 Clay (no room).');
     ash.inventory.resources = { wood: 9 };
     gainResources(full, ash, ['stone', 'clay'], 'Snake Slots');
-    expect(texts(full)).toContain('Ash got Stone, and 1 resource didn’t fit (Snake Slots).');
+    expect(texts(full)).toContain('Ash · Snake Slots: +1 Stone, 1 Clay (no room).');
   });
 
   it.skipIf(!ENABLE_WONDERS)('describe finding and accomplishing a Wonder', () => {

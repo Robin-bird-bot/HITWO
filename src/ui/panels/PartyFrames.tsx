@@ -22,7 +22,7 @@
  * Shift- or Ctrl-click (or Select, on touch) picks hikers for a group
  * instead. Pack things dropped on a tag give, eat or feed, as before.
  */
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
 import { hikerColor } from '../../content/characters';
@@ -33,6 +33,7 @@ import { ConditionPill } from '../conditions/ConditionBadges';
 import { thresholdLooks, timedLooks } from '../conditions/hikerConditions';
 import type { ConditionLook } from '../conditions/conditionLook';
 import { useDrop, type DropProps } from '../drag/drag';
+import { FrameStrips } from './FrameStrips';
 import { NO_DROP, useItemDrops } from '../drag/itemDrops';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { Icon } from '../icons/Icon';
@@ -89,7 +90,9 @@ export function PartyFrames(props: PartyFramesProps) {
   const { state, selectedId, onSelect, order = {}, picking = false, onPicking, top } = props;
   const [opened, setOpened] = useState<ReadonlySet<HikerId>>(() => new Set());
   // Pack things dropped on a tag: give, eat or feed (Nov 14 update).
-  const portrait = useDrop('hiker', useItemDrops().portrait ?? NO_DROP);
+  const drops = useItemDrops();
+  const portrait = useDrop('hiker', drops.portrait ?? NO_DROP);
+  const column = useRef<HTMLElement>(null);
   const active = state.hikers.filter((h) => h.status === 'active');
   const acted = active.filter((h) => h.acted).length;
 
@@ -115,34 +118,40 @@ export function PartyFrames(props: PartyFramesProps) {
   };
 
   return (
-    <aside
-      className={styles.column}
-      style={{ top, maxHeight: 1000 - top - 12 }}
-      data-covered={props.covered || undefined}
-      aria-label="Party"
-    >
-      {onPicking && (
-        <div className={styles.strip}>
-          <span>
-            {acted} of {active.length} acted
-          </span>
-          <SelectToggle on={picking} onChange={onPicking} />
-        </div>
-      )}
-      {state.hikers.map((h) => (
-        <Frame
-          key={h.id}
-          {...props}
-          hiker={h}
-          selected={h.id === selectedId}
-          open={opened.has(h.id)}
-          turn={order[h.id]}
-          drop={portrait.props(h.id)}
-          onPress={(add) => press(h, add)}
-          onToggle={() => toggle(h)}
-        />
-      ))}
-    </aside>
+    <>
+      <aside
+        ref={column}
+        className={styles.column}
+        style={{ top, maxHeight: 1000 - top - 12 }}
+        data-covered={props.covered || undefined}
+        aria-label="Party"
+      >
+        {onPicking && (
+          <div className={styles.strip}>
+            <span>
+              {acted} of {active.length} acted
+            </span>
+            <SelectToggle on={picking} onChange={onPicking} />
+          </div>
+        )}
+        {state.hikers.map((h) => (
+          <Frame
+            key={h.id}
+            {...props}
+            hiker={h}
+            selected={h.id === selectedId}
+            open={opened.has(h.id)}
+            turn={order[h.id]}
+            drop={portrait.props(h.id)}
+            note={drops.notes?.find((n) => n.hikerId === h.id)}
+            onPress={(add) => press(h, add)}
+            onToggle={() => toggle(h)}
+          />
+        ))}
+      </aside>
+      {/* Gains and losses beside the frames (42-phase-12e.md, section 1). */}
+      <FrameStrips state={state} column={column} />
+    </>
   );
 }
 
@@ -178,6 +187,7 @@ function Frame({
   open,
   turn,
   drop,
+  note: dropNote,
   onPress,
   onToggle,
   onAbandon,
@@ -191,6 +201,8 @@ function Frame({
   open: boolean;
   turn: number | undefined;
   drop: DropProps;
+  /** Why a drop couldn't be given (42-phase-12e.md, section 7). */
+  note?: { text: string; key: number } | undefined;
   onPress(add: boolean): void;
   onToggle(): void;
 }) {
@@ -213,6 +225,7 @@ function Frame({
   return (
     <div
       className={styles.frame}
+      data-frame={h.id}
       data-selected={selected || undefined}
       data-open={open || undefined}
       data-acted={(h.acted && !out) || undefined}
@@ -233,6 +246,11 @@ function Frame({
         onClick={(e) => onPress(e.shiftKey || e.ctrlKey || e.metaKey)}
         {...drop}
       >
+        {dropNote && (
+          <span key={dropNote.key} className={styles.dropNote} role="status">
+            {dropNote.text}
+          </span>
+        )}
         <span className={styles.portrait}>
           <HikerPortrait hikerId={h.id} className={styles.face} />
           <span className={styles.stamp} aria-hidden="true">

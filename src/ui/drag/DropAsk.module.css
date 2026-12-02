@@ -13,6 +13,29 @@
   gap: 8px;
 }
 
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.close {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #f1eadb;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.buttons {
+  flex-direction: column;
+}
+
 .title {
   font-family: var(--font-pixel);
   font-size: 15px;

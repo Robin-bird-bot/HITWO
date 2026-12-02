@@ -29,10 +29,14 @@ function spotAt(
   payload: DragPayload,
   targets: Map<string, DropTarget>,
 ): DropSpot | null {
+  const top = document.elementFromPoint(x, y);
   for (const el of document.elementsFromPoint(x, y)) {
     const spot = (el as HTMLElement).closest<HTMLElement>('[data-drop-id]');
     const id = spot?.dataset.dropId;
     if (!spot || !id) continue;
+    // A spot marked "exact" only counts when nothing else covers it there (the
+    // trail map under a window or a frame: 42-phase-12e.md, section 7).
+    if (spot.dataset.dropExact !== undefined && top && !spot.contains(top)) continue;
     const arg = spot.dataset.dropArg;
     if (targets.get(id)?.accepts(payload, arg)) return { id, ...(arg ? { arg } : {}) };
   }

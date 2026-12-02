@@ -3,6 +3,7 @@
  * A move and the stat costs that follow it become one line:
  * "Hiker 1 moved to Creek (−1 Appetite)."
  */
+import { chipsOf, stripLine } from '../panels/gainStrips';
 import { MORALE_TYPES } from '../../content/moraleTypes';
 import { CARDS, CONDITIONS, ITEMS } from '../../content';
 import { presentName } from '../../content/items/presents';
@@ -816,6 +817,17 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
         });
         break;
       case 'gained': {
+        // "Mom · Dog Mom: +1 Wood." (42-phase-12e.md, section 1).
+        if (e.hikerId) {
+          const ids = e.noRoomIds ?? [];
+          const chips = chipsOf(e.resources, e.items, 1, ids, (e.noRoom ?? 0) - ids.length);
+          lines.push({
+            id: e.id,
+            text: stripLine(name(e.hikerId), e.cause, chips),
+            tone: e.resources.length || e.items.length ? 'scavenge' : 'drain',
+          });
+          break;
+        }
         const what: string[] = [];
         for (const id of e.items) what.push(`a ${ITEMS[id]?.name ?? id}`);
         if (e.resources.length) what.push(titleCase(resourcesTitle(e.resources)));
@@ -854,17 +866,13 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
           tone: 'drain',
         });
         break;
-      case 'lost': {
-        const what: string[] = [];
-        if (e.resources.length) what.push(titleCase(resourcesTitle(e.resources)));
-        for (const id of e.items) what.push(`a ${ITEMS[id]?.name ?? id}`);
+      case 'lost':
         lines.push({
           id: e.id,
-          text: `${name(e.hikerId)} lost ${listNames(what)} (${e.cause}).`,
+          text: stripLine(name(e.hikerId), e.cause, chipsOf(e.resources, e.items, -1)),
           tone: 'injury',
         });
         break;
-      }
       case 'watch':
         lines.push({ id: e.id, text: `${name(e.hikerId)} kept watch.`, tone: 'rest' });
         break;

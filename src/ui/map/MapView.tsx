@@ -285,7 +285,7 @@ export function MapView({
       data-routes={routes || undefined}
       data-style={mapStyle}
       style={table ? tableStyle(camera) : undefined}
-      {...(itemDrag ? mapDrop.props() : {})}
+      {...(itemDrag ? { ...mapDrop.props(), 'data-drop-exact': '' } : {})}
       onPointerDown={onPointerDown}
       onClickCapture={(e) => {
         // A drag shouldn't also count as a click on whatever it ended over.

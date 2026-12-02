@@ -142,6 +142,32 @@
   outline-offset: -3px;
 }
 
+/* Why a drop couldn't be given (42-phase-12e.md, section 7). */
+.dropNote {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  z-index: 3;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: #e5624a;
+  color: #fff8ef;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: dropNote 0.25s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+@keyframes dropNote {
+  from {
+    transform: translateX(-50%) scale(0.6);
+    opacity: 0;
+  }
+}
+
 .head[data-drop='hover'] {
   outline: 3px solid var(--ok);
   outline-offset: -3px;

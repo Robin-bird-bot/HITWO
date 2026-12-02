@@ -6,8 +6,6 @@
  */
 import { ITEMS } from '../../content';
 import {
-  applyAction,
-  choiceOfUse,
   findOffer,
   mapTargets,
   validateAction,
@@ -18,7 +16,9 @@ import {
   type HikerId,
   type TileId,
 } from '../../engine';
+import { BALANCE } from '../../config/balance';
 import { moveTargets } from '../game/movePlan';
+import { packClick, verbFor, type PackClick } from '../game/packClick';
 import type { DragPayload } from './drag';
 
 const ok = (state: GameState, action: Action) => validateAction(state, action) === null;
@@ -49,60 +49,55 @@ export function hikerDropTiles(state: GameState, hikerId: HikerId): ReadonlySet<
 
 // ── Items and resources on the trail ─────────────────────────────────────────
 
-/** What a pack thing dropped on a hiker's portrait does. */
+/**
+ * What a pack thing dropped on a hiker's party frame (or their token) does
+ * (42-phase-12e.md, section 7): no questions. On someone else, it's given at
+ * once when it can be; when it can't, the frame says why. On their own frame,
+ * food is eaten and a Present opened.
+ */
 export type PortraitDrop =
-  /** Hand it over (free, and easy to give back). */
   | { kind: 'give'; action: Action }
-  /** Their own food: eat it. */
   | { kind: 'eat'; action: Action }
-  /** Their own Present: open it (holiday hikers). */
   | { kind: 'open'; action: Action }
-  /**
-   * Food on someone else: give it, or they eat it now (`eat`, when they can).
-   * TODO(wyatt): first guess, since giving and eating share the portrait.
-   */
-  | {
-      kind: 'feed';
-      give: Action;
-      eat: Action | null;
-      /** A camp meal (Phase 10.6): they eat a bite straight from the owner's pack, no trade. */
-      campEat?: Action;
-    };
+  /** It can't be given: the frame shows why ("Not on the same tile"). */
+  | { kind: 'no'; why: string };
+
+/** The engine's reason, short enough for a frame. */
+function shortWhy(reason: string): string {
+  if (/isn’t on this tile/.test(reason)) return 'Not on the same tile';
+  if (/bag is full/.test(reason)) return 'Bag full';
+  if (/resources are full/.test(reason)) return 'No room';
+  return reason;
+}
 
 export function portraitDrop(state: GameState, p: DragPayload, toId: HikerId): PortraitDrop | null {
-  if (p.kind === 'resource') {
-    const give: Action = { type: 'give', fromId: p.hikerId, toId, resource: p.resource };
-    return p.hikerId !== toId && ok(state, give) ? { kind: 'give', action: give } : null;
-  }
-  if (p.kind !== 'item') return null;
-  const food = defOf(state, p)?.type === 'food';
+  if (p.kind !== 'resource' && p.kind !== 'item') return null;
   if (p.hikerId === toId) {
+    if (p.kind !== 'item') return null;
     if (defOf(state, p)?.type === 'present') {
       const open: Action = { type: 'openPresent', hikerId: toId, itemUid: p.itemUid };
       return ok(state, open) ? { kind: 'open', action: open } : null;
     }
     const eat: Action = { type: 'eat', hikerId: toId, itemUid: p.itemUid };
-    return food && ok(state, eat) ? { kind: 'eat', action: eat } : null;
+    return defOf(state, p)?.type === 'food' && ok(state, eat) ? { kind: 'eat', action: eat } : null;
   }
-  const give: Action = { type: 'give', fromId: p.hikerId, toId, itemUid: p.itemUid };
-  // A camp meal: they can eat a bite where it is, without trading for it.
-  const campEat: Action = {
-    type: 'eat',
-    hikerId: toId,
-    itemUid: p.itemUid,
-    fromHikerId: p.hikerId,
-  };
-  const canCampEat = food && !!defOf(state, p)?.campMeal && ok(state, campEat);
-  if (!ok(state, give)) return canCampEat ? { kind: 'eat', action: campEat } : null;
-  if (!food) return { kind: 'give', action: give };
-  // Could they eat it once it's theirs?
-  const eat: Action = { type: 'eat', hikerId: toId, itemUid: p.itemUid };
-  return {
-    kind: 'feed',
-    give,
-    eat: ok(applyAction(state, give), eat) ? eat : null,
-    ...(canCampEat ? { campEat } : {}),
-  };
+  const give: Action =
+    p.kind === 'resource'
+      ? { type: 'give', fromId: p.hikerId, toId, resource: p.resource }
+      : { type: 'give', fromId: p.hikerId, toId, itemUid: p.itemUid };
+  const why = validateAction(state, give);
+  if (!why) return { kind: 'give', action: give };
+  // A camp meal (Phase 10.6): they eat a bite straight from the owner's pack.
+  if (p.kind === 'item' && defOf(state, p)?.campMeal) {
+    const campEat: Action = {
+      type: 'eat',
+      hikerId: toId,
+      itemUid: p.itemUid,
+      fromHikerId: p.hikerId,
+    };
+    if (ok(state, campEat)) return { kind: 'eat', action: campEat };
+  }
+  return { kind: 'no', why: shortWhy(why) };
 }
 
 /** Clothes dropped on one of the wearer's slots: put them on, if it's their slot. */
@@ -137,15 +132,44 @@ export function tileDrop(state: GameState, p: DragPayload, tileId: TileId): Tile
 }
 
 /**
- * A usable item with no tile to pick, dropped anywhere on the map: it opens
- * its Use step (who it's for, what to pick, then a confirm).
+ * What a pack thing let go over the trail map offers (42-phase-12e.md,
+ * section 7), in a small menu at the drop point: an item's use (EAT, PUT ON,
+ * USE…) and DROP; a resource's RETURN TO NATURE.
  */
-export function mapDrop(state: GameState, p: DragPayload): boolean {
-  const def = defOf(state, p);
-  const hiker = p.kind === 'item' ? hikerOf(state, p.hikerId) : undefined;
-  if (!def?.use || hiker?.status !== 'active' || def.type === 'food') return false;
-  return choiceOfUse(def.use) !== 'tile';
+export type MapDropOption =
+  | { kind: 'use'; label: string; click: PackClick }
+  | { kind: 'drop'; label: string; action: Action }
+  | { kind: 'return'; label: string; action: Action };
+
+export function mapDropOptions(state: GameState, p: DragPayload): MapDropOption[] {
+  const hiker = p.kind === 'item' || p.kind === 'resource' ? hikerOf(state, p.hikerId) : undefined;
+  if (!hiker || hiker.status !== 'active') return [];
+  if (p.kind === 'resource') {
+    const action: Action = { type: 'returnToNature', hikerId: hiker.id, resource: p.resource };
+    return ok(state, action)
+      ? [
+          {
+            kind: 'return',
+            label: `RETURN TO NATURE (+${BALANCE.abundance.returnToNature} Abundance)`,
+            action,
+          },
+        ]
+      : [];
+  }
+  if (p.kind !== 'item') return [];
+  const out: MapDropOption[] = [];
+  const click = packClick(state, hiker, p.itemUid);
+  if (click.kind !== 'blocked' && click.kind !== 'look') {
+    out.push({ kind: 'use', label: verbFor(hiker, p.itemUid), click });
+  }
+  const drop: Action = { type: 'dropItem', hikerId: hiker.id, itemUid: p.itemUid };
+  if (ok(state, drop)) out.push({ kind: 'drop', label: 'DROP', action: drop });
+  return out;
 }
+
+/** Anything to do with it over the map? */
+export const mapDrop = (state: GameState, p: DragPayload): boolean =>
+  mapDropOptions(state, p).length > 0;
 
 // ── The ranger station ───────────────────────────────────────────────────────
 

@@ -2577,7 +2577,7 @@ export function gainResources(
       hikerId: hiker.id,
       resources: got,
       items: [],
-      ...(noRoom > 0 ? { noRoom } : {}),
+      ...(noRoom > 0 ? { noRoom, noRoomIds: resources.slice(got.length) } : {}),
       cause,
     });
   }

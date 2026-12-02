@@ -5307,6 +5307,13 @@ export const BALANCE = {
      * long before it moves on. TODO(wyatt): [60 ms], [0.8 s].
      */
     craftReveal: { gapMs: 60, holdMs: 800 },
+    /**
+     * Gains and losses by the party frames (42-phase-12e.md, section 1): a
+     * strip holds [2.5 s] plus [0.3 s] for each chip after the first; several
+     * for one hiker come [0.4 s] apart. A drop that can't be given shows why
+     * on the frame for [2.5 s]. TODO(wyatt): first guesses.
+     */
+    strips: { holdMs: 2500, perChipMs: 300, gapMs: 400, outMs: 450, noteMs: 2500 },
     /** SLEEP ALL shows at night while at least this many hikers haven't acted (42-phase-12e.md, section 6). TODO(wyatt): [2]. */
     sleepAllFrom: 2,
     /**

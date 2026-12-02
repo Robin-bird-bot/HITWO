@@ -270,7 +270,15 @@ function TokenButton({
     { stop: true },
   );
   return (
-    <button type="button" ref={buttonRef} {...rest} {...drag}>
+    // Pack things dropped on a token go to the hiker, as on their frame (42, section 7).
+    <button
+      type="button"
+      ref={buttonRef}
+      data-drop-id="hiker"
+      data-drop-arg={hiker.id}
+      {...rest}
+      {...drag}
+    >
       {children}
     </button>
   );

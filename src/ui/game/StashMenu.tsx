@@ -1,15 +1,14 @@
 /**
- * The menu for a resource or bag item the player clicked in the turn panel:
- * eat it or put it on, give it to a hiker on the same tile (anywhere, with a
- * Walkie-Talkie), (resources) return it to nature for +1 Abundance, (tools)
- * use it, or (items) drop it for good. Eating, using and dropping ask a second
- * time, since they can't be undone. All free actions. Closes on click-away or
+ * The menu for a bag item the player clicked in the turn panel, when its use
+ * needs a choice (42-phase-12e.md, section 7): which hiker, which condition or
+ * stat, and so on. A click on one does it at once: no "Are you sure?". Giving,
+ * dropping and returning to nature are drags now (onto a frame, or over the
+ * map). Worn clothes still open here to take them off. Closes on click-away or
  * Esc.
  */
 import { useState } from 'react';
 import { ITEMS } from '../../content';
 import { CONDITIONS } from '../../content/conditions';
-import { presentName } from '../../content/items/presents';
 import { RESOURCES } from '../../content/resources';
 import { WEATHERS } from '../../content/weather';
 import { ASSETS } from '../../config/assets';
@@ -26,10 +25,7 @@ import {
   nodeChoices,
   qualityOf,
   resourceChoices,
-  resourceCount,
-  resourceLimit,
   statMax,
-  canHandOver,
   choiceOfUse,
   WEATHER_CHOICES,
   keepsItemsReason,
@@ -49,10 +45,9 @@ import {
 } from '../../engine';
 import { Icon } from '../icons/Icon';
 import { NODE_IMAGE, NODE_NAME } from '../map/looks';
-import { tileName } from '../panels/hikerInfo';
 import { Popout } from '../panels/Popout';
 import type { StashPick } from '../panels/TurnPanel';
-import { itemVerbs, SLOT_WORDS, usesAfter, whatItDoes } from '../items/whatItDoes';
+import { itemVerbs, SLOT_WORDS, whatItDoes } from '../items/whatItDoes';
 import { ItemCard as CardFace } from '../items/ItemCard';
 import styles from './StashMenu.module.css';
 
@@ -150,21 +145,9 @@ function WornMenu({
 }
 
 function PackMenu({ state, hiker, pick, onDispatch, onClose, onMapTool }: StashMenuProps) {
-  const [confirmDrop, setConfirmDrop] = useState(false);
   const [useStep, setUseStep] = useState<UseStep | null>(null);
-  // Give (35-ui-overhaul.md, section 4): one button that opens who to give it to.
-  const [giving, setGiving] = useState(false);
-  // A passed-out hiker can't act: others here can only take things from them.
+  // A passed-out hiker can't act: others here can only take things from them (by a drag).
   const out = hiker.status !== 'active';
-  // A Walkie-Talkie (either hiker's) reaches anyone on the trail; Manager and
-  // Carrier Pigeon reach farther too.
-  const what = pick.kind === 'item' ? 'item' : 'resource';
-  const others = state.hikers.filter(
-    (h) =>
-      h.id !== hiker.id &&
-      h.status === 'active' &&
-      (h.tileId === hiker.tileId || (!out && canHandOver(state, hiker, h, what))),
-  );
   const resource = pick.kind === 'resource' ? RESOURCES.find((r) => r.id === pick.id) : undefined;
   const item =
     pick.kind === 'item' ? hiker.inventory.bag.find((i) => i.uid === pick.uid) : undefined;
@@ -173,10 +156,6 @@ function PackMenu({ state, hiker, pick, onDispatch, onClose, onMapTool }: StashM
 
   const name = resource?.name ?? ITEMS[item?.itemId ?? '']?.name ?? 'Item';
   const usable = !!item && !!ITEMS[item.itemId]?.use && hiker.status === 'active';
-  const roomFor = (h: Hiker) =>
-    resource
-      ? resourceCount(h) < resourceLimit(state, h)
-      : h.inventory.bag.length < bagSlots(state, h).total;
   const act = (action: Action) => {
     onDispatch(action);
     onClose();
@@ -212,9 +191,9 @@ function PackMenu({ state, hiker, pick, onDispatch, onClose, onMapTool }: StashM
       {item && !out && !useStep && (
         <>
           <OpenSection state={state} hiker={hiker} itemUid={item.uid} onOpen={act} />
-          <EatSection state={state} hiker={hiker} itemUid={item.uid} name={name} onEat={act} />
+          <EatSection state={state} hiker={hiker} itemUid={item.uid} onEat={act} />
           <PutOn state={state} hiker={hiker} itemUid={item.uid} onPutOn={act} />
-          <PlaceSection state={state} hiker={hiker} itemUid={item.uid} name={name} onPlace={act} />
+          <PlaceSection state={state} hiker={hiker} itemUid={item.uid} onPlace={act} />
           {ITEMS[item.itemId]?.notYet && (
             <span className={styles.none}>{ITEMS[item.itemId]?.notYet}</span>
           )}
@@ -239,98 +218,14 @@ function PackMenu({ state, hiker, pick, onDispatch, onClose, onMapTool }: StashM
           {hiker.name} has more items than fit (Weak). Give one away or drop one.
         </span>
       )}
-      {others.length === 0 && (
-        <span className={styles.none}>
-          {out ? 'No one is here to take it.' : 'No one else is here to give it to.'}
-        </span>
-      )}
       {/* Two Sizes Too Small: her items stay with her. */}
       {item && !out && keeps && <span className={styles.none}>{keeps}</span>}
-      {others.length > 1 && !useStep && (
-        <button
-          type="button"
-          className={styles.option}
-          aria-expanded={giving}
-          onClick={() => setGiving((g) => !g)}
-        >
-          <Icon name="user" size={16} />
-          {out ? 'Take it' : 'Give'}
-        </button>
+      {out && (
+        <span className={styles.none}>Drag it onto a hiker here to take it from {hiker.name}.</span>
       )}
-      {(others.length === 1 || giving) &&
-        !useStep &&
-        others.map((h) => {
-          const room = roomFor(h);
-          const give: Action = resource
-            ? { type: 'give', fromId: hiker.id, toId: h.id, resource: resource.id }
-            : { type: 'give', fromId: hiker.id, toId: h.id, itemUid: item?.uid ?? '' };
-          const why = validateAction(state, give);
-          return (
-            <button
-              key={h.id}
-              type="button"
-              className={styles.option}
-              disabled={!room || !!why}
-              title={why ?? undefined}
-              onClick={() => act(give)}
-            >
-              <Icon name="user" size={16} />
-              {out ? `${h.name} takes it` : `Give to ${h.name}`}
-              {h.tileId !== hiker.tileId && <span className={styles.gain}>by Walkie-Talkie</span>}
-              {!room && <span className={styles.full}>{resource ? 'Full' : 'Bag full'}</span>}
-            </button>
-          );
-        })}
-
-      {resource && !out && (
-        <button
-          type="button"
-          className={styles.option}
-          onClick={() => act({ type: 'returnToNature', hikerId: hiker.id, resource: resource.id })}
-        >
-          <Icon name="sprout" size={16} />
-          Return to nature
-          <span className={styles.gain}>
-            +{BALANCE.abundance.returnToNature}
-            <img
-              src={NODE_IMAGE[resource.node]}
-              alt={NODE_NAME[resource.node]}
-              width={16}
-              height={18}
-            />
-          </span>
-        </button>
+      {item && !usable && !out && !ITEMS[item.itemId]?.notYet && (
+        <span className={styles.none}>Works while carried. Drag it out to the map to drop it.</span>
       )}
-
-      {item &&
-        !useStep &&
-        !out &&
-        (confirmDrop ? (
-          <div className={styles.confirm}>
-            <span className={styles.none}>Drop the {name} for good? It can’t be undone.</span>
-            <button
-              type="button"
-              className={`${styles.option} ${styles.danger}`}
-              onClick={() => act({ type: 'dropItem', hikerId: hiker.id, itemUid: item.uid })}
-            >
-              <Icon name="x" size={16} />
-              Yes, drop it
-            </button>
-            <button
-              type="button"
-              className={styles.option}
-              data-autofocus
-              onClick={() => setConfirmDrop(false)}
-            >
-              Keep it
-            </button>
-          </div>
-        ) : (
-          <button type="button" className={styles.option} onClick={() => setConfirmDrop(true)}>
-            <Icon name="x" size={16} />
-            Drop it
-          </button>
-        ))}
     </Popout>
   );
 }
@@ -509,10 +404,11 @@ function UseSection({
     if (workingPicks(h).length) return null;
     return validateAction(state, action(h.id, all[0]?.value));
   };
+  // No "Are you sure?" (42-phase-12e.md, section 7): with nothing to pick, it's used at once.
   const begin = (h: Hiker) => {
     const picks = workingPicks(h);
     if (kind && picks.length > 1) setStep({ targetId: h.id, picking: kind });
-    else setStep({ targetId: h.id, ...(picks[0] ? { value: picks[0].value } : {}) });
+    else onUse(action(h.id, picks[0]?.value));
   };
 
   const target = step && state.hikers.find((h) => h.id === step.targetId);
@@ -533,7 +429,7 @@ function UseSection({
               disabled={!!reason}
               data-autofocus={i === first || undefined}
               title={reason ?? undefined}
-              onClick={() => setStep({ targetId: target.id, value: o.value })}
+              onClick={() => onUse(action(target.id, o.value))}
             >
               {o.image ? (
                 <img src={o.image} alt="" width={20} height={20} />
@@ -546,38 +442,6 @@ function UseSection({
         })}
         <button type="button" className={styles.option} onClick={() => setStep(null)}>
           Back
-        </button>
-      </div>
-    );
-  }
-
-  // The confirm: what it will do, and how many uses are left after.
-  if (step && target) {
-    const picked = kind === 'condition' ? { conditionId: step.value } : { choice: step.value };
-    const words = whatItDoes(state, item, target, picked);
-    const onWhom =
-      mode === 'tile' ? ' for everyone here' : target.id === hiker.id ? '' : ` on ${target.name}`;
-    return (
-      <div className={styles.confirm}>
-        <span className={styles.none}>
-          Use the {name}
-          {onWhom}? {capitalize(words.join(', '))}. {usesAfter(item, name)}
-        </span>
-        <button
-          type="button"
-          className={`${styles.option} ${styles.useIt}`}
-          onClick={() => onUse(action(target.id, step.value))}
-        >
-          <Icon name={icon} size={16} />
-          Yes, use it
-        </button>
-        <button
-          type="button"
-          className={styles.option}
-          data-autofocus
-          onClick={() => setStep(null)}
-        >
-          Keep it
         </button>
       </div>
     );
@@ -650,10 +514,8 @@ function UseSection({
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** Food: eat a bite (asks first, since it can't be undone). */
 /**
  * A Present: Open it (the hiker's action and 1 Energy, for a random item).
- * It asks first, since the Present is gone once it's open.
  */
 function OpenSection({
   state,
@@ -666,46 +528,19 @@ function OpenSection({
   itemUid: string;
   onOpen(action: Action): void;
 }) {
-  const [asking, setAsking] = useState(false);
   const item = hiker.inventory.bag.find((i) => i.uid === itemUid);
   if (!item || ITEMS[item.itemId]?.type !== 'present') return null;
   const action: Action = { type: 'openPresent', hikerId: hiker.id, itemUid };
   const reason = validateAction(state, action);
   const energy = BALANCE.presents.openEnergy;
 
-  if (asking) {
-    return (
-      <div className={styles.confirm}>
-        <span className={styles.none}>
-          {hiker.name} opens the {presentName(item.grade)}? It uses their action and {energy}{' '}
-          Energy.
-        </span>
-        <button
-          type="button"
-          className={`${styles.option} ${styles.useIt}`}
-          onClick={() => onOpen(action)}
-        >
-          <Icon name="package" size={16} />
-          Yes, open it
-        </button>
-        <button
-          type="button"
-          className={styles.option}
-          data-autofocus
-          onClick={() => setAsking(false)}
-        >
-          Not now
-        </button>
-      </div>
-    );
-  }
   return (
     <button
       type="button"
       className={`${styles.option} ${styles.tall}`}
       disabled={!!reason}
       title={reason ?? undefined}
-      onClick={() => setAsking(true)}
+      onClick={() => onOpen(action)}
     >
       <Icon name="package" size={16} />
       <span className={styles.useText}>
@@ -720,65 +555,31 @@ function EatSection({
   state,
   hiker,
   itemUid,
-  name,
   onEat,
 }: {
   state: GameState;
   hiker: Hiker;
   itemUid: string;
-  name: string;
   onEat(action: Action): void;
 }) {
-  const [asking, setAsking] = useState(false);
   const item = hiker.inventory.bag.find((i) => i.uid === itemUid);
   if (!item || ITEMS[item.itemId]?.type !== 'food') return null;
   const action: Action = { type: 'eat', hikerId: hiker.id, itemUid };
   const reason = validateAction(state, action);
   const bites = item.bitesLeft ?? 1;
-  const after = bites - 1;
   // Drinks are sipped (29-core-loop.md, section 3).
   const drink = !!ITEMS[item.itemId]?.drink;
-  const bite = drink ? 'sip' : 'bite';
   const mod = biteAppetite(item, 0);
   const note =
     mod !== 0 ? `This card gives ${Math.abs(mod)} ${mod > 0 ? 'more' : 'less'} Appetite.` : '';
 
-  if (asking) {
-    return (
-      <div className={styles.confirm}>
-        <span className={styles.none}>
-          {hiker.name} {drink ? 'drinks' : 'eats'}{' '}
-          {bites > 1 ? `a ${bite} of the ${name}` : `the ${name}`}?{' '}
-          {after > 0
-            ? `${after} ${bite}${after === 1 ? '' : 's'} left after.`
-            : 'That finishes it.'}
-        </span>
-        <button
-          type="button"
-          className={`${styles.option} ${styles.useIt}`}
-          onClick={() => onEat(action)}
-        >
-          <Icon name="utensils" size={16} />
-          {drink ? 'Yes, drink it' : 'Yes, eat it'}
-        </button>
-        <button
-          type="button"
-          className={styles.option}
-          data-autofocus
-          onClick={() => setAsking(false)}
-        >
-          Not now
-        </button>
-      </div>
-    );
-  }
   return (
     <button
       type="button"
       className={`${styles.option} ${styles.tall}`}
       disabled={!!reason}
       title={reason ?? undefined}
-      onClick={() => setAsking(true)}
+      onClick={() => onEat(action)}
     >
       <Icon name="utensils" size={16} />
       <span className={styles.useText}>
@@ -793,64 +594,32 @@ function EatSection({
   );
 }
 
-/** A shelter: place it on this tile (asks first, since it can't be picked up again). */
+/** A shelter: place it on this tile. */
 function PlaceSection({
   state,
   hiker,
   itemUid,
-  name,
   onPlace,
 }: {
   state: GameState;
   hiker: Hiker;
   itemUid: string;
-  name: string;
   onPlace(action: Action): void;
 }) {
-  const [asking, setAsking] = useState(false);
   const item = hiker.inventory.bag.find((i) => i.uid === itemUid);
   const def = item && ITEMS[item.itemId];
   if (!item || def?.type !== 'shelter') return null;
   const action: Action = { type: 'setUpShelter', hikerId: hiker.id, itemUid };
   const reason = validateAction(state, action);
   const left = deploymentsOf(item);
-  const after = Math.max(0, left - 1);
-  const tile = state.section.tiles[hiker.tileId];
-  const where = tile ? tileName(tile) : 'this tile';
 
-  if (asking) {
-    return (
-      <div className={styles.confirm}>
-        <span className={styles.none}>
-          Set up the {name} on {where}? It uses 1 of {left}: {after} left after. You can pack it up
-          again.
-        </span>
-        <button
-          type="button"
-          className={`${styles.option} ${styles.useIt}`}
-          onClick={() => onPlace(action)}
-        >
-          <Icon name="tent" size={16} />
-          Yes, set it up
-        </button>
-        <button
-          type="button"
-          className={styles.option}
-          data-autofocus
-          onClick={() => setAsking(false)}
-        >
-          Not now
-        </button>
-      </div>
-    );
-  }
   return (
     <button
       type="button"
       className={`${styles.option} ${styles.tall}`}
       disabled={!!reason}
       title={reason ?? undefined}
-      onClick={() => setAsking(true)}
+      onClick={() => onPlace(action)}
     >
       <Icon name="tent" size={16} />
       <span className={styles.useText}>

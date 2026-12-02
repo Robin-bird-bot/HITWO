@@ -10,6 +10,7 @@ import {
   canPickUpOffer,
   hikerDropTiles,
   mapDrop,
+  mapDropOptions,
   portraitDrop,
   sellDrop,
   slotDrop,
@@ -95,7 +96,8 @@ describe('dragging items and resources (Nov 14 update)', () => {
   it('giving: only hikers on the same tile light up, or anyone with a Walkie-Talkie', () => {
     const { s, give } = trail();
     expect(portraitDrop(s, wood, 'birch')?.kind).toBe('give');
-    expect(portraitDrop(s, wood, 'cedar')).toBeNull();
+    // Another tile: it snaps back, and the frame says why (42-phase-12e.md, section 7).
+    expect(portraitDrop(s, wood, 'cedar')).toEqual({ kind: 'no', why: 'Not on the same tile' });
     expect(portraitDrop(s, wood, 'ash')).toBeNull();
     const radio = give('walkieTalkie');
     const tuned = run(s, {
@@ -120,22 +122,19 @@ describe('dragging items and resources (Nov 14 update)', () => {
     expect(slotDrop(s, wood, 'body')).toBeNull();
   });
 
-  it('food: their own portrait eats it; someone here can be given it or eat it', () => {
+  it('food: their own frame eats it; on someone else’s it’s just given (no questions)', () => {
     const { s, give } = trail();
     const mix = give('trailMix');
     expect(portraitDrop(s, itemFrom(mix.uid), 'ash')).toEqual({
       kind: 'eat',
       action: { type: 'eat', hikerId: 'ash', itemUid: mix.uid },
     });
-    const feed = portraitDrop(s, itemFrom(mix.uid), 'birch');
-    expect(feed?.kind).toBe('feed');
-    expect(feed?.kind === 'feed' && feed.eat).toEqual({
-      type: 'eat',
-      hikerId: 'birch',
-      itemUid: mix.uid,
+    expect(portraitDrop(s, itemFrom(mix.uid), 'birch')).toEqual({
+      kind: 'give',
+      action: { type: 'give', fromId: 'ash', toId: 'birch', itemUid: mix.uid },
     });
-    expect(portraitDrop(s, itemFrom(mix.uid), 'cedar')).toBeNull();
-    // Not food: their own portrait does nothing; someone here is given it.
+    expect(portraitDrop(s, itemFrom(mix.uid), 'cedar')?.kind).toBe('no');
+    // Not food: their own frame does nothing; someone here is given it.
     const shovel = give('shovel');
     expect(portraitDrop(s, itemFrom(shovel.uid), 'ash')).toBeNull();
     expect(portraitDrop(s, itemFrom(shovel.uid), 'birch')?.kind).toBe('give');
@@ -147,14 +146,21 @@ describe('dragging items and resources (Nov 14 update)', () => {
     // L connects to T, M and the checkpoint C; R isn't next to it.
     expect(tileDrop(s, itemFrom(scanner.uid), 'M')?.kind).toBe('tool');
     expect(tileDrop(s, itemFrom(scanner.uid), 'R')).toBeNull();
-    expect(mapDrop(s, itemFrom(scanner.uid))).toBe(false);
   });
 
-  it('a tool with no tile to pick goes anywhere on the map (it opens its Use step)', () => {
+  it('let go over the map: an item offers its use and DROP; a resource RETURN TO NATURE', () => {
     const { s, give } = trail();
-    expect(mapDrop(s, itemFrom(give('walkieTalkie').uid))).toBe(true);
-    expect(mapDrop(s, itemFrom(give('trailMix').uid))).toBe(false);
-    expect(mapDrop(s, wood)).toBe(false);
+    const mix = give('trailMix');
+    const labels = (p: DragPayload) => mapDropOptions(s, p).map((o) => o.label);
+    expect(labels(itemFrom(mix.uid))).toEqual(['EAT', 'DROP']);
+    expect(labels(itemFrom(give('plainShirt').uid))).toEqual(['PUT ON', 'DROP']);
+    expect(labels(itemFrom(give('walkieTalkie').uid))).toEqual(['USE', 'DROP']);
+    expect(labels(wood)).toEqual(['RETURN TO NATURE (+1 Abundance)']);
+    expect(mapDrop(s, wood)).toBe(true);
+    // Choosing DROP drops it, with no second question.
+    const drop = mapDropOptions(s, itemFrom(mix.uid)).find((o) => o.kind === 'drop');
+    const after = drop && drop.kind === 'drop' ? applyAction(s, drop.action) : s;
+    expect(hiker(after, 'ash').inventory.bag.some((i) => i.uid === mix.uid)).toBe(false);
   });
 
   it('a shelter lights up only its hiker’s own tile', () => {
@@ -237,7 +243,7 @@ describe('Presents on portraits (holiday hikers)', () => {
       op: { kind: 'givePresent', hikerId: 'ash', colorway: 1, grade: 'tier3' },
     });
     const uid = hiker(p, 'ash').inventory.bag.at(-1)!.uid;
-    expect(portraitDrop(p, itemFrom(uid), 'birch')).toBeNull();
+    expect(portraitDrop(p, itemFrom(uid), 'birch')?.kind).toBe('no');
     // Her resources still go.
     expect(portraitDrop(p, wood, 'birch')?.kind).toBe('give');
   });

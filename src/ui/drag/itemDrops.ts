@@ -12,6 +12,8 @@ export interface ItemDrops {
   slot?: DropTarget;
   /** A party portrait (its arg is the hiker's id). */
   portrait?: DropTarget;
+  /** A frame's short note: why a drop couldn't be given (42-phase-12e.md, section 7). */
+  notes?: readonly { hikerId: string; text: string; key: number }[];
 }
 
 export const ItemDropsContext = createContext<ItemDrops>({ packs: false });
