@@ -13,7 +13,7 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack (Toby Fox) as placeholders u
 | Rain | It's Raining Somewhere Else | `weatherRain` | `ut-its-raining-somewhere-else` |
 | Rain in Biome 3 and later | Premonition | `weatherRainHigh` | `ut-premonition` |
 | Snow | Snowy | `weatherSnow` | `ut-snowy` |
-| Wind | Bird That Carries You Over A Disproportionately Small Gap | `weatherWind` | `ut-bird-that-carries-you` |
+| Wind | Alphys (43-phase-12f.md, section 10) | `weatherWind` | `ut-alphys` |
 | Heat Wave | Uwa!! So HEATS!! | `weatherHeat` | `ut-uwa-so-heats` |
 | Dodge · Tiers I–II | Enemy Approaching | `dodgeI` | `ut-enemy-approaching` |
 | Dodge · Tier III | Stronger Monsters | `dodgeIII` | `ut-stronger-monsters` |
@@ -23,6 +23,7 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack (Toby Fox) as placeholders u
 | Action · Tier I | Ghost Fight | `actionI` | `ut-ghost-fight` |
 | Action · Tier II | Dummy! | `actionII` | `ut-dummy` |
 | Action · Tiers III–V | Death by Glamour | `actionIII` | `ut-death-by-glamour` |
+| Summit Reached | Bird That Carries You Over A Disproportionately Small Gap (it played for wind until 43-phase-12f.md, section 10) | `summit` | `ut-bird-that-carries-you` |
 
 - **Puzzles** are the minigame categories `puzzle`, `memory` and `search` (today's Thinking Cap group).
 - **Action** is `move`, `reaction`, `rhythm` and `luck` (today's Quick Draw and Run For It groups), except Dodge, which has its own songs.

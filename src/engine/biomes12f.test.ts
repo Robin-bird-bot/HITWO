@@ -8,7 +8,7 @@ import { BIOME_IDS, BIOMES } from '../content/biomes';
 import { RESOURCES } from '../content/resources';
 import { createGame } from './newGame';
 import { biomeOfSection, CLASSIC_RUN, lastSectionIndex, pickRunBiomes } from './run';
-import { deserialize, serialize, SAVE_VERSION } from './save';
+import { deserialize, serialize } from './save';
 import { biomeResources, scavengeSetup } from './scavenge/setup';
 import { rolledTier } from './challenges/pick';
 import { openStation } from './station/stock';
@@ -48,7 +48,7 @@ describe('each run picks its biomes (section 4)', () => {
     const s = fixtureGame();
     const old = JSON.parse(serialize(s)) as Record<string, unknown>;
     delete old.runBiomes;
-    old.saveVersion = SAVE_VERSION - 1;
+    old.saveVersion = 31;
     const loaded = deserialize(JSON.stringify(old));
     expect(loaded.ok).toBe(true);
     if (loaded.ok) {
@@ -196,7 +196,7 @@ describe('the Cement Mixer and Taxi Service went (section 9)', () => {
       station: GameState['station'] & Record<string, unknown>;
       log: Record<string, unknown>[];
     };
-    old.saveVersion = SAVE_VERSION - 1;
+    old.saveVersion = 31;
     delete old.runBiomes;
     old.rejoinsUsed = 1;
     old.station.rejoined = true;

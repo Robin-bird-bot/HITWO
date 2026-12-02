@@ -150,3 +150,25 @@ export function startLabel(party: Party): string {
   const n = count(party);
   return n ? `START HIKE · ${n} HIKER${n === 1 ? '' : 'S'}` : 'START HIKE';
 }
+
+/**
+ * TRY AGAIN on Hike Abandoned (43-phase-12f.md, section 13): the same party,
+ * in the same spots, with the trees they started with (their first learned
+ * Tier I). Hikers who aren't in the roster (test hikers) are left out.
+ */
+export function selectionOf(
+  hikers: readonly { id: string; characterId?: string; trails?: { learned: string[] } }[],
+): { party: Party; starts: Starts } {
+  const party: (string | null)[] = [...EMPTY_PARTY];
+  const starts: Record<string, string> = {};
+  let spot = 0;
+  for (const h of hikers) {
+    const id = h.characterId ?? h.id;
+    if (!ROSTER_BY_ID.has(id) || spot >= SPOTS) continue;
+    party[spot++] = id;
+    const trees = TREES_BY_HIKER.get(id)?.trees ?? [];
+    const first = h.trails?.learned.find((step) => /-t1$/.test(step))?.replace(/-t1$/, '');
+    if (first && trees.some((t) => t.id === first)) starts[id] = first;
+  }
+  return { party, starts };
+}

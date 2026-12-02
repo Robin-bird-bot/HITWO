@@ -1,0 +1,270 @@
+/**
+ * The hike's score (43-phase-12f.md, section 11), ported from the prototype's
+ * `summit/score.js` with the same rules (the numbers are `BALANCE.score`).
+ *
+ * - **The tally** (`state.score`) counts challenges faced, each hiker's tries
+ *   and passes, caps gained, items crafted and injuries as they happen.
+ * - **Read at the end:** the party level, the day, and hikers abandoned.
+ * - **The targets scale with the trail:** each is per trail row, the hike's
+ *   middle rows over all its sections (Medium 3 × 5 = 15). A hike that ends
+ *   early uses the rows the party crossed.
+ * - **Seven rows**, each with points and a letter, then the overall grade: P
+ *   when every row is P or better, P+ when one is P+ too, else a letter by
+ *   the average, at most A+. A hike that ends early is always F: F− to F++.
+ */
+import { BALANCE } from '../config/balance';
+import { difficultyOf } from '../config/difficulty';
+import { lastSectionIndex } from './run';
+import { middleRowsFor } from './trail/generate';
+import type { GameState, ScoreTally } from './types';
+
+const S = BALANCE.score;
+
+export type Letter = 'P+' | 'P' | 'A+' | 'A' | 'B' | 'C' | 'D' | 'F';
+export type FailLetter = 'F++' | 'F+' | 'F' | 'F−';
+
+export interface ScoreInputs {
+  attempts: number;
+  passes: number;
+  faced: number;
+  capsGained: number;
+  crafted: number;
+  partyLevel: number;
+  days: number;
+  injuries: number;
+  abandoned: number;
+}
+
+export interface ScoreOptions {
+  /** The trail rows the targets scale with (rows crossed, on a hike that ended early). */
+  trailRows: number;
+  /** The difficulty's share of tiles that hold a challenge (Medium 0.5). */
+  challengeShare: number;
+  partySize: number;
+  reachedSummit: boolean;
+}
+
+export type RowId = 'challenges' | 'caps' | 'crafted' | 'level' | 'days' | 'injuries' | 'abandoned';
+
+export interface ScoreRow {
+  id: RowId;
+  name: string;
+  /** "41/48 ×1.9", "96 / 75", "−2". */
+  shown: string;
+  /** Points (100 is perfect), or null when the row doesn't count (Days on a hike that ended early). */
+  pts: number | null;
+  letter: Letter | null;
+  /** A penalty row (injuries, hikers abandoned): its value shows in pale red. */
+  penalty?: true;
+}
+
+export interface ScoreCard {
+  rows: ScoreRow[];
+  /** The counted rows' points, each at most 100, averaged. */
+  average: number;
+  overall: Letter | FailLetter;
+}
+
+/** A fresh tally, at the start of a hike. */
+export const freshScore = (): ScoreTally => ({
+  faced: 0,
+  attempts: 0,
+  passes: 0,
+  capsGained: 0,
+  crafted: 0,
+  injuries: 0,
+  seen: [],
+});
+
+const tallyOf = (state: GameState): ScoreTally => (state.score ??= freshScore());
+
+/**
+ * A hiker's try at the open challenge. The challenge itself counts as faced
+ * once, however many hikers try it or how often.
+ */
+export function scoreTry(state: GameState, passed: boolean): void {
+  const t = tallyOf(state);
+  t.attempts += 1;
+  if (passed) t.passes += 1;
+  const open = state.challenge;
+  const key = open
+    ? `${state.sectionIndex}:${open.tileId}`
+    : `${state.sectionIndex}:?:${state.day}`;
+  if (!t.seen.includes(key)) {
+    t.seen.push(key);
+    t.faced += 1;
+  }
+}
+
+export function scoreCrafted(state: GameState): void {
+  tallyOf(state).crafted += 1;
+}
+
+export function scoreInjury(state: GameState): void {
+  tallyOf(state).injuries += 1;
+}
+
+/** Caps the party gained in one action (the purse's rise): spending never lowers it. */
+export function scoreCaps(state: GameState, gained: number): void {
+  if (gained > 0) tallyOf(state).capsGained += gained;
+}
+
+function letterFor(pts: number): Letter {
+  for (const [letter, at] of S.letters) if (pts >= at) return letter;
+  return 'F';
+}
+
+/** A row where more is better: points from the value over its P target. */
+function ratioRow(value: number, perfect: number, plus: number): { pts: number; letter: Letter } {
+  const pts = (100 * value) / Math.max(perfect, 1e-9);
+  const letter: Letter = value >= plus ? 'P+' : value >= perfect ? 'P' : letterFor(pts);
+  return { pts, letter };
+}
+
+/** The score card for a tally (the prototype's `scoreHike`, the same rules and numbers). */
+export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
+  const rows = Math.max(1, o.trailRows);
+  const route = Math.max(1, o.challengeShare * rows);
+  const out: ScoreRow[] = [];
+
+  // Challenges passed: X/Y × Z.
+  const rate = t.attempts ? t.passes / t.attempts : 0;
+  const z = Math.min(S.challenges.zCap, t.faced / route);
+  out.push({
+    id: 'challenges',
+    name: 'Challenges passed',
+    shown: `${t.passes}/${t.attempts} ×${z.toFixed(1)}`,
+    ...ratioRow(rate * z, S.challenges.perfect, S.challenges.plus),
+  });
+
+  const capsP = Math.round(S.caps.perfect * rows);
+  const capsPlus = Math.round(S.caps.plus * rows);
+  out.push({
+    id: 'caps',
+    name: 'Caps collected',
+    shown: `${t.capsGained} / ${capsP}`,
+    ...ratioRow(t.capsGained, capsP, capsPlus),
+  });
+
+  const craftP = Math.round(S.crafted.perfect * rows);
+  const craftPlus = Math.round(S.crafted.plus * rows);
+  out.push({
+    id: 'crafted',
+    name: 'Items crafted',
+    shown: `${t.crafted} / ${craftP}`,
+    ...ratioRow(t.crafted, craftP, craftPlus),
+  });
+
+  const levelP = Math.max(1, Math.round(S.level.perfect * rows));
+  out.push({
+    id: 'level',
+    name: 'Party level',
+    shown: `${t.partyLevel} / ${levelP}`,
+    ...ratioRow(t.partyLevel, levelP, levelP + S.level.plusExtra),
+  });
+
+  if (o.reachedSummit) {
+    const daysP = Math.round(S.days.perfect * rows);
+    const daysPlus = Math.round(S.days.plus * rows);
+    const pts = (100 * daysP) / Math.max(1, t.days);
+    out.push({
+      id: 'days',
+      name: 'Days',
+      shown: `${t.days} / ${daysP}`,
+      pts,
+      letter: t.days <= daysPlus ? 'P+' : t.days <= daysP ? 'P' : letterFor(pts),
+    });
+  } else {
+    // A hike that ended early: how long it lasted, with no letter, not counted.
+    out.push({
+      id: 'days',
+      name: 'Days on the trail',
+      shown: `${t.days}`,
+      pts: null,
+      letter: null,
+    });
+  }
+
+  const perHiker = t.injuries / Math.max(1, o.partySize);
+  const injury: Letter = S.injuries.find(([, most]) => perHiker <= most)?.[0] ?? 'F';
+  out.push({
+    id: 'injuries',
+    name: 'Injuries sustained',
+    shown: t.injuries ? `−${t.injuries}` : '0',
+    pts: S.letterPoints[injury],
+    letter: injury,
+    penalty: true,
+  });
+
+  const gone: Letter = S.abandoned[t.abandoned] ?? 'F';
+  out.push({
+    id: 'abandoned',
+    name: 'Hikers abandoned',
+    shown: t.abandoned ? `−${t.abandoned}` : '0',
+    pts: S.letterPoints[gone],
+    letter: gone,
+    penalty: true,
+  });
+
+  // The overall: the counted rows' points, each at most 100, averaged.
+  const counted = out.filter((r): r is ScoreRow & { pts: number } => r.pts !== null);
+  const average = counted.reduce((sum, r) => sum + Math.min(100, r.pts), 0) / counted.length;
+  let overall: Letter | FailLetter;
+  if (!o.reachedSummit) {
+    overall = S.failed.find(([, at]) => average >= at)?.[0] ?? 'F−';
+  } else if (counted.every((r) => r.letter === 'P' || r.letter === 'P+')) {
+    overall = counted.some((r) => r.letter === 'P+') ? 'P+' : 'P';
+  } else {
+    // Better than perfect somewhere can't make up for less than perfect elsewhere: A+ at most.
+    overall = letterFor(average);
+  }
+  return { rows: out, average, overall };
+}
+
+/**
+ * The trail rows a hike's targets scale with: every section's middle rows for
+ * a hike that reached the summit; for one that ended early, the sections
+ * finished plus the rows crossed in the one it ended in.
+ */
+export function trailRowsOf(state: GameState, reachedSummit: boolean): number {
+  const perSection = middleRowsFor(state.difficulty);
+  const sections = lastSectionIndex(state) + 1;
+  if (reachedSummit) return perSection * sections;
+  const reached = Object.values(state.section.tiles)
+    .filter((t) => t.visited)
+    .reduce((most, t) => Math.max(most, t.row), 0);
+  const here = Math.max(
+    reached,
+    ...state.hikers.map((h) => state.section.tiles[h.tileId]?.row ?? 0),
+  );
+  return perSection * state.sectionIndex + Math.min(perSection, here);
+}
+
+/** What the hike's score reads from the state. */
+export function scoreInputs(state: GameState): ScoreInputs {
+  const t = state.score ?? freshScore();
+  return {
+    attempts: t.attempts,
+    passes: t.passes,
+    faced: t.faced,
+    capsGained: t.capsGained,
+    crafted: t.crafted,
+    partyLevel: state.party?.level ?? 1,
+    days: state.day,
+    injuries: t.injuries,
+    abandoned: state.hikers.filter((h) => h.status === 'abandoned').length,
+  };
+}
+
+/** The hike's score card, as it stands (Summit Reached, or Hike Abandoned when it ended early). */
+export function hikeScore(state: GameState): ScoreCard & { partial: boolean; trailRows: number } {
+  const reachedSummit = !!state.summit;
+  const trailRows = trailRowsOf(state, reachedSummit);
+  const card = scoreHike(scoreInputs(state), {
+    trailRows,
+    challengeShare: difficultyOf(state).challengeShare,
+    partySize: state.hikers.length,
+    reachedSummit,
+  });
+  return { ...card, partial: !!state.score?.partial, trailRows };
+}

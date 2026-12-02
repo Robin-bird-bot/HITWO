@@ -1164,6 +1164,31 @@ snd('hike.tally', A, 'Counting up the final numbers on the end screen.',
     'Quick ticks, one per point.', level='soft',
     fn=lambda v: wood(2200, 0.04, 0.8) * 0.6)
 
+# ═══════════════════════════════════════ SUMMIT REACHED AND HIKE ABANDONED ═══
+A = 'Summit Reached and Hike Abandoned'
+snd('score.type', A, 'A score row\'s name types out on the end screen: one per letter.',
+    'A soft typewriter tick.', level='soft', variants=3,
+    fn=lambda v: mix(wood(V(v, 3100, 3350, 2900), 0.035, 1.3) * 0.5, burst(0.008, 2500, 9000, 0.002) * 0.35))
+snd('score.count', A, 'A score row\'s number counts up (half a second).',
+    'Rising ticks.', level='soft',
+    fn=lambda v: chips([67, 69, 71, 72, 74, 76, 77, 79], step=0.06, d=0.035, duty=0.2, vol=0.5, soft=3800))
+snd('score.stamp', A, 'A score row\'s letter stamps down.',
+    'A rubber-stamp thump.',
+    fn=lambda v: mix(thump(95, 0.22, 0.045, 0.7), burst(0.04, 250, 2200, 0.012) * 0.5, wood(420, 0.08, 0.5) * 0.35))
+snd('score.stampP', A, 'A row\'s letter stamps down at P or P+.',
+    'The stamp\'s thump with a bright chime.',
+    fn=lambda v: mix(thump(95, 0.22, 0.045, 0.7), burst(0.04, 250, 2200, 0.012) * 0.5, (tones(lambda m: glock(m, 1.2) * 0.45, [84, 91], 0.07), 0.04)))
+snd('score.overall', A, 'The overall grade stamps in (the screen shakes).',
+    'A bigger stamp with a cymbal swell.', level='loud',
+    fn=lambda v: mix((hp(white(0.9), 4500) * swell(0.9, 0.92, 2.5, 6.0) * 0.35, 0), (thump(70, 0.4, 0.09, 0.6) * 1.2, 0.82), (burst(0.06, 180, 1800, 0.02) * 0.7, 0.82), (hp(white(1.6), 5000) * expdec(1.6, 0.5, 0.002) * 0.25, 0.82)))
+snd('score.fireworks', A, 'Fireworks burst over the summit (A and better).',
+    'Soft pops and crackle.', level='soft',
+    fn=lambda v: verb(mix(*[(mix(thump(140 + 30 * k, 0.12, 0.03, 0.8) * 0.8, burst(0.05, 600, 5000, 0.015) * 0.5), k * 0.35) for k in range(6)],
+                          (grains(2.4, 90, 2500, 9000, env=None) * 0.25, 0.1)), 1.4, 0.25))
+snd('score.flag', A, 'The leader plants the flag at the summit.',
+    'The flag\'s flap.',
+    fn=lambda v: mix(whoosh(0.22, 500, 2200, 1.0, 'pink', 0.4) * 0.7, (burst(0.05, 300, 2600, 0.012) * 0.6, 0.12), (burst(0.04, 400, 3200, 0.01) * 0.45, 0.24)))
+
 # ════════════════════════════════════════════════════════════ PACKING ════
 A = 'Packing machines'
 for k, what in [('tick, stop, ratchet', 'reels'), ('clink, pop, clack', 'taking and bonuses'), ('chime, win, fanfare, drum', 'rows and jackpots'),

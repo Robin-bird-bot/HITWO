@@ -120,7 +120,9 @@ import { PresentFx } from '../presents/PresentFx';
 import { WrapWindow } from '../presents/WrapWindow';
 import { OPEN_WONDER_EVENT, WonderWindow } from '../wonder/WonderWindow';
 import { WeatherScreen } from '../weather/WeatherScreen';
-import { HikeOverScreen } from '../hike/HikeOverScreen';
+import { HikeEnd } from '../summit/HikeEnd';
+import { SummitScreen } from '../summit/SummitScreen';
+import { previewCard, summitPreview, useSummitPreview } from '../summit/summitPreview';
 import { useRunClock } from '../runClock/useRunClock';
 import { StationScreen } from '../station/StationScreen';
 import { ScavengeWindow } from '../scavenge/ScavengeWindow';
@@ -311,16 +313,21 @@ export function GameScreen({
   state,
   onQuit,
   onNewHike,
+  onTryAgain,
   entering = false,
 }: {
   state: GameState;
   onQuit(): void;
-  /** Starts a new hike straight away (from the hike over screen). */
+  /** Starts a new hike straight away (from Summit Reached). */
   onNewHike?(): void;
+  /** Hike Abandoned's TRY AGAIN: a new hike with the same party (43-phase-12f.md, section 13). */
+  onTryAgain?(): void;
   /** Just in from the title or packing: it opens on the loading screen (36-phase-12b.md, section 2). */
   entering?: boolean;
 }) {
   const { section, hikers } = state;
+  // Debug: the end screens with this hike's tally or a sample (43-phase-12f.md, section 12).
+  const preview = useSummitPreview();
   const uiMode = useUiMode();
   const simple = uiMode === 'simple';
   // Simple mode starts with the trail log shrunk.
@@ -2247,10 +2254,20 @@ export function GameScreen({
               )}
 
               {view === 'over' && isHikeOver(state) && (
-                <HikeOverScreen
+                <HikeEnd
                   state={state}
                   onTitle={onQuit}
-                  {...(onNewHike ? { onNewHike } : {})}
+                  onNewHike={state.summit ? onNewHike : (onTryAgain ?? onNewHike)}
+                />
+              )}
+              {preview && (
+                <SummitScreen
+                  key={`${preview.abandoned}-${preview.sample}`}
+                  state={state}
+                  {...previewCard(state, preview)}
+                  abandoned={preview.abandoned}
+                  onTitle={() => summitPreview.set(null)}
+                  onClose={() => summitPreview.set(null)}
                 />
               )}
               {loadingBiome && (

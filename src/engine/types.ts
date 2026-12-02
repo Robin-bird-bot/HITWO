@@ -834,6 +834,25 @@ export interface OpenChallenge {
  * Counts kept over the whole run, for Wonder goals (Nov 6 update, 3c). Saved
  * and migrated like everything else.
  */
+/** What the score counts as the hike goes (43-phase-12f.md, section 11). */
+export interface ScoreTally {
+  /** Challenges the party took on: one each, however many hikers tried. */
+  faced: number;
+  /** Each hiker's try at a challenge, retries included. */
+  attempts: number;
+  /** Each hiker who passed a try. */
+  passes: number;
+  /** Every cap the party gained, from any source (spending doesn't lower it). */
+  capsGained: number;
+  crafted: number;
+  /** Every injury any hiker took, Submit to Injury included. */
+  injuries: number;
+  /** The challenges already counted in `faced` ("section:tile"). */
+  seen: string[];
+  /** Counted only from when scoring arrived (an older save). */
+  partial?: true;
+}
+
 export interface RunCounters {
   /** Challenges each hiker passed and failed (not Risk challenges). */
   passed: Record<HikerId, number>;
@@ -1100,7 +1119,7 @@ export type Action =
       type: 'buy';
       offerId: string;
       hikerId: HikerId;
-      /** Cement Mixer: the line to pave. Scout Report: the tiles to show. */
+      /** Scout Report: the tiles to show. */
       pick?: { lineId?: string; tileIds?: TileId[] };
     }
   /** At a ranger station (free): sell a bag item, or some of one resource, to the shop. */
@@ -1847,6 +1866,11 @@ export interface GameState {
   noChallenges?: true;
   /** Run counters for Wonder goals. */
   counters: RunCounters;
+  /**
+   * The hike's score tally (43-phase-12f.md, section 11). Missing on saves
+   * from before it (the load adds one, marked partial).
+   */
+  score?: ScoreTally;
   /** Trials in progress (at most BALANCE.challenges.maxTrials). */
   trials?: ActiveTrial[];
   /** The snowy, high part of the trail (Phase 11). Until then, a debug toggle. */

@@ -2678,6 +2678,57 @@
    "files": [],
    "bus": "sfx",
    "status": "code"
+  },
+  "score.type": {
+   "files": [
+    "score-type-1",
+    "score-type-2",
+    "score-type-3"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "score.count": {
+   "files": [
+    "score-count"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "score.stamp": {
+   "files": [
+    "score-stamp"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "score.stampP": {
+   "files": [
+    "score-stampP"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "score.overall": {
+   "files": [
+    "score-overall"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "score.fireworks": {
+   "files": [
+    "score-fireworks"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "score.flag": {
+   "files": [
+    "score-flag"
+   ],
+   "bus": "sfx",
+   "status": "made"
   }
  }
 }

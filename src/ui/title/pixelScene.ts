@@ -35,12 +35,12 @@ const BAYER = [
   [3, 11, 1, 9],
   [15, 7, 13, 5],
 ].map((r) => r.map((v) => v / 16));
-const bayer = (x: number, y: number) => BAYER[y & 3]![x & 3]!;
+export const bayer = (x: number, y: number) => BAYER[y & 3]![x & 3]!;
 
-type Rand = () => number;
-type Rgb = [number, number, number];
+export type Rand = () => number;
+export type Rgb = [number, number, number];
 
-function rng(seed: number): Rand {
+export function rng(seed: number): Rand {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) | 0;
@@ -54,22 +54,22 @@ const choose = <X>(r: Rand, list: readonly X[]): X => list[Math.floor(r() * list
 
 // ── Colour ──
 
-const hex = (h: string): Rgb => [
+export const hex = (h: string): Rgb => [
   parseInt(h.slice(1, 3), 16),
   parseInt(h.slice(3, 5), 16),
   parseInt(h.slice(5, 7), 16),
 ];
-const mix = (a: Rgb, b: Rgb, u: number): Rgb => [
+export const mix = (a: Rgb, b: Rgb, u: number): Rgb => [
   a[0] + (b[0] - a[0]) * u,
   a[1] + (b[1] - a[1]) * u,
   a[2] + (b[2] - a[2]) * u,
 ];
-const css = (c: Rgb, alpha = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${alpha})`;
+export const css = (c: Rgb, alpha = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${alpha})`;
 /** A colour as one RGBA pixel. Clamped, so a brightened white (snow) can't wrap round to black. */
 const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
 const u32 = (c: Rgb) => ((255 << 24) | (byte(c[2]) << 16) | (byte(c[1]) << 8) | byte(c[0])) >>> 0;
 const lum = (c: Rgb) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
-const smooth = (u: number) => u * u * (3 - 2 * u);
+export const smooth = (u: number) => u * u * (3 - 2 * u);
 
 /** Palette slots used by the layers. */
 const SLOTS = [
@@ -459,7 +459,7 @@ class Layer {
 }
 
 /** A periodic line: a sum of sines that repeats every `wrap` pixels. */
-function wave(r: Rand, wrap: number, terms: readonly [number, number][]) {
+export function wave(r: Rand, wrap: number, terms: readonly [number, number][]) {
   const ph = terms.map(() => r() * Math.PI * 2);
   return (x: number) =>
     terms.reduce(
@@ -653,9 +653,9 @@ function buildLayers(seed: number): Layer[] {
   return [sky, clouds, hills, far, near, ground, trees];
 }
 
-// ── Hikers and dogs (generic ones, not the game's hikers) ──
+// ── Hikers and dogs (generic ones, not the game's hikers; Summit Reached draws the party with them) ──
 
-const HUMAN = [
+export const HUMAN = [
   [
     '...hh..',
     '..hhhh.',
@@ -686,7 +686,7 @@ const HUMAN = [
   ],
 ];
 const HUMAN_HAIR = HUMAN.map((f) => ['.......', '..hhh..', ...f.slice(2)]);
-const DOG = [
+export const DOG = [
   [
     '.......e..',
     '......dde.',

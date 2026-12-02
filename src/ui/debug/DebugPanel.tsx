@@ -7,6 +7,7 @@
  * stats, resources, traits, the next scavenge, Abundance, conditions,
  * challenges, weather and tonight's night event.
  */
+import { SUMMIT_SAMPLES, summitPreview, type SummitSample } from '../summit/summitPreview';
 import { useState } from 'react';
 import { CARDS, CONDITIONS, ITEMS, SCAVENGE_CARDS, SCAVENGE_CARD_ORDER } from '../../content';
 import { WEATHERS, WEATHER_IDS } from '../../content/weather';
@@ -236,6 +237,7 @@ export function DebugPanel({ state, onQuit, onNewGame, onNewTestHike }: DebugPan
       <EdgeTest state={state} onApply={run} />
 
       <StationDebug state={state} run={run} />
+      <SummitDebug />
 
       <section className={styles.group}>
         <h3 className={styles.heading}>Stats</h3>
@@ -1277,6 +1279,48 @@ function StatsForm({
 }) {
   const [values, setValues] = useState<StatValues>({ ...hiker.stats, injuries: hiker.injuries });
   return <>{children(values, (key, value) => setValues((v) => ({ ...v, [key]: value })))}</>;
+}
+
+/**
+ * Summit Reached and Hike Abandoned (43-phase-12f.md, section 12): open either
+ * end screen over the hike, with this hike's tally or a sample (typical,
+ * strong, perfect, P+), to tune the score's targets.
+ */
+function SummitDebug() {
+  const [sample, setSample] = useState<SummitSample>('hike');
+  return (
+    <section className={styles.group}>
+      <h3 className={styles.heading}>End screens</h3>
+      <div className={styles.row}>
+        <select
+          className={styles.button}
+          aria-label="Score sample"
+          value={sample}
+          onChange={(e) => setSample(e.target.value as SummitSample)}
+        >
+          {SUMMIT_SAMPLES.map((s) => (
+            <option key={s} value={s}>
+              {s === 'hike' ? 'This hike' : s === 'plus' ? 'P+' : s[0]!.toUpperCase() + s.slice(1)}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className={styles.button}
+          onClick={() => summitPreview.set({ abandoned: false, sample })}
+        >
+          SUMMIT SCREEN
+        </button>
+        <button
+          type="button"
+          className={styles.button}
+          onClick={() => summitPreview.set({ abandoned: true, sample })}
+        >
+          HIKE ABANDONED
+        </button>
+      </div>
+    </section>
+  );
 }
 
 /**

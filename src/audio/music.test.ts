@@ -267,7 +267,7 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
       REAL,
     )?.piece;
 
-  it('reads all 17 pieces with their loop points (section 2)', () => {
+  it('reads all 18 pieces with their loop points (section 2; the summit in 43-phase-12f.md)', () => {
     expect(Object.keys(REAL.pieces).sort()).toEqual(
       [
         'meadow',
@@ -287,6 +287,7 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
         'actionI',
         'actionII',
         'actionIII',
+        'summit',
       ].sort(),
     );
     for (const p of Object.values(REAL.pieces)) {
@@ -319,6 +320,16 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
     expect(trail('meadow', 'snow', true)).toEqual({ piece: 'weatherSnow', version: 'main' });
     // Only on the trail.
     expect(chooseMusic({ place: 'station', weather: 'rain' }, REAL)?.piece).toBe('andante');
+  });
+
+  it('43 test 10: wind plays Alphys, and the summit plays Bird That Carries You', () => {
+    const wind = trail('alpine', 'wind');
+    expect(wind?.piece).toBe('weatherWind');
+    expect(REAL.pieces.weatherWind?.versions.main).toBe('ut-alphys');
+    expect(REAL.pieces.weatherWind?.bpm).toBe(99.502);
+    expect(REAL.pieces.weatherWind?.loopEnd).toBe(84.4204);
+    expect(chooseMusic({ place: 'summit' }, REAL)?.piece).toBe('summit');
+    expect(REAL.pieces.summit?.versions.main).toBe('ut-bird-that-carries-you');
   });
 
   it('falls back to the biome’s piece when a weather song is missing', () => {
