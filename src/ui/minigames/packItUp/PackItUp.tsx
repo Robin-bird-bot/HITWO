@@ -11,6 +11,7 @@
  */
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
+import { BALANCE } from '../../../config/balance';
 import { packItUpBot, type PackAction } from '../../../minigames/packItUp/bot';
 import {
   fits,
@@ -41,6 +42,7 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import styles from './PackItUp.module.css';
 
 const art = (f: string) => asset(`minigames/pack-it-up/${f}.png`);
+const PU = BALANCE.minigames.packItUp;
 /** The tray on the right, and a tray cell's size. */
 const TRAY = { x: 172, y: 30, w: 140, h: 158 };
 /** A tray cell's size: bigger when there are fewer pieces left (three to a row). */
@@ -169,16 +171,40 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
         data-picked={(picked === p.id && !demo) || undefined}
         style={{ left: x, top: y, width: w * size, height: h * size }}
       >
-        {cells.map((c, k) => (
-          <span
-            key={k}
-            className={styles.cell}
-            style={{ left: c.col * size, top: c.row * size, width: size, height: size }}
-            onPointerDown={grab ? (e) => startDrag(e, p, c.col, c.row) : undefined}
-            onContextMenu={(e) => e.preventDefault()}
-          />
-        ))}
-        <img className={`${ui.sprite} ${styles.gear}`} src={art(p.gear)} alt="" draggable={false} />
+        {cells.map((c, k) => {
+          // A dark outline only on the piece's outside edges (42-phase-12e.md, section 3).
+          const has = (dc: number, dr: number) =>
+            cells.some((o) => o.col === c.col + dc && o.row === c.row + dr);
+          const item = p.items[k];
+          return (
+            <span
+              key={k}
+              className={styles.cell}
+              data-top={!has(0, -1) || undefined}
+              data-left={!has(-1, 0) || undefined}
+              data-right={!has(1, 0) || undefined}
+              data-bottom={!has(0, 1) || undefined}
+              style={{
+                left: c.col * size,
+                top: c.row * size,
+                width: size,
+                height: size,
+                background: PU.shades[p.shade] ?? PU.shades[0],
+              }}
+              onPointerDown={grab ? (e) => startDrag(e, p, c.col, c.row) : undefined}
+              onContextMenu={(e) => e.preventDefault()}
+            >
+              {item && (
+                <img
+                  className={`${ui.sprite} ${styles.item}`}
+                  src={art(`items/${item}`)}
+                  alt=""
+                  draggable={false}
+                />
+              )}
+            </span>
+          );
+        })}
       </span>
     );
   };

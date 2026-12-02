@@ -3496,6 +3496,30 @@ export const BALANCE = {
       fiveFrom: 4,
       sizes: [2, 3, 3, 4, 4, 4, 5] as const,
       gear: ['map', 'lantern', 'rope', 'sleeping-bag', 'boots', 'pot', 'tent', 'stove'] as const,
+      /**
+       * Every block is an item (42-phase-12e.md, section 3): the 14 × 14
+       * sprites in minigames/pack-it-up/items/, one per cell, no repeats in a
+       * piece. Pieces take these [3] light green shades in turn, so they stay
+       * apart. TODO(wyatt): the shades.
+       */
+      items: [
+        'can',
+        'sock',
+        'apple',
+        'flashlight',
+        'bottle',
+        'mug',
+        'matches',
+        'banana',
+        'paper',
+        'compass',
+        'firstaid',
+        'mitten',
+        'granola',
+        'map',
+        'rope',
+      ] as const,
+      shades: ['#C9D3A8', '#B3C08F', '#DCE4BE'] as const,
       foodSec: 10,
     },
 
