@@ -28,8 +28,9 @@ import {
   drawSprite,
   FLOOR,
   hopHeight,
-  MID,
   obstaclesUp,
+  RUNNER_COLORS,
+  type RunnerColors,
   spriteHeight,
   spriteWidth,
   startRunner,
@@ -116,8 +117,9 @@ export function LoadingScreen({
       data-look={look}
       role="status"
       aria-label={`Loading the ${BIOME_NAMES[biome]}`}
+      style={colorVars(RUNNER_COLORS[biome])}
     >
-      {look === 'runner' ? <Runner /> : <NodeWheel />}
+      {look === 'runner' ? <Runner colors={RUNNER_COLORS[biome]} /> : <NodeWheel />}
       <div className={styles.scan} aria-hidden="true" />
       <p key={tip} className={styles.tip}>
         TIP · {LOADING_TIPS[tip]?.toUpperCase()}
@@ -134,8 +136,19 @@ export function LoadingScreen({
   );
 }
 
+/** The Runner's colors as CSS variables (42-phase-12e.md, section 17). */
+const colorVars = (c: RunnerColors) =>
+  ({
+    '--load-screen': c.screen,
+    '--load-ink': c.ink,
+    '--load-ink2': c.ink2,
+    '--load-mid': c.mid,
+    '--load-light': c.light,
+    '--load-scan': c.scan,
+  }) as CSSProperties;
+
 /** The hiker running and hopping, drawn on a canvas each frame. */
-function Runner() {
+function Runner({ colors }: { colors: RunnerColors }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
   useEffect(() => {
@@ -147,15 +160,15 @@ function Runner() {
     const draw = (now: number) => {
       ctx.clearRect(0, 0, W, H);
       // The floor, its grass edge, and faint hills.
-      ctx.fillStyle = '#52653F';
+      ctx.fillStyle = colors.floor;
       ctx.fillRect(0, FLOOR, W, H - FLOOR);
-      ctx.fillStyle = MID;
+      ctx.fillStyle = colors.mid;
       for (let i = 0; i < W; i += 10) {
         const tall = i % 30 ? 0 : 5;
         ctx.fillRect(i, FLOOR - tall, 5, 5 + tall);
       }
       ctx.fillRect(0, FLOOR + 10, W, 5);
-      ctx.fillStyle = 'rgba(29, 41, 24, 0.12)';
+      ctx.fillStyle = `rgba(${colors.scan}, 0.12)`;
       for (let i = 0; i < 5; i++) {
         const bx = i * 360 - 200;
         ctx.beginPath();
@@ -171,7 +184,14 @@ function Runner() {
         ctx.rect(0, 0, W, FLOOR);
         ctx.clip();
         for (const o of state.obstacles) {
-          drawSprite(ctx, o.kind, o.x - spriteWidth(o.kind) / 2, FLOOR - spriteHeight(o.kind) * up);
+          drawSprite(
+            ctx,
+            o.kind,
+            o.x - spriteWidth(o.kind) / 2,
+            FLOOR - spriteHeight(o.kind) * up,
+            false,
+            colors,
+          );
         }
         ctx.restore();
       }
@@ -182,6 +202,7 @@ function Runner() {
         state.x - spriteWidth('run1') / 2,
         FLOOR - spriteHeight('run1') - hopHeight(state),
         state.dir < 0,
+        colors,
       );
     };
     const tick = (now: number) => {
@@ -196,7 +217,7 @@ function Runner() {
     if (reduced) draw(performance.now());
     else raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [reduced]);
+  }, [reduced, colors]);
   return <canvas ref={canvasRef} className={styles.canvas} width={W} height={H} />;
 }
 

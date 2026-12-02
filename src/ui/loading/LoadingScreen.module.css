@@ -7,8 +7,9 @@
   inset: 0;
   z-index: calc(var(--layer-overlays) + 50);
   overflow: hidden;
-  background: #c3d49a;
-  color: #1d2918;
+  /* The biome's colors (42-phase-12e.md, section 17), set on the screen. */
+  background: var(--load-screen, #c3d49a);
+  color: var(--load-ink, #1d2918);
 }
 
 .screen[data-look='nodeWheel'] {
@@ -30,8 +31,12 @@
   z-index: 1;
   pointer-events: none;
   background:
-    repeating-linear-gradient(0deg, rgba(20, 30, 10, 0.09) 0 2px, transparent 2px 4px),
-    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(20, 30, 10, 0.35));
+    repeating-linear-gradient(
+      0deg,
+      rgba(var(--load-scan, 20, 30, 10), 0.09) 0 2px,
+      transparent 2px 4px
+    ),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(var(--load-scan, 20, 30, 10), 0.35));
 }
 
 .tip {
@@ -64,8 +69,8 @@
   padding: 3px;
   display: flex;
   gap: 3px;
-  border: 4px solid #111a10;
-  background: #3c4e2f;
+  border: 4px solid var(--load-ink2, #111a10);
+  background: var(--load-mid, #3c4e2f);
 }
 
 .bar i {
@@ -73,7 +78,7 @@
 }
 
 .bar i[data-on] {
-  background: #bac995;
+  background: var(--load-light, #bac995);
 }
 
 .label {
@@ -87,7 +92,7 @@
   font-family: var(--font-pixel);
   font-size: 15px;
   letter-spacing: 0.3em;
-  color: #bac995;
+  color: var(--load-light, #bac995);
 }
 
 /* The Node wheel: paper, with fainter lines and no vignette; its tip, bar
