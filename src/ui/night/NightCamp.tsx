@@ -8,11 +8,17 @@
  * bar with rays and confetti, and the bar fills again from 0 with what's
  * left. Then SPEND POINTS (when there are any) and LATER, or CONTINUE. A
  * click or a key skips to the end first.
+ *
+ * Phase 12g (44-phase-12g.md, section 14.3): a level gives a roll, not a
+ * point. At each PARTY LEVEL stamp with a roll waiting the recap pauses and
+ * the reel (LevelReel) plays under the bar; CONTINUE after its points goes on.
+ * A roll that Bonus XP added past tonight's levels plays at the end. A click
+ * or a key skips to the next roll, not past it.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { loop, sfx, type LoopHandle } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
-import { partyOf, treesOf, xpForLevel, type GameState } from '../../engine';
+import { partyOf, treesOf, xpForLevel, type Action, type GameState } from '../../engine';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { Icon } from '../icons/Icon';
 import {
@@ -24,9 +30,11 @@ import {
   recapPlan,
   type CampStep,
 } from './campRecap';
+import { LevelReel } from './LevelReel';
 import styles from './NightCamp.module.css';
 
 const C = BALANCE.ui.overhaul.camp;
+const waitingRolls = (state: GameState) => partyOf(state).rolls ?? [];
 const ROMAN = ['', 'I', 'II', 'III'];
 const CONFETTI = ['#E9B44C', '#9466C4', '#fff3c4', '#E2683C', '#4A8FD4'];
 /** The strip's nights, each this wide (stage px). */
@@ -44,6 +52,7 @@ export function NightCamp({
   onSeen,
   onSpend,
   onDone,
+  onAction,
 }: {
   state: GameState;
   /** At the night's end (the nights roll); otherwise a level-up shown around the station. */
@@ -52,6 +61,8 @@ export function NightCamp({
   onSeen(): void;
   onSpend(): void;
   onDone(): void;
+  /** The reel's rolls and the free trinket's carrier. */
+  onAction(action: Action): void;
 }) {
   const reduced = useReducedMotion();
   // What tonight shows is fixed when it opens.
@@ -68,6 +79,32 @@ export function NightCamp({
   const [barXp, setBarXp] = useState(plan.from.xp);
   const frame = useRef(0);
   const fillSound = useRef<LoopHandle | null>(null);
+  // The level-up reel: the level being rolled (its stamp shows), and whether the reel is up.
+  const [rolling, setRolling] = useState<number | null>(null);
+  const rollingRef = useRef<number | null>(null);
+  const [reelUp, setReelUp] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  const reelTimer = useRef(0);
+  // It landed (the rays spin faster), and the Bonus XP it gave (this reel's, and tonight's).
+  const [won, setWon] = useState(false);
+  const [reelBonus, setReelBonus] = useState(0);
+  const [extraXp, setExtraXp] = useState(0);
+  const [startPoints] = useState(() => partyOf(state).points);
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  });
+
+  /** A level's roll: the recap holds on its stamp, then the reel comes up under the bar. */
+  const openReel = (level: number) => {
+    pausedRef.current = true;
+    setPaused(true);
+    rollingRef.current = level;
+    setRolling(level);
+    clearTimeout(reelTimer.current);
+    reelTimer.current = window.setTimeout(() => setReelUp(true), reduced ? 0 : C.reel.afterStampMs);
+  };
 
   const stopFill = () => {
     cancelAnimationFrame(frame.current);
@@ -110,39 +147,88 @@ export function NightCamp({
       stopFill();
       const before = [...fills].reverse().find((f) => f.levelUp === step.level);
       if (before) setBarXp(before.to);
-    }
+      // A roll waits: hold here for the reel.
+      const next = waitingRolls(stateRef.current)[0];
+      if (next !== undefined) openReel(next);
+    } else if (step.kind === 'done') rollLeftOver();
+  };
+  /** A roll Bonus XP added past tonight's levels (or one left from before) plays at the end. */
+  const rollLeftOver = () => {
+    const next = waitingRolls(stateRef.current)[0];
+    if (next !== undefined) openReel(next);
   };
   const applyRef = useRef(apply);
   useEffect(() => {
     applyRef.current = apply;
   });
 
+  // The timeline: each step at its time, from where it is (a roll pauses it).
   useEffect(() => {
+    if (paused) return;
+    const base = upToRef.current >= 0 ? (steps[upToRef.current]?.at ?? 0) : 0;
     const timers = steps.map((step, i) =>
-      setTimeout(() => {
-        if (i <= upToRef.current) return;
-        upToRef.current = i;
-        applyRef.current(step);
-        setUpTo(i);
-      }, step.at),
+      i <= upToRef.current
+        ? 0
+        : window.setTimeout(
+            () => {
+              if (i <= upToRef.current || pausedRef.current) return;
+              upToRef.current = i;
+              applyRef.current(step);
+              setUpTo(i);
+            },
+            Math.max(0, step.at - base),
+          ),
     );
-    return () => {
-      timers.forEach(clearTimeout);
+    return () => timers.forEach((t) => clearTimeout(t));
+  }, [steps, paused]);
+  useEffect(
+    () => () => {
+      clearTimeout(reelTimer.current);
       cancelAnimationFrame(frame.current);
       fillSound.current?.fadeOut(0.1);
       fillSound.current = null;
-    };
-  }, [steps]);
+    },
+    [],
+  );
 
-  // A click or a key skips to the end (a level-up it passes still plays its jingle).
+  /** The reel's points are in and CONTINUE was pressed: the recap goes on. */
+  const reelDone = () => {
+    setReelUp(false);
+    rollingRef.current = null;
+    setRolling(null);
+    setWon(false);
+    setReelBonus(0);
+    // Past the end, a roll Bonus XP added comes next.
+    if (upToRef.current >= last && waitingRolls(stateRef.current).length) {
+      rollLeftOver();
+      return;
+    }
+    pausedRef.current = false;
+    setPaused(false);
+  };
+
+  // A click or a key skips to the end (a level-up it passes still plays its
+  // jingle), or to the next level-up with a roll waiting. The reel takes its own.
   const skip = () => {
+    if (rollingRef.current !== null) return false;
     if (upToRef.current >= last) return false;
+    const rolls = waitingRolls(stateRef.current).length > 0;
+    const next = rolls
+      ? steps.findIndex((s, i) => i > upToRef.current && s.kind === 'levelUp')
+      : -1;
+    stopFill();
+    if (next >= 0) {
+      upToRef.current = next;
+      setUpTo(next);
+      applyRef.current(steps[next]!);
+      return true;
+    }
     const passed = steps.slice(upToRef.current + 1).some((s) => s.kind === 'levelUp');
     upToRef.current = last;
     setUpTo(last);
-    stopFill();
     setBarXp(plan.to.xp);
     if (passed) sfx('levelUp');
+    rollLeftOver();
     return true;
   };
   const skipRef = useRef(skip);
@@ -164,9 +250,12 @@ export function NightCamp({
   const fill = fillAt?.kind === 'fill' ? fills[fillAt.index] : undefined;
   const levelAt = applied.findLast((s) => s.kind === 'levelUp');
   const leveled = levelAt?.kind === 'levelUp' ? levelAt.level : undefined;
-  const done = upTo >= last;
-  // A level-up's stamp stays until the bar starts filling again.
-  const stamped = leveled !== undefined && (!fill || fill.level < leveled) ? leveled : undefined;
+  const party = partyOf(state);
+  // Done once the timeline has played and every roll is in.
+  const done = upTo >= last && rolling === null && !party.rolls?.length && !party.trinket;
+  // A level-up's stamp stays until the bar starts filling again, or while its roll plays.
+  const stamped =
+    rolling ?? (leveled !== undefined && (!fill || fill.level < leveled) ? leveled : undefined);
 
   const seen = useRef(false);
   useEffect(() => {
@@ -178,15 +267,24 @@ export function NightCamp({
   const level = fill?.level ?? plan.from.level;
   const lo = xpForLevel(level);
   const size = Math.max(1, xpForLevel(level + 1) - lo);
-  const shownXp = done ? plan.to.xp : barXp;
-  const shownLevel = done ? plan.to.level : (leveled ?? level);
+  // At the end the bar is the party's as it is (Bonus XP included).
+  const shownXp = done ? party.xp : barXp + extraXp;
+  const shownLevel = done ? party.level : reelUp && rolling !== null ? rolling : (leveled ?? level);
   const doneLo = xpForLevel(shownLevel);
   const doneSize = Math.max(1, xpForLevel(shownLevel + 1) - doneLo);
-  const into = done ? shownXp - doneLo : stamped !== undefined ? size : Math.round(shownXp) - lo;
-  const ofSize = done ? doneSize : size;
+  // With the reel up, the bar is the new level's: just started, plus its Bonus XP.
+  const into = done
+    ? shownXp - doneLo
+    : reelUp && rolling !== null
+      ? reelBonus
+      : stamped !== undefined
+        ? size
+        : Math.round(shownXp) - lo;
+  const ofSize = done || (reelUp && rolling !== null) ? doneSize : size;
   const width = Math.max(0, Math.min(1, into / ofSize));
 
-  const points = partyOf(state).points;
+  const points = party.points;
+  const gained = Math.max(0, points - startPoints);
   const canSpend = points > 0 && state.hikers.some((h) => h.status !== 'abandoned' && !!treesOf(h));
   const strip = nightStrip(state.day);
   const rolled = !night || has('roll');
@@ -226,8 +324,15 @@ export function NightCamp({
         ))}
       </div>
 
-      <section className={styles.wrap} role="dialog" aria-label="Tonight at camp">
-        {stamped !== undefined && <div className={styles.rays} aria-hidden="true" />}
+      <section
+        className={styles.wrap}
+        role="dialog"
+        aria-label="Tonight at camp"
+        data-reel={reelUp || undefined}
+      >
+        {stamped !== undefined && (
+          <div className={styles.rays} data-won={won || undefined} aria-hidden="true" />
+        )}
 
         {night && (
           <div className={styles.nights} aria-hidden="true">
@@ -269,12 +374,16 @@ export function NightCamp({
         </p>
 
         <div className={styles.xp}>
-          <div className={styles.level} key={shownLevel} data-pop={leveled ?? undefined}>
+          <div className={styles.level} key={`lv-${shownLevel}`} data-pop={leveled ?? undefined}>
             <span>PARTY LV</span>
             <b>{shownLevel}</b>
             {stamped !== undefined && !reduced && <Confetti />}
           </div>
-          <div className={styles.bar} data-flash={stamped ?? undefined}>
+          <div
+            className={styles.bar}
+            data-flash={stamped ?? undefined}
+            data-bonus={(reelUp && reelBonus > 0) || undefined}
+          >
             <i style={{ width: `${width * 100}%` }}>
               <s />
             </i>
@@ -283,17 +392,36 @@ export function NightCamp({
             {Math.max(0, Math.round(into))} / {ofSize} XP
           </span>
           {stamped !== undefined && (
-            <div key={stamped} className={styles.stamp} role="status">
+            <div key={`stamp-${stamped}`} className={styles.stamp} role="status">
               PARTY LEVEL {stamped}!
             </div>
           )}
         </div>
 
+        {reelUp && rolling !== null && (
+          <LevelReel
+            key={rolling}
+            state={state}
+            level={rolling}
+            reduced={reduced}
+            onRoll={() => onAction({ type: 'rollLevel' })}
+            onGive={(hikerId) => onAction({ type: 'giveRollTrinket', hikerId })}
+            onLanded={(e) => {
+              setWon(!!e);
+              if (e?.outcome === 'xp' && e.xp) {
+                const xp = e.xp;
+                setReelBonus((b) => b + xp);
+                setExtraXp((b) => b + xp);
+              }
+            }}
+            onContinue={reelDone}
+          />
+        )}
+
         <div className={styles.news}>
-          {has('news') && plan.points > 0 && (
+          {(has('news') || done) && gained > 0 && (
             <span className={styles.newsChip}>
-              <Icon name="star" size={14} />+{plan.points} point{plan.points === 1 ? '' : 's'} to
-              spend
+              <Icon name="star" size={14} />+{gained} point{gained === 1 ? '' : 's'} to spend
             </span>
           )}
           {has('news') &&

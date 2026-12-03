@@ -65,6 +65,12 @@ import { applyTactical, validateTactical } from './actions/tactical';
 import { scoutAround } from './traits/reveal';
 import { applyPick, pickReason } from './traits/levelUp';
 import { noteXpRows } from './xp';
+import {
+  applyGiveRollTrinket,
+  applyRollLevel,
+  giveRollTrinketReason,
+  rollReason,
+} from './levelRoll';
 import { applySubmitToInjury, validateSubmitToInjury } from './actions/injure';
 import { applyPutOn, applyTakeOff, validatePutOn, validateTakeOff } from './actions/dress';
 import { applyPickUp, applyPutDown, validatePickUp, validatePutDown } from './actions/carry';
@@ -135,6 +141,10 @@ export function validateAction(state: GameState, action: Action): string | null 
   if (action.type === 'star') return null;
   // The camp recap only marks what the party bar showed.
   if (action.type === 'campRecap') return null;
+  // The level-up reel rolls for the party (at night, or checking in at a station).
+  if (action.type === 'rollLevel') return rollReason(state) ?? null;
+  if (action.type === 'giveRollTrinket')
+    return giveRollTrinketReason(state, action.hikerId) ?? null;
   // Nobody can act any more (the debug panel still works).
   if (action.type !== 'debug' && isHikeOver(state)) return 'The hike is over.';
   // An open scavenge waits for a card before anything else happens.
@@ -385,6 +395,12 @@ export function applyAction(state: GameState, action: Action): GameState {
       party.recap = { xp: party.xp, level: party.level, eventId: draft.nextEventId };
       break;
     }
+    case 'rollLevel':
+      applyRollLevel(draft);
+      break;
+    case 'giveRollTrinket':
+      applyGiveRollTrinket(draft, action.hikerId);
+      break;
     case 'buy':
       applyBuy(draft, action);
       break;

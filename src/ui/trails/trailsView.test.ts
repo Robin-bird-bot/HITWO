@@ -13,7 +13,10 @@ describe('the Skill Trails view', () => {
     const view = trailsView(s, hiker(s, 'finn'));
     const leader = view[0]!.steps;
     expect(leader.map((x) => x.state)).toEqual(['learned', 'notYet', 'notYet']);
-    expect(leader[1]).toMatchObject({ needLevel: BALANCE.trails.unlockLevel[2], cost: 1 });
+    expect(leader[1]).toMatchObject({
+      needLevel: BALANCE.trails.unlockLevel[2],
+      cost: BALANCE.trails.cost.tier2,
+    });
     // Another tree's Tier 1: open at any level, for 2 points.
     expect(view[1]!.steps[0]).toMatchObject({ state: 'open', cost: BALANCE.trails.cost.openTree });
   });

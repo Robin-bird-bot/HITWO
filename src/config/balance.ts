@@ -1153,14 +1153,40 @@ export const BALANCE = {
    * TODO(wyatt): every number here is a first guess.
    */
   trails: {
-    /** Points each party level gives. */
-    pointsPerLevel: 1,
+    /**
+     * Each party level gives a roll for skill points (44-phase-12g.md, section
+     * 14.1). TODO(wyatt): every number here is a first guess.
+     */
+    levelRoll: {
+      /**
+       * The points a roll can give by the level just reached (up to `upTo`):
+       * weights among the point outcomes.
+       */
+      bands: [
+        { upTo: 2, points: { 1: 70, 2: 22, 3: 8 } },
+        { upTo: 4, points: { 1: 35, 2: 45, 3: 17, 4: 3 } },
+        { upTo: 6, points: { 2: 35, 3: 42, 4: 18, 5: 5 } },
+        { upTo: 999, points: { 3: 45, 4: 38, 5: 17 } },
+      ] as readonly { upTo: number; points: Readonly<Record<number, number>> }[],
+      /** Bonus XP + roll again, at every level. */
+      bonusXp: 0.06,
+      /** Free trinket + roll again, at every level. */
+      trinket: 0.015,
+      /** Bonus XP: this share of the XP the next level needs. */
+      bonusShare: 0.2,
+      /** The free trinket's Quality. */
+      trinketQuality: 3,
+      /** Every bag full: caps instead of the trinket (Claude's call). */
+      fullBagCaps: 5,
+    },
     /**
      * What a step costs, unless the step sets its own: Tier 2, Tier 3, and
      * another tree's Tier 1. `level`: pressing a learned step again for its
-     * next level (26-fixes-and-wyatt-trees.md, section 5.1). TODO(wyatt): [1].
+     * next level (26-fixes-and-wyatt-trees.md, section 5.1). Tier II and III
+     * cost more since Phase 12g (44-phase-12g.md, section 14.2).
+     * TODO(wyatt): [2], [3], [2] and [1].
      */
-    cost: { tier2: 1, tier3: 2, openTree: 2, level: 1 },
+    cost: { tier2: 2, tier3: 3, openTree: 2, level: 1 },
     /** The party level each tier needs (Tier 1: any). */
     unlockLevel: { 2: 2, 3: 4 },
     /**
@@ -5794,6 +5820,36 @@ export const BALANCE = {
         coverSolid: 0.85,
         fireflies: 26,
         dealGapMs: 110,
+        /**
+         * The level-up reel (44-phase-12g.md, section 14.3), stage px and
+         * seconds. It opens `afterStampMs` after a PARTY LEVEL stamp; a
+         * special lands, then the reel spins again after `againMs`.
+         * TODO(wyatt): every bracketed number in 14.3.
+         */
+        reel: {
+          afterStampMs: 900,
+          width: 1080,
+          height: 176,
+          tileW: 128,
+          tileH: 140,
+          gap: 12,
+          /** Tiles in the strip, drawn from the roll's own odds. */
+          tiles: 90,
+          speed: 2600,
+          hintAfterSec: 4,
+          stopSec: 2.4,
+          /** It lands about this many tiles on from where STOP was pressed. */
+          landTiles: 26,
+          settleSec: 0.26,
+          againMs: 2200,
+          /** Reduced motion: the result fades in after this long. */
+          fadeMs: 350,
+          /** The tick as a tile passes the marker: a square wave, these two pitches in turn. */
+          tick: { lowHz: 1100, highHz: 1500, sec: 0.04, volume: 0.05 },
+          /** Landing on points this rare plays card.reveal.rare, this rare card.reveal.veryRare. */
+          rare: 0.2,
+          veryRare: 0.06,
+        },
       },
       /**
        * When everyone has acted (36-phase-12b.md, section 7): the big button

@@ -129,6 +129,21 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       pushEvent(state, { kind: 'debug', note: `+${op.xp} party XP` });
       break;
     }
+    case 'forceRoll': {
+      // The next level-up roll lands on this (44-phase-12g.md, section 14.4).
+      if (op.outcome === null) delete state.forceRoll;
+      else state.forceRoll = op.outcome;
+      const what =
+        op.outcome === null
+          ? 'by chance'
+          : op.outcome === 'xp'
+            ? 'on Bonus XP'
+            : op.outcome === 'trinket'
+              ? 'on a free trinket'
+              : `on +${op.outcome} points`;
+      pushEvent(state, { kind: 'debug', note: `The next level-up roll lands ${what}` });
+      break;
+    }
     case 'partyPoints': {
       const party = (state.party ??= { xp: 0, level: 0, points: 0 });
       party.points = Math.max(0, party.points + Math.floor(op.points));

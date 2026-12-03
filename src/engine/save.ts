@@ -34,7 +34,7 @@ import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 35;
+export const SAVE_VERSION = 36;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -159,6 +159,13 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
     for (const h of state.hikers ?? []) {
       for (const c of h.conditions ?? []) if (c.id === 'inspired') c.id = 'happy';
     }
+    return save;
+  },
+  // Phase 12g (44-phase-12g.md, section 14.4): levels give rolls now. Levels
+  // an older save reached keep the points they gave, and owe no rolls.
+  35: (save) => {
+    const state = save as unknown as GameState;
+    if (state.party) delete state.party.rolls;
     return save;
   },
 };
@@ -418,7 +425,8 @@ function skillTrails(save: SaveData): SaveData {
   const next: SaveData = {
     ...save,
     hikers: upgraded,
-    party: { xp, level, points: level * BALANCE.trails.pointsPerLevel },
+    // Then a level gave 1 point.
+    party: { xp, level, points: level },
   };
   delete next.traitPick;
   return next;
