@@ -5,6 +5,8 @@ import '@fontsource-variable/dm-sans';
 import '@fontsource/fraunces/latin-600-italic.css';
 // The TrailMate item cards' text (31-trailmate-item-cards.md, section 1).
 import '@fontsource/pixelify-sans/latin-400.css';
+// The trail passes and the menu's small labels (46-menu-and-trail-passes.md, section 2.2).
+import '@fontsource/pixelify-sans/latin-700.css';
 // The station's sign at check-in (36-phase-12b.md, section 6).
 import '@fontsource/alfa-slab-one/latin-400.css';
 import './styles/tokens.css';

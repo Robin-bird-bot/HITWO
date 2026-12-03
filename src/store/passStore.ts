@@ -1,0 +1,192 @@
+/**
+ * The trail passes on this computer, for the UI (46-menu-and-trail-passes.md,
+ * section 3): a small external store over `passes.ts`, like the game store.
+ * It keeps each pass's record as its hikes start, open and end (through the
+ * game store's hooks), moves the old single autosave into the first pass's
+ * Slot 1, and reads and adds save codes.
+ */
+import type { GameState, LoadResult } from '../engine';
+import type { StorageLike } from './autosave';
+import type { GameStoreHooks, SlotRef } from './gameStore';
+import {
+  adoptWaiting,
+  deletePass,
+  editPass,
+  makePass,
+  putPass,
+  readPasses,
+  readSlotText,
+  recordEnd,
+  recordStart,
+  SLOT_INDEXES,
+  touchSlot,
+  waitingAutosave,
+  writePasses,
+  type PassInput,
+  type PassList,
+  type PassResult,
+  type SlotIndex,
+  type TrailPass,
+} from './passes';
+import { deserialize } from '../engine';
+import {
+  encodeSaveCode,
+  importPass,
+  type CodeRead,
+  type ImportMode,
+  type ImportResult,
+} from './saveCode';
+
+export interface PassSnapshot {
+  list: PassList;
+  /** The stored list couldn't be read (section 3.6). */
+  broken: boolean;
+  /** An old hike in progress waits for the first pass's Slot 1 (section 3.5). */
+  waiting: boolean;
+  /** The pass picked this launch, or null on Who's Hiking at launch. */
+  active: TrailPass | null;
+}
+
+export interface PassStore {
+  getSnapshot(): PassSnapshot;
+  subscribe(listener: () => void): () => void;
+  /** Fills out a new pass and picks it (section 2.4). The waiting hike goes in its Slot 1. */
+  make(input: PassInput): PassResult;
+  edit(id: string, input: PassInput): PassResult;
+  /** Deletes a pass and its slot saves. */
+  remove(id: string): void;
+  /** Picks a pass on Who's Hiking: it's the active one, and remembered as the last. */
+  pick(id: string): void;
+  /** A pass's save code: the pass and its slots' save texts. */
+  saveCode(id: string): string | null;
+  /** Adds a read save code's pass (section 2.7). It isn't picked. */
+  importCode(read: Extract<CodeRead, { ok: true }>, mode: ImportMode): ImportResult;
+  /** A slot's game, read without opening it (for the menu's lines and the slots' art). */
+  peekSlot(passId: string, slot: SlotIndex): LoadResult;
+  /** The game store's hooks: they keep the record. */
+  readonly gameHooks: GameStoreHooks;
+}
+
+export function createPassStore({
+  storage,
+  now,
+  rand,
+}: {
+  storage: StorageLike | undefined;
+  /** The time, as an ISO string. */
+  now: () => string;
+  rand: () => number;
+}): PassStore {
+  const read = readPasses(storage, now());
+  let list = read.list;
+  let waiting: GameState | null = list.passes.length === 0 ? waitingAutosave(storage) : null;
+  let active: string | null = null;
+  const listeners = new Set<() => void>();
+
+  const snapshotOf = (): PassSnapshot => ({
+    list,
+    broken: read.broken,
+    waiting: !!waiting,
+    active: list.passes.find((p) => p.id === active) ?? null,
+  });
+  let snapshot = snapshotOf();
+
+  const commit = (next: PassList) => {
+    list = next;
+    writePasses(storage, list);
+    snapshot = snapshotOf();
+    for (const l of listeners) l();
+  };
+  const passOf = (id: string) => list.passes.find((p) => p.id === id);
+  /** Changes one pass's record, saving only when something changed. */
+  const update = (id: string, change: (p: TrailPass) => TrailPass) => {
+    const p = passOf(id);
+    if (!p) return;
+    const next = change(p);
+    if (next !== p) commit(putPass(list, next));
+  };
+
+  const peeks = new Map<string, { text: string | null; result: LoadResult }>();
+
+  return {
+    getSnapshot: () => snapshot,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    make(input) {
+      const made = makePass(list, input, { now: now(), rand });
+      if (!made.ok) return made;
+      let pass = made.pass;
+      if (waiting) {
+        const adopted = adoptWaiting(storage, pass, waiting, now());
+        if (adopted) {
+          pass = adopted;
+          waiting = null;
+        }
+      }
+      active = pass.id;
+      commit({ ...putPass(made.list, pass), last: pass.id });
+      return { ok: true, list, pass };
+    },
+    edit(id, input) {
+      const edited = editPass(list, id, input);
+      if (edited.ok) commit(edited.list);
+      return edited;
+    },
+    remove(id) {
+      if (active === id) active = null;
+      commit(deletePass(storage, list, id));
+    },
+    pick(id) {
+      if (!passOf(id)) return;
+      active = id;
+      commit({ ...list, last: id });
+    },
+    saveCode(id) {
+      const pass = passOf(id);
+      if (!pass) return null;
+      const texts = SLOT_INDEXES.map((i) => readSlotText(storage, id, i)) as [
+        string | null,
+        string | null,
+        string | null,
+      ];
+      return encodeSaveCode(pass, texts);
+    },
+    importCode(code, mode) {
+      const added = importPass(storage, list, code, mode, rand);
+      if (added.ok) commit(added.list);
+      return added;
+    },
+    peekSlot(passId, slot) {
+      const text = readSlotText(storage, passId, slot);
+      const key = `${passId}/${slot}`;
+      const hit = peeks.get(key);
+      if (hit && hit.text === text) return hit.result;
+      const result = deserialize(text);
+      peeks.set(key, { text, result });
+      return result;
+    },
+    gameHooks: {
+      opened({ passId, slot }: SlotRef, state) {
+        update(passId, (p) => {
+          const touched = touchSlot(p, slot, state, now());
+          return state ? recordEnd(touched, slot, state) : touched;
+        });
+      },
+      started({ passId, slot }, state) {
+        update(passId, (p) => recordStart(p, slot, state, now()));
+      },
+      changed({ passId, slot }, state) {
+        update(passId, (p) => {
+          const ended = recordEnd(p, slot, state);
+          if (ended !== p) return ended;
+          // Into the next biome: the pass's footer follows.
+          return p.record.lastBiome === state.section.biome
+            ? p
+            : { ...p, record: { ...p.record, lastBiome: state.section.biome } };
+        });
+      },
+    },
+  };
+}

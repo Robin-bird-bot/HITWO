@@ -2,6 +2,12 @@
  * Holds the current game, applies actions and autosaves after each one.
  * The UI reads state and dispatches actions through this (CLAUDE.md rule 1);
  * Phase 3 connects it to React with useSyncExternalStore.
+ *
+ * It opens one hike slot at a time (46-menu-and-trail-passes.md, section
+ * 3.2): `open(passId, slot)` loads that slot's save, `newGame` writes to the
+ * open slot, every action autosaves to it, and `close()` lets it go. The pass
+ * store keeps each pass's record through the hooks, so this file doesn't
+ * need to know about passes.
  */
 import {
   applyAction,
@@ -10,47 +16,109 @@ import {
   type GameState,
   type LoadFailure,
 } from '../engine';
-import { loadAutosave, writeAutosave, type StorageLike } from './autosave';
+import type { StorageLike } from './autosave';
+import { readSlot, writeSlot, type SlotIndex } from './passes';
 
 export type DispatchResult = { ok: true } | { ok: false; reason: string };
 
+/** Which pass's slot is open. */
+export interface SlotRef {
+  passId: string;
+  slot: SlotIndex;
+}
+
+/** What the pass store hears about. */
+export interface GameStoreHooks {
+  /** A slot was opened: its game, or null when it holds none or can't be read. */
+  opened?(at: SlotRef, state: GameState | null): void;
+  /** A new hike started in the open slot. */
+  started?(at: SlotRef, state: GameState): void;
+  /** An action changed the open slot's game. */
+  changed?(at: SlotRef, state: GameState): void;
+}
+
 export interface GameStore {
-  /** The game in progress, or null before one starts. */
+  /** The open slot's game, or null (no slot open, an empty slot, or one that can't be read). */
   getState(): GameState | null;
-  /** Why the autosave couldn't be loaded at start-up, if there was one that couldn't. */
+  /** Why the open slot's save couldn't be loaded, if it held one that couldn't. */
   readonly loadProblem: LoadFailure | null;
   /** True when the browser refused the most recent save. */
   lastSaveFailed(): boolean;
+  /** The open slot, or null. */
+  where(): SlotRef | null;
+  /** Opens a slot: its save is loaded, and every change saves to it. */
+  open(passId: string, slot: SlotIndex): void;
+  /** Lets the open slot go. */
+  close(): void;
   dispatch(action: Action): DispatchResult;
-  /** Starts a new game, replacing the autosave. */
+  /**
+   * Starts a new game in the open slot, replacing its save. With no slot
+   * open, it plays without saving.
+   */
   newGame(state: GameState): void;
   subscribe(listener: () => void): () => void;
 }
 
-export function createGameStore({ storage }: { storage: StorageLike | undefined }): GameStore {
-  const loaded = loadAutosave(storage);
-  let state: GameState | null = loaded.ok ? loaded.state : null;
+export function createGameStore({
+  storage,
+  hooks = {},
+}: {
+  storage: StorageLike | undefined;
+  hooks?: GameStoreHooks;
+}): GameStore {
+  let at: SlotRef | null = null;
+  let state: GameState | null = null;
+  let problem: LoadFailure | null = null;
   let saveFailed = false;
   const listeners = new Set<() => void>();
-
-  const commit = (next: GameState) => {
-    state = next;
-    saveFailed = !writeAutosave(storage, next);
+  const tell = () => {
     for (const listener of listeners) listener();
+  };
+
+  const save = (next: GameState) => {
+    saveFailed = !at || !writeSlot(storage, at.passId, at.slot, next);
   };
 
   return {
     getState: () => state,
-    loadProblem: !loaded.ok && loaded.reason !== 'empty' ? loaded.reason : null,
+    get loadProblem() {
+      return problem;
+    },
     lastSaveFailed: () => saveFailed,
+    where: () => at,
+    open(passId, slot) {
+      at = { passId, slot };
+      const loaded = readSlot(storage, passId, slot);
+      state = loaded.ok ? loaded.state : null;
+      problem = !loaded.ok && loaded.reason !== 'empty' ? loaded.reason : null;
+      saveFailed = false;
+      hooks.opened?.(at, state);
+      tell();
+    },
+    close() {
+      at = null;
+      state = null;
+      problem = null;
+      saveFailed = false;
+      tell();
+    },
     dispatch(action) {
       if (!state) return { ok: false, reason: 'There’s no hike in progress.' };
       const reason = validateAction(state, action);
       if (reason) return { ok: false, reason };
-      commit(applyAction(state, action));
+      state = applyAction(state, action);
+      save(state);
+      if (at) hooks.changed?.(at, state);
+      tell();
       return { ok: true };
     },
-    newGame: commit,
+    newGame(next) {
+      state = next;
+      problem = null;
+      save(next);
+      if (at) hooks.started?.(at, next);
+      tell();
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

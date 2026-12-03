@@ -1,0 +1,521 @@
+/**
+ * Trail passes and their hike slots (46-menu-and-trail-passes.md, section 3).
+ *
+ * Each player on this computer has a trail pass: their own record, caps,
+ * unlocks and 3 hike slots. The list lives under one key; each slot's game
+ * under its own, `serialize`d exactly as the old single autosave was. Pure
+ * functions over a `StorageLike`, like `autosave.ts`: every storage call is
+ * in try/catch, so a private window or full storage never crashes the game.
+ */
+import { BALANCE } from '../config/balance';
+import type { DifficultyId } from '../config/difficulty';
+import { BIOME_IDS } from '../content/biomes';
+import { PATCHES, type PatchId } from '../content/patches';
+import { ROSTER } from '../content/roster';
+import {
+  deserialize,
+  isHikeOver,
+  serialize,
+  type BiomeId,
+  type GameState,
+  type HikerId,
+  type LoadResult,
+} from '../engine';
+import { runBiomes } from '../engine/run';
+import { hikeScore } from '../engine/score';
+import { AUTOSAVE_KEY, loadAutosave, type StorageLike } from './autosave';
+
+const W = BALANCE.ui.who;
+
+export const PASS_VERSION = 1;
+export const PASSES_KEY = 'hike-in-the-woods/passes';
+
+export type PassColor = keyof typeof W.passColors;
+export const PASS_COLORS = Object.keys(W.passColors) as PassColor[];
+export const passColorHex = (c: PassColor): string => W.passColors[c] ?? W.passColors.blue;
+
+/** A pass's place for a hike: 0, 1 or 2 (shown as Slot 1–3). */
+export type SlotIndex = 0 | 1 | 2;
+export const SLOT_INDEXES: readonly SlotIndex[] = [0, 1, 2];
+
+export type { PatchId };
+
+export interface SlotInfo {
+  /** More modes later. */
+  mode: 'standard';
+  /** Medium until the Standard window (section 12). */
+  difficulty: DifficultyId;
+  /** ISO date. */
+  started: string;
+  seed: number;
+  /** The hike has ended. */
+  over: boolean;
+  /** Its end is already in the pass's record. */
+  recorded: boolean;
+}
+
+export interface PassRecord {
+  /** Hikes started. */
+  hikes: number;
+  /** Hikes that ended: the summit, or abandoned. */
+  finished: number;
+  summits: number;
+  /** The best finished hike, by its score's average. */
+  best: { average: number; letter: string } | null;
+  /** Every biome a hike of this pass has reached. */
+  biomes: BiomeId[];
+  lastBiome: BiomeId | null;
+}
+
+export type Slots = [SlotInfo | null, SlotInfo | null, SlotInfo | null];
+
+export interface TrailPass {
+  /** 'p_' + 10 base-36 characters; kept when moved by save code. */
+  id: string;
+  /** NO. 001 on the card. */
+  no: number;
+  /** 1–12 characters. */
+  name: string;
+  color: PassColor;
+  /** The photo on the pass and the menu chip. */
+  favorite: HikerId;
+  /** ISO date. */
+  created: string;
+  lastPlayed: string | null;
+  lastSlot: SlotIndex | null;
+  slots: Slots;
+  record: PassRecord;
+  /** Golden and prismatic caps: 0 until the Shop. */
+  caps: { gold: number; prism: number };
+  /** No unlocking yet (07-characters.md: for now every character is unlocked). */
+  unlocked: 'all';
+  patches: PatchId[];
+}
+
+export interface PassList {
+  passVersion: typeof PASS_VERSION;
+  passes: TrailPass[];
+  /** The pass picked last. */
+  last: string | null;
+}
+
+export const emptyPassList = (): PassList => ({
+  passVersion: PASS_VERSION,
+  passes: [],
+  last: null,
+});
+
+export const slotKey = (passId: string, slot: SlotIndex): string =>
+  `hike-in-the-woods/slot/${passId}/${slot + 1}`;
+export const brokenKey = (day: string): string => `hike-in-the-woods/passes-broken-${day}`;
+
+/** "2026-12-03", for keys. */
+export const dayOf = (iso: string): string => iso.slice(0, 10);
+
+// ---------------------------------------------------------------- storage
+
+function get(storage: StorageLike | undefined, key: string): string | null {
+  if (!storage) return null;
+  try {
+    return storage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function set(storage: StorageLike | undefined, key: string, value: string): boolean {
+  if (!storage) return false;
+  try {
+    storage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function remove(storage: StorageLike | undefined, key: string): boolean {
+  if (!storage) return false;
+  try {
+    storage.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// ------------------------------------------------------------ the shape
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const num = (v: unknown, or = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : or);
+const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
+const isSlot = (v: unknown): v is SlotIndex => v === 0 || v === 1 || v === 2;
+const isBiome = (v: unknown): v is BiomeId =>
+  typeof v === 'string' && (BIOME_IDS as readonly string[]).includes(v);
+const isColor = (v: unknown): v is PassColor =>
+  typeof v === 'string' && (PASS_COLORS as readonly string[]).includes(v);
+const PATCH_IDS = PATCHES.map((p) => p.id) as readonly string[];
+
+function slotInfoFrom(v: unknown): SlotInfo | null {
+  if (!isRecord(v)) return null;
+  return {
+    mode: 'standard',
+    difficulty: (str(v.difficulty) as DifficultyId | null) ?? 'medium',
+    started: str(v.started) ?? new Date(0).toISOString(),
+    seed: num(v.seed),
+    over: v.over === true,
+    recorded: v.recorded === true,
+  };
+}
+
+/**
+ * A stored or pasted pass, checked and filled in where a field is missing
+ * (so a later version's extra fields never break it). Null when it has no
+ * id or name.
+ */
+export function normalizePass(v: unknown): TrailPass | null {
+  if (!isRecord(v)) return null;
+  const id = str(v.id);
+  const name = str(v.name);
+  if (!id || !name) return null;
+  const r = isRecord(v.record) ? v.record : {};
+  const best = isRecord(r.best) ? r.best : null;
+  const slots = Array.isArray(v.slots) ? v.slots : [];
+  const caps = isRecord(v.caps) ? v.caps : {};
+  return {
+    id,
+    no: Math.max(1, Math.round(num(v.no, 1))),
+    name,
+    color: isColor(v.color) ? v.color : 'blue',
+    favorite: str(v.favorite) ?? 'finn',
+    created: str(v.created) ?? new Date(0).toISOString(),
+    lastPlayed: str(v.lastPlayed),
+    lastSlot: isSlot(v.lastSlot) ? v.lastSlot : null,
+    slots: [slotInfoFrom(slots[0]), slotInfoFrom(slots[1]), slotInfoFrom(slots[2])],
+    record: {
+      hikes: num(r.hikes),
+      finished: num(r.finished),
+      summits: num(r.summits),
+      best:
+        best && typeof best.average === 'number' && typeof best.letter === 'string'
+          ? { average: best.average, letter: best.letter }
+          : null,
+      biomes: Array.isArray(r.biomes) ? r.biomes.filter(isBiome) : [],
+      lastBiome: isBiome(r.lastBiome) ? r.lastBiome : null,
+    },
+    caps: { gold: num(caps.gold), prism: num(caps.prism) },
+    unlocked: 'all',
+    patches: Array.isArray(v.patches)
+      ? (v.patches.filter((p) => typeof p === 'string' && PATCH_IDS.includes(p)) as PatchId[])
+      : [],
+  };
+}
+
+export interface PassesRead {
+  list: PassList;
+  /** The stored list couldn't be read: its text is kept under `passes-broken-<date>`. */
+  broken: boolean;
+  /** No list was stored yet (the first launch with passes). */
+  fresh: boolean;
+}
+
+/** The passes on this computer (section 3.2, with 3.6's failure handling). */
+export function readPasses(storage: StorageLike | undefined, now: string): PassesRead {
+  const raw = get(storage, PASSES_KEY);
+  if (raw === null) return { list: emptyPassList(), broken: false, fresh: true };
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (!isRecord(v) || v.passVersion !== PASS_VERSION || !Array.isArray(v.passes)) {
+      throw new Error('not a pass list');
+    }
+    const passes = v.passes.map(normalizePass).filter((p): p is TrailPass => !!p);
+    const last = str(v.last);
+    return {
+      list: {
+        passVersion: PASS_VERSION,
+        passes,
+        last: last && passes.some((p) => p.id === last) ? last : null,
+      },
+      broken: false,
+      fresh: false,
+    };
+  } catch {
+    set(storage, brokenKey(dayOf(now)), raw);
+    return { list: emptyPassList(), broken: true, fresh: false };
+  }
+}
+
+/** Saves the list. False when the browser refused. */
+export const writePasses = (storage: StorageLike | undefined, list: PassList): boolean =>
+  set(storage, PASSES_KEY, JSON.stringify(list));
+
+// ---------------------------------------------------------- the passes
+
+export interface PassInput {
+  name: string;
+  color: PassColor;
+  favorite: HikerId;
+}
+
+export type PassError = 'name' | 'full' | 'missing';
+
+/** A name as it's kept: trimmed, inner runs of spaces made one. */
+export const cleanName = (name: string): string => name.trim().replace(/\s+/g, ' ');
+export const nameOk = (name: string): boolean => {
+  const n = cleanName(name);
+  return n.length >= 1 && n.length <= W.nameMax;
+};
+
+/** The next pass number on this computer: one more than the highest. */
+export const nextNo = (list: PassList): number =>
+  list.passes.reduce((m, p) => Math.max(m, p.no), 0) + 1;
+
+/** A new id, 'p_' + 10 base-36 characters, not already in the list. */
+export function newPassId(list: PassList, rand: () => number): string {
+  for (;;) {
+    let id = 'p_';
+    for (let i = 0; i < 10; i++) id += Math.floor(rand() * 36).toString(36);
+    if (!list.passes.some((p) => p.id === id)) return id;
+  }
+}
+
+const freshRecord = (): PassRecord => ({
+  hikes: 0,
+  finished: 0,
+  summits: 0,
+  best: null,
+  biomes: [],
+  lastBiome: null,
+});
+
+export type PassResult =
+  { ok: true; list: PassList; pass: TrailPass } | { ok: false; error: PassError };
+
+/** Fills out a new pass (section 2.4). At most 6. */
+export function makePass(
+  list: PassList,
+  input: PassInput,
+  { now, rand }: { now: string; rand: () => number },
+): PassResult {
+  if (!nameOk(input.name)) return { ok: false, error: 'name' };
+  if (list.passes.length >= W.maxPasses) return { ok: false, error: 'full' };
+  const pass: TrailPass = {
+    id: newPassId(list, rand),
+    no: nextNo(list),
+    name: cleanName(input.name),
+    color: input.color,
+    favorite: input.favorite,
+    created: now,
+    lastPlayed: null,
+    lastSlot: null,
+    slots: [null, null, null],
+    record: freshRecord(),
+    caps: { gold: 0, prism: 0 },
+    unlocked: 'all',
+    patches: [],
+  };
+  return { ok: true, list: { ...list, passes: [...list.passes, pass] }, pass };
+}
+
+/** Changes a pass's name, color and favorite (Manage Passes' Edit). */
+export function editPass(list: PassList, id: string, input: PassInput): PassResult {
+  const at = list.passes.findIndex((p) => p.id === id);
+  if (at < 0) return { ok: false, error: 'missing' };
+  if (!nameOk(input.name)) return { ok: false, error: 'name' };
+  const pass = {
+    ...list.passes[at]!,
+    name: cleanName(input.name),
+    color: input.color,
+    favorite: input.favorite,
+  };
+  const passes = [...list.passes];
+  passes[at] = pass;
+  return { ok: true, list: { ...list, passes }, pass };
+}
+
+/** Deletes a pass and its slot saves from this computer. */
+export function deletePass(storage: StorageLike | undefined, list: PassList, id: string): PassList {
+  for (const slot of SLOT_INDEXES) remove(storage, slotKey(id, slot));
+  return {
+    ...list,
+    passes: list.passes.filter((p) => p.id !== id),
+    last: list.last === id ? null : list.last,
+  };
+}
+
+/** Replaces one pass in the list (by id). */
+export const putPass = (list: PassList, pass: TrailPass): PassList => ({
+  ...list,
+  passes: list.passes.map((p) => (p.id === pass.id ? pass : p)),
+});
+
+/** The first color no pass uses yet (the form's start), or the first. */
+export const freeColor = (list: PassList): PassColor =>
+  PASS_COLORS.find((c) => !list.passes.some((p) => p.color === c)) ?? PASS_COLORS[0]!;
+
+// ------------------------------------------------------------- the slots
+
+/** A slot's save text, as stored. */
+export const readSlotText = (storage: StorageLike | undefined, passId: string, slot: SlotIndex) =>
+  get(storage, slotKey(passId, slot));
+
+/** A slot's game (the same `LoadFailure`s as the old autosave). */
+export const readSlot = (
+  storage: StorageLike | undefined,
+  passId: string,
+  slot: SlotIndex,
+): LoadResult =>
+  storage ? deserialize(readSlotText(storage, passId, slot)) : { ok: false, reason: 'empty' };
+
+/** Saves a slot's game. False when the browser refused. */
+export const writeSlot = (
+  storage: StorageLike | undefined,
+  passId: string,
+  slot: SlotIndex,
+  state: GameState,
+): boolean => set(storage, slotKey(passId, slot), serialize(state));
+
+/** Writes (or, for null, clears) a slot's save text as it is. */
+export function writeSlotText(
+  storage: StorageLike | undefined,
+  passId: string,
+  slot: SlotIndex,
+  text: string | null,
+): boolean {
+  return text === null
+    ? remove(storage, slotKey(passId, slot))
+    : set(storage, slotKey(passId, slot), text);
+}
+
+// ------------------------------------------------------------- the record
+
+/** A new hike's slot info. */
+export const slotInfoFor = (state: GameState, started: string): SlotInfo => ({
+  mode: 'standard',
+  difficulty: state.difficulty ?? 'medium',
+  started,
+  seed: state.seed,
+  over: isHikeOver(state),
+  recorded: false,
+});
+
+const withSlot = (pass: TrailPass, slot: SlotIndex, info: SlotInfo | null): Slots => {
+  const slots = [...pass.slots] as Slots;
+  slots[slot] = info;
+  return slots;
+};
+
+/** A slot opened: it's the last played, and the pass's footer shows where it is. */
+export function touchSlot(
+  pass: TrailPass,
+  slot: SlotIndex,
+  state: GameState | null,
+  now: string,
+): TrailPass {
+  return {
+    ...pass,
+    lastSlot: slot,
+    lastPlayed: now,
+    record: state ? { ...pass.record, lastBiome: state.section.biome } : pass.record,
+  };
+}
+
+/** A hike starts in a slot (section 3.3): one more hike, and the slot's info. */
+export function recordStart(
+  pass: TrailPass,
+  slot: SlotIndex,
+  state: GameState,
+  now: string,
+): TrailPass {
+  const touched = touchSlot(pass, slot, state, now);
+  return {
+    ...touched,
+    slots: withSlot(pass, slot, slotInfoFor(state, now)),
+    record: { ...touched.record, hikes: touched.record.hikes + 1 },
+  };
+}
+
+/** The biomes a hike reached: its run's, up to the section it's in. */
+export const biomesReached = (state: GameState): BiomeId[] => [
+  ...new Set([...runBiomes(state).slice(0, state.sectionIndex + 1), state.section.biome]),
+];
+
+/**
+ * The open slot's hike has ended (section 3.3): recorded once, guarded by the
+ * slot's `recorded` flag, so a reload never counts it twice. Returns the
+ * same pass when there's nothing to record.
+ */
+export function recordEnd(pass: TrailPass, slot: SlotIndex, state: GameState): TrailPass {
+  const info = pass.slots[slot];
+  if (!info || info.recorded || !isHikeOver(state)) return pass;
+  const score = hikeScore(state);
+  const best =
+    !pass.record.best || score.average > pass.record.best.average
+      ? { average: score.average, letter: score.overall }
+      : pass.record.best;
+  const biomes = [...pass.record.biomes];
+  for (const b of biomesReached(state)) if (!biomes.includes(b)) biomes.push(b);
+  return earnPatches({
+    ...pass,
+    slots: withSlot(pass, slot, { ...info, over: true, recorded: true }),
+    record: {
+      ...pass.record,
+      finished: pass.record.finished + 1,
+      summits: pass.record.summits + (state.summit ? 1 : 0),
+      best,
+      biomes,
+      lastBiome: state.section.biome,
+    },
+  });
+}
+
+/** Sews on any patch whose rule the record now meets (placeholders, section 3.7). */
+export function earnPatches(pass: TrailPass): TrailPass {
+  const fresh = PATCHES.filter((p) => !pass.patches.includes(p.id) && p.earned(pass.record));
+  return fresh.length ? { ...pass, patches: [...pass.patches, ...fresh.map((p) => p.id)] } : pass;
+}
+
+// ---------------------------------------------------------- the counts
+
+/** HIKERS n / N (section 3.4): the hikers this pass can pick, of every hiker in the game. */
+export function passHikers(pass: Pick<TrailPass, 'unlocked'>): { n: number; total: number } {
+  const total = ROSTER.length;
+  return { n: pass.unlocked === 'all' ? ROSTER.filter((h) => !h.locked).length : 0, total };
+}
+
+/** The hikers this pass can pick (its photo and the menu's hikers come from these). */
+export const passHikerIds = (pass: Pick<TrailPass, 'unlocked'>): string[] =>
+  pass.unlocked === 'all' ? ROSTER.filter((h) => !h.locked).map((h) => h.id) : [];
+
+/** How many of the pass's slots hold a hike. */
+export const hikesHeld = (pass: TrailPass): number => pass.slots.filter(Boolean).length;
+
+// ------------------------------------------------------------ migration
+
+/**
+ * The old single autosave, when it holds a game that loads (section 3.5): it
+ * waits in memory for the first pass. One that can't be read is left alone.
+ */
+export function waitingAutosave(storage: StorageLike | undefined): GameState | null {
+  const loaded = loadAutosave(storage);
+  return loaded.ok ? loaded.state : null;
+}
+
+/**
+ * The waiting game goes into a pass's Slot 1, and the old autosave is removed
+ * only after that write succeeds. Returns the pass with its slot filled, or
+ * null when the browser refused the write (nothing is removed).
+ *
+ * Claude's call: the moved hike counts as one of the pass's hikes, and its
+ * end is recorded at once if it was already over.
+ */
+export function adoptWaiting(
+  storage: StorageLike | undefined,
+  pass: TrailPass,
+  state: GameState,
+  now: string,
+): TrailPass | null {
+  if (!writeSlot(storage, pass.id, 0, state)) return null;
+  remove(storage, AUTOSAVE_KEY);
+  return recordEnd(recordStart(pass, 0, state, now), 0, state);
+}

@@ -1,0 +1,22 @@
+/*
+ * The white flash (46-menu-and-trail-passes.md, section 2.6): over the whole
+ * window, the spotlight included. The adjust layer blurs and bleaches what's
+ * under it as the eyes adjust.
+ */
+.flash {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--layer-transitions) + 10);
+  pointer-events: none;
+}
+
+.adjust,
+.white {
+  position: absolute;
+  inset: 0;
+}
+
+.white {
+  background: radial-gradient(ellipse 80% 70% at 50% 45%, #ffffff, #fff8ec 60%, #f4ead6);
+  opacity: 0;
+}

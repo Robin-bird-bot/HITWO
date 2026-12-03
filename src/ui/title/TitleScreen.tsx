@@ -55,6 +55,9 @@ interface TitleScreenProps {
   onMinigames?(): void;
   /** Dev only: a picker for a hike with test hikers (Phase 10a). */
   testPicker?: ReactNode;
+  /** The picked trail pass's name, and the way back to Who's Hiking (until the menu, 46). */
+  passName?: string | null;
+  onSwitchPass?(): void;
 }
 
 interface Item {
@@ -94,6 +97,8 @@ export function TitleScreen({
   onNewHike,
   onMinigames,
   testPicker,
+  passName,
+  onSwitchPass,
 }: TitleScreenProps) {
   const reduced = useReducedMotion();
   const [hooks] = useState(testingHooks);
@@ -305,6 +310,15 @@ export function TitleScreen({
         </div>
       )}
 
+      {onSwitchPass && (
+        <button
+          type="button"
+          className={`${styles.plain} ${styles.switchPass}`}
+          onClick={onSwitchPass}
+        >
+          {passName ? `${passName} · ` : ''}SWITCH PASS ▾
+        </button>
+      )}
       <p className={styles.build}>
         BUILD {__BUILD_DATE__} {__BUILD_SHA__}
       </p>

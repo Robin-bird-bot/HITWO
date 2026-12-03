@@ -306,3 +306,17 @@
     animation: none;
   }
 }
+
+/* The way back to Who's Hiking, until the menu (46-menu-and-trail-passes.md). */
+.switchPass {
+  position: absolute;
+  top: 22px;
+  right: 28px;
+  z-index: 5;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(29, 34, 32, 0.75);
+  text-decoration: none;
+  font-family: var(--font-pixel);
+  letter-spacing: 0.08em;
+}

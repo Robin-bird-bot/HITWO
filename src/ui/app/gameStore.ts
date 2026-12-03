@@ -1,15 +1,30 @@
 /**
- * The one game store for the app: holds the current game, applies actions
- * and autosaves to this browser after each one (CLAUDE.md rule 1).
+ * The app's one game store and pass store: the game in the open hike slot,
+ * autosaved to this browser after each action (CLAUDE.md rule 1), and the
+ * trail passes that hold the slots (46-menu-and-trail-passes.md, section 3).
  */
 import { useSyncExternalStore } from 'react';
 import type { GameState } from '../../engine';
 import { browserStorage } from '../../store/autosave';
 import { createGameStore } from '../../store/gameStore';
+import { createPassStore, type PassSnapshot } from '../../store/passStore';
 
-export const gameStore = createGameStore({ storage: browserStorage() });
+const storage = browserStorage();
+
+export const passStore = createPassStore({
+  storage,
+  now: () => new Date().toISOString(),
+  rand: Math.random,
+});
+
+export const gameStore = createGameStore({ storage, hooks: passStore.gameHooks });
 
 /** The game in progress, re-rendering whenever it changes. */
 export function useGame(): GameState | null {
   return useSyncExternalStore(gameStore.subscribe, gameStore.getState);
+}
+
+/** The passes on this computer, re-rendering whenever they change. */
+export function usePasses(): PassSnapshot {
+  return useSyncExternalStore(passStore.subscribe, passStore.getSnapshot);
 }

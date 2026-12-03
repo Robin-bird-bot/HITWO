@@ -46,6 +46,7 @@ import {
 import { minigameHiker } from '../../minigames/hikers';
 import type { StorageLike } from '../../store/autosave';
 import { AUTOSAVE_KEY } from '../../store/autosave';
+import { PASSES_KEY, slotKey } from '../../store/passes';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
 import {
   DEVICE,
@@ -730,7 +731,12 @@ describe('the minigame list', () => {
 describe('test mode never touches the saved hike', () => {
   it('the testing tab remembers its settings under its own key, and nothing else', () => {
     const save = '{"saveVersion":21}';
-    const { storage, data, writes } = fakeStorage({ [AUTOSAVE_KEY]: save });
+    const slot = slotKey('p_test000000', 0);
+    const { storage, data, writes } = fakeStorage({
+      [AUTOSAVE_KEY]: save,
+      [PASSES_KEY]: '{"passVersion":1}',
+      [slot]: save,
+    });
     expect(readTestingSettings(storage, 'campCleanup')).toEqual(defaultSettings(CAMP_CLEANUP));
     const next = {
       tier: 3,
@@ -744,6 +750,8 @@ describe('test mode never touches the saved hike', () => {
     expect(readTestingSettings(storage, 'campCleanup')).toEqual(next);
     expect(new Set(writes)).toEqual(new Set([TESTING_KEY]));
     expect(data.get(AUTOSAVE_KEY)).toBe(save);
+    expect(data.get(PASSES_KEY)).toBe('{"passVersion":1}');
+    expect(data.get(slot)).toBe(save);
   });
 
   it('a broken remembered value falls back to the defaults', () => {

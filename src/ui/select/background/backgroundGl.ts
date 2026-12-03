@@ -40,6 +40,8 @@ export interface BackgroundPreset {
  */
 export const BG_PRESETS = {
   select: { ...BG_COLORS, dim: 1 },
+  /** Who's Hiking (46-menu-and-trail-passes.md, section 2.2): the same paint, darker. */
+  who: { ...BALANCE.ui.who.background },
   dark: {
     deep: '#060B08',
     moss: '#112019',
