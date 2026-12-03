@@ -328,6 +328,12 @@ export const BALANCE = {
       /** Each card is a tier higher this often (never a V). TODO(wyatt): [10%]. */
       higher: 0.1,
       /**
+       * Trinkets (44-phase-12g.md, section 7.3): one recipe, and each card in
+       * the deal rolls its own tier, I to IV, whatever the crafter's tier.
+       * TODO(wyatt): [55%], [30%], [12%], [3%].
+       */
+      trinketTierOdds: [0.55, 0.3, 0.12, 0.03],
+      /**
        * A blueprint's size (37-item-tiers.md, section 4): tools and clothes take
        * this many resources at Tiers I–IV, "any" making up the rest. TODO(wyatt): [6/7/9/11].
        */
@@ -412,18 +418,8 @@ export const BALANCE = {
         trinket: {
           /** Different random resources, a new set after every trinket. */
           different: 5,
-          tiers: [
-            { accents: [] },
-            { accents: [{ n: 1, ids: ['shell', 'bones', 'metal'] }] },
-            { accents: [{ n: 2, ids: ['shell', 'bones', 'metal'] }] },
-            {
-              accents: [
-                { n: 1, ids: ['shell'] },
-                { n: 1, ids: ['bones'] },
-                { n: 1, ids: ['metal'] },
-              ],
-            },
-          ],
+          /** One recipe (44-phase-12g.md, section 7.3): the Tier II–IV ones went. */
+          tiers: [{ accents: [] }],
         },
       } as GeneralRecipes,
       /** TODO(wyatt): Dogs craft with this Luck for Quality (first guess). */
@@ -5529,11 +5525,11 @@ export const BALANCE = {
      */
     recipeCycleMs: 1500,
     /**
-     * After the pick in a crafting deal (42-phase-12e.md, section 4): the
-     * cards not flipped turn over this far apart, then the window waits this
-     * long before it moves on. TODO(wyatt): [60 ms], [0.8 s].
+     * After the pick in a crafting deal (44-phase-12g.md, section 6.2): the
+     * cards not flipped turn over this far apart, each with the flip sound at
+     * this volume; then it waits for CONTINUE. TODO(wyatt): [180 ms], [35%].
      */
-    craftReveal: { gapMs: 60, holdMs: 800 },
+    craftReveal: { gapMs: 180, flipVolume: 0.35 },
     /**
      * Gains and losses by the party frames (42-phase-12e.md, section 1): a
      * strip holds [2.5 s] plus [0.3 s] for each chip after the first; several

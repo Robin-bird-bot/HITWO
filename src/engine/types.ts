@@ -751,6 +751,13 @@ export interface PendingCraft {
   tired?: number[];
   /** What was paid, for the log. */
   paid: PaidSlot[];
+  /** The tier dealt (44-phase-12g.md, section 7.1); an older save's deal has none. */
+  tier?: number;
+  /**
+   * The craft's Energy, paid after the take (44-phase-12g.md, section 7.2).
+   * An older save's deal has none: its Energy was paid already.
+   */
+  energyCost?: number;
 }
 
 /** An open scavenge: dealt, waiting for the hiker to take a card. */
@@ -1057,6 +1064,11 @@ export type Action =
       hikerId: HikerId;
       itemType: ItemTypeName;
       blueprint?: ItemId;
+      /**
+       * A general recipe's tier (44-phase-12g.md, section 7.1): any from I up
+       * to the crafter's (the crafter's when it's left out). Not for trinkets.
+       */
+      tier?: number;
       slots?: PaidSlot[];
       node?: NodeType;
     }

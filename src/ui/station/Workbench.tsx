@@ -9,6 +9,10 @@
  * - everyone's resources, with what the recipe takes marked.
  * Then the 3 dealt cards, or what was made, on the counter. It shares the
  * Craft window's spaces, swap list, pick step and "made" view.
+ *
+ * Phase 12g (44-phase-12g.md, section 7.1): a type's basic recipe can be any
+ * tier from I up to the Workbench's raised tier, picked with small tier chips
+ * (the highest at first). Trinkets have one recipe and no chips.
  */
 import { useState, type CSSProperties } from 'react';
 import { ASSETS } from '../../config/assets';
@@ -173,6 +177,8 @@ function CraftHere({
   onCraft(action: Action): void;
 }) {
   const [type, setType] = useState<ItemTypeName>('tool');
+  /** The tier chip picked for the basic recipe (none: the highest). */
+  const [pickedTier, setPickedTier] = useState<number | null>(null);
   const [blueprint, setBlueprint] = useState<ItemId | null>(null);
   const [custom, setCustom] = useState<(PaidSlot | null)[] | null>(null);
   const [swapAt, setSwapAt] = useState<number | null>(null);
@@ -184,7 +190,10 @@ function CraftHere({
   };
 
   const bp = blueprint ? ITEMS[blueprint] : undefined;
-  const recipe = craftRecipe(state, crafter, type, blueprint ?? undefined) ?? [];
+  const top = craftTier(state, crafter, type);
+  const tier = type === 'trinket' ? 1 : Math.min(pickedTier ?? top, top);
+  const recipe =
+    craftRecipe(state, crafter, type, blueprint ?? undefined, bp ? undefined : tier) ?? [];
   const slots = custom ?? autoPay(state, crafter, recipe);
   const parts = spaceParts(recipe);
   const complete = slots.every((s): s is PaidSlot => !!s);
@@ -193,11 +202,11 @@ function CraftHere({
     hikerId: crafter.id,
     itemType: type,
     ...(bp ? { blueprint: bp.id } : {}),
+    ...(!bp && type !== 'trinket' ? { tier } : {}),
     ...(complete && custom ? { slots } : {}),
     ...(node ? { node } : {}),
   };
   const reason = validateAction(state, action);
-  const tier = craftTier(state, crafter, type);
   // A resource dragged from a pack onto a space pays for it (Nov 14 update).
   // TODO(wyatt): what dragging an item onto the Workbench should do (nothing yet).
   const into = (p: DragPayload, arg: string | undefined) =>
@@ -246,6 +255,7 @@ function CraftHere({
                 aria-pressed={t === type && !bp}
                 onClick={() => {
                   setType(t);
+                  setPickedTier(null);
                   setBlueprint(null);
                   reset();
                 }}
@@ -266,8 +276,29 @@ function CraftHere({
         <span className={styles.kicker}>
           {bp
             ? `BLUEPRINT · EXACTLY A ${bp.name.toUpperCase()}`
-            : `BASIC RECIPE · TIER ${NUMERAL[tier]} ${TYPE_LOOK[type].label.toUpperCase()}`}
+            : type === 'trinket'
+              ? 'BASIC RECIPE · TRINKET'
+              : `BASIC RECIPE · TIER ${NUMERAL[tier]} ${TYPE_LOOK[type].label.toUpperCase()}`}
         </span>
+        {!bp && type !== 'trinket' && top > 1 && (
+          <div className={styles.tierChips} role="radiogroup" aria-label="Recipe tier">
+            {Array.from({ length: top }, (_, i) => i + 1).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="radio"
+                aria-checked={t === tier}
+                className={styles.tierChip}
+                onClick={() => {
+                  setPickedTier(t);
+                  reset();
+                }}
+              >
+                {NUMERAL[t]}
+              </button>
+            ))}
+          </div>
+        )}
         {!simple && (
           <p className={styles.small}>
             {bp

@@ -34,7 +34,7 @@ import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 33;
+export const SAVE_VERSION = 34;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -137,6 +137,19 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   32: (save) => {
     const state = save as unknown as GameState;
     state.score ??= { ...freshScore(), partial: true };
+    return save;
+  },
+  // Phase 12g (44-phase-12g.md, section 7): a deal saved before this has no
+  // energyCost, so its take pays nothing more (its Energy was paid already).
+  // Trinkets have one recipe now: a starred Tier II–IV trinket recipe is the one.
+  33: (save) => {
+    const state = save as unknown as GameState;
+    const recipes = state.starred?.recipes;
+    if (state.starred && recipes) {
+      state.starred.recipes = [
+        ...new Set(recipes.map((k) => (k.startsWith('basic:trinket:') ? 'basic:trinket:1' : k))),
+      ];
+    }
     return save;
   },
 };

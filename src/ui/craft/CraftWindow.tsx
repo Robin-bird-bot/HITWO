@@ -15,7 +15,7 @@ import { sfx } from '../../audio/engine';
 import { useCraftingLook } from '../app/lookSettings';
 import { CraftBench } from './CraftBench';
 import { colorOfHiker } from '../app/hikerLook';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { ASSETS } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
@@ -39,6 +39,7 @@ import {
   type RecipePart,
   type ResourceId,
 } from '../../engine';
+import type { PendingCraft } from '../../engine/types';
 import { Icon } from '../icons/Icon';
 import { usePreview, withPreview } from '../preview/preview';
 import { ItemCard } from '../items/ItemCard';
@@ -55,6 +56,7 @@ import type { DropProps } from '../drag/drag';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { dealKey } from './dealKey';
 import { revealedDeal, revealOrder } from './reveal';
+import { useSkipCraftReveal } from './craftSettings';
 import { useReducedMotion } from '../app/useReducedMotion';
 
 export type CraftTab = 'craft' | 'teach';
@@ -452,37 +454,31 @@ export function PickBody({
   const [chosen, setChosen] = useState<number | null>(null);
   const [node, setNode] = useState<NodeType | null>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
+  const continueRef = useRef<HTMLButtonElement>(null);
   const reduced = useReducedMotion();
-  // After KEEP (42-phase-12e.md, section 4): the rest turn over one by one, then the take happens.
+  const skipReveal = useSkipCraftReveal();
+  /**
+   * After KEEP (44-phase-12g.md, section 6.2): the kept card stays lit with a
+   * KEPT tag, the others grey and the face-down ones turn over one by one;
+   * then the kept item shows beside them with CONTINUE, and the take happens
+   * on CONTINUE. Under reduced motion every card shows at once.
+   */
   const [after, setAfter] = useState<{ taken: number; node?: NodeType; shown: number } | null>(
     null,
   );
   const order = open && after ? revealOrder(open) : [];
-  const finish = () => {
-    if (after) onTake(after.taken, after.node);
-  };
-  const latestFinish = useRef(finish);
+  const done = !!after && after.shown >= order.length;
   useEffect(() => {
-    latestFinish.current = finish;
-  });
-  useEffect(() => {
-    if (!after) return;
-    if (after.shown < order.length) {
-      const t = window.setTimeout(
-        () => {
-          sfx('card.flip', { volume: 0.35 });
-          setAfter((a) => a && { ...a, shown: reduced ? order.length : a.shown + 1 });
-        },
-        reduced ? 0 : BALANCE.ui.craftReveal.gapMs,
-      );
-      return () => window.clearTimeout(t);
-    }
-    const t = window.setTimeout(
-      () => latestFinish.current(),
-      reduced ? 0 : BALANCE.ui.craftReveal.holdMs,
-    );
+    if (!after || after.shown >= order.length) return;
+    const t = window.setTimeout(() => {
+      sfx('card.flip', { volume: BALANCE.ui.craftReveal.flipVolume });
+      setAfter((a) => a && { ...a, shown: a.shown + 1 });
+    }, BALANCE.ui.craftReveal.gapMs);
     return () => window.clearTimeout(t);
-  }, [after, order.length, reduced]);
+  }, [after, order.length]);
+  useEffect(() => {
+    if (done) continueRef.current?.focus();
+  }, [done]);
   if (!open) return null;
   const cards = open.options;
   const { flipped, flips } = flipsOf(open);
@@ -493,24 +489,27 @@ export function PickBody({
   const pick = chosen !== null && up(chosen) ? cards[chosen] : undefined;
   const pickDef = pick ? ITEMS[pick.itemId] : undefined;
   const needsNode = !!pickDef?.madeWithNode && !node;
-  const tier = craftTier(state, hiker, open.type);
+  // The tier this deal is (any up to the crafter's: 44-phase-12g.md, section 7.1).
+  const tier = open.tier ?? craftTier(state, hiker, open.type);
   const quality = (q?: number) => (q ? ` · Quality ${q}` : '');
   const cardHeight = Math.round((cardWidth * 7) / 5);
 
   return (
     <div
       className={styles.deal}
-      data-after={after ? '' : undefined}
+      data-after={(after && !done) || undefined}
       onClickCapture={(e) => {
-        // A click during the reveal moves on at once.
-        if (!after) return;
+        // A click during the turning finishes it at once; CONTINUE still waits.
+        if (!after || done) return;
         e.stopPropagation();
-        finish();
+        setAfter((a) => a && { ...a, shown: order.length });
       }}
     >
       <div className={styles.dealSide}>
         <span className={styles.dealTitle}>
-          {TYPE_LOOK[open.type].label.toUpperCase()} · TIER {NUMERAL[tier]}
+          {open.type === 'trinket'
+            ? TYPE_LOOK[open.type].label.toUpperCase()
+            : `${TYPE_LOOK[open.type].label.toUpperCase()} · TIER ${NUMERAL[tier]}`}
         </span>
         <p className={styles.words}>
           Flip {flips} card{flips === 1 ? '' : 's'}, then keep 1.
@@ -526,7 +525,7 @@ export function PickBody({
       >
         {cards.map((c, i) => {
           const isUp = up(i);
-          const higher = (ITEMS[c.itemId]?.tier ?? 1) > tier;
+          const higher = open.type !== 'trinket' && (ITEMS[c.itemId]?.tier ?? 1) > tier;
           const grey = tired(i);
           const canFlip = !isUp && flipsLeft > 0 && !grey && !after;
           const gone = !!after && after.taken !== i;
@@ -591,7 +590,10 @@ export function PickBody({
                   />
                 </span>
               </Previewable>
-              {isUp && higher && !gone && <span className={styles.higher}>A TIER HIGHER!</span>}
+              {isUp && higher && !gone && !after && (
+                <span className={styles.higher}>A TIER HIGHER!</span>
+              )}
+              {after?.taken === i && <span className={styles.keptTag}>KEPT</span>}
               {grey && !isUp && (
                 <span className={styles.tiredMark} aria-hidden="true">
                   z
@@ -601,52 +603,119 @@ export function PickBody({
           );
         })}
       </div>
-      <div className={styles.dealSide}>
-        <span className={styles.flipsWord}>Flips left</span>
-        <span className={styles.flipsLeft} aria-live="polite">
-          {flipsLeft}
+      {after ? (
+        <div className={styles.dealSide}>
+          {done ? (
+            <Kept
+              hiker={hiker}
+              card={cards[after.taken]}
+              continueRef={continueRef}
+              onContinue={() => onTake(after.taken, after.node)}
+            />
+          ) : (
+            <>
+              <span className={styles.flipsWord}>The other cards</span>
+              <p className={styles.words}>Turning over…</p>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className={styles.dealSide}>
+          <span className={styles.flipsWord}>Flips left</span>
+          <span className={styles.flipsLeft} aria-live="polite">
+            {flipsLeft}
+          </span>
+          <p className={styles.words}>
+            {open.type === 'trinket'
+              ? 'Each card is a random trinket of any tier; the higher ones are rarer.'
+              : `Each card is a random ${ONE_OF[open.type]} at Tier ${NUMERAL[tier]}.`}{' '}
+            Quality shows as green lights.
+          </p>
+          {pickDef?.madeWithNode && (
+            <div className={styles.nodePick}>
+              <span className={styles.label}>MADE FOR WHICH NODE?</span>
+              {NODES.map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className={styles.chip}
+                  aria-pressed={node === n}
+                  onClick={() => setNode(n)}
+                >
+                  <img src={NODE_IMAGE[n]} alt="" width={22} height={25} />
+                  {NODE_NAME[n]}
+                </button>
+              ))}
+            </div>
+          )}
+          <span className={styles.dealSummary}>
+            {pick
+              ? `${pickDef?.name ?? 'Item'}${quality(pick.quality)}${needsNode ? ' · pick its node' : ''}`
+              : flipped.length
+                ? 'Pick a face-up card to keep.'
+                : 'Tap a card to flip it.'}
+          </span>
+          <button
+            ref={keepRef}
+            type="button"
+            className={styles.keep}
+            disabled={!pick || needsNode || !!after}
+            onClick={() => {
+              if (chosen === null || after) return;
+              // Settings → Skip crafting's reveal: the card is taken at once.
+              if (skipReveal) {
+                onTake(chosen, node ?? undefined);
+                return;
+              }
+              setAfter({
+                taken: chosen,
+                ...(node ? { node } : {}),
+                shown: reduced ? revealOrder(open).length : 0,
+              });
+            }}
+          >
+            {pickDef ? `KEEP THE ${pickDef.name.toUpperCase()}` : 'KEEP'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Beside the turned cards (44-phase-12g.md, section 6.2): what was kept, the
+ * other cards to look at, and CONTINUE, which takes the card.
+ */
+function Kept({
+  hiker,
+  card,
+  continueRef,
+  onContinue,
+}: {
+  hiker: Hiker;
+  card: PendingCraft['options'][number] | undefined;
+  continueRef: RefObject<HTMLButtonElement>;
+  onContinue(): void;
+}) {
+  const def = card ? ITEMS[card.itemId] : undefined;
+  return (
+    <div className={styles.kept}>
+      <div className={styles.keptItem}>
+        {def && <img src={ASSETS.itemArt(def.art ?? def.id)} alt="" />}
+        <span>
+          <b>{def?.name.toUpperCase() ?? 'ITEM'}</b>
+          <small>
+            {card?.quality ? `Quality ${card.quality} · ` : ''}into {hiker.name}’s bag
+          </small>
         </span>
-        <p className={styles.words}>
-          Each card is a random {ONE_OF[open.type]} at {hiker.name}’s tier. Quality shows as green
-          lights.
-        </p>
-        {pickDef?.madeWithNode && (
-          <div className={styles.nodePick}>
-            <span className={styles.label}>MADE FOR WHICH NODE?</span>
-            {NODES.map((n) => (
-              <button
-                key={n}
-                type="button"
-                className={styles.chip}
-                aria-pressed={node === n}
-                onClick={() => setNode(n)}
-              >
-                <img src={NODE_IMAGE[n]} alt="" width={22} height={25} />
-                {NODE_NAME[n]}
-              </button>
-            ))}
-          </div>
-        )}
-        <span className={styles.dealSummary}>
-          {pick
-            ? `${pickDef?.name ?? 'Item'}${quality(pick.quality)}${needsNode ? ' · pick its node' : ''}`
-            : flipped.length
-              ? 'Pick a face-up card to keep.'
-              : 'Tap a card to flip it.'}
-        </span>
-        <button
-          ref={keepRef}
-          type="button"
-          className={styles.keep}
-          disabled={!pick || needsNode || !!after}
-          onClick={() => {
-            if (chosen === null || after) return;
-            setAfter({ taken: chosen, ...(node ? { node } : {}), shown: 0 });
-          }}
-        >
-          {pickDef ? `KEEP THE ${pickDef.name.toUpperCase()}` : 'KEEP'}
-        </button>
       </div>
+      <p className={styles.words}>Here’s what the other cards were. Take your time.</p>
+      <button ref={continueRef} type="button" className={styles.keep} onClick={onContinue}>
+        CONTINUE ▸
+      </button>
+      <p className={styles.keptHint}>
+        Don’t want to see the others? Settings → <b>Skip crafting’s reveal</b>.
+      </p>
     </div>
   );
 }

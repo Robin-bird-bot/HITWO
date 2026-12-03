@@ -385,3 +385,34 @@
   outline: 3px solid #f1eadb;
   outline-offset: 3px;
 }
+
+/* A basic recipe's tier chips (44-phase-12g.md, section 7.1): I up to the Workbench's tier. */
+.tierChips {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.tierChip {
+  min-width: 34px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1.5px solid #e4be84;
+  border-radius: 13px;
+  background: transparent;
+  color: #e4be84;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.tierChip[aria-checked='true'] {
+  background: #e4be84;
+  color: #2b2520;
+}
+
+.tierChip:focus-visible {
+  outline: 2px solid #f1eadb;
+  outline-offset: 2px;
+}

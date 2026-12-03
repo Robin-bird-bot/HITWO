@@ -33,16 +33,16 @@ describe('work costs Energy', () => {
     expect(moveCost(s, 'ash', 'M')?.appetite).toBeGreaterThan(0);
   });
 
-  it('crafting takes 1 Energy and no Appetite, paid when it happens', () => {
+  it('crafting takes 1 Energy and no Appetite, paid after the take (44-phase-12g.md, section 7.2)', () => {
     let s = fixtureGame();
     hiker(s, 'ash').inventory.resources = { wood: 2, stone: 2, moss: 1 };
     s = run(s, { type: 'craft', hikerId: 'ash', itemType: 'tool' });
+    expect(hiker(s, 'ash').stats).toMatchObject({ energy: 10, appetite: 10 });
+    s = run(s, { type: 'craftFlip', index: 0 }, { type: 'craftTake', index: 0 });
     expect(hiker(s, 'ash').stats).toMatchObject({
       energy: 10 - BALANCE.items.craft.energy,
       appetite: 10,
     });
-    s = run(s, { type: 'craftFlip', index: 0 }, { type: 'craftTake', index: 0 });
-    expect(hiker(s, 'ash').stats.energy).toBe(10 - BALANCE.items.craft.energy);
   });
 
   it('the Shovel, Pirate and Rabbit Diet make scavenging free of Energy', () => {

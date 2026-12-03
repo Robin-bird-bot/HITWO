@@ -29,6 +29,7 @@ import {
 } from '../map/mapStyleSetting';
 import { WEATHER_COLOR, WEATHER_ICON, weatherNote, weatherTitle } from '../weather/weatherLook';
 import { PACKING_LOOKS, PACKING_LOOK_SETTING, usePackingLook } from '../packing/packingSettings';
+import { SKIP_CRAFT_REVEAL_SETTING, useSkipCraftReveal } from '../craft/craftSettings';
 import { Panel } from './Panel';
 import { Popout } from './Popout';
 import { SoundSettings } from './SoundSettings';
@@ -248,6 +249,7 @@ export function SettingsBody({
   const showPlaced = useShowPlaced();
   const skipPacking = useSkipPacking();
   const packingLook = usePackingLook();
+  const skipCraftReveal = useSkipCraftReveal();
   const moveOn = useMoveOn();
   return (
     <>
@@ -356,6 +358,26 @@ export function SettingsBody({
         <span className={styles.small}>
           {PACKING_LOOKS.find((m) => m.id === packingLook)?.text}
         </span>
+      </div>
+      {/*
+        44-phase-12g.md, section 6.3: "after Skip packing", which is a testing
+        switch; this one is for every player, so it sits just above TESTING.
+      */}
+      <div className={styles.setting}>
+        <label className={styles.switchRow}>
+          <input
+            type="checkbox"
+            checked={skipCraftReveal}
+            onChange={(e) => SKIP_CRAFT_REVEAL_SETTING.set(e.target.checked ? 'on' : 'off')}
+          />
+          <span>
+            Skip crafting’s reveal
+            <span className={styles.small}>
+              {' '}
+              · Keep your card and go straight on; the other cards stay face down.
+            </span>
+          </span>
+        </label>
       </div>
       {debugEnabled() && (
         <div className={styles.setting}>

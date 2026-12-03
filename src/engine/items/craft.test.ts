@@ -65,13 +65,9 @@ describe('recipes', () => {
     expect(basicRecipe(fixtureGame({ seed: 4 }), 'trinket', 1).map((p) => p.ids?.[0])).toEqual(
       first,
     );
-    // Tier II adds 1 of shell, bones or metal; Tier IV 1 each.
-    expect(basicRecipe(s, 'trinket', 2)).toHaveLength(6);
-    expect(basicRecipe(s, 'trinket', 4).slice(5)).toEqual([
-      { n: 1, ids: ['shell'], mix: true },
-      { n: 1, ids: ['bones'], mix: true },
-      { n: 1, ids: ['metal'], mix: true },
-    ]);
+    // One recipe (44-phase-12g.md, section 7.3): any tier asked for is the same 5.
+    expect(basicRecipe(s, 'trinket', 2)).toEqual(basicRecipe(s, 'trinket', 1));
+    expect(basicRecipe(s, 'trinket', 4)).toHaveLength(5);
 
     let t = fixtureGame({ seed: 4 });
     give(t, 'ash', Object.fromEntries(first.map((id) => [id, 1])));

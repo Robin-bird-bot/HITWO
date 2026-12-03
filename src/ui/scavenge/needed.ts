@@ -61,9 +61,13 @@ export function recipeOf(
     const type = a as ItemTypeName;
     const tier = Number(b);
     if (!Number.isInteger(tier) || tier < 1) return null;
+    // Trinkets have one recipe, at no tier (44-phase-12g.md, section 7.3).
     return {
-      name: `${TYPE_WORD[type]} · Tier ${ROMAN[tier - 1] ?? tier}`,
-      parts: basicRecipe(state, type, tier),
+      name:
+        type === 'trinket'
+          ? TYPE_WORD[type]
+          : `${TYPE_WORD[type]} · Tier ${ROMAN[tier - 1] ?? tier}`,
+      parts: basicRecipe(state, type, type === 'trinket' ? 1 : tier),
     };
   }
   return null;
