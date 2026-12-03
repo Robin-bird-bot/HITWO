@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Singleplayer: How Do You Hike? (no difficulties here)</title>
+<style>
+@font-face { font-family: 'Alfa'; src: url('fonts/alfa-slab-one-latin-400-normal.woff2'); }
+@font-face { font-family: 'DM'; src: url('fonts/dm-sans-latin-wght-normal.woff2'); font-weight: 100 1000; }
+@font-face { font-family: 'Pixelify'; src: url('fonts/pixelify-sans-latin-700-normal.woff2'); font-weight: 700; }
+html, body { margin: 0; } * { box-sizing: border-box; }
+.stage { position: relative; width: 1600px; height: 1000px; overflow: hidden; font-family: 'DM'; color: #2B2520; }
+.backmap { position: absolute; inset: 0; background: url('img/full-borealForest.webp') 40% 60% / 1700px auto; filter: brightness(.45) saturate(.8) blur(2px); }
+.win { position: absolute; left: 330px; top: 80px; width: 940px; height: 840px; padding: 26px 34px; }
+.win h2 { margin: 0; font: 400 50px/1 'Alfa'; }
+.win .k { color: #2E7D6B; font-size: 14px; margin-bottom: 4px; }
+.x { position: absolute; right: 22px; top: 22px; width: 50px; height: 50px; display: grid; place-items: center; font: 400 26px 'Alfa'; background: #F6EEDB; border: 3px solid #2B2520; box-shadow: 0 4px 0 #2B2520; }
+.modes { margin-top: 24px; display: flex; flex-direction: column; gap: 14px; }
+.mode { position: relative; height: 104px; background: #FBF5E6; border: 3px solid #2B2520; box-shadow: 0 6px 0 #2B2520; display: flex; align-items: center; gap: 20px; padding-right: 22px; }
+.mode .ic { width: 104px; align-self: stretch; background: var(--c); color: #FFF6E4; display: grid; place-items: center; border-right: 3px solid #2B2520; }
+.mode .txt { flex: 1; }
+.mode b { display: block; font: 400 34px/1 'Alfa'; }
+.mode small { display: block; font: 400 17px/1.3 'DM'; color: #5B4D3E; margin-top: 6px; }
+.mode .side { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #6B5B49; white-space: nowrap; }
+.mode .soon { padding: 5px 10px; border: 2px solid #2B2520; background: #E6DAC0; color: #6B5B49; }
+.mode.on { background: var(--c); transform: translateX(10px); }
+.mode.on b, .mode.on small, .mode.on .side { color: #FFF6E4; }
+.mode.on .ic { background: #FFF6E4; color: var(--c); }
+.mode.off { opacity: .62; }
+.foot { position: absolute; left: 34px; right: 34px; bottom: 26px; display: flex; justify-content: space-between; align-items: center; }
+.note { font-size: 12px; color: #6B5B49; }
+.lbl { position: absolute; left: 34px; bottom: 14px; z-index: 9; font: 700 12px "Pixelify"; letter-spacing: .16em; color: #F6EEDB; opacity: .8; }
+</style><link rel="stylesheet" href="passes.css"></head>
+<body><div class="stage" id="st"></div>
+<script src="ui.js"></script><script src="ui2.js"></script>
+<script>
+// Mode icons, same drawing rules as ui2.js's ICON: 24 × 24, currentColor.
+const MI = {
+  standard: '<path d="M2 20.5 9.2 8.4l3.2 5 2.6-3.8 7 10.9z" fill="currentColor"/><path d="M9.2 8.4V2.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9.6 2.4h5.2l-1.4 1.6 1.4 1.6H9.6z" fill="currentColor"/>',
+  endless: '<path d="M6.6 8.2c-2.3 0-4.1 1.7-4.1 3.8s1.8 3.8 4.1 3.8c3.6 0 7.2-7.6 10.8-7.6 2.3 0 4.1 1.7 4.1 3.8s-1.8 3.8-4.1 3.8c-3.6 0-7.2-7.6-10.8-7.6z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>',
+  tutorial: '<path d="M11 3.2h2v18h-2z" fill="currentColor"/><path d="M4 5.2h12.4l2.6 2.6-2.6 2.6H4z" fill="currentColor"/><path d="M20 11.6H7.6L5 14.2l2.6 2.6H20z" fill="currentColor" opacity=".7"/>',
+  custom: '<path d="M5 3v18M12 3v18M19 3v18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="2.4" y="12.6" width="5.2" height="4" rx="1" fill="currentColor"/><rect x="9.4" y="5.6" width="5.2" height="4" rx="1" fill="currentColor"/><rect x="16.4" y="14.6" width="5.2" height="4" rx="1" fill="currentColor"/>',
+  challenges: '<path d="M7 3h10v5.2a5 5 0 0 1-10 0z" fill="currentColor"/><path d="M7 4.6H3.6v1.6A3.4 3.4 0 0 0 7 9.6M17 4.6h3.4v1.6A3.4 3.4 0 0 1 17 9.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.6 13h2.8v3.6h-2.8zM7.4 17.4h9.2v3.4H7.4z" fill="currentColor"/>',
+};
+const mi = (k, s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${MI[k]}</svg>`;
+const M = [
+  ['standard', 'Standard', 'Three biomes to the summit, with checkpoints.', '#2E7D6B', ''],
+  ['endless', 'Endless', 'No checkpoints. Keep hiking for the highest score.', '#2F6FA8', 'soon'],
+  ['tutorial', 'Tutorial', 'Short hikes that teach one thing at a time.', '#D99A2B', 'soon'],
+  ['custom', 'Custom', 'Change the rules: party size, biomes, weather and more.', '#53636F', 'soon'],
+  ['challenges', 'Challenges', 'Set hikes to beat, like achievements.', '#7A5AA6', 'soon'],
+];
+document.getElementById('st').innerHTML = `<div class="backmap"></div>
+<div class="win parch"><div class="k pix">SINGLEPLAYER · WYATT</div><h2>How Do You Hike?</h2><span class="x">✕</span>
+  <div class="modes">${M.map(([k, n, d, c, soon], i) => `<div class="mode ${i === 0 ? 'on' : ''} ${soon ? 'off' : ''}" style="--c:${c}"><span class="ic">${mi(k, 52)}</span><span class="txt"><b>${n}</b><small>${d}</small></span><span class="side pix">${soon ? '<span class="soon">SOON</span>' : 'PICK A SLOT ▶'}</span></div>`).join('')}</div>
+  <div class="foot"><span class="btn">◀ Back</span><span class="note pix">DIFFICULTY AND SETTINGS FOR STANDARD COME IN THEIR OWN WINDOW, LATER</span></div></div>
+<div class="lbl">SINGLEPLAYER · THE MODES ONLY: NO DIFFICULTIES IN THIS LIST · STANDARD IS THE ONE THAT PLAYS TODAY</div>`;
+</script></body></html>
