@@ -438,7 +438,7 @@ export function SettingsBody({
 }
 
 /** The title screen's Settings (35-ui-overhaul.md, section 8): every setting, in a window. */
-export function SettingsWindow({ onClose }: { onClose(): void }) {
+export function SettingsWindow({ onClose, top }: { onClose(): void; top?: ReactNode }) {
   return (
     <Popout className={styles.settingsWindow} onClose={onClose} label="Settings" focusFirst>
       <div className={styles.settingsHead}>
@@ -447,12 +447,47 @@ export function SettingsWindow({ onClose }: { onClose(): void }) {
           ×
         </button>
       </div>
+      {top}
       <SettingsBody />
     </Popout>
   );
 }
 
-/** The ☰ menu: settings and the way back to the title screen. Closes on click-away or Esc. */
+/**
+ * The menu's Settings: YOUR PASS · WYATT at the top (46-menu-and-trail-passes.md,
+ * section 8). The rest of the settings stay per computer.
+ */
+export function PassSettings({
+  name,
+  onCopy,
+  onDownload,
+  onManage,
+}: {
+  name: string;
+  onCopy(): void;
+  onDownload(): void;
+  onManage(): void;
+}) {
+  return (
+    <div className={styles.setting}>
+      <span className={styles.settingName}>YOUR PASS · {name.toUpperCase()}</span>
+      <div className={styles.passButtons}>
+        <button type="button" className={styles.segment} onClick={onCopy} data-sound="none">
+          Copy save code
+        </button>
+        <button type="button" className={styles.segment} onClick={onDownload}>
+          Download save file
+        </button>
+        <button type="button" className={styles.segment} onClick={onManage}>
+          Manage passes
+        </button>
+      </div>
+      <span className={styles.small}>Moves this pass and its hikes to another computer.</span>
+    </div>
+  );
+}
+
+/** The ☰ menu: settings and the way back to the main menu. Closes on click-away or Esc. */
 export function MenuButton({
   onTitle,
   testing,
@@ -498,7 +533,7 @@ export function MenuButton({
             Reset window layout
           </button>
           <button type="button" className={styles.menuItem} onClick={onTitle}>
-            Title screen
+            Main menu
           </button>
           <span className={styles.small}>{note}</span>
         </Popout>

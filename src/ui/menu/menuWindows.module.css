@@ -1,0 +1,412 @@
+/*
+ * How Do You Hike? and Pick a Trail Slot (46-menu-and-trail-passes.md,
+ * section 5; docs/mockups/menu/prototype/modes.html and slots.html).
+ */
+.pix {
+  font-family: var(--font-lcd);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* ── How Do You Hike? ── */
+.modes {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 24px;
+}
+
+.mode {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  width: 100%;
+  height: 104px;
+  padding: 0 22px 0 0;
+  text-align: left;
+  color: #2b2520;
+  background: #fbf5e6;
+  border: 3px solid #2b2520;
+  box-shadow: 0 6px 0 #2b2520;
+  cursor: pointer;
+  transition:
+    transform 0.12s ease-out,
+    background 0.12s;
+}
+
+.mode .ic {
+  flex: none;
+  align-self: stretch;
+  width: 104px;
+  display: grid;
+  place-items: center;
+  color: #fff6e4;
+  background: var(--c);
+  border-right: 3px solid #2b2520;
+}
+
+.txt {
+  flex: 1;
+}
+
+.mode b {
+  display: block;
+  font: 400 34px/1 var(--font-slab);
+}
+
+.mode small {
+  display: block;
+  margin-top: 6px;
+  font: 400 17px/1.3 var(--font-body);
+  color: #5b4d3e;
+}
+
+.side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #6b5b49;
+  white-space: nowrap;
+}
+
+.soon {
+  padding: 5px 10px;
+  color: #6b5b49;
+  background: #e6dac0;
+  border: 2px solid #2b2520;
+}
+
+.mode:hover,
+.mode:focus-visible {
+  outline: none;
+  background: var(--c);
+  transform: translateX(10px);
+}
+
+.mode:hover b,
+.mode:hover small,
+.mode:hover .side,
+.mode:focus-visible b,
+.mode:focus-visible small,
+.mode:focus-visible .side {
+  color: #fff6e4;
+}
+
+.mode:hover .ic,
+.mode:focus-visible .ic {
+  color: var(--c);
+  background: #fff6e4;
+}
+
+.mode[data-soon] {
+  opacity: 0.62;
+}
+
+.mode[data-shake='0'] {
+  animation: shake0 0.4s;
+}
+
+.mode[data-shake='1'] {
+  animation: shake1 0.4s;
+}
+
+@keyframes shake0 {
+  20%,
+  60% {
+    translate: -8px 0;
+  }
+  40%,
+  80% {
+    translate: 8px 0;
+  }
+}
+
+@keyframes shake1 {
+  20%,
+  60% {
+    translate: -8px 0;
+  }
+  40%,
+  80% {
+    translate: 8px 0;
+  }
+}
+
+.foot {
+  position: absolute;
+  left: 34px;
+  right: 34px;
+  bottom: 26px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.note {
+  font-size: 12px;
+  color: #6b5b49;
+}
+
+.soonNote {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 96px;
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: #c1502e;
+}
+
+/* ── Pick a Trail Slot ── */
+.slots {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 28px;
+  margin-top: 22px;
+}
+
+.slot {
+  position: relative;
+  height: 610px;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  color: #2b2520;
+  background: #2b2520;
+  border: 3px solid #2b2520;
+  box-shadow: 0 7px 0 #2b2520;
+  cursor: pointer;
+  transition:
+    transform 0.12s ease-out,
+    box-shadow 0.12s;
+}
+
+.slot:focus-visible {
+  outline: none;
+}
+
+.slot[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-size: 1050px auto;
+}
+
+.slot[data-kind='over'] .art {
+  opacity: 0.45;
+  filter: saturate(0.6);
+}
+
+.band {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(43, 37, 32, 0) 40%,
+    rgba(43, 37, 32, 0.55) 62%,
+    rgba(43, 37, 32, 0) 100%
+  );
+}
+
+.no {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  padding: 6px 10px;
+  font-size: 13px;
+  background: #f6eedb;
+  border: 3px solid #2b2520;
+  box-shadow: 0 4px 0 #2b2520;
+}
+
+.ribbon {
+  position: absolute;
+  right: -6px;
+  top: 18px;
+  padding: 6px 14px 6px 12px;
+  font-size: 12px;
+  color: #2b2520;
+  background: #d99a2b;
+  border: 3px solid #2b2520;
+}
+
+.ribbon[data-replace] {
+  top: 58px;
+  background: #f6eedb;
+}
+
+.card {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 14px 18px 16px;
+  background: #f6eedb;
+  border-top: 3px solid #2b2520;
+}
+
+.card b {
+  display: block;
+  font: 400 34px/1 var(--font-slab);
+}
+
+.meta {
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: #6b5b49;
+}
+
+.chips {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.chip {
+  padding: 4px 8px;
+  font-size: 11px;
+  color: #fff6e4;
+  background: var(--c);
+  border: 2px solid #2b2520;
+}
+
+.chip[data-ink] {
+  background: #2b2520;
+}
+
+.party {
+  position: absolute;
+  right: 16px;
+  top: -28px;
+  display: flex;
+}
+
+.tok {
+  width: 46px;
+  height: 46px;
+  margin-left: -6px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #e9dfc7;
+  box-shadow:
+    0 0 0 3px var(--c),
+    0 0 0 5px #2b2520;
+}
+
+.tok img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+  display: block;
+}
+
+.prog {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 11px;
+  color: #6b5b49;
+}
+
+.prog i {
+  display: inline-block;
+  width: 22px;
+  height: 25px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: #d7cbb0;
+}
+
+.prog i[data-done] {
+  background: var(--c);
+}
+
+.prog i[data-here] {
+  background: #2b2520;
+}
+
+.broken {
+  margin: 8px 0 0;
+  font: 400 13px/1.35 var(--font-body);
+  color: #5b4d3e;
+}
+
+.slot[data-on] {
+  transform: translateY(-8px);
+  box-shadow:
+    0 0 0 5px #f6eedb,
+    0 0 0 9px #2b2520,
+    0 14px 0 6px #2b2520;
+}
+
+/* An empty slot: dashed, on pale paper, a faded sepia map behind. */
+.slot[data-kind='empty'] {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  background: #efe4c9;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.slot[data-kind='empty'] .art {
+  opacity: 0.18;
+  filter: grayscale(1) sepia(0.6);
+}
+
+.slot[data-kind='empty'][data-on] {
+  border-color: #2e7d6b;
+  box-shadow:
+    0 0 0 5px #f6eedb,
+    0 0 0 9px #2e7d6b;
+}
+
+.empty {
+  position: relative;
+}
+
+.empty b {
+  display: block;
+  font: 400 34px var(--font-slab);
+}
+
+.plus {
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 14px;
+  display: grid;
+  place-items: center;
+  border: 3px dashed #2b2520;
+  border-radius: 50%;
+  font: 400 48px var(--font-slab);
+}
+
+.footLine {
+  font-size: 12px;
+  color: #6b5b49;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode,
+  .slot {
+    transition: none;
+  }
+  .mode[data-shake] {
+    animation: none;
+  }
+}

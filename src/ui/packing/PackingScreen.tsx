@@ -496,7 +496,7 @@ export function PackingScreen({
         <ConfirmDialog
           title="Leave packing?"
           message="What the party packed goes back on the shelf."
-          confirmLabel={leaving === 'back' ? 'Back to hikers' : 'Title screen'}
+          confirmLabel={leaving === 'back' ? 'Back to hikers' : 'Main menu'}
           cancelLabel="Keep packing"
           focusCancel
           onCancel={() => setLeaving(null)}

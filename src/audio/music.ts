@@ -333,6 +333,20 @@ export interface NowPlaying {
   startedAt: number;
 }
 
+/**
+ * How far into the playing piece the music is (s), at audio time `now`: null
+ * with nothing playing, before it starts, or when it's another piece
+ * (46-menu-and-trail-passes.md, section 4.7: the menu's intro runs on it).
+ */
+export function positionOf(
+  playing: Pick<NowPlaying, 'piece' | 'startedAt'> | null,
+  now: number,
+  piece?: string,
+): number | null {
+  if (!playing || (piece !== undefined && playing.piece !== piece)) return null;
+  return now >= playing.startedAt ? now - playing.startedAt : null;
+}
+
 export type MusicPlan =
   | { kind: 'keep' }
   | { kind: 'versions'; volumes: Record<string, number>; fade: number }

@@ -17,6 +17,7 @@ import {
   loopRange,
   parseMusicManifest,
   planMusic,
+  positionOf,
   weatherEffects,
   type MusicManifest,
   type MusicScene,
@@ -117,6 +118,29 @@ class MusicPlayer {
       }
     });
     this.info();
+  }
+
+  /**
+   * Seconds since the playing piece started (the menu's clock), or null with
+   * nothing playing, audio off or blocked, or another piece playing.
+   */
+  position(piece?: string): number | null {
+    const c = audio.context;
+    return c ? positionOf(this.playing, c.currentTime, piece) : null;
+  }
+
+  /** A piece's beat (its tempo and where its first beat falls), once the manifest is in. */
+  beat(piece: string): { bpm: number; firstBeat: number } | null {
+    const p = this.manifest.pieces[piece];
+    return p ? { bpm: p.bpm, firstBeat: p.firstBeat ?? 0 } : null;
+  }
+
+  /** Starts fetching and decoding a piece now, so it can start on time later (the menu song on the pick). */
+  preload(piece: string): void {
+    const c = audio.context;
+    const p = this.manifest.pieces[piece];
+    if (!c || !p) return;
+    for (const file of Object.values(p.versions)) void this.load(c, file);
   }
 
   /** Where the game is: the music follows. */

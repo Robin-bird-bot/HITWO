@@ -1,0 +1,261 @@
+/**
+ * The menu's flow (46-menu-and-trail-passes.md, sections 1.1, 4.6 and 5):
+ * which window is open, and what each hike slot shows and allows in Pick a
+ * Trail Slot. Pure, so it can be tested without a page.
+ */
+import { BIOMES, biome } from '../../content/biomes';
+import { isHikeOver, type GameState, type LoadFailure, type LoadResult } from '../../engine';
+import { runBiomes } from '../../engine/run';
+import { hikeScore } from '../../engine/score';
+import { SLOT_INDEXES, type SlotIndex, type SlotInfo, type TrailPass } from '../../store/passes';
+import { whenWords } from '../who/passWords';
+
+export type MenuWindow = 'modes' | 'slotsContinue' | 'slotsNew' | 'settings' | 'manage' | null;
+export type MenuEvent =
+  'continue' | 'singleplayer' | 'standard' | 'settings' | 'manage' | 'back' | 'close';
+
+/**
+ * The next window: Continue → Pick a Trail Slot (continue); Singleplayer →
+ * How Do You Hike?; Standard → Pick a Trail Slot (new); Settings' Manage
+ * passes → Manage Passes. Back from a new hike's slots returns to the modes.
+ */
+export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
+  switch (event) {
+    case 'continue':
+      return 'slotsContinue';
+    case 'singleplayer':
+      return 'modes';
+    case 'standard':
+      return win === 'modes' ? 'slotsNew' : win;
+    case 'settings':
+      return 'settings';
+    case 'manage':
+      return 'manage';
+    case 'back':
+      return win === 'slotsNew' ? 'modes' : null;
+    case 'close':
+      return null;
+  }
+}
+
+/** The menu's six buttons (section 4.6). */
+export const MENU_BUTTONS = [
+  { id: 'continue', label: 'Continue', color: '#C1502E', line: '' },
+  {
+    id: 'single',
+    label: 'Singleplayer',
+    color: '#2E7D6B',
+    line: 'STANDARD · ENDLESS · TUTORIAL · CUSTOM · CHALLENGES',
+  },
+  {
+    id: 'multi',
+    label: 'Multiplayer',
+    color: '#7A5AA6',
+    line: 'CO-OP AND VERSUS ON ONE SCREEN · COMING LATER',
+    soon: true,
+  },
+  { id: 'shop', label: 'Shop', color: '#D99A2B', line: 'PACKS, HIKERS AND COSMETICS', soon: true },
+  {
+    id: 'gallery',
+    label: 'Gallery',
+    color: '#2F6FA8',
+    line: 'CARDS, CHALLENGES AND RANGERS YOU’VE MET',
+    soon: true,
+  },
+  { id: 'settings', label: 'Settings', color: '#53636F', line: 'SOUND, CONTROLS AND SAVES' },
+] as const;
+
+export type MenuButtonId = (typeof MENU_BUTTONS)[number]['id'];
+
+/** The modes (section 5.1): only Standard plays today. */
+export const MODES = [
+  {
+    id: 'standard',
+    name: 'Standard',
+    color: '#2E7D6B',
+    line: 'Three biomes to the summit, with checkpoints.',
+  },
+  {
+    id: 'endless',
+    name: 'Endless',
+    color: '#2F6FA8',
+    line: 'No checkpoints. Keep hiking for the highest score.',
+    soon: true,
+  },
+  {
+    id: 'tutorial',
+    name: 'Tutorial',
+    color: '#D99A2B',
+    line: 'Short hikes that teach one thing at a time.',
+    soon: true,
+  },
+  {
+    id: 'custom',
+    name: 'Custom',
+    color: '#53636F',
+    line: 'Change the rules: party size, biomes, weather and more.',
+    soon: true,
+  },
+  {
+    id: 'challenges',
+    name: 'Challenges',
+    color: '#7A5AA6',
+    line: 'Set hikes to beat, like achievements.',
+    soon: true,
+  },
+] as const;
+
+// ------------------------------------------------------------ the slots
+
+/** What a slot that can't be read says (the old title's notices, section 3.6). */
+export const LOAD_NOTICES: Record<LoadFailure, string | null> = {
+  empty: null,
+  corrupt: 'This hike couldn’t be read, so it can’t be continued.',
+  tooNew: 'This hike is from a newer version of the game. Reload the page to get it.',
+  unsupported: 'This hike is from an older version and can’t continue.',
+};
+
+export type SlotKind = 'empty' | 'hike' | 'over' | 'broken';
+
+export interface SlotView {
+  slot: SlotIndex;
+  kind: SlotKind;
+  /** The slot's game, when it can be read. */
+  state: GameState | null;
+  /** Why it can't be read. */
+  problem: LoadFailure | null;
+  info: SlotInfo | null;
+}
+
+/** Each of a pass's slots, read through `peek` (the pass store's, without opening them). */
+export function slotViews(pass: TrailPass, peek: (slot: SlotIndex) => LoadResult): SlotView[] {
+  return SLOT_INDEXES.map((slot) => {
+    const info = pass.slots[slot];
+    const read = peek(slot);
+    if (read.ok) {
+      return {
+        slot,
+        kind: isHikeOver(read.state) ? 'over' : 'hike',
+        state: read.state,
+        problem: null,
+        info,
+      };
+    }
+    if (read.reason === 'empty')
+      return { slot, kind: 'empty', state: null, problem: null, info: null };
+    return { slot, kind: 'broken', state: null, problem: read.reason, info };
+  });
+}
+
+/** The slot Continue opens: the last-played unfinished one, else the first unfinished. */
+export function continueSlot(pass: TrailPass, views: readonly SlotView[]): SlotView | null {
+  const last = pass.lastSlot === null ? undefined : views[pass.lastSlot];
+  if (last?.kind === 'hike') return last;
+  return views.find((v) => v.kind === 'hike') ?? null;
+}
+
+/** Continue's line: SLOT 2 · BOREAL FOREST · DAY 4. */
+export const continueLine = (view: SlotView): string =>
+  view.state
+    ? `SLOT ${view.slot + 1} · ${biome(view.state.section.biome).caps} · DAY ${view.state.day}`
+    : `SLOT ${view.slot + 1}`;
+
+export type SlotMode = 'continue' | 'new';
+
+/** Continue picks only an unfinished hike; a new hike can go in any slot. */
+export const canPick = (view: SlotView, mode: SlotMode): boolean =>
+  mode === 'new' || view.kind === 'hike';
+
+/**
+ * The slot selected when the window opens (section 5.2). Continue: the last
+ * played. New: the first empty one, else the first finished (or unreadable)
+ * one, else the one started longest ago (Claude's reading of "played longest
+ * ago": a slot only knows when it started).
+ */
+export function startSlot(
+  pass: TrailPass,
+  views: readonly SlotView[],
+  mode: SlotMode,
+): SlotIndex | null {
+  if (mode === 'continue') return continueSlot(pass, views)?.slot ?? null;
+  const empty = views.find((v) => v.kind === 'empty');
+  if (empty) return empty.slot;
+  const done = views.find((v) => v.kind === 'over' || v.kind === 'broken');
+  if (done) return done.slot;
+  const oldest = [...views].sort((a, b) =>
+    (a.info?.started ?? '').localeCompare(b.info?.started ?? ''),
+  )[0];
+  return oldest?.slot ?? 0;
+}
+
+/** The main button: Continue Hike, Start Here, or Replace (which asks first). */
+export function mainAction(
+  view: SlotView | undefined,
+  mode: SlotMode,
+): 'continue' | 'start' | 'replace' | null {
+  if (!view) return null;
+  if (mode === 'continue') return view.kind === 'hike' ? 'continue' : null;
+  return view.kind === 'hike' ? 'replace' : 'start';
+}
+
+const PHASE = { morning: 'MORNING', afternoon: 'AFTERNOON', night: 'NIGHT' } as const;
+
+/** A hike's score letter so far, once a challenge has been faced. */
+function scoreSoFar(state: GameState): string | null {
+  return state.score && state.score.faced > 0 ? hikeScore(state).overall : null;
+}
+
+/** A biome's name on a slot's card: "The Meadow", "Boreal Forest". */
+export const slotBiomeName = (id: string): string => {
+  const b = biome(id);
+  return b.tag.startsWith('THE ') ? `The ${b.name}` : b.name;
+};
+
+export interface SlotCard {
+  title: string;
+  line: string;
+  /** BIOME 2 OF 3: done ones, then the current one. */
+  progress: { done: number; of: number } | null;
+}
+
+/** The words on a slot's card (section 5.2). */
+export function slotCard(view: SlotView): SlotCard {
+  const s = view.state;
+  if (view.kind === 'broken')
+    return { title: 'Can’t Be Read', line: 'CAN’T BE READ', progress: null };
+  if (!s) return { title: 'Start Here', line: 'AN EMPTY SLOT', progress: null };
+  const score = scoreSoFar(s);
+  if (view.kind === 'over') {
+    const letter = hikeScore(s).overall;
+    return {
+      title: slotBiomeName(s.section.biome),
+      line: `${s.summit ? 'SUMMIT REACHED' : 'HIKE OVER'} · SCORE ${letter}`,
+      progress: null,
+    };
+  }
+  return {
+    title: slotBiomeName(s.section.biome),
+    line: `DAY ${s.day} · ${PHASE[s.phase]}${score ? ` · SCORE ${score}` : ''}`,
+    progress: { done: s.sectionIndex, of: runBiomes(s).length },
+  };
+}
+
+/** The footer's middle line: SLOT 2 · STARTED NOV 30 · LAST PLAYED TODAY. */
+export function slotFootLine(view: SlotView | undefined, pass: TrailPass, now: Date): string {
+  if (!view) return '';
+  const head = `SLOT ${view.slot + 1}`;
+  if (view.kind === 'empty') return `${head} · EMPTY`;
+  const parts = [head];
+  if (view.info) parts.push(`STARTED ${whenWords(view.info.started, now)}`);
+  if (pass.lastSlot === view.slot && pass.lastPlayed) {
+    parts.push(`LAST PLAYED ${whenWords(pass.lastPlayed, now)}`);
+  }
+  return parts.join(' · ');
+}
+
+/** Which still a slot's art shows: its hike's biome, or that biome's slot's first (no still yet). */
+export function slotArtBiome(view: SlotView, stills: readonly string[]): string {
+  const id =
+    view.state?.section.biome ?? (['meadow', 'borealForest', 'alpine'] as const)[view.slot];
+  return stills.includes(id) ? id : BIOMES[id].base;
+}

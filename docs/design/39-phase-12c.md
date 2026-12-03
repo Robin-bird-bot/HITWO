@@ -130,6 +130,8 @@ Wyatt picked the Phase 12 design for a general recipe's deal: 9 face-down cards,
 
 ## 24. Title screen: a pixel-art trail, from day to night
 
+> **Replaced by `46-menu-and-trail-passes.md` (Dec 3):** the game opens on Who's Hiking? and the trail-map menu. The pixel-art title is retired; its art stays in `public/assets/title/`.
+
 Wyatt (November 30) wanted the autumn option's background, without the cabin, with the trail running across the screen. The sky goes from blue to an orange sunset and then a purple night. Small hikers walk the trail one way, then back, the view pans with them, and now and then it rains, snows or blows. The logo is new: cute, rounded letters set close together, like his "Town Keeper" example, with grass and little pines on "Woods". The menu is Singleplayer, Multiplayer, Gallery, Shop and Settings. (This replaces "Firefly Night", which Wyatt picked on November 29.)
 
 **The reference is the working prototype:** `mockups/phase-12c/title-prototype/index.html`. Open it in a browser. Its "Preview controls" button jumps to any time of day, speeds it up and calls up the weather; they're only for the prototype. Pictures: `title.png` (day), `title-day-sunset-night-rain.png` and `title-singleplayer.png`. It replaces today's title screen in `src/ui/title/`: the backdrop layers, sunburst, halftone, falling leaves and logo 4. Keep logo 4 in the assets.

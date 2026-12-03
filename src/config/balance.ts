@@ -5615,6 +5615,12 @@ export const BALANCE = {
     ambience: {
       bedFadeSec: 6,
       placeFadeSec: 1.5,
+      /**
+       * The menu's biome sounds play quieter than on the trail, as the title's
+       * did: the bed and the one-shots times this (46-menu-and-trail-passes.md,
+       * section 7). TODO(wyatt): [0.6].
+       */
+      titleVolume: 0.6,
       layerFadeSec: 3,
       dayEvery: {
         meadow: [6, 14] as [number, number],
@@ -5926,45 +5932,6 @@ export const BALANCE = {
         glowPx: 38,
       },
       /**
-       * The title screen (section 8): each backdrop layer drifts with the
-       * pointer, from `drift[0]` px for the farthest to the last for the
-       * nearest; `leaves` fall; the logo drops in `logoMs` after it opens.
-       * TODO(wyatt): [±6 px] to [±30 px], [16] leaves, [0.5 s].
-       */
-      title: { drift: [6, 12, 20, 30], leaves: 16, logoMs: 500 },
-      /**
-       * The pixel-art title (39-phase-12c.md, section 24; the prototype's
-       * scene.js): one loop of the day, where it opens, how fast the view
-       * pans and the hikers walk (art px/s), the pause before they walk
-       * back, the weather's timing (clear between spells, a spell's length,
-       * its fade, the first spell), the trail's row, and how often the
-       * layers are recoloured. TODO(wyatt): [2 minutes], [16], [5],
-       * [3–6 s], [40–75 s], [14–22 s], [3 s], [25–40 s], [174], [120 ms].
-       */
-      pixelTitle: {
-        daySeconds: 120,
-        startAt: 0.08,
-        camSpeed: 5,
-        walkSpeed: 16,
-        pauseSeconds: [3, 6] as const,
-        weatherEvery: [40, 75] as const,
-        weatherFor: [14, 22] as const,
-        weatherFade: 3,
-        firstWeather: [25, 40] as const,
-        trailY: 174,
-        feetY: 177,
-        recolorMs: 120,
-        /** The menu: its first row and the rows between items (art px). TODO(wyatt): [90], [12]. */
-        menuTop: 90,
-        menuStep: 12,
-        /**
-         * The title's ambience is the Meadow's night bed while the scene's
-         * time is in this range, dusk to dawn (41-phase-12d.md, section 7).
-         * TODO(wyatt): [0.56] to [0.92].
-         */
-        night: [0.56, 0.92] as const,
-      },
-      /**
        * Loading screens (section 9): shown at least `minMs`; a tip every
        * `tipMs`; a bar of `segments`; the Node wheel's photos `photoMs` each;
        * the Runner's sprites at `pixel`× and its speed in stage px a second.
@@ -6196,6 +6163,81 @@ export const BALANCE = {
        * section 1). TODO(wyatt): [0.8].
        */
       darkDim: 0.8,
+    },
+    /**
+     * The menu: the trail map (46-menu-and-trail-passes.md, sections 4 and 9).
+     * Stage px and seconds.
+     */
+    menu: {
+      /** The map stills, in order, looping (`public/assets/menu/maps/`). */
+      maps: [
+        'meadow',
+        'borealForest',
+        'alpine',
+        'highDesert',
+        'marshland',
+        'autumnHardwoods',
+        'glacierFields',
+      ] as const,
+      /** The map is this wide on the stage. */
+      mapWidth: 2100,
+      /** Where the trail sits across. */
+      trailX: 1090,
+      /** The trailhead and the top tile on screen. */
+      startY: 700,
+      topY: 420,
+      /** The climb (stage px/s). TODO(wyatt): 70, as in the video, or slower (around 45)? */
+      scrollSpeed: 70,
+      holdAtTop: 2.5,
+      crossfade: 1.6,
+      hikersPerScene: 3,
+      /** The hikers' first decisions, then one every 1.0–1.9 s. */
+      firstHops: [0.9, 1.35, 1.8] as const,
+      hopEvery: [1.0, 1.9] as const,
+      hopTime: 0.55,
+      hopHeight: 80,
+      landSquash: 0.4,
+      /** Each hiker's target height on screen, so they spread out. */
+      targetY: [510, 560, 610] as const,
+      /** Neighbors: tiles within this many times the median nearest-tile distance. */
+      neighborReach: 1.9,
+      scoreJitter: 170,
+      backtrackCost: 90,
+      sharedTileCost: 45,
+      /** Tiles under the panel (screen x below `panelX`) cost this much more. */
+      panelCost: 400,
+      panelX: 660,
+      stayNear: 140,
+      stayChance: 0.3,
+      /** Standing offsets on a tile (stage px), one per hiker. */
+      standAt: [
+        [0, -18],
+        [-26, 12],
+        [26, 12],
+      ] as const,
+      /** Reduced motion: each biome shows this long (s). */
+      reducedMotionScene: 20,
+      /**
+       * The intro, in beats of the `title` song (shade = [beat, seconds]); the
+       * pieces' own lengths are in seconds.
+       */
+      intro: {
+        shade: [4, 2] as const,
+        title: 6,
+        kicker: 6.5,
+        woods: 6.6,
+        buttons: 7,
+        buttonStagger: 0.06,
+        buttonTime: 0.28,
+        chips: 8,
+        titleDrop: 0.5,
+        kickerWrite: 0.6,
+        woodsFlash: 0.6,
+        pulse: 0.3,
+        chipsDrop: 0.45,
+      },
+      /** The `title` song's beat, until the music manifest has loaded. */
+      beat: { bpm: 97.509, firstBeat: 0.2047 },
     },
     /**
      * Who's Hiking? and the trail passes (46-menu-and-trail-passes.md,

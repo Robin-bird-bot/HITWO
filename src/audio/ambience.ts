@@ -39,8 +39,9 @@ export interface AmbienceScene {
   /** Someone sits by the fire on the selected hiker's tile (Phase 12c): by day too. */
   sitting?: boolean;
   /**
-   * The title screen (41-phase-12d.md, section 7): the Meadow's trail sounds,
-   * plus a woodpecker by day and frogs at night.
+   * The menu (46-menu-and-trail-passes.md, section 7): the showing biome's
+   * trail sounds, quieter (`titleVolume`), with the old title's woodpecker by
+   * day and frogs at night.
    */
   title?: boolean;
 }
@@ -134,6 +135,9 @@ export function describeScene(scene: AmbienceScene): string {
 
 const between = (min: number, max: number) => min + Math.random() * (max - min);
 
+/** The menu's biome sounds are quieter, as the title's were (46-menu-and-trail-passes.md, section 7). */
+export const bedVolume = (scene: AmbienceScene): number => (scene.title ? AMB.titleVolume : 1);
+
 class AmbienceDirector {
   private scene: AmbienceScene = { place: 'none' };
   private bed: { id: string; handle: LoopHandle } | null = null;
@@ -152,7 +156,11 @@ class AmbienceDirector {
           ? AMB.bedFadeSec
           : AMB.placeFadeSec;
       this.bed?.handle.fadeOut(fade);
-      this.bed = bed ? { id: bed, handle: loop(bed, { fadeIn: fade }) } : null;
+      this.bed = bed
+        ? { id: bed, handle: loop(bed, { fadeIn: fade, volume: bedVolume(scene) }) }
+        : null;
+    } else if (this.bed && !!was.title !== !!scene.title) {
+      this.bed.handle.setVolume(bedVolume(scene), AMB.placeFadeSec);
     }
 
     const layers = new Set(layersFor(scene));
@@ -187,7 +195,7 @@ class AmbienceDirector {
         if (id) {
           sfx(id, {
             pan: between(-AMB.pan, AMB.pan),
-            volume: between(AMB.volume[0], AMB.volume[1]),
+            volume: between(AMB.volume[0], AMB.volume[1]) * bedVolume(this.scene),
           });
         }
         if (oneShotsFor(this.scene).some((r) => r.key === rule.key)) this.schedule(rule);
