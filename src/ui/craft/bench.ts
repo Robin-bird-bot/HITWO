@@ -24,20 +24,33 @@ import {
   type Recipe,
 } from '../../engine';
 
-/** A recipe the bench can make: a type's basic recipe at the crafter's tier, or a known blueprint. */
+/**
+ * A recipe the bench can make: a type's basic recipe at a tier from I up to
+ * the crafter's (44-phase-12g.md, section 7.1), or a known blueprint.
+ */
 export interface Craftable {
   key: string;
   type: ItemTypeName;
   blueprint?: ItemId;
+  /** A basic recipe's tier (trinkets have one recipe, at I). */
+  tier?: number;
   recipe: Recipe;
 }
 
-/** Everything this crafter can make right now (resources aside). */
+/**
+ * Everything this crafter can make right now (resources aside): each type's
+ * basic recipe at every tier from the crafter's down to I (the highest first,
+ * so a bench filled by hand names it first), trinkets' one recipe, and the
+ * blueprints.
+ */
 export function craftables(state: GameState, hiker: Hiker): Craftable[] {
   const out: Craftable[] = [];
   for (const type of CRAFT_TYPES) {
-    const recipe = craftRecipe(state, hiker, type);
-    if (recipe) out.push({ key: basicKey(type, craftTier(state, hiker, type)), type, recipe });
+    const top = type === 'trinket' ? 1 : craftTier(state, hiker, type);
+    for (let tier = top; tier >= 1; tier--) {
+      const recipe = craftRecipe(state, hiker, type, undefined, tier);
+      if (recipe) out.push({ key: basicKey(type, tier), type, tier, recipe });
+    }
   }
   for (const id of hiker.blueprints ?? []) {
     const def = ITEMS[id];

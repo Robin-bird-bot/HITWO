@@ -7,6 +7,10 @@
  *   room. Crafting an item with its own recipe teaches its blueprint.
  * - Teach (a free action): a hiker passes a blueprint to another on the same
  *   tile, for 4, 6 or 8 of the teacher's Morale by its tier (Wyatt, Nov 13).
+ * - Phase 12g (44-phase-12g.md, section 7): a general recipe can be any tier
+ *   from I up to the crafter's; the Energy is paid after the craft (after the
+ *   take, for a deal), so Fatigued greys the deal from the Energy before it;
+ *   and a trinket deal rolls each card's tier.
  */
 import { gainXp } from '../xp';
 import { BALANCE } from '../../config/balance';
@@ -72,7 +76,7 @@ const TYPE_WORD = {
 /** The spaces this craft pays with: as given, or filled by the game. */
 function slotsFor(state: GameState, hiker: Hiker, action: CraftAction): (PaidSlot | null)[] {
   if (action.slots) return action.slots;
-  const recipe = craftRecipe(state, hiker, action.itemType, action.blueprint);
+  const recipe = craftRecipe(state, hiker, action.itemType, action.blueprint, action.tier);
   return recipe ? autoPay(state, hiker, recipe) : [];
 }
 
@@ -114,10 +118,17 @@ export function validateCraft(state: GameState, action: CraftAction): string | u
     }
     if (def.madeWithNode && !action.node) return `Pick a node for the ${def.name}.`;
   }
+  // Any tier from I up to the crafter's (44-phase-12g.md, section 7.1).
+  if (action.tier !== undefined && !action.blueprint && action.itemType !== 'trinket') {
+    const top = craftTier(state, hiker, action.itemType);
+    if (!Number.isInteger(action.tier) || action.tier < 1 || action.tier > top) {
+      return `${hiker.name} crafts ${TYPE_WORD[action.itemType]} at Tier ${NUMERAL[top]} at most.`;
+    }
+  }
   if (hiker.inventory.bag.length >= bagSlots(state, hiker).total) {
     return `${hiker.name}’s bag is full. Make room for what they craft first.`;
   }
-  const recipe = craftRecipe(state, hiker, action.itemType, action.blueprint);
+  const recipe = craftRecipe(state, hiker, action.itemType, action.blueprint, action.tier);
   if (!recipe) return 'There’s no recipe for that.';
   return paymentReason(state, hiker, recipe, slotsFor(state, hiker, action));
 }
@@ -127,14 +138,15 @@ export function applyCraft(state: GameState, action: CraftAction): void {
   const slots = slotsFor(state, hiker, action).filter((s): s is PaidSlot => !!s);
   const setup = craftSetup(state, hiker, action.itemType);
   // Ellie's Garbage recipe (38-hiker-trees.md): food made with a stand-in shifts Quality.
-  const recipe = craftRecipe(state, hiker, action.itemType, action.blueprint);
+  const recipe = craftRecipe(state, hiker, action.itemType, action.blueprint, action.tier);
   const subs = recipeSubs(state, hiker, action.itemType);
   if (subs && recipe && swapsIn(recipe, slots) > 0) setup.quality += subs.quality;
   const biteMod = 0;
   if (!atWorkbench(state, hiker)) spendAction(state, hiker);
   spend(state, slots);
-  // Work costs Energy, a workbench visit too (29-core-loop.md, section 1).
-  payCost(state, hiker, { appetite: 0, energy: craftCost(state, hiker), morale: 0 }, 'Craft');
+  // Work costs Energy, a workbench visit too (29-core-loop.md, section 1). It's
+  // worked out now and paid after the craft (44-phase-12g.md, section 7.2).
+  const energy = craftCost(state, hiker);
 
   if (action.blueprint) {
     const quality = craftQuality(state.rng, action.blueprint, setup);
@@ -142,24 +154,29 @@ export function applyCraft(state: GameState, action: CraftAction): void {
       blueprint: true,
       durability: setup.durability,
       paid: slots,
+      energy,
       ...(action.node ? { node: action.node } : {}),
       ...(biteMod ? { biteMod } : {}),
     });
     return;
   }
+  const tier = action.tier ?? craftTier(state, hiker, action.itemType);
   state.crafting = {
     hikerId: hiker.id,
     type: action.itemType,
-    options: dealCraft(state, action.itemType, craftTier(state, hiker, action.itemType), setup),
+    options: dealCraft(state, action.itemType, tier, setup),
     flips: setup.flips,
     flipped: [],
     ...(setup.durability ? { durability: setup.durability } : {}),
     ...(biteMod ? { biteMod } : {}),
     paid: slots,
+    ...(action.itemType === 'trinket' ? {} : { tier }),
+    energyCost: energy,
   };
   // Nothing at all could be dealt (no items of the type): the craft ends with nothing.
   if (!state.crafting.options.length) {
     delete state.crafting;
+    payCraftEnergy(state, hiker, energy);
     return;
   }
   // Fatigued greys some of the cards, always leaving one (42-phase-12e.md, section 13).
@@ -227,9 +244,16 @@ export function applyCraftTake(state: GameState, action: TakeAction): void {
     blueprint: false,
     durability: open.durability ?? 0,
     paid: open.paid,
+    // An older save's deal has none: it was paid already.
+    ...(open.energyCost !== undefined ? { energy: open.energyCost } : {}),
     ...(action.node ? { node: action.node } : {}),
     ...(open.biteMod ? { biteMod: open.biteMod } : {}),
   });
+}
+
+/** Crafting's Energy, paid once the craft is done (44-phase-12g.md, section 7.2). */
+function payCraftEnergy(state: GameState, hiker: Hiker, energy: number): void {
+  payCost(state, hiker, { appetite: 0, energy, morale: 0 }, 'Craft');
 }
 
 /** The item goes in the bag, its blueprint is learned, and everything that listens hears of it. */
@@ -242,6 +266,8 @@ function finishCraft(
     blueprint: boolean;
     durability: number;
     paid: PaidSlot[];
+    /** The craft's Energy, paid at the very end (none: an older save's deal, paid already). */
+    energy?: number;
     node?: NodeType;
     /** Food: Appetite added to every bite (Garbage Connoisseur's swaps). */
     biteMod?: number;
@@ -291,6 +317,8 @@ function finishCraft(
   });
   // Work Boots: a free move after crafting.
   earnFreeMove(state, hiker, 'afterCraft');
+  // The Energy last, once the item is in the bag (44-phase-12g.md, section 7.2).
+  if (how.energy !== undefined) payCraftEnergy(state, hiker, how.energy);
 }
 
 /**

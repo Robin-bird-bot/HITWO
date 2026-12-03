@@ -109,16 +109,21 @@ export function basicRecipe(state: GameState, type: ItemTypeName, tier: number):
   return generalRecipe(type, Math.min(tier, C.maxTier), ids);
 }
 
-/** The recipe a craft pays: a blueprint's own, or the type's basic one at the crafter's tier. */
+/**
+ * The recipe a craft pays: a blueprint's own, or the type's basic one at a
+ * tier: any from I up to the crafter's (44-phase-12g.md, section 7.1), the
+ * crafter's when none is given. Trinkets have one recipe (section 7.3).
+ */
 export function craftRecipe(
   state: GameState,
   hiker: Hiker,
   type: ItemTypeName,
   blueprint?: ItemId,
+  tier?: number,
 ): Recipe | undefined {
   const recipe = blueprint
     ? ITEMS[blueprint]?.recipe
-    : basicRecipe(state, type, craftTier(state, hiker, type));
+    : basicRecipe(state, type, type === 'trinket' ? 1 : (tier ?? craftTier(state, hiker, type)));
   return recipe && withSubs(recipe, recipeSubs(state, hiker, type));
 }
 
@@ -408,7 +413,11 @@ export function dealCraft(
 ): { itemId: ItemId; quality?: Quality; changed?: true }[] {
   const out: { itemId: ItemId; quality?: Quality; changed?: true }[] = [];
   for (let i = 0; i < cards; i++) {
-    const want = Math.min(C.maxTier, roll(state.rng, C.higher) ? tier + 1 : tier);
+    // A trinket card rolls its own tier (44-phase-12g.md, section 7.3).
+    const want =
+      type === 'trinket'
+        ? trinketTier(state.rng)
+        : Math.min(C.maxTier, roll(state.rng, C.higher) ? tier + 1 : tier);
     let all: ItemDef[] = [];
     for (let t = want; t >= 1 && !all.length; t--) all = craftableItems(type, t);
     if (!all.length) break;
@@ -431,6 +440,14 @@ export function dealCraft(
     out.push({ itemId, ...(quality ? { quality } : {}) });
   }
   return out;
+}
+
+/** A trinket card's tier, I to IV, by BALANCE.items.craft.trinketTierOdds. */
+export function trinketTier(rng: RngState): number {
+  return weightedPick(
+    rng,
+    C.trinketTierOdds.map((weight, i) => ({ item: i + 1, weight })),
+  );
 }
 
 /** A card of another type, at this tier plus Chaotic Crafter III's tiers (never above IV). */

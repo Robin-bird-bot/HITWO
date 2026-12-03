@@ -3,9 +3,10 @@
  * Catan's building costs. Tabs: Starred, Tools, Clothes, Food, Shelters and
  * Trinkets (`book.page`).
  *
- * - A type's left page has its basic recipes, Tier I to III, with the tiers
- *   above the crafter's faded; the right page has the blueprints this hiker
- *   knows.
+ * - A type's left page has its basic recipes, Tier I to IV, with the tiers
+ *   above the crafter's faded; every tier from I up to the crafter's can be
+ *   made (44-phase-12g.md, section 7.1). Trinkets have one recipe (section
+ *   7.3). The right page has the blueprints this hiker knows.
  * - Each row: a star, an icon, the name and what it does, then the cost as
  *   small cards (dashed red where the party is missing one), ending READY or
  *   NEEDS 2.
@@ -66,8 +67,8 @@ interface Row {
   blueprint?: string;
   parts: Recipe;
   paid: readonly boolean[];
-  /** locked: above the crafter's tier; past: below it (they craft a higher tier now). */
-  state: 'open' | 'locked' | 'past';
+  /** locked: above the crafter's tier (every tier from I up to it is open). */
+  state: 'open' | 'locked';
 }
 
 const resourceName = (id: string) => RESOURCES.find((r) => r.id === id)?.name ?? id;
@@ -93,19 +94,18 @@ function rowFor(state: GameState, hiker: Hiker, key: string): Row | null {
   const own = kind === 'basic' ? Number(b) : (ITEMS[a ?? '']?.tier ?? 1);
   // A starred blueprint this hiker doesn't know can't be made (yet).
   const known = kind !== 'bp' || (hiker.blueprints ?? []).includes(a ?? '');
-  const rowState =
+  // Trinkets' one recipe is open whatever the crafter's tier.
+  const rowState: Row['state'] =
     kind === 'basic'
-      ? own > tier
+      ? type !== 'trinket' && own > tier
         ? 'locked'
-        : own < tier
-          ? 'past'
-          : 'open'
+        : 'open'
       : !known || own > tier
         ? 'locked'
         : 'open';
   const parts =
     kind === 'basic' && rowState === 'open'
-      ? (craftRecipe(state, hiker, type) ?? r.parts)
+      ? (craftRecipe(state, hiker, type, undefined, own) ?? r.parts)
       : r.parts;
   const paid = autoPay(state, hiker, parts).map((s) => !!s);
   const def = kind === 'bp' ? ITEMS[a ?? ''] : undefined;
@@ -116,11 +116,9 @@ function rowFor(state: GameState, hiker: Hiker, key: string): Row | null {
       ? `${hiker.name} doesn’t know this blueprint yet`
       : rowState === 'locked'
         ? `Unlocks at crafter Tier ${ROMAN[own - 1]}`
-        : rowState === 'past'
-          ? `${r.name.split(' · ')[0]} at Tier ${ROMAN[tier - 1]} now`
-          : def
-            ? itemText(def)
-            : recipeWords(parts),
+        : def
+          ? itemText(def)
+          : recipeWords(parts),
     type,
     ...(def ? { blueprint: def.id } : {}),
     parts,
@@ -164,7 +162,9 @@ export function RecipeBook({
       ? starredRecipes
           .flatMap((k) => rowFor(state, hiker, k) ?? [])
           .sort((a, b) => missing(a) - missing(b))
-      : TIERS.flatMap((t) => rowFor(state, hiker, basicKey(tab, t)) ?? []);
+      : (tab === 'trinket' ? [1] : TIERS).flatMap(
+          (t) => rowFor(state, hiker, basicKey(tab, t)) ?? [],
+        );
   const right: Row[] =
     tab === 'starred'
       ? []
@@ -227,13 +227,7 @@ export function RecipeBook({
             )}
           </span>
           <span className={styles.status} data-ok={r.state === 'open' && !miss ? true : undefined}>
-            {r.state === 'locked'
-              ? 'LOCKED'
-              : r.state === 'past'
-                ? ''
-                : miss
-                  ? `NEEDS ${miss}`
-                  : '✓ READY'}
+            {r.state === 'locked' ? 'LOCKED' : miss ? `NEEDS ${miss}` : '✓ READY'}
           </span>
         </button>
       </div>
@@ -259,7 +253,7 @@ export function RecipeBook({
           </button>
         ))}
       </div>
-      {tab !== 'starred' && !readOnly && (
+      {tab !== 'starred' && tab !== 'trinket' && !readOnly && (
         <div className={styles.tiers} aria-label={`Crafter tier ${ROMAN[tier - 1]}`}>
           {TIERS.map((t) => (
             <span key={t} data-on={t <= tier || undefined}>

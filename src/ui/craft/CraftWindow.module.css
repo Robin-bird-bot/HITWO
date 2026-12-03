@@ -1197,9 +1197,90 @@
   text-shadow: 0 1px 0 #1d2220;
 }
 
-/* After the pick (section 4): the rest turn over greyed; the kept card stays lit. */
-.card[data-gone] .flip {
-  filter: grayscale(0.85) brightness(0.7);
+/*
+ * After the pick (44-phase-12g.md, section 6): the rest turn over greyed; the
+ * kept card stays lit. The grey goes on the two faces, never on the 3D
+ * flipper: a filter there flattens it, and each card's back draws over its
+ * front (no filter, opacity below 1, mask or overflow on a flipper).
+ */
+.card[data-gone] .back,
+.card[data-gone] .front {
+  filter: grayscale(0.85) brightness(0.8);
+}
+
+/* KEPT, cream on dark, above the kept card. */
+.keptTag {
+  position: absolute;
+  left: 50%;
+  top: -14px;
+  z-index: 3;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: #2b2520;
+  color: #ffe07a;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  animation: keptIn 0.2s ease-out;
+}
+
+@keyframes keptIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Beside the turned cards: what was kept, and CONTINUE. */
+.kept {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: keptUp 0.3s ease-out;
+}
+
+@keyframes keptUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.keptItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #fff8e6;
+  color: #2b2520;
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+
+.keptItem img {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+}
+
+.keptItem b {
+  display: block;
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  font-weight: normal;
+  letter-spacing: 0.06em;
+}
+
+.keptItem small {
+  color: #6b6253;
+  font-size: 12px;
+}
+
+.keptHint {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.75;
 }
 
 .deal[data-after] {
@@ -1255,5 +1336,10 @@
 @media (prefers-reduced-motion: reduce) {
   .deal .flip {
     transition: none;
+  }
+
+  .keptTag,
+  .kept {
+    animation: none;
   }
 }
