@@ -5910,6 +5910,14 @@ export const BALANCE = {
      * each side turns it, with a [40 px] arrow and a [38%] cream light that
      * fade in [0.15 s].
      */
+    /**
+     * Hiker select's rows (44-phase-12g.md, section 4). TODO(wyatt): an arrow
+     * scrolls [80%] of the row; a chip or the sidebar puts the row's top
+     * [20 px] from the list's top; the row in view is the last whose top is
+     * above [40%] of the list. Mine: the rows leave 66 px for the sidebar
+     * (the prototype's).
+     */
+    selectRows: { arrowShare: 0.8, topPx: 20, inViewShare: 0.4, sidebarPx: 66 },
     cardLift: {
       height: 0.84,
       liftMs: 420,
