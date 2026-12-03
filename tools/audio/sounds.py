@@ -47,9 +47,12 @@ def rec(name, a=0.0, b=None, speed=1.0, fin=0.004, fout=0.05, wet=0.0, t60=1.2, 
     return x
 
 
-def snd(id, area, when, sound, status='made', level='normal', variants=1, loop=0, bus='sfx', fn=None, note=None):
+def snd(id, area, when, sound, status='made', level='normal', variants=1, loop=0, bus='sfx', fn=None, note=None,
+        files=None, volume=None):
+    """`files`: finished files Wyatt sent (already cut, looped and levelled), used as they are, not rendered.
+    `volume`: the manifest's playback volume for it."""
     S.append(dict(id=id, area=area, when=when, sound=sound, status=status, level=level, variants=variants,
-                  loop=loop, bus=bus, fn=fn, note=note))
+                  loop=loop, bus=bus, fn=fn, note=note, files=files, volume=volume))
 
 
 def V(v, *opts):
@@ -304,8 +307,8 @@ snd('item.eat', A, 'Eating a bite of food.',
     'Two quick munches (Wyatt\'s recording, cut three ways).', variants=3, note=PIX.format('freesound_community'),
     fn=lambda v: rec('freesound_community-munchin-95618', *_MUNCH[v], fin=0.01, fout=0.08))
 snd('item.drink', A, 'Taking a sip of a drink.',
-    'A little gulp: two bubbly blips.', variants=2,
-    fn=lambda v: mix(osc(glide(V(v, 260, 300), 520, 0.07), 0.07) * expdec(0.07, 0.03, 0.005), (osc(glide(320, 650, 0.06), 0.06) * expdec(0.06, 0.025, 0.005) * 0.7, 0.13)))
+    'A slurp and swallow, a sip, a sip (Wyatt\'s files, Phase 12g; they replace the two made blips).', variants=3,
+    files=['item-drink-1', 'item-drink-2', 'item-drink-3'], note=PIX.format('freesound_community'))
 snd('item.drop', A, 'Dropping an item on the ground.',
     'A thud on dirt.',
     fn=lambda v: mix(thump(85, 0.15, 0.04), grains(0.08, 200, 800, 3000) * 0.4))
@@ -1126,6 +1129,31 @@ amb('amb.snow', 'Layered on while it snows.',
 amb('amb.heat', 'Layered on during a heatwave (by day).',
     'Cicadas buzzing in slow waves.',
     lambda v: stereo(bp(white(L + 1) * (1 + np.sin(2 * np.pi * 180 * T(L + 1))), 4200, 7200) * (0.4 + 0.6 * np.sin(np.linspace(0, 6 * np.pi, N(L + 1))) ** 2) * 0.25, 0.2), status='made')
+# Phase 12g (44-phase-12g.md, section 11): Wyatt's beds for the new biomes, finished files.
+# The spec credits Pixabay's soundsforyou, sound_garage, scottishperson, stereogenicstudio and
+# freesound_community (the desert, the sips and the lava loop) without saying who made the rest.
+PIX12G = PIX.format('soundsforyou, sound_garage, scottishperson, stereogenicstudio, freesound_community')
+def ext_bed(id, when, sound, files, loop, note, volume=None):
+    snd(id, A, when, sound, status='made', level='bed', loop=loop, bus='ambience', note=note, files=files, volume=volume)
+
+
+ext_bed('amb.coast.day', 'The Oregon Coast by day.', 'Waves on the beach with far gulls (a 40 s loop).',
+        ['amb-coast'], 40, PIX12G)
+ext_bed('amb.coast.night', 'The Oregon Coast at night.', 'The same waves, no gulls.',
+        ['amb-coast-night'], 40, PIX12G)
+ext_bed('amb.desert.day', 'The High Desert and the Painted Hills by day.', 'A dry, hollow wind ("desert monolith", a 44 s loop).',
+        ['amb-desert'], 44, PIX.format('freesound_community'))
+ext_bed('amb.desert.night', 'The High Desert and the Painted Hills at night (at 80%).', 'The same dry wind, quieter.',
+        ['amb-desert'], 44, PIX.format('freesound_community'), volume=0.8)
+ext_bed('amb.glacier.day', 'Glacier Fields by day.', 'Open wind (a 60 s loop), quieter than a windy day\'s layer.',
+        ['amb-glacier'], 60, PIX12G)
+ext_bed('amb.glacier.night', 'Glacier Fields at night (at 80%).', 'The same open wind, quieter.',
+        ['amb-glacier'], 60, PIX12G, volume=0.8)
+ext_bed('amb.lava.day', 'Lava Lands by day.', 'Wyatt\'s lava loop, bubbling and popping, with the wind low and dark under it (a 37 s loop).',
+        ['amb-lava'], 37, PIX12G)
+ext_bed('amb.lava.night', 'Lava Lands at night (at 80%).', 'The same lava loop, quieter.',
+        ['amb-lava'], 37, PIX12G, volume=0.8)
+
 amb('amb.title', 'The title screen (under the menu music).',
     'Evening forest: a few crickets and a soft breeze.',
     lambda v: crickets(L + 1, 3) * 0.6 + breeze(L + 1, 250, 800, 0.2), status='made')
@@ -1134,6 +1162,9 @@ A = 'Ambience one-shots'
 snd('amb.bird', A, 'Random birds by day (the ambience scheduler plays these now and then, panned).',
     'Songbird calls: a "fee-bee", a trill, a robin phrase, a chirp.', variants=4, bus='ambience', status='placeholder',
     fn=lambda v: verb(bird(v), 1.2, 0.3))
+snd('amb.gull', A, 'Random on the Oregon Coast by day, every 8 to 20 s (44-phase-12g.md, section 11).',
+    'A single gull call (Wyatt\'s files, 1 to 3 s).', variants=6, bus='ambience',
+    files=[f'amb-gull-{i}' for i in range(1, 7)], note=PIX12G)
 snd('amb.woodpecker', A, 'Random, in the Forest and Rainforest by day.',
     'A woodpecker drumming.', bus='ambience',
     fn=lambda v: verb(mix(*[(wood(1050, 0.05, 1) * (1 - i / 22), i * 0.055) for i in range(18)]), 1.2, 0.3) * 0.6)

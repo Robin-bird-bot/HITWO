@@ -18,6 +18,3 @@ coverage/
 
 # Claude Code local permissions
 .claude/settings.local.json
-
-# Wyatt's bought song (36-phase-12b.md, section 12): never committed or deployed.
-public/assets/audio/music/andante.*

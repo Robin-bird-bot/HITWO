@@ -65,7 +65,25 @@ export function setRoomDevice(device: RoomDevice, on: boolean, play: (id: string
  * the music has one, else what plays in its place.
  */
 export function stationTrack(has: (piece: string) => boolean): string {
+  return trackName(stationPiece(has));
+}
+
+/** The piece the station plays: its own song once the music has one, else the Andante. */
+export function stationPiece(has: (piece: string) => boolean): string {
   const pieces = piecesFor({ place: 'station' });
-  const piece = pieces.find(has) ?? pieces[pieces.length - 1] ?? '';
-  return piece.replace(/^ut-/, '').replace(/-/g, ' ').toUpperCase();
+  return pieces.find(has) ?? pieces[pieces.length - 1] ?? '';
+}
+
+/** A piece's name on the record's label: "ANDANTE", "BIRD THAT CARRIES YOU". */
+export const trackName = (piece: string): string =>
+  piece.replace(/^ut-/, '').replace(/-/g, ' ').toUpperCase();
+
+/**
+ * The label (44-phase-12g.md, section 12): the song only when it can play;
+ * with no file (the live site before the Andante was in the repo) it says NO
+ * RECORD and the record doesn't spin. While it's still being checked it
+ * names the song.
+ */
+export function recordLabel(piece: string, canPlay: boolean | undefined): string {
+  return canPlay === false ? 'NO RECORD' : trackName(piece);
 }

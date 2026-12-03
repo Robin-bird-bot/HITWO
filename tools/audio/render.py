@@ -57,6 +57,7 @@ def main(prefixes):
     manifest = {}
     report = []
     for e in sounds.S:
+        # Finished files (`files`) are used as they are; only recipes are rendered.
         if not e['fn'] or e['status'] not in ('made', 'placeholder'):
             continue
         if prefixes and not any(e['id'].startswith(p) for p in prefixes):
@@ -76,9 +77,12 @@ def main(prefixes):
     if not prefixes:
         full = {'version': 1, 'formats': ['ogg', 'mp3'], 'base': 'assets/audio/sfx/', 'sounds': {}}
         for e in sounds.S:
-            d = {'files': manifest.get(e['id'], {}).get('files', []), 'bus': e['bus'], 'status': e['status']}
+            files = e.get('files') or manifest.get(e['id'], {}).get('files', [])
+            d = {'files': files, 'bus': e['bus'], 'status': e['status']}
             if e['loop']:
                 d['loop'] = True
+            if e.get('volume') is not None:
+                d['volume'] = e['volume']
             full['sounds'][e['id']] = d
         # Two sounds reuse another's file.
         full['sounds']['night.monster']['files'] = full['sounds']['dodge.monster']['files']

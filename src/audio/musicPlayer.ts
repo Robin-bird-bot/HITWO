@@ -55,6 +55,44 @@ class MusicPlayer {
     return piece in this.manifest.pieces;
   }
 
+  /** Whether each checked piece's file is there to play (44-phase-12g.md, section 12). */
+  private present = new Map<string, boolean>();
+  private listeners = new Set<() => void>();
+
+  /**
+   * Can this piece play: in the manifest, with its file on the site? Undefined
+   * until it's been checked (`check`). The station's record player says NO
+   * RECORD when it can't.
+   */
+  canPlay(piece: string): boolean | undefined {
+    if (!this.has(piece)) return this.manifestLoaded ? false : undefined;
+    return this.present.get(piece);
+  }
+
+  /** Checks once that a piece's main file is on the site (a HEAD request; no audio needed). */
+  check(piece: string): void {
+    const versions = this.manifest.pieces[piece]?.versions;
+    const file = versions ? Object.values(versions)[0] : undefined;
+    if (!file || this.present.has(piece)) return;
+    this.present.set(piece, true);
+    void fetch(this.url(file), { method: 'HEAD' })
+      // A missing file is a 404, or (on the dev server) the page itself.
+      .then((r) => r.ok && !(r.headers.get('content-type') ?? '').includes('text/html'))
+      .catch(() => false)
+      .then((ok) => {
+        this.present.set(piece, ok);
+        this.listeners.forEach((l) => l());
+      });
+  }
+
+  /** Called when a check or the manifest comes in. */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private manifestLoaded = false;
+
   /** Loads the music manifest, and starts once the audio does. */
   start(siteBase: string): void {
     this.siteBase = siteBase;
@@ -67,6 +105,8 @@ class MusicPlayer {
       .then((r) => (r.ok ? r.json() : null))
       .then((raw: unknown) => {
         this.manifest = parseMusicManifest(raw);
+        this.manifestLoaded = true;
+        this.listeners.forEach((l) => l());
         this.apply();
       })
       .catch(() => undefined);

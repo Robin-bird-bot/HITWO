@@ -1,6 +1,6 @@
 # Sound
 
-Every sound the game needs: where it plays, what it sounds like, and whether it's made. **377 sounds** (463 files, counting variations): **349 made**, **10 placeholders** (made, but a real recording would be better), **13 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
+Every sound the game needs: where it plays, what it sounds like, and whether it's made. **386 sounds** (478 files, counting variations): **358 made**, **10 placeholders** (made, but a real recording would be better), **13 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
 
 ## How the sound works
 - **Two families, like the art.** The trail side (menus, cards, the map) sounds organic: wood clicks, marimba, kalimba, paper, cloth. The TrailMate side (items, the packing machine, minigames) uses soft device bleeps.
@@ -127,7 +127,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `item.ledDown` | A use is spent: one LED on the card goes dark. | A TrailMate blip going down, with a flicker. | Made |
 | `item.break` | An item is used up or breaks. | A crunch and a snap. | Made |
 | `item.eat` (3 versions) | Eating a bite of food. | Two quick munches (Wyatt's recording, cut three ways). From Pixabay (freesound_community), Pixabay Content License. | Made |
-| `item.drink` (2 versions) | Taking a sip of a drink. | A little gulp: two bubbly blips. | Made |
+| `item.drink` (3 versions) | Taking a sip of a drink. | A slurp and swallow, a sip, a sip (Wyatt's files, Phase 12g; they replaced the two made blips). From Pixabay (freesound_community), Pixabay Content License. | Made |
 | `item.drop` | Dropping an item on the ground. | A thud on dirt. | Made |
 | `item.give` | Giving an item or resource to another hiker. | A quick hand-off swish. | Made |
 | `present.wrap` | Wrapping a present (holiday hikers). | Paper crinkling. | Made |
@@ -461,6 +461,14 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `amb.rainforest.night` (loop) | The Boreal Forest at night. | Frogs and crickets pulsing together. From Pixabay (eryliaa), Pixabay Content License. | Made |
 | `amb.alpine.day` (loop) | The Alpine biome by day. | A steady mountain wind (the one-shot birds still come now and then). From Pixabay (soundreality), Pixabay Content License. | Made |
 | `amb.alpine.night` (loop) | The Alpine biome at night. | A cold, hollow blizzard wind, softened. From Pixabay (dragon-studio), Pixabay Content License. | Made |
+| `amb.coast.day` (loop) | The Oregon Coast by day. | Waves on the beach with far gulls (a 40 s loop; Wyatt's file). From Pixabay (soundsforyou, sound_garage, scottishperson, stereogenicstudio, freesound_community), Pixabay Content License. | Made |
+| `amb.coast.night` (loop) | The Oregon Coast at night. | The same waves, no gulls (Wyatt's file). From Pixabay (soundsforyou, sound_garage, scottishperson, stereogenicstudio, freesound_community), Pixabay Content License. | Made |
+| `amb.desert.day` (loop) | The High Desert and the Painted Hills by day. | A dry, hollow wind ("desert monolith", a 44 s loop; Wyatt's file). From Pixabay (freesound_community), Pixabay Content License. | Made |
+| `amb.desert.night` (loop) | The High Desert and the Painted Hills at night. | The same dry wind, at 80%. From Pixabay (freesound_community), Pixabay Content License. | Made |
+| `amb.glacier.day` (loop) | Glacier Fields by day. | Open wind (a 60 s loop; Wyatt's file), quieter than a windy day's layer. From Pixabay (soundsforyou, sound_garage, scottishperson, stereogenicstudio, freesound_community), Pixabay Content License. | Made |
+| `amb.glacier.night` (loop) | Glacier Fields at night. | The same open wind, at 80%. From Pixabay (soundsforyou, sound_garage, scottishperson, stereogenicstudio, freesound_community), Pixabay Content License. | Made |
+| `amb.lava.day` (loop) | Lava Lands by day. | Wyatt's lava loop, bubbling and popping, with the wind low and dark under it (a 37 s loop). From Pixabay (soundsforyou, sound_garage, scottishperson, stereogenicstudio, freesound_community), Pixabay Content License. | Made |
+| `amb.lava.night` (loop) | Lava Lands at night. | The same lava loop, at 80%. From Pixabay (soundsforyou, sound_garage, scottishperson, stereogenicstudio, freesound_community), Pixabay Content License. | Made |
 | `amb.river` (loop) | Layered on top when the selected hiker is on a tile with a River node. | A gentle, quiet stream (Wyatt's pick, November 28). From Pixabay (dragon-studio), Pixabay Content License. | Made |
 | `amb.fire` (loop) | Layered on at night when someone sits by the fire, at campsites, and in the station. | A crackling campfire. | Made |
 | `amb.rain` (loop) | Layered on while it rains (any biome). | Steady rain in a forest. From Pixabay (soundsforyou), Pixabay Content License. | Made |
@@ -474,6 +482,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | Sound | When it plays | What it sounds like | Status |
 | --- | --- | --- | --- |
 | `amb.bird` (4 versions) | Random birds by day (the ambience scheduler plays these now and then, panned). | Songbird calls: a "fee-bee", a trill, a robin phrase, a chirp. | Placeholder |
+| `amb.gull` (6 versions) | Random on the Oregon Coast by day, every 8 to 20 s. | A single gull call, 1 to 3 s (Wyatt's files). From Pixabay (soundsforyou, sound_garage, scottishperson, stereogenicstudio, freesound_community), Pixabay Content License. | Made |
 | `amb.woodpecker` | Random, in the Forest and Boreal Forest by day. | A woodpecker drumming. | Made |
 | `amb.owl` | Random at night. | An owl: "hoo, hoo-hoooo". | Placeholder |
 | `amb.twig` | Random, all biomes by day and night. | A twig snapping somewhere nearby. | Made |
