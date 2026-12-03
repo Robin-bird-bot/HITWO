@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trail Post hiker cards: prototype</title>
+<style>
+html, body { margin: 0; background: #E8DCC2; color: #2B2520; font: 15px/1.45 'DM', system-ui, sans-serif; }
+main { max-width: 1600px; margin: 0 auto; padding: 28px 40px 60px; box-sizing: border-box; }
+h1 { margin: 0; font: 400 34px/1.1 'Alfa'; letter-spacing: .03em; }
+.lead { margin: 6px 0 22px; max-width: 1100px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, 300px); gap: 34px 28px; justify-content: center; }
+.slot { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.hint { font: 700 11px 'Pixelify'; letter-spacing: .1em; opacity: .65; text-align: center; }
+.flipBtn { font: 700 11px 'Pixelify'; letter-spacing: .1em; border: 2px solid #2B2520; background: #F7F1E3; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+
+</style><link rel="stylesheet" href="cards.css"></head>
+<body><main>
+<h1>Trail Post hiker cards</h1>
+<p class="lead"><span style="float:right;display:flex;flex-wrap:wrap;justify-content:flex-end;max-width:760px;gap:6px 18px"><a href="select/index.html" style="font:700 12px Pixelify;letter-spacing:.1em;color:#2B2520">12G · HIKER SELECT →</a><a href="station/index.html" style="font:700 12px Pixelify;letter-spacing:.1em;color:#2B2520">12G · STATION →</a><a href="craft/index.html" style="font:700 12px Pixelify;letter-spacing:.1em;color:#2B2520">12G · CRAFT REVEAL →</a><a href="maptools/index.html" style="font:700 12px Pixelify;letter-spacing:.1em;color:#2B2520">12G · MAP TOOLS →</a><a href="levelup/index.html" style="font:700 12px Pixelify;letter-spacing:.1em;color:#2B2520">12G · LEVEL-UP REEL →</a><a href="index.html?board=new" style="font:700 12px Pixelify;letter-spacing:.1em;color:#2B2520">12G · NEW HIKERS →</a></span>Click a trait to pick that tree: the stamp turns that tree’s color. Click it again to unpick, and the stamp drifts through all three colors. Hover the holographic morale to see what it does. Move the pointer over a card, or drag it around, to see the holo shine. “Turn over” shows the back; click a mini-stamp there to read it.</p>
+<div class="grid" id="grid"></div>
+</main>
+<script src="data.js"></script>
+<script src="cards.js"></script>
+<script>
+const q = new URLSearchParams(location.search);
+const grid = document.getElementById('grid');
+const hikers = D.hikers.filter((h) => !h.locked);
+const H = (id) => hikers.find((h) => h.id === id);
+const board = (cols, style = '') => { const m = document.querySelector('main'); m.style.padding = '24px 20px'; m.innerHTML = `<div class="grid" id="grid" style="grid-template-columns:repeat(${cols},300px);gap:14px;justify-content:space-between;${style}"></div>`; return document.getElementById('grid'); };
+const add = (g, el, txt) => { const s = document.createElement('div'); s.className = 'slot'; s.append(el); if (txt) s.insertAdjacentHTML('beforeend', `<div class="hint">${txt}</div>`); g.append(s); };
+if (q.get('board') === '1') {
+  const g = board(5);
+  add(g, card(H('wyatt'), null, { phase: 30 }), 'NO TREE PICKED · DRIFTING');
+  add(g, card(H('scarlet'), 0), 'ENTERTAINER PICKED');
+  add(g, card(H('duke'), 1), 'SCOUT PICKED');
+  add(g, card(H('brutus'), 2), 'JACK PICKED');
+  add(g, card(H('wyatt'), 0, { back: [1, 1] }), 'BACK · RULE CHANGER II PICKED');
+} else if (q.get('board') === '3') {
+  const g = board(5, 'gap:14px 14px');
+  add(g, card(H('duke'), 1, { tip: true }), 'MORALE HOVERED');
+  add(g, card(H('scarlet'), 0, { glint: { gx: 38, rx: 5, ry: -9, px: 30, py: 30, spark: [44, 13], lift: true } }), 'DRAGGED · HOLO');
+  add(g, card(H('ellie'), 0, { glint: { gx: 66, rx: -4, ry: 8, px: 72, py: 40, spark: [74, 20], ts: 1.02 } }), 'HOVERED · HOLO');
+  add(g, card(H('finn'), 0, { back: [1, 0] }), 'BACK · WHATCHA UP TO?');
+  add(g, card(H('cody'), null, { back: [0, 1], phase: 60 }), 'BACK · ALPHA DOG II');
+} else if (q.get('board') === '2') {
+  const g = board(6, 'gap:30px 10px;zoom:.84');
+  hikers.forEach((h, i) => add(g, card(h, i % 4 === 0 ? null : (i % 3), { phase: (i * 37) % 100 })));
+} else if (q.get('board') === 'one') {
+  const m = document.querySelector('main'); m.style.padding = '70px 0 0 230px'; m.innerHTML = '<div id="grid"></div>';
+  document.getElementById('grid').append(card(H(q.get('h') || 'scarlet'), +(q.get('p') ?? 0)));
+} else if (q.get('board') === 'new') {
+  const g = board(5);
+  [['hershal', 0, 'WATCHER PICKED'], ['sinjon', 1, 'NATURALIST PICKED'], ['erin', 0, 'ARCHITECT PICKED'], ['anni', 2, 'TREKKER PICKED'], ['catie', null, 'NO TREE PICKED']].forEach(([id, p, t]) => add(g, card(H(id), p, { phase: 40 }), t));
+} else if (q.get('board') === 'newBacks') {
+  const g = board(5);
+  [['hershal', [1, 0], 'WISE'], ['sinjon', [0, 0], 'FLUFF ARMOR'], ['erin', [2, 2], 'INSTRUCTOR'], ['anni', [2, 2], 'PLANE TICKET'], ['catie', [0, 0], 'NUGGET PUKER']].forEach(([id, b, t]) => add(g, card(H(id), b[0], { back: b }), 'BACK · ' + t));
+} else if (q.get('board') === 'drift') {
+  const g = board(3);
+  [0, 50, 100].forEach((ph) => add(g, card(H('wyatt'), null, { phase: ph })));
+} else {
+  hikers.forEach((h) => {
+    const s = document.createElement('div'); s.className = 'slot';
+    const c = card(h, null);
+    const b = document.createElement('button'); b.className = 'flipBtn'; b.type = 'button'; b.textContent = 'TURN OVER';
+    b.onclick = () => c.classList.toggle('back-up');
+    s.append(c, b); grid.append(s);
+  });
+}
+</script></body></html>

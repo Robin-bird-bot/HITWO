@@ -1981,6 +1981,23 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Su
 
 **Tests:** `43`, the Tests section.
 
+### Phase 12g (Dec 2)
+
+(New in the Dec 2 update: `docs/UPDATE-2026-12-02-phase-12g.md`. The spec is `docs/design/44-phase-12g.md`. Pictures and the working prototypes: `docs/mockups/phase-12g/`. Sounds: the Coast, desert, glacier and lava beds, six gull calls and three slurps in `public/assets/audio/sfx/`; the Andante now committed in `public/assets/audio/music/`; trimmed item and resource icons from `tools/art/trim_icons.py`.)
+
+**Wyatt's decisions (Dec 2):** the back in rows per path, in round 3's pastels; Wise is +1, +2, +3, then ×2; XP doubling counts once; Chatter is capped at 75%; repeated paths are on purpose; Doghouse is a Naturalist step, since Architect is only for crafting shelters; "the hiker after him" is the order picked on the challenge's start screen; Guard Dog III's last level is everyone in the party; the Andante goes in the repo; new challenges come later.
+
+**Build,** in 7 branches, in order:
+1. **`phase-12g-cards`:** the lifted card's sides (section 1), the back in rows (2), trait tooltips and picks on the list cards (3), and no highlighted text (5).
+2. **`phase-12g-select`:** one row per category, the circle strip, Show locked and the sidebar (4).
+3. **`phase-12g-crafting`:** the reveal with CONTINUE and its setting (6); any tier up to the crafter's, the Energy paid after, and one trinket recipe (7).
+4. **`phase-12g-map-station`:** a click on a token selects that hiker, and the tools move and toggle (8); the station's trimmed icons, more goods on a scrolling shelf and no Scout Report (9); more challenge variety (10).
+5. **`phase-12g-sounds`:** the new biomes' ambience, gulls and slurps (11), and the Andante (12).
+6. **`phase-12g-hikers`:** Hershal, Sinjon, Erin, Anni and Catie, Happy and the new Inspired, and every hiker's difficulty re-rated (13).
+7. **`phase-12g-levelup`:** the level-up rolls, the reel and dearer steps (14).
+
+**Tests:** `44`, the Tests section.
+
 ---
 
 ## Phase 13: Objectives and scoring

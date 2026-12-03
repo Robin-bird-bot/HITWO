@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The map's tools, movable and toggleable (12g): prototype</title>
+<style>
+@font-face { font-family: 'EditUndo'; src: url('../summit/edit-undo.ttf'); }
+@font-face { font-family: 'DM'; src: url('../fonts/dm-sans-latin-wght-normal.woff2'); font-weight: 100 1000; }
+html, body { margin: 0; background: #1D2220; font: 14px 'DM', sans-serif; -webkit-user-select: none; user-select: none; overflow: hidden; }
+.stage { position: relative; width: 1600px; height: 1000px; background: url('map.jpg') 0 0 / 1600px 1000px; }
+/* the map's area: the tools stay inside it */
+.area { position: absolute; left: 330px; top: 70px; width: 880px; height: 920px; outline: 2px dashed rgba(233,180,76,0); transition: outline-color .2s; }
+.stage.dragging .area { outline-color: rgba(233,180,76,.6); }
+.tools { position: absolute; display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 4px; background: #F3EDDC; border-radius: 10px; box-shadow: 0 0 0 2px #CFC4A6, 0 6px 16px rgba(0,0,0,.35); transition: left .25s cubic-bezier(.3,.7,.3,1), top .25s cubic-bezier(.3,.7,.3,1); }
+.stage.dragging .tools { transition: none; box-shadow: 0 0 0 2px #E9B44C, 0 16px 30px rgba(0,0,0,.45); }
+.tools.vert { flex-direction: column; padding: 4px 6px 8px; }
+.grip { width: 18px; align-self: stretch; display: grid; place-items: center; cursor: grab; border-radius: 6px; color: #9C8F70; font: 700 13px/1 'DM'; letter-spacing: -2px; }
+.tools.vert .grip { width: auto; height: 16px; letter-spacing: 0; }
+.grip:hover { background: #E6DCC2; color: #6B5F45; }
+.stage.dragging .grip { cursor: grabbing; }
+.b { height: 40px; min-width: 40px; padding: 0 12px; border: 2px solid #CFC4A6; border-radius: 7px; background: #EFE8D4; font: 400 12px 'EditUndo'; letter-spacing: .08em; color: #2B2520; display: flex; align-items: center; gap: 8px; cursor: pointer; box-sizing: border-box; }
+.b svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.b.on { background: #2B2520; color: #F2C35E; border-color: #2B2520; }
+.zoom { display: flex; align-items: center; gap: 6px; }
+.zoom span { width: 46px; text-align: center; font: 400 13px 'EditUndo'; }
+.tools.vert .zoom { flex-direction: column; }
+.sep { width: 1px; align-self: stretch; background: #D9CFB4; margin: 0 2px; }
+.tools.vert .sep { width: auto; height: 1px; margin: 2px 0; }
+.hidden { display: none !important; }
+.gear { padding: 0; width: 40px; justify-content: center; }
+/* the pick-what-shows menu */
+.menu { position: absolute; z-index: 5; width: 250px; background: #F7F1E3; border-radius: 12px; padding: 12px 14px 10px; box-shadow: 0 0 0 2px #2B2520, 0 14px 30px rgba(0,0,0,.45); }
+.menu h4 { margin: 0 0 8px; font: 400 12px 'EditUndo'; letter-spacing: .12em; color: #6B6253; }
+.menu label { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 6px; font: 400 13px 'EditUndo'; letter-spacing: .06em; cursor: pointer; }
+.menu label:hover { background: #EADFC4; }
+.menu label i { width: 16px; height: 16px; border-radius: 4px; border: 2px solid #2B2520; display: grid; place-items: center; font-style: normal; font-size: 11px; }
+.menu label.on i { background: #2B2520; color: #F2C35E; } .menu label.on i::after { content: '✓'; }
+.menu .row { display: flex; gap: 8px; margin-top: 10px; }
+.menu .row button { flex: 1; font: 400 11px 'EditUndo'; letter-spacing: .08em; border: 2px solid #2B2520; background: #fff; border-radius: 8px; padding: 7px 0; cursor: pointer; }
+.menu small { display: block; margin-top: 8px; color: #6B6253; font: 12px/1.35 'DM'; }
+.note { position: absolute; left: 340px; top: 80px; width: 360px; background: rgba(43,37,32,.88); color: #F1EADB; border-radius: 10px; padding: 10px 14px; font-size: 13px; line-height: 1.4; }
+.note b { font: 400 12px 'EditUndo'; letter-spacing: .1em; color: #F2C35E; display: block; margin-bottom: 4px; }
+</style></head>
+<body><div class="stage" id="stage"><div class="area" id="area"></div>
+<div class="tools" id="tools">
+  <span class="grip" id="grip" title="Drag to move the tools">⋮⋮</span>
+  <button class="b" data-t="map">◂ MAP</button>
+  <span class="sep" data-t="map"></span>
+  <button class="b" data-t="legend"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>LEGEND</button>
+  <button class="b" data-t="routes"><svg viewBox="0 0 24 24"><path d="M7 20c0-6 3-8 3-14M17 20c0-6-3-8-3-14"/></svg>ROUTES</button>
+  <span class="sep" data-t="zoom"></span>
+  <span class="zoom" data-t="zoom"><button class="b">−</button><span>100%</span><button class="b">+</button></span>
+  <span class="sep" data-t="centre"></span>
+  <button class="b" data-t="centre"><svg viewBox="0 0 24 24"><path d="M12 4l8 8-8 8-8-8z"/></svg>CENTRE</button>
+  <button class="b gear" id="gear" title="Pick which tools show"><svg viewBox="0 0 24 24"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</div>
+<div class="menu hidden" id="menu"><h4>SHOW ON THE TOOLS</h4>
+  <label data-t="map"><i></i>◂ MAP (FOLD)</label><label data-t="legend"><i></i>LEGEND</label><label data-t="routes"><i></i>ROUTES</label><label data-t="zoom"><i></i>ZOOM − 100% +</label><label data-t="centre"><i></i>CENTRE</label>
+  <div class="row"><button id="reset">PUT BACK</button><button id="hideAll">HIDE ALL</button></div>
+  <small>Drag the ⋮⋮ to move the tools anywhere on the map. Near an edge they stick to it; on a side they stand up. With everything hidden, a small ⚙ stays where they were.</small></div>
+<div class="note hidden" id="note"></div>
+</div>
+<script>
+const q = new URLSearchParams(location.search);
+const stage = document.getElementById('stage'), tools = document.getElementById('tools'), area = document.getElementById('area'), menu = document.getElementById('menu');
+const A = { x: 330, y: 70, w: 880, h: 920 };
+const shown = new Set(['map', 'legend', 'routes', 'zoom', 'centre']);
+(q.get('hide') || '').split(',').filter(Boolean).forEach((t) => shown.delete(t));
+let pos = { x: 0, y: 0, vert: false };
+const home = () => { tools.classList.remove('vert'); pos = { x: A.x + A.w / 2 - tools.offsetWidth / 2, y: A.y + A.h - tools.offsetHeight - 14, vert: false }; place(); };
+const place = () => { tools.classList.toggle('vert', pos.vert); tools.style.left = pos.x + 'px'; tools.style.top = pos.y + 'px'; };
+const apply = () => {
+  tools.querySelectorAll('[data-t]').forEach((el) => el.classList.toggle('hidden', !shown.has(el.dataset.t)));
+  menu.querySelectorAll('label').forEach((l) => l.classList.toggle('on', shown.has(l.dataset.t)));
+};
+/* Snap: within 60 px of an edge it sticks there; on the left or right edge it stands up. */
+function snap(x, y) {
+  const w = tools.offsetWidth, h = tools.offsetHeight, m = 14;
+  const dl = x - A.x, dr = A.x + A.w - (x + w), dt = y - A.y, db = A.y + A.h - (y + h);
+  const min = Math.min(dl, dr, dt, db);
+  let vert = false;
+  if (min < 60 && (min === dl || min === dr)) vert = true;
+  tools.classList.toggle('vert', vert);
+  const W = tools.offsetWidth, H = tools.offsetHeight;
+  x = Math.max(A.x + m, Math.min(A.x + A.w - W - m, x)); y = Math.max(A.y + m, Math.min(A.y + A.h - H - m, y));
+  if (min < 60) { if (min === dl) x = A.x + m; else if (min === dr) x = A.x + A.w - W - m; else if (min === dt) y = A.y + m; else y = A.y + A.h - H - m; }
+  return { x, y, vert };
+}
+let drag = null;
+document.getElementById('grip').addEventListener('pointerdown', (e) => { drag = { dx: e.clientX - pos.x, dy: e.clientY - pos.y }; stage.classList.add('dragging'); menu.classList.add('hidden'); e.target.setPointerCapture(e.pointerId); });
+addEventListener('pointermove', (e) => { if (!drag) return; pos = { x: e.clientX - drag.dx, y: e.clientY - drag.dy, vert: pos.vert }; tools.style.left = pos.x + 'px'; tools.style.top = pos.y + 'px'; });
+addEventListener('pointerup', () => { if (!drag) return; drag = null; stage.classList.remove('dragging'); pos = snap(pos.x, pos.y); place(); });
+document.getElementById('gear').onclick = (e) => { e.stopPropagation(); const r = tools.getBoundingClientRect(); menu.classList.toggle('hidden'); const up = r.top > 500; menu.style.left = Math.min(1600 - 270, Math.max(10, r.right - 250)) + 'px'; menu.style.top = (up ? r.top - menu.offsetHeight - 10 : r.bottom + 10) + 'px'; };
+menu.querySelectorAll('label').forEach((l) => (l.onclick = () => { shown.has(l.dataset.t) ? shown.delete(l.dataset.t) : shown.add(l.dataset.t); apply(); }));
+document.getElementById('reset').onclick = () => { ['map', 'legend', 'routes', 'zoom', 'centre'].forEach((t) => shown.add(t)); apply(); home(); menu.classList.add('hidden'); };
+document.getElementById('hideAll').onclick = () => { shown.clear(); apply(); };
+tools.querySelectorAll('.b[data-t="legend"], .b[data-t="routes"]').forEach((b) => (b.onclick = () => b.classList.toggle('on')));
+apply(); home();
+if (q.get('pos') === 'left') { pos = snap(A.x, A.y + 300); place(); }
+if (q.get('pos') === 'top') { pos = snap(A.x + 200, A.y); place(); }
+if (q.get('pos') === 'free') { pos = snap(A.x + 420, A.y + 560); place(); }
+if (q.has('menu')) setTimeout(() => document.getElementById('gear').click(), 50);
+if (q.has('note')) { const n = document.getElementById('note'); n.classList.remove('hidden'); n.innerHTML = q.get('note'); }
+</script></body></html>

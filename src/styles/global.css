@@ -21,6 +21,17 @@ body {
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  /* Dragging the mouse never highlights text (44-phase-12g.md, section 5): nothing in the game needs selecting. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Text fields are the exception. */
+input,
+textarea,
+[contenteditable] {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 h1,
@@ -64,15 +75,11 @@ img {
 [data-previewable],
 [data-draggable] {
   -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
 }
 
 /* Movable windows (src/ui/windows): grab them by the title bar. */
 [data-drag-handle] {
   cursor: grab;
-  user-select: none;
-  -webkit-user-select: none;
   touch-action: none;
 }
 

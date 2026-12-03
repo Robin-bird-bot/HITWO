@@ -666,11 +666,79 @@
   transform-origin: 0 0;
 }
 
+/* Only its sides turn it (44-phase-12g.md, section 1): the middle does nothing. */
 .liftCard {
+  cursor: default;
+}
+
+.liftBox[data-side] .liftCard {
   cursor: pointer;
 }
 
-/* On the back: ◂ TURN and TURN ▸ under the card. */
+/* The side the pointer is on: a soft cream light fading inward, and a round turning arrow half over the edge. */
+.sideLight {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 26%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--fade) ease-out;
+}
+
+.sideLight[data-at='left'] {
+  left: 0;
+  background: linear-gradient(90deg, rgba(255, 248, 220, var(--light)), transparent);
+}
+
+.sideLight[data-at='right'] {
+  right: 0;
+  background: linear-gradient(-90deg, rgba(255, 248, 220, var(--light)), transparent);
+}
+
+.turnArrow {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  width: var(--arrow);
+  height: var(--arrow);
+  margin-top: calc(var(--arrow) / -2);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #f7f1e3;
+  box-shadow:
+    0 0 0 2px #2b2520,
+    0 5px 12px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--fade) ease-out,
+    transform var(--fade) ease-out;
+}
+
+.turnArrow[data-at='left'] {
+  left: calc(var(--arrow) / -2 - 2px);
+  transform: translateX(8px) scale(0.8);
+}
+
+.turnArrow[data-at='right'] {
+  right: calc(var(--arrow) / -2 - 2px);
+  transform: translateX(-8px) scale(0.8);
+}
+
+.liftBox[data-side='left'] [data-at='left'],
+.liftBox[data-side='right'] [data-at='right'] {
+  opacity: 1;
+}
+
+.liftBox[data-side='left'] .turnArrow[data-at='left'],
+.liftBox[data-side='right'] .turnArrow[data-at='right'] {
+  transform: none;
+}
+
+/* ◂ TURN and TURN ▸ under the card. */
 .turnButtons {
   position: absolute;
   z-index: 32;

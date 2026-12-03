@@ -191,7 +191,7 @@ describe('the card', () => {
     expect(out).not.toContain('aria-pressed');
   });
 
-  it('the back (43-phase-12f.md, section 1): the header, the facts, a 3 × 3 sheet, the reading panel', () => {
+  it('the back (43-phase-12f.md, section 1; rows from 44-phase-12g.md, section 2): the header, the facts, the sheet, the reading panel', () => {
     const wyatt = html({ hikerId: 'wyatt', side: 'back' });
     expect(wyatt).toContain('WYATT · SHEET');
     expect(wyatt).toMatch(
@@ -199,11 +199,10 @@ describe('the card', () => {
     );
     expect(wyatt).toMatch(/background:#D9642E">HARD</);
     expect(wyatt).toContain('Elmers');
-    // Nine mini stamps, tiers down and paths across, each its full class color.
+    // Nine pastel mini stamps, three to a path's row.
     expect(wyatt.match(/aria-label="[^"]*: read it"/g)).toHaveLength(9);
-    expect(wyatt).toMatch(
-      /style="--pc:#4E9A7A;--ink:#FFFFFF[^"]*" aria-label="Rain Lover: read it"/,
-    );
+    expect(wyatt.match(/data-tree="/g)).toHaveLength(3);
+    expect(wyatt).toMatch(/data-tree="wyatt-naturalist" style="--pc:#4E9A7A"/);
     // Nov 26 evening: Minigame Master tops the Daredevil Loop; Scout Trail replaced Smith Path.
     expect(wyatt).toContain('Minigame Master');
     expect(wyatt).toContain('Game Sight');
@@ -212,14 +211,14 @@ describe('the card', () => {
     expect(wyatt).toMatch(/data-shape="circle"[^>]*title="Rule Changer"/);
     expect(wyatt).toMatch(/data-shape="square"[^>]*title="Minigame Master"/);
     expect(wyatt).toContain('Hover or tap a stamp to read it.');
-    // The picked path's Tier I stamp carries START.
+    // START is gone: the front shows the pick (44, section 2).
     const picked = html({
       hikerId: 'wyatt',
       noFlip: true,
       turn: 180,
       pick: { start: 'wyatt-scout', onPick: () => {} },
     });
-    expect(picked.match(/data-start="true"/g)).toHaveLength(1);
+    expect(picked).not.toContain('data-start');
     expect(html({ hikerId: 'gdog', side: 'back' })).toContain(
       'Starts with: 2 random Tier 1 food blueprints',
     );
