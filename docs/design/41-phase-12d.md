@@ -108,6 +108,8 @@ Painted to match the map (Wyatt). Open `weather-prototype/index.html` and pick a
 
 ## 7. The title plays wildlife, not music
 
+> **Changed by `45-biome-songs.md` (Dec 2):** the title now plays the menu song (`title`), with this wildlife under it.
+
 - **No music on the title:** `useMusic` sets nothing there. The `title` piece can stay in the manifest, unused.
 - **The ambience follows the title's own sky and weather** (the pixel scene's time and its rain, snow and wind):
   - by day, the Meadow's day bed, with bird calls, a woodpecker and twigs now and then;

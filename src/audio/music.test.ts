@@ -79,7 +79,8 @@ describe('the music player (32-audio-system.md, section 5)', () => {
       'runForIt',
       'station',
     ]);
-    expect(chooseMusic({ place: 'title' }, REAL)).toBeNull();
+    // 45 test 6: the title plays the menu song.
+    expect(chooseMusic({ place: 'title' }, REAL)).toEqual({ piece: 'title', version: 'main' });
   });
 
   it('starts every version of a piece together, the wanted one up and the rest silent', () => {
@@ -267,13 +268,18 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
       REAL,
     )?.piece;
 
-  it('reads all 18 pieces with their loop points (section 2; the summit in 43-phase-12f.md)', () => {
+  it('45 test 1: reads all 23 pieces with their loop points (Ruins out, the biome songs in)', () => {
     expect(Object.keys(REAL.pieces).sort()).toEqual(
       [
         'meadow',
         'andante',
-        'rainforest',
         'alpine',
+        'title',
+        'borealForest',
+        'highDesert',
+        'lavaLands',
+        'oregonCoast',
+        'marshland',
         'weatherRain',
         'weatherRainHigh',
         'weatherSnow',
@@ -296,12 +302,7 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
     }
   });
 
-  it('plays the Rainforest and the Alpine, day and night', () => {
-    expect(trail('borealForest')).toEqual({ piece: 'rainforest', version: 'day' });
-    expect(trail('borealForest', undefined, true)).toEqual({
-      piece: 'rainforest',
-      version: 'day',
-    });
+  it('plays the Alpine, which has one version, day and night', () => {
     expect(trail('alpine', 'clear', true)).toEqual({ piece: 'alpine', version: 'day' });
     // Clear weather plays the biome's piece, as before.
     expect(trail('meadow', 'clear', true)).toEqual({ piece: 'meadow', version: 'night' });
@@ -341,10 +342,14 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
       piece: 'meadow',
       version: 'night',
     });
-    expect(trail('borealForest', 'wind', false, without('weatherWind'))?.piece).toBe('rainforest');
+    expect(trail('borealForest', 'wind', false, without('weatherWind'))?.piece).toBe(
+      'borealForest',
+    );
     expect(trail('alpine', 'heatwave', false, without('weatherHeat'))?.piece).toBe('alpine');
     // With every ut-* piece gone, the game plays what it did before.
-    const ut = Object.keys(REAL.pieces).filter((id) => !['meadow', 'andante'].includes(id));
+    const ut = Object.keys(REAL.pieces).filter((id) =>
+      Object.values(REAL.pieces[id]!.versions).every((f) => f.startsWith('ut-')),
+    );
     const before = without(...ut);
     expect(trail('meadow', 'rain', false, before)?.piece).toBe('meadow');
     expect(trail('alpine', 'rain', false, before)).toBeNull();
@@ -445,3 +450,65 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
     expect(weatherEffects('heatwave', 'meadow')).toEqual({ sweep: false, wobble: true });
   });
 });
+
+describe('45: the biome songs and the menu song', () => {
+  const OWN = ['borealForest', 'highDesert', 'lavaLands', 'oregonCoast', 'marshland'] as const;
+  const FILES = new Set(
+    Object.keys(import.meta.glob('../../public/assets/audio/music/*.{ogg,mp3}')).map((p) =>
+      p.replace('../../public/assets/audio/music/', ''),
+    ),
+  );
+  const trail = (biome: BiomeId, night = false, weather?: WeatherId, m = REAL) =>
+    chooseMusic({ place: 'trail', biome, night, ...(weather ? { weather } : {}) }, m);
+
+  it('test 2: each new piece has its versions’ files, and its loop ends after it starts', () => {
+    for (const id of ['title', ...OWN]) {
+      const p = REAL.pieces[id];
+      expect(p, id).toBeDefined();
+      expect(p!.loopEnd).toBeGreaterThan(p!.loopStart!);
+      for (const file of Object.values(p!.versions)) {
+        expect(FILES.has(`${file}.ogg`), `${file}.ogg`).toBe(true);
+        expect(FILES.has(`${file}.mp3`), `${file}.mp3`).toBe(true);
+      }
+    }
+    expect(REAL.pieces.title?.versions).toEqual({ main: 'title' });
+    // Ruins is gone, files and all.
+    expect(REAL.pieces.rainforest).toBeUndefined();
+    expect([...FILES].filter((f) => f.startsWith('ut-ruins'))).toEqual([]);
+  });
+
+  it('test 3: the five biomes play their own piece, day by day and night at night', () => {
+    for (const id of OWN) {
+      expect(trail(id)).toEqual({ piece: id, version: 'day' });
+      expect(trail(id, true)).toEqual({ piece: id, version: 'night' });
+    }
+  });
+
+  it('test 4: a biome without its own song plays its slot’s', () => {
+    expect(trail('paintedHills')?.piece).toBe('borealForest');
+    expect(trail('autumnHardwoods', true)).toEqual({ piece: 'borealForest', version: 'night' });
+    expect(trail('lakeCountry')?.piece).toBe('meadow');
+    expect(trail('glacierFields')?.piece).toBe('alpine');
+  });
+
+  it('test 5: a weather song still wins, and its biome’s own piece is next', () => {
+    expect(trail('oregonCoast', false, 'rain')?.piece).toBe('weatherRain');
+    expect(trail('borealForest', false, 'wind', minus('weatherWind'))?.piece).toBe('borealForest');
+    // Without its own piece, a biome falls back to its slot's.
+    expect(trail('highDesert', false, undefined, minus('highDesert'))?.piece).toBe('meadow');
+  });
+
+  it('test 6: the title plays the menu song, one version day and night', () => {
+    expect(chooseMusic({ place: 'title' }, REAL)).toEqual({ piece: 'title', version: 'main' });
+    expect(chooseMusic({ place: 'title', night: true }, REAL)).toEqual({
+      piece: 'title',
+      version: 'main',
+    });
+  });
+});
+
+function minus(...ids: string[]) {
+  return {
+    pieces: Object.fromEntries(Object.entries(REAL.pieces).filter(([id]) => !ids.includes(id))),
+  };
+}

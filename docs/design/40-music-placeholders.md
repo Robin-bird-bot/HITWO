@@ -8,7 +8,7 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack (Toby Fox) as placeholders u
 
 | Spot | Song | Piece | File |
 | --- | --- | --- | --- |
-| Biome 2 · Boreal Forest (day and night) | Ruins | `rainforest` | `ut-ruins` |
+| Biome 2 · Boreal Forest (day and night) | ~~Ruins~~ **Replaced by Wyatt's Forest Loop (1) and (2):** see `45-biome-songs.md` | ~~`rainforest`~~ `borealForest` | ~~`ut-ruins`~~ (deleted) |
 | Biome 3 · Alpine (day and night) | Quiet Water | `alpine` | `ut-quiet-water` |
 | Rain | It's Raining Somewhere Else | `weatherRain` | `ut-its-raining-somewhere-else` |
 | Rain in Biome 3 and later | Premonition | `weatherRainHigh` | `ut-premonition` |

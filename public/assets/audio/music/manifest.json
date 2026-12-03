@@ -1,5 +1,16 @@
 {
   "pieces": {
+    "title": {
+      "bpm": 97.509,
+      "beatsPerBar": 4,
+      "bars": 56,
+      "firstBeat": 0.2047,
+      "loopStart": 8.204,
+      "loopEnd": 146.038,
+      "versions": {
+        "main": "title"
+      }
+    },
     "meadow": {
       "bpm": 84.938,
       "beatsPerBar": 4,
@@ -23,15 +34,64 @@
         "main": "andante"
       }
     },
-    "rainforest": {
-      "bpm": 92.003,
+    "borealForest": {
+      "bpm": 71.64,
       "beatsPerBar": 4,
-      "bars": 34,
-      "firstBeat": 1.289,
-      "loopStart": 0.404,
-      "loopEnd": 89.0964,
+      "bars": 32,
+      "firstBeat": 0.5273,
+      "loopStart": 37.378,
+      "loopEnd": 144.58,
       "versions": {
-        "day": "ut-ruins"
+        "day": "boreal-forest-day",
+        "night": "boreal-forest-night"
+      }
+    },
+    "highDesert": {
+      "bpm": 99.981,
+      "beatsPerBar": 4,
+      "bars": 22,
+      "firstBeat": 0.5505,
+      "loopStart": 19.154,
+      "loopEnd": 71.964,
+      "versions": {
+        "day": "high-desert-day",
+        "night": "high-desert-night"
+      }
+    },
+    "lavaLands": {
+      "bpm": 63.205,
+      "beatsPerBar": 4,
+      "bars": 48,
+      "firstBeat": 0.2326,
+      "loopStart": 14.472,
+      "loopEnd": 196.736,
+      "versions": {
+        "day": "lava-lands-day",
+        "night": "lava-lands-night"
+      }
+    },
+    "oregonCoast": {
+      "bpm": 67.178,
+      "beatsPerBar": 2,
+      "bars": 66,
+      "firstBeat": 0.5886,
+      "loopStart": 38.101,
+      "loopEnd": 155.997,
+      "versions": {
+        "day": "oregon-coast-day",
+        "night": "oregon-coast-night"
+      }
+    },
+    "marshland": {
+      "bpm": 58.432,
+      "beatsPerBar": 4,
+      "bars": 32,
+      "firstBeat": 0.9701,
+      "loopStart": 20.48,
+      "loopEnd": 151.915,
+      "versions": {
+        "day": "marshland-day",
+        "night": "marshland-night"
       }
     },
     "alpine": {

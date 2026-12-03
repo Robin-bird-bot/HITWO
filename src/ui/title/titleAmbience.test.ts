@@ -5,7 +5,7 @@ import { topClaim } from '../../audio/useMusic';
 import { BALANCE } from '../../config/balance';
 import { titleAmbience, titleNight } from './titleAmbience';
 
-describe('the title plays wildlife, not music (41-phase-12d.md, section 7)', () => {
+describe('the title’s wildlife (41-phase-12d.md, section 7), under the menu song (45)', () => {
   it('is night from dusk to dawn: the scene time from [0.56] to [0.92]', () => {
     expect(BALANCE.ui.overhaul.pixelTitle.night).toEqual([0.56, 0.92]);
     expect(titleNight(0.08)).toBe(false);

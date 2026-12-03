@@ -24,6 +24,12 @@ Every place in the game that needs music, in priority order, with a Suno prompt 
 | Song | Made | Notes |
 | --- | --- | --- |
 | 1–2. Meadow, Day and Night | November 28 | 84.9 BPM, G major, as asked. Night is a true Cover: it follows Day's chords beat for beat, 2.4% slower, so I sped it up to match (too small to hear). They match for the first 1:55, then go different ways, so each plays its intro once (0:35) and then loops the same 1:08 in sync. Both are evened out to the same loudness. |
+| Forest Loop (the menu song) | December 2 | 97.5 BPM. Plays on the title. Loops, levels and where it plays: `45-biome-songs.md`. |
+| Forest Loop (1) and (2): the Boreal Forest, Day and Night | December 2 | 71.6 BPM. Also the Painted Hills and the Autumn Hardwoods. See `45`. |
+| Sagebrush Serpent: the High Desert, Day and Night | December 2 | 100 BPM. See `45`. |
+| Gentle Simmer: the Lava Lands, Day and Night | December 2 | 63.2 BPM. See `45`. |
+| Pacific Harbor Shanty: the Oregon Coast, Day and Night | December 2 | 67.2 BPM, 6/8. See `45`. |
+| Mist Cattails: the Marshland, Day and Night | December 2 | 58.4 BPM. See `45`. |
 | Piano Concerto 21 – Andante (Sunny LA Casio; Wyatt bought it) | November 28 | 79 BPM, F major. Plays its intro once (0:27), then loops 26 bars (1:19); the join lands on a bar line. Levelled to the Meadow. Used for hiker select, packing, the station's jukebox and the challenge pop-up until they have songs of their own. Kept out of the public repository: it's a bought recording, for personal use. |
 
 **Placeholders (November 30):** until these songs are made, 15 songs from the UNDERTALE soundtrack fill the Boreal Forest, the Alpine, each weather and the minigames by tier. Where each plays, the loops, and how to take them out are in `40-music-placeholders.md`, which wins over this file for the placeholders.

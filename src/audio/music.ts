@@ -149,13 +149,21 @@ export interface MusicScene {
   group?: 'nuisance' | 'danger' | 'eerie';
 }
 
-/** Each slot's music; a biome without its own plays its slot's first biome's (Claude's call). */
+/**
+ * Each slot's music; a biome without its own plays its slot's first biome's
+ * (Claude's call): the Painted Hills and the Autumn Hardwoods play the Boreal
+ * Forest's (45-biome-songs.md, section 4.1).
+ */
 const BASE_PIECE: Record<BaseBiome, string> = {
   meadow: 'meadow',
-  borealForest: 'rainforest',
+  borealForest: 'borealForest',
   alpine: 'alpine',
 };
-const biomePiece = (id: BiomeId): string => BASE_PIECE[BIOMES[id].base];
+/** A biome's own piece (its id), then its slot's, when they differ. */
+const biomePieces = (id: BiomeId): string[] => {
+  const base = BASE_PIECE[BIOMES[id].base];
+  return id === base ? [id] : [id, base];
+};
 
 const NIGHT_PIECE = { nuisance: 'nightNuisance', danger: 'nightDanger', eerie: 'nightEerie' };
 
@@ -261,7 +269,7 @@ export function piecesFor(scene: MusicScene): string[] {
       return [];
     case 'trail':
       return scene.biome
-        ? [...weatherPieces(scene.biome, scene.weather), biomePiece(scene.biome)]
+        ? [...weatherPieces(scene.biome, scene.weather), ...biomePieces(scene.biome)]
         : [];
     // The wacky places play Wyatt's Andante until they have a song of their own (section 12).
     case 'packing':
