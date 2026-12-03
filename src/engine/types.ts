@@ -1798,6 +1798,11 @@ export interface GameState {
    * (43-phase-12f.md, section 4). Shown nowhere until its section starts.
    */
   runBiomes: BiomeId[];
+  /**
+   * The last biome's challenge pool (44-phase-12g.md, section 10): its cards
+   * are picked last for the next one's. Set when the party leaves a station.
+   */
+  lastPool?: string[];
   rng: RngState;
   /** 1 on the first day. */
   day: number;

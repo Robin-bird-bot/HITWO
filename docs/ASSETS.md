@@ -166,6 +166,10 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 - **Title art** (`assets/title/`, copied to `public/assets/title/`): the pixel logo (`title-logo.png`, 230 × 74), the acorn cursor (`title-cursor-acorn.png`, 7 × 9) and the SOON tag (`title-soon-tag.png`, 20 × 9), all shown at 5× with crisp pixels. The scene behind them is drawn in code from a fixed seed (`39-phase-12c.md`, section 24). Logo 4 (`public/assets/ui/logo-4-mint-grown-over.png`) stays in the assets.
 - **Silkscreen** (`assets/fonts/silkscreen-latin-400-normal.woff2`, copied to `public/assets/fonts/`): the title menu's pixel font. SIL Open Font License, beside it as `silkscreen-OFL.txt`.
 
+## Phase 12g: trimmed icons
+
+- **Trimmed item and resource icons** (`public/assets/items/trim/`, `public/assets/resources/trim/`): copies of every item and resource icon cropped to its drawing with a 4% margin, so a fixed box shows them at about the same size (44-phase-12g.md, section 9.1). Written by `tools/art/trim_icons.py` (Python 3 and Pillow); run it again whenever art is added, and commit the copies with the art. The Ranger Station's shelf loads them via `ASSETS.itemTrim(art)` and `ASSETS.resourceTrim(id)`.
+
 ## Still missing
 
 - **Bigger icon:** a hi-res mushroom.

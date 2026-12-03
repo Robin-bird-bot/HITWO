@@ -5,16 +5,19 @@
  *
  * 1. Each challenge tile's tier is rolled as before (`rolledTier`: fixed by
  *    the run, the section and the tile). A Challenge space plays one higher.
- * 2. **The pool:** challenge tiles ÷ [2.5], rounded up, at least [3] and at
- *    most [7] cards: only cards whose nodes fit one of the section's
- *    challenge tiles and whose "From" tier is at most the highest tier
- *    there; snow-only cards only on a snowy section. Cost cards make up
- *    [40%, 30%, 25%] of it in the 1st, 2nd and 3rd biome (Claude's idea).
+ * 2. **The pool:** challenge tiles ÷ [1.6], rounded up, at least [5] and at
+ *    most [10] cards (44-phase-12g.md, section 10; was ÷ 2.5, 3 to 7): only
+ *    cards whose nodes fit one of the section's challenge tiles and whose
+ *    "From" tier is at most the highest tier there; snow-only cards only on
+ *    a snowy section. Cards that were in the last biome's pool are picked
+ *    last. Cost cards make up a share of it by biome (none for now).
  * 3. **Placing:** every challenge tile gets a pool card that fits it,
  *    spread so each card gets a tile when the tiles allow (the most
- *    constrained tiles first, then the card with the fewest tiles). A tile
- *    no pool card fits gets a fitting card from outside, which joins the
- *    pool. Choice spaces get two different cards.
+ *    constrained tiles first, then the card with the fewest tiles). A card
+ *    goes on at most [2] tiles (3 only when nothing else fits), and two
+ *    tiles joined by a trail line don't get the same card when another
+ *    fitting one is left. A tile no pool card fits gets a fitting card from
+ *    outside, which joins the pool. Choice spaces get two different cards.
  * 4. **Stored on the tile,** hidden (`tile.revealedCard` with `hidden`):
  *    landing there opens it (its numbers rolled then), and scouting shows it.
  *
@@ -144,6 +147,10 @@ export function placePool(state: GameState): void {
   const rng = seedRng(hash(`${state.seed}|${state.sectionIndex}|pool`));
   const tiles = challengeTiles(state).filter((t) => !t.revealedCard);
   const tierOf = new Map(tiles.map((t) => [t.id, placedTier(state, t)]));
+  // Fresh cards first: the last biome's pool goes to the back (a stable sort keeps the shuffle).
+  const last = new Set(state.lastPool ?? []);
+  const fresh = (list: readonly ChallengeDef[]) =>
+    [...list].sort((a, b) => Number(last.has(a.id)) - Number(last.has(b.id)));
   const all = candidates(state);
   // Cards that fit at least one of the tiles, at its tier.
   const usable = all.filter((c) => tiles.some((t) => fitsTile(c, state, t, tierOf.get(t.id)!)));
@@ -172,7 +179,7 @@ export function placePool(state: GameState): void {
   const wantCost = state.testing?.minigamesOnly ? 0 : Math.round(size * share);
   const pool: ChallengeDef[] = [];
   const fill = (from: readonly ChallengeDef[], upTo: number) => {
-    for (const c of shuffle(rng, from)) {
+    for (const c of fresh(shuffle(rng, from))) {
       if (pool.length >= upTo) return;
       if (!pool.includes(c) && seat(c, new Set())) pool.push(c);
     }
@@ -197,30 +204,54 @@ export function placePool(state: GameState): void {
   const order = shuffle(rng, tiles).sort(
     (a, b) => fitting(a, pool).length - fitting(b, pool).length,
   );
+  // Each tile's card so far, and the tiles a trail line joins it to.
+  const placed = new Map<string, string>(
+    [...first.entries()].map(([tileId, card]) => [tileId, card.id]),
+  );
+  const joined = new Map<string, string[]>();
+  for (const line of state.section.lines) {
+    joined.set(line.a, [...(joined.get(line.a) ?? []), line.b]);
+    joined.set(line.b, [...(joined.get(line.b) ?? []), line.a]);
+  }
+  const besides = (t: Tile) =>
+    new Set((joined.get(t.id) ?? []).flatMap((id) => placed.get(id) ?? []));
+  const uses = (c: ChallengeDef) => count.get(c.id) ?? 0;
   const pickFor = (t: Tile, not?: string): ChallengeDef | undefined => {
-    let options = fitting(t, pool).filter((c) => c.id !== not);
-    if (!options.length) {
-      // Nothing in the pool fits: a fitting card from outside joins it.
-      const outside = shuffle(
+    const near = besides(t);
+    const inPool = fitting(t, pool).filter((c) => c.id !== not);
+    const outside = fitting(t, all).filter((c) => c.id !== not && !pool.includes(c));
+    // The rules, loosened one at a time: at most [2] tiles a card, no
+    // neighbours alike, then a card from outside, then a third tile.
+    const tries: [readonly ChallengeDef[], boolean][] = [
+      [inPool.filter((c) => uses(c) < PB.maxTiles && !near.has(c.id)), false],
+      [outside.filter((c) => !near.has(c.id)), true],
+      [inPool.filter((c) => uses(c) < PB.maxTiles), false],
+      [outside, true],
+      [inPool.filter((c) => uses(c) <= PB.maxTiles && !near.has(c.id)), false],
+      [inPool, false],
+    ];
+    const [options, joins] = tries.find(([list]) => list.length > 0) ?? [[], false];
+    if (!options.length) return undefined;
+    let card: ChallengeDef;
+    if (joins) {
+      // Nothing in the pool will do: a fitting card from outside joins it (a fresh one first).
+      card = fresh(shuffle(rng, options))[0]!;
+      pool.push(card);
+      count.set(card.id, 0);
+    } else {
+      const least = Math.min(...options.map(uses));
+      card = shuffle(
         rng,
-        fitting(t, all).filter((c) => c.id !== not),
-      )[0];
-      if (!outside) return undefined;
-      pool.push(outside);
-      count.set(outside.id, 0);
-      options = [outside];
+        options.filter((c) => uses(c) === least),
+      )[0]!;
     }
-    const least = Math.min(...options.map((c) => count.get(c.id) ?? 0));
-    const card = shuffle(
-      rng,
-      options.filter((c) => (count.get(c.id) ?? 0) === least),
-    )[0]!;
-    count.set(card.id, (count.get(card.id) ?? 0) + 1);
+    count.set(card.id, uses(card) + 1);
     return card;
   };
   for (const t of order) {
     const card = first.get(t.id) ?? pickFor(t);
     if (!card) continue;
+    placed.set(t.id, card.id);
     const shown = tierOf.get(t.id)!;
     const { tier, scale } = playable(shown);
     const second = t.special === 'choice' ? pickFor(t, card.id) : undefined;

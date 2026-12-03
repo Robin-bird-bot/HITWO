@@ -106,29 +106,59 @@
 
 /* ── The goods: [6] across, [2] high, scrolling sideways ── */
 
+/*
+ * The shelf (44-phase-12g.md, section 9.2): six goods across, two rows in
+ * view; it scrolls up and down, snapping gently to rows, with a thin gold
+ * scrollbar at its right.
+ */
 .scroller {
   position: absolute;
   left: 256px;
   top: 64px;
-  width: 1000px;
-  height: 338px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
-
-.scroller::-webkit-scrollbar {
-  display: none;
+  width: 1014px;
+  height: 336px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-snap-type: y proximity;
+  scrollbar-width: thin;
+  scrollbar-color: #e9b44c rgba(8, 4, 2, 0.45);
 }
 
 .goods {
   display: grid;
-  grid-template-rows: repeat(2, 164px);
-  grid-auto-flow: row;
+  grid-auto-rows: 164px;
   gap: 8px 8px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.goods > li {
+  scroll-snap-align: start;
+}
+
+/* While there's more below: the bottom fades, and a label says how many. */
+.fade {
+  position: absolute;
+  left: 256px;
+  top: calc(64px + 336px - 70px);
+  width: 1000px;
+  height: 70px;
+  background: linear-gradient(transparent, rgba(46, 27, 16, 0.92));
+  pointer-events: none;
+}
+
+.more {
+  position: absolute;
+  left: 256px;
+  top: calc(64px + 336px + 2px);
+  width: 1000px;
+  color: #f0c66a;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-align: center;
+  pointer-events: none;
 }
 
 .empty {
@@ -217,9 +247,11 @@
   height: 80px;
 }
 
+/* Every good's trimmed icon in the same box (44-phase-12g.md, section 9.1). */
 .art img {
-  max-width: 74px;
-  max-height: 74px;
+  width: 66px;
+  height: 66px;
+  object-fit: contain;
   filter: drop-shadow(0 6px 4px rgba(10, 5, 0, 0.45));
   transition: transform 0.15s;
 }
@@ -260,8 +292,9 @@
 }
 
 .blueprintIcon img {
-  width: 50px;
-  height: 50px;
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
   filter: brightness(0) invert(1) opacity(0.92);
 }
 
@@ -395,18 +428,6 @@
 }
 
 /* The dark-wood bar under the shelf, when there's more than fits. */
-.bar {
-  position: absolute;
-  left: 272px;
-  width: 968px;
-  bottom: 8px;
-  height: 9px;
-  border-radius: 5px;
-  background: rgba(8, 4, 2, 0.55);
-  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.7);
-  cursor: pointer;
-}
-
 /* ── Party Caps: a glass jar of caps ── */
 
 .caps {

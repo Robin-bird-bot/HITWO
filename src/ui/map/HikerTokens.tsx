@@ -32,16 +32,15 @@ interface HikerTokensProps {
   section: Section;
   hikers: Hiker[];
   selectedId: HikerId | null;
-  /** `add`: Shift- or Ctrl-click: add to (or take out of) the group (Nov 14 update). */
+  /**
+   * A click on a token always selects that hiker (44-phase-12g.md, section
+   * 8.1); to move onto a tile with hikers on it, click the tile off the
+   * tokens, or drag. `add`: Shift-, Ctrl- or Cmd-click adds them to (or takes
+   * them out of) the group (Nov 14 update).
+   */
   onSelect(id: HikerId, add?: boolean): void;
   /** Multi-select: each grouped hiker's turn-order number, as a badge on the token. */
   order?: Partial<Record<HikerId, number>>;
-  /**
-   * A tile the selected hiker can move to (or a tool can pick): a click on a
-   * token there picks the tile, so hikers standing on it (checked in at the
-   * checkpoint, say) don't get in the way.
-   */
-  pickTile?: { tileIds: ReadonlySet<string>; onPick(tileId: string): void };
   /** Which hikers can be picked up and dragged to another tile. */
   canDrag?(hiker: Hiker): boolean;
   /** It's snowing: people's footsteps crunch. */
@@ -66,7 +65,6 @@ export function HikerTokens({
   hikers,
   selectedId,
   onSelect,
-  pickTile,
   canDrag,
   order = {},
   snowing = false,
@@ -137,9 +135,7 @@ export function HikerTokens({
           title={h.name}
           onClick={(e) => {
             e.stopPropagation();
-            if (e.shiftKey || e.ctrlKey || e.metaKey) onSelect(h.id, true);
-            else if (pickTile?.tileIds.has(h.tileId)) pickTile.onPick(h.tileId);
-            else onSelect(h.id);
+            onSelect(h.id, e.shiftKey || e.ctrlKey || e.metaKey || undefined);
           }}
           style={{
             left,

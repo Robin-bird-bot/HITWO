@@ -108,6 +108,14 @@ export const ASSETS = {
   },
   /** Item art (Nov 7), 384 px copies of assets/items, by the item's `art` name. */
   itemArt: (art: string) => asset(`items/${art}.png`),
+  /**
+   * The same art cropped to its drawing with a small margin (44-phase-12g.md,
+   * section 9.1; tools/art/trim_icons.py), so a fixed box shows every item at
+   * about the same size. The station's shelf and buy dialog use these.
+   */
+  itemTrim: (art: string) => asset(`items/trim/${art}.png`),
+  /** A resource icon, trimmed the same way. */
+  resourceTrim: (id: string) => asset(`resources/trim/${id}.png`),
   /** A ranger station shopkeeper (465×800, anchored at the bottom). */
   shopkeeper: (name: string) => asset(`shopkeepers/${name}.png`),
   /** Scavenge card layers (docs/ASSETS.md, "Scavenge card layers"). */

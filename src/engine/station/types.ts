@@ -60,8 +60,8 @@ export interface StationTheme {
   favoredTrinkets?: readonly ItemId[];
   /** Every item and blueprint is face-down until bought (Rocco's Random Resale). */
   mystery?: true;
-  /** Resource bundles: more than the usual, some of them resource packs (Random Resale). */
-  bundles?: { count: number; packs: true };
+  /** Resource bundles: some of them resource packs (Random Resale); `count` overrides how many. */
+  bundles?: { count?: number; packs: true };
   /** Placeholder lines in the shopkeeper's voice. The first greeting is the doc's quote. */
   lines: {
     greet: readonly string[];

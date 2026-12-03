@@ -624,12 +624,18 @@ export const BALANCE = {
     ] as Record<number, number>[],
     /** TODO(wyatt): every shop item's Quality, the plain curve (Luck doesn't change it). */
     qualityOdds: [10, 20, 40, 20, 10] as readonly number[],
-    /** Blueprints for sale, from the theme's pool; kept for good. */
-    blueprints: 3,
+    /**
+     * Blueprints for sale, from the theme's pool; kept for good.
+     * TODO(wyatt): [6] (44-phase-12g.md, section 9.2; was 3).
+     */
+    blueprints: 6,
     /** Free blueprints at the Workbench for this visit, kept only by crafting there (Wyatt, Nov 13). */
     tempBlueprints: 3,
-    /** TODO(wyatt): resource bundles (3 of one resource each) and their price. */
-    bundles: 2,
+    /**
+     * TODO(wyatt): resource bundles, each a different resource, 3 of it, and
+     * their price. [6] bundles (44-phase-12g.md, section 9.2; was 2).
+     */
+    bundles: 6,
     bundleSize: 3,
     bundlePrice: 4,
     /** TODO(wyatt): Rocco's Random Resale: each of its bundles' chance to be a resource pack. */
@@ -657,9 +663,12 @@ export const BALANCE = {
     sellShare: 0.5,
     /**
      * Shared specials: 1 random per visit. The Cement Mixer and the Taxi
-     * Service went in Phase 12f (43-phase-12f.md, section 9). TODO(wyatt): the price.
+     * Service went in Phase 12f (43-phase-12f.md, section 9), and the Scout
+     * Report left the shop in Phase 12g (44-phase-12g.md, section 9.2): What's
+     * ahead covers what's coming. Its code stays; to bring it back, put
+     * `scoutReport: 6` here.
      */
-    specials: { scoutReport: 6 } as Record<string, number>,
+    specials: {} as Record<string, number>,
     /** Scout Report: the cards on this many tiles of the next biome are shown. */
     scoutTiles: 3,
     /** At the station everyone crafts this many tiers above their own (Wyatt, Nov 13). */
@@ -852,10 +861,16 @@ export const BALANCE = {
      * cost cards are this share of it in the 1st, 2nd and 3rd biome (Claude's
      * idea). TODO(wyatt): [2.5], [3], [7].
      */
+    /**
+     * The biome's pool (44-phase-12g.md, section 10): challenge tiles ÷
+     * [1.6], rounded up, at least [5] and at most [10] cards; a card on at
+     * most [2] tiles (3 only when nothing else fits). TODO(wyatt).
+     */
     pool: {
-      tilesPerCard: 2.5,
-      min: 3,
-      max: 7,
+      tilesPerCard: 1.6,
+      min: 5,
+      max: 10,
+      maxTiles: 2,
       /**
        * The cost cards' share of each biome's pool: 0 now that every
        * challenge is a minigame (29-core-loop.md, section 6). It was [40%,
@@ -5906,6 +5921,18 @@ export const BALANCE = {
      * each side turns it, with a [40 px] arrow and a [38%] cream light that
      * fade in [0.15 s].
      */
+    /**
+     * The map's tools (44-phase-12g.md, section 8.2): they move anywhere over
+     * the map's area (the prototype's, on the 1600 × 1000 stage) and, dropped
+     * within [60 px] of an edge, stick to it [14 px] in. Mine: home is where
+     * 12e put them, centred at x 892, 24 px off the bottom.
+     */
+    mapTools: {
+      area: { x: 330, y: 70, w: 880, h: 920 },
+      edgePx: 60,
+      insetPx: 14,
+      home: { centreX: 892, bottomPx: 24 },
+    },
     /**
      * Hiker select's rows (44-phase-12g.md, section 4). TODO(wyatt): an arrow
      * scrolls [80%] of the row; a chip or the sidebar puts the row's top

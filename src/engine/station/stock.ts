@@ -196,15 +196,17 @@ function rollBlueprints(
   return [...taken];
 }
 
+/** The resource bundles: each a different resource (44-phase-12g.md, section 9.2), or a pack at Rocco's. */
 function rollBundles(state: GameState, theme: StationTheme): BundleOffer[] {
   const count = theme.bundles?.count ?? S.bundles;
+  const resources = shuffle(state.rng, RESOURCES).map((r) => r.id);
   return Array.from({ length: count }, (_, i): BundleOffer => {
     const id = `bundle-${i}`;
     if (theme.bundles?.packs && roll(state.rng, S.packChance)) {
       const item = makeItem(state, pick(state.rng, PACKS), { prefix: 'shop' });
       return { kind: 'bundle', id, item, price: S.bundlePrice };
     }
-    const resource = pick(state.rng, RESOURCES).id;
+    const resource = resources[i % resources.length] ?? 'wood';
     return { kind: 'bundle', id, resource, count: S.bundleSize, price: S.bundlePrice };
   });
 }

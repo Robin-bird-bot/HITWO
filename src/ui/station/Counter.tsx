@@ -10,15 +10,7 @@
  * - the glass jar of Party Caps on the right.
  * Mystery goods (Rocco's Random Resale) show "?" until bought, then turn over.
  */
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ComponentProps,
-  type CSSProperties,
-  type PointerEvent,
-  type ReactNode,
-} from 'react';
+import { useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { ASSETS } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import type { GameState, ItemOffer, StationSpecialId } from '../../engine';
@@ -32,9 +24,9 @@ import { Corkboard } from './Corkboard';
 import styles from './Counter.module.css';
 import {
   goodsIn,
+  goodsBelow,
   pips,
   SHELF_TABS,
-  shelfColumns,
   shelfGoods,
   TAB_NAME,
   tabCounts,
@@ -47,6 +39,8 @@ import { SPECIAL_LOOK } from './stationLook';
 
 const NUMERAL = ['', 'I', 'II', 'III', 'IV'];
 const SH = BALANCE.ui.overhaul.station.shelf;
+/** A row of goods and the gap under it, in stage pixels (Shelf.module.css). */
+const ROW_PITCH = 164 + 8;
 
 export function Counter({
   state,
@@ -66,65 +60,28 @@ export function Counter({
 }) {
   const station = state.station;
   const scroller = useRef<HTMLDivElement>(null);
-  const [thumb, setThumb] = useState({ left: 0, width: 1 });
   const [tab, setTab] = useState<ShelfTab>('all');
   const goods = station ? shelfGoods(station) : [];
   const shown = goodsIn(goods, tab);
-
-  // The wooden bar mirrors the shelf's scroll.
-  useEffect(() => {
+  /**
+   * The shelf scrolls up and down, two rows in view (44-phase-12g.md, section
+   * 9.2): the top row in view, for "▼ SCROLL FOR 6 MORE".
+   */
+  const [firstRow, setFirstRow] = useState(0);
+  const follow = () => {
     const el = scroller.current;
     if (!el) return;
-    const sync = () => {
-      const width = el.clientWidth / Math.max(el.scrollWidth, 1);
-      const room = Math.max(el.scrollWidth - el.clientWidth, 1);
-      setThumb({
-        width: Math.min(1, width),
-        left: (el.scrollLeft / room) * (1 - Math.min(1, width)),
-      });
-    };
-    sync();
-    el.addEventListener('scroll', sync);
-    window.addEventListener('resize', sync);
-    return () => {
-      el.removeEventListener('scroll', sync);
-      window.removeEventListener('resize', sync);
-    };
-  }, [shown.length, ahead]);
+    setFirstRow(Math.round(el.scrollTop / ROW_PITCH));
+  };
 
   if (!station) return null;
   const caps = state.caps;
   const counts = tabCounts(goods);
-  const cols = shelfColumns(shown.length, SH.across);
-
-  // A mouse wheel scrolls the shelf sideways.
-  const onWheel = (e: React.WheelEvent) => {
-    const el = scroller.current;
-    if (!el || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    el.scrollLeft += e.deltaY;
-  };
-  // Click or drag along the bar.
-  const onBar = (e: PointerEvent<HTMLDivElement>) => {
-    const el = scroller.current;
-    if (!el) return;
-    const bar = e.currentTarget.getBoundingClientRect();
-    const go = (x: number) => {
-      const t = Math.min(1, Math.max(0, (x - bar.left) / bar.width));
-      el.scrollLeft = t * (el.scrollWidth - el.clientWidth);
-    };
-    go(e.clientX);
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const move = (ev: globalThis.PointerEvent) => go(ev.clientX);
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-  };
+  const below = goodsBelow(shown.length, SH.across, SH.high, firstRow);
   const pickTab = (t: ShelfTab) => {
     setTab(t);
-    if (scroller.current) scroller.current.scrollLeft = 0;
+    setFirstRow(0);
+    if (scroller.current) scroller.current.scrollTop = 0;
   };
 
   return (
@@ -150,11 +107,11 @@ export function Counter({
               </button>
             ))}
           </div>
-          <div ref={scroller} id="station-shelf" className={shelf.scroller} onWheel={onWheel}>
+          <div ref={scroller} id="station-shelf" className={shelf.scroller} onScroll={follow}>
             <ul
               className={shelf.goods}
               aria-label="For sale"
-              style={{ gridTemplateColumns: `repeat(${cols}, ${SH.columnPx}px)` }}
+              style={{ gridTemplateColumns: `repeat(${SH.across}, ${SH.columnPx}px)` }}
             >
               {shown.map((g, slot) => (
                 <GoodSlot
@@ -169,20 +126,11 @@ export function Counter({
             </ul>
             {shown.length === 0 && <p className={shelf.empty}>Nothing here this visit.</p>}
           </div>
-          {thumb.width < 1 && (
-            <div
-              className={shelf.bar}
-              role="scrollbar"
-              aria-controls="station-shelf"
-              aria-orientation="horizontal"
-              aria-valuenow={Math.round(thumb.left * 100)}
-              onPointerDown={onBar}
-            >
-              <div
-                className={styles.thumb}
-                style={{ left: `${thumb.left * 100}%`, width: `${thumb.width * 100}%` }}
-              />
-            </div>
+          {below > 0 && (
+            <>
+              <span className={shelf.fade} aria-hidden="true" />
+              <span className={shelf.more}>▼ SCROLL FOR {below} MORE</span>
+            </>
           )}
         </>
       )}

@@ -248,7 +248,8 @@ export const STATION_THEMES: readonly StationTheme[] = [
     blueprints: { any: true },
     featured: [],
     mystery: true,
-    bundles: { count: 4, packs: true },
+    // Every station has 6 bundles now (44-phase-12g.md, section 9.2); Rocco's can be packs.
+    bundles: { packs: true },
     lines: {
       greet: [
         'Step right up! What’s in the box? Even I don’t know, and I put it there!',

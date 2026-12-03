@@ -83,7 +83,7 @@ describe('the pool, placed when the section is made', () => {
       const s = game(seed);
       const tiles = placedTiles(s);
       const pool = poolCards(s);
-      if (tiles.length < PB.max) continue;
+      if (tiles.length < pool.length) continue;
       checked++;
       const used = new Set(
         tiles.flatMap((t) => [t.revealedCard!.cardId, t.revealedCard!.alternative]),

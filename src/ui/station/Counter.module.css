@@ -505,27 +505,6 @@
   font-size: 34px;
 }
 
-.bar {
-  position: absolute;
-  left: 40px;
-  right: 276px;
-  bottom: 12px;
-  height: 9px;
-  border-radius: 5px;
-  background: rgba(8, 4, 2, 0.55);
-  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.7);
-  cursor: pointer;
-}
-
-.thumb {
-  position: absolute;
-  top: 0;
-  height: 100%;
-  border-radius: 5px;
-  background: linear-gradient(#7a5a3e, #4e3320);
-  box-shadow: inset 0 1px 0 rgba(255, 235, 200, 0.25);
-}
-
 /* ── The hikers' packs ── */
 
 .packs {

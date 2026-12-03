@@ -58,7 +58,8 @@ function kindOf(itemId: string): string {
   return slot ? `${type} · ${SLOT_NAME[slot].toUpperCase()}` : type;
 }
 
-const itemArt = (itemId: string) => ASSETS.itemArt(ITEMS[itemId]?.art ?? '');
+/** The trimmed art (44-phase-12g.md, section 9.1), so every good fills its box alike. */
+const itemArt = (itemId: string) => ASSETS.itemTrim(ITEMS[itemId]?.art ?? '');
 
 /** Every good at this visit, in shelf order. */
 export function shelfGoods(station: StationVisit): Good[] {
@@ -105,7 +106,7 @@ export function shelfGoods(station: StationVisit): Good[] {
         ? {}
         : b.item
           ? { art: itemArt(b.item.itemId), itemId: b.item.itemId }
-          : { art: ASSETS.resources[b.resource ?? ''] ?? '', count: b.count ?? 0 }),
+          : { art: ASSETS.resourceTrim(b.resource ?? ''), count: b.count ?? 0 }),
       price: b.price,
       sold: !!b.sold,
       hidden,
@@ -174,6 +175,11 @@ export function tagTilt(slot: number): { tilt: number; x: number; y: number } {
 export const pips = (quality: number): string =>
   '◆'.repeat(quality) + '◇'.repeat(Math.max(0, 5 - quality));
 
-/** The shelf's columns: [6] across, more when there's more (it scrolls sideways). */
-export const shelfColumns = (count: number, across: number): number =>
-  Math.max(across, Math.ceil(count / 2));
+/**
+ * How many goods are below the rows in view (44-phase-12g.md, section 9.2):
+ * the shelf shows `rows` rows of `across` at a time and scrolls up and down;
+ * `firstRow` is the top row in view.
+ */
+export function goodsBelow(count: number, across: number, rows: number, firstRow: number): number {
+  return Math.max(0, count - (Math.max(0, firstRow) + rows) * across);
+}
