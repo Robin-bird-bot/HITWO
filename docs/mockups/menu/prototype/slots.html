@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Pick a Trail Slot (Continue, and New Hike)</title>
+<style>
+@font-face { font-family: 'Alfa'; src: url('fonts/alfa-slab-one-latin-400-normal.woff2'); }
+@font-face { font-family: 'DM'; src: url('fonts/dm-sans-latin-wght-normal.woff2'); font-weight: 100 1000; }
+@font-face { font-family: 'Pixelify'; src: url('fonts/pixelify-sans-latin-700-normal.woff2'); font-weight: 700; }
+@font-face { font-family: 'Bitter'; src: url('fonts/bitter.ttf'); font-weight: 100 900; }
+html, body { margin: 0; } * { box-sizing: border-box; }
+.stage { position: relative; width: 1600px; height: 1000px; overflow: hidden; font-family: 'DM'; color: #2B2520; }
+.table { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 158px, rgba(0,0,0,.28) 158px 162px), repeating-linear-gradient(178deg, rgba(255,230,190,.05) 0 7px, rgba(0,0,0,.05) 7px 13px), linear-gradient(180deg, #6A4227, #4E2F1B); }
+.backmap { position: absolute; inset: 0; background: url('img/full-meadow.webp') 40% 70% / 1700px auto; filter: brightness(.45) saturate(.8) blur(2px); }
+.pix { font-family: 'Pixelify'; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.parch { background: #F6EEDB; border: 3px solid #2B2520; box-shadow: 0 8px 0 #2B2520, 0 22px 40px rgba(0,0,0,.4); position: relative; }
+.parch::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: multiply; background:
+  radial-gradient(circle at 20% 30%, rgba(160,120,60,.12), transparent 40%), radial-gradient(circle at 80% 80%, rgba(160,120,60,.14), transparent 45%); }
+.tok { width: 46px; height: 46px; border-radius: 50%; overflow: hidden; background: #E9DFC7; box-shadow: 0 0 0 3px var(--c), 0 0 0 5px #2B2520; display: inline-block; }
+.tok img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; display: block; }
+.btn { display: inline-flex; align-items: center; gap: 10px; height: 54px; padding: 0 20px; font: 400 22px 'Alfa'; background: #F6EEDB; border: 3px solid #2B2520; box-shadow: 0 5px 0 #2B2520; }
+.btn.go { background: var(--c, #C1502E); color: #FFF6E4; }
+.lbl { position: absolute; left: 34px; bottom: 14px; z-index: 9; font: 700 12px 'Pixelify'; letter-spacing: .16em; color: #F6EEDB; opacity: .8; }
+
+/* ── Pick a slot ── */
+.win { position: absolute; left: 120px; top: 70px; width: 1360px; height: 860px; padding: 26px 34px; }
+.win h2 { margin: 0; font: 400 50px/1 'Alfa'; }
+.win .k { color: #C1502E; font-size: 14px; margin-bottom: 4px; }
+.x { position: absolute; right: 22px; top: 22px; width: 50px; height: 50px; display: grid; place-items: center; font: 400 26px 'Alfa'; background: #F6EEDB; border: 3px solid #2B2520; box-shadow: 0 4px 0 #2B2520; }
+.slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 22px; }
+.slot { position: relative; height: 610px; border: 3px solid #2B2520; box-shadow: 0 7px 0 #2B2520; overflow: hidden; background: #2B2520; }
+.slot .art { position: absolute; inset: 0; background-repeat: no-repeat; }
+.slot .fade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(43,37,32,0) 40%, rgba(43,37,32,.55) 62%, rgba(43,37,32,.0) 100%); }
+.slot .card { position: absolute; left: 0; right: 0; bottom: 0; background: #F6EEDB; border-top: 3px solid #2B2520; padding: 14px 18px 16px; }
+.slot .card b { display: block; font: 400 34px/1 'Alfa'; }
+.slot .meta { font-size: 11.5px; color: #6B5B49; margin-top: 6px; }
+.slot .chips { display: flex; gap: 6px; margin-top: 10px; }
+.slot .chip { font-size: 11px; padding: 4px 8px; border: 2px solid #2B2520; background: var(--c); color: #FFF6E4; }
+.slot .party { position: absolute; right: 16px; top: -28px; display: flex; gap: 2px; }
+.slot .party .tok { margin-left: -6px; }
+.slot .no { position: absolute; left: 14px; top: 14px; font-size: 13px; padding: 6px 10px; background: #F6EEDB; border: 3px solid #2B2520; box-shadow: 0 4px 0 #2B2520; }
+.slot .ribbon { position: absolute; right: -6px; top: 18px; font-size: 12px; padding: 6px 14px 6px 12px; background: #D99A2B; color: #2B2520; border: 3px solid #2B2520; }
+.slot .prog { display: flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 11px; color: #6B5B49; }
+.slot .prog i { width: 22px; height: 25px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: #D7CBB0; display: inline-block; }
+.slot .prog i.d { background: var(--c); } .slot .prog i.h { background: #2B2520; }
+.slot.on { box-shadow: 0 0 0 5px #F6EEDB, 0 0 0 9px #2B2520, 0 14px 0 6px #2B2520; transform: translateY(-8px); }
+.slot.empty { background: #EFE4C9; border-style: dashed; box-shadow: none; display: grid; place-items: center; text-align: center; }
+.slot.empty .art { opacity: .18; filter: grayscale(1) sepia(.6); }
+.slot.empty b { position: relative; display: block; font: 400 34px 'Alfa'; }
+.slot.empty .plus { position: relative; width: 84px; height: 84px; margin: 0 auto 14px; border-radius: 50%; border: 3px dashed #2B2520; display: grid; place-items: center; font: 400 48px 'Alfa'; }
+.slot.empty.on { box-shadow: 0 0 0 5px #F6EEDB, 0 0 0 9px var(--c); transform: translateY(-8px); border-color: var(--c); }
+.foot { position: absolute; left: 34px; right: 34px; bottom: 26px; display: flex; justify-content: space-between; align-items: center; }
+
+</style></head>
+<body><div class="stage" id="st"></div>
+<script src="ui.js"></script><script src="ui2.js"></script>
+<script>
+const st = document.getElementById('st');
+const tok = (h, c) => `<span class="tok" style="--c:${c}"><img src="img/${h}.webp"></span>`;
+const hexes = (n, of, c) => Array.from({ length: of }, (_, i) => `<i class="${i < n ? 'd' : i === n ? 'h' : ''}"></i>`).join('');
+let html = '';
+{
+  const SL = [
+    ['meadow', 'The Meadow', 'STANDARD', 'NORMAL', '#2E7D6B', 'DAY 2 · MORNING · SCORE 9', [['finn', '#DC3B44'], ['gdog', '#4E9A5F'], ['ellie', '#2F6FA8']], 0, '52% 72%'],
+    ['borealForest', 'Boreal Forest', 'STANDARD', 'HARD', '#C1502E', 'DAY 4 · DUSK · SCORE 22', [['wyatt', '#2F6FA8'], ['mom', '#D99A2B'], ['cody', '#2E7D6B'], ['finn', '#DC3B44']], 1, '50% 46%'],
+    ['alpine', 'The Alpine', 'ENDLESS', 'BIOME 7', '#7A5AA6', 'NIGHT · SCORE 58', [['duke', '#2F6FA8'], ['pearl', '#DC3B44']], 2, '50% 40%'],
+  ];
+  const NEW = Q.get('mode') === 'new';
+  html = `<div class="table"></div><div class="backmap"></div>
+  <div class="win parch"><div class="k pix">${NEW ? 'NEW HIKE · STANDARD · WYATT’S SLOTS' : 'CONTINUE · WYATT’S HIKES'}</div><h2>Pick a Trail Slot</h2><span class="x">✕</span>
+  <div class="slots">${SL.map(([b, n, mode, diff, c, meta, party, sec, pos], i) => NEW && i === 2 ? `<div class="slot empty on" style="--c:#2E7D6B"><div class="art" style="background-image:url('img/full-alpine.webp');background-size:1050px auto;background-position:50% 40%"></div><span class="no pix">SLOT 3</span><div><div class="plus">+</div><b>Start Here</b><div class="meta pix" style="margin-top:8px">AN EMPTY SLOT</div></div></div>` : `<div class="slot ${!NEW && i === 1 ? 'on' : ''}" style="--c:${c}"><div class="art" style="background-image:url('img/full-${b}.webp');background-size:1050px auto;background-position:${pos}"></div><div class="fade"></div>
+      <span class="no pix">SLOT ${i + 1}</span>${i === 1 ? '<span class="ribbon pix">LAST PLAYED</span>' : ''}${NEW ? '<span class="ribbon pix" style="top:58px;background:#F6EEDB">REPLACE?</span>' : ''}
+      <div class="card"><div class="party">${party.map(([h, pc]) => tok(h, pc)).join('')}</div><b>${n}</b><div class="meta pix">${meta}</div>
+        <div class="chips"><span class="chip pix">${mode}</span><span class="chip pix" style="--c:#2B2520">${diff}</span></div>
+        <div class="prog pix">${mode === 'ENDLESS' ? 'BIOME 7 · NO CHECKPOINTS' : `${hexes(sec, 3)} BIOME ${sec + 1} OF 3`}</div></div></div>`).join('')}</div>
+  <div class="foot"><span class="btn">◀ Back</span><span style="font:700 12px Pixelify;letter-spacing:.14em;color:#6B5B49">${NEW ? 'SLOT 3 · EMPTY · A FULL SLOT ASKS BEFORE IT’S REPLACED' : 'SLOT 2 · STARTED NOV 30 · PLAYED 1 H 40 M'}</span><span class="btn go" style="--c:${NEW ? '#2E7D6B' : '#C1502E'}">${NEW ? 'Start Here ▶' : 'Continue Hike ▶'}</span></div></div>
+  <div class="lbl">${NEW ? 'PICK A SLOT · NEW HIKE: AN EMPTY SLOT READS START HERE; A FULL ONE ASKS BEFORE IT’S REPLACED' : 'PICK A SLOT · CONTINUE: ONLY SLOTS WITH A HIKE CAN BE PICKED; THE LAST PLAYED IS PICKED ALREADY'}</div>`;
+}
+st.innerHTML = html;
+</script></body></html>

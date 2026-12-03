@@ -1,0 +1,235 @@
+/*
+ * The parchment style (46-menu-and-trail-passes.md, section 2.2;
+ * docs/mockups/menu/prototype/passes.css): paper and ink, a 3 px ink border
+ * with a hard drop, and faint brown blotches. Stage pixels.
+ */
+.parch {
+  position: relative;
+  background: #f6eedb;
+  color: #2b2520;
+  border: 3px solid #2b2520;
+  box-shadow:
+    0 8px 0 #2b2520,
+    0 22px 40px rgba(0, 0, 0, 0.4);
+}
+
+.parch::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  mix-blend-mode: multiply;
+  background:
+    radial-gradient(circle at 20% 30%, rgba(160, 120, 60, 0.12), transparent 40%),
+    radial-gradient(circle at 80% 80%, rgba(160, 120, 60, 0.14), transparent 45%);
+}
+
+/* Small labels: Pixelify Sans 700, capitals, spaced. */
+.pix {
+  font-family: var(--font-lcd);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* A parchment button: 54 high, Alfa 22, a 5 px drop. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 54px;
+  padding: 0 20px;
+  font: 400 22px var(--font-slab);
+  color: #2b2520;
+  background: #f6eedb;
+  border: 3px solid #2b2520;
+  box-shadow: 0 5px 0 #2b2520;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn:hover:not(:disabled),
+.btn:focus-visible {
+  background: #fff6e4;
+  outline: none;
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #2b2520;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* The main button, in a color (`--c`). */
+.go {
+  background: var(--c, #c1502e);
+  color: #fff6e4;
+}
+
+.go:hover:not(:disabled),
+.go:focus-visible {
+  background: var(--c, #c1502e);
+  filter: brightness(1.08);
+}
+
+/* A window over the screen: the dim layer, then the parchment box. */
+.dim {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-windows);
+  background: rgba(10, 8, 6, 0.55);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+.window {
+  position: absolute;
+  padding: 26px 34px 28px;
+  animation: drop 0.2s ease-out both;
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-30px);
+  }
+}
+
+.window:focus {
+  outline: none;
+}
+
+.kicker {
+  position: relative;
+  display: block;
+  font-size: 14px;
+  color: var(--k, #c1502e);
+}
+
+.title {
+  position: relative;
+  margin: 2px 0 0;
+  font: 400 50px/1.05 var(--font-slab);
+  color: #2b2520;
+}
+
+.close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 1;
+  width: 50px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+  font: 400 26px/1 var(--font-slab);
+  color: #2b2520;
+  background: #f6eedb;
+  border: 3px solid #2b2520;
+  box-shadow: 0 4px 0 #2b2520;
+  cursor: pointer;
+}
+
+.close:hover,
+.close:focus-visible {
+  background: #fff6e4;
+  outline: none;
+}
+
+.body {
+  position: relative;
+  font: 400 17px/1.45 var(--font-body);
+  color: #2b2520;
+}
+
+.muted {
+  color: #6b5b49;
+}
+
+/* A small note that fades away (Save code copied.). */
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 120px;
+  z-index: var(--layer-toasts);
+  transform: translateX(-50%);
+  padding: 10px 22px;
+  font-size: 15px;
+  color: #fff6e4;
+  background: #2b2520;
+  border: 3px solid #f6eedb;
+  animation: toast 2.2s ease-out both;
+  pointer-events: none;
+}
+
+@keyframes toast {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  10%,
+  80% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* The confirm question over a window. */
+.confirm {
+  left: 50%;
+  top: 50%;
+  width: 640px;
+  transform: translate(-50%, -50%);
+  animation: none;
+  text-align: center;
+}
+
+.confirm .title {
+  font-size: 36px;
+}
+
+.confirm p {
+  margin: 14px 0 22px;
+}
+
+.row {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .window {
+    animation: fade 0.2s both;
+  }
+  .toast {
+    animation-name: toastStill;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes toastStill {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

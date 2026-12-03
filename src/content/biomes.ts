@@ -37,7 +37,32 @@ export interface BiomeDef {
   tip: string;
   /** A Biome 3's peak, on Summit Reached (section 12). Claude's call. */
   summitName?: string;
+  /**
+   * Its color on a trail pass's BIOMES VISITED hexes
+   * (46-menu-and-trail-passes.md, section 2.3).
+   */
+  passColor: string;
+  /**
+   * Its name on the menu's biome tag and a pass's footer: "THE MEADOW", or
+   * its `caps` (the prototype's: only the Meadow and the Alpine take "THE").
+   */
+  tag: string;
 }
+
+/** Each biome's pass color (46, section 2.3). */
+const PASS_COLOR: Record<BiomeId, string> = {
+  meadow: '#7FA66A',
+  oregonCoast: '#4E9A9D',
+  highDesert: '#D9A066',
+  lakeCountry: '#5E8FB8',
+  borealForest: '#2F5B4D',
+  marshland: '#6E9C7E',
+  paintedHills: '#B86A8A',
+  autumnHardwoods: '#D98A3A',
+  alpine: '#BFD3E6',
+  lavaLands: '#C1502E',
+  glacierFields: '#8FC4D9',
+};
 
 const def = (
   id: BiomeId,
@@ -55,6 +80,8 @@ const def = (
   palette,
   base: (['meadow', 'borealForest', 'alpine'] as const)[slot],
   tip,
+  passColor: PASS_COLOR[id],
+  tag: name.toUpperCase(),
   ...more,
 });
 
@@ -65,6 +92,7 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDef>> = {
     0,
     'meadow',
     'Easy walking out there. Good place to stock up before the hills.',
+    { tag: 'THE MEADOW' },
   ),
   oregonCoast: def(
     'oregonCoast',
@@ -126,7 +154,7 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDef>> = {
     2,
     'alpine',
     'Snow and whiteouts up top. It’s the last push to the summit!',
-    { summitName: 'Mount Jefferson' },
+    { summitName: 'Mount Jefferson', tag: 'THE ALPINE' },
   ),
   lavaLands: def(
     'lavaLands',

@@ -1998,6 +1998,24 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Su
 
 **Tests:** `44`, the Tests section.
 
+
+### The biome songs (Dec 2)
+
+(New in the Dec 2 update: `docs/UPDATE-2026-12-02-biome-songs.md`. The spec is `docs/design/45-biome-songs.md`; the songs are in `public/assets/audio/music/`.)
+
+**Build,** on one branch, `biome-songs`: each biome plays its own song, then its slot's; the title plays the menu song; Ruins is retired. **Tests:** `45`, section 5.
+
+### The menu, trail passes and hike slots (Dec 3)
+
+(New in the Dec 3 update: `docs/UPDATE-2026-12-03-menu.md`. The spec is `docs/design/46-menu-and-trail-passes.md`. The menu's map stills: `public/assets/menu/maps/`. The video, stills and prototypes: `docs/mockups/menu/`.)
+
+**Wyatt's decisions (Dec 3):** player profiles that unlock separately and move between computers; 3 hike slots each; Who's Hiking first, every launch; trail passes, stamped and flying off; a slow white flash into the menu; the trail map as the menu, with hikers hopping to keep up and fades to other biomes; the button colors and icons; the parchment windows with full-art slots; no difficulties in the modes list.
+
+**Build,** in 2 branches, in order:
+1. **`menu-passes`:** passes, slots, the migration from the single autosave and the save code (section 3); Who's Hiking, the New Pass form, Enter a Save Code and Manage Passes (section 2). Until branch 2, the white flash opens onto today's title.
+2. **`menu-map`:** the trail-map menu, its buttons and the two windows, the rest of the wiring, retiring the pixel title, the sounds and ambience, and the Settings section (sections 4–8).
+
+**Tests:** `46`, section 10.
 ---
 
 ## Phase 13: Objectives and scoring

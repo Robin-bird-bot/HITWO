@@ -14,7 +14,12 @@ import {
 } from './engine';
 import { autoPack } from './packing/logic';
 import { seatsFor } from './packing/seats';
-import { gameStore, useGame } from './ui/app/gameStore';
+import { gameStore, passStore, useGame, usePasses } from './ui/app/gameStore';
+import { useReducedMotion } from './ui/app/useReducedMotion';
+import { SLOT_INDEXES, type SlotIndex, type TrailPass } from './store/passes';
+import { WhiteFlash } from './ui/menu/WhiteFlash';
+import { whiteFlash } from './ui/menu/flashStore';
+import { WhosHiking } from './ui/who/WhosHiking';
 import { useHash } from './ui/app/useHash';
 import { DebugItems } from './ui/debug/DebugItems';
 import { DebugCards } from './ui/debug/DebugCards';
@@ -51,6 +56,21 @@ const NOTICES: Record<LoadFailure, string | null> = {
   unsupported: 'This run is from an older version and can’t continue. Start a new hike below.',
 };
 
+/**
+ * A new hike's slot (until the menu's Pick a Trail Slot): the first empty
+ * one, else the first that's over or can't be read (replaced without
+ * asking), else Slot 1, which asks first.
+ */
+function newHikeSlot(pass: TrailPass): { slot: SlotIndex; ask: boolean } {
+  const empty = SLOT_INDEXES.find((i) => !passStore.peekSlot(pass.id, i).ok && !pass.slots[i]);
+  if (empty !== undefined) return { slot: empty, ask: false };
+  const done = SLOT_INDEXES.find((i) => {
+    const peek = passStore.peekSlot(pass.id, i);
+    return !peek.ok || isHikeOver(peek.state);
+  });
+  return done !== undefined ? { slot: done, ask: false } : { slot: 0, ask: true };
+}
+
 /** Every full-screen change goes through the spotlight (35-ui-overhaul.md, section 10). */
 const go = (change: () => void) => {
   spotlight({ change });
@@ -61,6 +81,7 @@ export function App() {
     <>
       <Screens />
       <Spotlight />
+      <WhiteFlash />
     </>
   );
 }
@@ -68,15 +89,18 @@ export function App() {
 function Screens() {
   const hash = useHash();
   const game = useGame();
-  const [screen, setScreen] = useState<'title' | 'select' | 'pack' | 'game' | 'minigames'>('title');
-  /**
-   * The party a new hike will start with, waiting for "replace my saved
-   * hike?": packing first (hiker select), or straight in (the test hikers).
-   */
-  const [pending, setPending] = useState<{
-    hikers: readonly HikerSetup[];
-    then: 'pack' | 'start';
-  } | null>(null);
+  const { active } = usePasses();
+  const reduced = useReducedMotion();
+  // Who's Hiking is the first screen, every launch (46-menu-and-trail-passes.md, section 2.1).
+  const [screen, setScreen] = useState<'who' | 'title' | 'select' | 'pack' | 'game' | 'minigames'>(
+    'who',
+  );
+  /** Who's Hiking fades up from black at launch, not when coming back to it. */
+  const [whoFadeIn, setWhoFadeIn] = useState(true);
+  /** The slot a new hike goes in (section 3.2): its old save goes only when the new hike starts. */
+  const [newSlot, setNewSlot] = useState<SlotIndex | null>(null);
+  /** New Hike on a pass whose slots all hold hikes: "Replace this hike?" first. */
+  const [asking, setAsking] = useState<SlotIndex | null>(null);
   /** Hiker select's spots, kept while packing so Back returns to the same party. */
   const [selection, setSelection] = useState<Selection | null>(null);
   /** The packing screen's run (27-packing-screen.md): its seed and hikers. */
@@ -87,7 +111,8 @@ function Screens() {
   const packingLook = usePackingLook();
   /** Just in from the title or packing: the hike opens on its loading screen. */
   const [entering, setEntering] = useState(false);
-  // The title sets its own wildlife (41-phase-12d.md, section 7), and the game screen its own.
+  // The title sets its own wildlife (41-phase-12d.md, section 7), and the game screen its own;
+  // Who's Hiking has none (46, section 7).
   useAmbience(screen === 'title' || (screen === 'game' && game) ? null : { place: 'none' });
 
   // The screen's music (32-audio-system.md, section 5); the hike and minigames set their own.
@@ -111,14 +136,20 @@ function Screens() {
   if (hash.startsWith('#mockup-station-extras') && debugEnabled()) return <StationExtrasMockup />;
   if (hash.startsWith('#mockup-hiker-cards') && debugEnabled()) return <HikerCardsMockup />;
 
+  /**
+   * A new hike starts in its slot (section 3.2): the chosen one, else the open
+   * one, else Slot 1 (the debug hikes). The slot's old save goes now.
+   */
   const startNew = (
     seed = randomSeed(),
     hikers: readonly HikerSetup[] = DEFAULT_PARTY,
     packed?: NewGameOptions['packed'],
   ) => {
+    const slot = newSlot ?? gameStore.where()?.slot ?? 0;
+    if (active) gameStore.open(active.id, slot);
     gameStore.newGame(createGame({ seed, hikers, ...(packed ? { packed } : {}) }));
     sfx('hike.start');
-    setPending(null);
+    setNewSlot(null);
     // Packing → the hike's loading screen → the map.
     go(() => {
       setPacking(null);
@@ -130,7 +161,6 @@ function Screens() {
   /** Hiker select's Start: the party packs for the hike (Testing → Skip packing: at random). */
   const pack = (hikers: readonly HikerSetup[]) => {
     const seed = randomSeed();
-    setPending(null);
     if (skipPacking) startNew(seed, hikers, autoPack({ seed, seats: seatsFor(seed, hikers) }));
     else {
       go(() => {
@@ -139,24 +169,45 @@ function Screens() {
       });
     }
   };
-  /** First asks when it would replace a saved hike that isn't over. */
-  const startAsking = (hikers: readonly HikerSetup[], then: 'pack' | 'start') => {
-    if (game && !isHikeOver(game)) setPending({ hikers, then });
-    else if (then === 'pack') pack(hikers);
-    else startNew(randomSeed(), hikers);
-  };
-  const newHike = () =>
+  /** Hiker select for a new hike in this slot. */
+  const toSelect = (slot: SlotIndex | null, picked: Selection | null = null) =>
     go(() => {
-      setSelection(null);
+      setNewSlot(slot);
+      setSelection(picked);
       setScreen('select');
     });
+  /** The title's New Hike: the first empty slot, or asks to replace Slot 1. */
+  const newHike = () => {
+    if (!active) return;
+    const { slot, ask } = newHikeSlot(active);
+    if (ask) setAsking(slot);
+    else toSelect(slot);
+  };
+  /** The end screens' New hike: hiker select for the same slot (46, section 1.1). */
+  const newHikeHere = () => toSelect(gameStore.where()?.slot ?? null);
   /** Hike Abandoned's TRY AGAIN: hiker select with the same party and their starts (43, section 13). */
   const tryAgain = () =>
-    go(() => {
-      setSelection(game ? selectionOf(game.hikers) : null);
-      setScreen('select');
-    });
+    toSelect(gameStore.where()?.slot ?? null, game ? selectionOf(game.hikers) : null);
   const toTitle = () => go(() => setScreen('title'));
+  /** A pass is picked on Who's Hiking: the white flash opens onto the title. */
+  const picked = (id: string, t0: number) => {
+    passStore.pick(id);
+    whiteFlash.start({
+      t0,
+      reduced,
+      ready: () => true,
+      onSwitch: () => {
+        gameStore.close();
+        setScreen('title');
+      },
+    });
+  };
+  /** SWITCH PASS: back to Who's Hiking, without the fade up from black. */
+  const switchPass = () =>
+    go(() => {
+      setWhoFadeIn(false);
+      setScreen('who');
+    });
   /** Dev only: a hike with test hikers (Phase 10a). */
   const testHikers = (ids: string[]) =>
     ids.flatMap((id) => TEST_HIKERS.find((h) => h.id === id) ?? []);
@@ -168,7 +219,7 @@ function Screens() {
           key={game.seed}
           state={game}
           onQuit={toTitle}
-          onNewHike={newHike}
+          onNewHike={newHikeHere}
           onTryAgain={tryAgain}
           entering={entering}
         />
@@ -184,18 +235,29 @@ function Screens() {
     );
   }
 
-  const replaceDialog = pending && game && (
+  const asked = asking !== null && active ? passStore.peekSlot(active.id, asking) : null;
+  const replaceDialog = asking !== null && (
     <ConfirmDialog
-      title="Start a new hike?"
-      message={`Your saved hike (${describeSave(game)}) will be replaced. This can’t be undone.`}
-      confirmLabel="Start new hike"
+      title="Replace this hike?"
+      message={`Your hike in Slot ${asking + 1}${asked?.ok ? ` (${describeSave(asked.state)})` : ''} will be gone when the new one starts. This can’t be undone.`}
+      confirmLabel="Replace it"
       cancelLabel="Keep my hike"
-      onCancel={() => setPending(null)}
-      onConfirm={() =>
-        pending.then === 'pack' ? pack(pending.hikers) : startNew(randomSeed(), pending.hikers)
-      }
+      onCancel={() => setAsking(null)}
+      onConfirm={() => {
+        setAsking(null);
+        toSelect(asking);
+      }}
     />
   );
+
+  // Who's Hiking? (section 2): first thing at launch, and from SWITCH PASS.
+  if (screen === 'who') {
+    return (
+      <Stage backdrop={<SelectBackground preset="who" />}>
+        <WhosHiking key={whoFadeIn ? 'launch' : 'again'} fadeIn={whoFadeIn} onPicked={picked} />
+      </Stage>
+    );
+  }
 
   if (screen === 'select') {
     return (
@@ -205,7 +267,7 @@ function Screens() {
             remembered={selection}
             onStart={(hikers, picked) => {
               setSelection(picked);
-              startAsking(hikers, 'pack');
+              pack(hikers);
             }}
             onBack={toTitle}
           />
@@ -252,27 +314,33 @@ function Screens() {
     );
   }
 
-  const problem = gameStore.loadProblem;
+  // Until the trail-map menu (46, section 4): the title continues the pass's last-played slot.
+  const lastSlot = active?.lastSlot ?? null;
+  const last = active && lastSlot !== null ? passStore.peekSlot(active.id, lastSlot) : null;
+  const saved = last?.ok ? last.state : null;
   return (
     <Stage>
       <TitleScreen
-        saved={game ? `${describeSave(game)} · ${partyWords(game)}` : null}
-        savedShort={game ? shortSave(game) : null}
-        notice={!game && problem ? NOTICES[problem] : null}
+        saved={saved ? `${describeSave(saved)} · ${partyWords(saved)}` : null}
+        savedShort={saved ? shortSave(saved) : null}
+        notice={last && !last.ok ? NOTICES[last.reason] : null}
         onContinue={() => {
           // The hike opens on its loading screen (a finished one, straight onto its end).
-          if (!game) return;
+          if (!active || lastSlot === null || !saved) return;
           go(() => {
-            setEntering(!isHikeOver(game));
+            gameStore.open(active.id, lastSlot);
+            setEntering(!isHikeOver(saved));
             setScreen('game');
           });
         }}
         onNewHike={newHike}
         onMinigames={() => go(() => setScreen('minigames'))}
+        passName={active?.name ?? null}
+        onSwitchPass={switchPass}
         {...(debugEnabled()
           ? {
               testPicker: (
-                <TestHikerPicker onStart={(ids) => startAsking(testHikers(ids), 'start')} />
+                <TestHikerPicker onStart={(ids) => startNew(randomSeed(), testHikers(ids))} />
               ),
             }
           : {})}

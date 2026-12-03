@@ -6197,5 +6197,72 @@ export const BALANCE = {
        */
       darkDim: 0.8,
     },
+    /**
+     * Who's Hiking? and the trail passes (46-menu-and-trail-passes.md,
+     * sections 2 and 9). Seconds from the click unless said; the prototype
+     * (docs/mockups/menu/prototype/whohiking.html) clicks at 3.7 s.
+     */
+    who: {
+      maxPasses: 6,
+      nameMax: 12,
+      slots: 3,
+      /**
+       * The 6 pass colors, in the form's order. TODO(wyatt): the colors
+       * (46, section 11, question 4).
+       */
+      passColors: {
+        blue: '#2F6FA8',
+        orange: '#D9642E',
+        green: '#2E7D6B',
+        purple: '#7A5AA6',
+        gold: '#D99A2B',
+        red: '#C1502E',
+      },
+      /**
+       * Launch (the prototype's flow, Claude's reading of it): the black
+       * fades up over `black`; the banner drops at `banner` [start, s]; each
+       * pass deals in `deal[1]` s long, the first at `deal[0]` and each next
+       * `dealGap` after; the bottom buttons rise at `bottom`.
+       */
+      launch: {
+        black: 1.0,
+        banner: [0.6, 0.6] as const,
+        deal: [1.0, 0.7] as const,
+        dealGap: 0.2,
+        bottom: [1.6, 0.5] as const,
+      },
+      /** A pass dealt in later (added from a save code). */
+      dealIn: 0.7,
+      /** The row: full size with up to this many passes (plus New Pass); past it, smaller and paged. */
+      fullRow: 2,
+      smallScale: 0.85,
+      smallShown: 4,
+      press: [0, 0.08] as const,
+      stampFall: [0.08, 0.35] as const,
+      /** The ink settles from 1.25× and the pass squashes from 0.97 over this long. */
+      inkSettle: 0.12,
+      /** The pass shakes ±4 px, dying away, over this long. */
+      shake: 0.25,
+      stampLift: [0.42, 0.72] as const,
+      stampGone: 0.8,
+      flyOff: [0.8, 1.55] as const,
+      /** The other passes drop, each this long after the last. */
+      othersDrop: [0.8, 1.3] as const,
+      othersGap: 0.05,
+      whiteUp: [1.05, 2.05] as const,
+      songAt: 1.9,
+      whiteDown: [2.4, 5.6] as const,
+      /** The eyes adjust from `songAt` over this long. */
+      adjust: 5.0,
+      /** Waiting for the menu at full white, at most this long (s). */
+      holdWhiteMax: 3,
+      /** Reduced motion: a fade through white this long... */
+      reducedFade: 0.6,
+      /** ...after the ink mark has shown this long (Claude's guess). */
+      reducedInk: 0.5,
+      /** The song while switching passes from the menu (dB). */
+      duckWhenSwitching: -8,
+      background: { deep: '#0A110E', moss: '#1A2C25', mist: '#3E5449', glow: '#E9B44C', dim: 0.82 },
+    },
   },
 };

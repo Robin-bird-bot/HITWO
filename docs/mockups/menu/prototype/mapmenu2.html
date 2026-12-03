@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Menu: the trail map (the one to build)</title>
+<style>
+@font-face { font-family: 'Alfa'; src: url('fonts/alfa-slab-one-latin-400-normal.woff2'); }
+@font-face { font-family: 'DM'; src: url('fonts/dm-sans-latin-wght-normal.woff2'); font-weight: 100 1000; }
+@font-face { font-family: 'Pixelify'; src: url('fonts/pixelify-sans-latin-700-normal.woff2'); font-weight: 700; }
+html, body { margin: 0; background: #111; }
+* { box-sizing: border-box; }
+.stage { position: relative; width: 1600px; height: 1000px; overflow: hidden; font-family: 'DM', sans-serif; perspective: 2400px; }
+.table { position: absolute; inset: 0; background:
+  repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 158px, rgba(0,0,0,.28) 158px 162px),
+  repeating-linear-gradient(178deg, rgba(255,230,190,.05) 0 7px, rgba(0,0,0,.05) 7px 13px),
+  linear-gradient(180deg, #6A4227, #4E2F1B); }
+.scene { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.scene .map { position: absolute; left: 0; top: 0; display: block; }
+.fold { position: absolute; left: 0; top: 0; transform-style: preserve-3d; }
+.fold .q { position: absolute; background-repeat: no-repeat; backface-visibility: hidden; box-shadow: inset 0 0 0 1px rgba(60,40,20,.15); }
+.tok { position: absolute; width: 66px; height: 66px; margin: -33px; z-index: 3; }
+.tok .face { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: #E9DFC7; box-shadow: 0 0 0 4px var(--c), 0 0 0 7px #2B2520; transform-origin: 50% 100%; }
+.tok .face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.tok .sh { position: absolute; left: 8px; right: 8px; bottom: -14px; height: 12px; border-radius: 50%; background: rgba(20,15,10,.38); }
+.puff { position: absolute; width: 110px; height: 40px; margin: -20px -55px; border-radius: 50%; border: 4px solid rgba(246,238,219,.9); z-index: 2; opacity: 0; }
+.shade { position: absolute; inset: 0; z-index: 2; background: linear-gradient(90deg, rgba(20,16,12,.55), rgba(20,16,12,0) 45%); pointer-events: none; }
+.mpanel { position: absolute; left: 60px; top: 56px; width: 560px; z-index: 4; }
+.mtitle { background: #F6EEDB; border: 3px solid #2B2520; box-shadow: 0 8px 0 #2B2520, 0 18px 30px rgba(0,0,0,.35); padding: 18px 24px 16px; text-align: center; transform-origin: 50% 0; }
+.mtitle .k { font: 700 13px 'Pixelify'; letter-spacing: .3em; color: #8A5A2B; white-space: nowrap; overflow: hidden; margin: 0 auto; }
+.mtitle h1 { margin: 4px 0 0; font: 400 64px/1 'Alfa'; color: #2B2520; letter-spacing: .02em; }
+.mtitle h1 em { font-style: normal; color: var(--wc, #2B2520); }
+.mbtns { margin-top: 26px; display: flex; flex-direction: column; gap: 11px; }
+.mbtn { position: relative; height: 68px; background: #F6EEDB; border: 3px solid #2B2520; box-shadow: 0 6px 0 #2B2520; display: flex; align-items: center; gap: 14px; padding: 0 16px 0 0; overflow: hidden; }
+.mbtn .ic { width: 70px; align-self: stretch; background: var(--c); color: #F6EEDB; display: grid; place-items: center; --ib: var(--c); border-right: 3px solid #2B2520; }
+.mbtn b { font: 400 30px/1 'Alfa'; color: #2B2520; letter-spacing: .02em; }
+.mbtn small { display: block; font: 700 11px 'Pixelify'; letter-spacing: .12em; color: #6B5B49; margin-top: 3px; text-transform: uppercase; }
+.mbtn.on { background: var(--c); }
+.mbtn.on b, .mbtn.on small { color: #FFF6E4; }
+.mbtn.on .ic { background: #FFF6E4; color: var(--c); --ib: #FFF6E4; }
+.mbtn.off { opacity: .6; }
+.top { position: absolute; top: 26px; right: 34px; display: flex; gap: 18px; align-items: center; z-index: 5; }
+.mchip { background: #F6EEDB; border: 3px solid #2B2520; box-shadow: 0 5px 0 #2B2520; padding: 6px 12px; display: flex; gap: 10px; align-items: center; font: 400 24px 'Alfa'; color: #2B2520; }
+.mchip small { display: block; font: 700 10px 'Pixelify'; letter-spacing: .1em; color: #6B5B49; }
+.pav { width: 44px; height: 44px; border-radius: 50%; overflow: hidden; display: block; background: #E9DFC7; }
+.pav img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; }
+.biome { position: absolute; right: 40px; bottom: 40px; z-index: 4; font: 700 14px 'Pixelify'; letter-spacing: .2em; color: #FFF6E4; background: rgba(43,37,32,.78); padding: 8px 14px; border: 2px solid #F6EEDB; }
+.biome small { display: block; font-size: 11px; opacity: .75; letter-spacing: .14em; margin-top: 2px; }
+.hud { position: absolute; left: 12px; bottom: 10px; z-index: 9; font: 700 12px 'Pixelify'; letter-spacing: .12em; color: rgba(255,246,228,.8); background: rgba(20,16,12,.55); padding: 4px 8px; }
+.gate { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: #3A2416; color: #F6EEDB; font: 400 40px 'Alfa'; cursor: pointer; }
+</style></head>
+<body><div class="stage" id="st"></div>
+<script src="ui.js"></script>
+<script src="ui2.js"></script>
+<script>
+const B = 60 / 97.509, P0 = 0.2047, beat = (k) => P0 + k * B;
+const OPEN = beat(24);           // the opening ends; the menu's own motion starts
+const HOP = +(Q.get('hop') || 1.5), HOPDUR = 0.55, XFADE = 1.6;
+const ORDER = [['meadow', ['finn', 'gdog', 'wyatt'], ['#DC3B44', '#4E9A5F', '#2F6FA8'], 'THE MEADOW', 'BIOME 1'], ['borealForest', ['mom', 'ellie', 'cody'], ['#D99A2B', '#7A5AA6', '#2E7D6B'], 'BOREAL FOREST', 'BIOME 2'], ['alpine', ['duke', 'pearl', 'scarlet'], ['#2F6FA8', '#DC3B44', '#D9642E'], 'THE ALPINE', 'BIOME 3'], ['highDesert', ['brutus', 'leah', 'coco'], ['#4E9A5F', '#C1502E', '#7A5AA6'], 'HIGH DESERT', 'BIOME 1'], ['marshland', ['ellie', 'scarlet', 'gdog'], ['#7A5AA6', '#D9642E', '#4E9A5F'], 'MARSHLAND', 'BIOME 2'], ['autumnHardwoods', ['grinch', 'finn', 'pearl'], ['#4E9A5F', '#DC3B44', '#C1502E'], 'AUTUMN HARDWOODS', 'BIOME 2'], ['glacierFields', ['cody', 'duke', 'mom'], ['#2E7D6B', '#2F6FA8', '#D99A2B'], 'GLACIER FIELDS', 'BIOME 3']];
+const NOOPEN = Q.has('noopen');
+const st = document.getElementById('st');
+const cl = (x) => Math.max(0, Math.min(1, x));
+const span = (t, a, d) => cl((t - a) / d);
+const ease = (x) => x * x * (3 - 2 * x);
+const oc = (x) => 1 - (1 - x) ** 3;
+const ob = (x) => { const c = 1.7; return x <= 0 ? 0 : x >= 1 ? 1 : 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
+const bounce = (x) => { if (x <= 0) return 0; if (x >= 1) return 1; const n = 7.5625, d = 2.75; if (x < 1 / d) return n * x * x; if (x < 2 / d) return n * (x -= 1.5 / d) * x + 0.75; if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375; return n * (x -= 2.625 / d) * x + 0.984375; };
+
+const S = [];   // per scene: image size, scale, tiles, neighbors, camera, hop schedule
+const MODE = Q.get('mode') || 'tv';         // 'tv' (the one to build): t = 0 is when the music starts, under the white flash. 'old' is the retired folded-map opening.
+const SPEED = +(Q.get('speed') || 70);      // screen px per second the map scrolls
+let rs = 1;
+const rr = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
+function prep(meta, i) {
+  const f = meta.w / meta.css[0];
+  const tiles = meta.tiles.map((t) => [t[0] * f, t[1] * f]);
+  const nn = tiles.map((a, k) => Math.min(...tiles.filter((_, j) => j !== k).map((b) => Math.hypot(a[0] - b[0], a[1] - b[1]))));
+  const sp = [...nn].sort((a, b) => a - b)[Math.floor(nn.length / 2)];
+  const nb = tiles.map((a, k) => tiles.map((b, j) => [j, Math.hypot(a[0] - b[0], a[1] - b[1])]).filter(([j, d]) => j !== k && d < sp * 1.9).map(([j]) => j));
+  const s = 2100 / meta.w;
+  const mx = tiles.reduce((a, t) => a + t[0], 0) / tiles.length;
+  const tx = Math.min(0, Math.max(1600 - s * meta.w, 1090 - s * mx));
+  const start = tiles.reduce((m, t, k) => (t[1] > tiles[m][1] ? k : m), 0);
+  const top = tiles.reduce((m, t, k) => (t[1] < tiles[m][1] ? k : m), 0);
+  const y0 = Math.min(0, Math.max(1000 - s * meta.h, 700 - s * tiles[start][1]));
+  const y1 = Math.min(0, Math.max(1000 - s * meta.h, 420 - s * tiles[top][1]));
+  const climb = (y1 - y0) / SPEED;
+  const dur = climb + 2.5;
+  const cam = (u) => y0 + (y1 - y0) * Math.min(1, Math.max(0, u / climb));
+  // the hikers: each hops on its own clock to a neighbor that keeps it in view, sideways and back too
+  rs = 7 + i * 101;
+  const hops = [[], [], []], at = [start, start, start], prev = [-1, -1, -1];
+  const next = [0.9, 1.35, 1.8];
+  for (let T = 0; T < dur + 4; T += 0.05) {
+    for (let j = 0; j < 3; j++) {
+      if (T < next[j]) continue;
+      const cy = (k, tt) => cam(tt) + s * tiles[k][1];
+      const here = cy(at[j], T + 0.55);
+      const want = 560 + (j - 1) * 50;
+      const opts = nb[at[j]].map((k) => {
+        let sc = Math.abs(cy(k, T + 0.55) - want) + rr() * 170;
+        if (k === prev[j]) sc += 90;
+        if (at.some((a, o) => o !== j && a === k)) sc += 45;
+        return [k, sc];
+      }).sort((a, b) => a[1] - b[1]);
+      const stay = Math.abs(here - want) < 140 && rr() < 0.3;
+      if (!stay && opts.length) { hops[j].push([T, at[j], opts[0][0]]); prev[j] = at[j]; at[j] = opts[0][0]; }
+      next[j] = T + 1.0 + rr() * 0.9;
+    }
+  }
+  S[i] = { meta, s, tiles, tx, dur, sp, cam, hops, start };
+}
+/** Where hiker j of scene i stands at scene time u (image px), plus squash. */
+function pos(i, j, u) {
+  const { tiles, hops, start, s } = S[i];
+  const H = hops[j];
+  let h = null; for (const x of H) { if (x[0] <= u) h = x; else break; }
+  const off = [[0, -18], [-26, 12], [26, 12]][j].map((v) => v / s);
+  if (!h) { const a = tiles[start]; return { x: a[0] + off[0], y: a[1] + off[1], lift: 0, sq: 0 }; }
+  const ph = (u - h[0]) / HOPDUR, a = tiles[h[1]], b = tiles[h[2]];
+  if (ph >= 1) { const land = cl((ph - 1) / 0.4); return { x: b[0] + off[0], y: b[1] + off[1], lift: 0, sq: Math.sin(Math.PI * land) }; }
+  const e = ease(ph);
+  return { x: a[0] + (b[0] - a[0]) * e + off[0], y: a[1] + (b[1] - a[1]) * e + off[1], lift: Math.sin(Math.PI * ph) * 80 / s, sq: -0.4 };
+}
+function camY(i, u) { return S[i].cam(u); }
+/* which scene is showing at idle time v */
+function sceneAt(v) {
+  let i = 0, start = 0;
+  for (let g = 0; g < 40; g++) { const d = S[i % S.length].dur; if (v < start + d) break; start += d - XFADE; i++; }
+  return { i: i % S.length, u: v - start, next: (i + 1) % S.length, f: ease(span(v - start, S[i % S.length].dur - XFADE, XFADE)) };
+}
+
+let built = false;
+function build() {
+  st.innerHTML = `<div class="table"></div>
+  ${ORDER.map(([b, hs, cs], i) => `<div class="scene" id="sc${i}"><div class="fold" id="fold${i}"></div><img class="map" id="map${i}" src="img/full-${b}.webp" width="${S[i].meta.w}" height="${S[i].meta.h}">
+    ${hs.map((h, j) => `<div class="puff" id="pf${i}_${j}"></div><div class="tok" id="t${i}_${j}" style="--c:${cs[j]}"><div class="sh"></div><div class="face"><img src="img/${h}.webp"></div></div>`).join('')}</div>`).join('')}
+  <div class="shade" id="shade"></div>
+  <div class="mpanel"><div class="mtitle" id="title"><div class="k" id="kick">A FAMILY TRAIL GAME</div><h1>Hike in the <em id="woods">Woods</em></h1></div>
+  <div class="mbtns">${BTN.map(([k, t, s, c], i) => `<div class="mbtn ${k === 'multi' ? 'off' : ''}" id="b${i}" style="--c:${c}"><span class="ic">${icon(k, 32)}</span><span><b>${t}</b><small>${s}</small></span></div>`).join('')}</div></div>
+  <div class="top" id="top"><div class="mchip">${cap('gold', 28)}1,240 ${cap('prism', 28)}12</div><div class="mchip"><span class="pav"><img src="img/finn.webp"></span><span>Wyatt<small>SWITCH PASS ▾</small></span></div></div>
+  <div class="biome" id="bname"></div>`;
+  // the folded map for the opening: four quarters of the Meadow
+  const m = S[0].meta, w = m.w / 2, h = m.h / 2, fold = document.getElementById('fold0');
+  fold.innerHTML = [['tl', 0, 0], ['tr', w, 0], ['bl', 0, h], ['br', w, h]].map(([id, x, y]) => `<div class="q" id="q_${id}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;background-image:url('img/full-meadow.webp');background-size:${m.w}px ${m.h}px;background-position:${-x}px ${-y}px"></div>`).join('');
+  built = true;
+}
+const $ = (id) => document.getElementById(id);
+function placeScene(i, u, opacity, camOverride) {
+  const sc = $('sc' + i), { s, tx } = S[i];
+  sc.style.opacity = opacity; sc.style.display = opacity > 0 ? 'block' : 'none';
+  if (opacity <= 0) return;
+  const c = camOverride || { s, x: tx, y: camY(i, u) };
+  sc.style.transform = `translate(${c.x}px, ${c.y}px) scale(${c.s})`;
+  ORDER[i][1].forEach((_, j) => {
+    const p = pos(i, j, u), el = $(`t${i}_${j}`);
+    el.style.left = `${p.x}px`; el.style.top = `${p.y - p.lift}px`;
+    el.style.transform = `scale(${1 / c.s * S[i].s})`;
+    el.querySelector('.face').style.transform = `scale(${1 + 0.12 * p.sq}, ${1 - 0.14 * p.sq})`;
+    el.querySelector('.sh').style.transform = `translateY(${p.lift * c.s / S[i].s}px) scale(${1 - 0.4 * cl(p.lift / (80 / S[i].s))})`;
+    el.style.opacity = c.hideTok ? 0 : 1;
+  });
+}
+function at(t) {
+  if (!built) return;
+  const opening = !NOOPEN && MODE !== 'tv' && t < OPEN;
+  // UI: the opening brings it in on the beat; afterwards it just sits there
+  const ui = (k, a, d) => (NOOPEN ? 1 : span(t, a, d));
+  const TV = MODE === 'tv';
+  const bT = TV ? 6 : 12;
+  const tt = ui(0, beat(bT), 0.5);
+  $('title').style.transform = `translateY(${(1 - ob(tt)) * -260}px) scale(${t > beat(TV ? bT + 0.6 : 15) && t < beat(TV ? bT + 0.6 : 15) + 0.3 && !NOOPEN ? 1.06 - 0.06 * span(t, beat(TV ? bT + 0.6 : 15), 0.3) : 1})`;
+  $('title').style.opacity = tt > 0 ? 1 : 0;
+  $('kick').style.width = `${(NOOPEN ? 1 : span(t, beat(TV ? bT + 0.5 : 13), 0.6)) * 100}%`;
+  $('woods').style.color = !NOOPEN && t > beat(TV ? bT + 0.6 : 15) - 0.01 && t < beat(TV ? bT + 0.6 : 15) + 0.6 ? '#C1502E' : '#2B2520';
+  BTN.forEach((_, i) => { const m = oc(ui(0, TV ? beat(bT + 1) + i * 0.06 : beat(17) + i * 0.08, 0.28)); $('b' + i).style.transform = `translateX(${(1 - m) * -700}px)`; });
+  const tp = ob(ui(0, TV ? beat(bT + 2) : beat(19), 0.45)); $('top').style.transform = `translateY(${(1 - tp) * -140}px)`;
+  $('shade').style.opacity = NOOPEN ? 1 : MODE === 'tv' ? span(t, beat(4), 2) : span(t, beat(11), 2);
+  if (opening) {
+    // 0 → beat 4: the folded map slides onto the table and opens; then the camera dives to the trailhead
+    const m = S[0].meta;
+    const sA = 900 / m.h, xA = 800 - (m.w * sA) / 2, yA = 50;
+    const slide = oc(span(t, 0, beat(2)));
+    const open1 = ease(span(t, beat(2), 0.5)), open2 = ease(span(t, beat(4), 0.55));
+    const fold = $('fold0'), map = $('map0');
+    const folded = open2 < 1;
+    map.style.visibility = folded ? 'hidden' : 'visible'; fold.style.display = folded ? 'block' : 'none';
+    $('q_br').style.transformOrigin = 'left center'; $('q_br').style.transform = `rotateY(${-180 * (1 - open1)}deg)`;
+    ['tl', 'tr'].forEach((q) => { $('q_' + q).style.transformOrigin = 'center bottom'; $('q_' + q).style.transform = `rotateX(${180 * (1 - open2)}deg)`; });
+    $('q_tr').style.visibility = open1 >= 1 ? 'visible' : 'hidden'; $('q_tl').style.visibility = 'visible';
+    // the folded bundle sits where its bottom-left quarter will be
+    const dive = ease(span(t, beat(5), beat(8) - beat(5)));
+    const { s, tx } = S[0];
+    const yEnd = camY(0, 0);
+    const c = { s: sA + (s - sA) * dive, x: xA + (tx - xA) * dive, y: yA + (yEnd - yA) * dive + (1 - slide) * 900, hideTok: false };
+    placeScene(0, 0, 1, c);
+    ORDER.forEach((_, i) => { if (i) placeScene(i, 0, 0); });
+    // the hikers drop onto the trailhead on beats 8, 9, 10
+    ORDER[0][1].forEach((_, j) => {
+      const d = span(t, beat(8 + j), 0.6), el = $(`t0_${j}`), p = pos(0, j, 0);
+      el.style.opacity = d > 0 ? 1 : 0;
+      el.style.top = `${p.y - (1 - bounce(d)) * 600 / c.s}px`;
+      const pf = $(`pf0_${j}`), q = span(t, beat(8 + j) + 0.22, 0.5);
+      pf.style.left = `${p.x}px`; pf.style.top = `${p.y + 30 / c.s}px`; pf.style.opacity = q > 0 && q < 1 ? 1 - q : 0; pf.style.transform = `scale(${(0.6 + q * 0.9) / c.s * S[0].s})`;
+    });
+    $('bname').style.opacity = 0;
+    return;
+  }
+  const v = NOOPEN || MODE === 'tv' ? t : t - OPEN;
+  const { i, u, next, f } = sceneAt(v);
+  ORDER.forEach((_, k) => { if (k !== i && k !== next) placeScene(k, 0, 0); });
+  $('fold0').style.display = 'none'; $('map0').style.visibility = 'visible';
+  placeScene(i, u, 1);
+  if (f > 0) { placeScene(next, u - (S[i].dur - XFADE), f); $('sc' + next).style.zIndex = 1; $('sc' + i).style.zIndex = 0; }
+  else { $('sc' + i).style.zIndex = 0; placeScene(next, 0, 0); }
+  const nm = ORDER[f > 0.5 ? next : i];
+  $('bname').innerHTML = `${nm[3]}<small>${nm[4]} · ${ORDER[f > 0.5 ? next : i][1].map((h) => h.toUpperCase()).join(', ')}</small>`;
+  $('bname').style.opacity = 1;
+}
+window.__at = at;
+Promise.all(ORDER.map(([b], i) => fetch(`img/full-${b}.json`).then((r) => r.json()).then((m) => prep(m, i)))).then(() => {
+  build();
+  const T = Q.get('t');
+  window.__ready = true;
+  if (T !== null) { at(+T); return; }                          // a still at music time t
+  if (window.parent !== window) { at(0); return; }               // inside whohiking.html: it drives __at
+  const gate = document.createElement('div'); gate.className = 'gate'; gate.textContent = 'Click to play (music time 0 = the song starts)';
+  st.append(gate); at(0);
+  const a = new Audio('audio/title.ogg'); a.loop = true;
+  gate.onclick = () => { gate.remove(); a.play().catch(() => {}); const s0 = performance.now(); (function f() { at((performance.now() - s0) / 1000); requestAnimationFrame(f); })(); };
+});
+</script></body></html>

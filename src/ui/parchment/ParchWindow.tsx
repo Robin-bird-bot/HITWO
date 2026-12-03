@@ -1,0 +1,152 @@
+/**
+ * A parchment window over the screen (46-menu-and-trail-passes.md, section
+ * 5): a dim layer, then the box with its kicker, title and ✕. Escape and ✕
+ * close it, with `ui.windowOpen` and `ui.windowClose`. Stage pixels: `box`
+ * places it.
+ */
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useOpenSound } from '../../audio/uiSounds';
+import { useFocusOnOpen } from '../app/useFocusOnOpen';
+import styles from './parchment.module.css';
+
+interface ParchWindowProps {
+  kicker: string;
+  /** The kicker's color. */
+  kickerColor?: string;
+  title: string;
+  /** Where the box sits on the stage: left, top, width (and height when fixed). */
+  box: CSSProperties;
+  onClose(): void;
+  /** Escape doesn't close it (a question is open over it). */
+  holdEscape?: boolean;
+  className?: string;
+  children: ReactNode;
+}
+
+export function ParchWindow({
+  kicker,
+  kickerColor,
+  title,
+  box,
+  onClose,
+  holdEscape = false,
+  className,
+  children,
+}: ParchWindowProps) {
+  const ref = useFocusOnOpen<HTMLDivElement>();
+  const live = useRef({ onClose, holdEscape });
+  useEffect(() => {
+    live.current = { onClose, holdEscape };
+  });
+  useOpenSound();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || live.current.holdEscape) return;
+      e.preventDefault();
+      e.stopPropagation();
+      live.current.onClose();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+  return (
+    <div className={styles.dim} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        ref={ref}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`${styles.parch} ${styles.window} ${className ?? ''}`}
+        style={box}
+      >
+        <button
+          type="button"
+          className={styles.close}
+          aria-label="Close"
+          data-sound="none"
+          onClick={onClose}
+        >
+          ✕
+        </button>
+        <span
+          className={`${styles.pix} ${styles.kicker}`}
+          style={kickerColor ? ({ '--k': kickerColor } as CSSProperties) : undefined}
+        >
+          {kicker}
+        </span>
+        <h2 className={styles.title}>{title}</h2>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** A question in the parchment style, for anything that can't be undone. */
+export function ParchConfirm({
+  title,
+  message,
+  confirmLabel,
+  cancelLabel,
+  more,
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  /** Another answer between the two (Add as a new pass). */
+  more?: { label: string; onPick(): void };
+  onConfirm(): void;
+  onCancel(): void;
+}) {
+  const ref = useFocusOnOpen<HTMLDivElement>();
+  const live = useRef(onCancel);
+  useEffect(() => {
+    live.current = onCancel;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      live.current();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+  return (
+    <div className={styles.dim} style={{ zIndex: 'var(--layer-overlays)' }}>
+      <div
+        ref={ref}
+        tabIndex={-1}
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`${styles.parch} ${styles.window} ${styles.confirm}`}
+      >
+        <h2 className={styles.title}>{title}</h2>
+        <p className={styles.body}>{message}</p>
+        <div className={styles.row}>
+          <button
+            type="button"
+            className={`${styles.btn} ${styles.go}`}
+            data-sound="ui.confirm"
+            onClick={onConfirm}
+          >
+            {confirmLabel}
+          </button>
+          {more && (
+            <button type="button" className={styles.btn} onClick={more.onPick}>
+              {more.label}
+            </button>
+          )}
+          <button type="button" className={styles.btn} data-sound="ui.cancel" onClick={onCancel}>
+            {cancelLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

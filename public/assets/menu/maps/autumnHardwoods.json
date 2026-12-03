@@ -1,0 +1,57 @@
+{
+ "biome": "autumnHardwoods",
+ "width": 2458,
+ "height": 2713,
+ "tileWidth": 176.9,
+ "tiles": [
+  [
+   832.1,
+   2075.7
+  ],
+  [
+   637.5,
+   1856.4
+  ],
+  [
+   1038.4,
+   1836.5
+  ],
+  [
+   816.2,
+   1576.9
+  ],
+  [
+   1196.1,
+   1609.5
+  ],
+  [
+   1024.2,
+   1355.7
+  ],
+  [
+   1474.5,
+   1354.4
+  ],
+  [
+   1254.1,
+   1134.3
+  ],
+  [
+   1633.4,
+   1142.1
+  ],
+  [
+   1410.3,
+   889.0
+  ],
+  [
+   1820.4,
+   897.3
+  ],
+  [
+   1639.5,
+   637.5
+  ]
+ ],
+ "note": "Tile centres in image pixels, from the real map at whole-map zoom (main 4ee1c53, run seed of the debug test hike)."
+}

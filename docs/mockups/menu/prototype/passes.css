@@ -1,0 +1,41 @@
+.pix { font-family: 'Pixelify'; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.parch { background: #F6EEDB; border: 3px solid #2B2520; box-shadow: 0 8px 0 #2B2520, 0 22px 40px rgba(0,0,0,.4); position: relative; }
+.parch::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5; mix-blend-mode: multiply; background:
+  radial-gradient(circle at 20% 30%, rgba(160,120,60,.12), transparent 40%), radial-gradient(circle at 80% 80%, rgba(160,120,60,.14), transparent 45%); }
+.tok { width: 46px; height: 46px; border-radius: 50%; overflow: hidden; background: #E9DFC7; box-shadow: 0 0 0 3px var(--c), 0 0 0 5px #2B2520; display: inline-block; }
+.tok img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; display: block; }
+.btn { display: inline-flex; align-items: center; gap: 10px; height: 54px; padding: 0 20px; font: 400 22px 'Alfa'; background: #F6EEDB; border: 3px solid #2B2520; box-shadow: 0 5px 0 #2B2520; }
+.btn.go { background: var(--c, #C1502E); color: #FFF6E4; }
+/* ── Who's hiking: trail passes ── */
+.banner { position: absolute; left: 50%; top: 46px; transform: translateX(-50%); padding: 14px 44px 12px; text-align: center; }
+.banner h1 { margin: 0; font: 400 54px/1 'Alfa'; }
+.banner .k { color: #C1502E; font-size: 13px; }
+.passes { position: absolute; left: 0; right: 0; top: 200px; display: flex; justify-content: center; gap: 46px; }
+.pass { position: relative; width: 400px; height: 600px; background: #FBF5E6; border: 3px solid #2B2520; box-shadow: 0 9px 0 #2B2520, 0 24px 40px rgba(0,0,0,.45); overflow: hidden; }
+.pass .hd { height: 86px; background: var(--c); border-bottom: 3px solid #2B2520; color: #FFF6E4; padding: 14px 18px; position: relative; overflow: hidden; }
+.pass .hd::after { content: ''; position: absolute; right: -30px; top: -30px; width: 150px; height: 150px; border-radius: 50%; border: 18px solid rgba(255,255,255,.14); }
+.pass .hd .k { font-size: 12px; opacity: .9; }
+.pass .hd b { display: block; font: 400 34px/1.05 'Alfa'; margin-top: 3px; }
+.pass .no { position: absolute; right: 16px; top: 14px; font-size: 12px; color: #FFF6E4; opacity: .85; }
+.pass .photo { position: absolute; left: 22px; top: 110px; width: 150px; height: 150px; border-radius: 50%; overflow: hidden; background: #E9DFC7; box-shadow: 0 0 0 5px var(--c), 0 0 0 8px #2B2520; }
+.pass .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
+.pass .side { position: absolute; left: 196px; right: 18px; top: 110px; }
+.pass .stat { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px dotted #B9A98A; padding: 6px 0; font-size: 12px; color: #6B5B49; }
+.pass .stat em { font: 400 22px 'Alfa'; color: #2B2520; font-style: normal; display: flex; gap: 4px; align-items: center; }
+.pass .bar { height: 10px; background: #E6DAC0; border: 2px solid #2B2520; margin-top: 4px; } .pass .bar i { display: block; height: 100%; background: var(--c); }
+.pass .sec { position: absolute; left: 22px; right: 22px; font-size: 11.5px; color: #6B5B49; }
+.pass .hexes { display: flex; gap: 4px; margin-top: 7px; }
+.pass .hexes i { width: 26px; height: 30px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: #E6DAC0; }
+.pass .patches { display: flex; gap: 10px; margin-top: 8px; }
+.pass .patch { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; background: var(--pc); box-shadow: 0 0 0 3px #FBF5E6, 0 0 0 5px #2B2520, inset 0 0 0 4px rgba(255,255,255,.35); color: #FFF6E4; outline: 2px dashed rgba(255,255,255,.55); outline-offset: -8px; }
+.pass .last { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 22px; border-top: 3px solid #2B2520; background: #F1E7CF; font-size: 12px; display: flex; justify-content: space-between; align-items: center; }
+.pass .stampx { position: absolute; left: 98px; top: 194px; width: 84px; height: 84px; background: rgba(251,245,230,.85); border-radius: 50%; border: 4px double var(--c); color: var(--c); display: grid; place-items: center; text-align: center; font-size: 10px; line-height: 1.3; transform: rotate(-14deg); opacity: .85; }
+.pass.on { transform: translateY(-18px) rotate(-1.5deg); box-shadow: 0 0 0 6px #FFF6E4, 0 0 0 10px var(--c), 0 18px 0 8px #2B2520, 0 40px 60px rgba(0,0,0,.5); }
+.pass.p2 { transform: rotate(2deg) translateY(6px); }
+.pass.new { background: #F1E7CF; border-style: dashed; transform: rotate(-1deg); box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.pass.new .hd { background: repeating-linear-gradient(45deg, #D7CBB0 0 12px, #E6DAC0 12px 24px); color: #6B5B49; }
+.pass .line { height: 30px; border-bottom: 2px solid #B9A98A; margin-top: 10px; font-size: 11px; color: #9A8A6C; display: flex; align-items: flex-end; padding-bottom: 4px; }
+.pass .sil { position: absolute; left: 22px; top: 110px; width: 150px; height: 150px; border-radius: 50%; border: 4px dashed #9A8A6C; display: grid; place-items: center; font: 400 64px 'Alfa'; color: #9A8A6C; }
+.pass .dots { display: flex; gap: 8px; margin-top: 12px; } .pass .dots i { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #2B2520; }
+.bottom { position: absolute; left: 0; right: 0; bottom: 40px; display: flex; justify-content: center; gap: 16px; }
+
