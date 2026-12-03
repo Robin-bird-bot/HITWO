@@ -100,6 +100,20 @@
 }
 
 /* The strip of nights: last night slides out of the middle, tonight in. */
+/* The level-up reel is up (44-phase-12g.md, section 14.3): room for it under the bar. */
+.wrap[data-reel] .nights,
+.wrap[data-reel] .chips,
+.wrap[data-reel] .today {
+  display: none;
+}
+
+/* It landed: the rays spin faster. */
+.rays[data-won] {
+  animation:
+    spin 5s linear infinite,
+    fadeIn 0.4s;
+}
+
 .nights {
   position: relative;
   width: 1000px;
@@ -327,6 +341,13 @@
 
 .bar[data-flash] {
   animation: flash 0.5s;
+}
+
+/* Bonus XP from the reel fills the bar, lighter and glowing. */
+.bar[data-bonus] i {
+  background: linear-gradient(180deg, #d9c2ff, #b48bea);
+  box-shadow: 0 0 18px #cda6ee;
+  transition: width 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @keyframes flash {

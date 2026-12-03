@@ -24,8 +24,12 @@ export function canOpenBigScreen(s: {
 
 export type DueScreen = 'traitPick' | 'recap' | 'picker' | null;
 
-/** The party reached a level the recap hasn't shown yet. */
-const unseenLevel = (state: GameState): boolean => partyOf(state).level > lastRecap(state).level;
+/**
+ * The party reached a level the recap hasn't shown yet, or a level still
+ * waits for its roll (44-phase-12g.md, section 14: the recap plays the reel).
+ */
+const unseenLevel = (state: GameState): boolean =>
+  partyOf(state).level > lastRecap(state).level || !!partyOf(state).rolls?.length;
 
 /**
  * When the party checks in: a trait pick waiting, a level-up not shown yet

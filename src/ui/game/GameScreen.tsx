@@ -2214,6 +2214,7 @@ export function GameScreen({
                   onSeen={() => dispatch({ type: 'campRecap' })}
                   onSpend={() => setCamp({ ...camp, step: 'picker' })}
                   onDone={closeCamp}
+                  onAction={dispatch}
                 />
               )}
               {camp?.step === 'picker' && bigOk && (

@@ -15,9 +15,9 @@
  *
  * Party XP (Phase 10.7, 09-hikers.md): every hiker's XP fills one party bar.
  * Party levels need 20, 50, 90, 140, 200 and 270 XP in all, each 10 more than
- * the last (today's per-hiker curve, for now), and each one gives points to
- * spend on Skill Trails (src/engine/trails.ts). Hikers no longer level up on
- * their own.
+ * the last (today's per-hiker curve, for now), and each one gives a roll for
+ * points to spend on Skill Trails (src/engine/levelRoll.ts, Phase 12g).
+ * Hikers no longer level up on their own.
  */
 import { BALANCE } from '../config/balance';
 import { effectContext, effectSourcesFor, queryContext, type XpModifier } from './effects';
@@ -58,8 +58,9 @@ export const partyOf = (state: Readonly<GameState>): PartyXp =>
   state.party ?? { xp: 0, level: 0, points: 0 };
 
 /**
- * Adds XP to the party bar. Each level it reaches gives its points at once,
- * with a "Party level 3! +1 point" event.
+ * Adds XP to the party bar. Each level it reaches waits for its roll in the
+ * night recap (44-phase-12g.md, section 14; src/engine/levelRoll.ts), with a
+ * "Party level 3!" event.
  */
 export function addPartyXp(state: GameState, xp: number): void {
   const party = (state.party ??= { xp: 0, level: 0, points: 0 });
@@ -67,9 +68,8 @@ export function addPartyXp(state: GameState, xp: number): void {
   const reached = levelForXp(party.xp);
   while (party.level < reached) {
     party.level += 1;
-    const points = BALANCE.trails.pointsPerLevel;
-    party.points += points;
-    pushEvent(state, { kind: 'partyLevel', level: party.level, points });
+    party.rolls = [...(party.rolls ?? []), party.level];
+    pushEvent(state, { kind: 'partyLevel', level: party.level, points: 0 });
   }
 }
 

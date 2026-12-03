@@ -43,6 +43,33 @@ export function TrailsTools({
         </button>
       </div>
       <div className={styles.row}>
+        <span className={styles.note}>
+          Next roll: {state.forceRoll === undefined ? 'chance' : String(state.forceRoll)}
+          {party.rolls?.length ? ` · waiting: ${party.rolls.join(', ')}` : ''}
+        </span>
+        <select
+          className={styles.button}
+          value={state.forceRoll === undefined ? '' : String(state.forceRoll)}
+          onChange={(e) => {
+            const v = e.target.value;
+            debug({
+              kind: 'forceRoll',
+              outcome: v === '' ? null : v === 'xp' || v === 'trinket' ? v : Number(v),
+            });
+          }}
+          aria-label="Force the next level-up roll"
+        >
+          <option value="">By chance</option>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <option key={n} value={n}>
+              +{n} points
+            </option>
+          ))}
+          <option value="xp">Bonus XP</option>
+          <option value="trinket">Free trinket</option>
+        </select>
+      </div>
+      <div className={styles.row}>
         <select
           className={styles.button}
           value={hikerId}

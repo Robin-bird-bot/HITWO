@@ -58,11 +58,11 @@ describe('levels', () => {
     expect(s.hikers.every((h) => h.level === 0 && h.xp === 0 && !h.pendingLevels)).toBe(true);
   });
 
-  it('every hiker’s XP fills one party bar, and each party level gives a point at once', () => {
+  it('every hiker’s XP fills one party bar, and each party level waits for its roll', () => {
     let s = party();
     gain(s, 'ash', 12);
     gain(s, 'birch', 13);
-    expect(s.party).toEqual({ xp: 25, level: 1, points: BALANCE.trails.pointsPerLevel });
+    expect(s.party).toEqual({ xp: 25, level: 1, points: 0, rolls: [1] });
     expect(s.log.some((e) => e.kind === 'partyLevel' && e.level === 1)).toBe(true);
     // Hikers no longer level up on their own: nothing waits for the camp step.
     expect(hiker(s, 'ash')).toMatchObject({ xp: 12, level: 0 });
@@ -72,10 +72,10 @@ describe('levels', () => {
     expect(validateAction(s, move('birch', 'L'))).toBeNull();
   });
 
-  it('two party levels at once give two points', () => {
+  it('two party levels at once give two rolls', () => {
     const s = party();
     gain(s, 'ash', 55);
-    expect(s.party).toMatchObject({ level: 2, points: 2 * BALANCE.trails.pointsPerLevel });
+    expect(s.party).toMatchObject({ level: 2, points: 0, rolls: [1, 2] });
   });
 
   it('losing XP takes it from the party bar and keeps the levels reached', () => {

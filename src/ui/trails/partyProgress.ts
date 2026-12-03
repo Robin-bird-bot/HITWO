@@ -1,5 +1,4 @@
 /** The party bar's numbers for the top bar and Skill Trails (Phase 10.7). */
-import { BALANCE } from '../../config/balance';
 import { partyOf, xpForLevel, type GameState } from '../../engine';
 
 /** How far through its level this much XP is (0–1). */
@@ -23,14 +22,25 @@ export function lastRecap(state: GameState): { xp: number; level: number; eventI
 /**
  * What the Party LV pill and the party frames show (35-ui-overhaul.md,
  * section 7; Claude's idea): the bar as of the last recap, so a level-up is
- * the night's surprise, and the points minus the ones those new levels gave.
+ * the night's surprise. Points come from the rolls the recap plays, so the
+ * points are as they are; `rolls` is how many levels wait for one
+ * (44-phase-12g.md, section 14.3: ROLL WAITING).
  */
-export function shownProgress(state: GameState): { level: number; points: number; fill: number } {
+export function shownProgress(state: GameState): {
+  level: number;
+  points: number;
+  fill: number;
+  rolls: number;
+} {
   const p = partyOf(state);
   const last = lastRecap(state);
   const level = Math.min(p.level, last.level);
-  const newer = (p.level - level) * BALANCE.trails.pointsPerLevel;
-  return { level, points: Math.max(0, p.points - newer), fill: levelFill(last.xp, level) };
+  return {
+    level,
+    points: p.points,
+    fill: levelFill(last.xp, level),
+    rolls: p.rolls?.length ?? 0,
+  };
 }
 
 export const pointsWords = (n: number) => `${n} point${n === 1 ? '' : 's'} to spend`;

@@ -51,12 +51,13 @@ describe('the night camp recap (35-ui-overhaul.md, section 7)', () => {
     gainXp(s, hiker(s, 'ash'), 10, 'wonder', 'Blue Pool');
     const plan = recapPlan(s);
     expect(plan.lines.map((l) => [l.text, l.xp])).toEqual([['Found Blue Pool', 10]]);
-    // 26 XP is party level 1 (20): the pill still shows level 0 and no new points.
+    // 26 XP is party level 1 (20): the pill still shows level 0, and a roll waiting.
     expect(s.party?.level).toBe(1);
-    expect(shownProgress(s)).toMatchObject({ level: 0, points: 0 });
+    expect(shownProgress(s)).toMatchObject({ level: 0, points: 0, rolls: 1 });
     expect(plan.levels).toEqual([1]);
-    s = run(s, { type: 'campRecap' });
-    expect(shownProgress(s)).toMatchObject({ level: 1, points: 1 });
+    s = run(s, { type: 'campRecap' }, { type: 'debug', op: { kind: 'forceRoll', outcome: 2 } });
+    s = run(s, { type: 'rollLevel' });
+    expect(shownProgress(s)).toMatchObject({ level: 1, points: 2, rolls: 0 });
   });
 
   it('counts XP lost as a line, so the lines still add up', () => {
@@ -71,7 +72,7 @@ describe('the night camp recap (35-ui-overhaul.md, section 7)', () => {
     expect(plan.lines.reduce((n, l) => n + l.xp, 0)).toBe(plan.total);
   });
 
-  it('plays one level-up for one level and two for two, with the engine’s points', () => {
+  it('plays one level-up for one level and two for two, each with its roll', () => {
     for (const [xp, levels] of [
       [25, [1]],
       [55, [1, 2]],
@@ -84,7 +85,7 @@ describe('the night camp recap (35-ui-overhaul.md, section 7)', () => {
       expect(plan.levels).toEqual(levels);
       expect(fills.filter((f) => f.levelUp).map((f) => f.levelUp)).toEqual(levels);
       expect(fills.at(-1)?.to).toBe(xp);
-      expect(plan.points).toBe(s.party?.points);
+      expect(s.party?.rolls ?? []).toEqual(levels);
       const steps = campTimeline(plan, fills);
       expect(steps.filter((t) => t.sound?.id === 'levelUp')).toHaveLength(levels.length);
       expect(steps.filter((t) => t.kind === 'news')).toHaveLength(levels.length ? 1 : 0);

@@ -64,7 +64,8 @@ describe('starting a run', () => {
 });
 
 describe('costs and unlocks', () => {
-  it('Tier 2 costs 1, Tier 3 costs 2, opening another tree costs 2; a step can set its own', () => {
+  it('Tier 2 costs 2, Tier 3 costs 3, opening another tree costs 2; a step can set its own', () => {
+    expect([B.cost.tier2, B.cost.tier3, B.cost.openTree]).toEqual([2, 3, 2]);
     const step = (id: string) => STEPS.get(id)!.step;
     expect(stepCost(step('finn-leader-t2'))).toBe(B.cost.tier2);
     expect(stepCost(step('finn-leader-t3'))).toBe(B.cost.tier3);
@@ -77,16 +78,16 @@ describe('costs and unlocks', () => {
     const finn = () => hiker(s, 'finn');
     expect(learnReason(s, finn(), 'finn-leader-t3')).toBe('Learn Leash Puller II first.');
     expect(learnReason(s, finn(), 'finn-leader-t2')).toBe(`Needs party level ${B.unlockLevel[2]}.`);
-    givePoints(s, B.unlockLevel[2], 0);
-    expect(learnReason(s, finn(), 'finn-leader-t2')).toBe('Needs 1 point.');
-    givePoints(s, B.unlockLevel[2], 3);
+    givePoints(s, B.unlockLevel[2], 1);
+    expect(learnReason(s, finn(), 'finn-leader-t2')).toBe('Needs 2 points.');
+    givePoints(s, B.unlockLevel[2], 4);
     // By day the window plans, but Learn waits.
     expect(learnReason(s, finn(), 'finn-leader-t2')).toBe('Learn at night or at a ranger station.');
     expect(learnReason(s, finn(), 'finn-leader-t2', { anyTime: true })).toBeUndefined();
     s = toNight(s);
     expect(validateAction(s, learn('finn', 'finn-leader-t2'))).toBeNull();
     s = run(s, learn('finn', 'finn-leader-t2'));
-    expect(s.party?.points).toBe(3 - B.cost.tier2);
+    expect(s.party?.points).toBe(4 - B.cost.tier2);
     // Leash Puller II has levels now: pressed again, it raises one.
     expect(learnReason(s, finn(), 'finn-leader-t2')).toBeUndefined();
     // Tier 3 needs party level 4.
@@ -125,7 +126,7 @@ describe('upgrades and toggles', () => {
     s = run(s, { type: 'toggleTrait', hikerId: 'finn', traitId: 'finn-leader-t1' });
     expect(toggleOn(hiker(s, 'finn'), 'finn-leader-t1')).toBe(false);
     expect(hiker(s, 'finn').acted).toBe(false);
-    s = givePoints(toNight(s), 2, 1);
+    s = givePoints(toNight(s), 2, B.cost.tier2);
     s = run(s, learn('finn', 'finn-leader-t2'));
     expect(toggleOn(hiker(s, 'finn'), 'finn-leader-t2')).toBe(false);
     s = run(s, { type: 'toggleTrait', hikerId: 'finn', traitId: 'finn-leader-t2' });
@@ -175,7 +176,8 @@ describe('saves', () => {
     expect(loaded.state.party).toEqual({
       xp: 55,
       level: 2,
-      points: 2 * B.pointsPerLevel,
+      // Then a level gave 1 point; it owes no rolls.
+      points: 2,
       // Phase 12: the camp recap starts where the bar is.
       recap: { xp: 55, level: 2, eventId: loaded.state.nextEventId },
     });

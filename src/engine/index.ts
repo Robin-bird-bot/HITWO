@@ -40,6 +40,15 @@ export {
   replaceableSlots,
 } from './traits/levelUp';
 export { levelForXp, levelReached, onXpRow, partyOf, xpForLevel } from './xp';
+export {
+  bonusXpFor,
+  hasBagRoom,
+  peekLevelRoll,
+  rollOutcomes,
+  waitingRoll,
+  type LevelRollEvent,
+  type RollOutcome,
+} from './levelRoll';
 export { moraleForecast, type MoraleForecast as MoraleTypeForecast } from './morale';
 export {
   canSpendNow,

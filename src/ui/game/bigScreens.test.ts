@@ -27,8 +27,17 @@ describe('the big screens and the station (36-phase-12b.md, section 13)', () => 
     const s = checkIn(levelUpAtNight());
     expect(s.station).toBeTruthy();
     expect(dueBeforeCheckIn(s)).toBe('recap');
-    // Shown: points still to spend open the picker before going in.
-    const seen = run(s, { type: 'campRecap' });
+    // Shown, but its roll still waits: the recap again (it plays the reel).
+    const shown = run(s, { type: 'campRecap' });
+    expect(dueBeforeCheckIn(shown)).toBe('recap');
+    // Rolled: points still to spend open the picker before going in.
+    const seen = run(
+      shown,
+      { type: 'debug', op: { kind: 'forceRoll', outcome: 2 } },
+      {
+        type: 'rollLevel',
+      },
+    );
     expect(seen.party?.points).toBeGreaterThan(0);
     expect(dueBeforeCheckIn(seen)).toBe('picker');
     // Nothing to show or spend: straight in.
@@ -38,8 +47,9 @@ describe('the big screens and the station (36-phase-12b.md, section 13)', () => 
   });
 
   it('a level-up that comes up inside the station waits for the map', () => {
-    // Checked in, with everything shown so far.
-    const inside = run(checkIn(trailGame(['finn', 'mom'])), { type: 'campRecap' });
+    // Checked in, with everything shown and rolled so far.
+    let inside = run(checkIn(trailGame(['finn', 'mom'])), { type: 'campRecap' });
+    while (inside.party?.rolls?.length) inside = run(inside, { type: 'rollLevel' });
     expect(dueAfterStation(inside)).toBeNull();
     const s = structuredClone(inside);
     const party = s.party ?? { xp: 0, level: 0 };

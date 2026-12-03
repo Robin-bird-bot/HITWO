@@ -1118,6 +1118,10 @@ export type Action =
    * bar as it is now becomes the one the Party LV pill shows. Only a look.
    */
   | { type: 'campRecap' }
+  /** The level-up reel (44-phase-12g.md, section 14): the first waiting level's roll. */
+  | { type: 'rollLevel' }
+  /** A roll's free trinket goes to this hiker's bag. */
+  | { type: 'giveRollTrinket'; hikerId: HikerId }
   /**
    * Takes one option of the open trait pick (a level-up or an Old Photo). A
    * trait with no empty slot that fits replaces the trait in `replaceSlot`.
@@ -1167,6 +1171,8 @@ export type Action =
   | { type: 'debug'; op: DebugOp };
 
 export type DebugOp =
+  /** The next level-up roll lands on this (44-phase-12g.md, section 14.4); null: back to chance. */
+  | { kind: 'forceRoll'; outcome: LevelRollForce | null }
   /** Jumps straight to a phase on the same day, skipping any drains. */
   | { kind: 'skipToPhase'; phase: Phase }
   /** Reveals every node on the map. */
@@ -1576,8 +1582,27 @@ export type GameEventBody =
     }
   /** A hiker reached a level: it waits for the camp step. */
   | { kind: 'levelReached'; hikerId: HikerId; level: number }
-  /** The party reached a level (Phase 10.7): "Party level 3! +1 point". */
+  /**
+   * The party reached a level (Phase 10.7): "Party level 3! +1 point". Since
+   * Phase 12g a level gives a roll instead, so `points` is 0.
+   */
   | { kind: 'partyLevel'; level: number; points: number }
+  /** A level-up roll landed (44-phase-12g.md, section 14). */
+  | {
+      kind: 'levelRoll';
+      level: number;
+      outcome: LevelRollKind;
+      /** Points: the roll's, and Wise III's on top. */
+      points?: number;
+      wise?: number;
+      /** Bonus XP. */
+      xp?: number;
+      /** The free trinket, or the caps when every bag was full. */
+      itemId?: ItemId;
+      caps?: number;
+    }
+  /** A roll's free trinket went into this hiker's bag. */
+  | { kind: 'rollTrinket'; hikerId: HikerId; itemId: ItemId }
   /** A hiker learned a Skill Trails step (or started with it). */
   /** `level`: a learned step pressed again for its next level. */
   | {
@@ -1782,12 +1807,24 @@ export interface StationVisit {
   scout?: TileId[];
 }
 
+/** What a level-up roll lands on: points, Bonus XP or a free trinket (the last two roll again). */
+export type LevelRollKind = 'points' | 'xp' | 'trinket';
+/** A forced roll (debug): a number of points, or a special. */
+export type LevelRollForce = number | 'xp' | 'trinket';
+
 export interface PartyXp {
   xp: number;
   /** Party levels reached so far. */
   level: number;
   /** Points not spent yet. */
   points: number;
+  /**
+   * Levels reached and not rolled for yet, oldest first (44-phase-12g.md,
+   * section 14). None in a save from before Phase 12g.
+   */
+  rolls?: number[];
+  /** A roll's free trinket waiting for its carrier. */
+  trinket?: ItemInstance;
   /**
    * The bar as the last night camp recap showed it (35-ui-overhaul.md,
    * section 7): the Party LV pill shows this until the next recap, and the
@@ -1816,6 +1853,8 @@ export interface GameState {
    * shown for whoever comes next.
    */
   waiting?: { hikerId: HikerId; tileId: TileId };
+  /** Debug: the next level-up roll lands on this. */
+  forceRoll?: LevelRollForce;
   rng: RngState;
   /** 1 on the first day. */
   day: number;

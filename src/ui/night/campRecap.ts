@@ -32,8 +32,6 @@ export interface RecapPlan {
   total: number;
   /** The party levels reached since, in order. */
   levels: number[];
-  /** The points those levels gave. */
-  points: number;
   /** Skill trail tiers that opened (Tier II at party level 2, Tier III at 4). */
   opened: number[];
 }
@@ -126,7 +124,6 @@ export function recapPlan(state: GameState): RecapPlan {
     lines,
     total: to.xp - from.xp,
     levels,
-    points: levels.length * BALANCE.trails.pointsPerLevel,
     opened,
   };
 }
