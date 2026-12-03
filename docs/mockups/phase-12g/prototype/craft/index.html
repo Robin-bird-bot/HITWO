@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Crafting's reveal, Phase 12g: prototype</title>
+<style>
+@font-face { font-family: 'EditUndo'; src: url('../summit/edit-undo.ttf'); }
+@font-face { font-family: 'Pixelify'; src: url('../fonts/pixelify-sans-latin-700-normal.woff2'); font-weight: 700; }
+@font-face { font-family: 'DM'; src: url('../fonts/dm-sans-latin-wght-normal.woff2'); font-weight: 100 1000; }
+html, body { margin: 0; height: 100%; background: #3B3A2E; font: 14px/1.4 'DM', sans-serif; color: #2B2520; -webkit-user-select: none; user-select: none; }
+.win { position: absolute; left: 140px; top: 30px; width: 1320px; height: 920px; background: #F4ECDA; border-radius: 16px; box-shadow: 0 0 0 3px #2B2520, 0 20px 50px rgba(0,0,0,.5); overflow: hidden; }
+.hd { height: 70px; display: flex; align-items: center; padding: 0 30px; border-bottom: 2px solid #2B2520; }
+.hd h1 { margin: 0; font: 400 26px 'EditUndo'; letter-spacing: .08em; flex: 1; }
+.hd .who { display: flex; align-items: center; gap: 10px; font: 400 14px 'EditUndo'; letter-spacing: .08em; }
+.hd .who i { width: 34px; height: 34px; border-radius: 50%; background: #6FB3A8; display: grid; place-items: center; font: 400 13px 'EditUndo'; color: #fff; font-style: normal; }
+.strip { height: 34px; background: #EDA45E; display: flex; align-items: center; padding: 0 30px; font: 400 12px 'EditUndo'; letter-spacing: .08em; }
+.left { position: absolute; left: 30px; top: 140px; width: 300px; }
+.left b { display: block; font: 400 18px 'EditUndo'; letter-spacing: .08em; margin-bottom: 8px; }
+.grid { position: absolute; left: 400px; top: 130px; display: grid; grid-template-columns: repeat(3, 170px); grid-auto-rows: 236px; gap: 18px; }
+.card { position: relative; perspective: 900px; cursor: default; }
+.flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .5s ease; }
+.card.up .flip { transform: rotateY(180deg); }
+.face { position: absolute; inset: 0; backface-visibility: hidden; border-radius: 16px; }
+/* The fix (12g): the greying goes on the faces, never on the 3D flipper (a filter there flattens it and shows the back). */
+.card.gone .face { filter: grayscale(.85) brightness(.82); }
+.back { background: linear-gradient(180deg, #F1A45A, #E08A3C); box-shadow: inset 0 0 0 3px #2B2520, inset 0 0 0 7px #F6C38E; display: flex; flex-direction: column; align-items: center; padding-top: 30px; box-sizing: border-box; }
+.back svg { width: 52px; height: 52px; fill: none; stroke: #B85E20; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.back .lbl { font: 700 9px 'Pixelify'; letter-spacing: .2em; color: #B85E20; margin-top: 12px; }
+.back .grille { margin-top: 18px; width: 120px; height: 66px; border-radius: 10px; background: repeating-linear-gradient(180deg, #2B2520 0 6px, #C9752F 6px 11px); box-shadow: 0 0 0 3px #C9752F; }
+.front { transform: rotateY(180deg); background: linear-gradient(180deg, #DDE3D3, #C9D2BE); box-shadow: inset 0 0 0 3px #2B2520, inset 0 0 0 7px #EFEFE4; display: flex; flex-direction: column; align-items: center; padding: 16px 12px 12px; box-sizing: border-box; }
+.front .lcd { width: 132px; height: 120px; border-radius: 10px; background: #A9C29B; box-shadow: inset 0 0 0 3px #4C5A44; display: grid; place-items: center; }
+.front .lcd img { width: 92px; height: 92px; object-fit: contain; filter: drop-shadow(0 4px 3px rgba(0,0,0,.3)); }
+.front .nm { margin-top: 10px; font: 700 13px 'Pixelify'; letter-spacing: .06em; text-align: center; }
+.front .q { margin-top: 4px; display: flex; gap: 4px; }
+.front .q i { width: 9px; height: 9px; border-radius: 50%; background: #5A6152; }
+.front .q i.on { background: #59D36A; box-shadow: 0 0 5px #59D36A; }
+.card.pick { border-radius: 16px; box-shadow: 0 0 0 4px #E9B44C, 0 0 26px rgba(233,180,76,.55); }
+.kept { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); z-index: 3; font: 400 12px 'EditUndo'; letter-spacing: .1em; background: #2B2520; color: #FFE07A; padding: 4px 12px; border-radius: 8px; opacity: 0; transition: opacity .2s; }
+.card.keep .kept { opacity: 1; }
+.right { position: absolute; left: 1010px; top: 140px; width: 280px; }
+.right .k { font: 400 13px 'EditUndo'; letter-spacing: .08em; color: #6B6253; }
+.right .flips { margin: 6px 0 16px; font: 400 26px 'EditUndo'; color: #D97A2E; }
+.right p { margin: 0 0 14px; color: #4A433A; }
+.btn { display: block; width: 100%; font: 400 16px 'EditUndo'; letter-spacing: .1em; border: 0; border-radius: 12px; padding: 14px 0; background: #E9B44C; color: #2B2520; box-shadow: 0 4px 0 #9A7322; cursor: pointer; }
+.btn.dim { background: #F1DDA9; color: #B8A57A; box-shadow: none; }
+.done { opacity: 0; transform: translateY(6px); transition: opacity .3s, transform .3s; }
+.done.on { opacity: 1; transform: none; }
+.got { display: flex; gap: 12px; align-items: center; background: #fff8e6; border-radius: 12px; padding: 10px; box-shadow: inset 0 0 0 2px #E9B44C; margin-bottom: 14px; }
+.got img { width: 54px; height: 54px; object-fit: contain; }
+.got b { display: block; font: 400 15px 'EditUndo'; letter-spacing: .06em; }
+.got small { color: #6B6253; }
+.setting { margin-top: 14px; font-size: 12px; color: #6B6253; display: flex; gap: 8px; align-items: flex-start; }
+.setting i { flex: none; width: 14px; height: 14px; border: 2px solid #6B6253; border-radius: 3px; margin-top: 1px; }
+/* the Settings row */
+.set { position: absolute; left: 30px; bottom: 30px; width: 330px; background: #2B2B26; color: #F1EADB; border-radius: 12px; padding: 12px 14px; font-size: 13px; box-shadow: 0 8px 20px rgba(0,0,0,.35); }
+.set h4 { margin: 0 0 8px; font: 400 12px 'EditUndo'; letter-spacing: .12em; color: #C9C2B2; }
+.set label { display: flex; gap: 9px; align-items: flex-start; margin: 6px 0; }
+.set label i { flex: none; width: 16px; height: 16px; border-radius: 4px; border: 2px solid #E9B44C; margin-top: 1px; display: grid; place-items: center; font-style: normal; font-size: 11px; color: #2B2520; }
+.set label.on i { background: #E9B44C; } .set label.on i::after { content: '✓'; }
+.set small { color: #9C9585; }
+.set label.new { box-shadow: 0 0 0 2px #FFE07A; border-radius: 6px; padding: 4px 6px; margin: 6px -6px; }
+</style></head>
+<body>
+<div class="win">
+  <div class="hd"><h1>CRAFT</h1><span class="who"><i>MO</i>MOM</span></div>
+  <div class="strip">CRAFTING · USES MOM'S ACTION</div>
+  <div class="left"><b>TOOL · TIER II</b>Flip 3 cards, then keep 1.</div>
+  <div class="grid" id="grid"></div>
+  <div class="right" id="right"></div>
+  <div class="set"><h4>SETTINGS · GAMEPLAY</h4>
+    <label class="on"><i></i><span>Skip packing <small>· Random picks, straight to the hike.</small></span></label>
+    <label class="new" id="setRow"><i></i><span>Skip crafting’s reveal <small>· Keep your card and go straight on; the other cards stay face down.</small></span></label></div>
+</div>
+<script>
+const T = { tool: 'M14.7 6.3a4 4 0 0 0 -5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.4-.4-2.4z' };
+const ITEMS = [['medkit', 'Medkit', 3], ['field-notebook', 'Field Notebook', 2], ['wallet', 'Wallet', 4], ['fanny-pack', 'Fanny Pack', 3], ['hammock', 'Hammock', 2], ['fitbit', 'Fitbit', 5], ['merit-badge', 'Merit Badge', 3], ['trail-mix', 'Trail Mix', 1], ['rain-jacket', 'Rain Jacket', 4]];
+const UP = [0, 4, 8]; // flipped by the player
+const KEEP = 0;
+const q = new URLSearchParams(location.search);
+const stage = q.get('stage') || 'live';
+const grid = document.getElementById('grid'), right = document.getElementById('right');
+const cards = ITEMS.map(([f, n, ql], i) => {
+  const c = document.createElement('div'); c.className = 'card';
+  c.innerHTML = `<span class="kept">KEPT</span><div class="flip"><div class="face back"><svg viewBox="0 0 24 24"><path d="${T.tool}"/></svg><span class="lbl">TOOLCRAFT</span><div class="grille"></div></div>
+    <div class="face front"><div class="lcd"><img src="../station/trim/${f}.png" alt=""></div><div class="nm">${n.toUpperCase()}</div><div class="q">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= ql ? 'on' : ''}"></i>`).join('')}</div></div></div>`;
+  grid.append(c); return c;
+});
+const set = (i, cls, on = true) => cards[i].classList.toggle(cls, on);
+UP.forEach((i) => set(i, 'up'));
+const pickView = () => { set(KEEP, 'pick'); right.innerHTML = `<div class="k">FLIPS LEFT</div><div class="flips">0</div><p>Pick a face-up card to keep.</p><button class="btn" id="keep">KEEP MEDKIT</button>`; document.getElementById('keep').onclick = reveal; };
+const doneView = (skipped) => { right.innerHTML = `<div class="done" id="done"><div class="got"><img src="../station/trim/medkit.png"><span><b>MEDKIT</b><small>Quality 3 · into Mom's bag</small></span></div>
+  <p>${skipped ? 'The other cards stay face down.' : 'Here’s what the other cards were. Take your time.'}</p><button class="btn" id="cont">CONTINUE ▸</button>
+  <div class="setting"><i></i><span>Don’t want to see the others? Settings → <b>Skip crafting’s reveal</b>.</span></div></div>`;
+  requestAnimationFrame(() => document.getElementById('done').classList.add('on'));
+  document.getElementById('cont').onclick = () => { location.reload(); };
+};
+function reveal() {
+  set(KEEP, 'keep');
+  const rest = cards.map((_, i) => i).filter((i) => !UP.includes(i));
+  // The kept card stays lit; the others grey, and the face-down ones turn over one by one.
+  cards.forEach((_, i) => i !== KEEP && set(i, 'gone'));
+  right.innerHTML = `<div class="k">THE OTHER CARDS</div><p style="margin-top:8px">Turning over…</p>`;
+  rest.forEach((i, k) => setTimeout(() => set(i, 'up'), 220 + k * 180));
+  setTimeout(() => doneView(false), 220 + rest.length * 180 + 400);
+}
+if (stage === 'pick') pickView();
+else if (stage === 'done') { pickView(); set(KEEP, 'keep'); cards.forEach((_, i) => { set(i, 'up'); if (i !== KEEP) set(i, 'gone'); }); cards.forEach((c) => (c.querySelector('.flip').style.transition = 'none')); doneView(false); }
+else if (stage === 'skip') { pickView(); set(KEEP, 'keep'); document.getElementById('setRow').classList.add('on'); doneView(true); }
+else if (stage === 'bug') { pickView(); set(KEEP, 'keep'); cards.forEach((c, i) => { set(i, 'up'); c.querySelector('.flip').style.transition = 'none'; if (i !== KEEP) c.querySelector('.flip').style.filter = 'grayscale(.85) brightness(.7)'; }); right.innerHTML = '<div class="k">TODAY (THE BUG)</div><p style="margin-top:8px">A grey filter on the flipper flattens the 3D card, so each one shows its back again after turning. Then the window closes on its own after [0.8 s].</p>'; }
+else pickView();
+</script></body></html>

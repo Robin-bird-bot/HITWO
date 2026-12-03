@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Level up: the skill point reel (12g): prototype</title>
+<style>
+@font-face { font-family: 'EditUndo'; src: url('../summit/edit-undo.ttf'); }
+@font-face { font-family: 'DM'; src: url('../fonts/dm-sans-latin-wght-normal.woff2'); font-weight: 100 1000; }
+html, body { margin: 0; height: 100%; background: #101413; color: #F1EADB; font: 14px 'DM', sans-serif; overflow: hidden; -webkit-user-select: none; user-select: none; }
+.stage { position: relative; width: 1600px; height: 1000px; margin: 0 auto; overflow: hidden; background: radial-gradient(900px 700px at 50% 52%, #2A2619 0%, #15140F 55%, #0D0F0E 100%); }
+/* the night recap's spinning rays */
+.rays { position: absolute; left: 50%; top: 52%; width: 2200px; height: 2200px; margin: -1100px 0 0 -1100px; background: repeating-conic-gradient(from 0deg, rgba(233,180,76,.16) 0deg 6deg, transparent 6deg 15deg); -webkit-mask: radial-gradient(circle, #000 8%, transparent 46%); mask: radial-gradient(circle, #000 8%, transparent 46%); animation: spin 60s linear infinite; transition: opacity .4s; }
+.stage.won .rays { animation-duration: 14s; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.top { position: absolute; left: 0; right: 0; top: 150px; text-align: center; }
+.top small { font: 400 13px 'EditUndo'; letter-spacing: .2em; color: #C9B98F; }
+.top h1 { margin: 10px 0 0; font: 400 52px 'EditUndo'; letter-spacing: .08em; color: #F3E3B3; text-shadow: 3px 3px 0 #000; }
+/* the bar and the stamp, as in the recap */
+.barRow { position: absolute; left: 300px; top: 300px; width: 1000px; height: 90px; display: flex; align-items: center; gap: 18px; }
+.lv { flex: none; width: 76px; height: 76px; border-radius: 50%; background: #E9B44C; box-shadow: 0 0 0 4px #F7EAC6, 0 0 30px rgba(233,180,76,.5); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #2B2520; }
+.lv small { font: 400 9px 'EditUndo'; letter-spacing: .08em; }
+.lv b { font: 400 28px 'EditUndo'; }
+.bar { position: relative; flex: 1; height: 30px; border-radius: 15px; background: rgba(255,255,255,.08); overflow: hidden; box-shadow: inset 0 0 0 2px rgba(255,255,255,.08); }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 8%; border-radius: 15px; background: linear-gradient(180deg, #B48BEA, #9466D6); transition: width .9s cubic-bezier(.2,.8,.2,1); }
+.bar i.bonus { background: linear-gradient(180deg, #D9C2FF, #B48BEA); box-shadow: 0 0 18px #CDA6EE; }
+.xp { flex: none; width: 110px; font: 400 14px 'EditUndo'; text-align: right; }
+.stamp { position: absolute; left: 50%; top: 278px; transform: translateX(-50%) rotate(-5deg); font: 400 34px 'EditUndo'; letter-spacing: .06em; color: #FFF3DA; background: #CF5A2C; padding: 10px 26px; border-radius: 6px; box-shadow: 0 0 0 4px #2B1A10, 6px 8px 0 rgba(0,0,0,.45); }
+/* the reel */
+.reelBox { position: absolute; left: 260px; top: 440px; width: 1080px; }
+.reelHead { display: flex; justify-content: space-between; align-items: baseline; margin: 0 4px 10px; }
+.reelHead b { font: 400 18px 'EditUndo'; letter-spacing: .12em; color: #F3E3B3; }
+.reelHead span { font: 400 12px 'EditUndo'; letter-spacing: .1em; color: #C9B98F; }
+.window { position: relative; height: 176px; border-radius: 16px; background: rgba(20,22,20,.92); box-shadow: 0 0 0 3px #E9B44C, 0 0 0 7px #2B2520, 0 18px 40px rgba(0,0,0,.6); overflow: hidden; }
+.window::before, .window::after { content: ''; position: absolute; top: 0; bottom: 0; width: 170px; z-index: 3; pointer-events: none; }
+.window::before { left: 0; background: linear-gradient(90deg, rgba(14,15,14,.96), transparent); }
+.window::after { right: 0; background: linear-gradient(-90deg, rgba(14,15,14,.96), transparent); }
+.strip { position: absolute; left: 0; top: 18px; display: flex; gap: 12px; will-change: transform; }
+.tile { position: relative; flex: none; width: 128px; height: 140px; border-radius: 10px; background: linear-gradient(180deg, #2C302C, #1E211F); box-shadow: inset 0 0 0 2px rgba(255,255,255,.07); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow: hidden; }
+.tile::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: var(--rc); box-shadow: 0 0 14px var(--rc); }
+.tile::before { content: ''; position: absolute; inset: 0; background: radial-gradient(70% 55% at 50% 100%, color-mix(in srgb, var(--rc) 30%, transparent), transparent); }
+.tile .n { position: relative; font: 400 46px/1 'EditUndo'; color: #F3E3B3; text-shadow: 2px 2px 0 #000; }
+.tile .n small { font-size: 22px; }
+.tile .w { position: relative; font: 400 11px 'EditUndo'; letter-spacing: .12em; color: #C9C2B2; }
+.tile .star { position: relative; width: 28px; height: 28px; background: var(--rc); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.9 6.9L22 9.6l-5.5 4.8L18.2 22 12 18.1 5.8 22l1.7-7.6L2 9.6l7.1-.7z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.9 6.9L22 9.6l-5.5 4.8L18.2 22 12 18.1 5.8 22l1.7-7.6L2 9.6l7.1-.7z'/%3E%3C/svg%3E") center / contain no-repeat; filter: drop-shadow(0 0 4px var(--rc)); }
+.tile img { position: relative; width: 66px; height: 66px; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0,0,0,.6)); }
+.tile .again { position: relative; font: 400 10px 'EditUndo'; letter-spacing: .12em; color: #1B1D1C; background: var(--rc); padding: 2px 6px; border-radius: 4px; }
+.tile.xp .n { font-size: 30px; color: #E3D0FF; }
+.tile.win { animation: win .7s ease-out forwards; z-index: 2; }
+@keyframes win { 0% { transform: scale(1); } 40% { transform: scale(1.16); box-shadow: 0 0 0 3px var(--rc), 0 0 40px var(--rc); } 100% { transform: scale(1.1); box-shadow: 0 0 0 3px var(--rc), 0 0 30px var(--rc); } }
+.marker { position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; margin-left: -2px; z-index: 4; background: #FFE07A; box-shadow: 0 0 12px #FFE07A; transition: background-color .3s, box-shadow .3s; }
+.stage.won .marker { background: transparent; box-shadow: none; }
+.stage.won .tile:not(.win) { opacity: .4; transition: opacity .4s; }
+.marker::before, .marker::after { content: ''; position: absolute; left: 50%; margin-left: -12px; border: 12px solid transparent; }
+.marker::before { top: -2px; border-top-color: #FFE07A; }
+.marker::after { bottom: -2px; border-bottom-color: #FFE07A; }
+/* what's in it */
+.odds { display: flex; gap: 8px; justify-content: center; margin-top: 16px; }
+.odds span { font: 400 11px 'EditUndo'; letter-spacing: .06em; color: #F1EADB; background: rgba(0,0,0,.4); border-radius: 12px; padding: 5px 10px 5px 8px; box-shadow: inset 0 0 0 1.5px var(--rc); display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.odds span i { width: 9px; height: 9px; border-radius: 50%; background: var(--rc); box-shadow: 0 0 6px var(--rc); }
+.odds span em { font-style: normal; color: #9C9585; }
+.btnRow { display: flex; justify-content: center; margin-top: 22px; }
+.stop { font: 400 24px 'EditUndo'; letter-spacing: .14em; color: #2B2520; background: #E9B44C; border: 0; border-radius: 14px; padding: 16px 54px; cursor: pointer; box-shadow: 0 6px 0 #9A7322, 0 0 30px rgba(233,180,76,.35); animation: pulse 1.6s ease-in-out infinite; }
+.stop:active { transform: translateY(4px); box-shadow: 0 2px 0 #9A7322; }
+.stop[disabled] { animation: none; opacity: .45; cursor: default; }
+@keyframes pulse { 50% { box-shadow: 0 6px 0 #9A7322, 0 0 46px rgba(233,180,76,.65); } }
+.hint { text-align: center; margin-top: 10px; font: 400 12px 'EditUndo'; letter-spacing: .1em; color: #9C9585; }
+/* the result */
+.result { position: absolute; left: 0; right: 0; top: 832px; text-align: center; opacity: 0; transform: translateY(10px); transition: opacity .3s, transform .3s; }
+.result.on { opacity: 1; transform: none; }
+.result b { display: inline-block; white-space: nowrap; font: 400 34px 'EditUndo'; letter-spacing: .06em; color: #FFF3DA; background: #CF5A2C; padding: 8px 22px; border-radius: 6px; transform: rotate(-3deg); box-shadow: 0 0 0 4px #2B1A10, 5px 6px 0 rgba(0,0,0,.45); }
+.result b.xp { background: #8A5CC9; } .result b.trinket { background: #2FA3B8; }
+.result p { margin: 14px 0 0; font: 400 14px 'EditUndo'; letter-spacing: .08em; color: #F3E3B3; }
+.confetti { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+</style></head>
+<body><div class="stage" id="stage"><div class="rays"></div>
+<div class="top"><small>DAY 6 · BOREAL FOREST · THE PARTY MAKES CAMP</small><h1>NIGHT 6</h1></div>
+<div class="barRow"><div class="lv"><small>PARTY LV</small><b id="lvN">3</b></div><div class="bar"><i id="fill"></i></div><div class="xp" id="xpT">90 / 140 XP</div></div>
+<div class="stamp" id="stamp">PARTY LEVEL 3!</div>
+<div class="reelBox">
+  <div class="reelHead"><b>ROLL FOR SKILL POINTS</b><span id="band">LEVEL 3 · 1 TO 4 POINTS</span></div>
+  <div class="window" id="win"><div class="strip" id="strip"></div><div class="marker"></div></div>
+  <div class="odds" id="odds"></div>
+  <div class="btnRow"><button class="stop" id="stop">STOP!</button></div>
+  <div class="hint" id="hint">CLICK THE REEL, PRESS SPACE, OR PRESS STOP</div>
+</div>
+<div class="result" id="result"></div>
+<canvas class="confetti" id="conf" width="1600" height="1000"></canvas>
+</div>
+<script>
+/* The odds (44-phase-12g.md, section 14). Points by the level just reached; the two specials are the same at every level. */
+const BANDS = [
+  { upTo: 2, pts: { 1: 70, 2: 22, 3: 8 } },
+  { upTo: 4, pts: { 1: 35, 2: 45, 3: 17, 4: 3 } },
+  { upTo: 6, pts: { 2: 35, 3: 42, 4: 18, 5: 5 } },
+  { upTo: 99, pts: { 3: 45, 4: 38, 5: 17 } },
+];
+const SPECIAL = { xp: 0.06, trinket: 0.015 };
+const RARITY = (share) => (share >= 0.3 ? ['COMMON', '#C9C2B2'] : share >= 0.15 ? ['UNCOMMON', '#7FC29B'] : share >= 0.06 ? ['RARE', '#E9B44C'] : share >= 0.03 ? ['EPIC', '#CDA6EE'] : ['LEGENDARY', '#F0875A']);
+const TRINKETS = ['merit-badge', 'lucky-clover', 'fitbit', 'weather-totem'];
+const STAR = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.9 6.9L22 9.6l-5.5 4.8L18.2 22 12 18.1 5.8 22l1.7-7.6L2 9.6l7.1-.7z'/%3E%3C/svg%3E\")";
+const q = new URLSearchParams(location.search);
+let level = +(q.get('level') || 3);
+const bandOf = (l) => BANDS.find((b) => l <= b.upTo);
+function outcomes(l) {
+  const b = bandOf(l), rest = 1 - SPECIAL.xp - SPECIAL.trinket, tot = Object.values(b.pts).reduce((a, c) => a + c, 0);
+  const list = Object.entries(b.pts).map(([n, w]) => ({ kind: 'pts', n: +n, p: (w / tot) * rest }));
+  list.push({ kind: 'xp', p: SPECIAL.xp }, { kind: 'trinket', p: SPECIAL.trinket });
+  return list;
+}
+const colorOf = (o) => (o.kind === 'trinket' ? '#7FD3E6' : o.kind === 'xp' ? '#CDA6EE' : RARITY(o.p)[1]);
+function pick(list, r = Math.random()) { for (const o of list) { if ((r -= o.p) < 0) return o; } return list[0]; }
+const bonusXp = (l) => Math.round((xpFor(l + 1) - xpFor(l)) * 0.2);
+const LEVEL_AT = [20, 50, 90, 140, 200, 270];
+function xpFor(l) { if (l <= 0) return 0; if (l <= 6) return LEVEL_AT[l - 1]; let t = 270, s = 70; for (let k = 7; k <= l; k++) { s += 10; t += s; } return t; }
+
+const strip = document.getElementById('strip'), win = document.getElementById('win');
+const TILE = 140; // 128 + 12 gap
+function tileEl(o) {
+  const d = document.createElement('div'); d.className = 'tile ' + o.kind; d.style.setProperty('--rc', colorOf(o));
+  if (o.kind === 'pts') d.innerHTML = `<span class="star"></span><span class="n">+${o.n}</span><span class="w">${o.n === 1 ? 'POINT' : 'POINTS'}</span>`;
+  else if (o.kind === 'xp') d.innerHTML = `<span class="n">+${bonusXp(level)}<small> XP</small></span><span class="w">BONUS XP</span><span class="again">ROLL AGAIN</span>`;
+  else d.innerHTML = `<img src="${TRINKETS[Math.floor(Math.random() * TRINKETS.length)]}.png" alt=""><span class="w">FREE TRINKET</span><span class="again">ROLL AGAIN</span>`;
+  d._o = o; return d;
+}
+let x = 0, speed = 0, spinning = false, stopping = null, tiles = [];
+function build() {
+  const list = outcomes(level);
+  strip.innerHTML = ''; tiles = [];
+  for (let i = 0; i < 90; i++) { const t = tileEl(pick(list)); strip.append(t); tiles.push(t); }
+  document.getElementById('odds').innerHTML = list.map((o) => {
+    const lab = o.kind === 'pts' ? `+${o.n} ${o.n === 1 ? 'POINT' : 'POINTS'}` : o.kind === 'xp' ? 'BONUS XP + ROLL AGAIN' : 'FREE TRINKET + ROLL AGAIN';
+    return `<span style="--rc:${colorOf(o)}"><i></i>${lab} <em>${(o.p * 100).toFixed(o.p < 0.1 ? 1 : 0)}%</em></span>`;
+  }).join('');
+  const pts = list.filter((o) => o.kind === 'pts').map((o) => o.n);
+  document.getElementById('band').textContent = `LEVEL ${level} · ${Math.min(...pts)} TO ${Math.max(...pts)} POINTS`;
+  document.getElementById('lvN').textContent = level; document.getElementById('stamp').textContent = `PARTY LEVEL ${level}!`;
+  document.getElementById('xpT').textContent = `${xpFor(level)} / ${xpFor(level + 1)} XP`;
+  document.getElementById('fill').style.width = '4%';
+  x = 0; strip.style.transform = 'translateX(0)';
+}
+/* tick sounds, made in code like the packing reels */
+let ac; const tick = (hi) => { try { ac ??= new AudioContext(); const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = hi ? 1500 : 1100; g.gain.setValueAtTime(0.05, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.04); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.05); } catch (e) {} };
+const play = (f) => { if (q.has('mute')) return; try { const a = new Audio(f); a.volume = 0.6; a.play().catch(() => {}); } catch (e) {} };
+let lastTile = 0;
+/* ?capture: a clock the page is stepped by (window.__step), for frame-by-frame clips */
+const CAP = q.has('capture'); let VT = 0;
+const clock = () => (CAP ? VT : performance.now());
+function frame(now) { update(now, 1 / 60); if (!CAP) requestAnimationFrame(frame); }
+window.__step = (ms) => { VT += ms; update(VT, ms / 1000); confettiStep(ms / (1000 / 60)); };
+function update(now, dt) {
+  if (spinning && !stopping) { x -= speed * dt; if (-x > (tiles.length - 20) * TILE) { x += 40 * TILE; } }
+  if (stopping) {
+    const t = Math.min(1, (now - stopping.t0) / stopping.dur), e = 1 - Math.pow(1 - t, 4);
+    x = stopping.from + (stopping.to - stopping.from) * e;
+    if (t >= 1) { const s = stopping; stopping = null; spinning = false; land(s); }
+  }
+  strip.style.transform = `translateX(${x}px)`;
+  const center = -x + 540 - 64, idx = Math.floor(center / TILE);
+  if (idx !== lastTile && (spinning || stopping)) { tick(idx % 2); lastTile = idx; }
+}
+function spin() { build(); spinning = true; speed = 2600; document.getElementById('stop').disabled = false; document.getElementById('result').classList.remove('on'); document.getElementById('stage').classList.remove('won'); }
+/* STOP: the result is rolled now (the engine's seeded roll); the reel slows down to land on it. */
+function stop(force) {
+  if (!spinning || stopping) return;
+  document.getElementById('stop').disabled = true;
+  const o = force || pick(outcomes(level));
+  const cur = Math.floor((-x + 540) / TILE);
+  const k = cur + 26; // lands about 26 tiles on, so it slows down over [2.4 s]
+  const t = tileEl(o); tiles[k].replaceWith(t); tiles[k] = t;
+  // a near miss: put the next-best thing one tile either side now and then
+  const off = (Math.random() - 0.5) * 90; // where on the tile the marker stops
+  const to = -(k * TILE + 64 - 540 + off);
+  stopping = { from: x, to, t0: clock(), dur: q.has('fast') ? 300 : 2400, k, o };
+}
+function land(s) {
+  // settle onto the tile's middle
+  const mid = -(s.k * TILE + 64 - 540);
+  if (!CAP) strip.animate([{ transform: `translateX(${x}px)` }, { transform: `translateX(${mid}px)` }], { duration: 260, easing: 'ease-out', fill: 'forwards' });
+  x = mid; strip.style.transform = `translateX(${x}px)`;
+  const t = tiles[s.k]; t.classList.add('win');
+  const r = document.getElementById('result'), o = s.o;
+  document.getElementById('stage').classList.add('won');
+  if (o.kind === 'pts') {
+    r.innerHTML = `<b>+${o.n} SKILL ${o.n === 1 ? 'POINT' : 'POINTS'}!</b><p>${o.n} ${o.n === 1 ? 'point' : 'points'} to spend in the Skill Trails</p>`;
+    play(o.p < 0.06 ? 'card-reveal-veryRare.mp3' : o.p < 0.2 ? 'card-reveal-rare.mp3' : 'card-rare.mp3');
+    confetti(o.p < 0.1 ? 160 : 70, colorOf(o));
+  } else if (o.kind === 'xp') {
+    r.innerHTML = `<b class="xp">BONUS XP +${bonusXp(level)}! ROLL AGAIN</b><p>The bar starts a little further into Level ${level + 1}</p>`;
+    const f = document.getElementById('fill'); f.classList.add('bonus'); f.style.width = '24%';
+    play('card-reveal-rare.mp3'); confetti(90, '#CDA6EE');
+    if (!q.has('hold') && !CAP) setTimeout(spin, 2200);
+  } else {
+    r.innerHTML = `<b class="trinket">FREE TRINKET! ROLL AGAIN</b><p>Pick who carries it, then the reel spins again</p>`;
+    play('card-reveal-veryRare.mp3'); confetti(220, '#7FD3E6');
+    if (!q.has('hold') && !CAP) setTimeout(spin, 2600);
+  }
+  requestAnimationFrame(() => r.classList.add('on'));
+}
+/* confetti, as at the level-up */
+const cv = document.getElementById('conf'), cx = cv.getContext('2d'); let bits = [];
+function confetti(n, col) { for (let i = 0; i < n; i++) bits.push({ x: 800 + (Math.random() - 0.5) * 300, y: 560, vx: (Math.random() - 0.5) * 16, vy: -Math.random() * 15 - 4, r: Math.random() * 6.28, c: Math.random() < 0.5 ? col : ['#E9B44C', '#F3E3B3', '#CF5A2C'][i % 3], life: 1 }); }
+function confettiStep(k = 1) { cx.clearRect(0, 0, 1600, 1000); bits = bits.filter((b) => b.life > 0); for (const b of bits) { for (let i = 0; i < k; i++) { b.vy += 0.45; b.x += b.vx; b.y += b.vy; b.r += 0.2; b.life -= 0.008; } cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.globalAlpha = Math.max(0, b.life); cx.fillStyle = b.c; cx.fillRect(-5, -3, 10, 6); cx.restore(); } }
+(function loop() { if (!CAP) { confettiStep(); requestAnimationFrame(loop); } })();
+
+document.getElementById('stop').onclick = () => stop();
+win.onclick = () => stop();
+addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); stop(); } });
+spin(); if (!CAP) requestAnimationFrame(frame);
+window.__stop = (f) => { const list = outcomes(level); const o = f === 'xp' || f === 'trinket' ? list.find((v) => v.kind === f) : list.find((v) => v.n === +f) || list[0]; stop(o); };
+/* stills: ?force=3 | xp | trinket lands on that at once */
+if (q.has('force')) setTimeout(() => { const f = q.get('force'); const list = outcomes(level); const o = f === 'xp' || f === 'trinket' ? list.find((v) => v.kind === f) : list.find((v) => v.n === +f) || list[0]; stop(o); }, 600);
+</script></body></html>
