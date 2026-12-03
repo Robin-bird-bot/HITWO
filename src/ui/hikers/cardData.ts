@@ -32,6 +32,7 @@ import { familyIcon, type FamilyIcon } from './portraitArt';
 import {
   atLevel,
   levelCount,
+  STEPS,
   TREES_BY_HIKER,
   type HikerTrees,
   type StepKind,
@@ -459,6 +460,35 @@ export function stepReadout(hikerId: string, stepId: string): StepReadout | unde
     };
   }
   return undefined;
+}
+
+/**
+ * A path tab's tooltip on the list and spot cards (44-phase-12g.md, section
+ * 3): "LEADER PATH · STEP 1 · TURN ON OR OFF" (with its uses), the Tier I
+ * step's name and Level 1 words, and what a click does.
+ */
+export function pathTipFor(
+  hikerId: string,
+  path: Pick<CardPath, 'name' | 'first'>,
+  picked: boolean,
+):
+  | {
+      caps: string;
+      name: string;
+      words: StepReadout['levels'][number]['words'];
+      how: string;
+    }
+  | undefined {
+  const found = path.first ? STEPS.get(path.first) : undefined;
+  const readout = path.first ? stepReadout(hikerId, path.first) : undefined;
+  const first = readout?.levels[0];
+  if (!found || !first) return undefined;
+  return {
+    caps: [path.name, 'Step 1', kindWords(found.step)].join(' · ').toUpperCase(),
+    name: found.step.name,
+    words: { ...first.words, changed: [] },
+    how: picked ? 'PICKED · CLICK TO UNPICK' : 'CLICK TO PICK THIS PATH',
+  };
 }
 
 const cache = new Map<string, HikerCardData>();

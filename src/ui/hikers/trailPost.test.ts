@@ -80,7 +80,7 @@ describe('43 test 1: the Trail Post front', () => {
     expect(out).not.toContain('role="tooltip"');
     expect(out).not.toContain('EXTROVERT MORALE');
     // It can take focus, so the keyboard can read it too.
-    expect(out).toMatch(/class="_mor_[^"]*" tabindex="0"/);
+    expect(out).toMatch(/class="_mor_[^"]*"[^>]*tabindex="0"/);
   });
 
   it('each hiker gets their background art from the table; everyone else in turn', () => {
@@ -129,9 +129,9 @@ describe('43 test 2: the back’s reading panel', () => {
     ]);
     // A dashed rule between sections: on every one but the first.
     expect(rule('.lv + .lv')).toMatch(/border-top: 1px dashed/);
-    // The panel takes the trait's color, with white or dark words.
+    // The panel takes a pastel of the trait's color (44-phase-12g.md, section 2).
     expect(out).toContain('data-on="true"');
-    expect(out).toContain(`--rbg:#8A6A3E;--rink:${inkOn('#8A6A3E')}`);
+    expect(out).toContain('--rbg:#8A6A3E');
     // The meta line has no level count: the sections show it.
     expect(out).not.toMatch(/\d levels?</);
   });
@@ -149,10 +149,10 @@ describe('43 test 3: clicks still work, and the shine is only for hover and move
     const out = html({
       hikerId: 'finn',
       noFlip: true,
-      pick: { start: undefined, onPick: () => {} },
+      pick: { start: undefined, onPick: () => {}, urge: true },
     });
     expect(out.match(/role="radio"/g)).toHaveLength(3);
-    // Until a start is picked, the tabs ask for one.
+    // Until a start is picked, a spot's tabs ask for one.
     expect(out).toMatch(/role="radiogroup"[^>]*data-picking="true"/);
   });
 

@@ -750,6 +750,71 @@ button.tab:hover {
   }
 }
 
+/*
+ * A path tab's tooltip (44-phase-12g.md, section 3), in the stage's top
+ * layer: cream with a rim in the class color and a pointer down to the tab.
+ */
+.pathTip {
+  position: absolute;
+  z-index: 90;
+  box-sizing: border-box;
+  padding: 9px 11px 10px;
+  border-radius: 4px;
+  background: #f7f1e3;
+  color: #2b2520;
+  box-shadow:
+    inset 0 0 0 2px var(--pc),
+    0 10px 24px rgba(0, 0, 0, 0.45);
+  font: 500 11.5px/1.38 var(--font-stamp);
+  pointer-events: none;
+  animation: tipIn 0.12s ease-out;
+}
+
+.pathTip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: var(--ax, 50%);
+  margin-left: -7px;
+  border: 7px solid transparent;
+  border-top-color: var(--pc);
+}
+
+.pathTip em {
+  display: block;
+  color: color-mix(in srgb, var(--pc) 75%, #000000);
+  font: 800 8.5px var(--font-stamp);
+  font-style: normal;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.pathTip > b {
+  display: block;
+  margin: 2px 0 3px;
+  font: 400 14px var(--font-slab);
+  letter-spacing: 0.04em;
+}
+
+.pathTip .readPara {
+  display: block;
+}
+
+.pathTipHow {
+  display: block;
+  margin-top: 6px;
+  color: #6b6253;
+  font: 700 9px var(--font-stamp);
+  letter-spacing: 0.06em;
+}
+
+@keyframes tipIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 /* ── The back: gummed paper, the sheet and the reading panel ── */
 
 .gum {
@@ -809,63 +874,84 @@ button.tab:hover {
   letter-spacing: 0.12em;
 }
 
-/* The 3 × 3 sheet of mini stamps: tiers down, paths across, each its full class color. */
+/*
+ * The sheet (44-phase-12g.md, section 2): one row per path, the path's badge
+ * on the left, then its 3 steps as pastel mini stamps (round 3's colors).
+ */
 .sheet {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 4px;
+}
+
+.prow {
+  display: grid;
+  grid-template-columns: 50px repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.pathBadge {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.pathBadge i {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--pc);
+  box-shadow:
+    inset 0 0 0 2px #f7f1e3,
+    0 0 0 1.5px color-mix(in srgb, var(--pc) 70%, #000000),
+    0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.pathBadge b {
+  color: color-mix(in srgb, var(--pc) 72%, #000000);
+  font: 800 6.5px var(--font-stamp);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .mini {
   position: relative;
-  min-height: 36px;
-  padding: 4px 2px 3px;
+  min-width: 0;
+  padding: 5px 2px 4px;
   border: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: linear-gradient(
-    170deg,
-    color-mix(in srgb, var(--pc) 88%, #ffffff),
-    var(--pc) 55%,
-    color-mix(in srgb, var(--pc) 82%, #000000)
-  );
-  color: var(--ink, #ffffff);
-  box-shadow:
-    inset 0 0 0 1.5px rgba(255, 255, 255, 0.45),
-    0 1px 0 rgba(0, 0, 0, 0.25);
-  font: 800 7.5px/1.05 var(--font-stamp);
+  justify-content: center;
+  background: color-mix(in srgb, var(--pc) 20%, #f7f1e3);
+  color: #2b2520;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--pc) 55%, #f7f1e3);
+  font: 700 8px/1.1 var(--font-stamp);
   text-align: center;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, var(--ts2, 0.25));
   cursor: pointer;
   transition:
-    box-shadow 0.2s,
-    transform 0.2s;
+    transform 0.15s,
+    background-color 0.2s,
+    box-shadow 0.2s;
 }
 
 .mini:hover {
+  background: color-mix(in srgb, var(--pc) 30%, #f7f1e3);
   transform: translateY(-1px);
 }
 
 .mini[data-on] {
-  transform: translateY(-2px);
+  background: color-mix(in srgb, var(--pc) 36%, #f7f1e3);
   box-shadow:
-    inset 0 0 0 1.5px rgba(255, 255, 255, 0.6),
-    0 0 0 2.5px #2b2520,
-    0 4px 6px rgba(0, 0, 0, 0.3);
-}
-
-.mini[data-start]::after {
-  content: 'START';
-  position: absolute;
-  top: -5px;
-  right: -3px;
-  padding: 1px 3px;
-  background: #2b2520;
-  color: #ffffff;
-  font: 800 6px var(--font-stamp);
-  letter-spacing: 0.1em;
-  text-shadow: none;
+    inset 0 0 0 2.5px color-mix(in srgb, var(--pc) 80%, #000000),
+    0 2px 4px rgba(0, 0, 0, 0.18);
+  transform: translateY(-1px);
 }
 
 .mini .badge {
@@ -873,10 +959,17 @@ button.tab:hover {
 }
 
 .miniName {
-  display: block;
+  display: -webkit-box;
+  max-width: 100%;
+  padding: 0 2px;
+  box-sizing: border-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
-/* The reading panel: cream until a stamp is read, then that trait's color. */
+/* The reading panel: cream until a stamp is read, then a pastel of that trait's color with a rim in its dark. */
 .read {
   flex: 1;
   min-height: 0;
@@ -893,8 +986,9 @@ button.tab:hover {
 }
 
 .read[data-on] {
-  background: var(--rbg);
-  color: var(--rink);
+  background: color-mix(in srgb, var(--rbg) 30%, #f7f1e3);
+  color: #2b2520;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rbg) 78%, #000000);
 }
 
 .readName {
@@ -931,8 +1025,8 @@ button.tab:hover {
   margin-right: 4px;
   padding: 1px 4px;
   vertical-align: 1px;
-  background: var(--rink, #2b2520);
-  color: var(--rbg, #f7f1e3);
+  background: color-mix(in srgb, var(--rbg, #2b2520) 58%, #1e1a2a);
+  color: #f7f1e3;
   font: 800 7px var(--font-stamp);
   letter-spacing: 0.14em;
   text-decoration: none;
@@ -959,6 +1053,10 @@ button.tab:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .pathTip {
+    animation: none;
+  }
+
   .flipper,
   .tilt,
   .live:hover .tilt {

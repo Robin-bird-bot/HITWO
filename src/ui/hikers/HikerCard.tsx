@@ -14,9 +14,12 @@
  *   title, three path tabs (each with its Tier I badge in its shape), the
  *   holographic morale pill (hover or long-press for its rule) and the footer.
  * - **The back:** gummed paper with the same edge: "DUKE · SHEET", the facts,
- *   a 3 × 3 sheet of mini stamps (tiers down, paths across) in their class
- *   colors, and a reading panel that takes the color of the trait being read,
- *   each level its own section with what's new in yellow.
+ *   one row per path (its class badge, then its 3 steps as pastel mini
+ *   stamps; 44-phase-12g.md, section 2), and a reading panel on a pastel of
+ *   the color of the trait being read, each level its own section with
+ *   what's new in yellow.
+ * - **The tabs** (44, section 3): on the list and spot cards, hovering one
+ *   shows its Tier I step in a tooltip, and a click picks that path.
  * - **The shine** (section 2): none at rest, a soft gleam round the pointer
  *   while it's hovered (the card leans toward it), and a sweep on pick-up and
  *   drop (the selection screen's ghost and spots). None under reduced motion.
@@ -28,6 +31,7 @@
  */
 import { sfx } from '../../audio/engine';
 import {
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -37,10 +41,14 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { BALANCE } from '../../config/balance';
 import { CLASS_NAMES } from '../../content/classes';
 import { mergeHandlers } from '../app/mergeHandlers';
 import { useReducedMotion } from '../app/useReducedMotion';
+import { placePopup } from '../layout/placePopup';
+import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
+import { useStage, useTopLayer } from '../stage/StageContext';
 import { traitIconUrl } from '../traits/traitIcons';
 import { Glyph } from '../trails/classGlyphs';
 import { CLASS_GLYPHS } from '../trails/glyphPaths';
@@ -48,7 +56,9 @@ import { SHAPE, stepLook } from '../trails/stepLook';
 import { marked } from '../trails/trailsView';
 import {
   cardFor,
+  pathTipFor,
   stepReadout,
+  type CardPath,
   type CardTree,
   type HikerCardData,
   type StepReadout,
@@ -58,7 +68,7 @@ import { useFit } from './fitText';
 import { FamilyMark } from './HikerPortrait';
 import { usePaths } from './pathsContext';
 import { portraitArt } from './portraitArt';
-import { inkOn, stampOf } from './stampLook';
+import { stampOf } from './stampLook';
 
 /** The card's own size; `scale` sizes it everywhere else. */
 export const CARD_W = 300;
@@ -87,6 +97,7 @@ export function HikerCard({
   onPress,
   turn,
   outline,
+  tips = false,
 }: {
   /** A roster id. */
   hikerId: string;
@@ -107,8 +118,18 @@ export function HikerCard({
   children?: ReactNode;
   /** One card per path: this card is this path (the stamp takes its color). */
   start?: string | undefined;
-  /** In a party spot: the path tabs pick the starting tree (the picked one again unpicks). */
-  pick?: { start: string | undefined; onPick(tree: string): void } | undefined;
+  /**
+   * The path tabs pick the starting tree (the picked one again unpicks): in
+   * the list, the spots and the lifted card (44-phase-12g.md, section 3).
+   */
+  pick?:
+    | {
+        start: string | undefined;
+        onPick(tree: string): void;
+        /** A party spot: the tabs glow until one is picked. */
+        urge?: boolean;
+      }
+    | undefined;
   /** It never turns over (a party spot). */
   noFlip?: boolean;
   /** Takes the click instead of turning the card over (the selection screen lifts it). */
@@ -117,6 +138,8 @@ export function HikerCard({
   turn?: number | undefined;
   /** Grouped by class: this path's tab is outlined; the stamp still drifts. */
   outline?: string | undefined;
+  /** Hovering a path tab shows its Tier I step (the list and the spots, not the lifted card). */
+  tips?: boolean;
 }) {
   const [own, setOwn] = useState(defaultFlipped);
   const turned = turn !== undefined ? Math.abs(Math.round(turn / 180)) % 2 === 1 : undefined;
@@ -127,19 +150,25 @@ export function HikerCard({
   if (!data) return null;
 
   const box = { width: CARD_W * scale, height: CARD_H * scale };
-  const pickedId = pick ? pick.start : start;
+  // The stamp is the card's own path (one card per path), else the hiker's
+  // pick; the lit tab is the hiker's pick, else the card's path.
+  const stampId = start ?? pick?.start;
+  const onId = pick?.start ?? start;
   const canPaths = !!paths && !!data.trees && !data.locked;
   const openPaths = canPaths ? () => paths?.open(hikerId) : undefined;
   const front = (
     <Front
       data={data}
-      picked={pickedId}
+      stamp={stampId}
+      picked={onId}
       outline={outline}
-      {...(pick ? { onPick: pick.onPick } : {})}
+      tips={tips && !side}
+      urge={!!pick?.urge}
+      {...(pick && !side ? { onPick: pick.onPick } : {})}
       {...(openPaths && !side ? { onPaths: openPaths } : {})}
     />
   );
-  const back = <Back data={data} picked={pickedId} />;
+  const back = <Back data={data} />;
   const turning = turn !== undefined;
   const sides = (
     <div className={styles.scaler} style={{ transform: `scale(${scale})` }}>
@@ -349,6 +378,7 @@ function MoralePill({
   return (
     <span
       className={styles.mor}
+      data-morale
       data-small={small || undefined}
       tabIndex={small ? -1 : 0}
       role="img"
@@ -364,8 +394,11 @@ function MoralePill({
         }
       }}
       onPointerUp={() => window.clearTimeout(hold.current)}
-      // A tap reads the rule; it doesn't lift or turn the card.
-      onClick={(e) => e.stopPropagation()}
+      // A click or tap shows the rule only; it doesn't lift or turn the card (44, section 3).
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!small) setOpen(true);
+      }}
     >
       <b>{morale.name.toUpperCase()}</b>
       {open && (
@@ -444,18 +477,26 @@ function Portrait({ data }: { data: HikerCardData }) {
 
 function Front({
   data,
+  stamp,
   picked,
   outline,
+  tips,
+  urge,
   onPick,
   onPaths,
 }: {
   data: HikerCardData;
+  /** The path whose color the stamp takes (none: it drifts). */
+  stamp: string | undefined;
+  /** The path whose tab is lit. */
   picked: string | undefined;
   outline: string | undefined;
+  tips: boolean;
+  urge: boolean;
   onPick?: (tree: string) => void;
   onPaths?: () => void;
 }) {
-  const { vars, drift } = stampVars(data, picked);
+  const { vars, drift } = stampVars(data, stamp);
   return (
     <div className={styles.paper} style={vars} data-locked={data.locked || undefined}>
       <div className={styles.eng} data-drift={drift || undefined}>
@@ -484,7 +525,14 @@ function Front({
         </div>
         {data.titleText && <span className={styles.sub}>“{data.titleText}”</span>}
         {!data.locked && data.trees && (
-          <PathTabs data={data} picked={picked} outline={outline} {...(onPick ? { onPick } : {})} />
+          <PathTabs
+            data={data}
+            picked={picked}
+            outline={outline}
+            tips={tips}
+            urge={urge}
+            {...(onPick ? { onPick } : {})}
+          />
         )}
         {!data.locked && data.morale && (
           <span className={styles.morw}>
@@ -535,13 +583,36 @@ function PathTabs({
   data,
   picked,
   outline,
+  tips,
+  urge,
   onPick,
 }: {
   data: HikerCardData;
   picked: string | undefined;
   outline: string | undefined;
+  tips: boolean;
+  urge: boolean;
   onPick?: (tree: string) => void;
 }) {
+  // The tab being read: its tooltip shows a moment after the pointer arrives.
+  const [hover, setHover] = useState<{ id: string; el: HTMLElement } | null>(null);
+  const wait = useRef(0);
+  const reading = hover ? data.paths.find((p) => p.id === hover.id) : undefined;
+  const tipProps = (id: string) =>
+    tips
+      ? {
+          onPointerEnter: (e: PointerEvent<HTMLElement>) => {
+            if (e.pointerType !== 'mouse') return;
+            const el = e.currentTarget;
+            window.clearTimeout(wait.current);
+            wait.current = window.setTimeout(() => setHover({ id, el }), TP.tip.delaySec * 1000);
+          },
+          onPointerLeave: () => {
+            window.clearTimeout(wait.current);
+            setHover(null);
+          },
+        }
+      : {};
   return (
     <div
       className={styles.tabs}
@@ -549,7 +620,7 @@ function PathTabs({
         ? {
             role: 'radiogroup',
             'aria-label': 'Starting trait',
-            'data-picking': !picked || undefined,
+            'data-picking': (urge && !picked) || undefined,
           }
         : {})}
     >
@@ -564,9 +635,11 @@ function PathTabs({
         );
         const props = {
           className: styles.tab,
+          'data-trait': p.id,
           'data-on': on || undefined,
           'data-outline': (!on && outline === p.id) || undefined,
           style: { '--pc': p.color } as CSSProperties,
+          ...tipProps(p.id),
         };
         if (!onPick) {
           return (
@@ -591,7 +664,76 @@ function PathTabs({
           </button>
         );
       })}
+      {reading?.first && hover && (
+        <PathTip
+          anchor={hover.el}
+          hikerId={data.id}
+          path={reading}
+          picked={picked === reading.id}
+        />
+      )}
     </div>
+  );
+}
+
+/**
+ * A path tab's tooltip (44-phase-12g.md, section 3): its Tier I step, in a
+ * cream box with a rim in the class color and a pointer down to the tab. It's
+ * drawn in the stage's top layer, above everything, and slides sideways to
+ * stay on the screen.
+ */
+function PathTip({
+  anchor,
+  hikerId,
+  path,
+  picked,
+}: {
+  anchor: HTMLElement;
+  hikerId: string;
+  path: CardPath;
+  picked: boolean;
+}) {
+  const layer = useTopLayer();
+  const fit = useStage();
+  const ref = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ left: number; top: number; ax: number } | null>(null);
+  const tip = pathTipFor(hikerId, path, picked);
+  useLayoutEffect(() => {
+    if (!ref.current) return;
+    const r = anchor.getBoundingClientRect();
+    const a = {
+      left: (r.left - fit.left) / fit.scale,
+      right: (r.right - fit.left) / fit.scale,
+      top: (r.top - fit.top) / fit.scale,
+      bottom: (r.bottom - fit.top) / fit.scale,
+    };
+    const size = { w: ref.current.offsetWidth, h: ref.current.offsetHeight };
+    const p = placePopup(a, size, { w: STAGE_WIDTH, h: STAGE_HEIGHT }, 'above', 10);
+    setPlace({ left: p.left, top: p.top, ax: (a.left + a.right) / 2 - p.left });
+  }, [anchor, fit]);
+  if (!layer || !tip) return null;
+  return createPortal(
+    <div
+      ref={ref}
+      role="tooltip"
+      className={styles.pathTip}
+      style={
+        {
+          '--pc': path.color,
+          '--ax': `${place?.ax ?? TP.tip.width / 2}px`,
+          width: TP.tip.width,
+          left: place?.left ?? 0,
+          top: place?.top ?? 0,
+          visibility: place ? 'visible' : 'hidden',
+        } as CSSProperties
+      }
+    >
+      <em>{tip.caps}</em>
+      <b>{tip.name}</b>
+      <LevelWords words={tip.words} />
+      <span className={styles.pathTipHow}>{tip.how}</span>
+    </div>,
+    layer,
   );
 }
 
@@ -619,7 +761,11 @@ function LevelWords({ words }: { words: StepReadout['levels'][number]['words'] }
   );
 }
 
-/** The reading panel: the trait being read, in its class color, each level its own section. */
+/**
+ * The reading panel: the trait being read, on a pastel of its class color
+ * with a rim in its dark (44-phase-12g.md, section 2), each level its own
+ * section.
+ */
 export function Reading({
   readout,
   color,
@@ -629,7 +775,7 @@ export function Reading({
   color: string | undefined;
   empty: string;
 }) {
-  const style = color ? ({ '--rbg': color, '--rink': inkOn(color) } as CSSProperties) : undefined;
+  const style = color ? ({ '--rbg': color } as CSSProperties) : undefined;
   return (
     <div
       className={styles.read}
@@ -656,39 +802,43 @@ export function Reading({
   );
 }
 
-/** The 3 × 3 sheet: tiers down, paths across, each a mini stamp in its class color. */
+/**
+ * The sheet (44-phase-12g.md, section 2): one row per path, in the card's
+ * path order, like the Merit Patch concept. Each row is the path's badge (its
+ * class glyph on its color, the class name under it), then its 3 steps as
+ * pastel mini stamps.
+ */
 function Sheet({
   trees,
-  picked,
   reading,
   onRead,
 }: {
   trees: readonly CardTree[];
-  picked: string | undefined;
   reading: string | null;
   onRead(stepId: string): void;
 }) {
   return (
     <div className={styles.sheet}>
-      {[0, 1, 2].map((tier) =>
-        trees.map((t) => {
-          const st = t.steps[tier];
-          if (!st) return <span key={`${t.id}-${tier}`} />;
-          const ink = inkOn(t.color);
-          return (
+      {trees.map((t) => (
+        <div
+          key={t.id}
+          className={styles.prow}
+          data-tree={t.id}
+          style={{ '--pc': t.color } as CSSProperties}
+        >
+          <span className={styles.pathBadge}>
+            <i>
+              <Glyph path={CLASS_GLYPHS[t.cls]} size={16} color="#ffffff" strokeWidth={2.4} />
+            </i>
+            <b>{CLASS_NAMES[t.cls]}</b>
+          </span>
+          {t.steps.map((st) => (
             <button
               key={st.stepId}
               type="button"
               className={styles.mini}
+              data-step={st.stepId}
               data-on={reading === st.stepId || undefined}
-              data-start={(tier === 0 && picked === t.id) || undefined}
-              style={
-                {
-                  '--pc': t.color,
-                  '--ink': ink,
-                  '--ts2': ink === '#FFFFFF' ? 0.25 : 0,
-                } as CSSProperties
-              }
               aria-label={`${st.name}: read it`}
               onPointerEnter={(e) => e.pointerType === 'mouse' && onRead(st.stepId)}
               onFocus={() => onRead(st.stepId)}
@@ -701,14 +851,14 @@ function Sheet({
               <StepShapeBadge stepId={st.stepId} size={18} tone="cream" />
               <span className={styles.miniName}>{st.name}</span>
             </button>
-          );
-        }),
-      )}
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
 
-function Back({ data, picked }: { data: HikerCardData; picked: string | undefined }) {
+function Back({ data }: { data: HikerCardData }) {
   const [reading, setReading] = useState<string | null>(null);
   const readTree = data.trees?.find((t) => t.steps.some((s) => s.stepId === reading));
   return (
@@ -742,7 +892,7 @@ function Back({ data, picked }: { data: HikerCardData; picked: string | undefine
                 .join(' · ')}
             </span>
           </div>
-          <Sheet trees={data.trees} picked={picked} reading={reading} onRead={setReading} />
+          <Sheet trees={data.trees} reading={reading} onRead={setReading} />
           <Reading
             readout={reading ? stepReadout(data.id, reading) : undefined}
             color={readTree?.color}

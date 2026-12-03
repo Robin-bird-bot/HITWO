@@ -5905,8 +5905,19 @@ export const BALANCE = {
      * fly back. TODO(wyatt): [84%], [0.42 s], [0.55 s], [0.38 s]. Mine:
      * a list card waits `waitMs` after a click before it lifts, so a
      * double-click can still add the hiker to the party.
+     *
+     * Its sides (44-phase-12g.md, section 1): TODO(wyatt): the outer [25%] of
+     * each side turns it, with a [40 px] arrow and a [38%] cream light that
+     * fade in [0.15 s].
      */
-    cardLift: { height: 0.84, liftMs: 420, turnMs: 550, backMs: 380, waitMs: 220 },
+    cardLift: {
+      height: 0.84,
+      liftMs: 420,
+      turnMs: 550,
+      backMs: 380,
+      waitMs: 220,
+      side: { share: 0.25, arrowPx: 40, light: 0.38, fadeSec: 0.15 },
+    },
     /**
      * Summit Reached and Hike Abandoned (43-phase-12f.md, sections 12 and 13),
      * in seconds from when the screen opens. TODO(wyatt): the climb's [3%]
@@ -5958,6 +5969,12 @@ export const BALANCE = {
       settleMs: 90,
       lift: 1.05,
       sparkle: { everySec: 0.65, sec: 0.55, fastPx: 9, pickUpMs: 380 },
+      /**
+       * A trait tab's tooltip on the list and spot cards (44-phase-12g.md,
+       * section 3). TODO(wyatt): it shows after [0.15 s]. Mine: 232 px wide,
+       * the prototype's.
+       */
+      tip: { delaySec: 0.15, width: 232 },
     },
     /**
      * Hovering a flipped hiker card lifts it to the middle of the screen at

@@ -23,6 +23,11 @@
  *   hides or shows a group; the magnifier jumps to it), and a click on a card
  *   lifts it to the middle, where a click on its left or right side turns it
  *   over and a click anywhere else (or Esc) puts it back.
+ * - Phase 12g (44-phase-12g.md, sections 1 and 3): the lifted card turns by
+ *   its sides (an arrow shows on the side the pointer is on) and a click in
+ *   its middle does nothing; on every card, hovering a trait tab reads its
+ *   Tier I step and clicking it picks that path, and only the rest of the
+ *   card lifts it.
  */
 import { sfx } from '../../audio/engine';
 import {
@@ -56,6 +61,7 @@ import { PreviewLayer } from '../preview/PreviewLayer';
 import { useStage } from '../stage/StageContext';
 import { PathsWindow } from './PathsWindow';
 import styles from './HikerSelect.module.css';
+import { turnSideAt, type TurnSide } from './liftSides';
 import {
   add,
   blocker,
@@ -242,6 +248,8 @@ function SelectScreen({
       setSwept({ id: p.hikerId, to: 'list' });
     },
   });
+  /** A path tab on any card picks (or unpicks) that hiker's starting tree (44, section 3). */
+  const pickStart = (id: string, tree: string) => setStarts((s) => toggleStart(s, id, tree));
   const addHiker = (id: string, start?: string) => {
     sfx('select.add');
     setParty((q) => add(q, id));
@@ -256,8 +264,8 @@ function SelectScreen({
         <header className={styles.top}>
           <h1 className={styles.heading}>CHOOSE YOUR HIKERS</h1>
           <p className={styles.help}>
-            Drag a card into a spot. Click a card to lift it up and read it; click its left or right
-            side to turn it over. Start with 1 to 4 hikers.
+            Drag a card into a spot. Hover a trait to read it, click it to pick it. Click anywhere
+            else on a card to lift it up. Start with 1 to 4 hikers.
           </p>
         </header>
         <div className={styles.actions}>
@@ -308,7 +316,7 @@ function SelectScreen({
               }}
               start={id ? starts[id] : undefined}
               sweep={!!id && swept?.to === 'spot' && swept.id === id}
-              onPickStart={(tree) => id && setStarts((s) => toggleStart(s, id, tree))}
+              onPickStart={(tree) => id && pickStart(id, tree)}
               up={lifted?.key === `spot-${i}`}
               onLift={() =>
                 id &&
@@ -388,6 +396,7 @@ function SelectScreen({
               showDifficulty={showDifficulty}
               onAdd={addHiker}
               onLift={lift}
+              onPickStart={pickStart}
             />
           ))}
         </div>
@@ -396,6 +405,10 @@ function SelectScreen({
           <LiftedCard
             key={lifted.key}
             lifted={lifted}
+            pick={{
+              start: starts[lifted.hikerId],
+              onPick: (tree) => pickStart(lifted.hikerId, tree),
+            }}
             backTo={() => rectOf(lifted.key)}
             onDone={() => setLifted(null)}
           />
@@ -684,6 +697,7 @@ function Group({
   showDifficulty,
   onAdd,
   onLift,
+  onPickStart,
 }: {
   group: HikerGroup;
   party: Party;
@@ -699,6 +713,7 @@ function Group({
   showDifficulty: boolean;
   onAdd(id: string, start?: string): void;
   onLift(card: Omit<Lifted, 'from'>): void;
+  onPickStart(id: string, tree: string): void;
 }) {
   const c = group.category;
   return (
@@ -740,6 +755,7 @@ function Group({
               up={up === key}
               difficulty={showDifficulty ? entry.hiker.difficulty : undefined}
               onAdd={onAdd}
+              onPickStart={(tree) => onPickStart(entry.hiker.id, tree)}
               onLift={() =>
                 onLift({
                   key,
@@ -768,6 +784,7 @@ function ListCard({
   difficulty,
   onAdd,
   onLift,
+  onPickStart,
 }: {
   entry: ListEntry;
   /** Just dropped back in the list: the shine sweeps across it. */
@@ -785,6 +802,7 @@ function ListCard({
   difficulty: number | undefined;
   onAdd(id: string, start?: string): void;
   onLift(): void;
+  onPickStart(tree: string): void;
 }) {
   const hikerId = entry.hiker.id;
   const start = entry.start;
@@ -849,6 +867,8 @@ function ListCard({
           start={start}
           outline={entry.outline}
           scale={LIST_SCALE}
+          tips
+          pick={{ start: starts[hikerId], onPick: onPickStart }}
           onEnter={addNow}
           onPress={press}
           rootProps={{ ...drag, onDoubleClick: addNow }}
@@ -891,17 +911,25 @@ const transformOf = (r: Rect) => `translate(${r.x}px, ${r.y}px) scale(${r.w / CA
 
 /**
  * The card lifted to the middle (42-phase-12e.md, section 19): it grows to
- * [84%] of the screen's height over a blurred, darkened screen. A click on
- * its left or right half turns it over that way; on the back, ◂ TURN and
- * TURN ▸ sit under it. A click anywhere else, or Esc, turns it face up and
- * flies it back to its place.
+ * [84%] of the screen's height over a blurred, darkened screen. A click
+ * outside it, or Esc, turns it face up and flies it back to its place.
+ *
+ * Its sides (44-phase-12g.md, section 1): with the pointer on the outer
+ * [25%] of either side, front or back, a round arrow pops in half over that
+ * edge and a soft light shades that side; a click there turns the card that
+ * way, as ◂ TURN and TURN ▸ under it do. Over a trait tab, a stamp on the
+ * back or the morale chip, the side does nothing and the click does what
+ * that thing does. A click in the middle does nothing.
  */
 function LiftedCard({
   lifted,
+  pick,
   backTo,
   onDone,
 }: {
   lifted: Lifted;
+  /** The tabs pick the hiker's start, as they do in the list. */
+  pick: { start: string | undefined; onPick(tree: string): void };
   /** Where its place is now (the list may have scrolled). */
   backTo(): Rect | null;
   onDone(): void;
@@ -911,9 +939,9 @@ function LiftedCard({
   const boxRef = useRef<HTMLDivElement>(null);
   const [turn, setTurn] = useState(0);
   const [leaving, setLeaving] = useState(false);
+  const [side, setSide] = useState<TurnSide | null>(null);
   const w = (1000 * L.height * CARD_W) / CARD_H;
   const middle: Rect = { x: (1600 - w) / 2, y: (1000 - 1000 * L.height) / 2 - 10, w };
-  const back = Math.abs(Math.round(turn / 180)) % 2 === 1;
 
   useLayoutEffect(() => {
     boxRef.current?.animate(
@@ -931,6 +959,7 @@ function LiftedCard({
   const putBack = () => {
     if (leaving) return;
     setLeaving(true);
+    setSide(null);
     setTurn(0);
     const to = backTo() ?? lifted.from;
     const box = boxRef.current;
@@ -963,36 +992,64 @@ function LiftedCard({
     sfx('select.flip');
     setTurn((t) => t + d * 180);
   };
+  const sideOf = (e: { clientX: number; target: EventTarget }, card: HTMLElement) => {
+    const r = card.getBoundingClientRect();
+    return turnSideAt(e.target as Element, (e.clientX - r.left) / r.width, L.side.share);
+  };
   const press = (e?: MouseEvent<HTMLDivElement>) => {
-    if (back || leaving) return;
+    if (leaving) return;
+    // Space on the focused card turns it, as a click on its right side does.
     if (!e) {
       turnBy(1);
       return;
     }
-    const r = e.currentTarget.getBoundingClientRect();
-    turnBy(e.clientX < r.left + r.width / 2 ? -1 : 1);
+    const at = sideOf(e, e.currentTarget);
+    if (at) turnBy(at === 'left' ? -1 : 1);
   };
+  const arrow = { '--arrow': `${L.side.arrowPx}px`, '--fade': `${L.side.fadeSec}s` };
   return (
     <>
       <div className={styles.veil} data-leaving={leaving || undefined} onClick={putBack} />
       <p className={styles.liftHint} data-leaving={leaving || undefined}>
-        Click the card’s left or right side to turn it over · click anywhere else to put it back
+        Click the card’s left or right side to turn it over · click outside it to put it back
       </p>
       <div
         ref={boxRef}
         className={styles.liftBox}
-        style={{ width: CARD_W, height: CARD_H, transform: transformOf(lifted.from) }}
+        data-side={(!leaving && side) || undefined}
+        style={
+          {
+            width: CARD_W,
+            height: CARD_H,
+            transform: transformOf(lifted.from),
+            '--light': L.side.light,
+            ...arrow,
+          } as CSSProperties
+        }
       >
         <HikerCard
           hikerId={lifted.hikerId}
           start={lifted.start}
           outline={lifted.outline}
           turn={turn}
+          pick={pick}
           onPress={press}
           className={styles.liftCard}
+          rootProps={{
+            onPointerMove: (e) => setSide(sideOf(e, e.currentTarget)),
+            onPointerLeave: () => setSide(null),
+          }}
         />
+        <span className={styles.sideLight} data-at="left" aria-hidden="true" />
+        <span className={styles.sideLight} data-at="right" aria-hidden="true" />
+        <span className={styles.turnArrow} data-at="left" aria-hidden="true">
+          <Glyph path={TURN_LEFT} size={22} color="#2b2520" strokeWidth={2.6} />
+        </span>
+        <span className={styles.turnArrow} data-at="right" aria-hidden="true">
+          <Glyph path={TURN_RIGHT} size={22} color="#2b2520" strokeWidth={2.6} />
+        </span>
       </div>
-      {back && !leaving && (
+      {!leaving && (
         <div
           className={styles.turnButtons}
           style={{ top: middle.y + CARD_H * (middle.w / CARD_W) + 16 }}
@@ -1004,6 +1061,10 @@ function LiftedCard({
     </>
   );
 }
+
+/** The turning arrows (↶ and ↷), the prototype's. */
+const TURN_LEFT = 'M9 7H5V3M5 7a8 8 0 1 1 -1 7';
+const TURN_RIGHT = 'M15 7h4V3M19 7a8 8 0 1 0 1 7';
 
 function TurnButton({ onClick, children }: { onClick(): void; children: ReactNode }) {
   return (
@@ -1076,7 +1137,8 @@ function Spot({
             noFlip
             onPress={onLift}
             className={styles.spotCard}
-            {...(data.trees ? { pick: { start, onPick: onPickStart } } : {})}
+            tips
+            {...(data.trees ? { pick: { start, onPick: onPickStart, urge: true } } : {})}
           />
           <button
             type="button"
