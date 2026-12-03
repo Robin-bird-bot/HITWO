@@ -38,16 +38,23 @@ const DESIGNED_ORDER = [
   'scarlet',
   'duke',
   'brutus',
+  'hershal',
+  'sinjon',
+  'erin',
+  'anni',
+  'catie',
 ];
 
 describe('the bar (42-phase-12e.md, section 18)', () => {
   it('counts who can be picked and who’s locked', () => {
-    expect(pickCount(ROSTER)).toBe('12 to pick from, 32 locked');
+    expect(pickCount(ROSTER)).toBe('17 to pick from, 27 locked');
   });
 
-  it('the collector’s number counts the designed hikers: Duke No. 11 / 12, Brutus No. 12 / 12', () => {
-    expect(cardFor('duke')?.collector).toEqual({ no: 11, of: 12 });
-    expect(cardFor('brutus')?.collector).toEqual({ no: 12, of: 12 });
+  it('the collector’s number counts the designed hikers: Duke No. 11 / 17, Catie No. 17 / 17', () => {
+    expect(cardFor('duke')?.collector).toEqual({ no: 11, of: 17 });
+    expect(cardFor('brutus')?.collector).toEqual({ no: 12, of: 17 });
+    expect(cardFor('hershal')?.collector).toEqual({ no: 13, of: 17 });
+    expect(cardFor('catie')?.collector).toEqual({ no: 17, of: 17 });
   });
 });
 
@@ -56,27 +63,27 @@ describe('ORDER', () => {
 
   it('Unlock order: the collector’s number, then the locked hikers in roster order', () => {
     const all = none('unlock');
-    expect(all.slice(0, 12)).toEqual(DESIGNED_ORDER);
+    expect(all.slice(0, 17)).toEqual(DESIGNED_ORDER);
     const locked = ROSTER.filter((h) => h.locked).map((h) => h.id);
-    expect(all.slice(12)).toEqual(locked);
+    expect(all.slice(17)).toEqual(locked);
   });
 
   it('A to Z, Difficulty and Species, with the locked hikers after the rest', () => {
     const az = none('az');
-    const names = az.slice(0, 12).map((id) => ROSTER_BY_ID.get(id)?.name ?? '');
+    const names = az.slice(0, 17).map((id) => ROSTER_BY_ID.get(id)?.name ?? '');
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en')));
     const diff = none('difficulty')
-      .slice(0, 12)
+      .slice(0, 17)
       .map((id) => ROSTER_BY_ID.get(id)?.difficulty ?? 0);
     expect(diff).toEqual([...diff].sort((a, b) => a - b));
     const species = none('species')
-      .slice(0, 12)
+      .slice(0, 17)
       .map((id) => ROSTER_BY_ID.get(id)?.family);
     const rank = ['human', 'dog', 'cat', 'plush'];
     expect(species).toEqual([...species].sort((a, b) => rank.indexOf(a!) - rank.indexOf(b!)));
     for (const order of ['az', 'difficulty', 'species'] as const) {
       const all = none(order);
-      expect(all.slice(12).every((id) => ROSTER_BY_ID.get(id)?.locked)).toBe(true);
+      expect(all.slice(17).every((id) => ROSTER_BY_ID.get(id)?.locked)).toBe(true);
     }
   });
 });
@@ -130,7 +137,7 @@ describe('GROUP BY', () => {
     expect(ids(group({ group: 'morale' }, 'homebody'))).toContain('brutus');
     const notSet = group({ group: 'morale' }, 'none');
     expect(notSet?.cards.every((c) => c.hiker.locked)).toBe(true);
-    expect(notSet?.cards).toHaveLength(32);
+    expect(notSet?.cards).toHaveLength(27);
   });
 
   it('Species: Humans, Dogs, Cats, Plush; Difficulty in four bands; Family shows Mom twice', () => {
@@ -169,7 +176,7 @@ describe('one card per path', () => {
       'duke-scout',
       'duke-packer',
     ]);
-    expect(all.filter((c) => !c.hiker.locked)).toHaveLength(36);
+    expect(all.filter((c) => !c.hiker.locked)).toHaveLength(51);
     expect(all.filter((c) => c.hiker.locked).every((c) => !c.start)).toBe(true);
     expect(new Set(all.map((c) => c.key)).size).toBe(all.length);
   });
@@ -245,7 +252,7 @@ describe('the screen', () => {
 
   it('has the bar’s count, the two drop-downs, the checkbox and the strip’s line', () => {
     const html = screen();
-    expect(html).toContain('12 to pick from, 32 locked');
+    expect(html).toContain('17 to pick from, 27 locked');
     expect(html).toContain('UNLOCK ORDER');
     expect(html).toContain('ONE CARD PER PATH');
     expect(html).toContain('SHOW LOCKED');

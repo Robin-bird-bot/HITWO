@@ -18,6 +18,8 @@ import {
   canActReason,
   computeGain,
   effectContext,
+  fireFoodFinished,
+  fireMadeEaten,
   effectSourcesFor,
   fireTileEat,
   fireAction,
@@ -196,6 +198,8 @@ export function applyEat(state: GameState, action: EatAction): void {
   for (const source of effectSourcesFor(state, hiker))
     source.hooks.onEat?.({ itemId: item.itemId }, ctx);
   fireTileEat(state, hiker, item.itemId);
+  // Puked Nuggets someone else made (Nugget Puker III).
+  fireMadeEaten(state, hiker, item);
   fireAction(state, hiker, { kind: 'eat', role: 'actor', tileId: hiker.tileId });
   // Mold Invasion: eating on its tile brings its penalty.
   noteEat(state, hiker);
@@ -205,7 +209,11 @@ export function applyEat(state: GameState, action: EatAction): void {
     return;
   }
   item.bitesLeft = bitesLeft - 1 - extra;
-  if (item.bitesLeft <= 0) finishFood(state, owner, item);
+  if (item.bitesLeft <= 0) {
+    finishFood(state, owner, item);
+    // The last bite is gone (Nugget Puker: a fresh bag of Puked Nuggets).
+    fireFoodFinished(state, hiker, item);
+  }
 }
 
 function finishFood(state: GameState, hiker: Hiker, item: ItemInstance): void {

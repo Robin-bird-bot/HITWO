@@ -122,6 +122,7 @@ export function outcomeOf(result: MinigameResult, skipped: boolean): MinigameOut
   return {
     passed: [...result.safe],
     ...(result.pays ? { pays: result.pays } : {}),
+    ...(result.order ? { order: [...result.order] } : {}),
   };
 }
 

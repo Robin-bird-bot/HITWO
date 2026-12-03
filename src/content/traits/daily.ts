@@ -9,7 +9,7 @@ import { TRAIT_LIST } from './index';
 
 /** Moody's set: 3 positive and 3 negative conditions (02-traits-and-conditions.md). */
 export const MOODY_CONDITIONS = [
-  'inspired',
+  'happy',
   'lucky',
   'energized',
   'bored',

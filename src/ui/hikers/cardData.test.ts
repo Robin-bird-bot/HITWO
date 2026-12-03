@@ -88,7 +88,7 @@ describe('the front', () => {
   });
 
   it('a locked hiker shows nothing but “Locked”', () => {
-    const locked = card('hershal');
+    const locked = card('kai');
     expect(locked).toMatchObject({ name: 'Locked', locked: true, roles: [], badges: [], bag: '' });
     expect(locked.title).toBeUndefined();
   });
@@ -101,12 +101,12 @@ describe('the front', () => {
       return hikerCardData(rest);
     };
     expect(
-      unlocked('hershal', { type: 'T/U', traitId: null }).badges.find((b) => b.shape === 'empty'),
+      unlocked('kai', { type: 'T/U', traitId: null }).badges.find((b) => b.shape === 'empty'),
     ).toMatchObject({
       name: 'Open slot',
       kindWord: 'Trail or Utility slot',
     });
-    expect(unlocked('hershal').rows.at(-1)?.name).toBeTruthy();
+    expect(unlocked('kai').rows.at(-1)?.name).toBeTruthy();
   });
 
   it('titles use a plain apostrophe, for the pixel font', () => {
@@ -170,13 +170,16 @@ describe('the card', () => {
   it('the scene behind the portrait is picked by family; numbers count the designed hikers', () => {
     expect(card('finn').scene).toContain('239-forest-misty');
     expect(card('wyatt').scene).toContain('241-mountains-blue');
-    // The first ten in roster order, then Duke No. 11 and Brutus No. 12 (42-phase-12e.md, section 18).
+    // The first ten in roster order, then Duke No. 11 and Brutus No. 12 (42-phase-12e.md, section 18),
+    // then Hershal, Sinjon, Erin, Anni and Catie, No. 13 to 17 (44-phase-12g.md, section 13).
     const numbers = DESIGNED.map((id) => card(id).collector?.no);
     expect(numbers).toEqual(DESIGNED.map((_, i) => i + 1));
-    expect(DESIGNED.every((id) => card(id).collector?.of === 12)).toBe(true);
-    expect(card('duke').collector).toEqual({ no: 11, of: 12 });
-    expect(card('brutus').collector).toEqual({ no: 12, of: 12 });
-    expect(card('hershal').collector).toBeUndefined();
+    expect(DESIGNED.every((id) => card(id).collector?.of === 17)).toBe(true);
+    expect(card('duke').collector).toEqual({ no: 11, of: 17 });
+    expect(card('brutus').collector).toEqual({ no: 12, of: 17 });
+    expect(card('hershal').collector).toEqual({ no: 13, of: 17 });
+    expect(card('catie').collector).toEqual({ no: 17, of: 17 });
+    expect(card('kai').collector).toBeUndefined();
   });
 
   it('in a spot, the path rows pick the starting trait; the picked one is marked', () => {
@@ -243,7 +246,7 @@ describe('the card', () => {
   });
 
   it('a locked hiker can be lifted and turned: the back says their paths come later', () => {
-    const out = html({ hikerId: 'hershal', turn: 180, onPress: () => {} });
+    const out = html({ hikerId: 'kai', turn: 180, onPress: () => {} });
     expect(out).toContain('Their paths come in a later update.');
     expect(out).toContain('role="button"');
   });
@@ -257,7 +260,7 @@ describe('the card', () => {
   });
 
   it('a locked card: no button, no name, no back', () => {
-    const out = html({ hikerId: 'hershal' });
+    const out = html({ hikerId: 'kai' });
     expect(out).toContain('LOCKED');
     expect(out).not.toContain('role="button"');
     expect(out).not.toContain('CODY');

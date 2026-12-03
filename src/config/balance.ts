@@ -1397,6 +1397,85 @@ export const BALANCE = {
      */
     confused: { chance: [0.05, 0.1, 0.15, 0.25] as readonly number[] },
     confusedII: { amount: [1, 2] as readonly number[] },
+
+    /**
+     * The five new hikers (44-phase-12g.md, section 13): Wyatt's numbers, or
+     * first guesses where he gave none. Arrays are by the step's level.
+     * TODO(wyatt): every number here.
+     *
+     * Hershal. Guard Dog: [3] Appetite at night for a [15/25/50/75]% shield on
+     * his tile; II: [2] / [1] Appetite / always on; III: [1] / [2] tiles next to
+     * his, then every hiker. Wise: [1/2/3/3] more XP (level 4 doubles it);
+     * III: [1] / [2] more skill points a level-up roll. Peacekeeper: a Dog's
+     * Morale loss on his tile [50/75/100]% not to happen at 10 Morale; II: at
+     * [8] / [5] Morale or more / always / any hiker. Uplifting: [25/50]% for
+     * +1 Morale each phase at 10 Morale.
+     */
+    guardDog: {
+      appetite: 3,
+      shield: [0.15, 0.25, 0.5, 0.75] as readonly number[],
+    },
+    guardDogII: { appetite: [2, 1, 0] as readonly number[] },
+    guardDogIII: { tiles: [1, 2] as readonly number[] },
+    wise: { xp: [1, 2, 3, 3] as readonly number[] },
+    wiseII: { xp: 3 },
+    wiseIII: { points: [1, 2] as readonly number[] },
+    peacekeeper: { chance: [0.5, 0.75, 1] as readonly number[] },
+    peacekeeperII: { atLeast: [8, 5, 0, 0] as readonly number[] },
+    uplifting: { chance: [0.25, 0.5] as readonly number[] },
+    /**
+     * Sinjon. Fluff Armor II: back on [3] / [2] days after it's used (or at the
+     * next biome); III: [2] Fur. Doghouse: +[1] / +[2] Luck; II: +[2]. Pillow:
+     * [25/35/45/50]% for +1 Energy; II: [2] / [3] Energy; III: Energized
+     * (and Motivated) for [1] phase.
+     */
+    fluffArmorII: { days: [3, 2] as readonly number[] },
+    fluffArmorIII: { fur: 2 },
+    doghouse: { luck: [1, 2] as readonly number[] },
+    doghouseII: { luck: 2 },
+    pillow: { chance: [0.25, 0.35, 0.45, 0.5] as readonly number[] },
+    pillowII: { energy: [2, 3] as readonly number[] },
+    pillowIII: { phases: 1 },
+    /**
+     * Erin and Catie. Artist: +[1] / +[2] flips; II: +[1] / +[2] Quality; III:
+     * [20%] / [30%] for a card a tier higher (was 10%). Erin's Chatter:
+     * [25/50/75]% less likely to be hit tonight (Wyatt: at most 75%), on her
+     * tile, then [1] and [2] tiles away; II: she gains [1] more; Instructor:
+     * [4/3/2] Morale.
+     */
+    artist: { flips: [1, 2] as readonly number[] },
+    artistII: { quality: [1, 2] as readonly number[] },
+    artistIII: { higher: [0.2, 0.3] as readonly number[] },
+    chatter: {
+      shield: [0.25, 0.5, 0.75] as readonly number[],
+      reach: [0, 1, 2] as readonly number[],
+    },
+    chatterII: { extra: 1 },
+    instructor: { morale: [4, 3, 2] as readonly number[] },
+    /**
+     * Anni. Wine Expert: [25/50/75]% for a food card to be a drink; II: +[1]
+     * / +[2] flips crafting food (levels 2 and 3); III: +[1] Quality / +1
+     * Quality and +[1] tier / +[2] Quality and +1 tier. Traveller: [4/3/2]
+     * Energy; Plane Ticket: [3/2] Energy.
+     */
+    wineExpert: { chance: [0.25, 0.5, 0.75] as readonly number[] },
+    wineExpertII: { flips: [0, 1, 2] as readonly number[] },
+    wineExpertIII: {
+      quality: [1, 1, 2] as readonly number[],
+      tiers: [0, 1, 1] as readonly number[],
+    },
+    traveller: { energy: [4, 3, 2] as readonly number[] },
+    planeTicket: { energy: [3, 2] as readonly number[] },
+    /**
+     * Catie. Nugget Puker: [1/2/3] bites; II: +[1] Morale (and +[1] Energy).
+     * Language Teacher: +[1/2/3] XP sitting by the fire with her; II: Inspired
+     * for [1/2/3] phases. Family Gathering: Motivated for [1] phase.
+     */
+    nuggetPuker: { bites: [1, 2, 3] as readonly number[] },
+    nuggetPukerII: { morale: 1, energy: [0, 1] as readonly number[] },
+    languageTeacher: { xp: [1, 2, 3] as readonly number[] },
+    languageTeacherII: { phases: [1, 2, 3] as readonly number[] },
+    familyGathering: { phases: 1 },
   },
 
   /**
@@ -1491,11 +1570,11 @@ export const BALANCE = {
     shift: { sleepy: -2, nauseous: -2, bored: -2, sated: 1, energized: 1 },
     /** "Can't go above": Dejected (Morale), Inappetent (Appetite), Buzzed (Energy). */
     caps: { dejected: 5, inappetent: 7, buzzed: 7 },
-    /** Strained: extra Energy lost each time. Inspired: extra Morale gained each time. */
+    /** Strained: extra Energy lost each time. Happy (Inspired before 12g): extra Morale gained each time. */
     strainedExtra: 1,
     /** Food Poisoning: food gives this much less Appetite. */
     foodPoisoning: 2,
-    inspiredExtra: 1,
+    happyExtra: 1,
     /** Sluggish: extra Appetite to move. */
     sluggishAppetite: 1,
     /** Lucky and Unlucky: Luck when scavenging (and crafting, Phase 8). */

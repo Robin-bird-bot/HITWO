@@ -67,6 +67,7 @@ import { Backdrop } from '../backdrop/Backdrop';
 import { TrailLog } from '../log/TrailLog';
 import { MapControls, RouteLegend } from '../map/MapControls';
 import { useTabHeld } from '../map/useTabHeld';
+import { waitingOf } from '../map/waiting';
 import { shownMapStyle, useMapStyle, useWholeMap } from '../map/mapStyleSetting';
 import { mapGeometry } from '../map/illustrated/geometry';
 import { landKey, sectionLandInput } from '../map/illustrated/land/input';
@@ -1803,6 +1804,7 @@ export function GameScreen({
                 checkpointLabelOnHover={simple}
                 marks={marks}
                 onRevealedClick={setRevealedOpen}
+                {...waitingOf(state)}
                 onWonderClick={setWonderOpen}
                 {...(section.pool?.length ? { onInfoboardClick: openInfoboard } : {})}
                 showPlaced={showPlaced}

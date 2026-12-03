@@ -3,7 +3,7 @@ import { opensOnArrival, revealTile } from '../challenges/reveal';
 import { noteArrival } from '../challenges/trials';
 import { moveCost } from '../costs';
 import { CARDS } from '../../content/challenges';
-import { canActReason, fireMove, slipsPast } from '../effects';
+import { canActReason, fireMove, holdsArrival, slipsPast } from '../effects';
 import { freeMoveFor, spendFreeMove } from '../items/freeMoves';
 import { pushEvent } from '../log';
 import { checkInArrivals } from '../station/checkIn';
@@ -50,6 +50,12 @@ export function applyMove(state: GameState, action: MoveAction): void {
   if (!line || !cost) throw new Error('applyMove: not adjacent');
 
   const from = hiker.tileId;
+  // Moving on from a tile whose card waited for them (Traveller II): it stays, shown, for whoever comes next.
+  if (state.waiting?.hikerId === hiker.id && state.waiting.tileId === from) {
+    const left = state.section.tiles[from]?.revealedCard;
+    if (left) delete left.hidden;
+    delete state.waiting;
+  }
   const target = state.section.tiles[action.toTileId];
   const firstHere = !target?.visited;
   // A card still waiting on a visited tile opens too (a Prepper went there alone).
@@ -88,8 +94,43 @@ export function applyMove(state: GameState, action: MoveAction): void {
   noteArrival(state, [hiker.id, ...carried], hiker.tileId);
   // On the checkpoint, they check in (with anyone they carry).
   checkInArrivals(state, [hiker.id, ...carried], hiker.tileId);
-  // The first hiker to land on a tile triggers its card, unless they slip past it (Trespasser II).
-  if (opens && !slippedPast(state, hiker)) revealTile(state, hiker.tileId, [hiker.id, ...carried]);
+  // The first hiker to land on a tile triggers its card, unless they slip past it (Trespasser II),
+  // or it waits while they can still move on (Traveller II).
+  if (opens && !slippedPast(state, hiker) && !heldForNow(state, hiker)) {
+    revealTile(state, hiker.tileId, [hiker.id, ...carried]);
+  }
+}
+
+/**
+ * Traveller II (44-phase-12g.md, section 13): the card on the tile she
+ * reached waits while she can still move on. Moving on leaves it shown for
+ * whoever comes next; staying, it opens when the phase ends.
+ */
+function heldForNow(state: GameState, hiker: Hiker): boolean {
+  const tile = state.section.tiles[hiker.tileId];
+  const placed = tile?.revealedCard;
+  if (!tile || !placed) return false;
+  const by = holdsArrival(state, hiker, tile.id);
+  if (!by) return false;
+  delete placed.hidden;
+  state.waiting = { hikerId: hiker.id, tileId: tile.id };
+  pushEvent(state, {
+    kind: 'trait',
+    hikerId: hiker.id,
+    trait: by,
+    text: `What’s here waits: it opens if ${hiker.name} stays.`,
+  });
+  return true;
+}
+
+/** A card that waited (Traveller II) opens when the phase ends with its hiker still there. */
+export function openWaiting(state: GameState): void {
+  const w = state.waiting;
+  if (!w) return;
+  delete state.waiting;
+  const hiker = state.hikers.find((h) => h.id === w.hikerId);
+  if (!hiker || hiker.tileId !== w.tileId || hiker.status !== 'active') return;
+  revealTile(state, w.tileId, [hiker.id]);
 }
 
 /**

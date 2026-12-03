@@ -151,11 +151,11 @@ describe('stacking conditions', () => {
 });
 
 describe('losses and gains', () => {
-  it('Strained loses 1 extra Energy; Inspired gains 1 extra Morale', () => {
+  it('Strained loses 1 extra Energy; Happy gains 1 extra Morale', () => {
     const s = fixtureGame();
     place(s, 'ash', 'T', { energy: 8, morale: 5 });
     addCondition(s, ash(s), 'strained', 1, 'days', 'test');
-    addCondition(s, ash(s), 'inspired', 1, 'days', 'test');
+    addCondition(s, ash(s), 'happy', 1, 'days', 'test');
     changeStat(s, ash(s), 'energy', -1, 'test');
     changeStat(s, ash(s), 'morale', 1, 'test');
     expect(ash(s).stats).toMatchObject({ energy: 6, morale: 7 });

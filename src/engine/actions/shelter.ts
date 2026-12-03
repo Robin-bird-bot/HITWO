@@ -4,6 +4,7 @@
  * src/engine/items/shelters.ts for what a shelter does while it's up.
  */
 import { ITEMS } from '../../content/items';
+import { fireTileShelter } from '../effects';
 import { bagSlots } from '../inventory';
 import { deploymentsOf, packUpShelter, setUpShelterOn, shelterOn } from '../items/shelters';
 import { qualityOf } from '../items/make';
@@ -42,6 +43,8 @@ export function applySetUpShelter(state: GameState, action: SetUpAction): void {
       item.uid,
       qualityOf(item),
     );
+    // Everyone on the tile hears of it (Doghouse III).
+    fireTileShelter(state, hiker.tileId);
   }
 }
 

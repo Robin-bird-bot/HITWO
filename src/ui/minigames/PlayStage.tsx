@@ -73,7 +73,12 @@ export function PlayStage({
   }
   return (
     <>
-      <Game settings={settings} hikers={ordered} seed={seed} onDone={setResult} />
+      <Game
+        settings={settings}
+        hikers={ordered}
+        seed={seed}
+        onDone={(r) => setResult({ ...r, order })}
+      />
       {result && (
         <EndScreen
           result={result}

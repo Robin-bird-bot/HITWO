@@ -52,6 +52,11 @@ interface MapTileProps {
   onGuess?(): void;
   /** Settings → Testing → Show placed cards: show the card placed here, still hidden. */
   showPlaced?: boolean;
+  /**
+   * Traveller II (44-phase-12g.md, section 13): the card here waits for this
+   * hiker, by name; it opens if they stay. Its icon shows with a WAITING tag.
+   */
+  waiting?: string;
   /** The checkpoint: its number (1, 2…), whether it's the summit, and who has checked in. */
   checkpoint?: CheckpointInfo;
   /** A drop spot for a dragged hiker (see ui/drag): marks whether it would take them. */
@@ -88,6 +93,7 @@ export function MapTile({
   onInfoboard,
   onGuess,
   showPlaced,
+  waiting,
   checkpoint = { number: 1, summit: false, checkedIn: 0, total: 4 },
   drop,
   illustrated,
@@ -261,8 +267,13 @@ export function MapTile({
         </div>
       ) : null}
 
-      {tile.revealedCard && !tile.revealedCard.hidden && !tile.visited && (
-        <RevealedIcon cardId={tile.revealedCard.cardId} known={known} onOpen={onRevealed} />
+      {tile.revealedCard && !tile.revealedCard.hidden && (!tile.visited || waiting) && (
+        <RevealedIcon
+          cardId={tile.revealedCard.cardId}
+          known={known}
+          onOpen={onRevealed}
+          {...(waiting ? { waiting } : {})}
+        />
       )}
       {showPlaced && tile.revealedCard?.hidden && !tile.visited && (
         <PlacedName cardId={tile.revealedCard.cardId} alternative={tile.revealedCard.alternative} />
@@ -540,22 +551,30 @@ function RevealedIcon({
   cardId,
   known,
   onOpen,
+  waiting,
 }: {
   cardId: string;
   known: string | undefined;
   onOpen: (() => void) | undefined;
+  waiting?: string;
 }) {
   const card = CARDS[cardId];
   const kind = card?.kind ?? 'challenge';
   const name = card?.name ?? 'A card';
   const what = kind === 'opportunity' ? 'Opportunity' : kind === 'trial' ? 'Trial' : 'Challenge';
+  const tip = waiting
+    ? `${what} waiting: it happens if ${waiting} stays here.`
+    : `${what} found here: tap to read it.`;
   return (
     <button
       type="button"
       className={styles.revealed}
       data-kind={kind}
-      {...tipProps(`${what} found here: tap to read it.`, known ?? name)}
-      aria-label={`Revealed here: ${name}. Read the card`}
+      data-waiting={waiting ? true : undefined}
+      {...tipProps(tip, known ?? name)}
+      aria-label={
+        waiting ? `Waiting here: ${name}. Read the card` : `Revealed here: ${name}. Read the card`
+      }
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => {
         e.stopPropagation();
@@ -567,6 +586,7 @@ function RevealedIcon({
         size={17}
         strokeWidth={2.5}
       />
+      {waiting && <span className={styles.waitingTag}>WAITING</span>}
     </button>
   );
 }

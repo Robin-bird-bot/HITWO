@@ -205,9 +205,10 @@ function frameOf(colors: readonly string[]): readonly [string, string, string] {
 /**
  * The designed hikers (with trees): the collector's numbers. The first ten in
  * roster order, then each later one after them as they arrive (Phase 12e:
- * Duke No. 11, Brutus No. 12; 42-phase-12e.md, section 18).
+ * Duke No. 11, Brutus No. 12; 42-phase-12e.md, section 18. Phase 12g: the
+ * five new hikers No. 13 to 17 in 44-phase-12g.md's order, section 13).
  */
-const LATER: readonly string[] = ['duke', 'brutus'];
+const LATER: readonly string[] = ['duke', 'brutus', 'hershal', 'sinjon', 'erin', 'anni', 'catie'];
 export const DESIGNED: readonly string[] = [
   ...ROSTER.filter((h) => !h.locked && TREES_BY_HIKER.has(h.id) && !LATER.includes(h.id)).map(
     (h) => h.id,

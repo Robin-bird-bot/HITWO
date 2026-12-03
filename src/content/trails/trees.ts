@@ -173,6 +173,22 @@ const dukePacker = step('duke-packer');
 const brutusCrafter = step('brutus-crafter');
 const brutusScavenger = step('brutus-scavenger');
 const brutusJack = step('brutus-jack');
+// Phase 12g (44-phase-12g.md, section 13): Wyatt's five new hikers.
+const hershalWatcher = step('hershal-watcher');
+const hershalSupport = step('hershal-support');
+const hershalEntertainer = step('hershal-entertainer');
+const sinjonHardy = step('sinjon-hardy');
+const sinjonNaturalist = step('sinjon-naturalist');
+const sinjonSupport = step('sinjon-support');
+const erinArchitect = step('erin-architect');
+const erinCrafter = step('erin-crafter');
+const erinSupport = step('erin-support');
+const anniChef = step('anni-chef');
+const anniCrafter = step('anni-crafter');
+const anniTrekker = step('anni-trekker');
+const catieHardy = step('catie-hardy');
+const catieCrafter = step('catie-crafter');
+const catieEntertainer = step('catie-entertainer');
 
 const LP = B.leashPuller;
 const copyBase =
@@ -349,6 +365,153 @@ const redTop = `Being brought along by Cody’s or Duke’s Move All costs ${B.r
 const begTop = `When another hiker on Scarlet’s tile eats, she gains +${at(B.beggar.gain, 4)} Appetite.`;
 const begEnergy = `When another hiker on Scarlet’s tile eats, she gains +${at(B.beggar.gain, 4)} Energy.`;
 const begShare = 'Whatever she gains by begging, Cody and Duke on her tile gain too.';
+
+// ── Phase 12g: Hershal, Sinjon, Erin, Anni and Catie (44-phase-12g.md, section 13) ──
+// The words are prototype/data.js's, with the numbers from BALANCE.trails.
+
+const GD = B.guardDog;
+const guardText = (appetite: number | null, share: number) =>
+  appetite === null
+    ? `Always on, for nothing: every hiker on Hershal’s tile is ${pct(share)} less likely to be hit by tonight’s night event.`
+    : `For ${appetite} Appetite, every hiker on Hershal’s tile is ${pct(share)} less likely to be hit by tonight’s night event.`;
+const GD_TOP = at(GD.shield, 4);
+const guardIII = (l: number) =>
+  l >= 3
+    ? `Always on: every hiker in the party is ${pct(GD_TOP)} less likely to be hit by a night event.`
+    : `Always on: hikers on Hershal’s tile and ${at(B.guardDogIII.tiles, l)} tile${at(B.guardDogIII.tiles, l) === 1 ? '' : 's'} next to it are ${pct(GD_TOP)} less likely to be hit by a night event.`;
+const wiseText = (l: number) =>
+  l >= 4
+    ? `Each time Hershal earns XP, he earns ${at(B.wise.xp, 4)} more, and then it’s doubled.`
+    : `Each time Hershal earns XP, he earns ${at(B.wise.xp, l)} more.`;
+const wiseII = (who: string) =>
+  `Each time ${who} earns XP, they earn ${B.wiseII.xp} more, and then it’s doubled.`;
+const wiseIII = (l: number) =>
+  `Each level-up roll gives ${at(B.wiseIII.points, l)} more skill point${at(B.wiseIII.points, l) === 1 ? '' : 's'}.`;
+const peaceText = (l: number) =>
+  `While Hershal has 10 Morale, each Morale loss of a Dog on his tile has a ${pct(at(B.peacekeeper.chance, l))} chance not to happen.`;
+const PEACE_II = [
+  '',
+  `While Hershal has ${at(B.peacekeeperII.atLeast, 1)} or more Morale, Dogs on his tile don’t lose Morale.`,
+  `While Hershal has ${at(B.peacekeeperII.atLeast, 2)} or more Morale, Dogs on his tile don’t lose Morale.`,
+  'Dogs on Hershal’s tile never lose Morale.',
+  'Hikers on Hershal’s tile never lose Morale.',
+];
+const upliftText = (l: number) =>
+  `While Hershal has 10 Morale, each hiker on his tile has a ${pct(at(B.uplifting.chance, l))} chance to gain 1 Morale at the start of each phase.`;
+
+const FLUFF = [
+  '',
+  'The first challenge Sinjon fails takes nothing from him. Then it’s off until the next biome.',
+  'The first challenge Sinjon fails takes nothing from him or the hiker after him in the order. Then it’s off until the next biome.',
+  'The first challenge Sinjon fails takes nothing from any hiker on his tile. Then it’s off until the next biome.',
+  'The first challenge Sinjon fails takes nothing from any hiker on or next to his tile. Then it’s off until the next biome.',
+];
+const fluffII = (l: number) =>
+  `Fluff Armor can come back on ${at(B.fluffArmorII.days, l)} days after it’s used, or at the next biome.`;
+const FLUFF_III = [
+  '',
+  `When Fluff Armor is used, Sinjon gains ${B.fluffArmorIII.fur} Fur.`,
+  `When Fluff Armor is used, Sinjon gains ${B.fluffArmorIII.fur} Fur and is Motivated for a phase.`,
+];
+const dogText = (l: number) =>
+  `On a tile with a shelter, Sinjon has +${at(B.doghouse.luck, l)} Luck.`;
+const DOG_II = [
+  '',
+  `On a tile with a shelter, Sinjon and every hiker on his tile have +${B.doghouseII.luck} Luck.`,
+  `Every hiker on a tile with a shelter has +${B.doghouseII.luck} Luck.`,
+];
+const DOG_III = `Every hiker on a tile with a shelter has +${B.doghouseII.luck} Luck. The first phase a shelter is put down on Sinjon’s tile, he’s Motivated.`;
+const pillowText = (chance: number, energy: number) =>
+  `Each hiker who sleeps on Sinjon’s tile has a ${pct(chance)} chance to gain ${energy} Energy.`;
+const PILLOW_TOP = at(B.pillow.chance, 4);
+const PILLOW_III = [
+  '',
+  'Pillow also makes them Energized for a phase.',
+  'Pillow also makes them Energized and Motivated for a phase.',
+];
+
+const artistText = (l: number) =>
+  `Crafting gets ${at(B.artist.flips, l)} more flip${at(B.artist.flips, l) === 1 ? '' : 's'}.`;
+const artistII = (who: string, l: number) =>
+  `Crafting gets ${at(B.artist.flips, 2)} more flips. Items ${who} crafts get +${at(B.artistII.quality, l)} Quality (at most 5).`;
+const artistIII = (who: string, l: number) =>
+  `Crafting gets ${at(B.artist.flips, 2)} more flips, and items ${who} crafts get +${at(B.artistII.quality, 2)} Quality. Each card in her deal is a tier higher ${pct(at(B.artistIII.higher, l))} of the time.`;
+/** The Artist Path (Erin's and Catie's: Wyatt, "the paths are supposed to be repeated"). */
+function artistPath(make: ReturnType<typeof step>, who: string): [TrailStep, TrailStep, TrailStep] {
+  const a = make(1, 'Artist', {
+    step: 'new',
+    kind: 'passive',
+    text: artistText(1),
+    levels: [lv(artistText(2), `${at(B.artist.flips, 2)} more flips`)],
+  });
+  const b = make(2, 'Artist II', {
+    step: 'upgrade',
+    kind: 'passive',
+    upgrades: a.id,
+    text: artistII(who, 1),
+    changed: [`+${at(B.artistII.quality, 1)} Quality`],
+    levels: [lv(artistII(who, 2), `+${at(B.artistII.quality, 2)} Quality`)],
+  });
+  const c = make(3, 'Artist III', {
+    step: 'upgrade',
+    kind: 'passive',
+    upgrades: b.id,
+    text: artistIII(who, 1),
+    changed: [pct(at(B.artistIII.higher, 1))],
+    levels: [lv(artistIII(who, 2), pct(at(B.artistIII.higher, 2)))],
+  });
+  return [a, b, c];
+}
+const CHATTER = [
+  '',
+  `While Erin sits by the fire, hikers on her tile are ${pct(at(B.chatter.shield, 1))} less likely to be hit by tonight’s night event.`,
+  `While Erin sits by the fire, hikers on her tile and the tiles next to it are ${pct(at(B.chatter.shield, 2))} less likely to be hit by tonight’s night event.`,
+  `While Erin sits by the fire, hikers up to ${at(B.chatter.reach, 3)} tiles away are ${pct(at(B.chatter.shield, 3))} less likely to be hit by tonight’s night event.`,
+];
+const CHATTER_II = [
+  '',
+  'When Erin gains Morale by the fire, every hiker on her tile gains it too.',
+  `When Erin gains Morale by the fire, she gains ${B.chatterII.extra} more, and every hiker on her tile gains it too.`,
+];
+const instructorText = (l: number) =>
+  `For ${at(B.instructor.morale, l)} Morale, a hiker on Erin’s tile gets another action this phase.`;
+
+const wineText = (l: number) =>
+  `Each food card in Anni’s crafting deal has a ${pct(at(B.wineExpert.chance, l))} chance to be a drink of the same tier.`;
+const WINE_TOP = wineText(3);
+const wineFlips = (l: number) =>
+  l >= 2
+    ? ` Crafting food gets ${at(B.wineExpertII.flips, l)} more flip${at(B.wineExpertII.flips, l) === 1 ? '' : 's'}.`
+    : '';
+const wineOff = (l: number) =>
+  `Drink cards in her deal turn into food at the same chance.${wineFlips(l)}`;
+const WINE_III = [
+  '',
+  `A card Wine Expert turned gets +${at(B.wineExpertIII.quality, 1)} Quality.`,
+  `A card Wine Expert turned gets +${at(B.wineExpertIII.quality, 2)} Quality and +${at(B.wineExpertIII.tiers, 2)} tier.`,
+  `A card Wine Expert turned gets +${at(B.wineExpertIII.quality, 3)} Quality and +${at(B.wineExpertIII.tiers, 3)} tier.`,
+];
+const travelText = (l: number) =>
+  `For ${at(B.traveller.energy, l)} Energy, Anni can move again this phase.`;
+const planeText = (l: number) =>
+  `For ${at(B.planeTicket.energy, l)} Energy, Anni moves to any tile with another hiker on it.`;
+
+const nuggetText = (l: number) =>
+  `After Catie eats the last bite of a food or drink, she gets Puked Nuggets with ${at(B.nuggetPuker.bites, l)} bite${at(B.nuggetPuker.bites, l) === 1 ? '' : 's'}.`;
+const NUGGET_II = [
+  '',
+  `When Catie eats Puked Nuggets, she gains ${B.nuggetPukerII.morale} Morale.`,
+  `When Catie eats Puked Nuggets, she gains ${B.nuggetPukerII.morale} Morale and ${at(B.nuggetPukerII.energy, 2)} Energy.`,
+];
+const NUGGET_III = [
+  '',
+  'Catie can give Puked Nuggets away; anyone else who eats them gets Food Poisoning.',
+  'Catie can give Puked Nuggets away, and they’re safe to eat.',
+];
+const teacherText = (l: number) =>
+  `Sitting by the fire with Catie gives ${at(B.languageTeacher.xp, l)} more XP.`;
+const teacherII = (l: number) =>
+  `Sitting by the fire makes every hiker on Catie’s tile Inspired for ${at(B.languageTeacherII.phases, l)} phase${at(B.languageTeacherII.phases, l) === 1 ? '' : 's'}.`;
 
 export const HIKER_TREES: readonly HikerTrees[] = [
   {
@@ -1680,6 +1843,354 @@ export const HIKER_TREES: readonly HikerTrees[] = [
               'or the tiles next to it',
             ),
           ],
+        }),
+      ]),
+    ],
+  },
+
+  // ── Phase 12g (44-phase-12g.md, section 13): Wyatt's five new hikers ──
+  {
+    hikerId: 'hershal',
+    moraleType: 'homebody',
+    trees: [
+      tree('hershal-watcher', 'watcher', [
+        hershalWatcher(1, 'Guard Dog', {
+          step: 'new',
+          kind: 'usable',
+          uses: 'At night',
+          text: guardText(GD.appetite, at(GD.shield, 1)),
+          levels: [2, 3, 4].map((l) =>
+            lv(guardText(GD.appetite, at(GD.shield, l)), pct(at(GD.shield, l))),
+          ),
+        }),
+        hershalWatcher(2, 'Guard Dog II', {
+          step: 'upgrade',
+          kind: 'usable',
+          uses: 'At night',
+          upgrades: 'hershal-watcher-t1',
+          text: guardText(at(B.guardDogII.appetite, 1), GD_TOP),
+          changed: [`${at(B.guardDogII.appetite, 1)} Appetite`],
+          levels: [
+            lv(
+              guardText(at(B.guardDogII.appetite, 2), GD_TOP),
+              `${at(B.guardDogII.appetite, 2)} Appetite`,
+            ),
+            lv(guardText(null, GD_TOP), 'Always on, for nothing'),
+          ],
+        }),
+        hershalWatcher(3, 'Guard Dog III', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'hershal-watcher-t2',
+          text: guardIII(1),
+          changed: [`${at(B.guardDogIII.tiles, 1)} tile next to it`],
+          levels: [
+            lv(guardIII(2), `${at(B.guardDogIII.tiles, 2)} tiles`),
+            lv(guardIII(3), 'every hiker in the party'),
+          ],
+        }),
+      ]),
+      tree('hershal-support', 'support', [
+        hershalSupport(1, 'Wise', {
+          step: 'new',
+          kind: 'passive',
+          text: wiseText(1),
+          levels: [
+            lv(wiseText(2), `${at(B.wise.xp, 2)} more`),
+            lv(wiseText(3), `${at(B.wise.xp, 3)} more`),
+            lv(wiseText(4), 'doubled'),
+          ],
+        }),
+        hershalSupport(2, 'Wise II', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'hershal-support-t1',
+          text: wiseII('a hiker on Hershal’s tile'),
+          changed: ['a hiker on Hershal’s tile'],
+          levels: [lv(wiseII('any hiker'), 'any hiker')],
+        }),
+        hershalSupport(3, 'Wise III', {
+          step: 'new',
+          kind: 'passive',
+          text: wiseIII(1),
+          levels: [lv(wiseIII(2), `${at(B.wiseIII.points, 2)} more`)],
+        }),
+      ]),
+      tree('hershal-entertainer', 'entertainer', [
+        hershalEntertainer(1, 'Peacekeeper', {
+          step: 'new',
+          kind: 'passive',
+          text: peaceText(1),
+          levels: [2, 3].map((l) => lv(peaceText(l), pct(at(B.peacekeeper.chance, l)))),
+        }),
+        hershalEntertainer(2, 'Peacekeeper II', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'hershal-entertainer-t1',
+          text: PEACE_II[1]!,
+          changed: [`${at(B.peacekeeperII.atLeast, 1)} or more`],
+          levels: [
+            lv(PEACE_II[2]!, `${at(B.peacekeeperII.atLeast, 2)} or more`),
+            lv(PEACE_II[3]!, 'never'),
+            lv(PEACE_II[4]!, 'Hikers'),
+          ],
+        }),
+        hershalEntertainer(3, 'Uplifting', {
+          step: 'new',
+          kind: 'passive',
+          text: upliftText(1),
+          levels: [lv(upliftText(2), pct(at(B.uplifting.chance, 2)))],
+        }),
+      ]),
+    ],
+  },
+  {
+    hikerId: 'sinjon',
+    moraleType: 'energetic',
+    trees: [
+      tree('sinjon-hardy', 'hardy', [
+        sinjonHardy(1, 'Fluff Armor', {
+          step: 'new',
+          kind: 'toggle',
+          uses: 'Once a biome',
+          on: FLUFF[1]!,
+          off: 'Nothing.',
+          levels: [
+            lvt(FLUFF[2]!, 'Nothing.', 'or the hiker after him in the order'),
+            lvt(FLUFF[3]!, 'Nothing.', 'any hiker on his tile'),
+            lvt(FLUFF[4]!, 'Nothing.', 'on or next to his tile'),
+          ],
+        }),
+        sinjonHardy(2, 'Fluff Armor II', {
+          step: 'upgrade',
+          kind: 'toggle',
+          upgrades: 'sinjon-hardy-t1',
+          on: `${FLUFF[4]!} ${fluffII(1)}`,
+          off: 'Nothing.',
+          changed: [`${at(B.fluffArmorII.days, 1)} days`],
+          levels: [
+            lvt(`${FLUFF[4]!} ${fluffII(2)}`, 'Nothing.', `${at(B.fluffArmorII.days, 2)} days`),
+          ],
+        }),
+        sinjonHardy(3, 'Fluff Armor III', {
+          step: 'new',
+          kind: 'passive',
+          text: FLUFF_III[1]!,
+          levels: [lv(FLUFF_III[2]!, 'Motivated')],
+        }),
+      ]),
+      tree('sinjon-naturalist', 'naturalist', [
+        sinjonNaturalist(1, 'Doghouse', {
+          step: 'new',
+          kind: 'passive',
+          text: dogText(1),
+          levels: [lv(dogText(2), `+${at(B.doghouse.luck, 2)} Luck`)],
+        }),
+        sinjonNaturalist(2, 'Doghouse II', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'sinjon-naturalist-t1',
+          text: DOG_II[1]!,
+          changed: ['every hiker on his tile'],
+          levels: [lv(DOG_II[2]!, 'Every hiker')],
+        }),
+        sinjonNaturalist(3, 'Doghouse III', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'sinjon-naturalist-t2',
+          text: DOG_III,
+          changed: ['Motivated'],
+        }),
+      ]),
+      tree('sinjon-support', 'support', [
+        sinjonSupport(1, 'Pillow', {
+          step: 'new',
+          kind: 'passive',
+          text: pillowText(at(B.pillow.chance, 1), 1),
+          levels: [2, 3, 4].map((l) =>
+            lv(pillowText(at(B.pillow.chance, l), 1), pct(at(B.pillow.chance, l))),
+          ),
+        }),
+        sinjonSupport(2, 'Pillow II', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'sinjon-support-t1',
+          text: pillowText(PILLOW_TOP, at(B.pillowII.energy, 1)),
+          changed: [`${at(B.pillowII.energy, 1)} Energy`],
+          levels: [
+            lv(
+              pillowText(PILLOW_TOP, at(B.pillowII.energy, 2)),
+              `${at(B.pillowII.energy, 2)} Energy`,
+            ),
+          ],
+        }),
+        sinjonSupport(3, 'Pillow III', {
+          step: 'new',
+          kind: 'passive',
+          text: PILLOW_III[1]!,
+          levels: [lv(PILLOW_III[2]!, 'Motivated')],
+        }),
+      ]),
+    ],
+  },
+  {
+    hikerId: 'erin',
+    moraleType: 'extrovert',
+    trees: [
+      tree(
+        'erin-architect',
+        'architect',
+        crafts(erinArchitect, 'Erin', 'shelters', [
+          'Artisan Architect',
+          'Experienced Architect',
+          'Master Architect',
+        ]),
+      ),
+      tree('erin-crafter', 'crafter', artistPath(erinCrafter, 'Erin')),
+      tree('erin-support', 'support', [
+        erinSupport(1, 'Chatter', {
+          step: 'new',
+          kind: 'passive',
+          text: CHATTER[1]!,
+          levels: [
+            {
+              text: CHATTER[2]!,
+              changed: [pct(at(B.chatter.shield, 2)), 'and the tiles next to it'],
+            },
+            {
+              text: CHATTER[3]!,
+              changed: [pct(at(B.chatter.shield, 3)), `up to ${at(B.chatter.reach, 3)} tiles away`],
+            },
+          ],
+        }),
+        erinSupport(2, 'Chatter II', {
+          step: 'new',
+          kind: 'passive',
+          text: CHATTER_II[1]!,
+          levels: [lv(CHATTER_II[2]!, `${B.chatterII.extra} more`)],
+        }),
+        erinSupport(3, 'Instructor', {
+          step: 'new',
+          kind: 'usable',
+          uses: '1 per day',
+          text: instructorText(1),
+          levels: [2, 3].map((l) => lv(instructorText(l), `${at(B.instructor.morale, l)} Morale`)),
+        }),
+      ]),
+    ],
+  },
+  {
+    hikerId: 'anni',
+    moraleType: 'wanderlust',
+    trees: [
+      // Wyatt: the same path as Gdog's, word for word.
+      tree(
+        'anni-chef',
+        'chef',
+        crafts(anniChef, 'Anni', 'food', ['Artisan Chef', 'Experienced Chef', 'Master Chef']),
+      ),
+      tree('anni-crafter', 'crafter', [
+        anniCrafter(1, 'Wine Expert', {
+          step: 'new',
+          kind: 'passive',
+          text: wineText(1),
+          levels: [2, 3].map((l) => lv(wineText(l), pct(at(B.wineExpert.chance, l)))),
+        }),
+        anniCrafter(2, 'Wine Expert II', {
+          step: 'upgrade',
+          kind: 'toggle',
+          upgrades: 'anni-crafter-t1',
+          on: WINE_TOP,
+          off: wineOff(1),
+          changed: [wineOff(1)],
+          levels: [2, 3].map((l) =>
+            lvt(
+              `${WINE_TOP}${wineFlips(l)}`,
+              wineOff(l),
+              `${at(B.wineExpertII.flips, l)} more flip${at(B.wineExpertII.flips, l) === 1 ? '' : 's'}`,
+            ),
+          ),
+        }),
+        anniCrafter(3, 'Wine Expert III', {
+          step: 'new',
+          kind: 'passive',
+          text: WINE_III[1]!,
+          levels: [
+            lv(WINE_III[2]!, `+${at(B.wineExpertIII.tiers, 2)} tier`),
+            lv(WINE_III[3]!, `+${at(B.wineExpertIII.quality, 3)} Quality`),
+          ],
+        }),
+      ]),
+      tree('anni-trekker', 'trekker', [
+        anniTrekker(1, 'Traveller', {
+          step: 'new',
+          kind: 'usable',
+          uses: '1 per phase',
+          text: travelText(1),
+          levels: [2, 3].map((l) => lv(travelText(l), `${at(B.traveller.energy, l)} Energy`)),
+        }),
+        anniTrekker(2, 'Traveller II', {
+          step: 'new',
+          kind: 'passive',
+          text: 'Moving on with Traveller, the tile she passes through is revealed but nothing happens there. If she stays, it does.',
+          changed: ['nothing happens there'],
+        }),
+        anniTrekker(3, 'Plane Ticket', {
+          step: 'new',
+          kind: 'usable',
+          uses: 'Uses her action',
+          text: planeText(1),
+          levels: [lv(planeText(2), `${at(B.planeTicket.energy, 2)} Energy`)],
+        }),
+      ]),
+    ],
+  },
+  {
+    hikerId: 'catie',
+    moraleType: 'foody',
+    trees: [
+      tree('catie-hardy', 'hardy', [
+        catieHardy(1, 'Nugget Puker', {
+          step: 'new',
+          kind: 'passive',
+          text: nuggetText(1),
+          levels: [2, 3].map((l) => lv(nuggetText(l), `${at(B.nuggetPuker.bites, l)} bites`)),
+        }),
+        catieHardy(2, 'Nugget Puker II', {
+          step: 'new',
+          kind: 'passive',
+          text: NUGGET_II[1]!,
+          changed: [`${B.nuggetPukerII.morale} Morale`],
+          levels: [lv(NUGGET_II[2]!, `${at(B.nuggetPukerII.energy, 2)} Energy`)],
+        }),
+        catieHardy(3, 'Nugget Puker III', {
+          step: 'new',
+          kind: 'passive',
+          text: NUGGET_III[1]!,
+          changed: ['give Puked Nuggets away'],
+          levels: [lv(NUGGET_III[2]!, 'safe to eat')],
+        }),
+      ]),
+      tree('catie-crafter', 'crafter', artistPath(catieCrafter, 'Catie')),
+      tree('catie-entertainer', 'entertainer', [
+        catieEntertainer(1, 'Language Teacher', {
+          step: 'new',
+          kind: 'passive',
+          text: teacherText(1),
+          levels: [2, 3].map((l) => lv(teacherText(l), `${at(B.languageTeacher.xp, l)}`)),
+        }),
+        catieEntertainer(2, 'Language Teacher II', {
+          step: 'new',
+          kind: 'passive',
+          text: teacherII(1),
+          levels: [2, 3].map((l) =>
+            lv(teacherII(l), `${at(B.languageTeacherII.phases, l)} phases`),
+          ),
+        }),
+        catieEntertainer(3, 'Family Gathering', {
+          step: 'new',
+          kind: 'passive',
+          text: 'When every active hiker sits by the fire on the same tile, they’re all Motivated for a phase.',
         }),
       ]),
     ],

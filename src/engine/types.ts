@@ -471,6 +471,12 @@ export interface ItemInstance {
   colorway?: number;
   /** A Present: who wrapped it (Season of Giving). None for a starting bag's. */
   wrappedBy?: HikerId;
+  /**
+   * Puked Nuggets a Nugget Puker made (44-phase-12g.md, section 13): who made
+   * them. They stay in that hiker's bag until Nugget Puker III, and anyone
+   * else who eats them hears of it through the maker's steps.
+   */
+  madeBy?: HikerId;
   /** A Present: what's inside, set by the recipe it was wrapped with. */
   grade?: PresentGrade;
 }
@@ -1803,6 +1809,13 @@ export interface GameState {
    * are picked last for the next one's. Set when the party leaves a station.
    */
   lastPool?: string[];
+  /**
+   * Traveller II (44-phase-12g.md, section 13): a tile whose challenge or
+   * opportunity waits while the hiker who reached it can still move on. It
+   * opens when the phase ends with them still there; moving on leaves it
+   * shown for whoever comes next.
+   */
+  waiting?: { hikerId: HikerId; tileId: TileId };
   rng: RngState;
   /** 1 on the first day. */
   day: number;

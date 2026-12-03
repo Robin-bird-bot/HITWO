@@ -1234,6 +1234,536 @@ function confusedRoll(ctx: EffectContext, tier: 1 | 2 | 3): void {
 
 // ── Every step ─────────────────────────────────────────────────────────────
 
+// ── Phase 12g: Hershal, Sinjon, Erin, Anni and Catie (44-phase-12g.md, section 13) ──
+
+const MAX_MORALE = 10;
+const pctOf = (share: number) => Math.round(share * 100);
+/** Active hikers on the tiles next to this hiker's, the busiest tiles first, `n` tiles of them. */
+function nextTiles(ctx: QueryContext, n: number): Set<string> {
+  const counts = new Map<string, number>();
+  for (const h of ctx.state.hikers) {
+    if (h.status !== 'active' || ctx.distance(ctx.self.tileId, h.tileId) !== 1) continue;
+    counts.set(h.tileId, (counts.get(h.tileId) ?? 0) + 1);
+  }
+  return new Set(
+    [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, n)
+      .map(([id]) => id),
+  );
+}
+
+// Hershal: Guard Dog (a shield at night), Wise (XP), Peacekeeper and Uplifting (Morale).
+const GUARD = 'hershal-watcher-t1';
+const GUARD_II = 'hershal-watcher-t2';
+const GUARD_III = 'hershal-watcher-t3';
+/** Guarding tonight: the night it was used. */
+const guardedTonight = (ctx: QueryContext) => ctx.memo(ctx.self, 'guardDog') === ctx.state.day;
+function guardDog(label: string, appetiteOf: (ctx: QueryContext) => number | null): AbilityDef {
+  return {
+    id: 'guardDog',
+    label,
+    limit: { per: 'day', uses: 1 },
+    validate: (ctx) => {
+      const appetite = appetiteOf(ctx);
+      if (appetite === null) return 'Guard Dog is always on now.';
+      if (ctx.state.phase !== 'night') return 'Only at night.';
+      return appetite && ctx.self.stats.appetite < appetite
+        ? `Needs ${appetite} Appetite.`
+        : undefined;
+    },
+    apply(ctx) {
+      const appetite = appetiteOf(ctx) ?? 0;
+      if (appetite) ctx.changeStat(ctx.self, 'appetite', -appetite, label);
+      ctx.setMemo(ctx.self, 'guardDog', ctx.state.day);
+      ctx.note(ctx.self, label, `${ctx.self.name} keeps watch over the tile tonight.`);
+    },
+  };
+}
+const guardI: Hooks = {
+  nightShieldFor: (target, ctx) =>
+    guardedTonight(ctx) && target.tileId === ctx.self.tileId
+      ? pctOf(atLv(ctx, GUARD, B.guardDog.shield))
+      : 0,
+};
+const GUARD_TOP = B.guardDog.shield[B.guardDog.shield.length - 1] ?? 0.75;
+const guardII: Hooks = {
+  nightShieldFor: (target, ctx) =>
+    (stepLevelOf(ctx.self, GUARD_II) >= 3 || guardedTonight(ctx)) &&
+    target.tileId === ctx.self.tileId
+      ? pctOf(GUARD_TOP)
+      : 0,
+};
+const guardIII: Hooks = {
+  nightShieldFor: (target, ctx) => {
+    const level = stepLevelOf(ctx.self, GUARD_III);
+    if (level >= 3) return pctOf(GUARD_TOP);
+    if (target.tileId === ctx.self.tileId) return pctOf(GUARD_TOP);
+    return nextTiles(ctx, atLv(ctx, GUARD_III, B.guardDogIII.tiles)).has(target.tileId)
+      ? pctOf(GUARD_TOP)
+      : 0;
+  },
+};
+const guardIIAppetite = (ctx: QueryContext): number | null => {
+  const level = Math.max(1, stepLevelOf(ctx.self, GUARD_II));
+  return level >= 3 ? null : atLv(ctx, GUARD_II, B.guardDogII.appetite);
+};
+
+const WISE = 'hershal-support-t1';
+const WISE_II = 'hershal-support-t2';
+const WISE_III = 'hershal-support-t3';
+const wiseI: Hooks = {
+  modifyXp: (_q, ctx) => {
+    const level = stepLevelOf(ctx.self, WISE);
+    return {
+      source: 'Wise',
+      flat: atLv(ctx, WISE, B.wise.xp),
+      ...(level >= 4 ? { percent: 100 } : {}),
+    };
+  },
+};
+const WISE_BOOST = { source: 'Wise II', flat: B.wiseII.xp, percent: 100 };
+const wiseII: Hooks = {
+  // Level 1: everyone on Hershal's tile, him too; level 2: every hiker.
+  modifyXp: (_q, ctx) => (stepLevelOf(ctx.self, WISE_II) >= 2 ? undefined : WISE_BOOST),
+  modifyTileXp: (_q, _target, ctx) =>
+    stepLevelOf(ctx.self, WISE_II) >= 2 ? undefined : WISE_BOOST,
+  modifyPartyXp: (_q, _target, ctx) =>
+    stepLevelOf(ctx.self, WISE_II) >= 2 ? WISE_BOOST : undefined,
+};
+const wiseIII: Hooks = {
+  levelRollBonus: (ctx) => atLv(ctx, WISE_III, B.wiseIII.points),
+};
+
+const PEACE = 'hershal-entertainer-t1';
+const PEACE_II_ID = 'hershal-entertainer-t2';
+const UPLIFT = 'hershal-entertainer-t3';
+/** Peacekeeper: a Dog's Morale loss on his tile may not happen, while he has 10 Morale. */
+const peaceFor = (target: Hiker, q: { stat: string; delta: number }, ctx: QueryContext) =>
+  q.stat === 'morale' &&
+  q.delta < 0 &&
+  target.family === 'dog' &&
+  ctx.self.stats.morale >= MAX_MORALE
+    ? { blockChance: atLv(ctx, PEACE, B.peacekeeper.chance) }
+    : undefined;
+const peaceI: Hooks = {
+  modifyStatChange: (q, ctx) => peaceFor(ctx.self, q, ctx),
+  modifyTileStatChange: (q, ctx) => peaceFor(q.target, q, ctx),
+};
+/** Peacekeeper II: no Morale lost at all, from 8 Morale, then 5, then always; at level 4 any hiker's. */
+const peaceIIFor = (target: Hiker, q: { stat: string; delta: number }, ctx: QueryContext) => {
+  if (q.stat !== 'morale' || q.delta >= 0) return undefined;
+  const level = stepLevelOf(ctx.self, PEACE_II_ID);
+  if (level < 4 && target.family !== 'dog') return undefined;
+  return ctx.self.stats.morale >= atLv(ctx, PEACE_II_ID, B.peacekeeperII.atLeast)
+    ? { blockLoss: true as const }
+    : undefined;
+};
+const peaceII: Hooks = {
+  modifyStatChange: (q, ctx) => peaceIIFor(ctx.self, q, ctx),
+  modifyTileStatChange: (q, ctx) => peaceIIFor(q.target, q, ctx),
+};
+const uplifting: Hooks = {
+  onPhaseStart: (_e, ctx) => {
+    if (ctx.self.stats.morale < MAX_MORALE || ctx.self.status !== 'active') return;
+    const chance = atLv(ctx, UPLIFT, B.uplifting.chance);
+    for (const h of ctx.hikersOnTile(ctx.self.tileId)) {
+      if (h.status !== 'active' || h.stats.morale >= MAX_MORALE) continue;
+      if (ctx.roll(chance)) ctx.changeStat(h, 'morale', 1, 'Uplifting');
+    }
+  },
+};
+
+// Sinjon: Fluff Armor (a failed challenge takes nothing), Doghouse (Luck by shelters), Pillow (sleep).
+const FLUFF = 'sinjon-hardy-t1';
+const FLUFF_II = 'sinjon-hardy-t2';
+const FLUFF_III = 'sinjon-hardy-t3';
+const fluffOn: Hooks = {
+  waiveFailures: (e, ctx) => {
+    const me = ctx.self.id;
+    if (!e.failed.includes(me)) return [];
+    const level = Math.max(1, stepLevelOf(ctx.self, FLUFF));
+    const failed = new Set(e.failed);
+    let covered: string[];
+    if (level >= 4) {
+      covered = ctx.state.hikers
+        .filter((h) => failed.has(h.id) && ctx.distance(ctx.self.tileId, h.tileId) <= 1)
+        .map((h) => h.id);
+    } else if (level === 3) {
+      covered = ctx.state.hikers
+        .filter((h) => failed.has(h.id) && h.tileId === ctx.self.tileId)
+        .map((h) => h.id);
+    } else if (level === 2) {
+      const next = e.order[e.order.indexOf(me) + 1];
+      covered = [me, ...(next && failed.has(next) ? [next] : [])];
+    } else {
+      covered = [me];
+    }
+    // Used: off until the next biome (or, with II, a few days).
+    ctx.switchOff(FLUFF);
+    ctx.tally(ctx.self, 'fluffArmor', 1, 'biome');
+    ctx.setMemo(ctx.self, 'fluffArmorDay', ctx.state.day);
+    const names = covered
+      .map((id) => ctx.state.hikers.find((h) => h.id === id)?.name)
+      .filter(Boolean)
+      .join(' and ');
+    ctx.note(ctx.self, 'Fluff Armor', `Fluff Armor: the challenge takes nothing from ${names}.`);
+    // Fluff Armor III: Fur, and at level 2 Motivated.
+    const third = stepLevelOf(ctx.self, FLUFF_III);
+    if (third >= 1) {
+      ctx.gain(ctx.self, Array(B.fluffArmorIII.fur).fill('fur'), 'Fluff Armor III');
+      if (third >= 2) ctx.addCondition(ctx.self, 'motivated', 1, 'phases', 'Fluff Armor III');
+    }
+    return covered;
+  },
+};
+const fluffOff: Hooks = {
+  holdsToggleOff: (stepId, ctx) => {
+    if (stepId !== FLUFF && stepId !== FLUFF_II) return undefined;
+    if (ctx.used(ctx.self, 'fluffArmor', 'biome') === 0) return undefined;
+    const days = stepLevelOf(ctx.self, FLUFF_II) ? atLv(ctx, FLUFF_II, B.fluffArmorII.days) : 0;
+    const used = ctx.memo(ctx.self, 'fluffArmorDay') ?? ctx.state.day;
+    if (days && ctx.state.day - used >= days) return undefined;
+    return days
+      ? `Fluff Armor comes back on ${days} days after it’s used, or at the next biome.`
+      : 'Fluff Armor comes back on at the next biome.';
+  },
+};
+
+const DOGHOUSE = 'sinjon-naturalist-t1';
+const DOGHOUSE_II = 'sinjon-naturalist-t2';
+const DOGHOUSE_III = 'sinjon-naturalist-t3';
+const shelterOnTile = (ctx: QueryContext, tileId: string) =>
+  (ctx.state.section.tiles[tileId]?.shelters?.length ?? 0) > 0;
+const doghouseLuck = (ctx: QueryContext) => {
+  if (!shelterOnTile(ctx, ctx.self.tileId)) return undefined;
+  const n = atLv(ctx, DOGHOUSE, B.doghouse.luck);
+  return luckFrom('Doghouse', `Doghouse: +${n} Luck by a shelter`, n);
+};
+const doghouseI: Hooks = {
+  modifyScavenge: (_q, ctx) => doghouseLuck(ctx),
+  modifyCraft: (_q, ctx) => doghouseLuck(ctx),
+};
+/** Doghouse II: everyone on his tile by a shelter; at level 2 (and III), anyone by any shelter. */
+const doghouseFor = (target: Hiker, ctx: QueryContext, everywhere: boolean) => {
+  if (!shelterOnTile(ctx, target.tileId)) return undefined;
+  if (!everywhere && target.tileId !== ctx.self.tileId) return undefined;
+  const n = B.doghouseII.luck;
+  return luckFrom('Doghouse II', `Doghouse II: +${n} Luck by a shelter`, n);
+};
+const doghouseII: Hooks = {
+  modifyPartyScavenge: (_q, target, ctx) =>
+    doghouseFor(target, ctx, stepLevelOf(ctx.self, DOGHOUSE_II) >= 2),
+  modifyPartyCraft: (_q, target, ctx) =>
+    doghouseFor(target, ctx, stepLevelOf(ctx.self, DOGHOUSE_II) >= 2),
+};
+const doghouseIII: Hooks = {
+  modifyPartyScavenge: (_q, target, ctx) => doghouseFor(target, ctx, true),
+  modifyPartyCraft: (_q, target, ctx) => doghouseFor(target, ctx, true),
+  onTileShelter: (_e, ctx) => {
+    if (ctx.used(ctx.self, 'doghouse', 'phase') > 0) return;
+    ctx.tally(ctx.self, 'doghouse', 1, 'phase');
+    ctx.addCondition(ctx.self, 'motivated', 1, 'phases', 'Doghouse III');
+  },
+};
+
+const PILLOW = 'sinjon-support-t1';
+const PILLOW_II_ID = 'sinjon-support-t2';
+const PILLOW_III_ID = 'sinjon-support-t3';
+/** Pillow II rolls at Pillow's top chance. */
+const pillowTop = () => B.pillow.chance[B.pillow.chance.length - 1] ?? 0.5;
+/** A sleeper on Sinjon's tile (him too) may gain Energy, and with III a condition or two. */
+function pillowFor(ctx: EffectContext, sleeper: Hiker): void {
+  const second = stepLevelOf(ctx.self, PILLOW_II_ID);
+  const chance = second ? pillowTop() : atLv(ctx, PILLOW, B.pillow.chance);
+  const energy = second ? atLv(ctx, PILLOW_II_ID, B.pillowII.energy) : 1;
+  if (!ctx.roll(chance)) return;
+  ctx.changeStat(sleeper, 'energy', energy, second ? 'Pillow II' : 'Pillow');
+  const third = stepLevelOf(ctx.self, PILLOW_III_ID);
+  if (third >= 1)
+    ctx.addCondition(sleeper, 'energized', B.pillowIII.phases, 'phases', 'Pillow III');
+  if (third >= 2)
+    ctx.addCondition(sleeper, 'motivated', B.pillowIII.phases, 'phases', 'Pillow III');
+}
+const pillow: Hooks = {
+  onSleep: (ctx) => pillowFor(ctx, ctx.self),
+  onTileSleep: (e, ctx) => {
+    const sleeper = ctx.state.hikers.find((h) => h.id === e.sleeperId);
+    if (sleeper && sleeper.id !== ctx.self.id) pillowFor(ctx, sleeper);
+  },
+};
+
+// Erin: the Architect Path, Artist (with Catie), Chatter and Instructor.
+const ERIN_ARCHITECT = ['erin-architect-t1', 'erin-architect-t2', 'erin-architect-t3'];
+const architect = craftPath('shelter', ERIN_ARCHITECT);
+/** The Artist Path's three steps for one hiker: flips, then Quality, then a tier higher more often. */
+function artist(ids: readonly [string, string, string]): [Hooks, Hooks, Hooks] {
+  const flipsTop = B.artist.flips[B.artist.flips.length - 1] ?? 2;
+  const qualityTop = B.artistII.quality[B.artistII.quality.length - 1] ?? 2;
+  const flips = (n: number, source: string) => ({
+    source,
+    label: `${source}: +${n} flip${n === 1 ? '' : 's'}`,
+    tone: 'bonus' as const,
+    cards: n,
+  });
+  const quality = (n: number, source: string) => ({
+    source,
+    label: `${source}: +${n} Quality`,
+    tone: 'bonus' as const,
+    quality: n,
+  });
+  return [
+    { modifyCraft: (_q, ctx) => flips(atLv(ctx, ids[0], B.artist.flips), 'Artist') },
+    {
+      modifyCraft: (_q, ctx) => [
+        flips(flipsTop, 'Artist II'),
+        quality(atLv(ctx, ids[1], B.artistII.quality), 'Artist II'),
+      ],
+    },
+    {
+      modifyCraft: (_q, ctx) => [
+        flips(flipsTop, 'Artist III'),
+        quality(qualityTop, 'Artist III'),
+        {
+          source: 'Artist III',
+          label: `Artist III: a tier higher ${pct(atLv(ctx, ids[2], B.artistIII.higher))} of the time`,
+          tone: 'bonus' as const,
+          higher: atLv(ctx, ids[2], B.artistIII.higher),
+        },
+      ],
+    },
+  ];
+}
+const erinArtist = artist(['erin-crafter-t1', 'erin-crafter-t2', 'erin-crafter-t3']);
+
+const CHATTER_ID = 'erin-support-t1';
+const CHATTER_II_ID = 'erin-support-t2';
+const INSTRUCTOR = 'erin-support-t3';
+/** Sitting by the fire at night: Chatter's shield lasts for tonight's night event. */
+const fireTonight: Hooks = {
+  onSitByFire: (ctx) => {
+    if (ctx.state.phase === 'night') ctx.setMemo(ctx.self, 'fireNight', ctx.state.day);
+  },
+};
+const chatter: Hooks = merge(fireTonight, {
+  nightShieldFor: (target, ctx) => {
+    if (ctx.memo(ctx.self, 'fireNight') !== ctx.state.day) return 0;
+    const reach = atLv(ctx, CHATTER_ID, B.chatter.reach);
+    return ctx.distance(ctx.self.tileId, target.tileId) <= reach
+      ? pctOf(atLv(ctx, CHATTER_ID, B.chatter.shield))
+      : 0;
+  },
+});
+const chatterII: Hooks = {
+  fireShare: () => true,
+  fireMoraleBonus: (ctx) => (stepLevelOf(ctx.self, CHATTER_II_ID) >= 2 ? B.chatterII.extra : 0),
+};
+const instructor: AbilityDef = {
+  id: 'instructor',
+  label: 'Instructor',
+  limit: { per: 'day', uses: 1 },
+  choicesFor: (ctx) =>
+    others(ctx)
+      .filter((h) => h.acted && h.status === 'active')
+      .map((h) => ({ id: h.id, label: h.name })),
+  validate: (ctx) => {
+    const morale = atLv(ctx, INSTRUCTOR, B.instructor.morale);
+    return ctx.self.stats.morale < morale ? `Needs ${morale} Morale.` : undefined;
+  },
+  apply(ctx, choice) {
+    const who = ctx.state.hikers.find((h) => h.id === choice);
+    if (!who) return;
+    ctx.changeStat(ctx.self, 'morale', -atLv(ctx, INSTRUCTOR, B.instructor.morale), 'Instructor');
+    ctx.refundAction(who, 'Instructor');
+  },
+};
+
+// Anni: the Chef Path (Gdog's), Wine Expert, Traveller and Plane Ticket.
+const ANNI_CHEF = ['anni-chef-t1', 'anni-chef-t2', 'anni-chef-t3'];
+const anniChef = craftPath('food', ANNI_CHEF);
+const WINE = 'anni-crafter-t1';
+const WINE_II = 'anni-crafter-t2';
+const WINE_III = 'anni-crafter-t3';
+/** Wine Expert's swap: its chance from step I's level, its bonus from III's. */
+function wineSwap(ctx: QueryContext, from: 'food' | 'drink') {
+  const third = stepLevelOf(ctx.self, WINE_III);
+  return {
+    from,
+    chance: atLv(ctx, WINE, B.wineExpert.chance),
+    quality: third ? atLv(ctx, WINE_III, B.wineExpertIII.quality) : 0,
+    tiers: third ? atLv(ctx, WINE_III, B.wineExpertIII.tiers) : 0,
+  };
+}
+const wineMod = (ctx: QueryContext, from: 'food' | 'drink', flips: number): CraftModifier[] => [
+  {
+    source: 'Wine Expert',
+    label:
+      from === 'food'
+        ? 'Wine Expert: food cards may turn into drinks'
+        : 'Wine Expert (off): drink cards may turn into food',
+    tone: 'bonus',
+    swap: wineSwap(ctx, from),
+  },
+  ...(flips
+    ? [
+        {
+          source: 'Wine Expert II',
+          label: `Wine Expert II: +${flips} flip${flips === 1 ? '' : 's'}`,
+          tone: 'bonus' as const,
+          cards: flips,
+        },
+      ]
+    : []),
+];
+const wineI: Hooks = {
+  modifyCraft: (q, ctx) => (q.type === 'food' ? wineMod(ctx, 'food', 0) : undefined),
+};
+const wineII = (from: 'food' | 'drink'): Hooks => ({
+  modifyCraft: (q, ctx) =>
+    q.type === 'food' ? wineMod(ctx, from, atLv(ctx, WINE_II, B.wineExpertII.flips)) : undefined,
+});
+const TRAVELLER = 'anni-trekker-t1';
+const PLANE = 'anni-trekker-t3';
+const travellerCost = (ctx: QueryContext) => atLv(ctx, TRAVELLER, B.traveller.energy);
+const traveller: AbilityDef = {
+  id: 'traveller',
+  label: 'Traveller',
+  limit: { per: 'phase', uses: 1 },
+  validate: (ctx) => {
+    const energy = travellerCost(ctx);
+    return ctx.self.stats.energy < energy ? `Needs ${energy} Energy.` : undefined;
+  },
+  apply(ctx) {
+    ctx.changeStat(ctx.self, 'energy', -travellerCost(ctx), 'Traveller');
+    ctx.tally(ctx.self, 'travellerReady', 1, 'phase');
+    ctx.note(ctx.self, 'Traveller', `${ctx.self.name} can move again this phase.`);
+  },
+};
+/** Traveller's move: after the ability, one move this phase that doesn't use her action. */
+const travellerMove: Hooks = {
+  freeMove: (_q, ctx) =>
+    ctx.used(ctx.self, 'travellerReady', 'phase') > 0
+      ? { key: 'traveller', per: 'phase' }
+      : undefined,
+};
+/** Traveller II: what's on the tile she reaches waits while she can still move on. */
+const travellerII: Hooks = {
+  holdsArrival: (_e, ctx) =>
+    ctx.state.phase !== 'night' &&
+    ctx.used(ctx.self, 'travellerReady', 'phase') === 0 &&
+    ctx.self.stats.energy >= travellerCost(ctx),
+};
+const planeTicket: AbilityDef = {
+  id: 'planeTicket',
+  label: 'Plane Ticket',
+  limit: { per: 'phase', uses: 1 },
+  usesAction: true,
+  tileChoices: true,
+  choicesFor: (ctx) => {
+    const tiles = new Set(
+      ctx.state.hikers
+        .filter(
+          (h) => h.id !== ctx.self.id && h.status === 'active' && h.tileId !== ctx.self.tileId,
+        )
+        .map((h) => h.tileId),
+    );
+    return [...tiles].map((id) => ({
+      id,
+      label: ctx.state.hikers
+        .filter((h) => h.tileId === id && h.status === 'active')
+        .map((h) => h.name)
+        .join(', '),
+    }));
+  },
+  validate: (ctx, choice) => {
+    const energy = atLv(ctx, PLANE, B.planeTicket.energy);
+    if (ctx.self.stats.energy < energy) return `Needs ${energy} Energy.`;
+    if (
+      choice &&
+      !ctx.state.hikers.some(
+        (h) => h.id !== ctx.self.id && h.tileId === choice && h.status === 'active',
+      )
+    ) {
+      return 'Pick a tile with another hiker on it.';
+    }
+    return undefined;
+  },
+  apply(ctx, choice) {
+    if (!choice) return;
+    ctx.changeStat(ctx.self, 'energy', -atLv(ctx, PLANE, B.planeTicket.energy), 'Plane Ticket');
+    ctx.moveHiker(ctx.self, choice, 'Plane Ticket');
+  },
+};
+
+// Catie: Nugget Puker, Artist (Erin's), Language Teacher and Family Gathering.
+const NUGGET = 'catie-hardy-t1';
+const NUGGET_II_ID = 'catie-hardy-t2';
+const NUGGET_III_ID = 'catie-hardy-t3';
+const nuggetPuker: Hooks = {
+  onFoodFinished: (e, ctx) => {
+    // Eating Puked Nuggets doesn't make more.
+    if (e.itemId === 'pukedNuggets') return;
+    const bites = atLv(ctx, NUGGET, B.nuggetPuker.bites);
+    const made = ctx.makeInBag(
+      ctx.self,
+      'pukedNuggets',
+      { bites, madeBy: ctx.self.id },
+      'Nugget Puker',
+    );
+    if (!made) {
+      ctx.note(ctx.self, 'Nugget Puker', `${ctx.self.name}’s bag is full: no Puked Nuggets.`);
+    }
+  },
+};
+const nuggetPukerII: Hooks = {
+  onEat: (e, ctx) => {
+    if (e.itemId !== 'pukedNuggets') return;
+    ctx.changeStat(ctx.self, 'morale', B.nuggetPukerII.morale, 'Nugget Puker II');
+    const energy = atLv(ctx, NUGGET_II_ID, B.nuggetPukerII.energy);
+    if (energy) ctx.changeStat(ctx.self, 'energy', energy, 'Nugget Puker II');
+  },
+};
+const nuggetPukerIII: Hooks = {
+  freesMade: () => true,
+  onMadeEaten: (e, ctx) => {
+    if (stepLevelOf(ctx.self, NUGGET_III_ID) >= 2) return;
+    const eater = ctx.state.hikers.find((h) => h.id === e.eaterId);
+    if (eater) ctx.addCondition(eater, 'foodPoisoning', 1, 'days', 'Puked Nuggets');
+  },
+};
+const catieArtist = artist(['catie-crafter-t1', 'catie-crafter-t2', 'catie-crafter-t3']);
+const TEACHER = 'catie-entertainer-t1';
+const TEACHER_II = 'catie-entertainer-t2';
+const languageTeacher: Hooks = {
+  modifyTileXp: (q, target, ctx) =>
+    q.source === 'fire' && ctx.self.byFire && target.byFire
+      ? { source: 'Language Teacher', flat: atLv(ctx, TEACHER, B.languageTeacher.xp) }
+      : undefined,
+};
+const languageTeacherII: Hooks = {
+  onSitByFire: (ctx) => {
+    const phases = atLv(ctx, TEACHER_II, B.languageTeacherII.phases);
+    for (const h of ctx.hikersOnTile(ctx.self.tileId)) {
+      if (h.status === 'active')
+        ctx.addCondition(h, 'inspired', phases, 'phases', 'Language Teacher II');
+    }
+  },
+};
+/** Family Gathering: every active hiker by the fire on Catie's tile: all Motivated, once a phase. */
+function gathering(ctx: EffectContext): void {
+  const active = ctx.state.hikers.filter((h) => h.status === 'active');
+  const all = active.every((h) => h.tileId === ctx.self.tileId && h.byFire);
+  if (!all || active.length < 2 || ctx.used(ctx.self, 'familyGathering', 'phase') > 0) return;
+  ctx.tally(ctx.self, 'familyGathering', 1, 'phase');
+  for (const h of active) {
+    ctx.addCondition(h, 'motivated', B.familyGathering.phases, 'phases', 'Family Gathering');
+  }
+}
+const familyGathering: Hooks = {
+  onSitByFire: (ctx) => gathering(ctx),
+  onTileSitByFire: (_e, ctx) => gathering(ctx),
+};
+
 export const STEP_EFFECTS: Readonly<Record<string, StepEffect>> = {
   // Finn
   [LEASH]: { toggle: { on: leashOn, off: {} } },
@@ -1373,4 +1903,59 @@ export const STEP_EFFECTS: Readonly<Record<string, StepEffect>> = {
   [CONFUSED]: { hooks: { onStartOfDay: (ctx) => confusedRoll(ctx, 1) } },
   [CONFUSED_II]: { hooks: { onPhaseStart: (_e, ctx) => confusedRoll(ctx, 2) } },
   [CONFUSED_III]: { hooks: { onPhaseStart: (_e, ctx) => confusedRoll(ctx, 3) } },
+
+  // Phase 12g (44-phase-12g.md, section 13)
+  // Hershal
+  [GUARD]: {
+    ability: guardDog('Guard Dog', () => B.guardDog.appetite),
+    hooks: guardI,
+  },
+  [GUARD_II]: { ability: guardDog('Guard Dog II', guardIIAppetite), hooks: guardII },
+  [GUARD_III]: { hooks: guardIII },
+  [WISE]: { hooks: wiseI },
+  [WISE_II]: { hooks: wiseII },
+  [WISE_III]: { hooks: wiseIII },
+  [PEACE]: { hooks: peaceI },
+  [PEACE_II_ID]: { hooks: peaceII },
+  [UPLIFT]: { hooks: uplifting },
+  // Sinjon
+  [FLUFF]: { toggle: { on: fluffOn, off: fluffOff } },
+  [FLUFF_II]: { toggle: { on: fluffOn, off: fluffOff } },
+  [FLUFF_III]: { hooks: {} },
+  [DOGHOUSE]: { hooks: doghouseI },
+  [DOGHOUSE_II]: { hooks: doghouseII },
+  [DOGHOUSE_III]: { hooks: doghouseIII },
+  [PILLOW]: { hooks: pillow },
+  [PILLOW_II_ID]: { hooks: pillow },
+  [PILLOW_III_ID]: { hooks: {} },
+  // Erin
+  'erin-architect-t1': { hooks: architect[0]! },
+  'erin-architect-t2': { hooks: merge(architect[0]!, architect[1]!) },
+  'erin-architect-t3': { hooks: merge(architect[0]!, architect[1]!, architect[2]!) },
+  'erin-crafter-t1': { hooks: erinArtist[0] },
+  'erin-crafter-t2': { hooks: erinArtist[1] },
+  'erin-crafter-t3': { hooks: erinArtist[2] },
+  [CHATTER_ID]: { hooks: chatter },
+  [CHATTER_II_ID]: { hooks: chatterII },
+  [INSTRUCTOR]: { ability: instructor },
+  // Anni
+  'anni-chef-t1': { hooks: anniChef[0]! },
+  'anni-chef-t2': { hooks: merge(anniChef[0]!, anniChef[1]!) },
+  'anni-chef-t3': { hooks: merge(anniChef[0]!, anniChef[1]!, anniChef[2]!) },
+  [WINE]: { hooks: wineI },
+  [WINE_II]: { toggle: { on: wineII('food'), off: wineII('drink') } },
+  [WINE_III]: { hooks: {} },
+  [TRAVELLER]: { ability: traveller, hooks: travellerMove },
+  'anni-trekker-t2': { hooks: travellerII },
+  [PLANE]: { ability: planeTicket },
+  // Catie
+  [NUGGET]: { hooks: nuggetPuker },
+  [NUGGET_II_ID]: { hooks: nuggetPukerII },
+  [NUGGET_III_ID]: { hooks: nuggetPukerIII },
+  'catie-crafter-t1': { hooks: catieArtist[0] },
+  'catie-crafter-t2': { hooks: catieArtist[1] },
+  'catie-crafter-t3': { hooks: catieArtist[2] },
+  [TEACHER]: { hooks: languageTeacher },
+  [TEACHER_II]: { hooks: languageTeacherII },
+  'catie-entertainer-t3': { hooks: familyGathering },
 };

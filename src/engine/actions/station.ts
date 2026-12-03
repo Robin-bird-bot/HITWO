@@ -25,7 +25,7 @@ import { changeStat } from '../stats';
 import { buyPrice, marketMult, resourceSellPrice, saleCaps, sellPrice } from '../station/prices';
 import type { Action, GameState, Hiker, StationVisit } from '../types';
 import { findHiker, mustFindHiker } from './common';
-import { fireBiomeStart } from '../effects';
+import { boundItemReason, fireBiomeStart } from '../effects';
 import { placePool } from '../challenges/pool';
 
 type BuyAction = Extract<Action, { type: 'buy' }>;
@@ -158,7 +158,7 @@ export function validateSell(state: GameState, action: SellAction): string | und
     if (ITEMS[item.itemId]?.type === 'present' && !BALANCE.presents.sellable) {
       return 'The station doesn’t buy Presents.';
     }
-    return undefined;
+    return boundItemReason(state, hiker, item);
   }
   const r = action.resource;
   const n = action.count ?? 1;

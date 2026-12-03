@@ -68,6 +68,8 @@ interface MapViewProps {
   onGuessClick?(tileId: string): void;
   /** Settings → Testing → Show placed cards: every tile shows its placed card. */
   showPlaced?: boolean;
+  /** A card waiting for a hiker (Traveller II): its tile, and who it waits for. */
+  waiting?: { tileId: string; name: string };
   /** Scouting just happened: tiles swept, and maybe counts to show where. */
   fx?: ScoutFx[];
   /** Extra things in map space, over the tokens (Preview Next Trail's line picks). */
@@ -170,6 +172,7 @@ export function MapView({
   checkpointLabelOnHover,
   marks,
   onRevealedClick,
+  waiting,
   onWonderClick,
   onInfoboardClick,
   onGuessClick,
@@ -347,6 +350,7 @@ export function MapView({
                 ? { onInfoboard: onInfoboardClick }
                 : {})}
               {...(showPlaced ? { showPlaced } : {})}
+              {...(waiting?.tileId === t.id ? { waiting: waiting.name } : {})}
               checkpointLabelOnHover={checkpointLabelOnHover}
               onClick={reachOf(t.id) ? () => onTileClick(t.id) : undefined}
               {...(hikerDrag || itemDrag ? { drop: tileDrop.props(t.id) } : {})}

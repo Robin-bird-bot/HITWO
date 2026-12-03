@@ -36,6 +36,8 @@ export interface MinigameHiker {
  */
 export interface MinigameResult {
   safe: string[];
+  /** The order the hikers played in, from Line up (Fluff Armor needs it). */
+  order?: string[];
   hit: { hikerId: string; round: number }[];
   /** "2 passed, 1 failed" (every game now), or the old "1 safe, 2 hit". */
   wording?: 'safe-hit' | 'passed-failed';

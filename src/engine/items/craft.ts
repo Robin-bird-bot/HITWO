@@ -344,6 +344,10 @@ export interface CraftSetup {
   mods: CraftModifier[];
   /** Chaotic Crafter: a card's chance to be another type, and what it gains then. */
   otherType?: { chance: number; quality: number; tiers: number };
+  /** A card's chance to be a tier higher (Artist III raises it; 44-phase-12g.md, section 13). */
+  higher?: number;
+  /** Wine Expert: food cards turning into drinks (or, switched off, drinks into food). */
+  swap?: NonNullable<CraftModifier['swap']>;
 }
 
 export function craftSetup(state: GameState, hiker: Hiker, type: ItemTypeName): CraftSetup {
@@ -366,7 +370,23 @@ export function craftSetup(state: GameState, hiker: Hiker, type: ItemTypeName): 
     },
     mods,
     ...otherTypeOf(mods),
+    ...higherOf(mods),
+    ...swapOf(mods),
   };
+}
+
+/** The best chance of a card a tier higher among the modifiers (Artist III), if any. */
+function higherOf(mods: readonly CraftModifier[]): Pick<CraftSetup, 'higher'> {
+  const best = Math.max(0, ...mods.map((m) => m.higher ?? 0));
+  return best > 0 ? { higher: best } : {};
+}
+
+/** The best Wine Expert swap among the modifiers, if any. */
+function swapOf(mods: readonly CraftModifier[]): Pick<CraftSetup, 'swap'> {
+  const best = mods
+    .flatMap((m) => (m.swap ? [m.swap] : []))
+    .sort((a, b) => b.chance - a.chance || b.quality - a.quality || b.tiers - a.tiers)[0];
+  return best ? { swap: best } : {};
 }
 
 /** The best Chaotic Crafter among the modifiers, if any. */
@@ -414,10 +434,11 @@ export function dealCraft(
   const out: { itemId: ItemId; quality?: Quality; changed?: true }[] = [];
   for (let i = 0; i < cards; i++) {
     // A trinket card rolls its own tier (44-phase-12g.md, section 7.3).
+    const higher = Math.max(C.higher, setup.higher ?? 0);
     const want =
       type === 'trinket'
         ? trinketTier(state.rng)
-        : Math.min(C.maxTier, roll(state.rng, C.higher) ? tier + 1 : tier);
+        : Math.min(C.maxTier, roll(state.rng, higher) ? tier + 1 : tier);
     let all: ItemDef[] = [];
     for (let t = want; t >= 1 && !all.length; t--) all = craftableItems(type, t);
     if (!all.length) break;
@@ -428,6 +449,22 @@ export function dealCraft(
       from.map((d) => ({ item: d.id, weight: dealEntries(d) })),
     );
     const quality = craftQuality(state.rng, itemId, setup);
+    // Wine Expert (44-phase-12g.md, section 13): a food card becomes a drink of
+    // the same tier (switched off, a drink becomes food), with its bonus.
+    const swap = setup.swap;
+    const isDrink = !!ITEMS[itemId]?.drink;
+    if (
+      type === 'food' &&
+      swap &&
+      isDrink === (swap.from === 'drink') &&
+      roll(state.rng, swap.chance)
+    ) {
+      const turned = swappedCard(state, want, swap, setup);
+      if (turned) {
+        out.push(turned);
+        continue;
+      }
+    }
     // Chaotic Crafter (42-phase-12e.md, section 20): a random item of another type.
     const other = setup.otherType;
     if (other && roll(state.rng, other.chance)) {
@@ -440,6 +477,29 @@ export function dealCraft(
     out.push({ itemId, ...(quality ? { quality } : {}) });
   }
   return out;
+}
+
+/**
+ * Wine Expert's card: food of the other kind (a drink, or switched off a
+ * food) at this tier plus its tiers, with its Quality bonus; never above
+ * Quality 5 or Tier IV.
+ */
+function swappedCard(
+  state: GameState,
+  tier: number,
+  swap: NonNullable<CraftSetup['swap']>,
+  setup: CraftSetup,
+): { itemId: ItemId; quality?: Quality; changed: true } | undefined {
+  const wantDrink = swap.from === 'food';
+  let all: ItemDef[] = [];
+  for (let t = Math.min(C.maxTier, tier + swap.tiers); t >= 1 && !all.length; t--) {
+    all = craftableItems('food', t).filter((d) => !!d.drink === wantDrink);
+  }
+  if (!all.length) return undefined;
+  const itemId = pick(state.rng, all).id;
+  const rolled = craftQuality(state.rng, itemId, setup);
+  const quality = rolled ? (Math.min(5, rolled + swap.quality) as Quality) : undefined;
+  return { itemId, ...(quality ? { quality } : {}), changed: true };
 }
 
 /** A trinket card's tier, I to IV, by BALANCE.items.craft.trinketTierOdds. */
