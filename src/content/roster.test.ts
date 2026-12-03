@@ -16,6 +16,7 @@ import {
 import { TRAIT_LIST, TRAITS } from './traits';
 import DOC from '../../docs/design/07-characters.md?raw';
 import UPDATE from '../../docs/UPDATE-2026-11-20-phase-10b.md?raw';
+import PHASE_12G from '../../docs/design/44-phase-12g.md?raw';
 
 // ── Reading 07-characters.md ────────────────────────────────────────────────
 
@@ -96,11 +97,11 @@ function docHikers(): {
   return out;
 }
 
-/** The rows of the table under a heading. */
-function tableAfter(heading: string): string[][] {
-  const at = DOC.indexOf(heading);
+/** The rows of the table under a heading (in 07-characters.md, or another doc). */
+function tableAfter(heading: string, doc: string = DOC): string[][] {
+  const at = doc.indexOf(heading);
   if (at < 0) throw new Error(`No ${heading}`);
-  const rest = DOC.slice(at).split('\n');
+  const rest = doc.slice(at).split('\n');
   const start = rest.findIndex((l) => l.startsWith('|'));
   const rows: string[][] = [];
   for (const line of rest.slice(start + 2)) {
@@ -265,11 +266,21 @@ describe('the roster matches 07-characters.md', () => {
     }
   });
 
-  it('hidden difficulty for everyone', () => {
+  it('hidden difficulty for everyone (re-rated from the trees in 44-phase-12g.md, section 13)', () => {
     const rows = tableAfter('## Difficulty (hidden)');
     expect(rows).toHaveLength(44);
-    for (const [name, rating] of rows)
-      expect(hikerNamed(name ?? '').difficulty, name).toBe(Number(rating));
+    // 44 wins where they disagree: "Now" for the 17 hikers with trees.
+    const rerated = new Map(
+      tableAfter('### Difficulty, re-rated from the trees', PHASE_12G).map(([name, , now]) => [
+        name ?? '',
+        Number((now ?? '').replace(/[[\]]/g, '')),
+      ]),
+    );
+    expect(rerated.size).toBe(17);
+    for (const [name, rating] of rows) {
+      const want = rerated.get(name ?? '') ?? Number(rating);
+      expect(hikerNamed(name ?? '').difficulty, name).toBe(want);
+    }
   });
 
   it('households: the Family sort’s table; variants are Other unless given Holiday', () => {
@@ -370,10 +381,15 @@ describe('the roster’s rules', () => {
     expect(blockedBy(['grinch'], 'cody')).toBeUndefined();
   });
 
-  it('only the 12 hikers with Skill Trails can join; everyone else is locked (Phase 12e)', () => {
+  it('only the 17 hikers with Skill Trails can join; everyone else is locked (Phase 12g)', () => {
     const open = ROSTER.filter((h) => !h.locked).map((h) => h.id);
     expect(open.sort()).toEqual(
       [
+        'anni',
+        'catie',
+        'erin',
+        'hershal',
+        'sinjon',
         'brutus',
         'cody',
         'duke',
@@ -388,7 +404,7 @@ describe('the roster’s rules', () => {
         'wyatt',
       ].sort(),
     );
-    expect(canJoin([], 'hershal')).toBe(false);
+    expect(canJoin([], 'kai')).toBe(false);
     expect(canJoin([], 'duke')).toBe(true);
     expect(canJoin([], 'finn')).toBe(true);
     expect(canJoin(['finn'], 'finn')).toBe(false);

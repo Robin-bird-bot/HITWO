@@ -34,7 +34,7 @@ import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 34;
+export const SAVE_VERSION = 35;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -149,6 +149,15 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
       state.starred.recipes = [
         ...new Set(recipes.map((k) => (k.startsWith('basic:trinket:') ? 'basic:trinket:1' : k))),
       ];
+    }
+    return save;
+  },
+  // Phase 12g (44-phase-12g.md, section 13): what was Inspired is Happy now (the
+  // same effect); the new Inspired doubles XP.
+  34: (save) => {
+    const state = save as unknown as GameState;
+    for (const h of state.hikers ?? []) {
+      for (const c of h.conditions ?? []) if (c.id === 'inspired') c.id = 'happy';
     }
     return save;
   },

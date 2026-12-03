@@ -88,7 +88,7 @@ const ENTRIES: RosterHiker[] = [
     starter: true,
     // Phase 10.7: Skill Trails (src/content/trails/trees.ts) in place of slots.
     slots: [],
-    difficulty: 7,
+    difficulty: 6,
     portrait: 'wyatt',
     startingBag: NO_KIT,
   }),
@@ -116,7 +116,7 @@ const ENTRIES: RosterHiker[] = [
     starter: true,
     // Phase 10.7: Skill Trails (src/content/trails/trees.ts) in place of slots.
     slots: [],
-    difficulty: 2,
+    difficulty: 3,
     portrait: 'finn',
     startingBag: NO_KIT,
   }),
@@ -126,7 +126,7 @@ const ENTRIES: RosterHiker[] = [
     starter: true,
     // Phase 10.7: Skill Trails (src/content/trails/trees.ts) in place of slots.
     slots: [],
-    difficulty: 4,
+    difficulty: 2,
     portrait: 'gdog',
     startingBag: { blueprints: { count: 2, tier: 1, type: 'food' } },
   }),
@@ -136,7 +136,7 @@ const ENTRIES: RosterHiker[] = [
     starter: true,
     // Phase 10.7: Skill Trails (src/content/trails/trees.ts) in place of slots.
     slots: [],
-    difficulty: 5,
+    difficulty: 3,
     portrait: 'wink',
     startingBag: NO_KIT,
   }),
@@ -155,7 +155,7 @@ const ENTRIES: RosterHiker[] = [
     title: 'Probably Trespassing',
     starter: true,
     slots: [],
-    difficulty: 7,
+    difficulty: 5,
     portrait: 'sherman',
     startingBag: NO_KIT,
   }),
@@ -172,7 +172,7 @@ const ENTRIES: RosterHiker[] = [
     starter: true,
     // Phase 12e: Skill Trails instead of trait slots (42-phase-12e.md, section 20).
     slots: [],
-    difficulty: 3,
+    difficulty: 2,
     portrait: 'brutus',
     startingBag: NO_KIT,
   }),
@@ -182,28 +182,29 @@ const ENTRIES: RosterHiker[] = [
     title: 'The Middle Red',
     // Phase 12e: Skill Trails instead of trait slots (42-phase-12e.md, section 20).
     slots: [],
-    difficulty: 5,
+    difficulty: 3,
     portrait: 'duke',
     startingBag: NO_KIT,
   }),
   hiker('scarlet', 'Scarlet', 'dog', ['entertainer', 'hardy', 'follower'], {
     title: 'The Bossy Red',
     slots: [],
-    difficulty: 3,
+    difficulty: 4,
     portrait: 'scarlet',
     startingBag: NO_KIT,
   }),
-  hiker('hershal', 'Hershal', 'dog', ['support'], {
+  // Phase 12g (44-phase-12g.md, section 13): Skill Trails in place of slots.
+  hiker('hershal', 'Hershal', 'dog', ['watcher', 'support', 'entertainer'], {
     title: 'The Wise Old Man',
-    slots: slots('U mentor', 'U storyteller', 'M proudMentor'),
+    slots: [],
     difficulty: 3,
     portrait: 'hershal',
     startingBag: NO_KIT,
   }),
-  hiker('sinjon', 'Sinjon', 'dog', ['leader'], {
+  hiker('sinjon', 'Sinjon', 'dog', ['hardy', 'naturalist', 'support'], {
     title: 'Tough and Fluff',
-    slots: slots('T fluffArmor', 'U wise', 'M alpha'),
-    difficulty: 2,
+    slots: [],
+    difficulty: 3,
     portrait: 'sinjon',
     startingBag: NO_KIT,
   }),
@@ -264,11 +265,11 @@ const ENTRIES: RosterHiker[] = [
   }),
 
   // ── Humans ──
-  hiker('catie', 'Catie', 'human', ['crafter', 'entertainer'], {
+  hiker('catie', 'Catie', 'human', ['hardy', 'crafter', 'entertainer'], {
     voice: 'woman',
     title: 'The Artist',
-    // Action (crafting): +1 crafting, −1 scavenging.
-    slots: slots('U nuggetPuker', 'U artist', 'T/U linguist', 'M action:craft/scavenge'),
+    // Phase 12g (44-phase-12g.md, section 13): Skill Trails in place of slots.
+    slots: [],
     difficulty: 4,
     portrait: 'catie',
     startingBag: { blueprints: { count: 1, tier: 1 } },
@@ -289,10 +290,11 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'leah',
     startingBag: NO_KIT,
   }),
-  hiker('erin', 'Erin', 'human', ['crafter', 'support'], {
+  hiker('erin', 'Erin', 'human', ['architect', 'crafter', 'support'], {
     voice: 'woman',
     title: 'Modern Art',
-    slots: slots('U artisanArchitect', 'U collaborative', 'U teacher', 'M chatty'),
+    // Phase 12g (44-phase-12g.md, section 13): Skill Trails in place of slots.
+    slots: [],
     difficulty: 4,
     portrait: 'erin',
     startingBag: { blueprints: { count: 1, tier: 1, type: 'shelter' } },
@@ -305,11 +307,12 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'jackson',
     startingBag: NO_KIT,
   }),
-  hiker('anni', 'Anni', 'human', ['scout'], {
+  hiker('anni', 'Anni', 'human', ['chef', 'crafter', 'trekker'], {
     voice: 'woman',
     title: 'The Traveler',
-    slots: slots('T independent', 'T scout', 'M traveler:tend'),
-    difficulty: 2,
+    // Phase 12g (44-phase-12g.md, section 13): Skill Trails in place of slots.
+    slots: [],
+    difficulty: 5,
     portrait: 'anni',
     startingBag: NO_KIT,
   }),

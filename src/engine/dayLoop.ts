@@ -7,6 +7,7 @@
  * conditions tick. Clothing durability and passed-out countdowns join in
  * Phases 7 and 9.
  */
+import { openWaiting } from './actions/move';
 import { countSleep } from './counters';
 import { countdownAtCamp } from './health';
 import { drainMana, wearAtCamp } from './items/wear';
@@ -31,6 +32,8 @@ export function hikersWhoHaventActed(state: GameState): Hiker[] {
 }
 
 export function endPhase(state: GameState): void {
+  // A card that waited for a Traveller who stayed opens now (44-phase-12g.md, section 13).
+  openWaiting(state);
   // Trials are judged first: Jogger needs to know who acted this phase.
   checkTrials(state);
   // Morale types (Phase 10.7), while this phase's moves still count.

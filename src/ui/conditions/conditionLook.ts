@@ -41,7 +41,8 @@ export const CONDITION_ICON: Record<string, IconName> = {
   sated: 'utensils',
   energized: 'zap',
   lucky: 'dice',
-  inspired: 'sparkles',
+  happy: 'sparkles',
+  inspired: 'star',
   motivated: 'star',
   raccoonFriend: 'paw',
 };

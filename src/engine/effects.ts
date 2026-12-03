@@ -233,6 +233,14 @@ export interface CraftModifier {
    * (Chaotic Crafter; 42-phase-12e.md, section 20).
    */
   otherType?: { chance: number; quality: number; tiers: number };
+  /** A card's chance to be a tier higher, in place of the usual (Artist III; the best one counts). */
+  higher?: number;
+  /**
+   * Wine Expert (44-phase-12g.md, section 13): each food card (or, switched
+   * off, each drink card) has this chance to be one of the other kind at the
+   * same tier, with this much more Quality and these more tiers.
+   */
+  swap?: { from: 'food' | 'drink'; chance: number; quality: number; tiers: number };
 }
 
 export interface ActQuery {
@@ -269,6 +277,8 @@ export interface QueryContext {
   bagRoom(hiker: Hiker): number;
   /** How many more resources a hiker can carry. */
   resourceRoom(hiker: Hiker): number;
+  /** A number a step remembers for this hiker (Fluff Armor: the day it was used), or undefined. */
+  memo(hiker: Hiker, key: string): number | undefined;
 }
 
 /** What an event handler or ability can do. */
@@ -356,6 +366,17 @@ export interface EffectContext extends QueryContext {
   learnBlueprints(hiker: Hiker, type: ItemType, tier: number, count: number, cause: string): void;
   /** Uses up the hiker's action for this phase (Good Boy gives his away). */
   useAction(hiker: Hiker): void;
+  /** Remembers a number for this hiker (read with `memo`). */
+  setMemo(hiker: Hiker, key: string, value: number): void;
+  /** Puts a hiker on another tile straight away, with no cost (Plane Ticket). */
+  moveHiker(hiker: Hiker, tileId: TileId, cause: string): void;
+  /** Makes an item in a hiker's bag (true), or says why it doesn't fit (Nugget Puker's nuggets). */
+  makeInBag(
+    hiker: Hiker,
+    itemId: ItemId,
+    how: { bites?: number; madeBy?: HikerId },
+    cause: string,
+  ): boolean;
   /** Sends a bag item to another hiker anywhere on the map, if it fits (Down the Chimney). */
   sendItem(from: Hiker, to: Hiker, itemUid: string, cause: string): void;
   /** A Present in the hiker's bag is gone: taken apart, eaten or smashed by a trait. */
@@ -392,6 +413,11 @@ export interface XpQuery {
 export interface XpModifier {
   source: string;
   flat?: number;
+  /**
+   * More XP by this share. +100% doubles it, and doubling counts once
+   * (44-phase-12g.md, section 13): Wise, Inspired and Rain Lover II together
+   * still double it once.
+   */
   percent?: number;
 }
 
@@ -433,6 +459,8 @@ export interface StatChangeModifier {
   add?: number;
   /** No loss at all (Refreshed, Full). */
   blockLoss?: true;
+  /** No loss, this often (Peacekeeper's chance; rolled when the change happens). */
+  blockChance?: number;
 }
 
 /** A stat's maximum: a hard cap (Dejected: Morale 5) or a change to it (Burning: −1 a stack). */
@@ -519,6 +547,37 @@ export interface Hooks {
   nightSafe?(ctx: QueryContext): boolean;
   /** Hikers on this one's tile are this many percent less likely to be hit at night (Disco Harness). */
   nightShield?(ctx: QueryContext): number;
+  /**
+   * Any hiker in the party, wherever they are: how many percent less likely
+   * they are to be hit tonight (Guard Dog, Chatter; 44-phase-12g.md, section
+   * 13). Shields multiply.
+   */
+  nightShieldFor?(target: Hiker, ctx: QueryContext): number;
+  /**
+   * A minigame challenge some hikers failed: the ones whose take this waives
+   * (Fluff Armor), doing whatever comes with using it.
+   */
+  waiveFailures?(
+    e: { failed: readonly HikerId[]; order: readonly HikerId[]; tileId: TileId },
+    ctx: EffectContext,
+  ): HikerId[];
+  /** Why this toggle can't be switched back on yet (Fluff Armor after it's used). */
+  holdsToggleOff?(stepId: string, ctx: QueryContext): string | undefined;
+  /** Skill points added to each level-up roll (Wise III). */
+  levelRollBonus?(ctx: QueryContext): number;
+  /** This hiker ate the last bite of a food or drink, and it's gone (Nugget Puker). */
+  onFoodFinished?(e: { itemId: ItemId }, ctx: EffectContext): void;
+  /** Another hiker ate something this hiker made (Nugget Puker III). */
+  onMadeEaten?(e: { eaterId: HikerId; itemId: ItemId }, ctx: EffectContext): void;
+  /** What this hiker made can leave their bag: be given, dropped or sold (Nugget Puker III). */
+  freesMade?(ctx: QueryContext): boolean;
+  /**
+   * Arriving on a tile whose card would open: true makes it wait while this
+   * hiker can still move on (Traveller II).
+   */
+  holdsArrival?(e: { tileId: TileId }, ctx: QueryContext): boolean;
+  /** A shelter was just set up on this hiker's tile (Doghouse III). */
+  onTileShelter?(e: { tileId: TileId }, ctx: EffectContext): void;
   /** At the start of every phase, after the last one ended (Dog Socks, Sleepy Socks). */
   onPhaseStart?(e: { phase: Phase }, ctx: EffectContext): void;
   /**
@@ -667,6 +726,14 @@ export interface Hooks {
   ): ScavengeModifier | undefined;
   /** Changes someone else's craft on this hiker's tile (Lucky Charm). */
   modifyTileCraft?(q: CraftQuery, target: Hiker, ctx: QueryContext): CraftModifier | undefined;
+  /** Changes any hiker's scavenge, wherever they are, this hiker included (Doghouse II). */
+  modifyPartyScavenge?(
+    q: ScavengeQuery,
+    target: Hiker,
+    ctx: QueryContext,
+  ): ScavengeModifier | undefined;
+  /** Changes any hiker's craft, wherever they are, this hiker included (Doghouse II). */
+  modifyPartyCraft?(q: CraftQuery, target: Hiker, ctx: QueryContext): CraftModifier | undefined;
   /** More for one of this hiker's abilities (Tag Team: Fetch takes items, from farther). */
   abilityBoost?(
     abilityId: string,
@@ -1422,6 +1489,7 @@ export function queryContext(state: GameState, self: Hiker): QueryContext {
         resourceLimit(state, hiker) -
           Object.values(hiker.inventory.resources).reduce<number>((n, c) => n + (c ?? 0), 0),
       ),
+    memo: (hiker, key) => hiker.abilityUses[`memo:${key}`]?.count,
   };
 }
 
@@ -1486,6 +1554,37 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
     },
     useAction: (hiker) => {
       hiker.acted = true;
+    },
+    setMemo: (hiker, key, value) => {
+      hiker.abilityUses[`memo:${key}`] = { period: 'memo', count: value };
+    },
+    moveHiker: (hiker, tileId, cause) => {
+      const from = hiker.tileId;
+      if (from === tileId || !state.section.tiles[tileId]) return;
+      hiker.cameFrom = from;
+      hiker.tileId = tileId;
+      pushEvent(state, { kind: 'move', hikerId: hiker.id, from, to: tileId, brought: [] });
+      pushEvent(state, {
+        kind: 'trait',
+        hikerId: hiker.id,
+        trait: cause,
+        text: `${hiker.name} went straight to another hiker’s tile.`,
+      });
+    },
+    makeInBag: (hiker, itemId, how, cause) => {
+      if (hiker.inventory.bag.length >= bagSlots(state, hiker).total) return false;
+      const item = makeItem(state, itemId, { prefix: 'made' });
+      if (how.bites !== undefined) item.bitesLeft = how.bites;
+      if (how.madeBy) item.madeBy = how.madeBy;
+      hiker.inventory.bag.push(item);
+      pushEvent(state, {
+        kind: 'gained',
+        hikerId: hiker.id,
+        resources: [],
+        items: [itemId],
+        cause,
+      });
+      return true;
     },
     sendItem: (from, to, itemUid, cause) => {
       const i = from.inventory.bag.findIndex((x) => x.uid === itemUid);
@@ -1780,6 +1879,15 @@ export function craftModifiers(state: GameState, hiker: Hiker, q: CraftQuery): C
       if (m) out.push(m);
     }
   }
+  // And anyone in the party, wherever they are (Doghouse II).
+  for (const other of state.hikers) {
+    if (other.status === 'abandoned') continue;
+    const octx = queryContext(state, other);
+    for (const source of effectSourcesFor(state, other)) {
+      const m = source.hooks.modifyPartyCraft?.(q, hiker, octx);
+      if (m) out.push(m);
+    }
+  }
   return out;
 }
 
@@ -1830,6 +1938,15 @@ export function scavengeModifiers(
     const octx = queryContext(state, other);
     for (const source of effectSourcesFor(state, other)) {
       const m = source.hooks.modifyTileScavenge?.(q, hiker, octx);
+      if (m) out.push(m);
+    }
+  }
+  // And anyone in the party, wherever they are (Doghouse II).
+  for (const other of state.hikers) {
+    if (other.status === 'abandoned') continue;
+    const octx = queryContext(state, other);
+    for (const source of effectSourcesFor(state, other)) {
+      const m = source.hooks.modifyPartyScavenge?.(q, hiker, octx);
       if (m) out.push(m);
     }
   }
@@ -2417,15 +2534,21 @@ export function fireChallengeResult(
   }
 }
 
-/** The total change to a stat change from the hiker's sources. A blocked loss becomes 0. */
+/**
+ * The total change to a stat change from the hiker's sources. A blocked loss
+ * becomes 0. It runs as the change happens (stats.ts), so a chance to block
+ * it (Peacekeeper) is rolled here.
+ */
 export function adjustStatChange(state: GameState, hiker: Hiker, q: StatChangeQuery): number {
   const ctx = queryContext(state, hiker);
   let delta = q.delta;
   let blocked = false;
+  let chance = 0;
   const take = (m: StatChangeModifier | undefined) => {
     if (!m) return;
     delta += m.add ?? 0;
     if (m.blockLoss) blocked = true;
+    if (m.blockChance) chance = Math.max(chance, m.blockChance);
   };
   for (const source of effectSourcesFor(state, hiker))
     take(source.hooks.modifyStatChange?.(q, ctx));
@@ -2441,6 +2564,7 @@ export function adjustStatChange(state: GameState, hiker: Hiker, q: StatChangeQu
   // Adding can't flip a loss into a gain, or the other way.
   if (q.delta < 0) delta = Math.min(0, delta);
   if (q.delta > 0) delta = Math.max(0, delta);
+  if (!blocked && chance > 0 && delta < 0) blocked = chance >= 1 || roll(state.rng, chance);
   return blocked && delta < 0 ? 0 : delta;
 }
 
@@ -2552,16 +2676,125 @@ export function fireTileEat(state: GameState, eater: Hiker, itemId: ItemId): voi
   }
 }
 
-/** How much less likely a hiker is to be hit tonight, from anyone on their tile (Disco Harness). */
+/**
+ * How much less likely a hiker is to be hit tonight, in percent: from anyone
+ * on their tile (Disco Harness, Snores) and anyone whose step covers them
+ * (Guard Dog, Chatter). Several shields multiply (44-phase-12g.md, section
+ * 13): 50% and 50% leave a quarter of the chance.
+ */
 export function nightShield(state: GameState, hiker: Hiker): number {
-  let best = 0;
-  for (const other of hikersOnTile(state, hiker.tileId)) {
+  let left = 1;
+  const take = (pct: number | undefined) => {
+    if (pct && pct > 0) left *= 1 - Math.min(100, pct) / 100;
+  };
+  for (const other of state.hikers) {
+    if (other.status === 'abandoned') continue;
     const ctx = queryContext(state, other);
+    const here = other.tileId === hiker.tileId;
     for (const source of effectSourcesFor(state, other)) {
-      best = Math.max(best, source.hooks.nightShield?.(ctx) ?? 0);
+      if (here) take(source.hooks.nightShield?.(ctx));
+      take(source.hooks.nightShieldFor?.(hiker, ctx));
     }
   }
-  return Math.min(100, best);
+  return Math.round((1 - left) * 1000) / 10;
+}
+
+/** Skill points each level-up roll gets on top (Wise III), from anyone still hiking. */
+export function levelRollBonus(state: GameState): number {
+  let n = 0;
+  for (const h of state.hikers) {
+    if (h.status === 'abandoned') continue;
+    const ctx = queryContext(state, h);
+    for (const source of effectSourcesFor(state, h)) n += source.hooks.levelRollBonus?.(ctx) ?? 0;
+  }
+  return n;
+}
+
+/** Why this hiker's toggle can't be switched back on yet (Fluff Armor after it's used). */
+export function toggleHeldOff(state: GameState, hiker: Hiker, stepId: string): string | undefined {
+  const ctx = queryContext(state, hiker);
+  for (const source of effectSourcesFor(state, hiker)) {
+    const reason = source.hooks.holdsToggleOff?.(stepId, ctx);
+    if (reason) return reason;
+  }
+  return undefined;
+}
+
+/**
+ * A minigame challenge some hikers failed: the ones whose take is waived
+ * (Fluff Armor). Every hiker in the party is asked; each step decides whom it
+ * covers.
+ */
+export function waivedFailures(
+  state: GameState,
+  e: { failed: readonly HikerId[]; order: readonly HikerId[]; tileId: TileId },
+): Set<HikerId> {
+  const out = new Set<HikerId>();
+  if (!e.failed.length) return out;
+  for (const h of state.hikers) {
+    if (h.status !== 'active') continue;
+    const ctx = effectContext(state, h);
+    for (const source of effectSourcesFor(state, h)) {
+      for (const id of source.hooks.waiveFailures?.(e, ctx) ?? []) out.add(id);
+    }
+  }
+  return out;
+}
+
+/** This hiker ate the last of a food (Nugget Puker), and the maker hears when someone else eats what they made. */
+export function fireFoodFinished(
+  state: GameState,
+  eater: Hiker,
+  item: { itemId: ItemId; madeBy?: HikerId },
+): void {
+  const ctx = effectContext(state, eater);
+  for (const source of effectSourcesFor(state, eater)) {
+    source.hooks.onFoodFinished?.({ itemId: item.itemId }, ctx);
+  }
+}
+
+/** Someone ate a bite of something another hiker made (Nugget Puker III). */
+export function fireMadeEaten(
+  state: GameState,
+  eater: Hiker,
+  item: { itemId: ItemId; madeBy?: HikerId },
+): void {
+  const maker = item.madeBy ? state.hikers.find((h) => h.id === item.madeBy) : undefined;
+  if (!maker || maker.id === eater.id) return;
+  const ctx = effectContext(state, maker);
+  for (const source of effectSourcesFor(state, maker)) {
+    source.hooks.onMadeEaten?.({ eaterId: eater.id, itemId: item.itemId }, ctx);
+  }
+}
+
+/** Why an item can't leave its bag: something a Nugget Puker made, until Nugget Puker III. */
+export function boundItemReason(
+  state: GameState,
+  owner: Hiker,
+  item: { itemId: ItemId; madeBy?: HikerId },
+): string | undefined {
+  if (!item.madeBy) return undefined;
+  const maker = state.hikers.find((h) => h.id === item.madeBy);
+  if (!maker) return undefined;
+  const ctx = queryContext(state, maker);
+  if (effectSourcesFor(state, maker).some((s) => s.hooks.freesMade?.(ctx))) return undefined;
+  const name = ITEMS[item.itemId]?.name ?? 'That';
+  return `${name} stays in ${owner.name}’s bag.`;
+}
+
+/** Arriving on a tile whose card would open: a step may make it wait (Traveller II). */
+export function holdsArrival(state: GameState, hiker: Hiker, tileId: TileId): string | undefined {
+  const ctx = queryContext(state, hiker);
+  return effectSourcesFor(state, hiker).find((s) => s.hooks.holdsArrival?.({ tileId }, ctx))?.name;
+}
+
+/** A shelter went up on a tile: everyone there hears of it (Doghouse III). */
+export function fireTileShelter(state: GameState, tileId: TileId): void {
+  for (const h of hikersOnTile(state, tileId)) {
+    if (h.status !== 'active') continue;
+    const ctx = effectContext(state, h);
+    for (const source of effectSourcesFor(state, h)) source.hooks.onTileShelter?.({ tileId }, ctx);
+  }
 }
 
 export function firePhaseEnd(state: GameState, hiker: Hiker, phase: Phase): void {

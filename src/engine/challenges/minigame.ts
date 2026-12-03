@@ -23,7 +23,7 @@ import { ITEMS } from '../../content';
 import { CARDS } from '../../content/challenges';
 import { RESOURCES } from '../../content/resources';
 import { countChallenge } from '../counters';
-import { fireChallengeResult, fireMinigameOpen } from '../effects';
+import { fireChallengeResult, fireMinigameOpen, waivedFailures } from '../effects';
 import { earnFreeMove } from '../items/freeMoves';
 import { usesLeftOf } from '../items/make';
 import { loseUses } from '../items/wear';
@@ -54,6 +54,8 @@ export interface MinigameOutcome {
   >;
   /** SKIP IT: everyone passes without playing. */
   skipped?: true;
+  /** The order the hikers played in, picked on the pop-up's start screen (Fluff Armor). */
+  order?: HikerId[];
 }
 
 /** One thing Prepare took: a resource (count of them) or an item's use (count of them). */
@@ -240,8 +242,17 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
   });
 
   spendPrepare(state, here, action.spent, `${card.name}: Prepare`);
+  // Fluff Armor (44-phase-12g.md, section 13): some failed hikers' take is waived.
+  const waived = action.outcome.skipped
+    ? new Set<string>()
+    : waivedFailures(state, {
+        failed: here.filter((h) => !passed(h)).map((h) => h.id),
+        order: action.outcome.order ?? here.map((h) => h.id),
+        tileId: open.tileId,
+      });
   if (game.keepsPays && !action.outcome.skipped) {
-    for (const h of here) payGameCosts(state, h, pays[h.id], card.name);
+    // A waived hiker pays nothing: no punishment and no cost.
+    for (const h of here) if (!waived.has(h.id)) payGameCosts(state, h, pays[h.id], card.name);
   }
 
   const entered: EffectResult['entered'] = [];
@@ -253,6 +264,7 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
       earnFreeMove(state, h, 'afterChallenge');
       continue;
     }
+    if (waived.has(h.id)) continue;
     const effects = hurtOf(h)
       ? [game.hurt!, card.penalty.filter((e) => e.op === 'move')].flat()
       : card.penalty;

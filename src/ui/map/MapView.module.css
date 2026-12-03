@@ -942,6 +942,27 @@
   background: linear-gradient(155deg, #e2a9f1, #d675ef, #9a3f64, #cd1f66);
 }
 
+/* Traveller II (44-phase-12g.md, section 13): the card waits while its hiker can move on. */
+.revealed[data-waiting] {
+  border-style: dashed;
+}
+
+.waitingTag {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #f7f1e4;
+  color: #2b2520;
+  font-family: 'Edit Undo', monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* Settings → Testing → Show placed cards: the hidden card's name, on a dashed tag. */
 .placedName {
   position: absolute;

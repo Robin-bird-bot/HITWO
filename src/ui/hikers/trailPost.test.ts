@@ -102,7 +102,7 @@ describe('43 test 1: the Trail Post front', () => {
   });
 
   it('a locked hiker: a flat grey stamp, no tabs, no morale and no postmark', () => {
-    const out = html({ hikerId: 'hershal' });
+    const out = html({ hikerId: 'kai' });
     expect(out).toContain('--sc:#55524C');
     expect(out).not.toContain('_tabs_');
     expect(out).not.toContain('_mor_');

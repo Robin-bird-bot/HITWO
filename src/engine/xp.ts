@@ -149,7 +149,13 @@ function withBonuses(
     }
   }
   const flat = mods.reduce((n, m) => n + (m.flat ?? 0), 0);
-  const percent = mods.reduce((n, m) => n + (m.percent ?? 0), 0);
+  // Doubling counts once (44-phase-12g.md, section 13): every +100% (Wise,
+  // Inspired, Rain Lover II, a Field Notebook) together doubles it once; other
+  // shares add as before.
+  const doubled = mods.some((m) => (m.percent ?? 0) >= 100);
+  const percent =
+    mods.reduce((n, m) => n + ((m.percent ?? 0) >= 100 ? 0 : (m.percent ?? 0)), 0) +
+    (doubled ? 100 : 0);
   // Gains round in the player's favor.
   return Math.max(0, Math.ceil((xp + flat) * (1 + percent / 100)));
 }

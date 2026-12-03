@@ -24,9 +24,14 @@ function learn(s: GameState, hikerId: string, ...stepIds: string[]): GameState {
 }
 
 describe('every tree (38-hiker-trees.md)', () => {
-  it('12 hikers, each with 3 Paths of 3 steps, valid classes, a morale type and unique ids', () => {
+  it('17 hikers (Phase 12g), each with 3 Paths of 3 steps, valid classes, a morale type and unique ids', () => {
     expect(HIKER_TREES.map((h) => h.hikerId).sort()).toEqual(
       [
+        'anni',
+        'catie',
+        'erin',
+        'hershal',
+        'sinjon',
         'brutus',
         'cody',
         'duke',
@@ -70,7 +75,7 @@ describe('every tree (38-hiker-trees.md)', () => {
   it('the 4 Phase 12c hikers can be picked, and Duke and Brutus since Phase 12e', () => {
     for (const id of ['cody', 'grandpaSherman', 'pearl', 'scarlet', 'duke', 'brutus'])
       expect(isPlayable(id), id).toBe(true);
-    expect(isPlayable('hershal')).toBe(false);
+    expect(isPlayable('kai')).toBe(false);
   });
 
   it('Gdog: Chef, Crafter and (since Phase 12e) Tailor', () => {

@@ -132,11 +132,12 @@ describe('what can be offered', () => {
 
   it('special and unique traits only for their owners', () => {
     const who: Who = { classes: ['support'], slots: [{ type: 'U' }] };
-    const owner = traitsIn(offers({ ...who, characterId: 'hershal' }, 1, 300)).map((d) => d.id);
-    const other = traitsIn(offers({ ...who, characterId: 'catie' }, 1, 300)).map((d) => d.id);
-    expect(owner).toContain('mentor');
-    expect(other).not.toContain('mentor');
-    expect(other.some((id) => TRAITS[id]?.owners && !TRAITS[id]?.owners?.includes('catie'))).toBe(
+    // Kai is still locked, with his special traits (Hershal and Catie have trees since Phase 12g).
+    const owner = traitsIn(offers({ ...who, characterId: 'kai' }, 1, 300)).map((d) => d.id);
+    const other = traitsIn(offers({ ...who, characterId: 'leah' }, 1, 300)).map((d) => d.id);
+    expect(owner).toContain('hypeDog');
+    expect(other).not.toContain('hypeDog');
+    expect(other.some((id) => TRAITS[id]?.owners && !TRAITS[id]?.owners?.includes('leah'))).toBe(
       false,
     );
   });

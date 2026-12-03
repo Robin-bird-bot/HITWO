@@ -8,7 +8,7 @@
 import { BALANCE } from '../../config/balance';
 import { RESOURCES } from '../../content/resources';
 import { changeAbundance } from '../abundance';
-import { giveReach, keepsItemsReason, tradesAnywhere, fireGive } from '../effects';
+import { boundItemReason, giveReach, keepsItemsReason, tradesAnywhere, fireGive } from '../effects';
 import { tileDistance } from '../map';
 import { bagSlots, resourceCount, resourceLimit } from '../inventory';
 import { pushEvent } from '../log';
@@ -47,8 +47,11 @@ export function validateGive(state: GameState, action: GiveAction): string | und
     if (resourceCount(to) >= resourceLimit(state, to)) return `${to.name}’s resources are full.`;
   }
   if (action.itemUid) {
-    if (!from.inventory.bag.some((i) => i.uid === action.itemUid))
-      return `${from.name} doesn’t have that.`;
+    const item = from.inventory.bag.find((i) => i.uid === action.itemUid);
+    if (!item) return `${from.name} doesn’t have that.`;
+    // Puked Nuggets stay with their maker until Nugget Puker III (44-phase-12g.md, section 13).
+    const bound = boundItemReason(state, from, item);
+    if (bound) return bound;
     if (to.inventory.bag.length >= bagSlots(state, to).total) return `${to.name}’s bag is full.`;
   }
   return undefined;
@@ -123,10 +126,9 @@ export function validateDrop(state: GameState, action: DropAction): string | und
   const hiker = findHiker(state, action.hikerId);
   const reason = notActiveReason(hiker);
   if (reason || !hiker) return reason;
-  if (!hiker.inventory.bag.some((i) => i.uid === action.itemUid)) {
-    return `${hiker.name} doesn’t have that.`;
-  }
-  return undefined;
+  const item = hiker.inventory.bag.find((i) => i.uid === action.itemUid);
+  if (!item) return `${hiker.name} doesn’t have that.`;
+  return boundItemReason(state, hiker, item);
 }
 
 export function applyDrop(state: GameState, action: DropAction): void {

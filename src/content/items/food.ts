@@ -218,12 +218,12 @@ export const FOOD: readonly ItemDef[] = [
     name: 'Buttered Noodles',
     onEat: (e) => {
       e.appetite(e.v('appetite'));
-      e.condition('inspired', e.v('inspired'), 'phases');
+      e.condition('happy', e.v('happy'), 'phases');
     },
     tier: 2,
     bites: 1,
-    values: { appetite: q(1, 2, 2, 2, 3), inspired: q(0, 1, 1, 1, 1) },
-    text: '+{appetite} Appetite[, Inspired for {inspired} phase].',
+    values: { appetite: q(1, 2, 2, 2, 3), happy: q(0, 1, 1, 1, 1) },
+    text: '+{appetite} Appetite[, Happy for {happy} phase].',
     recipe: 'Grass 2, Oil 1, Salt 1, any 1',
   }),
   drink({
@@ -431,12 +431,12 @@ export const FOOD: readonly ItemDef[] = [
     name: 'Old Spaghetti Factory',
     onEat: (e) => {
       e.appetite(e.v('appetite'));
-      e.condition('inspired', e.v('inspired'), 'days');
+      e.condition('happy', e.v('happy'), 'days');
     },
     tier: 3,
     bites: qn(NUM.oldSpaghettiFactory?.bites),
-    values: { appetite: qn(NUM.oldSpaghettiFactory?.appetite), inspired: q(0, 1, 1, 1, 1) },
-    text: '+{appetite} Appetite[inspired?, Inspired for 1 day].',
+    values: { appetite: qn(NUM.oldSpaghettiFactory?.appetite), happy: q(0, 1, 1, 1, 1) },
+    text: '+{appetite} Appetite[happy?, Happy for 1 day].',
     recipe: 'Grass 2, Meat 1, Salt 1, any 1',
   }),
   food({

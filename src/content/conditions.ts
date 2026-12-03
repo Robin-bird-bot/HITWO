@@ -457,13 +457,24 @@ const LIST: ConditionDef[] = [
     },
   },
   {
-    id: 'inspired',
-    name: 'Inspired',
+    // Phase 12g (44-phase-12g.md, section 13): what was Inspired is Happy now.
+    id: 'happy',
+    name: 'Happy',
     kind: 'positive',
     text: 'Every Morale gain is 1 larger.',
     hooks: {
       modifyStatChange: (q) =>
-        q.stat === 'morale' && q.delta > 0 ? { add: C.inspiredExtra } : undefined,
+        q.stat === 'morale' && q.delta > 0 ? { add: C.happyExtra } : undefined,
+    },
+  },
+  {
+    // The new Inspired (Language Teacher II): XP doubled, counted once with any other doubling.
+    id: 'inspired',
+    name: 'Inspired',
+    kind: 'positive',
+    text: 'Every XP gain is doubled.',
+    hooks: {
+      modifyXp: () => ({ source: 'Inspired', percent: 100 }),
     },
   },
   {
