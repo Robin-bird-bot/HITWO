@@ -83,7 +83,10 @@ export interface PickFrame {
   bottomY: number;
 }
 
-/** The stamp's moments (section 2.7's sounds): it lands, then the pass flies. */
+/**
+ * The stamp's moments (section 7's sounds): it lands, then the pass flies.
+ * TODO(wyatt): a stamp sound of its own, later (`score.stamp` for now).
+ */
 export const pickSounds = (reduced: boolean): { at: number; id: string }[] =>
   reduced
     ? [{ at: 0, id: 'score.stamp' }]
