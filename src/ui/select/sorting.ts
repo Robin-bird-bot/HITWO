@@ -13,6 +13,10 @@
  *   path in, with that path's row outlined.
  * - **The strip:** a chip per group with its glyph, name and counts. A hidden
  *   group's cards are left out.
+ * - Phase 12g (44-phase-12g.md, section 4): each group is one row that
+ *   scrolls sideways; the strip's chips are circles with a count of the
+ *   row's cards; SHOW LOCKED leaves locked hikers out everywhere; and the
+ *   sidebar rings the row in view.
  *
  * All of it is remembered on this device; which groups are hidden is
  * remembered for each GROUP BY.
@@ -69,6 +73,12 @@ export const ONE_CARD_PER_PATH = deviceSetting<'on' | 'off'>(
   ['on', 'off'],
   'off',
 );
+/** SHOW LOCKED (44-phase-12g.md, section 4.3): on at first. */
+export const SHOW_LOCKED = deviceSetting<'on' | 'off'>(
+  'hike-in-the-woods/hiker-show-locked',
+  ['on', 'off'],
+  'on',
+);
 /** Which groups are hidden, for each GROUP BY: `{ "class": ["leader"] }`, as JSON. */
 export const HIDDEN_GROUPS = deviceText('hike-in-the-woods/hiker-hidden', '{}');
 
@@ -118,6 +128,8 @@ export interface Category {
   /** Who's in it: hikers to pick, and locked ones. */
   hikers: number;
   locked: number;
+  /** How many cards its row has (one per path with ONE CARD PER PATH). */
+  cards: number;
 }
 
 /** A card in the list. */
@@ -143,6 +155,8 @@ export interface ListOptions {
   group: GroupId;
   perPath: boolean;
   hidden?: ReadonlySet<string>;
+  /** SHOW LOCKED: off leaves locked hikers out of everything. */
+  showLocked?: boolean;
 }
 
 /** Species, in this order (Humans, Dogs, Cats, Plush), with the prototype's colors. */
@@ -268,9 +282,10 @@ function cardsOf(h: RosterHiker, perPath: boolean, cls?: ClassId): ListEntry[] {
 
 /** The list's groups (none hidden) and the strip's categories, in order. Empty groups are left out. */
 export function listHikers(
-  list: readonly RosterHiker[],
-  { order, group, perPath, hidden = new Set() }: ListOptions,
+  everyone: readonly RosterHiker[],
+  { order, group, perPath, hidden = new Set(), showLocked = true }: ListOptions,
 ): { groups: HikerGroup[]; categories: Category[] } {
+  const list = showLocked ? everyone : everyone.filter((h) => !h.locked);
   const all = drafts(group);
   if (!all.length) {
     return {
@@ -283,6 +298,7 @@ export function listHikers(
   for (const d of all) {
     const members = list.filter(d.has);
     if (!members.length) continue;
+    const cards = ordered(members, order).flatMap((h) => cardsOf(h, perPath, d.cls));
     const category: Category = {
       key: d.key,
       name: d.name,
@@ -290,14 +306,11 @@ export function listHikers(
       glyph: d.glyph,
       hikers: members.filter((h) => !h.locked).length,
       locked: members.filter((h) => h.locked).length,
+      cards: cards.length,
     };
     categories.push(category);
     if (hidden.has(d.key)) continue;
-    groups.push({
-      key: d.key,
-      category,
-      cards: ordered(members, order).flatMap((h) => cardsOf(h, perPath, d.cls)),
-    });
+    groups.push({ key: d.key, category, cards });
   }
   return { groups, categories };
 }
@@ -311,10 +324,26 @@ export function categoryCount(c: Pick<Category, 'hikers' | 'locked'>): string {
   return parts.join(' · ');
 }
 
-/** "· 12 to pick from, 32 locked". */
-export function pickCount(list: readonly RosterHiker[]): string {
+/** "12 to pick from, 32 locked", and "(hidden)" after it with SHOW LOCKED off. */
+export function pickCount(list: readonly RosterHiker[], showLocked = true): string {
   const locked = list.filter((h) => h.locked).length;
-  return `${list.length - locked} to pick from, ${locked} locked`;
+  return `${list.length - locked} to pick from, ${locked} locked${showLocked ? '' : ' (hidden)'}`;
+}
+
+/** The sidebar's heading: GROUP BY's word (CLASS, MORALE, SPECIES…). */
+export const groupWord = (group: GroupId): string =>
+  (GROUPS.find(([id]) => id === group)?.[1] ?? '').split(' ')[0] ?? '';
+
+/**
+ * The row in view (44-phase-12g.md, section 4.4): the last one whose top is
+ * above `line` (the rows' tops and the line in the same units), or the first.
+ */
+export function rowInView(tops: readonly number[], line: number): number {
+  let here = 0;
+  tops.forEach((top, i) => {
+    if (top < line) here = i;
+  });
+  return here;
 }
 
 /** "8 cards". */

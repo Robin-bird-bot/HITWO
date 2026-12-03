@@ -28,6 +28,10 @@
  *   its middle does nothing; on every card, hovering a trait tab reads its
  *   Tier I step and clicking it picks that path, and only the rest of the
  *   card lifts it.
+ * - Phase 12g (section 4): grouped, each category is one row that scrolls
+ *   sideways with arrows at its ends; the strip's chips are circles (a click
+ *   goes to the row, × hides it, + brings it back); SHOW LOCKED leaves locked
+ *   hikers out; and past the strip a sidebar rings the row in view.
  */
 import { sfx } from '../../audio/engine';
 import {
@@ -83,8 +87,8 @@ import {
 } from './selection';
 import {
   cardCount,
-  categoryCount,
   GROUPS,
+  groupWord,
   HIDDEN_GROUPS,
   hiddenFor,
   HIKER_GROUP,
@@ -93,6 +97,8 @@ import {
   ONE_CARD_PER_PATH,
   ORDERS,
   pickCount,
+  rowInView,
+  SHOW_LOCKED,
   toggleHidden,
   type Category,
   type CategoryGlyph,
@@ -152,33 +158,65 @@ function SelectScreen({
   const order = useDeviceSetting(HIKER_ORDER);
   const grouping = useDeviceSetting(HIKER_GROUP);
   const perPath = useDeviceSetting(ONE_CARD_PER_PATH) === 'on';
+  const showLocked = useDeviceSetting(SHOW_LOCKED) === 'on';
   const hiddenJson = useDeviceSetting(HIDDEN_GROUPS);
   const hidden = useMemo(() => hiddenFor(hiddenJson, grouping), [hiddenJson, grouping]);
   const { groups, categories } = useMemo(
-    () => listHikers(ROSTER, { order, group: grouping, perPath, hidden }),
-    [order, grouping, perPath, hidden],
+    () => listHikers(ROSTER, { order, group: grouping, perPath, hidden, showLocked }),
+    [order, grouping, perPath, hidden, showLocked],
   );
+  const grouped = categories.length > 0;
   const showDifficulty = useShowDifficulty();
   const listRef = useRef<HTMLDivElement>(null);
   /** A new order or grouping starts the list from the top. */
   const toTop = () => listRef.current?.scrollTo({ top: 0 });
-  /** The magnifier: show the group if it's hidden, scroll smoothly to its ribbon, and flash it. */
+  /**
+   * A chip's circle or the sidebar (44-phase-12g.md, section 4): show the row
+   * if it's hidden, scroll smoothly to it (its top [20 px] from the list's
+   * top), and flash its ribbon gold once.
+   */
   const [flash, setFlash] = useState<{ key: string; n: number } | null>(null);
   const reduced = useReducedMotion();
-  // After the group shows (it may have been hidden), scroll to its ribbon.
+  const R = BALANCE.ui.selectRows;
+  // After the row shows (it may have been hidden), scroll to it.
   useEffect(() => {
     const list = listRef.current;
     const el = flash && list?.querySelector<HTMLElement>(`[data-group="${flash.key}"]`);
     if (!el || !list) return;
     list.scrollTo({
-      top: el.offsetTop - 6,
+      top: el.offsetTop - R.topPx,
       behavior: reduced ? 'auto' : 'smooth',
     });
-  }, [flash, reduced]);
+  }, [flash, reduced, R.topPx]);
   const findGroup = (key: string) => {
     if (hidden.has(key)) HIDDEN_GROUPS.set(toggleHidden(hiddenJson, grouping, key, false));
     setFlash((f) => ({ key, n: (f?.n ?? 0) + 1 }));
   };
+  /** The sidebar: shown once the strip has scrolled out of view, with the row in view ringed. */
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [rail, setRail] = useState<{ on: boolean; here: string | undefined }>({
+    on: false,
+    here: undefined,
+  });
+  const followScroll = useCallback(() => {
+    const list = listRef.current;
+    const strip = stripRef.current;
+    if (!list || !strip) {
+      setRail((r) => (r.on ? { on: false, here: undefined } : r));
+      return;
+    }
+    const top = list.getBoundingClientRect().top;
+    const on = strip.getBoundingClientRect().bottom < top;
+    const rows = [...list.querySelectorAll<HTMLElement>('[data-group]')];
+    const line = top + list.getBoundingClientRect().height * R.inViewShare;
+    const at = rowInView(
+      rows.map((r) => r.getBoundingClientRect().top),
+      line,
+    );
+    const here = rows[at]?.dataset.group;
+    setRail((r) => (r.on === on && r.here === here ? r : { on, here }));
+  }, [R.inViewShare]);
+  useLayoutEffect(followScroll, [followScroll, groups]);
   /** The card lifted to the middle (42-phase-12e.md, section 19). */
   const [lifted, setLifted] = useState<Lifted | null>(null);
   const screenRef = useRef<HTMLDivElement>(null);
@@ -330,9 +368,9 @@ function SelectScreen({
           ))}
         </div>
 
-        <div className={styles.listBar}>
+        <div className={styles.listBar} data-grouped={grouped || undefined}>
           <h2 className={styles.listTitle}>
-            HIKERS <small>· {pickCount(ROSTER)}</small>
+            HIKERS <small>· {pickCount(ROSTER, showLocked)}</small>
           </h2>
           <Dropdown
             word="ORDER"
@@ -363,23 +401,39 @@ function SelectScreen({
             <i aria-hidden="true" />
             ONE CARD PER PATH
           </button>
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={showLocked}
+            className={styles.check}
+            data-sound="select.sort"
+            onClick={() => SHOW_LOCKED.set(showLocked ? 'off' : 'on')}
+          >
+            <i aria-hidden="true" />
+            SHOW LOCKED
+          </button>
         </div>
 
-        <div ref={listRef} className={styles.list} data-removing={removing || undefined}>
-          {categories.length > 0 && (
-            <div className={styles.strip}>
+        <div
+          ref={listRef}
+          className={styles.list}
+          data-removing={removing || undefined}
+          data-grouped={grouped || undefined}
+          onScroll={followScroll}
+        >
+          {grouped && (
+            <div ref={stripRef} className={styles.strip}>
               {categories.map((c) => (
                 <CategoryChip
                   key={c.key}
                   category={c}
                   hidden={hidden.has(c.key)}
                   onToggle={() => HIDDEN_GROUPS.set(toggleHidden(hiddenJson, grouping, c.key))}
-                  onFind={() => findGroup(c.key)}
+                  onGo={() => findGroup(c.key)}
                 />
               ))}
               <p className={styles.stripNote}>
-                Click a category to show or hide it. Hover one and press the magnifier to jump to
-                it.
+                Click a category to go to its row. Press × to hide a row, + to bring it back.
               </p>
             </div>
           )}
@@ -387,6 +441,7 @@ function SelectScreen({
             <Group
               key={group.key}
               group={group}
+              row={grouped}
               party={party}
               starts={starts}
               swept={swept?.to === 'list' ? swept.id : null}
@@ -400,6 +455,18 @@ function SelectScreen({
             />
           ))}
         </div>
+        {grouped && (
+          <Sidebar
+            word={groupWord(grouping)}
+            rows={groups.flatMap((g) => (g.category ? [g.category] : []))}
+            on={rail.on}
+            here={rail.here}
+            onGo={findGroup}
+            onTop={() =>
+              listRef.current?.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
+            }
+          />
+        )}
         {removing && <div className={styles.removeHint}>DROP TO REMOVE</div>}
         {lifted && (
           <LiftedCard
@@ -568,49 +635,174 @@ const BARS = [
 ];
 const HOUSE = 'M4 11l8-7 8 7M6 9v11h12V9M10 20v-5h4v5';
 const UNKNOWN = 'M12 8v5M12 16h.01';
-const MAGNIFIER = 'M10 10m-6 0a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M14.5 14.5L20 20';
 
-/** A chip in the strip: a click hides or shows the group; the magnifier on hover jumps to it. */
+/**
+ * A chip in the strip (44-phase-12g.md, section 4.2): a circle in the
+ * category's color with its glyph, a name banner and a count of the row's
+ * cards. A click on the circle goes to the row (showing it if it was
+ * hidden); the × on hover hides the row, and a hidden chip's gold + brings
+ * it back.
+ */
 function CategoryChip({
   category,
   hidden,
   onToggle,
-  onFind,
+  onGo,
 }: {
   category: Category;
   hidden: boolean;
   onToggle(): void;
-  onFind(): void;
+  onGo(): void;
 }) {
+  const name = category.name.toUpperCase();
   return (
-    <span className={styles.cat} data-hidden={hidden || undefined}>
+    <span
+      className={styles.cat}
+      data-hidden={hidden || undefined}
+      data-cat={category.key}
+      style={{ '--cc': category.color } as CSSProperties}
+    >
       <button
         type="button"
         className={styles.catButton}
-        aria-pressed={!hidden}
-        aria-label={`${category.name}: ${categoryCount(category)}. ${hidden ? 'Hidden.' : 'Shown.'}`}
-        title={hidden ? 'Click to show' : 'Click to hide'}
-        style={{ '--cc': category.color } as CSSProperties}
-        onClick={onToggle}
+        aria-label={`${category.name}: ${cardCount(category.cards)}. ${hidden ? 'Hidden: click to show it and go there.' : 'Click to go there.'}`}
+        title={hidden ? `${category.name}: hidden. Click to show it.` : `Go to ${category.name}`}
+        onClick={onGo}
       >
-        <span className={styles.catIcon}>
-          <CategoryIcon glyph={category.glyph} size={18} />
+        <span className={styles.catCount}>{category.cards}</span>
+        <span className={styles.catCircle}>
+          <CategoryIcon glyph={category.glyph} size={32} />
         </span>
-        <span className={styles.catWords}>
-          <b>{category.name.toUpperCase()}</b>
-          <small>{categoryCount(category)}</small>
-        </span>
+        <span className={styles.catBanner}>{name}</span>
       </button>
       <button
         type="button"
-        className={styles.find}
-        aria-label={`Go to ${category.name}`}
-        title={`Go to ${category.name}`}
-        onClick={onFind}
+        className={styles.catHide}
+        aria-label={hidden ? `Show ${category.name}` : `Hide ${category.name}`}
+        title={hidden ? 'Show it again' : 'Hide this row'}
+        onClick={onToggle}
       >
-        <Glyph path={MAGNIFIER} size={12} color="#f0b544" strokeWidth={3} />
+        {hidden ? '+' : '×'}
       </button>
     </span>
+  );
+}
+
+/**
+ * The sidebar (44-phase-12g.md, section 4.4): once the strip has scrolled out
+ * of view, a slim rail at the right edge with a circle for each shown row.
+ * The row in view is ringed and larger, with its name tag; hovering another
+ * shows its tag instead, and a click goes there. ▲ TOP goes back to the top.
+ */
+function Sidebar({
+  word,
+  rows,
+  on,
+  here,
+  onGo,
+  onTop,
+}: {
+  word: string;
+  rows: readonly Category[];
+  on: boolean;
+  here: string | undefined;
+  onGo(key: string): void;
+  onTop(): void;
+}) {
+  return (
+    <aside className={styles.side} data-on={on || undefined} aria-hidden={!on || undefined}>
+      <h4>{word}</h4>
+      <ol>
+        {rows.map((c) => (
+          <li
+            key={c.key}
+            data-here={c.key === here || undefined}
+            style={{ '--cc': c.color } as CSSProperties}
+          >
+            <button
+              type="button"
+              aria-label={`Go to ${c.name}`}
+              tabIndex={on ? 0 : -1}
+              onClick={() => onGo(c.key)}
+            >
+              <i>
+                <CategoryIcon glyph={c.glyph} size={16} />
+              </i>
+            </button>
+            <span className={styles.sideTag}>
+              {c.name.toUpperCase()} <small>· {c.cards}</small>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <button
+        type="button"
+        className={styles.sideTop}
+        tabIndex={on ? 0 : -1}
+        aria-label="Back to the top"
+        onClick={onTop}
+      >
+        <b>▲</b>TOP
+      </button>
+    </aside>
+  );
+}
+
+/**
+ * A category's row (44-phase-12g.md, section 4.1): its cards in a line that
+ * scrolls sideways and snaps gently to cards. A round arrow at each end that
+ * has more scrolls [80%] of the row, and a dark fade marks that end.
+ */
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const [can, setCan] = useState({ left: false, right: false });
+  const update = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const left = el.scrollLeft > 10;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setCan((c) => (c.left === left && c.right === right ? c : { left, right }));
+  }, []);
+  useLayoutEffect(update);
+  const by = (d: -1 | 1) => {
+    const el = ref.current;
+    if (!el) return;
+    el.scrollBy({
+      left: d * el.clientWidth * BALANCE.ui.selectRows.arrowShare,
+      behavior: reduced ? 'auto' : 'smooth',
+    });
+  };
+  return (
+    <div
+      className={styles.rowWrap}
+      data-left={can.left || undefined}
+      data-right={can.right || undefined}
+    >
+      <div ref={ref} className={styles.row} onScroll={update} aria-label={label}>
+        {children}
+      </div>
+      <button
+        type="button"
+        className={styles.arrow}
+        data-at="left"
+        aria-label={`Scroll ${label} left`}
+        tabIndex={can.left ? 0 : -1}
+        onClick={() => by(-1)}
+      >
+        ‹
+      </button>
+      <button
+        type="button"
+        className={styles.arrow}
+        data-at="right"
+        aria-label={`Scroll ${label} right`}
+        tabIndex={can.right ? 0 : -1}
+        onClick={() => by(1)}
+      >
+        ›
+      </button>
+    </div>
   );
 }
 
@@ -688,6 +880,7 @@ function Dropdown<T extends string>({
 /** A ribbon across the list (none when GROUP BY is None), then the group's cards. */
 function Group({
   group,
+  row,
   party,
   starts,
   swept,
@@ -700,6 +893,8 @@ function Group({
   onPickStart,
 }: {
   group: HikerGroup;
+  /** Grouped: one row that scrolls sideways; otherwise the grid. */
+  row: boolean;
   party: Party;
   starts: Starts;
   /** The hiker just dropped back in the list: their cards' shine sweeps. */
@@ -708,7 +903,7 @@ function Group({
   dragged: { hikerId: string; copy?: string; start?: string } | null;
   /** The lifted card's key: its place stays empty. */
   up: string | undefined;
-  /** Bumped by the magnifier: the group flashes once. */
+  /** Bumped by a chip or the sidebar: the ribbon flashes gold once. */
   flash: number | undefined;
   showDifficulty: boolean;
   onAdd(id: string, start?: string): void;
@@ -716,6 +911,37 @@ function Group({
   onPickStart(id: string, tree: string): void;
 }) {
   const c = group.category;
+  const cards = group.cards.map((entry) => {
+    const key = `${group.key}/${entry.key}`;
+    return (
+      <ListCard
+        key={entry.key}
+        entry={entry}
+        liftKey={key}
+        copy={group.key}
+        party={party}
+        starts={starts}
+        sweep={swept === entry.hiker.id}
+        dragged={
+          dragged?.hikerId === entry.hiker.id &&
+          dragged.copy === group.key &&
+          dragged.start === entry.start
+        }
+        up={up === key}
+        difficulty={showDifficulty ? entry.hiker.difficulty : undefined}
+        onAdd={onAdd}
+        onPickStart={(tree) => onPickStart(entry.hiker.id, tree)}
+        onLift={() =>
+          onLift({
+            key,
+            hikerId: entry.hiker.id,
+            ...(entry.start ? { start: entry.start } : {}),
+            ...(entry.outline ? { outline: entry.outline } : {}),
+          })
+        }
+      />
+    );
+  });
   return (
     <section
       className={styles.group}
@@ -735,39 +961,11 @@ function Group({
           <span className={styles.ribbonCount}>· {cardCount(group.cards.length)}</span>
         </h2>
       )}
-      <div className={styles.grid}>
-        {group.cards.map((entry) => {
-          const key = `${group.key}/${entry.key}`;
-          return (
-            <ListCard
-              key={entry.key}
-              entry={entry}
-              liftKey={key}
-              copy={group.key}
-              party={party}
-              starts={starts}
-              sweep={swept === entry.hiker.id}
-              dragged={
-                dragged?.hikerId === entry.hiker.id &&
-                dragged.copy === group.key &&
-                dragged.start === entry.start
-              }
-              up={up === key}
-              difficulty={showDifficulty ? entry.hiker.difficulty : undefined}
-              onAdd={onAdd}
-              onPickStart={(tree) => onPickStart(entry.hiker.id, tree)}
-              onLift={() =>
-                onLift({
-                  key,
-                  hikerId: entry.hiker.id,
-                  ...(entry.start ? { start: entry.start } : {}),
-                  ...(entry.outline ? { outline: entry.outline } : {}),
-                })
-              }
-            />
-          );
-        })}
-      </div>
+      {row ? (
+        <Row label={c?.name ?? 'Hikers'}>{cards}</Row>
+      ) : (
+        <div className={styles.grid}>{cards}</div>
+      )}
     </section>
   );
 }

@@ -248,13 +248,16 @@ describe('the screen', () => {
     expect(html).toContain('12 to pick from, 32 locked');
     expect(html).toContain('UNLOCK ORDER');
     expect(html).toContain('ONE CARD PER PATH');
-    expect(html).toContain('Click a category to show or hide it.');
+    expect(html).toContain('SHOW LOCKED');
+    expect(html).toContain(
+      'Click a category to go to its row. Press × to hide a row, + to bring it back.',
+    );
     expect(html).not.toContain('BY STARTING TRAIT');
   });
 
   it('no strip when GROUP BY is None', () => {
     HIKER_GROUP.set('none');
-    expect(screen()).not.toContain('Click a category to show or hide it.');
+    expect(screen()).not.toContain('Click a category to go to its row.');
   });
 
   it('a hidden group shows its chip struck through, and none of its cards', () => {
