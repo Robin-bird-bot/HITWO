@@ -596,24 +596,190 @@
 .tools {
   position: absolute;
   /*
-   * The map's tools along the bottom (42-phase-12e.md, section 10): centred
-   * between the Trail Log and the turn panel's end button.
+   * The map's tools (42-phase-12e.md, section 10): home is along the bottom,
+   * centred between the Trail Log and the turn panel's end button. Phase 12g
+   * (44-phase-12g.md, section 8.2): they move, so MapControls places them.
    */
-  left: 892px;
-  bottom: 24px;
   z-index: var(--layer-map-ui);
-  transform: translateX(-50%);
+}
+
+/* With its ⚙ card or legend open it sits above the action wheel. */
+.tools[data-open] {
+  z-index: calc(var(--layer-map-ui) + 4);
+}
+
+/* Dragging: the map's area as a dashed gold outline; the strip lifts. */
+.toolsArea {
+  position: absolute;
+  z-index: var(--layer-map-ui);
+  outline: 2px dashed rgba(233, 180, 76, 0.6);
+  pointer-events: none;
+}
+
+.tools[data-dragging] .toolsRow {
+  box-shadow:
+    0 0 0 2px #e9b44c,
+    0 16px 30px rgba(0, 0, 0, 0.45);
+}
+
+/* The grip at the strip's left (or top) end. */
+.grip {
+  width: 18px;
+  align-self: stretch;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: #9c8f70;
+  font: 700 13px/1 var(--font-body);
+  letter-spacing: -2px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.grip:hover {
+  background: #e6dcc2;
+  color: #6b5f45;
+}
+
+.tools[data-dragging] .grip {
+  cursor: grabbing;
+}
+
+.gear {
+  padding: 0;
+  min-width: 44px;
+}
+
+/* On a side edge it stands up: the buttons stack, the zoom goes − / 100% / + top to bottom. */
+.tools[data-upright] .toolsRow {
+  flex-direction: column;
+}
+
+.tools[data-upright] .grip {
+  width: auto;
+  height: 16px;
+  letter-spacing: 0;
+}
+
+.tools[data-upright] .zoom {
+  flex-direction: column;
+}
+
+.tools[data-upright] .toolsGap {
+  width: auto;
+  height: 1px;
+  margin: 2px 4px;
+}
+
+/* The legend, the route colors and the ⚙ card: above the strip, or below it near the top. */
+.toolsPop {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
+  transform: translateX(-50%);
 }
 
-/* Folded: just the ◂ MAP tab, at the row's left end. */
-.tools[data-folded] {
-  left: 612px;
+.tools[data-below] .toolsPop {
+  top: calc(100% + 10px);
+  bottom: auto;
+}
+
+.tools[data-upright] .toolsPop {
+  top: 0;
+  bottom: auto;
+  left: calc(100% + 10px);
   transform: none;
   align-items: flex-start;
+}
+
+/* SHOW ON THE TOOLS. */
+.toolsMenu {
+  width: 250px;
+  box-sizing: border-box;
+  padding: 12px 14px 10px;
+  border-radius: 12px;
+  background: #f7f1e3;
+  color: #2b2520;
+  box-shadow:
+    0 0 0 2px #2b2520,
+    0 14px 30px rgba(0, 0, 0, 0.45);
+}
+
+.toolsMenu h4 {
+  margin: 0 0 8px;
+  color: #6b6253;
+  font: 400 12px var(--font-pixel);
+  letter-spacing: 0.12em;
+}
+
+.toolsCheck {
+  width: 100%;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #2b2520;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 0.06em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.toolsCheck:hover {
+  background: #eadfc4;
+}
+
+.toolsCheck i {
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid #2b2520;
+  border-radius: 4px;
+  display: grid;
+  place-items: center;
+  font: 700 11px/1 var(--font-body);
+  font-style: normal;
+}
+
+.toolsCheck[aria-checked='true'] i {
+  background: #2b2520;
+  color: #f2c35e;
+}
+
+.toolsCheck[aria-checked='true'] i::after {
+  content: '✓';
+}
+
+.toolsMenuRow {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.toolsMenuRow button {
+  flex: 1;
+  padding: 7px 0;
+  border: 2px solid #2b2520;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #2b2520;
+  font: 400 11px var(--font-pixel);
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.toolsMenu small {
+  display: block;
+  margin-top: 8px;
+  color: #6b6253;
+  font: 12px/1.35 var(--font-body);
 }
 
 /* A paper strip, like the Trail Log's. */
@@ -687,7 +853,7 @@
   font: 400 15px/1 var(--font-pixel);
 }
 
-/* The legend card opens above the row. */
+/* The legend card opens beside the row. */
 .toolsLegend {
   position: relative;
 }

@@ -1,13 +1,32 @@
 /**
- * The map's tools, one row in a paper strip along the bottom of the map
- * (42-phase-12e.md, section 10): ◂ MAP | LEGEND | ROUTES | − 100% + | CENTRE.
- * Legend and Routes are toggles (dark with gold letters when on); the zoom
- * shows its percent between − and +. ◂ MAP folds the row into just that tab
- * and ▸ MAP opens it again; whether it's folded is remembered on the device.
+ * The map's tools, in a paper strip over the map (42-phase-12e.md, section
+ * 10): ◂ MAP | LEGEND | ROUTES | − 100% + | CENTRE. Legend and Routes are
+ * toggles (dark with gold letters when on); the zoom shows its percent
+ * between − and +. ◂ MAP folds the row into just that tab and ▸ MAP opens it
+ * again; whether it's folded is remembered on the device.
+ *
+ * Phase 12g (44-phase-12g.md, section 8.2; docs/mockups/phase-12g/prototype/
+ * maptools/): the ⋮⋮ grip at its left end drags the strip anywhere over the
+ * map (the map's area shows as a dashed gold outline while dragging). Dropped
+ * near an edge it sticks there, and on a side it stands up. The ⚙ at its
+ * right end opens SHOW ON THE TOOLS: a checkbox per tool, PUT BACK (every tool,
+ * and home) and HIDE ALL (just the grip and ⚙). All of it is remembered on
+ * the device (mapTools.ts).
  */
-import { useState, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react';
+import { BALANCE } from '../../config/balance';
+import { useDeviceSetting } from '../app/deviceSetting';
 import { Icon } from '../icons/Icon';
 import { usePanelCollapsed } from '../panels/panelState';
+import { useStage } from '../stage/StageContext';
+import { Glyph } from '../trails/classGlyphs';
 import {
   MAP_VIEW,
   ZOOM,
@@ -17,6 +36,20 @@ import {
   type Camera,
   minZoomOf,
 } from './mapLayout';
+import {
+  dropAt,
+  HOME_LAYOUT,
+  isUpright,
+  MAP_TOOL_NAMES,
+  MAP_TOOLS,
+  MAP_TOOLS_LAYOUT,
+  placeTools,
+  readLayout,
+  toggleTool,
+  writeLayout,
+  type MapTool,
+  type ToolsLayout,
+} from './mapTools';
 import styles from './MapView.module.css';
 
 interface MapToolsProps {
@@ -34,6 +67,10 @@ interface MapToolsProps {
 }
 
 const CENTER = { x: MAP_VIEW.x + MAP_VIEW.w / 2, y: MAP_VIEW.y + MAP_VIEW.h / 2 };
+const AREA = BALANCE.ui.mapTools.area;
+/** The ⚙: a gear (the prototype's). */
+const GEAR =
+  'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z';
 
 /** The route view's legend: each hiker's color. */
 export function RouteLegend({ hikers }: { hikers: { id: string; name: string; color: string }[] }) {
@@ -60,86 +97,262 @@ export function MapControls({
   legend,
   routeLegend,
 }: MapToolsProps) {
-  const [folded, toggleFolded] = usePanelCollapsed('mapTools');
+  const [foldedPref, toggleFolded] = usePanelCollapsed('mapTools');
   const [legendOn, setLegendOn] = useState(false);
-  const showLegend = legendOn && !folded && !!legend;
+  const [menu, setMenu] = useState(false);
+  const stored = useDeviceSetting(MAP_TOOLS_LAYOUT);
+  const layout = useMemo(() => readLayout(stored), [stored]);
+  const save = (next: ToolsLayout) => MAP_TOOLS_LAYOUT.set(writeLayout(next));
+  const shows = (t: MapTool) => !layout.hidden.includes(t);
+  // With ◂ MAP left off the strip it can't stay folded.
+  const folded = foldedPref && shows('map');
+  const showLegend = legendOn && !folded && !!legend && shows('legend');
+
+  // Where it is: placed for its measured size, so a side edge can stand it up.
+  const fit = useStage();
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<{ dx: number; dy: number; x: number; y: number } | null>(null);
+  const [placed, setPlaced] = useState<{ left: number; top: number } | null>(null);
+  const upright = !drag && isUpright(layout.at?.edge ?? null);
+  // After every render: folding, hidden tools and the zoom's text all change its size.
+  // It only sets state when the place changes, so it settles at once.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const size = { w: row.offsetWidth, h: row.offsetHeight };
+    const next = drag ? { left: drag.x, top: drag.y } : placeTools(layout.at, size);
+    setPlaced((p) => (p && p.left === next.left && p.top === next.top ? p : next));
+  });
+  const toStage = (e: { clientX: number; clientY: number }) => ({
+    x: (e.clientX - fit.left) / fit.scale,
+    y: (e.clientY - fit.top) / fit.scale,
+  });
+  const grab = (e: ReactPointerEvent<HTMLSpanElement>) => {
+    if (e.button !== 0 || !placed) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const p = toStage(e);
+    setMenu(false);
+    setDrag({ dx: p.x - placed.left, dy: p.y - placed.top, x: placed.left, y: placed.top });
+  };
+  const move = (e: ReactPointerEvent<HTMLSpanElement>) => {
+    if (!drag) return;
+    const p = toStage(e);
+    setDrag({ ...drag, x: p.x - drag.dx, y: p.y - drag.dy });
+  };
+  const drop = () => {
+    const row = rowRef.current;
+    if (!drag || !row) return;
+    setDrag(null);
+    save({
+      ...layout,
+      at: dropAt({ x: drag.x, y: drag.y, w: row.offsetWidth, h: row.offsetHeight }),
+    });
+  };
+  // The legend, the route colors and the ⚙ card open above the strip, or below it near the top.
+  const below = !!placed && placed.top < 500;
+
   return (
-    <div className={styles.tools} data-folded={folded || undefined}>
-      {showLegend && <div className={styles.toolsLegend}>{legend(() => setLegendOn(false))}</div>}
-      {routes && routeLegend}
-      <div className={styles.toolsRow} role="toolbar" aria-label="Map tools">
-        <button
-          type="button"
-          className={styles.tool}
-          aria-expanded={!folded}
-          title={folded ? 'Show the map tools' : 'Fold the map tools'}
-          onClick={toggleFolded}
-        >
-          <span aria-hidden>{folded ? '▸' : '◂'}</span> MAP
-        </button>
-        {!folded && (
-          <>
-            <span className={styles.toolsGap} aria-hidden />
-            {legend && (
-              <button
-                type="button"
-                className={styles.tool}
-                aria-pressed={showLegend}
-                data-on={showLegend || undefined}
-                title="What the lines on the map mean"
-                onClick={() => setLegendOn((on) => !on)}
-              >
-                <Icon name="menu" size={16} strokeWidth={2.4} /> LEGEND
-              </button>
-            )}
+    <>
+      {drag && (
+        <div
+          className={styles.toolsArea}
+          style={{ left: AREA.x, top: AREA.y, width: AREA.w, height: AREA.h }}
+          aria-hidden="true"
+        />
+      )}
+      <div
+        className={styles.tools}
+        data-folded={folded || undefined}
+        data-upright={upright || undefined}
+        data-below={below || undefined}
+        data-open={menu || showLegend || undefined}
+        data-dragging={drag ? 'true' : undefined}
+        style={{
+          left: placed?.left ?? 0,
+          top: placed?.top ?? 0,
+          visibility: placed ? undefined : 'hidden',
+        }}
+      >
+        <div ref={rowRef} className={styles.toolsRow} role="toolbar" aria-label="Map tools">
+          <span
+            className={styles.grip}
+            title="Drag to move the tools"
+            aria-hidden="true"
+            onPointerDown={grab}
+            onPointerMove={move}
+            onPointerUp={drop}
+            onPointerCancel={drop}
+          >
+            ⋮⋮
+          </span>
+          {shows('map') && (
             <button
               type="button"
               className={styles.tool}
-              aria-pressed={routes}
-              data-on={routes || undefined}
-              title="Routes: show who walked where (or hold Tab)"
-              onClick={onRoutes}
+              data-tool="map"
+              aria-expanded={!folded}
+              title={folded ? 'Show the map tools' : 'Fold the map tools'}
+              onClick={toggleFolded}
             >
-              <Icon name="road" size={16} strokeWidth={2.4} /> ROUTES
+              <span aria-hidden>{folded ? '▸' : upright ? '▴' : '◂'}</span> MAP
             </button>
-            <span className={styles.toolsGap} aria-hidden />
-            <span className={styles.zoom}>
-              <button
-                type="button"
-                className={styles.tool}
-                aria-label="Zoom out"
-                title="Zoom out"
-                disabled={camera.zoom <= minZoomOf(bounds) + 1e-6}
-                onClick={() => onCamera(zoomAt(camera, 1 / ZOOM.step, CENTER, bounds))}
-              >
-                <Icon name="minus" size={16} strokeWidth={2.6} />
-              </button>
-              <span className={styles.zoomText} aria-label="Zoom">
-                {zoomPercent(camera.zoom)}
-              </span>
-              <button
-                type="button"
-                className={styles.tool}
-                aria-label="Zoom in"
-                title="Zoom in"
-                disabled={camera.zoom >= ZOOM.max}
-                onClick={() => onCamera(zoomAt(camera, ZOOM.step, CENTER, bounds))}
-              >
-                <Icon name="plus" size={16} strokeWidth={2.6} />
-              </button>
-            </span>
-            <span className={styles.toolsGap} aria-hidden />
-            <button
-              type="button"
-              className={styles.tool}
-              title="Centre on the selected hiker"
-              onClick={onCenter}
-            >
-              <Icon name="crosshair" size={16} strokeWidth={2.4} /> CENTRE
-            </button>
-          </>
-        )}
+          )}
+          {!folded && (
+            <>
+              {shows('map') && (shows('legend') || shows('routes')) && (
+                <span className={styles.toolsGap} aria-hidden />
+              )}
+              {legend && shows('legend') && (
+                <button
+                  type="button"
+                  className={styles.tool}
+                  data-tool="legend"
+                  aria-pressed={showLegend}
+                  data-on={showLegend || undefined}
+                  title="What the lines on the map mean"
+                  onClick={() => setLegendOn((on) => !on)}
+                >
+                  <Icon name="menu" size={16} strokeWidth={2.4} /> LEGEND
+                </button>
+              )}
+              {shows('routes') && (
+                <button
+                  type="button"
+                  className={styles.tool}
+                  data-tool="routes"
+                  aria-pressed={routes}
+                  data-on={routes || undefined}
+                  title="Routes: show who walked where (or hold Tab)"
+                  onClick={onRoutes}
+                >
+                  <Icon name="road" size={16} strokeWidth={2.4} /> ROUTES
+                </button>
+              )}
+              {shows('zoom') && (
+                <>
+                  <span className={styles.toolsGap} aria-hidden />
+                  <span className={styles.zoom} data-tool="zoom">
+                    <button
+                      type="button"
+                      className={styles.tool}
+                      aria-label="Zoom out"
+                      title="Zoom out"
+                      disabled={camera.zoom <= minZoomOf(bounds) + 1e-6}
+                      onClick={() => onCamera(zoomAt(camera, 1 / ZOOM.step, CENTER, bounds))}
+                    >
+                      <Icon name="minus" size={16} strokeWidth={2.6} />
+                    </button>
+                    <span className={styles.zoomText} aria-label="Zoom">
+                      {zoomPercent(camera.zoom)}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.tool}
+                      aria-label="Zoom in"
+                      title="Zoom in"
+                      disabled={camera.zoom >= ZOOM.max}
+                      onClick={() => onCamera(zoomAt(camera, ZOOM.step, CENTER, bounds))}
+                    >
+                      <Icon name="plus" size={16} strokeWidth={2.6} />
+                    </button>
+                  </span>
+                </>
+              )}
+              {shows('centre') && (
+                <>
+                  <span className={styles.toolsGap} aria-hidden />
+                  <button
+                    type="button"
+                    className={styles.tool}
+                    data-tool="centre"
+                    title="Centre on the selected hiker"
+                    onClick={onCenter}
+                  >
+                    <Icon name="crosshair" size={16} strokeWidth={2.4} /> CENTRE
+                  </button>
+                </>
+              )}
+            </>
+          )}
+          <button
+            type="button"
+            className={`${styles.tool} ${styles.gear}`}
+            aria-expanded={menu}
+            aria-label="Pick which tools show"
+            title="Pick which tools show"
+            onClick={() => setMenu((m) => !m)}
+          >
+            <Glyph path={GEAR} size={18} color="currentColor" strokeWidth={2} />
+          </button>
+        </div>
+        <div className={styles.toolsPop}>
+          {menu && (
+            <ToolsMenu
+              layout={layout}
+              onToggle={(t) => save(toggleTool(layout, t))}
+              onPutBack={() => {
+                save(HOME_LAYOUT);
+                if (foldedPref) toggleFolded();
+                setMenu(false);
+              }}
+              onHideAll={() => save({ ...layout, hidden: [...MAP_TOOLS] })}
+            />
+          )}
+          {showLegend && (
+            <div className={styles.toolsLegend}>{legend(() => setLegendOn(false))}</div>
+          )}
+          {routes && routeLegend}
+        </div>
       </div>
+    </>
+  );
+}
+
+/** SHOW ON THE TOOLS: a checkbox per tool, PUT BACK and HIDE ALL. */
+function ToolsMenu({
+  layout,
+  onToggle,
+  onPutBack,
+  onHideAll,
+}: {
+  layout: ToolsLayout;
+  onToggle(t: MapTool): void;
+  onPutBack(): void;
+  onHideAll(): void;
+}) {
+  return (
+    <div className={styles.toolsMenu} role="dialog" aria-label="Show on the tools">
+      <h4>SHOW ON THE TOOLS</h4>
+      {MAP_TOOLS.map((t) => {
+        const on = !layout.hidden.includes(t);
+        return (
+          <button
+            key={t}
+            type="button"
+            role="checkbox"
+            aria-checked={on}
+            className={styles.toolsCheck}
+            onClick={() => onToggle(t)}
+          >
+            <i aria-hidden="true" />
+            {MAP_TOOL_NAMES[t]}
+          </button>
+        );
+      })}
+      <div className={styles.toolsMenuRow}>
+        <button type="button" onClick={onPutBack}>
+          PUT BACK
+        </button>
+        <button type="button" onClick={onHideAll}>
+          HIDE ALL
+        </button>
+      </div>
+      <small>
+        Drag the ⋮⋮ to move the tools anywhere on the map. Near an edge they stick to it; on a side
+        they stand up.
+      </small>
     </div>
   );
 }

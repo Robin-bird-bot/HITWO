@@ -59,15 +59,17 @@ describe('stock', () => {
     expect(station('finn').station?.items).toHaveLength(6);
   });
 
-  it('3 blueprints for sale, 3 free ones for the Workbench, 2 bundles, a special, a market', () => {
+  it('6 blueprints for sale, 3 free ones for the Workbench, 6 bundles, no special, a market (44-phase-12g.md, section 9.2)', () => {
     const v = station('businessman').station!;
-    expect(v.blueprints).toHaveLength(3);
+    expect(v.blueprints).toHaveLength(6);
     expect(v.blueprints.every((b) => ITEMS[b.itemId]?.type === 'tool')).toBe(true);
     expect(v.tempBlueprints).toHaveLength(3);
     expect(v.tempBlueprints.some((id) => v.blueprints.some((b) => b.itemId === id))).toBe(false);
-    expect(v.bundles).toHaveLength(2);
+    expect(v.bundles).toHaveLength(6);
     expect(v.bundles.every((b) => b.count === 3 && b.price === 4)).toBe(true);
-    expect(v.special).toBeDefined();
+    // Each a different resource.
+    expect(new Set(v.bundles.map((b) => b.resource)).size).toBe(6);
+    expect(v.special).toBeUndefined();
   });
 
   it('the market: 4 resources sell for ×2 and 4 others for ×½', () => {
@@ -260,7 +262,7 @@ describe('Rocco’s Random Resale', () => {
     expect(v.items.every((o) => o.hidden)).toBe(true);
     expect(v.items.every((o) => o.price === itemPrice(o.item.itemId, 3))).toBe(true);
     expect(v.blueprints.every((b) => b.hidden)).toBe(true);
-    expect(v.bundles).toHaveLength(4);
+    expect(v.bundles).toHaveLength(6);
     s.caps = 50;
     const first = v.items[0]!;
     s = run(s, buy(first.id));
@@ -288,11 +290,11 @@ describe('the special (43-phase-12f.md, section 9: the Cement Mixer and Taxi Ser
     expect(tiles.some((id) => t.section.tiles[id]?.revealedCard)).toBe(true);
   });
 
-  it('a station only ever offers the Scout Report, and nothing brings a hiker back', () => {
-    expect(Object.keys(BALANCE.station.specials)).toEqual(['scoutReport']);
+  it('no special in the shop (44-phase-12g.md, section 9.2), and nothing brings a hiker back', () => {
+    expect(Object.keys(BALANCE.station.specials)).toEqual([]);
     for (const theme of ['finn', 'wink', 'drSckhunk'] as const) {
       const s = station(theme);
-      expect([undefined, 'scoutReport']).toContain(s.station!.special?.special);
+      expect(s.station!.special).toBeUndefined();
     }
     const s = station('drSckhunk');
     hiker(s, 'dot').status = 'abandoned';
@@ -318,6 +320,8 @@ describe('the Workbench', () => {
 
   it('a temporary blueprint is kept only by crafting it there', () => {
     let s = station('wink');
+    // Ash crafts every type at Tier IV, so any free blueprint can be made.
+    hiker(s, 'ash').craftTier = { tool: 4, clothes: 4, food: 4, shelter: 4, trinket: 4 };
     const temp = s.station!.tempBlueprints[0]!;
     expect(canUseBlueprint(s, hiker(s, 'ash'), temp)).toBe(true);
     expect(knowsBlueprint(hiker(s, 'ash'), temp)).toBe(false);

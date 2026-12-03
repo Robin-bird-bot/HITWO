@@ -393,10 +393,6 @@ export function MapView({
             hikers={hikers}
             selectedId={selectedId}
             onSelect={onSelectHiker}
-            pickTile={{
-              tileIds: new Set(targets.filter((t) => t.reason === null).map((t) => t.tileId)),
-              onPick: onTileClick,
-            }}
             {...(hikerDrag ? { canDrag: hikerDrag.canDrag } : {})}
             {...(order ? { order } : {})}
             snowing={snowing}

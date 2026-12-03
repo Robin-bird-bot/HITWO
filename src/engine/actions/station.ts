@@ -215,7 +215,9 @@ export function applyRestAndGo(state: GameState): void {
     changeStat(state, h, 'energy', BALANCE.sleep.stationEnergy, 'The station’s free night');
   }
 
-  // The next section: its Trailhead is free (no challenge or nodes).
+  // The next section: its Trailhead is free (no challenge or nodes). This
+  // biome's pool cards go last in the next one's (44-phase-12g.md, section 10).
+  if (state.section.pool) state.lastPool = [...state.section.pool];
   state.sectionIndex += 1;
   state.section = station.next;
   const trailhead = state.section.tiles[state.section.trailheadId];

@@ -12,7 +12,7 @@ import { nextSectionTiers } from '../../engine/challenges/pool';
 import { fixtureGame, run } from '../../engine/test/fixtures';
 import { aheadForecast, aheadNotes, biomeLike, challengeWords, sketchOf } from './ahead';
 import { SellSlot } from './Counter';
-import { goodsIn, SHELF_TABS, shelfColumns, shelfGoods, tabCounts, tagTilt } from './shelf';
+import { goodsBelow, goodsIn, SHELF_TABS, shelfGoods, tabCounts, tagTilt } from './shelf';
 import { stationTrack } from './stationDevices';
 
 /** Everyone checked in at Finn's, the first station. */
@@ -52,7 +52,8 @@ describe('43 test 4: the shelf', () => {
       if (g.kind === 'blueprint') expect(g.note).toBe('learn it');
     }
     expect(goods.find((g) => g.kind === 'blueprint')?.label).toBe('BLUEPRINT');
-    expect(goods.find((g) => g.kind === 'special')?.label).toBe('STATION SPECIAL');
+    // No Scout Report on the shelf any more (44-phase-12g.md, section 9.2).
+    expect(goods.some((g) => g.kind === 'special')).toBe(false);
     // Clothes say their slot.
     const clothes = goods.find((g) => g.label.startsWith('CLOTHES'));
     if (clothes) expect(clothes.label).toMatch(/^CLOTHES · (GEAR|BODY|FEET)$/);
@@ -76,11 +77,12 @@ describe('43 test 4: the shelf', () => {
     expect(tagTilt(25)).toEqual(tagTilt(1));
   });
 
-  it('[6] across and [2] high, then it scrolls sideways', () => {
-    const across = BALANCE.ui.overhaul.station.shelf.across;
-    expect(shelfColumns(3, across)).toBe(6);
-    expect(shelfColumns(12, across)).toBe(6);
-    expect(shelfColumns(15, across)).toBe(8);
+  it('[6] across and [2] high, then it scrolls up and down (44-phase-12g.md, section 9.2)', () => {
+    const { across, high } = BALANCE.ui.overhaul.station.shelf;
+    expect(goodsBelow(12, across, high, 0)).toBe(0);
+    expect(goodsBelow(18, across, high, 0)).toBe(6);
+    expect(goodsBelow(22, across, high, 1)).toBe(4);
+    expect(goodsBelow(22, across, high, 2)).toBe(0);
   });
 });
 
