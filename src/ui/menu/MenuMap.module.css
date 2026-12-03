@@ -1,0 +1,68 @@
+/*
+ * The menu's trail map (46-menu-and-trail-passes.md, sections 4.1–4.5;
+ * docs/mockups/menu/prototype/mapmenu2.html): two scenes, the showing one
+ * and the next fading in on top. Stage pixels.
+ */
+.map {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #2b2520;
+  pointer-events: none;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+}
+
+.still {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  max-width: none;
+  transform-origin: 0 0;
+  will-change: transform;
+  user-select: none;
+}
+
+/* A hiker: the portrait in a circle, a ring in their color, an outline, and a shadow. */
+.tok {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 66px;
+  height: 66px;
+  will-change: transform;
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #e9dfc7;
+  box-shadow:
+    0 0 0 4px var(--c),
+    0 0 0 7px #2b2520;
+  transform-origin: 50% 100%;
+}
+
+.face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  display: block;
+}
+
+.sh {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: -14px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(20, 15, 10, 0.38);
+}

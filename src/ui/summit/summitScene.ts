@@ -28,7 +28,7 @@ import {
   smooth,
   wave,
   type Rgb,
-} from '../title/pixelScene';
+} from './pixelArt';
 
 const W = ART_W;
 const H = ART_H;

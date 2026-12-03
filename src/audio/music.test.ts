@@ -14,6 +14,7 @@ import {
   nextBarLine,
   parseMusicManifest,
   planMusic,
+  positionOf,
   weatherEffects,
   type MusicManifest,
 } from './music';
@@ -512,3 +513,15 @@ function minus(...ids: string[]) {
     pieces: Object.fromEntries(Object.entries(REAL.pieces).filter(([id]) => !ids.includes(id))),
   };
 }
+
+describe('46 test 21: the music’s position', () => {
+  it('is null with nothing playing, and counts from the start of the current piece', () => {
+    expect(positionOf(null, 12)).toBeNull();
+    const playing = { piece: 'title', startedAt: 10 };
+    expect(positionOf(playing, 12.5)).toBe(2.5);
+    expect(positionOf(playing, 12.5, 'title')).toBe(2.5);
+    // Scheduled but not started yet, or another piece.
+    expect(positionOf(playing, 9.9)).toBeNull();
+    expect(positionOf(playing, 12.5, 'meadow')).toBeNull();
+  });
+});

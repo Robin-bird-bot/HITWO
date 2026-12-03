@@ -1,0 +1,226 @@
+/**
+ * The menu's flow (46-menu-and-trail-passes.md, section 10, tests 17–19):
+ * Continue, Singleplayer → Standard → Pick a Trail Slot (new), and Continue →
+ * Pick a Trail Slot (continue).
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { serialize, type GameState, type LoadResult } from '../../engine';
+import { fixtureGame } from '../../engine/test/fixtures';
+import {
+  emptyPassList,
+  makePass,
+  slotInfoFor,
+  type SlotIndex,
+  type TrailPass,
+} from '../../store/passes';
+import {
+  canPick,
+  continueLine,
+  continueSlot,
+  mainAction,
+  MENU_BUTTONS,
+  menuStep,
+  slotCard,
+  slotFootLine,
+  slotViews,
+  startSlot,
+  type SlotView,
+} from './menuFlow';
+import { MenuScreen } from './MenuScreen';
+import { ModesWindow } from './ModesWindow';
+import { SlotsWindow } from './SlotsWindow';
+
+const NOW = new Date(2026, 11, 3, 15);
+const ISO = NOW.toISOString();
+
+function pass(): TrailPass {
+  const made = makePass(
+    emptyPassList(),
+    { name: 'Wyatt', color: 'blue', favorite: 'finn' },
+    { now: ISO, rand: () => 0.3 },
+  );
+  if (!made.ok) throw new Error(made.error);
+  return made.pass;
+}
+
+const over = (s: GameState): GameState => {
+  const c = structuredClone(s);
+  for (const h of c.hikers) h.status = 'abandoned';
+  return c;
+};
+
+/** A pass with these games in its slots (null: empty; 'broken': can't be read). */
+function withSlots(games: (GameState | null | 'broken')[], lastSlot: SlotIndex | null) {
+  const p = pass();
+  const slots = games.map((g) =>
+    g && g !== 'broken' ? slotInfoFor(g, ISO) : null,
+  ) as TrailPass['slots'];
+  const full: TrailPass = { ...p, slots, lastSlot, lastPlayed: lastSlot === null ? null : ISO };
+  const peek = (slot: SlotIndex): LoadResult => {
+    const g = games[slot];
+    if (g === 'broken') return { ok: false, reason: 'corrupt' };
+    return g ? { ok: true, state: g } : { ok: false, reason: 'empty' };
+  };
+  return { pass: full, views: slotViews(full, peek) };
+}
+
+describe('46 test 17: Continue', () => {
+  it('is hidden with no unfinished hike', () => {
+    const none = withSlots([null, over(fixtureGame()), null], 1);
+    expect(continueSlot(none.pass, none.views)).toBeNull();
+    // The menu's buttons: no Continue for a pass without hikes.
+    const html = renderToStaticMarkup(
+      createElement(MenuScreen, {
+        pass: pass(),
+        intro: false,
+        onContinue: () => undefined,
+        onNewHike: () => undefined,
+        onSwitchPass: () => undefined,
+        onMinigames: () => undefined,
+      }),
+    );
+    expect(html).not.toContain('aria-label="Continue"');
+    for (const b of MENU_BUTTONS.filter((x) => x.id !== 'continue'))
+      expect(html).toContain(b.label);
+    expect(html).toContain('Multiplayer: coming soon');
+    expect(html).toContain('SWITCH PASS');
+    expect(html).toContain('A FAMILY TRAIL GAME');
+  });
+
+  it('shows the last-played slot’s line when there is one', () => {
+    const later = fixtureGame({ seed: 4 });
+    later.day = 4;
+    const { pass: p, views } = withSlots([fixtureGame(), later, null], 1);
+    const slot = continueSlot(p, views);
+    expect(slot?.slot).toBe(1);
+    expect(continueLine(slot!)).toBe('SLOT 2 · MEADOW · DAY 4');
+    // Last played was finished: the first unfinished one instead.
+    const fin = withSlots([fixtureGame(), over(later), null], 1);
+    expect(continueSlot(fin.pass, fin.views)?.slot).toBe(0);
+  });
+});
+
+describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → hiker select', () => {
+  it('opens the modes, then the new hike’s slots, and carries the slot to hiker select', () => {
+    expect(menuStep(null, 'singleplayer')).toBe('modes');
+    expect(menuStep('modes', 'standard')).toBe('slotsNew');
+    expect(menuStep('slotsNew', 'back')).toBe('modes');
+    expect(menuStep('slotsNew', 'close')).toBeNull();
+    const { pass: p, views } = withSlots([fixtureGame(), null, over(fixtureGame())], 0);
+    // The first empty slot starts selected, and its button is Start Here.
+    const slot = startSlot(p, views, 'new');
+    expect(slot).toBe(1);
+    expect(mainAction(views[1], 'new')).toBe('start');
+    // A finished hike is replaced without asking; an unfinished one asks.
+    expect(mainAction(views[2], 'new')).toBe('start');
+    expect(mainAction(views[0], 'new')).toBe('replace');
+    // Every slot can be picked.
+    expect(views.every((v) => canPick(v, 'new'))).toBe(true);
+    // With none empty: the first finished one; with none of those, the one started longest ago.
+    const full = withSlots([fixtureGame(), over(fixtureGame()), fixtureGame()], 0);
+    expect(startSlot(full.pass, full.views, 'new')).toBe(1);
+    const busy = withSlots([fixtureGame(), fixtureGame(), fixtureGame()], 0);
+    busy.pass.slots[2] = { ...busy.pass.slots[2]!, started: '2026-11-01T00:00:00.000Z' };
+    expect(
+      startSlot(
+        busy.pass,
+        slotViews(busy.pass, (i) => ({ ok: true, state: fixtureGame({ seed: i + 1 }) })),
+        'new',
+      ),
+    ).toBe(2);
+
+    const html = renderToStaticMarkup(
+      createElement(SlotsWindow, {
+        pass: p,
+        views,
+        mode: 'new',
+        metas: new Map(),
+        now: NOW,
+        onBack: () => undefined,
+        onClose: () => undefined,
+        onContinue: () => undefined,
+        onStart: () => undefined,
+      }),
+    );
+    expect(html).toContain('NEW HIKE · STANDARD · WYATT’S SLOTS');
+    expect(html).toContain('Start Here ▶');
+    expect(html).toContain('AN EMPTY SLOT');
+    expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Slot 2: empty"/);
+  });
+
+  it('How Do You Hike? lists the five modes, Standard the only one that plays', () => {
+    const html = renderToStaticMarkup(
+      createElement(ModesWindow, {
+        passName: 'Wyatt',
+        onStandard: () => undefined,
+        onClose: () => undefined,
+      }),
+    );
+    expect(html).toContain('SINGLEPLAYER · WYATT');
+    expect(html).toContain('How Do You Hike?');
+    expect(html).toContain('PICK A SLOT ▶');
+    expect(html.match(/>SOON</g)).toHaveLength(4);
+    expect(html).toContain('DIFFICULTY AND SETTINGS FOR STANDARD COME IN THEIR OWN WINDOW, LATER');
+  });
+});
+
+describe('46 test 19: Continue → Pick a Trail Slot (continue)', () => {
+  it('starts on the last-played slot; empty and finished slots can’t be picked', () => {
+    const game = fixtureGame();
+    const { pass: p, views } = withSlots([null, game, over(fixtureGame())], 1);
+    expect(menuStep(null, 'continue')).toBe('slotsContinue');
+    expect(startSlot(p, views, 'continue')).toBe(1);
+    expect(views.map((v) => canPick(v, 'continue'))).toEqual([false, true, false]);
+    expect(mainAction(views[1], 'continue')).toBe('continue');
+    expect(mainAction(views[0], 'continue')).toBeNull();
+
+    const html = renderToStaticMarkup(
+      createElement(SlotsWindow, {
+        pass: p,
+        views,
+        mode: 'continue',
+        metas: new Map(),
+        now: NOW,
+        onBack: () => undefined,
+        onClose: () => undefined,
+        onContinue: () => undefined,
+        onStart: () => undefined,
+      }),
+    );
+    expect(html).toContain('CONTINUE · WYATT’S HIKES');
+    expect(html).toContain('Continue Hike ▶');
+    expect(html).toContain('LAST PLAYED');
+    expect(html).toMatch(
+      /aria-checked="false" aria-disabled="true"[^>]*aria-label="Slot 1: empty"/,
+    );
+    expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Slot 2: The Meadow"/);
+    expect(html).toMatch(/aria-disabled="true"[^>]*aria-label="Slot 3: The Meadow"/);
+    expect(html).toContain('HIKE OVER · SCORE');
+    expect(html).toContain('BIOME 1 OF 3');
+  });
+
+  it('a slot that can’t be read says so, and is only replaced', () => {
+    const { pass: p, views } = withSlots(['broken', null, null], null);
+    expect(views[0]).toMatchObject({ kind: 'broken', problem: 'corrupt' });
+    expect(canPick(views[0]!, 'continue')).toBe(false);
+    expect(mainAction(views[0], 'new')).toBe('start');
+    expect(slotCard(views[0]!).line).toBe('CAN’T BE READ');
+    expect(slotFootLine(views[0], p, NOW)).toBe('SLOT 1');
+  });
+
+  it('the footer: the slot, when it started, and when it was last played', () => {
+    const { pass: p, views } = withSlots([fixtureGame(), null, null], 0);
+    expect(slotFootLine(views[0], p, NOW)).toBe('SLOT 1 · STARTED TODAY · LAST PLAYED TODAY');
+    expect(slotFootLine(views[1], p, NOW)).toBe('SLOT 2 · EMPTY');
+    const card = slotCard(views[0] as SlotView);
+    expect(card).toMatchObject({
+      title: 'The Meadow',
+      line: 'DAY 1 · MORNING',
+      progress: { done: 0, of: 3 },
+    });
+    // A save read back from text is the same view.
+    expect(serialize(views[0]!.state!)).toBeTruthy();
+  });
+});

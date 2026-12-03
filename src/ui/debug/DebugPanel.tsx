@@ -156,7 +156,7 @@ export function DebugPanel({ state, onQuit, onNewGame, onNewTestHike }: DebugPan
             Reveal map
           </button>
           <button type="button" className={styles.button} onClick={onQuit}>
-            Back to title
+            Back to the menu
           </button>
         </div>
         <div className={styles.row}>

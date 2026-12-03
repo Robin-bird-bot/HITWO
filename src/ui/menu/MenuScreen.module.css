@@ -1,0 +1,356 @@
+/*
+ * The menu (46-menu-and-trail-passes.md, sections 4.1 and 4.6;
+ * docs/mockups/menu/prototype/mapmenu2.html). Stage pixels.
+ */
+.screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--font-body);
+  color: #2b2520;
+}
+
+.pix {
+  font-family: var(--font-lcd);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Across the left, so the panel reads. */
+.shade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(90deg, rgba(20, 16, 12, 0.55), rgba(20, 16, 12, 0) 45%);
+  pointer-events: none;
+}
+
+.panel {
+  position: absolute;
+  left: 60px;
+  top: 56px;
+  z-index: 4;
+  width: 560px;
+}
+
+.title {
+  position: relative;
+  padding: 18px 24px 16px;
+  text-align: center;
+  transform-origin: 50% 0;
+  will-change: transform;
+}
+
+.kicker {
+  position: relative;
+  margin: 0 auto;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 13px;
+  letter-spacing: 0.3em;
+  color: #8a5a2b;
+}
+
+.title h1 {
+  position: relative;
+  margin: 4px 0 0;
+  font: 400 64px/1 var(--font-slab);
+  letter-spacing: 0.02em;
+  color: #2b2520;
+}
+
+.title h1 em {
+  font-style: normal;
+  color: #2b2520;
+}
+
+.title h1 em[data-flash] {
+  color: #c1502e;
+}
+
+.buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-top: 26px;
+}
+
+/* A menu button: an icon block in its color, the label, and a small line under it. */
+.btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  height: 68px;
+  padding: 0 16px 0 0;
+  overflow: hidden;
+  text-align: left;
+  color: #2b2520;
+  background: #f6eedb;
+  border: 3px solid #2b2520;
+  box-shadow: 0 6px 0 #2b2520;
+  cursor: pointer;
+  will-change: transform;
+}
+
+.ic {
+  flex: none;
+  align-self: stretch;
+  width: 70px;
+  display: grid;
+  place-items: center;
+  color: #f6eedb;
+  background: var(--c);
+  border-right: 3px solid #2b2520;
+  --ib: var(--c);
+}
+
+.btn b {
+  display: block;
+  font: 400 30px/1 var(--font-slab);
+  letter-spacing: 0.02em;
+}
+
+.btn small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #6b5b49;
+}
+
+.btn:hover,
+.btn:focus-visible {
+  outline: none;
+  background: var(--c);
+}
+
+.btn:hover b,
+.btn:hover small,
+.btn:focus-visible b,
+.btn:focus-visible small {
+  color: #fff6e4;
+}
+
+.btn:hover .ic,
+.btn:focus-visible .ic {
+  background: #fff6e4;
+  color: var(--c);
+  --ib: #fff6e4;
+}
+
+.btn:active {
+  translate: 0 3px;
+  box-shadow: 0 3px 0 #2b2520;
+}
+
+.btn[data-soon] {
+  opacity: 0.6;
+}
+
+.soonTag {
+  margin-left: auto;
+  padding: 4px 8px;
+  font-size: 11px;
+  color: #6b5b49;
+  background: #e6dac0;
+  border: 2px solid #2b2520;
+}
+
+.btn[data-soon]:hover .soonTag,
+.btn[data-soon]:focus-visible .soonTag {
+  color: #2b2520;
+}
+
+.btn[data-shake='0'] {
+  animation: shake0 0.4s;
+}
+
+.btn[data-shake='1'] {
+  animation: shake1 0.4s;
+}
+
+@keyframes shake0 {
+  20%,
+  60% {
+    translate: -8px 0;
+  }
+  40%,
+  80% {
+    translate: 8px 0;
+  }
+}
+
+@keyframes shake1 {
+  20%,
+  60% {
+    translate: -8px 0;
+  }
+  40%,
+  80% {
+    translate: 8px 0;
+  }
+}
+
+/* COMING SOON, under the panel. */
+.note {
+  position: absolute;
+  left: 60px;
+  width: 560px;
+  z-index: 4;
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: #fff6e4;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+.note[data-show] {
+  opacity: 1;
+}
+
+/* The top right: caps, and the pass. */
+.top {
+  position: absolute;
+  top: 26px;
+  right: 34px;
+  z-index: 5;
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  will-change: transform;
+}
+
+.chip {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 12px;
+  font: 400 24px var(--font-slab);
+  color: #2b2520;
+  background: #f6eedb;
+  border: 3px solid #2b2520;
+  box-shadow: 0 5px 0 #2b2520;
+}
+
+.passChip {
+  cursor: pointer;
+  text-align: left;
+}
+
+.passChip:hover,
+.passChip:focus-visible {
+  outline: none;
+  background: #fff6e4;
+}
+
+.passChip small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: #6b5b49;
+}
+
+.pav {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #e9dfc7;
+  box-shadow: 0 0 0 3px var(--c);
+}
+
+.pav img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  display: block;
+}
+
+/* The biome tag, bottom right. */
+.tag {
+  position: absolute;
+  right: 40px;
+  bottom: 40px;
+  z-index: 4;
+  padding: 8px 14px;
+  font-size: 14px;
+  letter-spacing: 0.2em;
+  color: #fff6e4;
+  background: rgba(43, 37, 32, 0.78);
+  border: 2px solid #f6eedb;
+}
+
+.tag small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  opacity: 0.75;
+}
+
+/* The corners: the build line and the dev links, small. */
+.dev {
+  position: absolute;
+  left: 24px;
+  bottom: 30px;
+  z-index: 5;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(29, 34, 32, 0.85);
+  color: #c9c2b2;
+}
+
+.plain {
+  padding: 4px 2px;
+  border: none;
+  background: none;
+  color: #c9c2b2;
+  font: 15px var(--font-body);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.plain:hover {
+  color: #f1eadb;
+}
+
+.testPicker {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.testPicker summary {
+  cursor: pointer;
+}
+
+.build {
+  position: absolute;
+  left: 26px;
+  bottom: 8px;
+  z-index: 5;
+  margin: 0;
+  font: 11px var(--font-pixel);
+  letter-spacing: 0.1em;
+  color: rgba(255, 246, 228, 0.6);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn[data-shake] {
+    animation: none;
+  }
+}

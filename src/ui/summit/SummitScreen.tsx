@@ -6,10 +6,10 @@
  *   last switchbacks and the leader plants a flag; SUMMIT REACHED drops in;
  *   the board slides up and each row types its name, counts its number and
  *   stamps its letter; then the overall grade (a shake, and fireworks for A
- *   and better), the party's portraits, and NEW HIKE and TITLE SCREEN.
+ *   and better), the party's portraits, and NEW HIKE and MAIN MENU (the menu, 46).
  * - **Hike Abandoned:** the same mountain in dark reds, with rain, scanlines
  *   and a glitching title; the rows against how far the party got, "Days on
- *   the trail" with no letter, and F− to F++; TRY AGAIN and TITLE SCREEN.
+ *   the trail" with no letter, and F− to F++; TRY AGAIN and MAIN MENU.
  * - A click or a key skips to the end. Under reduced motion it shows the end
  *   at once: no drops, no shake, no fireworks.
  *
@@ -327,7 +327,7 @@ export function SummitScreen({
             className={styles.alt}
             onClick={onTitle}
           >
-            TITLE SCREEN
+            MAIN MENU
           </button>
         )}
       </div>

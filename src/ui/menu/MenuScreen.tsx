@@ -1,0 +1,346 @@
+/**
+ * The menu (46-menu-and-trail-passes.md, sections 4–8): the trail map
+ * behind, the left shade, the title card and six colored buttons, the caps
+ * and pass chips top right, the biome tag bottom right, and the parchment
+ * windows over it all.
+ *
+ * Just in from Who's Hiking the first time, it makes its entrance on the
+ * song's beat (section 4.7): the title drops in, "Woods" flashes, the
+ * buttons slide in within half a second, then the chips. A click or a key
+ * skips to the end. Coming back from anywhere else, it's already settled.
+ * Reduced motion: everything is there at once.
+ */
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { sfx } from '../../audio/engine';
+import { music } from '../../audio/musicPlayer';
+import { useAmbience } from '../../audio/useAmbience';
+import { BALANCE } from '../../config/balance';
+import { BIOMES } from '../../content/biomes';
+import type { BiomeId } from '../../engine';
+import { passHikerIds, type SlotIndex, type TrailPass } from '../../store/passes';
+import { passStore } from '../app/gameStore';
+import { useReducedMotion } from '../app/useReducedMotion';
+import { PassSettings, SettingsWindow } from '../panels/TopBar';
+import { Cap } from '../parchment/Cap';
+import parch from '../parchment/parchment.module.css';
+import { ManagePasses } from '../who/ManagePasses';
+import { copySaveCode, downloadSaveFile } from '../who/passActions';
+import { clock } from '../who/clock';
+import { hikerName, passHex, portraitSrc } from '../who/passWords';
+import { whiteFlash } from './flashStore';
+import {
+  continueLine,
+  continueSlot,
+  MENU_BUTTONS,
+  menuStep,
+  slotViews,
+  type MenuButtonId,
+  type MenuEvent,
+  type MenuWindow,
+} from './menuFlow';
+import { MenuIcon } from './menuIcons';
+import { MenuMap, type MapTag } from './MenuMap';
+import { loadAllMetas, MENU_STILLS } from './menuMaps';
+import { introAt, type MapMeta } from './menuPlan';
+import { ModesWindow } from './ModesWindow';
+import { SlotsWindow } from './SlotsWindow';
+import styles from './MenuScreen.module.css';
+
+const M = BALANCE.ui.menu;
+
+interface MenuScreenProps {
+  pass: TrailPass;
+  /** Play the entrance (just in from Who's Hiking, the first time). */
+  intro: boolean;
+  onContinue(slot: SlotIndex): void;
+  onNewHike(slot: SlotIndex): void;
+  onSwitchPass(): void;
+  onMinigames(): void;
+  /** Dev only: a picker for a hike with test hikers. */
+  testPicker?: ReactNode;
+}
+
+export function MenuScreen({
+  pass,
+  intro,
+  onContinue,
+  onNewHike,
+  onSwitchPass,
+  onMinigames,
+  testPicker,
+}: MenuScreenProps) {
+  const reduced = useReducedMotion();
+  const [now] = useState(() => new Date());
+  const [win, setWin] = useState<MenuWindow>(null);
+  const step = (event: MenuEvent) => setWin((w) => menuStep(w, event));
+  const [toast, setToast] = useState(0);
+  const [shake, setShake] = useState<{ id: MenuButtonId; n: number } | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const noteTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(noteTimer.current), []);
+
+  const views = slotViews(pass, (slot) => passStore.peekSlot(pass.id, slot));
+  const cont = continueSlot(pass, views);
+  const buttons = MENU_BUTTONS.filter((b) => b.id !== 'continue' || cont);
+
+  const [metas, setMetas] = useState<ReadonlyMap<string, MapMeta>>(new Map());
+  useEffect(() => {
+    let live = true;
+    void loadAllMetas().then((all) => live && setMetas(new Map(all.map((m) => [m.biome, m]))));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // The biome tag, and the ambience under the menu: the showing biome's day bed.
+  const [tag, setTag] = useState<MapTag>({ biome: MENU_STILLS[0]!, hikers: [] });
+  useAmbience({ place: 'trail', biome: tag.biome as BiomeId, title: true });
+  const pool = useMemo(() => passHikerIds(pass), [pass]);
+
+  // ── The intro, on the song's clock ──
+  const playIntro = intro && !reduced;
+  const [skipped, setSkipped] = useState(!playIntro);
+  const shadeRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
+  const kickerRef = useRef<HTMLDivElement>(null);
+  const woodsRef = useRef<HTMLElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [t0] = useState(clock);
+  const count = buttons.length;
+  useEffect(() => {
+    let frame = 0;
+    let last = 0;
+    let dropped = false;
+    const beat = music.beat('title') ?? M.beat;
+    const tick = () => {
+      const wall = (clock() - t0) / 1000;
+      const m = Math.max(last, music.position('title') ?? wall);
+      last = m;
+      const f = introAt(m, beat, count, skipped);
+      if (shadeRef.current) shadeRef.current.style.opacity = f.shade.toFixed(3);
+      if (titleRef.current) {
+        titleRef.current.style.opacity = f.title.show ? '1' : '0';
+        titleRef.current.style.transform = `translateY(${f.title.y.toFixed(1)}px) scale(${f.title.scale.toFixed(3)})`;
+      }
+      if (!dropped && f.title.show && !skipped) {
+        dropped = true;
+        sfx('title.logo');
+      }
+      if (kickerRef.current) kickerRef.current.style.width = `${(f.kicker * 100).toFixed(1)}%`;
+      if (woodsRef.current) woodsRef.current.toggleAttribute('data-flash', f.woods);
+      btnRefs.current.forEach((b, i) => {
+        if (b) b.style.transform = `translateX(${(f.buttons[i] ?? 0).toFixed(1)}px)`;
+      });
+      if (topRef.current) topRef.current.style.transform = `translateY(${f.chipsY.toFixed(1)}px)`;
+      if (!f.done) frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+  }, [skipped, count, t0]);
+
+  // A click or a key during the intro skips it: the white is gone, the filter off.
+  const skip = () => {
+    if (skipped) return;
+    setSkipped(true);
+    whiteFlash.skip();
+  };
+
+  const say = (text: string) => {
+    setNote(text);
+    window.clearTimeout(noteTimer.current);
+    noteTimer.current = window.setTimeout(() => setNote(null), 1300);
+  };
+
+  const pick = (id: MenuButtonId) => {
+    const b = MENU_BUTTONS.find((x) => x.id === id);
+    if (b && 'soon' in b && b.soon) {
+      setShake((s) => ({ id, n: (s?.n ?? 0) + 1 }));
+      say(`${b.label.toUpperCase()}: COMING SOON`);
+      return;
+    }
+    if (id === 'continue') step('continue');
+    else if (id === 'single') step('singleplayer');
+    else if (id === 'settings') step('settings');
+  };
+
+  // Up and Down (or W and S) move through the buttons; P switches passes.
+  const live = useRef({ win, onSwitchPass, skip });
+  useEffect(() => {
+    live.current = { win, onSwitchPass, skip };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      live.current.skip();
+      const el = e.target as HTMLElement | null;
+      if (live.current.win || el?.closest('input, textarea, select, details')) return;
+      const list = btnRefs.current.filter((b): b is HTMLButtonElement => !!b);
+      const at = list.findIndex((b) => b === document.activeElement);
+      if (['ArrowDown', 's', 'S'].includes(e.key)) {
+        e.preventDefault();
+        list[at < 0 ? 0 : (at + 1) % list.length]?.focus();
+      } else if (['ArrowUp', 'w', 'W'].includes(e.key)) {
+        e.preventDefault();
+        list[at < 0 ? 0 : (at + list.length - 1) % list.length]?.focus();
+      } else if (e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        live.current.onSwitchPass();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const tagBiome = BIOMES[tag.biome as BiomeId] ?? BIOMES.meadow;
+
+  return (
+    <main className={styles.screen} aria-label="Hike in the Woods" onPointerDownCapture={skip}>
+      <MenuMap pool={pool} favorite={pass.favorite} reduced={reduced} onTag={setTag} />
+      <div ref={shadeRef} className={styles.shade} />
+
+      <div className={styles.panel}>
+        <div ref={titleRef} className={`${parch.parch} ${styles.title}`}>
+          <div ref={kickerRef} className={`${styles.pix} ${styles.kicker}`}>
+            A FAMILY TRAIL GAME
+          </div>
+          <h1>
+            Hike in the <em ref={woodsRef}>Woods</em>
+          </h1>
+        </div>
+        <nav className={styles.buttons} aria-label="Menu">
+          {buttons.map((b, i) => {
+            const soon = 'soon' in b && b.soon;
+            const line = b.id === 'continue' && cont ? continueLine(cont) : b.line;
+            return (
+              <button
+                key={b.id}
+                ref={(el) => {
+                  btnRefs.current[i] = el;
+                }}
+                type="button"
+                className={styles.btn}
+                style={{ '--c': b.color } as CSSProperties}
+                data-soon={soon || undefined}
+                data-shake={shake?.id === b.id ? shake.n % 2 : undefined}
+                data-sound={soon ? 'ui.error' : undefined}
+                aria-label={soon ? `${b.label}: coming soon` : b.label}
+                onClick={() => pick(b.id)}
+              >
+                <span className={styles.ic}>
+                  <MenuIcon name={b.id} size={32} />
+                </span>
+                <span>
+                  <b>{b.label}</b>
+                  <small className={styles.pix}>{line}</small>
+                </span>
+                {soon && <span className={`${styles.pix} ${styles.soonTag}`}>SOON</span>}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+      <p
+        className={`${styles.pix} ${styles.note}`}
+        style={{ top: 56 + 200 + count * 79 + 40 }}
+        data-show={note ? '' : undefined}
+        role="status"
+        aria-live="polite"
+      >
+        {note}
+      </p>
+
+      <div ref={topRef} className={styles.top}>
+        {/* TODO(wyatt): the caps chip shows 0 and 0 until the Shop (46, section 11, question 2). */}
+        <div
+          className={styles.chip}
+          aria-label={`${pass.caps.gold} golden caps, ${pass.caps.prism} prismatic caps`}
+        >
+          <Cap kind="gold" size={28} />
+          {pass.caps.gold.toLocaleString('en-US')}
+          <Cap kind="prism" size={28} />
+          {pass.caps.prism.toLocaleString('en-US')}
+        </div>
+        <button
+          type="button"
+          className={`${styles.chip} ${styles.passChip}`}
+          style={{ '--c': passHex(pass) } as CSSProperties}
+          onClick={onSwitchPass}
+          aria-label={`${pass.name}: switch pass`}
+        >
+          <span className={styles.pav}>
+            <img src={portraitSrc(pass.favorite)} alt="" draggable={false} />
+          </span>
+          <span>
+            {pass.name}
+            <small className={styles.pix}>SWITCH PASS ▾</small>
+          </span>
+        </button>
+      </div>
+
+      <div className={`${styles.pix} ${styles.tag}`} aria-live="polite">
+        {tagBiome.tag}
+        <small>
+          BIOME {tagBiome.slot + 1} · {tag.hikers.map((h) => hikerName(h).toUpperCase()).join(', ')}
+        </small>
+      </div>
+
+      {testPicker !== undefined && (
+        <div className={styles.dev}>
+          <button type="button" className={styles.plain} onClick={onMinigames}>
+            Minigame testing
+          </button>
+          <details className={styles.testPicker}>
+            <summary>Test hike (dev only)</summary>
+            {testPicker}
+          </details>
+        </div>
+      )}
+      <p className={styles.build}>
+        BUILD {__BUILD_DATE__} {__BUILD_SHA__}
+      </p>
+
+      {win === 'modes' && (
+        <ModesWindow
+          passName={pass.name}
+          onStandard={() => step('standard')}
+          onClose={() => step('close')}
+        />
+      )}
+      {(win === 'slotsContinue' || win === 'slotsNew') && (
+        <SlotsWindow
+          key={win}
+          pass={pass}
+          views={views}
+          mode={win === 'slotsContinue' ? 'continue' : 'new'}
+          metas={metas}
+          now={now}
+          onBack={() => step('back')}
+          onClose={() => step('close')}
+          onContinue={onContinue}
+          onStart={onNewHike}
+        />
+      )}
+      {win === 'settings' && (
+        <SettingsWindow
+          onClose={() => step('close')}
+          top={
+            <PassSettings
+              name={pass.name}
+              onCopy={() => void copySaveCode(pass).then((ok) => ok && setToast((n) => n + 1))}
+              onDownload={() => downloadSaveFile(pass)}
+              onManage={() => step('manage')}
+            />
+          }
+        />
+      )}
+      {win === 'manage' && (
+        <ManagePasses onClose={() => step('close')} onCopied={() => setToast((n) => n + 1)} />
+      )}
+      {toast > 0 && (
+        <p key={toast} className={`${parch.pix} ${parch.toast}`} role="status">
+          Save code copied.
+        </p>
+      )}
+    </main>
+  );
+}

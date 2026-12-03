@@ -9,7 +9,7 @@ let realLast = typeof performance === 'undefined' ? 0 : performance.now();
 let virtual = realLast;
 
 const rate = (): number => {
-  if (!debugEnabled()) return 1;
+  if (typeof window === 'undefined' || !debugEnabled()) return 1;
   const r = Number((window as { __hitwSlowmo?: number }).__hitwSlowmo ?? 1);
   return Number.isFinite(r) && r >= 0 ? r : 1;
 };

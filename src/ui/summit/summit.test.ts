@@ -69,7 +69,7 @@ describe('43 test 12: Summit Reached', () => {
     expect(out).toContain('OVERALL');
     expect(out).toContain('ON MEDIUM');
     expect(out).toContain('NEW HIKE');
-    expect(out).toContain('TITLE SCREEN');
+    expect(out).toContain('MAIN MENU');
     expect(out).toContain('CLICK TO SKIP');
     expect(out).toContain('data-letter="Ap"');
     expect(gradeKey('P+')).toBe('Pp');
