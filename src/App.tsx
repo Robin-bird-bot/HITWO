@@ -91,13 +91,15 @@ function Screens() {
   useAmbience(screen === 'title' || (screen === 'game' && game) ? null : { place: 'none' });
 
   // The screen's music (32-audio-system.md, section 5); the hike and minigames set their own.
-  // The title plays none: only its wildlife (41-phase-12d.md, section 7).
+  // The title plays the menu song, with its wildlife under it (45-biome-songs.md, section 4.2).
   useMusic(
-    screen === 'select'
-      ? { place: 'select' }
-      : screen === 'pack'
-        ? { place: 'packing', look: packingLook }
-        : null,
+    screen === 'title'
+      ? { place: 'title' }
+      : screen === 'select'
+        ? { place: 'select' }
+        : screen === 'pack'
+          ? { place: 'packing', look: packingLook }
+          : null,
   );
 
   if (hash.startsWith('#debug-map')) return <DebugMap hash={hash} />;
