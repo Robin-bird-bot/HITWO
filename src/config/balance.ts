@@ -5517,6 +5517,8 @@ export const BALANCE = {
         alpine: [12, 25] as [number, number],
       },
       nightEvery: [10, 25] as [number, number],
+      /** A gull on the Oregon Coast by day (44-phase-12g.md, section 11). TODO(wyatt): every [8–20 s]. */
+      gullEvery: [8, 20] as [number, number],
       wolfEvery: [180, 300] as [number, number],
       thunderEvery: [40, 120] as [number, number],
       pan: 0.8,

@@ -11,6 +11,10 @@
  * - **One-shots** now and then at random, panned and at random levels:
  *   birds and twigs by day, owls at night, a far wolf on Alpine nights,
  *   thunder in the rain.
+ * - Phase 12g (44-phase-12g.md, section 11): a biome with its own beds (the
+ *   Oregon Coast, the High Desert and Painted Hills, Glacier Fields, Lava
+ *   Lands) uses them; the rest keep their slot's. The Coast's day one-shots
+ *   are gulls and birds.
  *
  * Minigames duck it; windows over the map leave it alone.
  */
@@ -47,13 +51,15 @@ const BASE_KEY: Record<BaseBiome, 'meadow' | 'rainforest' | 'alpine'> = {
   borealForest: 'rainforest',
   alpine: 'alpine',
 };
+/** The slot's key: its one-shots and timings. */
 const BIOME_KEY = (id: BiomeId) => BASE_KEY[BIOMES[id].base];
 
-/** The loop under everything, or none. */
+/** The loop under everything, or none: the biome's own beds, or its slot's. */
 export function bedFor(scene: AmbienceScene): string | null {
   if (scene.place === 'title') return 'amb.title';
   if (scene.place !== 'trail' || !scene.biome) return null;
-  return `amb.${BIOME_KEY(scene.biome)}.${scene.night ? 'night' : 'day'}`;
+  const key = BIOMES[scene.biome].beds ?? BIOME_KEY(scene.biome);
+  return `amb.${key}.${scene.night ? 'night' : 'day'}`;
 }
 
 /** The loops on top of the bed. */
@@ -83,15 +89,22 @@ export function oneShotsFor(scene: AmbienceScene): OneShotRule[] {
   if (scene.place !== 'trail' || !scene.biome) return [];
   const biome = BIOME_KEY(scene.biome);
   const rules: OneShotRule[] = [];
+  const coast = BIOMES[scene.biome].beds === 'coast' && !scene.title;
   if (!scene.night) {
     const [min, max] = AMB.dayEvery[biome];
-    const ids =
-      biome === 'rainforest'
+    const ids = coast
+      ? ['amb.bird']
+      : biome === 'rainforest'
         ? ['amb.bird', 'amb.woodpecker', 'amb.frog', 'amb.twig']
         : scene.title
           ? ['amb.bird', 'amb.woodpecker', 'amb.twig']
           : ['amb.bird', 'amb.twig'];
-    rules.push({ key: `day.${biome}`, min, max, ids });
+    rules.push({ key: `day.${coast ? 'coast' : biome}`, min, max, ids });
+    // Gulls on the Coast by day, on their own clock.
+    if (coast) {
+      const [gMin, gMax] = AMB.gullEvery;
+      rules.push({ key: 'gull', min: gMin, max: gMax, ids: ['amb.gull'] });
+    }
   } else {
     const [min, max] = AMB.nightEvery;
     const ids =

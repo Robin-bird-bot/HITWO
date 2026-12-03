@@ -593,7 +593,8 @@
   "item.drink": {
    "files": [
     "item-drink-1",
-    "item-drink-2"
+    "item-drink-2",
+    "item-drink-3"
    ],
    "bus": "sfx",
    "status": "made"
@@ -2572,6 +2573,73 @@
    "status": "made",
    "loop": true
   },
+  "amb.coast.day": {
+   "files": [
+    "amb-coast"
+   ],
+   "bus": "ambience",
+   "status": "made",
+   "loop": true
+  },
+  "amb.coast.night": {
+   "files": [
+    "amb-coast-night"
+   ],
+   "bus": "ambience",
+   "status": "made",
+   "loop": true
+  },
+  "amb.desert.day": {
+   "files": [
+    "amb-desert"
+   ],
+   "bus": "ambience",
+   "status": "made",
+   "loop": true
+  },
+  "amb.desert.night": {
+   "files": [
+    "amb-desert"
+   ],
+   "bus": "ambience",
+   "status": "made",
+   "loop": true,
+   "volume": 0.8
+  },
+  "amb.glacier.day": {
+   "files": [
+    "amb-glacier"
+   ],
+   "bus": "ambience",
+   "status": "made",
+   "loop": true
+  },
+  "amb.glacier.night": {
+   "files": [
+    "amb-glacier"
+   ],
+   "bus": "ambience",
+   "status": "made",
+   "loop": true,
+   "volume": 0.8
+  },
+  "amb.lava.day": {
+   "files": [
+    "amb-lava"
+   ],
+   "bus": "ambience",
+   "status": "made",
+   "loop": true
+  },
+  "amb.lava.night": {
+   "files": [
+    "amb-lava"
+   ],
+   "bus": "ambience",
+   "status": "made",
+   "loop": true,
+   "volume": 0.8
+  },
   "amb.title": {
    "files": [
     "amb-title"
@@ -2589,6 +2657,18 @@
    ],
    "bus": "ambience",
    "status": "placeholder"
+  },
+  "amb.gull": {
+   "files": [
+    "amb-gull-1",
+    "amb-gull-2",
+    "amb-gull-3",
+    "amb-gull-4",
+    "amb-gull-5",
+    "amb-gull-6"
+   ],
+   "bus": "ambience",
+   "status": "made"
   },
   "amb.woodpecker": {
    "files": [

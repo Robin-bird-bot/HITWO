@@ -28,6 +28,11 @@ export interface BiomeDef {
   palette: string;
   /** Whose backdrop layers, ambience and music it uses until it has its own. */
   base: BaseBiome;
+  /**
+   * Its own ambience beds, `amb.<beds>.day` and `.night` (44-phase-12g.md,
+   * section 11); without them it uses its slot's.
+   */
+  beds?: 'coast' | 'desert' | 'glacier' | 'lava';
   /** The shopkeeper's tip on What's ahead (section 3). Claude's call: placeholders. */
   tip: string;
   /** A Biome 3's peak, on Summit Reached (section 12). Claude's call. */
@@ -67,6 +72,7 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDef>> = {
     0,
     'coast',
     'Bring something warm. The wind off the ocean goes right through your fur!',
+    { beds: 'coast' },
   ),
   highDesert: def(
     'highDesert',
@@ -74,6 +80,7 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDef>> = {
     0,
     'desert',
     'Fill every bottle you’ve got. Out there the water hides.',
+    { beds: 'desert' },
   ),
   lakeCountry: def(
     'lakeCountry',
@@ -103,6 +110,8 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDef>> = {
     1,
     'painted',
     'Watch the ground! Old bones everywhere in those hills.',
+    // Wyatt (Dec 2): "Add Desert Monolith to painted hills as well."
+    { beds: 'desert' },
   ),
   autumnHardwoods: def(
     'autumnHardwoods',
@@ -125,7 +134,7 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDef>> = {
     2,
     'lava',
     'That black rock is sharp! Watch your paws on the lava, all the way to the crater rim.',
-    { the: 'the Lava Lands', summitName: 'Newberry Crater Rim' },
+    { the: 'the Lava Lands', summitName: 'Newberry Crater Rim', beds: 'lava' },
   ),
   glacierFields: def(
     'glacierFields',
@@ -133,7 +142,7 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDef>> = {
     2,
     'glacier',
     'Ice the whole way up. Mind the blue cracks, they go down forever.',
-    { the: 'the Glacier Fields', summitName: 'Mount Hood' },
+    { the: 'the Glacier Fields', summitName: 'Mount Hood', beds: 'glacier' },
   ),
 };
 

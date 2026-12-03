@@ -14,7 +14,14 @@
  * Neither starts until the check-in's spotlight is done (`arrived`), so the
  * sign and the clock wipe have the room to themselves.
  */
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { loop, sfx } from '../../audio/engine';
 import { music } from '../../audio/musicPlayer';
 import { MUSIC_LAYER, useMusic } from '../../audio/useMusic';
@@ -23,7 +30,8 @@ import { useDeviceSetting } from '../app/deviceSetting';
 import {
   ROOM_DEVICE_SETTING,
   setRoomDevice,
-  stationTrack,
+  recordLabel,
+  stationPiece,
   type RoomDevice,
 } from './stationDevices';
 import styles from './RoomDevices.module.css';
@@ -106,12 +114,22 @@ export function RecordPlayer({ arrived }: { arrived: boolean }) {
     if (on) setPlaying(false);
     else starting.current = window.setTimeout(() => setPlaying(true), S.recordPlayerStartMs);
   };
-  const track = stationTrack((piece) => music.has(piece));
+  // The label names the song only when its file is there (44-phase-12g.md, section 12).
+  const piece = stationPiece((p) => music.has(p));
+  const canPlay = useSyncExternalStore(
+    (l) => music.subscribe(l),
+    () => music.canPlay(piece),
+  );
+  useEffect(() => {
+    music.check(piece);
+  }, [piece]);
+  const track = recordLabel(piece, canPlay);
+  const noRecord = canPlay === false;
   return (
     <DeviceButton
       device="recordPlayer"
       label="RECORD PLAYER"
-      on={on}
+      on={on && !noRecord}
       className={styles.recordPlayer}
       onToggle={toggle}
     >
