@@ -240,10 +240,19 @@ export function EndScreen({
                 <span className={styles.name} style={{ color: g(9) }}>
                   {h.name.toUpperCase()}
                 </span>
-                <span className={styles.state} style={{ color: r.passed ? g(9) : RED }}>
-                  {r.passed ? 'PASSED' : 'FAILED'}
-                </span>
-                {losses?.[r.id]?.length ? (
+                {r.gain === undefined && (
+                  <span className={styles.state} style={{ color: r.passed ? g(9) : RED }}>
+                    {r.passed ? 'PASSED' : 'FAILED'}
+                  </span>
+                )}
+                {r.gain !== undefined ? (
+                  <span
+                    className={styles.cost}
+                    style={{ color: r.gain === 'NOTHING' ? g(7) : g(9) }}
+                  >
+                    {r.gain}
+                  </span>
+                ) : losses?.[r.id]?.length ? (
                   <span className={styles.losses} style={{ color: RED }}>
                     {losses[r.id]!.map((c) => (
                       <span key={c.key} className={styles.loss} title={c.name}>

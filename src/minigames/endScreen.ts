@@ -6,6 +6,7 @@
  */
 import { BALANCE } from '../config/balance';
 import { stolenCounts } from './passing';
+import { winText, wonAnything } from './prizes/prizes';
 import type { MinigameResult, Pay } from './types';
 
 const E = BALANCE.minigames.endScreen;
@@ -13,9 +14,14 @@ const E = BALANCE.minigames.endScreen;
 /** Whether the challenge was passed: at least one hiker passed. */
 export const endPassed = (r: MinigameResult): boolean => r.safe.length > 0;
 
-/** "CHALLENGE PASSED" or "CHALLENGE FAILED". */
-export const endTitle = (r: MinigameResult): string =>
-  endPassed(r) ? 'CHALLENGE PASSED' : 'CHALLENGE FAILED';
+/** An opportunity game's result: what each hiker won, nobody failed (47, section 5.5). */
+export const isOpportunity = (r: MinigameResult): boolean => !!r.wins;
+
+/** "CHALLENGE PASSED" or "CHALLENGE FAILED"; for an opportunity, "WINNINGS!" or "NO LUCK". */
+export function endTitle(r: MinigameResult): string {
+  if (r.wins) return Object.values(r.wins).some(wonAnything) ? 'WINNINGS!' : 'NO LUCK';
+  return endPassed(r) ? 'CHALLENGE PASSED' : 'CHALLENGE FAILED';
+}
 
 /** What a hiker pays, as the end screen writes it: "−1 RESOURCE, −1 WOOD, BLEEDING". */
 export function costText(p: Pay | undefined): string {
@@ -34,14 +40,17 @@ export interface EndRow {
   id: string;
   passed: boolean;
   cost: string;
+  /** An opportunity: what they won ("+2 WOOD, +1 ENERGY"), or NOTHING. */
+  gain?: string;
 }
 
-/** One row per hiker, in line order: passed or failed, and what they pay. */
+/** One row per hiker, in line order: passed or failed, and what they pay (or, for an opportunity, won). */
 export const endRows = (r: MinigameResult, order: readonly string[]): EndRow[] =>
   order.map((id) => ({
     id,
     passed: !r.hit.some((h) => h.hikerId === id),
     cost: costText(r.pays?.[id]),
+    ...(r.wins ? { gain: wonAnything(r.wins[id]) ? winText(r.wins[id]) : 'NOTHING' } : {}),
   }));
 
 /** What stands on the tile, for the tile line ("THE TREE"; "THE ANIMALS" take "STAY"). */

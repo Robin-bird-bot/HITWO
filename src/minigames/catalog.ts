@@ -1714,6 +1714,294 @@ export const SNAGGED_PACK: MinigameInfo = {
   ],
 };
 
+/** Resource Memory (47-opportunities-and-new-challenges.md, section 6.2): an opportunity. */
+export const RESOURCE_MEMORY: MinigameInfo = {
+  id: 'resourceMemory',
+  name: 'Resource Memory',
+  baseGame: 'Memory',
+  category: 'opportunity',
+  description:
+    'Match pairs of resources: every pair you find is yours. A wrong guess costs a life.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'pairs',
+      'Pairs',
+      3,
+      12,
+      B.resourceMemory.tiers[1].pairs,
+      '',
+      1,
+      byTier((t) => B.resourceMemory.tiers[t].pairs),
+    ),
+    autoRange(
+      'lives',
+      'Lives',
+      1,
+      9,
+      B.resourceMemory.tiers[1].lives,
+      '',
+      1,
+      byTier((t) => B.resourceMemory.tiers[t].lives),
+    ),
+  ],
+};
+
+/** Snake Slots (47-opportunities-and-new-challenges.md, section 6.3): an opportunity. */
+export const SNAKE_SLOTS: MinigameInfo = {
+  id: 'snakeSlots',
+  name: 'Snake Slots',
+  baseGame: 'Slots',
+  category: 'opportunity',
+  description:
+    'Spin the snake’s slot machine. The first spin is free; cash out before the snakes steal a prize back.',
+  status: 'ready',
+  lineUp: true,
+  settings: [TIER, HIKERS, autoRange('spins', 'Spins', 1, 9, B.snakeSlots.spins, '')],
+};
+
+/** Rocco's Shell Game (47-opportunities-and-new-challenges.md, section 6.1): an opportunity. */
+export const ROCCO_SHELL_GAME: MinigameInfo = {
+  id: 'roccoShellGame',
+  name: 'Rocco’s Shell Game',
+  baseGame: 'Shell game',
+  category: 'opportunity',
+  description: 'Find the prize under Rocco’s bins, then take it or go double or nothing.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'bins',
+      'Bins',
+      3,
+      6,
+      B.roccoShellGame.tiers[1].bins,
+      '',
+      1,
+      byTier((t) => B.roccoShellGame.tiers[t].bins),
+    ),
+  ],
+};
+
+/** Pinecone Plinko (47-opportunities-and-new-challenges.md, section 6.4): an opportunity. */
+export const PINECONE_PLINKO: MinigameInfo = {
+  id: 'pineconePlinko',
+  name: 'Pinecone Plinko',
+  baseGame: 'Plinko',
+  category: 'opportunity',
+  description: 'Drop pinecones down the knots. The edge slots are rare and pay the most.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'drops',
+      'Drops',
+      1,
+      9,
+      B.pineconePlinko.drops[1],
+      '',
+      1,
+      byTier((t) => B.pineconePlinko.drops[t]),
+    ),
+  ],
+};
+
+/** Citro Tub (47-opportunities-and-new-challenges.md, section 6.5): an opportunity. */
+export const CITRO_TUB: MinigameInfo = {
+  id: 'citroTub',
+  name: 'Citro Tub',
+  baseGame: 'Fishing',
+  category: 'opportunity',
+  description:
+    'Fish drinks out of the ice tub: cast, wait for the dip, and reel it in without snapping the line.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'casts',
+      'Casts',
+      1,
+      9,
+      B.citroTub.tiers[1].casts,
+      '',
+      1,
+      byTier((t) => B.citroTub.tiers[t].casts),
+    ),
+  ],
+};
+
+/** Rock Skipping (47-opportunities-and-new-challenges.md, section 8.5): an easier Incoming Bike!. */
+export const ROCK_SKIPPING: MinigameInfo = {
+  id: 'rockSkipping',
+  name: 'Rock Skipping',
+  baseGame: 'Key timing',
+  category: 'reaction',
+  description:
+    'Press the key in each ring to keep your stone skipping. The party needs enough skips.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'perHiker',
+      'Skips per hiker',
+      1,
+      12,
+      B.rockSkipping.tiers[1].perHiker,
+      '',
+      1,
+      byTier((t) => B.rockSkipping.tiers[t].perHiker),
+    ),
+  ],
+};
+
+/** Coastal Cliff (47-opportunities-and-new-challenges.md, section 8.6): a passing challenge, Oregon Coast only. */
+export const COASTAL_CLIFF: MinigameInfo = {
+  id: 'coastalCliff',
+  name: 'Coastal Cliff',
+  baseGame: 'Power meter',
+  category: 'reaction',
+  description:
+    'Jump onto the goal zone at the cliff’s edge. Short goes back; over the edge is a Fall.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'zone',
+      'Goal zone',
+      20,
+      140,
+      B.coastalCliff.tiers[1].zone,
+      '',
+      2,
+      byTier((t) => B.coastalCliff.tiers[t].zone),
+    ),
+  ],
+};
+
+/** Rope Swing (47-opportunities-and-new-challenges.md, section 8.1): a passing challenge. */
+export const ROPE_SWING: MinigameInfo = {
+  id: 'ropeSwing',
+  name: 'Rope Swing',
+  baseGame: 'One button',
+  category: 'move',
+  description: 'Swing across the gorge on the ropes: one button to jump, let go and land.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'ropes',
+      'Ropes',
+      1,
+      7,
+      B.ropeSwing.tiers[1].ropes,
+      '',
+      1,
+      byTier((t) => B.ropeSwing.tiers[t].ropes),
+    ),
+  ],
+};
+
+/** Floor Is Lava (47-opportunities-and-new-challenges.md, section 8.7): a passing challenge, Lava Lands only. */
+export const FLOOR_IS_LAVA: MinigameInfo = {
+  id: 'floorIsLava',
+  name: 'Floor Is Lava',
+  baseGame: 'Platformer',
+  category: 'move',
+  description: 'Jump up the ledges to the crater rim before the lava catches you.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'height',
+      'Climb',
+      300,
+      1400,
+      B.floorIsLava.tiers[1].height,
+      '',
+      20,
+      byTier((t) => B.floorIsLava.tiers[t].height),
+    ),
+  ],
+};
+
+/** Beekout (47-opportunities-and-new-challenges.md, section 8.2): Breakout with a bee. */
+export const BEEKOUT: MinigameInfo = {
+  id: 'beekout',
+  name: 'Beekout',
+  baseGame: 'Breakout',
+  category: 'reaction',
+  description: 'Bounce the bee to break the comb and catch every honey jar. Each hiker is a life.',
+  status: 'ready',
+  lineUp: true,
+  settings: [TIER, HIKERS],
+};
+
+/** Line-Off (47-opportunities-and-new-challenges.md, section 8.3): Camp Cleanup against an ant line. */
+export const LINE_OFF: MinigameInfo = {
+  id: 'lineOff',
+  name: 'Line-Off',
+  baseGame: 'Snake',
+  category: 'move',
+  description: 'Grow the party’s line longer than the ant line before the clock runs out.',
+  status: 'ready',
+  settings: [TIER, HIKERS, autoRange('clock', 'Clock', 20, 120, B.lineOff.clockSec, ' s', 5)],
+};
+
+/** Abandoned Ranger Station (47-opportunities-and-new-challenges.md, section 6.6): an opportunity. */
+export const ABANDONED_STATION: MinigameInfo = {
+  id: 'abandonedStation',
+  name: 'Abandoned Ranger Station',
+  baseGame: 'Search',
+  category: 'opportunity',
+  description:
+    'Search the dark station with your headlamp before time runs out. Keep whatever you find.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'sec',
+      'Time',
+      15,
+      120,
+      B.abandonedStation.tiers[1].sec,
+      ' s',
+      5,
+      byTier((t) => B.abandonedStation.tiers[t].sec),
+    ),
+  ],
+};
+
+/** Creepy Ranger Station (47-opportunities-and-new-challenges.md, section 8.4): find 3 keys while bears patrol. */
+export const CREEPY_STATION: MinigameInfo = {
+  id: 'creepyStation',
+  name: 'Creepy Ranger Station',
+  baseGame: 'Stealth',
+  category: 'search',
+  description: 'Find 3 keys in the dark station. Hide from the bears in lockers and barrels.',
+  status: 'ready',
+  lineUp: true,
+  settings: [TIER, HIKERS],
+};
+
 export const MINIGAMES: readonly MinigameInfo[] = [
   DODGE,
   CROSSING,
@@ -1754,6 +2042,19 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   WRONG_TURN,
   FALLEN_BRANCH,
   RACCOON_SHUFFLE,
+  RESOURCE_MEMORY,
+  SNAKE_SLOTS,
+  ROCCO_SHELL_GAME,
+  PINECONE_PLINKO,
+  CITRO_TUB,
+  ROCK_SKIPPING,
+  COASTAL_CLIFF,
+  ROPE_SWING,
+  FLOOR_IS_LAVA,
+  BEEKOUT,
+  LINE_OFF,
+  ABANDONED_STATION,
+  CREEPY_STATION,
 ];
 
 /** The testing tab's list: each category with its games, in order (empty ones left out). */
@@ -1865,6 +2166,9 @@ export function endInfo(
   if (info.id === 'rockClimb') thing = { name: 'wall' };
   if (info.id === 'rafting') thing = { name: 'rapids', plural: true };
   if (info.id === 'campCleanup') thing = { name: 'campsite' };
+  if (info.id === 'ropeSwing') thing = { name: 'gorge' };
+  if (info.id === 'coastalCliff') thing = { name: 'cliff' };
+  if (info.id === 'floorIsLava') thing = { name: 'lava' };
   const tier = isTier(settings.tier) ? ` · Tier ${TIER_LABELS[settings.tier]}` : '';
   return { subtitle: `${name}${tier}`.toUpperCase(), thing };
 }

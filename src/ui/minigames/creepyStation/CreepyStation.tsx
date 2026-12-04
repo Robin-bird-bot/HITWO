@@ -1,0 +1,299 @@
+/**
+ * Creepy Ranger Station on the GPS (47-opportunities-and-new-challenges.md,
+ * section 8.4): the dark station, three keys to find, bears on patrol.
+ * Bears (and their sight) show only in the headlamp; a heartbeat says one
+ * is close. Click or tap to walk (double-click, or hold Shift, to run);
+ * next to furniture, click it or press E to search it, or to hide in a
+ * locker or barrel (E or a click again gets out).
+ */
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { BALANCE } from '../../../config/balance';
+import { creepyBot } from '../../../minigames/creepyStation/bot';
+import {
+  hide,
+  look,
+  newCreepy,
+  result,
+  search,
+  steer,
+  tick,
+  unhide,
+  pressE,
+  walkTo,
+} from '../../../minigames/creepyStation/logic';
+import { g, RED } from '../../../minigames/greens';
+import { current, playing, turnWord } from '../../../minigames/quick/turns';
+import { lit } from '../../../minigames/station/sight';
+import { useDemoBot, useDemoMode } from '../demo';
+import { tierOf, type PuzzleRunProps } from '../puzzleProps';
+import { toScene } from '../sceneCoords';
+import { mgSfx, useMgLoop } from '../sound';
+import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
+import { GameShell, Scene } from '../shell/GameShell';
+import { sx, sy, toCell } from '../station/coords';
+import { StationScene } from '../station/StationScene';
+
+const CS = BALANCE.minigames.creepyStation;
+const ST = BALANCE.minigames.station;
+const KEYS: Readonly<Record<string, [number, number]>> = {
+  w: [0, -1],
+  ArrowUp: [0, -1],
+  s: [0, 1],
+  ArrowDown: [0, 1],
+  a: [-1, 0],
+  ArrowLeft: [-1, 0],
+  d: [1, 0],
+  ArrowRight: [1, 0],
+};
+
+export function CreepyStation({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  const tier = tierOf(settings);
+  const [game, setGame] = useState(() =>
+    newCreepy(
+      { tier },
+      hikers.map((h) => h.id),
+      seed,
+    ),
+  );
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const held = useRef(new Set<string>());
+  const shift = useRef(false);
+  const lastTap = useRef({ at: 0, x: -1, y: -1 });
+  const running = !still && !game.over;
+  const demo = useDemoMode();
+  useFixedLoop(running, setGame, tick);
+  useReportOnce(game, still, onDone, result);
+  const who = current(game.turns);
+  const byId = (id: string) => hikers.find((h) => h.id === id)!;
+
+  // A heartbeat while a bear is close; a roar when one spots you; a find.
+  const close = game.bears.some((b) => Math.hypot(b.pos.x - game.pos.x, b.pos.y - game.pos.y) < 6);
+  useMgLoop('ghost.heartbeat', running && close && game.stage === 'search');
+  const last = game.events.at(-1);
+  useEffect(() => {
+    if (!running || !last) return;
+    if (last.kind === 'seen') mgSfx('bear.roar', { volume: 0.7 });
+    if (last.kind === 'key') mgSfx('infoboard.clink');
+    if (last.kind === 'caught') mgSfx('dodge.hurt');
+    // Only when a new event comes in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [last?.at]);
+
+  const update = () => {
+    let x = 0;
+    let y = 0;
+    for (const k of held.current) {
+      x += KEYS[k]![0];
+      y += KEYS[k]![1];
+    }
+    setGame((s) => steer(s, x, y, shift.current));
+  };
+  useKeys(
+    running,
+    (k) => {
+      if (k === 'Shift') {
+        shift.current = true;
+        update();
+        return true;
+      }
+      if (KEYS[k]) {
+        held.current.add(k);
+        update();
+        return true;
+      }
+      if (k === 'e' || k === ' ') {
+        setGame((s) => pressE(s));
+        return true;
+      }
+      return false;
+    },
+    (k) => {
+      if (k === 'Shift') shift.current = false;
+      else if (KEYS[k]) held.current.delete(k);
+      else return;
+      update();
+    },
+  );
+  const onMove = (e: ReactPointerEvent) => {
+    if (!running || demo || e.pointerType !== 'mouse') return;
+    const p = toCell(toScene(sceneRef.current, e.clientX, e.clientY));
+    setGame((s) => look(s, Math.atan2(p.y - s.pos.y, p.x - s.pos.x)));
+  };
+  const onDown = (e: ReactPointerEvent) => {
+    if (!running || demo) return;
+    const p = toCell(toScene(sceneRef.current, e.clientX, e.clientY));
+    const cell = { x: Math.floor(p.x), y: Math.floor(p.y) };
+    // A double tap runs.
+    const t = performance.now();
+    const twice =
+      t - lastTap.current.at < 350 &&
+      Math.abs(cell.x - lastTap.current.x) + Math.abs(cell.y - lastTap.current.y) <= 1;
+    lastTap.current = { at: t, ...cell };
+    setGame((s) => walkTo(s, cell, twice || shift.current));
+  };
+  useDemoBot(demo && running, game, creepyBot, (a) => {
+    if (a === 'unhide') setGame((s) => unhide(s));
+    else if ('walk' in a) setGame((s) => walkTo(s, a.walk, a.run));
+    else if ('search' in a) setGame((s) => search(s, a.search));
+    else setGame((s) => hide(s, a.hide));
+  });
+
+  const name = who ? byId(who).name.toUpperCase() : '';
+  const walking = game.path.length > 0 || game.move.x !== 0 || game.move.y !== 0;
+  const hiding =
+    game.hidden !== null ? game.plan.furniture.find((f) => f.id === game.hidden) : undefined;
+  const recent = (kind: string) =>
+    game.events.filter((e) => e.kind === kind && game.time - e.at < 1.4);
+
+  return (
+    <GameShell
+      ref={sceneRef}
+      still={still}
+      name="CREEPY STATION"
+      tier={tier}
+      meter={{ label: `KEYS ${game.keysFound}/${CS.keys}`, value: game.keysFound / CS.keys }}
+      hint="FIND 3 KEYS. IF A BEAR SEES YOU, HIDE IN A LOCKER OR BARREL. RUNNING IS LOUD."
+      banner={
+        game.stage === 'caught'
+          ? 'CAUGHT!'
+          : !game.over && who && !playing(game.turns)
+            ? `${name}, YOUR TURN`
+            : game.over
+              ? game.keysFound >= CS.keys
+                ? 'THE BACK DOOR OPENS!'
+                : 'EVERYONE GOT CAUGHT'
+              : null
+      }
+      hikers={hikers}
+      word={(id) => (game.caught.includes(id) && !game.over ? 'CAUGHT' : turnWord(game.turns, id))}
+      active={game.over ? undefined : who}
+      onPointerDown={onDown}
+      onPointerMove={onMove}
+    >
+      <Scene>
+        <rect width={320} height={240} fill="#0b1209" />
+        <StationScene
+          plan={game.plan}
+          pos={hiding ? { x: hiding.x + hiding.w / 2, y: hiding.y + 0.5 } : game.pos}
+          facing={game.facing}
+          hiker={who ? byId(who) : undefined}
+          searched={game.searched}
+          hidden={game.hidden !== null}
+          darkness={0.96}
+          pose={
+            walking
+              ? Math.floor(game.time * (game.running ? 12 : 8)) % 2
+                ? 'walk1'
+                : 'walk2'
+              : 'stand'
+          }
+          lit={
+            <>
+              {/* Bears and their sight, where the light falls on them. */}
+              {game.bears.map((b, k) => {
+                if (!lit(game.plan, game.pos, game.facing, b.pos)) return null;
+                const half = (CS.bear.coneDeg * Math.PI) / 360;
+                const r = CS.bear.sight * ST.cell;
+                const x = sx(b.pos.x);
+                const y = sy(b.pos.y);
+                return (
+                  <g key={k}>
+                    <path
+                      d={`M${x} ${y} L${x + Math.cos(b.facing - half) * r} ${y + Math.sin(b.facing - half) * r} A${r} ${r} 0 0 1 ${x + Math.cos(b.facing + half) * r} ${y + Math.sin(b.facing + half) * r}z`}
+                      fill={b.mode === 'chase' ? RED : g(9)}
+                      opacity={0.14}
+                    />
+                    <ellipse cx={x} cy={y} rx={4.5} ry={4} fill={g(0)} />
+                    <circle
+                      cx={x + Math.cos(b.facing) * 3.5}
+                      cy={y + Math.sin(b.facing) * 3.5}
+                      r={2.4}
+                      fill={g(0)}
+                    />
+                    <circle
+                      cx={x + Math.cos(b.facing - 0.9) * 3}
+                      cy={y + Math.sin(b.facing - 0.9) * 3}
+                      r={1.2}
+                      fill={g(1)}
+                    />
+                    <circle
+                      cx={x + Math.cos(b.facing + 0.9) * 3}
+                      cy={y + Math.sin(b.facing + 0.9) * 3}
+                      r={1.2}
+                      fill={g(1)}
+                    />
+                    {b.mode === 'chase' && (
+                      <text
+                        x={x}
+                        y={y - 6}
+                        fontSize={7}
+                        textAnchor="middle"
+                        fill={RED}
+                        fontFamily="var(--font-pixel)"
+                      >
+                        !
+                      </text>
+                    )}
+                  </g>
+                );
+              })}
+            </>
+          }
+          over={
+            <>
+              {hiding && (
+                <rect
+                  x={sx(hiding.x) - 0.5}
+                  y={sy(hiding.y) - 0.5}
+                  width={hiding.w * ST.cell + 1}
+                  height={ST.cell + 1}
+                  fill="none"
+                  stroke={g(9)}
+                  strokeWidth={0.8}
+                />
+              )}
+              {game.searching && (
+                <text
+                  x={sx(game.pos.x)}
+                  y={sy(game.pos.y) - 9}
+                  fontSize={4.5}
+                  textAnchor="middle"
+                  fill={g(9)}
+                  fontFamily="var(--font-pixel)"
+                >
+                  SEARCHING…
+                </text>
+              )}
+              {recent('key').map((e, k) => (
+                <text
+                  key={`k${k}`}
+                  x={sx(e.x)}
+                  y={sy(e.y) - 4}
+                  fontSize={5.5}
+                  textAnchor="middle"
+                  fill={g(9)}
+                  fontFamily="var(--font-pixel)"
+                >
+                  A KEY!
+                </text>
+              ))}
+              {recent('empty').map((e, k) => (
+                <text
+                  key={`e${k}`}
+                  x={sx(e.x)}
+                  y={sy(e.y) - 4}
+                  fontSize={4.5}
+                  textAnchor="middle"
+                  fill={g(5)}
+                  fontFamily="var(--font-pixel)"
+                >
+                  EMPTY
+                </text>
+              ))}
+            </>
+          }
+        />
+      </Scene>
+    </GameShell>
+  );
+}

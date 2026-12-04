@@ -53,6 +53,41 @@ export interface MinigameResult {
    * on the tile (face up) because nobody got past.
    */
   passing?: { moveOn: string[]; goBack: string[]; stays: boolean };
+  /**
+   * What each hiker won (the opportunity games, 47-opportunities-and-new-challenges.md,
+   * section 5.4). Everyone takes part, so everyone "passes"; the engine gives these.
+   */
+  wins?: Record<string, Win>;
+  /**
+   * Hikers who went over the edge (Coastal Cliff, 47 section 8.6): they failed,
+   * but stay on the tile and get a Fall instead of the punishment.
+   */
+  fell?: string[];
+}
+
+/** An item a game wins, rolled by the engine: any item, a Tier III one, a shelter, a tool, clothing item or blueprint, or a Trail Mix. */
+export type ItemPrize = 'any' | 'tier3' | 'shelter' | 'gear' | 'trailMix';
+
+/** A condition a game gives (Citro Tub's Energized). */
+export interface WinCondition {
+  id: string;
+  length: number;
+  unit: 'phases' | 'days';
+}
+
+/** What a hiker won in an opportunity game. */
+export interface Win {
+  /** Resources by id, one each. */
+  resources?: string[];
+  energy?: number;
+  appetite?: number;
+  morale?: number;
+  /** Caps go to the party purse. */
+  caps?: number;
+  items?: ItemPrize[];
+  conditions?: WinCondition[];
+  /** Resources the game took as a stake (Snake Slots' spins), by id, one each. */
+  paid?: string[];
 }
 
 /** A cost: energy, resources lost at random, resources taken (by id), and conditions gained. */
@@ -157,7 +192,7 @@ export type MinigameSettings = Record<string, MinigameSettingValue>;
  * lists the games under these, in this order.
  */
 export type MinigameCategory =
-  'move' | 'puzzle' | 'memory' | 'search' | 'reaction' | 'rhythm' | 'luck';
+  'move' | 'puzzle' | 'memory' | 'search' | 'reaction' | 'rhythm' | 'luck' | 'opportunity';
 
 export const CATEGORIES: readonly { id: MinigameCategory; name: string }[] = [
   { id: 'move', name: 'Movement and dodging' },
@@ -167,6 +202,8 @@ export const CATEGORIES: readonly { id: MinigameCategory; name: string }[] = [
   { id: 'reaction', name: 'Reaction and timing' },
   { id: 'rhythm', name: 'Rhythm' },
   { id: 'luck', name: 'Guess and luck' },
+  // The opportunity games (47-opportunities-and-new-challenges.md, section 6): nobody fails; each hiker wins things.
+  { id: 'opportunity', name: 'Opportunities' },
 ];
 
 /**

@@ -51,9 +51,38 @@ import {
   WRONG_TURN_POPUP,
 } from './quick';
 
+import {
+  ABANDONED_STATION_POPUP,
+  BEEKOUT_POPUP,
+  CITRO_TUB_POPUP,
+  COASTAL_CLIFF_POPUP,
+  CREEPY_STATION_POPUP,
+  FLOOR_IS_LAVA_POPUP,
+  LINE_OFF_POPUP,
+  PINECONE_PLINKO_POPUP,
+  RESOURCE_MEMORY_POPUP,
+  ROCCO_SHELL_GAME_POPUP,
+  ROCK_SKIPPING_POPUP,
+  ROPE_SWING_POPUP,
+  SNAKE_SLOTS_POPUP,
+} from './dec4';
+
 export type { Bar, ControlRow, GamePopup, IfFail, Input, PerHiker, Phrase } from './types';
 
 export const POPUPS: Readonly<Record<string, GamePopup>> = {
+  creepyStation: CREEPY_STATION_POPUP,
+  abandonedStation: ABANDONED_STATION_POPUP,
+  lineOff: LINE_OFF_POPUP,
+  beekout: BEEKOUT_POPUP,
+  floorIsLava: FLOOR_IS_LAVA_POPUP,
+  ropeSwing: ROPE_SWING_POPUP,
+  coastalCliff: COASTAL_CLIFF_POPUP,
+  rockSkipping: ROCK_SKIPPING_POPUP,
+  citroTub: CITRO_TUB_POPUP,
+  pineconePlinko: PINECONE_PLINKO_POPUP,
+  roccoShellGame: ROCCO_SHELL_GAME_POPUP,
+  snakeSlots: SNAKE_SLOTS_POPUP,
+  resourceMemory: RESOURCE_MEMORY_POPUP,
   dodge: DODGE_POPUP,
   campCleanup: CAMP_CLEANUP_POPUP,
   crossing: CROSSING_POPUP,

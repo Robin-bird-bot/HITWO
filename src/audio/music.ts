@@ -203,6 +203,8 @@ const GROUP_PIECE: Record<MinigameCategory, string> = {
   puzzle: 'thinkingCap',
   memory: 'thinkingCap',
   search: 'thinkingCap',
+  // It's Showtime! (47-opportunities-and-new-challenges.md, section 4).
+  opportunity: 'opportunity',
 };
 
 /** Games with a piece of their own (each falls back to its group's). */
@@ -234,10 +236,13 @@ const TIER_ROW: Record<MinigameCategory, TierRow> = {
   reaction: 'action',
   rhythm: 'action',
   luck: 'action',
+  // Opportunities have no tier songs: they play their group's (tierPiece skips them).
+  opportunity: 'action',
 };
 
 /** A game's piece for its tier, if its row has one (no tier counts as Tier I). */
 function tierPiece(game: string, category: MinigameCategory, tier: Tier = 1): string | undefined {
+  if (category === 'opportunity') return undefined;
   const row = TIER_PIECES[game === 'dodge' ? 'dodge' : TIER_ROW[category]];
   for (let t = tier; t >= 1; t--) {
     const piece = row[t as Tier];

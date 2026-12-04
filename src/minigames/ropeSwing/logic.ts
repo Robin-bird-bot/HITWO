@@ -1,0 +1,292 @@
+/**
+ * Rope Swing (docs/design/47-opportunities-and-new-challenges.md, section
+ * 8.1): one button to swing across a river gorge on ropes. A passing
+ * challenge.
+ *
+ * - **The scene:** side view. The hiker on the left ledge; ropes hang from
+ *   branches over the gap, each swinging on its own timing; the landing
+ *   ledge on the right.
+ * - **One button** does everything: jump from the ledge, let go of a rope,
+ *   let go of the last one to reach the landing ledge. A jump flies at the
+ *   rope end's speed (let go on the forward swing to fly far). Passing near
+ *   a rope's end grabs it.
+ * - **Miss:** the hiker falls into the river and fails (go back, and a
+ *   Fall). **The landing ledge:** pass. Landing back on the start ledge is
+ *   no harm: try again.
+ * - **By tier:** more ropes; the landing arc on every rope (I), the first
+ *   only (II) or none; wind gusts from Tier III; frayed ropes that snap
+ *   [1.2 s] after a grab from Tier IV.
+ *
+ * Pure and seeded; scene units (320 × 240), y down. The hiker's point is
+ * their hands; their feet are `FEET` below.
+ */
+import { BALANCE } from '../../config/balance';
+import { nextFloat, seedRng, shuffle } from '../../engine/rng';
+import type { RngState } from '../../engine/types';
+import { passingResult } from '../passing';
+import { allDone, endTurn, newTurns, playing, tickTurns, type Turns } from '../quick/turns';
+import type { MinigameResult, Tier } from '../types';
+
+const RW = BALANCE.minigames.ropeSwing;
+/** From the hands to the feet. */
+export const FEET = 18;
+
+export interface Rope {
+  x: number;
+  length: number;
+  periodSec: number;
+  /** The swing's most angle (radians) and where in the swing it starts. */
+  swing: number;
+  phase: number;
+  frayed: boolean;
+}
+
+export type Stage = 'ledge' | 'flight' | 'hang' | 'landed' | 'fell';
+
+/** Where the landing ledge starts: a little past the last rope. */
+export const landX = (s: Pick<RopeSwingState, 'ropes'>): number =>
+  (s.ropes.at(-1)?.x ?? RW.firstRopeX) + RW.landPast;
+
+export interface RopeSwingState {
+  tier: Tier;
+  turns: Turns;
+  ropes: Rope[];
+  stage: Stage;
+  stageTime: number;
+  /** The hands, and their speed (units a second). */
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** The rope held (or last held), and when it was let go of (game time). */
+  rope: number;
+  leftAt: number;
+  /** A frayed rope that snapped (by index), for the screen. */
+  snapped: number[];
+  /** The wind now (units a second²), and when it next changes. */
+  wind: number;
+  gustUntil: number;
+  outcomes: Record<string, 'across' | 'fell'>;
+  time: number;
+  over: boolean;
+  rng: RngState;
+}
+
+/** A rope's angle at a time (radians; 0 straight down, positive to the right). */
+export const angleOf = (r: Rope, t: number): number =>
+  r.swing * Math.sin((t / r.periodSec) * Math.PI * 2 + r.phase);
+
+/** A rope's end, and its speed, at a time. */
+export function ropeEnd(r: Rope, t: number): { x: number; y: number; vx: number; vy: number } {
+  const a = angleOf(r, t);
+  const da =
+    r.swing * Math.cos((t / r.periodSec) * Math.PI * 2 + r.phase) * ((Math.PI * 2) / r.periodSec);
+  return {
+    x: r.x + Math.sin(a) * r.length,
+    y: RW.anchorY + Math.cos(a) * r.length,
+    vx: Math.cos(a) * r.length * da,
+    vy: -Math.sin(a) * r.length * da,
+  };
+}
+
+function makeRopes(tier: Tier, rng: RngState, count?: number): Rope[] {
+  const t = RW.tiers[tier];
+  const n = count ?? t.ropes;
+  const span = (a: readonly [number, number]) => a[0] + nextFloat(rng) * (a[1] - a[0]);
+  const gap = n > 1 ? Math.min(RW.ropeGap, (RW.lastRopeX - RW.firstRopeX) / (n - 1)) : 0;
+  const ropes = Array.from({ length: n }, (_, k) => ({
+    x: RW.firstRopeX + k * gap,
+    length: span(RW.ropeLength),
+    periodSec: span(t.periodSec),
+    swing: (span(t.swingDeg) * Math.PI) / 180,
+    phase: nextFloat(rng) * Math.PI * 2,
+    frayed: false,
+  }));
+  // Frayed ropes: never the first.
+  for (const k of shuffle(rng, ropes.map((_, i) => i).slice(1)).slice(0, t.frayed))
+    ropes[k]!.frayed = true;
+  return ropes;
+}
+
+const standing = { x: RW.startX, y: RW.ledgeY - FEET };
+
+function startTurn(s: RopeSwingState): RopeSwingState {
+  return {
+    ...s,
+    stage: 'ledge',
+    stageTime: 0,
+    ...standing,
+    vx: 0,
+    vy: 0,
+    rope: -1,
+    leftAt: -9,
+    snapped: [],
+  };
+}
+
+export function newRopeSwing(
+  options: { tier: Tier; ropes?: number },
+  order: readonly string[],
+  seed: number,
+): RopeSwingState {
+  const rng = seedRng(seed);
+  return startTurn({
+    tier: options.tier,
+    turns: newTurns(order),
+    ropes: makeRopes(options.tier, rng, options.ropes),
+    stage: 'ledge',
+    stageTime: 0,
+    ...standing,
+    vx: 0,
+    vy: 0,
+    rope: -1,
+    leftAt: -9,
+    snapped: [],
+    wind: 0,
+    gustUntil: 0,
+    outcomes: {},
+    time: 0,
+    over: order.length === 0,
+    rng,
+  });
+}
+
+/** The one button: jump off the ledge, or let go of the rope. */
+export function press(s: RopeSwingState): RopeSwingState {
+  if (s.over || !playing(s.turns)) return s;
+  if (s.stage === 'ledge')
+    return { ...s, stage: 'flight', stageTime: 0, vx: RW.jump.vx, vy: RW.jump.vy };
+  if (s.stage === 'hang') return letGo(s, RW.letGoBoost);
+  return s;
+}
+
+function letGo(s: RopeSwingState, boost: number): RopeSwingState {
+  const e = ropeEnd(s.ropes[s.rope]!, s.time);
+  return {
+    ...s,
+    stage: 'flight',
+    stageTime: 0,
+    vx: e.vx * boost,
+    vy: e.vy * boost,
+    leftAt: s.time,
+  };
+}
+
+function done(s: RopeSwingState, how: 'across' | 'fell'): RopeSwingState {
+  const id = s.turns.order[s.turns.at]!;
+  return {
+    ...s,
+    stage: how === 'across' ? 'landed' : 'fell',
+    stageTime: 0,
+    outcomes: { ...s.outcomes, [id]: how },
+  };
+}
+
+/** One step of flight: gravity and wind; a grab, a landing or a fall. */
+function fly(s: RopeSwingState, dt: number): RopeSwingState {
+  const vy = s.vy + RW.gravity * dt;
+  const vx = s.vx + s.wind * dt;
+  const x = s.x + vx * dt;
+  const y = s.y + vy * dt;
+  const next = { ...s, x, y, vx, vy };
+  // A rope's end within reach (not the one just let go of, for a moment).
+  for (let k = 0; k < s.ropes.length; k++) {
+    if (k === s.rope && s.time - s.leftAt < RW.regrabSec) continue;
+    if (s.snapped.includes(k)) continue;
+    const e = ropeEnd(s.ropes[k]!, s.time);
+    if (Math.hypot(e.x - x, e.y - y) <= RW.reach)
+      return { ...next, stage: 'hang', stageTime: 0, rope: k, x: e.x, y: e.y };
+  }
+  // Feet onto a ledge, coming down.
+  const feetBefore = s.y + FEET;
+  const feet = y + FEET;
+  if (vy > 0 && feetBefore <= RW.ledgeY && feet >= RW.ledgeY) {
+    if (x >= landX(s)) return done({ ...next, y: RW.ledgeY - FEET }, 'across');
+    if (x <= RW.startEdge)
+      return { ...next, stage: 'ledge', stageTime: 0, ...standing, vx: 0, vy: 0 };
+  }
+  if (y > RW.riverY || x < -10 || x > 330) return done(next, 'fell');
+  return next;
+}
+
+export function tick(s0: RopeSwingState, dt: number): RopeSwingState {
+  if (s0.over) return s0;
+  let s: RopeSwingState = { ...s0, time: s0.time + dt, turns: tickTurns(s0.turns, dt) };
+  // Wind gusts (from Tier III).
+  const most = RW.tiers[s.tier].wind;
+  if (most > 0 && s.time >= s.gustUntil) {
+    const rng: RngState = [...s.rng];
+    const span = RW.gustSec[0] + nextFloat(rng) * (RW.gustSec[1] - RW.gustSec[0]);
+    s = { ...s, rng, wind: (nextFloat(rng) * 2 - 1) * most, gustUntil: s.time + span };
+  }
+  if (!playing(s.turns)) return s;
+  const t = s.stageTime + dt;
+  switch (s.stage) {
+    case 'ledge':
+      return { ...s, stageTime: t };
+    case 'flight':
+      return fly({ ...s, stageTime: t }, dt);
+    case 'hang': {
+      const rope = s.ropes[s.rope]!;
+      if (rope.frayed && t >= RW.frayedSec)
+        return { ...letGo(s, 0.6), snapped: [...s.snapped, s.rope] };
+      const e = ropeEnd(rope, s.time);
+      return { ...s, stageTime: t, x: e.x, y: e.y };
+    }
+    case 'landed':
+    case 'fell': {
+      if (t < 1.3)
+        return {
+          ...s,
+          stageTime: t,
+          ...(s.stage === 'fell' ? { y: Math.min(RW.riverY + 12, s.y + dt * 30) } : {}),
+        };
+      const turns = endTurn(s.turns, s.stage === 'landed');
+      if (allDone(turns)) return { ...s, turns, over: true };
+      return startTurn({ ...s, turns });
+    }
+  }
+}
+
+/** Whether the landing arc shows now (by tier: every rope, the first only, or none). */
+export function arcShown(s: RopeSwingState): boolean {
+  const arc = RW.tiers[s.tier].arc;
+  if (arc === 'none' || !playing(s.turns)) return false;
+  if (s.stage === 'ledge') return true;
+  if (s.stage !== 'hang') return false;
+  return arc === 'all' || s.rope === 0;
+}
+
+/** Where a jump or let-go now would fly: dots along the path (no wind). */
+export function arc(s: RopeSwingState): { x: number; y: number }[] {
+  let x = s.x;
+  let y = s.y;
+  let vx = s.stage === 'ledge' ? RW.jump.vx : 0;
+  let vy = s.stage === 'ledge' ? RW.jump.vy : 0;
+  if (s.stage === 'hang') {
+    const e = ropeEnd(s.ropes[s.rope]!, s.time);
+    vx = e.vx * RW.letGoBoost;
+    vy = e.vy * RW.letGoBoost;
+  }
+  const out: { x: number; y: number }[] = [];
+  const step = RW.arcSec / RW.arcDots;
+  for (let k = 0; k < RW.arcDots; k++) {
+    vy += RW.gravity * step;
+    x += vx * step;
+    y += vy * step;
+    if (y + FEET > RW.riverY + 10) break;
+    out.push({ x, y });
+  }
+  return out;
+}
+
+/** Across: moves on. Fell in: goes back (and the card's Fall). */
+export function result(s: RopeSwingState): MinigameResult {
+  const order = s.turns.order;
+  return passingResult(
+    order,
+    s.tier,
+    order.filter((id) => s.outcomes[id] === 'across'),
+    {},
+  );
+}

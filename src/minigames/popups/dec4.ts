@@ -1,0 +1,472 @@
+/**
+ * The pop-up content for the December 4 games
+ * (docs/design/47-opportunities-and-new-challenges.md and 47-game-text.md):
+ * the opportunity games (sections 6.1–6.6) and the new challenges (8.1–8.7).
+ * None has Prepare cards yet. TODO(wyatt): Prepare for the new challenges.
+ */
+import { BALANCE } from '../../config/balance';
+import {
+  countBar,
+  finger,
+  hikerCount,
+  key,
+  line,
+  mostOver,
+  mouse,
+  numOr,
+  OR,
+  phrases,
+  rulesOf,
+  seconds,
+  tapRow,
+  tierIn,
+  timeBar,
+  fromTier,
+  ARROWS,
+  WASD,
+} from './common';
+import type { GamePopup, IfFail } from './types';
+
+const MG = BALANCE.minigames;
+
+/** An opportunity: nobody fails. */
+const KEEP_WINNINGS: readonly IfFail[] = [
+  { who: 'each', label: 'Each hiker keeps:', value: 'what they win' },
+];
+
+// ── Resource Memory ────────────────────────────────────────────────────────
+
+const RM = MG.resourceMemory;
+
+export const RESOURCE_MEMORY_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `Flip two cards at a time to find matching resources. **Every pair you find is yours.** A wrong guess costs a life (${numOr(s, 'lives', RM.tiers[tierIn(s)].lives)} lives). One hiker at a time, each with a new deal.`,
+    ),
+  rules: (s) =>
+    rulesOf(RM.tiers[tierIn(s)].golden > 0 && line('Golden pairs give 2.', fromTier(3))),
+  controls: [tapRow('FLIP')],
+  chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
+  ifFail: KEEP_WINNINGS,
+  bars: (s) => {
+    const pairs = numOr(s, 'pairs', RM.tiers[tierIn(s)].pairs);
+    return [
+      countBar(
+        'pairs',
+        'PAIRS',
+        pairs,
+        pairs,
+        mostOver((t) => RM.tiers[t].pairs),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Snake Slots ────────────────────────────────────────────────────────────
+
+const SS = MG.snakeSlots;
+
+export const SNAKE_SLOTS_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `Pull the lever up to ${numOr(s, 'spins', SS.spins)} times. The first spin is free; each one after costs a random resource from your pack, shown before you spin. **Cash out to keep your tray: three snakes steal a prize back.** One hiker at a time.`,
+    ),
+  rules: () => rulesOf(line('Three 7s win a Tier III item.')),
+  controls: [tapRow('SPIN', 'SPACE'), tapRow('CASH OUT', 'C')],
+  chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
+  ifFail: KEEP_WINNINGS,
+  bars: (s) => {
+    const spins = numOr(s, 'spins', SS.spins);
+    return [countBar('spins', 'SPINS', spins, spins, SS.spins)];
+  },
+  options: () => [],
+};
+
+// ── Rocco's Shell Game ─────────────────────────────────────────────────────
+
+const RSG = MG.roccoShellGame;
+
+export const ROCCO_SHELL_GAME_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      `Rocco hides a prize under one bin and shuffles. Follow it and tap its bin to win it. Then take it, or **go double or nothing: miss and the pot is gone.** One hiker at a time.`,
+    ),
+  rules: () => rulesOf(line(`Up to ${RSG.doubles} doubles. Each one shuffles longer and faster.`)),
+  controls: [tapRow('PICK A BIN', '1–5')],
+  chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
+  ifFail: KEEP_WINNINGS,
+  bars: (s) => {
+    const bins = numOr(s, 'bins', RSG.tiers[tierIn(s)].bins);
+    const swaps = RSG.tiers[tierIn(s)].swaps;
+    return [
+      countBar(
+        'bins',
+        'BINS',
+        bins,
+        bins,
+        mostOver((t) => RSG.tiers[t].bins),
+      ),
+      countBar(
+        'swaps',
+        'SWAPS',
+        swaps,
+        swaps,
+        mostOver((t) => RSG.tiers[t].swaps),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Pinecone Plinko ────────────────────────────────────────────────────────
+
+const PPK = MG.pineconePlinko;
+
+export const PINECONE_PLINKO_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `Slide your pinecone along the top and drop it. It bounces down the knots into a slot. **The edge slots are rare and pay the most.** ${numOr(s, 'drops', PPK.drops[tierIn(s)])} drops each, one hiker at a time.`,
+    ),
+  rules: (s) =>
+    rulesOf(
+      tierIn(s) >= 3 && line('An edge slot can give a Tier III item.', fromTier(3)),
+      tierIn(s) >= PPK.bumperFrom &&
+        line('A bumper slides along the middle and knocks cones outward.', fromTier(4)),
+    ),
+  controls: [
+    { action: 'AIM', inputs: [mouse('Move'), OR, finger('Drag'), OR, ...key('←', '→')] },
+    tapRow('DROP', 'SPACE'),
+  ],
+  chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
+  ifFail: KEEP_WINNINGS,
+  bars: (s) => {
+    const drops = numOr(s, 'drops', PPK.drops[tierIn(s)]);
+    return [
+      countBar(
+        'drops',
+        'DROPS',
+        drops,
+        drops,
+        mostOver((t) => PPK.drops[t]),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Citro Tub ──────────────────────────────────────────────────────────────
+
+const CTB = MG.citroTub;
+
+export const CITRO_TUB_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `Fish drinks out of the ice tub. Hold to cast and let go. **Press when the bobber dips, not before.** Then hold and let go to keep the line in the green while you reel. ${numOr(s, 'casts', CTB.tiers[tierIn(s)].casts)} casts each.`,
+    ),
+  rules: (s) =>
+    rulesOf(
+      CTB.tiers[tierIn(s)].nibbles > 0 &&
+        line('Nibbles wiggle the bobber first. Wait for the dip.', fromTier(2)),
+      line('Hold too long and the line snaps; let go too long and it slips off.'),
+    ),
+  controls: [
+    {
+      action: 'CAST, HOOK, REEL',
+      inputs: [mouse('Hold'), OR, finger('Hold'), OR, ...key('SPACE')],
+    },
+    { action: 'EASE OFF', inputs: [mouse('Let go'), OR, finger('Let go')] },
+  ],
+  chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
+  ifFail: KEEP_WINNINGS,
+  bars: (s) => {
+    const casts = numOr(s, 'casts', CTB.tiers[tierIn(s)].casts);
+    return [
+      countBar(
+        'casts',
+        'CASTS',
+        casts,
+        casts,
+        mostOver((t) => CTB.tiers[t].casts),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Rock Skipping ──────────────────────────────────────────────────────────
+
+const RK = MG.rockSkipping;
+
+export const ROCK_SKIPPING_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `Each hiker throws one stone. Press the key in each ring before it closes to keep it skipping. **The wrong key or a late one and it sinks.** The party needs ${numOr(s, 'perHiker', RK.tiers[tierIn(s)].perHiker) * hikerCount(s)} skips in all.`,
+    ),
+  rules: (s) =>
+    rulesOf(
+      RK.tiers[tierIn(s)].letters && line('A, S, D and F join the arrows.', fromTier(3)),
+      line('Each ring is a little quicker than the last.'),
+    ),
+  controls: [{ action: 'SKIP', inputs: [...ARROWS, OR, finger('Tap')] }],
+  chips: (s) => [
+    'ONE STONE EACH',
+    `${numOr(s, 'perHiker', RK.tiers[tierIn(s)].perHiker) * hikerCount(s)} SKIPS TO WIN`,
+  ],
+  ifFail: [{ who: 'everyone', label: 'Not enough skips:', value: 'everyone −1 Energy' }],
+  bars: (s) => {
+    const ring = RK.tiers[tierIn(s)].ringSec;
+    return [timeBar('ring', 'RING TIME', ring, ring, RK.tiers[1].ringSec)];
+  },
+  options: () => [],
+};
+
+// ── Coastal Cliff ──────────────────────────────────────────────────────────
+
+const CCL = MG.coastalCliff;
+
+export const COASTAL_CLIFF_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      'Stop the power meter to make a running jump onto the goal zone at the cliff’s edge. **Too short and you go back. Too far and you go over the edge.** One hiker at a time.',
+    ),
+  rules: (s) =>
+    rulesOf(
+      CCL.tiers[tierIn(s)].wind > 0 &&
+        line('The flag shows the wind. It pushes your jump.', fromTier(3)),
+      CCL.tiers[tierIn(s)].tide > 0 &&
+        line('The tide slides the goal zone back and forth.', fromTier(5)),
+    ),
+  controls: [tapRow('JUMP', 'SPACE')],
+  chips: () => ['ONE AT A TIME', 'PASSING'],
+  ifFail: [
+    { who: 'each', label: 'Short:', value: 'go back' },
+    { who: 'each', label: 'Over the edge:', value: 'a Fall' },
+  ],
+  bars: (s) => {
+    const zone = numOr(s, 'zone', CCL.tiers[tierIn(s)].zone);
+    return [
+      countBar(
+        'zone',
+        'GOAL ZONE',
+        zone,
+        zone,
+        mostOver((t) => CCL.tiers[t].zone),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Rope Swing ─────────────────────────────────────────────────────────────
+
+const RWS = MG.ropeSwing;
+
+export const ROPE_SWING_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      'Press to jump onto the first rope, press again to let go and fly to the next, and land on the far ledge. Let go on the forward swing to go far. **Miss and you fall in the river.** One hiker at a time.',
+    ),
+  rules: (s) => {
+    const t = RWS.tiers[tierIn(s)];
+    return rulesOf(
+      t.arc === 'all' && line('Dots show where you’ll fly if you jump now.', 'TIER I'),
+      t.arc === 'first' && line('Dots show your first jump only.', 'TIER II'),
+      t.wind > 0 && line('Wind gusts push you. Watch the leaves.', fromTier(3)),
+      t.frayed > 0 && line('Frayed ropes (dashed) snap soon after you grab them.', fromTier(4)),
+    );
+  },
+  controls: [tapRow('JUMP, LET GO', 'SPACE')],
+  chips: () => ['ONE AT A TIME', 'PASSING'],
+  ifFail: [{ who: 'each', label: 'Each hiker who falls:', value: 'go back, a Fall' }],
+  bars: (s) => {
+    const ropes = numOr(s, 'ropes', RWS.tiers[tierIn(s)].ropes);
+    return [
+      countBar(
+        'ropes',
+        'ROPES',
+        ropes,
+        ropes,
+        mostOver((t) => RWS.tiers[t].ropes),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Floor Is Lava ──────────────────────────────────────────────────────────
+
+const FLV = MG.floorIsLava;
+
+export const FLOOR_IS_LAVA_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      'Run and jump up the ledges to the crater rim. **The lava rises the whole time: if it catches you, you go back.** One hiker at a time.',
+    ),
+  rules: (s) => {
+    const t = FLV.tiers[tierIn(s)];
+    return rulesOf(
+      t.crumble > 0 && line('Cracked ledges crumble a moment after you land.', fromTier(2)),
+      t.moving > 0 && line('Some ledges slide, and the lava bursts up.', fromTier(4)),
+      t.hot && line('The hot floor: you’re fast and hard to stop.', 'TIER V'),
+    );
+  },
+  controls: [
+    { action: 'RUN', inputs: [...key('←', '→'), OR, ...key('A', 'D')] },
+    { action: 'JUMP', inputs: [...key('SPACE'), OR, finger('Tap JUMP')] },
+  ],
+  chips: () => ['ONE AT A TIME', 'PASSING'],
+  ifFail: [{ who: 'each', label: 'Each hiker caught:', value: 'go back, Burning' }],
+  bars: (s) => {
+    const lava = FLV.tiers[tierIn(s)].lava;
+    return [
+      countBar(
+        'lava',
+        'LAVA SPEED',
+        lava,
+        lava,
+        mostOver((t) => FLV.tiers[t].lava),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Beekout ────────────────────────────────────────────────────────────────
+
+const BKO = MG.beekout;
+
+export const BEEKOUT_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      'Bounce the bee off the honey dipper to break the comb, and catch every honey jar that falls. **Drop the bee and you’re stung:** the next hiker takes the dipper. The party shares one board.',
+    ),
+  rules: (s) => {
+    const t = BKO.tiers[tierIn(s)];
+    return rulesOf(
+      line('A jar you miss: its block grows back.'),
+      t.bees > 0 && line('Bee blocks let out another bee.', fromTier(2)),
+      t.hard > 0 && line('Dark comb takes two hits.', fromTier(4)),
+    );
+  },
+  controls: [
+    { action: 'MOVE', inputs: [mouse('Move'), OR, finger('Drag'), OR, ...key('←', '→')] },
+    tapRow('LAUNCH', 'SPACE'),
+  ],
+  chips: () => ['ONE BOARD', 'EACH HIKER IS A LIFE'],
+  ifFail: [{ who: 'each', label: 'Each hiker stung:', value: '−Energy, Allergies' }],
+  bars: (s) => {
+    const honey = BKO.tiers[tierIn(s)].honey;
+    return [
+      countBar(
+        'honey',
+        'HONEY JARS',
+        honey,
+        honey,
+        mostOver((t) => BKO.tiers[t].honey),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Line-Off ───────────────────────────────────────────────────────────────
+
+const LOF = MG.lineOff;
+
+export const LINE_OFF_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `Steer the party’s line to the food to grow longer than the ant line. Crashing into a wall or a line slows you and costs length. **Be longer than the ants when the ${seconds(numOr(s, 'clock', LOF.clockSec)).toLowerCase()} run out.**`,
+    ),
+  rules: (s) =>
+    rulesOf(
+      LOF.tiers[tierIn(s)].brain !== 'greedy' &&
+        line('The ants plan the way to the food.', fromTier(3)),
+      LOF.tiers[tierIn(s)].brain === 'block' &&
+        line('The ants cut you off when you get close.', fromTier(4)),
+    ),
+  controls: [{ action: 'STEER', inputs: [...ARROWS, OR, ...WASD, OR, finger('Tap')] }],
+  chips: (s) => ['WHOLE PARTY', seconds(numOr(s, 'clock', LOF.clockSec))],
+  ifFail: [{ who: 'everyone', label: 'The ants win:', value: 'everyone loses Food' }],
+  bars: (s) => {
+    const clockSec = numOr(s, 'clock', LOF.clockSec);
+    return [timeBar('clock', 'CLOCK', clockSec, clockSec, LOF.clockSec)];
+  },
+  options: () => [],
+};
+
+// ── Abandoned Ranger Station ───────────────────────────────────────────────
+
+const ABS = MG.abandonedStation;
+
+export const ABANDONED_STATION_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `Search the dark station with your headlamp. Walk next to furniture and search it. **Walls block your light.** You have ${seconds(numOr(s, 'sec', ABS.tiers[tierIn(s)].sec)).toLowerCase()}; keep whatever you find. One hiker at a time.`,
+    ),
+  rules: (s) =>
+    rulesOf(
+      ABS.tiers[tierIn(s)].footlockers > 0 &&
+        line('A footlocker holds a tool, clothes or a blueprint.', fromTier(2)),
+    ),
+  controls: [
+    { action: 'WALK', inputs: [mouse('Click'), OR, finger('Tap'), OR, ...WASD] },
+    { action: 'LOOK', inputs: [mouse('Point')] },
+    tapRow('SEARCH', 'E'),
+  ],
+  chips: (s) => ['ONE AT A TIME', seconds(numOr(s, 'sec', ABS.tiers[tierIn(s)].sec))],
+  ifFail: KEEP_WINNINGS,
+  bars: (s) => {
+    const sec = numOr(s, 'sec', ABS.tiers[tierIn(s)].sec);
+    return [
+      timeBar(
+        'time',
+        'TIME',
+        sec,
+        sec,
+        mostOver((t) => ABS.tiers[t].sec),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Creepy Ranger Station ──────────────────────────────────────────────────
+
+const CRS = MG.creepyStation;
+
+export const CREEPY_STATION_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      'Find the 3 keys hidden in the dark station. Bears patrol the halls: **if one sees you, hide in a locker or barrel before it catches you.** Running is faster but loud. Keys you find stay found.',
+    ),
+  rules: (s) => {
+    const t = CRS.tiers[tierIn(s)];
+    return rulesOf(
+      line('A caught hiker fails; the next one starts at the door.'),
+      t.turnAround && line('Bears turn around now and then.', fromTier(3)),
+      t.wanderers > 0 && line('One bear wanders anywhere.', 'TIER V'),
+    );
+  },
+  controls: [
+    { action: 'WALK', inputs: [mouse('Click'), OR, finger('Tap'), OR, ...WASD] },
+    { action: 'RUN', inputs: [mouse('Double-click'), OR, ...key('SHIFT')] },
+    tapRow('SEARCH, HIDE', 'E'),
+  ],
+  chips: () => ['ONE AT A TIME', '3 KEYS'],
+  ifFail: [{ who: 'each', label: 'Each hiker caught:', value: 'Bleeding' }],
+  bars: (s) => {
+    const bears = CRS.tiers[tierIn(s)].bears;
+    return [
+      countBar(
+        'bears',
+        'BEARS',
+        bears,
+        bears,
+        mostOver((t) => CRS.tiers[t].bears),
+      ),
+    ];
+  },
+  options: () => [],
+};

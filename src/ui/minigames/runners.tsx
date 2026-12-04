@@ -47,6 +47,19 @@ import { Whackoon } from './whackoon/Whackoon';
 import { Minefield } from './minefield/Minefield';
 import { ThinIce } from './thinIce/ThinIce';
 import { TrailMap } from './trailMap/TrailMap';
+import { ResourceMemory } from './resourceMemory/ResourceMemory';
+import { SnakeSlots } from './snakeSlots/SnakeSlots';
+import { RoccoShellGame } from './roccoShellGame/RoccoShellGame';
+import { PineconePlinko } from './pineconePlinko/PineconePlinko';
+import { CitroTub } from './citroTub/CitroTub';
+import { RockSkipping } from './rockSkipping/RockSkipping';
+import { CoastalCliff } from './coastalCliff/CoastalCliff';
+import { RopeSwing } from './ropeSwing/RopeSwing';
+import { FloorIsLava } from './floorIsLava/FloorIsLava';
+import { Beekout } from './beekout/Beekout';
+import { LineOff } from './lineOff/LineOff';
+import { AbandonedStation } from './abandonedStation/AbandonedStation';
+import { CreepyStation } from './creepyStation/CreepyStation';
 import type { PuzzleRunProps } from './puzzleProps';
 import { RememberPath } from './rememberPath/RememberPath';
 import { Traildle } from './traildle/Traildle';
@@ -97,6 +110,19 @@ export const PUZZLES: Readonly<Record<string, ComponentType<PuzzleRunProps>>> = 
   wrongTurn: WrongTurn,
   fallenBranch: FallenBranch,
   snaggedPack: SnaggedPack,
+  creepyStation: CreepyStation,
+  abandonedStation: AbandonedStation,
+  lineOff: LineOff,
+  beekout: Beekout,
+  floorIsLava: FloorIsLava,
+  ropeSwing: RopeSwing,
+  coastalCliff: CoastalCliff,
+  rockSkipping: RockSkipping,
+  citroTub: CitroTub,
+  pineconePlinko: PineconePlinko,
+  roccoShellGame: RoccoShellGame,
+  snakeSlots: SnakeSlots,
+  resourceMemory: ResourceMemory,
 };
 
 /** Still frames of the puzzle games (the pop-up's GPS and the testing tab). */
@@ -222,6 +248,58 @@ function PackItUpStill({ settings, hikers }: MinigamePreviewProps) {
   return <PackItUp settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
 }
 
+function ResourceMemoryStill({ settings, hikers }: MinigamePreviewProps) {
+  return <ResourceMemory settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function SnakeSlotsStill({ settings, hikers }: MinigamePreviewProps) {
+  return <SnakeSlots settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function RoccoShellGameStill({ settings, hikers }: MinigamePreviewProps) {
+  return <RoccoShellGame settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function PineconePlinkoStill({ settings, hikers }: MinigamePreviewProps) {
+  return <PineconePlinko settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function CitroTubStill({ settings, hikers }: MinigamePreviewProps) {
+  return <CitroTub settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function RockSkippingStill({ settings, hikers }: MinigamePreviewProps) {
+  return <RockSkipping settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function CoastalCliffStill({ settings, hikers }: MinigamePreviewProps) {
+  return <CoastalCliff settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function RopeSwingStill({ settings, hikers }: MinigamePreviewProps) {
+  return <RopeSwing settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function FloorIsLavaStill({ settings, hikers }: MinigamePreviewProps) {
+  return <FloorIsLava settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function BeekoutStill({ settings, hikers }: MinigamePreviewProps) {
+  return <Beekout settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function LineOffStill({ settings, hikers }: MinigamePreviewProps) {
+  return <LineOff settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function AbandonedStationStill({ settings, hikers }: MinigamePreviewProps) {
+  return <AbandonedStation settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function CreepyStationStill({ settings, hikers }: MinigamePreviewProps) {
+  return <CreepyStation settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
 export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProps>>> = {
   traildle: TraildleStill,
   findObject: FindObjectStill,
@@ -262,4 +340,17 @@ export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProp
   wrongTurn: WrongTurnStill,
   fallenBranch: FallenBranchStill,
   snaggedPack: SnaggedPackStill,
+  creepyStation: CreepyStationStill,
+  abandonedStation: AbandonedStationStill,
+  lineOff: LineOffStill,
+  beekout: BeekoutStill,
+  floorIsLava: FloorIsLavaStill,
+  ropeSwing: RopeSwingStill,
+  coastalCliff: CoastalCliffStill,
+  rockSkipping: RockSkippingStill,
+  citroTub: CitroTubStill,
+  pineconePlinko: PineconePlinkoStill,
+  roccoShellGame: RoccoShellGameStill,
+  snakeSlots: SnakeSlotsStill,
+  resourceMemory: ResourceMemoryStill,
 };

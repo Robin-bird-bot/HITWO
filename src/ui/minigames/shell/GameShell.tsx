@@ -1,0 +1,102 @@
+/**
+ * The frame the December 4 games share (47-opportunities-and-new-challenges.md):
+ * the 320 × 240 pixel screen, the play area that takes the pointer, the
+ * top HUD (name, a meter, the tier), the hint strip, the hand-off box
+ * ("MOM, YOUR TURN") and the bottom bar of hikers. Each game draws its
+ * scene as children, in scene units.
+ */
+import { forwardRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { TIER_LABELS, type MinigameHiker, type Tier } from '../../../minigames/types';
+import { Bar } from '../Bar';
+import { PixelScreen } from '../PixelScreen';
+import ui from '../gpsUi.module.css';
+import hud from '../hud.module.css';
+import q from '../quick/Quick.module.css';
+import { TurnBar } from '../quick/TurnBar';
+import { HikerSprites } from './HikerFigure';
+
+export interface ShellProps {
+  still?: boolean;
+  /** The game's name, top left. */
+  name: string;
+  tier: Tier;
+  /** The meter's words and its fill (0–1), top middle. */
+  meter?: { label: string; value: number; live?: boolean };
+  hint?: string;
+  /** "MOM, YOUR TURN" between hikers, or any other message in the middle. */
+  banner?: string | null;
+  hikers: readonly MinigameHiker[];
+  word(id: string): string;
+  active?: string;
+  extra?(id: string): ReactNode;
+  onPointerDown?(e: ReactPointerEvent): void;
+  onPointerMove?(e: ReactPointerEvent): void;
+  onPointerUp?(e: ReactPointerEvent): void;
+  /** Drawn over the HUD (buttons the player presses). */
+  overlay?: ReactNode;
+  children: ReactNode;
+}
+
+export const GameShell = forwardRef<HTMLDivElement, ShellProps>(function GameShell(
+  {
+    still = false,
+    name,
+    tier,
+    meter,
+    hint,
+    banner,
+    hikers,
+    word,
+    active,
+    extra,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    overlay,
+    children,
+  },
+  sceneRef,
+) {
+  return (
+    <PixelScreen ref={sceneRef} measure={!still}>
+      <div
+        className={q.play}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        <HikerSprites hikers={hikers}>{children}</HikerSprites>
+        {banner && <span className={`${ui.box} ${q.handoff}`}>{banner}</span>}
+        {hint && <p className={`${ui.muted} ${q.hint}`}>{hint}</p>}
+        <div className={`${ui.box} ${hud.name}`}>{name}</div>
+        {meter && (
+          <div className={`${ui.box} ${hud.meter}`}>
+            <span>{meter.label}</span>
+            <Bar value={Math.max(0, Math.min(1, meter.value))} live={meter.live} />
+          </div>
+        )}
+        <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[tier]}</div>
+        <TurnBar hikers={hikers} word={word} active={active} extra={extra} />
+        {overlay}
+      </div>
+    </PixelScreen>
+  );
+});
+
+/** The scene as an SVG in scene units (320 × 240), under the HUD. */
+export function Scene({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 320 240"
+      width={320}
+      height={240}
+      style={{ position: 'absolute', left: 0, top: 0, overflow: 'hidden' }}
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}

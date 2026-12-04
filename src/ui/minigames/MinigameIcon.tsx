@@ -5,6 +5,103 @@
 import type { ReactNode } from 'react';
 
 const PATHS: Readonly<Record<string, ReactNode>> = {
+  // A key (Creepy Ranger Station).
+  creepyStation: (
+    <>
+      <circle cx="7" cy="12" r="4" />
+      <path d="M11 12h10M17 12v3M20 12v2" />
+    </>
+  ),
+  // A headlamp's beam (Abandoned Ranger Station).
+  abandonedStation: (
+    <>
+      <circle cx="6" cy="12" r="3" />
+      <path d="M9 10l12-5v14l-12-5" />
+    </>
+  ),
+  // Two lines facing off (Line-Off).
+  lineOff: (
+    <>
+      <path d="M3 7h9v4" />
+      <path d="M21 17h-9v-4" />
+      <circle cx="12" cy="12" r="0" />
+    </>
+  ),
+  // Comb blocks and a dipper (Beekout).
+  beekout: (
+    <>
+      <path d="M3 4h5v3H3zM10 4h5v3h-5zM17 4h4v3h-4zM6 9h5v3H6zM13 9h5v3h-5z" />
+      <path d="M7 21h10" />
+      <circle cx="12" cy="16" r="1.5" />
+    </>
+  ),
+  // Ledges over lava (Floor Is Lava).
+  floorIsLava: (
+    <>
+      <path d="M4 6h6M13 10h7M5 14h6" />
+      <path d="M2 20q2-3 4 0t4 0 4 0 4 0 4 0" />
+    </>
+  ),
+  // A rope swinging from a branch (Rope Swing).
+  ropeSwing: (
+    <>
+      <path d="M2 3h20M12 3l5 12" />
+      <circle cx="17" cy="16" r="1.5" />
+      <path d="M2 21q5-3 10 0t10 0" />
+    </>
+  ),
+  // A cliff's edge with a flag (Coastal Cliff).
+  coastalCliff: (
+    <>
+      <path d="M2 12h14l2 10M16 12v-7l4 2-4 2" />
+      <path d="M2 20q3-2 6 0t6 0" />
+    </>
+  ),
+  // A stone skipping on water (Rock Skipping).
+  rockSkipping: (
+    <>
+      <ellipse cx="5" cy="8" rx="2.5" ry="1.5" />
+      <path d="M7 9q3-5 6 4q2-4 4 1q2-3 3 0M2 18h20" />
+    </>
+  ),
+  // A rod over a tub (Citro Tub).
+  citroTub: (
+    <>
+      <path d="M3 21h14l2-7H1z" />
+      <path d="M4 3l14 6M18 9v5" />
+      <circle cx="18" cy="15" r="1" />
+    </>
+  ),
+  // A pinecone over a row of knots (Pinecone Plinko).
+  pineconePlinko: (
+    <>
+      <ellipse cx="12" cy="6" rx="3" ry="4" />
+      <path d="M5 13h0M9 13h0M15 13h0M19 13h0M7 17h0M12 17h0M17 17h0M3 21h18" />
+    </>
+  ),
+  // Three bins, one with a star under it (Rocco's Shell Game).
+  roccoShellGame: (
+    <>
+      <path d="M2 18l2-8h4l2 8zM10 18l2-8h4l2 8z" />
+      <path d="M20 14l1 2 2 .3-1.5 1.4.4 2.1-1.9-1-1.9 1 .4-2.1L17 16.3l2-.3z" />
+    </>
+  ),
+  // A slot machine (Snake Slots).
+  snakeSlots: (
+    <>
+      <rect x="4" y="5" width="14" height="15" rx="2" />
+      <path d="M7 10h2M11 10h2M15 10h0M18 9h2v-4" />
+      <circle cx="20" cy="4" r="1.5" />
+    </>
+  ),
+  // Two cards with a log on each (Resource Memory).
+  resourceMemory: (
+    <>
+      <rect x="3" y="5" width="8" height="14" rx="1.5" />
+      <rect x="13" y="5" width="8" height="14" rx="1.5" />
+      <path d="M5 12h4M15 12h4" />
+    </>
+  ),
   // A trail sign on a post.
   traildle: (
     <>
