@@ -23,6 +23,8 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack (Toby Fox) as placeholders u
 | Action · Tier I | Ghost Fight | `actionI` | `ut-ghost-fight` |
 | Action · Tier II | Dummy! | `actionII` | `ut-dummy` |
 | Action · Tiers III–V | Death by Glamour | `actionIII` | `ut-death-by-glamour` |
+| Opportunities (`47-opportunities-and-new-challenges.md`, section 4) | It's Showtime! | `opportunity` | `ut-its-showtime` |
+| The spooky games: Abandoned Ranger Station, Creepy Ranger Station, Spooky Ghost! (47, section 4) | Spookwave | `spooky` | `ut-spookwave` |
 | Summit Reached | Bird That Carries You Over A Disproportionately Small Gap (it played for wind until 43-phase-12f.md, section 10) | `summit` | `ut-bird-that-carries-you` |
 
 - **Puzzles** are the minigame categories `puzzle`, `memory` and `search` (today's Thinking Cap group).

@@ -1,0 +1,131 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Card backs: topo, by tier</title>
+<style>
+@font-face { font-family: Alfa; src: url(fonts/alfa-slab-one-latin-400-normal.woff2); }
+@font-face { font-family: Pix; src: url(fonts/pixelify-sans-latin-700-normal.woff2); font-weight: 700; }
+@font-face { font-family: DM; src: url(fonts/dm-sans-latin-wght-normal.woff2); font-weight: 100 1000; }
+html, body { margin: 0; background: #1D2220; }
+.sheet { width: 1780px; padding: 34px 40px 40px; box-sizing: border-box; color: #F1EADB; font-family: DM; }
+h1 { font: 400 40px Alfa; margin: 0 0 4px; }
+.sub { font-size: 17px; color: #C9C2B2; margin-bottom: 22px; }
+.grid { display: grid; grid-template-columns: 120px repeat(5, 280px); column-gap: 32px; row-gap: 22px; align-items: center; }
+.colh { font: 700 15px Pix; letter-spacing: .12em; color: #E9B44C; text-align: center; }
+.rowh { font: 400 22px Alfa; text-align: right; }
+.card { width: 280px; height: 392px; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 24px rgba(0,0,0,.45); }
+.card svg { display: block; }
+</style></head>
+<body><div class="sheet">
+<h1>Card backs: topo map, by tier</h1>
+<div class="sub">Challenges in reds, opportunities in blues, getting darker with the tier. Tier IV is black with colored lines; Tier V is a darker black with deep crimson or navy lines.</div>
+<div class="grid" id="g"></div>
+</div>
+<script>
+const W = 280, H = 392, NS = 'http://www.w3.org/2000/svg';
+let seed = 1;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+// per tier: bg, line, line opacity, medallion, glyph, ribbon, ribbon text, numerals + frame
+const CREAM = '#F6EEDB';
+const TIERS = {
+  c: [
+    ['#D9533F', '#6E140C', 0.42, CREAM, '#B53A28', CREAM, '#B53A28', CREAM],
+    ['#A3202F', '#45060E', 0.5, CREAM, '#A3202F', CREAM, '#A3202F', CREAM],
+    ['#64091A', '#250207', 0.62, CREAM, '#64091A', CREAM, '#64091A', CREAM],
+    ['#151213', '#C7313A', 0.55, '#C7313A', '#151213', '#C7313A', '#151213', '#C7313A'],
+    ['#0E0B0C', '#7E1222', 0.85, '#7E1222', CREAM, '#7E1222', CREAM, '#B0323F'],
+  ],
+  o: [
+    ['#8DBBE0', '#1E4F7C', 0.4, CREAM, '#2F6FA8', CREAM, '#2F6FA8', CREAM],
+    ['#2F6FA8', '#0E2E50', 0.45, CREAM, '#1E4F7C', CREAM, '#1E4F7C', CREAM],
+    ['#173A5C', '#06172A', 0.6, CREAM, '#173A5C', CREAM, '#173A5C', CREAM],
+    ['#11151A', '#4E8FCC', 0.55, '#4E8FCC', '#11151A', '#4E8FCC', '#11151A', '#4E8FCC'],
+    ['#0B0D12', '#24467A', 0.9, '#24467A', CREAM, '#24467A', CREAM, '#5C84C0'],
+  ],
+};
+// the other reading of Tier V: black, with deep crimson or navy lines
+const ALT_V = {
+  c: ['#0E0B0C', '#7E1222', 0.85, '#7E1222', CREAM, '#7E1222', CREAM, '#B0323F'],
+  o: ['#0B0D12', '#24467A', 0.9, '#24467A', CREAM, '#24467A', CREAM, '#5C84C0'],
+};
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+
+function contours(line, op, sd) {
+  // A height field (a few hills and dips plus soft noise), traced with marching squares so lines never cross.
+  seed = sd;
+  const hills = [];
+  for (let i = 0; i < 4; i++) hills.push([rnd() * W, rnd() * H, 60 + rnd() * 90, (rnd() < 0.75 ? 1 : -0.7) * (0.6 + rnd() * 0.6)]);
+  const waves = [];
+  for (let i = 0; i < 4; i++) waves.push([0.01 + rnd() * 0.02, 0.01 + rnd() * 0.02, rnd() * 6, 0.08 + rnd() * 0.08]);
+  const S = 4, nx = Math.ceil(W / S) + 1, ny = Math.ceil(H / S) + 1;
+  const h = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x = i * S, y = j * S;
+    let v = 0;
+    for (const [cx, cy, r, a] of hills) v += a * Math.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (2 * r * r));
+    for (const [fx, fy, p, a] of waves) v += a * Math.sin(x * fx + p) * Math.cos(y * fy - p);
+    h.push(v);
+  }
+  const at = (i, j) => h[j * nx + i];
+  let out = '';
+  const step = 0.085;
+  for (let L = -2; L <= 2; L += step) {
+    const k = Math.round(L / step);
+    const index = k % 5 === 0;
+    let d = '';
+    for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), e = at(i, j + 1);
+      const code = (a > L) * 8 + (b > L) * 4 + (c > L) * 2 + (e > L);
+      if (code === 0 || code === 15) continue;
+      const x = i * S, y = j * S;
+      const T = [x + S * (L - a) / (b - a), y];
+      const R = [x + S, y + S * (L - b) / (c - b)];
+      const B = [x + S * (L - e) / (c - e), y + S];
+      const Lf = [x, y + S * (L - a) / (e - a)];
+      const segs = {1: [Lf, B], 2: [B, R], 3: [Lf, R], 4: [T, R], 5: [Lf, T, B, R], 6: [T, B], 7: [Lf, T], 8: [Lf, T], 9: [T, B], 10: [T, R, Lf, B], 11: [T, R], 12: [Lf, R], 13: [B, R], 14: [Lf, B]}[code];
+      for (let q = 0; q < segs.length; q += 2) d += `M${segs[q][0].toFixed(1)} ${segs[q][1].toFixed(1)}L${segs[q + 1][0].toFixed(1)} ${segs[q + 1][1].toFixed(1)}`;
+    }
+    if (d) out += `<path d="${d}" fill="none" stroke="${line}" stroke-opacity="${index ? Math.min(1, op + 0.25) : op}" stroke-width="${index ? 2 : 1.1}" stroke-linecap="round"/>`;
+  }
+  return out;
+}
+
+function card(kind, t, alt) {
+  const [bg, line, op, medal, glyphCol, rib, ribText, acc] = alt ? ALT_V[kind] : TIERS[kind][t];
+  const glyph = kind === 'c'
+    ? `<rect x="132" y="146" width="16" height="40" rx="6" fill="${glyphCol}"/><circle cx="140" cy="200" r="8.5" fill="${glyphCol}"/>`
+    : `<path d="M140 146 l9.5 19.5 21.5 3 -15.5 15 3.7 21.5 -19.2 -10.2 -19.2 10.2 3.7 -21.5 -15.5 -15 21.5 -3z" fill="${glyphCol}"/>`;
+  const word = kind === 'c' ? 'CHALLENGE' : 'OPPORTUNITY';
+  const num = ROMAN[t];
+  const corner = (x, y) => `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-family="Alfa" font-size="${num.length > 2 ? 22 : 26}" fill="${acc}">${num}</text>`;
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="${NS}">
+    <rect width="${W}" height="${H}" fill="${bg}"/>
+    ${contours(line, op, kind === 'c' ? 31 + t : 57 + t)}
+    <rect x="10" y="10" width="260" height="372" rx="9" fill="none" stroke="${acc}" stroke-opacity=".85" stroke-width="2.5"/>
+    ${corner(238, 40)}${corner(42, 352)}
+    <circle cx="140" cy="176" r="50" fill="${bg}" opacity=".55"/>
+    <circle cx="140" cy="176" r="42" fill="${medal}"/>
+    <circle cx="140" cy="176" r="42" fill="none" stroke="${glyphCol}" stroke-opacity=".45" stroke-width="2" stroke-dasharray="4 4" transform="rotate(8 140 176)"/>
+    ${glyph}
+    <g transform="translate(0 238)">
+      <path d="M22 0 h236 l-14 17 14 17 h-236 l14 -17z" fill="#00000055" transform="translate(0 4)"/>
+      <path d="M22 0 h236 l-14 17 14 17 h-236 l14 -17z" fill="${rib}"/>
+      <text x="140" y="25" text-anchor="middle" font-family="Alfa" font-size="${kind === 'c' ? 22 : 20}" letter-spacing="1.5" fill="${ribText}">${word}</text>
+    </g>
+  </svg>`;
+}
+
+const Q = new URLSearchParams(location.search);
+if (Q.has('one')) {
+  const [k, t] = [Q.get('one')[0], +Q.get('one')[1] - 1];
+  document.body.innerHTML = `<div style="width:560px;height:784px;overflow:hidden">${card(k, t).replace('<svg width="280" height="392"', '<svg width="560" height="784"')}</div>`;
+  document.body.style.background = 'transparent';
+  window.__ready = true;
+  throw 0;
+}
+const g = document.getElementById('g');
+g.insertAdjacentHTML('beforeend', '<div></div>' + ROMAN.map((r) => `<div class="colh">TIER ${r}</div>`).join(''));
+for (const [kind, label] of [['c', 'Challenge'], ['o', 'Opportunity']]) {
+  g.insertAdjacentHTML('beforeend', `<div class="rowh">${label}</div>` + [0, 1, 2, 3, 4].map((t) => `<div class="card">${card(kind, t)}</div>`).join(''));
+}
+window.__ready = true;
+</script></body></html>
