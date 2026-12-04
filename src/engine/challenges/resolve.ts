@@ -42,7 +42,13 @@ import { earnFreeMove } from '../items/freeMoves';
 import { durabilityLeft, qualityOf, usesLeftOf } from '../items/make';
 import { valueAt } from '../items/quality';
 import { loseDurability, loseUses } from '../items/wear';
-import { applyEffects, foodCarried, immovable, type EffectResult } from './applyEffects';
+import {
+  applyEffects,
+  foodCarried,
+  immovable,
+  type EffectResult,
+  type Shortfall,
+} from './applyEffects';
 import { openNext, revealTile } from './reveal';
 import { riskReading, riskSpendFits, type RiskReading } from './risk';
 import { amount, chanceOf } from './rolls';
@@ -592,7 +598,7 @@ export function applyResolve(state: GameState, action: ResolveAction): void {
     card.kind === 'challenge' && !card.risk ? BALANCE.challenges.passXpPerTier * open.tier : 0;
   const targetsOf = (s: ChallengeSection) =>
     s.hikerId ? here.filter((h) => h.id === s.hikerId) : here;
-  const backup = backupFor(card, open);
+  const shortfall = shortfallFor(card, open);
   const run = (targets: Hiker[], risk?: number) => ({
     card,
     tileId: open.tileId,
@@ -600,7 +606,7 @@ export function applyResolve(state: GameState, action: ResolveAction): void {
     onTile: here,
     rolls: open.rolls,
     tier: open.shownTier ?? open.tier,
-    ...(backup ? { backup } : {}),
+    ...(shortfall ? { shortfall } : {}),
     ...(risk !== undefined ? { risk } : {}),
   });
 
@@ -733,16 +739,17 @@ export function applyResolve(state: GameState, action: ResolveAction): void {
 }
 
 /**
- * The backup rule for a card in the Nov 26 list (24-challenges-reset.md,
- * section 2): its "took nothing" Energy, and who's been hurt by going below
- * 0 Energy this challenge.
+ * The shortfall penalty's bookkeeping for a card on the list
+ * (47-opportunities-and-new-challenges.md, section 1.2; it replaced the
+ * backup rule): the challenge's shown tier, who's had the penalty, and who
+ * the Energy floor has hurt this challenge.
  */
-export function backupFor(
+export function shortfallFor(
   card: ChallengeDef,
-  open: Pick<OpenChallenge, 'rolls'>,
-): { energy: number; injured: Set<HikerId> } | undefined {
+  open: Pick<OpenChallenge, 'tier' | 'shownTier'>,
+): Shortfall | undefined {
   if (!card.backup) return undefined;
-  return { energy: open.rolls.x.backup ?? 1, injured: new Set() };
+  return { tier: open.shownTier ?? open.tier, hit: new Set(), injured: new Set() };
 }
 
 /** What spending any amount gets (Nov 6 update, 2): per thing spent, per N spent, or by the stat left. */

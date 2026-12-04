@@ -4,7 +4,7 @@
  * - **Challenges** (Nov 26 evening reset, docs/design/24-challenges-reset.md,
  *   section 4): the 22 cost cards here, and the 45 minigame challenges in
  *   src/content/minigameChallenges.ts. Failing always costs something from
- *   one list of punishments, with the backup rule (section 2).
+ *   one list of punishments, with the shortfall penalty (47, section 1.2).
  * - **Opportunities and Trials** are still docs/design/04-challenges.md's.
  * - Card text drops [brackets] (game logic) and shows {names} as the rolled
  *   numbers. A Y shows as its range on the card, and as each hiker's own

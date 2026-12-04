@@ -11,7 +11,7 @@ import { CARDS } from '../../content/challenges';
 import { validateAction } from '../applyAction';
 import { fixtureGame, hiker, place, run } from '../test/fixtures';
 import type { Action, ChallengeSection, GameState, Gift, ResourceId } from '../types';
-import { applyEffects } from './applyEffects';
+import { applyEffects, type Shortfall } from './applyEffects';
 import { rangeAt } from './rolls';
 import type { CardDef, ChallengeDef, Effect } from './types';
 
@@ -173,19 +173,35 @@ describe('the new costs (24-challenges-reset.md, section 3)', () => {
   });
 });
 
-describe('the punishments and the backup rule (24-challenges-reset.md, section 2)', () => {
+describe('the punishments and the shortfall penalty (24, section 2; 47, section 1.2)', () => {
   const card = { name: 'Test' };
-  /** Applies a punishment to Ash at a tier, with the backup rule. */
+  /** Applies a punishment to Ash at a tier, with the shortfall penalty. */
   function punish(
     effects: Effect[],
     pack: Partial<Record<ResourceId, number>>,
-    { tier = 1, x = 2, energy = 5, backup = 2 } = {},
+    {
+      tier = 1,
+      x = 2,
+      energy = 5,
+      morale = 5,
+      appetite = 5,
+      sf,
+    }: {
+      tier?: number;
+      x?: number;
+      energy?: number;
+      morale?: number;
+      appetite?: number;
+      sf?: Shortfall;
+    } = {},
   ) {
     const s = fixtureGame({ seed: 1 });
     const ash = hiker(s, 'ash');
     ash.inventory.resources = { ...pack };
     ash.stats.energy = energy;
-    const injured = new Set<string>();
+    ash.stats.morale = morale;
+    ash.stats.appetite = appetite;
+    const shortfall = sf ?? { tier, hit: new Set<string>(), injured: new Set<string>() };
     applyEffects(
       s,
       {
@@ -193,13 +209,14 @@ describe('the punishments and the backup rule (24-challenges-reset.md, section 2
         tileId: ash.tileId,
         targets: [ash],
         onTile: [ash],
-        rolls: { x: { x, backup }, y: {}, includes: {}, luck: 0 },
+        rolls: { x: { x }, y: {}, includes: {}, luck: 0 },
         tier,
-        backup: { energy: backup, injured },
+        shortfall,
       },
       effects,
     );
-    return { ash: hiker(s, 'ash'), injured };
+    const lines = s.log.filter((e) => e.kind === 'shortfall');
+    return { s, ash: hiker(s, 'ash'), injured: shortfall.injured, lines };
   }
 
   it('the punishment table: X by tier, and Tiers IV and V scale Tier III up', () => {
@@ -213,16 +230,18 @@ describe('the punishments and the backup rule (24-challenges-reset.md, section 2
     expect(rangeAt({ roll: 'x', range: [2, 2] }, 2, 3)).toEqual([3, 3]);
   });
 
-  it('a category: X of it; what isn’t there costs 1 Energy each', () => {
+  it('a category: X of it; short, it takes what there is and adds the tier penalty', () => {
     const r = punish([P.category('food')], { fish: 1, wood: 3 });
     expect(r.ash.inventory.resources.fish).toBeUndefined();
     expect(r.ash.inventory.resources.wood).toBe(3);
-    expect(r.ash.stats.energy).toBe(4);
+    expect(r.ash.stats.energy).toBe(1);
+    expect(r.lines).toEqual([
+      expect.objectContaining({ what: 'Food', tier: 1, penalty: '−4 Energy', cause: 'Test' }),
+    ]);
   });
 
-  it('a hiker with none of a category pays Energy instead', () => {
-    const r = punish([P.category('food')], { wood: 3 }, { x: 3 });
-    expect(r.ash.stats.energy).toBe(2);
+  it('a hiker with none of a category gets the penalty once, not per missing one', () => {
+    expect(punish([P.category('food')], { wood: 3 }, { x: 3 }).ash.stats.energy).toBe(1);
   });
 
   it('singles, big stacks, your most (half, rounded up; all of it from Tier III)', () => {
@@ -243,29 +262,85 @@ describe('the punishments and the backup rule (24-challenges-reset.md, section 2
     });
   });
 
-  it('a punishment that takes nothing at all costs X Energy for the tier', () => {
-    expect(punish([P.singles], { fish: 3 }, { backup: 3 }).ash.stats.energy).toBe(2);
-    expect(punish([P.most], {}, { backup: 2 }).ash.stats.energy).toBe(3);
+  it('a punishment that takes nothing at all is a shortfall', () => {
+    expect(punish([P.singles], { fish: 3 }).ash.stats.energy).toBe(1);
+    expect(punish([P.most], {}).lines).toHaveLength(1);
+    expect(punish([P.bigStacks], { fish: 1 }).lines).toHaveLength(1);
+  });
+
+  it('each tier’s penalty', () => {
+    const at = (tier: number) => punish([P.random], {}, { tier, energy: 9 });
+    expect(at(1).ash).toMatchObject({ injuries: 0, stats: { energy: 5 } });
+    const two = at(2);
+    expect(two.ash.stats.energy).toBe(5);
+    expect(two.ash.conditions).toEqual([
+      expect.objectContaining({ id: 'bleeding', remaining: 2, unit: 'phases' }),
+    ]);
+    expect(two.lines[0]).toMatchObject({ penalty: '−4 Energy, Bleeding 2 phases' });
+    expect(at(3).ash).toMatchObject({ injuries: 1, stats: { energy: 9 } });
+    expect(at(4).ash).toMatchObject({ injuries: 1, stats: { energy: 5 } });
+    expect(at(4).lines[0]).toMatchObject({ penalty: '1 injury, −4 Energy' });
+    expect(at(5).ash.injuries).toBe(2);
+    expect(at(5).lines[0]).toMatchObject({ penalty: '2 injuries' });
+  });
+
+  it('once per hiker per challenge, across parts and sections', () => {
+    const r = punish([P.random, P.category('food'), P.singles], {}, { energy: 9 });
+    expect(r.ash.stats.energy).toBe(5);
+    expect(r.lines).toHaveLength(1);
+    // A second section of the same challenge shares the bookkeeping.
+    const sf = { tier: 1, hit: new Set(['ash']), injured: new Set<string>() };
+    expect(punish([P.random], {}, { energy: 9, sf }).ash.stats.energy).toBe(9);
+  });
+
+  it('not when the punishment took everything it asked', () => {
+    const r = punish([P.random, P.category('food')], { wood: 2, fish: 2, salt: 1 });
+    expect(r.lines).toEqual([]);
+    expect(r.ash.stats.energy).toBe(5);
+  });
+
+  it('Morale counts as a shortfall; Appetite and Energy don’t', () => {
+    const morale = punish(
+      [{ op: 'stat', stat: 'morale', delta: 'x', lose: true }],
+      {},
+      {
+        x: 3,
+        morale: 2,
+        energy: 9,
+      },
+    );
+    expect(morale.lines[0]).toMatchObject({ what: 'Morale' });
+    expect(morale.ash.stats.energy).toBe(5);
+    const appetite = punish([P.appetite], {}, { x: 3, appetite: 1, energy: 9 });
+    expect(appetite.lines).toEqual([]);
+    expect(appetite.ash.stats.energy).toBe(9);
+    expect(punish([P.energy], {}, { x: 2, energy: 9 }).lines).toEqual([]);
+  });
+
+  it('the Energy floor still turns the penalty’s Energy into one injury at 0', () => {
+    // Tier I with 3 Energy: short, loses their 3, and gains the floor's injury.
+    const r = punish([P.random], {}, { energy: 3 });
+    expect(r.ash.injuries).toBe(1);
+    expect(r.injured.has('ash')).toBe(true);
   });
 
   it('going below 0 Energy is 1 injury instead, once per challenge', () => {
     // Energy 1, lose 4: one injury (the game lifts their stats after it);
-    // then 4 more for resources they don't have: no second injury.
+    // then the shortfall's 4 and 4 more: no second injury.
     const r = punish([P.energy, P.random, P.energy], {}, { x: 4, energy: 1 });
     expect(r.ash.injuries).toBe(1);
     expect(r.injured.has('ash')).toBe(true);
     expect(r.ash.stats.energy).toBeGreaterThanOrEqual(1);
   });
 
-  it('a cost card’s punishment uses the backup rule when it’s resolved', () => {
+  it('a cost card’s punishment uses the shortfall penalty when it’s resolved', () => {
     // Variety (Snagged Pack's old card): lose X random resources; Ash has none.
     const s = opened('test-variety', { birch: { wood: 1, clay: 1 } });
-    const x = s.challenge!.rolls.x.x!;
-    const before = hiker(s, 'ash').stats.energy;
     const after = run(
       s,
       resolve(fails('ash'), pays('birch', gift('birch', 'wood'), gift('birch', 'clay'))),
     );
-    expect(hiker(after, 'ash').stats.energy).toBe(Math.max(0, before - x));
+    const line = after.log.find((e) => e.kind === 'shortfall');
+    expect(line).toMatchObject({ hikerId: 'ash', what: 'resources' });
   });
 });

@@ -15,7 +15,7 @@ import type {
   MinigameResult,
   MinigameSettings,
 } from '../../minigames/types';
-import { EndScreen, type EndLoss } from './EndScreen';
+import { EndScreen, type ChangesByHiker } from './EndScreen';
 import { LineUp } from './LineUp';
 import { PUZZLES } from './runners';
 import { mgSfx } from './sound';
@@ -25,7 +25,7 @@ export function PlayStage({
   settings,
   hikers,
   seed,
-  lossesFor,
+  changesFor,
   onDone,
 }: {
   info: MinigameInfo;
@@ -33,7 +33,7 @@ export function PlayStage({
   hikers: readonly MinigameHiker[];
   seed: number;
   /** A real challenge: what each hiker will lose, for the end screen (42-phase-12e.md, section 1). */
-  lossesFor?(result: MinigameResult): Readonly<Record<string, readonly EndLoss[]>>;
+  changesFor?(result: MinigameResult): ChangesByHiker;
   onDone(result: MinigameResult): void;
 }) {
   const lineUp = !!info.lineUp && needsLineUp(hikers.length);
@@ -42,9 +42,9 @@ export function PlayStage({
   const [result, setResult] = useState<MinigameResult | null>(null);
   const end = endInfo(info, settings);
   // Worked out once the game ends (the engine previews the resolve).
-  const losses = useMemo(
-    () => (result && lossesFor ? lossesFor(result) : undefined),
-    [result, lossesFor],
+  const changes = useMemo(
+    () => (result && changesFor ? changesFor(result) : undefined),
+    [result, changesFor],
   );
 
   // The game counts itself in as it comes up (after Line up): 3, 2, 1, GO.
@@ -86,7 +86,7 @@ export function PlayStage({
           subtitle={end.subtitle}
           thing={end.thing}
           seed={seed}
-          {...(losses ? { losses } : {})}
+          {...(changes ? { changes } : {})}
           onContinue={() => onDone(result)}
         />
       )}

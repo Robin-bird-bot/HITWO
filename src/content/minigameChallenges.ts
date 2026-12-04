@@ -7,7 +7,7 @@
  *   tile decides which one plays (Trail Blocked! is a fallen tree on a
  *   Forest tile, a rockslide on a Mountain one). Each plays at the tile's
  *   tier from its "From" tier on. Failing costs its punishment (section 2),
- *   with the backup rule; "passing" challenges send failed hikers back first.
+ *   with the shortfall penalty (47, section 1.2); "passing" challenges send failed hikers back first.
  * - **The pop-up** (`MinigameChallenge`): what the challenge pop-up shows,
  *   for a challenge on a tile or a game in the testing tab.
  *
@@ -129,6 +129,12 @@ const dodge = (animal: string, rest: Partial<MinigameCard> = {}): MinigameCard =
 
 /** "1 injury from Tier III" in place of Bleeding below it. */
 const BLEED_THEN_INJURY = [upToTier(P.bleeding, 2), fromTier(P.injury, 3)];
+
+/**
+ * A Fall (47-opportunities-and-new-challenges.md, section 2): a random
+ * Buzzed, Clumsy, Dejected, Sluggish or Brain Fog for the tier's length.
+ */
+const FALL: Effect = { op: 'fall' };
 
 export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
   // ── Movement and dodging ──
@@ -289,10 +295,10 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     artFile: 'cracked-bridge',
     from: 1,
     nodes: [R],
-    game: { game: 'sketchyBridge', passing: true, hurt: BLEED_THEN_INJURY },
+    game: { game: 'sketchyBridge', passing: true, hurt: [...BLEED_THEN_INJURY, FALL] },
     penalty: [P.back, { op: 'stat', stat: 'energy', delta: 1, lose: true }],
     penaltyText:
-      'If failed: whoever breaks it gets Bleeding for {y} phases (1 injury from Tier III). Those behind go back, and lose 1 Energy.',
+      'If failed: whoever breaks it gets Bleeding for {y} phases (1 injury from Tier III) and a Fall for {fall}. Those behind go back, and lose 1 Energy.',
   }),
   mg({
     name: 'Camp Cleanup',
@@ -326,8 +332,8 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     from: 2,
     nodes: [M],
     game: { game: 'rockClimb', passing: true, keepsPays: true },
-    penalty: [P.back],
-    penaltyText: 'If failed: go back (each fall already cost 1 Energy).',
+    penalty: [P.back, FALL],
+    penaltyText: 'If failed: go back, and a Fall for {fall} (each slip already cost 1 Energy).',
   }),
   mg({
     name: 'Falling Rocks',
@@ -335,8 +341,9 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     from: 2,
     nodes: [M],
     game: { game: 'fallingRocks', passing: true },
-    penalty: [P.back, ...BLEED_THEN_INJURY],
-    penaltyText: 'If failed: go back, and Bleeding for {y} phases (1 injury from Tier III).',
+    penalty: [P.back, ...BLEED_THEN_INJURY, FALL],
+    penaltyText:
+      'If failed: go back, Bleeding for {y} phases (1 injury from Tier III), and a Fall for {fall}.',
   }),
 
   // ── Puzzle and logic ──
@@ -542,12 +549,19 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     artFile: 'mosquito-swarm',
     from: 1,
     nodes: [F, R],
+    // Each fly that lands costs a bite of food; the fly limit fails the hiker,
+    // who also loses the Energy (47, section 1.3). Wyatt's "1–3 Energy" at Tier I.
+    // The engine reads the flies from the game's pays; the game's own default
+    // fail cost isn't kept, so the punishment's Energy isn't paid twice.
     game: {
       game: 'flySwatter',
       versions: [{ nodes: [R], settings: {}, artFile: 'gnats' }, { settings: {} }],
+      perFly: [{ op: 'loseBite' }],
     },
+    rolls: { x: { roll: 'x', range: [1, 3] } },
     penalty: [P.energy],
-    penaltyText: 'If failed: lose {x} Energy.',
+    penaltyText:
+      'Lose 1 bite on 1 food item for every fly that gets through. If {flies} get through, you fail: lose {x} Energy.',
   }),
   mg({
     name: 'Squirrel Theft',

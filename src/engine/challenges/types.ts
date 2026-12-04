@@ -242,6 +242,17 @@ export type EffectOp =
   /** Takes N random bag items from the hiker. */
   | { op: 'stealItems'; count: Amount }
   /** The new punishments (24-challenges-reset.md, section 2): every resource the hiker has only 1 of. */
+  /**
+   * A bite off a random food item in the bag (Fly Swatter, each fly that
+   * lands; 47-opportunities-and-new-challenges.md, section 1.3). Food with no
+   * bites left is gone, as when it's eaten. No food: a shortfall.
+   */
+  | { op: 'loseBite'; count?: Amount }
+  /**
+   * A Fall (47, section 2): a random Buzzed, Clumsy, Dejected, Sluggish or
+   * Brain Fog for the challenge's tier's length (`BALANCE.challenges.fall`).
+   */
+  | { op: 'fall' }
   | { op: 'loseSingles' }
   /** 1 of every resource the hiker has 3 or more of. */
   | { op: 'loseBigStacks' }
@@ -378,6 +389,12 @@ export interface MinigameCard {
   keepsPays?: true;
   /** What the hiker the game hurts takes instead of the punishment (Sketchy Bridge: whoever breaks it). */
   hurt?: readonly Effect[];
+  /**
+   * What each fly that landed costs, pass or fail (Fly Swatter: a bite of
+   * food; 47-opportunities-and-new-challenges.md, section 1.3). The game
+   * reports the flies in its pays (`flies`).
+   */
+  perFly?: readonly Effect[];
 }
 
 interface BaseDef {
@@ -408,8 +425,9 @@ export interface ChallengeDef extends BaseDef {
   /** Played as a minigame (no cost: the game decides who passes). */
   minigame?: MinigameCard;
   /**
-   * Its punishment follows the backup rule (24-challenges-reset.md, section
-   * 2), with the X Energy for "took nothing" in the roll `backup`. Every card
+   * Its punishment uses the shortfall penalty
+   * (47-opportunities-and-new-challenges.md, section 1.2; it replaced the
+   * backup rule of 24-challenges-reset.md, section 2). Every card
    * in the Nov 26 list has it.
    */
   backup?: true;

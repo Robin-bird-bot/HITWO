@@ -1,9 +1,10 @@
 /**
  * Fly Swatter (docs/design/18-minigames-quick.md, sections 5 and 9): each
  * fly arrives just as its circle disappears; a tap inside a circle swats it,
- * and overlapping circles swat the one closest to disappearing; landed
- * flies, stray taps (from Tier III) and bee taps are strikes, and letting a
- * bee circle go is not; the round stops at the strike limit.
+ * and overlapping circles swat the one closest to disappearing; stray taps
+ * (from Tier III) and bee taps are strikes, and letting a bee circle go is
+ * not; the round stops at the strike limit. Landed flies count toward the
+ * fly limit instead (47-opportunities-and-new-challenges.md, section 1.3).
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
@@ -82,10 +83,11 @@ describe('Fly Swatter', () => {
     expect(out.swats).toBe(1);
   });
 
-  it('a landed fly is a strike; from Tier III a stray tap is too', () => {
+  it('a landed fly counts toward the fly limit, not a strike; from Tier III a stray tap is a strike', () => {
     let s = untilCircle(newFlySwatter({ tier: 1 }, ['finn'], 6));
     s = run(s, FS.tiers[1].shrinkSec + 0.02);
-    expect(s.strikes).toBe(1);
+    expect(s.strikes).toBe(0);
+    expect(s.landed).toBe(1);
     expect(s.events.some((e) => e.kind === 'land')).toBe(true);
     const low = newFlySwatter({ tier: 2 }, ['finn'], 6);
     expect(tapAt(low, 5, 5).strikes).toBe(0);
@@ -125,7 +127,7 @@ describe('Fly Swatter', () => {
     expect(s.turns.at).toBe(0);
     s = tapAt(s, 5, 5);
     expect(s.turns.done.finn).toBe(false);
-    expect(s.record.finn).toEqual({ swats: 0, strikes: 2 });
+    expect(s.record.finn).toEqual({ swats: 0, strikes: 2, landed: 0 });
     expect(s.turns.at).toBe(1);
     // Mom swats every fly.
     s = run(s, Q.handoffSec + 0.01);
@@ -137,7 +139,7 @@ describe('Fly Swatter', () => {
     expect(r.pays).toEqual({ finn: { energy: Q.failEnergy } });
   });
 
-  it('never more circles up than the tier allows; the round has the tier’s flies', () => {
+  it('never more circles up than the tier allows; the fly limit ends the round', () => {
     for (const tier of TIERS) {
       let s = newFlySwatter({ tier, bees: 'off', strikes: 99 }, ['finn'], 10 + tier);
       for (let k = 0; k < 120 * 40 && !s.over; k++) {
@@ -145,7 +147,44 @@ describe('Fly Swatter', () => {
         expect(s.circles.length).toBeLessThanOrEqual(FS.tiers[tier].maxUp);
       }
       expect(s.over).toBe(true);
-      expect(s.record.finn!.strikes).toBe(FS.tiers[tier].flies);
+      expect(s.record.finn!.landed).toBe(FS.fliesAllowed[tier]);
+      expect(s.record.finn!.strikes).toBe(0);
     }
+  });
+
+  it('47: bigger, slower circles (×1.25 and ×1.4), and 3 to 7 flies allowed', () => {
+    expect(FS.tiers[1]).toMatchObject({ circle: 55, shrinkSec: 2.24 });
+    expect(FS.tiers[5]).toMatchObject({ circle: 35, shrinkSec: 1.26 });
+    expect(TIERS.map((t) => FS.fliesAllowed[t])).toEqual([3, 4, 5, 6, 7]);
+  });
+
+  it('47: the fly limit fails the hiker; every landed fly is reported, pass or fail', () => {
+    // Finn lets every fly land (fails at the limit); Mom swats them all.
+    let s = newFlySwatter({ tier: 1 }, ['finn', 'mom'], 12);
+    for (let k = 0; k < 120 * 60 && s.turns.at === 0; k++) s = tick(s, DT);
+    expect(s.turns.done.finn).toBe(false);
+    expect(s.record.finn).toMatchObject({ landed: 3 });
+    s = run(s, Q.handoffSec + 0.01);
+    s = playWell(s);
+    expect(s.over).toBe(true);
+    const r = result(s);
+    expect(r.safe).toEqual(['mom']);
+    expect(r.pays).toEqual({ finn: { flies: 3, energy: Q.failEnergy } });
+  });
+
+  it('47: a hiker who lets a fly or two through still passes, with the flies reported', () => {
+    let s = newFlySwatter({ tier: 2, bees: 'off' }, ['finn'], 14);
+    let landed = 0;
+    for (let k = 0; k < 120 * 60 && !s.over; k++) {
+      // Let the first fly land, then swat the rest.
+      const fly = s.circles.find((c) => !c.bee);
+      if (fly && (landed >= 1 || s.landed >= 1)) s = tapAt(s, fly.x, fly.y);
+      else s = tick(s, DT);
+      landed = s.landed;
+    }
+    expect(s.over).toBe(true);
+    const r = result(s);
+    expect(r.safe).toEqual(['finn']);
+    expect(r.pays?.finn).toEqual({ flies: 1 });
   });
 });

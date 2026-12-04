@@ -118,8 +118,8 @@ export const opt = (...reqs: Requirement[]): CostOption => reqs;
 
 // ── The punishments (docs/design/24-challenges-reset.md, section 2) ────────
 // X (Energy, Appetite, random resources, a category) and Y (Bleeding) come
-// from the punishment table at the tile's tier. Every card in the Nov 26 list
-// also rolls `backup`, the X Energy a punishment that takes nothing costs.
+// from the punishment table at the tile's tier. A punishment that can't take
+// all it asks adds the tier's shortfall penalty (47, section 1.2).
 
 const PT = BALANCE.challenges.punish;
 
@@ -148,13 +148,14 @@ export const fromTier = (e: Effect, tier: number): Effect => ({ ...e, fromTier: 
 export const upToTier = (e: Effect, tier: number): Effect => ({ ...e, upToTier: tier });
 
 /**
- * A challenge in the Nov 26 list: its punishment follows the backup rule,
- * and it rolls the punishment table's X and Y (and `backup`) when they're used.
+ * A challenge in the Nov 26 list: its punishment uses the shortfall penalty
+ * (47-opportunities-and-new-challenges.md, section 1.2), and it rolls the
+ * punishment table's X and Y when they're used.
  */
 export function listed(input: ChallengeInput): ChallengeDef {
   return ch({
     ...input,
     backup: true,
-    rolls: { x: PX(), y: PY(), backup: PX(), ...(input.rolls ?? {}) },
+    rolls: { x: PX(), y: PY(), ...(input.rolls ?? {}) },
   });
 }
