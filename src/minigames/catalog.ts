@@ -1827,10 +1827,10 @@ export const PINECONE_PLINKO: MinigameInfo = {
   ],
 };
 
-/** Citro Tub (47-opportunities-and-new-challenges.md, section 6.5): an opportunity. */
-export const CITRO_TUB: MinigameInfo = {
-  id: 'citroTub',
-  name: 'Citro Tub',
+/** Gone Fishin’ (47-opportunities-and-new-challenges.md, section 6.5): an opportunity. */
+export const GONE_FISHIN: MinigameInfo = {
+  id: 'goneFishin',
+  name: 'Gone Fishin’',
   baseGame: 'Fishing',
   category: 'opportunity',
   description:
@@ -1845,10 +1845,10 @@ export const CITRO_TUB: MinigameInfo = {
       'Casts',
       1,
       9,
-      B.citroTub.tiers[1].casts,
+      B.goneFishin.tiers[1].casts,
       '',
       1,
-      byTier((t) => B.citroTub.tiers[t].casts),
+      byTier((t) => B.goneFishin.tiers[t].casts),
     ),
   ],
 };
@@ -1955,10 +1955,10 @@ export const FLOOR_IS_LAVA: MinigameInfo = {
   ],
 };
 
-/** Beekout (47-opportunities-and-new-challenges.md, section 8.2): Breakout with a bee. */
+/** Honey Beekout (47-opportunities-and-new-challenges.md, section 8.2; 48, section 6.7): Breakout with a bee. */
 export const BEEKOUT: MinigameInfo = {
   id: 'beekout',
-  name: 'Beekout',
+  name: 'Honey Beekout',
   baseGame: 'Breakout',
   category: 'reaction',
   description: 'Bounce the bee to break the comb and catch every honey jar. Each hiker is a life.',
@@ -1978,10 +1978,10 @@ export const LINE_OFF: MinigameInfo = {
   settings: [TIER, HIKERS, autoRange('clock', 'Clock', 20, 120, B.lineOff.clockSec, ' s', 5)],
 };
 
-/** Abandoned Ranger Station (47-opportunities-and-new-challenges.md, section 6.6): an opportunity. */
+/** Bountiful Ranger Station (the old Abandoned Ranger Station; 47, section 6.6; 48, section 6.5): an opportunity. */
 export const ABANDONED_STATION: MinigameInfo = {
   id: 'abandonedStation',
-  name: 'Abandoned Ranger Station',
+  name: 'Bountiful Ranger Station',
   baseGame: 'Search',
   category: 'opportunity',
   description:
@@ -2004,10 +2004,10 @@ export const ABANDONED_STATION: MinigameInfo = {
   ],
 };
 
-/** Creepy Ranger Station (47-opportunities-and-new-challenges.md, section 8.4): find 3 keys while bears patrol. */
+/** Abandoned Ranger Station (was Creepy; 47-opportunities-and-new-challenges.md, section 8.4; 48, section 6.4): find 3 keys while bears patrol. */
 export const CREEPY_STATION: MinigameInfo = {
   id: 'creepyStation',
-  name: 'Creepy Ranger Station',
+  name: 'Abandoned Ranger Station',
   baseGame: 'Stealth',
   category: 'search',
   description: 'Find 3 keys in the dark station. Hide from the bears in lockers and barrels.',
@@ -2207,7 +2207,7 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   SNAKE_SLOTS,
   ROCCO_SHELL_GAME,
   PINECONE_PLINKO,
-  CITRO_TUB,
+  GONE_FISHIN,
   ROCK_SKIPPING,
   COASTAL_CLIFF,
   ROPE_SWING,

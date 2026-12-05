@@ -51,7 +51,7 @@ import { ResourceMemory } from './resourceMemory/ResourceMemory';
 import { SnakeSlots } from './snakeSlots/SnakeSlots';
 import { RoccoShellGame } from './roccoShellGame/RoccoShellGame';
 import { PineconePlinko } from './pineconePlinko/PineconePlinko';
-import { CitroTub } from './citroTub/CitroTub';
+import { GoneFishin } from './goneFishin/GoneFishin';
 import { RockSkipping } from './rockSkipping/RockSkipping';
 import { CoastalCliff } from './coastalCliff/CoastalCliff';
 import { RopeSwing } from './ropeSwing/RopeSwing';
@@ -138,7 +138,7 @@ export const PUZZLES: Readonly<Record<string, ComponentType<PuzzleRunProps>>> = 
   ropeSwing: RopeSwing,
   coastalCliff: CoastalCliff,
   rockSkipping: RockSkipping,
-  citroTub: CitroTub,
+  goneFishin: GoneFishin,
   pineconePlinko: PineconePlinko,
   roccoShellGame: RoccoShellGame,
   snakeSlots: SnakeSlots,
@@ -284,8 +284,8 @@ function PineconePlinkoStill({ settings, hikers }: MinigamePreviewProps) {
   return <PineconePlinko settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
 }
 
-function CitroTubStill({ settings, hikers }: MinigamePreviewProps) {
-  return <CitroTub settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+function GoneFishinStill({ settings, hikers }: MinigamePreviewProps) {
+  return <GoneFishin settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
 }
 
 function RockSkippingStill({ settings, hikers }: MinigamePreviewProps) {
@@ -418,7 +418,7 @@ export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProp
   ropeSwing: RopeSwingStill,
   coastalCliff: CoastalCliffStill,
   rockSkipping: RockSkippingStill,
-  citroTub: CitroTubStill,
+  goneFishin: GoneFishinStill,
   pineconePlinko: PineconePlinkoStill,
   roccoShellGame: RoccoShellGameStill,
   snakeSlots: SnakeSlotsStill,

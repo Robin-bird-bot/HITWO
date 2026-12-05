@@ -1,5 +1,5 @@
 /**
- * Citro Tub (docs/design/47-opportunities-and-new-challenges.md, section
+ * Gone Fishin’ (docs/design/47-opportunities-and-new-challenges.md, section
  * 6.5): fishing drinks out of an ice tub. An opportunity.
  *
  * - One hiker at a time, in line order, with the tier's casts each.
@@ -32,13 +32,13 @@ import {
 } from '../quick/turns';
 import type { MinigameResult, Tier, Win } from '../types';
 
-const CT = BALANCE.minigames.citroTub;
+const CT = BALANCE.minigames.goneFishin;
 
 export type Catch = 'citro' | 'diet' | 'big' | 'trailMix' | 'boot';
 export type Stage = 'aim' | 'wait' | 'bite' | 'reel' | 'after';
 export type Ending = 'caught' | 'scared' | 'missed' | 'snapped' | 'slipped';
 
-export interface CitroTubState {
+export interface GoneFishinState {
   tier: Tier;
   turns: Turns;
   casts: number;
@@ -98,19 +98,19 @@ export const CATCH_NAMES: Readonly<Record<Catch, string>> = {
   boot: 'AN OLD BOOT…',
 };
 
-function startCast(s: CitroTubState): CitroTubState {
+function startCast(s: GoneFishinState): GoneFishinState {
   return { ...s, stage: 'aim', stageTime: 0, holding: false, ending: null, caught: null };
 }
 
-function startTurn(s: CitroTubState): CitroTubState {
+function startTurn(s: GoneFishinState): GoneFishinState {
   return startCast({ ...s, castsLeft: s.casts });
 }
 
-export function newCitroTub(
+export function newGoneFishin(
   options: { tier: Tier; casts?: number },
   order: readonly string[],
   seed: number,
-): CitroTubState {
+): GoneFishinState {
   const t = CT.tiers[options.tier];
   const casts = options.casts ?? t.casts;
   return startTurn({
@@ -142,16 +142,16 @@ export function newCitroTub(
 }
 
 /** The power meter while held: up and down over `powerSec`. */
-export const powerAt = (s: CitroTubState): number => {
+export const powerAt = (s: GoneFishinState): number => {
   const k = ((s.time - s.heldAt) / CT.powerSec) % 2;
   return k < 1 ? k : 2 - k;
 };
 
 /** Whether the bobber is wiggling for a nibble now. */
-export const nibbling = (s: CitroTubState): boolean =>
+export const nibbling = (s: GoneFishinState): boolean =>
   s.stage === 'wait' && s.nibbles.some((n) => s.stageTime >= n && s.stageTime < n + CT.nibbleSec);
 
-function endCast(s: CitroTubState, ending: Ending, rng: RngState): CitroTubState {
+function endCast(s: GoneFishinState, ending: Ending, rng: RngState): GoneFishinState {
   let caught: Catch | null = null;
   let wins = s.wins;
   if (ending === 'caught') {
@@ -181,7 +181,7 @@ function endCast(s: CitroTubState, ending: Ending, rng: RngState): CitroTubState
 }
 
 /** Press (mouse down, finger down, Space down). */
-export function press(s: CitroTubState): CitroTubState {
+export function press(s: GoneFishinState): GoneFishinState {
   if (s.over || !playing(s.turns)) return s;
   const rng: RngState = [...s.rng];
   switch (s.stage) {
@@ -214,7 +214,7 @@ export function press(s: CitroTubState): CitroTubState {
 }
 
 /** Release. */
-export function release(s: CitroTubState): CitroTubState {
+export function release(s: GoneFishinState): GoneFishinState {
   if (s.over || !playing(s.turns)) return s;
   if (s.stage === 'aim' && s.holding) {
     const rng: RngState = [...s.rng];
@@ -239,9 +239,9 @@ export function release(s: CitroTubState): CitroTubState {
   return s.stage === 'reel' ? { ...s, holding: false } : s;
 }
 
-export function tick(s0: CitroTubState, dt: number): CitroTubState {
+export function tick(s0: GoneFishinState, dt: number): GoneFishinState {
   if (s0.over) return s0;
-  let s: CitroTubState = { ...s0, time: s0.time + dt, turns: tickTurns(s0.turns, dt) };
+  let s: GoneFishinState = { ...s0, time: s0.time + dt, turns: tickTurns(s0.turns, dt) };
   if (!playing(s.turns)) return s;
   const st = s.stageTime + dt;
   s = { ...s, stageTime: st };
@@ -274,4 +274,4 @@ export function tick(s0: CitroTubState, dt: number): CitroTubState {
   return s;
 }
 
-export const result = (s: CitroTubState): MinigameResult => winsResult(s.turns.order, s.wins);
+export const result = (s: GoneFishinState): MinigameResult => winsResult(s.turns.order, s.wins);

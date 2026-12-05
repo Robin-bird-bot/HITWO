@@ -35,7 +35,7 @@ import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 38;
+export const SAVE_VERSION = 39;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -199,7 +199,44 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
     }
     return save;
   },
+  // Dec 5 (48-hikers-games-and-gallery.md, section 6): four cards renamed, so
+  // their ids (made from their names) change wherever a save holds one.
+  38: (save) => renameCards(save, RENAMED_CARDS),
 };
+
+/**
+ * Cards renamed on Dec 5, old id → new id. Applied in one pass, so the old
+ * opportunity becomes Bountiful before the challenge takes its name.
+ */
+export const RENAMED_CARDS: Readonly<Record<string, string>> = {
+  'abandoned-ranger-station': 'bountiful-ranger-station',
+  'creepy-ranger-station': 'abandoned-ranger-station',
+  'citro-tub': 'gone-fishin',
+  beekout: 'honey-beekout',
+};
+
+/** Fields that hold one card id, and fields that hold a list of them. */
+const CARD_ID_KEYS = new Set(['cardId', 'over', 'alternative']);
+const CARD_LIST_KEYS = new Set(['pool', 'lastPool', 'faceUp', 'guess', 'usedCards']);
+
+/** Swaps renamed card ids wherever a save keeps one (only in card-id fields). */
+export function renameCards(save: SaveData, map: Readonly<Record<string, string>>): SaveData {
+  const swap = (id: unknown) => (isString(id) ? (map[id] ?? id) : id);
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) {
+      v.forEach(walk);
+      return;
+    }
+    if (!isRecord(v)) return;
+    for (const [k, x] of Object.entries(v)) {
+      if (CARD_ID_KEYS.has(k) && isString(x)) v[k] = swap(x);
+      else if (CARD_LIST_KEYS.has(k) && Array.isArray(x)) v[k] = x.map(swap);
+      else walk(x);
+    }
+  };
+  walk(save);
+  return save;
+}
 
 /**
  * A save from before Phase 12f: its run was always the Meadow, the Boreal

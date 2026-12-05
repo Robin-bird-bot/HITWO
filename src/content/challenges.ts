@@ -60,6 +60,8 @@ const opGame = (input: {
   text: string;
   /** No art yet: the placeholder poster until Wyatt paints one. */
   art?: false;
+  /** Art under another id (a renamed card keeps its old picture). */
+  artFile?: string;
 }): ChallengeDef =>
   op({
     name: input.name,
@@ -67,6 +69,7 @@ const opGame = (input: {
     nodes: 'any',
     scope: 'each',
     ...(input.art === false ? { art: false } : {}),
+    ...(input.artFile ? { artFile: input.artFile } : {}),
     minigame: { game: input.game },
     cost: [],
     costText: [],
@@ -112,13 +115,15 @@ const OPPORTUNITIES: ChallengeDef[] = [
     text: 'Drop 3 pinecones. The middle slots are easy to hit; the edge slots are rare and pay the most.',
   }),
   opGame({
-    name: 'Citro Tub',
-    game: 'citroTub',
+    name: 'Gone Fishin’',
+    game: 'goneFishin',
+    artFile: 'citro-tub',
     text: 'Fish drinks out of the ice tub: cast, wait for the dip, then reel it in without snapping the line. 3 casts.',
   }),
   opGame({
-    name: 'Abandoned Ranger Station',
+    name: 'Bountiful Ranger Station',
     game: 'abandonedStation',
+    artFile: 'abandoned-ranger-station',
     text: 'Search the dark station with your headlamp before time runs out (45 s). Keep whatever you find.',
   }),
 

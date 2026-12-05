@@ -58,8 +58,8 @@ describe('47 section 8: each new card’s punishment', () => {
     expect(birch.conditions.some((c) => FALLS.includes(c.id))).toBe(true);
   });
 
-  it('Beekout: Energy, and Allergies for a day', () => {
-    const { birch, changes } = birchFails('beekout');
+  it('Honey Beekout: Energy, and Allergies for a day', () => {
+    const { birch, changes } = birchFails('honey-beekout');
     expect(birch.stats.energy).toBeLessThan(8);
     expect(birch.conditions.find((c) => c.id === 'allergies')).toMatchObject({
       remaining: BALANCE.challenges.dec4.beekoutAllergyDays,
@@ -75,11 +75,11 @@ describe('47 section 8: each new card’s punishment', () => {
     expect(food(birch)).toBeLessThan(food(hiker(s, 'birch')));
   });
 
-  it('Creepy Ranger Station: Bleeding below Tier III, an injury from Tier III', () => {
+  it('Abandoned Ranger Station: Bleeding below Tier III, an injury from Tier III', () => {
     expect(
-      birchFails('creepy-ranger-station', 2).birch.conditions.some((c) => c.id === 'bleeding'),
+      birchFails('abandoned-ranger-station', 2).birch.conditions.some((c) => c.id === 'bleeding'),
     ).toBe(true);
-    expect(birchFails('creepy-ranger-station', 3).birch.injuries).toBe(1);
+    expect(birchFails('abandoned-ranger-station', 3).birch.injuries).toBe(1);
   });
 
   it('Rock Skipping: Energy', () => {

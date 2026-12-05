@@ -1030,7 +1030,7 @@ export const BALANCE = {
 
   /** Opportunities (Nov 6 update). TODO(wyatt): first guesses where the doc gives no number. */
   opportunities: {
-    /** How long Mysterious Berries' random negative condition and Citro Tub's Energized last. */
+    /** How long Mysterious Berries' random negative condition and Gone Fishin’s Energized last. */
     conditionDays: 1,
     /**
      * Predator's Den (47-opportunities-and-new-challenges.md, section 7.6):
@@ -6006,11 +6006,11 @@ export const BALANCE = {
     },
 
     /**
-     * Citro Tub (47, section 6.5): fishing drinks out of the ice tub. By
+     * Gone Fishin’ (the old Citro Tub; 47, section 6.5): fishing drinks out of the ice tub. By
      * tier: casts, nibbles before a bite (most), how long the catch bar takes
      * to fill, the green zone's size and speed. The catches' weights.
      */
-    citroTub: {
+    goneFishin: {
       tiers: {
         1: { casts: 3, nibbles: 0, fillSec: 2.5, zone: 0.34, zoneSpeed: 0.22 },
         2: { casts: 3, nibbles: 1, fillSec: 2.7, zone: 0.3, zoneSpeed: 0.26 },

@@ -196,11 +196,11 @@ describe('cards that were waiting on items', () => {
     expect(hiker(s, 'ash').inventory.bag[0]?.usesLeft).toBe(scanner.usesLeft! - 2);
   });
 
-  it('Abandoned Ranger Station: now and then a blueprint', () => {
+  it('Bountiful Ranger Station: now and then a blueprint', () => {
     let found = 0;
     for (let seed = 1; seed <= 30; seed++) {
       // Its footlocker (47, section 6.6): a tool, clothing item or blueprint.
-      let s = opened('abandoned-ranger-station', () => {}, seed);
+      let s = opened('bountiful-ranger-station', () => {}, seed);
       s = run(s, {
         type: 'resolveMinigameOpportunity',
         wins: { ash: { items: ['gear'] }, birch: {} },

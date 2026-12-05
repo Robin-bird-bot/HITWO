@@ -68,7 +68,7 @@ export interface MinigameResult {
 /** An item a game wins, rolled by the engine: any item, a Tier III one, a shelter, a tool, clothing item or blueprint, or a Trail Mix. */
 export type ItemPrize = 'any' | 'tier3' | 'shelter' | 'gear' | 'trailMix';
 
-/** A condition a game gives (Citro Tub's Energized). */
+/** A condition a game gives (Gone Fishin’s Energized). */
 export interface WinCondition {
   id: string;
   length: number;

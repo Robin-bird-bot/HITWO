@@ -40,8 +40,8 @@ describe('47 section 5.1: which are on', () => {
         'resource-memory',
         'snake-slots',
         'pinecone-plinko',
-        'citro-tub',
-        'abandoned-ranger-station',
+        'gone-fishin',
+        'bountiful-ranger-station',
         'secret-tunnel',
         'airlift',
         'nap-time',
@@ -55,7 +55,7 @@ describe('47 section 5.1: which are on', () => {
     expect(games.sort()).toEqual(
       [
         'abandonedStation',
-        'citroTub',
+        'goneFishin',
         'pineconePlinko',
         'resourceMemory',
         'roccoShellGame',
@@ -132,13 +132,13 @@ describe('47 section 5.2 and 5.4: everyone plays and keeps their own winnings', 
 
 describe('47 section 5.2: one use each', () => {
   it('the card stays face up for the others; a later hiker gets it, one who used it passes through', () => {
-    const s = opened('citro-tub');
+    const s = opened('gone-fishin');
     const done = run(s, {
       type: 'resolveMinigameOpportunity',
       wins: { ash: { energy: 2 }, birch: {} },
     });
     const placed = done.section.tiles.L!.revealedCard;
-    expect(placed).toMatchObject({ cardId: 'citro-tub' });
+    expect(placed).toMatchObject({ cardId: 'gone-fishin' });
     expect(placed?.usedBy?.sort()).toEqual(['ash', 'birch']);
 
     // Ash lands again: nothing opens.
@@ -150,7 +150,7 @@ describe('47 section 5.2: one use each', () => {
     place(done, 'cedar', 'L');
     revealTile(done, 'L', ['cedar']);
     expect(done.challenge).toMatchObject({
-      cardId: 'citro-tub',
+      cardId: 'gone-fishin',
       hikerIds: ['cedar'],
       faceUp: true,
     });

@@ -240,7 +240,7 @@ export const FOOD: readonly ItemDef[] = [
     recipe: 'Grass 1, Salt 1, Shell 1, any 1',
   }),
   drink({
-    // Also from the Citro Tub opportunity.
+    // Also from the Gone Fishin’ opportunity.
     id: 'citroDrink',
     name: 'Citro Drink',
     onEat: (e) => {

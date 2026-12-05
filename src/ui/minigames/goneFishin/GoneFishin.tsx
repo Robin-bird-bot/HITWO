@@ -1,5 +1,5 @@
 /**
- * Citro Tub on the GPS (47-opportunities-and-new-challenges.md, section
+ * Gone Fishin’ on the GPS (47-opportunities-and-new-challenges.md, section
  * 6.5): an ice tub of drinks, the hiker with a rod on the left. Hold to
  * swing the power meter and let go to cast; wait for the bobber to dip and
  * press; then hold and let go to keep the tension marker in the drifting
@@ -7,17 +7,17 @@
  */
 import { useRef, useState } from 'react';
 import { g, RED } from '../../../minigames/greens';
-import { citroTubBot } from '../../../minigames/citroTub/bot';
+import { goneFishinBot } from '../../../minigames/goneFishin/bot';
 import {
   CATCH_NAMES,
-  newCitroTub,
+  newGoneFishin,
   nibbling,
   powerAt,
   press,
   release,
   result,
   tick,
-} from '../../../minigames/citroTub/logic';
+} from '../../../minigames/goneFishin/logic';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
@@ -37,10 +37,10 @@ const ENDINGS: Readonly<Record<string, string>> = {
   slipped: 'IT SLIPPED OFF THE HOOK',
 };
 
-export function CitroTub({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+export function GoneFishin({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
-    newCitroTub(
+    newGoneFishin(
       { tier, ...(typeof settings.casts === 'number' ? { casts: settings.casts } : {}) },
       hikers.map((h) => h.id),
       seed,
@@ -73,7 +73,7 @@ export function CitroTub({ settings, hikers, seed, onDone, still = false }: Puzz
     (k) => (k === ' ' ? (down(), true) : false),
     (k) => k === ' ' && up(),
   );
-  useDemoBot(demo && running, game, citroTubBot, (a) => (a === 'press' ? down() : up()));
+  useDemoBot(demo && running, game, goneFishinBot, (a) => (a === 'press' ? down() : up()));
 
   const caughtNow = game.stage === 'after' && game.ending === 'caught';
   const bobX = 116 + game.power * 140;

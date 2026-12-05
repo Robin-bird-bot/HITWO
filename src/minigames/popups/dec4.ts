@@ -155,11 +155,11 @@ export const PINECONE_PLINKO_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Citro Tub ──────────────────────────────────────────────────────────────
+// ── Gone Fishin’ ──────────────────────────────────────────────────────────────
 
-const CTB = MG.citroTub;
+const CTB = MG.goneFishin;
 
-export const CITRO_TUB_POPUP: GamePopup = {
+export const GONE_FISHIN_POPUP: GamePopup = {
   howToPlay: (s) =>
     phrases(
       `Fish drinks out of the ice tub. Hold to cast and let go. **Press when the bobber dips, not before.** Then hold and let go to keep the line in the green while you reel. ${numOr(s, 'casts', CTB.tiers[tierIn(s)].casts)} casts each.`,
@@ -332,7 +332,7 @@ export const FLOOR_IS_LAVA_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Beekout ────────────────────────────────────────────────────────────────
+// ── Honey Beekout ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const BKO = MG.beekout;
 
@@ -396,7 +396,7 @@ export const LINE_OFF_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Abandoned Ranger Station ───────────────────────────────────────────────
+// ── Bountiful Ranger Station (was Abandoned) ──────────────────────────────────────────────────────────────────────────────
 
 const ABS = MG.abandonedStation;
 
@@ -432,7 +432,7 @@ export const ABANDONED_STATION_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Creepy Ranger Station ──────────────────────────────────────────────────
+// ── Abandoned Ranger Station (was Creepy) ───────────────────────────────────────────────────────────────────────────────────
 
 const CRS = MG.creepyStation;
 

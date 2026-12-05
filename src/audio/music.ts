@@ -228,7 +228,7 @@ const OWN_PIECE: Readonly<Record<string, readonly string[]>> = {
   resourceMemory: ['opportunity'],
   snakeSlots: ['opportunity'],
   pineconePlinko: ['opportunity'],
-  citroTub: ['opportunity'],
+  goneFishin: ['opportunity'],
 };
 
 /** Games with no music (Birdsong is listening). */
