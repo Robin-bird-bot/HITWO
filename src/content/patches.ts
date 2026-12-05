@@ -21,6 +21,8 @@ export interface PatchDef {
   color: string;
   /** The stitched picture: a boot, a flag on a peak, a compass or a folded map. */
   icon: 'boot' | 'peak' | 'compass' | 'map';
+  /** How to earn it, under its outline in the Gallery (48, section 10.1). */
+  how: string;
   earned(record: PatchRecord): boolean;
   placeholder: true;
 }
@@ -31,6 +33,7 @@ export const PATCHES: readonly PatchDef[] = [
     name: 'First Hike',
     color: '#2E7D6B',
     icon: 'boot',
+    how: 'Finish a hike.',
     earned: (r) => r.finished >= 1,
     placeholder: true,
   },
@@ -39,6 +42,7 @@ export const PATCHES: readonly PatchDef[] = [
     name: 'First Summit',
     color: '#C1502E',
     icon: 'peak',
+    how: 'Reach a summit.',
     earned: (r) => r.summits >= 1,
     placeholder: true,
   },
@@ -47,6 +51,7 @@ export const PATCHES: readonly PatchDef[] = [
     name: 'Five Biomes',
     color: '#2F6FA8',
     icon: 'compass',
+    how: 'Visit five biomes.',
     earned: (r) => r.biomes.length >= 5,
     placeholder: true,
   },
@@ -55,6 +60,7 @@ export const PATCHES: readonly PatchDef[] = [
     name: 'Every Biome',
     color: '#D99A2B',
     icon: 'map',
+    how: 'Visit every biome.',
     earned: (r) => BIOME_IDS.every((b) => r.biomes.includes(b)),
     placeholder: true,
   },

@@ -14,13 +14,8 @@
  * XP, stats or anything else in a run.
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import {
-  GUN_BEAR_ATTACK,
-  testChallenge,
-  type MinigameChallenge,
-} from '../../content/minigameChallenges';
 import { MINIGAMES, MINIGAMES_BY_CATEGORY } from '../../minigames/catalog';
-import { minigameHiker, testPacks, type TestPacks } from '../../minigames/hikers';
+import { minigameHiker, type TestPacks } from '../../minigames/hikers';
 import type {
   MinigameInfo,
   MinigameSetting,
@@ -32,7 +27,7 @@ import { MinigameIcon } from './MinigameIcon';
 import { MinigameFlow } from './MinigameFlow';
 import { PREVIEWS } from './runners';
 import { ScaledScreen } from './ScaledScreen';
-import { tierOf } from './puzzleProps';
+import { challengeFor, PACK_CHOICES, readPacks, testHikers, writePacks } from './testPlay';
 import {
   browserStorage,
   readTestingSettings,
@@ -40,38 +35,6 @@ import {
   writeTestingSettings,
 } from './testingSettings';
 import styles from './MinigameTesting.module.css';
-
-/**
- * The challenge a playable minigame opens in test mode: Bear Country for
- * Dodge with Bear with a Gun (21-minigames-dodge-camp.md, section 0); for
- * the rest, a plain one with their name.
- */
-function challengeFor(
-  info: MinigameInfo,
-  settings: MinigameSettings,
-): MinigameChallenge | undefined {
-  if (info.status !== 'ready') return undefined;
-  if (info.id === 'dodge' && settings.animal === 'gunBear')
-    return { ...GUN_BEAR_ATTACK, tier: tierOf(settings) };
-  return testChallenge(info, tierOf(settings));
-}
-
-/** The testing tab's Packs, remembered on this device. */
-const PACKS_KEY = 'hike-in-the-woods/minigame-packs';
-const PACK_SEED = 20261126;
-const PACK_CHOICES: readonly { id: TestPacks; label: string }[] = [
-  { id: 'madeUp', label: 'Made-up' },
-  { id: 'empty', label: 'Empty' },
-  { id: 'lots', label: 'Lots' },
-];
-function readPacks(): TestPacks {
-  try {
-    const v = window.localStorage.getItem(PACKS_KEY);
-    return v === 'empty' || v === 'lots' ? v : 'madeUp';
-  } catch {
-    return 'madeUp';
-  }
-}
 
 const picked = (s: MinigameSettings, id: string): readonly string[] => {
   const v = s[id];
@@ -100,16 +63,9 @@ export function MinigameTesting({ onBack }: { onBack(): void }) {
   const [packs, setPacks] = useState<TestPacks>(readPacks);
   const choosePacks = (next: TestPacks) => {
     setPacks(next);
-    try {
-      window.localStorage.setItem(PACKS_KEY, next);
-    } catch {
-      // Remembering it is only a convenience.
-    }
+    writePacks(next);
   };
-  const hikers = hikerIds.map((id) => {
-    const pack = testPacks(packs, PACK_SEED, id);
-    return { ...minigameHiker(id), pack: pack.resources, items: pack.items };
-  });
+  const hikers = testHikers(hikerIds, packs);
 
   return (
     <div className={styles.backdrop}>
@@ -258,7 +214,7 @@ export function MinigameTesting({ onBack }: { onBack(): void }) {
  * A − / + stepper; a row of number buttons (Shots per round: 1 or 2; Tier:
  * I, II, III); or a row of named buttons (the overrides: Auto, On, Off…).
  */
-function Setting({
+export function Setting({
   setting: s,
   settings,
   onChange,
@@ -407,7 +363,7 @@ function Setting({
 }
 
 /** The art style: a row of named buttons, above the other settings. */
-function StyleChoice({
+export function StyleChoice({
   setting: s,
   settings,
   onChange,
@@ -443,7 +399,7 @@ function StyleChoice({
 }
 
 /** Portrait toggles for the playable hikers: up to 4, unpicked ones dimmed. */
-function HikerToggles({
+export function HikerToggles({
   setting: s,
   settings,
   onChange,

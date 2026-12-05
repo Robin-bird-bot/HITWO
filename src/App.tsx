@@ -39,7 +39,6 @@ import { TestHikerPicker } from './ui/debug/DebugTraits';
 import { debugEnabled } from './ui/debug/debugEnabled';
 import { GameScreen } from './ui/game/GameScreen';
 import { Stage } from './ui/stage/Stage';
-import { MinigameTesting } from './ui/minigames/MinigameTesting';
 import { DebugMinigame } from './ui/debug/DebugMinigame';
 import { Spotlight } from './ui/transition/Spotlight';
 import { spotlight } from './ui/transition/transition';
@@ -70,9 +69,7 @@ function Screens() {
   const { active } = usePasses();
   const reduced = useReducedMotion();
   // Who's Hiking is the first screen, every launch (46-menu-and-trail-passes.md, section 2.1).
-  const [screen, setScreen] = useState<'who' | 'menu' | 'select' | 'pack' | 'game' | 'minigames'>(
-    'who',
-  );
+  const [screen, setScreen] = useState<'who' | 'menu' | 'select' | 'pack' | 'game'>('who');
   /** Who's Hiking fades up from black at launch, not when coming back to it. */
   const [whoFadeIn, setWhoFadeIn] = useState(true);
   /** The slot a new hike goes in (section 3.2): its old save goes only when the new hike starts. */
@@ -293,15 +290,6 @@ function Screens() {
     );
   }
 
-  // Minigame testing (Phase 10.8): its own screen, which never touches the saved hike.
-  if (screen === 'minigames') {
-    return (
-      <Stage>
-        <MinigameTesting onBack={toMenu} />
-      </Stage>
-    );
-  }
-
   // The menu: the trail map (46, sections 4–8).
   return (
     <Stage>
@@ -312,7 +300,6 @@ function Screens() {
         onContinue={continueSlot}
         onNewHike={(slot) => toSelect(slot)}
         onSwitchPass={switchPass}
-        onMinigames={() => go(() => setScreen('minigames'))}
         {...(debugEnabled()
           ? {
               testPicker: (

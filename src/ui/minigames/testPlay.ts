@@ -1,0 +1,67 @@
+/**
+ * Playing a minigame outside a hike (the Minigame testing tab, and the
+ * Gallery's game pages: 48-hikers-games-and-gallery.md, section 10.2): the
+ * challenge it opens as, and the hikers with their test packs. Both hand
+ * these to `MinigameFlow` in test mode; nothing touches the saved hike.
+ */
+import {
+  GUN_BEAR_ATTACK,
+  testChallenge,
+  type MinigameChallenge,
+} from '../../content/minigameChallenges';
+import { minigameHiker, testPacks, type TestPacks } from '../../minigames/hikers';
+import type { MinigameHiker, MinigameInfo, MinigameSettings } from '../../minigames/types';
+import { tierOf } from './puzzleProps';
+
+/**
+ * The challenge a playable minigame opens in test mode: Bear Country for
+ * Dodge with Bear with a Gun (21-minigames-dodge-camp.md, section 0); for
+ * the rest, a plain one with their name.
+ */
+export function challengeFor(
+  info: MinigameInfo,
+  settings: MinigameSettings,
+): MinigameChallenge | undefined {
+  if (info.status !== 'ready') return undefined;
+  if (info.id === 'dodge' && settings.animal === 'gunBear')
+    return { ...GUN_BEAR_ATTACK, tier: tierOf(settings) };
+  return testChallenge(info, tierOf(settings));
+}
+
+/** The testing tab's Packs, remembered on this device. */
+const PACKS_KEY = 'hike-in-the-woods/minigame-packs';
+const PACK_SEED = 20261126;
+export const PACK_CHOICES: readonly { id: TestPacks; label: string }[] = [
+  { id: 'madeUp', label: 'Made-up' },
+  { id: 'empty', label: 'Empty' },
+  { id: 'lots', label: 'Lots' },
+];
+
+export function readPacks(): TestPacks {
+  try {
+    const v = window.localStorage.getItem(PACKS_KEY);
+    return v === 'empty' || v === 'lots' ? v : 'madeUp';
+  } catch {
+    return 'madeUp';
+  }
+}
+
+export function writePacks(packs: TestPacks): void {
+  try {
+    window.localStorage.setItem(PACKS_KEY, packs);
+  } catch {
+    // Remembering it is only a convenience.
+  }
+}
+
+/** The hikers who play, with what they carry (`colors`: a run's party colors, by spot). */
+export function testHikers(
+  ids: readonly string[],
+  packs: TestPacks,
+  colors?: readonly string[],
+): MinigameHiker[] {
+  return ids.map((id, i) => {
+    const pack = testPacks(packs, PACK_SEED, id);
+    return { ...minigameHiker(id, colors?.[i]), pack: pack.resources, items: pack.items };
+  });
+}

@@ -2,18 +2,21 @@
  * The trail passes on this computer, for the UI (46-menu-and-trail-passes.md,
  * section 3): a small external store over `passes.ts`, like the game store.
  * It keeps each pass's record as its hikes start, open and end (through the
- * game store's hooks), moves the old single autosave into the first pass's
- * Slot 1, and reads and adds save codes.
+ * game store's hooks), and the minigames they play (`metGames`). It moves the
+ * old single autosave into the first pass's Slot 1, and reads and adds save
+ * codes.
  */
 import type { GameState, LoadResult } from '../engine';
 import type { StorageLike } from './autosave';
 import type { GameStoreHooks, SlotRef } from './gameStore';
+import { openSeen, playedGame, type OpenSeen } from './metGames';
 import {
   adoptWaiting,
   clearSlot,
   deletePass,
   editPass,
   makePass,
+  meetGame,
   putPass,
   readPasses,
   readSlotText,
@@ -110,6 +113,9 @@ export function createPassStore({
   };
 
   const peeks = new Map<string, { text: string | null; result: LoadResult }>();
+  /** Each open slot's open card, to tell when a minigame closes (it was played). */
+  const seen = new Map<string, OpenSeen | null>();
+  const seenKey = ({ passId, slot }: SlotRef) => `${passId}/${slot}`;
 
   return {
     getSnapshot: () => snapshot,
@@ -175,16 +181,24 @@ export function createPassStore({
     },
     gameHooks: {
       opened({ passId, slot }: SlotRef, state) {
+        seen.set(seenKey({ passId, slot }), openSeen(state));
         update(passId, (p) => {
           const touched = touchSlot(p, slot, state, now());
           return state ? recordEnd(touched, slot, state) : touched;
         });
       },
       started({ passId, slot }, state) {
+        seen.set(seenKey({ passId, slot }), openSeen(state));
         update(passId, (p) => recordStart(p, slot, state, now()));
       },
       changed({ passId, slot }, state) {
-        update(passId, (p) => {
+        const key = seenKey({ passId, slot });
+        const open = openSeen(state);
+        const played = playedGame(seen.get(key) ?? null, open);
+        seen.set(key, open);
+        update(passId, (was) => {
+          // A minigame was played: the Gallery unlocks it.
+          const p = played ? meetGame(was, played) : was;
           const ended = recordEnd(p, slot, state);
           if (ended !== p) return ended;
           // Into the next biome: the pass's footer follows.

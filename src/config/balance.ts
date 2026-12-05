@@ -7116,6 +7116,12 @@ export const BALANCE = {
       clawFrames: 7,
     },
     /**
+     * The Gallery's Minigames tab (48-hikers-games-and-gallery.md, section
+     * 10.2): stills `columns` across, and a hovered still plays its demo after
+     * `hoverSec`. TODO(wyatt): [5] and [0.4 s].
+     */
+    gallery: { columns: 5, hoverSec: 0.4 },
+    /**
      * The skill tree's level boxes (47-opportunities-and-new-challenges.md,
      * section 15.2): a learned level's text at this strength, a later one's
      * at this. TODO(wyatt): [55%] and [70%].

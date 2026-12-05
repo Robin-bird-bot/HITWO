@@ -78,7 +78,6 @@ describe('46 test 17: Continue', () => {
         onContinue: () => undefined,
         onNewHike: () => undefined,
         onSwitchPass: () => undefined,
-        onMinigames: () => undefined,
       }),
     );
     expect(html).not.toContain('aria-label="Continue"');
