@@ -67,9 +67,33 @@ import {
   SNAKE_SLOTS_POPUP,
 } from './dec4';
 
+import {
+  BERRY_PATCH_POPUP,
+  CAIRN_STACKER_POPUP,
+  CAMPFIRE_SING_ALONG_POPUP,
+  COCOA_COUNTER_POPUP,
+  CORRAL_POPUP,
+  EMBER_WATCH_POPUP,
+  HAILSTORM_POPUP,
+  LOGJAM_POPUP,
+  RACCOON_CARDS_POPUP,
+  TRAIL_GAUNTLET_POPUP,
+} from './dec5';
+
 export type { Bar, ControlRow, GamePopup, IfFail, Input, PerHiker, Phrase } from './types';
 
 export const POPUPS: Readonly<Record<string, GamePopup>> = {
+  cairnStacker: CAIRN_STACKER_POPUP,
+  raccoonCards: RACCOON_CARDS_POPUP,
+  cocoaCounter: COCOA_COUNTER_POPUP,
+  campfireSingAlong: CAMPFIRE_SING_ALONG_POPUP,
+  berryPatch: BERRY_PATCH_POPUP,
+  emberWatch: EMBER_WATCH_POPUP,
+  hailstorm: HAILSTORM_POPUP,
+  corral: CORRAL_POPUP,
+  logjam: LOGJAM_POPUP,
+  trailGauntlet: TRAIL_GAUNTLET_POPUP,
+
   creepyStation: CREEPY_STATION_POPUP,
   abandonedStation: ABANDONED_STATION_POPUP,
   lineOff: LINE_OFF_POPUP,

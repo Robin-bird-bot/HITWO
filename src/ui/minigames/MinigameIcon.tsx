@@ -5,6 +5,71 @@
 import type { ReactNode } from 'react';
 
 const PATHS: Readonly<Record<string, ReactNode>> = {
+  // A cairn of three stones.
+  cairnStacker: (
+    <>
+      <path d="M8 20h8l-1-3H9zM9 16h6l-1-3h-4zM10 12h4l-1-3h-2z" />
+    </>
+  ),
+  // Two cards, one turned up.
+  raccoonCards: (
+    <>
+      <path d="M4 6h9v13H4zM11 4l8 2-3 13-3-1" />
+      <path d="M7 10h3M8.5 8.5v3" />
+    </>
+  ),
+  // A steaming mug.
+  cocoaCounter: (
+    <>
+      <path d="M6 10h10v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM16 12h2a2 2 0 0 1 0 4h-2M9 7q1-2 0-4M13 7q1-2 0-4" />
+    </>
+  ),
+  // A note over a fire.
+  campfireSingAlong: (
+    <>
+      <path d="M8 20h8M10 20q-3-4 2-8q5 4 2 8M14 4v6a2 2 0 1 1-2-2" />
+    </>
+  ),
+  // A maze corner with berries.
+  berryPatch: (
+    <>
+      <path d="M4 4h16v16H4zM8 4v8h8M12 16v4" />
+      <path d="M16 16.5h.01M8 16.5h.01" />
+    </>
+  ),
+  // Embers over a tent.
+  emberWatch: (
+    <>
+      <path d="M5 20l7-9 7 9zM12 11v9M8 4l-2 3M14 3l-1 3M18 5l-2 3" />
+    </>
+  ),
+  // Hailstones.
+  hailstorm: (
+    <>
+      <path d="M6 6l3-2 3 2-1 3H7zM14 12l3-2 3 2-1 3h-4zM5 16l2-1 2 1-1 2H6z" />
+    </>
+  ),
+  // A roped-off corner.
+  corral: (
+    <>
+      <path d="M4 4h16v16H4zM4 12h8v8" />
+      <path d="M16 8l-2 2M18 8l-1 3" />
+    </>
+  ),
+  // Logs and a canoe.
+  logjam: (
+    <>
+      <path d="M3 10h12v4H3zM17 4h4v10h-4zM7 17h12" />
+    </>
+  ),
+  // A stopwatch with a lightning bolt.
+  trailGauntlet: (
+    <>
+      <circle cx="12" cy="13" r="7" />
+      <path d="M10 2h4M12 9l-2 4h4l-2 4" />
+    </>
+  ),
+
   // A key (Creepy Ranger Station).
   creepyStation: (
     <>

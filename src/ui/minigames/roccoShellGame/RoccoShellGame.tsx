@@ -34,7 +34,8 @@ const BASE_Y = 132;
 const BIN = { w: 34, h: 38 };
 
 /** Rocco's head over the counter. */
-function Rocco({ x, y }: { x: number; y: number }) {
+/** Rocco the raccoon (Raccoon Cards deals with him too). */
+export function Rocco({ x, y }: { x: number; y: number }) {
   return (
     <g>
       <path

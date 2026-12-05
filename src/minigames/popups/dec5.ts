@@ -1,0 +1,354 @@
+/**
+ * The pop-up content for the December 5 games
+ * (docs/design/48-hikers-games-and-gallery.md, section 9, and 48-game-text.md):
+ * four opportunity games and six challenges. None has Prepare cards yet.
+ * TODO(wyatt): Prepare for the new challenges.
+ */
+import { BALANCE } from '../../config/balance';
+import {
+  countBar,
+  finger,
+  fromTier,
+  key,
+  line,
+  mostOver,
+  mouse,
+  numOr,
+  OR,
+  phrases,
+  rulesOf,
+  seconds,
+  tapRow,
+  tierIn,
+  timeBar,
+  ARROWS,
+  WASD,
+} from './common';
+import type { GamePopup, IfFail } from './types';
+
+const MG = BALANCE.minigames;
+
+const KEEP_WINNINGS: readonly IfFail[] = [
+  { who: 'each', label: 'Each hiker keeps:', value: 'what they win' },
+];
+
+// ── Cairn Stacker ──────────────────────────────────────────────────────────
+
+const CS = MG.cairnStacker;
+
+export const CAIRN_STACKER_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      'A row of stones slides back and forth. Press to drop it on the cairn: stones that miss the row below fall off. Prizes wait at rows 4, 8 and 12. **Take the prize, or keep stacking for a bigger one: if the cairn topples, you get nothing.** One hiker at a time.',
+    ),
+  rules: (s) =>
+    rulesOf(
+      line('Each row slides a little faster.'),
+      CS.topItem[tierIn(s)] > 0 && line('The top can hold an item too.', fromTier(3)),
+    ),
+  controls: [
+    tapRow('DROP', 'SPACE'),
+    { action: 'TAKE IT', inputs: [...key('T'), OR, mouse('Click'), OR, finger('Tap')] },
+  ],
+  chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN', 'DOUBLE OR NOTHING'],
+  ifFail: KEEP_WINNINGS,
+  bars: (s) => {
+    const w = numOr(s, 'width', CS.tiers[tierIn(s)].width);
+    return [
+      countBar(
+        'width',
+        'ROW WIDTH',
+        w,
+        w,
+        mostOver((t) => CS.tiers[t].width),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Raccoon Cards ──────────────────────────────────────────────────────────
+
+const RC = MG.raccoonCards;
+
+export const RACCOON_CARDS_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      'Rocco turns up a card. Will the next one be higher or lower? Each right guess grows the pot: small, medium, big, then double. **Take the pot any time; one wrong guess and it’s gone.** One hiker at a time.',
+    ),
+  rules: (s) =>
+    rulesOf(
+      tierIn(s) < RC.tieLosesFrom
+        ? line('A tie: Rocco draws again.')
+        : line('A tie loses the pot.', fromTier(RC.tieLosesFrom as 3)),
+    ),
+  controls: [
+    { action: 'HIGHER', inputs: [...key('↑'), OR, mouse('Click')] },
+    { action: 'LOWER', inputs: [...key('↓'), OR, mouse('Click')] },
+    { action: 'TAKE IT', inputs: [...key('T'), OR, mouse('Click')] },
+  ],
+  chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN', 'DOUBLE OR NOTHING'],
+  ifFail: KEEP_WINNINGS,
+  bars: () => [countBar('steps', 'RIGHT GUESSES TO THE MOST', RC.steps, RC.steps, RC.steps)],
+  options: () => [],
+};
+
+// ── Cocoa Counter ──────────────────────────────────────────────────────────
+
+const CC = MG.cocoaCounter;
+
+export const COCOA_COUNTER_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `Cold hikers and critters shuffle down the counters toward your cocoa pot. Slide a mug down their counter to warm them up. **${CC.misses} misses end your shift: a mug that slides off the end, or someone who reaches the pot still cold.** Serve ${CC.served.small}, ${CC.served.medium} or ${CC.served.big} for Morale and Energy. ${seconds(CC.tiers[tierIn(s)].clockSec).toLowerCase()} each.`,
+    ),
+  rules: (s) => rulesOf(CC.tiers[tierIn(s)].counters > 3 && line('A fourth counter.', fromTier(3))),
+  controls: [
+    { action: 'CHANGE COUNTER', inputs: [...key('↑', '↓'), OR, ...key('W', 'S')] },
+    tapRow('SLIDE A MUG', 'SPACE'),
+  ],
+  chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
+  ifFail: KEEP_WINNINGS,
+  bars: (s) => {
+    const c = CC.tiers[tierIn(s)].clockSec;
+    return [
+      timeBar(
+        'clock',
+        'SHIFT',
+        c,
+        c,
+        mostOver((t) => CC.tiers[t].clockSec),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Campfire Sing-Along ────────────────────────────────────────────────────
+
+const CF = MG.campfireSingAlong;
+
+export const CAMPFIRE_SING_ALONG_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      `Notes fall in three lanes toward the line over the fire. Press the lane’s key as each one reaches the line. **The better you sing, the more Morale: up to +3.** If the whole party sings well, everyone is Happy for a phase. One verse each.`,
+    ),
+  rules: (s) =>
+    rulesOf(
+      CF.tiers[tierIn(s)].eighths > 0 && line('Quick notes between the beats.', fromTier(2)),
+      CF.tiers[tierIn(s)].doubles > 0 && line('Two lanes at once.', fromTier(3)),
+    ),
+  controls: [
+    {
+      action: 'SING',
+      inputs: [...key('←', '↓', '→'), OR, ...key('A', 'S', 'D'), OR, finger('Tap')],
+    },
+  ],
+  chips: () => ['ONE VERSE EACH', 'KEEP WHAT YOU WIN'],
+  ifFail: KEEP_WINNINGS,
+  bars: (s) => {
+    const n = CF.tiers[tierIn(s)].beats;
+    return [
+      countBar(
+        'beats',
+        'BEATS A VERSE',
+        n,
+        n,
+        mostOver((t) => CF.tiers[t].beats),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Berry Patch ────────────────────────────────────────────────────────────
+
+const BP = MG.berryPatch;
+
+export const BERRY_PATCH_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `Walk the hedge maze eating berries. **A bear that catches you ends your turn.** Honey pots in the corners send the bears running, and you can catch them then. The party shares the patch: eat ${Math.round(BP.tiers[tierIn(s)].need * 100)}% of the berries.`,
+    ),
+  rules: (s) =>
+    rulesOf(
+      line('Caught: the next hiker starts where the first did.'),
+      BP.tiers[tierIn(s)].bears > 1 && line('More bears.', fromTier(2)),
+    ),
+  controls: [{ action: 'WALK', inputs: [...ARROWS, OR, ...WASD, OR, finger('Tap')] }],
+  chips: (s) => [
+    'ONE AT A TIME',
+    `${BP.tiers[tierIn(s)].bears} BEAR${BP.tiers[tierIn(s)].bears === 1 ? '' : 'S'}`,
+  ],
+  ifFail: [{ who: 'each', label: 'Caught:', value: 'fails' }],
+  bars: (s) => {
+    const h = BP.tiers[tierIn(s)].honeySec;
+    return [
+      timeBar(
+        'honey',
+        'HONEY',
+        h,
+        h,
+        mostOver((t) => BP.tiers[t].honeySec),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Ember Watch ────────────────────────────────────────────────────────────
+
+const EW = MG.emberWatch;
+
+export const EMBER_WATCH_POPUP: GamePopup = {
+  howToPlay: (s) => {
+    const lose = EW.tiers[tierIn(s)].lose;
+    return phrases(
+      `Embers rain down on the camp. Click where to throw water: it splashes a moment later and puts out every ember it touches. **${lose ? `Lose more than ${lose} tent` : 'Lose a tent'} and you fail.** One wave each.`,
+    );
+  },
+  rules: (s) =>
+    rulesOf(
+      EW.tiers[tierIn(s)].split > 0 && line('Big embers split in two.', fromTier(3)),
+      EW.tiers[tierIn(s)].fast > 0 && line('Some embers fall fast.', fromTier(4)),
+    ),
+  controls: [
+    tapRow('THROW WATER'),
+    { action: 'AIM (KEYS)', inputs: [...ARROWS, OR, ...WASD, OR, ...key('SPACE')] },
+  ],
+  chips: () => ['ONE AT A TIME'],
+  ifFail: [{ who: 'each', label: 'Tents burned:', value: 'fails' }],
+  bars: (s) => {
+    const n = EW.tiers[tierIn(s)].embers;
+    return [
+      countBar(
+        'embers',
+        'EMBERS',
+        n,
+        n,
+        mostOver((t) => EW.tiers[t].embers),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Hailstorm ──────────────────────────────────────────────────────────────
+
+const HS = MG.hailstorm;
+
+export const HAILSTORM_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `Hail drifts across the clearing. Aim and throw snowballs: big hail breaks into smaller hail, and the smallest melts. **Hail that hits you costs a heart.** Clear the hail or last ${seconds(HS.tiers[tierIn(s)].clockSec).toLowerCase()}. One hiker at a time.`,
+    ),
+  rules: () => rulesOf(line('Hail drifting off one edge comes back on the other.')),
+  controls: [
+    { action: 'AIM', inputs: [mouse('Point'), OR, ...key('←', '→')] },
+    tapRow('THROW', 'SPACE'),
+  ],
+  chips: (s) => [
+    'ONE AT A TIME',
+    `${HS.tiers[tierIn(s)].hearts} HEART${HS.tiers[tierIn(s)].hearts === 1 ? '' : 'S'}`,
+  ],
+  ifFail: [{ who: 'each', label: 'Out of hearts:', value: 'fails' }],
+  bars: (s) => {
+    const n = HS.tiers[tierIn(s)].stones;
+    return [
+      countBar(
+        'stones',
+        'BIG HAIL',
+        n,
+        n,
+        mostOver((t) => HS.tiers[t].stones),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Corral ─────────────────────────────────────────────────────────────────
+
+const CR = MG.corral;
+
+export const CORRAL_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `Walk the fence, step off it to lay rope, and meet the fence again to rope off a piece of meadow. **If the elk touches your rope, it snaps and you’re out.** The party shares the meadow: rope off ${Math.round(CR.tiers[tierIn(s)].need * 100)}% of it.`,
+    ),
+  rules: (s) =>
+    rulesOf(
+      CR.tiers[tierIn(s)].foxes > 0 &&
+        line('A fox runs the fence. It catches you on the fence.', fromTier(3)),
+    ),
+  controls: [{ action: 'WALK', inputs: [...ARROWS, OR, ...WASD] }],
+  chips: () => ['ONE AT A TIME', 'SHARED MEADOW'],
+  ifFail: [{ who: 'each', label: 'Rope snapped:', value: 'fails' }],
+  bars: (s) => {
+    const n = Math.round(CR.tiers[tierIn(s)].need * 100);
+    return [countBar('need', 'TO ROPE OFF %', n, n, 80)];
+  },
+  options: () => [],
+};
+
+// ── Logjam ─────────────────────────────────────────────────────────────────
+
+const LJ = MG.logjam;
+
+export const LOGJAM_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `Logs jam the river. Each slides only along its length. **Slide them out of the way and free the canoe through the gap on the right** before ${seconds(LJ.tiers[tierIn(s)].sec).toLowerCase()} run out. A new jam for each hiker.`,
+    ),
+  rules: () => rulesOf(line('Higher tiers take more moves to free.')),
+  controls: [
+    { action: 'SLIDE A LOG', inputs: [mouse('Drag'), OR, finger('Drag')] },
+    { action: 'PICK, THEN SLIDE', inputs: [...key('TAB'), OR, ...ARROWS] },
+  ],
+  chips: () => ['ONE AT A TIME'],
+  ifFail: [{ who: 'each', label: 'Still jammed:', value: 'fails' }],
+  bars: (s) => {
+    const sec = LJ.tiers[tierIn(s)].sec;
+    return [
+      timeBar(
+        'sec',
+        'TIME',
+        sec,
+        sec,
+        mostOver((t) => LJ.tiers[t].sec),
+      ),
+    ];
+  },
+  options: () => [],
+};
+
+// ── Trail Gauntlet ─────────────────────────────────────────────────────────
+
+const TG = MG.trailGauntlet;
+
+export const TRAIL_GAUNTLET_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      `${TG.tiers[tierIn(s)].games} quick little games in a row: swat, catch, jump, duck, stop, mash, pick and dodge. A big word says what to do. **Miss one and you lose a life.** Finish with a life left. One hiker at a time.`,
+    ),
+  rules: () => rulesOf(line('Each game is a little quicker than the last.')),
+  controls: [{ action: 'PLAY', inputs: [...ARROWS, OR, ...key('SPACE'), OR, finger('Tap')] }],
+  chips: (s) => [
+    'ONE AT A TIME',
+    `${TG.tiers[tierIn(s)].lives} LI${TG.tiers[tierIn(s)].lives === 1 ? 'FE' : 'VES'}`,
+  ],
+  ifFail: [{ who: 'each', label: 'Out of lives:', value: 'fails' }],
+  bars: (s) => {
+    const sec = TG.tiers[tierIn(s)].sec;
+    return [
+      timeBar(
+        'sec',
+        'EACH GAME',
+        sec,
+        sec,
+        mostOver((t) => TG.tiers[t].sec),
+      ),
+    ];
+  },
+  options: () => [],
+};
