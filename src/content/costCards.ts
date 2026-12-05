@@ -10,7 +10,7 @@
  *   resources and items only at Tier III, always with another way to pay.
  * - Cost numbers are written for the card's "From" tier and scale up by
  *   tierScale above it. Punishments (X, Y) come from the punishment table at
- *   the tile's tier, with the backup rule.
+ *   the tile's tier, with the shortfall penalty (47, section 1.2).
  * - "Art for now" reuses Wyatt's old challenge art (`artFile`); a card with
  *   none yet shows a plain panel.
  * - Every cost, node, "From" tier and punishment is Claude's guess or

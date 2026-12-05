@@ -217,7 +217,8 @@ describe('every card is wired up', () => {
       card.kind === 'trial'
         ? [...card.goalText, ...card.penaltyText, ...(card.rewardText ?? [])]
         : [...card.costText, ...card.penaltyText, ...(card.rewardText ?? [])];
-    for (const name of textNames(texts))
+    // {fall} and {flies} are filled from the tier, not a roll (47, sections 1.3 and 2).
+    for (const name of textNames(texts).filter((n) => n !== 'fall' && n !== 'flies'))
       expect(rolls, `${card.name} shows {${name}}`).toContain(name);
     for (const e of [
       ...card.penalty,

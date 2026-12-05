@@ -6,7 +6,7 @@
  * cursor is a fly swatter. Tap, click or press Space with the pointer over a
  * circle.
  */
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import {
@@ -85,6 +85,12 @@ export function FlySwatter({ settings, hikers, seed, onDone, still = false }: Pu
   };
   // Flies buzz while any are up.
   useMgLoop('fly.buzz', running && game.circles.length > 0);
+  // A fly that lands costs a bite: a quiet punish (47, section 1.3).
+  const landedBefore = useRef(0);
+  useEffect(() => {
+    if (game.landed > landedBefore.current) mgSfx('mg.punish', { volume: FS.landedVolume });
+    landedBefore.current = game.landed;
+  }, [game.landed]);
   const onDown = (e: ReactPointerEvent) => {
     if (!running) return;
     e.preventDefault();
@@ -113,6 +119,12 @@ export function FlySwatter({ settings, hikers, seed, onDone, still = false }: Pu
       game.strikesAllowed -
         (id === who && !game.over ? game.strikes : (game.record[id]?.strikes ?? 0)),
     );
+  /** Flies that landed: FLIES 2/3 beside the strikes (47, section 1.3). */
+  const landedOf = (id: string) =>
+    id === who && !game.over ? game.landed : (game.record[id]?.landed ?? 0);
+  const landedFlash = fresh(0.4).some((e) => e.kind === 'land');
+  // Strikes come only from bees and empty taps (Tier III and up).
+  const strikesShown = game.stray || game.beeShare > 0;
   const hint =
     game.beeShare > 0
       ? 'TAP EACH CIRCLE BEFORE THE FLY LANDS. LEAVE THE BEES ALONE.'
@@ -261,11 +273,22 @@ export function FlySwatter({ settings, hikers, seed, onDone, still = false }: Pu
           word={(id) => turnWord(game.turns, id)}
           active={game.over ? undefined : who}
           extra={(id) => (
-            <Squares
-              total={game.strikesAllowed}
-              lit={strikesLeft(id)}
-              label={`${strikesLeft(id)} strikes left`}
-            />
+            <span className={styles.counts}>
+              <span
+                className={styles.flies}
+                data-flash={(landedFlash && id === who) || undefined}
+                aria-label={`${landedOf(id)} of ${game.fliesAllowed} flies got through`}
+              >
+                FLIES {landedOf(id)}/{game.fliesAllowed}
+              </span>
+              {strikesShown && (
+                <Squares
+                  total={game.strikesAllowed}
+                  lit={strikesLeft(id)}
+                  label={`${strikesLeft(id)} strikes left`}
+                />
+              )}
+            </span>
           )}
         />
       </div>

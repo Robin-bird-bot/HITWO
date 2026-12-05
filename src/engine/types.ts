@@ -1332,6 +1332,21 @@ export type GameEventBody =
   | { kind: 'healed'; hikerId: HikerId; healed: number; injuries: number; cause: string }
   /** The 3rd injury: the hiker passed out, with this many nights before they abandon if left alone. */
   | { kind: 'passedOut'; hikerId: HikerId; countdown: number }
+  /**
+   * A punishment couldn't take all it asked, so the hiker also got the tier's
+   * penalty (47-opportunities-and-new-challenges.md, section 1.2): "Gdog
+   * didn't have enough Wood: −4 Energy (Tier I)."
+   */
+  | {
+      kind: 'shortfall';
+      hikerId: HikerId;
+      /** What they didn't have enough of: "Wood", "resources", "Food", "Morale". */
+      what: string;
+      tier: number;
+      /** The penalty, as words: "−4 Energy", "1 injury, −4 Energy". */
+      penalty: string;
+      cause: string;
+    }
   /** An item is gone: clothes worn out, a tool used up, food eaten. */
   | {
       kind: 'itemGone';
@@ -1638,6 +1653,8 @@ export type GameEventBody =
         passed: boolean;
         /** Passed thanks to a Harness. */
         harness?: true;
+        /** Failed, but Fluff Armor waived what they'd have lost (44-phase-12g.md, section 13). */
+        waived?: true;
         paid?: ChallengePaid;
         xp?: number;
         /** A Risk challenge: the odds or amount, and whether it hit. */

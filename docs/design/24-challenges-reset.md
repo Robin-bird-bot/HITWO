@@ -47,8 +47,9 @@ Every challenge's punishment comes from this list:
 **The rules:**
 - **Always a punishment.** Every card has one from the list. A condition (Sluggish, Brain Fog…) can be added for flavor, but never on its own.
 - **The backup rule** (Wyatt: "if it's something specific, make a secondary effect like an injury or losing energy"):
-  - when a punishment takes something the hiker (or party) doesn't have enough of, each missing one becomes **1 Energy** instead;
-  - a punishment that ends up taking nothing at all (no singles, an empty pack) costs **X Energy** for the tier instead;
+  - ~~when a punishment takes something the hiker (or party) doesn't have enough of, each missing one becomes **1 Energy** instead;~~
+  - ~~a punishment that ends up taking nothing at all (no singles, an empty pack) costs **X Energy** for the tier instead;~~
+  - **Replaced by the shortfall penalty** (`47-opportunities-and-new-challenges.md`, section 1.2, Dec 4): a punishment takes what the hiker has, then adds the tier's penalty.
   - a hiker who would go below 0 Energy gains **1 injury** instead (once per challenge).
   - So "lose all your Mushrooms" can't be dodged by having none.
 - **Who gets it:** on a party card, every hiker on the tile is punished, unless it says "across the party". On an each-hiker card, only the hikers who failed.

@@ -9,10 +9,11 @@
  * 2. applies the game's own costs when the card keeps them (Rock Climb's
  *    Energy for each fall, what Raccoon Shuffle and Squirrel Theft stole);
  * 3. gives each hiker who passed XP (passXpPerTier × the card's tier, as cards do);
- * 4. gives each hiker who failed the challenge's punishment, with the backup
- *    rule (passing challenges send them back first: their punishment starts
- *    with going back). The hiker the game hurt (Sketchy Bridge's breaker)
- *    takes the card's `hurt` instead.
+ * 4. gives each hiker who failed the challenge's punishment, with the
+ *    shortfall penalty (passing challenges send them back first: their
+ *    punishment starts with going back). The hiker the game hurt (Sketchy
+ *    Bridge's breaker) takes the card's `hurt` instead. Fly Swatter's landed
+ *    flies each cost the card's `perFly`, pass or fail (47, section 1.3).
  * 5. A passing challenge nobody got past stays face up on the tile; any
  *    other is done, and the tile is clear.
  *
@@ -32,7 +33,7 @@ import { changeStat } from '../stats';
 import { gainXp } from '../xp';
 import type { GameState, Hiker, HikerId, OpenChallenge, ResourceId } from '../types';
 import { applyEffects, type EffectResult } from './applyEffects';
-import { backupFor, challengeHikers } from './resolve';
+import { challengeHikers, shortfallFor } from './resolve';
 import { openNext, revealTile } from './reveal';
 import type { ChallengeDef, MinigameVersion } from './types';
 
@@ -50,6 +51,8 @@ export interface MinigameOutcome {
       resources?: number;
       stolen?: string[];
       conditions?: string[];
+      /** Fly Swatter: the flies that landed (each costs the card's `perFly`). */
+      flies?: number;
     }
   >;
   /** SKIP IT: everyone passes without playing. */
@@ -224,11 +227,20 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
   const game = card.minigame!;
   const passed = (h: Hiker) => action.outcome.skipped || action.outcome.passed.includes(h.id);
   const xp = BALANCE.challenges.passXpPerTier * open.tier;
-  const backup = backupFor(card, open);
+  const shortfall = shortfallFor(card, open);
+  const tier = open.shownTier ?? open.tier;
   const pays = action.outcome.pays ?? {};
   // The hiker the game hurt (Sketchy Bridge: whoever broke it).
   const hurtOf = (h: Hiker) => !!game.hurt && (pays[h.id]?.conditions?.length ?? 0) > 0;
 
+  // Fluff Armor (44-phase-12g.md, section 13): some failed hikers' take is waived.
+  const waived = action.outcome.skipped
+    ? new Set<string>()
+    : waivedFailures(state, {
+        failed: here.filter((h) => !passed(h)).map((h) => h.id),
+        order: action.outcome.order ?? here.map((h) => h.id),
+        tileId: open.tileId,
+      });
   pushEvent(state, {
     kind: 'challenge',
     cardId: card.id,
@@ -238,24 +250,35 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
       hikerId: h.id,
       passed: passed(h),
       ...(passed(h) && xp ? { xp } : {}),
+      ...(waived.has(h.id) ? { waived: true as const } : {}),
     })),
   });
 
   spendPrepare(state, here, action.spent, `${card.name}: Prepare`);
-  // Fluff Armor (44-phase-12g.md, section 13): some failed hikers' take is waived.
-  const waived = action.outcome.skipped
-    ? new Set<string>()
-    : waivedFailures(state, {
-        failed: here.filter((h) => !passed(h)).map((h) => h.id),
-        order: action.outcome.order ?? here.map((h) => h.id),
-        tileId: open.tileId,
-      });
   if (game.keepsPays && !action.outcome.skipped) {
     // A waived hiker pays nothing: no punishment and no cost.
     for (const h of here) if (!waived.has(h.id)) payGameCosts(state, h, pays[h.id], card.name);
   }
 
   const entered: EffectResult['entered'] = [];
+  const runFor = (h: Hiker) => ({
+    card,
+    tileId: open.tileId,
+    targets: [h],
+    onTile: here,
+    rolls: open.rolls,
+    tier,
+    ...(shortfall ? { shortfall } : {}),
+  });
+  // Fly Swatter: each fly that landed costs the card's perFly, pass or fail.
+  if (game.perFly?.length && !action.outcome.skipped) {
+    for (const h of here) {
+      const flies = pays[h.id]?.flies ?? 0;
+      if (waived.has(h.id) || flies <= 0) continue;
+      const each = Array.from({ length: flies }, () => game.perFly!).flat();
+      entered.push(...applyEffects(state, runFor(h), each).entered);
+    }
+  }
   for (const h of here) {
     h.lastChallengeDay = state.day;
     countChallenge(state, h.id, passed(h));
@@ -268,20 +291,7 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
     const effects = hurtOf(h)
       ? [game.hurt!, card.penalty.filter((e) => e.op === 'move')].flat()
       : card.penalty;
-    const r = applyEffects(
-      state,
-      {
-        card,
-        tileId: open.tileId,
-        targets: [h],
-        onTile: here,
-        rolls: open.rolls,
-        tier: open.shownTier ?? open.tier,
-        ...(backup ? { backup } : {}),
-      },
-      effects,
-    );
-    entered.push(...r.entered);
+    entered.push(...applyEffects(state, runFor(h), effects).entered);
   }
   const anyPassed = here.some(passed);
   fireChallengeResult(state, open.tileId, {

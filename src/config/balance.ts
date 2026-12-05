@@ -850,8 +850,8 @@ export const BALANCE = {
     tierScale: 1.5,
     /**
      * The punishments (24-challenges-reset.md, section 2), by tier: X for
-     * Energy, Appetite, random resources and a category (and the backup
-     * rule's "took nothing" Energy), and Y phases of Bleeding. Tiers IV and V
+     * Energy, Appetite, random resources and a category, and Y phases of
+     * Bleeding. Tiers IV and V
      * scale Tier III's by tierScale.
      * TODO(wyatt): X [1–2], [2–3], [3–4]; Y [2], [2–3], [3].
      */
@@ -890,6 +890,36 @@ export const BALANCE = {
     } as {
       readonly x: Readonly<Record<1 | 2 | 3, readonly [number, number]>>;
       readonly bleeding: Readonly<Record<1 | 2 | 3, readonly [number, number]>>;
+    },
+    /**
+     * The shortfall penalty (47-opportunities-and-new-challenges.md, section
+     * 1.2; replaces the backup rule): a punishment takes what the hiker has,
+     * and if it couldn't take all of it, the hiker also gets the challenge's
+     * tier penalty, once per challenge. The penalty's Energy keeps the Energy
+     * floor. Wyatt's table; Bleeding's [2] phases are Claude's.
+     */
+    shortfall: {
+      1: { energy: 4 },
+      2: { energy: 4, bleedingPhases: 2 },
+      3: { injuries: 1 },
+      4: { injuries: 1, energy: 4 },
+      5: { injuries: 2 },
+    } as Readonly<
+      Record<1 | 2 | 3 | 4 | 5, { energy?: number; bleedingPhases?: number; injuries?: number }>
+    >,
+    /**
+     * A Fall (47, section 2): a random one of these conditions, for the
+     * challenge's tier's length. Wyatt's list and lengths.
+     */
+    fall: {
+      conditions: ['buzzed', 'clumsy', 'dejected', 'sluggish', 'brainFog'] as const,
+      length: {
+        1: [1, 'phases'],
+        2: [2, 'phases'],
+        3: [1, 'days'],
+        4: [2, 'days'],
+        5: [3, 'days'],
+      } as Readonly<Record<1 | 2 | 3 | 4 | 5, readonly [number, 'phases' | 'days']>>,
     },
     /**
      * Which tier a challenge gets (15-challenge-tiers.md, Nov 25): each
@@ -2956,11 +2986,16 @@ export const BALANCE = {
      * of bee circles, strikes allowed, and whether a tap on nothing is a strike.
      */
     flySwatter: {
+      /**
+       * Bigger, slower circles (47-opportunities-and-new-challenges.md,
+       * section 1.3; Wyatt): each tier's circle ×[1.25] and its shrink time
+       * ×[1.4], written out.
+       */
       tiers: {
         1: {
           flies: 8,
-          circle: 44,
-          shrinkSec: 1.6,
+          circle: 55,
+          shrinkSec: 2.24,
           everySec: 1.0,
           maxUp: 1,
           bees: 0,
@@ -2969,8 +3004,8 @@ export const BALANCE = {
         },
         2: {
           flies: 10,
-          circle: 40,
-          shrinkSec: 1.4,
+          circle: 50,
+          shrinkSec: 1.96,
           everySec: 0.8,
           maxUp: 2,
           bees: 0,
@@ -2979,8 +3014,8 @@ export const BALANCE = {
         },
         3: {
           flies: 12,
-          circle: 36,
-          shrinkSec: 1.2,
+          circle: 45,
+          shrinkSec: 1.68,
           everySec: 0.7,
           maxUp: 3,
           bees: 0.15,
@@ -2989,8 +3024,8 @@ export const BALANCE = {
         },
         4: {
           flies: 14,
-          circle: 32,
-          shrinkSec: 1.0,
+          circle: 40,
+          shrinkSec: 1.4,
           everySec: 0.6,
           maxUp: 3,
           bees: 0.2,
@@ -2999,8 +3034,8 @@ export const BALANCE = {
         },
         5: {
           flies: 16,
-          circle: 28,
-          shrinkSec: 0.9,
+          circle: 35,
+          shrinkSec: 1.26,
           everySec: 0.5,
           maxUp: 4,
           bees: 0.25,
@@ -3022,6 +3057,13 @@ export const BALANCE = {
           }
         >
       >,
+      /**
+       * Each fly that lands costs a bite of food (47, section 1.3); when this
+       * many have landed, the hiker's turn ends and they fail. Wyatt's
+       * numbers. A landed fly plays `mg.punish` at this volume.
+       */
+      fliesAllowed: { 1: 3, 2: 4, 3: 5, 4: 6, 5: 7 } as Readonly<Record<MgTier, number>>,
+      landedVolume: 0.5,
       /** Where circles appear (their middles, scene units). */
       area: { left: 40, right: 280, top: 40, bottom: 180 },
       /** Wing frames swap this often; the swatter swats this long; a splat stays this long; a sting shakes this long. */

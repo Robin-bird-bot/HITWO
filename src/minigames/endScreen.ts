@@ -23,7 +23,12 @@ export function endTitle(r: MinigameResult): string {
   return endPassed(r) ? 'CHALLENGE PASSED' : 'CHALLENGE FAILED';
 }
 
-/** What a hiker pays, as the end screen writes it: "−1 RESOURCE, −1 WOOD, BLEEDING". */
+/**
+ * What a hiker pays, as the game itself says it: "−1 RESOURCE, −1 WOOD,
+ * BLEEDING". The testing tab only: in a run, the end screen shows what
+ * really happened instead (`changesOf`, 47-opportunities-and-new-challenges.md,
+ * section 1.1).
+ */
 export function costText(p: Pay | undefined): string {
   if (!p) return '';
   const parts: string[] = [];
@@ -33,6 +38,7 @@ export function costText(p: Pay | undefined): string {
   if (p.resources) parts.push(`−${p.resources} RESOURCE${p.resources === 1 ? '' : 'S'}`);
   for (const [name, n] of stolenCounts(p.stolen)) parts.push(`−${n} ${name.toUpperCase()}`);
   for (const c of p.conditions ?? []) parts.push(c.toUpperCase());
+  if (p.flies) parts.push(`${p.flies} ${p.flies === 1 ? 'FLY' : 'FLIES'} GOT THROUGH`);
   return parts.join(', ');
 }
 

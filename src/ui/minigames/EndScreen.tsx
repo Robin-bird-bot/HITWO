@@ -9,8 +9,9 @@
  * - **Passing:** a clockwise clock wipe from 12 o'clock, with a thin light
  *   hand, like the scene changes in the old Star Wars movies.
  * - **Then:** the dark green screen, the big title flashing for a moment,
- *   the game and tier, a row per hiker (passed or failed, and what they
- *   pay), a line about the tile for passing challenges, and TAP TO CONTINUE,
+ *   the game and tier, a row per hiker (passed or failed, and what really
+ *   happened to them, as chips: 47-opportunities-and-new-challenges.md,
+ *   section 1.1), a line about the tile for passing challenges, and TAP TO CONTINUE,
  *   which only takes input a moment after the screen is in, so a late tap
  *   from the game doesn't skip it.
  * - **Reduced motion:** a short crossfade, and the title doesn't flash.
@@ -30,9 +31,11 @@ import {
   transitionSec,
   type TileThing,
 } from '../../minigames/endScreen';
+import type { Change } from '../../engine/changes';
 import { g, RED } from '../../minigames/greens';
 import type { MinigameHiker, MinigameResult } from '../../minigames/types';
 import { useReducedMotion } from '../app/useReducedMotion';
+import { chipText, fitChips, hasIcon, signed } from './endChips';
 import { HikerToken } from './HikerToken';
 import { PixelScreen } from './PixelScreen';
 import { mgSfx } from './sound';
@@ -67,12 +70,27 @@ function makeDrips(seed: number): Drip[] {
   return out;
 }
 
-/** One thing a hiker lost (42-phase-12e.md, section 1): "r:wood" and how many. */
-export interface EndLoss {
-  key: string;
-  name: string;
-  count: number;
+/** One change as a chip: a green icon and a number, or words; red for a loss. */
+function ChangeChip({ c }: { c: Change }) {
+  return (
+    <span className={styles.loss} style={{ color: c.gain ? g(9) : RED }} title={c.text}>
+      {hasIcon(c) ? (
+        <>
+          <img src={asset(`resources-green/${c.key.slice(2)}.png`)} alt={c.text} />
+          {signed(c.count ?? 0)}
+        </>
+      ) : (
+        <b>{chipText(c)}</b>
+      )}
+    </span>
+  );
 }
+
+/** What really happened to each hiker, by hiker id (47, section 1.1). */
+export type ChangesByHiker = Readonly<Record<string, readonly Change[]>>;
+
+/** A row's height: one line of chips, or two. */
+const ROW_LINE = 9;
 
 export function EndScreen({
   result,
@@ -80,11 +98,15 @@ export function EndScreen({
   subtitle,
   thing,
   seed,
-  losses,
+  changes,
   onContinue,
 }: {
-  /** A real challenge: exactly what each hiker lost, as chips (the punishment and the game's own). */
-  losses?: Readonly<Record<string, readonly EndLoss[]>>;
+  /**
+   * A real challenge: exactly what happened to each hiker (47, section 1.1),
+   * from a dry run of the resolve. The testing tab has none and shows the
+   * game's own default instead.
+   */
+  changes?: Readonly<Record<string, readonly Change[]>>;
   result: MinigameResult;
   /** In line order. */
   hikers: readonly MinigameHiker[];
@@ -116,7 +138,13 @@ export function EndScreen({
 
   const ready = canContinue(t, tr);
   const left = useRef(false);
+  // "+N MORE": tapping the row lists every change for that hiker.
+  const [listing, setListing] = useState<string | null>(null);
   const go = () => {
+    if (listing) {
+      setListing(null);
+      return;
+    }
     if (!ready || left.current) return;
     left.current = true;
     onContinue();
@@ -167,8 +195,16 @@ export function EndScreen({
     hikers.map((h) => h.id),
   );
   const tile = tileLine(result, thing);
-  const rowsTop = E.rowsTop;
-  const lastRow = rowsTop + (rows.length - 1) * E.rowGap;
+  // Each row's chips, and where it sits: a row with two lines of chips pushes
+  // the rows below down (rowGap is the least gap).
+  const fits = rows.map((r) => fitChips(changes?.[r.id] ?? []));
+  const tops: number[] = [];
+  let y = E.rowsTop;
+  for (const f of fits) {
+    tops.push(y);
+    y += Math.max(E.rowGap, 14 + (f.lines - 1) * ROW_LINE + 6);
+  }
+  const lastRow = tops.at(-1) ?? E.rowsTop;
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
   return (
@@ -234,8 +270,21 @@ export function EndScreen({
           </p>
           {rows.map((r, k) => {
             const h = byId(r.id);
+            const fit = fits[k]!;
             return (
-              <span key={r.id} className={styles.row} style={{ top: rowsTop + k * E.rowGap }}>
+              <span
+                key={r.id}
+                className={styles.row}
+                style={{ top: tops[k] }}
+                {...(fit.more
+                  ? {
+                      onPointerDown: (e: React.PointerEvent) => {
+                        e.stopPropagation();
+                        setListing(r.id);
+                      },
+                    }
+                  : {})}
+              >
                 <HikerToken hiker={h} size={13} className={styles.token} />
                 <span className={styles.name} style={{ color: g(9) }}>
                   {h.name.toUpperCase()}
@@ -252,19 +301,19 @@ export function EndScreen({
                   >
                     {r.gain}
                   </span>
-                ) : losses?.[r.id]?.length ? (
-                  <span className={styles.losses} style={{ color: RED }}>
-                    {losses[r.id]!.map((c) => (
-                      <span key={c.key} className={styles.loss} title={c.name}>
-                        {c.key.startsWith('r:') || c.key.startsWith('s:') ? (
-                          <img src={asset(`resources-green/${c.key.slice(2)}.png`)} alt={c.name} />
-                        ) : (
-                          <b>{c.name.toUpperCase()}</b>
-                        )}
-                        −{Math.abs(c.count)}
-                      </span>
-                    ))}
-                  </span>
+                ) : changes ? (
+                  fit.shown.length > 0 && (
+                    <span className={styles.losses}>
+                      {fit.shown.map((c) => (
+                        <ChangeChip key={c.key} c={c} />
+                      ))}
+                      {fit.more > 0 && (
+                        <span className={styles.loss} style={{ color: g(7) }}>
+                          <b>+{fit.more} MORE</b>
+                        </span>
+                      )}
+                    </span>
+                  )
                 ) : (
                   r.cost && (
                     <span className={styles.cost} style={{ color: g(7) }}>
@@ -286,6 +335,14 @@ export function EndScreen({
           <p className={styles.line} style={{ top: E.tapY, color: g(6), opacity: ready ? 1 : 0 }}>
             TAP TO CONTINUE
           </p>
+          {listing && (
+            <span className={styles.list} style={{ background: g(0), borderColor: g(6) }}>
+              <b style={{ color: g(9) }}>{byId(listing).name.toUpperCase()}</b>
+              {(changes?.[listing] ?? []).map((c) => (
+                <ChangeChip key={c.key} c={c} />
+              ))}
+            </span>
+          )}
         </div>
 
         {/* Passing: the clock wipe's hand. */}

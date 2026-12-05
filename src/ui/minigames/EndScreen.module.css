@@ -90,10 +90,35 @@
 .losses {
   position: absolute;
   left: 137px;
+  top: 3px;
+  width: 88px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 3px;
+  gap: 2px 3px;
   font-size: 3.6px;
+  white-space: nowrap;
+}
+
+/* "+N MORE": every change for one hiker, in a small list over the screen. */
+.list {
+  position: absolute;
+  left: 60px;
+  right: 60px;
+  top: 70px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 4px;
+  padding: 6px 8px;
+  border: 1px solid;
+  font-size: 4px;
+}
+
+.list > b {
+  flex-basis: 100%;
+  font-weight: normal;
 }
 
 .loss {

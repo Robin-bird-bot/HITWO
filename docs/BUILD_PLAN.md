@@ -2016,6 +2016,20 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Su
 2. **`menu-map`:** the trail-map menu, its buttons and the two windows, the rest of the wiring, retiring the pixel title, the sounds and ambience, and the Settings section (sections 4–8).
 
 **Tests:** `46`, section 10.
+
+### Opportunities, new challenges and the card reveal (Dec 4)
+
+(New in the Dec 4 update: `docs/UPDATE-2026-12-04-opportunities.md`. The spec is `docs/design/47-opportunities-and-new-challenges.md`, and every new word is in `docs/design/47-game-text.md` (a copy of the Game Text doc's New: Dec 4 tab, which wins over the spec). The 13 games came built, as `patches/dec4-minigames.patch`.)
+
+**Build,** in 6 branches, in order:
+0. **`dec4-minigames`:** the patch, as it is.
+1. **`fixes-and-falls`:** the end screen's real changes, the shortfall penalty, Fly Swatter's new rules, and the Fall (sections 1 and 2).
+2. **`card-reveal`:** the "!", deal and flip with the card backs and stings, Split Path's two cards, and the two placeholder songs (sections 3, 4 and 15.5).
+3. **`ui-fixes`:** Chaotic Crafter's backs, the skill tree's level looks, deleting slots, the encounter button and Mystery spaces (15.1–15.4, 15.6).
+4. **`opportunities`:** the rules, the six minigame opportunities on cards, the one-button window, Hot Springs and biome cards (sections 5–7, 9.3).
+5. **`new-challenges`:** the seven new challenges on cards, Coastal Cliff's `fell`, the three reskins and the Dodge floors (sections 8, 9.1, 9.2).
+
+**Tests:** `47`, section 12.
 ---
 
 ## Phase 13: Objectives and scoring

@@ -200,7 +200,7 @@ import { PartyLevel } from '../trails/PartyLevel';
 import { useSkillTrails } from '../trails/useSkillTrails';
 import { MinigameFlow } from '../minigames/MinigameFlow';
 import {
-  lossesOf,
+  changesOf,
   minigameHikersFor,
   outcomeOf,
   popupFor,
@@ -2130,8 +2130,8 @@ export function GameScreen({
                       spent: spendsOf(spent),
                     })
                   }
-                  lossesFor={(result, spent, skipped) =>
-                    lossesOf(state, {
+                  changesFor={(result, spent, skipped) =>
+                    changesOf(state, {
                       type: 'resolveMinigameChallenge',
                       outcome: outcomeOf(result, skipped),
                       spent: spendsOf(spent),

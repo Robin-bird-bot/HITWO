@@ -100,6 +100,8 @@ export interface Pay {
   /** Resources taken, by id, one each (Raccoon Shuffle: what the raccoon stole). */
   stolen?: string[];
   conditions?: string[];
+  /** Fly Swatter: the flies that landed (47-opportunities-and-new-challenges.md, section 1.3). */
+  flies?: number;
 }
 
 /** One setting on the testing tab. */

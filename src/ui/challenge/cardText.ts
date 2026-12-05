@@ -6,6 +6,7 @@
  * - A "(25%)" part shows only if it was included at reveal. With no rolls
  *   yet (the #debug-challenges page), every part shows, marked with its chance.
  */
+import { BALANCE } from '../../config/balance';
 import { rangeAt, scaledRange, type CardDef, type CardRolls, type TextPart } from '../../engine';
 
 export interface TextOptions {
@@ -45,7 +46,20 @@ export function rangeText([lo, hi]: readonly [number, number]): string {
   return lo === hi ? String(lo) : `${lo}–${hi}`;
 }
 
+/** A Fall's length at a tier (47, section 2): "1 phase", "2 days". */
+export function fallWords(tier: number): string {
+  const [n, unit] =
+    BALANCE.challenges.fall.length[Math.max(1, Math.min(5, tier)) as 1 | 2 | 3 | 4 | 5];
+  return `${n} ${n === 1 ? unit.slice(0, -1) : unit}`;
+}
+
 function fill(card: CardDef, name: string, opts: TextOptions): string | undefined {
+  const tier = opts.at ?? card.tier;
+  // A Fall's length and Fly Swatter's fly limit go by the tier (47, sections 1.3 and 2).
+  if (name === 'fall') return fallWords(tier);
+  if (name === 'flies') {
+    return String(BALANCE.minigames.flySwatter.fliesAllowed[Math.max(1, Math.min(5, tier)) as 1]);
+  }
   const def = card.rolls?.[name];
   if (!def) return undefined;
   const range = rangeText(

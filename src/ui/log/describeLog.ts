@@ -374,6 +374,16 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
         });
         break;
       }
+      case 'shortfall': {
+        // "Gdog didn't have enough Wood: −4 Energy (Tier I)." (47, section 1.2)
+        const tier = ['I', 'II', 'III', 'IV', 'V'][e.tier - 1] ?? String(e.tier);
+        lines.push({
+          id: e.id,
+          text: `${name(e.hikerId)} didn’t have enough ${e.what}: ${e.penalty} (Tier ${tier}).`,
+          tone: 'drain',
+        });
+        break;
+      }
       case 'itemGone': {
         const item = ITEMS[e.itemId]?.name ?? 'an item';
         const text = {

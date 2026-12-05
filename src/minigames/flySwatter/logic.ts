@@ -9,13 +9,16 @@
  *   as the circle disappears.
  * - A tap inside a circle swats it (where circles overlap, the one closest
  *   to disappearing).
- * - A strike: a fly that lands; from Tier III, a tap that hits no circle;
- *   tapping a bee circle (a sting).
+ * - A fly that lands costs a bite of food (47-opportunities-and-new-challenges.md,
+ *   section 1.3): it counts toward the tier's fly limit (3 at Tier I up to
+ *   7). At the limit, the hiker's turn ends and they fail.
+ * - A strike: from Tier III, a tap that hits no circle; tapping a bee circle
+ *   (a sting). Strikes cost nothing themselves; at [3] the hiker fails.
  * - Bees (from Tier III): some circles are bee circles. Leave them alone:
  *   letting one shrink away is fine. Bee circles are extra, not part of the
  *   tier's flies (my reading).
- * - The hiker passes if they finish the round with strikes to spare; at [3]
- *   strikes they fail and the round stops.
+ * - The hiker passes if their round ends before the fly limit and the
+ *   strikes run out. Every landed fly is reported (`pays.flies`), pass or fail.
  *
  * Pure and seeded; scene units (320 × 240), y down.
  */
@@ -35,6 +38,7 @@ import {
 import type { MinigameResult, Tier } from '../types';
 
 const FS = BALANCE.minigames.flySwatter;
+const Q = BALANCE.minigames.quick;
 const AREA = FS.area;
 
 export interface FlySwatterOptions {
@@ -72,6 +76,8 @@ export interface FlySwatterState {
   maxUp: number;
   beeShare: number;
   strikesAllowed: number;
+  /** The flies that can land before the hiker fails (the tier's limit). */
+  fliesAllowed: number;
   stray: boolean;
   turns: Turns;
   /** This hiker's round. */
@@ -79,13 +85,15 @@ export interface FlySwatterState {
   spawned: number;
   swats: number;
   strikes: number;
+  /** Flies that landed this turn. */
+  landed: number;
   circles: Circle[];
   nextSpawnAt: number;
   nextId: number;
   /** What happened lately, for the screen (game time): swats, landings, stings and stray taps. */
   events: { at: number; kind: Ending | 'stray'; x: number; y: number }[];
   /** Each hiker's round, once done. */
-  record: Readonly<Record<string, { swats: number; strikes: number }>>;
+  record: Readonly<Record<string, { swats: number; strikes: number; landed: number }>>;
   time: number;
   over: boolean;
   rng: RngState;
@@ -127,6 +135,7 @@ function startTurn(s: FlySwatterState): FlySwatterState {
     spawned: 0,
     swats: 0,
     strikes: 0,
+    landed: 0,
     circles: [],
     nextSpawnAt: 0,
   };
@@ -149,12 +158,14 @@ export function newFlySwatter(
     maxUp: t.maxUp,
     beeShare: bees,
     strikesAllowed: typeof options.strikes === 'number' ? options.strikes : t.strikes,
+    fliesAllowed: FS.fliesAllowed[options.tier],
     stray: t.stray,
     turns: newTurns(order),
     turnTime: 0,
     spawned: 0,
     swats: 0,
     strikes: 0,
+    landed: 0,
     circles: [],
     nextSpawnAt: 0,
     nextId: 1,
@@ -168,8 +179,10 @@ export function newFlySwatter(
 
 function finish(s: FlySwatterState): FlySwatterState {
   const id = current(s.turns);
-  const passed = s.strikes < s.strikesAllowed;
-  const record = id ? { ...s.record, [id]: { swats: s.swats, strikes: s.strikes } } : s.record;
+  const passed = s.strikes < s.strikesAllowed && s.landed < s.fliesAllowed;
+  const record = id
+    ? { ...s.record, [id]: { swats: s.swats, strikes: s.strikes, landed: s.landed } }
+    : s.record;
   const turns = endTurn(s.turns, passed);
   const next = { ...s, record, turns, circles: [] };
   if (allDone(turns)) return { ...next, over: true };
@@ -179,9 +192,10 @@ function finish(s: FlySwatterState): FlySwatterState {
 /** Recent events only (the screen shows a splat for [0.6 s]). */
 const recent = (s: FlySwatterState) => s.events.filter((e) => s.time - e.at < 1);
 
-/** The round is over: strikes used up, or every fly has come and every circle is gone. */
+/** The round is over: strikes used up, the fly limit reached, or every fly has come and every circle is gone. */
 function maybeFinish(s: FlySwatterState): FlySwatterState {
   if (s.strikes >= s.strikesAllowed) return finish(s);
+  if (s.landed >= s.fliesAllowed) return finish(s);
   if (s.spawned >= s.flies && s.circles.length === 0) return finish(s);
   return s;
 }
@@ -226,14 +240,14 @@ export function tick(s0: FlySwatterState, dt: number): FlySwatterState {
   const turnTime = s.turnTime + dt;
   s = { ...s, turnTime };
 
-  // Circles that run out: a fly lands (a strike); a bee just goes.
+  // Circles that run out: a fly lands (toward the fly limit); a bee just goes.
   const ended = s.circles.filter((c) => turnTime >= endsAt(s, c));
   if (ended.length) {
     const landed = ended.filter((c) => !c.bee);
     s = {
       ...s,
       circles: s.circles.filter((c) => !ended.includes(c)),
-      strikes: s.strikes + landed.length,
+      landed: s.landed + landed.length,
       events: [
         ...recent(s),
         ...ended.map((c) => ({
@@ -265,6 +279,19 @@ export function tick(s0: FlySwatterState, dt: number): FlySwatterState {
   return { ...s, rng };
 }
 
-/** Who passed (strikes to spare); those who failed lose [1] energy. */
-export const result = (s: FlySwatterState): MinigameResult =>
-  quickResult(s.turns.order, (id) => s.turns.done[id] === true);
+/**
+ * Who passed, and each hiker's landed flies (`pays.flies`, pass or fail: each
+ * costs the card's `perFly`). In the testing tab, those who failed show the
+ * quick games' default [1] Energy; on a card, the punishment replaces it.
+ */
+export function result(s: FlySwatterState): MinigameResult {
+  const passed = (id: string) => s.turns.done[id] === true;
+  const pays = Object.fromEntries(
+    s.turns.order.flatMap((id) => {
+      const landed = s.record[id]?.landed ?? 0;
+      if (!landed) return [];
+      return [[id, { flies: landed, ...(passed(id) ? {} : { energy: Q.failEnergy }) }]];
+    }),
+  );
+  return quickResult(s.turns.order, passed, pays);
+}

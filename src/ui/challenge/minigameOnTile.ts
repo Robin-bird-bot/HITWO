@@ -39,7 +39,7 @@ import type { Spent } from '../../minigames/prepare';
 import type { MinigameHiker, MinigameResult, Tier } from '../../minigames/types';
 import { minigameHiker } from '../../minigames/hikers';
 import { cardText } from './cardText';
-import { chipsOf } from '../panels/gainStrips';
+import { changesBetween, type Change } from '../../engine/changes';
 
 /** "Alpha Dog: Pearl sits this one out." for each hiker on the tile who does (42, section 15). */
 export function sitOutLine(state: GameState, open: OpenChallenge): string | undefined {
@@ -80,7 +80,8 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
     ifHit: [
       {
         who: 'each',
-        label: 'Each hiker who fails:',
+        // Fly Swatter's bites cost every hiker, pass or fail (47, section 1.3).
+        label: card.minigame.perFly ? 'Each hiker:' : 'Each hiker who fails:',
         value: fail.charAt(0).toUpperCase() + fail.slice(1),
       },
     ],
@@ -127,26 +128,19 @@ export function outcomeOf(result: MinigameResult, skipped: boolean): MinigameOut
 }
 
 /**
- * Exactly what each hiker will lose when this resolves (42-phase-12e.md,
- * section 1): the engine is pure and seeded, so applying the action to a
- * copy now gives the same losses as applying it for real on Continue.
+ * Exactly what will happen to each hiker when this resolves
+ * (47-opportunities-and-new-challenges.md, section 1.1): the engine is pure
+ * and seeded, so applying the action to a copy now gives the same result as
+ * applying it for real on Continue. Every change shows: stats, resources,
+ * items and their uses, conditions with their length, injuries, going back,
+ * XP, and the shortfall penalty with its cause.
  */
-export function lossesOf(
-  state: GameState,
-  action: Action,
-): Record<string, { key: string; name: string; count: number }[]> {
+export function changesOf(state: GameState, action: Action): Record<string, Change[]> {
   if (validateAction(state, action)) return {};
   const after = applyAction(state, action);
-  const out: Record<string, { key: string; name: string; count: number }[]> = {};
-  for (const e of after.log) {
-    if (e.id < state.nextEventId || e.kind !== 'lost') continue;
-    const chips = chipsOf(e.resources, e.items, -1, [], 0, e.stats);
-    const mine = (out[e.hikerId] ??= []);
-    for (const c of chips) {
-      const was = mine.find((x) => x.key === c.key);
-      if (was) was.count += c.count;
-      else mine.push({ key: c.key, name: c.name, count: c.count });
-    }
-  }
-  return out;
+  return changesBetween(
+    state,
+    after,
+    state.hikers.map((h) => h.id),
+  );
 }

@@ -11,7 +11,8 @@
  *   hiker or item (TODO(phase N) notes say where).
  */
 import { gainXp, loseXp } from '../xp';
-import { durabilityLeft, makeItem } from '../items/make';
+import { durabilityLeft, makeItem, qualityOf } from '../items/make';
+import { valueAt } from '../items/quality';
 import { loseDurability, loseUses, removeItem } from '../items/wear';
 import { noteGone } from '../items/gone';
 import { setUpShelterOn, shelterDeployments, shelterOn } from '../items/shelters';
@@ -19,7 +20,7 @@ import { ITEMS, TIER_3_ITEMS, findableItems } from '../../content';
 import { craftableItems } from '../../content/items';
 import { BALANCE } from '../../config/balance';
 import { CONDITIONS, NEGATIVE_CONDITIONS } from '../../content/conditions';
-import { categoriesOf, RESOURCES } from '../../content/resources';
+import { categoriesOf, CATEGORY_BY_ID, RESOURCES } from '../../content/resources';
 import { changeAbundance } from '../abundance';
 import { addCondition, hasCondition, removeCondition } from '../conditions';
 import { gainCaps, type ItemType } from '../effects';
@@ -60,13 +61,24 @@ export interface EffectRun {
   /** The tile's tier (I to V): Your Most takes all of it from Tier III. */
   tier?: number;
   /**
-   * A challenge's punishment (24-challenges-reset.md, section 2), with the
-   * backup rule: each thing it can't take costs 1 Energy instead; one that
-   * takes nothing at all costs `energy` instead; and a hiker who'd go below
-   * 0 Energy gains 1 injury instead, once per challenge (`injured`, shared
-   * across the challenge's sections).
+   * A challenge's punishment with the shortfall penalty
+   * (47-opportunities-and-new-challenges.md, section 1.2; it replaced the
+   * backup rule): a part that can't take all it asks gives the hiker the
+   * tier's penalty, once per hiker per challenge (`hit`); and a hiker who'd
+   * go below 0 Energy gains 1 injury instead, once per challenge
+   * (`injured`). Both are shared across the challenge's sections.
    */
-  backup?: { energy: number; injured: Set<HikerId> };
+  shortfall?: Shortfall;
+}
+
+/** The shortfall penalty's bookkeeping for one challenge. */
+export interface Shortfall {
+  /** The challenge's shown tier, I to V. */
+  tier: number;
+  /** Hikers who've had the penalty this challenge. */
+  hit: Set<HikerId>;
+  /** Hikers the Energy floor has already hurt this challenge. */
+  injured: Set<HikerId>;
 }
 
 type MoveTo = (
@@ -137,20 +149,20 @@ function matches(filter: ResourceFilter | undefined, id: ResourceId): boolean {
 }
 
 /**
- * Energy lost to a challenge's punishment. With the backup rule, a hiker who
+ * Energy lost to a challenge's punishment. With the Energy floor, a hiker who
  * would go below 0 gains 1 injury instead, once per challenge: the game's
  * own rule already turns hitting 0 Energy into an injury (and lifts their
  * stats), so the loss stops at 0 the first time, and at 1 after that.
  */
 function loseEnergy(state: GameState, run: EffectRun, h: Hiker, n: number, cause: string): void {
   if (n <= 0) return;
-  const backup = run.backup;
-  if (backup && h.stats.energy - n <= 0) {
-    if (backup.injured.has(h.id)) {
+  const floor = run.shortfall;
+  if (floor && h.stats.energy - n <= 0) {
+    if (floor.injured.has(h.id)) {
       if (h.stats.energy > 1) changeStat(state, h, 'energy', 1 - h.stats.energy, cause);
       return;
     }
-    backup.injured.add(h.id);
+    floor.injured.add(h.id);
     if (h.stats.energy > 0) changeStat(state, h, 'energy', -h.stats.energy, cause);
     else addInjury(state, h, cause);
     return;
@@ -158,15 +170,54 @@ function loseEnergy(state: GameState, run: EffectRun, h: Hiker, n: number, cause
   changeStat(state, h, 'energy', -n, cause);
 }
 
-/** The backup rule: each of `missing` things a punishment couldn't take costs 1 Energy. */
-function backupMissing(state: GameState, run: EffectRun, h: Hiker, missing: number, cause: string) {
-  if (run.backup && missing > 0) loseEnergy(state, run, h, missing, cause);
+const SF = BALANCE.challenges.shortfall;
+
+/** The tier penalty as words: "−4 Energy", "−4 Energy, Bleeding 2 phases", "2 injuries". */
+export function shortfallWords(tier: number): string {
+  const p = SF[Math.max(1, Math.min(5, tier)) as 1 | 2 | 3 | 4 | 5];
+  const parts: string[] = [];
+  if (p.injuries) parts.push(p.injuries === 1 ? '1 injury' : `${p.injuries} injuries`);
+  if (p.energy) parts.push(`−${p.energy} Energy`);
+  if (p.bleedingPhases) parts.push(`Bleeding ${p.bleedingPhases} phases`);
+  return parts.join(', ');
 }
 
-/** The backup rule: a punishment that took nothing at all costs X Energy for the tier. */
-function backupNothing(state: GameState, run: EffectRun, h: Hiker, cause: string) {
-  if (run.backup) loseEnergy(state, run, h, run.backup.energy, cause);
+/**
+ * The shortfall penalty (47, section 1.2): a part of the punishment couldn't
+ * take all it asked, so the hiker also gets the tier's penalty, once per
+ * challenge. Only for cards on the list (`run.shortfall`).
+ */
+function short(
+  state: GameState,
+  run: EffectRun,
+  h: Hiker,
+  what: string,
+  cause: string,
+  result: EffectResult,
+): void {
+  const sf = run.shortfall;
+  if (!sf || sf.hit.has(h.id) || h.status === 'abandoned') return;
+  sf.hit.add(h.id);
+  const tier = Math.max(1, Math.min(5, sf.tier)) as 1 | 2 | 3 | 4 | 5;
+  const p = SF[tier];
+  pushEvent(state, {
+    kind: 'shortfall',
+    hikerId: h.id,
+    what,
+    tier,
+    penalty: shortfallWords(tier),
+    cause,
+  });
+  for (let i = 0; i < (p.injuries ?? 0); i++) {
+    addInjury(state, h, cause);
+    result.injured.add(h.id);
+  }
+  if (p.energy) loseEnergy(state, run, h, p.energy, cause);
+  if (p.bleedingPhases) addCondition(state, h, 'bleeding', p.bleedingPhases, 'phases', cause);
 }
+
+/** A category's name, for the shortfall's line ("Food"). */
+const categoryName = (id: string) => CATEGORY_BY_ID.get(id as never)?.name ?? id;
 
 /** The resources a hiker has exactly this many of (or at least, with `atLeast`). */
 function heldAt(h: Hiker, test: (n: number) => boolean): ResourceId[] {
@@ -360,11 +411,11 @@ function applyToHiker(
         loseEnergy(state, run, h, n, cause);
         return;
       }
-      if (e.lose && e.stat === 'appetite') {
-        // The backup rule: Appetite they haven't got costs Energy.
-        const short = Math.max(0, n - h.stats.appetite);
+      // Morale that can't drop by the whole amount is a shortfall; Appetite
+      // isn't (below 0 is already an injury), and Energy has its floor.
+      if (e.lose && e.stat === 'morale' && n > h.stats.morale) {
         changeStat(state, h, e.stat, -n, cause);
-        backupMissing(state, run, h, short, cause);
+        short(state, run, h, 'Morale', cause, result);
         return;
       }
       changeStat(state, h, e.stat, e.lose ? -n : n, cause);
@@ -382,7 +433,7 @@ function applyToHiker(
       for (const id of lost) takeResource(h, id);
       logLost(state, h, lost, [], cause);
       result.touched.resources += lost.length;
-      backupMissing(state, run, h, want - lost.length, cause);
+      if (lost.length < want) short(state, run, h, 'resources', cause, result);
       return;
     }
     case 'loseCategory': {
@@ -391,7 +442,7 @@ function applyToHiker(
       for (const id of lost) takeResource(h, id);
       logLost(state, h, lost, [], cause);
       result.touched.resources += lost.length;
-      backupMissing(state, run, h, want - lost.length, cause);
+      if (lost.length < want) short(state, run, h, categoryName(e.category), cause, result);
       return;
     }
     case 'loseSingles': {
@@ -399,7 +450,7 @@ function applyToHiker(
       for (const id of lost) takeResource(h, id);
       logLost(state, h, lost, [], cause);
       result.touched.resources += lost.length;
-      if (!lost.length) backupNothing(state, run, h, cause);
+      if (!lost.length) short(state, run, h, 'resources', cause, result);
       return;
     }
     case 'loseBigStacks': {
@@ -407,14 +458,14 @@ function applyToHiker(
       for (const id of lost) takeResource(h, id);
       logLost(state, h, lost, [], cause);
       result.touched.resources += lost.length;
-      if (!lost.length) backupNothing(state, run, h, cause);
+      if (!lost.length) short(state, run, h, 'resources', cause, result);
       return;
     }
     case 'loseMost': {
       const counts = Object.entries(h.inventory.resources).filter(([, n]) => (n ?? 0) > 0);
       const top = Math.max(0, ...counts.map(([, n]) => n ?? 0));
       if (!top) {
-        backupNothing(state, run, h, cause);
+        short(state, run, h, 'resources', cause, result);
         return;
       }
       const id = pick(
@@ -479,7 +530,9 @@ function applyToHiker(
     }
     case 'stealItems': {
       // TODO(wyatt): from the bag, not clothes being worn.
-      const lost = shuffle(state.rng, [...h.inventory.bag]).slice(0, amount(e.count, ctx));
+      const want = amount(e.count, ctx);
+      const lost = shuffle(state.rng, [...h.inventory.bag]).slice(0, want);
+      if (lost.length < want) short(state, run, h, 'items', cause, result);
       if (!lost.length) return;
       h.inventory.bag = h.inventory.bag.filter((i) => !lost.includes(i));
       const ids = lost.map((i) => i.itemId);
@@ -499,14 +552,53 @@ function applyToHiker(
       );
       return;
     }
+    case 'loseBite': {
+      // Fly Swatter: a bite off a random food item, gone at none (47, section 1.3).
+      for (let k = 0; k < amount(e.count ?? 1, ctx); k++) {
+        const food = h.inventory.bag.filter((i) => isFood(i.itemId));
+        if (!food.length) {
+          short(state, run, h, 'food', cause, result);
+          return;
+        }
+        const item = pick(state.rng, food);
+        const def = ITEMS[item.itemId];
+        const full = Math.max(1, valueAt(def?.bites ?? 1, qualityOf(item)));
+        const left = Math.max(1, item.bitesLeft ?? full) - 1;
+        if (left > 0) {
+          item.bitesLeft = left;
+          continue;
+        }
+        removeItem(h, item.uid);
+        noteGone(state, item.itemId);
+        pushEvent(state, {
+          kind: 'itemGone',
+          hikerId: h.id,
+          itemId: item.itemId,
+          why: 'eaten',
+          cause,
+        });
+      }
+      return;
+    }
+    case 'fall': {
+      // A Fall (47, section 2): one of five conditions at random, for the tier's
+      // length. One they already have is refreshed, not doubled.
+      const F = BALANCE.challenges.fall;
+      const tier = Math.max(1, Math.min(5, run.tier ?? 1)) as 1 | 2 | 3 | 4 | 5;
+      const [n, unit] = F.length[tier];
+      addCondition(state, h, pick(state.rng, F.conditions), n, unit, cause);
+      return;
+    }
     case 'loseFood':
     case 'spoilFood': {
       const food = h.inventory.bag.filter((i) => isFood(i.itemId));
       let lost = food;
       if (e.op === 'spoilFood') lost = food.filter(() => roll(state.rng, e.chance));
-      else if (e.mode === 'count')
-        lost = shuffle(state.rng, food).slice(0, amount(e.count ?? 0, ctx));
-      else if (e.mode === 'each')
+      else if (e.mode === 'count') {
+        const want = amount(e.count ?? 0, ctx);
+        lost = shuffle(state.rng, food).slice(0, want);
+        if (lost.length < want) short(state, run, h, 'food', cause, result);
+      } else if (e.mode === 'each')
         lost = food.filter(() => roll(state.rng, chanceOf(e.chance ?? 0, ctx)));
       h.inventory.bag = h.inventory.bag.filter((i) => !lost.includes(i));
       logLost(
@@ -653,10 +745,12 @@ function applyOnce(
         logLost(state, h, mine, [], cause);
       }
       result.touched.resources += pool.length;
-      // The backup rule: what the party hadn't got costs Energy, shared out in turn.
-      const live = targets.filter((h) => h.status !== 'abandoned');
-      for (let k = 0; run.backup && live.length && k < want - pool.length; k++)
-        loseEnergy(state, run, live[k % live.length]!, 1, cause);
+      // The shortfall penalty: the party hadn't got enough, so each hiker
+      // punished gets it (Claude's call; only a switched-off cost card does this).
+      if (pool.length < want) {
+        const what = e.op === 'loseCategory' ? categoryName(e.category) : 'resources';
+        for (const h of targets) short(state, run, h, what, cause, result);
+      }
       return;
     }
     case 'loseAllOf': {
@@ -670,6 +764,11 @@ function applyOnce(
     }
     case 'loseItem': {
       const holders = targets.filter((h) => h.inventory.bag.length > 0);
+      // An item to lose with every bag empty: a shortfall (Crow Collector takes resources instead).
+      if (!holders.length && e.orResources === undefined) {
+        for (const h of targets) short(state, run, h, 'items', cause, result);
+        return;
+      }
       if (!holders.length) {
         // Crow Collector: with no item to take, random resources instead.
         if (e.orResources !== undefined) {

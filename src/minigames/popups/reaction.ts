@@ -606,16 +606,23 @@ const swatterBees = (s: MinigameSettings): boolean =>
   s.bees === 'on' || (s.bees !== 'off' && FSW.tiers[tierIn(s)].bees > 0);
 
 export const FLY_SWATTER_POPUP: GamePopup = {
+  // Each fly that gets through costs a bite of food; the fly limit fails the
+  // hiker (47-opportunities-and-new-challenges.md, section 1.3).
   howToPlay: (s) => {
-    const strikes = numOr(s, 'strikes', FSW.tiers[tierIn(s)].strikes);
+    const flies = FSW.fliesAllowed[tierIn(s)];
     return phrases(
-      `Circles pop up where flies are about to land. Tap each one before it shrinks away. One hiker at a time. **${strikes} strikes and you fail:** a fly that lands is a strike.`,
+      `Circles pop up where flies are about to land. Tap each one before it shrinks away. One hiker at a time. **Every fly that gets through costs a bite of food. If ${flies} get through, you fail.**`,
     );
   },
   rules(s) {
     const bees = swatterBees(s) && prepNumber(s, P_('smoke')) === 0;
+    const strikes = numOr(s, 'strikes', FSW.tiers[tierIn(s)].strikes);
     return rulesOf(
-      tierIn(s) >= 3 && line('Tapping where there’s no circle is a strike.', fromTier(3)),
+      tierIn(s) >= 3 &&
+        line(
+          `Tapping where there’s no circle is a strike. ${strikes} strikes and you fail.`,
+          fromTier(3),
+        ),
       bees && line('Leave the bee circles alone: tapping one is a strike.', fromTier(3)),
     );
   },
