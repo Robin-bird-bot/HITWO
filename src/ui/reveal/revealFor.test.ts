@@ -48,6 +48,13 @@ describe('47 section 3.1: the card the reveal deals', () => {
     expect(card).toMatchObject({ cardId: 'citro-tub', kind: 'opportunity' });
   });
 
+  it('Hot Springs shows its soaks on the face', () => {
+    const s = opened('hot-springs', 1);
+    const [card] = revealCardsFor(s.challenge!);
+    expect(card?.badge).toBe(`${s.challenge!.soaks} SOAKS`);
+    expect(renderToStaticMarkup(createElement(CardFace, { card: card! }))).toContain(card!.badge!);
+  });
+
   it('a Trial doesn’t reveal', () => {
     const trial = Object.values(CARDS).find((c) => c.kind === 'trial')!;
     expect(revealCardsFor({ ...opened('bee-attack').challenge!, cardId: trial.id })).toEqual([]);

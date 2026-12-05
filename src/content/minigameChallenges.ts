@@ -23,6 +23,11 @@ import { F, M, R, W, P, Y, cond, fromTier, listed, upToTier } from './cardBuilde
 export interface MinigameChallenge {
   id: string;
   name: string;
+  /**
+   * An opportunity game (47-opportunities-and-new-challenges.md, section 5):
+   * the pop-up says OPPORTUNITY, and nobody fails.
+   */
+  kind?: 'opportunity';
   /** I to V (the minigames' tiers, 15-challenge-tiers.md). */
   tier: Tier;
   /** Who takes part ("WHOLE PARTY", or the hikers on the tile), top right of the banner. */

@@ -78,8 +78,15 @@ export interface ResolveMinigameAction {
 /** The open challenge's card, if it's a minigame challenge. */
 export function openMinigameCard(open: OpenChallenge | undefined): ChallengeDef | undefined {
   const card = open && CARDS[open.cardId];
-  return card?.kind === 'challenge' && card.minigame ? card : undefined;
+  // A challenge, or an opportunity that plays a game (47, section 5.4).
+  return card && card.kind !== 'trial' && card.minigame ? card : undefined;
 }
+
+/** The open card, if it's a minigame challenge (not an opportunity). */
+const openMinigameChallenge = (open: OpenChallenge | undefined): ChallengeDef | undefined => {
+  const card = openMinigameCard(open);
+  return card?.kind === 'challenge' ? card : undefined;
+};
 
 /** A minigame card's version on a tile (or its first, or none): its settings and art. */
 export function versionOf(
@@ -122,7 +129,7 @@ export function validateResolveMinigame(
   action: ResolveMinigameAction,
 ): string | undefined {
   const open = state.challenge;
-  const card = openMinigameCard(open);
+  const card = openMinigameChallenge(open);
   if (!open || !card) return 'There’s no minigame challenge open.';
   const here = challengeHikers(state, open);
   const ids = new Set(here.map((h) => h.id));
@@ -221,7 +228,7 @@ function payGameCosts(
 
 export function applyResolveMinigame(state: GameState, action: ResolveMinigameAction): void {
   const open = state.challenge;
-  const card = openMinigameCard(open);
+  const card = openMinigameChallenge(open);
   if (!open || !card) throw new Error('applyResolveMinigame: no minigame challenge open');
   const here = challengeHikers(state, open);
   const game = card.minigame!;
@@ -325,7 +332,7 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
 export function passIfMastered(state: GameState): void {
   for (let guard = 0; guard < 10; guard++) {
     const open = state.challenge;
-    if (!open || open.alternative || open.looked || !openMinigameCard(open)) return;
+    if (!open || open.alternative || open.looked || !openMinigameChallenge(open)) return;
     open.looked = true;
     const here = challengeHikers(state, open);
     if (!fireMinigameOpen(state, here, open.tileId)) return;

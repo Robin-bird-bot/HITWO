@@ -7,6 +7,14 @@ import { applyDebug } from './actions/debug';
 import { applyChoose, applyResolve, validateChoose, validateResolve } from './challenges/resolve';
 import { applyAccept, validateAccept } from './challenges/trials';
 import { applyPress, validatePress } from './challenges/buttons';
+import {
+  applyCloseOpportunity,
+  applyResolveOpportunity,
+  applySoak,
+  validateCloseOpportunity,
+  validateResolveOpportunity,
+  validateSoak,
+} from './challenges/opportunity';
 import { applyMove, validateMove } from './actions/move';
 import {
   applyDrop,
@@ -164,6 +172,9 @@ export function validateAction(state: GameState, action: Action): string | null 
     'pickTrait',
     'resolveChallenge',
     'resolveMinigameChallenge',
+    'resolveMinigameOpportunity',
+    'closeOpportunity',
+    'soak',
     'chooseChallenge',
     'acceptTrial',
     'pressButton',
@@ -270,6 +281,12 @@ export function validateAction(state: GameState, action: Action): string | null 
       return validateResolve(state, action) ?? null;
     case 'resolveMinigameChallenge':
       return validateResolveMinigame(state, action) ?? null;
+    case 'resolveMinigameOpportunity':
+      return validateResolveOpportunity(state, action) ?? null;
+    case 'closeOpportunity':
+      return validateCloseOpportunity(state) ?? null;
+    case 'soak':
+      return validateSoak(state, action) ?? null;
     case 'infoboardPin':
     case 'infoboardFind':
       return validateInfoboard(state, action) ?? null;
@@ -439,6 +456,15 @@ export function applyAction(state: GameState, action: Action): GameState {
       break;
     case 'resolveMinigameChallenge':
       applyResolveMinigame(draft, action);
+      break;
+    case 'resolveMinigameOpportunity':
+      applyResolveOpportunity(draft, action);
+      break;
+    case 'closeOpportunity':
+      applyCloseOpportunity(draft);
+      break;
+    case 'soak':
+      applySoak(draft, action);
       break;
     case 'infoboardPin':
     case 'infoboardFind':

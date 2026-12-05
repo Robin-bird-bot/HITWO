@@ -23,9 +23,12 @@ const DRAG_PX = BALANCE.minigames.lineUp.dragStartPx;
 export function LineUp({
   hikers,
   initial,
+  why = 'The front of the line takes the most risk.',
   onGo,
 }: {
   hikers: readonly MinigameHiker[];
+  /** The line under the title (an opportunity has no risk: 47, section 5.2). */
+  why?: string;
   /** The order to start from (the last one, after Play again). */
   initial?: readonly string[];
   onGo(order: string[]): void;
@@ -124,7 +127,7 @@ export function LineUp({
     <PixelScreen ref={sceneRef}>
       <div className={`${ui.box} ${styles.title}`}>LINE UP</div>
       <p className={`${ui.text} ${styles.ask}`}>Who goes first? Drag to reorder.</p>
-      <p className={`${ui.muted} ${styles.why}`}>The front of the line takes the most risk.</p>
+      <p className={`${ui.muted} ${styles.why}`}>{why}</p>
 
       {shown.map((id, slot) => {
         const isDragged = dragging && order[dragging.from] === id;

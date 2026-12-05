@@ -6,7 +6,7 @@
  */
 import type { CategoryId } from '../../content/resources';
 import type { ItemType } from '../effects';
-import type { LineKind, NodeType, ResourceId, StatName } from '../types';
+import type { BiomeId, LineKind, NodeType, ResourceId, StatName } from '../types';
 
 export type ChallengeKind = 'challenge' | 'opportunity' | 'trial';
 export type Tier = 1 | 2 | 3;
@@ -138,6 +138,14 @@ export type ButtonDef = {
   | { kind: 'raiseRandom'; gives: readonly Effect[] }
   /** Reveal a connected tile's card, with a chance of injury (Old Firewatch Tower). */
   | { kind: 'revealConnected'; injury: Chance }
+  /**
+   * The presser gets these, with their own numbers rolled for the press
+   * (47-opportunities-and-new-challenges.md, section 7: Nap Time, the
+   * Berries, the Pill, Airlift).
+   */
+  | { kind: 'take'; gives: readonly Effect[] }
+  /** The presser goes when it closes, with the others who pressed (Secret Tunnel). */
+  | { kind: 'go' }
 );
 
 /** Which hikers an each-hiker card judges. */
@@ -460,6 +468,13 @@ export interface ChallengeDef extends BaseDef {
    * so they can come back as minigames or opportunities.
    */
   enabled?: false;
+  /**
+   * Only in these biomes (47-opportunities-and-new-challenges.md, section
+   * 9.3): it fits no tile anywhere else, and its biome's pool takes it first.
+   */
+  biomes?: readonly BiomeId[];
+  /** Hot Springs (47, section 7.8): soaks for anyone, rolled when it's found, instead of one use each. */
+  soaks?: true;
 }
 
 export interface TrialDef extends BaseDef {

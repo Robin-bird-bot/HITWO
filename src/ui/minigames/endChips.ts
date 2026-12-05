@@ -22,6 +22,7 @@ export const hasIcon = (c: Change): boolean => c.kind === 'resource' || c.kind =
 export function chipText(c: Change): string {
   if (hasIcon(c)) return signed(c.count ?? 0);
   if (c.kind === 'xp') return `${signed(c.count ?? 0)} XP`;
+  if (c.kind === 'caps') return `${signed(c.count ?? 0)} ${c.text}`;
   if (c.kind === 'item' || c.kind === 'uses') return `${c.text} ${signed(c.count ?? 0)}`;
   return c.text;
 }

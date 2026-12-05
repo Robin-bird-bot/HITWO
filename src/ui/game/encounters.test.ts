@@ -54,4 +54,15 @@ describe('47 section 15.4: which encounter buttons show', () => {
     expect(encountersFor(s, ash)).toEqual([]);
     expect(encountersFor(s, null)).toEqual([]);
   });
+
+  it('Hot Springs with soaks left, for a hiker who hasn’t acted', () => {
+    const { s, ash } = on('L', (x) => {
+      x.section.tiles.L!.revealedCard = { cardId: 'hot-springs', tier: 1, scale: 1, soaks: 3 };
+    });
+    expect(encountersFor(s, ash)).toEqual([
+      { kind: 'hotSprings', label: 'SOAK IN THE HOT SPRINGS · 3 LEFT', icon: 'flame' },
+    ]);
+    ash.acted = true;
+    expect(encountersFor(s, ash)).toEqual([]);
+  });
 });

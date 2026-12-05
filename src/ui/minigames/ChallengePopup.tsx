@@ -248,6 +248,8 @@ export function ChallengePopup({
   );
 
   const per = popup?.perHiker?.(base) ?? null;
+  // An opportunity game (47, section 5): its own words, and nobody fails.
+  const opportunity = challenge.kind === 'opportunity' || info?.category === 'opportunity';
   const ifFail = challenge.ifHit.length ? challenge.ifHit : (popup?.ifFail ?? []);
   const bars = popup?.bars(settings) ?? [];
   const how = popup?.howToPlay(settings) ?? [{ text: challenge.game.line }];
@@ -266,11 +268,13 @@ export function ChallengePopup({
         ref={win}
         className={styles.window}
         data-dimmed={dimmed || undefined}
-        aria-label={`${challenge.name} challenge`}
+        aria-label={`${challenge.name} ${opportunity ? 'opportunity' : 'challenge'}`}
         aria-hidden={dimmed || undefined}
       >
         <header className={styles.banner}>
-          <span className={styles.corner}>CHALLENGE · TIER {TIER_LABELS[challenge.tier]}</span>
+          <span className={styles.corner}>
+            {opportunity ? 'OPPORTUNITY' : 'CHALLENGE'} · TIER {TIER_LABELS[challenge.tier]}
+          </span>
           <h2 className={styles.name}>
             <span className={styles.diamond} aria-hidden="true">
               <MinigameIcon id={challenge.minigame} size={20} />
@@ -294,7 +298,7 @@ export function ChallengePopup({
                 src={challenge.poster}
                 id={challenge.id}
                 name={challenge.name}
-                kind="challenge"
+                kind={opportunity ? 'opportunity' : 'challenge'}
                 tier={challenge.tier}
               />
             </div>
@@ -392,7 +396,7 @@ export function ChallengePopup({
         >
           {ifFail.length > 0 && (
             <div className={styles.sec}>
-              <h3 className={styles.h}>IF YOU FAIL</h3>
+              <h3 className={styles.h}>{opportunity ? 'WHAT YOU WIN' : 'IF YOU FAIL'}</h3>
               <div className={styles.fail}>
                 {ifFail.map((f) => (
                   <span key={f.label} className={styles.failLine}>

@@ -61,7 +61,7 @@ import {
   type WeatherId,
 } from '../../engine';
 import { gameStore } from '../app/gameStore';
-import { ITEMS } from '../../content';
+import { CARDS, ITEMS } from '../../content';
 import { useUiMode } from '../app/uiMode';
 import { Backdrop } from '../backdrop/Backdrop';
 import { TrailLog } from '../log/TrailLog';
@@ -117,6 +117,7 @@ import { TrialDetails } from '../challenge/TrialWindow';
 import { showsResult, type ResultToShow } from '../challenge/showsResult';
 import { ChallengeWindow } from '../challenge/ChallengeWindow';
 import { CardReveal } from '../reveal/CardReveal';
+import { OpportunityWindow } from '../opportunity/OpportunityWindow';
 import { passedAsOpened, revealCardsFor, type PassedOpening } from '../reveal/revealFor';
 import { LevelUpScreen } from '../levelUp/LevelUpScreen';
 import { PresentFx } from '../presents/PresentFx';
@@ -203,13 +204,7 @@ import { SkillTrails } from '../trails/SkillTrails';
 import { PartyLevel } from '../trails/PartyLevel';
 import { useSkillTrails } from '../trails/useSkillTrails';
 import { MinigameFlow } from '../minigames/MinigameFlow';
-import {
-  changesOf,
-  minigameHikersFor,
-  outcomeOf,
-  popupFor,
-  spendsOf,
-} from '../challenge/minigameOnTile';
+import { changesOf, finishAction, minigameHikersFor, popupFor } from '../challenge/minigameOnTile';
 import { atTrailhead } from '../../engine/challenges/infoboard';
 import { debugEnabled } from '../debug/debugEnabled';
 import { useAutoPass, useShowPlaced } from '../debug/testingSettings';
@@ -822,6 +817,12 @@ export function GameScreen({
     : undefined;
   const revealKey = openChallenge ? `${openChallenge.tileId}#${opening?.id ?? 'x'}` : null;
   const [revealOpened, setRevealOpened] = useState<string | null>(null);
+  // A one-button opportunity or Hot Springs plays in its own window (47, section 7.1).
+  const openOpp = openChallenge ? CARDS[openChallenge.cardId] : undefined;
+  const oneButton =
+    openOpp?.kind === 'opportunity' && !openOpp.minigame && (!!openOpp.buttons || !!openOpp.soaks);
+  // Hot Springs from the encounter button (no card open).
+  const [springsTile, setSpringsTile] = useState<TileId | null>(null);
   const [revealGone, setRevealGone] = useState<string | null>(null);
   const reveals =
     !!openChallenge && revealCards.length > 0 && (!autoPass || !!openChallenge.alternative);
@@ -844,11 +845,16 @@ export function GameScreen({
   // Auto-pass minigames: everyone in the game passes without playing.
   useEffect(() => {
     if (!autoPass || !minigame) return;
-    dispatch({
-      type: 'resolveMinigameChallenge',
-      outcome: { passed: minigame.hikers.map((h) => h.id) },
-      spent: [],
-    });
+    // An opportunity game wins nothing; a challenge passes everyone.
+    dispatch(
+      minigame.challenge.kind === 'opportunity'
+        ? { type: 'resolveMinigameOpportunity', wins: {} }
+        : {
+            type: 'resolveMinigameChallenge',
+            outcome: { passed: minigame.hikers.map((h) => h.id) },
+            spent: [],
+          },
+    );
     // Only a new minigame challenge (or switching it on) passes it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [minigame, autoPass]);
@@ -2026,10 +2032,13 @@ export function GameScreen({
                   <EncounterButtons
                     encounters={encountersFor(state, selected)}
                     at={`${selected.id}@${selected.tileId}`}
-                    covered={windowOpen || !!loadingBiome || !!shopTile || infoboardOpen}
+                    covered={
+                      windowOpen || !!loadingBiome || !!shopTile || infoboardOpen || !!springsTile
+                    }
                     raised={!!nextStep(state)}
                     onPick={(e) => {
                       if (e.kind === 'infoboard') openInfoboard();
+                      else if (e.kind === 'hotSprings') setSpringsTile(selected.tileId);
                       else setShopTile(selected.tileId);
                     }}
                   />
@@ -2170,22 +2179,31 @@ export function GameScreen({
                   hikers={minigame.hikers}
                   settings={minigame.challenge.settings ?? {}}
                   onFinish={(result, spent, skipped) =>
-                    dispatch({
-                      type: 'resolveMinigameChallenge',
-                      outcome: outcomeOf(result, skipped),
-                      spent: spendsOf(spent),
-                    })
+                    dispatch(finishAction(state, result, spent, skipped))
                   }
                   changesFor={(result, spent, skipped) =>
-                    changesOf(state, {
-                      type: 'resolveMinigameChallenge',
-                      outcome: outcomeOf(result, skipped),
-                      spent: spendsOf(spent),
-                    })
+                    changesOf(state, finishAction(state, result, spent, skipped))
                   }
                 />
               )}
-              {state.challenge && !minigame && windowShows && (
+              {/* The one-button opportunities and Hot Springs (47, section 7.1). */}
+              {state.challenge && !minigame && windowShows && oneButton && (
+                <OpportunityWindow
+                  state={state}
+                  view={{ kind: 'open' }}
+                  onAct={(a) => (dispatch(a) ? (gameStore.getState() ?? undefined) : undefined)}
+                  onDone={() => dispatch({ type: 'closeOpportunity' })}
+                />
+              )}
+              {springsTile && !state.challenge && (
+                <OpportunityWindow
+                  state={state}
+                  view={{ kind: 'springs', tileId: springsTile }}
+                  onAct={(a) => (dispatch(a) ? (gameStore.getState() ?? undefined) : undefined)}
+                  onDone={() => setSpringsTile(null)}
+                />
+              )}
+              {state.challenge && !minigame && windowShows && !oneButton && (
                 <ChallengeWindow
                   state={state}
                   simple={simple}

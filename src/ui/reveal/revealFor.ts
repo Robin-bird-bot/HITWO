@@ -62,7 +62,10 @@ export function revealCardsFor(open: OpenChallenge): RevealCard[] {
   return ids.flatMap((id) => {
     const card = CARDS[id];
     if (!card || card.kind === 'trial') return [];
-    return [revealCard(card, tier, id === open.cardId ? open.version : undefined)];
+    const shown = revealCard(card, tier, id === open.cardId ? open.version : undefined);
+    // Hot Springs shows its soaks: "4 SOAKS" (47, section 7.8).
+    const soaks = card.soaks && id === open.cardId ? open.soaks : undefined;
+    return [soaks !== undefined ? { ...shown, badge: `${soaks} SOAKS` } : shown];
   });
 }
 

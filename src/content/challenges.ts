@@ -12,7 +12,13 @@
  * - Descriptions say "Placeholder text" until Wyatt writes them (descriptionPlaceholder).
  */
 import { BALANCE } from '../config/balance';
-import type { CardDef, ChallengeDef, Effect, TrialDef } from '../engine/challenges/types';
+import type {
+  ButtonDef,
+  CardDef,
+  ChallengeDef,
+  Effect,
+  TrialDef,
+} from '../engine/challenges/types';
 import {
   F,
   M,
@@ -38,113 +44,227 @@ import { MINIGAME_CHALLENGES } from './minigameChallenges';
 // Optional rewards: skipping one never costs anything. X ranges scale with the
 // section's tier. Nodes are Wyatt's first guess.
 
-const SLOTS = BALANCE.opportunities.slots;
 const DAYS = BALANCE.opportunities.conditionDays;
+const DEN = BALANCE.opportunities.predatorsDen;
+const SPRINGS = BALANCE.opportunities.hotSprings;
 const op = (input: Omit<ChallengeInput, 'kind' | 'penalty' | 'penaltyText'>): ChallengeDef =>
   ch({ ...input, kind: 'opportunity', penalty: [], penaltyText: [] });
 
-const OPPORTUNITIES: ChallengeDef[] = [
+/**
+ * A minigame opportunity (47-opportunities-and-new-challenges.md, section
+ * 6): everyone on the tile plays, one at a time, and keeps what they win.
+ */
+const opGame = (input: {
+  name: string;
+  game: string;
+  text: string;
+  /** No art yet: the placeholder poster until Wyatt paints one. */
+  art?: false;
+}): ChallengeDef =>
   op({
-    name: 'Citro Tub',
+    name: input.name,
     tier: 1,
     nodes: 'any',
     scope: 'each',
+    ...(input.art === false ? { art: false } : {}),
+    minigame: { game: input.game },
     cost: [],
-    spendAny: {
-      what: { stat: 'energy' },
-      readout: 'statAfter',
-      thresholds: [
-        // Citro Drink is switched off (Phase 10.6): Trail Mix instead. TODO(wyatt): or another food?
-        { atMost: 6, effects: [{ op: 'gainItem', itemId: 'trailMix' }] },
-        { atMost: 3, effects: [cond('energized', DAYS, 'days')] },
-      ],
-    },
-    costText: ['Each hiker may spend any amount of Energy.'],
-    rewardText: [
-      'Ending at 6 Energy or less: a Trail Mix (food card). Ending at 3 or less: also Energized.',
-    ],
+    costText: [],
+    rewardText: [input.text],
+  });
+
+/**
+ * A one-button opportunity (47, section 7): one button per hiker; each
+ * hiker can press it once and gets their own numbers.
+ */
+const opButton = (
+  label: string,
+  gives: readonly Effect[],
+  kind: 'take' | 'go' = 'take',
+): ButtonDef[] =>
+  kind === 'go'
+    ? [{ id: 'go', label, per: 'hiker', max: 1, kind: 'go' }]
+    : [{ id: 'take', label, per: 'hiker', max: 1, kind: 'take', gives }];
+
+const OPPORTUNITIES: ChallengeDef[] = [
+  // ── The minigame opportunities (section 6) ──
+  opGame({
+    name: 'Rocco’s Shell Game',
+    game: 'roccoShellGame',
+    art: false,
+    text: 'Rocco hides a prize under one bin and shuffles. Find it to win it, then take it or go double or nothing (up to 3 times).',
   }),
-  op({
-    name: 'Mysterious Berries',
-    tier: 1,
-    nodes: [F],
-    scope: 'select',
-    rolls: { appetite: Y(1, 6) },
-    cost: [],
-    costText: ['Pick who eats the berries.'],
-    reward: [
-      { op: 'stat', stat: 'appetite', delta: 'appetite' },
-      { op: 'randomCondition', duration: DAYS, unit: 'days', chance: 0.5 },
-    ],
-    rewardText: [
-      'Each one gains {appetite} Appetite, with a 50% chance to gain a random negative condition.',
-    ],
+  opGame({
+    name: 'Resource Memory',
+    game: 'resourceMemory',
+    art: false,
+    text: 'Match pairs of resources: every pair you find is yours. A wrong guess costs a life (4 lives).',
   }),
+  opGame({
+    name: 'Snake Slots',
+    game: 'snakeSlots',
+    text: 'The first spin is free. Each spin after that costs 1 random resource from your pack. Cash out any time, but three snakes steal a prize back. Up to 5 spins.',
+  }),
+  opGame({
+    name: 'Pinecone Plinko',
+    game: 'pineconePlinko',
+    art: false,
+    text: 'Drop 3 pinecones. The middle slots are easy to hit; the edge slots are rare and pay the most.',
+  }),
+  opGame({
+    name: 'Citro Tub',
+    game: 'citroTub',
+    text: 'Fish drinks out of the ice tub: cast, wait for the dip, then reel it in without snapping the line. 3 casts.',
+  }),
+  opGame({
+    name: 'Abandoned Ranger Station',
+    game: 'abandonedStation',
+    text: 'Search the dark station with your headlamp before time runs out (45 s). Keep whatever you find.',
+  }),
+
+  // ── The one-button opportunities (section 7) ──
   op({
     name: 'Secret Tunnel',
     tier: 1,
     nodes: [M],
-    scope: 'select',
+    scope: 'each',
     moves: true,
     cost: [],
-    costText: ['Pick who goes through the tunnel.'],
+    buttons: opButton('GO THROUGH', [], 'go'),
     reward: [{ op: 'move', how: 'tunnel' }],
+    costText: [],
     rewardText: [
-      'They move together to a random tile in the next row up, at no Appetite cost. That tile’s challenge triggers.',
-    ],
-  }),
-  op({
-    name: 'Nap Time',
-    tier: 1,
-    nodes: 'any',
-    scope: 'select',
-    cost: [],
-    costText: ['Pick who takes a nap.'],
-    reward: [{ op: 'stat', stat: 'energy', delta: 2 }, cond('napping', 1, 'phases')],
-    rewardText: [
-      'Each one gains 2 Energy, but next phase they can’t move, be moved, scavenge, Tend or craft.',
+      'Everyone who goes moves together to a random tile in the next row up, at no Appetite cost. That tile’s challenge triggers.',
     ],
   }),
   op({
     name: 'Airlift',
     tier: 1,
     nodes: 'any',
-    scope: 'select',
+    scope: 'each',
     anyTile: true,
     moves: true,
     cost: [],
-    costText: ['Pick hikers on any tile to fly back to the start of this biome.'],
-    reward: [
+    buttons: opButton('CALL THE HELICOPTER', [
       { op: 'move', how: 'trailhead' },
       { op: 'cureInjury', count: 1 },
       { op: 'cureConditions' },
       { op: 'refill', stat: 'appetite' },
+    ]),
+    costText: [],
+    rewardText: [
+      'Hikers on any tile can fly back to the start of this biome. Each one cures 1 injury and all conditions, and their Appetite refills.',
     ],
-    rewardText: ['Each one cures 1 injury and all conditions, and their Appetite refills.'],
   }),
   op({
-    name: 'Abandoned Ranger Station',
+    name: 'Nap Time',
     tier: 1,
     nodes: 'any',
     scope: 'each',
-    rolls: { pct: X(65, 75) },
     cost: [],
-    spendAny: {
-      what: { stat: 'energy' },
-      readout: 'tries',
-      every: {
-        n: 2,
-        chance: 'pct',
-        effects: [{ op: 'gainItem', itemTypes: ['tool', 'clothes'], orBlueprint: true }],
-      },
-    },
-    costText: ['Each hiker may spend Energy to search the station.'],
+    buttons: opButton('TAKE A NAP', [
+      { op: 'stat', stat: 'energy', delta: 2 },
+      cond('napping', 1, 'phases'),
+    ]),
+    costText: [],
     rewardText: [
-      'For every 2 Energy spent, a {pct}% chance to find a random tool, clothing item or blueprint.',
+      'Gain 2 Energy, but next phase you can’t move, be moved, scavenge, Tend or craft.',
     ],
   }),
   op({
+    name: 'Mysterious Berries',
+    tier: 1,
+    nodes: [F],
+    scope: 'each',
+    rolls: { appetite: Y(1, 6) },
+    cost: [],
+    buttons: opButton('EAT THE BERRIES', [
+      { op: 'stat', stat: 'appetite', delta: 'appetite' },
+      { op: 'randomCondition', duration: DAYS, unit: 'days', chance: 0.5 },
+    ]),
+    costText: [],
+    rewardText: [
+      'Gain {appetite} Appetite, with a 50% chance to gain a random negative condition for 1 day.',
+    ],
+  }),
+  op({
+    name: 'Predator’s Den',
+    tier: 1,
+    nodes: [W],
+    scope: 'each',
+    // Wyatt (Dec 4): 1–4 Appetite a press, rolled for each press.
+    rolls: { appetite: Y(DEN.appetite[0], DEN.appetite[1]) },
+    cost: [],
+    buttons: [
+      {
+        id: 'den',
+        label: '+APPETITE',
+        per: 'hiker',
+        max: DEN.presses,
+        kind: 'raiseRandom',
+        gives: [{ op: 'stat', stat: 'appetite', delta: 'appetite' }],
+      },
+    ],
+    costText: [],
+    rewardText: [
+      'Gain {appetite} Appetite a press, up to 3 times. Each press, a random unrevealed tile in this biome gets a challenge 1 tier higher.',
+    ],
+  }),
+  op({
+    name: 'Mysterious Pill',
+    tier: 1,
+    nodes: 'any',
+    scope: 'each',
+    cost: [],
+    buttons: opButton('TAKE THE PILL', [
+      {
+        op: 'randomCondition',
+        duration: DAYS,
+        unit: 'days',
+        from: [
+          'sleepy',
+          'nauseous',
+          'bored',
+          'blind',
+          'brainFog',
+          'ringingEars',
+          'refreshed',
+          'full',
+          'energized',
+          'sated',
+          'lucky',
+          'motivated',
+        ],
+      },
+    ]),
+    costText: [],
+    rewardText: ['Gain a random condition for 1 day, good or bad.'],
+  }),
+  // Hot Springs (section 7.8): the only biome opportunity, with soaks for anyone.
+  op({
+    name: 'Hot Springs',
+    tier: 1,
+    nodes: 'any',
+    scope: 'each',
+    art: false,
+    biomes: ['alpine', 'glacierFields', 'lavaLands'],
+    soaks: true,
+    cost: [],
+    reward: [
+      { op: 'stat', stat: 'energy', delta: SPRINGS.energy },
+      { op: 'stat', stat: 'morale', delta: SPRINGS.morale },
+      cond('refreshed', SPRINGS.refreshedDays, 'days'),
+    ],
+    costText: [],
+    rewardText: [
+      'Soak instead of acting this phase: gain 2 Energy and 3 Morale, and Refreshed for 1 day. {soaks} soaks left; then the spring is gone.',
+    ],
+  }),
+
+  // ── Switched off (section 5.1): they stay in the file. ──
+  op({
     name: 'Snake Salesman',
+    enabled: false,
     tier: 1,
     nodes: 'any',
     scope: 'party',
@@ -167,6 +287,7 @@ const OPPORTUNITIES: ChallengeDef[] = [
   }),
   op({
     name: 'Hikers Exchange',
+    enabled: false,
     tier: 1,
     nodes: 'any',
     scope: 'party',
@@ -181,6 +302,7 @@ const OPPORTUNITIES: ChallengeDef[] = [
   }),
   op({
     name: 'Old Trail Sign',
+    enabled: false,
     tier: 1,
     nodes: 'any',
     scope: 'each',
@@ -196,6 +318,7 @@ const OPPORTUNITIES: ChallengeDef[] = [
   }),
   op({
     name: 'Old Firewatch Tower',
+    enabled: false,
     tier: 1,
     nodes: [F, M],
     scope: 'each',
@@ -208,49 +331,8 @@ const OPPORTUNITIES: ChallengeDef[] = [
     rewardText: ['Each reveal has a {pct}% chance to give the climber an injury.'],
   }),
   op({
-    name: 'Snake Slots',
-    tier: 1,
-    nodes: 'any',
-    scope: 'each',
-    cost: [],
-    buttons: [
-      {
-        id: 'pull',
-        label: 'PULL',
-        per: 'hiker',
-        // Wyatt, Nov 6: at most 5 pulls per hiker.
-        max: 5,
-        kind: 'slots',
-        pay: [
-          { stat: 'energy', amount: 2 },
-          { stat: 'appetite', amount: 2 },
-          { stat: 'morale', amount: 3 },
-        ],
-        table: [
-          { weight: 2, label: 'a Tier III item!', effects: [{ op: 'gainItem', tier3: true }] },
-          { weight: 3, label: 'a shelter', effects: [{ op: 'gainItem', itemType: 'shelter' }] },
-          { weight: 7, label: 'a random item', effects: [{ op: 'gainItem' }] },
-          {
-            weight: 3,
-            label: 'a lot of caps!',
-            effects: [{ op: 'gainCaps', count: SLOTS.lotOfCaps }],
-          },
-          {
-            weight: 10,
-            label: 'several resources',
-            effects: [{ op: 'gainResources', count: SLOTS.severalResources }],
-          },
-          { weight: 15, label: '1 random resource', effects: [{ op: 'gainResources', count: 1 }] },
-          { weight: 30, label: 'a few caps', effects: [{ op: 'gainCaps', count: SLOTS.fewCaps }] },
-          { weight: 30, label: 'nothing', effects: [] },
-        ],
-      },
-    ],
-    costText: ['Pull the lever: 2 Energy, 2 Appetite or 3 Morale a pull, up to 5 pulls each.'],
-    rewardText: ['Anything from nothing to a Tier III item.'],
-  }),
-  op({
     name: 'Ruins',
+    enabled: false,
     tier: 1,
     nodes: 'any',
     scope: 'party',
@@ -260,28 +342,8 @@ const OPPORTUNITIES: ChallengeDef[] = [
     rewardText: ['Build a random shelter on this tile.'],
   }),
   op({
-    name: 'Predator’s Den',
-    tier: 1,
-    nodes: [W],
-    scope: 'each',
-    cost: [],
-    buttons: [
-      {
-        id: 'den',
-        label: '+1 APPETITE',
-        per: 'hiker',
-        max: 3,
-        kind: 'raiseRandom',
-        gives: [{ op: 'stat', stat: 'appetite', delta: 1 }],
-      },
-    ],
-    costText: ['Each hiker may gain 1 Appetite, up to 3 times.'],
-    rewardText: [
-      'Each time, a random unrevealed tile in this biome gets a challenge 1 tier higher.',
-    ],
-  }),
-  op({
     name: 'Predator Bait',
+    enabled: false,
     tier: 1,
     nodes: [W],
     scope: 'party',
@@ -294,6 +356,7 @@ const OPPORTUNITIES: ChallengeDef[] = [
   }),
   op({
     name: 'Hungry Animals',
+    enabled: false,
     tier: 1,
     nodes: [W, F],
     scope: 'party',
@@ -309,6 +372,7 @@ const OPPORTUNITIES: ChallengeDef[] = [
   }),
   op({
     name: 'Raccoon Friend',
+    enabled: false,
     tier: 1,
     nodes: [F, W],
     scope: 'one',
@@ -319,36 +383,6 @@ const OPPORTUNITIES: ChallengeDef[] = [
     rewardText: [
       'For the next {nights} nights, a 75% chance each night to receive a random resource.',
     ],
-  }),
-  op({
-    name: 'Mysterious Pill',
-    tier: 1,
-    nodes: 'any',
-    scope: 'select',
-    cost: [],
-    costText: ['Pick who takes the pill.'],
-    reward: [
-      {
-        op: 'randomCondition',
-        duration: DAYS,
-        unit: 'days',
-        from: [
-          'sleepy',
-          'nauseous',
-          'bored',
-          'blind',
-          'brainFog',
-          'ringingEars',
-          'refreshed',
-          'full',
-          'energized',
-          'sated',
-          'lucky',
-          'motivated',
-        ],
-      },
-    ],
-    rewardText: ['Each one gains a random condition for 1 day, good or bad.'],
   }),
 ];
 

@@ -64,6 +64,7 @@ export function PlayStage({
       <LineUp
         hikers={hikers}
         initial={order}
+        {...(info.category === 'opportunity' ? { why: 'Everyone gets a turn.' } : {})}
         onGo={(next) => {
           setOrder(next);
           setStep('game');

@@ -1,0 +1,320 @@
+/* The one-button opportunities' window (47, section 7.1). Stage px. */
+.window {
+  left: 220px;
+  top: 110px;
+  width: 1160px;
+  min-height: 640px;
+  box-sizing: border-box;
+}
+
+.body {
+  position: relative;
+  display: flex;
+  gap: 36px;
+  margin-top: 18px;
+}
+
+.posterSide {
+  flex: none;
+}
+
+/* The poster card (2:3) in a cream frame. */
+.poster {
+  position: relative;
+  width: 260px;
+  height: 390px;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 3px solid #2b2520;
+  background: #fbf4e2;
+  box-shadow: 0 5px 0 #2b2520;
+  overflow: hidden;
+}
+
+.poster > *:first-child {
+  overflow: hidden;
+}
+
+.side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.words {
+  margin: 0;
+  font: 400 20px/1.45 var(--font-body);
+  color: #2b2520;
+}
+
+.soaks {
+  align-self: flex-start;
+  padding: 5px 10px;
+  font-size: 14px;
+  color: #fff6e4;
+  background: #2f6fa8;
+  border: 3px solid #2b2520;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 18px;
+  margin-top: 6px;
+}
+
+.slot {
+  position: relative;
+}
+
+/* A hiker's big button, in their color. */
+.hiker {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  height: 84px;
+  padding: 0 16px 0 12px;
+  border: 3px solid #2b2520;
+  background: color-mix(in srgb, var(--c) 30%, #f6eedb);
+  box-shadow:
+    inset 8px 0 0 var(--c),
+    0 5px 0 #2b2520;
+  color: #2b2520;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hiker:hover:not(:disabled),
+.hiker:focus-visible {
+  background: color-mix(in srgb, var(--c) 42%, #fff6e4);
+  outline: none;
+}
+
+.hiker:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 8px 0 0 var(--c),
+    0 2px 0 #2b2520;
+}
+
+.hiker:disabled {
+  cursor: default;
+  background: #e9e0cc;
+  box-shadow:
+    inset 8px 0 0 color-mix(in srgb, var(--c) 45%, #9c9585),
+    0 5px 0 #2b2520;
+}
+
+.hiker:disabled .who b {
+  color: #8a8172;
+}
+
+.hiker[data-state='going'] .who b {
+  color: #2f6fa8;
+}
+
+.token {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--c);
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.who > span {
+  font-size: 12px;
+  color: #5e5347;
+}
+
+.who b {
+  font: 400 22px/1.1 var(--font-slab);
+  white-space: nowrap;
+}
+
+.left {
+  margin-left: auto;
+  font-size: 12px;
+  color: #5e5347;
+}
+
+/* What a press gave: chips that rise off the button and fade. */
+.flight {
+  position: absolute;
+  left: 76px;
+  bottom: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+  animation: flyUp 1.6s ease-out both;
+}
+
+.chip {
+  padding: 4px 8px;
+  font-size: 13px;
+  color: #fff6e4;
+  background: #3e8f5c;
+  border: 2px solid #2b2520;
+  white-space: nowrap;
+}
+
+@keyframes flyUp {
+  0% {
+    opacity: 0;
+    transform: translate(-120px, 40px) scale(0.6);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1.05);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(0, -10px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, -24px) scale(1);
+  }
+}
+
+/* Each opportunity's little effect over the poster. */
+.flourish {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  font: 400 54px/1 var(--font-slab);
+  white-space: nowrap;
+  color: #fff6e4;
+  text-shadow:
+    0 3px 0 #2b2520,
+    0 0 14px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  animation: rise 1.4s ease-out both;
+}
+
+.flourish[data-look='splat'] {
+  color: #b23a6b;
+  animation-name: splat;
+}
+
+.flourish[data-look='growl'] {
+  color: #c1502e;
+  animation-name: growl;
+}
+
+.flourish[data-look='spin'] {
+  animation-name: spin;
+}
+
+.flourish[data-look='tunnel'] {
+  animation-name: drop;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 30px);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -90px);
+  }
+}
+
+@keyframes splat {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(0.2);
+  }
+  25% {
+    transform: translate(-50%, 0) scale(1.6);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(1.8);
+  }
+}
+
+@keyframes growl {
+  0%,
+  30% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  10% {
+    transform: translate(calc(-50% - 6px), 0);
+  }
+  20% {
+    transform: translate(calc(-50% + 6px), 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(-50% + 260px), -200px) scale(0.5);
+  }
+}
+
+@keyframes spin {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0) rotate(0) scale(0.5);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, 0) rotate(540deg) scale(1.3);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, 0) rotate(720deg) scale(1);
+  }
+}
+
+@keyframes drop {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -40px);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, 80px) scale(0.4);
+  }
+}
+
+.foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 26px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flourish {
+    display: none;
+  }
+
+  .flight {
+    animation-name: fadeOnly;
+  }
+}
+
+@keyframes fadeOnly {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  85% {
+    opacity: 1;
+  }
+}

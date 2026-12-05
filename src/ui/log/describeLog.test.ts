@@ -222,19 +222,21 @@ describe('trail log sentences', () => {
     expect(lines.some((l) => /^Old Firewatch Tower: Ash revealed a tile/.test(l))).toBe(true);
   });
 
-  it('say who took part in a pick card, and what didn’t fit in a full pack', () => {
+  it('say who took an opportunity, who soaked, and what didn’t fit in a full pack', () => {
+    // 47, section 7: each hiker presses for themselves.
     const berries = run(fixtureGame({ challenges: true }), {
       type: 'debug',
       op: { kind: 'openChallenge', cardId: 'mysterious-berries', tileId: 'T' },
     });
-    const ids = berries.hikers.filter((h) => h.tileId === 'T').map((h) => h.id);
-    const done = run(berries, {
-      type: 'resolveChallenge',
-      sections: ids.map((id, i) => ({ hikerId: id, pay: i === 0, gifts: [] })),
+    const done = run(berries, { type: 'pressButton', button: 'take', hikerId: 'ash' });
+    expect(texts(done)).toContain('Mysterious Berries: Ash took it.');
+    const springs = run(fixtureGame({ challenges: true }), {
+      type: 'debug',
+      op: { kind: 'openChallenge', cardId: 'hot-springs', tileId: 'T' },
     });
-    const line = texts(done).find((l) => l.startsWith('Mysterious Berries:'));
-    expect(line).toMatch(/took part/);
-    expect(line).toMatch(/sat out/);
+    expect(texts(run(springs, { type: 'soak', hikerId: 'ash' }))).toContain(
+      'Ash soaked in the hot springs: +2 Energy, +3 Morale, Refreshed.',
+    );
 
     // A gain with no room left says so.
     const full = fixtureGame();
