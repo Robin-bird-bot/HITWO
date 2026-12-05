@@ -63,7 +63,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `card.discard` | Cards that weren't taken slide away. | A swish going down. | Made |
 | `card.shuffle` | A deck is shuffled (a reroll, a new deal). | A riffle: a run of tiny card clicks that speeds up. | Made |
 | `card.rare` | A rare card shows (a glow on a face-down card, a Tier II+ item). | A glassy shimmer that rises. | Made |
-| `card.challenge` | A challenge card slides in from the top, flips and zooms in. | A longer slide, a thump as it lands, then a flip snap. | Made |
+| `card.challenge` | A challenge card slides in from the top, flips and zooms in. Not played since the Dec 4 card reveal, whose stings (`reveal.*`, 47 section 3.3) replace it. | A longer slide, a thump as it lands, then a flip snap. | Made |
 
 ### Phase 12 UI
 

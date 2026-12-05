@@ -177,6 +177,14 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 
 - **Trimmed item and resource icons** (`public/assets/items/trim/`, `public/assets/resources/trim/`): copies of every item and resource icon cropped to its drawing with a 4% margin, so a fixed box shows them at about the same size (44-phase-12g.md, section 9.1). Written by `tools/art/trim_icons.py` (Python 3 and Pillow); run it again whenever art is added, and commit the copies with the art. The Ranger Station's shelf loads them via `ASSETS.itemTrim(art)` and `ASSETS.resourceTrim(id)`.
 
+## Dec 4: the card reveal
+
+- **Card backs** (`public/assets/cards/backs/`, `47-opportunities-and-new-challenges.md`, section 3.2): `challenge-1.webp` to `challenge-5.webp` and `opportunity-1.webp` to `opportunity-5.webp`, 560 × 784 (2× a 280 × 392 card) with transparent rounded corners. Wyatt's design, drawn by `docs/mockups/cards/backs2.html` (`?one=c3` draws one card). The game shows them as images.
+- **Reveal stings** (`public/assets/audio/sfx/`, `.ogg` and `.mp3`, 1.7–2 s each, leveled to the other sounds): `reveal-challenge-1` to `-5` (a cinematic tom, a taiko hit, then war drums with orchestra stabs) and `reveal-opportunity-1` to `-3` (arpeggio runs, low to high). Manifest ids `reveal.challenge.1`–`5` and `reveal.opportunity.1`–`3`; they replace `card.challenge` at the reveal's "!".
+- **Credits, "reveal stings":** Freesound and Pixabay drum hits, orchestra hits (freesound_community, "orchestra hit A7–A8") and an arpeggio loop, cropped and layered. Wyatt found them (also in `tools/audio/rec/CREDITS.md`).
+- **Two more UNDERTALE placeholders** (`public/assets/audio/music/`, `47`, section 4.1): `ut-its-showtime` (It's Showtime!, the opportunities) and `ut-spookwave` (Spookwave, the spooky games), by Toby Fox, like the others in `40-music-placeholders.md`. Deleting them and their manifest entries falls back to what played before.
+- **Posters** (`public/assets/posters/<card id>.webp`, `47`, section 10): Wyatt is painting the new cards' posters. A card with no art yet points at this path and shows a placeholder poster drawn in code (its back's color, faint contour lines, the name, POSTER COMING SOON) until the file is there, so each one drops in with no code change. None are there yet.
+
 ## Still missing
 
 - **Bigger icon:** a hi-res mushroom.

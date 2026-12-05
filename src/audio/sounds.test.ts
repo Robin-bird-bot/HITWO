@@ -115,8 +115,8 @@ describe('the game’s sounds from its log (32-audio-system.md, section 6)', () 
       game,
       1,
     );
-    expect(cues[0]).toEqual({ id: 'map.challengeLand', delay: 1 });
-    expect(cues[1]?.delay).toBeCloseTo(1 + BALANCE.audio.challengeCardDelaySec);
+    // The card's sting moved to the reveal's "!" (47, section 3.3): only the landing is cued.
+    expect(cues).toEqual([{ id: 'map.challengeLand', delay: 1 }]);
   });
 });
 

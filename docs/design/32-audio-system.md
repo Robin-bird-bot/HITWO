@@ -162,7 +162,7 @@ Which minigame plays which piece is in `34`'s "Where it plays". A game with no p
 - **The shared minigame flow:** `chal.start` on Play, then `mg.count` three times and `mg.go`; `mg.turn` on each hiker's turn; `mg.tick` in the last 5 seconds of any clock; `mg.timeUp`; `mg.hikerPassed` or `mg.hikerFailed`; on the end screen `mg.passed` or `mg.failed`, then `mg.stamp` as the stamp lands; `mg.punish` when the punishment applies.
 - **Each game's own sounds:** the Minigame signatures table. Loops (`fly.buzz`, `bear.snore`, `dodge.bees`, `dodge.ants`, `train.crossing`, `trails.offTrail`, `ghost.heartbeat`) play with `loop()` while their thing is on screen.
 - **Night events:** `night.nuisance`, `night.danger` or `night.eerie` when the event opens (the groups are in the list); then, [0.6 s] later, the creature's own sound if it has a file. `night.good` or `night.bad` at the end.
-- **The challenge card:** `map.challengeLand` when the hiker arrives, then `card.challenge` as the card slides in.
+- **The challenge card:** `map.challengeLand` when the hiker arrives, then the card reveal's sting at its "!" (`reveal.challenge.1`–`5`, `reveal.opportunity.1`–`3`; `47-opportunities-and-new-challenges.md`, section 3.3). `card.challenge` no longer plays there.
 - **Packing:** the machines keep their code sounds (now on the `sfx` bus); `res.bundleBurst` when the bundles burst; `hike.start` as the map appears.
 - **The infoboard:** `infoboard.clink` where `InfoboardWindow.tsx` says "The clink waits for the game's audio".
 - **The end:** `hike.summit` or `hike.over`, and `hike.tally` for each point counted.

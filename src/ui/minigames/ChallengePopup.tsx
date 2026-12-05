@@ -58,6 +58,7 @@ import {
   WhoPanel,
   type PanelAt,
 } from './PrepareParts';
+import { Poster } from '../reveal/Poster';
 import styles from './ChallengePopup.module.css';
 
 const CATEGORY: Readonly<Record<string, string>> = {
@@ -287,12 +288,15 @@ export function ChallengePopup({
         {/* Left: the poster and chips, how to play and its rules, the controls. */}
         <div className={`${styles.col} ${styles.left}`}>
           <div className={styles.intro}>
-            <div className={styles.poster}>
-              {challenge.poster ? (
-                <img src={challenge.poster} alt="" draggable={false} />
-              ) : (
-                <span className={styles.noPoster} />
-              )}
+            {/* The card reveal lifts its card into this spot (47, section 3.1). */}
+            <div className={styles.poster} data-reveal-target="">
+              <Poster
+                src={challenge.poster}
+                id={challenge.id}
+                name={challenge.name}
+                kind="challenge"
+                tier={challenge.tier}
+              />
             </div>
             <div>
               {challenge.flavor && <p className={styles.flavor}>{challenge.flavor}</p>}

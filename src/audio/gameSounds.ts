@@ -239,8 +239,8 @@ export function cuesFor(
         addOnce('map.reveal');
         break;
       case 'challengeOpened':
+        // The card reveal plays its tier's sting at the "!" (47, section 3.3).
         addOnce('map.challengeLand', walkSec);
-        addOnce('card.challenge', walkSec + A.challengeCardDelaySec);
         break;
       case 'scavenge':
         gained.push(...e.resources);

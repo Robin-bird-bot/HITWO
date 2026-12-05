@@ -7,16 +7,12 @@
  * - **Banner:** the challenge's name and tier; on the right, the hikers on
  *   the tile.
  * - **Poster:** Wyatt's painted poster when there is one, otherwise its art
- *   for now (the challenge picture, cropped to 2:3 by the frame).
+ *   for now (the challenge picture, cropped to 2:3 by the frame), otherwise
+ *   the placeholder poster (47, section 10).
  * - **IF YOU FAIL:** the punishment, with its numbers rolled.
  */
 import { voiceOf } from '../../content/roster';
-import { asset } from '../../config/assets';
-import {
-  CHALLENGE_OPTIONS,
-  POSTERS,
-  type MinigameChallenge,
-} from '../../content/minigameChallenges';
+import { CHALLENGE_OPTIONS, type MinigameChallenge } from '../../content/minigameChallenges';
 import {
   applyAction,
   challengeHikers,
@@ -28,17 +24,13 @@ import {
   type PrepSpend,
 } from '../../engine';
 import { freePrepareSlots } from '../../engine/effects';
-import {
-  minigameSettings,
-  openMinigameCard,
-  prepPack,
-  versionOf,
-} from '../../engine/challenges/minigame';
+import { minigameSettings, openMinigameCard, prepPack } from '../../engine/challenges/minigame';
 import { MINIGAME_BY_ID } from '../../minigames/catalog';
 import type { Spent } from '../../minigames/prepare';
 import type { MinigameHiker, MinigameResult, Tier } from '../../minigames/types';
 import { minigameHiker } from '../../minigames/hikers';
 import { cardText } from './cardText';
+import { posterFor } from '../reveal/posterPath';
 import { changesBetween, type Change } from '../../engine/changes';
 
 /** "Alpha Dog: Pearl sits this one out." for each hiker on the tile who does (42, section 15). */
@@ -56,8 +48,8 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
   if (!card?.minigame) return undefined;
   const game = MINIGAME_BY_ID.get(card.minigame.game);
   const tier = Math.max(1, Math.min(5, open.shownTier ?? open.tier)) as Tier;
-  const art = versionOf(card, open.version)?.artFile ?? card.artFile ?? card.id;
-  const poster = POSTERS[card.id] ?? (card.art ? asset(`challenges/${art}.jpg`) : undefined);
+  // Its poster, its old art, or its own poster path (the placeholder until Wyatt's file is there).
+  const poster = posterFor(card, open.version);
   const here = challengeHikers(state, open);
   // Rule Changer II: the first Prepare slots filled cost nothing.
   const free = freePrepareSlots(state, here);

@@ -86,7 +86,7 @@ import {
 import { useTooltip } from '../layout/Tooltip';
 import styles from './ChallengeWindow.module.css';
 import { HikerPortrait } from '../hikers/HikerPortrait';
-import { MINIGAME_BY_ID } from '../../minigames/catalog';
+import { MUSIC_LAYER, useMusic } from '../../audio/useMusic';
 
 type ResolveAction = Extract<Action, { type: 'resolveChallenge' }>;
 
@@ -94,8 +94,6 @@ interface ChallengeWindowProps {
   state: GameState;
   simple: boolean;
   onResolve(action: ResolveAction): boolean;
-  /** A Choice space: the party picks one of the two. */
-  onChoose(cardId: string): void;
   /** A Trial: "Got it". */
   onAccept(): void;
   /** A button opportunity: one press. */
@@ -117,7 +115,6 @@ export function ChallengeWindow({
   state,
   simple,
   onResolve,
-  onChoose,
   onAccept,
   onPress,
 }: ChallengeWindowProps) {
@@ -127,7 +124,8 @@ export function ChallengeWindow({
   }
   const card = open && openCardDef(open);
   if (!open || !card) return null;
-  if (open.alternative) return <ChoicePicker open={open} onChoose={onChoose} />;
+  // A Split Path picks from the card reveal's two cards first (47, section 15.5).
+  if (open.alternative) return null;
   return (
     <ChallengeBody
       key={`${open.cardId}@${open.tileId}`}
@@ -182,6 +180,8 @@ function ChallengeBody({
     ...new Set((tile?.nodes ?? []).flatMap((n) => (n.type === 'caps' ? [] : [n.type]))),
   ];
   const kind = card.kind === 'opportunity' ? 'opportunity' : 'challenge';
+  // An opportunity's window plays It's Showtime! (47, section 4.2); a cost card keeps what's playing.
+  useMusic(kind === 'opportunity' ? { place: 'opportunity' } : null, MUSIC_LAYER.window);
   const typeLabel =
     card.kind === 'opportunity'
       ? 'OPPORTUNITY'
@@ -251,7 +251,7 @@ function ChallengeBody({
 
             <div className={styles.body}>
               <div className={styles.top}>
-                <div className={styles.art}>
+                <div className={styles.art} data-reveal-target="">
                   {card.art ? (
                     <img src={cardArt(card)} alt={card.name} draggable={false} />
                   ) : (
@@ -1917,83 +1917,6 @@ function RiskPack({
           })}
         </div>
       )}
-    </div>
-  );
-}
-
-// ── A Choice space: two challenges, the party picks one ─────────────────────
-
-function ChoicePicker({ open, onChoose }: { open: OpenChallenge; onChoose(cardId: string): void }) {
-  const options = [
-    { cardId: open.cardId, rolls: open.rolls },
-    ...(open.alternative ? [open.alternative] : []),
-  ].flatMap((o) => {
-    const card = openCardDef({ ...open, cardId: o.cardId });
-    return card ? [{ card, rolls: o.rolls }] : [];
-  });
-  return (
-    <div className={styles.overlay} data-kind="challenge">
-      <Drift />
-      <div
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Choice: pick a challenge"
-      >
-        <div className={styles.window} data-edge-window="Challenge">
-          <header className={styles.banner}>
-            <span className={styles.bannerSide}>
-              <Icon name="split" size={20} color="#FFF6EC" strokeWidth={2.5} />
-              CHOICE SPACE · TIER {tierLabel(open.shownTier ?? open.tier)}
-            </span>
-            <span className={styles.titleRow}>
-              <h2 className={styles.title}>PICK ONE</h2>
-            </span>
-            <span className={`${styles.bannerSide} ${styles.bannerRight}`}>
-              <Icon name="users" size={17} color="#FFF6EC" strokeWidth={2} />
-              THE PARTY DECIDES
-            </span>
-          </header>
-          <div className={styles.choices}>
-            {options.map(({ card, rolls }) => (
-              <div key={card.id} className={styles.choice}>
-                <div className={styles.choiceArt}>
-                  {card.art ? (
-                    <img src={cardArt(card)} alt={card.name} draggable={false} />
-                  ) : (
-                    <div className={styles.noArt}>
-                      <Icon name="alert" size={48} color="rgba(255,246,236,0.5)" strokeWidth={2} />
-                      <span>{card.name}</span>
-                    </div>
-                  )}
-                </div>
-                <div className={styles.choiceHead}>
-                  <h3 className={styles.choiceName}>{card.name.toUpperCase()}</h3>
-                  <span className={styles.choiceScope}>
-                    {/* 25-challenges-on-the-map.md, section 3.1: which kind each one is. */}
-                    {card.minigame
-                      ? `MINIGAME · ${(MINIGAME_BY_ID.get(card.minigame.game)?.name ?? '').toUpperCase()}`
-                      : `COST CARD · ${card.risk ? 'RISK · ' : ''}${SCOPE_WORD[card.scope]}`}
-                  </span>
-                </div>
-                <p className={styles.cost}>
-                  {card.minigame
-                    ? (MINIGAME_BY_ID.get(card.minigame.game)?.description ?? '')
-                    : cardText(card, card.costText, {
-                        rolls,
-                        scale: open.scale,
-                        at: open.shownTier ?? open.tier,
-                      })}
-                </p>
-                <OutcomeBox card={card} open={open} rolls={rolls} />
-                <button type="button" className={styles.choose1} onClick={() => onChoose(card.id)}>
-                  TAKE ON {card.name.toUpperCase()}
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
