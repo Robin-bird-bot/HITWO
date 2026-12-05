@@ -71,7 +71,7 @@ const CATEGORY: Readonly<Record<string, string>> = {
 };
 
 /** One Controls input: a keycap, a mouse or a finger with its word, or "or". */
-function InputPic({ input }: { input: Input }): ReactNode {
+export function InputPic({ input }: { input: Input }): ReactNode {
   if (input === 'or') return <span className={styles.or}>or</span>;
   if ('key' in input) return <span className={styles.key}>{input.key}</span>;
   const isMouse = 'mouse' in input;
@@ -127,6 +127,7 @@ export function ChallengePopup({
   onStart,
   onContinue,
   onBack,
+  backLabel = 'BACK TO TESTING',
   onPlayAgain,
 }: {
   challenge: MinigameChallenge;
@@ -152,6 +153,8 @@ export function ChallengePopup({
   onStart(): void;
   onContinue?(): void;
   onBack?(): void;
+  /** Test mode: what the way back says (the Gallery's game page: BACK TO GALLERY). */
+  backLabel?: string;
   onPlayAgain?(): void;
 }) {
   const win = useRef<HTMLElement>(null);
@@ -360,7 +363,7 @@ export function ChallengePopup({
               {testMode ? (
                 <span className={styles.buttons}>
                   <button type="button" className={styles.secondary} onClick={onBack}>
-                    BACK TO TESTING
+                    {backLabel}
                   </button>
                   <button type="button" className={styles.start} onClick={onPlayAgain}>
                     PLAY AGAIN

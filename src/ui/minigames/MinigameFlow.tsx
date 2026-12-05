@@ -76,6 +76,7 @@ export function MinigameFlow({
   settings,
   testMode = false,
   onBack,
+  backLabel,
   onFinish,
   changesFor,
 }: {
@@ -85,6 +86,8 @@ export function MinigameFlow({
   testMode?: boolean;
   /** Test mode: Back to testing. */
   onBack?(): void;
+  /** Test mode: what the way back says (BACK TO TESTING when not given). */
+  backLabel?: string;
   /** A real challenge: Continue with the result, what Prepare spent, and whether SKIP IT skipped it. */
   onFinish?(result: MinigameResult, spent: readonly Spent[], skipped: boolean): void;
   /** A real challenge: what each hiker will lose, shown on the end screen (42-phase-12e.md, section 1). */
@@ -232,6 +235,7 @@ export function MinigameFlow({
         gpsSlotRef={slotRef}
         onStart={start}
         {...(onBack ? { onBack } : {})}
+        {...(backLabel ? { backLabel } : {})}
         onPlayAgain={playAgain}
         onContinue={() => result && onFinish?.(result, spentRef.current, skip)}
       />

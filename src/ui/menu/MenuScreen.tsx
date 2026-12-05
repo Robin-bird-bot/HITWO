@@ -19,6 +19,8 @@ import { BIOMES } from '../../content/biomes';
 import type { BiomeId } from '../../engine';
 import { passHikerIds, type SlotIndex, type TrailPass } from '../../store/passes';
 import { gameStore, passStore } from '../app/gameStore';
+import { debugEnabled } from '../debug/debugEnabled';
+import { GalleryWindow } from '../gallery/GalleryWindow';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { PassSettings, SettingsWindow } from '../panels/TopBar';
 import { Cap } from '../parchment/Cap';
@@ -55,7 +57,6 @@ interface MenuScreenProps {
   onContinue(slot: SlotIndex): void;
   onNewHike(slot: SlotIndex): void;
   onSwitchPass(): void;
-  onMinigames(): void;
   /** Dev only: a picker for a hike with test hikers. */
   testPicker?: ReactNode;
 }
@@ -66,7 +67,6 @@ export function MenuScreen({
   onContinue,
   onNewHike,
   onSwitchPass,
-  onMinigames,
   testPicker,
 }: MenuScreenProps) {
   const reduced = useReducedMotion();
@@ -162,6 +162,7 @@ export function MenuScreen({
     if (id === 'continue') step('continue');
     else if (id === 'single') step('singleplayer');
     else if (id === 'settings') step('settings');
+    else if (id === 'gallery') step('gallery');
   };
 
   // Up and Down (or W and S) move through the buttons; P switches passes.
@@ -286,7 +287,8 @@ export function MenuScreen({
 
       {testPicker !== undefined && (
         <div className={styles.dev}>
-          <button type="button" className={styles.plain} onClick={onMinigames}>
+          {/* The Gallery's Minigames tab is the testing tab now (48, section 10.2). */}
+          <button type="button" className={styles.plain} onClick={() => step('gallery')}>
             Minigame testing
           </button>
           <details className={styles.testPicker}>
@@ -338,6 +340,9 @@ export function MenuScreen({
             />
           }
         />
+      )}
+      {win === 'gallery' && (
+        <GalleryWindow pass={pass} dev={debugEnabled()} onClose={() => step('close')} />
       )}
       {win === 'manage' && (
         <ManagePasses onClose={() => step('close')} onCopied={() => setToast((n) => n + 1)} />

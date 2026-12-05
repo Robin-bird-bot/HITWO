@@ -10,14 +10,17 @@ import { hikeScore } from '../../engine/score';
 import { SLOT_INDEXES, type SlotIndex, type SlotInfo, type TrailPass } from '../../store/passes';
 import { whenWords } from '../who/passWords';
 
-export type MenuWindow = 'modes' | 'slotsContinue' | 'slotsNew' | 'settings' | 'manage' | null;
+export type MenuWindow =
+  'modes' | 'slotsContinue' | 'slotsNew' | 'settings' | 'manage' | 'gallery' | null;
 export type MenuEvent =
-  'continue' | 'singleplayer' | 'standard' | 'settings' | 'manage' | 'back' | 'close';
+  'continue' | 'singleplayer' | 'standard' | 'settings' | 'manage' | 'gallery' | 'back' | 'close';
 
 /**
  * The next window: Continue → Pick a Trail Slot (continue); Singleplayer →
  * How Do You Hike?; Standard → Pick a Trail Slot (new); Settings' Manage
- * passes → Manage Passes. Back from a new hike's slots returns to the modes.
+ * passes → Manage Passes; Gallery (and the dev-only Minigame testing link) →
+ * the Gallery (48-hikers-games-and-gallery.md, section 10). Back from a new
+ * hike's slots returns to the modes.
  */
 export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
   switch (event) {
@@ -31,6 +34,8 @@ export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
       return 'settings';
     case 'manage':
       return 'manage';
+    case 'gallery':
+      return 'gallery';
     case 'back':
       return win === 'slotsNew' ? 'modes' : null;
     case 'close':
@@ -60,7 +65,6 @@ export const MENU_BUTTONS = [
     label: 'Gallery',
     color: '#2F6FA8',
     line: 'CARDS, CHALLENGES AND RANGERS YOU’VE MET',
-    soon: true,
   },
   { id: 'settings', label: 'Settings', color: '#53636F', line: 'SOUND, CONTROLS AND SAVES' },
 ] as const;

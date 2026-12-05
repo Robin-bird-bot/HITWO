@@ -65,6 +65,11 @@ export interface PassRecord {
   /** Every biome a hike of this pass has reached. */
   biomes: BiomeId[];
   lastBiome: BiomeId | null;
+  /**
+   * Every minigame a hike of this pass has played, by catalog id (the
+   * Gallery unlocks these: 48-hikers-games-and-gallery.md, section 10.2).
+   */
+  metGames: string[];
 }
 
 export type Slots = [SlotInfo | null, SlotInfo | null, SlotInfo | null];
@@ -202,6 +207,10 @@ export function normalizePass(v: unknown): TrailPass | null {
           : null,
       biomes: Array.isArray(r.biomes) ? r.biomes.filter(isBiome) : [],
       lastBiome: isBiome(r.lastBiome) ? r.lastBiome : null,
+      // Passes from before the Gallery have none.
+      metGames: Array.isArray(r.metGames)
+        ? [...new Set(r.metGames.filter((g): g is string => typeof g === 'string'))]
+        : [],
     },
     caps: { gold: num(caps.gold), prism: num(caps.prism) },
     unlocked: 'all',
@@ -286,6 +295,7 @@ const freshRecord = (): PassRecord => ({
   best: null,
   biomes: [],
   lastBiome: null,
+  metGames: [],
 });
 
 export type PassResult =
@@ -491,6 +501,12 @@ export function recordEnd(pass: TrailPass, slot: SlotIndex, state: GameState): T
       lastBiome: state.section.biome,
     },
   });
+}
+
+/** A minigame was played on a hike: the pass has met it. The same pass when it already had. */
+export function meetGame(pass: TrailPass, gameId: string): TrailPass {
+  if (pass.record.metGames.includes(gameId)) return pass;
+  return { ...pass, record: { ...pass.record, metGames: [...pass.record.metGames, gameId] } };
 }
 
 /** Sews on any patch whose rule the record now meets (placeholders, section 3.7). */

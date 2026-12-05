@@ -1,0 +1,559 @@
+/*
+ * The Gallery (48-hikers-games-and-gallery.md, section 10), in the menu's
+ * parchment look (46, section 5). Stage pixels; the window is 1360 × 920.
+ */
+.pix {
+  font-family: var(--font-lcd);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.window {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── The tabs, and the tier mode on the right ── */
+.bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding-bottom: 14px;
+  border-bottom: 3px solid #2b2520;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 20px;
+  font: 400 20px var(--font-slab);
+  color: #2b2520;
+  background: #fbf5e6;
+  border: 3px solid #2b2520;
+  box-shadow: 0 4px 0 #2b2520;
+  cursor: pointer;
+}
+
+.tab:hover,
+.tab:focus-visible {
+  outline: none;
+  background: #fff6e4;
+}
+
+.tab[aria-selected='true'] {
+  color: #fff6e4;
+  background: #2f6fa8;
+}
+
+.tab[data-soon] {
+  opacity: 0.62;
+}
+
+.tab[data-shake='0'] {
+  animation: shake0 0.4s;
+}
+
+.tab[data-shake='1'] {
+  animation: shake1 0.4s;
+}
+
+.soonTag {
+  padding: 3px 7px;
+  font-size: 11px;
+  color: #6b5b49;
+  background: #e6dac0;
+  border: 2px solid #2b2520;
+}
+
+.soonNote {
+  margin-left: 6px;
+  font-size: 13px;
+  color: #c1502e;
+}
+
+.tierMode {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.tierMode > span {
+  font-size: 14px;
+  color: #6b5b49;
+}
+
+.segments {
+  display: inline-flex;
+  border: 3px solid #2b2520;
+  box-shadow: 0 4px 0 #2b2520;
+}
+
+.segments button {
+  min-width: 52px;
+  height: 42px;
+  padding: 0 10px;
+  font: 400 19px var(--font-slab);
+  color: #2b2520;
+  background: #fbf5e6;
+  border: none;
+  border-left: 3px solid #2b2520;
+  cursor: pointer;
+}
+
+.segments button:first-child {
+  border-left: none;
+}
+
+.segments button:hover,
+.segments button:focus-visible {
+  outline: none;
+  background: #fff6e4;
+}
+
+.segments button[aria-checked='true'] {
+  color: #fff6e4;
+  background: #c1502e;
+}
+
+/* ── The chips ── */
+.chips {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: #2b2520;
+  background: #fbf5e6;
+  border: 2px solid #2b2520;
+  box-shadow: 0 3px 0 #2b2520;
+  cursor: pointer;
+}
+
+.chip b {
+  font-size: 12px;
+  color: #6b5b49;
+}
+
+.chip:hover,
+.chip:focus-visible {
+  outline: none;
+  background: #fff6e4;
+}
+
+.chip[aria-pressed='true'] {
+  color: #fff6e4;
+  background: #2b2520;
+}
+
+.chip[aria-pressed='true'] b {
+  color: #e9b44c;
+}
+
+.devNote {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: #2e7d6b;
+}
+
+/* ── The grid of stills ── */
+.scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 16px;
+  padding: 4px 8px 14px 0;
+  overflow-y: auto;
+  scrollbar-color: #b9a77f transparent;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--tile));
+  gap: 22px 16px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  text-align: left;
+  color: #2b2520;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.still {
+  position: relative;
+  display: block;
+  width: var(--tile);
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #2b2520;
+  border: 3px solid #2b2520;
+  box-shadow: 0 5px 0 #2b2520;
+  transition: transform 0.12s ease-out;
+}
+
+/* The still and the demo are drawn a few pixels inside the frame. */
+.still > div {
+  position: absolute;
+  inset: 0;
+}
+
+.tile:hover:not(:disabled) .still,
+.tile:focus-visible .still {
+  transform: translateY(-4px);
+  outline: 3px solid #e9b44c;
+  outline-offset: 3px;
+}
+
+.tile:focus-visible {
+  outline: none;
+}
+
+.name {
+  font: 400 19px/1.15 var(--font-slab);
+}
+
+/* Locked: a dark silhouette of the still, and ???. */
+.tile[data-locked] {
+  cursor: default;
+}
+
+.tile[data-locked] .still > div {
+  filter: grayscale(1) brightness(0.2) contrast(1.6);
+}
+
+.tile[data-locked] .name {
+  color: #8a7a66;
+  letter-spacing: 0.1em;
+}
+
+.lock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 400 44px var(--font-slab);
+  color: rgba(246, 238, 219, 0.5);
+}
+
+/* ── A game's page ── */
+.page {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 600px 1fr;
+  gap: 34px;
+  margin-top: 16px;
+}
+
+.left {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.back {
+  align-self: flex-start;
+  height: 44px;
+  font-size: 18px;
+}
+
+.bigStill {
+  position: relative;
+  width: 600px;
+  height: 450px;
+  overflow: hidden;
+  background: #2b2520;
+  border: 3px solid #2b2520;
+  box-shadow: 0 6px 0 #2b2520;
+}
+
+.gameName {
+  margin: 0;
+  font: 400 40px/1.05 var(--font-slab);
+}
+
+.kind {
+  font-size: 13px;
+  color: #6b5b49;
+}
+
+.right {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 10px;
+  scrollbar-color: #b9a77f transparent;
+}
+
+.h {
+  margin: 18px 0 8px;
+  font-size: 14px;
+  color: #8e5a30;
+}
+
+.h:first-child {
+  margin-top: 0;
+}
+
+.howto {
+  margin: 0;
+  font: 400 18px/1.45 var(--font-body);
+}
+
+.howto b {
+  color: #c1502e;
+}
+
+.rules {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font: 400 15px/1.4 var(--font-body);
+  color: #4a3f36;
+}
+
+.when {
+  margin-left: 8px;
+  font-family: var(--font-lcd);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #8e5a30;
+}
+
+.controls {
+  display: grid;
+  gap: 2px;
+}
+
+.ctl {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-top: 1.5px dashed #dcc79c;
+}
+
+.ctl:first-child {
+  border-top: none;
+}
+
+.what {
+  flex: none;
+  width: 80px;
+  font-size: 12px;
+}
+
+.how {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  color: #6a5844;
+}
+
+/* ── The sliders ── */
+.sliders {
+  display: grid;
+  gap: 12px;
+}
+
+.slider {
+  display: grid;
+  grid-template-columns: 170px 1fr 86px;
+  align-items: center;
+  gap: 14px;
+}
+
+.slider > span:first-child {
+  font-size: 13px;
+}
+
+.slider output {
+  font: 400 20px var(--font-slab);
+  text-align: right;
+}
+
+.slider input {
+  width: 100%;
+  accent-color: #c1502e;
+  cursor: pointer;
+}
+
+.slider input:disabled {
+  accent-color: #8a7a66;
+  cursor: default;
+}
+
+.slider[data-still] > span:first-child,
+.slider[data-still] output {
+  color: #8a7a66;
+}
+
+.stillNote {
+  margin: 0;
+  font-size: 11px;
+  color: #8a7a66;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 22px;
+}
+
+.reset {
+  height: 40px;
+  padding: 0 14px;
+  font-size: 16px;
+}
+
+.play {
+  height: 64px;
+  padding: 0 44px;
+  font-size: 28px;
+}
+
+.playWho {
+  font-size: 12px;
+  color: #6b5b49;
+}
+
+/* Dev mode: every setting, as the testing tab had them. */
+.more {
+  margin-top: 22px;
+  padding-top: 12px;
+  border-top: 3px solid #2b2520;
+}
+
+.more summary {
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.moreBody {
+  margin-top: 12px;
+  padding: 14px;
+  background: #f2e4c4;
+  border: 2px solid #2b2520;
+}
+
+/* ── Patches ── */
+.patches {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 28px;
+  margin-top: 40px;
+}
+
+.patchCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.patch {
+  width: 150px;
+  height: 150px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff6e4;
+  background: var(--pc);
+  box-shadow:
+    0 0 0 5px #fbf5e6,
+    0 0 0 8px #2b2520,
+    inset 0 0 0 8px rgba(255, 255, 255, 0.35);
+  outline: 3px dashed rgba(255, 255, 255, 0.6);
+  outline-offset: -16px;
+}
+
+/* Not earned: the stitched outline only. */
+.patch[data-outline] {
+  color: rgba(43, 37, 32, 0.28);
+  background: none;
+  box-shadow: none;
+  outline: 4px dashed #8a7a66;
+  outline-offset: -4px;
+}
+
+.patchName {
+  font: 400 24px var(--font-slab);
+}
+
+.patchHow {
+  margin: 0;
+  font: 400 16px/1.35 var(--font-body);
+  color: #4a3f36;
+}
+
+.patchEarned {
+  font-size: 13px;
+  color: #2e7d6b;
+}
+
+.patchesNote {
+  margin-top: 36px;
+  font-size: 12px;
+  color: #6b5b49;
+  text-align: center;
+}
+
+@keyframes shake0 {
+  20%,
+  60% {
+    translate: -8px 0;
+  }
+  40%,
+  80% {
+    translate: 8px 0;
+  }
+}
+
+@keyframes shake1 {
+  20%,
+  60% {
+    translate: -8px 0;
+  }
+  40%,
+  80% {
+    translate: 8px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab[data-shake] {
+    animation: none;
+  }
+  .still {
+    transition: none;
+  }
+  .tile:hover:not(:disabled) .still,
+  .tile:focus-visible .still {
+    transform: none;
+  }
+}
