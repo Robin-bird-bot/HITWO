@@ -503,7 +503,7 @@
 }
 
 /* Ice (the snow animals' whole box): light streaks on the floor. */
-/* The hot floor (47, section 9.2): it glows, with heat shimmering over it. */
+/* The hot floor (47, section 9.2; 48, section 6.2): it glows, with heat shimmering over it. */
 .box[data-hot] {
   background-image:
     radial-gradient(ellipse at 50% 120%, rgba(240, 135, 90, 0.28), transparent 70%),
@@ -544,5 +544,14 @@
   width: 2px;
   height: 0.75px;
   background: #d3dfaf;
+  pointer-events: none;
+}
+
+/* A turn's burst on the hot floor: a short trail of heat behind the sprite. */
+.burst {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: #f0875a;
   pointer-events: none;
 }

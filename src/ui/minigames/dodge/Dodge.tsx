@@ -249,6 +249,8 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
   // Sliding on ice: marks trail the sprite while it moves.
   const slideSpeed = Math.hypot(game.vel.x, game.vel.y) || 1;
   const sliding = slideSpeed > 8 && onIce(game);
+  // The hot floor (48, section 6.2): a turn's burst leaves a short trail of heat.
+  const bursting = !!game.hot && game.time < (game.burstUntil ?? -1) && slideSpeed > 8;
   const recentHit = game.lastHit && game.time - game.lastHit.at < 0.7 ? game.lastHit : null;
   const beeFrame = Math.floor(game.time / D.bees.frameSec) % 2 === 0 ? 'bee-1.png' : 'bee-2.png';
   const ctx: DrawCtx = {
@@ -326,6 +328,18 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
                     left: game.pos.x - (game.vel.x / slideSpeed) * k * 3 - 1,
                     top: game.pos.y + 5 - (game.vel.y / slideSpeed) * k * 3,
                     opacity: 0.6 - k * 0.15,
+                  }}
+                />
+              ))}
+            {bursting &&
+              [1, 2, 3, 4].map((k) => (
+                <span
+                  key={k}
+                  className={styles.burst}
+                  style={{
+                    left: game.pos.x - (game.vel.x / slideSpeed) * k * 3 - 1,
+                    top: game.pos.y - (game.vel.y / slideSpeed) * k * 3,
+                    opacity: 0.8 - k * 0.16,
                   }}
                 />
               ))}

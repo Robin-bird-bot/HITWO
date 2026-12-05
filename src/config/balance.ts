@@ -4910,11 +4910,16 @@ export const BALANCE = {
        */
       ice: { accel: 240, friction: 1.2, grip: 2 },
       /**
-       * The hot floor in the Lava Lands (47-opportunities-and-new-challenges.md,
-       * section 9.2): the momentum model, but it speeds up faster, stops
-       * quickly and goes faster. TODO(wyatt): [520], [5] and ×[1.35].
+       * The hot floor in the Lava Lands (48-hikers-games-and-gallery.md,
+       * section 6.2): the sprite never stops. It keeps going at a steady pace
+       * (`speed` × the normal speed) the way last pressed and bounces off the
+       * walls; turning (by more than `turnDeg`) gives a burst of ×`burst` for
+       * `burstSec`. A press counts as new when it points `pressDeg` away from
+       * the last (so holding a key into a wall doesn't undo the bounce).
+       * TODO(wyatt): ×[1.5] and [0.25 s] are the spec's; the pace (the normal
+       * speed), 30° and 10° are Claude's guesses.
        */
-      hot: { accel: 520, friction: 5, speed: 1.35 },
+      hot: { speed: 1, burst: 1.5, burstSec: 0.25, turnDeg: 30, pressDeg: 10 },
       /**
        * Arrows on attacks that move across the box (26-fixes-and-wyatt-trees.md,
        * section 3.1): they blink this many times a second during the warning
