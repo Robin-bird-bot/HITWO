@@ -898,9 +898,9 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'grant',
           upgrades: 'wyatt-naturalist-t2',
-          text: `${rainTop} In weather, all XP the whole party earns is ×${1 + at(RL.xpPercent, 3) / 100}. Wyatt learns the Weather Totem blueprint, and can craft it whatever his craft tier.`,
+          text: `${rainTop} In weather, all XP the whole party earns is ×${1 + at(RL.xpPercent, 3) / 100}. Wyatt learns the Weather App blueprint, and can craft it whatever his craft tier.`,
           changed: [
-            'Wyatt learns the Weather Totem blueprint, and can craft it whatever his craft tier.',
+            'Wyatt learns the Weather App blueprint, and can craft it whatever his craft tier.',
           ],
         }),
       ]),

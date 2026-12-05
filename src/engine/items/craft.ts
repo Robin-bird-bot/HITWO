@@ -8,7 +8,7 @@
  *   take different random resources, a new set after every trinket. It deals
  *   9 cards face down; the crafter flips 3 (more with bonuses) and keeps 1.
  * - A known blueprint's recipe makes exactly that item, up to the crafter's
- *   tier for its type (the Weather Totem at any tier).
+ *   tier for its type (the Weather App at any tier).
  * - The spaces are paid from the crafter's own resources first, then from the
  *   other active hikers on the tile.
  */

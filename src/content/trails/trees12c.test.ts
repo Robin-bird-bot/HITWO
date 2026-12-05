@@ -155,10 +155,10 @@ describe('Quality limits (rule 5; 37-item-tiers.md, section 3)', () => {
 });
 
 describe('the new steps', () => {
-  it('Rain Lover III teaches the Weather Totem', () => {
+  it('Rain Lover III teaches the Weather App (was the Weather Totem)', () => {
     const s = trailGame([['wyatt', 'wyatt-naturalist']]);
     learn(s, 'wyatt', 'wyatt-naturalist-t2', 'wyatt-naturalist-t3');
-    expect(hiker(s, 'wyatt').blueprints).toContain('weatherTotem');
+    expect(hiker(s, 'wyatt').blueprints).toContain('weatherApp');
   });
 
   it('Tinkerer: a Tier I tool blueprint each time it’s learned or pressed again', () => {

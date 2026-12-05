@@ -720,7 +720,7 @@ const rainLoverII: Hooks = {
       : undefined,
 };
 const rainLoverIII: Hooks = {
-  onLearn: (ctx) => ctx.learnBlueprint(ctx.self, 'weatherTotem', 'Rain Lover III'),
+  onLearn: (ctx) => ctx.learnBlueprint(ctx.self, 'weatherApp', 'Rain Lover III'),
 };
 
 // ── Cody ───────────────────────────────────────────────────────────────────

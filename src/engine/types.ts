@@ -204,6 +204,8 @@ export interface Section {
   pool?: string[];
   /** The Trail Infoboard: posters pinned face up, and tiles found with WHERE IS IT? (section 2). */
   infoboard?: { faceUp: string[]; found: TileId[] };
+  /** Goggle Maps: every card shows on the map through this phase (a phaseIndex). */
+  goggles?: { until: number; cause: string };
 }
 
 // ── Night events ───────────────────────────────────────────────────────────

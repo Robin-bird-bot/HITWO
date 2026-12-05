@@ -195,6 +195,10 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 
 - **Line-Off placeholders** (`public/assets/minigames/line-off/`, `48-hikers-games-and-gallery.md`, section 6.3), drawn by `tools/art/lineoff_placeholders.py` (Python 3, standard library only) until Wyatt draws them: the ants (`ant-red-1`, `-2` for the lead ant and `ant-black-1`, `-2` for the rest; 9 × 7, facing right, two walking frames), five crumbs (`crumb-1` to `-5`: bread, cookie, cracker, cheese, berry; 7 × 7), the sugar cube (`sugar`, 7 × 7), and the obstacles (`rock`, 16 × 16, stretched to a 2 × 2 block, and `stick`, 32 × 8, turned for an upright one).
 
+## Dec 5: the phone apps
+
+- **Placeholder item art** (`public/assets/items/`, 384 × 384, `48-hikers-games-and-gallery.md`, section 5): a pixel phone with each app's icon on its screen, drawn by `tools/art/phone_app_placeholders.py` (Python 3, standard library only): `weather-app`, `goggle-maps`, `facetome`, `fib-social`, `pinteresting`, `amazin` and `uber-treats`. Wyatt's phones in the TrailMate item-card style will replace them with the same names. `weather-totem.png` stays in the folder but nothing uses it now.
+
 ## Still missing
 
 - **Bigger icon:** a hi-res mushroom.

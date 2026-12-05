@@ -5,7 +5,7 @@ import { fullCounters, makeItem, qualityOdds, rollQuality } from '../../engine/i
 import { seedRng } from '../../engine/rng';
 import { fixtureGame } from '../../engine/test/fixtures';
 import { rangeScale, type Quality } from '../../engine/items/quality';
-import { ITEMS, RENAMED_ITEMS, TABLE_ITEMS, findableItems } from '.';
+import { ITEMS, RENAMED_ITEMS, TABLE_ITEMS, craftableItems, findableItems } from '.';
 
 const def = (id: string) => {
   const d = ITEMS[id];
@@ -17,8 +17,9 @@ const at = (id: string, q: Quality) => itemText(def(id), q);
 describe('the item list (37-item-tiers.md)', () => {
   it('has every row of the tables, and no Suggested items', () => {
     const count = (type: string) => TABLE_ITEMS.filter((i) => i.type === type).length;
-    // 49 + the Tier V placeholder; the 4 node packs merged into the Resource Pack.
-    expect(count('tool')).toBe(50);
+    // 49 + the Tier V placeholder; the 4 node packs merged into the Resource Pack;
+    // + the 6 new phone apps (48, section 5).
+    expect(count('tool')).toBe(56);
     expect(count('clothes')).toBe(37);
     // The 33 listed, Puked Nuggets and the 9 still switched off.
     expect(count('food')).toBe(43);
@@ -78,7 +79,7 @@ describe('the item list (37-item-tiers.md)', () => {
         p.replace('/public/assets/items/', '').replace('.png', ''),
       ),
     );
-    expect(files.size).toBe(166);
+    expect(files.size).toBe(173);
     for (const i of TABLE_ITEMS) if (i.art) expect(files.has(i.art), i.art).toBe(true);
   });
 
@@ -105,8 +106,9 @@ describe('the item list (37-item-tiers.md)', () => {
     expect(findableItems('food', 1).some((i) => i.id === 'pukedNuggets')).toBe(false);
     expect(findableItems('tool', 1).some((i) => i.id === 'phone')).toBe(false);
     expect(findableItems('shelter', 3).map((i) => i.id)).toContain('lodge');
-    // The Weather Totem is learned only through Rain Lover III.
-    expect(findableItems('tool', 4).some((i) => i.id === 'weatherTotem')).toBe(false);
+    // The Weather App is found now, but only Wyatt crafts it (Rain Lover III).
+    expect(findableItems('tool', 4).some((i) => i.id === 'weatherApp')).toBe(true);
+    expect(craftableItems('tool', 4).some((i) => i.id === 'weatherApp')).toBe(false);
   });
 });
 

@@ -420,19 +420,94 @@ const CHALLENGES: ItemDef[] = [
     recipe: 'Oil 2, Metal 2, Salt 1, any 2',
     use: { target: 'self', lampTonight: true },
   }),
+  // The phone apps (48-hikers-games-and-gallery.md, section 5): Tier IV tools
+  // with Wyatt's parody names. Their art is a placeholder phone for now.
   tool({
-    // New (Wyatt): learned only through Wyatt's Rain Lover III; never dealt, found or sold.
-    id: 'weatherTotem',
-    name: 'Weather Totem',
+    // Was the Weather Totem. Found and sold now, but only Wyatt has its
+    // recipe (Rain Lover III), which he crafts whatever his craft tier.
+    id: 'weatherApp',
+    name: 'Weather App',
     tier: 4,
-    uses: 1,
-    text: 'Change the weather to any kind you choose, Clear included. The weather cycle starts over from today.',
+    uses: q(1, 1, 1, 2, 3),
+    text: 'Change the weather to any kind you choose, Clear included.',
     recipe: 'Metal 3, Wood 2, Flint 2, Shell 2, any 2',
+    // TODO(wyatt): kept out of general crafting ("only Wyatt has its recipe").
     notCrafted: true,
-    notFound: true,
-    notSold: true,
     craftAnyTier: true,
     use: { target: 'self', weather: true },
+  }),
+  tool({
+    id: 'goggleMaps',
+    name: 'Goggle Maps',
+    tier: 4,
+    uses: q(1, 1, 1, 1, 2),
+    text: 'Every challenge and opportunity in this biome shows for this phase.',
+    notCrafted: true,
+    use: { target: 'self', showCards: true },
+  }),
+  tool({
+    id: 'facetome',
+    name: 'Facetome',
+    tier: 4,
+    uses: q(1, 2, 3, 4, 5),
+    text: 'This hiker gets another turn this phase.',
+    notCrafted: true,
+    use: { target: 'self', anotherTurn: true },
+  }),
+  tool({
+    id: 'fibSocial',
+    name: 'Fib Social',
+    tier: 4,
+    uses: q(1, 1, 2, 2, 3),
+    text: 'Pick a tile next to you: it becomes a challenge space.',
+    notCrafted: true,
+    use: { target: 'self', map: { does: 'challengeSpace', pick: 'beside' } },
+  }),
+  tool({
+    id: 'pinteresting',
+    name: 'Pinteresting',
+    tier: 4,
+    uses: q(1, 2, 3, 3, 4),
+    text: 'Motivated for a phase (and Lucky, at Quality 4 or more).',
+    notCrafted: true,
+    use: {
+      target: 'self',
+      adds: { id: 'motivated', n: 1, unit: 'phases' },
+      addsFrom: {
+        id: 'lucky',
+        n: 1,
+        unit: 'phases',
+        quality: BALANCE.items.phoneApps.pinterestingLucky,
+      },
+    },
+  }),
+  tool({
+    id: 'amazin',
+    name: 'Amazin’',
+    tier: 4,
+    uses: q(1, 1, 1, 1, 2),
+    values: { items: qn(BALANCE.items.phoneApps.amazinItems) },
+    text: '{items} random items arrive.',
+    notCrafted: true,
+    use: { target: 'self', delivery: { items: 'items' } },
+  }),
+  tool({
+    id: 'uberTreats',
+    name: 'Uber Treats',
+    tier: 4,
+    uses: q(2, 3, 3, 4, 5),
+    text: 'A random food arrives.',
+    notCrafted: true,
+    use: {
+      target: 'self',
+      delivery: {
+        items: 'one',
+        type: 'food',
+        minTier: BALANCE.items.phoneApps.uberTreatsMin,
+        minQuality: BALANCE.items.phoneApps.uberTreatsMin,
+      },
+    },
+    values: { one: qn(1) },
   }),
   tool({
     // New (Wyatt; 39-phase-12c.md, section 22).

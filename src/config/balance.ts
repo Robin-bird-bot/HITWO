@@ -449,6 +449,31 @@ export const BALANCE = {
     walletCaps: 1,
     /** Serums: added to a stat's maximum, for good. */
     serumMax: 1,
+    /**
+     * The phone apps (48-hikers-games-and-gallery.md, section 5). Amazin' brings
+     * 3 items (the spec's); the rest are Claude's guesses. TODO(wyatt).
+     */
+    phoneApps: {
+      /** Amazin': how many items arrive. */
+      amazinItems: 3,
+      /**
+       * A delivery's tier, by the app's Quality 1–5: weights for Tiers I–IV.
+       * TODO(wyatt): Claude's guess.
+       */
+      tierOdds: {
+        1: [50, 35, 15, 0],
+        2: [40, 35, 20, 5],
+        3: [30, 35, 25, 10],
+        4: [20, 35, 30, 15],
+        5: [10, 30, 35, 25],
+      } as Record<number, readonly number[]>,
+      /** A delivery's Quality is rolled with this much Luck, by the app's Quality. TODO(wyatt): Claude's guess. */
+      qualityLuck: { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4 } as Record<number, number>,
+      /** Uber Treats: the food's lowest tier and Quality (the spec's "at least 2 each"). */
+      uberTreatsMin: 2,
+      /** Pinteresting: Lucky too from this Quality (the spec's "Quality 4+"). */
+      pinterestingLucky: 4,
+    },
     /** Sleepy Socks also work at the start of a phase with at least this much Energy. */
     sleepySocksEnergy: 7,
     /**

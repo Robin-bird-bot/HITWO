@@ -66,7 +66,7 @@ function pickTheme(state: GameState): StationTheme {
 
 /**
  * Every station sells from the doc's tables; Puked Nuggets only where featured
- * (Chef Bear). Never Tier V or an item that isn't sold (the Weather Totem).
+ * (Chef Bear). Never Tier V or an item that isn't sold.
  */
 const sellable = (theme: StationTheme) =>
   OFFERED_ITEMS.filter(

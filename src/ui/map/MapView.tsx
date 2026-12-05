@@ -68,6 +68,8 @@ interface MapViewProps {
   onGuessClick?(tileId: string): void;
   /** Settings → Testing → Show placed cards: every tile shows its placed card. */
   showPlaced?: boolean;
+  /** Goggle Maps: every picked card shows this phase. */
+  goggles?: boolean;
   /** A card waiting for a hiker (Traveller II): its tile, and who it waits for. */
   waiting?: { tileId: string; name: string };
   /** Scouting just happened: tiles swept, and maybe counts to show where. */
@@ -177,6 +179,7 @@ export function MapView({
   onInfoboardClick,
   onGuessClick,
   showPlaced,
+  goggles,
   fx = [],
   overlay,
   selectedId,
@@ -350,6 +353,7 @@ export function MapView({
                 ? { onInfoboard: onInfoboardClick }
                 : {})}
               {...(showPlaced ? { showPlaced } : {})}
+              {...(goggles ? { goggles } : {})}
               {...(waiting?.tileId === t.id ? { waiting: waiting.name } : {})}
               checkpointLabelOnHover={checkpointLabelOnHover}
               onClick={reachOf(t.id) ? () => onTileClick(t.id) : undefined}

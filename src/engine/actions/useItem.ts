@@ -22,6 +22,7 @@ import { canActReason, fireToolUse, gainResources, type ItemDef, type ItemUse } 
 import { resourceCount, resourceLimit } from '../inventory';
 import { addBoost, hasBoost } from '../items/boosts';
 import { applyMapUse, mapUseReason } from '../items/scout';
+import { bagRoom, deliver, lastUse, showAllCards, showCardsReason } from '../items/phoneApps';
 import { fullDurability, qualityOf } from '../items/make';
 import { valueAt } from '../items/quality';
 import { loseUses, removeItem } from '../items/wear';
@@ -77,7 +78,7 @@ const STAT_NAME: Record<StatName, string> = {
   morale: 'Morale',
 };
 
-/** The weathers a Weather Totem can pick (Clear included). */
+/** The weathers a Weather App can pick (Clear included). */
 export const WEATHER_CHOICES: readonly WeatherId[] = WEATHER_IDS;
 
 /** A hiker's negative conditions: the ones a Bandaid or a Medkit can cure. */
@@ -277,6 +278,16 @@ function uselessReason(
     }
     return undefined;
   }
+  // The phone apps (48-hikers-games-and-gallery.md, section 5).
+  if (use.showCards) return showCardsReason(state);
+  if (use.anotherTurn) {
+    return target.acted ? undefined : `${target.name} hasn’t taken a turn yet this ${state.phase}.`;
+  }
+  if (use.delivery) {
+    const own = user.inventory.bag.find((i) => i.uid === action.itemUid);
+    const last = !!own && lastUse(def, own);
+    return bagRoom(state, target, last) > 0 ? undefined : `${target.name}’s bag is full.`;
+  }
   // Raising a maximum, the caps bonus, XP, skill points and the weather always do something.
   if (use.capsBonus || use.maxStat || use.levelXp || use.skillPoints || use.weather) {
     return undefined;
@@ -345,8 +356,12 @@ function uselessReason(
       : `${target.name}’s clothes are already like new.`;
   }
 
+  const own = user.inventory.bag.find((i) => i.uid === action.itemUid);
+  const quality = own ? (qualityOf(own) ?? 3) : 3;
+  const from = use.addsFrom && quality >= use.addsFrom.quality ? use.addsFrom : undefined;
   const helps = targets.some(
     (t) =>
+      (!!from && !hasCondition(t, from.id)) ||
       ((use.injuries ?? 0) > 0 && t.injuries > 0) ||
       (use.cures ?? []).some((id) => hasCondition(t, id)) ||
       ((!!use.pickCondition || !!use.allNegative) && negativeConditions(t).length > 0) ||
@@ -430,6 +445,11 @@ export function applyUse(state: GameState, action: UseAction): void {
     }
     if (use.morale) changeStat(state, t, 'morale', v(use.morale), def.name);
     if (use.adds) addCondition(state, t, use.adds.id, use.adds.n, use.adds.unit, def.name);
+    // Pinteresting: Lucky too, at Quality 4 or more.
+    const from = use.addsFrom;
+    if (from && (quality ?? 3) >= from.quality) {
+      addCondition(state, t, from.id, from.n, from.unit, def.name);
+    }
   }
 
   if (use.fillStat) {
@@ -460,6 +480,19 @@ export function applyUse(state: GameState, action: UseAction): void {
     details.push(
       `the weather is now ${WEATHERS[action.choice as WeatherId]?.name ?? action.choice}`,
     );
+  }
+  if (use.showCards) {
+    const c = showAllCards(state, def.name);
+    const n = c.challenge + c.trial;
+    details.push(
+      `${n} challenge${n === 1 ? '' : 's'} and ${c.opportunity} ${c.opportunity === 1 ? 'opportunity' : 'opportunities'} show this ${state.phase}`,
+    );
+  }
+  if (use.anotherTurn && target.acted) {
+    // Facetome: the hiker's action this phase is theirs again.
+    target.acted = false;
+    pushEvent(state, { kind: 'freeAction', hikerId: target.id, cause: def.name, extra: true });
+    details.push(`another turn this ${state.phase}`);
   }
   if (use.skillPoints) {
     const { lo, hi } = use.skillPoints;
@@ -566,7 +599,6 @@ export function applyUse(state: GameState, action: UseAction): void {
   }
   // Old Photo: the player picks 1 of 3 next (the trait pick window).
   if (use.swapTrait) openPhotoPick(state, target, Number(action.choice));
-  if (details.length && usedEvent?.kind === 'used') usedEvent.detail = details.join(', ');
   // A tool takes a use; a trinket is used up.
   if (def.type === 'trinket') {
     removeItem(user, item.uid);
@@ -583,4 +615,30 @@ export function applyUse(state: GameState, action: UseAction): void {
     // German Efficiency: using a tool gives something back.
     if (def.type === 'tool') fireToolUse(state, user, item.itemId);
   }
+  // Amazin' and Uber Treats: once the app's use is taken, so its last use frees its slot.
+  if (use.delivery) {
+    const n = v(use.delivery.items);
+    const got = deliver(
+      state,
+      target,
+      use.delivery,
+      quality ?? 3,
+      n,
+      bagRoom(state, target, false),
+    );
+    if (got.length) {
+      pushEvent(state, {
+        kind: 'gained',
+        hikerId: target.id,
+        resources: [],
+        items: got,
+        cause: def.name,
+      });
+    }
+    const names = got.map((id) => ITEMS[id]?.name ?? id);
+    details.push(
+      `${names.join(', ')} arrived${got.length < n ? ` (only ${got.length} fit in the bag)` : ''}`,
+    );
+  }
+  if (details.length && usedEvent?.kind === 'used') usedEvent.detail = details.join(', ');
 }

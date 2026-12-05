@@ -35,7 +35,7 @@ import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 40;
+export const SAVE_VERSION = 41;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -218,7 +218,21 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
     }
     return save;
   },
+  // Dec 5 (48-hikers-games-and-gallery.md, section 5): the Weather Totem is
+  // the Weather App now, wherever a save holds its id (packs, blueprints,
+  // station stock, the log).
+  40: (save) => renameItemIds(save, { weatherTotem: 'weatherApp' }) as SaveData,
 };
+
+/** Swaps renamed item ids everywhere a save holds one: as a value, or as a key. */
+export function renameItemIds(v: unknown, map: Readonly<Record<string, string>>): unknown {
+  if (isString(v)) return map[v] ?? v;
+  if (Array.isArray(v)) return v.map((x) => renameItemIds(x, map));
+  if (!isRecord(v)) return v;
+  return Object.fromEntries(
+    Object.entries(v).map(([k, x]) => [map[k] ?? k, renameItemIds(x, map)]),
+  );
+}
 
 /**
  * Cards renamed on Dec 5, old id → new id. Applied in one pass, so the old
