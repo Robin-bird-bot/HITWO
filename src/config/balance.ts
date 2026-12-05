@@ -4910,11 +4910,16 @@ export const BALANCE = {
        */
       ice: { accel: 240, friction: 1.2, grip: 2 },
       /**
-       * The hot floor in the Lava Lands (47-opportunities-and-new-challenges.md,
-       * section 9.2): the momentum model, but it speeds up faster, stops
-       * quickly and goes faster. TODO(wyatt): [520], [5] and ×[1.35].
+       * The hot floor in the Lava Lands (48-hikers-games-and-gallery.md,
+       * section 6.2): the sprite never stops. It keeps going at a steady pace
+       * (`speed` × the normal speed) the way last pressed and bounces off the
+       * walls; turning (by more than `turnDeg`) gives a burst of ×`burst` for
+       * `burstSec`. A press counts as new when it points `pressDeg` away from
+       * the last (so holding a key into a wall doesn't undo the bounce).
+       * TODO(wyatt): ×[1.5] and [0.25 s] are the spec's; the pace (the normal
+       * speed), 30° and 10° are Claude's guesses.
        */
-      hot: { accel: 520, friction: 5, speed: 1.35 },
+      hot: { speed: 1, burst: 1.5, burstSec: 0.25, turnDeg: 30, pressDeg: 10 },
       /**
        * Arrows on attacks that move across the box (26-fixes-and-wyatt-trees.md,
        * section 3.1): they blink this many times a second during the warning
@@ -5749,10 +5754,16 @@ export const BALANCE = {
     },
 
     /**
-     * Line-Off (47, section 8.3): the party's line against an ant line on a
-     * bigger board than Camp Cleanup's, for 60 s. By tier: the ants' step
-     * time, how they think (the nearest food; a planned path; a planned path
-     * and cutting the party off) and how often they turn wrong.
+     * Line-Off (47, section 8.3; 48, section 6.3): the party's line against
+     * an ant line on a bigger board than Camp Cleanup's, for 60 s. By tier:
+     * the ants' step time; how they think (`greedy`: the nearest food;
+     * `hunt`: food, but they go for the party's head when it's within `hunt`
+     * cells; `encircle`: they try to close the party in); how often they
+     * turn wrong; how often, at low tiers, they blunder into the party's
+     * line when it's next to them (and crash); and the pairs of obstacles,
+     * mirrored left and right. TODO(wyatt): blunder, hunt and obstacles are
+     * Claude's numbers; Tier III and IV hunting and Tier V encircling follow
+     * 48's "aggressive from Tier III, encircle at Tier V".
      */
     lineOff: {
       cols: 38,
@@ -5770,16 +5781,46 @@ export const BALANCE = {
       fastest: 1.6,
       crash: { pauseSec: 0.45, slowSec: 2, slow: 0.7, lose: 3 },
       tiers: {
-        1: { antStepSec: 0.22, brain: 'greedy', wrong: 0.15 },
-        2: { antStepSec: 0.2, brain: 'greedy', wrong: 0.06 },
-        3: { antStepSec: 0.19, brain: 'plan', wrong: 0.05 },
-        4: { antStepSec: 0.18, brain: 'block', wrong: 0.04 },
-        5: { antStepSec: 0.165, brain: 'block', wrong: 0.03 },
+        1: { antStepSec: 0.22, brain: 'greedy', wrong: 0.15, blunder: 0.2, hunt: 0, obstacles: 0 },
+        2: { antStepSec: 0.2, brain: 'greedy', wrong: 0.06, blunder: 0.1, hunt: 0, obstacles: 0 },
+        3: { antStepSec: 0.19, brain: 'hunt', wrong: 0.05, blunder: 0, hunt: 6, obstacles: 1 },
+        4: { antStepSec: 0.18, brain: 'hunt', wrong: 0.04, blunder: 0, hunt: 9, obstacles: 2 },
+        5: {
+          antStepSec: 0.165,
+          brain: 'encircle',
+          wrong: 0.03,
+          blunder: 0,
+          hunt: 10,
+          obstacles: 2,
+        },
       } as Readonly<
-        Record<MgTier, { antStepSec: number; brain: 'greedy' | 'plan' | 'block'; wrong: number }>
+        Record<
+          MgTier,
+          {
+            antStepSec: number;
+            brain: 'greedy' | 'hunt' | 'encircle';
+            wrong: number;
+            blunder: number;
+            hunt: number;
+            obstacles: number;
+          }
+        >
       >,
-      /** Blocking ants cut across the party's head when it's this close (cells). */
-      blockRange: 7,
+      /**
+       * Speed food (48, section 6.3): a sugar cube, +[50%] speed for [0.5 s]
+       * for whichever line eats it (it counts as food too). `count` on the
+       * board at once, a new one `respawnSec` after one's eaten.
+       * TODO(wyatt): the boost and time are the spec's; count, respawn and
+       * that it grows the line are Claude's.
+       */
+      speedFood: { boost: 1.5, sec: 0.5, count: 1, respawnSec: 6 },
+      /**
+       * Encircling ants (Tier V) weigh each move by the room it leaves the
+       * party's head (the cells it can reach, counted up to `count`) and take
+       * the one that leaves the least once the party is partly closed in.
+       * TODO(wyatt): Claude's number.
+       */
+      encircle: { count: 200 },
     },
 
     /**
@@ -5929,18 +5970,66 @@ export const BALANCE = {
     },
 
     /**
-     * Floor Is Lava (47, section 8.7): jump up the ledges of a cinder cone to
-     * the rim before the lava catches you. By tier: the climb's height, the
-     * lava's speed (units a second), the share of crumbling and moving
-     * ledges, lava bursts, and the hot floor.
+     * Floor Is Lava (47, section 8.7; 48, section 6.1): jump up the ledges of
+     * a cinder cone to the rim before the lava catches you. By tier: the
+     * climb's height, the lava's speed (units a second), the share of
+     * crumbling, sliding and spiked ledges, lava bursts, erupting rocks, and
+     * the hot floor. TODO(wyatt): sliding ledges from Tier III (48 says "also
+     * at III"), spiked ledges from Tier III and erupting rocks from Tier IV
+     * are Claude's picks for "higher tiers", with their shares.
      */
     floorIsLava: {
       tiers: {
-        1: { height: 640, lava: 13, crumble: 0, moving: 0, bursts: false, hot: false },
-        2: { height: 760, lava: 16, crumble: 0.25, moving: 0, bursts: false, hot: false },
-        3: { height: 860, lava: 19, crumble: 0.3, moving: 0, bursts: false, hot: false },
-        4: { height: 960, lava: 22, crumble: 0.3, moving: 0.25, bursts: true, hot: false },
-        5: { height: 1060, lava: 25, crumble: 0.35, moving: 0.3, bursts: true, hot: true },
+        1: {
+          height: 640,
+          lava: 13,
+          crumble: 0,
+          moving: 0,
+          spikes: 0,
+          bursts: false,
+          rocks: false,
+          hot: false,
+        },
+        2: {
+          height: 760,
+          lava: 16,
+          crumble: 0.25,
+          moving: 0,
+          spikes: 0,
+          bursts: false,
+          rocks: false,
+          hot: false,
+        },
+        3: {
+          height: 860,
+          lava: 19,
+          crumble: 0.3,
+          moving: 0.15,
+          spikes: 0.12,
+          bursts: false,
+          rocks: false,
+          hot: false,
+        },
+        4: {
+          height: 960,
+          lava: 22,
+          crumble: 0.3,
+          moving: 0.25,
+          spikes: 0.15,
+          bursts: true,
+          rocks: true,
+          hot: false,
+        },
+        5: {
+          height: 1060,
+          lava: 25,
+          crumble: 0.3,
+          moving: 0.3,
+          spikes: 0.15,
+          bursts: true,
+          rocks: true,
+          hot: true,
+        },
       } as Readonly<
         Record<
           MgTier,
@@ -5949,7 +6038,9 @@ export const BALANCE = {
             lava: number;
             crumble: number;
             moving: number;
+            spikes: number;
             bursts: boolean;
+            rocks: boolean;
             hot: boolean;
           }
         >
@@ -5968,6 +6059,35 @@ export const BALANCE = {
       crumbleSec: 0.6,
       move: { amp: 38, sec: 3.2 },
       burst: { everySec: [1.8, 3.4] as const, up: 46, sec: 0.9 },
+      /**
+       * Spiked ledges (48, section 6.1): the spikes pop out and back in on a
+       * [1.2 s] cycle, out for `outShare` of it, with tips showing `warnSec`
+       * before they pop. Touching them bounces the hiker up and off the
+       * ledge, pushed away from its middle. TODO(wyatt): all but the cycle.
+       */
+      spike: {
+        cycleSec: 1.2,
+        outShare: 0.4,
+        warnSec: 0.25,
+        h: 5,
+        bounceV: 210,
+        push: 80,
+        sec: 0.6,
+      },
+      /**
+       * Erupting rocks (48, section 6.1): slow rocks thrown up from the lava
+       * (their own lighter gravity), one every `everySec`. A hit knocks the
+       * hiker `dist` units away over `sec`, with a little hop.
+       * TODO(wyatt): every number.
+       */
+      rocks: {
+        everySec: [2.4, 3.8] as const,
+        vy: [140, 178] as const,
+        vx: 22,
+        gravity: 120,
+        r: 4,
+        knock: { dist: 28, sec: 0.3, hop: 110 },
+      },
       /** A jump pressed a moment early, or a moment after leaving a ledge, still counts. */
       bufferSec: 0.12,
       coyoteSec: 0.08,

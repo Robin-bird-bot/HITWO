@@ -347,7 +347,14 @@ export const FLOOR_IS_LAVA_POPUP: GamePopup = {
     const t = FLV.tiers[tierIn(s)];
     return rulesOf(
       t.crumble > 0 && line('Cracked ledges crumble a moment after you land.', fromTier(2)),
-      t.moving > 0 && line('Some ledges slide, and the lava bursts up.', fromTier(4)),
+      t.moving > 0 && line('Some ledges slide side to side.', fromTier(3)),
+      t.spikes > 0 &&
+        line(
+          'Spiked ledges: the spikes pop in and out. Touch them and you bounce off.',
+          fromTier(3),
+        ),
+      t.bursts && line('The lava bursts up.', fromTier(4)),
+      t.rocks && line('Rocks fly up from the lava and knock you back.', fromTier(4)),
       t.hot && line('The hot floor: you’re fast and hard to stop.', 'TIER V'),
     );
   },
@@ -432,13 +439,16 @@ export const LINE_OFF_POPUP: GamePopup = {
     phrases(
       `Steer the party’s line to the food to grow longer than the ant line. Crashing into a wall or a line slows you and costs length. **Be longer than the ants when the ${seconds(numOr(s, 'clock', LOF.clockSec)).toLowerCase()} run out.**`,
     ),
-  rules: (s) =>
-    rulesOf(
-      LOF.tiers[tierIn(s)].brain !== 'greedy' &&
-        line('The ants plan the way to the food.', fromTier(3)),
-      LOF.tiers[tierIn(s)].brain === 'block' &&
-        line('The ants cut you off when you get close.', fromTier(4)),
-    ),
+  rules: (s) => {
+    const t = LOF.tiers[tierIn(s)];
+    return rulesOf(
+      line('A sugar cube gives whoever eats it a burst of speed.'),
+      t.blunder > 0 && line('The ants bump into your line sometimes. It costs them, not you.'),
+      t.obstacles > 0 && line('Rocks and sticks are in the way.', fromTier(3)),
+      t.brain !== 'greedy' && line('The ants go for your head when you get close.', fromTier(3)),
+      t.brain === 'encircle' && line('The ants try to box you in.', 'TIER V'),
+    );
+  },
   controls: [{ action: 'STEER', inputs: [...ARROWS, OR, ...WASD, OR, finger('Tap')] }],
   chips: (s) => ['WHOLE PARTY', seconds(numOr(s, 'clock', LOF.clockSec))],
   ifFail: [{ who: 'everyone', label: 'The ants win:', value: 'everyone loses Food' }],

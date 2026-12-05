@@ -12,9 +12,16 @@
  *   ants' start). Then it turns toward the most room if nobody steers.
  * - **The clock:** [60 s]. **Win:** the party's line is longer than the
  *   ants'. Everyone passes or everyone fails.
- * - **The ants:** Tiers I and II head for the nearest food (II turns wrong
- *   less); III plans a path to it; IV and V also cut across the party's
- *   head when it's close.
+ * - **The ants** (48-hikers-games-and-gallery.md, section 6.3): Tiers I
+ *   and II head for the nearest food (II turns wrong less) and blunder into
+ *   the party's line now and then (crashing, as anyone does); they never
+ *   hit a wall on their own. From Tier III they're aggressive: they go for
+ *   the party's head when it's close. At Tier V they try to close the
+ *   party in.
+ * - **Speed food:** a sugar cube gives whichever line eats it a burst of
+ *   speed (and counts as food).
+ * - **Obstacles** from Tier III: rocks and a stick, mirrored left and right
+ *   so neither side is luckier. They're walls.
  *
  * Pure and seeded. Cells are (x, y), x across, y down.
  */
@@ -54,7 +61,17 @@ export interface Line {
   acc: number;
   pausedUntil: number;
   slowUntil: number;
+  /** A sugar cube's burst of speed lasts until then. */
+  fastUntil: number;
   stepSec: number;
+}
+
+/** A rock (2 × 2 cells) or a stick (4 in a row), as walls on the board. */
+export interface Obstacle {
+  kind: 'rock' | 'stick';
+  cells: Cell[];
+  /** A stick standing up and down (rather than across). */
+  upright?: true;
 }
 
 export interface LineOffState {
@@ -63,9 +80,19 @@ export interface LineOffState {
   party: Line;
   ants: Line;
   food: Cell[];
+  /** Sugar cubes (speed food), and when the next comes if there are too few. */
+  sugar: Cell[];
+  nextSugar: number;
+  obstacles: Obstacle[];
   /** Seconds left on the clock. */
   left: number;
-  events: { at: number; kind: 'eat' | 'crash'; who: 'party' | 'ants'; x: number; y: number }[];
+  events: {
+    at: number;
+    kind: 'eat' | 'sugar' | 'crash';
+    who: 'party' | 'ants';
+    x: number;
+    y: number;
+  }[];
   time: number;
   over: boolean;
   won: boolean;
@@ -84,11 +111,72 @@ function makeLine(head: Cell, dir: Dir, length: number, least: number, stepSec: 
     cells.push(c);
     c = add(c, back);
   }
-  return { cells, dir, queue: [], least, eaten: 0, acc: 0, pausedUntil: 0, slowUntil: 0, stepSec };
+  return {
+    cells,
+    dir,
+    queue: [],
+    least,
+    eaten: 0,
+    acc: 0,
+    pausedUntil: 0,
+    slowUntil: 0,
+    fastUntil: 0,
+    stepSec,
+  };
 }
 
-function freeCell(s: Pick<LineOffState, 'party' | 'ants' | 'food'>, rng: RngState): Cell {
-  const taken = new Set([...s.party.cells, ...s.ants.cells, ...s.food].map(key));
+const obstacleCells = (s: Pick<LineOffState, 'obstacles'>): Cell[] =>
+  s.obstacles.flatMap((o) => o.cells);
+
+/**
+ * The obstacles: `pairs` of them, each placed on the left half and mirrored
+ * onto the right. Rocks and a stick, in turn. Never on the middle rows,
+ * where the lines start, and never touching each other.
+ */
+function makeObstacles(pairs: number, rng: RngState): Obstacle[] {
+  const out: Obstacle[] = [];
+  const mid = Math.floor(LO.rows / 2);
+  const taken = new Set<string>();
+  const mirror = (c: Cell): Cell => [LO.cols - 1 - c[0], c[1]];
+  for (let k = 0; k < pairs; k++) {
+    const kind: Obstacle['kind'] = k % 2 === 1 ? 'stick' : 'rock';
+    const upright = kind === 'stick' && nextFloat(rng) < 0.5;
+    const [w, h] = kind === 'rock' ? [2, 2] : upright ? [1, 4] : [4, 1];
+    for (let tries = 0; tries < 60; tries++) {
+      const x = int(rng, 3, Math.floor(LO.cols / 2) - w - 2);
+      const y = int(rng, 1, LO.rows - h - 1);
+      const cells: Cell[] = [];
+      for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) cells.push([x + i, y + j]);
+      const clash = cells.some(
+        (c) =>
+          Math.abs(c[1] - mid) <= 1 ||
+          [-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => taken.has(key([c[0] + dx, c[1] + dy])))),
+      );
+      if (clash) continue;
+      for (const c of cells) taken.add(key(c));
+      const extra = upright ? { upright: true as const } : {};
+      out.push({ kind, cells, ...extra });
+      out.push({ kind, cells: cells.map(mirror), ...extra });
+      break;
+    }
+  }
+  return out;
+}
+
+function freeCell(
+  s: Pick<LineOffState, 'party' | 'ants' | 'food'> &
+    Partial<Pick<LineOffState, 'sugar' | 'obstacles'>>,
+  rng: RngState,
+): Cell {
+  const taken = new Set(
+    [
+      ...s.party.cells,
+      ...s.ants.cells,
+      ...s.food,
+      ...(s.sugar ?? []),
+      ...obstacleCells({ obstacles: s.obstacles ?? [] }),
+    ].map(key),
+  );
   for (let k = 0; k < 200; k++) {
     const c: Cell = [int(rng, 1, LO.cols - 2), int(rng, 1, LO.rows - 2)];
     // Not right in front of a head.
@@ -108,6 +196,7 @@ export function newLineOff(
   const rng = seedRng(seed);
   const mid = Math.floor(LO.rows / 2);
   const length = order.length + LO.startExtra;
+  const obstacles = makeObstacles(LO.tiers[options.tier].obstacles, rng);
   const s: LineOffState = {
     tier: options.tier,
     order,
@@ -120,6 +209,9 @@ export function newLineOff(
       LO.tiers[options.tier].antStepSec,
     ),
     food: [],
+    sugar: [],
+    nextSugar: LO.speedFood.respawnSec,
+    obstacles,
     left: options.clockSec ?? LO.clockSec,
     events: [],
     time: 0,
@@ -129,7 +221,9 @@ export function newLineOff(
   };
   const food: Cell[] = [];
   for (let k = 0; k < LO.food; k++) food.push(freeCell({ ...s, food }, rng));
-  return { ...s, food };
+  const sugar: Cell[] = [];
+  for (let k = 0; k < LO.speedFood.count; k++) sugar.push(freeCell({ ...s, food, sugar }, rng));
+  return { ...s, food, sugar };
 }
 
 /** Steering the party: queued, at most two turns ahead, never straight back. */
@@ -184,17 +278,46 @@ function firstStep(
   return null;
 }
 
+/**
+ * How much room the party's head has: the cells it can reach, counted up to
+ * `LO.encircle.count`, with `extra` blocked too (the ants' next cell).
+ */
+function roomAround(blocked: Set<string>, from: Cell, extra: Cell): number {
+  const seen = new Set([key(extra)]);
+  let frontier: Cell[] = [from];
+  let n = 0;
+  while (frontier.length && n < LO.encircle.count) {
+    const next: Cell[] = [];
+    for (const c of frontier)
+      for (const d of Object.keys(DIRS) as Dir[]) {
+        const to = add(c, d);
+        const k = key(to);
+        if (!inside(to) || blocked.has(k) || seen.has(k)) continue;
+        seen.add(k);
+        next.push(to);
+        n++;
+      }
+    frontier = next;
+  }
+  return n;
+}
+
 /** The ants' choice for their next step. */
 function antDir(s: LineOffState, blocked: Set<string>, rng: RngState): Dir {
   const a = s.ants;
   const head = a.cells[0]!;
   const t = LO.tiers[s.tier];
-  const safe = (Object.keys(DIRS) as Dir[]).filter(
-    (d) => d !== OPPOSITE[a.dir] && inside(add(head, d)) && !blocked.has(key(add(head, d))),
-  );
+  const ahead = (Object.keys(DIRS) as Dir[]).filter((d) => d !== OPPOSITE[a.dir]);
+  // Low tiers: now and then they blunder into the party's line beside them.
+  if (t.blunder > 0) {
+    const party = new Set(s.party.cells.map(key));
+    const into = ahead.filter((d) => party.has(key(add(head, d))));
+    if (into.length && nextFloat(rng) < t.blunder) return into[0]!;
+  }
+  const safe = ahead.filter((d) => inside(add(head, d)) && !blocked.has(key(add(head, d))));
   if (!safe.length) return a.dir;
   if (nextFloat(rng) < t.wrong) return safe[Math.floor(nextFloat(rng) * safe.length)]!;
-  const isFood = (c: Cell) => s.food.some((f) => f[0] === c[0] && f[1] === c[1]);
+  const isFood = (c: Cell) => [...s.food, ...s.sugar].some((f) => f[0] === c[0] && f[1] === c[1]);
   const manhattan = (p: Cell, q: Cell) => Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]);
   if (t.brain === 'greedy') {
     const near = [...s.food].sort((p, q) => manhattan(head, p) - manhattan(head, q))[0];
@@ -202,11 +325,19 @@ function antDir(s: LineOffState, blocked: Set<string>, rng: RngState): Dir {
     return safe.sort((p, q) => manhattan(add(head, p), near) - manhattan(add(head, q), near))[0]!;
   }
   const ph = s.party.cells[0]!;
-  // Blocking: cut across the party's head when it's close.
-  if (t.brain === 'block' && manhattan(head, ph) <= LO.blockRange) {
-    const ahead = add(add(ph, s.party.dir), s.party.dir);
-    const step = firstStep(blocked, head, a.dir, (c) => c[0] === ahead[0] && c[1] === ahead[1]);
-    if (step) return step.dir;
+  if (manhattan(head, ph) <= t.hunt) {
+    // Encircling (Tier V): when a move shrinks the room the party's head
+    // has (it's partly closed in already), the move that shrinks it most.
+    if (t.brain === 'encircle') {
+      const rooms = safe.map((d) => roomAround(blocked, ph, add(head, d)));
+      const least = Math.min(...rooms);
+      if (least < Math.max(...rooms) || least < LO.encircle.count)
+        return safe[rooms.indexOf(least)]!;
+    }
+    // Aggressive (Tier III and up): cut across the party's head.
+    const front = add(add(ph, s.party.dir), s.party.dir);
+    const step = firstStep(blocked, head, a.dir, (c) => c[0] === front[0] && c[1] === front[1]);
+    if (step && safe.includes(step.dir)) return step.dir;
   }
   const step = firstStep(blocked, head, a.dir, isFood);
   if (step && safe.includes(step.dir)) return step.dir;
@@ -219,7 +350,9 @@ function stepLine(s: LineOffState, who: 'party' | 'ants', rng: RngState): LineOf
   const other = who === 'party' ? s.ants : s.party;
   let dir = line.dir;
   let queue = line.queue;
-  const blocked = new Set([...line.cells.slice(0, -1), ...other.cells].map(key));
+  const blocked = new Set(
+    [...line.cells.slice(0, -1), ...other.cells, ...obstacleCells(s)].map(key),
+  );
   if (who === 'ants') dir = antDir(s, blocked, rng);
   else if (queue.length) {
     dir = queue[0]!;
@@ -261,12 +394,33 @@ function stepLine(s: LineOffState, who: 'party' | 'ants', rng: RngState): LineOf
       ],
     };
   }
-  const ate = s.food.findIndex((f) => f[0] === next[0] && f[1] === next[1]);
-  const cells = [next, ...(ate >= 0 ? line.cells : line.cells.slice(0, -1))];
+  const at = (f: Cell) => f[0] === next[0] && f[1] === next[1];
+  const ate = s.food.findIndex(at);
+  const sweet = s.sugar.findIndex(at);
+  const grows = ate >= 0 || sweet >= 0;
+  const cells = [next, ...(grows ? line.cells : line.cells.slice(0, -1))];
   let out: LineOffState = {
     ...s,
-    [who]: { ...line, dir, queue, cells, eaten: line.eaten + (ate >= 0 ? 1 : 0) },
+    [who]: {
+      ...line,
+      dir,
+      queue,
+      cells,
+      eaten: line.eaten + (grows ? 1 : 0),
+      ...(sweet >= 0 ? { fastUntil: s.time + LO.speedFood.sec } : {}),
+    },
   };
+  if (sweet >= 0) {
+    out = {
+      ...out,
+      sugar: out.sugar.filter((_, k) => k !== sweet),
+      nextSugar: s.time + LO.speedFood.respawnSec,
+      events: [
+        ...out.events.filter((e) => s.time - e.at < 1.5),
+        { at: s.time, kind: 'sugar', who, x: next[0], y: next[1] },
+      ],
+    };
+  }
   if (ate >= 0) {
     const food = out.food.filter((_, k) => k !== ate);
     out = {
@@ -281,10 +435,11 @@ function stepLine(s: LineOffState, who: 'party' | 'ants', rng: RngState): LineOf
   return out;
 }
 
-/** A line's step time now: faster with what it's eaten, slower after a crash. */
+/** A line's step time now: faster with what it's eaten and a sugar cube, slower after a crash. */
 export function stepTime(l: Line, time: number): number {
   const fast = Math.min(LO.fastest, 1 + l.eaten * LO.speedUp);
-  return l.stepSec / fast / (time < l.slowUntil ? LO.crash.slow : 1);
+  const sugar = time < l.fastUntil ? LO.speedFood.boost : 1;
+  return l.stepSec / fast / sugar / (time < l.slowUntil ? LO.crash.slow : 1);
 }
 
 export function tick(s0: LineOffState, dt: number): LineOffState {
@@ -295,6 +450,9 @@ export function tick(s0: LineOffState, dt: number): LineOffState {
     return { ...s, left: 0, over: true, won };
   }
   const rng: RngState = [...s.rng];
+  // A new sugar cube when there are too few and its time has come.
+  if (s.sugar.length < LO.speedFood.count && s.time >= s.nextSugar)
+    s = { ...s, sugar: [...s.sugar, freeCell(s, rng)], nextSugar: Infinity };
   for (const who of ['party', 'ants'] as const) {
     const l = s[who];
     if (s.time < l.pausedUntil) continue;
@@ -312,12 +470,12 @@ export function tick(s0: LineOffState, dt: number): LineOffState {
 /** Everyone passes if the party's line is longer at the end; otherwise everyone fails. */
 export const result = (s: LineOffState): MinigameResult => quickResult(s.order, () => s.won);
 
-/** The party bot: the shortest way to the nearest food. */
+/** The party bot: the shortest way to the nearest food (a sugar cube counts). */
 export function partyBotDir(s: LineOffState): Dir | null {
   const p = s.party;
-  const blocked = new Set([...p.cells.slice(0, -1), ...s.ants.cells].map(key));
+  const blocked = new Set([...p.cells.slice(0, -1), ...s.ants.cells, ...obstacleCells(s)].map(key));
   const step = firstStep(blocked, p.cells[0]!, p.queue.at(-1) ?? p.dir, (c) =>
-    s.food.some((f) => f[0] === c[0] && f[1] === c[1]),
+    [...s.food, ...s.sugar].some((f) => f[0] === c[0] && f[1] === c[1]),
   );
   return step?.dir ?? null;
 }

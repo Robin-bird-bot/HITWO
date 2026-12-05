@@ -547,8 +547,16 @@ export interface DodgeState {
    */
   vel: Point;
   ice: boolean;
-  /** The hot floor (47-opportunities-and-new-challenges.md, section 9.2): fast, on momentum. */
+  /**
+   * The hot floor (48-hikers-games-and-gallery.md, section 6.2): the sprite
+   * never stops. `heading`: the way it's going (none until the first press);
+   * `pressed`: the last press it took (none while nothing's held);
+   * `burstUntil`: a turn's burst of speed lasts until then.
+   */
   hot?: true;
+  heading?: Point;
+  pressed?: Point;
+  burstUntil?: number;
   friction: number;
   eagle: EagleVersion;
   /** Each hiker's hearts at the start (Prepare's +1 HEART adds to one hiker's). */

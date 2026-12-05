@@ -590,6 +590,26 @@ export function hitShapes(s: DodgeState, window = 0.15): Shape[] {
 }
 
 /**
+ * The hot floor's steering (48, section 6.2): a new press sets the way the
+ * sprite goes; turning sharply gives a burst. Holding the same press does
+ * nothing more, so a bounce off a wall stands. Letting go keeps it going.
+ */
+function steerHot(s: DodgeState, dir: Point, len: number): DodgeState {
+  if (len <= 0.01) return s.pressed ? { ...s, pressed: undefined } : s;
+  const way = { x: dir.x / len, y: dir.y / len };
+  const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y;
+  const cos = (deg: number) => Math.cos((deg * Math.PI) / 180);
+  if (s.pressed && dot(way, s.pressed) >= cos(D.hot.pressDeg)) return s;
+  const turned = !!s.heading && dot(way, s.heading) < cos(D.hot.turnDeg);
+  return {
+    ...s,
+    heading: way,
+    pressed: way,
+    ...(turned ? { burstUntil: s.time + D.hot.burstSec } : {}),
+  };
+}
+
+/**
  * Moves the game on by `dt` seconds with the player's input (a direction,
  * up to length 1): the clock, switching, the box, the sprite, the attacks,
  * and hits.
@@ -622,24 +642,27 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
   const len = Math.hypot(input.x, input.y);
   const dir = len > 1 ? { x: input.x / len, y: input.y / len } : input;
   const icy = onIce(s);
-  // The hot floor (47, section 9.2): faster, and it runs on momentum too.
+  // The hot floor (48, section 6.2): never stops; ice (a puddle) still slides.
   const hot = !!s.hot && !icy;
   const top =
     D.moveSpeed *
     (inHoney(s) ? D.honey.slow : 1) *
     (slowed(s) ? D.gun.traps.slow : 1) *
     (s.hot ? D.hot.speed : 1);
-  const accel = hot ? D.hot.accel : D.ice.accel;
   // On ice the sprite speeds up and slides (section 9.4); elsewhere it goes where it's steered.
   let vel: Point;
-  if (icy || hot) {
+  if (hot) {
+    s = steerHot(s, dir, len);
+    const pace = top * (s.time < (s.burstUntil ?? -1) ? D.hot.burst : 1);
+    vel = s.heading ? { x: s.heading.x * pace, y: s.heading.y * pace } : { x: 0, y: 0 };
+  } else if (icy) {
     if (len > 0.01) {
-      const v = { x: s.vel.x + dir.x * accel * dt, y: s.vel.y + dir.y * accel * dt };
+      const v = { x: s.vel.x + dir.x * D.ice.accel * dt, y: s.vel.y + dir.y * D.ice.accel * dt };
       const most = top * Math.min(1, len);
       const speed = Math.hypot(v.x, v.y);
       vel = speed > most ? { x: (v.x / speed) * most, y: (v.y / speed) * most } : v;
     } else {
-      const f = Math.exp(-(hot ? D.hot.friction : s.friction) * dt);
+      const f = Math.exp(-s.friction * dt);
       vel = { x: s.vel.x * f, y: s.vel.y * f };
     }
   } else {
@@ -648,9 +671,22 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
   const push = pushNow(s);
   const want = { x: s.pos.x + (vel.x + push.x) * dt, y: s.pos.y + (vel.y + push.y) * dt };
   s.pos = keepOut(want, effectiveBox(s), blocksNow(s));
-  // It stops at the walls: the speed into a wall is gone.
-  if (Math.abs(s.pos.x - want.x) > 1e-6) vel = { ...vel, x: 0 };
-  if (Math.abs(s.pos.y - want.y) > 1e-6) vel = { ...vel, y: 0 };
+  const stopX = Math.abs(s.pos.x - want.x) > 1e-6;
+  const stopY = Math.abs(s.pos.y - want.y) > 1e-6;
+  if (hot && s.heading) {
+    // On the hot floor it bounces off the walls.
+    const h = s.heading;
+    const bx = stopX && Math.sign(h.x) === Math.sign(want.x - s.pos.x);
+    const by = stopY && Math.sign(h.y) === Math.sign(want.y - s.pos.y);
+    if (bx || by) {
+      s.heading = { x: bx ? -h.x : h.x, y: by ? -h.y : h.y };
+      vel = { x: bx ? -vel.x : vel.x, y: by ? -vel.y : vel.y };
+    }
+  } else {
+    // It stops at the walls: the speed into a wall is gone.
+    if (stopX) vel = { ...vel, x: 0 };
+    if (stopY) vel = { ...vel, y: 0 };
+  }
   s.vel = vel;
 
   // The next attack, when it's due.

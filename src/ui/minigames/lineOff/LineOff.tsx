@@ -1,15 +1,26 @@
 /**
- * Line-Off on the GPS (47-opportunities-and-new-challenges.md, section 8.3):
- * the party's line (each hiker's cell in their color, then the bags of
- * what they've eaten) against a line of ants, on a bigger board than Camp
- * Cleanup's. Arrows or WASD steer; a tap steers toward where you tapped.
- * The meter weighs the two lines; the clock is in it.
+ * Line-Off on the GPS (47-opportunities-and-new-challenges.md, section 8.3;
+ * 48, section 6.3): the party's line (each hiker's cell in their color, then
+ * the bags of what they've eaten) against a line of ants (a red one leading
+ * black ones), on a bigger board than Camp Cleanup's, with crumbs, a sugar
+ * cube, and rocks and a stick from Tier III. Arrows or WASD steer; a tap
+ * steers toward where you tapped. The meter weighs the two lines; the
+ * clock is in it. The sprites are placeholders (tools/art/lineoff_placeholders.py).
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { g, RED } from '../../../minigames/greens';
 import { lineOffBot } from '../../../minigames/lineOff/bot';
-import { newLineOff, result, tick, turn, type Dir } from '../../../minigames/lineOff/logic';
+import {
+  newLineOff,
+  result,
+  tick,
+  turn,
+  type Cell,
+  type Dir,
+  type Obstacle,
+} from '../../../minigames/lineOff/logic';
 import { useDemoBot, useDemoMode } from '../demo';
 import { clock, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
@@ -30,6 +41,28 @@ const KEYS: Readonly<Record<string, Dir>> = {
 };
 const cx = (x: number) => LO.left + x * LO.cell + LO.cell / 2;
 const cy = (y: number) => LO.top + y * LO.cell + LO.cell / 2;
+const art = (f: string) => asset(`minigames/line-off/${f}`);
+const PIXEL = { imageRendering: 'pixelated' } as const;
+/** The sprites face right; each way's turn. */
+const TURN: Readonly<Record<Dir, number>> = { right: 0, down: 90, left: 180, up: -90 };
+/** Which way a line's cell faces: toward the cell ahead of it (the head: the line's way). */
+function facing(cells: readonly Cell[], k: number, dir: Dir): Dir {
+  const ahead = cells[k - 1];
+  const c = cells[k]!;
+  if (!ahead) return dir;
+  const dx = ahead[0] - c[0];
+  const dy = ahead[1] - c[1];
+  return Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+}
+/** Behind a line's head, by the way it's going. */
+const BACK: Readonly<Record<Dir, readonly [number, number]>> = {
+  up: [0, 1],
+  down: [0, -1],
+  left: [1, 0],
+  right: [-1, 0],
+};
+/** A crumb's look, the same every time for its cell. */
+const crumbOf = (c: Cell) => 1 + ((c[0] * 7 + c[1] * 13) % 5);
 
 export function LineOff({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
@@ -50,6 +83,7 @@ export function LineOff({ settings, hikers, seed, onDone, still = false }: Puzzl
   useEffect(() => {
     if (!running || !last) return;
     if (last.kind === 'eat' && last.who === 'party') mgSfx('cleanup.pick');
+    if (last.kind === 'sugar') mgSfx('dodge.whoosh', { volume: last.who === 'party' ? 0.8 : 0.4 });
     if (last.kind === 'crash') mgSfx('cleanup.crash', { volume: last.who === 'party' ? 1 : 0.5 });
     // Only when a new event comes in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -105,25 +139,69 @@ export function LineOff({ settings, hikers, seed, onDone, still = false }: Puzzl
           stroke={g(2)}
           strokeWidth={1}
         />
-        {/* Food. */}
+        {/* Rocks and sticks (Tier III and up). */}
+        {game.obstacles.map((o, k) => (
+          <ObstacleSprite key={`o${k}`} o={o} />
+        ))}
+        {/* Food: crumbs, and the sugar cube. */}
         {game.food.map((f, k) => (
-          <g key={k}>
-            <circle cx={cx(f[0]) - 1.2} cy={cy(f[1]) + 0.8} r={1.8} fill={g(1)} />
-            <circle cx={cx(f[0]) + 1.4} cy={cy(f[1]) + 0.4} r={1.8} fill={g(1)} />
-            <circle cx={cx(f[0])} cy={cy(f[1]) - 1.4} r={1.8} fill={g(2)} />
-          </g>
+          <image
+            key={`f${k}`}
+            href={art(`crumb-${crumbOf(f)}.png`)}
+            x={cx(f[0]) - 3.5}
+            y={cy(f[1]) - 3.5}
+            width={7}
+            height={7}
+            style={PIXEL}
+          />
         ))}
-        {/* The ants. */}
+        {game.sugar.map((f, k) => (
+          <image
+            key={`s${k}`}
+            href={art('sugar.png')}
+            x={cx(f[0]) - 3.5}
+            y={cy(f[1]) - 3.5 - (Math.floor(game.time * 3) % 2 ? 0.5 : 0)}
+            width={7}
+            height={7}
+            style={PIXEL}
+          />
+        ))}
+        {/* The ants: a red one leading, then black ones, legs going. */}
         {game.ants.cells.map((c, k) => (
-          <g key={`a${k}`}>
-            <path
-              d={`M${cx(c[0]) - 3.5} ${cy(c[1]) - 2} l7 4 M${cx(c[0]) - 3.5} ${cy(c[1]) + 2} l7 -4`}
-              stroke={g(2)}
-              strokeWidth={0.6}
-            />
-            <ellipse cx={cx(c[0])} cy={cy(c[1])} rx={2.8} ry={2.4} fill={k === 0 ? RED : g(1)} />
-          </g>
+          <image
+            key={`a${k}`}
+            href={art(
+              `ant-${k === 0 ? 'red' : 'black'}-${(Math.floor(game.time * 8) + k) % 2 ? 1 : 2}.png`,
+            )}
+            x={cx(c[0]) - 4.5}
+            y={cy(c[1]) - 3.5}
+            width={9}
+            height={7}
+            style={PIXEL}
+            transform={`rotate(${TURN[facing(game.ants.cells, k, game.ants.dir)]} ${cx(c[0])} ${cy(c[1])})`}
+          />
         ))}
+        {/* A sugar rush: streaks behind the line's head. */}
+        {(['party', 'ants'] as const).map((who) => {
+          const l = game[who];
+          if (game.time >= l.fastUntil) return null;
+          const h = l.cells[0]!;
+          const [bx, by] = BACK[l.dir];
+          return (
+            <path
+              key={`z${who}`}
+              d={[-2, 0, 2]
+                .map((o) => {
+                  const x = cx(h[0]) + bx * 5 + (by ? o : 0);
+                  const y = cy(h[1]) + by * 5 + (bx ? o : 0);
+                  return `M${x} ${y} l${bx * 4} ${by * 4}`;
+                })
+                .join(' ')}
+              stroke={g(9)}
+              strokeWidth={0.7}
+            />
+          );
+        })}
         {/* The party: hikers first, then bags. */}
         {game.party.cells.map((c, k) => {
           const h = k < game.order.length ? hikerAt(k) : undefined;
@@ -177,6 +255,32 @@ export function LineOff({ settings, hikers, seed, onDone, still = false }: Puzzl
           ))}
       </Scene>
     </GameShell>
+  );
+}
+
+/** A rock (two cells across) or a stick (four in a row, across or upright). */
+function ObstacleSprite({ o }: { o: Obstacle }) {
+  const xs = o.cells.map((c) => c[0]);
+  const ys = o.cells.map((c) => c[1]);
+  const x = LO.left + Math.min(...xs) * LO.cell;
+  const y = LO.top + Math.min(...ys) * LO.cell;
+  const w = (Math.max(...xs) - Math.min(...xs) + 1) * LO.cell;
+  const h = (Math.max(...ys) - Math.min(...ys) + 1) * LO.cell;
+  if (o.kind === 'rock')
+    return <image href={art('rock.png')} x={x} y={y} width={w} height={h} style={PIXEL} />;
+  // The stick is drawn across; an upright one is turned about its middle.
+  const mx = x + w / 2;
+  const my = y + h / 2;
+  return (
+    <image
+      href={art('stick.png')}
+      x={mx - LO.cell * 2}
+      y={my - LO.cell / 2}
+      width={LO.cell * 4}
+      height={LO.cell}
+      style={PIXEL}
+      {...(o.upright ? { transform: `rotate(90 ${mx} ${my})` } : {})}
+    />
   );
 }
 

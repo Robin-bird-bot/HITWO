@@ -38,7 +38,7 @@ describe('47 section 9.2: Dodge’s floor follows the biome', () => {
       'On ice: you slide.',
     );
     expect(JSON.stringify(rules({ tier: 1, animal: 'bees', floor: 'hot' }))).toContain(
-      'Hot ground: you’re fast and hard to stop.',
+      'Hot ground: you never stop.',
     );
   });
 });
