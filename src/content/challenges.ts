@@ -118,13 +118,26 @@ const OPPORTUNITIES: ChallengeDef[] = [
     name: 'Gone Fishin’',
     game: 'goneFishin',
     artFile: 'citro-tub',
-    text: 'Fish drinks out of the ice tub: cast, wait for the dip, then reel it in without snapping the line. 3 casts.',
+    text: 'Drop the hook on a resource floating by or a chest on the bottom, then reel it in without snapping the line. 3 casts.',
   }),
   opGame({
     name: 'Bountiful Ranger Station',
     game: 'abandonedStation',
     artFile: 'abandoned-ranger-station',
     text: 'Search the dark station with your headlamp before time runs out (45 s). Keep whatever you find, even if a ranger kicks you out. Look away from ghosts: they cost time.',
+  }),
+  // Dec 5 (48-hikers-games-and-gallery.md, sections 6.12 and 6.13).
+  opGame({
+    name: 'Citro Tub',
+    game: 'citroTub',
+    art: false,
+    text: 'Pick a bottle out of the ice tub: 0 to 3 Energy, or some Morale or Appetite. One pick each, and more for 2 caps each.',
+  }),
+  opGame({
+    name: 'Firefly Catch',
+    game: 'fireflyCatch',
+    art: false,
+    text: 'Catch fireflies in your jar: plain ones give Energy, colored ones resources, and a rare golden one an item.',
   }),
 
   // ── The one-button opportunities (section 7) ──

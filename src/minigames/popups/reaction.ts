@@ -490,38 +490,42 @@ export const TRAIL_BLAZES_POPUP: GamePopup = {
 
 const FC = MG.fireflyCatch;
 
+// An opportunity since 48-hikers-games-and-gallery.md, section 6.13.
 export const FIREFLY_CATCH_POPUP: GamePopup = {
   howToPlay: (s) => {
     const n = numOr(s, 'catches', FC.tiers[tierIn(s)].catches);
     return phrases(
-      `Tap when the firefly is inside your jar ring. Both of them move. One hiker at a time. **Catch ${n} before your time runs out.**`,
+      `Move your jar ring onto a firefly and tap. One hiker at a time, until the jar holds ${n} or the time runs out. **Plain fireflies give Energy, colored ones resources, and a golden one an item.**`,
     );
   },
   rules(s) {
     const t = FC.tiers[tierIn(s)];
     return rulesOf(
+      line('The ring drifts toward your pointer.'),
+      line('A golden firefly flies off after a moment.'),
       t.missSec > 0 &&
         line(`A miss costs ${t.missSec} second${t.missSec === 1 ? '' : 's'}.`, fromTier(2)),
       t.darkSec > 0 &&
-        line('The firefly goes dark now and then. You can still catch it.', fromTier(3)),
+        line('Fireflies go dark now and then. You can still catch them.', fromTier(3)),
     );
   },
-  controls: [tapRow('TAP', 'SPACE')],
-  chips: (s) => [seconds(numOr(s, 'time', FC.tiers[tierIn(s)].timeSec)), 'ONE AT A TIME'],
-  ifFail: FAIL_ENERGY,
+  controls: [
+    { action: 'MOVE THE RING', inputs: [mouse('Point'), OR, ...key('←', '↑', '→', '↓')] },
+    tapRow('CATCH', 'SPACE'),
+  ],
+  chips: (s) => [seconds(numOr(s, 'time', FC.tiers[tierIn(s)].timeSec)), 'KEEP WHAT YOU WIN'],
+  ifFail: [{ who: 'each', label: 'Each hiker keeps:', value: 'what they catch' }],
   bars(s) {
     const t = FC.tiers[tierIn(s)];
     const time = numOr(s, 'time', t.timeSec);
-    // The ring in steps of 3 units, so each Bigger Jar is one step.
     return [
       countBar(
-        'ring',
-        'RING SIZE',
-        Math.round(t.ring / 3),
-        Math.round((t.ring + prepNumber(s, P_('ring'))) / 3),
-        Math.round(mostOver((x) => FC.tiers[x].ring) / 3) + 2,
+        'jar',
+        'JAR HOLDS',
+        numOr(s, 'catches', t.catches),
+        numOr(s, 'catches', t.catches),
+        mostOver((x) => FC.tiers[x].catches),
       ),
-      levelBar('speed', 'FIREFLY SPEED', s, -prepNumber(s, P_('slower'))),
       timeBar(
         'time',
         'TIME',
@@ -531,19 +535,7 @@ export const FIREFLY_CATCH_POPUP: GamePopup = {
       ),
     ];
   },
-  options: () => [
-    opt(
-      'ring',
-      'green',
-      category('building'),
-      'BIGGER JAR',
-      'JAR',
-      '+3 ring',
-      { param: P_('ring'), step: 3 },
-      { max: 2 },
-    ),
-    slowerOpt('SLOWER FIREFLIES'),
-  ],
+  options: () => [],
 };
 
 const SZ = MG.sizeUp;

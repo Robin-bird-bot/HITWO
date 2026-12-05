@@ -554,7 +554,14 @@ describe('47 section 4: It’s Showtime! and Spookwave', () => {
     expect(minigamePieces('spookyGhost')).toContain('lightsOut');
     expect(minigamePieces('abandonedStation')[0]).toBe('spooky');
     expect(minigamePieces('creepyStation')[0]).toBe('spooky');
-    for (const id of ['resourceMemory', 'snakeSlots', 'pineconePlinko', 'goneFishin']) {
+    for (const id of [
+      'resourceMemory',
+      'snakeSlots',
+      'pineconePlinko',
+      'goneFishin',
+      'citroTub',
+      'fireflyCatch',
+    ]) {
       expect(minigamePieces(id)[0]).toBe('opportunity');
     }
     expect(minigamePieces('roccoShellGame').slice(0, 2)).toEqual(['opportunity', 'shellGame']);

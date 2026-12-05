@@ -24,3 +24,14 @@
   height: 20px;
   flex: none;
 }
+
+/* A colored or golden firefly's glow, behind its sprite. */
+.glow {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  opacity: 0.75;
+  filter: blur(2px);
+  pointer-events: none;
+}

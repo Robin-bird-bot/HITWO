@@ -617,15 +617,6 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     penaltyText: 'If failed: lose {x} Energy, and Bored for 1 day.',
   }),
   mg({
-    name: 'Firefly Catch',
-    artFile: 'long-night-ahead',
-    from: 1,
-    nodes: [F, R],
-    game: { game: 'fireflyCatch' },
-    penalty: [P.energy, cond('sleepy', 1, 'days')],
-    penaltyText: 'If failed: lose {x} Energy, and Sleepy for 1 day.',
-  }),
-  mg({
     name: 'Size Up',
     from: 1,
     nodes: 'any',

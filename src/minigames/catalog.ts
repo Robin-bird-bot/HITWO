@@ -959,18 +959,20 @@ export const TRAIL_BLAZES: MinigameInfo = {
   ],
 };
 
+/** An opportunity since 48-hikers-games-and-gallery.md, section 6.13. */
 export const FIREFLY_CATCH: MinigameInfo = {
   id: 'fireflyCatch',
   name: 'Firefly Catch',
   baseGame: 'Timing',
-  category: 'reaction',
-  description: 'Tap when the firefly is inside your jar ring. One hiker at a time.',
+  category: 'opportunity',
+  description:
+    'Move your jar ring onto a firefly and tap. Plain ones give Energy, colored ones resources, and a golden one an item.',
   status: 'ready',
   lineUp: true,
   settings: [
     TIER,
     HIKERS,
-    autoRange('catches', 'Catches', 1, 6, FC.tiers[1].catches, ''),
+    autoRange('catches', 'Jar holds', 1, 6, FC.tiers[1].catches, ''),
     autoRange('time', 'Time', 5, 30, FC.tiers[1].timeSec, ' s'),
   ],
 };
@@ -1840,14 +1842,14 @@ export const PINECONE_PLINKO: MinigameInfo = {
   ],
 };
 
-/** Gone Fishin’ (47-opportunities-and-new-challenges.md, section 6.5): an opportunity. */
+/** Gone Fishin’ (the old Citro Tub, 47 section 6.5, reworked in 48 section 6.12): an opportunity. */
 export const GONE_FISHIN: MinigameInfo = {
   id: 'goneFishin',
   name: 'Gone Fishin’',
-  baseGame: 'Fishing',
+  baseGame: 'Hook game',
   category: 'opportunity',
   description:
-    'Fish drinks out of the ice tub: cast, wait for the dip, and reel it in without snapping the line.',
+    'Drop the hook on a resource floating by or a chest on the bottom, and reel it in without snapping the line.',
   status: 'ready',
   lineUp: true,
   settings: [
@@ -1863,6 +1865,30 @@ export const GONE_FISHIN: MinigameInfo = {
       1,
       byTier((t) => B.goneFishin.tiers[t].casts),
     ),
+  ],
+};
+
+/** Citro Tub (48-hikers-games-and-gallery.md, section 6.12): an opportunity, pure luck. */
+export const CITRO_TUB: MinigameInfo = {
+  id: 'citroTub',
+  name: 'Citro Tub',
+  baseGame: 'Luck',
+  category: 'opportunity',
+  description: 'Pick a bottle out of the ice tub: its label shows what you get.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    {
+      kind: 'range',
+      id: 'caps',
+      label: 'Party caps',
+      min: 0,
+      max: 30,
+      default: 10,
+      hint: `Another pick costs ${B.citroTub.extraCost} caps (${B.citroTub.extraMax} at most)`,
+    },
   ],
 };
 
@@ -2255,6 +2281,7 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   ROCCO_SHELL_GAME,
   PINECONE_PLINKO,
   GONE_FISHIN,
+  CITRO_TUB,
   ROCK_SKIPPING,
   COASTAL_CLIFF,
   ROPE_SWING,

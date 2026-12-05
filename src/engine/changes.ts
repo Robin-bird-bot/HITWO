@@ -177,14 +177,18 @@ export function hikerChanges(
   }
 
   // Caps a hiker won go to the party purse; their row still shows them (47, section 5.5).
-  const caps = mine.reduce((n, e) => n + (e.kind === 'gained' ? (e.caps ?? 0) : 0), 0);
-  if (caps > 0) {
+  // Caps they paid from it (Citro Tub's extra picks) show as a loss.
+  const caps = mine.reduce(
+    (n, e) => n + (e.kind === 'gained' ? (e.caps ?? 0) : e.kind === 'lost' ? -(e.caps ?? 0) : 0),
+    0,
+  );
+  if (caps) {
     out.push({
       kind: 'caps',
       key: 'caps',
-      text: caps === 1 ? 'CAP' : 'CAPS',
+      text: Math.abs(caps) === 1 ? 'CAP' : 'CAPS',
       count: caps,
-      gain: true,
+      gain: caps > 0,
     });
   }
 

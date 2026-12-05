@@ -1,19 +1,36 @@
 /**
  * Firefly Catch on the GPS (docs/design/18-minigames-quick.md, section 2;
- * mockup 2-firefly-catch.png), in scene units (320 × 240): a night meadow,
- * the play box drawn as a thin light frame, the jar ring in the active
- * hiker's color, and the firefly. A catch flies down into the hiker's jar in
- * the bottom bar.
+ * an opportunity since 48-hikers-games-and-gallery.md, section 6.13), in
+ * scene units (320 × 240): a night meadow, the play box drawn as a thin light
+ * frame, the jar ring in the active hiker's color, and several fireflies.
+ * Colored ones glow and carry a resource; the golden one glows gold and soon
+ * flies off. The ring drifts toward the pointer (or moves with the arrows);
+ * a tap catches what's in it, and the catch flies down into the hiker's jar
+ * in the bottom bar.
  */
-import { useState } from 'react';
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
-import { isDark, newFireflyCatch, result, tap, tick } from '../../../minigames/fireflyCatch/logic';
+import { fireflyBot } from '../../../minigames/fireflyCatch/bot';
+import {
+  aimAt,
+  isDark,
+  newFireflyCatch,
+  result,
+  steer,
+  tap,
+  tick,
+  type Fly,
+  type FireflyState,
+} from '../../../minigames/fireflyCatch/logic';
+import { prizeLabel, resourcePool } from '../../../minigames/prizes/prizes';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { TIER_LABELS } from '../../../minigames/types';
 import { Bar } from '../Bar';
+import { useDemoBot, useDemoMode } from '../demo';
 import { PixelScreen } from '../PixelScreen';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
+import { toScene } from '../sceneCoords';
 import { mgSfx, playSound, useClockTicks } from '../sound';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
@@ -21,14 +38,30 @@ import styles from './FireflyCatch.module.css';
 import q from './Quick.module.css';
 import { TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
-import { slowerShare } from '../../../minigames/popups/common';
-import { prepNumber } from '../../../minigames/prepare';
-import { fireflyBot } from '../../../minigames/fireflyCatch/bot';
-import { useDemoBot, useDemoMode } from '../demo';
 
 const F = BALANCE.minigames.fireflyCatch;
 const BOX = F.box;
 const art = (f: string) => asset(`minigames/firefly-catch/${f}`);
+/** The colored fireflies' glows, by resource (Claude's call), and the golden one's. */
+const COLORED = ['#7FD3E6', '#CDA6EE', '#F0875A'] as const;
+const GOLDEN = '#E9B44C';
+
+const STEER_KEYS: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowLeft: [-1, 0],
+  a: [-1, 0],
+  ArrowRight: [1, 0],
+  d: [1, 0],
+  ArrowUp: [0, -1],
+  w: [0, -1],
+  ArrowDown: [0, 1],
+  s: [0, 1],
+};
+
+function glowOf(s: FireflyState, f: { kind: Fly['kind']; res?: string }): string | null {
+  if (f.kind === 'golden') return GOLDEN;
+  if (f.kind === 'colored') return COLORED[Math.max(0, s.pool.indexOf(f.res ?? '')) % 3]!;
+  return null;
+}
 
 export function FireflyCatch({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
@@ -36,15 +69,15 @@ export function FireflyCatch({ settings, hikers, seed, onDone, still = false }: 
     newFireflyCatch(
       {
         tier,
+        pool: resourcePool(settings),
         catches: typeof settings.catches === 'number' ? settings.catches : 'auto',
         timeSec: typeof settings.time === 'number' ? settings.time : 'auto',
-        biggerRing: prepNumber(settings, 'prep.ring'),
-        slower: slowerShare(prepNumber(settings, 'prep.slower')),
       },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  const sceneRef = useRef<HTMLDivElement>(null);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const running = !still && !game.over;
   const demo = useDemoMode();
@@ -58,16 +91,46 @@ export function FireflyCatch({ settings, hikers, seed, onDone, still = false }: 
   const press = () => {
     const out = tap(game);
     if (out === game) return;
-    if (out.lastCatch !== game.lastCatch) mgSfx('firefly.catch');
+    if (out.lastCatch !== game.lastCatch)
+      mgSfx(out.lastCatch?.kind === 'golden' ? 'mg.point' : 'firefly.catch');
     else playSound('miss');
     setGame(out);
   };
   useClockTicks(game.timeLeft, running);
-  useKeys(running && !demo, (key) => {
-    if (key !== ' ' && key !== 'Enter') return false;
-    press();
-    return true;
-  });
+
+  // The arrows held, as one direction.
+  const held = useRef(new Set<string>());
+  const steerHeld = () => {
+    let x = 0;
+    let y = 0;
+    for (const k of held.current) {
+      x += STEER_KEYS[k]![0];
+      y += STEER_KEYS[k]![1];
+    }
+    setGame((s) => steer(s, x, y));
+  };
+  useKeys(
+    running && !demo,
+    (key) => {
+      if (key === ' ' || key === 'Enter') {
+        press();
+        return true;
+      }
+      if (!STEER_KEYS[key]) return false;
+      held.current.add(key);
+      steerHeld();
+      return true;
+    },
+    (key) => {
+      if (!STEER_KEYS[key]) return;
+      held.current.delete(key);
+      steerHeld();
+    },
+  );
+  const aim = (e: ReactPointerEvent) => {
+    const p = toScene(sceneRef.current, e.clientX, e.clientY);
+    setGame((s) => aimAt(s, p.x, p.y));
+  };
 
   const caughtBy = (id: string) =>
     id === who && !game.over ? game.caught : (game.record[id] ?? 0);
@@ -76,18 +139,23 @@ export function FireflyCatch({ settings, hikers, seed, onDone, still = false }: 
   const jarIndex = Math.max(0, game.turns.order.indexOf(game.lastCatch?.by ?? ''));
   const jarX = 5 + (310 / Math.max(1, hikers.length)) * (jarIndex + 0.5) - 32;
   const flying = game.lastCatch && toJar < 1 ? game.lastCatch : null;
+  const gotFresh = game.lastCatch && game.time - game.lastCatch.at < 0.9 ? game.lastCatch : null;
   const missFresh = game.lastMiss && game.time - game.lastMiss.at < 0.6;
   const missSec = F.tiers[tier].missSec;
 
-  // The pop-up's demo: the bot taps through the same handler.
-  useDemoBot(demo && running, game, fireflyBot, () => press());
+  // The pop-up's demo: the bot drifts the ring and taps through the same handlers.
+  useDemoBot(demo && running, game, fireflyBot, (a) =>
+    a === 'tap' ? press() : setGame((s) => aimAt(s, a.aim.x, a.aim.y)),
+  );
   return (
-    <PixelScreen measure={!still}>
+    <PixelScreen ref={sceneRef} measure={!still}>
       <div
         className={q.play}
+        onPointerMove={(e) => running && !demo && aim(e)}
         onPointerDown={(e) => {
-          if (!running) return;
+          if (!running || demo) return;
           e.preventDefault();
+          aim(e);
           press();
         }}
         onContextMenu={(e) => e.preventDefault()}
@@ -116,32 +184,87 @@ export function FireflyCatch({ settings, hikers, seed, onDone, still = false }: 
                 borderColor: color,
               }}
             />
-            <img
-              className={`${ui.sprite} ${q.thing}`}
-              src={art(isDark(game) ? 'firefly-dim.png' : 'firefly.png')}
-              alt=""
-              draggable={false}
-              style={{ left: game.fly.x - 7.5, top: game.fly.y - 7.5, width: 15, height: 15 }}
-            />
+            {game.flies.map((f) => {
+              const glow = glowOf(game, f);
+              const dark = isDark(game, f);
+              // The golden one blinks in its last half second.
+              const leaving =
+                f.leaveAt !== undefined &&
+                f.leaveAt - game.turnTime < 0.5 &&
+                Math.floor(game.turnTime * 10) % 2 === 0;
+              return (
+                <span key={f.id}>
+                  {glow && !dark && (
+                    <span
+                      className={styles.glow}
+                      style={{ left: f.x - 7, top: f.y - 7, background: glow }}
+                    />
+                  )}
+                  <img
+                    className={`${ui.sprite} ${q.thing}`}
+                    src={art(dark ? 'firefly-dim.png' : 'firefly.png')}
+                    alt=""
+                    draggable={false}
+                    style={{
+                      left: f.x - 7.5,
+                      top: f.y - 7.5,
+                      width: 15,
+                      height: 15,
+                      opacity: leaving ? 0.35 : 1,
+                    }}
+                  />
+                  {f.kind === 'colored' && f.res && !dark && (
+                    <img
+                      className={`${ui.sprite} ${q.thing}`}
+                      src={asset(`resources-green/${f.res}.png`)}
+                      alt=""
+                      draggable={false}
+                      style={{ left: f.x + 3, top: f.y - 10, width: 7, height: 7 }}
+                    />
+                  )}
+                </span>
+              );
+            })}
           </>
         )}
 
         {/* A caught firefly, flying down to the jar. */}
         {flying && (
-          <img
-            className={`${ui.sprite} ${q.thing}`}
-            src={art('firefly.png')}
-            alt=""
-            draggable={false}
-            style={{
-              left: flying.x + (jarX + 9 - flying.x) * toJar - 5,
-              top: flying.y + (218 - flying.y) * toJar - 5,
-              width: 10,
-              height: 10,
-            }}
-          />
+          <span>
+            {glowOf(game, flying) && (
+              <span
+                className={styles.glow}
+                style={{
+                  left: flying.x + (jarX + 9 - flying.x) * toJar - 5,
+                  top: flying.y + (218 - flying.y) * toJar - 5,
+                  width: 10,
+                  height: 10,
+                  background: glowOf(game, flying)!,
+                }}
+              />
+            )}
+            <img
+              className={`${ui.sprite} ${q.thing}`}
+              src={art('firefly.png')}
+              alt=""
+              draggable={false}
+              style={{
+                left: flying.x + (jarX + 9 - flying.x) * toJar - 5,
+                top: flying.y + (218 - flying.y) * toJar - 5,
+                width: 10,
+                height: 10,
+              }}
+            />
+          </span>
         )}
 
+        {gotFresh && (
+          <span className={q.word} style={{ left: gotFresh.x, top: Math.max(36, gotFresh.y - 12) }}>
+            {gotFresh.prize.kind === 'stat'
+              ? prizeLabel(gotFresh.prize)
+              : `+${prizeLabel(gotFresh.prize)}`}
+          </span>
+        )}
         {missFresh && onTurn && (
           <span className={q.word} style={{ left: 160, top: 44 }}>
             {missSec > 0 ? `MISS −${missSec} S` : 'MISS'}
@@ -152,7 +275,9 @@ export function FireflyCatch({ settings, hikers, seed, onDone, still = false }: 
             {byId(who).name.toUpperCase()}, YOUR TURN
           </span>
         )}
-        <p className={`${ui.muted} ${q.hint}`}>TAP WHEN THE FIREFLY IS INSIDE THE JAR RING</p>
+        <p className={`${ui.muted} ${q.hint}`}>
+          MOVE THE RING ONTO A FIREFLY AND TAP. GOLDEN ONES DON’T STAY LONG.
+        </p>
 
         {/* The top HUD: the hiker up and their time. */}
         <div className={`${ui.box} ${hud.name}`}>FIREFLY CATCH</div>
@@ -168,7 +293,7 @@ export function FireflyCatch({ settings, hikers, seed, onDone, still = false }: 
 
         <TurnBar
           hikers={hikers}
-          word={(id) => turnWord(game.turns, id)}
+          word={(id) => (turnWord(game.turns, id) === 'PASSED' ? 'DONE' : turnWord(game.turns, id))}
           active={game.over ? undefined : who}
           lead={(id) => {
             const got = caughtBy(id);

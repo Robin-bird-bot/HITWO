@@ -1030,7 +1030,7 @@ export const BALANCE = {
 
   /** Opportunities (Nov 6 update). TODO(wyatt): first guesses where the doc gives no number. */
   opportunities: {
-    /** How long Mysterious Berries' random negative condition and Gone Fishin’s Energized last. */
+    /** How long Mysterious Berries' random negative condition lasts. */
     conditionDays: 1,
     /**
      * Predator's Den (47-opportunities-and-new-challenges.md, section 7.6):
@@ -2802,18 +2802,67 @@ export const BALANCE = {
     },
 
     /**
-     * Firefly Catch: tap when the bouncing firefly is inside the jar ring.
-     * By tier: catches needed, seconds per hiker, the ring (across, units),
-     * the firefly's speed and the ring's drift (units a second), what a miss
-     * costs (seconds), and how long the firefly goes dark (0: never).
+     * Firefly Catch (18-minigames-quick.md, section 2; an opportunity since
+     * 48, section 6.13): fireflies bounce around a night meadow, and the jar
+     * ring drifts after the pointer. Tap with a firefly inside the ring to
+     * catch it. By tier: how many the jar holds, seconds per hiker, the ring
+     * (across, units), the fireflies' speed, how fast the ring drifts after
+     * the pointer (units a second), what a miss costs (seconds), how long a
+     * firefly goes dark (0: never), and how many fly at once. TODO(wyatt):
+     * the ring's drift, the counts and what each firefly gives.
      */
     fireflyCatch: {
       tiers: {
-        1: { catches: 3, timeSec: 15, ring: 30, speed: 60, drift: 12, missSec: 0, darkSec: 0 },
-        2: { catches: 3, timeSec: 15, ring: 26, speed: 75, drift: 20, missSec: 1, darkSec: 0 },
-        3: { catches: 3, timeSec: 15, ring: 22, speed: 90, drift: 30, missSec: 1, darkSec: 0.4 },
-        4: { catches: 3, timeSec: 15, ring: 19, speed: 100, drift: 40, missSec: 1, darkSec: 0.5 },
-        5: { catches: 3, timeSec: 15, ring: 16, speed: 110, drift: 45, missSec: 1, darkSec: 0.6 },
+        1: {
+          catches: 3,
+          timeSec: 15,
+          ring: 30,
+          speed: 60,
+          follow: 120,
+          missSec: 0,
+          darkSec: 0,
+          count: 5,
+        },
+        2: {
+          catches: 3,
+          timeSec: 15,
+          ring: 26,
+          speed: 75,
+          follow: 110,
+          missSec: 1,
+          darkSec: 0,
+          count: 5,
+        },
+        3: {
+          catches: 3,
+          timeSec: 15,
+          ring: 22,
+          speed: 90,
+          follow: 100,
+          missSec: 1,
+          darkSec: 0.4,
+          count: 6,
+        },
+        4: {
+          catches: 3,
+          timeSec: 15,
+          ring: 19,
+          speed: 100,
+          follow: 95,
+          missSec: 1,
+          darkSec: 0.5,
+          count: 6,
+        },
+        5: {
+          catches: 3,
+          timeSec: 15,
+          ring: 16,
+          speed: 110,
+          follow: 90,
+          missSec: 1,
+          darkSec: 0.6,
+          count: 7,
+        },
       } as Readonly<
         Record<
           MgTier,
@@ -2822,22 +2871,29 @@ export const BALANCE = {
             timeSec: number;
             ring: number;
             speed: number;
-            drift: number;
+            follow: number;
             missSec: number;
             darkSec: number;
+            count: number;
           }
         >
       >,
       /** The play area (scene units). */
       box: { left: 38, right: 282, top: 30, bottom: 192 },
-      /** Every so often (seconds, from–to), the firefly's heading wobbles by up to this much (degrees). */
+      /** Every so often (seconds, from–to), a firefly's heading wobbles by up to this much (degrees). */
       wobbleEverySec: [0.5, 1] as const,
       wobbleDeg: 20,
-      /** It goes dark every so often (seconds, from–to). A new one starts at least this far from the ring. */
+      /** Each goes dark every so often (seconds, from–to). A new one starts at least this far from the ring. */
       darkEverySec: [1.5, 2.5] as const,
       newAway: 60,
       /** A caught firefly flies down to the jar over this long (my guess). */
       toJarSec: 0.45,
+      /** A plain firefly's Energy. A colored one gives the prize ladder's small number of a resource; the golden one an item. */
+      energy: 1,
+      /** The chance a new firefly is colored, or golden (one golden at a time; it stays `goldenSec`, then flies off). */
+      coloredChance: 0.3,
+      goldenChance: 0.06,
+      goldenSec: 2,
     },
 
     /**
@@ -6289,45 +6345,77 @@ export const BALANCE = {
     },
 
     /**
-     * Gone Fishin’ (the old Citro Tub; 47, section 6.5): fishing drinks out of the ice tub. By
-     * tier: casts, nibbles before a bite (most), how long the catch bar takes
-     * to fill, the green zone's size and speed. The catches' weights.
+     * Gone Fishin’ (the old Citro Tub; 47, section 6.5; reworked in 48,
+     * section 6.12): the arcade hook game. Arrows move the hook along the
+     * top, Space drops it; resources float by left to right in three lanes,
+     * chests lie on the bottom, and the first thing hooked is reeled in with
+     * the tension bar, which waits `reelWaitSec` before it starts to move.
+     * By tier: casts, how long the catch bar takes to fill, the green zone's
+     * size and speed, how fast things float by (units a second, each one
+     * ±25%) and how often a new one comes into each lane (seconds, from–to).
+     * Scene units (320 × 240), y down. TODO(wyatt): every number but the
+     * casts and the 1 s wait.
      */
     goneFishin: {
       tiers: {
-        1: { casts: 3, nibbles: 0, fillSec: 2.5, zone: 0.34, zoneSpeed: 0.22 },
-        2: { casts: 3, nibbles: 1, fillSec: 2.7, zone: 0.3, zoneSpeed: 0.26 },
-        3: { casts: 4, nibbles: 2, fillSec: 2.9, zone: 0.27, zoneSpeed: 0.3 },
-        4: { casts: 4, nibbles: 2, fillSec: 3.1, zone: 0.24, zoneSpeed: 0.34 },
-        5: { casts: 5, nibbles: 3, fillSec: 3.3, zone: 0.22, zoneSpeed: 0.38 },
+        1: { casts: 3, fillSec: 2.5, zone: 0.34, zoneSpeed: 0.22, drift: 22, spawnSec: [2.2, 3.6] },
+        2: { casts: 3, fillSec: 2.7, zone: 0.3, zoneSpeed: 0.26, drift: 28, spawnSec: [2, 3.3] },
+        3: { casts: 4, fillSec: 2.9, zone: 0.27, zoneSpeed: 0.3, drift: 34, spawnSec: [1.8, 3] },
+        4: { casts: 4, fillSec: 3.1, zone: 0.24, zoneSpeed: 0.34, drift: 40, spawnSec: [1.6, 2.7] },
+        5: { casts: 5, fillSec: 3.3, zone: 0.22, zoneSpeed: 0.38, drift: 46, spawnSec: [1.4, 2.4] },
       } as Readonly<
         Record<
           MgTier,
-          { casts: number; nibbles: number; fillSec: number; zone: number; zoneSpeed: number }
+          {
+            casts: number;
+            fillSec: number;
+            zone: number;
+            zoneSpeed: number;
+            drift: number;
+            spawnSec: readonly [number, number];
+          }
         >
       >,
-      powerSec: 1.2,
-      biteWaitSec: [1, 4] as const,
-      nibbleSec: 0.5,
-      biteSec: 0.6,
+      /** The hook: how fast it slides along the top and sinks (units a second), and how close counts as hooked. */
+      hookSpeed: 110,
+      dropSpeed: 85,
+      hookR: 7,
+      /** Where the hook hangs, the water's surface, the three lanes and the bottom (scene y). */
+      hookTop: 40,
+      surface: 52,
+      lanes: [84, 112, 140] as const,
+      bottom: 174,
+      /** Chests on the bottom for each hiker. Each holds an item. */
+      chests: 2,
+      /** The tension bar holds still this long after a bite (Wyatt: [1 s]). */
+      reelWaitSec: 1,
       /** The tension marker: how fast it rises while held and falls when let go (share a second). */
       rise: 0.9,
       fall: 0.75,
       /** Too high this long and the line snaps; too low this long and it slips off. */
       highSec: 0.6,
       lowSec: 0.8,
-      catches: {
-        citro: 50,
-        diet: 25,
-        big: { 1: 10, 2: 12, 3: 15, 4: 18, 5: 20 } as Readonly<Record<MgTier, number>>,
-        trailMix: 10,
-        boot: 5,
-      },
-      /** What a Citro and a Diet Citro give, and how long Big Citro's Energized lasts (days). */
-      citroEnergy: 2,
-      dietEnergy: 1,
-      dietMorale: 1,
-      bigDays: 1,
+      /** The catch (or the empty hook) coming up, before the next cast. */
+      afterSec: 1.4,
+    },
+
+    /**
+     * Citro Tub (48, section 6.12): a top view of bottles in an ice tub. Pick
+     * one: its label shows 0–3 Energy, or Morale, or Appetite. Pure luck.
+     * One pick each; more for `extraCost` caps each, at most `extraMax` extra
+     * picks across the party (Wyatt). Each hiker gets a full tub. Morale
+     * bottles give the prize ladder's small Morale, Appetite bottles its
+     * medium Energy-or-Appetite number, by tier. TODO(wyatt): the bottles,
+     * the weights and the times.
+     */
+    citroTub: {
+      extraCost: 2,
+      extraMax: 5,
+      bottles: 9,
+      weights: { energy0: 15, energy1: 30, energy2: 20, energy3: 10, morale: 15, appetite: 10 },
+      /** The bottle lifting out and its label showing; then a pause before the next hiker. */
+      revealSec: 1.1,
+      afterSec: 1.2,
     },
 
     // ── The December 5 games (48-hikers-games-and-gallery.md, section 9). Every number is a first guess: TODO(wyatt). ──

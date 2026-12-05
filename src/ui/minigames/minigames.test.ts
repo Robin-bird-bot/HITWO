@@ -220,7 +220,6 @@ describe('the minigame list', () => {
           ['Sleeping Bear', 'ready'],
           ['Whackoon', 'ready'],
           ['Trail Blazes', 'ready'],
-          ['Firefly Catch', 'ready'],
           ['Size Up', 'ready'],
           ['Fly Swatter', 'ready'],
           ['Fly Block', 'ready'],
@@ -239,11 +238,13 @@ describe('the minigame list', () => {
       [
         'Opportunities',
         [
+          ['Firefly Catch', 'ready'],
           ['Resource Memory', 'ready'],
           ['Snake Slots', 'ready'],
           ['Rocco’s Shell Game', 'ready'],
           ['Pinecone Plinko', 'ready'],
           ['Gone Fishin’', 'ready'],
+          ['Citro Tub', 'ready'],
           ['Bountiful Ranger Station', 'ready'],
           ['Cairn Stacker', 'ready'],
           ['Raccoon Cards', 'ready'],
@@ -310,9 +311,9 @@ describe('the minigame list', () => {
         mode: 'tries',
       },
     );
-    expect(
-      [TRAIL_BLAZES, FIREFLY_CATCH, SIZE_UP, FLY_SWATTER].every((m) => m.category === 'reaction'),
-    ).toBe(true);
+    expect([TRAIL_BLAZES, SIZE_UP, FLY_SWATTER].every((m) => m.category === 'reaction')).toBe(true);
+    // An opportunity since December 5 (48-hikers-games-and-gallery.md, section 6.13).
+    expect(FIREFLY_CATCH.category).toBe('opportunity');
     expect(SAFARI.category).toBe('memory');
     expect(RACCOON_SHUFFLE.category).toBe('luck');
     expect(

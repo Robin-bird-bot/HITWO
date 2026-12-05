@@ -93,6 +93,8 @@ export interface Win {
   conditions?: WinCondition[];
   /** Resources the game took as a stake (Snake Slots' spins), by id, one each. */
   paid?: string[];
+  /** Caps the hiker paid from the party purse (Citro Tub's extra picks). */
+  capsPaid?: number;
 }
 
 /** A cost: energy, resources lost at random, resources taken (by id), and conditions gained. */
