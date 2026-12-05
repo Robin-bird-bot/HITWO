@@ -1594,6 +1594,20 @@
    "bus": "sfx",
    "status": "made"
   },
+  "mg.jumpscare": {
+   "files": [
+    "jumpscare-bear"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.jumpscareSlash": {
+   "files": [
+    "jumpscare-slash"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
   "bike.bell": {
    "files": [
     "bike-bell"

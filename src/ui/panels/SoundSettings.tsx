@@ -2,6 +2,9 @@
  * Settings → Sound (32-audio-system.md, section 3): a slider for Master,
  * Music, Ambience and Sound effects, and a Mute switch. Dragging the Sound
  * effects slider plays a tick at the new level, so you hear it.
+ *
+ * Jump scares (48-hikers-games-and-gallery.md, section 7): on by default;
+ * off, Abandoned Ranger Station's bear shows its face still, with only a roar.
  */
 import { sfx } from '../../audio/engine';
 import {
@@ -12,6 +15,7 @@ import {
   useVolume,
   type VolumeId,
 } from '../../audio/settings';
+import { JUMP_SCARES_SETTING, useJumpScares } from '../app/lookSettings';
 import styles from './SoundSettings.module.css';
 import top from './TopBar.module.css';
 
@@ -39,6 +43,7 @@ function VolumeSlider({ id, label }: { id: VolumeId; label: string }) {
 
 export function SoundSettings() {
   const muted = useMuted();
+  const scares = useJumpScares();
   return (
     <div className={top.setting}>
       <span className={top.settingName}>Sound</span>
@@ -54,6 +59,14 @@ export function SoundSettings() {
           onChange={(e) => MUTE_SETTING.set(e.target.checked ? 'on' : 'off')}
         />
         <span>Mute</span>
+      </label>
+      <label className={top.switchRow}>
+        <input
+          type="checkbox"
+          checked={scares}
+          onChange={(e) => JUMP_SCARES_SETTING.set(e.target.checked ? 'on' : 'off')}
+        />
+        <span>Jump scares</span>
       </label>
     </div>
   );

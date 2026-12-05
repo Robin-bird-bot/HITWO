@@ -1,0 +1,48 @@
+/* The bear jumpscare (48, section 7), over the whole 320 × 240 screen. Scene px. */
+.scare {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 50;
+  width: 320px;
+  height: 240px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dim {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+
+.shake {
+  position: absolute;
+  inset: 0;
+}
+
+/* Nearest-neighbor, so it stays pixelly as it scales. */
+.bear,
+.claws {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 320px;
+  height: 240px;
+  image-rendering: pixelated;
+}
+
+.bear {
+  transform-origin: 50% 55%;
+}
+
+.claws {
+  background-repeat: no-repeat;
+}
+
+.dither {
+  position: absolute;
+  left: 0;
+  top: 0;
+  shape-rendering: crispEdges;
+}

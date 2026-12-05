@@ -6377,6 +6377,64 @@ export const BALANCE = {
   },
   ui: {
     /**
+     * The night event window's trailcam stamp (48-hikers-games-and-gallery.md,
+     * section 8): the temperature in snow and in a heatwave, otherwise the
+     * biome's night temperature (°F) moved by the weather and a seeded few
+     * degrees either way; the time between 11 PM (`fromHour`) and 4 AM, seeded;
+     * the moon's phase by the night (an 8-night cycle). Claude's guesses past
+     * the spec's 34 and 88. TODO(wyatt): every number.
+     */
+    trailcam: {
+      snowF: 34,
+      heatwaveF: 88,
+      rainF: -3,
+      windF: -5,
+      jitterF: 3,
+      biomeF: {
+        meadow: 50,
+        oregonCoast: 48,
+        highDesert: 41,
+        lakeCountry: 46,
+        borealForest: 38,
+        marshland: 55,
+        paintedHills: 45,
+        autumnHardwoods: 44,
+        alpine: 30,
+        lavaLands: 62,
+        glacierFields: 22,
+      } as Readonly<Record<string, number>>,
+      fromHour: 23,
+      spanMinutes: 300,
+      moonNights: 8,
+    },
+    /**
+     * The bear jumpscare (48-hikers-games-and-gallery.md, sections 7 and 11),
+     * in seconds from the catch: the screen dims over `dimSec`, goes black for
+     * `blackSec`, the bear lunges in from `lungeFrom` past `overshoot` to full
+     * size over `lungeSec` (a hard shake of `shakePx`), the four claws slash
+     * from `slashAtSec`, `slashGapSec` apart and `slashSec` each (another
+     * shake), it holds to `holdUntilSec`, then dissolves to black with a 4 × 4
+     * ordered dither over `dissolveSec`. With Jump scares off, the bear's face
+     * shows still for `offStillSec`, with only the roar.
+     * TODO(wyatt): every number (Claude's timing, after the preview video).
+     */
+    jumpscare: {
+      dimSec: 0.25,
+      blackSec: 0.08,
+      lungeSec: 0.26,
+      lungeFrom: 0.55,
+      overshoot: 1.12,
+      slashAtSec: 0.54,
+      slashGapSec: 0.03,
+      slashSec: 0.1,
+      holdUntilSec: 1.5,
+      dissolveSec: 0.45,
+      shakePx: 7,
+      offStillSec: 1,
+      /** The claws sheet's frames (320 × 240 each, side by side). */
+      clawFrames: 7,
+    },
+    /**
      * The skill tree's level boxes (47-opportunities-and-new-challenges.md,
      * section 15.2): a learned level's text at this strength, a later one's
      * at this. TODO(wyatt): [55%] and [70%].

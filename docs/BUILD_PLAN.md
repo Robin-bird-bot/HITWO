@@ -2030,6 +2030,23 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Su
 5. **`new-challenges`:** the seven new challenges on cards, Coastal Cliff's `fell`, the three reskins and the Dodge floors (sections 8, 9.1, 9.2).
 
 **Tests:** `47`, section 12.
+
+### New hikers, ten new games and the Gallery (Dec 5)
+
+(New in the Dec 5 update: `docs/UPDATE-2026-12-05.md`. The spec is `docs/design/48-hikers-games-and-gallery.md`, and every new word is in `docs/design/48-game-text.md` (a copy of the Game Text doc's New: Dec 5 tab). The class changes and the ten games came built, as three patches.)
+
+**Build,** in 7 branches, in order:
+0. **`dec5-code`:** the three patches: Challenger and Academic (save v37), Moneymaker, Controller and Watcher into Support (v38), and the ten new games.
+1. **`jumpscare-and-trailcam`:** the bear jumpscare in Abandoned Ranger Station, and the night event window as a trailcam (sections 7 and 8).
+2. **`game-changes`:** the changes to the December 4 games (section 6).
+3. **`hikers-dec5`:** two-path hikers, Tier 4 steps, Energized as stacks, and the ten hikers' paths (sections 2–4).
+4. **`phone-apps`:** the Tier IV phone-app tools (section 5).
+5. **`new-games-on-cards`:** the ten games on cards (9.11).
+6. **`gallery`:** the Gallery: Minigames, Patches and Art (section 10).
+
+**Wyatt's answers (Dec 5):** Tier 4 unlocks at party level 6; Soccer Mom's Tier I levels are 3 / 2 / 1 Energy; the ten games' cards as the spec has them; Academic's color and the new icons as the patch has them.
+
+**Tests:** `48`, section 12.
 ---
 
 ## Phase 13: Objectives and scoring

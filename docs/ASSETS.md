@@ -186,6 +186,11 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 - **Reskin placeholders** (`47`, section 9.1), drawn in the GPS greens by `tools/art/reskin_placeholders.py` (Python 3, standard library only) until Wyatt draws them: Fossil Dig's eight fossils (`minigames/find-object/fossils/`: ammonite, tooth, leaf, fish, trilobite, bone, shell, fern; 16 × 16), Mosquito Swatter's `mosquito-1` and `-2` (`minigames/fly-swatter/`, 14 × 12), and Rattlesnake's coiled snake on its rock (`minigames/sleeping-bear/snake-sleep-1`, `-sleep-2`, `-stir`, `-awake`, `-roar`; 120 × 66). The rattlesnake has no sounds of its own yet (it doesn't snore or roar).
 - **Posters** (`public/assets/posters/<card id>.webp`, `47`, section 10): Wyatt is painting the new cards' posters. A card with no art yet points at this path and shows a placeholder poster drawn in code (its back's color, faint contour lines, the name, POSTER COMING SOON) until the file is there, so each one drops in with no code change. None are there yet.
 
+## Dec 5: the bear jumpscare
+
+- **The jumpscare's art** (`public/assets/minigames/creepy-station/`, `48-hikers-games-and-gallery.md`, section 7): `jumpscare-bear.png` (320 × 240, white on transparent, 1-bit: only the eyes, nose and roaring mouth, drawn from scratch with Wyatt's photo as the pose reference) and `jumpscare-claws.png` (7 frames of 320 × 240 side by side: four red pixel claw slashes). The scripts that drew them and the preview video are in `docs/mockups/jumpscare/`.
+- **Its sounds** (`public/assets/audio/sfx/`, `.ogg` and `.mp3`): `jumpscare-bear` (Wyatt's sting and roar, mixed into one hit; `mg.jumpscare`) and `jumpscare-slash` (a claw swish; `mg.jumpscareSlash`), on the minigame bus.
+
 ## Still missing
 
 - **Bigger icon:** a hi-res mushroom.

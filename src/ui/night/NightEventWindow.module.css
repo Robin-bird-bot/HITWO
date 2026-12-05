@@ -1,19 +1,42 @@
-/* The night event window (docs/mockups/NightEvent.dc.html). Stage pixels. */
+/*
+ * The night event window as a trailcam screen (48-hikers-games-and-gallery.md,
+ * section 8; docs/mockups/night-event/). Dark and small, beside the right-hand
+ * panel: scanlines and a vignette over everything, Edit Undo in white. Stage px.
+ */
 
 .window {
   position: absolute;
-  left: 880px;
-  top: 560px;
+  left: 852px;
+  /* Anchored by its foot, above the map tools, so more hits grow it upward. */
+  bottom: 96px;
+  max-height: 860px;
+  overflow-y: auto;
   z-index: var(--layer-windows);
-  width: 344px;
+  width: 372px;
   box-sizing: border-box;
-  border-radius: 14px;
-  overflow: hidden;
-  background: rgba(29, 34, 32, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 12px 32px rgba(15, 22, 19, 0.28);
-  color: var(--text);
+  border-radius: 12px;
+  overflow-x: hidden;
+  background: #0b0d0c;
+  border: 2px solid #2b302d;
+  box-shadow:
+    0 0 0 1px #000,
+    0 14px 34px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  color: #f4f4ef;
+  font-family: var(--font-pixel);
+  -webkit-font-smoothing: none;
   animation: rise 260ms ease-out;
+}
+
+/* Scanlines (1 px light lines every 3 px) and a soft vignette over everything. */
+.window::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.45));
 }
 
 @keyframes rise {
@@ -23,171 +46,249 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .window {
+    animation: none;
+  }
+}
+
 .window[data-dragging='true'] {
   cursor: grabbing;
 }
 
-.ribbon {
-  height: 40px;
+/* The header: ● REC, NIGHT EVENT, DAY 4, and −. */
+.top {
+  height: 36px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 8px 0 14px;
-  background: #2c3566;
-  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25);
-  color: #e6e9ff;
+  gap: 10px;
+  padding: 0 8px 0 12px;
+  font-size: 16px;
+  letter-spacing: 1px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
   cursor: grab;
   user-select: none;
 }
 
-.kicker {
-  font-family: var(--font-pixel);
-  font-size: 12px;
-  letter-spacing: 0.08em;
+.rec {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #ff4b3e;
+}
+
+.rec i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff4b3e;
+  box-shadow: 0 0 6px #ff4b3e;
 }
 
 .day {
   margin-left: auto;
-  font-family: var(--font-pixel);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  color: #b9c0f0;
+  color: #cfd2c9;
 }
 
 .toggle {
   width: 24px;
   height: 24px;
-  border-radius: 6px;
-  border: none;
   padding: 0;
-  background: rgba(255, 255, 255, 0.12);
-  color: #e6e9ff;
-  font-size: 14px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
   line-height: 1;
+  cursor: pointer;
 }
 
-.toggle:hover {
-  background: rgba(255, 255, 255, 0.2);
+.toggle:hover,
+.toggle:focus-visible {
+  background: #fff;
+  color: #0b0d0c;
+  outline: none;
 }
 
-.banner {
+/* The trailcam picture, in camera corner marks, with its stamp bar. */
+.photo {
   position: relative;
-  height: 130px;
+  margin: 10px 10px 0;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
 }
 
-.banner img {
+.photo img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  -webkit-user-drag: none;
+  filter: grayscale(1) contrast(1.12) brightness(0.92);
 }
 
-.fade {
+.vf {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(29, 34, 32, 0) 40%, rgba(29, 34, 32, 0.95) 100%);
+  inset: 8px;
+  pointer-events: none;
+  opacity: 0.8;
+  background:
+    linear-gradient(#fff, #fff) left top / 14px 2px no-repeat,
+    linear-gradient(#fff, #fff) left top / 2px 14px no-repeat,
+    linear-gradient(#fff, #fff) right top / 14px 2px no-repeat,
+    linear-gradient(#fff, #fff) right top / 2px 14px no-repeat,
+    linear-gradient(#fff, #fff) left bottom / 14px 2px no-repeat,
+    linear-gradient(#fff, #fff) left bottom / 2px 14px no-repeat,
+    linear-gradient(#fff, #fff) right bottom / 14px 2px no-repeat,
+    linear-gradient(#fff, #fff) right bottom / 2px 14px no-repeat;
+}
+
+.stamp {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px;
+  background: rgba(0, 0, 0, 0.72);
+  font-size: 13px;
+  letter-spacing: 1px;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.stampRight {
+  margin-left: auto;
+}
+
+/* The moon: lit from the left as much as the night says. */
+.moon {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #fff;
 }
 
 .name {
-  position: absolute;
-  left: 14px;
-  bottom: 6px;
-  margin: 0;
-  font-family: var(--font-pixel);
+  margin: 12px 14px 2px;
+  font-family: inherit;
   font-weight: normal;
   font-size: 30px;
-  letter-spacing: 0.08em;
-  line-height: 1;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+  letter-spacing: 2px;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.25);
+}
+
+.rule {
+  height: 1px;
+  margin: 0 14px 6px;
+  background: repeating-linear-gradient(
+    to right,
+    rgba(255, 255, 255, 0.5) 0 4px,
+    transparent 4px 8px
+  );
 }
 
 .body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px 12px;
+  position: relative;
 }
 
+/* Each hiker hit: portrait (grayscale, in a ring of their color), the line, a red chip. */
 .row {
   display: flex;
-  align-items: center;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
+  align-items: flex-start;
+  padding: 8px 14px;
 }
 
 .portrait {
-  width: 28px;
-  height: 28px;
   flex: none;
-  border-radius: 50%;
-  object-fit: cover;
-  -webkit-user-drag: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 3px;
+  filter: grayscale(1) contrast(1.15);
+}
+
+.ring {
+  flex: none;
+  padding: 2px;
+  border-radius: 5px;
+  background: var(--c);
 }
 
 .words {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
 }
 
 .line {
-  font-size: 13px;
-  line-height: 1.35;
+  font-size: 15px;
+  line-height: 19px;
+  letter-spacing: 0.5px;
 }
 
 .chip {
-  align-self: flex-start;
-  padding: 3px 7px;
-  border-radius: 6px;
-  background: rgba(229, 98, 74, 0.2);
-  color: #f39a86;
-  font-family: var(--font-pixel);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  display: inline-block;
+  padding: 2px 7px 1px;
+  border: 1px solid #ff6a5e;
+  background: transparent;
+  color: #ff8b80;
+  font: inherit;
+  font-size: 13px;
+  letter-spacing: 1px;
 }
 
+/* The safe hikers, gray, under a dashed line. */
 .safe {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  padding: 0 2px;
-  font-size: 12px;
-  color: var(--text-faint);
+  margin: 4px 14px 0;
+  padding: 6px 0 0;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  color: #a9ada4;
+  border-top: 1px dashed rgba(255, 255, 255, 0.18);
 }
 
+.safe + .safe {
+  border-top: none;
+  padding-top: 2px;
+}
+
+/* An outlined OK, white when hovered. */
 .ok {
-  align-self: flex-end;
-  width: 96px;
+  display: block;
+  margin: 12px auto 14px;
+  width: 120px;
   height: 34px;
-  border-radius: 10px;
-  border: none;
-  background: var(--gold);
-  color: #1d2220;
-  font-family: var(--font-pixel);
-  font-size: 15px;
-  letter-spacing: 0.08em;
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3);
+  border: 2px solid #fff;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 18px;
+  letter-spacing: 3px;
+  cursor: pointer;
 }
 
-.ok:active {
-  translate: 0 2px;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+.ok:hover,
+.ok:focus-visible {
+  background: #fff;
+  color: #0b0d0c;
+  outline: none;
 }
 
 /* A mix-up's chip opens before and after (39-phase-12c.md, #20). */
 .chipButton {
-  border: none;
   cursor: pointer;
 }
 
 .chipButton:hover {
-  background: rgba(229, 98, 74, 0.32);
+  background: rgba(255, 106, 94, 0.18);
 }
 
 .swap {
@@ -196,8 +297,7 @@
   gap: 10px;
   margin-top: 2px;
   padding: 6px 8px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.25);
+  border: 1px dashed rgba(255, 255, 255, 0.3);
 }
 
 .swapSide {
@@ -207,10 +307,9 @@
 }
 
 .swapSide small {
-  font-family: var(--font-pixel);
   font-size: 10px;
   letter-spacing: 0.08em;
-  color: #c9c2b2;
+  color: #a9ada4;
 }
 
 .swapIcons {
@@ -223,10 +322,10 @@
   width: 26px;
   height: 26px;
   object-fit: contain;
+  filter: grayscale(1);
 }
 
 .swapArrow {
-  font-family: var(--font-pixel);
   font-size: 18px;
-  color: #e9b44c;
+  color: #fff;
 }

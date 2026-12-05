@@ -74,6 +74,11 @@ export interface Bear {
 
 export interface CreepyState {
   tier: Tier;
+  /**
+   * How long a catch holds the game before the next hiker: longer while the
+   * bear jumpscare plays (48-hikers-games-and-gallery.md, section 7).
+   */
+  caughtSec: number;
   turns: Turns;
   plan: Plan;
   solid: Set<number>;
@@ -148,7 +153,7 @@ function makeBears(tier: Tier, p: Plan, solid: Set<number>, rng: RngState): Bear
 }
 
 export function newCreepy(
-  options: { tier: Tier },
+  options: { tier: Tier; caughtSec?: number },
   order: readonly string[],
   seed: number,
 ): CreepyState {
@@ -167,6 +172,7 @@ export function newCreepy(
   const bears = makeBears(options.tier, plan, solid, rng);
   return {
     tier: options.tier,
+    caughtSec: options.caughtSec ?? CS.caughtSec,
     turns: newTurns(order),
     plan,
     solid,
@@ -399,7 +405,7 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
   let s: CreepyState = { ...s0, time: s0.time + dt, turns: tickTurns(s0.turns, dt) };
   if (!playing(s.turns)) return s;
   if (s.stage === 'caught') {
-    if (s.stageTime + dt < CS.caughtSec) return { ...s, stageTime: s.stageTime + dt };
+    if (s.stageTime + dt < s.caughtSec) return { ...s, stageTime: s.stageTime + dt };
     const turns = endTurn(s.turns, false);
     if (allDone(turns)) return finishAll({ ...s, turns });
     // The next hiker at the entrance; the bears back on their routes.
