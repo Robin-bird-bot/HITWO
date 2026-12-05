@@ -39,6 +39,7 @@ import { debugEnabled } from './ui/debug/debugEnabled';
 import { GameScreen } from './ui/game/GameScreen';
 import { Stage } from './ui/stage/Stage';
 import { MinigameTesting } from './ui/minigames/MinigameTesting';
+import { DebugMinigame } from './ui/debug/DebugMinigame';
 import { Spotlight } from './ui/transition/Spotlight';
 import { spotlight } from './ui/transition/transition';
 
@@ -118,6 +119,7 @@ function Screens() {
   if (hash.startsWith('#debug-cards') && debugEnabled()) return <DebugCards />;
   if (hash.startsWith('#debug-items') && debugEnabled()) return <DebugItems />;
   if (hash.startsWith('#debug-challenges') && debugEnabled()) return <DebugChallenges />;
+  if (hash.startsWith('#debug-minigame') && debugEnabled()) return <DebugMinigame hash={hash} />;
   if (hash.startsWith('#mockup-conditions') && debugEnabled()) return <ConditionsMockup />;
   if (hash.startsWith('#mockup-crafting') && debugEnabled()) return <CraftingMockup />;
   if (hash.startsWith('#mockup-station-extras') && debugEnabled()) return <StationExtrasMockup />;

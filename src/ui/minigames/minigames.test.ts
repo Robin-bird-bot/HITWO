@@ -171,6 +171,9 @@ describe('the minigame list', () => {
           ['Camp Cleanup', 'ready'],
           ['Sketchy Bridge', 'ready'],
           ['Falling Rocks', 'ready'],
+          ['Rope Swing', 'ready'],
+          ['Floor Is Lava', 'ready'],
+          ['Line-Off', 'ready'],
         ],
       ],
       [
@@ -203,6 +206,7 @@ describe('the minigame list', () => {
         [
           ['Find the Object', 'ready'],
           ['Spooky Ghost!', 'ready'],
+          ['Creepy Ranger Station', 'ready'],
         ],
       ],
       [
@@ -219,10 +223,24 @@ describe('the minigame list', () => {
           ['Squirrel Theft', 'ready'],
           ['Incoming Bike!', 'ready'],
           ['Wrong Turn', 'ready'],
+          ['Rock Skipping', 'ready'],
+          ['Coastal Cliff', 'ready'],
+          ['Beekout', 'ready'],
         ],
       ],
       ['Rhythm', [['Fallen Branch', 'ready']]],
       ['Guess and luck', [['Raccoon Shuffle', 'ready']]],
+      [
+        'Opportunities',
+        [
+          ['Resource Memory', 'ready'],
+          ['Snake Slots', 'ready'],
+          ['Rocco’s Shell Game', 'ready'],
+          ['Pinecone Plinko', 'ready'],
+          ['Citro Tub', 'ready'],
+          ['Abandoned Ranger Station', 'ready'],
+        ],
+      ],
     ]);
     const listed = MINIGAMES_BY_CATEGORY.flatMap((c) => c.games);
     expect(listed).toHaveLength(MINIGAMES.length);

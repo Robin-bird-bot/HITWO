@@ -1,0 +1,291 @@
+/**
+ * The station engine's floor plan (docs/design/47-opportunities-and-new-challenges.md,
+ * section 6.6), shared by Abandoned Ranger Station and Creepy Ranger
+ * Station: a grid of cells with outer walls, rooms split by inner walls,
+ * doors between rooms (every room reachable), an entrance at the bottom
+ * left, and furniture along the room walls.
+ *
+ * Pure and seeded. Cells are (x, y), x across, y down; a position is in
+ * cell units, (0.5, 0.5) the middle of cell (0, 0).
+ */
+import { BALANCE } from '../../config/balance';
+import { int, nextFloat, shuffle } from '../../engine/rng';
+import type { RngState } from '../../engine/types';
+
+const ST = BALANCE.minigames.station;
+
+export type FurnitureKind = 'desk' | 'shelf' | 'crate' | 'cot' | 'locker' | 'barrel' | 'footlocker';
+
+export interface Furniture {
+  id: number;
+  x: number;
+  y: number;
+  /** Cells across (shelves and desks take 2). */
+  w: number;
+  kind: FurnitureKind;
+  room: number;
+}
+
+export interface Room {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+export interface Plan {
+  cols: number;
+  rows: number;
+  /** true: a wall. Index y * cols + x. */
+  walls: boolean[];
+  rooms: Room[];
+  furniture: Furniture[];
+  /** Where a hiker starts: just inside the entrance. */
+  start: { x: number; y: number };
+  entrance: { x: number; y: number };
+}
+
+export const idx = (p: Pick<Plan, 'cols'>, x: number, y: number) => y * p.cols + x;
+
+export const isWall = (p: Plan, x: number, y: number): boolean =>
+  x < 0 || y < 0 || x >= p.cols || y >= p.rows || p.walls[idx(p, x, y)]!;
+
+/** Cells something stands in: walls and furniture. */
+export function solidSet(p: Plan): Set<number> {
+  const out = new Set<number>();
+  p.walls.forEach((w, k) => w && out.add(k));
+  for (const f of p.furniture) for (let k = 0; k < f.w; k++) out.add(idx(p, f.x + k, f.y));
+  return out;
+}
+
+/** The room grid for a number of rooms: columns, rows, and how many pairs to merge. */
+function gridFor(n: number): { rc: number; rr: number; merge: number } {
+  const rr = 2;
+  const rc = Math.max(2, Math.ceil(n / rr));
+  return { rc, rr, merge: rc * rr - n };
+}
+
+/**
+ * Makes a station with `rooms` rooms. `furniture` (from–to per room) are
+ * plain pieces; `extras` are extra kinds placed one each in random rooms
+ * (lockers and barrels to hide in, footlockers).
+ */
+export function makePlan(
+  rng: RngState,
+  rooms: number,
+  furniture: readonly [number, number],
+  extras: readonly FurnitureKind[] = [],
+): Plan {
+  const cols = ST.cols;
+  const rows = ST.rows;
+  const walls = Array.from({ length: cols * rows }, (_, k) => {
+    const x = k % cols;
+    const y = Math.floor(k / cols);
+    return x === 0 || y === 0 || x === cols - 1 || y === rows - 1;
+  });
+  const { rc, rr, merge } = gridFor(rooms);
+  const xs = Array.from({ length: rc + 1 }, (_, i) => Math.round((i * (cols - 1)) / rc));
+  const ys = Array.from({ length: rr + 1 }, (_, i) => Math.round((i * (rows - 1)) / rr));
+  for (const x of xs.slice(1, -1)) for (let y = 0; y < rows; y++) walls[y * cols + x] = true;
+  for (const y of ys.slice(1, -1)) for (let x = 0; x < cols; x++) walls[y * cols + x] = true;
+  // The rooms, cell by cell of the room grid; some neighbors side by side
+  // merged into one long room. `conn` tracks what's connected (merges and doors).
+  const cellRoom = (i: number, j: number) => j * rc + i;
+  const conn = Array.from({ length: rc * rr }, (_, k) => k);
+  const find = (k: number): number => (conn[k] === k ? k : (conn[k] = find(conn[k]!)));
+  const mergedWith = new Map<number, number>();
+  const pairs: [number, number, 'v' | 'h'][] = [];
+  for (let j = 0; j < rr; j++)
+    for (let i = 0; i < rc; i++) {
+      if (i + 1 < rc) pairs.push([cellRoom(i, j), cellRoom(i + 1, j), 'v']);
+      if (j + 1 < rr) pairs.push([cellRoom(i, j), cellRoom(i, j + 1), 'h']);
+    }
+  const doors = new Set<number>();
+  const open = (a: number, kind: 'v' | 'h', whole: boolean) => {
+    const ai = a % rc;
+    const aj = Math.floor(a / rc);
+    if (kind === 'v') {
+      const x = xs[ai + 1]!;
+      const y0 = ys[aj]! + 1;
+      const y1 = ys[aj + 1]! - 1;
+      if (whole) for (let y = y0; y <= y1; y++) walls[y * cols + x] = false;
+      else {
+        const y = int(rng, y0 + 1, y1 - 2);
+        walls[y * cols + x] = false;
+        walls[(y + 1) * cols + x] = false;
+        doors.add(y * cols + x).add((y + 1) * cols + x);
+      }
+    } else {
+      const y = ys[aj + 1]!;
+      const x0 = xs[ai]! + 1;
+      const x1 = xs[ai + 1]! - 1;
+      if (whole) for (let x = x0; x <= x1; x++) walls[y * cols + x] = false;
+      else {
+        const x = int(rng, x0 + 1, x1 - 2);
+        walls[y * cols + x] = false;
+        walls[y * cols + x + 1] = false;
+        doors.add(y * cols + x).add(y * cols + x + 1);
+      }
+    }
+  };
+  // Merges: side by side only, never twice for one room.
+  for (const [a, b, kind] of shuffle(rng, pairs)) {
+    if (mergedWith.size / 2 >= merge) break;
+    if (kind !== 'v' || mergedWith.has(a) || mergedWith.has(b)) continue;
+    open(a, kind, true);
+    conn[find(a)] = find(b);
+    mergedWith.set(a, b).set(b, a);
+  }
+  // Doors: a random spanning tree over the rooms, and one more.
+  let extra = 1;
+  for (const [a, b, kind] of shuffle(rng, pairs)) {
+    if (mergedWith.get(a) === b) continue;
+    if (find(a) !== find(b)) {
+      conn[find(a)] = find(b);
+      open(a, kind, false);
+    } else if (extra > 0) {
+      open(a, kind, false);
+      extra--;
+    }
+  }
+  // The rooms as rectangles (a merged pair as one).
+  const roomList: Room[] = [];
+  for (let j = 0; j < rr; j++)
+    for (let i = 0; i < rc; i++) {
+      const k = cellRoom(i, j);
+      const with_ = mergedWith.get(k);
+      if (with_ !== undefined && with_ < k) continue;
+      const last = with_ !== undefined ? with_ % rc : i;
+      roomList.push({ x0: xs[i]! + 1, y0: ys[j]! + 1, x1: xs[last + 1]! - 1, y1: ys[j + 1]! - 1 });
+    }
+  // The entrance: the bottom wall of the bottom-left room.
+  const ex = int(rng, xs[0]! + 2, xs[1]! - 3);
+  walls[(rows - 1) * cols + ex] = false;
+  doors.add((rows - 1) * cols + ex);
+  const plan: Plan = {
+    cols,
+    rows,
+    walls,
+    rooms: roomList,
+    furniture: [],
+    start: { x: ex + 0.5, y: rows - 1.5 },
+    entrance: { x: ex, y: rows - 1 },
+  };
+  placeFurniture(plan, rng, furniture, extras, doors);
+  return plan;
+}
+
+/** Furniture along each room's walls, never in a doorway or right in front of one, never closing off a cell. */
+function placeFurniture(
+  p: Plan,
+  rng: RngState,
+  perRoom: readonly [number, number],
+  extras: readonly FurnitureKind[],
+  doors: ReadonlySet<number>,
+) {
+  const taken = new Set<number>();
+  // Within a step (diagonals too) of a doorway.
+  const nearDoor = (x: number, y: number) => {
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) if (doors.has(idx(p, x + dx, y + dy))) return true;
+    return false;
+  };
+  const spots = (r: Room) => {
+    const out: { x: number; y: number }[] = [];
+    for (let x = r.x0; x <= r.x1; x++)
+      for (let y = r.y0; y <= r.y1; y++) {
+        const edge = x === r.x0 || x === r.x1 || y === r.y0 || y === r.y1;
+        const corner = (x === r.x0 || x === r.x1) && (y === r.y0 || y === r.y1);
+        if (!edge || corner) continue;
+        if (nearDoor(x, y)) continue;
+        if (Math.abs(x + 0.5 - p.start.x) + Math.abs(y + 0.5 - p.start.y) < 3) continue;
+        out.push({ x, y });
+      }
+    return out;
+  };
+  const kinds: FurnitureKind[] = ['desk', 'shelf', 'crate', 'cot', 'crate'];
+  let id = 0;
+  const put = (roomIndex: number, kind: FurnitureKind) => {
+    const r = p.rooms[roomIndex]!;
+    const wide = kind === 'desk' || kind === 'shelf' || kind === 'cot';
+    for (const s of shuffle(rng, spots(r))) {
+      const w = wide && s.x + 1 <= r.x1 && !nearDoor(s.x + 1, s.y) ? 2 : 1;
+      const cells = Array.from({ length: w }, (_, k) => idx(p, s.x + k, s.y));
+      if (cells.some((c) => taken.has(c))) continue;
+      // Keep a free cell all round (no neighbors touching), so nothing closes off.
+      const around = [-1, 0, 1].flatMap((dy) =>
+        Array.from({ length: w + 2 }, (_, k) => idx(p, s.x - 1 + k, s.y + dy)),
+      );
+      if (around.some((c) => taken.has(c))) continue;
+      cells.forEach((c) => taken.add(c));
+      p.furniture.push({
+        id: id++,
+        x: s.x,
+        y: s.y,
+        w,
+        kind: w === 1 && wide ? 'crate' : kind,
+        room: roomIndex,
+      });
+      return true;
+    }
+    return false;
+  };
+  p.rooms.forEach((_, k) => {
+    const n = int(rng, perRoom[0], perRoom[1]);
+    for (let i = 0; i < n; i++) put(k, kinds[Math.floor(nextFloat(rng) * kinds.length)]!);
+  });
+  for (const kind of extras) put(int(rng, 0, p.rooms.length - 1), kind);
+}
+
+/** Shortest path of cells from one cell to another through free cells (none: null). */
+export function pathTo(
+  p: Plan,
+  solid: Set<number>,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): { x: number; y: number }[] | null {
+  const start = idx(p, from.x, from.y);
+  const goal = idx(p, to.x, to.y);
+  if (solid.has(goal)) return null;
+  const prev = new Map<number, number>([[start, -1]]);
+  let frontier = [start];
+  while (frontier.length && !prev.has(goal)) {
+    const next: number[] = [];
+    for (const c of frontier) {
+      const x = c % p.cols;
+      const y = Math.floor(c / p.cols);
+      for (const [dx, dy] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= p.cols || ny >= p.rows) continue;
+        const n = idx(p, nx, ny);
+        if (prev.has(n) || solid.has(n)) continue;
+        prev.set(n, c);
+        next.push(n);
+      }
+    }
+    frontier = next;
+  }
+  if (!prev.has(goal)) return null;
+  const out: { x: number; y: number }[] = [];
+  for (let c = goal; c !== start; c = prev.get(c)!)
+    out.unshift({ x: c % p.cols, y: Math.floor(c / p.cols) });
+  return out;
+}
+
+/** The cell a position is in. */
+export const cellOf = (pos: { x: number; y: number }) => ({
+  x: Math.floor(pos.x),
+  y: Math.floor(pos.y),
+});
+
+/** How far a position is from a piece of furniture (cells, to its nearest cell's middle). */
+export function distTo(f: Furniture, pos: { x: number; y: number }): number {
+  const cx = Math.max(f.x + 0.5, Math.min(f.x + f.w - 0.5, pos.x));
+  return Math.hypot(cx - pos.x, f.y + 0.5 - pos.y);
+}

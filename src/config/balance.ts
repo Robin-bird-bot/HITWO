@@ -5489,6 +5489,480 @@ export const BALANCE = {
       hintSec: 1.5,
       bot: { thinkSec: [1.2, 2.6] as const, cellSec: 0.22, wrongChance: 0.2 },
     },
+
+    // ── The December 4 games (47-opportunities-and-new-challenges.md) ──────
+    // Every number here is a first guess. TODO(wyatt): tune after playing.
+
+    /**
+     * The opportunity games' prizes (47, section 5.3; Wyatt, Dec 4). A prize
+     * is small, medium or big. Resource prizes grow with the tier, and from
+     * Tier II some become stats instead: Morale (the weaker reward) for small
+     * prizes, Energy or Appetite (the better ones) for medium and big.
+     */
+    prizes: {
+      resources: {
+        small: { 1: 1, 2: 1, 3: 2, 4: 2, 5: 3 },
+        medium: { 1: 2, 2: 2, 3: 3, 4: 4, 5: 5 },
+        big: { 1: 3, 2: 4, 3: 5, 4: 6, 5: 7 },
+      } as Readonly<Record<'small' | 'medium' | 'big', Readonly<Record<MgTier, number>>>>,
+      /** The chance a resource prize is a stat instead, by tier. */
+      statChance: { 1: 0, 2: 0.2, 3: 0.3, 4: 0.4, 5: 0.5 } as Readonly<Record<MgTier, number>>,
+      /** A small prize as Morale. */
+      morale: { 1: 1, 2: 2, 3: 2, 4: 3, 5: 3 } as Readonly<Record<MgTier, number>>,
+      /** A medium or big prize as Energy or Appetite (half and half). */
+      stat: {
+        medium: { 1: 1, 2: 1, 3: 2, 4: 2, 5: 3 },
+        big: { 1: 2, 2: 2, 3: 3, 4: 3, 5: 4 },
+      } as Readonly<Record<'medium' | 'big', Readonly<Record<MgTier, number>>>>,
+    },
+
+    /**
+     * Rope Swing (47, section 8.1): one button to jump onto a rope, let go,
+     * and land on the far ledge. Scene units (320 × 240), y down. By tier:
+     * ropes, the landing arc (on every rope, the first only, or none), the
+     * wind's most push (units a second²), frayed ropes, and each rope's
+     * swing time and angle (from–to, picked per rope).
+     */
+    ropeSwing: {
+      tiers: {
+        1: { ropes: 3, arc: 'all', wind: 0, frayed: 0, periodSec: [2.2, 2.7], swingDeg: [38, 44] },
+        2: {
+          ropes: 4,
+          arc: 'first',
+          wind: 0,
+          frayed: 0,
+          periodSec: [2.1, 2.6],
+          swingDeg: [38, 44],
+        },
+        3: {
+          ropes: 5,
+          arc: 'none',
+          wind: 40,
+          frayed: 0,
+          periodSec: [2.0, 2.5],
+          swingDeg: [38, 44],
+        },
+        4: {
+          ropes: 5,
+          arc: 'none',
+          wind: 50,
+          frayed: 1,
+          periodSec: [1.9, 2.4],
+          swingDeg: [38, 46],
+        },
+        5: {
+          ropes: 6,
+          arc: 'none',
+          wind: 60,
+          frayed: 2,
+          periodSec: [1.8, 2.3],
+          swingDeg: [40, 46],
+        },
+      } as Readonly<
+        Record<
+          MgTier,
+          {
+            ropes: number;
+            arc: 'all' | 'first' | 'none';
+            wind: number;
+            frayed: number;
+            periodSec: readonly [number, number];
+            swingDeg: readonly [number, number];
+          }
+        >
+      >,
+      gravity: 300,
+      /** How close the hiker's hands must pass to a rope's end to grab it. */
+      reach: 13,
+      ropeLength: [60, 74] as const,
+      anchorY: 26,
+      /** The ledges' top, where the hiker stands; the start ledge ends at startEdge. */
+      ledgeY: 132,
+      startX: 20,
+      startEdge: 40,
+      /** The first rope's anchor, the most room between ropes, and the last rope's furthest spot. */
+      firstRopeX: 78,
+      ropeGap: 62,
+      lastRopeX: 252,
+      /** The landing ledge starts this far past the last rope. */
+      landPast: 34,
+      /** The river: falling below this is a fall. */
+      riverY: 190,
+      /** The jump off the start ledge (units a second). */
+      jump: { vx: 92, vy: -110 },
+      /** A let-go flies at the rope end's speed, times this. */
+      letGoBoost: 1.25,
+      /** A frayed rope snaps this long after it's grabbed. */
+      frayedSec: 1.2,
+      /** Wind gusts: each lasts and comes this often (from–to). */
+      gustSec: [1.2, 2.4] as const,
+      /** The landing arc's dots: how far ahead (seconds) and how many. */
+      arcSec: 1.6,
+      arcDots: 24,
+      /** A hiker grabbing a rope can't grab the one they just left for this long. */
+      regrabSec: 0.3,
+    },
+
+    /**
+     * Beekout (47, section 8.2): Breakout with a bee. The party shares one
+     * board; each hiker is a life. By tier: rows of comb, honey blocks, bee
+     * blocks, hard comb (two hits), the bee's speed (units a second) and the
+     * dipper's width.
+     */
+    beekout: {
+      tiers: {
+        1: { rows: 4, honey: 4, bees: 0, hard: 0, speed: 105, paddle: 60 },
+        2: { rows: 4, honey: 5, bees: 1, hard: 0, speed: 115, paddle: 56 },
+        3: { rows: 5, honey: 6, bees: 2, hard: 0, speed: 125, paddle: 52 },
+        4: { rows: 5, honey: 7, bees: 3, hard: 4, speed: 135, paddle: 48 },
+        5: { rows: 6, honey: 8, bees: 4, hard: 6, speed: 145, paddle: 44 },
+      } as Readonly<
+        Record<
+          MgTier,
+          { rows: number; honey: number; bees: number; hard: number; speed: number; paddle: number }
+        >
+      >,
+      cols: 10,
+      block: { w: 28, h: 9, gap: 2, left: 11, top: 30 },
+      field: { left: 6, right: 314, top: 22, bottom: 196 },
+      paddleY: 184,
+      paddleSpeed: 220,
+      ballR: 3,
+      jarSpeed: 42,
+      /** A missed jar's block grows back after this long. */
+      regrowSec: 2,
+      /** Each hit off the dipper speeds the bee up by this share, to at most `fastest` × its start. */
+      speedUp: 0.02,
+      fastest: 1.35,
+      /** A new bee waits on the dipper this long before it launches on its own. */
+      launchSec: 1.2,
+    },
+
+    /**
+     * Line-Off (47, section 8.3): the party's line against an ant line on a
+     * bigger board than Camp Cleanup's, for 60 s. By tier: the ants' step
+     * time, how they think (the nearest food; a planned path; a planned path
+     * and cutting the party off) and how often they turn wrong.
+     */
+    lineOff: {
+      cols: 38,
+      rows: 21,
+      cell: 8,
+      left: 8,
+      top: 23,
+      clockSec: 60,
+      /** Food segments the lines start with, on top of the party's hiker cells. */
+      startExtra: 2,
+      food: 5,
+      stepSec: 0.17,
+      /** Each food speeds that line up by this share, to at most `fastest` × its start. */
+      speedUp: 0.03,
+      fastest: 1.6,
+      crash: { pauseSec: 0.45, slowSec: 2, slow: 0.7, lose: 3 },
+      tiers: {
+        1: { antStepSec: 0.22, brain: 'greedy', wrong: 0.15 },
+        2: { antStepSec: 0.2, brain: 'greedy', wrong: 0.06 },
+        3: { antStepSec: 0.19, brain: 'plan', wrong: 0.05 },
+        4: { antStepSec: 0.18, brain: 'block', wrong: 0.04 },
+        5: { antStepSec: 0.165, brain: 'block', wrong: 0.03 },
+      } as Readonly<
+        Record<MgTier, { antStepSec: number; brain: 'greedy' | 'plan' | 'block'; wrong: number }>
+      >,
+      /** Blocking ants cut across the party's head when it's this close (cells). */
+      blockRange: 7,
+    },
+
+    /**
+     * The station engine (47, section 6.6) that Abandoned Ranger Station and
+     * Creepy Ranger Station share: a floor plan on a grid of cells, a
+     * headlamp the walls block, and walking. Speeds in cells a second.
+     */
+    station: {
+      cols: 38,
+      rows: 21,
+      cell: 8,
+      left: 8,
+      top: 23,
+      walk: 3.6,
+      run: 6,
+      /** The headlamp: its reach (cells), its spread and how many rays draw it. */
+      lamp: { reach: 14, deg: 70, rays: 56 },
+      /** The small ring of light around the hiker (cells). */
+      ring: 2.2,
+      searchSec: 0.5,
+      /** How close (cells) the hiker must be to search or hide. */
+      reachCells: 1.6,
+    },
+
+    /** Abandoned Ranger Station (47, section 6.6): by tier, rooms, seconds, hiding spots with finds, and footlockers. */
+    abandonedStation: {
+      tiers: {
+        1: { rooms: 5, sec: 45, finds: 8, footlockers: 0 },
+        2: { rooms: 6, sec: 50, finds: 9, footlockers: 1 },
+        3: { rooms: 7, sec: 55, finds: 10, footlockers: 1 },
+        4: { rooms: 8, sec: 60, finds: 11, footlockers: 1 },
+        5: { rooms: 9, sec: 60, finds: 12, footlockers: 1 },
+      } as Readonly<
+        Record<MgTier, { rooms: number; sec: number; finds: number; footlockers: number }>
+      >,
+      /** Furniture per room (from–to), finds or not. */
+      furniture: [2, 4] as const,
+    },
+
+    /**
+     * Creepy Ranger Station (47, section 8.4): find 3 keys while bears
+     * patrol. By tier: rooms, bears, whether bears turn around at random,
+     * and how many wander instead of patrolling.
+     */
+    creepyStation: {
+      tiers: {
+        1: { rooms: 6, bears: 1, turnAround: false, wanderers: 0 },
+        2: { rooms: 7, bears: 2, turnAround: false, wanderers: 0 },
+        3: { rooms: 8, bears: 2, turnAround: true, wanderers: 0 },
+        4: { rooms: 9, bears: 3, turnAround: true, wanderers: 0 },
+        5: { rooms: 10, bears: 4, turnAround: true, wanderers: 1 },
+      } as Readonly<
+        Record<MgTier, { rooms: number; bears: number; turnAround: boolean; wanderers: number }>
+      >,
+      keys: 3,
+      furniture: [2, 3] as const,
+      /** Lockers and barrels per room (from–to). */
+      hiding: [1, 2] as const,
+      bear: {
+        walk: 2.2,
+        chase: 4.4,
+        /** How far (cells) and how wide (degrees) a bear sees. */
+        sight: 9,
+        coneDeg: 80,
+        /** Running is heard this far away (cells). */
+        hear: 12,
+        /** A bear that loses the hiker looks around this long, then goes back. */
+        searchSec: 3,
+        catchCells: 0.7,
+        /** A bear that turns around at random does it about this often (seconds). */
+        turnEverySec: 6,
+      },
+      /** A caught hiker's moment before the next one starts. */
+      caughtSec: 1.2,
+    },
+
+    /**
+     * Rock Skipping (47, section 8.5): an easier Incoming Bike!. Each hiker
+     * throws one stone; a key shows in a ring at each skip. By tier: skips
+     * needed per hiker, the first ring's time (1.5 × Bike's), and whether
+     * letter keys join the arrows.
+     */
+    rockSkipping: {
+      tiers: {
+        1: { perHiker: 4, ringSec: 2.4, letters: false },
+        2: { perHiker: 5, ringSec: 2.1, letters: false },
+        3: { perHiker: 6, ringSec: 1.8, letters: true },
+        4: { perHiker: 7, ringSec: 1.65, letters: true },
+        5: { perHiker: 8, ringSec: 1.5, letters: true },
+      } as Readonly<Record<MgTier, { perHiker: number; ringSec: number; letters: boolean }>>,
+      /** Each skip's ring is this much of the last one's time, down to `fastestSec`. */
+      quicker: 0.9,
+      fastestSec: 0.7,
+      maxSkips: 15,
+      /** The throw's wind-up, and the hop between one skip's press and the next ring. */
+      throwSec: 0.9,
+      hopSec: 0.35,
+    },
+
+    /**
+     * Coastal Cliff (47, section 8.6): a running jump onto a goal zone at the
+     * cliff's edge. By tier: the zone's width (world units), one sweep of the
+     * power meter (seconds, up and down), the most wind, and the tide's swing.
+     */
+    coastalCliff: {
+      tiers: {
+        1: { zone: 90, meterSec: 1.7, wind: 0, tide: 0 },
+        2: { zone: 75, meterSec: 1.5, wind: 0, tide: 0 },
+        3: { zone: 62, meterSec: 1.35, wind: 30, tide: 0 },
+        4: { zone: 52, meterSec: 1.2, wind: 36, tide: 0 },
+        5: { zone: 42, meterSec: 1.1, wind: 40, tide: 24 },
+      } as Readonly<Record<MgTier, { zone: number; meterSec: number; wind: number; tide: number }>>,
+      /** The world is wider than the screen; the camera pans across it. */
+      worldWidth: 640,
+      launchX: 50,
+      /** The cliff's edge; the zone ends just before it. */
+      edgeX: 584,
+      edgeMargin: 6,
+      /** A jump at no power and at full power lands this far from the launch. */
+      jump: [200, 590] as const,
+      introSec: 1.5,
+      panSec: 1.2,
+      runSec: 0.5,
+      flightSec: 1.1,
+      tideSec: 5,
+      groundY: 120,
+    },
+
+    /**
+     * Floor Is Lava (47, section 8.7): jump up the ledges of a cinder cone to
+     * the rim before the lava catches you. By tier: the climb's height, the
+     * lava's speed (units a second), the share of crumbling and moving
+     * ledges, lava bursts, and the hot floor.
+     */
+    floorIsLava: {
+      tiers: {
+        1: { height: 640, lava: 13, crumble: 0, moving: 0, bursts: false, hot: false },
+        2: { height: 760, lava: 16, crumble: 0.25, moving: 0, bursts: false, hot: false },
+        3: { height: 860, lava: 19, crumble: 0.3, moving: 0, bursts: false, hot: false },
+        4: { height: 960, lava: 22, crumble: 0.3, moving: 0.25, bursts: true, hot: false },
+        5: { height: 1060, lava: 25, crumble: 0.35, moving: 0.3, bursts: true, hot: true },
+      } as Readonly<
+        Record<
+          MgTier,
+          {
+            height: number;
+            lava: number;
+            crumble: number;
+            moving: number;
+            bursts: boolean;
+            hot: boolean;
+          }
+        >
+      >,
+      gravity: 720,
+      jumpV: 300,
+      run: 95,
+      accel: 1100,
+      /** On the hot floor: faster, and slippier. */
+      hot: { run: 1.35, accel: 0.45 },
+      width: 300,
+      left: 10,
+      ledge: { w: [44, 72] as const, h: 6, gapY: [34, 48] as const, dx: 100 },
+      /** The lava starts this far below the hiker's feet. */
+      lavaStart: 110,
+      crumbleSec: 0.6,
+      move: { amp: 38, sec: 3.2 },
+      burst: { everySec: [1.8, 3.4] as const, up: 46, sec: 0.9 },
+      /** A jump pressed a moment early, or a moment after leaving a ledge, still counts. */
+      bufferSec: 0.12,
+      coyoteSec: 0.08,
+      hikerW: 8,
+      hikerH: 12,
+    },
+
+    /**
+     * Rocco's Shell Game (47, section 6.1): Raccoon Shuffle in reverse. By
+     * tier: bins, swaps and each swap's time (from first to last). Each
+     * double adds swaps and speeds up.
+     */
+    roccoShellGame: {
+      tiers: {
+        1: { bins: 3, swaps: 4, swapSec: [0.62, 0.48] as const },
+        2: { bins: 3, swaps: 5, swapSec: [0.56, 0.42] as const },
+        3: { bins: 4, swaps: 6, swapSec: [0.52, 0.38] as const },
+        4: { bins: 4, swaps: 7, swapSec: [0.48, 0.34] as const },
+        5: { bins: 5, swaps: 8, swapSec: [0.44, 0.32] as const },
+      } as Readonly<
+        Record<MgTier, { bins: number; swaps: number; swapSec: readonly [number, number] }>
+      >,
+      showSec: 2,
+      revealSec: 1.3,
+      doubles: 3,
+      double: { swaps: 2, faster: 0.88 },
+    },
+
+    /** Resource Memory (47, section 6.2): by tier, pairs, lives, the preview and golden pairs (worth 2). */
+    resourceMemory: {
+      tiers: {
+        1: { pairs: 6, lives: 4, previewSec: 3, golden: 0 },
+        2: { pairs: 8, lives: 4, previewSec: 3, golden: 0 },
+        3: { pairs: 10, lives: 5, previewSec: 2.5, golden: 2 },
+        4: { pairs: 12, lives: 5, previewSec: 2, golden: 2 },
+        5: { pairs: 12, lives: 6, previewSec: 2, golden: 2 },
+      } as Readonly<
+        Record<MgTier, { pairs: number; lives: number; previewSec: number; golden: number }>
+      >,
+      /** A miss stays face up this long. */
+      missSec: 0.8,
+    },
+
+    /**
+     * Snake Slots (47, section 6.3): up to 5 spins, the first free. The
+     * table's weights; "nothing" by tier. The reels stop one after another.
+     */
+    snakeSlots: {
+      spins: 5,
+      weights: {
+        tier3: 2,
+        shelter: 3,
+        item: 7,
+        lotOfCaps: 3,
+        big: 10,
+        small: 15,
+        fewCaps: 30,
+        snakes: 8,
+      },
+      nothing: { 1: 30, 2: 25, 3: 20, 4: 16, 5: 12 } as Readonly<Record<MgTier, number>>,
+      lotOfCaps: 15,
+      fewCaps: 2,
+      reelStopSec: [0.8, 1.2, 1.6] as const,
+    },
+
+    /**
+     * Pinecone Plinko (47, section 6.4): drops by tier; the board's rows and
+     * slots; how long the cone takes per row. Edge slots are rare.
+     */
+    pineconePlinko: {
+      drops: { 1: 3, 2: 3, 3: 4, 4: 4, 5: 5 } as Readonly<Record<MgTier, number>>,
+      rows: 8,
+      slots: 9,
+      pegGap: 26,
+      rowGap: 16,
+      topY: 44,
+      rowSec: 0.13,
+      /** From Tier III, an edge slot's item is a Tier III item this often. */
+      tier3Edge: 0.25,
+      /** From Tier IV, a bumper slides along one row and knocks the cone outward. */
+      bumperFrom: 4,
+      bumperSec: 2.4,
+    },
+
+    /**
+     * Citro Tub (47, section 6.5): fishing drinks out of the ice tub. By
+     * tier: casts, nibbles before a bite (most), how long the catch bar takes
+     * to fill, the green zone's size and speed. The catches' weights.
+     */
+    citroTub: {
+      tiers: {
+        1: { casts: 3, nibbles: 0, fillSec: 2.5, zone: 0.34, zoneSpeed: 0.22 },
+        2: { casts: 3, nibbles: 1, fillSec: 2.7, zone: 0.3, zoneSpeed: 0.26 },
+        3: { casts: 4, nibbles: 2, fillSec: 2.9, zone: 0.27, zoneSpeed: 0.3 },
+        4: { casts: 4, nibbles: 2, fillSec: 3.1, zone: 0.24, zoneSpeed: 0.34 },
+        5: { casts: 5, nibbles: 3, fillSec: 3.3, zone: 0.22, zoneSpeed: 0.38 },
+      } as Readonly<
+        Record<
+          MgTier,
+          { casts: number; nibbles: number; fillSec: number; zone: number; zoneSpeed: number }
+        >
+      >,
+      powerSec: 1.2,
+      biteWaitSec: [1, 4] as const,
+      nibbleSec: 0.5,
+      biteSec: 0.6,
+      /** The tension marker: how fast it rises while held and falls when let go (share a second). */
+      rise: 0.9,
+      fall: 0.75,
+      /** Too high this long and the line snaps; too low this long and it slips off. */
+      highSec: 0.6,
+      lowSec: 0.8,
+      catches: {
+        citro: 50,
+        diet: 25,
+        big: { 1: 10, 2: 12, 3: 15, 4: 18, 5: 20 } as Readonly<Record<MgTier, number>>,
+        trailMix: 10,
+        boot: 5,
+      },
+      /** What a Citro and a Diet Citro give, and how long Big Citro's Energized lasts (days). */
+      citroEnergy: 2,
+      dietEnergy: 1,
+      dietMorale: 1,
+      bigDays: 1,
+    },
   },
 
   /** Screen timings (Nov 14 update). */

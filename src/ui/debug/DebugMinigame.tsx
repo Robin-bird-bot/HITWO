@@ -1,0 +1,41 @@
+/**
+ * One minigame on its own, full screen, for checking a game quickly
+ * (dev only): `#debug-minigame?game=ropeSwing&tier=2&hikers=3&seed=4`.
+ * The hikers are the testing tab's, with made-up packs.
+ */
+import { useState } from 'react';
+import { defaultSettings, MINIGAME_BY_ID } from '../../minigames/catalog';
+import { minigameHiker, testPack } from '../../minigames/hikers';
+import type { MinigameResult } from '../../minigames/types';
+import { hashParams } from '../app/useHash';
+import { PUZZLES } from '../minigames/runners';
+import { TEST_HIKERS } from '../minigames/testingSettings';
+
+export function DebugMinigame({ hash }: { hash: string }) {
+  const p = hashParams(hash);
+  const id = p.get('game') ?? 'resourceMemory';
+  const info = MINIGAME_BY_ID.get(id);
+  const Game = PUZZLES[id];
+  const [done, setDone] = useState<MinigameResult | null>(null);
+  if (!info || !Game) return <p style={{ color: '#fff' }}>No game “{id}”.</p>;
+  const count = Number(p.get('hikers') ?? 3);
+  const ids = TEST_HIKERS.slice(0, Math.max(1, Math.min(6, count)));
+  const seed = Number(p.get('seed') ?? 1);
+  const hikers = ids.map((h) => ({ ...minigameHiker(h), pack: testPack(seed, h) }));
+  const settings = { ...defaultSettings(info), tier: Number(p.get('tier') ?? 1), hikers: ids };
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: '#111a10' }}>
+      <div style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 960 }}>
+        <Game settings={settings} hikers={hikers} seed={seed} onDone={setDone} />
+      </div>
+      {done && (
+        <pre
+          data-result
+          style={{ position: 'absolute', left: 1290, top: 0, color: '#d3dfaf', fontSize: 12 }}
+        >
+          {JSON.stringify(done, null, 1)}
+        </pre>
+      )}
+    </div>
+  );
+}
