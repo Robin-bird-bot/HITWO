@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Change } from '../../engine/changes';
-import { chipText, fitChips, signed } from './endChips';
+import { chipText, fitChips, resultChanges, signed, winChanges } from './endChips';
 
 const stat = (n: number): Change => ({
   kind: 'stat',
@@ -48,5 +48,43 @@ describe('the end screen’s chips', () => {
     expect(fit.lines).toBe(2);
     expect(fit.more).toBeGreaterThan(0);
     expect(fit.shown.length + fit.more).toBe(8);
+  });
+});
+
+describe('the testing tab’s winnings as chips (48, section 6.8)', () => {
+  it('each resource once, net of what was paid; stats, caps, items and conditions too', () => {
+    const chips = winChanges({
+      resources: ['wood', 'wood', 'fish', 'salt'],
+      paid: ['salt'],
+      energy: 2,
+      caps: 3,
+      items: ['gear'],
+      conditions: [{ id: 'energized', length: 1, unit: 'days' }],
+    });
+    expect(chips.map((c) => [c.key, c.count ?? null])).toEqual([
+      ['r:wood', 2],
+      ['r:fish', 1],
+      ['s:energy', 2],
+      ['caps', 3],
+      ['i:gear:0', 1],
+      ['c:energized', null],
+    ]);
+  });
+
+  it('a long haul wraps, and past two lines the rest go under +N MORE', () => {
+    const many = winChanges({
+      resources: ['wood', 'fish', 'salt', 'moss', 'clay', 'fur', 'oil', 'metal', 'stone', 'shell'],
+      items: ['gear', 'any', 'tier3'],
+    });
+    const fit = fitChips(many);
+    expect(fit.lines).toBe(2);
+    expect(fit.shown.length + fit.more).toBe(many.length);
+  });
+
+  it('only for a game with winnings or finds', () => {
+    expect(resultChanges({ safe: ['a'], hit: [] }, ['a'])).toBeUndefined();
+    expect(
+      resultChanges({ safe: ['a', 'b'], hit: [], found: { a: ['wood'] } }, ['a', 'b']),
+    ).toEqual({ a: [expect.objectContaining({ key: 'r:wood', count: 1 })], b: [] });
   });
 });

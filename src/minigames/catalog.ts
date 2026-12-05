@@ -2012,10 +2012,24 @@ export const CREEPY_STATION: MinigameInfo = {
   name: 'Abandoned Ranger Station',
   baseGame: 'Stealth',
   category: 'search',
-  description: 'Find 3 keys in the dark station. Hide from the bears in lockers and barrels.',
+  description:
+    'Find 3 keys in the dark station, then get out the back door. Hide from the bears in lockers and barrels. Keep the resources you pick up, unless a bear catches you.',
   status: 'ready',
   lineUp: true,
-  settings: [TIER, HIKERS],
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'rooms',
+      'Rooms',
+      4,
+      16,
+      B.creepyStation.tiers[1].rooms,
+      '',
+      1,
+      byTier((t) => B.creepyStation.tiers[t].rooms),
+    ),
+  ],
 };
 
 /** CairnStacker (48-hikers-games-and-gallery.md, section 9). */

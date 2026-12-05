@@ -502,12 +502,13 @@ const CRS = MG.creepyStation;
 export const CREEPY_STATION_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
-      'Find the 3 keys hidden in the dark station. Bears patrol the halls: **if one sees you, hide in a locker or barrel before it catches you.** Running is faster but loud. Keys you find stay found.',
+      'Find the 3 keys hidden in the dark station, then get out the back door. Bears patrol the halls: **if one sees you, hide in a locker or barrel before it catches you.** Running is faster but loud. Keys you find stay found.',
     ),
   rules: (s) => {
     const t = CRS.tiers[tierIn(s)];
     return rulesOf(
       line('A caught hiker fails; the next one starts at the door.'),
+      line('Walk over resources on the floor to pick them up. **A caught hiker loses them.**'),
       t.turnAround && line('Bears turn around now and then.', fromTier(3)),
       t.wanderers > 0 && line('One bear wanders anywhere.', 'TIER V'),
     );
@@ -521,6 +522,7 @@ export const CREEPY_STATION_POPUP: GamePopup = {
   ifFail: [{ who: 'each', label: 'Each hiker caught:', value: 'Bleeding' }],
   bars: (s) => {
     const bears = CRS.tiers[tierIn(s)].bears;
+    const rooms = numOr(s, 'rooms', CRS.tiers[tierIn(s)].rooms);
     return [
       countBar(
         'bears',
@@ -528,6 +530,13 @@ export const CREEPY_STATION_POPUP: GamePopup = {
         bears,
         bears,
         mostOver((t) => CRS.tiers[t].bears),
+      ),
+      countBar(
+        'rooms',
+        'ROOMS',
+        rooms,
+        rooms,
+        mostOver((t) => CRS.tiers[t].rooms),
       ),
     ];
   },

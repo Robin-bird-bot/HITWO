@@ -5861,20 +5861,34 @@ export const BALANCE = {
     },
 
     /**
-     * Creepy Ranger Station (47, section 8.4): find 3 keys while bears
-     * patrol. By tier: rooms, bears, whether bears turn around at random,
-     * and how many wander instead of patrolling.
+     * Abandoned Ranger Station (was Creepy; 47, section 8.4; 48, section
+     * 6.4): find 3 keys while bears patrol, then get out the back door. By
+     * tier: rooms, bears, whether bears turn around at random, how many
+     * wander instead of patrolling, and the resources lying about.
+     * TODO(wyatt): rooms [9–14] by tier (48, 6.4); the resources lying
+     * about, the room size and the reaches are Claude's guesses.
      */
     creepyStation: {
       tiers: {
-        1: { rooms: 6, bears: 1, turnAround: false, wanderers: 0 },
-        2: { rooms: 7, bears: 2, turnAround: false, wanderers: 0 },
-        3: { rooms: 8, bears: 2, turnAround: true, wanderers: 0 },
-        4: { rooms: 9, bears: 3, turnAround: true, wanderers: 0 },
-        5: { rooms: 10, bears: 4, turnAround: true, wanderers: 1 },
+        1: { rooms: 9, bears: 1, turnAround: false, wanderers: 0, loose: 6 },
+        2: { rooms: 10, bears: 2, turnAround: false, wanderers: 0, loose: 7 },
+        3: { rooms: 11, bears: 2, turnAround: true, wanderers: 0, loose: 8 },
+        4: { rooms: 13, bears: 3, turnAround: true, wanderers: 0, loose: 9 },
+        5: { rooms: 14, bears: 4, turnAround: true, wanderers: 1, loose: 10 },
       } as Readonly<
-        Record<MgTier, { rooms: number; bears: number; turnAround: boolean; wanderers: number }>
+        Record<
+          MgTier,
+          { rooms: number; bears: number; turnAround: boolean; wanderers: number; loose: number }
+        >
       >,
+      /** The bigger station: rows of rooms, and each room's cells (one wall included). */
+      roomRows: 3,
+      room: { w: 12, h: 10 },
+      /** A bear's route goes through up to this many rooms. */
+      bearStops: 4,
+      /** How close (cells) the hiker picks up a resource lying about, and reaches the back door. */
+      pickupCells: 0.7,
+      exitCells: 1.1,
       keys: 3,
       furniture: [2, 3] as const,
       /** Lockers and barrels per room (from–to). */

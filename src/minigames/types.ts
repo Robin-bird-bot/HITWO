@@ -63,6 +63,11 @@ export interface MinigameResult {
    * but stay on the tile and get a Fall instead of the punishment.
    */
   fell?: string[];
+  /**
+   * Resources a challenge's hikers picked up and keep, by id, one each
+   * (Abandoned Ranger Station's, 48-hikers-games-and-gallery.md, section 6.4).
+   */
+  found?: Record<string, string[]>;
 }
 
 /** An item a game wins, rolled by the engine: any item, a Tier III one, a shelter, a tool, clothing item or blueprint, or a Trail Mix. */

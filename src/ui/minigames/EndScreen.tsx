@@ -35,7 +35,7 @@ import type { Change } from '../../engine/changes';
 import { g, RED } from '../../minigames/greens';
 import type { MinigameHiker, MinigameResult } from '../../minigames/types';
 import { useReducedMotion } from '../app/useReducedMotion';
-import { chipText, fitChips, hasIcon, signed } from './endChips';
+import { chipText, fitChips, hasIcon, resultChanges, signed } from './endChips';
 import { HikerToken } from './HikerToken';
 import { PixelScreen } from './PixelScreen';
 import { mgSfx } from './sound';
@@ -197,7 +197,14 @@ export function EndScreen({
   const tile = tileLine(result, thing);
   // Each row's chips, and where it sits: a row with two lines of chips pushes
   // the rows below down (rowGap is the least gap).
-  const fits = rows.map((r) => fitChips(changes?.[r.id] ?? []));
+  // The testing tab has no real changes: the game's own winnings as chips (they wrap).
+  const chips =
+    changes ??
+    resultChanges(
+      result,
+      hikers.map((h) => h.id),
+    );
+  const fits = rows.map((r) => fitChips(chips?.[r.id] ?? []));
   const tops: number[] = [];
   let y = E.rowsTop;
   for (const f of fits) {
@@ -296,7 +303,7 @@ export function EndScreen({
                 )}
                 {/* In a run, what really happened as chips (an opportunity's winnings too,
                     47 section 5.5); the testing tab shows the game's own words. */}
-                {changes && fit.shown.length > 0 ? (
+                {chips && fit.shown.length > 0 ? (
                   <span className={styles.losses}>
                     {fit.shown.map((c) => (
                       <ChangeChip key={c.key} c={c} />
@@ -310,11 +317,11 @@ export function EndScreen({
                 ) : r.gain !== undefined ? (
                   <span
                     className={styles.cost}
-                    style={{ color: r.gain === 'NOTHING' || changes ? g(7) : g(9) }}
+                    style={{ color: r.gain === 'NOTHING' || chips ? g(7) : g(9) }}
                   >
-                    {changes ? 'NOTHING' : r.gain}
+                    {chips ? 'NOTHING' : r.gain}
                   </span>
-                ) : changes ? null : (
+                ) : chips ? null : (
                   r.cost && (
                     <span className={styles.cost} style={{ color: g(7) }}>
                       {r.cost}
@@ -338,7 +345,7 @@ export function EndScreen({
           {listing && (
             <span className={styles.list} style={{ background: g(0), borderColor: g(6) }}>
               <b style={{ color: g(9) }}>{byId(listing).name.toUpperCase()}</b>
-              {(changes?.[listing] ?? []).map((c) => (
+              {(chips?.[listing] ?? []).map((c) => (
                 <ChangeChip key={c.key} c={c} />
               ))}
             </span>

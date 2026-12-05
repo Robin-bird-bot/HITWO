@@ -1,12 +1,13 @@
 /**
- * Creepy Ranger Station's demo bot: it searches the nearest piece it hasn't
- * searched; when a bear chases it, it hides in the nearest locker or barrel
- * if there's one close, and comes out once the bears have gone back.
+ * Abandoned Ranger Station's demo bot: it searches the nearest piece it
+ * hasn't searched; when a bear chases it, it hides in the nearest locker or
+ * barrel if there's one close, and comes out once the bears have gone
+ * back. With every key found, it heads for the back door.
  */
 import { BALANCE } from '../../config/balance';
 import { playing } from '../quick/turns';
-import { distTo } from '../station/plan';
-import type { CreepyState } from './logic';
+import { cellOf, distTo } from '../station/plan';
+import { exitCell, exitOpen, type CreepyState } from './logic';
 
 const ST = BALANCE.minigames.station;
 export type CreepyAction =
@@ -31,6 +32,15 @@ export function creepyBot(s: CreepyState, mem: Record<string, unknown>): CreepyA
     return null;
   }
   mem.fleeing = undefined;
+  // Every key found: out the back door.
+  const exit = exitCell(s);
+  if (exit && exitOpen(s)) {
+    const end = s.path.at(-1);
+    const here = cellOf(s.pos);
+    if (end && end.x === exit.x && end.y === exit.y) return null;
+    if (here.x === exit.x && here.y === exit.y) return null;
+    return { walk: { x: exit.x, y: exit.y } };
+  }
   const left = s.plan.furniture.filter(
     (f) => !s.searched.includes(f.id) && f.kind !== 'locker' && f.kind !== 'barrel',
   );
