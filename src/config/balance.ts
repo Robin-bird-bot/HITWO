@@ -5976,24 +5976,14 @@ export const BALANCE = {
     },
 
     /**
-     * Rocco's Shell Game (47, section 6.1): Raccoon Shuffle in reverse. By
-     * tier: bins, swaps and each swap's time (from first to last). Each
-     * double adds swaps and speeds up.
+     * Rocco's Shell Game (48, section 6.10): exactly Raccoon Shuffle (its
+     * tiers, cards and shuffle: `raccoonShuffle`), but the raccoons hold
+     * prizes the hiker wins. No double or nothing. Each fill's raccoons hold
+     * [1] big prize and [1] medium one; the rest are small (on the prize
+     * ladder). TODO(wyatt): the sizes (Claude's guess).
      */
     roccoShellGame: {
-      tiers: {
-        1: { bins: 3, swaps: 4, swapSec: [0.62, 0.48] as const },
-        2: { bins: 3, swaps: 5, swapSec: [0.56, 0.42] as const },
-        3: { bins: 4, swaps: 6, swapSec: [0.52, 0.38] as const },
-        4: { bins: 4, swaps: 7, swapSec: [0.48, 0.34] as const },
-        5: { bins: 5, swaps: 8, swapSec: [0.44, 0.32] as const },
-      } as Readonly<
-        Record<MgTier, { bins: number; swaps: number; swapSec: readonly [number, number] }>
-      >,
-      showSec: 2,
-      revealSec: 1.3,
-      doubles: 3,
-      double: { swaps: 2, faster: 0.88 },
+      prizes: { big: 1, medium: 1 },
     },
 
     /** Resource Memory (47, section 6.2): by tier, pairs, lives, the preview and golden pairs (worth 2). */

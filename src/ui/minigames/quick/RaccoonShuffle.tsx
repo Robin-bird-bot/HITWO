@@ -14,12 +14,20 @@
  * From Tier III, after the last swap a raccoon hauls an empty bin up into
  * the woods (22-minigame-revisions.md, section 1.2; mockup 34): a dashed
  * gap and a TAKEN! tag stay where it stood, and it can't be picked.
+ *
+ * **Giving** (Rocco's Shell Game, 48-hikers-games-and-gallery.md, section
+ * 6.10): the same screen, but the cards are prizes (a plus, not a minus),
+ * Rocco watches from the corner, the hauled bin is a prize bin, and a pick
+ * wins what's on the card.
  */
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { RESOURCES } from '../../../content/resources';
 import { testPack } from '../../../minigames/hikers';
+import { resourcePool } from '../../../minigames/prizes/prizes';
+import { shellGameBot } from '../../../minigames/roccoShellGame/bot';
+import { newShellGame, result as shellResult } from '../../../minigames/roccoShellGame/logic';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import {
   binAt,
@@ -48,6 +56,8 @@ import styles from './RaccoonShuffle.module.css';
 import { TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
 import { prepNumber } from '../../../minigames/prepare';
+import { Rocco } from '../roccoShellGame/Rocco';
+import { Scene } from '../shell/GameShell';
 
 const RS = BALANCE.minigames.raccoonShuffle;
 const art = (f: string) => asset(`minigames/raccoon-shuffle/${f}`);
@@ -68,24 +78,42 @@ const cardWords = (card: Card) =>
     ? `${card.count} ${resourceName(card.id)}`
     : `${card.amount} ${STAT_WORD[card.stat]}`;
 
-export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+export function RaccoonShuffle({
+  settings,
+  hikers,
+  seed,
+  onDone,
+  still = false,
+  giving = false,
+}: PuzzleRunProps & {
+  /** Rocco's Shell Game: the raccoons hold prizes to win. */
+  giving?: boolean;
+}) {
   const tier = tierOf(settings);
   const nightPick = pickOf(settings, 'night');
+  const night = nightPick === 'on' || nightPick === 'off' ? nightPick : 'auto';
+  const plush = hikers.filter((h) => h.plush).map((h) => h.id);
   const [game, setGame] = useState(() =>
-    newRaccoonShuffle(
-      {
-        tier,
-        night: nightPick === 'on' || nightPick === 'off' ? nightPick : 'auto',
-        // The hikers' packs (the testing tab's Packs control makes them up).
-        packs: Object.fromEntries(hikers.map((h) => [h.id, h.pack ?? testPack(seed, h.id)])),
-        plush: hikers.filter((h) => h.plush).map((h) => h.id),
-        // Prepare (20-challenge-popup.md, section 7).
-        extraEmpty: prepNumber(settings, 'prep.lure'),
-        extraSwapSec: prepNumber(settings, 'prep.slowShuffle'),
-      },
-      hikers.map((h) => h.id),
-      seed,
-    ),
+    giving
+      ? newShellGame(
+          { tier, night, pool: resourcePool(settings), plush },
+          hikers.map((h) => h.id),
+          seed,
+        )
+      : newRaccoonShuffle(
+          {
+            tier,
+            night,
+            // The hikers' packs (the testing tab's Packs control makes them up).
+            packs: Object.fromEntries(hikers.map((h) => [h.id, h.pack ?? testPack(seed, h.id)])),
+            plush,
+            // Prepare (20-challenge-popup.md, section 7).
+            extraEmpty: prepNumber(settings, 'prep.lure'),
+            extraSwapSec: prepNumber(settings, 'prep.slowShuffle'),
+          },
+          hikers.map((h) => h.id),
+          seed,
+        ),
   );
   const sceneRef = useRef<HTMLDivElement>(null);
   const [light, setLight] = useState<{ x: number; y: number } | null>(null);
@@ -95,7 +123,7 @@ export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }
   const running = !still && !game.over;
   const demo = useDemoMode();
   useFixedLoop(running, setGame, tick);
-  useReportOnce(game, still, onDone, result);
+  useReportOnce(game, still, onDone, giving ? shellResult : result);
 
   const who = current(game.turns);
   const onTurn = playing(game.turns);
@@ -108,7 +136,9 @@ export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }
     const out = pickBin(game, slot);
     if (out === game) return;
     mgSfx('shuffle.lift');
-    playSound(binAt(out, slot).card ? 'hit' : 'pop');
+    const card = binAt(out, slot).card;
+    // Giving: a prize is good news, an empty bin a miss.
+    playSound(giving ? (card ? 'pop' : 'miss') : card ? 'hit' : 'pop');
     setGame(out);
   };
   // The cups scrape round the table on each swap.
@@ -140,7 +170,9 @@ export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }
     }
   };
   // The pop-up's demo: the bot picks a bin, as a click would.
-  useDemoBot(demo && running, game, raccoonShuffleBot, (slot) => choose(slot));
+  useDemoBot(demo && running, game, giving ? shellGameBot : raccoonShuffleBot, (slot) =>
+    choose(slot),
+  );
   useKeys(running, (key) => {
     if (key === 'ArrowLeft' || key === 'a' || key === 'ArrowRight' || key === 'd') {
       const out = select(game, key === 'ArrowLeft' || key === 'a' ? -1 : 1);
@@ -208,7 +240,12 @@ export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }
       className={styles.card}
       style={{ left: x - C.w / 2, top, width: C.w, height: C.h, ...style }}
     >
-      <img className={ui.sprite} src={art('card.png')} alt="" draggable={false} />
+      <img
+        className={ui.sprite}
+        src={art(giving ? 'card-plus.png' : 'card.png')}
+        alt=""
+        draggable={false}
+      />
       <img
         className={`${ui.sprite} ${styles.icon}`}
         style={{ left: C.icon[0], top: C.icon[1] }}
@@ -340,8 +377,12 @@ export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }
         : game.phase === 'pick'
           ? 'PICK'
           : pickedBin?.card
-            ? 'CAUGHT'
-            : 'SAFE';
+            ? giving
+              ? 'WON'
+              : 'CAUGHT'
+            : giving
+              ? 'EMPTY'
+              : 'SAFE';
   const bar =
     game.phase === 'show'
       ? Math.max(0, 1 - since / showSec)
@@ -351,9 +392,13 @@ export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }
   const verdict =
     pickedBin && (game.phase === 'open' || game.phase === 'after')
       ? pickedBin.card
-        ? `−${pickedBin.card.kind === 'resource' ? pickedBin.card.count : pickedBin.card.amount} ${(pickedBin.card.kind === 'resource' ? resourceName(pickedBin.card.id) : STAT_WORD[pickedBin.card.stat]).toUpperCase()}`
-        : 'EMPTY! NOTHING TAKEN'
+        ? `${giving ? '+' : '−'}${cardWords(pickedBin.card).toUpperCase()}`
+        : giving
+          ? 'EMPTY! NOTHING WON'
+          : 'EMPTY! NOTHING TAKEN'
       : null;
+  // A bad verdict is red: a raccoon stealing, or (giving) an empty bin.
+  const bad = !!pickedBin && (giving ? !pickedBin.card : !!pickedBin.card);
 
   return (
     <PixelScreen ref={sceneRef} measure={!still}>
@@ -365,6 +410,11 @@ export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }
         onContextMenu={(e) => e.preventDefault()}
       >
         <img className={`${ui.sprite} ${q.bg}`} src={art('bg.png')} alt="" draggable={false} />
+        {giving && (
+          <Scene>
+            <Rocco x={294} y={44} />
+          </Scene>
+        )}
         {onTurn &&
           [...game.bins]
             .sort((a, b) => Number(posOf(a.id).over) - Number(posOf(b.id).over))
@@ -373,7 +423,7 @@ export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }
         {verdict && (
           <span
             className={`${ui.box} ${styles.verdict}`}
-            data-bad={pickedBin?.card ? '' : undefined}
+            data-bad={bad ? '' : undefined}
             style={{ left: 160 }}
           >
             {verdict}
@@ -396,11 +446,15 @@ export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }
           </span>
         )}
         <p className={`${ui.muted} ${q.hint}`}>
-          EACH RACCOON SHOWS WHAT IT WOULD STEAL FROM YOU. FIND AN EMPTY BIN.
+          {giving
+            ? 'EACH RACCOON HOLDS UP A PRIZE. FOLLOW THE ONE YOU WANT, THEN PICK ITS BIN.'
+            : 'EACH RACCOON SHOWS WHAT IT WOULD STEAL FROM YOU. FIND AN EMPTY BIN.'}
         </p>
 
         {/* The top HUD. */}
-        <div className={`${ui.box} ${hud.name}`}>RACCOON SHUFFLE</div>
+        <div className={`${ui.box} ${hud.name}`}>
+          {giving ? 'ROCCO’S SHELL GAME' : 'RACCOON SHUFFLE'}
+        </div>
         <div className={`${ui.box} ${hud.meter}`}>
           <span>{word}</span>
           <Bar value={bar} live={game.phase === 'show' || game.phase === 'shuffle'} />
@@ -409,7 +463,13 @@ export function RaccoonShuffle({ settings, hikers, seed, onDone, still = false }
 
         <TurnBar
           hikers={hikers}
-          word={(id) => turnWord(game.turns, id)}
+          word={(id) =>
+            giving && id in game.record
+              ? game.record[id]?.card
+                ? 'WON'
+                : 'NOTHING'
+              : turnWord(game.turns, id)
+          }
           active={game.over ? undefined : who}
         />
       </div>

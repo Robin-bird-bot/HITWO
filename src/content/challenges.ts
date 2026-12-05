@@ -95,7 +95,7 @@ const OPPORTUNITIES: ChallengeDef[] = [
     name: 'Rocco’s Shell Game',
     game: 'roccoShellGame',
     art: false,
-    text: 'Rocco hides a prize under one bin and shuffles. Find it to win it, then take it or go double or nothing (up to 3 times).',
+    text: 'Raccoons in Rocco’s bins hold up prizes, then the bins shuffle. Follow the one you want and pick its bin to win it.',
   }),
   opGame({
     name: 'Resource Memory',

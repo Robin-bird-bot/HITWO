@@ -1777,28 +1777,29 @@ export const SNAKE_SLOTS: MinigameInfo = {
   settings: [TIER, HIKERS, autoRange('spins', 'Spins', 1, 9, B.snakeSlots.spins, '')],
 };
 
-/** Rocco's Shell Game (47-opportunities-and-new-challenges.md, section 6.1): an opportunity. */
+/**
+ * Rocco's Shell Game (47, section 6.1; 48, section 6.10): Raccoon Shuffle,
+ * giving. An opportunity. Its tiers are Raccoon Shuffle's.
+ */
 export const ROCCO_SHELL_GAME: MinigameInfo = {
   id: 'roccoShellGame',
   name: 'Rocco’s Shell Game',
   baseGame: 'Shell game',
   category: 'opportunity',
-  description: 'Find the prize under Rocco’s bins, then take it or go double or nothing.',
+  description:
+    'Each raccoon holds up a prize. Follow the one you want through the shuffle, then pick its bin.',
   status: 'ready',
   lineUp: true,
   settings: [
     TIER,
     HIKERS,
-    autoRange(
-      'bins',
-      'Bins',
-      3,
-      6,
-      B.roccoShellGame.tiers[1].bins,
-      '',
-      1,
-      byTier((t) => B.roccoShellGame.tiers[t].bins),
+    override(
+      'night',
+      'Night',
+      ON_OFF,
+      `Auto: a ${RSH.tiers[4].night * 100}% chance at Tiers IV and V`,
     ),
+    helper('empties', 'Show the empty bins', 'Marks them through the shuffle, for tuning'),
   ],
 };
 

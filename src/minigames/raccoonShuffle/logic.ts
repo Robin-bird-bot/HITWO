@@ -29,10 +29,16 @@
  *   its card (the hiker fails, and loses that instead of energy).
  * - Then the other bins open for [1 s], and the next hiker gets a new fill.
  *
+ * **Giving** (Rocco's Shell Game, 48-hikers-games-and-gallery.md, section
+ * 6.10): exactly this game, but the raccoons hold prizes the hiker wins
+ * (resources on the prize ladder, Energy, Appetite or Morale): one big, one
+ * medium and the rest small (`fillPrizes`). An empty bin wins nothing, and
+ * the take-away hauls off a prize bin (never the last one). Everyone passes.
+ *
  * Pure and seeded.
  */
 import { BALANCE } from '../../config/balance';
-import { nextFloat, seedRng, shuffle } from '../../engine/rng';
+import { nextFloat, pick, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import {
   allDone,
@@ -44,9 +50,11 @@ import {
   tickTurns,
   type Turns,
 } from '../quick/turns';
+import type { PrizeSize } from '../prizes/prizes';
 import type { MinigameResult, Pay, Tier } from '../types';
 
 const RS = BALANCE.minigames.raccoonShuffle;
+const PZ = BALANCE.minigames.prizes;
 
 export type Pack = Readonly<Partial<Record<string, number>>>;
 
@@ -55,8 +63,8 @@ export type StolenStat = 'energy' | 'appetite' | 'morale';
 
 /** What a raccoon's card shows: a resource from the hiker's pack (×n), or a stat. */
 export type Card =
-  | { kind: 'resource'; id: string; count: number }
-  | { kind: 'stat'; stat: StolenStat; amount: number };
+  | { kind: 'resource'; id: string; count: number; size?: PrizeSize }
+  | { kind: 'stat'; stat: StolenStat; amount: number; size?: PrizeSize };
 
 /** A bin: a raccoon with its card, or empty. It keeps its contents as it moves. */
 export interface Bin {
@@ -85,6 +93,8 @@ export interface RaccoonShuffleOptions {
   /** Prepare: more empty bins (Lure one out), and more time on every swap (Slower shuffle). */
   extraEmpty?: number;
   extraSwapSec?: number;
+  /** Giving (Rocco's Shell Game): prize cards from this pool, won instead of lost. */
+  prizes?: { pool: readonly string[] };
 }
 
 /** One step of the shuffle: the pairs that swap, a fake-out pair (if any), and how long it takes. */
@@ -96,6 +106,9 @@ export interface ShuffleStep {
 
 export interface RaccoonShuffleState {
   tier: Tier;
+  /** Rocco's Shell Game: the cards are prizes, won from the place's resources. */
+  giving: boolean;
+  pool: readonly string[];
   emptyCount: number;
   /** Of those, how many LURE ONE OUT added (never taken). */
   lureCount: number;
@@ -190,6 +203,63 @@ export function fill(
   });
 }
 
+/** The prize sizes for a fill's raccoons: the big ones, the medium ones, then small. */
+export function prizeSizes(raccoons: number): PrizeSize[] {
+  const R = BALANCE.minigames.roccoShellGame.prizes;
+  return Array.from({ length: raccoons }, (_, k) =>
+    k < R.big ? 'big' : k < R.big + R.medium ? 'medium' : 'small',
+  );
+}
+
+/**
+ * A prize card on the ladder (47, section 5.3): one of the place's
+ * resources, as many as the size gives at the tier; or, at the tier's
+ * chance, a stat (Morale for a small prize, Energy or Appetite for a medium
+ * or big one). A Plush hiker's Appetite is Morale (as in the taking game).
+ * Always the same draws from the RNG.
+ */
+export function prizeCard(
+  rng: RngState,
+  size: PrizeSize,
+  tier: Tier,
+  pool: readonly string[],
+  plush = false,
+): Card {
+  const asStat = nextFloat(rng) < PZ.statChance[tier];
+  const energy = nextFloat(rng) < 0.5;
+  const id = pick(rng, pool);
+  if (!asStat) return { kind: 'resource', id, count: PZ.resources[size][tier], size };
+  if (size === 'small') return { kind: 'stat', stat: 'morale', amount: PZ.morale[tier], size };
+  const stat = energy ? 'energy' : plush ? 'morale' : 'appetite';
+  return { kind: 'stat', stat, amount: PZ.stat[size][tier], size };
+}
+
+/**
+ * A giving fill (Rocco's Shell Game): the tier's empty bins at random
+ * spots, and a raccoon with a prize card in the rest, the sizes shuffled.
+ */
+export function fillPrizes(
+  rng: RngState,
+  tier: Tier,
+  pool: readonly string[],
+  emptyCount: number,
+  plush = false,
+): Bin[] {
+  const n = RS.tiers[tier].bins;
+  emptyCount = Math.min(n - 1, emptyCount);
+  const empties = new Set(
+    shuffle(
+      rng,
+      Array.from({ length: n }, (_, i) => i),
+    ).slice(0, emptyCount),
+  );
+  const sizes = shuffle(rng, prizeSizes(n - emptyCount));
+  return Array.from({ length: n }, (_, id): Bin => {
+    if (empties.has(id)) return { id, card: null };
+    return { id, card: prizeCard(rng, sizes.shift() ?? 'small', tier, pool, plush) };
+  });
+}
+
 /**
  * The shuffle (revised Nov 26): the tier's swaps, a pair of slots at a time.
  * A share of them are far swaps (not neighbors). From Tier II some steps
@@ -246,14 +316,10 @@ export function planSwaps(rng: RngState, tier: Tier, bins: number, extraSec = 0)
 /** A fresh turn for the hiker now up: a new fill and a new shuffle. */
 function startTurn(s: RaccoonShuffleState, rng: RngState): RaccoonShuffleState {
   const id = current(s.turns);
-  const bins = fill(
-    rng,
-    s.tier,
-    id ? s.packs[id] : undefined,
-    s.emptyCount,
-    s.lureCount,
-    !!id && s.plush.includes(id),
-  );
+  const plush = !!id && s.plush.includes(id);
+  const bins = s.giving
+    ? fillPrizes(rng, s.tier, s.pool, s.emptyCount, plush)
+    : fill(rng, s.tier, id ? s.packs[id] : undefined, s.emptyCount, s.lureCount, plush);
   return {
     ...s,
     bins,
@@ -280,6 +346,8 @@ export function newRaccoonShuffle(
     options.night === 'on' ? true : options.night === 'off' ? false : nextFloat(rng) < t.night;
   const s: RaccoonShuffleState = {
     tier: options.tier,
+    giving: !!options.prizes,
+    pool: options.prizes?.pool ?? [],
     emptyCount: t.empty + (options.extraEmpty ?? 0),
     lureCount: options.extraEmpty ?? 0,
     extraSwapSec: options.extraSwapSec ?? 0,
@@ -340,10 +408,16 @@ export function select(s: RaccoonShuffleState, by: -1 | 1): RaccoonShuffleState 
   return selected === s.selected ? s : { ...s, selected };
 }
 
-/** How many bins are taken away this turn: the tier's, but never the last empty one the tier gave. */
-export function takeCount(s: Pick<RaccoonShuffleState, 'tier' | 'bins'>): number {
-  const plain = s.bins.filter((b) => !b.card && !b.lure).length;
-  return Math.max(0, Math.min(RS.tiers[s.tier].takeAway, plain - 1));
+/** The bins a raccoon can haul off: empty ones (never the lure's), or prize bins when giving. */
+const haulable = (s: Pick<RaccoonShuffleState, 'bins' | 'giving'>): Bin[] =>
+  s.bins.filter((b) => (s.giving ? !!b.card : !b.card && !b.lure));
+
+/**
+ * How many bins are taken away this turn: the tier's, but never the last
+ * empty one the tier gave (giving: never the last prize).
+ */
+export function takeCount(s: Pick<RaccoonShuffleState, 'tier' | 'bins' | 'giving'>): number {
+  return Math.max(0, Math.min(RS.tiers[s.tier].takeAway, haulable(s).length - 1));
 }
 
 /**
@@ -355,7 +429,7 @@ function afterShuffle(s: RaccoonShuffleState): RaccoonShuffleState {
   if (n <= 0) return { ...s, phase: 'pick', phaseAt: s.time };
   const rng: RngState = [...s.rng];
   const T = RS.takeAway;
-  const plain = s.bins.filter((b) => !b.card && !b.lure).map((b) => b.id);
+  const plain = haulable(s).map((b) => b.id);
   const hauls = shuffle(rng, plain)
     .slice(0, n)
     .map((bin, k) => ({ bin, at: s.time + T.pauseSec + k * (T.haulSec + T.apartSec) }));
@@ -381,7 +455,8 @@ function finish(s: RaccoonShuffleState, rng: RngState): RaccoonShuffleState {
   const id = current(s.turns);
   const card = s.picked === null ? null : binAt(s, s.picked).card;
   const record = id ? { ...s.record, [id]: { card } } : s.record;
-  const turns = endTurn(s.turns, card === null);
+  // Giving: everyone takes part and keeps what they win, so everyone passes.
+  const turns = endTurn(s.turns, s.giving || card === null);
   const next = { ...s, record, turns };
   if (allDone(turns)) return { ...next, over: true };
   return startTurn(next, rng);

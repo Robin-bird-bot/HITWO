@@ -83,36 +83,56 @@ export const SNAKE_SLOTS_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Rocco's Shell Game ─────────────────────────────────────────────────────
+// ── Rocco's Shell Game (48, section 6.10: Raccoon Shuffle, giving) ─────────
 
-const RSG = MG.roccoShellGame;
+const RSG = MG.raccoonShuffle;
+const RSG_PRIZES = MG.roccoShellGame.prizes;
 
 export const ROCCO_SHELL_GAME_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
-      `Rocco hides a prize under one bin and shuffles. Follow it and tap its bin to win it. Then take it, or **go double or nothing: miss and the pot is gone.** One hiker at a time.`,
+      `Raccoons hide in most of the bins, each holding up a prize: ${RSG_PRIZES.big} big, ${RSG_PRIZES.medium} medium, the rest small. Follow the one you want through the shuffle, then pick its bin. **Pick a raccoon and you win its prize; an empty bin wins nothing.** One hiker at a time, each with their own shuffle.`,
     ),
-  rules: () => rulesOf(line(`Up to ${RSG.doubles} doubles. Each one shuffles longer and faster.`)),
-  controls: [tapRow('PICK A BIN', '1–5')],
-  chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
+  rules(s) {
+    const t = RSG.tiers[tierIn(s)];
+    return rulesOf(
+      MG.prizes.statChance[tierIn(s)] > 0 &&
+        line('Some prizes are Energy, Appetite or Morale.', fromTier(2)),
+      t.fake > 0 &&
+        line('Some swaps are fake-outs: two bins start to cross, then go back.', fromTier(2)),
+      t.double > 0 && line('Two pairs of bins can swap at once.', fromTier(2)),
+      t.takeAway > 0 &&
+        line(
+          `At the end Rocco takes ${t.takeAway === 1 ? 'a prize' : `${t.takeAway} prizes`} away. Keep an eye on more than one.`,
+          fromTier(3),
+        ),
+      s.night === 'on' && line('It’s dark: only the circle around your pointer is lit.'),
+    );
+  },
+  controls: [
+    {
+      action: 'PICK',
+      inputs: [mouse('Click a bin'), OR, finger('Tap a bin'), OR, ...key('←', '→', 'SPACE')],
+    },
+  ],
+  chips: (s) => ['ONE AT A TIME', 'KEEP WHAT YOU WIN', ...(s.night === 'on' ? ['NIGHT'] : [])],
   ifFail: KEEP_WINNINGS,
   bars: (s) => {
-    const bins = numOr(s, 'bins', RSG.tiers[tierIn(s)].bins);
-    const swaps = RSG.tiers[tierIn(s)].swaps;
+    const t = RSG.tiers[tierIn(s)];
     return [
       countBar(
         'bins',
         'BINS',
-        bins,
-        bins,
-        mostOver((t) => RSG.tiers[t].bins),
+        t.bins,
+        t.bins,
+        mostOver((x) => RSG.tiers[x].bins),
       ),
       countBar(
         'swaps',
         'SWAPS',
-        swaps,
-        swaps,
-        mostOver((t) => RSG.tiers[t].swaps),
+        t.swaps,
+        t.swaps,
+        mostOver((x) => RSG.tiers[x].swaps),
       ),
     ];
   },
