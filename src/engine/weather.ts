@@ -68,7 +68,7 @@ export function weatherDaysLeft(w: WeatherState): number {
 }
 
 /**
- * The Weather Totem (37-item-tiers.md): this weather starts today, Clear
+ * The Weather App (was the Weather Totem): this weather starts today, Clear
  * included, and the cycle starts over: it lasts a fresh spell, then the
  * forecast is drawn anew. A held weather (debug) is let go.
  */

@@ -43,7 +43,7 @@ const S = BALANCE.station;
 const WANTS: readonly Wanted[] = ['tool', 'clothes', 'food'];
 const OFFERS = ['tool', 'clothes', 'food', 'shelter'] as const;
 
-/** Never Tier V or an item that isn't sold (the Weather Totem). */
+/** Never Tier V or an item that isn't sold. */
 const sellable = (d: ItemDef) => !d.notFound && !d.notSold && d.tier <= BALANCE.items.craft.maxTier;
 const anything = () => OFFERED_ITEMS.filter((d) => sellable(d) && d.type !== 'trinket');
 const trinkets = () => OFFERED_ITEMS.filter((d) => sellable(d) && d.type === 'trinket');

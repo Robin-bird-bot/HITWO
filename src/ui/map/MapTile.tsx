@@ -52,6 +52,8 @@ interface MapTileProps {
   onGuess?(): void;
   /** Settings → Testing → Show placed cards: show the card placed here, still hidden. */
   showPlaced?: boolean;
+  /** Goggle Maps (48, section 5): the card picked here shows this phase, as if revealed. */
+  goggles?: boolean;
   /**
    * Traveller II (44-phase-12g.md, section 13): the card here waits for this
    * hiker, by name; it opens if they stay. Its icon shows with a WAITING tag.
@@ -93,6 +95,7 @@ export function MapTile({
   onInfoboard,
   onGuess,
   showPlaced,
+  goggles = false,
   waiting,
   checkpoint = { number: 1, summit: false, checkedIn: 0, total: 4 },
   drop,
@@ -134,7 +137,8 @@ export function MapTile({
     ? `Wonder: ${wonderName}${wonderDone ? ' (accomplished)' : ''}`
     : describeTile({ ...tile, nodes }, label);
   // A popup's second line when the tile's card is known (39-phase-12c.md, #3).
-  const known = knownCard(tile);
+  const known = knownCard(tile, goggles);
+  const cardOut = !!tile.revealedCard && (!tile.revealedCard.hidden || goggles);
   const specialTip = special
     ? tile.special === 'narrowPath'
       ? `Narrow Path: only ${tile.narrowCapacity ?? 'a few'} hikers fit at once.`
@@ -267,7 +271,7 @@ export function MapTile({
         </div>
       ) : null}
 
-      {tile.revealedCard && !tile.revealedCard.hidden && (!tile.visited || waiting) && (
+      {tile.revealedCard && cardOut && (!tile.visited || waiting) && (
         <RevealedIcon
           cardId={tile.revealedCard.cardId}
           known={known}
@@ -275,7 +279,7 @@ export function MapTile({
           {...(waiting ? { waiting } : {})}
         />
       )}
-      {showPlaced && tile.revealedCard?.hidden && !tile.visited && (
+      {showPlaced && !cardOut && tile.revealedCard?.hidden && !tile.visited && (
         <PlacedName cardId={tile.revealedCard.cardId} alternative={tile.revealedCard.alternative} />
       )}
 
@@ -499,10 +503,13 @@ function ScanBadge({ scan }: { scan: NonNullable<Tile['scan']> }) {
   );
 }
 
-/** A tile's known card: "Bear Country · Tier II" (or both of a Choice's), when it's revealed. */
-function knownCard(tile: Tile): string | undefined {
+/**
+ * A tile's known card: "Bear Country · Tier II" (or both of a Choice's), when
+ * it's revealed, or picked and Goggle Maps is on.
+ */
+function knownCard(tile: Tile, goggles: boolean): string | undefined {
   const c = tile.revealedCard;
-  if (!c || c.hidden) return undefined;
+  if (!c || (c.hidden && !goggles)) return undefined;
   const names = [c.cardId, c.alternative]
     .filter((id): id is string => !!id)
     .map((id) => CARDS[id]?.name ?? id);

@@ -246,14 +246,14 @@ describe('blueprints', () => {
     expect(validateAction(s, craft('ash', 'tool', { blueprint: 'swissArmyKnife' }))).toBeNull();
   });
 
-  it('the Weather Totem: whatever the crafter’s tier (37-item-tiers.md, section 3)', () => {
+  it('the Weather App: whatever the crafter’s tier (37-item-tiers.md, section 3)', () => {
     let s = fixtureGame();
     give(s, 'ash', { metal: 3, wood: 2, flint: 2, shell: 2, stone: 2 });
     s = run(s, {
       type: 'debug',
-      op: { kind: 'learnBlueprint', hikerId: 'ash', itemId: 'weatherTotem' },
+      op: { kind: 'learnBlueprint', hikerId: 'ash', itemId: 'weatherApp' },
     });
-    expect(validateAction(s, craft('ash', 'tool', { blueprint: 'weatherTotem' }))).toBeNull();
+    expect(validateAction(s, craft('ash', 'tool', { blueprint: 'weatherApp' }))).toBeNull();
   });
 
   it('tool and clothes blueprints are 6 / 7 / 9 / 11 resources at Tiers I–IV', () => {

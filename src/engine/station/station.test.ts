@@ -98,7 +98,7 @@ describe('stock', () => {
   });
 });
 
-describe('Tier V and the Weather Totem are never sold (37-item-tiers.md, section 2)', () => {
+describe('Tier V is never sold (37-item-tiers.md, section 2)', () => {
   it('no station stocks them, over many runs', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const s = fixtureGame({ seed });
@@ -110,7 +110,6 @@ describe('Tier V and the Weather Totem are never sold (37-item-tiers.md, section
       for (const id of sold ?? []) {
         if (!ITEMS[id]) continue;
         expect(ITEMS[id].tier, id).toBeLessThanOrEqual(4);
-        expect(id).not.toBe('weatherTotem');
       }
     }
   });

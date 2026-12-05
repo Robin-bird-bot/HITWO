@@ -120,7 +120,7 @@ export function validateCraft(state: GameState, action: CraftAction): string | u
     }
     if (!def.recipe) return `The ${def.name} has no recipe of its own.`;
     const tier = craftTier(state, hiker, def.type);
-    // The Weather Totem: whatever the crafter's tier (37-item-tiers.md, section 3).
+    // The Weather App: whatever the crafter's tier (37-item-tiers.md, section 3).
     if (def.tier > tier && !def.craftAnyTier) {
       return `${hiker.name} crafts ${TYPE_WORD[def.type]} at Tier ${NUMERAL[tier]}: the ${def.name} needs Tier ${NUMERAL[def.tier]}. A ranger station’s workbench raises it.`;
     }

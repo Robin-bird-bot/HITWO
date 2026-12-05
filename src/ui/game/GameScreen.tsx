@@ -206,6 +206,7 @@ import { useSkillTrails } from '../trails/useSkillTrails';
 import { MinigameFlow } from '../minigames/MinigameFlow';
 import { changesOf, finishAction, minigameHikersFor, popupFor } from '../challenge/minigameOnTile';
 import { atTrailhead } from '../../engine/challenges/infoboard';
+import { gogglesOn } from '../../engine/items/phoneApps';
 import { debugEnabled } from '../debug/debugEnabled';
 import { useAutoPass, useShowPlaced } from '../debug/testingSettings';
 import { InfoboardWindow } from '../infoboard/InfoboardWindow';
@@ -1847,6 +1848,7 @@ export function GameScreen({
                 onWonderClick={setWonderOpen}
                 {...(section.pool?.length ? { onInfoboardClick: openInfoboard } : {})}
                 showPlaced={showPlaced}
+                goggles={gogglesOn(state)}
                 selectedId={selected?.id ?? null}
                 onSelectHiker={pickHiker}
                 camera={camera}

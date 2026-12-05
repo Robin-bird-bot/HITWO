@@ -16,6 +16,7 @@
  * - Trampoline: hop to a tile beside this one, line or not, for no Appetite.
  * - Fire Flower: the card on an adjacent tile is gone.
  * - Poo Bag: the card on an adjacent tile drops a tier.
+ * - Fib Social: a tile beside this one becomes a Challenge space.
  */
 import { tierLabel } from '../../minigames/types';
 import { ITEMS } from '../../content/items';
@@ -148,6 +149,49 @@ export function mapUseReason(
       if (!tile) return 'Pick a tile next to this one.';
       return tileEntryReason(state, tile.id) ?? carryMoveReason(state, [hiker]);
     }
+    case 'challengeSpace':
+      if (!tile) return 'Pick a tile next to this one.';
+      return challengeSpaceReason(tile);
+  }
+}
+
+/** The spaces Fib Social can turn into a Challenge space: plain tiles, Opportunity and Choice spaces. */
+const FIB_FROM: readonly (Tile['special'] | undefined)[] = [
+  null,
+  undefined,
+  'opportunity',
+  'choice',
+];
+
+/** Why this tile can't become a Challenge space (Fib Social), if it can't. */
+export function challengeSpaceReason(tile: Tile): string | undefined {
+  if (tile.kind !== 'normal') return 'That tile can’t hold a challenge.';
+  if (tile.visited) return 'Someone has already been there.';
+  if (tile.special === 'challenge') return 'That’s a challenge space already.';
+  if (tile.wonder || !FIB_FROM.includes(tile.special)) return 'That space can’t change.';
+  return undefined;
+}
+
+/**
+ * A tile becomes a Challenge space (Fib Social): a challenge a tier higher
+ * than the biome's, as on every Challenge space. A card already picked there
+ * is picked again, and shown again if it was showing; what scouting knew is
+ * known again.
+ */
+export function makeChallengeSpace(state: GameState, tileId: TileId, cause: string): void {
+  const tile = state.section.tiles[tileId];
+  if (!tile) return;
+  const wasShown = !!tile.revealedCard && !tile.revealedCard.hidden;
+  const scan = tile.scan;
+  tile.special = 'challenge';
+  delete tile.quiet;
+  delete tile.opportunity;
+  delete tile.revealedCard;
+  delete tile.guess;
+  if (wasShown) revealCardOn(state, tile.id, cause);
+  if (scan) {
+    const seen = peekTile(state, tile.id);
+    tile.scan = scan.kind !== undefined ? seen : { has: seen.has };
   }
 }
 
@@ -310,6 +354,11 @@ export function applyMapUse(
       if (!tile) return undefined;
       lowerTileChallenge(state, tile.id, 'Poo Bag');
       return 'the challenge there is a tier lower';
+    }
+    case 'challengeSpace': {
+      if (!tile) return undefined;
+      makeChallengeSpace(state, tile.id, ITEMS[itemId]?.name ?? 'Fib Social');
+      return 'it’s a challenge space now';
     }
   }
 }

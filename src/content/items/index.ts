@@ -75,4 +75,6 @@ export const RENAMED_ITEMS: Readonly<Record<string, string>> = {
   // The old Camera was clothes (XP when others gain XP); the new one is a tool.
   camera: 'vrHeadset',
   bundle: 'resourcePack',
+  // Dec 5 (48-hikers-games-and-gallery.md, section 5): a phone app now.
+  weatherTotem: 'weatherApp',
 };

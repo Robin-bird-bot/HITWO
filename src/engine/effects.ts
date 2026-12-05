@@ -390,7 +390,7 @@ export interface EffectContext extends QueryContext {
    * chance (Prepper II: each challenge rolls once).
    */
   lowerOnce(tileId: TileId, chance: number, cause: string): void;
-  /** Learns one blueprint (Rain Lover III: the Weather Totem). */
+  /** Learns one blueprint (Rain Lover III: the Weather App). */
   learnBlueprint(hiker: Hiker, itemId: ItemId, cause: string): void;
   /** Is this hiker's toggle step on? */
   toggleOn(stepId: string): boolean;
@@ -1117,9 +1117,22 @@ export interface ItemUse {
   raiseStat?: string;
   /** Gives this condition too, without blocking a target who has it (Karaoke Machine: Motivated). */
   adds?: { id: string; n: number; unit: 'days' | 'phases' };
+  /** And this one, from this Quality up (Pinteresting: Lucky at Quality 4 or more). */
+  addsFrom?: { id: string; n: number; unit: 'days' | 'phases'; quality: number };
+  /** Every challenge and opportunity in the biome shows on the map for this phase (Goggle Maps). */
+  showCards?: true;
+  /** The hiker gets another turn this phase, once they've had one (Facetome). */
+  anotherTurn?: true;
+  /**
+   * Random items arrive in the target's bag, as far as there's room (Amazin',
+   * Uber Treats): how many (a value), of one type or any, and the lowest tier
+   * and Quality. Their tier and Quality are rolled by the app's Quality
+   * (BALANCE.items.phoneApps).
+   */
+  delivery?: { items: string; type?: ItemType; minTier?: number; minQuality?: number };
   /** Luck when scavenging on this tile for the rest of this phase, a value (Industrial Fertilizer). */
   tileLuck?: string;
-  /** Changes the weather to one the player picks, and starts the cycle over (Weather Totem). */
+  /** Changes the weather to one the player picks, and starts the cycle over (Weather App). */
   weather?: true;
   /** Skill points for the party, rolled from lo to hi (Book for Dummies, YouTube Tutorial). */
   skillPoints?: { lo: number; hi: number };
@@ -1171,7 +1184,8 @@ export interface ItemUse {
       | 'pave'
       | 'hop'
       | 'remove'
-      | 'lower';
+      | 'lower'
+      | 'challengeSpace';
     pick?: 'adjacent' | 'beside' | 'any' | 'row';
   };
   /** Works for a while: its `boostHooks` (src/engine/items/boosts.ts). */
@@ -1241,7 +1255,7 @@ export interface ItemDef {
   mana?: QualityValues;
   /**
    * Its blueprint can be crafted whatever the crafter's craft tier (the
-   * Weather Totem, learned through Rain Lover III: 37, section 3).
+   * Weather App, learned through Rain Lover III: 37, section 3).
    */
   craftAnyTier?: true;
   /**
@@ -1258,7 +1272,7 @@ export interface ItemDef {
   recipe?: Recipe;
   /** Only from finds, shops or events. */
   notCrafted?: true;
-  /** Never sold at a station or by a Merchant (Tier V; the Weather Totem). */
+  /** Never sold at a station or by a Merchant (Tier V). */
   notSold?: true;
   /** Never found by scavenging either (Puked Nuggets: only from the Nugget Puker). */
   notFound?: true;
