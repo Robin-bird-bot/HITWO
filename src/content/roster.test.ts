@@ -14,6 +14,7 @@ import {
   type RosterHiker,
 } from './roster';
 import { TRAIT_LIST, TRAITS } from './traits';
+import { DESIGNED_HIKERS } from './trails/trees';
 import DOC from '../../docs/design/07-characters.md?raw';
 import UPDATE from '../../docs/UPDATE-2026-11-20-phase-10b.md?raw';
 import PHASE_12G from '../../docs/design/44-phase-12g.md?raw';
@@ -169,6 +170,11 @@ describe('the roster matches 07-characters.md', () => {
   it('the cats and the variants, from their tables', () => {
     for (const [cell, cls, slotText, traitText] of tableAfter('## Cats')) {
       const h = hikerNamed((cell ?? '').split(' "')[0] ?? '');
+      // Dec 5 (48, section 4): cats with Skill Trails have no slots, and classes from their paths.
+      if (DESIGNED_HIKERS.includes(h.id)) {
+        expect(h.slots, h.name).toEqual([]);
+        continue;
+      }
       expect(h.classes).toEqual(classesFrom(cls ?? ''));
       expect(h.slots.map((s) => s.type)).toEqual(slotsFrom(slotText ?? ''));
       expect(h.slots.map((s) => s.traitId)).toEqual((traitText ?? '').split(', ').map(traitIdFor));
@@ -177,6 +183,11 @@ describe('the roster matches 07-characters.md', () => {
       const h = hikerNamed(name ?? '');
       expect(h.variantOf, name).toBeDefined();
       if (base === 'Wyatt') expect(h.variantOf).toBe('wyatt');
+      // Dec 5 (48, section 4): variants with Skill Trails have no slots (their trees' classes).
+      if (DESIGNED_HIKERS.includes(h.id)) {
+        expect(h.slots, name).toEqual([]);
+        continue;
+      }
       expect(h.classes, name).toEqual(classesFrom(cls ?? ''));
       expect(
         h.slots.map((s) => s.type),
@@ -205,11 +216,14 @@ describe('the roster matches 07-characters.md', () => {
       ])
       .filter(([name]) => name && name !== 'Hiker');
     expect(pairs.length).toBe(30);
+    // Renamed since (48-game-text.md, "Renamed").
+    const RENAMED: Readonly<Record<string, string>> = { Jackson: 'The Nature Knower' };
     for (const [name, title] of pairs) {
-      expect(hikerNamed(name ?? '').title, name).toBe(clean(title ?? '').replace(/'/g, '’'));
+      const want = RENAMED[name ?? ''] ?? clean(title ?? '').replace(/'/g, '’');
+      expect(hikerNamed(name ?? '').title, name).toBe(want);
     }
     for (const d of docHikers()) {
-      if (d.title) {
+      if (d.title && !RENAMED[d.name]) {
         expect(clean(hikerNamed(d.name).title ?? '').toLowerCase(), d.name).toBe(
           clean(d.title).toLowerCase(),
         );
@@ -381,10 +395,12 @@ describe('the roster’s rules', () => {
     expect(blockedBy(['grinch'], 'cody')).toBeUndefined();
   });
 
-  it('only the 17 hikers with Skill Trails can join; everyone else is locked (Phase 12g)', () => {
+  it('only the hikers with Skill Trails can join; everyone else is locked (Phase 12g, Dec 5)', () => {
     const open = ROSTER.filter((h) => !h.locked).map((h) => h.id);
-    expect(open.sort()).toEqual(
-      [
+    expect(open.sort()).toEqual([...DESIGNED_HIKERS].sort());
+    // Phase 12g's 17 are among them.
+    expect(open).toEqual(
+      expect.arrayContaining([
         'anni',
         'catie',
         'erin',
@@ -402,9 +418,9 @@ describe('the roster’s rules', () => {
         'pearl',
         'scarlet',
         'wyatt',
-      ].sort(),
+      ]),
     );
-    expect(canJoin([], 'kai')).toBe(false);
+    expect(canJoin([], 'muffin')).toBe(false);
     expect(canJoin([], 'duke')).toBe(true);
     expect(canJoin([], 'finn')).toBe(true);
     expect(canJoin(['finn'], 'finn')).toBe(false);

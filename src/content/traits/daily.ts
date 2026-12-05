@@ -32,7 +32,7 @@ export function dailyPicks(def: TraitDef): string[] {
           !t.setting &&
           !t.daily &&
           t.tier !== null &&
-          (def.dailyTiers ?? [1, 2, 3]).includes(t.tier),
+          (def.dailyTiers ?? [1, 2, 3]).includes(t.tier as 1 | 2 | 3),
       ).map((t) => t.id);
     case 'node':
       return [...NODE_TYPES];

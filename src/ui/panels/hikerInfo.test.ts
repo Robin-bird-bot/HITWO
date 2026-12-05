@@ -5,6 +5,7 @@ import { createGame } from '../../engine';
 import { addCondition } from '../../engine/conditions';
 import { fixtureGame, fixtureHiker, hiker, place, toNight } from '../../engine/test/fixtures';
 import {
+  energizedNote,
   actionStates,
   conditionChips,
   hikerBars,
@@ -174,5 +175,21 @@ describe('a Plush hiker’s card', () => {
     ash.stats.energy = ash.stats.appetite = 2;
     expect(conditionChips(ash).map((c) => c.key)).toEqual(['veryLowStuffing']);
     expect(statNote('stuffing', 2)).toBe('Very low: can only sleep');
+  });
+});
+
+describe('the Energy bar with Energized stacks (48-hikers-games-and-gallery.md, section 3)', () => {
+  it('the Energy bar carries the stacks, and the details say they pay first', () => {
+    const s = fixtureGame();
+    place(s, 'ash', 'T', { energy: 7 });
+    addCondition(s, hiker(s, 'ash'), 'energized', 1, 'days', 'test', { stacks: 2 });
+    const bars = hikerBars(s, hiker(s, 'ash'));
+    expect(bars.find((b) => b.stat === 'energy')).toMatchObject({ value: 7, stacks: 2 });
+    expect(bars.find((b) => b.stat === 'appetite')?.stacks).toBeUndefined();
+    expect(energizedNote(2)).toBe('ENERGIZED ×2 (pays first)');
+    // Without it, no stacks.
+    expect(
+      hikerBars(s, hiker(s, 'birch')).find((b) => b.stat === 'energy')?.stacks,
+    ).toBeUndefined();
   });
 });

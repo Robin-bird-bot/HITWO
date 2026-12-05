@@ -30,6 +30,8 @@ import {
   craftTier,
   itemText,
   spaceParts,
+  stepRecipeKey,
+  stepRecipesFor,
   CRAFT_TYPES,
   type Action,
   type GameState,
@@ -89,6 +91,20 @@ function rowFor(state: GameState, hiker: Hiker, key: string): Row | null {
   const r = recipeOf(state, hiker, key);
   if (!r) return null;
   const [kind, a, b] = key.split(':');
+  // A recipe a step teaches (Dec 5, Truffle Food): open whatever the crafter's tier.
+  const taught = kind === 'step' ? stepRecipesFor(state, hiker).find((x) => x.id === a) : undefined;
+  if (taught) {
+    const parts = taught.recipe;
+    return {
+      key,
+      name: r.name,
+      sub: `${recipeWords(parts)} · Tier ${ROMAN[taught.tier - 1]} ${TAB_NAME[taught.type].toLowerCase()}, +${taught.quality} Quality`,
+      type: taught.type,
+      parts,
+      paid: autoPay(state, hiker, parts).map((x) => !!x),
+      state: 'open',
+    };
+  }
   const type = (kind === 'bp' ? ITEMS[a ?? '']?.type : a) as ItemTypeName;
   const tier = craftTier(state, hiker, type);
   const own = kind === 'basic' ? Number(b) : (ITEMS[a ?? '']?.tier ?? 1);
@@ -162,9 +178,15 @@ export function RecipeBook({
       ? starredRecipes
           .flatMap((k) => rowFor(state, hiker, k) ?? [])
           .sort((a, b) => missing(a) - missing(b))
-      : (tab === 'trinket' ? [1] : TIERS).flatMap(
-          (t) => rowFor(state, hiker, basicKey(tab, t)) ?? [],
-        );
+      : [
+          ...(tab === 'trinket' ? [1] : TIERS).flatMap(
+            (t) => rowFor(state, hiker, basicKey(tab, t)) ?? [],
+          ),
+          // Recipes the hiker's steps teach (Dec 5, Truffle Food).
+          ...stepRecipesFor(state, hiker)
+            .filter((x) => x.type === tab)
+            .flatMap((x) => rowFor(state, hiker, stepRecipeKey(x.id)) ?? []),
+        ];
   const right: Row[] =
     tab === 'starred'
       ? []

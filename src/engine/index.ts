@@ -178,7 +178,7 @@ export { tendAmount, tendCost, tendableNodes } from './actions/tend';
 export { blockedByStatus, withoutStatus } from './status';
 export { amount, rangeAt, rollCard, scaledRange, type CardRolls } from './challenges/rolls';
 export { notPlayableYet, pickForTile, type Picked } from './challenges/pick';
-export { hasCondition } from './conditions';
+export { hasCondition, spendableEnergy, stackEnergy } from './conditions';
 export type * from './challenges/types';
 export {
   challengeHikers,
@@ -241,6 +241,9 @@ export {
 } from './items/craft';
 export { craftCost, craftOpenReason, teachCost } from './actions/craft';
 export { keepsItemsReason, wrapsPresents } from './effects';
+// Dec 5 (Truffle Food, Speed Racer).
+export { dodgeSpeeds, stepRecipesFor, type StepRecipe } from './effects';
+export { stepRecipeKey } from './items/craft';
 export {
   isPresent,
   presentRecipe,

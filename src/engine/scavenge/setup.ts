@@ -37,6 +37,12 @@ export interface ScavengeSetup extends Omit<DealInput, 'forceTypes'> {
   autoKeep?: true;
   /** Each Caps card kept at once draws this many more cards (MBA III level 2). */
   autoKeepDraws?: number;
+  /** Dec 5 (Archeologist II, Mother Nature): Quality added to found items, up to 5. */
+  itemQualityPlus?: number;
+  /** Dec 5 (Survivalist II): each card dealt with this resource shows more cards. */
+  findDraws?: { resource: ResourceId; draws: number };
+  /** Dec 5 (Truffle Hunter II, III): taking a card with this resource keeps more, or gives Appetite. */
+  takeBonuses?: { source: string; resource: ResourceId; keep: number; appetite: number }[];
 }
 
 const andList = (names: readonly string[]): string =>
@@ -91,7 +97,23 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
   let keeps = 0;
   let rerolls = 0;
   let adjacent = false;
+  // Dec 5: Archeologist II, Mother Nature, Survivalist II and Truffle Hunter.
+  let itemQualityPlus = 0;
+  let itemTiers = 0;
+  let findDraws: ScavengeSetup['findDraws'];
+  const takeBonuses: NonNullable<ScavengeSetup['takeBonuses']> = [];
   for (const m of mods) {
+    itemQualityPlus += m.itemQualityPlus ?? 0;
+    itemTiers = Math.max(itemTiers, m.itemTiers ?? 0);
+    if (m.findDraws && m.findDraws.draws > (findDraws?.draws ?? 0)) findDraws = m.findDraws;
+    if (m.takeBonus) {
+      takeBonuses.push({
+        source: m.source,
+        resource: m.takeBonus.resource,
+        keep: m.takeBonus.keep ?? 0,
+        appetite: m.takeBonus.appetite ?? 0,
+      });
+    }
     if (m.adjacentNodes) adjacent = true;
     capsBonus += m.capsBonus ?? 0;
     if (m.autoKeep) autoKeep = true;
@@ -161,7 +183,10 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
   return {
     nodes: giving,
     abundance: state.abundance,
-    itemTier: biomeTierWeights(state),
+    itemTier: higherTiers(biomeTierWeights(state), itemTiers),
+    ...(itemQualityPlus ? { itemQualityPlus } : {}),
+    ...(findDraws ? { findDraws } : {}),
+    ...(takeBonuses.length ? { takeBonuses } : {}),
     ...(itemPoints ? { itemPoints } : {}),
     ...(itemQuality ? { itemQuality } : {}),
     resourceWeight,
@@ -185,6 +210,16 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
     bonusOffers,
     dropChance,
   };
+}
+
+/** Found items' tiers, this many higher (Archeologist II, Dec 5). */
+function higherTiers(
+  weights: number | Readonly<Record<number, number>>,
+  up: number,
+): number | Readonly<Record<number, number>> {
+  if (!up) return weights;
+  if (typeof weights === 'number') return weights + up;
+  return Object.fromEntries(Object.entries(weights).map(([t, w]) => [Number(t) + up, w]));
 }
 
 /** The weather's chance to turn a card into its node's resources (Phase 10.6). */

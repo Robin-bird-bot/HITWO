@@ -74,8 +74,22 @@ export function addCondition(
       existing.unit = unit;
       if (unit === 'phases' && !extra.thisPhase) existing.fresh = true;
     }
-    // More stacks of a stat bonus than it has: the extra ones apply now.
     const had = existing.stacks ?? 1;
+    // Energized again: its stacks add up (and it keeps the longer time).
+    if (def?.paysEnergy) {
+      existing.stacks = had + stacks;
+      pushEvent(state, {
+        kind: 'condition',
+        hikerId: hiker.id,
+        condition: id,
+        remaining,
+        unit,
+        cause,
+        stacks: existing.stacks,
+      });
+      return;
+    }
+    // More stacks of a stat bonus than it has: the extra ones apply now.
     if (!def?.stacking && stacks > had) {
       existing.stacks = stacks;
       applyShift(state, hiker, existing, stacks - had);
@@ -182,6 +196,43 @@ export function addStacks(
     addInjury(state, hiker, def.name);
   }
   clampToCaps(state, hiker);
+}
+
+/** How much Energy a hiker's stacks would pay (Energized). */
+export function stackEnergy(hiker: Hiker): number {
+  return hiker.conditions.reduce(
+    (n, c) => n + (CONDITIONS[c.id]?.paysEnergy ? (c.stacks ?? 1) : 0),
+    0,
+  );
+}
+
+/** The Energy a hiker can spend on a cost: their own, plus their stacks. */
+export const spendableEnergy = (hiker: Hiker): number => hiker.stats.energy + stackEnergy(hiker);
+
+/**
+ * Pays an Energy cost (48-hikers-games-and-gallery.md, section 3): Energized's
+ * stacks first, 1 Energy each, then the hiker's own Energy. Used-up stacks end
+ * it. Losses (punishments, night events) don't come here.
+ */
+export function payEnergy(state: GameState, hiker: Hiker, energy: number, cause: string): void {
+  if (energy <= 0) return;
+  let left = energy;
+  for (const c of [...hiker.conditions]) {
+    const def = CONDITIONS[c.id];
+    if (!def?.paysEnergy || left <= 0) continue;
+    const had = c.stacks ?? 1;
+    const use = Math.min(had, left);
+    left -= use;
+    pushEvent(state, {
+      kind: 'trait',
+      hikerId: hiker.id,
+      trait: def.name,
+      text: `paid ${use} Energy of ${cause}.`,
+    });
+    if (had - use > 0) c.stacks = had - use;
+    else removeCondition(state, hiker, c.id);
+  }
+  changeStat(state, hiker, 'energy', -left, cause);
 }
 
 /** Ends every condition that lasts until the weather ends (when it changes). */

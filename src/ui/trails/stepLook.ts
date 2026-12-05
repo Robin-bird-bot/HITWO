@@ -21,8 +21,8 @@ export interface StepLook {
   /** A darker shade of the color, for the middle of the badge. */
   fill: string;
   shape: StepShape;
-  /** An upgrade's tag: II or III (how many versions of the trait it is). */
-  tag?: 'II' | 'III';
+  /** An upgrade's tag: II, III or IV (how many versions of the trait it is). */
+  tag?: 'II' | 'III' | 'IV';
   /** No icon file yet: draw this class's glyph instead. */
   glyph?: ClassId;
   /** "New trait" or "Upgrade". */
@@ -64,7 +64,7 @@ export function stepLook(stepId: string): StepLook | undefined {
     color,
     fill: shade(color, 0.42),
     shape: SHAPE[step.kind],
-    ...(version >= 2 ? { tag: version >= 3 ? ('III' as const) : ('II' as const) } : {}),
+    ...(version >= 2 ? { tag: (['II', 'III', 'IV'] as const)[Math.min(version, 4) - 2] } : {}),
     ...(traitIconUrl(stepId) ? {} : { glyph: tree.cls }),
     stepWord: step.step === 'upgrade' ? 'Upgrade' : 'New trait',
   };

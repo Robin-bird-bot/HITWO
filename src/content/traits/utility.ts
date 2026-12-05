@@ -633,7 +633,8 @@ export const UTILITY_TRAITS: readonly TraitDef[] = [
         label: 'Liberal',
         limit: { per: 'phase', uses: 1 },
         validate(ctx) {
-          if (ctx.self.stats.energy < N.liberal.energy) return `Needs ${N.liberal.energy} Energy.`;
+          if (ctx.spendable(ctx.self) < N.liberal.energy)
+            return `Needs ${N.liberal.energy} Energy.`;
           const here = ctx.hikersOnTile(ctx.self.tileId);
           if (here.length < 2) return 'Nobody else is on this tile.';
           return new Set(here.map((h) => h.stats.morale)).size > 1
@@ -641,7 +642,7 @@ export const UTILITY_TRAITS: readonly TraitDef[] = [
             : 'Everyone here already has the same Morale.';
         },
         apply(ctx) {
-          ctx.changeStat(ctx.self, 'energy', -N.liberal.energy, 'Liberal');
+          ctx.payEnergy(ctx.self, N.liberal.energy, 'Liberal');
           ctx.evenOut(ctx.hikersOnTile(ctx.self.tileId), 'morale', 'Liberal');
         },
       },

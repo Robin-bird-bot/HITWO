@@ -34,7 +34,7 @@ const B = BALANCE.trails;
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 /** A step's value at a hiker's level of it, from a BALANCE array (level 1 is the first). */
-const atLv = (ctx: QueryContext, stepId: string, values: readonly number[]): number =>
+export const atLv = (ctx: QueryContext, stepId: string, values: readonly number[]): number =>
   values[Math.min(Math.max(1, stepLevelOf(ctx.self, stepId)), values.length) - 1] ?? 0;
 
 /** Number hooks that take the best of two, not the sum, when merged. */
@@ -49,7 +49,7 @@ const PICK: Readonly<Record<string, 'max' | 'min'>> = {
 };
 
 /** Merges hooks: a step that upgrades another keeps the earlier one's hooks (38, rule 4). */
-function merge(...all: Hooks[]): Hooks {
+export function merge(...all: Hooks[]): Hooks {
   const out: Record<string, unknown> = {};
   for (const h of all) {
     for (const [k, fn] of Object.entries(h)) {
@@ -88,7 +88,7 @@ const riverHere = (ctx: QueryContext, tileId: string) =>
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 /** Other hikers still hiking on this hiker's tile. */
-const others = (ctx: QueryContext): Hiker[] =>
+export const others = (ctx: QueryContext): Hiker[] =>
   ctx.hikersOnTile(ctx.self.tileId).filter((h) => h.id !== ctx.self.id);
 
 /** Being brought along costs this hiker no Appetite: the leader's part for them, and their own. */
@@ -322,11 +322,11 @@ function singer(label: string, reach: 0 | 1): AbilityDef {
     limit: { per: 'day', uses: 1 },
     validate: (ctx) => {
       const energy = atLv(ctx, SINGER_ID, B.singer.energy);
-      return ctx.self.stats.energy < energy ? `Needs ${energy} Energy.` : undefined;
+      return ctx.spendable(ctx.self) < energy ? `Needs ${energy} Energy.` : undefined;
     },
     apply(ctx) {
       const energy = atLv(ctx, SINGER_ID, B.singer.energy);
-      if (energy) ctx.changeStat(ctx.self, 'energy', -energy, label);
+      if (energy) ctx.payEnergy(ctx.self, energy, label);
       const morale = atLv(ctx, SINGER_ID, B.singer.morale);
       const luck = reach === 1 && stepLevelOf(ctx.self, SINGER_II_ID) >= 2;
       const near = ctx.state.hikers.filter(
@@ -369,20 +369,20 @@ function agilityClass(label: string, energyOf: (ctx: QueryContext) => number): A
         .map((h) => ({ id: h.id, label: h.name })),
     validate: (ctx) => {
       const energy = energyOf(ctx);
-      return energy && ctx.self.stats.energy < energy ? `Needs ${energy} Energy.` : undefined;
+      return energy && ctx.spendable(ctx.self) < energy ? `Needs ${energy} Energy.` : undefined;
     },
     apply(ctx, choice) {
       const dog = ctx.state.hikers.find((h) => h.id === choice);
       if (!dog) return;
       const energy = energyOf(ctx);
-      if (energy) ctx.changeStat(ctx.self, 'energy', -energy, label);
+      if (energy) ctx.payEnergy(ctx.self, energy, label);
       ctx.refundAction(dog, label);
     },
   };
 }
 
 /** Luck for scavenging and crafting, from a step, with its label. */
-const luckFrom = (source: string, label: string, luck: number) => ({
+export const luckFrom = (source: string, label: string, luck: number) => ({
   source,
   label,
   tone: 'luck' as const,
@@ -471,7 +471,7 @@ const travelPlannerIII: Hooks = {
  * A tier of a type with a Quality limit by the step's level (37-item-tiers.md,
  * section 3). An upgrade keeps the steps below it: their tiers keep their limits.
  */
-function craftPath(type: ItemType, ids: readonly string[]): Hooks[] {
+export function craftPath(type: ItemType, ids: readonly string[]): Hooks[] {
   return ids.map((id, i) => ({
     craftTier: (t, ctx) => (t === type && stepLevelOf(ctx.self, id) > 0 ? i + 2 : undefined),
     craftQualityLimit: (q, ctx) =>
@@ -593,7 +593,7 @@ const tinkerer: Hooks = {
 // ── Rule Changer ───────────────────────────────────────────────────────────
 
 /** "Row 3: Bear Encounter", or "Row 3, 2nd from the left" for a tile with nothing shown. */
-function tileLabel(ctx: QueryContext, tile: Tile): string {
+export function tileLabel(ctx: QueryContext, tile: Tile): string {
   const shown =
     tile.revealedCard && !tile.revealedCard.hidden ? CARDS[tile.revealedCard.cardId] : undefined;
   if (shown) return `Row ${tile.row + 1}: ${shown.name}`;
@@ -657,8 +657,8 @@ const minigameMaster: Hooks['onMinigameOpen'] = (_e, ctx) => {
   const energy = B.minigameMaster.energy[at] ?? B.minigameMaster.energy[0]!;
   const uses = B.minigameMaster.uses[at] ?? 1;
   if (ctx.used(ctx.self, 'minigameMaster', 'biome') >= uses) return false;
-  if (ctx.self.stats.energy < energy) return false;
-  ctx.changeStat(ctx.self, 'energy', -energy, 'Minigame Master');
+  if (ctx.spendable(ctx.self) < energy) return false;
+  ctx.payEnergy(ctx.self, energy, 'Minigame Master');
   ctx.tally(ctx.self, 'minigameMaster', 1, 'biome');
   ctx.switchOff(MINIGAME_MASTER);
   ctx.note(ctx.self, 'Minigame Master', 'Passed the minigame challenge without playing.');
@@ -1631,10 +1631,10 @@ const traveller: AbilityDef = {
   limit: { per: 'phase', uses: 1 },
   validate: (ctx) => {
     const energy = travellerCost(ctx);
-    return ctx.self.stats.energy < energy ? `Needs ${energy} Energy.` : undefined;
+    return ctx.spendable(ctx.self) < energy ? `Needs ${energy} Energy.` : undefined;
   },
   apply(ctx) {
-    ctx.changeStat(ctx.self, 'energy', -travellerCost(ctx), 'Traveller');
+    ctx.payEnergy(ctx.self, travellerCost(ctx), 'Traveller');
     ctx.tally(ctx.self, 'travellerReady', 1, 'phase');
     ctx.note(ctx.self, 'Traveller', `${ctx.self.name} can move again this phase.`);
   },
@@ -1651,7 +1651,7 @@ const travellerII: Hooks = {
   holdsArrival: (_e, ctx) =>
     ctx.state.phase !== 'night' &&
     ctx.used(ctx.self, 'travellerReady', 'phase') === 0 &&
-    ctx.self.stats.energy >= travellerCost(ctx),
+    ctx.spendable(ctx.self) >= travellerCost(ctx),
 };
 const planeTicket: AbilityDef = {
   id: 'planeTicket',
@@ -1677,7 +1677,7 @@ const planeTicket: AbilityDef = {
   },
   validate: (ctx, choice) => {
     const energy = atLv(ctx, PLANE, B.planeTicket.energy);
-    if (ctx.self.stats.energy < energy) return `Needs ${energy} Energy.`;
+    if (ctx.spendable(ctx.self) < energy) return `Needs ${energy} Energy.`;
     if (
       choice &&
       !ctx.state.hikers.some(
@@ -1690,7 +1690,7 @@ const planeTicket: AbilityDef = {
   },
   apply(ctx, choice) {
     if (!choice) return;
-    ctx.changeStat(ctx.self, 'energy', -atLv(ctx, PLANE, B.planeTicket.energy), 'Plane Ticket');
+    ctx.payEnergy(ctx.self, atLv(ctx, PLANE, B.planeTicket.energy), 'Plane Ticket');
     ctx.moveHiker(ctx.self, choice, 'Plane Ticket');
   },
 };

@@ -72,6 +72,19 @@ const numberOr = (settings: MinigameSettings, id: string): 'auto' | number => {
   return typeof v === 'number' ? v : 'auto';
 };
 
+/** Speed Racer (Dec 5): each hiker's share faster, from "hikerId:share,…". */
+function fasterOf(settings: MinigameSettings): Record<string, number> {
+  const v = settings.faster;
+  const out: Record<string, number> = {};
+  if (typeof v !== 'string') return out;
+  for (const pair of v.split(',')) {
+    const [id, n] = pair.split(':');
+    const share = Number(n);
+    if (id && share > 0) out[id] = share;
+  }
+  return out;
+}
+
 export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const reduced = useReducedMotion();
   const demo = useDemoMode();
@@ -98,6 +111,8 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
         switchSec: numberOr(settings, 'switch'),
         // Prepare (20-challenge-popup.md, section 7).
         extraLives: perHikerCounts(settings, 'prep.lives'),
+        // Speed Racer (Dec 5): "hikerId:share,…" from the challenge.
+        faster: fasterOf(settings),
         slower: slowerShare(prepNumber(settings, 'prep.slower')),
         fewerBees: prepNumber(settings, 'prep.smoke'),
         warnExtra: prepNumber(settings, 'prep.smoke') * D.smokeWarnSec,

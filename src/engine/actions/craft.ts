@@ -22,6 +22,7 @@ import {
   fireCraft,
   fireAction,
   recipeSubs,
+  stepRecipesFor,
   tiredCards,
   wrapsPresents,
 } from '../effects';
@@ -76,7 +77,14 @@ const TYPE_WORD = {
 /** The spaces this craft pays with: as given, or filled by the game. */
 function slotsFor(state: GameState, hiker: Hiker, action: CraftAction): (PaidSlot | null)[] {
   if (action.slots) return action.slots;
-  const recipe = craftRecipe(state, hiker, action.itemType, action.blueprint, action.tier);
+  const recipe = craftRecipe(
+    state,
+    hiker,
+    action.itemType,
+    action.blueprint,
+    action.tier,
+    action.stepRecipe,
+  );
   return recipe ? autoPay(state, hiker, recipe) : [];
 }
 
@@ -118,8 +126,20 @@ export function validateCraft(state: GameState, action: CraftAction): string | u
     }
     if (def.madeWithNode && !action.node) return `Pick a node for the ${def.name}.`;
   }
+  // A recipe a step teaches (Dec 5, Truffle Food): at its own tier, whatever the crafter's.
+  if (action.stepRecipe) {
+    const own = stepRecipesFor(state, hiker).find((r) => r.id === action.stepRecipe);
+    if (!own || own.type !== action.itemType || action.blueprint) {
+      return `${hiker.name} doesn’t know that recipe.`;
+    }
+  }
   // Any tier from I up to the crafter's (44-phase-12g.md, section 7.1).
-  if (action.tier !== undefined && !action.blueprint && action.itemType !== 'trinket') {
+  if (
+    action.tier !== undefined &&
+    !action.blueprint &&
+    !action.stepRecipe &&
+    action.itemType !== 'trinket'
+  ) {
     const top = craftTier(state, hiker, action.itemType);
     if (!Number.isInteger(action.tier) || action.tier < 1 || action.tier > top) {
       return `${hiker.name} crafts ${TYPE_WORD[action.itemType]} at Tier ${NUMERAL[top]} at most.`;
@@ -128,7 +148,14 @@ export function validateCraft(state: GameState, action: CraftAction): string | u
   if (hiker.inventory.bag.length >= bagSlots(state, hiker).total) {
     return `${hiker.name}’s bag is full. Make room for what they craft first.`;
   }
-  const recipe = craftRecipe(state, hiker, action.itemType, action.blueprint, action.tier);
+  const recipe = craftRecipe(
+    state,
+    hiker,
+    action.itemType,
+    action.blueprint,
+    action.tier,
+    action.stepRecipe,
+  );
   if (!recipe) return 'There’s no recipe for that.';
   return paymentReason(state, hiker, recipe, slotsFor(state, hiker, action));
 }
@@ -138,7 +165,19 @@ export function applyCraft(state: GameState, action: CraftAction): void {
   const slots = slotsFor(state, hiker, action).filter((s): s is PaidSlot => !!s);
   const setup = craftSetup(state, hiker, action.itemType);
   // Ellie's Garbage recipe (38-hiker-trees.md): food made with a stand-in shifts Quality.
-  const recipe = craftRecipe(state, hiker, action.itemType, action.blueprint, action.tier);
+  const recipe = craftRecipe(
+    state,
+    hiker,
+    action.itemType,
+    action.blueprint,
+    action.tier,
+    action.stepRecipe,
+  );
+  // A recipe a step teaches (Dec 5, Truffle Food): its tier, and its Quality on top.
+  const taught = action.stepRecipe
+    ? stepRecipesFor(state, hiker).find((r) => r.id === action.stepRecipe)
+    : undefined;
+  if (taught) setup.quality += taught.quality;
   const subs = recipeSubs(state, hiker, action.itemType);
   if (subs && recipe && swapsIn(recipe, slots) > 0) setup.quality += subs.quality;
   const biteMod = 0;
@@ -160,7 +199,7 @@ export function applyCraft(state: GameState, action: CraftAction): void {
     });
     return;
   }
-  const tier = action.tier ?? craftTier(state, hiker, action.itemType);
+  const tier = taught?.tier ?? action.tier ?? craftTier(state, hiker, action.itemType);
   state.crafting = {
     hikerId: hiker.id,
     type: action.itemType,

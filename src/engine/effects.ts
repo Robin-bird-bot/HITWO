@@ -16,11 +16,15 @@ import { tagTeamSide } from '../content/traits/special';
 import {
   addCondition,
   addStacks,
+  payEnergy,
   removeCondition,
   shortenCondition,
+  spendableEnergy,
   takeCondition,
 } from './conditions';
 import { revealCardOn } from './challenges/reveal';
+import { moveForThem, movedForReason } from './actions/move';
+import { moveCost } from './costs';
 import { switchChallenge, switchOptions } from './challenges/ruleChanger';
 import { makeItem } from './items/make';
 import { bagSlots } from './inventory';
@@ -60,6 +64,7 @@ import type {
   ScavengeBonus,
   ScavengeCardType,
   SlotType,
+  StatAmounts,
   StatName,
   TileId,
   TraitSetting,
@@ -131,6 +136,8 @@ export interface AmountQuery<K extends string> {
    * night extra (Light-Up Skechers, Trooper Mask).
    */
   parts?: { base: number; line: number; night: number };
+  /** Move All (moveAll.perHiker): how many hikers move together, the mover included (Family Trip). */
+  size?: number;
 }
 
 export type CostQuery = AmountQuery<CostKey>;
@@ -189,10 +196,16 @@ export interface ScavengeModifier {
   capsBonus?: number;
   /** Cards of this kind are kept at once, and the hiker still takes another (MBA III). */
   autoKeep?: 'caps';
-  /** Each resource card has this chance to become one of this resource, unless the tile has its node (Furrager II). */
-  resourceSwap?: { resource: ResourceId; chance: number };
-  /** A card of only this resource comes as ×2 (this often) or ×3 (Furrager II). */
-  multiply?: { resource: ResourceId; x2: number };
+  /**
+   * Each resource card has this chance to become one of this resource, unless the tile has its node (Furrager II).
+   * Dec 5 `byNode` (Survivalist II, Truffle Hunter): unless the card is from its node.
+   */
+  resourceSwap?: { resource: ResourceId; chance: number; byNode?: true };
+  /**
+   * A card of only this resource comes as ×2 (this often) or ×3 (Furrager II).
+   * With `chance`, only that often (Truffle Hunter III).
+   */
+  multiply?: { resource: ResourceId; x2: number; chance?: number };
   /** Percentage points added to each card's chance to be an Item find (Pirate). */
   itemPoints?: number;
   /** Items found by scavenging come at this Quality (Pirate III). */
@@ -206,6 +219,17 @@ export interface ScavengeModifier {
   capsRollTwice?: true;
   /** Each Caps card kept at once draws this many more cards (MBA III level 2). */
   autoKeepDraws?: number;
+  /** Dec 5 (Archeologist II, Mother Nature): Quality added to the items found, up to 5. */
+  itemQualityPlus?: number;
+  /** Dec 5 (Archeologist II): found items come this many tiers higher. */
+  itemTiers?: number;
+  /** Dec 5 (Survivalist II): each card dealt with this resource shows this many more cards. */
+  findDraws?: { resource: ResourceId; draws: number };
+  /**
+   * Dec 5 (Truffle Hunter II, III): taking a card with this resource lets the
+   * hiker keep more cards, or gives Appetite.
+   */
+  takeBonus?: { resource: ResourceId; keep?: number; appetite?: number };
 }
 
 /** A hiker about to craft an item of this type on a tile. */
@@ -263,6 +287,8 @@ export interface QueryContext {
   clothesWorn(hiker: Hiker): number;
   /** The hiker's instance of a condition, if they have it (its stacks, node, time left). */
   condition(hiker: Hiker, id: string): ConditionInstance | undefined;
+  /** The Energy a hiker can spend on a cost: their own plus Energized's stacks. */
+  spendable(hiker: Hiker): number;
   /** A running count kept by `tally`, read without changing it (a once-a-day rule's use). */
   used(hiker: Hiker, key: string, per: 'phase' | 'day' | 'biome'): number;
   /** How many lines apart two tiles are (Infinity if they don't connect). */
@@ -279,6 +305,10 @@ export interface QueryContext {
   resourceRoom(hiker: Hiker): number;
   /** A number a step remembers for this hiker (Fluff Armor: the day it was used), or undefined. */
   memo(hiker: Hiker, key: string): number | undefined;
+  /** What a hiker pays to move to a tile next to theirs, or undefined if they can't get there (Commander). */
+  moveCostFor(hiker: Hiker, toTileId: TileId): StatAmounts | undefined;
+  /** Why another hiker's ability can't move this hiker to that tile, if anything (Commander). */
+  moveForReason(hiker: Hiker, toTileId: TileId): string | undefined;
 }
 
 /** What an event handler or ability can do. */
@@ -293,7 +323,11 @@ export interface EffectContext extends QueryContext {
     remaining: number,
     unit: ConditionUnit,
     cause: string,
+    /** Several stacks at once ("Energized, 2 stacks"). */
+    extra?: { stacks?: number },
   ): void;
+  /** Pays an Energy cost: Energized's stacks first, then the hiker's own Energy. */
+  payEnergy(hiker: Hiker, energy: number, cause: string): void;
   /** Adds (or, with a negative n, takes away) stacks of a stacking condition. */
   addStacks(hiker: Hiker, id: string, n: number, cause: string): void;
   /** A hiker's item loses durability (worn out at 0). */
@@ -370,6 +404,11 @@ export interface EffectContext extends QueryContext {
   setMemo(hiker: Hiker, key: string, value: number): void;
   /** Puts a hiker on another tile straight away, with no cost (Plane Ticket). */
   moveHiker(hiker: Hiker, tileId: TileId, cause: string): void;
+  /**
+   * Moves a hiker to a tile next to theirs as the Move action does, without
+   * using their action; they pay the move's cost when `pay` (Commander).
+   */
+  moveFor(hiker: Hiker, toTileId: TileId, pay: boolean, cause: string): void;
   /** Makes an item in a hiker's bag (true), or says why it doesn't fit (Nugget Puker's nuggets). */
   makeInBag(
     hiker: Hiker,
@@ -586,7 +625,11 @@ export interface Hooks {
    */
   onMinigameOpen?(e: { tileId: TileId }, ctx: EffectContext): boolean | undefined;
   /** Prepare slots this hiker makes free in a minigame challenge they're in (Rule Changer II). */
-  freePrepareSlots?(ctx: QueryContext): number | undefined;
+  freePrepareSlots?(
+    ctx: QueryContext,
+    /** Dec 5 (Speed Racer III): the game, and the hikers in it. */
+    e?: { game?: string; hikerIds: readonly HikerId[] },
+  ): number | undefined;
   /** The hiker took a scavenge card (the first, with a Sack) (Jeans, Pajamas). */
   onScavenge?(e: { tileId: TileId }, ctx: EffectContext): void;
   /** Someone on this hiker's tile (them included) ate a bite (Soup Socks). */
@@ -683,10 +726,7 @@ export interface Hooks {
    * A challenge on this hiker's tile was passed or failed, by these hikers
    * (one section: a hiker, or the whole party) (Thrill-Seeker, Soccer Mom).
    */
-  onChallengeResult?(
-    e: { passed: boolean; hikerIds: readonly HikerId[] },
-    ctx: EffectContext,
-  ): void;
+  onChallengeResult?(e: ChallengeResultEvent, ctx: EffectContext): void;
   /**
    * A stat change for someone on this hiker's tile, this hiker included (Show
    * Girl: Humans here get +1 from every Morale gain).
@@ -826,6 +866,60 @@ export interface Hooks {
   ): void;
   /** Why this hiker won't give or trade items to other hikers (Two Sizes Too Small). */
   keepsItems?(ctx: QueryContext): string | undefined;
+
+  // ── Dec 5 hikers, group A (48-hikers-games-and-gallery.md, section 4) ──
+  /** A cost about to be paid: true waives its Energy (Boss Mode II, off: a chance scavenging is free). */
+  waiveEnergy?(e: { cause: string }, ctx: EffectContext): boolean;
+  /**
+   * Challenges and night events can't take from this hiker's pack: items and
+   * resources ('take'), or bites, uses and durability too ('wear') (Carrier Dog III).
+   */
+  guardsPack?(what: 'take' | 'wear', ctx: QueryContext): boolean;
+  // ── Dec 5 hikers, group C (48-hikers-games-and-gallery.md, section 4) ──
+  /**
+   * What night events can't do to this hiker, wherever they are (Coco's
+   * Mouser: the step checks its own reach). Asked of every active hiker.
+   */
+  guardsNight?(target: Hiker, ctx: QueryContext): readonly NightGuard[] | undefined;
+  /** This hiker's guard stopped a night event reaching a hiker (Mouser IV). */
+  onNightGuard?(e: { targetId: HikerId }, ctx: EffectContext): void;
+  /** A night without sleep costs this hiker nothing this time (Nocturnal II's chance). Rolls now. */
+  skipsNoSleep?(ctx: EffectContext): boolean;
+  // ── Dec 5 hikers, group B (48-hikers-games-and-gallery.md, section 4) ──
+  /**
+   * Dec 5 (Speed Racer): how much faster a hiker in a Dodge challenge moves
+   * (0.2: a fifth faster). `with`: this hiker is in the challenge too.
+   */
+  dodgeSpeed?(e: { target: Hiker; with: boolean }, ctx: QueryContext): number | undefined;
+  /** Dec 5 (Truffle Food): recipes this hiker's steps teach. */
+  stepRecipes?(ctx: QueryContext): readonly StepRecipe[] | undefined;
+}
+
+/** What a night event does that a guard can stop (Mouser). */
+export type NightGuard = 'resources' | 'items' | 'injuries' | 'conditions';
+
+/**
+ * A recipe a step teaches (Nosework Ellie's Truffle Food): a type's deal, like
+ * the general recipe, at its own tier whatever the crafter's, paid with its
+ * own resources, and this much more Quality.
+ */
+export interface StepRecipe {
+  id: string;
+  name: string;
+  type: Exclude<ItemType, 'present'>;
+  tier: number;
+  recipe: Recipe;
+  quality: number;
+}
+
+/**
+ * A challenge passed or failed by these hikers. `passedIds`: the ones who
+ * passed, when they differ (a minigame); without it, all or none did.
+ */
+export interface ChallengeResultEvent {
+  passed: boolean;
+  hikerIds: readonly HikerId[];
+  passedIds?: readonly HikerId[];
 }
 
 /** A trait's move that doesn't use the action, and what it does to the cost. */
@@ -865,6 +959,8 @@ export interface AbilityDef {
   scavengeReroll?: true;
   /** Uses the hiker's action, like crafting (Fur Trade). */
   usesAction?: true;
+  /** Uses the action only now and then: at a step's lower levels (Psychologist II). */
+  usesActionNow?(ctx: QueryContext): boolean;
   /** Its choices are tiles: they can be picked on the map too (Rule Changer). */
   tileChoices?: true;
   /**
@@ -890,7 +986,7 @@ export interface TraitDef {
   name: string;
   type: TraitType;
   /** Trail and Utility traits have a tier; Morale, special and unique traits don't. */
-  tier: 1 | 2 | 3 | null;
+  tier: 1 | 2 | 3 | 4 | null;
   /** The wording from the design doc, without its [brackets]. */
   text: string;
   hooks?: Hooks;
@@ -1464,6 +1560,7 @@ export function queryContext(state: GameState, self: Hiker): QueryContext {
     sheltered: (hiker) => isSheltered(state, hiker),
     clothesWorn,
     condition: (hiker, id) => hiker.conditions.find((c) => c.id === id),
+    spendable: (hiker) => spendableEnergy(hiker),
     used: (hiker, key, per) => readTally(state, hiker, key, per),
     distance: (a, b) => tileDistance(state.section, a, b),
     boost: (abilityId) => {
@@ -1490,6 +1587,8 @@ export function queryContext(state: GameState, self: Hiker): QueryContext {
           Object.values(hiker.inventory.resources).reduce<number>((n, c) => n + (c ?? 0), 0),
       ),
     memo: (hiker, key) => hiker.abilityUses[`memo:${key}`]?.count,
+    moveCostFor: (hiker, toTileId) => moveCost(state, hiker.id, toTileId),
+    moveForReason: (hiker, toTileId) => movedForReason(state, hiker, toTileId),
   };
 }
 
@@ -1506,8 +1605,17 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
     changeStat: (hiker, stat, delta, cause, why) =>
       changeStat(state, hiker, stat, delta, cause, why ? { why } : {}),
     gain: (hiker, resources, cause) => gainResources(state, hiker, resources, cause),
-    addCondition: (hiker, id, remaining, unit, cause) =>
-      addCondition(state, hiker, id, remaining, unit, cause),
+    addCondition: (hiker, id, remaining, unit, cause, extra) =>
+      addCondition(
+        state,
+        hiker,
+        id,
+        remaining,
+        unit,
+        cause,
+        extra?.stacks ? { stacks: extra.stacks } : {},
+      ),
+    payEnergy: (hiker, energy, cause) => payEnergy(state, hiker, energy, cause),
     addStacks: (hiker, id, n, cause) => addStacks(state, hiker, id, n, cause),
     wearItem: (hiker, uid, n, cause) => {
       const item = findCarried(hiker, uid);
@@ -1571,6 +1679,7 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
         text: `${hiker.name} went straight to another hiker’s tile.`,
       });
     },
+    moveFor: (hiker, toTileId, pay, cause) => moveForThem(state, hiker, toTileId, pay, cause),
     makeInBag: (hiker, itemId, how, cause) => {
       if (hiker.inventory.bag.length >= bagSlots(state, hiker).total) return false;
       const item = makeItem(state, itemId, { prefix: 'made' });
@@ -1983,6 +2092,32 @@ export function suppliesGuarded(state: GameState, hiker: Hiker): boolean {
   });
 }
 
+/**
+ * Does someone keep a night event from doing this to the hiker (Mouser)?
+ * The first guard found stops it, hears of it (Mouser IV), and is returned
+ * with the trait that did it.
+ */
+export function guardNight(
+  state: GameState,
+  target: Hiker,
+  does: readonly NightGuard[],
+): { guard: Hiker; trait: string } | undefined {
+  if (!does.length) return undefined;
+  for (const guard of state.hikers) {
+    if (guard.status !== 'active') continue;
+    const ctx = queryContext(state, guard);
+    const source = effectSourcesFor(state, guard).find((s) =>
+      s.hooks.guardsNight?.(target, ctx)?.some((g) => does.includes(g)),
+    );
+    if (!source) continue;
+    const ectx = effectContext(state, guard);
+    for (const s of effectSourcesFor(state, guard))
+      s.hooks.onNightGuard?.({ targetId: target.id }, ectx);
+    return { guard, trait: source.name };
+  }
+  return undefined;
+}
+
 /** Someone slept: everyone else on their tile hears of it (Cuddle Buddy). */
 export function fireTileSleep(state: GameState, sleeper: Hiker): void {
   for (const other of hikersOnTile(state, sleeper.tileId)) {
@@ -2141,6 +2276,22 @@ export function traitFreeMoves(
     }
   }
   return out;
+}
+
+/** Does something waive the Energy of this cost (Boss Mode II, off)? Rolls now. */
+export function waivesEnergy(state: GameState, hiker: Hiker, cause: string): string | undefined {
+  const ctx = effectContext(state, hiker);
+  return effectSourcesFor(state, hiker).find((s) => s.hooks.waiveEnergy?.({ cause }, ctx))?.name;
+}
+
+/** What keeps a challenge or night event from taking this from a hiker's pack (Carrier Dog III). */
+export function packGuardedBy(
+  state: GameState,
+  hiker: Hiker,
+  what: 'take' | 'wear',
+): string | undefined {
+  const ctx = queryContext(state, hiker);
+  return effectSourcesFor(state, hiker).find((s) => s.hooks.guardsPack?.(what, ctx))?.name;
 }
 
 /** Does something waive the Appetite of this cost (Never Hungry's chance)? Rolls now. */
@@ -2392,6 +2543,12 @@ export function noSleepStat(state: GameState, hiker: Hiker): StatName {
   return 'energy';
 }
 
+/** The trait that makes tonight's missed sleep cost this hiker nothing, if one does (Nocturnal II). */
+export function waivesNoSleep(state: GameState, hiker: Hiker): string | undefined {
+  const ctx = effectContext(state, hiker);
+  return effectSourcesFor(state, hiker).find((s) => s.hooks.skipsNoSleep?.(ctx))?.name;
+}
+
 /** Can this hiker Sleep in the day (Day Napper)? */
 export function sleepsByDay(state: GameState, hiker: Hiker): boolean {
   const ctx = queryContext(state, hiker);
@@ -2526,7 +2683,7 @@ export function fireAction(state: GameState, hiker: Hiker, e: ActionHookEvent): 
 export function fireChallengeResult(
   state: GameState,
   tileId: TileId,
-  e: { passed: boolean; hikerIds: readonly HikerId[] },
+  e: ChallengeResultEvent,
 ): void {
   for (const hiker of hikersOnTile(state, tileId)) {
     const ctx = effectContext(state, hiker);
@@ -2647,12 +2804,14 @@ export function fireMinigameOpen(
 export function freePrepareSlots(
   state: GameState,
   hikers: readonly Hiker[],
+  game?: string,
 ): { count: number; who: string } | undefined {
   let best: { count: number; who: string } | undefined;
+  const e = { ...(game ? { game } : {}), hikerIds: hikers.map((h) => h.id) };
   for (const hiker of hikers) {
     const ctx = queryContext(state, hiker);
     for (const source of effectSourcesFor(state, hiker)) {
-      const count = source.hooks.freePrepareSlots?.(ctx) ?? 0;
+      const count = source.hooks.freePrepareSlots?.(ctx, e) ?? 0;
       if (count > (best?.count ?? 0)) best = { count, who: hiker.name };
     }
   }
@@ -2901,4 +3060,30 @@ export function gainCaps(state: GameState, n: number): number {
   const withWallets = total + (state.capsBonus ?? 0);
   state.caps += withWallets;
   return withWallets;
+}
+
+/**
+ * Dec 5 (Speed Racer): how much faster each of these hikers moves in a Dodge
+ * challenge, the most any active hiker's steps give.
+ */
+export function dodgeSpeeds(state: GameState, hikers: readonly Hiker[]): Record<HikerId, number> {
+  const out: Record<HikerId, number> = {};
+  const ids = new Set(hikers.map((h) => h.id));
+  for (const giver of state.hikers) {
+    if (giver.status !== 'active') continue;
+    const ctx = queryContext(state, giver);
+    for (const source of effectSourcesFor(state, giver)) {
+      for (const target of hikers) {
+        const n = source.hooks.dodgeSpeed?.({ target, with: ids.has(giver.id) }, ctx) ?? 0;
+        if (n > (out[target.id] ?? 0)) out[target.id] = n;
+      }
+    }
+  }
+  return out;
+}
+
+/** Dec 5 (Truffle Food): the recipes this hiker's steps teach. */
+export function stepRecipesFor(state: GameState, hiker: Hiker): StepRecipe[] {
+  const ctx = queryContext(state, hiker);
+  return effectSourcesFor(state, hiker).flatMap((s) => s.hooks.stepRecipes?.(ctx) ?? []);
 }

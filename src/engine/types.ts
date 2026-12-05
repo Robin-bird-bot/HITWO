@@ -1097,6 +1097,8 @@ export type Action =
        * to the crafter's (the crafter's when it's left out). Not for trinkets.
        */
       tier?: number;
+      /** Dec 5: a recipe a step teaches (Truffle Food), dealt like a general one. */
+      stepRecipe?: string;
       slots?: PaidSlot[];
       node?: NodeType;
     }

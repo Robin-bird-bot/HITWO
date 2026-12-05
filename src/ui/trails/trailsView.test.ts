@@ -78,17 +78,49 @@ describe('the Skill Trails view', () => {
     const m = trailMap(1140, 808);
     expect(m.columns.map((c) => Math.round(c.x))).toEqual([217, 570, 923]);
     for (const c of m.columns) {
-      expect(c.nodes[0].y).toBeGreaterThan(c.nodes[1].y);
-      expect(c.nodes[1].y).toBeGreaterThan(c.nodes[2].y);
-      expect(c.nodes[0].y).toBeLessThan(m.trailhead.y);
+      expect(c.nodes).toHaveLength(3);
+      expect(c.nodes[0]!.y).toBeGreaterThan(c.nodes[1]!.y);
+      expect(c.nodes[1]!.y).toBeGreaterThan(c.nodes[2]!.y);
+      expect(c.nodes[0]!.y).toBeLessThan(m.trailhead.y);
     }
+    expect(m.join).toBeUndefined();
+  });
+
+  it('two paths sit wider apart; a fourth stop sits above the third (48, section 2)', () => {
+    const m = trailMap(1140, 808, { columns: 2, tiers: 4 });
+    expect(m.columns.map((c) => Math.round(c.x))).toEqual([342, 798]);
+    for (const c of m.columns) {
+      expect(c.nodes).toHaveLength(4);
+      expect(c.paths).toHaveLength(4);
+      expect(c.gates).toHaveLength(4);
+      for (let k = 1; k < 4; k++) {
+        // Room for a badge, its name and its cost between stops.
+        expect(c.nodes[k - 1]!.y - c.nodes[k]!.y).toBeGreaterThan(120);
+      }
+      // The fourth stop stays clear of the path's name.
+      expect(c.nodes[3]!.y - 36).toBeGreaterThan(c.nameY + 20);
+    }
+  });
+
+  it('a shared Tier 4 sits between the two paths, a trail in from each Tier 3', () => {
+    const m = trailMap(1140, 808, { columns: 2, tiers: 4, join: true });
+    const j = m.join!;
+    expect(j.node.x).toBeCloseTo(570);
+    expect(j.node.y).toBeCloseTo(m.columns[0]!.nodes[3]!.y);
+    m.columns.forEach((c, i) => {
+      const from = c.nodes[2]!;
+      expect(j.paths[i]!.startsWith(`M${from.x.toFixed(1)} ${from.y.toFixed(1)}`)).toBe(true);
+      expect(j.paths[i]!.endsWith(`${j.node.x.toFixed(1)} ${j.node.y.toFixed(1)}`)).toBe(true);
+    });
+    expect(j.gate.y).toBeGreaterThan(j.node.y);
+    expect(j.gate.y).toBeLessThan(m.columns[0]!.nodes[2]!.y);
   });
 
   it('each trail starts at the trailhead, with a gate spot halfway along each path (Phase 12c)', () => {
     const m = trailMap(1140, 808);
     const start = `M${m.trailhead.x.toFixed(1)} ${m.trailhead.y.toFixed(1)}`;
     for (const c of m.columns) {
-      expect(c.paths[0].startsWith(start)).toBe(true);
+      expect(c.paths[0]!.startsWith(start)).toBe(true);
       // Each gate is between the two ends of its path.
       const ends = [m.trailhead, c.nodes[0], c.nodes[1], c.nodes[2]];
       c.gates.forEach((g, k) => {
@@ -100,12 +132,14 @@ describe('the Skill Trails view', () => {
 });
 
 describe('the Paths window, look only (41-phase-12d.md, section 2)', () => {
-  it('shows every designed hiker’s 3 paths, nothing learned, Tier I open and the rest behind gates', () => {
-    for (const id of TREES_BY_HIKER.keys()) {
+  it('shows every designed hiker’s paths, nothing learned, Tier I open and the rest behind gates', () => {
+    for (const [id, trees] of TREES_BY_HIKER) {
       const view = previewView(id);
-      expect(view).toHaveLength(3);
+      // 3 paths, or 2 (Coco, Boss & Gracie); a path's Tier 4 step makes 4 (48, section 2).
+      expect(view).toHaveLength(trees.trees.length);
       for (const t of view) {
-        expect(t.steps.map((s) => s.state)).toEqual(['open', 'notYet', 'notYet']);
+        expect(t.steps.length).toBeGreaterThanOrEqual(3);
+        expect(t.steps.map((s) => s.state)).toEqual(t.steps.map((_, i) => (i ? 'notYet' : 'open')));
         expect(t.steps.every((s) => s.level === 0)).toBe(true);
         expect(t.steps[0]?.needLevel).toBeUndefined();
         for (const s of t.steps.slice(1)) expect(s.needLevel).toBe(unlockLevel(s.step));

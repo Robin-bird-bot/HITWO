@@ -10,6 +10,7 @@
  */
 import { BALANCE } from '../../config/balance';
 import { PRESENT_ID } from '../../content/items/presents';
+import { payEnergy, spendableEnergy } from '../conditions';
 import { countCrafted } from '../counters';
 import {
   fireAction,
@@ -31,7 +32,6 @@ import {
 } from '../items/presents';
 import { rollWishLists } from '../items/wishLists';
 import { pushEvent } from '../log';
-import { changeStat } from '../stats';
 import { PRESENT_RECIPES, type Action, type GameState, type PaidSlot } from '../types';
 import { gainXp } from '../xp';
 import {
@@ -125,7 +125,7 @@ export function validateOpen(state: GameState, action: OpenAction): string | und
   const item = hiker.inventory.bag.find((i) => i.uid === action.itemUid);
   if (!item) return `${hiker.name} doesn’t have that.`;
   if (!isPresent(item)) return 'That isn’t a Present.';
-  if (hiker.stats.energy < P.openEnergy) {
+  if (spendableEnergy(hiker) < P.openEnergy) {
     return `${hiker.name} needs ${P.openEnergy} Energy to open it.`;
   }
   return undefined;
@@ -137,7 +137,7 @@ export function applyOpen(state: GameState, action: OpenAction): void {
   const [present] = hiker.inventory.bag.splice(i, 1);
   if (!present) return;
   spendAction(state, hiker);
-  changeStat(state, hiker, 'energy', -P.openEnergy, 'Opened a Present');
+  payEnergy(state, hiker, P.openEnergy, 'Opened a Present');
   state.lastPresentDay = state.day;
 
   const grade = present.grade ?? 'plain';

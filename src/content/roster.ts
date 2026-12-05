@@ -208,18 +208,20 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'sinjon',
     startingBag: NO_KIT,
   }),
-  hiker('kai', 'Kai', 'dog', ['support'], {
+  hiker('kai', 'Kai', 'dog', ['support', 'packer', 'controller'], {
     title: 'Crazy Like His Dad',
-    slots: slots('T trailer', 'U hypeDog', 'M loyal'),
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4.1): Skill Trails in place of slots.
+    slots: [],
     difficulty: 4,
     portrait: 'kai',
     // Phase 10.6: citroDrink is switched off, so Trail Mix (Quality rolls as before).
     startingBag: NO_KIT,
   }),
-  hiker('bossGracie', 'Boss & Gracie', 'dog', ['support', 'scavenger'], {
+  hiker('bossGracie', 'Boss & Gracie', 'dog', ['scavenger'], {
     title: 'Danger Duo',
     duo: ['Boss', 'Gracie'],
-    slots: slots('T herder', 'U fetch', 'tag bossGracie', 'M loyal'),
+    // Dec 5 (48, section 4.2): Skill Trails in place of slots, two Scavenger paths.
+    slots: [],
     difficulty: 8,
     portrait: 'boss-and-gracie',
     startingBag: NO_KIT,
@@ -242,16 +244,18 @@ const ENTRIES: RosterHiker[] = [
   }),
 
   // ── Cats ──
-  hiker('loki', 'Loki', 'cat', ['leader'], {
+  hiker('loki', 'Loki', 'cat', ['leader', 'naturalist', 'hardy'], {
     title: 'The Mean',
-    slots: slots('T leader', 'T stoic', 'M bossy'),
+    // Dec 5 (48, section 4.3): Skill Trails in place of slots.
+    slots: [],
     difficulty: 5,
     portrait: 'loki',
     startingBag: NO_KIT,
   }),
-  hiker('coco', 'Coco', 'cat', ['scout'], {
+  hiker('coco', 'Coco', 'cat', ['hardy', 'support'], {
     title: 'The Cat',
-    slots: slots('U nocturnal', 'U mouser', 'M aloof'),
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
+    slots: [],
     difficulty: 4,
     portrait: 'coco',
     startingBag: NO_KIT,
@@ -274,10 +278,11 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'catie',
     startingBag: { blueprints: { count: 1, tier: 1 } },
   }),
-  hiker('melissa', 'Melissa', 'human', ['support', 'scout'], {
+  hiker('melissa', 'Melissa', 'human', ['controller', 'trekker'], {
     voice: 'woman',
     title: 'The Bossy',
-    slots: slots('T coach', 'T fast', 'M soccerMom', 'M bossy'),
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
+    slots: [],
     difficulty: 6,
     portrait: 'melissa',
     startingBag: NO_KIT,
@@ -299,10 +304,11 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'erin',
     startingBag: { blueprints: { count: 1, tier: 1, type: 'shelter' } },
   }),
-  hiker('jackson', 'Jackson', 'human', ['scavenger'], {
+  hiker('jackson', 'Jackson', 'human', ['scavenger', 'naturalist'], {
     voice: 'man',
-    title: 'The Homebody',
-    slots: slots('U archaeologist', 'U thumb:forest', 'M conservationist:forest'),
+    title: 'The Nature Knower',
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
+    slots: [],
     difficulty: 3,
     portrait: 'jackson',
     startingBag: NO_KIT,
@@ -332,9 +338,10 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'nathan',
     startingBag: NO_KIT,
   }),
-  hiker('ben', 'Ben', 'human', ['hardy'], {
+  hiker('ben', 'Ben', 'human', ['challenger', 'hardy', 'smith'], {
     voice: 'man',
-    slots: slots('T thrillSeeker', 'T shrugOff', 'M thrillSeekerMorale'),
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
+    slots: [],
     difficulty: 3,
     startingBag: NO_KIT,
   }),
@@ -344,10 +351,11 @@ const ENTRIES: RosterHiker[] = [
     difficulty: 5,
     startingBag: NO_KIT,
   }),
-  hiker('madeline', 'Madeline', 'human', ['support', 'entertainer'], {
+  hiker('madeline', 'Madeline', 'human', ['support', 'academic', 'follower'], {
     voice: 'woman',
     title: 'The Crazy Therapist',
-    slots: slots('U therapist', 'U comedian', 'M extrovert'),
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
+    slots: [],
     difficulty: 4,
     portrait: 'madeline',
     // Phase 10.6: wine is switched off, so Trail Mix (Quality rolls as before).
@@ -364,9 +372,10 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'follower-finn',
     startingBag: NO_KIT,
   }),
-  hiker('agilityFinn', 'Agility Finn', 'dog', ['scout'], {
+  hiker('agilityFinn', 'Agility Finn', 'dog', ['trekker', 'challenger', 'moneymaker'], {
     variantOf: 'finn',
-    slots: slots('T fast', 'T scout', 'T backtracker', 'M extrovert'),
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
+    slots: [],
     difficulty: 4,
     portrait: 'agility-finn',
     startingBag: NO_KIT,
@@ -379,9 +388,10 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'devourer-ellie',
     startingBag: NO_KIT,
   }),
-  hiker('noseworkEllie', 'Nosework Ellie', 'dog', ['scavenger'], {
+  hiker('noseworkEllie', 'Nosework Ellie', 'dog', ['scavenger', 'chef', 'scout'], {
     variantOf: 'ellie',
-    slots: slots('U nosework', 'U fetch', 'M bossy'),
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
+    slots: [],
     difficulty: 6,
     portrait: 'nosework-ellie',
     startingBag: NO_KIT,

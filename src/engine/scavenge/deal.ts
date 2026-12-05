@@ -64,10 +64,18 @@ export interface DealInput {
   weatherSwap?: { weather: WeatherId; node: NodeType; chance: number };
   /** Caps cards give this many more (MBA II; Phase 10.7). */
   capsBonus?: number;
-  /** Each resource card's chance to become this resource, on a tile without its node (Furrager II). */
-  resourceSwap?: { resource: ResourceId; chance: number };
-  /** A card of only this resource comes as ×2 (this often) or ×3 (Furrager II). */
-  multiply?: { resource: ResourceId; x2: number };
+  /**
+   * Each resource card's chance to become this resource, on a tile without its node (Furrager II).
+   * `byNode`: on a card from another node (Survivalist II, Truffle Hunter).
+   */
+  resourceSwap?: { resource: ResourceId; chance: number; byNode?: true };
+  /**
+   * A card of only this resource comes as ×2 (this often) or ×3 (Furrager II).
+   * With `chance`, only that often (Truffle Hunter III).
+   */
+  multiply?: { resource: ResourceId; x2: number; chance?: number };
+  /** Quality added to item cards' items, up to 5 (Archeologist II, Mother Nature). */
+  itemQualityPlus?: number;
   /** Each card's chance to come from a random node, any node; and what it then becomes (Lost). */
   lost?: { chance: number; becomes?: ScavengeCardType };
   /** Each Caps card rolls its caps twice and keeps the higher (MBA). */
@@ -179,7 +187,8 @@ function resourceSwap(rng: RngState, card: ScavengeCard, input: DealInput): Scav
   const swap = input.resourceSwap;
   const node = swap && RESOURCE_NODE.get(swap.resource);
   if (!swap || !node || !isResourceCard(card.type)) return card;
-  if (input.nodes.some((n) => n.type === node) || !roll(rng, swap.chance)) return card;
+  const has = swap.byNode ? card.node === node : input.nodes.some((n) => n.type === node);
+  if (has || !roll(rng, swap.chance)) return card;
   const out: ScavengeCard = { ...card, type: 'resource', node, resources: [swap.resource] };
   delete out.node2;
   delete out.pick;
@@ -190,6 +199,8 @@ function resourceSwap(rng: RngState, card: ScavengeCard, input: DealInput): Scav
 function multiplied(rng: RngState, card: ScavengeCard, m: DealInput['multiply']): ScavengeCard {
   const r = card.resources;
   if (!m || !r?.length || !r.every((x) => x === m.resource)) return card;
+  // Truffle Hunter III: only now and then.
+  if (m.chance !== undefined && !roll(rng, m.chance)) return card;
   const n = roll(rng, m.x2) ? 2 : 3;
   return {
     ...card,
@@ -441,6 +452,13 @@ function contents(
 function withItemQuality(card: ScavengeCard, input: DealInput): ScavengeCard {
   if (input.itemQuality && card.itemQuality !== undefined) {
     card.itemQuality = Math.max(1, Math.min(5, input.itemQuality)) as ScavengeCard['itemQuality'];
+  }
+  // Archeologist II, Mother Nature (Dec 5): more Quality on the item it shows.
+  if (input.itemQualityPlus && card.itemQuality !== undefined) {
+    card.itemQuality = Math.min(
+      5,
+      card.itemQuality + input.itemQualityPlus,
+    ) as ScavengeCard['itemQuality'];
   }
   return card;
 }

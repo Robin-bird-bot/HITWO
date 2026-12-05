@@ -11,6 +11,17 @@
 import type { TraitDef } from '../../engine/effects';
 import { CLASS_AREA } from '../classes';
 import { STEP_EFFECTS } from './effects';
+import { STEP_EFFECTS_DEC5_A } from './effectsDec5a';
+import { STEP_EFFECTS_DEC5_B } from './effectsDec5b';
+import { STEP_EFFECTS_DEC5_C } from './effectsDec5c';
+
+/** Every step's effect, the Dec 5 hikers' included. */
+const EFFECTS = {
+  ...STEP_EFFECTS,
+  ...STEP_EFFECTS_DEC5_A,
+  ...STEP_EFFECTS_DEC5_B,
+  ...STEP_EFFECTS_DEC5_C,
+};
 import { STEPS } from './trees';
 
 /**
@@ -55,18 +66,20 @@ export function stepText(step: { text?: string; on?: string; off?: string }): st
 /** A placeholder file name nothing is on disk for: the UI draws the class glyph instead. */
 const NO_ICON = 'trail-placeholder';
 
-export const TREE_TRAITS: readonly TraitDef[] = [...STEPS.values()].map(({ step, tree, hiker }) => {
-  const area = CLASS_AREA[tree.cls];
-  return {
-    id: step.id,
-    name: step.name,
-    type: area === 'movement' ? 'T' : 'U',
-    tier: step.tier,
-    text: stepText(step),
-    kind: 'unique',
-    owners: [hiker.hikerId],
-    area,
-    icon: stepIcon(step.id) ?? NO_ICON,
-    ...STEP_EFFECTS[step.id],
-  } satisfies TraitDef;
-});
+export const TREE_TRAITS: readonly TraitDef[] = [...STEPS.values()].map(
+  ({ step, tree, owners }) => {
+    const area = CLASS_AREA[tree.cls];
+    return {
+      id: step.id,
+      name: step.name,
+      type: area === 'movement' ? 'T' : 'U',
+      tier: step.tier,
+      text: stepText(step),
+      kind: 'unique',
+      owners,
+      area,
+      icon: stepIcon(step.id) ?? NO_ICON,
+      ...EFFECTS[step.id],
+    } satisfies TraitDef;
+  },
+);

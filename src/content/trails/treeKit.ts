@@ -1,0 +1,178 @@
+/**
+ * The Skill Trails' types and the helpers their data is written with
+ * (trees.ts and the Dec 5 hikers' files). Kept apart from trees.ts so the
+ * hikers' files can use them while trees.ts gathers every hiker.
+ */
+import { BALANCE } from '../../config/balance';
+import type { ClassId, MoraleTypeId } from '../../engine/types';
+import { treeName } from '../classes';
+
+export const B = BALANCE.trails;
+export const pct = (n: number) => `${Math.round(n * 100)}%`;
+
+/** Always on, a button with limited uses, a switch, or a gift when learned. */
+export type StepKind = 'passive' | 'usable' | 'toggle' | 'grant';
+
+/** A step's tier: 4 is the long path's last stop (48-hikers-games-and-gallery.md, section 2). */
+export type StepTier = 1 | 2 | 3 | 4;
+
+export interface TrailStep {
+  id: string;
+  tier: StepTier;
+  name: string;
+  step: 'new' | 'upgrade';
+  kind: StepKind;
+  /** An upgrade: the step whose trait it replaces. */
+  upgrades?: string;
+  /** What it does (every kind but toggles). */
+  text?: string;
+  /** A toggle: what it does when on, and when off. */
+  on?: string;
+  off?: string;
+  /** Parts of the text that changed from the tier before (exact substrings of text, on or off). */
+  changed?: readonly string[];
+  /** A gift picked at the start of a run reads like this. */
+  startText?: string;
+  /** "1 per day", for a usable step. */
+  uses?: string;
+  /** Its own cost in points, when it isn't the tier's (Wyatt wants per-step costs later). */
+  cost?: number;
+  /**
+   * Levels past the first (26-fixes-and-wyatt-trees.md, section 5.1): once
+   * learned, pressing the step again raises it to the next one.
+   */
+  levels?: readonly StepLevel[];
+  /** A toggle that starts off (Minigame Master); every other toggle starts on. */
+  startsOff?: true;
+  /**
+   * A Tier 4 shared by two paths (Boss & Gracie's Double Trouble): the other
+   * path's id. It sits at the end of both, where they meet, and needs both
+   * paths' Tier 3.
+   */
+  joins?: string;
+}
+
+/** A step's next level: what it does then, the words that changed, and its cost. */
+export interface StepLevel {
+  text?: string;
+  /** A toggle: what it does when on (and off, if that changes too). */
+  on?: string;
+  off?: string;
+  /** Parts of this level's text that changed from the level before. */
+  changed?: readonly string[];
+  /** Its own cost in points, when it isn't BALANCE.trails.cost.level. */
+  cost?: number;
+}
+
+/** How many levels a step has (1 for a step without levels). */
+export const levelCount = (step: Pick<TrailStep, 'levels'>): number =>
+  1 + (step.levels?.length ?? 0);
+
+/** The level a hiker has a step at: 0 when not learned, 1 when learned, more when pressed again. */
+export function stepLevelOf(
+  h: { trails?: { learned: readonly string[]; levels?: Partial<Record<string, number>> } },
+  stepId: string,
+): number {
+  if (!h.trails?.learned.includes(stepId)) return 0;
+  return h.trails.levels?.[stepId] ?? 1;
+}
+
+/** A step's words at a level (1 is the step itself). */
+export function atLevel(
+  step: TrailStep,
+  level: number,
+): Pick<TrailStep, 'text' | 'on' | 'off' | 'changed'> {
+  const extra = level > 1 ? step.levels?.[level - 2] : undefined;
+  if (!extra) return step;
+  return {
+    ...((extra.text ?? step.text) ? { text: extra.text ?? step.text } : {}),
+    ...((extra.on ?? step.on) ? { on: extra.on ?? step.on } : {}),
+    ...((extra.off ?? step.off) ? { off: extra.off ?? step.off } : {}),
+    ...(extra.changed ? { changed: extra.changed } : {}),
+  };
+}
+
+export interface Tree {
+  id: string;
+  cls: ClassId;
+  /** "Leader Trail". */
+  name: string;
+  /** 3 steps, or 4 with a Tier 4 (a shared Tier 4 sits in the first of its two paths). */
+  steps: readonly TrailStep[];
+}
+
+export interface HikerTrees {
+  /** The roster id. */
+  hikerId: string;
+  moraleType: MoraleTypeId;
+  /** 2 or 3 paths. A path can be shared with another hiker (Nose for Trouble). */
+  trees: readonly Tree[];
+}
+
+export const tree = (id: string, cls: ClassId, steps: readonly TrailStep[]): Tree => ({
+  id,
+  cls,
+  name: treeName(cls),
+  steps,
+});
+
+/** A step, its id from the tree's and its tier. */
+export const step =
+  (treeId: string) =>
+  (tier: StepTier, name: string, rest: Omit<TrailStep, 'id' | 'tier' | 'name'>): TrailStep => ({
+    id: `${treeId}-t${tier}`,
+    tier,
+    name,
+    ...rest,
+  });
+
+/** A level's words, with the part that changed highlighted. */
+export const lv = (text: string, changed?: string): StepLevel => ({
+  text,
+  ...(changed ? { changed: [changed] } : {}),
+});
+/** A toggle's level: its on and off words. */
+export const lvt = (on: string, off: string, changed?: string): StepLevel => ({
+  on,
+  off,
+  ...(changed ? { changed: [changed] } : {}),
+});
+/** The words for a value at a step's level, from a BALANCE array. */
+export const at = (values: readonly number[], level: number): number =>
+  values[Math.min(level, values.length) - 1] ?? 0;
+
+export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+
+/**
+ * Chef, Smith and Architect Paths (Gdog, Wink, Erin, Anni, Ben): a tier of a type, from Quality 2 or
+ * less, then 3 or less, then any Quality (37-item-tiers.md, section 3).
+ */
+export function crafts(
+  at3: ReturnType<typeof step>,
+  who: string,
+  what: string,
+  names: readonly [string, string, string],
+): [TrailStep, TrailStep, TrailStep] {
+  const QL = B.qualityLimit;
+  const limit = (q: number) => (q >= 5 ? 'any Quality' : `Quality ${q} or less`);
+  // An upgrade is written out (42-phase-12e.md, section 11): the tier below at its top level, then the new one.
+  const one = (tier: number, roman: string, name: string, upgrades?: string): TrailStep => {
+    const below =
+      tier > 1 ? `${who} can craft Tier ${ROMAN[tier]} ${what} at any Quality, and ` : '';
+    const words = (q: number) =>
+      below
+        ? `${below}Tier ${roman} ${what} at ${limit(q)}.`
+        : `${who} can craft Tier ${roman} ${what} at ${limit(q)}.`;
+    return at3(tier as 1 | 2 | 3, name, {
+      step: upgrades ? 'upgrade' : 'new',
+      kind: 'passive',
+      ...(upgrades ? { upgrades, changed: [`Tier ${roman} ${what} at ${limit(QL[0]!)}`] } : {}),
+      text: words(QL[0]!),
+      levels: [lv(words(QL[1]!), limit(QL[1]!)), lv(words(QL[2]!), limit(QL[2]!))],
+    });
+  };
+  const a = one(1, 'II', names[0]);
+  const b = one(2, 'III', names[1], a.id);
+  const c = one(3, 'IV', names[2], b.id);
+  return [a, b, c];
+}

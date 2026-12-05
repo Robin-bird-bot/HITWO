@@ -2,11 +2,13 @@
  * Skill Trails (docs/design/09-hikers.md; Phase 10.7): learning steps with
  * party points.
  *
- * - Every designed hiker has 3 trees of 3 steps (src/content/trails/trees.ts).
+ * - Every designed hiker has 2 or 3 trees of 3 or 4 steps
+ *   (src/content/trails/trees.ts; 48-hikers-games-and-gallery.md, section 2).
  *   They start with one Tier 1 step, picked on the selection screen, free.
- * - A step costs points: Tier 2 [1], Tier 3 [2], another tree's Tier 1 [2],
- *   unless it has its own cost. Tier 2 needs party level [2], Tier 3 [4], and
- *   a step needs the step below it in the same tree.
+ * - A step costs points: Tier 2 [2], Tier 3 [3], Tier 4 [4], another tree's
+ *   Tier 1 [2], unless it has its own cost. Tier 2 needs party level [2],
+ *   Tier 3 [4], Tier 4 [6], and a step needs the step below it in the same
+ *   tree. A shared Tier 4 (Double Trouble) needs both paths' Tier 3.
  * - Points are spent only at night or at a ranger station.
  * - An upgrade replaces the trait it upgrades: the hiker keeps one badge.
  *   `hiker.slots` lists the traits held (type `trail`), so every hook point
@@ -20,6 +22,8 @@
 import { BALANCE } from '../config/balance';
 import { TRAITS } from '../content/traits';
 import {
+  hasStep,
+  joinedThird,
   levelCount,
   stepLevelOf,
   STEPS,
@@ -96,6 +100,7 @@ export function stepCost(step: TrailStep): number {
   if (step.cost !== undefined) return step.cost;
   if (step.tier === 2) return B.cost.tier2;
   if (step.tier === 3) return B.cost.tier3;
+  if (step.tier === 4) return B.cost.tier4;
   return B.cost.openTree;
 }
 
@@ -129,7 +134,7 @@ export function learnReason(
 ): string | undefined {
   const trees = treesOf(h);
   const place = placeOf(stepId);
-  if (!trees || !place || !h.trails || STEPS.get(stepId)?.hiker !== trees) {
+  if (!trees || !place || !h.trails || !hasStep(trees, stepId)) {
     return `${h.name} can’t learn that.`;
   }
   if (h.status === 'abandoned') return `${h.name} has left the hike.`;
@@ -144,6 +149,9 @@ export function learnReason(
     return undefined;
   }
   if (place.below && !hasLearned(h, place.below.id)) return `Learn ${place.below.name} first.`;
+  // A shared Tier 4 needs the other path's Tier 3 too.
+  const other = joinedThird(trees, place.step);
+  if (other && !hasLearned(h, other.id)) return `Learn ${other.name} first.`;
   const party = partyOf(state);
   const level = unlockLevel(place.step);
   if (party.level < level) return `Needs party level ${level}.`;
@@ -207,8 +215,8 @@ export function startTrails(state: GameState, h: Hiker, startTree?: string): voi
   h.moraleType ??= trees.moraleType;
   h.trails = { learned: [] };
   h.slots = [];
-  const tree = trees.trees.find((t) => t.id === startTree) ?? trees.trees[0];
-  learnStep(state, h, tree.steps[0].id, { start: true });
+  const tree = trees.trees.find((t) => t.id === startTree) ?? trees.trees[0]!;
+  learnStep(state, h, tree.steps[0]!.id, { start: true });
 }
 
 /**

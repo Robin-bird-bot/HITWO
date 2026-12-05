@@ -1248,12 +1248,16 @@ export const BALANCE = {
      * What a step costs, unless the step sets its own: Tier 2, Tier 3, and
      * another tree's Tier 1. `level`: pressing a learned step again for its
      * next level (26-fixes-and-wyatt-trees.md, section 5.1). Tier II and III
-     * cost more since Phase 12g (44-phase-12g.md, section 14.2).
-     * TODO(wyatt): [2], [3], [2] and [1].
+     * cost more since Phase 12g (44-phase-12g.md, section 14.2). Tier 4
+     * since Dec 5 (48-hikers-games-and-gallery.md, section 2).
+     * TODO(wyatt): [2], [3], [4], [2] and [1].
      */
-    cost: { tier2: 2, tier3: 3, openTree: 2, level: 1 },
-    /** The party level each tier needs (Tier 1: any). */
-    unlockLevel: { 2: 2, 3: 4 },
+    cost: { tier2: 2, tier3: 3, tier4: 4, openTree: 2, level: 1 },
+    /**
+     * The party level each tier needs (Tier 1: any). Tier 4 at level 6:
+     * Wyatt's answer, Dec 5 (he first said 4, which Tier 3 already needs).
+     */
+    unlockLevel: { 2: 2, 3: 4, 4: 6 },
     /**
      * The steps' own numbers (38-hiker-trees.md). An array is a step's value
      * at its levels 1, 2, 3…; every bracketed number is a first guess.
@@ -1567,6 +1571,275 @@ export const BALANCE = {
     languageTeacher: { xp: [1, 2, 3] as readonly number[] },
     languageTeacherII: { phases: [1, 2, 3] as readonly number[] },
     familyGathering: { phases: 1 },
+
+    // ── Kai (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    kai: {
+      /** Hyper: the Appetite it costs at each level; Energized for this many days, 1 stack (II: 2 / 3). */
+      hyper: { appetite: [3, 2, 1], days: 1, stacks: 1, stacksII: [2, 3] },
+      /** Carrier Dog: more resources at each level; II: more items. */
+      carrierDog: { resources: [1, 2, 3, 5], itemsII: [1, 2] },
+      /**
+       * Commander: Kai pays the move's Appetite plus this at each level
+       * (level 3: nothing). II level 3: they're Motivated this many phases.
+       * III: once every this many phases, at each level.
+       */
+      commander: { extra: [1, 0], freeAt: 3, motivatedPhases: 1, everyPhasesIII: [2, 1] },
+    },
+    // ── Boss & Gracie (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    bossGracie: {
+      /** Boss Mode, on: scavenging costs this much more Energy and shows more cards at each level. */
+      bossMode: { energy: 2, cards: [1, 2, 3] },
+      /** Boss Mode II: on costs this much more instead; off, a chance scavenging costs no Energy. */
+      bossModeII: { energy: [1, 0], freeChance: [0.25, 0.5] },
+      /** Boss Mode III, on: more flips when crafting. */
+      bossModeIII: { flips: [1, 2, 3] },
+      /**
+       * Gracie Mode, on: scavenging costs this much Appetite at each level, with
+       * this chance it costs 1 less, and keeps 1 more card.
+       */
+      gracieMode: { appetite: [3, 3, 3, 2, 2], cheaper: [0, 0.25, 0.5, 0, 0.25], keep: 1 },
+      /** Gracie Mode II, off: Wild and Choice cards this many times as likely, at each level. TODO(wyatt): guesses. */
+      gracieModeII: { wild: [1.5, 2, 2, 2], choice: [1, 1, 1.5, 2] },
+      /** Gracie Mode III, on: item cards and Choice item cards this many times as likely. TODO(wyatt): guesses. */
+      gracieModeIII: { items: [1.5, 1.5, 1.5], choiceItems: [1, 1.5, 2] },
+      /** Double Trouble, both modes on: more cards, and more kept. */
+      doubleTrouble: { cards: 1, keep: 1 },
+    },
+    // ── Loki (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    loki: {
+      /** Boss Cat: Energy for leading a Move All at each level, and a chance of 1 more. */
+      bossCat: { energy: [1, 1, 1, 2, 2], more: [0, 0.25, 0.5, 0.25, 0.5] },
+      /**
+       * Thunder God: Energized in this weather at each level (level 3: any but
+       * Clear); II: stacks, Luck while Energized, Motivated from level 3 for
+       * this many days; III: how far it reaches (level 3: everywhere).
+       */
+      thunderGod: {
+        weather: [['rain'], ['rain', 'snow'], ['rain', 'snow', 'wind', 'heatwave']],
+        stacksII: 2,
+        luckII: [0, 1, 1, 2],
+        motivatedFromII: 3,
+        motivatedDays: 1,
+        reachIII: [0, 1],
+      },
+      /** Garfield: the chance of 1 more Appetite from food; II: Morale, then Luck at max Morale; III: the last bite. */
+      garfield: {
+        chance: [0.25, 0.5, 0.75, 1],
+        appetite: 1,
+        moraleII: 1,
+        luckII: 1,
+        lastBiteIII: [1, 2],
+      },
+    },
+
+    // ── Melissa (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    melissa: {
+      /** Bossy: the Energy it costs, by level. */
+      bossy: { energy: [1, 0] },
+      /**
+       * Bossy II, by level: what the hiker she gives her turn gets. The Luck
+       * lasts that phase (Claude's call). TODO(wyatt).
+       */
+      bossyII: { luck: [1, 1, 1, 2], energy: [0, 1, 1, 1], appetite: [0, 0, 1, 1] },
+      /** Bossy III level 2: Melissa is Motivated for this many phases after. TODO(wyatt): Claude's call. */
+      bossyIII: { motivatedPhases: 1 },
+      /** Soccer Mom: the Energy it costs, by level (Wyatt, Dec 5: 3 / 2 / 1). */
+      soccerMom: { energy: [3, 2, 1] },
+      /** Soccer Mom II, by level: phases from one use to the next (every 2 phases, every phase). */
+      soccerMomII: { every: [2, 1] },
+      /**
+       * Coach, by level: Energized for everyone on her tile after beating a
+       * challenge (its time and stacks), and from level 5, Motivated for a
+       * day after a challenge of this tier or higher.
+       */
+      coach: {
+        energized: [
+          { n: 1, unit: 'phases', stacks: 1 },
+          { n: 2, unit: 'phases', stacks: 1 },
+          { n: 2, unit: 'phases', stacks: 2 },
+          { n: 1, unit: 'days', stacks: 2 },
+          { n: 1, unit: 'days', stacks: 2 },
+        ] as readonly { n: number; unit: 'phases' | 'days'; stacks: number }[],
+        motivatedFrom: { level: 5, tier: 3, days: 1 },
+      },
+      /** D1 Athlete, by level: Appetite off her Move All in the Morning (level 1: her own move is free). */
+      d1Athlete: { moveAllOff: [0, 1, 2] },
+      /** D1 Athlete II level 3: Motivated for this many phases after her first Morning move. TODO(wyatt): Claude's call. */
+      d1AthleteII: { motivatedPhases: 1 },
+      /** D1 Athlete III, by level: Energy every Morning. */
+      d1AthleteIII: { energy: [1, 2] },
+    },
+    // ── Jackson (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    jackson: {
+      /** Archeologist, by level: how many times likelier items are on Mountain nodes (III: every node). TODO(wyatt): first guesses. */
+      archeologist: { itemWeight: [1.5, 2, 2.5] },
+      /** Archeologist II, by level: Quality and tiers on the items he scavenges. */
+      archeologistII: { quality: [1, 1, 2, 2], tiers: [0, 1, 1, 2] },
+      /** Paleontologist, by level: more Abundance from his Tending. */
+      paleontologist: { tend: [1, 2] },
+      /** Paleontologist II, by level: his scavenging takes no Abundance, then adds this much. */
+      paleontologistII: { rise: [0, 1] },
+      /**
+       * Mother Nature, by level: at this share of the Abundance bar or more,
+       * Jackson's Luck, cards when scavenging and crafting, and Quality on
+       * the items he scavenges or crafts.
+       */
+      motherNature: {
+        atLeast: 0.75,
+        luck: [1, 1, 2, 2],
+        cards: [0, 1, 1, 1],
+        quality: [0, 0, 0, 1],
+      },
+      /** Mother Nature II, by level: for every hiker, at this share of the bar or more. */
+      motherNatureII: { atLeast: [0.75, 0.5, 0.25] },
+      /** Survivalist, by level: how many times likelier Meat, Mushrooms and Fish are. TODO(wyatt): first guesses. */
+      survivalist: { weight: [1.25, 1.5, 2] },
+      /**
+       * Survivalist II, by level: on a tile without a Wildlife node, the chance
+       * a card is Meat instead; from level 3, each card with Meat shows another
+       * card. TODO(wyatt): first guesses ("a small chance", "larger").
+       */
+      survivalistII: { meatChance: [0.1, 0.2, 0.2], draws: [0, 0, 1] },
+      /** Survivalist III, by level: room for more resources. */
+      survivalistIII: { resources: [3, 5, 7] },
+    },
+    // ── Nosework Ellie (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    noseworkEllie: {
+      /** Truffle Hunter, by level: on a tile without a Forest node, the chance a card is Mushrooms instead. TODO(wyatt): first guesses. */
+      truffleHunter: { chance: [0.1, 0.15, 0.2, 0.25] },
+      /** Truffle Hunter II, by level: how many times likelier Mushrooms are on Forest nodes; from level 3, Appetite after taking Mushrooms. TODO(wyatt): first guesses. */
+      truffleHunterII: { weight: [1.5, 2, 2], appetite: [0, 0, 1] },
+      /**
+       * Truffle Hunter III, by level: the chance a card of only Mushrooms comes
+       * as more, and the share of those that come as 3 (level 3); from level
+       * 2, taking Mushrooms lets her keep 1 more card. TODO(wyatt): first guesses.
+       */
+      truffleHunterIII: { chance: [0.25, 0.25, 0.25], threes: [0, 0, 0.5], keep: [0, 1, 1] },
+      /** Truffle Food (Tier I), by level: Meat or Fish, Mushrooms and Oil it takes, and the Quality added. */
+      truffleFood: {
+        meatOrFish: [2, 1, 1, 0],
+        mushroom: [1, 2, 2, 3],
+        oil: 1,
+        quality: [1, 1, 2, 2],
+      },
+      /** Truffle Food II (Tier II), by level: the same. */
+      truffleFoodII: {
+        meatOrFish: [3, 2, 2, 1],
+        mushroom: [2, 3, 3, 4],
+        oil: 1,
+        quality: [1, 1, 2, 2],
+      },
+      /** Truffle Food III, by level: more Quality on both recipes. */
+      truffleFoodIII: { quality: [1, 2] },
+    },
+    // ── Agility Finn (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    agilityFinn: {
+      /** Dogility, by level: the chance of another move after a challenge, and how many a phase at most. */
+      dogility: { chance: [0.25, 0.5, 0.75, 1], perPhase: [1, 2, 3, 3] },
+      /** Heel, by level: the Appetite it costs. */
+      heel: { appetite: [3, 2, 1] },
+      /** Speed Racer, by level: how much faster in Dodge (0.1: a tenth). TODO(wyatt): first guesses. */
+      speedRacer: { faster: [0.1, 0.2, 0.3] },
+      /** Speed Racer III: free Prepare slots in a Dodge challenge. */
+      speedRacerIII: { slots: 1 },
+      /** Be Sexy, by level: the Energy it costs. It earns 1 cap. */
+      beSexy: { energy: [3, 2, 1], caps: 1 },
+      /** Be Sexy II, by level: the caps. */
+      beSexyII: { caps: [2, 3] },
+      /** Be Sexy III, by level: more caps below this much Energy (level 3: at this much too). */
+      beSexyIII: { below: 5, more: [1, 2, 2], atOrAbove: 10, atFrom: 3 },
+    },
+
+    // ── Madeline (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    madeline: {
+      /**
+       * Therapist: once a day, this much Morale (at its levels 1–3) for
+       * everyone on her tile, her too, to gain `gain`. Wyatt's "3 / 2 Morale:
+       * +1 Morale / +1 more" read as three levels (Claude's call).
+       */
+      therapist: { morale: [3, 2, 2] as readonly number[], gain: [1, 1, 2] as readonly number[] },
+      /**
+       * Therapist II: the chance it also shortens every bad condition on her
+       * tile by 1. A condition counted in days or nights loses a day
+       * (Claude's call: there's no part of a day to take off).
+       */
+      therapistII: { chance: [0.35, 0.5, 0.75, 1] as readonly number[] },
+      /** Therapist III: used once every this many phases; level 2 makes them Happy this many phases (Claude's call: 1). */
+      therapistIII: { everyPhases: 2, happyPhases: 1 },
+      /** Psychologist: once a day, this much Energy and her action: this much XP for each hiker on her tile. */
+      psychologist: { energy: 3, xp: [2, 3, 4] as readonly number[] },
+      /** Psychologist II: its Energy at levels 1–3; from `freeFrom` it doesn't use her action. */
+      psychologistII: { energy: [2, 1, 1] as readonly number[], freeFrom: 3 },
+      /** Psychologist III: Inspired for 1 phase / 2 phases / a day. */
+      psychologistIII: {
+        inspired: [
+          { n: 1, unit: 'phases' },
+          { n: 2, unit: 'phases' },
+          { n: 1, unit: 'days' },
+        ] as readonly { n: number; unit: 'phases' | 'days' }[],
+      },
+      /** Family Trip: brought in a Move All with this many others or more (levels 1–2), the mover pays `discount` less Appetite. */
+      familyTrip: { others: [3, 2] as readonly number[], discount: 1 },
+      /** Family Trip II: the others brought along gain `appetite`, with this chance of 1 more (levels 1–3). */
+      familyTripII: { appetite: 1, more: [0, 0.25, 0.5] as readonly number[] },
+      /** Family Trip III: once a day (level 1) or once a phase (level 2), the leader keeps their action. */
+      familyTripIII: { perPhaseFrom: 2 },
+    },
+    // ── Ben (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    ben: {
+      /**
+       * Dare Devil: after passing a challenge of this tier or higher, this
+       * chance (levels 1–3) of Motivated for `motivatedDays`. It happens once
+       * a day (II: another turn too); Dare Devil IV makes it this many times
+       * a phase (levels 1–2). Each pass that sets it off counts, Motivated or
+       * not (Claude's call).
+       */
+      dareDevil: { minTier: 3, chance: [0.5, 0.75, 1] as readonly number[], motivatedDays: 1 },
+      dareDevilIII: { freeSlots: 1 },
+      dareDevilIV: { perPhase: [1, 2] as readonly number[] },
+      /**
+       * Brat: at the start of each phase (Claude's call: when it happens), on a
+       * tile with this many others or more, they each lose `loss` Morale and
+       * Ben gains `gain` (levels 1–4). Brat II: with 2 others, then 1.
+       */
+      brat: {
+        others: 3,
+        loss: [2, 2, 1, 1] as readonly number[],
+        gain: [1, 2, 2, 3] as readonly number[],
+      },
+      bratII: { others: [2, 1] as readonly number[] },
+      /** Willpower: once a phase, this much Morale for this much Energy and Appetite (levels 1–5). */
+      willpower: {
+        morale: [4, 4, 3, 3, 3] as readonly number[],
+        energy: [1, 1, 1, 2, 2] as readonly number[],
+        appetite: [0, 1, 1, 1, 2] as readonly number[],
+      },
+      /**
+       * Willpower II: this much Luck (levels 1–4) at `atMorale` Morale or more;
+       * from level 2, Motivated for `motivatedPhases` after Willpower; from
+       * level 4, everyone on his tile too.
+       */
+      willpowerII: {
+        atMorale: 10,
+        luck: [1, 1, 2, 2] as readonly number[],
+        motivatedPhases: 1,
+        motivatedFrom: 2,
+        everyoneFrom: 4,
+      },
+    },
+    // ── Coco (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    coco: {
+      /** Nocturnal: this much Luck at night (levels 1–2). */
+      nocturnal: { luck: [1, 2] as readonly number[] },
+      /** Nocturnal II: the chance a night without sleep costs her no Energy (levels 1–4). */
+      nocturnalII: { chance: [0.25, 0.5, 0.75, 1] as readonly number[] },
+      /** Nocturnal III: Motivated at the start of the night, for this many phases. */
+      nocturnalIII: { phases: 1 },
+      /** Mouser III: it also guards hikers this many lines from her. */
+      mouserIII: { reach: 1 },
+      /** Mouser IV: when Mouser stops one, Coco gains `energy` and the hiker it saved `saved` (levels 1–3). */
+      mouserIV: { energy: [1, 1, 2] as readonly number[], saved: [0, 1, 2] as readonly number[] },
+    },
   },
 
   /**
@@ -1657,8 +1930,13 @@ export const BALANCE = {
 
   /** Condition numbers from 02-traits-and-conditions.md (Phase 6). */
   conditions: {
-    /** Sleepy, Nauseous, Bored, Sated, Energized: the stat change while it lasts. */
-    shift: { sleepy: -2, nauseous: -2, bored: -2, sated: 1, energized: 1 },
+    /**
+     * Sleepy, Nauseous, Bored, Sated: the stat change while it lasts.
+     * Energized has none since Dec 5: its stacks pay Energy costs instead.
+     */
+    shift: { sleepy: -2, nauseous: -2, bored: -2, sated: 1 },
+    /** Energized's stacks on the Energy bar (48-hikers-games-and-gallery.md, section 3). TODO(wyatt): [#E9B44C]. */
+    energized: { color: '#E9B44C' },
     /** "Can't go above": Dejected (Morale), Inappetent (Appetite), Buzzed (Energy). */
     caps: { dejected: 5, inappetent: 7, buzzed: 7 },
     /** Strained: extra Energy lost each time. Happy (Inspired before 12g): extra Morale gained each time. */

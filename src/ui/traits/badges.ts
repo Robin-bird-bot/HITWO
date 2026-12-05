@@ -68,7 +68,7 @@ export interface BadgeInfo {
   /** Skill Trails: what's new at this step's level, shown in yellow (42-phase-12e.md, section 11). */
   changed?: readonly string[];
   /** An upgrade's tag: II or III. */
-  tag?: 'II' | 'III';
+  tag?: 'II' | 'III' | 'IV';
   /** No icon file yet: the class glyph in place of initials. */
   glyph?: ClassId;
   /** A toggle (a rounded square): filled when on, outlined when off. */
@@ -76,7 +76,7 @@ export interface BadgeInfo {
 }
 
 const TYPE_WORD = { T: 'Trail', U: 'Utility', M: 'Morale' } as const;
-const NUMERAL = { 1: 'I', 2: 'II', 3: 'III' } as const;
+const NUMERAL = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' } as const;
 /** A slot's type in words ("Trail or Utility"). */
 export const SLOT_WORD: Readonly<Record<SlotType, string>> = {
   T: 'Trail',

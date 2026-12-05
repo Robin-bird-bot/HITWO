@@ -23,7 +23,7 @@ import {
   type OpenChallenge,
   type PrepSpend,
 } from '../../engine';
-import { freePrepareSlots } from '../../engine/effects';
+import { dodgeSpeeds, freePrepareSlots } from '../../engine/effects';
 import { minigameSettings, openMinigameCard, prepPack } from '../../engine/challenges/minigame';
 import { MINIGAME_BY_ID } from '../../minigames/catalog';
 import type { Spent } from '../../minigames/prepare';
@@ -53,8 +53,15 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
   // Its poster, its old art, or its own poster path (the placeholder until Wyatt's file is there).
   const poster = posterFor(card, open.version);
   const here = challengeHikers(state, open);
-  // Rule Changer II: the first Prepare slots filled cost nothing.
-  const free = freePrepareSlots(state, here);
+  // Rule Changer II: the first Prepare slots filled cost nothing (Speed Racer III: in Dodge).
+  const free = freePrepareSlots(state, here, card.minigame.game);
+  // Speed Racer (Dec 5): who moves faster in Dodge, "hikerId:share,…".
+  const faster =
+    card.minigame.game === 'dodge'
+      ? Object.entries(dodgeSpeeds(state, here))
+          .map(([id, n]) => `${id}:${n}`)
+          .join(',')
+      : '';
   const fail = cardText(card, card.penaltyText, { rolls: open.rolls, at: tier }).replace(
     /^If (failed|caught):\s*/i,
     '',
@@ -80,6 +87,7 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
       ...(opportunity ? { resources: biomeResourceIds(state).join(',') } : {}),
       // Citro Tub's extra picks are paid from the party purse (48, section 6.12).
       ...(card.minigame.game === 'citroTub' ? { caps: state.caps } : {}),
+      ...(faster ? { faster } : {}),
     },
     game: { name: game?.name ?? card.name, line: game?.description ?? '' },
     ...(CHALLENGE_OPTIONS[card.id] ? { options: CHALLENGE_OPTIONS[card.id] } : {}),

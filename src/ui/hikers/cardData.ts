@@ -206,9 +206,15 @@ function frameOf(colors: readonly string[]): readonly [string, string, string] {
  * The designed hikers (with trees): the collector's numbers. The first ten in
  * roster order, then each later one after them as they arrive (Phase 12e:
  * Duke No. 11, Brutus No. 12; 42-phase-12e.md, section 18. Phase 12g: the
- * five new hikers No. 13 to 17 in 44-phase-12g.md's order, section 13).
+ * five new hikers No. 13 to 17 in 44-phase-12g.md's order, section 13. Dec 5:
+ * from No. 18 in 48-hikers-games-and-gallery.md's order, section 4, as each
+ * gets trees).
  */
-const LATER: readonly string[] = ['duke', 'brutus', 'hershal', 'sinjon', 'erin', 'anni', 'catie'];
+const LATER: readonly string[] = [
+  ...['duke', 'brutus', 'hershal', 'sinjon', 'erin', 'anni', 'catie'],
+  ...['kai', 'bossGracie', 'loki', 'melissa', 'jackson', 'noseworkEllie'],
+  ...['agilityFinn', 'madeline', 'ben', 'coco'],
+];
 export const DESIGNED: readonly string[] = [
   ...ROSTER.filter((h) => !h.locked && TREES_BY_HIKER.has(h.id) && !LATER.includes(h.id)).map(
     (h) => h.id,
@@ -290,7 +296,7 @@ function trailCard(hiker: RosterHiker, trees: HikerTrees): HikerCardData {
     variant: !!hiker.variantOf,
     roles,
     mainColor: roles[0]?.color ?? CLASS_COLORS.jack,
-    badges: trees.trees.map((t, i) => stepBadge(t.steps[0].id, i)),
+    badges: trees.trees.map((t, i) => stepBadge(t.steps[0]!.id, i)),
     rows: [],
     bag: bagWords(hiker.startingBag),
     locked: false,
@@ -309,8 +315,8 @@ function trailCard(hiker: RosterHiker, trees: HikerTrees): HikerCardData {
       cls: t.cls,
       color: CLASS_COLORS[t.cls],
       name: t.name,
-      sub: `Starts with ${t.steps[0].name}`,
-      first: t.steps[0].id,
+      sub: `Starts with ${t.steps[0]!.name}`,
+      first: t.steps[0]!.id,
     })),
     ...(no >= 0 ? { collector: { no: no + 1, of: DESIGNED.length } } : {}),
     band: { label: bandOf(hiker.difficulty).label, color: bandOf(hiker.difficulty).color },

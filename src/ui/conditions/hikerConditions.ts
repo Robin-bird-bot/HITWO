@@ -100,7 +100,8 @@ export function timedLooks(h: Hiker): ConditionLook[] {
       icon: CONDITION_ICON[c.id] ?? 'alert',
       tone: def?.kind === 'positive' ? 'positive' : 'negative',
       ...(time ? time : {}),
-      ...(c.stacks !== undefined ? { stacks: c.stacks } : {}),
+      // Energized always shows its stacks: they pay first.
+      ...(c.stacks !== undefined || def?.paysEnergy ? { stacks: c.stacks ?? 1 } : {}),
     });
     const frozenAt = def?.stacking?.frozenAt;
     if (frozenAt !== undefined && (c.stacks ?? 0) >= frozenAt) {

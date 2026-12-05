@@ -822,6 +822,7 @@ function Sheet({
       {trees.map((t) => (
         <div
           key={t.id}
+          data-steps={t.steps.length}
           className={styles.prow}
           data-tree={t.id}
           style={{ '--pc': t.color } as CSSProperties}
