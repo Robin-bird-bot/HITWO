@@ -1,0 +1,452 @@
+/**
+ * The card reveal (47-opportunities-and-new-challenges.md, section 3; Wyatt's
+ * idea): a "!" pops over the landing hiker like a trainer spotting you, the
+ * card deals down from the top, flips to its poster, and a click lifts it
+ * into the window. Over the map, before `MinigameFlow`'s pop-up and before
+ * `ChallengeWindow`.
+ *
+ * - **Skips:** any click, tap or key before the card is face up jumps there;
+ *   the sting keeps playing.
+ * - **The music:** the "!" stops it at once, and the game's piece starts as
+ *   the card finishes flipping (section 4.2).
+ * - **Already revealed:** no "!" and no sting; the card lifts off its tile
+ *   face up, and the music still changes.
+ * - **A Split Path** (section 15.5): two cards deal side by side and both
+ *   flip; clicking one (or ← → and Enter) picks it. The picked card lifts
+ *   into its window and the other slides back up and away. Its game's music
+ *   starts at the pick (Claude's call: neither is the game until then).
+ * - **Reduced motion:** the face-up card fades in where it would settle, and
+ *   the lift is a crossfade.
+ *
+ * Its timing is `revealTimeline.ts`.
+ */
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { sfx } from '../../audio/engine';
+import type { MusicScene } from '../../audio/music';
+import { MUSIC_LAYER, useMusic } from '../../audio/useMusic';
+import { asset } from '../../config/assets';
+import { BALANCE } from '../../config/balance';
+import { tierLabel } from '../../minigames/types';
+import { useReducedMotion } from '../app/useReducedMotion';
+import { useStage } from '../stage/StageContext';
+import { Poster } from './Poster';
+import {
+  backColors,
+  backFile,
+  bangColor,
+  cuesOnSkip,
+  faceUpAt,
+  liftAt,
+  revealCues,
+  revealFrame,
+  revealKey,
+  revealPress,
+  stingFor,
+  tierOf,
+  type Cue,
+  type RevealFrame,
+  type RevealInput,
+  type RevealKind,
+} from './revealTimeline';
+import styles from './CardReveal.module.css';
+
+const R = BALANCE.ui.cardReveal;
+
+/** The card's size on the stage (half the backs' 560 × 784). */
+export const CARD_W = 280;
+export const CARD_H = 392;
+/** Where a card settles (stage px), and a Split Path's two apart. */
+const CENTER = { x: 800, y: 460 };
+const SPLIT_DX = 175;
+
+export interface RevealCard {
+  cardId: string;
+  name: string;
+  kind: RevealKind;
+  /** The tier it shows, I to V. */
+  tier: number;
+  poster?: string;
+  /** A minigame's name, under a Split Path's card. */
+  game?: string;
+  /** The game's music, which starts as it finishes flipping (or at its pick). */
+  music?: MusicScene;
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+interface Box extends Point {
+  w: number;
+  h: number;
+}
+
+/** Is this a touch screen (TAP TO OPEN)? */
+const coarse = () =>
+  typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+
+/** The "!" or the opportunity's white star. */
+function Bang({ kind, tier }: { kind: RevealKind; tier: number }) {
+  if (kind === 'opportunity') {
+    return (
+      <svg className={styles.star} viewBox="0 0 48 48" aria-hidden>
+        <path
+          d="M24 3l6.2 13.4 14.6 1.6-10.9 9.9 3 14.4L24 35l-12.9 7.3 3-14.4L3.2 18l14.6-1.6z"
+          fill="#fff"
+          stroke="#1d2220"
+          strokeWidth={3.5}
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  return (
+    <span className={styles.bangGlyph} style={{ color: bangColor(kind, tier) }}>
+      !
+    </span>
+  );
+}
+
+/** The face-up card: the poster in a cream frame, the name in a ribbon, the tier numeral. */
+export function CardFace({ card }: { card: RevealCard }) {
+  const c = backColors(card.kind, card.tier);
+  const tone = tierOf(card.tier) >= 4 ? c.line : c.bg;
+  return (
+    <div className={styles.face} style={{ '--tone': tone } as CSSProperties}>
+      <div className={styles.posterBox}>
+        <Poster
+          src={card.poster}
+          id={card.cardId}
+          name={card.name}
+          kind={card.kind}
+          tier={card.tier}
+        />
+      </div>
+      <span className={styles.numeral}>{tierLabel(card.tier)}</span>
+      <span className={styles.ribbon}>
+        <span className={styles.ribbonText}>{card.name.toUpperCase()}</span>
+      </span>
+    </div>
+  );
+}
+
+export function CardReveal({
+  cards: given,
+  faceUp,
+  hikerId,
+  landDelaySec,
+  onPick,
+  onOpen,
+  onDone,
+}: {
+  /** One card, or a Split Path's two. */
+  cards: readonly RevealCard[];
+  /** The card was face up on the map before anyone landed. */
+  faceUp: boolean;
+  /** The landing hiker: the "!" pops over their token. */
+  hikerId?: string;
+  /** The landing comes this long after the reveal mounts (the token's walk). */
+  landDelaySec: number;
+  /** A Split Path: the card picked. */
+  onPick?(cardId: string): void;
+  /** The lift begins: show the window under it. */
+  onOpen(): void;
+  /** The lift is done: the reveal goes. */
+  onDone(): void;
+}) {
+  // Fixed at mount: a Split Path's pick changes the open challenge under it.
+  const [cards] = useState(() => given);
+  const reduced = useReducedMotion();
+  const fit = useStage();
+  const split = cards.length > 1;
+  const first = cards[0]!;
+  const opts = { faceUp, reduced };
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [frame, setFrame] = useState<RevealFrame>(() => revealFrame(-1, opts));
+  const [frame2, setFrame2] = useState<RevealFrame>(() => revealFrame(-1, opts));
+  const [bangAt, setBangAt] = useState<Point | null>(null);
+  const [from, setFrom] = useState<Point | null>(null);
+  const [music, setMusic] = useState<MusicScene | null>(null);
+  const [chosen, setChosen] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [lift, setLift] = useState<{ p: number; target: Box | null } | null>(null);
+  const [touch] = useState(coarse);
+  useMusic(music, MUSIC_LAYER.window);
+
+  // The clock and cues live in refs, run by requestAnimationFrame.
+  const start = useRef<number | null>(null);
+  const skipBy = useRef(0);
+  const fired = useRef(new Set<Cue>());
+  const liftStart = useRef<number | null>(null);
+  const doneRef = useRef(false);
+  const latest = useRef({ cards, onOpen, onDone, onPick, picked, hikerId, fit });
+  useLayoutEffect(() => {
+    latest.current = { cards, onOpen, onDone, onPick, picked, hikerId, fit };
+  });
+
+  /** A point on the stage from a screen rect's center (the root fills the stage). */
+  const toStage = (r: DOMRect, top = false): Point | null => {
+    const root = rootRef.current?.getBoundingClientRect();
+    if (!root) return null;
+    const s = latest.current.fit.scale || 1;
+    return {
+      x: (r.left + r.width / 2 - root.left) / s,
+      y: ((top ? r.top : r.top + r.height / 2) - root.top) / s,
+    };
+  };
+
+  useEffect(() => {
+    const fire = (cue: Cue) => {
+      const { cards: cs, picked: p } = latest.current;
+      const card = cs[p ?? 0]!;
+      if (cue === 'sting') sfx(stingFor(card.kind, card.tier));
+      else if (cue === 'deal') sfx('card.deal');
+      else if (cue === 'flip') sfx('card.flip');
+      else if (cue === 'musicStop') setMusic({ place: 'none', stopSec: R.musicStopSec });
+      else if (cue === 'musicStart' && cs.length === 1 && card.music) {
+        setMusic({ ...card.music, immediate: true });
+      }
+    };
+    const cues = revealCues(opts);
+    let raf = 0;
+    const tick = () => {
+      const now = performance.now();
+      start.current ??= now + landDelaySec * 1000;
+      const t = (now - start.current) / 1000 + skipBy.current;
+      for (const c of cues) {
+        if (t >= c.at && !fired.current.has(c.cue)) {
+          fired.current.add(c.cue);
+          fire(c.cue);
+        }
+      }
+      setFrame(revealFrame(t, opts));
+      if (latest.current.cards.length > 1) setFrame2(revealFrame(t - R.splitGapSec, opts));
+      // The landing hiker's token: the "!" sits over it, and a face-up card lifts off its tile.
+      if (t < faceUpAt(opts)) {
+        const id = latest.current.hikerId;
+        const token = id ? document.querySelector(`[data-token="${CSS.escape(id)}"]`) : null;
+        const at = token ? toStage(token.getBoundingClientRect(), true) : null;
+        if (at) {
+          setBangAt(at);
+          setFrom(at);
+        }
+      }
+      // The lift into the window: find its poster spot as it appears.
+      if (liftStart.current !== null) {
+        const p = liftAt((now - liftStart.current) / 1000);
+        const el = document.querySelector('[data-reveal-target]');
+        const r = el?.getBoundingClientRect();
+        const c = r && toStage(r);
+        const s = latest.current.fit.scale || 1;
+        setLift({ p, target: r && c ? { ...c, w: r.width / s, h: r.height / s } : null });
+        if (now - liftStart.current >= R.liftSec * 1000 && !doneRef.current) {
+          doneRef.current = true;
+          latest.current.onDone();
+          return;
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // The reveal runs once, from mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const settled = frame.settled && (!split || frame2.settled);
+
+  /** Any click, tap or key before it's face up: jump there. The sting still plays. */
+  const skip = () => {
+    if (start.current === null) start.current = performance.now();
+    const t = (performance.now() - start.current) / 1000 + skipBy.current;
+    const end = faceUpAt(opts) + (split ? R.splitGapSec : 0);
+    if (t < end) skipBy.current += end - t;
+    for (const cue of cuesOnSkip(opts, fired.current)) {
+      fired.current.add(cue);
+      const card = cards[0]!;
+      if (cue === 'sting') sfx(stingFor(card.kind, card.tier));
+      if (cue === 'musicStart' && !split && card.music)
+        setMusic({ ...card.music, immediate: true });
+    }
+  };
+
+  /** The click that opens: the card lifts into its window. */
+  const open = (index = 0) => {
+    if (liftStart.current !== null) return;
+    if (split) {
+      const card = cards[index]!;
+      setPicked(index);
+      if (card.music) setMusic({ ...card.music, immediate: true });
+      onPick?.(card.cardId);
+    }
+    sfx('ui.click');
+    liftStart.current = performance.now();
+    onOpen();
+  };
+
+  /** A click, tap or key, as `revealPress` and `revealKey` read it. */
+  const act = (input: RevealInput) => {
+    if (input === 'skip') skip();
+    else if (input === 'none') return;
+    else if ('open' in input) open(input.open);
+    else {
+      setChosen(input.choose);
+      sfx('ui.hover');
+    }
+  };
+  const inputState = () => ({ settled, split, lifting: liftStart.current !== null, chosen });
+
+  // Keys: before it's face up, any key skips; then Enter or Space opens (← → choose on a Split Path).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === '`' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (liftStart.current !== null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      act(revealKey(inputState(), e.key));
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  });
+
+  const lifting = lift !== null;
+  const dim = lifting ? frame.dim * (1 - lift.p) : frame.dim;
+  const hint = lifting ? 0 : frame.hint;
+
+  /** Each card's place and look. */
+  const cardStyle = (i: number, f: RevealFrame): CSSProperties => {
+    const cx = CENTER.x + (split ? (i === 0 ? -SPLIT_DX : SPLIT_DX) : 0);
+    const cy = CENTER.y;
+    let x = cx;
+    let y: number;
+    let scale = 1;
+    let opacity = f.card.opacity;
+    let rotate = f.card.rotate;
+    if (faceUp && from) {
+      x = cx + f.card.from * (from.x - cx);
+      y = cy + f.card.from * (from.y - cy);
+      scale = 1 - Math.max(0, f.card.from) * 0.75;
+    } else {
+      y = cy + f.card.from * (-CARD_H / 2 - 40 - cy);
+    }
+    y += f.bob;
+    if (lift) {
+      const mine = !split || picked === i;
+      if (mine && lift.target && !reduced) {
+        const k = lift.p;
+        const to = lift.target;
+        x += (to.x - x) * k;
+        y += (to.y - y) * k;
+        // It fits inside the spot; a spot of another shape (a cost card's wide art) takes it as a fade.
+        scale += (Math.min(to.w / CARD_W, to.h / CARD_H) - scale) * k;
+        rotate *= 1 - k;
+        if (Math.abs(to.w / to.h - CARD_W / CARD_H) > 0.15) opacity *= 1 - k;
+      } else if (mine) {
+        opacity *= 1 - lift.p;
+      } else {
+        // The other Split Path card slides back up and away.
+        y += (-CARD_H - y) * lift.p;
+      }
+    }
+    return {
+      left: x - CARD_W / 2,
+      top: y - CARD_H / 2,
+      opacity,
+      transform: `rotate(${rotate}deg) scale(${scale})`,
+    };
+  };
+
+  const label = split
+    ? `Split Path: pick one. ${cards.map((c) => c.name).join(' or ')}.`
+    : `${first.kind === 'opportunity' ? 'Opportunity' : 'Challenge'}: ${first.name}${/[.!?]$/.test(first.name) ? '' : '.'} ${touch ? 'Tap' : 'Click'} to open.`;
+
+  return (
+    <div
+      ref={rootRef}
+      className={styles.root}
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        act(revealPress(inputState(), 'back'));
+      }}
+    >
+      <div className={styles.dim} style={{ opacity: dim }} />
+      {frame.bang && bangAt && (
+        <div
+          className={styles.bang}
+          style={{
+            left: bangAt.x + frame.bang.shakeX,
+            top: bangAt.y - 6,
+            opacity: frame.bang.opacity,
+            transform: `translate(-50%, -100%) scale(${frame.bang.scale})`,
+          }}
+        >
+          <Bang kind={first.kind} tier={first.tier} />
+        </div>
+      )}
+      {cards.map((card, i) => {
+        const f = i === 0 ? frame : frame2;
+        const c = backColors(card.kind, card.tier);
+        const glow = tierOf(card.tier) >= 4 ? c.line : c.bg;
+        return (
+          <div key={card.cardId}>
+            <button
+              type="button"
+              className={styles.card}
+              style={{ ...cardStyle(i, f), '--glow': glow } as CSSProperties}
+              data-settled={(f.settled && !lifting) || undefined}
+              data-chosen={(split && settled && chosen === i && !lifting) || undefined}
+              data-other={(split && settled && chosen !== i && !lifting) || undefined}
+              aria-label={card.name}
+              tabIndex={-1}
+              onPointerEnter={() => split && settled && setChosen(i)}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                act(revealPress(inputState(), i));
+              }}
+            >
+              <span className={styles.flipper} style={{ transform: `scaleX(${f.card.scaleX})` }}>
+                {f.card.front ? (
+                  <CardFace card={card} />
+                ) : (
+                  <img
+                    className={styles.back}
+                    src={asset(backFile(card.kind, card.tier))}
+                    alt=""
+                    draggable={false}
+                  />
+                )}
+              </span>
+            </button>
+            {split && (
+              <div
+                className={styles.caption}
+                style={{
+                  left: CENTER.x + (i === 0 ? -SPLIT_DX : SPLIT_DX) - CARD_W / 2,
+                  opacity: lifting ? 0 : f.settled ? 1 : 0,
+                }}
+              >
+                <span className={styles.captionName}>{card.name.toUpperCase()}</span>
+                <span className={styles.captionLine}>
+                  TIER {tierLabel(card.tier)}
+                  {card.game ? ` · ${card.game.toUpperCase()}` : ''}
+                </span>
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {split ? (
+        <p className={styles.hint} data-split="" style={{ opacity: settled && !lifting ? 1 : 0 }}>
+          PICK ONE
+        </p>
+      ) : (
+        <p className={styles.hint} style={{ opacity: hint }}>
+          {touch ? 'TAP TO OPEN' : 'CLICK TO OPEN'}
+        </p>
+      )}
+    </div>
+  );
+}

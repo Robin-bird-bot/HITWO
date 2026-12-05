@@ -269,7 +269,7 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
       REAL,
     )?.piece;
 
-  it('45 test 1: reads all 23 pieces with their loop points (Ruins out, the biome songs in)', () => {
+  it('45 test 1 (and 47): reads all 25 pieces with their loop points (Ruins out, the biome songs and 47’s two in)', () => {
     expect(Object.keys(REAL.pieces).sort()).toEqual(
       [
         'meadow',
@@ -281,6 +281,8 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
         'lavaLands',
         'oregonCoast',
         'marshland',
+        'opportunity',
+        'spooky',
         'weatherRain',
         'weatherRainHigh',
         'weatherSnow',
@@ -411,7 +413,10 @@ describe('the UNDERTALE placeholders (40-music-placeholders.md)', () => {
 
   it('plays every puzzle, memory and search game’s songs by tier', () => {
     const calm = MINIGAMES.filter(
-      (m) => ['puzzle', 'memory', 'search'].includes(m.category) && m.id !== 'birdsong',
+      // Birdsong is silent; the spooky games play Spookwave (47, section 4.2).
+      (m) =>
+        ['puzzle', 'memory', 'search'].includes(m.category) &&
+        !['birdsong', 'abandonedStation', 'creepyStation', 'spookyGhost'].includes(m.id),
     );
     expect(calm.length).toBeGreaterThan(5);
     for (const m of calm) {
@@ -523,5 +528,62 @@ describe('46 test 21: the music’s position', () => {
     // Scheduled but not started yet, or another piece.
     expect(positionOf(playing, 9.9)).toBeNull();
     expect(positionOf(playing, 12.5, 'meadow')).toBeNull();
+  });
+});
+
+describe('47 section 4: It’s Showtime! and Spookwave', () => {
+  it('the two placeholder songs are in the manifest, looped', () => {
+    expect(REAL.pieces.opportunity).toMatchObject({
+      bpm: 127.5,
+      bars: 8,
+      loopStart: 9.69,
+      loopEnd: 24.7488,
+      versions: { main: 'ut-its-showtime' },
+    });
+    expect(REAL.pieces.spooky).toMatchObject({
+      bpm: 121.906,
+      bars: 12,
+      loopStart: 23.7248,
+      loopEnd: 47.3495,
+      versions: { main: 'ut-spookwave' },
+    });
+  });
+
+  it('the spooky games play Spookwave, the opportunity games It’s Showtime!', () => {
+    expect(minigamePieces('spookyGhost')[0]).toBe('spooky');
+    expect(minigamePieces('spookyGhost')).toContain('lightsOut');
+    expect(minigamePieces('abandonedStation')[0]).toBe('spooky');
+    expect(minigamePieces('creepyStation')[0]).toBe('spooky');
+    for (const id of ['resourceMemory', 'snakeSlots', 'pineconePlinko', 'citroTub']) {
+      expect(minigamePieces(id)[0]).toBe('opportunity');
+    }
+    expect(minigamePieces('roccoShellGame').slice(0, 2)).toEqual(['opportunity', 'shellGame']);
+    expect(chooseMusic({ place: 'minigame', game: 'abandonedStation' }, REAL)?.piece).toBe(
+      'spooky',
+    );
+    expect(chooseMusic({ place: 'minigame', game: 'citroTub' }, REAL)?.piece).toBe('opportunity');
+  });
+
+  it('the one-button window plays It’s Showtime! (the Andante without it)', () => {
+    expect(chooseMusic({ place: 'opportunity' }, REAL)).toEqual({
+      piece: 'opportunity',
+      version: 'main',
+    });
+    const without = { pieces: { ...REAL.pieces } };
+    delete (without.pieces as Record<string, unknown>).opportunity;
+    expect(chooseMusic({ place: 'opportunity' }, without)?.piece).toBe('andante');
+  });
+
+  it('an immediate start begins now, with no crossfade (the reveal stopped the old piece)', () => {
+    const playing = { piece: 'meadow', version: 'day', startedAt: 0 };
+    const want = { piece: 'opportunity', version: 'main' };
+    const later = planMusic(playing, want, REAL, 50.3);
+    expect(later).toMatchObject({ kind: 'start' });
+    if (later.kind === 'start') expect(later.at).toBeGreaterThan(50.3);
+    expect(planMusic(playing, want, REAL, 50.3, undefined, true)).toMatchObject({
+      kind: 'start',
+      at: 50.3,
+      fade: 0,
+    });
   });
 });

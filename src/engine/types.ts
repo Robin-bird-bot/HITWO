@@ -833,6 +833,12 @@ export interface OpenChallenge {
   special?: 'challenge';
   /** A Choice space: the other challenge, with its own rolls, until the party picks one. */
   alternative?: { cardId: string; rolls: CardRolls };
+  /**
+   * Its card was face up on the map before anyone landed (scouted, a peek, a
+   * passing challenge left face up): the card reveal deals it face up, with
+   * no "!" and no sting (47-opportunities-and-new-challenges.md, section 3.1).
+   */
+  faceUp?: true;
   /** A Trial's targets, picked when it's revealed so the pop-up can show them. */
   trial?: { targetTile?: TileId; resource?: ResourceId; itemType?: ItemTypeName };
   /** Button opportunities: presses so far, by button (and hiker, for per-hiker buttons). */
@@ -1641,7 +1647,15 @@ export type GameEventBody =
       level?: number;
     }
   /** A hiker landed on a new tile and its challenge opened. */
-  | { kind: 'challengeOpened'; cardId: string; tileId: TileId }
+  | {
+      kind: 'challengeOpened';
+      cardId: string;
+      tileId: TileId;
+      /** The tier it shows (I to V), for the card reveal (47, section 3). Older logs: none. */
+      tier?: number;
+      /** Its card was face up on the map before anyone landed (47, section 3.1). */
+      faceUp?: true;
+    }
   /** A challenge was resolved: who passed, and what they paid. */
   | {
       kind: 'challenge';

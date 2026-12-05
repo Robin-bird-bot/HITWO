@@ -116,6 +116,8 @@ import { TrialChips } from '../challenge/TrialChips';
 import { TrialDetails } from '../challenge/TrialWindow';
 import { showsResult, type ResultToShow } from '../challenge/showsResult';
 import { ChallengeWindow } from '../challenge/ChallengeWindow';
+import { CardReveal } from '../reveal/CardReveal';
+import { passedAsOpened, revealCardsFor, type PassedOpening } from '../reveal/revealFor';
 import { LevelUpScreen } from '../levelUp/LevelUpScreen';
 import { PresentFx } from '../presents/PresentFx';
 import { WrapWindow } from '../presents/WrapWindow';
@@ -802,6 +804,35 @@ export function GameScreen({
   // Settings → Testing (25-challenges-on-the-map.md, section 3.2), with the debug tools on.
   const debugOn = debugEnabled();
   const autoPass = useAutoPass();
+
+  // The card reveal (47-opportunities-and-new-challenges.md, section 3): each
+  // opened card plays its reveal over the map first, and its window shows as
+  // the card lifts into it. Trials don't reveal; with auto-pass on, only a
+  // Split Path does (it still needs its pick).
+  // The reveal keeps the cards it mounted with.
+  const revealCards = useMemo(
+    () => (openChallenge ? revealCardsFor(openChallenge) : []),
+    [openChallenge],
+  );
+  // Keyed by the opening, so a Split Path's pick doesn't make a new reveal (searched from the end).
+  const opening = openChallenge
+    ? state.log.findLast((e) => e.kind === 'challengeOpened' && e.tileId === openChallenge.tileId)
+    : undefined;
+  const revealKey = openChallenge ? `${openChallenge.tileId}#${opening?.id ?? 'x'}` : null;
+  const [revealOpened, setRevealOpened] = useState<string | null>(null);
+  const [revealGone, setRevealGone] = useState<string | null>(null);
+  const reveals =
+    !!openChallenge && revealCards.length > 0 && (!autoPass || !!openChallenge.alternative);
+  const revealShows = reveals && revealGone !== revealKey;
+  const windowShows = !reveals || revealOpened === revealKey || revealGone === revealKey;
+  // Minigame Master passed it as it opened: the reveal still plays (47, section 3.1).
+  const [passed, setPassed] = useState<PassedOpening | null>(null);
+  const [seenEvents, setSeenEvents] = useState(state.nextEventId);
+  if (state.nextEventId !== seenEvents) {
+    setSeenEvents(state.nextEventId);
+    const found = passedAsOpened(state, seenEvents);
+    if (found.length && !autoPass) setPassed(found[found.length - 1]!);
+  }
   const showPlaced = useShowPlaced();
   const testing = {
     minigamesOnly: !!state.testing?.minigamesOnly,
@@ -2117,7 +2148,7 @@ export function GameScreen({
                   />
                 )}
 
-              {state.challenge && minigame && !autoPass && (
+              {state.challenge && minigame && !autoPass && windowShows && (
                 <MinigameFlow
                   key={`${state.challenge.tileId}:${state.challenge.cardId}`}
                   challenge={minigame.challenge}
@@ -2139,14 +2170,38 @@ export function GameScreen({
                   }
                 />
               )}
-              {state.challenge && !minigame && (
+              {state.challenge && !minigame && windowShows && (
                 <ChallengeWindow
                   state={state}
                   simple={simple}
                   onResolve={resolveChallenge}
-                  onChoose={(cardId) => dispatch({ type: 'chooseChallenge', cardId })}
                   onAccept={() => dispatch({ type: 'acceptTrial' })}
                   onPress={(action) => dispatch(action)}
+                />
+              )}
+              {revealShows && openChallenge && revealKey && (
+                <CardReveal
+                  key={revealKey}
+                  cards={revealCards}
+                  faceUp={!!openChallenge.faceUp}
+                  {...((openChallenge.leaderId ?? openChallenge.hikerIds[0])
+                    ? { hikerId: openChallenge.leaderId ?? openChallenge.hikerIds[0] }
+                    : {})}
+                  landDelaySec={BALANCE.audio.walkSec}
+                  onPick={(cardId) => dispatch({ type: 'chooseChallenge', cardId })}
+                  onOpen={() => setRevealOpened(revealKey)}
+                  onDone={() => setRevealGone(revealKey)}
+                />
+              )}
+              {passed && !revealShows && (
+                <CardReveal
+                  key={`passed-${passed.id}`}
+                  cards={[passed.card]}
+                  faceUp={passed.faceUp}
+                  {...(passed.hikerId ? { hikerId: passed.hikerId } : {})}
+                  landDelaySec={BALANCE.audio.walkSec}
+                  onOpen={() => {}}
+                  onDone={() => setPassed(null)}
                 />
               )}
               <div className={screen.panels} data-hidden={mainWindow || undefined}>

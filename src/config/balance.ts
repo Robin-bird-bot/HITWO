@@ -6105,8 +6105,6 @@ export const BALANCE = {
      */
     dealGapSec: 0.16,
     flipGapSec: 0.3,
-    /** The challenge card slides in this long (s) after `map.challengeLand`. A first guess. */
-    challengeCardDelaySec: 0.35,
     /**
      * Footsteps while a token walks along a line: a step every this many ms
      * (people, dogs and cats, plush), cats at this level, panned from −pan at
@@ -6162,6 +6160,43 @@ export const BALANCE = {
     levelRampSeconds: 0.05,
   },
   ui: {
+    /**
+     * The card reveal (47-opportunities-and-new-challenges.md, sections 3.1
+     * and 3.4), in seconds from the hiker landing (`map.challengeLand`, which
+     * plays `audio.walkSec` after the challenge opens): the "!" pops at
+     * `bangAtSec`, scaling 0 → `bangScale` → 1 over `bangPopSec`, and the
+     * music stops over `musicStopSec`; the card deals at `dealAtSec` over
+     * `dealSec`, tilted `dealTiltDeg` and settling to 0°; it flips at
+     * `flipAtSec` over `flipSec`, and the game's music starts as it ends;
+     * CLICK TO OPEN fades in `hintAfterSec` later; the map dims to `dim`; a
+     * click lifts the card into the window over `liftSec`.
+     * TODO(wyatt): [0.15], [0.2], [1.25], [0.08], [0.5], [0.35], [−8°],
+     * [0.95], [0.3], [55%], [1 s], [0.35 s].
+     */
+    cardReveal: {
+      bangAtSec: 0.15,
+      bangPopSec: 0.2,
+      bangScale: 1.25,
+      musicStopSec: 0.08,
+      dealAtSec: 0.5,
+      dealSec: 0.35,
+      dealTiltDeg: -8,
+      flipAtSec: 0.95,
+      flipSec: 0.3,
+      dim: 0.55,
+      hintAfterSec: 1,
+      liftSec: 0.35,
+      /**
+       * Claude's guesses (not in the spec): a Split Path's second card deals
+       * this long after the first; the face-up card bobs this many px over
+       * this many seconds; the "!" shakes this many px.
+       * TODO(wyatt): [0.08 s], [5 px], [2.4 s], [3 px].
+       */
+      splitGapSec: 0.08,
+      bobPx: 5,
+      bobSec: 2.4,
+      shakePx: 3,
+    },
     /**
      * A recipe slot that takes several resources shows each in turn, this
      * long apiece, with a quick fade (39-phase-12c.md, #13; Claude's idea).

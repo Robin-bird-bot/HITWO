@@ -31,3 +31,7 @@ The long nature recordings are kept as trimmed mp3 clips (only the part the loop
 | dragon-studio-male-yawn-effect-376879 | dragon-studio | voice.man.yawn |
 | soul_serenity_sounds-computer-humming-236384 | soul_serenity_sounds | ui.tmHum (an 18 s loop) |
 | freesound_community-blablabla-c2h5oh-53622 | freesound_community | station.radio (30 s, made to sound like an old radio) |
+
+## Reveal stings (Dec 4)
+
+The card reveal's stings (`reveal-challenge-1` to `-5`, `reveal-opportunity-1` to `-3`; `docs/design/47-opportunities-and-new-challenges.md`, section 3.3) were cropped and layered from Freesound and Pixabay drum hits, orchestra hits (freesound_community, "orchestra hit A7–A8") and an arpeggio loop. Wyatt found and made them; the sources aren't in the repo.

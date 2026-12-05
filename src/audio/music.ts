@@ -117,6 +117,8 @@ export function nextBarLine(p: Piece, startedAt: number, now: number): number {
 export type MusicPlace =
   | 'none'
   | 'title'
+  /** The one-button opportunities' window (47-opportunities-and-new-challenges.md, section 4.2). */
+  | 'opportunity'
   | 'select'
   | 'packing'
   | 'loading'
@@ -147,6 +149,12 @@ export interface MusicScene {
   boss?: boolean;
   /** A night event's group. */
   group?: 'nuisance' | 'danger' | 'eerie';
+  /**
+   * Start now, not on the next bar line (47, section 4.2): the card reveal's
+   * "!" already silenced the old piece, so the game's piece starts as the
+   * card finishes flipping.
+   */
+  immediate?: true;
 }
 
 /**
@@ -208,10 +216,19 @@ const GROUP_PIECE: Record<MinigameCategory, string> = {
 };
 
 /** Games with a piece of their own (each falls back to its group's). */
-const OWN_PIECE: Readonly<Record<string, string>> = {
-  spookyGhost: 'lightsOut',
-  raccoonShuffle: 'shellGame',
-  fallenBranch: 'shanty',
+const OWN_PIECE: Readonly<Record<string, readonly string[]>> = {
+  // Spookwave for the spooky games, before their own future songs (47, section 4.2).
+  spookyGhost: ['spooky', 'lightsOut'],
+  abandonedStation: ['spooky'],
+  creepyStation: ['spooky'],
+  raccoonShuffle: ['shellGame'],
+  fallenBranch: ['shanty'],
+  // It's Showtime! for the opportunity games.
+  roccoShellGame: ['opportunity', 'shellGame'],
+  resourceMemory: ['opportunity'],
+  snakeSlots: ['opportunity'],
+  pineconePlinko: ['opportunity'],
+  citroTub: ['opportunity'],
 };
 
 /** Games with no music (Birdsong is listening). */
@@ -260,7 +277,7 @@ export function minigamePieces(game: string, boss = false, tier?: Tier): string[
   const category = MINIGAMES.find((m) => m.id === game)?.category;
   const byTier = category ? tierPiece(game, category, tier) : undefined;
   return [
-    ...(OWN_PIECE[game] ? [OWN_PIECE[game]] : []),
+    ...(OWN_PIECE[game] ?? []),
     ...(boss && game === 'dodge' ? ['bigTrouble'] : []),
     ...(byTier ? [byTier] : []),
     ...(category ? [GROUP_PIECE[category]] : []),
@@ -282,6 +299,7 @@ export function piecesFor(scene: MusicScene): string[] {
     case 'select':
     case 'station':
     case 'briefing':
+    case 'opportunity':
       return [scene.place, 'andante'];
     case 'minigame':
       return scene.game ? minigamePieces(scene.game, scene.boss, scene.tier) : [];
@@ -377,6 +395,8 @@ export function planMusic(
   manifest: MusicManifest,
   now: number,
   stopSec?: number,
+  /** Start now (the card reveal's game piece), with no crossfade: the old one was already stopped. */
+  immediate = false,
 ): MusicPlan {
   const current = playing && manifest.pieces[playing.piece];
   if (!want) {
@@ -398,9 +418,9 @@ export function planMusic(
     kind: 'start',
     piece: want.piece,
     version: want.version,
-    at: playing && current ? nextBarLine(current, playing.startedAt, now) : now,
+    at: playing && current && !immediate ? nextBarLine(current, playing.startedAt, now) : now,
     volumes: volumesFor(piece, want.version),
-    fade: playing ? M.fade.piece : 0,
+    fade: playing && !immediate ? M.fade.piece : 0,
   };
 }
 

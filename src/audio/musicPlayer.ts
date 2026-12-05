@@ -227,6 +227,7 @@ class MusicPlayer {
       this.manifest,
       c.currentTime + LEAD,
       this.scene.stopSec,
+      this.scene.immediate,
     );
     const turn = ++this.turn;
     if (plan.kind === 'keep') {

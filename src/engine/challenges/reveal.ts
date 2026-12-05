@@ -108,6 +108,7 @@ export function revealTile(
       ...(early.shownTier ? { shownTier: early.shownTier } : {}),
       ...(early.alternative ? { alternative: early.alternative } : {}),
       ...(early.version !== undefined ? { version: early.version } : {}),
+      ...(shown ? { faceUp: true } : {}),
     });
     markLeader(state, tileId, leaderId);
     return;
@@ -208,6 +209,8 @@ export function openCard(
     challengeSpace?: boolean;
     version?: number;
     sitOut?: OpenChallenge['sitOut'];
+    /** Its card was face up on the map before anyone landed (47, section 3.1). */
+    faceUp?: boolean;
   },
 ): void {
   const here = hikersHere(state, tileId, hikerIds);
@@ -238,6 +241,7 @@ export function openCard(
       : {}),
     ...(picked.version !== undefined ? { version: picked.version } : {}),
     ...(picked.sitOut?.length ? { sitOut: picked.sitOut } : {}),
+    ...(picked.faceUp ? { faceUp: true as const } : {}),
   };
   const targets = card.kind === 'trial' ? pickTrialTargets(state, card, tileId) : undefined;
   if (targets) open.trial = targets;
@@ -245,7 +249,13 @@ export function openCard(
   for (const id of [card.id, ...(other ? [other.id] : [])]) {
     if (!state.usedCards.includes(id)) state.usedCards.push(id);
   }
-  pushEvent(state, { kind: 'challengeOpened', cardId: card.id, tileId });
+  pushEvent(state, {
+    kind: 'challengeOpened',
+    cardId: card.id,
+    tileId,
+    tier: at,
+    ...(picked.faceUp ? { faceUp: true as const } : {}),
+  });
 }
 
 /** After a challenge is resolved: open the next queued tile, if any. */
