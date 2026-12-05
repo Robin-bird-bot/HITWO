@@ -471,7 +471,7 @@ const travelPlannerIII: Hooks = {
  * A tier of a type with a Quality limit by the step's level (37-item-tiers.md,
  * section 3). An upgrade keeps the steps below it: their tiers keep their limits.
  */
-function craftPath(type: ItemType, ids: readonly string[]): Hooks[] {
+export function craftPath(type: ItemType, ids: readonly string[]): Hooks[] {
   return ids.map((id, i) => ({
     craftTier: (t, ctx) => (t === type && stepLevelOf(ctx.self, id) > 0 ? i + 2 : undefined),
     craftQualityLimit: (q, ctx) =>

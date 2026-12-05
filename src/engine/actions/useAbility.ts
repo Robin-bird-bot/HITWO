@@ -1,7 +1,13 @@
-import { abilitiesFor, abilityPeriod, effectContext, queryContext } from '../effects';
+import {
+  abilitiesFor,
+  abilityPeriod,
+  effectContext,
+  queryContext,
+  type AbilityDef,
+} from '../effects';
 import { RESOURCE_BY_ID } from '../../content/resources';
 import { pushEvent } from '../log';
-import type { Action, GameState } from '../types';
+import type { Action, GameState, Hiker } from '../types';
 import {
   findHiker,
   mustFindHiker,
@@ -14,6 +20,10 @@ type UseAbilityAction = Extract<Action, { type: 'useAbility' }>;
 
 const PERIOD_WORDS = { day: 'today', phase: 'this phase', biome: 'this section' } as const;
 
+/** Does using it now take the hiker's action? */
+const takesAction = (state: GameState, hiker: Hiker, ability: AbilityDef): boolean =>
+  !!ability.usesAction || !!ability.usesActionNow?.(queryContext(state, hiker));
+
 /** Using an ability is a free action: it doesn't use the hiker's phase. */
 export function validateUseAbility(state: GameState, action: UseAbilityAction): string | undefined {
   const hiker = findHiker(state, action.hikerId);
@@ -23,8 +33,8 @@ export function validateUseAbility(state: GameState, action: UseAbilityAction): 
   const found = abilitiesFor(state, hiker).find((a) => a.ability.id === action.abilityId);
   if (!found) return `${hiker.name} doesn’t have that ability.`;
   const { ability, usesLeft, choices } = found;
-  // One that takes the action, like crafting (Fur Trade).
-  if (ability.usesAction) {
+  // One that takes the action, like crafting (Fur Trade), or only at some levels (Psychologist II).
+  if (takesAction(state, hiker, ability)) {
     const busy = phaseActionReason(state, hiker, action);
     if (busy) return busy;
   }
@@ -72,6 +82,6 @@ export function applyUseAbility(state: GameState, action: UseAbilityAction): voi
     abilityId: ability.id,
     ...(action.choice === undefined ? {} : { choice: action.choice }),
   });
-  if (ability.usesAction) spendAction(state, hiker);
+  if (takesAction(state, hiker, ability)) spendAction(state, hiker);
   ability.apply(effectContext(state, hiker), action.choice);
 }

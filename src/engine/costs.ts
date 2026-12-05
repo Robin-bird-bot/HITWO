@@ -139,6 +139,7 @@ export function moveAllCost(
         phase: state.phase,
         line,
         via: 'moveAll',
+        size: brought.length + 1,
       },
       BALANCE.moveAll.perHikerAppetite,
     );

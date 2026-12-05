@@ -347,6 +347,7 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
   fireChallengeResult(state, open.tileId, {
     passed: anyPassed,
     hikerIds: here.map((h) => h.id),
+    passedIds: here.filter(passed).map((h) => h.id),
   });
 
   // A passing challenge nobody got past stays on the tile, face up.

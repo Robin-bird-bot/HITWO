@@ -14,9 +14,11 @@
 import {
   at,
   B,
+  crafts,
   lv,
   lvt,
   pct,
+  ROMAN,
   step,
   tree,
   type HikerTrees,
@@ -93,40 +95,6 @@ const leashOn = (level: number) =>
 const leashOff = (chance: number) =>
   `Each hiker Finn brings along has a ${pct(chance)} chance to cost no extra Appetite and not use their action.`;
 
-/**
- * Chef and Architect Paths (Gdog, Wink): a tier of a type, from Quality 2 or
- * less, then 3 or less, then any Quality (37-item-tiers.md, section 3).
- */
-function crafts(
-  at3: ReturnType<typeof step>,
-  who: string,
-  what: string,
-  names: readonly [string, string, string],
-): [TrailStep, TrailStep, TrailStep] {
-  const QL = B.qualityLimit;
-  const limit = (q: number) => (q >= 5 ? 'any Quality' : `Quality ${q} or less`);
-  // An upgrade is written out (42-phase-12e.md, section 11): the tier below at its top level, then the new one.
-  const one = (tier: number, roman: string, name: string, upgrades?: string): TrailStep => {
-    const below =
-      tier > 1 ? `${who} can craft Tier ${ROMAN[tier]} ${what} at any Quality, and ` : '';
-    const words = (q: number) =>
-      below
-        ? `${below}Tier ${roman} ${what} at ${limit(q)}.`
-        : `${who} can craft Tier ${roman} ${what} at ${limit(q)}.`;
-    return at3(tier as 1 | 2 | 3, name, {
-      step: upgrades ? 'upgrade' : 'new',
-      kind: 'passive',
-      ...(upgrades ? { upgrades, changed: [`Tier ${roman} ${what} at ${limit(QL[0]!)}`] } : {}),
-      text: words(QL[0]!),
-      levels: [lv(words(QL[1]!), limit(QL[1]!)), lv(words(QL[2]!), limit(QL[2]!))],
-    });
-  };
-  const a = one(1, 'II', names[0]);
-  const b = one(2, 'III', names[1], a.id);
-  const c = one(3, 'IV', names[2], b.id);
-  return [a, b, c];
-}
-
 const EC = B.efficientCrafter;
 const GB = B.garbage;
 const SG = B.singer;
@@ -154,7 +122,6 @@ const agilityLuck = (l: number) =>
 const mbaTop =
   'Caps are even more likely when Mom scavenges, and her Caps cards lean toward more Caps.';
 const mbaMore = (l: number) => `Caps cards she finds give ${at(B.mbaII.capsBonus, l)} more Caps.`;
-const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 const planText = (l: number) =>
   `When the party enters a new biome, Mom gains ${at(B.travelPlanner.resources, l)} random resources.`;
 const planItem = (l: number) => {

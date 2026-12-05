@@ -170,8 +170,8 @@ describe('the roster matches 07-characters.md', () => {
   it('the cats and the variants, from their tables', () => {
     for (const [cell, cls, slotText, traitText] of tableAfter('## Cats')) {
       const h = hikerNamed((cell ?? '').split(' "')[0] ?? '');
-      // Dec 5: a designed cat (Loki) has Skill Trails instead (48-hikers-games-and-gallery.md wins).
-      if (!h.locked) {
+      // Dec 5 (48, section 4): cats with Skill Trails have no slots, and classes from their paths.
+      if (DESIGNED_HIKERS.includes(h.id)) {
         expect(h.slots, h.name).toEqual([]);
         continue;
       }

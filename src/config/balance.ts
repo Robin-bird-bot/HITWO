@@ -1642,11 +1642,95 @@ export const BALANCE = {
     agilityFinn: {},
 
     // ── Madeline (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
-    madeline: {},
+    madeline: {
+      /**
+       * Therapist: once a day, this much Morale (at its levels 1–3) for
+       * everyone on her tile, her too, to gain `gain`. Wyatt's "3 / 2 Morale:
+       * +1 Morale / +1 more" read as three levels (Claude's call).
+       */
+      therapist: { morale: [3, 2, 2] as readonly number[], gain: [1, 1, 2] as readonly number[] },
+      /**
+       * Therapist II: the chance it also shortens every bad condition on her
+       * tile by 1. A condition counted in days or nights loses a day
+       * (Claude's call: there's no part of a day to take off).
+       */
+      therapistII: { chance: [0.35, 0.5, 0.75, 1] as readonly number[] },
+      /** Therapist III: used once every this many phases; level 2 makes them Happy this many phases (Claude's call: 1). */
+      therapistIII: { everyPhases: 2, happyPhases: 1 },
+      /** Psychologist: once a day, this much Energy and her action: this much XP for each hiker on her tile. */
+      psychologist: { energy: 3, xp: [2, 3, 4] as readonly number[] },
+      /** Psychologist II: its Energy at levels 1–3; from `freeFrom` it doesn't use her action. */
+      psychologistII: { energy: [2, 1, 1] as readonly number[], freeFrom: 3 },
+      /** Psychologist III: Inspired for 1 phase / 2 phases / a day. */
+      psychologistIII: {
+        inspired: [
+          { n: 1, unit: 'phases' },
+          { n: 2, unit: 'phases' },
+          { n: 1, unit: 'days' },
+        ] as readonly { n: number; unit: 'phases' | 'days' }[],
+      },
+      /** Family Trip: brought in a Move All with this many others or more (levels 1–2), the mover pays `discount` less Appetite. */
+      familyTrip: { others: [3, 2] as readonly number[], discount: 1 },
+      /** Family Trip II: the others brought along gain `appetite`, with this chance of 1 more (levels 1–3). */
+      familyTripII: { appetite: 1, more: [0, 0.25, 0.5] as readonly number[] },
+      /** Family Trip III: once a day (level 1) or once a phase (level 2), the leader keeps their action. */
+      familyTripIII: { perPhaseFrom: 2 },
+    },
     // ── Ben (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
-    ben: {},
+    ben: {
+      /**
+       * Dare Devil: after passing a challenge of this tier or higher, this
+       * chance (levels 1–3) of Motivated for `motivatedDays`. It happens once
+       * a day (II: another turn too); Dare Devil IV makes it this many times
+       * a phase (levels 1–2). Each pass that sets it off counts, Motivated or
+       * not (Claude's call).
+       */
+      dareDevil: { minTier: 3, chance: [0.5, 0.75, 1] as readonly number[], motivatedDays: 1 },
+      dareDevilIII: { freeSlots: 1 },
+      dareDevilIV: { perPhase: [1, 2] as readonly number[] },
+      /**
+       * Brat: at the start of each phase (Claude's call: when it happens), on a
+       * tile with this many others or more, they each lose `loss` Morale and
+       * Ben gains `gain` (levels 1–4). Brat II: with 2 others, then 1.
+       */
+      brat: {
+        others: 3,
+        loss: [2, 2, 1, 1] as readonly number[],
+        gain: [1, 2, 2, 3] as readonly number[],
+      },
+      bratII: { others: [2, 1] as readonly number[] },
+      /** Willpower: once a phase, this much Morale for this much Energy and Appetite (levels 1–5). */
+      willpower: {
+        morale: [4, 4, 3, 3, 3] as readonly number[],
+        energy: [1, 1, 1, 2, 2] as readonly number[],
+        appetite: [0, 1, 1, 1, 2] as readonly number[],
+      },
+      /**
+       * Willpower II: this much Luck (levels 1–4) at `atMorale` Morale or more;
+       * from level 2, Motivated for `motivatedPhases` after Willpower; from
+       * level 4, everyone on his tile too.
+       */
+      willpowerII: {
+        atMorale: 10,
+        luck: [1, 1, 2, 2] as readonly number[],
+        motivatedPhases: 1,
+        motivatedFrom: 2,
+        everyoneFrom: 4,
+      },
+    },
     // ── Coco (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
-    coco: {},
+    coco: {
+      /** Nocturnal: this much Luck at night (levels 1–2). */
+      nocturnal: { luck: [1, 2] as readonly number[] },
+      /** Nocturnal II: the chance a night without sleep costs her no Energy (levels 1–4). */
+      nocturnalII: { chance: [0.25, 0.5, 0.75, 1] as readonly number[] },
+      /** Nocturnal III: Motivated at the start of the night, for this many phases. */
+      nocturnalIII: { phases: 1 },
+      /** Mouser III: it also guards hikers this many lines from her. */
+      mouserIII: { reach: 1 },
+      /** Mouser IV: when Mouser stops one, Coco gains `energy` and the hiker it saved `saved` (levels 1–3). */
+      mouserIV: { energy: [1, 1, 2] as readonly number[], saved: [0, 1, 2] as readonly number[] },
+    },
   },
 
   /**

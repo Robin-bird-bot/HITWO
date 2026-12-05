@@ -42,7 +42,14 @@ import { resourceCount } from '../inventory';
 import { pushEvent } from '../log';
 import { hikersOnTile, isSheltered } from '../map';
 import { nextFloat, pick, roll } from '../rng';
-import { nightSafeItem, nightShield, packGuardedBy, suppliesGuarded } from '../effects';
+import {
+  guardNight,
+  nightSafeItem,
+  nightShield,
+  packGuardedBy,
+  suppliesGuarded,
+  type NightGuard,
+} from '../effects';
 import { neighborShelter } from '../items/shelters';
 import type {
   CardRolls,
@@ -137,6 +144,20 @@ function meets(state: GameState, h: Hiker, need: NightNeed): boolean {
       return need.maxOnTile === undefined || others + 1 <= need.maxOnTile;
     }
   }
+}
+
+/** What an outcome would do that a guard can stop (Mouser): take resources or items, injure, or give a condition. */
+export function outcomeDoes(outcome: NightOutcome): NightGuard[] {
+  const does = new Set<NightGuard>();
+  if (outcome.oneOf?.length) does.add('conditions');
+  for (const e of outcome.effects ?? []) {
+    if (e.op === 'loseResources' || e.op === 'swapResources' || e.op === 'loseEachResource')
+      does.add('resources');
+    else if (e.op === 'stealItems' || e.op === 'swapItemFar') does.add('items');
+    else if (e.op === 'injury') does.add('injuries');
+    else if (e.op === 'condition') does.add('conditions');
+  }
+  return [...does];
 }
 
 /** Can this outcome apply to this hiker right now? */
@@ -291,7 +312,19 @@ export function runNightEvent(state: GameState): void {
     if (!h || !onMap(h)) continue;
     const options = NIGHT_OUTCOMES[tier].filter((o) => canApply(state, h, o));
     if (!options.length) continue;
-    const { hit, entered } = applyOutcome(state, creature, pick(state.rng, options), h);
+    const outcome = pick(state.rng, options);
+    // A guard stops it (Coco's Mouser): nothing happens to this hiker tonight.
+    const guarded = guardNight(state, h, outcomeDoes(outcome));
+    if (guarded) {
+      pushEvent(state, {
+        kind: 'trait',
+        hikerId: guarded.guard.id,
+        trait: guarded.trait,
+        text: `${guarded.trait} kept ${creature.called} away from ${h.name}.`,
+      });
+      continue;
+    }
+    const { hit, entered } = applyOutcome(state, creature, outcome, h);
     hits.push(hit);
     // Chased onto a tile nobody had reached: its challenge opens in the morning.
     for (const e of entered) {

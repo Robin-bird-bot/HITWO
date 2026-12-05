@@ -140,3 +140,39 @@ export const lvt = (on: string, off: string, changed?: string): StepLevel => ({
 /** The words for a value at a step's level, from a BALANCE array. */
 export const at = (values: readonly number[], level: number): number =>
   values[Math.min(level, values.length) - 1] ?? 0;
+
+export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+
+/**
+ * Chef, Smith and Architect Paths (Gdog, Wink, Erin, Anni, Ben): a tier of a type, from Quality 2 or
+ * less, then 3 or less, then any Quality (37-item-tiers.md, section 3).
+ */
+export function crafts(
+  at3: ReturnType<typeof step>,
+  who: string,
+  what: string,
+  names: readonly [string, string, string],
+): [TrailStep, TrailStep, TrailStep] {
+  const QL = B.qualityLimit;
+  const limit = (q: number) => (q >= 5 ? 'any Quality' : `Quality ${q} or less`);
+  // An upgrade is written out (42-phase-12e.md, section 11): the tier below at its top level, then the new one.
+  const one = (tier: number, roman: string, name: string, upgrades?: string): TrailStep => {
+    const below =
+      tier > 1 ? `${who} can craft Tier ${ROMAN[tier]} ${what} at any Quality, and ` : '';
+    const words = (q: number) =>
+      below
+        ? `${below}Tier ${roman} ${what} at ${limit(q)}.`
+        : `${who} can craft Tier ${roman} ${what} at ${limit(q)}.`;
+    return at3(tier as 1 | 2 | 3, name, {
+      step: upgrades ? 'upgrade' : 'new',
+      kind: 'passive',
+      ...(upgrades ? { upgrades, changed: [`Tier ${roman} ${what} at ${limit(QL[0]!)}`] } : {}),
+      text: words(QL[0]!),
+      levels: [lv(words(QL[1]!), limit(QL[1]!)), lv(words(QL[2]!), limit(QL[2]!))],
+    });
+  };
+  const a = one(1, 'II', names[0]);
+  const b = one(2, 'III', names[1], a.id);
+  const c = one(3, 'IV', names[2], b.id);
+  return [a, b, c];
+}

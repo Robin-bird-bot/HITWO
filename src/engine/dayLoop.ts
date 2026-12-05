@@ -18,7 +18,14 @@ import { checkTrials } from './challenges/trials';
 import { BALANCE } from '../config/balance';
 import { recoverOvernight } from './abundance';
 import { tickConditions } from './conditions';
-import { computeCost, fireHook, firePhaseEnd, firePhaseStart, noSleepStat } from './effects';
+import {
+  computeCost,
+  fireHook,
+  firePhaseEnd,
+  firePhaseStart,
+  noSleepStat,
+  waivesNoSleep,
+} from './effects';
 import { pushEvent } from './log';
 import { advanceWeather } from './weather';
 import { changeStat } from './stats';
@@ -72,6 +79,17 @@ function takesCampDrains(h: Hiker): boolean {
 
 function noSleepDrain(state: GameState, h: Hiker): void {
   if (h.slept || !takesCampDrains(h)) return;
+  // Nocturnal II: a chance it costs nothing tonight.
+  const waived = h.status === 'active' ? waivesNoSleep(state, h) : undefined;
+  if (waived) {
+    pushEvent(state, {
+      kind: 'trait',
+      hikerId: h.id,
+      trait: waived,
+      text: `${h.name} missed sleep and lost no Energy.`,
+    });
+    return;
+  }
   const cost = computeCost(
     state,
     [h],

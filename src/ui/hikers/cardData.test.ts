@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CLASS_COLORS } from '../../content/classes';
 import { ROSTER, type RosterHiker } from '../../content/roster';
+import { TREES_BY_HIKER } from '../../content/trails/trees';
 import { CLASS_IDS } from '../../engine/types';
 import {
   bagWords,
@@ -134,11 +135,11 @@ describe('every hiker', () => {
         expect(c.locked, h.id).toBe(true);
         continue;
       }
-      // Dec 5: Boss & Gracie have 2 paths (48-hikers-games-and-gallery.md, section 2).
-      const paths = c.trees?.length ?? 0;
+      const paths = TREES_BY_HIKER.get(h.id)?.trees.length ?? 0;
       expect([2, 3], h.id).toContain(paths);
       expect(c.roles, h.id).toHaveLength(paths);
       expect(c.badges, h.id).toHaveLength(paths);
+      expect(c.trees, h.id).toHaveLength(paths);
       for (const t of c.trees ?? []) {
         for (const step of t.steps) expect(step.text, `${h.id} ${step.name}`).not.toMatch(/\[|\]/);
       }
@@ -188,6 +189,7 @@ describe('the card', () => {
     expect(card('bossGracie').collector).toEqual({ no: 19, of });
     expect(card('loki').collector).toEqual({ no: 20, of });
     expect(card('mitchell').collector).toBeUndefined();
+    expect(card('coco').collector).toEqual({ no: of, of });
   });
 
   it('in a spot, the path rows pick the starting trait; the picked one is marked', () => {

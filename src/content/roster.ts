@@ -252,9 +252,10 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'loki',
     startingBag: NO_KIT,
   }),
-  hiker('coco', 'Coco', 'cat', ['scout'], {
+  hiker('coco', 'Coco', 'cat', ['hardy', 'support'], {
     title: 'The Cat',
-    slots: slots('U nocturnal', 'U mouser', 'M aloof'),
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
+    slots: [],
     difficulty: 4,
     portrait: 'coco',
     startingBag: NO_KIT,
@@ -335,9 +336,10 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'nathan',
     startingBag: NO_KIT,
   }),
-  hiker('ben', 'Ben', 'human', ['hardy'], {
+  hiker('ben', 'Ben', 'human', ['challenger', 'hardy', 'smith'], {
     voice: 'man',
-    slots: slots('T thrillSeeker', 'T shrugOff', 'M thrillSeekerMorale'),
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
+    slots: [],
     difficulty: 3,
     startingBag: NO_KIT,
   }),
@@ -347,10 +349,11 @@ const ENTRIES: RosterHiker[] = [
     difficulty: 5,
     startingBag: NO_KIT,
   }),
-  hiker('madeline', 'Madeline', 'human', ['support', 'entertainer'], {
+  hiker('madeline', 'Madeline', 'human', ['support', 'academic', 'follower'], {
     voice: 'woman',
     title: 'The Crazy Therapist',
-    slots: slots('U therapist', 'U comedian', 'M extrovert'),
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
+    slots: [],
     difficulty: 4,
     portrait: 'madeline',
     // Phase 10.6: wine is switched off, so Trail Mix (Quality rolls as before).

@@ -136,6 +136,8 @@ export interface AmountQuery<K extends string> {
    * night extra (Light-Up Skechers, Trooper Mask).
    */
   parts?: { base: number; line: number; night: number };
+  /** Move All (moveAll.perHiker): how many hikers move together, the mover included (Family Trip). */
+  size?: number;
 }
 
 export type CostQuery = AmountQuery<CostKey>;
@@ -703,10 +705,7 @@ export interface Hooks {
    * A challenge on this hiker's tile was passed or failed, by these hikers
    * (one section: a hiker, or the whole party) (Thrill-Seeker, Soccer Mom).
    */
-  onChallengeResult?(
-    e: { passed: boolean; hikerIds: readonly HikerId[] },
-    ctx: EffectContext,
-  ): void;
+  onChallengeResult?(e: ChallengeResultEvent, ctx: EffectContext): void;
   /**
    * A stat change for someone on this hiker's tile, this hiker included (Show
    * Girl: Humans here get +1 from every Morale gain).
@@ -855,6 +854,29 @@ export interface Hooks {
    * resources ('take'), or bites, uses and durability too ('wear') (Carrier Dog III).
    */
   guardsPack?(what: 'take' | 'wear', ctx: QueryContext): boolean;
+  // ── Dec 5 hikers, group C (48-hikers-games-and-gallery.md, section 4) ──
+  /**
+   * What night events can't do to this hiker, wherever they are (Coco's
+   * Mouser: the step checks its own reach). Asked of every active hiker.
+   */
+  guardsNight?(target: Hiker, ctx: QueryContext): readonly NightGuard[] | undefined;
+  /** This hiker's guard stopped a night event reaching a hiker (Mouser IV). */
+  onNightGuard?(e: { targetId: HikerId }, ctx: EffectContext): void;
+  /** A night without sleep costs this hiker nothing this time (Nocturnal II's chance). Rolls now. */
+  skipsNoSleep?(ctx: EffectContext): boolean;
+}
+
+/** What a night event does that a guard can stop (Mouser). */
+export type NightGuard = 'resources' | 'items' | 'injuries' | 'conditions';
+
+/**
+ * A challenge passed or failed by these hikers. `passedIds`: the ones who
+ * passed, when they differ (a minigame); without it, all or none did.
+ */
+export interface ChallengeResultEvent {
+  passed: boolean;
+  hikerIds: readonly HikerId[];
+  passedIds?: readonly HikerId[];
 }
 
 /** A trait's move that doesn't use the action, and what it does to the cost. */
@@ -894,6 +916,8 @@ export interface AbilityDef {
   scavengeReroll?: true;
   /** Uses the hiker's action, like crafting (Fur Trade). */
   usesAction?: true;
+  /** Uses the action only now and then: at a step's lower levels (Psychologist II). */
+  usesActionNow?(ctx: QueryContext): boolean;
   /** Its choices are tiles: they can be picked on the map too (Rule Changer). */
   tileChoices?: true;
   /**
@@ -2025,6 +2049,32 @@ export function suppliesGuarded(state: GameState, hiker: Hiker): boolean {
   });
 }
 
+/**
+ * Does someone keep a night event from doing this to the hiker (Mouser)?
+ * The first guard found stops it, hears of it (Mouser IV), and is returned
+ * with the trait that did it.
+ */
+export function guardNight(
+  state: GameState,
+  target: Hiker,
+  does: readonly NightGuard[],
+): { guard: Hiker; trait: string } | undefined {
+  if (!does.length) return undefined;
+  for (const guard of state.hikers) {
+    if (guard.status !== 'active') continue;
+    const ctx = queryContext(state, guard);
+    const source = effectSourcesFor(state, guard).find((s) =>
+      s.hooks.guardsNight?.(target, ctx)?.some((g) => does.includes(g)),
+    );
+    if (!source) continue;
+    const ectx = effectContext(state, guard);
+    for (const s of effectSourcesFor(state, guard))
+      s.hooks.onNightGuard?.({ targetId: target.id }, ectx);
+    return { guard, trait: source.name };
+  }
+  return undefined;
+}
+
 /** Someone slept: everyone else on their tile hears of it (Cuddle Buddy). */
 export function fireTileSleep(state: GameState, sleeper: Hiker): void {
   for (const other of hikersOnTile(state, sleeper.tileId)) {
@@ -2450,6 +2500,12 @@ export function noSleepStat(state: GameState, hiker: Hiker): StatName {
   return 'energy';
 }
 
+/** The trait that makes tonight's missed sleep cost this hiker nothing, if one does (Nocturnal II). */
+export function waivesNoSleep(state: GameState, hiker: Hiker): string | undefined {
+  const ctx = effectContext(state, hiker);
+  return effectSourcesFor(state, hiker).find((s) => s.hooks.skipsNoSleep?.(ctx))?.name;
+}
+
 /** Can this hiker Sleep in the day (Day Napper)? */
 export function sleepsByDay(state: GameState, hiker: Hiker): boolean {
   const ctx = queryContext(state, hiker);
@@ -2584,7 +2640,7 @@ export function fireAction(state: GameState, hiker: Hiker, e: ActionHookEvent): 
 export function fireChallengeResult(
   state: GameState,
   tileId: TileId,
-  e: { passed: boolean; hikerIds: readonly HikerId[] },
+  e: ChallengeResultEvent,
 ): void {
   for (const hiker of hikersOnTile(state, tileId)) {
     const ctx = effectContext(state, hiker);
