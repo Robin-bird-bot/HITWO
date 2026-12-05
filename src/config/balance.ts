@@ -6014,6 +6014,7 @@ export const BALANCE = {
     /**
      * Snake Slots (47, section 6.3): up to 5 spins, the first free. The
      * table's weights; "nothing" by tier. The reels stop one after another.
+     * Dec 5 (48, section 6.9): the caps line pays [5], not 15. TODO(wyatt): 5.
      */
     snakeSlots: {
       spins: 5,
@@ -6028,7 +6029,7 @@ export const BALANCE = {
         snakes: 8,
       },
       nothing: { 1: 30, 2: 25, 3: 20, 4: 16, 5: 12 } as Readonly<Record<MgTier, number>>,
-      lotOfCaps: 15,
+      lotOfCaps: 5,
       fewCaps: 2,
       reelStopSec: [0.8, 1.2, 1.6] as const,
     },

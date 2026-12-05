@@ -11,6 +11,9 @@
  * - **Three snakes** steal back the last prize in the tray.
  * - The result is rolled when the lever's pulled; the reels stop on it,
  *   one after another.
+ * - Dec 5 (48-hikers-games-and-gallery.md, section 6.9): the caps line pays
+ *   [5], and the packing machine's sounds play for the spins and wins
+ *   (`winSize` and `teasing` say which).
  *
  * Pure and seeded.
  */
@@ -238,3 +241,35 @@ export function tick(s0: SnakeSlotsState, dt: number): SnakeSlotsState {
 }
 
 export const result = (s: SnakeSlotsState): MinigameResult => winsResult(s.turns.order, s.wins);
+
+/**
+ * How big a spin's win is, for its sound (the packing machine's row sounds):
+ * a jackpot (a Tier III item or a shelter), a big win, a small one, the
+ * snakes, or nothing.
+ */
+export type WinSize = 'jackpot' | 'big' | 'small' | 'snakes' | null;
+
+export function winSize(outcome: Outcome): WinSize {
+  switch (outcome) {
+    case 'tier3':
+    case 'shelter':
+      return 'jackpot';
+    case 'item':
+    case 'lotOfCaps':
+    case 'big':
+      return 'big';
+    case 'small':
+    case 'fewCaps':
+      return 'small';
+    case 'snakes':
+      return 'snakes';
+    case 'nothing':
+      return null;
+  }
+}
+
+/** The tease (as on the packing machine): the first two reels match and the third still spins. */
+export const teasing = (s: SnakeSlotsState): boolean => {
+  const sp = s.spinning;
+  return !!sp && s.time >= sp.stops[1] && s.time < sp.stops[2] && sp.symbols[0] === sp.symbols[1];
+};

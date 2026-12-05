@@ -2,7 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { seedRng } from '../../engine/rng';
 import { snakeSlotsBot } from './bot';
-import { canSpin, cashOut, newSnakeSlots, result, spin, tick, type SnakeSlotsState } from './logic';
+import {
+  canSpin,
+  cashOut,
+  newSnakeSlots,
+  result,
+  spin,
+  teasing,
+  tick,
+  winSize,
+  type Outcome,
+  type SnakeSlotsState,
+} from './logic';
 
 const SS = BALANCE.minigames.snakeSlots;
 const POOL = ['wood', 'fish', 'stone'];
@@ -39,14 +50,14 @@ describe('Snake Slots', () => {
       ...s,
       tray: [
         { kind: 'caps', n: 2 },
-        { kind: 'caps', n: 15 },
+        { kind: 'caps', n: SS.lotOfCaps },
       ],
     };
     s = spin(s);
     s = { ...s, spinning: { ...s.spinning!, outcome: 'snakes', prize: { kind: 'nothing' } } };
     s = stop(s);
     expect(s.tray).toEqual([{ kind: 'caps', n: 2 }]);
-    expect(s.last?.stolen).toEqual({ kind: 'caps', n: 15 });
+    expect(s.last?.stolen).toEqual({ kind: 'caps', n: SS.lotOfCaps });
   });
 
   it('cash out banks the tray; the fifth spin cashes out on its own', () => {
@@ -72,5 +83,56 @@ describe('Snake Slots', () => {
       s = tick(s, 0.05);
     }
     expect(s.over).toBe(true);
+  });
+
+  it('Dec 5: the caps line pays 5, and no spin pays more caps than that', () => {
+    expect(SS.lotOfCaps).toBe(5);
+    for (let seed = 1; seed <= 300; seed++) {
+      const s = spin(newSnakeSlots({ tier: 5, pool: POOL, packs: {} }, ['a'], seed));
+      const prize = s.spinning!.prize;
+      if (prize.kind === 'caps') expect(prize.n).toBeLessThanOrEqual(5);
+      if (s.spinning!.outcome === 'lotOfCaps') expect(prize).toEqual({ kind: 'caps', n: 5 });
+    }
+  });
+
+  it('each win plays a packing row sound by its size', () => {
+    const sizes = Object.fromEntries(
+      (
+        [
+          'tier3',
+          'shelter',
+          'item',
+          'lotOfCaps',
+          'big',
+          'small',
+          'fewCaps',
+          'snakes',
+          'nothing',
+        ] as Outcome[]
+      ).map((o) => [o, winSize(o)]),
+    );
+    expect(sizes).toEqual({
+      tier3: 'jackpot',
+      shelter: 'jackpot',
+      item: 'big',
+      lotOfCaps: 'big',
+      big: 'big',
+      small: 'small',
+      fewCaps: 'small',
+      snakes: 'snakes',
+      nothing: null,
+    });
+  });
+
+  it('teases while the first two reels match and the third still spins', () => {
+    let s = spin(newSnakeSlots({ tier: 1, pool: POOL, packs: {} }, ['a'], 7));
+    s = { ...s, spinning: { ...s.spinning!, symbols: ['seven', 'seven', 'tent'] } };
+    expect(teasing(s)).toBe(false);
+    s = tick(s, SS.reelStopSec[1] + 0.01);
+    expect(teasing(s)).toBe(true);
+    const odd = { ...s, spinning: { ...s.spinning!, symbols: ['seven', 'tent', 'tent'] as const } };
+    expect(teasing(odd)).toBe(false);
+    s = tick(s, SS.reelStopSec[2]);
+    expect(teasing(s)).toBe(false);
   });
 });
