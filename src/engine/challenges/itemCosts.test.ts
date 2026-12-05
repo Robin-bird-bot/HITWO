@@ -199,15 +199,12 @@ describe('cards that were waiting on items', () => {
   it('Abandoned Ranger Station: now and then a blueprint', () => {
     let found = 0;
     for (let seed = 1; seed <= 30; seed++) {
+      // Its footlocker (47, section 6.6): a tool, clothing item or blueprint.
       let s = opened('abandoned-ranger-station', () => {}, seed);
-      const energy: Gift = { kind: 'stat', req: 0, from: 'ash', stat: 'energy', count: 6 };
-      s = run(
-        s,
-        resolve(
-          { hikerId: 'ash', pay: true, gifts: [energy] },
-          { hikerId: 'birch', pay: true, gifts: [] },
-        ),
-      );
+      s = run(s, {
+        type: 'resolveMinigameOpportunity',
+        wins: { ash: { items: ['gear'] }, birch: {} },
+      });
       if (s.log.some((e) => e.kind === 'blueprintFound')) {
         found += 1;
         expect(hiker(s, 'ash').blueprints?.length).toBeGreaterThan(0);

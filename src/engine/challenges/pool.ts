@@ -100,6 +100,8 @@ const nodesFit = (card: ChallengeDef, tile: Tile) =>
 /** Can this card go on this tile (at its tier), as far as anyone can tell ahead? */
 export function fitsTile(card: ChallengeDef, state: GameState, tile: Tile, tier: number): boolean {
   if (card.kind !== 'challenge' || notPlayableYet(card) || card.risk) return false;
+  // A card for one biome fits nowhere else (47-opportunities-and-new-challenges.md, section 9.3).
+  if (card.biomes && !card.biomes.includes(state.section.biome)) return false;
   if (card.tier > tier) return false;
   if (!nodesFit(card, tile)) return false;
   return (card.gates ?? []).every((g) => gateAhead(g, state));
@@ -186,6 +188,11 @@ export function placePool(state: GameState): void {
       if (!pool.includes(c) && seat(c, new Set())) pool.push(c);
     }
   };
+  // The biome's own cards first, so each biome reliably shows them (47, section 9.3).
+  fill(
+    usable.filter((c) => c.biomes?.includes(state.section.biome)),
+    size,
+  );
   fill(
     usable.filter((c) => !c.minigame),
     wantCost,

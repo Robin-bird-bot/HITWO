@@ -294,27 +294,27 @@ export function EndScreen({
                     {r.passed ? 'PASSED' : 'FAILED'}
                   </span>
                 )}
-                {r.gain !== undefined ? (
+                {/* In a run, what really happened as chips (an opportunity's winnings too,
+                    47 section 5.5); the testing tab shows the game's own words. */}
+                {changes && fit.shown.length > 0 ? (
+                  <span className={styles.losses}>
+                    {fit.shown.map((c) => (
+                      <ChangeChip key={c.key} c={c} />
+                    ))}
+                    {fit.more > 0 && (
+                      <span className={styles.loss} style={{ color: g(7) }}>
+                        <b>+{fit.more} MORE</b>
+                      </span>
+                    )}
+                  </span>
+                ) : r.gain !== undefined ? (
                   <span
                     className={styles.cost}
-                    style={{ color: r.gain === 'NOTHING' ? g(7) : g(9) }}
+                    style={{ color: r.gain === 'NOTHING' || changes ? g(7) : g(9) }}
                   >
-                    {r.gain}
+                    {changes ? 'NOTHING' : r.gain}
                   </span>
-                ) : changes ? (
-                  fit.shown.length > 0 && (
-                    <span className={styles.losses}>
-                      {fit.shown.map((c) => (
-                        <ChangeChip key={c.key} c={c} />
-                      ))}
-                      {fit.more > 0 && (
-                        <span className={styles.loss} style={{ color: g(7) }}>
-                          <b>+{fit.more} MORE</b>
-                        </span>
-                      )}
-                    </span>
-                  )
-                ) : (
+                ) : changes ? null : (
                   r.cost && (
                     <span className={styles.cost} style={{ color: g(7) }}>
                       {r.cost}

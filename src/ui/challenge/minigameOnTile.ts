@@ -30,6 +30,8 @@ import type { Spent } from '../../minigames/prepare';
 import type { MinigameHiker, MinigameResult, Tier } from '../../minigames/types';
 import { minigameHiker } from '../../minigames/hikers';
 import { cardText } from './cardText';
+import { BALANCE } from '../../config/balance';
+import { RESOURCES } from '../../content/resources';
 import { posterFor } from '../reveal/posterPath';
 import { changesBetween, type Change } from '../../engine/changes';
 
@@ -57,27 +59,67 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
     /^If (failed|caught):\s*/i,
     '',
   );
+  const opportunity = card.kind === 'opportunity';
   return {
     id: card.id,
     name: card.name,
+    ...(opportunity ? { kind: 'opportunity' as const } : {}),
     tier,
     who: here.map((h) => h.name).join(', '),
     flavor: card.descriptionPlaceholder ? '' : card.description,
     ...(sitOutLine(state, open) ? { note: sitOutLine(state, open) } : {}),
     ...(poster ? { poster } : {}),
     minigame: card.minigame.game,
-    settings: minigameSettings(card, open),
+    settings: {
+      ...minigameSettings(card, open),
+      // An opportunity's resource prizes come from this biome's resources (47, section 5.4).
+      ...(opportunity ? { resources: biomeResourceIds(state).join(',') } : {}),
+    },
     game: { name: game?.name ?? card.name, line: game?.description ?? '' },
     ...(CHALLENGE_OPTIONS[card.id] ? { options: CHALLENGE_OPTIONS[card.id] } : {}),
-    ifHit: [
-      {
-        who: 'each',
-        // Fly Swatter's bites cost every hiker, pass or fail (47, section 1.3).
-        label: card.minigame.perFly ? 'Each hiker:' : 'Each hiker who fails:',
-        value: fail.charAt(0).toUpperCase() + fail.slice(1),
-      },
-    ],
+    ifHit: opportunity
+      ? [{ who: 'each', label: 'Each hiker keeps:', value: 'what they win' }]
+      : [
+          {
+            who: 'each',
+            // Fly Swatter's bites cost every hiker, pass or fail (47, section 1.3).
+            label: card.minigame.perFly ? 'Each hiker:' : 'Each hiker who fails:',
+            value: fail.charAt(0).toUpperCase() + fail.slice(1),
+          },
+        ],
     ...(free ? { free } : {}),
+  };
+}
+
+/** The biome's resources (those it gives at all), for an opportunity's prizes. */
+export function biomeResourceIds(state: GameState): string[] {
+  const weights = BALANCE.biomes.resourceWeights[state.section.biome] ?? {};
+  return RESOURCES.filter((r) => (weights[r.id] ?? 1) > 0).map((r) => r.id);
+}
+
+/**
+ * The action a finished game becomes: a challenge's pass and fail, or an
+ * opportunity's winnings (47-opportunities-and-new-challenges.md, section 5.4).
+ */
+export function finishAction(
+  state: GameState,
+  result: MinigameResult,
+  spent: readonly Spent[],
+  skipped: boolean,
+): Action {
+  const open = state.challenge;
+  const card = open && openMinigameCard(open);
+  if (card?.kind === 'opportunity') {
+    return {
+      type: 'resolveMinigameOpportunity',
+      wins: { ...(result.wins ?? {}) },
+      ...(result.order ? { order: [...result.order] } : {}),
+    };
+  }
+  return {
+    type: 'resolveMinigameChallenge',
+    outcome: outcomeOf(result, skipped),
+    spent: spendsOf(spent),
   };
 }
 

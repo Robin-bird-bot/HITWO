@@ -70,6 +70,8 @@ export interface RevealCard {
   game?: string;
   /** The game's music, which starts as it finishes flipping (or at its pick). */
   music?: MusicScene;
+  /** A badge on the face: Hot Springs' "4 SOAKS" (47, section 7.8). */
+  badge?: string;
 }
 
 interface Point {
@@ -123,6 +125,7 @@ export function CardFace({ card }: { card: RevealCard }) {
         />
       </div>
       <span className={styles.numeral}>{tierLabel(card.tier)}</span>
+      {card.badge && <span className={styles.badge}>{card.badge}</span>}
       <span className={styles.ribbon}>
         <span className={styles.ribbonText}>{card.name.toUpperCase()}</span>
       </span>
@@ -179,6 +182,8 @@ export function CardReveal({
   const fired = useRef(new Set<Cue>());
   const liftStart = useRef<number | null>(null);
   const doneRef = useRef(false);
+  /** The press that skipped: its click doesn't open the card too. */
+  const skippedPress = useRef(false);
   const latest = useRef({ cards, onOpen, onDone, onPick, picked, hikerId, fit });
   useLayoutEffect(() => {
     latest.current = { cards, onOpen, onDone, onPick, picked, hikerId, fit };
@@ -367,8 +372,22 @@ export function CardReveal({
       role="dialog"
       aria-modal="true"
       aria-label={label}
+      // A press skips at once; opening waits for the whole click, so the
+      // release can't land on the window coming in under the card. A click
+      // whose press skipped doesn't open too.
       onPointerDown={(e) => {
         e.stopPropagation();
+        const input = revealPress(inputState(), 'back');
+        if (input !== 'skip') return;
+        skippedPress.current = true;
+        act(input);
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (skippedPress.current) {
+          skippedPress.current = false;
+          return;
+        }
         act(revealPress(inputState(), 'back'));
       }}
     >
@@ -402,8 +421,12 @@ export function CardReveal({
               aria-label={card.name}
               tabIndex={-1}
               onPointerEnter={() => split && settled && setChosen(i)}
-              onPointerDown={(e) => {
+              onClick={(e) => {
                 e.stopPropagation();
+                if (skippedPress.current) {
+                  skippedPress.current = false;
+                  return;
+                }
                 act(revealPress(inputState(), i));
               }}
             >

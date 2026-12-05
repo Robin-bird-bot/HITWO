@@ -10,6 +10,12 @@
  *   gets harder, each tile only once (Predator's Den).
  * - revealConnected: reveal a connected tile's card, with a chance of injury
  *   (Old Firewatch Tower).
+ * - take: the presser gets these, with their own numbers for the press (Nap
+ *   Time, the Berries, the Pill, Airlift; 47, section 7).
+ * - go: the presser goes through when it closes (Secret Tunnel).
+ *
+ * Every per-hiker press uses that hiker's go at the opportunity (47, section
+ * 5.2: one use each); a hiker who has used it can't press again.
  *
  * Kinds are data (ButtonDef); nothing here names a card.
  */
@@ -19,12 +25,12 @@ import { adjacentTileIds } from '../map';
 import { pick, roll, weightedPick } from '../rng';
 import { addInjury, changeStat } from '../stats';
 import type { Action, GameState, Hiker, HikerId, Tile } from '../types';
-import { applyEffects } from './applyEffects';
+import { applyEffects, immovable } from './applyEffects';
 import { challengeHikers, openCardDef, paidCause } from './resolve';
 import { tileTier } from './pick';
 import { isRevealed } from '../wonders/wonders';
-import { cardShown, revealCardOn } from './reveal';
-import { chanceOf, rollValue } from './rolls';
+import { cardShown, revealCardOn, revealTile } from './reveal';
+import { chanceOf, rollCard, rollValue } from './rolls';
 import type { ButtonDef, ChallengeDef } from './types';
 
 type PressAction = Extract<Action, { type: 'pressButton' }>;
@@ -89,6 +95,11 @@ export function validatePress(state: GameState, action: PressAction): string | u
   if (button.per === 'hiker' && !hiker) return 'Pick a hiker on this tile.';
   const left = pressesLeft(state, button, action.hikerId);
   if (left !== undefined && left <= 0) return 'No presses left.';
+  // One use each: a hiker who used it before (or pressed once here) is done.
+  const once = button.kind === 'take' || button.kind === 'go';
+  if (hiker && (once || !(open.presses?.[pressKey(button, hiker.id)] ?? 0))) {
+    if (open.usedBy?.includes(hiker.id)) return `${hiker.name} has already used this.`;
+  }
   switch (button.kind) {
     case 'slots': {
       const pay = button.pay[Number(action.choice ?? 0)];
@@ -114,6 +125,11 @@ export function validatePress(state: GameState, action: PressAction): string | u
       const ok = revealableFrom(state, hiker).some((t) => t.id === action.choice);
       return ok ? undefined : 'Pick a connected tile nobody has landed on.';
     }
+    case 'take':
+      if (card.moves && hiker && immovable(hiker)) return `${hiker.name} can’t be moved right now.`;
+      return undefined;
+    case 'go':
+      return hiker && immovable(hiker) ? `${hiker.name} can’t be moved right now.` : undefined;
     case 'buy':
       return undefined;
   }
@@ -124,7 +140,16 @@ export function applyPress(state: GameState, action: PressAction): void {
   if (!open || !card || !button) throw new Error('applyPress: no button');
   const key = pressKey(button, action.hikerId);
   open.presses = { ...open.presses, [key]: (open.presses?.[key] ?? 0) + 1 };
+  // A per-hiker press uses their go at it (47, section 5.2).
+  if (hiker && card.kind === 'opportunity') {
+    open.usedBy = [...new Set([...(open.usedBy ?? []), hiker.id])];
+  }
   const here = challengeHikers(state, open);
+  /** This press's own numbers (Predator's Den: 1–4 Appetite each press). */
+  const pressRolls = () =>
+    hiker
+      ? rollCard(state.rng, card, [hiker], open.scale, undefined, open.shownTier ?? open.tier)
+      : open.rolls;
   const log = (note: string, extra: { easier?: string; harder?: string } = {}) =>
     pushEvent(state, {
       kind: 'pressed',
@@ -134,12 +159,8 @@ export function applyPress(state: GameState, action: PressAction): void {
       note,
       ...extra,
     });
-  const give = (to: Hiker[], effects: ChallengeDef['penalty']) =>
-    applyEffects(
-      state,
-      { card, tileId: open.tileId, targets: to, onTile: here, rolls: open.rolls },
-      effects,
-    );
+  const give = (to: Hiker[], effects: ChallengeDef['penalty'], rolls = open.rolls) =>
+    applyEffects(state, { card, tileId: open.tileId, targets: to, onTile: here, rolls }, effects);
 
   switch (button.kind) {
     case 'buy': {
@@ -179,7 +200,7 @@ export function applyPress(state: GameState, action: PressAction): void {
       return;
     }
     case 'raiseRandom': {
-      if (hiker) give([hiker], button.gives);
+      if (hiker) give([hiker], button.gives, pressRolls());
       const tile = pick(
         state.rng,
         unrevealedTiles(state).filter((t) => !t.denRaised),
@@ -187,6 +208,19 @@ export function applyPress(state: GameState, action: PressAction): void {
       tile.tierBonus = (tile.tierBonus ?? 0) + 1;
       tile.denRaised = true;
       log('a tile somewhere got harder', { harder: tile.id });
+      return;
+    }
+    case 'take': {
+      if (!hiker) return;
+      const { entered } = give([hiker], button.gives, pressRolls());
+      log('took it');
+      for (const e of entered) revealTile(state, e.tileId, e.hikerIds);
+      return;
+    }
+    case 'go': {
+      if (!hiker) return;
+      open.going = [...new Set([...(open.going ?? []), hiker.id])];
+      log('will go through');
       return;
     }
     case 'revealConnected': {

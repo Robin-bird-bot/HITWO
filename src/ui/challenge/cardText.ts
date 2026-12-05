@@ -60,6 +60,14 @@ function fill(card: CardDef, name: string, opts: TextOptions): string | undefine
   if (name === 'flies') {
     return String(BALANCE.minigames.flySwatter.fliesAllowed[Math.max(1, Math.min(5, tier)) as 1]);
   }
+  // Hot Springs' soaks: rolled when it's found, 3–8 before (47, section 7.8).
+  if (name === 'soaks') {
+    const counts = Object.keys(BALANCE.opportunities.hotSprings.soaks).map(Number);
+    const rolled = opts.rolls?.x.soaks;
+    return rolled !== undefined
+      ? String(rolled)
+      : rangeText([Math.min(...counts), Math.max(...counts)]);
+  }
   const def = card.rolls?.[name];
   if (!def) return undefined;
   const range = rangeText(

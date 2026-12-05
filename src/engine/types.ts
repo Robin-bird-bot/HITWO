@@ -133,6 +133,14 @@ export interface Tile {
     hidden?: true;
     /** A minigame challenge's version, picked by the tile (24-challenges-reset.md, section 4). */
     version?: number;
+    /**
+     * An opportunity left face up (47-opportunities-and-new-challenges.md,
+     * section 5.2): the hikers who've used it. A hiker who lands here and
+     * isn't on the list gets it; one who is passes through.
+     */
+    usedBy?: HikerId[];
+    /** Hot Springs (47, section 7.8): soaks left, for anyone; gone at none. */
+    soaks?: number;
   };
   /** No card here: a quiet tile (Phase 10.6 difficulty), or a Fire Flower burned it away. */
   quiet?: true;
@@ -839,6 +847,12 @@ export interface OpenChallenge {
    * no "!" and no sting (47-opportunities-and-new-challenges.md, section 3.1).
    */
   faceUp?: true;
+  /** An opportunity (47, section 5.2): the hikers who've used it, this time or before. */
+  usedBy?: HikerId[];
+  /** Secret Tunnel: the hikers who'll go through together when it closes. */
+  going?: HikerId[];
+  /** Hot Springs: soaks left (47, section 7.8). */
+  soaks?: number;
   /** A Trial's targets, picked when it's revealed so the pop-up can show them. */
   trial?: { targetTile?: TileId; resource?: ResourceId; itemType?: ItemTypeName };
   /** Button opportunities: presses so far, by button (and hiker, for per-hiker buttons). */
@@ -1163,6 +1177,12 @@ export type Action =
   | { type: 'resolveChallenge'; sections: ChallengeSection[] }
   /** Finishes a minigame challenge (25-challenges-on-the-map.md, section 3): how it went, and what Prepare spent. */
   | import('./challenges/minigame').ResolveMinigameAction
+  /** A minigame opportunity's winnings (47-opportunities-and-new-challenges.md, section 5.4). */
+  | import('./challenges/opportunity').ResolveOpportunityAction
+  /** DONE on a one-button opportunity (47, section 7.1). */
+  | import('./challenges/opportunity').CloseOpportunityAction
+  /** Hot Springs: a soak, the hiker's action for the phase (47, section 7.8). */
+  | import('./challenges/opportunity').SoakAction
   /** The Trail Infoboard's tip boxes (25-challenges-on-the-map.md, section 2). */
   | import('./challenges/infoboard').InfoboardAction
   /** On a Choice space: which of the two challenges the party takes on. */
@@ -1723,6 +1743,8 @@ export type GameEventBody =
     }
   /** On a Choice space, the party picked one challenge over the other. */
   | { kind: 'challengeChosen'; cardId: string; over: string }
+  /** A hiker soaked in the hot springs (47-opportunities-and-new-challenges.md, section 7.8). */
+  | { kind: 'soaked'; hikerId: HikerId; cardId: string }
   /** What a card gave: resources or items to a hiker, or caps to the purse. */
   | {
       kind: 'gained';

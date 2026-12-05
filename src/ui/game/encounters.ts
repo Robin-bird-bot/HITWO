@@ -5,18 +5,21 @@
  * or the Trail Infoboard (the trailhead, while the biome has a pool). Two
  * at once (a Trader on the trailhead) sit side by side.
  *
- * A hiker who can't use it now (passed out) gets none. Hot Springs joins
- * with the opportunities (section 7.8).
+ * - **Hot Springs** (section 7.8) with soaks left: "SOAK IN THE HOT SPRINGS
+ *   · 3 LEFT", for a hiker who still has their action this phase.
+ *
+ * A hiker who can't use it now (passed out) gets none.
  */
+import { CARDS } from '../../content';
 import type { GameState, Hiker } from '../../engine';
 import type { IconName } from '../icons/paths';
 import { FEATURE_LOOK } from '../map/looks';
 
-export type EncounterKind = 'merchant' | 'trader' | 'infoboard';
+export type EncounterKind = 'merchant' | 'trader' | 'infoboard' | 'hotSprings';
 
 export interface Encounter {
   kind: EncounterKind;
-  /** VISIT THE MERCHANT, VISIT THE TRADER, READ THE INFOBOARD. */
+  /** VISIT THE MERCHANT, VISIT THE TRADER, READ THE INFOBOARD, SOAK IN THE HOT SPRINGS · 3 LEFT. */
   label: string;
   icon: IconName;
 }
@@ -35,6 +38,16 @@ export function encountersFor(state: GameState, hiker: Hiker | null | undefined)
   }
   if (tile.id === state.section.trailheadId && (state.section.pool ?? []).length > 0) {
     out.push({ kind: 'infoboard', label: 'READ THE INFOBOARD', icon: 'sign' });
+  }
+  const placed = tile.revealedCard;
+  const card = placed && CARDS[placed.cardId];
+  const soaks = placed?.soaks ?? 0;
+  if (card?.kind === 'opportunity' && card.soaks && soaks > 0 && !hiker.acted) {
+    out.push({
+      kind: 'hotSprings',
+      label: `SOAK IN THE HOT SPRINGS · ${soaks} LEFT`,
+      icon: 'flame',
+    });
   }
   return out;
 }

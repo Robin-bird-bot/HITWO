@@ -1021,10 +1021,26 @@ export const BALANCE = {
 
   /** Opportunities (Nov 6 update). TODO(wyatt): first guesses where the doc gives no number. */
   opportunities: {
-    /** Snake Slots: "a lot of caps", "a few caps" and "several resources". */
-    slots: { lotOfCaps: 15, fewCaps: 2, severalResources: 3 },
     /** How long Mysterious Berries' random negative condition and Citro Tub's Energized last. */
     conditionDays: 1,
+    /**
+     * Predator's Den (47-opportunities-and-new-challenges.md, section 7.6):
+     * each press gives a random 1–4 Appetite (Wyatt), up to 3 presses a hiker.
+     */
+    predatorsDen: { appetite: [1, 4] as const, presses: 3 },
+    /**
+     * Hot Springs (47, section 7.8; Wyatt, Dec 4 evening): a soak is the
+     * hiker's action for the phase and gives 2 Energy, 3 Morale and
+     * Refreshed for `refreshedDays`; the spring has 3–8 soaks in all, rolled
+     * when it's found, by these weights (4 the most likely, 8 rare).
+     * TODO(wyatt): Refreshed's [1 day], and the weights [15, 35, 20, 15, 10, 5].
+     */
+    hotSprings: {
+      energy: 2,
+      morale: 3,
+      refreshedDays: 1,
+      soaks: { 3: 15, 4: 35, 5: 20, 6: 15, 7: 10, 8: 5 } as Readonly<Record<number, number>>,
+    },
   },
 
   /** Wonders (Nov 6 update, 3). TODO(wyatt): first guesses (approved Nov 6). */

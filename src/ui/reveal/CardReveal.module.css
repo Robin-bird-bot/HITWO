@@ -125,6 +125,20 @@
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
 }
 
+/* Hot Springs' soaks, top left. */
+.badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 5px 9px;
+  border: 2px solid #fbf4e2;
+  background: var(--tone);
+  color: #fbf4e2;
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+
 /* The name's ribbon, across the poster's foot, with notched ends. */
 .ribbon {
   position: absolute;

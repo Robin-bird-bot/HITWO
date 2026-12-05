@@ -41,7 +41,8 @@ export function notPlayableYet(card: CardDef): string | undefined {
     if (card.enabled === false) return 'Trials are switched off for now.';
     return card.goal.kind === 'off' ? card.goal.waitingOn : undefined;
   }
-  if (card.kind === 'challenge' && card.enabled === false) return 'Switched off for now.';
+  // Cost cards, and the opportunities switched off (47-opportunities-and-new-challenges.md, section 5.1).
+  if (card.enabled === false) return 'Switched off for now.';
   return card.waitingOn;
 }
 
@@ -75,6 +76,10 @@ export function cardFits(
   tier: Tier,
 ): boolean {
   if (notPlayableYet(card)) return false;
+  // A card for one biome fits nowhere else (47-opportunities-and-new-challenges.md, section 9.3).
+  if (card.kind !== 'trial' && card.biomes && !card.biomes.includes(state.section.biome)) {
+    return false;
+  }
   // Opportunities are written for Tier I and can appear at any tier; a
   // challenge from its "From" tier on (24-challenges-reset.md, section 4).
   if (card.kind === 'trial' ? card.tier !== tier : card.tier > tier) return false;

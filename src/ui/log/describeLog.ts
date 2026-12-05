@@ -3,6 +3,7 @@
  * A move and the stat costs that follow it become one line:
  * "Hiker 1 moved to Creek (−1 Appetite)."
  */
+import { BALANCE } from '../../config/balance';
 import { chipsOf, stripLine } from '../panels/gainStrips';
 import { MORALE_TYPES } from '../../content/moraleTypes';
 import { CARDS, CONDITIONS, ITEMS } from '../../content';
@@ -752,10 +753,22 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
             ? `${who} pulled and won ${e.note}`
             : button?.kind === 'buy'
               ? `the party ${e.note}${e.note.startsWith('paid') ? ' for a resource' : ''}`
-              : button?.kind === 'revealConnected'
+              : button?.kind === 'revealConnected' ||
+                  button?.kind === 'take' ||
+                  button?.kind === 'go'
                 ? `${who} ${e.note}`
                 : e.note;
         lines.push({ id: e.id, text: `${cardName}: ${text}.`, tone: 'challenge' });
+        break;
+      }
+      case 'soaked': {
+        // 47-opportunities-and-new-challenges.md, section 7.8.
+        const H = BALANCE.opportunities.hotSprings;
+        lines.push({
+          id: e.id,
+          text: `${name(e.hikerId)} soaked in the hot springs: +${H.energy} Energy, +${H.morale} Morale, Refreshed.`,
+          tone: 'challenge',
+        });
         break;
       }
       case 'infoboardPin':

@@ -138,7 +138,7 @@ describe('opportunities, Wonders and Trials still match docs/design/04-challenge
     return out;
   }
 
-  it('has 25 Trials, 7 Wonders and 17 opportunities, each with its picture', () => {
+  it('has 25 Trials, 7 Wonders and 17 opportunities, each with its picture (and 47’s four new ones)', () => {
     const rows = docRows();
     expect(TRIALS).toHaveLength(25);
     expect(rows.filter((r) => r.table === 'trials')).toHaveLength(25);
@@ -150,7 +150,17 @@ describe('opportunities, Wonders and Trials still match docs/design/04-challenge
     expect(opportunities).toHaveLength(17);
     expect([...WONDER_ART].sort()).toEqual([...wonders].sort());
     expect([...OPPORTUNITY_ART].sort()).toEqual([...opportunities].sort());
-    expect(OPPORTUNITIES.map((o) => `${o.id}.jpg`).sort()).toEqual([...opportunities].sort());
+    // 47 (December 4) adds four with no picture yet: they show the placeholder poster.
+    expect(
+      OPPORTUNITIES.filter((o) => o.art)
+        .map((o) => `${o.id}.jpg`)
+        .sort(),
+    ).toEqual([...opportunities].sort());
+    expect(
+      OPPORTUNITIES.filter((o) => !o.art)
+        .map((o) => o.id)
+        .sort(),
+    ).toEqual(['hot-springs', 'pinecone-plinko', 'resource-memory', 'roccos-shell-game']);
     // Trials that share a name with a new card keep "-trial" on their id (and their art).
     for (const t of TRIALS) expect(t.artFile ?? t.id).toBe(slug(t.name));
   });
@@ -217,8 +227,9 @@ describe('every card is wired up', () => {
       card.kind === 'trial'
         ? [...card.goalText, ...card.penaltyText, ...(card.rewardText ?? [])]
         : [...card.costText, ...card.penaltyText, ...(card.rewardText ?? [])];
-    // {fall} and {flies} are filled from the tier, not a roll (47, sections 1.3 and 2).
-    for (const name of textNames(texts).filter((n) => n !== 'fall' && n !== 'flies'))
+    // {fall} and {flies} are filled from the tier, not a roll (47, sections 1.3 and 2);
+    // Hot Springs' {soaks} from its spring (7.8).
+    for (const name of textNames(texts).filter((n) => !['fall', 'flies', 'soaks'].includes(n)))
       expect(rolls, `${card.name} shows {${name}}`).toContain(name);
     for (const e of [
       ...card.penalty,

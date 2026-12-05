@@ -20,6 +20,7 @@ export type ChangeKind =
   | 'condition'
   | 'stat'
   | 'resource'
+  | 'caps'
   | 'item'
   | 'uses'
   | 'xp'
@@ -47,6 +48,7 @@ const ORDER: readonly ChangeKind[] = [
   'condition',
   'stat',
   'resource',
+  'caps',
   'item',
   'uses',
   'xp',
@@ -164,6 +166,18 @@ export function hikerChanges(
         gain: n > 0,
       });
     }
+  }
+
+  // Caps a hiker won go to the party purse; their row still shows them (47, section 5.5).
+  const caps = mine.reduce((n, e) => n + (e.kind === 'gained' ? (e.caps ?? 0) : 0), 0);
+  if (caps > 0) {
+    out.push({
+      kind: 'caps',
+      key: 'caps',
+      text: caps === 1 ? 'CAP' : 'CAPS',
+      count: caps,
+      gain: true,
+    });
   }
 
   // Items lost and gained (an item that broke reads as lost), and uses lost.

@@ -14,8 +14,16 @@ import { CARDS, CHALLENGES } from '../../content/challenges';
 import { ENABLE_WONDERS } from '../../content/wonders';
 import { bringsPastChance, fireRevealChallenge, hikerHas, skipsChallenges } from '../effects';
 import { pushEvent } from '../log';
-import { pick, roll } from '../rng';
-import type { GameState, Hiker, HikerId, OpenChallenge, QueuedReveal, TileId } from '../types';
+import { pick, roll, weightedPick } from '../rng';
+import type {
+  GameState,
+  Hiker,
+  HikerId,
+  OpenChallenge,
+  QueuedReveal,
+  RngState,
+  TileId,
+} from '../types';
 import { gatePasses, notPlayableYet, pickForTile, type Picked } from './pick';
 import { fitsTile, poolCards } from './pool';
 import { rollCard } from './rolls';
@@ -99,8 +107,13 @@ export function revealTile(
   const early = tile.revealedCard;
   const stored = early && CARDS[early.cardId];
   if (early && stored) {
+    // A spring left here waits for the encounter button, not a landing (47, section 7.8).
+    if (stored.kind === 'opportunity' && stored.soaks && early.soaks !== undefined) return;
+    // An opportunity left face up opens only for hikers who haven't used it (47, section 5.2).
+    const fresh = early.usedBy ? here.filter((h) => !early.usedBy!.includes(h.id)) : here;
+    if (!fresh.length) return;
     delete tile.revealedCard;
-    const faced = sitOut(state, stored, here, leaderId);
+    const faced = sitOut(state, stored, fresh, leaderId);
     openCard(state, stored, tileId, faced.ids, {
       ...(faced.sitOut.length ? { sitOut: faced.sitOut } : {}),
       tier: early.tier,
@@ -109,6 +122,7 @@ export function revealTile(
       ...(early.alternative ? { alternative: early.alternative } : {}),
       ...(early.version !== undefined ? { version: early.version } : {}),
       ...(shown ? { faceUp: true } : {}),
+      ...(early.usedBy ? { usedBy: early.usedBy } : {}),
     });
     markLeader(state, tileId, leaderId);
     return;
@@ -211,6 +225,8 @@ export function openCard(
     sitOut?: OpenChallenge['sitOut'];
     /** Its card was face up on the map before anyone landed (47, section 3.1). */
     faceUp?: boolean;
+    /** An opportunity's hikers who've used it already (47, section 5.2). */
+    usedBy?: HikerId[];
   },
 ): void {
   const here = hikersHere(state, tileId, hikerIds);
@@ -218,6 +234,9 @@ export function openCard(
   // A challenge's numbers follow the tile's tier (24-challenges-reset.md, sections 2 and 4).
   const at = picked.shownTier ?? picked.tier;
   const rolls = rollCard(state.rng, card, here, picked.scale, undefined, at);
+  // Hot Springs: its soaks, rolled as it's found ("4 SOAKS" on the card).
+  const soaks = card.kind === 'opportunity' && card.soaks ? rollSoaks(state.rng) : undefined;
+  if (soaks !== undefined) rolls.x = { ...rolls.x, soaks };
   // A Choice space rolls both, so each shows its real numbers before the pick.
   const other = picked.alternative ? CARDS[picked.alternative] : undefined;
   const open: OpenChallenge = {
@@ -242,6 +261,8 @@ export function openCard(
     ...(picked.version !== undefined ? { version: picked.version } : {}),
     ...(picked.sitOut?.length ? { sitOut: picked.sitOut } : {}),
     ...(picked.faceUp ? { faceUp: true as const } : {}),
+    ...(picked.usedBy?.length ? { usedBy: picked.usedBy } : {}),
+    ...(soaks !== undefined ? { soaks } : {}),
   };
   const targets = card.kind === 'trial' ? pickTrialTargets(state, card, tileId) : undefined;
   if (targets) open.trial = targets;
@@ -256,6 +277,15 @@ export function openCard(
     tier: at,
     ...(picked.faceUp ? { faceUp: true as const } : {}),
   });
+}
+
+/** A new hot spring's soaks: 3–8 by the weights, 4 the most likely and 8 rare (47, section 7.8). */
+export function rollSoaks(rng: RngState): number {
+  const W = BALANCE.opportunities.hotSprings.soaks;
+  return weightedPick(
+    rng,
+    Object.entries(W).map(([n, weight]) => ({ item: Number(n), weight })),
+  );
 }
 
 /** After a challenge is resolved: open the next queued tile, if any. */
