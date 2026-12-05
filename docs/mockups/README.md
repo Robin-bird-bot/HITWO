@@ -66,6 +66,9 @@ These files are the source of the design canvas Wyatt and Claude made ("Hike in 
 | `menu/` (the menu, Dec 3) | **The prototypes** (serve the folder at 1600 × 1000): `prototype/whohiking.html` (Who's Hiking; `?flow=1&play=1` plays the opening with the song), `prototype/mapmenu2.html` (the trail-map menu; `?t=14` is a still), `prototype/modes.html` (How Do You Hike?) and `prototype/slots.html` (Pick a Trail Slot; `?mode=new`). `whos-hiking-flow.mp4` is the whole opening with sound; `stills/` has the pictures. See its README. |
 | `cards/` (Dec 4) | The card backs (challenge and opportunity, Tiers I–V): `card-backs-final.png` and `backs2.html`, which draws them (`?one=c3` draws one card). The game uses the files in `public/assets/cards/backs/`. See its README. |
 | `minigames-dec4/` (Dec 4) | `gallery.png`: a still of each of the 13 new games (47). |
+| `minigames-dec5/` (Dec 5) | A still of each of the ten new games (48, section 9), and `gallery.png`, a sheet of them all. |
+| `jumpscare/` (Dec 5) | The bear jumpscare (48, section 7): `preview.mp4`, and in `tools/` the scripts that drew the art and mixed the sounds (not part of the build). The game uses `public/assets/minigames/creepy-station/jumpscare-*.png` and the `jumpscare-*` sounds. |
+| `night-event/` (Dec 5) | The night event window as a trailcam screen (48, section 8): open `index.html` in a browser; `night-event-trailcam.png` is a picture of it. |
 
 **Geometry from `Main.dc.html`**
 - Hexes are 112×128.
