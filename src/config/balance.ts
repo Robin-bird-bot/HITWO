@@ -5754,10 +5754,16 @@ export const BALANCE = {
     },
 
     /**
-     * Line-Off (47, section 8.3): the party's line against an ant line on a
-     * bigger board than Camp Cleanup's, for 60 s. By tier: the ants' step
-     * time, how they think (the nearest food; a planned path; a planned path
-     * and cutting the party off) and how often they turn wrong.
+     * Line-Off (47, section 8.3; 48, section 6.3): the party's line against
+     * an ant line on a bigger board than Camp Cleanup's, for 60 s. By tier:
+     * the ants' step time; how they think (`greedy`: the nearest food;
+     * `hunt`: food, but they go for the party's head when it's within `hunt`
+     * cells; `encircle`: they try to close the party in); how often they
+     * turn wrong; how often, at low tiers, they blunder into the party's
+     * line when it's next to them (and crash); and the pairs of obstacles,
+     * mirrored left and right. TODO(wyatt): blunder, hunt and obstacles are
+     * Claude's numbers; Tier III and IV hunting and Tier V encircling follow
+     * 48's "aggressive from Tier III, encircle at Tier V".
      */
     lineOff: {
       cols: 38,
@@ -5775,16 +5781,46 @@ export const BALANCE = {
       fastest: 1.6,
       crash: { pauseSec: 0.45, slowSec: 2, slow: 0.7, lose: 3 },
       tiers: {
-        1: { antStepSec: 0.22, brain: 'greedy', wrong: 0.15 },
-        2: { antStepSec: 0.2, brain: 'greedy', wrong: 0.06 },
-        3: { antStepSec: 0.19, brain: 'plan', wrong: 0.05 },
-        4: { antStepSec: 0.18, brain: 'block', wrong: 0.04 },
-        5: { antStepSec: 0.165, brain: 'block', wrong: 0.03 },
+        1: { antStepSec: 0.22, brain: 'greedy', wrong: 0.15, blunder: 0.2, hunt: 0, obstacles: 0 },
+        2: { antStepSec: 0.2, brain: 'greedy', wrong: 0.06, blunder: 0.1, hunt: 0, obstacles: 0 },
+        3: { antStepSec: 0.19, brain: 'hunt', wrong: 0.05, blunder: 0, hunt: 6, obstacles: 1 },
+        4: { antStepSec: 0.18, brain: 'hunt', wrong: 0.04, blunder: 0, hunt: 9, obstacles: 2 },
+        5: {
+          antStepSec: 0.165,
+          brain: 'encircle',
+          wrong: 0.03,
+          blunder: 0,
+          hunt: 10,
+          obstacles: 2,
+        },
       } as Readonly<
-        Record<MgTier, { antStepSec: number; brain: 'greedy' | 'plan' | 'block'; wrong: number }>
+        Record<
+          MgTier,
+          {
+            antStepSec: number;
+            brain: 'greedy' | 'hunt' | 'encircle';
+            wrong: number;
+            blunder: number;
+            hunt: number;
+            obstacles: number;
+          }
+        >
       >,
-      /** Blocking ants cut across the party's head when it's this close (cells). */
-      blockRange: 7,
+      /**
+       * Speed food (48, section 6.3): a sugar cube, +[50%] speed for [0.5 s]
+       * for whichever line eats it (it counts as food too). `count` on the
+       * board at once, a new one `respawnSec` after one's eaten.
+       * TODO(wyatt): the boost and time are the spec's; count, respawn and
+       * that it grows the line are Claude's.
+       */
+      speedFood: { boost: 1.5, sec: 0.5, count: 1, respawnSec: 6 },
+      /**
+       * Encircling ants (Tier V) weigh each move by the room it leaves the
+       * party's head (the cells it can reach, counted up to `count`) and take
+       * the one that leaves the least once the party is partly closed in.
+       * TODO(wyatt): Claude's number.
+       */
+      encircle: { count: 200 },
     },
 
     /**
