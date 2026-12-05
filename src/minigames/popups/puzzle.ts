@@ -900,14 +900,19 @@ const findMode = (s: MinigameSettings): Mode => {
     : FO.tiers[tierIn(s)].mode;
 };
 
+/** "snack", or Fossil Dig's "fossil" (47, section 9.1). */
+const findWord = (s: MinigameSettings) => (s.skin === 'fossils' ? 'fossil' : 'snack');
+
 export const FIND_OBJECT_POPUP: GamePopup = {
-  howToPlay: () =>
+  howToPlay: (s) =>
     phrases(
-      'A crowd of snacks pops up. Find the ones you’re asked for before time runs out; a wrong click costs time. **Each snack still missing at the end of a round puts a hiker out,** from the back of the line.',
+      s.skin === 'fossils'
+        ? 'A crowd of fossils turns up in the painted clay. Find the ones you’re asked for before time runs out; a wrong click costs time. **Each fossil still missing at the end of a round puts a hiker out,** from the back of the line.'
+        : 'A crowd of snacks pops up. Find the ones you’re asked for before time runs out; a wrong click costs time. **Each snack still missing at the end of a round puts a hiker out,** from the back of the line.',
     ),
   rules: (s) =>
     rulesOf(
-      line('Each round asks for one more snack.'),
+      line(`Each round asks for one more ${findWord(s)}.`),
       isWindy(findMode(s)) && line('Wind: everything drifts across the screen.', fromTier(2)),
       isDark(findMode(s)) && line('Dark: only what’s under your flashlight can be seen.'),
     ),
@@ -934,7 +939,7 @@ export const FIND_OBJECT_POPUP: GamePopup = {
       countBar('rounds', 'ROUNDS', rounds, rounds, 5),
     ];
   },
-  options: () => [
+  options: (x) => [
     plusSecOpt(5),
     opt(
       'flashlight',
@@ -952,7 +957,7 @@ export const FIND_OBJECT_POPUP: GamePopup = {
       item('binoculars', 'glasses'),
       '−1 TO FIND',
       '−1',
-      'one snack fewer each round',
+      `one ${findWord(x)} fewer each round`,
       { param: P_('fewer'), step: 1 },
     ),
   ],

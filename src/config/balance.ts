@@ -932,6 +932,15 @@ export const BALANCE = {
       } as Readonly<Record<1 | 2 | 3 | 4 | 5, readonly [number, 'phases' | 'days']>>,
     },
     /**
+     * The December 4 cards' own numbers (47-opportunities-and-new-challenges.md,
+     * section 8): Beekout's Allergies, in days; the Burning the lava gives on
+     * Floor Is Lava, by tier. TODO(wyatt): [1 day], and [2 / 2 / 3 / 3 / 4].
+     */
+    dec4: {
+      beekoutAllergyDays: 1,
+      lavaBurning: { 1: 2, 2: 2, 3: 3, 4: 3, 5: 4 } as Readonly<Record<1 | 2 | 3 | 4 | 5, number>>,
+    },
+    /**
      * Which tier a challenge gets (15-challenge-tiers.md, Nov 25): each
      * challenge rolls its tier from its biome's table (Biome 1, 2, 3) when
      * it's placed, as [tier, weight] pairs. Normal is used on Easy, Medium
@@ -4900,6 +4909,12 @@ export const BALANCE = {
        * friction by this. TODO(wyatt): [240], [1.2], [2].
        */
       ice: { accel: 240, friction: 1.2, grip: 2 },
+      /**
+       * The hot floor in the Lava Lands (47-opportunities-and-new-challenges.md,
+       * section 9.2): the momentum model, but it speeds up faster, stops
+       * quickly and goes faster. TODO(wyatt): [520], [5] and ×[1.35].
+       */
+      hot: { accel: 520, friction: 5, speed: 1.35 },
       /**
        * Arrows on attacks that move across the box (26-fixes-and-wyatt-trees.md,
        * section 3.1): they blink this many times a second during the warning

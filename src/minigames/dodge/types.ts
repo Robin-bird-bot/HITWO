@@ -547,6 +547,8 @@ export interface DodgeState {
    */
   vel: Point;
   ice: boolean;
+  /** The hot floor (47-opportunities-and-new-challenges.md, section 9.2): fast, on momentum. */
+  hot?: true;
   friction: number;
   eagle: EagleVersion;
   /** Each hiker's hearts at the start (Prepare's +1 HEART adds to one hiker's). */

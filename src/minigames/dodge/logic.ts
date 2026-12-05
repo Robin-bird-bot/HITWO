@@ -121,6 +121,12 @@ export interface DodgeOptions {
   /** The Eagle's version (the testing tab's Version: Auto follows the level), and GRIP (half as slippery). */
   eagleVersion?: 'auto' | EagleVersion;
   grip?: boolean;
+  /**
+   * The floor (47-opportunities-and-new-challenges.md, section 9.2): ice in
+   * the Alpine and Glacier Fields, hot in the Lava Lands. The snow animals
+   * are always on ice.
+   */
+  floor?: 'normal' | 'ice' | 'hot';
 }
 
 const orAuto = (v: 'auto' | number | undefined, fallback: number) =>
@@ -228,7 +234,8 @@ export function newDodge(
     antSlow: Math.max(0, Math.min(0.8, options.antSlow ?? 0)),
     sandbags: options.sandbags ?? false,
     vel: { x: 0, y: 0 },
-    ice: SNOW_ANIMALS.includes(animal),
+    ice: SNOW_ANIMALS.includes(animal) || options.floor === 'ice',
+    ...(options.floor === 'hot' ? { hot: true as const } : {}),
     friction: D.ice.friction * (options.grip ? D.ice.grip : 1),
     eagle: version,
     overlapChance,
@@ -614,17 +621,25 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
   s.box = boxAt(s.boxMove, s.time);
   const len = Math.hypot(input.x, input.y);
   const dir = len > 1 ? { x: input.x / len, y: input.y / len } : input;
-  const top = D.moveSpeed * (inHoney(s) ? D.honey.slow : 1) * (slowed(s) ? D.gun.traps.slow : 1);
+  const icy = onIce(s);
+  // The hot floor (47, section 9.2): faster, and it runs on momentum too.
+  const hot = !!s.hot && !icy;
+  const top =
+    D.moveSpeed *
+    (inHoney(s) ? D.honey.slow : 1) *
+    (slowed(s) ? D.gun.traps.slow : 1) *
+    (s.hot ? D.hot.speed : 1);
+  const accel = hot ? D.hot.accel : D.ice.accel;
   // On ice the sprite speeds up and slides (section 9.4); elsewhere it goes where it's steered.
   let vel: Point;
-  if (onIce(s)) {
+  if (icy || hot) {
     if (len > 0.01) {
-      const v = { x: s.vel.x + dir.x * D.ice.accel * dt, y: s.vel.y + dir.y * D.ice.accel * dt };
+      const v = { x: s.vel.x + dir.x * accel * dt, y: s.vel.y + dir.y * accel * dt };
       const most = top * Math.min(1, len);
       const speed = Math.hypot(v.x, v.y);
       vel = speed > most ? { x: (v.x / speed) * most, y: (v.y / speed) * most } : v;
     } else {
-      const f = Math.exp(-s.friction * dt);
+      const f = Math.exp(-(hot ? D.hot.friction : s.friction) * dt);
       vel = { x: s.vel.x * f, y: s.vel.y * f };
     }
   } else {

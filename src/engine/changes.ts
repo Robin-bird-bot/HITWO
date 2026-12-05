@@ -94,6 +94,14 @@ export function hikerChanges(
   if (waived)
     out.push({ kind: 'waived', key: 'waived', text: 'FLUFF ARMOR: NOTHING LOST', gain: true });
 
+  // Over the edge (Coastal Cliff): they stay on the tile (47, section 8.6).
+  const fell = events.some(
+    (e) => e.kind === 'challenge' && e.results.some((r) => r.hikerId === after.id && r.fell),
+  );
+  if (fell && after.tileId === before.tileId) {
+    out.push({ kind: 'move', key: 'move', text: 'STAYS ON THE TILE', gain: false });
+  }
+
   // Moves: how many times they were sent back.
   if (after.tileId !== before.tileId) {
     const back = mine.filter(

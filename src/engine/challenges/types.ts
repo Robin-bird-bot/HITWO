@@ -403,6 +403,12 @@ export interface MinigameCard {
    * reports the flies in its pays (`flies`).
    */
   perFly?: readonly Effect[];
+  /**
+   * What a hiker who went over the edge gets instead of the punishment, with
+   * no move (Coastal Cliff: a Fall; 47-opportunities-and-new-challenges.md,
+   * section 8.6). The game reports them in its result's `fell`.
+   */
+  fall?: readonly Effect[];
 }
 
 interface BaseDef {

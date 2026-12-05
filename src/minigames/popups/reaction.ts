@@ -282,9 +282,11 @@ export const TRAIL_BLOCKS_POPUP: GamePopup = {
 const SB = MG.sleepingBear;
 
 export const SLEEPING_BEAR_POPUP: GamePopup = {
-  howToPlay: () =>
+  howToPlay: (s) =>
     phrases(
-      'One at a time, sneak from the post to the flag while the bear sleeps. Hold to walk, and let go when he stirs. **Move while he’s awake and you’re caught.**',
+      s.skin === 'rattlesnake'
+        ? 'One at a time, sneak from the post to the flag while the rattlesnake suns itself. Hold to walk, and let go when its tail rattles. **Move while it’s awake and you’re caught.**'
+        : 'One at a time, sneak from the post to the flag while the bear sleeps. Hold to walk, and let go when he stirs. **Move while he’s awake and you’re caught.**',
     ),
   rules: (s) =>
     rulesOf(
@@ -292,7 +294,12 @@ export const SLEEPING_BEAR_POPUP: GamePopup = {
       line('The party shares one clock. When it runs out, anyone not across fails.'),
       s.fakeOuts !== 'off' &&
         (s.fakeOuts === 'on' || SB.tiers[tierIn(s)].fakeOut > 0) &&
-        line('Sometimes he stirs and goes back to sleep. Don’t fall for it.', fromTier(2)),
+        line(
+          s.skin === 'rattlesnake'
+            ? 'Sometimes it rattles and settles again. Don’t fall for it.'
+            : 'Sometimes he stirs and goes back to sleep. Don’t fall for it.',
+          fromTier(2),
+        ),
     ),
   controls: [
     { action: 'SNEAK', inputs: [mouse('Hold'), OR, finger('Hold'), OR, ...key('SPACE')] },
@@ -610,8 +617,11 @@ export const FLY_SWATTER_POPUP: GamePopup = {
   // hiker (47-opportunities-and-new-challenges.md, section 1.3).
   howToPlay: (s) => {
     const flies = FSW.fliesAllowed[tierIn(s)];
+    // Mosquito Swatter (47, section 9.1): they bite you, not the food.
     return phrases(
-      `Circles pop up where flies are about to land. Tap each one before it shrinks away. One hiker at a time. **Every fly that gets through costs a bite of food. If ${flies} get through, you fail.**`,
+      s.skin === 'mosquito'
+        ? `Circles pop up where mosquitoes are about to land. Tap each one before it shrinks away. One hiker at a time. **Every mosquito that gets through costs 1 Energy. If ${flies} get through, you fail.**`
+        : `Circles pop up where flies are about to land. Tap each one before it shrinks away. One hiker at a time. **Every fly that gets through costs a bite of food. If ${flies} get through, you fail.**`,
     );
   },
   rules(s) {

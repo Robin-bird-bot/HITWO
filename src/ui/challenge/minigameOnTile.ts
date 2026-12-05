@@ -72,6 +72,10 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
     minigame: card.minigame.game,
     settings: {
       ...minigameSettings(card, open),
+      // Dodge's floor by biome (47, section 9.2).
+      ...(card.minigame.game === 'dodge' && floorFor(state.section.biome)
+        ? { floor: floorFor(state.section.biome)! }
+        : {}),
       // An opportunity's resource prizes come from this biome's resources (47, section 5.4).
       ...(opportunity ? { resources: biomeResourceIds(state).join(',') } : {}),
     },
@@ -89,6 +93,13 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
         ],
     ...(free ? { free } : {}),
   };
+}
+
+/** Dodge's floor in a biome: ice in the Alpine and Glacier Fields, hot in the Lava Lands (47, section 9.2). */
+export function floorFor(biome: string): 'ice' | 'hot' | undefined {
+  if (biome === 'alpine' || biome === 'glacierFields') return 'ice';
+  if (biome === 'lavaLands') return 'hot';
+  return undefined;
 }
 
 /** The biome's resources (those it gives at all), for an opportunity's prizes. */
@@ -158,6 +169,7 @@ export function outcomeOf(result: MinigameResult, skipped: boolean): MinigameOut
     passed: [...result.safe],
     ...(result.pays ? { pays: result.pays } : {}),
     ...(result.order ? { order: [...result.order] } : {}),
+    ...(result.fell?.length ? { fell: [...result.fell] } : {}),
   };
 }
 

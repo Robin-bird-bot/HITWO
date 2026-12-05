@@ -105,6 +105,10 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
         sandbags: prepNumber(settings, 'prep.sandbags') > 0,
         antSlow: prepNumber(settings, 'prep.salt'),
         grip: prepNumber(settings, 'prep.grip') > 0,
+        // The floor (47, section 9.2): from the biome in a run, or the testing tab's Floor.
+        ...(['normal', 'ice', 'hot'].includes(pickOf(settings, 'floor'))
+          ? { floor: pickOf(settings, 'floor') as 'normal' | 'ice' | 'hot' }
+          : {}),
         // The testing tab's Version (the Eagle only): Auto follows the level.
         eagleVersion: (EAGLE_VERSIONS as readonly string[]).includes(
           pickOf(settings, 'eagleVersion'),
@@ -304,6 +308,7 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
         <div
           className={styles.box}
           data-ice={game.ice || undefined}
+          data-hot={game.hot || undefined}
           style={{ left: boxLeft, top: boxTop, width: box.w, height: box.h }}
         >
           <div className={styles.inside} style={{ left: -boxLeft, top: -boxTop }}>
