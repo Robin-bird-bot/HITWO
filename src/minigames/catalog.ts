@@ -1961,7 +1961,7 @@ export const BEEKOUT: MinigameInfo = {
   name: 'Honey Beekout',
   baseGame: 'Breakout',
   category: 'reaction',
-  description: 'Bounce the bee to break the comb and catch every honey jar. Each hiker is a life.',
+  description: `Bounce the bee to break the comb and catch the honey jars before time runs out. Each hiker has ${B.beekout.chances} chances.`,
   status: 'ready',
   lineUp: true,
   settings: [TIER, HIKERS],

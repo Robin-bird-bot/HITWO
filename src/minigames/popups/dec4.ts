@@ -357,22 +357,35 @@ const BKO = MG.beekout;
 export const BEEKOUT_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
-      'Bounce the bee off the honey dipper to break the comb, and catch every honey jar that falls. **Drop the bee and you’re stung:** the next hiker takes the dipper. The party shares one board.',
+      `Bounce the bee off the honey dipper to break the comb, and catch the honey jars before time runs out. **Each bee you drop costs ${BKO.energyPerDrop} Energy and a chance (${BKO.chances} each).** Then the next hiker takes the dipper. The party shares one board.`,
     ),
   rules: (s) => {
-    const t = BKO.tiers[tierIn(s)];
+    const tier = tierIn(s);
+    const t = BKO.tiers[tier];
+    const spare = tier > BKO.regrowUpTo ? (BKO.leeway[tier] ?? 0) : 0;
     return rulesOf(
-      line('A jar you miss: its block grows back.'),
-      t.bees > 0 && line('Bee blocks let out another bee.', fromTier(2)),
-      t.hard > 0 && line('Dark comb takes two hits.', fromTier(4)),
+      line(`The clock: ${BKO.clockSec} s. Each jar caught adds ${BKO.jarSec} s.`),
+      t.swaps > 0 && line('A swap brick (arrows) passes the dipper on.'),
+      tier <= BKO.regrowUpTo &&
+        line('A missed jar turns another brick to honey.', 'TIERS I AND II'),
+      tier > BKO.regrowUpTo &&
+        line(
+          `Missed jars don’t grow back. ${spare > 0 ? `Spare honey bricks: ${spare}.` : 'No spare honey.'}`,
+          fromTier(3),
+        ),
+      t.bees > 0 && line('Bee bricks let out a slower bee. It flies off later.', fromTier(2)),
+      t.two + t.three > 0 && line(`Darker bricks take more hits (up to ${t.three > 0 ? 3 : 2}).`),
     );
   },
   controls: [
     { action: 'MOVE', inputs: [mouse('Move'), OR, finger('Drag'), OR, ...key('←', '→')] },
     tapRow('LAUNCH', 'SPACE'),
   ],
-  chips: () => ['ONE BOARD', 'EACH HIKER IS A LIFE'],
-  ifFail: [{ who: 'each', label: 'Each hiker stung:', value: '−Energy, Allergies' }],
+  chips: () => ['ONE BOARD', `${BKO.chances} CHANCES EACH`, seconds(BKO.clockSec)],
+  ifFail: [
+    { who: 'each', label: 'Each bee dropped:', value: `−${BKO.energyPerDrop} Energy` },
+    { who: 'each', label: 'Each hiker who fails:', value: 'Allergies' },
+  ],
   bars: (s) => {
     const honey = BKO.tiers[tierIn(s)].honey;
     return [

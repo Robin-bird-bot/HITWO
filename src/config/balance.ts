@@ -5687,24 +5687,53 @@ export const BALANCE = {
     },
 
     /**
-     * Beekout (47, section 8.2): Breakout with a bee. The party shares one
-     * board; each hiker is a life. By tier: rows of comb, honey blocks, bee
-     * blocks, hard comb (two hits), the bee's speed (units a second) and the
-     * dipper's width.
+     * Honey Beekout (47, section 8.2; 48, section 6.7): Breakout with a bee.
+     * The party shares one board; each hiker has `chances`, and every bee
+     * that drops costs `energyPerDrop` and a chance. By tier: rows of comb,
+     * the honey jars to catch, bee bricks, swap bricks, the tougher rows at
+     * the back (`three` rows that take 3 hits, then `two` rows that take 2),
+     * the bee's speed (units a second) and the dipper's width. TODO(wyatt):
+     * the swap bricks, the tough rows, Tier I's 3 rows (was 4, so the clock
+     * stays forgiving), the brick bees' speed and hits, and energyPerDrop
+     * are first guesses; chances, clockSec, jarSec and leeway are the spec's.
      */
     beekout: {
       tiers: {
-        1: { rows: 4, honey: 4, bees: 0, hard: 0, speed: 105, paddle: 60 },
-        2: { rows: 4, honey: 5, bees: 1, hard: 0, speed: 115, paddle: 56 },
-        3: { rows: 5, honey: 6, bees: 2, hard: 0, speed: 125, paddle: 52 },
-        4: { rows: 5, honey: 7, bees: 3, hard: 4, speed: 135, paddle: 48 },
-        5: { rows: 6, honey: 8, bees: 4, hard: 6, speed: 145, paddle: 44 },
+        1: { rows: 3, honey: 4, bees: 0, swaps: 2, three: 0, two: 1, speed: 105, paddle: 60 },
+        2: { rows: 4, honey: 5, bees: 1, swaps: 2, three: 0, two: 1, speed: 115, paddle: 56 },
+        3: { rows: 5, honey: 6, bees: 2, swaps: 3, three: 1, two: 1, speed: 125, paddle: 52 },
+        4: { rows: 5, honey: 7, bees: 3, swaps: 3, three: 1, two: 1, speed: 135, paddle: 48 },
+        5: { rows: 6, honey: 8, bees: 4, swaps: 4, three: 1, two: 2, speed: 145, paddle: 44 },
       } as Readonly<
         Record<
           MgTier,
-          { rows: number; honey: number; bees: number; hard: number; speed: number; paddle: number }
+          {
+            rows: number;
+            honey: number;
+            bees: number;
+            swaps: number;
+            three: number;
+            two: number;
+            speed: number;
+            paddle: number;
+          }
         >
       >,
+      /** Each hiker's chances: every bee that drops (brick bees too) costs one, and this much Energy. */
+      chances: 3,
+      energyPerDrop: 1,
+      /** The clock (forgiving), and the time each honey jar caught adds. */
+      clockSec: 60,
+      jarSec: 5,
+      /**
+       * Up to this tier a missed jar turns another brick into a honey brick.
+       * From the next, nothing grows back, and the board has this many spare
+       * honey bricks (`leeway`, by tier).
+       */
+      regrowUpTo: 2,
+      leeway: { 3: 3, 4: 1, 5: 0 } as Readonly<Partial<Record<MgTier, number>>>,
+      /** Bees out of bee bricks: this share of the bee's speed, and they fly off after this many hits. */
+      brickBee: { speed: 0.75, hits: 3 },
       cols: 10,
       block: { w: 28, h: 9, gap: 2, left: 11, top: 30 },
       field: { left: 6, right: 314, top: 22, bottom: 196 },
@@ -5712,8 +5741,6 @@ export const BALANCE = {
       paddleSpeed: 220,
       ballR: 3,
       jarSpeed: 42,
-      /** A missed jar's block grows back after this long. */
-      regrowSec: 2,
       /** Each hit off the dipper speeds the bee up by this share, to at most `fastest` × its start. */
       speedUp: 0.02,
       fastest: 1.35,
