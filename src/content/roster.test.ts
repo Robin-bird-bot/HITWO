@@ -37,8 +37,8 @@ const CLASS_IDS: Record<string, string> = {
   support: 'support',
   jack: 'jack',
   entertainer: 'entertainer',
-  moneymaker: 'merchant',
-  merchant: 'merchant',
+  moneymaker: 'moneymaker',
+  merchant: 'moneymaker',
 };
 const classesFrom = (text: string) =>
   clean(text)

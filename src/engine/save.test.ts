@@ -361,14 +361,30 @@ describe('Challenger and Academic (save v36 → v37)', () => {
     ]);
     const byId = (s: GameState, id: string) => s.hikers.find((h) => h.id === id)!;
     byId(game, 'wyatt').classes = ['naturalist', 'daredevil', 'scout'] as unknown as ClassId[];
-    byId(game, 'hershal').classes = ['watcher', 'support', 'entertainer'];
+    byId(game, 'hershal').classes = ['watcher', 'support', 'entertainer'] as unknown as ClassId[];
     byId(game, 'catie').classes = ['hardy', 'crafter', 'entertainer'];
     const learned = byId(game, 'hershal').trails?.learned;
     const loaded = deserialize(JSON.stringify({ ...JSON.parse(serialize(game)), saveVersion: 36 }));
     if (!loaded.ok) throw new Error(loaded.reason);
     expect(byId(loaded.state, 'wyatt').classes).toEqual(['naturalist', 'challenger', 'scout']);
-    expect(byId(loaded.state, 'hershal').classes).toEqual(['watcher', 'academic', 'entertainer']);
+    // v38 folded Watcher into Support.
+    expect(byId(loaded.state, 'hershal').classes).toEqual(['support', 'academic', 'entertainer']);
     expect(byId(loaded.state, 'catie').classes).toEqual(['hardy', 'crafter', 'academic']);
     expect(byId(loaded.state, 'hershal').trails?.learned).toEqual(learned);
+  });
+});
+
+describe('Moneymaker, Controller and no Watcher (save v37 → v38)', () => {
+  it('gives Mom Controller and Moneymaker', () => {
+    const game = trailGame([['mom', 'mom-merchant']]);
+    const mom = game.hikers.find((h) => h.id === 'mom')!;
+    mom.classes = ['support', 'merchant', 'packer'] as unknown as ClassId[];
+    const loaded = deserialize(JSON.stringify({ ...JSON.parse(serialize(game)), saveVersion: 37 }));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.hikers.find((h) => h.id === 'mom')!.classes).toEqual([
+      'controller',
+      'moneymaker',
+      'packer',
+    ]);
   });
 });

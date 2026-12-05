@@ -35,10 +35,13 @@ export const CLASS_GLYPHS: Readonly<Record<ClassId, string>> = {
   // A leaf.
   naturalist: 'M5 19C5 9 11 4 20 4c0 9-5 15-15 15zM5 19l9-9',
   // A coin.
-  merchant:
+  moneymaker:
     'M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M12 7v10M15 9h-4a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4H9',
   // A heart.
   support: 'M12 20s-8-5-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z',
+  // A game controller.
+  controller:
+    'M6 9h12a4 4 0 0 1 4 4v1a3 3 0 0 1-5.2 2L15 14H9l-1.8 2A3 3 0 0 1 2 14v-1a4 4 0 0 1 4-4zM7 11v4M5 13h4M16 12h.01M18 14h.01',
   // A music note.
   entertainer:
     'M9 18V5l10-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
@@ -46,8 +49,6 @@ export const CLASS_GLYPHS: Readonly<Record<ClassId, string>> = {
   academic: 'M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v6',
   // A shield.
   hardy: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
-  // A crescent moon and a star.
-  watcher: 'M15 4a8 8 0 1 0 5 13A7 7 0 0 1 15 4zM18 3v3M16.5 4.5h3',
   // A trophy (was Daredevil's flame).
   challenger:
     'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M10 17h4v3h-4z',

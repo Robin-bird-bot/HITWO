@@ -22,13 +22,15 @@ export const CLASS_NAMES: Readonly<Record<ClassId, string>> = {
   architect: 'Architect',
   packer: 'Packer',
   naturalist: 'Naturalist',
-  merchant: 'Merchant',
+  // Dec 5 (Wyatt): was Merchant.
+  moneymaker: 'Moneymaker',
   support: 'Support',
+  // Dec 5 (Wyatt): hikers who give others turns. Watcher folded into Support.
+  controller: 'Controller',
   entertainer: 'Entertainer',
   // Dec 4 (Wyatt): the paths that are mostly about XP.
   academic: 'Academic',
   hardy: 'Hardy',
-  watcher: 'Watcher',
   // Dec 4 (Wyatt): was Daredevil.
   challenger: 'Challenger',
   jack: 'Jack',
@@ -52,13 +54,14 @@ export const CLASS_COLORS: Readonly<Record<ClassId, string>> = {
   architect: '#6E7A3E',
   packer: '#8A6A3E',
   naturalist: '#4E9A7A',
-  merchant: '#1FA39A',
+  moneymaker: '#1FA39A',
   support: '#F0AB35',
+  // Watcher's old blue.
+  controller: '#4A5FA8',
   entertainer: '#D675EF',
   // TODO(wyatt): Academic's color, a first guess.
   academic: '#8E5BB5',
   hardy: '#E27A2B',
-  watcher: '#4A5FA8',
   challenger: '#B23A48',
   jack: '#5F7487',
 };
@@ -77,12 +80,12 @@ export const CLASS_AREA: Readonly<Record<ClassId, ClassArea>> = {
   architect: 'resources',
   packer: 'resources',
   naturalist: 'resources',
-  merchant: 'resources',
+  moneymaker: 'resources',
   support: 'utility',
+  controller: 'utility',
   entertainer: 'utility',
   academic: 'utility',
   hardy: 'utility',
-  watcher: 'utility',
   challenger: 'utility',
   jack: 'utility',
 };
@@ -101,7 +104,7 @@ export const AREA_NAMES: Readonly<Record<ClassArea, string>> = {
   utility: 'Utility',
 };
 
-/** "Leader Path", "Merchant Path", "Challenger Path". */
+/** "Leader Path", "Moneymaker Path", "Challenger Path". */
 export const treeName = (cls: ClassId): string =>
   `${CLASS_NAMES[cls]} ${AREA_WORD[CLASS_AREA[cls]]}`;
 
@@ -195,7 +198,7 @@ export const TRAITS_BY_CLASS: Readonly<Partial<Record<ClassId, readonly string[]
     'teacher',
   ],
   entertainer: ['singer', 'liberal', 'wise'],
-  merchant: ['charismatic', 'frugal', 'nonNonProfit', 'thrifty', 'mba', 'squirrely'],
+  moneymaker: ['charismatic', 'frugal', 'nonNonProfit', 'thrifty', 'mba', 'squirrely'],
   // TODO(wyatt): Follower isn't in the table; Jack is a first guess.
   jack: ['dayNapper', 'closer', 'dreamAlchemist', 'lapPet', 'follower'],
 };

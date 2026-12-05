@@ -35,7 +35,7 @@ import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 37;
+export const SAVE_VERSION = 38;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -181,6 +181,21 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
       h.classes = trees
         ? trees.trees.map((t) => t.cls)
         : old.map((c) => (c === 'daredevil' ? 'challenger' : c) as ClassId);
+    }
+    return save;
+  },
+  // Dec 5 (Wyatt): Merchant is Moneymaker, Watcher folds into Support, and
+  // Mom's Agility Class path is the new Controller. Tree and step ids keep their names.
+  37: (save) => {
+    const state = save as unknown as GameState;
+    for (const h of state.hikers ?? []) {
+      const trees = h.characterId ? TREES_BY_HIKER.get(h.characterId) : undefined;
+      const old = (h.classes ?? []) as string[];
+      h.classes = trees
+        ? trees.trees.map((t) => t.cls)
+        : old.map(
+            (c) => (c === 'merchant' ? 'moneymaker' : c === 'watcher' ? 'support' : c) as ClassId,
+          );
     }
     return save;
   },

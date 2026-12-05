@@ -92,7 +92,7 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'wyatt',
     startingBag: NO_KIT,
   }),
-  hiker('mom', 'Mom', 'human', ['support', 'merchant', 'packer'], {
+  hiker('mom', 'Mom', 'human', ['controller', 'moneymaker', 'packer'], {
     voice: 'woman',
     title: 'Doesn’t Like Photos',
     starter: true,
@@ -194,7 +194,7 @@ const ENTRIES: RosterHiker[] = [
     startingBag: NO_KIT,
   }),
   // Phase 12g (44-phase-12g.md, section 13): Skill Trails in place of slots.
-  hiker('hershal', 'Hershal', 'dog', ['watcher', 'academic', 'entertainer'], {
+  hiker('hershal', 'Hershal', 'dog', ['support', 'academic', 'entertainer'], {
     title: 'The Wise Old Man',
     slots: [],
     difficulty: 3,
@@ -394,7 +394,7 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'prepared-wink',
     startingBag: NO_KIT,
   }),
-  hiker('graduateMom', 'Graduate Mom', 'human', ['merchant'], {
+  hiker('graduateMom', 'Graduate Mom', 'human', ['moneymaker'], {
     variantOf: 'mom',
     slots: slots('U mba', 'U nonNonProfit', 'U frugal', 'M wanderlust'),
     difficulty: 5,

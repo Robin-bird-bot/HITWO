@@ -750,7 +750,7 @@ export const HIKER_TREES: readonly HikerTrees[] = [
     hikerId: 'mom',
     moraleType: 'wanderlust',
     trees: [
-      tree('mom-support', 'support', [
+      tree('mom-support', 'controller', [
         momSupport(1, 'Dog Mom', {
           step: 'new',
           kind: 'passive',
@@ -785,7 +785,7 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           ),
         }),
       ]),
-      tree('mom-merchant', 'merchant', [
+      tree('mom-merchant', 'moneymaker', [
         momMerchant(1, 'MBA', {
           step: 'new',
           kind: 'passive',
@@ -1853,7 +1853,7 @@ export const HIKER_TREES: readonly HikerTrees[] = [
     hikerId: 'hershal',
     moraleType: 'homebody',
     trees: [
-      tree('hershal-watcher', 'watcher', [
+      tree('hershal-watcher', 'support', [
         hershalWatcher(1, 'Guard Dog', {
           step: 'new',
           kind: 'usable',
