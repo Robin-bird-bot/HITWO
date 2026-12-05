@@ -76,7 +76,7 @@ describe('the challenge list matches docs/design/24-challenges-reset.md (Nov 26 
   const kept = rows.filter((r) => !NOW_OPPORTUNITIES.includes(r.name));
 
   // 45 and 22 until Nov 27, when four cost cards became quick minigames (30-quick-minigames.md).
-  it('has 49 minigame challenges and 18 cost cards, plus 47’s ten, and nothing else', () => {
+  it('has 49 minigame challenges and 18 cost cards, plus 47’s ten and 48’s six, and nothing else', () => {
     expect(rows.filter((r) => !r.cost)).toHaveLength(49);
     expect(rows.filter((r) => r.cost)).toHaveLength(18);
     // December 4 (47-opportunities-and-new-challenges.md, sections 8 and 9.1; 47-game-text.md).
@@ -92,10 +92,12 @@ describe('the challenge list matches docs/design/24-challenges-reset.md (Nov 26 
       'mosquito-swatter',
       'fossil-dig',
     ];
-    expect(CHALLENGES).toHaveLength(76);
-    expect(MINIGAME_CHALLENGES).toHaveLength(58);
+    // December 5 (48-hikers-games-and-gallery.md, section 9; 48-game-text.md).
+    const dec5 = ['berry-patch', 'ember-watch', 'hailstorm', 'corral', 'logjam', 'trail-gauntlet'];
+    expect(CHALLENGES).toHaveLength(82);
+    expect(MINIGAME_CHALLENGES).toHaveLength(64);
     expect(CHALLENGES.map((c) => c.id).sort()).toEqual(
-      [...kept.map((r) => slug(r.name)), ...dec4].sort(),
+      [...kept.map((r) => slug(r.name)), ...dec4, ...dec5].sort(),
     );
     // No risk cards for now (Wyatt).
     expect(CHALLENGES.some((c) => c.risk)).toBe(false);
@@ -177,8 +179,8 @@ describe('opportunities, Wonders and Trials still match docs/design/04-challenge
     expect(opportunities).toHaveLength(17);
     expect([...WONDER_ART].sort()).toEqual([...wonders].sort());
     expect([...OPPORTUNITY_ART].sort()).toEqual([...opportunities].sort());
-    // 47 (December 4) adds four with no picture yet, and 48 (December 5) Citro Tub and Firefly
-    // Catch: they show the placeholder poster.
+    // 47 (December 4) adds four with no picture yet, and 48 (December 5) Citro Tub, Firefly
+    // Catch and the four new games: they show the placeholder poster.
     expect(
       OPPORTUNITIES.filter((o) => o.art)
         .map((o) => `${o.artFile ?? o.id}.jpg`)
@@ -189,10 +191,14 @@ describe('opportunities, Wonders and Trials still match docs/design/04-challenge
         .map((o) => o.id)
         .sort(),
     ).toEqual([
+      'cairn-stacker',
+      'campfire-sing-along',
       'citro-tub',
+      'cocoa-counter',
       'firefly-catch',
       'hot-springs',
       'pinecone-plinko',
+      'raccoon-cards',
       'resource-memory',
       'roccos-shell-game',
     ]);

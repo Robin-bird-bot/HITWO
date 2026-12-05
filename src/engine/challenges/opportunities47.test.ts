@@ -52,6 +52,11 @@ describe('47 section 5.1: which are on', () => {
         // December 5 (48-hikers-games-and-gallery.md, sections 6.12 and 6.13).
         'citro-tub',
         'firefly-catch',
+        // The four new opportunity games (48, section 9).
+        'cairn-stacker',
+        'raccoon-cards',
+        'cocoa-counter',
+        'campfire-sing-along',
       ].sort(),
     );
     const games = OPPORTUNITIES.filter((o) => o.minigame).map((o) => o.minigame!.game);
@@ -65,6 +70,10 @@ describe('47 section 5.1: which are on', () => {
         'snakeSlots',
         'citroTub',
         'fireflyCatch',
+        'cairnStacker',
+        'raccoonCards',
+        'cocoaCounter',
+        'campfireSingAlong',
       ].sort(),
     );
   });

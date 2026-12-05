@@ -176,6 +176,9 @@ describe('47 section 9.3: cards for one biome', () => {
       'fossil-dig': ['paintedHills'],
       'coastal-cliff': ['oregonCoast'],
       'floor-is-lava': ['lavaLands'],
+      // Dec 5 (48, section 9).
+      'ember-watch': ['lavaLands'],
+      hailstorm: ['alpine', 'glacierFields'],
     });
     expect(
       CARDS['rock-skipping']?.kind === 'challenge' && CARDS['rock-skipping'].biomes,
@@ -205,7 +208,7 @@ describe('47 section 9.3: cards for one biome', () => {
     const HIKERS = ['finn', 'mom', 'ellie'].map((id) => fixtureHiker(id));
     for (const card of biomeCards) {
       let fitting = 0;
-      for (let seed = 1; seed <= 8; seed++) {
+      for (let seed = 1; seed <= 16; seed++) {
         const s = createGame({ seed, hikers: HIKERS, startingResources: false });
         s.section.biome = card.biomes![0]!;
         for (const t of Object.values(s.section.tiles)) delete t.revealedCard;

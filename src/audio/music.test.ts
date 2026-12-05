@@ -170,9 +170,9 @@ describe('the music player (32-audio-system.md, section 5)', () => {
     expect(chooseMusic({ place: 'trail', biome: 'alpine' }, FAKE)).toBeNull();
   });
 
-  it('gives every minigame but Birdsong a piece', () => {
+  it('gives every minigame but Birdsong and Campfire Sing-Along a piece', () => {
     const quiet = MINIGAMES.filter((m) => !minigamePieces(m.id).length).map((m) => m.id);
-    expect(quiet).toEqual(['birdsong']);
+    expect(quiet).toEqual(['birdsong', 'campfireSingAlong']);
   });
 
   it('sweeps in wind, wobbles in heat, and hurries in a clock’s last 10 s', () => {
