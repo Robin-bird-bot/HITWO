@@ -44,8 +44,8 @@ describe('47 section 3.1: the card the reveal deals', () => {
   });
 
   it('an opportunity deals the blue back', () => {
-    const card = revealCardsFor({ ...opened('bee-attack').challenge!, cardId: 'citro-tub' })[0];
-    expect(card).toMatchObject({ cardId: 'citro-tub', kind: 'opportunity' });
+    const card = revealCardsFor({ ...opened('bee-attack').challenge!, cardId: 'gone-fishin' })[0];
+    expect(card).toMatchObject({ cardId: 'gone-fishin', kind: 'opportunity' });
   });
 
   it('Hot Springs shows its soaks on the face', () => {

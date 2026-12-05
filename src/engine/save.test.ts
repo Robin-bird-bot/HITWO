@@ -388,3 +388,50 @@ describe('Moneymaker, Controller and no Watcher (save v37 → v38)', () => {
     ]);
   });
 });
+
+describe('the Dec 5 card renames (save v38 → v39)', () => {
+  it('renames the cards in one pass, wherever a save holds one', () => {
+    const game = fixtureGame();
+    const tiles = Object.values(game.section.tiles);
+    const [a, b] = tiles;
+    a!.revealedCard = {
+      cardId: 'creepy-ranger-station',
+      tier: 2,
+      scale: 1,
+      alternative: 'abandoned-ranger-station',
+    };
+    b!.guess = ['beekout', 'citro-tub', 'bee-attack'];
+    game.section.pool = ['abandoned-ranger-station', 'creepy-ranger-station', 'beekout'];
+    game.section.infoboard = { faceUp: ['citro-tub'], found: [] };
+    game.usedCards = ['citro-tub', 'bee-attack'];
+    const raw = { ...JSON.parse(serialize(game)), saveVersion: 38 };
+    // A minigame's id that happens to match an old card id stays as it is.
+    raw.debugNote = { game: 'beekout' };
+    const loaded = deserialize(JSON.stringify(raw));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    const s = loaded.state;
+    expect(s.section.tiles[a!.id]!.revealedCard).toMatchObject({
+      cardId: 'abandoned-ranger-station',
+      alternative: 'bountiful-ranger-station',
+    });
+    expect(s.section.tiles[b!.id]!.guess).toEqual(['honey-beekout', 'gone-fishin', 'bee-attack']);
+    expect(s.section.pool).toEqual([
+      'bountiful-ranger-station',
+      'abandoned-ranger-station',
+      'honey-beekout',
+    ]);
+    expect(s.section.infoboard?.faceUp).toEqual(['gone-fishin']);
+    expect(s.usedCards).toEqual(['gone-fishin', 'bee-attack']);
+    expect((s as unknown as { debugNote: unknown }).debugNote).toEqual({ game: 'beekout' });
+  });
+
+  it('every new id is a real card', () => {
+    for (const id of [
+      'bountiful-ranger-station',
+      'abandoned-ranger-station',
+      'gone-fishin',
+      'honey-beekout',
+    ])
+      expect(CARDS[id], id).toBeDefined();
+  });
+});

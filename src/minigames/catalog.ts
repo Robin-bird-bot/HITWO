@@ -1777,38 +1777,40 @@ export const SNAKE_SLOTS: MinigameInfo = {
   settings: [TIER, HIKERS, autoRange('spins', 'Spins', 1, 9, B.snakeSlots.spins, '')],
 };
 
-/** Rocco's Shell Game (47-opportunities-and-new-challenges.md, section 6.1): an opportunity. */
+/**
+ * Rocco's Shell Game (47, section 6.1; 48, section 6.10): Raccoon Shuffle,
+ * giving. An opportunity. Its tiers are Raccoon Shuffle's.
+ */
 export const ROCCO_SHELL_GAME: MinigameInfo = {
   id: 'roccoShellGame',
   name: 'Rocco’s Shell Game',
   baseGame: 'Shell game',
   category: 'opportunity',
-  description: 'Find the prize under Rocco’s bins, then take it or go double or nothing.',
+  description:
+    'Each raccoon holds up a prize. Follow the one you want through the shuffle, then pick its bin.',
   status: 'ready',
   lineUp: true,
   settings: [
     TIER,
     HIKERS,
-    autoRange(
-      'bins',
-      'Bins',
-      3,
-      6,
-      B.roccoShellGame.tiers[1].bins,
-      '',
-      1,
-      byTier((t) => B.roccoShellGame.tiers[t].bins),
+    override(
+      'night',
+      'Night',
+      ON_OFF,
+      `Auto: a ${RSH.tiers[4].night * 100}% chance at Tiers IV and V`,
     ),
+    helper('empties', 'Show the empty bins', 'Marks them through the shuffle, for tuning'),
   ],
 };
 
-/** Pinecone Plinko (47-opportunities-and-new-challenges.md, section 6.4): an opportunity. */
+/** Pinecone Plinko (47, section 6.4; 48, section 6.11): an opportunity. */
 export const PINECONE_PLINKO: MinigameInfo = {
   id: 'pineconePlinko',
   name: 'Pinecone Plinko',
   baseGame: 'Plinko',
   category: 'opportunity',
-  description: 'Drop pinecones down the knots. The edge slots are rare and pay the most.',
+  description:
+    'Drop a pinecone down the knots. Each slot shows its prize; the best ones are never in the middle.',
   status: 'ready',
   lineUp: true,
   settings: [
@@ -1827,10 +1829,10 @@ export const PINECONE_PLINKO: MinigameInfo = {
   ],
 };
 
-/** Citro Tub (47-opportunities-and-new-challenges.md, section 6.5): an opportunity. */
-export const CITRO_TUB: MinigameInfo = {
-  id: 'citroTub',
-  name: 'Citro Tub',
+/** Gone Fishin’ (47-opportunities-and-new-challenges.md, section 6.5): an opportunity. */
+export const GONE_FISHIN: MinigameInfo = {
+  id: 'goneFishin',
+  name: 'Gone Fishin’',
   baseGame: 'Fishing',
   category: 'opportunity',
   description:
@@ -1845,10 +1847,10 @@ export const CITRO_TUB: MinigameInfo = {
       'Casts',
       1,
       9,
-      B.citroTub.tiers[1].casts,
+      B.goneFishin.tiers[1].casts,
       '',
       1,
-      byTier((t) => B.citroTub.tiers[t].casts),
+      byTier((t) => B.goneFishin.tiers[t].casts),
     ),
   ],
 };
@@ -1879,14 +1881,14 @@ export const ROCK_SKIPPING: MinigameInfo = {
   ],
 };
 
-/** Coastal Cliff (47-opportunities-and-new-challenges.md, section 8.6): a passing challenge, Oregon Coast only. */
+/** Coastal Cliff (47-opportunities-and-new-challenges.md, section 8.6; run then jump, 48 section 6.6): a passing challenge, Oregon Coast only. */
 export const COASTAL_CLIFF: MinigameInfo = {
   id: 'coastalCliff',
   name: 'Coastal Cliff',
-  baseGame: 'Power meter',
+  baseGame: 'Long jump',
   category: 'reaction',
   description:
-    'Jump onto the goal zone at the cliff’s edge. Short goes back; over the edge is a Fall.',
+    'Mash to run, then jump at the rock onto the goal zone at the cliff’s edge. Short goes back; over the edge is a Fall.',
   status: 'ready',
   lineUp: true,
   settings: [
@@ -1955,13 +1957,13 @@ export const FLOOR_IS_LAVA: MinigameInfo = {
   ],
 };
 
-/** Beekout (47-opportunities-and-new-challenges.md, section 8.2): Breakout with a bee. */
+/** Honey Beekout (47-opportunities-and-new-challenges.md, section 8.2; 48, section 6.7): Breakout with a bee. */
 export const BEEKOUT: MinigameInfo = {
   id: 'beekout',
-  name: 'Beekout',
+  name: 'Honey Beekout',
   baseGame: 'Breakout',
   category: 'reaction',
-  description: 'Bounce the bee to break the comb and catch every honey jar. Each hiker is a life.',
+  description: `Bounce the bee to break the comb and catch the honey jars before time runs out. Each hiker has ${B.beekout.chances} chances.`,
   status: 'ready',
   lineUp: true,
   settings: [TIER, HIKERS],
@@ -1978,10 +1980,10 @@ export const LINE_OFF: MinigameInfo = {
   settings: [TIER, HIKERS, autoRange('clock', 'Clock', 20, 120, B.lineOff.clockSec, ' s', 5)],
 };
 
-/** Abandoned Ranger Station (47-opportunities-and-new-challenges.md, section 6.6): an opportunity. */
+/** Bountiful Ranger Station (the old Abandoned Ranger Station; 47, section 6.6; 48, section 6.5): an opportunity. */
 export const ABANDONED_STATION: MinigameInfo = {
   id: 'abandonedStation',
-  name: 'Abandoned Ranger Station',
+  name: 'Bountiful Ranger Station',
   baseGame: 'Search',
   category: 'opportunity',
   description:
@@ -2004,10 +2006,10 @@ export const ABANDONED_STATION: MinigameInfo = {
   ],
 };
 
-/** Creepy Ranger Station (47-opportunities-and-new-challenges.md, section 8.4): find 3 keys while bears patrol. */
+/** Abandoned Ranger Station (was Creepy; 47-opportunities-and-new-challenges.md, section 8.4; 48, section 6.4): find 3 keys while bears patrol. */
 export const CREEPY_STATION: MinigameInfo = {
   id: 'creepyStation',
-  name: 'Creepy Ranger Station',
+  name: 'Abandoned Ranger Station',
   baseGame: 'Stealth',
   category: 'search',
   description: 'Find 3 keys in the dark station. Hide from the bears in lockers and barrels.',
@@ -2207,7 +2209,7 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   SNAKE_SLOTS,
   ROCCO_SHELL_GAME,
   PINECONE_PLINKO,
-  CITRO_TUB,
+  GONE_FISHIN,
   ROCK_SKIPPING,
   COASTAL_CLIFF,
   ROPE_SWING,

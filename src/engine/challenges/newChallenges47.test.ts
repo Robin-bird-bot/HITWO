@@ -58,14 +58,27 @@ describe('47 section 8: each new card’s punishment', () => {
     expect(birch.conditions.some((c) => FALLS.includes(c.id))).toBe(true);
   });
 
-  it('Beekout: Energy, and Allergies for a day', () => {
-    const { birch, changes } = birchFails('beekout');
-    expect(birch.stats.energy).toBeLessThan(8);
+  it('Honey Beekout: each bee dropped costs Energy, pass or fail; failing, Allergies for a day', () => {
+    const s = opened('honey-beekout');
+    const per = BALANCE.minigames.beekout.energyPerDrop;
+    const after = run(s, {
+      type: 'resolveMinigameChallenge',
+      outcome: { passed: ['ash'], pays: { ash: { energy: 1 * per }, birch: { energy: 3 * per } } },
+      spent: [],
+    });
+    const ash = hiker(after, 'ash');
+    const birch = hiker(after, 'birch');
+    expect(ash.stats.energy).toBe(8 - per);
+    expect(ash.conditions.some((c) => c.id === 'allergies')).toBe(false);
+    expect(birch.stats.energy).toBe(8 - 3 * per);
     expect(birch.conditions.find((c) => c.id === 'allergies')).toMatchObject({
       remaining: BALANCE.challenges.dec4.beekoutAllergyDays,
       unit: 'days',
     });
-    expect(kinds(changes)).toEqual(['condition', 'stat']);
+    // Failing with no drops (the clock ran out): Allergies only.
+    const { birch: b2, changes } = birchFails('honey-beekout');
+    expect(b2.stats.energy).toBe(8);
+    expect(kinds(changes)).toEqual(['condition']);
   });
 
   it('Line-Off: the ants carry off Food', () => {
@@ -75,11 +88,11 @@ describe('47 section 8: each new card’s punishment', () => {
     expect(food(birch)).toBeLessThan(food(hiker(s, 'birch')));
   });
 
-  it('Creepy Ranger Station: Bleeding below Tier III, an injury from Tier III', () => {
+  it('Abandoned Ranger Station: Bleeding below Tier III, an injury from Tier III', () => {
     expect(
-      birchFails('creepy-ranger-station', 2).birch.conditions.some((c) => c.id === 'bleeding'),
+      birchFails('abandoned-ranger-station', 2).birch.conditions.some((c) => c.id === 'bleeding'),
     ).toBe(true);
-    expect(birchFails('creepy-ranger-station', 3).birch.injuries).toBe(1);
+    expect(birchFails('abandoned-ranger-station', 3).birch.injuries).toBe(1);
   });
 
   it('Rock Skipping: Energy', () => {

@@ -54,7 +54,7 @@ import {
 import {
   ABANDONED_STATION_POPUP,
   BEEKOUT_POPUP,
-  CITRO_TUB_POPUP,
+  GONE_FISHIN_POPUP,
   COASTAL_CLIFF_POPUP,
   CREEPY_STATION_POPUP,
   FLOOR_IS_LAVA_POPUP,
@@ -102,7 +102,7 @@ export const POPUPS: Readonly<Record<string, GamePopup>> = {
   ropeSwing: ROPE_SWING_POPUP,
   coastalCliff: COASTAL_CLIFF_POPUP,
   rockSkipping: ROCK_SKIPPING_POPUP,
-  citroTub: CITRO_TUB_POPUP,
+  goneFishin: GONE_FISHIN_POPUP,
   pineconePlinko: PINECONE_PLINKO_POPUP,
   roccoShellGame: ROCCO_SHELL_GAME_POPUP,
   snakeSlots: SNAKE_SLOTS_POPUP,

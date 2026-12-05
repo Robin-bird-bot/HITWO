@@ -83,36 +83,56 @@ export const SNAKE_SLOTS_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Rocco's Shell Game ─────────────────────────────────────────────────────
+// ── Rocco's Shell Game (48, section 6.10: Raccoon Shuffle, giving) ─────────
 
-const RSG = MG.roccoShellGame;
+const RSG = MG.raccoonShuffle;
+const RSG_PRIZES = MG.roccoShellGame.prizes;
 
 export const ROCCO_SHELL_GAME_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
-      `Rocco hides a prize under one bin and shuffles. Follow it and tap its bin to win it. Then take it, or **go double or nothing: miss and the pot is gone.** One hiker at a time.`,
+      `Raccoons hide in most of the bins, each holding up a prize: ${RSG_PRIZES.big} big, ${RSG_PRIZES.medium} medium, the rest small. Follow the one you want through the shuffle, then pick its bin. **Pick a raccoon and you win its prize; an empty bin wins nothing.** One hiker at a time, each with their own shuffle.`,
     ),
-  rules: () => rulesOf(line(`Up to ${RSG.doubles} doubles. Each one shuffles longer and faster.`)),
-  controls: [tapRow('PICK A BIN', '1–5')],
-  chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
+  rules(s) {
+    const t = RSG.tiers[tierIn(s)];
+    return rulesOf(
+      MG.prizes.statChance[tierIn(s)] > 0 &&
+        line('Some prizes are Energy, Appetite or Morale.', fromTier(2)),
+      t.fake > 0 &&
+        line('Some swaps are fake-outs: two bins start to cross, then go back.', fromTier(2)),
+      t.double > 0 && line('Two pairs of bins can swap at once.', fromTier(2)),
+      t.takeAway > 0 &&
+        line(
+          `At the end Rocco takes ${t.takeAway === 1 ? 'a prize' : `${t.takeAway} prizes`} away. Keep an eye on more than one.`,
+          fromTier(3),
+        ),
+      s.night === 'on' && line('It’s dark: only the circle around your pointer is lit.'),
+    );
+  },
+  controls: [
+    {
+      action: 'PICK',
+      inputs: [mouse('Click a bin'), OR, finger('Tap a bin'), OR, ...key('←', '→', 'SPACE')],
+    },
+  ],
+  chips: (s) => ['ONE AT A TIME', 'KEEP WHAT YOU WIN', ...(s.night === 'on' ? ['NIGHT'] : [])],
   ifFail: KEEP_WINNINGS,
   bars: (s) => {
-    const bins = numOr(s, 'bins', RSG.tiers[tierIn(s)].bins);
-    const swaps = RSG.tiers[tierIn(s)].swaps;
+    const t = RSG.tiers[tierIn(s)];
     return [
       countBar(
         'bins',
         'BINS',
-        bins,
-        bins,
-        mostOver((t) => RSG.tiers[t].bins),
+        t.bins,
+        t.bins,
+        mostOver((x) => RSG.tiers[x].bins),
       ),
       countBar(
         'swaps',
         'SWAPS',
-        swaps,
-        swaps,
-        mostOver((t) => RSG.tiers[t].swaps),
+        t.swaps,
+        t.swaps,
+        mostOver((x) => RSG.tiers[x].swaps),
       ),
     ];
   },
@@ -124,13 +144,15 @@ export const ROCCO_SHELL_GAME_POPUP: GamePopup = {
 const PPK = MG.pineconePlinko;
 
 export const PINECONE_PLINKO_POPUP: GamePopup = {
-  howToPlay: (s) =>
-    phrases(
-      `Slide your pinecone along the top and drop it. It bounces down the knots into a slot. **The edge slots are rare and pay the most.** ${numOr(s, 'drops', PPK.drops[tierIn(s)])} drops each, one hiker at a time.`,
-    ),
+  howToPlay: (s) => {
+    const drops = numOr(s, 'drops', PPK.drops[tierIn(s)]);
+    return phrases(
+      `Slide your pinecone along the top and drop it. It bounces down the knots into a slot, and you win the prize that slot shows. **The prizes move for each hiker, and the best ones are never in the middle.** ${drops === 1 ? 'One drop' : `${drops} drops`} each, one hiker at a time.`,
+    );
+  },
   rules: (s) =>
     rulesOf(
-      tierIn(s) >= 3 && line('An edge slot can give a Tier III item.', fromTier(3)),
+      tierIn(s) >= 3 && line('An item slot can hold a Tier III item.', fromTier(3)),
       tierIn(s) >= PPK.bumperFrom &&
         line('A bumper slides along the middle and knocks cones outward.', fromTier(4)),
     ),
@@ -155,11 +177,11 @@ export const PINECONE_PLINKO_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Citro Tub ──────────────────────────────────────────────────────────────
+// ── Gone Fishin’ ──────────────────────────────────────────────────────────────
 
-const CTB = MG.citroTub;
+const CTB = MG.goneFishin;
 
-export const CITRO_TUB_POPUP: GamePopup = {
+export const GONE_FISHIN_POPUP: GamePopup = {
   howToPlay: (s) =>
     phrases(
       `Fish drinks out of the ice tub. Hold to cast and let go. **Press when the bobber dips, not before.** Then hold and let go to keep the line in the green while you reel. ${numOr(s, 'casts', CTB.tiers[tierIn(s)].casts)} casts each.`,
@@ -228,19 +250,37 @@ const CCL = MG.coastalCliff;
 export const COASTAL_CLIFF_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
-      'Stop the power meter to make a running jump onto the goal zone at the cliff’s edge. **Too short and you go back. Too far and you go over the edge.** One hiker at a time.',
+      'Mash to run: the faster you run, the farther you jump. Near the rock the game slows down. **Press ↑ to jump: the later you press, the farther you go, but reach the rock and you trip.** Too short and you go back. Too far and you go over the edge. One hiker at a time.',
     ),
   rules: (s) =>
     rulesOf(
+      CCL.tiers[tierIn(s)].drain < CCL.tiers[2].drain &&
+        line('Your speed drains slower.', 'TIER I'),
       CCL.tiers[tierIn(s)].wind > 0 &&
         line('The flag shows the wind. It pushes your jump.', fromTier(3)),
       CCL.tiers[tierIn(s)].tide > 0 &&
         line('The tide slides the goal zone back and forth.', fromTier(5)),
     ),
-  controls: [tapRow('JUMP', 'SPACE')],
+  controls: [
+    {
+      action: 'RUN',
+      inputs: [
+        mouse('Click'),
+        OR,
+        finger('Tap'),
+        OR,
+        ...key('SPACE'),
+        OR,
+        ...key('A', 'D'),
+        OR,
+        ...key('←', '→'),
+      ],
+    },
+    { action: 'JUMP', inputs: [...key('↑'), OR, mouse('Click'), OR, finger('Tap')] },
+  ],
   chips: () => ['ONE AT A TIME', 'PASSING'],
   ifFail: [
-    { who: 'each', label: 'Short:', value: 'go back' },
+    { who: 'each', label: 'Short, or tripped:', value: 'go back' },
     { who: 'each', label: 'Over the edge:', value: 'a Fall' },
   ],
   bars: (s) => {
@@ -332,29 +372,42 @@ export const FLOOR_IS_LAVA_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Beekout ────────────────────────────────────────────────────────────────
+// ── Honey Beekout ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const BKO = MG.beekout;
 
 export const BEEKOUT_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
-      'Bounce the bee off the honey dipper to break the comb, and catch every honey jar that falls. **Drop the bee and you’re stung:** the next hiker takes the dipper. The party shares one board.',
+      `Bounce the bee off the honey dipper to break the comb, and catch the honey jars before time runs out. **Each bee you drop costs ${BKO.energyPerDrop} Energy and a chance (${BKO.chances} each).** Then the next hiker takes the dipper. The party shares one board.`,
     ),
   rules: (s) => {
-    const t = BKO.tiers[tierIn(s)];
+    const tier = tierIn(s);
+    const t = BKO.tiers[tier];
+    const spare = tier > BKO.regrowUpTo ? (BKO.leeway[tier] ?? 0) : 0;
     return rulesOf(
-      line('A jar you miss: its block grows back.'),
-      t.bees > 0 && line('Bee blocks let out another bee.', fromTier(2)),
-      t.hard > 0 && line('Dark comb takes two hits.', fromTier(4)),
+      line(`The clock: ${BKO.clockSec} s. Each jar caught adds ${BKO.jarSec} s.`),
+      t.swaps > 0 && line('A swap brick (arrows) passes the dipper on.'),
+      tier <= BKO.regrowUpTo &&
+        line('A missed jar turns another brick to honey.', 'TIERS I AND II'),
+      tier > BKO.regrowUpTo &&
+        line(
+          `Missed jars don’t grow back. ${spare > 0 ? `Spare honey bricks: ${spare}.` : 'No spare honey.'}`,
+          fromTier(3),
+        ),
+      t.bees > 0 && line('Bee bricks let out a slower bee. It flies off later.', fromTier(2)),
+      t.two + t.three > 0 && line(`Darker bricks take more hits (up to ${t.three > 0 ? 3 : 2}).`),
     );
   },
   controls: [
     { action: 'MOVE', inputs: [mouse('Move'), OR, finger('Drag'), OR, ...key('←', '→')] },
     tapRow('LAUNCH', 'SPACE'),
   ],
-  chips: () => ['ONE BOARD', 'EACH HIKER IS A LIFE'],
-  ifFail: [{ who: 'each', label: 'Each hiker stung:', value: '−Energy, Allergies' }],
+  chips: () => ['ONE BOARD', `${BKO.chances} CHANCES EACH`, seconds(BKO.clockSec)],
+  ifFail: [
+    { who: 'each', label: 'Each bee dropped:', value: `−${BKO.energyPerDrop} Energy` },
+    { who: 'each', label: 'Each hiker who fails:', value: 'Allergies' },
+  ],
   bars: (s) => {
     const honey = BKO.tiers[tierIn(s)].honey;
     return [
@@ -396,7 +449,7 @@ export const LINE_OFF_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Abandoned Ranger Station ───────────────────────────────────────────────
+// ── Bountiful Ranger Station (was Abandoned) ──────────────────────────────────────────────────────────────────────────────
 
 const ABS = MG.abandonedStation;
 
@@ -432,7 +485,7 @@ export const ABANDONED_STATION_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Creepy Ranger Station ──────────────────────────────────────────────────
+// ── Abandoned Ranger Station (was Creepy) ───────────────────────────────────────────────────────────────────────────────────
 
 const CRS = MG.creepyStation;
 

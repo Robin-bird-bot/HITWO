@@ -78,9 +78,9 @@ describe('the challenge list matches docs/design/24-challenges-reset.md (Nov 26 
     // December 4 (47-opportunities-and-new-challenges.md, sections 8 and 9.1; 47-game-text.md).
     const dec4 = [
       'rope-swing',
-      'beekout',
+      'honey-beekout',
       'line-off',
-      'creepy-ranger-station',
+      'abandoned-ranger-station',
       'rock-skipping',
       'coastal-cliff',
       'floor-is-lava',
@@ -168,7 +168,7 @@ describe('opportunities, Wonders and Trials still match docs/design/04-challenge
     // 47 (December 4) adds four with no picture yet: they show the placeholder poster.
     expect(
       OPPORTUNITIES.filter((o) => o.art)
-        .map((o) => `${o.id}.jpg`)
+        .map((o) => `${o.artFile ?? o.id}.jpg`)
         .sort(),
     ).toEqual([...opportunities].sort());
     expect(

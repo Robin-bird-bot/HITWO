@@ -685,15 +685,15 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     penaltyText: 'If failed: go back, and a Fall for {fall}.',
   }),
   mg({
-    name: 'Beekout',
+    name: 'Honey Beekout',
     from: 1,
     nodes: [F, W],
-    game: { game: 'beekout' },
+    // Each bee a hiker drops costs Energy, pass or fail (48, section 6.7).
+    game: { game: 'beekout', keepsPays: true },
     penalty: [
-      P.energy,
       cond('allergies', BALANCE.challenges.dec4.beekoutAllergyDays, 'days', { node: 'tile' }),
     ],
-    penaltyText: 'If stung: lose {x} Energy, and Allergies for 1 day.',
+    penaltyText: `Each bee you drop: lose ${BALANCE.minigames.beekout.energyPerDrop} Energy. If failed: Allergies for 1 day.`,
   }),
   mg({
     name: 'Line-Off',
@@ -704,7 +704,7 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     penaltyText: 'If failed: the ants carry off {x} Food.',
   }),
   mg({
-    name: 'Creepy Ranger Station',
+    name: 'Abandoned Ranger Station',
     from: 2,
     nodes: 'any',
     game: { game: 'creepyStation' },

@@ -1,37 +1,52 @@
 /**
- * Beekout on the GPS (47-opportunities-and-new-challenges.md, section 8.2):
- * comb at the top, the honey dipper at the bottom in the playing hiker's
- * color, and a bee for the ball. Move with the pointer (or ← →); click,
- * tap or Space launches a bee waiting on the dipper. Catch every honey
- * jar to win.
+ * Honey Beekout on the GPS (47-opportunities-and-new-challenges.md, section
+ * 8.2; 48-hikers-games-and-gallery.md, section 6.7): comb at the top, the
+ * honey dipper at the bottom in the playing hiker's color, and a bee for the
+ * ball. Move with the pointer (or ← →); click, tap or Space launches a bee
+ * waiting on the dipper. Catch the honey jars before the clock runs out.
+ *
+ * - The bottom bar shows each hiker's chances left; a drop costs one.
+ * - Bricks darken the tougher they are; swap bricks have arrows, bee bricks
+ *   stripes, honey bricks a jar.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { beekoutBot } from '../../../minigames/beekout/bot';
 import {
   aim,
-  honeyLeft,
+  beekoutWord,
+  current,
   launch,
   newBeekout,
+  playing,
   result,
   steer,
   tick,
+  type Block,
 } from '../../../minigames/beekout/logic';
 import { g, RED } from '../../../minigames/greens';
-import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
-import { mgSfx } from '../sound';
+import { mgSfx, useClockTicks } from '../sound';
+import { Squares } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 
 const BK = BALANCE.minigames.beekout;
 
-function BeeArt({ x, y, t }: { x: number; y: number; t: number }) {
+/** A brick's fill: darker the more hits it has left (honey stays light enough to read). */
+function brickFill(b: Block): string {
+  const tough = Math.max(0, b.hits - 1);
+  if (b.kind === 'honey') return g(9 - tough);
+  if (b.kind === 'bee') return g(5 - tough);
+  return g(4 - tough);
+}
+
+function BeeArt({ x, y, t, small = false }: { x: number; y: number; t: number; small?: boolean }) {
   const flap = Math.sin(t * 40) > 0 ? 2.5 : 1.5;
   return (
-    <g>
+    <g transform={small ? `translate(${x} ${y}) scale(0.75) translate(${-x} ${-y})` : undefined}>
       <ellipse cx={x - 1.5} cy={y - 3} rx={2} ry={flap} fill={g(9)} />
       <ellipse cx={x + 1.5} cy={y - 3} rx={2} ry={flap} fill={g(9)} />
       <ellipse cx={x} cy={y} rx={3.6} ry={2.8} fill={g(1)} />
@@ -59,7 +74,8 @@ export function Beekout({ settings, hikers, seed, onDone, still = false }: Puzzl
   const demo = useDemoMode();
   useFixedLoop(running, setGame, tick);
   useReportOnce(game, still, onDone, result);
-  const who = current(game.turns);
+  useClockTicks(still ? null : game.clock, running);
+  const who = current(game);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
   // A sound for what just happened.
@@ -69,8 +85,10 @@ export function Beekout({ settings, hikers, seed, onDone, still = false }: Puzzl
     const now = game.events.filter((e) => e.at === lastAt).map((e) => e.kind);
     if (now.includes('sting')) mgSfx('dodge.hurt');
     else if (now.includes('jar')) mgSfx('res.food');
+    else if (now.includes('swap')) mgSfx('dodge.whoosh', { volume: 0.6 });
     else if (now.includes('bee')) mgSfx('dodge.bees', { volume: 0.5 });
     else if (now.includes('break')) mgSfx('pots.shard', { volume: 0.5 });
+    else if (now.includes('hit')) mgSfx('pots.shard', { volume: 0.25 });
     // Only when a new event comes in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastAt]);
@@ -113,34 +131,48 @@ export function Beekout({ settings, hikers, seed, onDone, still = false }: Puzzl
     (a) => (a === 'launch' ? setGame((s) => launch(s)) : setGame((s) => aim(s, a.x))),
   );
 
-  const honeyTotal = BK.tiers[tier].honey;
   const color = who ? byId(who).color : g(3);
   const name = who ? byId(who).name.toUpperCase() : '';
-  const recent = (kind: string) =>
-    game.events.filter((e) => e.kind === kind && game.time - e.at < 0.8);
+  const recent = (kind: string, sec = 0.8) =>
+    game.events.filter((e) => e.kind === kind && game.time - e.at < sec);
+  const swapped = recent('swap', 1.2).length > 0;
+  const banner = game.over
+    ? game.won
+      ? 'ALL THE HONEY!'
+      : game.lost === 'time'
+        ? 'TIME’S UP'
+        : game.lost === 'honey'
+          ? 'NOT ENOUGH HONEY LEFT'
+          : 'EVERYONE GOT STUNG'
+    : who && !playing(game)
+      ? `STUNG! ${name}, YOUR TURN`
+      : swapped && who
+        ? `SWAP! ${name} TAKES THE DIPPER`
+        : null;
+  const clock = Math.ceil(game.clock);
 
   return (
     <GameShell
       ref={sceneRef}
       still={still}
-      name="BEEKOUT"
+      name="HONEY BEEKOUT"
       tier={tier}
       meter={{
-        label: `HONEY ${honeyTotal - honeyLeft(game)}/${honeyTotal}`,
-        value: (honeyTotal - honeyLeft(game)) / honeyTotal,
+        label: `HONEY ${game.caught}/${game.need} · ${Math.floor(clock / 60)}:${String(clock % 60).padStart(2, '0')}`,
+        value: game.caught / game.need,
       }}
-      hint="BOUNCE THE BEE TO BREAK THE COMB. CATCH EVERY HONEY JAR. DROP THE BEE AND YOU'RE STUNG."
-      banner={
-        !game.over && who && !playing(game.turns)
-          ? `STUNG! ${name}, YOUR TURN`
-          : game.over
-            ? game.won
-              ? 'ALL THE HONEY!'
-              : 'EVERYONE GOT STUNG'
-            : null
-      }
+      hint="BOUNCE THE BEE TO BREAK THE COMB. CATCH THE HONEY JARS BEFORE TIME RUNS OUT. EACH BEE YOU DROP COSTS A CHANCE."
+      banner={banner}
       hikers={hikers}
-      word={(id) => (game.stung.includes(id) && !game.over ? 'STUNG' : turnWord(game.turns, id))}
+      word={(id) => beekoutWord(game, id)}
+      extra={(id) => (
+        <Squares
+          total={BK.chances}
+          lit={game.chances[id] ?? 0}
+          label={`${game.chances[id] ?? 0} chances left`}
+          color={byId(id).color}
+        />
+      )}
       active={game.over ? undefined : who}
       onPointerDown={onDown}
       onPointerMove={onMove}
@@ -164,17 +196,7 @@ export function Beekout({ settings, hikers, seed, onDone, still = false }: Puzzl
                 width={BK.block.w}
                 height={BK.block.h}
                 rx={1.5}
-                fill={
-                  b.kind === 'honey'
-                    ? g(9)
-                    : b.kind === 'hard'
-                      ? b.hits > 1
-                        ? g(0)
-                        : g(2)
-                      : b.kind === 'bee'
-                        ? g(4)
-                        : g(3)
-                }
+                fill={brickFill(b)}
                 stroke={g(1)}
                 strokeWidth={0.6}
               />
@@ -192,6 +214,14 @@ export function Beekout({ settings, hikers, seed, onDone, still = false }: Puzzl
                   stroke={g(1)}
                   strokeWidth={2}
                   strokeDasharray="3 2"
+                />
+              )}
+              {b.kind === 'swap' && (
+                <path
+                  d={`M${b.x + 8} ${b.y + 3} h12 l-2.5 -1.6 M${b.x + 20} ${b.y + 6} h-12 l2.5 1.6`}
+                  fill="none"
+                  stroke={g(9)}
+                  strokeWidth={0.8}
                 />
               )}
               {b.kind === 'comb' && (
@@ -233,7 +263,20 @@ export function Beekout({ settings, hikers, seed, onDone, still = false }: Puzzl
           strokeWidth={0.8}
         />
         {game.bees.map((b, k) => (
-          <BeeArt key={k} x={b.x} y={b.y} t={game.time + k} />
+          <BeeArt key={k} x={b.x} y={b.y} t={game.time + k} small={!!b.brick} />
+        ))}
+        {recent('grow').map((e, k) => (
+          <text
+            key={`g${k}`}
+            x={e.x}
+            y={e.y - 6}
+            fontSize={5}
+            textAnchor="middle"
+            fill={g(1)}
+            fontFamily="var(--font-pixel)"
+          >
+            HONEY HERE NOW
+          </text>
         ))}
         {recent('jar').map((e, k) => (
           <text
@@ -245,7 +288,7 @@ export function Beekout({ settings, hikers, seed, onDone, still = false }: Puzzl
             fill={g(1)}
             fontFamily="var(--font-pixel)"
           >
-            +HONEY
+            {`+HONEY +${BK.jarSec} S`}
           </text>
         ))}
         {recent('miss').map((e, k) => (

@@ -210,7 +210,7 @@ describe('the minigame list', () => {
         [
           ['Find the Object', 'ready'],
           ['Spooky Ghost!', 'ready'],
-          ['Creepy Ranger Station', 'ready'],
+          ['Abandoned Ranger Station', 'ready'],
         ],
       ],
       [
@@ -229,7 +229,7 @@ describe('the minigame list', () => {
           ['Wrong Turn', 'ready'],
           ['Rock Skipping', 'ready'],
           ['Coastal Cliff', 'ready'],
-          ['Beekout', 'ready'],
+          ['Honey Beekout', 'ready'],
           ['Ember Watch', 'ready'],
           ['Trail Gauntlet', 'ready'],
         ],
@@ -243,8 +243,8 @@ describe('the minigame list', () => {
           ['Snake Slots', 'ready'],
           ['Rocco’s Shell Game', 'ready'],
           ['Pinecone Plinko', 'ready'],
-          ['Citro Tub', 'ready'],
-          ['Abandoned Ranger Station', 'ready'],
+          ['Gone Fishin’', 'ready'],
+          ['Bountiful Ranger Station', 'ready'],
           ['Cairn Stacker', 'ready'],
           ['Raccoon Cards', 'ready'],
           ['Cocoa Counter', 'ready'],

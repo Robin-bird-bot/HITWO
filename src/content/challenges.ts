@@ -60,6 +60,8 @@ const opGame = (input: {
   text: string;
   /** No art yet: the placeholder poster until Wyatt paints one. */
   art?: false;
+  /** Art under another id (a renamed card keeps its old picture). */
+  artFile?: string;
 }): ChallengeDef =>
   op({
     name: input.name,
@@ -67,6 +69,7 @@ const opGame = (input: {
     nodes: 'any',
     scope: 'each',
     ...(input.art === false ? { art: false } : {}),
+    ...(input.artFile ? { artFile: input.artFile } : {}),
     minigame: { game: input.game },
     cost: [],
     costText: [],
@@ -92,7 +95,7 @@ const OPPORTUNITIES: ChallengeDef[] = [
     name: 'Rocco’s Shell Game',
     game: 'roccoShellGame',
     art: false,
-    text: 'Rocco hides a prize under one bin and shuffles. Find it to win it, then take it or go double or nothing (up to 3 times).',
+    text: 'Raccoons in Rocco’s bins hold up prizes, then the bins shuffle. Follow the one you want and pick its bin to win it.',
   }),
   opGame({
     name: 'Resource Memory',
@@ -109,16 +112,18 @@ const OPPORTUNITIES: ChallengeDef[] = [
     name: 'Pinecone Plinko',
     game: 'pineconePlinko',
     art: false,
-    text: 'Drop 3 pinecones. The middle slots are easy to hit; the edge slots are rare and pay the most.',
+    text: 'Drop a pinecone down the knots. Each slot shows its prize, and the best ones are never in the middle.',
   }),
   opGame({
-    name: 'Citro Tub',
-    game: 'citroTub',
+    name: 'Gone Fishin’',
+    game: 'goneFishin',
+    artFile: 'citro-tub',
     text: 'Fish drinks out of the ice tub: cast, wait for the dip, then reel it in without snapping the line. 3 casts.',
   }),
   opGame({
-    name: 'Abandoned Ranger Station',
+    name: 'Bountiful Ranger Station',
     game: 'abandonedStation',
+    artFile: 'abandoned-ranger-station',
     text: 'Search the dark station with your headlamp before time runs out (45 s). Keep whatever you find.',
   }),
 

@@ -554,14 +554,14 @@ describe('47 section 4: It’s Showtime! and Spookwave', () => {
     expect(minigamePieces('spookyGhost')).toContain('lightsOut');
     expect(minigamePieces('abandonedStation')[0]).toBe('spooky');
     expect(minigamePieces('creepyStation')[0]).toBe('spooky');
-    for (const id of ['resourceMemory', 'snakeSlots', 'pineconePlinko', 'citroTub']) {
+    for (const id of ['resourceMemory', 'snakeSlots', 'pineconePlinko', 'goneFishin']) {
       expect(minigamePieces(id)[0]).toBe('opportunity');
     }
     expect(minigamePieces('roccoShellGame').slice(0, 2)).toEqual(['opportunity', 'shellGame']);
     expect(chooseMusic({ place: 'minigame', game: 'abandonedStation' }, REAL)?.piece).toBe(
       'spooky',
     );
-    expect(chooseMusic({ place: 'minigame', game: 'citroTub' }, REAL)?.piece).toBe('opportunity');
+    expect(chooseMusic({ place: 'minigame', game: 'goneFishin' }, REAL)?.piece).toBe('opportunity');
   });
 
   it('the one-button window plays It’s Showtime! (the Andante without it)', () => {

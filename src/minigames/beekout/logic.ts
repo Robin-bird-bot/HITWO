@@ -1,47 +1,48 @@
 /**
- * Beekout (docs/design/47-opportunities-and-new-challenges.md, section
- * 8.2): Breakout with a bee for the ball.
+ * Honey Beekout (docs/design/47-opportunities-and-new-challenges.md,
+ * section 8.2; the changes in 48-hikers-games-and-gallery.md, section 6.7):
+ * Breakout with a bee for the ball.
  *
- * - **The party shares one board, and each hiker is a life:** the hiker at
- *   the honey dipper plays until their bee drops past it; then they're
- *   stung (they fail) and the next hiker takes over, with the board as it is.
- * - **Blocks:** comb breaks in one hit; **honey** blocks drop a honey jar to
- *   catch with the dipper (a missed jar's block grows back); **bee** blocks
- *   let out another bee (when the last bee drops, the hiker's stung; extra
- *   bees that drop on their own don't count); **hard comb** (Tier IV) takes
- *   two hits.
- * - **Win:** every honey jar caught. Everyone not stung passes.
- *   **Lose:** everyone stung.
+ * - **The party shares one board; each hiker has 3 chances.** Every bee that
+ *   drops past the dipper (brick bees too) costs the hiker at the dipper 1
+ *   Energy and a chance. At their third the next hiker takes over, with the
+ *   board as it is; they're out (stung) and fail.
+ * - **Swap bricks:** breaking one passes the dipper to the next hiker at
+ *   once. The swapped-out hiker comes back later with the chances they had.
+ * - **Bricks:** comb, **honey** (drops a jar to catch), **bee** (lets out a
+ *   brick bee: slower, and it flies off after a few hits) and **swap**.
+ *   Tougher toward the back: the back rows take 2 hits, then (from Tier III)
+ *   3; darker the tougher.
+ * - **The clock** is forgiving (60 s), and each jar caught adds 5 s.
+ * - **A missed jar:** up to Tier II it turns another brick into a honey
+ *   brick. From Tier III nothing grows back; the board has a few spare honey
+ *   bricks (3 at III, 1 at IV, none at V), and the game is lost as soon as
+ *   there aren't enough left.
+ * - **Win:** the tier's honey jars caught; everyone with chances left
+ *   passes. **Lose:** the clock runs out, the honey runs short, or everyone's
+ *   stung: everyone fails.
  * - Each hit off the dipper speeds the bee up a little. Where it hits the
  *   dipper sets the angle.
  *
  * Pure and seeded. Scene units (320 × 240), y down.
  */
 import { BALANCE } from '../../config/balance';
-import { nextFloat, seedRng, shuffle } from '../../engine/rng';
+import { nextFloat, pick, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
-import {
-  allDone,
-  current,
-  endTurn,
-  newTurns,
-  playing,
-  quickResult,
-  tickTurns,
-  type Turns,
-} from '../quick/turns';
-import type { MinigameResult, Tier } from '../types';
+import { passFailResult } from '../lineup';
+import type { MinigameResult, Pay, Tier } from '../types';
 
 const BK = BALANCE.minigames.beekout;
 const F = BK.field;
+const HANDOFF = BALANCE.minigames.quick.handoffSec;
 
-export type BlockKind = 'comb' | 'honey' | 'bee' | 'hard';
+export type BlockKind = 'comb' | 'honey' | 'bee' | 'swap';
 
 export interface Block {
   x: number;
   y: number;
   kind: BlockKind;
-  /** Hits left (2 for hard comb). 0: gone. */
+  /** Hits left (up to 3 toward the back). 0: gone. */
   hits: number;
 }
 
@@ -52,15 +53,33 @@ export interface Bee {
   vy: number;
   /** Waiting on the dipper to launch. */
   held: boolean;
+  /** Out of a bee brick: slower, and it flies off after `hitsLeft` more hits. */
+  brick?: true;
+  hitsLeft?: number;
 }
+
+/** Why the party lost. */
+export type Loss = 'time' | 'honey' | 'stung';
+
+export type BeekoutEventKind =
+  'break' | 'jar' | 'miss' | 'sting' | 'out' | 'bee' | 'flyoff' | 'swap' | 'grow' | 'hit';
 
 export interface BeekoutState {
   tier: Tier;
-  turns: Turns;
+  /** The line order (for the result and the bottom bar). */
+  order: readonly string[];
+  /** Who plays: the first at the dipper, the rest waiting their turn (swapped-out hikers go last). */
+  queue: string[];
+  chances: Record<string, number>;
+  /** Bees each hiker dropped (each cost `energyPerDrop`). */
+  drops: Record<string, number>;
+  /** Hikers with no chances left (stung). */
+  out: string[];
+  /** Seconds left of the hand-off after a hiker's out ("STUNG! MOM, YOUR TURN"). */
+  handoff: number;
   blocks: Block[];
   bees: Bee[];
   jars: { x: number; y: number; block: number }[];
-  regrow: { block: number; at: number }[];
   paddle: number;
   paddleW: number;
   /** Held keys: -1 left, 1 right. */
@@ -68,11 +87,15 @@ export interface BeekoutState {
   speed: number;
   hits: number;
   caught: number;
+  /** The honey jars to catch. */
+  need: number;
+  /** Seconds left on the clock. */
+  clock: number;
   /** When the held bee launches on its own. */
   launchAt: number;
-  stung: string[];
   won: boolean;
-  events: { at: number; kind: 'break' | 'jar' | 'miss' | 'sting' | 'bee'; x: number; y: number }[];
+  lost: Loss | null;
+  events: { at: number; kind: BeekoutEventKind; x: number; y: number }[];
   time: number;
   over: boolean;
   rng: RngState;
@@ -81,23 +104,36 @@ export interface BeekoutState {
 const blockW = BK.block.w;
 const blockH = BK.block.h;
 
+/** Spare honey bricks on the board (none up to Tier II, where a missed jar grows back). */
+export const leewayOf = (tier: Tier): number => (tier > BK.regrowUpTo ? (BK.leeway[tier] ?? 0) : 0);
+
+/** A brick's hits by its row (0: the back): the tier's `three` rows of 3, then `two` rows of 2, then 1. */
+export function toughness(tier: Tier, row: number): number {
+  const t = BK.tiers[tier];
+  return row < t.three ? 3 : row < t.three + t.two ? 2 : 1;
+}
+
 function makeBlocks(tier: Tier, rng: RngState): Block[] {
   const t = BK.tiers[tier];
   const spots = Array.from({ length: t.rows * BK.cols }, (_, k) => k);
   const order = shuffle(rng, spots);
   const kinds = new Map<number, BlockKind>();
-  order.slice(0, t.honey).forEach((k) => kinds.set(k, 'honey'));
-  order.slice(t.honey, t.honey + t.bees).forEach((k) => kinds.set(k, 'bee'));
-  order.slice(t.honey + t.bees, t.honey + t.bees + t.hard).forEach((k) => kinds.set(k, 'hard'));
-  return spots.map((k) => {
-    const kind = kinds.get(k) ?? 'comb';
-    return {
-      x: BK.block.left + (k % BK.cols) * (blockW + BK.block.gap),
-      y: BK.block.top + Math.floor(k / BK.cols) * (blockH + BK.block.gap),
-      kind,
-      hits: kind === 'hard' ? 2 : 1,
-    };
-  });
+  const honey = t.honey + leewayOf(tier);
+  let at = 0;
+  for (const [kind, n] of [
+    ['honey', honey],
+    ['bee', t.bees],
+    ['swap', t.swaps],
+  ] as const) {
+    order.slice(at, at + n).forEach((k) => kinds.set(k, kind));
+    at += n;
+  }
+  return spots.map((k) => ({
+    x: BK.block.left + (k % BK.cols) * (blockW + BK.block.gap),
+    y: BK.block.top + Math.floor(k / BK.cols) * (blockH + BK.block.gap),
+    kind: kinds.get(k) ?? 'comb',
+    hits: toughness(tier, Math.floor(k / BK.cols)),
+  }));
 }
 
 const heldBee = (s: Pick<BeekoutState, 'paddle'>): Bee => ({
@@ -118,20 +154,26 @@ export function newBeekout(
   const paddle = 160;
   return {
     tier: options.tier,
-    turns: newTurns(order),
+    order,
+    queue: [...order],
+    chances: Object.fromEntries(order.map((id) => [id, BK.chances])),
+    drops: {},
+    out: [],
+    handoff: 0,
     blocks: makeBlocks(options.tier, rng),
     bees: [heldBee({ paddle })],
     jars: [],
-    regrow: [],
     paddle,
     paddleW: t.paddle,
     dir: 0,
     speed: t.speed,
     hits: 0,
     caught: 0,
+    need: t.honey,
+    clock: BK.clockSec,
     launchAt: BK.launchSec,
-    stung: [],
     won: false,
+    lost: null,
     events: [],
     time: 0,
     over: order.length === 0,
@@ -139,9 +181,25 @@ export function newBeekout(
   };
 }
 
-/** The honey left to collect: honey blocks standing, jars falling, and blocks growing back. */
-export const honeyLeft = (s: BeekoutState): number =>
-  s.blocks.filter((b) => b.kind === 'honey' && b.hits > 0).length + s.jars.length + s.regrow.length;
+/** The hiker at the dipper. */
+export const current = (s: BeekoutState): string | undefined => s.queue[0];
+
+/** Whether the hiker at the dipper is playing (not over, not in a hand-off). */
+export const playing = (s: BeekoutState): boolean => !s.over && s.handoff <= 0 && !!s.queue.length;
+
+/** The honey jars still to catch. */
+export const honeyLeft = (s: BeekoutState): number => Math.max(0, s.need - s.caught);
+
+/** Honey still on its way: honey bricks standing and jars falling. */
+const honeyOnBoard = (s: Pick<BeekoutState, 'blocks' | 'jars'>): number =>
+  s.blocks.filter((b) => b.kind === 'honey' && b.hits > 0).length + s.jars.length;
+
+/** The bottom bar's word: NOW, WAITING or STUNG, then PASSED or FAILED. */
+export function beekoutWord(s: BeekoutState, id: string): string {
+  if (s.over) return s.won && !s.out.includes(id) ? 'PASSED' : 'FAILED';
+  if (s.out.includes(id)) return 'STUNG';
+  return current(s) === id ? 'NOW' : 'WAITING';
+}
 
 const clampPaddle = (s: BeekoutState, x: number) =>
   Math.max(F.left + s.paddleW / 2, Math.min(F.right - s.paddleW / 2, x));
@@ -158,7 +216,7 @@ export const steer = (s: BeekoutState, dir: number): BeekoutState => ({
 
 /** Launches a bee waiting on the dipper. */
 export function launch(s: BeekoutState): BeekoutState {
-  if (s.over || !playing(s.turns) || !s.bees.some((b) => b.held)) return s;
+  if (!playing(s) || !s.bees.some((b) => b.held)) return s;
   const rng: RngState = [...s.rng];
   const a = (nextFloat(rng) - 0.5) * 0.8;
   return {
@@ -170,8 +228,18 @@ export function launch(s: BeekoutState): BeekoutState {
   };
 }
 
-/** One bee's step: walls, the dipper, the blocks. Returns the moved bee (null: dropped) and what it hit. */
-function moveBee(s: BeekoutState, b: Bee, dt: number, hit: (k: number) => void): Bee | null {
+/**
+ * One bee's step: walls, the dipper, the blocks. Returns the moved bee
+ * (null: dropped), and calls `hit` with a block it hit and `dipper` when it
+ * bounced off the dipper.
+ */
+function moveBee(
+  s: BeekoutState,
+  b: Bee,
+  dt: number,
+  hit: (k: number) => void,
+  dipper: () => void,
+): Bee | null {
   if (b.held) return { ...b, x: s.paddle, y: BK.paddleY - BK.ballR - 1 };
   const r = BK.ballR;
   let { x, y, vx, vy } = b;
@@ -199,12 +267,15 @@ function moveBee(s: BeekoutState, b: Bee, dt: number, hit: (k: number) => void):
     Math.abs(x - s.paddle) <= s.paddleW / 2 + r
   ) {
     const off = Math.max(-1, Math.min(1, (x - s.paddle) / (s.paddleW / 2)));
-    const speed = Math.min(
-      BK.tiers[s.tier].speed * BK.fastest,
-      Math.hypot(vx, vy) * (1 + BK.speedUp),
-    );
+    // Brick bees keep their pace; the bee speeds up a little each time.
+    const now = Math.hypot(vx, vy);
+    const speed = b.brick
+      ? now
+      : Math.min(BK.tiers[s.tier].speed * BK.fastest, now * (1 + BK.speedUp));
     const angle = off * (Math.PI / 3);
+    dipper();
     return {
+      ...b,
       x,
       y: BK.paddleY - r,
       vx: Math.sin(angle) * speed,
@@ -222,15 +293,28 @@ function moveBee(s: BeekoutState, b: Bee, dt: number, hit: (k: number) => void):
     if (wasBeside) vx = -vx;
     else vy = -vy;
     hit(k);
-    return { x: px, y: py, vx, vy, held: false };
+    return { ...b, x: px, y: py, vx, vy, held: false };
   }
-  return { x, y, vx, vy, held: false };
+  return { ...b, x, y, vx, vy, held: false };
+}
+
+/** Ends the game: won, or lost (and why). */
+function finish(s: BeekoutState, won: boolean, lost: Loss | null = null): BeekoutState {
+  return { ...s, won, lost, over: true, handoff: 0, dir: 0 };
 }
 
 export function tick(s0: BeekoutState, dt: number): BeekoutState {
   if (s0.over) return s0;
-  let s: BeekoutState = { ...s0, time: s0.time + dt, turns: tickTurns(s0.turns, dt) };
-  if (!playing(s.turns)) return s;
+  let s: BeekoutState = {
+    ...s0,
+    time: s0.time + dt,
+    handoff: Math.max(0, s0.handoff - dt),
+  };
+  if (!playing(s)) return s;
+  // The clock.
+  const clock = s.clock - dt;
+  if (clock <= 0) return finish({ ...s, clock: 0 }, false, 'time');
+  s = { ...s, clock };
   const rng: RngState = [...s.rng];
   if (s.dir) s = { ...s, paddle: clampPaddle(s, s.paddle + s.dir * BK.paddleSpeed * dt) };
   if (s.bees.some((b) => b.held) && s.time >= s.launchAt) s = launch(s);
@@ -239,83 +323,150 @@ export function tick(s0: BeekoutState, dt: number): BeekoutState {
   const jars = [...s.jars];
   const newBees: Bee[] = [];
   let hits = s.hits;
+  let drops = 0;
+  let swap = false;
   const bees: Bee[] = [];
   for (const b of s.bees) {
-    const moved = moveBee({ ...s, blocks }, b, dt, (k) => {
-      const bl = blocks[k]!;
-      bl.hits -= 1;
-      if (bl.hits > 0) return;
-      events.push({ at: s.time, kind: 'break', x: bl.x + blockW / 2, y: bl.y + blockH / 2 });
-      if (bl.kind === 'honey') jars.push({ x: bl.x + blockW / 2, y: bl.y + blockH, block: k });
-      if (bl.kind === 'bee') {
-        const a = (nextFloat(rng) - 0.5) * 1.2;
-        newBees.push({
-          x: bl.x + blockW / 2,
-          y: bl.y + blockH + 4,
-          vx: Math.sin(a) * s.speed,
-          vy: Math.cos(a) * s.speed,
-          held: false,
-        });
-        events.push({ at: s.time, kind: 'bee', x: bl.x + blockW / 2, y: bl.y });
-      }
-    });
-    if (moved && !b.held && moved.vy < 0 && b.vy > 0 && moved.y >= BK.paddleY - BK.ballR - 1)
-      hits++;
-    if (moved) bees.push(moved);
+    let used = 0;
+    const moved = moveBee(
+      { ...s, blocks },
+      b,
+      dt,
+      (k) => {
+        used++;
+        const bl = blocks[k]!;
+        bl.hits -= 1;
+        if (bl.hits > 0) {
+          events.push({ at: s.time, kind: 'hit', x: bl.x + blockW / 2, y: bl.y + blockH / 2 });
+          return;
+        }
+        events.push({ at: s.time, kind: 'break', x: bl.x + blockW / 2, y: bl.y + blockH / 2 });
+        if (bl.kind === 'honey') jars.push({ x: bl.x + blockW / 2, y: bl.y + blockH, block: k });
+        if (bl.kind === 'swap') swap = true;
+        if (bl.kind === 'bee') {
+          const a = (nextFloat(rng) - 0.5) * 1.2;
+          const v = s.speed * BK.brickBee.speed;
+          newBees.push({
+            x: bl.x + blockW / 2,
+            y: bl.y + blockH + 4,
+            vx: Math.sin(a) * v,
+            vy: Math.cos(a) * v,
+            held: false,
+            brick: true,
+            hitsLeft: BK.brickBee.hits,
+          });
+          events.push({ at: s.time, kind: 'bee', x: bl.x + blockW / 2, y: bl.y });
+        }
+      },
+      () => {
+        used++;
+        hits++;
+      },
+    );
+    if (!moved) {
+      if (!b.held) drops++;
+      continue;
+    }
+    // A brick bee flies off after a few hits.
+    const left = moved.brick ? (moved.hitsLeft ?? 0) - used : undefined;
+    if (left !== undefined && left <= 0) {
+      events.push({ at: s.time, kind: 'flyoff', x: moved.x, y: moved.y });
+      continue;
+    }
+    bees.push(left !== undefined ? { ...moved, hitsLeft: left } : moved);
   }
   bees.push(...newBees);
-  // Jars fall; the dipper catches them; a missed one's block grows back.
+  // Jars fall; the dipper catches them (more time on the clock).
   let caught = s.caught;
-  let regrow = s.regrow.filter((r) => {
-    if (s.time - r.at < BK.regrowSec) return true;
-    blocks[r.block] = { ...blocks[r.block]!, hits: 1 };
-    return false;
-  });
+  let clockNow = s.clock;
   const falling = [];
   for (const j of jars) {
     const y = j.y + BK.jarSpeed * dt;
     if (y >= BK.paddleY && j.y < BK.paddleY && Math.abs(j.x - s.paddle) <= s.paddleW / 2 + 4) {
       caught++;
+      clockNow += BK.jarSec;
       events.push({ at: s.time, kind: 'jar', x: j.x, y: BK.paddleY });
     } else if (y > F.bottom) {
-      regrow = [...regrow, { block: j.block, at: s.time }];
       events.push({ at: s.time, kind: 'miss', x: j.x, y: F.bottom });
+      // Up to Tier II: another brick turns into a honey brick.
+      if (s.tier <= BK.regrowUpTo) {
+        const others = blocks
+          .map((b, k) => ({ b, k }))
+          .filter(({ b }) => b.hits > 0 && b.kind !== 'honey');
+        const grow = others.length ? pick(rng, others) : undefined;
+        if (grow) {
+          blocks[grow.k] = { ...grow.b, kind: 'honey' };
+          events.push({
+            at: s.time,
+            kind: 'grow',
+            x: grow.b.x + blockW / 2,
+            y: grow.b.y + blockH / 2,
+          });
+        }
+      }
     } else falling.push({ ...j, y });
   }
-  s = { ...s, rng, blocks, bees, jars: falling, regrow, hits, caught, events };
-  if (honeyLeft(s) === 0) return win(s);
-  // The last bee dropped: this hiker's stung, and the next one takes the dipper.
-  if (!s.bees.length) {
-    const id = current(s.turns)!;
-    const turns = endTurn(s.turns, false);
-    const out = {
+  s = { ...s, rng, blocks, bees, jars: falling, hits, caught, clock: clockNow, events };
+  if (s.caught >= s.need) return finish(s, true);
+  if (s.caught + honeyOnBoard(s) < s.need) return finish(s, false, 'honey');
+
+  // Each bee that dropped costs the hiker at the dipper a chance (and Energy).
+  const id = current(s)!;
+  if (drops > 0) {
+    const chances = Math.max(0, (s.chances[id] ?? 0) - drops);
+    const stung = { at: s.time, kind: 'sting' as const, x: s.paddle, y: BK.paddleY };
+    s = {
       ...s,
-      turns,
-      stung: [...s.stung, id],
-      events: [...s.events, { at: s.time, kind: 'sting' as const, x: s.paddle, y: BK.paddleY }],
+      chances: { ...s.chances, [id]: chances },
+      drops: { ...s.drops, [id]: (s.drops[id] ?? 0) + drops },
+      events: [...s.events, stung],
     };
-    if (allDone(turns)) return { ...out, over: true };
-    return {
-      ...out,
-      bees: [heldBee(out)],
-      launchAt: out.time + BK.launchSec + turns.handoff,
-      dir: 0,
+    if (chances <= 0) {
+      // Out: the next hiker takes the dipper after a hand-off, with a fresh bee.
+      const queue = s.queue.slice(1);
+      const out = {
+        ...s,
+        queue,
+        out: [...s.out, id],
+        events: [...s.events, { at: s.time, kind: 'out' as const, x: s.paddle, y: BK.paddleY }],
+        bees: [],
+        dir: 0,
+      };
+      if (!queue.length) return finish(out, false, 'stung');
+      return {
+        ...out,
+        handoff: HANDOFF,
+        bees: [heldBee(out)],
+        launchAt: out.time + BK.launchSec + HANDOFF,
+      };
+    }
+  }
+  // A swap brick: the next hiker takes the dipper at once; this one goes to the back.
+  if (swap && s.queue.length > 1) {
+    s = {
+      ...s,
+      queue: [...s.queue.slice(1), id],
+      events: [...s.events, { at: s.time, kind: 'swap', x: s.paddle, y: BK.paddleY }],
     };
   }
+  // No bees left: a new one waits on the dipper.
+  if (!s.bees.length) s = { ...s, bees: [heldBee(s)], launchAt: s.time + BK.launchSec };
   return s;
 }
 
-/** All the honey's in: everyone not stung passes, the game's over. */
-function win(s: BeekoutState): BeekoutState {
-  const done = Object.fromEntries(s.turns.order.map((id) => [id, !s.stung.includes(id)]));
+/**
+ * Everyone with chances left passes when the honey's in; else everyone
+ * fails. Each hiker pays `energyPerDrop` for every bee they dropped, pass or
+ * fail (the card keeps these).
+ */
+export function result(s: BeekoutState): MinigameResult {
+  const pays: Record<string, Pay> = Object.fromEntries(
+    s.order
+      .filter((id) => (s.drops[id] ?? 0) > 0)
+      .map((id) => [id, { energy: s.drops[id]! * BK.energyPerDrop }]),
+  );
   return {
-    ...s,
-    won: true,
-    over: true,
-    turns: { ...s.turns, done, at: s.turns.order.length, handoff: 0 },
+    ...passFailResult(s.order, (id) => s.won && !s.out.includes(id)),
+    pays,
   };
 }
-
-/** Stung hikers fail (the card's stings); the rest pass if the honey's all in. */
-export const result = (s: BeekoutState): MinigameResult =>
-  quickResult(s.turns.order, (id) => s.won && !s.stung.includes(id));

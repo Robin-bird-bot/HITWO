@@ -1030,7 +1030,7 @@ export const BALANCE = {
 
   /** Opportunities (Nov 6 update). TODO(wyatt): first guesses where the doc gives no number. */
   opportunities: {
-    /** How long Mysterious Berries' random negative condition and Citro Tub's Energized last. */
+    /** How long Mysterious Berries' random negative condition and Gone Fishin’s Energized last. */
     conditionDays: 1,
     /**
      * Predator's Den (47-opportunities-and-new-challenges.md, section 7.6):
@@ -5687,24 +5687,53 @@ export const BALANCE = {
     },
 
     /**
-     * Beekout (47, section 8.2): Breakout with a bee. The party shares one
-     * board; each hiker is a life. By tier: rows of comb, honey blocks, bee
-     * blocks, hard comb (two hits), the bee's speed (units a second) and the
-     * dipper's width.
+     * Honey Beekout (47, section 8.2; 48, section 6.7): Breakout with a bee.
+     * The party shares one board; each hiker has `chances`, and every bee
+     * that drops costs `energyPerDrop` and a chance. By tier: rows of comb,
+     * the honey jars to catch, bee bricks, swap bricks, the tougher rows at
+     * the back (`three` rows that take 3 hits, then `two` rows that take 2),
+     * the bee's speed (units a second) and the dipper's width. TODO(wyatt):
+     * the swap bricks, the tough rows, Tier I's 3 rows (was 4, so the clock
+     * stays forgiving), the brick bees' speed and hits, and energyPerDrop
+     * are first guesses; chances, clockSec, jarSec and leeway are the spec's.
      */
     beekout: {
       tiers: {
-        1: { rows: 4, honey: 4, bees: 0, hard: 0, speed: 105, paddle: 60 },
-        2: { rows: 4, honey: 5, bees: 1, hard: 0, speed: 115, paddle: 56 },
-        3: { rows: 5, honey: 6, bees: 2, hard: 0, speed: 125, paddle: 52 },
-        4: { rows: 5, honey: 7, bees: 3, hard: 4, speed: 135, paddle: 48 },
-        5: { rows: 6, honey: 8, bees: 4, hard: 6, speed: 145, paddle: 44 },
+        1: { rows: 3, honey: 4, bees: 0, swaps: 2, three: 0, two: 1, speed: 105, paddle: 60 },
+        2: { rows: 4, honey: 5, bees: 1, swaps: 2, three: 0, two: 1, speed: 115, paddle: 56 },
+        3: { rows: 5, honey: 6, bees: 2, swaps: 3, three: 1, two: 1, speed: 125, paddle: 52 },
+        4: { rows: 5, honey: 7, bees: 3, swaps: 3, three: 1, two: 1, speed: 135, paddle: 48 },
+        5: { rows: 6, honey: 8, bees: 4, swaps: 4, three: 1, two: 2, speed: 145, paddle: 44 },
       } as Readonly<
         Record<
           MgTier,
-          { rows: number; honey: number; bees: number; hard: number; speed: number; paddle: number }
+          {
+            rows: number;
+            honey: number;
+            bees: number;
+            swaps: number;
+            three: number;
+            two: number;
+            speed: number;
+            paddle: number;
+          }
         >
       >,
+      /** Each hiker's chances: every bee that drops (brick bees too) costs one, and this much Energy. */
+      chances: 3,
+      energyPerDrop: 1,
+      /** The clock (forgiving), and the time each honey jar caught adds. */
+      clockSec: 60,
+      jarSec: 5,
+      /**
+       * Up to this tier a missed jar turns another brick into a honey brick.
+       * From the next, nothing grows back, and the board has this many spare
+       * honey bricks (`leeway`, by tier).
+       */
+      regrowUpTo: 2,
+      leeway: { 3: 3, 4: 1, 5: 0 } as Readonly<Partial<Record<MgTier, number>>>,
+      /** Bees out of bee bricks: this share of the bee's speed, and they fly off after this many hits. */
+      brickBee: { speed: 0.75, hits: 3 },
       cols: 10,
       block: { w: 28, h: 9, gap: 2, left: 11, top: 30 },
       field: { left: 6, right: 314, top: 22, bottom: 196 },
@@ -5712,8 +5741,6 @@ export const BALANCE = {
       paddleSpeed: 220,
       ballR: 3,
       jarSpeed: 42,
-      /** A missed jar's block grows back after this long. */
-      regrowSec: 2,
       /** Each hit off the dipper speeds the bee up by this share, to at most `fastest` × its start. */
       speedUp: 0.02,
       fastest: 1.35,
@@ -5853,29 +5880,49 @@ export const BALANCE = {
     },
 
     /**
-     * Coastal Cliff (47, section 8.6): a running jump onto a goal zone at the
-     * cliff's edge. By tier: the zone's width (world units), one sweep of the
-     * power meter (seconds, up and down), the most wind, and the tide's swing.
+     * Coastal Cliff (47, section 8.6; run then jump, 48 section 6.6): mash to
+     * fill the speed bar, then press the prompt at the rock to jump onto the
+     * goal zone at the cliff's edge. By tier: the zone's width (world units),
+     * how fast the speed bar drains (a second; slower at Tier I), the most
+     * wind, and the tide's swing. TODO(wyatt): the run-then-jump numbers
+     * (drain, pressGain, the run's speed, slowMo, the prompt and its worst
+     * takeoff, the world's lengths) are first guesses.
      */
     coastalCliff: {
       tiers: {
-        1: { zone: 90, meterSec: 1.7, wind: 0, tide: 0 },
-        2: { zone: 75, meterSec: 1.5, wind: 0, tide: 0 },
-        3: { zone: 62, meterSec: 1.35, wind: 30, tide: 0 },
-        4: { zone: 52, meterSec: 1.2, wind: 36, tide: 0 },
-        5: { zone: 42, meterSec: 1.1, wind: 40, tide: 24 },
-      } as Readonly<Record<MgTier, { zone: number; meterSec: number; wind: number; tide: number }>>,
+        1: { zone: 90, drain: 0.15, wind: 0, tide: 0 },
+        2: { zone: 75, drain: 0.25, wind: 0, tide: 0 },
+        3: { zone: 62, drain: 0.25, wind: 30, tide: 0 },
+        4: { zone: 52, drain: 0.25, wind: 36, tide: 0 },
+        5: { zone: 42, drain: 0.25, wind: 40, tide: 24 },
+      } as Readonly<Record<MgTier, { zone: number; drain: number; wind: number; tide: number }>>,
       /** The world is wider than the screen; the camera pans across it. */
-      worldWidth: 640,
-      launchX: 50,
+      worldWidth: 916,
+      /** Where each hiker starts their run. */
+      startX: 30,
+      /** The rock at the end of the run-up: jump before it, or trip on it. */
+      rockX: 300,
       /** The cliff's edge; the zone ends just before it. */
-      edgeX: 584,
+      edgeX: 860,
       edgeMargin: 6,
-      /** A jump at no power and at full power lands this far from the launch. */
-      jump: [200, 590] as const,
+      /** Each press (Space, a new side of A/D or ← →, a tap) adds this much speed (0–1). */
+      pressGain: 0.1,
+      /** The run's pace (world units a second): at no speed, and how much more at full speed. */
+      runPace: [40, 120] as const,
+      /**
+       * The prompt shows this far before the rock, and the game slows to this
+       * share of its speed. Pressing as it shows is the worst takeoff
+       * (`worstTakeoff`); right at the rock is the best (1).
+       */
+      promptDist: 40,
+      slowMo: 0.3,
+      worstTakeoff: 0.6,
+      /** A tap only jumps once the prompt has been up this long (real seconds), so mashing doesn't jump. */
+      tapLockSec: 0.15,
+      /** A jump at no distance and at full distance (speed × takeoff) lands this far past the takeoff. */
+      jump: [152, 652] as const,
       introSec: 1.5,
       panSec: 1.2,
-      runSec: 0.5,
       flightSec: 1.1,
       tideSec: 5,
       groundY: 120,
@@ -5929,24 +5976,14 @@ export const BALANCE = {
     },
 
     /**
-     * Rocco's Shell Game (47, section 6.1): Raccoon Shuffle in reverse. By
-     * tier: bins, swaps and each swap's time (from first to last). Each
-     * double adds swaps and speeds up.
+     * Rocco's Shell Game (48, section 6.10): exactly Raccoon Shuffle (its
+     * tiers, cards and shuffle: `raccoonShuffle`), but the raccoons hold
+     * prizes the hiker wins. No double or nothing. Each fill's raccoons hold
+     * [1] big prize and [1] medium one; the rest are small (on the prize
+     * ladder). TODO(wyatt): the sizes (Claude's guess).
      */
     roccoShellGame: {
-      tiers: {
-        1: { bins: 3, swaps: 4, swapSec: [0.62, 0.48] as const },
-        2: { bins: 3, swaps: 5, swapSec: [0.56, 0.42] as const },
-        3: { bins: 4, swaps: 6, swapSec: [0.52, 0.38] as const },
-        4: { bins: 4, swaps: 7, swapSec: [0.48, 0.34] as const },
-        5: { bins: 5, swaps: 8, swapSec: [0.44, 0.32] as const },
-      } as Readonly<
-        Record<MgTier, { bins: number; swaps: number; swapSec: readonly [number, number] }>
-      >,
-      showSec: 2,
-      revealSec: 1.3,
-      doubles: 3,
-      double: { swaps: 2, faster: 0.88 },
+      prizes: { big: 1, medium: 1 },
     },
 
     /** Resource Memory (47, section 6.2): by tier, pairs, lives, the preview and golden pairs (worth 2). */
@@ -5967,6 +6004,7 @@ export const BALANCE = {
     /**
      * Snake Slots (47, section 6.3): up to 5 spins, the first free. The
      * table's weights; "nothing" by tier. The reels stop one after another.
+     * Dec 5 (48, section 6.9): the caps line pays [5], not 15. TODO(wyatt): 5.
      */
     snakeSlots: {
       spins: 5,
@@ -5981,7 +6019,7 @@ export const BALANCE = {
         snakes: 8,
       },
       nothing: { 1: 30, 2: 25, 3: 20, 4: 16, 5: 12 } as Readonly<Record<MgTier, number>>,
-      lotOfCaps: 15,
+      lotOfCaps: 5,
       fewCaps: 2,
       reelStopSec: [0.8, 1.2, 1.6] as const,
     },
@@ -5989,9 +6027,15 @@ export const BALANCE = {
     /**
      * Pinecone Plinko (47, section 6.4): drops by tier; the board's rows and
      * slots; how long the cone takes per row. Edge slots are rare.
+     * Dec 5 (48, section 6.11): one drop per hiker; the board holds [2] big
+     * prizes and [4] medium ones (the rest small), placed at random for each
+     * hiker, the big ones never in the middle 3. TODO(wyatt): the counts
+     * (as the old board had them).
      */
     pineconePlinko: {
-      drops: { 1: 3, 2: 3, 3: 4, 4: 4, 5: 5 } as Readonly<Record<MgTier, number>>,
+      drops: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 } as Readonly<Record<MgTier, number>>,
+      bigSlots: 2,
+      mediumSlots: 4,
       rows: 8,
       slots: 9,
       pegGap: 26,
@@ -6006,11 +6050,11 @@ export const BALANCE = {
     },
 
     /**
-     * Citro Tub (47, section 6.5): fishing drinks out of the ice tub. By
+     * Gone Fishin’ (the old Citro Tub; 47, section 6.5): fishing drinks out of the ice tub. By
      * tier: casts, nibbles before a bite (most), how long the catch bar takes
      * to fill, the green zone's size and speed. The catches' weights.
      */
-    citroTub: {
+    goneFishin: {
       tiers: {
         1: { casts: 3, nibbles: 0, fillSec: 2.5, zone: 0.34, zoneSpeed: 0.22 },
         2: { casts: 3, nibbles: 1, fillSec: 2.7, zone: 0.3, zoneSpeed: 0.26 },

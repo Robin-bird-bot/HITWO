@@ -1,11 +1,11 @@
-/** Citro Tub's demo bot: casts, waits for the real bite (fooled by a nibble now and then), and reels toward the green. */
+/** Gone Fishin’s demo bot: casts, waits for the real bite (fooled by a nibble now and then), and reels toward the green. */
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { playing } from '../quick/turns';
-import { nibbling, type CitroTubState } from './logic';
+import { nibbling, type GoneFishinState } from './logic';
 
-export function citroTubBot(
-  s: CitroTubState,
+export function goneFishinBot(
+  s: GoneFishinState,
   mem: Record<string, unknown>,
   rng: RngState,
   time: number,
