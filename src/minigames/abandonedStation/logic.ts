@@ -1,21 +1,29 @@
 /**
- * Abandoned Ranger Station (docs/design/47-opportunities-and-new-challenges.md,
- * section 6.6): a dark, empty station to search with a headlamp before time
- * runs out. An opportunity.
+ * Bountiful Ranger Station (was Abandoned; 47-opportunities-and-new-challenges.md,
+ * section 6.6; 48-hikers-games-and-gallery.md, section 6.5): a dark station
+ * full of things to search with a headlamp before time runs out. An
+ * opportunity.
  *
  * - One hiker at a time, each in a station of their own (the tier's rooms).
  * - **The dark:** only the headlamp's cone (toward where the hiker looks)
  *   and a small ring around them are lit. Walls block the light.
  * - **Moving:** click (or tap) a spot to walk there, or hold WASD / the arrows.
  * - **Searching:** next to a piece of furniture, click it (or press E) to
- *   search it for a moment. Some hold 1–2 resources; from Tier II one
- *   footlocker holds a tool, clothing item or blueprint; the rest are empty.
+ *   search it for a moment. Most hold 1–3 resources, some an item; from
+ *   Tier II one footlocker holds a tool, clothing item or blueprint; the
+ *   rest are empty.
+ * - **Rangers** patrol with flashlights (station/patrol.ts). One that sees
+ *   the hiker chases them, slower than the hiker walks; caught means kicked
+ *   out, keeping what they found.
+ * - **Ghosts** drift through the walls, seen only in the light. One kept in
+ *   the light too long (`ghostSec`, by tier) takes `ghostCost` seconds off
+ *   the clock, then drifts back in from far away.
  * - **The timer:** when it runs out, the hiker keeps what they found.
  *
  * Pure and seeded.
  */
 import { BALANCE } from '../../config/balance';
-import { int, seedRng, shuffle } from '../../engine/rng';
+import { int, nextFloat, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { addPrize, someResources, winsResult, type Prize } from '../prizes/prizes';
 import {
@@ -28,15 +36,30 @@ import {
   type Turns,
 } from '../quick/turns';
 import type { MinigameResult, Tier, Win } from '../types';
+import { caughtBy, makePatrol, stepPatroller, type Patroller, type Watch } from '../station/patrol';
 import { cellOf, distTo, makePlan, pathTo, solidSet, type Plan } from '../station/plan';
+import { lit } from '../station/sight';
 import { follow, slide } from '../station/walk';
 
 const AS = BALANCE.minigames.abandonedStation;
 const ST = BALANCE.minigames.station;
 
+type Pt = { x: number; y: number };
+
+/** A ghost: where it is, where it drifts to, and how long it's been in the light. */
+export interface Ghost {
+  x: number;
+  y: number;
+  to: Pt;
+  litFor: number;
+}
+
 export interface AbandonedState {
   tier: Tier;
   pool: readonly string[];
+  /** Rangers and ghosts in each hiker's station. */
+  rangerCount: number;
+  ghostCount: number;
   turns: Turns;
   plan: Plan;
   solid: Set<number>;
@@ -52,17 +75,45 @@ export interface AbandonedState {
   path: { x: number; y: number }[];
   /** Held keys: a direction (or 0, 0). */
   move: { x: number; y: number };
+  rangers: Patroller[];
+  ghosts: Ghost[];
+  /** Kicked out by a ranger: since when (turn time). Who has been. */
+  kicked: number | null;
+  kickedOut: string[];
   left: number;
   turnTime: number;
   /** The last find, for the screen. */
   found: { at: number; id: number; prize: Prize } | null;
+  /** What just happened, for the screen and its sounds (the last 2 s). */
+  events: { at: number; kind: 'seen' | 'kicked' | 'ghost'; x: number; y: number }[];
   wins: Record<string, Win>;
   time: number;
   over: boolean;
   rng: RngState;
 }
 
-function newStation(s: Pick<AbandonedState, 'tier' | 'pool'>, rng: RngState) {
+/** A spot anywhere inside the outer walls (ghosts go through the inner ones). */
+const anywhere = (p: Plan, rng: RngState): Pt => ({
+  x: 1 + nextFloat(rng) * (p.cols - 2),
+  y: 1 + nextFloat(rng) * (p.rows - 2),
+});
+
+/** A ghost at least `ghostFar` cells from the hiker (or as far as it can find). */
+function farGhost(p: Plan, rng: RngState, from: Pt): Ghost {
+  let best = anywhere(p, rng);
+  for (let k = 0; k < 30; k++) {
+    if (Math.hypot(best.x - from.x, best.y - from.y) >= AS.ghostFar) break;
+    const c = anywhere(p, rng);
+    if (Math.hypot(c.x - from.x, c.y - from.y) > Math.hypot(best.x - from.x, best.y - from.y))
+      best = c;
+  }
+  return { ...best, to: anywhere(p, rng), litFor: 0 };
+}
+
+function newStation(
+  s: Pick<AbandonedState, 'tier' | 'pool' | 'rangerCount' | 'ghostCount'>,
+  rng: RngState,
+) {
   const t = AS.tiers[s.tier];
   const plan = makePlan(
     rng,
@@ -70,13 +121,27 @@ function newStation(s: Pick<AbandonedState, 'tier' | 'pool'>, rng: RngState) {
     AS.furniture,
     Array.from({ length: t.footlockers }, () => 'footlocker' as const),
   );
+  const solid = solidSet(plan);
   const holds: Record<number, Prize> = {};
   const plain = plan.furniture.filter((f) => f.kind !== 'footlocker');
-  for (const f of shuffle(rng, plain).slice(0, t.finds))
-    holds[f.id] = { kind: 'resources', ids: someResources(rng, s.pool, int(rng, 1, 2)) };
+  for (const f of shuffle(rng, plain).slice(0, t.finds)) {
+    // A find: 1–3 of the pool's resources, or now and then an item.
+    const item = nextFloat(rng) < AS.itemChance;
+    const n = int(rng, AS.amount[0], AS.amount[1]);
+    holds[f.id] = item
+      ? { kind: 'item', item: 'any' }
+      : { kind: 'resources', ids: someResources(rng, s.pool, n) };
+  }
   for (const f of plan.furniture.filter((x) => x.kind === 'footlocker'))
     holds[f.id] = { kind: 'item', item: 'gear' };
-  return { plan, solid: solidSet(plan), holds };
+  const rangers = makePatrol(plan, solid, rng, {
+    count: s.rangerCount,
+    wanderers: 0,
+    stops: AS.rangerStops,
+    turnEverySec: AS.ranger.turnEverySec,
+  });
+  const ghosts = Array.from({ length: s.ghostCount }, () => farGhost(plan, rng, plan.start));
+  return { plan, solid, holds, rangers, ghosts };
 }
 
 function startTurn(s: AbandonedState): AbandonedState {
@@ -91,25 +156,33 @@ function startTurn(s: AbandonedState): AbandonedState {
     facing: -Math.PI / 2,
     path: [],
     move: { x: 0, y: 0 },
+    kicked: null,
     left: AS.tiers[s.tier].sec,
     turnTime: 0,
     found: null,
+    events: [],
   };
 }
 
 const placed = (s: AbandonedState): AbandonedState => ({ ...s, pos: { ...s.plan.start } });
 
 export function newAbandoned(
-  options: { tier: Tier; pool: readonly string[]; sec?: number },
+  options: { tier: Tier; pool: readonly string[]; sec?: number; rangers?: number; ghosts?: number },
   order: readonly string[],
   seed: number,
 ): AbandonedState {
   const rng = seedRng(seed);
-  const s = {
+  const t = AS.tiers[options.tier];
+  const counts = {
     tier: options.tier,
     pool: options.pool,
+    rangerCount: Math.max(0, options.rangers ?? t.rangers),
+    ghostCount: Math.max(0, options.ghosts ?? t.ghosts),
+  };
+  const s = {
+    ...counts,
     turns: newTurns(order),
-    ...newStation({ tier: options.tier, pool: options.pool }, rng),
+    ...newStation(counts, rng),
     searched: [],
     searching: null,
     pos: { x: 0, y: 0 },
@@ -117,9 +190,12 @@ export function newAbandoned(
     aimed: false,
     path: [],
     move: { x: 0, y: 0 },
-    left: options.sec ?? AS.tiers[options.tier].sec,
+    kicked: null,
+    kickedOut: [],
+    left: options.sec ?? t.sec,
     turnTime: 0,
     found: null,
+    events: [],
     wins: {},
     time: 0,
     over: order.length === 0,
@@ -134,7 +210,7 @@ export const look = (s: AbandonedState, angle: number): AbandonedState =>
 
 /** Walk to a cell (click or tap); a piece of furniture there: walk next to it and search it. */
 export function walkTo(s: AbandonedState, cell: { x: number; y: number }): AbandonedState {
-  if (s.over || !playing(s.turns) || s.searching) return s;
+  if (s.over || !playing(s.turns) || s.searching || s.kicked !== null) return s;
   const piece = s.plan.furniture.find((f) => cell.y === f.y && cell.x >= f.x && cell.x < f.x + f.w);
   if (piece && distTo(piece, s.pos) <= ST.reachCells) return search(s, piece.id);
   // To the free cell itself, or the free cell nearest the piece.
@@ -161,7 +237,8 @@ export const steer = (s: AbandonedState, x: number, y: number): AbandonedState =
 
 /** Searches a piece of furniture next to the hiker. */
 export function search(s: AbandonedState, id: number): AbandonedState {
-  if (s.over || !playing(s.turns) || s.searching || s.searched.includes(id)) return s;
+  if (s.over || !playing(s.turns) || s.searching || s.kicked !== null || s.searched.includes(id))
+    return s;
   const f = s.plan.furniture.find((x) => x.id === id);
   if (!f || distTo(f, s.pos) > ST.reachCells) return s;
   return {
@@ -178,16 +255,15 @@ export const nearest = (s: AbandonedState) =>
     .filter((f) => !s.searched.includes(f.id) && distTo(f, s.pos) <= ST.reachCells)
     .sort((a, b) => distTo(a, s.pos) - distTo(b, s.pos))[0];
 
-export function tick(s0: AbandonedState, dt: number): AbandonedState {
-  if (s0.over) return s0;
-  let s: AbandonedState = { ...s0, time: s0.time + dt, turns: tickTurns(s0.turns, dt) };
-  if (!playing(s.turns)) return s;
-  s = { ...s, turnTime: s.turnTime + dt, left: s.left - dt };
-  if (s.left <= 0) {
-    const turns = endTurn(s.turns, true);
-    if (allDone(turns)) return { ...s, turns, left: 0, over: true };
-    return placed(startTurn({ ...s, turns }));
-  }
+/** The next hiker's turn (each keeps what they found), or the end. */
+function nextTurn(s: AbandonedState): AbandonedState {
+  const turns = endTurn(s.turns, true);
+  if (allDone(turns)) return { ...s, turns, left: Math.max(0, s.left), over: true };
+  return placed(startTurn({ ...s, turns }));
+}
+
+/** The hiker: searching, or walking. */
+function moveHiker(s: AbandonedState, dt: number): AbandonedState {
   if (s.searching) {
     if (s.turnTime - s.searching.at < ST.searchSec) return s;
     const id = s.searching.id;
@@ -217,6 +293,82 @@ export function tick(s0: AbandonedState, dt: number): AbandonedState {
     };
   }
   return s;
+}
+
+/** Whether a ghost is in the hiker's light. */
+export const ghostLit = (s: AbandonedState, g: Pt): boolean => lit(s.plan, s.pos, s.facing, g);
+
+/** The ghosts drift; one kept in the light too long takes time off the clock and goes far away. */
+function haunt(s: AbandonedState, dt: number): AbandonedState {
+  if (!s.ghosts.length) return s;
+  const rng: RngState = [...s.rng];
+  const need = AS.ghostSec[s.tier];
+  let left = s.left;
+  const events = [...s.events];
+  const ghosts = s.ghosts.map((g) => {
+    let to = g.to;
+    let d = Math.hypot(to.x - g.x, to.y - g.y);
+    if (d < 0.3) {
+      to = anywhere(s.plan, rng);
+      d = Math.hypot(to.x - g.x, to.y - g.y);
+    }
+    const k = d > 0 ? Math.min(1, (AS.ghostSpeed * dt) / d) : 0;
+    const at = { x: g.x + (to.x - g.x) * k, y: g.y + (to.y - g.y) * k };
+    const litFor = ghostLit(s, at) ? g.litFor + dt : 0;
+    if (litFor < need) return { ...at, to, litFor };
+    left -= AS.ghostCost;
+    events.push({ at: s.time, kind: 'ghost' as const, ...at });
+    return farGhost(s.plan, rng, s.pos);
+  });
+  return { ...s, rng, ghosts, left, events };
+}
+
+/** The rangers walk their routes and chase; one that reaches the hiker kicks them out. */
+function patrol(s: AbandonedState, dt: number): AbandonedState {
+  if (!s.rangers.length) return s;
+  const rng: RngState = [...s.rng];
+  const w: Watch = {
+    plan: s.plan,
+    solid: s.solid,
+    pos: s.pos,
+    hidden: null,
+    turnTime: s.turnTime,
+  };
+  const turnAround = AS.tiers[s.tier].turnAround;
+  const rangers = s.rangers.map((r) => stepPatroller(w, r, dt, rng, AS.ranger, turnAround));
+  const events = [...s.events];
+  rangers.forEach((r, k) => {
+    if (r.mode === 'chase' && s.rangers[k]!.mode !== 'chase')
+      events.push({ at: s.time, kind: 'seen', x: r.pos.x, y: r.pos.y });
+  });
+  if (!caughtBy(w, rangers, AS.ranger)) return { ...s, rng, rangers, events };
+  // Kicked out: they keep what they found.
+  return {
+    ...s,
+    rng,
+    rangers,
+    kicked: s.turnTime,
+    kickedOut: [...s.kickedOut, current(s.turns)!],
+    searching: null,
+    path: [],
+    move: { x: 0, y: 0 },
+    events: [...events, { at: s.time, kind: 'kicked', x: s.pos.x, y: s.pos.y }],
+  };
+}
+
+export function tick(s0: AbandonedState, dt: number): AbandonedState {
+  if (s0.over) return s0;
+  let s: AbandonedState = { ...s0, time: s0.time + dt, turns: tickTurns(s0.turns, dt) };
+  if (!playing(s.turns)) return s;
+  s = {
+    ...s,
+    turnTime: s.turnTime + dt,
+    events: s.events.filter((e) => s.time - e.at < 2),
+  };
+  if (s.kicked !== null) return s.turnTime - s.kicked < AS.kickedSec ? s : nextTurn(s);
+  s = { ...s, left: s.left - dt };
+  if (s.left <= 0) return nextTurn({ ...s, left: 0 });
+  return patrol(haunt(moveHiker(s, dt), dt), dt);
 }
 
 export const result = (s: AbandonedState): MinigameResult => winsResult(s.turns.order, s.wins);

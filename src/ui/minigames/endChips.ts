@@ -5,12 +5,61 @@
  * lines, the last chip reads "+N MORE" and tapping the row lists them all.
  */
 import type { Change } from '../../engine/changes';
+import { counted } from '../../minigames/prizes/prizes';
+import type { ItemPrize, MinigameResult, Win } from '../../minigames/types';
 
 /** The chips' room on a line (scene px), and a pixel-font letter's width at their size. */
 export const CHIP_ROOM = 88;
 const LETTER = 2.3;
 const ICON = 7.5;
 const GAP = 3;
+
+/** An item prize's chip words (the engine rolls the item itself). */
+const ITEM_CHIP: Readonly<Record<ItemPrize, string>> = {
+  any: 'ITEM',
+  tier3: 'TIER III ITEM',
+  shelter: 'SHELTER',
+  gear: 'GEAR',
+  trailMix: 'TRAIL MIX',
+};
+
+/**
+ * A game's own winnings as chips, for the testing tab's end screen (a run
+ * shows what really happened instead): what an opportunity's hiker won, or
+ * what a challenge's hiker found. They wrap like a run's chips, so a long
+ * haul no longer runs off the edge (48-hikers-games-and-gallery.md, 6.8).
+ */
+export function winChanges(w: Win | undefined, found: readonly string[] = []): Change[] {
+  const out: Change[] = [];
+  // Each resource once: what was won less what was paid (Snake Slots' spins).
+  const net = new Map(counted([...(w?.resources ?? []), ...found]));
+  for (const [id, n] of counted(w?.paid ?? [])) net.set(id, (net.get(id) ?? 0) - n);
+  for (const [id, n] of net) {
+    if (n)
+      out.push({ kind: 'resource', key: `r:${id}`, text: id.toUpperCase(), count: n, gain: n > 0 });
+  }
+  for (const stat of ['energy', 'appetite', 'morale'] as const) {
+    const n = w?.[stat] ?? 0;
+    if (n)
+      out.push({ kind: 'stat', key: `s:${stat}`, text: stat.toUpperCase(), count: n, gain: n > 0 });
+  }
+  if (w?.caps) out.push({ kind: 'caps', key: 'caps', text: 'CAPS', count: w.caps, gain: true });
+  (w?.items ?? []).forEach((i, k) =>
+    out.push({ kind: 'item', key: `i:${i}:${k}`, text: ITEM_CHIP[i], count: 1, gain: true }),
+  );
+  for (const c of w?.conditions ?? [])
+    out.push({ kind: 'condition', key: `c:${c.id}`, text: c.id.toUpperCase(), gain: true });
+  return out;
+}
+
+/** Every hiker's winnings as chips, when the game has any (an opportunity, or a challenge's finds). */
+export function resultChanges(
+  r: MinigameResult,
+  order: readonly string[],
+): Record<string, Change[]> | undefined {
+  if (!r.wins && !r.found) return undefined;
+  return Object.fromEntries(order.map((id) => [id, winChanges(r.wins?.[id], r.found?.[id])]));
+}
 
 /** "−3", "+2". */
 export const signed = (n: number): string => (n > 0 ? `+${n}` : `−${Math.abs(n)}`);

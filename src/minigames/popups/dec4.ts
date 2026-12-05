@@ -38,25 +38,59 @@ const KEEP_WINNINGS: readonly IfFail[] = [
 
 const RM = MG.resourceMemory;
 
+/** Resource Memory's dark: the setting, or from Tier IV. */
+const memoryDark = (s: Parameters<GamePopup['rules']>[0]): boolean =>
+  s.dark === 'on' ? true : s.dark === 'off' ? false : RM.tiers[tierIn(s)].dark;
+
 export const RESOURCE_MEMORY_POPUP: GamePopup = {
-  howToPlay: (s) =>
-    phrases(
-      `Flip two cards at a time to find matching resources. **Every pair you find is yours.** A wrong guess costs a life (${numOr(s, 'lives', RM.tiers[tierIn(s)].lives)} lives). One hiker at a time, each with a new deal.`,
-    ),
-  rules: (s) =>
-    rulesOf(RM.tiers[tierIn(s)].golden > 0 && line('Golden pairs give 2.', fromTier(3))),
-  controls: [tapRow('FLIP')],
+  howToPlay: (s) => {
+    const wrong = numOr(s, 'wrong', RM.tiers[tierIn(s)].wrong);
+    return phrases(
+      `Flip two cards at a time to find matching resources. **Every pair you find is yours.** ${wrong === 1 ? '1 wrong guess is' : `${wrong} wrong guesses are`} allowed; **one more ends your turn.** One hiker at a time, each with a new deal.`,
+    );
+  },
+  rules: (s) => {
+    const t = RM.tiers[tierIn(s)];
+    return rulesOf(
+      t.golden > 0 && line('Golden pairs give 2.', fromTier(3)),
+      numOr(s, 'swaps', t.swaps) > 0 &&
+        line(
+          'After the preview, **the cards swap places.** Follow them!',
+          typeof s.swaps === 'number' ? undefined : fromTier(3),
+        ),
+      memoryDark(s) &&
+        line(
+          '**It’s dark:** only what’s under your flashlight shows.',
+          s.dark === 'on' ? undefined : fromTier(4),
+        ),
+    );
+  },
+  controls: [tapRow('FLIP'), { action: 'FLASHLIGHT', inputs: [mouse('Point'), OR, finger('Tap')] }],
   chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,
   bars: (s) => {
-    const pairs = numOr(s, 'pairs', RM.tiers[tierIn(s)].pairs);
+    const t = RM.tiers[tierIn(s)];
     return [
       countBar(
         'pairs',
         'PAIRS',
-        pairs,
-        pairs,
-        mostOver((t) => RM.tiers[t].pairs),
+        t.pairs,
+        numOr(s, 'pairs', t.pairs),
+        mostOver((k) => RM.tiers[k].pairs),
+      ),
+      countBar(
+        'wrong',
+        'WRONG GUESSES',
+        t.wrong,
+        numOr(s, 'wrong', t.wrong),
+        mostOver((k) => RM.tiers[k].wrong),
+      ),
+      countBar(
+        'swaps',
+        'SWAPS',
+        t.swaps,
+        numOr(s, 'swaps', t.swaps),
+        mostOver((k) => RM.tiers[k].swaps),
       ),
     ];
   },
@@ -468,11 +502,21 @@ export const ABANDONED_STATION_POPUP: GamePopup = {
     phrases(
       `Search the dark station with your headlamp. Walk next to furniture and search it. **Walls block your light.** You have ${seconds(numOr(s, 'sec', ABS.tiers[tierIn(s)].sec)).toLowerCase()}; keep whatever you find. One hiker at a time.`,
     ),
-  rules: (s) =>
-    rulesOf(
-      ABS.tiers[tierIn(s)].footlockers > 0 &&
-        line('A footlocker holds a tool, clothes or a blueprint.', fromTier(2)),
-    ),
+  rules: (s) => {
+    const t = ABS.tiers[tierIn(s)];
+    return rulesOf(
+      line('Most furniture holds 1 to 3 resources. Some holds an item.'),
+      t.footlockers > 0 && line('A footlocker holds a tool, clothes or a blueprint.', fromTier(2)),
+      numOr(s, 'rangers', t.rangers) > 0 &&
+        line(
+          'Rangers patrol with flashlights. **If one catches you, you’re kicked out,** but you keep what you found.',
+        ),
+      numOr(s, 'ghosts', t.ghosts) > 0 &&
+        line(
+          `Ghosts show only in your light. **Keep one lit for ${ABS.ghostSec[tierIn(s)]} s and it takes ${ABS.ghostCost} s off your time.**`,
+        ),
+    );
+  },
   controls: [
     { action: 'WALK', inputs: [mouse('Click'), OR, finger('Tap'), OR, ...WASD] },
     { action: 'LOOK', inputs: [mouse('Point')] },
@@ -481,14 +525,29 @@ export const ABANDONED_STATION_POPUP: GamePopup = {
   chips: (s) => ['ONE AT A TIME', seconds(numOr(s, 'sec', ABS.tiers[tierIn(s)].sec))],
   ifFail: KEEP_WINNINGS,
   bars: (s) => {
-    const sec = numOr(s, 'sec', ABS.tiers[tierIn(s)].sec);
+    const t = ABS.tiers[tierIn(s)];
+    const sec = numOr(s, 'sec', t.sec);
     return [
       timeBar(
         'time',
         'TIME',
+        t.sec,
         sec,
-        sec,
-        mostOver((t) => ABS.tiers[t].sec),
+        mostOver((k) => ABS.tiers[k].sec),
+      ),
+      countBar(
+        'rangers',
+        'RANGERS',
+        t.rangers,
+        numOr(s, 'rangers', t.rangers),
+        mostOver((k) => ABS.tiers[k].rangers),
+      ),
+      countBar(
+        'ghosts',
+        'GHOSTS',
+        t.ghosts,
+        numOr(s, 'ghosts', t.ghosts),
+        mostOver((k) => ABS.tiers[k].ghosts),
       ),
     ];
   },
@@ -502,12 +561,13 @@ const CRS = MG.creepyStation;
 export const CREEPY_STATION_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
-      'Find the 3 keys hidden in the dark station. Bears patrol the halls: **if one sees you, hide in a locker or barrel before it catches you.** Running is faster but loud. Keys you find stay found.',
+      'Find the 3 keys hidden in the dark station, then get out the back door. Bears patrol the halls: **if one sees you, hide in a locker or barrel before it catches you.** Running is faster but loud. Keys you find stay found.',
     ),
   rules: (s) => {
     const t = CRS.tiers[tierIn(s)];
     return rulesOf(
       line('A caught hiker fails; the next one starts at the door.'),
+      line('Walk over resources on the floor to pick them up. **A caught hiker loses them.**'),
       t.turnAround && line('Bears turn around now and then.', fromTier(3)),
       t.wanderers > 0 && line('One bear wanders anywhere.', 'TIER V'),
     );
@@ -521,6 +581,7 @@ export const CREEPY_STATION_POPUP: GamePopup = {
   ifFail: [{ who: 'each', label: 'Each hiker caught:', value: 'Bleeding' }],
   bars: (s) => {
     const bears = CRS.tiers[tierIn(s)].bears;
+    const rooms = numOr(s, 'rooms', CRS.tiers[tierIn(s)].rooms);
     return [
       countBar(
         'bears',
@@ -528,6 +589,13 @@ export const CREEPY_STATION_POPUP: GamePopup = {
         bears,
         bears,
         mostOver((t) => CRS.tiers[t].bears),
+      ),
+      countBar(
+        'rooms',
+        'ROOMS',
+        rooms,
+        rooms,
+        mostOver((t) => CRS.tiers[t].rooms),
       ),
     ];
   },

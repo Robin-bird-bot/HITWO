@@ -5845,36 +5845,134 @@ export const BALANCE = {
       reachCells: 1.6,
     },
 
-    /** Abandoned Ranger Station (47, section 6.6): by tier, rooms, seconds, hiding spots with finds, and footlockers. */
+    /**
+     * Bountiful Ranger Station (was Abandoned; 47, section 6.6; 48, section
+     * 6.5): by tier, rooms, seconds, pieces with finds, footlockers, rangers
+     * on patrol (and whether they turn around), and ghosts.
+     * TODO(wyatt): "more resources" (finds up 2–4 a tier, 1–3 of a resource
+     * each, was 1–2), the item chance, the rangers and ghosts by tier and
+     * their speeds are Claude's guesses. ghostSec and ghostCost are 48's.
+     */
     abandonedStation: {
       tiers: {
-        1: { rooms: 5, sec: 45, finds: 8, footlockers: 0 },
-        2: { rooms: 6, sec: 50, finds: 9, footlockers: 1 },
-        3: { rooms: 7, sec: 55, finds: 10, footlockers: 1 },
-        4: { rooms: 8, sec: 60, finds: 11, footlockers: 1 },
-        5: { rooms: 9, sec: 60, finds: 12, footlockers: 1 },
+        1: {
+          rooms: 5,
+          sec: 45,
+          finds: 10,
+          footlockers: 0,
+          rangers: 1,
+          turnAround: false,
+          ghosts: 1,
+        },
+        2: {
+          rooms: 6,
+          sec: 50,
+          finds: 12,
+          footlockers: 1,
+          rangers: 1,
+          turnAround: false,
+          ghosts: 1,
+        },
+        3: {
+          rooms: 7,
+          sec: 55,
+          finds: 14,
+          footlockers: 1,
+          rangers: 2,
+          turnAround: true,
+          ghosts: 2,
+        },
+        4: {
+          rooms: 8,
+          sec: 60,
+          finds: 15,
+          footlockers: 1,
+          rangers: 2,
+          turnAround: true,
+          ghosts: 2,
+        },
+        5: {
+          rooms: 9,
+          sec: 60,
+          finds: 16,
+          footlockers: 1,
+          rangers: 3,
+          turnAround: true,
+          ghosts: 3,
+        },
       } as Readonly<
-        Record<MgTier, { rooms: number; sec: number; finds: number; footlockers: number }>
+        Record<
+          MgTier,
+          {
+            rooms: number;
+            sec: number;
+            finds: number;
+            footlockers: number;
+            rangers: number;
+            turnAround: boolean;
+            ghosts: number;
+          }
+        >
       >,
       /** Furniture per room (from–to), finds or not. */
       furniture: [2, 4] as const,
+      /** How much of a resource a find holds (from–to), and each find's chance to be an item instead. */
+      amount: [1, 3] as const,
+      itemChance: 0.12,
+      /**
+       * Rangers: slower than the hiker even when they chase, so a hiker who
+       * sees one coming can get away. Caught: kicked out, keeping the finds.
+       */
+      ranger: {
+        walk: 1.6,
+        chase: 3,
+        sight: 7,
+        coneDeg: 60,
+        searchSec: 2.5,
+        catchCells: 0.7,
+        turnEverySec: 7,
+      },
+      /** A ranger's route goes through up to this many rooms. */
+      rangerStops: 3,
+      /** A kicked-out hiker's moment before the next one starts. */
+      kickedSec: 1.2,
+      /** A ghost in the light this long (seconds, by tier) takes ghostCost seconds off the clock. */
+      ghostSec: { 1: 1.5, 2: 1.2, 3: 1, 4: 0.75, 5: 0.5 } as Readonly<Record<MgTier, number>>,
+      ghostCost: 5,
+      /** Ghosts drift through walls this fast (cells a second); one that took time comes back at least this far away. */
+      ghostSpeed: 1.1,
+      ghostFar: 9,
     },
 
     /**
-     * Creepy Ranger Station (47, section 8.4): find 3 keys while bears
-     * patrol. By tier: rooms, bears, whether bears turn around at random,
-     * and how many wander instead of patrolling.
+     * Abandoned Ranger Station (was Creepy; 47, section 8.4; 48, section
+     * 6.4): find 3 keys while bears patrol, then get out the back door. By
+     * tier: rooms, bears, whether bears turn around at random, how many
+     * wander instead of patrolling, and the resources lying about.
+     * TODO(wyatt): rooms [9–14] by tier (48, 6.4); the resources lying
+     * about, the room size and the reaches are Claude's guesses.
      */
     creepyStation: {
       tiers: {
-        1: { rooms: 6, bears: 1, turnAround: false, wanderers: 0 },
-        2: { rooms: 7, bears: 2, turnAround: false, wanderers: 0 },
-        3: { rooms: 8, bears: 2, turnAround: true, wanderers: 0 },
-        4: { rooms: 9, bears: 3, turnAround: true, wanderers: 0 },
-        5: { rooms: 10, bears: 4, turnAround: true, wanderers: 1 },
+        1: { rooms: 9, bears: 1, turnAround: false, wanderers: 0, loose: 6 },
+        2: { rooms: 10, bears: 2, turnAround: false, wanderers: 0, loose: 7 },
+        3: { rooms: 11, bears: 2, turnAround: true, wanderers: 0, loose: 8 },
+        4: { rooms: 13, bears: 3, turnAround: true, wanderers: 0, loose: 9 },
+        5: { rooms: 14, bears: 4, turnAround: true, wanderers: 1, loose: 10 },
       } as Readonly<
-        Record<MgTier, { rooms: number; bears: number; turnAround: boolean; wanderers: number }>
+        Record<
+          MgTier,
+          { rooms: number; bears: number; turnAround: boolean; wanderers: number; loose: number }
+        >
       >,
+      /** The bigger station: rows of rooms, and each room's cells (one wall included). */
+      roomRows: 3,
+      room: { w: 12, h: 10 },
+      /** A bear's route goes through up to this many rooms. */
+      bearStops: 4,
+      /** How close (cells) the hiker picks up a resource lying about, and reaches the back door. */
+      pickupCells: 0.7,
+      exitCells: 1.1,
       keys: 3,
       furniture: [2, 3] as const,
       /** Lockers and barrels per room (from–to). */
@@ -6106,19 +6204,40 @@ export const BALANCE = {
       prizes: { big: 1, medium: 1 },
     },
 
-    /** Resource Memory (47, section 6.2): by tier, pairs, lives, the preview and golden pairs (worth 2). */
+    /**
+     * Resource Memory (47, section 6.2; 48, section 6.8): by tier, pairs,
+     * wrong guesses allowed (1 at Tier I, 1 more a tier), the preview,
+     * golden pairs (worth 2), the swaps after the preview (from Tier III)
+     * and the dark (from Tier IV).
+     * TODO(wyatt): how many swaps, how long each takes, and the
+     * flashlight's size are Claude's guesses.
+     */
     resourceMemory: {
       tiers: {
-        1: { pairs: 6, lives: 4, previewSec: 3, golden: 0 },
-        2: { pairs: 8, lives: 4, previewSec: 3, golden: 0 },
-        3: { pairs: 10, lives: 5, previewSec: 2.5, golden: 2 },
-        4: { pairs: 12, lives: 5, previewSec: 2, golden: 2 },
-        5: { pairs: 12, lives: 6, previewSec: 2, golden: 2 },
+        1: { pairs: 6, wrong: 1, previewSec: 3, golden: 0, swaps: 0, dark: false },
+        2: { pairs: 8, wrong: 2, previewSec: 3, golden: 0, swaps: 0, dark: false },
+        3: { pairs: 10, wrong: 3, previewSec: 2.5, golden: 2, swaps: 4, dark: false },
+        4: { pairs: 12, wrong: 4, previewSec: 2, golden: 2, swaps: 5, dark: true },
+        5: { pairs: 12, wrong: 5, previewSec: 2, golden: 2, swaps: 6, dark: true },
       } as Readonly<
-        Record<MgTier, { pairs: number; lives: number; previewSec: number; golden: number }>
+        Record<
+          MgTier,
+          {
+            pairs: number;
+            wrong: number;
+            previewSec: number;
+            golden: number;
+            swaps: number;
+            dark: boolean;
+          }
+        >
       >,
       /** A miss stays face up this long. */
       missSec: 0.8,
+      /** Each swap takes this long (seconds). */
+      swapSec: 0.6,
+      /** The flashlight's radius in the dark (scene px, the scene is 320 wide). */
+      lightR: 44,
     },
 
     /**

@@ -170,6 +170,9 @@ export function outcomeOf(result: MinigameResult, skipped: boolean): MinigameOut
     ...(result.pays ? { pays: result.pays } : {}),
     ...(result.order ? { order: [...result.order] } : {}),
     ...(result.fell?.length ? { fell: [...result.fell] } : {}),
+    ...(result.found && Object.keys(result.found).length
+      ? { found: Object.fromEntries(Object.entries(result.found).map(([id, r]) => [id, [...r]])) }
+      : {}),
   };
 }
 

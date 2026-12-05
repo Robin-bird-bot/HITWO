@@ -1735,7 +1735,7 @@ export const RESOURCE_MEMORY: MinigameInfo = {
   baseGame: 'Memory',
   category: 'opportunity',
   description:
-    'Match pairs of resources: every pair you find is yours. A wrong guess costs a life.',
+    'Match pairs of resources: every pair you find is yours. A wrong guess too many ends your turn. From Tier III the cards swap places after the preview; from Tier IV it’s dark, with a flashlight.',
   status: 'ready',
   lineUp: true,
   settings: [
@@ -1752,15 +1752,26 @@ export const RESOURCE_MEMORY: MinigameInfo = {
       byTier((t) => B.resourceMemory.tiers[t].pairs),
     ),
     autoRange(
-      'lives',
-      'Lives',
-      1,
+      'wrong',
+      'Wrong guesses',
+      0,
       9,
-      B.resourceMemory.tiers[1].lives,
+      B.resourceMemory.tiers[1].wrong,
       '',
       1,
-      byTier((t) => B.resourceMemory.tiers[t].lives),
+      byTier((t) => B.resourceMemory.tiers[t].wrong),
     ),
+    autoRange(
+      'swaps',
+      'Swaps',
+      0,
+      12,
+      B.resourceMemory.tiers[1].swaps,
+      '',
+      1,
+      byTier((t) => B.resourceMemory.tiers[t].swaps),
+    ),
+    override('dark', 'Dark', ON_OFF, 'Auto: from Tier IV'),
   ],
 };
 
@@ -1987,7 +1998,7 @@ export const ABANDONED_STATION: MinigameInfo = {
   baseGame: 'Search',
   category: 'opportunity',
   description:
-    'Search the dark station with your headlamp before time runs out. Keep whatever you find.',
+    'Search the dark station with your headlamp before time runs out. Keep whatever you find. Rangers kick you out if they catch you; a ghost kept in your light takes time off the clock.',
   status: 'ready',
   lineUp: true,
   settings: [
@@ -2003,6 +2014,26 @@ export const ABANDONED_STATION: MinigameInfo = {
       5,
       byTier((t) => B.abandonedStation.tiers[t].sec),
     ),
+    autoRange(
+      'rangers',
+      'Rangers',
+      0,
+      5,
+      B.abandonedStation.tiers[1].rangers,
+      '',
+      1,
+      byTier((t) => B.abandonedStation.tiers[t].rangers),
+    ),
+    autoRange(
+      'ghosts',
+      'Ghosts',
+      0,
+      5,
+      B.abandonedStation.tiers[1].ghosts,
+      '',
+      1,
+      byTier((t) => B.abandonedStation.tiers[t].ghosts),
+    ),
   ],
 };
 
@@ -2012,10 +2043,24 @@ export const CREEPY_STATION: MinigameInfo = {
   name: 'Abandoned Ranger Station',
   baseGame: 'Stealth',
   category: 'search',
-  description: 'Find 3 keys in the dark station. Hide from the bears in lockers and barrels.',
+  description:
+    'Find 3 keys in the dark station, then get out the back door. Hide from the bears in lockers and barrels. Keep the resources you pick up, unless a bear catches you.',
   status: 'ready',
   lineUp: true,
-  settings: [TIER, HIKERS],
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'rooms',
+      'Rooms',
+      4,
+      16,
+      B.creepyStation.tiers[1].rooms,
+      '',
+      1,
+      byTier((t) => B.creepyStation.tiers[t].rooms),
+    ),
+  ],
 };
 
 /** CairnStacker (48-hikers-games-and-gallery.md, section 9). */

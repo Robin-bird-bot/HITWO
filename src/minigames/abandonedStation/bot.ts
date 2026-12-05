@@ -1,4 +1,4 @@
-/** Abandoned Ranger Station's demo bot: walks to the nearest piece it hasn't searched and searches it. */
+/** Bountiful Ranger Station's demo bot: walks to the nearest piece it hasn't searched and searches it (it pays rangers and ghosts no mind). */
 import { playing } from '../quick/turns';
 import { distTo } from '../station/plan';
 import type { AbandonedState } from './logic';

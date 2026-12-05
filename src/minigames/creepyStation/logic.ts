@@ -1,28 +1,35 @@
 /**
- * Creepy Ranger Station (docs/design/47-opportunities-and-new-challenges.md,
- * section 8.4): the station engine as a challenge. Find 3 keys while bears
- * patrol.
+ * Abandoned Ranger Station, the challenge (was Creepy Ranger Station;
+ * docs/design/47-opportunities-and-new-challenges.md, section 8.4, and
+ * 48-hikers-games-and-gallery.md, section 6.4): the station engine as a
+ * challenge. Find 3 keys while bears patrol, then get out the back door.
  *
- * - **The station:** dark, lit only by the headlamp; lockers and barrels to
- *   hide in. **3 keys** are hidden in the furniture; the third one opens the
- *   back door and the party gets out.
- * - **Bears** walk set routes and see in a cone in front of them. One that
- *   sees the hiker **chases** them. A chase ends only by hiding in a locker
- *   or barrel where the bear can't see (one that watches you hide comes
- *   and gets you); it sniffs around a moment, then goes back to its route.
- *   A bear that reaches the hiker **catches** them.
+ * - **The station:** a big one (the tier's rooms in three rows) that
+ *   scrolls with the hiker; dark, lit only by the headlamp; lockers and
+ *   barrels to hide in. **3 keys** are hidden in the furniture, each in a
+ *   different room (never the start room while there are others).
+ * - **The back door:** locked in the top wall of the far room. The third
+ *   key opens it; whoever reaches it gets the party out.
+ * - **Resources lie about** on the floor: walking over one picks it up. A
+ *   hiker the bear catches loses what they picked up; the rest keep theirs.
+ * - **Bears** walk set routes and see in a cone in front of them
+ *   (`station/patrol.ts`). One that sees the hiker **chases** them. A chase
+ *   ends only by hiding in a locker or barrel where the bear can't see (one
+ *   that watches you hide comes and gets you). A bear that reaches the
+ *   hiker **catches** them.
  * - **Running** (hold Shift, or double-click) is faster but loud: bears in
  *   earshot come to look. Walking is quiet.
  * - **One hiker at a time:** a caught hiker fails; keys found stay found;
  *   the next hiker starts at the entrance (and the bears go back to their
- *   routes). The third key: everyone not caught passes. All caught: all fail.
- * - **By tier:** more bears and rooms; from Tier III they turn around at
+ *   routes). Out the back door: everyone not caught passes. All caught: all
+ *   fail.
+ * - **By tier:** more rooms and bears; from Tier III they turn around at
  *   random; at Tier V one wanders instead of patrolling.
  *
  * Pure and seeded.
  */
 import { BALANCE } from '../../config/balance';
-import { int, nextFloat, seedRng, shuffle } from '../../engine/rng';
+import { nextFloat, pick, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import {
   allDone,
@@ -36,15 +43,24 @@ import {
 } from '../quick/turns';
 import type { MinigameResult, Tier } from '../types';
 import {
+  caughtBy,
+  goTo,
+  makePatrol,
+  sees as patrolSees,
+  stepPatroller,
+  type Patroller,
+  type Watch,
+} from '../station/patrol';
+import {
   cellOf,
   distTo,
+  gridForRooms,
   makePlan,
   pathTo,
   solidSet,
   type Furniture,
   type Plan,
 } from '../station/plan';
-import { clearLine } from '../station/sight';
 import { follow, slide } from '../station/walk';
 
 const CS = BALANCE.minigames.creepyStation;
@@ -53,23 +69,15 @@ const BEAR = CS.bear;
 
 type Pt = { x: number; y: number };
 
-export interface Bear {
-  pos: Pt;
-  facing: number;
-  mode: 'patrol' | 'chase' | 'look' | 'search' | 'return';
-  /** The route's stops (cells), and which one it's heading for. */
-  route: Pt[];
-  stop: number;
-  path: Pt[];
-  /** Where it last saw (or heard) the hiker. */
-  target: Pt | null;
-  /** When it last saw the hiker, when its search ends, when it next turns around. */
-  sawAt: number;
-  until: number;
-  turnAt: number;
-  /** It watched the hiker hide: it'll open that locker. */
-  sawHide: boolean;
-  wanders: boolean;
+/** A bear: a patrol (station/patrol.ts) with the bear's numbers. */
+export type Bear = Patroller;
+
+/** A resource lying on the floor. */
+export interface Loose {
+  id: number;
+  x: number;
+  y: number;
+  resource: string;
 }
 
 export interface CreepyState {
@@ -86,6 +94,9 @@ export interface CreepyState {
   keysFound: number;
   searched: number[];
   searching: { id: number; at: number } | null;
+  /** Resources still on the floor, and what each hiker has picked up (kept unless caught). */
+  loose: Loose[];
+  picked: Record<string, string[]>;
   bears: Bear[];
   /** The bears as they start (for each new hiker). */
   bearStart: Bear[];
@@ -100,12 +111,16 @@ export interface CreepyState {
   stage: 'search' | 'caught' | 'out';
   stageTime: number;
   caught: string[];
+  /** Someone got out the back door. */
+  escaped: boolean;
   turnTime: number;
   events: {
     at: number;
-    kind: 'key' | 'empty' | 'seen' | 'caught' | 'heard';
+    kind: 'key' | 'empty' | 'seen' | 'caught' | 'heard' | 'open' | 'pickup';
     x: number;
     y: number;
+    /** A pickup's resource. */
+    resource?: string;
   }[];
   time: number;
   over: boolean;
@@ -113,63 +128,96 @@ export interface CreepyState {
 }
 
 const hidingKinds = (f: Furniture) => f.kind === 'locker' || f.kind === 'barrel';
-const middle = (c: Pt): Pt => ({ x: c.x + 0.5, y: c.y + 0.5 });
 
-/** A free cell in a room (its middle if free). */
-function freeIn(p: Plan, solid: Set<number>, r: Plan['rooms'][number], rng: RngState): Pt {
-  for (let k = 0; k < 30; k++) {
-    const c = { x: int(rng, r.x0, r.x1), y: int(rng, r.y0, r.y1) };
-    if (!solid.has(c.y * p.cols + c.x)) return c;
-  }
-  return { x: r.x0, y: r.y0 };
+/** The view of the state a bear needs. */
+const watch = (s: CreepyState): Watch => ({
+  plan: s.plan,
+  solid: s.solid,
+  pos: s.pos,
+  hidden: s.hidden,
+  turnTime: s.turnTime,
+});
+
+/** The room a cell is in (its index), or -1. */
+export function roomAt(p: Plan, c: Pt): number {
+  return p.rooms.findIndex((r) => c.x >= r.x0 && c.x <= r.x1 && c.y >= r.y0 && c.y <= r.y1);
 }
 
-function makeBears(tier: Tier, p: Plan, solid: Set<number>, rng: RngState): Bear[] {
-  const t = CS.tiers[tier];
-  const start = cellOf(p.start);
-  const rooms = p.rooms.filter(
-    (r) => !(start.x >= r.x0 && start.x <= r.x1 && start.y >= r.y0 && start.y <= r.y1),
+/** The keys: each in a different room, the start room last of all. */
+function hideKeys(p: Plan, rng: RngState): number[] {
+  const startRoom = roomAt(p, cellOf(p.start));
+  const searchable = shuffle(
+    rng,
+    p.furniture.filter((f) => !hidingKinds(f)),
   );
-  return Array.from({ length: t.bears }, (_, k) => {
-    const stops = shuffle(rng, rooms)
-      .slice(0, Math.min(4, rooms.length))
-      .map((r) => freeIn(p, solid, r, rng));
-    const first = stops[0] ?? start;
-    return {
-      pos: middle(first),
-      facing: nextFloat(rng) * Math.PI * 2,
-      mode: 'patrol',
-      route: stops,
-      stop: stops.length > 1 ? 1 : 0,
-      path: [],
-      target: null,
-      sawAt: -9,
-      until: 0,
-      turnAt: BEAR.turnEverySec * (0.5 + nextFloat(rng)),
-      sawHide: false,
-      wanders: k < t.wanderers,
-    } satisfies Bear;
+  const byRoom = new Map<number, Furniture>();
+  for (const f of searchable) if (!byRoom.has(f.room)) byRoom.set(f.room, f);
+  const spread = [...byRoom.values()].sort(
+    (a, b) => Number(a.room === startRoom) - Number(b.room === startRoom),
+  );
+  const keys = spread.slice(0, CS.keys).map((f) => f.id);
+  // Fewer rooms with furniture than keys: the rest anywhere.
+  for (const f of searchable) if (keys.length < CS.keys && !keys.includes(f.id)) keys.push(f.id);
+  return keys;
+}
+
+/** Resources on free floor cells, away from the entrance, the doors and each other. */
+function scatter(
+  p: Plan,
+  solid: Set<number>,
+  rng: RngState,
+  n: number,
+  pool: readonly string[],
+): Loose[] {
+  const out: Loose[] = [];
+  const startRoom = roomAt(p, cellOf(p.start));
+  const free: Pt[] = [];
+  p.rooms.forEach((r, k) => {
+    if (k === startRoom && p.rooms.length > 1) return;
+    for (let x = r.x0; x <= r.x1; x++)
+      for (let y = r.y0; y <= r.y1; y++) if (!solid.has(y * p.cols + x)) free.push({ x, y });
   });
+  for (const c of shuffle(rng, free)) {
+    if (out.length >= n) break;
+    if (out.some((o) => Math.abs(o.x - c.x - 0.5) + Math.abs(o.y - c.y - 0.5) < 6)) continue;
+    out.push({ id: out.length, x: c.x + 0.5, y: c.y + 0.5, resource: pick(rng, pool) });
+  }
+  return out;
 }
 
 export function newCreepy(
-  options: { tier: Tier; caughtSec?: number },
+  options: {
+    tier: Tier;
+    caughtSec?: number;
+    /** The resources lying about come from these (the place's); none: no resources. */
+    pool?: readonly string[];
+    /** Testing: the rooms, instead of the tier's. */
+    rooms?: number;
+  },
   order: readonly string[],
   seed: number,
 ): CreepyState {
   const rng = seedRng(seed);
   const t = CS.tiers[options.tier];
+  const rooms = options.rooms ?? t.rooms;
   const hiding = Array.from(
-    { length: t.rooms },
+    { length: rooms },
     () => (nextFloat(rng) < 0.5 ? 'locker' : 'barrel') as 'locker' | 'barrel',
   );
-  const plan = makePlan(rng, t.rooms, CS.furniture, hiding);
+  const plan = makePlan(rng, rooms, CS.furniture, hiding, {
+    grid: gridForRooms(rooms, CS.roomRows, CS.room),
+    backDoor: true,
+  });
   const solid = solidSet(plan);
-  const searchable = plan.furniture.filter((f) => !hidingKinds(f));
-  const keyIn = shuffle(rng, searchable)
-    .slice(0, CS.keys)
-    .map((f) => f.id);
-  const bears = makeBears(options.tier, plan, solid, rng);
+  const keyIn = hideKeys(plan, rng);
+  const bears = makePatrol(plan, solid, rng, {
+    count: t.bears,
+    wanderers: t.wanderers,
+    stops: CS.bearStops,
+    turnEverySec: BEAR.turnEverySec,
+  });
+  const pool = options.pool ?? [];
+  const loose = pool.length ? scatter(plan, solid, rng, t.loose, pool) : [];
   return {
     tier: options.tier,
     caughtSec: options.caughtSec ?? CS.caughtSec,
@@ -180,6 +228,8 @@ export function newCreepy(
     keysFound: 0,
     searched: [],
     searching: null,
+    loose,
+    picked: {},
     bears,
     bearStart: bears,
     pos: { ...plan.start },
@@ -192,6 +242,7 @@ export function newCreepy(
     stage: 'search',
     stageTime: 0,
     caught: [],
+    escaped: false,
     turnTime: 0,
     events: [],
     time: 0,
@@ -201,6 +252,27 @@ export function newCreepy(
 }
 
 const active = (s: CreepyState) => !s.over && playing(s.turns) && s.stage === 'search';
+
+/** The back door's open: all the keys are found. */
+export const exitOpen = (s: CreepyState): boolean => s.keysFound >= CS.keys;
+
+/** The cell just inside the back door (where the hiker walks to get out). */
+export const exitCell = (s: CreepyState): Pt | null =>
+  s.plan.backDoor ? { x: s.plan.backDoor.x, y: s.plan.backDoor.y + 1 } : null;
+
+/**
+ * Which way the arrow beside the hiker points once the door's open: along
+ * the way there (a few cells ahead on the path), not through walls. Null
+ * while it's locked, or while hiding.
+ */
+export function exitHeading(s: CreepyState): number | null {
+  const goal = exitCell(s);
+  if (!goal || !exitOpen(s) || s.hidden !== null || s.over) return null;
+  const path = pathTo(s.plan, s.solid, cellOf(s.pos), goal) ?? [];
+  const ahead = path[Math.min(2, path.length - 1)] ?? goal;
+  const to = path.length ? { x: ahead.x + 0.5, y: ahead.y + 0.5 } : { x: goal.x + 0.5, y: 0 };
+  return Math.atan2(to.y - s.pos.y, to.x - s.pos.x);
+}
 
 /** Where the hiker looks: the pointer (a mouse). */
 export const look = (s: CreepyState, angle: number): CreepyState =>
@@ -224,6 +296,10 @@ export function walkTo(s: CreepyState, cell: Pt, run = false): CreepyState {
   const piece = s.plan.furniture.find((f) => cell.y === f.y && cell.x >= f.x && cell.x < f.x + f.w);
   if (piece && distTo(piece, s.pos) <= ST.reachCells)
     return hidingKinds(piece) ? hide(s, piece.id) : search(s, piece.id);
+  // The open back door: walk to just inside it.
+  const door = s.plan.backDoor;
+  const exit = exitCell(s);
+  const toDoor = !!door && !!exit && exitOpen(s) && cell.x === door.x && cell.y === door.y;
   const from = cellOf(s.pos);
   const targets = piece
     ? [
@@ -232,7 +308,7 @@ export function walkTo(s: CreepyState, cell: Pt, run = false): CreepyState {
         { x: piece.x, y: piece.y - 1 },
         { x: piece.x, y: piece.y + 1 },
       ]
-    : [cell];
+    : [toDoor ? exit! : cell];
   let best: Pt[] | null = null;
   for (const t of targets) {
     const p = pathTo(s.plan, s.solid, from, t);
@@ -254,8 +330,11 @@ export function hide(s: CreepyState, id: number): CreepyState {
   if (!active(s) || s.hidden !== null) return s;
   const f = s.plan.furniture.find((x) => x.id === id);
   if (!f || !hidingKinds(f) || distTo(f, s.pos) > ST.reachCells) return s;
+  const w = watch(s);
   const bears = s.bears.map((b) =>
-    b.mode === 'chase' && sees(s, b) ? { ...b, sawHide: true, target: middle(f) } : b,
+    b.mode === 'chase' && patrolSees(w, b, BEAR)
+      ? { ...b, sawHide: true, target: { x: f.x + 0.5, y: f.y + 0.5 } }
+      : b,
   );
   return {
     ...s,
@@ -284,113 +363,12 @@ export function pressE(s: CreepyState): CreepyState {
 }
 
 /** Whether a bear sees the hiker now: in its cone and in sight, close enough, not hidden (right beside it, always). */
-export function sees(s: CreepyState, b: Bear): boolean {
-  if (s.hidden !== null) return false;
-  const d = Math.hypot(s.pos.x - b.pos.x, s.pos.y - b.pos.y);
-  if (d < 1.5) return true;
-  if (d > BEAR.sight) return false;
-  const a = Math.atan2(s.pos.y - b.pos.y, s.pos.x - b.pos.x);
-  const off = Math.abs(((a - b.facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-  return off <= ((BEAR.coneDeg / 2) * Math.PI) / 180 && clearLine(s.plan, b.pos, s.pos);
-}
+export const sees = (s: CreepyState, b: Bear): boolean => patrolSees(watch(s), b, BEAR);
 
-/** A path to a spot, or (when the spot's a piece of furniture) to the free cell beside it nearest the bear. */
-function goTo(s: CreepyState, b: Bear, to: Pt): Bear {
-  const from = cellOf(b.pos);
-  const c = cellOf(to);
-  const goals = s.solid.has(c.y * s.plan.cols + c.x)
-    ? [
-        { x: c.x - 1, y: c.y },
-        { x: c.x + 1, y: c.y },
-        { x: c.x, y: c.y - 1 },
-        { x: c.x, y: c.y + 1 },
-      ]
-    : [c];
-  let best: Pt[] | null = null;
-  for (const g of goals) {
-    const p = pathTo(s.plan, s.solid, from, g);
-    if (p && (!best || p.length < best.length)) best = p;
-  }
-  return { ...b, path: best ?? [] };
-}
-
-function stepBear(s: CreepyState, b0: Bear, dt: number, rng: RngState): Bear {
-  let b = { ...b0 };
-  const seen = sees(s, b);
-  if (seen && !b.sawHide) {
-    if (b.mode !== 'chase') b = { ...b, mode: 'chase', path: [] };
-    b.sawAt = s.turnTime;
-    b.target = { ...s.pos };
-  }
-  switch (b.mode) {
-    case 'chase': {
-      // Lost sight a moment ago: go where it last saw the hiker, then look around.
-      if (!b.sawHide && s.turnTime - b.sawAt > 0.6) {
-        b = { ...goTo(s, b, b.target ?? b.pos), mode: 'look' };
-        break;
-      }
-      if (b.sawHide) {
-        if (!b.path.length) b = goTo(s, b, b.target ?? s.pos);
-        // Nowhere to go (it's already beside it, or can't get there): it gives up and looks around.
-        if (!b.path.length && s.hidden === null) b = { ...b, sawHide: false };
-      } else if (!b.path.length || Math.floor(s.turnTime * 4) !== Math.floor((s.turnTime - dt) * 4))
-        b = goTo(s, b, s.pos);
-      break;
-    }
-    case 'look':
-      if (!b.path.length) b = { ...b, mode: 'search', until: s.turnTime + BEAR.searchSec };
-      break;
-    case 'search':
-      b.facing += dt * 2.2;
-      if (s.turnTime >= b.until) {
-        const stop = b.route[b.stop] ?? cellOf(b.pos);
-        b = { ...goTo(s, b, stop), mode: 'return' };
-      }
-      break;
-    case 'return':
-    case 'patrol': {
-      if (!b.path.length) {
-        if (b.mode === 'patrol' && b.route.length > 1) {
-          const next = b.wanders ? int(rng, 0, b.route.length - 1) : (b.stop + 1) % b.route.length;
-          b = { ...goTo(s, b, b.route[next]!), stop: next };
-        } else b = { ...b, mode: 'patrol' };
-      }
-      // Turning around now and then (Tier III and up).
-      if (CS.tiers[s.tier].turnAround && b.mode === 'patrol' && s.turnTime >= b.turnAt) {
-        b = {
-          ...b,
-          facing: b.facing + Math.PI,
-          turnAt: s.turnTime + BEAR.turnEverySec * (0.5 + nextFloat(rng)),
-          until: s.turnTime + 1,
-        };
-      }
-      break;
-    }
-  }
-  // Moving along its path (standing still while it turns around).
-  const paused = b.mode === 'patrol' && s.turnTime < b.until;
-  if (b.path.length && !paused && b.mode !== 'search') {
-    const speed = b.mode === 'chase' ? BEAR.chase : BEAR.walk;
-    const f = follow(s.plan, s.solid, b.pos, b.path, speed * dt);
-    b = { ...b, pos: f.pos, path: f.path, ...(f.heading !== null ? { facing: f.heading } : {}) };
-  }
-  return b;
-}
-
-function caughtNow(s: CreepyState): boolean {
-  return s.bears.some((b) => {
-    if (s.hidden !== null) {
-      if (!b.sawHide) return false;
-      const f = s.plan.furniture.find((x) => x.id === s.hidden)!;
-      return distTo(f, b.pos) <= 1.2;
-    }
-    return Math.hypot(b.pos.x - s.pos.x, b.pos.y - s.pos.y) <= BEAR.catchCells;
-  });
-}
-
+/** Out the back door: everyone not caught passes. All caught: everyone fails. */
 function finishAll(s: CreepyState): CreepyState {
   const done = Object.fromEntries(
-    s.turns.order.map((id) => [id, !s.caught.includes(id) && s.keysFound >= CS.keys]),
+    s.turns.order.map((id) => [id, s.escaped && !s.caught.includes(id)]),
   );
   return {
     ...s,
@@ -440,7 +418,10 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
       keysFound: s.keysFound + (key ? 1 : 0),
     };
     events.push({ at: s.time, kind: key ? 'key' : 'empty', x: f.x + f.w / 2, y: f.y });
-    if (s.keysFound >= CS.keys) return finishAll({ ...s, events });
+    if (key && exitOpen(s) && s.plan.backDoor)
+      events.push({ at: s.time, kind: 'open', x: s.plan.backDoor.x + 0.5, y: 0.5 });
+    // No back door to reach (never, but safe): the last key gets everyone out.
+    if (exitOpen(s) && !s.plan.backDoor) return finishAll({ ...s, escaped: true, events });
   }
   // Moving.
   if (!s.searching && s.hidden === null) {
@@ -460,9 +441,26 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
       if (!f.path.length) s = { ...s, running: false };
     }
   }
+  // Picking up what lies about.
+  const who = current(s.turns)!;
+  const grab = s.hidden === null ? s.loose.filter((l) => near(l, s.pos, CS.pickupCells)) : [];
+  if (grab.length) {
+    s = {
+      ...s,
+      loose: s.loose.filter((l) => !grab.includes(l)),
+      picked: { ...s.picked, [who]: [...(s.picked[who] ?? []), ...grab.map((l) => l.resource)] },
+    };
+    for (const l of grab)
+      events.push({ at: s.time, kind: 'pickup', x: l.x, y: l.y, resource: l.resource });
+  }
+  // Out the back door.
+  const exit = exitCell(s);
+  if (exit && exitOpen(s) && near({ x: exit.x + 0.5, y: exit.y + 0.5 }, s.pos, CS.exitCells))
+    return finishAll({ ...s, escaped: true, events });
   // Running is loud: bears in earshot come to look.
   const moving = s.move.x !== 0 || s.move.y !== 0 || s.path.length > 0;
   let bears = s.bears;
+  const w = watch(s);
   if (s.running && moving) {
     bears = bears.map((b) => {
       if (b.mode === 'chase' || Math.hypot(b.pos.x - s.pos.x, b.pos.y - s.pos.y) > BEAR.hear)
@@ -474,29 +472,46 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
       )
         return b;
       events.push({ at: s.time, kind: 'heard', x: b.pos.x, y: b.pos.y });
-      return { ...goTo(s, b, s.pos), mode: 'look' as const, target: { ...s.pos } };
+      return { ...goTo(w, b, s.pos), mode: 'look' as const, target: { ...s.pos } };
     });
   }
   const before = bears;
-  bears = bears.map((b) => stepBear({ ...s, bears }, b, dt, rng));
+  const turnAround = CS.tiers[s.tier].turnAround;
+  bears = bears.map((b) => stepPatroller(w, b, dt, rng, BEAR, turnAround));
   bears.forEach((b, k) => {
     if (b.mode === 'chase' && before[k]!.mode !== 'chase')
       events.push({ at: s.time, kind: 'seen', x: b.pos.x, y: b.pos.y });
   });
   s = { ...s, rng, bears, events };
-  if (caughtNow(s)) {
-    const id = current(s.turns)!;
+  if (caughtBy(watch(s), bears, BEAR)) {
+    // Caught: they lose what they picked up.
+    const picked = { ...s.picked };
+    delete picked[who];
     return {
       ...s,
       stage: 'caught',
       stageTime: 0,
-      caught: [...s.caught, id],
+      caught: [...s.caught, who],
+      picked,
       events: [...events, { at: s.time, kind: 'caught', x: s.pos.x, y: s.pos.y }],
     };
   }
   return s;
 }
 
-/** Caught hikers fail; the rest pass once the third key's found. */
-export const result = (s: CreepyState): MinigameResult =>
-  quickResult(s.turns.order, (id) => s.keysFound >= CS.keys && !s.caught.includes(id));
+const near = (a: Pt, b: Pt, r: number) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
+
+/** How many resources a hiker has picked up (and keeps, unless caught). */
+export const pickedCount = (s: CreepyState, id: string): number => s.picked[id]?.length ?? 0;
+
+/**
+ * Caught hikers fail; once someone's out the back door, the rest pass.
+ * Everyone who wasn't caught keeps what they picked up (`found`).
+ */
+export function result(s: CreepyState): MinigameResult {
+  const r = quickResult(s.turns.order, (id) => s.escaped && !s.caught.includes(id));
+  const found = Object.fromEntries(
+    Object.entries(s.picked).filter(([id, ids]) => ids.length && !s.caught.includes(id)),
+  );
+  return Object.keys(found).length ? { ...r, found } : r;
+}

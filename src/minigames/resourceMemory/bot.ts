@@ -1,7 +1,9 @@
 /**
  * Resource Memory's demo bot: it remembers most of what it sees (the
  * preview and every flip), plays a known pair when it has one, and
- * otherwise turns over a card it hasn't seen. It forgets now and then.
+ * otherwise turns over a card it hasn't seen. It forgets now and then, and
+ * follows the swaps (losing track of one now and then). In the dark the
+ * screen's flashlight follows its flips.
  */
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
@@ -20,8 +22,21 @@ export function resourceMemoryBot(
   if (mem.deal !== dealKey) {
     mem.deal = dealKey;
     mem.seen = {};
+    mem.swaps = 0;
   }
   const seen = mem.seen as Record<number, number>;
+  // It follows the swaps (from Tier III), now and then losing track of one.
+  for (let k = (mem.swaps as number | undefined) ?? 0; k < s.swapsDone; k++) {
+    const [a, b] = s.swaps[k]!;
+    const pa = seen[a];
+    const pb = seen[b];
+    delete seen[a];
+    delete seen[b];
+    if (nextFloat(rng) < 0.15) continue;
+    if (pb !== undefined) seen[a] = pb;
+    if (pa !== undefined) seen[b] = pa;
+  }
+  mem.swaps = s.swapsDone;
   // What's face up is seen (the preview: most of it).
   s.cards.forEach((c, pos) => {
     if (

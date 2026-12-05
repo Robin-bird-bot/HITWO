@@ -43,6 +43,22 @@ export interface Plan {
   /** Where a hiker starts: just inside the entrance. */
   start: { x: number; y: number };
   entrance: { x: number; y: number };
+  /**
+   * A locked back door in the top wall (a wall cell; furniture keeps clear of
+   * it), when the game asked for one (Abandoned Ranger Station's way out,
+   * 48-hikers-games-and-gallery.md, section 6.4).
+   */
+  backDoor?: { x: number; y: number };
+}
+
+/**
+ * A station's size: its cells across and down, and the rows of rooms. The
+ * default is the one-screen station (38 × 21, two rows of rooms).
+ */
+export interface Grid {
+  cols: number;
+  rows: number;
+  roomRows: number;
 }
 
 export const idx = (p: Pick<Plan, 'cols'>, x: number, y: number) => y * p.cols + x;
@@ -59,10 +75,22 @@ export function solidSet(p: Plan): Set<number> {
 }
 
 /** The room grid for a number of rooms: columns, rows, and how many pairs to merge. */
-function gridFor(n: number): { rc: number; rr: number; merge: number } {
-  const rr = 2;
+function gridFor(n: number, rr: number): { rc: number; rr: number; merge: number } {
   const rc = Math.max(2, Math.ceil(n / rr));
   return { rc, rr, merge: rc * rr - n };
+}
+
+/**
+ * A grid that fits `rooms` rooms of about `room` cells each (walls
+ * included), in `roomRows` rows: a bigger station than one screen.
+ */
+export function gridForRooms(
+  rooms: number,
+  roomRows: number,
+  room: { w: number; h: number },
+): Grid {
+  const rc = Math.max(2, Math.ceil(rooms / roomRows));
+  return { cols: rc * room.w + 1, rows: roomRows * room.h + 1, roomRows };
 }
 
 /**
@@ -75,15 +103,16 @@ export function makePlan(
   rooms: number,
   furniture: readonly [number, number],
   extras: readonly FurnitureKind[] = [],
+  options: { grid?: Grid; backDoor?: boolean } = {},
 ): Plan {
-  const cols = ST.cols;
-  const rows = ST.rows;
+  const cols = options.grid?.cols ?? ST.cols;
+  const rows = options.grid?.rows ?? ST.rows;
   const walls = Array.from({ length: cols * rows }, (_, k) => {
     const x = k % cols;
     const y = Math.floor(k / cols);
     return x === 0 || y === 0 || x === cols - 1 || y === rows - 1;
   });
-  const { rc, rr, merge } = gridFor(rooms);
+  const { rc, rr, merge } = gridFor(rooms, options.grid?.roomRows ?? 2);
   const xs = Array.from({ length: rc + 1 }, (_, i) => Math.round((i * (cols - 1)) / rc));
   const ys = Array.from({ length: rr + 1 }, (_, i) => Math.round((i * (rows - 1)) / rr));
   for (const x of xs.slice(1, -1)) for (let y = 0; y < rows; y++) walls[y * cols + x] = true;
@@ -171,6 +200,20 @@ export function makePlan(
     start: { x: ex + 0.5, y: rows - 1.5 },
     entrance: { x: ex, y: rows - 1 },
   };
+  // The back door: the top wall of the top room farthest from the entrance.
+  // It stays a wall (locked); furniture keeps clear of it like any door.
+  if (options.backDoor) {
+    const top = roomList.filter((r) => r.y0 === 1);
+    const far = top.reduce((a, b) =>
+      Math.hypot((b.x0 + b.x1) / 2 - ex, b.y0 - rows) >
+      Math.hypot((a.x0 + a.x1) / 2 - ex, a.y0 - rows)
+        ? b
+        : a,
+    );
+    const bx = int(rng, far.x0 + 1, far.x1 - 1);
+    plan.backDoor = { x: bx, y: 0 };
+    doors.add(bx);
+  }
   placeFurniture(plan, rng, furniture, extras, doors);
   return plan;
 }

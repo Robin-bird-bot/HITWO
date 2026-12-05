@@ -1,10 +1,16 @@
 /**
  * The station engine's picture (47-opportunities-and-new-challenges.md,
- * section 6.6), shared by Abandoned Ranger Station and Creepy Ranger
+ * section 6.6), shared by Bountiful Ranger Station and Abandoned Ranger
  * Station: the floor plan in the greens, the furniture, the hiker, and the
  * dark laid over it all except the headlamp's cone and the ring around the
  * hiker (both cut by walls). Games draw their own things in `lit`
  * (shown only where it's light) and `over` (always on top).
+ *
+ * A station bigger than the screen scrolls (48-hikers-games-and-gallery.md,
+ * section 6.4): with a `camera`, that spot sits in the middle of the view
+ * and the rest is cut off at its edges. Hiding spots look like what they
+ * are (a locker's door, a barrel's lid); `highlight` gives pieces a soft
+ * outline (furniture not searched yet).
  */
 import { useId, type ReactNode } from 'react';
 import { BALANCE } from '../../../config/balance';
@@ -14,7 +20,8 @@ import { lampPolygon, ringPolygon } from '../../../minigames/station/sight';
 import type { MinigameHiker } from '../../../minigames/types';
 import { HikerFigure } from '../shell/HikerFigure';
 
-import { sx, sy } from './coords';
+import { cameraShift, sx, sy, VIEW } from './coords';
+import { DARK, DARKNESS } from './Flashlight';
 
 const ST = BALANCE.minigames.station;
 
@@ -28,18 +35,50 @@ function Piece({ f, done }: { f: Furniture; done: boolean }) {
     : f.kind === 'footlocker'
       ? g(0)
       : f.kind === 'locker' || f.kind === 'barrel'
-        ? g(2)
+        ? g(4)
         : g(3);
-  if (f.kind === 'barrel')
+  // A barrel from above: its lid, a rim and two staves across.
+  if (f.kind === 'barrel') {
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const r = h / 2;
     return (
-      <circle cx={x + w / 2} cy={y + h / 2} r={h / 2} fill={fill} stroke={g(1)} strokeWidth={0.5} />
+      <g>
+        <circle cx={cx} cy={cy} r={r} fill={fill} stroke={g(1)} strokeWidth={0.5} />
+        <circle cx={cx} cy={cy} r={r - 1.2} fill="none" stroke={g(2)} strokeWidth={0.5} />
+        <path
+          d={`M${cx - r + 1.6} ${cy - 0.9} h${2 * r - 3.2} M${cx - r + 1.6} ${cy + 0.9} h${2 * r - 3.2}`}
+          stroke={g(2)}
+          strokeWidth={0.4}
+        />
+      </g>
+    );
+  }
+  // A locker: a door with vents at the top and a handle.
+  if (f.kind === 'locker')
+    return (
+      <g>
+        <rect
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          rx={0.6}
+          fill={fill}
+          stroke={g(1)}
+          strokeWidth={0.5}
+        />
+        <path
+          d={`M${x + 1.2} ${y + 1.2} h${w - 2.4} M${x + 1.2} ${y + 2.1} h${w - 2.4} M${x + 1.2} ${y + 3} h${w - 2.4}`}
+          stroke={g(2)}
+          strokeWidth={0.4}
+        />
+        <rect x={x + w - 2} y={y + h / 2 + 0.4} width={0.9} height={1.6} fill={g(8)} />
+      </g>
     );
   return (
     <g>
       <rect x={x} y={y} width={w} height={h} rx={1} fill={fill} stroke={g(1)} strokeWidth={0.5} />
-      {f.kind === 'locker' && (
-        <path d={`M${x + w / 2} ${y + 1} v${h - 2}`} stroke={g(5)} strokeWidth={0.5} />
-      )}
       {f.kind === 'shelf' && (
         <path d={`M${x + 1} ${y + h / 2} h${w - 2}`} stroke={g(5)} strokeWidth={0.5} />
       )}
@@ -60,7 +99,9 @@ export function StationScene({
   over,
   hidden = false,
   pose = 'stand',
-  darkness = 0.94,
+  darkness = DARKNESS,
+  camera,
+  highlight = [],
 }: {
   plan: Plan;
   pos: { x: number; y: number };
@@ -72,12 +113,22 @@ export function StationScene({
   hidden?: boolean;
   pose?: 'stand' | 'walk1' | 'walk2';
   darkness?: number;
+  /** A big station: the spot (cells) in the middle of the view; the station scrolls. */
+  camera?: { x: number; y: number };
+  /** Pieces with a soft outline (seen only in the light). */
+  highlight?: readonly number[];
 }) {
-  const mask = useId().replace(/:/g, '');
+  const id = useId().replace(/:/g, '');
+  const mask = `${id}m`;
+  const clip = `${id}c`;
   const lamp = lampPolygon(plan, pos, facing);
   const ring = ringPolygon(plan, pos);
   const pts = (ps: { x: number; y: number }[]) => ps.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ');
-  return (
+  // The dark covers the whole screen wherever the station is drawn.
+  const shift = camera ? cameraShift(camera) : { x: 0, y: 0 };
+  const screen = { x: -shift.x, y: -shift.y, width: 320, height: 240 };
+  const outlined = plan.furniture.filter((f) => highlight.includes(f.id));
+  const station = (
     <g>
       {/* The floor and the walls. */}
       <rect
@@ -102,29 +153,48 @@ export function StationScene({
       {plan.furniture.map((f) => (
         <Piece key={f.id} f={f} done={searched.includes(f.id)} />
       ))}
+      {outlined.map((f) => (
+        <rect
+          key={`h${f.id}`}
+          x={sx(f.x) - 0.6}
+          y={sy(f.y) - 0.6}
+          width={f.w * ST.cell + 1.2}
+          height={ST.cell + 1.2}
+          rx={1.6}
+          fill="none"
+          stroke={g(8)}
+          strokeWidth={0.7}
+          opacity={0.6}
+        />
+      ))}
       {lit}
       {/* The dark, with the light cut out of it. */}
       <defs>
         <mask id={mask}>
-          <rect x={0} y={0} width={320} height={240} fill="#fff" />
+          <rect {...screen} fill="#fff" />
           <polygon points={pts(lamp)} fill="#000" />
           <polygon points={pts(ring)} fill="#000" />
         </mask>
       </defs>
-      <rect
-        x={0}
-        y={0}
-        width={320}
-        height={240}
-        fill="#0b1209"
-        opacity={darkness}
-        mask={`url(#${mask})`}
-      />
+      <rect {...screen} fill={DARK} opacity={darkness} mask={`url(#${mask})`} />
       {/* The hiker, always seen. */}
       {hiker && !hidden && (
         <HikerFigure hiker={hiker} x={sx(pos.x)} y={sy(pos.y) + 4} scale={0.9} pose={pose} />
       )}
       {over}
+    </g>
+  );
+  if (!camera) return station;
+  return (
+    <g>
+      <defs>
+        <clipPath id={clip}>
+          <rect x={VIEW.x} y={VIEW.y} width={VIEW.w} height={VIEW.h} />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${clip})`}>
+        <g transform={`translate(${shift.x} ${shift.y})`}>{station}</g>
+      </g>
     </g>
   );
 }

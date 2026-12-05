@@ -26,6 +26,7 @@ import { RESOURCES } from '../../content/resources';
 import { countChallenge } from '../counters';
 import { fireChallengeResult, fireMinigameOpen, waivedFailures } from '../effects';
 import { earnFreeMove } from '../items/freeMoves';
+import { resourceCount, resourceLimit } from '../inventory';
 import { usesLeftOf } from '../items/make';
 import { loseUses } from '../items/wear';
 import { pushEvent } from '../log';
@@ -61,6 +62,11 @@ export interface MinigameOutcome {
   order?: HikerId[];
   /** Hikers who went over the edge (Coastal Cliff): they get the card's `fall`, and stay. */
   fell?: HikerId[];
+  /**
+   * Resources hikers picked up in the game and keep, by id, one each
+   * (Abandoned Ranger Station's; 48-hikers-games-and-gallery.md, section 6.4).
+   */
+  found?: Record<HikerId, string[]>;
 }
 
 /** One thing Prepare took: a resource (count of them) or an item's use (count of them). */
@@ -141,6 +147,10 @@ export function validateResolveMinigame(
   ) {
     return 'Only hikers here who failed can go over the edge.';
   }
+  for (const [id, found] of Object.entries(action.outcome.found ?? {})) {
+    if (!ids.has(id)) return 'Only hikers on this tile can keep what they found.';
+    if (found.some((r) => !RESOURCES.some((x) => x.id === r))) return 'That isn’t a resource.';
+  }
   // Prepare: all or nothing; the givers have to have it all.
   const need = new Map<string, number>();
   for (const s of action.spent) {
@@ -193,6 +203,23 @@ function spendPrepare(
       if (item) loseUses(state, h, item, 1, cause);
     }
   }
+}
+
+/** Resources a hiker found in the game, into their pack as far as it has room. */
+function giveFound(state: GameState, h: Hiker, found: readonly string[], cause: string) {
+  if (!found.length) return;
+  const room = Math.max(0, resourceLimit(state, h) - resourceCount(h));
+  const got = found.slice(0, room) as ResourceId[];
+  for (const id of got) h.inventory.resources[id] = (h.inventory.resources[id] ?? 0) + 1;
+  const noRoom = found.length - got.length;
+  pushEvent(state, {
+    kind: 'gained',
+    hikerId: h.id,
+    resources: got,
+    items: [],
+    ...(noRoom > 0 ? { noRoom } : {}),
+    cause,
+  });
 }
 
 /** The game's own costs, for a card that keeps them. */
@@ -272,6 +299,10 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
   });
 
   spendPrepare(state, here, action.spent, `${card.name}: Prepare`);
+  // What they picked up and keep (Abandoned Ranger Station).
+  if (!action.outcome.skipped) {
+    for (const h of here) giveFound(state, h, action.outcome.found?.[h.id] ?? [], card.name);
+  }
   if (game.keepsPays && !action.outcome.skipped) {
     // A waived hiker pays nothing: no punishment and no cost.
     for (const h of here) if (!waived.has(h.id)) payGameCosts(state, h, pays[h.id], card.name);

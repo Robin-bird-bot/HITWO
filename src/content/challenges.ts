@@ -101,7 +101,7 @@ const OPPORTUNITIES: ChallengeDef[] = [
     name: 'Resource Memory',
     game: 'resourceMemory',
     art: false,
-    text: 'Match pairs of resources: every pair you find is yours. A wrong guess costs a life (4 lives).',
+    text: 'Match pairs of resources: every pair you find is yours. 1 wrong guess allowed; one more ends your turn.',
   }),
   opGame({
     name: 'Snake Slots',
@@ -124,7 +124,7 @@ const OPPORTUNITIES: ChallengeDef[] = [
     name: 'Bountiful Ranger Station',
     game: 'abandonedStation',
     artFile: 'abandoned-ranger-station',
-    text: 'Search the dark station with your headlamp before time runs out (45 s). Keep whatever you find.',
+    text: 'Search the dark station with your headlamp before time runs out (45 s). Keep whatever you find, even if a ranger kicks you out. Look away from ghosts: they cost time.',
   }),
 
   // ── The one-button opportunities (section 7) ──
