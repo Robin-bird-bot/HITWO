@@ -124,10 +124,10 @@ describe('every level in the sidebar (42-phase-12e.md, section 11)', () => {
       .flatMap((t) => t.steps)
       .find((v) => v.step.id === 'ellie-scavenger-t3')!;
     const cards = levelCards(view);
-    expect(cards.map((c) => [c.n, c.chip, c.learned, c.later])).toEqual([
-      [1, 'LEARNED ✓', true, false],
-      [2, 'NEXT · 1 POINT', false, true],
-      [3, '1 POINT', false, true],
+    expect(cards.map((c) => [c.n, c.chip, c.state])).toEqual([
+      [1, '✓ LEARNED', 'learned'],
+      [2, 'NEXT · 1 POINT', 'next'],
+      [3, '1 POINT', 'later'],
     ]);
     // The first level marks everything Furrager II adds; later ones what changed.
     expect(cards[0]?.words.changed).toEqual([
@@ -139,6 +139,48 @@ describe('every level in the sidebar (42-phase-12e.md, section 11)', () => {
     const look = previewView('ellie')
       .flatMap((t) => t.steps)
       .find((v) => v.step.id === 'ellie-scavenger-t3')!;
-    expect(levelCards(look, true).every((c) => !c.chip && !c.learned)).toBe(true);
+    expect(levelCards(look, true).every((c) => !c.chip && c.state !== 'learned')).toBe(true);
+  });
+});
+
+describe('47 section 15.2: the level boxes’ three looks', () => {
+  const furrager = (levels: number) => {
+    const s = trailGame([['ellie', 'ellie-scavenger']]);
+    const ellie = hiker(s, 'ellie');
+    learnStep(s, ellie, 'ellie-scavenger-t2');
+    for (let i = 0; i < levels; i++) learnStep(s, ellie, 'ellie-scavenger-t3');
+    return trailsView(s, ellie)
+      .flatMap((t) => t.steps)
+      .find((v) => v.step.id === 'ellie-scavenger-t3')!;
+  };
+
+  it('level 2 of 3: learned, learned, next', () => {
+    const view = furrager(2);
+    expect(view.level).toBe(2);
+    expect(levelCards(view).map((c) => [c.state, c.chip])).toEqual([
+      ['learned', '✓ LEARNED'],
+      ['learned', '✓ LEARNED'],
+      ['next', 'NEXT · 1 POINT'],
+    ]);
+  });
+
+  it('a step not learned: level 1 is next, the rest later (the Paths window too, with no chips)', () => {
+    const view = furrager(0);
+    expect(view.level).toBe(0);
+    const cards = levelCards(view);
+    expect(cards.map((c) => c.state)).toEqual(['next', 'later', 'later']);
+    expect(cards[0]?.chip).toMatch(/^NEXT · \d POINTS?$/);
+    const look = previewView('ellie')
+      .flatMap((t) => t.steps)
+      .find((v) => v.step.id === 'ellie-scavenger-t3')!;
+    expect(levelCards(look, true).map((c) => [c.state, c.chip])).toEqual([
+      ['next', undefined],
+      ['later', undefined],
+      ['later', undefined],
+    ]);
+  });
+
+  it('every level learned: nothing next', () => {
+    expect(levelCards(furrager(3)).map((c) => c.state)).toEqual(['learned', 'learned', 'learned']);
   });
 });

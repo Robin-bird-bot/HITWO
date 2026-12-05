@@ -142,6 +142,7 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
         onClose: () => undefined,
         onContinue: () => undefined,
         onStart: () => undefined,
+        onDelete: () => undefined,
       }),
     );
     expect(html).toContain('NEW HIKE · STANDARD · WYATT’S SLOTS');
@@ -187,6 +188,7 @@ describe('46 test 19: Continue → Pick a Trail Slot (continue)', () => {
         onClose: () => undefined,
         onContinue: () => undefined,
         onStart: () => undefined,
+        onDelete: () => undefined,
       }),
     );
     expect(html).toContain('CONTINUE · WYATT’S HIKES');
@@ -198,6 +200,10 @@ describe('46 test 19: Continue → Pick a Trail Slot (continue)', () => {
     expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Slot 2: The Meadow"/);
     expect(html).toMatch(/aria-disabled="true"[^>]*aria-label="Slot 3: The Meadow"/);
     expect(html).toContain('HIKE OVER · SCORE');
+    // 47, section 15.3: a filled slot (unfinished or finished) has DELETE; an empty one doesn't.
+    expect(html).not.toContain('aria-label="Delete Slot 1"');
+    expect(html).toContain('aria-label="Delete Slot 2"');
+    expect(html).toContain('aria-label="Delete Slot 3"');
     expect(html).toContain('BIOME 1 OF 3');
   });
 

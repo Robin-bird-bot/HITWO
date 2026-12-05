@@ -89,6 +89,7 @@ export function ParchConfirm({
   confirmLabel,
   cancelLabel,
   more,
+  confirmColor,
   onConfirm,
   onCancel,
 }: {
@@ -98,6 +99,8 @@ export function ParchConfirm({
   cancelLabel: string;
   /** Another answer between the two (Add as a new pass). */
   more?: { label: string; onPick(): void };
+  /** The confirm button's color (DELETE is red). */
+  confirmColor?: string;
   onConfirm(): void;
   onCancel(): void;
 }) {
@@ -132,6 +135,7 @@ export function ParchConfirm({
           <button
             type="button"
             className={`${styles.btn} ${styles.go}`}
+            style={confirmColor ? ({ '--c': confirmColor } as CSSProperties) : undefined}
             data-sound="ui.confirm"
             onClick={onConfirm}
           >

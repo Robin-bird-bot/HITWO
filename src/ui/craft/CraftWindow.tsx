@@ -47,6 +47,7 @@ import { Previewable } from '../preview/Previewable';
 import { TYPE_LOOK } from '../items/itemLook';
 import { NODE_IMAGE, NODE_NAME } from '../map/looks';
 import { ItemBack } from '../scavenge/ItemBack';
+import { dealBack } from './dealBack';
 import { useDraggable } from '../windows/useDraggable';
 import { useTmHum } from '../../audio/useTmHum';
 import styles from './CraftWindow.module.css';
@@ -529,6 +530,7 @@ export function PickBody({
           const grey = tired(i);
           const canFlip = !isUp && flipsLeft > 0 && !grey && !after;
           const gone = !!after && after.taken !== i;
+          const back = dealBack(c, open.type);
           return (
             <button
               key={`${c.itemId}-${i}`}
@@ -580,7 +582,13 @@ export function PickBody({
                 }
               >
                 <span className={styles.back}>
-                  <ItemBack type={open.type} width={cardWidth} />
+                  <ItemBack type={back.type} drink={!!back.drink} width={cardWidth} />
+                  {/* A changed card shows its new type face down (47, section 15.1). */}
+                  {back.ribbon && (
+                    <span className={styles.chaosRibbon} style={{ background: back.ribbon.color }}>
+                      {back.ribbon.text}
+                    </span>
+                  )}
                 </span>
                 <span className={styles.front}>
                   <ItemCard

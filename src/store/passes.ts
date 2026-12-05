@@ -343,6 +343,30 @@ export function deletePass(storage: StorageLike | undefined, list: PassList, id:
   };
 }
 
+/**
+ * Deletes one trail slot (47-opportunities-and-new-challenges.md, section
+ * 15.3): its save text goes and the slot is empty. The pass's record (hikes,
+ * summits, best) stays. If it was the last played, the pass forgets that, so
+ * Continue picks the next unfinished hike.
+ */
+export function clearSlot(
+  storage: StorageLike | undefined,
+  list: PassList,
+  passId: string,
+  slot: SlotIndex,
+): PassList {
+  const pass = list.passes.find((p) => p.id === passId);
+  if (!pass) return list;
+  writeSlotText(storage, passId, slot, null);
+  const slots = [...pass.slots] as Slots;
+  slots[slot] = null;
+  return putPass(list, {
+    ...pass,
+    slots,
+    lastSlot: pass.lastSlot === slot ? null : pass.lastSlot,
+  });
+}
+
 /** Replaces one pass in the list (by id). */
 export const putPass = (list: PassList, pass: TrailPass): PassList => ({
   ...list,

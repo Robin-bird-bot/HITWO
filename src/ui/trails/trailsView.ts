@@ -161,17 +161,25 @@ export function firstStep(view: readonly TreeView[]): string | undefined {
   );
 }
 
+/**
+ * A level box's look (47-opportunities-and-new-challenges.md, section 15.2):
+ * learned (greyed out), the next one to learn (highlighted gold), or later
+ * (dashed, with a lock).
+ */
+export type LevelState = 'learned' | 'next' | 'later';
+
 /** One of a step's levels, as the sidebar lists them (42-phase-12e.md, section 11). */
 export interface LevelCard {
   n: number;
   /** Its words at this level, with what's new marked. */
   words: Pick<TrailStep, 'text' | 'on' | 'off' | 'changed' | 'kind'>;
-  /** LEARNED ✓, NEXT · 1 POINT, or just its cost ("1 POINT"); none on the look-only window. */
+  /** ✓ LEARNED, NEXT · 1 POINT, or just its cost ("1 POINT"); none on the look-only window. */
   chip?: string;
-  /** The level the hiker has (outlined). */
-  learned: boolean;
-  /** A level past the one they have (a little dimmer). */
-  later: boolean;
+  /**
+   * Every level up to the hiker's is learned; the first one past it (level 1
+   * for a step not learned) is next; the rest are later.
+   */
+  state: LevelState;
 }
 
 const points = (n: number) => `${n} POINT${n === 1 ? '' : 'S'}`;
@@ -182,21 +190,19 @@ export function levelCards(view: StepView, lookOnly = false): LevelCard[] {
   return Array.from({ length: levels }, (_, i): LevelCard => {
     const n = i + 1;
     const cost = n === 1 ? view.cost : (base.levels?.[n - 2]?.cost ?? BALANCE.trails.cost.level);
+    const state: LevelState = n <= level ? 'learned' : n === level + 1 ? 'next' : 'later';
     const chip = lookOnly
       ? undefined
-      : n === level
-        ? 'LEARNED ✓'
-        : n === level + 1 && level > 0
+      : state === 'learned'
+        ? '✓ LEARNED'
+        : state === 'next'
           ? `NEXT · ${points(cost)}`
-          : n > level
-            ? points(cost)
-            : undefined;
+          : points(cost);
     return {
       n,
       words: { kind: base.kind, ...atLevel(base, n) },
       ...(chip ? { chip } : {}),
-      learned: n === level,
-      later: n > level,
+      state,
     };
   });
 }

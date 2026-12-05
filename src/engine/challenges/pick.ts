@@ -16,7 +16,7 @@
 import { BALANCE } from '../../config/balance';
 import { difficultyOf } from '../../config/difficulty';
 import { CHALLENGES, OPPORTUNITIES, TRIALS } from '../../content/challenges';
-import { nextFloat, seedRng, weightedPick } from '../rng';
+import { int, nextFloat, seedRng, weightedPick } from '../rng';
 import type { GameState, Hiker, RngState, Tile } from '../types';
 import type { CardDef, ChallengeKind, Gate, Tier } from './types';
 
@@ -194,12 +194,48 @@ export function playable(tier0: number): { tier: Tier; scale: number; shownTier:
   };
 }
 
+/**
+ * A Mystery space's roll (47-opportunities-and-new-challenges.md, section
+ * 15.6): a challenge or an opportunity, 50–50, at a random tier from I to III
+ * whatever the biome. Fixed for the tile, like a tier: from the run's seed,
+ * the section and the tile.
+ */
+export function mysteryRoll(
+  state: GameState,
+  tile: Pick<Tile, 'id'>,
+): { kind: ChallengeKind; tier: Tier } {
+  const M = BALANCE.mystery;
+  const rng = seedRng(hash(`${state.seed}|${state.sectionIndex}|${tile.id}|mystery`));
+  const kind: ChallengeKind = nextFloat(rng) < M.opportunity ? 'opportunity' : 'challenge';
+  return { kind, tier: int(rng, M.tiers[0], M.tiers[1]) as Tier };
+}
+
 export function pickForTile(
   state: GameState,
   rng: RngState,
   tile: Tile,
   onTile: readonly Hiker[],
 ): Picked | undefined {
+  // A Mystery space: its own roll, from the whole lists. If nothing of that
+  // kind fits the tile, the other kind (it always holds something).
+  if (tile.special === 'mystery') {
+    const roll = mysteryRoll(state, tile);
+    const kinds: ChallengeKind[] =
+      roll.kind === 'opportunity' ? ['opportunity', 'challenge'] : ['challenge', 'opportunity'];
+    for (const k of kinds) {
+      const id = pickOne(rng, k, state, tile, onTile, roll.tier);
+      if (id) {
+        return {
+          cardId: id,
+          tier: roll.tier,
+          shownTier: roll.tier,
+          scale: k === 'opportunity' ? opportunityScale(roll.tier) : 1,
+        };
+      }
+    }
+    return undefined;
+  }
+
   const base = tileTier(state, tile);
 
   if (tile.special === 'opportunity') {

@@ -172,6 +172,46 @@
   margin-top: 22px;
 }
 
+/* A slot and its DELETE (47, section 15.3). */
+.slotBox {
+  position: relative;
+  display: grid;
+}
+
+/* Under the SLOT N tag; it rises with its slot. */
+.delete {
+  position: absolute;
+  left: 14px;
+  top: 62px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  font-size: 12px;
+  color: #2b2520;
+  background: #f6eedb;
+  border: 3px solid #2b2520;
+  box-shadow: 0 4px 0 #2b2520;
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.slotBox[data-on] .delete {
+  transform: translateY(-8px);
+}
+
+.delete:hover,
+.delete:focus-visible {
+  color: #fff6e4;
+  background: #a8322a;
+  outline: none;
+}
+
+.delete:active {
+  translate: 0 3px;
+  box-shadow: 0 1px 0 #2b2520;
+}
+
 .slot {
   position: relative;
   height: 610px;
