@@ -112,7 +112,7 @@ const OPPORTUNITIES: ChallengeDef[] = [
     name: 'Pinecone Plinko',
     game: 'pineconePlinko',
     art: false,
-    text: 'Drop 3 pinecones. The middle slots are easy to hit; the edge slots are rare and pay the most.',
+    text: 'Drop a pinecone down the knots. Each slot shows its prize, and the best ones are never in the middle.',
   }),
   opGame({
     name: 'Gone Fishin’',

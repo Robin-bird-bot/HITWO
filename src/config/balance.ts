@@ -6027,9 +6027,15 @@ export const BALANCE = {
     /**
      * Pinecone Plinko (47, section 6.4): drops by tier; the board's rows and
      * slots; how long the cone takes per row. Edge slots are rare.
+     * Dec 5 (48, section 6.11): one drop per hiker; the board holds [2] big
+     * prizes and [4] medium ones (the rest small), placed at random for each
+     * hiker, the big ones never in the middle 3. TODO(wyatt): the counts
+     * (as the old board had them).
      */
     pineconePlinko: {
-      drops: { 1: 3, 2: 3, 3: 4, 4: 4, 5: 5 } as Readonly<Record<MgTier, number>>,
+      drops: { 1: 1, 2: 1, 3: 1, 4: 1, 5: 1 } as Readonly<Record<MgTier, number>>,
+      bigSlots: 2,
+      mediumSlots: 4,
       rows: 8,
       slots: 9,
       pegGap: 26,

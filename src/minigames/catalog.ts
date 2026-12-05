@@ -1803,13 +1803,14 @@ export const ROCCO_SHELL_GAME: MinigameInfo = {
   ],
 };
 
-/** Pinecone Plinko (47-opportunities-and-new-challenges.md, section 6.4): an opportunity. */
+/** Pinecone Plinko (47, section 6.4; 48, section 6.11): an opportunity. */
 export const PINECONE_PLINKO: MinigameInfo = {
   id: 'pineconePlinko',
   name: 'Pinecone Plinko',
   baseGame: 'Plinko',
   category: 'opportunity',
-  description: 'Drop pinecones down the knots. The edge slots are rare and pay the most.',
+  description:
+    'Drop a pinecone down the knots. Each slot shows its prize; the best ones are never in the middle.',
   status: 'ready',
   lineUp: true,
   settings: [

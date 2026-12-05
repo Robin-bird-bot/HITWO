@@ -144,13 +144,15 @@ export const ROCCO_SHELL_GAME_POPUP: GamePopup = {
 const PPK = MG.pineconePlinko;
 
 export const PINECONE_PLINKO_POPUP: GamePopup = {
-  howToPlay: (s) =>
-    phrases(
-      `Slide your pinecone along the top and drop it. It bounces down the knots into a slot. **The edge slots are rare and pay the most.** ${numOr(s, 'drops', PPK.drops[tierIn(s)])} drops each, one hiker at a time.`,
-    ),
+  howToPlay: (s) => {
+    const drops = numOr(s, 'drops', PPK.drops[tierIn(s)]);
+    return phrases(
+      `Slide your pinecone along the top and drop it. It bounces down the knots into a slot, and you win the prize that slot shows. **The prizes move for each hiker, and the best ones are never in the middle.** ${drops === 1 ? 'One drop' : `${drops} drops`} each, one hiker at a time.`,
+    );
+  },
   rules: (s) =>
     rulesOf(
-      tierIn(s) >= 3 && line('An edge slot can give a Tier III item.', fromTier(3)),
+      tierIn(s) >= 3 && line('An item slot can hold a Tier III item.', fromTier(3)),
       tierIn(s) >= PPK.bumperFrom &&
         line('A bumper slides along the middle and knocks cones outward.', fromTier(4)),
     ),

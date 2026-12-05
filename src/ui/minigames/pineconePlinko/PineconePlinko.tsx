@@ -2,10 +2,17 @@
  * Pinecone Plinko on the GPS (47-opportunities-and-new-challenges.md,
  * section 6.4): a tree trunk full of knots over a row of slots. Slide the
  * pinecone along the chute (pointer, or ← →) and drop it (click, tap or
- * Space). It bounces down the knots into a slot; the edge slots are rare
- * and pay the most. From Tier IV a bumper slides along the middle row.
+ * Space). It bounces down the knots into a slot. From Tier IV a bumper
+ * slides along the middle row.
+ *
+ * Dec 5 (48-hikers-games-and-gallery.md, section 6.11): each slot shows its
+ * prize (the resource's sprite ×n, a stat, caps, or "!" for an item), framed
+ * darker the bigger it is; the prizes move for each hiker; one drop each;
+ * and the cone hops (`crossing.hop`) on every knot, a little higher each
+ * row, panned to where it is.
  */
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { g, RED } from '../../../minigames/greens';
 import { plinkoBot } from '../../../minigames/pineconePlinko/bot';
@@ -17,8 +24,8 @@ import {
   drop,
   newPlinko,
   result,
-  slotKind,
   tick,
+  type SlotPrize,
 } from '../../../minigames/pineconePlinko/logic';
 import { prizeLabel, resourcePool } from '../../../minigames/prizes/prizes';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
@@ -34,6 +41,77 @@ const PP = BALANCE.minigames.pineconePlinko;
 const colX = (c: number) => 160 + (c - (PP.slots - 1) / 2) * PP.pegGap;
 const rowY = (r: number) => PP.topY + r * PP.rowGap;
 const SLOT_Y = rowY(PP.rows) + 4;
+
+/** A slot's prize, drawn in the slot (about 24 × 16) under its top at `y`. */
+function SlotArt({ slot, x, y }: { slot: SlotPrize; x: number; y: number }) {
+  const p = slot.prize;
+  const word = (text: string, dx = 0, size = 5) => (
+    <text
+      x={x + dx}
+      y={y + 10.5}
+      fontSize={size}
+      textAnchor={dx ? 'start' : 'middle'}
+      fill={g(1)}
+      fontFamily="var(--font-pixel)"
+    >
+      {text}
+    </text>
+  );
+  const sprite = (id: string) => (
+    <image
+      href={asset(`resources-green/${id}.png`)}
+      x={x - 10}
+      y={y + 2}
+      width={12}
+      height={12}
+      style={{ imageRendering: 'pixelated' }}
+    />
+  );
+  switch (p.kind) {
+    case 'resources':
+      return (
+        <>
+          {sprite(p.ids[0] ?? 'wood')}
+          {word(`×${p.ids.length}`, 3, 4.5)}
+        </>
+      );
+    case 'stat':
+      return (
+        <>
+          {sprite(p.stat)}
+          {word(`+${p.n}`, 3, 4.5)}
+        </>
+      );
+    case 'caps':
+      return (
+        <>
+          <circle cx={x - 4} cy={y + 8} r={4} fill={g(1)} />
+          <circle cx={x - 4} cy={y + 8} r={2.4} fill={g(5)} />
+          {word(`${p.n}`, 3, 4.5)}
+        </>
+      );
+    case 'item':
+      return (
+        <>
+          {word('!', 0, 10)}
+          {p.item === 'tier3' && (
+            <text
+              x={x + 7}
+              y={y + 14}
+              fontSize={3.5}
+              textAnchor="middle"
+              fill={g(1)}
+              fontFamily="var(--font-pixel)"
+            >
+              III
+            </text>
+          )}
+        </>
+      );
+    default:
+      return word('–', 0, 5);
+  }
+}
 
 function Cone({ x, y }: { x: number; y: number }) {
   return (
@@ -95,6 +173,25 @@ export function PineconePlinko({ settings, hikers, seed, onDone, still = false }
   });
   useDemoBot(demo && running, game, plinkoBot, (a) => (a === 'drop' ? doDrop() : aim(a.aim)));
 
+  // A hop on every knot the cone passes, a little higher each row, panned to where it is.
+  const knots = useRef<{ at: number; row: number }>({ at: -1, row: 0 });
+  useEffect(() => {
+    const d = game.falling;
+    if (still || !d) return;
+    if (knots.current.at !== d.at) knots.current = { at: d.at, row: 0 };
+    const place = conePlace(d, game.time - d.at);
+    const row = Math.min(PP.rows, Math.floor(place.row));
+    while (knots.current.row < row) {
+      knots.current.row += 1;
+      const mid = (PP.slots - 1) / 2;
+      mgSfx('crossing.hop', {
+        volume: 0.55,
+        rate: 0.95 + knots.current.row * 0.05,
+        pan: ((place.col - mid) / mid) * 0.6,
+      });
+    }
+  }, [game, still]);
+
   const falling = game.falling;
   const t = falling ? game.time - falling.at : 0;
   const cone = falling ? conePlace(falling, t) : null;
@@ -114,7 +211,7 @@ export function PineconePlinko({ settings, hikers, seed, onDone, still = false }
         label: `DROPS ${game.drops - game.dropsLeft}/${game.drops}`,
         value: (game.drops - game.dropsLeft) / game.drops,
       }}
-      hint="SLIDE THE PINECONE, THEN DROP IT. THE EDGE SLOTS ARE RARE AND PAY THE MOST."
+      hint="SLIDE THE PINECONE, THEN DROP IT. EACH SLOT SHOWS ITS PRIZE."
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
       hikers={hikers}
       word={(id) => (turnWord(game.turns, id) === 'PASSED' ? 'DONE' : turnWord(game.turns, id))}
@@ -158,10 +255,11 @@ export function PineconePlinko({ settings, hikers, seed, onDone, still = false }
             fill={RED}
           />
         )}
-        {/* The slots. */}
-        {Array.from({ length: PP.slots }, (_, slot) => {
-          const kind = slotKind(slot);
+        {/* The slots, each showing its prize; the bigger the prize, the darker its frame. */}
+        {game.board.map((prize, slot) => {
           const hit = last?.slot === slot && !falling && game.time - last.at < 4;
+          const blink = hit && Math.floor(game.time * 6) % 2 === 0;
+          const frame = prize.size === 'big' ? g(0) : prize.size === 'medium' ? g(2) : g(4);
           return (
             <g key={slot}>
               <rect
@@ -169,18 +267,12 @@ export function PineconePlinko({ settings, hikers, seed, onDone, still = false }
                 y={SLOT_Y}
                 width={PP.pegGap - 2}
                 height={16}
-                fill={hit ? g(9) : kind === 'big' ? g(1) : kind === 'medium' ? g(3) : g(5)}
+                rx={1.5}
+                fill={blink ? g(6) : g(9)}
+                stroke={frame}
+                strokeWidth={prize.size === 'big' ? 1.6 : prize.size === 'medium' ? 1.1 : 0.7}
               />
-              <text
-                x={colX(slot)}
-                y={SLOT_Y + 10}
-                fontSize={5}
-                textAnchor="middle"
-                fill={hit ? g(0) : kind === 'small' ? g(1) : g(8)}
-                fontFamily="var(--font-pixel)"
-              >
-                {kind === 'big' ? '★' : kind === 'medium' ? '••' : '•'}
-              </text>
+              <SlotArt slot={prize} x={colX(slot)} y={SLOT_Y} />
             </g>
           );
         })}

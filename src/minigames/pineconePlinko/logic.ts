@@ -9,18 +9,25 @@
  * - **The fall:** at each row of knots the cone bounces half a column left
  *   or right (seeded), and stops at the walls. So the middle slots are
  *   common and **the edge slots are rare**.
- * - **The slots:** the middle three give a small prize, a cap or nothing;
- *   the next two on each side a medium prize; the two edges a big one (an
- *   item half the time; from Tier III a Tier III item [25%] of those).
+ * - **The board's prizes:** three small ones (a small prize, a cap or
+ *   nothing), four medium ones and two big ones (an item half the time;
+ *   from Tier III a Tier III item [25%] of those).
  * - **From Tier IV** a bumper slides along one row and knocks the cone
  *   outward.
+ *
+ * Dec 5 (48-hikers-games-and-gallery.md, section 6.11):
+ * - **The slots show their prizes** (a resource ×n, a stat, caps, "!" for
+ *   an item). Each resource prize is one kind, so its slot can show it.
+ * - **Prizes move:** placed at random for each hiker, but the two big ones
+ *   (the rarest) never in the middle 3 slots.
+ * - **One drop per hiker** (`drops`).
  *
  * Pure and seeded.
  */
 import { BALANCE } from '../../config/balance';
-import { nextFloat, seedRng, weightedPick } from '../../engine/rng';
+import { nextFloat, pick, seedRng, shuffle, weightedPick } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
-import { addPrize, rollPrize, winsResult, type Prize } from '../prizes/prizes';
+import { addPrize, winsResult, type Prize, type PrizeSize } from '../prizes/prizes';
 import {
   allDone,
   current,
@@ -33,6 +40,13 @@ import {
 import type { MinigameResult, Tier, Win } from '../types';
 
 const PP = BALANCE.minigames.pineconePlinko;
+const PZ = BALANCE.minigames.prizes;
+
+/** A slot on the board: its prize, and how big it is (the slot's shade). */
+export interface SlotPrize {
+  size: PrizeSize;
+  prize: Prize;
+}
 
 export interface Drop {
   /** The cone's column after each row (index 0: where it was dropped). */
@@ -54,6 +68,8 @@ export interface PlinkoState {
   falling: Drop | null;
   /** This turn's drops that have landed, for the screen. */
   landed: Drop[];
+  /** This hiker's board: each slot's prize, left to right. */
+  board: SlotPrize[];
   wins: Record<string, Win>;
   time: number;
   over: boolean;
@@ -72,17 +88,33 @@ export function bumperAt(tier: Tier, time: number): number | null {
 }
 export const BUMPER_ROW = Math.floor(PP.rows / 2);
 
-/** A slot's size: middle, next or edge. */
-export function slotKind(slot: number): 'small' | 'medium' | 'big' {
-  const d = Math.abs(slot - MID);
-  return d <= 1 ? 'small' : d >= MID ? 'big' : 'medium';
+/** The middle three slots: the rarest prizes never go here. */
+export const isMiddle = (slot: number): boolean => Math.abs(slot - MID) <= 1;
+
+/**
+ * A prize on the ladder (47, section 5.3), one resource kind so its slot can
+ * show it: the place's resource ×n by size and tier, or at the tier's chance
+ * a stat (Morale for small, Energy or Appetite for medium and big). Always
+ * the same draws.
+ */
+export function slotPrize(
+  rng: RngState,
+  size: PrizeSize,
+  tier: Tier,
+  pool: readonly string[],
+): Prize {
+  const asStat = nextFloat(rng) < PZ.statChance[tier];
+  const energy = nextFloat(rng) < 0.5;
+  const id = pick(rng, pool);
+  if (!asStat)
+    return { kind: 'resources', ids: Array.from({ length: PZ.resources[size][tier] }, () => id) };
+  if (size === 'small') return { kind: 'stat', stat: 'morale', n: PZ.morale[tier] };
+  return { kind: 'stat', stat: energy ? 'energy' : 'appetite', n: PZ.stat[size][tier] };
 }
 
-function prizeFor(s: PlinkoState, slot: number, rng: RngState): Prize {
-  // Always the same draws, whatever the slot.
-  const small = rollPrize(rng, 'small', s.tier, s.pool);
-  const medium = rollPrize(rng, 'medium', s.tier, s.pool);
-  const big = rollPrize(rng, 'big', s.tier, s.pool);
+/** One of the board's prizes of a size: small ones can be a cap or nothing; big ones an item half the time. */
+function boardPrize(rng: RngState, size: PrizeSize, tier: Tier, pool: readonly string[]): Prize {
+  const prize = slotPrize(rng, size, tier, pool);
   const itemRoll = nextFloat(rng);
   const tier3Roll = nextFloat(rng);
   const middle = weightedPick<'prize' | 'cap' | 'nothing'>(rng, [
@@ -90,21 +122,48 @@ function prizeFor(s: PlinkoState, slot: number, rng: RngState): Prize {
     { item: 'cap', weight: 25 },
     { item: 'nothing', weight: 25 },
   ]);
-  const kind = slotKind(slot);
-  if (kind === 'small')
+  if (size === 'small')
     return middle === 'prize'
-      ? small
+      ? prize
       : middle === 'cap'
         ? { kind: 'caps', n: 1 }
         : { kind: 'nothing' };
-  if (kind === 'medium') return medium;
+  if (size === 'medium') return prize;
   if (itemRoll < 0.5)
-    return { kind: 'item', item: s.tier >= 3 && tier3Roll < PP.tier3Edge ? 'tier3' : 'any' };
-  return big;
+    return { kind: 'item', item: tier >= 3 && tier3Roll < PP.tier3Edge ? 'tier3' : 'any' };
+  return prize;
+}
+
+/**
+ * A hiker's board: the prizes (three small, four medium, two big), placed
+ * at random, but the big ones never in the middle 3.
+ */
+export function rollBoard(rng: RngState, tier: Tier, pool: readonly string[]): SlotPrize[] {
+  const sizes: PrizeSize[] = Array.from({ length: PP.slots }, (_, k) =>
+    k < PP.bigSlots ? 'big' : k < PP.bigSlots + PP.mediumSlots ? 'medium' : 'small',
+  );
+  const prizes = sizes.map((size) => ({ size, prize: boardPrize(rng, size, tier, pool) }));
+  const slots = Array.from({ length: PP.slots }, (_, k) => k);
+  const outer = shuffle(
+    rng,
+    slots.filter((k) => !isMiddle(k)),
+  );
+  const board: (SlotPrize | undefined)[] = Array.from({ length: PP.slots });
+  // The big ones first, into outer slots; the rest anywhere that's left.
+  const big = prizes.filter((p) => p.size === 'big');
+  big.forEach((p, i) => (board[outer[i]!] = p));
+  const rest = shuffle(
+    rng,
+    prizes.filter((p) => p.size !== 'big'),
+  );
+  for (const k of slots) if (!board[k]) board[k] = rest.shift();
+  return board.map((p) => p ?? { size: 'small', prize: { kind: 'nothing' } });
 }
 
 function startTurn(s: PlinkoState): PlinkoState {
-  return { ...s, dropsLeft: s.drops, aim: MID, falling: null, landed: [] };
+  const rng: RngState = [...s.rng];
+  const board = rollBoard(rng, s.tier, s.pool);
+  return { ...s, rng, board, dropsLeft: s.drops, aim: MID, falling: null, landed: [] };
 }
 
 export function newPlinko(
@@ -122,6 +181,7 @@ export function newPlinko(
     aim: MID,
     falling: null,
     landed: [],
+    board: [],
     wins: {},
     time: 0,
     over: order.length === 0,
@@ -149,7 +209,7 @@ export function drop(s: PlinkoState): PlinkoState {
   }
   const slot = Math.round(path.at(-1)!);
   path[path.length - 1] = slot;
-  const prize = prizeFor(s, slot, rng);
+  const prize = s.board[slot]?.prize ?? { kind: 'nothing' };
   return { ...s, rng, dropsLeft: s.dropsLeft - 1, falling: { path, slot, prize, at: s.time } };
 }
 
