@@ -6204,19 +6204,40 @@ export const BALANCE = {
       prizes: { big: 1, medium: 1 },
     },
 
-    /** Resource Memory (47, section 6.2): by tier, pairs, lives, the preview and golden pairs (worth 2). */
+    /**
+     * Resource Memory (47, section 6.2; 48, section 6.8): by tier, pairs,
+     * wrong guesses allowed (1 at Tier I, 1 more a tier), the preview,
+     * golden pairs (worth 2), the swaps after the preview (from Tier III)
+     * and the dark (from Tier IV).
+     * TODO(wyatt): how many swaps, how long each takes, and the
+     * flashlight's size are Claude's guesses.
+     */
     resourceMemory: {
       tiers: {
-        1: { pairs: 6, lives: 4, previewSec: 3, golden: 0 },
-        2: { pairs: 8, lives: 4, previewSec: 3, golden: 0 },
-        3: { pairs: 10, lives: 5, previewSec: 2.5, golden: 2 },
-        4: { pairs: 12, lives: 5, previewSec: 2, golden: 2 },
-        5: { pairs: 12, lives: 6, previewSec: 2, golden: 2 },
+        1: { pairs: 6, wrong: 1, previewSec: 3, golden: 0, swaps: 0, dark: false },
+        2: { pairs: 8, wrong: 2, previewSec: 3, golden: 0, swaps: 0, dark: false },
+        3: { pairs: 10, wrong: 3, previewSec: 2.5, golden: 2, swaps: 4, dark: false },
+        4: { pairs: 12, wrong: 4, previewSec: 2, golden: 2, swaps: 5, dark: true },
+        5: { pairs: 12, wrong: 5, previewSec: 2, golden: 2, swaps: 6, dark: true },
       } as Readonly<
-        Record<MgTier, { pairs: number; lives: number; previewSec: number; golden: number }>
+        Record<
+          MgTier,
+          {
+            pairs: number;
+            wrong: number;
+            previewSec: number;
+            golden: number;
+            swaps: number;
+            dark: boolean;
+          }
+        >
       >,
       /** A miss stays face up this long. */
       missSec: 0.8,
+      /** Each swap takes this long (seconds). */
+      swapSec: 0.6,
+      /** The flashlight's radius in the dark (scene px, the scene is 320 wide). */
+      lightR: 44,
     },
 
     /**

@@ -38,25 +38,59 @@ const KEEP_WINNINGS: readonly IfFail[] = [
 
 const RM = MG.resourceMemory;
 
+/** Resource Memory's dark: the setting, or from Tier IV. */
+const memoryDark = (s: Parameters<GamePopup['rules']>[0]): boolean =>
+  s.dark === 'on' ? true : s.dark === 'off' ? false : RM.tiers[tierIn(s)].dark;
+
 export const RESOURCE_MEMORY_POPUP: GamePopup = {
-  howToPlay: (s) =>
-    phrases(
-      `Flip two cards at a time to find matching resources. **Every pair you find is yours.** A wrong guess costs a life (${numOr(s, 'lives', RM.tiers[tierIn(s)].lives)} lives). One hiker at a time, each with a new deal.`,
-    ),
-  rules: (s) =>
-    rulesOf(RM.tiers[tierIn(s)].golden > 0 && line('Golden pairs give 2.', fromTier(3))),
-  controls: [tapRow('FLIP')],
+  howToPlay: (s) => {
+    const wrong = numOr(s, 'wrong', RM.tiers[tierIn(s)].wrong);
+    return phrases(
+      `Flip two cards at a time to find matching resources. **Every pair you find is yours.** ${wrong === 1 ? '1 wrong guess is' : `${wrong} wrong guesses are`} allowed; **one more ends your turn.** One hiker at a time, each with a new deal.`,
+    );
+  },
+  rules: (s) => {
+    const t = RM.tiers[tierIn(s)];
+    return rulesOf(
+      t.golden > 0 && line('Golden pairs give 2.', fromTier(3)),
+      numOr(s, 'swaps', t.swaps) > 0 &&
+        line(
+          'After the preview, **the cards swap places.** Follow them!',
+          typeof s.swaps === 'number' ? undefined : fromTier(3),
+        ),
+      memoryDark(s) &&
+        line(
+          '**It’s dark:** only what’s under your flashlight shows.',
+          s.dark === 'on' ? undefined : fromTier(4),
+        ),
+    );
+  },
+  controls: [tapRow('FLIP'), { action: 'FLASHLIGHT', inputs: [mouse('Point'), OR, finger('Tap')] }],
   chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,
   bars: (s) => {
-    const pairs = numOr(s, 'pairs', RM.tiers[tierIn(s)].pairs);
+    const t = RM.tiers[tierIn(s)];
     return [
       countBar(
         'pairs',
         'PAIRS',
-        pairs,
-        pairs,
-        mostOver((t) => RM.tiers[t].pairs),
+        t.pairs,
+        numOr(s, 'pairs', t.pairs),
+        mostOver((k) => RM.tiers[k].pairs),
+      ),
+      countBar(
+        'wrong',
+        'WRONG GUESSES',
+        t.wrong,
+        numOr(s, 'wrong', t.wrong),
+        mostOver((k) => RM.tiers[k].wrong),
+      ),
+      countBar(
+        'swaps',
+        'SWAPS',
+        t.swaps,
+        numOr(s, 'swaps', t.swaps),
+        mostOver((k) => RM.tiers[k].swaps),
       ),
     ];
   },

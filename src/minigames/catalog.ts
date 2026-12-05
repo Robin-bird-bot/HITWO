@@ -1735,7 +1735,7 @@ export const RESOURCE_MEMORY: MinigameInfo = {
   baseGame: 'Memory',
   category: 'opportunity',
   description:
-    'Match pairs of resources: every pair you find is yours. A wrong guess costs a life.',
+    'Match pairs of resources: every pair you find is yours. A wrong guess too many ends your turn. From Tier III the cards swap places after the preview; from Tier IV it’s dark, with a flashlight.',
   status: 'ready',
   lineUp: true,
   settings: [
@@ -1752,15 +1752,26 @@ export const RESOURCE_MEMORY: MinigameInfo = {
       byTier((t) => B.resourceMemory.tiers[t].pairs),
     ),
     autoRange(
-      'lives',
-      'Lives',
-      1,
+      'wrong',
+      'Wrong guesses',
+      0,
       9,
-      B.resourceMemory.tiers[1].lives,
+      B.resourceMemory.tiers[1].wrong,
       '',
       1,
-      byTier((t) => B.resourceMemory.tiers[t].lives),
+      byTier((t) => B.resourceMemory.tiers[t].wrong),
     ),
+    autoRange(
+      'swaps',
+      'Swaps',
+      0,
+      12,
+      B.resourceMemory.tiers[1].swaps,
+      '',
+      1,
+      byTier((t) => B.resourceMemory.tiers[t].swaps),
+    ),
+    override('dark', 'Dark', ON_OFF, 'Auto: from Tier IV'),
   ],
 };
 

@@ -101,7 +101,7 @@ const OPPORTUNITIES: ChallengeDef[] = [
     name: 'Resource Memory',
     game: 'resourceMemory',
     art: false,
-    text: 'Match pairs of resources: every pair you find is yours. A wrong guess costs a life (4 lives).',
+    text: 'Match pairs of resources: every pair you find is yours. 1 wrong guess allowed; one more ends your turn.',
   }),
   opGame({
     name: 'Snake Slots',

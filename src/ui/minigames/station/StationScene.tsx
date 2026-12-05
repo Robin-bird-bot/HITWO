@@ -21,6 +21,7 @@ import type { MinigameHiker } from '../../../minigames/types';
 import { HikerFigure } from '../shell/HikerFigure';
 
 import { cameraShift, sx, sy, VIEW } from './coords';
+import { DARK, DARKNESS } from './Flashlight';
 
 const ST = BALANCE.minigames.station;
 
@@ -98,7 +99,7 @@ export function StationScene({
   over,
   hidden = false,
   pose = 'stand',
-  darkness = 0.94,
+  darkness = DARKNESS,
   camera,
   highlight = [],
 }: {
@@ -175,7 +176,7 @@ export function StationScene({
           <polygon points={pts(ring)} fill="#000" />
         </mask>
       </defs>
-      <rect {...screen} fill="#0b1209" opacity={darkness} mask={`url(#${mask})`} />
+      <rect {...screen} fill={DARK} opacity={darkness} mask={`url(#${mask})`} />
       {/* The hiker, always seen. */}
       {hiker && !hidden && (
         <HikerFigure hiker={hiker} x={sx(pos.x)} y={sy(pos.y) + 4} scale={0.9} pose={pose} />

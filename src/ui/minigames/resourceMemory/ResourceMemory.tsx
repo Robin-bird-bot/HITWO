@@ -1,11 +1,18 @@
 /**
  * Resource Memory on the GPS (47-opportunities-and-new-challenges.md, section
- * 6.2): a grid of cards with the GPS-green resource icons. Tap two cards; a
- * match flies to the hiker's pile and the bottom bar counts it. Lives are
- * the squares in the bottom bar.
+ * 6.2; 48-hikers-games-and-gallery.md, section 6.8): a grid of cards with the
+ * GPS-green resource icons. Tap two cards; a match flies to the hiker's pile
+ * and the bottom bar counts it. The wrong guesses left are the squares in
+ * the bottom bar.
+ *
+ * - From Tier III, after the preview the cards slide over each other to
+ *   swap places, one swap at a time.
+ * - From Tier IV, it's dark: a flashlight follows the pointer (on a phone,
+ *   the last tap; in the demo, the bot's flips).
  */
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
+import { BALANCE } from '../../../config/balance';
 import { resourcePool } from '../../../minigames/prizes/prizes';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import {
@@ -15,6 +22,7 @@ import {
   matchedCount,
   newResourceMemory,
   result,
+  swapping,
   tick,
 } from '../../../minigames/resourceMemory/logic';
 import { resourceMemoryBot } from '../../../minigames/resourceMemory/bot';
@@ -26,24 +34,38 @@ import { mgSfx } from '../sound';
 import { Squares } from '../quick/TurnBar';
 import { useFixedLoop, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
+import { Flashlight } from '../station/Flashlight';
 
+const RM = BALANCE.minigames.resourceMemory;
 const AREA = { left: 14, right: 306, top: 26, bottom: 192 };
 const GAP = 4;
+const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
+/** Ease in and out, for a swap's slide. */
+const ease = (k: number): number => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 
 export function ResourceMemory({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [game, setGame] = useState(() =>
-    newResourceMemory(
+  const [game, setGame] = useState(() => {
+    const pairs = num(settings.pairs);
+    const wrong = num(settings.wrong);
+    const swaps = num(settings.swaps);
+    return newResourceMemory(
       {
         tier,
         pool: resourcePool(settings),
-        ...(typeof settings.pairs === 'number' ? { pairs: settings.pairs } : {}),
-        ...(typeof settings.lives === 'number' ? { lives: settings.lives } : {}),
+        ...(pairs !== undefined ? { pairs } : {}),
+        ...(wrong !== undefined ? { wrong } : {}),
+        ...(swaps !== undefined ? { swaps } : {}),
+        ...(settings.dark === 'on'
+          ? { dark: true }
+          : settings.dark === 'off'
+            ? { dark: false }
+            : {}),
       },
       hikers.map((h) => h.id),
       seed,
-    ),
-  );
+    );
+  });
   const sceneRef = useRef<HTMLDivElement>(null);
   const running = !still && !game.over;
   const demo = useDemoMode();
@@ -51,6 +73,8 @@ export function ResourceMemory({ settings, hikers, seed, onDone, still = false }
   useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
+  // The flashlight (in the dark): the middle until the pointer moves.
+  const [light, setLight] = useState({ x: 160, y: (AREA.top + AREA.bottom) / 2 });
 
   const { cols, rows } = gridFor(game.cards.length);
   const w = (AREA.right - AREA.left - GAP * (cols - 1)) / cols;
@@ -61,6 +85,13 @@ export function ResourceMemory({ settings, hikers, seed, onDone, still = false }
     y: top + Math.floor(pos / cols) * (h + GAP),
   });
 
+  // A slide for each swap.
+  useEffect(() => {
+    if (running && game.phase === 'shuffle') mgSfx('shuffle.slide', { volume: 0.6 });
+    // Only when a swap starts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.swapsDone, game.phase]);
+
   const doFlip = (pos: number) => {
     const out = flip(game, pos);
     if (out === game) return;
@@ -70,21 +101,71 @@ export function ResourceMemory({ settings, hikers, seed, onDone, still = false }
     else mgSfx('card.flip', { volume: 0.6 });
     setGame(out);
   };
-  const onDown = (e: ReactPointerEvent) => {
-    if (!running || demo) return;
-    const p = toScene(sceneRef.current, e.clientX, e.clientY);
-    const pos = game.cards.findIndex((_, k) => {
+  const cardAt = (p: { x: number; y: number }) =>
+    game.cards.findIndex((_, k) => {
       const c = at(k);
       return p.x >= c.x && p.x <= c.x + w && p.y >= c.y && p.y <= c.y + h;
     });
+  const onDown = (e: ReactPointerEvent) => {
+    if (!running || demo) return;
+    const p = toScene(sceneRef.current, e.clientX, e.clientY);
+    setLight(p);
+    const pos = cardAt(p);
     if (pos >= 0) doFlip(pos);
   };
-  useDemoBot(demo && running, game, resourceMemoryBot, doFlip);
+  const onMove = (e: ReactPointerEvent) => {
+    if (!running || demo || !game.dark) return;
+    if (e.pointerType !== 'mouse' && e.buttons === 0) return;
+    setLight(toScene(sceneRef.current, e.clientX, e.clientY));
+  };
+  // In the demo the flashlight follows the bot's flips.
+  useDemoBot(demo && running, game, resourceMemoryBot, (pos: number) => {
+    const c = at(pos);
+    setLight({ x: c.x + w / 2, y: c.y + h / 2 });
+    doFlip(pos);
+  });
 
   const missed = game.events.at(-1)?.kind === 'miss' && game.phase === 'miss';
+  const tooMany = missed && game.wrongLeft < 0;
   const banner =
-    !game.over && who && !playing(game.turns) ? `${byId(who).name.toUpperCase()}, YOUR TURN` : null;
+    game.over || !who
+      ? null
+      : !playing(game.turns)
+        ? `${byId(who).name.toUpperCase()}, YOUR TURN`
+        : tooMany
+          ? 'NO WRONG GUESSES LEFT'
+          : null;
   const previewing = game.phase === 'preview' && playing(game.turns);
+  const swap = swapping(game);
+  const wrongLeft = Math.max(0, game.wrongLeft);
+  const hint = previewing
+    ? game.dark
+      ? 'REMEMBER THEM! POINT THE FLASHLIGHT TO SEE THEM.'
+      : 'REMEMBER THEM! THEY TURN OVER IN A MOMENT.'
+    : game.phase === 'shuffle'
+      ? 'WATCH THE CARDS SWAP PLACES!'
+      : wrongLeft > 0
+        ? `FLIP TWO CARDS. EVERY PAIR YOU FIND IS YOURS. ${wrongLeft} WRONG GUESS${wrongLeft === 1 ? '' : 'ES'} LEFT.`
+        : 'FLIP TWO CARDS. ONE MORE WRONG GUESS ENDS YOUR TURN.';
+
+  /** Where a card is drawn: its place, or partway along a swap (the two arc past each other). */
+  const drawnAt = (pos: number) => {
+    const home = at(pos);
+    if (!swap || (pos !== swap.a && pos !== swap.b)) return home;
+    const to = at(pos === swap.a ? swap.b : swap.a);
+    const k = ease(swap.k);
+    const lift = Math.sin(Math.PI * k) * h * 0.35 * (pos === swap.a ? -1 : 1);
+    return { x: home.x + (to.x - home.x) * k, y: home.y + (to.y - home.y) * k + lift };
+  };
+  // The cards that move draw last, over the rest.
+  const order = game.cards
+    .map((_, pos) => pos)
+    .sort(
+      (a, b) =>
+        Number(swap && (a === swap.a || a === swap.b)) -
+        Number(swap && (b === swap.a || b === swap.b)),
+    );
+
   return (
     <GameShell
       ref={sceneRef}
@@ -95,11 +176,7 @@ export function ResourceMemory({ settings, hikers, seed, onDone, still = false }
         label: `PAIRS ${game.matched.length}/${game.pairs}`,
         value: game.matched.length / game.pairs,
       }}
-      hint={
-        previewing
-          ? 'REMEMBER THEM! THEY TURN OVER IN A MOMENT.'
-          : 'FLIP TWO CARDS. EVERY PAIR YOU FIND IS YOURS. A WRONG GUESS COSTS A LIFE.'
-      }
+      hint={hint}
       banner={banner}
       hikers={hikers}
       word={(id) =>
@@ -109,16 +186,22 @@ export function ResourceMemory({ settings, hikers, seed, onDone, still = false }
       }
       active={game.over ? undefined : who}
       extra={(id) =>
-        id === who && !game.over ? (
-          <Squares total={game.lives} lit={game.livesLeft} label={`${game.livesLeft} lives left`} />
+        id === who && !game.over && game.wrong > 0 ? (
+          <Squares
+            total={game.wrong}
+            lit={wrongLeft}
+            label={`${wrongLeft} wrong guess${wrongLeft === 1 ? '' : 'es'} left`}
+          />
         ) : null
       }
       onPointerDown={onDown}
+      onPointerMove={onMove}
     >
       <Scene>
         <rect x={0} y={0} width={320} height={240} fill={g(8)} />
-        {game.cards.map((c, pos) => {
-          const { x, y } = at(pos);
+        {order.map((pos) => {
+          const c = game.cards[pos]!;
+          const { x, y } = drawnAt(pos);
           const up = faceUp(game, pos);
           const wrong = missed && game.up.includes(pos);
           const matched = game.matched.includes(c.pair);
@@ -169,6 +252,7 @@ export function ResourceMemory({ settings, hikers, seed, onDone, still = false }
             </g>
           );
         })}
+        {game.dark && <Flashlight x={light.x} y={light.y} r={RM.lightR} />}
       </Scene>
     </GameShell>
   );
