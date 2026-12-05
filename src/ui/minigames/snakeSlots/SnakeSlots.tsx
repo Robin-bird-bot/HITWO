@@ -490,16 +490,16 @@ export function SnakeSlots({ settings, hikers, seed, onDone, still = false }: Pu
           return <circle key={k} cx={x} cy={y - 3} r={1.7} fill={on ? g(9) : g(4)} />;
         })}
 
-        {/* The snake coiled over the marquee, its rattle, and its tongue. */}
+        {/* The snake draped over the marquee, its rattle, and its tongue (below the bars on top). */}
         <path
-          d="M104 30 q14 -18 34 -16 q20 2 30 -6 q12 -8 24 2"
+          d="M92 48 Q160 2 228 46"
           fill="none"
           stroke={g(1)}
           strokeWidth={6}
           strokeLinecap="round"
         />
         <path
-          d="M104 30 q14 -18 34 -16 q20 2 30 -6 q12 -8 24 2"
+          d="M92 48 Q160 2 228 46"
           fill="none"
           stroke={g(4)}
           strokeWidth={2}
@@ -510,8 +510,8 @@ export function SnakeSlots({ settings, hikers, seed, onDone, still = false }: Pu
           {[0, 1, 2].map((k) => (
             <ellipse
               key={k}
-              cx={101 - k * 3}
-              cy={33 + k * 2.4}
+              cx={89 - k * 3}
+              cy={50 + k * 2.4}
               rx={2.2}
               ry={1.6}
               fill={k % 2 ? g(5) : g(3)}
@@ -520,11 +520,11 @@ export function SnakeSlots({ settings, hikers, seed, onDone, still = false }: Pu
             />
           ))}
         </g>
-        <ellipse cx={196} cy={12} rx={6.5} ry={4.5} fill={g(1)} />
-        <circle cx={198} cy={10.5} r={1.3} fill={g(8)} />
-        <circle cx={198.4} cy={10.5} r={0.6} fill={g(0)} />
+        <ellipse cx={232} cy={44} rx={6.5} ry={4.5} fill={g(1)} />
+        <circle cx={234} cy={42.5} r={1.3} fill={g(8)} />
+        <circle cx={234.4} cy={42.5} r={0.6} fill={g(0)} />
         {flick && (
-          <path d="M202 13 h5 l2 -1.5 M207 13 l2 1.5" stroke={g(1)} strokeWidth={0.8} fill="none" />
+          <path d="M238 45 h5 l2 -1.5 M243 45 l2 1.5" stroke={g(1)} strokeWidth={0.8} fill="none" />
         )}
 
         {/* The reel window: a dark frame, three reels and the payline. */}
