@@ -233,6 +233,62 @@
    "bus": "sfx",
    "status": "made"
   },
+  "reveal.challenge.1": {
+   "files": [
+    "reveal-challenge-1"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "reveal.challenge.2": {
+   "files": [
+    "reveal-challenge-2"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "reveal.challenge.3": {
+   "files": [
+    "reveal-challenge-3"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "reveal.challenge.4": {
+   "files": [
+    "reveal-challenge-4"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "reveal.challenge.5": {
+   "files": [
+    "reveal-challenge-5"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "reveal.opportunity.1": {
+   "files": [
+    "reveal-opportunity-1"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "reveal.opportunity.2": {
+   "files": [
+    "reveal-opportunity-2"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "reveal.opportunity.3": {
+   "files": [
+    "reveal-opportunity-3"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
   "ui.frameOpen": {
    "files": [
     "ui-frameOpen"
