@@ -237,8 +237,9 @@
   cursor: default;
 }
 
+/* A dark silhouette: the shapes show, the game doesn't. */
 .tile[data-locked] .still > div {
-  filter: grayscale(1) brightness(0.2) contrast(1.6);
+  filter: grayscale(1) brightness(0.32);
 }
 
 .tile[data-locked] .name {
