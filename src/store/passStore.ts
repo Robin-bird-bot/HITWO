@@ -2,8 +2,9 @@
  * The trail passes on this computer, for the UI (46-menu-and-trail-passes.md,
  * section 3): a small external store over `passes.ts`, like the game store.
  * It keeps each pass's record as its hikes start, open and end (through the
- * game store's hooks), and the minigames they play (`metGames`), moves the old single autosave into the first pass's
- * Slot 1, and reads and adds save codes.
+ * game store's hooks), and the minigames they play (`metGames`). It moves the
+ * old single autosave into the first pass's Slot 1, and reads and adds save
+ * codes.
  */
 import type { GameState, LoadResult } from '../engine';
 import type { StorageLike } from './autosave';

@@ -17,6 +17,7 @@ import { DemoRunner } from '../minigames/DemoRunner';
 import { PREVIEWS } from '../minigames/runners';
 import { ScaledScreen } from '../minigames/ScaledScreen';
 import { chips, gridGames, partyHikers, type Chip, type GridGame } from './gallery';
+import { inertRef } from './inert';
 import styles from './Gallery.module.css';
 
 const G = BALANCE.ui.gallery;
@@ -174,7 +175,7 @@ function GameTile({
       onPointerLeave={() => onHover(false)}
       onClick={onPick}
     >
-      <span className={styles.still}>
+      <span className={styles.still} ref={inertRef} aria-hidden="true">
         {seen && (
           <ScaledScreen width={INNER_PX}>
             {demo ? (

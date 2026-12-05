@@ -51,6 +51,7 @@ import {
   type Slider,
 } from './gallery';
 import type { Playing } from './GalleryWindow';
+import { inertRef } from './inert';
 import { TierMode } from './MinigamesTab';
 import styles from './Gallery.module.css';
 
@@ -127,9 +128,11 @@ export function GamePage({
           ◀ All games
         </button>
         <div className={styles.bigStill} role="img" aria-label={`${info.name} still`}>
-          <ScaledScreen width={BIG_PX}>
-            {Still && <Still settings={settings} hikers={hikers} />}
-          </ScaledScreen>
+          <div ref={inertRef}>
+            <ScaledScreen width={BIG_PX}>
+              {Still && <Still settings={settings} hikers={hikers} />}
+            </ScaledScreen>
+          </div>
         </div>
         <h3 className={styles.gameName}>{info.name}</h3>
         <span className={`${styles.pix} ${styles.kind}`}>{CATEGORY_WORD[info.category]}</span>
