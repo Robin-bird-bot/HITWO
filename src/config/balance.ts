@@ -5929,18 +5929,66 @@ export const BALANCE = {
     },
 
     /**
-     * Floor Is Lava (47, section 8.7): jump up the ledges of a cinder cone to
-     * the rim before the lava catches you. By tier: the climb's height, the
-     * lava's speed (units a second), the share of crumbling and moving
-     * ledges, lava bursts, and the hot floor.
+     * Floor Is Lava (47, section 8.7; 48, section 6.1): jump up the ledges of
+     * a cinder cone to the rim before the lava catches you. By tier: the
+     * climb's height, the lava's speed (units a second), the share of
+     * crumbling, sliding and spiked ledges, lava bursts, erupting rocks, and
+     * the hot floor. TODO(wyatt): sliding ledges from Tier III (48 says "also
+     * at III"), spiked ledges from Tier III and erupting rocks from Tier IV
+     * are Claude's picks for "higher tiers", with their shares.
      */
     floorIsLava: {
       tiers: {
-        1: { height: 640, lava: 13, crumble: 0, moving: 0, bursts: false, hot: false },
-        2: { height: 760, lava: 16, crumble: 0.25, moving: 0, bursts: false, hot: false },
-        3: { height: 860, lava: 19, crumble: 0.3, moving: 0, bursts: false, hot: false },
-        4: { height: 960, lava: 22, crumble: 0.3, moving: 0.25, bursts: true, hot: false },
-        5: { height: 1060, lava: 25, crumble: 0.35, moving: 0.3, bursts: true, hot: true },
+        1: {
+          height: 640,
+          lava: 13,
+          crumble: 0,
+          moving: 0,
+          spikes: 0,
+          bursts: false,
+          rocks: false,
+          hot: false,
+        },
+        2: {
+          height: 760,
+          lava: 16,
+          crumble: 0.25,
+          moving: 0,
+          spikes: 0,
+          bursts: false,
+          rocks: false,
+          hot: false,
+        },
+        3: {
+          height: 860,
+          lava: 19,
+          crumble: 0.3,
+          moving: 0.15,
+          spikes: 0.12,
+          bursts: false,
+          rocks: false,
+          hot: false,
+        },
+        4: {
+          height: 960,
+          lava: 22,
+          crumble: 0.3,
+          moving: 0.25,
+          spikes: 0.15,
+          bursts: true,
+          rocks: true,
+          hot: false,
+        },
+        5: {
+          height: 1060,
+          lava: 25,
+          crumble: 0.3,
+          moving: 0.3,
+          spikes: 0.15,
+          bursts: true,
+          rocks: true,
+          hot: true,
+        },
       } as Readonly<
         Record<
           MgTier,
@@ -5949,7 +5997,9 @@ export const BALANCE = {
             lava: number;
             crumble: number;
             moving: number;
+            spikes: number;
             bursts: boolean;
+            rocks: boolean;
             hot: boolean;
           }
         >
@@ -5968,6 +6018,35 @@ export const BALANCE = {
       crumbleSec: 0.6,
       move: { amp: 38, sec: 3.2 },
       burst: { everySec: [1.8, 3.4] as const, up: 46, sec: 0.9 },
+      /**
+       * Spiked ledges (48, section 6.1): the spikes pop out and back in on a
+       * [1.2 s] cycle, out for `outShare` of it, with tips showing `warnSec`
+       * before they pop. Touching them bounces the hiker up and off the
+       * ledge, pushed away from its middle. TODO(wyatt): all but the cycle.
+       */
+      spike: {
+        cycleSec: 1.2,
+        outShare: 0.4,
+        warnSec: 0.25,
+        h: 5,
+        bounceV: 210,
+        push: 80,
+        sec: 0.6,
+      },
+      /**
+       * Erupting rocks (48, section 6.1): slow rocks thrown up from the lava
+       * (their own lighter gravity), one every `everySec`. A hit knocks the
+       * hiker `dist` units away over `sec`, with a little hop.
+       * TODO(wyatt): every number.
+       */
+      rocks: {
+        everySec: [2.4, 3.8] as const,
+        vy: [140, 178] as const,
+        vx: 22,
+        gravity: 120,
+        r: 4,
+        knock: { dist: 28, sec: 0.3, hop: 110 },
+      },
       /** A jump pressed a moment early, or a moment after leaving a ledge, still counts. */
       bufferSec: 0.12,
       coyoteSec: 0.08,

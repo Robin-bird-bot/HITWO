@@ -347,7 +347,14 @@ export const FLOOR_IS_LAVA_POPUP: GamePopup = {
     const t = FLV.tiers[tierIn(s)];
     return rulesOf(
       t.crumble > 0 && line('Cracked ledges crumble a moment after you land.', fromTier(2)),
-      t.moving > 0 && line('Some ledges slide, and the lava bursts up.', fromTier(4)),
+      t.moving > 0 && line('Some ledges slide side to side.', fromTier(3)),
+      t.spikes > 0 &&
+        line(
+          'Spiked ledges: the spikes pop in and out. Touch them and you bounce off.',
+          fromTier(3),
+        ),
+      t.bursts && line('The lava bursts up.', fromTier(4)),
+      t.rocks && line('Rocks fly up from the lava and knock you back.', fromTier(4)),
       t.hot && line('The hot floor: you’re fast and hard to stop.', 'TIER V'),
     );
   },

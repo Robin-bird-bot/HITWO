@@ -1,12 +1,14 @@
 /**
  * Floor Is Lava's demo bot: it picks the nearest ledge above that it can
  * reach, runs under its near end, and jumps; in the air it steers onto it.
+ * Before a spiked ledge it waits under it until the spikes will be in when
+ * it lands. It doesn't look out for rocks.
  */
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { BALANCE } from '../../config/balance';
 import { playing } from '../quick/turns';
-import { ledgeThere, ledgeX, type FloorIsLavaState } from './logic';
+import { ledgeThere, ledgeX, spikesOut, type FloorIsLavaState } from './logic';
 
 const FL = BALANCE.minigames.floorIsLava;
 export type LavaAction = { dir: number } | 'jump';
@@ -38,9 +40,26 @@ export function floorIsLavaBot(
   if (s.on >= 0) {
     // Near the edge of this ledge: jump now, or it walks off.
     const here = s.ledges[s.on]!;
+    // Standing on spikes about to pop: hop over them.
+    if (here.spikes && spikesOut(here, s.turnTime + 0.06)) {
+      mem.wait = undefined;
+      return 'jump';
+    }
     const hx = ledgeX(here, s.turnTime);
     const edge = dir > 0 ? hx + here.w - s.x : dir < 0 ? s.x - hx : 99;
     if (Math.abs(dx) < 46 || edge < 5) {
+      // A spiked ledge: only when its spikes will be in as it lands, and stay in a moment.
+      const t = s.turnTime;
+      const dy = Math.max(0, s.y - l.y);
+      const land =
+        (FL.jumpV + Math.sqrt(Math.max(0, FL.jumpV * FL.jumpV - 2 * FL.gravity * dy))) / FL.gravity;
+      const bad = (a: number) => spikesOut(l, t + land + a);
+      // It can't wait on a crumbling ledge, or on spikes about to pop.
+      const canWait = !here.crumbles && !(here.spikes && spikesOut(here, t + 0.1));
+      if (canWait && l.spikes && [-0.05, 0.1, 0.25, 0.4].some(bad)) {
+        const wait = edge < 8 ? 0 : dir;
+        return wait !== s.dir ? { dir: wait } : null;
+      }
       if (mem.wait === undefined)
         mem.wait = s.turnTime + (edge < 12 ? 0 : 0.05 + nextFloat(rng) * 0.12);
       if (s.turnTime >= (mem.wait as number)) {

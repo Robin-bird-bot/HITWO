@@ -11,8 +11,12 @@
  * - **Pass:** reach the rim. **Fail:** the lava catches you (go back, and
  *   Burning).
  * - **By tier:** a taller climb and faster lava; crumbling ledges (Tier
- *   II), moving ledges and lava bursts (Tier IV), and the hot floor (Tier
- *   V): faster, and harder to stop.
+ *   II); sliding and spiked ledges (Tier III); lava bursts and erupting
+ *   rocks (Tier IV); and the hot floor (Tier V): faster, and harder to stop.
+ * - **Spiked ledges** (48-hikers-games-and-gallery.md, section 6.1): their
+ *   spikes pop out and back in; touching them bounces the hiker up and off.
+ * - **Erupting rocks:** slow rocks thrown up from the lava; a hit knocks the
+ *   hiker a few hiker-widths away.
  *
  * Pure and seeded. World units, y down: the rim is at 0, the base at
  * `height`.
@@ -33,7 +37,17 @@ export interface Ledge {
   w: number;
   crumbles: boolean;
   moves: boolean;
+  /** Spikes that pop out and back in (Tier III and up). */
+  spikes: boolean;
   phase: number;
+}
+
+/** A rock thrown up from the lava (Tier IV and up). */
+export interface Rock {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
 }
 
 export type Stage = 'climb' | 'rim' | 'caught';
@@ -62,6 +76,21 @@ export interface FloorIsLavaState {
   /** Lava bursts: where, and when they started (turn time). */
   bursts: { x: number; at: number }[];
   nextBurst: number;
+  rocks: Rock[];
+  nextRock: number;
+  /**
+   * Knocked by spikes or a rock: pushed sideways at `vx` until `until` (or
+   * landing), with no control. Off spikes it ends once the hiker is clear
+   * of the ledge (`clearX`), so they can steer onto one below. `at` and `by`:
+   * the last knock, for the sound.
+   */
+  knock: {
+    until: number;
+    vx: number;
+    at: number;
+    by: 'spike' | 'rock';
+    clearX?: number;
+  } | null;
   turnTime: number;
   outcomes: Record<string, 'rim' | 'caught'>;
   time: number;
@@ -76,7 +105,7 @@ function makeLedges(tier: Tier, height: number, rng: RngState): Ledge[] {
   const span = (a: readonly [number, number]) => a[0] + nextFloat(rng) * (a[1] - a[0]);
   // The base: the whole floor.
   const out: Ledge[] = [
-    { x: FL.left, y: height, w: FL.width, crumbles: false, moves: false, phase: 0 },
+    { x: FL.left, y: height, w: FL.width, crumbles: false, moves: false, spikes: false, phase: 0 },
   ];
   let mid = FL.left + FL.width / 2;
   let y = height;
@@ -93,6 +122,7 @@ function makeLedges(tier: Tier, height: number, rng: RngState): Ledge[] {
       w,
       crumbles: special < t.crumble,
       moves: special >= t.crumble && special < t.crumble + t.moving,
+      spikes: special >= t.crumble + t.moving && special < t.crumble + t.moving + t.spikes,
       phase: nextFloat(rng) * Math.PI * 2,
     });
   };
@@ -105,8 +135,38 @@ function makeLedges(tier: Tier, height: number, rng: RngState): Ledge[] {
   // The last step to the rim is never more than a jump.
   if (y > FL.ledge.gapY[1]) add(y / 2);
   // The rim.
-  out.push({ x: FL.left, y: 0, w: FL.width, crumbles: false, moves: false, phase: 0 });
+  out.push({
+    x: FL.left,
+    y: 0,
+    w: FL.width,
+    crumbles: false,
+    moves: false,
+    spikes: false,
+    phase: 0,
+  });
   return out;
+}
+
+/** Where a spiked ledge is in its cycle, 0 to 1 (its own offset from `phase`). */
+const spikeCycle = (l: Ledge, turnTime: number): number => {
+  const p = turnTime / FL.spike.cycleSec + l.phase / (Math.PI * 2);
+  return p - Math.floor(p);
+};
+
+/** Whether a spiked ledge's spikes are out (they bounce whoever touches them). */
+export const spikesOut = (l: Ledge, turnTime: number): boolean =>
+  l.spikes && spikeCycle(l, turnTime) < FL.spike.outShare;
+
+/**
+ * How far the spikes show, 0 to 1: all the way while out, their tips
+ * (rising to a third) just before they pop, none otherwise.
+ */
+export function spikeHeight(l: Ledge, turnTime: number): number {
+  if (!l.spikes) return 0;
+  const c = spikeCycle(l, turnTime);
+  if (c < FL.spike.outShare) return 1;
+  const toPop = (1 - c) * FL.spike.cycleSec;
+  return toPop < FL.spike.warnSec ? (1 - toPop / FL.spike.warnSec) / 3 : 0;
 }
 
 /** A ledge's left end now (moving ones slide back and forth). */
@@ -137,6 +197,9 @@ function startTurn(s: FloorIsLavaState): FloorIsLavaState {
     crumbling: {},
     bursts: [],
     nextBurst: 2,
+    rocks: [],
+    nextRock: FL.rocks.everySec[0],
+    knock: null,
     turnTime: 0,
   };
 }
@@ -167,6 +230,9 @@ export function newFloorIsLava(
     crumbling: {},
     bursts: [],
     nextBurst: 0,
+    rocks: [],
+    nextRock: 0,
+    knock: null,
     turnTime: 0,
     outcomes: {},
     time: 0,
@@ -207,13 +273,17 @@ export function tick(s0: FloorIsLavaState, dt: number): FloorIsLavaState {
   const accel = FL.accel * (tier.hot ? FL.hot.accel : 1);
   const want = s.dir * run;
   const dv = Math.max(-accel * dt, Math.min(accel * dt, want - s.vx));
-  let vx = s.vx + dv;
+  // Knocked: pushed, with no control, until it wears off.
+  const k = s.knock;
+  const clear = k?.clearX !== undefined && (k.vx > 0 ? s.x >= k.clearX : s.x <= k.clearX);
+  let knock = k && turnTime < k.until && !clear ? k : null;
+  let vx = knock ? knock.vx : s.vx + dv;
   // Jumping: from the ground, or just after leaving it.
   let vy = s.vy;
   let on = s.on;
   let airTime = on >= 0 ? 0 : s.airTime + dt;
   let jumpAt = s.jumpAt;
-  if (turnTime - jumpAt <= FL.bufferSec && (on >= 0 || airTime <= FL.coyoteSec)) {
+  if (!knock && turnTime - jumpAt <= FL.bufferSec && (on >= 0 || airTime <= FL.coyoteSec)) {
     vy = -FL.jumpV;
     on = -1;
     airTime = FL.coyoteSec + 1;
@@ -246,11 +316,26 @@ export function tick(s0: FloorIsLavaState, dt: number): FloorIsLavaState {
         ny = l.y;
         vy = 0;
         on = k;
+        // Landing ends a knock.
+        if (knock) knock = null;
         break;
       }
     }
   }
-  s = { ...s, x: nx, y: ny, vx, vy, on, airTime, jumpAt, crumbling };
+  // Spikes out under the feet: bounced up and off, away from the ledge's middle.
+  if (on >= 0 && spikesOut(s.ledges[on]!, turnTime)) {
+    const l = s.ledges[on]!;
+    const lx = ledgeX(l, turnTime);
+    const mid = lx + l.w / 2;
+    const away = nx === mid ? s.dir || 1 : Math.sign(nx - mid);
+    const clearX = away > 0 ? lx + l.w + FL.hikerW / 2 + 1 : lx - FL.hikerW / 2 - 1;
+    vy = -FL.spike.bounceV;
+    on = -1;
+    airTime = FL.coyoteSec + 1;
+    vx = away * FL.spike.push;
+    knock = { until: turnTime + FL.spike.sec, vx, at: turnTime, by: 'spike', clearX };
+  }
+  s = { ...s, x: nx, y: ny, vx, vy, on, airTime, jumpAt, crumbling, knock };
   if (on === s.ledges.length - 1) return finish(s, 'rim');
   // Lava bursts (Tier IV and up).
   if (tier.bursts && turnTime >= s.nextBurst) {
@@ -266,6 +351,8 @@ export function tick(s0: FloorIsLavaState, dt: number): FloorIsLavaState {
       nextBurst: turnTime + span[0] + nextFloat(rng) * (span[1] - span[0]),
     };
   }
+  // Erupting rocks (Tier IV and up): thrown up slowly, falling back in.
+  if (tier.rocks) s = rocksStep(s, dt, turnTime);
   if (s.y >= s.lava - 1) return finish(s, 'caught');
   for (const b of s.bursts) {
     const age = turnTime - b.at;
@@ -274,6 +361,54 @@ export function tick(s0: FloorIsLavaState, dt: number): FloorIsLavaState {
     if (Math.abs(b.x - s.x) < 7 && s.y >= top) return finish(s, 'caught');
   }
   return s;
+}
+
+function rocksStep(s0: FloorIsLavaState, dt: number, turnTime: number): FloorIsLavaState {
+  const R = FL.rocks;
+  let s = s0;
+  if (turnTime >= s.nextRock) {
+    const rng: RngState = [...s.rng];
+    const rock: Rock = {
+      x: FL.left + R.r + nextFloat(rng) * (FL.width - R.r * 2),
+      y: s.lava,
+      vx: (nextFloat(rng) * 2 - 1) * R.vx,
+      vy: -(R.vy[0] + nextFloat(rng) * (R.vy[1] - R.vy[0])),
+    };
+    const span = R.everySec;
+    s = {
+      ...s,
+      rng,
+      rocks: [...s.rocks, rock],
+      nextRock: turnTime + span[0] + nextFloat(rng) * (span[1] - span[0]),
+    };
+  }
+  const rocks: Rock[] = [];
+  let knock = s.knock;
+  let { vx, vy, on, airTime } = s;
+  for (const r0 of s.rocks) {
+    let x = r0.x + r0.vx * dt;
+    let rvx = r0.vx;
+    if (x < FL.left + R.r || x > right - R.r) {
+      rvx = -rvx;
+      x = Math.max(FL.left + R.r, Math.min(right - R.r, x));
+    }
+    const r: Rock = { x, y: r0.y + r0.vy * dt, vx: rvx, vy: r0.vy + R.gravity * dt };
+    // Back into the lava: gone.
+    if (r.vy > 0 && r.y > s.lava + R.r) continue;
+    const hit =
+      Math.abs(r.x - s.x) < FL.hikerW / 2 + R.r && r.y > s.y - FL.hikerH - R.r && r.y < s.y + R.r;
+    if (hit) {
+      const away = r.x === s.x ? Math.sign(r.vx) || 1 : Math.sign(s.x - r.x);
+      vx = (away * R.knock.dist) / R.knock.sec;
+      vy = -R.knock.hop;
+      on = -1;
+      airTime = FL.coyoteSec + 1;
+      knock = { until: turnTime + R.knock.sec, vx, at: turnTime, by: 'rock' };
+      continue;
+    }
+    rocks.push(r);
+  }
+  return { ...s, rocks, knock, vx, vy, on, airTime };
 }
 
 const ledgeThereAt = (crumbling: Record<number, number>, k: number, t: number): boolean =>

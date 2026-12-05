@@ -1,10 +1,11 @@
 /**
  * Floor Is Lava on the GPS (47-opportunities-and-new-challenges.md, section
- * 8.7): inside a cinder cone, ledges up to the rim, lava rising from below.
+ * 8.7; 48, section 6.1): inside a cinder cone, ledges up to the rim, lava
+ * rising from below, spiked ledges and erupting rocks higher up.
  * The camera follows the climber. ← → (or A, D) to run, Space, W or ↑ to
  * jump; on a phone, the buttons at the bottom.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { floorIsLavaBot } from '../../../minigames/floorIsLava/bot';
 import {
@@ -13,6 +14,7 @@ import {
   ledgeX,
   newFloorIsLava,
   result,
+  spikeHeight,
   steer,
   tick,
 } from '../../../minigames/floorIsLava/logic';
@@ -70,6 +72,32 @@ function Pad({
   );
 }
 
+/**
+ * A spiked ledge's spikes: a row of teeth `up` (0 to 1) of the way out. In,
+ * the holes show as notches so the ledge reads as spiked.
+ */
+function Spikes({ x, y, w, up }: { x: number; y: number; w: number; up: number }) {
+  const n = Math.max(3, Math.floor((w - 4) / 6));
+  const step = (w - 4) / n;
+  const h = FL.spike.h * up;
+  return (
+    <g>
+      {Array.from({ length: n }, (_, i) => {
+        const cx = x + 2 + step * (i + 0.5);
+        return h > 0.2 ? (
+          <path
+            key={i}
+            d={`M${cx - 2.2} ${y} L${cx} ${y - h} L${cx + 2.2} ${y}z`}
+            fill={up >= 1 ? RED : g(2)}
+          />
+        ) : (
+          <rect key={i} x={cx - 1} y={y} width={2} height={1} fill={g(6)} />
+        );
+      })}
+    </g>
+  );
+}
+
 export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const [phone] = useState(coarse);
@@ -119,6 +147,13 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
       update();
     },
   );
+  // A bounce off spikes, or a rock's hit.
+  const knockAt = game.knock?.at;
+  const knockBy = game.knock?.by;
+  useEffect(() => {
+    if (still || knockAt === undefined) return;
+    mgSfx(knockBy === 'rock' ? 'rocks.impact' : 'whackoon.bonk', { volume: 0.7 });
+  }, [still, knockAt, knockBy]);
   useDemoBot(
     demo && running,
     game,
@@ -224,6 +259,7 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
                   fill={g(6)}
                 />
               )}
+              {l.spikes && <Spikes x={x} y={y} w={l.w} up={spikeHeight(l, game.turnTime)} />}
               {rim && (
                 <text
                   x={160}
@@ -247,9 +283,21 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
             y={sy(game.y)}
             scale={1.3}
             pose={moving ? (Math.floor(game.turnTime * 10) % 2 ? 'walk1' : 'walk2') : 'stand'}
-            flip={game.vx < -5}
+            flip={game.knock ? game.knock.vx > 0 : game.vx < -5}
           />
         )}
+        {/* Erupting rocks: dark, glowing red. */}
+        {game.rocks.map((r, k) => (
+          <circle
+            key={k}
+            cx={r.x}
+            cy={sy(r.y)}
+            r={FL.rocks.r}
+            fill={g(1)}
+            stroke={RED}
+            strokeWidth={1}
+          />
+        ))}
         {/* The lava and its bursts. */}
         {game.bursts.map((b, k) => {
           const age = game.turnTime - b.at;
