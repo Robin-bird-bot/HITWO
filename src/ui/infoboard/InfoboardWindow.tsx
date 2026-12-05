@@ -29,7 +29,7 @@ import {
 import { asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import type { Action, BiomeId, GameState, TileId } from '../../engine';
-import { boardOf, tilesLeft } from '../../engine/challenges/infoboard';
+import { boardOf, posterIds, tilesLeft } from '../../engine/challenges/infoboard';
 import { useReducedMotion } from '../app/useReducedMotion';
 import styles from './InfoboardWindow.module.css';
 import {
@@ -116,7 +116,7 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
   useOpenSound('infoboard.open');
   const reduced = useReducedMotion();
   const board = boardOf(state);
-  const pool = state.section.pool ?? [];
+  const pool = posterIds(state);
   const posters = pool.map((id) => posterOf(state, id)).filter((p): p is Poster => !!p);
   const spots = spotsFor(posters.length);
 

@@ -11,7 +11,6 @@ import { newDodge } from './dodge/logic';
 import { newFakeSigns } from './fakeSigns/logic';
 import { newFindObject } from './findObject/logic';
 import { newFindPath } from './findPath/logic';
-import { newFireflyCatch } from './fireflyCatch/logic';
 import { newFlySwatter } from './flySwatter/logic';
 import { newPicturePuzzle } from './picturePuzzle/logic';
 import { newRafting, tick as raftTick } from './rafting/logic';
@@ -114,13 +113,10 @@ describe('Prepare reaches the games', () => {
     expect(s.obstacles).toHaveLength(MG.campCleanup.tiers[4].obstacles - 2);
   });
 
-  it('the quick games: Trail Blazes, Firefly Catch, Size Up, Fly Swatter, Whackoon, Sleeping Bear', () => {
+  it('the quick games: Trail Blazes, Size Up, Fly Swatter, Whackoon, Sleeping Bear', () => {
     const tb = newTrailBlazes({ tier: 2, slower: 0.2, brighter: 2 }, THREE, 1);
     expect(tb.level).toBe(MG.trailBlazes.tiers[2].level + 2);
     expect(tb.pace).toBeCloseTo(0.8);
-    const fc = newFireflyCatch({ tier: 3, biggerRing: 6, slower: 0.1 }, THREE, 1);
-    expect(fc.ring).toBe(MG.fireflyCatch.tiers[3].ring + 6);
-    expect(fc.speed).toBeCloseTo(MG.fireflyCatch.tiers[3].speed * 0.9);
     const su = newSizeUp({ tier: 2, passBonus: 2, extraSec: 4 }, THREE, 1);
     expect(su.pass).toBe(MG.sizeUp.tiers[2].pass + 2);
     expect(su.timeSec).toBe(MG.sizeUp.tiers[2].timeSec + 4);

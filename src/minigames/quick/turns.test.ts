@@ -123,14 +123,15 @@ describe('all six end on the end screen with the right result for each hiker', (
     ]);
   });
 
-  it('Firefly Catch', () => {
+  it('Firefly Catch (an opportunity now: nobody pays, even with nothing caught)', () => {
     // Nobody taps: both run out of time.
-    let s = newFireflyCatch({ tier: 1, catches: 1 }, ORDER, 2);
+    let s = newFireflyCatch({ tier: 1, pool: ['wood'], catches: 1 }, ORDER, 2);
     for (let k = 0; k < 120 * 40 && !s.over; k++) s = fireflyTick(s, 1 / 120);
-    expect(rowsOf(fireflyResult(s))).toEqual([
-      ['finn', false, '−1 ENERGY'],
-      ['mom', false, '−1 ENERGY'],
+    expect(rowsOf(fireflyResult(s)).map(([id, passed]) => [id, passed])).toEqual([
+      ['finn', true],
+      ['mom', true],
     ]);
+    expect(fireflyResult(s).pays ?? {}).toEqual({});
   });
 
   it('Size Up', () => {

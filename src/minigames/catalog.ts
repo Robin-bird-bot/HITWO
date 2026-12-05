@@ -959,18 +959,20 @@ export const TRAIL_BLAZES: MinigameInfo = {
   ],
 };
 
+/** An opportunity since 48-hikers-games-and-gallery.md, section 6.13. */
 export const FIREFLY_CATCH: MinigameInfo = {
   id: 'fireflyCatch',
   name: 'Firefly Catch',
   baseGame: 'Timing',
-  category: 'reaction',
-  description: 'Tap when the firefly is inside your jar ring. One hiker at a time.',
+  category: 'opportunity',
+  description:
+    'Move your jar ring onto a firefly and tap. Plain ones give Energy, colored ones resources, and a golden one an item.',
   status: 'ready',
   lineUp: true,
   settings: [
     TIER,
     HIKERS,
-    autoRange('catches', 'Catches', 1, 6, FC.tiers[1].catches, ''),
+    autoRange('catches', 'Jar holds', 1, 6, FC.tiers[1].catches, ''),
     autoRange('time', 'Time', 5, 30, FC.tiers[1].timeSec, ' s'),
   ],
 };

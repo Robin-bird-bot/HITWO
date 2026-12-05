@@ -2802,18 +2802,67 @@ export const BALANCE = {
     },
 
     /**
-     * Firefly Catch: tap when the bouncing firefly is inside the jar ring.
-     * By tier: catches needed, seconds per hiker, the ring (across, units),
-     * the firefly's speed and the ring's drift (units a second), what a miss
-     * costs (seconds), and how long the firefly goes dark (0: never).
+     * Firefly Catch (18-minigames-quick.md, section 2; an opportunity since
+     * 48, section 6.13): fireflies bounce around a night meadow, and the jar
+     * ring drifts after the pointer. Tap with a firefly inside the ring to
+     * catch it. By tier: how many the jar holds, seconds per hiker, the ring
+     * (across, units), the fireflies' speed, how fast the ring drifts after
+     * the pointer (units a second), what a miss costs (seconds), how long a
+     * firefly goes dark (0: never), and how many fly at once. TODO(wyatt):
+     * the ring's drift, the counts and what each firefly gives.
      */
     fireflyCatch: {
       tiers: {
-        1: { catches: 3, timeSec: 15, ring: 30, speed: 60, drift: 12, missSec: 0, darkSec: 0 },
-        2: { catches: 3, timeSec: 15, ring: 26, speed: 75, drift: 20, missSec: 1, darkSec: 0 },
-        3: { catches: 3, timeSec: 15, ring: 22, speed: 90, drift: 30, missSec: 1, darkSec: 0.4 },
-        4: { catches: 3, timeSec: 15, ring: 19, speed: 100, drift: 40, missSec: 1, darkSec: 0.5 },
-        5: { catches: 3, timeSec: 15, ring: 16, speed: 110, drift: 45, missSec: 1, darkSec: 0.6 },
+        1: {
+          catches: 3,
+          timeSec: 15,
+          ring: 30,
+          speed: 60,
+          follow: 120,
+          missSec: 0,
+          darkSec: 0,
+          count: 5,
+        },
+        2: {
+          catches: 3,
+          timeSec: 15,
+          ring: 26,
+          speed: 75,
+          follow: 110,
+          missSec: 1,
+          darkSec: 0,
+          count: 5,
+        },
+        3: {
+          catches: 3,
+          timeSec: 15,
+          ring: 22,
+          speed: 90,
+          follow: 100,
+          missSec: 1,
+          darkSec: 0.4,
+          count: 6,
+        },
+        4: {
+          catches: 3,
+          timeSec: 15,
+          ring: 19,
+          speed: 100,
+          follow: 95,
+          missSec: 1,
+          darkSec: 0.5,
+          count: 6,
+        },
+        5: {
+          catches: 3,
+          timeSec: 15,
+          ring: 16,
+          speed: 110,
+          follow: 90,
+          missSec: 1,
+          darkSec: 0.6,
+          count: 7,
+        },
       } as Readonly<
         Record<
           MgTier,
@@ -2822,22 +2871,29 @@ export const BALANCE = {
             timeSec: number;
             ring: number;
             speed: number;
-            drift: number;
+            follow: number;
             missSec: number;
             darkSec: number;
+            count: number;
           }
         >
       >,
       /** The play area (scene units). */
       box: { left: 38, right: 282, top: 30, bottom: 192 },
-      /** Every so often (seconds, from–to), the firefly's heading wobbles by up to this much (degrees). */
+      /** Every so often (seconds, from–to), a firefly's heading wobbles by up to this much (degrees). */
       wobbleEverySec: [0.5, 1] as const,
       wobbleDeg: 20,
-      /** It goes dark every so often (seconds, from–to). A new one starts at least this far from the ring. */
+      /** Each goes dark every so often (seconds, from–to). A new one starts at least this far from the ring. */
       darkEverySec: [1.5, 2.5] as const,
       newAway: 60,
       /** A caught firefly flies down to the jar over this long (my guess). */
       toJarSec: 0.45,
+      /** A plain firefly's Energy. A colored one gives the prize ladder's small number of a resource; the golden one an item. */
+      energy: 1,
+      /** The chance a new firefly is colored, or golden (one golden at a time; it stays `goldenSec`, then flies off). */
+      coloredChance: 0.3,
+      goldenChance: 0.06,
+      goldenSec: 2,
     },
 
     /**

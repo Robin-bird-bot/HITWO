@@ -133,6 +133,12 @@ const OPPORTUNITIES: ChallengeDef[] = [
     art: false,
     text: 'Pick a bottle out of the ice tub: 0 to 3 Energy, or some Morale or Appetite. One pick each, and more for 2 caps each.',
   }),
+  opGame({
+    name: 'Firefly Catch',
+    game: 'fireflyCatch',
+    art: false,
+    text: 'Catch fireflies in your jar: plain ones give Energy, colored ones resources, and a rare golden one an item.',
+  }),
 
   // ── The one-button opportunities (section 7) ──
   op({

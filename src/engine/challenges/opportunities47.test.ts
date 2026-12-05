@@ -49,8 +49,9 @@ describe('47 section 5.1: which are on', () => {
         'predators-den',
         'mysterious-pill',
         'hot-springs',
-        // December 5 (48-hikers-games-and-gallery.md, section 6.12).
+        // December 5 (48-hikers-games-and-gallery.md, sections 6.12 and 6.13).
         'citro-tub',
+        'firefly-catch',
       ].sort(),
     );
     const games = OPPORTUNITIES.filter((o) => o.minigame).map((o) => o.minigame!.game);
@@ -63,6 +64,7 @@ describe('47 section 5.1: which are on', () => {
         'roccoShellGame',
         'snakeSlots',
         'citroTub',
+        'fireflyCatch',
       ].sort(),
     );
   });

@@ -26,6 +26,14 @@ import { revealCardOn } from './reveal';
 
 const IB = BALANCE.challenges.infoboard;
 
+/**
+ * The pool's cards that get a poster: its challenges. (An older save's pool
+ * may hold a card that's an opportunity now, such as Firefly Catch, 48
+ * section 6.13: it gets no poster.)
+ */
+export const posterIds = (state: GameState): string[] =>
+  (state.section.pool ?? []).filter((id) => CARDS[id]?.kind === 'challenge');
+
 export type InfoboardAction = { type: 'infoboardPin' } | { type: 'infoboardFind'; cardId: string };
 
 /** A small, steady hash (FNV-1a), to seed the board's first posters. */
@@ -40,7 +48,7 @@ function hash(text: string): number {
 
 /** The board as it is: the posters face up (in pool order) and the tiles found. */
 export function boardOf(state: GameState): { faceUp: string[]; found: TileId[] } {
-  const pool = state.section.pool ?? [];
+  const pool = posterIds(state);
   if (state.section.infoboard) return state.section.infoboard;
   // A fresh board: [2] (or a third of the pool, rounded down) pinned up, picked by the run.
   const up = Math.min(pool.length, Math.max(IB.startUp, Math.floor(pool.length / 3)));
@@ -94,7 +102,7 @@ function nearest(state: GameState, ids: readonly TileId[]): TileId | undefined {
 export function validateInfoboard(state: GameState, action: InfoboardAction): string | undefined {
   if (!atTrailhead(state)) return 'The Trail Infoboard is on the trailhead tile.';
   const board = boardOf(state);
-  const pool = state.section.pool ?? [];
+  const pool = posterIds(state);
   if (action.type === 'infoboardPin') {
     if (pool.every((id) => board.faceUp.includes(id))) return 'Every poster is up.';
     if (state.caps < IB.pinCaps) return 'Not enough caps.';
@@ -110,13 +118,11 @@ export function validateInfoboard(state: GameState, action: InfoboardAction): st
 export function applyInfoboard(state: GameState, action: InfoboardAction): TileId | undefined {
   const board = { ...boardOf(state) };
   if (action.type === 'infoboardPin') {
-    const down = (state.section.pool ?? []).filter((id) => !board.faceUp.includes(id));
+    const down = posterIds(state).filter((id) => !board.faceUp.includes(id));
     const picked = shuffle(state.rng, down)[0];
     if (!picked) return undefined;
     state.caps -= IB.pinCaps;
-    board.faceUp = (state.section.pool ?? []).filter(
-      (id) => board.faceUp.includes(id) || id === picked,
-    );
+    board.faceUp = posterIds(state).filter((id) => board.faceUp.includes(id) || id === picked);
     state.section.infoboard = board;
     pushEvent(state, { kind: 'infoboardPin', cardId: picked, caps: IB.pinCaps });
     return undefined;

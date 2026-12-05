@@ -68,8 +68,12 @@ function listRows() {
   return rows;
 }
 
+/** Rows of 24 that left the challenge lists: Firefly Catch is an opportunity now (48, section 6.13). */
+const NOW_OPPORTUNITIES = ['Firefly Catch'];
+
 describe('the challenge list matches docs/design/24-challenges-reset.md (Nov 26 evening)', () => {
   const rows = listRows();
+  const kept = rows.filter((r) => !NOW_OPPORTUNITIES.includes(r.name));
 
   // 45 and 22 until Nov 27, when four cost cards became quick minigames (30-quick-minigames.md).
   it('has 49 minigame challenges and 18 cost cards, plus 47’s ten, and nothing else', () => {
@@ -88,16 +92,24 @@ describe('the challenge list matches docs/design/24-challenges-reset.md (Nov 26 
       'mosquito-swatter',
       'fossil-dig',
     ];
-    expect(CHALLENGES).toHaveLength(77);
-    expect(MINIGAME_CHALLENGES).toHaveLength(59);
+    expect(CHALLENGES).toHaveLength(76);
+    expect(MINIGAME_CHALLENGES).toHaveLength(58);
     expect(CHALLENGES.map((c) => c.id).sort()).toEqual(
-      [...rows.map((r) => slug(r.name)), ...dec4].sort(),
+      [...kept.map((r) => slug(r.name)), ...dec4].sort(),
     );
     // No risk cards for now (Wyatt).
     expect(CHALLENGES.some((c) => c.risk)).toBe(false);
   });
 
-  it.each(listRows().map((r) => [r.name, r] as const))('%s', (_, row) => {
+  it('Firefly Catch left the challenge lists and is an opportunity card now (48, section 6.13)', () => {
+    const card = CARDS['firefly-catch'] as ChallengeDef;
+    expect(card.kind).toBe('opportunity');
+    expect(card.minigame?.game).toBe('fireflyCatch');
+    expect(CHALLENGES.some((c) => c.id === 'firefly-catch')).toBe(false);
+    expect(MINIGAME_CHALLENGES.some((c) => c.id === 'firefly-catch')).toBe(false);
+  });
+
+  it.each(kept.map((r) => [r.name, r] as const))('%s', (_, row) => {
     const card = CARDS[slug(row.name)] as ChallengeDef;
     expect(card?.kind).toBe('challenge');
     expect(card.name).toBe(row.name.replace(/'/g, '’'));
@@ -165,7 +177,8 @@ describe('opportunities, Wonders and Trials still match docs/design/04-challenge
     expect(opportunities).toHaveLength(17);
     expect([...WONDER_ART].sort()).toEqual([...wonders].sort());
     expect([...OPPORTUNITY_ART].sort()).toEqual([...opportunities].sort());
-    // 47 (December 4) adds four with no picture yet, and 48 (December 5) Citro Tub: they show the placeholder poster.
+    // 47 (December 4) adds four with no picture yet, and 48 (December 5) Citro Tub and Firefly
+    // Catch: they show the placeholder poster.
     expect(
       OPPORTUNITIES.filter((o) => o.art)
         .map((o) => `${o.artFile ?? o.id}.jpg`)
@@ -177,6 +190,7 @@ describe('opportunities, Wonders and Trials still match docs/design/04-challenge
         .sort(),
     ).toEqual([
       'citro-tub',
+      'firefly-catch',
       'hot-springs',
       'pinecone-plinko',
       'resource-memory',
