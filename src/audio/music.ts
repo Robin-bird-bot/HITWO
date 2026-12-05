@@ -233,8 +233,11 @@ const OWN_PIECE: Readonly<Record<string, readonly string[]>> = {
   fireflyCatch: ['opportunity'],
 };
 
-/** Games with no music (Birdsong is listening). */
-const SILENT_GAMES: readonly string[] = ['birdsong'];
+/**
+ * Games with no music (Birdsong is listening; Campfire Sing-Along's hits
+ * play its own song, 48 section 9.4).
+ */
+const SILENT_GAMES: readonly string[] = ['birdsong', 'campfireSingAlong'];
 
 /**
  * The songs that grow with the tier (40-music-placeholders.md, section 4.2):

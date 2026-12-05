@@ -62,11 +62,16 @@ const opGame = (input: {
   art?: false;
   /** Art under another id (a renamed card keeps its old picture). */
   artFile?: string;
+  /** Only on these nodes (Cairn Stacker: Mountain), or any. */
+  nodes?: ChallengeDef['nodes'];
+  /** Only in these biomes (Cocoa Counter: the cold ones). */
+  biomes?: ChallengeDef['biomes'];
 }): ChallengeDef =>
   op({
     name: input.name,
     tier: 1,
-    nodes: 'any',
+    nodes: input.nodes ?? 'any',
+    ...(input.biomes ? { biomes: input.biomes } : {}),
     scope: 'each',
     ...(input.art === false ? { art: false } : {}),
     ...(input.artFile ? { artFile: input.artFile } : {}),
@@ -138,6 +143,34 @@ const OPPORTUNITIES: ChallengeDef[] = [
     game: 'fireflyCatch',
     art: false,
     text: 'Catch fireflies in your jar: plain ones give Energy, colored ones resources, and a rare golden one an item.',
+  }),
+  // The ten new games' four opportunities (48, section 9; the words are 48-game-text.md's).
+  // Nodes and biomes as the spec gives them, from Tier I. TODO(wyatt): after playing.
+  opGame({
+    name: 'Cairn Stacker',
+    game: 'cairnStacker',
+    art: false,
+    nodes: [M],
+    text: 'Stack a cairn for prizes at rows 4, 8 and 12. Take a prize, or keep stacking for a bigger one.',
+  }),
+  opGame({
+    name: 'Raccoon Cards',
+    game: 'raccoonCards',
+    art: false,
+    text: 'Higher or lower? Each right guess grows the pot. Take it any time.',
+  }),
+  opGame({
+    name: 'Cocoa Counter',
+    game: 'cocoaCounter',
+    art: false,
+    biomes: ['alpine', 'glacierFields'],
+    text: 'Warm up the cold: slide cocoa down the counters for Morale and Energy.',
+  }),
+  opGame({
+    name: 'Campfire Sing-Along',
+    game: 'campfireSingAlong',
+    art: false,
+    text: 'Sing round the fire: the better you sing, the more Morale.',
   }),
 
   // ── The one-button opportunities (section 7) ──

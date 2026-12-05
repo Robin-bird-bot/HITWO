@@ -251,7 +251,9 @@ describe('Trials that were waiting on items', () => {
       hikerIds: ['ash'],
     });
     expect(s.challenge).toMatchObject({ tileId: 'L', tier: 2 });
-    expect(CARDS[s.challenge!.cardId]?.nodes).toContain('wildlife');
+    // A Wildlife challenge: one for Wildlife nodes, or one for any node.
+    const nodes = CARDS[s.challenge!.cardId]?.nodes;
+    expect(nodes === 'any' || nodes?.includes('wildlife')).toBe(true);
     expect(s.challenge?.hikerIds.sort()).toEqual(['ash', 'birch']);
   });
 

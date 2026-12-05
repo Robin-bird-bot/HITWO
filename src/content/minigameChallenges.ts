@@ -766,6 +766,61 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     penalty: [P.appetite],
     penaltyText: 'If failed: lose {x} Appetite.',
   }),
+
+  // ── December 5 (48-hikers-games-and-gallery.md, section 9; the words are 48-game-text.md's) ──
+  // Nodes, biomes, tiers and punishments as the spec gives them, for Wyatt to
+  // pick after playing. No Prepare yet. TODO(wyatt).
+  mg({
+    name: 'Berry Patch',
+    from: 1,
+    nodes: [F, W],
+    game: { game: 'berryPatch' },
+    penalty: [P.appetite],
+    penaltyText: 'If caught: lose {x} Appetite.',
+  }),
+  mg({
+    name: 'Ember Watch',
+    from: 2,
+    nodes: [M, F],
+    biomes: ['lavaLands'],
+    game: { game: 'emberWatch' },
+    rolls: { y: Y(...BALANCE.challenges.dec5.emberBurning) },
+    penalty: [cond('burning', 'y', 'phases')],
+    penaltyText: 'If failed: gain {y} Burning.',
+  }),
+  mg({
+    name: 'Hailstorm',
+    from: 1,
+    nodes: [M],
+    biomes: ['alpine', 'glacierFields'],
+    game: { game: 'hailstorm' },
+    penalty: [P.energy],
+    penaltyText: 'If failed: lose {x} Energy.',
+  }),
+  mg({
+    name: 'Corral',
+    from: 2,
+    nodes: [W],
+    game: { game: 'corral' },
+    penalty: [P.energy],
+    penaltyText: 'If the rope snaps: lose {x} Energy.',
+  }),
+  mg({
+    name: 'Logjam',
+    from: 1,
+    nodes: [R],
+    game: { game: 'logjam' },
+    penalty: [P.energy],
+    penaltyText: 'If failed: lose {x} Energy.',
+  }),
+  mg({
+    name: 'Trail Gauntlet',
+    from: 3,
+    nodes: 'any',
+    game: { game: 'trailGauntlet' },
+    penalty: [P.energy],
+    penaltyText: 'If failed: lose {x} Energy.',
+  }),
 ];
 
 /** Prepare options a challenge adds to its game's (Gun Bear Attack!'s SKIP IT). */

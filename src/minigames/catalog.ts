@@ -2414,6 +2414,10 @@ export function endInfo(
   if (info.id === 'ropeSwing') thing = { name: 'gorge' };
   if (info.id === 'coastalCliff') thing = { name: 'cliff' };
   if (info.id === 'floorIsLava') thing = { name: 'lava' };
+  // 48-hikers-games-and-gallery.md, section 9.11.
+  if (info.id === 'berryPatch') thing = { name: 'patch' };
+  if (info.id === 'corral') thing = { name: 'meadow' };
+  if (info.id === 'emberWatch') thing = { name: 'camp' };
   const tier = isTier(settings.tier) ? ` · Tier ${TIER_LABELS[settings.tier]}` : '';
   return { subtitle: `${name}${tier}`.toUpperCase(), thing };
 }

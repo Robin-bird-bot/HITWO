@@ -966,6 +966,13 @@ export const BALANCE = {
       lavaBurning: { 1: 2, 2: 2, 3: 3, 4: 3, 5: 4 } as Readonly<Record<1 | 2 | 3 | 4 | 5, number>>,
     },
     /**
+     * The ten new games' cards (48-hikers-games-and-gallery.md, section 9.11).
+     * Ember Watch's Burning, from the game text's "1–2". TODO(wyatt).
+     */
+    dec5: {
+      emberBurning: [1, 2] as readonly [number, number],
+    },
+    /**
      * Which tier a challenge gets (15-challenge-tiers.md, Nov 25): each
      * challenge rolls its tier from its biome's table (Biome 1, 2, 3) when
      * it's placed, as [tier, weight] pairs. Normal is used on Easy, Medium
