@@ -118,7 +118,13 @@ export const SPECIAL_LOOK: Record<SpecialSpace, SpecialLook> = {
     fg: '#F7F1E4',
     tip: 'Narrow Path: only a few hikers fit at once.',
   },
-  mystery: { name: 'Mystery', icon: 'help', bg: '#7A5AA6', fg: '#F7F1E4', tip: 'Mystery' },
+  mystery: {
+    name: 'Mystery',
+    icon: 'help',
+    bg: '#7A5AA6',
+    fg: '#F7F1E4',
+    tip: 'Mystery: contains either a challenge or opportunity of a random tier.',
+  },
 };
 
 export const FEATURE_LOOK: Record<SideFeature, { name: string; icon: IconName; tip: string }> = {

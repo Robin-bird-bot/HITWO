@@ -10,6 +10,7 @@ import type { StorageLike } from './autosave';
 import type { GameStoreHooks, SlotRef } from './gameStore';
 import {
   adoptWaiting,
+  clearSlot,
   deletePass,
   editPass,
   makePass,
@@ -63,6 +64,8 @@ export interface PassStore {
   importCode(read: Extract<CodeRead, { ok: true }>, mode: ImportMode): ImportResult;
   /** A slot's game, read without opening it (for the menu's lines and the slots' art). */
   peekSlot(passId: string, slot: SlotIndex): LoadResult;
+  /** Deletes one slot's hike; the pass's record stays (47, section 15.3). */
+  clearSlot(passId: string, slot: SlotIndex): void;
   /** The game store's hooks: they keep the record. */
   readonly gameHooks: GameStoreHooks;
 }
@@ -157,6 +160,9 @@ export function createPassStore({
       const added = importPass(storage, list, code, mode, rand);
       if (added.ok) commit(added.list);
       return added;
+    },
+    clearSlot(passId, slot) {
+      commit(clearSlot(storage, list, passId, slot));
     },
     peekSlot(passId, slot) {
       const text = readSlotText(storage, passId, slot);

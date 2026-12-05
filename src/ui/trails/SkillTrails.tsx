@@ -36,6 +36,8 @@ import {
   type StepView,
   type TreeView,
 } from './trailsView';
+import { Icon } from '../icons/Icon';
+import { BALANCE } from '../../config/balance';
 import styles from './SkillTrails.module.css';
 
 /** The window's size on the stage (1600 × 1000); full screen fills it. */
@@ -470,18 +472,24 @@ function SidePanel({
         ].join(' · ')}
       </span>
       {/* Every level as a small card, with what's new at it in yellow. */}
-      <div className={styles.sideText}>
+      <div
+        className={styles.sideText}
+        style={
+          {
+            '--learned-text': BALANCE.ui.levelBoxes.learnedText,
+            '--later-text': BALANCE.ui.levelBoxes.laterText,
+          } as CSSProperties
+        }
+      >
         {levelCards(step, lookOnly).map((c) => (
-          <div
-            key={c.n}
-            className={styles.levelCard}
-            data-learned={c.learned || undefined}
-            data-later={c.later || undefined}
-          >
+          <div key={c.n} className={styles.levelCard} data-state={c.state}>
             <span className={styles.levelHead}>
               <span>LEVEL {c.n}</span>
               {c.chip && (
-                <span className={styles.levelChip} data-learned={c.learned || undefined}>
+                <span className={styles.levelChip} data-state={c.state}>
+                  {c.state === 'later' && (
+                    <Icon name="lock" size={10} strokeWidth={2.5} color="currentColor" />
+                  )}
                   {c.chip}
                 </span>
               )}

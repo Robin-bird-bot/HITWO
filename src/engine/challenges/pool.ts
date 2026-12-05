@@ -58,6 +58,8 @@ export function challengeTiles(state: GameState): Tile[] {
         !t.wonder &&
         !t.visited &&
         t.special !== 'opportunity' &&
+        // A Mystery space rolls its own when someone lands (47, section 15.6).
+        t.special !== 'mystery' &&
         !(t.special && BALANCE.challenges.noCardOn.includes(t.special)),
     )
     .sort((a, b) => a.row - b.row || a.col - b.col);

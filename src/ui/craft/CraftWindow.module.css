@@ -675,6 +675,24 @@
   transform: rotateY(180deg);
 }
 
+/* A changed card's ribbon across its back: "CHAOS: NOW A TOOL" (47, section 15.1). */
+.chaosRibbon {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  top: 58%;
+  padding: 7px 4px;
+  color: #1d2220;
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  white-space: nowrap;
+  transform: rotate(-6deg);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
 .higher {
   position: absolute;
   left: 50%;

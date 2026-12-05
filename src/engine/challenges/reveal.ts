@@ -286,6 +286,8 @@ export function revealCardOn(
     return revealWonder(state, tileId, cause) ? tile.wonder.id : undefined;
   }
   if (!tile || tile.visited || !triggers(state, tileId)) return undefined;
+  // A Mystery space stays "?" until someone lands there (47, section 15.6).
+  if (tile.special === 'mystery') return undefined;
   // Picked already but not shown (a Security Camera): show it now.
   if (tile.revealedCard?.hidden) {
     delete tile.revealedCard.hidden;

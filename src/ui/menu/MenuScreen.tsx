@@ -18,7 +18,7 @@ import { BALANCE } from '../../config/balance';
 import { BIOMES } from '../../content/biomes';
 import type { BiomeId } from '../../engine';
 import { passHikerIds, type SlotIndex, type TrailPass } from '../../store/passes';
-import { passStore } from '../app/gameStore';
+import { gameStore, passStore } from '../app/gameStore';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { PassSettings, SettingsWindow } from '../panels/TopBar';
 import { Cap } from '../parchment/Cap';
@@ -318,6 +318,12 @@ export function MenuScreen({
           onClose={() => step('close')}
           onContinue={onContinue}
           onStart={onNewHike}
+          onDelete={(slot) => {
+            // A deleted slot that's still open in the game store lets go of it first.
+            const open = gameStore.where();
+            if (open?.passId === pass.id && open.slot === slot) gameStore.close();
+            passStore.clearSlot(pass.id, slot);
+          }}
         />
       )}
       {win === 'settings' && (

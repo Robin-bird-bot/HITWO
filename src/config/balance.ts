@@ -105,6 +105,13 @@ const BIOME_LINE_KINDS: Partial<Record<BiomeId, Partial<Record<LineKind, number>
   glacierFields: { steep: 2, rough: 1.5 },
 };
 
+/**
+ * A Mystery space (47-opportunities-and-new-challenges.md, section 15.6):
+ * on landing, an opportunity this often (else a challenge), at a random tier
+ * in this range, whatever the biome. Wyatt's numbers.
+ */
+const MYSTERY = { tiers: [1, 3] as const, opportunity: 0.5 };
+
 /** How often each special space appears, once a tile is special. TODO(wyatt): first guess. */
 const SPECIAL_WEIGHTS: Record<SpecialSpace, number> = {
   opportunity: 20,
@@ -160,6 +167,9 @@ export const BALANCE = {
   party: {
     size: 4,
   },
+
+  /** A Mystery space's roll (47, section 15.6). */
+  mystery: MYSTERY,
 
   stats: {
     min: 0,
@@ -6160,6 +6170,12 @@ export const BALANCE = {
     levelRampSeconds: 0.05,
   },
   ui: {
+    /**
+     * The skill tree's level boxes (47-opportunities-and-new-challenges.md,
+     * section 15.2): a learned level's text at this strength, a later one's
+     * at this. TODO(wyatt): [55%] and [70%].
+     */
+    levelBoxes: { learnedText: 0.55, laterText: 0.7 },
     /**
      * The card reveal (47-opportunities-and-new-challenges.md, sections 3.1
      * and 3.4), in seconds from the hiker landing (`map.challengeLand`, which

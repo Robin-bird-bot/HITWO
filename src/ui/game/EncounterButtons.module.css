@@ -1,0 +1,69 @@
+/* The encounter buttons (47, section 15.4): the next-step button's shape, parchment-cream. Stage px. */
+.row {
+  position: absolute;
+  left: 50%;
+  /* Where the next-step button sits (above the map tools), or just above it. */
+  bottom: 96px;
+  z-index: calc(var(--layer-map-ui) + 5);
+  display: flex;
+  gap: 16px;
+  transform: translateX(-50%);
+  animation: slideUp 0.4s cubic-bezier(0.25, 1.4, 0.5, 1) both;
+}
+
+.row[data-raised] {
+  bottom: 196px;
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 360px;
+  height: 72px;
+  padding: 0 24px 0 20px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: #f6eedb;
+  color: var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  cursor: pointer;
+}
+
+.button b {
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 22px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.button:hover,
+.button:focus-visible {
+  background: #fff6e4;
+  outline: none;
+}
+
+.button:active {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+.arrow {
+  margin-left: auto;
+  font-family: var(--font-pixel);
+  font-size: 26px;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 40px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row {
+    animation: none;
+  }
+}

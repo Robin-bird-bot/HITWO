@@ -6,6 +6,8 @@
  * - **New hike:** any slot. Start Here ▶ on an empty or finished one;
  *   Replace ▶ on an unfinished one asks first. The old save goes only when
  *   the new hike starts.
+ * - **Delete** (47-opportunities-and-new-challenges.md, section 15.3): a
+ *   filled slot's DELETE, in both modes, asks first; the pass's record stays.
  */
 import { useState, type CSSProperties } from 'react';
 import { asset } from '../../config/assets';
@@ -14,6 +16,7 @@ import { biome } from '../../content/biomes';
 import type { SlotIndex, TrailPass } from '../../store/passes';
 import { ParchConfirm, ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
+import { Icon } from '../icons/Icon';
 import { portraitSrc } from '../who/passWords';
 import { possessive } from '../who/passActions';
 import { MENU_STILLS } from './menuMaps';
@@ -58,6 +61,7 @@ export function SlotsWindow({
   onClose,
   onContinue,
   onStart,
+  onDelete,
 }: {
   pass: TrailPass;
   views: readonly SlotView[];
@@ -70,9 +74,12 @@ export function SlotsWindow({
   onContinue(slot: SlotIndex): void;
   /** A new hike in this slot (after Replace's question, if it asked). */
   onStart(slot: SlotIndex): void;
+  /** Deletes this slot's hike (after its question). */
+  onDelete(slot: SlotIndex): void;
 }) {
   const [sel, setSel] = useState<SlotIndex | null>(() => startSlot(pass, views, mode));
   const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState<SlotView | null>(null);
   const view = sel === null ? undefined : views[sel];
   const action = mainAction(view, mode);
   const name = possessive(pass.name).toUpperCase();
@@ -95,7 +102,7 @@ export function SlotsWindow({
         title="Pick a Trail Slot"
         box={WIN}
         onClose={onClose}
-        holdEscape={asking}
+        holdEscape={asking || !!deleting}
       >
         <div
           className={styles.slots}
@@ -112,16 +119,28 @@ export function SlotsWindow({
           }}
         >
           {views.map((v) => (
-            <SlotTile
-              key={v.slot}
-              view={v}
-              pass={pass}
-              mode={mode}
-              selected={sel === v.slot}
-              meta={metas.get(slotArtBiome(v, MENU_STILLS))}
-              onPick={() => canPick(v, mode) && setSel(v.slot)}
-              onGo={() => mode === 'continue' && canPick(v, mode) && go(v)}
-            />
+            <div key={v.slot} className={styles.slotBox} data-on={sel === v.slot || undefined}>
+              <SlotTile
+                view={v}
+                pass={pass}
+                mode={mode}
+                selected={sel === v.slot}
+                meta={metas.get(slotArtBiome(v, MENU_STILLS))}
+                onPick={() => canPick(v, mode) && setSel(v.slot)}
+                onGo={() => mode === 'continue' && canPick(v, mode) && go(v)}
+              />
+              {v.kind !== 'empty' && (
+                <button
+                  type="button"
+                  className={`${styles.pix} ${styles.delete}`}
+                  aria-label={`Delete Slot ${v.slot + 1}`}
+                  onClick={() => setDeleting(v)}
+                >
+                  <Icon name="trash" size={14} strokeWidth={2.5} color="currentColor" />
+                  DELETE
+                </button>
+              )}
+            </div>
           ))}
         </div>
         <div className={styles.foot}>
@@ -158,6 +177,24 @@ export function SlotsWindow({
             onStart(view.slot);
           }}
           onCancel={() => setAsking(false)}
+        />
+      )}
+      {deleting && (
+        <ParchConfirm
+          title={`Delete Slot ${deleting.slot + 1}?`}
+          message={`${
+            deleting.state ? `${slotCard(deleting).title}, Day ${deleting.state.day}. ` : ''
+          }It’s gone for good.`}
+          confirmLabel="DELETE"
+          cancelLabel="KEEP IT"
+          confirmColor="#A8322A"
+          onConfirm={() => {
+            const slot = deleting.slot;
+            setDeleting(null);
+            if (sel === slot) setSel(null);
+            onDelete(slot);
+          }}
+          onCancel={() => setDeleting(null)}
         />
       )}
     </>

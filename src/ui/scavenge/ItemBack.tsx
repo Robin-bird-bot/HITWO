@@ -13,14 +13,17 @@ import styles from './ItemBack.module.css';
 
 export function ItemBack({
   type,
+  drink = false,
   width,
   style,
 }: {
   type: ItemType;
+  /** A drink's back (Wine Expert's swapped card). */
+  drink?: boolean;
   width: number;
   style?: CSSProperties;
 }) {
-  const look = deviceLook({ type });
+  const look = deviceLook({ type, ...(drink ? { drink: true } : {}) });
   const k = width / 220;
   const mask = look.icon
     ? `url("${look.icon}") ${look.kind === 'drink' ? 'center / contain' : '50% 40% / 125% 140%'} no-repeat`

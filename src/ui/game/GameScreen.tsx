@@ -194,6 +194,8 @@ import { LoadingScreen } from '../loading/LoadingScreen';
 import { spotlight, spotlightView, stageToClient, type Point } from '../transition/transition';
 import { canOpenBigScreen, dueAfterStation, dueBeforeCheckIn, type ScreenView } from './bigScreens';
 import { NextStepButton } from './NextStepButton';
+import { EncounterButtons } from './EncounterButtons';
+import { encountersFor } from './encounters';
 import { nextStep, useMoveOn } from './nextStep';
 import { STATION_THEME_BY_ID } from '../../content/stations';
 import { HikerPicker } from '../night/HikerPicker';
@@ -2017,6 +2019,19 @@ export function GameScreen({
                     covered={windowOpen || !!loadingBiome}
                     auto={moveOn}
                     onPress={endThePhase}
+                  />
+                )}
+                {/* The Merchant, Trader or Infoboard where the hiker stands (47, section 15.4). */}
+                {view === 'map' && !camp && selected && (
+                  <EncounterButtons
+                    encounters={encountersFor(state, selected)}
+                    at={`${selected.id}@${selected.tileId}`}
+                    covered={windowOpen || !!loadingBiome || !!shopTile || infoboardOpen}
+                    raised={!!nextStep(state)}
+                    onPick={(e) => {
+                      if (e.kind === 'infoboard') openInfoboard();
+                      else setShopTile(selected.tileId);
+                    }}
                   />
                 )}
               </div>

@@ -360,3 +360,46 @@ describe('46 section 3.4: HIKERS n / N', () => {
     expect(n).toBeLessThan(total);
   });
 });
+
+describe('47 section 15.3: deleting a trail slot', () => {
+  it('empties the slot and its save; the other slots and the record stay', () => {
+    const { storage, passes, game } = storeOn();
+    const a = passes.make(input('Wyatt'));
+    if (!a.ok) throw new Error('no pass');
+    game.open(a.pass.id, 0);
+    game.newGame(fixtureGame({ seed: 11 }));
+    game.open(a.pass.id, 1);
+    game.newGame(fixtureGame({ seed: 22 }));
+    const before = passes.getSnapshot().list.passes[0]!;
+    expect(before.slots[1]).not.toBeNull();
+    expect(before.lastSlot).toBe(1);
+    expect(before.record.hikes).toBe(2);
+
+    game.close();
+    passes.clearSlot(a.pass.id, 1);
+    const after = passes.getSnapshot().list.passes[0]!;
+    expect(storage.data.has(slotKey(a.pass.id, 1))).toBe(false);
+    expect(passes.peekSlot(a.pass.id, 1)).toEqual({ ok: false, reason: 'empty' });
+    expect(after.slots[1]).toBeNull();
+    // Slot 1 and the record are untouched; the pass forgets the deleted slot was last played.
+    expect(storage.data.has(slotKey(a.pass.id, 0))).toBe(true);
+    expect(after.slots[0]).toEqual(before.slots[0]);
+    expect(after.record).toEqual(before.record);
+    expect(after.lastSlot).toBeNull();
+    // It's saved: a fresh read sees the same.
+    const reread = readPasses(storage, NOW);
+    expect(reread.list.passes[0]?.slots[1]).toBeNull();
+  });
+
+  it('deleting another slot keeps the last played', () => {
+    const { passes, game } = storeOn();
+    const a = passes.make(input('Wyatt'));
+    if (!a.ok) throw new Error('no pass');
+    game.open(a.pass.id, 0);
+    game.newGame(fixtureGame({ seed: 11 }));
+    game.open(a.pass.id, 2);
+    game.newGame(fixtureGame({ seed: 33 }));
+    passes.clearSlot(a.pass.id, 0);
+    expect(passes.getSnapshot().list.passes[0]!.lastSlot).toBe(2);
+  });
+});
