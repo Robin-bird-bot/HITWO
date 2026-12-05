@@ -1248,12 +1248,16 @@ export const BALANCE = {
      * What a step costs, unless the step sets its own: Tier 2, Tier 3, and
      * another tree's Tier 1. `level`: pressing a learned step again for its
      * next level (26-fixes-and-wyatt-trees.md, section 5.1). Tier II and III
-     * cost more since Phase 12g (44-phase-12g.md, section 14.2).
-     * TODO(wyatt): [2], [3], [2] and [1].
+     * cost more since Phase 12g (44-phase-12g.md, section 14.2). Tier 4
+     * since Dec 5 (48-hikers-games-and-gallery.md, section 2).
+     * TODO(wyatt): [2], [3], [4], [2] and [1].
      */
-    cost: { tier2: 2, tier3: 3, openTree: 2, level: 1 },
-    /** The party level each tier needs (Tier 1: any). */
-    unlockLevel: { 2: 2, 3: 4 },
+    cost: { tier2: 2, tier3: 3, tier4: 4, openTree: 2, level: 1 },
+    /**
+     * The party level each tier needs (Tier 1: any). Tier 4 at level 6:
+     * Wyatt's answer, Dec 5 (he first said 4, which Tier 3 already needs).
+     */
+    unlockLevel: { 2: 2, 3: 4, 4: 6 },
     /**
      * The steps' own numbers (38-hiker-trees.md). An array is a step's value
      * at its levels 1, 2, 3…; every bracketed number is a first guess.
@@ -1567,6 +1571,29 @@ export const BALANCE = {
     languageTeacher: { xp: [1, 2, 3] as readonly number[] },
     languageTeacherII: { phases: [1, 2, 3] as readonly number[] },
     familyGathering: { phases: 1 },
+
+    // ── Kai (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    kai: {},
+    // ── Boss & Gracie (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    bossGracie: {},
+    // ── Loki (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    loki: {},
+
+    // ── Melissa (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    melissa: {},
+    // ── Jackson (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    jackson: {},
+    // ── Nosework Ellie (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    noseworkEllie: {},
+    // ── Agility Finn (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    agilityFinn: {},
+
+    // ── Madeline (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    madeline: {},
+    // ── Ben (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    ben: {},
+    // ── Coco (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
+    coco: {},
   },
 
   /**
@@ -1657,8 +1684,13 @@ export const BALANCE = {
 
   /** Condition numbers from 02-traits-and-conditions.md (Phase 6). */
   conditions: {
-    /** Sleepy, Nauseous, Bored, Sated, Energized: the stat change while it lasts. */
-    shift: { sleepy: -2, nauseous: -2, bored: -2, sated: 1, energized: 1 },
+    /**
+     * Sleepy, Nauseous, Bored, Sated: the stat change while it lasts.
+     * Energized has none since Dec 5: its stacks pay Energy costs instead.
+     */
+    shift: { sleepy: -2, nauseous: -2, bored: -2, sated: 1 },
+    /** Energized's stacks on the Energy bar (48-hikers-games-and-gallery.md, section 3). TODO(wyatt): [#E9B44C]. */
+    energized: { color: '#E9B44C' },
     /** "Can't go above": Dejected (Morale), Inappetent (Appetite), Buzzed (Energy). */
     caps: { dejected: 5, inappetent: 7, buzzed: 7 },
     /** Strained: extra Energy lost each time. Happy (Inspired before 12g): extra Morale gained each time. */

@@ -890,6 +890,12 @@ button.tab:hover {
   gap: 4px;
 }
 
+/* A path with a Tier 4 (48-hikers-games-and-gallery.md, section 2): four stamps. */
+.prow[data-steps='4'] {
+  grid-template-columns: 50px repeat(4, minmax(0, 1fr));
+  gap: 3px;
+}
+
 .pathBadge {
   min-width: 0;
   display: flex;

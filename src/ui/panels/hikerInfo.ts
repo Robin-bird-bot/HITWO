@@ -9,6 +9,7 @@ import { BALANCE } from '../../config/balance';
 import {
   adjacentTileIds,
   blockedByStatus,
+  stackEnergy,
   bringReach,
   firesFree,
   tileDistance,
@@ -100,12 +101,22 @@ export function barColor(stat: BarStat, value: number): string {
 export function hikerBars(
   state: GameState,
   h: Hiker,
-): { stat: BarStat; value: number; max: number }[] {
-  const bar = (stat: StatName) => ({ stat, value: h.stats[stat], max: statMax(state, h, stat) });
+): { stat: BarStat; value: number; max: number; stacks?: number }[] {
+  // Energized's stacks show past the Energy (48-hikers-games-and-gallery.md, section 3).
+  const stacks = stackEnergy(h);
+  const bar = (stat: StatName) => ({
+    stat,
+    value: h.stats[stat],
+    max: statMax(state, h, stat),
+    ...(stat === 'energy' && stacks > 0 ? { stacks } : {}),
+  });
   if (h.family !== 'plush') return STAT_NAMES.map(bar);
   // Stuffing is kept in both Energy and Appetite; they always match.
   return [{ ...bar('energy'), stat: 'stuffing' }, bar('morale')];
 }
+
+/** The Energy bar's Energized line: "ENERGIZED ×2 (pays first)". */
+export const energizedNote = (stacks: number): string => `ENERGIZED ×${stacks} (pays first)`;
 
 /** The next threshold for a stat, or the state it's in. */
 export function statNote(stat: BarStat, value: number): string {

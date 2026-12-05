@@ -178,7 +178,7 @@ export { tendAmount, tendCost, tendableNodes } from './actions/tend';
 export { blockedByStatus, withoutStatus } from './status';
 export { amount, rangeAt, rollCard, scaledRange, type CardRolls } from './challenges/rolls';
 export { notPlayableYet, pickForTile, type Picked } from './challenges/pick';
-export { hasCondition } from './conditions';
+export { hasCondition, spendableEnergy, stackEnergy } from './conditions';
 export type * from './challenges/types';
 export {
   challengeHikers,

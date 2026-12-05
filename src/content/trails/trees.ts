@@ -1,7 +1,7 @@
 /**
- * Skill Trails (38-hiker-trees.md, Phase 12c; 09-hikers.md before it): 10
- * hikers' trees. Each hiker has 3 Paths, one per class; each Path has 3
- * steps. A step adds a new trait or upgrades one the hiker has: the upgrade
+ * Skill Trails (38-hiker-trees.md, Phase 12c; 09-hikers.md before it): the
+ * designed hikers' trees. Each hiker has 2 or 3 Paths, one per class; each
+ * Path has 3 or 4 steps (48-hikers-games-and-gallery.md, section 2). A step adds a new trait or upgrades one the hiker has: the upgrade
  * adds to it, and the earlier step keeps its level (rule 3), so an upgrade's
  * effect reads the earlier step's level.
  *
@@ -11,131 +11,23 @@
  * `changed` names the parts of an upgrade's text that changed from the tier
  * before (shown in yellow).
  */
-import { BALANCE } from '../../config/balance';
-import type { ClassId, MoraleTypeId } from '../../engine/types';
-import { treeName } from '../classes';
+import {
+  at,
+  B,
+  lv,
+  lvt,
+  pct,
+  step,
+  tree,
+  type HikerTrees,
+  type TrailStep,
+  type Tree,
+} from './treeKit';
+import { TREES_DEC5_A } from './treesDec5a';
+import { TREES_DEC5_B } from './treesDec5b';
+import { TREES_DEC5_C } from './treesDec5c';
 
-const B = BALANCE.trails;
-const pct = (n: number) => `${Math.round(n * 100)}%`;
-
-/** Always on, a button with limited uses, a switch, or a gift when learned. */
-export type StepKind = 'passive' | 'usable' | 'toggle' | 'grant';
-
-export interface TrailStep {
-  id: string;
-  tier: 1 | 2 | 3;
-  name: string;
-  step: 'new' | 'upgrade';
-  kind: StepKind;
-  /** An upgrade: the step whose trait it replaces. */
-  upgrades?: string;
-  /** What it does (every kind but toggles). */
-  text?: string;
-  /** A toggle: what it does when on, and when off. */
-  on?: string;
-  off?: string;
-  /** Parts of the text that changed from the tier before (exact substrings of text, on or off). */
-  changed?: readonly string[];
-  /** A gift picked at the start of a run reads like this. */
-  startText?: string;
-  /** "1 per day", for a usable step. */
-  uses?: string;
-  /** Its own cost in points, when it isn't the tier's (Wyatt wants per-step costs later). */
-  cost?: number;
-  /**
-   * Levels past the first (26-fixes-and-wyatt-trees.md, section 5.1): once
-   * learned, pressing the step again raises it to the next one.
-   */
-  levels?: readonly StepLevel[];
-  /** A toggle that starts off (Minigame Master); every other toggle starts on. */
-  startsOff?: true;
-}
-
-/** A step's next level: what it does then, the words that changed, and its cost. */
-export interface StepLevel {
-  text?: string;
-  /** A toggle: what it does when on (and off, if that changes too). */
-  on?: string;
-  off?: string;
-  /** Parts of this level's text that changed from the level before. */
-  changed?: readonly string[];
-  /** Its own cost in points, when it isn't BALANCE.trails.cost.level. */
-  cost?: number;
-}
-
-/** How many levels a step has (1 for a step without levels). */
-export const levelCount = (step: Pick<TrailStep, 'levels'>): number =>
-  1 + (step.levels?.length ?? 0);
-
-/** The level a hiker has a step at: 0 when not learned, 1 when learned, more when pressed again. */
-export function stepLevelOf(
-  h: { trails?: { learned: readonly string[]; levels?: Partial<Record<string, number>> } },
-  stepId: string,
-): number {
-  if (!h.trails?.learned.includes(stepId)) return 0;
-  return h.trails.levels?.[stepId] ?? 1;
-}
-
-/** A step's words at a level (1 is the step itself). */
-export function atLevel(
-  step: TrailStep,
-  level: number,
-): Pick<TrailStep, 'text' | 'on' | 'off' | 'changed'> {
-  const extra = level > 1 ? step.levels?.[level - 2] : undefined;
-  if (!extra) return step;
-  return {
-    ...((extra.text ?? step.text) ? { text: extra.text ?? step.text } : {}),
-    ...((extra.on ?? step.on) ? { on: extra.on ?? step.on } : {}),
-    ...((extra.off ?? step.off) ? { off: extra.off ?? step.off } : {}),
-    ...(extra.changed ? { changed: extra.changed } : {}),
-  };
-}
-
-export interface Tree {
-  id: string;
-  cls: ClassId;
-  /** "Leader Trail". */
-  name: string;
-  steps: readonly [TrailStep, TrailStep, TrailStep];
-}
-
-export interface HikerTrees {
-  /** The roster id. */
-  hikerId: string;
-  moraleType: MoraleTypeId;
-  trees: readonly [Tree, Tree, Tree];
-}
-
-const tree = (
-  id: string,
-  cls: ClassId,
-  steps: readonly [TrailStep, TrailStep, TrailStep],
-): Tree => ({ id, cls, name: treeName(cls), steps });
-
-/** A step, its id from the tree's and its tier. */
-const step =
-  (treeId: string) =>
-  (tier: 1 | 2 | 3, name: string, rest: Omit<TrailStep, 'id' | 'tier' | 'name'>): TrailStep => ({
-    id: `${treeId}-t${tier}`,
-    tier,
-    name,
-    ...rest,
-  });
-
-/** A level's words, with the part that changed highlighted. */
-const lv = (text: string, changed?: string): StepLevel => ({
-  text,
-  ...(changed ? { changed: [changed] } : {}),
-});
-/** A toggle's level: its on and off words. */
-const lvt = (on: string, off: string, changed?: string): StepLevel => ({
-  on,
-  off,
-  ...(changed ? { changed: [changed] } : {}),
-});
-/** The words for a value at a step's level, from a BALANCE array. */
-const at = (values: readonly number[], level: number): number =>
-  values[Math.min(level, values.length) - 1] ?? 0;
+export * from './treeKit';
 
 const finnLeader = step('finn-leader');
 const finnFollower = step('finn-follower');
@@ -2195,21 +2087,49 @@ export const HIKER_TREES: readonly HikerTrees[] = [
       ]),
     ],
   },
+  // Dec 5 (48-hikers-games-and-gallery.md, section 4), in the spec's order.
+  ...TREES_DEC5_A,
+  ...TREES_DEC5_B,
+  ...TREES_DEC5_C,
 ];
 
 export const TREES_BY_HIKER: ReadonlyMap<string, HikerTrees> = new Map(
   HIKER_TREES.map((h) => [h.hikerId, h]),
 );
 
-/** Every step, with its tree and hiker, by step id. */
-export const STEPS: ReadonlyMap<string, { step: TrailStep; tree: Tree; hiker: HikerTrees }> =
-  new Map(
-    HIKER_TREES.flatMap((hiker) =>
-      hiker.trees.flatMap((tree) =>
-        tree.steps.map((s) => [s.id, { step: s, tree, hiker }] as const),
-      ),
-    ),
-  );
+/**
+ * Every step, with its tree and the first hiker who has it, by step id. A
+ * shared path (Nose for Trouble) is listed once: `owners` has everyone.
+ */
+export const STEPS: ReadonlyMap<
+  string,
+  { step: TrailStep; tree: Tree; hiker: HikerTrees; owners: readonly string[] }
+> = new Map(
+  (() => {
+    const out = new Map<
+      string,
+      { step: TrailStep; tree: Tree; hiker: HikerTrees; owners: string[] }
+    >();
+    for (const hiker of HIKER_TREES)
+      for (const t of hiker.trees)
+        for (const s of t.steps) {
+          const had = out.get(s.id);
+          if (had) had.owners.push(hiker.hikerId);
+          else out.set(s.id, { step: s, tree: t, hiker, owners: [hiker.hikerId] });
+        }
+    return out;
+  })(),
+);
+
+/** Does this hiker's trees hold this step? */
+export const hasStep = (trees: HikerTrees, stepId: string): boolean =>
+  trees.trees.some((t) => t.steps.some((s) => s.id === stepId));
+
+/** The other path a shared Tier 4 needs, and its Tier 3. */
+export function joinedThird(trees: HikerTrees, s: TrailStep): TrailStep | undefined {
+  if (!s.joins) return undefined;
+  return trees.trees.find((t) => t.id === s.joins)?.steps[2];
+}
 
 /** The hikers who have trees (every other hiker is locked for now; Duke stays locked). */
 export const DESIGNED_HIKERS: readonly string[] = HIKER_TREES.map((h) => h.hikerId);

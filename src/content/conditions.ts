@@ -38,6 +38,11 @@ export interface ConditionDef {
   };
   /** The hiker's next action doesn't use their action (Motivated), and this ends. */
   freeAction?: true;
+  /**
+   * Its stacks pay for Energy costs first, 1 Energy each, and getting it
+   * again adds stacks; it ends when they're used (Energized, Dec 5).
+   */
+  paysEnergy?: true;
   /** Takes a node, like Allergies (Forest). */
   takesNode?: true;
   /** Getting this again turns it into another condition (Wet → Soaked, Wyatt Nov 5). */
@@ -433,8 +438,9 @@ const LIST: ConditionDef[] = [
     id: 'energized',
     name: 'Energized',
     kind: 'positive',
-    text: '+1 Energy while it lasts.',
-    shift: { energy: C.shift.energized },
+    // 48-hikers-games-and-gallery.md, section 3: stacks that pay first, no +1 Energy.
+    text: 'Each stack pays 1 Energy of a cost, before your own Energy.',
+    paysEnergy: true,
   },
   {
     id: 'lucky',

@@ -427,8 +427,9 @@ describe('accomplishing a Wonder', () => {
     place(giant, 'ash', 'M', { energy: 4 });
     showing(giant, 'sleeping-giant', [{ index: 1 }]);
     const woke = run(giant, accomplish({ ash: { reward: 0 } }));
-    // 4, +1 from Energized itself (Phase 6), +5 from the reward.
-    expect(hiker(woke, 'ash').stats.energy).toBe(10);
+    // 4, +5 from the reward; Energized adds a stack now, not Energy (48, section 3).
+    expect(hiker(woke, 'ash').stats.energy).toBe(9);
+    expect(hiker(woke, 'ash').conditions.find((c) => c.id === 'energized')?.stacks ?? 1).toBe(1);
     expect(hiker(woke, 'ash').conditions.map((c) => c.id)).toContain('energized');
     const bigger = run(giant, accomplish({ ash: { reward: 2 } }));
     const ash = hiker(bigger, 'ash');

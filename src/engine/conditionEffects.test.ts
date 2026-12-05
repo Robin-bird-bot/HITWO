@@ -47,16 +47,13 @@ describe('stat changes while a condition lasts (given back when it ends)', () =>
     expect(ash(next).stats.appetite).toBe(10);
   });
 
-  it('Energized can push past 10, and takes its +1 back when it ends, never below 0', () => {
+  it('Energized gives no Energy since Dec 5: its stacks pay costs instead (energized.test.ts)', () => {
     const s = fixtureGame();
+    const before = ash(s).stats.energy;
     addCondition(s, ash(s), 'energized', 1, 'days', 'test');
-    expect(ash(s).stats.energy).toBe(11);
-    changeStat(s, ash(s), 'energy', -10, 'test');
-    expect(ash(s).stats.energy).toBe(1);
+    expect(ash(s).stats.energy).toBe(before);
     removeCondition(s, ash(s), 'energized');
-    expect(ash(s).stats.energy).toBe(0);
-    // Taking it back isn't an injury.
-    expect(ash(s).injuries).toBe(0);
+    expect(ash(s).stats.energy).toBe(before);
   });
 
   it('Sated +1 Appetite, Bored −2 Morale', () => {

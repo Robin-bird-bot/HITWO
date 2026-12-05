@@ -14,6 +14,7 @@ import {
   type RosterHiker,
 } from './roster';
 import { TRAIT_LIST, TRAITS } from './traits';
+import { DESIGNED_HIKERS } from './trails/trees';
 import DOC from '../../docs/design/07-characters.md?raw';
 import UPDATE from '../../docs/UPDATE-2026-11-20-phase-10b.md?raw';
 import PHASE_12G from '../../docs/design/44-phase-12g.md?raw';
@@ -381,10 +382,12 @@ describe('the roster’s rules', () => {
     expect(blockedBy(['grinch'], 'cody')).toBeUndefined();
   });
 
-  it('only the 17 hikers with Skill Trails can join; everyone else is locked (Phase 12g)', () => {
+  it('only the hikers with Skill Trails can join; everyone else is locked (Phase 12g, Dec 5)', () => {
     const open = ROSTER.filter((h) => !h.locked).map((h) => h.id);
-    expect(open.sort()).toEqual(
-      [
+    expect(open.sort()).toEqual([...DESIGNED_HIKERS].sort());
+    // Phase 12g's 17 are among them.
+    expect(open).toEqual(
+      expect.arrayContaining([
         'anni',
         'catie',
         'erin',
@@ -402,9 +405,9 @@ describe('the roster’s rules', () => {
         'pearl',
         'scarlet',
         'wyatt',
-      ].sort(),
+      ]),
     );
-    expect(canJoin([], 'kai')).toBe(false);
+    expect(canJoin([], 'muffin')).toBe(false);
     expect(canJoin([], 'duke')).toBe(true);
     expect(canJoin([], 'finn')).toBe(true);
     expect(canJoin(['finn'], 'finn')).toBe(false);

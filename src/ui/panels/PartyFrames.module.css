@@ -346,7 +346,7 @@
 .bar {
   position: relative;
   display: grid;
-  grid-template-columns: 14px 1fr 20px;
+  grid-template-columns: 14px 1fr minmax(20px, auto);
   align-items: center;
   gap: 6px;
   color: var(--ink-2);
@@ -410,6 +410,24 @@
 
 .bar[data-penalty='2'] b {
   color: #c0392b;
+}
+
+/* Energized's stacks (48-hikers-games-and-gallery.md, section 3): gold segments past the Energy, spent first. */
+.stacks {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--gold) 0 calc(var(--seg) - 1.5px),
+    var(--ink) calc(var(--seg) - 1.5px) var(--seg)
+  );
+  transition:
+    left 0.35s,
+    width 0.35s;
+}
+
+.plus {
+  margin-left: 1px;
+  font-style: normal;
+  color: #a2700f;
 }
 
 .notch {

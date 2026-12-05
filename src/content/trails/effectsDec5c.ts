@@ -1,0 +1,7 @@
+/**
+ * What the Dec 5 hikers' steps do (48-hikers-games-and-gallery.md, section
+ * 4): Madeline, Ben and Coco. Their trees are in treesDec5c.ts.
+ */
+import type { StepEffect } from './effects';
+
+export const STEP_EFFECTS_DEC5_C: Readonly<Record<string, StepEffect>> = {};

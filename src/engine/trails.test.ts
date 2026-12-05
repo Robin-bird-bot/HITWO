@@ -15,9 +15,14 @@ const B = BALANCE.trails;
 const learn = (hikerId: string, stepId: string): Action => ({ type: 'learnStep', hikerId, stepId });
 
 describe('the trees', () => {
-  it('17 hikers, 3 trees each, 3 steps each: 153 steps, each one a trait (Phase 12g)', () => {
-    expect(HIKER_TREES).toHaveLength(17);
-    expect(STEPS.size).toBe(153);
+  it('Phase 12g’s 17 hikers have 3 trees of 3 steps; every step is a trait', () => {
+    const old = HIKER_TREES.slice(0, 17);
+    expect(old.flatMap((h) => h.trees.flatMap((t) => t.steps))).toHaveLength(153);
+    // Every step once, a shared path's included (Nose for Trouble).
+    const ids = new Set(
+      HIKER_TREES.flatMap((h) => h.trees.flatMap((t) => t.steps.map((x) => x.id))),
+    );
+    expect(STEPS.size).toBe(ids.size);
     for (const { step } of STEPS.values()) {
       expect(TRAITS[step.id]?.name, step.id).toBe(step.name);
       // An upgrade replaces a step in its own tree, below it.

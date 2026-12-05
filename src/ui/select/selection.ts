@@ -59,7 +59,7 @@ export function randomStarts(party: Party, starts: Starts, rand: () => number): 
   for (const id of members(party)) {
     const trees = TREES_BY_HIKER.get(id)?.trees;
     if (!trees || next[id]) continue;
-    next[id] = trees[Math.floor(rand() * trees.length)]?.id ?? trees[0].id;
+    next[id] = trees[Math.floor(rand() * trees.length)]?.id ?? trees[0]!.id;
   }
   return next;
 }

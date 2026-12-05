@@ -24,8 +24,13 @@ function learn(s: GameState, hikerId: string, ...stepIds: string[]): GameState {
 }
 
 describe('every tree (38-hiker-trees.md)', () => {
-  it('17 hikers (Phase 12g), each with 3 Paths of 3 steps, valid classes, a morale type and unique ids', () => {
-    expect(HIKER_TREES.map((h) => h.hikerId).sort()).toEqual(
+  it('every hiker with trees: 2 or 3 Paths of 3 or 4 steps (48, section 2), valid classes, a morale type and unique ids', () => {
+    // The 17 from Phase 12g, and the Dec 5 hikers after them.
+    expect(
+      HIKER_TREES.slice(0, 17)
+        .map((h) => h.hikerId)
+        .sort(),
+    ).toEqual(
       [
         'anni',
         'catie',
@@ -47,12 +52,17 @@ describe('every tree (38-hiker-trees.md)', () => {
       ].sort(),
     );
     const ids = new Set<string>();
-    for (const h of HIKER_TREES) {
+    for (const [i, h] of HIKER_TREES.entries()) {
       expect(h.moraleType, h.hikerId).toBeTruthy();
-      expect(h.trees).toHaveLength(3);
+      // Phase 12g's 17 have 3 Paths of 3 steps.
+      if (i < 17) expect(h.trees).toHaveLength(3);
+      expect([2, 3], h.hikerId).toContain(h.trees.length);
       for (const t of h.trees) {
         expect(CLASS_IDS).toContain(t.cls);
-        expect(t.steps).toHaveLength(3);
+        if (i < 17) expect(t.steps).toHaveLength(3);
+        expect([3, 4], t.id).toContain(t.steps.length);
+        // A shared path (Nose for Trouble) is checked once.
+        if (HIKER_TREES.slice(0, i).some((o) => o.trees.some((x) => x.id === t.id))) continue;
         // Every tree is a Path (rule 6).
         expect(t.name).toBe(treeName(t.cls));
         expect(t.name.endsWith(' Path'), t.name).toBe(true);
@@ -75,7 +85,7 @@ describe('every tree (38-hiker-trees.md)', () => {
   it('the 4 Phase 12c hikers can be picked, and Duke and Brutus since Phase 12e', () => {
     for (const id of ['cody', 'grandpaSherman', 'pearl', 'scarlet', 'duke', 'brutus'])
       expect(isPlayable(id), id).toBe(true);
-    expect(isPlayable('kai')).toBe(false);
+    expect(isPlayable('muffin')).toBe(false);
   });
 
   it('Gdog: Chef, Crafter and (since Phase 12e) Tailor', () => {

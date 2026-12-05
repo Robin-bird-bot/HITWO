@@ -322,11 +322,11 @@ function singer(label: string, reach: 0 | 1): AbilityDef {
     limit: { per: 'day', uses: 1 },
     validate: (ctx) => {
       const energy = atLv(ctx, SINGER_ID, B.singer.energy);
-      return ctx.self.stats.energy < energy ? `Needs ${energy} Energy.` : undefined;
+      return ctx.spendable(ctx.self) < energy ? `Needs ${energy} Energy.` : undefined;
     },
     apply(ctx) {
       const energy = atLv(ctx, SINGER_ID, B.singer.energy);
-      if (energy) ctx.changeStat(ctx.self, 'energy', -energy, label);
+      if (energy) ctx.payEnergy(ctx.self, energy, label);
       const morale = atLv(ctx, SINGER_ID, B.singer.morale);
       const luck = reach === 1 && stepLevelOf(ctx.self, SINGER_II_ID) >= 2;
       const near = ctx.state.hikers.filter(
@@ -369,13 +369,13 @@ function agilityClass(label: string, energyOf: (ctx: QueryContext) => number): A
         .map((h) => ({ id: h.id, label: h.name })),
     validate: (ctx) => {
       const energy = energyOf(ctx);
-      return energy && ctx.self.stats.energy < energy ? `Needs ${energy} Energy.` : undefined;
+      return energy && ctx.spendable(ctx.self) < energy ? `Needs ${energy} Energy.` : undefined;
     },
     apply(ctx, choice) {
       const dog = ctx.state.hikers.find((h) => h.id === choice);
       if (!dog) return;
       const energy = energyOf(ctx);
-      if (energy) ctx.changeStat(ctx.self, 'energy', -energy, label);
+      if (energy) ctx.payEnergy(ctx.self, energy, label);
       ctx.refundAction(dog, label);
     },
   };
@@ -657,8 +657,8 @@ const minigameMaster: Hooks['onMinigameOpen'] = (_e, ctx) => {
   const energy = B.minigameMaster.energy[at] ?? B.minigameMaster.energy[0]!;
   const uses = B.minigameMaster.uses[at] ?? 1;
   if (ctx.used(ctx.self, 'minigameMaster', 'biome') >= uses) return false;
-  if (ctx.self.stats.energy < energy) return false;
-  ctx.changeStat(ctx.self, 'energy', -energy, 'Minigame Master');
+  if (ctx.spendable(ctx.self) < energy) return false;
+  ctx.payEnergy(ctx.self, energy, 'Minigame Master');
   ctx.tally(ctx.self, 'minigameMaster', 1, 'biome');
   ctx.switchOff(MINIGAME_MASTER);
   ctx.note(ctx.self, 'Minigame Master', 'Passed the minigame challenge without playing.');
@@ -1631,10 +1631,10 @@ const traveller: AbilityDef = {
   limit: { per: 'phase', uses: 1 },
   validate: (ctx) => {
     const energy = travellerCost(ctx);
-    return ctx.self.stats.energy < energy ? `Needs ${energy} Energy.` : undefined;
+    return ctx.spendable(ctx.self) < energy ? `Needs ${energy} Energy.` : undefined;
   },
   apply(ctx) {
-    ctx.changeStat(ctx.self, 'energy', -travellerCost(ctx), 'Traveller');
+    ctx.payEnergy(ctx.self, travellerCost(ctx), 'Traveller');
     ctx.tally(ctx.self, 'travellerReady', 1, 'phase');
     ctx.note(ctx.self, 'Traveller', `${ctx.self.name} can move again this phase.`);
   },
@@ -1651,7 +1651,7 @@ const travellerII: Hooks = {
   holdsArrival: (_e, ctx) =>
     ctx.state.phase !== 'night' &&
     ctx.used(ctx.self, 'travellerReady', 'phase') === 0 &&
-    ctx.self.stats.energy >= travellerCost(ctx),
+    ctx.spendable(ctx.self) >= travellerCost(ctx),
 };
 const planeTicket: AbilityDef = {
   id: 'planeTicket',
@@ -1677,7 +1677,7 @@ const planeTicket: AbilityDef = {
   },
   validate: (ctx, choice) => {
     const energy = atLv(ctx, PLANE, B.planeTicket.energy);
-    if (ctx.self.stats.energy < energy) return `Needs ${energy} Energy.`;
+    if (ctx.spendable(ctx.self) < energy) return `Needs ${energy} Energy.`;
     if (
       choice &&
       !ctx.state.hikers.some(
@@ -1690,7 +1690,7 @@ const planeTicket: AbilityDef = {
   },
   apply(ctx, choice) {
     if (!choice) return;
-    ctx.changeStat(ctx.self, 'energy', -atLv(ctx, PLANE, B.planeTicket.energy), 'Plane Ticket');
+    ctx.payEnergy(ctx.self, atLv(ctx, PLANE, B.planeTicket.energy), 'Plane Ticket');
     ctx.moveHiker(ctx.self, choice, 'Plane Ticket');
   },
 };

@@ -35,7 +35,7 @@ import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 39;
+export const SAVE_VERSION = 40;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -202,6 +202,22 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // Dec 5 (48-hikers-games-and-gallery.md, section 6): four cards renamed, so
   // their ids (made from their names) change wherever a save holds one.
   38: (save) => renameCards(save, RENAMED_CARDS),
+  // Dec 5 (48-hikers-games-and-gallery.md, section 3): Energized no longer
+  // gives +1 Energy; its stacks pay Energy costs first. A hiker who has it
+  // gives back what it gave (never below 0) and keeps a stack for each one.
+  39: (save) => {
+    const state = save as unknown as GameState;
+    for (const h of state.hikers ?? []) {
+      for (const c of h.conditions ?? []) {
+        if (c.id !== 'energized') continue;
+        const gave = c.applied?.energy ?? 0;
+        if (gave > 0) h.stats.energy = Math.max(0, h.stats.energy - gave);
+        delete c.applied;
+        c.stacks = Math.max(1, c.stacks ?? 1);
+      }
+    }
+    return save;
+  },
 };
 
 /**
@@ -299,8 +315,8 @@ function phase12eTrees(save: SaveData): SaveData {
     const learned = h.trails.learned.filter((id) => !gone.includes(id));
     // Their starting step was on a changed path: that path's new Tier I starts them, free.
     if (first && gone.includes(first)) {
-      const start = trees.trees.find((t) => t.id === paths[treeOf(first)]) ?? trees.trees[0];
-      learned.unshift(start.steps[0].id);
+      const start = trees.trees.find((t) => t.id === paths[treeOf(first)]) ?? trees.trees[0]!;
+      learned.unshift(start.steps[0]!.id);
     }
     // Only their free start, which stays as it was: nothing to reset.
     const same =
@@ -379,10 +395,10 @@ function resetAllTrails(save: SaveData): SaveData {
       refund += e.cost;
     }
     const first = h.trails?.learned[0];
-    const startTree = trees.trees.find((t) => first?.startsWith(`${t.id}-`)) ?? trees.trees[0];
+    const startTree = trees.trees.find((t) => first?.startsWith(`${t.id}-`)) ?? trees.trees[0]!;
     h.classes = trees.trees.map((t) => t.cls);
     h.moraleType = trees.moraleType;
-    h.trails = { learned: [startTree.steps[0].id] };
+    h.trails = { learned: [startTree.steps[0]!.id] };
     syncTrailSlots(h);
   }
   if (refund) {
@@ -480,7 +496,7 @@ function skillTrails(save: SaveData): SaveData {
     const rest = { ...h };
     delete rest.pendingLevels;
     if (!trees) return rest;
-    const first = trees.trees[0].steps[0].id;
+    const first = trees.trees[0]!.steps[0]!.id;
     return {
       ...rest,
       classes: trees.trees.map((t) => t.cls),
@@ -883,8 +899,8 @@ function wyattTrees(save: SaveData): SaveData {
     if (!h.trails.learned.length) {
       // Their starting step went: the tree that took its place starts them, free.
       const tree = REPLACED[gone[0]!.replace(/-t\d$/, '')];
-      const first = trees.trees.find((t) => t.id === tree) ?? trees.trees[0];
-      h.trails.learned = [first.steps[0].id];
+      const first = trees.trees.find((t) => t.id === tree) ?? trees.trees[0]!;
+      h.trails.learned = [first.steps[0]!.id];
     }
     syncTrailSlots(h);
   }

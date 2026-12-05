@@ -232,6 +232,11 @@
   stroke-dasharray: 9 9;
 }
 
+/* Tier 4 (48-hikers-games-and-gallery.md, section 2): a heavier trail into the fourth stop. */
+.trail[data-tier='4'] {
+  stroke-width: 8;
+}
+
 /* The dashes move slowly up the trail. */
 @keyframes march {
   to {
@@ -727,4 +732,23 @@
   font-size: 11px;
   letter-spacing: 0.08em;
   white-space: nowrap;
+}
+
+/* Tier 4: a bigger badge with a heavier, double ring. */
+.step[data-tier='4'] {
+  transform: translate(-50%, -40px);
+}
+
+.step[data-tier='4'] .face {
+  box-shadow:
+    0 0 0 3px var(--c),
+    0 0 0 6px #121614,
+    0 0 0 9px var(--c);
+}
+
+.step[data-tier='4'] .icon[data-dim] .face {
+  box-shadow:
+    0 0 0 3px #3a4440,
+    0 0 0 6px #121614,
+    0 0 0 9px #3a4440;
 }

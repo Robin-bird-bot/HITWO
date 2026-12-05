@@ -1,6 +1,6 @@
 import { rollTrailShop } from '../station/trail';
 import { CONDITIONS } from '../../content/conditions';
-import { removeCondition } from '../conditions';
+import { payEnergy, removeCondition } from '../conditions';
 import { canActReason, waivesAppetite } from '../effects';
 import { pushEvent } from '../log';
 import { changeStat } from '../stats';
@@ -69,7 +69,8 @@ export function payCost(state: GameState, hiker: Hiker, cost: StatAmounts, cause
     });
   }
   changeStat(state, hiker, 'appetite', waived ? 0 : -cost.appetite, cause);
-  changeStat(state, hiker, 'energy', -cost.energy, cause);
+  // Energized's stacks pay first (48-hikers-games-and-gallery.md, section 3).
+  payEnergy(state, hiker, cost.energy, cause);
   changeStat(state, hiker, 'morale', -cost.morale, cause);
 }
 

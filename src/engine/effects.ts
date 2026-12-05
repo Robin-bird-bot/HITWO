@@ -16,8 +16,10 @@ import { tagTeamSide } from '../content/traits/special';
 import {
   addCondition,
   addStacks,
+  payEnergy,
   removeCondition,
   shortenCondition,
+  spendableEnergy,
   takeCondition,
 } from './conditions';
 import { revealCardOn } from './challenges/reveal';
@@ -263,6 +265,8 @@ export interface QueryContext {
   clothesWorn(hiker: Hiker): number;
   /** The hiker's instance of a condition, if they have it (its stacks, node, time left). */
   condition(hiker: Hiker, id: string): ConditionInstance | undefined;
+  /** The Energy a hiker can spend on a cost: their own plus Energized's stacks. */
+  spendable(hiker: Hiker): number;
   /** A running count kept by `tally`, read without changing it (a once-a-day rule's use). */
   used(hiker: Hiker, key: string, per: 'phase' | 'day' | 'biome'): number;
   /** How many lines apart two tiles are (Infinity if they don't connect). */
@@ -293,7 +297,11 @@ export interface EffectContext extends QueryContext {
     remaining: number,
     unit: ConditionUnit,
     cause: string,
+    /** Several stacks at once ("Energized, 2 stacks"). */
+    extra?: { stacks?: number },
   ): void;
+  /** Pays an Energy cost: Energized's stacks first, then the hiker's own Energy. */
+  payEnergy(hiker: Hiker, energy: number, cause: string): void;
   /** Adds (or, with a negative n, takes away) stacks of a stacking condition. */
   addStacks(hiker: Hiker, id: string, n: number, cause: string): void;
   /** A hiker's item loses durability (worn out at 0). */
@@ -890,7 +898,7 @@ export interface TraitDef {
   name: string;
   type: TraitType;
   /** Trail and Utility traits have a tier; Morale, special and unique traits don't. */
-  tier: 1 | 2 | 3 | null;
+  tier: 1 | 2 | 3 | 4 | null;
   /** The wording from the design doc, without its [brackets]. */
   text: string;
   hooks?: Hooks;
@@ -1464,6 +1472,7 @@ export function queryContext(state: GameState, self: Hiker): QueryContext {
     sheltered: (hiker) => isSheltered(state, hiker),
     clothesWorn,
     condition: (hiker, id) => hiker.conditions.find((c) => c.id === id),
+    spendable: (hiker) => spendableEnergy(hiker),
     used: (hiker, key, per) => readTally(state, hiker, key, per),
     distance: (a, b) => tileDistance(state.section, a, b),
     boost: (abilityId) => {
@@ -1506,8 +1515,17 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
     changeStat: (hiker, stat, delta, cause, why) =>
       changeStat(state, hiker, stat, delta, cause, why ? { why } : {}),
     gain: (hiker, resources, cause) => gainResources(state, hiker, resources, cause),
-    addCondition: (hiker, id, remaining, unit, cause) =>
-      addCondition(state, hiker, id, remaining, unit, cause),
+    addCondition: (hiker, id, remaining, unit, cause, extra) =>
+      addCondition(
+        state,
+        hiker,
+        id,
+        remaining,
+        unit,
+        cause,
+        extra?.stacks ? { stacks: extra.stacks } : {},
+      ),
+    payEnergy: (hiker, energy, cause) => payEnergy(state, hiker, energy, cause),
     addStacks: (hiker, id, n, cause) => addStacks(state, hiker, id, n, cause),
     wearItem: (hiker, uid, n, cause) => {
       const item = findCarried(hiker, uid);

@@ -181,7 +181,16 @@ export function TrailsBody({
   const [picked, setPicked] = useState<string | undefined>(undefined);
   const mapW = width - SIDE;
   const mapH = height;
-  const shape = useMemo(() => trailMap(mapW, mapH), [mapW, mapH]);
+  const columns = view.length;
+  const tiers = Math.max(3, ...view.map((t) => t.steps.length));
+  const join = view.some((t) => t.steps.some((s) => s.step.joins));
+  const shape = useMemo(
+    () => trailMap(mapW, mapH, { columns, tiers, join }),
+    [mapW, mapH, columns, tiers, join],
+  );
+  /** Where a step stands: its column's stop, or where two paths meet (a shared Tier 4). */
+  const at = (s: StepView, c: number, k: number) =>
+    (s.step.joins && shape.join?.node) || shape.columns[c]!.nodes[k]!;
   const all = view.flatMap((t) => t.steps);
   const selectedId = all.some((s) => s.step.id === picked) ? picked : firstStep(view);
   const selected = all.find((s) => s.step.id === selectedId);
@@ -215,15 +224,20 @@ export function TrailsBody({
             <path key={i} d={d} className={styles.contour} />
           ))}
           {view.map((t, c) =>
-            t.steps.map((s, k) => (
-              <path
-                key={s.step.id}
-                d={shape.columns[c]!.paths[k]}
-                className={styles.trail}
-                data-state={s.state}
-                style={{ '--c': t.color } as CSSProperties}
-              />
-            )),
+            t.steps.map((s, k) =>
+              (s.step.joins && shape.join ? shape.join.paths : [shape.columns[c]!.paths[k]!]).map(
+                (d, j) => (
+                  <path
+                    key={`${s.step.id}-${j}`}
+                    d={d}
+                    className={styles.trail}
+                    data-state={s.state}
+                    data-tier={s.step.tier}
+                    style={{ '--c': t.color } as CSSProperties}
+                  />
+                ),
+              ),
+            ),
           )}
           <circle
             cx={shape.trailhead.x}
@@ -244,7 +258,7 @@ export function TrailsBody({
             s.state === 'notYet' && s.needLevel !== undefined ? (
               <PartyGate
                 key={`gate-${s.step.id}`}
-                at={shape.columns[c]!.gates[k]!}
+                at={(s.step.joins && shape.join?.gate) || shape.columns[c]!.gates[k]!}
                 level={s.needLevel}
               />
             ) : null,
@@ -264,7 +278,7 @@ export function TrailsBody({
             <StepBadge
               key={s.step.id}
               step={s}
-              at={shape.columns[c]!.nodes[k]!}
+              at={at(s, c, k)}
               selected={s.step.id === selectedId}
               lookOnly={lookOnly}
               onSelect={() => setPicked(s.step.id)}
@@ -345,6 +359,7 @@ function StepBadge({
       data-state={step.state}
       data-selected={selected || undefined}
       data-upgrade={upgrade || undefined}
+      data-tier={step.step.tier}
       style={{ left: at.x, top: at.y, '--c': step.look.color } as CSSProperties}
       aria-pressed={selected}
       aria-label={`${step.step.name}, ${step.look.stepWord}. ${
@@ -363,7 +378,11 @@ function StepBadge({
       onClick={onSelect}
     >
       {upgrade && <span className={styles.arrow} aria-hidden="true" />}
-      <TrailBadgeIcon look={step.look} size={upgrade ? 46 : 62} dim={step.state === 'notYet'} />
+      <TrailBadgeIcon
+        look={step.look}
+        size={step.step.tier === 4 ? 70 : upgrade ? 46 : 62}
+        dim={step.state === 'notYet'}
+      />
       <span className={styles.label}>
         <span className={styles.stepName}>{step.step.name}</span>
         <span className={styles.stepWord}>{step.look.stepWord}</span>

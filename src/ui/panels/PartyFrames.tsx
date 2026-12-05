@@ -52,6 +52,7 @@ import {
   STAT_META,
   barPenalty,
   carryNote,
+  energizedNote,
   hikerBars,
   statNote,
   type BarStat,
@@ -286,6 +287,7 @@ function Frame({
               stat={b.stat}
               value={b.value}
               max={b.max}
+              stacks={b.stacks}
               forecast={b.stat === 'morale' ? moraleForecast(state, h) : undefined}
             />
           ))}
@@ -353,11 +355,14 @@ function FrameBar({
   stat,
   value,
   max,
+  stacks = 0,
   forecast,
 }: {
   stat: BarStat;
   value: number;
   max: number;
+  /** Energized's stacks: gold segments past the Energy, spent first. */
+  stacks?: number | undefined;
   forecast?: 1 | -1 | 0 | 'unknown' | undefined;
 }) {
   const [shown, setShown] = useState<{ value: number; ghost: number; floats: Float[] }>({
@@ -403,25 +408,45 @@ function FrameBar({
   const meta = STAT_META[stat];
   const coming =
     forecast === 1 ? ' Going up 1 tonight.' : forecast === -1 ? ' Going down 1 tonight.' : '';
+  // Stacks sit past the Energy; with no room left they cover its last segments.
+  const gold = Math.min(stacks, max);
+  const goldFrom = Math.max(0, Math.min(value, max - gold));
+  const energized = stacks > 0 ? ` ${energizedNote(stacks)}.` : '';
   return (
     <span
       className={styles.bar}
       data-stat={stat}
       data-penalty={barPenalty(stat, value) || undefined}
       role="img"
-      aria-label={`${meta.label} ${value}/${max}.${coming}`}
-      title={`${meta.label} ${value}/${max}`}
+      aria-label={`${meta.label} ${value}/${max}.${energized}${coming}`}
+      title={`${meta.label} ${value}/${max}${energized ? `.${energized}` : ''}`}
     >
       <Icon name={meta.icon} size={13} strokeWidth={2.4} />
       <span className={styles.track}>
         <i className={styles.ghost} style={{ width: pct(shown.ghost) }} />
         <i className={styles.fill} style={{ width: pct(value) }} />
+        {gold > 0 && (
+          <i
+            className={styles.stacks}
+            style={
+              {
+                left: pct(goldFrom),
+                width: pct(gold),
+                '--seg': `${100 / gold}%`,
+                '--gold': BALANCE.conditions.energized.color,
+              } as CSSProperties
+            }
+          />
+        )}
         <i className={styles.notch} style={{ left: pct(notchOf(stat)) }} />
         {forecast === 1 && value < max && (
           <i className={styles.gain} style={{ left: pct(value), width: pct(1) }} />
         )}
       </span>
-      <b>{value}</b>
+      <b>
+        {value}
+        {stacks > 0 && <em className={styles.plus}>+{stacks}</em>}
+      </b>
       {shown.floats.map((f) => (
         <span
           key={f.id}
@@ -467,7 +492,9 @@ function More({
             <b>
               {b.value}/{b.max}
             </b>
-            <span className={styles.statNote}>{statNote(b.stat, b.value)}</span>
+            <span className={styles.statNote}>
+              {b.stacks ? energizedNote(b.stacks) : statNote(b.stat, b.value)}
+            </span>
           </span>
         ))}
       </div>
