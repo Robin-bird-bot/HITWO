@@ -25,9 +25,12 @@ export const CLASS_NAMES: Readonly<Record<ClassId, string>> = {
   merchant: 'Merchant',
   support: 'Support',
   entertainer: 'Entertainer',
+  // Dec 4 (Wyatt): the paths that are mostly about XP.
+  academic: 'Academic',
   hardy: 'Hardy',
   watcher: 'Watcher',
-  daredevil: 'Daredevil',
+  // Dec 4 (Wyatt): was Daredevil.
+  challenger: 'Challenger',
   jack: 'Jack',
 };
 
@@ -52,9 +55,11 @@ export const CLASS_COLORS: Readonly<Record<ClassId, string>> = {
   merchant: '#1FA39A',
   support: '#F0AB35',
   entertainer: '#D675EF',
+  // TODO(wyatt): Academic's color, a first guess.
+  academic: '#8E5BB5',
   hardy: '#E27A2B',
   watcher: '#4A5FA8',
-  daredevil: '#B23A48',
+  challenger: '#B23A48',
   jack: '#5F7487',
 };
 
@@ -75,13 +80,14 @@ export const CLASS_AREA: Readonly<Record<ClassId, ClassArea>> = {
   merchant: 'resources',
   support: 'utility',
   entertainer: 'utility',
+  academic: 'utility',
   hardy: 'utility',
   watcher: 'utility',
-  daredevil: 'utility',
+  challenger: 'utility',
   jack: 'utility',
 };
 
-/** What each area calls its trees: Leader Trail, Merchant Path, Daredevil Loop. */
+/** What each area calls its trees. */
 /** Every tree is a Path (39-phase-12c.md, #19; 38-hiker-trees.md, rule 6). */
 export const AREA_WORD: Readonly<Record<ClassArea, string>> = {
   movement: 'Path',
@@ -95,7 +101,7 @@ export const AREA_NAMES: Readonly<Record<ClassArea, string>> = {
   utility: 'Utility',
 };
 
-/** "Leader Trail", "Merchant Path", "Daredevil Loop". */
+/** "Leader Path", "Merchant Path", "Challenger Path". */
 export const treeName = (cls: ClassId): string =>
   `${CLASS_NAMES[cls]} ${AREA_WORD[CLASS_AREA[cls]]}`;
 

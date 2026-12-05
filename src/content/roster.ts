@@ -82,7 +82,7 @@ const NO_KIT: StartingBag = {};
 const ENTRIES: RosterHiker[] = [
   // ── Starters (07-characters.md, "Roster") ──
   // Nov 26 evening: Scout in place of Smith (26-fixes-and-wyatt-trees.md, section 5.3).
-  hiker('wyatt', 'Wyatt', 'human', ['naturalist', 'daredevil', 'scout'], {
+  hiker('wyatt', 'Wyatt', 'human', ['naturalist', 'challenger', 'scout'], {
     voice: 'man',
     title: 'Rain Hiker',
     starter: true,
@@ -194,7 +194,7 @@ const ENTRIES: RosterHiker[] = [
     startingBag: NO_KIT,
   }),
   // Phase 12g (44-phase-12g.md, section 13): Skill Trails in place of slots.
-  hiker('hershal', 'Hershal', 'dog', ['watcher', 'support', 'entertainer'], {
+  hiker('hershal', 'Hershal', 'dog', ['watcher', 'academic', 'entertainer'], {
     title: 'The Wise Old Man',
     slots: [],
     difficulty: 3,
@@ -265,7 +265,7 @@ const ENTRIES: RosterHiker[] = [
   }),
 
   // ── Humans ──
-  hiker('catie', 'Catie', 'human', ['hardy', 'crafter', 'entertainer'], {
+  hiker('catie', 'Catie', 'human', ['hardy', 'crafter', 'academic'], {
     voice: 'woman',
     title: 'The Artist',
     // Phase 12g (44-phase-12g.md, section 13): Skill Trails in place of slots.

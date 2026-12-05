@@ -22,6 +22,7 @@ import {
   NODE_TYPES,
   PHASES,
   type ActiveTrial,
+  type ClassId,
   type GameState,
   type ItemInstance,
   type NodeType,
@@ -34,7 +35,7 @@ import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 36;
+export const SAVE_VERSION = 37;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -166,6 +167,21 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   35: (save) => {
     const state = save as unknown as GameState;
     if (state.party) delete state.party.rolls;
+    return save;
+  },
+  // Dec 4 (Wyatt): Daredevil is Challenger now, and the paths mostly about XP
+  // (Hershal's Wise, Catie's Language Teacher) are Academic. Hikers' classes
+  // come from their trees again; the trees' and steps' ids stay as they were,
+  // so learned steps carry over.
+  36: (save) => {
+    const state = save as unknown as GameState;
+    for (const h of state.hikers ?? []) {
+      const trees = h.characterId ? TREES_BY_HIKER.get(h.characterId) : undefined;
+      const old = (h.classes ?? []) as string[];
+      h.classes = trees
+        ? trees.trees.map((t) => t.cls)
+        : old.map((c) => (c === 'daredevil' ? 'challenger' : c) as ClassId);
+    }
     return save;
   },
 };

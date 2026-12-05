@@ -1051,7 +1051,7 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           ],
         }),
       ]),
-      tree('wyatt-daredevil', 'daredevil', [
+      tree('wyatt-daredevil', 'challenger', [
         wyattDaredevil(1, 'Rule Changer', {
           step: 'new',
           kind: 'usable',
@@ -1890,7 +1890,7 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           ],
         }),
       ]),
-      tree('hershal-support', 'support', [
+      tree('hershal-support', 'academic', [
         hershalSupport(1, 'Wise', {
           step: 'new',
           kind: 'passive',
@@ -2172,7 +2172,7 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         }),
       ]),
       tree('catie-crafter', 'crafter', artistPath(catieCrafter, 'Catie')),
-      tree('catie-entertainer', 'entertainer', [
+      tree('catie-entertainer', 'academic', [
         catieEntertainer(1, 'Language Teacher', {
           step: 'new',
           kind: 'passive',

@@ -38,9 +38,10 @@ describe('class colors', () => {
       merchant: '#1FA39A',
       support: '#F0AB35',
       entertainer: '#D675EF',
+      academic: '#8E5BB5',
       hardy: '#E27A2B',
       watcher: '#4A5FA8',
-      daredevil: '#B23A48',
+      challenger: '#B23A48',
       jack: '#5F7487',
     });
     expect(Object.keys(CLASS_COLORS).sort()).toEqual([...CLASS_IDS].sort());

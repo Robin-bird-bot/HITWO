@@ -26,7 +26,7 @@ Wyatt's design for hiker traits, skill trees, party XP and morale types. This re
 
 ## Names and classes
 
-The panel is **Skill Trails**. Each tree is named after its class plus a word for its area: **Trail** for Movement, **Path** for Resources, **Loop** for Utility (Leader Trail, Merchant Path, Daredevil Loop). **Tank is now Leader and Guardian is now Watcher**, everywhere.
+The panel is **Skill Trails**. Each tree is named after its class plus a word for its area: **Trail** for Movement, **Path** for Resources, **Loop** for Utility (Leader Trail, Merchant Path, Daredevil Loop). **Tank is now Leader and Guardian is now Watcher**, everywhere. (Every tree is a Path now, 39-phase-12c.md. Dec 4: **Daredevil is now Challenger**, and paths mostly about XP are **Academic**.)
 
 | Area | Class | About | Color |
 | --- | --- | --- | --- |
@@ -45,9 +45,10 @@ The panel is **Skill Trails**. Each tree is named after its class plus a word fo
 | Resources | Merchant | Caps, buying and selling | #1FA39A |
 | Utility | Support | Cares for others | #F0AB35 |
 | Utility | Entertainer | Morale and Luck for the party | #D675EF |
+| Utility | Academic | XP and skill points (Dec 4: Hershal's Wise and Catie's Language Teacher paths) | #8E5BB5 |
 | Utility | Hardy | Looks after themselves | #E27A2B |
 | Utility | Watcher | Nights, Keep Watch, protection | #4A5FA8 |
-| Utility | Daredevil | Challenges | #B23A48 |
+| Utility | Challenger | Challenges (Dec 4: was Daredevil) | #B23A48 |
 | Utility | Jack | Odd, mixed, changing | #5F7487 |
 
 Smith, Tailor and Architect are new (split from Crafter, which stays for general crafting). The new colors are first guesses.

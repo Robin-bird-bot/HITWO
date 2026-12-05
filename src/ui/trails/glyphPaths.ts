@@ -42,13 +42,15 @@ export const CLASS_GLYPHS: Readonly<Record<ClassId, string>> = {
   // A music note.
   entertainer:
     'M9 18V5l10-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  // A graduation cap.
+  academic: 'M2 9l10-5 10 5-10 5zM6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5M22 9v6',
   // A shield.
   hardy: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
   // A crescent moon and a star.
   watcher: 'M15 4a8 8 0 1 0 5 13A7 7 0 0 1 15 4zM18 3v3M16.5 4.5h3',
-  // A flame.
-  daredevil:
-    'M12 21c-4 0-6-3-6-6 0-4 4-6 4-11 3 2 7 6 7 11 0 3-2 6-5 6zM12 21c-2 0-3-1-3-3 0-2 2-3 3-5 1 2 3 3 3 5 0 2-1 3-3 3z',
+  // A trophy (was Daredevil's flame).
+  challenger:
+    'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M10 17h4v3h-4z',
   // A die.
   jack: 'M5 5h14v14H5zM9 9h0.01M15 15h0.01M15 9h0.01M9 15h0.01',
 };

@@ -1358,7 +1358,7 @@ export const BALANCE = {
       xpPercent: [50, 100, 100] as readonly number[],
     },
     /**
-     * Wyatt's Daredevil Loop (26-fixes-and-wyatt-trees.md, section 5.2).
+     * Wyatt's Challenger Path, once the Daredevil Loop (26-fixes-and-wyatt-trees.md, section 5.2).
      * Rule Changer: uses per biome, and how many minigame challenges to pick
      * from at its levels 1–3 (1: a random one). Rule Changer II: free Prepare
      * slots at its levels 1–2. TODO(wyatt): [1] use.

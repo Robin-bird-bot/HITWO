@@ -126,7 +126,7 @@ describe('44 test 3: the list cards’ traits', () => {
     // A step with uses says them.
     const usable = cardFor('wyatt')?.paths.find((p) => p.id === 'wyatt-daredevil');
     expect(pathTipFor('wyatt', usable!, false)?.caps).toBe(
-      'DAREDEVIL PATH · STEP 1 · USE · 1 PER SECTION',
+      'CHALLENGER PATH · STEP 1 · USE · 1 PER SECTION',
     );
     expect(BALANCE.ui.trailPost.tip.delaySec).toBe(0.15);
     // A cream box with a rim in the class color and a pointer down to the tab.
