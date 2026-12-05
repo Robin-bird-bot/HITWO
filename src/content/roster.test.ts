@@ -170,6 +170,11 @@ describe('the roster matches 07-characters.md', () => {
   it('the cats and the variants, from their tables', () => {
     for (const [cell, cls, slotText, traitText] of tableAfter('## Cats')) {
       const h = hikerNamed((cell ?? '').split(' "')[0] ?? '');
+      // Dec 5: a designed cat (Loki) has Skill Trails instead (48-hikers-games-and-gallery.md wins).
+      if (!h.locked) {
+        expect(h.slots, h.name).toEqual([]);
+        continue;
+      }
       expect(h.classes).toEqual(classesFrom(cls ?? ''));
       expect(h.slots.map((s) => s.type)).toEqual(slotsFrom(slotText ?? ''));
       expect(h.slots.map((s) => s.traitId)).toEqual((traitText ?? '').split(', ').map(traitIdFor));

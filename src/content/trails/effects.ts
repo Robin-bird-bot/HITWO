@@ -34,7 +34,7 @@ const B = BALANCE.trails;
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 /** A step's value at a hiker's level of it, from a BALANCE array (level 1 is the first). */
-const atLv = (ctx: QueryContext, stepId: string, values: readonly number[]): number =>
+export const atLv = (ctx: QueryContext, stepId: string, values: readonly number[]): number =>
   values[Math.min(Math.max(1, stepLevelOf(ctx.self, stepId)), values.length) - 1] ?? 0;
 
 /** Number hooks that take the best of two, not the sum, when merged. */
@@ -49,7 +49,7 @@ const PICK: Readonly<Record<string, 'max' | 'min'>> = {
 };
 
 /** Merges hooks: a step that upgrades another keeps the earlier one's hooks (38, rule 4). */
-function merge(...all: Hooks[]): Hooks {
+export function merge(...all: Hooks[]): Hooks {
   const out: Record<string, unknown> = {};
   for (const h of all) {
     for (const [k, fn] of Object.entries(h)) {
@@ -88,7 +88,7 @@ const riverHere = (ctx: QueryContext, tileId: string) =>
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 /** Other hikers still hiking on this hiker's tile. */
-const others = (ctx: QueryContext): Hiker[] =>
+export const others = (ctx: QueryContext): Hiker[] =>
   ctx.hikersOnTile(ctx.self.tileId).filter((h) => h.id !== ctx.self.id);
 
 /** Being brought along costs this hiker no Appetite: the leader's part for them, and their own. */
@@ -382,7 +382,7 @@ function agilityClass(label: string, energyOf: (ctx: QueryContext) => number): A
 }
 
 /** Luck for scavenging and crafting, from a step, with its label. */
-const luckFrom = (source: string, label: string, luck: number) => ({
+export const luckFrom = (source: string, label: string, luck: number) => ({
   source,
   label,
   tone: 'luck' as const,
@@ -593,7 +593,7 @@ const tinkerer: Hooks = {
 // ── Rule Changer ───────────────────────────────────────────────────────────
 
 /** "Row 3: Bear Encounter", or "Row 3, 2nd from the left" for a tile with nothing shown. */
-function tileLabel(ctx: QueryContext, tile: Tile): string {
+export function tileLabel(ctx: QueryContext, tile: Tile): string {
   const shown =
     tile.revealedCard && !tile.revealedCard.hidden ? CARDS[tile.revealedCard.cardId] : undefined;
   if (shown) return `Row ${tile.row + 1}: ${shown.name}`;

@@ -208,18 +208,20 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'sinjon',
     startingBag: NO_KIT,
   }),
-  hiker('kai', 'Kai', 'dog', ['support'], {
+  hiker('kai', 'Kai', 'dog', ['support', 'packer', 'controller'], {
     title: 'Crazy Like His Dad',
-    slots: slots('T trailer', 'U hypeDog', 'M loyal'),
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4.1): Skill Trails in place of slots.
+    slots: [],
     difficulty: 4,
     portrait: 'kai',
     // Phase 10.6: citroDrink is switched off, so Trail Mix (Quality rolls as before).
     startingBag: NO_KIT,
   }),
-  hiker('bossGracie', 'Boss & Gracie', 'dog', ['support', 'scavenger'], {
+  hiker('bossGracie', 'Boss & Gracie', 'dog', ['scavenger'], {
     title: 'Danger Duo',
     duo: ['Boss', 'Gracie'],
-    slots: slots('T herder', 'U fetch', 'tag bossGracie', 'M loyal'),
+    // Dec 5 (48, section 4.2): Skill Trails in place of slots, two Scavenger paths.
+    slots: [],
     difficulty: 8,
     portrait: 'boss-and-gracie',
     startingBag: NO_KIT,
@@ -242,9 +244,10 @@ const ENTRIES: RosterHiker[] = [
   }),
 
   // ── Cats ──
-  hiker('loki', 'Loki', 'cat', ['leader'], {
+  hiker('loki', 'Loki', 'cat', ['leader', 'naturalist', 'hardy'], {
     title: 'The Mean',
-    slots: slots('T leader', 'T stoic', 'M bossy'),
+    // Dec 5 (48, section 4.3): Skill Trails in place of slots.
+    slots: [],
     difficulty: 5,
     portrait: 'loki',
     startingBag: NO_KIT,

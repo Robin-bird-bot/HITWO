@@ -23,7 +23,7 @@ import { CONDITIONS, NEGATIVE_CONDITIONS } from '../../content/conditions';
 import { categoriesOf, CATEGORY_BY_ID, RESOURCES } from '../../content/resources';
 import { changeAbundance } from '../abundance';
 import { addCondition, hasCondition, removeCondition } from '../conditions';
-import { gainCaps, type ItemType } from '../effects';
+import { gainCaps, packGuardedBy, type ItemType } from '../effects';
 import { bagSlots, resourceCount, resourceLimit } from '../inventory';
 import { pushEvent } from '../log';
 import { adjacentTileIds, tileNodeTypes } from '../map';
@@ -349,12 +349,46 @@ export function applyEffects(
       if (h.status === 'abandoned') continue;
       const ctx = ctxFor(h);
       if (effect.chance !== undefined && !roll(state.rng, chanceOf(effect.chance, ctx))) continue;
+      if (packGuarded(state, h, effect.op, cause)) continue;
       applyToHiker(state, run, effect, h, ctx, cause, result, moveTo);
     }
   }
 
   for (const [tileId, hikerIds] of moved) result.entered.push({ tileId, hikerIds });
   return result;
+}
+
+/** What a challenge or night event takes from a pack: its items and resources… */
+const TAKES: ReadonlySet<string> = new Set([
+  'loseResources',
+  'loseCategory',
+  'loseSingles',
+  'loseBigStacks',
+  'loseMost',
+  'loseEachResource',
+  'swapResources',
+  'swapItemFar',
+  'stealItems',
+  'loseBagItems',
+  'loseFood',
+  'spoilFood',
+  'loseClothes',
+]);
+/** …or their bites, uses and durability. */
+const WEARS: ReadonlySet<string> = new Set(['loseBite', 'wearClothes', 'toolUses', 'foodAppetite']);
+
+/** Carrier Dog III (48, section 4.1): this loss can't reach this hiker's pack. It's logged. */
+function packGuarded(state: GameState, h: Hiker, op: string, cause: string): boolean {
+  const what = TAKES.has(op) ? 'take' : WEARS.has(op) ? 'wear' : undefined;
+  const by = what && packGuardedBy(state, h, what);
+  if (!by) return false;
+  pushEvent(state, {
+    kind: 'trait',
+    hikerId: h.id,
+    trait: by,
+    text: `${cause} couldn’t take anything from ${h.name}’s pack.`,
+  });
+  return true;
 }
 
 function applyToHiker(

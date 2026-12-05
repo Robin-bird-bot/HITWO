@@ -132,12 +132,16 @@ describe('the Skill Trails view', () => {
 });
 
 describe('the Paths window, look only (41-phase-12d.md, section 2)', () => {
-  it('shows every designed hiker’s 3 paths, nothing learned, Tier I open and the rest behind gates', () => {
+  it('shows every designed hiker’s 2 or 3 paths, nothing learned, Tier I open and the rest behind gates', () => {
     for (const id of TREES_BY_HIKER.keys()) {
       const view = previewView(id);
-      expect(view).toHaveLength(3);
+      // Dec 5: Boss & Gracie have 2 paths, and a shared Tier 4 (48-hikers-games-and-gallery.md, section 2).
+      expect([2, 3], id).toContain(view.length);
       for (const t of view) {
-        expect(t.steps.map((s) => s.state)).toEqual(['open', 'notYet', 'notYet']);
+        const [first, ...rest] = t.steps.map((s) => s.state);
+        expect(first).toBe('open');
+        expect(rest.length).toBeGreaterThanOrEqual(2);
+        expect(rest.every((state) => state === 'notYet')).toBe(true);
         expect(t.steps.every((s) => s.level === 0)).toBe(true);
         expect(t.steps[0]?.needLevel).toBeUndefined();
         for (const s of t.steps.slice(1)) expect(s.needLevel).toBe(unlockLevel(s.step));

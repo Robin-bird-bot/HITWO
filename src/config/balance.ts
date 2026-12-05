@@ -1573,11 +1573,64 @@ export const BALANCE = {
     familyGathering: { phases: 1 },
 
     // ── Kai (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
-    kai: {},
+    kai: {
+      /** Hyper: the Appetite it costs at each level; Energized for this many days, 1 stack (II: 2 / 3). */
+      hyper: { appetite: [3, 2, 1], days: 1, stacks: 1, stacksII: [2, 3] },
+      /** Carrier Dog: more resources at each level; II: more items. */
+      carrierDog: { resources: [1, 2, 3, 5], itemsII: [1, 2] },
+      /**
+       * Commander: Kai pays the move's Appetite plus this at each level
+       * (level 3: nothing). II level 3: they're Motivated this many phases.
+       * III: once every this many phases, at each level.
+       */
+      commander: { extra: [1, 0], freeAt: 3, motivatedPhases: 1, everyPhasesIII: [2, 1] },
+    },
     // ── Boss & Gracie (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
-    bossGracie: {},
+    bossGracie: {
+      /** Boss Mode, on: scavenging costs this much more Energy and shows more cards at each level. */
+      bossMode: { energy: 2, cards: [1, 2, 3] },
+      /** Boss Mode II: on costs this much more instead; off, a chance scavenging costs no Energy. */
+      bossModeII: { energy: [1, 0], freeChance: [0.25, 0.5] },
+      /** Boss Mode III, on: more flips when crafting. */
+      bossModeIII: { flips: [1, 2, 3] },
+      /**
+       * Gracie Mode, on: scavenging costs this much Appetite at each level, with
+       * this chance it costs 1 less, and keeps 1 more card.
+       */
+      gracieMode: { appetite: [3, 3, 3, 2, 2], cheaper: [0, 0.25, 0.5, 0, 0.25], keep: 1 },
+      /** Gracie Mode II, off: Wild and Choice cards this many times as likely, at each level. TODO(wyatt): guesses. */
+      gracieModeII: { wild: [1.5, 2, 2, 2], choice: [1, 1, 1.5, 2] },
+      /** Gracie Mode III, on: item cards and Choice item cards this many times as likely. TODO(wyatt): guesses. */
+      gracieModeIII: { items: [1.5, 1.5, 1.5], choiceItems: [1, 1.5, 2] },
+      /** Double Trouble, both modes on: more cards, and more kept. */
+      doubleTrouble: { cards: 1, keep: 1 },
+    },
     // ── Loki (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
-    loki: {},
+    loki: {
+      /** Boss Cat: Energy for leading a Move All at each level, and a chance of 1 more. */
+      bossCat: { energy: [1, 1, 1, 2, 2], more: [0, 0.25, 0.5, 0.25, 0.5] },
+      /**
+       * Thunder God: Energized in this weather at each level (level 3: any but
+       * Clear); II: stacks, Luck while Energized, Motivated from level 3 for
+       * this many days; III: how far it reaches (level 3: everywhere).
+       */
+      thunderGod: {
+        weather: [['rain'], ['rain', 'snow'], ['rain', 'snow', 'wind', 'heatwave']],
+        stacksII: 2,
+        luckII: [0, 1, 1, 2],
+        motivatedFromII: 3,
+        motivatedDays: 1,
+        reachIII: [0, 1],
+      },
+      /** Garfield: the chance of 1 more Appetite from food; II: Morale, then Luck at max Morale; III: the last bite. */
+      garfield: {
+        chance: [0.25, 0.5, 0.75, 1],
+        appetite: 1,
+        moraleII: 1,
+        luckII: 1,
+        lastBiteIII: [1, 2],
+      },
+    },
 
     // ── Melissa (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
     melissa: {},

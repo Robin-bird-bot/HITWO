@@ -44,7 +44,55 @@ export function validateMove(state: GameState, action: MoveAction): string | und
 }
 
 export function applyMove(state: GameState, action: MoveAction): void {
-  const hiker = mustFindHiker(state, action.hikerId);
+  stepTo(state, mustFindHiker(state, action.hikerId), action.toTileId, { by: 'action' });
+}
+
+/** Why another hiker's ability can't move this one to that tile, if anything (Kai's Commander). */
+export function movedForReason(
+  state: GameState,
+  hiker: Hiker,
+  toTileId: string,
+): string | undefined {
+  if (hiker.status !== 'active') return `${hiker.name} can’t move right now.`;
+  const reason = canActReason(state, hiker, {
+    action: { type: 'move', hikerId: hiker.id, toTileId },
+    role: 'actor',
+    phase: state.phase,
+  });
+  if (reason) return reason;
+  if (!state.section.tiles[toTileId]) return 'That tile isn’t on the map.';
+  if (!routeBetween(state, hiker, toTileId, 'move')) return 'That tile isn’t connected to theirs.';
+  const entry = tileEntryReason(state, toTileId);
+  if (entry) return entry;
+  const carry = carryMoveReason(state, [hiker]);
+  if (carry) return carry;
+  return moraleCostReason(hiker, moveCost(state, hiker.id, toTileId)?.morale ?? 0);
+}
+
+/**
+ * A move another hiker makes for this one (Kai's Commander,
+ * 48-hikers-games-and-gallery.md, section 4.1): along a line, as the Move
+ * action, but it doesn't use their action. They pay its cost when `pay`.
+ */
+export function moveForThem(
+  state: GameState,
+  hiker: Hiker,
+  toTileId: string,
+  pay: boolean,
+  cause: string,
+): void {
+  if (movedForReason(state, hiker, toTileId)) return;
+  stepTo(state, hiker, toTileId, { by: 'other', pay, cause });
+}
+
+/** One hiker's move along a line: by their Move action, or by someone else's ability. */
+function stepTo(
+  state: GameState,
+  hiker: Hiker,
+  toTileId: string,
+  how: { by: 'action' } | { by: 'other'; pay: boolean; cause: string },
+): void {
+  const action = { type: 'move' as const, hikerId: hiker.id, toTileId };
   const line = routeBetween(state, hiker, action.toTileId, 'move');
   const cost = moveCost(state, hiker.id, action.toTileId);
   if (!line || !cost) throw new Error('applyMove: not adjacent');
@@ -61,7 +109,7 @@ export function applyMove(state: GameState, action: MoveAction): void {
   // A card still waiting on a visited tile opens too (a Prepper went there alone).
   const opens = !!target && opensOnArrival(target);
   // Worked out before they leave, as the cost was (Stalker looks at who's there now).
-  const free = freeMoveFor(state, hiker, action.toTileId);
+  const free = how.by === 'action' ? freeMoveFor(state, hiker, action.toTileId) : undefined;
   hiker.cameFrom = from;
   hiker.tileId = action.toTileId;
   // The first hiker to cross a line paints it their color (Phase 10.5).
@@ -70,7 +118,10 @@ export function applyMove(state: GameState, action: MoveAction): void {
   const carried = bringCarried(state, [hiker], from).map((c) => c.id);
   // A shelter they set up packs itself, if there's room (Phase 10.6).
   ownerLeft(state, hiker, from);
-  if (free) spendFreeMove(state, hiker, free);
+  // Moved by someone else's ability: it doesn't use their action (Commander).
+  if (how.by === 'other')
+    pushEvent(state, { kind: 'freeAction', hikerId: hiker.id, cause: how.cause });
+  else if (free) spendFreeMove(state, hiker, free);
   else spendAction(state, hiker);
   const revealed = enterTile(state, hiker.tileId);
   pushEvent(state, {
@@ -82,7 +133,7 @@ export function applyMove(state: GameState, action: MoveAction): void {
     ...(carried.length ? { carried } : {}),
     ...(revealed.length ? { revealed } : {}),
   });
-  payCost(state, hiker, cost, 'Move');
+  if (how.by === 'action' || how.pay) payCost(state, hiker, cost, 'Move');
   fireMove(state, hiker, {
     from,
     to: hiker.tileId,

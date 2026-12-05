@@ -1,7 +1,7 @@
 import { rollTrailShop } from '../station/trail';
 import { CONDITIONS } from '../../content/conditions';
 import { payEnergy, removeCondition } from '../conditions';
-import { canActReason, waivesAppetite } from '../effects';
+import { canActReason, waivesAppetite, waivesEnergy } from '../effects';
 import { pushEvent } from '../log';
 import { changeStat } from '../stats';
 import type { Action, GameState, Hiker, HikerId, NodeKind, StatAmounts, TileId } from '../types';
@@ -69,8 +69,18 @@ export function payCost(state: GameState, hiker: Hiker, cost: StatAmounts, cause
     });
   }
   changeStat(state, hiker, 'appetite', waived ? 0 : -cost.appetite, cause);
+  // A chance that it costs no Energy (Boss Mode II, off), rolled as it's paid.
+  const noEnergy = cost.energy > 0 ? waivesEnergy(state, hiker, cause) : undefined;
+  if (noEnergy) {
+    pushEvent(state, {
+      kind: 'trait',
+      hikerId: hiker.id,
+      trait: noEnergy,
+      text: `${cause} cost ${hiker.name} no Energy.`,
+    });
+  }
   // Energized's stacks pay first (48-hikers-games-and-gallery.md, section 3).
-  payEnergy(state, hiker, cost.energy, cause);
+  payEnergy(state, hiker, noEnergy ? 0 : cost.energy, cause);
   changeStat(state, hiker, 'morale', -cost.morale, cause);
 }
 

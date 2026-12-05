@@ -23,6 +23,8 @@ import {
   takeCondition,
 } from './conditions';
 import { revealCardOn } from './challenges/reveal';
+import { moveForThem, movedForReason } from './actions/move';
+import { moveCost } from './costs';
 import { switchChallenge, switchOptions } from './challenges/ruleChanger';
 import { makeItem } from './items/make';
 import { bagSlots } from './inventory';
@@ -62,6 +64,7 @@ import type {
   ScavengeBonus,
   ScavengeCardType,
   SlotType,
+  StatAmounts,
   StatName,
   TileId,
   TraitSetting,
@@ -283,6 +286,10 @@ export interface QueryContext {
   resourceRoom(hiker: Hiker): number;
   /** A number a step remembers for this hiker (Fluff Armor: the day it was used), or undefined. */
   memo(hiker: Hiker, key: string): number | undefined;
+  /** What a hiker pays to move to a tile next to theirs, or undefined if they can't get there (Commander). */
+  moveCostFor(hiker: Hiker, toTileId: TileId): StatAmounts | undefined;
+  /** Why another hiker's ability can't move this hiker to that tile, if anything (Commander). */
+  moveForReason(hiker: Hiker, toTileId: TileId): string | undefined;
 }
 
 /** What an event handler or ability can do. */
@@ -378,6 +385,11 @@ export interface EffectContext extends QueryContext {
   setMemo(hiker: Hiker, key: string, value: number): void;
   /** Puts a hiker on another tile straight away, with no cost (Plane Ticket). */
   moveHiker(hiker: Hiker, tileId: TileId, cause: string): void;
+  /**
+   * Moves a hiker to a tile next to theirs as the Move action does, without
+   * using their action; they pay the move's cost when `pay` (Commander).
+   */
+  moveFor(hiker: Hiker, toTileId: TileId, pay: boolean, cause: string): void;
   /** Makes an item in a hiker's bag (true), or says why it doesn't fit (Nugget Puker's nuggets). */
   makeInBag(
     hiker: Hiker,
@@ -834,6 +846,15 @@ export interface Hooks {
   ): void;
   /** Why this hiker won't give or trade items to other hikers (Two Sizes Too Small). */
   keepsItems?(ctx: QueryContext): string | undefined;
+
+  // ── Dec 5 hikers, group A (48-hikers-games-and-gallery.md, section 4) ──
+  /** A cost about to be paid: true waives its Energy (Boss Mode II, off: a chance scavenging is free). */
+  waiveEnergy?(e: { cause: string }, ctx: EffectContext): boolean;
+  /**
+   * Challenges and night events can't take from this hiker's pack: items and
+   * resources ('take'), or bites, uses and durability too ('wear') (Carrier Dog III).
+   */
+  guardsPack?(what: 'take' | 'wear', ctx: QueryContext): boolean;
 }
 
 /** A trait's move that doesn't use the action, and what it does to the cost. */
@@ -1499,6 +1520,8 @@ export function queryContext(state: GameState, self: Hiker): QueryContext {
           Object.values(hiker.inventory.resources).reduce<number>((n, c) => n + (c ?? 0), 0),
       ),
     memo: (hiker, key) => hiker.abilityUses[`memo:${key}`]?.count,
+    moveCostFor: (hiker, toTileId) => moveCost(state, hiker.id, toTileId),
+    moveForReason: (hiker, toTileId) => movedForReason(state, hiker, toTileId),
   };
 }
 
@@ -1589,6 +1612,7 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
         text: `${hiker.name} went straight to another hiker’s tile.`,
       });
     },
+    moveFor: (hiker, toTileId, pay, cause) => moveForThem(state, hiker, toTileId, pay, cause),
     makeInBag: (hiker, itemId, how, cause) => {
       if (hiker.inventory.bag.length >= bagSlots(state, hiker).total) return false;
       const item = makeItem(state, itemId, { prefix: 'made' });
@@ -2159,6 +2183,22 @@ export function traitFreeMoves(
     }
   }
   return out;
+}
+
+/** Does something waive the Energy of this cost (Boss Mode II, off)? Rolls now. */
+export function waivesEnergy(state: GameState, hiker: Hiker, cause: string): string | undefined {
+  const ctx = effectContext(state, hiker);
+  return effectSourcesFor(state, hiker).find((s) => s.hooks.waiveEnergy?.({ cause }, ctx))?.name;
+}
+
+/** What keeps a challenge or night event from taking this from a hiker's pack (Carrier Dog III). */
+export function packGuardedBy(
+  state: GameState,
+  hiker: Hiker,
+  what: 'take' | 'wear',
+): string | undefined {
+  const ctx = queryContext(state, hiker);
+  return effectSourcesFor(state, hiker).find((s) => s.hooks.guardsPack?.(what, ctx))?.name;
 }
 
 /** Does something waive the Appetite of this cost (Never Hungry's chance)? Rolls now. */

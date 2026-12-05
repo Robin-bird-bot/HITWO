@@ -42,7 +42,7 @@ import { resourceCount } from '../inventory';
 import { pushEvent } from '../log';
 import { hikersOnTile, isSheltered } from '../map';
 import { nextFloat, pick, roll } from '../rng';
-import { nightSafeItem, nightShield, suppliesGuarded } from '../effects';
+import { nightSafeItem, nightShield, packGuardedBy, suppliesGuarded } from '../effects';
 import { neighborShelter } from '../items/shelters';
 import type {
   CardRolls,
@@ -111,14 +111,14 @@ function meets(state: GameState, h: Hiker, need: NightNeed): boolean {
     case 'caps':
       return state.caps > 0;
     case 'resources':
-      // A Mouser on the tile keeps them safe.
-      return resourceCount(h) > 0 && !suppliesGuarded(state, h);
+      // A Mouser on the tile keeps them safe (and Carrier Dog III, his own).
+      return resourceCount(h) > 0 && !suppliesGuarded(state, h) && !packGuardedBy(state, h, 'take');
     case 'items':
-      return h.inventory.bag.length > 0;
+      return h.inventory.bag.length > 0 && !packGuardedBy(state, h, 'take');
     case 'clothes':
       return equippedClothes(h).length > 0;
     case 'food':
-      return foodCarried(h) > 0 && !suppliesGuarded(state, h);
+      return foodCarried(h) > 0 && !suppliesGuarded(state, h) && !packGuardedBy(state, h, 'take');
     case 'xp':
       return h.xp > 0;
     case 'stat':
