@@ -129,12 +129,11 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M7 9q3-5 6 4q2-4 4 1q2-3 3 0M2 18h20" />
     </>
   ),
-  // A rod over a tub (Gone Fishin’).
+  // A hook on a line over the water, a chest below (Gone Fishin’).
   goneFishin: (
     <>
-      <path d="M3 21h14l2-7H1z" />
-      <path d="M4 3l14 6M18 9v5" />
-      <circle cx="18" cy="15" r="1" />
+      <path d="M12 2v9a2.5 2.5 0 1 1-2.5-2.5M2 13q2.5-2 5 0t5 0t5 0t5 0" />
+      <path d="M8 17h8v4H8zM8 19h8" />
     </>
   ),
   // An ice tub from above, full of bottle caps (Citro Tub).

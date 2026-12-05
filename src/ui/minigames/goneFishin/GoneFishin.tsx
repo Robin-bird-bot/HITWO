@@ -1,47 +1,91 @@
 /**
- * Gone Fishin’ on the GPS (47-opportunities-and-new-challenges.md, section
- * 6.5): an ice tub of drinks, the hiker with a rod on the left. Hold to
- * swing the power meter and let go to cast; wait for the bobber to dip and
- * press; then hold and let go to keep the tension marker in the drifting
- * green zone while the catch bar fills. Mouse, finger or Space.
+ * Gone Fishin’ on the GPS (48-hikers-games-and-gallery.md, section 6.12):
+ * a hook on a rail over a river, resources floating by left to right and
+ * chests on the bottom. ← → (or the pointer) slide the hook, Space (or a
+ * click) drops it; the first thing it touches is hooked. Then hold and let
+ * go to keep the tension marker in the drifting green zone while the catch
+ * bar fills; the bar waits a second before it moves.
  */
-import { useRef, useState } from 'react';
-import { g, RED } from '../../../minigames/greens';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { asset } from '../../../config/assets';
+import { BALANCE } from '../../../config/balance';
 import { goneFishinBot } from '../../../minigames/goneFishin/bot';
 import {
-  CATCH_NAMES,
+  aimAt,
+  hookDrawY,
   newGoneFishin,
-  nibbling,
-  powerAt,
   press,
+  reelWaiting,
   release,
   result,
+  steer,
   tick,
+  type Hooked,
 } from '../../../minigames/goneFishin/logic';
+import { g, RED } from '../../../minigames/greens';
+import { prizeLabel, resourcePool } from '../../../minigames/prizes/prizes';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
+import { toScene } from '../sceneCoords';
 import { mgSfx } from '../sound';
 import { Squares } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
 
-const TUB = { x: 120, y: 120, w: 150, h: 62 };
-const BAR = { x: 290, top: 40, bottom: 176, w: 12 };
+const GF = BALANCE.minigames.goneFishin;
+const RAIL_Y = 32;
+const BAR = { x: 306, top: 60, bottom: 168, w: 10 };
 
 const ENDINGS: Readonly<Record<string, string>> = {
-  scared: 'TOO SOON: IT SWAM OFF',
-  missed: 'TOO LATE: IT GOT AWAY',
+  empty: 'NOTHING ON THE HOOK',
   snapped: 'THE LINE SNAPPED!',
   slipped: 'IT SLIPPED OFF THE HOOK',
 };
+
+/** A resource bobbing in the water, or a chest. */
+function Thing({ what, x, y }: { what: Hooked; x: number; y: number }) {
+  if (what.kind === 'chest') return <Chest x={x} y={y} />;
+  return (
+    <g>
+      <circle cx={x} cy={y} r={8} fill={g(7)} opacity={0.6} />
+      <image
+        href={asset(`resources-green/${what.res}.png`)}
+        x={x - 6}
+        y={y - 6}
+        width={12}
+        height={12}
+        style={{ imageRendering: 'pixelated' }}
+      />
+      {what.n > 1 && (
+        <text x={x + 9} y={y - 4} fontSize={4.5} fill={g(1)} fontFamily="var(--font-pixel)">
+          ×{what.n}
+        </text>
+      )}
+    </g>
+  );
+}
+
+function Chest({ x, y }: { x: number; y: number }) {
+  return (
+    <g>
+      <rect x={x - 8} y={y - 5} width={16} height={10} rx={1.5} fill={g(2)} />
+      <rect x={x - 8} y={y - 5} width={16} height={3.5} rx={1.5} fill={g(3)} />
+      <rect x={x - 1.5} y={y - 2.5} width={3} height={3} fill={g(8)} />
+    </g>
+  );
+}
 
 export function GoneFishin({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newGoneFishin(
-      { tier, ...(typeof settings.casts === 'number' ? { casts: settings.casts } : {}) },
+      {
+        tier,
+        pool: resourcePool(settings),
+        ...(typeof settings.casts === 'number' ? { casts: settings.casts } : {}),
+      },
       hikers.map((h) => h.id),
       seed,
     ),
@@ -54,69 +98,87 @@ export function GoneFishin({ settings, hikers, seed, onDone, still = false }: Pu
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
-  const down = () => {
-    setGame((s) => {
-      const out = press(s);
-      if (out.stage === 'reel' && s.stage === 'bite') mgSfx('climb.grab');
-      if (out.ending === 'scared' && !s.ending) mgSfx('mg.wrong');
-      return out;
-    });
+  // Sounds as the cast goes: the splash, the bite, and how it ended.
+  const was = useRef({ stage: game.stage, ending: game.ending });
+  useEffect(() => {
+    if (still) return;
+    const before = was.current;
+    if (before.stage === 'aim' && game.stage === 'drop') mgSfx('crossing.splash', { volume: 0.6 });
+    if (before.stage === 'drop' && game.stage === 'reel') mgSfx('climb.grab');
+    if (!before.ending && game.ending) {
+      mgSfx(
+        game.ending === 'caught' ? 'mg.point' : game.ending === 'empty' ? 'mg.miss' : 'mg.wrong',
+      );
+    }
+    was.current = { stage: game.stage, ending: game.ending };
+  }, [game.stage, game.ending, still]);
+
+  const down = () => setGame((s) => press(s));
+  const up = () => setGame((s) => release(s));
+  const onMove = (e: ReactPointerEvent) => {
+    if (!running || demo) return;
+    const p = toScene(sceneRef.current, e.clientX, e.clientY);
+    setGame((s) => aimAt(s, p.x));
   };
-  const up = () =>
-    setGame((s) => {
-      const out = release(s);
-      if (s.stage === 'aim' && out.stage === 'wait') mgSfx('crossing.splash', { volume: 0.6 });
-      return out;
-    });
   useKeys(
     running,
-    (k) => (k === ' ' ? (down(), true) : false),
-    (k) => k === ' ' && up(),
+    (k) => {
+      if (k === 'ArrowLeft' || k === 'a') setGame((s) => steer(s, -1));
+      else if (k === 'ArrowRight' || k === 'd') setGame((s) => steer(s, 1));
+      else if (k === ' ') down();
+      else return false;
+      return true;
+    },
+    (k) => {
+      if (k === 'ArrowLeft' || k === 'a' || k === 'ArrowRight' || k === 'd')
+        setGame((s) => steer(s, 0));
+      else if (k === ' ') up();
+    },
   );
-  useDemoBot(demo && running, game, goneFishinBot, (a) => (a === 'press' ? down() : up()));
+  useDemoBot(demo && running, game, goneFishinBot, (a) =>
+    a === 'press' ? down() : a === 'release' ? up() : setGame((s) => aimAt(s, a.aim)),
+  );
 
-  const caughtNow = game.stage === 'after' && game.ending === 'caught';
-  const bobX = 116 + game.power * 140;
-  const dip =
-    game.stage === 'bite'
-      ? 5
-      : nibbling(game)
-        ? Math.sin(game.time * 40) * 1.5
-        : Math.sin(game.time * 3) * 0.8;
-  const bobY = TUB.y + 8 + dip;
+  const hookY = hookDrawY(game);
+  const waiting = reelWaiting(game);
   const line =
-    game.stage === 'aim'
-      ? game.holding
-        ? 'LET GO TO CAST'
-        : 'HOLD TO CAST'
-      : game.stage === 'wait'
-        ? 'WAIT FOR THE DIP…'
-        : game.stage === 'bite'
-          ? 'NOW!'
+    !playing(game.turns) || game.over
+      ? ''
+      : game.stage === 'aim'
+        ? 'SLIDE THE HOOK, THEN DROP IT'
+        : game.stage === 'drop'
+          ? ''
           : game.stage === 'reel'
-            ? 'KEEP IT IN THE GREEN'
-            : caughtNow
-              ? CATCH_NAMES[game.caught!]
+            ? waiting
+              ? 'GET READY…'
+              : 'KEEP IT IN THE GREEN'
+            : game.ending === 'caught' && game.won
+              ? `YOU GOT ${prizeLabel(game.won)}!`
               : (ENDINGS[game.ending ?? ''] ?? '');
   const name = who ? byId(who).name.toUpperCase() : '';
   const barY = (v: number) => BAR.bottom - v * (BAR.bottom - BAR.top);
   const hiker = who ? byId(who) : hikers[0];
+  // What hangs on the hook: the catch while reeling, and coming up if it was caught.
+  const onHook =
+    game.hooked && (game.stage === 'reel' || (game.stage === 'after' && game.ending === 'caught'))
+      ? game.hooked
+      : null;
 
   return (
     <GameShell
       ref={sceneRef}
       still={still}
-      name="CITRO TUB"
+      name="GONE FISHIN’"
       tier={tier}
       meter={
-        game.stage === 'reel'
+        game.stage === 'reel' && !waiting
           ? { label: 'CATCH', value: game.fill, live: true }
           : {
               label: `CASTS ${game.casts - game.castsLeft}/${game.casts}`,
               value: (game.casts - game.castsLeft) / game.casts,
             }
       }
-      hint="HOLD TO CAST. PRESS WHEN THE BOBBER DIPS. HOLD AND LET GO TO KEEP THE LINE IN THE GREEN."
+      hint="SLIDE THE HOOK AND DROP IT. HOLD AND LET GO TO KEEP THE LINE IN THE GREEN."
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
       hikers={hikers}
       word={(id) => (turnWord(game.turns, id) === 'PASSED' ? 'DONE' : turnWord(game.turns, id))}
@@ -129,96 +191,61 @@ export function GoneFishin({ settings, hikers, seed, onDone, still = false }: Pu
       onPointerDown={(e) => {
         if (!running || demo) return;
         e.preventDefault();
+        onMove(e);
         down();
       }}
+      onPointerMove={onMove}
       onPointerUp={() => running && !demo && up()}
     >
       <Scene>
+        {/* The sky, the river and its bed. */}
         <rect width={320} height={240} fill={g(8)} />
-        {/* The tub: ice water, cubes and cans. */}
-        <rect x={TUB.x} y={TUB.y} width={TUB.w} height={TUB.h} rx={4} fill={g(3)} />
-        <rect
-          x={TUB.x + 4}
-          y={TUB.y + 4}
-          width={TUB.w - 8}
-          height={TUB.h - 10}
-          rx={2}
-          fill={g(6)}
-        />
-        {[0, 1, 2, 3, 4, 5].map((k) => (
-          <rect
-            key={k}
-            x={TUB.x + 12 + k * 22}
-            y={TUB.y + 6 + (k % 2) * 4}
-            width={8}
-            height={7}
-            fill={g(9)}
-            transform={`rotate(${k * 17} ${TUB.x + 16 + k * 22} ${TUB.y + 10})`}
-          />
-        ))}
-        {[0, 1, 2, 3].map((k) => (
-          <rect
-            key={`c${k}`}
-            x={TUB.x + 20 + k * 32}
-            y={TUB.y + 18 + (k % 2) * 6}
-            width={9}
-            height={14}
-            rx={1.5}
-            fill={g(1)}
-          />
-        ))}
-        {/* The hiker and the rod. */}
-        {hiker && <HikerFigure hiker={hiker} x={50} y={152} scale={2.6} />}
+        <rect x={0} y={GF.surface} width={320} height={GF.bottom - GF.surface + 8} fill={g(6)} />
         <path
-          d={`M58 128 L96 ${game.stage === 'reel' ? 74 + game.marker * 6 : 80}`}
-          stroke={g(1)}
-          strokeWidth={2}
+          d={`M0 ${GF.surface} ${Array.from({ length: 17 }, (_, k) => `Q${k * 20 + 5} ${GF.surface - 2.5 * Math.sin(game.time * 2 + k)} ${k * 20 + 10} ${GF.surface} T${k * 20 + 20} ${GF.surface}`).join(' ')}`}
+          fill="none"
+          stroke={g(4)}
+          strokeWidth={1}
         />
-        {game.stage !== 'aim' && (
-          <>
-            <path
-              d={`M96 ${game.stage === 'reel' ? 74 + game.marker * 6 : 80} Q ${(96 + bobX) / 2} ${game.stage === 'reel' ? 90 : 110} ${bobX} ${bobY}`}
-              fill="none"
-              stroke={g(1)}
-              strokeWidth={0.6}
-            />
-            <circle cx={bobX} cy={bobY} r={3.5} fill={RED} />
-            <rect x={bobX - 3.5} y={bobY - 3.5} width={7} height={3.5} fill={g(9)} />
-            {game.stage === 'bite' && (
-              <text
-                x={bobX}
-                y={bobY - 10}
-                fontSize={12}
-                textAnchor="middle"
-                fill={RED}
-                fontFamily="var(--font-pixel)"
-              >
-                !
-              </text>
-            )}
-          </>
-        )}
-        {/* The power meter while aiming. */}
-        {game.stage === 'aim' && (
-          <>
-            <rect
-              x={30}
-              y={60}
-              width={8}
-              height={60}
-              fill={g(6)}
-              stroke={g(1)}
-              strokeWidth={0.75}
-            />
-            <rect
-              x={30}
-              y={60 + 60 * (1 - (game.holding ? powerAt(game) : 0))}
-              width={8}
-              height={60 * (game.holding ? powerAt(game) : 0)}
-              fill={g(1)}
-            />
-          </>
-        )}
+        {GF.lanes.map((y) => (
+          <path
+            key={y}
+            d={`M0 ${y + 9} h320`}
+            stroke={g(7)}
+            strokeWidth={0.5}
+            strokeDasharray="3 9"
+          />
+        ))}
+        <rect x={0} y={GF.bottom + 2} width={320} height={8} fill={g(5)} />
+        {/* The dock and the hiker. */}
+        <rect x={0} y={GF.surface - 6} width={22} height={4} fill={g(3)} />
+        {hiker && <HikerFigure hiker={hiker} x={10} y={GF.surface - 6} scale={1.6} />}
+        {/* The chests on the bottom. */}
+        {game.chests.map((c, k) => (c.taken ? null : <Chest key={k} x={c.x} y={GF.bottom} />))}
+        {/* The floaters. */}
+        {game.floaters.map((f) => (
+          <Thing
+            key={f.id}
+            what={{
+              kind: 'resource',
+              res: f.res,
+              n: BALANCE.minigames.prizes.resources.small[tier],
+            }}
+            x={f.x}
+            y={GF.lanes[f.lane]! + Math.sin(game.time * 2.2 + f.id) * 1.2}
+          />
+        ))}
+        {/* The rail, the trolley, the line and the hook. */}
+        <path d={`M22 ${RAIL_Y} H306`} stroke={g(2)} strokeWidth={2} />
+        <rect x={game.hookX - 6} y={RAIL_Y - 4} width={12} height={7} rx={1.5} fill={g(1)} />
+        <path d={`M${game.hookX} ${RAIL_Y + 3} V${hookY}`} stroke={g(1)} strokeWidth={0.6} />
+        <path
+          d={`M${game.hookX} ${hookY} v5 a3 3 0 1 1 -5 -2`}
+          fill="none"
+          stroke={g(0)}
+          strokeWidth={1.2}
+        />
+        {onHook && <Thing what={onHook} x={game.hookX} y={hookY + 10} />}
         {/* The tension bar while reeling. */}
         {game.stage === 'reel' && (
           <>
@@ -227,7 +254,7 @@ export function GoneFishin({ settings, hikers, seed, onDone, still = false }: Pu
               y={BAR.top}
               width={BAR.w}
               height={BAR.bottom - BAR.top}
-              fill={g(6)}
+              fill={g(8)}
               stroke={g(1)}
               strokeWidth={0.75}
             />
@@ -236,7 +263,7 @@ export function GoneFishin({ settings, hikers, seed, onDone, still = false }: Pu
               y={barY(game.zone + game.zoneSize / 2)}
               width={BAR.w}
               height={game.zoneSize * (BAR.bottom - BAR.top)}
-              fill={g(3)}
+              fill={waiting ? g(5) : g(3)}
             />
             <rect
               x={BAR.x - BAR.w / 2 - 3}
@@ -258,11 +285,11 @@ export function GoneFishin({ settings, hikers, seed, onDone, still = false }: Pu
           </>
         )}
         <text
-          x={190}
-          y={60}
-          fontSize={6.5}
+          x={160}
+          y={GF.surface - 8}
+          fontSize={6}
           textAnchor="middle"
-          fill={game.stage === 'bite' ? RED : g(1)}
+          fill={game.ending === 'snapped' || game.ending === 'slipped' ? RED : g(1)}
           fontFamily="var(--font-pixel)"
         >
           {line}

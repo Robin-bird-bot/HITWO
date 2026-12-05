@@ -218,17 +218,20 @@ const CTB = MG.goneFishin;
 export const GONE_FISHIN_POPUP: GamePopup = {
   howToPlay: (s) =>
     phrases(
-      `Fish drinks out of the ice tub. Hold to cast and let go. **Press when the bobber dips, not before.** Then hold and let go to keep the line in the green while you reel. ${numOr(s, 'casts', CTB.tiers[tierIn(s)].casts)} casts each.`,
+      `Slide the hook along the top and drop it. **The first thing it touches is hooked:** a resource floating by, or a chest on the bottom with an item in it. Then hold and let go to keep the line in the green while you reel it in. ${numOr(s, 'casts', CTB.tiers[tierIn(s)].casts)} casts each.`,
     ),
-  rules: (s) =>
+  rules: () =>
     rulesOf(
-      CTB.tiers[tierIn(s)].nibbles > 0 &&
-        line('Nibbles wiggle the bobber first. Wait for the dip.', fromTier(2)),
+      line('The tension bar waits a moment before it moves.'),
       line('Hold too long and the line snaps; let go too long and it slips off.'),
     ),
   controls: [
     {
-      action: 'CAST, HOOK, REEL',
+      action: 'SLIDE THE HOOK',
+      inputs: [mouse('Point'), OR, finger('Drag'), OR, ...key('←', '→')],
+    },
+    {
+      action: 'DROP, REEL',
       inputs: [mouse('Hold'), OR, finger('Hold'), OR, ...key('SPACE')],
     },
     { action: 'EASE OFF', inputs: [mouse('Let go'), OR, finger('Let go')] },

@@ -1840,14 +1840,14 @@ export const PINECONE_PLINKO: MinigameInfo = {
   ],
 };
 
-/** Gone Fishin’ (47-opportunities-and-new-challenges.md, section 6.5): an opportunity. */
+/** Gone Fishin’ (the old Citro Tub, 47 section 6.5, reworked in 48 section 6.12): an opportunity. */
 export const GONE_FISHIN: MinigameInfo = {
   id: 'goneFishin',
   name: 'Gone Fishin’',
-  baseGame: 'Fishing',
+  baseGame: 'Hook game',
   category: 'opportunity',
   description:
-    'Fish drinks out of the ice tub: cast, wait for the dip, and reel it in without snapping the line.',
+    'Drop the hook on a resource floating by or a chest on the bottom, and reel it in without snapping the line.',
   status: 'ready',
   lineUp: true,
   settings: [

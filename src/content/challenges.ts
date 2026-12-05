@@ -118,7 +118,7 @@ const OPPORTUNITIES: ChallengeDef[] = [
     name: 'Gone Fishin’',
     game: 'goneFishin',
     artFile: 'citro-tub',
-    text: 'Fish drinks out of the ice tub: cast, wait for the dip, then reel it in without snapping the line. 3 casts.',
+    text: 'Drop the hook on a resource floating by or a chest on the bottom, then reel it in without snapping the line. 3 casts.',
   }),
   opGame({
     name: 'Bountiful Ranger Station',

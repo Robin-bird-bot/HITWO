@@ -1030,7 +1030,7 @@ export const BALANCE = {
 
   /** Opportunities (Nov 6 update). TODO(wyatt): first guesses where the doc gives no number. */
   opportunities: {
-    /** How long Mysterious Berries' random negative condition and Gone Fishin’s Energized last. */
+    /** How long Mysterious Berries' random negative condition lasts. */
     conditionDays: 1,
     /**
      * Predator's Den (47-opportunities-and-new-challenges.md, section 7.6):
@@ -6289,45 +6289,58 @@ export const BALANCE = {
     },
 
     /**
-     * Gone Fishin’ (the old Citro Tub; 47, section 6.5): fishing drinks out of the ice tub. By
-     * tier: casts, nibbles before a bite (most), how long the catch bar takes
-     * to fill, the green zone's size and speed. The catches' weights.
+     * Gone Fishin’ (the old Citro Tub; 47, section 6.5; reworked in 48,
+     * section 6.12): the arcade hook game. Arrows move the hook along the
+     * top, Space drops it; resources float by left to right in three lanes,
+     * chests lie on the bottom, and the first thing hooked is reeled in with
+     * the tension bar, which waits `reelWaitSec` before it starts to move.
+     * By tier: casts, how long the catch bar takes to fill, the green zone's
+     * size and speed, how fast things float by (units a second, each one
+     * ±25%) and how often a new one comes into each lane (seconds, from–to).
+     * Scene units (320 × 240), y down. TODO(wyatt): every number but the
+     * casts and the 1 s wait.
      */
     goneFishin: {
       tiers: {
-        1: { casts: 3, nibbles: 0, fillSec: 2.5, zone: 0.34, zoneSpeed: 0.22 },
-        2: { casts: 3, nibbles: 1, fillSec: 2.7, zone: 0.3, zoneSpeed: 0.26 },
-        3: { casts: 4, nibbles: 2, fillSec: 2.9, zone: 0.27, zoneSpeed: 0.3 },
-        4: { casts: 4, nibbles: 2, fillSec: 3.1, zone: 0.24, zoneSpeed: 0.34 },
-        5: { casts: 5, nibbles: 3, fillSec: 3.3, zone: 0.22, zoneSpeed: 0.38 },
+        1: { casts: 3, fillSec: 2.5, zone: 0.34, zoneSpeed: 0.22, drift: 22, spawnSec: [2.2, 3.6] },
+        2: { casts: 3, fillSec: 2.7, zone: 0.3, zoneSpeed: 0.26, drift: 28, spawnSec: [2, 3.3] },
+        3: { casts: 4, fillSec: 2.9, zone: 0.27, zoneSpeed: 0.3, drift: 34, spawnSec: [1.8, 3] },
+        4: { casts: 4, fillSec: 3.1, zone: 0.24, zoneSpeed: 0.34, drift: 40, spawnSec: [1.6, 2.7] },
+        5: { casts: 5, fillSec: 3.3, zone: 0.22, zoneSpeed: 0.38, drift: 46, spawnSec: [1.4, 2.4] },
       } as Readonly<
         Record<
           MgTier,
-          { casts: number; nibbles: number; fillSec: number; zone: number; zoneSpeed: number }
+          {
+            casts: number;
+            fillSec: number;
+            zone: number;
+            zoneSpeed: number;
+            drift: number;
+            spawnSec: readonly [number, number];
+          }
         >
       >,
-      powerSec: 1.2,
-      biteWaitSec: [1, 4] as const,
-      nibbleSec: 0.5,
-      biteSec: 0.6,
+      /** The hook: how fast it slides along the top and sinks (units a second), and how close counts as hooked. */
+      hookSpeed: 110,
+      dropSpeed: 85,
+      hookR: 7,
+      /** Where the hook hangs, the water's surface, the three lanes and the bottom (scene y). */
+      hookTop: 40,
+      surface: 52,
+      lanes: [84, 112, 140] as const,
+      bottom: 174,
+      /** Chests on the bottom for each hiker. Each holds an item. */
+      chests: 2,
+      /** The tension bar holds still this long after a bite (Wyatt: [1 s]). */
+      reelWaitSec: 1,
       /** The tension marker: how fast it rises while held and falls when let go (share a second). */
       rise: 0.9,
       fall: 0.75,
       /** Too high this long and the line snaps; too low this long and it slips off. */
       highSec: 0.6,
       lowSec: 0.8,
-      catches: {
-        citro: 50,
-        diet: 25,
-        big: { 1: 10, 2: 12, 3: 15, 4: 18, 5: 20 } as Readonly<Record<MgTier, number>>,
-        trailMix: 10,
-        boot: 5,
-      },
-      /** What a Citro and a Diet Citro give, and how long Big Citro's Energized lasts (days). */
-      citroEnergy: 2,
-      dietEnergy: 1,
-      dietMorale: 1,
-      bigDays: 1,
+      /** The catch (or the empty hook) coming up, before the next cast. */
+      afterSec: 1.4,
     },
 
     /**
