@@ -1866,6 +1866,30 @@ export const GONE_FISHIN: MinigameInfo = {
   ],
 };
 
+/** Citro Tub (48-hikers-games-and-gallery.md, section 6.12): an opportunity, pure luck. */
+export const CITRO_TUB: MinigameInfo = {
+  id: 'citroTub',
+  name: 'Citro Tub',
+  baseGame: 'Luck',
+  category: 'opportunity',
+  description: 'Pick a bottle out of the ice tub: its label shows what you get.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    {
+      kind: 'range',
+      id: 'caps',
+      label: 'Party caps',
+      min: 0,
+      max: 30,
+      default: 10,
+      hint: `Another pick costs ${B.citroTub.extraCost} caps (${B.citroTub.extraMax} at most)`,
+    },
+  ],
+};
+
 /** Rock Skipping (47-opportunities-and-new-challenges.md, section 8.5): an easier Incoming Bike!. */
 export const ROCK_SKIPPING: MinigameInfo = {
   id: 'rockSkipping',
@@ -2255,6 +2279,7 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   ROCCO_SHELL_GAME,
   PINECONE_PLINKO,
   GONE_FISHIN,
+  CITRO_TUB,
   ROCK_SKIPPING,
   COASTAL_CLIFF,
   ROPE_SWING,

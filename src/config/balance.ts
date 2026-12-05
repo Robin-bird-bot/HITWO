@@ -6330,6 +6330,25 @@ export const BALANCE = {
       bigDays: 1,
     },
 
+    /**
+     * Citro Tub (48, section 6.12): a top view of bottles in an ice tub. Pick
+     * one: its label shows 0–3 Energy, or Morale, or Appetite. Pure luck.
+     * One pick each; more for `extraCost` caps each, at most `extraMax` extra
+     * picks across the party (Wyatt). Each hiker gets a full tub. Morale
+     * bottles give the prize ladder's small Morale, Appetite bottles its
+     * medium Energy-or-Appetite number, by tier. TODO(wyatt): the bottles,
+     * the weights and the times.
+     */
+    citroTub: {
+      extraCost: 2,
+      extraMax: 5,
+      bottles: 9,
+      weights: { energy0: 15, energy1: 30, energy2: 20, energy3: 10, morale: 15, appetite: 10 },
+      /** The bottle lifting out and its label showing; then a pause before the next hiker. */
+      revealSec: 1.1,
+      afterSec: 1.2,
+    },
+
     // ── The December 5 games (48-hikers-games-and-gallery.md, section 9). Every number is a first guess: TODO(wyatt). ──
 
     /** Cairn Stacker (9.1): stop each sliding row of stones on the one below; prizes at rows 4, 8 and 12. */

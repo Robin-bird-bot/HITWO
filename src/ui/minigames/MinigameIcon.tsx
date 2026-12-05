@@ -137,6 +137,15 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <circle cx="18" cy="15" r="1" />
     </>
   ),
+  // An ice tub from above, full of bottle caps (Citro Tub).
+  citroTub: (
+    <>
+      <ellipse cx="12" cy="12" rx="10" ry="8" />
+      <circle cx="8" cy="10" r="2" />
+      <circle cx="14" cy="9" r="2" />
+      <circle cx="11" cy="15" r="2" />
+    </>
+  ),
   // A pinecone over a row of knots (Pinecone Plinko).
   pineconePlinko: (
     <>

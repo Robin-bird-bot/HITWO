@@ -250,6 +250,28 @@ export const GONE_FISHIN_POPUP: GamePopup = {
   options: () => [],
 };
 
+// ── Citro Tub (48, section 6.12) ───────────────────────────────────────────
+
+const CTT = MG.citroTub;
+
+export const CITRO_TUB_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      `Pick a bottle out of the ice tub. **Its label says what you get:** 0 to 3 Energy, or some Morale or Appetite. One pick each. Another pick costs ${CTT.extraCost} caps from the party, ${CTT.extraMax} at most for the whole party.`,
+    ),
+  rules: () => rulesOf(line('Each hiker gets a full tub. It’s all luck.')),
+  controls: [
+    tapRow('PICK A BOTTLE', 'SPACE'),
+    { action: 'LOOK ALONG', inputs: [...key('←', '→')] },
+    { action: 'ANOTHER PICK', inputs: [mouse('Click'), OR, finger('Tap'), OR, ...key('B')] },
+    { action: 'DONE', inputs: [mouse('Click'), OR, finger('Tap'), OR, ...key('ENTER')] },
+  ],
+  chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
+  ifFail: KEEP_WINNINGS,
+  bars: () => [countBar('extra', 'EXTRA PICKS', CTT.extraMax, CTT.extraMax, CTT.extraMax)],
+  options: () => [],
+};
+
 // ── Rock Skipping ──────────────────────────────────────────────────────────
 
 const RK = MG.rockSkipping;

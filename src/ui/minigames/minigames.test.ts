@@ -244,6 +244,7 @@ describe('the minigame list', () => {
           ['Rocco’s Shell Game', 'ready'],
           ['Pinecone Plinko', 'ready'],
           ['Gone Fishin’', 'ready'],
+          ['Citro Tub', 'ready'],
           ['Bountiful Ranger Station', 'ready'],
           ['Cairn Stacker', 'ready'],
           ['Raccoon Cards', 'ready'],

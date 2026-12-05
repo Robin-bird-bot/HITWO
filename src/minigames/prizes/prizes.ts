@@ -166,6 +166,7 @@ export function winText(w: Win | undefined): string {
   for (const i of w.items ?? []) parts.push(ITEM_WORDS[i]);
   for (const c of w.conditions ?? []) parts.push(c.id.toUpperCase());
   for (const [id, n] of counted(w.paid ?? [])) parts.push(`−${n} ${name(id)}`);
+  if (w.capsPaid) parts.push(`−${w.capsPaid} CAP${w.capsPaid === 1 ? '' : 'S'}`);
   return parts.join(', ');
 }
 

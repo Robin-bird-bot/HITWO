@@ -32,7 +32,7 @@ const press = (hikerId: string, button = 'take'): Action => ({
 const CLOSE: Action = { type: 'closeOpportunity' };
 
 describe('47 section 5.1: which are on', () => {
-  it('only the six minigame ones, the six one-button ones and Hot Springs can be drawn', () => {
+  it('only the minigame ones, the six one-button ones and Hot Springs can be drawn', () => {
     const on = OPPORTUNITIES.filter((o) => !notPlayableYet(o)).map((o) => o.id);
     expect(on.sort()).toEqual(
       [
@@ -49,6 +49,8 @@ describe('47 section 5.1: which are on', () => {
         'predators-den',
         'mysterious-pill',
         'hot-springs',
+        // December 5 (48-hikers-games-and-gallery.md, section 6.12).
+        'citro-tub',
       ].sort(),
     );
     const games = OPPORTUNITIES.filter((o) => o.minigame).map((o) => o.minigame!.game);
@@ -60,6 +62,7 @@ describe('47 section 5.1: which are on', () => {
         'resourceMemory',
         'roccoShellGame',
         'snakeSlots',
+        'citroTub',
       ].sort(),
     );
   });

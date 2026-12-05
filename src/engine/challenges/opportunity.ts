@@ -6,7 +6,8 @@
  * - **A minigame opportunity** ends with `resolveMinigameOpportunity`: the
  *   game's `wins` go to each hiker (resources into their own pack, stats and
  *   conditions onto them, caps to the party purse, items rolled here), what
- *   Snake Slots took for spins comes out first, and a `gained` line is
+ *   Snake Slots took for spins and the caps Citro Tub's extra picks cost
+ *   come out first, and a `gained` line is
  *   logged per hiker. No pass or fail: no challenge count, no XP.
  * - **A one-button opportunity** is pressed per hiker (`pressButton`), and
  *   `closeOpportunity` (DONE) closes it: Secret Tunnel's hikers go through
@@ -46,6 +47,8 @@ export interface OpportunityWin {
   conditions?: { id: string; length: number; unit: 'phases' | 'days' }[];
   /** Resources the game took as a stake (Snake Slots' spins), by id, one each. */
   paid?: string[];
+  /** Caps paid from the party purse (Citro Tub's extra picks, 48 section 6.12). */
+  capsPaid?: number;
 }
 
 export interface ResolveOpportunityAction {
@@ -98,6 +101,10 @@ export function validateResolveOpportunity(
   const card = openMinigameCard(open);
   if (!open || !card || card.kind !== 'opportunity') return 'There’s no minigame opportunity open.';
   const here = new Map(challengeHikers(state, open).map((h) => [h.id, h]));
+  // Caps paid (Citro Tub's extra picks) come from the party purse, all together.
+  const caps = Object.values(action.wins).map((w) => w.capsPaid ?? 0);
+  if (caps.some((n) => n < 0 || !Number.isInteger(n))) return 'That isn’t a number of caps.';
+  if (caps.reduce((a, b) => a + b, 0) > state.caps) return 'The party doesn’t have the caps.';
   for (const [id, win] of Object.entries(action.wins)) {
     const h = here.get(id);
     if (!h) return 'Only hikers on this tile can win here.';
@@ -135,6 +142,19 @@ export function giveWin(
       resources: paid,
       items: [],
       cause: `${cause}: spins`,
+    });
+  }
+  // Caps paid from the party purse (Citro Tub's extra picks).
+  const capsPaid = Math.min(state.caps, Math.max(0, win.capsPaid ?? 0));
+  if (capsPaid > 0) {
+    state.caps -= capsPaid;
+    pushEvent(state, {
+      kind: 'lost',
+      hikerId: h.id,
+      resources: [],
+      items: [],
+      caps: capsPaid,
+      cause,
     });
   }
   // Resources into their own pack, as far as it has room.

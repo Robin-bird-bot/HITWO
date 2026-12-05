@@ -78,6 +78,8 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
         : {}),
       // An opportunity's resource prizes come from this biome's resources (47, section 5.4).
       ...(opportunity ? { resources: biomeResourceIds(state).join(',') } : {}),
+      // Citro Tub's extra picks are paid from the party purse (48, section 6.12).
+      ...(card.minigame.game === 'citroTub' ? { caps: state.caps } : {}),
     },
     game: { name: game?.name ?? card.name, line: game?.description ?? '' },
     ...(CHALLENGE_OPTIONS[card.id] ? { options: CHALLENGE_OPTIONS[card.id] } : {}),

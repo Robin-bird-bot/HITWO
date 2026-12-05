@@ -165,7 +165,7 @@ describe('opportunities, Wonders and Trials still match docs/design/04-challenge
     expect(opportunities).toHaveLength(17);
     expect([...WONDER_ART].sort()).toEqual([...wonders].sort());
     expect([...OPPORTUNITY_ART].sort()).toEqual([...opportunities].sort());
-    // 47 (December 4) adds four with no picture yet: they show the placeholder poster.
+    // 47 (December 4) adds four with no picture yet, and 48 (December 5) Citro Tub: they show the placeholder poster.
     expect(
       OPPORTUNITIES.filter((o) => o.art)
         .map((o) => `${o.artFile ?? o.id}.jpg`)
@@ -175,7 +175,13 @@ describe('opportunities, Wonders and Trials still match docs/design/04-challenge
       OPPORTUNITIES.filter((o) => !o.art)
         .map((o) => o.id)
         .sort(),
-    ).toEqual(['hot-springs', 'pinecone-plinko', 'resource-memory', 'roccos-shell-game']);
+    ).toEqual([
+      'citro-tub',
+      'hot-springs',
+      'pinecone-plinko',
+      'resource-memory',
+      'roccos-shell-game',
+    ]);
     // Trials that share a name with a new card keep "-trial" on their id (and their art).
     for (const t of TRIALS) expect(t.artFile ?? t.id).toBe(slug(t.name));
   });

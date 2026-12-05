@@ -126,6 +126,13 @@ const OPPORTUNITIES: ChallengeDef[] = [
     artFile: 'abandoned-ranger-station',
     text: 'Search the dark station with your headlamp before time runs out (45 s). Keep whatever you find, even if a ranger kicks you out. Look away from ghosts: they cost time.',
   }),
+  // Dec 5 (48-hikers-games-and-gallery.md, sections 6.12 and 6.13).
+  opGame({
+    name: 'Citro Tub',
+    game: 'citroTub',
+    art: false,
+    text: 'Pick a bottle out of the ice tub: 0 to 3 Energy, or some Morale or Appetite. One pick each, and more for 2 caps each.',
+  }),
 
   // ── The one-button opportunities (section 7) ──
   op({
