@@ -1,28 +1,30 @@
 /**
- * The night event window (docs/mockups/NightEvent.dc.html): a small side
- * window beside the right-hand panel. It doesn't dim or blur the map, it can
- * be shrunk with − and moved by its ribbon, and OK closes it.
+ * The night event window as a trailcam screen (48-hikers-games-and-gallery.md,
+ * section 8; docs/mockups/night-event/): a small, dark side window beside the
+ * right-hand panel. It doesn't dim or blur the map, it can be shrunk with −
+ * and moved by its header, and OK closes it.
  *
- * From the top: the midnight-blue ribbon, the creature's art and name, one
- * line for each hiker hit (portrait, sentence, result chip), and who was safe.
+ * From the top: ● REC, NIGHT EVENT and the day; the trailcam picture in its
+ * corner marks, with the stamp (camera, temperature, moon, day and time:
+ * `trailcamStamp.ts`); the creature's name; one line for each hiker hit
+ * (grayscale portrait in a ring of their color, the sentence, a red chip);
+ * and who was safe, gray, under a dashed line.
  *
  * An event that mixed up a hiker's resources (39-phase-12c.md, #20): its
  * chip opens what changed, before and after, side by side.
  */
 import { useOpenSound } from '../../audio/uiSounds';
 import { colorOfHiker } from '../app/hikerLook';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ASSETS } from '../../config/assets';
 import { NIGHT_CREATURE_BY_ID } from '../../content/nightEvents';
 import type { GameEvent, GameState, ResourceId } from '../../engine';
 import { RESOURCE_BY_ID } from '../../content/resources';
-import { Icon } from '../icons/Icon';
 import { useDraggable } from '../windows/useDraggable';
 import { safeLines, swapsOf } from './nightLines';
+import { trailcamStamp } from './trailcamStamp';
 import styles from './NightEventWindow.module.css';
 import { HikerPortrait } from '../hikers/HikerPortrait';
-
-const SAFE_ICON = { watch: 'eye', shelter: 'tent', lamp: 'flame', item: 'shield' } as const;
 
 export type NightEventShown = Extract<GameEvent, { kind: 'nightEvent' }>;
 
@@ -46,6 +48,9 @@ export function NightEventWindow({
   const hikerName = (id: string) => state.hikers.find((h) => h.id === id)?.name ?? id;
   const [opened, setOpened] = useState<string | null>(null);
 
+  const stamp = trailcamStamp(state, event);
+  const lit = Math.round(stamp.moon * 100);
+
   return (
     <aside
       ref={ref}
@@ -60,12 +65,15 @@ export function NightEventWindow({
       {...windowProps}
     >
       <header
-        className={styles.ribbon}
+        className={styles.top}
         data-drag-handle=""
         title="Drag to move. Double-click to put it back."
       >
-        <Icon name="moon" size={15} strokeWidth={2.5} />
-        <span className={styles.kicker}>NIGHT EVENT</span>
+        <span className={styles.rec}>
+          <i aria-hidden="true" />
+          REC
+        </span>
+        <span>NIGHT EVENT</span>
         <span className={styles.day}>DAY {event.day}</span>
         <button
           type="button"
@@ -80,22 +88,40 @@ export function NightEventWindow({
       </header>
       {!small && (
         <>
-          <div className={styles.banner}>
+          {/* The trailcam picture, its corner marks and its stamp. */}
+          <div className={styles.photo}>
             <img src={ASSETS.nightEvent(event.creatureId)} alt="" draggable={false} />
-            <span className={styles.fade} />
-            <h2 className={styles.name}>{name.toUpperCase()}</h2>
+            <span className={styles.vf} aria-hidden="true" />
+            <div className={styles.stamp}>
+              <span>{stamp.cam}</span>
+              <span>{stamp.temp}</span>
+              <span
+                className={styles.moon}
+                role="img"
+                aria-label={`The moon, ${lit}% lit`}
+                style={{
+                  background: `linear-gradient(90deg, #fff ${lit}%, #333 ${lit}%)`,
+                }}
+              />
+              <span className={styles.stampRight}>
+                {stamp.day}&nbsp;&nbsp;{stamp.time}
+              </span>
+            </div>
           </div>
+          <h2 className={styles.name}>{name.toUpperCase()}</h2>
+          <div className={styles.rule} aria-hidden="true" />
           <div className={styles.body}>
             {event.hits.map((hit) => {
               const swap = swapsOf(state, event, hit.hikerId);
               const open = swap && opened === hit.hikerId;
               return (
                 <div key={hit.hikerId} className={styles.row}>
-                  <HikerPortrait
-                    hikerId={hit.hikerId}
-                    className={styles.portrait}
-                    style={{ boxShadow: `0 0 0 2px ${colorOfHiker(hit.hikerId)}` }}
-                  />
+                  <span
+                    className={styles.ring}
+                    style={{ '--c': colorOfHiker(hit.hikerId) } as CSSProperties}
+                  >
+                    <HikerPortrait hikerId={hit.hikerId} className={styles.portrait} />
+                  </span>
                   <div className={styles.words}>
                     <span className={styles.line}>{hit.text}</span>
                     {swap ? (
@@ -117,8 +143,7 @@ export function NightEventWindow({
             })}
             {safeLines(event.safe, hikerName).map((s) => (
               <p key={s.text} className={styles.safe}>
-                <Icon name={SAFE_ICON[s.why]} size={13} strokeWidth={2} />
-                {s.text}
+                ▸ {s.text}
               </p>
             ))}
             <button ref={ok} type="button" className={styles.ok} onClick={onClose}>

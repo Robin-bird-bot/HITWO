@@ -46,6 +46,19 @@ export const NIGHT_LIGHT_SETTING = deviceSetting<NightLight>(
   'lanterns',
 );
 
+/**
+ * Jump scares (48-hikers-games-and-gallery.md, section 7): the bear's lunge,
+ * claws and sting in Abandoned Ranger Station. Off, the bear's face shows
+ * still with only a roar. On by default.
+ */
+export type JumpScares = 'on' | 'off';
+export const JUMP_SCARES_SETTING = deviceSetting<JumpScares>(
+  'hike-in-the-woods/jump-scares',
+  ['on', 'off'],
+  'on',
+);
+export const useJumpScares = (): boolean => useDeviceSetting(JUMP_SCARES_SETTING) === 'on';
+
 /** Weather on the map (41-phase-12d.md, section 6): Full by default. */
 export const WEATHER_EFFECTS_SETTING = deviceSetting<WeatherEffects>(
   'hike-in-the-woods/weather-effects',

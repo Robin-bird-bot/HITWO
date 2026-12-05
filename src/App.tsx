@@ -23,6 +23,7 @@ import { DebugItems } from './ui/debug/DebugItems';
 import { DebugCards } from './ui/debug/DebugCards';
 import { DebugChallenges } from './ui/debug/DebugChallenges';
 import { ConditionsMockup } from './ui/mockup/ConditionsMockup';
+import { JumpscareMockup } from './ui/mockup/JumpscareMockup';
 import { CraftingMockup } from './ui/mockup/CraftingMockup';
 import { StationExtrasMockup } from './ui/mockup/StationExtrasMockup';
 import { HikerCardsMockup } from './ui/mockup/HikerCardsMockup';
@@ -121,6 +122,7 @@ function Screens() {
   if (hash.startsWith('#debug-challenges') && debugEnabled()) return <DebugChallenges />;
   if (hash.startsWith('#debug-minigame') && debugEnabled()) return <DebugMinigame hash={hash} />;
   if (hash.startsWith('#mockup-conditions') && debugEnabled()) return <ConditionsMockup />;
+  if (hash.startsWith('#mockup-jumpscare') && debugEnabled()) return <JumpscareMockup />;
   if (hash.startsWith('#mockup-crafting') && debugEnabled()) return <CraftingMockup />;
   if (hash.startsWith('#mockup-station-extras') && debugEnabled()) return <StationExtrasMockup />;
   if (hash.startsWith('#mockup-hiker-cards') && debugEnabled()) return <HikerCardsMockup />;

@@ -32,6 +32,10 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { sx, sy, toCell } from '../station/coords';
 import { StationScene } from '../station/StationScene';
+import { useJumpScares } from '../../app/lookSettings';
+import { useReducedMotion } from '../../app/useReducedMotion';
+import { Jumpscare } from './Jumpscare';
+import { scareLength } from './scareTimeline';
 
 const CS = BALANCE.minigames.creepyStation;
 const ST = BALANCE.minigames.station;
@@ -48,9 +52,18 @@ const KEYS: Readonly<Record<string, [number, number]>> = {
 
 export function CreepyStation({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
+  // The bear jumpscare (48, section 7): not in a demo or a still, and the catch
+  // holds the game while it plays.
+  const demo = useDemoMode();
+  const scares = useJumpScares();
+  const reduced = useReducedMotion();
+  const scare = !still && !demo ? { on: scares, reduced } : null;
   const [game, setGame] = useState(() =>
     newCreepy(
-      { tier },
+      {
+        tier,
+        ...(scare ? { caughtSec: Math.max(CS.caughtSec, scareLength(scare)) } : {}),
+      },
       hikers.map((h) => h.id),
       seed,
     ),
@@ -60,7 +73,6 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
   const shift = useRef(false);
   const lastTap = useRef({ at: 0, x: -1, y: -1 });
   const running = !still && !game.over;
-  const demo = useDemoMode();
   useFixedLoop(running, setGame, tick);
   useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
@@ -74,7 +86,8 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
     if (!running || !last) return;
     if (last.kind === 'seen') mgSfx('bear.roar', { volume: 0.7 });
     if (last.kind === 'key') mgSfx('infoboard.clink');
-    if (last.kind === 'caught') mgSfx('dodge.hurt');
+    // The jumpscare has its own sounds.
+    if (last.kind === 'caught' && !scare) mgSfx('dodge.hurt');
     // Only when a new event comes in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last?.at]);
@@ -169,6 +182,11 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
       active={game.over ? undefined : who}
       onPointerDown={onDown}
       onPointerMove={onMove}
+      overlay={
+        scare && game.stage === 'caught' ? (
+          <Jumpscare key={game.events.findLast((e) => e.kind === 'caught')?.at} options={scare} />
+        ) : undefined
+      }
     >
       <Scene>
         <rect width={320} height={240} fill="#0b1209" />
