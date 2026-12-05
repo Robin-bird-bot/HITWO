@@ -1879,14 +1879,14 @@ export const ROCK_SKIPPING: MinigameInfo = {
   ],
 };
 
-/** Coastal Cliff (47-opportunities-and-new-challenges.md, section 8.6): a passing challenge, Oregon Coast only. */
+/** Coastal Cliff (47-opportunities-and-new-challenges.md, section 8.6; run then jump, 48 section 6.6): a passing challenge, Oregon Coast only. */
 export const COASTAL_CLIFF: MinigameInfo = {
   id: 'coastalCliff',
   name: 'Coastal Cliff',
-  baseGame: 'Power meter',
+  baseGame: 'Long jump',
   category: 'reaction',
   description:
-    'Jump onto the goal zone at the cliff’s edge. Short goes back; over the edge is a Fall.',
+    'Mash to run, then jump at the rock onto the goal zone at the cliff’s edge. Short goes back; over the edge is a Fall.',
   status: 'ready',
   lineUp: true,
   settings: [

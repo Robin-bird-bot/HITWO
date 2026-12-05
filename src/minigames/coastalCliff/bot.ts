@@ -1,21 +1,41 @@
-/** Coastal Cliff's demo bot: presses when the meter gives a landing near the zone's middle, a little off now and then. */
+/**
+ * Coastal Cliff's demo bot: picks where on the zone to land and how late to
+ * jump, mashes (about 9 presses a second) to hold the speed that lands
+ * there, then presses the prompt just before the rock. A little off now and
+ * then, like a person.
+ */
+import { BALANCE } from '../../config/balance';
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { playing } from '../quick/turns';
-import { meterAt, reach, zoneAt, type CoastalCliffState } from './logic';
+import { takeoffQuality, zoneAt, type CoastalCliffState } from './logic';
+
+const CC = BALANCE.minigames.coastalCliff;
+
+export type CoastalCliffMove = 'mash' | 'jump';
 
 export function coastalCliffBot(
   s: CoastalCliffState,
   mem: Record<string, unknown>,
   rng: RngState,
-): true | null {
-  if (s.over || !playing(s.turns) || s.stage !== 'meter') return null;
+): CoastalCliffMove | null {
+  if (s.over || !playing(s.turns)) return null;
   const key = `${s.turns.at}`;
   if (mem.key !== key) {
     mem.key = key;
-    mem.off = (nextFloat(rng) - 0.5) * 0.7;
+    mem.off = (nextFloat(rng) - 0.5) * 0.5;
+    mem.late = 2 + nextFloat(rng) * 8;
+    mem.next = 0;
   }
-  const z = zoneAt(s, s.time + 1.6);
-  const aim = (z.from + z.to) / 2 + (mem.off as number) * (z.to - z.from);
-  return Math.abs(reach(meterAt(s)) + s.wind - aim) < 6 ? true : null;
+  const late = mem.late as number;
+  if (s.stage === 'prompt') return s.x >= CC.rockX - late ? 'jump' : null;
+  if (s.stage !== 'ready' && s.stage !== 'run') return null;
+  // The speed that lands on the aim, jumping `late` before the rock.
+  const z = zoneAt(s, s.time + 2);
+  const aim = (z.from + z.to) / 2 + (mem.off as number) * (z.to - z.from) - s.wind;
+  const takeoff = CC.rockX - late;
+  const need = (aim - takeoff - CC.jump[0]) / ((CC.jump[1] - CC.jump[0]) * takeoffQuality(takeoff));
+  if (s.time < (mem.next as number) || s.speed + CC.pressGain / 2 >= need) return null;
+  mem.next = s.time + 1 / 9;
+  return 'mash';
 }

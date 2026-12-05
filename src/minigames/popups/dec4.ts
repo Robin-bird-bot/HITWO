@@ -228,19 +228,37 @@ const CCL = MG.coastalCliff;
 export const COASTAL_CLIFF_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
-      'Stop the power meter to make a running jump onto the goal zone at the cliff’s edge. **Too short and you go back. Too far and you go over the edge.** One hiker at a time.',
+      'Mash to run: the faster you run, the farther you jump. Near the rock the game slows down. **Press ↑ to jump: the later you press, the farther you go, but reach the rock and you trip.** Too short and you go back. Too far and you go over the edge. One hiker at a time.',
     ),
   rules: (s) =>
     rulesOf(
+      CCL.tiers[tierIn(s)].drain < CCL.tiers[2].drain &&
+        line('Your speed drains slower.', 'TIER I'),
       CCL.tiers[tierIn(s)].wind > 0 &&
         line('The flag shows the wind. It pushes your jump.', fromTier(3)),
       CCL.tiers[tierIn(s)].tide > 0 &&
         line('The tide slides the goal zone back and forth.', fromTier(5)),
     ),
-  controls: [tapRow('JUMP', 'SPACE')],
+  controls: [
+    {
+      action: 'RUN',
+      inputs: [
+        mouse('Click'),
+        OR,
+        finger('Tap'),
+        OR,
+        ...key('SPACE'),
+        OR,
+        ...key('A', 'D'),
+        OR,
+        ...key('←', '→'),
+      ],
+    },
+    { action: 'JUMP', inputs: [...key('↑'), OR, mouse('Click'), OR, finger('Tap')] },
+  ],
   chips: () => ['ONE AT A TIME', 'PASSING'],
   ifFail: [
-    { who: 'each', label: 'Short:', value: 'go back' },
+    { who: 'each', label: 'Short, or tripped:', value: 'go back' },
     { who: 'each', label: 'Over the edge:', value: 'a Fall' },
   ],
   bars: (s) => {

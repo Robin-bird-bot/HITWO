@@ -5853,29 +5853,49 @@ export const BALANCE = {
     },
 
     /**
-     * Coastal Cliff (47, section 8.6): a running jump onto a goal zone at the
-     * cliff's edge. By tier: the zone's width (world units), one sweep of the
-     * power meter (seconds, up and down), the most wind, and the tide's swing.
+     * Coastal Cliff (47, section 8.6; run then jump, 48 section 6.6): mash to
+     * fill the speed bar, then press the prompt at the rock to jump onto the
+     * goal zone at the cliff's edge. By tier: the zone's width (world units),
+     * how fast the speed bar drains (a second; slower at Tier I), the most
+     * wind, and the tide's swing. TODO(wyatt): the run-then-jump numbers
+     * (drain, pressGain, the run's speed, slowMo, the prompt and its worst
+     * takeoff, the world's lengths) are first guesses.
      */
     coastalCliff: {
       tiers: {
-        1: { zone: 90, meterSec: 1.7, wind: 0, tide: 0 },
-        2: { zone: 75, meterSec: 1.5, wind: 0, tide: 0 },
-        3: { zone: 62, meterSec: 1.35, wind: 30, tide: 0 },
-        4: { zone: 52, meterSec: 1.2, wind: 36, tide: 0 },
-        5: { zone: 42, meterSec: 1.1, wind: 40, tide: 24 },
-      } as Readonly<Record<MgTier, { zone: number; meterSec: number; wind: number; tide: number }>>,
+        1: { zone: 90, drain: 0.15, wind: 0, tide: 0 },
+        2: { zone: 75, drain: 0.25, wind: 0, tide: 0 },
+        3: { zone: 62, drain: 0.25, wind: 30, tide: 0 },
+        4: { zone: 52, drain: 0.25, wind: 36, tide: 0 },
+        5: { zone: 42, drain: 0.25, wind: 40, tide: 24 },
+      } as Readonly<Record<MgTier, { zone: number; drain: number; wind: number; tide: number }>>,
       /** The world is wider than the screen; the camera pans across it. */
-      worldWidth: 640,
-      launchX: 50,
+      worldWidth: 916,
+      /** Where each hiker starts their run. */
+      startX: 30,
+      /** The rock at the end of the run-up: jump before it, or trip on it. */
+      rockX: 300,
       /** The cliff's edge; the zone ends just before it. */
-      edgeX: 584,
+      edgeX: 860,
       edgeMargin: 6,
-      /** A jump at no power and at full power lands this far from the launch. */
-      jump: [200, 590] as const,
+      /** Each press (Space, a new side of A/D or ← →, a tap) adds this much speed (0–1). */
+      pressGain: 0.1,
+      /** The run's pace (world units a second): at no speed, and how much more at full speed. */
+      runPace: [40, 120] as const,
+      /**
+       * The prompt shows this far before the rock, and the game slows to this
+       * share of its speed. Pressing as it shows is the worst takeoff
+       * (`worstTakeoff`); right at the rock is the best (1).
+       */
+      promptDist: 40,
+      slowMo: 0.3,
+      worstTakeoff: 0.6,
+      /** A tap only jumps once the prompt has been up this long (real seconds), so mashing doesn't jump. */
+      tapLockSec: 0.15,
+      /** A jump at no distance and at full distance (speed × takeoff) lands this far past the takeoff. */
+      jump: [152, 652] as const,
       introSec: 1.5,
       panSec: 1.2,
-      runSec: 0.5,
       flightSec: 1.1,
       tideSec: 5,
       groundY: 120,
