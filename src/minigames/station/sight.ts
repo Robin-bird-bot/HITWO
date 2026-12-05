@@ -48,17 +48,22 @@ export function clearLine(
   return castRay(p, a.x, a.y, Math.atan2(b.y - a.y, b.x - a.x), d) >= d - 1e-6;
 }
 
-/** The headlamp's lit area: a polygon (cell units) from the hiker, the cone toward `facing`. */
+/**
+ * The headlamp's lit area: a polygon (cell units) from the hiker, the cone
+ * toward `facing`. Another light (a ranger's flashlight) gives its own reach,
+ * spread and rays.
+ */
 export function lampPolygon(
   p: Plan,
   pos: { x: number; y: number },
   facing: number,
+  lamp: { reach: number; deg: number; rays: number } = ST.lamp,
 ): { x: number; y: number }[] {
-  const half = ((ST.lamp.deg / 2) * Math.PI) / 180;
+  const half = ((lamp.deg / 2) * Math.PI) / 180;
   const pts = [{ x: pos.x, y: pos.y }];
-  for (let k = 0; k <= ST.lamp.rays; k++) {
-    const a = facing - half + (k / ST.lamp.rays) * half * 2;
-    const r = castRay(p, pos.x, pos.y, a, ST.lamp.reach);
+  for (let k = 0; k <= lamp.rays; k++) {
+    const a = facing - half + (k / lamp.rays) * half * 2;
+    const r = castRay(p, pos.x, pos.y, a, lamp.reach);
     pts.push({ x: pos.x + Math.cos(a) * r, y: pos.y + Math.sin(a) * r });
   }
   return pts;

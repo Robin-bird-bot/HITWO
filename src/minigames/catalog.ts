@@ -1987,7 +1987,7 @@ export const ABANDONED_STATION: MinigameInfo = {
   baseGame: 'Search',
   category: 'opportunity',
   description:
-    'Search the dark station with your headlamp before time runs out. Keep whatever you find.',
+    'Search the dark station with your headlamp before time runs out. Keep whatever you find. Rangers kick you out if they catch you; a ghost kept in your light takes time off the clock.',
   status: 'ready',
   lineUp: true,
   settings: [
@@ -2002,6 +2002,26 @@ export const ABANDONED_STATION: MinigameInfo = {
       ' s',
       5,
       byTier((t) => B.abandonedStation.tiers[t].sec),
+    ),
+    autoRange(
+      'rangers',
+      'Rangers',
+      0,
+      5,
+      B.abandonedStation.tiers[1].rangers,
+      '',
+      1,
+      byTier((t) => B.abandonedStation.tiers[t].rangers),
+    ),
+    autoRange(
+      'ghosts',
+      'Ghosts',
+      0,
+      5,
+      B.abandonedStation.tiers[1].ghosts,
+      '',
+      1,
+      byTier((t) => B.abandonedStation.tiers[t].ghosts),
     ),
   ],
 };

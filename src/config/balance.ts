@@ -5845,19 +5845,103 @@ export const BALANCE = {
       reachCells: 1.6,
     },
 
-    /** Abandoned Ranger Station (47, section 6.6): by tier, rooms, seconds, hiding spots with finds, and footlockers. */
+    /**
+     * Bountiful Ranger Station (was Abandoned; 47, section 6.6; 48, section
+     * 6.5): by tier, rooms, seconds, pieces with finds, footlockers, rangers
+     * on patrol (and whether they turn around), and ghosts.
+     * TODO(wyatt): "more resources" (finds up 2–4 a tier, 1–3 of a resource
+     * each, was 1–2), the item chance, the rangers and ghosts by tier and
+     * their speeds are Claude's guesses. ghostSec and ghostCost are 48's.
+     */
     abandonedStation: {
       tiers: {
-        1: { rooms: 5, sec: 45, finds: 8, footlockers: 0 },
-        2: { rooms: 6, sec: 50, finds: 9, footlockers: 1 },
-        3: { rooms: 7, sec: 55, finds: 10, footlockers: 1 },
-        4: { rooms: 8, sec: 60, finds: 11, footlockers: 1 },
-        5: { rooms: 9, sec: 60, finds: 12, footlockers: 1 },
+        1: {
+          rooms: 5,
+          sec: 45,
+          finds: 10,
+          footlockers: 0,
+          rangers: 1,
+          turnAround: false,
+          ghosts: 1,
+        },
+        2: {
+          rooms: 6,
+          sec: 50,
+          finds: 12,
+          footlockers: 1,
+          rangers: 1,
+          turnAround: false,
+          ghosts: 1,
+        },
+        3: {
+          rooms: 7,
+          sec: 55,
+          finds: 14,
+          footlockers: 1,
+          rangers: 2,
+          turnAround: true,
+          ghosts: 2,
+        },
+        4: {
+          rooms: 8,
+          sec: 60,
+          finds: 15,
+          footlockers: 1,
+          rangers: 2,
+          turnAround: true,
+          ghosts: 2,
+        },
+        5: {
+          rooms: 9,
+          sec: 60,
+          finds: 16,
+          footlockers: 1,
+          rangers: 3,
+          turnAround: true,
+          ghosts: 3,
+        },
       } as Readonly<
-        Record<MgTier, { rooms: number; sec: number; finds: number; footlockers: number }>
+        Record<
+          MgTier,
+          {
+            rooms: number;
+            sec: number;
+            finds: number;
+            footlockers: number;
+            rangers: number;
+            turnAround: boolean;
+            ghosts: number;
+          }
+        >
       >,
       /** Furniture per room (from–to), finds or not. */
       furniture: [2, 4] as const,
+      /** How much of a resource a find holds (from–to), and each find's chance to be an item instead. */
+      amount: [1, 3] as const,
+      itemChance: 0.12,
+      /**
+       * Rangers: slower than the hiker even when they chase, so a hiker who
+       * sees one coming can get away. Caught: kicked out, keeping the finds.
+       */
+      ranger: {
+        walk: 1.6,
+        chase: 3,
+        sight: 7,
+        coneDeg: 60,
+        searchSec: 2.5,
+        catchCells: 0.7,
+        turnEverySec: 7,
+      },
+      /** A ranger's route goes through up to this many rooms. */
+      rangerStops: 3,
+      /** A kicked-out hiker's moment before the next one starts. */
+      kickedSec: 1.2,
+      /** A ghost in the light this long (seconds, by tier) takes ghostCost seconds off the clock. */
+      ghostSec: { 1: 1.5, 2: 1.2, 3: 1, 4: 0.75, 5: 0.5 } as Readonly<Record<MgTier, number>>,
+      ghostCost: 5,
+      /** Ghosts drift through walls this fast (cells a second); one that took time comes back at least this far away. */
+      ghostSpeed: 1.1,
+      ghostFar: 9,
     },
 
     /**

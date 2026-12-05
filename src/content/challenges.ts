@@ -124,7 +124,7 @@ const OPPORTUNITIES: ChallengeDef[] = [
     name: 'Bountiful Ranger Station',
     game: 'abandonedStation',
     artFile: 'abandoned-ranger-station',
-    text: 'Search the dark station with your headlamp before time runs out (45 s). Keep whatever you find.',
+    text: 'Search the dark station with your headlamp before time runs out (45 s). Keep whatever you find, even if a ranger kicks you out. Look away from ghosts: they cost time.',
   }),
 
   // ── The one-button opportunities (section 7) ──

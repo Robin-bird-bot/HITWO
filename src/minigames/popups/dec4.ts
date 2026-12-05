@@ -468,11 +468,21 @@ export const ABANDONED_STATION_POPUP: GamePopup = {
     phrases(
       `Search the dark station with your headlamp. Walk next to furniture and search it. **Walls block your light.** You have ${seconds(numOr(s, 'sec', ABS.tiers[tierIn(s)].sec)).toLowerCase()}; keep whatever you find. One hiker at a time.`,
     ),
-  rules: (s) =>
-    rulesOf(
-      ABS.tiers[tierIn(s)].footlockers > 0 &&
-        line('A footlocker holds a tool, clothes or a blueprint.', fromTier(2)),
-    ),
+  rules: (s) => {
+    const t = ABS.tiers[tierIn(s)];
+    return rulesOf(
+      line('Most furniture holds 1 to 3 resources. Some holds an item.'),
+      t.footlockers > 0 && line('A footlocker holds a tool, clothes or a blueprint.', fromTier(2)),
+      numOr(s, 'rangers', t.rangers) > 0 &&
+        line(
+          'Rangers patrol with flashlights. **If one catches you, you’re kicked out,** but you keep what you found.',
+        ),
+      numOr(s, 'ghosts', t.ghosts) > 0 &&
+        line(
+          `Ghosts show only in your light. **Keep one lit for ${ABS.ghostSec[tierIn(s)]} s and it takes ${ABS.ghostCost} s off your time.**`,
+        ),
+    );
+  },
   controls: [
     { action: 'WALK', inputs: [mouse('Click'), OR, finger('Tap'), OR, ...WASD] },
     { action: 'LOOK', inputs: [mouse('Point')] },
@@ -481,14 +491,29 @@ export const ABANDONED_STATION_POPUP: GamePopup = {
   chips: (s) => ['ONE AT A TIME', seconds(numOr(s, 'sec', ABS.tiers[tierIn(s)].sec))],
   ifFail: KEEP_WINNINGS,
   bars: (s) => {
-    const sec = numOr(s, 'sec', ABS.tiers[tierIn(s)].sec);
+    const t = ABS.tiers[tierIn(s)];
+    const sec = numOr(s, 'sec', t.sec);
     return [
       timeBar(
         'time',
         'TIME',
+        t.sec,
         sec,
-        sec,
-        mostOver((t) => ABS.tiers[t].sec),
+        mostOver((k) => ABS.tiers[k].sec),
+      ),
+      countBar(
+        'rangers',
+        'RANGERS',
+        t.rangers,
+        numOr(s, 'rangers', t.rangers),
+        mostOver((k) => ABS.tiers[k].rangers),
+      ),
+      countBar(
+        'ghosts',
+        'GHOSTS',
+        t.ghosts,
+        numOr(s, 'ghosts', t.ghosts),
+        mostOver((k) => ABS.tiers[k].ghosts),
       ),
     ];
   },
