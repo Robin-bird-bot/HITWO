@@ -174,6 +174,9 @@ describe('the minigame list', () => {
           ['Rope Swing', 'ready'],
           ['Floor Is Lava', 'ready'],
           ['Line-Off', 'ready'],
+          ['Berry Patch', 'ready'],
+          ['Hailstorm', 'ready'],
+          ['Corral', 'ready'],
         ],
       ],
       [
@@ -189,6 +192,7 @@ describe('the minigame list', () => {
           ['Thin Ice', 'ready'],
           ['Pack It Up', 'ready'],
           ['Snagged Pack', 'ready'],
+          ['Logjam', 'ready'],
         ],
       ],
       [
@@ -226,6 +230,8 @@ describe('the minigame list', () => {
           ['Rock Skipping', 'ready'],
           ['Coastal Cliff', 'ready'],
           ['Beekout', 'ready'],
+          ['Ember Watch', 'ready'],
+          ['Trail Gauntlet', 'ready'],
         ],
       ],
       ['Rhythm', [['Fallen Branch', 'ready']]],
@@ -239,6 +245,10 @@ describe('the minigame list', () => {
           ['Pinecone Plinko', 'ready'],
           ['Citro Tub', 'ready'],
           ['Abandoned Ranger Station', 'ready'],
+          ['Cairn Stacker', 'ready'],
+          ['Raccoon Cards', 'ready'],
+          ['Cocoa Counter', 'ready'],
+          ['Campfire Sing-Along', 'ready'],
         ],
       ],
     ]);

@@ -1358,7 +1358,7 @@ export const BALANCE = {
       xpPercent: [50, 100, 100] as readonly number[],
     },
     /**
-     * Wyatt's Daredevil Loop (26-fixes-and-wyatt-trees.md, section 5.2).
+     * Wyatt's Challenger Path, once the Daredevil Loop (26-fixes-and-wyatt-trees.md, section 5.2).
      * Rule Changer: uses per biome, and how many minigame challenges to pick
      * from at its levels 1–3 (1: a random one). Rule Changer II: free Prepare
      * slots at its levels 1–2. TODO(wyatt): [1] use.
@@ -6045,6 +6045,181 @@ export const BALANCE = {
       dietEnergy: 1,
       dietMorale: 1,
       bigDays: 1,
+    },
+
+    // ── The December 5 games (48-hikers-games-and-gallery.md, section 9). Every number is a first guess: TODO(wyatt). ──
+
+    /** Cairn Stacker (9.1): stop each sliding row of stones on the one below; prizes at rows 4, 8 and 12. */
+    cairnStacker: {
+      cols: 9,
+      rows: 12,
+      tiers: {
+        1: { width: 4, speed: 4.5 },
+        2: { width: 4, speed: 5.5 },
+        3: { width: 3, speed: 6 },
+        4: { width: 3, speed: 7 },
+        5: { width: 3, speed: 8 },
+      } as Readonly<Record<MgTier, { width: number; speed: number }>>,
+      /** Each row slides this much faster than the last. */
+      faster: 1.06,
+      /** The rows where a prize waits: small, medium, then big at the top. */
+      prizeRows: { small: 4, medium: 8, big: 12 },
+      /** The top's chance of an item as well, from Tier III. */
+      topItem: { 1: 0, 2: 0, 3: 0.25, 4: 0.35, 5: 0.5 } as Readonly<Record<MgTier, number>>,
+      dropSec: 0.35,
+    },
+
+    /** Raccoon Cards (9.2): higher or lower, the pot climbing small, medium, big, then double. */
+    raccoonCards: {
+      high: 10,
+      /** From this tier, a tie loses (before it, a tie draws again). */
+      tieLosesFrom: 3,
+      steps: 4,
+      flipSec: 0.45,
+    },
+
+    /** Cocoa Counter (9.3): slide hot cocoa down the counters to the cold hikers. */
+    cocoaCounter: {
+      tiers: {
+        1: { counters: 3, walk: 14, every: [2.2, 3.2], clockSec: 35 },
+        2: { counters: 3, walk: 17, every: [1.9, 2.8], clockSec: 35 },
+        3: { counters: 4, walk: 19, every: [1.7, 2.5], clockSec: 38 },
+        4: { counters: 4, walk: 22, every: [1.5, 2.2], clockSec: 38 },
+        5: { counters: 4, walk: 25, every: [1.3, 2], clockSec: 40 },
+      } as Readonly<
+        Record<
+          MgTier,
+          { counters: number; walk: number; every: readonly [number, number]; clockSec: number }
+        >
+      >,
+      mugSpeed: 110,
+      misses: 3,
+      /** Served this many: a small prize as Morale, then Energy, then more Energy and Morale. */
+      served: { small: 4, medium: 8, big: 12 },
+    },
+
+    /** Campfire Sing-Along (9.4): three lanes of notes over the fire; each hiker sings a verse. */
+    campfireSingAlong: {
+      tiers: {
+        1: { bpm: 96, beats: 32, eighths: 0, doubles: 0 },
+        2: { bpm: 104, beats: 32, eighths: 0.15, doubles: 0 },
+        3: { bpm: 112, beats: 36, eighths: 0.25, doubles: 0.08 },
+        4: { bpm: 120, beats: 36, eighths: 0.35, doubles: 0.12 },
+        5: { bpm: 128, beats: 40, eighths: 0.45, doubles: 0.16 },
+      } as Readonly<
+        Record<MgTier, { bpm: number; beats: number; eighths: number; doubles: number }>
+      >,
+      /** How long a note takes from the top to the line. */
+      fallSec: 1.6,
+      perfectSec: 0.07,
+      goodSec: 0.14,
+      /** Accuracy for +1, +2 and +3 Morale (a Good counts half). */
+      morale: [0.5, 0.7, 0.9] as readonly number[],
+      /** The whole party at this or better: everyone Happy for a phase too. */
+      happyAt: 0.85,
+    },
+
+    /** Berry Patch (9.5): a hedge maze of berries, with bears; honey turns the tables. */
+    berryPatch: {
+      cols: 25,
+      rows: 13,
+      tiers: {
+        1: { bears: 1, need: 0.6, bearSpeed: 0.72, honeySec: 7 },
+        2: { bears: 2, need: 0.7, bearSpeed: 0.76, honeySec: 6 },
+        3: { bears: 2, need: 0.8, bearSpeed: 0.82, honeySec: 5 },
+        4: { bears: 3, need: 0.9, bearSpeed: 0.88, honeySec: 4.5 },
+        5: { bears: 4, need: 1, bearSpeed: 0.92, honeySec: 4 },
+      } as Readonly<
+        Record<MgTier, { bears: number; need: number; bearSpeed: number; honeySec: number }>
+      >,
+      /** Cells a second. */
+      speed: 5,
+      /** Bears chase this long, then wander to their corners this long. */
+      chaseSec: 8,
+      scatterSec: 4,
+      denSec: 3,
+    },
+
+    /** Ember Watch (9.6): splash the falling embers before they reach the tents. */
+    emberWatch: {
+      tiers: {
+        1: { embers: 10, fall: 26, split: 0, fast: 0, lose: 1 },
+        2: { embers: 13, fall: 30, split: 0, fast: 0, lose: 1 },
+        3: { embers: 15, fall: 33, split: 0.2, fast: 0, lose: 1 },
+        4: { embers: 18, fall: 36, split: 0.25, fast: 0.15, lose: 0 },
+        5: { embers: 22, fall: 40, split: 0.3, fast: 0.25, lose: 0 },
+      } as Readonly<
+        Record<MgTier, { embers: number; fall: number; split: number; fast: number; lose: number }>
+      >,
+      waveSec: 22,
+      throwSec: 0.25,
+      splashSec: 0.35,
+      splashR: 16,
+      coolSec: 0.3,
+      tents: [70, 160, 250] as readonly number[],
+    },
+
+    /** Hailstorm (9.7): break the hail before it breaks you; big stones split. */
+    hailstorm: {
+      tiers: {
+        1: { stones: 3, speed: 18, hearts: 3, clockSec: 30 },
+        2: { stones: 4, speed: 21, hearts: 3, clockSec: 32 },
+        3: { stones: 5, speed: 24, hearts: 2, clockSec: 34 },
+        4: { stones: 6, speed: 27, hearts: 2, clockSec: 36 },
+        5: { stones: 7, speed: 30, hearts: 1, clockSec: 38 },
+      } as Readonly<
+        Record<MgTier, { stones: number; speed: number; hearts: number; clockSec: number }>
+      >,
+      radius: { big: 12, medium: 7, small: 4 },
+      ballSpeed: 170,
+      coolSec: 0.28,
+      turnDegSec: 240,
+      safeSec: 1.2,
+    },
+
+    /** Corral (9.8): rope off the meadow while the elk roams. */
+    corral: {
+      cols: 64,
+      rows: 40,
+      tiers: {
+        1: { need: 0.55, elk: 16, foxes: 0 },
+        2: { need: 0.6, elk: 18, foxes: 0 },
+        3: { need: 0.65, elk: 20, foxes: 1 },
+        4: { need: 0.7, elk: 22, foxes: 1 },
+        5: { need: 0.75, elk: 24, foxes: 2 },
+      } as Readonly<Record<MgTier, { need: number; elk: number; foxes: number }>>,
+      /** Cells a second along the fence and while roping. */
+      speed: 14,
+      foxSpeed: 9,
+      elkRadius: 2.5,
+    },
+
+    /** Logjam (9.9): slide the logs to free the canoe. */
+    logjam: {
+      tiers: {
+        1: { sec: 60, moves: [3, 6] },
+        2: { sec: 70, moves: [6, 9] },
+        3: { sec: 80, moves: [9, 12] },
+        4: { sec: 90, moves: [12, 15] },
+        5: { sec: 100, moves: [15, 40] },
+      } as Readonly<Record<MgTier, { sec: number; moves: readonly [number, number] }>>,
+      slideSec: 0.12,
+    },
+
+    /** Trail Gauntlet (9.10): quick little games in a row. */
+    trailGauntlet: {
+      tiers: {
+        1: { games: 5, lives: 3, sec: 4 },
+        2: { games: 5, lives: 3, sec: 3.7 },
+        3: { games: 6, lives: 2, sec: 3.4 },
+        4: { games: 6, lives: 2, sec: 3.1 },
+        5: { games: 7, lives: 1, sec: 2.8 },
+      } as Readonly<Record<MgTier, { games: number; lives: number; sec: number }>>,
+      /** Each game is this much quicker than the last. */
+      quicker: 0.95,
+      promptSec: 0.7,
+      resultSec: 0.6,
+      mash: { 1: 10, 2: 11, 3: 12, 4: 13, 5: 14 } as Readonly<Record<MgTier, number>>,
     },
   },
 

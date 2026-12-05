@@ -1,13 +1,15 @@
 /**
  * One minigame on its own, full screen, for checking a game quickly
  * (dev only): `#debug-minigame?game=ropeSwing&tier=2&hikers=3&seed=4`.
- * The hikers are the testing tab's, with made-up packs.
+ * The hikers are the testing tab's, with made-up packs. `&demo=1`: the game's
+ * bot plays it (for stills).
  */
 import { useState } from 'react';
 import { defaultSettings, MINIGAME_BY_ID } from '../../minigames/catalog';
 import { minigameHiker, testPack } from '../../minigames/hikers';
 import type { MinigameResult } from '../../minigames/types';
 import { hashParams } from '../app/useHash';
+import { DemoContext } from '../minigames/demo';
 import { PUZZLES } from '../minigames/runners';
 import { TEST_HIKERS } from '../minigames/testingSettings';
 
@@ -24,7 +26,7 @@ export function DebugMinigame({ hash }: { hash: string }) {
   const hikers = ids.map((h) => ({ ...minigameHiker(h), pack: testPack(seed, h) }));
   // Anything else in the hash is a setting: &skin=rattlesnake, &floor=hot, &animal=bear.
   const extra = Object.fromEntries(
-    [...p.entries()].filter(([k]) => !['game', 'tier', 'hikers', 'seed'].includes(k)),
+    [...p.entries()].filter(([k]) => !['game', 'tier', 'hikers', 'seed', 'demo'].includes(k)),
   );
   const settings = {
     ...defaultSettings(info),
@@ -35,7 +37,9 @@ export function DebugMinigame({ hash }: { hash: string }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#111a10' }}>
       <div style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 960 }}>
-        <Game settings={settings} hikers={hikers} seed={seed} onDone={setDone} />
+        <DemoContext.Provider value={p.get('demo') === '1'}>
+          <Game settings={settings} hikers={hikers} seed={seed} onDone={setDone} />
+        </DemoContext.Provider>
       </div>
       {done && (
         <pre

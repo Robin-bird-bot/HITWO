@@ -4,7 +4,7 @@ import { SAVE_VERSION, deserialize, serialize } from './save';
 import { CARDS } from '../content/challenges';
 import { createGame } from './newGame';
 import { END, fixtureGame, fixtureHiker, run, trailGame } from './test/fixtures';
-import type { Action, GameState } from './types';
+import type { Action, ClassId, GameState } from './types';
 
 const SCRIPT: Action[] = [
   { type: 'moveAll', hikerId: 'ash', toTileId: 'M', bring: ['birch'] },
@@ -199,7 +199,8 @@ describe('Wyatt’s new trees (save v23 → v24)', () => {
   const oldSave = (learned: { id: string; cost: number; start?: true }[], points = 0) => {
     const game = trailGame([['wyatt', 'wyatt-naturalist']]);
     const wyatt = game.hikers.find((h) => h.id === 'wyatt')!;
-    wyatt.classes = ['naturalist', 'daredevil', 'smith'];
+    // An old save's class ids: Daredevil before it was Challenger.
+    wyatt.classes = ['naturalist', 'daredevil', 'smith'] as unknown as ClassId[];
     wyatt.trails = { learned: learned.map((l) => l.id) };
     wyatt.slots = learned.map((l) => ({ type: 'trail', traitId: l.id }));
     game.party = { xp: 0, level: 3, points };
@@ -234,7 +235,8 @@ describe('Wyatt’s new trees (save v23 → v24)', () => {
     // v24 took Smith and the old Daredevil II away (3 back); Phase 12c (v29) resets the rest (2 back).
     expect(w.trails?.learned).toEqual(['wyatt-naturalist-t1']);
     expect(w.slots.map((x) => x.traitId)).toEqual(['wyatt-naturalist-t1']);
-    expect(w.classes).toEqual(['naturalist', 'daredevil', 'scout']);
+    // v37 renamed Daredevil to Challenger.
+    expect(w.classes).toEqual(['naturalist', 'challenger', 'scout']);
     expect(s.party?.points).toBe(1 + 1 + 2 + 2);
   });
 
@@ -347,5 +349,42 @@ describe('Phase 12d: Biome 2 is the Boreal Forest (save v29 → v30)', () => {
     const game = fixtureGame({ seed: 7 });
     const again = deserialize(serialize(game));
     expect(again.ok && again.state).toEqual(game);
+  });
+});
+
+describe('Challenger and Academic (save v36 → v37)', () => {
+  it('renames Daredevil and gives Hershal’s and Catie’s XP paths the Academic class, keeping learned steps', () => {
+    const game = trailGame([
+      ['wyatt', 'wyatt-daredevil'],
+      ['hershal', 'hershal-support'],
+      ['catie', 'catie-entertainer'],
+    ]);
+    const byId = (s: GameState, id: string) => s.hikers.find((h) => h.id === id)!;
+    byId(game, 'wyatt').classes = ['naturalist', 'daredevil', 'scout'] as unknown as ClassId[];
+    byId(game, 'hershal').classes = ['watcher', 'support', 'entertainer'] as unknown as ClassId[];
+    byId(game, 'catie').classes = ['hardy', 'crafter', 'entertainer'];
+    const learned = byId(game, 'hershal').trails?.learned;
+    const loaded = deserialize(JSON.stringify({ ...JSON.parse(serialize(game)), saveVersion: 36 }));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(byId(loaded.state, 'wyatt').classes).toEqual(['naturalist', 'challenger', 'scout']);
+    // v38 folded Watcher into Support.
+    expect(byId(loaded.state, 'hershal').classes).toEqual(['support', 'academic', 'entertainer']);
+    expect(byId(loaded.state, 'catie').classes).toEqual(['hardy', 'crafter', 'academic']);
+    expect(byId(loaded.state, 'hershal').trails?.learned).toEqual(learned);
+  });
+});
+
+describe('Moneymaker, Controller and no Watcher (save v37 → v38)', () => {
+  it('gives Mom Controller and Moneymaker', () => {
+    const game = trailGame([['mom', 'mom-merchant']]);
+    const mom = game.hikers.find((h) => h.id === 'mom')!;
+    mom.classes = ['support', 'merchant', 'packer'] as unknown as ClassId[];
+    const loaded = deserialize(JSON.stringify({ ...JSON.parse(serialize(game)), saveVersion: 37 }));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.hikers.find((h) => h.id === 'mom')!.classes).toEqual([
+      'controller',
+      'moneymaker',
+      'packer',
+    ]);
   });
 });

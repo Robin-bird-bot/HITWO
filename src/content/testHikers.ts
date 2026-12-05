@@ -101,7 +101,7 @@ export const TEST_HIKERS: readonly CharacterDef[] = [
     initials: 'MM',
     color: '#D9A441',
     family: 'human',
-    classes: ['merchant'],
+    classes: ['moneymaker'],
     slots: [
       { type: 'U', traitId: 'charismatic' },
       { type: 'U', traitId: 'frugal' },

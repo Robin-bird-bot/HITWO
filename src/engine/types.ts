@@ -272,12 +272,13 @@ export type ClassId =
   | 'architect'
   | 'packer'
   | 'naturalist'
-  | 'merchant'
+  | 'moneymaker'
   | 'support'
+  | 'controller'
   | 'entertainer'
+  | 'academic'
   | 'hardy'
-  | 'watcher'
-  | 'daredevil'
+  | 'challenger'
   | 'jack';
 /** In area order: Movement, Resources, Utility. */
 export const CLASS_IDS: readonly ClassId[] = [
@@ -293,12 +294,13 @@ export const CLASS_IDS: readonly ClassId[] = [
   'architect',
   'packer',
   'naturalist',
-  'merchant',
+  'moneymaker',
   'support',
+  'controller',
   'entertainer',
+  'academic',
   'hardy',
-  'watcher',
-  'daredevil',
+  'challenger',
   'jack',
 ];
 
@@ -318,7 +320,7 @@ export const MORALE_TYPE_IDS: readonly MoraleTypeId[] = [
   'homebody',
 ];
 
-/** A class's area: what its tree is named for (Leader Trail, Merchant Path, Daredevil Loop). */
+/** A class's area: what its tree is named for (Leader Path, Moneymaker Path, Challenger Path). */
 export type ClassArea = 'movement' | 'resources' | 'utility';
 export const CLASS_AREAS: readonly ClassArea[] = ['movement', 'resources', 'utility'];
 

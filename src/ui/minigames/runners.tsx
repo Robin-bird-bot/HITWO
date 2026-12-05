@@ -60,6 +60,16 @@ import { Beekout } from './beekout/Beekout';
 import { LineOff } from './lineOff/LineOff';
 import { AbandonedStation } from './abandonedStation/AbandonedStation';
 import { CreepyStation } from './creepyStation/CreepyStation';
+import { CairnStacker } from './cairnStacker/CairnStacker';
+import { RaccoonCards } from './raccoonCards/RaccoonCards';
+import { CocoaCounter } from './cocoaCounter/CocoaCounter';
+import { CampfireSingAlong } from './campfireSingAlong/CampfireSingAlong';
+import { BerryPatch } from './berryPatch/BerryPatch';
+import { EmberWatch } from './emberWatch/EmberWatch';
+import { Hailstorm } from './hailstorm/Hailstorm';
+import { Corral } from './corral/Corral';
+import { Logjam } from './logjam/Logjam';
+import { TrailGauntlet } from './trailGauntlet/TrailGauntlet';
 import type { PuzzleRunProps } from './puzzleProps';
 import { RememberPath } from './rememberPath/RememberPath';
 import { Traildle } from './traildle/Traildle';
@@ -111,6 +121,16 @@ export const PUZZLES: Readonly<Record<string, ComponentType<PuzzleRunProps>>> = 
   fallenBranch: FallenBranch,
   snaggedPack: SnaggedPack,
   creepyStation: CreepyStation,
+  cairnStacker: CairnStacker,
+  raccoonCards: RaccoonCards,
+  cocoaCounter: CocoaCounter,
+  campfireSingAlong: CampfireSingAlong,
+  berryPatch: BerryPatch,
+  emberWatch: EmberWatch,
+  hailstorm: Hailstorm,
+  corral: Corral,
+  logjam: Logjam,
+  trailGauntlet: TrailGauntlet,
   abandonedStation: AbandonedStation,
   lineOff: LineOff,
   beekout: Beekout,
@@ -300,6 +320,46 @@ function CreepyStationStill({ settings, hikers }: MinigamePreviewProps) {
   return <CreepyStation settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
 }
 
+function CairnStackerStill({ settings, hikers }: MinigamePreviewProps) {
+  return <CairnStacker settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function RaccoonCardsStill({ settings, hikers }: MinigamePreviewProps) {
+  return <RaccoonCards settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function CocoaCounterStill({ settings, hikers }: MinigamePreviewProps) {
+  return <CocoaCounter settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function CampfireSingAlongStill({ settings, hikers }: MinigamePreviewProps) {
+  return <CampfireSingAlong settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function BerryPatchStill({ settings, hikers }: MinigamePreviewProps) {
+  return <BerryPatch settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function EmberWatchStill({ settings, hikers }: MinigamePreviewProps) {
+  return <EmberWatch settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function HailstormStill({ settings, hikers }: MinigamePreviewProps) {
+  return <Hailstorm settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function CorralStill({ settings, hikers }: MinigamePreviewProps) {
+  return <Corral settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function LogjamStill({ settings, hikers }: MinigamePreviewProps) {
+  return <Logjam settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
+function TrailGauntletStill({ settings, hikers }: MinigamePreviewProps) {
+  return <TrailGauntlet settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
 export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProps>>> = {
   traildle: TraildleStill,
   findObject: FindObjectStill,
@@ -341,6 +401,16 @@ export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProp
   fallenBranch: FallenBranchStill,
   snaggedPack: SnaggedPackStill,
   creepyStation: CreepyStationStill,
+  cairnStacker: CairnStackerStill,
+  raccoonCards: RaccoonCardsStill,
+  cocoaCounter: CocoaCounterStill,
+  campfireSingAlong: CampfireSingAlongStill,
+  berryPatch: BerryPatchStill,
+  emberWatch: EmberWatchStill,
+  hailstorm: HailstormStill,
+  corral: CorralStill,
+  logjam: LogjamStill,
+  trailGauntlet: TrailGauntletStill,
   abandonedStation: AbandonedStationStill,
   lineOff: LineOffStill,
   beekout: BeekoutStill,

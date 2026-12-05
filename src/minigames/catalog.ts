@@ -2016,6 +2016,153 @@ export const CREEPY_STATION: MinigameInfo = {
   settings: [TIER, HIKERS],
 };
 
+/** CairnStacker (48-hikers-games-and-gallery.md, section 9). */
+export const CAIRN_STACKER: MinigameInfo = {
+  id: 'cairnStacker',
+  name: 'Cairn Stacker',
+  baseGame: 'Stacker',
+  category: 'opportunity',
+  description:
+    'Stack a cairn row by row for prizes at rows 4, 8 and 12. Take it, or keep stacking.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'width',
+      'Row width',
+      2,
+      6,
+      B.cairnStacker.tiers[1].width,
+      '',
+      1,
+      byTier((t) => B.cairnStacker.tiers[t].width),
+    ),
+  ],
+};
+
+/** RaccoonCards (48-hikers-games-and-gallery.md, section 9). */
+export const RACCOON_CARDS: MinigameInfo = {
+  id: 'raccoonCards',
+  name: 'Raccoon Cards',
+  baseGame: 'Higher or lower',
+  category: 'opportunity',
+  description: 'Guess whether Rocco’s next card is higher or lower. Take the pot, or go on.',
+  status: 'ready',
+  lineUp: true,
+  settings: [TIER, HIKERS],
+};
+
+/** CocoaCounter (48-hikers-games-and-gallery.md, section 9). */
+export const COCOA_COUNTER: MinigameInfo = {
+  id: 'cocoaCounter',
+  name: 'Cocoa Counter',
+  baseGame: 'Tapper',
+  category: 'opportunity',
+  description: 'Slide hot cocoa down the counters before the cold reach the pot.',
+  status: 'ready',
+  lineUp: true,
+  settings: [TIER, HIKERS],
+};
+
+/** CampfireSingAlong (48-hikers-games-and-gallery.md, section 9). */
+export const CAMPFIRE_SING_ALONG: MinigameInfo = {
+  id: 'campfireSingAlong',
+  name: 'Campfire Sing-Along',
+  baseGame: 'Rhythm',
+  category: 'opportunity',
+  description: 'Hit the notes as they reach the fire. The better you sing, the more Morale.',
+  status: 'ready',
+  lineUp: true,
+  settings: [TIER, HIKERS],
+};
+
+/** BerryPatch (48-hikers-games-and-gallery.md, section 9). */
+export const BERRY_PATCH: MinigameInfo = {
+  id: 'berryPatch',
+  name: 'Berry Patch',
+  baseGame: 'Maze chase',
+  category: 'move',
+  description: 'Eat the berries in the hedge maze; dodge the bears. Honey turns the tables.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'bears',
+      'Bears',
+      1,
+      4,
+      B.berryPatch.tiers[1].bears,
+      '',
+      1,
+      byTier((t) => B.berryPatch.tiers[t].bears),
+    ),
+  ],
+};
+
+/** EmberWatch (48-hikers-games-and-gallery.md, section 9). */
+export const EMBER_WATCH: MinigameInfo = {
+  id: 'emberWatch',
+  name: 'Ember Watch',
+  baseGame: 'Missile defense',
+  category: 'reaction',
+  description: 'Splash the falling embers before they reach the tents.',
+  status: 'ready',
+  lineUp: true,
+  settings: [TIER, HIKERS],
+};
+
+/** Hailstorm (48-hikers-games-and-gallery.md, section 9). */
+export const HAILSTORM: MinigameInfo = {
+  id: 'hailstorm',
+  name: 'Hailstorm',
+  baseGame: 'Asteroids',
+  category: 'move',
+  description: 'Break the hail with snowballs before it breaks you.',
+  status: 'ready',
+  lineUp: true,
+  settings: [TIER, HIKERS],
+};
+
+/** Corral (48-hikers-games-and-gallery.md, section 9). */
+export const CORRAL: MinigameInfo = {
+  id: 'corral',
+  name: 'Corral',
+  baseGame: 'Qix',
+  category: 'move',
+  description: 'Rope off the meadow while the elk roams. If it touches your rope, it snaps.',
+  status: 'ready',
+  lineUp: true,
+  settings: [TIER, HIKERS],
+};
+
+/** Logjam (48-hikers-games-and-gallery.md, section 9). */
+export const LOGJAM: MinigameInfo = {
+  id: 'logjam',
+  name: 'Logjam',
+  baseGame: 'Sliding blocks',
+  category: 'puzzle',
+  description: 'Slide the logs to free the canoe.',
+  status: 'ready',
+  lineUp: true,
+  settings: [TIER, HIKERS],
+};
+
+/** TrailGauntlet (48-hikers-games-and-gallery.md, section 9). */
+export const TRAIL_GAUNTLET: MinigameInfo = {
+  id: 'trailGauntlet',
+  name: 'Trail Gauntlet',
+  baseGame: 'Micro games',
+  category: 'reaction',
+  description: 'Quick little games in a row. Miss one and lose a life.',
+  status: 'ready',
+  lineUp: true,
+  settings: [TIER, HIKERS],
+};
+
 export const MINIGAMES: readonly MinigameInfo[] = [
   DODGE,
   CROSSING,
@@ -2069,6 +2216,16 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   LINE_OFF,
   ABANDONED_STATION,
   CREEPY_STATION,
+  CAIRN_STACKER,
+  RACCOON_CARDS,
+  COCOA_COUNTER,
+  CAMPFIRE_SING_ALONG,
+  BERRY_PATCH,
+  EMBER_WATCH,
+  HAILSTORM,
+  CORRAL,
+  LOGJAM,
+  TRAIL_GAUNTLET,
 ];
 
 /** The testing tab's list: each category with its games, in order (empty ones left out). */

@@ -108,7 +108,7 @@ describe('GROUP BY', () => {
   });
 
   it('Class, one card per hiker: a hiker under each class they have a path in, that path outlined', () => {
-    const mom = ['support', 'merchant', 'packer'].map((cls) =>
+    const mom = ['controller', 'moneymaker', 'packer'].map((cls) =>
       group({}, cls)?.cards.find((c) => c.hiker.id === 'mom'),
     );
     expect(mom.map((c) => c?.outline)).toEqual(['mom-support', 'mom-merchant', 'mom-packer']);
