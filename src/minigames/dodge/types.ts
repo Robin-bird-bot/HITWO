@@ -472,6 +472,8 @@ export interface BoxMove {
 }
 
 export interface DodgeState {
+  /** Speed Racer (Dec 5): how much faster each hiker moves. */
+  faster?: Readonly<Record<string, number>>;
   animal: AnimalId;
   /** The level the attacks play at (and whether it's Easy), and the challenge tier the HUD shows. */
   level: Level;

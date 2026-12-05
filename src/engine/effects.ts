@@ -196,10 +196,16 @@ export interface ScavengeModifier {
   capsBonus?: number;
   /** Cards of this kind are kept at once, and the hiker still takes another (MBA III). */
   autoKeep?: 'caps';
-  /** Each resource card has this chance to become one of this resource, unless the tile has its node (Furrager II). */
-  resourceSwap?: { resource: ResourceId; chance: number };
-  /** A card of only this resource comes as ×2 (this often) or ×3 (Furrager II). */
-  multiply?: { resource: ResourceId; x2: number };
+  /**
+   * Each resource card has this chance to become one of this resource, unless the tile has its node (Furrager II).
+   * Dec 5 `byNode` (Survivalist II, Truffle Hunter): unless the card is from its node.
+   */
+  resourceSwap?: { resource: ResourceId; chance: number; byNode?: true };
+  /**
+   * A card of only this resource comes as ×2 (this often) or ×3 (Furrager II).
+   * With `chance`, only that often (Truffle Hunter III).
+   */
+  multiply?: { resource: ResourceId; x2: number; chance?: number };
   /** Percentage points added to each card's chance to be an Item find (Pirate). */
   itemPoints?: number;
   /** Items found by scavenging come at this Quality (Pirate III). */
@@ -213,6 +219,17 @@ export interface ScavengeModifier {
   capsRollTwice?: true;
   /** Each Caps card kept at once draws this many more cards (MBA III level 2). */
   autoKeepDraws?: number;
+  /** Dec 5 (Archeologist II, Mother Nature): Quality added to the items found, up to 5. */
+  itemQualityPlus?: number;
+  /** Dec 5 (Archeologist II): found items come this many tiers higher. */
+  itemTiers?: number;
+  /** Dec 5 (Survivalist II): each card dealt with this resource shows this many more cards. */
+  findDraws?: { resource: ResourceId; draws: number };
+  /**
+   * Dec 5 (Truffle Hunter II, III): taking a card with this resource lets the
+   * hiker keep more cards, or gives Appetite.
+   */
+  takeBonus?: { resource: ResourceId; keep?: number; appetite?: number };
 }
 
 /** A hiker about to craft an item of this type on a tile. */
@@ -608,7 +625,11 @@ export interface Hooks {
    */
   onMinigameOpen?(e: { tileId: TileId }, ctx: EffectContext): boolean | undefined;
   /** Prepare slots this hiker makes free in a minigame challenge they're in (Rule Changer II). */
-  freePrepareSlots?(ctx: QueryContext): number | undefined;
+  freePrepareSlots?(
+    ctx: QueryContext,
+    /** Dec 5 (Speed Racer III): the game, and the hikers in it. */
+    e?: { game?: string; hikerIds: readonly HikerId[] },
+  ): number | undefined;
   /** The hiker took a scavenge card (the first, with a Sack) (Jeans, Pajamas). */
   onScavenge?(e: { tileId: TileId }, ctx: EffectContext): void;
   /** Someone on this hiker's tile (them included) ate a bite (Soup Socks). */
@@ -864,10 +885,32 @@ export interface Hooks {
   onNightGuard?(e: { targetId: HikerId }, ctx: EffectContext): void;
   /** A night without sleep costs this hiker nothing this time (Nocturnal II's chance). Rolls now. */
   skipsNoSleep?(ctx: EffectContext): boolean;
+  // ── Dec 5 hikers, group B (48-hikers-games-and-gallery.md, section 4) ──
+  /**
+   * Dec 5 (Speed Racer): how much faster a hiker in a Dodge challenge moves
+   * (0.2: a fifth faster). `with`: this hiker is in the challenge too.
+   */
+  dodgeSpeed?(e: { target: Hiker; with: boolean }, ctx: QueryContext): number | undefined;
+  /** Dec 5 (Truffle Food): recipes this hiker's steps teach. */
+  stepRecipes?(ctx: QueryContext): readonly StepRecipe[] | undefined;
 }
 
 /** What a night event does that a guard can stop (Mouser). */
 export type NightGuard = 'resources' | 'items' | 'injuries' | 'conditions';
+
+/**
+ * A recipe a step teaches (Nosework Ellie's Truffle Food): a type's deal, like
+ * the general recipe, at its own tier whatever the crafter's, paid with its
+ * own resources, and this much more Quality.
+ */
+export interface StepRecipe {
+  id: string;
+  name: string;
+  type: Exclude<ItemType, 'present'>;
+  tier: number;
+  recipe: Recipe;
+  quality: number;
+}
 
 /**
  * A challenge passed or failed by these hikers. `passedIds`: the ones who
@@ -2761,12 +2804,14 @@ export function fireMinigameOpen(
 export function freePrepareSlots(
   state: GameState,
   hikers: readonly Hiker[],
+  game?: string,
 ): { count: number; who: string } | undefined {
   let best: { count: number; who: string } | undefined;
+  const e = { ...(game ? { game } : {}), hikerIds: hikers.map((h) => h.id) };
   for (const hiker of hikers) {
     const ctx = queryContext(state, hiker);
     for (const source of effectSourcesFor(state, hiker)) {
-      const count = source.hooks.freePrepareSlots?.(ctx) ?? 0;
+      const count = source.hooks.freePrepareSlots?.(ctx, e) ?? 0;
       if (count > (best?.count ?? 0)) best = { count, who: hiker.name };
     }
   }
@@ -3015,4 +3060,30 @@ export function gainCaps(state: GameState, n: number): number {
   const withWallets = total + (state.capsBonus ?? 0);
   state.caps += withWallets;
   return withWallets;
+}
+
+/**
+ * Dec 5 (Speed Racer): how much faster each of these hikers moves in a Dodge
+ * challenge, the most any active hiker's steps give.
+ */
+export function dodgeSpeeds(state: GameState, hikers: readonly Hiker[]): Record<HikerId, number> {
+  const out: Record<HikerId, number> = {};
+  const ids = new Set(hikers.map((h) => h.id));
+  for (const giver of state.hikers) {
+    if (giver.status !== 'active') continue;
+    const ctx = queryContext(state, giver);
+    for (const source of effectSourcesFor(state, giver)) {
+      for (const target of hikers) {
+        const n = source.hooks.dodgeSpeed?.({ target, with: ids.has(giver.id) }, ctx) ?? 0;
+        if (n > (out[target.id] ?? 0)) out[target.id] = n;
+      }
+    }
+  }
+  return out;
+}
+
+/** Dec 5 (Truffle Food): the recipes this hiker's steps teach. */
+export function stepRecipesFor(state: GameState, hiker: Hiker): StepRecipe[] {
+  const ctx = queryContext(state, hiker);
+  return effectSourcesFor(state, hiker).flatMap((s) => s.hooks.stepRecipes?.(ctx) ?? []);
 }

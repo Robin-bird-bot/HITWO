@@ -63,6 +63,9 @@ const wait = (ms: number) => new Promise((done) => window.setTimeout(done, ms));
 /** A basic recipe's tier from its key (`basic:food:2`), or none for a blueprint. */
 const tierOfKey = (key: string): number | undefined =>
   key.startsWith('basic:') ? Number(key.split(':')[2]) || undefined : undefined;
+/** A step's recipe from its key (`step:<id>`, Dec 5), or none. */
+const stepOfKey = (key: string): string | undefined =>
+  key.startsWith('step:') ? key.slice('step:'.length) : undefined;
 
 export function CraftBench({
   state,
@@ -109,9 +112,14 @@ export function CraftBench({
         itemType: match.craftable.type,
         ...(match.craftable.blueprint ? { blueprint: match.craftable.blueprint } : {}),
         // A basic recipe's tier (44-phase-12g.md, section 7.1); trinkets have one.
-        ...(!match.craftable.blueprint && match.craftable.type !== 'trinket' && match.craftable.tier
+        ...(!match.craftable.blueprint &&
+        !match.craftable.stepRecipe &&
+        match.craftable.type !== 'trinket' &&
+        match.craftable.tier
           ? { tier: match.craftable.tier }
           : {}),
+        // A recipe a step teaches (Dec 5, Truffle Food).
+        ...(match.craftable.stepRecipe ? { stepRecipe: match.craftable.stepRecipe } : {}),
         slots: match.ordered,
         ...(node ? { node } : {}),
       }
@@ -158,7 +166,14 @@ export function CraftBench({
   const fill = async (t: Target) => {
     if (busy) return;
     const me = ++run.current;
-    const recipe = craftRecipe(state, hiker, t.type, t.blueprint, tierOfKey(t.key));
+    const recipe = craftRecipe(
+      state,
+      hiker,
+      t.type,
+      t.blueprint,
+      tierOfKey(t.key),
+      stepOfKey(t.key),
+    );
     if (!recipe) return;
     setBusy('fill');
     if (bench.length) {
@@ -203,7 +218,14 @@ export function CraftBench({
       return;
     }
     const recipe = target
-      ? craftRecipe(state, hiker, target.type, target.blueprint, tierOfKey(target.key))
+      ? craftRecipe(
+          state,
+          hiker,
+          target.type,
+          target.blueprint,
+          tierOfKey(target.key),
+          stepOfKey(target.key),
+        )
       : undefined;
     const parts = recipe ? spaceParts(recipe) : [];
     let at = bench.findIndex((s, i) => !s && !!recipe && fitsPart(recipe[parts[i] ?? 0]!, id));
@@ -306,7 +328,14 @@ export function CraftBench({
             const inBench = i < bench.length && i < landed;
             const ghost = inBench && !s;
             const part = target
-              ? craftRecipe(state, hiker, target.type, target.blueprint, tierOfKey(target.key))
+              ? craftRecipe(
+                  state,
+                  hiker,
+                  target.type,
+                  target.blueprint,
+                  tierOfKey(target.key),
+                  stepOfKey(target.key),
+                )
               : undefined;
             const ghostPart = ghost ? part?.[spaceParts(part)[i] ?? 0] : undefined;
             return (

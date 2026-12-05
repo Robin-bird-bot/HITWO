@@ -16,6 +16,7 @@ import {
   craftRecipe,
   fitsPart,
   spaceParts,
+  stepRecipesFor,
   type GameState,
   type Hiker,
   type ItemTypeName,
@@ -56,6 +57,11 @@ export function recipeOf(
     if (!def || def.type === 'present') return null;
     const parts = craftRecipe(state, hiker, def.type, def.id);
     return parts ? { name: def.name, parts } : null;
+  }
+  // A recipe a step teaches (Dec 5, Truffle Food).
+  if (kind === 'step' && a) {
+    const own = stepRecipesFor(state, hiker).find((r) => r.id === a);
+    return own ? { name: own.name, parts: own.recipe } : null;
   }
   if (kind === 'basic' && a && b && a in TYPE_WORD) {
     const type = a as ItemTypeName;

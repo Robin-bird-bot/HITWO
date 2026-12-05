@@ -1633,13 +1633,122 @@ export const BALANCE = {
     },
 
     // ── Melissa (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
-    melissa: {},
+    melissa: {
+      /** Bossy: the Energy it costs, by level. */
+      bossy: { energy: [1, 0] },
+      /**
+       * Bossy II, by level: what the hiker she gives her turn gets. The Luck
+       * lasts that phase (Claude's call). TODO(wyatt).
+       */
+      bossyII: { luck: [1, 1, 1, 2], energy: [0, 1, 1, 1], appetite: [0, 0, 1, 1] },
+      /** Bossy III level 2: Melissa is Motivated for this many phases after. TODO(wyatt): Claude's call. */
+      bossyIII: { motivatedPhases: 1 },
+      /** Soccer Mom: the Energy it costs, by level (Wyatt, Dec 5: 3 / 2 / 1). */
+      soccerMom: { energy: [3, 2, 1] },
+      /** Soccer Mom II, by level: phases from one use to the next (every 2 phases, every phase). */
+      soccerMomII: { every: [2, 1] },
+      /**
+       * Coach, by level: Energized for everyone on her tile after beating a
+       * challenge (its time and stacks), and from level 5, Motivated for a
+       * day after a challenge of this tier or higher.
+       */
+      coach: {
+        energized: [
+          { n: 1, unit: 'phases', stacks: 1 },
+          { n: 2, unit: 'phases', stacks: 1 },
+          { n: 2, unit: 'phases', stacks: 2 },
+          { n: 1, unit: 'days', stacks: 2 },
+          { n: 1, unit: 'days', stacks: 2 },
+        ] as readonly { n: number; unit: 'phases' | 'days'; stacks: number }[],
+        motivatedFrom: { level: 5, tier: 3, days: 1 },
+      },
+      /** D1 Athlete, by level: Appetite off her Move All in the Morning (level 1: her own move is free). */
+      d1Athlete: { moveAllOff: [0, 1, 2] },
+      /** D1 Athlete II level 3: Motivated for this many phases after her first Morning move. TODO(wyatt): Claude's call. */
+      d1AthleteII: { motivatedPhases: 1 },
+      /** D1 Athlete III, by level: Energy every Morning. */
+      d1AthleteIII: { energy: [1, 2] },
+    },
     // ── Jackson (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
-    jackson: {},
+    jackson: {
+      /** Archeologist, by level: how many times likelier items are on Mountain nodes (III: every node). TODO(wyatt): first guesses. */
+      archeologist: { itemWeight: [1.5, 2, 2.5] },
+      /** Archeologist II, by level: Quality and tiers on the items he scavenges. */
+      archeologistII: { quality: [1, 1, 2, 2], tiers: [0, 1, 1, 2] },
+      /** Paleontologist, by level: more Abundance from his Tending. */
+      paleontologist: { tend: [1, 2] },
+      /** Paleontologist II, by level: his scavenging takes no Abundance, then adds this much. */
+      paleontologistII: { rise: [0, 1] },
+      /**
+       * Mother Nature, by level: at this share of the Abundance bar or more,
+       * Jackson's Luck, cards when scavenging and crafting, and Quality on
+       * the items he scavenges or crafts.
+       */
+      motherNature: {
+        atLeast: 0.75,
+        luck: [1, 1, 2, 2],
+        cards: [0, 1, 1, 1],
+        quality: [0, 0, 0, 1],
+      },
+      /** Mother Nature II, by level: for every hiker, at this share of the bar or more. */
+      motherNatureII: { atLeast: [0.75, 0.5, 0.25] },
+      /** Survivalist, by level: how many times likelier Meat, Mushrooms and Fish are. TODO(wyatt): first guesses. */
+      survivalist: { weight: [1.25, 1.5, 2] },
+      /**
+       * Survivalist II, by level: on a tile without a Wildlife node, the chance
+       * a card is Meat instead; from level 3, each card with Meat shows another
+       * card. TODO(wyatt): first guesses ("a small chance", "larger").
+       */
+      survivalistII: { meatChance: [0.1, 0.2, 0.2], draws: [0, 0, 1] },
+      /** Survivalist III, by level: room for more resources. */
+      survivalistIII: { resources: [3, 5, 7] },
+    },
     // ── Nosework Ellie (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
-    noseworkEllie: {},
+    noseworkEllie: {
+      /** Truffle Hunter, by level: on a tile without a Forest node, the chance a card is Mushrooms instead. TODO(wyatt): first guesses. */
+      truffleHunter: { chance: [0.1, 0.15, 0.2, 0.25] },
+      /** Truffle Hunter II, by level: how many times likelier Mushrooms are on Forest nodes; from level 3, Appetite after taking Mushrooms. TODO(wyatt): first guesses. */
+      truffleHunterII: { weight: [1.5, 2, 2], appetite: [0, 0, 1] },
+      /**
+       * Truffle Hunter III, by level: the chance a card of only Mushrooms comes
+       * as more, and the share of those that come as 3 (level 3); from level
+       * 2, taking Mushrooms lets her keep 1 more card. TODO(wyatt): first guesses.
+       */
+      truffleHunterIII: { chance: [0.25, 0.25, 0.25], threes: [0, 0, 0.5], keep: [0, 1, 1] },
+      /** Truffle Food (Tier I), by level: Meat or Fish, Mushrooms and Oil it takes, and the Quality added. */
+      truffleFood: {
+        meatOrFish: [2, 1, 1, 0],
+        mushroom: [1, 2, 2, 3],
+        oil: 1,
+        quality: [1, 1, 2, 2],
+      },
+      /** Truffle Food II (Tier II), by level: the same. */
+      truffleFoodII: {
+        meatOrFish: [3, 2, 2, 1],
+        mushroom: [2, 3, 3, 4],
+        oil: 1,
+        quality: [1, 1, 2, 2],
+      },
+      /** Truffle Food III, by level: more Quality on both recipes. */
+      truffleFoodIII: { quality: [1, 2] },
+    },
     // ── Agility Finn (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
-    agilityFinn: {},
+    agilityFinn: {
+      /** Dogility, by level: the chance of another move after a challenge, and how many a phase at most. */
+      dogility: { chance: [0.25, 0.5, 0.75, 1], perPhase: [1, 2, 3, 3] },
+      /** Heel, by level: the Appetite it costs. */
+      heel: { appetite: [3, 2, 1] },
+      /** Speed Racer, by level: how much faster in Dodge (0.1: a tenth). TODO(wyatt): first guesses. */
+      speedRacer: { faster: [0.1, 0.2, 0.3] },
+      /** Speed Racer III: free Prepare slots in a Dodge challenge. */
+      speedRacerIII: { slots: 1 },
+      /** Be Sexy, by level: the Energy it costs. It earns 1 cap. */
+      beSexy: { energy: [3, 2, 1], caps: 1 },
+      /** Be Sexy II, by level: the caps. */
+      beSexyII: { caps: [2, 3] },
+      /** Be Sexy III, by level: more caps below this much Energy (level 3: at this much too). */
+      beSexyIII: { below: 5, more: [1, 2, 2], atOrAbove: 10, atFrom: 3 },
+    },
 
     // ── Madeline (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
     madeline: {

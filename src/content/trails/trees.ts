@@ -25,6 +25,7 @@ import {
   type TrailStep,
   type Tree,
 } from './treeKit';
+import { NOSE_FOR_TROUBLE } from './noseForTrouble';
 import { TREES_DEC5_A } from './treesDec5a';
 import { TREES_DEC5_B } from './treesDec5b';
 import { TREES_DEC5_C } from './treesDec5c';
@@ -62,7 +63,6 @@ const scarletEntertainer = step('scarlet-entertainer');
 const scarletHardy = step('scarlet-hardy');
 const scarletFollower = step('scarlet-follower');
 const dukeNaturalist = step('duke-naturalist');
-const dukeScout = step('duke-scout');
 const dukePacker = step('duke-packer');
 const brutusCrafter = step('brutus-crafter');
 const brutusScavenger = step('brutus-scavenger');
@@ -141,12 +141,6 @@ const delicateUp = (l: number) =>
   `When Duke scavenges, a ${pct(at(B.delicate.keep, 3))} chance Abundance goes up by ${at(B.delicateII.rise, l)} instead of dropping.`;
 const delicateLuck = (l: number) =>
   `While Abundance is above ${pct(at(B.delicateIII.above, l))}, Duke has +${at(B.delicateIII.luck, l)} Luck.`;
-const noseText = (where: string, l: number) =>
-  `At the start of each phase, each tile ${where} with no challenge has a ${pct(at(B.noseForTrouble.chance, l))} chance to be marked safe.`;
-const noseReach = (l: number) => `up to ${at(B.noseForTroubleII.reach, l)} tiles from Duke`;
-const NOSE_WHO = ['', 'Duke', 'Duke, Cody and Scarlet', 'every hiker'];
-const noseMove = (l: number) =>
-  `Moving onto a tile it marked costs ${NOSE_WHO[l]} ${B.noseForTroubleIII.discount} less Appetite.`;
 /** Middle Red's condition, widening by level: Cody or Scarlet here, then here or next door, then anyone. */
 const RED_WHEN = [
   '',
@@ -1506,32 +1500,7 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           ],
         }),
       ]),
-      tree('duke-scout', 'scout', [
-        dukeScout(1, 'Nose for Trouble', {
-          step: 'new',
-          kind: 'passive',
-          text: noseText('next to Duke', 1),
-          levels: [2, 3, 4].map((l) =>
-            lv(noseText('next to Duke', l), pct(at(B.noseForTrouble.chance, l))),
-          ),
-        }),
-        dukeScout(2, 'Nose for Trouble II', {
-          step: 'upgrade',
-          kind: 'passive',
-          upgrades: 'duke-scout-t1',
-          text: noseText(noseReach(1), 4),
-          changed: [noseReach(1)],
-          levels: [lv(noseText(noseReach(2), 4), `${at(B.noseForTroubleII.reach, 2)} tiles`)],
-        }),
-        dukeScout(3, 'Nose for Trouble III', {
-          step: 'upgrade',
-          kind: 'passive',
-          upgrades: 'duke-scout-t2',
-          text: `${noseText(noseReach(2), 4)} ${noseMove(1)}`,
-          changed: [noseMove(1)],
-          levels: [2, 3].map((l) => lv(`${noseText(noseReach(2), 4)} ${noseMove(l)}`, NOSE_WHO[l])),
-        }),
-      ]),
+      NOSE_FOR_TROUBLE,
       tree('duke-packer', 'packer', [
         dukePacker(1, 'Middle Red', {
           step: 'new',

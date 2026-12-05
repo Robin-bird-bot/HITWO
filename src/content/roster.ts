@@ -278,10 +278,11 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'catie',
     startingBag: { blueprints: { count: 1, tier: 1 } },
   }),
-  hiker('melissa', 'Melissa', 'human', ['support', 'scout'], {
+  hiker('melissa', 'Melissa', 'human', ['controller', 'trekker'], {
     voice: 'woman',
     title: 'The Bossy',
-    slots: slots('T coach', 'T fast', 'M soccerMom', 'M bossy'),
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
+    slots: [],
     difficulty: 6,
     portrait: 'melissa',
     startingBag: NO_KIT,
@@ -303,10 +304,11 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'erin',
     startingBag: { blueprints: { count: 1, tier: 1, type: 'shelter' } },
   }),
-  hiker('jackson', 'Jackson', 'human', ['scavenger'], {
+  hiker('jackson', 'Jackson', 'human', ['scavenger', 'naturalist'], {
     voice: 'man',
-    title: 'The Homebody',
-    slots: slots('U archaeologist', 'U thumb:forest', 'M conservationist:forest'),
+    title: 'The Nature Knower',
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
+    slots: [],
     difficulty: 3,
     portrait: 'jackson',
     startingBag: NO_KIT,
@@ -370,9 +372,10 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'follower-finn',
     startingBag: NO_KIT,
   }),
-  hiker('agilityFinn', 'Agility Finn', 'dog', ['scout'], {
+  hiker('agilityFinn', 'Agility Finn', 'dog', ['trekker', 'challenger', 'moneymaker'], {
     variantOf: 'finn',
-    slots: slots('T fast', 'T scout', 'T backtracker', 'M extrovert'),
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
+    slots: [],
     difficulty: 4,
     portrait: 'agility-finn',
     startingBag: NO_KIT,
@@ -385,9 +388,10 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'devourer-ellie',
     startingBag: NO_KIT,
   }),
-  hiker('noseworkEllie', 'Nosework Ellie', 'dog', ['scavenger'], {
+  hiker('noseworkEllie', 'Nosework Ellie', 'dog', ['scavenger', 'chef', 'scout'], {
     variantOf: 'ellie',
-    slots: slots('U nosework', 'U fetch', 'M bossy'),
+    // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
+    slots: [],
     difficulty: 6,
     portrait: 'nosework-ellie',
     startingBag: NO_KIT,

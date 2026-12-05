@@ -15,6 +15,8 @@ import {
   fitsPart,
   paymentReason,
   spaceParts,
+  stepRecipeKey,
+  stepRecipesFor,
   CRAFT_TYPES,
   type GameState,
   type Hiker,
@@ -34,6 +36,8 @@ export interface Craftable {
   blueprint?: ItemId;
   /** A basic recipe's tier (trinkets have one recipe, at I). */
   tier?: number;
+  /** Dec 5: a recipe a step teaches (Truffle Food), by its id. */
+  stepRecipe?: string;
   recipe: Recipe;
 }
 
@@ -57,6 +61,16 @@ export function craftables(state: GameState, hiker: Hiker): Craftable[] {
     if (!def || def.type === 'present' || !canUseBlueprint(state, hiker, id)) continue;
     const recipe = craftRecipe(state, hiker, def.type, id);
     if (recipe) out.push({ key: blueprintKey(id), type: def.type, blueprint: id, recipe });
+  }
+  // Recipes the hiker's steps teach (Dec 5, Truffle Food).
+  for (const r of stepRecipesFor(state, hiker)) {
+    out.push({
+      key: stepRecipeKey(r.id),
+      type: r.type,
+      tier: r.tier,
+      stepRecipe: r.id,
+      recipe: r.recipe,
+    });
   }
   return out;
 }

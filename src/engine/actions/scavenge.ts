@@ -14,7 +14,9 @@
  * While a scavenge is open, every other action waits (see applyAction).
  */
 import { gainXp } from '../xp';
-import { makeItem } from '../items/make';
+import { makeItem, rollQuality } from '../items/make';
+import type { Quality } from '../items/quality';
+import { changeStat } from '../stats';
 import { noteScavenged } from '../challenges/trials';
 import { BALANCE } from '../../config/balance';
 import { SCAVENGE_CARDS } from '../../content';
@@ -102,6 +104,12 @@ export function applyScavenge(state: GameState, action: ScavengeAction): void {
     const draws = (setup.autoKeepDraws ?? 0) * cards.filter((c) => c.taken).length;
     for (let i = 0; i < draws; i++) cards.push(dealCard(state.rng, setup));
     if (cards.every((c) => c.taken)) cards.push(dealCard(state.rng, setup));
+  }
+  // Survivalist II (Dec 5): each card with Meat shows another card (those don't show more).
+  const find = setup.findDraws;
+  if (find) {
+    const found = cards.filter((c) => !c.empty && c.resources?.includes(find.resource)).length;
+    for (let i = 0; i < found * find.draws; i++) cards.push(dealCard(state.rng, setup));
   }
   greyOut(state, cards, tiredCards(state, hiker, 'scavenge'));
   state.scavenge = {
@@ -285,8 +293,14 @@ export function applyTake(state: GameState, action: TakeAction): void {
   const hiker = mustFindHiker(state, open.hikerId);
   const def = SCAVENGE_CARDS[card.type];
   const gains = cardGains(card, action.picks, action.item);
+  // Dec 5 (Truffle Hunter, Archeologist II, Mother Nature): read before anything changes.
+  const dec5 = scavengeSetup(state, hiker);
+  const bonuses = (dec5.takeBonuses ?? []).filter((b) => gains.resources.includes(b.resource));
   // The first take pays for the scavenge and uses the phase; a Sack's extra ones don't.
   const first = !open.took;
+  // Truffle Hunter III: Mushrooms on the first card taken let her keep more (once, not a chain).
+  const moreKeeps = first ? bonuses.reduce((n, b) => n + b.keep, 0) : 0;
+  if (moreKeeps) open.keeps = (open.keeps ?? 0) + moreKeeps;
   const bonus = first
     ? bonusTaken(open.bonusOffers ?? [], action.bonus ?? 0, gains.resources.length > 0)
     : { count: 0, appetite: 0 };
@@ -343,12 +357,18 @@ export function applyTake(state: GameState, action: TakeAction): void {
   for (const r of kept) hiker.inventory.resources[r] = (hiker.inventory.resources[r] ?? 0) + 1;
   const caps = gainCaps(state, gains.caps);
   for (const itemId of gains.items) {
-    // An item card keeps the Quality it was dealt with.
-    const quality = card.itemQuality;
+    // An item card keeps the Quality it was dealt with (a find's rolls now, with any bonus).
+    const plus = card.itemQuality === undefined ? (dec5.itemQualityPlus ?? 0) : 0;
+    const quality = plus
+      ? (Math.min(5, rollQuality(state.rng) + plus) as Quality)
+      : card.itemQuality;
     hiker.inventory.bag.push(
       makeItem(state, itemId, { prefix: 'found', ...(quality ? { quality } : {}) }),
     );
   }
+  // Truffle Hunter II (Dec 5): Appetite after taking Mushrooms.
+  for (const b of bonuses)
+    if (b.appetite) changeStat(state, hiker, 'appetite', b.appetite, b.source);
 
   const nodes: NodeType[] = [];
   if (card.node) {

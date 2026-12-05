@@ -22,6 +22,7 @@ import {
   craftQualityLimit,
   craftTierBonus,
   recipeSubs,
+  stepRecipesFor,
   traitCraftTier,
   type CraftModifier,
 } from '../effects';
@@ -120,7 +121,13 @@ export function craftRecipe(
   type: ItemTypeName,
   blueprint?: ItemId,
   tier?: number,
+  /** Dec 5: a recipe a step teaches (Truffle Food), by its id. */
+  stepRecipe?: string,
 ): Recipe | undefined {
+  if (stepRecipe) {
+    const own = stepRecipesFor(state, hiker).find((r) => r.id === stepRecipe);
+    return own?.type === type ? own.recipe : undefined;
+  }
   const recipe = blueprint
     ? ITEMS[blueprint]?.recipe
     : basicRecipe(state, type, type === 'trinket' ? 1 : (tier ?? craftTier(state, hiker, type)));
@@ -243,6 +250,8 @@ export function autoPay(state: GameState, crafter: Hiker, recipe: Recipe): (Paid
  */
 export const blueprintKey = (itemId: ItemId): string => `bp:${itemId}`;
 export const basicKey = (type: ItemTypeName, tier: number): string => `basic:${type}:${tier}`;
+/** Dec 5: a recipe a step teaches (Truffle Food). */
+export const stepRecipeKey = (id: string): string => `step:${id}`;
 
 /** The recipe a star key names, or undefined. */
 export function starredRecipe(state: GameState, key: string): Recipe | undefined {

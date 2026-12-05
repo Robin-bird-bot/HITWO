@@ -183,6 +183,11 @@ describe('the roster matches 07-characters.md', () => {
       const h = hikerNamed(name ?? '');
       expect(h.variantOf, name).toBeDefined();
       if (base === 'Wyatt') expect(h.variantOf).toBe('wyatt');
+      // Dec 5 (48, section 4): variants with Skill Trails have no slots (their trees' classes).
+      if (DESIGNED_HIKERS.includes(h.id)) {
+        expect(h.slots, name).toEqual([]);
+        continue;
+      }
       expect(h.classes, name).toEqual(classesFrom(cls ?? ''));
       expect(
         h.slots.map((s) => s.type),
@@ -211,11 +216,14 @@ describe('the roster matches 07-characters.md', () => {
       ])
       .filter(([name]) => name && name !== 'Hiker');
     expect(pairs.length).toBe(30);
+    // Renamed since (48-game-text.md, "Renamed").
+    const RENAMED: Readonly<Record<string, string>> = { Jackson: 'The Nature Knower' };
     for (const [name, title] of pairs) {
-      expect(hikerNamed(name ?? '').title, name).toBe(clean(title ?? '').replace(/'/g, '’'));
+      const want = RENAMED[name ?? ''] ?? clean(title ?? '').replace(/'/g, '’');
+      expect(hikerNamed(name ?? '').title, name).toBe(want);
     }
     for (const d of docHikers()) {
-      if (d.title) {
+      if (d.title && !RENAMED[d.name]) {
         expect(clean(hikerNamed(d.name).title ?? '').toLowerCase(), d.name).toBe(
           clean(d.title).toLowerCase(),
         );

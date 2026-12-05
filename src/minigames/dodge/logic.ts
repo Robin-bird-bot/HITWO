@@ -111,6 +111,8 @@ export interface DodgeOptions {
    * lines walk.
    */
   extraLives?: Readonly<Record<string, number>>;
+  /** Speed Racer (Dec 5): how much faster each hiker moves (0.2: a fifth faster). */
+  faster?: Readonly<Record<string, number>>;
   slower?: number;
   fewerBees?: number;
   /** SMOKE: every warning lasts this much longer (seconds). */
@@ -248,6 +250,9 @@ export function newDodge(
       order.map((id) => [id, lives + (options.extraLives?.[id] ?? 0)]),
     ),
     hits: Object.fromEntries(order.map((id) => [id, 0])),
+    ...(options.faster && Object.keys(options.faster).length
+      ? { faster: { ...options.faster } }
+      : {}),
     maxLives: lives,
     active: order[0] ?? '',
     switchSec,
@@ -648,7 +653,8 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
     D.moveSpeed *
     (inHoney(s) ? D.honey.slow : 1) *
     (slowed(s) ? D.gun.traps.slow : 1) *
-    (s.hot ? D.hot.speed : 1);
+    (s.hot ? D.hot.speed : 1) *
+    (1 + (s.faster?.[s.active] ?? 0));
   // On ice the sprite speeds up and slides (section 9.4); elsewhere it goes where it's steered.
   let vel: Point;
   if (hot) {

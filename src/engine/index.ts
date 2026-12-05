@@ -241,6 +241,9 @@ export {
 } from './items/craft';
 export { craftCost, craftOpenReason, teachCost } from './actions/craft';
 export { keepsItemsReason, wrapsPresents } from './effects';
+// Dec 5 (Truffle Food, Speed Racer).
+export { dodgeSpeeds, stepRecipesFor, type StepRecipe } from './effects';
+export { stepRecipeKey } from './items/craft';
 export {
   isPresent,
   presentRecipe,
