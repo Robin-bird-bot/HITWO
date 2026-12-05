@@ -59,6 +59,8 @@ export interface MinigameOutcome {
   skipped?: true;
   /** The order the hikers played in, picked on the pop-up's start screen (Fluff Armor). */
   order?: HikerId[];
+  /** Hikers who went over the edge (Coastal Cliff): they get the card's `fall`, and stay. */
+  fell?: HikerId[];
 }
 
 /** One thing Prepare took: a resource (count of them) or an item's use (count of them). */
@@ -134,6 +136,11 @@ export function validateResolveMinigame(
   const here = challengeHikers(state, open);
   const ids = new Set(here.map((h) => h.id));
   if (action.outcome.passed.some((id) => !ids.has(id))) return 'Only hikers here can pass it.';
+  if (
+    (action.outcome.fell ?? []).some((id) => !ids.has(id) || action.outcome.passed.includes(id))
+  ) {
+    return 'Only hikers here who failed can go over the edge.';
+  }
   // Prepare: all or nothing; the givers have to have it all.
   const need = new Map<string, number>();
   for (const s of action.spent) {
@@ -239,6 +246,8 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
   const pays = action.outcome.pays ?? {};
   // The hiker the game hurt (Sketchy Bridge: whoever broke it).
   const hurtOf = (h: Hiker) => !!game.hurt && (pays[h.id]?.conditions?.length ?? 0) > 0;
+  // Over the edge (Coastal Cliff): the card's fall instead, and they stay.
+  const fellOf = (h: Hiker) => !!game.fall && (action.outcome.fell ?? []).includes(h.id);
 
   // Fluff Armor (44-phase-12g.md, section 13): some failed hikers' take is waived.
   const waived = action.outcome.skipped
@@ -258,6 +267,7 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
       passed: passed(h),
       ...(passed(h) && xp ? { xp } : {}),
       ...(waived.has(h.id) ? { waived: true as const } : {}),
+      ...(!passed(h) && fellOf(h) ? { fell: true as const } : {}),
     })),
   });
 
@@ -295,9 +305,11 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
       continue;
     }
     if (waived.has(h.id)) continue;
-    const effects = hurtOf(h)
-      ? [game.hurt!, card.penalty.filter((e) => e.op === 'move')].flat()
-      : card.penalty;
+    const effects = fellOf(h)
+      ? game.fall!
+      : hurtOf(h)
+        ? [game.hurt!, card.penalty.filter((e) => e.op === 'move')].flat()
+        : card.penalty;
     entered.push(...applyEffects(state, runFor(h), effects).entered);
   }
   const anyPassed = here.some(passed);

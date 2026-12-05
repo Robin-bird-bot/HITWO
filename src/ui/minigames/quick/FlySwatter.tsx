@@ -41,6 +41,9 @@ const HOT = { x: 17, y: 15 };
 
 export function FlySwatter({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
+  // Mosquito Swatter (47-opportunities-and-new-challenges.md, section 9.1):
+  // mosquitoes instead of flies (placeholder sprites).
+  const bug = settings.skin === 'mosquito' ? 'mosquito' : 'fly';
   const beesPick = pickOf(settings, 'bees');
   const [game, setGame] = useState(() =>
     newFlySwatter(
@@ -192,7 +195,7 @@ export function FlySwatter({ settings, hikers, seed, onDone, still = false }: Pu
                 <img
                   key={`f${c.id}`}
                   className={`${ui.sprite} ${q.thing}`}
-                  src={art(`${c.bee ? 'bee' : 'fly'}-${frame}.png`)}
+                  src={art(`${c.bee ? 'bee' : bug}-${frame}.png`)}
                   alt=""
                   draggable={false}
                   style={{ left: f.x - w / 2, top: f.y - h / 2, width: w, height: h }}
@@ -215,7 +218,7 @@ export function FlySwatter({ settings, hikers, seed, onDone, still = false }: Pu
               <span key={k}>
                 <img
                   className={`${ui.sprite} ${q.thing}`}
-                  src={art('fly-1.png')}
+                  src={art(`${bug}-1.png`)}
                   alt=""
                   draggable={false}
                   style={{ left: e.x - 7, top: e.y - 6, width: 14, height: 12 }}
@@ -259,7 +262,9 @@ export function FlySwatter({ settings, hikers, seed, onDone, still = false }: Pu
         )}
 
         {/* The top HUD. */}
-        <div className={`${ui.box} ${hud.name}`}>FLY SWATTER</div>
+        <div className={`${ui.box} ${hud.name}`}>
+          {bug === 'mosquito' ? 'MOSQUITO SWATTER' : 'FLY SWATTER'}
+        </div>
         <div className={`${ui.box} ${hud.meter}`}>
           <span>
             SWATS {game.swats}/{game.flies}
@@ -279,7 +284,7 @@ export function FlySwatter({ settings, hikers, seed, onDone, still = false }: Pu
                 data-flash={(landedFlash && id === who) || undefined}
                 aria-label={`${landedOf(id)} of ${game.fliesAllowed} flies got through`}
               >
-                FLIES {landedOf(id)}/{game.fliesAllowed}
+                {bug === 'mosquito' ? 'BITES' : 'FLIES'} {landedOf(id)}/{game.fliesAllowed}
               </span>
               {strikesShown && (
                 <Squares

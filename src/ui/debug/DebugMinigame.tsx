@@ -22,7 +22,16 @@ export function DebugMinigame({ hash }: { hash: string }) {
   const ids = TEST_HIKERS.slice(0, Math.max(1, Math.min(6, count)));
   const seed = Number(p.get('seed') ?? 1);
   const hikers = ids.map((h) => ({ ...minigameHiker(h), pack: testPack(seed, h) }));
-  const settings = { ...defaultSettings(info), tier: Number(p.get('tier') ?? 1), hikers: ids };
+  // Anything else in the hash is a setting: &skin=rattlesnake, &floor=hot, &animal=bear.
+  const extra = Object.fromEntries(
+    [...p.entries()].filter(([k]) => !['game', 'tier', 'hikers', 'seed'].includes(k)),
+  );
+  const settings = {
+    ...defaultSettings(info),
+    ...extra,
+    tier: Number(p.get('tier') ?? 1),
+    hikers: ids,
+  };
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#111a10' }}>
       <div style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 960 }}>

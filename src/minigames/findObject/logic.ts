@@ -43,7 +43,26 @@ export const SNACKS = [
   'cookie',
   'carrot',
 ] as const;
-export type Snack = (typeof SNACKS)[number];
+/**
+ * Fossil Dig's set (47-opportunities-and-new-challenges.md, section 9.1): the
+ * `skin: 'fossils'` setting finds these in the painted clay instead.
+ */
+export const FOSSILS = [
+  'ammonite',
+  'tooth',
+  'leaf',
+  'fish',
+  'trilobite',
+  'bone',
+  'shell',
+  'fern',
+] as const;
+
+export type Snack = (typeof SNACKS)[number] | (typeof FOSSILS)[number];
+
+/** The things a game finds: snacks, or Fossil Dig's fossils. */
+export const findSet = (skin: string | undefined): readonly Snack[] =>
+  skin === 'fossils' ? FOSSILS : SNACKS;
 
 /** A snack's size, in scene units. */
 export const SNACK_SIZE = 16;
@@ -71,10 +90,14 @@ export interface FindObjectOptions {
   fewer?: number;
   /** Prepare's FLASHLIGHT (dark): a bigger light. */
   flashlight?: boolean;
+  /** Fossil Dig (47, section 9.1): find fossils, not snacks. */
+  skin?: 'fossils';
 }
 
 export interface FindObjectState {
   tier: Tier;
+  /** Fossil Dig's fossils, or snacks. */
+  skin?: 'fossils';
   /** Prepare's −1 TO FIND: targets fewer each round. */
   fewer: number;
   /** Prepare's FLASHLIGHT: the light's extra width. */
@@ -142,9 +165,10 @@ function startRound(s: FindObjectState, round: number): FindObjectState {
   const rng = [...s.rng] as RngState;
   const count = Math.max(1, targetsFor(s.line.length, round, s.tier) - s.fewer);
   const kinds = Math.min(kindsFor(s.tier, round), count);
-  const snacks = shuffle(rng, SNACKS).slice(0, kinds);
+  const set = findSet(s.skin);
+  const snacks = shuffle(rng, set).slice(0, kinds);
   const targets = Array.from({ length: count }, (_, i) => snacks[Math.floor((i * kinds) / count)]!);
-  const others = SNACKS.filter((x) => !targets.includes(x));
+  const others = set.filter((x) => !targets.includes(x));
   const tier = F.tiers[s.tier];
   const distractors =
     tier.distractors +
@@ -197,6 +221,7 @@ export function newFindObject(
   return startRound(
     {
       tier: options.tier,
+      ...(options.skin ? { skin: options.skin } : {}),
       fewer: options.fewer ?? 0,
       lightBonus: options.flashlight ? F.flashlight : 0,
       mode: modeFor(options),

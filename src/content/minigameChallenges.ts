@@ -15,10 +15,11 @@
  * guess. TODO(wyatt): pick them after playtesting.
  */
 import { asset } from '../config/assets';
+import { BALANCE } from '../config/balance';
 import type { ChallengeDef, Effect, MinigameCard } from '../engine/challenges/types';
 import { item, type Option } from '../minigames/prepare';
 import type { Tier } from '../minigames/types';
-import { F, M, R, W, P, Y, cond, fromTier, listed, upToTier } from './cardBuilders';
+import { F, M, R, W, P, Y, cond, fromTier, listed, lose, upToTier } from './cardBuilders';
 
 export interface MinigameChallenge {
   id: string;
@@ -78,7 +79,7 @@ export function testChallenge(
   };
 }
 
-// ── The 49 minigame challenges ──────────────────────────────────────────────
+// ── The 59 minigame challenges ──────────────────────────────────────────────
 
 /** SKIP IT: two cans of Bear Spray get the party past the bear without playing. */
 const SKIP_IT: Option = {
@@ -104,6 +105,8 @@ function mg(input: {
   from: 1 | 2 | 3;
   nodes: ChallengeDef['nodes'];
   gates?: ChallengeDef['gates'];
+  /** Only in these biomes (47, section 9.3). */
+  biomes?: ChallengeDef['biomes'];
   game: MinigameCard;
   rolls?: ChallengeDef['rolls'];
   penalty: readonly Effect[];
@@ -116,6 +119,7 @@ function mg(input: {
     tier: input.from,
     nodes: input.nodes,
     ...(input.gates ? { gates: input.gates } : {}),
+    ...(input.biomes ? { biomes: input.biomes } : {}),
     scope: 'each',
     ...(input.rolls ? { rolls: input.rolls } : {}),
     cost: [],
@@ -140,6 +144,14 @@ const BLEED_THEN_INJURY = [upToTier(P.bleeding, 2), fromTier(P.injury, 3)];
  * Buzzed, Clumsy, Dejected, Sluggish or Brain Fog for the tier's length.
  */
 const FALL: Effect = { op: 'fall' };
+
+/** Floor Is Lava's Burning: [2 / 2 / 3 / 3 / 4] stacks by tier (47, section 8.7). */
+const LAVA = BALANCE.challenges.dec4.lavaBurning;
+const LAVA_BURNING: readonly Effect[] = [
+  upToTier(cond('burning', LAVA[2], 'phases'), 2),
+  fromTier(upToTier(cond('burning', LAVA[4], 'phases'), 4), 3),
+  fromTier(cond('burning', LAVA[5], 'phases'), 5),
+];
 
 export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
   // ── Movement and dodging ──
@@ -660,6 +672,108 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     game: { game: 'snaggedPack' },
     penalty: [P.random],
     penaltyText: 'If failed: lose {x} random resources (they fall out).',
+  }),
+
+  // ── December 4 (47-opportunities-and-new-challenges.md, section 8; the words are 47-game-text.md's) ──
+  // Nodes, tiers and punishments are first guesses for Wyatt to pick after playing. TODO(wyatt).
+  mg({
+    name: 'Rope Swing',
+    from: 1,
+    nodes: [F, R],
+    game: { game: 'ropeSwing', passing: true },
+    penalty: [P.back, FALL],
+    penaltyText: 'If failed: go back, and a Fall for {fall}.',
+  }),
+  mg({
+    name: 'Beekout',
+    from: 1,
+    nodes: [F, W],
+    game: { game: 'beekout' },
+    penalty: [
+      P.energy,
+      cond('allergies', BALANCE.challenges.dec4.beekoutAllergyDays, 'days', { node: 'tile' }),
+    ],
+    penaltyText: 'If stung: lose {x} Energy, and Allergies for 1 day.',
+  }),
+  mg({
+    name: 'Line-Off',
+    from: 1,
+    nodes: [W, F],
+    game: { game: 'lineOff' },
+    penalty: [P.category('food')],
+    penaltyText: 'If failed: the ants carry off {x} Food.',
+  }),
+  mg({
+    name: 'Creepy Ranger Station',
+    from: 2,
+    nodes: 'any',
+    game: { game: 'creepyStation' },
+    penalty: [...BLEED_THEN_INJURY],
+    penaltyText: 'If caught: Bleeding for {y} phases (1 injury from Tier III).',
+  }),
+  mg({
+    name: 'Rock Skipping',
+    from: 1,
+    nodes: [R],
+    game: { game: 'rockSkipping' },
+    penalty: [P.energy],
+    penaltyText: 'If failed: lose {x} Energy.',
+  }),
+  mg({
+    name: 'Coastal Cliff',
+    from: 1,
+    nodes: 'any',
+    biomes: ['oregonCoast'],
+    // Over the edge: a Fall instead, and they stay (section 8.6).
+    game: { game: 'coastalCliff', passing: true, fall: [FALL] },
+    penalty: [P.back, P.energy],
+    penaltyText:
+      'Short of the goal: go back, and lose {x} Energy. Over the edge: stay on this tile, with a Fall for {fall}.',
+  }),
+  mg({
+    name: 'Floor Is Lava',
+    from: 1,
+    nodes: [M],
+    biomes: ['lavaLands'],
+    game: { game: 'floorIsLava', passing: true },
+    penalty: [P.back, ...LAVA_BURNING],
+    penaltyText: 'If the lava catches you: go back, and gain {burning} Burning.',
+  }),
+
+  // ── The reskins (section 9.1): the base game with new art and words ──
+  mg({
+    name: 'Rattlesnake',
+    from: 1,
+    nodes: [F, W],
+    biomes: ['highDesert'],
+    game: { game: 'sleepingBear', passing: true, settings: { skin: 'rattlesnake' } },
+    penalty: [P.back, P.bleeding],
+    penaltyText: 'If caught: go back, and Bleeding for {y} phases.',
+  }),
+  mg({
+    name: 'Mosquito Swatter',
+    artFile: 'mosquito-swarm',
+    from: 1,
+    nodes: [F, R],
+    biomes: ['marshland'],
+    // They bite you, not the food: 1 Energy for each that gets through.
+    game: {
+      game: 'flySwatter',
+      settings: { skin: 'mosquito' },
+      perFly: [lose('energy', 1)],
+    },
+    penalty: [P.appetite],
+    penaltyText:
+      'Lose 1 Energy for every mosquito that gets through. If {flies} get through, you fail: lose {x} Appetite.',
+  }),
+  mg({
+    name: 'Fossil Dig',
+    from: 1,
+    nodes: 'any',
+    biomes: ['paintedHills'],
+    game: { game: 'findObject', settings: { skin: 'fossils' } },
+    penalty: [P.appetite],
+    penaltyText: 'If failed: lose {x} Appetite.',
   }),
 ];
 

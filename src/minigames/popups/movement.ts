@@ -205,6 +205,9 @@ export const DODGE_POPUP: GamePopup = {
   rules: (s) =>
     rulesOf(
       line('A hiker who loses every heart is out. The others keep going.'),
+      // The biome's floor (47, section 9.2).
+      s.floor === 'ice' && line('On ice: you slide.'),
+      s.floor === 'hot' && line('Hot ground: you’re fast and hard to stop.'),
       ...animalLines(s),
     ),
   controls: [

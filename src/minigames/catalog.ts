@@ -337,6 +337,20 @@ export const DODGE: MinigameInfo = {
     },
     {
       kind: 'pick',
+      id: 'floor',
+      label: 'Floor',
+      options: [
+        { id: 'auto', label: 'Auto' },
+        { id: 'normal', label: 'Normal' },
+        { id: 'ice', label: 'Ice' },
+        { id: 'hot', label: 'Hot' },
+      ],
+      default: 'auto',
+      // 47-opportunities-and-new-challenges.md, section 9.2.
+      hint: 'Auto: ice for the snow animals. In a run it follows the biome: ice in the Alpine and Glacier Fields, hot in the Lava Lands',
+    },
+    {
+      kind: 'pick',
       id: 'attack',
       label: 'Attack',
       options: [{ id: 'all', label: 'All' }, ...ALL_DODGE_ATTACKS],

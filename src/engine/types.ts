@@ -1689,6 +1689,8 @@ export type GameEventBody =
         harness?: true;
         /** Failed, but Fluff Armor waived what they'd have lost (44-phase-12g.md, section 13). */
         waived?: true;
+        /** Failed over the edge (Coastal Cliff): a Fall, and they stay on the tile (47, section 8.6). */
+        fell?: true;
         paid?: ChallengePaid;
         xp?: number;
         /** A Risk challenge: the odds or amount, and whether it hit. */

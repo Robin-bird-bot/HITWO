@@ -72,12 +72,27 @@ describe('the challenge list matches docs/design/24-challenges-reset.md (Nov 26 
   const rows = listRows();
 
   // 45 and 22 until Nov 27, when four cost cards became quick minigames (30-quick-minigames.md).
-  it('has 49 minigame challenges and 18 cost cards, and nothing else', () => {
+  it('has 49 minigame challenges and 18 cost cards, plus 47’s ten, and nothing else', () => {
     expect(rows.filter((r) => !r.cost)).toHaveLength(49);
     expect(rows.filter((r) => r.cost)).toHaveLength(18);
-    expect(CHALLENGES).toHaveLength(67);
-    expect(MINIGAME_CHALLENGES).toHaveLength(49);
-    expect(CHALLENGES.map((c) => c.id).sort()).toEqual(rows.map((r) => slug(r.name)).sort());
+    // December 4 (47-opportunities-and-new-challenges.md, sections 8 and 9.1; 47-game-text.md).
+    const dec4 = [
+      'rope-swing',
+      'beekout',
+      'line-off',
+      'creepy-ranger-station',
+      'rock-skipping',
+      'coastal-cliff',
+      'floor-is-lava',
+      'rattlesnake',
+      'mosquito-swatter',
+      'fossil-dig',
+    ];
+    expect(CHALLENGES).toHaveLength(77);
+    expect(MINIGAME_CHALLENGES).toHaveLength(59);
+    expect(CHALLENGES.map((c) => c.id).sort()).toEqual(
+      [...rows.map((r) => slug(r.name)), ...dec4].sort(),
+    );
     // No risk cards for now (Wyatt).
     expect(CHALLENGES.some((c) => c.risk)).toBe(false);
   });
@@ -229,7 +244,9 @@ describe('every card is wired up', () => {
         : [...card.costText, ...card.penaltyText, ...(card.rewardText ?? [])];
     // {fall} and {flies} are filled from the tier, not a roll (47, sections 1.3 and 2);
     // Hot Springs' {soaks} from its spring (7.8).
-    for (const name of textNames(texts).filter((n) => !['fall', 'flies', 'soaks'].includes(n)))
+    for (const name of textNames(texts).filter(
+      (n) => !['fall', 'flies', 'soaks', 'burning'].includes(n),
+    ))
       expect(rolls, `${card.name} shows {${name}}`).toContain(name);
     for (const e of [
       ...card.penalty,

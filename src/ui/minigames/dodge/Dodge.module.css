@@ -503,6 +503,33 @@
 }
 
 /* Ice (the snow animals' whole box): light streaks on the floor. */
+/* The hot floor (47, section 9.2): it glows, with heat shimmering over it. */
+.box[data-hot] {
+  background-image:
+    radial-gradient(ellipse at 50% 120%, rgba(240, 135, 90, 0.28), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(240, 135, 90, 0.06) 0 2px, transparent 2px 9px);
+  animation: shimmer 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes shimmer {
+  from {
+    background-position:
+      0 0,
+      0 0;
+  }
+  to {
+    background-position:
+      0 0,
+      0 -9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .box[data-hot] {
+    animation: none;
+  }
+}
+
 .box[data-ice] {
   background-image: repeating-linear-gradient(
     -20deg,

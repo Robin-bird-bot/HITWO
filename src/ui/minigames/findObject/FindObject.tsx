@@ -44,7 +44,9 @@ import styles from './FindObject.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 
 const F = BALANCE.minigames.findObject;
-const snack = (name: string) => asset(`minigames/find-object/snacks/${name}.png`);
+/** A snack's sprite, or Fossil Dig's fossil (47, section 9.1). */
+const snackIn = (skin: string | undefined) => (name: string) =>
+  asset(`minigames/find-object/${skin === 'fossils' ? 'fossils' : 'snacks'}/${name}.png`);
 const MODE_LINE: Record<Mode, string> = {
   still: 'Still',
   windy: 'Windy: everything drifts sideways',
@@ -80,11 +82,13 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
             : F.tiers[tierOf(settings)].extraSecPerRound) + prepNumber(settings, 'prep.extraSec'),
         fewer: prepNumber(settings, 'prep.fewer'),
         flashlight: prepNumber(settings, 'prep.flashlight') > 0,
+        ...(settings.skin === 'fossils' ? { skin: 'fossils' as const } : {}),
       },
       hikers.map((h) => h.id),
       seed,
     ),
   );
+  const snack = snackIn(game.skin);
   /** The round's card, then the field: seconds since the round's clock started. */
   const [intro, setIntro] = useState(!still);
   const [t, setT] = useState(0);

@@ -50,6 +50,11 @@ const WORD: Readonly<Record<HikerStatus, string>> = {
 
 export function SleepingBear({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
+  // Rattlesnake (47-opportunities-and-new-challenges.md, section 9.1): a coiled
+  // rattlesnake on a sunny rock, its tail rattling as it wakes. Placeholder
+  // sprites; it has no sounds of its own yet, so it doesn't snore or roar.
+  const snake = settings.skin === 'rattlesnake';
+  const who = snake ? 'snake' : 'bear';
   const fake = pickOf(settings, 'fakeOuts');
   const [game, setGame] = useState(() =>
     newSleepingBear(
@@ -101,10 +106,10 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
   // The bear roars.
   const roaring = game.bear === 'roar';
   useEffect(() => {
-    if (roaring && !still) mgSfx('bear.roar');
-  }, [roaring, still]);
+    if (roaring && !still && !snake) mgSfx('bear.roar');
+  }, [roaring, still, snake]);
   // Snoring while the bear sleeps; tiny, careful steps as a hiker sneaks.
-  useMgLoop('bear.snore', running && (game.bear === 'asleep' || game.bear === 'stir'));
+  useMgLoop('bear.snore', !snake && running && (game.bear === 'asleep' || game.bear === 'stir'));
   useFrameSounds(game, (a, b) => {
     const every = BALANCE.audio.tiptoeSec;
     return b.moving && Math.floor(b.time / every) !== Math.floor(a.time / every)
@@ -152,22 +157,23 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
     holding.current = false;
   };
 
-  const breath = Math.floor(game.time / 1.2) % 2 === 0 ? 'bear-sleep-1.png' : 'bear-sleep-2.png';
+  const breath =
+    Math.floor(game.time / 1.2) % 2 === 0 ? `${who}-sleep-1.png` : `${who}-sleep-2.png`;
   const bearArt =
     game.bear === 'asleep'
       ? breath
       : game.bear === 'stir'
-        ? 'bear-stir.png'
+        ? `${who}-stir.png`
         : game.bear === 'awake'
-          ? 'bear-awake.png'
-          : 'bear-roar.png';
+          ? `${who}-awake.png`
+          : `${who}-roar.png`;
   const current = game.order[game.current];
   const step = game.moving ? 1 + (Math.floor(game.time / 0.15) % 2) : 0;
   const waiting = game.order.filter((id) => game.status[id] === 'waiting');
   const across = game.order.filter((id) => game.status[id] === 'across');
   const hint = game.over
     ? game.order.some((id) => game.status[id] === 'across')
-      ? 'MADE IT PAST THE BEAR'
+      ? `MADE IT PAST THE ${who.toUpperCase()}`
       : 'NOBODY GOT PAST'
     : game.bear === 'awake' || game.bear === 'roar'
       ? 'FREEZE!'
@@ -246,7 +252,7 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
         </p>
 
         {/* The top HUD. */}
-        <div className={`${ui.box} ${hud.name}`}>SLEEPING BEAR</div>
+        <div className={`${ui.box} ${hud.name}`}>{snake ? 'RATTLESNAKE' : 'SLEEPING BEAR'}</div>
         <div className={`${ui.box} ${hud.meter}`}>
           <span>TIME</span>
           <Bar value={game.clock / game.total} live />
