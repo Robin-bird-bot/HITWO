@@ -129,6 +129,7 @@
 }
 
 .poster {
+  position: relative;
   flex: none;
   width: 156px;
   height: 234px;
@@ -1057,4 +1058,22 @@
   .heart[data-new] {
     animation: none;
   }
+}
+
+/* An extreme space's tag over the poster's top (49, section 7). */
+.extremeTag {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  z-index: 1;
+  translate: -50% 0;
+  padding: 3px 8px;
+  border: 1.5px solid #fbf4e2;
+  border-radius: 5px;
+  color: #fbf4e2;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
 }

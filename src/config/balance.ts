@@ -124,6 +124,10 @@ const SPECIAL_WEIGHTS: Record<SpecialSpace, number> = {
   overlook: 10,
   narrowPath: 8,
   mystery: 7,
+  // Extreme challenge spaces (49-tutorial-gallery-and-rewards.md, section 7):
+  // rarer than challenge spaces, and none in the first biome's first section.
+  // TODO(wyatt): first guess.
+  extreme: 4,
 };
 
 /** What crossing each kind of line costs on top of its base Appetite. */
@@ -1078,11 +1082,65 @@ export const BALANCE = {
      * trailhead and the checkpoint.
      */
     noCardOn: [] as readonly SpecialSpace[],
-    /**
-     * On a Challenge space, each passing hiker gets one of these at random: an
-     * item, Lucky for 1 day, or the XP again. TODO(wyatt): first guess.
-     */
-    spaceRewards: ['item', 'lucky', 'doubleXp'] as const,
+  },
+
+  /**
+   * Reward crates after a passed challenge space (49-tutorial-gallery-and-rewards.md,
+   * section 6). They replaced the old reward (an item, Lucky or double XP).
+   */
+  rewards: {
+    crates: {
+      /** Crates for one passing hiker (Wyatt). */
+      base: 3,
+      /** One more for each more hiker who passed (Wyatt). */
+      perExtraHiker: 1,
+      /** An extreme space's extra crate (Wyatt). */
+      extremeBonus: 1,
+      /** How likely each label is; repeats are allowed. TODO(wyatt): Claude's guess. */
+      labelWeights: { resources: 25, energy: 20, appetite: 20, morale: 15, item: 20 },
+      /**
+       * What a crate holds, by the challenge's shown tier: [low, high] of one
+       * resource, Energy, Appetite or Morale, and the item's tier. A Tier I
+       * challenge counts as Tier II. Tier II is Wyatt's.
+       * TODO(wyatt): Tiers III to V are first guesses, going up from Tier II.
+       */
+      amounts: {
+        2: { resources: [3, 4], energy: [2, 3], appetite: [2, 3], morale: [3, 4], item: 2 },
+        3: { resources: [4, 5], energy: [3, 4], appetite: [3, 4], morale: [4, 5], item: 3 },
+        4: { resources: [5, 6], energy: [4, 5], appetite: [4, 5], morale: [5, 6], item: 4 },
+        5: { resources: [6, 8], energy: [5, 6], appetite: [5, 6], morale: [6, 8], item: 5 },
+      } as Readonly<
+        Record<
+          2 | 3 | 4 | 5,
+          {
+            resources: readonly [number, number];
+            energy: readonly [number, number];
+            appetite: readonly [number, number];
+            morale: readonly [number, number];
+            item: number;
+          }
+        >
+      >,
+      /** An item's Quality: one of these, evenly (Wyatt: 4 or 5); from an extreme space, `extreme`. */
+      itemQuality: [4, 5] as const,
+      extremeQuality: 5 as const,
+      /** No item above this tier. TODO(wyatt): until Tier V items are real. */
+      itemTierCap: 4,
+    },
+  },
+
+  /**
+   * Extreme challenge spaces (49-tutorial-gallery-and-rewards.md, section 7):
+   * at least `minTiers` above the biome's tier, then each chance in turn adds
+   * one more (the next only if the last hit), up to `cap`.
+   */
+  extreme: {
+    minTiers: 2,
+    /** TODO(wyatt): first guesses. */
+    moreChances: [0.25, 0.1] as const,
+    cap: 5,
+    /** Dark crimson. TODO(wyatt): Claude's pick. */
+    color: '#6E0F1A',
   },
 
   /** Opportunities (Nov 6 update). TODO(wyatt): first guesses where the doc gives no number. */
@@ -7723,6 +7781,23 @@ export const BALANCE = {
      * a little apart. Wreck the Halls' confetti burst. TODO(wyatt): first guesses.
      */
     presentOpen: { shakeMs: 700, popMs: 350, flipMs: 520, dealGapMs: 150, smashMs: 900 },
+    /**
+     * The reward crates' screen (49-tutorial-gallery-and-rewards.md, section
+     * 6.2): the trail blurred and darkened behind; the crates drop in one
+     * after another and land with a bounce; once everyone has picked, a short
+     * wait, then the picked ones open together and the rewards rise out.
+     * TODO(wyatt): Claude's guesses.
+     */
+    crates: {
+      blurPx: 8,
+      dim: 0.7,
+      dropGapMs: 120,
+      dropMs: 560,
+      openDelayMs: 450,
+      lidMs: 380,
+      riseMs: 650,
+      continueAfterMs: 900,
+    },
     levelUp: {
       blurPx: 10,
       portraitAt: 0.1,

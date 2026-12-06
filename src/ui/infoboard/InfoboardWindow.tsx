@@ -32,6 +32,8 @@ import type { Action, BiomeId, GameState, TileId } from '../../engine';
 import { boardOf, posterIds, tilesLeft } from '../../engine/challenges/infoboard';
 import { useReducedMotion } from '../app/useReducedMotion';
 import styles from './InfoboardWindow.module.css';
+import { Icon } from '../icons/Icon';
+import { SPECIAL_LOOK } from '../map/looks';
 import {
   CAP_ICON,
   POSTER,
@@ -740,6 +742,28 @@ function PrintedMap({ state, biome }: { state: GameState; biome: string }) {
               strokeLinecap="round"
             />
           ))}
+          {/* Challenge and extreme spaces, marked at the tile's corner (49, section 7). */}
+          {tiles.map((t) => {
+            const special = state.section.tiles[t.id]?.special;
+            if (special !== 'challenge' && special !== 'extreme') return null;
+            const look = SPECIAL_LOOK[special];
+            const x = t.x + r * 0.5;
+            const y = at(t.y) - r * 0.45;
+            return (
+              <g key={`space-${t.id}`}>
+                <title>{look.tip}</title>
+                <circle cx={x} cy={y} r="6.5" fill={look.bg} stroke="#f1eadb" strokeWidth="1.3" />
+                <Icon
+                  name={look.icon}
+                  size={9}
+                  color={look.fg}
+                  strokeWidth={3}
+                  x={x - 4.5}
+                  y={y - 4.5}
+                />
+              </g>
+            );
+          })}
           <g
             fontFamily="Pixelify Sans"
             fontWeight="600"

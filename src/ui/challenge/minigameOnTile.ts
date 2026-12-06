@@ -35,6 +35,7 @@ import type { Spent } from '../../minigames/prepare';
 import type { MinigameHiker, MinigameResult, Tier } from '../../minigames/types';
 import { minigameHiker } from '../../minigames/hikers';
 import { cardText } from './cardText';
+import { extremeTag } from './extremeTag';
 import { BALANCE } from '../../config/balance';
 import { RESOURCES } from '../../content/resources';
 import { posterFor } from '../reveal/posterPath';
@@ -81,6 +82,7 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
     who: here.map((h) => h.name).join(', '),
     flavor: card.descriptionPlaceholder ? '' : card.description,
     ...(sitOutLine(state, open) ? { note: sitOutLine(state, open) } : {}),
+    ...(extremeTag(open) ? { tag: extremeTag(open) } : {}),
     ...(poster ? { poster } : {}),
     minigame: card.minigame.game,
     settings: {

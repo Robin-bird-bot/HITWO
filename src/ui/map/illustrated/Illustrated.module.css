@@ -164,6 +164,31 @@
   font-size: 12px;
 }
 
+/* A space in the key: its badge, then what it is (wraps). */
+.legendSpace {
+  white-space: normal;
+}
+
+.legendSpace p {
+  max-width: 300px;
+  margin: 0;
+  color: #f7f1e4;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.legendIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 0 26px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px #f7f1e4;
+}
+
 .legendDots {
   display: flex;
   gap: 3px;

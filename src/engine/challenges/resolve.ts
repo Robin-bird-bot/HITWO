@@ -11,6 +11,8 @@
  *   points). It's all checked before anything is spent.
  * - Passing earns XP (passXpPerTier × the tier it played at); failing applies
  *   the penalty to that hiker, or to every hiker on the tile for a party card.
+ * - On a challenge space (or an extreme one), the hikers who passed get the
+ *   reward crates next (crates.ts; 49-tutorial-gallery-and-rewards.md, section 6).
  */
 import { gainXp } from '../xp';
 import { noteGone } from '../items/gone';
@@ -33,10 +35,9 @@ import type {
   ItemInstance,
   OpenChallenge,
   ResourceId,
-  SpaceReward,
   StatName,
 } from '../types';
-import { pick, roll } from '../rng';
+import { roll } from '../rng';
 import { countChallenge } from '../counters';
 import { earnFreeMove } from '../items/freeMoves';
 import { durabilityLeft, qualityOf, usesLeftOf } from '../items/make';
@@ -50,6 +51,7 @@ import {
   type Shortfall,
 } from './applyEffects';
 import { pickVersion } from './pool';
+import { offerCrates } from './crates';
 import { openNext, revealTile } from './reveal';
 import { riskReading, riskSpendFits, type RiskReading } from './risk';
 import { amount, chanceOf } from './rolls';
@@ -619,11 +621,11 @@ export function applyResolve(state: GameState, action: ResolveAction): void {
       })
     : [];
   const outcomes = readings.map((r) => (r ? rollRisk(state, r) : undefined));
-  const rewards = action.sections.map((s) =>
-    open.special === 'challenge' && passes(s) && !card.risk
-      ? targetsOf(s).map(() => pickReward(state))
-      : [],
-  );
+  // The reward crates' pickers (49, section 6): every hiker who passed a card that passes or fails.
+  const crated =
+    card.kind === 'challenge' && !card.risk && !card.spendAny && card.scope !== 'select'
+      ? action.sections.filter(passes).flatMap((s) => targetsOf(s).map((h) => h.id))
+      : [];
 
   // The log line first, so the effects that follow read in order.
   pushEvent(state, {
@@ -634,7 +636,6 @@ export function applyResolve(state: GameState, action: ResolveAction): void {
     results: action.sections.map((s, i) => {
       const reading = readings[i];
       const outcome = outcomes[i];
-      const reward = rewards[i]?.[0];
       return {
         ...(s.hikerId ? { hikerId: s.hikerId } : {}),
         passed: card.risk ? !outcome?.hit : passes(s),
@@ -644,7 +645,6 @@ export function applyResolve(state: GameState, action: ResolveAction): void {
         ...(reading && outcome
           ? { risk: { kind: reading.kind, value: outcome.value, hit: outcome.hit } }
           : {}),
-        ...(reward && s.hikerId ? { reward } : {}),
       };
     }),
   });
@@ -716,16 +716,14 @@ export function applyResolve(state: GameState, action: ResolveAction): void {
     if (passes(s)) {
       for (const h of targets) gainXp(state, h, xp, 'challenge', card.name);
       if (card.reward?.length) take(applyEffects(state, run(targets), card.reward));
-      targets.forEach((h, j) => {
-        const reward = rewards[i]?.[j];
-        if (reward) giveReward(state, card, open, h, here, reward, xp);
-      });
     } else {
       hurt(targets, card.penalty);
     }
   });
 
   delete state.challenge;
+  // A challenge space's crates come first; tiles landed on wait for them.
+  offerCrates(state, open, crated);
   // Hikers moved onto tiles nobody had landed on: those open next.
   for (const e of entered) revealTile(state, e.tileId, e.hikerIds);
   // A card that starts another challenge here (Bear Country's Wildlife one).
@@ -820,29 +818,6 @@ function rollRisk(
       return { hit: steps > 0, value: steps, amount: steps };
     }
   }
-}
-
-function pickReward(state: GameState): SpaceReward {
-  const options = BALANCE.challenges.spaceRewards;
-  return pick(state.rng, options);
-}
-
-/** A Challenge space's reward for one passing hiker. */
-function giveReward(
-  state: GameState,
-  card: ChallengeDef,
-  open: OpenChallenge,
-  h: Hiker,
-  here: Hiker[],
-  reward: SpaceReward,
-  xp: number,
-): void {
-  const run = { card, tileId: open.tileId, targets: [h], onTile: here, rolls: open.rolls };
-  if (reward === 'item') applyEffects(state, run, [{ op: 'gainItem' }]);
-  if (reward === 'lucky') {
-    applyEffects(state, run, [{ op: 'condition', id: 'lucky', duration: 1, unit: 'days' }]);
-  }
-  if (reward === 'doubleXp') gainXp(state, h, xp, 'reward', `${card.name}: double XP`);
 }
 
 type ChooseAction = Extract<Action, { type: 'chooseChallenge' }>;

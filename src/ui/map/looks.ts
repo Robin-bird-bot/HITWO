@@ -4,6 +4,7 @@
  * debug map. Colors come from docs/mockups/Main.dc.html and Kit.dc.html.
  */
 import { ASSETS } from '../../config/assets';
+import { BALANCE } from '../../config/balance';
 import type {
   LineKind,
   NodeKind,
@@ -93,6 +94,14 @@ export const SPECIAL_LOOK: Record<SpecialSpace, SpecialLook> = {
     bg: '#C8553D',
     fg: '#F7F1E4',
     tip: 'Challenge space: a tier harder, with a bonus for passing.',
+  },
+  // 49-tutorial-gallery-and-rewards.md, section 7: dark crimson, two chevrons.
+  extreme: {
+    name: 'Extreme Challenge',
+    icon: 'chevronsUp',
+    bg: BALANCE.extreme.color,
+    fg: '#F7F1E4',
+    tip: 'Extreme challenge space: a challenge 2 or more tiers higher, with better rewards.',
   },
   choice: {
     name: 'Choice',

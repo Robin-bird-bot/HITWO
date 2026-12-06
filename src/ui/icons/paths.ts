@@ -30,6 +30,8 @@ export const ICON_PATHS = {
   book: 'M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20',
   chevronDown: 'M6 9l6 6 6-6',
   chevronUp: 'M18 15l-6-6-6 6',
+  /** Two chevrons up: an extreme challenge space (49, section 7). */
+  chevronsUp: 'M17 11l-5-5-5 5 M17 18l-5-5-5 5',
   lock: 'M5 11h14v10H5z M8 11V7a4 4 0 0 1 8 0v4',
   trash: 'M3 6h18 M8 6V4h8v2 M6 6l1 15h10l1-15 M10 11v6 M14 11v6',
   star: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z',

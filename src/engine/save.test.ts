@@ -435,3 +435,31 @@ describe('the Dec 5 card renames (save v38 → v39)', () => {
       expect(CARDS[id], id).toBeDefined();
   });
 });
+
+describe('reward crates replace the old space reward (save v42 → v43)', () => {
+  it('logged challenges lose their old reward, and the save reaches this version', () => {
+    for (const from of [41, 42]) {
+      const raw = { ...JSON.parse(serialize(fixtureGame())), saveVersion: from };
+      raw.log.push({
+        id: 999,
+        day: 1,
+        phase: 'morning',
+        kind: 'challenge',
+        cardId: 'bee-attack',
+        tileId: 'L',
+        party: false,
+        results: [
+          { hikerId: 'ash', passed: true, xp: 2, reward: { kind: 'lucky' } },
+          { hikerId: 'birch', passed: false },
+        ],
+      });
+      const loaded = deserialize(JSON.stringify(raw));
+      if (!loaded.ok) throw new Error(loaded.reason);
+      expect(loaded.state.saveVersion).toBe(SAVE_VERSION);
+      const event = loaded.state.log.find((e) => e.kind === 'challenge' && e.tileId === 'L');
+      expect(event).toMatchObject({ results: [{ hikerId: 'ash', passed: true, xp: 2 }, {}] });
+      expect(event?.kind === 'challenge' && event.results.some((r) => 'reward' in r)).toBe(false);
+      expect(loaded.state.crates).toBeUndefined();
+    }
+  });
+});

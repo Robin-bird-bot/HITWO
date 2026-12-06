@@ -16,6 +16,8 @@ import type { Place } from './land/features';
 import { cornerBoxes } from './land/corners';
 import { pathStrokes } from './pathLook';
 import styles from './Illustrated.module.css';
+import { Icon } from '../../icons/Icon';
+import { SPECIAL_LOOK } from '../looks';
 import { BIOMES } from '../../../content/biomes';
 
 export function PlaceLabels({
@@ -254,6 +256,19 @@ export function Legend({
         <b>Walked</b>
         <span>first hiker’s color, solid</span>
       </div>
+      {/* The challenge spaces (49-tutorial-gallery-and-rewards.md, section 7). */}
+      <span className={styles.legendTitle}>SPACES</span>
+      {(['challenge', 'extreme'] as const).map((space) => {
+        const look = SPECIAL_LOOK[space];
+        return (
+          <div key={space} className={`${styles.legendRow} ${styles.legendSpace}`}>
+            <span className={styles.legendIcon} style={{ background: look.bg, color: look.fg }}>
+              <Icon name={look.icon} size={14} strokeWidth={2.5} />
+            </span>
+            <p>{look.tip}</p>
+          </div>
+        );
+      })}
     </div>
   );
 }

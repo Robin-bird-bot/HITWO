@@ -4,7 +4,8 @@
  * and Game Sight need to know what each tile holds ahead of time.
  *
  * 1. Each challenge tile's tier is rolled as before (`rolledTier`: fixed by
- *    the run, the section and the tile). A Challenge space plays one higher.
+ *    the run, the section and the tile). A Challenge space plays one higher,
+ *    an extreme space 2 or more higher (`spaceTier`).
  * 2. **The pool:** challenge tiles ÷ [1.6], rounded up, at least [5] and at
  *    most [10] cards (44-phase-12g.md, section 10; was ÷ 2.5, 3 to 7): only
  *    cards whose nodes fit one of the section's challenge tiles and whose
@@ -32,7 +33,7 @@ import { BALANCE } from '../../config/balance';
 import { CARDS, CHALLENGES } from '../../content/challenges';
 import { seedRng, shuffle } from '../rng';
 import type { GameState, RngState, Tile } from '../types';
-import { notPlayableYet, playable, tileTier, TOP_TIER } from './pick';
+import { notPlayableYet, playable, spaceTier, TOP_TIER } from './pick';
 import type { ChallengeDef, Gate, MinigameVersion } from './types';
 
 const PB = BALANCE.challenges.pool;
@@ -83,10 +84,9 @@ export function nextSectionTiers(state: GameState): Map<number, number> {
   return counts;
 }
 
-/** The tier a tile's challenge plays at (I to V): a Challenge space one higher. */
+/** The tier a tile's challenge plays at (I to V): a Challenge space one higher, an extreme one 2 or more. */
 export function placedTier(state: GameState, tile: Tile): number {
-  const base = tileTier(state, tile) + (tile.special === 'challenge' ? 1 : 0);
-  return Math.max(1, Math.min(TOP_TIER, base));
+  return Math.max(1, Math.min(TOP_TIER, spaceTier(state, tile)));
 }
 
 /** Gates that can be checked ahead: snow. The rest (a Dog here, the afternoon) pass for now. */

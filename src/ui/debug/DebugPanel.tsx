@@ -27,6 +27,7 @@ import {
   STAT_NAMES,
   CRAFT_TYPES,
   PRESENT_GRADES,
+  SPECIAL_SPACES,
   type Action,
   type BiomeId,
   type CardDef,
@@ -36,6 +37,7 @@ import {
   type ItemTypeName,
   type PresentGrade,
   type ScavengeCardType,
+  type SpecialSpace,
 } from '../../engine';
 import { gameStore } from '../app/gameStore';
 import { emptyPercent } from '../panels/abundanceLook';
@@ -357,6 +359,7 @@ const ORDER = { challenge: 0, trial: 1, opportunity: 2 } as const;
 function ChallengeTools({ state, onApply }: { state: GameState; onApply(action: Action): void }) {
   const [hikerId, setHikerId] = useState(state.hikers[0]?.id ?? '');
   const [cardId, setCardId] = useState('flies');
+  const [special, setSpecial] = useState<SpecialSpace | 'none'>('extreme');
   const hiker = state.hikers.find((h) => h.id === hikerId);
   const wonder = wonderTile(state);
   // A connected tile nobody has landed on, whose card isn't known yet.
@@ -377,8 +380,17 @@ function ChallengeTools({ state, onApply }: { state: GameState; onApply(action: 
       : c.kind === 'trial'
         ? `Trial · ${c.name}`
         : `${tier[c.tier]} · ${c.name} (${c.risk ? 'risk' : c.scope === 'party' ? 'party' : 'each'})`;
-  const openSpace = (space: 'choice' | 'challenge' | 'opportunity') =>
+  const openSpace = (space: 'choice' | 'challenge' | 'extreme' | 'opportunity') =>
     hiker && onApply({ type: 'debug', op: { kind: 'openSpace', tileId: hiker.tileId, space } });
+  // A connected tile nobody has landed on (any card): it becomes a special space.
+  const nextTile = hiker
+    ? adjacentTileIds(state.section, hiker.tileId).find((id) => {
+        const t = state.section.tiles[id];
+        return t && t.kind === 'normal' && !t.visited;
+      })
+    : undefined;
+  const crates = (extreme: boolean) =>
+    hiker && onApply({ type: 'debug', op: { kind: 'offerCrates', tileId: hiker.tileId, extreme } });
   const tier = { 1: 'I', 2: 'II', 3: 'III' } as const;
   return (
     <>
@@ -479,8 +491,64 @@ function ChallengeTools({ state, onApply }: { state: GameState; onApply(action: 
         <button type="button" className={styles.button} onClick={() => openSpace('challenge')}>
           Challenge
         </button>
+        <button type="button" className={styles.button} onClick={() => openSpace('extreme')}>
+          Extreme
+        </button>
         <button type="button" className={styles.button} onClick={() => openSpace('opportunity')}>
           Opportunity
+        </button>
+      </div>
+      <div className={styles.row}>
+        <span className={styles.note}>Next tile{nextTile ? ` (${nextTile})` : ''}:</span>
+        <select
+          className={styles.button}
+          value={special}
+          onChange={(e) => setSpecial(e.target.value as SpecialSpace | 'none')}
+          aria-label="Special space"
+        >
+          {SPECIAL_SPACES.map((sp) => (
+            <option key={sp} value={sp}>
+              {sp}
+            </option>
+          ))}
+          <option value="none">plain</option>
+        </select>
+        <button
+          type="button"
+          className={styles.button}
+          disabled={!nextTile}
+          onClick={() =>
+            nextTile &&
+            onApply({
+              type: 'debug',
+              op: {
+                kind: 'setSpecial',
+                tileId: nextTile,
+                special: special === 'none' ? null : special,
+              },
+            })
+          }
+        >
+          Make it that space
+        </button>
+      </div>
+      <div className={styles.row}>
+        <span className={styles.note}>Reward crates here:</span>
+        <button
+          type="button"
+          className={styles.button}
+          disabled={!!state.crates}
+          onClick={() => crates(false)}
+        >
+          Crates
+        </button>
+        <button
+          type="button"
+          className={styles.button}
+          disabled={!!state.crates}
+          onClick={() => crates(true)}
+        >
+          Extreme crates
         </button>
       </div>
       <div className={styles.row}>

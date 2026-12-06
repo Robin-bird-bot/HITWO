@@ -37,6 +37,8 @@ export interface MinigameChallenge {
   flavor: string;
   /** A plain line under it: who sits this one out ("Alpha Dog: Pearl sits this one out."). */
   note?: string;
+  /** An extreme space's tag on the poster: "EXTREME · +3 TIERS" (49, section 7). */
+  tag?: string;
   /** Its poster (2:3), when Wyatt has painted one; otherwise its art for now, cropped. */
   poster?: string;
   /** The minigame it plays (src/minigames/catalog.ts), and the settings it plays with. */

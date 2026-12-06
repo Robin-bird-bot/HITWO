@@ -31,6 +31,7 @@ import { useReducedMotion } from '../app/useReducedMotion';
 import { useStage } from '../stage/StageContext';
 import { Poster } from './Poster';
 import { ribbonFontPx } from './ribbonFit';
+import { SPECIAL_LOOK } from '../map/looks';
 import {
   backColors,
   backFile,
@@ -74,6 +75,8 @@ export interface RevealCard {
   music?: MusicScene;
   /** A badge on the face: Hot Springs' "4 SOAKS" (47, section 7.8). */
   badge?: string;
+  /** An extreme space's tag over the card's top, back and face: "EXTREME · +3 TIERS" (49, section 7). */
+  tag?: string;
 }
 
 interface Point {
@@ -444,6 +447,11 @@ export function CardReveal({
                     alt=""
                     draggable={false}
                   />
+                )}
+                {card.tag && (
+                  <span className={styles.tag} style={{ background: SPECIAL_LOOK.extreme.bg }}>
+                    {card.tag}
+                  </span>
                 )}
               </span>
             </button>

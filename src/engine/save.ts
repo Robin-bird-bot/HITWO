@@ -35,7 +35,7 @@ import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 42;
+export const SAVE_VERSION = 43;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -226,7 +226,22 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // card events can carry their version, for its name and poster. The field is
   // optional, so older events read as the card's own name.
   41: (save) => save,
+  // Dec 5 evening (49, sections 6 and 7): reward crates replace a challenge
+  // space's old reward (an item, Lucky or double XP), so logged challenges
+  // lose their `reward`. Crates and extreme spaces are new and optional.
+  42: (save) => dropSpaceRewards(save),
 };
+
+/** Takes the old challenge-space reward off every logged challenge's results. */
+export function dropSpaceRewards(save: SaveData): SaveData {
+  const log = (save as { log?: unknown }).log;
+  if (!Array.isArray(log)) return save;
+  for (const e of log) {
+    if (!isRecord(e) || e.kind !== 'challenge' || !Array.isArray(e.results)) continue;
+    for (const r of e.results) if (isRecord(r)) delete r.reward;
+  }
+  return save;
+}
 
 /** Swaps renamed item ids everywhere a save holds one: as a value, or as a key. */
 export function renameItemIds(v: unknown, map: Readonly<Record<string, string>>): unknown {

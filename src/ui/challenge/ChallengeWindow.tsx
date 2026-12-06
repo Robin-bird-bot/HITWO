@@ -46,7 +46,7 @@ import {
   type StatName,
 } from '../../engine';
 import { Icon } from '../icons/Icon';
-import { NODE_IMAGE } from '../map/looks';
+import { NODE_IMAGE, SPECIAL_LOOK } from '../map/looks';
 import { STAT_META } from '../panels/hikerInfo';
 import { itemName, resourceName } from '../scavenge/cardLook';
 import { ItemCard as CardFace } from '../items/ItemCard';
@@ -86,6 +86,7 @@ import {
 } from './challengeDraft';
 import { useTooltip } from '../layout/Tooltip';
 import styles from './ChallengeWindow.module.css';
+import { extremeTag } from './extremeTag';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { MUSIC_LAYER, useMusic } from '../../audio/useMusic';
 
@@ -186,7 +187,7 @@ function ChallengeBody({
   const typeLabel =
     card.kind === 'opportunity'
       ? 'OPPORTUNITY'
-      : open.special === 'challenge'
+      : open.special
         ? 'CHALLENGE SPACE'
         : card.risk
           ? 'RISK'
@@ -253,6 +254,14 @@ function ChallengeBody({
             <div className={styles.body}>
               <div className={styles.top}>
                 <div className={styles.art} data-reveal-target="">
+                  {extremeTag(open) && (
+                    <span
+                      className={styles.extremeTag}
+                      style={{ background: SPECIAL_LOOK.extreme.bg }}
+                    >
+                      {extremeTag(open)}
+                    </span>
+                  )}
                   {cardPicture(card, open.version) ? (
                     <img src={cardPicture(card, open.version)} alt={card.name} draggable={false} />
                   ) : (
@@ -284,13 +293,6 @@ function ChallengeBody({
                     <p className={styles.spaceReward}>
                       <Icon name="users" size={16} color="#E9B44C" strokeWidth={2.5} />
                       {sitOutLine(state, open)}
-                    </p>
-                  )}
-                  {open.special === 'challenge' && (
-                    <p className={styles.spaceReward}>
-                      <Icon name="star" size={16} color="#E9B44C" strokeWidth={2.5} />
-                      Challenge space: each hiker who passes also gets an item, Lucky for 1 day, or
-                      double XP.
                     </p>
                   )}
                   {card.buttons ? (

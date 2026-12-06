@@ -61,6 +61,8 @@ export type TileKind = 'trailhead' | 'normal' | 'checkpoint';
 export type SpecialSpace =
   | 'opportunity'
   | 'challenge'
+  /** A challenge 2 or more tiers higher, with more crates (49, section 7). */
+  | 'extreme'
   | 'choice'
   | 'trailSign'
   | 'geoCache'
@@ -78,6 +80,8 @@ export const SPECIAL_SPACES: readonly SpecialSpace[] = [
   'overlook',
   'narrowPath',
   'mystery',
+  // Last, so the specials of a first section (none extreme) roll as before.
+  'extreme',
 ];
 /** Side features attach to a normal tile and add an extra option there. */
 export type SideFeature = 'merchant' | 'trader';
@@ -841,8 +845,13 @@ export interface OpenChallenge {
   /** The hikers on the tile when it was revealed: only they're affected. */
   hikerIds: HikerId[];
   rolls: CardRolls;
-  /** Opened on a Challenge space: passing hikers each get a random reward. */
-  special?: 'challenge';
+  /**
+   * Opened on a challenge space or an extreme one: passing it opens the
+   * reward crates (49-tutorial-gallery-and-rewards.md, sections 6 and 7).
+   */
+  special?: 'challenge' | 'extreme';
+  /** An extreme space: the tiers it added over the biome's, after the cap (0 when capped). */
+  extraTiers?: number;
   /** A Choice space: the other challenge, with its own rolls, until the party picks one. */
   alternative?: { cardId: string; rolls: CardRolls };
   /**
@@ -917,8 +926,47 @@ export interface QueuedReveal {
   leaderId?: HikerId;
 }
 
-/** What a Challenge space gives a passing hiker (Phase 5 first guess). */
-export type SpaceReward = 'item' | 'lucky' | 'doubleXp';
+/** A reward crate's label (49-tutorial-gallery-and-rewards.md, section 6.2). */
+export type CrateLabel = 'resources' | 'energy' | 'appetite' | 'morale' | 'item';
+export const CRATE_LABELS: readonly CrateLabel[] = [
+  'resources',
+  'energy',
+  'appetite',
+  'morale',
+  'item',
+];
+
+/** One crate: its label, and what's inside (rolled as the crates come out, hidden until they open). */
+export interface Crate {
+  label: CrateLabel;
+  /** How many: of one resource, or Energy, Appetite or Morale. 1 for an item. */
+  amount: number;
+  /** Resources: the one kind inside. */
+  resource?: ResourceId;
+  /** An item: which one, and its Quality. */
+  itemId?: ItemId;
+  quality?: 1 | 2 | 3 | 4 | 5;
+}
+
+/**
+ * The reward crates after a passed challenge space (49, section 6): each
+ * hiker who passed picks one, in party order. Everything else waits for them.
+ */
+export interface CrateOffer {
+  /** The log's next event id when they came out: tells one offer from the next. */
+  id: number;
+  tileId: TileId;
+  cardId: string;
+  /** The challenge's shown tier (I to V): it sets the amounts. */
+  tier: number;
+  /** An extreme space: one more crate, and Quality 5 items. */
+  extreme?: true;
+  crates: Crate[];
+  /** The hikers who passed, in party order: they pick in this order. */
+  pickers: HikerId[];
+  /** Each picker's crate, by its index in `crates`. */
+  picks: Record<HikerId, number>;
+}
 
 /** One thing handed in toward a challenge cost, into requirement `req` of the option. */
 export type Gift =
@@ -1199,6 +1247,10 @@ export type Action =
   | { type: 'pressButton'; button: string; hikerId?: HikerId; choice?: string }
   /** Accomplish a Wonder: every hiker on its tile picks one reward. */
   | { type: 'accomplishWonder'; tileId: TileId; picks: Record<HikerId, WonderPick> }
+  /** A reward crate: the hiker whose turn it is picks one (49, section 6.3). */
+  | { type: 'pickCrate'; hikerId: HikerId; index: number }
+  /** CONTINUE on the reward crates: everyone has picked, and each gets theirs. */
+  | { type: 'claimCrates' }
   /** Dev tools for playtesting (the backtick debug panel). Not part of the rules. */
   | { type: 'debug'; op: DebugOp };
 
@@ -1298,7 +1350,11 @@ export type DebugOp =
   /** Add an item to Rocco's used-or-lost log. */
   | { kind: 'noteGone'; itemId: ItemId; times?: number }
   /** Picks and opens a card as if the tile were this special space. */
-  | { kind: 'openSpace'; tileId: TileId; space: 'choice' | 'challenge' | 'opportunity' }
+  | { kind: 'openSpace'; tileId: TileId; space: 'choice' | 'challenge' | 'extreme' | 'opportunity' }
+  /** Makes a tile a special space (or a plain tile); its card is picked again when someone lands. */
+  | { kind: 'setSpecial'; tileId: TileId; special: SpecialSpace | null }
+  /** Opens reward crates for the hikers on a tile, as if they'd passed a challenge space there. */
+  | { kind: 'offerCrates'; tileId: TileId; tier?: number; extreme?: boolean }
   /** Shows the rolled X and Y numbers in the challenge pop-up. */
   | { kind: 'showRolls'; on: boolean }
   /** Turns challenges off (landing on a new tile opens nothing) or back on. */
@@ -1707,8 +1763,6 @@ export type GameEventBody =
         xp?: number;
         /** A Risk challenge: the odds or amount, and whether it hit. */
         risk?: { kind: 'chance' | 'threshold' | 'loss' | 'chain'; value: number; hit: boolean };
-        /** A Challenge space's reward. */
-        reward?: SpaceReward;
       }[];
     }
   /** A card moved a hiker (swept, blown back, sent back, false trail markers). */
@@ -1981,6 +2035,8 @@ export interface GameState {
   difficulty?: DifficultyId;
   /** A Present opened by a Choosy hiker: the items to pick 1 from. Everything else waits for it. */
   presentPick?: PresentPick;
+  /** Reward crates after a passed challenge space (49, section 6). Everything else waits for them. */
+  crates?: CrateOffer;
   /** The last day anyone in the party opened a Present (Holiday Spirit). */
   lastPresentDay?: number;
   /** The trinket recipe's random different resources, longest first; a new set after each trinket. */

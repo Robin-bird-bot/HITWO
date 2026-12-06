@@ -14,7 +14,8 @@ import { BALANCE } from '../../config/balance';
 import { CARDS } from '../../content/challenges';
 import { CONDITIONS } from '../../content/conditions';
 import { pickForTile, playable } from '../challenges/pick';
-import { challengeTiles, pickVersion, placePool } from '../challenges/pool';
+import { challengeTiles, pickVersion, placedTier, placePool } from '../challenges/pool';
+import { makeCrateOffer } from '../challenges/crates';
 import { openCard, revealCardOn } from '../challenges/reveal';
 import { ITEMS, findableItems } from '../../content';
 import { addCondition, removeCondition } from '../conditions';
@@ -435,10 +436,48 @@ export function applyDebug(state: GameState, op: DebugOp): void {
         here.map((h) => h.id),
         {
           ...picked,
-          challengeSpace: op.space === 'challenge',
+          space: op.space === 'challenge' || op.space === 'extreme' ? op.space : null,
         },
       );
       pushEvent(state, { kind: 'debug', note: `Opened a ${op.space} space` });
+      break;
+    }
+    case 'setSpecial': {
+      // As Fib Social does: the card picked for it goes, and is picked again on landing.
+      const tile = state.section.tiles[op.tileId];
+      if (!tile || tile.kind !== 'normal') return;
+      const wasShown = !!tile.revealedCard && !tile.revealedCard.hidden;
+      tile.special = op.special;
+      if (op.special === 'narrowPath') tile.narrowCapacity ??= BALANCE.trail.narrowCapacity.max;
+      else delete tile.narrowCapacity;
+      delete tile.quiet;
+      delete tile.opportunity;
+      delete tile.revealedCard;
+      delete tile.guess;
+      delete tile.scan;
+      if (wasShown) revealCardOn(state, tile.id, 'the debug panel');
+      pushEvent(state, {
+        kind: 'debug',
+        note: `${op.tileId} is ${op.special ? `a ${op.special} space` : 'a plain tile'}`,
+      });
+      break;
+    }
+    case 'offerCrates': {
+      const tile = state.section.tiles[op.tileId];
+      const here = state.hikers.filter((h) => h.tileId === op.tileId && h.status !== 'abandoned');
+      if (!tile || !here.length) return;
+      const offer = makeCrateOffer(
+        state,
+        {
+          tileId: op.tileId,
+          cardId: tile.revealedCard?.cardId ?? '',
+          tier: op.tier ?? Math.max(2, placedTier(state, tile)),
+          extreme: !!op.extreme,
+        },
+        here.map((h) => h.id),
+      );
+      if (offer) state.crates = offer;
+      pushEvent(state, { kind: 'debug', note: `Reward crates on ${op.tileId}` });
       break;
     }
     case 'showRolls':
@@ -607,6 +646,7 @@ function remakeSection(state: GameState, biome: BiomeId): void {
     tier: state.section.tier,
     usedWonders: state.usedWonders ?? [],
     ...(state.difficulty ? { difficulty: state.difficulty } : {}),
+    ...(state.sectionIndex === 0 ? { first: true } : {}),
   });
   const trailhead = section.tiles[section.trailheadId];
   if (trailhead) trailhead.visited = true;

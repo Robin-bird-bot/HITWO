@@ -24,7 +24,7 @@ import type {
   RngState,
   TileId,
 } from '../types';
-import { gatePasses, notPlayableYet, pickForTile, type Picked } from './pick';
+import { extremeTier, gatePasses, notPlayableYet, pickForTile, type Picked } from './pick';
 import { fitsTile, poolCards } from './pool';
 import { rollCard } from './rolls';
 import { revealWonder } from '../wonders/wonders';
@@ -63,7 +63,8 @@ export function triggers(state: GameState, tileId: TileId): boolean {
 
 /**
  * Called when hikers land on a tile nobody had landed on. Picks and rolls its
- * card and opens it, or queues the tile if a challenge is already open.
+ * card and opens it, or queues the tile if a challenge is already open (or
+ * reward crates are waiting).
  */
 export function revealTile(
   state: GameState,
@@ -79,7 +80,8 @@ export function revealTile(
     return;
   }
   if (state.noChallenges || !triggers(state, tileId)) return;
-  if (state.challenge) {
+  // A challenge open, or reward crates waiting for their picks: it opens after.
+  if (state.challenge || state.crates) {
     state.challengeQueue = [
       ...(state.challengeQueue ?? []),
       {
@@ -220,7 +222,11 @@ export function openCard(
   hikerIds: readonly HikerId[],
   picked: Pick<Picked, 'tier' | 'scale' | 'alternative'> & {
     shownTier?: number;
-    challengeSpace?: boolean;
+    /**
+     * Open it as if the tile were this space, or (null) no challenge space
+     * (the debug panel); left out, the tile's own.
+     */
+    space?: 'challenge' | 'extreme' | null;
     version?: number;
     sitOut?: OpenChallenge['sitOut'];
     /** Its card was face up on the map before anyone landed (47, section 3.1). */
@@ -239,6 +245,15 @@ export function openCard(
   if (soaks !== undefined) rolls.x = { ...rolls.x, soaks };
   // A Choice space rolls both, so each shows its real numbers before the pick.
   const other = picked.alternative ? CARDS[picked.alternative] : undefined;
+  // A challenge space's or an extreme space's challenge opens the reward crates when passed.
+  const space =
+    picked.space !== undefined
+      ? picked.space
+      : tile?.special === 'challenge' || tile?.special === 'extreme'
+        ? tile.special
+        : null;
+  const special = card.kind === 'challenge' && space ? space : undefined;
+  const extraTiers = special === 'extreme' && tile ? extremeTier(state, tile).added : undefined;
   const open: OpenChallenge = {
     cardId: card.id,
     tileId,
@@ -247,9 +262,8 @@ export function openCard(
     ...(picked.shownTier ? { shownTier: picked.shownTier } : {}),
     hikerIds: here.map((h) => h.id),
     rolls,
-    ...((picked.challengeSpace ?? tile?.special === 'challenge') && card.kind === 'challenge'
-      ? { special: 'challenge' as const }
-      : {}),
+    ...(special ? { special } : {}),
+    ...(extraTiers !== undefined ? { extraTiers } : {}),
     ...(other
       ? {
           alternative: {
@@ -289,9 +303,9 @@ export function rollSoaks(rng: RngState): number {
   );
 }
 
-/** After a challenge is resolved: open the next queued tile, if any. */
+/** After a challenge is resolved (and its crates claimed): open the next queued tile, if any. */
 export function openNext(state: GameState): void {
-  while (!state.challenge && state.challengeQueue?.length) {
+  while (!state.challenge && !state.crates && state.challengeQueue?.length) {
     const [next, ...rest] = state.challengeQueue;
     if (rest.length) state.challengeQueue = rest;
     else delete state.challengeQueue;

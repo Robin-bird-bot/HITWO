@@ -91,7 +91,8 @@ export function groupMoveTargets(state: GameState, group: readonly HikerId[]): M
 }
 
 /** A window that has to close before the next hiker goes. */
-const busy = (state: GameState) => !!state.challenge || !!state.scavenge || !!state.station;
+const busy = (state: GameState) =>
+  !!state.challenge || !!state.crates || !!state.scavenge || !!state.station;
 
 /**
  * Starts a group action: everyone in turn order goes; for a move, anyone who

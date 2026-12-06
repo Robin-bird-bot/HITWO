@@ -24,7 +24,7 @@ import { bringCarried, carryMoveReason } from '../actions/carry';
 import { enterTile, tileEntryReason } from '../actions/common';
 import { noteArrival } from '../challenges/trials';
 import { peekTile, revealCardOn, revealTile, triggers } from '../challenges/reveal';
-import { decoyChallenges, tileTier } from '../challenges/pick';
+import { decoyChallenges, spaceTier } from '../challenges/pick';
 import { CARDS } from '../../content/challenges';
 import { valueAt, type Quality } from './quality';
 import { pick } from '../rng';
@@ -129,7 +129,7 @@ export function mapUseReason(
         return `There’s no challenge on ${tileWord(tile)}.`;
       }
       if (map.does === 'lower') {
-        const effective = tileTier(state, tile) + (tile.special === 'challenge' ? 1 : 0);
+        const effective = spaceTier(state, tile);
         if (effective <= 1) return 'The challenge there is already Tier I.';
       }
       return undefined;
@@ -371,7 +371,7 @@ export function applyMapUse(
 export function lowerTileChallenge(state: GameState, tileId: TileId, cause: string): void {
   const tile = state.section.tiles[tileId];
   if (!tile) return;
-  const effective = tileTier(state, tile) + (tile.special === 'challenge' ? 1 : 0);
+  const effective = spaceTier(state, tile);
   if (effective <= 1) return;
   tile.tierBonus = (tile.tierBonus ?? 0) - 1;
   const wasShown = !!tile.revealedCard && !tile.revealedCard.hidden;

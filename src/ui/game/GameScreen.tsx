@@ -120,6 +120,7 @@ import { CardReveal } from '../reveal/CardReveal';
 import { OpportunityWindow } from '../opportunity/OpportunityWindow';
 import { passedAsOpened, revealCardsFor, type PassedOpening } from '../reveal/revealFor';
 import { LevelUpScreen } from '../levelUp/LevelUpScreen';
+import { CrateScreen } from '../crates/CrateScreen';
 import { PresentFx } from '../presents/PresentFx';
 import { WrapWindow } from '../presents/WrapWindow';
 import { OPEN_WONDER_EVENT, WonderWindow } from '../wonder/WonderWindow';
@@ -877,7 +878,7 @@ export function GameScreen({
     const open = state.challenge;
     if (!dispatch(action) || !open) return false;
     const event = gameStore.getState()?.log.findLast((e) => e.kind === 'challenge');
-    if (event?.kind === 'challenge' && showsResult(state, event, open.special === 'challenge')) {
+    if (event?.kind === 'challenge' && showsResult(state, event)) {
       setResult({ cardId: open.cardId, fromId: event.id });
     }
     return true;
@@ -1378,6 +1379,7 @@ export function GameScreen({
     !!state.crafting ||
     !!craftOpen ||
     !!state.traitPick ||
+    !!state.crates ||
     !!trailsOpen ||
     !!camp ||
     !!loadingBiome ||
@@ -2284,6 +2286,14 @@ export function GameScreen({
                   key={`${state.traitPick.hikerId}-${state.traitPick.source}-${state.traitPick.level ?? state.traitPick.slot}`}
                   state={state}
                   onAction={dispatch}
+                />
+              )}
+              {/* A challenge space's reward crates, once its result (if any) is read and any level-up picked (49, section 6). */}
+              {state.crates && !result && !passed && !state.traitPick && bigOk && (
+                <CrateScreen
+                  key={`crates-${state.crates.id}`}
+                  state={state}
+                  onAction={(a) => dispatch(a)}
                 />
               )}
               {/* Never over the station (36-phase-12b.md, section 13). */}
