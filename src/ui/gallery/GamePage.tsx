@@ -137,7 +137,10 @@ export function GamePage({
           <div className={styles.bigStill} role="img" aria-label={`${tile.name} still`}>
             <div ref={inertRef}>
               <ScaledScreen width={BIG_PX}>
-                {Still && <Still settings={settings} hikers={hikers} />}
+                {/* Keyed by the settings, so a new tier or slider draws a new still. */}
+                {Still && (
+                  <Still key={JSON.stringify(settings)} settings={settings} hikers={hikers} />
+                )}
               </ScaledScreen>
             </div>
           </div>
