@@ -1,16 +1,19 @@
 /**
  * The pop-up content for the Dec 6 evening biome games
  * (52-gallery-dodge-biome-games-and-muffin.md, section 4; the words are
- * 52-game-text.md's): Leaf Search, with its Beach Glass skin.
+ * 52-game-text.md's): Leaf Search, with its Beach Glass skin, and Pile Jump,
+ * with its Cliff Dive skin.
  */
 import { BALANCE } from '../../config/balance';
 import { fallEveryFor } from '../leafSearch/logic';
+import { gustsFor } from '../pileJump/logic';
 import { item, prepNumber } from '../prepare';
 import type { MinigameSettings } from '../types';
 import {
   countBar,
   finger,
   fromTier,
+  key,
   line,
   mostOver,
   mouse,
@@ -97,4 +100,63 @@ export const LEAF_SEARCH_POPUP: GamePopup = {
       { param: P_('fewer'), step: LSK.fewerStep },
     ),
   ],
+};
+
+// ── Pile Jump and Cliff Dive (section 4.3) ─────────────────────────────────
+
+const PJ = MG.pileJump;
+const cliff = (s: MinigameSettings) => s.skin === 'cliffDive';
+
+export const PILE_JUMP_POPUP: GamePopup = {
+  howToPlay: (s) =>
+    phrases(
+      cliff(s)
+        ? 'Jump and steer as you fall. **Miss the rocks and gulls, and land in the deep water.** Each hit costs a heart.'
+        : 'Jump and steer as you fall. **Miss the branches and birds, and land in the leaf pile.** Each hit costs a heart.',
+    ),
+  rules: (s) => {
+    const tier = tierIn(s);
+    const own = PJ.tiers[tier];
+    const gusts = s.gusts === 'on' || s.gusts === 'off' ? s.gusts : 'auto';
+    return rulesOf(
+      gustsFor(tier, gusts) &&
+        line('Gusts push you sideways.', own.gusts ? fromTier(3) : undefined),
+      own.flock > 1 && line('Birds fly in flocks.', fromTier(4)),
+    );
+  },
+  controls: [
+    {
+      action: 'STEER',
+      inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, finger('Tap ◀ ▶')],
+    },
+  ],
+  chips: (s) => {
+    const hearts = numOr(s, 'hearts', PJ.hearts);
+    return ['ONE AT A TIME', `${hearts} HEART${hearts === 1 ? '' : 'S'}`];
+  },
+  // Coastal Cliff's "over the edge" (section 4.3); the label is Claude's.
+  ifFail: [{ who: 'each', label: 'Missed, or out of hearts:', value: 'a Fall' }],
+  bars(s) {
+    const tier = tierIn(s);
+    const target = numOr(s, 'target', PJ.tiers[tier].target);
+    const screens = numOr(s, 'screens', PJ.tiers[tier].screens);
+    return [
+      countBar(
+        'target',
+        'TARGET',
+        target,
+        target,
+        mostOver((t) => PJ.tiers[t].target),
+      ),
+      countBar(
+        'screens',
+        'DROP',
+        screens,
+        screens,
+        mostOver((t) => PJ.tiers[t].screens),
+      ),
+    ];
+  },
+  // The spec gives Pile Jump no Prepare (Claude's call). TODO(wyatt): 52 section 4.3.
+  options: () => [],
 };

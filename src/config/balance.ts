@@ -7419,6 +7419,109 @@ export const BALANCE = {
       /** The still (the pop-up's and the Gallery's): the bot plays this long first. */
       stillSec: 5,
     },
+
+    /**
+     * Pile Jump and its Cliff Dive skin (52-gallery-dodge-biome-games-and-muffin.md,
+     * section 4.3): one hiker at a time jumps off a cliff top and steers down
+     * a tall shaft, missing branches and birds (rock outcrops and gulls), to
+     * land in the leaf pile (the deep water). By tier: the drop in screens,
+     * things in the way a screen (few, more, more, many, many), birds a
+     * screen and their flock (single to Tier III, flocks from IV), the
+     * target's width (scene units), and gusts (from Tier III).
+     *
+     * TODO(wyatt): 52 section 4.3's numbers: drop [3, 4, 4, 5, 6] screens,
+     * target [64, 56, 48, 40, 34] units, [2] hearts. "Few, more, many" as
+     * [1.5, 2, 2, 3, 3] a screen, the birds, the flock of [3] and every
+     * other number here are Claude's calls.
+     */
+    pileJump: {
+      tiers: {
+        1: { screens: 3, perScreen: 1.5, birds: 0.5, flock: 1, target: 64, gusts: false },
+        2: { screens: 4, perScreen: 2, birds: 0.75, flock: 1, target: 56, gusts: false },
+        3: { screens: 4, perScreen: 2, birds: 0.75, flock: 1, target: 48, gusts: true },
+        4: { screens: 5, perScreen: 3, birds: 0.75, flock: 3, target: 40, gusts: true },
+        5: { screens: 6, perScreen: 3, birds: 0.75, flock: 3, target: 34, gusts: true },
+      } as Readonly<
+        Record<
+          MgTier,
+          {
+            screens: number;
+            perScreen: number;
+            birds: number;
+            flock: number;
+            target: number;
+            gusts: boolean;
+          }
+        >
+      >,
+      /** Hearts each hiker has. TODO(wyatt): [2]. */
+      hearts: 2,
+      /** A screen of drop, in scene units. */
+      screen: 200,
+      /** The shaft between the cliff and the trees (the rock walls): the hiker stays inside it. */
+      shaft: { left: 106, right: 270 },
+      /**
+       * The ledge they jump from: its far edge (past the shaft's left wall),
+       * how thick it is (no steering above its foot) and where they stand.
+       */
+      ledge: { right: 132, h: 14, standX: 118 },
+      /** Falling: gravity up to the fall speed (units a second), and the jump off the top. */
+      gravity: 240,
+      fallSpeed: 85,
+      jump: { up: 70, out: 60 },
+      /** Steering: A D or ← → push this hard; the drift dies off at `drag` a second, up to `max`. */
+      steer: { accel: 320, drag: 2.5, max: 110 },
+      /** The hiker's box: `halfW` each side of their middle, `h` tall from their feet. */
+      hiker: { halfW: 6, h: 24 },
+      /**
+       * Branches or outcrops: each reaches this share of the shaft in from
+       * its side, `half` thick each way, spaced a screen ÷ `perScreen` ×
+       * `spacing` apart, from `startClear` below the top to `landClear`
+       * above the landing. Two in a row from opposite sides always leave a
+       * `passage` this wide between their tips, so there's always a way down.
+       */
+      obstacle: {
+        reach: [0.3, 0.55] as const,
+        half: 6,
+        spacing: [0.7, 1.3] as const,
+        startClear: 110,
+        landClear: 60,
+        passage: 36,
+      },
+      /**
+       * Birds or gulls: their speed, box (half sizes), a flock's spacing, the
+       * room they keep from a branch's height, and where they fly (they wrap).
+       */
+      bird: {
+        speed: [40, 65] as const,
+        halfW: 7,
+        halfH: 4,
+        flockGap: { x: 12, y: 7 },
+        keepOff: 24,
+        span: [-24, 344] as const,
+      },
+      /** A hit: no more hits for `invulnSec`, knocked sideways at `knock`. */
+      hit: { invulnSec: 1, knock: 110 },
+      /** Gusts (Tier III and up): about every `everySec` seconds (± `jitter`), for `sec`, pushing this hard. */
+      gust: { everySec: 3.5, jitter: 0.3, sec: 0.9, accel: 150 },
+      /** Standing on the ledge before the jump, and a moment after landing. */
+      readySec: 0.9,
+      landedSec: 1.5,
+      /**
+       * The camera keeps the hiker `above` units below the top of the view
+       * (from `top`, under the HUD) and stops with the landing at `groundAt`.
+       */
+      camera: { top: 20, above: 50, groundAt: 158 },
+      /**
+       * The demo's bot: it looks `lookahead` seconds ahead, keeps
+       * `clearance` from a branch or bird, steers with gain `kp` toward its
+       * aim, holding still within `deadband`, and aims up to `aimOff` of the
+       * target's width off its middle.
+       */
+      bot: { lookahead: 1.2, clearance: 10, kp: 3, deadband: 12, aimOff: 0.2 },
+      /** The still: this far into the first hiker's turn. */
+      stillSec: 2.4,
+    },
   },
 
   /** Screen timings (Nov 14 update). */

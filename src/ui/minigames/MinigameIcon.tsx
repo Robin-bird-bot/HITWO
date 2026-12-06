@@ -129,6 +129,15 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M13 22v-4a2 2 0 0 1 4 0v4zM17 18l2-1" />
     </>
   ),
+  // A hiker dropping past a branch into a pile (Pile Jump).
+  pileJump: (
+    <>
+      <path d="M2 2h8v3M14 9h8" />
+      <circle cx="9" cy="9" r="1.5" />
+      <path d="M9 11v4M6 10l3 2l3-2M7 18l2-3l2 3" />
+      <path d="M4 22q8-6 16 0z" />
+    </>
+  ),
   // A cliff's edge with a flag (Coastal Cliff).
   coastalCliff: (
     <>

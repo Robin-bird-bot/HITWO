@@ -896,6 +896,27 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     penaltyText: 'If your glass isn’t found: lose {x} Appetite.',
     text: 'Sea glass in everyone’s colors, somewhere under the stones.',
   }),
+  // A Fall, like Coastal Cliff's "over the edge", and they stay (section 4.3).
+  mg({
+    name: 'Pile Jump',
+    from: 1,
+    nodes: [F, M],
+    biomes: ['autumnHardwoods'],
+    game: { game: 'pileJump', fall: [FALL] },
+    penalty: [FALL],
+    penaltyText: 'Missed the pile, or out of hearts: a Fall for {fall}.',
+    text: 'A cliff, a long way down, and a big pile of leaves at the bottom. Probably.',
+  }),
+  mg({
+    name: 'Cliff Dive',
+    from: 1,
+    nodes: 'any',
+    biomes: ['oregonCoast'],
+    game: { game: 'pileJump', settings: { skin: 'cliffDive' }, fall: [FALL] },
+    penalty: [FALL],
+    penaltyText: 'Missed the deep water, or out of hearts: a Fall for {fall}.',
+    text: 'The locals say it’s safe. The locals are gulls.',
+  }),
 ];
 
 /** Prepare options a challenge adds to its game's (Gun Bear Attack!'s SKIP IT). */
