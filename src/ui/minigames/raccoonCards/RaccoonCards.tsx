@@ -6,7 +6,8 @@
  * bubble. The card he turned up on the left, the paw-print deck on the
  * right; its top card flips when the hiker guesses. IN THE DECK on the left
  * (three pips for each number still in the deck), THE POT's ladder on the
- * right, THIS TURN's cards under the table, and buttons that show their keys.
+ * right with what's in it on a tag below (2 WOOD, 1 FISH), THIS TURN's cards
+ * under the table, and buttons that show their keys.
  */
 import { useMemo, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
@@ -36,16 +37,15 @@ import {
   DeckPanel,
   GuessArrows,
   NextCard,
+  PotContents,
   PotLadder,
   RoccoBubble,
   RoccoDealer,
   ThisTurn,
 } from './RaccoonCardsArt';
-import { CARD, roccoSays } from './raccoonCardsLook';
+import { BUTTONS, CARD, potLines, roccoSays } from './raccoonCardsLook';
 
 const RC = BALANCE.minigames.raccoonCards;
-/** The buttons, under the table (scene units). */
-const BUTTONS = { y: 187.5, higher: [66.5, 61], lower: [132.5, 61], take: [198.5, 71] } as const;
 
 export function RaccoonCards({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
@@ -95,6 +95,7 @@ export function RaccoonCards({ settings, hikers, seed, onDone, still = false }: 
     const counts = deckLeft({ deck, next, phase });
     return Array.from({ length: RC.high }, (_, i) => counts[i + 1] ?? 0);
   }, [deck, next, phase]);
+  const inPot = useMemo(() => potLines(game.pot), [game.pot]);
 
   return (
     <GameShell
@@ -147,6 +148,7 @@ export function RaccoonCards({ settings, hikers, seed, onDone, still = false }: 
         <RoccoBubble lines={rocco.lines} />
         <DeckPanel left={left} />
         <PotLadder step={game.step} lost={lost} />
+        <PotContents lines={inPot} />
         <CardFace card={game.card} x={CARD.left} y={CARD.y} />
         <GuessArrows phase={game.phase} guess={game.guess} />
         <NextCard
