@@ -7,7 +7,7 @@
 import { useEffect } from 'react';
 import { CARDS } from '../../content/challenges';
 import { guessLine, guessTier } from './binocularsWords';
-import { cardArt } from '../../config/assets';
+import { cardPicture } from '../reveal/posterPath';
 import type { GameState, TileId } from '../../engine';
 import { tierLabel } from '../../minigames/types';
 import { tileName } from '../panels/hikerInfo';
@@ -63,7 +63,9 @@ export function BinocularsWindow({
             return (
               <div key={id} className={styles.card}>
                 <div className={styles.art}>
-                  {card.art ? <img src={cardArt(card)} alt="" draggable={false} /> : null}
+                  {cardPicture(card) ? (
+                    <img src={cardPicture(card)} alt="" draggable={false} />
+                  ) : null}
                 </div>
                 <div className={styles.head}>
                   <span className={styles.name}>{card.name.toUpperCase()}</span>

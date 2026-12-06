@@ -1267,6 +1267,8 @@ export type DebugOp =
       cardId: string;
       tileId: TileId;
       /** The tile's tier (I to V); the card's own when left out. */ tier?: number;
+      /** A minigame card's version; the tile picks one when left out (49, section 8.2). */
+      version?: number;
     }
   /** Reveals a tile's card early, as Old Firewatch Tower does. */
   | { kind: 'revealCard'; tileId: TileId }
@@ -1676,6 +1678,8 @@ export type GameEventBody =
   | {
       kind: 'challengeOpened';
       cardId: string;
+      /** Its version on the tile, for its name and poster (49, section 8). Older logs: none. */
+      version?: number;
       tileId: TileId;
       /** The tier it shows (I to V), for the card reveal (47, section 3). Older logs: none. */
       tier?: number;
@@ -1686,6 +1690,8 @@ export type GameEventBody =
   | {
       kind: 'challenge';
       cardId: string;
+      /** Its version, for its name (49, section 8.2). Older logs: none. */
+      version?: number;
       tileId: TileId;
       party: boolean;
       results: {
@@ -1726,7 +1732,14 @@ export type GameEventBody =
       caps?: number;
     }
   /** A tile's card was revealed early, and shows on the map. */
-  | { kind: 'revealedCard'; tileId: TileId; cardId: string; cause: string }
+  | {
+      kind: 'revealedCard';
+      tileId: TileId;
+      cardId: string;
+      /** Its version on the tile, for its name and poster (49, section 8). Older logs: none. */
+      version?: number;
+      cause: string;
+    }
   /** The Trail Infoboard: a poster pinned face up for caps (25-challenges-on-the-map.md, section 2). */
   | { kind: 'infoboardPin'; cardId: string; caps: number }
   /** A Wonder was found: its 3 goals are picked. `cause` is how, if nobody landed there. */

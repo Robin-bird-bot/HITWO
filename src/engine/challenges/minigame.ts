@@ -106,6 +106,19 @@ export function versionOf(
   return versions[version ?? 0] ?? versions[0];
 }
 
+/**
+ * A card's name on a tile: its version's name when the version is known and
+ * has one (49-tutorial-gallery-and-rewards.md, section 8.2), else the card's.
+ */
+export function nameFor(
+  card: { readonly name: string; readonly minigame?: ChallengeDef['minigame'] },
+  version?: number,
+): string {
+  if (version === undefined) return card.name;
+  const versions = card.minigame?.versions;
+  return versions?.[version]?.name ?? card.name;
+}
+
 /** The game's settings for this open challenge: the card's, its version's, and the tile's tier. */
 export function minigameSettings(
   card: ChallengeDef,
@@ -271,6 +284,9 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
   const shortfall = shortfallFor(card, open);
   const tier = open.shownTier ?? open.tier;
   const pays = action.outcome.pays ?? {};
+  // The version's own name (Traffic Crossing…) in the log's causes (49, section 8.2).
+  const name = nameFor(card, open.version);
+  const named = name === card.name ? card : { ...card, name };
   // The hiker the game hurt (Sketchy Bridge: whoever broke it).
   const hurtOf = (h: Hiker) => !!game.hurt && (pays[h.id]?.conditions?.length ?? 0) > 0;
   // Over the edge (Coastal Cliff): the card's fall instead, and they stay.
@@ -287,6 +303,7 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
   pushEvent(state, {
     kind: 'challenge',
     cardId: card.id,
+    ...(open.version !== undefined ? { version: open.version } : {}),
     tileId: open.tileId,
     party: false,
     results: here.map((h) => ({
@@ -298,19 +315,19 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
     })),
   });
 
-  spendPrepare(state, here, action.spent, `${card.name}: Prepare`);
+  spendPrepare(state, here, action.spent, `${name}: Prepare`);
   // What they picked up and keep (Abandoned Ranger Station).
   if (!action.outcome.skipped) {
-    for (const h of here) giveFound(state, h, action.outcome.found?.[h.id] ?? [], card.name);
+    for (const h of here) giveFound(state, h, action.outcome.found?.[h.id] ?? [], name);
   }
   if (game.keepsPays && !action.outcome.skipped) {
     // A waived hiker pays nothing: no punishment and no cost.
-    for (const h of here) if (!waived.has(h.id)) payGameCosts(state, h, pays[h.id], card.name);
+    for (const h of here) if (!waived.has(h.id)) payGameCosts(state, h, pays[h.id], name);
   }
 
   const entered: EffectResult['entered'] = [];
   const runFor = (h: Hiker) => ({
-    card,
+    card: named,
     tileId: open.tileId,
     targets: [h],
     onTile: here,
@@ -331,7 +348,7 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
     h.lastChallengeDay = state.day;
     countChallenge(state, h.id, passed(h));
     if (passed(h)) {
-      gainXp(state, h, xp, 'challenge', card.name);
+      gainXp(state, h, xp, 'challenge', name);
       earnFreeMove(state, h, 'afterChallenge');
       continue;
     }

@@ -785,7 +785,8 @@ export const SLEEPING_BEAR: MinigameInfo = {
 
 export const WHACKOON: MinigameInfo = {
   id: 'whackoon',
-  name: 'Whackoon',
+  // Renamed with its card's poster (49, section 8.2).
+  name: 'Whaccoon!',
   baseGame: 'Reaction',
   category: 'reaction',
   description: 'Whack the raccoons in your color. Leave the skunks alone.',
@@ -979,7 +980,8 @@ export const FIREFLY_CATCH: MinigameInfo = {
 
 export const SIZE_UP: MinigameInfo = {
   id: 'sizeUp',
-  name: 'Size Up',
+  // Renamed with its card's poster (49, section 8.2).
+  name: 'Size-Match',
   baseGame: 'Matching',
   category: 'reaction',
   description: 'Grow or shrink the find to match the field guide. One try each.',

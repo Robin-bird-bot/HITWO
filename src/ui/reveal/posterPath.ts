@@ -1,21 +1,51 @@
 /**
- * Which poster a card shows (47-opportunities-and-new-challenges.md, section
- * 10): Wyatt's painted poster, else the card's old art, else its own path
- * under `public/assets/posters/<id>.webp`. That last one falls back to the
- * placeholder poster when the file isn't there, so Wyatt's files drop in
- * with no code change.
+ * Which poster a card shows (49-tutorial-gallery-and-rewards.md, section
+ * 8.1): its version's poster, else the card's poster, else its old art, else
+ * the placeholder. A real poster always wins over old art. The placeholder
+ * path is the card's own under `public/assets/posters/<id>.webp`, which the
+ * poster falls back from when the file isn't there, so new files drop in
+ * once they're listed in `content/posters.ts`.
  */
 import { asset, cardArt } from '../../config/assets';
-import { POSTERS } from '../../content/minigameChallenges';
+import { posterKeyOf } from '../../content/posters';
 import { versionOf } from '../../engine/challenges/minigame';
 import type { ChallengeDef } from '../../engine/challenges/types';
 
 /** The card's own poster path, which may not exist yet. */
 export const ownPoster = (id: string): string => asset(`posters/${id}.webp`);
 
+/** A poster file by its key (`crossing--road`, `honey-beekout`). */
+export const posterFile = (key: string): string => asset(`posters/${key}.webp`);
+
+/** The card's real poster on a tile (its version's, else its own), if it has one. */
+export function realPoster(
+  card: { readonly id: string; readonly minigame?: ChallengeDef['minigame'] },
+  version?: number,
+): string | undefined {
+  const key = posterKeyOf(card, version);
+  return key ? posterFile(key) : undefined;
+}
+
+/**
+ * A card's picture in a wide frame (cost-card windows, the binoculars, the
+ * debug list): its real poster when it has one, else its old art, else none.
+ */
+export function cardPicture(
+  card: {
+    readonly id: string;
+    readonly kind: string;
+    readonly art?: boolean;
+    readonly artFile?: string;
+    readonly minigame?: ChallengeDef['minigame'];
+  },
+  version?: number,
+): string | undefined {
+  return realPoster(card, version) ?? (card.art ? cardArt(card) : undefined);
+}
+
 export function posterFor(card: ChallengeDef, version?: number): string {
-  const painted = POSTERS[card.id];
-  if (painted) return painted;
+  const real = realPoster(card, version);
+  if (real) return real;
   if (card.art) {
     const own = versionOf(card, version)?.artFile;
     return cardArt({ ...card, ...(own ? { artFile: own } : {}) });

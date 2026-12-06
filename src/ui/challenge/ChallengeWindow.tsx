@@ -18,7 +18,8 @@ import { tierLabel } from '../../minigames/types';
 import { colorOfHiker } from '../app/hikerLook';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { CARDS, CONDITIONS, ITEMS } from '../../content';
-import { ASSETS, cardArt } from '../../config/assets';
+import { ASSETS } from '../../config/assets';
+import { cardPicture } from '../reveal/posterPath';
 import {
   bagSlots,
   challengeHikers,
@@ -252,8 +253,8 @@ function ChallengeBody({
             <div className={styles.body}>
               <div className={styles.top}>
                 <div className={styles.art} data-reveal-target="">
-                  {card.art ? (
-                    <img src={cardArt(card)} alt={card.name} draggable={false} />
+                  {cardPicture(card, open.version) ? (
+                    <img src={cardPicture(card, open.version)} alt={card.name} draggable={false} />
                   ) : (
                     <div className={styles.noArt}>
                       <Icon

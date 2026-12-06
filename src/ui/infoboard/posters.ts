@@ -5,7 +5,7 @@
  */
 import { asset, cardArt } from '../../config/assets';
 import { CARDS, ITEMS } from '../../content';
-import { POSTERS } from '../../content/minigameChallenges';
+import { realPoster } from '../reveal/posterPath';
 import { CATEGORY_BY_ID, RESOURCE_BY_ID, type CategoryId } from '../../content/resources';
 import {
   adjacentTileIds,
@@ -80,7 +80,8 @@ export function posterOf(state: GameState, cardId: string): Poster | undefined {
   const lo = tiers[0] ?? card.tier;
   const hi = tiers.at(-1) ?? lo;
   const tier = `TIER ${ROMAN[lo - 1]}${hi > lo ? `–${ROMAN[hi - 1]}` : ''}`;
-  const art = POSTERS[card.id] ?? (card.art ? cardArt(card) : undefined);
+  // A real poster always wins over old art (49, section 8.1).
+  const art = realPoster(card) ?? (card.art ? cardArt(card) : undefined);
   const game = card.minigame ? MINIGAME_BY_ID.get(card.minigame.game) : undefined;
   const pays = card.minigame ? '' : cardText(card, card.costText, { at: lo });
   // While the description is a placeholder: a minigame says what its game is;

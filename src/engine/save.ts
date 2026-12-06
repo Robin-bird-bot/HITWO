@@ -35,7 +35,7 @@ import { placePool } from './challenges/pool';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 41;
+export const SAVE_VERSION = 42;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -222,6 +222,10 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // the Weather App now, wherever a save holds its id (packs, blueprints,
   // station stock, the log).
   40: (save) => renameItemIds(save, { weatherTotem: 'weatherApp' }) as SaveData,
+  // Dec 5 evening (49-tutorial-gallery-and-rewards.md, section 8.2): the log's
+  // card events can carry their version, for its name and poster. The field is
+  // optional, so older events read as the card's own name.
+  41: (save) => save,
 };
 
 /** Swaps renamed item ids everywhere a save holds one: as a value, or as a key. */

@@ -129,6 +129,28 @@
    "bus": "ui",
    "status": "made"
   },
+  "ui.unlock": {
+   "files": [
+    "compass-lock"
+   ],
+   "bus": "ui",
+   "status": "placeholder"
+  },
+  "ui.crateDrop": {
+   "files": [
+    "pack-drop-1",
+    "pack-drop-2"
+   ],
+   "bus": "ui",
+   "status": "placeholder"
+  },
+  "ui.crateOpen": {
+   "files": [
+    "present-open"
+   ],
+   "bus": "ui",
+   "status": "placeholder"
+  },
   "title.start": {
    "files": [
     "title-start"

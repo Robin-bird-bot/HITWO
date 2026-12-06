@@ -2047,6 +2047,23 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Su
 **Wyatt's answers (Dec 5):** Tier 4 unlocks at party level 6; Soccer Mom's Tier I levels are 3 / 2 / 1 Energy; the ten games' cards as the spec has them; Academic's color and the new icons as the patch has them.
 
 **Tests:** `48`, section 12.
+
+### The tutorial, the Gallery menu, locks, the Team Builder, Hiker Dice and crates (Dec 5, evening)
+
+(New in the Dec 5 evening update: `docs/UPDATE-2026-12-05-tutorial.md`. The spec is `docs/design/49-tutorial-gallery-and-rewards.md`, and every new word is in `docs/design/49-game-text.md` (a copy of the Game Text doc's New: Tutorial update tab). A rough build for a friend to test.)
+
+**Build,** in 7 branches, in order:
+1. **`posters-and-names`:** the 55 posters, version posters, the renamed cards with their ids kept, and the two ribbon fixes (section 8).
+2. **`gallery-menu`:** the Gallery chooser, the Art poster wall (`seenCards`) and the TrailMate STOP (sections 1 and 2).
+3. **`hiker-locks`:** Locked and WIP hikers and Character Keys (section 3).
+4. **`team-builder`:** the Team Builder (section 4).
+5. **`hiker-dice`:** Hiker Dice and the Line Up's SIT OUT (section 5).
+6. **`crates-and-extreme`:** reward crates and extreme challenge spaces (sections 6 and 7).
+7. **`tutorial`:** Ranger Finn's tutorial (section 9), in two parts.
+
+**Wyatt's answers (Dec 5 evening):** the Gallery's options are Minigames, Patches and Art; the crates replace the old challenge-space reward; cards take their posters' titles and keep the ribbon; the tutorial is only offered from the menu.
+
+**Tests:** `49`, section 11.
 ---
 
 ## Phase 13: Objectives and scoring

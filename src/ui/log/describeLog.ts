@@ -22,6 +22,7 @@ import {
   type StationSpecialId,
 } from '../../engine';
 import { NODE_NAME } from '../map/looks';
+import { nameFor } from '../../engine/challenges/minigame';
 import { cardText } from '../challenge/cardText';
 import { tileName } from '../panels/hikerInfo';
 import { resourceName, resourcesTitle } from '../scavenge/cardLook';
@@ -48,6 +49,12 @@ const STAT_LABEL: Record<StatName, string> = {
 const PHASE_LABEL = { morning: 'Morning', afternoon: 'Afternoon', night: 'Night' } as const;
 
 /** "−1 Appetite", "+2 Energy". */
+/** A card's name in the log: its version's own name when the event knows it (49, section 8.2). */
+function cardName(cardId: string, version?: number): string | undefined {
+  const card = CARDS[cardId];
+  return card ? nameFor(card, version) : undefined;
+}
+
 export function signed(delta: number, stat: StatName): string {
   return `${delta < 0 ? '−' : '+'}${Math.abs(delta)} ${STAT_LABEL[stat]}`;
 }
@@ -672,7 +679,7 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
         lines.push({ id: e.id, text: `Day ${e.day} · ${PHASE_LABEL[e.phase]}`, tone: 'phase' });
         break;
       case 'challenge': {
-        const card = CARDS[e.cardId]?.name ?? 'A challenge';
+        const card = cardName(e.cardId, e.version) ?? 'A challenge';
         // The stat costs it paid are already in this line.
         while (i < events.length) {
           const next = events[i];
@@ -783,7 +790,7 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
         const where = tile ? tileName(tile) : 'A tile';
         lines.push({
           id: e.id,
-          text: `${where}’s card is known now: ${CARDS[e.cardId]?.name ?? 'a challenge'} (${e.cause}).`,
+          text: `${where}’s card is known now: ${cardName(e.cardId, e.version) ?? 'a challenge'} (${e.cause}).`,
           tone: 'challenge',
         });
         break;

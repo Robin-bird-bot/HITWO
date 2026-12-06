@@ -100,6 +100,8 @@ const SKIP_IT: Option = {
 /** A minigame challenge in the list: no cost (the game decides), its punishment, its art for now. */
 function mg(input: {
   name: string;
+  /** The old id of a card renamed to its poster's title (49, section 8.2). */
+  id?: string;
   /** Its art for now in assets/challenges/ (none yet: a plain panel). */
   artFile?: string;
   from: 1 | 2 | 3;
@@ -114,6 +116,7 @@ function mg(input: {
 }): ChallengeDef {
   return listed({
     name: input.name,
+    ...(input.id ? { id: input.id } : {}),
     art: !!input.artFile,
     ...(input.artFile ? { artFile: input.artFile } : {}),
     tier: input.from,
@@ -190,9 +193,23 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     // The Eagle at Tier I, Toupeeagle at II, Freeagle from III.
     game: dodge('eagle', {
       versions: [
-        { upToTier: 1, settings: { eagleVersion: 'eagle' }, artFile: 'majestic-eagle' },
-        { upToTier: 2, settings: { eagleVersion: 'toupeeEagle' }, artFile: 'toupee-eagle' },
-        { settings: { eagleVersion: 'freeagle' }, artFile: 'freeagle' },
+        {
+          upToTier: 1,
+          name: 'Eagle Attack!',
+          settings: { eagleVersion: 'eagle' },
+          artFile: 'majestic-eagle',
+        },
+        {
+          upToTier: 2,
+          name: 'Toupee Eagle Attack!',
+          settings: { eagleVersion: 'toupeeEagle' },
+          artFile: 'toupee-eagle',
+        },
+        {
+          name: 'God Fearin’ Freeagle Attack!',
+          settings: { eagleVersion: 'freeagle' },
+          artFile: 'freeagle',
+        },
       ],
     }),
     penalty: [P.random],
@@ -258,7 +275,9 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     penaltyText: 'If failed: 1 injury.',
   }),
   mg({
-    name: 'Snowgirl Attack!',
+    // Renamed to its poster's title; the id stays (49, section 8.2).
+    name: 'Abominable Snowgirl Attack!',
+    id: 'snowgirl-attack',
     artFile: 'abominable-snowgirl',
     from: 3,
     nodes: 'any',
@@ -276,15 +295,31 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
       game: 'trails',
       passing: true,
       versions: [
-        { nodes: [F, W], settings: { type: 'forest' }, artFile: 'winding-trail' },
-        { nodes: [R], settings: { type: 'riverbank' }, artFile: 'winding-trail' },
+        {
+          nodes: [F, W],
+          name: 'Forest Trail',
+          settings: { type: 'forest' },
+          artFile: 'winding-trail',
+        },
+        {
+          nodes: [R],
+          name: 'Riverbank Trail',
+          settings: { type: 'riverbank' },
+          artFile: 'winding-trail',
+        },
         {
           nodes: [M],
           upToTier: 2,
+          name: 'Switchbacks Trail',
           settings: { type: 'switchbacks' },
           artFile: 'steep-switchbacks',
         },
-        { nodes: [M], settings: { type: 'ridgeline' }, artFile: 'sharp-wind' },
+        {
+          nodes: [M],
+          name: 'Ridgeline Trail',
+          settings: { type: 'ridgeline' },
+          artFile: 'sharp-wind',
+        },
       ],
     },
     penalty: [P.back, P.energy],
@@ -299,9 +334,9 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
       game: 'crossing',
       passing: true,
       versions: [
-        { nodes: [F, M], settings: { version: 'road' } },
-        { nodes: [R], settings: { version: 'river' } },
-        { nodes: [W], settings: { version: 'critter' } },
+        { nodes: [F, M], name: 'Traffic Crossing', settings: { version: 'road' } },
+        { nodes: [R], name: 'River Crossing', settings: { version: 'river' } },
+        { nodes: [W], name: 'Critter Crossing', settings: { version: 'critter' } },
       ],
     },
     penalty: [P.back, P.random],
@@ -365,7 +400,9 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
 
   // ── Puzzle and logic ──
   mg({
-    name: 'Broken Trail Signs',
+    // Renamed to its poster's title; the id stays (49, section 8.2).
+    name: 'Broken Trail Sign',
+    id: 'broken-trail-signs',
     from: 1,
     nodes: 'any',
     game: { game: 'traildle' },
@@ -600,7 +637,9 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
       'If failed: the raccoon steals what’s on its card: resources, and from Tier II, Energy, Appetite or Morale.',
   }),
   mg({
-    name: 'Whackoon',
+    // Renamed to its poster's title; the id stays (49, section 8.2).
+    name: 'Whaccoon!',
+    id: 'whackoon',
     from: 1,
     nodes: [F, W],
     game: { game: 'whackoon' },
@@ -617,7 +656,9 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     penaltyText: 'If failed: lose {x} Energy, and Bored for 1 day.',
   }),
   mg({
-    name: 'Size Up',
+    // Renamed to its poster's title; the id stays (49, section 8.2).
+    name: 'Size-Match Challenge',
+    id: 'size-up',
     from: 1,
     nodes: 'any',
     game: { game: 'sizeUp' },
@@ -687,7 +728,9 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     penaltyText: `Each bee you drop: lose ${BALANCE.minigames.beekout.energyPerDrop} Energy. If failed: Allergies for 1 day.`,
   }),
   mg({
-    name: 'Line-Off',
+    // Renamed to its poster's title; the id stays (49, section 8.2).
+    name: 'Ants Line-Off',
+    id: 'line-off',
     from: 1,
     nodes: [W, F],
     game: { game: 'lineOff' },
@@ -828,11 +871,6 @@ export const CHALLENGE_OPTIONS: Readonly<Record<string, readonly Option[]>> = {
   'gun-bear-attack': [SKIP_IT],
 };
 
-/** Posters Wyatt has painted, by challenge (2:3). */
-export const POSTERS: Readonly<Record<string, string>> = {
-  'gun-bear-attack': asset('posters/bear-country.png'),
-};
-
 /**
  * Gun Bear Attack! in the testing tab (Dodge with Bear with a Gun): its
  * poster, flavor and SKIP IT, at the tier picked.
@@ -843,7 +881,8 @@ export const GUN_BEAR_ATTACK: MinigameChallenge = {
   tier: 3,
   who: 'Whole party',
   flavor: '“Mama bear doesn’t like visitors.”',
-  poster: POSTERS['gun-bear-attack'],
+  // Its poster (the rifle) replaced Bear Country's (49, section 8.1).
+  poster: asset('posters/gun-bear-attack.webp'),
   minigame: 'dodge',
   settings: { animal: 'gunBear' },
   game: {

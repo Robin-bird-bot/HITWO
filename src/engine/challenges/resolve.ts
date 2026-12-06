@@ -49,6 +49,7 @@ import {
   type EffectResult,
   type Shortfall,
 } from './applyEffects';
+import { pickVersion } from './pool';
 import { openNext, revealTile } from './reveal';
 import { riskReading, riskSpendFits, type RiskReading } from './risk';
 import { amount, chanceOf } from './rolls';
@@ -864,6 +865,14 @@ export function applyChoose(state: GameState, action: ChooseAction): void {
   if (action.cardId === other.cardId) {
     open.cardId = other.cardId;
     open.rolls = other.rolls;
+    // The first card's version isn't the other's: pick the other's own (49, section 8.2).
+    delete open.version;
+    const def = CARDS[other.cardId];
+    const tile = state.section.tiles[open.tileId];
+    if (def && def.kind !== 'trial' && tile) {
+      const version = pickVersion(def, state, tile, open.shownTier ?? open.tier, state.rng);
+      if (version !== undefined) open.version = version;
+    }
   }
   delete open.alternative;
   pushEvent(state, { kind: 'challengeChosen', cardId: action.cardId, over });

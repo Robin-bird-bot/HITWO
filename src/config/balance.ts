@@ -7122,6 +7122,12 @@ export const BALANCE = {
      */
     gallery: { columns: 5, hoverSec: 0.4 },
     /**
+     * The card reveal's name ribbon (49-tutorial-gallery-and-rewards.md,
+     * section 8.3): a long name shrinks from 22 px down to this before it
+     * would cut off. TODO(wyatt): [14 px].
+     */
+    ribbon: { maxFontPx: 22, minFontPx: 14 },
+    /**
      * The skill tree's level boxes (47-opportunities-and-new-challenges.md,
      * section 15.2): a learned level's text at this strength, a later one's
      * at this. TODO(wyatt): [55%] and [70%].

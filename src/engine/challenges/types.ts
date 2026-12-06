@@ -375,6 +375,12 @@ export interface MinigameVersion {
   settings: Readonly<Record<string, string | number>>;
   /** Its art for now, when not the card's own. */
   artFile?: string;
+  /**
+   * Its own name, from its poster's title (Traffic Crossing, Forest Trail…;
+   * 49-tutorial-gallery-and-rewards.md, section 8.2). The card's own name is
+   * used wherever no version is known yet.
+   */
+  name?: string;
 }
 
 /** A challenge played as a minigame (24-challenges-reset.md, section 4; 25-challenges-on-the-map.md, section 3). */

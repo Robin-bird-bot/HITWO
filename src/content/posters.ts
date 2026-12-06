@@ -1,0 +1,100 @@
+/**
+ * The posters that have a file (49-tutorial-gallery-and-rewards.md, section
+ * 8.1): `public/assets/posters/<card id>.webp` for a whole card, or
+ * `<card id>--<version>.webp` for one version. The version key is the
+ * version's `type`, `version` or `eagleVersion` setting in kebab case
+ * (`toupeeEagle` → `toupee-eagle`). A test checks this list against the folder.
+ */
+import type { ChallengeDef } from '../engine/challenges/types';
+
+export const POSTER_KEYS: readonly string[] = [
+  'abandoned-ranger-station',
+  'ant-attack',
+  'bear-attack',
+  'bee-attack',
+  'birdsong',
+  'bobcat-attack',
+  'broken-trail-signs',
+  'cairn-stacker',
+  'camp-cleanup',
+  'campfire-sing-along',
+  'coastal-cliff',
+  'cracked-pots',
+  'crossing--critter',
+  'crossing--river',
+  'crossing--road',
+  'crossroads',
+  'dog-waste-zone',
+  'eagle-attack--eagle',
+  'eagle-attack--freeagle',
+  'eagle-attack--toupee-eagle',
+  'falling-rocks',
+  'false-trail-signs',
+  'floor-is-lava',
+  'follow-the-ranger',
+  'gun-bear-attack',
+  'honey-beekout',
+  'hot-springs',
+  'line-off',
+  'lost-trail',
+  'pinecone-plinko',
+  'rafting',
+  'resource-memory',
+  'rock-climb',
+  'rock-skipping',
+  'rope-swing',
+  'safari',
+  'size-up',
+  'snack-hunt',
+  'snack-match',
+  'snow-leopard-attack',
+  'snowgirl-attack',
+  'spooky-ghost',
+  'squirrel-attack',
+  'stay-on-the-trail--forest',
+  'stay-on-the-trail--ridgeline',
+  'stay-on-the-trail--riverbank',
+  'stay-on-the-trail--switchbacks',
+  'sword-bear-attack',
+  'tangled-trails',
+  'thin-ice',
+  'torn-pack',
+  'torn-postcards',
+  'trail-blocked',
+  'train',
+  'whackoon',
+];
+
+const HAS_POSTER = new Set(POSTER_KEYS);
+
+/** The settings a version is named by, in order. */
+const VERSION_SETTINGS = ['type', 'version', 'eagleVersion'] as const;
+
+const kebab = (s: string): string => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+
+type PosterCard = { readonly id: string; readonly minigame?: ChallengeDef['minigame'] };
+
+/**
+ * A version's poster key (`crossing--road`), whether or not it has a file. An
+ * unknown version reads as the card's first, as its art does.
+ */
+export function versionKey(card: PosterCard, version?: number): string | undefined {
+  const versions = card.minigame?.versions;
+  const v = versions?.[version ?? 0] ?? versions?.[0];
+  if (!v) return undefined;
+  for (const id of VERSION_SETTINGS) {
+    const value = v.settings[id];
+    if (typeof value === 'string') return `${card.id}--${kebab(value)}`;
+  }
+  return undefined;
+}
+
+/** The poster key with a file for this card on a tile: its version's, else its own. */
+export function posterKeyOf(card: PosterCard, version?: number): string | undefined {
+  const own = versionKey(card, version);
+  if (own && HAS_POSTER.has(own)) return own;
+  return HAS_POSTER.has(card.id) ? card.id : undefined;
+}
+
+/** Does this key have a poster file? */
+export const hasPoster = (key: string): boolean => HAS_POSTER.has(key);

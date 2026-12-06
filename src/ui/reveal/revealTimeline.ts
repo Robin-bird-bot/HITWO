@@ -63,6 +63,21 @@ export function bangColor(kind: RevealKind, tier: number): string {
   return tierOf(tier) >= 4 ? c.line : c.bg;
 }
 
+/**
+ * The name ribbon's color: the tier color, as the "!" (the back's line from
+ * Tier IV). The Tier I opportunity's light blue was too light under cream
+ * text, so its ribbon takes the same blue darkened to pass 4.5:1
+ * (49-tutorial-gallery-and-rewards.md, section 8.3). The card back keeps its
+ * light blue.
+ */
+export const RIBBON_OPPORTUNITY_1 = '#2F74AC';
+
+export function ribbonTone(kind: RevealKind, tier: number): string {
+  if (kind === 'opportunity' && tierOf(tier) === 1) return RIBBON_OPPORTUNITY_1;
+  const c = backColors(kind, tier);
+  return tierOf(tier) >= 4 ? c.line : c.bg;
+}
+
 /** The back's file under `public/assets/` (47, section 3.2). */
 export const backFile = (kind: RevealKind, tier: number): string =>
   `cards/backs/${kind}-${tierOf(tier)}.webp`;
