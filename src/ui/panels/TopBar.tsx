@@ -462,28 +462,81 @@ export function PassSettings({
   onCopy,
   onDownload,
   onManage,
+  onCode,
 }: {
   name: string;
   onCopy(): void;
   onDownload(): void;
   onManage(): void;
+  /** A code typed in (store/codes.ts): false when it isn't one. */
+  onCode?(text: string): boolean;
 }) {
   return (
-    <div className={styles.setting}>
-      <span className={styles.settingName}>YOUR PASS · {name.toUpperCase()}</span>
-      <div className={styles.passButtons}>
-        <button type="button" className={styles.segment} onClick={onCopy} data-sound="none">
-          Copy save code
-        </button>
-        <button type="button" className={styles.segment} onClick={onDownload}>
-          Download save file
-        </button>
-        <button type="button" className={styles.segment} onClick={onManage}>
-          Manage passes
+    <>
+      <div className={styles.setting}>
+        <span className={styles.settingName}>YOUR PASS · {name.toUpperCase()}</span>
+        <div className={styles.passButtons}>
+          <button type="button" className={styles.segment} onClick={onCopy} data-sound="none">
+            Copy save code
+          </button>
+          <button type="button" className={styles.segment} onClick={onDownload}>
+            Download save file
+          </button>
+          <button type="button" className={styles.segment} onClick={onManage}>
+            Manage passes
+          </button>
+        </div>
+        <span className={styles.small}>Moves this pass and its hikes to another computer.</span>
+      </div>
+      {onCode && <CodeSetting onCode={onCode} />}
+    </>
+  );
+}
+
+/** Settings → ENTER A CODE: a box and ENTER, with a line saying whether it worked. */
+function CodeSetting({ onCode }: { onCode(text: string): boolean }) {
+  const [text, setText] = useState('');
+  const [said, setSaid] = useState<'ok' | 'no' | null>(null);
+  return (
+    <form
+      className={styles.setting}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!text.trim()) return;
+        const ok = onCode(text);
+        setSaid(ok ? 'ok' : 'no');
+        if (ok) setText('');
+      }}
+    >
+      <label className={styles.settingName} htmlFor="settings-code">
+        ENTER A CODE
+      </label>
+      <div className={styles.codeRow}>
+        <input
+          id="settings-code"
+          className={styles.codeInput}
+          value={text}
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={24}
+          placeholder="Code"
+          onChange={(e) => {
+            setText(e.target.value);
+            setSaid(null);
+          }}
+        />
+        <button type="submit" className={styles.codeGo}>
+          ENTER
         </button>
       </div>
-      <span className={styles.small}>Moves this pass and its hikes to another computer.</span>
-    </div>
+      {said && (
+        <span className={styles.small} role="status" data-ok={said === 'ok' || undefined}>
+          {said === 'ok'
+            ? 'Code accepted. Everything on this pass is unlocked.'
+            : 'That code doesn’t work.'}
+        </span>
+      )}
+    </form>
   );
 }
 

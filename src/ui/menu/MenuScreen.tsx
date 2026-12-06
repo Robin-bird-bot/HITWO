@@ -372,6 +372,7 @@ export function MenuScreen({
               onCopy={() => void copySaveCode(pass).then((ok) => ok && setToast((n) => n + 1))}
               onDownload={() => downloadSaveFile(pass)}
               onManage={() => step('manage')}
+              onCode={(text) => passStore.enterCode(pass.id, text)}
             />
           }
         />
