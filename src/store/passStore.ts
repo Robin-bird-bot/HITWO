@@ -10,6 +10,7 @@ import type { GameState, LoadResult } from '../engine';
 import type { ClassId } from '../engine/types';
 import type { StorageLike } from './autosave';
 import type { GameStoreHooks, SlotRef } from './gameStore';
+import { applyCode } from './codes';
 import { openSeen, playedGame, revealedKeys, type OpenSeen } from './metGames';
 import {
   adoptWaiting,
@@ -80,6 +81,8 @@ export interface PassStore {
   setTeamBuilds(passId: string, builds: readonly (readonly (ClassId | null)[])[]): void;
   /** A tutorial lesson was finished (49, section 9.1). */
   finishLesson(passId: string, lessonId: string): void;
+  /** A code typed into Settings (codes.ts). False when it isn't a code. */
+  enterCode(passId: string, text: string): boolean;
   /** The game store's hooks: they keep the record. */
   readonly gameHooks: GameStoreHooks;
 }
@@ -191,6 +194,13 @@ export function createPassStore({
     },
     finishLesson(passId, lessonId) {
       update(passId, (p) => finishLesson(p, lessonId));
+    },
+    enterCode(passId, text) {
+      const p = passOf(passId);
+      const next = p && applyCode(p, text);
+      if (!next) return false;
+      commit(putPass(list, next));
+      return true;
     },
     peekSlot(passId, slot) {
       const text = readSlotText(storage, passId, slot);

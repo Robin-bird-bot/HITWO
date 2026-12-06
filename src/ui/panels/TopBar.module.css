@@ -274,6 +274,8 @@
 .settingName {
   font-size: 14px;
   font-weight: 600;
+  /* Its own color: the menu's screen sets a dark one for its parchment. */
+  color: var(--text);
 }
 
 .segmented {
@@ -376,4 +378,57 @@
 
 .passButtons .segment:hover {
   background: rgba(255, 255, 255, 0.12);
+}
+
+/* Settings → ENTER A CODE */
+.codeRow {
+  display: flex;
+  gap: 6px;
+}
+
+.codeInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.codeInput::placeholder {
+  color: var(--text-muted);
+  text-transform: none;
+}
+
+.codeInput:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.codeGo {
+  min-height: 40px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 8px;
+  background: var(--gold);
+  color: var(--page);
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.codeGo:hover,
+.codeGo:focus-visible {
+  outline: none;
+  filter: brightness(1.08);
+}
+
+.small[data-ok] {
+  color: #7fc29b;
 }
