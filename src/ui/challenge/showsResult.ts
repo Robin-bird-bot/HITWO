@@ -1,6 +1,6 @@
 /**
  * When the challenge pop-up is followed by a "what happened" panel: after a
- * Risk roll, a Challenge space's rewards, a deal that was taken, or a failed
+ * Risk roll, a deal that was taken, or a failed
  * challenge whose penalty is left to chance (Freeagle: each Fish, Meat or
  * Mushroom has a 50% chance to be stolen), so the party sees what went.
  */
@@ -16,17 +16,14 @@ export interface ResultToShow {
 type ChallengeEvent = Extract<GameEvent, { kind: 'challenge' }>;
 
 /** Should this resolved card show what happened? Not a skipped opportunity: nothing did. */
-export function showsResult(
-  state: GameState,
-  event: ChallengeEvent,
-  challengeSpace: boolean,
-): boolean {
+export function showsResult(state: GameState, event: ChallengeEvent): boolean {
   const card = CARDS[event.cardId];
   if (!card || card.kind === 'trial') return false;
   if (card.kind === 'opportunity') return event.results.some((r) => r.passed);
   const failed = event.results.some((r) => !r.passed);
   if (failed && card.penalty.some(isRandom)) return true;
-  return !!card.risk || challengeSpace || !!state.debugRolls;
+  // A challenge space's reward crates have their own screen (49, section 6).
+  return !!card.risk || !!state.debugRolls;
 }
 
 /** Penalty parts that pick at random, so what they take isn't known until they're rolled. */

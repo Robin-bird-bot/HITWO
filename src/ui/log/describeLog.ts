@@ -84,8 +84,6 @@ const MORALE_TYPE_NAMES = new Set(Object.values(MORALE_TYPES).map((t) => t.name)
 
 const UNIT_WORD = { phases: 'phase', days: 'day', nights: 'night' } as const;
 
-const REWARD_WORDS = { item: 'an item', lucky: 'Lucky for 1 day', doubleXp: 'double XP' } as const;
-
 type RiskResult = NonNullable<Extract<GameEvent, { kind: 'challenge' }>['results'][number]['risk']>;
 
 /** "was hit (24%)", "was safe (0%)", "lost 4", "was blown back 2 tiles". */
@@ -701,9 +699,8 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
           if (shown?.spendAny) return `${who} spent ${paid}`;
           if (deal) return r.passed ? `${who} took the deal` : `${who} skipped it`;
           if (!r.passed) return r.hikerId ? `${who} failed` : `${who} didn’t pay`;
-          const reward = r.reward ? `, and won ${REWARD_WORDS[r.reward]}` : '';
-          if (r.harness) return `${who} passed with the Harness${reward}`;
-          return `${paid === 'nothing' ? `${who} passed` : `${who} paid ${paid}`}${reward}`;
+          if (r.harness) return `${who} passed with the Harness`;
+          return paid === 'nothing' ? `${who} passed` : `${who} paid ${paid}`;
         });
         lines.push({
           id: e.id,

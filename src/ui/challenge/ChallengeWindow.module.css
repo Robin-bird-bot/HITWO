@@ -199,6 +199,7 @@
 }
 
 .art {
+  position: relative;
   width: 512px;
   height: 288px;
   flex: none;
@@ -987,6 +988,22 @@
 }
 
 /* ── Phase 5 step 3: rewards, Risk, Choice ── */
+
+/* An extreme space's tag on the art (49, section 7). */
+.extremeTag {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 1;
+  padding: 5px 10px;
+  border: 2px solid #f7f1e4;
+  border-radius: 6px;
+  color: #f7f1e4;
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
 
 .spaceReward {
   margin: 0;

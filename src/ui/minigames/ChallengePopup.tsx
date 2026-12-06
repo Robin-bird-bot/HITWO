@@ -60,6 +60,7 @@ import {
   type PanelAt,
 } from './PrepareParts';
 import { Poster } from '../reveal/Poster';
+import { SPECIAL_LOOK } from '../map/looks';
 import styles from './ChallengePopup.module.css';
 
 const CATEGORY: Readonly<Record<string, string>> = {
@@ -298,6 +299,11 @@ export function ChallengePopup({
           <div className={styles.intro}>
             {/* The card reveal lifts its card into this spot (47, section 3.1). */}
             <div className={styles.poster} data-reveal-target="">
+              {challenge.tag && (
+                <span className={styles.extremeTag} style={{ background: SPECIAL_LOOK.extreme.bg }}>
+                  {challenge.tag}
+                </span>
+              )}
               <Poster
                 src={challenge.poster}
                 id={challenge.id}

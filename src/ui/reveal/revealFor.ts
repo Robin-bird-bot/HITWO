@@ -12,6 +12,7 @@ import type { ChallengeDef } from '../../engine/challenges/types';
 import { MINIGAME_BY_ID } from '../../minigames/catalog';
 import type { RevealCard } from './CardReveal';
 import { posterFor } from './posterPath';
+import { extremeTag } from '../challenge/extremeTag';
 import { tierOf } from './revealTimeline';
 
 /**
@@ -66,7 +67,15 @@ export function revealCardsFor(open: OpenChallenge): RevealCard[] {
     const shown = revealCard(card, tier, id === open.cardId ? open.version : undefined);
     // Hot Springs shows its soaks: "4 SOAKS" (47, section 7.8).
     const soaks = card.soaks && id === open.cardId ? open.soaks : undefined;
-    return [soaks !== undefined ? { ...shown, badge: `${soaks} SOAKS` } : shown];
+    // An extreme space's card says so, and by how much (49, section 7).
+    const tag = id === open.cardId ? extremeTag(open) : undefined;
+    return [
+      {
+        ...shown,
+        ...(soaks !== undefined ? { badge: `${soaks} SOAKS` } : {}),
+        ...(tag ? { tag } : {}),
+      },
+    ];
   });
 }
 

@@ -32,7 +32,7 @@ describe('a failed challenge left to chance shows what happened', () => {
     let times = 0;
     for (let seed = 1; seed <= 20; seed++) {
       const { s, event, result } = failed('freeagle', (g) => carry(g, 'ash', 4), seed);
-      expect(showsResult(s, event, false)).toBe(true);
+      expect(showsResult(s, event)).toBe(true);
       const stolen = s.log.some((e) => e.id > event.id && e.kind === 'lost');
       if (stolen) times++;
       // Four Fish at 50% each: either some went (listed) or none did (said so).
@@ -46,7 +46,7 @@ describe('a failed challenge left to chance shows what happened', () => {
       carry(g, 'ash', 0);
       carry(g, 'birch', 0);
     });
-    expect(showsResult(s, event, false)).toBe(true);
+    expect(showsResult(s, event)).toBe(true);
     expect(nothingHappenedLine(s, result, true)).toBe('Nothing was lost.');
   });
 
@@ -62,7 +62,7 @@ describe('a failed challenge left to chance shows what happened', () => {
     expect(fixed).toBeDefined();
     if (!fixed) return;
     const { s, event, result } = failed(fixed.id);
-    expect(showsResult(s, event, false)).toBe(false);
+    expect(showsResult(s, event)).toBe(false);
     expect(nothingHappenedLine(s, result, true)).toBeNull();
   });
 });
