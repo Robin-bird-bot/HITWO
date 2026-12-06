@@ -253,6 +253,20 @@ describe('Cocoa Counter: walking the aisle', () => {
     expect(stopAt(s)).toMatchObject({ what: 'pot', index: 1 });
   });
 
+  it('a quick tap, let go before a step is taken, still walks one stop', () => {
+    let s = quiet(1);
+    s = run(walk(walk(s, 1), 0), 1);
+    expect(stopAt(s)).toMatchObject({ what: 'counter', index: 0 });
+    s = run(walk(walk(s, 1), 0), 1);
+    expect(stopAt(s)).toMatchObject({ what: 'counter', index: 1 });
+    s = run(walk(walk(s, -1), 0), 1);
+    expect(stopAt(s)).toMatchObject({ what: 'counter', index: 0 });
+    // At the end of the aisle there's nowhere further to go.
+    s = run(walk(s, 1), 5);
+    expect(stopAt(s)).toMatchObject({ what: 'pot', index: 1 });
+    expect(run(walk(walk(s, 1), 0), 1).pos).toBe(s.pos);
+  });
+
   it('past the top-left pot, ↑ walks on to the top-right one (← → too)', () => {
     let s = quiet(4);
     expect(s.stops.map((p) => `${p.what}${p.index}`)).toEqual([

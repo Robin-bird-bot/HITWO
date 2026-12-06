@@ -310,9 +310,12 @@ export function boostedPot(s: CocoaCounterState): number {
   return pot && pot.fill < s.potMax ? at.index : -1;
 }
 
-/** Where the hiker settles once the key is let go: the next stop the way they were going. */
+/**
+ * Where the hiker settles once the key is let go: the next stop the way they
+ * were going. A tap let go before they've taken a step still walks on to the
+ * next stop, so one tap is always one stop.
+ */
 function settle(s: CocoaCounterState): number | null {
-  if (s.stops.some((p) => Math.abs(p.at - s.pos) < 1e-6)) return null;
   const ahead =
     s.heading > 0
       ? s.stops.find((p) => p.at > s.pos)
