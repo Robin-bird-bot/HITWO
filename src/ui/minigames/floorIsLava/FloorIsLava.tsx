@@ -4,6 +4,10 @@
  * rising from below, spiked ledges and erupting rocks higher up.
  * The camera follows the climber. ← → (or A, D) to run, Space, W or ↑ to
  * jump; on a phone, the buttons at the bottom.
+ *
+ * The look (50-gallery-mode-fixes-and-new-looks.md, section 10): a rock
+ * shaft, rock ledges with their marks, the rim and the sky, Wyatt's magma
+ * rising and sparks off it, and the mock-ups' chunky hiker.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
@@ -27,9 +31,27 @@ import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
-import { HikerFigure } from '../shell/HikerFigure';
 import { MagmaPattern } from '../shell/MagmaPattern';
+import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
+import { PixelLayer } from '../shell/PixelLayer';
+import { chunkyByFeet, pxPath } from '../shell/pixelPlacement';
 import { useReducedMotion } from '../../app/useReducedMotion';
+import {
+  CLIMBER_SCALE,
+  crackMarks,
+  HEAT,
+  jumpTrail,
+  LAVA_ART,
+  LAVA_ROCK,
+  LAVA_ROCK_COLORS,
+  LEDGE_COLORS,
+  RIM,
+  rockLedge,
+  SHAFT,
+  slideMarks,
+  sparks,
+  spikeTeeth,
+} from './lavaArt';
 
 const FL = BALANCE.minigames.floorIsLava;
 const TOP = 22;
@@ -76,27 +98,44 @@ function Pad({
 }
 
 /**
- * A spiked ledge's spikes: a row of teeth `up` (0 to 1) of the way out. In,
- * the holes show as notches so the ledge reads as spiked.
+ * A spiked ledge's spikes: pixel teeth `up` (0 to 1) of the way out, red once
+ * they're out (they bounce whoever touches them). In, the holes show as
+ * notches so the ledge reads as spiked.
  */
 function Spikes({ x, y, w, up }: { x: number; y: number; w: number; up: number }) {
-  const n = Math.max(3, Math.floor((w - 4) / 6));
-  const step = (w - 4) / n;
-  const h = FL.spike.h * up;
+  const { teeth, holes } = spikeTeeth(x, y, w, up, FL.spike.h);
   return (
-    <g>
-      {Array.from({ length: n }, (_, i) => {
-        const cx = x + 2 + step * (i + 0.5);
-        return h > 0.2 ? (
-          <path
-            key={i}
-            d={`M${cx - 2.2} ${y} L${cx} ${y - h} L${cx + 2.2} ${y}z`}
-            fill={up >= 1 ? RED : g(2)}
-          />
-        ) : (
-          <rect key={i} x={cx - 1} y={y} width={2} height={1} fill={g(6)} />
-        );
-      })}
+    <g shapeRendering="crispEdges">
+      {holes.length > 0 && <path d={pxPath(holes)} fill={g(2)} />}
+      {teeth.length > 0 && <path d={pxPath(teeth)} fill={up >= 1 ? RED : g(2)} />}
+    </g>
+  );
+}
+
+/** A ledge in the mock-ups' rock, with its mark: cracks (crumbling), arrows (sliding) or spikes. */
+function RockLedge({
+  x,
+  y,
+  w,
+  crumbles,
+  moves,
+  spikes,
+}: {
+  x: number;
+  y: number;
+  w: number;
+  crumbles: boolean;
+  moves: boolean;
+  spikes: number | null;
+}) {
+  return (
+    <g shapeRendering="crispEdges">
+      {rockLedge(x, y, w, FL.ledge.h).map((rects, k) => (
+        <path key={k} d={pxPath(rects)} fill={LEDGE_COLORS[k]} />
+      ))}
+      {crumbles && <path d={pxPath(crackMarks(x, y, w))} fill={g(1)} />}
+      {moves && <path d={pxPath(slideMarks(x, y, w))} fill={g(8)} />}
+      {spikes !== null && <Spikes x={x} y={y} w={w} up={spikes} />}
     </g>
   );
 }
@@ -165,16 +204,18 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
   );
 
   // Wyatt's magma (50, section 9): drifts a pixel at a time, still with Reduced Motion.
-  const magmaId = `lava-magma-${useId().replace(/:/g, '')}`;
+  const ids = useId().replace(/:/g, '');
+  const magmaId = `lava-magma-${ids}`;
+  const shaftClip = `lava-shaft-${ids}`;
   const reduced = useReducedMotion();
   const magmaShift = reduced || still ? 0 : Math.floor(game.time * 2);
 
-  const cam = Math.max(-30, Math.min(game.height + 40 - VIEW, game.y - 110));
+  // The camera moves a whole unit at a time, so the pixel art stays crisp.
+  const cam = Math.round(Math.max(-30, Math.min(game.height + 40 - VIEW, game.y - 110)));
   const sy = (y: number) => y - cam + TOP;
   const name = who ? byId(who).name.toUpperCase() : '';
   const climbed = 1 - Math.max(0, game.y) / game.height;
   const word = game.stage === 'rim' ? 'MADE THE RIM!' : game.stage === 'caught' ? 'TOO HOT!' : '';
-  const moving = Math.abs(game.vx) > 10 && game.on >= 0;
   // The lava's wavy top, as points across the shaft.
   const surfaceAt = (dy: number) =>
     Array.from(
@@ -182,6 +223,19 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
       (_, k) => `L${k * 20} ${sy(game.lava) + dy + Math.sin(game.time * 4 + k) * 2}`,
     ).join(' ');
   const surface = surfaceAt(0);
+  const rimY = sy(0);
+  const lavaY = Math.round(sy(game.lava));
+  // The shaft's tiles on screen: world y k × SHAFT.h, from the one over the top edge down.
+  const firstTile = Math.floor((cam - TOP) / SHAFT.h);
+  const climbing = who !== undefined && playing(game.turns);
+  const flip = game.knock ? game.knock.vx > 0 : game.vx < -5;
+  const feetY = Math.round(sy(game.y));
+  const climber = chunkyByFeet(game.x, feetY, CLIMBER_SCALE, flip);
+  const inAir = game.on < 0 && game.stage === 'climb';
+  // An arm up in the air, and at the rim.
+  const armUp = inAir || game.stage === 'rim';
+  const trail = climbing && inAir && !reduced ? jumpTrail(game.x, feetY - 8, game.vx, game.vy) : [];
+  const spark = sparks(still ? 0 : game.time, lavaY, FL.left, FL.width);
 
   return (
     <GameShell
@@ -222,136 +276,147 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
       <Scene>
         <defs>
           <MagmaPattern id={magmaId} shift={magmaShift} />
+          <clipPath id={shaftClip}>
+            <rect x={FL.left} y={0} width={FL.width} height={240} />
+          </clipPath>
         </defs>
-        <rect width={320} height={240} fill={g(6)} />
-        {/* The cone's walls, darker going up. */}
-        <rect x={0} y={0} width={FL.left} height={240} fill={g(2)} />
-        <rect
-          x={FL.left + FL.width}
-          y={0}
-          width={320 - FL.left - FL.width}
-          height={240}
-          fill={g(2)}
+        {/* The rock shaft (back wall and side walls), repeating as the camera climbs. */}
+        {[0, 1, 2].map((k) => (
+          <PixelLayer
+            key={firstTile + k}
+            href={LAVA_ART.shaft}
+            y={sy((firstTile + k) * SHAFT.h)}
+            width={SHAFT.w}
+            height={SHAFT.h}
+          />
+        ))}
+        {/* The sky over the rim, its grass and the flag. */}
+        {rimY > -2 && (
+          <PixelLayer
+            href={LAVA_ART.rim}
+            x={RIM.x}
+            y={rimY - RIM.line}
+            width={RIM.w}
+            height={RIM.h}
+          />
+        )}
+        {/* The heat on the wall over the lava. */}
+        <PixelLayer
+          href={LAVA_ART.heat}
+          x={HEAT.x}
+          y={lavaY - HEAT.up}
+          width={HEAT.w}
+          height={HEAT.h}
         />
-        {Array.from({ length: 8 }, (_, k) => {
-          const y = sy(Math.floor(cam / 40) * 40 + k * 40);
-          return (
-            <path
-              key={k}
-              d={`M${FL.left} ${y} l8 6 M${FL.left + FL.width} ${y + 20} l-8 6`}
-              stroke={g(4)}
-              strokeWidth={1}
-            />
-          );
-        })}
-        {/* The sky over the rim. */}
-        {sy(0) > TOP && <rect x={0} y={0} width={320} height={sy(0)} fill={g(8)} />}
         {/* The ledges. */}
         {game.ledges.map((l, k) => {
           if (!ledgeThere(game, k)) return null;
-          const x = ledgeX(l, game.turnTime);
-          const y = sy(l.y);
-          if (y < 0 || y > 240) return null;
-          const shaking = game.crumbling[k] !== undefined ? Math.sin(game.turnTime * 80) * 0.8 : 0;
-          const rim = k === game.ledges.length - 1;
+          const x = Math.round(ledgeX(l, game.turnTime));
+          const w = Math.round(ledgeX(l, game.turnTime) + l.w) - x;
+          const y = Math.round(sy(l.y));
+          if (y < -8 || y > 240) return null;
+          // The rim is the sky's edge, with its name under the flag.
+          if (k === game.ledges.length - 1) {
+            return (
+              <text
+                key={k}
+                x={160}
+                y={y - 2}
+                fontSize={6}
+                textAnchor="middle"
+                fill={g(1)}
+                fontFamily="var(--font-pixel)"
+              >
+                THE RIM
+              </text>
+            );
+          }
+          const shaking =
+            game.crumbling[k] !== undefined ? Math.round(Math.sin(game.turnTime * 80)) : 0;
           // A ledge that came back fades in (50, section 4).
           const since = game.back[k] === undefined ? Infinity : game.turnTime - game.back[k]!;
           const fade = Math.min(1, since / FL.crumbleFadeSec);
           return (
-            <g key={k} transform={`translate(${shaking} 0)`} opacity={fade < 1 ? fade : undefined}>
-              <rect
+            <g
+              key={k}
+              transform={shaking ? `translate(${shaking} 0)` : undefined}
+              opacity={fade < 1 ? fade : undefined}
+            >
+              <RockLedge
                 x={x}
                 y={y}
-                width={l.w}
-                height={rim ? 10 : FL.ledge.h}
-                rx={1.5}
-                fill={rim ? g(3) : g(1)}
+                w={w}
+                crumbles={l.crumbles}
+                moves={l.moves}
+                spikes={l.spikes ? spikeHeight(l, game.turnTime) : null}
               />
-              {l.crumbles && (
-                <path
-                  d={`M${x + l.w * 0.3} ${y} l3 5 M${x + l.w * 0.65} ${y} l-2 5`}
-                  stroke={g(6)}
-                  strokeWidth={0.8}
-                />
-              )}
-              {l.moves && (
-                <path
-                  d={`M${x + 4} ${y + 3} l3 -2 v4z M${x + l.w - 4} ${y + 3} l-3 -2 v4z`}
-                  fill={g(6)}
-                />
-              )}
-              {l.spikes && <Spikes x={x} y={y} w={l.w} up={spikeHeight(l, game.turnTime)} />}
-              {rim && (
-                <text
-                  x={160}
-                  y={y - 4}
-                  fontSize={6}
-                  textAnchor="middle"
-                  fill={g(1)}
-                  fontFamily="var(--font-pixel)"
-                >
-                  THE RIM
-                </text>
-              )}
             </g>
           );
         })}
-        {/* The climber. */}
-        {who && playing(game.turns) && (
-          <HikerFigure
+        {/* The climber, with a trail when they jump. */}
+        {trail.length > 0 && <path d={pxPath(trail)} fill={g(9)} shapeRendering="crispEdges" />}
+        {climbing && (
+          <PixelHiker
             hiker={byId(who)}
-            x={game.x}
-            y={sy(game.y)}
-            scale={1.3}
-            pose={moving ? (Math.floor(game.turnTime * 10) % 2 ? 'walk1' : 'walk2') : 'stand'}
-            flip={game.knock ? game.knock.vx > 0 : game.vx < -5}
+            x={climber.x}
+            y={climber.y}
+            scale={CLIMBER_SCALE}
+            armUp={armUp}
+            flip={flip}
           />
         )}
-        {/* Erupting rocks: dark, glowing red. */}
+        {/* Erupting rocks: dark, with hot cracks. */}
         {game.rocks.map((r, k) => (
-          <circle
+          <PixelSprite
             key={k}
-            cx={r.x}
-            cy={sy(r.y)}
-            r={FL.rocks.r}
-            fill={g(1)}
-            stroke={RED}
-            strokeWidth={1}
+            art={LAVA_ROCK}
+            colors={LAVA_ROCK_COLORS}
+            x={Math.round(r.x) - 4}
+            y={Math.round(sy(r.y)) - 4}
           />
         ))}
-        {/* The lava and its bursts. */}
-        {game.bursts.map((b, k) => {
-          const age = game.turnTime - b.at;
-          if (age > FL.burst.sec) return null;
-          const up = Math.sin((age / FL.burst.sec) * Math.PI) * FL.burst.up;
-          return (
-            <ellipse
-              key={k}
-              cx={b.x}
-              cy={sy(game.lava - up / 2)}
-              rx={5}
-              ry={up / 2 + 2}
-              fill={MAGMA.orange}
-              stroke={MAGMA.yellow}
-              strokeWidth={1}
-            />
-          );
-        })}
-        {/* The lava: the magma tile under an orange skin with a yellow edge, as in the mock-up. */}
-        <path d={`M0 ${sy(game.lava)} ${surface} L320 240 L0 240z`} fill={`url(#${magmaId})`} />
-        <path
-          d={`M0 ${sy(game.lava)} ${surface}`}
-          fill="none"
-          stroke={MAGMA.orange}
-          strokeWidth={3}
-          strokeLinejoin="round"
-        />
-        <path
-          d={`M0 ${sy(game.lava) - 1.5} ${surfaceAt(-1.5)}`}
-          fill="none"
-          stroke={MAGMA.yellow}
-          strokeWidth={1}
-        />
+        {/* The lava and its bursts, between the shaft's walls. */}
+        <g clipPath={`url(#${shaftClip})`}>
+          {game.bursts.map((b, k) => {
+            const age = game.turnTime - b.at;
+            if (age > FL.burst.sec) return null;
+            const up = Math.sin((age / FL.burst.sec) * Math.PI) * FL.burst.up;
+            return (
+              <ellipse
+                key={k}
+                cx={b.x}
+                cy={sy(game.lava - up / 2)}
+                rx={5}
+                ry={up / 2 + 2}
+                fill={MAGMA.orange}
+                stroke={MAGMA.yellow}
+                strokeWidth={1}
+              />
+            );
+          })}
+          {/* The lava: the magma tile under an orange skin with a yellow edge, as in the mock-up. */}
+          <path d={`M0 ${sy(game.lava)} ${surface} L320 240 L0 240z`} fill={`url(#${magmaId})`} />
+          <path
+            d={`M0 ${sy(game.lava)} ${surface}`}
+            fill="none"
+            stroke={MAGMA.orange}
+            strokeWidth={3}
+            strokeLinejoin="round"
+          />
+          <path
+            d={`M0 ${sy(game.lava) - 1.5} ${surfaceAt(-1.5)}`}
+            fill="none"
+            stroke={MAGMA.yellow}
+            strokeWidth={1}
+          />
+        </g>
+        {/* Sparks off the lava. */}
+        {!reduced && (
+          <g shapeRendering="crispEdges">
+            <path d={pxPath(spark.orange)} fill={MAGMA.orange} />
+            <path d={pxPath(spark.yellow)} fill={MAGMA.yellow} />
+          </g>
+        )}
         <text
           x={160}
           y={70}
