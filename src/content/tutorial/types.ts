@@ -40,8 +40,11 @@ export type TutEvent =
 export type TutWait =
   /** NEXT (or Enter). */
   | { kind: 'next' }
-  /** A game action, by one hiker or any. */
-  | { kind: 'action'; action: Action['type']; hiker?: string }
+  /**
+   * A game action, by one hiker or any. A list takes any of them (Rest: Sleep
+   * or SLEEP ALL; an opportunity: played or closed).
+   */
+  | { kind: 'action'; action: Action['type'] | readonly Action['type'][]; hiker?: string }
   /** Something done on a screen (by one hiker, for some). */
   | { kind: 'event'; event: TutEvent; hiker?: string };
 

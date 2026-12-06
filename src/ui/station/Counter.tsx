@@ -85,7 +85,7 @@ export function Counter({
   };
 
   return (
-    <div className={styles.counter}>
+    <div className={styles.counter} data-tut="counter">
       <SellSlot target={sellDrop} />
       {ahead ? (
         <Corkboard state={state} />

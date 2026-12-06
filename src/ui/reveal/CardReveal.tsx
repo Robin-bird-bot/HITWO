@@ -376,6 +376,7 @@ export function CardReveal({
     <div
       ref={rootRef}
       className={styles.root}
+      data-tut="card-reveal"
       role="dialog"
       aria-modal="true"
       aria-label={label}

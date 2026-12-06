@@ -128,6 +128,7 @@ export function CraftWindow(props: CraftWindowProps) {
         ref={ref}
         className={styles.window}
         data-edge-window="Craft"
+        data-tut="craft-window"
         style={{ '--accent': TYPE_LOOK[type].accent, translate } as CSSProperties}
         data-look={look}
         role="dialog"

@@ -101,6 +101,7 @@ export function CrateScreen({
   return (
     <div
       className={styles.screen}
+      data-tut="crates"
       style={vars}
       role="dialog"
       aria-modal="true"

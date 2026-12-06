@@ -78,6 +78,7 @@ export function SkillTrails({
     <div className={full ? styles.full : styles.backdrop} onClick={full ? undefined : onClose}>
       <div
         className={styles.window}
+        data-tut="skill-trails"
         data-full={full || undefined}
         role="dialog"
         aria-label={`Skill Trails: ${hiker.name}`}

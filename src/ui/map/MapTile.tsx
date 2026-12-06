@@ -262,13 +262,14 @@ export function MapTile({
         // Illustrated: a small tent stamp beside the hex (Phase 10.6).
         <img
           className={styles.shelterStamp}
+          data-tut="shelter"
           src={TENT_STAMP}
           alt=""
           {...tipProps(shelterWords(tile))}
           draggable={false}
         />
       ) : tile.shelters?.length ? (
-        <div className={styles.shelter} {...tipProps(shelterWords(tile))}>
+        <div className={styles.shelter} data-tut="shelter" {...tipProps(shelterWords(tile))}>
           <Icon name="tent" size={13} strokeWidth={2.5} />
           <span className={styles.shelterNights}>{tile.shelters[0]?.deploymentsLeft ?? 0}</span>
         </div>

@@ -27,7 +27,7 @@ export function SleepConfirm({ name, gain, from, to, onConfirm, onCancel }: Slee
   }, [onCancel]);
 
   return (
-    <div className={styles.box}>
+    <div className={styles.box} data-tut="confirm">
       <span className={styles.kicker}>
         {gain > 0 ? `SLEEP · +${gain} ENERGY` : 'SLEEP · NO ENERGY LOST'}
       </span>
@@ -99,7 +99,7 @@ export function WatchConfirm({ name, others, noSleep, onConfirm, onCancel }: Wat
   const who =
     all.length === 1 ? `${name} is` : `${all.slice(0, -1).join(', ')} and ${all.at(-1)} are`;
   return (
-    <div className={styles.box}>
+    <div className={styles.box} data-tut="confirm">
       <span className={styles.kicker}>KEEP WATCH · SAFE TONIGHT</span>
       <span className={styles.text}>
         {name} keeps watch tonight. {who} safe from the night event. {name} won’t sleep, so the
@@ -147,7 +147,7 @@ export function FireConfirm({ name, sitting, morale, onConfirm, onCancel }: Fire
       ? `${name} gains ${morale} Morale even alone.`
       : `When someone joins ${name} this phase, they both gain Morale.`;
   return (
-    <div className={styles.box}>
+    <div className={styles.box} data-tut="confirm">
       <span className={styles.kicker}>SIT BY THE FIRE · USES THE ACTION</span>
       <span className={styles.text}>
         {name} sits by the fire. {with_}
@@ -188,7 +188,7 @@ export function TendConfirm({ name, from, to, energy, onConfirm, onCancel }: Ten
   }, [onCancel]);
 
   return (
-    <div className={styles.box}>
+    <div className={styles.box} data-tut="confirm">
       <span className={styles.kicker}>
         TEND · +{to - from} ABUNDANCE · −{energy} ENERGY
       </span>
@@ -246,7 +246,7 @@ export function GroupConfirm({ kind, names, where, onGo, onCancel }: GroupConfir
   }, []);
 
   return (
-    <div className={styles.box}>
+    <div className={styles.box} data-tut="confirm">
       <span className={styles.kicker}>
         {GROUP_WORD[kind]} · {names.length} HIKERS
       </span>

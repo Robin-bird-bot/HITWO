@@ -26,6 +26,7 @@ import {
   startRun,
   subAt,
   type TutRun,
+  actionsOf,
 } from './run';
 import { baseGame, quietTrail, runSetup, SETUPS, TUT_PARTY } from './setups';
 import { skipAction } from './skip';
@@ -53,7 +54,7 @@ function playThrough(run: TutRun, limit = 500): TutRun {
             LESSONS,
             r,
             w.kind === 'action'
-              ? { kind: 'action', action: w.action, ...(w.hiker ? { hiker: w.hiker } : {}) }
+              ? { kind: 'action', action: actionsOf(w)[0]!, ...(w.hiker ? { hiker: w.hiker } : {}) }
               : { kind: 'event', event: w.event, ...(w.hiker ? { hiker: w.hiker } : {}) },
           );
   }
@@ -63,11 +64,30 @@ function playThrough(run: TutRun, limit = 500): TutRun {
 describe('the script', () => {
   it('lessons are numbered in order with the game text’s names and lines', () => {
     expect(LESSONS.map((l) => l.n)).toEqual(LESSONS.map((_, i) => i + 1));
-    expect(LESSONS.slice(0, 4).map((l) => `${l.name}: ${l.line}`)).toEqual([
+    expect(LESSONS.map((l) => `${l.name}: ${l.line}`)).toEqual([
       'Getting Started: Passes, slots, picking your party and packing.',
       'Goals: How to reach the summit, and how your hike is scored.',
       'The Screen: What each part of the screen is for.',
       'Movement: Moving your hikers, alone or together.',
+      'Actions: Scavenging, crafting, eating, items and rest.',
+      'Bars and Conditions: Energy, Appetite, Morale, injuries and conditions.',
+      'Challenges and Opportunities: Cards, tiers, minigames and rewards.',
+      'Night and Weather: Night events, keeping watch and the weather.',
+      'Traits and Leveling Up: XP, levels, Skill Trails and abilities.',
+      'Ranger Stations: Caps, and what to buy.',
+    ]);
+    // The ids the Tutorials window's icons are keyed by (look.ts).
+    expect(LESSONS.map((l) => l.id)).toEqual([
+      'getting-started',
+      'goals',
+      'screen',
+      'movement',
+      'actions',
+      'bars',
+      'challenges',
+      'night',
+      'leveling',
+      'stations',
     ]);
     expect(new Set(LESSONS.map((l) => l.id)).size).toBe(LESSONS.length);
   });
@@ -178,6 +198,26 @@ describe('running it (sections 9.4 and 9.5)', () => {
       r = hear(LESSONS, r, { kind: 'action', action: 'move', hiker: 'wyatt' });
     }
     expect(subAt(LESSONS, r).id).toBe('4.3');
+  });
+
+  it('a box that takes a list moves on for any of them (Rest: Sleep or SLEEP ALL)', () => {
+    const at = (id: string): TutRun => {
+      let r = startRun(null);
+      while (subAt(LESSONS, r).id !== id) r = advance(LESSONS, r);
+      while (boxAt(LESSONS, r).wait?.kind !== 'action') r = next(LESSONS, r);
+      return r;
+    };
+    const rest = at('5.7');
+    expect(hear(LESSONS, rest, { kind: 'action', action: 'keepWatch' })).toBe(rest);
+    for (const action of ['sleep', 'sleepAll'] as const) {
+      expect(hear(LESSONS, rest, { kind: 'action', action, hiker: 'mom' }).pos).not.toEqual(
+        rest.pos,
+      );
+    }
+    const opp = at('7.5');
+    expect(hear(LESSONS, opp, { kind: 'action', action: 'closeOpportunity' }).pos).not.toEqual(
+      opp.pos,
+    );
   });
 
   it('a new subsection runs its setup again; BACK passes over boxes already done', () => {
@@ -297,6 +337,38 @@ describe('targets and SKIP THIS STEP', () => {
     });
     // Something done on a screen: nothing to dispatch, the box just moves on.
     expect(skipAction({ kind: 'event', event: 'flipCard' }, s)).toBeNull();
+  });
+
+  it('every game action a lesson waits for can be done in its setup, and SKIP does the ones it can', () => {
+    // Done on a screen first (a deal, a minigame, a recap): SKIP just moves on.
+    const onScreen = new Set([
+      'scavengeTake',
+      'craftTake',
+      'move',
+      'resolveMinigameChallenge',
+      'resolveMinigameOpportunity',
+      'closeOpportunity',
+      'endPhase',
+      'rollLevel',
+    ]);
+    for (const l of LESSONS.slice(4)) {
+      for (const s of l.subsections) {
+        const made = runSetup(s.setup);
+        if (made.screen !== 'game') throw new Error(`${s.id}: a game`);
+        let state = made.state;
+        for (const box of s.steps.flat()) {
+          const w = box.wait;
+          if (w?.kind !== 'action') continue;
+          const action = skipAction(w, state);
+          if (actionsOf(w).every((a) => onScreen.has(a)) && !action) continue;
+          expect(action, `${s.id}: ${actionsOf(w).join(' or ')}`).not.toBeNull();
+          expect(actionsOf(w)).toContain(action!.type);
+          if (w.hiker && 'hikerId' in action!) expect(action.hikerId).toBe(w.hiker);
+          expect(validateAction(state, action!), s.id).toBeNull();
+          state = applyAction(state, action!);
+        }
+      }
+    }
   });
 });
 
