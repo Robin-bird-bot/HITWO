@@ -62,6 +62,12 @@ export interface StationTheme {
   mystery?: true;
   /** Resource bundles: some of them resource packs (Random Resale); `count` overrides how many. */
   bundles?: { count?: number; packs: true };
+  /**
+   * The ranger's pop-up on the trail (51-past-hikes-pop-up-shops-and-trail-signs.md,
+   * section 2.4): its name, its specialty on the sign, its greeting and its
+   * awning's color (TODO(wyatt): the colors are a first guess, look only).
+   */
+  popup: { name: string; specialty: string; greet: string; color: string };
   /** Placeholder lines in the shopkeeper's voice. The first greeting is the doc's quote. */
   lines: {
     greet: readonly string[];

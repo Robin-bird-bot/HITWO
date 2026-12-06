@@ -94,6 +94,12 @@ export const STATION_THEMES: readonly StationTheme[] = [
       ...SOCKS,
       'clothingPatch',
     ],
+    popup: {
+      name: 'Fancy Finn’s Pop-Up',
+      specialty: 'FASHION',
+      greet: 'A pop-up! Out here! *wiggle* Only the fanciest for the trail!',
+      color: '#C8403A',
+    },
     lines: {
       greet: [
         'You came to MY shop?! *wiggle wiggle* Pets first, then shopping!',
@@ -130,6 +136,12 @@ export const STATION_THEMES: readonly StationTheme[] = [
       'dogFood',
       'pukedNuggets',
     ],
+    popup: {
+      name: 'Chef Bear’s Grill-to-Go',
+      specialty: 'FOOD',
+      greet: 'Fresh off the grill! Mostly fresh. Some grill.',
+      color: '#D9822B',
+    },
     lines: {
       greet: [
         'WELCOME!!! TRY THE DIRT!!! IT’S FRESH TODAY!!!',
@@ -160,6 +172,12 @@ export const STATION_THEMES: readonly StationTheme[] = [
       'coffee',
     ],
     favoredTrinkets: ['energySerum'],
+    popup: {
+      name: 'Sleepy Wink’s Nap Stop',
+      specialty: 'COMFORT',
+      greet: 'Mmm… you woke me. Buy something soft. Then let me sleep.',
+      color: '#8E7CC3',
+    },
     lines: {
       greet: [
         'Zzz... welcome... zzz... tents in the back... zzzhonk...',
@@ -197,6 +215,12 @@ export const STATION_THEMES: readonly StationTheme[] = [
       'industrialFertilizer',
       'planter',
     ],
+    popup: {
+      name: 'Serious Businessman’s Satellite Office',
+      specialty: 'BUSINESS',
+      greet: 'I’ve opened a satellite office. Very serious. Very portable.',
+      color: '#2F4A6E',
+    },
     lines: {
       greet: [
         'I’m a businessman. This is serious business. I am being extremely serious right now.',
@@ -222,6 +246,12 @@ export const STATION_THEMES: readonly StationTheme[] = [
     focus: { usedOrLost: true },
     blueprints: { any: true },
     featured: [],
+    popup: {
+      name: 'Rocco’s “Borrowed” Pop-Up',
+      specialty: '“FOUND” GOODS',
+      greet: 'Don’t ask where it came from. It came from the trail.',
+      color: '#6B7A70',
+    },
     lines: {
       greet: [
         'It fell off a backpack. Totally legal.',
@@ -250,6 +280,12 @@ export const STATION_THEMES: readonly StationTheme[] = [
     mystery: true,
     // Every station has 6 bundles now (44-phase-12g.md, section 9.2); Rocco's can be packs.
     bundles: { packs: true },
+    popup: {
+      name: 'Rocco’s Random Pop-Up',
+      specialty: 'MYSTERIES',
+      greet: 'Mystery goods! Even I don’t know what’s in them!',
+      color: '#7A4E9E',
+    },
     lines: {
       greet: [
         'Step right up! What’s in the box? Even I don’t know, and I put it there!',
@@ -275,6 +311,12 @@ export const STATION_THEMES: readonly StationTheme[] = [
     focus: { items: DOCTOR },
     blueprints: { items: DOCTOR },
     featured: DOCTOR,
+    popup: {
+      name: 'Dr. Sckhunk’s Trailside Clinic',
+      specialty: 'MEDICINE',
+      greet: 'Trailside checkup! Say ahh. Now buy a bandage.',
+      color: '#3E9C8F',
+    },
     lines: {
       greet: [
         'Okay, kiddo, say ‘ahh.’ Brave hiker! You get a sticker.',
@@ -300,6 +342,12 @@ export const STATION_THEMES: readonly StationTheme[] = [
     focus: { items: HIKING_GEAR },
     blueprints: { items: HIKING_GEAR },
     featured: HIKING_GEAR,
+    popup: {
+      name: 'Bea-R-E-I Trail Outpost',
+      specialty: 'HIKING GEAR',
+      greet: 'Outpost open, hoomhen. Normal hoomhen stuff. Out here.',
+      color: '#5A8F3C',
+    },
     lines: {
       greet: [
         'Be careful out there, fellow hoomhens. Lotta bears around. Big ones. Not me, though.',
@@ -327,6 +375,12 @@ export const STATION_THEMES: readonly StationTheme[] = [
     blueprints: { items: BOOKS },
     featured: BOOKS,
     favoredTrinkets: ['diploma', 'textbook', 'instructionManual'],
+    popup: {
+      name: 'Bearnes and Nobles Book Cart',
+      specialty: 'BOOKS',
+      greet: 'Quiet, please. The book cart is open.',
+      color: '#1F5A44',
+    },
     lines: {
       greet: [
         'Shh. Socks are in Fiction. Wisdom is in Nonfiction.',

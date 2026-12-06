@@ -220,16 +220,25 @@ function decorate(rng: RngState, tile: Tile, biome: BiomeId, first: boolean): vo
   }
 }
 
-function addSideFeatures(rng: RngState, middle: Tile[]): void {
+/**
+ * The Merchant and Traveling Trader. With `merchantEachBiome`, the Merchant's
+ * rolls still happen (so every seed's map stays the same) but it isn't
+ * placed: the biome's pop-up opens on its own (51-past-hikes-pop-up-shops-and-trail-signs.md,
+ * section 2.2).
+ */
+function addSideFeatures(rng: RngState, middle: Tile[], placeMerchant: boolean): void {
   const features: SideFeature[] = ['merchant', 'trader'];
+  // Where the Merchant would have gone: the Trader still can't take it.
+  const unplaced = new Set<TileId>();
   for (const feature of features) {
     const { chance, maxPerSection } = cfg.sideFeatures[feature];
     let placed = 0;
     for (const tile of shuffle(rng, middle)) {
       if (placed >= maxPerSection) break;
-      if (tile.special || tile.feature) continue;
+      if (tile.special || tile.feature || unplaced.has(tile.id)) continue;
       if (roll(rng, chance)) {
-        tile.feature = feature;
+        if (feature === 'merchant' && !placeMerchant) unplaced.add(tile.id);
+        else tile.feature = feature;
         placed += 1;
       }
     }
@@ -354,7 +363,7 @@ export function generateSection(
 
   const lines = makeLines(rng, rows, biome);
   for (const tile of middle) decorate(rng, tile, biome, first);
-  addSideFeatures(rng, middle);
+  addSideFeatures(rng, middle, !DIFFICULTY[difficulty].merchantEachBiome);
   // Wonders are switched off for now (Phase 10.6).
   if (ENABLE_WONDERS) placeWonder(rng, middle, usedWonders);
   placeCards(rng, middle, lines, difficulty);

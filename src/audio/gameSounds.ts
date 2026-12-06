@@ -331,6 +331,10 @@ export function cuesFor(
         addOnce('map.pin');
         addOnce('res.capsSpend');
         break;
+      // The Merchant pops up on a new tile (51, section 2.3).
+      case 'popupNew':
+        addOnce('map.pin');
+        break;
       // The Overlook's reveal spreads the paint (51, section 6.3): the map's reveal, as the hiker lands.
       case 'overlook':
         if (e.tileIds.length) addOnce('map.reveal', walkSec);

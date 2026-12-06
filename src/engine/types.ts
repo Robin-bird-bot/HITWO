@@ -218,6 +218,28 @@ export interface Section {
   infoboard?: { faceUp: string[]; found: TileId[] };
   /** Goggle Maps: every card shows on the map through this phase (a phaseIndex). */
   goggles?: { until: number; cause: string };
+  /** This biome's Merchant: the moving pop-up (51-past-hikes-pop-up-shops-and-trail-signs.md, section 2.3). */
+  popup?: PopupState;
+}
+
+/**
+ * The Merchant's pop-up in a biome: a ranger's version on a tile for a few
+ * days, then packed up for a day, then on another tile with another ranger.
+ * Its stock is the tile's `shop`.
+ */
+export interface PopupState {
+  themeId: StationThemeId;
+  /** Its tile while it's up; null while it's packed up. */
+  tileId: TileId | null;
+  /** The day it opened, and its last day there. */
+  opened: number;
+  until: number;
+  /** While it's packed up: the morning it pops up again. */
+  back?: number;
+  /** The tile it left: it pops up somewhere else. */
+  left?: TileId;
+  /** How many times it has opened in this biome (it seeds the next one's stream). */
+  count: number;
 }
 
 // ── Night events ───────────────────────────────────────────────────────────
@@ -1230,8 +1252,8 @@ export type Action =
   | { type: 'sell'; hikerId: HikerId; itemUid?: string; resource?: ResourceId; count?: number }
   /** A trail Merchant (free): buy one of their cards for the purse; `hikerId` takes it. */
   | { type: 'merchantBuy'; hikerId: HikerId; offerId: string }
-  /** A Traveling Trader (free): give them an item of the type they want for theirs. */
-  | { type: 'trade'; hikerId: HikerId; itemUid: string }
+  /** A Traveling Trader (free): give them an item of the type one trade wants for its item. */
+  | { type: 'trade'; hikerId: HikerId; itemUid: string; tradeIndex: number }
   /** Leave the ranger station: the free night, then the next biome's Trailhead. */
   | { type: 'restAndGo' }
   | { type: 'endPhase' }
@@ -1604,6 +1626,9 @@ export type GameEventBody =
     }
   /** Traded with a Traveling Trader. */
   | { kind: 'traded'; hikerId: HikerId; gave: ItemId; got: ItemId }
+  /** The Merchant's pop-up packs up for the day, or pops up on a tile (51, section 2.3). */
+  | { kind: 'popupGone'; themeId: StationThemeId; tileId: TileId }
+  | { kind: 'popupNew'; themeId: StationThemeId; tileId: TileId }
   /** The free night at the station, and the next section starts. */
   | { kind: 'nextSection'; biome: BiomeId; section: number }
   | { kind: 'sleep'; hikerId: HikerId }
@@ -1891,13 +1916,19 @@ export interface Arrival {
  */
 export type TrailShop =
   | { kind: 'merchant'; offers: (ItemOffer | BlueprintOffer | BundleOffer)[] }
-  | {
-      kind: 'trader';
-      item: ItemInstance;
-      wants: 'tool' | 'clothes' | 'food';
-      /** Who traded, and what the Trader got. */
-      traded?: { hikerId: HikerId; itemId: ItemId };
-    };
+  | { kind: 'trader'; trades: TraderTrade[] };
+
+/**
+ * One of the Traveling Trader's trades (51-past-hikes-pop-up-shops-and-trail-signs.md,
+ * section 3.2): their item, one tier above the biome's, for any 1 item of the
+ * type they want. Each happens once.
+ */
+export interface TraderTrade {
+  item: ItemInstance;
+  wants: 'tool' | 'clothes' | 'food';
+  /** Who traded, and what the Trader got. */
+  traded?: { hikerId: HikerId; itemId: ItemId };
+}
 
 /** Something on a station's counter. */
 interface Offer {
@@ -2027,6 +2058,8 @@ export interface GameState {
   summit?: true;
   /** Station themes already used this run (none repeats). */
   stationThemes?: StationThemeId[];
+  /** The Merchant's pop-ups this run, in order: the next is never the one just before. */
+  popupThemes?: StationThemeId[];
   /**
    * Items the party used up or lost this run, and how often (Rocco's
    * "Borrowed" Boutique). Selling doesn't count.

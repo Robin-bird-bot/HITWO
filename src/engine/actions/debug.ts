@@ -405,7 +405,11 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       if (!tile || tile.kind !== 'normal') return;
       tile.feature = op.feature;
       delete tile.shop;
-      if (state.hikers.some((h) => h.tileId === tile.id && h.status === 'active')) {
+      // The pop-up moves here at once; a Trader waits for someone to arrive.
+      if (
+        op.feature === 'merchant' ||
+        state.hikers.some((h) => h.tileId === tile.id && h.status === 'active')
+      ) {
         rollTrailShop(state, tile);
       }
       pushEvent(state, { kind: 'debug', note: `A ${op.feature} on ${op.tileId}` });

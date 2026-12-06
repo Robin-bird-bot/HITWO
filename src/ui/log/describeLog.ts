@@ -30,6 +30,7 @@ import { safeLines } from '../night/nightLines';
 import { TRAITS } from '../../content/traits';
 import { SLOT_WORDS } from '../items/whatItDoes';
 import { biome } from '../../content/biomes';
+import { STATION_THEME_BY_ID } from '../../content/stations';
 
 export interface LogLine {
   /** The event it describes. */
@@ -675,6 +676,21 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
           tone: 'scavenge',
         });
         break;
+      // The Merchant's pop-up (51-past-hikes-pop-up-shops-and-trail-signs.md, section 2.3).
+      case 'popupGone':
+        lines.push({
+          id: e.id,
+          text: `${popupName(e.themeId)} packed up for the day. It’ll pop up somewhere else tomorrow.`,
+          tone: 'phase',
+        });
+        break;
+      case 'popupNew':
+        lines.push({
+          id: e.id,
+          text: `${popupName(e.themeId)} popped up on the trail!`,
+          tone: 'phase',
+        });
+        break;
       case 'nextSection':
         lines.push({
           id: e.id,
@@ -929,3 +945,7 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
   }
   return lines.slice(-limit);
 }
+
+/** A pop-up's name ("Fancy Finn’s Pop-Up"). */
+const popupName = (themeId: string): string =>
+  STATION_THEME_BY_ID[themeId as keyof typeof STATION_THEME_BY_ID]?.popup.name ?? 'The Merchant';

@@ -9,6 +9,7 @@
  * - Rest & Go: the free night (sheltered sleep, nothing lost, no night event),
  *   then the next morning at the next biome's Trailhead.
  */
+import { startBiomePopup } from '../station/popup';
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content/items';
 import { freshAbundance } from '../abundance';
@@ -256,4 +257,6 @@ export function applyRestAndGo(state: GameState): void {
   delete state.tacticalPicks;
   fireBiomeStart(state);
   startNewDay(state);
+  // The new biome's Merchant pops up (51-past-hikes-pop-up-shops-and-trail-signs.md, section 2.3).
+  startBiomePopup(state);
 }

@@ -23,13 +23,15 @@ const trader = (s: GameState) =>
   s.section.tiles.L?.shop as Extract<TrailShop, { kind: 'trader' }> | undefined;
 
 describe('the Merchant', () => {
-  it('rolls 3 cards the first time someone stands there, at station prices', () => {
+  it('a Merchant tile without stock becomes the pop-up when someone stands there, at station prices', () => {
     const s = fixtureGame({ seed: 4 });
     s.section.tiles.L!.feature = 'merchant';
     expect(s.section.tiles.L?.shop).toBeUndefined();
     const after = run(s, to('L'));
     const offers = merchant(after)?.offers ?? [];
-    expect(offers).toHaveLength(BALANCE.station.merchant.cards);
+    const P = BALANCE.station.popup;
+    expect(offers).toHaveLength(P.items + P.extras);
+    expect(after.section.popup?.tileId).toBe('L');
     for (const o of offers) {
       if (o.kind === 'item') expect(o.price).toBe(itemPrice(o.item.itemId, o.item.quality));
       if (o.kind === 'blueprint') expect(o.price).toBe(blueprintPrice(o.itemId));
@@ -45,7 +47,7 @@ describe('the Merchant', () => {
     }
   });
 
-  it('sells any of the 3, each once, to the hiker who buys it', () => {
+  it('sells any of its cards, each once, to the hiker who buys it', () => {
     for (let seed = 1; seed <= 6; seed++) {
       let s = at('merchant', seed);
       s.caps = 100;
@@ -75,51 +77,69 @@ describe('the Merchant', () => {
 });
 
 describe('the Traveling Trader', () => {
-  it('has an item one tier above the biome, and wants another type', () => {
+  it('has [3] trades: different items one tier above the biome, each wanting another type', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const shop = trader(at('trader', seed));
-      const def = ITEMS[shop!.item.itemId]!;
-      expect(def.tier).toBe(2); // the Meadow is Tier I
-      expect(shop!.wants).not.toBe(def.type);
+      const shop = trader(at('trader', seed))!;
+      expect(shop.trades).toHaveLength(BALANCE.station.traderTrades);
+      for (const t of shop.trades) {
+        const def = ITEMS[t.item.itemId]!;
+        expect(def.tier).toBe(2); // the Meadow is Tier I
+        expect(t.wants).not.toBe(def.type);
+        expect(t.item.quality ?? 3).toBeGreaterThanOrEqual(3);
+      }
+      expect(new Set(shop.trades.map((t) => t.item.itemId)).size).toBe(shop.trades.length);
+      // Three wants, all different.
+      expect(new Set(shop.trades.map((t) => t.wants)).size).toBe(3);
     }
   });
 
-  it('trades once: an item of the wanted type for theirs', () => {
+  it('each trade happens once: an item of its wanted type for theirs; the others stay open', () => {
     let s = at('trader', 3);
     const shop = trader(s)!;
-    const want = { tool: 'shovel', clothes: 'plainShirt', food: 'trailMix' }[shop.wants];
+    const WANT = { tool: 'shovel', clothes: 'plainShirt', food: 'trailMix' } as const;
+    const first = shop.trades[0]!;
+    const want = WANT[first.wants];
     const mine = makeItem(s, want, { quality: 3 });
-    const other = makeItem(s, shop.wants === 'food' ? 'shovel' : 'trailMix', { quality: 3 });
+    const other = makeItem(s, first.wants === 'food' ? 'shovel' : 'trailMix', { quality: 3 });
     hiker(s, 'ash').inventory.bag.push(mine, other);
-    expect(validateAction(s, { type: 'trade', hikerId: 'ash', itemUid: other.uid })).toMatch(
-      /The Trader wants/,
-    );
-    s = run(s, { type: 'trade', hikerId: 'ash', itemUid: mine.uid });
+    const trade = (itemUid: string, tradeIndex = 0): Action => ({
+      type: 'trade',
+      hikerId: 'ash',
+      itemUid,
+      tradeIndex,
+    });
+    expect(validateAction(s, trade(other.uid))).toMatch(/The Trader wants/);
+    s = run(s, trade(mine.uid));
     const bag = hiker(s, 'ash').inventory.bag.map((i) => i.itemId);
-    expect(bag).toContain(shop.item.itemId);
+    expect(bag).toContain(first.item.itemId);
     expect(bag).not.toContain(want);
-    expect(trader(s)?.traded).toEqual({ hikerId: 'ash', itemId: want });
+    expect(trader(s)?.trades[0]?.traded).toEqual({ hikerId: 'ash', itemId: want });
     expect(s.usedOrLost).toBeUndefined();
     const again = makeItem(s, want, { quality: 3 });
     hiker(s, 'ash').inventory.bag.push(again);
-    expect(validateAction(s, { type: 'trade', hikerId: 'ash', itemUid: again.uid })).toBe(
-      'The Trader has already traded.',
-    );
+    expect(validateAction(s, trade(again.uid))).toBe('That trade’s already made.');
+    // The second trade is still open.
+    const second = trader(s)!.trades[1]!;
+    const fits = makeItem(s, WANT[second.wants], { quality: 3 });
+    hiker(s, 'ash').inventory.bag.push(fits);
+    s = run(s, trade(fits.uid, 1));
+    expect(trader(s)?.trades[1]?.traded?.hikerId).toBe('ash');
+    expect(trader(s)?.trades[2]?.traded).toBeUndefined();
   });
 
   it('a worn item comes off for the trade, with room in the bag', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const s = at('trader', seed);
-      if (trader(s)?.wants !== 'clothes') continue;
+      const index = trader(s)?.trades.findIndex((t) => t.wants === 'clothes') ?? -1;
+      if (index < 0) continue;
       const shirt = makeItem(s, 'plainShirt', { quality: 3 });
       hiker(s, 'ash').inventory.equipped.body = shirt;
       const bag = hiker(s, 'ash').inventory.bag;
       while (bag.length < BALANCE.inventory.bagSlots) bag.push(makeItem(s, 'tent'));
-      expect(validateAction(s, { type: 'trade', hikerId: 'ash', itemUid: shirt.uid })).toBe(
-        'Ash’s bag is full.',
-      );
+      const give: Action = { type: 'trade', hikerId: 'ash', itemUid: shirt.uid, tradeIndex: index };
+      expect(validateAction(s, give)).toBe('Ash’s bag is full.');
       bag.pop();
-      const after = run(s, { type: 'trade', hikerId: 'ash', itemUid: shirt.uid });
+      const after = run(s, give);
       expect(hiker(after, 'ash').inventory.equipped.body).toBeUndefined();
       return;
     }

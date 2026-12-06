@@ -31,6 +31,7 @@ import type {
   GameState,
   ItemId,
   ItemOffer,
+  ResourceId,
   SpecialOffer,
   StationSpecialId,
   StationVisit,
@@ -79,7 +80,7 @@ const sellable = (theme: StationTheme) =>
   );
 
 /** The items a focus (or a blueprint pool) stands for. Trinkets only come from the trinket chance. */
-function poolOf(theme: StationTheme, focus: StationFocus): ItemDef[] {
+export function poolOf(theme: StationTheme, focus: StationFocus): ItemDef[] {
   const all = sellable(theme).filter((d) => d.type !== 'trinket');
   if ('type' in focus) return all.filter((d) => d.type === focus.type);
   if ('items' in focus) return all.filter((d) => focus.items.includes(d.id));
@@ -182,11 +183,17 @@ export function makeShopItem(state: GameState, itemId: ItemId) {
   return makeItem(state, itemId, { prefix: 'shop', ...(quality ? { quality } : {}) });
 }
 
-function stockItem(state: GameState, theme: StationTheme, itemId: ItemId, i: number): ItemOffer {
+/** A shop copy of an item on sale: face-down at Rocco's Random Resale. */
+export function stockItem(
+  state: GameState,
+  theme: StationTheme,
+  itemId: ItemId,
+  id: string,
+): ItemOffer {
   const item = makeShopItem(state, itemId);
   // A Mystery Item costs its tier's Quality 3 price, whatever is inside.
   const price = theme.mystery ? itemPrice(itemId, 3) : itemPrice(itemId, qualityOf(item));
-  return { kind: 'item', id: `item-${i}`, item, price, ...(theme.mystery ? { hidden: true } : {}) };
+  return { kind: 'item', id, item, price, ...(theme.mystery ? { hidden: true } : {}) };
 }
 
 function rollItems(state: GameState, theme: StationTheme, checkpoint: number): ItemOffer[] {
@@ -213,7 +220,7 @@ function rollItems(state: GameState, theme: StationTheme, checkpoint: number): I
     if (!itemId) continue;
     taken.add(itemId);
     if (isAboveTier(state, itemId)) above++;
-    out.push(stockItem(state, theme, itemId, i));
+    out.push(stockItem(state, theme, itemId, `item-${i}`));
   }
   return out;
 }
@@ -222,7 +229,7 @@ function rollItems(state: GameState, theme: StationTheme, checkpoint: number): I
 export const isAboveTier = (state: Pick<GameState, 'sectionIndex'>, itemId: ItemId): boolean =>
   (ITEMS[itemId]?.tier ?? 0) > biomeTier(state);
 
-function rollBlueprints(
+export function rollBlueprints(
   state: GameState,
   theme: StationTheme,
   count: number,
@@ -242,15 +249,23 @@ function rollBlueprints(
 function rollBundles(state: GameState, theme: StationTheme): BundleOffer[] {
   const count = theme.bundles?.count ?? S.bundles;
   const resources = shuffle(state.rng, RESOURCES).map((r) => r.id);
-  return Array.from({ length: count }, (_, i): BundleOffer => {
-    const id = `bundle-${i}`;
-    if (theme.bundles?.packs && roll(state.rng, S.packChance)) {
-      const item = makeItem(state, pick(state.rng, PACKS), { prefix: 'shop' });
-      return { kind: 'bundle', id, item, price: S.bundlePrice };
-    }
-    const resource = resources[i % resources.length] ?? 'wood';
-    return { kind: 'bundle', id, resource, count: S.bundleSize, price: S.bundlePrice };
-  });
+  return Array.from({ length: count }, (_, i) =>
+    makeBundle(state, theme, `bundle-${i}`, resources[i % resources.length] ?? 'wood'),
+  );
+}
+
+/** One bundle of a resource, or (sometimes, at Rocco's) a resource pack. */
+export function makeBundle(
+  state: GameState,
+  theme: StationTheme,
+  id: string,
+  resource: ResourceId,
+): BundleOffer {
+  if (theme.bundles?.packs && roll(state.rng, S.packChance)) {
+    const item = makeItem(state, pick(state.rng, PACKS), { prefix: 'shop' });
+    return { kind: 'bundle', id, item, price: S.bundlePrice };
+  }
+  return { kind: 'bundle', id, resource, count: S.bundleSize, price: S.bundlePrice };
 }
 
 function rollSpecial(state: GameState): SpecialOffer | undefined {

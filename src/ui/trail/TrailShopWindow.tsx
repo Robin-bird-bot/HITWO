@@ -216,38 +216,46 @@ function TraderBody({
   here: Hiker[];
   onDispatch(action: Action): boolean;
 }) {
-  const theirs = ITEMS[shop.item.itemId];
+  // The first trade still open (the Trader's own window, with all three, is next).
+  const open = shop.trades.findIndex((t) => !t.traded);
+  const tradeIndex = open < 0 ? shop.trades.length - 1 : open;
+  const trade = shop.trades[tradeIndex]!;
+  const theirs = ITEMS[trade.item.itemId];
   const mine = here.flatMap((h) => {
     const worn = new Set(Object.values(h.inventory.equipped).map((i) => i?.uid));
-    return tradeable(state, h).map((item) => ({ hiker: h, item, worn: worn.has(item.uid) }));
+    return tradeable(state, h, tradeIndex).map((item) => ({
+      hiker: h,
+      item,
+      worn: worn.has(item.uid),
+    }));
   });
   const [chosen, setChosen] = useState<string | null>(mine[0]?.item.uid ?? null);
   const pick = mine.find((m) => m.item.uid === chosen);
   const action: Action | null = pick
-    ? { type: 'trade', hikerId: pick.hiker.id, itemUid: pick.item.uid }
+    ? { type: 'trade', hikerId: pick.hiker.id, itemUid: pick.item.uid, tradeIndex }
     : null;
   const reason = action ? validateAction(state, action) : undefined;
   const small = mine.length > 3;
 
-  if (shop.traded) {
-    const who = state.hikers.find((h) => h.id === shop.traded?.hikerId);
+  if (trade.traded) {
+    const who = state.hikers.find((h) => h.id === trade.traded?.hikerId);
     return (
       <div className={styles.trader}>
         <div className={styles.theirs}>
           <span className={styles.kicker}>THEIR ITEM</span>
           <div className={styles.stamped}>
             <div className={styles.faded}>
-              <ItemCard itemId={shop.item.itemId} item={shop.item} width={190} />
+              <ItemCard itemId={trade.item.itemId} item={trade.item} width={190} />
             </div>
             <span className={counter.sold}>TRADED</span>
           </div>
         </div>
         <div className={styles.yours}>
           <p className={styles.done}>
-            {who?.name ?? 'Someone'} traded the {ITEMS[shop.traded.itemId]?.name} for the{' '}
+            {who?.name ?? 'Someone'} traded the {ITEMS[trade.traded.itemId]?.name} for the{' '}
             {theirs?.name}.
           </p>
-          <p className={styles.small}>That was the Trader’s one trade. Safe travels!</p>
+          <p className={styles.small}>The Trader’s all traded out.</p>
         </div>
       </div>
     );
@@ -259,19 +267,19 @@ function TraderBody({
         <span className={styles.kicker}>THEIR ITEM</span>
         <Previewable
           className={styles.cardWrap}
-          content={{ kind: 'item', itemId: shop.item.itemId, item: shop.item }}
+          content={{ kind: 'item', itemId: trade.item.itemId, item: trade.item }}
         >
-          <ItemCard itemId={shop.item.itemId} item={shop.item} width={190} />
+          <ItemCard itemId={trade.item.itemId} item={trade.item} width={190} />
         </Previewable>
       </div>
       <span className={styles.swap} aria-hidden="true">
         ⇄
       </span>
       <div className={styles.yours}>
-        <span className={styles.kicker}>FOR ANY 1 {WANTS_WORD[shop.wants]} ITEM</span>
+        <span className={styles.kicker}>FOR ANY 1 {WANTS_WORD[trade.wants]} ITEM</span>
         {mine.length === 0 ? (
           <p className={styles.none}>
-            Nobody here has {shop.wants === 'clothes' ? 'any clothes' : `a ${shop.wants} item`} to
+            Nobody here has {trade.wants === 'clothes' ? 'any clothes' : `a ${trade.wants} item`} to
             trade. Items in bags and worn ones both count.
           </p>
         ) : (
