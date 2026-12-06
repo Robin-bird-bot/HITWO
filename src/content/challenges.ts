@@ -167,7 +167,8 @@ const OPPORTUNITIES: ChallengeDef[] = [
     game: 'cocoaCounter',
     art: false,
     biomes: ['alpine', 'glacierFields'],
-    text: 'Warm up the cold: slide cocoa down the counters for Morale and Energy.',
+    // Rebuilt Dec 6: the words are 50-game-text.md's (card:cocoa-counter:text).
+    text: 'Warm up the cold: brew the right cocoa and slide it down the counters.',
   }),
   opGame({
     name: 'Campfire Sing-Along',

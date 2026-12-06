@@ -34,6 +34,7 @@ import {
   WASD,
 } from './common';
 import type { GamePopup, IfFail } from './types';
+import type { MinigameSettings } from '../types';
 
 const MG = BALANCE.minigames;
 
@@ -102,32 +103,47 @@ export const RACCOON_CARDS_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Cocoa Counter ──────────────────────────────────────────────────────────
+// ── Cocoa Counter (rebuilt: 50, section 6, and 50-game-text.md) ────────────
 
 const CC = MG.cocoaCounter;
 
+/** "Some patrons want one kind, some want either of two, …": the wishes the tier has (section 6.4). */
+function wishLine(s: MinigameSettings): string {
+  const w = CC.tiers[tierIn(s)].wishes;
+  const parts = [
+    w.one && 'want one kind',
+    w.either && 'want either of two',
+    w.any && 'want any',
+    w.several && 'want several',
+  ].filter((p): p is string => !!p);
+  if (parts.length < 2) return `Some patrons ${parts[0] ?? 'want any'}.`;
+  return `Some patrons ${parts.slice(0, -1).join(', some ')}, and some ${parts.at(-1)}.`;
+}
+
 export const COCOA_COUNTER_POPUP: GamePopup = {
-  howToPlay: (s) =>
+  howToPlay: () =>
     phrases(
-      `Cold hikers and critters shuffle down the counters toward your cocoa pot. Slide a mug down their counter to warm them up. **${CC.misses} misses end your shift: a mug that slides off the end, or someone who reaches the pot still cold.** Serve ${CC.served.small}, ${CC.served.medium} or ${CC.served.big} for Morale and Energy. ${seconds(CC.tiers[tierIn(s)].clockSec).toLowerCase()} each.`,
+      `Cold hikers and critters come in and wait at the counters, each wanting a kind of cocoa. Walk the aisle to the pots, take mugs, and slide them down the counters. Your mugs go in the order you took them. **A mug nobody wants, or someone who reaches you still cold, is a miss. ${CC.misses} misses end your shift.**`,
     ),
-  rules: (s) => rulesOf(CC.tiers[tierIn(s)].counters > 3 && line('A fourth counter.', fromTier(3))),
+  rules: (s) =>
+    rulesOf(
+      line('Pots brew on their own, faster while you hold the button there.'),
+      line(wishLine(s)),
+    ),
   controls: [
-    { action: 'CHANGE COUNTER', inputs: [...key('↑', '↓'), OR, ...key('W', 'S')] },
-    tapRow('SLIDE A MUG', 'SPACE'),
+    { action: 'WALK', inputs: [...key('↑', '↓'), OR, ...key('W', 'S'), OR, finger('Drag')] },
+    // The words doc's second part: take a mug (hold to brew faster) or slide your next mug.
+    // One short label (the column is 66 wide), so the pop-up's left column fits.
+    { action: 'MUG', inputs: [...key('SPACE'), OR, mouse('Click'), OR, finger('Tap')] },
   ],
   chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,
   bars: (s) => {
-    const c = CC.tiers[tierIn(s)].clockSec;
+    const pot = numOr(s, 'potMax', CC.potMax);
+    const tray = numOr(s, 'trayMax', CC.trayMax);
     return [
-      timeBar(
-        'clock',
-        'SHIFT',
-        c,
-        c,
-        mostOver((t) => CC.tiers[t].clockSec),
-      ),
+      countBar('potMax', 'MUGS A POT HOLDS', pot, pot, CC.most.potMax),
+      countBar('trayMax', 'MUGS YOU CAN CARRY', tray, tray, CC.most.trayMax),
     ];
   },
   options: () => [],
