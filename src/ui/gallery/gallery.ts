@@ -288,7 +288,10 @@ export function playHikerIds({
 }
 
 /** The pass's party in a minigame: its favorite and three more, in their spots' colors (as in a run). */
-export function partyHikers(pass: Pick<TrailPass, 'favorite' | 'unlocked'>): MinigameHiker[] {
+export function partyHikers(pass: {
+  favorite: string;
+  record: Pick<TrailPass['record'], 'unlocked'>;
+}): MinigameHiker[] {
   const ids = playHikerIds({
     dev: false,
     testing: [],

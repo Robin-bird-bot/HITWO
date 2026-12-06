@@ -22,10 +22,12 @@ export interface RosterHiker extends HikerSetup {
   /** One of the 10 available from the start. */
   starter?: true;
   /**
-   * Locked (Phase 10.7): only the hikers with Skill Trails can be picked. A
-   * locked hiker keeps their data as it is until their trees come (10.7b).
+   * WIP (Phase 10.7; 49-tutorial-gallery-and-rewards.md, section 3): no Skill
+   * Trails yet, so they can't be picked, not even with a key. A WIP hiker
+   * keeps their data as it is until their trees come (10.7b). Worked out from
+   * the trees, so they become Locked (and keyable) when their trees land.
    */
-  locked?: true;
+  wip?: true;
   /** A variant: the hiker it's a version of. */
   variantOf?: string;
   /**
@@ -537,13 +539,13 @@ function householdsOf(h: RosterHiker): HouseholdId[] {
 export const ROSTER: readonly RosterHiker[] = ENTRIES.map((h) => ({
   ...h,
   households: householdsOf(h),
-  ...(DESIGNED_HIKERS.includes(h.id) ? {} : { locked: true as const }),
+  ...(DESIGNED_HIKERS.includes(h.id) ? {} : { wip: true as const }),
 }));
 
-/** Can this hiker be picked? Only the hikers with Skill Trails, for now. */
+/** Is this hiker playable at all? Only the hikers with Skill Trails (not WIP). Keys are hikerLocks.ts. */
 export const isPlayable = (id: string): boolean => {
   const h = ROSTER_BY_ID.get(id);
-  return !!h && !h.locked;
+  return !!h && !h.wip;
 };
 
 export const ROSTER_BY_ID: ReadonlyMap<string, RosterHiker> = new Map(ROSTER.map((h) => [h.id, h]));
@@ -569,7 +571,7 @@ export const canJoin = (party: readonly string[], id: string): boolean =>
  * game"): the first four starters. TODO(wyatt): first guess.
  */
 export const DEFAULT_PARTY: readonly RosterHiker[] = ROSTER.filter(
-  (h) => h.starter && !h.locked,
+  (h) => h.starter && !h.wip,
 ).slice(0, 4);
 
 /** Whose recordings a hiker's voice plays: a man's or woman's, or their family's. */

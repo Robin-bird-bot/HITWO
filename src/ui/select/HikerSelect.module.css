@@ -46,6 +46,7 @@
 
 .back,
 .random,
+.keys,
 .start {
   height: 44px;
   border-radius: 11px;
@@ -55,7 +56,8 @@
 }
 
 .back,
-.random {
+.random,
+.keys {
   padding: 0 18px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: transparent;
@@ -69,6 +71,7 @@
 }
 
 .back:hover,
+.keys:hover,
 .random:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.08);
 }
@@ -94,6 +97,7 @@
 
 .back:focus-visible,
 .random:focus-visible,
+.keys:focus-visible,
 .start:focus-visible,
 .chip:focus-visible,
 .removeButton:focus-visible {
@@ -1285,6 +1289,277 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pickHint {
+    animation: none;
+  }
+}
+
+/*
+ * Character Keys (49-tutorial-gallery-and-rewards.md, section 3): KEYS ∞,
+ * key mode, the padlock and the WIP stamp, and the unlock.
+ */
+.keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #e9b44c;
+  border-color: rgba(233, 180, 76, 0.55);
+}
+
+.infinity {
+  width: 22px;
+  height: 11px;
+  margin-left: -2px;
+}
+
+.keys[aria-pressed='true'] {
+  background: #e9b44c;
+  color: #1d2220;
+}
+
+.keys[aria-pressed='true']:hover {
+  background: #f2c262;
+}
+
+/* The banner over the list in key mode. */
+.keyBanner {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  top: 470px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 20px;
+  border-radius: 10px;
+  background: #e9b44c;
+  color: #1d2220;
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+/* Key mode: the spots dim with the rest. */
+.screen[data-key-mode] .spots {
+  opacity: 0.4;
+}
+
+/* "Cody has joined your hikers!" */
+.joined {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  top: 470px;
+  transform: translateX(-50%);
+  height: 42px;
+  padding: 0 22px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  background: #2e7d6b;
+  color: #ffffff;
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  letter-spacing: 0.05em;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  animation: joinedIn 2.6s ease-out both;
+}
+
+@keyframes joinedIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  10%,
+  85% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* A Locked card: a padlock over the silhouette. */
+.cellCard[data-lock] {
+  cursor: pointer;
+}
+
+.padlock {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 112px;
+  width: 64px;
+  height: 77px;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
+  pointer-events: none;
+}
+
+.padlock svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* A WIP card: a stamp instead of the padlock. */
+.wipStamp {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 128px;
+  transform: translateX(-50%) rotate(-12deg);
+  padding: 4px 14px;
+  border: 4px solid #c9c2b2;
+  border-radius: 8px;
+  color: #c9c2b2;
+  font-family: var(--font-pixel);
+  font-size: 30px;
+  letter-spacing: 0.12em;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.wipNote {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 214px;
+  width: 220px;
+  transform: translateX(-50%);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #1d2220;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #f1eadb;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+  animation: joinedIn 2.6s ease-out both;
+}
+
+.cellCard[data-shake='0'] {
+  animation: lockShakeA 0.4s;
+}
+
+.cellCard[data-shake='1'] {
+  animation: lockShakeB 0.4s;
+}
+
+@keyframes lockShakeA {
+  20%,
+  60% {
+    transform: translateX(-7px);
+  }
+  40%,
+  80% {
+    transform: translateX(7px);
+  }
+}
+
+@keyframes lockShakeB {
+  20%,
+  60% {
+    transform: translateX(-7px);
+  }
+  40%,
+  80% {
+    transform: translateX(7px);
+  }
+}
+
+/* Key mode: Locked cards glow, with a keyhole. */
+.cellCard[data-key-glow] {
+  opacity: 1;
+  border-radius: 15px;
+  box-shadow:
+    0 0 0 3px #e9b44c,
+    0 0 26px 6px rgba(233, 180, 76, 0.75);
+  animation: keyGlow 1.4s ease-in-out infinite;
+}
+
+@keyframes keyGlow {
+  50% {
+    box-shadow:
+      0 0 0 3px #f2c262,
+      0 0 38px 10px rgba(233, 180, 76, 0.95);
+  }
+}
+
+.keyhole {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  top: 214px;
+  width: 22px;
+  height: 34px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 9px, #1d2220 8px, transparent 8.5px),
+    linear-gradient(#1d2220, #1d2220) 50% 100% / 10px 22px no-repeat;
+  filter: drop-shadow(0 0 4px #e9b44c);
+}
+
+/* The unlock: the shackle springs open, the padlock falls away, the card turns over. */
+.cellCard[data-unlocking] {
+  opacity: 1;
+  animation: unlockTurn 0.6s ease-in-out;
+}
+
+@keyframes unlockTurn {
+  0%,
+  20% {
+    transform: perspective(900px) rotateY(0deg);
+  }
+  50% {
+    transform: perspective(900px) rotateY(90deg);
+  }
+  100% {
+    transform: perspective(900px) rotateY(0deg);
+  }
+}
+
+.padlock[data-falling] {
+  animation: padlockFall 0.45s ease-in forwards;
+}
+
+.padlock[data-falling] [data-shackle] {
+  transform-origin: 29px 22px;
+  animation: shackleOpen 0.15s ease-out forwards;
+}
+
+@keyframes padlockFall {
+  0% {
+    transform: translateX(-50%) translateY(0);
+  }
+  25% {
+    transform: translateX(-50%) translateY(-12px) rotate(-6deg);
+  }
+  100% {
+    transform: translateX(-50%) translateY(180px) rotate(28deg);
+    opacity: 0;
+  }
+}
+
+@keyframes shackleOpen {
+  to {
+    transform: translateY(-7px) rotate(32deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cellCard[data-key-glow],
+  .cellCard[data-shake],
+  .cellCard[data-unlocking],
+  .padlock[data-falling] {
     animation: none;
   }
 }

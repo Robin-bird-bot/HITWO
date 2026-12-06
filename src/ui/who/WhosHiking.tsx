@@ -13,13 +13,8 @@ import { useEffect, useRef, useState, type CSSProperties, type Ref } from 'react
 import { createPortal } from 'react-dom';
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
-import {
-  passHikerIds,
-  freeColor,
-  nextNo,
-  type PassInput,
-  type TrailPass,
-} from '../../store/passes';
+import { readyHikerIds } from '../../content/hikerLocks';
+import { freeColor, nextNo, type PassInput, type TrailPass } from '../../store/passes';
 import { passStore, usePasses } from '../app/gameStore';
 import { useReducedMotion } from '../app/useReducedMotion';
 import parch from '../parchment/parchment.module.css';
@@ -169,7 +164,7 @@ export function WhosHiking({ fadeIn, onPicked }: WhosHikingProps) {
   };
 
   const startInput = (): PassInput => {
-    const ids = passHikerIds({ unlocked: 'all' });
+    const ids = readyHikerIds();
     return {
       name: '',
       color: freeColor(list),

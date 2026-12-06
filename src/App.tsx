@@ -254,6 +254,12 @@ function Screens() {
         <Stage backdrop={<SelectBackground />}>
           <HikerSelect
             remembered={selection}
+            keys={{
+              // Character Keys (49, section 3): this pass's unlocks; dev mode opens every Locked hiker.
+              unlocked: active?.record.unlocked ?? [],
+              dev: debugEnabled(),
+              onUnlock: (id) => active && passStore.unlockHiker(active.id, id),
+            }}
             onStart={(hikers, picked) => {
               setSelection(picked);
               pack(hikers);

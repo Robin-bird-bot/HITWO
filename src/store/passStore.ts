@@ -18,6 +18,7 @@ import {
   makePass,
   meetGame,
   seeCards,
+  unlockHiker,
   putPass,
   readPasses,
   readSlotText,
@@ -70,6 +71,8 @@ export interface PassStore {
   peekSlot(passId: string, slot: SlotIndex): LoadResult;
   /** Deletes one slot's hike; the pass's record stays (47, section 15.3). */
   clearSlot(passId: string, slot: SlotIndex): void;
+  /** A key opened a Locked hiker on this pass (49, section 3.3). */
+  unlockHiker(passId: string, hikerId: string): void;
   /** The game store's hooks: they keep the record. */
   readonly gameHooks: GameStoreHooks;
 }
@@ -172,6 +175,9 @@ export function createPassStore({
     },
     clearSlot(passId, slot) {
       commit(clearSlot(storage, list, passId, slot));
+    },
+    unlockHiker(passId, hikerId) {
+      update(passId, (p) => unlockHiker(p, hikerId));
     },
     peekSlot(passId, slot) {
       const text = readSlotText(storage, passId, slot);

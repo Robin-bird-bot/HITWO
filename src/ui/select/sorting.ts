@@ -23,6 +23,7 @@
  */
 import { CLASS_COLORS, CLASS_NAMES } from '../../content/classes';
 import { MORALE_TYPES } from '../../content/moraleTypes';
+import type { HikerLock } from '../../content/hikerLocks';
 import { HOUSEHOLDS, ROSTER, type RosterHiker } from '../../content/roster';
 import { TREES_BY_HIKER } from '../../content/trails/trees';
 import {
@@ -155,9 +156,22 @@ export interface ListOptions {
   group: GroupId;
   perPath: boolean;
   hidden?: ReadonlySet<string>;
-  /** SHOW LOCKED: off leaves locked hikers out of everything. */
+  /** SHOW LOCKED: off leaves Locked and WIP hikers out of everything. */
   showLocked?: boolean;
+  /**
+   * Each hiker's lock on the pass (49-tutorial-gallery-and-rewards.md,
+   * section 3): Locked and WIP hikers sort last and show one card. Without
+   * it, only WIP hikers are locked.
+   */
+  lock?: LockFn;
 }
+
+/** A hiker's lock on the pass playing. */
+export type LockFn = (id: string) => HikerLock;
+
+/** With no pass: only WIP hikers are locked. */
+const WIP_ONLY: LockFn = (id) => (ROSTER.find((h) => h.id === id)?.wip ? 'wip' : 'open');
+const LOCK_RANK: Readonly<Record<HikerLock, number>> = { open: 0, locked: 1, wip: 2 };
 
 /** Species, in this order (Humans, Dogs, Cats, Plush), with the prototype's colors. */
 export const SPECIES: Readonly<Record<Family, { name: string; color: string }>> = {
@@ -181,12 +195,12 @@ const NOT_SET = { key: 'none', name: 'Not set yet', color: '#6B6F78' };
 
 /** A designed hiker's paths: each tree's id and class. */
 const pathsOf = (h: RosterHiker) =>
-  h.locked ? [] : (TREES_BY_HIKER.get(h.id)?.trees.map((t) => ({ id: t.id, cls: t.cls })) ?? []);
-/** Classes a hiker has paths in (a locked hiker: their classes). */
+  h.wip ? [] : (TREES_BY_HIKER.get(h.id)?.trees.map((t) => ({ id: t.id, cls: t.cls })) ?? []);
+/** Classes a hiker has paths in (a WIP hiker: their classes). */
 const classesOf = (h: RosterHiker): readonly ClassId[] =>
-  h.locked || !TREES_BY_HIKER.has(h.id) ? (h.classes ?? []) : pathsOf(h).map((p) => p.cls);
+  h.wip || !TREES_BY_HIKER.has(h.id) ? (h.classes ?? []) : pathsOf(h).map((p) => p.cls);
 const moraleOf = (h: RosterHiker): MoraleTypeId | undefined =>
-  h.locked ? undefined : TREES_BY_HIKER.get(h.id)?.moraleType;
+  h.wip ? undefined : TREES_BY_HIKER.get(h.id)?.moraleType;
 
 /** Unlock order: the collector's number, then the locked hikers in roster order. */
 export function unlockRank(h: RosterHiker): number {
@@ -203,9 +217,15 @@ const COMPARE: Record<OrderId, (a: RosterHiker, b: RosterHiker) => number> = {
     FAMILY_IDS.indexOf(a.family) - FAMILY_IDS.indexOf(b.family) || unlockRank(a) - unlockRank(b),
 };
 
-/** Sorted by ORDER, with locked hikers at the end. */
-export function ordered(list: readonly RosterHiker[], order: OrderId): RosterHiker[] {
-  return [...list].sort((a, b) => Number(!!a.locked) - Number(!!b.locked) || COMPARE[order](a, b));
+/** Sorted by ORDER, with Locked hikers after the open ones and WIP hikers at the end. */
+export function ordered(
+  list: readonly RosterHiker[],
+  order: OrderId,
+  lock: LockFn = WIP_ONLY,
+): RosterHiker[] {
+  return [...list].sort(
+    (a, b) => LOCK_RANK[lock(a.id)] - LOCK_RANK[lock(b.id)] || COMPARE[order](a, b),
+  );
 }
 
 interface Draft {
@@ -270,10 +290,10 @@ function drafts(group: GroupId): Draft[] {
   }
 }
 
-/** A hiker's cards in a group: one, or one per path (only this class's in a class group). */
-function cardsOf(h: RosterHiker, perPath: boolean, cls?: ClassId): ListEntry[] {
+/** A hiker's cards in a group: one, or one per path (only this class's in a class group). A locked hiker: one. */
+function cardsOf(h: RosterHiker, perPath: boolean, open: boolean, cls?: ClassId): ListEntry[] {
   const paths = pathsOf(h);
-  if (!paths.length) return [{ key: h.id, hiker: h }];
+  if (!paths.length || !open) return [{ key: h.id, hiker: h }];
   const here = cls ? paths.filter((p) => p.cls === cls) : paths;
   if (perPath) return here.map((p) => ({ key: `${h.id}:${p.id}`, hiker: h, start: p.id }));
   const outline = cls ? here[0]?.id : undefined;
@@ -283,13 +303,19 @@ function cardsOf(h: RosterHiker, perPath: boolean, cls?: ClassId): ListEntry[] {
 /** The list's groups (none hidden) and the strip's categories, in order. Empty groups are left out. */
 export function listHikers(
   everyone: readonly RosterHiker[],
-  { order, group, perPath, hidden = new Set(), showLocked = true }: ListOptions,
+  { order, group, perPath, hidden = new Set(), showLocked = true, lock = WIP_ONLY }: ListOptions,
 ): { groups: HikerGroup[]; categories: Category[] } {
-  const list = showLocked ? everyone : everyone.filter((h) => !h.locked);
+  const isOpen = (h: RosterHiker) => lock(h.id) === 'open';
+  const list = showLocked ? everyone : everyone.filter(isOpen);
   const all = drafts(group);
   if (!all.length) {
     return {
-      groups: [{ key: 'all', cards: ordered(list, order).flatMap((h) => cardsOf(h, perPath)) }],
+      groups: [
+        {
+          key: 'all',
+          cards: ordered(list, order, lock).flatMap((h) => cardsOf(h, perPath, isOpen(h))),
+        },
+      ],
       categories: [],
     };
   }
@@ -298,14 +324,16 @@ export function listHikers(
   for (const d of all) {
     const members = list.filter(d.has);
     if (!members.length) continue;
-    const cards = ordered(members, order).flatMap((h) => cardsOf(h, perPath, d.cls));
+    const cards = ordered(members, order, lock).flatMap((h) =>
+      cardsOf(h, perPath, isOpen(h), d.cls),
+    );
     const category: Category = {
       key: d.key,
       name: d.name,
       color: d.color,
       glyph: d.glyph,
-      hikers: members.filter((h) => !h.locked).length,
-      locked: members.filter((h) => h.locked).length,
+      hikers: members.filter(isOpen).length,
+      locked: members.filter((h) => !isOpen(h)).length,
       cards: cards.length,
     };
     categories.push(category);
@@ -325,8 +353,12 @@ export function categoryCount(c: Pick<Category, 'hikers' | 'locked'>): string {
 }
 
 /** "12 to pick from, 32 locked", and "(hidden)" after it with SHOW LOCKED off. */
-export function pickCount(list: readonly RosterHiker[], showLocked = true): string {
-  const locked = list.filter((h) => h.locked).length;
+export function pickCount(
+  list: readonly RosterHiker[],
+  showLocked = true,
+  lock: LockFn = WIP_ONLY,
+): string {
+  const locked = list.filter((h) => lock(h.id) !== 'open').length;
   return `${list.length - locked} to pick from, ${locked} locked${showLocked ? '' : ' (hidden)'}`;
 }
 

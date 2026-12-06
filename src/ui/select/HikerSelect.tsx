@@ -32,6 +32,12 @@
  *   sideways with arrows at its ends; the strip's chips are circles (a click
  *   goes to the row, × hides it, + brings it back); SHOW LOCKED leaves locked
  *   hikers out; and past the strip a sidebar rings the row in view.
+ * - Character Keys (49-tutorial-gallery-and-rewards.md, section 3): six
+ *   hikers are open from the start; the other hikers with Skill Trails are
+ *   Locked (a silhouette with a padlock) until a key opens them on this pass,
+ *   and hikers without Skill Trails are WIP (a WIP stamp; never pickable).
+ *   KEYS ∞ beside RANDOM turns on key mode; clicking a Locked hiker (in key
+ *   mode or not) asks UNLOCK / CANCEL. Dev mode opens every Locked hiker.
  */
 import { sfx } from '../../audio/engine';
 import {
@@ -47,6 +53,7 @@ import {
 } from 'react';
 import { BALANCE } from '../../config/balance';
 import { PARTY_COLORS } from '../../content/partyColors';
+import { lockOf, type HikerLock } from '../../content/hikerLocks';
 import { ROSTER, ROSTER_BY_ID } from '../../content/roster';
 import { useDeviceSetting } from '../app/deviceSetting';
 import { useReducedMotion } from '../app/useReducedMotion';
@@ -61,6 +68,7 @@ import { PathsContext } from '../hikers/pathsContext';
 import { Icon } from '../icons/Icon';
 import { Glyph } from '../trails/classGlyphs';
 import { CLASS_GLYPHS, MORALE_GLYPHS } from '../trails/glyphPaths';
+import { ParchConfirm } from '../parchment/ParchWindow';
 import { PreviewLayer } from '../preview/PreviewLayer';
 import { useStage } from '../stage/StageContext';
 import { PathsWindow } from './PathsWindow';
@@ -121,12 +129,26 @@ export interface Selection {
   starts: Starts;
 }
 
+/** What Hiker Select needs from the pass: its unlocks, dev mode, and a way to unlock (49, section 3). */
+export interface Keys {
+  /** The Locked hikers this pass has opened. */
+  unlocked: readonly string[];
+  /** Dev mode (`?debug`): every Locked hiker is open. */
+  dev: boolean;
+  /** A key opened this hiker. */
+  onUnlock(id: string): void;
+}
+
+const NO_KEYS: Keys = { unlocked: [], dev: false, onUnlock: () => undefined };
+
 export function HikerSelect({
   remembered,
+  keys = NO_KEYS,
   onStart,
   onBack,
 }: {
   remembered?: Selection | null;
+  keys?: Keys;
   /** The run's hikers, in spot order, in their spot colors. */
   onStart(hikers: HikerSetup[], selection: Selection): void;
   onBack(): void;
@@ -134,22 +156,78 @@ export function HikerSelect({
   return (
     <PreviewLayer>
       <DragLayer>
-        <SelectScreen remembered={remembered ?? null} onStart={onStart} onBack={onBack} />
+        <SelectScreen
+          remembered={remembered ?? null}
+          keys={keys}
+          onStart={onStart}
+          onBack={onBack}
+        />
       </DragLayer>
     </PreviewLayer>
   );
 }
 
+/** The key's glyph, for KEYS and key mode. */
+function KeyIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="7" cy="12" r="4.5" fill="none" stroke="currentColor" strokeWidth="2.5" />
+      <path d="M11 12h11M18 12v4M21 12v3" stroke="currentColor" strokeWidth="2.5" fill="none" />
+    </svg>
+  );
+}
+
+/** A padlock: its shackle opens when the hiker is unlocked. */
+function Padlock() {
+  return (
+    <svg viewBox="0 0 40 48" aria-hidden="true">
+      <path
+        data-shackle
+        d="M11 22v-8a9 9 0 0 1 18 0v8"
+        fill="none"
+        stroke="#e9b44c"
+        strokeWidth="5"
+        strokeLinecap="round"
+      />
+      <rect
+        x="4"
+        y="21"
+        width="32"
+        height="25"
+        rx="5"
+        fill="#e9b44c"
+        stroke="#1d2220"
+        strokeWidth="2.5"
+      />
+      <circle cx="20" cy="31" r="3.5" fill="#1d2220" />
+      <rect x="18.5" y="32" width="3" height="7" rx="1.5" fill="#1d2220" />
+    </svg>
+  );
+}
+
+const LOCKED_TIP = 'Locked. Use a key to unlock this hiker.';
+const WIP_TIP = 'Work in progress: this hiker’s Skill Trails aren’t in the game yet.';
+/** The unlock: the padlock pops and falls, and the card flips over to the hiker (~600 ms). */
+const UNLOCK_MS = 600;
+
 function SelectScreen({
   remembered,
+  keys,
   onStart,
   onBack,
 }: {
   remembered: Selection | null;
+  keys: Keys;
   onStart(hikers: HikerSetup[], selection: Selection): void;
   onBack(): void;
 }) {
-  const [party, setParty] = useState<Party>(remembered?.party ?? EMPTY_PARTY);
+  const { unlocked, dev, onUnlock } = keys;
+  const lock = useCallback((id: string) => lockOf(id, unlocked, dev), [unlocked, dev]);
+  const isOpen = useCallback((id: string) => lock(id) === 'open', [lock]);
+  // A remembered party (TRY AGAIN) keeps only hikers this pass can pick.
+  const [party, setParty] = useState<Party>(
+    () => remembered?.party.map((id) => (id && isOpen(id) ? id : null)) ?? EMPTY_PARTY,
+  );
   const [starts, setStarts] = useState<Starts>(remembered?.starts ?? {});
   /** A card from BY STARTING TRAIT brings its start along. */
   const withStart = (hikerId: string, start?: string) => {
@@ -162,12 +240,75 @@ function SelectScreen({
   const hiddenJson = useDeviceSetting(HIDDEN_GROUPS);
   const hidden = useMemo(() => hiddenFor(hiddenJson, grouping), [hiddenJson, grouping]);
   const { groups, categories } = useMemo(
-    () => listHikers(ROSTER, { order, group: grouping, perPath, hidden, showLocked }),
-    [order, grouping, perPath, hidden, showLocked],
+    () => listHikers(ROSTER, { order, group: grouping, perPath, hidden, showLocked, lock }),
+    [order, grouping, perPath, hidden, showLocked, lock],
   );
+  /**
+   * Character Keys (49, section 3.3): key mode, the hiker asked about, the
+   * one being unlocked (the padlock falls, then the card turns), the
+   * "has joined" note, and a WIP card's note.
+   */
+  const [keyMode, setKeyMode] = useState(false);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [unlocking, setUnlocking] = useState<{ id: string; card: boolean } | null>(null);
+  const [joined, setJoined] = useState<{ text: string; n: number } | null>(null);
+  const [wipNote, setWipNote] = useState<{ id: string; n: number } | null>(null);
+  const unlockTimers = useRef<number[]>([]);
+  useEffect(() => () => unlockTimers.current.forEach((t) => window.clearTimeout(t)), []);
+  useEffect(() => {
+    if (!joined) return;
+    const t = window.setTimeout(() => setJoined(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [joined]);
+  useEffect(() => {
+    if (!wipNote) return;
+    const t = window.setTimeout(() => setWipNote(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [wipNote]);
+  // Esc leaves key mode (the unlock question has its own Esc).
+  useEffect(() => {
+    if (!keyMode || asking) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setKeyMode(false);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [keyMode, asking]);
+  const unlockNow = (id: string) => {
+    setAsking(null);
+    setKeyMode(false);
+    sfx('ui.unlock');
+    const done = () => {
+      onUnlock(id);
+      setUnlocking(null);
+      setJoined((j) => ({ text: `${nameOf(id)} has joined your hikers!`, n: (j?.n ?? 0) + 1 }));
+    };
+    if (reduced) {
+      done();
+      return;
+    }
+    setUnlocking({ id, card: false });
+    unlockTimers.current.push(
+      window.setTimeout(() => setUnlocking({ id, card: true }), UNLOCK_MS / 2),
+      window.setTimeout(done, UNLOCK_MS),
+    );
+  };
+  /** A Locked card asks to unlock; a WIP card shakes and says why. */
+  const pressLocked = (id: string, l: HikerLock) => {
+    if (unlocking) return;
+    if (l === 'locked') setAsking(id);
+    else {
+      sfx('ui.error');
+      setWipNote((w) => ({ id, n: (w?.n ?? 0) + 1 }));
+    }
+  };
   const grouped = categories.length > 0;
   const showDifficulty = useShowDifficulty();
   const listRef = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
   /** A new order or grouping starts the list from the top. */
   const toTop = () => listRef.current?.scrollTo({ top: 0 });
   /**
@@ -176,7 +317,6 @@ function SelectScreen({
    * top), and flash its ribbon gold once.
    */
   const [flash, setFlash] = useState<{ key: string; n: number } | null>(null);
-  const reduced = useReducedMotion();
   const R = BALANCE.ui.selectRows;
   // After the row shows (it may have been hidden), scroll to it.
   useEffect(() => {
@@ -243,11 +383,11 @@ function SelectScreen({
     () => [
       ...new Set(
         groups
-          .flatMap((g) => g.cards.filter((c) => !c.hiker.locked && cardFor(c.hiker.id)?.trees))
+          .flatMap((g) => g.cards.filter((c) => isOpen(c.hiker.id) && cardFor(c.hiker.id)?.trees))
           .map((c) => c.hiker.id),
       ),
     ],
-    [groups],
+    [groups, isOpen],
   );
   const opener = useMemo(
     () => ({
@@ -267,11 +407,11 @@ function SelectScreen({
     return () => window.clearTimeout(t);
   }, [swept]);
   const spots = useDrop('spot', {
-    accepts: (p, arg) => p.kind === 'pick' && canPlace(party, p.hikerId, Number(arg)),
+    accepts: (p, arg) => p.kind === 'pick' && canPlace(party, p.hikerId, Number(arg), isOpen),
     onDrop: (p, arg) => {
       if (p.kind !== 'pick') return;
       if (p.spot === null) sfx('select.add');
-      setParty((q) => place(q, p.hikerId, Number(arg)));
+      setParty((q) => place(q, p.hikerId, Number(arg), isOpen));
       withStart(p.hikerId, p.start);
       setSwept({ id: p.hikerId, to: 'spot' });
     },
@@ -290,7 +430,7 @@ function SelectScreen({
   const pickStart = (id: string, tree: string) => setStarts((s) => toggleStart(s, id, tree));
   const addHiker = (id: string, start?: string) => {
     sfx('select.add');
-    setParty((q) => add(q, id));
+    setParty((q) => add(q, id, isOpen));
     withStart(id, start);
   };
   const removing =
@@ -298,7 +438,17 @@ function SelectScreen({
 
   return (
     <PathsContext.Provider value={opener}>
-      <div ref={screenRef} className={styles.screen} {...away.props()}>
+      <div
+        ref={screenRef}
+        className={styles.screen}
+        data-key-mode={keyMode || undefined}
+        {...away.props()}
+        onClick={(e) => {
+          // Key mode: a click on empty space (not a card or a button) leaves it.
+          const at = e.target as HTMLElement;
+          if (keyMode && !at.closest('[data-lift-key], button, [role="dialog"]')) setKeyMode(false);
+        }}
+      >
         <header className={styles.top}>
           <h1 className={styles.heading}>CHOOSE YOUR HIKERS</h1>
           <p className={styles.help}>
@@ -315,12 +465,32 @@ function SelectScreen({
             className={styles.random}
             disabled={!party.includes(null)}
             onClick={() => {
-              const next = fillRandom(party, Math.random);
+              const next = fillRandom(party, Math.random, isOpen);
               setParty(next);
               setStarts((s) => randomStarts(next, s, Math.random));
             }}
           >
             RANDOM
+          </button>
+          <button
+            type="button"
+            className={styles.keys}
+            aria-pressed={keyMode}
+            aria-label="Keys: infinite. Pick a locked hiker to unlock."
+            data-keys
+            onClick={() => setKeyMode((k) => !k)}
+          >
+            <KeyIcon />
+            KEYS
+            {/* ∞: Edit Undo has no ∞, so it's drawn. */}
+            <svg className={styles.infinity} viewBox="0 0 26 12" aria-hidden="true">
+              <path
+                d="M7 2.2a3.8 3.8 0 1 0 0 7.6c3.2 0 8.8-7.6 12-7.6a3.8 3.8 0 1 1 0 7.6c-3.2 0-8.8-7.6-12-7.6z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+              />
+            </svg>
           </button>
           <button
             type="button"
@@ -370,7 +540,7 @@ function SelectScreen({
 
         <div className={styles.listBar} data-grouped={grouped || undefined}>
           <h2 className={styles.listTitle}>
-            HIKERS <small>· {pickCount(ROSTER, showLocked)}</small>
+            HIKERS <small>· {pickCount(ROSTER, showLocked, lock)}</small>
           </h2>
           <Dropdown
             word="ORDER"
@@ -449,6 +619,11 @@ function SelectScreen({
               up={lifted?.key}
               flash={flash?.key === group.key ? flash.n : undefined}
               showDifficulty={showDifficulty}
+              lock={lock}
+              keyMode={keyMode}
+              unlocking={unlocking}
+              wipNote={wipNote}
+              onLocked={pressLocked}
               onAdd={addHiker}
               onLift={lift}
               onPickStart={pickStart}
@@ -468,6 +643,27 @@ function SelectScreen({
           />
         )}
         {removing && <div className={styles.removeHint}>DROP TO REMOVE</div>}
+        {keyMode && (
+          <div className={styles.keyBanner} role="status">
+            <KeyIcon size={18} />
+            Pick a locked hiker to unlock.
+          </div>
+        )}
+        {joined && (
+          <div key={joined.n} className={styles.joined} role="status">
+            {joined.text}
+          </div>
+        )}
+        {asking && (
+          <ParchConfirm
+            title={`Use a key to unlock ${nameOf(asking)}?`}
+            confirmLabel="UNLOCK"
+            cancelLabel="CANCEL"
+            confirmColor="#2E7D6B"
+            onConfirm={() => unlockNow(asking)}
+            onCancel={() => setAsking(null)}
+          />
+        )}
         {lifted && (
           <LiftedCard
             key={lifted.key}
@@ -888,6 +1084,11 @@ function Group({
   up,
   flash,
   showDifficulty,
+  lock,
+  keyMode,
+  unlocking,
+  wipNote,
+  onLocked,
   onAdd,
   onLift,
   onPickStart,
@@ -906,6 +1107,11 @@ function Group({
   /** Bumped by a chip or the sidebar: the ribbon flashes gold once. */
   flash: number | undefined;
   showDifficulty: boolean;
+  lock(id: string): HikerLock;
+  keyMode: boolean;
+  unlocking: { id: string; card: boolean } | null;
+  wipNote: { id: string; n: number } | null;
+  onLocked(id: string, lock: HikerLock): void;
   onAdd(id: string, start?: string): void;
   onLift(card: Omit<Lifted, 'from'>): void;
   onPickStart(id: string, tree: string): void;
@@ -929,6 +1135,11 @@ function Group({
         }
         up={up === key}
         difficulty={showDifficulty ? entry.hiker.difficulty : undefined}
+        lock={lock(entry.hiker.id)}
+        keyMode={keyMode}
+        unlocking={unlocking?.id === entry.hiker.id ? unlocking : null}
+        wipNote={wipNote?.id === entry.hiker.id ? wipNote.n : undefined}
+        onLocked={(l) => onLocked(entry.hiker.id, l)}
         onAdd={onAdd}
         onPickStart={(tree) => onPickStart(entry.hiker.id, tree)}
         onLift={() =>
@@ -980,6 +1191,11 @@ function ListCard({
   dragged,
   up,
   difficulty,
+  lock,
+  keyMode,
+  unlocking,
+  wipNote,
+  onLocked,
   onAdd,
   onLift,
   onPickStart,
@@ -998,13 +1214,22 @@ function ListCard({
   up: boolean;
   /** Debug only: the hidden difficulty, in the corner. */
   difficulty: number | undefined;
+  /** Open, Locked or WIP on this pass (49, section 3). */
+  lock: HikerLock;
+  /** Key mode: Locked cards glow with a keyhole; the rest dim. */
+  keyMode: boolean;
+  /** Being unlocked: the padlock falls, then (`card`) the hiker shows. */
+  unlocking: { card: boolean } | null;
+  /** A WIP card was clicked: it shakes and says why (bumped each click). */
+  wipNote: number | undefined;
+  onLocked(lock: HikerLock): void;
   onAdd(id: string, start?: string): void;
   onLift(): void;
   onPickStart(tree: string): void;
 }) {
   const hikerId = entry.hiker.id;
   const start = entry.start;
-  const locked = !!entry.hiker.locked;
+  const locked = lock !== 'open' || !!unlocking;
   // A click lifts the card a moment later, unless it's the first of a double-click (add).
   const wait = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(wait.current), []);
@@ -1035,16 +1260,40 @@ function ListCard({
     </span>
   );
   if (locked) {
+    const l: HikerLock = lock === 'open' ? 'locked' : lock;
     return (
       <div className={styles.cell}>
         <div
           className={styles.cellCard}
           data-locked
+          data-lock={l}
+          data-key-glow={(keyMode && l === 'locked') || undefined}
+          data-dim={(keyMode && l === 'wip') || undefined}
+          data-unlocking={unlocking ? (unlocking.card ? 'card' : 'lock') : undefined}
+          data-shake={wipNote !== undefined ? wipNote % 2 : undefined}
           data-lift-key={liftKey}
           data-up={up || undefined}
+          title={l === 'locked' ? LOCKED_TIP : WIP_TIP}
         >
-          <HikerCard hikerId={hikerId} scale={LIST_SCALE} onPress={onLift} />
+          <HikerCard
+            hikerId={hikerId}
+            scale={LIST_SCALE}
+            silhouette={!unlocking?.card}
+            onPress={() => onLocked(l)}
+          />
+          {l === 'locked' && (
+            <span className={styles.padlock} data-falling={unlocking ? true : undefined}>
+              <Padlock />
+            </span>
+          )}
+          {l === 'wip' && <span className={styles.wipStamp}>WIP</span>}
+          {keyMode && l === 'locked' && <span className={styles.keyhole} aria-hidden="true" />}
         </div>
+        {wipNote !== undefined && (
+          <span key={wipNote} className={styles.wipNote} role="status">
+            {WIP_TIP}
+          </span>
+        )}
         {corner}
       </div>
     );
@@ -1054,7 +1303,7 @@ function ListCard({
     <div className={styles.cell}>
       <div
         className={styles.cellCard}
-        data-dim={spot >= 0 || !!inWay || undefined}
+        data-dim={spot >= 0 || !!inWay || keyMode || undefined}
         data-lifted={dragged || undefined}
         data-sweep={sweep || undefined}
         data-lift-key={liftKey}

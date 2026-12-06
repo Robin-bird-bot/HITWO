@@ -66,7 +66,8 @@ describe('46 test 1: making, editing and deleting a pass', () => {
     expect(pass.id).toMatch(/^p_[0-9a-z]{10}$/);
     expect(pass.slots).toEqual([null, null, null]);
     expect(pass.caps).toEqual({ gold: 0, prism: 0 });
-    expect(pass.unlocked).toBe('all');
+    // Character Keys (49, section 3): a new pass has opened nobody yet.
+    expect(pass.record.unlocked).toEqual([]);
     ({ list } = made(list, 'Mom'));
     ({ list } = made(list, 'Grandpa'));
     expect(list.passes.map((p) => p.no)).toEqual([1, 2, 3]);
@@ -353,11 +354,13 @@ describe('46 test 7: a broken passes list', () => {
 });
 
 describe('46 section 3.4: HIKERS n / N', () => {
-  it('counts the hikers a pass can pick out of every hiker', () => {
-    const { n, total } = passHikers({ unlocked: 'all' });
+  it('counts the hikers a pass can pick out of every hiker (the six, and its unlocks: 49)', () => {
+    const { n, total } = passHikers({ record: { unlocked: [] } });
     expect(total).toBe(ROSTER.length);
-    expect(n).toBe(ROSTER.filter((h) => !h.locked).length);
-    expect(n).toBeLessThan(total);
+    expect(n).toBe(6);
+    expect(passHikers({ record: { unlocked: ['cody', 'pearl'] } }).n).toBe(8);
+    // A WIP hiker in the list doesn't count.
+    expect(passHikers({ record: { unlocked: ['pepper'] } }).n).toBe(6);
   });
 });
 
