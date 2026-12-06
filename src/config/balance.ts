@@ -696,9 +696,9 @@ export const BALANCE = {
     /**
      * Items above the biome's tier (its main tier + 1, at most Tier IV): at
      * least this many at a station (focus slots first, then anything) and
-     * among a Merchant's items (51, section 5). TODO(wyatt): station [3], Merchant [2].
+     * among a pop-up's items (51, section 5). TODO(wyatt): station [3], pop-up [2].
      */
-    aboveTier: { station: 3, merchant: 2 },
+    aboveTier: { station: 3, popup: 2 },
     /**
      * Blueprints for sale, from the theme's pool; kept for good.
      * TODO(wyatt): [6] (44-phase-12g.md, section 9.2; was 3).
@@ -755,13 +755,28 @@ export const BALANCE = {
      */
     workbenchFlips: 2,
     /**
-     * A trail Merchant: 3 cards, each an item, a resource bundle or a
-     * blueprint, at station prices and Quality. TODO(wyatt): how likely each.
+     * The Merchant's pop-up (51-past-hikes-pop-up-shops-and-trail-signs.md,
+     * sections 2.3 and 2.4): one per biome, a ranger's own version.
+     * - It stays `stayDays` (the day it opens and the next ones), packs up,
+     *   is gone `goneDays`, then pops up on another tile with another ranger.
+     * - It opens at least `minSteps` from the party, if a tile allows.
+     * - Its cards: `items` from the ranger's focus, then `extras` blueprint
+     *   or bundle, by `extraKinds`.
+     * TODO(wyatt): [3] days, [1] day, [2] steps, [3] items and [1] extra.
      */
-    merchant: { cards: 3, kinds: { item: 2, bundle: 1, blueprint: 1 } },
-    /** A Traveling Trader's item is this many tiers above the biome's (Wyatt, Nov 14), at most `traderMaxTier`. */
+    popup: {
+      stayDays: 3,
+      goneDays: 1,
+      minSteps: 2,
+      items: 3,
+      extras: 1,
+      extraKinds: { blueprint: 1, bundle: 1 } as Record<'blueprint' | 'bundle', number>,
+    },
+    /** A Traveling Trader's items are this many tiers above the biome's (Wyatt, Nov 14), at most `traderMaxTier`. */
     traderTierAbove: 1,
     traderMaxTier: 4,
+    /** The Traveling Trader's trades, each made once (51, section 3.2). TODO(wyatt): [3]. */
+    traderTrades: 3,
   },
   /**
    * Carrying a passed-out hiker (Wyatt, Nov 7: pick up, then carry).
@@ -2350,6 +2365,8 @@ export const BALANCE = {
     narrowCapacity: { min: 1, max: 3 },
     /**
      * Side features attach to non-special middle tiles, at most one of each per section.
+     * The Merchant's roll only counts when the difficulty's `merchantEachBiome`
+     * is off; when it's on, every biome has a pop-up anyway (51, section 2.2).
      * TODO(wyatt): first guess at how often.
      */
     sideFeatures: {

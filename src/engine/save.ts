@@ -4,6 +4,7 @@
  * never throws: a save that can't be read comes back as { ok: false }.
  */
 import { freshScore } from './score';
+import { adoptPopup, startBiomePopup } from './station/popup';
 import { rollTrailShop } from './station/trail';
 import { openStation } from './station/stock';
 import { BALANCE } from '../config/balance';
@@ -27,6 +28,7 @@ import {
   type ItemInstance,
   type NodeType,
   type Tile,
+  type TraderTrade,
   type WeatherState,
 } from './types';
 import { freshWeather } from './weather';
@@ -36,7 +38,7 @@ import { pickSignTargets } from './challenges/trailSign';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 44;
+export const SAVE_VERSION = 45;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -235,7 +237,41 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // 6.1): Trail Signs show tiles now. A save's signs get their picks the way
   // a new biome's do, from their own stream, so nothing else changes.
   43: (save) => signPicks(save),
+  // Dec 6 evening (51, sections 2 and 3): the Merchant is a moving pop-up,
+  // one per biome, and the Trader has three trades. An old Merchant becomes
+  // this biome's pop-up (its stock kept, a random ranger), a biome without
+  // one gets one, and an old Trader's one trade becomes the first.
+  44: (save) => popupShops(save),
 };
+
+/** The pop-up and the Trader's trades, for a save from before them. */
+export function popupShops(save: SaveData): SaveData {
+  const state = save as unknown as GameState;
+  for (const section of [state.section, state.station?.next]) {
+    for (const tile of Object.values(section?.tiles ?? {})) {
+      const shop = tile.shop as unknown;
+      if (!isRecord(shop) || shop.kind !== 'trader' || Array.isArray(shop.trades)) continue;
+      const trade = {
+        item: shop.item,
+        wants: shop.wants,
+        ...(shop.traded ? { traded: shop.traded } : {}),
+      };
+      tile.shop = { kind: 'trader', trades: [trade as TraderTrade] };
+    }
+  }
+  // Mid-biome: its Merchant (or a new one). At a station, the next biome's opens when it starts.
+  if (
+    state.section?.tiles &&
+    !state.section.popup &&
+    !state.station &&
+    typeof state.seed === 'number'
+  ) {
+    const placed = Object.values(state.section.tiles).find((t) => t.feature === 'merchant');
+    if (placed) adoptPopup(state, placed);
+    else startBiomePopup(state, true);
+  }
+  return save;
+}
 
 /** Gives the section's Trail Signs their tiles (a save from before they had any). */
 export function signPicks(save: SaveData): SaveData {

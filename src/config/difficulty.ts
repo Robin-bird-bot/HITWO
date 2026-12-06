@@ -33,6 +33,11 @@ export interface DifficultySettings {
   nightEventChanceMultiplier: number;
   /** Starting kit picks: today's for every level (null means "as now"). */
   startingKitPicks: number | null;
+  /**
+   * Every biome has the Merchant's pop-up (51-past-hikes-pop-up-shops-and-trail-signs.md,
+   * section 2.2). Off: the old random roll decides, and it still moves.
+   */
+  merchantEachBiome: boolean;
 }
 
 /**
@@ -51,6 +56,8 @@ const SAME = {
   appetiteDrainMultiplier: 1,
   nightEventChanceMultiplier: 1,
   startingKitPicks: null,
+  /** TODO(wyatt): on at every level for now; harder levels may turn it off. */
+  merchantEachBiome: true,
 } as const;
 
 export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {

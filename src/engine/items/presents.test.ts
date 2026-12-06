@@ -228,7 +228,7 @@ describe('never in a random pool', () => {
         const shop = tile.shop!;
         const ids =
           shop.kind === 'trader'
-            ? [shop.item.itemId]
+            ? shop.trades.map((t) => t.item.itemId)
             : shop.offers.flatMap((o) => ('item' in o && o.item ? [o.item.itemId] : []));
         expect(ids).not.toContain(PRESENT_ID);
       }

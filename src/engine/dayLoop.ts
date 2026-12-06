@@ -7,6 +7,7 @@
  * conditions tick. Clothing durability and passed-out countdowns join in
  * Phases 7 and 9.
  */
+import { popupMorning } from './station/popup';
 import { openWaiting } from './actions/move';
 import { countSleep } from './counters';
 import { countdownAtCamp } from './health';
@@ -129,6 +130,8 @@ export function startNewDay(state: GameState): void {
   }
   state.scavengedToday = [];
   pushEvent(state, { kind: 'phase', day: state.day, phase: state.phase });
+  // The Merchant's pop-up packs up, or pops up somewhere else (51, section 2.3).
+  popupMorning(state);
   advanceWeather(state);
   // Quirky, Zany, Nosework and Moody change for the day, before the morning's traits.
   rollDailyTraits(state);

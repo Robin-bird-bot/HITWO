@@ -75,7 +75,9 @@ describe('generateSection over 1,000 seeds', () => {
     expect(tiles.some((t) => t.nodes.some((n) => n.type === 'caps'))).toBe(true);
     expect(tiles.some((t) => t.nodes.some((n) => n.bounty))).toBe(true);
     expect(tiles.some((t) => t.special === 'narrowPath')).toBe(true);
-    expect(tiles.some((t) => t.feature === 'merchant')).toBe(true);
+    // Every biome has a pop-up Merchant now, opened when it starts, so none is
+    // placed here (51-past-hikes-pop-up-shops-and-trail-signs.md, section 2.2).
+    expect(tiles.some((t) => t.feature === 'merchant')).toBe(false);
     expect(tiles.some((t) => t.feature === 'trader')).toBe(true);
   });
 });

@@ -10,7 +10,8 @@ import { STATION_THEMES } from '../../content/stations';
 import { hasQuality } from '../items/quality';
 import { fixtureGame, run } from '../test/fixtures';
 import type { GameState, TrailShop } from '../types';
-import { aboveTier, biomeTier, isAboveTier, openStation, pickFrom } from './stock';
+import { rollPopup } from './popup';
+import { aboveTier, biomeTier, isAboveTier, openStation, pickFrom, poolOf } from './stock';
 import type { StationThemeId } from './types';
 
 /** Everyone checked in at the end of this biome (0 is the first), the station open. */
@@ -45,7 +46,8 @@ describe('51 §5: Quality 3 or higher in every shop', () => {
     for (let seed = 1; seed <= 12; seed++) {
       for (const theme of THEMES) {
         for (const o of station(theme, seed, seed % 3).station!.items) {
-          if (!o.item.quality) continue;
+          // Puked Nuggets are always Quality 1 (Chef Bear's joke).
+          if (!o.item.quality || ITEMS[o.item.itemId]?.fixedQuality) continue;
           expect(o.item.quality).toBeGreaterThanOrEqual(3);
         }
       }
@@ -55,7 +57,9 @@ describe('51 §5: Quality 3 or higher in every shop', () => {
       const s = fixtureGame({ seed });
       s.section.tiles.L!.feature = 'trader';
       const t = run(s, { type: 'move', hikerId: 'ash', toTileId: 'L' }).section.tiles.L?.shop;
-      if (t?.kind === 'trader' && t.item.quality) expect(t.item.quality).toBeGreaterThanOrEqual(3);
+      for (const trade of t?.kind === 'trader' ? t.trades : []) {
+        if (trade.item.quality) expect(trade.item.quality).toBeGreaterThanOrEqual(3);
+      }
     }
   });
 
@@ -108,17 +112,32 @@ describe('51 §5: above the biome’s tier', () => {
     }
   });
 
-  it(`a Merchant has at least [${BALANCE.station.aboveTier.merchant}] of its items above the biome’s tier`, () => {
-    for (let seed = 1; seed <= 40; seed++) {
-      for (const sectionIndex of [0, 1, 2]) {
-        const { state, offers } = merchant(seed, sectionIndex);
-        const items = offers.filter((o) => o.kind === 'item');
-        const above = items.filter((o) => isAboveTier(state, o.item.itemId));
-        expect(above.length).toBeGreaterThanOrEqual(
-          Math.min(items.length, BALANCE.station.aboveTier.merchant),
-        );
+  it(`a pop-up has at least [${BALANCE.station.aboveTier.popup}] of its items above the biome’s tier, when its focus has them`, () => {
+    let full = 0;
+    let tries = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      for (const theme of STATION_THEMES) {
+        for (const sectionIndex of [0, 1, 2]) {
+          const s = fixtureGame({ seed });
+          s.sectionIndex = sectionIndex;
+          const shop = rollPopup(s, theme);
+          if (shop.kind !== 'merchant') throw new Error('not a pop-up');
+          const items = shop.offers.flatMap((o) => (o.kind === 'item' ? [o.item.itemId] : []));
+          const above = items.filter((id) => isAboveTier(s, id)).length;
+          // Its focus (anything, at the Boutique) may have fewer above the tier: then it rolls as usual.
+          const focus = 'usedOrLost' in theme.focus ? { any: true as const } : theme.focus;
+          const can = poolOf(theme, focus).filter(
+            (d) => d.tier > biomeTier(s) && d.tier <= aboveTier(s),
+          ).length;
+          const want = Math.min(items.length, can, BALANCE.station.aboveTier.popup);
+          expect(above, `${theme.id} biome ${sectionIndex + 1}`).toBeGreaterThanOrEqual(want);
+          tries++;
+          if (above >= BALANCE.station.aboveTier.popup) full++;
+        }
       }
     }
+    // Most pop-ups reach it.
+    expect(full / tries).toBeGreaterThan(0.7);
   });
 
   it('Biome 3 sells Tier IV, and never Tier V', () => {

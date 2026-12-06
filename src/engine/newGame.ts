@@ -33,6 +33,7 @@ import type {
   Stats,
   TraitSlot,
 } from './types';
+import { startBiomePopup } from './station/popup';
 import { placePool } from './challenges/pool';
 import { pushEvent } from './log';
 
@@ -199,6 +200,8 @@ export function createGame({
   // The biome's challenge pool goes on its tiles (25-challenges-on-the-map.md,
   // section 1). A ready-made section (tests) draws its cards on landing, as before.
   if (!given) placePool(state);
+  // Every biome's Merchant: a pop-up from its own stream (51, section 2.2).
+  if (!given) startBiomePopup(state);
   // The run begins (Gift Wrapper rolls the wish lists), then the first day's daily
   // traits, then the first biome begins (Prepared, Tactical), and Scouts see around the trailhead.
   fireRunStart(state);

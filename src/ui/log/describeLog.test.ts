@@ -109,7 +109,10 @@ describe('trail log sentences', () => {
       abilityId: 'stoic',
       choice: 'energy',
     });
-    expect(texts(s)).toEqual(['Hiker 2 used Stoic (−2 Morale).']);
+    // The biome's Merchant popped up as the hike began (51, section 2.3).
+    expect(texts(s).filter((t) => !t.endsWith('popped up on the trail!'))).toEqual([
+      'Hiker 2 used Stoic (−2 Morale).',
+    ]);
   });
 
   it('describe a challenge, folding in what was paid, then its penalties (Phase 5)', () => {

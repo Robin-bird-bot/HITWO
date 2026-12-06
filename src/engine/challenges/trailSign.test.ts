@@ -169,7 +169,7 @@ describe('51 §6.2: the sounds', () => {
 
 describe('51 §6.1: saves', () => {
   it('a save from before signs had tiles gets the same picks on load', () => {
-    expect(SAVE_VERSION).toBe(44);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(44);
     const { s, sign } = withSign();
     const picks = sign.signTargets;
     const old = structuredClone(s);
@@ -178,7 +178,7 @@ describe('51 §6.1: saves', () => {
     const loaded = deserialize(serialize(old));
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
-    expect(loaded.state.saveVersion).toBe(44);
+    expect(loaded.state.saveVersion).toBe(SAVE_VERSION);
     expect(loaded.state.section.tiles[sign.id]?.signTargets).toEqual(picks);
     expect(signTargetsFor(loaded.state, loaded.state.section.tiles[sign.id]!)).toEqual(picks);
   });
