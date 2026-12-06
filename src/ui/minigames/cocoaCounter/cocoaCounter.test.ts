@@ -1,9 +1,10 @@
 /**
  * Cocoa Counter's screens, rebuilt (50-gallery-mode-fixes-and-new-looks.md,
- * sections 6 and 10, and 50-game-text.md): the pop-up's words, rules, controls
- * and bars; the Gallery's sliders; the card; the still frame with its PNG
- * layers, sprites and panels; and the frames drawn as the mock-ups' `px.py`
- * draws them.
+ * sections 6 and 10; 52-gallery-dodge-biome-games-and-muffin.md, section 7,
+ * and 52-game-text.md): the pop-up's words, rules, controls and bars; the
+ * Gallery's sliders; the card; the still frame with its PNG layers, brewers,
+ * sprites and panels; the kinds' symbols, the brewers' lights and ring; and
+ * the frames drawn as the mock-ups' `px.py` draws them.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -16,7 +17,17 @@ import { POPUPS } from '../../../minigames/popups';
 import type { ChallengeDef } from '../../../engine/challenges/types';
 import { pageSettings, sliders } from '../../gallery/gallery';
 import { PREVIEWS } from '../runners';
-import { bubbleRows, rrectRows } from './art';
+import { holdsAt } from '../../../minigames/cocoaCounter/logic';
+import {
+  bubbleRows,
+  KIND_NAMES,
+  KIND_ROWS,
+  KIND_SYMBOLS,
+  ledSegments,
+  LEDS,
+  ringPixels,
+  rrectRows,
+} from './art';
 
 const CC = BALANCE.minigames.cocoaCounter;
 const HIKERS = ['finn', 'mom', 'ellie'].map((id) => minigameHiker(id));
@@ -29,7 +40,7 @@ describe('Cocoa Counter’s pop-up and card', () => {
 
   it('has the game text’s words, the misses in red', () => {
     expect(text(popup.howToPlay(at(1)))).toBe(
-      'Cold hikers and critters come in and wait at the counters, each wanting a kind of cocoa. Walk the aisle to the pots, take mugs, and slide them down the counters. Your mugs go in the order you took them. A mug nobody wants, or someone who reaches you still cold, is a miss. 3 misses end your shift.',
+      'Cold hikers and critters come in and wait at the counters, each wanting a kind of cocoa. Walk the kitchen to the brewers, take mugs, and slide them down the counters. Your mugs go in the order you took them. A mug nobody wants, or someone who reaches you still cold, is a miss. 3 misses end your shift.',
     );
     expect(
       popup
@@ -42,15 +53,23 @@ describe('Cocoa Counter’s pop-up and card', () => {
     // Two rows, as the words doc has two parts, with labels that fit on one line, so the
     // pop-up's left column fits its window.
     expect(popup.controls.map((c) => c.action)).toEqual(['WALK', 'MUG']);
+    expect(popup.controls[0]!.inputs).toContainEqual({ key: 'W' });
+    expect(popup.controls[0]!.inputs).toContainEqual({ key: '→' });
+    expect(popup.controls[1]!.inputs).toContainEqual({ key: 'E' });
   });
 
-  it('its rules: the brewing, and only the wishes the tier has (the sizes are the bars)', () => {
+  it('its rules: the brewers and the tray, and only the wishes the tier has', () => {
     const rules = (tier: number, more = {}) =>
       popup.rules({ ...at(tier), ...more }).map((r) => text(r.text));
     expect(rules(4)).toEqual([
-      'Pots brew on their own, faster while you hold the button there.',
+      'A brewer holds 4 mugs. When it runs dry it brews a new batch, faster while you hold E there. Your tray holds 4.',
       'Some patrons want one kind, some want either of two, some want any, and some want several.',
     ]);
+    expect(rules(1)[0]).toContain('A brewer holds 5 mugs.');
+    expect(rules(5)[0]).toContain('A brewer holds 3 mugs.');
+    expect(rules(5, { holds: 7, trayMax: 2 })[0]).toBe(
+      'A brewer holds 7 mugs. When it runs dry it brews a new batch, faster while you hold E there. Your tray holds 2.',
+    );
     expect(rules(1)[1]).toBe('Some patrons want one kind, and some want any.');
     expect(rules(2)[1]).toBe(
       'Some patrons want one kind, some want either of two, and some want any.',
@@ -59,18 +78,13 @@ describe('Cocoa Counter’s pop-up and card', () => {
 
   it('has the two bars, and the Gallery’s sliders follow them', () => {
     expect(popup.bars(at(3)).map((b) => [b.id, b.label, b.value, b.max])).toEqual([
-      ['potMax', 'MUGS A POT HOLDS', CC.potMax, CC.most.potMax],
+      ['holds', 'MUGS A BREWER HOLDS', holdsAt(3), CC.most.holds],
       ['trayMax', 'MUGS YOU CAN CARRY', CC.trayMax, CC.most.trayMax],
     ]);
-    expect(COCOA_COUNTER.settings.map((s) => s.id)).toEqual([
-      'tier',
-      'hikers',
-      'potMax',
-      'trayMax',
-    ]);
+    expect(COCOA_COUNTER.settings.map((s) => s.id)).toEqual(['tier', 'hikers', 'holds', 'trayMax']);
     const shown = sliders(COCOA_COUNTER, pageSettings(COCOA_COUNTER, 2));
     expect(shown.map((x) => [x.id, x.moves, x.min, x.max, x.value])).toEqual([
-      ['potMax', true, 1, CC.most.potMax, CC.potMax],
+      ['holds', true, 3, 5, holdsAt(2)],
       ['trayMax', true, 1, CC.most.trayMax, CC.trayMax],
     ]);
   });
@@ -88,14 +102,14 @@ describe('Cocoa Counter’s screen', () => {
       createElement(PREVIEWS.cocoaCounter!, { settings: { tier: 4, ...settings }, hikers: HIKERS }),
     );
 
-  it('draws the lodge from its layers, the four pots, the counters and the patrons', () => {
+  it('draws the lodge from its layers, the four brewers, the counters and the patrons', () => {
     const html = still();
     expect(html).toContain('/assets/minigames/cocoa-counter/room.png');
     expect(html.split('/assets/minigames/cocoa-counter/counter.png').length - 1).toBe(4);
-    for (const kind of ['classic', 'marsh', 'mint', 'pepper'])
-      expect(html).toMatch(new RegExp(`cocoa-counter/pot-${kind}(-empty)?\\.png`));
+    expect(html.split('/assets/minigames/cocoa-counter/brewer.png').length - 1).toBe(4);
+    expect(html).not.toContain('pot-');
     expect(html).toContain('image-rendering:pixelated');
-    expect(html).toContain('<title>Peppermint</title>');
+    for (const name of KIND_NAMES) expect(html).toContain(`<title>${name}</title>`);
     // A few seconds in, patrons are at the counters (pixel sprites, twice size).
     expect(html).toContain('scale(2)');
   });
@@ -105,9 +119,7 @@ describe('Cocoa Counter’s screen', () => {
     expect(html).toContain('>HOT COCOA</text>');
     expect(html).toContain('>MISSES</text>');
     expect(html).toMatch(/>TRAY 0\/4<\/text>/);
-    expect(html).toContain(
-      '↑ ↓ WALK · AT A POT: TAP TO TAKE A MUG, HOLD TO BREW FASTER · AT A COUNTER: SPACE SLIDES YOUR NEXT MUG',
-    );
+    expect(html).toContain('WASD MOVES · E: TAKE A MUG, HOLD TO BREW, SLIDE A MUG');
     expect(html).toContain('COCOA COUNTER');
     for (const h of HIKERS) expect(html).toContain(`>${h.name.toUpperCase()}</span>`);
   });
@@ -115,7 +127,8 @@ describe('Cocoa Counter’s screen', () => {
   it('two kinds and three counters at Tier I; the tray as big as the Gallery says', () => {
     const html = still({ tier: 1, trayMax: 6 });
     expect(html.split('/assets/minigames/cocoa-counter/counter.png').length - 1).toBe(3);
-    expect(html).not.toMatch(/pot-mint/);
+    expect(html.split('/assets/minigames/cocoa-counter/brewer.png').length - 1).toBe(2);
+    expect(html).not.toContain('<title>Peppermint</title>');
     expect(html).toMatch(/>TRAY 0\/6<\/text>/);
   });
 
@@ -123,6 +136,58 @@ describe('Cocoa Counter’s screen', () => {
     const html = still();
     expect(html).toContain(HIKERS[0]!.color);
     expect(html).not.toContain('#C8423A');
+  });
+});
+
+describe('Cocoa Counter’s kinds, lights and ring', () => {
+  it('the kinds in order with their symbols: square, circle, triangle, snowflake', () => {
+    expect(KIND_NAMES).toEqual(['Classic', 'Marshmallow', 'Peppermint', 'Mint']);
+    expect(KIND_SYMBOLS).toEqual(['square', 'circle', 'triangle', 'snowflake']);
+    const filled = (rows: readonly string[]) => rows.map((r) => r.replace(/[^.]/g, '#'));
+    expect(filled(KIND_ROWS[0]!)).toEqual(Array(7).fill('#######'));
+    expect(filled(KIND_ROWS[1]!)).toEqual([
+      '..###..',
+      '.#####.',
+      '#######',
+      '#######',
+      '#######',
+      '.#####.',
+      '..###..',
+    ]);
+    // The triangle widens from a point to a flat base.
+    const widths = KIND_ROWS[2]!.map((r) => r.replace(/\./g, '').length);
+    expect(widths[0]).toBe(1);
+    expect(widths.at(-1)).toBe(7);
+    expect([...widths].sort((a, b) => a - b)).toEqual(widths);
+    // The snowflake: six arms, the same turned and mirrored.
+    const flake = KIND_ROWS[3]!;
+    expect(flake).toEqual([...flake].reverse());
+    expect(flake.map((r) => [...r].reverse().join(''))).toEqual(flake);
+    expect(flake.map((_, i) => flake.map((r) => r[i]).join(''))).toEqual(flake);
+    // Each one 7 × 7 and different from the others.
+    for (const rows of KIND_ROWS) expect(rows.map((r) => r.length)).toEqual(Array(7).fill(7));
+    expect(new Set(KIND_ROWS.map((r) => r.join('/'))).size).toBe(4);
+  });
+
+  it('a light per mug a brewer holds, side by side in its slot', () => {
+    for (const n of [3, 4, 5, 8]) {
+      const { xs, w } = ledSegments(n);
+      expect(xs).toHaveLength(n);
+      expect(w).toBeGreaterThanOrEqual(1);
+      expect(xs[0]!).toBeGreaterThanOrEqual(LEDS.x);
+      expect(xs.at(-1)! + w).toBeLessThanOrEqual(LEDS.x + LEDS.w);
+      xs.slice(1).forEach((x, k) => expect(x - xs[k]!).toBe(w + 1));
+    }
+  });
+
+  it('the batch’s ring goes round clockwise from the top', () => {
+    const ring = ringPixels(6);
+    expect(ring[0]).toEqual({ x: 0, y: -6 });
+    const quarter = ring[Math.round(ring.length / 4)]!;
+    expect(quarter.x).toBeGreaterThan(4);
+    const half = ring[Math.round(ring.length / 2)]!;
+    expect(half.y).toBeGreaterThan(4);
+    expect(new Set(ring.map((p) => `${p.x},${p.y}`)).size).toBe(ring.length);
   });
 });
 

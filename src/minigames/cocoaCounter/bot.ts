@@ -1,21 +1,21 @@
 /**
  * Cocoa Counter's demo bot (50-gallery-mode-fixes-and-new-looks.md, section
- * 6.6): it walks to the pot with the next wanted kind, takes mugs (holding
- * the button to brew when the pot is empty), and slides each mug down the
- * counter with the closest wish for it.
+ * 6.6; 52, section 7): it walks the kitchen to the brewer with the next
+ * wanted kind, takes mugs (holding E to brew when the brewer is dry), and
+ * slides each mug down the counter with the closest wish for it.
  */
 import { playing } from '../quick/turns';
 import {
   counterY,
   END,
-  hikerSpot,
   PATRON_W,
+  spotIndexAt,
   stillWants,
-  stopIndexAt,
   type CocoaCounterState,
   type Patron,
 } from './logic';
 
+/** E down, E up, or walk to a spot (its index in `spots`). */
 export type CocoaAction = 'press' | 'release' | { to: number };
 
 /** Seconds between the bot's actions. */
@@ -66,20 +66,22 @@ function uncovered(s: CocoaCounterState, needs: Need[]): Need[] {
   return left;
 }
 
-/** The stop for a pot or a counter's end. */
-const stopOf = (s: CocoaCounterState, what: 'pot' | 'counter', index: number): number =>
-  s.stops.findIndex((p) => p.what === what && p.index === index);
+/** The spot for a brewer or a counter's end. */
+const spotOf = (s: CocoaCounterState, what: 'brewer' | 'counter', index: number): number =>
+  s.spots.findIndex((p) => p.what === what && p.index === index);
 
-/** How far the hiker would walk to a stop. */
-const walkTo = (s: CocoaCounterState, stop: number): number =>
-  Math.abs((s.stops[stop]?.at ?? 0) - s.pos);
+/** How far the hiker would walk to a spot. */
+const farTo = (s: CocoaCounterState, spot: number): number => {
+  const p = s.spots[spot];
+  return p ? Math.hypot(p.x - s.x, p.y - s.y) : Infinity;
+};
 
-/** Go to a stop, unless already there or on the way. */
-function goTo(s: CocoaCounterState, stop: number): CocoaAction | null {
-  const p = s.stops[stop];
+/** Go to a spot, unless already there or on the way. */
+function goTo(s: CocoaCounterState, spot: number): CocoaAction | null {
+  const p = s.spots[spot];
   if (!p) return null;
-  if (s.goal === p.at || (s.goal === null && s.walking === 0 && s.pos === p.at)) return null;
-  return { to: stop };
+  if (s.goal ? s.goal.x === p.x && s.goal.y === p.y : s.x === p.x && s.y === p.y) return null;
+  return { to: spot };
 }
 
 export function cocoaCounterBot(
@@ -92,13 +94,13 @@ export function cocoaCounterBot(
     if (a) mem.last = s.time;
     return a;
   };
-  const here = s.stops[stopIndexAt(s)];
-  const settled = s.walking === 0 && s.goal === null;
+  const here = s.spots[spotIndexAt(s)];
+  const settled = s.goal === null && s.dir.x === 0 && s.dir.y === 0;
 
-  // The button is down: keep it down only to brew an empty pot it's waiting at.
+  // E is down: keep it down only to brew a dry brewer it's waiting at.
   if (s.holding) {
-    const pot = here?.what === 'pot' ? s.pots[here.index] : undefined;
-    if (pot && pot.fill === 0 && mem.brewing === here?.index) return null;
+    const b = here?.what === 'brewer' ? s.brewers[here.index] : undefined;
+    if (b && b.fill === 0 && mem.brewing === here?.index) return null;
     mem.brewing = undefined;
     return act('release');
   }
@@ -106,11 +108,11 @@ export function cocoaCounterBot(
   const needs = openNeeds(s);
   const todo = uncovered(s, needs);
 
-  // At a pot whose kind is still wanted: take a mug (or hold to brew one).
-  if (here?.what === 'pot' && settled && s.tray.length < s.trayMax) {
+  // At a brewer whose kind is still wanted: take a mug (or hold E to brew a batch).
+  if (here?.what === 'brewer' && settled && s.tray.length < s.trayMax) {
     const kind = here.index;
     if (todo.some((n) => accepts(n, kind))) {
-      if (s.pots[kind]!.fill === 0) mem.brewing = kind;
+      if (s.brewers[kind]!.fill === 0) mem.brewing = kind;
       return act('press');
     }
   }
@@ -118,7 +120,6 @@ export function cocoaCounterBot(
   // Mugs on the tray: slide the first down the counter with the closest wish for it.
   const next = s.tray[0];
   if (next !== undefined) {
-    const feet = hikerSpot(s).feet;
     let best = -1;
     let bestScore = Infinity;
     for (let c = 0; c < s.counters; c++) {
@@ -126,31 +127,24 @@ export function cocoaCounterBot(
         .filter((n) => n.patron.counter === c && accepts(n, next))
         .sort((a, b) => b.patron.x - a.patron.x)[0];
       if (!taker) continue;
-      const score = END - (taker.patron.x + PATRON_W) + Math.abs(feet - counterY(c, s.counters));
+      const score = END - (taker.patron.x + PATRON_W) + Math.abs(s.y - counterY(c, s.counters));
       if (score < bestScore) {
         bestScore = score;
         best = c;
       }
     }
     if (best >= 0) {
-      const stop = stopOf(s, 'counter', best);
       if (here?.what === 'counter' && here.index === best && settled) return act('press');
-      return act(goTo(s, stop));
+      return act(goTo(s, spotOf(s, 'counter', best)));
     }
   }
 
-  // Fetch: the pot for the most pressing wish not covered yet (the nearest pot that would do).
+  // Fetch: the brewer for the most pressing wish not covered yet (the nearest that would do).
   const want = todo[0];
   if (!want || s.tray.length >= s.trayMax) return null;
-  const kinds = want.kinds === 'any' ? s.pots.map((p) => p.kind) : want.kinds;
-  const pot = [...kinds]
-    .filter((k) => k < s.kinds)
-    .sort(
-      (a, b) =>
-        walkTo(s, stopOf(s, 'pot', a)) -
-        (s.pots[a]!.fill > 0 ? 40 : 0) -
-        (walkTo(s, stopOf(s, 'pot', b)) - (s.pots[b]!.fill > 0 ? 40 : 0)),
-    )[0];
-  if (pot === undefined) return null;
-  return act(goTo(s, stopOf(s, 'pot', pot)));
+  const kinds = want.kinds === 'any' ? s.brewers.map((b) => b.kind) : want.kinds;
+  const cost = (k: number) => farTo(s, spotOf(s, 'brewer', k)) - (s.brewers[k]!.fill > 0 ? 40 : 0);
+  const brewer = [...kinds].filter((k) => k < s.kinds).sort((a, b) => cost(a) - cost(b))[0];
+  if (brewer === undefined) return null;
+  return act(goTo(s, spotOf(s, 'brewer', brewer)));
 }

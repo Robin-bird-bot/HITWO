@@ -20,6 +20,7 @@ import type { EagleVersion } from './dodge/types';
 import type { TileThing } from './endScreen';
 import { VERSIONS as CROSSING_VERSIONS } from './crossing/logic';
 import { ropeCount } from './ropeSwing/logic';
+import { holdsAt } from './cocoaCounter/logic';
 import { TRAIL_TYPES } from './trails/course';
 import { QUESTION_TYPES } from './safari/logic';
 import { FINDS } from './sizeUp/logic';
@@ -2149,12 +2150,14 @@ export const COCOA_COUNTER: MinigameInfo = {
     TIER,
     HIKERS,
     autoRange(
-      'potMax',
-      'Mugs a pot holds',
+      'holds',
+      'Mugs a brewer holds',
       1,
-      B.cocoaCounter.most.potMax,
-      B.cocoaCounter.potMax,
+      B.cocoaCounter.most.holds,
+      holdsAt(1),
       '',
+      1,
+      byTier(holdsAt),
     ),
     autoRange(
       'trayMax',

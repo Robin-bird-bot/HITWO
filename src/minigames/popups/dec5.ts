@@ -10,6 +10,7 @@
 import { BALANCE } from '../../config/balance';
 import { PREP_ROLLS, redsIn, rollsPerRedIn } from '../hikerDice/logic';
 import { splashRadius } from '../emberWatch/logic';
+import { holdsAt } from '../cocoaCounter/logic';
 import { category, prepNumber, res } from '../prepare';
 import {
   countBar,
@@ -124,26 +125,29 @@ function wishLine(s: MinigameSettings): string {
 export const COCOA_COUNTER_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
-      `Cold hikers and critters come in and wait at the counters, each wanting a kind of cocoa. Walk the aisle to the pots, take mugs, and slide them down the counters. Your mugs go in the order you took them. **A mug nobody wants, or someone who reaches you still cold, is a miss. ${CC.misses} misses end your shift.**`,
+      `Cold hikers and critters come in and wait at the counters, each wanting a kind of cocoa. Walk the kitchen to the brewers, take mugs, and slide them down the counters. Your mugs go in the order you took them. **A mug nobody wants, or someone who reaches you still cold, is a miss. ${CC.misses} misses end your shift.**`,
     ),
   rules: (s) =>
     rulesOf(
-      line('Pots brew on their own, faster while you hold the button there.'),
+      line(
+        `A brewer holds ${numOr(s, 'holds', holdsAt(tierIn(s)))} mugs. When it runs dry it brews a new batch, faster while you hold E there. Your tray holds ${numOr(s, 'trayMax', CC.trayMax)}.`,
+      ),
       line(wishLine(s)),
     ),
   controls: [
-    { action: 'WALK', inputs: [...key('↑', '↓'), OR, ...key('W', 'S'), OR, finger('Drag')] },
-    // The words doc's second part: take a mug (hold to brew faster) or slide your next mug.
+    { action: 'WALK', inputs: [...WASD, OR, ...ARROWS, OR, finger('Drag')] },
+    // The words doc's second part: E takes a mug, brews faster held, or slides your next mug.
     // One short label (the column is 66 wide), so the pop-up's left column fits.
-    { action: 'MUG', inputs: [...key('SPACE'), OR, mouse('Click'), OR, finger('Tap')] },
+    { action: 'MUG', inputs: [...key('E'), OR, finger('The E button')] },
   ],
   chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,
   bars: (s) => {
-    const pot = numOr(s, 'potMax', CC.potMax);
+    const auto = holdsAt(tierIn(s));
+    const holds = numOr(s, 'holds', auto);
     const tray = numOr(s, 'trayMax', CC.trayMax);
     return [
-      countBar('potMax', 'MUGS A POT HOLDS', pot, pot, CC.most.potMax),
+      countBar('holds', 'MUGS A BREWER HOLDS', auto, holds, CC.most.holds),
       countBar('trayMax', 'MUGS YOU CAN CARRY', tray, tray, CC.most.trayMax),
     ];
   },

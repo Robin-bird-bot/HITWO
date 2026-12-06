@@ -1,35 +1,39 @@
 /**
  * Cocoa Counter on the GPS, rebuilt (50-gallery-mode-fixes-and-new-looks.md,
- * sections 6 and 10; the look is `docs/mockups/dec6/cocoa-counter/
- * four-pots-tier-4.png`, with the room and patrons of `serving.png`): a
- * ski-lodge cocoa bar. Patrons wait behind the counters with their wish
- * bubbles; the hiker walks the aisle on the right between the four pots.
+ * sections 6 and 10; the kitchen is 52, section 7, and `docs/mockups/
+ * dec6-evening/cocoa-counter.png`): a ski-lodge cocoa bar. Patrons wait
+ * behind the counters with their wish bubbles; the hiker walks the kitchen
+ * right of the rail, between the brewers in its corners.
  *
- * ↑ ↓ (or W S) walk; Space, Enter or a click takes a mug at a pot (held, it
- * brews faster) or slides the next mug at a counter's end. On a phone: drag
- * to walk, tap to act, hold to brew.
+ * WASD or the arrows walk; E takes a mug at a brewer with cocoa, brews
+ * faster held at a dry one, and slides the next mug at a counter's end. On a
+ * phone: drag to walk, and the E button.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { cocoaCounterBot, type CocoaAction } from '../../../minigames/cocoaCounter/bot';
 import {
-  boostedPot,
+  boostedBrewer,
+  BREWER_AT,
+  BREWER_H,
+  BREWER_W,
   counterY,
   DOOR,
   END,
-  hikerSpot,
+  move,
   newCocoaCounter,
   PATRON_W,
   press,
   release,
   result,
-  sideways,
   stillWants,
-  stopNear,
   tick,
-  walk,
+  upTop,
+  eDoes,
   walkTo,
+  walkToSpot,
   winFor,
+  type Brewer,
   type CocoaCounterState,
   type Patron,
 } from '../../../minigames/cocoaCounter/logic';
@@ -42,7 +46,9 @@ import { clock, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
+import { coarsePointer } from '../shell/coarse';
 import { GameShell, Scene } from '../shell/GameShell';
+import { Pad } from '../shell/Pad';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import {
   ANY_ROWS,
@@ -50,16 +56,19 @@ import {
   art,
   BROKEN_COLORS,
   BROKEN_ROWS,
-  brewBarY,
+  brewerMid,
   bubbleRows,
   bubbleWidth,
+  COUNTER_H,
   COUNTER_LEFT,
   FLAKE_ROWS,
   HEART_ROWS,
+  KEY_CAP,
   KIND_COLORS,
   KIND_NAMES,
   KIND_ROWS,
-  MINI_MUG_ROWS,
+  ledSegments,
+  LEDS,
   MISSES_AT,
   MUG_COLORS,
   MUG_GHOST,
@@ -67,13 +76,13 @@ import {
   PATRON_ROWS,
   PATRON_SCALE,
   patronColors,
-  POT_SPOT,
-  potArt,
+  PLAQUE,
+  RING,
+  ringPixels,
   rrectRows,
   SIGN,
   SLASH_ROWS,
   stillGame,
-  TOP_POT_BASE,
   TRAY_AT,
   trayWidth,
 } from './art';
@@ -81,17 +90,26 @@ import {
 const CC = BALANCE.minigames.cocoaCounter;
 const PIXEL = { imageRendering: 'pixelated' } as const;
 const FONT = 'var(--font-pixel)';
-/** A touch held this long without moving is the button held (to brew). */
-const HOLD_MS = 220;
-/** A touch that moves this far (scene units) is a drag: walking. */
-const DRAG = 6;
 /** How long a miss's red mark stays up. */
 const MISS_SEC = 0.9;
 
 const PANEL = { a: g(2), b: g(9) };
 const SLOT_FULL = { a: g(2), b: g(8) };
 const SLOT_EMPTY = { a: g(5), b: g(9) };
-const BAR = { a: g(1), b: g(9) };
+/** The ring's pixels, clockwise from the top. */
+const RING_PIXELS = ringPixels(RING.r);
+/** The walking keys: which way each walks. */
+const WALK_KEYS: Readonly<Record<string, readonly [-1 | 0 | 1, -1 | 0 | 1]>> = {
+  w: [0, -1],
+  ArrowUp: [0, -1],
+  s: [0, 1],
+  ArrowDown: [0, 1],
+  a: [-1, 0],
+  ArrowLeft: [-1, 0],
+  d: [1, 0],
+  ArrowRight: [1, 0],
+};
+const E_KEYS = new Set(['e']);
 
 /** A kind's symbol, top-left at (x, y). */
 function Kind({ kind, x, y }: { kind: number; x: number; y: number }) {
@@ -169,48 +187,45 @@ function PatronSprite({ p, cy, bob }: { p: Patron; cy: number; bob: number }) {
   );
 }
 
-/** A pot: its layer, the pips up its side, steam (more while brewing faster), and its brew bar. */
-function PotSprite({
-  kind,
-  fill,
-  potMax,
-  brew,
+/** Pixels as one path, each 1 × 1, at (x, y) plus each offset. */
+const dots = (x: number, y: number, ps: readonly { x: number; y: number }[]) =>
+  ps.map((p) => `M${x + p.x} ${y + p.y}h1v1h-1z`).join(' ');
+
+/** A brewer: its layer, the kind's symbol on its plaque, a light for each mug in it, and steam while it brews. */
+function BrewerSprite({
+  b,
+  holds,
   boosted,
   phase,
 }: {
-  kind: number;
-  fill: number;
-  potMax: number;
-  brew: number;
+  b: Brewer;
+  holds: number;
   boosted: boolean;
   phase: number;
 }) {
-  const spot = POT_SPOT[kind];
-  if (!spot) return null;
-  const { x, y } = spot;
-  const steamCols = boosted ? [9, 15, 21] : [13];
-  const steam = fill > 0 || boosted ? steamCols : [];
-  const barY = brewBarY(kind);
-  const below = barY > y;
+  const at = BREWER_AT[b.kind];
+  if (!at) return null;
+  const { x, y } = at;
+  const leds = ledSegments(holds);
+  const brewing = b.fill <= 0;
+  const steam = brewing ? (boosted ? [9, 14, 19] : [14]) : [];
   return (
     <g>
-      <image href={potArt(kind, fill > 0)} x={x} y={y} width={27} height={23} style={PIXEL}>
-        <title>{KIND_NAMES[kind]}</title>
+      <image href={art('brewer.png')} x={x} y={y} width={BREWER_W} height={BREWER_H} style={PIXEL}>
+        <title>{KIND_NAMES[b.kind]}</title>
       </image>
-      <path
-        d={Array.from({ length: potMax }, (_, k) => `M${x + 28} ${y + 19 - k * 3}h3v2h-3z`)
-          .filter((_, k) => k < fill)
-          .join(' ')}
-        fill={g(3)}
-        shapeRendering="crispEdges"
-      />
-      <path
-        d={Array.from({ length: potMax }, (_, k) => `M${x + 28} ${y + 19 - k * 3}h3v2h-3z`)
-          .filter((_, k) => k >= fill)
-          .join(' ')}
-        fill={g(7)}
-        shapeRendering="crispEdges"
-      />
+      <Kind kind={b.kind} x={x + PLAQUE.x} y={y + PLAQUE.y} />
+      {leds.xs.map((lx, k) => (
+        <rect
+          key={k}
+          x={x + lx}
+          y={y + LEDS.y}
+          width={leds.w}
+          height={LEDS.h}
+          fill={k < b.fill ? g(8) : g(3)}
+          shapeRendering="crispEdges"
+        />
+      ))}
       <path
         d={steam
           .flatMap((dx, k) =>
@@ -223,28 +238,37 @@ function PotSprite({
         fill={g(9)}
         shapeRendering="crispEdges"
       />
+    </g>
+  );
+}
+
+/** A dry brewer's batch: a ring that fills clockwise, out from its front, with BREWING… while E is held. */
+function BrewRing({ b, boosted }: { b: Brewer; boosted: boolean }) {
+  const at = BREWER_AT[b.kind];
+  if (!at || b.fill > 0) return null;
+  const cx = brewerMid(at.x);
+  const top = upTop(b.kind);
+  const cy = top ? at.y + BREWER_H + RING.out : at.y - RING.out;
+  const lit = Math.round(RING_PIXELS.length * Math.max(0, Math.min(1, b.brew)));
+  return (
+    <g>
+      <circle cx={cx + 0.5} cy={cy + 0.5} r={RING.r - 0.5} fill={g(9)} />
+      <path d={dots(cx, cy, RING_PIXELS.slice(lit))} fill={g(5)} shapeRendering="crispEdges" />
+      <path d={dots(cx, cy, RING_PIXELS.slice(0, lit))} fill={g(1)} shapeRendering="crispEdges" />
       {boosted && (
-        <g>
-          <PixelSprite art={rrectRows(30, 6, 2)} colors={BAR} x={x - 1} y={barY} />
-          <rect
-            x={x + 1}
-            y={barY + 2}
-            width={Math.round(26 * Math.max(0, Math.min(1, brew)))}
-            height={2}
-            fill={g(3)}
-            shapeRendering="crispEdges"
-          />
-          <text
-            x={x + 14}
-            y={below ? barY + 11 : barY - 2}
-            fontSize={4}
-            textAnchor="middle"
-            fill={g(1)}
-            fontFamily={FONT}
-          >
-            BREWING…
-          </text>
-        </g>
+        <text
+          x={cx + 0.5}
+          y={top ? cy + RING.r + 6 : cy - RING.r - 2}
+          fontSize={4}
+          textAnchor="middle"
+          fill={g(1)}
+          stroke={g(9)}
+          strokeWidth={1}
+          paintOrder="stroke"
+          fontFamily={FONT}
+        >
+          BREWING…
+        </text>
       )}
     </g>
   );
@@ -309,36 +333,54 @@ function MissesPanel({ misses }: { misses: number }) {
   );
 }
 
-/** The hiker in the aisle, with the tray's mugs in hand (or an arm up while the button's held). */
+/** The hiker in the kitchen, their arm up while E is held, facing the way they last walked. */
 function Server({ game, color, bob }: { game: CocoaCounterState; color: string; bob: number }) {
-  const spot = hikerSpot(game);
-  const x = Math.round(spot.x);
-  const y = Math.round(spot.feet) - 30 - bob;
-  const carried = game.tray.slice(0, 4);
+  return (
+    <PixelHiker
+      hiker={{ color }}
+      x={Math.round(game.x) - 7}
+      y={Math.round(game.y) - 30 - bob}
+      armUp={game.holding}
+      flip={game.facing < 0}
+    />
+  );
+}
+
+/** The mugs the hiker carries, under their feet in a row, each with its kind under it (the mock-up). */
+function Carried({ game }: { game: CocoaCounterState }) {
+  const n = game.tray.length;
+  if (n === 0) return null;
+  const left = Math.round(game.x - (n * 8 - 1) / 2);
+  const y = Math.round(game.y) + 2;
   return (
     <g>
-      <PixelHiker hiker={{ color }} x={x} y={y} armUp={game.holding} />
-      {!game.holding && carried.length > 0 && (
-        <g>
-          <rect
-            x={x + 12}
-            y={y + 9}
-            width={16}
-            height={2}
-            fill={g(2)}
-            shapeRendering="crispEdges"
-          />
-          {carried.map((_, k) => (
-            <PixelSprite
-              key={k}
-              art={MINI_MUG_ROWS}
-              colors={{ a: g(1), b: g(9) }}
-              x={x + 13 + (k % 2) * 4 + Math.floor(k / 2) * 8}
-              y={y + 6}
-            />
-          ))}
+      {game.tray.map((kind, k) => (
+        <g key={k}>
+          <PixelSprite art={MUG_ROWS} colors={MUG_COLORS} x={left + k * 8} y={y} />
+          <Kind kind={kind} x={left + k * 8} y={y + 7} />
         </g>
-      )}
+      ))}
+    </g>
+  );
+}
+
+/** The E key over the hiker's shoulder when E would do something where they stand. */
+function KeyCap({ game }: { game: CocoaCounterState }) {
+  const x = Math.round(game.x) + 5;
+  const y = Math.round(game.y) - 44;
+  return (
+    <g>
+      <PixelSprite art={rrectRows(KEY_CAP.w, KEY_CAP.h, 2)} colors={PANEL} x={x} y={y} />
+      <text
+        x={x + KEY_CAP.w / 2}
+        y={y + 6.5}
+        fontSize={6}
+        textAnchor="middle"
+        fill={g(1)}
+        fontFamily={FONT}
+      >
+        E
+      </text>
     </g>
   );
 }
@@ -348,7 +390,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   const [game, setGame] = useState(() => {
     const options = {
       tier,
-      ...(typeof settings.potMax === 'number' ? { potMax: settings.potMax } : {}),
+      ...(typeof settings.holds === 'number' ? { holds: settings.holds } : {}),
       ...(typeof settings.trayMax === 'number' ? { trayMax: settings.trayMax } : {}),
     };
     const order = hikers.map((h) => h.id);
@@ -358,12 +400,13 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   const running = !still && !game.over;
   const demo = useDemoMode();
   const reduced = useReducedMotion();
+  const [phone] = useState(coarsePointer);
   useFixedLoop(running, setGame, tick);
   useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
-  // The button: a press takes a mug or slides one (the sound from the frame on screen).
+  // E: takes a mug or slides one (the sound from the frame on screen).
   const pressDown = () => {
     const out = press(game);
     if (out.tray.length > game.tray.length) mgSfx('infoboard.clink', { volume: 0.6 });
@@ -372,99 +415,76 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   };
   const letGo = () => setGame((s) => release(s));
 
-  // Keys: the walking keys held, newest last; let go of all and the hiker walks on to the next stop.
-  const held = useRef(new Map<string, -1 | 1>());
+  // Keys: the walking keys held add up to a way to walk; E is the button.
+  const held = useRef(new Set<string>());
+  const walkHeld = () => {
+    let x = 0;
+    let y = 0;
+    for (const k of held.current) {
+      const d = WALK_KEYS[k];
+      if (d) {
+        x += d[0];
+        y += d[1];
+      }
+    }
+    const sx = Math.sign(x) as -1 | 0 | 1;
+    const sy = Math.sign(y) as -1 | 0 | 1;
+    setGame((s) => move(s, sx, sy));
+  };
   useKeys(
     running,
     (k) => {
-      let d: -1 | 0 | 1 = 0;
-      if (k === 'ArrowUp' || k === 'w') d = -1;
-      else if (k === 'ArrowDown' || k === 's') d = 1;
-      else if (k === 'ArrowLeft' || k === 'a') d = sideways(game, -1);
-      else if (k === 'ArrowRight' || k === 'd') d = sideways(game, 1);
-      else if (k === ' ' || k === 'Enter') {
+      if (E_KEYS.has(k)) {
         pressDown();
         return true;
-      } else return false;
-      if (d !== 0) {
-        held.current.set(k, d);
-        setGame((s) => walk(s, d));
       }
+      if (!WALK_KEYS[k]) return false;
+      held.current.add(k);
+      walkHeld();
       return true;
     },
     (k) => {
-      if (k === ' ' || k === 'Enter') letGo();
-      else if (held.current.delete(k)) {
-        const d = [...held.current.values()].at(-1) ?? 0;
-        setGame((s) => walk(s, d));
-      }
+      if (E_KEYS.has(k)) letGo();
+      else if (held.current.delete(k)) walkHeld();
     },
   );
+  // Keys let go while the window was elsewhere don't stay held.
+  useEffect(() => {
+    const clear = () => {
+      held.current.clear();
+      setGame((s) => release(move(s, 0, 0)));
+    };
+    window.addEventListener('blur', clear);
+    return () => window.removeEventListener('blur', clear);
+  }, []);
 
-  // A phone: drag to walk, tap to act, hold to brew. A mouse: the button.
-  const touch = useRef<{
-    id: number;
-    x: number;
-    y: number;
-    mode: 'wait' | 'drag' | 'hold';
-    timer: number;
-  } | null>(null);
-  useEffect(
-    () => () => {
-      if (touch.current) window.clearTimeout(touch.current.timer);
-    },
-    [],
-  );
-  const onPointerDown = (e: ReactPointerEvent) => {
-    if (!running || demo) return;
-    e.preventDefault();
-    if (e.pointerType === 'mouse') {
-      pressDown();
-      return;
-    }
-    if (touch.current) window.clearTimeout(touch.current.timer);
+  // A phone: a finger on the floor walks the hiker there (a drag keeps them following it).
+  const finger = useRef<number | null>(null);
+  const follow = (e: ReactPointerEvent) => {
     const p = toScene(sceneRef.current, e.clientX, e.clientY);
-    const timer = window.setTimeout(() => {
-      if (touch.current?.mode !== 'wait') return;
-      touch.current.mode = 'hold';
-      setGame((s) => press(s));
-    }, HOLD_MS);
-    touch.current = { id: e.pointerId, x: p.x, y: p.y, mode: 'wait', timer };
+    setGame((s) => walkTo(s, p.x, p.y));
+  };
+  const onPointerDown = (e: ReactPointerEvent) => {
+    if (!running || demo || e.pointerType === 'mouse') return;
+    e.preventDefault();
+    finger.current = e.pointerId;
+    follow(e);
   };
   const onPointerMove = (e: ReactPointerEvent) => {
-    const t = touch.current;
-    if (!running || demo || !t || t.id !== e.pointerId || t.mode === 'hold') return;
-    const p = toScene(sceneRef.current, e.clientX, e.clientY);
-    if (t.mode === 'wait') {
-      if (Math.hypot(p.x - t.x, p.y - t.y) < DRAG) return;
-      window.clearTimeout(t.timer);
-      t.mode = 'drag';
-    }
-    setGame((s) => walkTo(s, stopNear(s, p.x, p.y)));
+    if (!running || demo || finger.current !== e.pointerId) return;
+    follow(e);
   };
   const onPointerUp = (e: ReactPointerEvent) => {
-    if (e.pointerType === 'mouse') {
-      letGo();
-      return;
-    }
-    const t = touch.current;
-    if (!t || t.id !== e.pointerId) return;
-    window.clearTimeout(t.timer);
-    touch.current = null;
-    if (!running || demo) return;
-    if (t.mode === 'wait') {
-      pressDown();
-      letGo();
-    } else if (t.mode === 'hold') letGo();
+    if (finger.current === e.pointerId) finger.current = null;
   };
 
   useDemoBot(demo && running, game, cocoaCounterBot, (a: CocoaAction) => {
     if (a === 'press') setGame((s) => press(s));
     else if (a === 'release') setGame((s) => release(s));
-    else setGame((s) => walkTo(s, a.to));
+    else setGame((s) => walkToSpot(s, a.to));
   });
 
-  // Sounds: someone warmed up; a mug broke or someone got cold.
+  // Sounds: someone warmed up; a mug broke or someone got cold; a batch is done.
   useEffect(() => {
     if (game.served > 0) mgSfx('item.drink', { volume: 0.7 });
   }, [game.served]);
@@ -472,31 +492,51 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   useEffect(() => {
     if (lastMiss) mgSfx(lastMiss.why === 'mug' ? 'item.break' : 'mg.miss');
   }, [lastMiss]);
+  const full = game.brewers.map((b) => (b.fill > 0 ? '1' : '0')).join('');
+  const lastFull = useRef({ at: game.turns.at, full });
+  useEffect(() => {
+    const was = lastFull.current;
+    if (
+      !still &&
+      was.at === game.turns.at &&
+      [...full].some((c, k) => c === '1' && was.full[k] === '0')
+    )
+      mgSfx('mg.pop', { volume: 0.6 });
+    lastFull.current = { at: game.turns.at, full };
+  }, [full, game.turns.at, still]);
 
   const hiker = who ? byId(who) : hikers[0];
   const name = who ? byId(who).name.toUpperCase() : '';
   const won = winFor(game.served, tier);
-  const boosted = boostedPot(game);
-  const moving = game.walking !== 0 || game.goal !== null;
+  const boosted = boostedBrewer(game);
+  const moving = game.dir.x !== 0 || game.dir.y !== 0 || game.goal !== null;
   const hikerBob = moving && !reduced ? Math.floor(game.time * 8) % 2 : 0;
   const phase = reduced ? 0 : Math.floor(game.time * 3) % 2;
-  const feet = hikerSpot(game).feet;
   const shown = hiker && playing(game.turns);
-  const server = shown ? <Server game={game} color={hiker.color} bob={hikerBob} /> : null;
-  const pots = game.pots.map((p) => (
-    <PotSprite
-      key={p.kind}
-      kind={p.kind}
-      fill={p.fill}
-      potMax={game.potMax}
-      brew={p.brew}
-      boosted={p.kind === boosted}
-      phase={phase}
-    />
-  ));
-  const top = pots.filter((_, k) => (POT_SPOT[k]?.y ?? 0) < TOP_POT_BASE);
-  const bottom = pots.filter((_, k) => (POT_SPOT[k]?.y ?? 0) >= TOP_POT_BASE);
-  const behindTop = feet < TOP_POT_BASE;
+  const does = eDoes(game);
+  // The brewers and the hiker, back to front by where their feet are.
+  const standing = [
+    ...game.brewers.map((b) => ({
+      base: (BREWER_AT[b.kind]?.y ?? 0) + BREWER_H,
+      node: (
+        <BrewerSprite
+          key={`b${b.kind}`}
+          b={b}
+          holds={game.holds}
+          boosted={b.kind === boosted}
+          phase={phase}
+        />
+      ),
+    })),
+    ...(shown
+      ? [
+          {
+            base: game.y,
+            node: <Server key="hiker" game={game} color={hiker.color} bob={hikerBob} />,
+          },
+        ]
+      : []),
+  ].sort((a, b) => a.base - b.base);
 
   return (
     <GameShell
@@ -508,7 +548,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
         label: `SERVED ${game.served} · ${clock(game.clock)}`,
         value: Math.min(1, game.served / CC.served.big),
       }}
-      hint="↑ ↓ WALK · AT A POT: TAP TO TAKE A MUG, HOLD TO BREW FASTER · AT A COUNTER: SPACE SLIDES YOUR NEXT MUG"
+      hint="WASD MOVES · E: TAKE A MUG, HOLD TO BREW, SLIDE A MUG"
       banner={
         game.over
           ? null
@@ -524,6 +564,9 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      overlay={
+        phone && running && !demo ? <Pad label="E" x={6} onDown={pressDown} onUp={letGo} /> : null
+      }
     >
       <Scene>
         <image href={art('room.png')} width={320} height={240} style={PIXEL} />
@@ -555,8 +598,8 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
                 href={art('counter.png')}
                 x={COUNTER_LEFT}
                 y={cy - 1}
-                width={219}
-                height={14}
+                width={END - COUNTER_LEFT + 3}
+                height={COUNTER_H}
                 style={PIXEL}
               />
             </g>
@@ -595,19 +638,12 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
             />
           );
         })}
-        {/* The pots and the hiker: behind the top pots at the top, behind the bottom pots at the bottom. */}
-        {behindTop ? (
-          <>
-            {server}
-            {top}
-          </>
-        ) : (
-          <>
-            {top}
-            {server}
-          </>
-        )}
-        {bottom}
+        {standing.map((x) => x.node)}
+        {game.brewers.map((b) => (
+          <BrewRing key={b.kind} b={b} boosted={b.kind === boosted} />
+        ))}
+        {shown && <Carried game={game} />}
+        {shown && does && <KeyCap game={game} />}
         <TrayPanel tray={game.tray} max={game.trayMax} />
         <MissesPanel misses={game.misses.length} />
       </Scene>

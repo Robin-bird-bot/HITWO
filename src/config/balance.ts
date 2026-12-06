@@ -7044,9 +7044,9 @@ export const BALANCE = {
     },
 
     /**
-     * Cocoa Counter, rebuilt (50-gallery-mode-fixes-and-new-looks.md, sections 6 and 12): walk
-     * the aisle, take mugs from the four pots, slide them down the counters to the patrons who
-     * want that kind.
+     * Cocoa Counter, rebuilt (50-gallery-mode-fixes-and-new-looks.md, sections 6 and 12; 52,
+     * section 7): walk the kitchen, take mugs from the brewers, slide them down the counters to
+     * the patrons who want that kind.
      */
     cocoaCounter: {
       /**
@@ -7116,24 +7116,38 @@ export const BALANCE = {
           }
         >
       >,
-      /** The hiker's walk along the aisle, px/s. TODO(wyatt): section 12's first guess. */
-      walkSpeed: 80,
-      /** Mugs a pot holds. TODO(wyatt): section 12's first guess. */
-      potMax: 6,
-      /** A pot brews 1 mug every this many seconds on its own… TODO(wyatt): section 12's first guess. */
-      brewSec: 3,
-      /** …and every this many while the button is held there. TODO(wyatt): section 12's first guess. */
-      brewHeldSec: 1,
-      /** Mugs in each pot when a shift starts. TODO(wyatt): Claude's call (section 6 doesn't say). */
-      potStart: 1,
+      /**
+       * The hiker walks anywhere in the kitchen (52, section 7), units a
+       * second. TODO(wyatt): 52, section 7: [70].
+       */
+      walkSpeed: 70,
+      /**
+       * Mugs a brewer holds, by tier (52, section 7). Brewers start a shift
+       * full (Claude's call). TODO(wyatt): 52, section 7: [5, 5, 4, 4, 3].
+       */
+      holds: { 1: 5, 2: 5, 3: 4, 4: 4, 5: 3 } as Readonly<Record<MgTier, number>>,
+      /**
+       * A brewer that runs dry brews a full batch in `batchSec`, `heldTimes`
+       * as fast while E is held there (52, section 7). TODO(wyatt): 52,
+       * section 7: [6] s and ×[3].
+       */
+      batchSec: 6,
+      heldTimes: 3,
       /** Mugs the tray holds. TODO(wyatt): section 12's first guess. */
       trayMax: 4,
-      /** The Gallery's sliders go up to these (and the pop-up's bars are this long). Claude's call. */
-      most: { potMax: 8, trayMax: 6 },
+      /**
+       * The Gallery's sliders go up to these (and the pop-up's bars are this
+       * long). TODO(wyatt): Claude's call (52, section 7).
+       */
+      most: { holds: 8, trayMax: 6 },
       /** A slid mug's speed, px/s. TODO(wyatt): section 12's first guess (as before). */
       mugSpeed: 110,
-      /** How near a stop (a pot or a counter's end) counts as at it, px along the aisle. */
-      reach: 4,
+      /**
+       * How near a brewer or a counter's end the hiker's feet must be for E
+       * to do something there (units; the nearest wins). TODO(wyatt): Claude's
+       * call (52, section 7).
+       */
+      reach: 14,
       /** A served patron sips this long, then walks back out at `leaveSpeed` px/s. */
       drinkSec: 0.5,
       leaveSpeed: 24,

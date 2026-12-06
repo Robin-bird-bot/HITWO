@@ -1,14 +1,16 @@
 /**
  * Cocoa Counter's art (50-gallery-mode-fixes-and-new-looks.md, sections 6
- * and 10): the PNG layers `tools/art/dec6/layers_cocoa.py` renders (the room,
- * a counter, each kind's pot), and the sprites the game moves, as the
- * mock-ups' rows (`docs/mockups/dec6/tools/cc.py` and `cc2.py`): patrons,
- * mugs, the kinds' symbols, wish bubbles and the panels' frames.
+ * and 10; the kitchen and brewers are 52, section 7, and `docs/mockups/
+ * dec6-evening/cocoa-counter.png`): the PNG layers `tools/art/dec6/
+ * layers_cocoa.py` renders (the room, a counter, a brewer), and the sprites
+ * the game moves, as the mock-ups' rows (`docs/mockups/dec6/tools/cc.py` and
+ * `cc2.py`): patrons, mugs, the kinds' symbols, wish bubbles, the brewers'
+ * lights and rings and the panels' frames.
  */
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import {
-  BOTTOM_FEET,
+  BREWER_W,
   newCocoaCounter,
   tick,
   type CocoaCounterState,
@@ -24,32 +26,51 @@ import { SKIN, type PixelColors } from '../shell/pixelSprites';
 /** A layer in public/assets/minigames/cocoa-counter/. */
 export const art = (file: string): string => asset(`minigames/cocoa-counter/${file}`);
 
-/** The pot files' names for each kind, in order. */
-const POT_FILES = ['classic', 'marsh', 'mint', 'pepper'];
-export const potArt = (kind: number, full: boolean): string =>
-  art(`pot-${POT_FILES[kind] ?? 'classic'}${full ? '' : '-empty'}.png`);
-
-/** The kinds' names (50-game-text.md, `game:cocoaCounter:kinds`). */
-export const KIND_NAMES = ['Classic', 'Marshmallow', 'Mint', 'Peppermint'];
+/** The kinds' names, in order (52-game-text.md, `game:cocoaCounter:kinds`). */
+export const KIND_NAMES = ['Classic', 'Marshmallow', 'Peppermint', 'Mint'];
 
 // ── Where things go, in scene units ────────────────────────────────────────
 
-/** Each kind's pot (its top-left): Classic top left, Marshmallow bottom left, Mint top right, Peppermint bottom right. */
-export const POT_SPOT: readonly { x: number; y: number }[] = [
-  { x: 256, y: 49 },
-  { x: 256, y: 165 },
-  { x: 287, y: 49 },
-  { x: 287, y: 165 },
-];
-export const POT_W = 27;
-export const POT_H = 23;
-/** A pot's base: a hiker whose feet are above it stands behind it. */
-export const TOP_POT_BASE = 49 + POT_H;
-/** The brew bar: under a top pot, over the hiker's head at a bottom one. */
-export const brewBarY = (kind: number): number =>
-  (POT_SPOT[kind]?.y ?? 0) < BOTTOM_FEET - 30 ? (POT_SPOT[kind]?.y ?? 0) + 24 : BOTTOM_FEET - 41;
-/** The counter layer is 219 × 14, its top one row down. */
+/** The counter layer is (END − 34 + 3) × 14, its top one row down. */
 export const COUNTER_LEFT = 34;
+export const COUNTER_H = 14;
+/** A brewer's plaque (the game draws the kind's symbol in it), from the brewer's top-left. */
+export const PLAQUE = { x: 11, y: 5 };
+/** A brewer's lights: one per mug it holds, along its slot. */
+export const LEDS = { x: 4, y: 23, w: 21, h: 2 };
+/** The batch's ring: its radius, and how far out from the brewer's front its middle is. */
+export const RING = { r: 6, out: 9 };
+
+/** The lights' left edges and width for a brewer that holds `n` mugs, centered in the slot. */
+export function ledSegments(n: number): { xs: number[]; w: number } {
+  const count = Math.max(1, n);
+  const w = Math.max(1, Math.floor((LEDS.w - (count - 1)) / count));
+  const total = count * w + (count - 1);
+  const left = LEDS.x + Math.floor((LEDS.w - total) / 2);
+  return { xs: Array.from({ length: count }, (_, k) => left + k * (w + 1)), w };
+}
+
+/**
+ * The ring's pixels around its middle (0, 0), clockwise from the top: the
+ * first `progress × length` of them are lit.
+ */
+export function ringPixels(r: number = RING.r): { x: number; y: number }[] {
+  const out: { x: number; y: number; a: number }[] = [];
+  for (let y = -r; y <= r; y++)
+    for (let x = -r; x <= r; x++) {
+      const d = Math.hypot(x, y);
+      if (d > r - 1 && d <= r + 0.5) {
+        // Clockwise from 12 o'clock, 0 to 2π.
+        const a = (Math.atan2(x, -y) + 2 * Math.PI) % (2 * Math.PI);
+        out.push({ x, y, a });
+      }
+    }
+  return out.sort((p, q) => p.a - q.a).map(({ x, y }) => ({ x, y }));
+}
+
+/** A brewer's middle, across. */
+export const brewerMid = (x: number): number => x + Math.floor(BREWER_W / 2);
+
 /** The panels. */
 export const TRAY_AT = { x: 4, y: 20 };
 export const MISSES_AT = { x: 200, y: 20 };
@@ -59,14 +80,16 @@ export const SIGN = { x: 162, y: 30 };
 
 // ── Sprites (the mock-ups' rows) ───────────────────────────────────────────
 
-/** The kinds' symbols, shapes so they read in the greens (section 6.2). */
+/** The kinds' symbols (52, section 7): square, circle, triangle and snowflake. */
 export const KIND_ROWS: readonly (readonly string[])[] = [
+  ['aaaaaaa', 'abbbbba', 'abbbbba', 'abbbbba', 'abbbbba', 'abbbbba', 'aaaaaaa'],
   ['..aaa..', '.abbba.', 'abbbbba', 'abbbbba', 'abbbbba', '.abbba.', '..aaa..'],
-  ['aaaaaaa', 'accccba', 'acbbbba', 'acbbbba', 'acbbbba', 'abbbbba', 'aaaaaaa'],
-  ['....aaa', '..aabba', '.abbbba', 'abbabba', 'abaabba', 'aabba..', 'a......'],
-  ['...a...', '..aba..', 'aabbbaa', '.abbba.', '.abbba.', 'aba.aba', 'a.....a'],
+  ['...a...', '..aba..', '..aba..', '.abbba.', '.abbba.', 'abbbbba', 'aaaaaaa'],
+  ['a..a..a', '.a.a.a.', '..aaa..', 'aaaaaaa', '..aaa..', '.a.a.a.', 'a..a..a'],
 ];
-export const KIND_COLORS: PixelColors = { a: G[1], b: G[6], c: G[9] };
+/** Each kind's symbol, by name (the words doc's `game:cocoaCounter:kinds`). */
+export const KIND_SYMBOLS = ['square', 'circle', 'triangle', 'snowflake'];
+export const KIND_COLORS: PixelColors = { a: G[1], b: G[6] };
 
 /** The patrons, drawn twice size: a bunny, a fox and a skier. */
 export const PATRON_ROWS: readonly (readonly string[])[] = [
@@ -137,7 +160,7 @@ export const BROKEN_COLORS: PixelColors = {
   b: MISTAKE_RED_LIGHT,
   c: MISTAKE_RED,
 };
-/** Someone who reached the aisle still cold: a frost flake, in red. */
+/** Someone who reached the rail still cold: a frost flake, in red. */
 export const FLAKE_ROWS = ['..a..', 'a.a.a', '.aaa.', 'a.a.a', '..a..'];
 export const HEART_ROWS = ['.a.a.', 'aaaaa', 'aaaaa', '.aaa.', '..a..'];
 /** "Any": a question mark. */
@@ -146,8 +169,8 @@ export const ANY_ROWS = ['.aaa.', 'a...a', '...a.', '..a..', '.....', '..a..'];
 export const SLASH_ROWS = ['...a', '..a.', '..a.', '.a..', '.a..', 'a...', 'a...'];
 /** NEXT: the arrow over the tray's first mug. */
 export const ARROW_ROWS = ['aaaaa', '.aaa.', '..a..'];
-/** A little mug on the tray in the hiker's hand. */
-export const MINI_MUG_ROWS = ['aaa', 'aba', 'aaa'];
+/** The E key over the hiker when E would do something there. */
+export const KEY_CAP = { w: 9, h: 9 };
 
 // ── Frames ─────────────────────────────────────────────────────────────────
 
