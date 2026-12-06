@@ -165,7 +165,7 @@ export const LESSON_1: TutLesson = {
             targets: ['pack-machine'],
           },
           {
-            text: 'Pull the lever (or press Space) to spin. Then drag something from a reel onto a hiker, or click it and then the hiker.',
+            text: 'Pull the lever to spin. Then drag something from a reel onto a hiker, or click it and then the hiker.',
             targets: ['pack-machine', 'pack-party'],
             wait: { kind: 'event', event: 'pack' },
           },

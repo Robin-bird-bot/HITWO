@@ -25,7 +25,7 @@ import { useReducedMotion } from '../app/useReducedMotion';
 import { Icon } from '../icons/Icon';
 import { fitStage, STAGE_HEIGHT, STAGE_WIDTH, type StageFit } from '../stage/fitStage';
 import { LESSON_ICONS, TUTORIAL_COLOR } from './look';
-import { arrowSide, BOX, boxSpot, unionOf, type Rect } from './placement';
+import { arrowSide, BOX, boxSpot, RAIL_W, unionOf, type Rect } from './placement';
 import styles from './Tutorial.module.css';
 
 const FINN = `${import.meta.env.BASE_URL}assets/tutorial/ranger-finn.png`;
@@ -258,7 +258,12 @@ export function TutorialOverlay(props: OverlayProps) {
           <Arrow target={rects[0]} side={arrowSide(rects[0], boxRect)} reduced={reduced} />
         )}
 
-        <Rail lessons={lessons} run={run} onJump={props.onJump} />
+        <Rail
+          lessons={lessons}
+          run={run}
+          onJump={props.onJump}
+          faded={rects.some((r) => r.x - PAD < RAIL_W)}
+        />
 
         {box && sub && dots && (
           <div
@@ -422,10 +427,13 @@ function Rail({
   lessons,
   run,
   onJump,
+  faded,
 }: {
   lessons: readonly TutLesson[];
   run: TutRun;
   onJump(lesson: number, sub: number): void;
+  /** Something highlighted is under it (the party frames): it fades until hovered. */
+  faded: boolean;
 }) {
   const [tip, setTip] = useState<{ text: string; y: number } | null>(null);
   const show = (text: string) => (e: React.PointerEvent<HTMLElement>) => {
@@ -436,7 +444,13 @@ function Rail({
     setTip({ text, y: stage ? (r.top - stage.top + r.height / 2) / k : 0 });
   };
   return (
-    <nav className={styles.rail} data-tut-ui data-tut="tutorial-rail" aria-label="Lessons">
+    <nav
+      className={styles.rail}
+      data-tut-ui
+      data-tut="tutorial-rail"
+      data-faded={faded || undefined}
+      aria-label="Lessons"
+    >
       {lessons.map((l, i) => {
         const done = run.finished.includes(l.id);
         const here = i === run.pos.lesson;
