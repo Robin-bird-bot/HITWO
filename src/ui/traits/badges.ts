@@ -276,9 +276,16 @@ function trailBase(state: GameState, hiker: Hiker, traitId: string, slot: number
   };
 }
 
-/** Something open that a toggle waits for: a scavenge, a craft, a challenge, a pick. */
+/** Something open that a toggle waits for: a scavenge, a craft, a challenge, a pick, crates. */
 export const blockingWindow = (state: GameState): boolean =>
-  !!(state.scavenge || state.crafting || state.challenge || state.presentPick || state.traitPick);
+  !!(
+    state.scavenge ||
+    state.crafting ||
+    state.challenge ||
+    state.presentPick ||
+    state.traitPick ||
+    state.crates
+  );
 
 /** Ring and middle colors by type; grey for a used-up trait (the mockup's). */
 export const BADGE_COLORS = {
