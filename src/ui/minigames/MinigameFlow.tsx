@@ -45,6 +45,7 @@ import { useStage } from '../stage/StageContext';
 import { ChallengePopup } from './ChallengePopup';
 import { DemoRunner } from './DemoRunner';
 import { gpsTurned, type Rect } from './gpsLayout';
+import { stopFor, type FlowStage } from './gpsStop';
 import { PartyGps } from './PartyGps';
 import type { ChangesByHiker } from './EndScreen';
 import { PlayStage } from './PlayStage';
@@ -52,7 +53,7 @@ import styles from './MinigameFlow.module.css';
 
 const G = BALANCE.minigames.gps;
 
-type Stage = 'popup' | 'turning' | 'playing' | 'returning';
+type Stage = FlowStage;
 
 /** A fresh seed for each game (the screen's own randomness: test games aren't part of a run). */
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
@@ -77,6 +78,7 @@ export function MinigameFlow({
   testMode = false,
   onBack,
   backLabel,
+  onStop,
   onFinish,
   changesFor,
 }: {
@@ -88,6 +90,11 @@ export function MinigameFlow({
   onBack?(): void;
   /** Test mode: what the way back says (BACK TO TESTING when not given). */
   backLabel?: string;
+  /**
+   * Test mode (the Gallery): the TrailMate's side buttons STOP a game while it
+   * plays, with no result (49-tutorial-gallery-and-rewards.md, section 2).
+   */
+  onStop?(): void;
   /** A real challenge: Continue with the result, what Prepare spent, and whether SKIP IT skipped it. */
   onFinish?(result: MinigameResult, spent: readonly Spent[], skipped: boolean): void;
   /** A real challenge: what each hiker will lose, shown on the end screen (42-phase-12e.md, section 1). */
@@ -249,6 +256,7 @@ export function MinigameFlow({
           moved={moved}
           playing={stage === 'playing'}
           skipped={skip}
+          {...stopFor(testMode, stage, onStop)}
           content={
             stage === 'playing' && info ? (
               <PlayStage

@@ -11,16 +11,27 @@ import { SLOT_INDEXES, type SlotIndex, type SlotInfo, type TrailPass } from '../
 import { whenWords } from '../who/passWords';
 
 export type MenuWindow =
-  'modes' | 'slotsContinue' | 'slotsNew' | 'settings' | 'manage' | 'gallery' | null;
+  'modes' | 'slotsContinue' | 'slotsNew' | 'settings' | 'manage' | 'galleryPick' | 'gallery' | null;
 export type MenuEvent =
-  'continue' | 'singleplayer' | 'standard' | 'settings' | 'manage' | 'gallery' | 'back' | 'close';
+  | 'continue'
+  | 'singleplayer'
+  | 'standard'
+  | 'settings'
+  | 'manage'
+  | 'gallery'
+  | 'galleryTab'
+  | 'testing'
+  | 'back'
+  | 'close';
 
 /**
  * The next window: Continue → Pick a Trail Slot (continue); Singleplayer →
  * How Do You Hike?; Standard → Pick a Trail Slot (new); Settings' Manage
- * passes → Manage Passes; Gallery (and the dev-only Minigame testing link) →
- * the Gallery (48-hikers-games-and-gallery.md, section 10). Back from a new
- * hike's slots returns to the modes.
+ * passes → Manage Passes. Gallery → What Do You Want to See?, whose buttons
+ * open the Gallery on a tab; the Gallery's BACK returns to the chooser
+ * (49-tutorial-gallery-and-rewards.md, section 1.1). The dev-only Minigame
+ * testing link goes straight to the Gallery. Back from a new hike's slots
+ * returns to the modes.
  */
 export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
   switch (event) {
@@ -35,9 +46,13 @@ export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
     case 'manage':
       return 'manage';
     case 'gallery':
+      return 'galleryPick';
+    case 'galleryTab':
+      return win === 'galleryPick' ? 'gallery' : win;
+    case 'testing':
       return 'gallery';
     case 'back':
-      return win === 'slotsNew' ? 'modes' : null;
+      return win === 'slotsNew' ? 'modes' : win === 'gallery' ? 'galleryPick' : null;
     case 'close':
       return null;
   }
@@ -263,3 +278,28 @@ export function slotArtBiome(view: SlotView, stills: readonly string[]): string 
     view.state?.section.biome ?? (['meadow', 'borealForest', 'alpine'] as const)[view.slot];
   return stills.includes(id) ? id : BIOMES[id].base;
 }
+
+/**
+ * What Do You Want to See? (49-tutorial-gallery-and-rewards.md, section 1.1):
+ * the Gallery chooser's three buttons, each opening the Gallery on its tab.
+ */
+export const GALLERY_CHOICES = [
+  {
+    id: 'minigames',
+    name: 'Minigames',
+    line: 'Every game you’ve met. Play any of them, at any tier.',
+    color: '#2E7D6B',
+  },
+  {
+    id: 'patches',
+    name: 'Patches',
+    line: 'The patches on your pass, sewn on as you earn them.',
+    color: '#7A5AA6',
+  },
+  {
+    id: 'art',
+    name: 'Art',
+    line: 'Posters of the cards you’ve seen on the trail. More art to come.',
+    color: '#D99A2B',
+  },
+] as const;

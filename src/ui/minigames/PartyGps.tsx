@@ -13,7 +13,9 @@
  *   and shrinks (500 ms). With reduced motion it crossfades instead.
  *
  * It's drawn at its turned size and only its transform changes, so it's
- * sharp once it settles. The knob and buttons are decoration for now.
+ * sharp once it settles. The knob and buttons are decoration, except in the
+ * Gallery: there, while a game plays, the two side buttons STOP it
+ * (49-tutorial-gallery-and-rewards.md, section 2).
  */
 import type { CSSProperties, ReactNode } from 'react';
 import { BALANCE } from '../../config/balance';
@@ -41,6 +43,7 @@ export function PartyGps({
   playing = false,
   content,
   skipped = false,
+  onStop,
 }: {
   /** Turned sideways to play (true), or upright in the pop-up. */
   turned: boolean;
@@ -60,6 +63,8 @@ export function PartyGps({
   playing?: boolean;
   /** Laid out at 1280 × 960. */
   content: ReactNode;
+  /** The Gallery, while a game plays: the side buttons light up on hover and STOP it. */
+  onStop?(): void;
 }) {
   const reduced = useReducedMotion();
   const u = layout.unit;
@@ -139,8 +144,26 @@ export function PartyGps({
           <span className={styles.knob} aria-hidden="true">
             <span />
           </span>
-          <span className={styles.buttonLeft} aria-hidden="true" />
-          <span className={styles.buttonRight} aria-hidden="true" />
+          {onStop ? (
+            (['buttonLeft', 'buttonRight'] as const).map((b) => (
+              <button
+                key={b}
+                type="button"
+                className={`${styles[b]} ${styles.stop}`}
+                aria-label="Stop the game"
+                data-gps-stop
+                data-sound="ui.cancel"
+                onClick={onStop}
+              >
+                <span className={styles.stopTag}>STOP</span>
+              </button>
+            ))
+          ) : (
+            <>
+              <span className={styles.buttonLeft} aria-hidden="true" />
+              <span className={styles.buttonRight} aria-hidden="true" />
+            </>
+          )}
         </div>
       </div>
     </div>

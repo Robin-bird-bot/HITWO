@@ -7,8 +7,8 @@ import { describe, expect, it } from 'vitest';
 import type { BiomeId, GameState } from '../engine';
 import { fixtureGame, hiker, place, run } from '../engine/test/fixtures';
 import { createGameStore } from './gameStore';
-import { openSeen, playedGame } from './metGames';
-import { emptyPassList, makePass, meetGame, normalizePass, PASSES_KEY } from './passes';
+import { openSeen, playedGame, revealedKeys } from './metGames';
+import { emptyPassList, makePass, meetGame, normalizePass, PASSES_KEY, seeCards } from './passes';
 import { createPassStore } from './passStore';
 import { memoryStorage } from './test/memoryStorage';
 
@@ -16,15 +16,23 @@ const NOW = '2026-12-05T15:00:00.000Z';
 let r = 0;
 const rand = () => (r = (r * 9301 + 49297) % 233280) / 233280;
 
-/** Ash and Birch on L, with a card open there. */
-function opened(cardId: string, tier = 1, biome: BiomeId = 'meadow'): GameState {
+/** Ash and Birch on L. */
+function onL(biome: BiomeId = 'meadow'): GameState {
   const s = fixtureGame({ seed: 3, challenges: true });
   s.section.biome = biome;
   for (const id of ['ash', 'birch']) {
     place(s, id, 'L', { energy: 8, appetite: 8, morale: 8 });
     hiker(s, id).cameFrom = 'T';
   }
-  return run(s, { type: 'debug', op: { kind: 'openChallenge', cardId, tileId: 'L', tier } });
+  return s;
+}
+
+/** Ash and Birch on L, with a card open there. */
+function opened(cardId: string, tier = 1, biome: BiomeId = 'meadow'): GameState {
+  return run(onL(biome), {
+    type: 'debug',
+    op: { kind: 'openChallenge', cardId, tileId: 'L', tier },
+  });
 }
 
 /** A pass, and a hike in its Slot 1 with `state`. */
@@ -37,7 +45,8 @@ function hikeWith(state: GameState) {
   game.open(made.pass.id, 0);
   game.newGame(state);
   const met = () => passes.getSnapshot().active!.record.metGames;
-  return { storage, passes, game, met };
+  const seen = () => passes.getSnapshot().active!.record.seenCards;
+  return { storage, passes, game, met, seen };
 }
 
 describe('metGames: a played minigame is met', () => {
@@ -136,5 +145,63 @@ describe('metGames on the pass', () => {
     expect(normalizePass(old)?.record.metGames).toEqual([]);
     const messy = { ...old, record: { ...old.record, metGames: ['dodge', 7, 'dodge', 'memory'] } };
     expect(normalizePass(messy)?.record.metGames).toEqual(['dodge', 'memory']);
+  });
+});
+
+describe('seenCards: the Art wall’s posters (49-tutorial-gallery-and-rewards.md, section 1.2)', () => {
+  it('a card revealed on a hike is seen, with its version’s key', () => {
+    const { storage, game, seen } = hikeWith(onL());
+    expect(seen()).toEqual([]);
+    game.dispatch({
+      type: 'debug',
+      op: { kind: 'openChallenge', cardId: 'crossing', tileId: 'L', tier: 1, version: 1 },
+    });
+    expect(seen()).toEqual(['crossing', 'crossing--river']);
+    // Saved with the pass.
+    const stored = JSON.parse(storage.data.get(PASSES_KEY)!) as {
+      passes: { record: { seenCards: string[] } }[];
+    };
+    expect(stored.passes[0]!.record.seenCards).toEqual(['crossing', 'crossing--river']);
+  });
+
+  it('a card without versions is seen by its id; seen twice, listed once', () => {
+    const { game, seen } = hikeWith(onL());
+    game.dispatch({
+      type: 'debug',
+      op: { kind: 'openChallenge', cardId: 'bee-attack', tileId: 'L', tier: 1 },
+    });
+    game.dispatch({ type: 'resolveMinigameChallenge', outcome: { passed: [] }, spent: [] });
+    game.dispatch({
+      type: 'debug',
+      op: { kind: 'openChallenge', cardId: 'bee-attack', tileId: 'L', tier: 1 },
+    });
+    expect(seen()).toEqual(['bee-attack']);
+  });
+
+  it('cards revealed before the slot was opened don’t count (old saves start empty)', () => {
+    const { seen } = hikeWith(opened('bee-attack'));
+    expect(seen()).toEqual([]);
+  });
+
+  it('revealedKeys reads only events from the given id, and skips Trials', () => {
+    const s = opened('crossing');
+    const from = s.log.at(-1)!.id;
+    expect(revealedKeys(s, 0)).toContain('crossing');
+    expect(revealedKeys(s, from + 1)).toEqual([]);
+  });
+
+  it('seeCards adds each key once; a pass from before loads with none', () => {
+    const made = makePass(
+      emptyPassList(),
+      { name: 'Mom', color: 'gold', favorite: 'mom' },
+      { now: NOW, rand },
+    );
+    if (!made.ok) throw new Error(made.error);
+    expect(made.pass.record.seenCards).toEqual([]);
+    const once = seeCards(made.pass, ['bee-attack', 'bee-attack']);
+    expect(once.record.seenCards).toEqual(['bee-attack']);
+    expect(seeCards(once, ['bee-attack'])).toBe(once);
+    const old = { id: 'p_abcdefghij', name: 'Old', record: { hikes: 1 } };
+    expect(normalizePass(old)?.record.seenCards).toEqual([]);
   });
 });

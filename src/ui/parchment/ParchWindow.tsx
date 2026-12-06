@@ -19,6 +19,8 @@ interface ParchWindowProps {
   onClose(): void;
   /** Escape doesn't close it (a question is open over it). */
   holdEscape?: boolean;
+  /** Escape does this instead of closing (the Gallery's: back to its chooser). */
+  onEscape?(): void;
   className?: string;
   children: ReactNode;
 }
@@ -30,13 +32,14 @@ export function ParchWindow({
   box,
   onClose,
   holdEscape = false,
+  onEscape,
   className,
   children,
 }: ParchWindowProps) {
   const ref = useFocusOnOpen<HTMLDivElement>();
-  const live = useRef({ onClose, holdEscape });
+  const live = useRef({ onClose, holdEscape, onEscape });
   useEffect(() => {
-    live.current = { onClose, holdEscape };
+    live.current = { onClose, holdEscape, onEscape };
   });
   useOpenSound();
   useEffect(() => {
@@ -44,7 +47,7 @@ export function ParchWindow({
       if (e.key !== 'Escape' || live.current.holdEscape) return;
       e.preventDefault();
       e.stopPropagation();
-      live.current.onClose();
+      (live.current.onEscape ?? live.current.onClose)();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);

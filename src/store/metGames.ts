@@ -8,6 +8,8 @@
  * - SKIP IT closes the card too, so it counts: the party met the game on its
  *   pop-up (Claude's call).
  */
+import { CARDS } from '../content/challenges';
+import { versionKey } from '../content/posters';
 import { openMinigameCard } from '../engine/challenges/minigame';
 import type { GameState, OpenChallenge } from '../engine';
 
@@ -46,4 +48,25 @@ export function playedGame(before: OpenSeen | null, after: OpenSeen | null): str
   }
   const card = openMinigameCard({ cardId: before.cardId } as OpenChallenge);
   return card?.minigame?.game ?? null;
+}
+
+/**
+ * The poster keys of the cards revealed since this event id
+ * (49-tutorial-gallery-and-rewards.md, section 1.2): a card opening on its
+ * tile, or shown face up before anyone lands (a scout, binoculars, a camera).
+ * A card's id, and `<id>--<version>` too when its version is known, so a
+ * card-level poster counts as seen whichever version was met.
+ */
+export function revealedKeys(state: GameState, sinceId: number): string[] {
+  const keys: string[] = [];
+  for (const e of state.log) {
+    if (e.id < sinceId) continue;
+    if (e.kind !== 'challengeOpened' && e.kind !== 'revealedCard') continue;
+    const card = CARDS[e.cardId];
+    if (!card || card.kind === 'trial') continue;
+    keys.push(card.id);
+    const v = e.version !== undefined ? versionKey(card, e.version) : undefined;
+    if (v) keys.push(v);
+  }
+  return [...new Set(keys)];
 }
