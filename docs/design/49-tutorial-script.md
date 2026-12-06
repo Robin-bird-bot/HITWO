@@ -354,7 +354,7 @@ Screen: game. Setup: `craft`.
    - Highlights: `wheel-craft` (arrow)
    - Waits for: NEXT
 2. Press Craft on Mom’s wheel. Click a recipe in the book to fill the bench, press CRAFT, flip cards, then keep one.
-   - Highlights: `wheel-craft`, `craft-window` (arrow)
+   - Highlights: `wheel-craft`, `craft-go`, `craft-window` (arrow)
    - Waits for: the game action `craftTake`
 3. Each item has a Quality from 1 to 5: the higher, the better its numbers. A blueprint makes one exact item every time. Ranger stations sell blueprints, and a hiker can teach one to another on the same tile.
    - Highlights: `craft-window`
@@ -488,7 +488,7 @@ Screen: game. Setup: `cards`.
 3. Move Mom onto a tile next to the trailhead.
    - Highlights: `token-mom`, `action-wheel`, `next-tiles:mom`, `move-pop` (arrow)
    - Waits for: the game action `move` (mom)
-4. The card turns over. Its tier, I to V, says how hard it is, and tiers go up as the hike goes on. Click the card to open it.
+4. The card turns over. Its tier, I to V, says how hard it is, and tiers go up as the hike goes on.
    - Highlights: `card-reveal`, `challenge-popup`
    - Waits for: NEXT
    - Also: every click goes to the screen
@@ -497,12 +497,12 @@ Screen: game. Setup: `cards`.
 
 Screen: game. Setup: `challenge`.
 
-1. Click the card to open the challenge. The banner says who’s in it: everyone on the tile.
-   - Highlights: `card-reveal`, `challenge-popup`
-   - Waits for: NEXT
+1. Click the card to open the challenge.
+   - Highlights: `card-reveal`
+   - Waits for: on screen: `cardOpen`
    - Also: every click goes to the screen
-2. HOW TO PLAY says what to do. IF YOU FAIL shows what each hiker loses if they don’t pass.
-   - Highlights: `challenge-popup`
+2. The banner says who’s in it: everyone on the tile. HOW TO PLAY says what to do. IF YOU FAIL shows what each hiker loses if they don’t pass.
+   - Highlights: `popup-who`, `popup-how`, `popup-fail`
    - Waits for: NEXT
 3. PREPARE cards make the game easier. Click an empty slot, pick what to pay with, then who gets it. Nothing is spent until START.
    - Highlights: `prepare`, `challenge-popup` (arrow)
@@ -543,8 +543,8 @@ Screen: game. Setup: `crates`.
 Screen: game. Setup: `opportunity`.
 
 1. An opportunity is a game for prizes. Nobody fails it: each hiker keeps what they win, and can use each opportunity once. Click the card to open it.
-   - Highlights: `card-reveal`, `challenge-popup`
-   - Waits for: NEXT
+   - Highlights: `card-reveal`
+   - Waits for: on screen: `cardOpen`
    - Also: every click goes to the screen
 2. Press START to play Hiker Dice. At Line up, a hiker can SIT OUT and skip it. Some opportunities are just a button: press it for each hiker, then DONE.
    - Highlights: `challenge-popup`

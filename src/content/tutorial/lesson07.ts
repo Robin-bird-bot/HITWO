@@ -30,7 +30,7 @@ export const LESSON_7: TutLesson = {
             wait: { kind: 'action', action: 'move', hiker: 'mom' },
           },
           {
-            text: 'The card turns over. Its tier, I to V, says how hard it is, and tiers go up as the hike goes on. Click the card to open it.',
+            text: 'The card turns over. Its tier, I to V, says how hard it is, and tiers go up as the hike goes on.',
             targets: ['card-reveal', 'challenge-popup'],
             free: true,
           },
@@ -45,13 +45,14 @@ export const LESSON_7: TutLesson = {
       steps: [
         [
           {
-            text: 'Click the card to open the challenge. The banner says who’s in it: everyone on the tile.',
-            targets: ['card-reveal', 'challenge-popup'],
+            text: 'Click the card to open the challenge.',
+            targets: ['card-reveal'],
             free: true,
+            wait: { kind: 'event', event: 'cardOpen' },
           },
           {
-            text: 'HOW TO PLAY says what to do. IF YOU FAIL shows what each hiker loses if they don’t pass.',
-            targets: ['challenge-popup'],
+            text: 'The banner says who’s in it: everyone on the tile. HOW TO PLAY says what to do. IF YOU FAIL shows what each hiker loses if they don’t pass.',
+            targets: ['popup-who', 'popup-how', 'popup-fail'],
           },
           {
             text: 'PREPARE cards make the game easier. Click an empty slot, pick what to pay with, then who gets it. Nothing is spent until START.',
@@ -119,8 +120,9 @@ export const LESSON_7: TutLesson = {
         [
           {
             text: 'An opportunity is a game for prizes. Nobody fails it: each hiker keeps what they win, and can use each opportunity once. Click the card to open it.',
-            targets: ['card-reveal', 'challenge-popup'],
+            targets: ['card-reveal'],
             free: true,
+            wait: { kind: 'event', event: 'cardOpen' },
           },
           {
             text: 'Press START to play Hiker Dice. At Line up, a hiker can SIT OUT and skip it. Some opportunities are just a button: press it for each hiker, then DONE.',

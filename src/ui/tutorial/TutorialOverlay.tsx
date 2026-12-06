@@ -102,6 +102,21 @@ function useTargetRects(ids: readonly string[], fit: StageFit): Rect[] {
   return rects;
 }
 
+/** Whether a minigame is playing: Finn's box and the highlight step aside until it's done. */
+function usePlaying(): boolean {
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    let raf = 0;
+    const check = () => {
+      setPlaying(document.querySelector('[data-tut-playing]') !== null);
+      raf = requestAnimationFrame(check);
+    };
+    check();
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return playing;
+}
+
 /** The window's fit, as the Stage works it out. */
 function useFit(): StageFit {
   const [fit, setFit] = useState(() =>
@@ -138,8 +153,9 @@ export function TutorialOverlay(props: OverlayProps) {
   const { lessons, run } = props;
   const fit = useFit();
   const reduced = useReducedMotion();
-  const box: TutBox | null = run.end ? null : boxAt(lessons, run);
-  const targets = props.targets;
+  const playing = usePlaying();
+  const box: TutBox | null = run.end || playing ? null : boxAt(lessons, run);
+  const targets = playing ? [] : props.targets;
   const rects = useTargetRects(targets, fit);
   const [leaving, setLeaving] = useState(false);
   const [shake, setShake] = useState(0);
@@ -153,6 +169,7 @@ export function TutorialOverlay(props: OverlayProps) {
     const allowed = (target: EventTarget | null): boolean => {
       const el = target instanceof Element ? target : null;
       if (!el || el.closest('[data-tut-ui]')) return true;
+      if (el.closest('[data-tut-playing]')) return true;
       const { box: b, leaving: l, targets: t } = live.current;
       if (l || !b) return false;
       if (b.free) return true;
@@ -174,6 +191,8 @@ export function TutorialOverlay(props: OverlayProps) {
         return;
       }
       if (l) return;
+      // A game that's playing takes its own keys.
+      if (document.querySelector('[data-tut-playing]')) return;
       if (e.key === 'Enter' && b && waitsForNext(b)) {
         e.preventDefault();
         e.stopPropagation();
@@ -232,7 +251,7 @@ export function TutorialOverlay(props: OverlayProps) {
               ))}
             </mask>
           </defs>
-          {!box?.free && (
+          {!playing && !box?.free && (
             <rect
               width={STAGE_WIDTH}
               height={STAGE_HEIGHT}
@@ -261,7 +280,7 @@ export function TutorialOverlay(props: OverlayProps) {
           lessons={lessons}
           run={run}
           onJump={props.onJump}
-          faded={rects.some((r) => r.x - PAD < RAIL_W)}
+          faded={playing || rects.some((r) => r.x - PAD < RAIL_W)}
         />
 
         {box && sub && dots && (

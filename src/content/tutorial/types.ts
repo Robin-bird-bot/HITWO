@@ -20,6 +20,7 @@ export type TutScreen = 'menu' | 'select' | 'pack' | 'game';
 /** Something done on a screen that isn't a game action. */
 export type TutEvent =
   | 'flipCard'
+  | 'cardOpen'
   | 'placeHiker'
   | 'pickTeam'
   | 'teamOpen'

@@ -296,7 +296,7 @@ export function ChallengePopup({
               <MinigameIcon id={challenge.minigame} size={20} />
             </span>
           </h2>
-          <span className={`${styles.corner} ${styles.cornerRight}`}>
+          <span className={`${styles.corner} ${styles.cornerRight}`} data-tut="popup-who">
             {challenge.who.toUpperCase()}
           </span>
         </header>
@@ -331,8 +331,10 @@ export function ChallengePopup({
               </span>
             </div>
           </div>
-          <h3 className={styles.h}>HOW TO PLAY</h3>
-          <p className={styles.howto}>
+          <h3 className={styles.h} data-tut="popup-how">
+            HOW TO PLAY
+          </h3>
+          <p className={styles.howto} data-tut="popup-how">
             {how.map((p, i) => (p.red ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}
           </p>
           {rules.length > 0 && (
@@ -412,7 +414,7 @@ export function ChallengePopup({
           data-crowded={cards.length >= 6 || undefined}
         >
           {ifFail.length > 0 && (
-            <div className={styles.sec}>
+            <div className={styles.sec} data-tut="popup-fail">
               <h3 className={styles.h}>{opportunity ? 'WHAT YOU WIN' : 'IF YOU FAIL'}</h3>
               <div className={styles.fail}>
                 {ifFail.map((f) => (

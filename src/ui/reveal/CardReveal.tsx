@@ -32,6 +32,7 @@ import { useStage } from '../stage/StageContext';
 import { Poster } from './Poster';
 import { ribbonFontPx } from './ribbonFit';
 import { SPECIAL_LOOK } from '../map/looks';
+import { emitTut } from '../tutorial/bus';
 import {
   backColors,
   backFile,
@@ -293,6 +294,7 @@ export function CardReveal({
     }
     sfx('ui.click');
     liftStart.current = performance.now();
+    emitTut('cardOpen');
     onOpen();
   };
 
@@ -376,7 +378,6 @@ export function CardReveal({
     <div
       ref={rootRef}
       className={styles.root}
-      data-tut="card-reveal"
       role="dialog"
       aria-modal="true"
       aria-label={label}
@@ -422,6 +423,7 @@ export function CardReveal({
             <button
               type="button"
               className={styles.card}
+              data-tut="card-reveal"
               style={{ ...cardStyle(i, f), '--glow': glow } as CSSProperties}
               data-settled={(f.settled && !lifting) || undefined}
               data-chosen={(split && settled && chosen === i && !lifting) || undefined}
@@ -476,11 +478,11 @@ export function CardReveal({
       })}
       {split ? (
         <p className={styles.hint} data-split="" style={{ opacity: settled && !lifting ? 1 : 0 }}>
-          PICK ONE
+          <span data-tut="card-reveal">PICK ONE</span>
         </p>
       ) : (
         <p className={styles.hint} style={{ opacity: hint }}>
-          {touch ? 'TAP TO OPEN' : 'CLICK TO OPEN'}
+          <span data-tut="card-reveal">{touch ? 'TAP TO OPEN' : 'CLICK TO OPEN'}</span>
         </p>
       )}
     </div>

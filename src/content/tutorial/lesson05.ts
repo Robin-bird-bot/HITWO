@@ -88,7 +88,7 @@ export const LESSON_5: TutLesson = {
           },
           {
             text: 'Press Craft on Mom’s wheel. Click a recipe in the book to fill the bench, press CRAFT, flip cards, then keep one.',
-            targets: ['wheel-craft', 'craft-window'],
+            targets: ['wheel-craft', 'craft-go', 'craft-window'],
             arrow: true,
             wait: { kind: 'action', action: 'craftTake' },
           },

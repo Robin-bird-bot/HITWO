@@ -4,8 +4,8 @@
  *
  * - **The box** sits near what's highlighted without covering it: below it,
  *   above it, beside it, or in a corner, whichever covers it least, and never
- *   over the first target if it can help it. Nothing highlighted: bottom
- *   center.
+ *   over the first target if it can help it. Over a big window it keeps off
+ *   the bottom, where the buttons are. Nothing highlighted: bottom center.
  * - **The arrow** comes from the side of the target with the most room.
  */
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
@@ -24,6 +24,9 @@ export const RAIL_W = 76;
 const EDGE = 16;
 /** The gap between the box and what it points at. */
 const GAP = 28;
+/** How much of a target counts as its bottom: a third, and at least this many pixels. */
+const BOTTOM_BAND = 1 / 3;
+const BOTTOM_BAND_MIN = 90;
 
 /** The box that holds all of these, or null for none. */
 export function unionOf(rects: readonly Rect[]): Rect | null {
@@ -50,6 +53,12 @@ export const BOTTOM_CENTER = {
   x: Math.round((STAGE_WIDTH - BOX.w) / 2),
   y: STAGE_HEIGHT - BOX.h - 40,
 };
+
+/** A target's bottom part, where a window's buttons are. */
+function bottomOf(t: Rect): Rect {
+  const h = Math.max(BOTTOM_BAND_MIN, t.h * BOTTOM_BAND);
+  return { x: t.x, y: t.y + t.h - Math.min(h, t.h), w: t.w, h: Math.min(h, t.h) };
+}
 
 /** The spots beside a target: below, above, right, left. */
 function around(target: Rect): { x: number; y: number }[] {
@@ -87,10 +96,13 @@ export function boxSpot(targets: readonly Rect[]): { x: number; y: number } {
     p.y >= EDGE &&
     p.x + BOX.w <= STAGE_WIDTH - EDGE + 0.5 &&
     p.y + BOX.h <= STAGE_HEIGHT - EDGE + 0.5;
+  // Windows keep their buttons along the bottom, so hiding a target's bottom
+  // part costs more than hiding its top.
+  const hidden = (box: Rect, t: Rect) => overlap(box, t) + 2 * overlap(box, bottomOf(t));
   const cost = (p: { x: number; y: number }) => {
     const box = { ...p, ...BOX };
-    let c = overlap(box, first) * 10;
-    for (const t of targets.slice(1)) c += overlap(box, t);
+    let c = hidden(box, first) * 10;
+    for (const t of targets.slice(1)) c += hidden(box, t);
     return c;
   };
   // The first that covers nothing; else the one that covers least.
