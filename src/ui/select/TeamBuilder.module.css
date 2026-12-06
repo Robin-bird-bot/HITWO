@@ -233,7 +233,7 @@
 
 /* ── The classes ── */
 
-.strip {
+.classStrip {
   display: grid;
   grid-template-columns: repeat(10, 118px);
   gap: 8px 10px;

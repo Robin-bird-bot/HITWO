@@ -234,7 +234,7 @@ export function TeamBuilderWindow({
 
           <section className={styles.classes} data-tut="team-classes">
             <span className={`${parch.pix} ${styles.label}`}>DRAG A CLASS ONTO A LINEUP</span>
-            <div className={styles.strip}>
+            <div className={styles.classStrip}>
               {CLASS_IDS.map((cls) => (
                 <StripCard key={cls} cls={cls} />
               ))}
