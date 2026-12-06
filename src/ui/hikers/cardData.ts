@@ -301,7 +301,10 @@ function trailCard(hiker: RosterHiker, trees: HikerTrees): HikerCardData {
     variant: !!hiker.variantOf,
     roles,
     mainColor: roles[0]?.color ?? CLASS_COLORS.jack,
-    badges: trees.trees.map((t, i) => stepBadge(t.steps[0]!.id, i)),
+    // In this hiker's own words (a shared path names whoever has it; 52, section 9).
+    badges: trees.trees.map((t, i) =>
+      stepBadge(t.steps[0]!.id, i, { text: stepText(t.steps[0]!) }),
+    ),
     rows: [],
     bag: bagWords(hiker.startingBag),
     locked: false,

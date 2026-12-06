@@ -23,7 +23,7 @@ import {
   workingNow,
 } from '../../engine';
 import type { ForecastView } from './forecastView';
-import { atLevel, stepLevelOf, STEPS } from '../../content/trails/trees';
+import { atLevel, stepFor, stepLevelOf } from '../../content/trails/trees';
 import { stepText } from '../../content/trails/traits';
 import { shade, stepBadge } from '../trails/stepLook';
 
@@ -250,8 +250,9 @@ export function traitBadges(state: GameState, hiker: Hiker, view?: ForecastView)
  * glyph, and for a toggle whether it's on and can be switched now.
  */
 function trailBase(state: GameState, hiker: Hiker, traitId: string, slot: number): BadgeInfo {
-  // A step raised past level 1 says what it does now (26-fixes-and-wyatt-trees.md, section 5.1).
-  const step = STEPS.get(traitId)?.step;
+  // A step raised past level 1 says what it does now (26-fixes-and-wyatt-trees.md, section 5.1),
+  // in this hiker's own words (a shared path names whoever has it; 52, section 9).
+  const step = stepFor(hiker.characterId, traitId);
   const level = stepLevelOf(hiker, traitId);
   const words = step ? atLevel(step, Math.max(1, level)) : undefined;
   const changed = words?.changed?.map((c) => c.replace(/^(on|off): /, ''));
@@ -259,7 +260,7 @@ function trailBase(state: GameState, hiker: Hiker, traitId: string, slot: number
     ...stepBadge(
       traitId,
       slot,
-      step && level > 1 ? { text: stepText({ ...step, ...atLevel(step, level) }) } : {},
+      step ? { text: stepText({ ...step, ...atLevel(step, Math.max(1, level)) }) } : {},
     ),
     ...(changed?.length ? { changed } : {}),
   };

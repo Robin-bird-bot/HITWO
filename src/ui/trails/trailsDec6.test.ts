@@ -1,9 +1,11 @@
 /**
  * Dec 6 (52-gallery-dodge-biome-games-and-muffin.md, sections 8, 9 and 12),
- * on screen: Muffin's steps in Skill Trails and on his card.
+ * on screen: Muffin's steps in Skill Trails and on his card, and Nose for
+ * Trouble's words naming Nosework Ellie on hers and in her badges.
  */
 import { describe, expect, it } from 'vitest';
-import { hiker, toNight, trailGame, givePoints } from '../../engine/test/fixtures';
+import { BALANCE } from '../../config/balance';
+import { hiker, place, toNight, trailGame, givePoints } from '../../engine/test/fixtures';
 import { learnStep } from '../../engine/trails';
 import { cardFor, stepReadout } from '../hikers/cardData';
 import { traitBadges } from '../traits/badges';
@@ -68,5 +70,34 @@ describe('Muffin in Skill Trails', () => {
     expect(stepReadout('muffin', 'muffin-scavenger-t4')?.levels[0]?.words.text).toContain(
       'Muffin gets another turn in the Morning.',
     );
+  });
+});
+
+describe('Nose for Trouble’s words on Nosework Ellie (52, section 9)', () => {
+  it('her card and its badge name her; Duke’s name him', () => {
+    const ellie = cardFor('noseworkEllie')!;
+    const nose = ellie.badges.find((b) => b.traitId === 'duke-scout-t1')!;
+    expect(nose.text).toContain('each tile next to Ellie');
+    expect(nose.text).not.toContain('Duke');
+    expect(stepReadout('noseworkEllie', 'duke-scout-t2')?.levels[0]?.words.text).toContain(
+      'tiles from Ellie',
+    );
+    const duke = cardFor('duke')!.badges.find((b) => b.traitId === 'duke-scout-t1')!;
+    expect(duke.text).toContain('each tile next to Duke');
+  });
+
+  it('her Paths window and her badge on a hike, at a raised level too', () => {
+    const view = previewView('noseworkEllie');
+    const path = view.find((t) => t.tree.id === 'duke-scout')!;
+    expect(path.steps[0]!.step.text).toContain('next to Ellie');
+    const s = trailGame([['noseworkEllie', 'duke-scout']]);
+    place(s, 'noseworkEllie', 'L');
+    const badge = () =>
+      traitBadges(s, hiker(s, 'noseworkEllie')).find((b) => b.traitId === 'duke-scout-t1')!;
+    expect(badge().text).toContain('each tile next to Ellie');
+    learnStep(s, hiker(s, 'noseworkEllie'), 'duke-scout-t1');
+    expect(badge().text).toContain('each tile next to Ellie');
+    const level2 = Math.round(BALANCE.trails.noseForTrouble.chance[1]! * 100);
+    expect(badge().text).toContain(`a ${level2}% chance`);
   });
 });

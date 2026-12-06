@@ -2060,6 +2060,20 @@ export const STEPS: ReadonlyMap<
   })(),
 );
 
+/**
+ * A step as this hiker has it: on a shared path, their own copy, whose words
+ * name them (Nose for Trouble on Nosework Ellie; 52, section 9). Anyone else
+ * gets the step as STEPS has it.
+ */
+export function stepFor(hikerId: string | undefined, stepId: string): TrailStep | undefined {
+  const own = hikerId
+    ? TREES_BY_HIKER.get(hikerId)
+        ?.trees.flatMap((t) => t.steps)
+        .find((s) => s.id === stepId)
+    : undefined;
+  return own ?? STEPS.get(stepId)?.step;
+}
+
 /** Does this hiker's trees hold this step? */
 export const hasStep = (trees: HikerTrees, stepId: string): boolean =>
   trees.trees.some((t) => t.steps.some((s) => s.id === stepId));

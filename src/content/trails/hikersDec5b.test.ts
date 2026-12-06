@@ -29,7 +29,7 @@ import { newDodge, step as dodgeStep } from '../../minigames/dodge/logic';
 import TEXT from '../../../docs/design/48-game-text.md?raw';
 import { CARDS, CHALLENGES } from '../challenges';
 import { ROSTER_BY_ID } from '../roster';
-import { NOSE_FOR_TROUBLE } from './noseForTrouble';
+import { NOSE_FOR_TROUBLE, noseForTrouble } from './noseForTrouble';
 import { atLevel, HIKER_TREES, levelCount, stepLevelOf, STEPS } from './trees';
 
 const B = BALANCE.trails;
@@ -104,7 +104,17 @@ describe('group B: the paths', () => {
       const id = (idCell ?? '').replace(/`/g, '');
       const trees = HIKER_TREES.find((h) => h.hikerId === NAMES[who!])!;
       if (id === 'noseworkEllie-scout-t1') {
-        expect(trees.trees[2]).toBe(NOSE_FOR_TROUBLE);
+        // Duke's path and steps, its words naming her (52, section 9).
+        const path = trees.trees[2]!;
+        expect(path).toEqual(noseForTrouble('Ellie'));
+        expect([path.id, path.cls, path.name]).toEqual([
+          NOSE_FOR_TROUBLE.id,
+          NOSE_FOR_TROUBLE.cls,
+          NOSE_FOR_TROUBLE.name,
+        ]);
+        expect(path.steps.map((x) => [x.id, x.name])).toEqual(
+          NOSE_FOR_TROUBLE.steps.map((x) => [x.id, x.name]),
+        );
         continue;
       }
       const found = trees.trees.flatMap((t) => t.steps).find((s) => s.id === id);

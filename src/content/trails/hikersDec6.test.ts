@@ -1,6 +1,7 @@
 /**
- * Dec 6 (52-gallery-dodge-biome-games-and-muffin.md, sections 8 and 12):
- * Muffin's Scavenger and Hardy paths, every step at every level.
+ * Dec 6 (52-gallery-dodge-biome-games-and-muffin.md, sections 8, 9 and 12):
+ * Muffin's Scavenger and Hardy paths, every step at every level, and Nose
+ * for Trouble's words on Nosework Ellie.
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
@@ -15,7 +16,7 @@ import { learnStep, toggleOn } from '../../engine/trails';
 import type { GameState } from '../../engine/types';
 import TEXT from '../../../docs/design/52-game-text.md?raw';
 import { ROSTER_BY_ID } from '../roster';
-import { atLevel, HIKER_TREES, levelCount, stepLevelOf, STEPS } from './trees';
+import { atLevel, HIKER_TREES, levelCount, stepFor, stepLevelOf, STEPS } from './trees';
 
 const MU = BALANCE.trails.muffin;
 const SCAVENGER = ['muffin-scavenger-t1', 'muffin-scavenger-t2', 'muffin-scavenger-t3'];
@@ -449,5 +450,57 @@ describe('Muffin’s Hardy path', () => {
     toLevel(g, 'muffin', 'muffin-hardy-t3', 4);
     expect(kept(g, 7)).toBe(true);
     expect(kept(g, 6)).toBe(false);
+  });
+});
+
+describe('Nose for Trouble on Nosework Ellie (52, section 9)', () => {
+  const words = (hikerId: string) =>
+    ['duke-scout-t1', 'duke-scout-t2', 'duke-scout-t3'].flatMap((id) => {
+      const step = stepFor(hikerId, id)!;
+      return Array.from({ length: levelCount(step) }, (_, i) => atLevel(step, i + 1).text ?? '');
+    });
+
+  it('her words name her, Duke’s name him; the same steps and effects', () => {
+    const ellie = words('noseworkEllie');
+    const duke = words('duke');
+    expect(ellie[0]).toContain('each tile next to Ellie with no challenge');
+    expect(duke[0]).toContain('each tile next to Duke with no challenge');
+    expect(ellie[4]).toContain('up to 2 tiles from Ellie');
+    expect(ellie[6]).toContain('costs Ellie 1 less Appetite');
+    // Tier III's level 2 stays as written until Wyatt says (TODO(wyatt)).
+    expect(ellie[7]).toContain('costs Duke, Cody and Scarlet 1 less Appetite');
+    // Otherwise only the name differs.
+    expect(ellie).toEqual(duke.map((w) => w.replace(/Duke(?!, Cody)/g, 'Ellie')));
+    expect(ellie.filter((w) => w.includes('Duke'))).toEqual([ellie[7]]);
+    // One path, two owners, Duke's ids.
+    expect(STEPS.get('duke-scout-t1')?.owners).toEqual(['duke', 'noseworkEllie']);
+    // Anyone else reads Duke's.
+    expect(stepFor(undefined, 'duke-scout-t1')?.text).toBe(duke[0]);
+  });
+
+  it('it works from her tile, not Duke’s', () => {
+    const s = trailGame([['noseworkEllie', 'duke-scout'], 'duke']);
+    place(s, 'noseworkEllie', 'L');
+    place(s, 'duke', 'R');
+    for (const id of ['M', 'R']) s.section.tiles[id]!.quiet = true;
+    const chance = BALANCE.trails.noseForTrouble.chance as number[];
+    const before = [...chance];
+    chance.fill(1);
+    try {
+      firePhaseStart(s);
+    } finally {
+      before.forEach((v, i) => (chance[i] = v));
+    }
+    // M is next to her; R is two lines away (and Duke, there, has no Nose for Trouble).
+    expect(s.section.tiles.M?.scan?.nose).toBe(true);
+    expect(s.section.tiles.R?.scan).toBeUndefined();
+    expect(
+      s.log.some(
+        (e) =>
+          e.kind === 'trait' &&
+          e.hikerId === 'noseworkEllie' &&
+          e.text === 'Nosework Ellie sniffed out 1 safe tile.',
+      ),
+    ).toBe(true);
   });
 });
