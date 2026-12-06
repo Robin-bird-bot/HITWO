@@ -81,6 +81,8 @@ export interface HikerCardData {
   bag: string;
   /** Locked (Phase 10.7): only the silhouette and "Locked" show. */
   locked: boolean;
+  /** A locked card for a WIP hiker (no Skill Trails yet): its banner says WIP (49, section 3.2). */
+  wip?: boolean;
   /** A designed hiker's 3 trees, for the back (Phase 10.7). */
   trees?: CardTree[];
   /** The frame's gradient: the 3 classes' colors (fewer classes repeat the last). */
@@ -216,7 +218,7 @@ const LATER: readonly string[] = [
   ...['agilityFinn', 'madeline', 'ben', 'coco'],
 ];
 export const DESIGNED: readonly string[] = [
-  ...ROSTER.filter((h) => !h.locked && TREES_BY_HIKER.has(h.id) && !LATER.includes(h.id)).map(
+  ...ROSTER.filter((h) => !h.wip && TREES_BY_HIKER.has(h.id) && !LATER.includes(h.id)).map(
     (h) => h.id,
   ),
   ...LATER.filter((id) => TREES_BY_HIKER.has(id)),
@@ -268,6 +270,7 @@ function lockedCard(hiker: RosterHiker): HikerCardData {
     rows: [],
     bag: '',
     locked: true,
+    ...(hiker.wip ? { wip: true } : {}),
     frame: LOCKED_FRAME,
     scene: sceneFor(hiker.family),
     paths: [],
@@ -341,7 +344,7 @@ function trailCard(hiker: RosterHiker, trees: HikerTrees): HikerCardData {
 }
 
 export function hikerCardData(hiker: RosterHiker): HikerCardData {
-  if (hiker.locked) return lockedCard(hiker);
+  if (hiker.wip) return lockedCard(hiker);
   const trees = TREES_BY_HIKER.get(hiker.id);
   if (trees) return trailCard(hiker, trees);
   const roles = (hiker.classes ?? []).map((id) => ({
@@ -501,6 +504,23 @@ export function pathTipFor(
 const cache = new Map<string, HikerCardData>();
 
 /** A roster hiker's card, by id (the roster never changes during a session). */
+const silhouettes = new Map<string, HikerCardData>();
+
+/**
+ * A hiker drawn as a silhouette (49-tutorial-gallery-and-rewards.md, section
+ * 3.2): a Locked hiker in Hiker Select, until a key opens them. A WIP
+ * hiker's own card already is one.
+ */
+export function silhouetteFor(hikerId: string): HikerCardData | undefined {
+  const hit = silhouettes.get(hikerId);
+  if (hit) return hit;
+  const hiker = ROSTER_BY_ID.get(hikerId);
+  if (!hiker) return undefined;
+  const data = lockedCard(hiker);
+  silhouettes.set(hikerId, data);
+  return data;
+}
+
 export function cardFor(hikerId: string): HikerCardData | undefined {
   const hit = cache.get(hikerId);
   if (hit) return hit;

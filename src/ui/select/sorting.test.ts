@@ -72,7 +72,7 @@ describe('ORDER', () => {
   it('Unlock order: the collector’s number, then the locked hikers in roster order', () => {
     const all = none('unlock');
     expect(all.slice(0, OPEN)).toEqual(DESIGNED_ORDER);
-    const locked = ROSTER.filter((h) => h.locked).map((h) => h.id);
+    const locked = ROSTER.filter((h) => h.wip).map((h) => h.id);
     expect(all.slice(OPEN)).toEqual(locked);
   });
 
@@ -91,7 +91,7 @@ describe('ORDER', () => {
     expect(species).toEqual([...species].sort((a, b) => rank.indexOf(a!) - rank.indexOf(b!)));
     for (const order of ['az', 'difficulty', 'species'] as const) {
       const all = none(order);
-      expect(all.slice(OPEN).every((id) => ROSTER_BY_ID.get(id)?.locked)).toBe(true);
+      expect(all.slice(OPEN).every((id) => ROSTER_BY_ID.get(id)?.wip)).toBe(true);
     }
   });
 });
@@ -107,11 +107,10 @@ describe('GROUP BY', () => {
 
   it('Class with Difficulty: each class’s hikers from easiest to hardest, locked ones last', () => {
     for (const g of list({ order: 'difficulty' }).groups) {
-      const open = g.cards.filter((c) => !c.hiker.locked).map((c) => c.hiker.difficulty);
+      const open = g.cards.filter((c) => !c.hiker.wip).map((c) => c.hiker.difficulty);
       expect(open).toEqual([...open].sort((a, b) => a - b));
-      const firstLocked = g.cards.findIndex((c) => c.hiker.locked);
-      if (firstLocked >= 0)
-        expect(g.cards.slice(firstLocked).every((c) => c.hiker.locked)).toBe(true);
+      const firstLocked = g.cards.findIndex((c) => c.hiker.wip);
+      if (firstLocked >= 0) expect(g.cards.slice(firstLocked).every((c) => c.hiker.wip)).toBe(true);
     }
   });
 
@@ -144,7 +143,7 @@ describe('GROUP BY', () => {
     expect(ids(group({ group: 'morale' }, 'ambivert'))).toContain('duke');
     expect(ids(group({ group: 'morale' }, 'homebody'))).toContain('brutus');
     const notSet = group({ group: 'morale' }, 'none');
-    expect(notSet?.cards.every((c) => c.hiker.locked)).toBe(true);
+    expect(notSet?.cards.every((c) => c.hiker.wip)).toBe(true);
     expect(notSet?.cards).toHaveLength(LOCKED);
   });
 
@@ -188,13 +187,13 @@ describe('one card per path', () => {
       (n, id) => n + (TREES_BY_HIKER.get(id)?.trees.length ?? 0),
       0,
     );
-    expect(all.filter((c) => !c.hiker.locked)).toHaveLength(paths);
+    expect(all.filter((c) => !c.hiker.wip)).toHaveLength(paths);
     expect(all.filter((c) => c.hiker.id === 'coco').map((c) => c.start)).toEqual([
       'coco-hardy',
       'coco-support',
     ]);
     expect(all.filter((c) => c.hiker.id === 'bossGracie')).toHaveLength(2);
-    expect(all.filter((c) => c.hiker.locked).every((c) => !c.start)).toBe(true);
+    expect(all.filter((c) => c.hiker.wip).every((c) => !c.start)).toBe(true);
     expect(new Set(all.map((c) => c.key)).size).toBe(all.length);
   });
 
@@ -257,8 +256,15 @@ describe('remembered on this device', () => {
 });
 
 describe('the screen', () => {
+  // Dev mode: every hiker with Skill Trails is open, so only WIP hikers are locked.
   const screen = () =>
-    renderToStaticMarkup(createElement(HikerSelect, { onStart: () => {}, onBack: () => {} }));
+    renderToStaticMarkup(
+      createElement(HikerSelect, {
+        keys: { unlocked: [], dev: true, onUnlock: () => {} },
+        onStart: () => {},
+        onBack: () => {},
+      }),
+    );
 
   afterEach(() => {
     SHOW_DIFFICULTY.set('off');

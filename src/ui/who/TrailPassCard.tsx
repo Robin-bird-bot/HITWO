@@ -5,11 +5,11 @@
 import { useState, type CSSProperties, type Ref } from 'react';
 import { PATCH_BY_ID } from '../../content/patches';
 import { BALANCE } from '../../config/balance';
+import { readyHikerIds } from '../../content/hikerLocks';
 import {
   nameOk,
   PASS_COLORS,
   passColorHex,
-  passHikerIds,
   type PassColor,
   type PassInput,
   type TrailPass,
@@ -304,7 +304,7 @@ function HikerGrid({
   onPick(id: string): void;
   onClose(): void;
 }) {
-  const ids = passHikerIds({ unlocked: 'all' });
+  const ids = readyHikerIds();
   return (
     <div
       className={`${parch.parch} ${styles.grid}`}

@@ -97,7 +97,8 @@ export function ParchConfirm({
   onCancel,
 }: {
   title: string;
-  message: string;
+  /** More words under the title, if any. */
+  message?: string;
   confirmLabel: string;
   cancelLabel: string;
   /** Another answer between the two (Add as a new pass). */
@@ -133,7 +134,7 @@ export function ParchConfirm({
         className={`${styles.parch} ${styles.window} ${styles.confirm}`}
       >
         <h2 className={styles.title}>{title}</h2>
-        <p className={styles.body}>{message}</p>
+        {message && <p className={styles.body}>{message}</p>}
         <div className={styles.row}>
           <button
             type="button"

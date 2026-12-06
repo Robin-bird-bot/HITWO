@@ -56,6 +56,7 @@ import { SHAPE, stepLook } from '../trails/stepLook';
 import { marked } from '../trails/trailsView';
 import {
   cardFor,
+  silhouetteFor,
   pathTipFor,
   stepReadout,
   type CardPath,
@@ -98,6 +99,7 @@ export function HikerCard({
   turn,
   outline,
   tips = false,
+  silhouette = false,
 }: {
   /** A roster id. */
   hikerId: string;
@@ -140,11 +142,13 @@ export function HikerCard({
   outline?: string | undefined;
   /** Hovering a path tab shows its Tier I step (the list and the spots, not the lifted card). */
   tips?: boolean;
+  /** Drawn as a silhouette: a Locked hiker in Hiker Select (49, section 3.2). */
+  silhouette?: boolean;
 }) {
   const [own, setOwn] = useState(defaultFlipped);
   const turned = turn !== undefined ? Math.abs(Math.round(turn / 180)) % 2 === 1 : undefined;
   const flipped = side ? side === 'back' : (turned ?? (!noFlip && (flippedProp ?? own)));
-  const data = cardFor(hikerId);
+  const data = silhouette ? silhouetteFor(hikerId) : cardFor(hikerId);
   const reduced = useReducedMotion();
   const paths = usePaths();
   if (!data) return null;
@@ -517,7 +521,7 @@ function Front({
         </span>
         <div className={styles.band}>
           <FitLine
-            text={data.locked ? 'LOCKED' : data.name.toUpperCase()}
+            text={data.locked ? (data.wip ? 'WIP' : 'LOCKED') : data.name.toUpperCase()}
             size={21}
             pad={8}
             className={styles.bandName}
@@ -865,7 +869,7 @@ function Back({ data }: { data: HikerCardData }) {
   return (
     <div className={styles.gum} data-locked={data.locked || undefined}>
       <h3 className={styles.sheetTitle}>
-        {data.locked ? 'LOCKED' : `${data.name.toUpperCase()} · SHEET`}
+        {data.locked ? (data.wip ? 'WIP' : 'LOCKED') : `${data.name.toUpperCase()} · SHEET`}
       </h3>
       {data.locked || !data.trees ? (
         <Reading

@@ -168,6 +168,16 @@ export const BALANCE = {
     size: 4,
   },
 
+  /**
+   * Character Keys (49-tutorial-gallery-and-rewards.md, section 3): the six
+   * open from the start; every other hiker with Skill Trails is Locked until
+   * a key opens them on that pass. Keys are infinite until the Shop sells them.
+   */
+  keys: {
+    openFromStart: ['mom', 'wyatt', 'finn', 'ellie', 'gdog', 'grandpaWink'] as readonly string[],
+    infinite: true,
+  },
+
   /** A Mystery space's roll (47, section 15.6). */
   mystery: MYSTERY,
 

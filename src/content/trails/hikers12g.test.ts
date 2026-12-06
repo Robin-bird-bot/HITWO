@@ -74,7 +74,7 @@ describe('the five, playable', () => {
       const trees = HIKER_TREES.find((h) => h.hikerId === id)!;
       expect(trees.trees, id).toHaveLength(3);
       const r = ROSTER_BY_ID.get(id)!;
-      expect(r.locked, id).toBeFalsy();
+      expect(r.wip, id).toBeFalsy();
       expect(r.slots, id).toEqual([]);
       expect(r.classes).toEqual(trees.trees.map((t) => t.cls));
       expect(r.difficulty, id).toBe(want[id]);

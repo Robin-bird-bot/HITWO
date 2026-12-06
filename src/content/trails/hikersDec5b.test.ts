@@ -115,7 +115,7 @@ describe('group B: the paths', () => {
   it('upgrades, tiers, classes, slots and titles', () => {
     for (const id of GROUP) {
       const r = ROSTER_BY_ID.get(id)!;
-      expect(r.locked, id).toBeFalsy();
+      expect(r.wip, id).toBeFalsy();
       expect(r.slots, id).toEqual([]);
       const trees = HIKER_TREES.find((h) => h.hikerId === id)!;
       expect(trees.trees).toHaveLength(3);

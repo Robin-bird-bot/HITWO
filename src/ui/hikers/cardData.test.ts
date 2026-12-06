@@ -99,7 +99,7 @@ describe('the front', () => {
     const unlocked = (id: string, extra?: RosterHiker['slots'][number]) => {
       const h = ROSTER.find((x) => x.id === id)!;
       const rest = { ...h, slots: [...h.slots, ...(extra ? [extra] : [])] };
-      delete rest.locked;
+      delete rest.wip;
       return hikerCardData(rest);
     };
     expect(
@@ -131,7 +131,7 @@ describe('every hiker', () => {
   it('a designed hiker has 2 or 3 paths, each a class, a badge and a tree; everyone else is locked', () => {
     for (const h of ROSTER) {
       const c = card(h.id);
-      if (h.locked) {
+      if (h.wip) {
         expect(c.locked, h.id).toBe(true);
         continue;
       }
@@ -269,9 +269,9 @@ describe('the card', () => {
     expect(listCard).not.toContain('aria-pressed');
   });
 
-  it('a locked card: no button, no name, no back', () => {
+  it('a WIP card: no button, no name, no back; its banner says WIP (49, section 3.2)', () => {
     const out = html({ hikerId: 'mitchell' });
-    expect(out).toContain('LOCKED');
+    expect(out).toContain('>WIP<');
     expect(out).not.toContain('role="button"');
     expect(out).not.toContain('MITCHELL');
     expect(out).not.toContain('STARTING BAG');

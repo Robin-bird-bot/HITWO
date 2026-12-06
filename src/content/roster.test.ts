@@ -150,7 +150,7 @@ describe('the roster matches 07-characters.md', () => {
     for (const d of hikers) {
       const h = hikerNamed(d.name);
       // Phase 10.7: the 6 designed hikers have Skill Trails instead (09-hikers.md wins).
-      if (!h.locked) {
+      if (!h.wip) {
         expect(h.slots, d.name).toEqual([]);
         continue;
       }
@@ -396,7 +396,7 @@ describe('the roster’s rules', () => {
   });
 
   it('only the hikers with Skill Trails can join; everyone else is locked (Phase 12g, Dec 5)', () => {
-    const open = ROSTER.filter((h) => !h.locked).map((h) => h.id);
+    const open = ROSTER.filter((h) => !h.wip).map((h) => h.id);
     expect(open.sort()).toEqual([...DESIGNED_HIKERS].sort());
     // Phase 12g's 17 are among them.
     expect(open).toEqual(
@@ -424,7 +424,7 @@ describe('the roster’s rules', () => {
     expect(canJoin([], 'duke')).toBe(true);
     expect(canJoin([], 'finn')).toBe(true);
     expect(canJoin(['finn'], 'finn')).toBe(false);
-    expect(DEFAULT_PARTY.every((h) => !h.locked)).toBe(true);
+    expect(DEFAULT_PARTY.every((h) => !h.wip)).toBe(true);
   });
 
   it('the renames: Prepared Wink and Showqueen Gdog, with the trait names kept', () => {

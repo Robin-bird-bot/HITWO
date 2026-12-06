@@ -11,6 +11,7 @@ import { BALANCE } from '../config/balance';
 import type { DifficultyId } from '../config/difficulty';
 import { BIOME_IDS } from '../content/biomes';
 import { PATCHES, type PatchId } from '../content/patches';
+import { openHikerIds } from '../content/hikerLocks';
 import { ROSTER } from '../content/roster';
 import {
   deserialize,
@@ -76,6 +77,11 @@ export interface PassRecord {
    * 49-tutorial-gallery-and-rewards.md, section 1.2).
    */
   seenCards: string[];
+  /**
+   * The Locked hikers this pass has opened with a key (49-tutorial-gallery-
+   * and-rewards.md, section 3.1). The six open from the start aren't listed.
+   */
+  unlocked: string[];
 }
 
 export type Slots = [SlotInfo | null, SlotInfo | null, SlotInfo | null];
@@ -98,8 +104,6 @@ export interface TrailPass {
   record: PassRecord;
   /** Golden and prismatic caps: 0 until the Shop. */
   caps: { gold: number; prism: number };
-  /** No unlocking yet (07-characters.md: for now every character is unlocked). */
-  unlocked: 'all';
   patches: PatchId[];
 }
 
@@ -221,9 +225,12 @@ export function normalizePass(v: unknown): TrailPass | null {
       seenCards: Array.isArray(r.seenCards)
         ? [...new Set(r.seenCards.filter((g): g is string => typeof g === 'string'))]
         : [],
+      // Passes from before Character Keys have opened none.
+      unlocked: Array.isArray(r.unlocked)
+        ? [...new Set(r.unlocked.filter((g): g is string => typeof g === 'string'))]
+        : [],
     },
     caps: { gold: num(caps.gold), prism: num(caps.prism) },
-    unlocked: 'all',
     patches: Array.isArray(v.patches)
       ? (v.patches.filter((p) => typeof p === 'string' && PATCH_IDS.includes(p)) as PatchId[])
       : [],
@@ -307,6 +314,7 @@ const freshRecord = (): PassRecord => ({
   lastBiome: null,
   metGames: [],
   seenCards: [],
+  unlocked: [],
 });
 
 export type PassResult =
@@ -332,7 +340,6 @@ export function makePass(
     slots: [null, null, null],
     record: freshRecord(),
     caps: { gold: 0, prism: 0 },
-    unlocked: 'all',
     patches: [],
   };
   return { ok: true, list: { ...list, passes: [...list.passes, pass] }, pass };
@@ -535,15 +542,25 @@ export function earnPatches(pass: TrailPass): TrailPass {
 
 // ---------------------------------------------------------- the counts
 
-/** HIKERS n / N (section 3.4): the hikers this pass can pick, of every hiker in the game. */
-export function passHikers(pass: Pick<TrailPass, 'unlocked'>): { n: number; total: number } {
-  const total = ROSTER.length;
-  return { n: pass.unlocked === 'all' ? ROSTER.filter((h) => !h.locked).length : 0, total };
+type WithUnlocks = { record: Pick<PassRecord, 'unlocked'> };
+
+/**
+ * HIKERS n / N (section 3.4): the hikers this pass can pick (the six open
+ * from the start and its unlocks: 49, section 3), of every hiker in the game.
+ */
+export function passHikers(pass: WithUnlocks): { n: number; total: number } {
+  return { n: passHikerIds(pass).length, total: ROSTER.length };
 }
 
-/** The hikers this pass can pick (its photo and the menu's hikers come from these). */
-export const passHikerIds = (pass: Pick<TrailPass, 'unlocked'>): string[] =>
-  pass.unlocked === 'all' ? ROSTER.filter((h) => !h.locked).map((h) => h.id) : [];
+/** The hikers this pass can pick (the menu's hikers and the Gallery's parties come from these). */
+export const passHikerIds = (pass: WithUnlocks): string[] =>
+  openHikerIds(pass.record.unlocked, false);
+
+/** A key opened a Locked hiker on this pass (49, section 3.3). The same pass when it was open. */
+export function unlockHiker(pass: TrailPass, hikerId: string): TrailPass {
+  if (pass.record.unlocked.includes(hikerId)) return pass;
+  return { ...pass, record: { ...pass.record, unlocked: [...pass.record.unlocked, hikerId] } };
+}
 
 /** How many of the pass's slots hold a hike. */
 export const hikesHeld = (pass: TrailPass): number => pass.slots.filter(Boolean).length;

@@ -29,7 +29,7 @@ const rule = (selector: string) => {
   const at = css.indexOf(`${selector} {`);
   return at < 0 ? '' : css.slice(at, css.indexOf('}', at) + 1);
 };
-const LOCKED = new Set(ROSTER.filter((h) => h.locked).map((h) => h.id));
+const LOCKED = new Set(ROSTER.filter((h) => h.wip).map((h) => h.id));
 
 afterEach(() => {
   HIKER_GROUP.set('class');
@@ -109,12 +109,13 @@ describe('44 test 4: hiker select', () => {
       perPath: false,
       showLocked: false,
     });
-    expect(groups.flatMap((g) => g.cards).some((c) => c.hiker.locked)).toBe(false);
+    expect(groups.flatMap((g) => g.cards).some((c) => c.hiker.wip)).toBe(false);
     expect(categories.every((c) => c.locked === 0)).toBe(true);
     // "Not set yet" had only locked hikers: it goes.
     expect(categories.some((c) => c.key === 'none')).toBe(false);
-    const lockedCount = ROSTER.filter((h) => h.locked).length;
-    expect(html).toContain(`to pick from, ${lockedCount} locked (hidden)`);
+    // Without keys, only the six are open (49, section 3.1).
+    const lockedCount = ROSTER.length - 6;
+    expect(html).toContain(`6 to pick from, ${lockedCount} locked (hidden)`);
     expect(pickCount(ROSTER)).not.toContain('(hidden)');
     // Remembered on the device, on at first.
     const store = (value: string | null): StorageLike => ({

@@ -55,7 +55,7 @@ describe('starting a hike', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const rng = seedRng(seed);
       const p = fillRandom(EMPTY_PARTY, () => nextFloat(rng));
-      expect(members(p).every((id) => !ROSTER.find((h) => h.id === id)?.locked)).toBe(true);
+      expect(members(p).every((id) => !ROSTER.find((h) => h.id === id)?.wip)).toBe(true);
     }
   });
 

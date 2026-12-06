@@ -12,6 +12,9 @@
  * - Phase 10.7: only unlocked hikers can be placed, and each designed hiker
  *   needs a starting trait (one of their trees' Tier 1) before the hike
  *   starts. The pick can change until then.
+ * - Character Keys (49-tutorial-gallery-and-rewards.md, section 3): placing
+ *   and RANDOM take the pass's `isOpen`, so only open hikers go in. Without
+ *   it, every hiker who isn't WIP can.
  */
 import { PARTY_COLORS } from '../../content/partyColors';
 import { blockedBy, isPlayable, ROSTER, ROSTER_BY_ID } from '../../content/roster';
@@ -19,6 +22,9 @@ import { TREES_BY_HIKER } from '../../content/trails/trees';
 import type { HikerSetup } from '../../engine/newGame';
 
 export const SPOTS = 4;
+
+/** Can the pass pick this hiker? (hikerLocks.ts: open from the start, unlocked, or dev mode.) */
+export type IsOpen = (id: string) => boolean;
 
 /** Each spot's roster id, or null when it's empty. */
 export type Party = readonly (string | null)[];
@@ -78,8 +84,14 @@ export function blocker(
 }
 
 /** Whether `id` can go in `spot`: from the list, or moved from another spot. */
-export function canPlace(party: Party, id: string, spot: number): boolean {
+export function canPlace(
+  party: Party,
+  id: string,
+  spot: number,
+  isOpen: IsOpen = isPlayable,
+): boolean {
   if (spot < 0 || spot >= SPOTS || !ROSTER_BY_ID.has(id) || !isPlayable(id)) return false;
+  if (!isOpen(id) && spotOf(party, id) < 0) return false;
   const from = spotOf(party, id);
   if (from >= 0) return true; // moving within the party never adds anyone
   return !blocker(party, id, [spot]);
@@ -90,8 +102,8 @@ export function canPlace(party: Party, id: string, spot: number): boolean {
  * - from another spot, the two swap;
  * - from the list, it takes the spot, and whoever was there goes back.
  */
-export function place(party: Party, id: string, spot: number): Party {
-  if (!canPlace(party, id, spot)) return party;
+export function place(party: Party, id: string, spot: number, isOpen?: IsOpen): Party {
+  if (!canPlace(party, id, spot, isOpen)) return party;
   const next = [...party];
   const from = spotOf(party, id);
   if (from >= 0) {
@@ -104,10 +116,10 @@ export function place(party: Party, id: string, spot: number): Party {
 }
 
 /** Into the first empty spot (Enter or a double-click on a card). */
-export function add(party: Party, id: string): Party {
+export function add(party: Party, id: string, isOpen?: IsOpen): Party {
   if (spotOf(party, id) >= 0) return party;
   const spot = party.indexOf(null);
-  return spot < 0 ? party : place(party, id, spot);
+  return spot < 0 ? party : place(party, id, spot, isOpen);
 }
 
 /** The × on a spot, or a hiker dragged out of the spots. */
@@ -119,16 +131,16 @@ export function remove(party: Party, spot: number): Party {
 }
 
 /**
- * RANDOM: fills the empty spots with hikers who can join, keeping the ones
+ * RANDOM: fills the empty spots with open hikers who can join, keeping the ones
  * already picked. `rand` gives 0 to 1 (the browser's random: it's the
  * screen, not the run).
  */
-export function fillRandom(party: Party, rand: () => number): Party {
+export function fillRandom(party: Party, rand: () => number, isOpen: IsOpen = isPlayable): Party {
   const next = [...party];
   for (let spot = 0; spot < SPOTS; spot++) {
     if (next[spot]) continue;
     const open = ROSTER.filter(
-      (h) => !h.locked && !next.includes(h.id) && !blocker(next, h.id),
+      (h) => !h.wip && isOpen(h.id) && !next.includes(h.id) && !blocker(next, h.id),
     ).map((h) => h.id);
     if (!open.length) break;
     next[spot] = open[Math.floor(rand() * open.length)] ?? open[0] ?? null;

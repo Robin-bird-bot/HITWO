@@ -209,7 +209,7 @@ describe('who plays', () => {
       pool: ['finn', 'ellie', 'mom', 'gdog', 'wyatt'],
     });
     expect(ids).toEqual(['gdog', 'finn', 'ellie', 'mom']);
-    const party = partyHikers({ favorite: 'mom', unlocked: 'all' });
+    const party = partyHikers({ favorite: 'mom', record: { unlocked: [] } });
     expect(party).toHaveLength(4);
     expect(party[0]!.id).toBe('mom');
     expect(party.map((h) => h.color)).toEqual(PARTY_COLORS.slice(0, 4));
