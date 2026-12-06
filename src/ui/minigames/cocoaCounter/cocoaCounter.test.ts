@@ -39,28 +39,21 @@ describe('Cocoa Counter’s pop-up and card', () => {
     ).toEqual([
       'A mug nobody wants, or someone who reaches you still cold, is a miss. 3 misses end your shift.',
     ]);
-    expect(popup.controls.map((c) => c.action)).toEqual([
-      'WALK',
-      'TAKE A MUG',
-      'BREW FASTER',
-      'SLIDE YOUR NEXT MUG',
-    ]);
+    // Two rows, as the words doc has two parts, with labels that fit on one line, so the
+    // pop-up's left column fits its window.
+    expect(popup.controls.map((c) => c.action)).toEqual(['WALK', 'MUG']);
   });
 
-  it('its rules: the brewing, the sizes, and only the wishes the tier has', () => {
+  it('its rules: the brewing, and only the wishes the tier has (the sizes are the bars)', () => {
     const rules = (tier: number, more = {}) =>
       popup.rules({ ...at(tier), ...more }).map((r) => text(r.text));
     expect(rules(4)).toEqual([
       'Pots brew on their own, faster while you hold the button there.',
-      'A pot holds 6 mugs and your tray holds 4.',
       'Some patrons want one kind, some want either of two, some want any, and some want several.',
     ]);
-    expect(rules(1)[2]).toBe('Some patrons want one kind, and some want any.');
-    expect(rules(2)[2]).toBe(
+    expect(rules(1)[1]).toBe('Some patrons want one kind, and some want any.');
+    expect(rules(2)[1]).toBe(
       'Some patrons want one kind, some want either of two, and some want any.',
-    );
-    expect(rules(1, { potMax: 3, trayMax: 2 })[1]).toBe(
-      'A pot holds 3 mugs and your tray holds 2.',
     );
   });
 

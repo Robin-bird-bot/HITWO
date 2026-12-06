@@ -128,19 +128,13 @@ export const COCOA_COUNTER_POPUP: GamePopup = {
   rules: (s) =>
     rulesOf(
       line('Pots brew on their own, faster while you hold the button there.'),
-      line(
-        `A pot holds ${numOr(s, 'potMax', CC.potMax)} mugs and your tray holds ${numOr(s, 'trayMax', CC.trayMax)}.`,
-      ),
       line(wishLine(s)),
     ),
   controls: [
     { action: 'WALK', inputs: [...key('↑', '↓'), OR, ...key('W', 'S'), OR, finger('Drag')] },
-    { action: 'TAKE A MUG', inputs: [...key('SPACE'), OR, mouse('Click'), OR, finger('Tap')] },
-    { action: 'BREW FASTER', inputs: [mouse('Hold'), OR, finger('Hold'), OR, ...key('SPACE')] },
-    {
-      action: 'SLIDE YOUR NEXT MUG',
-      inputs: [...key('SPACE'), OR, mouse('Click'), OR, finger('Tap')],
-    },
+    // The words doc's second part: take a mug (hold to brew faster) or slide your next mug.
+    // One short label (the column is 66 wide), so the pop-up's left column fits.
+    { action: 'MUG', inputs: [...key('SPACE'), OR, mouse('Click'), OR, finger('Tap')] },
   ],
   chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,
