@@ -11,6 +11,9 @@
  * - **Wrong, and the pot's gone.** A tie draws again below Tier III; from
  *   Tier III a tie loses.
  * - One run each, in line order; each hiker keeps their own winnings.
+ * - The screen shows THIS TURN's cards with the guesses between them
+ *   (`history`), and how many of each number are still in the deck
+ *   (`deckLeft`), from 50-gallery-mode-fixes-and-new-looks.md, section 10.
  *
  * Pure and seeded.
  */
@@ -47,6 +50,14 @@ export interface Card {
 export type Guess = 'higher' | 'lower';
 export type Phase = 'guess' | 'flip' | 'lost' | 'took' | 'won';
 
+/** A card turned up this turn, with the guess that turned it up (none for the first). */
+export interface Turned {
+  card: Card;
+  guess: Guess | null;
+  /** How that guess went; a tie that drew again (below Tier III) is neither. */
+  went: 'right' | 'wrong' | 'tie' | null;
+}
+
 export interface RaccoonCardsState {
   tier: Tier;
   pool: readonly string[];
@@ -62,6 +73,8 @@ export interface RaccoonCardsState {
   phaseTime: number;
   /** A tie that drew again (for the screen). */
   tie: boolean;
+  /** This turn's cards, in order: the first one dealt, then each one a guess turned up. */
+  history: Turned[];
   wins: Record<string, Win>;
   time: number;
   over: boolean;
@@ -91,6 +104,7 @@ function deal(s: RaccoonCardsState): RaccoonCardsState {
     phase: 'guess',
     phaseTime: 0,
     tie: false,
+    history: [{ card: deck[0]!, guess: null, went: null }],
   };
 }
 
@@ -113,6 +127,7 @@ export function newRaccoonCards(
     phase: 'guess',
     phaseTime: 0,
     tie: false,
+    history: [],
     wins: {},
     time: 0,
     over: order.length === 0,
@@ -156,20 +171,43 @@ export function takeIt(s: RaccoonCardsState): RaccoonCardsState {
 
 function reveal(s: RaccoonCardsState): RaccoonCardsState {
   const next = s.next!;
+  const turned = (went: Turned['went']): Turned[] => [
+    ...s.history,
+    { card: next, guess: s.guess, went },
+  ];
   if (next.value === s.card.value) {
     if (s.tier < RC.tieLosesFrom)
-      return { ...s, card: next, next: null, guess: null, phase: 'guess', phaseTime: 0, tie: true };
-    return { ...s, pot: null, phase: 'lost', phaseTime: 0 };
+      return {
+        ...s,
+        card: next,
+        next: null,
+        guess: null,
+        phase: 'guess',
+        phaseTime: 0,
+        tie: true,
+        history: turned('tie'),
+      };
+    return { ...s, pot: null, phase: 'lost', phaseTime: 0, history: turned('wrong') };
   }
   const right = s.guess === 'higher' ? next.value > s.card.value : next.value < s.card.value;
-  if (!right) return { ...s, pot: null, phase: 'lost', phaseTime: 0 };
+  if (!right) return { ...s, pot: null, phase: 'lost', phaseTime: 0, history: turned('wrong') };
   const step = s.step + 1;
   const rng: RngState = [...s.rng];
   const pot =
     step <= STEP_SIZE.length
       ? rollPrize(rng, STEP_SIZE[step - 1]!, s.tier, s.pool)
       : doubled(s.pot!);
-  const out = { ...s, rng, step, pot, card: next, next: null, guess: null, phaseTime: 0 };
+  const out = {
+    ...s,
+    rng,
+    step,
+    pot,
+    card: next,
+    next: null,
+    guess: null,
+    phaseTime: 0,
+    history: turned('right'),
+  };
   return step >= RC.steps ? { ...bank(out), phase: 'won' } : { ...out, phase: 'guess' };
 }
 
@@ -195,3 +233,22 @@ export function tick(s0: RaccoonCardsState, dt: number): RaccoonCardsState {
 }
 
 export const result = (s: RaccoonCardsState): MinigameResult => winsResult(s.turns.order, s.wins);
+
+/**
+ * The cards still in the deck: the deck, and the card being flipped until
+ * it's shown (so the screen doesn't give it away).
+ */
+type DeckView = Pick<RaccoonCardsState, 'deck' | 'next' | 'phase'>;
+const unseen = (s: DeckView): readonly Card[] =>
+  s.phase === 'flip' && s.next ? [s.next, ...s.deck] : s.deck;
+
+/** How many cards are left in the deck ({n} LEFT). */
+export const cardsLeft = (s: DeckView): number => unseen(s).length;
+
+/** IN THE DECK: how many of each number, 1 to 10, are still in the deck (up to one per suit). */
+export function deckLeft(s: DeckView): Record<number, number> {
+  const left: Record<number, number> = {};
+  for (let v = 1; v <= RC.high; v++) left[v] = 0;
+  for (const c of unseen(s)) left[c.value] = (left[c.value] ?? 0) + 1;
+  return left;
+}
