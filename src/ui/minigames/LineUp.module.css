@@ -100,8 +100,78 @@
   font-size: 6px;
 }
 
+/* SIT OUT (Hiker Dice): a toggle under each card; a hiker sitting out is dimmed. */
+.sitOut {
+  position: absolute;
+  height: 10px;
+  font-size: 3.6px;
+  transition: left 0.18s ease;
+}
+
+.sitOut[data-dragging] {
+  transition: none;
+}
+
+.sitOut[aria-pressed='true'] {
+  border-color: #1d2918;
+  background: #d3dfaf;
+  color: #1d2918;
+}
+
+.sitOut[aria-pressed='true']:hover:not(:disabled) {
+  background: #bac995;
+}
+
+.card[data-out] {
+  opacity: 0.45;
+}
+
+/* With the toggles, the line's rule and Front / Back sit lower. */
+.rule[data-low] {
+  top: 171px;
+}
+
+.frontBack[data-low] {
+  top: 181px;
+}
+
+/* "Someone has to play!", over GO. */
+.nobody {
+  position: absolute;
+  right: 9px;
+  bottom: 40px;
+  margin: 0;
+  color: #c8423a;
+  font-size: 4.5px;
+  text-align: right;
+}
+
+.go[data-shake] {
+  animation: shake 0.4s ease;
+}
+
+@keyframes shake {
+  20% {
+    transform: translateX(-2px);
+  }
+  40% {
+    transform: translateX(2px);
+  }
+  60% {
+    transform: translateX(-1.5px);
+  }
+  80% {
+    transform: translateX(1.5px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .card {
+  .card,
+  .sitOut {
     transition: none;
+  }
+
+  .go[data-shake] {
+    animation: none;
   }
 }

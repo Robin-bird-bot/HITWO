@@ -1107,6 +1107,12 @@ export const BALANCE = {
       refreshedDays: 1,
       soaks: { 3: 15, 4: 35, 5: 20, 6: 15, 7: 10, 8: 5 } as Readonly<Record<number, number>>,
     },
+    /**
+     * An item of the card's tier (Hiker Dice's, 49-tutorial-gallery-and-rewards.md,
+     * section 5.3) is Tier IV at most while Tier V items are placeholders.
+     * TODO(wyatt): [4].
+     */
+    itemTierMax: 4,
   },
 
   /** Wonders (Nov 6 update, 3). TODO(wyatt): first guesses (approved Nov 6). */
@@ -6926,6 +6932,42 @@ export const BALANCE = {
       promptSec: 0.7,
       resultSec: 0.6,
       mash: { 1: 10, 2: 11, 3: 12, 4: 13, 5: 14 } as Readonly<Record<MgTier, number>>,
+    },
+
+    /**
+     * Hiker Dice (49-tutorial-gallery-and-rewards.md, section 5): Pig Dice for
+     * prizes, an opportunity.
+     *
+     * - `faces`: the six, luckiest first (Claude's order). Each hiker's turn
+     *   starts with the rightmost `redsToStart` red; from hiker
+     *   `purple.fromHiker` on, the rightmost prize face left turns purple.
+     * - Every `rollsPerRed` rolls (Prepare: `prepareRollsPerRed` more) the
+     *   rightmost prize face turns red.
+     * - Energy, Appetite, Morale and a resource give `amounts` by tier; ×2
+     *   doubles the next prize, up to ×`maxMultiplier`.
+     * - The bot stops at `bot.stopAtPrizes` prizes in its pot or
+     *   `bot.stopAtReds` red faces, after `bot.thinkSec` each time.
+     * - `most`: the highest the testing tab and the Gallery's sliders go
+     *   (and the bars' length).
+     * - `tumbleSec`: the die's tumble; `afterSec`: the pause after a bust, a
+     *   stop or a wipe out.
+     *
+     * TODO(wyatt): [1] red to start; a red every [2] rolls (Prepare [+1]);
+     * amounts [1, 1, 2, 2, 3]; ×[4] the most; the bot's [3] prizes and [3]
+     * reds; the timings.
+     */
+    hikerDice: {
+      faces: ['item', 'double', 'energy', 'appetite', 'resource', 'morale'] as const,
+      redsToStart: 1,
+      rollsPerRed: 2,
+      prepareRollsPerRed: 1,
+      amounts: { 1: 1, 2: 1, 3: 2, 4: 2, 5: 3 } as Readonly<Record<MgTier, number>>,
+      maxMultiplier: 4,
+      purple: { fromHiker: 3 },
+      bot: { stopAtPrizes: 3, stopAtReds: 3, thinkSec: 0.7 },
+      most: { reds: 4, rollsPerRed: 5 },
+      tumbleSec: 0.8,
+      afterSec: 1.5,
     },
   },
 

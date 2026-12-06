@@ -11,6 +11,13 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M8 20h8l-1-3H9zM9 16h6l-1-3h-4zM10 12h4l-1-3h-2z" />
     </>
   ),
+  // A die.
+  hikerDice: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <path d="M8.5 8.5h.01M15.5 15.5h.01M12 12h.01" />
+    </>
+  ),
   // Two cards, one turned up.
   raccoonCards: (
     <>

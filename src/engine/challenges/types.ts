@@ -225,6 +225,8 @@ export type EffectOp =
       itemTypes?: readonly ItemType[];
       itemId?: string;
       tier3?: true;
+      /** Of this tier (Tier I when not given): Hiker Dice's item of the card's tier. */
+      tier?: number;
       /** Or, now and then, a blueprint of one of those types (Abandoned Ranger Station). */
       orBlueprint?: true;
     }

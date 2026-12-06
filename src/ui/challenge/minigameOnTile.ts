@@ -141,6 +141,8 @@ export function finishAction(
       type: 'resolveMinigameOpportunity',
       wins: { ...(result.wins ?? {}) },
       ...(result.order ? { order: [...result.order] } : {}),
+      // Hiker Dice's Prepare (49-tutorial-gallery-and-rewards.md, section 5.5).
+      ...(spent.length ? { spent: spendsOf(spent) } : {}),
     };
   }
   return {

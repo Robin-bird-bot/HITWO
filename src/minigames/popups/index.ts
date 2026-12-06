@@ -76,6 +76,7 @@ import {
   CORRAL_POPUP,
   EMBER_WATCH_POPUP,
   HAILSTORM_POPUP,
+  HIKER_DICE_POPUP,
   LOGJAM_POPUP,
   RACCOON_CARDS_POPUP,
   TRAIL_GAUNTLET_POPUP,
@@ -94,6 +95,7 @@ export const POPUPS: Readonly<Record<string, GamePopup>> = {
   corral: CORRAL_POPUP,
   logjam: LOGJAM_POPUP,
   trailGauntlet: TRAIL_GAUNTLET_POPUP,
+  hikerDice: HIKER_DICE_POPUP,
 
   creepyStation: CREEPY_STATION_POPUP,
   abandonedStation: ABANDONED_STATION_POPUP,

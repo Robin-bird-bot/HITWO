@@ -164,9 +164,20 @@ export function validateResolveMinigame(
     if (!ids.has(id)) return 'Only hikers on this tile can keep what they found.';
     if (found.some((r) => !RESOURCES.some((x) => x.id === r))) return 'That isn’t a resource.';
   }
-  // Prepare: all or nothing; the givers have to have it all.
+  return validatePrepSpend(here, action.spent);
+}
+
+/**
+ * What Prepare used (a challenge's or an opportunity's): all or nothing; the
+ * givers have to be on the tile and have it all.
+ */
+export function validatePrepSpend(
+  here: readonly Hiker[],
+  spent: readonly PrepSpend[],
+): string | undefined {
+  const ids = new Set(here.map((h) => h.id));
   const need = new Map<string, number>();
-  for (const s of action.spent) {
+  for (const s of spent) {
     if (!ids.has(s.hiker)) return 'Only hikers on this tile can spend for Prepare.';
     if (!Number.isInteger(s.count) || s.count < 1) return 'Spend things one at a time.';
     const key = `${s.hiker}|${s.kind}|${s.id}`;
@@ -188,7 +199,7 @@ export function validateResolveMinigame(
 }
 
 /** Spends what Prepare used: resources out of the pack; an item loses a use for each. */
-function spendPrepare(
+export function spendPrepare(
   state: GameState,
   here: readonly Hiker[],
   spent: readonly PrepSpend[],

@@ -57,6 +57,8 @@ describe('47 section 5.1: which are on', () => {
         'raccoon-cards',
         'cocoa-counter',
         'campfire-sing-along',
+        // Hiker Dice (49-tutorial-gallery-and-rewards.md, section 5).
+        'hiker-dice',
       ].sort(),
     );
     const games = OPPORTUNITIES.filter((o) => o.minigame).map((o) => o.minigame!.game);
@@ -74,6 +76,7 @@ describe('47 section 5.1: which are on', () => {
         'raccoonCards',
         'cocoaCounter',
         'campfireSingAlong',
+        'hikerDice',
       ].sort(),
     );
   });

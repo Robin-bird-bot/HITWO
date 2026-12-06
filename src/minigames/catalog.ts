@@ -2238,6 +2238,37 @@ export const TRAIL_GAUNTLET: MinigameInfo = {
   settings: [TIER, HIKERS],
 };
 
+const HDK = B.hikerDice;
+
+/**
+ * Hiker Dice (49-tutorial-gallery-and-rewards.md, section 5): an
+ * opportunity, listed under Guess and luck. Hikers can sit out at Line up.
+ */
+export const HIKER_DICE: MinigameInfo = {
+  id: 'hikerDice',
+  name: 'Hiker Dice',
+  baseGame: 'Pig Dice',
+  category: 'luck',
+  opportunity: true,
+  description: 'Roll for prizes, and stop before the dice turn on you.',
+  status: 'ready',
+  lineUp: true,
+  sitOut: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange('reds', 'Red faces to start', 1, HDK.most.reds, HDK.redsToStart, ''),
+    autoRange(
+      'rollsPerRed',
+      'Rolls before another red',
+      1,
+      HDK.most.rollsPerRed,
+      HDK.rollsPerRed,
+      '',
+    ),
+  ],
+};
+
 export const MINIGAMES: readonly MinigameInfo[] = [
   DODGE,
   CROSSING,
@@ -2278,6 +2309,7 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   WRONG_TURN,
   FALLEN_BRANCH,
   RACCOON_SHUFFLE,
+  HIKER_DICE,
   RESOURCE_MEMORY,
   SNAKE_SLOTS,
   ROCCO_SHELL_GAME,

@@ -63,6 +63,7 @@ import { AbandonedStation } from './abandonedStation/AbandonedStation';
 import { CreepyStation } from './creepyStation/CreepyStation';
 import { CairnStacker } from './cairnStacker/CairnStacker';
 import { RaccoonCards } from './raccoonCards/RaccoonCards';
+import { HikerDice } from './hikerDice/HikerDice';
 import { CocoaCounter } from './cocoaCounter/CocoaCounter';
 import { CampfireSingAlong } from './campfireSingAlong/CampfireSingAlong';
 import { BerryPatch } from './berryPatch/BerryPatch';
@@ -124,6 +125,7 @@ export const PUZZLES: Readonly<Record<string, ComponentType<PuzzleRunProps>>> = 
   creepyStation: CreepyStation,
   cairnStacker: CairnStacker,
   raccoonCards: RaccoonCards,
+  hikerDice: HikerDice,
   cocoaCounter: CocoaCounter,
   campfireSingAlong: CampfireSingAlong,
   berryPatch: BerryPatch,
@@ -334,6 +336,10 @@ function RaccoonCardsStill({ settings, hikers }: MinigamePreviewProps) {
   return <RaccoonCards settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
 }
 
+function HikerDiceStill({ settings, hikers }: MinigamePreviewProps) {
+  return <HikerDice settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
 function CocoaCounterStill({ settings, hikers }: MinigamePreviewProps) {
   return <CocoaCounter settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
 }
@@ -409,6 +415,7 @@ export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProp
   creepyStation: CreepyStationStill,
   cairnStacker: CairnStackerStill,
   raccoonCards: RaccoonCardsStill,
+  hikerDice: HikerDiceStill,
   cocoaCounter: CocoaCounterStill,
   campfireSingAlong: CampfireSingAlongStill,
   berryPatch: BerryPatchStill,

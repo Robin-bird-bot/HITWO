@@ -190,8 +190,8 @@ describe('opportunities, Wonders and Trials still match docs/design/04-challenge
     expect(opportunities).toHaveLength(17);
     expect([...WONDER_ART].sort()).toEqual([...wonders].sort());
     expect([...OPPORTUNITY_ART].sort()).toEqual([...opportunities].sort());
-    // 47 (December 4) adds four with no picture yet, and 48 (December 5) Citro Tub, Firefly
-    // Catch and the four new games: they show the placeholder poster.
+    // 47 (December 4) adds four with no picture yet, 48 (December 5) Citro Tub, Firefly
+    // Catch and the four new games, and 49 Hiker Dice: they show the placeholder poster.
     expect(
       OPPORTUNITIES.filter((o) => o.art)
         .map((o) => `${o.artFile ?? o.id}.jpg`)
@@ -207,6 +207,7 @@ describe('opportunities, Wonders and Trials still match docs/design/04-challenge
       'citro-tub',
       'cocoa-counter',
       'firefly-catch',
+      'hiker-dice',
       'hot-springs',
       'pinecone-plinko',
       'raccoon-cards',

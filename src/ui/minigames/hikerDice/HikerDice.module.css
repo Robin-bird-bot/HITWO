@@ -1,0 +1,104 @@
+/* Hiker Dice's pots, under the table, in scene units (320 × 240). */
+
+.pots {
+  position: absolute;
+  left: 30px;
+  right: 30px;
+  top: 129px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  pointer-events: none;
+}
+
+/* One hiker's pot: their token and name, then the prizes with counts. */
+.pot {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: var(--row, 15px);
+  box-sizing: border-box;
+  padding: 0 4px;
+  border: 0.75px solid transparent;
+  border-radius: 2px;
+}
+
+/* The hiker rolling now. */
+.pot[data-now] {
+  border-color: #1d2918;
+  background: rgba(211, 223, 175, 0.55);
+}
+
+.potName {
+  width: 36px;
+  overflow: hidden;
+  font-size: 4px;
+  text-overflow: ellipsis;
+}
+
+.icons {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* A prize just landed in the pot: it pops in. */
+.icons[data-fresh] {
+  animation: pop 0.35s ease-out;
+}
+
+@keyframes pop {
+  0% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 4.6px;
+}
+
+.icon svg {
+  width: 8px;
+  height: 8px;
+}
+
+/* Which resource. */
+.res {
+  font-size: 3.2px;
+}
+
+/* ×2 or ×4 waiting on the next prize. */
+.times {
+  padding: 0.5px 2px;
+  border-radius: 1.5px;
+  background: #1d2918;
+  color: #d3dfaf;
+  font-size: 4px;
+}
+
+.state {
+  margin-left: auto;
+  font-size: 4px;
+}
+
+.state[data-kind='bust'] {
+  color: #c8423a;
+}
+
+.state[data-kind='wipe'] {
+  color: #7b3fa8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icons[data-fresh] {
+    animation: none;
+  }
+}

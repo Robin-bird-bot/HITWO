@@ -18,6 +18,7 @@
  * - **Hot Springs** (7.8) has soaks for anyone instead: a `soak` is the
  *   hiker's action for the phase, and the spring is gone at none.
  */
+import { BALANCE } from '../../config/balance';
 import { CARDS } from '../../content';
 import { RESOURCES } from '../../content/resources';
 import { addCondition } from '../conditions';
@@ -28,13 +29,13 @@ import { changeStat } from '../stats';
 import type { GameState, Hiker, HikerId, OpenChallenge, ResourceId } from '../types';
 import { phaseActionReason, spendAction } from '../actions/common';
 import { applyEffects } from './applyEffects';
-import { openMinigameCard } from './minigame';
+import { openMinigameCard, spendPrepare, validatePrepSpend, type PrepSpend } from './minigame';
 import { openNext, revealTile } from './reveal';
 import { challengeHikers, openCardDef } from './resolve';
 import type { ChallengeDef, Effect } from './types';
 
 /** An item a game wins, rolled here (src/minigames/types.ts, ItemPrize). */
-export type OpportunityItem = 'any' | 'tier3' | 'shelter' | 'gear' | 'trailMix';
+export type OpportunityItem = 'any' | 'tier3' | 'shelter' | 'gear' | 'trailMix' | 'ofTier';
 
 /** What a hiker won in an opportunity game (src/minigames/types.ts, Win). */
 export interface OpportunityWin {
@@ -56,6 +57,8 @@ export interface ResolveOpportunityAction {
   wins: Record<HikerId, OpportunityWin>;
   /** The order the hikers played in. */
   order?: HikerId[];
+  /** What Prepare used (Hiker Dice's), spent as a challenge's is. */
+  spent?: PrepSpend[];
 }
 
 export interface CloseOpportunityAction {
@@ -68,13 +71,26 @@ export interface SoakAction {
 }
 
 /** The items each prize means, as `gainItem` takes them. */
-const ITEM_EFFECT: Record<OpportunityItem, Effect> = {
+const ITEM_EFFECT: Record<Exclude<OpportunityItem, 'ofTier'>, Effect> = {
   any: { op: 'gainItem' },
   tier3: { op: 'gainItem', tier3: true },
   shelter: { op: 'gainItem', itemType: 'shelter' },
   gear: { op: 'gainItem', itemTypes: ['tool', 'clothes'], orBlueprint: true },
   trailMix: { op: 'gainItem', itemId: 'trailMix' },
 };
+
+/**
+ * A prize's item: an item of the card's tier (the tier it shows) is Tier IV
+ * at most while Tier V items are placeholders (49, section 5.3).
+ */
+function itemEffect(item: OpportunityItem, open: OpenChallenge): Effect {
+  if (item !== 'ofTier') return ITEM_EFFECT[item];
+  const shown = open.shownTier ?? open.tier;
+  return {
+    op: 'gainItem',
+    tier: Math.max(1, Math.min(BALANCE.opportunities.itemTierMax, shown)),
+  };
+}
 
 const isResource = (id: string): id is ResourceId => RESOURCES.some((r) => r.id === id);
 
@@ -105,6 +121,8 @@ export function validateResolveOpportunity(
   const caps = Object.values(action.wins).map((w) => w.capsPaid ?? 0);
   if (caps.some((n) => n < 0 || !Number.isInteger(n))) return 'That isn’t a number of caps.';
   if (caps.reduce((a, b) => a + b, 0) > state.caps) return 'The party doesn’t have the caps.';
+  const prepared = validatePrepSpend([...here.values()], action.spent ?? []);
+  if (prepared) return prepared;
   for (const [id, win] of Object.entries(action.wins)) {
     const h = here.get(id);
     if (!h) return 'Only hikers on this tile can win here.';
@@ -180,7 +198,7 @@ export function giveWin(
     if (n) changeStat(state, h, stat, n, cause);
   }
   for (const c of win.conditions ?? []) addCondition(state, h, c.id, c.length, c.unit, cause);
-  const items = (win.items ?? []).map((i) => ITEM_EFFECT[i]).filter(Boolean);
+  const items = (win.items ?? []).map((i) => itemEffect(i, open)).filter(Boolean);
   if (items.length) {
     applyEffects(
       state,
@@ -197,6 +215,7 @@ export function applyResolveOpportunity(state: GameState, action: ResolveOpportu
   const here = challengeHikers(state, open);
   const order = action.order ?? here.map((h) => h.id);
   const played = [...here].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  spendPrepare(state, here, action.spent ?? [], `${card.name}: Prepare`);
   for (const h of played) {
     const win = action.wins[h.id];
     if (win) giveWin(state, card, open, h, win);

@@ -6,10 +6,16 @@
  * - or tap one card, then another, to swap them;
  * - or pick a card and move it with ← →.
  * Then Go (or Enter). The front of the line goes first and takes the most risk.
+ *
+ * In a game hikers can sit out of (Hiker Dice, 49-tutorial-gallery-and-rewards.md,
+ * section 5.4), each card has a SIT OUT toggle under it: a hiker who sits out
+ * doesn't play and can't lose anything. The players are numbered in the
+ * order they play. With everyone sitting out, Go shakes and says
+ * "Someone has to play!".
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../config/balance';
-import { moveTo, swap } from '../../minigames/lineup';
+import { canGo, moveTo, playersOf, swap, toggleSitOut } from '../../minigames/lineup';
 import type { MinigameHiker } from '../../minigames/types';
 import { HikerToken } from './HikerToken';
 import { PixelScreen } from './PixelScreen';
@@ -24,6 +30,7 @@ export function LineUp({
   hikers,
   initial,
   why = 'The front of the line takes the most risk.',
+  sitOut = false,
   onGo,
 }: {
   hikers: readonly MinigameHiker[];
@@ -31,13 +38,26 @@ export function LineUp({
   why?: string;
   /** The order to start from (the last one, after Play again). */
   initial?: readonly string[];
-  onGo(order: string[]): void;
+  /** Each hiker can SIT OUT (Hiker Dice). */
+  sitOut?: boolean;
+  /** Go: the line, and who sits out. */
+  onGo(order: string[], sitting: string[]): void;
 }) {
   const sceneRef = useRef<HTMLDivElement>(null);
   const [order, setOrder] = useState<string[]>(() =>
     initial && initial.length === hikers.length ? [...initial] : hikers.map((h) => h.id),
   );
   const [picked, setPicked] = useState<number | null>(null);
+  // Who sits out, and how many times Go was pressed with nobody playing (it shakes each time).
+  const [sitting, setSitting] = useState<string[]>([]);
+  const [nobody, setNobody] = useState(0);
+  const go = () => {
+    if (sitOut && !canGo(order, sitting)) {
+      setNobody((k) => k + 1);
+      return;
+    }
+    onGo(order, sitOut ? sitting : []);
+  };
   const [drag, setDrag] = useState<{
     from: number;
     pointerId: number;
@@ -93,7 +113,7 @@ export function LineUp({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        onGo(order);
+        go();
       } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && picked !== null) {
         e.preventDefault();
         const to = Math.max(0, Math.min(n - 1, picked + (e.key === 'ArrowLeft' ? -1 : 1)));
@@ -122,6 +142,8 @@ export function LineUp({
   // While dragging, the others make room where the card would land.
   const dragging = drag?.moving ? drag : null;
   const shown = dragging ? moveTo(order, dragging.from, slotOf(dragging.x)) : order;
+  // The players' numbers: their place among those who play.
+  const players = playersOf(shown, sitting);
 
   return (
     <PixelScreen ref={sceneRef}>
@@ -133,21 +155,38 @@ export function LineUp({
         const isDragged = dragging && order[dragging.from] === id;
         const x = isDragged ? dragging.x - CARD.w / 2 : left0 + slot * pitch;
         const i = order.indexOf(id);
+        const out = sitOut && sitting.includes(id);
+        const number = sitOut ? players.indexOf(id) + 1 : slot + 1;
         return (
-          <div
-            key={id}
-            className={styles.card}
-            data-picked={(!dragging && picked === i) || undefined}
-            data-dragging={isDragged || undefined}
-            role="button"
-            tabIndex={0}
-            aria-label={`${slot + 1}: ${byId(id).name}`}
-            style={{ left: x, top: CARD.top, width: CARD.w, height: CARD.h }}
-            onPointerDown={(e) => press(i, e)}
-          >
-            <span className={`${ui.text} ${styles.number}`}>{slot + 1}</span>
-            <HikerToken hiker={byId(id)} size={26} />
-            <span className={`${ui.text} ${styles.name}`}>{byId(id).name}</span>
+          <div key={id}>
+            <div
+              className={styles.card}
+              data-picked={(!dragging && picked === i) || undefined}
+              data-dragging={isDragged || undefined}
+              data-out={out || undefined}
+              role="button"
+              tabIndex={0}
+              aria-label={out ? `${byId(id).name} sits out` : `${number}: ${byId(id).name}`}
+              style={{ left: x, top: CARD.top, width: CARD.w, height: CARD.h }}
+              onPointerDown={(e) => press(i, e)}
+            >
+              <span className={`${ui.text} ${styles.number}`}>{out ? '–' : number}</span>
+              <HikerToken hiker={byId(id)} size={26} />
+              <span className={`${ui.text} ${styles.name}`}>{byId(id).name}</span>
+            </div>
+            {sitOut && (
+              <button
+                type="button"
+                className={`${ui.button} ${styles.sitOut}`}
+                data-dragging={isDragged || undefined}
+                aria-pressed={out}
+                aria-label={`${byId(id).name}: sit out`}
+                style={{ left: x, top: CARD.top + CARD.h + 3, width: CARD.w }}
+                onClick={() => setSitting((now) => toggleSitOut(now, id))}
+              >
+                SIT OUT
+              </button>
+            )}
           </div>
         );
       })}
@@ -165,10 +204,23 @@ export function LineUp({
         </span>
       ))}
 
-      <span className={styles.rule} aria-hidden="true" />
-      <p className={`${ui.muted} ${styles.frontBack}`}>Front &lt;----------- Back</p>
+      <span className={styles.rule} data-low={sitOut || undefined} aria-hidden="true" />
+      <p className={`${ui.muted} ${styles.frontBack}`} data-low={sitOut || undefined}>
+        Front &lt;----------- Back
+      </p>
 
-      <button type="button" className={`${ui.button} ${styles.go}`} onClick={() => onGo(order)}>
+      {nobody > 0 && !canGo(order, sitting) && (
+        <p className={`${ui.text} ${styles.nobody}`} role="alert">
+          Someone has to play!
+        </p>
+      )}
+      <button
+        key={`go${nobody}`}
+        type="button"
+        className={`${ui.button} ${styles.go}`}
+        data-shake={nobody > 0 || undefined}
+        onClick={go}
+      >
         GO
       </button>
     </PixelScreen>
