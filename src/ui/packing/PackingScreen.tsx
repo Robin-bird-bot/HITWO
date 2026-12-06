@@ -51,8 +51,9 @@ const SKINS: Readonly<Record<PackingLook, Skin>> = {
 };
 
 /** The look's background, behind the whole window. */
-export function PackingBackdrop() {
-  const Backdrop = SKINS[usePackingLook()].Backdrop;
+export function PackingBackdrop({ look }: { look?: PackingLook }) {
+  const chosen = usePackingLook();
+  const Backdrop = SKINS[look ?? chosen].Backdrop;
   return <Backdrop />;
 }
 
@@ -80,14 +81,18 @@ export function PackingScreen({
   onBack,
   onTitle,
   onDone,
+  look: fixedLook,
 }: {
   seed: number;
   hikers: readonly HikerSetup[];
   onBack(): void;
   onTitle(): void;
   onDone(packed: Packed[]): void;
+  /** One look whatever the setting (the tutorial's words are for the TrailMate). */
+  look?: PackingLook;
 }) {
-  const look = usePackingLook();
+  const chosenLook = usePackingLook();
+  const look = fixedLook ?? chosenLook;
   const skin = SKINS[look];
   // The TrailMate machine hums (36-phase-12b.md, section 3; Claude's idea).
   useTmHum(look === 'trailmate');

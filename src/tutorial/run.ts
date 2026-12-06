@@ -5,7 +5,9 @@
  *
  * - Full Tutorial runs every lesson in order; a single lesson runs just that
  *   one (the rail can still jump anywhere).
- * - A new subsection bumps `setupKey`, so its setup builds its start again.
+ * - A new subsection bumps `setupKey`, so its setup builds its start again,
+ *   unless it carries on from the one before (`carry`) and was reached by
+ *   finishing that one.
  * - BACK goes to the box before, passing over boxes that waited for
  *   something done (it's done already); from a subsection's first box it
  *   goes to the start of the one before.
@@ -84,10 +86,11 @@ export function advance(lessons: readonly TutLesson[], run: TutRun): TutRun {
   if (box + 1 < S.steps[step]!.length) return { ...run, pos: { ...run.pos, box: box + 1 } };
   if (step + 1 < S.steps.length) return { ...run, pos: { ...run.pos, step: step + 1, box: 0 } };
   if (sub + 1 < L.subsections.length) {
+    const carry = L.subsections[sub + 1]!.carry;
     return {
       ...run,
       pos: { lesson, sub: sub + 1, step: 0, box: 0 },
-      setupKey: run.setupKey + 1,
+      setupKey: carry ? run.setupKey : run.setupKey + 1,
     };
   }
   // The lesson's last box: it's finished.

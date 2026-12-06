@@ -203,6 +203,24 @@ describe('running it (sections 9.4 and 9.5)', () => {
     expect(b2.setupKey).toBe(f.setupKey);
   });
 
+  it('a subsection that carries on keeps the screen when reached in order, not by a jump', () => {
+    // 4.1 picks Wyatt; 4.2 moves him; 4.3 shows what it cost.
+    let r = jump(startRun(null), 3, 0);
+    const key = r.setupKey;
+    r = hear(LESSONS, r, { kind: 'event', event: 'selectHiker', hiker: 'wyatt' });
+    expect(subAt(LESSONS, r).id).toBe('4.2');
+    expect(r.setupKey).toBe(key);
+    for (let i = 0; i < 3; i++)
+      r = hear(LESSONS, r, { kind: 'action', action: 'move', hiker: 'wyatt' });
+    expect(subAt(LESSONS, r).id).toBe('4.3');
+    expect(r.setupKey).toBe(key);
+    // 4.4 starts fresh (everyone on the trailhead, Mom's wheel).
+    while (subAt(LESSONS, r).id === '4.3') r = next(LESSONS, r);
+    expect(r.setupKey).toBe(key + 1);
+    // A jump always builds.
+    expect(jump(r, 3, 1).setupKey).toBe(r.setupKey + 1);
+  });
+
   it('the rail jumps anywhere, forward or back, in a single-lesson run too', () => {
     const r = jump(startRun(0), 3, 2);
     expect(r.pos).toEqual({ lesson: 3, sub: 2, step: 0, box: 0 });

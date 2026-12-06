@@ -71,6 +71,12 @@ export interface TutSubsection {
   screen: TutScreen;
   /** The setup that builds this subsection's start (tutorial/setups.ts). */
   setup: string;
+  /**
+   * Coming from the subsection before (not a jump), keep the screen as it is
+   * instead of building the setup again: what was just done stays (the
+   * picked hiker, the moves made). A jump still builds the setup.
+   */
+  carry?: true;
   steps: readonly TutStep[];
 }
 

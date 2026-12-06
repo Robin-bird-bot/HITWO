@@ -3,8 +3,9 @@
  * section 9.4), in stage pixels. Pure.
  *
  * - **The box** sits near what's highlighted without covering it: below it,
- *   above it, beside it, or in a corner, whichever covers it least. Nothing
- *   highlighted: bottom center.
+ *   above it, beside it, or in a corner, whichever covers it least, and never
+ *   over the first target if it can help it. Nothing highlighted: bottom
+ *   center.
  * - **The arrow** comes from the side of the target with the most room.
  */
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
@@ -50,16 +51,30 @@ export const BOTTOM_CENTER = {
   y: STAGE_HEIGHT - BOX.h - 40,
 };
 
-/** The box's top-left corner for what's highlighted (their union). */
-export function boxSpot(target: Rect | null): { x: number; y: number } {
-  if (!target) return BOTTOM_CENTER;
+/** The spots beside a target: below, above, right, left. */
+function around(target: Rect): { x: number; y: number }[] {
   const cx = clampX(target.x + target.w / 2 - BOX.w / 2);
   const cy = clampY(target.y + target.h / 2 - BOX.h / 2);
-  const candidates = [
+  return [
     { x: cx, y: target.y + target.h + GAP },
     { x: cx, y: target.y - GAP - BOX.h },
     { x: target.x + target.w + GAP, y: cy },
     { x: target.x - GAP - BOX.w, y: cy },
+  ];
+}
+
+/**
+ * The box's top-left corner for what's highlighted. The first target is the
+ * one to act on (the arrow points at it), so covering it costs the most; the
+ * others count by how much of them the box hides.
+ */
+export function boxSpot(targets: readonly Rect[]): { x: number; y: number } {
+  const first = targets[0];
+  if (!first) return BOTTOM_CENTER;
+  const all = unionOf(targets)!;
+  const candidates = [
+    ...around(first),
+    ...(targets.length > 1 ? around(all) : []),
     BOTTOM_CENTER,
     { x: BOTTOM_CENTER.x, y: EDGE + 60 },
     { x: RAIL_W, y: STAGE_HEIGHT - BOX.h - EDGE },
@@ -67,21 +82,25 @@ export function boxSpot(target: Rect | null): { x: number; y: number } {
     { x: RAIL_W, y: EDGE },
     { x: STAGE_WIDTH - BOX.w - EDGE, y: EDGE },
   ];
-  // The first that fits on the stage and covers nothing; else the one that covers least.
   const fits = (p: { x: number; y: number }) =>
     p.x >= RAIL_W &&
     p.y >= EDGE &&
     p.x + BOX.w <= STAGE_WIDTH - EDGE + 0.5 &&
     p.y + BOX.h <= STAGE_HEIGHT - EDGE + 0.5;
-  const placed = candidates.filter(fits);
-  const clear = placed.find((p) => overlap({ ...p, ...BOX }, target) === 0);
-  if (clear) return clear;
+  const cost = (p: { x: number; y: number }) => {
+    const box = { ...p, ...BOX };
+    let c = overlap(box, first) * 10;
+    for (const t of targets.slice(1)) c += overlap(box, t);
+    return c;
+  };
+  // The first that covers nothing; else the one that covers least.
   let best = BOTTOM_CENTER;
   let least = Infinity;
-  for (const p of placed) {
-    const o = overlap({ ...p, ...BOX }, target);
-    if (o < least) {
-      least = o;
+  for (const p of candidates.filter(fits)) {
+    const c = cost(p);
+    if (c === 0) return p;
+    if (c < least) {
+      least = c;
       best = p;
     }
   }

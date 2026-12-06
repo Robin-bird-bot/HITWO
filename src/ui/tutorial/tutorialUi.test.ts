@@ -112,7 +112,7 @@ describe('Ranger Finn’s box and the rail (9.2, 9.4, 9.5)', () => {
 
 describe('where the box and the arrow go', () => {
   it('nothing highlighted: bottom center', () => {
-    expect(boxSpot(null)).toEqual(BOTTOM_CENTER);
+    expect(boxSpot([])).toEqual(BOTTOM_CENTER);
     expect(BOTTOM_CENTER.x + BOX.w / 2).toBe(STAGE_WIDTH / 2);
   });
 
@@ -125,7 +125,7 @@ describe('where the box and the arrow go', () => {
       { x: 600, y: 300, w: 400, h: 300 },
     ];
     for (const t of targets) {
-      const p = boxSpot(t);
+      const p = boxSpot([t]);
       expect(overlap({ ...p, ...BOX }, t), JSON.stringify(t)).toBe(0);
       expect(p.x).toBeGreaterThanOrEqual(RAIL_W);
       expect(p.x + BOX.w).toBeLessThanOrEqual(STAGE_WIDTH);
@@ -135,14 +135,23 @@ describe('where the box and the arrow go', () => {
 
   it('something too big to miss (the map): the spot that covers least', () => {
     const map = { x: 0, y: 0, w: STAGE_WIDTH, h: STAGE_HEIGHT };
-    const p = boxSpot(map);
+    const p = boxSpot([map]);
     expect(p.y + BOX.h).toBeLessThanOrEqual(STAGE_HEIGHT);
+  });
+
+  it('with several targets, never over the first one (the one to act on)', () => {
+    // Hiker Select's keys step: KEYS at the top right, the list along the bottom.
+    const keys = { x: 1296, y: 30, w: 120, h: 44 };
+    const list = { x: 20, y: 480, w: 1560, h: 520 };
+    const box = { ...boxSpot([keys, list]), ...BOX };
+    expect(overlap(box, keys)).toBe(0);
+    expect(overlap(box, list)).toBe(0);
   });
 
   it('the arrow comes from the roomiest side, not the box’s', () => {
     const t = { x: 700, y: 100, w: 200, h: 60 };
     expect(arrowSide(t)).toBe('bottom');
-    const box = { ...boxSpot(t), ...BOX };
+    const box = { ...boxSpot([t]), ...BOX };
     expect(arrowSide(t, box)).not.toBe('bottom');
     expect(unionOf([t, { x: 0, y: 0, w: 10, h: 10 }])).toEqual({ x: 0, y: 0, w: 900, h: 160 });
     expect(unionOf([])).toBeNull();

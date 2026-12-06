@@ -25,7 +25,7 @@ import { useReducedMotion } from '../app/useReducedMotion';
 import { Icon } from '../icons/Icon';
 import { fitStage, STAGE_HEIGHT, STAGE_WIDTH, type StageFit } from '../stage/fitStage';
 import { LESSON_ICONS, TUTORIAL_COLOR } from './look';
-import { arrowSide, BOX, boxSpot, RAIL_W, unionOf, type Rect } from './placement';
+import { arrowSide, BOX, boxSpot, RAIL_W, type Rect } from './placement';
 import styles from './Tutorial.module.css';
 
 const FINN = `${import.meta.env.BASE_URL}assets/tutorial/ranger-finn.png`;
@@ -195,8 +195,7 @@ export function TutorialOverlay(props: OverlayProps) {
     };
   }, []);
 
-  const union = unionOf(rects);
-  const spot = boxSpot(union);
+  const spot = boxSpot(rects);
   const boxRect = { ...spot, ...BOX };
   const lesson = lessons[run.pos.lesson]!;
   const sub = run.end ? null : subAt(lessons, run);

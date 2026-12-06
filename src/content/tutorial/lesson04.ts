@@ -28,6 +28,7 @@ export const LESSON_4: TutLesson = {
       title: 'Three ways to move',
       screen: 'game',
       setup: 'quiet',
+      carry: true,
       steps: [
         [
           {
@@ -58,6 +59,7 @@ export const LESSON_4: TutLesson = {
       title: 'What moving costs',
       screen: 'game',
       setup: 'quiet',
+      carry: true,
       steps: [
         [
           {

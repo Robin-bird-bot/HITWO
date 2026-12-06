@@ -85,7 +85,7 @@ export const LESSON_1: TutLesson = {
             wait: { kind: 'event', event: 'placeHiker' },
           },
           {
-            text: 'A hike takes one to {party.size} hikers. × on a spot takes that hiker out.',
+            text: 'A hike takes up to {party.size} hikers. × on a spot takes that hiker out.',
             targets: ['party-spots'],
           },
           {
@@ -126,6 +126,10 @@ export const LESSON_1: TutLesson = {
             targets: ['team-builder'],
             wait: { kind: 'event', event: 'pickTeam' },
           },
+          {
+            text: 'Your party is in the spots. Each hiker starts on the path of their spot’s class.',
+            targets: ['party-spots'],
+          },
         ],
       ],
     },
@@ -161,16 +165,16 @@ export const LESSON_1: TutLesson = {
       steps: [
         [
           {
-            text: 'Before the hike, the party packs on this machine. The reels pick your starting items, then each hiker’s resources.',
+            text: 'Before the hike, the party packs with this scanner. It finds your starting items, then each hiker’s resources.',
             targets: ['pack-machine'],
           },
           {
-            text: 'Pull the lever to spin. Then drag something from a reel onto a hiker, or click it and then the hiker.',
+            text: 'Press SCAN to scan. Then drag something from a screen onto a hiker, or click it and then the hiker.',
             targets: ['pack-machine', 'pack-party'],
             wait: { kind: 'event', event: 'pack' },
           },
           {
-            text: 'With {party.size} hikers, the party takes {pack.items} items, with {pack.itemRespins} respins. Then each hiker takes {pack.bundles} resource bundles, with {pack.bundleRespins} respins of their own.',
+            text: 'With {party.size} hikers, the party takes {pack.items} items, with {pack.itemRespins} rescans. Then each hiker takes {pack.bundles} resource bundles, with {pack.bundleRespins} rescans of their own.',
             targets: ['pack-party'],
           },
           {

@@ -90,11 +90,12 @@ export function TutorialApp({
       break;
     case 'pack':
       screen = (
-        <Stage backdrop={<PackingBackdrop />}>
+        <Stage backdrop={<PackingBackdrop look="trailmate" />}>
           <PackingScreen
             key={key}
             seed={setup.seed}
             hikers={setup.hikers}
+            look="trailmate"
             onBack={noop}
             onTitle={noop}
             onDone={noop}
