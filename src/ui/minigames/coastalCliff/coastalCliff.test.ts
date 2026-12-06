@@ -6,7 +6,7 @@
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COASTAL_CLIFF, defaultSettings } from '../../../minigames/catalog';
 import { minigameHiker } from '../../../minigames/hikers';
 import { COASTAL_CLIFF_POPUP } from '../../../minigames/popups/dec4';
@@ -14,24 +14,38 @@ import type { Input } from '../../../minigames/popups/types';
 import { CoastalCliff } from './CoastalCliff';
 
 const HIKERS = ['finn', 'mom'].map((id) => minigameHiker(id));
+const render = (still: boolean) =>
+  renderToStaticMarkup(
+    createElement(CoastalCliff, {
+      settings: { ...defaultSettings(COASTAL_CLIFF), tier: 1 },
+      hikers: HIKERS,
+      seed: 4,
+      onDone: () => {},
+      still,
+    }),
+  );
 const words = (inputs: readonly Input[]) =>
   inputs.map((i) => (i === 'or' ? 'or' : 'key' in i ? i.key : 'mouse' in i ? i.mouse : i.finger));
 
 describe('Coastal Cliff’s controls (50, section 8)', () => {
-  it('the hint is the words doc’s', () => {
-    const html = renderToStaticMarkup(
-      createElement(CoastalCliff, {
-        settings: { ...defaultSettings(COASTAL_CLIFF), tier: 1 },
-        hikers: HIKERS,
-        seed: 4,
-        onDone: () => {},
-        still: true,
-      }),
-    );
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('the hint is the words doc’s, and there are no on-screen buttons on a computer', () => {
+    const html = render(true);
     expect(html).toContain(
       'PRESS ← → (OR A D) IN TURN TO RUN. W, SPACE OR ↑ TO JUMP. LATER GOES FARTHER, BUT DON’T TRIP ON THE ROCK.',
     );
     expect(html).not.toContain('MASH');
+    expect(render(false)).not.toContain('<button');
+  });
+
+  it('on a phone: ◀ ▶ to run and JUMP, with the phone’s hint', () => {
+    vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) });
+    const html = render(false);
+    expect(
+      html.match(/<button[^>]*>([^<]*)<\/button>/g)?.map((b) => b.replace(/<[^>]+>/g, '')),
+    ).toEqual(['◀', '▶', 'JUMP']);
+    expect(html).toContain('TAP ◀ ▶ IN TURN TO RUN. TAP JUMP TO JUMP.');
   });
 
   it('the pop-up: how to play, RUN with A D and ← →, JUMP with W, SPACE, ↑ and a click', () => {
