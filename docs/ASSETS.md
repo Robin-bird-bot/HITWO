@@ -200,6 +200,8 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 ## Dec 5: the phone apps
 
 - **Placeholder item art** (`public/assets/items/`, 384 × 384, `48-hikers-games-and-gallery.md`, section 5): a pixel phone with each app's icon on its screen, drawn by `tools/art/phone_app_placeholders.py` (Python 3, standard library only): `weather-app`, `goggle-maps`, `facetome`, `fib-social`, `pinteresting`, `amazin` and `uber-treats`. Wyatt's phones in the TrailMate item-card style will replace them with the same names. `weather-totem.png` stays in the folder but nothing uses it now.
+- **Wyatt's magma** (`public/assets/minigames/lava/magma.png`, `50-gallery-mode-fixes-and-new-looks.md`, section 9): a seamless 32 × 32 tile in his four lava colors (`#620E26`, `#B22D24`, `#ED7423`, `#F9C344`), drawn by `tools/art/dec6/layers.py` from the mock-ups' `magma_tile()`. Dodge's hot floor tiles it, and Floor Is Lava's rising lava fills with it. Lava keeps its own colors, an exception to the greens.
+- **The Dec 6 pixel tooling** (`tools/art/dec6/`, Python 3, standard library only): copies of the mock-ups' scene scripts (`docs/mockups/dec6/tools/`) on a stdlib `px.py` with the same Canvas API (the mock-ups' needs Pillow). `python3 tools/art/dec6/layers.py` renders the game's layers into `public/assets/minigames/`; `layers.py scenes <folder>` renders the full mock-up scenes to compare (they match the mock-ups' PNGs to within 0.25% of pixels, on ellipse and line edges). The chunky 14 × 30 hiker is in code as `CHUNKY_HIKER` (`src/ui/minigames/shell/pixelSprites.ts`), drawn by `PixelHiker` in any hiker's color.
 
 ## Still missing
 

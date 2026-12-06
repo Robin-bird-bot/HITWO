@@ -119,6 +119,13 @@
   margin-left: auto;
 }
 
+/* A word beside a hiker's name and state (Sing-Along's ON GUITAR). */
+.slotNote {
+  color: #d3dfaf;
+  font-size: 3.2px;
+  white-space: nowrap;
+}
+
 .squares {
   display: flex;
   gap: 1.5px;

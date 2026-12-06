@@ -11,11 +11,15 @@
  * - **Morale** by the verse's accuracy (a Good counts half): [50%] +1,
  *   [70%] +2, [90%] +3. If the whole party averages [85%] or better,
  *   everyone is Happy for a phase as well.
+ * - **An instrument for each hiker** (50-gallery-mode-fixes-and-new-looks.md,
+ *   section 7): the GPS beeps, acoustic guitar, sansula, keys or clean
+ *   electric guitar, a different one each, picked at random for the game.
+ *   A hit plays note lane × 2 + (hits mod 2) + 1 on the hiker's instrument.
  *
  * Pure and seeded.
  */
 import { BALANCE } from '../../config/balance';
-import { int, nextFloat, seedRng } from '../../engine/rng';
+import { int, nextFloat, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { winsResult } from '../prizes/prizes';
 import {
@@ -30,6 +34,38 @@ import {
 import type { MinigameResult, Tier, Win } from '../types';
 
 const CF = BALANCE.minigames.campfireSingAlong;
+
+export type Instrument = (typeof CF.instruments)[number];
+
+/** The strip's word for each instrument (`game:campfire:instruments`). */
+export const INSTRUMENT_WORDS: Readonly<Record<Instrument, string>> = {
+  beeps: 'ON BEEPS',
+  guitar: 'ON GUITAR',
+  sansula: 'ON SANSULA',
+  keys: 'ON KEYS',
+  electric: 'ON ELECTRIC',
+};
+
+/** Mixed into the seed for the instruments' own draw, so the charts stay as they were. */
+const INSTRUMENT_SALT = 0x5196;
+
+/**
+ * Each hiker in the order gets a different instrument, shuffled for the game
+ * by its own rng (more hikers than instruments go round again).
+ */
+export function dealInstruments(
+  order: readonly string[],
+  seed: number,
+): Record<string, Instrument> {
+  const pool = shuffle(seedRng(seed ^ INSTRUMENT_SALT), CF.instruments);
+  return Object.fromEntries(order.map((id, k) => [id, pool[k % pool.length]!]));
+}
+
+/** The sound a hit plays: the hiker's instrument, note lane × 2 + (hits mod 2) + 1. */
+export function noteSound(instrument: Instrument, lane: number, hits: number): string {
+  const n = lane * 2 + (hits % 2) + 1;
+  return instrument === 'beeps' ? `mg.note${n}` : `mg.sing.${instrument}${n}`;
+}
 
 export type Judge = 'perfect' | 'good' | 'miss';
 export interface Note {
@@ -49,6 +85,8 @@ export interface SingAlongState {
   /** The latest judgments, for the screen: lane, what, when. */
   flashes: { lane: number; judge: Judge; at: number }[];
   hits: number;
+  /** Each hiker's instrument, for the game. */
+  instruments: Record<string, Instrument>;
   accuracy: Record<string, number>;
   wins: Record<string, Win>;
   time: number;
@@ -98,6 +136,7 @@ export function newSingAlong(
     doneAt: 0,
     flashes: [],
     hits: 0,
+    instruments: dealInstruments(order, seed),
     accuracy: {},
     wins: {},
     time: 0,

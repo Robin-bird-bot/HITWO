@@ -64,6 +64,7 @@ import { useTinted } from './tint';
 import { useDemoBot, useDemoMode } from '../demo';
 import styles from './Dodge.module.css';
 import { stripOrder } from '../quick/strip';
+import { MAGMA_TILE } from '../shell/magma';
 
 const D = BALANCE.minigames.dodge;
 const FIXED = 1 / 120;
@@ -327,7 +328,13 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
           className={styles.box}
           data-ice={game.ice || undefined}
           data-hot={game.hot || undefined}
-          style={{ left: boxLeft, top: boxTop, width: box.w, height: box.h }}
+          style={{
+            left: boxLeft,
+            top: boxTop,
+            width: box.w,
+            height: box.h,
+            ...(game.hot ? { backgroundImage: `url(${MAGMA_TILE})` } : {}),
+          }}
         >
           <div className={styles.inside} style={{ left: -boxLeft, top: -boxTop }}>
             <svg className={styles.svg} viewBox="0 0 320 240" aria-hidden="true">

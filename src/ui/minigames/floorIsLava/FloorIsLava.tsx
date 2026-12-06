@@ -5,7 +5,7 @@
  * The camera follows the climber. ← → (or A, D) to run, Space, W or ↑ to
  * jump; on a phone, the buttons at the bottom.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { floorIsLavaBot } from '../../../minigames/floorIsLava/bot';
 import {
@@ -19,6 +19,7 @@ import {
   tick,
 } from '../../../minigames/floorIsLava/logic';
 import { g, RED } from '../../../minigames/greens';
+import { MAGMA } from '../../../minigames/palette';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { useDemoBot, useDemoMode } from '../demo';
 import ui from '../gpsUi.module.css';
@@ -27,6 +28,8 @@ import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
+import { MagmaPattern } from '../shell/MagmaPattern';
+import { useReducedMotion } from '../../app/useReducedMotion';
 
 const FL = BALANCE.minigames.floorIsLava;
 const TOP = 22;
@@ -161,12 +164,24 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
     (a) => (a === 'jump' ? setGame((s) => jump(s)) : setGame((s) => steer(s, a.dir))),
   );
 
+  // Wyatt's magma (50, section 9): drifts a pixel at a time, still with Reduced Motion.
+  const magmaId = `lava-magma-${useId().replace(/:/g, '')}`;
+  const reduced = useReducedMotion();
+  const magmaShift = reduced || still ? 0 : Math.floor(game.time * 2);
+
   const cam = Math.max(-30, Math.min(game.height + 40 - VIEW, game.y - 110));
   const sy = (y: number) => y - cam + TOP;
   const name = who ? byId(who).name.toUpperCase() : '';
   const climbed = 1 - Math.max(0, game.y) / game.height;
   const word = game.stage === 'rim' ? 'MADE THE RIM!' : game.stage === 'caught' ? 'TOO HOT!' : '';
   const moving = Math.abs(game.vx) > 10 && game.on >= 0;
+  // The lava's wavy top, as points across the shaft.
+  const surfaceAt = (dy: number) =>
+    Array.from(
+      { length: 17 },
+      (_, k) => `L${k * 20} ${sy(game.lava) + dy + Math.sin(game.time * 4 + k) * 2}`,
+    ).join(' ');
+  const surface = surfaceAt(0);
 
   return (
     <GameShell
@@ -205,6 +220,9 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
       }
     >
       <Scene>
+        <defs>
+          <MagmaPattern id={magmaId} shift={magmaShift} />
+        </defs>
         <rect width={320} height={240} fill={g(6)} />
         {/* The cone's walls, darker going up. */}
         <rect x={0} y={0} width={FL.left} height={240} fill={g(2)} />
@@ -313,13 +331,26 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
               cy={sy(game.lava - up / 2)}
               rx={5}
               ry={up / 2 + 2}
-              fill={RED}
+              fill={MAGMA.orange}
+              stroke={MAGMA.yellow}
+              strokeWidth={1}
             />
           );
         })}
+        {/* The lava: the magma tile under an orange skin with a yellow edge, as in the mock-up. */}
+        <path d={`M0 ${sy(game.lava)} ${surface} L320 240 L0 240z`} fill={`url(#${magmaId})`} />
         <path
-          d={`M0 ${sy(game.lava)} ${Array.from({ length: 17 }, (_, k) => `L${k * 20} ${sy(game.lava) + Math.sin(game.time * 4 + k) * 2}`).join(' ')} L320 240 L0 240z`}
-          fill={RED}
+          d={`M0 ${sy(game.lava)} ${surface}`}
+          fill="none"
+          stroke={MAGMA.orange}
+          strokeWidth={3}
+          strokeLinejoin="round"
+        />
+        <path
+          d={`M0 ${sy(game.lava) - 1.5} ${surfaceAt(-1.5)}`}
+          fill="none"
+          stroke={MAGMA.yellow}
+          strokeWidth={1}
         />
         <text
           x={160}

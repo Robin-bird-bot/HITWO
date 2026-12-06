@@ -6918,6 +6918,14 @@ export const BALANCE = {
       morale: [0.5, 0.7, 0.9] as readonly number[],
       /** The whole party at this or better: everyone Happy for a phase too. */
       happyAt: 0.85,
+      /**
+       * The instruments each hiker's verse can be on (50, section 7): the GPS
+       * beeps and Wyatt's four. Each hiker gets a different one, at random.
+       * TODO(wyatt): Claude's call that all five are in the draw.
+       */
+      instruments: ['beeps', 'guitar', 'sansula', 'keys', 'electric'] as readonly (
+        'beeps' | 'guitar' | 'sansula' | 'keys' | 'electric'
+      )[],
     },
 
     /** Berry Patch (9.5): a hedge maze of berries, with bears; honey turns the tables. */

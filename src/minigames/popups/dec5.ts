@@ -15,6 +15,7 @@ import {
   countBar,
   finger,
   fromTier,
+  hikerCount,
   key,
   line,
   mostOver,
@@ -143,6 +144,7 @@ export const CAMPFIRE_SING_ALONG_POPUP: GamePopup = {
     ),
   rules: (s) =>
     rulesOf(
+      hikerCount(s) > 1 && line('Each hiker plays a different instrument.'),
       CF.tiers[tierIn(s)].eighths > 0 && line('Quick notes between the beats.', fromTier(2)),
       CF.tiers[tierIn(s)].doubles > 0 && line('Two lanes at once.', fromTier(3)),
     ),
