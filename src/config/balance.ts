@@ -6135,17 +6135,26 @@ export const BALANCE = {
     },
 
     /**
-     * Rope Swing (47, section 8.1): one button to jump onto a rope, let go,
-     * and land on the far ledge. Scene units (320 × 240), y down. By tier:
-     * ropes, the landing arc (on every rope, the first only, or none), the
-     * wind's most push (units a second²), frayed ropes, and each rope's
-     * swing time and angle (from–to, picked per rope).
+     * Rope Swing (47, section 8.1; 52, section 5): hold to power up a jump,
+     * let go to jump onto a rope, let go again to fly on, and land on the far
+     * ledge. Scene units (320 × 240 a screen), y down. By tier: the course's
+     * length (`screens`, and the ropes fill it), the landing arc (on every
+     * rope, the first only, or none), the wind's most push (units a
+     * second²), frayed ropes, and each rope's swing time and angle (from–to,
+     * picked per rope).
      */
     ropeSwing: {
       tiers: {
-        1: { ropes: 3, arc: 'all', wind: 0, frayed: 0, periodSec: [2.2, 2.7], swingDeg: [38, 44] },
+        1: {
+          screens: 2,
+          arc: 'all',
+          wind: 0,
+          frayed: 0,
+          periodSec: [2.2, 2.7],
+          swingDeg: [38, 44],
+        },
         2: {
-          ropes: 4,
+          screens: 2.5,
           arc: 'first',
           wind: 0,
           frayed: 0,
@@ -6153,7 +6162,7 @@ export const BALANCE = {
           swingDeg: [38, 44],
         },
         3: {
-          ropes: 5,
+          screens: 3,
           arc: 'none',
           wind: 40,
           frayed: 0,
@@ -6161,7 +6170,7 @@ export const BALANCE = {
           swingDeg: [38, 44],
         },
         4: {
-          ropes: 5,
+          screens: 3.5,
           arc: 'none',
           wind: 50,
           frayed: 1,
@@ -6169,7 +6178,7 @@ export const BALANCE = {
           swingDeg: [38, 46],
         },
         5: {
-          ropes: 6,
+          screens: 4,
           arc: 'none',
           wind: 60,
           frayed: 2,
@@ -6180,7 +6189,8 @@ export const BALANCE = {
         Record<
           MgTier,
           {
-            ropes: number;
+            /** TODO(wyatt): 52, section 5: [2] screens at Tier I to [4] at Tier V (II–IV in between are Claude's call). */
+            screens: number;
             arc: 'all' | 'first' | 'none';
             wind: number;
             frayed: number;
@@ -6198,18 +6208,38 @@ export const BALANCE = {
       ledgeY: 132,
       startX: 20,
       startEdge: 40,
-      /** The first rope's anchor, the most room between ropes, and the last rope's furthest spot. */
+      /** A screen's width: the course is `screens` of these. */
+      screen: 320,
+      /** The first rope's anchor, and the room between ropes before 52 (now times `gapTimes`). */
       firstRopeX: 78,
       ropeGap: 62,
-      lastRopeX: 252,
-      /** The landing ledge starts this far past the last rope. */
+      /** TODO(wyatt): 52, section 5: the ropes are [1.5]× as far apart as they were. */
+      gapTimes: 1.5,
+      /** The landing ledge starts this far past the last rope, and is at least `landRoom` wide (to the course's end). */
       landPast: 34,
+      landRoom: 60,
       /** The river: falling below this is a fall. */
       riverY: 190,
       /** The jump off the start ledge (units a second). */
       jump: { vx: 92, vy: -110 },
       /** A let-go flies at the rope end's speed, times this. */
       letGoBoost: 1.25,
+      /**
+       * The power bar (52, section 5): holding climbs and falls, one full
+       * sweep up and down in `sweepSec` by tier; letting go adds the bar's
+       * power (0–1) × `boost` (units a second) to the launch, the way the
+       * hiker is going. TODO(wyatt): the sweep is the spec's [1.0] s at Tier I
+       * to [0.7] s at Tier V (II–IV in between are Claude's call), and the
+       * boost is the spec's [x], Claude's first guess.
+       */
+      sweepSec: { 1: 1.0, 2: 0.925, 3: 0.85, 4: 0.775, 5: 0.7 } as Readonly<Record<MgTier, number>>,
+      boost: 90,
+      /**
+       * The camera (52, section 5): it keeps the hiker `third` of the way in
+       * from the left, easing toward them (`ease`, a share a second), and
+       * stops at the course's ends. TODO(wyatt): 52, section 5.
+       */
+      camera: { third: 1 / 3, ease: 5 },
       /** A frayed rope snaps this long after it's grabbed. */
       frayedSec: 1.2,
       /** Wind gusts: each lasts and comes this often (from–to). */

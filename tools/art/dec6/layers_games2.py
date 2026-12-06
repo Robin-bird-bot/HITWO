@@ -94,11 +94,18 @@ def lava_heat():
 # (`ledgeY`), where the start ledge ends (`startEdge`). The river's top is
 # `riverY` - 6, as before. The mock-up's cliffs top out at 124, so everything
 # from the mountains down moves 8 lower; its branch, 2 higher.
+#
+# The course is 2 to 4 screens long (52, section 5), so the scene is in
+# pieces that tile across: the far layer (sky, mountains, pines; drawn with a
+# slow parallax), the gorge layer (the river and the branch, clear between),
+# and the two cliffs, each its own piece at its ledge.
 RS_ANCHOR, RS_LEDGE, RS_START_EDGE = 26, 132, 40
 RS_DOWN = RS_LEDGE - 124
 RS_UP = RS_ANCHOR - 28
-# The far cliff's piece: wide enough for the nearest landing ledge, top at FAR_TOP.
-FAR_W, FAR_TOP = 240, 128
+# The cliffs' pieces: the far one wide enough for the widest landing ledge, the
+# near one out to where the start ledge ends; both with their tops at CLIFF_TOP.
+FAR_W, CLIFF_TOP = 240, 128
+RS_W = 320
 
 
 def cliff(cv, x0, x1, right, top=RS_LEDGE, bottom=240):
@@ -114,44 +121,68 @@ def cliff(cv, x0, x1, right, top=RS_LEDGE, bottom=240):
         cv.rect(x, top - 3 + (x % 2), 1, 3, G[4])
 
 
-def rope_background():
-    """The gorge: sky, far mountains and pines, the river, the near cliff and the leafy branch."""
+def wrapped(draw, x):
+    """Draws a thing at x and a screen to either side, so the layer tiles."""
+    for off in (-RS_W, 0, RS_W):
+        draw(x + off)
+
+
+def rope_far():
+    """The far layer, tiling: sky, far mountains and pines."""
     cv = Canvas()
     d = RS_DOWN
-    cv.rect(0, 0, 320, 240, G[8])
+    cv.rect(0, 0, RS_W, 240, G[8])
+    # The mountains meet themselves at the edges.
     cv.poly([(0, 120 + d), (40, 84 + d), (80, 112 + d), (130, 70 + d), (190, 110 + d), (240, 80 + d),
-             (320, 116 + d), (320, 150 + d), (0, 150 + d)], fill=G[7])
-    for x in range(-4, 330, 11):
-        games.pine(cv, x, 140 + d, 18 + (x * 7) % 9, G[6])
+             (320, 120 + d), (320, 150 + d), (0, 150 + d)], fill=G[7])
+    for k in range(29):
+        x = -4 + k * 11
+        h = 18 + (x * 7) % 9
+        wrapped(lambda at: games.pine(cv, at, 140 + d, h, G[6]), x)
+    return cv
+
+
+def rope_gorge():
+    """The gorge layer, tiling: the river below and the leafy branch above, clear between."""
+    cv = Canvas()
+    d = RS_DOWN
     # The gorge and the river below, on down under the hint.
-    cv.rect(0, 150 + d, 320, 240 - 150 - d, G[5])
-    cv.rect(0, 176 + d, 320, 240 - 176 - d, G[6])
+    cv.rect(0, 150 + d, RS_W, 240 - 150 - d, G[5])
+    cv.rect(0, 176 + d, RS_W, 240 - 176 - d, G[6])
     for y in range(178, 240 - d, 4):
-        for x in range((y * 7) % 13, 320, 16):
+        for x in range((y * 7) % 13, RS_W, 16):
             cv.rect(x, y + d, 6, 1, G[7] if y % 8 else G[9])
     for (x, y) in ((110, 172), (180, 178), (230, 170)):
         cv.ellipse(x, y + d, x + 12, y + d + 7, fill=G[3], outline=G[2])
-    # The start ledge's cliff, out to where the ledge ends.
-    cliff(cv, 0, RS_START_EDGE, False)
     # The big branch and its leaves, its underside on the ropes' anchors.
     u = RS_UP
-    cv.rect(0, 22 + u, 320, 6, G[2])
-    cv.rect(0, 22 + u, 320, 1, G[3])
-    for x in range(0, 320, 14):
+    cv.rect(0, 22 + u, RS_W, 6, G[2])
+    cv.rect(0, 22 + u, RS_W, 1, G[3])
+    for x in range(0, RS_W, 16):
         cv.rect(x + 3, 24 + u, 5, 1, G[1])
-    for (x, y, r) in ((12, 26, 16), (58, 22, 13), (112, 28, 15), (178, 24, 14), (236, 28, 16), (296, 24, 15)):
-        y += u
+
+    def cluster(x, y, r):
         cv.ellipse(x - r, y - 6, x + r, y + r // 2 + 4, fill=G[3], outline=G[2])
         cv.ellipse(x - r + 3, y - 5, x + r - 3, y + r // 2, fill=G[4])
         for k in range(8):
             cv.sprite(['.a.', 'aba', '.a.'], {'a': G[5], 'b': G[6]}, x - r + 4 + k * 4, y - 2 + (k % 3) * 3)
+
+    for (x, y, r) in ((12, 26, 16), (58, 22, 13), (112, 28, 15), (178, 24, 14), (236, 28, 16), (296, 24, 15)):
+        wrapped(lambda at: cluster(at, y + u, r), x)
+    return cv
+
+
+def rope_near_cliff():
+    """The start ledge's cliff, its own piece at the course's left end."""
+    cv = Canvas(RS_START_EDGE, 240 - CLIFF_TOP)
+    cliff(cv, 0, RS_START_EDGE, False, top=RS_LEDGE - CLIFF_TOP, bottom=240 - CLIFF_TOP)
     return cv
 
 
 def rope_far_cliff():
     """The landing ledge's cliff, its own piece: the game puts its left edge where the landing ledge starts."""
-    cv = Canvas(FAR_W, 240 - FAR_TOP)
-    cliff(cv, 0, FAR_W, True, top=RS_LEDGE - FAR_TOP, bottom=240 - FAR_TOP)
+    cv = Canvas(FAR_W, 240 - CLIFF_TOP)
+    cliff(cv, 0, FAR_W, True, top=RS_LEDGE - CLIFF_TOP, bottom=240 - CLIFF_TOP)
     return cv
 
 
@@ -247,7 +278,9 @@ LAYERS = [
     ('floor-is-lava', 'shaft.png', lava_shaft),
     ('floor-is-lava', 'rim.png', lava_rim),
     ('floor-is-lava', 'heat.png', lava_heat),
-    ('rope-swing', 'background.png', rope_background),
+    ('rope-swing', 'far.png', rope_far),
+    ('rope-swing', 'gorge.png', rope_gorge),
+    ('rope-swing', 'near-cliff.png', rope_near_cliff),
     ('rope-swing', 'far-cliff.png', rope_far_cliff),
     ('corral', 'background.png', corral_background),
     ('corral', 'fence.png', corral_fence),

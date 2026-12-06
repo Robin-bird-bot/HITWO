@@ -1,16 +1,25 @@
 /**
- * Rope Swing's demo bot: on the ledge or a rope, it tries the jump in its
- * head (the same steps the game takes) and goes when that jump reaches a
- * rope further on or the far ledge. It hesitates now and then.
+ * Rope Swing's demo bot (52, section 5): on the ledge or a rope, it starts
+ * powering up after a short beat, then, as the bar climbs and falls, it
+ * tries letting go in its head (the same steps the game takes) and lets go
+ * when that jump reaches a rope further on or the far ledge. It hesitates
+ * now and then.
  */
+import { BALANCE } from '../../config/balance';
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { playing } from '../quick/turns';
-import { press, tick, type RopeSwingState } from './logic';
+import { release, tick, type RopeSwingState } from './logic';
 
-/** Where a jump now would end up: a rope (its index), across, or in the river. */
+const RW = BALANCE.minigames.ropeSwing;
+
+/** What the bot does: start holding, or let go. */
+export type RopeSwingMove = 'down' | 'up';
+
+/** Where letting go now would end up: a rope (its index), across, in the river, or back on the ledge. */
 export function tryJump(s: RopeSwingState): number | 'across' | 'fell' | 'back' {
-  let t = press({ ...s, rng: [...s.rng] });
+  const held = s.chargeAt === null ? { ...s, chargeAt: s.time } : s;
+  let t = release({ ...held, rng: [...s.rng] });
   for (let k = 0; k < 240; k++) {
     t = tick(t, 1 / 60);
     if (t.stage === 'hang') return t.rope;
@@ -25,13 +34,16 @@ export function ropeSwingBot(
   s: RopeSwingState,
   mem: Record<string, unknown>,
   rng: RngState,
-): true | null {
+): RopeSwingMove | null {
   if (s.over || !playing(s.turns) || (s.stage !== 'ledge' && s.stage !== 'hang')) return null;
+  if (s.chargeAt === null) {
+    // A short beat on a new rope (a fraction of a sweep), then it starts powering up.
+    return s.stageTime >= RW.sweepSec[s.tier] * 0.2 ? 'down' : null;
+  }
   // Think every few frames.
   mem.n = ((mem.n as number | undefined) ?? 0) + 1;
-  if ((mem.n as number) % 3 !== 0) return null;
+  if ((mem.n as number) % 2 !== 0) return null;
   const goes = tryJump(s);
   const better = goes === 'across' || (typeof goes === 'number' && goes > s.rope);
-  // On a frayed rope, any rope ahead will do; otherwise it waits a beat sometimes.
-  return better && nextFloat(rng) < 0.85 ? true : null;
+  return better && nextFloat(rng) < 0.85 ? 'up' : null;
 }

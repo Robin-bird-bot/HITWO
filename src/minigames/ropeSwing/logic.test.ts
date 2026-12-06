@@ -5,34 +5,179 @@ import { ropeSwingBot, tryJump } from './bot';
 import {
   arc,
   arcShown,
+  camTarget,
+  launch,
   newRopeSwing,
+  power,
   press,
+  release,
   result,
+  ropeCount,
   ropeEnd,
+  ropeGap,
   tick,
   type RopeSwingState,
 } from './logic';
 
 const RW = BALANCE.minigames.ropeSwing;
+const TIERS = [1, 2, 3, 4, 5] as const;
 
 function playBot(s0: RopeSwingState, seed: number): RopeSwingState {
   let s = s0;
   const mem = {};
   const rng = seedRng(seed);
-  for (let k = 0; k < 60 * 120 && !s.over; k++) {
-    if (ropeSwingBot(s, mem, rng)) s = press(s);
+  for (let k = 0; k < 60 * 180 && !s.over; k++) {
+    const move = ropeSwingBot(s, mem, rng);
+    if (move === 'down') s = press(s);
+    if (move === 'up') s = release(s);
     s = tick(s, 1 / 60);
   }
   return s;
 }
 
+/** A tap: pressed and let go at once (no power). */
+const tap = (s: RopeSwingState) => release(press(s));
+
+/** On rope `k` now, swinging with it. */
+function hanging(s: RopeSwingState, k: number): RopeSwingState {
+  const e = ropeEnd(s.ropes[k]!, s.time);
+  return { ...s, stage: 'hang', rope: k, stageTime: 0, x: e.x, y: e.y };
+}
+
 describe('Rope Swing', () => {
   it('has the tier’s ropes, frayed ones only from Tier IV and never the first', () => {
-    for (const tier of [1, 2, 3, 4, 5] as const) {
+    for (const tier of TIERS) {
       const s = newRopeSwing({ tier }, ['a'], tier);
-      expect(s.ropes).toHaveLength(RW.tiers[tier].ropes);
+      expect(s.ropes).toHaveLength(ropeCount(tier));
       expect(s.ropes.filter((r) => r.frayed)).toHaveLength(RW.tiers[tier].frayed);
       expect(s.ropes[0]!.frayed).toBe(false);
+    }
+  });
+
+  it('the course is the tier’s screens long (2 to 4), with the ropes 1.5× as far apart, filling it (52, section 5)', () => {
+    expect(RW.tiers[1].screens).toBe(2);
+    expect(RW.tiers[5].screens).toBe(4);
+    expect(ropeGap()).toBeCloseTo(RW.ropeGap * 1.5);
+    let last = 0;
+    for (const tier of TIERS) {
+      const s = newRopeSwing({ tier }, ['a'], tier);
+      expect(s.course).toBe(RW.tiers[tier].screens * RW.screen);
+      for (let k = 1; k < s.ropes.length; k++)
+        expect(s.ropes[k]!.x - s.ropes[k - 1]!.x).toBeCloseTo(ropeGap());
+      // The landing ledge fits before the course's end; one more rope wouldn't.
+      const land = s.ropes.at(-1)!.x + RW.landPast;
+      expect(s.course - land).toBeGreaterThanOrEqual(RW.landRoom);
+      expect(s.course - land - ropeGap()).toBeLessThan(RW.landRoom);
+      // More ropes by tier.
+      expect(s.ropes.length).toBeGreaterThanOrEqual(last);
+      last = s.ropes.length;
+    }
+    expect(ropeCount(5)).toBeGreaterThan(ropeCount(1));
+    // The testing tab's ropes: the course is as long as they need.
+    const few = newRopeSwing({ tier: 1, ropes: 2 }, ['a'], 1);
+    expect(few.ropes).toHaveLength(2);
+    expect(few.course).toBe(RW.screen);
+  });
+
+  it('the power bar climbs and falls: one sweep up and down in the tier’s time (1.0 s to 0.7 s)', () => {
+    expect(RW.sweepSec[1]).toBe(1.0);
+    expect(RW.sweepSec[5]).toBe(0.7);
+    for (const tier of TIERS) {
+      const sweep = RW.sweepSec[tier];
+      const at = (t: number) => power({ tier, chargeAt: 10, time: 10 + t });
+      expect(at(0)).toBeCloseTo(0);
+      expect(at(sweep / 4)).toBeCloseTo(0.5);
+      expect(at(sweep / 2)).toBeCloseTo(1);
+      expect(at((sweep * 3) / 4)).toBeCloseTo(0.5);
+      expect(at(sweep)).toBeCloseTo(0);
+      expect(at(sweep * 1.5)).toBeCloseTo(1);
+    }
+    // Not holding: no bar.
+    expect(power({ tier: 1, chargeAt: null, time: 3 })).toBe(0);
+  });
+
+  it('holding starts the bar only on the ledge or a rope; letting go jumps', () => {
+    let s = newRopeSwing({ tier: 1 }, ['a'], 5);
+    expect(release(s)).toBe(s);
+    s = press(s);
+    expect(s.chargeAt).toBe(s.time);
+    expect(press(s)).toBe(s);
+    s = tick(s, 0.2);
+    expect(s.stage).toBe('ledge');
+    s = release(s);
+    expect(s.stage).toBe('flight');
+    expect(s.chargeAt).toBeNull();
+    // In the air, a press does nothing.
+    expect(press(s)).toBe(s);
+  });
+
+  it('power adds to the launch, the way the hiker is going: off the ledge and off a rope', () => {
+    const s = newRopeSwing({ tier: 1 }, ['a'], 6);
+    const base = launch(s, 0);
+    expect(base).toEqual({ vx: RW.jump.vx, vy: RW.jump.vy });
+    const full = launch(s, 1);
+    expect(Math.hypot(full.vx, full.vy) - Math.hypot(base.vx, base.vy)).toBeCloseTo(RW.boost);
+    expect(full.vx / full.vy).toBeCloseTo(base.vx / base.vy);
+    // On a rope swinging forward, power flies further forward.
+    let r = hanging(s, 0);
+    for (let k = 0; k < 300 && ropeEnd(r.ropes[0]!, r.time).vx < 40; k++)
+      r = hanging(tick(r, 1 / 60), 0);
+    const e = ropeEnd(r.ropes[0]!, r.time);
+    const slow = launch(r, 0);
+    const fast = launch(r, 1);
+    expect(slow.vx).toBeCloseTo(e.vx * RW.letGoBoost);
+    expect(fast.vx).toBeGreaterThan(slow.vx);
+    expect(Math.hypot(fast.vx, fast.vy) - Math.hypot(slow.vx, slow.vy)).toBeCloseTo(RW.boost);
+    // Letting go at the bar's top uses it all.
+    const held = { ...r, chargeAt: r.time - RW.sweepSec[1] / 2 };
+    const out = release(held);
+    expect(out.vx).toBeCloseTo(fast.vx);
+    expect(out.vy).toBeCloseTo(fast.vy);
+  });
+
+  it('a tap still jumps, with almost no power, as before', () => {
+    const s = newRopeSwing({ tier: 1 }, ['a'], 7);
+    const t = tap(s);
+    expect(t.stage).toBe('flight');
+    expect(t.vx).toBeCloseTo(RW.jump.vx);
+    expect(t.vy).toBeCloseTo(RW.jump.vy);
+    // A short tap (a twentieth of a second) adds only a little.
+    const quick = release(tick(press(s), 0.05));
+    expect(Math.hypot(quick.vx, quick.vy) - Math.hypot(RW.jump.vx, RW.jump.vy)).toBeLessThan(
+      RW.boost * 0.15,
+    );
+  });
+
+  it('the landing arc follows the bar’s power', () => {
+    const s = newRopeSwing({ tier: 1 }, ['a'], 8);
+    const none = arc(s);
+    const full = arc({ ...s, chargeAt: s.time - RW.sweepSec[1] / 2 });
+    expect(full[5]!.x).toBeGreaterThan(none[5]!.x);
+  });
+
+  it('the camera follows the hiker a third of the way in, and stops at the course’s ends', () => {
+    const s = newRopeSwing({ tier: 3 }, ['a'], 9);
+    expect(s.camX).toBe(0);
+    // At the start: the left end.
+    expect(camTarget(s)).toBe(0);
+    // In the middle: the hiker a third of the way in.
+    const mid = { ...s, x: s.course / 2 };
+    expect(camTarget(mid)).toBeCloseTo(s.course / 2 - RW.screen / 3);
+    // At the far end: it stops with the course's end at the screen's right.
+    expect(camTarget({ ...s, x: s.course - 5 })).toBe(s.course - RW.screen);
+    // It eases toward a hiker standing still, never past, and gets there.
+    const target = camTarget(mid);
+    const once = tick(mid, 1 / 60);
+    expect(once.camX).toBeGreaterThan(0);
+    expect(once.camX).toBeLessThan(target);
+    let e: RopeSwingState = mid;
+    for (let k = 0; k < 120; k++) e = tick(e, 1 / 60);
+    expect(e.camX).toBeCloseTo(target, 0);
+    // A swinging hiker: it keeps up (a little behind).
+    let h = hanging({ ...e, camX: camTarget(hanging(e, 4)) }, 4);
+    for (let k = 0; k < 120; k++) {
+      h = tick(h, 1 / 60);
+      expect(Math.abs(h.camX - camTarget(h))).toBeLessThan(RW.screen / 6);
     }
   });
 
@@ -40,7 +185,7 @@ describe('Rope Swing', () => {
     let s = newRopeSwing({ tier: 1 }, ['a'], 1);
     // Wait for a moment the jump misses, then jump.
     for (let k = 0; k < 600 && tryJump(s) !== 'fell'; k++) s = tick(s, 1 / 60);
-    s = press(s);
+    s = tap(s);
     for (let k = 0; k < 600 && !s.over; k++) s = tick(s, 1 / 60);
     expect(result(s).passing?.goBack).toEqual(['a']);
   });
@@ -48,7 +193,7 @@ describe('Rope Swing', () => {
   it('a rope end within reach is grabbed, and the hiker swings with it', () => {
     let s = newRopeSwing({ tier: 1 }, ['a'], 2);
     for (let k = 0; k < 600 && tryJump(s) !== 0; k++) s = tick(s, 1 / 60);
-    s = press(s);
+    s = tap(s);
     for (let k = 0; k < 120 && s.stage === 'flight'; k++) s = tick(s, 1 / 60);
     expect(s.stage).toBe('hang');
     s = tick(s, 0.2);
@@ -63,13 +208,14 @@ describe('Rope Swing', () => {
     expect(arcShown(newRopeSwing({ tier: 3 }, ['a'], 3))).toBe(false);
   });
 
-  it('a frayed rope snaps soon after it’s grabbed', () => {
+  it('a frayed rope snaps soon after it’s grabbed, and the power bar stops', () => {
     let s = newRopeSwing({ tier: 4 }, ['a'], 4);
     const k = s.ropes.findIndex((r) => r.frayed);
-    s = { ...s, stage: 'hang', rope: k, stageTime: 0 };
+    s = press({ ...s, stage: 'hang', rope: k, stageTime: 0 });
     s = tick(s, RW.frayedSec + 0.01);
     expect(s.stage).toBe('flight');
     expect(s.snapped).toContain(k);
+    expect(s.chargeAt).toBeNull();
   });
 
   it('the bot gets across at Tier I nine times in ten, and often at Tier V', () => {

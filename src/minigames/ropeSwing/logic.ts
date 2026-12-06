@@ -13,12 +13,27 @@
  * - **Miss:** the hiker falls into the river and fails (go back, and a
  *   Fall). **The landing ledge:** pass. Landing back on the start ledge is
  *   no harm: try again.
- * - **By tier:** more ropes; the landing arc on every rope (I), the first
- *   only (II) or none; wind gusts from Tier III; frayed ropes that snap
- *   [1.2 s] after a grab from Tier IV.
+ * - **By tier:** a longer course with more ropes; the landing arc on every
+ *   rope (I), the first only (II) or none; wind gusts from Tier III; frayed
+ *   ropes that snap [1.2 s] after a grab from Tier IV.
  *
- * Pure and seeded; scene units (320 × 240), y down. The hiker's point is
- * their hands; their feet are `FEET` below.
+ * The longer course, the camera and the power bar
+ * (52-gallery-dodge-biome-games-and-muffin.md, section 5):
+ *
+ * - **The course** is [2] screens long at Tier I up to [4] at Tier V, with
+ *   the ropes [1.5]× as far apart as before; they fill it, so there are more
+ *   by tier.
+ * - **The camera** follows the hiker sideways, easing, keeping them a third
+ *   of the way in from the left, and stops at the course's ends.
+ * - **The power bar:** holding (`press`) starts a bar that climbs and falls,
+ *   one sweep up and down in [1.0–0.7] s by tier; letting go (`release`)
+ *   jumps, off the ledge or off the rope, at the swing's speed plus the
+ *   bar's power × [boost], the way the hiker is going. A tap jumps with
+ *   almost no power, as before.
+ *
+ * Pure and seeded; scene units (a screen is 320 × 240), y down, x along the
+ * course from its left end. The hiker's point is their hands; their feet are
+ * `FEET` below.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat, seedRng, shuffle } from '../../engine/rng';
@@ -47,6 +62,22 @@ export type Stage = 'ledge' | 'flight' | 'hang' | 'landed' | 'fell';
 export const landX = (s: Pick<RopeSwingState, 'ropes'>): number =>
   (s.ropes.at(-1)?.x ?? RW.firstRopeX) + RW.landPast;
 
+/** The room between ropes (52, section 5: [1.5]× what it was). */
+export const ropeGap = (): number => RW.ropeGap * RW.gapTimes;
+
+/** How many ropes fill a tier's course: as many as fit before the landing ledge's room. */
+export function ropeCount(tier: Tier): number {
+  const course = RW.tiers[tier].screens * RW.screen;
+  const room = course - RW.landRoom - RW.landPast - RW.firstRopeX;
+  return Math.max(1, Math.floor(room / ropeGap()) + 1);
+}
+
+/** The course's length: the tier's screens, or as long as the ropes need (and at least a screen). */
+function courseFor(tier: Tier, ropes: number, auto: boolean): number {
+  const need = RW.firstRopeX + (ropes - 1) * ropeGap() + RW.landPast + RW.landRoom;
+  return Math.max(RW.screen, auto ? RW.tiers[tier].screens * RW.screen : need, need);
+}
+
 export interface RopeSwingState {
   tier: Tier;
   turns: Turns;
@@ -63,6 +94,12 @@ export interface RopeSwingState {
   leftAt: number;
   /** A frayed rope that snapped (by index), for the screen. */
   snapped: number[];
+  /** The course's length, from its left end. */
+  course: number;
+  /** The camera's left edge on the course. */
+  camX: number;
+  /** When the hold that powers up the jump started (game time), or null when not holding. */
+  chargeAt: number | null;
   /** The wind now (units a second²), and when it next changes. */
   wind: number;
   gustUntil: number;
@@ -89,11 +126,10 @@ export function ropeEnd(r: Rope, t: number): { x: number; y: number; vx: number;
   };
 }
 
-function makeRopes(tier: Tier, rng: RngState, count?: number): Rope[] {
+function makeRopes(tier: Tier, rng: RngState, n: number): Rope[] {
   const t = RW.tiers[tier];
-  const n = count ?? t.ropes;
   const span = (a: readonly [number, number]) => a[0] + nextFloat(rng) * (a[1] - a[0]);
-  const gap = n > 1 ? Math.min(RW.ropeGap, (RW.lastRopeX - RW.firstRopeX) / (n - 1)) : 0;
+  const gap = ropeGap();
   const ropes = Array.from({ length: n }, (_, k) => ({
     x: RW.firstRopeX + k * gap,
     length: span(RW.ropeLength),
@@ -121,6 +157,7 @@ function startTurn(s: RopeSwingState): RopeSwingState {
     rope: -1,
     leftAt: -9,
     snapped: [],
+    chargeAt: null,
   };
 }
 
@@ -130,10 +167,14 @@ export function newRopeSwing(
   seed: number,
 ): RopeSwingState {
   const rng = seedRng(seed);
+  const n = Math.max(1, options.ropes ?? ropeCount(options.tier));
   return startTurn({
     tier: options.tier,
     turns: newTurns(order),
-    ropes: makeRopes(options.tier, rng, options.ropes),
+    ropes: makeRopes(options.tier, rng, n),
+    course: courseFor(options.tier, n, options.ropes === undefined),
+    camX: 0,
+    chargeAt: null,
     stage: 'ledge',
     stageTime: 0,
     ...standing,
@@ -151,15 +192,60 @@ export function newRopeSwing(
   });
 }
 
-/** The one button: jump off the ledge, or let go of the rope. */
-export function press(s: RopeSwingState): RopeSwingState {
-  if (s.over || !playing(s.turns)) return s;
-  if (s.stage === 'ledge')
-    return { ...s, stage: 'flight', stageTime: 0, vx: RW.jump.vx, vy: RW.jump.vy };
-  if (s.stage === 'hang') return letGo(s, RW.letGoBoost);
-  return s;
+/**
+ * The bar's power now, 0 to 1: it climbs from the moment the hold started
+ * and falls again, one sweep up and down in the tier's `sweepSec`.
+ */
+export function power(s: Pick<RopeSwingState, 'chargeAt' | 'time' | 'tier'>): number {
+  if (s.chargeAt === null) return 0;
+  const p = (s.time - s.chargeAt) / RW.sweepSec[s.tier];
+  return 1 - Math.abs(1 - 2 * (p - Math.floor(p)));
 }
 
+/** Whether the hiker can power up a jump now: on the ledge or on a rope. */
+const ready = (s: RopeSwingState): boolean =>
+  !s.over && playing(s.turns) && (s.stage === 'ledge' || s.stage === 'hang');
+
+/** Pressed (Space, a click, the button): the power bar starts. */
+export function press(s: RopeSwingState): RopeSwingState {
+  if (!ready(s) || s.chargeAt !== null) return s;
+  return { ...s, chargeAt: s.time };
+}
+
+/** Let go: jump off the ledge, or let go of the rope, with the bar's power. */
+export function release(s: RopeSwingState): RopeSwingState {
+  if (!ready(s) || s.chargeAt === null) return s;
+  const v = launch(s, power(s));
+  const out = { ...s, chargeAt: null, stage: 'flight' as const, stageTime: 0, vx: v.vx, vy: v.vy };
+  return s.stage === 'hang' ? { ...out, leftAt: s.time } : out;
+}
+
+/**
+ * The launch: off the ledge, the jump; off a rope, the rope end's speed (×
+ * `letGoBoost`). Then the power × `boost` on top, the way the hiker is
+ * going (on a rope, along its swing; at the swing's end, toward its bottom).
+ */
+export function launch(s: RopeSwingState, p: number): { vx: number; vy: number } {
+  if (s.stage !== 'hang') {
+    const n = Math.hypot(RW.jump.vx, RW.jump.vy);
+    const add = (p * RW.boost) / n;
+    return { vx: RW.jump.vx * (1 + add), vy: RW.jump.vy * (1 + add) };
+  }
+  const r = s.ropes[s.rope]!;
+  const e = ropeEnd(r, s.time);
+  const a = angleOf(r, s.time);
+  const speed = Math.hypot(e.vx, e.vy);
+  // Which way along the swing: the way it's moving, or toward the bottom when it's still.
+  const along =
+    speed > 1e-6 ? Math.sign(e.vx * Math.cos(a) - e.vy * Math.sin(a)) : -Math.sign(a) || 1;
+  const extra = p * RW.boost * along;
+  return {
+    vx: e.vx * RW.letGoBoost + Math.cos(a) * extra,
+    vy: e.vy * RW.letGoBoost - Math.sin(a) * extra,
+  };
+}
+
+/** A rope letting go on its own (a frayed one snapping): no power. */
 function letGo(s: RopeSwingState, boost: number): RopeSwingState {
   const e = ropeEnd(s.ropes[s.rope]!, s.time);
   return {
@@ -169,7 +255,14 @@ function letGo(s: RopeSwingState, boost: number): RopeSwingState {
     vx: e.vx * boost,
     vy: e.vy * boost,
     leftAt: s.time,
+    chargeAt: null,
   };
+}
+
+/** Where the camera heads: the hiker a third of the way in, within the course. */
+export function camTarget(s: Pick<RopeSwingState, 'x' | 'course'>): number {
+  const x = s.x - RW.screen * RW.camera.third;
+  return Math.max(0, Math.min(s.course - RW.screen, x));
 }
 
 function done(s: RopeSwingState, how: 'across' | 'fell'): RopeSwingState {
@@ -178,6 +271,7 @@ function done(s: RopeSwingState, how: 'across' | 'fell'): RopeSwingState {
     ...s,
     stage: how === 'across' ? 'landed' : 'fell',
     stageTime: 0,
+    chargeAt: null,
     outcomes: { ...s.outcomes, [id]: how },
   };
 }
@@ -205,12 +299,20 @@ function fly(s: RopeSwingState, dt: number): RopeSwingState {
     if (x <= RW.startEdge)
       return { ...next, stage: 'ledge', stageTime: 0, ...standing, vx: 0, vy: 0 };
   }
-  if (y > RW.riverY || x < -10 || x > 330) return done(next, 'fell');
+  if (y > RW.riverY || x < -10 || x > s.course + 10) return done(next, 'fell');
   return next;
 }
 
 export function tick(s0: RopeSwingState, dt: number): RopeSwingState {
   if (s0.over) return s0;
+  const s1 = step(s0, dt);
+  // The camera eases toward the hiker (after the step, so it follows where they are now).
+  const to = camTarget(s1);
+  const camX = s1.camX + (to - s1.camX) * Math.min(1, RW.camera.ease * dt);
+  return { ...s1, camX };
+}
+
+function step(s0: RopeSwingState, dt: number): RopeSwingState {
   let s: RopeSwingState = { ...s0, time: s0.time + dt, turns: tickTurns(s0.turns, dt) };
   // Wind gusts (from Tier III).
   const most = RW.tiers[s.tier].wind;
@@ -257,23 +359,18 @@ export function arcShown(s: RopeSwingState): boolean {
   return arc === 'all' || s.rope === 0;
 }
 
-/** Where a jump or let-go now would fly: dots along the path (no wind). */
+/** Where letting go now would fly, with the bar's power now: dots along the path (no wind). */
 export function arc(s: RopeSwingState): { x: number; y: number }[] {
   let x = s.x;
   let y = s.y;
-  let vx = s.stage === 'ledge' ? RW.jump.vx : 0;
-  let vy = s.stage === 'ledge' ? RW.jump.vy : 0;
-  if (s.stage === 'hang') {
-    const e = ropeEnd(s.ropes[s.rope]!, s.time);
-    vx = e.vx * RW.letGoBoost;
-    vy = e.vy * RW.letGoBoost;
-  }
+  const v = s.stage === 'ledge' || s.stage === 'hang' ? launch(s, power(s)) : { vx: 0, vy: 0 };
+  let vy = v.vy;
   const out: { x: number; y: number }[] = [];
-  const step = RW.arcSec / RW.arcDots;
+  const dt = RW.arcSec / RW.arcDots;
   for (let k = 0; k < RW.arcDots; k++) {
-    vy += RW.gravity * step;
-    x += vx * step;
-    y += vy * step;
+    vy += RW.gravity * dt;
+    x += v.vx * dt;
+    y += vy * dt;
     if (y + FEET > RW.riverY + 10) break;
     out.push({ x, y });
   }

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { LCD_GREENS, MAGMA } from '../../minigames/palette';
 import { HEAT, RIM, SHAFT } from './floorIsLava/lavaArt';
-import { FAR_CLIFF } from './ropeSwing/ropeArt';
+import { FAR_CLIFF, LAYER_W, NEAR_CLIFF } from './ropeSwing/ropeArt';
 
 const FILES = import.meta.glob<string>(
   '/public/assets/minigames/{floor-is-lava,rope-swing,corral,hailstorm}/*.png',
@@ -22,7 +22,9 @@ const SIZES: Readonly<Record<string, readonly [number, number]>> = {
   'floor-is-lava/shaft.png': [SHAFT.w, SHAFT.h],
   'floor-is-lava/rim.png': [RIM.w, RIM.h],
   'floor-is-lava/heat.png': [HEAT.w, HEAT.h],
-  'rope-swing/background.png': [320, 240],
+  'rope-swing/far.png': [LAYER_W, 240],
+  'rope-swing/gorge.png': [LAYER_W, 240],
+  'rope-swing/near-cliff.png': [NEAR_CLIFF.w, NEAR_CLIFF.h],
   'rope-swing/far-cliff.png': [FAR_CLIFF.w, FAR_CLIFF.h],
   'corral/background.png': [320, 240],
   'corral/fence.png': [320, 240],
@@ -75,9 +77,15 @@ describe('the new looks’ layers (50, section 10)', () => {
     expect([RIM.x, RIM.w]).toEqual([FL.left, FL.width]);
     expect([HEAT.x, HEAT.w]).toEqual([FL.left, FL.width]);
     expect(SHAFT.w).toBe(320);
-    // The far cliff's cap is the ledge the hikers land on.
-    expect(FAR_CLIFF.top + 4).toBe(BALANCE.minigames.ropeSwing.ledgeY);
-    expect(FAR_CLIFF.top + FAR_CLIFF.h).toBe(240);
+    // The cliffs' caps are the ledges the hikers stand and land on.
+    const RW = BALANCE.minigames.ropeSwing;
+    for (const cliff of [FAR_CLIFF, NEAR_CLIFF]) {
+      expect(cliff.top + 4).toBe(RW.ledgeY);
+      expect(cliff.top + cliff.h).toBe(240);
+    }
+    // The start ledge's cliff ends where the start ledge does; the tiling layers are a screen wide.
+    expect(NEAR_CLIFF.w).toBe(RW.startEdge);
+    expect(LAYER_W).toBe(RW.screen);
   });
 
   it('they’re drawn in the GPS greens; only the lava’s heat is red, in the lava’s own red', async () => {
