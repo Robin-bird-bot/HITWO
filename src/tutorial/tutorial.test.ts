@@ -61,6 +61,25 @@ function playThrough(run: TutRun, limit = 500): TutRun {
   return r;
 }
 
+/**
+ * Steps the run until `done`. Fails instead of looping forever when a step
+ * doesn't move it (NEXT on a box that waits for something else) or it runs long.
+ */
+function stepUntil(
+  run: TutRun,
+  done: (r: TutRun) => boolean,
+  step: (r: TutRun) => TutRun,
+  limit = 500,
+): TutRun {
+  let r = run;
+  for (let i = 0; !done(r); i++) {
+    const n = step(r);
+    if (n === r || i >= limit) throw new Error(`stuck at ${JSON.stringify(r.pos)}`);
+    r = n;
+  }
+  return r;
+}
+
 describe('the script', () => {
   it('lessons are numbered in order with the game text’s names and lines', () => {
     expect(LESSONS.map((l) => l.n)).toEqual(LESSONS.map((_, i) => i + 1));
@@ -177,7 +196,11 @@ describe('running it (sections 9.4 and 9.5)', () => {
   it('NEXT only moves a box that waits for it; what it waits for moves the rest', () => {
     // 1.2's flip: a box that waits for a card to be flipped.
     let r = jump(startRun(null), 0, 1);
-    while (!boxAt(LESSONS, r).wait) r = next(LESSONS, r);
+    r = stepUntil(
+      r,
+      (x) => !!boxAt(LESSONS, x).wait,
+      (x) => next(LESSONS, x),
+    );
     const at = r.pos;
     expect(next(LESSONS, r).pos).toEqual(at);
     expect(hear(LESSONS, r, { kind: 'event', event: 'placeHiker' }).pos).toEqual(at);
@@ -202,10 +225,17 @@ describe('running it (sections 9.4 and 9.5)', () => {
 
   it('a box that takes a list moves on for any of them (Rest: Sleep or SLEEP ALL)', () => {
     const at = (id: string): TutRun => {
-      let r = startRun(null);
-      while (subAt(LESSONS, r).id !== id) r = advance(LESSONS, r);
-      while (boxAt(LESSONS, r).wait?.kind !== 'action') r = next(LESSONS, r);
-      return r;
+      const r = stepUntil(
+        startRun(null),
+        (x) => subAt(LESSONS, x).id === id,
+        (x) => advance(LESSONS, x),
+      );
+      // advance, not next: a box may wait for an event first (7.5 waits for the card to open).
+      return stepUntil(
+        r,
+        (x) => boxAt(LESSONS, x).wait?.kind === 'action',
+        (x) => advance(LESSONS, x),
+      );
     };
     const rest = at('5.7');
     expect(hear(LESSONS, rest, { kind: 'action', action: 'keepWatch' })).toBe(rest);
@@ -234,7 +264,11 @@ describe('running it (sections 9.4 and 9.5)', () => {
     expect(b.setupKey).toBe(r.setupKey + 1);
     // From the box after the flip, BACK passes over the flip to the last NEXT box before it.
     let f = jump(startRun(null), 0, 1);
-    while (!boxAt(LESSONS, f).wait) f = next(LESSONS, f);
+    f = stepUntil(
+      f,
+      (x) => !!boxAt(LESSONS, x).wait,
+      (x) => next(LESSONS, x),
+    );
     const flipAt = f.pos;
     f = hear(LESSONS, f, { kind: 'event', event: 'flipCard' });
     const b2 = back(LESSONS, f);
@@ -255,7 +289,11 @@ describe('running it (sections 9.4 and 9.5)', () => {
     expect(subAt(LESSONS, r).id).toBe('4.3');
     expect(r.setupKey).toBe(key);
     // 4.4 starts fresh (everyone on the trailhead, Mom's wheel).
-    while (subAt(LESSONS, r).id === '4.3') r = next(LESSONS, r);
+    r = stepUntil(
+      r,
+      (x) => subAt(LESSONS, x).id !== '4.3',
+      (x) => next(LESSONS, x),
+    );
     expect(r.setupKey).toBe(key + 1);
     // A jump always builds.
     expect(jump(r, 3, 1).setupKey).toBe(r.setupKey + 1);
