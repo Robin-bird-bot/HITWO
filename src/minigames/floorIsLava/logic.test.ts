@@ -16,6 +16,9 @@ import {
 
 const FL = BALANCE.minigames.floorIsLava;
 
+/** Past the hand-off: the climb is on. */
+const playingNow = (s: FloorIsLavaState) => s.stage === 'climb' && s.turnTime > 0;
+
 function playBot(s0: FloorIsLavaState, seed: number): FloorIsLavaState {
   let s = s0;
   const mem = {};
@@ -62,6 +65,26 @@ describe('Floor Is Lava', () => {
     );
     expect(newFloorIsLava({ tier: 2 }, ['a'], 4).ledges.some((l) => l.crumbles)).toBe(true);
     expect(newFloorIsLava({ tier: 5 }, ['a'], 4).ledges.some((l) => l.moves)).toBe(true);
+  });
+
+  it('a crumbled ledge comes back after a while, but not onto the climber (50, section 4)', () => {
+    let s0 = newFloorIsLava({ tier: 2 }, ['a'], 4);
+    for (let i = 0; i < 600 && !playingNow(s0); i++) s0 = tick(s0, 1 / 120);
+    const k = s0.ledges.findIndex((l, i) => i > 0 && l.crumbles && !l.moves);
+    expect(k).toBeGreaterThan(0);
+    const l = s0.ledges[k]!;
+    const due = s0.turnTime + FL.crumbleSec + FL.crumbleBackSec;
+    const crumbled = { ...s0, turnTime: due, crumbling: { [k]: s0.turnTime } };
+    // The climber is down on the ground, far from it: it comes back.
+    const back = tick(crumbled, 1 / 120);
+    expect(back.crumbling[k]).toBeUndefined();
+    expect(back.back[k]).toBeCloseTo(due + 1 / 120);
+    // Not while the climber is in its spot.
+    const inSpot = tick({ ...crumbled, on: -1, x: l.x + l.w / 2, y: l.y + 4, vy: 0 }, 1 / 120);
+    expect(inSpot.crumbling[k]).toBe(s0.turnTime);
+    // Not before its time.
+    const early = tick({ ...crumbled, turnTime: due - 0.5 }, 1 / 120);
+    expect(early.crumbling[k]).toBe(s0.turnTime);
   });
 
   it('the bot reaches the rim at Tier I nine times in ten', () => {

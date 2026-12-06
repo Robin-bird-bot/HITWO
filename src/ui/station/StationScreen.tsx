@@ -42,6 +42,7 @@ import { BuyDialog } from './BuyDialog';
 import { Counter } from './Counter';
 import { PreviewTrail, type PreviewMode } from './PreviewTrail';
 import { Workbench } from './Workbench';
+import { CraftWindow } from '../craft/CraftWindow';
 import { Packs, type SaleRequest } from './Packs';
 import { offerName } from './stationLook';
 import { KeeperArm, StationRoom } from './StationRoom';
@@ -75,6 +76,12 @@ export function StationScreen({
   const [tab, setTab] = useState<'shop' | 'workbench'>('shop');
   const [preview, setPreview] = useState<PreviewMode | null>(null);
   const [dropBuy, setDropBuy] = useState<Action | null>(null);
+  /**
+   * The Workbench's 3×3 deal opens in the Craft window, centered over the
+   * station (50, section 3.2), and stays open through what it made, so it
+   * remembers whose deal it is after the pick.
+   */
+  const [dealFor, setDealFor] = useState<string | null>(null);
   // Arriving moves the keyboard focus into the station.
   const screen = useFocusOnOpen<HTMLElement>();
   // The radio and record player wait for the check-in's sign and clock wipe.
@@ -86,6 +93,7 @@ export function StationScreen({
   const nextBiome = biome(station.next.biome).the;
   // A craft waiting for its pick keeps the Workbench open.
   const shown = state.crafting ? 'workbench' : tab;
+  const dealHiker = state.crafting?.hikerId ?? dealFor;
 
   // A counter card: a special picks on the map; the rest buy here.
   const pick = (offerId: string) => {
@@ -217,6 +225,23 @@ export function StationScreen({
       )}
       <KeeperArm theme={theme} />
       <Packs state={state} onSell={setSelling} onDispatch={onDispatch} buyDrop={buyTarget} />
+      {dealHiker && (
+        <CraftWindow
+          key={dealHiker}
+          state={state}
+          hikerId={dealHiker}
+          tab="craft"
+          simple={simple}
+          atStation
+          onTab={() => {}}
+          onDispatch={(action) => {
+            // Keep the window open for what the pick makes.
+            if (action.type === 'craftTake') setDealFor(dealHiker);
+            return onDispatch(action);
+          }}
+          onClose={() => setDealFor(null)}
+        />
+      )}
 
       {dropBuy?.type === 'buy' && (
         <ConfirmDialog

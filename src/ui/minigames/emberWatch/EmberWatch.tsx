@@ -16,6 +16,7 @@ import {
   tick,
 } from '../../../minigames/emberWatch/logic';
 import { g, RED } from '../../../minigames/greens';
+import { prepNumber } from '../../../minigames/prepare';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
@@ -33,7 +34,7 @@ export function EmberWatch({ settings, hikers, seed, onDone, still = false }: Pu
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newEmberWatch(
-      { tier },
+      { tier, splashExtra: prepNumber(settings, 'prep.splash') },
       hikers.map((h) => h.id),
       seed,
     ),
@@ -167,7 +168,7 @@ export function EmberWatch({ settings, hikers, seed, onDone, still = false }: Pu
             const y = BUCKET.y + (sp.y - BUCKET.y) * f - Math.sin(Math.PI * f) * 30;
             return <circle key={k} cx={x} cy={y} r={2} fill={g(8)} />;
           }
-          const r = splashR(sp, game.time);
+          const r = splashR(sp, game.time, game.splash);
           return r > 0 ? (
             <g key={k}>
               <circle cx={sp.x} cy={sp.y} r={r} fill={g(8)} opacity={0.25} />

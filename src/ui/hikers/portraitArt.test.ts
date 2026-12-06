@@ -34,8 +34,9 @@ describe('portrait files', () => {
       expect(PORTRAIT_FILES).toContain(file);
       expect(used.has(file), file).toBe(true);
     }
-    // 31 from Phase 10b, then 7 variants and 4 holiday hikers (holiday-hikers-2).
-    expect(Object.keys(FACE_Y)).toHaveLength(42);
+    // 31 from Phase 10b, then 7 variants and 4 holiday hikers (holiday-hikers-2),
+    // then Ben and Mindy (Dec 6, 50 section 11).
+    expect(Object.keys(FACE_Y)).toHaveLength(44);
   });
 
   it('every family has an icon file, the star included', () => {
@@ -56,9 +57,18 @@ describe("a hiker's picture", () => {
     expect(portraitArt('wywee')).toMatchObject({ kind: 'portrait' });
   });
 
-  it('no portrait yet: Ben and Mindy show their family icon', () => {
-    expect(portraitArt('ben')).toEqual({ kind: 'icon', icon: 'human' });
-    expect(portraitArt('mindy')).toEqual({ kind: 'icon', icon: 'human' });
+  it('Ben and Mindy have their portraits now (Dec 6, 50 section 11)', () => {
+    expect(portraitArt('ben')).toEqual({
+      kind: 'portrait',
+      src: '/assets/portraits/ben.png',
+      faceY: 0.34,
+    });
+    expect(portraitArt('mindy')).toEqual({
+      kind: 'portrait',
+      src: '/assets/portraits/mindy.png',
+      faceY: 0.35,
+    });
+    expect(ROSTER.filter((h) => !h.portrait).map((h) => h.id)).toEqual([]);
   });
 
   it('every variant has its real portrait now, with a faceY (holiday-hikers-2)', () => {
@@ -98,10 +108,10 @@ describe("a hiker's picture", () => {
     expect(html).toContain('left:0%;top:0%;width:100%');
   });
 
-  it('a stand-in icon for a hiker with no portrait', () => {
+  it('Ben is drawn from his portrait, not a stand-in icon', () => {
     const html = renderToStaticMarkup(createElement(HikerPortrait, { hikerId: 'ben' }));
-    expect(html).toContain('cards/family/human.png');
-    expect(html).not.toContain('/portraits/');
+    expect(html).toContain('/portraits/ben.png');
+    expect(html).not.toContain('cards/family/');
   });
 });
 

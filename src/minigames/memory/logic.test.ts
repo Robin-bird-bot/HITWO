@@ -157,6 +157,24 @@ describe('play', () => {
     expect(s.swapsLeft).toBe(M.tiers[3].swapsPerMiss);
   });
 
+  it('from Tier II the clock waits while cards swap, and play is reached (50, section 3.1)', () => {
+    for (const tier of [2, 3, 4, 5] as const) {
+      let s = previewDone(newMemory({ tier, swaps: 'on' }, HIKERS.slice(0, 2), 5));
+      expect(s.phase).toBe('swaps');
+      // A frame of the clock during the swaps changes nothing (it used to
+      // restart the swaps' timer every frame, so they never ran).
+      expect(tick(s, 0.5)).toBe(s);
+      while (s.phase === 'swaps') s = nextSwap(s).state;
+      expect(s.phase).toBe('play');
+      const pos = s.cards.findIndex((c) => c !== null);
+      expect(flip(s, pos).state.up).toHaveLength(1);
+    }
+  });
+
+  it('the preview runs about 5 s at Tier I down to 1 s at Tier V (50, section 4)', () => {
+    expect([1, 2, 3, 4, 5].map((t) => M.tiers[t as 1].previewSec)).toEqual([5, 4, 3, 2, 1]);
+  });
+
   it('matching every set passes everyone', () => {
     let s = toPlay(newMemory({ tier: 2 }, HIKERS.slice(0, 3), 5));
     for (let set = 0; set < s.sets.length; set++) {

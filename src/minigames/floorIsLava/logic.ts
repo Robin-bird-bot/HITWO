@@ -73,6 +73,8 @@ export interface FloorIsLavaState {
   lava: number;
   /** Ledges that have crumbled, and when each started to (turn time). */
   crumbling: Record<number, number>;
+  /** Crumbled ledges that came back, and when (turn time), for the fade-in (50, section 4). */
+  back: Record<number, number>;
   /** Lava bursts: where, and when they started (turn time). */
   bursts: { x: number; at: number }[];
   nextBurst: number;
@@ -195,6 +197,7 @@ function startTurn(s: FloorIsLavaState): FloorIsLavaState {
     dir: 0,
     lava: s.height + FL.lavaStart,
     crumbling: {},
+    back: {},
     bursts: [],
     nextBurst: 2,
     rocks: [],
@@ -228,6 +231,7 @@ export function newFloorIsLava(
     dir: 0,
     lava: 0,
     crumbling: {},
+    back: {},
     bursts: [],
     nextBurst: 0,
     rocks: [],
@@ -301,6 +305,24 @@ export function tick(s0: FloorIsLavaState, dt: number): FloorIsLavaState {
     const gone = crumbling[on] !== undefined && turnTime - crumbling[on]! >= FL.crumbleSec;
     if (gone || x < lx - FL.hikerW / 2 || x > lx + l.w + FL.hikerW / 2) on = -1;
   }
+  // A crumbled ledge comes back after a while, so falling below them can't
+  // leave the climber stuck (Wyatt, Dec 6; 50, section 4). It waits until the
+  // climber isn't in its spot, and it can crumble again.
+  const back = { ...s.back };
+  for (const key of Object.keys(crumbling)) {
+    const k = Number(key);
+    if (turnTime - crumbling[k]! < FL.crumbleSec + FL.crumbleBackSec || k === on) continue;
+    const l = s.ledges[k]!;
+    const lx = ledgeX(l, turnTime);
+    const clear =
+      x + FL.hikerW / 2 <= lx ||
+      x - FL.hikerW / 2 >= lx + l.w ||
+      y <= l.y ||
+      y - FL.hikerH >= l.y + FL.ledge.h;
+    if (!clear) continue;
+    delete crumbling[k];
+    back[k] = turnTime;
+  }
   if (on < 0) vy += FL.gravity * dt;
   else vy = 0;
   const nx = Math.max(FL.left + FL.hikerW / 2, Math.min(right - FL.hikerW / 2, x + vx * dt));
@@ -335,7 +357,7 @@ export function tick(s0: FloorIsLavaState, dt: number): FloorIsLavaState {
     vx = away * FL.spike.push;
     knock = { until: turnTime + FL.spike.sec, vx, at: turnTime, by: 'spike', clearX };
   }
-  s = { ...s, x: nx, y: ny, vx, vy, on, airTime, jumpAt, crumbling, knock };
+  s = { ...s, x: nx, y: ny, vx, vy, on, airTime, jumpAt, crumbling, back, knock };
   if (on === s.ledges.length - 1) return finish(s, 'rim');
   // Lava bursts (Tier IV and up).
   if (tier.bursts && turnTime >= s.nextBurst) {

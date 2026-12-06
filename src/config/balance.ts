@@ -738,6 +738,12 @@ export const BALANCE = {
     /** At the station everyone crafts this many tiers above their own (Wyatt, Nov 13). */
     workbenchTiers: 1,
     /**
+     * The Workbench's 3×3 deal gives this many more flips, on top of every
+     * other bonus, up to the 9 cards (Wyatt, Dec 6; 50, section 5).
+     * TODO(wyatt): 2 is a first guess.
+     */
+    workbenchFlips: 2,
+    /**
      * A trail Merchant: 3 cards, each an item, a resource bundle or a
      * blueprint, at station prices and Quality. TODO(wyatt): how likely each.
      */
@@ -2404,6 +2410,12 @@ export const BALANCE = {
    * Minigames (Phase 10.8, docs/design/10-minigames.md): the party GPS and
    * every game. TODO(wyatt): every number here is a first guess.
    */
+  /**
+   * The minigames' hiker strip (Dec 6, 50 section 2): a game whose strip clips
+   * with 4 (Incoming Bike!) shows this many hikers, the one playing first. TODO(wyatt): [3].
+   */
+  minigameStrip: { max: 3 },
+
   minigames: {
     /**
      * A bar that changes all at once (a hit, a plank falling) slides to its
@@ -4142,7 +4154,7 @@ export const BALANCE = {
           cols: 4,
           rows: 4,
           setSize: 2,
-          previewSec: 1,
+          previewSec: 5, // TODO(wyatt): Dec 6 (50, section 4), about 5 s at I to 1 s at V
           swaps: 0,
           swapsPerMiss: 0,
           timeSec: 40,
@@ -4153,7 +4165,7 @@ export const BALANCE = {
           cols: 5,
           rows: 4,
           setSize: 2,
-          previewSec: 1,
+          previewSec: 4, // TODO(wyatt)
           swaps: 2,
           swapsPerMiss: 0,
           timeSec: 45,
@@ -4164,7 +4176,7 @@ export const BALANCE = {
           cols: 6,
           rows: 4,
           setSize: 3,
-          previewSec: 1,
+          previewSec: 3, // TODO(wyatt)
           swaps: 4,
           swapsPerMiss: 1,
           timeSec: 55,
@@ -4175,7 +4187,7 @@ export const BALANCE = {
           cols: 6,
           rows: 4,
           setSize: 3,
-          previewSec: 0.8,
+          previewSec: 2, // TODO(wyatt)
           swaps: 6,
           swapsPerMiss: 1,
           timeSec: 50,
@@ -4186,7 +4198,7 @@ export const BALANCE = {
           cols: 6,
           rows: 4,
           setSize: 3,
-          previewSec: 0.6,
+          previewSec: 1, // TODO(wyatt)
           swaps: 8,
           swapsPerMiss: 1,
           timeSec: 45,
@@ -6182,8 +6194,11 @@ export const BALANCE = {
       /** Each hiker's chances: every bee that drops (brick bees too) costs one, and this much Energy. */
       chances: 3,
       energyPerDrop: 1,
-      /** The clock (forgiving), and the time each honey jar caught adds. */
-      clockSec: 60,
+      /**
+       * The clock (forgiving), and the time each honey jar caught adds.
+       * TODO(wyatt): 110 s (Dec 6, 50, section 4: "nearly double" the 60).
+       */
+      clockSec: 110,
       jarSec: 5,
       /**
        * Up to this tier a missed jar turns another brick into a honey brick.
@@ -6313,7 +6328,7 @@ export const BALANCE = {
         1: {
           rooms: 5,
           sec: 45,
-          finds: 10,
+          finds: 5, // TODO(wyatt): 5/6/7/8/8 a hiker (Dec 6, 50, section 4; was 10–16)
           footlockers: 0,
           rangers: 1,
           turnAround: false,
@@ -6322,7 +6337,7 @@ export const BALANCE = {
         2: {
           rooms: 6,
           sec: 50,
-          finds: 12,
+          finds: 6,
           footlockers: 1,
           rangers: 1,
           turnAround: false,
@@ -6331,7 +6346,7 @@ export const BALANCE = {
         3: {
           rooms: 7,
           sec: 55,
-          finds: 14,
+          finds: 7,
           footlockers: 1,
           rangers: 2,
           turnAround: true,
@@ -6340,7 +6355,7 @@ export const BALANCE = {
         4: {
           rooms: 8,
           sec: 60,
-          finds: 15,
+          finds: 8,
           footlockers: 1,
           rangers: 2,
           turnAround: true,
@@ -6349,7 +6364,7 @@ export const BALANCE = {
         5: {
           rooms: 9,
           sec: 60,
-          finds: 16,
+          finds: 8,
           footlockers: 1,
           rangers: 3,
           turnAround: true,
@@ -6610,6 +6625,12 @@ export const BALANCE = {
       /** The lava starts this far below the hiker's feet. */
       lavaStart: 110,
       crumbleSec: 0.6,
+      /**
+       * A crumbled ledge comes back this long after it's gone, fading in over
+       * `crumbleFadeSec` (Wyatt, Dec 6; 50, section 4). TODO(wyatt): [4] s.
+       */
+      crumbleBackSec: 4,
+      crumbleFadeSec: 0.4,
       move: { amp: 38, sec: 3.2 },
       burst: { everySec: [1.8, 3.4] as const, up: 46, sec: 0.9 },
       /**
@@ -6836,6 +6857,16 @@ export const BALANCE = {
       prizeRows: { small: 4, medium: 8, big: 12 },
       /** The top's chance of an item as well, from Tier III. */
       topItem: { 1: 0, 2: 0, 3: 0.25, 4: 0.35, 5: 0.5 } as Readonly<Record<MgTier, number>>,
+      /**
+       * Dec 6 (Wyatt; 50, section 4): each stone still in the row at a prize
+       * row adds this much to that prize. TODO(wyatt): [1].
+       */
+      perStone: 1,
+      /**
+       * The Big prize also gives an item of the card's tier, its Quality
+       * `base` + the stones left, at most `max`. TODO(wyatt): 2 + stones, at most 5.
+       */
+      bigItem: { base: 2, max: 5 },
       dropSec: 0.35,
     },
 
@@ -6913,18 +6944,26 @@ export const BALANCE = {
     /** Ember Watch (9.6): splash the falling embers before they reach the tents. */
     emberWatch: {
       tiers: {
-        1: { embers: 10, fall: 26, split: 0, fast: 0, lose: 1 },
-        2: { embers: 13, fall: 30, split: 0, fast: 0, lose: 1 },
-        3: { embers: 15, fall: 33, split: 0.2, fast: 0, lose: 1 },
-        4: { embers: 18, fall: 36, split: 0.25, fast: 0.15, lose: 0 },
-        5: { embers: 22, fall: 40, split: 0.3, fast: 0.25, lose: 0 },
+        // Harder on Dec 6 (50, section 4: a Lava Lands game). TODO(wyatt): fall 36–54.
+        1: { embers: 10, fall: 36, split: 0, fast: 0, lose: 1 },
+        2: { embers: 13, fall: 40, split: 0, fast: 0, lose: 1 },
+        3: { embers: 15, fall: 44, split: 0.2, fast: 0, lose: 1 },
+        4: { embers: 18, fall: 48, split: 0.25, fast: 0.15, lose: 0 },
+        5: { embers: 22, fall: 54, split: 0.3, fast: 0.25, lose: 0 },
       } as Readonly<
         Record<MgTier, { embers: number; fall: number; split: number; fast: number; lose: number }>
       >,
       waveSec: 22,
       throwSec: 0.25,
       splashSec: 0.35,
-      splashR: 16,
+      /**
+       * The splash's radius (Dec 6, 50, section 4: was 16). Prepare's BIGGER
+       * SPLASH (1 Grass, Oil or Flint) adds `splashPerItem` a use, up to
+       * `splashMax`. TODO(wyatt): 8, +3, up to 16.
+       */
+      splashR: 8,
+      splashPerItem: 3,
+      splashMax: 16,
       coolSec: 0.3,
       tents: [70, 160, 250] as readonly number[],
     },

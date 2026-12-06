@@ -367,7 +367,14 @@ export function craftSetup(state: GameState, hiker: Hiker, type: ItemTypeName): 
   return {
     luck: sum('luck'),
     // Anything that "draws another card" gives 1 more flip instead (37, section 4).
-    flips: Math.max(1, Math.min(D.maxFlips, D.flips + sum('cards'))),
+    // The station's Workbench gives more on top (50, section 5), up to the 9 cards.
+    flips: Math.max(
+      1,
+      Math.min(
+        D.maxFlips,
+        D.flips + sum('cards') + (atWorkbench(state, hiker) ? BALANCE.station.workbenchFlips : 0),
+      ),
+    ),
     quality: sum('quality'),
     durability: sum('durability'),
     limit: (tier) => {

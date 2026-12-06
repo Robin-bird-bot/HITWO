@@ -4,7 +4,7 @@ import { ITEMS } from '../../content/items';
 import { RESOURCES } from '../../content/resources';
 import { STATION_THEMES } from '../../content/stations';
 import { validateAction } from '../applyAction';
-import { canUseBlueprint, craftTier, knowsBlueprint } from '../items/craft';
+import { canUseBlueprint, craftSetup, craftTier, knowsBlueprint } from '../items/craft';
 import { makeItem } from '../items/make';
 import { deserialize, serialize } from '../save';
 import { END, fixtureGame, hiker, run } from '../test/fixtures';
@@ -315,6 +315,19 @@ describe('the Workbench', () => {
     expect(hiker(s, 'birch').inventory.resources).not.toEqual(
       Object.fromEntries(RESOURCES.map((r) => [r.id, 3])),
     );
+  });
+
+  it('Tier I can be crafted there too, and the deal gives 2 more flips (50, section 5)', () => {
+    let s = station('businessman');
+    hiker(s, 'birch').inventory.resources = Object.fromEntries(RESOURCES.map((r) => [r.id, 3]));
+    const ash = hiker(s, 'ash');
+    const D = BALANCE.items.craft.deal;
+    expect(craftSetup(s, ash, 'tool').flips).toBe(
+      Math.min(D.maxFlips, D.flips + BALANCE.station.workbenchFlips),
+    );
+    s = run(s, { type: 'craft', hikerId: 'ash', itemType: 'tool', tier: 1 });
+    expect(s.crafting?.flips).toBe(D.flips + BALANCE.station.workbenchFlips);
+    expect(s.crafting?.tier).toBe(1);
   });
 
   it('a temporary blueprint is kept only by crafting it there', () => {

@@ -45,6 +45,8 @@ export interface OpportunityWin {
   morale?: number;
   caps?: number;
   items?: OpportunityItem[];
+  /** The Quality of the `ofTier` items (Cairn Stacker's Big prize; 50, section 4). */
+  itemQuality?: number;
   conditions?: { id: string; length: number; unit: 'phases' | 'days' }[];
   /** Resources the game took as a stake (Snake Slots' spins), by id, one each. */
   paid?: string[];
@@ -83,12 +85,13 @@ const ITEM_EFFECT: Record<Exclude<OpportunityItem, 'ofTier'>, Effect> = {
  * A prize's item: an item of the card's tier (the tier it shows) is Tier IV
  * at most while Tier V items are placeholders (49, section 5.3).
  */
-function itemEffect(item: OpportunityItem, open: OpenChallenge): Effect {
+function itemEffect(item: OpportunityItem, open: OpenChallenge, quality?: number): Effect {
   if (item !== 'ofTier') return ITEM_EFFECT[item];
   const shown = open.shownTier ?? open.tier;
   return {
     op: 'gainItem',
     tier: Math.max(1, Math.min(BALANCE.opportunities.itemTierMax, shown)),
+    ...(quality ? { quality } : {}),
   };
 }
 
@@ -198,7 +201,7 @@ export function giveWin(
     if (n) changeStat(state, h, stat, n, cause);
   }
   for (const c of win.conditions ?? []) addCondition(state, h, c.id, c.length, c.unit, cause);
-  const items = (win.items ?? []).map((i) => itemEffect(i, open)).filter(Boolean);
+  const items = (win.items ?? []).map((i) => itemEffect(i, open, win.itemQuality)).filter(Boolean);
   if (items.length) {
     applyEffects(
       state,

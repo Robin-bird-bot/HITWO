@@ -53,6 +53,8 @@ export interface Puff {
 
 export interface EmberWatchState {
   tier: Tier;
+  /** The splash's radius: the base, plus Prepare's BIGGER SPLASH (50, section 4). */
+  splash: number;
   turns: Turns;
   embers: Ember[];
   /** Spawn times left this wave (seconds into the wave), soonest first. */
@@ -80,14 +82,19 @@ function waveQueue(rng: RngState, tier: Tier): number[] {
   ).sort((a, b) => a - b);
 }
 
+/** The splash's radius with `extra` from Prepare, capped. */
+export const splashRadius = (extra = 0): number =>
+  Math.min(EW.splashMax, EW.splashR + Math.max(0, extra));
+
 export function newEmberWatch(
-  options: { tier: Tier },
+  options: { tier: Tier; splashExtra?: number },
   order: readonly string[],
   seed: number,
 ): EmberWatchState {
   const rng = seedRng(seed);
   return {
     tier: options.tier,
+    splash: splashRadius(options.splashExtra),
     turns: newTurns(order),
     embers: [],
     queue: waveQueue(rng, options.tier),
@@ -145,10 +152,10 @@ export function moveAim(s: EmberWatchState, dx: number, dy: number): EmberWatchS
 }
 
 /** A splash's radius now (0 before it lands or after it's gone). */
-export function splashR(sp: Splash, time: number): number {
+export function splashR(sp: Splash, time: number, radius: number = EW.splashR): number {
   const age = time - sp.at - EW.throwSec;
   if (age < 0 || age > EW.splashSec) return 0;
-  return EW.splashR * Math.min(1, age / (EW.splashSec * 0.4));
+  return radius * Math.min(1, age / (EW.splashSec * 0.4));
 }
 
 function nextTurn(s: EmberWatchState): EmberWatchState {
@@ -192,7 +199,9 @@ export function tick(s0: EmberWatchState, dt: number): EmberWatchState {
   const next: Ember[] = [];
   for (const e0 of embers) {
     const e = { ...e0, x: e0.x + e0.vx * dt, y: e0.y + e0.vy * dt };
-    if (s.splashes.some((sp) => Math.hypot(sp.x - e.x, sp.y - e.y) <= splashR(sp, s.time))) {
+    if (
+      s.splashes.some((sp) => Math.hypot(sp.x - e.x, sp.y - e.y) <= splashR(sp, s.time, s.splash))
+    ) {
       puffs.push({ x: e.x, y: e.y, at: s.time, out: true });
       continue;
     }

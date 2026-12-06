@@ -83,15 +83,24 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
     const id = window.setTimeout(() => setGame((s) => previewDone(s)), previewSec * 1000);
     return () => window.clearTimeout(id);
   }, [game.phase, still, previewSec]);
+  // Keyed on the phase and the swaps left, not the whole game: anything else
+  // that changes the game (the clock, before Dec 6) restarted this timer every
+  // frame, so the swaps never ran and no card could be flipped from Tier II
+  // (50-gallery-mode-fixes-and-new-looks.md, section 3.1). The swap runs on the
+  // latest state, read from a ref.
+  const latest = useRef(game);
+  useEffect(() => {
+    latest.current = game;
+  });
   useEffect(() => {
     if (still || game.phase !== 'swaps' || sliding) return;
     const id = window.setTimeout(() => {
-      const out = nextSwap(game);
+      const out = nextSwap(latest.current);
       setGame(out.state);
       setSliding(out.swapped ?? null);
     }, 80);
     return () => window.clearTimeout(id);
-  }, [game, still, sliding]);
+  }, [game.phase, game.swapsLeft, still, sliding]);
   useEffect(() => {
     if (!sliding) return;
     const id = window.setTimeout(() => setSliding(null), ME.swapSec * 1000);

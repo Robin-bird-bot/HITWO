@@ -71,6 +71,11 @@ interface CraftWindowProps {
   /** Dispatches an action; true when it went through. */
   onDispatch(action: Action): boolean;
   onClose(): void;
+  /**
+   * Over a ranger station's Workbench (50, section 3.2): the 3×3 deal and what
+   * it made, always centered, and crafting there is free.
+   */
+  atStation?: boolean;
 }
 
 const TYPE_ICON: Record<ItemTypeName, 'hammer' | 'shirt' | 'utensils' | 'tent' | 'sparkles'> = {
@@ -85,7 +90,7 @@ const NUMERAL = ['', 'I', 'II', 'III', 'IV', 'V'];
 
 export function CraftWindow(props: CraftWindowProps) {
   useOpenSound();
-  const { state, hikerId, tab, simple, onTab, onClose } = props;
+  const { state, hikerId, tab, simple, onTab, onClose, atStation } = props;
   const hiker = state.hikers.find((h) => h.id === hikerId);
   const pending = state.crafting?.hikerId === hikerId ? state.crafting : undefined;
   const type: ItemTypeName = pending?.type ?? 'tool';
@@ -95,7 +100,9 @@ export function CraftWindow(props: CraftWindowProps) {
   useTmHum(look === 'trailmate');
   // After a craft: the log events from here on say what was made.
   const [madeFrom, setMadeFrom] = useState<number | null>(null);
-  const { ref, windowProps, translate } = useDraggable<HTMLDivElement>('craft');
+  const { ref, windowProps, translate } = useDraggable<HTMLDivElement>('craft', {
+    remember: !atStation,
+  });
 
   useEffect(() => {
     ref.current?.focus();
@@ -176,7 +183,9 @@ export function CraftWindow(props: CraftWindowProps) {
             <span>
               {teaching
                 ? 'BLUEPRINTS · A FREE ACTION, PAID IN MORALE'
-                : `CRAFTING · USES ${hiker.name.toUpperCase()}’S ACTION`}
+                : atStation
+                  ? 'CRAFTING AT THE WORKBENCH · FREE HERE'
+                  : `CRAFTING · USES ${hiker.name.toUpperCase()}’S ACTION`}
             </span>
             <span className={styles.kindRight}>
               <Icon name="users" size={15} /> {craftPool(state, hiker).length} ON THIS TILE

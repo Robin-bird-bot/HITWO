@@ -3,12 +3,14 @@ import { BALANCE } from '../../config/balance';
 import { seedRng } from '../../engine/rng';
 import { cairnStackerBot } from './bot';
 import {
+  bigItemQuality,
   drop,
   keepGoing,
   newCairnStacker,
   result,
   take,
   tick,
+  widen,
   type CairnStackerState,
 } from './logic';
 
@@ -41,7 +43,25 @@ describe('Cairn Stacker', () => {
     expect(s.phase).toBe('offer');
     expect(s.potSize).toBe('small');
     s = take(s);
-    expect(result(s).wins?.a?.resources?.length).toBe(BALANCE.minigames.prizes.resources.small[1]);
+    // Dec 6 (50, section 4): +1 for each stone still in the row (a full row of 4 here).
+    const stones = s.rows[s.rows.length - 1]?.width ?? 0;
+    expect(stones).toBe(CS.tiers[1].width);
+    expect(result(s).wins?.a?.resources?.length).toBe(
+      BALANCE.minigames.prizes.resources.small[1] + CS.perStone * stones,
+    );
+  });
+
+  it('a wider row gives a bigger prize (50, section 4)', () => {
+    expect(widen({ kind: 'resources', ids: ['wood', 'stone'] }, 3)).toEqual({
+      kind: 'resources',
+      ids: ['wood', 'stone', 'wood', 'stone', 'wood'],
+    });
+    expect(widen({ kind: 'stat', stat: 'energy', n: 2 }, 2)).toEqual({
+      kind: 'stat',
+      stat: 'energy',
+      n: 4,
+    });
+    expect(widen({ kind: 'item', item: 'any' }, 3)).toEqual({ kind: 'item', item: 'any' });
   });
 
   it('keeping on and toppling loses the pot', () => {
@@ -64,6 +84,14 @@ describe('Cairn Stacker', () => {
     }
     const w = result(s).wins!.a!;
     expect((w.resources?.length ?? 0) + (w.energy ?? 0) + (w.appetite ?? 0)).toBeGreaterThan(0);
+    // Dec 6 (50, section 4): an item of the card's tier, its Quality 2 + the stones left.
+    const stones = s.rows[s.rows.length - 1]!.width;
+    expect(w.items).toContain('ofTier');
+    expect(w.itemQuality).toBe(Math.min(5, 2 + stones));
+  });
+
+  it('the Big prize item’s Quality: 2 + the stones left, at most 5', () => {
+    expect([0, 1, 2, 3, 4].map(bigItemQuality)).toEqual([2, 3, 4, 5, 5]);
   });
 
   it('the demo bot wins something at Tier I most of the time', () => {
