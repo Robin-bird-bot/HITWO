@@ -48,6 +48,7 @@ import { loadAllMetas, MENU_STILLS } from './menuMaps';
 import { introAt, type MapMeta } from './menuPlan';
 import { ModesWindow } from './ModesWindow';
 import { SlotsWindow } from './SlotsWindow';
+import { TutorialsWindow } from '../tutorial/TutorialsWindow';
 import styles from './MenuScreen.module.css';
 
 const M = BALANCE.ui.menu;
@@ -61,6 +62,12 @@ interface MenuScreenProps {
   onSwitchPass(): void;
   /** Dev only: a picker for a hike with test hikers. */
   testPicker?: ReactNode;
+  /** The window open at the start (back from the tutorial: the Tutorials window). */
+  startWindow?: MenuWindow;
+  /** The Tutorials window's FULL TUTORIAL (null) or a lesson (its index). */
+  onTutorial?(lesson: number | null): void;
+  /** In the tutorial: the window it shows (Pick a Trail Slot), and nothing else opens. */
+  tutorialWindow?: MenuWindow;
 }
 
 export function MenuScreen({
@@ -70,10 +77,14 @@ export function MenuScreen({
   onNewHike,
   onSwitchPass,
   testPicker,
+  startWindow = null,
+  onTutorial,
+  tutorialWindow,
 }: MenuScreenProps) {
   const reduced = useReducedMotion();
   const [now] = useState(() => new Date());
-  const [win, setWin] = useState<MenuWindow>(null);
+  const [ownWin, setWin] = useState<MenuWindow>(startWindow);
+  const win = tutorialWindow !== undefined ? tutorialWindow : ownWin;
   const step = (event: MenuEvent) => setWin((w) => menuStep(w, event));
   // The Gallery's tab, picked in its chooser (49-tutorial-gallery-and-rewards.md, section 1.1).
   const [galleryTab, setGalleryTab] = useState<GalleryTab>('minigames');
@@ -226,6 +237,7 @@ export function MenuScreen({
                 ref={(el) => {
                   btnRefs.current[i] = el;
                 }}
+                data-tut={`menu-${b.id}`}
                 type="button"
                 className={styles.btn}
                 style={{ '--c': b.color } as CSSProperties}
@@ -272,6 +284,7 @@ export function MenuScreen({
         <button
           type="button"
           className={`${styles.chip} ${styles.passChip}`}
+          data-tut="pass-chip"
           style={{ '--c': passHex(pass) } as CSSProperties}
           onClick={onSwitchPass}
           aria-label={`${pass.name}: switch pass`}
@@ -317,6 +330,16 @@ export function MenuScreen({
         <ModesWindow
           passName={pass.name}
           onStandard={() => step('standard')}
+          onTutorial={() => step('tutorial')}
+          onClose={() => step('close')}
+        />
+      )}
+      {win === 'tutorials' && (
+        <TutorialsWindow
+          passName={pass.name}
+          finished={pass.record.tutorials}
+          onStart={(lesson) => onTutorial?.(lesson)}
+          onBack={() => step('back')}
           onClose={() => step('close')}
         />
       )}

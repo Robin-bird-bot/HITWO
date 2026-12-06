@@ -106,6 +106,7 @@ export function SlotsWindow({
       >
         <div
           className={styles.slots}
+          data-tut="slots"
           role="radiogroup"
           aria-label="Trail slots"
           onKeyDown={(e) => {

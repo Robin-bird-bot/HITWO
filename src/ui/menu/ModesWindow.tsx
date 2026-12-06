@@ -1,7 +1,8 @@
 /**
  * How Do You Hike? (46-menu-and-trail-passes.md, section 5.1): the five
- * modes, no difficulties. Standard opens Pick a Trail Slot for a new hike;
- * the rest shake and say COMING SOON.
+ * modes, no difficulties. Standard opens Pick a Trail Slot for a new hike,
+ * Tutorial opens the Tutorials window (49, section 9.1), and the rest shake
+ * and say COMING SOON.
  */
 import { useRef, useState, type CSSProperties } from 'react';
 import { ParchWindow } from '../parchment/ParchWindow';
@@ -13,10 +14,12 @@ import styles from './menuWindows.module.css';
 export function ModesWindow({
   passName,
   onStandard,
+  onTutorial,
   onClose,
 }: {
   passName: string;
   onStandard(): void;
+  onTutorial(): void;
   onClose(): void;
 }) {
   const [shake, setShake] = useState<{ id: string; n: number } | null>(null);
@@ -45,7 +48,8 @@ export function ModesWindow({
               data-sound={isSoon ? 'ui.error' : undefined}
               onClick={() => {
                 if (!isSoon) {
-                  onStandard();
+                  if (m.id === 'tutorial') onTutorial();
+                  else onStandard();
                   return;
                 }
                 setShake((s) => ({ id: m.id, n: (s?.n ?? 0) + 1 }));
@@ -62,7 +66,13 @@ export function ModesWindow({
                 <small>{m.line}</small>
               </span>
               <span className={`${styles.pix} ${styles.side}`}>
-                {isSoon ? <span className={styles.soon}>SOON</span> : 'PICK A SLOT ▶'}
+                {isSoon ? (
+                  <span className={styles.soon}>SOON</span>
+                ) : m.id === 'tutorial' ? (
+                  'PICK A LESSON ▶'
+                ) : (
+                  'PICK A SLOT ▶'
+                )}
               </span>
             </button>
           );

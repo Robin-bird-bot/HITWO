@@ -113,6 +113,7 @@ export function MapTile({
         labelOnHover={checkpointLabelOnHover}
         drop={drop}
         illustrated={illustrated}
+        tileId={tile.id}
       />
     );
   }
@@ -148,6 +149,7 @@ export function MapTile({
   return (
     <div
       className={styles.tile}
+      data-tut={`tile-${tile.id}`}
       style={{
         left: at.x - HEX.w / 2,
         top: at.y - HEX.h / 2,
@@ -309,6 +311,7 @@ export function MapTile({
           type="button"
           className={styles.revealed}
           data-kind="kiosk"
+          data-tut="infoboard-button"
           {...tipProps('Trail Infoboard: see this biome’s challenges.')}
           aria-label="Open the Trail Infoboard"
           onPointerDown={(e) => e.stopPropagation()}
@@ -409,8 +412,10 @@ function CheckpointTile({
   labelOnHover,
   drop,
   illustrated,
+  tileId,
 }: {
   at: Point;
+  tileId: string;
   info: CheckpointInfo;
   reach?: 'ok' | 'blocked';
   reachLabel: string;
@@ -426,6 +431,7 @@ function CheckpointTile({
     <div className={styles.checkpointGroup} data-label={labelOnHover ? 'hover' : 'always'}>
       <div
         className={styles.tile}
+        data-tut={`tile-${tileId}`}
         style={{ left: at.x - w / 2, top: at.y - h / 2, width: w, height: h }}
         {...tipProps(
           info.summit ? 'The summit: check in to finish the hike.' : `${name}: check in here.`,

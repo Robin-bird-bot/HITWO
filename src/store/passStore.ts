@@ -21,6 +21,7 @@ import {
   seeCards,
   unlockHiker,
   setTeamBuilds,
+  finishLesson,
   putPass,
   readPasses,
   readSlotText,
@@ -77,6 +78,8 @@ export interface PassStore {
   unlockHiker(passId: string, hikerId: string): void;
   /** The Team Builder's CUSTOM lineups changed (49, section 4.2). */
   setTeamBuilds(passId: string, builds: readonly (readonly (ClassId | null)[])[]): void;
+  /** A tutorial lesson was finished (49, section 9.1). */
+  finishLesson(passId: string, lessonId: string): void;
   /** The game store's hooks: they keep the record. */
   readonly gameHooks: GameStoreHooks;
 }
@@ -185,6 +188,9 @@ export function createPassStore({
     },
     setTeamBuilds(passId, builds) {
       update(passId, (p) => setTeamBuilds(p, builds));
+    },
+    finishLesson(passId, lessonId) {
+      update(passId, (p) => finishLesson(p, lessonId));
     },
     peekSlot(passId, slot) {
       const text = readSlotText(storage, passId, slot);

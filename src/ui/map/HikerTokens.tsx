@@ -129,6 +129,7 @@ export function HikerTokens({
           hiker={h}
           buttonRef={walkRef(h.id)}
           data-token={h.id}
+          data-tut={`token-${h.id}`}
           draggable={!riding && !!canDrag?.(h)}
           className={styles.token}
           aria-label={`${h.name}${selected ? ' (selected)' : ''}${marks.length ? `: ${marks.join(', ')}` : ''}`}

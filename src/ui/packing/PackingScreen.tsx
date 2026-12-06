@@ -42,6 +42,7 @@ import { Drawers, Header, PartyRow } from './parts';
 import { CABINET } from './cabinet/skin';
 import { TRAILMATE } from './trailmate/skin';
 import { useDirector } from './useDirector';
+import { emitTut } from '../tutorial/bus';
 import styles from './PackingScreen.module.css';
 
 const SKINS: Readonly<Record<PackingLook, Skin>> = {
@@ -50,8 +51,9 @@ const SKINS: Readonly<Record<PackingLook, Skin>> = {
 };
 
 /** The look's background, behind the whole window. */
-export function PackingBackdrop() {
-  const Backdrop = SKINS[usePackingLook()].Backdrop;
+export function PackingBackdrop({ look }: { look?: PackingLook }) {
+  const chosen = usePackingLook();
+  const Backdrop = SKINS[look ?? chosen].Backdrop;
   return <Backdrop />;
 }
 
@@ -79,14 +81,18 @@ export function PackingScreen({
   onBack,
   onTitle,
   onDone,
+  look: fixedLook,
 }: {
   seed: number;
   hikers: readonly HikerSetup[];
   onBack(): void;
   onTitle(): void;
   onDone(packed: Packed[]): void;
+  /** One look whatever the setting (the tutorial's words are for the TrailMate). */
+  look?: PackingLook;
 }) {
-  const look = usePackingLook();
+  const chosenLook = usePackingLook();
+  const look = fixedLook ?? chosenLook;
   const skin = SKINS[look];
   // The TrailMate machine hums (36-phase-12b.md, section 3; Claude's idea).
   useTmHum(look === 'trailmate');
@@ -197,6 +203,7 @@ export function PackingScreen({
     setSelected(null);
     setPreview(null);
     const ok = await director.takeTo(reel, hiker, ghostRef.current, from);
+    if (ok) emitTut('pack');
     if (!ok) {
       // It can't go there: it slides back.
       const g = ghostRef.current;
@@ -371,33 +378,38 @@ export function PackingScreen({
           });
         }}
       />
-      <Machine
-        fxRef={fxRef}
-        kit={kit}
-        state={state}
-        view={view}
-        selected={selected}
-        leverOff={leverOff}
-        onPull={pull}
-        reel={reel}
-      />
+      {/* The tutorial's names for the machine and the party (display: contents, no box of its own). */}
+      <div data-tut="pack-machine" style={{ display: 'contents' }}>
+        <Machine
+          fxRef={fxRef}
+          kit={kit}
+          state={state}
+          view={view}
+          selected={selected}
+          leverOff={leverOff}
+          onPull={pull}
+          reel={reel}
+        />
+      </div>
       {view.next && (
         <button type="button" className={cx.next} onClick={() => director.next()}>
           {view.next === 'resources' ? 'NEXT: RESOURCES ▸' : 'START THE HIKE ▸'}
         </button>
       )}
-      <PartyRow
-        skin={skin}
-        state={state}
-        view={view}
-        glowing={glowing}
-        over={over}
-        onHiker={onHiker}
-        onSlotEnter={(el, itemId) => {
-          if (!drag.current) setPreview({ kind: 'item', itemId, at: rectOf(el), hint: false });
-        }}
-        onSlotLeave={() => setPreview(null)}
-      />
+      <div data-tut="pack-party" style={{ display: 'contents' }}>
+        <PartyRow
+          skin={skin}
+          state={state}
+          view={view}
+          glowing={glowing}
+          over={over}
+          onHiker={onHiker}
+          onSlotEnter={(el, itemId) => {
+            if (!drag.current) setPreview({ kind: 'item', itemId, at: rectOf(el), hint: false });
+          }}
+          onSlotLeave={() => setPreview(null)}
+        />
+      </div>
       <canvas ref={canvas} className={styles.fx} width={1600} height={1000} />
       {ghost && (
         <div

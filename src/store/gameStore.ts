@@ -56,8 +56,19 @@ export interface GameStore {
    * open, it plays without saving.
    */
   newGame(state: GameState): void;
+  /**
+   * The tutorial's sandbox (49-tutorial-gallery-and-rewards.md, section 9.3):
+   * the open slot goes, and this game plays without saving or telling the
+   * pass store. `open`, `newGame` and `close` end it.
+   */
+  play(state: GameState): void;
+  /** Hears every action that changed the game (the tutorial waits on them). */
+  listen(listener: ActionListener): () => void;
   subscribe(listener: () => void): () => void;
 }
+
+/** An action that changed the game: the action, and the game before and after it. */
+export type ActionListener = (action: Action, before: GameState, after: GameState) => void;
 
 export function createGameStore({
   storage,
@@ -70,12 +81,16 @@ export function createGameStore({
   let state: GameState | null = null;
   let problem: LoadFailure | null = null;
   let saveFailed = false;
+  /** The tutorial's sandbox: nothing saves. */
+  let sandbox = false;
   const listeners = new Set<() => void>();
+  const actionListeners = new Set<ActionListener>();
   const tell = () => {
     for (const listener of listeners) listener();
   };
 
   const save = (next: GameState) => {
+    if (sandbox) return;
     saveFailed = !at || !writeSlot(storage, at.passId, at.slot, next);
   };
 
@@ -87,6 +102,7 @@ export function createGameStore({
     lastSaveFailed: () => saveFailed,
     where: () => at,
     open(passId, slot) {
+      sandbox = false;
       at = { passId, slot };
       const loaded = readSlot(storage, passId, slot);
       state = loaded.ok ? loaded.state : null;
@@ -96,6 +112,7 @@ export function createGameStore({
       tell();
     },
     close() {
+      sandbox = false;
       at = null;
       state = null;
       problem = null;
@@ -106,18 +123,33 @@ export function createGameStore({
       if (!state) return { ok: false, reason: 'There’s no hike in progress.' };
       const reason = validateAction(state, action);
       if (reason) return { ok: false, reason };
+      const before = state;
       state = applyAction(state, action);
       save(state);
       if (at) hooks.changed?.(at, state);
       tell();
+      for (const l of actionListeners) l(action, before, state);
       return { ok: true };
     },
     newGame(next) {
+      sandbox = false;
       state = next;
       problem = null;
       save(next);
       if (at) hooks.started?.(at, next);
       tell();
+    },
+    play(next) {
+      sandbox = true;
+      at = null;
+      state = next;
+      problem = null;
+      saveFailed = false;
+      tell();
+    },
+    listen(listener) {
+      actionListeners.add(listener);
+      return () => actionListeners.delete(listener);
     },
     subscribe(listener) {
       listeners.add(listener);

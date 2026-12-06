@@ -25,6 +25,7 @@ export function PartyLevel({
     <button
       type="button"
       className={styles.partyPill}
+      data-tut="party-level"
       style={style}
       onClick={onOpen}
       aria-label={`Party level ${level}.${rolls ? ' A roll for skill points is waiting.' : points ? ` ${pointsWords(points)}.` : ''} Open the skill trails.`}

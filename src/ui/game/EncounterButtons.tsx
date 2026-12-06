@@ -42,6 +42,7 @@ export function EncounterButtons({
           key={e.kind}
           type="button"
           className={styles.button}
+          data-tut={`encounter-${e.kind}`}
           data-sound="ui.click"
           onClick={() => onPick(e)}
         >

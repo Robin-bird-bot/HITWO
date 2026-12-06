@@ -115,7 +115,11 @@ export function ActionWheel({
 
   const n = actions.length;
   return (
-    <div className={styles.wheel} style={{ left: at.x, top: at.y } as CSSProperties}>
+    <div
+      className={styles.wheel}
+      data-tut="action-wheel"
+      style={{ left: at.x, top: at.y } as CSSProperties}
+    >
       <div
         className={styles.ring}
         data-out={out || undefined}
@@ -158,6 +162,7 @@ export function ActionWheel({
             key={a.id}
             type="button"
             className={styles.button}
+            data-tut={`wheel-${a.id}`}
             data-size={a.size}
             data-ready={a.ready || undefined}
             data-lit={a.lit || undefined}

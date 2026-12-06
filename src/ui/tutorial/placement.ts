@@ -1,0 +1,128 @@
+/**
+ * Where Ranger Finn's box and the arrow go (49-tutorial-gallery-and-rewards.md,
+ * section 9.4), in stage pixels. Pure.
+ *
+ * - **The box** sits near what's highlighted without covering it: below it,
+ *   above it, beside it, or in a corner, whichever covers it least, and never
+ *   over the first target if it can help it. Nothing highlighted: bottom
+ *   center.
+ * - **The arrow** comes from the side of the target with the most room.
+ */
+import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** The box's size on the stage (its text is kept short enough to fit). */
+export const BOX = { w: 640, h: 230 };
+/** Room kept clear on the left for the progress rail, and at the edges. */
+export const RAIL_W = 76;
+const EDGE = 16;
+/** The gap between the box and what it points at. */
+const GAP = 28;
+
+/** The box that holds all of these, or null for none. */
+export function unionOf(rects: readonly Rect[]): Rect | null {
+  if (!rects.length) return null;
+  const x = Math.min(...rects.map((r) => r.x));
+  const y = Math.min(...rects.map((r) => r.y));
+  const right = Math.max(...rects.map((r) => r.x + r.w));
+  const bottom = Math.max(...rects.map((r) => r.y + r.h));
+  return { x, y, w: right - x, h: bottom - y };
+}
+
+/** How much two boxes overlap, in square pixels. */
+export function overlap(a: Rect, b: Rect): number {
+  const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+  const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+  return w > 0 && h > 0 ? w * h : 0;
+}
+
+const clampX = (x: number) => Math.max(RAIL_W, Math.min(STAGE_WIDTH - BOX.w - EDGE, x));
+const clampY = (y: number) => Math.max(EDGE, Math.min(STAGE_HEIGHT - BOX.h - EDGE, y));
+
+/** Bottom center: where the box goes with nothing highlighted. */
+export const BOTTOM_CENTER = {
+  x: Math.round((STAGE_WIDTH - BOX.w) / 2),
+  y: STAGE_HEIGHT - BOX.h - 40,
+};
+
+/** The spots beside a target: below, above, right, left. */
+function around(target: Rect): { x: number; y: number }[] {
+  const cx = clampX(target.x + target.w / 2 - BOX.w / 2);
+  const cy = clampY(target.y + target.h / 2 - BOX.h / 2);
+  return [
+    { x: cx, y: target.y + target.h + GAP },
+    { x: cx, y: target.y - GAP - BOX.h },
+    { x: target.x + target.w + GAP, y: cy },
+    { x: target.x - GAP - BOX.w, y: cy },
+  ];
+}
+
+/**
+ * The box's top-left corner for what's highlighted. The first target is the
+ * one to act on (the arrow points at it), so covering it costs the most; the
+ * others count by how much of them the box hides.
+ */
+export function boxSpot(targets: readonly Rect[]): { x: number; y: number } {
+  const first = targets[0];
+  if (!first) return BOTTOM_CENTER;
+  const all = unionOf(targets)!;
+  const candidates = [
+    ...around(first),
+    ...(targets.length > 1 ? around(all) : []),
+    BOTTOM_CENTER,
+    { x: BOTTOM_CENTER.x, y: EDGE + 60 },
+    { x: RAIL_W, y: STAGE_HEIGHT - BOX.h - EDGE },
+    { x: STAGE_WIDTH - BOX.w - EDGE, y: STAGE_HEIGHT - BOX.h - EDGE },
+    { x: RAIL_W, y: EDGE },
+    { x: STAGE_WIDTH - BOX.w - EDGE, y: EDGE },
+  ];
+  const fits = (p: { x: number; y: number }) =>
+    p.x >= RAIL_W &&
+    p.y >= EDGE &&
+    p.x + BOX.w <= STAGE_WIDTH - EDGE + 0.5 &&
+    p.y + BOX.h <= STAGE_HEIGHT - EDGE + 0.5;
+  const cost = (p: { x: number; y: number }) => {
+    const box = { ...p, ...BOX };
+    let c = overlap(box, first) * 10;
+    for (const t of targets.slice(1)) c += overlap(box, t);
+    return c;
+  };
+  // The first that covers nothing; else the one that covers least.
+  let best = BOTTOM_CENTER;
+  let least = Infinity;
+  for (const p of candidates.filter(fits)) {
+    const c = cost(p);
+    if (c === 0) return p;
+    if (c < least) {
+      least = c;
+      best = p;
+    }
+  }
+  return best;
+}
+
+export type Side = 'top' | 'bottom' | 'left' | 'right';
+
+/** The side of the target with the most room for the arrow (not where the box is). */
+export function arrowSide(target: Rect, box?: Rect): Side {
+  const room: Record<Side, number> = {
+    top: target.y,
+    bottom: STAGE_HEIGHT - (target.y + target.h),
+    left: target.x - RAIL_W,
+    right: STAGE_WIDTH - (target.x + target.w),
+  };
+  // A side the box sits on loses its room.
+  if (box) {
+    if (box.y >= target.y + target.h) room.bottom = -1;
+    if (box.y + box.h <= target.y) room.top = -1;
+    if (box.x >= target.x + target.w) room.right = -1;
+    if (box.x + box.w <= target.x) room.left = -1;
+  }
+  return (Object.keys(room) as Side[]).reduce((a, b) => (room[b] > room[a] ? b : a));
+}

@@ -65,6 +65,7 @@ export function NextStepButton({
     <button
       type="button"
       className={styles.next}
+      data-tut="next-step"
       data-sound="none"
       data-auto={autoNow || undefined}
       style={{ '--auto': `${X.autoMs}ms` } as CSSProperties}
