@@ -1,7 +1,8 @@
 /**
  * What Do You Want to See? (49-tutorial-gallery-and-rewards.md, section 1.1):
  * the menu's Gallery button opens this chooser, in How Do You Hike?'s look,
- * with a big button for each of the Gallery's tabs.
+ * with a big button for each of the Gallery's tabs. Its box grew to fit a
+ * fourth, Past Hikes (51-past-hikes-pop-up-shops-and-trail-signs.md, 1.3).
  */
 import type { CSSProperties } from 'react';
 import { ParchWindow } from '../parchment/ParchWindow';
@@ -25,7 +26,7 @@ export function GalleryChooser({
       kicker={`GALLERY · ${passName.toUpperCase()}`}
       kickerColor="#2F6FA8"
       title="What Do You Want to See?"
-      box={{ left: 330, top: 170, width: 940, height: 620 }}
+      box={{ left: 330, top: 110, width: 940, height: 760 }}
       onClose={onClose}
     >
       <div className={menu.modes}>

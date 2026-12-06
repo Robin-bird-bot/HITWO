@@ -69,7 +69,7 @@ describe('the Gallery window', () => {
 });
 
 describe('the chooser (49, section 1.1)', () => {
-  it('What Do You Want to See?, with Minigames, Patches and Art', () => {
+  it('What Do You Want to See?, with Minigames, Patches, Art and Past Hikes', () => {
     const html = renderToStaticMarkup(
       createElement(GalleryChooser, { passName: 'Wyatt', onPick: noop, onClose: noop }),
     );
@@ -83,6 +83,7 @@ describe('the chooser (49, section 1.1)', () => {
       ['Minigames', '#2E7D6B'],
       ['Patches', '#7A5AA6'],
       ['Art', '#D99A2B'],
+      ['Past Hikes', '#B5533C'],
     ]);
   });
 
@@ -92,6 +93,11 @@ describe('the chooser (49, section 1.1)', () => {
     expect(menuStep('gallery', 'back')).toBe('galleryPick');
     expect(menuStep('galleryPick', 'close')).toBeNull();
     expect(menuStep('gallery', 'close')).toBeNull();
+    // Past Hikes (51, section 1.3): its own window, and BACK to the chooser.
+    expect(menuStep('galleryPick', 'pastHikes')).toBe('pastHikes');
+    expect(menuStep('pastHikes', 'back')).toBe('galleryPick');
+    expect(menuStep('pastHikes', 'close')).toBeNull();
+    expect(menuStep('modes', 'pastHikes')).toBe('modes');
   });
 });
 

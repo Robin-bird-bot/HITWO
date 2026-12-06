@@ -23,6 +23,7 @@ import { debugEnabled } from '../debug/debugEnabled';
 import type { GalleryTab, GalleryWindowTab } from '../gallery/gallery';
 import { GalleryChooser } from '../gallery/GalleryChooser';
 import { GalleryWindow } from '../gallery/GalleryWindow';
+import { PastHikesWindow } from '../gallery/PastHikesWindow';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { PassSettings, SettingsWindow } from '../panels/TopBar';
 import { Cap } from '../parchment/Cap';
@@ -95,6 +96,11 @@ export function MenuScreen({
   const openGallery = (tab: GalleryTab) => {
     if (tab === 'minigames') {
       onMinigames?.();
+      return;
+    }
+    // Past Hikes has its own window (51-past-hikes-pop-up-shops-and-trail-signs.md, 1.3).
+    if (tab === 'past') {
+      step('pastHikes');
       return;
     }
     setGalleryTab(tab);
@@ -390,6 +396,14 @@ export function MenuScreen({
           pass={pass}
           dev={debugEnabled()}
           initialTab={galleryTab}
+          onBack={() => step('back')}
+          onClose={() => step('close')}
+        />
+      )}
+      {win === 'pastHikes' && (
+        <PastHikesWindow
+          pass={pass}
+          passes={passStore.getSnapshot().list.passes}
           onBack={() => step('back')}
           onClose={() => step('close')}
         />

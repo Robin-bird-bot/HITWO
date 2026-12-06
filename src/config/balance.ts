@@ -7844,6 +7844,11 @@ export const BALANCE = {
       side: { share: 0.25, arrowPx: 40, light: 0.38, fadeSec: 0.15 },
     },
     /**
+     * Past Hikes (51-past-hikes-pop-up-shops-and-trail-signs.md, section 1.2):
+     * each pass keeps its newest finished hikes. TODO(wyatt): [50].
+     */
+    pastHikes: { max: 50 },
+    /**
      * Summit Reached and Hike Abandoned (43-phase-12f.md, sections 12 and 13),
      * in seconds from when the screen opens. TODO(wyatt): the climb's [3%]
      * between hikers, the pole's [0.35 s], the title's letters [0.06 s] apart,

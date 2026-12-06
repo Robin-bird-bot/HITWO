@@ -1,0 +1,262 @@
+/**
+ * Past Hikes (51-past-hikes-pop-up-shops-and-trail-signs.md, section 1.3;
+ * mock-up docs/mockups/dec6-evening/past-hikes.png): the Gallery's fourth
+ * tile. A full-size parchment window with the pass's finished hikes on the
+ * left, newest first, and the picked hike's board on the right, in the
+ * summit board's look.
+ *
+ * - **A row:** the date, SUMMIT REACHED or HIKE ABANDONED, the difficulty,
+ *   days and biomes, the party's portraits in their colors, the overall.
+ * - **The board:** the title and `{PEAK} · DAY {n} · {DATE}`, the seven rows
+ *   with their letters, OVERALL on the difficulty, "Saved the moment the
+ *   hike ended." and ▶ WATCH THE SUMMIT AGAIN (or THE END).
+ * - **WATCH … AGAIN** plays the end screen from the record, with BACK.
+ * - Older records kept on this device (from before Past Hikes) sit at the
+ *   bottom, under their own header, with their board only.
+ * - ↑ ↓ pick a row; Esc goes back to the chooser.
+ */
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { browserStorage } from '../../store/autosave';
+import type { TrailPass } from '../../store/passes';
+import { HISTORY_KEY, olderHikes, type PastHike } from '../../store/pastHikes';
+import { HikerPortrait } from '../hikers/HikerPortrait';
+import { ParchWindow } from '../parchment/ParchWindow';
+import { SafeBoard } from '../summit/SafeBoard';
+import { SummitBoundary } from '../summit/SummitBoundary';
+import { gradeKey, summitViewOfHike, summitWords } from '../summit/summitParty';
+import { SummitScreen } from '../summit/SummitScreen';
+import {
+  canWatch,
+  cardOf,
+  pastDate,
+  pastLine,
+  pastResult,
+  pastSub,
+  watchLabel,
+} from './pastHikesWords';
+import styles from './PastHikes.module.css';
+
+const BOX = { left: 100, top: 60, width: 1400, height: 880 } as const;
+
+/** The device's older list, read where storage is on. */
+function readHistory(): unknown {
+  try {
+    return JSON.parse(browserStorage()?.getItem(HISTORY_KEY) ?? '[]');
+  } catch {
+    return [];
+  }
+}
+
+export function PastHikesWindow({
+  pass,
+  passes,
+  onBack,
+  onClose,
+}: {
+  pass: TrailPass;
+  /** Every pass on this computer: an older record shows only if none of them has it. */
+  passes: readonly TrailPass[];
+  /** Esc: back to the chooser. */
+  onBack(): void;
+  onClose(): void;
+}) {
+  const hikes = pass.record.pastHikes;
+  const older = useMemo(() => {
+    const seeds = new Set(passes.flatMap((p) => p.record.pastHikes.map((h) => h.seed)));
+    return olderHikes(readHistory(), seeds);
+  }, [passes]);
+  const all = useMemo(() => [...hikes, ...older], [hikes, older]);
+  const [at, setAt] = useState(0);
+  const [watching, setWatching] = useState<PastHike | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const picked = all[Math.min(at, all.length - 1)];
+
+  // ↑ ↓ pick a row (not while the end screen plays).
+  useEffect(() => {
+    if (watching) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      setAt((i) => Math.max(0, Math.min(all.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [watching, all.length]);
+  // The picked row scrolls into view.
+  useEffect(() => {
+    list.current?.querySelector('[data-on]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [at]);
+
+  const row = (h: PastHike, i: number) => {
+    const { month, day } = pastDate(h);
+    return (
+      <button
+        key={h.seed}
+        type="button"
+        className={styles.row}
+        data-on={i === at || undefined}
+        aria-pressed={i === at}
+        data-past-row={h.seed}
+        onClick={() => setAt(i)}
+      >
+        <span className={styles.when}>
+          {month}
+          <b>{day}</b>
+        </span>
+        <span className={styles.mid}>
+          <span className={styles.res} data-k={h.summit ? 'summit' : 'over'}>
+            {pastResult(h)}
+          </span>
+          <span className={styles.line}>{pastLine(h)}</span>
+          {h.party.length > 0 && (
+            <span className={styles.party}>
+              {h.party.map((p) => (
+                <HikerPortrait
+                  key={p.id}
+                  hikerId={p.id}
+                  className={styles.face}
+                  style={{ '--c': p.color } as CSSProperties}
+                />
+              ))}
+            </span>
+          )}
+        </span>
+        <Grade letter={h.card.overall} abandoned={!h.summit} />
+      </button>
+    );
+  };
+
+  return (
+    <>
+      <ParchWindow
+        kicker={`GALLERY · ${pass.name.toUpperCase()}`}
+        kickerColor="#B5533C"
+        title="Past Hikes"
+        box={BOX}
+        holdEscape={!!watching}
+        onEscape={onBack}
+        onClose={onClose}
+      >
+        {all.length === 0 ? (
+          <p className={styles.empty}>
+            No finished hikes yet. Reach the summit, and it’ll be here.
+          </p>
+        ) : (
+          <div className={styles.wrap}>
+            <div ref={list} className={styles.list}>
+              {hikes.map((h, i) => row(h, i))}
+              {older.length > 0 && (
+                <>
+                  <span className={styles.older}>ON THIS DEVICE, FROM BEFORE PAST HIKES</span>
+                  {older.map((h, i) => row(h, hikes.length + i))}
+                </>
+              )}
+            </div>
+            {picked && <Board hike={picked} onWatch={() => setWatching(picked)} />}
+          </div>
+        )}
+      </ParchWindow>
+      {watching && <Replay hike={watching} onBack={() => setWatching(null)} />}
+    </>
+  );
+}
+
+/** A letter chip in the summit's grade colors. */
+function Grade({
+  letter,
+  abandoned = false,
+  size,
+}: {
+  letter: string | null;
+  abandoned?: boolean;
+  size?: 'row' | 'big';
+}) {
+  return (
+    <span
+      className={styles.grade}
+      data-letter={gradeKey(abandoned ? 'F' : letter)}
+      data-size={size}
+    >
+      {letter ?? ''}
+    </span>
+  );
+}
+
+/** The picked hike's board, in the summit board's look. */
+function Board({ hike, onWatch }: { hike: PastHike; onWatch(): void }) {
+  return (
+    <div className={styles.board} data-past-board={hike.seed}>
+      <div className={styles.bh}>{pastResult(hike)}</div>
+      <div className={styles.bs}>{pastSub(hike)}</div>
+      <div className={styles.rows}>
+        {hike.card.rows.map((r) => (
+          <div key={r.id} className={styles.r}>
+            <span>{r.name.toUpperCase()}</span>
+            <i data-penalty={r.penalty || undefined}>{r.shown}</i>
+            {r.letter ? (
+              <Grade letter={r.letter} size="row" />
+            ) : (
+              <span className={styles.noGrade} />
+            )}
+          </div>
+        ))}
+      </div>
+      <div className={styles.ov}>
+        <div>
+          <b>{hike.summit ? 'OVERALL' : 'FINAL GRADE'}</b>
+          <small>ON {hike.difficulty.toUpperCase()}</small>
+        </div>
+        <Grade letter={hike.card.overall} abandoned={!hike.summit} size="big" />
+      </div>
+      <div className={styles.note}>
+        <span>Saved the moment the hike ended.</span>
+        {canWatch(hike) && (
+          <button type="button" className={styles.watch} onClick={onWatch}>
+            {watchLabel(hike)}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** WATCH … AGAIN: the end screen from the record, with BACK (and Esc once it's over). */
+function Replay({ hike, onBack }: { hike: PastHike; onBack(): void }) {
+  const view = summitViewOfHike(hike);
+  const card = cardOf(hike);
+  const abandoned = !hike.summit;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onBack();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onBack]);
+  const { title, sub, difficulty } = summitWords(view, abandoned);
+  return (
+    <SummitBoundary
+      fallback={
+        <SafeBoard
+          card={card}
+          abandoned={abandoned}
+          title={title}
+          sub={sub}
+          difficulty={difficulty}
+          partial={hike.card.partial}
+          onTitle={onBack}
+          onClose={onBack}
+        />
+      }
+    >
+      <SummitScreen
+        view={view}
+        card={card}
+        abandoned={abandoned}
+        partial={hike.card.partial}
+        onTitle={onBack}
+        onClose={onBack}
+        closeLabel="BACK"
+      />
+    </SummitBoundary>
+  );
+}

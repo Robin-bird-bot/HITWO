@@ -26,6 +26,7 @@ import { runBiomes } from '../engine/run';
 import { CLASS_IDS, type ClassId } from '../engine/types';
 import { hikeScore } from '../engine/score';
 import { AUTOSAVE_KEY, loadAutosave, type StorageLike } from './autosave';
+import { addPastHike, pastHikeOf, readPastHikes, type PastHike } from './pastHikes';
 
 const W = BALANCE.ui.who;
 
@@ -99,6 +100,12 @@ export interface PassRecord {
    * visit starts with them.
    */
   galleryHikers: string[];
+  /**
+   * Every finished hike, newest first (51-past-hikes-pop-up-shops-and-trail-
+   * signs.md, section 1.2): the Gallery's Past Hikes. Passes from before it
+   * read as none, then get their finished slots back (`backfillPastHikes`).
+   */
+  pastHikes: PastHike[];
 }
 
 export type Slots = [SlotInfo | null, SlotInfo | null, SlotInfo | null];
@@ -254,6 +261,8 @@ export function normalizePass(v: unknown): TrailPass | null {
         : [],
       // Passes from before the Gallery's own mode have picked nobody yet.
       galleryHikers: readGalleryHikers(r.galleryHikers),
+      // Passes from before Past Hikes have none.
+      pastHikes: readPastHikes(r.pastHikes),
     },
     caps: { gold: num(caps.gold), prism: num(caps.prism) },
     patches: Array.isArray(v.patches)
@@ -343,6 +352,7 @@ const freshRecord = (): PassRecord => ({
   teamBuilds: readTeamBuilds(undefined),
   tutorials: [],
   galleryHikers: [],
+  pastHikes: [],
 });
 
 export type PassResult =
@@ -523,9 +533,15 @@ export const biomesReached = (state: GameState): BiomeId[] => [
 /**
  * The open slot's hike has ended (section 3.3): recorded once, guarded by the
  * slot's `recorded` flag, so a reload never counts it twice. Returns the
- * same pass when there's nothing to record.
+ * same pass when there's nothing to record. The hike goes in Past Hikes now,
+ * before any end screen draws (51, section 1.2).
  */
-export function recordEnd(pass: TrailPass, slot: SlotIndex, state: GameState): TrailPass {
+export function recordEnd(
+  pass: TrailPass,
+  slot: SlotIndex,
+  state: GameState,
+  now: string,
+): TrailPass {
   const info = pass.slots[slot];
   if (!info || info.recorded || !isHikeOver(state)) return pass;
   const score = hikeScore(state);
@@ -545,8 +561,36 @@ export function recordEnd(pass: TrailPass, slot: SlotIndex, state: GameState): T
       best,
       biomes,
       lastBiome: state.section.biome,
+      pastHikes: addPastHike(pass.record.pastHikes, pastHikeOf(state, now)),
     },
   });
+}
+
+/**
+ * Past Hikes for the finished slots it doesn't have yet (51, section 1.2):
+ * each slot whose hike is over, scored from its save. It ended when the
+ * slot was last played, or (not known) when it started. This recovers a
+ * hike whose end screen crashed. The same list when nothing was added.
+ */
+export function backfillPastHikes(storage: StorageLike | undefined, list: PassList): PassList {
+  let changed = false;
+  const passes = list.passes.map((pass) => {
+    let hikes = pass.record.pastHikes;
+    for (const slot of SLOT_INDEXES) {
+      const info = pass.slots[slot];
+      if (!info?.over || hikes.some((h) => h.seed === info.seed)) continue;
+      const read = readSlot(storage, pass.id, slot);
+      if (!read.ok || !isHikeOver(read.state) || read.state.seed !== info.seed) continue;
+      const ended = pass.lastSlot === slot && pass.lastPlayed ? pass.lastPlayed : info.started;
+      hikes = addPastHike(hikes, pastHikeOf(read.state, ended));
+    }
+    // Newest first, whatever order the slots were in.
+    if (hikes === pass.record.pastHikes) return pass;
+    changed = true;
+    const sorted = [...hikes].sort((a, b) => b.ended.localeCompare(a.ended));
+    return { ...pass, record: { ...pass.record, pastHikes: sorted } };
+  });
+  return changed ? { ...list, passes } : list;
 }
 
 /** A minigame was played on a hike: the pass has met it. The same pass when it already had. */
@@ -659,5 +703,5 @@ export function adoptWaiting(
 ): TrailPass | null {
   if (!writeSlot(storage, pass.id, 0, state)) return null;
   remove(storage, AUTOSAVE_KEY);
-  return recordEnd(recordStart(pass, 0, state, now), 0, state);
+  return recordEnd(recordStart(pass, 0, state, now), 0, state, now);
 }

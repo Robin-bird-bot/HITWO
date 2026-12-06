@@ -2,12 +2,23 @@
  * Summit Reached's helpers (43-phase-12f.md, section 12): the party as the
  * title's sprites, the summit's look by the run's Biome 3, a letter's chip,
  * and a row's numbers counting up.
+ *
+ * The screen draws a `SummitView` (51-past-hikes-pop-up-shops-and-trail-
+ * signs.md, section 1.3): what it shows, built from a hike's state or from
+ * its Past Hikes record, so a past hike's end can play again.
  */
 import { DEFAULT_DIFFICULTY, DIFFICULTY } from '../../config/difficulty';
-import { biome } from '../../content/biomes';
 import { hikerColor } from '../../content/characters';
-import type { GameState, Hiker } from '../../engine';
-import { runBiomes } from '../../engine/run';
+import type { GameState } from '../../engine';
+import type { Family } from '../../engine/types';
+import {
+  pastHikerOf,
+  peakOf,
+  summitLookFor,
+  type PastHike,
+  type PastHiker,
+  type SummitLookId,
+} from '../../store/pastHikes';
 import type { PartySprite, SummitLook } from './summitScene';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -30,12 +41,20 @@ const OTHER_COATS: [string, string][] = [
   ['#e8e0d0', '#b8a890'],
   ['#a86a3a', '#6a3a1a'],
 ];
-const coatOf = (h: Hiker): [string, string] =>
+/** What a sprite needs of a hiker: a hike's, or one kept in Past Hikes. */
+export interface SpriteHiker {
+  id: string;
+  family: Family;
+  color?: string;
+  characterId?: string;
+}
+
+const coatOf = (h: SpriteHiker): [string, string] =>
   COATS[h.characterId ?? h.id] ??
   OTHER_COATS[[...h.id].reduce((n, c) => n + c.charCodeAt(0), 0) % OTHER_COATS.length]!;
 
 /** A hiker as the title's sprites draw them: people in a jacket of their colour, animals in their coat. */
-export function spriteOf(h: Hiker): PartySprite {
+export function spriteOf(h: SpriteHiker): PartySprite {
   const color = hikerColor(h);
   if (h.family === 'dog' || h.family === 'cat') {
     const [d, e] = coatOf(h);
@@ -59,21 +78,43 @@ export function spriteOf(h: Hiker): PartySprite {
 }
 
 /** The summit's look by the run's Biome 3. */
-export function summitLookOf(state: GameState): SummitLook {
-  const last = runBiomes(state).at(-1);
-  return last === 'lavaLands' ? 'lava' : last === 'glacierFields' ? 'glacier' : 'alpine';
+export const summitLookOf = (state: GameState): SummitLook => summitLookFor(state);
+
+/** What the end screen draws: the summit, the party, and the words over them. */
+export interface SummitView {
+  look: SummitLookId;
+  /** The run's peak ("Mount Jefferson"). */
+  peak: string;
+  /** The difficulty's name ("Medium"). */
+  difficulty: string;
+  day: number;
+  party: PastHiker[];
+}
+
+/** A hike's view, from its state (the day a debug sample's own). */
+export function summitViewOf(state: GameState, day = state.day): SummitView {
+  return {
+    look: summitLookFor(state),
+    peak: peakOf(state),
+    difficulty: DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY].name,
+    day,
+    party: state.hikers.map(pastHikerOf),
+  };
+}
+
+/** A past hike's view, from its record: the same scene, party and words. */
+export function summitViewOfHike(h: PastHike): SummitView {
+  return { look: h.look, peak: h.peak, difficulty: h.difficulty, day: h.day, party: h.party };
 }
 
 /** The screen's title, the line under it and the difficulty (the real screen's and the safe board's). */
-export function summitWords(state: GameState, day: number, abandoned: boolean) {
-  const lastBiome = runBiomes(state).at(-1);
-  const peakName = (lastBiome && biome(lastBiome).summitName) ?? 'THE SUMMIT';
+export function summitWords(view: SummitView, abandoned: boolean) {
   return {
     title: abandoned ? 'HIKE ABANDONED' : 'SUMMIT REACHED',
     sub: abandoned
-      ? `NO ONE IS LEFT WHO CAN KEEP HIKING · DAY ${day}`
-      : `${peakName.toUpperCase()} · DAY ${day}`,
-    difficulty: DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY].name.toUpperCase(),
+      ? `NO ONE IS LEFT WHO CAN KEEP HIKING · DAY ${view.day}`
+      : `${view.peak.toUpperCase()} · DAY ${view.day}`,
+    difficulty: view.difficulty.toUpperCase(),
   };
 }
 

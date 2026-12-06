@@ -20,7 +20,7 @@ import { HikeEnd } from './HikeEnd';
 import { SAFE_NOTE, SafeBoard } from './SafeBoard';
 import { SummitBoundary } from './SummitBoundary';
 import { guardFrames, summitClock } from './summitFrame';
-import { spriteOf, summitWords } from './summitParty';
+import { spriteOf, summitViewOf, summitWords } from './summitParty';
 import { forceSafeBoard } from './summitPreview';
 import { createSummitScene, timelineFor, type SummitLook } from './summitScene';
 import { SummitScreen } from './SummitScreen';
@@ -257,7 +257,12 @@ describe('51 §1.5: the safe board', () => {
     forceSafeBoard.set(true);
     expect(() =>
       renderToStaticMarkup(
-        createElement(SummitScreen, { state, card, abandoned: false, onTitle: () => {} }),
+        createElement(SummitScreen, {
+          view: summitViewOf(state),
+          card,
+          abandoned: false,
+          onTitle: () => {},
+        }),
       ),
     ).toThrow('FORCE SAFE BOARD');
     // The boundary: a render error turns it to its fallback…
@@ -280,7 +285,7 @@ describe('51 §1.5: the safe board', () => {
     expect(isValidElement(fallback)).toBe(true);
     const out = renderToStaticMarkup(fallback);
     const score = hikeScore(state);
-    expect(out).toContain(`aria-label="${summitWords(state, 19, false).title}"`);
+    expect(out).toContain(`aria-label="${summitWords(summitViewOf(state), false).title}"`);
     expect(out).toContain(`data-letter="${score.overall.replace(/\+/g, 'p').replace('−', 'm')}"`);
     for (const r of score.rows)
       if (r.letter) expect(out).toContain(`aria-label="${r.shown}, ${r.letter}"`);

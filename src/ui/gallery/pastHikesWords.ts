@@ -1,0 +1,60 @@
+/**
+ * Past Hikes' words (51-past-hikes-pop-up-shops-and-trail-signs.md, section
+ * 1.3; 51-game-text.md, "Past Hikes"): a hike's date block, result, line and
+ * subtitle, its WATCH button, and its record as the end screen's card.
+ */
+import { biome } from '../../content/biomes';
+import type { FailLetter, Letter, ScoreCard } from '../../engine/score';
+import type { PastHike } from '../../store/pastHikes';
+
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+/** The date block: the month over a big day number (local time). */
+export function pastDate(h: PastHike): { month: string; day: number } {
+  const d = new Date(h.ended);
+  if (Number.isNaN(d.getTime())) return { month: '', day: 0 };
+  return { month: MONTHS[d.getMonth()]!, day: d.getDate() };
+}
+
+/** SUMMIT REACHED or HIKE ABANDONED. */
+export const pastResult = (h: PastHike): string => (h.summit ? 'SUMMIT REACHED' : 'HIKE ABANDONED');
+
+/** "{DIFFICULTY} · {n} DAYS · {biome} → {biome} → {biome}": the biomes the party reached. */
+export function pastLine(h: PastHike): string {
+  const parts = [h.difficulty.toUpperCase()];
+  // An older device record doesn't know its days.
+  if (!h.older) parts.push(`${h.day} DAY${h.day === 1 ? '' : 'S'}`);
+  const names = h.biomes.slice(0, Math.max(1, h.reached)).map((b) => biome(b).name);
+  if (names.length) parts.push(names.join(' → '));
+  return parts.join(' · ');
+}
+
+/** The board's subtitle: "{PEAK} · DAY {n} · {DATE}" (only the date on an older record). */
+export function pastSub(h: PastHike): string {
+  const { month, day } = pastDate(h);
+  const date = `${month} ${day}`;
+  return h.older ? date : `${h.peak.toUpperCase()} · DAY ${h.day} · ${date}`;
+}
+
+/** The button under the board. */
+export const watchLabel = (h: PastHike): string =>
+  h.summit ? '▶ WATCH THE SUMMIT AGAIN' : '▶ WATCH THE END AGAIN';
+
+/** An older device record has no party or look to play: its board only (Claude's call). */
+export const canWatch = (h: PastHike): boolean => !h.older && h.party.length > 0;
+
+/** The record as the end screen's card. */
+export function cardOf(h: PastHike): ScoreCard {
+  return {
+    rows: h.card.rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      shown: r.shown,
+      pts: null,
+      letter: r.letter as Letter | null,
+      ...(r.penalty ? { penalty: true as const } : {}),
+    })),
+    average: h.card.average,
+    overall: h.card.overall as Letter | FailLetter,
+  };
+}

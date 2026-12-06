@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from 'react';
 import { difficultyOf } from '../../config/difficulty';
 import type { GameState } from '../../engine';
+import { HISTORY_KEY, type HikeRecord } from '../../store/pastHikes';
 import {
   scoreHike,
   scoreInputs,
@@ -154,18 +155,6 @@ export function previewCard(state: GameState, p: SummitPreview): { card: ScoreCa
 /** A sample hike that ended early: the typical one is the prototype's failed hike. */
 function pickFailed(sample: Exclude<SummitSample, 'hike'>): Partial<ScoreInputs> {
   return sample === 'typical' ? SAMPLES.failed : { days: 9 };
-}
-
-const HISTORY_KEY = 'hike-in-the-woods/hike-history';
-
-export interface HikeRecord {
-  seed: number;
-  date: string;
-  difficulty: string;
-  biomes: string[];
-  rows: { id: string; shown: string; letter: string | null }[];
-  overall: string;
-  summit: boolean;
 }
 
 /**

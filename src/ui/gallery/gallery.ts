@@ -41,10 +41,10 @@ import {
   type Tier,
 } from '../../minigames/types';
 
-/** The chooser's choices (49, section 1.1). */
-export type GalleryTab = 'minigames' | 'patches' | 'art';
-/** The Gallery window's tabs: the Minigames have their own mode (50, section 1). */
-export type GalleryWindowTab = Exclude<GalleryTab, 'minigames'>;
+/** The chooser's choices (49, section 1.1; Past Hikes: 51, section 1.3). */
+export type GalleryTab = 'minigames' | 'patches' | 'art' | 'past';
+/** The Gallery window's tabs: the Minigames have their own mode (50, section 1), Past Hikes its own window. */
+export type GalleryWindowTab = Exclude<GalleryTab, 'minigames' | 'past'>;
 
 /** The tier mode when the Gallery opens (Claude's call: Tier I). */
 export const TIER_MODE_START: Tier = 1;

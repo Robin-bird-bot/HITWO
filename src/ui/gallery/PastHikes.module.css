@@ -1,0 +1,304 @@
+/* Past Hikes (51-past-hikes-pop-up-shops-and-trail-signs.md, section 1.3;
+   docs/mockups/dec6-evening/past-hikes.png and tools/zzPast.tsx). */
+
+.wrap {
+  display: flex;
+  gap: 22px;
+  margin-top: 18px;
+  height: 640px;
+}
+
+.empty {
+  margin: 120px 0 0;
+  text-align: center;
+  font: 400 22px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #6e5a44;
+}
+
+/* ── The list ── */
+
+.list {
+  width: 560px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  /* Room for the picked row's outline and the rows' shadow. */
+  padding: 8px 10px 12px 8px;
+  margin: -8px -10px 0 -8px;
+  scrollbar-width: thin;
+  scrollbar-color: #8a6a48 transparent;
+}
+
+.row {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px 10px 14px;
+  background: #fbf5e6;
+  border: 3px solid #2b2520;
+  border-radius: 4px;
+  box-shadow: 0 4px 0 #2b2520;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.row:hover {
+  background: #fffaf0;
+}
+.row[data-on] {
+  background: #fff;
+  outline: 4px solid #e9b44c;
+  outline-offset: 2px;
+}
+.row:focus-visible {
+  outline: 4px solid #2f6fa8;
+  outline-offset: 2px;
+}
+
+.when {
+  width: 66px;
+  flex: none;
+  text-align: center;
+  font: 400 13px var(--font-pixel);
+  color: #6e5a44;
+  letter-spacing: 1px;
+  line-height: 1.3;
+}
+.when b {
+  display: block;
+  font: 400 24px var(--font-pixel);
+  color: #2b2520;
+}
+
+.mid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.res {
+  display: inline-block;
+  padding: 3px 8px 4px;
+  border-radius: 4px;
+  font: 400 12px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #fff6e4;
+}
+.res[data-k='summit'] {
+  background: #2e7d6b;
+}
+.res[data-k='over'] {
+  background: #8a3b2e;
+}
+
+.line {
+  max-width: 100%;
+  margin-top: 5px;
+  font: 400 13px var(--font-lcd);
+  color: #4a3e30;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.party {
+  display: flex;
+  margin: 8px 0 2px 4px;
+}
+.face {
+  width: 34px;
+  height: 34px;
+  margin-right: -6px;
+  border-radius: 50%;
+  background: #ddd;
+  box-shadow:
+    0 0 0 2px #fbf5e6,
+    0 0 0 4px var(--c, #c9c2b2);
+}
+
+.older {
+  flex: none;
+  margin: 10px 0 2px;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 2px;
+  color: #7a5a3a;
+}
+
+/* ── A letter chip, in the summit's grade colors ── */
+
+.grade {
+  width: 62px;
+  height: 54px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font: 400 30px var(--font-pixel);
+  color: #fff6e4;
+  background: #d2443a;
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 255, 255, 0.35),
+    0 0 0 3px #2b2140,
+    0 4px 0 3px rgba(0, 0, 0, 0.3);
+  rotate: -3deg;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+.grade[data-size='row'] {
+  width: 58px;
+  height: 40px;
+  font-size: 20px;
+}
+.grade[data-size='big'] {
+  width: 100px;
+  height: 70px;
+  font-size: 40px;
+}
+.grade[data-letter='Pp'] {
+  color: #2b2140;
+  text-shadow: none;
+  background: linear-gradient(115deg, #ff8ac6, #ffe27a, #8af5c8, #7ac8ff, #c3a0ff, #ff8ac6) 0 0 /
+    300% 100%;
+  animation: holo 3s linear infinite;
+}
+.grade[data-letter='P'] {
+  color: #2b2140;
+  text-shadow: none;
+  background: linear-gradient(#ffe58a, #f2b632);
+}
+.grade[data-letter='Ap'] {
+  background: #2e9e57;
+}
+.grade[data-letter='A'] {
+  background: #4fb565;
+}
+.grade[data-letter='B'] {
+  background: #23a39e;
+}
+.grade[data-letter='C'] {
+  background: #c9a22b;
+}
+.grade[data-letter='D'] {
+  background: #e07a2b;
+}
+.noGrade {
+  width: 58px;
+  flex: none;
+}
+
+@keyframes holo {
+  to {
+    background-position: 300% 0;
+  }
+}
+
+/* ── The board ── */
+
+.board {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  background: #fff6e4;
+  border: 3px solid #2b2520;
+  border-radius: 10px;
+  box-shadow: 0 6px 0 #2b2520;
+  padding: 20px 24px 18px;
+}
+.bh {
+  font: 400 26px var(--font-pixel);
+  letter-spacing: 2px;
+  color: #2b2520;
+}
+.bs {
+  margin-top: 4px;
+  font: 400 14px var(--font-pixel);
+  letter-spacing: 3px;
+  color: #7a5a3a;
+}
+.rows {
+  margin-top: 8px;
+}
+.r {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  border-bottom: 2px dashed #d9ccb0;
+}
+.r > span:first-child {
+  flex: 1;
+  font: 400 18px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #2b2520;
+}
+.r i {
+  font: 400 18px var(--font-pixel);
+  font-style: normal;
+  letter-spacing: 1px;
+  color: #7a4a2a;
+}
+.r i[data-penalty] {
+  color: #b5533c;
+}
+.ov {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  margin-top: 16px;
+}
+.ov b {
+  display: block;
+  font: 400 26px var(--font-pixel);
+  letter-spacing: 3px;
+  color: #2b2520;
+}
+.ov small {
+  display: block;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 2px;
+  color: #7a5a3a;
+}
+.note {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  font: 400 13px var(--font-lcd);
+  color: #6e5a44;
+}
+.watch {
+  padding: 10px 16px;
+  border: 3px solid #2b2520;
+  border-radius: 6px;
+  background: #fbf5e6;
+  box-shadow: 0 4px 0 #2b2520;
+  font: 400 15px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #2b2520;
+  cursor: pointer;
+}
+.watch:hover {
+  background: #fff;
+}
+.watch:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #2b2520;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grade[data-letter='Pp'] {
+    animation: none;
+  }
+}

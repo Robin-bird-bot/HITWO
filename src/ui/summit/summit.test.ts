@@ -10,7 +10,7 @@ import { BALANCE } from '../../config/balance';
 import { scoreHike } from '../../engine/score';
 import { fixtureGame } from '../../engine/test/fixtures';
 import { selectionOf } from '../select/selection';
-import { countUp, gradeKey, spriteOf, summitLookOf } from './summitParty';
+import { countUp, gradeKey, spriteOf, summitLookOf, summitViewOf } from './summitParty';
 import css from './SummitScreen.module.css?raw';
 import { SummitScreen } from './SummitScreen';
 import { previewCard } from './summitPreview';
@@ -57,7 +57,7 @@ describe('43 test 12: Summit Reached', () => {
     const card = scoreHike(strong, MEDIUM);
     const out = renderToStaticMarkup(
       createElement(SummitScreen, {
-        state,
+        view: summitViewOf(state),
         card,
         abandoned: false,
         onNewHike: () => {},
@@ -118,7 +118,7 @@ describe('43 test 13: Hike Abandoned', () => {
     expect(days.letter).toBeNull();
     const out = renderToStaticMarkup(
       createElement(SummitScreen, {
-        state: s,
+        view: summitViewOf(s),
         card,
         abandoned: true,
         onNewHike: () => {},

@@ -18,6 +18,7 @@ export type MenuWindow =
   | 'manage'
   | 'galleryPick'
   | 'gallery'
+  | 'pastHikes'
   | 'tutorials'
   | null;
 export type MenuEvent =
@@ -29,6 +30,7 @@ export type MenuEvent =
   | 'manage'
   | 'gallery'
   | 'galleryTab'
+  | 'pastHikes'
   | 'back'
   | 'close';
 
@@ -36,8 +38,9 @@ export type MenuEvent =
  * The next window: Continue → Pick a Trail Slot (continue); Singleplayer →
  * How Do You Hike?; Standard → Pick a Trail Slot (new); Settings' Manage
  * passes → Manage Passes. Gallery → What Do You Want to See?, whose buttons
- * open the Gallery on Patches or Art; the Gallery's BACK returns to the
- * chooser (49-tutorial-gallery-and-rewards.md, section 1.1). Its Minigames
+ * open the Gallery on Patches or Art, or Past Hikes (51-past-hikes-pop-up-
+ * shops-and-trail-signs.md, section 1.3); their BACK returns to the chooser
+ * (49-tutorial-gallery-and-rewards.md, section 1.1). Its Minigames
  * leave the menu for the Minigame Gallery's own mode (50, section 1.1), as
  * does the dev-only Minigame testing link. Back from a new hike's slots
  * returns to the modes. How Do You Hike?'s Tutorial opens the Tutorials
@@ -61,10 +64,12 @@ export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
       return 'galleryPick';
     case 'galleryTab':
       return win === 'galleryPick' ? 'gallery' : win;
+    case 'pastHikes':
+      return win === 'galleryPick' ? 'pastHikes' : win;
     case 'back':
       return win === 'slotsNew' || win === 'tutorials'
         ? 'modes'
-        : win === 'gallery'
+        : win === 'gallery' || win === 'pastHikes'
           ? 'galleryPick'
           : null;
     case 'close':
@@ -294,7 +299,8 @@ export function slotArtBiome(view: SlotView, stills: readonly string[]): string 
 
 /**
  * What Do You Want to See? (49-tutorial-gallery-and-rewards.md, section 1.1):
- * the Gallery chooser's three buttons, each opening the Gallery on its tab.
+ * the Gallery chooser's four buttons, each opening the Gallery on its tab,
+ * and Past Hikes last (51, section 1.3).
  */
 export const GALLERY_CHOICES = [
   {
@@ -314,5 +320,11 @@ export const GALLERY_CHOICES = [
     name: 'Art',
     line: 'Posters of the cards you’ve seen on the trail. More art to come.',
     color: '#D99A2B',
+  },
+  {
+    id: 'past',
+    name: 'Past Hikes',
+    line: 'Every hike this pass finished, with its score board.',
+    color: '#B5533C',
   },
 ] as const;

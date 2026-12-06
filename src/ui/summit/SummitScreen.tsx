@@ -25,15 +25,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { sfx } from '../../audio/engine';
 import { useMusic } from '../../audio/useMusic';
 import { BALANCE } from '../../config/balance';
-import { hikerColor } from '../../content/characters';
-import type { GameState, Hiker } from '../../engine';
 import type { ScoreCard } from '../../engine/score';
+import type { PastHiker } from '../../store/pastHikes';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { recordCrash } from './crashRecord';
 import { SafeBoard } from './SafeBoard';
 import { summitClock, guardFrames } from './summitFrame';
-import { countUp, gradeKey, spriteOf, summitLookOf, summitWords } from './summitParty';
+import { countUp, gradeKey, spriteOf, summitWords, type SummitView } from './summitParty';
 import { useForceSafeBoard } from './summitPreview';
 import { createSummitScene, timelineFor, type SummitLook, type SummitScene } from './summitScene';
 import styles from './SummitScreen.module.css';
@@ -43,19 +42,18 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
 export function SummitScreen({
-  state,
+  view,
   card,
-  day = state.day,
   abandoned,
   partial = false,
   onNewHike,
   onTitle,
   onClose,
+  closeLabel = 'BACK TO THE HIKE',
 }: {
-  state: GameState;
+  /** What it draws: the summit, the party and the words (a hike's, or a past hike's). */
+  view: SummitView;
   card: ScoreCard;
-  /** The day it shows (a debug sample's own). */
-  day?: number;
   /** Hike Abandoned (the hike ended early). */
   abandoned: boolean;
   /** An older save: "Counted from when scoring arrived". */
@@ -63,14 +61,15 @@ export function SummitScreen({
   /** NEW HIKE, or TRY AGAIN on Hike Abandoned. */
   onNewHike?(): void;
   onTitle(): void;
-  /** Debug only: close the screen and go back to the hike. */
+  /** Close the screen instead of MAIN MENU: back to the hike (debug), or to Past Hikes. */
   onClose?(): void;
+  closeLabel?: string;
 }) {
   const reduced = useReducedMotion();
-  const look: SummitLook = abandoned ? 'abandoned' : summitLookOf(state);
+  const look: SummitLook = abandoned ? 'abandoned' : view.look;
   const TL = useMemo(() => timelineFor(abandoned, card.rows.length), [abandoned, card.rows.length]);
   const great = !abandoned && ['P+', 'P', 'A+', 'A'].includes(card.overall);
-  const { title, sub, difficulty } = summitWords(state, day, abandoned);
+  const { title, sub, difficulty } = summitWords(view, abandoned);
   /** Even the end state failed to show: the safe board instead. */
   const [failed, setFailed] = useState(false);
   const forced = useForceSafeBoard();
@@ -208,7 +207,7 @@ export function SummitScreen({
     try {
       scene = createSummitScene(cv, {
         look,
-        party: state.hikers.map(spriteOf),
+        party: view.party.map(spriteOf),
         timeline: TL,
         fireworks: great && !reduced ? (card.overall.startsWith('P') ? 'holo' : 'gold') : null,
       });
@@ -253,8 +252,8 @@ export function SummitScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [TL]);
 
-  const ended = (h: Hiker) =>
-    h.status === 'abandoned' ? 'LEFT THE HIKE' : abandoned ? 'PASSED OUT' : 'REACHED THE TOP';
+  const ended = (h: PastHiker) =>
+    h.left ? 'LEFT THE HIKE' : abandoned ? 'PASSED OUT' : 'REACHED THE TOP';
 
   // Debug: FORCE SAFE BOARD throws here, for the error boundary to catch.
   if (forced) throw new Error('FORCE SAFE BOARD (debug)');
@@ -334,8 +333,8 @@ export function SummitScreen({
         {partial && <p className={styles.partial}>Counted from when scoring arrived</p>}
       </div>
       <div ref={partyRef} className={styles.party}>
-        {state.hikers.map((h) => (
-          <div key={h.id} style={{ '--c': hikerColor(h) } as CSSProperties}>
+        {view.party.map((h) => (
+          <div key={h.id} style={{ '--c': h.color } as CSSProperties}>
             <HikerPortrait hikerId={h.id} className={styles.face} />
             {h.name.toUpperCase()}
             <small>{ended(h)}</small>
@@ -349,9 +348,9 @@ export function SummitScreen({
           </button>
         )}
         {onClose ? (
-          // Debug: the screen is over the hike, so the way out is back to it.
+          // Debug: the screen is over the hike, so the way out is back to it (or to Past Hikes).
           <button ref={firstButton} type="button" className={styles.alt} onClick={onClose}>
-            BACK TO THE HIKE
+            {closeLabel}
           </button>
         ) : (
           <button

@@ -14,6 +14,7 @@ import { applyCode } from './codes';
 import { openSeen, playedGame, revealedKeys, type OpenSeen } from './metGames';
 import {
   adoptWaiting,
+  backfillPastHikes,
   clearSlot,
   deletePass,
   editPass,
@@ -101,7 +102,10 @@ export function createPassStore({
   rand: () => number;
 }): PassStore {
   const read = readPasses(storage, now());
-  let list = read.list;
+  // Finished slots from before Past Hikes (or whose end screen crashed) join it (51, section 1.2).
+  const filled = backfillPastHikes(storage, read.list);
+  if (filled !== read.list) writePasses(storage, filled);
+  let list = filled;
   let waiting: GameState | null = list.passes.length === 0 ? waitingAutosave(storage) : null;
   let active: string | null = null;
   const listeners = new Set<() => void>();
@@ -223,7 +227,7 @@ export function createPassStore({
         if (state) logFrom.set(seenKey({ passId, slot }), state.nextEventId);
         update(passId, (p) => {
           const touched = touchSlot(p, slot, state, now());
-          return state ? recordEnd(touched, slot, state) : touched;
+          return state ? recordEnd(touched, slot, state, now()) : touched;
         });
       },
       started({ passId, slot }, state) {
@@ -243,7 +247,7 @@ export function createPassStore({
           // A minigame was played: the Gallery unlocks it.
           const met = played ? meetGame(was, played) : was;
           const p = revealed.length ? seeCards(met, revealed) : met;
-          const ended = recordEnd(p, slot, state);
+          const ended = recordEnd(p, slot, state, now());
           if (ended !== p) return ended;
           // Into the next biome: the pass's footer follows.
           return p.record.lastBiome === state.section.biome
