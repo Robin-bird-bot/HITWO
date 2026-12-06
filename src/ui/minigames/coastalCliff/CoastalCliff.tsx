@@ -13,6 +13,12 @@
  *   phone) to jump; later is farther. Reach the rock without jumping and you
  *   trip.
  * - **Land:** short (or tripped) goes back; past the zone goes over the edge.
+ *
+ * The Dec 6 look (50-gallery-mode-fixes-and-new-looks.md, section 10; mock-up
+ * `docs/mockups/dec6/coastal-cliff/running.png`): the Oregon coast panning
+ * slower behind the layered cliff, the rock, the chunky hiker in their color,
+ * the jump key's closing ring and the segmented speed gauge. The art is in
+ * `art.ts`.
  */
 import { useEffect, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
@@ -31,17 +37,35 @@ import {
 } from '../../../minigames/coastalCliff/logic';
 import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
+import { useReducedMotion } from '../../app/useReducedMotion';
 import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { coarsePointer } from '../shell/coarse';
 import { GameShell, Scene } from '../shell/GameShell';
-import { HikerFigure } from '../shell/HikerFigure';
 import { Pad } from '../shell/Pad';
+import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
+import { ellipseRows, ringRows, rrectRows } from '../shell/pixelShapes';
+import {
+  CLIFF,
+  COAST,
+  coastX,
+  GAUGE,
+  GAUGE_SEGMENTS,
+  gaugeSegment,
+  hikerAt,
+  KEY_RING,
+  keyAt,
+  litSegments,
+  PENNANT,
+  ROCK,
+  UP_ARROW,
+} from './art';
 
 const CC = BALANCE.minigames.coastalCliff;
 const SEA_Y = 178;
+const PIXELATED = { imageRendering: 'pixelated' } as const;
 const clampCam = (x: number) => Math.max(0, Math.min(CC.worldWidth - 320, x));
 
 /** Run keys: press left and right in turn. */
@@ -122,39 +146,39 @@ export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: 
   const g0 = CC.groundY;
   // The jumper: standing, running, flying, tripped or landed (over the edge: falling to the sea).
   const jumper = (() => {
-    const stride = Math.floor(game.x / 9) % 2 ? 'walk1' : 'walk2';
+    const stride = Math.floor(game.x / 9) % 2 === 1;
     switch (game.stage) {
       case 'run':
       case 'prompt':
-        return { x: game.x, y: g0, pose: stride, tilt: 0 } as const;
+        return { x: game.x, y: g0, armUp: stride, tilt: 0 };
       case 'flight': {
         const k = st / CC.flightSec;
         const span = game.landX - game.takeoffX;
         return {
           x: game.takeoffX + span * k,
           y: g0 - Math.sin(Math.PI * k) * Math.max(30, span * 0.14),
-          pose: 'walk1',
+          armUp: true,
           tilt: 0,
-        } as const;
+        };
       }
       case 'landed':
         if (game.landing === 'trip')
           return {
             x: CC.rockX + Math.min(1, st * 3) * 14,
             y: g0,
-            pose: 'stand',
+            armUp: false,
             tilt: Math.min(1, st * 4) * 80,
-          } as const;
+          };
         if (game.landing === 'over')
           return {
             x: game.landX,
             y: Math.min(SEA_Y, g0 + st * st * 160),
-            pose: 'stand',
+            armUp: true,
             tilt: 0,
-          } as const;
-        return { x: game.landX, y: g0, pose: 'stand', tilt: 0 } as const;
+          };
+        return { x: game.landX, y: g0, armUp: game.landing === 'made', tilt: 0 };
       default:
-        return { x: CC.startX, y: g0, pose: 'stand', tilt: 0 } as const;
+        return { x: CC.startX, y: g0, armUp: false, tilt: 0 };
     }
   })();
   // The camera: the opening pan, then it follows the jumper.
@@ -177,6 +201,15 @@ export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: 
   const ring = slow ? 1 - (game.x - promptX()) / CC.promptDist : 0;
   const showSpeed = game.stage === 'ready' || game.stage === 'run' || slow;
   const sameSide = game.stage === 'run' && tookSameSide(game);
+  const reduced = useReducedMotion();
+  const camX = Math.round(cam);
+  const at = hikerAt(jumper.x, jumper.y);
+  const striding = game.stage === 'run' || slow;
+  const key = keyAt(at.x, at.y);
+  const ringR = Math.round(KEY_RING.inner + KEY_RING.travel * Math.max(0, Math.min(1, ring)));
+  const splash = Math.round(4 + st * 8);
+  const lit = litSegments(game.speed);
+  const windLen = Math.round(6 + Math.abs(game.wind) / 2);
 
   return (
     <GameShell
@@ -208,108 +241,150 @@ export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: 
       }
     >
       <Scene>
-        <rect width={320} height={240} fill={g(8)} />
-        <g transform={`translate(${-cam} 0)`}>
-          {/* The sea, a sea stack, the cliff top. */}
-          <rect
-            x={0}
-            y={SEA_Y - 4 + Math.sin(game.time * 1.3) * 1.5}
-            width={CC.worldWidth}
-            height={40}
-            fill={g(4)}
-          />
-          <path d={`M${CC.edgeX + 20} ${SEA_Y} l6 -70 h16 l6 70z`} fill={g(2)} />
-          <path d={`M0 ${g0} H${CC.edgeX} l-8 ${SEA_Y - g0} H0z`} fill={g(3)} />
-          <rect x={0} y={g0} width={CC.edgeX} height={4} fill={g(2)} />
-          {/* The goal zone: a grassy shelf with two flags. */}
-          <rect x={zone.from} y={g0 - 2} width={zone.to - zone.from} height={6} fill={g(6)} />
-          {[zone.from, zone.to].map((x, k) => (
-            <g key={k}>
-              <line x1={x} y1={g0} x2={x} y2={g0 - 18} stroke={g(0)} strokeWidth={1} />
-              <path d={`M${x} ${g0 - 18} l9 3 l-9 3z`} fill={g(0)} />
-            </g>
-          ))}
-          {/* The wind flag. */}
-          {game.wind !== 0 && (
-            <g>
-              <line
-                x1={zone.from - 40}
-                y1={g0}
-                x2={zone.from - 40}
-                y2={g0 - 30}
-                stroke={g(1)}
-                strokeWidth={1}
-              />
-              <path
-                d={`M${zone.from - 40} ${g0 - 30} l${Math.sign(game.wind) * (6 + Math.abs(game.wind) / 2)} 3 l${-Math.sign(game.wind) * (6 + Math.abs(game.wind) / 2)} 3z`}
-                fill={RED}
-              />
-            </g>
-          )}
+        {/* The coast, panning at half the camera's speed. */}
+        <image
+          href={COAST.href}
+          x={coastX(cam)}
+          width={COAST.w}
+          height={COAST.h}
+          style={PIXELATED}
+        />
+        <g transform={`translate(${-camX} 0)`}>
+          {/* The cliff, the world's width, its edge at edgeX. */}
+          <image href={CLIFF.href} y={CLIFF.y} width={CLIFF.w} height={CLIFF.h} style={PIXELATED} />
+          <g shapeRendering="crispEdges">
+            {/* The goal zone: lighter grass between two flags. */}
+            <rect
+              x={Math.round(zone.from)}
+              y={g0 - 2}
+              width={Math.round(zone.to) - Math.round(zone.from)}
+              height={4}
+              fill={g(7)}
+            />
+            {[zone.from, zone.to].map((x, k) => (
+              <g key={k}>
+                <rect x={Math.round(x)} y={g0 - 18} width={1} height={18} fill={g(1)} />
+                <PixelSprite art={PENNANT} colors={{ a: g(1) }} x={Math.round(x) + 1} y={g0 - 18} />
+              </g>
+            ))}
+            {/* The wind flag: its pennant streams the way the wind blows, longer for a stronger one. */}
+            {game.wind !== 0 && (
+              <g>
+                <rect
+                  x={Math.round(zone.from) - 40}
+                  y={g0 - 30}
+                  width={1}
+                  height={30}
+                  fill={g(1)}
+                />
+                {Array.from({ length: 7 }, (_, j) => {
+                  const len = Math.max(1, Math.round(windLen * (1 - Math.abs(j - 3) / 4)));
+                  const pole = Math.round(zone.from) - 40;
+                  return (
+                    <rect
+                      key={j}
+                      x={game.wind > 0 ? pole + 1 : pole - len}
+                      y={g0 - 30 + j}
+                      width={len}
+                      height={1}
+                      fill={g(2)}
+                    />
+                  );
+                })}
+              </g>
+            )}
+          </g>
           {/* The rock at the end of the run-up. */}
-          <path
-            d={`M${CC.rockX} ${g0} l2 -6 l5 -3 l6 2 l3 7z`}
-            fill={g(1)}
-            stroke={g(0)}
-            strokeWidth={0.5}
+          <image
+            href={ROCK.href}
+            x={CC.rockX}
+            y={ROCK.y}
+            width={ROCK.w}
+            height={ROCK.h}
+            style={PIXELATED}
           />
           {/* The waiting hikers and the jumper. */}
-          {waiting.map((h, k) => (
-            <HikerFigure key={h.id} hiker={h} x={CC.startX - 14 - k * 14} y={g0} scale={1.6} />
-          ))}
+          {waiting
+            .map((h, k) => ({ h, k }))
+            .reverse()
+            .map(({ h, k }) => {
+              const p = hikerAt(CC.startX - 14 - k * 14, g0);
+              return <PixelHiker key={h.id} hiker={h} x={p.x} y={p.y} />;
+            })}
           {who && playing(game.turns) && (
-            <g transform={`rotate(${jumper.tilt} ${jumper.x} ${jumper.y})`}>
-              <HikerFigure
-                hiker={byId(who)}
-                x={jumper.x}
-                y={jumper.y}
-                pose={jumper.pose}
-                scale={1.8}
-              />
+            <g>
+              {/* Running: speed lines behind, dust off the heels (the mock-up's). */}
+              {striding && game.speed > 0.25 && (
+                <g shapeRendering="crispEdges">
+                  {[0, 1, 2, 3].map((k) => (
+                    <rect
+                      key={`l${k}`}
+                      x={at.x - 24 - k * 4}
+                      y={at.y + 8 + k * 5}
+                      width={14 - k * 2}
+                      height={1}
+                      fill={g(6)}
+                    />
+                  ))}
+                  {(
+                    [
+                      [-4, 30],
+                      [-8, 29],
+                      [-11, 31],
+                    ] as const
+                  ).map(([dx, dy], k) => (
+                    <rect
+                      key={`d${k}`}
+                      x={at.x + dx}
+                      y={at.y + dy}
+                      width={2}
+                      height={2}
+                      fill={g(7)}
+                    />
+                  ))}
+                </g>
+              )}
+              <g
+                transform={
+                  jumper.tilt
+                    ? `rotate(${reduced ? 80 : jumper.tilt} ${Math.round(jumper.x)} ${Math.round(jumper.y)})`
+                    : undefined
+                }
+              >
+                <PixelHiker hiker={byId(who)} x={at.x} y={at.y} armUp={jumper.armUp} />
+              </g>
             </g>
           )}
-          {/* The prompt: an ↑ key over the runner, its ring closing on the rock. */}
+          {/* The prompt: the jump key over the runner, its ring closing as they reach the rock. */}
           {slow && (
             <g>
-              <circle
-                cx={game.x}
-                cy={g0 - 44}
-                r={9 + 14 * ring}
-                fill="none"
-                stroke={RED}
-                strokeWidth={1.2}
+              <PixelSprite
+                art={ringRows(ringR)}
+                colors={{ o: g(1) }}
+                x={key.cx - ringR}
+                y={key.cy - ringR}
               />
-              <rect
-                x={game.x - 8}
-                y={g0 - 52}
-                width={16}
-                height={16}
-                rx={2}
-                fill={g(9)}
-                stroke={g(0)}
-                strokeWidth={1}
+              <PixelSprite
+                art={ringRows(KEY_RING.inner)}
+                colors={{ o: g(5) }}
+                x={key.cx - KEY_RING.inner}
+                y={key.cy - KEY_RING.inner}
               />
-              <text
-                x={game.x}
-                y={g0 - 40}
-                fontSize={10}
-                textAnchor="middle"
-                fill={g(0)}
-                fontFamily="var(--font-pixel)"
-              >
-                ↑
-              </text>
+              <PixelSprite
+                art={rrectRows(14, 14, 3)}
+                colors={{ f: g(9), o: g(1) }}
+                x={key.cx - 7}
+                y={key.cy - 7}
+              />
+              <PixelSprite art={UP_ARROW} colors={{ a: g(1) }} x={key.cx - 2} y={key.cy - 3} />
             </g>
           )}
           {game.stage === 'landed' && game.landing === 'over' && st > 0.5 && (
-            <ellipse
-              cx={game.landX}
-              cy={SEA_Y}
-              rx={4 + st * 8}
-              ry={1.5 + st}
-              fill="none"
-              stroke={g(9)}
-              strokeWidth={1}
+            <PixelSprite
+              art={ellipseRows(2 * splash + 1, 2 * Math.round(1.5 + st) + 1, { fill: false })}
+              colors={{ o: g(9) }}
+              x={Math.round(game.landX) - splash}
+              y={SEA_Y - Math.round(1.5 + st)}
             />
           )}
         </g>
@@ -324,28 +399,35 @@ export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: 
             strokeWidth={18}
           />
         )}
-        {/* The speed bar. */}
+        {/* The speed gauge (the mock-up's): ten segments, lit from the bottom. */}
         {showSpeed && (
-          <g>
-            <rect
-              x={296}
-              y={40}
-              width={10}
-              height={70}
-              fill={g(6)}
-              stroke={g(1)}
-              strokeWidth={0.75}
+          <g data-gauge={lit}>
+            <image
+              href={GAUGE.href}
+              x={GAUGE.x}
+              y={GAUGE.y}
+              width={GAUGE.w}
+              height={GAUGE.h}
+              style={PIXELATED}
             />
-            <rect
-              x={296}
-              y={40 + 70 * (1 - game.speed)}
-              width={10}
-              height={70 * game.speed}
-              fill={g(1)}
-            />
+            <g shapeRendering="crispEdges">
+              {Array.from({ length: GAUGE_SEGMENTS }, (_, k) => {
+                const b = gaugeSegment(k);
+                return (
+                  <rect
+                    key={k}
+                    x={b.x}
+                    y={b.y}
+                    width={b.w}
+                    height={b.h}
+                    fill={k < lit ? g(3) : g(7)}
+                  />
+                );
+              })}
+            </g>
             <text
-              x={301}
-              y={36}
+              x={GAUGE.x + GAUGE.w / 2}
+              y={33}
               fontSize={4}
               textAnchor="middle"
               fill={g(1)}

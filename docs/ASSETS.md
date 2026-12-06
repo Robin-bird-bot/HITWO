@@ -210,6 +210,10 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
   - `corral/`: `background.png` (the pines and the meadow, fitted to the code's 256 × 160 meadow) and `fence.png` (the fence, over the trampled grass);
   - `hailstorm/`: `background.png` (storm clouds, snowy pines, the snowfield and the hiker's shadow) and `hail-big.png`, `hail-medium.png` and `hail-small.png` (at the logic's radii).
   The moving pieces (ledges, ropes, the elk and fox, snowballs, the crosshair, sparks and streaks) are pixels in code, in each game's own folder.
+- **Trail Gauntlet's, Incoming Bike!'s and Coastal Cliff's new looks** (`50-gallery-mode-fixes-and-new-looks.md`, section 10), drawn by `tools/art/dec6/layers_games3.py` from the mock-ups' scenes (`layers.py` renders them too), at 1 pixel a scene unit in the greens:
+  - `trail-gauntlet/`: `forest` (320 × 240, the trail without its moving pieces), `banner` (the ribbon, 129 × 36), `log-0` to `-3` (the rolling log, 63 × 15), `panel-done`, `-now` and `-next` (the games' row, 20 × 14), and the other games' props: `compass` (71 × 71), `bush` (30 × 22), `rope` (60 × 100) and `branch` (52 × 12).
+  - `incoming-bike/`: `trail` (320 × 240, hills and the trail to the far point; the pines, bikers and hiker are drawn in code).
+  - `coastal-cliff/`: `coast` (640 × 200, sky, sea and sea stacks, panned at half the camera's speed), `cliff` (916 × 89, the cliff top the world's width), `rock` (19 × 10) and `gauge` (the speed gauge's frame, 12 × 70; its 10 segments are drawn in code). The mock-up's far cliff is left out: the game has one cliff.
 
 ## Still missing
 
