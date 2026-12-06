@@ -106,6 +106,12 @@ import {
   validateResolveMinigame,
 } from './challenges/minigame';
 import { applyInfoboard, validateInfoboard } from './challenges/infoboard';
+import {
+  applyClaimCrates,
+  applyPickCrate,
+  validateClaimCrates,
+  validatePickCrate,
+} from './challenges/crates';
 
 /** What can happen while a scavenge is open (plus the debug tools). */
 const SCAVENGE_STEPS = new Set<Action['type']>([
@@ -128,8 +134,14 @@ const STATION_STEPS = new Set<Action['type']>([
   'teach',
   'restAndGo',
   'learnStep',
+  // Crates opened just as the last hiker checked in.
+  'pickCrate',
+  'claimCrates',
   'debug',
 ]);
+
+/** What can happen while reward crates wait (49, section 6): the picks, CONTINUE, a level-up's pick. */
+const CRATE_STEPS = new Set<Action['type']>(['pickCrate', 'claimCrates', 'pickTrait', 'debug']);
 
 export class InvalidActionError extends Error {
   readonly reason: string;
@@ -167,9 +179,13 @@ export function validateAction(state: GameState, action: Action): string | null 
       ? 'Pick from the level-up first.'
       : 'Pick a trait for the Old Photo first.';
   }
+  // Reward crates wait for every pick and CONTINUE.
+  if (state.crates && !CRATE_STEPS.has(action.type)) return 'Pick a crate first.';
   // So does an open challenge.
   const challengeSteps: Action['type'][] = [
     'pickTrait',
+    'pickCrate',
+    'claimCrates',
     'resolveChallenge',
     'resolveMinigameChallenge',
     'resolveMinigameOpportunity',
@@ -302,6 +318,10 @@ export function validateAction(state: GameState, action: Action): string | null 
       return validateTactical(state, action) ?? null;
     case 'pickTrait':
       return pickReason(state, action) ?? null;
+    case 'pickCrate':
+      return validatePickCrate(state, action) ?? null;
+    case 'claimCrates':
+      return validateClaimCrates(state) ?? null;
     case 'endPhase':
     case 'debug':
       return null;
@@ -488,6 +508,12 @@ export function applyAction(state: GameState, action: Action): GameState {
     case 'pickTrait':
       applyPick(draft, action);
       break;
+    case 'pickCrate':
+      applyPickCrate(draft, action);
+      break;
+    case 'claimCrates':
+      applyClaimCrates(draft);
+      break;
     case 'learnStep':
       applyLearn(draft, action);
       break;
@@ -511,8 +537,9 @@ export function applyAction(state: GameState, action: Action): GameState {
   noteXpRows(draft);
   // The Proper Way: tools in that hiker's pack carry an extra use (Phase 10.7).
   syncExtraUses(draft);
-  // Nobody left on the trail and someone checked in: the station opens (or the summit).
-  if (readyToLeave(draft)) finishSection(draft);
+  // Nobody left on the trail and someone checked in: the station opens (or the summit),
+  // once any reward crates are claimed.
+  if (!draft.crates && readyToLeave(draft)) finishSection(draft);
   // The last active hiker passed out or abandoned, or the summit: the hike is over.
   if (!isHikeOver(state) && isHikeOver(draft))
     pushEvent(draft, { kind: 'hikeOver', day: draft.day });

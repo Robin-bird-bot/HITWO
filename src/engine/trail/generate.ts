@@ -47,6 +47,11 @@ export interface SectionOptions {
   usedWonders?: readonly string[];
   /** The difficulty: how many rows, and how many plain tiles hold a challenge (Phase 10.6). */
   difficulty?: DifficultyId;
+  /**
+   * The first biome's first section: no extreme spaces this early
+   * (49-tutorial-gallery-and-rewards.md, section 7).
+   */
+  first?: boolean;
 }
 
 /** How many middle rows a section has at this difficulty. */
@@ -201,10 +206,14 @@ function makeNodes(rng: RngState, biome: BiomeId): TileNode[] {
   return nodes;
 }
 
-function decorate(rng: RngState, tile: Tile, biome: BiomeId): void {
+/** The special spaces a section can have: no extreme ones in the first (49, section 7). */
+const specialsFor = (first: boolean) =>
+  first ? SPECIAL_SPACES.filter((s) => s !== 'extreme') : SPECIAL_SPACES;
+
+function decorate(rng: RngState, tile: Tile, biome: BiomeId, first: boolean): void {
   tile.nodes = makeNodes(rng, biome);
   if (roll(rng, cfg.specialChance)) {
-    tile.special = weightedPick(rng, weightsOf(cfg.specialWeights, SPECIAL_SPACES));
+    tile.special = weightedPick(rng, weightsOf(cfg.specialWeights, specialsFor(first)));
     if (tile.special === 'narrowPath') {
       tile.narrowCapacity = int(rng, cfg.narrowCapacity.min, cfg.narrowCapacity.max);
     }
@@ -327,7 +336,7 @@ export function longestRun(
 
 export function generateSection(
   rng: RngState,
-  { biome, tier, usedWonders = [], difficulty = DEFAULT_DIFFICULTY }: SectionOptions,
+  { biome, tier, usedWonders = [], difficulty = DEFAULT_DIFFICULTY, first = false }: SectionOptions,
 ): Section {
   const rows = layoutRows(rng, middleRowsFor(difficulty));
   const lastRow = rows.length - 1;
@@ -344,7 +353,7 @@ export function generateSection(
   });
 
   const lines = makeLines(rng, rows, biome);
-  for (const tile of middle) decorate(rng, tile, biome);
+  for (const tile of middle) decorate(rng, tile, biome, first);
   addSideFeatures(rng, middle);
   // Wonders are switched off for now (Phase 10.6).
   if (ENABLE_WONDERS) placeWonder(rng, middle, usedWonders);

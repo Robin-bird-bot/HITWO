@@ -213,9 +213,8 @@ describe('special spaces', () => {
     expect(opened).toBeGreaterThan(10);
   });
 
-  it('Challenge space: passing hikers each get an item, Lucky, or double XP', () => {
-    const seen = new Set<string>();
-    for (let seed = 1; seed <= 40; seed++) {
+  it('Challenge space: the hikers who passed get the reward crates, not the old reward', () => {
+    for (let seed = 1; seed <= 10; seed++) {
       const s = fixtureGame({ seed, challenges: true });
       place(s, 'ash', 'L');
       place(s, 'birch', 'L');
@@ -239,20 +238,16 @@ describe('special spaces', () => {
         ),
       );
       const result = after.log.find((e) => e.kind === 'challenge');
-      const ash = result?.kind === 'challenge' ? result.results[0] : undefined;
-      expect(ash?.reward).toBeDefined();
-      if (ash?.reward) seen.add(ash.reward);
-      const r = result?.kind === 'challenge' ? result.results[1] : undefined;
-      expect(r?.reward).toBeUndefined();
-      const xp = hiker(after, 'ash').xp;
-      if (ash?.reward === 'doubleXp') expect(xp).toBe(8);
-      else expect(xp).toBe(4);
-      if (ash?.reward === 'lucky') {
-        expect(hiker(after, 'ash').conditions.map((c) => c.id)).toContain('lucky');
-      }
-      if (ash?.reward === 'item') expect(hiker(after, 'ash').inventory.bag).toHaveLength(1);
+      expect(result?.kind === 'challenge' && result.results.every((r) => !('reward' in r))).toBe(
+        true,
+      );
+      // Only Ash passed: 3 crates, Ash to pick. No double XP, Lucky or item.
+      expect(after.crates).toMatchObject({ pickers: ['ash'], tileId: 'L' });
+      expect(after.crates?.crates).toHaveLength(3);
+      expect(hiker(after, 'ash').xp).toBe(4);
+      expect(hiker(after, 'ash').conditions.map((c) => c.id)).not.toContain('lucky');
+      expect(hiker(after, 'ash').inventory.bag).toHaveLength(0);
     }
-    expect([...seen].sort()).toEqual(['doubleXp', 'item', 'lucky']);
   });
 
   it('Opportunity space: always an opportunity', () => {

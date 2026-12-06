@@ -11,7 +11,8 @@
  *   that this section hasn't used.
  * - Special spaces: Opportunity is always an opportunity; Challenge draws
  *   from the next tier's list (Tier III, with none above, scales ×1.5);
- *   Choice offers two challenges.
+ *   Extreme from 2 or more tiers up (49-tutorial-gallery-and-rewards.md,
+ *   section 7); Choice offers two challenges.
  */
 import { BALANCE } from '../../config/balance';
 import { difficultyOf } from '../../config/difficulty';
@@ -181,6 +182,44 @@ export function tileTier(state: GameState, tile: Tile): number {
 }
 
 /**
+ * How many tiers an extreme space wants on top of the biome's
+ * (49-tutorial-gallery-and-rewards.md, section 7): `minTiers`, then each of
+ * `moreChances` in turn adds one more, the next only if the last hit. Fixed
+ * for the tile, like its rolled tier: from the run's seed, the section and
+ * the tile.
+ */
+export function extremeRoll(state: GameState, tile: Pick<Tile, 'id'>): number {
+  const X = BALANCE.extreme;
+  const rng = seedRng(hash(`${state.seed}|${state.sectionIndex}|${tile.id}|extreme`));
+  let n = X.minTiers;
+  for (const chance of X.moreChances) {
+    if (nextFloat(rng) >= chance) break;
+    n += 1;
+  }
+  return n;
+}
+
+/**
+ * An extreme space's tier (capped at V), and how many tiers it added over
+ * the biome's after the cap (the card's EXTREME · +n TIERS).
+ */
+export function extremeTier(state: GameState, tile: Tile): { tier: number; added: number } {
+  const cap = Math.min(TOP_TIER, BALANCE.extreme.cap);
+  const base = Math.max(1, Math.min(cap, tileTier(state, tile)));
+  const tier = Math.min(cap, base + extremeRoll(state, tile));
+  return { tier, added: tier - base };
+}
+
+/**
+ * The tier a tile's challenge plays at, before the I to V limits: a
+ * challenge space one higher, an extreme space 2 or more higher.
+ */
+export function spaceTier(state: GameState, tile: Tile): number {
+  if (tile.special === 'extreme') return extremeTier(state, tile).tier;
+  return tileTier(state, tile) + (tile.special === 'challenge' ? 1 : 0);
+}
+
+/**
  * Opportunities have one list, written for Tier I: their X ranges scale by
  * TIER_SCALE for each tier above I (Nov 6 update). TODO(wyatt): first guess.
  */
@@ -249,9 +288,10 @@ export function pickForTile(
     return id ? { cardId: id, tier, shownTier, scale: opportunityScale(base) } : undefined;
   }
 
-  if (tile.special === 'challenge') {
-    // The next tier's list (Wyatt, Nov 5); above Tier III it scales.
-    const { tier, scale, shownTier } = playable(base + 1);
+  if (tile.special === 'challenge' || tile.special === 'extreme') {
+    // The next tier's list (Wyatt, Nov 5); an extreme space's 2 or more up
+    // (49, section 7). Above Tier III it scales.
+    const { tier, scale, shownTier } = playable(spaceTier(state, tile));
     const id = pickOne(rng, 'challenge', state, tile, onTile, tier);
     return id ? { cardId: id, tier, shownTier, scale } : undefined;
   }

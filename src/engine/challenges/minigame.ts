@@ -16,6 +16,9 @@
  *    flies each cost the card's `perFly`, pass or fail (47, section 1.3).
  * 5. A passing challenge nobody got past stays face up on the tile; any
  *    other is done, and the tile is clear.
+ * 6. On a challenge space (or an extreme one), the hikers who passed get the
+ *    reward crates (crates.ts; 49-tutorial-gallery-and-rewards.md, section 6).
+ *    Not after SKIP IT: nobody played it.
  *
  * SKIP IT (Gun Bear Attack!) passes everyone without playing.
  */
@@ -34,6 +37,7 @@ import { changeStat } from '../stats';
 import { gainXp } from '../xp';
 import type { GameState, Hiker, HikerId, OpenChallenge, ResourceId } from '../types';
 import { applyEffects, type EffectResult } from './applyEffects';
+import { offerCrates } from './crates';
 import { challengeHikers, shortfallFor } from './resolve';
 import { openNext, revealTile } from './reveal';
 import type { ChallengeDef, MinigameVersion } from './types';
@@ -391,6 +395,13 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
   }
 
   delete state.challenge;
+  // A challenge space's crates come first; tiles landed on wait for them.
+  if (!action.outcome.skipped)
+    offerCrates(
+      state,
+      open,
+      here.filter(passed).map((h) => h.id),
+    );
   for (const e of entered) revealTile(state, e.tileId, e.hikerIds);
   openNext(state);
 }

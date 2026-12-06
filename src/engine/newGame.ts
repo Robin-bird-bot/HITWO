@@ -118,7 +118,7 @@ export function createGame({
   const first = given?.biome ?? biome;
   if (first) runBiomes[0] = first;
   const section = structuredClone(
-    given ?? generateSection(rng, { biome: runBiomes[0] ?? 'meadow', tier }),
+    given ?? generateSection(rng, { biome: runBiomes[0] ?? 'meadow', tier, first: true }),
   );
   const trailhead = section.tiles[section.trailheadId];
   if (trailhead) trailhead.visited = true;
