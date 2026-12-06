@@ -1153,6 +1153,7 @@ export function EndButton({
       <button
         type="button"
         className={styles.end}
+        data-tut="end-phase"
         onClick={onEndPhase}
         data-sound="ui.endPhase"
         aria-label={`End the ${state.phase}. ${sub}.`}

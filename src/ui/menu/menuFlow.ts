@@ -11,11 +11,20 @@ import { SLOT_INDEXES, type SlotIndex, type SlotInfo, type TrailPass } from '../
 import { whenWords } from '../who/passWords';
 
 export type MenuWindow =
-  'modes' | 'slotsContinue' | 'slotsNew' | 'settings' | 'manage' | 'galleryPick' | 'gallery' | null;
+  | 'modes'
+  | 'slotsContinue'
+  | 'slotsNew'
+  | 'settings'
+  | 'manage'
+  | 'galleryPick'
+  | 'gallery'
+  | 'tutorials'
+  | null;
 export type MenuEvent =
   | 'continue'
   | 'singleplayer'
   | 'standard'
+  | 'tutorial'
   | 'settings'
   | 'manage'
   | 'gallery'
@@ -31,7 +40,8 @@ export type MenuEvent =
  * open the Gallery on a tab; the Gallery's BACK returns to the chooser
  * (49-tutorial-gallery-and-rewards.md, section 1.1). The dev-only Minigame
  * testing link goes straight to the Gallery. Back from a new hike's slots
- * returns to the modes.
+ * returns to the modes. How Do You Hike?'s Tutorial opens the Tutorials
+ * window, whose Back returns to the modes (49, section 9.1).
  */
 export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
   switch (event) {
@@ -41,6 +51,8 @@ export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
       return 'modes';
     case 'standard':
       return win === 'modes' ? 'slotsNew' : win;
+    case 'tutorial':
+      return win === 'modes' ? 'tutorials' : win;
     case 'settings':
       return 'settings';
     case 'manage':
@@ -52,7 +64,11 @@ export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
     case 'testing':
       return 'gallery';
     case 'back':
-      return win === 'slotsNew' ? 'modes' : win === 'gallery' ? 'galleryPick' : null;
+      return win === 'slotsNew' || win === 'tutorials'
+        ? 'modes'
+        : win === 'gallery'
+          ? 'galleryPick'
+          : null;
     case 'close':
       return null;
   }
@@ -86,7 +102,7 @@ export const MENU_BUTTONS = [
 
 export type MenuButtonId = (typeof MENU_BUTTONS)[number]['id'];
 
-/** The modes (section 5.1): only Standard plays today. */
+/** The modes (section 5.1): Standard and the Tutorial play today (49, section 9.1). */
 export const MODES = [
   {
     id: 'standard',
@@ -105,8 +121,7 @@ export const MODES = [
     id: 'tutorial',
     name: 'Tutorial',
     color: '#D99A2B',
-    line: 'Short hikes that teach one thing at a time.',
-    soon: true,
+    line: 'Ranger Finn shows you how to hike, one lesson at a time.',
   },
   {
     id: 'custom',

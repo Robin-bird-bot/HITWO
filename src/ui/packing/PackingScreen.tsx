@@ -42,6 +42,7 @@ import { Drawers, Header, PartyRow } from './parts';
 import { CABINET } from './cabinet/skin';
 import { TRAILMATE } from './trailmate/skin';
 import { useDirector } from './useDirector';
+import { emitTut } from '../tutorial/bus';
 import styles from './PackingScreen.module.css';
 
 const SKINS: Readonly<Record<PackingLook, Skin>> = {
@@ -197,6 +198,7 @@ export function PackingScreen({
     setSelected(null);
     setPreview(null);
     const ok = await director.takeTo(reel, hiker, ghostRef.current, from);
+    if (ok) emitTut('pack');
     if (!ok) {
       // It can't go there: it slides back.
       const g = ghostRef.current;
@@ -371,33 +373,38 @@ export function PackingScreen({
           });
         }}
       />
-      <Machine
-        fxRef={fxRef}
-        kit={kit}
-        state={state}
-        view={view}
-        selected={selected}
-        leverOff={leverOff}
-        onPull={pull}
-        reel={reel}
-      />
+      {/* The tutorial's names for the machine and the party (display: contents, no box of its own). */}
+      <div data-tut="pack-machine" style={{ display: 'contents' }}>
+        <Machine
+          fxRef={fxRef}
+          kit={kit}
+          state={state}
+          view={view}
+          selected={selected}
+          leverOff={leverOff}
+          onPull={pull}
+          reel={reel}
+        />
+      </div>
       {view.next && (
         <button type="button" className={cx.next} onClick={() => director.next()}>
           {view.next === 'resources' ? 'NEXT: RESOURCES ▸' : 'START THE HIKE ▸'}
         </button>
       )}
-      <PartyRow
-        skin={skin}
-        state={state}
-        view={view}
-        glowing={glowing}
-        over={over}
-        onHiker={onHiker}
-        onSlotEnter={(el, itemId) => {
-          if (!drag.current) setPreview({ kind: 'item', itemId, at: rectOf(el), hint: false });
-        }}
-        onSlotLeave={() => setPreview(null)}
-      />
+      <div data-tut="pack-party" style={{ display: 'contents' }}>
+        <PartyRow
+          skin={skin}
+          state={state}
+          view={view}
+          glowing={glowing}
+          over={over}
+          onHiker={onHiker}
+          onSlotEnter={(el, itemId) => {
+            if (!drag.current) setPreview({ kind: 'item', itemId, at: rectOf(el), hint: false });
+          }}
+          onSlotLeave={() => setPreview(null)}
+        />
+      </div>
       <canvas ref={canvas} className={styles.fx} width={1600} height={1000} />
       {ghost && (
         <div

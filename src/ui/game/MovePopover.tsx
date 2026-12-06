@@ -92,6 +92,7 @@ export function MovePopover({
   return (
     <div
       className={styles.popover}
+      data-tut="move-pop"
       style={{ left, width: WIDTH, ...position }}
       role="dialog"
       aria-label={`${preview.title} to ${preview.where}`}
@@ -236,6 +237,7 @@ export function MovePopover({
             ref={goRef}
             type="button"
             className={styles.confirm}
+            data-tut="move-go"
             disabled={!allowed}
             onClick={go}
           >

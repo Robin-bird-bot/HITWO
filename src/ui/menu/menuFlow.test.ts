@@ -150,18 +150,22 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
     expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Slot 2: empty"/);
   });
 
-  it('How Do You Hike? lists the five modes, Standard the only one that plays', () => {
+  it('How Do You Hike? lists the five modes; Standard and the Tutorial play', () => {
     const html = renderToStaticMarkup(
       createElement(ModesWindow, {
         passName: 'Wyatt',
         onStandard: () => undefined,
+        onTutorial: () => undefined,
         onClose: () => undefined,
       }),
     );
     expect(html).toContain('SINGLEPLAYER · WYATT');
     expect(html).toContain('How Do You Hike?');
     expect(html).toContain('PICK A SLOT ▶');
-    expect(html.match(/>SOON</g)).toHaveLength(4);
+    // 49, section 9.1: the Tutorial stops saying COMING SOON.
+    expect(html).toContain('PICK A LESSON ▶');
+    expect(html).toContain('Ranger Finn shows you how to hike, one lesson at a time.');
+    expect(html.match(/>SOON</g)).toHaveLength(3);
     expect(html).toContain('DIFFICULTY AND SETTINGS FOR STANDARD COME IN THEIR OWN WINDOW, LATER');
   });
 });

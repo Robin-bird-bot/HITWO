@@ -29,6 +29,7 @@ export function DayPill({ state }: { state: GameState }) {
     <>
       <div
         className={`${styles.pill} ${styles.centered}`}
+        data-tut="day-pill"
         style={{ left: 768, top: 16 }}
         aria-label={`Day ${state.day}, ${PHASE_ICON[state.phase].name}`}
       >
@@ -141,7 +142,7 @@ export function GoalPill() {
 /** The Abundance bar (just the bar in Simple mode), then the party's caps. */
 export function CapsPill({ state }: { state: GameState }) {
   return (
-    <div className={styles.pill} style={{ right: 80, top: 16 }}>
+    <div className={styles.pill} data-tut="caps-pill" style={{ right: 80, top: 16 }}>
       <AbundanceBar level={state.abundance} showNumber={false} width={110} />
       <span className={styles.capsPart} title="Acorn caps: the party purse">
         <Icon name="acorn" size={18} color="#D9A86A" />

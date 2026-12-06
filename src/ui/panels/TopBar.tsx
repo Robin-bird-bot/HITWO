@@ -505,7 +505,7 @@ export function MenuButton({
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   return (
-    <div className={styles.menuWrap}>
+    <div className={styles.menuWrap} data-tut="menu-button">
       <button
         ref={buttonRef}
         type="button"

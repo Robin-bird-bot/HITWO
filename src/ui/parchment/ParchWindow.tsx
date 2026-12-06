@@ -93,6 +93,7 @@ export function ParchConfirm({
   cancelLabel,
   more,
   confirmColor,
+  tut,
   onConfirm,
   onCancel,
 }: {
@@ -105,6 +106,8 @@ export function ParchConfirm({
   more?: { label: string; onPick(): void };
   /** The confirm button's color (DELETE is red). */
   confirmColor?: string;
+  /** The tutorial's name for it (`data-tut`). */
+  tut?: string;
   onConfirm(): void;
   onCancel(): void;
 }) {
@@ -131,6 +134,7 @@ export function ParchConfirm({
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
+        data-tut={tut}
         className={`${styles.parch} ${styles.window} ${styles.confirm}`}
       >
         <h2 className={styles.title}>{title}</h2>

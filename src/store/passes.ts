@@ -88,6 +88,11 @@ export interface PassRecord {
    * spots, each a class or blank (any class).
    */
   teamBuilds: (ClassId | null)[][];
+  /**
+   * The tutorial lessons this pass has finished, by id (49, section 9.1): the
+   * only thing a tutorial changes on a pass.
+   */
+  tutorials: string[];
 }
 
 export type Slots = [SlotInfo | null, SlotInfo | null, SlotInfo | null];
@@ -237,6 +242,10 @@ export function normalizePass(v: unknown): TrailPass | null {
         : [],
       // Passes from before the Team Builder have four empty lineups.
       teamBuilds: readTeamBuilds(r.teamBuilds),
+      // Passes from before the tutorial have finished no lessons.
+      tutorials: Array.isArray(r.tutorials)
+        ? [...new Set(r.tutorials.filter((g): g is string => typeof g === 'string'))]
+        : [],
     },
     caps: { gold: num(caps.gold), prism: num(caps.prism) },
     patches: Array.isArray(v.patches)
@@ -324,6 +333,7 @@ const freshRecord = (): PassRecord => ({
   seenCards: [],
   unlocked: [],
   teamBuilds: readTeamBuilds(undefined),
+  tutorials: [],
 });
 
 export type PassResult =
@@ -591,6 +601,12 @@ export function setTeamBuilds(
   builds: readonly (readonly (ClassId | null)[])[],
 ): TrailPass {
   return { ...pass, record: { ...pass.record, teamBuilds: readTeamBuilds(builds) } };
+}
+
+/** A tutorial lesson was finished on this pass (49, section 9.1). The same pass when it had been. */
+export function finishLesson(pass: TrailPass, lessonId: string): TrailPass {
+  if (pass.record.tutorials.includes(lessonId)) return pass;
+  return { ...pass, record: { ...pass.record, tutorials: [...pass.record.tutorials, lessonId] } };
 }
 
 /** How many of the pass's slots hold a hike. */

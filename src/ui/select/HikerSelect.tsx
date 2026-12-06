@@ -72,6 +72,7 @@ import { ParchConfirm } from '../parchment/ParchWindow';
 import { PreviewLayer } from '../preview/PreviewLayer';
 import { useStage } from '../stage/StageContext';
 import { PathsWindow } from './PathsWindow';
+import { emitTut } from '../tutorial/bus';
 import { EMPTY_BUILDS, noneFit, pickTeam, type Lineup, type TeamBuilds } from './teamBuilder';
 import { TeamBuilderWindow } from './TeamBuilderWindow';
 import styles from './HikerSelect.module.css';
@@ -244,6 +245,13 @@ function SelectScreen({
     () => remembered?.party.map((id) => (id && isOpen(id) ? id : null)) ?? EMPTY_PARTY,
   );
   const [starts, setStarts] = useState<Starts>(remembered?.starts ?? {});
+  // The tutorial waits for a hiker put in a spot (49, section 9.6, 1.3).
+  const filled = party.filter(Boolean).length;
+  const filledBefore = useRef(filled);
+  useEffect(() => {
+    if (filled > filledBefore.current) emitTut('placeHiker');
+    filledBefore.current = filled;
+  }, [filled]);
   /** A card from BY STARTING TRAIT brings its start along. */
   const withStart = (hikerId: string, start?: string) => {
     if (start) setStarts((s) => ({ ...s, [hikerId]: start }));
@@ -286,6 +294,7 @@ function SelectScreen({
     const pick = pickTeam(lineup, isOpen, Math.random);
     setParty(pick.party);
     setStarts(pick.starts);
+    emitTut('pickTeam');
     const lines = [...new Set(pick.missing.map((m) => noneFit(m.cls)))];
     if (lines.length) setTeamNote((t) => ({ lines, n: (t?.n ?? 0) + 1 }));
   };
@@ -318,6 +327,7 @@ function SelectScreen({
     sfx('ui.unlock');
     const done = () => {
       onUnlock(id);
+      emitTut('unlock', id);
       setUnlocking(null);
       setJoined((j) => ({ text: `${nameOf(id)} has joined your hikers!`, n: (j?.n ?? 0) + 1 }));
     };
@@ -498,6 +508,7 @@ function SelectScreen({
           <button
             type="button"
             className={styles.random}
+            data-tut="random-button"
             disabled={!party.includes(null)}
             onClick={() => {
               const next = fillRandom(party, Math.random, isOpen);
@@ -512,7 +523,10 @@ function SelectScreen({
             className={styles.random}
             data-team-builder
             data-tut="team-button"
-            onClick={() => setTeamOpen(true)}
+            onClick={() => {
+              setTeamOpen(true);
+              emitTut('teamOpen');
+            }}
           >
             TEAM BUILDER
           </button>
@@ -522,6 +536,7 @@ function SelectScreen({
             aria-pressed={keyMode}
             aria-label="Keys: infinite. Pick a locked hiker to unlock."
             data-keys
+            data-tut="keys-button"
             onClick={() => setKeyMode((k) => !k)}
           >
             <KeyIcon />
@@ -552,7 +567,7 @@ function SelectScreen({
           </button>
         </div>
 
-        <div className={styles.spots}>
+        <div className={styles.spots} data-tut="party-spots">
           {party.map((id, i) => (
             <Spot
               key={i}
@@ -582,7 +597,7 @@ function SelectScreen({
           ))}
         </div>
 
-        <div className={styles.listBar} data-grouped={grouped || undefined}>
+        <div className={styles.listBar} data-tut="list-bar" data-grouped={grouped || undefined}>
           <h2 className={styles.listTitle}>
             HIKERS <small>· {pickCount(ROSTER, showLocked, lock)}</small>
           </h2>
@@ -631,12 +646,13 @@ function SelectScreen({
         <div
           ref={listRef}
           className={styles.list}
+          data-tut="hiker-list"
           data-removing={removing || undefined}
           data-grouped={grouped || undefined}
           onScroll={followScroll}
         >
           {grouped && (
-            <div ref={stripRef} className={styles.strip}>
+            <div ref={stripRef} className={styles.strip} data-tut="category-strip">
               {categories.map((c) => (
                 <CategoryChip
                   key={c.key}
@@ -718,6 +734,7 @@ function SelectScreen({
             title={`Use a key to unlock ${nameOf(asking)}?`}
             confirmLabel="UNLOCK"
             cancelLabel="CANCEL"
+            tut="unlock-ask"
             confirmColor="#2E7D6B"
             onConfirm={() => unlockNow(asking)}
             onCancel={() => setAsking(null)}
@@ -1496,6 +1513,7 @@ function LiftedCard({
 
   const turnBy = (d: -1 | 1) => {
     sfx('select.flip');
+    emitTut('flipCard', lifted.hikerId);
     setTurn((t) => t + d * 180);
   };
   const sideOf = (e: { clientX: number; target: EventTarget }, card: HTMLElement) => {
@@ -1522,6 +1540,7 @@ function LiftedCard({
       <div
         ref={boxRef}
         className={styles.liftBox}
+        data-tut="lifted-card"
         data-side={(!leaving && side) || undefined}
         style={
           {

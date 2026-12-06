@@ -15,18 +15,23 @@ const C = BALANCE.run.clock;
 
 export function useRunClock(
   state: GameState,
+  /** The tutorial's hike: no clock at all (it would replace the real hike's). */
+  off: boolean,
   minigame: { key: string; name: string; tier: number } | null,
 ): void {
-  const { seed, sectionIndex: section } = state;
+  const { sectionIndex: section } = state;
+  // Off: a seed no clock has (NaN equals nothing), so nothing below touches the kept one.
+  const seed = off ? NaN : state.seed;
   const difficulty = state.difficulty ?? DEFAULT_DIFFICULTY;
-  const over = isHikeOver(state);
+  const over = off || isHikeOver(state);
 
   // This run's clock: picked up where it was, or a new one for a new run.
   useEffect(() => {
+    if (off) return;
     const c = runClockStore.get();
     if (!c || c.seed !== seed || (c.ended && !over))
       runClockStore.set(freshClock(seed, difficulty));
-  }, [seed, difficulty, over]);
+  }, [off, seed, difficulty, over]);
 
   // Played time, while the page is in view.
   const sectionRef = useRef(section);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { audio, sfx } from './audio/engine';
 import { music } from './audio/musicPlayer';
 import { useAmbience } from './audio/useAmbience';
@@ -17,6 +17,9 @@ import { WhiteFlash } from './ui/menu/WhiteFlash';
 import { whiteFlash } from './ui/menu/flashStore';
 import { menuReady, preloadMenu } from './ui/menu/menuMaps';
 import { MenuScreen } from './ui/menu/MenuScreen';
+import type { MenuWindow } from './ui/menu/menuFlow';
+import { TutorialApp } from './ui/tutorial/TutorialApp';
+import { startTutorial, type Tutorial } from './ui/tutorial/controller';
 import { WhosHiking } from './ui/who/WhosHiking';
 import { useHash } from './ui/app/useHash';
 import { DebugItems } from './ui/debug/DebugItems';
@@ -45,6 +48,7 @@ import { Spotlight } from './ui/transition/Spotlight';
 import { spotlight } from './ui/transition/transition';
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
+const noSubscribe = () => () => undefined;
 
 /** The song while switching passes from the menu: 8 dB down (46, section 2.9). */
 const SWITCH_DUCK = Math.pow(10, BALANCE.ui.who.duckWhenSwitching / 20);
@@ -90,19 +94,31 @@ function Screens() {
   const packingLook = usePackingLook();
   /** Just in from the title or packing: the hike opens on its loading screen. */
   const [entering, setEntering] = useState(false);
+  /**
+   * The tutorial (49, section 9): a single lesson or Full Tutorial, the
+   * screen it shows, and the menu's window when it's left (the Tutorials
+   * window, Pick a Trail Slot or none).
+   */
+  const [tutorial, setTutorial] = useState<Tutorial | null>(null);
+  const [menuStart, setMenuStart] = useState<MenuWindow>(null);
+  const tutScreen = useSyncExternalStore(
+    tutorial?.subscribe ?? noSubscribe,
+    () => tutorial?.get().setup.screen ?? null,
+  );
+  const shown = tutScreen ?? screen;
   // The menu sets its biome's ambience, and the game screen its own; Who's Hiking has none (46, section 7).
-  useAmbience(screen === 'menu' || (screen === 'game' && game) ? null : { place: 'none' });
+  useAmbience(shown === 'menu' || (shown === 'game' && game) ? null : { place: 'none' });
 
   // The screen's music (32-audio-system.md, section 5); the hike and minigames set their own.
   // The menu plays its song (45-biome-songs.md); Who's Hiking at launch plays none, and from
   // the menu keeps the song, 8 dB down (46, sections 2.9 and 7).
-  const switching = screen === 'who' && !whoFadeIn;
+  const switching = screen === 'who' && !whoFadeIn && !tutorial;
   useMusic(
-    screen === 'menu' || switching
+    shown === 'menu' || switching
       ? { place: 'title' }
-      : screen === 'select'
+      : shown === 'select'
         ? { place: 'select' }
-        : screen === 'pack'
+        : shown === 'pack'
           ? { place: 'packing', look: packingLook }
           : null,
   );
@@ -144,6 +160,7 @@ function Screens() {
       setPacking(null);
       setSelection(null);
       setEntering(true);
+      setMenuStart(null);
       setScreen('game');
     });
   };
@@ -163,6 +180,7 @@ function Screens() {
     go(() => {
       setNewSlot(slot);
       setSelection(picked);
+      setMenuStart(null);
       setScreen('select');
     });
   /** The end screens' New hike: hiker select for the same slot (46, section 1.1). */
@@ -203,6 +221,7 @@ function Screens() {
     go(() => {
       gameStore.open(active.id, slot);
       setEntering(peek.ok && !isHikeOver(peek.state));
+      setMenuStart(null);
       setScreen('game');
     });
   };
@@ -211,11 +230,32 @@ function Screens() {
     go(() => {
       setWhoFadeIn(false);
       setMenuIntro(false);
+      setMenuStart(null);
       setScreen('who');
+    });
+  /** The Tutorials window's FULL TUTORIAL or a lesson: the tutorial takes over the screens. */
+  const openTutorial = (only: number | null) =>
+    go(() => {
+      if (!active) return;
+      setMenuStart(null);
+      setTutorial(startTutorial(active.id, only));
+    });
+  /** Out of the tutorial, to the menu with this window open (once: the next visit opens on none). */
+  const leaveTutorial = (window: MenuWindow) =>
+    go(() => {
+      tutorial?.stop();
+      setTutorial(null);
+      setMenuStart(window);
+      setMenuIntro(false);
+      setScreen('menu');
     });
   /** Dev only: a hike with test hikers (Phase 10a). */
   const testHikers = (ids: string[]) =>
     ids.flatMap((id) => TEST_HIKERS.find((h) => h.id === id) ?? []);
+
+  if (tutorial && active) {
+    return <TutorialApp tutorial={tutorial} pass={active} onExit={leaveTutorial} />;
+  }
 
   if (screen === 'game' && game) {
     return (
@@ -312,6 +352,8 @@ function Screens() {
         onContinue={continueSlot}
         onNewHike={(slot) => toSelect(slot)}
         onSwitchPass={switchPass}
+        startWindow={menuStart}
+        onTutorial={openTutorial}
         {...(debugEnabled()
           ? {
               testPicker: (

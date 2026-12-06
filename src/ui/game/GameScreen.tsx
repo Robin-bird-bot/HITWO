@@ -129,6 +129,7 @@ import { HikeEnd } from '../summit/HikeEnd';
 import { SummitScreen } from '../summit/SummitScreen';
 import { previewCard, summitPreview, useSummitPreview } from '../summit/summitPreview';
 import { useRunClock } from '../runClock/useRunClock';
+import { emitTut } from '../tutorial/bus';
 import { StationScreen } from '../station/StationScreen';
 import { ScavengeWindow } from '../scavenge/ScavengeWindow';
 import { TakeFly, type Fly } from '../scavenge/TakeFly';
@@ -317,6 +318,7 @@ export function GameScreen({
   onNewHike,
   onTryAgain,
   entering = false,
+  sandbox = false,
 }: {
   state: GameState;
   onQuit(): void;
@@ -326,6 +328,8 @@ export function GameScreen({
   onTryAgain?(): void;
   /** Just in from the title or packing: it opens on the loading screen (36-phase-12b.md, section 2). */
   entering?: boolean;
+  /** The tutorial's hike (49, section 9.3): the run clock stays off (it would replace a real hike's). */
+  sandbox?: boolean;
 }) {
   const { section, hikers } = state;
   // Debug: the end screens with this hike's tally or a sample (43-phase-12f.md, section 12).
@@ -701,6 +705,7 @@ export function GameScreen({
       if (id === selected?.id) setWheelOpen((o) => !o);
       setAbilitiesOpen(false);
       select(id);
+      emitTut('selectHiker', id);
       return;
     }
     const next = toggleInGroup(group, selected?.id ?? null, id);
@@ -864,6 +869,7 @@ export function GameScreen({
   // The run clock (29-core-loop.md, section 9): played time, and each minigame's.
   useRunClock(
     state,
+    sandbox,
     openChallenge && minigame && !autoPass
       ? {
           key: `${openChallenge.tileId}:${openChallenge.cardId}`,
