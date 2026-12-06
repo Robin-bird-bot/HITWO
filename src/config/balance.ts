@@ -6887,21 +6887,107 @@ export const BALANCE = {
       flipSec: 0.45,
     },
 
-    /** Cocoa Counter (9.3): slide hot cocoa down the counters to the cold hikers. */
+    /**
+     * Cocoa Counter, rebuilt (50-gallery-mode-fixes-and-new-looks.md, sections 6 and 12): walk
+     * the aisle, take mugs from the four pots, slide them down the counters to the patrons who
+     * want that kind.
+     */
     cocoaCounter: {
+      /**
+       * By tier: counters, kinds of cocoa and how fast patrons walk (px/s) are section 12's first
+       * guesses (TODO(wyatt)); how often someone comes in (s) and the shift's clock are as before.
+       * `wishes`: how likely each kind of wish is (section 6.4 says which come at which tier;
+       * equal chances are Claude's call, TODO(wyatt)). `several`: how many mugs a "several" wish
+       * wants, fewest to most (Tier V: 2 or 3).
+       */
       tiers: {
-        1: { counters: 3, walk: 14, every: [2.2, 3.2], clockSec: 35 },
-        2: { counters: 3, walk: 17, every: [1.9, 2.8], clockSec: 35 },
-        3: { counters: 4, walk: 19, every: [1.7, 2.5], clockSec: 38 },
-        4: { counters: 4, walk: 22, every: [1.5, 2.2], clockSec: 38 },
-        5: { counters: 4, walk: 25, every: [1.3, 2], clockSec: 40 },
+        1: {
+          counters: 3,
+          kinds: 2,
+          walk: 6,
+          every: [2.2, 3.2],
+          clockSec: 35,
+          wishes: { one: 1, any: 1 },
+          several: [2, 2],
+        },
+        2: {
+          counters: 3,
+          kinds: 2,
+          walk: 7,
+          every: [1.9, 2.8],
+          clockSec: 35,
+          wishes: { one: 1, either: 1, any: 1 },
+          several: [2, 2],
+        },
+        3: {
+          counters: 4,
+          kinds: 3,
+          walk: 8,
+          every: [1.7, 2.5],
+          clockSec: 38,
+          wishes: { one: 1, either: 1, any: 1, several: 1 },
+          several: [2, 2],
+        },
+        4: {
+          counters: 4,
+          kinds: 4,
+          walk: 9,
+          every: [1.5, 2.2],
+          clockSec: 38,
+          wishes: { one: 1, either: 1, any: 1, several: 1 },
+          several: [2, 2],
+        },
+        5: {
+          counters: 5,
+          kinds: 4,
+          walk: 10,
+          every: [1.3, 2],
+          clockSec: 40,
+          wishes: { one: 1, either: 1, any: 1, several: 1 },
+          several: [2, 3],
+        },
       } as Readonly<
         Record<
           MgTier,
-          { counters: number; walk: number; every: readonly [number, number]; clockSec: number }
+          {
+            counters: number;
+            kinds: number;
+            walk: number;
+            every: readonly [number, number];
+            clockSec: number;
+            wishes: Readonly<Partial<Record<'one' | 'either' | 'any' | 'several', number>>>;
+            several: readonly [number, number];
+          }
         >
       >,
+      /** The hiker's walk along the aisle, px/s. TODO(wyatt): section 12's first guess. */
+      walkSpeed: 80,
+      /** Mugs a pot holds. TODO(wyatt): section 12's first guess. */
+      potMax: 6,
+      /** A pot brews 1 mug every this many seconds on its own… TODO(wyatt): section 12's first guess. */
+      brewSec: 3,
+      /** …and every this many while the button is held there. TODO(wyatt): section 12's first guess. */
+      brewHeldSec: 1,
+      /** Mugs in each pot when a shift starts. TODO(wyatt): Claude's call (section 6 doesn't say). */
+      potStart: 1,
+      /** Mugs the tray holds. TODO(wyatt): section 12's first guess. */
+      trayMax: 4,
+      /** The Gallery's sliders go up to these (and the pop-up's bars are this long). Claude's call. */
+      most: { potMax: 8, trayMax: 6 },
+      /** A slid mug's speed, px/s. TODO(wyatt): section 12's first guess (as before). */
       mugSpeed: 110,
+      /** How near a stop (a pot or a counter's end) counts as at it, px along the aisle. */
+      reach: 4,
+      /** A served patron sips this long, then walks back out at `leaveSpeed` px/s. */
+      drinkSec: 0.5,
+      leaveSpeed: 24,
+      /** The most cold patrons at one counter at once. */
+      perCounter: 3,
+      /** The first patron comes in after this long; the shift's last frame stays up this long. */
+      firstSec: 0.6,
+      endSec: 1.6,
+      /** The pop-up's still frame shows the shift this many seconds in, with patrons at the counters. */
+      stillSec: 8,
       misses: 3,
       /** Served this many: a small prize as Morale, then Energy, then more Energy and Morale. */
       served: { small: 4, medium: 8, big: 12 },

@@ -2140,16 +2140,38 @@ export const RACCOON_CARDS: MinigameInfo = {
   settings: [TIER, HIKERS],
 };
 
-/** CocoaCounter (48-hikers-games-and-gallery.md, section 9). */
+/**
+ * CocoaCounter (48-hikers-games-and-gallery.md, section 9; rebuilt in 50, section 6), with
+ * sliders for its two bars: the mugs a pot holds and the mugs the tray holds.
+ */
 export const COCOA_COUNTER: MinigameInfo = {
   id: 'cocoaCounter',
   name: 'Cocoa Counter',
   baseGame: 'Tapper',
   category: 'opportunity',
-  description: 'Slide hot cocoa down the counters before the cold reach the pot.',
+  description: 'Warm up the cold: brew the right cocoa and slide it down the counters.',
   status: 'ready',
   lineUp: true,
-  settings: [TIER, HIKERS],
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'potMax',
+      'Mugs a pot holds',
+      1,
+      B.cocoaCounter.most.potMax,
+      B.cocoaCounter.potMax,
+      '',
+    ),
+    autoRange(
+      'trayMax',
+      'Mugs you can carry',
+      1,
+      B.cocoaCounter.most.trayMax,
+      B.cocoaCounter.trayMax,
+      '',
+    ),
+  ],
 };
 
 /** CampfireSingAlong (48-hikers-games-and-gallery.md, section 9). */
