@@ -37,19 +37,20 @@ describe('who’s locked (3.1)', () => {
     expect(BALANCE.keys.infinite).toBe(true);
   });
 
-  it('every other hiker with Skill Trails is Locked: the spec’s 21', () => {
+  it('every other hiker with Skill Trails is Locked: the spec’s 21, and Muffin (52, section 8)', () => {
     expect(names(withLock('locked'))).toEqual(
       [
         ...['Cody', 'Grandpa Sherman', 'Pearl', 'Brutus', 'Duke', 'Scarlet', 'Hershal'],
         ...['Sinjon', 'Kai', 'Boss & Gracie', 'Loki', 'Coco', 'Catie', 'Melissa', 'Erin'],
         ...['Jackson', 'Anni', 'Ben', 'Madeline', 'Agility Finn', 'Nosework Ellie'],
+        'Muffin',
       ].sort(),
     );
   });
 
   it('WIP is worked out from the trees: every hiker without Skill Trails', () => {
     const wip = withLock('wip');
-    expect(wip).toHaveLength(17);
+    expect(wip).toHaveLength(16);
     expect(wip.every((id) => !TREES_BY_HIKER.has(id))).toBe(true);
     expect(ROSTER.filter((h) => !TREES_BY_HIKER.has(h.id)).map((h) => h.id)).toEqual(wip);
     expect(lockOf('no-such-hiker', [], true)).toBe('wip');
@@ -58,7 +59,7 @@ describe('who’s locked (3.1)', () => {
   it('dev mode opens every Locked hiker, but WIP stay WIP', () => {
     expect(withLock('locked', [], true)).toEqual([]);
     expect(withLock('wip', [], true)).toEqual(withLock('wip'));
-    expect(openHikerIds([], true)).toHaveLength(ROSTER.length - 17);
+    expect(openHikerIds([], true)).toHaveLength(ROSTER.length - 16);
   });
 
   it('a key only opens a Locked hiker', () => {
@@ -72,7 +73,7 @@ describe('who’s locked (3.1)', () => {
   });
 
   it('a pass’s favorite can be any hiker who isn’t WIP', () => {
-    expect(readyHikerIds()).toHaveLength(ROSTER.length - 17);
+    expect(readyHikerIds()).toHaveLength(ROSTER.length - 16);
     expect(readyHikerIds()).toContain('cody');
     expect(readyHikerIds()).not.toContain('pepper');
   });

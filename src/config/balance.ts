@@ -1993,6 +1993,37 @@ export const BALANCE = {
       /** Mouser IV: when Mouser stops one, Coco gains `energy` and the hiker it saved `saved` (levels 1–3). */
       mouserIV: { energy: [1, 1, 2] as readonly number[], saved: [0, 1, 2] as readonly number[] },
     },
+    // ── Muffin (52-gallery-dodge-biome-games-and-muffin.md, sections 8 and 11). ──
+    // The unbracketed numbers are Wyatt's (section 8); the bracketed ones are TODO(wyatt).
+    muffin: {
+      /** TODO(wyatt): 52 §8 and §11, his difficulty, kept at [3] for now. Never shown in the game. */
+      difficulty: 3,
+      /**
+       * Early Cat Gets the Bird: this much Luck in the Morning, and this much
+       * Morale at the start of each Morning (its levels 1–3).
+       */
+      earlyCat: { luck: 1, morale: [0, 1, 2] as readonly number[] },
+      /** Early Cat Gets the Bird II: this many more cards in the Morning, and this many more kept (levels 1–3). */
+      earlyCatII: { cards: [1, 2, 2] as readonly number[], keep: [0, 0, 1] as readonly number[] },
+      /**
+       * Early Cat Gets the Bird III: percentage points added to each card's
+       * chance to be an Item find in the Morning, like Pirate (TODO(wyatt): 52
+       * §8 and §11, [5]); its level 2 raises the Morning's Luck to `luck`.
+       */
+      earlyCatIII: { itemPoints: 5, luck: 2 },
+      /**
+       * Food Finished: when another hiker on Muffin's tile eats a food's last
+       * bite, he gains that bite's Appetite. From level `firstFrom` their first
+       * bite gives him `bite` Appetite; from `everyFrom`, every bite but the last.
+       */
+      foodFinished: { bite: 1, firstFrom: 2, everyFrom: 3 },
+      /**
+       * Restless: night events can't happen to Muffin while his Energy is full
+       * (level 1), or at this much or more (levels 2–4). TODO(wyatt): 52 §8,
+       * Wyatt's 9, 8 and 7 stay as written if his maximum is ever not 10.
+       */
+      restless: { atLeast: [9, 8, 7] as readonly number[] },
+    },
   },
 
   /**

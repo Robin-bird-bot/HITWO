@@ -31,7 +31,7 @@ import { bagSlots } from './inventory';
 import { pushEvent } from './log';
 import { hikersOnTile, isAlone, isSheltered, tileDistance } from './map';
 import { int, pick, roll } from './rng';
-import { changeStat, cureInjuries, shiftStat } from './stats';
+import { changeStat, cureInjuries, shiftStat, statMax } from './stats';
 import { thresholdSources } from './thresholds';
 import { resourceLimit } from './inventory';
 import { boostSources } from './items/boosts';
@@ -309,6 +309,8 @@ export interface QueryContext {
   moveCostFor(hiker: Hiker, toTileId: TileId): StatAmounts | undefined;
   /** Why another hiker's ability can't move this hiker to that tile, if anything (Commander). */
   moveForReason(hiker: Hiker, toTileId: TileId): string | undefined;
+  /** A stat's maximum for a hiker right now: "full" (Restless). */
+  statMax(hiker: Hiker, stat: StatName): number;
 }
 
 /** What an event handler or ability can do. */
@@ -633,7 +635,7 @@ export interface Hooks {
   /** The hiker took a scavenge card (the first, with a Sack) (Jeans, Pajamas). */
   onScavenge?(e: { tileId: TileId }, ctx: EffectContext): void;
   /** Someone on this hiker's tile (them included) ate a bite (Soup Socks). */
-  onTileEat?(e: { eaterId: HikerId; itemId: ItemId }, ctx: EffectContext): void;
+  onTileEat?(e: TileEatEvent, ctx: EffectContext): void;
   /** Moving costs Energy instead of Appetite when Appetite is lower (Trail Shoes). */
   moveWithEnergy?(ctx: QueryContext): boolean;
   /** Move All with this many others: they keep their action (Lifted Boots). */
@@ -893,10 +895,31 @@ export interface Hooks {
   dodgeSpeed?(e: { target: Hiker; with: boolean }, ctx: QueryContext): number | undefined;
   /** Dec 5 (Truffle Food): recipes this hiker's steps teach. */
   stepRecipes?(ctx: QueryContext): readonly StepRecipe[] | undefined;
+  // ── Dec 6 (52-gallery-dodge-biome-games-and-muffin.md, section 8) ──
+  /**
+   * A gain to this stat goes to another stat instead, 1 for 1, up to that
+   * stat's maximum (Catsumer: Appetite as Energy). Losses aren't changed.
+   */
+  gainsAs?(stat: StatName, ctx: QueryContext): StatName | undefined;
 }
 
-/** What a night event does that a guard can stop (Mouser). */
-export type NightGuard = 'resources' | 'items' | 'injuries' | 'conditions';
+/**
+ * What a night event does that a guard can stop (Mouser), or `everything`:
+ * no night event can happen to the hiker at all (Restless).
+ */
+export type NightGuard = 'resources' | 'items' | 'injuries' | 'conditions' | 'everything';
+
+/**
+ * Someone ate (onTileEat). Dec 6 (Food Finished): each bite eaten this time,
+ * in order (2 with Food Fiend): the food's first bite, its last (the food is
+ * gone after it), and the Appetite the food gave for it, with what's recorded
+ * on its card but before the eater's own sources.
+ */
+export interface TileEatEvent {
+  eaterId: HikerId;
+  itemId: ItemId;
+  bites?: readonly { first: boolean; last: boolean; appetite: number }[];
+}
 
 /**
  * A recipe a step teaches (Nosework Ellie's Truffle Food): a type's deal, like
@@ -1603,6 +1626,7 @@ export function queryContext(state: GameState, self: Hiker): QueryContext {
     memo: (hiker, key) => hiker.abilityUses[`memo:${key}`]?.count,
     moveCostFor: (hiker, toTileId) => moveCost(state, hiker.id, toTileId),
     moveForReason: (hiker, toTileId) => movedForReason(state, hiker, toTileId),
+    statMax: (hiker, stat) => statMax(state, hiker, stat),
   };
 }
 
@@ -2116,12 +2140,13 @@ export function guardNight(
   target: Hiker,
   does: readonly NightGuard[],
 ): { guard: Hiker; trait: string } | undefined {
-  if (!does.length) return undefined;
+  // `everything` (Restless) stops any outcome, even one that does nothing a guard names.
+  const stops = (g: NightGuard) => g === 'everything' || does.includes(g);
   for (const guard of state.hikers) {
     if (guard.status !== 'active') continue;
     const ctx = queryContext(state, guard);
     const source = effectSourcesFor(state, guard).find((s) =>
-      s.hooks.guardsNight?.(target, ctx)?.some((g) => does.includes(g)),
+      s.hooks.guardsNight?.(target, ctx)?.some(stops),
     );
     if (!source) continue;
     const ectx = effectContext(state, guard);
@@ -2739,6 +2764,23 @@ export function adjustStatChange(state: GameState, hiker: Hiker, q: StatChangeQu
   return blocked && delta < 0 ? 0 : delta;
 }
 
+/**
+ * Where a gain to this stat goes instead, and the source that sends it there
+ * (Catsumer: Appetite as Energy). The first source that says wins.
+ */
+export function gainRedirect(
+  state: GameState,
+  hiker: Hiker,
+  stat: StatName,
+): { stat: StatName; source: string } | undefined {
+  const ctx = queryContext(state, hiker);
+  for (const source of effectSourcesFor(state, hiker)) {
+    const to = source.hooks.gainsAs?.(stat, ctx);
+    if (to && to !== stat) return { stat: to, source: source.name };
+  }
+  return undefined;
+}
+
 /** Every change the hiker's sources make to a stat's maximum. */
 export function statMaxModifiers(
   state: GameState,
@@ -2838,13 +2880,22 @@ export function fireScavenge(state: GameState, hiker: Hiker, tileId: TileId): vo
   for (const source of effectSourcesFor(state, hiker)) source.hooks.onScavenge?.({ tileId }, ctx);
 }
 
-/** Someone ate a bite: every hiker on their tile hears of it (Soup Socks). */
-export function fireTileEat(state: GameState, eater: Hiker, itemId: ItemId): void {
+/**
+ * Someone ate a bite: every hiker on their tile hears of it (Soup Socks), and
+ * which bites they were (Food Finished).
+ */
+export function fireTileEat(
+  state: GameState,
+  eater: Hiker,
+  itemId: ItemId,
+  bites?: TileEatEvent['bites'],
+): void {
+  const e: TileEatEvent = { eaterId: eater.id, itemId, ...(bites ? { bites } : {}) };
   for (const hiker of hikersOnTile(state, eater.tileId)) {
     if (hiker.status !== 'active') continue;
     const ctx = effectContext(state, hiker);
     for (const source of effectSourcesFor(state, hiker)) {
-      source.hooks.onTileEat?.({ eaterId: eater.id, itemId }, ctx);
+      source.hooks.onTileEat?.(e, ctx);
     }
   }
 }

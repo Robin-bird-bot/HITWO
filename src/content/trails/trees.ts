@@ -29,6 +29,7 @@ import { NOSE_FOR_TROUBLE } from './noseForTrouble';
 import { TREES_DEC5_A } from './treesDec5a';
 import { TREES_DEC5_B } from './treesDec5b';
 import { TREES_DEC5_C } from './treesDec5c';
+import { TREES_DEC6 } from './treesDec6';
 
 export * from './treeKit';
 
@@ -2027,6 +2028,8 @@ export const HIKER_TREES: readonly HikerTrees[] = [
   ...TREES_DEC5_A,
   ...TREES_DEC5_B,
   ...TREES_DEC5_C,
+  // Dec 6 (52-gallery-dodge-biome-games-and-muffin.md, section 8): Muffin.
+  ...TREES_DEC6,
 ];
 
 export const TREES_BY_HIKER: ReadonlyMap<string, HikerTrees> = new Map(
