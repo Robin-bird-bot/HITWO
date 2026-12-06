@@ -331,6 +331,10 @@ export function cuesFor(
         addOnce('map.pin');
         addOnce('res.capsSpend');
         break;
+      // The Overlook's reveal spreads the paint (51, section 6.3): the map's reveal, as the hiker lands.
+      case 'overlook':
+        if (e.tileIds.length) addOnce('map.reveal', walkSec);
+        break;
       case 'signLook': {
         // A Trail Sign shows its tiles (51, section 6.2): the reveal, then a
         // pop for each tile as its icon pops in, a step higher each time.

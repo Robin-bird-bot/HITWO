@@ -126,7 +126,14 @@ export const SPECIAL_LOOK: Record<SpecialSpace, SpecialLook> = {
     fg: '#F7F1E4',
     tip: 'Campsite: a sheltered place to sleep.',
   },
-  overlook: { name: 'Overlook', icon: 'binoculars', bg: '#3E7FA8', fg: '#F7F1E4', tip: 'Overlook' },
+  // 51, section 6.3: the doc's sentence.
+  overlook: {
+    name: 'Overlook',
+    icon: 'binoculars',
+    bg: '#3E7FA8',
+    fg: '#F7F1E4',
+    tip: 'Overlook: reveals every tile connected to it.',
+  },
   narrowPath: {
     name: 'Narrow Path',
     icon: 'users',

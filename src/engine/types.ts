@@ -176,6 +176,8 @@ export interface Tile {
    * when the biome is made, from tiles with a card.
    */
   signTargets?: TileId[];
+  /** An Overlook someone has looked out from: it reveals its neighbors once (51, section 6.3). */
+  overlooked?: true;
   /** A Camping Lamp keeps watch here tonight. */
   lampTonight?: true;
   nodes: TileNode[];
@@ -1806,6 +1808,12 @@ export type GameEventBody =
    * Hikers arrived on a Trail Sign (51, section 6): the cards it shows, so
    * their posters count as seen. A look, not a reveal; no trail log line.
    */
+  /**
+   * A hiker landed on an Overlook for the first time: every tile connected to
+   * it was revealed, as if Scouted (51, section 6.3). `tileIds` are the tiles
+   * that showed something new.
+   */
+  | { kind: 'overlook'; hikerId: HikerId; tileId: TileId; tileIds: TileId[] }
   | {
       kind: 'signLook';
       tileId: TileId;

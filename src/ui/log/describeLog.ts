@@ -411,6 +411,15 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
         lines.push({ id: e.id, text, tone: 'scavenge' });
         break;
       }
+      case 'overlook': {
+        const n = e.tileIds.length;
+        lines.push({
+          id: e.id,
+          text: `${name(e.hikerId)} looked out from the Overlook: ${n} tile${n === 1 ? '' : 's'} revealed.`,
+          tone: 'challenge',
+        });
+        break;
+      }
       case 'scouted': {
         const item = ITEMS[e.itemId]?.name ?? 'A scouting tool';
         const n = e.tileIds.length;
