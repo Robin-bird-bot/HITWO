@@ -1563,3 +1563,48 @@
     animation: none;
   }
 }
+
+/* The Team Builder's note for a spot nobody could fill (49, section 4.3). */
+.teamNote {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  top: 470px;
+  transform: translateX(-50%);
+  padding: 10px 22px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: #c1502e;
+  color: #ffffff;
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  animation: teamNoteIn 3.2s ease-out both;
+}
+
+@keyframes teamNoteIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+  8%,
+  85% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .teamNote {
+    animation: none;
+  }
+}

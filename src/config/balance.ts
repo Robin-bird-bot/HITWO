@@ -8,6 +8,7 @@
  */
 import type {
   BiomeId,
+  ClassId,
   LineKind,
   NodeType,
   Rarity,
@@ -176,6 +177,20 @@ export const BALANCE = {
   keys: {
     openFromStart: ['mom', 'wyatt', 'finn', 'ellie', 'gdog', 'grandpaWink'] as readonly string[],
     infinite: true,
+  },
+
+  /**
+   * The Team Builder (49-tutorial-gallery-and-rewards.md, section 4.4): the
+   * pre-made lineups, in order Balanced, Explorers, Campers, Thrill-seekers.
+   * Claude's picks; the six starters can fill each one. TODO(wyatt): change any.
+   */
+  teamBuilder: {
+    premade: [
+      ['leader', 'scavenger', 'crafter', 'packer'],
+      ['scout', 'leader', 'follower', 'packer'],
+      ['chef', 'scavenger', 'smith', 'moneymaker'],
+      ['challenger', 'entertainer', 'controller', 'leader'],
+    ] as readonly (readonly ClassId[])[],
   },
 
   /** A Mystery space's roll (47, section 15.6). */

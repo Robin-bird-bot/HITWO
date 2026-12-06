@@ -72,6 +72,8 @@ import { ParchConfirm } from '../parchment/ParchWindow';
 import { PreviewLayer } from '../preview/PreviewLayer';
 import { useStage } from '../stage/StageContext';
 import { PathsWindow } from './PathsWindow';
+import { EMPTY_BUILDS, noneFit, pickTeam, type Lineup, type TeamBuilds } from './teamBuilder';
+import { TeamBuilderWindow } from './TeamBuilderWindow';
 import styles from './HikerSelect.module.css';
 import { turnSideAt, type TurnSide } from './liftSides';
 import {
@@ -141,14 +143,24 @@ export interface Keys {
 
 const NO_KEYS: Keys = { unlocked: [], dev: false, onUnlock: () => undefined };
 
+/** The Team Builder's CUSTOM lineups, kept on the pass (49, section 4.2). */
+export interface Team {
+  builds: TeamBuilds;
+  onSave(builds: TeamBuilds): void;
+}
+
+const NO_TEAM: Team = { builds: EMPTY_BUILDS, onSave: () => undefined };
+
 export function HikerSelect({
   remembered,
   keys = NO_KEYS,
+  team = NO_TEAM,
   onStart,
   onBack,
 }: {
   remembered?: Selection | null;
   keys?: Keys;
+  team?: Team;
   /** The run's hikers, in spot order, in their spot colors. */
   onStart(hikers: HikerSetup[], selection: Selection): void;
   onBack(): void;
@@ -159,6 +171,7 @@ export function HikerSelect({
         <SelectScreen
           remembered={remembered ?? null}
           keys={keys}
+          team={team}
           onStart={onStart}
           onBack={onBack}
         />
@@ -213,11 +226,13 @@ const UNLOCK_MS = 600;
 function SelectScreen({
   remembered,
   keys,
+  team,
   onStart,
   onBack,
 }: {
   remembered: Selection | null;
   keys: Keys;
+  team: Team;
   onStart(hikers: HikerSetup[], selection: Selection): void;
   onBack(): void;
 }) {
@@ -254,6 +269,26 @@ function SelectScreen({
   const [joined, setJoined] = useState<{ text: string; n: number } | null>(null);
   const [wipNote, setWipNote] = useState<{ id: string; n: number } | null>(null);
   const unlockTimers = useRef<number[]>([]);
+  /**
+   * The Team Builder (49, section 4): its window, and the brief note for a
+   * class spot nobody could fill.
+   */
+  const [teamOpen, setTeamOpen] = useState(false);
+  const [teamNote, setTeamNote] = useState<{ lines: string[]; n: number } | null>(null);
+  useEffect(() => {
+    if (!teamNote) return;
+    const t = window.setTimeout(() => setTeamNote(null), 3200);
+    return () => window.clearTimeout(t);
+  }, [teamNote]);
+  /** PICK MY TEAM: the new team replaces the party, each on their spot's class path. */
+  const pickMyTeam = (lineup: Lineup) => {
+    setTeamOpen(false);
+    const pick = pickTeam(lineup, isOpen, Math.random);
+    setParty(pick.party);
+    setStarts(pick.starts);
+    const lines = [...new Set(pick.missing.map((m) => noneFit(m.cls)))];
+    if (lines.length) setTeamNote((t) => ({ lines, n: (t?.n ?? 0) + 1 }));
+  };
   useEffect(() => () => unlockTimers.current.forEach((t) => window.clearTimeout(t)), []);
   useEffect(() => {
     if (!joined) return;
@@ -474,6 +509,15 @@ function SelectScreen({
           </button>
           <button
             type="button"
+            className={styles.random}
+            data-team-builder
+            data-tut="team-button"
+            onClick={() => setTeamOpen(true)}
+          >
+            TEAM BUILDER
+          </button>
+          <button
+            type="button"
             className={styles.keys}
             aria-pressed={keyMode}
             aria-label="Keys: infinite. Pick a locked hiker to unlock."
@@ -653,6 +697,21 @@ function SelectScreen({
           <div key={joined.n} className={styles.joined} role="status">
             {joined.text}
           </div>
+        )}
+        {teamNote && (
+          <div key={teamNote.n} className={styles.teamNote} role="status">
+            {teamNote.lines.map((line) => (
+              <span key={line}>{line}</span>
+            ))}
+          </div>
+        )}
+        {teamOpen && (
+          <TeamBuilderWindow
+            builds={team.builds}
+            onSaveBuilds={team.onSave}
+            onPick={pickMyTeam}
+            onClose={() => setTeamOpen(false)}
+          />
         )}
         {asking && (
           <ParchConfirm

@@ -134,9 +134,11 @@ describe('Hiker Select (3.2, 3.3)', () => {
       }),
     );
 
-  it('KEYS ∞ beside RANDOM', () => {
+  it('KEYS ∞ beside RANDOM (and TEAM BUILDER, section 4.1)', () => {
     const html = screen();
-    expect(html).toMatch(/>RANDOM<\/button><button[^>]*data-keys="true"[^>]*>.*KEYS<svg/);
+    expect(html).toMatch(
+      />RANDOM<\/button><button[^>]*>TEAM BUILDER<\/button><button[^>]*data-keys="true"[^>]*>.*KEYS<svg/,
+    );
     expect(html).toContain('aria-label="Keys: infinite. Pick a locked hiker to unlock."');
   });
 
