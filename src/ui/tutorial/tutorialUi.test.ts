@@ -148,6 +148,21 @@ describe('where the box and the arrow go', () => {
     expect(overlap(box, list)).toBe(0);
   });
 
+  it('over a big window, the box keeps off its bottom (the buttons)', () => {
+    // The scavenge window: nearly the whole stage.
+    const win = { x: 200, y: 90, w: 1200, h: 810 };
+    const box = { ...boxSpot([win]), ...BOX };
+    expect(box.y + BOX.h).toBeLessThan(win.y + (win.h * 2) / 3);
+  });
+
+  it('a revealed card and CLICK TO OPEN under it: the box keeps clear of both', () => {
+    const card = { x: 660, y: 267, w: 280, h: 392 };
+    const hint = { x: 700, y: 690, w: 200, h: 34 };
+    const box = { ...boxSpot([card, hint]), ...BOX };
+    expect(overlap(box, card)).toBe(0);
+    expect(overlap(box, hint)).toBe(0);
+  });
+
   it('the arrow comes from the roomiest side, not the box’s', () => {
     const t = { x: 700, y: 100, w: 200, h: 60 };
     expect(arrowSide(t)).toBe('bottom');

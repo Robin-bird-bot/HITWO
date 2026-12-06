@@ -128,6 +128,7 @@ export function CraftWindow(props: CraftWindowProps) {
         ref={ref}
         className={styles.window}
         data-edge-window="Craft"
+        data-tut="craft-window"
         style={{ '--accent': TYPE_LOOK[type].accent, translate } as CSSProperties}
         data-look={look}
         role="dialog"
@@ -612,7 +613,7 @@ export function PickBody({
         })}
       </div>
       {after ? (
-        <div className={styles.dealSide}>
+        <div className={styles.dealSide} data-tut="craft-go">
           {done ? (
             <Kept
               hiker={hiker}
@@ -628,7 +629,7 @@ export function PickBody({
           )}
         </div>
       ) : (
-        <div className={styles.dealSide}>
+        <div className={styles.dealSide} data-tut="craft-go">
           <span className={styles.flipsWord}>Flips left</span>
           <span className={styles.flipsLeft} aria-live="polite">
             {flipsLeft}

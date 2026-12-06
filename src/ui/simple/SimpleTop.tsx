@@ -50,6 +50,7 @@ export function DayPill({ state }: { state: GameState }) {
           ref={buttonRef}
           type="button"
           className={styles.weatherButton}
+          data-tut="weather"
           aria-label={`Weather: ${today.title.toLowerCase()}. Show the forecast`}
           aria-expanded={weatherOpen}
           onClick={() => setWeatherOpen((o) => !o)}

@@ -213,7 +213,13 @@ export function MinigameFlow({
     MUSIC_LAYER.window,
   );
   return (
-    <div className={styles.flow} data-flow-root="" style={{ '--dim': G.dim } as CSSProperties}>
+    <div
+      className={styles.flow}
+      data-flow-root=""
+      // The tutorial steps aside while a game plays.
+      data-tut-playing={stage !== 'popup' || undefined}
+      style={{ '--dim': G.dim } as CSSProperties}
+    >
       <ChallengePopup
         challenge={challenge}
         info={info}

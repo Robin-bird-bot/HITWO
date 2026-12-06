@@ -22,6 +22,7 @@ export function AbundanceBar({
   return (
     <span
       className={styles.bar}
+      data-tut="abundance"
       role="meter"
       tabIndex={0}
       aria-label="Abundance"

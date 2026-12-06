@@ -53,7 +53,12 @@ export function HikerPicker({
   }, [onClose]);
 
   return (
-    <div className={styles.picker} role="dialog" aria-label="Who learns something new?">
+    <div
+      className={styles.picker}
+      data-tut="hiker-picker"
+      role="dialog"
+      aria-label="Who learns something new?"
+    >
       <h2 className={styles.title}>WHO LEARNS SOMETHING NEW?</h2>
       <p className={styles.sub}>
         {points > 0

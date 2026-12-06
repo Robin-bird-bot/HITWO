@@ -20,6 +20,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import type { MinigameChallenge } from '../../content/minigameChallenges';
 import type { GamePopup, Input } from '../../minigames/popups';
+import { emitTut } from '../tutorial/bus';
 import {
   costText,
   effectOf,
@@ -119,7 +120,7 @@ export function ChallengePopup({
   slots,
   fills,
   packs,
-  onFill,
+  onFill: fillSlot,
   onEmpty,
   skip = false,
   testMode = false,
@@ -161,6 +162,11 @@ export function ChallengePopup({
 }) {
   const win = useRef<HTMLElement>(null);
   const [open, setOpen] = useState<Open | null>(null);
+  // A slot filled: the tutorial's "Prepare one slot" hears it (49, section 9.6).
+  const onFill = (key: string, tile: Tile, effect: string, target?: string) => {
+    fillSlot(key, tile, effect, target);
+    emitTut('prepare');
+  };
   const order = hikers.map((h) => h.id);
   const byId = (id: string) => hikers.find((h) => h.id === id);
   const color = (id: string) => byId(id)?.color ?? '#888';
@@ -272,6 +278,7 @@ export function ChallengePopup({
       <section
         ref={win}
         className={styles.window}
+        data-tut="challenge-popup"
         data-dimmed={dimmed || undefined}
         aria-label={`${challenge.name} ${opportunity ? 'opportunity' : 'challenge'}`}
         aria-hidden={dimmed || undefined}
@@ -289,7 +296,7 @@ export function ChallengePopup({
               <MinigameIcon id={challenge.minigame} size={20} />
             </span>
           </h2>
-          <span className={`${styles.corner} ${styles.cornerRight}`}>
+          <span className={`${styles.corner} ${styles.cornerRight}`} data-tut="popup-who">
             {challenge.who.toUpperCase()}
           </span>
         </header>
@@ -324,8 +331,10 @@ export function ChallengePopup({
               </span>
             </div>
           </div>
-          <h3 className={styles.h}>HOW TO PLAY</h3>
-          <p className={styles.howto}>
+          <h3 className={styles.h} data-tut="popup-how">
+            HOW TO PLAY
+          </h3>
+          <p className={styles.howto} data-tut="popup-how">
             {how.map((p, i) => (p.red ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}
           </p>
           {rules.length > 0 && (
@@ -405,7 +414,7 @@ export function ChallengePopup({
           data-crowded={cards.length >= 6 || undefined}
         >
           {ifFail.length > 0 && (
-            <div className={styles.sec}>
+            <div className={styles.sec} data-tut="popup-fail">
               <h3 className={styles.h}>{opportunity ? 'WHAT YOU WIN' : 'IF YOU FAIL'}</h3>
               <div className={styles.fail}>
                 {ifFail.map((f) => (
@@ -475,7 +484,7 @@ export function ChallengePopup({
             </div>
           )}
           {shownCards.length > 0 && !result && (
-            <div className={styles.sec}>
+            <div className={styles.sec} data-tut="prepare">
               <h3 className={styles.h}>PREPARE</h3>
               <div className={styles.cards}>
                 {shownCards.map((c) => (

@@ -109,13 +109,16 @@ export function CrateScreen({
     >
       <div className={styles.veil} />
       <h2 className={styles.title} data-extreme={offer.extreme || undefined}>
-        {offer.extreme ? 'EXTREME CHALLENGE CLEARED!' : 'CHALLENGE CLEARED!'}
+        <span data-tut="crates">
+          {offer.extreme ? 'EXTREME CHALLENGE CLEARED!' : 'CHALLENGE CLEARED!'}
+        </span>
       </h2>
       <div className={styles.chipRow}>
         {next && (
           <span
             key={next}
             className={styles.chip}
+            data-tut="crates"
             style={{ '--hiker': colorOf(next) } as CSSProperties}
           >
             <HikerPortrait hikerId={next} view="face" className={styles.chipFace} />
@@ -132,6 +135,7 @@ export function CrateScreen({
               key={i}
               type="button"
               className={styles.crate}
+              data-tut="crates"
               style={
                 {
                   '--delay': `${i * T.dropGapMs}ms`,
@@ -161,6 +165,7 @@ export function CrateScreen({
           <button
             type="button"
             className={styles.continue}
+            data-tut="crates"
             autoFocus
             onClick={() => onAction({ type: 'claimCrates' })}
           >

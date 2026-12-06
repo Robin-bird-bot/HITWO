@@ -72,10 +72,14 @@ export function matches(wait: TutWait | undefined, signal: TutSignal): boolean {
   }
   return (
     signal.kind === 'action' &&
-    signal.action === wait.action &&
+    actionsOf(wait).includes(signal.action) &&
     (!wait.hiker || signal.hiker === wait.hiker)
   );
 }
+
+/** The game actions a box waits for: one, or any of a list. */
+export const actionsOf = (wait: Extract<TutWait, { kind: 'action' }>): readonly Action['type'][] =>
+  typeof wait.action === 'string' ? [wait.action] : wait.action;
 
 /** The next box: in the step, the next step, the next subsection, or the end of the lesson. */
 export function advance(lessons: readonly TutLesson[], run: TutRun): TutRun {
