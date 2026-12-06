@@ -309,12 +309,10 @@ const CCL = MG.coastalCliff;
 export const COASTAL_CLIFF_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
-      'Mash to run: the faster you run, the farther you jump. Near the rock the game slows down. **Press ↑ to jump: the later you press, the farther you go, but reach the rock and you trip.** Too short and you go back. Too far and you go over the edge. One hiker at a time.',
+      'Run at the cliff’s edge and jump the gap. **Press left and right in turn to build speed:** pressing the same one twice slows you down. **Jump at the edge:** later goes farther, but don’t trip on the rock.',
     ),
   rules: (s) =>
     rulesOf(
-      CCL.tiers[tierIn(s)].drain < CCL.tiers[2].drain &&
-        line('Your speed drains slower.', 'TIER I'),
       CCL.tiers[tierIn(s)].wind > 0 &&
         line('The flag shows the wind. It pushes your jump.', fromTier(3)),
       CCL.tiers[tierIn(s)].tide > 0 &&
@@ -323,19 +321,22 @@ export const COASTAL_CLIFF_POPUP: GamePopup = {
   controls: [
     {
       action: 'RUN',
+      inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, finger('Tap ◀ ▶')],
+    },
+    {
+      action: 'JUMP',
       inputs: [
-        mouse('Click'),
-        OR,
-        finger('Tap'),
+        ...key('W'),
         OR,
         ...key('SPACE'),
         OR,
-        ...key('A', 'D'),
+        ...key('↑'),
         OR,
-        ...key('←', '→'),
+        mouse('Click'),
+        OR,
+        finger('Tap JUMP'),
       ],
     },
-    { action: 'JUMP', inputs: [...key('↑'), OR, mouse('Click'), OR, finger('Tap')] },
   ],
   chips: () => ['ONE AT A TIME', 'PASSING'],
   ifFail: [

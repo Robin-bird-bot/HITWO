@@ -4,13 +4,14 @@ import { seedRng } from '../../engine/rng';
 import { coastalCliffBot } from './bot';
 import {
   jump,
-  mash,
   newCoastalCliff,
   promptX,
   reach,
   result,
+  stride,
   takeoffQuality,
   tick,
+  tookSameSide,
   zoneAt,
   type CoastalCliffState,
 } from './logic';
@@ -19,11 +20,13 @@ const CC = BALANCE.minigames.coastalCliff;
 const DT = 1 / 120;
 const toReady = (s: CoastalCliffState) => tick(s, CC.introSec + CC.panSec + 0.01);
 
-/** Mashes up to `speed`, then holds it there until the prompt shows. */
+/** The other side from the last press. */
+const other = (s: CoastalCliffState) => (s.lastSide === 'left' ? 'right' : 'left');
+/** Runs (left and right in turn) up to `speed`, then holds it there until the prompt shows. */
 function runAt(s0: CoastalCliffState, speed: number): CoastalCliffState {
   let s = s0;
   for (let k = 0; k < 2000 && s.stage !== 'prompt'; k++) {
-    if (s.speed + CC.pressGain <= speed + 1e-9) s = mash(s);
+    if (s.speed + CC.alternateGain <= speed + 1e-9) s = stride(s, other(s));
     else if (s.stage === 'run') s = { ...s, speed };
     s = tick(s, DT);
   }
@@ -44,33 +47,61 @@ describe('Coastal Cliff: run, then jump', () => {
     s = tick(toReady(s), 2);
     expect(s.stage).toBe('ready');
     expect(s.x).toBe(CC.startX);
-    s = mash(s);
+    s = stride(s, 'right');
     expect(s.stage).toBe('run');
-    expect(s.speed).toBeCloseTo(CC.pressGain);
+    expect(s.speed).toBeCloseTo(CC.alternateGain);
   });
 
-  it('mashing fills the speed bar, and it drains (slower at Tier I)', () => {
-    const one = tick(mash(mash(mash(toReady(newCoastalCliff({ tier: 1 }, ['a'], 1))))), 0.5);
-    const two = tick(mash(mash(mash(toReady(newCoastalCliff({ tier: 2 }, ['a'], 1))))), 0.5);
-    expect(one.speed).toBeCloseTo(3 * CC.pressGain - 0.5 * CC.tiers[1].drain);
-    expect(two.speed).toBeCloseTo(3 * CC.pressGain - 0.5 * CC.tiers[2].drain);
-    expect(CC.tiers[1].drain).toBeLessThan(CC.tiers[2].drain);
-  });
-
-  it('A/D and ← → only count when the side changes', () => {
+  it('left and right in turn build speed, and it falls on its own', () => {
     let s = toReady(newCoastalCliff({ tier: 1 }, ['a'], 1));
-    s = mash(mash(mash(s, 'left'), 'left'), 'right');
-    expect(s.speed).toBeCloseTo(2 * CC.pressGain);
-    s = mash(s);
-    expect(s.speed).toBeCloseTo(3 * CC.pressGain);
+    s = stride(stride(stride(stride(s, 'left'), 'right'), 'left'), 'right');
+    expect(s.speed).toBeCloseTo(4 * CC.alternateGain);
+    expect(tookSameSide(s)).toBe(false);
+    const later = tick(s, 0.5);
+    expect(later.speed).toBeCloseTo(4 * CC.alternateGain - 0.5 * CC.decayPerSec);
+    // Every tier falls the same.
+    const five = tick(stride(toReady(newCoastalCliff({ tier: 5 }, ['a'], 1)), 'left'), 0.1);
+    expect(five.speed).toBeCloseTo(CC.alternateGain - 0.1 * CC.decayPerSec);
+    // It never goes below 0.
+    expect(tick(s, 60).speed).toBe(0);
   });
 
-  it('near the rock the game slows down and the prompt shows; mashing stops counting', () => {
+  it('the same side twice slows you down and says SLOW DOWN! TAKE TURNS. for a moment', () => {
+    let s = toReady(newCoastalCliff({ tier: 1 }, ['a'], 1));
+    s = stride(stride(stride(s, 'left'), 'right'), 'left');
+    expect(s.speed).toBeCloseTo(3 * CC.alternateGain);
+    s = stride(s, 'left');
+    expect(s.speed).toBeCloseTo(3 * CC.alternateGain - CC.samePenalty);
+    expect(tookSameSide(s)).toBe(true);
+    expect(tookSameSide(tick(s, CC.sameWordSec + 0.01))).toBe(false);
+    // Never below 0, even from a standing start.
+    let t = toReady(newCoastalCliff({ tier: 1 }, ['a'], 1));
+    t = stride(stride(t, 'right'), 'right');
+    expect(t.speed).toBe(0);
+    expect(t.stage).toBe('run');
+    // And never above 1.
+    let u = toReady(newCoastalCliff({ tier: 1 }, ['a'], 1));
+    for (let k = 0; k < 40; k++) u = stride(u, other(u));
+    expect(u.speed).toBe(1);
+  });
+
+  it('each hiker starts fresh: no speed, no side, no warning', () => {
+    let s = toReady(newCoastalCliff({ tier: 1 }, ['a', 'b'], 1));
+    s = stride(stride(s, 'left'), 'left');
+    expect(tookSameSide(s)).toBe(true);
+    // Trip on the rock, then wait for the next hiker.
+    for (let k = 0; k < 20000 && s.turns.at === 0; k++) s = tick(s, DT);
+    expect(s.turns.at).toBe(1);
+    expect([s.speed, s.lastSide, s.sameAt]).toEqual([0, null, null]);
+  });
+
+  it('near the rock the game slows down and the prompt shows; running stops counting', () => {
     let s = runAt(toReady(newCoastalCliff({ tier: 1 }, ['a'], 1)), 0.5);
     expect(s.stage).toBe('prompt');
     expect(s.x).toBeGreaterThanOrEqual(promptX());
     const held = s.speed;
-    expect(mash(s)).toBe(s);
+    expect(stride(s, other(s))).toBe(s);
+    expect(stride(s, s.lastSide!)).toBe(s);
     // Slowed down: a second moves the jumper only `slowMo` as far.
     const before = s.x;
     s = tick(s, 0.1);
@@ -89,11 +120,13 @@ describe('Coastal Cliff: run, then jump', () => {
     expect(late.landX).toBeCloseTo(reach(late.takeoffX, late.speed, late.quality));
   });
 
-  it('a tap only jumps once the prompt has been up a moment; a key jumps at once', () => {
-    const s = runAt(toReady(newCoastalCliff({ tier: 1 }, ['a'], 1)), 0.5);
-    expect(jump(s, 'tap')).toBe(s);
-    expect(jump(s, 'key').stage).toBe('flight');
-    expect(jump(tick(s, CC.tapLockSec + 0.01), 'tap').stage).toBe('flight');
+  it('the jump only counts in the prompt, and works at once', () => {
+    const ready = toReady(newCoastalCliff({ tier: 1 }, ['a'], 1));
+    expect(jump(ready)).toBe(ready);
+    const running = stride(ready, 'left');
+    expect(jump(running)).toBe(running);
+    const s = runAt(ready, 0.5);
+    expect(jump(s).stage).toBe('flight');
   });
 
   it('missing the prompt trips on the rock: back, like short', () => {
@@ -141,8 +174,12 @@ describe('Coastal Cliff: run, then jump', () => {
       const rng = seedRng(seed);
       for (let k = 0; k < 6000 && !s.over; k++) {
         const move = coastalCliffBot(s, mem, rng);
-        if (move === 'mash') s = mash(s);
         if (move === 'jump') s = jump(s);
+        else if (move) {
+          // Never the same side twice.
+          expect(move).not.toBe(s.lastSide);
+          s = stride(s, move);
+        }
         s = tick(s, DT);
       }
       expect(s.over).toBe(true);

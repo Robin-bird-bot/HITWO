@@ -1938,7 +1938,7 @@ export const COASTAL_CLIFF: MinigameInfo = {
   baseGame: 'Long jump',
   category: 'reaction',
   description:
-    'Mash to run, then jump at the rock onto the goal zone at the cliff’s edge. Short goes back; over the edge is a Fall.',
+    'Press left and right in turn to run, then jump at the rock onto the goal zone at the cliff’s edge. Short goes back; over the edge is a Fall.',
   status: 'ready',
   lineUp: true,
   settings: [
