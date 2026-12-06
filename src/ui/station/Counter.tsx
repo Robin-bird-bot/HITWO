@@ -13,7 +13,7 @@
 import { useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { ASSETS } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
-import type { GameState, ItemOffer, StationSpecialId } from '../../engine';
+import { biomeTier, type GameState, type ItemOffer, type StationSpecialId } from '../../engine';
 import { mergeHandlers } from '../app/mergeHandlers';
 import { useDrag, useDrop, type DropTarget } from '../drag/drag';
 import { canPickUpOffer } from '../drag/dropRules';
@@ -23,6 +23,7 @@ import type { PreviewContent } from '../preview/preview';
 import { Corkboard } from './Corkboard';
 import styles from './Counter.module.css';
 import {
+  ABOVE_TIP,
   goodsIn,
   goodsBelow,
   pips,
@@ -31,6 +32,7 @@ import {
   TAB_NAME,
   tabCounts,
   tagTilt,
+  tierCorner,
   type Good,
   type ShelfTab,
 } from './shelf';
@@ -61,7 +63,7 @@ export function Counter({
   const station = state.station;
   const scroller = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<ShelfTab>('all');
-  const goods = station ? shelfGoods(station) : [];
+  const goods = station ? shelfGoods(station, biomeTier(state)) : [];
   const shown = goodsIn(goods, tab);
   /**
    * The shelf scrolls up and down, two rows in view (44-phase-12g.md, section
@@ -183,6 +185,15 @@ function GoodSlot({
           <GoodIcon good={good} />
         </Previewable>
         <span className={shelf.tag}>
+          {good.tier ? (
+            <span
+              className={shelf.tier}
+              data-above={good.above || undefined}
+              {...(good.above ? { title: ABOVE_TIP } : {})}
+            >
+              {tierCorner(good.tier, good.above)}
+            </span>
+          ) : null}
           <span className={shelf.kind}>{good.label}</span>
           <b className={shelf.name}>{good.name.toUpperCase()}</b>
           <span className={shelf.row}>

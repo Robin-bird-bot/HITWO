@@ -32,7 +32,7 @@ import type {
 } from '../types';
 import { findHiker, mustFindHiker, notActiveReason } from '../actions/common';
 import { blueprintPrice, buyPrice, freeItemAtShop, itemPrice } from './prices';
-import { makeShopItem, pickFrom } from './stock';
+import { isAboveTier, makeShopItem, pickFrom } from './stock';
 
 type MerchantBuy = Extract<Action, { type: 'merchantBuy' }>;
 type Trade = Extract<Action, { type: 'trade' }>;
@@ -59,6 +59,8 @@ function rollMerchant(state: GameState): TrailShop {
   const taken = new Set<ItemId>();
   const bundled = new Set<string>();
   const offers: (ItemOffer | BlueprintOffer | BundleOffer)[] = [];
+  // Its first items roll above the biome's tier (51-past-hikes-pop-up-shops-and-trail-signs.md, section 5).
+  let above = 0;
   for (let i = 0; i < S.merchant.cards; i++) {
     const id = `merchant-${i}`;
     const kind = weightedPick(state.rng, kinds);
@@ -81,9 +83,10 @@ function rollMerchant(state: GameState): TrailShop {
     }
     // An item: like a station's "anything" slot, with its trinket chance.
     const pool = roll(state.rng, S.trinketChance) ? trinkets() : anything();
-    const itemId = pickFrom(state, pool, [], taken);
+    const itemId = pickFrom(state, pool, [], taken, above < S.aboveTier.merchant);
     if (!itemId) continue;
     taken.add(itemId);
+    if (isAboveTier(state, itemId)) above++;
     const item = makeShopItem(state, itemId);
     offers.push({ kind: 'item', id, item, price: itemPrice(itemId, qualityOf(item)) });
   }

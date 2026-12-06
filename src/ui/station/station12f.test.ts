@@ -65,7 +65,9 @@ describe('43 test 4: the shelf', () => {
     const g = shelfGoods(visit)[0]!;
     expect(g.name).toBe('???');
     expect(g.art).toBeUndefined();
-    expect(g.label).toMatch(/^MYSTERY · TIER /);
+    // The tier is in the tag's corner now (51-past-hikes-pop-up-shops-and-trail-signs.md, section 5).
+    expect(g.label).toBe('MYSTERY');
+    expect(g.tier).toBeGreaterThan(0);
   });
 
   it('tags get the table’s tilt and offset by slot, repeating after 12', () => {
