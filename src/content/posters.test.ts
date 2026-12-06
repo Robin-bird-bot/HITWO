@@ -15,7 +15,8 @@ const card = (id: string) => CARDS[id] as ChallengeDef;
 
 describe('49 section 8.1: the posters', () => {
   it('lists every file in posters/, and only those', () => {
-    expect(onDisk).toHaveLength(55);
+    // 55 on Dec 5 (49), 15 more on Dec 6 (50, section 11).
+    expect(onDisk).toHaveLength(70);
     expect([...POSTER_KEYS].sort()).toEqual(onDisk);
   });
 
