@@ -8,12 +8,15 @@
  *   then pans back to the hikers.
  * - **One hiker at a time, run then jump** (as in Mario & Sonic at the
  *   Olympics):
- *   1. Mash (Space, or alternate A/D or ← →, or tap) to fill the speed bar.
- *      It drains a little all the time (slower at Tier I). The first press
- *      starts the run.
+ *   1. Press left and right in turn (A and D, or ← and →) to build speed
+ *      (50-gallery-mode-fixes-and-new-looks.md, section 8). Each press of the
+ *      other side adds speed; the same side twice in a row slows you down;
+ *      and the speed falls a little all the time. The first press starts
+ *      the run.
  *   2. Near the rock at the end of the run-up the game slows down and shows
- *      a key prompt. When you press sets the takeoff point, and how close to
- *      the rock sets the takeoff's quality.
+ *      a key prompt. Jump (W, Space, ↑, a click or a tap): when you press
+ *      sets the takeoff point, and how close to the rock sets the takeoff's
+ *      quality.
  *   3. Miss the prompt: you trip on the rock, the same as short.
  * - **The distance** is speed × the takeoff's quality, from the takeoff
  *   point. From Tier III a crosswind (the flag) pushes the jump; at Tier V
@@ -43,8 +46,8 @@ const CC = BALANCE.minigames.coastalCliff;
 /** `ready`: waiting for the first press. `prompt`: slowed down near the rock. */
 export type Stage = 'intro' | 'ready' | 'run' | 'prompt' | 'flight' | 'landed';
 export type Landing = 'made' | 'short' | 'trip' | 'over';
-/** A mash press: Space and taps have no side; A/D and ← → only count when the side changes. */
-export type MashSide = 'left' | 'right' | null;
+/** A run press: left (A, ←) or right (D, →). */
+export type RunSide = 'left' | 'right';
 
 export interface CoastalCliffState {
   tier: Tier;
@@ -57,8 +60,10 @@ export interface CoastalCliffState {
   wind: number;
   /** The speed bar (0–1); held still once the prompt shows. */
   speed: number;
-  /** The last side mashed (A/D, ← →). */
-  lastSide: MashSide;
+  /** The last side pressed (A/D, ← →). */
+  lastSide: RunSide | null;
+  /** When this hiker last pressed the same side twice (for SLOW DOWN! TAKE TURNS.). */
+  sameAt: number | null;
   /** The jumper's place on the run-up, and where they took off. */
   x: number;
   takeoffX: number;
@@ -109,6 +114,7 @@ function startJumper(s: CoastalCliffState, rng: RngState): CoastalCliffState {
     wind: (nextFloat(rng) * 2 - 1) * w,
     speed: 0,
     lastSide: null,
+    sameAt: null,
     x: CC.startX,
     takeoffX: CC.startX,
     quality: 0,
@@ -130,6 +136,7 @@ export function newCoastalCliff(
     wind: 0,
     speed: 0,
     lastSide: null,
+    sameAt: null,
     x: CC.startX,
     takeoffX: CC.startX,
     quality: 0,
@@ -142,26 +149,31 @@ export function newCoastalCliff(
   };
 }
 
-/** A mash press: more speed (the first one starts the run). Ignored once the prompt shows. */
-export function mash(s: CoastalCliffState, side: MashSide = null): CoastalCliffState {
+/**
+ * A run press (section 8): the other side from last time adds speed, and the
+ * first press starts the run; the same side twice in a row slows you down.
+ * Ignored once the prompt shows.
+ */
+export function stride(s: CoastalCliffState, side: RunSide): CoastalCliffState {
   if (s.over || !playing(s.turns) || (s.stage !== 'ready' && s.stage !== 'run')) return s;
-  if (side !== null && side === s.lastSide) return s;
+  const same = side === s.lastSide;
   return {
     ...s,
     stage: 'run',
     stageTime: s.stage === 'ready' ? 0 : s.stageTime,
-    speed: Math.min(1, s.speed + CC.pressGain),
-    lastSide: side ?? s.lastSide,
+    speed: Math.max(0, Math.min(1, s.speed + (same ? -CC.samePenalty : CC.alternateGain))),
+    lastSide: side,
+    ...(same ? { sameAt: s.time } : {}),
   };
 }
 
-/**
- * The prompt's press: jump from here. `tap`: a click or tap, which only
- * counts once the prompt has been up a moment (so mashing doesn't jump).
- */
-export function jump(s: CoastalCliffState, via: 'key' | 'tap' = 'key'): CoastalCliffState {
+/** Is SLOW DOWN! TAKE TURNS. showing? */
+export const tookSameSide = (s: CoastalCliffState): boolean =>
+  s.sameAt !== null && s.time - s.sameAt < CC.sameWordSec;
+
+/** The prompt's press (W, Space, ↑, a click or a tap): jump from here. */
+export function jump(s: CoastalCliffState): CoastalCliffState {
   if (s.over || !playing(s.turns) || s.stage !== 'prompt') return s;
-  if (via === 'tap' && s.stageTime < CC.tapLockSec) return s;
   const quality = takeoffQuality(s.x);
   return {
     ...s,
@@ -205,7 +217,7 @@ export function tick(s0: CoastalCliffState, dt: number): CoastalCliffState {
       return { ...s, stageTime: t };
     case 'run': {
       const x = s.x + paceAt(s.speed) * dt;
-      const speed = Math.max(0, s.speed - CC.tiers[s.tier].drain * dt);
+      const speed = Math.max(0, s.speed - CC.decayPerSec * dt);
       if (x >= promptX()) return { ...s, stage: 'prompt', stageTime: 0, x, speed };
       return { ...s, stageTime: t, x, speed };
     }

@@ -8,7 +8,12 @@ Standard library only. The scene scripts here are copies of the mock-ups'
 Each layer is drawn on a fresh canvas by the scripts' own helpers, so the game
 matches the mock-ups pixel for pixel. Text is never drawn here: the game keeps
 text in SVG.
+
+Each game's layers can also live in their own `layers_<name>.py` beside this
+file, with a `LAYERS` list like the one below: they're found and rendered too.
 """
+import glob
+import importlib
 import os
 import sys
 
@@ -38,9 +43,19 @@ LAYERS = [
 ]
 
 
+def all_layers():
+    """This file's layers, then each `layers_<name>.py`'s, in name order."""
+    layers = list(LAYERS)
+    for path in sorted(glob.glob(os.path.join(HERE, 'layers_*.py'))):
+        module = importlib.import_module(os.path.splitext(os.path.basename(path))[0])
+        layers += module.LAYERS
+    return layers
+
+
 def render_layers():
-    for folder, name, draw in LAYERS:
+    for folder, name, draw in all_layers():
         path = os.path.join(OUT, folder, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         draw().save(path)
         print(os.path.relpath(path, ROOT))
 

@@ -6489,22 +6489,22 @@ export const BALANCE = {
     },
 
     /**
-     * Coastal Cliff (47, section 8.6; run then jump, 48 section 6.6): mash to
-     * fill the speed bar, then press the prompt at the rock to jump onto the
-     * goal zone at the cliff's edge. By tier: the zone's width (world units),
-     * how fast the speed bar drains (a second; slower at Tier I), the most
-     * wind, and the tide's swing. TODO(wyatt): the run-then-jump numbers
-     * (drain, pressGain, the run's speed, slowMo, the prompt and its worst
-     * takeoff, the world's lengths) are first guesses.
+     * Coastal Cliff (47, section 8.6; run then jump, 48 section 6.6; new
+     * controls, 50 section 8): press left and right in turn to fill the speed
+     * bar, then jump at the rock onto the goal zone at the cliff's edge. By
+     * tier: the zone's width (world units), the most wind, and the tide's
+     * swing. TODO(wyatt): the run-then-jump numbers (the run's speed, slowMo,
+     * the prompt and its worst takeoff, the world's lengths) are first
+     * guesses.
      */
     coastalCliff: {
       tiers: {
-        1: { zone: 90, drain: 0.15, wind: 0, tide: 0 },
-        2: { zone: 75, drain: 0.25, wind: 0, tide: 0 },
-        3: { zone: 62, drain: 0.25, wind: 30, tide: 0 },
-        4: { zone: 52, drain: 0.25, wind: 36, tide: 0 },
-        5: { zone: 42, drain: 0.25, wind: 40, tide: 24 },
-      } as Readonly<Record<MgTier, { zone: number; drain: number; wind: number; tide: number }>>,
+        1: { zone: 90, wind: 0, tide: 0 },
+        2: { zone: 75, wind: 0, tide: 0 },
+        3: { zone: 62, wind: 30, tide: 0 },
+        4: { zone: 52, wind: 36, tide: 0 },
+        5: { zone: 42, wind: 40, tide: 24 },
+      } as Readonly<Record<MgTier, { zone: number; wind: number; tide: number }>>,
       /** The world is wider than the screen; the camera pans across it. */
       worldWidth: 916,
       /** Where each hiker starts their run. */
@@ -6514,8 +6514,18 @@ export const BALANCE = {
       /** The cliff's edge; the zone ends just before it. */
       edgeX: 860,
       edgeMargin: 6,
-      /** Each press (Space, a new side of A/D or ← →, a tap) adds this much speed (0–1). */
-      pressGain: 0.1,
+      /**
+       * Running (50-gallery-mode-fixes-and-new-looks.md, section 8): each press
+       * of the other side (A/D, ← →) adds `alternateGain` to the speed (0–1);
+       * the same side twice in a row takes off `samePenalty`; and the speed
+       * falls by `decayPerSec` a second on its own. TODO(wyatt): the spec's
+       * [+8%], [−15%] and [−20% a second].
+       */
+      alternateGain: 0.08,
+      samePenalty: 0.15,
+      decayPerSec: 0.2,
+      /** How long SLOW DOWN! TAKE TURNS. shows after the same side twice. TODO(wyatt): Claude's call. */
+      sameWordSec: 1,
       /** The run's pace (world units a second): at no speed, and how much more at full speed. */
       runPace: [40, 120] as const,
       /**
@@ -6526,8 +6536,6 @@ export const BALANCE = {
       promptDist: 40,
       slowMo: 0.3,
       worstTakeoff: 0.6,
-      /** A tap only jumps once the prompt has been up this long (real seconds), so mashing doesn't jump. */
-      tapLockSec: 0.15,
       /** A jump at no distance and at full distance (speed × takeoff) lands this far past the takeoff. */
       jump: [152, 652] as const,
       introSec: 1.5,

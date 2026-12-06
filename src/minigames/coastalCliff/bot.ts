@@ -1,18 +1,18 @@
 /**
  * Coastal Cliff's demo bot: picks where on the zone to land and how late to
- * jump, mashes (about 9 presses a second) to hold the speed that lands
- * there, then presses the prompt just before the rock. A little off now and
- * then, like a person.
+ * jump, presses left and right in turn at a steady pace (about 9 a second,
+ * never the same side twice) to hold the speed that lands there, then jumps
+ * just before the rock. A little off now and then, like a person.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { playing } from '../quick/turns';
-import { takeoffQuality, zoneAt, type CoastalCliffState } from './logic';
+import { takeoffQuality, zoneAt, type CoastalCliffState, type RunSide } from './logic';
 
 const CC = BALANCE.minigames.coastalCliff;
 
-export type CoastalCliffMove = 'mash' | 'jump';
+export type CoastalCliffMove = RunSide | 'jump';
 
 export function coastalCliffBot(
   s: CoastalCliffState,
@@ -35,7 +35,7 @@ export function coastalCliffBot(
   const aim = (z.from + z.to) / 2 + (mem.off as number) * (z.to - z.from) - s.wind;
   const takeoff = CC.rockX - late;
   const need = (aim - takeoff - CC.jump[0]) / ((CC.jump[1] - CC.jump[0]) * takeoffQuality(takeoff));
-  if (s.time < (mem.next as number) || s.speed + CC.pressGain / 2 >= need) return null;
+  if (s.time < (mem.next as number) || s.speed + CC.alternateGain / 2 >= need) return null;
   mem.next = s.time + 1 / 9;
-  return 'mash';
+  return s.lastSide === 'left' ? 'right' : 'left';
 }

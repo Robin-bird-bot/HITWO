@@ -4,11 +4,14 @@
  * cliff top from the side, wider than the screen. It opens on the edge and
  * the goal zone, then pans back to the hikers.
  *
- * - **Run:** mash Space (or alternate A/D or ← →, or tap) to fill the speed
- *   bar; the camera follows the runner.
+ * - **Run** (50-gallery-mode-fixes-and-new-looks.md, section 8): press left
+ *   and right in turn (A and D, ← and →, or the ◀ ▶ buttons on a phone) to
+ *   fill the speed bar. The same side twice slows you down and says SLOW
+ *   DOWN! TAKE TURNS. The camera follows the runner.
  * - **Jump:** near the rock the game slows down and the ↑ prompt shows, its
- *   ring closing on the rock. Press ↑ (or W, Enter, a tap) to jump; later is
- *   farther. Reach the rock without jumping and you trip.
+ *   ring closing on the rock. Press W, Space or ↑, or click (JUMP on a
+ *   phone) to jump; later is farther. Reach the rock without jumping and you
+ *   trip.
  * - **Land:** short (or tripped) goes back; past the zone goes over the edge.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -16,14 +19,15 @@ import { BALANCE } from '../../../config/balance';
 import { coastalCliffBot } from '../../../minigames/coastalCliff/bot';
 import {
   jump,
-  mash,
   newCoastalCliff,
   promptX,
   result,
+  stride,
   tick,
+  tookSameSide,
   zoneAt,
   type CoastalCliffState,
-  type MashSide,
+  type RunSide,
 } from '../../../minigames/coastalCliff/logic';
 import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
@@ -31,22 +35,32 @@ import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
+import { coarsePointer } from '../shell/coarse';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
+import { Pad } from '../shell/Pad';
 
 const CC = BALANCE.minigames.coastalCliff;
 const SEA_Y = 178;
 const clampCam = (x: number) => Math.max(0, Math.min(CC.worldWidth - 320, x));
 
-/** Mash keys: Space has no side; A/D and ← → count when the side changes. */
-const MASH_KEYS: Readonly<Record<string, MashSide>> = {
-  ' ': null,
+/** Run keys: press left and right in turn. */
+const RUN_KEYS: Readonly<Record<string, RunSide>> = {
   a: 'left',
   ArrowLeft: 'left',
   d: 'right',
   ArrowRight: 'right',
 };
-const JUMP_KEYS = new Set(['ArrowUp', 'w', 'Enter']);
+/** Jump keys (Enter too, as before). */
+const JUMP_KEYS = new Set(['w', ' ', 'ArrowUp', 'Enter']);
+
+/** The hint (`game:coastal:hint`), and a phone's. */
+const HINT =
+  'PRESS ← → (OR A D) IN TURN TO RUN. W, SPACE OR ↑ TO JUMP. LATER GOES FARTHER, BUT DON’T TRIP ON THE ROCK.';
+const HINT_PHONE =
+  'TAP ◀ ▶ IN TURN TO RUN. TAP JUMP TO JUMP. LATER GOES FARTHER, BUT DON’T TRIP ON THE ROCK.';
+/** The same side twice (`game:coastal:same`). */
+const SAME_SIDE_WORD = 'SLOW DOWN! TAKE TURNS.';
 
 /** The words when a hiker lands. */
 const LANDED: Readonly<Record<string, string>> = {
@@ -58,6 +72,7 @@ const LANDED: Readonly<Record<string, string>> = {
 
 export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
+  const [phone] = useState(coarsePointer);
   const [game, setGame] = useState(() =>
     newCoastalCliff(
       { tier, ...(typeof settings.zone === 'number' ? { zone: settings.zone } : {}) },
@@ -69,40 +84,39 @@ export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: 
   const running = !still && !game.over;
   const demo = useDemoMode();
   useFixedLoop(running, setGame, tick);
-  // The slow-down's whoosh and the trip's thud, once each.
-  const heard = useRef<Pick<CoastalCliffState, 'stage' | 'landing'>>(game);
+  // The slow-down's whoosh, the trip's thud and the same side's buzz, once each.
+  const heard = useRef<Pick<CoastalCliffState, 'stage' | 'landing' | 'sameAt'>>(game);
   useEffect(() => {
     const was = heard.current;
     heard.current = game;
     if (still) return;
     if (game.stage === 'prompt' && was.stage === 'run') mgSfx('dodge.whoosh', { volume: 0.6 });
     if (game.landing === 'trip' && was.landing !== 'trip') mgSfx('climb.fall');
+    if (game.sameAt !== null && game.sameAt !== was.sameAt) mgSfx('mg.wrong', { volume: 0.5 });
   }, [game, still]);
   useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
-  const press = (side: MashSide) => setGame((s) => mash(s, side));
-  const leap = (via: 'key' | 'tap') => {
-    const out = jump(game, via);
+  const press = (side: RunSide) => setGame((s) => stride(s, side));
+  const leap = () => {
+    const out = jump(game);
     if (out === game) return;
     mgSfx('bike.hop');
     setGame(out);
   };
   useKeys(running, (k) => {
-    if (k in MASH_KEYS) {
-      press(MASH_KEYS[k]!);
+    if (k in RUN_KEYS) {
+      press(RUN_KEYS[k]!);
       return true;
     }
     if (JUMP_KEYS.has(k)) {
-      leap('key');
+      leap();
       return true;
     }
     return false;
   });
-  useDemoBot(demo && running, game, coastalCliffBot, (m) =>
-    m === 'jump' ? leap('key') : press(null),
-  );
+  useDemoBot(demo && running, game, coastalCliffBot, (m) => (m === 'jump' ? leap() : press(m)));
 
   const st = game.stageTime;
   const g0 = CC.groundY;
@@ -162,6 +176,7 @@ export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: 
   // The prompt's ring closes as the jumper reaches the rock.
   const ring = slow ? 1 - (game.x - promptX()) / CC.promptDist : 0;
   const showSpeed = game.stage === 'ready' || game.stage === 'run' || slow;
+  const sameSide = game.stage === 'run' && tookSameSide(game);
 
   return (
     <GameShell
@@ -170,11 +185,7 @@ export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: 
       name="COASTAL CLIFF"
       tier={tier}
       meter={{ label: 'SPEED', value: game.speed, live: game.stage === 'run' }}
-      hint={
-        slow
-          ? 'NOW! PRESS ↑ (OR TAP) TO JUMP. LATER GOES FARTHER, BUT DON’T TRIP ON THE ROCK.'
-          : 'MASH SPACE (OR A/D, ← →, OR TAP) TO RUN. LAND IN THE GOAL ZONE: NOT SHORT, NOT OVER THE EDGE.'
-      }
+      hint={phone ? HINT_PHONE : HINT}
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
       hikers={hikers}
       word={(id) =>
@@ -184,9 +195,17 @@ export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: 
       onPointerDown={(e) => {
         if (!running || demo) return;
         e.preventDefault();
-        if (game.stage === 'prompt') leap('tap');
-        else press(null);
+        leap();
       }}
+      overlay={
+        phone && running && !demo ? (
+          <>
+            <Pad label="◀" x={8} onDown={() => press('left')} />
+            <Pad label="▶" x={46} onDown={() => press('right')} />
+            <Pad label="JUMP" x={278} onDown={leap} />
+          </>
+        ) : null
+      }
     >
       <Scene>
         <rect width={320} height={240} fill={g(8)} />
@@ -344,7 +363,7 @@ export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: 
           fill={game.landing === 'made' ? g(1) : RED}
           fontFamily="var(--font-pixel)"
         >
-          {landedWord}
+          {sameSide ? SAME_SIDE_WORD : landedWord}
         </text>
       </Scene>
     </GameShell>
