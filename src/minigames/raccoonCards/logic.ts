@@ -7,7 +7,7 @@
  *   shuffled for each hiker. Rocco turns the first card up.
  * - **Guess HIGHER or LOWER.** Right, and the pot climbs: a small prize,
  *   then medium, then big, then the big one doubled (the most). After any
- *   right guess, TAKE IT, or guess again: double or nothing.
+ *   right guess, TAKE THE POT, or guess again: double or nothing.
  * - **Wrong, and the pot's gone.** A tie draws again below Tier III; from
  *   Tier III a tie loses.
  * - One run each, in line order; each hiker keeps their own winnings.

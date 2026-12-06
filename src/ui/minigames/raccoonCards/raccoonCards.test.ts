@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../config/balance';
 import { minigameHiker } from '../../../minigames/hikers';
+import { RACCOON_CARDS_POPUP } from '../../../minigames/popups/dec5';
 import { MISTAKE_RED, MISTAKE_RED_DARK } from '../../../minigames/palette';
 import {
   deckLeft,
@@ -90,6 +91,12 @@ describe('Raccoon Cards’ screen', () => {
       expect(html).toContain(`>${key}</span></button>`);
     }
     expect(html).toMatch(/disabled=""[^>]*><span>TAKE THE POT<\/span>/);
+    // The pop-up's controls name the same buttons.
+    expect(RACCOON_CARDS_POPUP.controls.map((c) => c.action)).toEqual([
+      'HIGHER',
+      'LOWER',
+      'TAKE THE POT',
+    ]);
     // Every pip still in the deck is filled: three of each number but the one turned up.
     expect(pips(html)).toBe(3 * RC.high - 1);
   });
