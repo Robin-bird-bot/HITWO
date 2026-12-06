@@ -48,6 +48,56 @@ export function clearLine(
   return castRay(p, a.x, a.y, Math.atan2(b.y - a.y, b.x - a.x), d) >= d - 1e-6;
 }
 
+/** Just either side of a wall's corner (radians): the ray that stops and the one that goes on. */
+const CORNER_EPS = 1e-4;
+
+/**
+ * The angles to cast between `from` and `to` (radians, `from` ≤ `to`): `rays`
+ * evenly, plus one just either side of every wall corner in reach. With the
+ * corners in, the straight edge between two neighbouring rays never cuts
+ * across a wall, so the light stops at walls exactly (Dec 6, 50 section 3.3:
+ * the rangers' beams showed past wall ends, where a short ray sat next to a
+ * long one).
+ */
+function fanAngles(
+  p: Plan,
+  pos: { x: number; y: number },
+  from: number,
+  to: number,
+  reach: number,
+  rays: number,
+): number[] {
+  const angles: number[] = [];
+  for (let k = 0; k <= rays; k++) angles.push(from + (k / rays) * (to - from));
+  const x0 = Math.max(0, Math.floor(pos.x - reach));
+  const x1 = Math.min(p.cols - 1, Math.floor(pos.x + reach));
+  const y0 = Math.max(0, Math.floor(pos.y - reach));
+  const y1 = Math.min(p.rows - 1, Math.floor(pos.y + reach));
+  const full = Math.PI * 2;
+  for (let cy = y0; cy <= y1; cy++) {
+    for (let cx = x0; cx <= x1; cx++) {
+      if (!isWall(p, cx, cy)) continue;
+      for (const [x, y] of [
+        [cx, cy],
+        [cx + 1, cy],
+        [cx, cy + 1],
+        [cx + 1, cy + 1],
+      ] as const) {
+        const d = Math.hypot(x - pos.x, y - pos.y);
+        if (d < 1e-9 || d > reach) continue;
+        // Into [from, from + 2π), then kept if it's inside the fan.
+        const raw = Math.atan2(y - pos.y, x - pos.x);
+        const a = from + ((((raw - from) % full) + full) % full);
+        for (const e of [-CORNER_EPS, CORNER_EPS]) {
+          if (a + e >= from && a + e <= to) angles.push(a + e);
+        }
+      }
+    }
+  }
+  angles.sort((a, b) => a - b);
+  return angles.filter((a, k) => k === 0 || a - angles[k - 1]! > 1e-9);
+}
+
 /**
  * The headlamp's lit area: a polygon (cell units) from the hiker, the cone
  * toward `facing`. Another light (a ranger's flashlight) gives its own reach,
@@ -61,8 +111,7 @@ export function lampPolygon(
 ): { x: number; y: number }[] {
   const half = ((lamp.deg / 2) * Math.PI) / 180;
   const pts = [{ x: pos.x, y: pos.y }];
-  for (let k = 0; k <= lamp.rays; k++) {
-    const a = facing - half + (k / lamp.rays) * half * 2;
+  for (const a of fanAngles(p, pos, facing - half, facing + half, lamp.reach, lamp.rays)) {
     const r = castRay(p, pos.x, pos.y, a, lamp.reach);
     pts.push({ x: pos.x + Math.cos(a) * r, y: pos.y + Math.sin(a) * r });
   }
@@ -71,12 +120,13 @@ export function lampPolygon(
 
 /** The small ring around the hiker, cut by walls too. */
 export function ringPolygon(p: Plan, pos: { x: number; y: number }): { x: number; y: number }[] {
-  const n = 24;
-  return Array.from({ length: n }, (_, k) => {
-    const a = (k / n) * Math.PI * 2;
-    const r = castRay(p, pos.x, pos.y, a, ST.ring);
-    return { x: pos.x + Math.cos(a) * r, y: pos.y + Math.sin(a) * r };
-  });
+  // All the way round: the last even ray (2π) is the first again.
+  return fanAngles(p, pos, 0, Math.PI * 2, ST.ring, 24)
+    .filter((a) => a < Math.PI * 2 - 1e-9)
+    .map((a) => {
+      const r = castRay(p, pos.x, pos.y, a, ST.ring);
+      return { x: pos.x + Math.cos(a) * r, y: pos.y + Math.sin(a) * r };
+    });
 }
 
 /** Whether a point is lit: in the cone (and not behind a wall) or in the ring. */

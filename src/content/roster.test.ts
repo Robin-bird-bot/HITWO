@@ -364,8 +364,8 @@ describe('the roster’s rules', () => {
     for (const h of ROSTER.filter((x) => x.portrait)) {
       expect(json[`${h.portrait}.png`], h.name).toBeDefined();
     }
-    // Only Ben and Mindy have none yet (holiday-hikers-2 sent the variants').
-    expect(ROSTER.filter((h) => !h.portrait).map((h) => h.id)).toEqual(['ben', 'mindy']);
+    // Ben and Mindy got theirs on Dec 6 (50-gallery-mode-fixes-and-new-looks.md, section 11).
+    expect(ROSTER.filter((h) => !h.portrait).map((h) => h.id)).toEqual([]);
   });
 
   it('no cloning: a variant can’t join with its base hiker or another variant', () => {

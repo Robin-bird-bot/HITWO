@@ -34,6 +34,7 @@ import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { trainBot } from '../../../minigames/train/bot';
 import { useDemoBot, useDemoMode } from '../demo';
+import { stripIds } from '../quick/strip';
 
 const T = BALANCE.minigames.train;
 const FIXED = 1 / 120;
@@ -269,7 +270,8 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
         {/* Each hiker with their hearts; the active one outlined. */}
         <div className={`${ui.box} ${hud.panel}`}>
           <span className={styles.slots}>
-            {game.order.map((id) => {
+            {/* The hiker playing now leads (50, section 2). */}
+            {stripIds(game.order, who).map((id) => {
               const lives = game.lives[id] ?? 0;
               return (
                 <span

@@ -94,6 +94,8 @@ export interface Win {
   /** Caps go to the party purse. */
   caps?: number;
   items?: ItemPrize[];
+  /** The Quality of the items of the card's tier won (Cairn Stacker's Big prize; 50, section 4). */
+  itemQuality?: number;
   conditions?: WinCondition[];
   /** Resources the game took as a stake (Snake Slots' spins), by id, one each. */
   paid?: string[];

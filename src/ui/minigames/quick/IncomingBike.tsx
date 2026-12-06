@@ -362,6 +362,8 @@ export function IncomingBike({ settings, hikers, seed, onDone, still = false }: 
           hikers={hikers}
           word={word}
           active={game.over ? undefined : who}
+          // Its squares clip with 4 hikers: 3 shown (50, section 2).
+          max={BALANCE.minigameStrip.max}
           extra={(id) => (
             <Squares
               total={game.bikesPer}

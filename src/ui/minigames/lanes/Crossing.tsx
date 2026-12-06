@@ -35,6 +35,7 @@ import styles from './Lanes.module.css';
 import { useLaneInput } from './useLaneInput';
 import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
+import { stripIds } from '../quick/strip';
 
 const C = BALANCE.minigames.crossing;
 const FIXED = 1 / 120;
@@ -305,7 +306,8 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
         {/* Each hiker: lives, and how they're doing. */}
         <div className={`${ui.box} ${hud.panel}`}>
           <span className={styles.slots}>
-            {game.order.map((id) => (
+            {/* The hiker crossing now leads (50, section 2). */}
+            {stripIds(game.order, who).map((id) => (
               <span
                 key={id}
                 className={styles.slot}

@@ -63,6 +63,7 @@ import { floatOffset } from './portraitMotion';
 import { useTinted } from './tint';
 import { useDemoBot, useDemoMode } from '../demo';
 import styles from './Dodge.module.css';
+import { stripOrder } from '../quick/strip';
 
 const D = BALANCE.minigames.dodge;
 const FIXED = 1 / 120;
@@ -426,7 +427,8 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
           </span>
         )}
         <div className={`${ui.box} ${styles.line}`}>
-          {hikers.map((h) => {
+          {/* The hiker playing now leads (50, section 2). */}
+          {stripOrder(hikers, game.active).map((h) => {
             const lives = game.lives[h.id] ?? 0;
             return (
               <span

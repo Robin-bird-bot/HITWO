@@ -3,14 +3,19 @@
  * mockups in docs/mockups/minigames/quick-games/): each hiker's token, name
  * and state (NOW, WAITING, DONE, then PASSED or FAILED), and their squares
  * or jar. The active hiker's slot has a light frame. Scene units.
+ *
+ * Dec 6 (50-gallery-mode-fixes-and-new-looks.md, section 2): the hiker playing
+ * now is leftmost, then those after them in turn order; a game whose strip
+ * would clip passes `max` (BALANCE.minigameStrip.max) to show only 3.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { MinigameHiker } from '../../../minigames/types';
 import { HikerToken } from '../HikerToken';
 import { useHikerResults, useTurnSound } from '../sound';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
 import styles from './Quick.module.css';
+import { stripShown } from './strip';
 
 export function TurnBar({
   hikers,
@@ -18,6 +23,7 @@ export function TurnBar({
   active,
   lead,
   extra,
+  max,
 }: {
   /** In line order. */
   hikers: readonly MinigameHiker[];
@@ -29,6 +35,8 @@ export function TurnBar({
   lead?(id: string): ReactNode;
   /** Their squares, on the right of the slot. */
   extra?(id: string): ReactNode;
+  /** Show only this many: the one playing and those next (where the strip clips). */
+  max?: number;
 }) {
   // The next hiker's turn, and each hiker's part passing or failing.
   useTurnSound(active);
@@ -41,10 +49,15 @@ export function TurnBar({
     ),
     Object.fromEntries(hikers.map((h) => [h.id, h.voice])),
   );
+  // The current hiker leads (Dec 6, 50 section 2), and between turns the
+  // last one still does; cut to 3 where the game's strip would clip.
+  const [last, setLast] = useState(active);
+  if (active !== undefined && active !== last) setLast(active);
+  const shown = stripShown(hikers, active ?? last, max);
   return (
     <div className={`${ui.box} ${hud.panel}`}>
       <span className={styles.slots}>
-        {hikers.map((h) => {
+        {shown.map((h) => {
           const w = word(h.id);
           return (
             <span

@@ -1,6 +1,6 @@
 # Sound
 
-Every sound the game needs: where it plays, what it sounds like, and whether it's made. **386 sounds** (478 files, counting variations): **358 made**, **10 placeholders** (made, but a real recording would be better), **13 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
+Every sound the game needs: where it plays, what it sounds like, and whether it's made. **410 sounds** (502 files, counting variations): **382 made**, **10 placeholders** (made, but a real recording would be better), **13 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
 
 ## How the sound works
 - **Two families, like the art.** The trail side (menus, cards, the map) sounds organic: wood clicks, marimba, kalimba, paper, cloth. The TrailMate side (items, the packing machine, minigames) uses soft device bleeps.
@@ -302,6 +302,30 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `mg.note4` | Hook `note`: Birdsong note 4 (one per color). | A whistled bird note, its own pitch (84 in MIDI), with a little slide. | Made |
 | `mg.note5` | Hook `note`: Birdsong note 5 (one per color). | A whistled bird note, its own pitch (86 in MIDI), with a little slide. | Made |
 | `mg.note6` | Hook `note`: Birdsong note 6 (one per color). | A whistled bird note, its own pitch (88 in MIDI), with a little slide. | Made |
+| `mg.sing.guitar1` | Campfire Sing-Along: a hit by a hiker on acoustic guitar (lane × 2 + hits mod 2 + 1 = 1). | Acoustic guitar, D2 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.guitar2` | Campfire Sing-Along: a hit by a hiker on acoustic guitar (lane × 2 + hits mod 2 + 1 = 2). | Acoustic guitar, E2 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.guitar3` | Campfire Sing-Along: a hit by a hiker on acoustic guitar (lane × 2 + hits mod 2 + 1 = 3). | Acoustic guitar, F#2 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.guitar4` | Campfire Sing-Along: a hit by a hiker on acoustic guitar (lane × 2 + hits mod 2 + 1 = 4). | Acoustic guitar, A2 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.guitar5` | Campfire Sing-Along: a hit by a hiker on acoustic guitar (lane × 2 + hits mod 2 + 1 = 5). | Acoustic guitar, B2 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.guitar6` | Campfire Sing-Along: a hit by a hiker on acoustic guitar (lane × 2 + hits mod 2 + 1 = 6). | Acoustic guitar, D3 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.sansula1` | Campfire Sing-Along: a hit by a hiker on sansula (lane × 2 + hits mod 2 + 1 = 1). | Sansula, E3 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.sansula2` | Campfire Sing-Along: a hit by a hiker on sansula (lane × 2 + hits mod 2 + 1 = 2). | Sansula, F#3 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.sansula3` | Campfire Sing-Along: a hit by a hiker on sansula (lane × 2 + hits mod 2 + 1 = 3). | Sansula, A3 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.sansula4` | Campfire Sing-Along: a hit by a hiker on sansula (lane × 2 + hits mod 2 + 1 = 4). | Sansula, B3 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.sansula5` | Campfire Sing-Along: a hit by a hiker on sansula (lane × 2 + hits mod 2 + 1 = 5). | Sansula, D4 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.sansula6` | Campfire Sing-Along: a hit by a hiker on sansula (lane × 2 + hits mod 2 + 1 = 6). | Sansula, E4 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.keys1` | Campfire Sing-Along: a hit by a hiker on keys (lane × 2 + hits mod 2 + 1 = 1). | Keys, A3 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.keys2` | Campfire Sing-Along: a hit by a hiker on keys (lane × 2 + hits mod 2 + 1 = 2). | Keys, B3 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.keys3` | Campfire Sing-Along: a hit by a hiker on keys (lane × 2 + hits mod 2 + 1 = 3). | Keys, D4 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.keys4` | Campfire Sing-Along: a hit by a hiker on keys (lane × 2 + hits mod 2 + 1 = 4). | Keys, E4 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.keys5` | Campfire Sing-Along: a hit by a hiker on keys (lane × 2 + hits mod 2 + 1 = 5). | Keys, F#4 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.keys6` | Campfire Sing-Along: a hit by a hiker on keys (lane × 2 + hits mod 2 + 1 = 6). | Keys, A4 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.electric1` | Campfire Sing-Along: a hit by a hiker on clean electric guitar (lane × 2 + hits mod 2 + 1 = 1). | Clean electric guitar, D2 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.electric2` | Campfire Sing-Along: a hit by a hiker on clean electric guitar (lane × 2 + hits mod 2 + 1 = 2). | Clean electric guitar, E2 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.electric3` | Campfire Sing-Along: a hit by a hiker on clean electric guitar (lane × 2 + hits mod 2 + 1 = 3). | Clean electric guitar, F#2 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.electric4` | Campfire Sing-Along: a hit by a hiker on clean electric guitar (lane × 2 + hits mod 2 + 1 = 4). | Clean electric guitar, A2 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.electric5` | Campfire Sing-Along: a hit by a hiker on clean electric guitar (lane × 2 + hits mod 2 + 1 = 5). | Clean electric guitar, B2 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
+| `mg.sing.electric6` | Campfire Sing-Along: a hit by a hiker on clean electric guitar (lane × 2 + hits mod 2 + 1 = 6). | Clean electric guitar, D3 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
 
 ### Minigame signatures
 

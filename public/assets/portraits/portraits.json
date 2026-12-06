@@ -166,5 +166,13 @@
  "redolf.png": {
   "hiker": "Redolf",
   "faceY": 0.54
+ },
+ "ben.png": {
+  "hiker": "Ben",
+  "faceY": 0.34
+ },
+ "mindy.png": {
+  "hiker": "Mindy",
+  "faceY": 0.35
  }
 }

@@ -12,7 +12,7 @@
  */
 import { gainXp, loseXp } from '../xp';
 import { durabilityLeft, makeItem, qualityOf } from '../items/make';
-import { valueAt } from '../items/quality';
+import { valueAt, type Quality } from '../items/quality';
 import { loseDurability, loseUses, removeItem } from '../items/wear';
 import { noteGone } from '../items/gone';
 import { setUpShelterOn, shelterDeployments, shelterOn } from '../items/shelters';
@@ -901,7 +901,14 @@ function applyOnce(
       const to = targets.find((h) => h.inventory.bag.length < bagSlots(state, h).total);
       if (!options.length || !to) return;
       const item = pick(state.rng, options);
-      to.inventory.bag.push(makeItem(state, item.id, { prefix: 'gift' }));
+      to.inventory.bag.push(
+        makeItem(state, item.id, {
+          prefix: 'gift',
+          ...(e.quality
+            ? { quality: Math.max(1, Math.min(5, Math.round(e.quality))) as Quality }
+            : {}),
+        }),
+      );
       pushEvent(state, { kind: 'gained', hikerId: to.id, resources: [], items: [item.id], cause });
       return;
     }

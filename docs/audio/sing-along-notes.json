@@ -1,0 +1,122 @@
+{
+ "mg-sing-keys1": {
+  "note": "A3",
+  "shift_semitones": -5.02,
+  "sec": 1.6
+ },
+ "mg-sing-keys2": {
+  "note": "B3",
+  "shift_semitones": -3.02,
+  "sec": 1.6
+ },
+ "mg-sing-keys3": {
+  "note": "D4",
+  "shift_semitones": -0.02,
+  "sec": 1.6
+ },
+ "mg-sing-keys4": {
+  "note": "E4",
+  "shift_semitones": 1.98,
+  "sec": 1.6
+ },
+ "mg-sing-keys5": {
+  "note": "F#4",
+  "shift_semitones": 3.98,
+  "sec": 1.6
+ },
+ "mg-sing-keys6": {
+  "note": "A4",
+  "shift_semitones": 6.98,
+  "sec": 1.6
+ },
+ "mg-sing-sansula1": {
+  "note": "E3",
+  "shift_semitones": -4.99,
+  "sec": 1.6
+ },
+ "mg-sing-sansula2": {
+  "note": "F#3",
+  "shift_semitones": -2.99,
+  "sec": 1.6
+ },
+ "mg-sing-sansula3": {
+  "note": "A3",
+  "shift_semitones": 0.01,
+  "sec": 1.6
+ },
+ "mg-sing-sansula4": {
+  "note": "B3",
+  "shift_semitones": 2.01,
+  "sec": 1.6
+ },
+ "mg-sing-sansula5": {
+  "note": "D4",
+  "shift_semitones": 5.01,
+  "sec": 1.6
+ },
+ "mg-sing-sansula6": {
+  "note": "E4",
+  "shift_semitones": 7.01,
+  "sec": 1.6
+ },
+ "mg-sing-guitar1": {
+  "note": "D2",
+  "shift_semitones": -1.49,
+  "sec": 1.6
+ },
+ "mg-sing-guitar2": {
+  "note": "E2",
+  "shift_semitones": 0.51,
+  "sec": 1.6
+ },
+ "mg-sing-guitar3": {
+  "note": "F#2",
+  "shift_semitones": 2.51,
+  "sec": 1.6
+ },
+ "mg-sing-guitar4": {
+  "note": "A2",
+  "shift_semitones": 5.51,
+  "sec": 1.6
+ },
+ "mg-sing-guitar5": {
+  "note": "B2",
+  "shift_semitones": 7.51,
+  "sec": 1.6
+ },
+ "mg-sing-guitar6": {
+  "note": "D3",
+  "shift_semitones": 10.51,
+  "sec": 1.6
+ },
+ "mg-sing-electric1": {
+  "note": "D2",
+  "shift_semitones": -1.92,
+  "sec": 1.6
+ },
+ "mg-sing-electric2": {
+  "note": "E2",
+  "shift_semitones": 0.08,
+  "sec": 1.6
+ },
+ "mg-sing-electric3": {
+  "note": "F#2",
+  "shift_semitones": 2.08,
+  "sec": 1.6
+ },
+ "mg-sing-electric4": {
+  "note": "A2",
+  "shift_semitones": 5.08,
+  "sec": 1.6
+ },
+ "mg-sing-electric5": {
+  "note": "B2",
+  "shift_semitones": 7.08,
+  "sec": 1.6
+ },
+ "mg-sing-electric6": {
+  "note": "D3",
+  "shift_semitones": 10.08,
+  "sec": 1.6
+ }
+}

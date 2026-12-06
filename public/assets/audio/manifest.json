@@ -1616,6 +1616,174 @@
    "bus": "sfx",
    "status": "made"
   },
+  "mg.sing.guitar1": {
+   "files": [
+    "mg-sing-guitar1"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.guitar2": {
+   "files": [
+    "mg-sing-guitar2"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.guitar3": {
+   "files": [
+    "mg-sing-guitar3"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.guitar4": {
+   "files": [
+    "mg-sing-guitar4"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.guitar5": {
+   "files": [
+    "mg-sing-guitar5"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.guitar6": {
+   "files": [
+    "mg-sing-guitar6"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.sansula1": {
+   "files": [
+    "mg-sing-sansula1"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.sansula2": {
+   "files": [
+    "mg-sing-sansula2"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.sansula3": {
+   "files": [
+    "mg-sing-sansula3"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.sansula4": {
+   "files": [
+    "mg-sing-sansula4"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.sansula5": {
+   "files": [
+    "mg-sing-sansula5"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.sansula6": {
+   "files": [
+    "mg-sing-sansula6"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.keys1": {
+   "files": [
+    "mg-sing-keys1"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.keys2": {
+   "files": [
+    "mg-sing-keys2"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.keys3": {
+   "files": [
+    "mg-sing-keys3"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.keys4": {
+   "files": [
+    "mg-sing-keys4"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.keys5": {
+   "files": [
+    "mg-sing-keys5"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.keys6": {
+   "files": [
+    "mg-sing-keys6"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.electric1": {
+   "files": [
+    "mg-sing-electric1"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.electric2": {
+   "files": [
+    "mg-sing-electric2"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.electric3": {
+   "files": [
+    "mg-sing-electric3"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.electric4": {
+   "files": [
+    "mg-sing-electric4"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.electric5": {
+   "files": [
+    "mg-sing-electric5"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
+  "mg.sing.electric6": {
+   "files": [
+    "mg-sing-electric6"
+   ],
+   "bus": "minigame",
+   "status": "made"
+  },
   "mg.jumpscare": {
    "files": [
     "jumpscare-bear"

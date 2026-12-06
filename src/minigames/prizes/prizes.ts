@@ -38,7 +38,7 @@ export type Prize =
   | { kind: 'resources'; ids: string[] }
   | { kind: 'stat'; stat: StatName; n: number }
   | { kind: 'caps'; n: number }
-  | { kind: 'item'; item: ItemPrize }
+  | { kind: 'item'; item: ItemPrize; quality?: number }
   | { kind: 'condition'; condition: WinCondition; label: string }
   | { kind: 'nothing' };
 
@@ -134,7 +134,11 @@ export function addPrize(w: Win, p: Prize): Win {
     case 'caps':
       return { ...w, caps: (w.caps ?? 0) + p.n };
     case 'item':
-      return { ...w, items: [...(w.items ?? []), p.item] };
+      return {
+        ...w,
+        items: [...(w.items ?? []), p.item],
+        ...(p.quality ? { itemQuality: Math.max(w.itemQuality ?? 0, p.quality) } : {}),
+      };
     case 'condition':
       return { ...w, conditions: [...(w.conditions ?? []), p.condition] };
     case 'nothing':

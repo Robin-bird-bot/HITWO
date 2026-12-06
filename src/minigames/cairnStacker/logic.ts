@@ -10,6 +10,9 @@
  *   ladder). At rows 4 and 8 the hiker takes the pot or keeps stacking for
  *   the next one: double or nothing. Row 12 is the top; from Tier III it
  *   may hold an item as well.
+ * - **Dec 6 (50, section 4):** each stone still in the row at a prize row
+ *   adds `perStone` to that prize, and the top also gives an item of the
+ *   card's tier at Quality 2 + the stones left (at most 5).
  * - One cairn each, in line order; each hiker keeps their own winnings.
  *
  * Pure and seeded.
@@ -120,10 +123,40 @@ function nextTurn(s: CairnStackerState): CairnStackerState {
   };
 }
 
+/** The Big prize's item: of the card's tier, its Quality rising with the stones left. */
+export const bigItemQuality = (stones: number): number =>
+  Math.min(CS.bigItem.max, CS.bigItem.base + Math.max(0, stones));
+
+/**
+ * A prize made bigger by `extra`: more of the resources it holds (repeated
+ * in order, so no more random draws), or a bigger number.
+ */
+export function widen(p: Prize, extra: number): Prize {
+  if (extra <= 0) return p;
+  switch (p.kind) {
+    case 'resources':
+      return p.ids.length
+        ? {
+            ...p,
+            ids: [...p.ids, ...Array.from({ length: extra }, (_, k) => p.ids[k % p.ids.length]!)],
+          }
+        : p;
+    case 'stat':
+    case 'caps':
+      return { ...p, n: p.n + extra };
+    default:
+      return p;
+  }
+}
+
 function bank(s: CairnStackerState): CairnStackerState {
   const id = current(s.turns);
   if (!id || !s.pot) return s;
   let w = addPrize(s.wins[id] ?? {}, s.pot);
+  if (s.potSize === 'big') {
+    const stones = s.rows[s.rows.length - 1]?.width ?? 0;
+    w = addPrize(w, { kind: 'item', item: 'ofTier', quality: bigItemQuality(stones) });
+  }
   if (s.topItem) w = addPrize(w, { kind: 'item', item: 'any' });
   return { ...s, wins: { ...s.wins, [id]: w } };
 }
@@ -146,7 +179,7 @@ export function drop(s: CairnStackerState): CairnStackerState {
   const size = prizeAt(rows.length);
   const rng: RngState = [...s.rng];
   if (size) {
-    const pot = rollPrize(rng, size, s.tier, s.pool);
+    const pot = widen(rollPrize(rng, size, s.tier, s.pool), CS.perStone * kept);
     const topItem = size === 'big' && nextFloat(rng) < CS.topItem[s.tier];
     const out = { ...s, rows, fallen, rng, pot, potSize: size, topItem, phaseTime: 0 };
     return size === 'big' ? bank({ ...out, phase: 'top' }) : { ...out, phase: 'offer' };

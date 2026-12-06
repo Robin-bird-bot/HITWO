@@ -345,12 +345,14 @@ const ENTRIES: RosterHiker[] = [
     // Dec 5 (48-hikers-games-and-gallery.md, section 4): Skill Trails in place of slots.
     slots: [],
     difficulty: 3,
+    portrait: 'ben',
     startingBag: NO_KIT,
   }),
   hiker('mindy', 'Mindy', 'human', ['support', 'entertainer'], {
     voice: 'woman',
     slots: slots('T transparent', 'U therapist', 'M chatty'),
     difficulty: 5,
+    portrait: 'mindy',
     startingBag: NO_KIT,
   }),
   hiker('madeline', 'Madeline', 'human', ['support', 'academic', 'follower'], {

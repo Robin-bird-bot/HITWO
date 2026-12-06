@@ -177,9 +177,11 @@ export function nextSwap(s: MemoryState): { state: MemoryState; swapped?: [numbe
   return { state: { ...s, rng, cards, swapsLeft, phase }, swapped: [a, b] };
 }
 
-/** Whether the clock is running: after the preview, until it's over. */
-export const clockRuns = (s: MemoryState): boolean =>
-  s.phase === 'swaps' || s.phase === 'play' || s.phase === 'miss';
+/**
+ * Whether the clock is running: after the preview, until it's over. It waits
+ * while cards swap: nothing can be flipped then (50, section 3.1).
+ */
+export const clockRuns = (s: MemoryState): boolean => s.phase === 'play' || s.phase === 'miss';
 
 /** Time passes on the clock; when it runs out, it's over. */
 export function tick(s: MemoryState, dt: number): MemoryState {

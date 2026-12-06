@@ -9,7 +9,8 @@
  */
 import { BALANCE } from '../../config/balance';
 import { PREP_ROLLS, redsIn, rollsPerRedIn } from '../hikerDice/logic';
-import { category } from '../prepare';
+import { splashRadius } from '../emberWatch/logic';
+import { category, prepNumber, res } from '../prepare';
 import {
   countBar,
   finger,
@@ -21,6 +22,7 @@ import {
   numOr,
   opt,
   OR,
+  P_,
   phrases,
   rulesOf,
   seconds,
@@ -234,9 +236,32 @@ export const EMBER_WATCH_POPUP: GamePopup = {
         n,
         mostOver((t) => EW.tiers[t].embers),
       ),
+      // Dec 6 (50, section 4): the splash, and what BIGGER SPLASH adds.
+      countBar(
+        'splash',
+        'SPLASH SIZE',
+        EW.splashR,
+        splashRadius(prepNumber(s, P_('splash'))),
+        EW.splashMax,
+      ),
     ];
   },
-  options: () => [],
+  // BIGGER SPLASH (Wyatt, Dec 6): 1 Grass, Oil or Flint, each +3 radius, up to 16.
+  options: () => [
+    opt(
+      'splash',
+      'red',
+      res('grass', 'oil', 'flint'),
+      'BIGGER SPLASH',
+      'SPLASH',
+      'Spend 1 Grass, Oil or Flint for a bigger splash.',
+      { param: P_('splash'), step: EW.splashPerItem },
+      {
+        title: 'BIGGER SPLASH',
+        max: Math.ceil((EW.splashMax - EW.splashR) / EW.splashPerItem),
+      },
+    ),
+  ],
 };
 
 // ── Hailstorm ──────────────────────────────────────────────────────────────

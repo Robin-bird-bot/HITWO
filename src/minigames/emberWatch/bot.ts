@@ -15,7 +15,7 @@ export function emberWatchBot(
   if (s.over || !playing(s.turns) || s.waveOver || s.time - s.lastThrow < EW.coolSec) return null;
   // Skip embers a live splash will already catch.
   const free = s.embers.filter(
-    (e) => !s.splashes.some((sp) => Math.hypot(sp.x - e.x, sp.y - e.y) < EW.splashR + 6),
+    (e) => !s.splashes.some((sp) => Math.hypot(sp.x - e.x, sp.y - e.y) < s.splash + 6),
   );
   const e = free.sort((a, b) => b.y - a.y)[0];
   if (!e) return null;

@@ -65,6 +65,16 @@ describe('an item of the card’s tier', () => {
     expect(tiersIn(after, 'birch')).toEqual([4]);
   });
 
+  it('comes at the Quality the game won it at (Cairn Stacker’s Big prize, 50 section 4)', () => {
+    const after = run(opened(3), {
+      type: 'resolveMinigameOpportunity',
+      wins: { ash: { items: ['ofTier'], itemQuality: 5 } },
+    });
+    const [item] = hiker(after, 'ash').inventory.bag;
+    expect(ITEMS[item!.itemId]?.tier).toBe(3);
+    expect(item!.quality).toBe(5);
+  });
+
   it('leaves the other item prizes as they were (any item: Tier I)', () => {
     const after = run(opened(4), {
       type: 'resolveMinigameOpportunity',

@@ -236,8 +236,11 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
           if (y < 0 || y > 240) return null;
           const shaking = game.crumbling[k] !== undefined ? Math.sin(game.turnTime * 80) * 0.8 : 0;
           const rim = k === game.ledges.length - 1;
+          // A ledge that came back fades in (50, section 4).
+          const since = game.back[k] === undefined ? Infinity : game.turnTime - game.back[k]!;
+          const fade = Math.min(1, since / FL.crumbleFadeSec);
           return (
-            <g key={k} transform={`translate(${shaking} 0)`}>
+            <g key={k} transform={`translate(${shaking} 0)`} opacity={fade < 1 ? fade : undefined}>
               <rect
                 x={x}
                 y={y}

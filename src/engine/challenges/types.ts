@@ -227,6 +227,8 @@ export type EffectOp =
       tier3?: true;
       /** Of this tier (Tier I when not given): Hiker Dice's item of the card's tier. */
       tier?: number;
+      /** At this Quality, where the item has one (Cairn Stacker's Big prize, 50 section 4). */
+      quality?: number;
       /** Or, now and then, a blueprint of one of those types (Abandoned Ranger Station). */
       orBlueprint?: true;
     }

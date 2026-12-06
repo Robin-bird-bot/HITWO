@@ -7,8 +7,10 @@
  * - the crafter's blueprints, with the visit's free ones marked FREE HERE
  *   (crafting one keeps it) and ones still above the Workbench's tier locked;
  * - everyone's resources, with what the recipe takes marked.
- * Then the 3 dealt cards, or what was made, on the counter. It shares the
- * Craft window's spaces, swap list, pick step and "made" view.
+ * What a blueprint made shows on the counter. The 3×3 deal opens in the
+ * Craft window over the station (Dec 6, 50-gallery-mode-fixes-and-new-looks.md,
+ * section 3.2: on the counter it was cut off). It shares the Craft window's
+ * spaces, swap list and "made" view.
  *
  * Phase 12g (44-phase-12g.md, section 7.1): a type's basic recipe can be any
  * tier from I up to the Workbench's raised tier, picked with small tier chips
@@ -22,6 +24,7 @@ import {
   canUseBlueprint,
   craftPool,
   craftRecipe,
+  craftSetup,
   craftTier,
   knowsBlueprint,
   ownCraftTier,
@@ -37,8 +40,7 @@ import {
   type NodeType,
   type PaidSlot,
 } from '../../engine';
-import { Face, Made, PartIcons, PickBody, Slot, Swap } from '../craft/CraftWindow';
-import { dealKey } from '../craft/dealKey';
+import { Face, Made, PartIcons, Slot, Swap } from '../craft/CraftWindow';
 import { partLabel, payWords, recipeWords, resName } from '../craft/craftWords';
 import { Icon } from '../icons/Icon';
 import { usePreview, withPreview } from '../preview/preview';
@@ -94,23 +96,8 @@ export function Workbench({
       </div>
     );
   }
-  if (pending) {
-    return (
-      <div className={styles.panelWide}>
-        <PickBody
-          key={dealKey(state)}
-          state={state}
-          hiker={crafter}
-          simple
-          cardWidth={104}
-          onFlip={(index) => onDispatch({ type: 'craftFlip', index })}
-          onTake={(index, node) =>
-            dispatch({ type: 'craftTake', index, ...(node ? { node } : {}) })
-          }
-        />
-      </div>
-    );
-  }
+  // A deal waiting for its pick shows in the Craft window over the station
+  // (StationScreen), centered and at full size (50, section 3.2).
   // Gift Wrapper: Presents only, here too.
   if (wrapsPresents(state, crafter)) {
     return (
@@ -191,6 +178,8 @@ function CraftHere({
 
   const bp = blueprint ? ITEMS[blueprint] : undefined;
   const top = craftTier(state, crafter, type);
+  // The 3×3 deal's flips, with the Workbench's extra ones (50, section 5).
+  const flips = craftSetup(state, crafter, type).flips;
   const tier = type === 'trinket' ? 1 : Math.min(pickedTier ?? top, top);
   const recipe =
     craftRecipe(state, crafter, type, blueprint ?? undefined, bp ? undefined : tier) ?? [];
@@ -305,7 +294,7 @@ function CraftHere({
               ? temp.includes(bp.id) && !knowsBlueprint(crafter, bp.id)
                 ? `A free blueprint this visit: craft the ${bp.name} to keep it.`
                 : `Makes exactly the ${bp.name}.`
-              : `At the Workbench everyone crafts one tier higher. 3 cards are dealt; pick 1.`}
+              : `At the Workbench everyone crafts up to one tier higher. Flip ${flips} of the 9 cards; keep 1.`}
           </p>
         )}
         <div className={styles.recipe}>
@@ -370,7 +359,7 @@ function CraftHere({
             disabled={!!reason}
             onClick={() => onCraft(action)}
           >
-            {bp ? `CRAFT THE ${bp.name.toUpperCase()}` : 'CRAFT · FLIP 3, KEEP 1'}
+            {bp ? `CRAFT THE ${bp.name.toUpperCase()}` : `CRAFT · FLIP ${flips}, KEEP 1`}
           </button>
           <span className={styles.small} data-reason={reason ? true : undefined}>
             {reason ?? `Free here: no action. ${payWords(state, slots)}.`}
