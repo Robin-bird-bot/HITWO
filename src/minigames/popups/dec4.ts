@@ -404,23 +404,38 @@ export const FLOOR_IS_LAVA_POPUP: GamePopup = {
       'Run and jump up the ledges to the crater rim. **The lava rises the whole time: if it catches you, you go back.** One hiker at a time.',
     ),
   rules: (s) => {
-    const t = FLV.tiers[tierIn(s)];
+    const tier = tierIn(s);
+    const t = FLV.tiers[tier];
+    const foes = FLV.foes.tiers[tier];
+    // 52, section 6: the rule lines stop at 4, so the throw comes first, then
+    // what's newest at this tier (each line says the tier it starts at).
     return rulesOf(
-      t.crumble > 0 && line('Cracked ledges crumble a moment after you land.', fromTier(2)),
+      tier >= FLV.throwing.fromTier &&
+        line('Throw rocks with E at whatever’s in the way.', fromTier(2)),
+      t.hot && line('The hot floor: you’re fast and hard to stop.', 'TIER V'),
+      foes.crowSec > 0 && line('Crows dive from the rim.', fromTier(4)),
+      foes.health > 1 && line('They take more hits.', fromTier(4)),
+      t.bursts && line('The lava bursts up.', fromTier(4)),
+      t.rocks && line('Rocks fly up from the lava and knock you back.', fromTier(4)),
+      foes.emberSec > 0 && line('Embers float up from the lava.', fromTier(3)),
       t.moving > 0 && line('Some ledges slide side to side.', fromTier(3)),
       t.spikes > 0 &&
         line(
           'Spiked ledges: the spikes pop in and out. Touch them and you bounce off.',
           fromTier(3),
         ),
-      t.bursts && line('The lava bursts up.', fromTier(4)),
-      t.rocks && line('Rocks fly up from the lava and knock you back.', fromTier(4)),
-      t.hot && line('The hot floor: you’re fast and hard to stop.', 'TIER V'),
+      foes.bats > 0 && line('Bats flap back and forth.', fromTier(2)),
+      t.crumble > 0 && line('Cracked ledges crumble a moment after you land.', fromTier(2)),
     );
   },
   controls: [
     { action: 'RUN', inputs: [...key('←', '→'), OR, ...key('A', 'D')] },
     { action: 'JUMP', inputs: [...key('SPACE'), OR, finger('Tap JUMP')] },
+    // 52-game-text.md: "THROW A ROCK: E (aim with the mouse) · on a phone: tap where to throw".
+    {
+      action: 'THROW A ROCK',
+      inputs: [...key('E'), mouse('Aim with the mouse'), OR, finger('Tap where to throw')],
+    },
   ],
   chips: () => ['ONE AT A TIME', 'PASSING'],
   ifFail: [{ who: 'each', label: 'Each hiker caught:', value: 'go back, Burning' }],

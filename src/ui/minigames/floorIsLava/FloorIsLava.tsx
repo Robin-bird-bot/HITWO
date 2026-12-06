@@ -8,6 +8,10 @@
  * The look (50-gallery-mode-fixes-and-new-looks.md, section 10): a rock
  * shaft, rock ledges with their marks, the rim and the sky, Wyatt's magma
  * rising and sparks off it, and the mock-ups' chunky hiker.
+ *
+ * Rocks to throw (52-gallery-dodge-biome-games-and-muffin.md, section 6):
+ * from Tier II, E throws a rock at the pointer (on a phone, a tap throws at
+ * that spot), at bats, embers and crows with their health pips.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
@@ -17,15 +21,21 @@ import {
   ledgeThere,
   ledgeX,
   newFloorIsLava,
+  canThrow,
   result,
   spikeHeight,
   steer,
+  throwRock,
+  throwsAt,
   tick,
+  type FloorIsLavaState,
+  type Foe,
 } from '../../../minigames/floorIsLava/logic';
 import { g, RED } from '../../../minigames/greens';
 import { MAGMA } from '../../../minigames/palette';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { useDemoBot, useDemoMode } from '../demo';
+import { toScene } from '../sceneCoords';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
@@ -38,25 +48,37 @@ import { PixelLayer } from '../shell/PixelLayer';
 import { chunkyByFeet, pxPath } from '../shell/pixelPlacement';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import {
+  BAT_COLORS,
+  BAT_DOWN,
+  BAT_UP,
+  camOf,
   CLIMBER_SCALE,
   crackMarks,
+  CROW,
+  CROW_COLORS,
+  EMBER,
+  EMBER_COLORS,
   HEAT,
+  healthPips,
   jumpTrail,
   LAVA_ART,
   LAVA_ROCK,
   LAVA_ROCK_COLORS,
   LEDGE_COLORS,
+  poofPixels,
   RIM,
   rockLedge,
   SHAFT,
   slideMarks,
   sparks,
   spikeTeeth,
+  THROWN_ROCK,
+  THROWN_ROCK_COLORS,
+  thrownTrail,
+  TOP,
 } from './lavaArt';
 
 const FL = BALANCE.minigames.floorIsLava;
-const TOP = 22;
-const VIEW = 172;
 
 /**
  * A spiked ledge's spikes: pixel teeth `up` (0 to 1) of the way out, red once
@@ -101,6 +123,53 @@ function RockLedge({
   );
 }
 
+/** A bat (flapping), an ember or a crow, with its health pips over it; it flashes when hit. */
+function FoeSprite({
+  foe,
+  y,
+  most,
+  game,
+  still,
+}: {
+  foe: Foe;
+  y: number;
+  most: number;
+  game: FloorIsLavaState;
+  still: boolean;
+}) {
+  const art =
+    foe.kind === 'ember'
+      ? EMBER
+      : foe.kind === 'crow'
+        ? CROW
+        : !still && Math.floor(game.time * 8) % 2
+          ? BAT_DOWN
+          : BAT_UP;
+  const colors =
+    foe.kind === 'ember' ? EMBER_COLORS : foe.kind === 'crow' ? CROW_COLORS : BAT_COLORS;
+  const w = art[0]!.length;
+  const h = art.length;
+  const x = Math.round(foe.x);
+  const top = Math.round(y) - Math.floor(h / 2);
+  const hit = game.turnTime - foe.hitAt < FL.foes.poofSec / 2;
+  const pips = healthPips(x, top - 2, foe.health, most);
+  return (
+    <g>
+      <PixelSprite
+        art={art}
+        colors={colors}
+        x={x - Math.floor(w / 2)}
+        y={top}
+        {...(hit ? { opacity: 0.5 } : {})}
+      />
+      <g shapeRendering="crispEdges">
+        <path d={pxPath(pips.full)} fill={RED} />
+        {pips.empty.length > 0 && <path d={pxPath(pips.empty)} fill={g(2)} />}
+      </g>
+    </g>
+  );
+}
+
 export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const [phone] = useState(coarsePointer);
@@ -113,6 +182,8 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
   );
   const sceneRef = useRef<HTMLDivElement>(null);
   const held = useRef({ left: false, right: false });
+  // The pointer on the scene (scene units), for aiming throws; null until it's been over it.
+  const pointer = useRef<{ x: number; y: number } | null>(null);
   const running = !still && !game.over;
   const demo = useDemoMode();
   useFixedLoop(running, setGame, tick);
@@ -131,6 +202,12 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
     if (game.on >= 0) mgSfx('crossing.hop', { volume: 0.6 });
     setGame((s) => jump(s));
   };
+  // A throw toward a spot on the scene (or up and ahead, before the pointer's been over it).
+  const fling = (at: { x: number; y: number } | null) => {
+    if (!canThrow(game)) return;
+    mgSfx('dodge.throw', { volume: 0.6 });
+    setGame((s) => throwRock(s, at && { x: at.x, y: at.y + camOf(s) - TOP }));
+  };
   useKeys(
     running,
     (k) => {
@@ -138,6 +215,10 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
       else if (k === 'ArrowRight' || k === 'd') held.current.right = true;
       else if (k === ' ' || k === 'w' || k === 'ArrowUp') {
         hop();
+        return true;
+      } else if (k === 'e') {
+        if (!throwsAt(tier)) return false;
+        fling(pointer.current);
         return true;
       } else return false;
       update();
@@ -155,13 +236,30 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
   const knockBy = game.knock?.by;
   useEffect(() => {
     if (still || knockAt === undefined) return;
-    mgSfx(knockBy === 'rock' ? 'rocks.impact' : 'whackoon.bonk', { volume: 0.7 });
+    const sound =
+      knockBy === 'rock' ? 'rocks.impact' : knockBy === 'foe' ? 'dodge.hurt' : 'whackoon.bonk';
+    mgSfx(sound, { volume: 0.7 });
   }, [still, knockAt, knockBy]);
+  // A rock hitting a foe, and a foe poofing away.
+  const hits = game.hits;
+  const lastPoof = game.poofs.at(-1)?.at;
+  useEffect(() => {
+    if (!still && hits > 0) mgSfx('whackoon.bonk', { volume: 0.5 });
+  }, [still, hits]);
+  useEffect(() => {
+    if (!still && lastPoof !== undefined) mgSfx('mg.pop', { volume: 0.7 });
+  }, [still, lastPoof]);
   useDemoBot(
     demo && running,
     game,
     (s, mem, rng) => floorIsLavaBot(s, mem, rng),
-    (a) => (a === 'jump' ? setGame((s) => jump(s)) : setGame((s) => steer(s, a.dir))),
+    (a) => {
+      if (a === 'jump') setGame((s) => jump(s));
+      else if ('throw' in a) {
+        setGame((s) => throwRock(s, a.throw));
+        mgSfx('dodge.throw', { volume: 0.6 });
+      } else setGame((s) => steer(s, a.dir));
+    },
   );
 
   // Wyatt's magma (50, section 9): drifts a pixel at a time, still with Reduced Motion.
@@ -172,7 +270,7 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
   const magmaShift = reduced || still ? 0 : Math.floor(game.time * 2);
 
   // The camera moves a whole unit at a time, so the pixel art stays crisp.
-  const cam = Math.round(Math.max(-30, Math.min(game.height + 40 - VIEW, game.y - 110)));
+  const cam = camOf(game);
   const sy = (y: number) => y - cam + TOP;
   const name = who ? byId(who).name.toUpperCase() : '';
   const climbed = 1 - Math.max(0, game.y) / game.height;
@@ -208,12 +306,24 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
       hint={
         phone
           ? 'RUN AND JUMP UP TO THE RIM BEFORE THE LAVA CATCHES YOU.'
-          : '← → TO RUN, SPACE TO JUMP. REACH THE RIM BEFORE THE LAVA CATCHES YOU.'
+          : throwsAt(tier)
+            ? '← → OR A D RUN · SPACE JUMPS · E THROWS A ROCK AT THE POINTER'
+            : '← → TO RUN, SPACE TO JUMP. REACH THE RIM BEFORE THE LAVA CATCHES YOU.'
       }
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
       hikers={hikers}
       word={(id) => turnWord(game.turns, id)}
       active={game.over ? undefined : who}
+      onPointerMove={(e) => {
+        pointer.current = toScene(sceneRef.current, e.clientX, e.clientY);
+      }}
+      onPointerDown={(e) => {
+        // On a phone, a tap on the scene throws at that spot.
+        if (!running || demo || e.pointerType === 'mouse' || !throwsAt(tier)) return;
+        const at = toScene(sceneRef.current, e.clientX, e.clientY);
+        pointer.current = at;
+        fling(at);
+      }}
       overlay={
         phone && running ? (
           <>
@@ -334,6 +444,49 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
             colors={LAVA_ROCK_COLORS}
             x={Math.round(r.x) - 4}
             y={Math.round(sy(r.y)) - 4}
+          />
+        ))}
+        {/* Bats, embers and crows, with their health pips; poofs where they went. */}
+        {game.foes.map((f, k) => {
+          const y = sy(f.y);
+          if (y < -12 || y > 252) return null;
+          return (
+            <FoeSprite
+              key={k}
+              foe={f}
+              y={y}
+              most={FL.foes.tiers[game.tier].health}
+              game={game}
+              still={still || reduced}
+            />
+          );
+        })}
+        {game.poofs.length > 0 && (
+          <path
+            d={pxPath(
+              game.poofs.flatMap((p) =>
+                poofPixels(p.x, sy(p.y), (game.turnTime - p.at) / FL.foes.poofSec),
+              ),
+            )}
+            fill={g(9)}
+            shapeRendering="crispEdges"
+          />
+        )}
+        {/* Thrown rocks, with a dotted trail. */}
+        {!reduced && game.thrown.length > 0 && (
+          <path
+            d={pxPath(game.thrown.flatMap((r) => thrownTrail(r, sy)))}
+            fill={g(9)}
+            shapeRendering="crispEdges"
+          />
+        )}
+        {game.thrown.map((r, k) => (
+          <PixelSprite
+            key={k}
+            art={THROWN_ROCK}
+            colors={THROWN_ROCK_COLORS}
+            x={Math.round(r.x) - 2}
+            y={Math.round(sy(r.y)) - 2}
           />
         ))}
         {/* The lava and its bursts, between the shaft's walls. */}

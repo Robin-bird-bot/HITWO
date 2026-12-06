@@ -3,6 +3,7 @@ import { BALANCE } from '../../config/balance';
 import { seedRng } from '../../engine/rng';
 import { floorIsLavaBot } from './bot';
 import {
+  handOf,
   jump,
   ledgeX,
   newFloorIsLava,
@@ -10,8 +11,12 @@ import {
   spikeHeight,
   spikesOut,
   steer,
+  thrownAt,
+  throwRock,
+  throwToward,
   tick,
   type FloorIsLavaState,
+  type Foe,
 } from './logic';
 
 const FL = BALANCE.minigames.floorIsLava;
@@ -26,6 +31,7 @@ function playBot(s0: FloorIsLavaState, seed: number): FloorIsLavaState {
   for (let k = 0; k < 120 * 200 && !s.over; k++) {
     const a = floorIsLavaBot(s, mem, rng);
     if (a === 'jump') s = jump(s);
+    else if (a && 'throw' in a) s = throwRock(s, a.throw);
     else if (a) s = steer(s, a.dir);
     s = tick(s, 1 / 120);
   }
@@ -246,5 +252,219 @@ describe('Floor Is Lava, Dec 5 (48, section 6.1)', () => {
         rim += result(playBot(newFloorIsLava({ tier }, ['a'], seed), seed)).safe.length;
       expect(rim, `Tier ${tier}`).toBeGreaterThanOrEqual(7);
     }
+  });
+});
+
+describe('Floor Is Lava, Dec 6 evening: rocks to throw, and things to throw them at (52, section 6)', () => {
+  const TH = FL.throwing;
+  const FO = FL.foes;
+
+  /** Climbing, past the hand-off, with the lava far below and no foes unless given. */
+  function climbing(tier: 1 | 2 | 3 | 4 | 5, seed = 1, foes: Foe[] = []): FloorIsLavaState {
+    let s = newFloorIsLava({ tier }, ['a'], seed);
+    for (let i = 0; i < 600 && !playingNow(s); i++) s = tick(s, 1 / 120);
+    return { ...s, foes, lava: s.y + 400, nextEmber: 99, nextCrow: 99, nextRock: 99 };
+  }
+  const bat = (x: number, y: number, health = 1): Foe => ({
+    kind: 'bat',
+    x,
+    y,
+    vx: 0,
+    health,
+    hitAt: -9,
+  });
+
+  it('the spec’s numbers: range 140, a 0.8 s cooldown, and the tier table', () => {
+    expect(TH.range).toBe(140);
+    expect(TH.cooldownSec).toBe(0.8);
+    expect([2, 3, 4, 5].map((t) => FO.tiers[t as 2].bats)).toEqual([2, 3, 3, 4]);
+    expect([2, 3, 4, 5].map((t) => FO.tiers[t as 2].emberSec)).toEqual([0, 12, 10, 8]);
+    expect([2, 3, 4, 5].map((t) => FO.tiers[t as 2].crowSec)).toEqual([0, 0, 14, 10]);
+    expect([2, 3, 4, 5].map((t) => FO.tiers[t as 2].health)).toEqual([1, 1, 2, 3]);
+  });
+
+  it('E throws a rock on an arc through the pointer when it’s in range', () => {
+    const s = climbing(2);
+    const hand = handOf(s);
+    for (const aim of [
+      { x: hand.x + 60, y: hand.y - 50 },
+      { x: hand.x - 90, y: hand.y - 20 },
+      { x: hand.x + 30, y: hand.y + 40 },
+    ]) {
+      const out = throwRock(s, aim);
+      expect(out.thrown).toHaveLength(1);
+      const r = out.thrown[0]!;
+      const { sec } = throwToward(s, aim);
+      const p = thrownAt(r, sec);
+      expect(p.x).toBeCloseTo(aim.x, 5);
+      expect(p.y).toBeCloseTo(aim.y, 5);
+    }
+  });
+
+  it('out of range, it goes as far as a throw goes toward the pointer', () => {
+    const s = climbing(2);
+    const hand = handOf(s);
+    const far = { x: hand.x + 300, y: hand.y - 400 };
+    const t = throwToward(s, far);
+    expect(Math.hypot(t.aim.x - hand.x, t.aim.y - hand.y)).toBeCloseTo(TH.range);
+    // On the line toward the pointer.
+    expect((t.aim.x - hand.x) / (t.aim.y - hand.y)).toBeCloseTo(300 / -400);
+    const r = throwRock(s, far).thrown[0]!;
+    const p = thrownAt(r, t.sec);
+    expect(p.x).toBeCloseTo(t.aim.x, 5);
+    expect(p.y).toBeCloseTo(t.aim.y, 5);
+  });
+
+  it('the cooldown: one rock every 0.8 s, as many as you like', () => {
+    let s = climbing(2);
+    const aim = { x: s.x + 40, y: s.y - 60 };
+    s = throwRock(s, aim);
+    expect(s.thrown).toHaveLength(1);
+    expect(throwRock(s, aim)).toBe(s);
+    s = tick(s, TH.cooldownSec - 0.05);
+    expect(throwRock(s, aim)).toBe(s);
+    s = tick(s, 0.06);
+    s = throwRock(s, aim);
+    expect(s.thrown.length).toBeGreaterThanOrEqual(1);
+    expect(s.throwAt).toBeCloseTo(s.turnTime + TH.cooldownSec);
+  });
+
+  it('thrown rocks fall away and never hurt the hiker', () => {
+    let s = climbing(2);
+    // Straight up: it comes back down past the hiker.
+    s = throwRock(s, { x: s.x, y: s.y - 100 });
+    const before = { stage: s.stage, knock: s.knock };
+    for (let i = 0; i < 120 * TH.fallSec + 10; i++) s = tick(s, 1 / 120);
+    expect(s.thrown).toHaveLength(0);
+    expect(s.stage).toBe(before.stage);
+    expect(s.knock?.by).not.toBe('rock');
+  });
+
+  it('nothing from Tier I: no throwing, no bats, embers or crows', () => {
+    let s = newFloorIsLava({ tier: 1 }, ['a'], 1);
+    expect(s.foes).toHaveLength(0);
+    for (let i = 0; i < 600 && !playingNow(s); i++) s = tick(s, 1 / 120);
+    expect(throwRock(s, { x: s.x + 30, y: s.y - 30 })).toBe(s);
+    s = { ...s, lava: s.y + 9999 };
+    for (let i = 0; i < 120 * 30; i++) s = { ...tick(s, 1 / 120), lava: s.y + 9999 };
+    expect(s.foes).toHaveLength(0);
+  });
+
+  it('bats by tier, with the tier’s health, at set heights up the climb, the same for every hiker', () => {
+    for (const tier of [2, 3, 4, 5] as const) {
+      const s = newFloorIsLava({ tier }, ['a', 'b'], 7);
+      expect(s.foes.filter((f) => f.kind === 'bat')).toHaveLength(FO.tiers[tier].bats);
+      for (const f of s.foes) {
+        expect(f.health).toBe(FO.tiers[tier].health);
+        expect(f.y).toBeGreaterThan(0);
+        expect(f.y).toBeLessThan(s.height);
+      }
+      // Seeded: the same seed, the same bats.
+      expect(newFloorIsLava({ tier }, ['a', 'b'], 7).foes).toEqual(s.foes);
+    }
+  });
+
+  it('a bat flaps left and right at its height, between the walls', () => {
+    const s0 = newFloorIsLava({ tier: 2 }, ['a'], 3);
+    let s: FloorIsLavaState = { ...s0, y: -999, lava: 99999, on: 0 };
+    const y = s.foes[0]!.y;
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let i = 0; i < 120 * 20; i++) {
+      s = { ...tick(s, 1 / 120), y: -999, vy: 0, on: 0, lava: 99999 };
+      const b = s.foes[0]!;
+      expect(b.y).toBe(y);
+      lo = Math.min(lo, b.x);
+      hi = Math.max(hi, b.x);
+    }
+    expect(lo).toBeLessThanOrEqual(FL.left + FO.r + 1);
+    expect(hi).toBeGreaterThanOrEqual(FL.left + FL.width - FO.r - 1);
+  });
+
+  it('embers float up from the lava from Tier III, crows dive from above from Tier IV, on their waits', () => {
+    const count = (tier: 2 | 3 | 4 | 5, sec: number) => {
+      let s = climbing(tier, 2);
+      s = { ...s, foes: [], nextEmber: FO.tiers[tier].emberSec * FO.firstShare };
+      s = { ...s, nextCrow: FO.tiers[tier].crowSec * FO.firstShare, turnTime: 0 };
+      const seen = { ember: 0, crow: 0 };
+      for (let i = 0; i < 120 * sec; i++) {
+        const before = s.foes.length;
+        s = { ...tick(s, 1 / 120), lava: s.y + 400, y: s.y, vy: 0, on: s.on };
+        if (s.foes.length > before) seen[s.foes.at(-1)!.kind as 'ember' | 'crow'] += 1;
+        // Keep them off the hiker.
+        s = { ...s, touchedAt: s.turnTime };
+      }
+      return { seen, s };
+    };
+    expect(count(2, 30).seen).toEqual({ ember: 0, crow: 0 });
+    // Tier III: at 6 s, then every 12 s: 6 and 18 in 20 s.
+    expect(count(3, 20).seen).toEqual({ ember: 2, crow: 0 });
+    // Tier V: embers at 4, 12, 20; crows at 5, 15.
+    const five = count(5, 21);
+    expect(five.seen).toEqual({ ember: 3, crow: 2 });
+    for (const f of five.s.foes) expect(f.health).toBe(FO.tiers[5].health);
+  });
+
+  it('embers and crows head for the hiker', () => {
+    const s = climbing(4, 1, [
+      { kind: 'ember', x: 60, y: 0, vx: 0, health: 2, hitAt: -9 },
+      { kind: 'crow', x: 250, y: 0, vx: 0, health: 2, hitAt: -9 },
+    ]);
+    const placed = {
+      ...s,
+      foes: s.foes.map((f) => ({ ...f, y: f.kind === 'ember' ? s.y + 80 : s.y - 120 })),
+    };
+    const next = tick(placed, 0.25);
+    const d = (f: Foe) => Math.hypot(f.x - next.x, f.y - (next.y - FL.hikerH / 2));
+    const d0 = (f: Foe) => Math.hypot(f.x - placed.x, f.y - (placed.y - FL.hikerH / 2));
+    for (let k = 0; k < 2; k++) expect(d(next.foes[k]!)).toBeLessThan(d0(placed.foes[k]!));
+  });
+
+  it('a rock hit takes 1 health; at 0 the foe poofs away for good', () => {
+    const s = climbing(4);
+    const target = bat(s.x + 50, s.y - 60, 2);
+    let t = throwRock({ ...s, foes: [target] }, { x: target.x, y: target.y });
+    for (let i = 0; i < 240 && t.foes[0]?.health === 2; i++) t = tick(t, 1 / 120);
+    expect(t.foes[0]!.health).toBe(1);
+    expect(t.foes[0]!.hitAt).toBeCloseTo(t.turnTime, 1);
+    expect(t.hits).toBe(1);
+    expect(t.thrown).toHaveLength(0);
+    // Again, after the cooldown: gone, with a poof.
+    t = { ...t, throwAt: 0, foes: [{ ...t.foes[0]!, x: target.x, y: target.y }] };
+    t = throwRock(t, { x: target.x, y: target.y });
+    for (let i = 0; i < 240 && t.foes.length; i++) t = tick(t, 1 / 120);
+    expect(t.foes).toHaveLength(0);
+    expect(t.poofs).toHaveLength(1);
+  });
+
+  it('touching one knocks the hiker a few widths away, and costs nothing else', () => {
+    const s = climbing(2);
+    const x0 = s.x;
+    let t = tick({ ...s, foes: [bat(s.x - 3, s.y - 6)] }, 1 / 120);
+    expect(t.knock?.by).toBe('foe');
+    expect(t.touchedAt).toBeCloseTo(t.turnTime);
+    // Still there, still climbing.
+    expect(t.foes).toHaveLength(1);
+    expect(t.stage).toBe('climb');
+    for (let i = 0; i < 120 * FL.rocks.knock.sec; i++) t = tick(t, 1 / 120);
+    expect(t.x - x0).toBeGreaterThan(FL.rocks.knock.dist * 0.7);
+    // Not knocked again at once.
+    const again = tick({ ...t, foes: [bat(t.x, t.y - 6)], knock: null }, 1 / 120);
+    expect(again.touchedAt).toBe(t.touchedAt);
+  });
+
+  it('the bot throws at the nearest foe in range, and still reaches the rim at Tier II', () => {
+    const s = climbing(2, 1, [bat(0, 0)]);
+    const near = { ...s, foes: [bat(s.x + 200, s.y - 30), bat(s.x + 40, s.y - 50)] };
+    const a = floorIsLavaBot(near, {}, seedRng(1));
+    expect(a && typeof a === 'object' && 'throw' in a).toBe(true);
+    // Out of range: no throw.
+    const far = { ...s, foes: [bat(s.x + 200, s.y - 200)] };
+    const b = floorIsLavaBot(far, {}, seedRng(1));
+    expect(b && typeof b === 'object' && 'throw' in b).toBe(false);
+    let rim = 0;
+    for (let seed = 1; seed <= 10; seed++)
+      rim += result(playBot(newFloorIsLava({ tier: 2 }, ['a'], seed), seed)).safe.length;
+    expect(rim).toBeGreaterThanOrEqual(9);
   });
 });

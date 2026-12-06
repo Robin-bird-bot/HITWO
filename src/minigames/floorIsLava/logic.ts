@@ -17,6 +17,15 @@
  *   spikes pop out and back in; touching them bounces the hiker up and off.
  * - **Erupting rocks:** slow rocks thrown up from the lava; a hit knocks the
  *   hiker a few hiker-widths away.
+ * - **Rocks to throw** (52-gallery-dodge-biome-games-and-muffin.md, section
+ *   6), from Tier II: E throws one on an arc through the pointer when it's
+ *   in range ([140]), else as far as it goes toward it; unlimited, with a
+ *   [0.8 s] cooldown. They fall away and never hurt the hiker.
+ * - **Things to throw them at:** bats flap left and right at a set height
+ *   (Tier II+), embers float up from the lava toward the hiker (III+), and
+ *   crows dive from above toward the hiker (IV+). A rock hit takes 1 health;
+ *   at 0 they poof away for good. Touching one knocks the hiker like an
+ *   erupting rock, and costs nothing else.
  *
  * Pure and seeded. World units, y down: the rim is at 0, the base at
  * `height`.
@@ -48,6 +57,30 @@ export interface Rock {
   y: number;
   vx: number;
   vy: number;
+}
+
+/** A rock the hiker threw (52, section 6). */
+export interface Thrown {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  /** When it was thrown (turn time). */
+  at: number;
+}
+
+export type FoeKind = 'bat' | 'ember' | 'crow';
+
+/** A bat, an ember or a crow (52, section 6). */
+export interface Foe {
+  kind: FoeKind;
+  x: number;
+  y: number;
+  /** A bat's speed across (units a second, its sign the way it's going). */
+  vx: number;
+  health: number;
+  /** When a rock last hit it (turn time), for a flash. */
+  hitAt: number;
 }
 
 export type Stage = 'climb' | 'rim' | 'caught';
@@ -90,9 +123,23 @@ export interface FloorIsLavaState {
     until: number;
     vx: number;
     at: number;
-    by: 'spike' | 'rock';
+    by: 'spike' | 'rock' | 'foe';
     clearX?: number;
   } | null;
+  /** Rocks the hiker threw, and when they can throw the next (turn time). */
+  thrown: Thrown[];
+  throwAt: number;
+  /** Bats, embers and crows now; where the bats start each turn (the same for every hiker). */
+  foes: Foe[];
+  batsAt: Foe[];
+  nextEmber: number;
+  nextCrow: number;
+  /** When a foe last touched the hiker (turn time). */
+  touchedAt: number;
+  /** Foes that poofed away: where, and when (turn time), for the screen. */
+  poofs: { x: number; y: number; at: number }[];
+  /** How many rocks have hit a foe (all game), for the sound. */
+  hits: number;
   turnTime: number;
   outcomes: Record<string, 'rim' | 'caught'>;
   time: number;
@@ -101,6 +148,103 @@ export interface FloorIsLavaState {
 }
 
 const right = FL.left + FL.width;
+const TH = FL.throwing;
+const FO = FL.foes;
+
+/** The bats for a climb: spread up its band, each at its own height, going one way or the other. */
+function makeBats(tier: Tier, height: number, rng: RngState): Foe[] {
+  const n = FO.tiers[tier].bats;
+  const [lo, hi] = FO.bat.band;
+  const slot = (hi - lo) / Math.max(1, n);
+  return Array.from({ length: n }, (_, k) => {
+    const f = lo + slot * (k + 0.25 + nextFloat(rng) * 0.5);
+    return {
+      kind: 'bat' as const,
+      x: FL.left + FO.r + nextFloat(rng) * (FL.width - FO.r * 2),
+      y: Math.round(height * (1 - f)),
+      vx: (nextFloat(rng) < 0.5 ? -1 : 1) * FO.bat.speed,
+      health: FO.tiers[tier].health,
+      hitAt: -9,
+    };
+  });
+}
+
+/** Whether rocks can be thrown at this tier (from Tier II). */
+export const throwsAt = (tier: Tier): boolean => tier >= TH.fromTier;
+
+/** Whether the hiker can throw a rock now: the tier allows it, they're climbing, and it's cooled down. */
+export const canThrow = (s: FloorIsLavaState): boolean =>
+  throwsAt(s.tier) && !s.over && playing(s.turns) && s.stage === 'climb' && s.turnTime >= s.throwAt;
+
+/** Where a throw leaves from: the hiker's hands. */
+export const handOf = (s: Pick<FloorIsLavaState, 'x' | 'y'>): { x: number; y: number } => ({
+  x: s.x,
+  y: s.y - FL.hikerH,
+});
+
+/**
+ * A throw toward a point: on an arc through it when it's within range, else
+ * through the point as far as a throw goes toward it. With no point, up and
+ * ahead the way the hiker faces. Returns the rock's speed and its flight
+ * time to the aim.
+ */
+export function throwToward(
+  s: Pick<FloorIsLavaState, 'x' | 'y' | 'vx'>,
+  aim: { x: number; y: number } | null,
+): { vx: number; vy: number; sec: number; aim: { x: number; y: number } } {
+  const from = handOf(s);
+  const ahead = s.vx < 0 ? -1 : 1;
+  const want = aim ?? { x: from.x + ahead * TH.range * 0.7, y: from.y - TH.range * 0.7 };
+  let dx = want.x - from.x;
+  let dy = want.y - from.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist > TH.range) {
+    dx = (dx / dist) * TH.range;
+    dy = (dy / dist) * TH.range;
+  }
+  const sec = Math.max(TH.minSec, Math.hypot(dx, dy) / TH.speed);
+  return {
+    vx: dx / sec,
+    vy: dy / sec - (TH.gravity * sec) / 2,
+    sec,
+    aim: { x: from.x + dx, y: from.y + dy },
+  };
+}
+
+/** E (or a tap): throw a rock toward the point (world units), if the hiker can. */
+export function throwRock(
+  s: FloorIsLavaState,
+  aim: { x: number; y: number } | null,
+): FloorIsLavaState {
+  if (!canThrow(s)) return s;
+  const from = handOf(s);
+  const t = throwToward(s, aim);
+  return {
+    ...s,
+    thrown: [...s.thrown, { x: from.x, y: from.y, vx: t.vx, vy: t.vy, at: s.turnTime }],
+    throwAt: s.turnTime + TH.cooldownSec,
+  };
+}
+
+/** A thrown rock's spot `sec` after it leaves the hands. */
+export const thrownAt = (r: Thrown, sec: number): { x: number; y: number } => ({
+  x: r.x + r.vx * sec,
+  y: r.y + r.vy * sec + (TH.gravity * sec * sec) / 2,
+});
+
+/** How a foe is moving now (units a second): bats across, embers and crows toward the hiker. */
+export function foeVelocity(
+  s: Pick<FloorIsLavaState, 'x' | 'y' | 'touchedAt' | 'turnTime'>,
+  f: Foe,
+): { vx: number; vy: number } {
+  if (f.kind === 'bat') return { vx: f.vx, vy: 0 };
+  if (s.turnTime - s.touchedAt < FO.restSec) return { vx: 0, vy: 0 };
+  const speed = f.kind === 'ember' ? FO.ember.speed : FO.crow.speed;
+  const dx = s.x - f.x;
+  const dy = s.y - FL.hikerH / 2 - f.y;
+  const d = Math.hypot(dx, dy);
+  return d < 1 ? { vx: 0, vy: 0 } : { vx: (dx / d) * speed, vy: (dy / d) * speed };
+}
 
 function makeLedges(tier: Tier, height: number, rng: RngState): Ledge[] {
   const t = FL.tiers[tier];
@@ -204,6 +348,13 @@ function startTurn(s: FloorIsLavaState): FloorIsLavaState {
     nextRock: FL.rocks.everySec[0],
     knock: null,
     turnTime: 0,
+    thrown: [],
+    throwAt: 0,
+    foes: s.batsAt.map((b) => ({ ...b })),
+    nextEmber: FO.tiers[s.tier].emberSec * FO.firstShare,
+    nextCrow: FO.tiers[s.tier].crowSec * FO.firstShare,
+    touchedAt: -9,
+    poofs: [],
   };
 }
 
@@ -214,11 +365,21 @@ export function newFloorIsLava(
 ): FloorIsLavaState {
   const rng = seedRng(seed);
   const height = options.height ?? FL.tiers[options.tier].height;
+  const ledges = makeLedges(options.tier, height, rng);
   return startTurn({
     tier: options.tier,
     turns: newTurns(order),
     height,
-    ledges: makeLedges(options.tier, height, rng),
+    ledges,
+    batsAt: makeBats(options.tier, height, rng),
+    thrown: [],
+    throwAt: 0,
+    foes: [],
+    nextEmber: 0,
+    nextCrow: 0,
+    touchedAt: -9,
+    poofs: [],
+    hits: 0,
     stage: 'climb',
     stageTime: 0,
     x: 0,
@@ -375,6 +536,8 @@ export function tick(s0: FloorIsLavaState, dt: number): FloorIsLavaState {
   }
   // Erupting rocks (Tier IV and up): thrown up slowly, falling back in.
   if (tier.rocks) s = rocksStep(s, dt, turnTime);
+  // Rocks the hiker threw, and the bats, embers and crows (52, section 6).
+  if (throwsAt(s.tier)) s = foesStep(s, dt, turnTime);
   if (s.y >= s.lava - 1) return finish(s, 'caught');
   for (const b of s.bursts) {
     const age = turnTime - b.at;
@@ -417,20 +580,118 @@ function rocksStep(s0: FloorIsLavaState, dt: number, turnTime: number): FloorIsL
     const r: Rock = { x, y: r0.y + r0.vy * dt, vx: rvx, vy: r0.vy + R.gravity * dt };
     // Back into the lava: gone.
     if (r.vy > 0 && r.y > s.lava + R.r) continue;
-    const hit =
-      Math.abs(r.x - s.x) < FL.hikerW / 2 + R.r && r.y > s.y - FL.hikerH - R.r && r.y < s.y + R.r;
-    if (hit) {
-      const away = r.x === s.x ? Math.sign(r.vx) || 1 : Math.sign(s.x - r.x);
-      vx = (away * R.knock.dist) / R.knock.sec;
-      vy = -R.knock.hop;
-      on = -1;
-      airTime = FL.coyoteSec + 1;
-      knock = { until: turnTime + R.knock.sec, vx, at: turnTime, by: 'rock' };
+    if (touches(s, r.x, r.y, R.r)) {
+      ({ knock, vx, vy, on, airTime } = knocked(s, r.x, r.vx, turnTime, 'rock'));
       continue;
     }
     rocks.push(r);
   }
   return { ...s, rocks, knock, vx, vy, on, airTime };
+}
+
+/** Whether something round (`r`) at (x, y) touches the hiker. */
+const touches = (s: FloorIsLavaState, x: number, y: number, r: number): boolean =>
+  Math.abs(x - s.x) < FL.hikerW / 2 + r && y > s.y - FL.hikerH - r && y < s.y + r;
+
+/** Knocked a few widths away from something at `fromX` (an erupting rock's knock), with a hop. */
+function knocked(
+  s: FloorIsLavaState,
+  fromX: number,
+  fromVx: number,
+  turnTime: number,
+  by: 'rock' | 'foe',
+): Pick<FloorIsLavaState, 'knock' | 'vx' | 'vy' | 'on' | 'airTime'> {
+  const R = FL.rocks;
+  const away = fromX === s.x ? Math.sign(fromVx) || 1 : Math.sign(s.x - fromX);
+  const vx = (away * R.knock.dist) / R.knock.sec;
+  return {
+    vx,
+    vy: -R.knock.hop,
+    on: -1,
+    airTime: FL.coyoteSec + 1,
+    knock: { until: turnTime + R.knock.sec, vx, at: turnTime, by },
+  };
+}
+
+/**
+ * The thrown rocks and the foes, one step: rocks fly and fall away; a rock
+ * that reaches a foe takes 1 health (at 0 it poofs); new embers and crows
+ * come on their waits; foes move; one touching the hiker knocks them.
+ */
+function foesStep(s0: FloorIsLavaState, dt: number, turnTime: number): FloorIsLavaState {
+  let s = s0;
+  const ft = FO.tiers[s.tier];
+  // New embers (from the lava) and crows (from above), each on its wait.
+  if (ft.emberSec > 0 && turnTime >= s.nextEmber) {
+    const rng: RngState = [...s.rng];
+    const ember: Foe = {
+      kind: 'ember',
+      x: FL.left + FO.r + nextFloat(rng) * (FL.width - FO.r * 2),
+      y: s.lava - FO.r,
+      vx: 0,
+      health: ft.health,
+      hitAt: -9,
+    };
+    s = { ...s, rng, foes: [...s.foes, ember], nextEmber: s.nextEmber + ft.emberSec };
+  }
+  if (ft.crowSec > 0 && turnTime >= s.nextCrow) {
+    const rng: RngState = [...s.rng];
+    const crow: Foe = {
+      kind: 'crow',
+      x: FL.left + FO.r + nextFloat(rng) * (FL.width - FO.r * 2),
+      y: Math.max(FO.crow.top, s.y - FO.crow.above),
+      vx: 0,
+      health: ft.health,
+      hitAt: -9,
+    };
+    s = { ...s, rng, foes: [...s.foes, crow], nextCrow: s.nextCrow + ft.crowSec };
+  }
+  // Foes move: bats back and forth between the walls; embers and crows toward the hiker.
+  let foes = s.foes.map((f) => {
+    const v = foeVelocity(s, f);
+    let x = f.x + v.vx * dt;
+    let vx = f.vx;
+    if (f.kind === 'bat' && (x < FL.left + FO.r || x > right - FO.r)) {
+      vx = -vx;
+      x = Math.max(FL.left + FO.r, Math.min(right - FO.r, x));
+    }
+    return { ...f, x, y: f.y + v.vy * dt, vx };
+  });
+  // The lava takes any it reaches.
+  foes = foes.filter((f) => f.y < s.lava);
+  // Thrown rocks fly; a hit takes 1 health.
+  const poofs = s.poofs.filter((p) => turnTime - p.at < FO.poofSec);
+  const thrown: Thrown[] = [];
+  let hits = s.hits;
+  for (const r0 of s.thrown) {
+    const r: Thrown = {
+      ...r0,
+      x: r0.x + r0.vx * dt,
+      y: r0.y + r0.vy * dt + (TH.gravity * dt * dt) / 2,
+      vy: r0.vy + TH.gravity * dt,
+    };
+    const gone = r.y > s.lava || r.x < FL.left || r.x > right || turnTime - r.at > TH.fallSec;
+    if (gone) continue;
+    const k = foes.findIndex((f) => Math.hypot(f.x - r.x, f.y - r.y) <= FO.r + TH.r);
+    if (k < 0) {
+      thrown.push(r);
+      continue;
+    }
+    const f = foes[k]!;
+    hits += 1;
+    if (f.health <= 1) {
+      poofs.push({ x: f.x, y: f.y, at: turnTime });
+      foes = foes.filter((_, i) => i !== k);
+    } else
+      foes = foes.map((g, i) => (i === k ? { ...g, health: g.health - 1, hitAt: turnTime } : g));
+  }
+  s = { ...s, foes, thrown, poofs, hits };
+  // A foe touching the hiker knocks them (not again until the foes have rested).
+  if (turnTime - s.touchedAt >= FO.restSec) {
+    const f = s.foes.find((g) => touches(s, g.x, g.y, FO.r));
+    if (f) s = { ...s, ...knocked(s, f.x, f.vx, turnTime, 'foe'), touchedAt: turnTime };
+  }
+  return s;
 }
 
 const ledgeThereAt = (crumbling: Record<number, number>, k: number, t: number): boolean =>
