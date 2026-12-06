@@ -234,7 +234,13 @@ describe('the minigame list', () => {
         ],
       ],
       ['Rhythm', [['Fallen Branch', 'ready']]],
-      ['Guess and luck', [['Raccoon Shuffle', 'ready']]],
+      [
+        'Guess and luck',
+        [
+          ['Raccoon Shuffle', 'ready'],
+          ['Hiker Dice', 'ready'],
+        ],
+      ],
       [
         'Opportunities',
         [

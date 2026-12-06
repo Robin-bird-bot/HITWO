@@ -21,6 +21,7 @@ const ITEM_CHIP: Readonly<Record<ItemPrize, string>> = {
   shelter: 'SHELTER',
   gear: 'GEAR',
   trailMix: 'TRAIL MIX',
+  ofTier: 'ITEM',
 };
 
 /**

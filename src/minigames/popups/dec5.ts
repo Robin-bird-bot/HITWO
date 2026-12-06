@@ -3,8 +3,13 @@
  * (docs/design/48-hikers-games-and-gallery.md, section 9, and 48-game-text.md):
  * four opportunity games and six challenges. None has Prepare cards yet.
  * TODO(wyatt): Prepare for the new challenges.
+ *
+ * And Hiker Dice (49-tutorial-gallery-and-rewards.md, section 5, and
+ * 49-game-text.md), from the evening's update, with one Prepare card.
  */
 import { BALANCE } from '../../config/balance';
+import { PREP_ROLLS, redsIn, rollsPerRedIn } from '../hikerDice/logic';
+import { category } from '../prepare';
 import {
   countBar,
   finger,
@@ -14,6 +19,7 @@ import {
   mostOver,
   mouse,
   numOr,
+  opt,
   OR,
   phrases,
   rulesOf,
@@ -351,4 +357,56 @@ export const TRAIL_GAUNTLET_POPUP: GamePopup = {
     ];
   },
   options: () => [],
+};
+
+// ── Hiker Dice (49, section 5) ─────────────────────────────────────────────
+
+const HD = MG.hikerDice;
+
+export const HIKER_DICE_POPUP: GamePopup = {
+  howToPlay: (s) => {
+    const n = rollsPerRedIn(s);
+    return phrases(
+      `Roll the die for prizes: Energy, Appetite, Morale, a resource, an item, or ×2 on your next prize. Stop any time to keep what you’ve won. **Roll a red face and you lose it all.** ${n === 1 ? 'Every roll' : `Every ${n} rolls`}, another face turns red. From the third hiker on, a purple face appears: roll it, and everyone loses everything.`,
+    );
+  },
+  rules: () =>
+    rulesOf(
+      line('Everyone who plays rolls at least once.'),
+      line('The faces run from luckiest on the left to least lucky on the right.'),
+      line('Winnings are handed out at the end.'),
+    ),
+  controls: [
+    { action: 'ROLL', inputs: [...key('SPACE'), OR, mouse('Click')] },
+    { action: 'STOP', inputs: [...key('ENTER')] },
+  ],
+  chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
+  ifFail: KEEP_WINNINGS,
+  bars: (s) => {
+    const reds = redsIn(s);
+    const per = numOr(s, 'rollsPerRed', HD.rollsPerRed);
+    return [
+      countBar('reds', 'RED FACES TO START', reds, reds, HD.most.reds),
+      countBar(
+        'rollsPerRed',
+        'ROLLS BEFORE ANOTHER RED',
+        per,
+        rollsPerRedIn(s),
+        HD.most.rollsPerRed + HD.prepareRollsPerRed,
+      ),
+    ];
+  },
+  // The spec names no cost: SHINY BAIT's (Whackoon). TODO(wyatt): the cost and the card's name.
+  options: () => [
+    opt(
+      'rolls',
+      'red',
+      category('trinkets'),
+      `+${HD.prepareRollsPerRed} ROLL BEFORE A RED`,
+      `+${HD.prepareRollsPerRed}`,
+      'each red comes a roll later',
+      { param: PREP_ROLLS, step: HD.prepareRollsPerRed },
+      { title: 'LUCKY CHARM' },
+    ),
+  ],
 };

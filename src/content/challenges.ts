@@ -175,6 +175,14 @@ const OPPORTUNITIES: ChallengeDef[] = [
     art: false,
     text: 'Sing round the fire: the better you sing, the more Morale.',
   }),
+  // Dec 5 evening (49-tutorial-gallery-and-rewards.md, section 5; the words are
+  // 49-game-text.md's): any node, from Tier I (Claude's call). No poster yet.
+  opGame({
+    name: 'Hiker Dice',
+    game: 'hikerDice',
+    art: false,
+    text: 'Roll for prizes, and stop before the dice turn on you.',
+  }),
 
   // ── The one-button opportunities (section 7) ──
   op({

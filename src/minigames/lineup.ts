@@ -25,6 +25,20 @@ export function swap<T>(order: readonly T[], i: number, j: number): T[] {
   return out;
 }
 
+// ── Sitting out (Hiker Dice, 49-tutorial-gallery-and-rewards.md, section 5.4) ──
+
+/** A hiker's SIT OUT toggled: in or out of the game. */
+export const toggleSitOut = (sitting: readonly string[], id: string): string[] =>
+  sitting.includes(id) ? sitting.filter((x) => x !== id) : [...sitting, id];
+
+/** Who plays, in line order: everyone not sitting out. */
+export const playersOf = (order: readonly string[], sitting: readonly string[]): string[] =>
+  order.filter((id) => !sitting.includes(id));
+
+/** Go starts the game only when someone plays. */
+export const canGo = (order: readonly string[], sitting: readonly string[]): boolean =>
+  playersOf(order, sitting).length > 0;
+
 /** Results for the puzzle games: "2 passed, 1 failed", in line order. */
 export function passFailResult(
   order: readonly string[],

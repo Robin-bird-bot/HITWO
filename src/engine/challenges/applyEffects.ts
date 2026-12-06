@@ -883,7 +883,7 @@ function applyOnce(
         ? [ITEMS[e.itemId]].filter((i) => !!i)
         : e.tier3
           ? TIER_3_ITEMS.flatMap((id) => (ITEMS[id] ? [ITEMS[id]] : []))
-          : types.flatMap((t) => findableItems(t));
+          : types.flatMap((t) => findableItems(t, e.tier));
       // Abandoned Ranger Station: now and then a blueprint instead of an item.
       if (e.orBlueprint && roll(state.rng, BALANCE.items.craft.blueprintFind)) {
         const learner = targets[0];

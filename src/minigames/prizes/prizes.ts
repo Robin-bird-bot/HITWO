@@ -101,6 +101,7 @@ const ITEM_WORDS: Readonly<Record<ItemPrize, string>> = {
   shelter: 'A SHELTER',
   gear: 'A TOOL, CLOTHES OR BLUEPRINT',
   trailMix: 'A TRAIL MIX',
+  ofTier: 'AN ITEM',
 };
 
 /** A prize in words, for the game's screen: "2 WOOD, 1 FISH", "+2 ENERGY", "3 CAPS". */

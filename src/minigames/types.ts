@@ -70,8 +70,12 @@ export interface MinigameResult {
   found?: Record<string, string[]>;
 }
 
-/** An item a game wins, rolled by the engine: any item, a Tier III one, a shelter, a tool, clothing item or blueprint, or a Trail Mix. */
-export type ItemPrize = 'any' | 'tier3' | 'shelter' | 'gear' | 'trailMix';
+/**
+ * An item a game wins, rolled by the engine: any item, a Tier III one, a
+ * shelter, a tool, clothing item or blueprint, a Trail Mix, or an item of
+ * the card's tier (Hiker Dice's: 49-tutorial-gallery-and-rewards.md, section 5.3).
+ */
+export type ItemPrize = 'any' | 'tier3' | 'shelter' | 'gear' | 'trailMix' | 'ofTier';
 
 /** A condition a game gives (Gone Fishin’s Energized). */
 export interface WinCondition {
@@ -248,7 +252,21 @@ export interface MinigameInfo {
   status: 'ready' | 'soon';
   /** The hikers set their order first (Line up) when 2 or more play. */
   lineUp?: boolean;
+  /**
+   * At Line up each hiker can SIT OUT: they don't play and can't lose
+   * anything (Hiker Dice, 49-tutorial-gallery-and-rewards.md, section 5.4).
+   */
+  sitOut?: true;
+  /**
+   * An opportunity listed under another category (Hiker Dice: Guess and
+   * luck): its pop-up says OPPORTUNITY, and nobody fails.
+   */
+  opportunity?: true;
   settings: readonly MinigameSetting[];
   /** A note for the testing tab, shown under the hikers when it applies (Rock Climb with 5 or 6 hikers). */
   note?(settings: MinigameSettings): string | null;
 }
+
+/** An opportunity game: listed under Opportunities, or marked as one (Hiker Dice). */
+export const isOpportunityGame = (info: Pick<MinigameInfo, 'category' | 'opportunity'>): boolean =>
+  info.category === 'opportunity' || !!info.opportunity;

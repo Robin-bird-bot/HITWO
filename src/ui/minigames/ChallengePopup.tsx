@@ -41,6 +41,7 @@ import {
 } from '../../minigames/prepare';
 import { hikerStatus, resultLine } from '../../minigames/results';
 import {
+  isOpportunityGame,
   TIER_LABELS,
   type MinigameHiker,
   type MinigameInfo,
@@ -252,7 +253,7 @@ export function ChallengePopup({
 
   const per = popup?.perHiker?.(base) ?? null;
   // An opportunity game (47, section 5): its own words, and nobody fails.
-  const opportunity = challenge.kind === 'opportunity' || info?.category === 'opportunity';
+  const opportunity = challenge.kind === 'opportunity' || (!!info && isOpportunityGame(info));
   const ifFail = challenge.ifHit.length ? challenge.ifHit : (popup?.ifFail ?? []);
   const bars = popup?.bars(settings) ?? [];
   const how = popup?.howToPlay(settings) ?? [{ text: challenge.game.line }];

@@ -4,16 +4,21 @@
  * up first; then the game with the hikers in that order; then the shared end
  * screen (Challenge Passed or Challenge Failed). A tap there turns the GPS
  * back, and the pop-up shows how it went (with Play again in test mode).
+ *
+ * In a game hikers can sit out of (Hiker Dice, 49-tutorial-gallery-and-rewards.md,
+ * section 5.4), only the players play: the game, its result's order and
+ * wins, and the end screen are theirs.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { BALANCE } from '../../config/balance';
 import { endInfo } from '../../minigames/catalog';
-import { needsLineUp } from '../../minigames/lineup';
-import type {
-  MinigameHiker,
-  MinigameInfo,
-  MinigameResult,
-  MinigameSettings,
+import { needsLineUp, playersOf } from '../../minigames/lineup';
+import {
+  isOpportunityGame,
+  type MinigameHiker,
+  type MinigameInfo,
+  type MinigameResult,
+  type MinigameSettings,
 } from '../../minigames/types';
 import { EndScreen, type ChangesByHiker } from './EndScreen';
 import { LineUp } from './LineUp';
@@ -39,6 +44,8 @@ export function PlayStage({
   const lineUp = !!info.lineUp && needsLineUp(hikers.length);
   const [step, setStep] = useState<'lineup' | 'game'>(lineUp ? 'lineup' : 'game');
   const [order, setOrder] = useState<string[]>(() => hikers.map((h) => h.id));
+  // Who sits out (only where the game allows it).
+  const [sitting, setSitting] = useState<string[]>([]);
   const [result, setResult] = useState<MinigameResult | null>(null);
   const end = endInfo(info, settings);
   // Worked out once the game ends (the engine previews the resolve).
@@ -58,15 +65,18 @@ export function PlayStage({
   const Game = PUZZLES[info.id];
   if (!Game) return null;
 
-  const ordered = order.flatMap((id) => hikers.filter((h) => h.id === id));
+  const players = playersOf(order, sitting);
+  const ordered = players.flatMap((id) => hikers.filter((h) => h.id === id));
   if (step === 'lineup') {
     return (
       <LineUp
         hikers={hikers}
         initial={order}
-        {...(info.category === 'opportunity' ? { why: 'Everyone gets a turn.' } : {})}
-        onGo={(next) => {
+        {...(isOpportunityGame(info) ? { why: 'Everyone gets a turn.' } : {})}
+        {...(info.sitOut ? { sitOut: true } : {})}
+        onGo={(next, out) => {
           setOrder(next);
+          setSitting(out);
           setStep('game');
         }}
       />
@@ -78,7 +88,7 @@ export function PlayStage({
         settings={settings}
         hikers={ordered}
         seed={seed}
-        onDone={(r) => setResult({ ...r, order })}
+        onDone={(r) => setResult({ ...r, order: players })}
       />
       {result && (
         <EndScreen
