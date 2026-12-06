@@ -22,6 +22,7 @@ import {
   seeCards,
   unlockHiker,
   setTeamBuilds,
+  setGalleryHikers,
   finishLesson,
   putPass,
   readPasses,
@@ -79,6 +80,8 @@ export interface PassStore {
   unlockHiker(passId: string, hikerId: string): void;
   /** The Team Builder's CUSTOM lineups changed (49, section 4.2). */
   setTeamBuilds(passId: string, builds: readonly (readonly (ClassId | null)[])[]): void;
+  /** Who's Playing? picked these hikers for the Minigame Gallery (50, section 1.1). */
+  setGalleryHikers(passId: string, ids: readonly string[]): void;
   /** A tutorial lesson was finished (49, section 9.1). */
   finishLesson(passId: string, lessonId: string): void;
   /** A code typed into Settings (codes.ts). False when it isn't a code. */
@@ -191,6 +194,9 @@ export function createPassStore({
     },
     setTeamBuilds(passId, builds) {
       update(passId, (p) => setTeamBuilds(p, builds));
+    },
+    setGalleryHikers(passId, ids) {
+      update(passId, (p) => setGalleryHikers(p, ids));
     },
     finishLesson(passId, lessonId) {
       update(passId, (p) => finishLesson(p, lessonId));

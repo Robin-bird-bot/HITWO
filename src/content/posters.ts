@@ -83,7 +83,7 @@ export const POSTER_KEYS: readonly string[] = [
 const HAS_POSTER = new Set(POSTER_KEYS);
 
 /** The settings a version is named by, in order. */
-const VERSION_SETTINGS = ['type', 'version', 'eagleVersion'] as const;
+export const VERSION_SETTINGS = ['type', 'version', 'eagleVersion'] as const;
 
 const kebab = (s: string): string => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 

@@ -1,33 +1,41 @@
 /**
- * The Gallery's Minigames tab (48-hikers-games-and-gallery.md, section 10.2):
- * the type chips, and a grid of stills with names, [5] across.
+ * The Minigame Gallery's grid (48-hikers-games-and-gallery.md, section 10.2;
+ * 50-gallery-mode-fixes-and-new-looks.md, section 1.2): the type chips, and a
+ * tile for every card and every version that plays differently, [5] across.
  *
+ * - The single tiles come first, then the big families (DODGE, CROSSING,
+ *   TRAILS, TRAIL BLOCKED) under small headers.
+ * - A tile is its game's still, played with the tile's settings and the
+ *   picked hikers, its name, and its poster pinned in the corner.
  * - A still is drawn when it scrolls into view.
- * - A locked game (not met yet) is a dark silhouette with "???".
+ * - A locked tile (not seen yet) is a dark silhouette with "???", no poster.
  * - Hovering a still (a mouse) for [0.4 s] plays its demo there, muted, its
  *   bot playing; one at a time. Not with reduced motion.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { BALANCE } from '../../config/balance';
 import { defaultSettings } from '../../minigames/catalog';
+import { tileSettings, type GalleryTile, type TileRecord } from '../../minigames/galleryTiles';
 import { TIERS, TIER_LABELS, type MinigameHiker, type Tier } from '../../minigames/types';
-import type { TrailPass } from '../../store/passes';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { DemoRunner } from '../minigames/DemoRunner';
 import { PREVIEWS } from '../minigames/runners';
 import { ScaledScreen } from '../minigames/ScaledScreen';
-import { chips, gridGames, partyHikers, type Chip, type GridGame } from './gallery';
+import { Poster } from '../reveal/Poster';
+import { chips, gridSections, tilePoster, type Chip, type GridTile } from './gallery';
 import { inertRef } from './inert';
 import styles from './Gallery.module.css';
 
 const G = BALANCE.ui.gallery;
-/** The grid's width inside the window, less its scrollbar. */
-const GRID_PX = 1260;
 const GAP_PX = 16;
-/** A still's width: `columns` across. */
-const TILE_PX = Math.floor((GRID_PX - (G.columns - 1) * GAP_PX) / G.columns);
-/** The still inside its 3 px frame. */
-const INNER_PX = TILE_PX - 6;
 
 /** The segmented TIER I–V: every game opened plays at this tier. */
 export function TierMode({ tier, onTier }: { tier: Tier; onTier(t: Tier): void }) {
@@ -51,36 +59,45 @@ export function TierMode({ tier, onTier }: { tier: Tier; onTier(t: Tier): void }
   );
 }
 
-export function MinigamesTab({
-  pass,
+export function MinigameGrid({
+  record,
   dev,
   chip,
   tier,
+  hikers,
+  gridPx,
   onChip,
   onPick,
+  aside,
 }: {
-  pass: TrailPass;
+  record: TileRecord;
   dev: boolean;
   chip: Chip;
   tier: Tier;
+  /** The picked hikers: the stills and demos play with them. */
+  hikers: readonly MinigameHiker[];
+  /** The grid's width inside the window, less its scrollbar. */
+  gridPx: number;
   onChip(c: Chip): void;
-  onPick(gameId: string): void;
+  onPick(tile: GalleryTile): void;
+  /** At the chips' right end: the tier mode. */
+  aside?: ReactNode;
 }) {
   const reduced = useReducedMotion();
-  const games = gridGames(chip, pass.record.metGames, dev);
-  const hikers = useMemo(() => partyHikers(pass), [pass]);
+  const sections = gridSections(chip, record, dev);
+  const tilePx = Math.floor((gridPx - (G.columns - 1) * GAP_PX) / G.columns);
   const scrollRef = useRef<HTMLDivElement>(null);
   // One demo at a time: the hovered still's, after [0.4 s].
   const [demo, setDemo] = useState<string | null>(null);
   const hoverTimer = useRef(0);
   useEffect(() => () => window.clearTimeout(hoverTimer.current), []);
-  const hover = (id: string | null) => {
+  const hover = (key: string | null) => {
     window.clearTimeout(hoverTimer.current);
-    if (id === null) {
+    if (key === null) {
       setDemo(null);
       return;
     }
-    hoverTimer.current = window.setTimeout(() => setDemo(id), G.hoverSec * 1000);
+    hoverTimer.current = window.setTimeout(() => setDemo(key), G.hoverSec * 1000);
   };
 
   return (
@@ -98,53 +115,67 @@ export function MinigamesTab({
             <b>{c.count}</b>
           </button>
         ))}
+        {aside}
       </div>
       {dev && <p className={`${styles.pix} ${styles.devNote}`}>DEV MODE: EVERY GAME IS UNLOCKED</p>}
-      <div ref={scrollRef} className={styles.scroll}>
-        <div
-          className={styles.grid}
-          style={{ '--cols': G.columns, '--tile': `${TILE_PX}px` } as CSSProperties}
-        >
-          {games.map((g) => (
-            <GameTile
-              key={g.info.id}
-              game={g}
-              tier={tier}
-              hikers={hikers}
-              root={scrollRef}
-              demo={demo === g.info.id && !reduced}
-              onHover={(on) => {
-                if (reduced || !g.unlocked) return;
-                hover(on ? g.info.id : null);
-              }}
-              onPick={() => g.unlocked && onPick(g.info.id)}
-            />
-          ))}
-        </div>
+      <div ref={scrollRef} className={styles.scroll} data-gallery-grid>
+        {sections.map((section) => (
+          <section key={section.label ?? 'games'} className={styles.section}>
+            {section.label && (
+              <h3 className={`${styles.pix} ${styles.sectionHead}`} data-section={section.label}>
+                {section.label}
+              </h3>
+            )}
+            <div
+              className={styles.grid}
+              style={{ '--cols': G.columns, '--tile': `${tilePx}px` } as CSSProperties}
+            >
+              {section.tiles.map((g) => (
+                <Tile
+                  key={g.tile.key}
+                  grid={g}
+                  tier={tier}
+                  hikers={hikers}
+                  innerPx={tilePx - 6}
+                  root={scrollRef}
+                  demo={demo === g.tile.key && !reduced}
+                  onHover={(on) => {
+                    if (reduced || !g.unlocked) return;
+                    hover(on ? g.tile.key : null);
+                  }}
+                  onPick={() => g.unlocked && onPick(g.tile)}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
     </>
   );
 }
 
-/** One game in the grid: its still (or its demo) and its name; locked, a silhouette and ???. */
-function GameTile({
-  game,
+/** One tile: its still (or its demo), its poster and its name; locked, a silhouette and ???. */
+function Tile({
+  grid,
   tier,
   hikers,
+  innerPx,
   root,
   demo,
   onHover,
   onPick,
 }: {
-  game: GridGame;
+  grid: GridTile;
   tier: Tier;
   hikers: readonly MinigameHiker[];
+  /** The still inside its 3 px frame. */
+  innerPx: number;
   root: RefObject<HTMLDivElement | null>;
   demo: boolean;
   onHover(on: boolean): void;
   onPick(): void;
 }) {
-  const { info, unlocked } = game;
+  const { tile, unlocked } = grid;
   const ref = useRef<HTMLButtonElement>(null);
   // Drawn when it scrolls into view (and kept after).
   const [seen, setSeen] = useState(() => typeof IntersectionObserver === 'undefined');
@@ -160,8 +191,11 @@ function GameTile({
     io.observe(el);
     return () => io.disconnect();
   }, [seen, root]);
-  const settings = useMemo(() => ({ ...defaultSettings(info), tier }), [info, tier]);
-  const Still = PREVIEWS[info.id];
+  const settings = useMemo(
+    () => tileSettings(tile, tier, defaultSettings(tile.info)),
+    [tile, tier],
+  );
+  const Still = PREVIEWS[tile.game];
 
   return (
     <button
@@ -169,21 +203,33 @@ function GameTile({
       type="button"
       className={styles.tile}
       data-locked={!unlocked || undefined}
+      data-tile={tile.key}
       disabled={!unlocked}
-      aria-label={unlocked ? info.name : 'A game not met yet'}
+      aria-label={unlocked ? tile.name : 'A game not met yet'}
       onPointerEnter={(e) => e.pointerType === 'mouse' && onHover(true)}
       onPointerLeave={() => onHover(false)}
       onClick={onPick}
     >
       <span className={styles.still} ref={inertRef} aria-hidden="true">
         {seen && (
-          <ScaledScreen width={INNER_PX}>
+          <ScaledScreen width={innerPx}>
             {demo ? (
-              <DemoRunner gameId={info.id} settings={settings} hikers={hikers} />
+              <DemoRunner gameId={tile.game} settings={settings} hikers={hikers} />
             ) : (
               Still && <Still settings={settings} hikers={hikers} />
             )}
           </ScaledScreen>
+        )}
+        {unlocked && seen && tile.cardId && (
+          <span className={styles.tilePoster}>
+            <Poster
+              src={tilePoster(tile, tier)}
+              id={tile.cardId}
+              name={tile.name}
+              kind={tile.kind === 'opportunity' ? 'opportunity' : 'challenge'}
+              tier={tier}
+            />
+          </span>
         )}
         {!unlocked && (
           <span className={styles.lock} aria-hidden="true">
@@ -191,7 +237,7 @@ function GameTile({
           </span>
         )}
       </span>
-      <span className={styles.name}>{unlocked ? info.name : '???'}</span>
+      <span className={styles.name}>{unlocked ? tile.name : '???'}</span>
     </button>
   );
 }

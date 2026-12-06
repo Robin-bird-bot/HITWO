@@ -3,8 +3,8 @@
  * on. Pure.
  *
  * - **DEV:** unlocks everything on the pass: every Locked hiker (WIP hikers
- *   stay WIP; they can't be played yet), every game in the Gallery, and every
- *   poster on the Art wall. Typing it again picks up anything added since.
+ *   stay WIP; they can't be played yet), every game and every tile in the
+ *   Minigame Gallery, and every poster on the Art wall. Typing it again picks up anything added since.
  *
  * Codes ignore case and spaces around them.
  */
@@ -12,6 +12,7 @@ import { lockOf } from '../content/hikerLocks';
 import { POSTER_KEYS } from '../content/posters';
 import { ROSTER } from '../content/roster';
 import { MINIGAMES_BY_CATEGORY } from '../minigames/catalog';
+import { CARD_TILE_KEYS } from '../minigames/galleryTiles';
 import type { TrailPass } from './passes';
 
 /** Every code there is. */
@@ -28,7 +29,7 @@ const add = (have: readonly string[], more: readonly string[]): string[] => [
   ...new Set([...have, ...more]),
 ];
 
-/** DEV: every Locked hiker, every Gallery game and every poster, on this pass. */
+/** DEV: every Locked hiker, every Gallery game and tile, and every poster, on this pass. */
 export function unlockEverything(pass: TrailPass): TrailPass {
   const hikers = ROSTER.filter((h) => lockOf(h.id, [], false) === 'locked').map((h) => h.id);
   const games = MINIGAMES_BY_CATEGORY.flatMap((c) => c.games.map((g) => g.id));
@@ -39,7 +40,8 @@ export function unlockEverything(pass: TrailPass): TrailPass {
       ...r,
       unlocked: add(r.unlocked, hikers),
       metGames: add(r.metGames, games),
-      seenCards: add(r.seenCards, POSTER_KEYS),
+      // The tiles' keys too: versions without a poster yet (Trail Blocked!'s blocks).
+      seenCards: add(r.seenCards, [...POSTER_KEYS, ...CARD_TILE_KEYS]),
     },
   };
 }

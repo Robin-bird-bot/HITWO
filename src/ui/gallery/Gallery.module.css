@@ -211,6 +211,42 @@
   transition: transform 0.12s ease-out;
 }
 
+/* The families' small headers (50-gallery-mode-fixes-and-new-looks.md, section 1.2). */
+.section + .section {
+  margin-top: 30px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: normal;
+  letter-spacing: 0.08em;
+  color: #8e5a30;
+}
+
+.sectionHead::after {
+  content: '';
+  flex: 1;
+  border-top: 3px solid rgba(43, 37, 32, 0.25);
+}
+
+/* The tile's poster, pinned in the still's corner. */
+.tilePoster {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 58px;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  background: #2b2520;
+  border: 2px solid #f6eedb;
+  box-shadow: 0 3px 0 rgba(43, 37, 32, 0.6);
+  transform: rotate(3deg);
+}
+
 /* The still and the demo are drawn a few pixels inside the frame. */
 .still > div {
   position: absolute;
@@ -262,7 +298,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 600px 1fr;
+  grid-template-columns: 832px 1fr;
   gap: 34px;
   margin-top: 16px;
 }
@@ -280,10 +316,28 @@
   font-size: 18px;
 }
 
+/* The still and the tile's poster side by side (50, section 1.3). */
+.media {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+}
+
+.pagePoster {
+  flex: none;
+  width: 272px;
+  height: 405px;
+  overflow: hidden;
+  background: #2b2520;
+  border: 3px solid #2b2520;
+  box-shadow: 0 6px 0 #2b2520;
+}
+
 .bigStill {
   position: relative;
-  width: 600px;
-  height: 450px;
+  flex: none;
+  width: 540px;
+  height: 405px;
   overflow: hidden;
   background: #2b2520;
   border: 3px solid #2b2520;
@@ -560,6 +614,21 @@
 }
 
 /* BACK to the chooser, in the window's corner beside the ✕ (49, section 1.1). */
+/* The Minigame Gallery's BACK and EXIT, left of ✕ (50, section 1.1). */
+.cornerButtons {
+  position: absolute;
+  top: 18px;
+  right: 82px;
+  z-index: 1;
+  display: flex;
+  gap: 12px;
+}
+
+.cornerButtons button {
+  height: 50px;
+  font-size: 19px;
+}
+
 .cornerBack {
   position: absolute;
   top: 18px;

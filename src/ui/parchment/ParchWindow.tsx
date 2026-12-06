@@ -21,6 +21,8 @@ interface ParchWindowProps {
   holdEscape?: boolean;
   /** Escape does this instead of closing (the Gallery's: back to its chooser). */
   onEscape?(): void;
+  /** A click on the dim layer closes it (not for a full-screen window, where it'd be a misclick). */
+  dimCloses?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -33,6 +35,7 @@ export function ParchWindow({
   onClose,
   holdEscape = false,
   onEscape,
+  dimCloses = true,
   className,
   children,
 }: ParchWindowProps) {
@@ -53,7 +56,10 @@ export function ParchWindow({
     return () => window.removeEventListener('keydown', onKey, true);
   }, []);
   return (
-    <div className={styles.dim} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      className={styles.dim}
+      onPointerDown={(e) => dimCloses && e.target === e.currentTarget && onClose()}
+    >
       <div
         ref={ref}
         tabIndex={-1}

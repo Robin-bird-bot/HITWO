@@ -7,6 +7,7 @@ import { lockOf } from '../content/hikerLocks';
 import { POSTER_KEYS } from '../content/posters';
 import { ROSTER } from '../content/roster';
 import { MINIGAMES_BY_CATEGORY } from '../minigames/catalog';
+import { CARD_TILE_KEYS } from '../minigames/galleryTiles';
 import { applyCode, codeOf, unlockEverything } from './codes';
 import { createPassStore } from './passStore';
 import { memoryStorage } from './test/memoryStorage';
@@ -46,6 +47,9 @@ describe('codes', () => {
       for (const g of c.games) expect(p.record.metGames).toContain(g.id);
     }
     for (const key of POSTER_KEYS) expect(p.record.seenCards).toContain(key);
+    // The Minigame Gallery's tiles too, posters or not (Trail Blocked!'s blocks).
+    for (const key of CARD_TILE_KEYS) expect(p.record.seenCards).toContain(key);
+    expect(p.record.seenCards).toContain('trail-blocked--chop');
   });
 
   it('typing it twice changes nothing more, and keeps what the pass had', () => {

@@ -93,6 +93,12 @@ export interface PassRecord {
    * only thing a tutorial changes on a pass.
    */
   tutorials: string[];
+  /**
+   * The hikers last picked on the Minigame Gallery's Who's Playing? (50-
+   * gallery-mode-fixes-and-new-looks.md, section 1.1), up to 4, so the next
+   * visit starts with them.
+   */
+  galleryHikers: string[];
 }
 
 export type Slots = [SlotInfo | null, SlotInfo | null, SlotInfo | null];
@@ -246,6 +252,8 @@ export function normalizePass(v: unknown): TrailPass | null {
       tutorials: Array.isArray(r.tutorials)
         ? [...new Set(r.tutorials.filter((g): g is string => typeof g === 'string'))]
         : [],
+      // Passes from before the Gallery's own mode have picked nobody yet.
+      galleryHikers: readGalleryHikers(r.galleryHikers),
     },
     caps: { gold: num(caps.gold), prism: num(caps.prism) },
     patches: Array.isArray(v.patches)
@@ -334,6 +342,7 @@ const freshRecord = (): PassRecord => ({
   unlocked: [],
   teamBuilds: readTeamBuilds(undefined),
   tutorials: [],
+  galleryHikers: [],
 });
 
 export type PassResult =
@@ -601,6 +610,17 @@ export function setTeamBuilds(
   builds: readonly (readonly (ClassId | null)[])[],
 ): TrailPass {
   return { ...pass, record: { ...pass.record, teamBuilds: readTeamBuilds(builds) } };
+}
+
+/** The Gallery's picked hikers: up to 4 ids, each once (anything else is dropped). */
+function readGalleryHikers(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  return [...new Set(v.filter((g): g is string => typeof g === 'string'))].slice(0, 4);
+}
+
+/** Who's Playing? picked these hikers for the Minigame Gallery (50, section 1.1). */
+export function setGalleryHikers(pass: TrailPass, ids: readonly string[]): TrailPass {
+  return { ...pass, record: { ...pass.record, galleryHikers: readGalleryHikers(ids) } };
 }
 
 /** A tutorial lesson was finished on this pass (49, section 9.1). The same pass when it had been. */

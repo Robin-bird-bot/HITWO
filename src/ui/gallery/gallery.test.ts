@@ -1,28 +1,38 @@
 /**
- * The Gallery's rules (48-hikers-games-and-gallery.md, section 10): locked and
- * unlocked games, the type chips, the tier mode, the sliders, RESET, dev
- * mode, and who plays.
+ * The Gallery's rules (48-hikers-games-and-gallery.md, section 10;
+ * 50-gallery-mode-fixes-and-new-looks.md, section 1): its tabs, the Minigame
+ * Gallery's grid of tiles and its sections, the type chips, the tier mode,
+ * the sliders, RESET, MORE SETTINGS, dev mode, and who plays.
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { PARTY_COLORS } from '../../content/partyColors';
-import { MINIGAME_BY_ID, MINIGAMES } from '../../minigames/catalog';
+import { MINIGAME_BY_ID } from '../../minigames/catalog';
+import {
+  GALLERY_TILES,
+  TILE_BY_KEY,
+  type GalleryTile,
+  type TileRecord,
+} from '../../minigames/galleryTiles';
 import { POPUPS } from '../../minigames/popups';
 import { CATEGORIES, type MinigameInfo } from '../../minigames/types';
+import { memoryStorage } from '../../store/test/memoryStorage';
+import { readTileSettings, writeTestingSettings } from '../minigames/testingSettings';
 import {
   atTier,
   changed,
   chips,
-  GALLERY_GAMES,
   GALLERY_TABS,
-  gridGames,
+  galleryHikers,
+  gridSections,
+  moreSettings,
   pageSettings,
-  partyHikers,
-  playHikerIds,
   resetSliders,
   setSlider,
   sliders,
   snap,
+  tileAtTier,
+  tilePageSettings,
 } from './gallery';
 
 const info = (id: string): MinigameInfo => {
@@ -30,12 +40,23 @@ const info = (id: string): MinigameInfo => {
   if (!m) throw new Error(id);
   return m;
 };
+const tile = (key: string): GalleryTile => {
+  const t = TILE_BY_KEY.get(key);
+  if (!t) throw new Error(key);
+  return t;
+};
 const sliderOf = (id: string, settings: Record<string, unknown>, bar: string) =>
   sliders(info(id), settings as never).find((s) => s.id === bar)!;
+const NEW_PASS: TileRecord = { seenCards: [], metGames: [] };
+const flat = (
+  chip: Parameters<typeof gridSections>[0],
+  record: TileRecord = NEW_PASS,
+  dev = false,
+) => gridSections(chip, record, dev).flatMap((s) => s.tiles);
 
 describe('the Gallery', () => {
-  it('has MINIGAMES, PATCHES and ART along the top (Art is the poster wall now: 49, section 1.2)', () => {
-    expect(GALLERY_TABS.map((t) => t.label)).toEqual(['MINIGAMES', 'PATCHES', 'ART']);
+  it('has PATCHES and ART along the top: the Minigames are their own mode (50, section 1)', () => {
+    expect(GALLERY_TABS.map((t) => t.label)).toEqual(['PATCHES', 'ART']);
     expect(GALLERY_TABS.some((t) => t.soon)).toBe(false);
   });
 
@@ -45,31 +66,61 @@ describe('the Gallery', () => {
 });
 
 describe('locked and unlocked', () => {
-  it('lists every playable game, each once', () => {
-    expect(GALLERY_GAMES.length).toBe(MINIGAMES.filter((m) => m.status === 'ready').length);
-    expect(new Set(GALLERY_GAMES.map((g) => g.id)).size).toBe(GALLERY_GAMES.length);
-  });
-
-  it('a game the pass has met is unlocked; the rest are locked', () => {
-    const grid = gridGames('all', ['dodge', 'traildle'], false);
-    const open = grid.filter((g) => g.unlocked).map((g) => g.info.id);
-    expect(open.sort()).toEqual(['dodge', 'traildle']);
-    expect(grid.filter((g) => !g.unlocked)).toHaveLength(GALLERY_GAMES.length - 2);
+  it('a tile the pass has seen is unlocked; the rest are locked', () => {
+    const grid = flat('all', { seenCards: ['bee-attack', 'crossing--road'], metGames: [] });
+    const open = grid.filter((g) => g.unlocked).map((g) => g.tile.key);
+    expect(open.sort()).toEqual(['bee-attack', 'crossing--road']);
+    expect(grid.filter((g) => !g.unlocked)).toHaveLength(GALLERY_TILES.length - 2);
     // A new pass: everything locked.
-    expect(gridGames('all', [], false).every((g) => !g.unlocked)).toBe(true);
+    expect(flat('all').every((g) => !g.unlocked)).toBe(true);
   });
 
-  it('dev mode shows every game, unlocked', () => {
-    const grid = gridGames('all', [], true);
-    expect(grid).toHaveLength(GALLERY_GAMES.length);
+  it('dev mode shows every tile, unlocked', () => {
+    const grid = flat('all', NEW_PASS, true);
+    expect(grid).toHaveLength(GALLERY_TILES.length);
     expect(grid.every((g) => g.unlocked)).toBe(true);
+  });
+});
+
+describe('sections', () => {
+  it('the single tiles first, then DODGE, CROSSING, TRAILS and TRAIL BLOCKED under their headers', () => {
+    const all = gridSections('all', NEW_PASS, true);
+    expect(all.map((s) => s.label)).toEqual([
+      undefined,
+      'DODGE',
+      'CROSSING',
+      'TRAILS',
+      'TRAIL BLOCKED',
+    ]);
+    expect(all[0]!.tiles.every((g) => !g.tile.family)).toBe(true);
+    expect(all[1]!.tiles.map((g) => g.tile.name)).toContain('Bee Attack!');
+    expect(all[2]!.tiles.map((g) => g.tile.name)).toEqual([
+      'Traffic Crossing',
+      'River Crossing',
+      'Critter Crossing',
+    ]);
+    expect(all[4]!.tiles.map((g) => g.tile.name)).toEqual([
+      'Chop Tree',
+      'Mine Rockslide',
+      'River Flood',
+      'Clearing Animals',
+    ]);
+    // Every tile, once.
+    expect(all.flatMap((s) => s.tiles)).toHaveLength(GALLERY_TILES.length);
+  });
+
+  it('a chip leaves out the sections it has nothing for', () => {
+    const puzzle = gridSections('puzzle', NEW_PASS, true);
+    expect(puzzle.map((s) => s.label)).toEqual([undefined]);
+    const reaction = gridSections('reaction', NEW_PASS, true);
+    expect(reaction.map((s) => s.label)).toEqual([undefined, 'TRAIL BLOCKED']);
   });
 });
 
 describe('sorting by type', () => {
   it('ALL, then each type with its count, in the chips’ order', () => {
     const row = chips();
-    expect(row[0]).toEqual({ id: 'all', label: 'ALL', count: GALLERY_GAMES.length });
+    expect(row[0]).toEqual({ id: 'all', label: 'ALL', count: GALLERY_TILES.length });
     expect(row.slice(1).map((c) => c.label)).toEqual(
       [
         'MOVEMENT',
@@ -80,25 +131,27 @@ describe('sorting by type', () => {
         'RHYTHM',
         'LUCK',
         'OPPORTUNITIES',
-      ].filter((_, i) => GALLERY_GAMES.some((g) => g.category === CATEGORIES[i]!.id)),
+      ].filter((_, i) => GALLERY_TILES.some((g) => g.category === CATEGORIES[i]!.id)),
     );
     // The type counts add up to ALL.
-    expect(row.slice(1).reduce((n, c) => n + c.count, 0)).toBe(GALLERY_GAMES.length);
+    expect(row.slice(1).reduce((n, c) => n + c.count, 0)).toBe(GALLERY_TILES.length);
   });
 
   it('a chip shows only its type, locked ones too', () => {
     for (const c of chips().slice(1)) {
-      const grid = gridGames(c.id, [], false);
+      const grid = flat(c.id);
       expect(grid).toHaveLength(c.count);
-      expect(grid.every((g) => g.info.category === c.id)).toBe(true);
+      expect(grid.every((g) => g.tile.category === c.id)).toBe(true);
     }
-    const opp = gridGames('opportunity', ['snakeSlots'], false);
-    expect(opp.find((g) => g.info.id === 'snakeSlots')?.unlocked).toBe(true);
-    expect(gridGames('move', ['snakeSlots'], false).some((g) => g.unlocked)).toBe(false);
+    const seen = { seenCards: ['snake-slots'], metGames: [] };
+    expect(flat('opportunity', seen).find((g) => g.tile.key === 'snake-slots')?.unlocked).toBe(
+      true,
+    );
+    expect(flat('move', seen).some((g) => g.unlocked)).toBe(false);
   });
 
   it('ALL keeps each type together', () => {
-    const cats = gridGames('all', [], true).map((g) => g.info.category);
+    const cats = GALLERY_TILES.map((t) => t.category);
     const order = CATEGORIES.map((c) => c.id).filter((id) => cats.includes(id));
     expect([...new Set(cats)]).toEqual(order);
   });
@@ -185,10 +238,10 @@ describe('the sliders', () => {
     expect(changed(rock, back)).toBe(false);
   });
 
-  it('every game’s sliders stay in range at every tier', () => {
-    for (const g of GALLERY_GAMES) {
+  it('every tile’s sliders stay in range at every tier', () => {
+    for (const g of GALLERY_TILES) {
       for (const t of [1, 2, 3, 4, 5] as const) {
-        for (const s of sliders(g, pageSettings(g, t))) {
+        for (const s of sliders(g.info, tilePageSettings(g, t))) {
           expect(s.min).toBeLessThanOrEqual(s.max);
           if (s.moves) {
             expect(s.value).toBeGreaterThanOrEqual(s.min);
@@ -200,29 +253,76 @@ describe('the sliders', () => {
   });
 });
 
-describe('who plays', () => {
-  it('the pass’s favorite and three more, in the party’s colors', () => {
-    const ids = playHikerIds({
-      dev: false,
-      testing: ['finn'],
-      favorite: 'gdog',
-      pool: ['finn', 'ellie', 'mom', 'gdog', 'wyatt'],
+describe('a tile’s page', () => {
+  it('opens with the tile’s settings at the tier mode’s tier', () => {
+    expect(tilePageSettings(tile('bee-attack'), 2)).toMatchObject({ animal: 'bees', tier: 2 });
+    expect(tilePageSettings(tile('eagle-attack--freeagle'), 1)).toMatchObject({
+      animal: 'eagle',
+      eagleVersion: 'freeagle',
+      tier: 1,
     });
-    expect(ids).toEqual(['gdog', 'finn', 'ellie', 'mom']);
-    const party = partyHikers({ favorite: 'mom', record: { unlocked: [] } });
-    expect(party).toHaveLength(4);
-    expect(party[0]!.id).toBe('mom');
-    expect(party.map((h) => h.color)).toEqual(PARTY_COLORS.slice(0, 4));
+    expect(tilePageSettings(tile('trail-blocked--river'), 4)).toMatchObject({ version: 'river' });
   });
 
-  it('dev mode plays with the testing tab’s hikers', () => {
-    expect(
-      playHikerIds({
-        dev: true,
-        testing: ['wyatt', 'ellie'],
-        favorite: 'gdog',
-        pool: ['finn', 'gdog'],
-      }),
-    ).toEqual(['wyatt', 'ellie']);
+  it('TIER brings the tier’s version along (Lost Trail’s fog from Tier III)', () => {
+    const lost = tile('lost-trail');
+    const at1 = tilePageSettings(lost, 1);
+    expect(at1.fog).toBe('off');
+    expect(tileAtTier(lost, at1, 3)).toMatchObject({ fog: 'on', tier: 3 });
+    expect(tileAtTier(lost, tileAtTier(lost, at1, 3), 2).fog).toBe('off');
+  });
+
+  it('MORE SETTINGS for everyone: no developer switches, no tile setting, no tier or hikers', () => {
+    const bees = moreSettings(tile('bee-attack'), false).map((s) => s.id);
+    expect(bees).not.toContain('hitboxes');
+    expect(bees).not.toContain('ideas');
+    expect(bees).not.toContain('animal');
+    expect(bees).not.toContain('tier');
+    expect(bees).not.toContain('hikers');
+    // The Eagle's versions are tiles of their own: no picker on the bees' page.
+    expect(bees).not.toContain('eagleVersion');
+    expect(bees.length).toBeGreaterThan(0);
+    // Tuning helpers (False Trail Signs' answers) are dev mode's too.
+    expect(moreSettings(tile('false-trail-signs'), false).map((s) => s.id)).not.toContain(
+      'answers',
+    );
+    for (const t of GALLERY_TILES) {
+      for (const s of moreSettings(t, false)) expect(s.dev).toBeUndefined();
+    }
+  });
+
+  it('dev mode adds the switches and the tile’s own setting (Woods Monster is a click away)', () => {
+    const bees = moreSettings(tile('bee-attack'), true).map((s) => s.id);
+    expect(bees).toEqual(expect.arrayContaining(['hitboxes', 'ideas', 'animal']));
+    expect(bees).not.toContain('tier');
+    expect(bees).not.toContain('hikers');
+  });
+});
+
+describe('dev mode remembers a tile’s page', () => {
+  it('nothing remembered: nothing on top of the tile’s settings', () => {
+    const storage = memoryStorage();
+    expect(readTileSettings(storage, 'dodge', 'eagle-attack--eagle')).toBeUndefined();
+    const eagle = tile('eagle-attack--eagle');
+    const s = tilePageSettings(eagle, 1, readTileSettings(storage, 'dodge', eagle.key));
+    expect(s.animal).toBe('eagle');
+  });
+
+  it('kept per tile: a change on one tile stays on that tile', () => {
+    const storage = memoryStorage();
+    const bees = tile('bee-attack');
+    const changed = { ...tilePageSettings(bees, 1), animal: 'monster' };
+    writeTestingSettings(storage, 'dodge', changed, bees.key);
+    expect(readTileSettings(storage, 'dodge', bees.key)?.animal).toBe('monster');
+    expect(readTileSettings(storage, 'dodge', 'ant-attack')).toBeUndefined();
+  });
+});
+
+describe('who plays', () => {
+  it('the hikers picked on Who’s Playing?, each once, up to 4, in the party’s colors', () => {
+    const party = galleryHikers(['mom', 'finn', 'mom', 'gdog', 'ellie', 'wyatt']);
+    expect(party.map((h) => h.id)).toEqual(['mom', 'finn', 'gdog', 'ellie']);
+    expect(party.map((h) => h.color)).toEqual(PARTY_COLORS.slice(0, 4));
+    expect(galleryHikers(['finn'])).toHaveLength(1);
   });
 });

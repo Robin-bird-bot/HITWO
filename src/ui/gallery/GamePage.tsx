@@ -1,35 +1,37 @@
 /**
- * A game's page in the Gallery (48-hikers-games-and-gallery.md, section
- * 10.2): the still big, the name, How to play and Controls on the left and
- * right; TIER (starting at the tier mode's), the game's bars as sliders, a
- * small RESET to the tier's values, and PLAY.
+ * A tile's page in the Minigame Gallery (48-hikers-games-and-gallery.md,
+ * section 10.2; 50-gallery-mode-fixes-and-new-looks.md, section 1.3): the
+ * still big with the tile's poster beside it, the name, How to play and
+ * Controls; TIER (starting at the tier mode's), the game's bars as sliders, a
+ * small RESET to the tier's values, PLAY, and MORE SETTINGS.
  *
- * - PLAY plays with the pass's favorite and three more; in dev mode, with
- *   the testing tab's hikers, and a MORE SETTINGS fold with every setting.
+ * - PLAY plays with the hikers picked on Who's Playing?, in their spots'
+ *   colors, with the testing tab's made-up packs.
+ * - MORE SETTINGS is for everyone, so players can practice the variations;
+ *   the developer switches, the tile's own setting and PACKS show in dev mode.
  * - It plays the way the testing tab does (`MinigameFlow` in test mode):
- *   nothing is saved.
+ *   nothing is saved. Dev mode remembers the page's settings for the tile.
  */
 import { useState, type CSSProperties } from 'react';
 import { PARTY_COLORS } from '../../content/partyColors';
+import type { GalleryTile } from '../../minigames/galleryTiles';
 import type { TestPacks } from '../../minigames/hikers';
 import { POPUPS } from '../../minigames/popups';
 import {
   TIER_LABELS,
-  type MinigameInfo,
   type MinigameSetting,
   type MinigameSettings,
   type Tier,
 } from '../../minigames/types';
-import { passHikerIds, type TrailPass } from '../../store/passes';
 import { InputPic } from '../minigames/ChallengePopup';
-import { HikerToggles, Setting, StyleChoice } from '../minigames/MinigameTesting';
+import { Setting, StyleChoice } from '../minigames/MinigameTesting';
 import testing from '../minigames/MinigameTesting.module.css';
 import { tierOf } from '../minigames/puzzleProps';
 import { PREVIEWS } from '../minigames/runners';
 import { ScaledScreen } from '../minigames/ScaledScreen';
 import {
   browserStorage,
-  readTestingSettings,
+  readTileSettings,
   writeTestingSettings,
 } from '../minigames/testingSettings';
 import {
@@ -40,23 +42,25 @@ import {
   writePacks,
 } from '../minigames/testPlay';
 import parch from '../parchment/parchment.module.css';
+import { Poster } from '../reveal/Poster';
 import {
-  atTier,
   changed,
-  pageSettings,
-  playHikerIds,
+  moreSettings,
   resetSliders,
   setSlider,
   sliders,
+  tileAtTier,
+  tilePageSettings,
+  tilePoster,
   type Slider,
 } from './gallery';
-import type { Playing } from './GalleryWindow';
 import { inertRef } from './inert';
-import { TierMode } from './MinigamesTab';
+import { TierMode } from './MinigameGrid';
+import type { Playing } from './MinigamesWindow';
 import styles from './Gallery.module.css';
 
-/** The big still: 600 wide, inside its 3 px frame. */
-const BIG_PX = 594;
+/** The big still: 540 wide, inside its 3 px frame; the poster beside it is as tall. */
+const BIG_PX = 534;
 
 const CATEGORY_WORD: Readonly<Record<string, string>> = {
   move: 'MOVEMENT',
@@ -69,11 +73,6 @@ const CATEGORY_WORD: Readonly<Record<string, string>> = {
   opportunity: 'OPPORTUNITY',
 };
 
-const picked = (s: MinigameSettings, id: string): readonly string[] => {
-  const v = s[id];
-  return Array.isArray(v) ? v : [];
-};
-
 /** A slider's value as it reads: a time in seconds, a level, a count (or the bar's own words). */
 function valueWords(s: Slider, v: number): string {
   if (s.display) return s.display(v);
@@ -82,44 +81,51 @@ function valueWords(s: Slider, v: number): string {
 }
 
 export function GamePage({
-  info,
-  pass,
+  tile,
+  hikerIds,
   dev,
   tier,
   onBack,
   onPlay,
 }: {
-  info: MinigameInfo;
-  pass: TrailPass;
+  tile: GalleryTile;
+  /** Who's Playing?'s picks, in spot order. */
+  hikerIds: readonly string[];
   dev: boolean;
   /** The tier mode's: the page starts at it. */
   tier: Tier;
   onBack(): void;
   onPlay(play: Playing): void;
 }) {
+  const { info } = tile;
   const [settings, setSettings] = useState<MinigameSettings>(() =>
-    pageSettings(info, tier, dev ? readTestingSettings(browserStorage(), info.id) : undefined),
+    tilePageSettings(
+      tile,
+      tier,
+      dev ? readTileSettings(browserStorage(), info.id, tile.key) : undefined,
+    ),
   );
-  // Dev mode remembers the settings on this device, as the testing tab did.
+  // Dev mode remembers the tile's settings on this device, as the testing tab did.
   const update = (next: MinigameSettings) => {
     setSettings(next);
-    if (dev) writeTestingSettings(browserStorage(), info.id, next);
+    if (dev) writeTestingSettings(browserStorage(), info.id, next, tile.key);
   };
   const [packs, setPacks] = useState<TestPacks>(readPacks);
   const popup = POPUPS[info.id];
   const rows = sliders(info, settings);
-  const ids = playHikerIds({
-    dev,
-    testing: picked(settings, 'hikers'),
-    favorite: pass.favorite,
-    pool: passHikerIds(pass),
+  const ids = hikerIds.slice(0, 4);
+  // The picked hikers play in their spots' colors, as in a run.
+  const hikers = testHikers(ids, packs, PARTY_COLORS);
+  const poster = tilePoster(tile, tierOf(settings));
+  const challenge = challengeFor(info, settings, {
+    name: tile.name,
+    poster,
+    opportunity: tile.kind === 'opportunity',
   });
-  // The pass's party plays in its spots' colors; the testing tab's hikers in their own.
-  const hikers = testHikers(ids, packs, dev ? undefined : PARTY_COLORS);
-  const challenge = challengeFor(info, settings);
   const Still = PREVIEWS[info.id];
   const how = popup?.howToPlay(settings) ?? [{ text: info.description }];
   const rules = popup?.rules(settings) ?? [];
+  const more = moreSettings(tile, dev);
 
   return (
     <div className={styles.page}>
@@ -127,14 +133,27 @@ export function GamePage({
         <button type="button" className={`${parch.btn} ${styles.back}`} onClick={onBack}>
           ◀ All games
         </button>
-        <div className={styles.bigStill} role="img" aria-label={`${info.name} still`}>
-          <div ref={inertRef}>
-            <ScaledScreen width={BIG_PX}>
-              {Still && <Still settings={settings} hikers={hikers} />}
-            </ScaledScreen>
+        <div className={styles.media}>
+          <div className={styles.bigStill} role="img" aria-label={`${tile.name} still`}>
+            <div ref={inertRef}>
+              <ScaledScreen width={BIG_PX}>
+                {Still && <Still settings={settings} hikers={hikers} />}
+              </ScaledScreen>
+            </div>
           </div>
+          {tile.cardId && (
+            <div className={styles.pagePoster} data-page-poster>
+              <Poster
+                src={poster}
+                id={tile.cardId}
+                name={tile.name}
+                kind={tile.kind === 'opportunity' ? 'opportunity' : 'challenge'}
+                tier={tierOf(settings)}
+              />
+            </div>
+          )}
         </div>
-        <h3 className={styles.gameName}>{info.name}</h3>
+        <h3 className={styles.gameName}>{tile.name}</h3>
         <span className={`${styles.pix} ${styles.kind}`}>{CATEGORY_WORD[info.category]}</span>
       </div>
 
@@ -174,7 +193,7 @@ export function GamePage({
         )}
 
         <h4 className={`${styles.pix} ${styles.h}`}>SETTINGS</h4>
-        <TierMode tier={tierOf(settings)} onTier={(t) => update(atTier(info, settings, t))} />
+        <TierMode tier={tierOf(settings)} onTier={(t) => update(tileAtTier(tile, settings, t))} />
         {rows.length > 0 && (
           <div className={styles.sliders} style={{ marginTop: 14 }}>
             {rows.map((s) => (
@@ -232,18 +251,25 @@ export function GamePage({
           </span>
         </div>
 
-        {dev && (
+        {more.length > 0 && (
           <details className={styles.more}>
             <summary className={styles.pix}>MORE SETTINGS</summary>
             <MoreSettings
-              info={info}
+              settingsList={more}
+              note={info.note?.(settings) ?? undefined}
               settings={settings}
               onChange={update}
-              packs={packs}
-              onPacks={(p) => {
-                setPacks(p);
-                writePacks(p);
-              }}
+              {...(dev
+                ? {
+                    packs: {
+                      value: packs,
+                      onPick: (p: TestPacks) => {
+                        setPacks(p);
+                        writePacks(p);
+                      },
+                    },
+                  }
+                : {})}
             />
           </details>
         )}
@@ -252,66 +278,66 @@ export function GamePage({
   );
 }
 
-/** Dev mode: every setting, as the testing tab has them (the tier is on the page). */
+/**
+ * MORE SETTINGS: the game's settings, as the testing tab has them (the tier
+ * is on the page); in dev mode, the made-up PACKS too.
+ */
 function MoreSettings({
-  info,
+  settingsList,
+  note,
   settings,
   onChange,
   packs,
-  onPacks,
 }: {
-  info: MinigameInfo;
+  settingsList: readonly MinigameSetting[];
+  note: string | undefined;
   settings: MinigameSettings;
   onChange(next: MinigameSettings): void;
-  packs: TestPacks;
-  onPacks(p: TestPacks): void;
+  packs?: { value: TestPacks; onPick(p: TestPacks): void };
 }) {
-  const note = info.note?.(settings);
   return (
     <div className={styles.moreBody}>
-      {info.settings
+      {settingsList
         .filter((s): s is Extract<MinigameSetting, { kind: 'style' }> => s.kind === 'style')
         .map((s) => (
           <StyleChoice key={s.id} setting={s} settings={settings} onChange={onChange} />
         ))}
       <div className={testing.settings}>
-        {info.settings
+        {settingsList
           .filter(
             (s) =>
-              s.id !== 'tier' &&
-              (s.kind === 'range' ||
-                s.kind === 'choice' ||
-                s.kind === 'pick' ||
-                s.kind === 'autoRange'),
+              s.kind === 'range' ||
+              s.kind === 'choice' ||
+              s.kind === 'pick' ||
+              s.kind === 'autoRange',
           )
           .map((s) => (
             <Setting key={s.id} setting={s} settings={settings} onChange={onChange} />
           ))}
       </div>
-      {info.settings
-        .filter((s): s is Extract<MinigameSetting, { kind: 'hikers' }> => s.kind === 'hikers')
-        .map((s) => (
-          <HikerToggles key={s.id} setting={s} settings={settings} onChange={onChange} />
-        ))}
       {note && (
         <p className={testing.description} role="note">
           {note}
         </p>
       )}
-      <span className={testing.label}>PACKS</span>
-      <div className={`${testing.choice} ${testing.pick}`} role="group" aria-label="Packs">
-        {PACK_CHOICES.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            data-on={packs === c.id || undefined}
-            aria-pressed={packs === c.id}
-            onClick={() => onPacks(c.id)}
-          >
-            {c.label}
-          </button>
-        ))}
-      </div>
+      {packs && (
+        <>
+          <span className={testing.label}>PACKS</span>
+          <div className={`${testing.choice} ${testing.pick}`} role="group" aria-label="Packs">
+            {PACK_CHOICES.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                data-on={packs.value === c.id || undefined}
+                aria-pressed={packs.value === c.id}
+                onClick={() => packs.onPick(c.id)}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

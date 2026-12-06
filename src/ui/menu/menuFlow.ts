@@ -29,7 +29,6 @@ export type MenuEvent =
   | 'manage'
   | 'gallery'
   | 'galleryTab'
-  | 'testing'
   | 'back'
   | 'close';
 
@@ -37,9 +36,10 @@ export type MenuEvent =
  * The next window: Continue → Pick a Trail Slot (continue); Singleplayer →
  * How Do You Hike?; Standard → Pick a Trail Slot (new); Settings' Manage
  * passes → Manage Passes. Gallery → What Do You Want to See?, whose buttons
- * open the Gallery on a tab; the Gallery's BACK returns to the chooser
- * (49-tutorial-gallery-and-rewards.md, section 1.1). The dev-only Minigame
- * testing link goes straight to the Gallery. Back from a new hike's slots
+ * open the Gallery on Patches or Art; the Gallery's BACK returns to the
+ * chooser (49-tutorial-gallery-and-rewards.md, section 1.1). Its Minigames
+ * leave the menu for the Minigame Gallery's own mode (50, section 1.1), as
+ * does the dev-only Minigame testing link. Back from a new hike's slots
  * returns to the modes. How Do You Hike?'s Tutorial opens the Tutorials
  * window, whose Back returns to the modes (49, section 9.1).
  */
@@ -61,8 +61,6 @@ export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
       return 'galleryPick';
     case 'galleryTab':
       return win === 'galleryPick' ? 'gallery' : win;
-    case 'testing':
-      return 'gallery';
     case 'back':
       return win === 'slotsNew' || win === 'tutorials'
         ? 'modes'

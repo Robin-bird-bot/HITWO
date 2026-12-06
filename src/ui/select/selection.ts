@@ -31,6 +31,10 @@ export type Party = readonly (string | null)[];
 
 export const EMPTY_PARTY: Party = Array.from({ length: SPOTS }, () => null);
 
+/** Hikers in the spots in this order, the rest empty (the Gallery's last picks). */
+export const partyOf = (ids: readonly string[]): Party =>
+  Array.from({ length: SPOTS }, (_, i) => ids[i] ?? null);
+
 /** The hikers in spot order, skipping empty spots. */
 export const members = (party: Party): string[] => party.filter((id): id is string => !!id);
 

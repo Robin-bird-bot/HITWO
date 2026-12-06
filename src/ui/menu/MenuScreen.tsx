@@ -20,7 +20,7 @@ import type { BiomeId } from '../../engine';
 import { passHikerIds, type SlotIndex, type TrailPass } from '../../store/passes';
 import { gameStore, passStore } from '../app/gameStore';
 import { debugEnabled } from '../debug/debugEnabled';
-import type { GalleryTab } from '../gallery/gallery';
+import type { GalleryTab, GalleryWindowTab } from '../gallery/gallery';
 import { GalleryChooser } from '../gallery/GalleryChooser';
 import { GalleryWindow } from '../gallery/GalleryWindow';
 import { useReducedMotion } from '../app/useReducedMotion';
@@ -68,6 +68,8 @@ interface MenuScreenProps {
   onTutorial?(lesson: number | null): void;
   /** In the tutorial: the window it shows (Pick a Trail Slot), and nothing else opens. */
   tutorialWindow?: MenuWindow;
+  /** The Gallery's Minigames: the Minigame Gallery's own mode (50, section 1.1). */
+  onMinigames?(): void;
 }
 
 export function MenuScreen({
@@ -80,6 +82,7 @@ export function MenuScreen({
   startWindow = null,
   onTutorial,
   tutorialWindow,
+  onMinigames,
 }: MenuScreenProps) {
   const reduced = useReducedMotion();
   const [now] = useState(() => new Date());
@@ -87,10 +90,15 @@ export function MenuScreen({
   const win = tutorialWindow !== undefined ? tutorialWindow : ownWin;
   const step = (event: MenuEvent) => setWin((w) => menuStep(w, event));
   // The Gallery's tab, picked in its chooser (49-tutorial-gallery-and-rewards.md, section 1.1).
-  const [galleryTab, setGalleryTab] = useState<GalleryTab>('minigames');
-  const openGallery = (tab: GalleryTab, event: MenuEvent) => {
+  // Minigames leaves the menu for its own mode (50, section 1.1).
+  const [galleryTab, setGalleryTab] = useState<GalleryWindowTab>('patches');
+  const openGallery = (tab: GalleryTab) => {
+    if (tab === 'minigames') {
+      onMinigames?.();
+      return;
+    }
     setGalleryTab(tab);
-    step(event);
+    step('galleryTab');
   };
   const [toast, setToast] = useState(0);
   const [shake, setShake] = useState<{ id: MenuButtonId; n: number } | null>(null);
@@ -308,12 +316,8 @@ export function MenuScreen({
 
       {testPicker !== undefined && (
         <div className={styles.dev}>
-          {/* The Gallery's Minigames tab is the testing tab now (48, section 10.2). */}
-          <button
-            type="button"
-            className={styles.plain}
-            onClick={() => openGallery('minigames', 'testing')}
-          >
+          {/* The Minigame Gallery is the testing tab now (48, section 10.2; 50, section 1). */}
+          <button type="button" className={styles.plain} onClick={() => onMinigames?.()}>
             Minigame testing
           </button>
           <details className={styles.testPicker}>
@@ -378,11 +382,7 @@ export function MenuScreen({
         />
       )}
       {win === 'galleryPick' && (
-        <GalleryChooser
-          passName={pass.name}
-          onPick={(tab) => openGallery(tab, 'galleryTab')}
-          onClose={() => step('close')}
-        />
+        <GalleryChooser passName={pass.name} onPick={openGallery} onClose={() => step('close')} />
       )}
       {win === 'gallery' && (
         <GalleryWindow

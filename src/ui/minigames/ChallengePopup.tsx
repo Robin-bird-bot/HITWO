@@ -391,6 +391,22 @@ export function ChallengePopup({
                 </button>
               )}
             </div>
+          ) : testMode && onBack ? (
+            // The Gallery and testing: a way back without playing (50, section 1.1).
+            <span className={styles.buttons}>
+              <button type="button" className={styles.secondary} onClick={onBack}>
+                {backLabel}
+              </button>
+              <button
+                type="button"
+                className={styles.start}
+                onClick={onStart}
+                autoFocus
+                data-sound={skip ? undefined : 'none'}
+              >
+                {skip ? 'SKIP IT' : 'START'}
+              </button>
+            </span>
           ) : (
             <button
               type="button"

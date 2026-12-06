@@ -117,8 +117,14 @@ export interface Pay {
   flies?: number;
 }
 
-/** One setting on the testing tab. */
-export type MinigameSetting =
+/**
+ * One setting on the testing tab and the Minigame Gallery's MORE SETTINGS.
+ * `dev`: a developer switch (hitboxes, Claude's ideas, tuning helpers), shown
+ * only in dev mode (50-gallery-mode-fixes-and-new-looks.md, section 1.3).
+ */
+export type MinigameSetting = MinigameSettingKind & { dev?: true };
+
+type MinigameSettingKind =
   | {
       kind: 'range';
       id: string;

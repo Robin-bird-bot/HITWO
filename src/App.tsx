@@ -30,6 +30,7 @@ import { JumpscareMockup } from './ui/mockup/JumpscareMockup';
 import { CraftingMockup } from './ui/mockup/CraftingMockup';
 import { StationExtrasMockup } from './ui/mockup/StationExtrasMockup';
 import { HikerCardsMockup } from './ui/mockup/HikerCardsMockup';
+import { GalleryMode } from './ui/gallery/GalleryMode';
 import { HikerSelect, type Selection } from './ui/select/HikerSelect';
 import { EMPTY_BUILDS } from './ui/select/teamBuilder';
 import { selectionOf } from './ui/select/selection';
@@ -74,7 +75,10 @@ function Screens() {
   const { active } = usePasses();
   const reduced = useReducedMotion();
   // Who's Hiking is the first screen, every launch (46-menu-and-trail-passes.md, section 2.1).
-  const [screen, setScreen] = useState<'who' | 'menu' | 'select' | 'pack' | 'game'>('who');
+  // The Minigame Gallery is a screen of its own (50-gallery-mode-fixes-and-new-looks.md, section 1.1).
+  const [screen, setScreen] = useState<'who' | 'menu' | 'select' | 'pack' | 'game' | 'minigames'>(
+    'who',
+  );
   /** Who's Hiking fades up from black at launch, not when coming back to it. */
   const [whoFadeIn, setWhoFadeIn] = useState(true);
   /** The slot a new hike goes in (section 3.2): its old save goes only when the new hike starts. */
@@ -188,7 +192,7 @@ function Screens() {
   /** Hike Abandoned's TRY AGAIN: hiker select with the same party and their starts (43, section 13). */
   const tryAgain = () =>
     toSelect(gameStore.where()?.slot ?? null, game ? selectionOf(game.hikers) : null);
-  /** Back to the menu from a hike, hiker select, packing or minigame testing: already settled. */
+  /** Back to the menu from a hike, hiker select, packing or the Minigame Gallery: already settled. */
   const toMenu = () =>
     go(() => {
       setMenuIntro(false);
@@ -342,6 +346,21 @@ function Screens() {
     );
   }
 
+  // The Minigame Gallery's own mode (50, section 1.1): the menu (its map, wildlife and song) is
+  // unmounted while it's up.
+  if (screen === 'minigames') {
+    return (
+      <Stage backdrop={<SelectBackground />}>
+        <GalleryMode
+          pass={active}
+          dev={debugEnabled()}
+          onPicks={(ids) => passStore.setGalleryHikers(active.id, ids)}
+          onExit={toMenu}
+        />
+      </Stage>
+    );
+  }
+
   // The menu: the trail map (46, sections 4–8).
   return (
     <Stage>
@@ -354,6 +373,12 @@ function Screens() {
         onSwitchPass={switchPass}
         startWindow={menuStart}
         onTutorial={openTutorial}
+        onMinigames={() =>
+          go(() => {
+            setMenuIntro(false);
+            setScreen('minigames');
+          })
+        }
         {...(debugEnabled()
           ? {
               testPicker: (
