@@ -64,6 +64,7 @@ import { CreepyStation } from './creepyStation/CreepyStation';
 import { CairnStacker } from './cairnStacker/CairnStacker';
 import { RaccoonCards } from './raccoonCards/RaccoonCards';
 import { HikerDice } from './hikerDice/HikerDice';
+import { LeafSearch } from './leafSearch/LeafSearch';
 import { CocoaCounter } from './cocoaCounter/CocoaCounter';
 import { CampfireSingAlong } from './campfireSingAlong/CampfireSingAlong';
 import { BerryPatch } from './berryPatch/BerryPatch';
@@ -134,6 +135,7 @@ export const PUZZLES: Readonly<Record<string, ComponentType<PuzzleRunProps>>> = 
   corral: Corral,
   logjam: Logjam,
   trailGauntlet: TrailGauntlet,
+  leafSearch: LeafSearch,
   abandonedStation: AbandonedStation,
   lineOff: LineOff,
   beekout: Beekout,
@@ -336,6 +338,10 @@ function RaccoonCardsStill({ settings, hikers }: MinigamePreviewProps) {
   return <RaccoonCards settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
 }
 
+function LeafSearchStill({ settings, hikers }: MinigamePreviewProps) {
+  return <LeafSearch settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
+}
+
 function HikerDiceStill({ settings, hikers }: MinigamePreviewProps) {
   return <HikerDice settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
 }
@@ -424,6 +430,7 @@ export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProp
   corral: CorralStill,
   logjam: LogjamStill,
   trailGauntlet: TrailGauntletStill,
+  leafSearch: LeafSearchStill,
   abandonedStation: AbandonedStationStill,
   lineOff: LineOffStill,
   beekout: BeekoutStill,

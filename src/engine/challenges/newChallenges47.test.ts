@@ -179,6 +179,9 @@ describe('47 section 9.3: cards for one biome', () => {
       // Dec 5 (48, section 9).
       'ember-watch': ['lavaLands'],
       hailstorm: ['alpine', 'glacierFields'],
+      // Dec 6, evening (52, section 4).
+      'leaf-search': ['autumnHardwoods'],
+      'beach-glass': ['oregonCoast'],
     });
     expect(
       CARDS['rock-skipping']?.kind === 'challenge' && CARDS['rock-skipping'].biomes,

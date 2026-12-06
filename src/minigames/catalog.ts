@@ -2298,6 +2298,61 @@ export const HIKER_DICE: MinigameInfo = {
   ],
 };
 
+// ── Leaf Search and Beach Glass (52-gallery-dodge-biome-games-and-muffin.md, section 4.1) ──
+
+const LSK = B.leafSearch;
+
+/**
+ * Leaf Search, with its Beach Glass skin (`skin: 'beachGlass'`, from the
+ * card; the testing tab's `#…&skin=beachGlass`). The whole party plays one
+ * board together, so there's no Line up.
+ */
+export const LEAF_SEARCH: MinigameInfo = {
+  id: 'leafSearch',
+  name: 'Leaf Search',
+  baseGame: 'Search',
+  category: 'search',
+  // One line for both looks (Claude's call; the cards carry 52-game-text.md's card text).
+  description: 'Clear the leaves or stones to find everyone’s things before time runs out.',
+  status: 'ready',
+  lineUp: false,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'time',
+      'Time',
+      10,
+      60,
+      LSK.tiers[1].sec,
+      ' s',
+      1,
+      `${byTier((t) => LSK.tiers[t].sec)} s`,
+    ),
+    autoRange(
+      'cover',
+      'Leaves or stones',
+      LSK.minCover,
+      200,
+      LSK.tiers[1].cover,
+      '',
+      10,
+      byTier((t) => LSK.tiers[t].cover),
+    ),
+    autoRange(
+      'decoys',
+      'Decoys',
+      0,
+      8,
+      LSK.tiers[1].decoys,
+      '',
+      1,
+      byTier((t) => LSK.tiers[t].decoys),
+    ),
+    override('falling', 'Falling cover', ON_OFF, 'Auto: from Tier IV'),
+  ],
+};
+
 export const MINIGAMES: readonly MinigameInfo[] = [
   DODGE,
   CROSSING,
@@ -2363,6 +2418,7 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   CORRAL,
   LOGJAM,
   TRAIL_GAUNTLET,
+  LEAF_SEARCH,
 ];
 
 /** The testing tab's list: each category with its games, in order (empty ones left out). */
@@ -2481,6 +2537,8 @@ export function endInfo(
   if (info.id === 'berryPatch') thing = { name: 'patch' };
   if (info.id === 'corral') thing = { name: 'meadow' };
   if (info.id === 'emberWatch') thing = { name: 'camp' };
+  // 52-gallery-dodge-biome-games-and-muffin.md, section 4: the skins' names.
+  if (info.id === 'leafSearch' && settings.skin === 'beachGlass') name = 'Beach Glass';
   const tier = isTier(settings.tier) ? ` · Tier ${TIER_LABELS[settings.tier]}` : '';
   return { subtitle: `${name}${tier}`.toUpperCase(), thing };
 }

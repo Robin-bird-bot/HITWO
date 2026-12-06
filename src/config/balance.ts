@@ -7340,6 +7340,85 @@ export const BALANCE = {
       tumbleSec: 0.8,
       afterSec: 1.5,
     },
+
+    /**
+     * Leaf Search and its Beach Glass skin (52-gallery-dodge-biome-games-and-muffin.md,
+     * section 4.1): the whole party clears one board against one clock to
+     * find each hiker's mitten (or sea glass) under the leaves (or stones).
+     * By tier: the clock (`sec`), the leaves or stones (`cover`), the decoys
+     * (gray gloves or plain glass), and the falling cover (a leaf drifts
+     * down, or a wave shifts the stones) every `fallEvery` seconds (0: none).
+     *
+     * TODO(wyatt): 52 section 4.1's numbers: time [30, 28, 26, 24, 20] s,
+     * cover [60, 80, 100, 120, 150], decoys [3, 4, 6] from Tier III,
+     * falling cover every [3] s at IV and [2] s at V, found at [60] %
+     * uncovered. Everything else here is Claude's call.
+     */
+    leafSearch: {
+      tiers: {
+        1: { sec: 30, cover: 60, decoys: 0, fallEvery: 0 },
+        2: { sec: 28, cover: 80, decoys: 0, fallEvery: 0 },
+        3: { sec: 26, cover: 100, decoys: 3, fallEvery: 0 },
+        4: { sec: 24, cover: 120, decoys: 4, fallEvery: 3 },
+        5: { sec: 20, cover: 150, decoys: 6, fallEvery: 2 },
+      } as Readonly<
+        Record<MgTier, { sec: number; cover: number; decoys: number; fallEvery: number }>
+      >,
+      /** A hiker's thing is found once this share of it is uncovered. TODO(wyatt): [60] %. */
+      foundShare: 0.6,
+      /**
+       * Prepare: FEWER LEAVES (FEWER STONES) starts the board with this many
+       * fewer: Wyatt's change to Find the Object's −1 TO FIND, at the same
+       * cost. TODO(wyatt): [20] (52, section 4.1).
+       */
+      fewerStep: 20,
+      /** Prepare's +time card, as Find the Object's: seconds a use. */
+      plusSec: 5,
+      /** The board never starts with fewer than this (Prepare, or a slider). Claude's call. */
+      minCover: 10,
+      /** Where the leaves' (stones') middles stay: under the HUD, above the hint. Claude's call. */
+      field: { left: 4, right: 316, top: 26, bottom: 190 },
+      /**
+       * Where the things hide (their middles), at least `spacing` apart: clear
+       * of the found strip at the top. Claude's call.
+       */
+      things: { left: 18, right: 302, top: 48, bottom: 178, spacing: 34 },
+      /**
+       * The cover lies in piles of about `size`, each within `spread` of the
+       * pile's middle. Every thing (and decoy) is under a pile; the other
+       * piles hide nothing. A thing's pile starts with leaves over its
+       * uncovered spots (up to `jitter` off), up to `tries` leaves, so it
+       * starts fully covered. Claude's calls.
+       */
+      pile: { size: 6, spread: 8, jitter: 3, tries: 24 },
+      /** Stones' sizes (Beach Glass), as the mock-up's: width and height ranges. */
+      stone: { w: [14, 29] as const, h: [9, 17] as const },
+      /**
+       * A quick tap (let go within `tapSec`, having moved less than
+       * `tapMove`) flicks the leaf or stone `flick` units away from the
+       * finger. Claude's calls.
+       */
+      tapSec: 0.3,
+      tapMove: 4,
+      flick: 26,
+      /** A falling leaf lands within this of a thing still hidden (Tier IV and V). Claude's call. */
+      fallNear: 20,
+      /** Each wave (Beach Glass, Tier IV and V) shifts this many stones up to `dist` units. Claude's call. */
+      wave: { stones: 3, dist: 10 },
+      /** The look: a found thing's hop, a leaf drifting in, a wave's wash and the found words (seconds). */
+      hopSec: 0.5,
+      driftSec: 0.7,
+      waveSec: 0.8,
+      foundWordSec: 1.4,
+      /**
+       * The demo's bot: each drag takes `dragSec`, then it waits `waitSec`;
+       * it drops things at least `clear` from any thing still hidden, and a
+       * `missShare` of its drags dig a pile that hides nothing.
+       */
+      bot: { dragSec: 0.35, waitSec: 0.2, clear: 40, missShare: 0.1 },
+      /** The still (the pop-up's and the Gallery's): the bot plays this long first. */
+      stillSec: 5,
+    },
   },
 
   /** Screen timings (Nov 14 update). */

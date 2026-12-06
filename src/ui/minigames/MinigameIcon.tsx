@@ -122,6 +122,13 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M2 21q5-3 10 0t10 0" />
     </>
   ),
+  // A leaf over a mitten (Leaf Search).
+  leafSearch: (
+    <>
+      <path d="M3 21l7-7M10 14q-1-8 9-10q1 10-9 10" />
+      <path d="M13 22v-4a2 2 0 0 1 4 0v4zM17 18l2-1" />
+    </>
+  ),
   // A cliff's edge with a flag (Coastal Cliff).
   coastalCliff: (
     <>

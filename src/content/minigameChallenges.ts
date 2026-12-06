@@ -115,8 +115,10 @@ function mg(input: {
   rolls?: ChallengeDef['rolls'];
   penalty: readonly Effect[];
   penaltyText: string;
+  /** The card's own text, when Wyatt's words give one (52-game-text.md): the pop-up's flavor. */
+  text?: string;
 }): ChallengeDef {
-  return listed({
+  const card = listed({
     name: input.name,
     ...(input.id ? { id: input.id } : {}),
     art: !!input.artFile,
@@ -133,6 +135,10 @@ function mg(input: {
     penaltyText: [input.penaltyText],
     minigame: input.game,
   });
+  if (input.text === undefined) return card;
+  const out: ChallengeDef = { ...card, description: input.text };
+  delete out.descriptionPlaceholder;
+  return out;
 }
 
 const dodge = (animal: string, rest: Partial<MinigameCard> = {}): MinigameCard => ({
@@ -865,6 +871,30 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     game: { game: 'trailGauntlet' },
     penalty: [P.energy],
     penaltyText: 'If failed: lose {x} Energy.',
+  }),
+
+  // ── December 6, evening (52-gallery-dodge-biome-games-and-muffin.md, section 4;
+  // the words are 52-game-text.md's). Each only in its biome. No poster yet.
+  // Not passing challenges: the words have no going back (Claude's call). TODO(wyatt).
+  mg({
+    name: 'Leaf Search',
+    from: 1,
+    nodes: [F],
+    biomes: ['autumnHardwoods'],
+    game: { game: 'leafSearch' },
+    penalty: [P.appetite],
+    penaltyText: 'If your mitten isn’t found: lose {x} Appetite.',
+    text: 'Everyone dropped a mitten in the leaves. Find them before your hands freeze.',
+  }),
+  mg({
+    name: 'Beach Glass',
+    from: 1,
+    nodes: 'any',
+    biomes: ['oregonCoast'],
+    game: { game: 'leafSearch', settings: { skin: 'beachGlass' } },
+    penalty: [P.appetite],
+    penaltyText: 'If your glass isn’t found: lose {x} Appetite.',
+    text: 'Sea glass in everyone’s colors, somewhere under the stones.',
   }),
 ];
 

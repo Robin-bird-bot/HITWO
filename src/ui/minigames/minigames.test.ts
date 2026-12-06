@@ -211,6 +211,7 @@ describe('the minigame list', () => {
           ['Find the Object', 'ready'],
           ['Spooky Ghost!', 'ready'],
           ['Abandoned Ranger Station', 'ready'],
+          ['Leaf Search', 'ready'],
         ],
       ],
       [
