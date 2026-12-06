@@ -38,6 +38,10 @@
  *   and hikers without Skill Trails are WIP (a WIP stamp; never pickable).
  *   KEYS ∞ beside RANDOM turns on key mode; clicking a Locked hiker (in key
  *   mode or not) asks UNLOCK / CANCEL. Dev mode opens every Locked hiker.
+ * - The Minigame Gallery (50-gallery-mode-fixes-and-new-looks.md, section
+ *   1.1): `gallery` makes it Who's Playing?, the same list and spots with
+ *   only the pass's open hikers, without Team Builder or keys, and PLAY with
+ *   1 to 4 hikers (no starting traits needed: nobody hikes).
  */
 import { sfx } from '../../audio/engine';
 import {
@@ -86,6 +90,7 @@ import {
   fillRandom,
   members,
   needsStart,
+  partyOf,
   place,
   randomStarts,
   remove,
@@ -152,16 +157,26 @@ export interface Team {
 
 const NO_TEAM: Team = { builds: EMPTY_BUILDS, onSave: () => undefined };
 
+/** Who's Playing? for the Minigame Gallery (50, section 1.1): the picks it opens with, and PLAY. */
+export interface GalleryPick {
+  /** Last time's picks on this pass. */
+  picked: readonly string[];
+  onPlay(ids: string[]): void;
+}
+
 export function HikerSelect({
   remembered,
   keys = NO_KEYS,
   team = NO_TEAM,
+  gallery,
   onStart,
   onBack,
 }: {
   remembered?: Selection | null;
   keys?: Keys;
   team?: Team;
+  /** Who's Playing? for the Minigame Gallery, in place of a new hike. */
+  gallery?: GalleryPick;
   /** The run's hikers, in spot order, in their spot colors. */
   onStart(hikers: HikerSetup[], selection: Selection): void;
   onBack(): void;
@@ -170,9 +185,12 @@ export function HikerSelect({
     <PreviewLayer>
       <DragLayer>
         <SelectScreen
-          remembered={remembered ?? null}
+          remembered={
+            remembered ?? (gallery ? { party: partyOf(gallery.picked), starts: {} } : null)
+          }
           keys={keys}
           team={team}
+          gallery={gallery}
           onStart={onStart}
           onBack={onBack}
         />
@@ -228,12 +246,14 @@ function SelectScreen({
   remembered,
   keys,
   team,
+  gallery,
   onStart,
   onBack,
 }: {
   remembered: Selection | null;
   keys: Keys;
   team: Team;
+  gallery: GalleryPick | undefined;
   onStart(hikers: HikerSetup[], selection: Selection): void;
   onBack(): void;
 }) {
@@ -259,7 +279,8 @@ function SelectScreen({
   const order = useDeviceSetting(HIKER_ORDER);
   const grouping = useDeviceSetting(HIKER_GROUP);
   const perPath = useDeviceSetting(ONE_CARD_PER_PATH) === 'on';
-  const showLocked = useDeviceSetting(SHOW_LOCKED) === 'on';
+  // Who's Playing? lists only the pass's open hikers (50, section 1.1).
+  const showLocked = useDeviceSetting(SHOW_LOCKED) === 'on' && !gallery;
   const hiddenJson = useDeviceSetting(HIDDEN_GROUPS);
   const hidden = useMemo(() => hiddenFor(hiddenJson, grouping), [hiddenJson, grouping]);
   const { groups, categories } = useMemo(
@@ -495,11 +516,22 @@ function SelectScreen({
         }}
       >
         <header className={styles.top}>
-          <h1 className={styles.heading}>CHOOSE YOUR HIKERS</h1>
-          <p className={styles.help}>
-            Drag a card into a spot. Hover a trait to read it, click it to pick it. Click anywhere
-            else on a card to lift it up. Start with 1 to 4 hikers.
-          </p>
+          {gallery ? (
+            <>
+              <h1 className={styles.heading} data-who-playing>
+                Who’s Playing?
+              </h1>
+              <p className={styles.help}>Pick 1 to 4 of your hikers.</p>
+            </>
+          ) : (
+            <>
+              <h1 className={styles.heading}>CHOOSE YOUR HIKERS</h1>
+              <p className={styles.help}>
+                Drag a card into a spot. Hover a trait to read it, click it to pick it. Click
+                anywhere else on a card to lift it up. Start with 1 to 4 hikers.
+              </p>
+            </>
+          )}
         </header>
         <div className={styles.actions}>
           <button type="button" className={styles.back} onClick={onBack}>
@@ -518,53 +550,70 @@ function SelectScreen({
           >
             RANDOM
           </button>
-          <button
-            type="button"
-            className={styles.random}
-            data-team-builder
-            data-tut="team-button"
-            onClick={() => {
-              setTeamOpen(true);
-              emitTut('teamOpen');
-            }}
-          >
-            TEAM BUILDER
-          </button>
-          <button
-            type="button"
-            className={styles.keys}
-            aria-pressed={keyMode}
-            aria-label="Keys: infinite. Pick a locked hiker to unlock."
-            data-keys
-            data-tut="keys-button"
-            onClick={() => setKeyMode((k) => !k)}
-          >
-            <KeyIcon />
-            KEYS
-            {/* ∞: Edit Undo has no ∞, so it's drawn. */}
-            <svg className={styles.infinity} viewBox="0 0 26 12" aria-hidden="true">
-              <path
-                d="M7 2.2a3.8 3.8 0 1 0 0 7.6c3.2 0 8.8-7.6 12-7.6a3.8 3.8 0 1 1 0 7.6c-3.2 0-8.8-7.6-12-7.6z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.4"
-              />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className={styles.start}
-            disabled={!canStart(party, starts)}
-            data-sound="select.go"
-            title={
-              members(party).some((id) => needsStart(id, starts))
-                ? 'Pick a starting trait for each hiker first.'
-                : undefined
-            }
-            onClick={() => onStart(startingParty(party, starts), { party, starts })}
-          >
-            {startLabel(party)}
-          </button>
+          {!gallery && (
+            <>
+              <button
+                type="button"
+                className={styles.random}
+                data-team-builder
+                data-tut="team-button"
+                onClick={() => {
+                  setTeamOpen(true);
+                  emitTut('teamOpen');
+                }}
+              >
+                TEAM BUILDER
+              </button>
+              <button
+                type="button"
+                className={styles.keys}
+                aria-pressed={keyMode}
+                aria-label="Keys: infinite. Pick a locked hiker to unlock."
+                data-keys
+                data-tut="keys-button"
+                onClick={() => setKeyMode((k) => !k)}
+              >
+                <KeyIcon />
+                KEYS
+                {/* ∞: Edit Undo has no ∞, so it's drawn. */}
+                <svg className={styles.infinity} viewBox="0 0 26 12" aria-hidden="true">
+                  <path
+                    d="M7 2.2a3.8 3.8 0 1 0 0 7.6c3.2 0 8.8-7.6 12-7.6a3.8 3.8 0 1 1 0 7.6c-3.2 0-8.8-7.6-12-7.6z"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                  />
+                </svg>
+              </button>
+            </>
+          )}
+          {gallery ? (
+            <button
+              type="button"
+              className={styles.start}
+              disabled={members(party).length === 0}
+              data-sound="select.go"
+              data-gallery-play
+              onClick={() => gallery.onPlay(members(party))}
+            >
+              PLAY
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={styles.start}
+              disabled={!canStart(party, starts)}
+              data-sound="select.go"
+              title={
+                members(party).some((id) => needsStart(id, starts))
+                  ? 'Pick a starting trait for each hiker first.'
+                  : undefined
+              }
+              onClick={() => onStart(startingParty(party, starts), { party, starts })}
+            >
+              {startLabel(party)}
+            </button>
+          )}
         </div>
 
         <div className={styles.spots} data-tut="party-spots">
@@ -582,6 +631,7 @@ function SelectScreen({
                 setParty((q) => remove(q, i));
               }}
               start={id ? starts[id] : undefined}
+              noStarts={!!gallery}
               sweep={!!id && swept?.to === 'spot' && swept.id === id}
               onPickStart={(tree) => id && pickStart(id, tree)}
               up={lifted?.key === `spot-${i}`}
@@ -599,7 +649,13 @@ function SelectScreen({
 
         <div className={styles.listBar} data-tut="list-bar" data-grouped={grouped || undefined}>
           <h2 className={styles.listTitle}>
-            HIKERS <small>· {pickCount(ROSTER, showLocked, lock)}</small>
+            HIKERS{' '}
+            <small>
+              ·{' '}
+              {gallery
+                ? `${ROSTER.filter((h) => isOpen(h.id)).length} to pick from`
+                : pickCount(ROSTER, showLocked, lock)}
+            </small>
           </h2>
           <Dropdown
             word="ORDER"
@@ -630,17 +686,19 @@ function SelectScreen({
             <i aria-hidden="true" />
             ONE CARD PER PATH
           </button>
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={showLocked}
-            className={styles.check}
-            data-sound="select.sort"
-            onClick={() => SHOW_LOCKED.set(showLocked ? 'off' : 'on')}
-          >
-            <i aria-hidden="true" />
-            SHOW LOCKED
-          </button>
+          {!gallery && (
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={showLocked}
+              className={styles.check}
+              data-sound="select.sort"
+              onClick={() => SHOW_LOCKED.set(showLocked ? 'off' : 'on')}
+            >
+              <i aria-hidden="true" />
+              SHOW LOCKED
+            </button>
+          )}
         </div>
 
         <div
@@ -1612,8 +1670,11 @@ function Spot({
   onPickStart,
   up,
   onLift,
+  noStarts = false,
 }: {
   index: number;
+  /** Who's Playing? (the Gallery): nobody hikes, so no starting trait to pick. */
+  noStarts?: boolean;
   /** Just dropped here: the shine sweeps across it. */
   sweep: boolean;
   hikerId: string | null;
@@ -1663,7 +1724,9 @@ function Spot({
             onPress={onLift}
             className={styles.spotCard}
             tips
-            {...(data.trees ? { pick: { start, onPick: onPickStart, urge: true } } : {})}
+            {...(data.trees && !noStarts
+              ? { pick: { start, onPick: onPickStart, urge: true } }
+              : {})}
           />
           <button
             type="button"
@@ -1675,7 +1738,9 @@ function Spot({
           >
             <Icon name="x" size={14} strokeWidth={3} />
           </button>
-          {data.trees && !start && <span className={styles.pickHint}>PICK A STARTING TRAIT</span>}
+          {data.trees && !start && !noStarts && (
+            <span className={styles.pickHint}>PICK A STARTING TRAIT</span>
+          )}
         </div>
       ) : (
         <div className={styles.empty}>

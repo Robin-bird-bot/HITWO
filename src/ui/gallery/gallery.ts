@@ -1,20 +1,35 @@
 /**
  * The Gallery's rules (48-hikers-games-and-gallery.md, section 10): its tabs,
- * which minigames are unlocked, the type chips, the tier mode, and a game
- * page's sliders. Pure, so it can be tested without a page.
+ * the Minigame Gallery's grid of tiles and its type chips, the tier mode, and
+ * a game page's sliders. Pure, so it can be tested without a page.
  *
- * - **Unlocked:** a game the pass has met (`record.metGames`); dev mode shows
- *   every game.
+ * - **The grid** (50-gallery-mode-fixes-and-new-looks.md, section 1.2): a
+ *   tile per card and per version that plays differently
+ *   (`minigames/galleryTiles.ts`), open once seen on the pass; dev mode
+ *   opens every tile.
  * - **Sliders:** the bars the pop-up shows. A bar moves when its id is one of
  *   the game's number settings and the bar follows that setting; it drags
  *   between its lowest and highest at any tier.
  */
+import { CARDS } from '../../content/challenges';
 import { PARTY_COLORS } from '../../content/partyColors';
-import { MINIGAMES_BY_CATEGORY, defaultSettings } from '../../minigames/catalog';
+import { VERSION_SETTINGS } from '../../content/posters';
+import type { ChallengeDef } from '../../engine/challenges/types';
+import { defaultSettings } from '../../minigames/catalog';
+import {
+  GALLERY_TILES,
+  TILE_FAMILIES,
+  tierSettings,
+  tileOpen,
+  tileSettings,
+  tileVersion,
+  type GalleryTile,
+  type TileRecord,
+} from '../../minigames/galleryTiles';
 import { minigameHiker } from '../../minigames/hikers';
 import { POPUPS } from '../../minigames/popups';
 import type { Bar, BarKind } from '../../minigames/popups/types';
-import { passHikerIds, type TrailPass } from '../../store/passes';
+import { posterFor } from '../reveal/posterPath';
 import {
   CATEGORIES,
   TIERS,
@@ -26,24 +41,25 @@ import {
   type Tier,
 } from '../../minigames/types';
 
+/** The chooser's choices (49, section 1.1). */
 export type GalleryTab = 'minigames' | 'patches' | 'art';
+/** The Gallery window's tabs: the Minigames have their own mode (50, section 1). */
+export type GalleryWindowTab = Exclude<GalleryTab, 'minigames'>;
 
 /** The tier mode when the Gallery opens (Claude's call: Tier I). */
 export const TIER_MODE_START: Tier = 1;
 
-/** The three tabs along the top (10.1); Art is the poster wall (49, section 1.2). */
-export const GALLERY_TABS: readonly { id: GalleryTab; label: string; soon?: true }[] = [
-  { id: 'minigames', label: 'MINIGAMES' },
+/**
+ * The Gallery window's tabs (10.1). The Minigames have their own mode since
+ * Dec 6 (50-gallery-mode-fixes-and-new-looks.md, section 1), so the window
+ * keeps Patches and the Art wall (49, section 1.2).
+ */
+export const GALLERY_TABS: readonly { id: GalleryWindowTab; label: string; soon?: true }[] = [
   { id: 'patches', label: 'PATCHES' },
   { id: 'art', label: 'ART' },
 ];
 
 // ── The grid ─────────────────────────────────────────────────────────────────
-
-/** Every playable game, by type in the chips' order. */
-export const GALLERY_GAMES: readonly MinigameInfo[] = MINIGAMES_BY_CATEGORY.flatMap((c) =>
-  c.games.filter((m) => m.status === 'ready'),
-);
 
 export type Chip = 'all' | MinigameCategory;
 
@@ -65,34 +81,51 @@ export interface ChipView {
   count: number;
 }
 
-/** ALL, then each type that has games, with how many games each holds (locked ones too). */
-export function chips(games: readonly MinigameInfo[] = GALLERY_GAMES): ChipView[] {
+/** ALL, then each type that has tiles, with how many tiles each holds (locked ones too). */
+export function chips(tiles: readonly GalleryTile[] = GALLERY_TILES): ChipView[] {
   return [
-    { id: 'all', label: 'ALL', count: games.length },
+    { id: 'all', label: 'ALL', count: tiles.length },
     ...CATEGORIES.map((c) => ({
       id: c.id,
       label: CHIP_LABELS[c.id],
-      count: games.filter((g) => g.category === c.id).length,
+      count: tiles.filter((t) => t.category === c.id).length,
     })).filter((c) => c.count > 0),
   ];
 }
 
-export interface GridGame {
-  info: MinigameInfo;
-  /** Met on a hike, or dev mode: its still and name show. Otherwise a silhouette and "???". */
+export interface GridTile {
+  tile: GalleryTile;
+  /** Seen on a hike, or dev mode: its still and name show. Otherwise a silhouette and "???". */
   unlocked: boolean;
 }
 
-/** The grid under a chip: the chip's games, each unlocked when met (or in dev mode). */
-export function gridGames(
+export interface GridSection {
+  /** A family's header (DODGE, CROSSING…); none for the single tiles. */
+  label?: string;
+  tiles: GridTile[];
+}
+
+/**
+ * The grid under a chip (50, section 1.2): the chip's single tiles first,
+ * then each family under its small header, so the big families don't bury
+ * the rest. Empty sections are left out.
+ */
+export function gridSections(
   chip: Chip,
-  metGames: readonly string[],
+  record: TileRecord,
   dev: boolean,
-  games: readonly MinigameInfo[] = GALLERY_GAMES,
-): GridGame[] {
-  return games
-    .filter((g) => chip === 'all' || g.category === chip)
-    .map((info) => ({ info, unlocked: dev || metGames.includes(info.id) }));
+  tiles: readonly GalleryTile[] = GALLERY_TILES,
+): GridSection[] {
+  const shown = tiles
+    .filter((t) => chip === 'all' || t.category === chip)
+    .map((tile) => ({ tile, unlocked: tileOpen(tile, record, dev) }));
+  return [
+    { tiles: shown.filter((g) => !g.tile.family) },
+    ...TILE_FAMILIES.map((f) => ({
+      label: f.label,
+      tiles: shown.filter((g) => g.tile.family === f.id),
+    })),
+  ].filter((s) => s.tiles.length > 0);
 }
 
 // ── A game's page ────────────────────────────────────────────────────────────
@@ -264,39 +297,52 @@ export const changed = (info: MinigameInfo, settings: MinigameSettings): boolean
 
 // ── PLAY ─────────────────────────────────────────────────────────────────────
 
-/** The most hikers a minigame plays with (the testing tab's Hikers setting). */
-const MOST_HIKERS = 4;
-
-/**
- * Who plays (10.2): in dev mode, the testing tab's hikers; otherwise the
- * pass's favorite and three more, the next in the pass's hiker list (Claude's
- * call: the list's order, so it's the same party each time).
- */
-export function playHikerIds({
-  dev,
-  testing,
-  favorite,
-  pool,
-}: {
-  dev: boolean;
-  testing: readonly string[];
-  favorite: string;
-  pool: readonly string[];
-}): string[] {
-  if (dev && testing.length) return [...testing];
-  return [favorite, ...pool.filter((id) => id !== favorite)].slice(0, MOST_HIKERS);
+/** A tile's poster: its version's, else its card's, else the card's old art or the placeholder. */
+export function tilePoster(tile: GalleryTile, tier: Tier): string | undefined {
+  const card = tile.cardId ? (CARDS[tile.cardId] as ChallengeDef | undefined) : undefined;
+  return card ? posterFor(card, tileVersion(tile, tier)) : undefined;
 }
 
-/** The pass's party in a minigame: its favorite and three more, in their spots' colors (as in a run). */
-export function partyHikers(pass: {
-  favorite: string;
-  record: Pick<TrailPass['record'], 'unlocked'>;
-}): MinigameHiker[] {
-  const ids = playHikerIds({
-    dev: false,
-    testing: [],
-    favorite: pass.favorite,
-    pool: passHikerIds(pass),
-  });
-  return ids.map((id, i) => minigameHiker(id, PARTY_COLORS[i]));
+/** The most hikers the Gallery plays with (`gallery:pick:line`: 1 to 4). */
+export const MOST_HIKERS = 4;
+
+/**
+ * The hikers picked on Who's Playing? (50, section 1.1), as they play: in
+ * their spots' colors, as in a run. Up to 4, each once.
+ */
+export function galleryHikers(ids: readonly string[]): MinigameHiker[] {
+  return [...new Set(ids)].slice(0, MOST_HIKERS).map((id, i) => minigameHiker(id, PARTY_COLORS[i]));
+}
+
+/** The settings a tile's page opens with: the tile's, at the tier mode's tier, every slider at its value. */
+export function tilePageSettings(
+  tile: GalleryTile,
+  tier: Tier,
+  remembered?: MinigameSettings,
+): MinigameSettings {
+  return atTier(tile.info, tileSettings(tile, tier, defaultSettings(tile.info), remembered), tier);
+}
+
+/** A tile's page at another tier: that tier's version (Lost Trail's fog), and its sliders. */
+export function tileAtTier(
+  tile: GalleryTile,
+  settings: MinigameSettings,
+  tier: Tier,
+): MinigameSettings {
+  return atTier(tile.info, { ...settings, ...tierSettings(tile, tier) }, tier);
+}
+
+/**
+ * The settings MORE SETTINGS shows (50, section 1.3): everyone gets the
+ * game's own; dev mode adds the developer switches (`dev`: hitboxes, Claude's
+ * ideas, tuning helpers) and the settings that make a tile what it is (Dodge's
+ * animal, Crossing's version, the Eagle's version: the tiles pick those), so
+ * Woods Monster and Mixed Crossing stay a click away there. The tier is on
+ * the page; the hikers are the picked ones.
+ */
+export function moreSettings(tile: GalleryTile, dev: boolean): MinigameSetting[] {
+  const own = new Set<string>([...Object.keys(tile.settings), ...VERSION_SETTINGS]);
+  return tile.info.settings.filter(
+    (s) => s.id !== 'tier' && s.kind !== 'hikers' && (dev || (!s.dev && !own.has(s.id))),
+  );
 }

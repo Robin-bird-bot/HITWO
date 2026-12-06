@@ -388,6 +388,7 @@ export const DODGE: MinigameInfo = {
     {
       kind: 'pick',
       id: 'ideas',
+      dev: true,
       label: 'Include Claude’s ideas',
       options: [
         { id: 'on', label: 'On' },
@@ -398,6 +399,7 @@ export const DODGE: MinigameInfo = {
     {
       kind: 'pick',
       id: 'hitboxes',
+      dev: true,
       label: 'Show hitboxes',
       options: [
         { id: 'off', label: 'Off' },
@@ -726,6 +728,7 @@ export const THIN_ICE: MinigameInfo = {
     {
       kind: 'pick',
       id: 'showHoles',
+      dev: true,
       label: 'Show the holes',
       options: [
         { id: 'off', label: 'Off' },
@@ -761,6 +764,7 @@ export const TRAIL_BLOCKS: MinigameInfo = {
     {
       kind: 'pick',
       id: 'quality',
+      dev: true,
       label: 'Show hit quality',
       options: [
         { id: 'off', label: 'Off' },
@@ -916,7 +920,7 @@ const SZ = BALANCE.minigames.sizeUp;
 const FSW = BALANCE.minigames.flySwatter;
 const RSH = BALANCE.minigames.raccoonShuffle;
 
-/** An Off/On switch for a tuning helper. */
+/** An Off/On switch (Ridgeline's hazards; `tuning` for the dev helpers). */
 const helper = (
   id: string,
   label: string,
@@ -932,6 +936,12 @@ const helper = (
   ],
   default: start,
   hint,
+});
+
+/** A tuning helper: dev mode only. */
+const tuning = (id: string, label: string, hint: string): MinigameSetting => ({
+  ...helper(id, label, hint),
+  dev: true,
 });
 
 export const TRAIL_BLAZES: MinigameInfo = {
@@ -1011,7 +1021,7 @@ export const SIZE_UP: MinigameInfo = {
       1,
       `${byTier((t) => SZ.tiers[t].timeSec)} s`,
     ),
-    helper('live', 'Show % live', 'Shows how far off you are while playing, for tuning'),
+    tuning('live', 'Show % live', 'Shows how far off you are while playing, for tuning'),
   ],
 };
 
@@ -1091,7 +1101,7 @@ export const SAFARI: MinigameInfo = {
       menu: true,
       hint: 'One type every time (the run is planned to fit it)',
     },
-    helper('answer', 'Show answer', 'Shows the counts in a corner, for tuning'),
+    tuning('answer', 'Show answer', 'Shows the counts in a corner, for tuning'),
   ],
 };
 
@@ -1112,7 +1122,7 @@ export const RACCOON_SHUFFLE: MinigameInfo = {
       ON_OFF,
       `Auto: a ${RSH.tiers[4].night * 100}% chance at Tiers IV and V`,
     ),
-    helper('empties', 'Show the empty bins', 'Marks them through the shuffle, for tuning'),
+    tuning('empties', 'Show the empty bins', 'Marks them through the shuffle, for tuning'),
   ],
 };
 
@@ -1185,7 +1195,7 @@ export const FAKE_SIGNS: MinigameInfo = {
       hint: 'Auto: hidden at Tiers IV and V (they still count)',
     },
     offRange('time', 'Time per sign', 5, 20, ' s'),
-    helper('answers', 'Show answers', 'Marks each sign REAL or FAKE in a corner, for tuning'),
+    tuning('answers', 'Show answers', 'Marks each sign REAL or FAKE in a corner, for tuning'),
   ],
 };
 
@@ -1356,6 +1366,7 @@ export const SKETCHY_BRIDGE: MinigameInfo = {
     {
       kind: 'pick',
       id: 'showTarget',
+      dev: true,
       label: 'Show the icon’s target',
       options: [
         { id: 'off', label: 'Off' },
@@ -1814,7 +1825,7 @@ export const ROCCO_SHELL_GAME: MinigameInfo = {
       ON_OFF,
       `Auto: a ${RSH.tiers[4].night * 100}% chance at Tiers IV and V`,
     ),
-    helper('empties', 'Show the empty bins', 'Marks them through the shuffle, for tuning'),
+    tuning('empties', 'Show the empty bins', 'Marks them through the shuffle, for tuning'),
   ],
 };
 

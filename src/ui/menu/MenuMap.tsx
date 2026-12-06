@@ -151,9 +151,9 @@ export function MenuMap({ pool, favorite, reduced, onTag }: MenuMapProps) {
     return () => cancelAnimationFrame(frame);
   }, [scenes, reduced, seed]);
 
-  if (!scenes.length) return <div className={styles.map} aria-hidden="true" />;
+  if (!scenes.length) return <div className={styles.map} aria-hidden="true" data-menu-map />;
   return (
-    <div className={styles.map} aria-hidden="true">
+    <div className={styles.map} aria-hidden="true" data-menu-map>
       {shown.map((k) => {
         const scene = scenes[k % scenes.length]!;
         const id = MENU_STILLS[k % scenes.length]!;

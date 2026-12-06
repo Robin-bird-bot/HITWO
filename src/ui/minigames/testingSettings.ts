@@ -42,15 +42,30 @@ export function readTestingSettings(
   return given ? cleanSettings(info, given, TEST_HIKERS) : defaultSettings(info);
 }
 
-/** Remembers a minigame's settings (and nothing else). */
+/**
+ * What dev mode remembered for a Minigame Gallery tile, made valid, or
+ * nothing when it has none yet (so the tile's own settings stay).
+ */
+export function readTileSettings(
+  storage: StorageLike | undefined,
+  minigameId: string,
+  key: string,
+): MinigameSettings | undefined {
+  const info = MINIGAME_BY_ID.get(minigameId);
+  const given = readAll(storage)[key];
+  return info && given ? cleanSettings(info, given, TEST_HIKERS) : undefined;
+}
+
+/** Remembers a minigame's settings (and nothing else): by `key`, a Gallery tile's. */
 export function writeTestingSettings(
   storage: StorageLike | undefined,
   minigameId: string,
   settings: MinigameSettings,
+  key: string = minigameId,
 ): void {
   try {
     const all = readAll(storage);
-    storage?.setItem(TESTING_KEY, JSON.stringify({ ...all, [minigameId]: settings }));
+    storage?.setItem(TESTING_KEY, JSON.stringify({ ...all, [key]: settings }));
   } catch {
     // Not remembered this time; the tab still works.
   }
