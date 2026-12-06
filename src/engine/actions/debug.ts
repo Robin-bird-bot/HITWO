@@ -14,7 +14,7 @@ import { BALANCE } from '../../config/balance';
 import { CARDS } from '../../content/challenges';
 import { CONDITIONS } from '../../content/conditions';
 import { pickForTile, playable } from '../challenges/pick';
-import { challengeTiles, placePool } from '../challenges/pool';
+import { challengeTiles, pickVersion, placePool } from '../challenges/pool';
 import { openCard, revealCardOn } from '../challenges/reveal';
 import { ITEMS, findableItems } from '../../content';
 import { addCondition, removeCondition } from '../conditions';
@@ -300,12 +300,18 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       if (!card || !here.length) return;
       delete state.challenge;
       const { tier, scale, shownTier } = playable(op.tier ?? card.tier);
+      // A versioned card plays the version asked for, or the one its tile would pick.
+      const tile = state.section.tiles[op.tileId];
+      const version =
+        card.kind === 'trial' || !tile
+          ? undefined
+          : (op.version ?? pickVersion(card, state, tile, shownTier ?? tier, state.rng));
       openCard(
         state,
         card,
         op.tileId,
         here.map((h) => h.id),
-        { tier, scale, shownTier },
+        { tier, scale, shownTier, ...(version !== undefined ? { version } : {}) },
       );
       pushEvent(state, { kind: 'debug', note: `Opened ${card.name}` });
       break;

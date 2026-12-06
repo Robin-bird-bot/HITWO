@@ -1267,6 +1267,8 @@ export type DebugOp =
       cardId: string;
       tileId: TileId;
       /** The tile's tier (I to V); the card's own when left out. */ tier?: number;
+      /** A minigame card's version; the tile picks one when left out (49, section 8.2). */
+      version?: number;
     }
   /** Reveals a tile's card early, as Old Firewatch Tower does. */
   | { kind: 'revealCard'; tileId: TileId }
