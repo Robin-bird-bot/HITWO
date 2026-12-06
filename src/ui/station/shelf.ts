@@ -4,7 +4,8 @@
  * hangs.
  *
  * - Goods are their icons on a plank, each with a paper tag: its kind, its
- *   name, its Quality pips (or "bundle", "learn it") and its price.
+ *   name, its Quality pips (or "bundle", "learn it") and its price. An
+ *   item's tag has its tier in the corner, gold with ↑ above the biome's.
  * - Items come first (the station special with them), then resources, then
  *   blueprints, as the prototype lays them out.
  * - Mystery goods (Rocco's) show only "?" until bought.
@@ -47,7 +48,20 @@ export interface Good {
   price: number;
   sold: boolean;
   hidden: boolean;
+  /**
+   * An item's tier, for the tag's corner: TIER {n}, or a gold TIER {n} ↑
+   * when it's above the biome's (51-past-hikes-pop-up-shops-and-trail-signs.md, section 5).
+   */
+  tier?: number;
+  above?: boolean;
 }
+
+/** The corner's words: "TIER II", or "TIER III ↑" above the biome's tier. */
+export const tierCorner = (tier: number, above = false): string =>
+  `TIER ${NUMERAL[tier] ?? tier}${above ? ' ↑' : ''}`;
+
+/** The gold corner's tooltip. */
+export const ABOVE_TIP = 'Above this biome’s tier.';
 
 /** The tag's kind line for an item. */
 function kindOf(itemId: string): string {
@@ -61,23 +75,30 @@ function kindOf(itemId: string): string {
 /** The trimmed art (44-phase-12g.md, section 9.1), so every good fills its box alike. */
 const itemArt = (itemId: string) => ASSETS.itemTrim(ITEMS[itemId]?.art ?? '');
 
-/** Every good at this visit, in shelf order. */
-export function shelfGoods(station: StationVisit): Good[] {
+/**
+ * Every good at this visit, in shelf order. `biomeTier` is the biome's main
+ * tier: items over it get the gold corner.
+ */
+export function shelfGoods(station: StationVisit, biomeTier = Infinity): Good[] {
   const goods: Good[] = [];
   for (const o of station.items) {
     const hidden = !!o.hidden;
     const def = ITEMS[o.item.itemId];
+    const tier = def?.tier ?? 1;
     goods.push({
       id: o.id,
       kind: 'item',
       tab: 'items',
-      label: hidden ? `MYSTERY · TIER ${NUMERAL[def?.tier ?? 1]}` : kindOf(o.item.itemId),
+      // Face-down goods: the corner says the tier (it used to be on this line).
+      label: hidden ? 'MYSTERY' : kindOf(o.item.itemId),
       name: hidden ? '???' : (def?.name ?? 'Item'),
       ...(hidden || !o.item.quality ? {} : { quality: o.item.quality }),
       ...(hidden ? {} : { art: itemArt(o.item.itemId), itemId: o.item.itemId }),
       price: o.price,
       sold: !!o.sold,
       hidden,
+      tier,
+      ...(tier > biomeTier ? { above: true } : {}),
     });
   }
   const special = station.special;

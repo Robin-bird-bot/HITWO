@@ -7,7 +7,9 @@
  * - Items: 6 at the first station, +1 at each later one, at most 10. Each slot
  *   has an 8% chance to be a trinket; otherwise the first 4 come from the
  *   theme's focus and the rest from anything. Featured items are 3× as likely,
- *   and the tier is rolled by biome.
+ *   and the tier is rolled by biome, except that the first slots roll one tier
+ *   above it until [3] items are (51-past-hikes-pop-up-shops-and-trail-signs.md,
+ *   section 5). Every shop item has Quality 3 to 5.
  * - Rocco's "Borrowed" Boutique stocks the party's used-or-lost items first.
  * - Rocco's Random Resale sells everything face-down.
  * - Blueprints for sale, free temporary ones for the Workbench, resource
@@ -93,16 +95,51 @@ export const biomeTierWeights = (state: Pick<GameState, 'sectionIndex'>) =>
 const tierWeights = biomeTierWeights;
 
 /**
+ * The biome's main tier, its heaviest in the tier weights: Biome 1 is Tier
+ * I, Biome 2 Tier II, Biome 3 Tier III.
+ */
+export function biomeTier(state: Pick<GameState, 'sectionIndex'>): number {
+  const [main] = Object.entries(tierWeights(state)).reduce((a, b) => (b[1] > a[1] ? b : a));
+  return Number(main);
+}
+
+/**
+ * One tier over the biome's main tier, never past the highest tier shops
+ * sell (51-past-hikes-pop-up-shops-and-trail-signs.md, section 5).
+ */
+export const aboveTier = (state: Pick<GameState, 'sectionIndex'>): number =>
+  Math.min(BALANCE.items.craft.maxTier, biomeTier(state) + 1);
+
+/** Weighted by featured or favored, as every shop pick is. */
+const pickFavored = (state: GameState, choices: readonly ItemDef[], favored: readonly ItemId[]) =>
+  weightedPick(
+    state.rng,
+    choices.map((d) => ({ item: d.id, weight: favored.includes(d.id) ? S.featuredWeight : 1 })),
+  );
+
+/**
  * One item from a pool: a tier rolled by biome (falling back to the biome's
  * other tiers, then any), featured or favored items more likely, no repeats
  * while others are left.
+ *
+ * With `above`, it's rolled above the biome's tier (51, section 5): that
+ * tier, or the nearest tier below it that still beats the biome's, else as
+ * usual.
  */
 export function pickFrom(
   state: GameState,
   pool: readonly ItemDef[],
   favored: readonly ItemId[],
   taken: ReadonlySet<ItemId>,
+  above = false,
 ): ItemId | undefined {
+  if (above) {
+    const fresh = pool.filter((d) => !taken.has(d.id));
+    for (let t = aboveTier(state); t > biomeTier(state); t--) {
+      const at = fresh.filter((d) => d.tier === t);
+      if (at.length) return pickFavored(state, at, favored);
+    }
+  }
   const weights = tierWeights(state);
   const tier = weightedPick(
     state.rng,
@@ -116,10 +153,7 @@ export function pickFrom(
     [...pool],
   ].find((c) => c.length);
   if (!choices) return undefined;
-  return weightedPick(
-    state.rng,
-    choices.map((d) => ({ item: d.id, weight: favored.includes(d.id) ? S.featuredWeight : 1 })),
-  );
+  return pickFavored(state, choices, favored);
 }
 
 /** Rocco's log: all of it if it fits, otherwise the least used or lost (ties at random). */
@@ -164,6 +198,8 @@ function rollItems(state: GameState, theme: StationTheme, checkpoint: number): I
   const trinkets = sellable(theme).filter((d) => d.type === 'trinket');
   const taken = new Set<ItemId>(fixed);
   const out: ItemOffer[] = [];
+  // Above the biome's tier: the first slots roll there until enough are (51, section 5).
+  let above = 0;
   for (let i = 0; i < count; i++) {
     let itemId = fixed[i];
     // The 8% trinket chance only applies to slots the log doesn't fill.
@@ -171,14 +207,20 @@ function rollItems(state: GameState, theme: StationTheme, checkpoint: number): I
       itemId = pickFrom(state, trinkets, theme.favoredTrinkets ?? [], taken);
     } else if (!itemId) {
       const fromFocus = !boutique && i < S.focusSlots;
-      itemId = pickFrom(state, fromFocus ? focus : anything, theme.featured, taken);
+      const up = above < S.aboveTier.station;
+      itemId = pickFrom(state, fromFocus ? focus : anything, theme.featured, taken, up);
     }
     if (!itemId) continue;
     taken.add(itemId);
+    if (isAboveTier(state, itemId)) above++;
     out.push(stockItem(state, theme, itemId, i));
   }
   return out;
 }
+
+/** An item over the biome's main tier: its tag gets the gold TIER {n} ↑. */
+export const isAboveTier = (state: Pick<GameState, 'sectionIndex'>, itemId: ItemId): boolean =>
+  (ITEMS[itemId]?.tier ?? 0) > biomeTier(state);
 
 function rollBlueprints(
   state: GameState,

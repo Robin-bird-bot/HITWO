@@ -418,6 +418,30 @@
   font: 400 14px var(--font-pixel);
 }
 
+/*
+ * The tier in the tag's corner (51-past-hikes-pop-up-shops-and-trail-signs.md,
+ * section 5): a small tilted card, gold with ↑ above the biome's tier.
+ */
+.tier {
+  position: absolute;
+  right: -8px;
+  top: -12px;
+  padding: 2px 6px 3px;
+  border-radius: 4px;
+  background: #e8dcbc;
+  box-shadow: 0 0 0 2px #6e4626;
+  color: #6e4626;
+  font: 400 9px var(--font-pixel);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  transform: rotate(5deg);
+}
+
+.tier[data-above] {
+  background: linear-gradient(#f4cf72, #e0a23a);
+  color: #2b2520;
+}
+
 /* Too dear for the party now: the tag dims. Sold: the whole good dims. */
 .good[data-short] .tag {
   opacity: 0.55;

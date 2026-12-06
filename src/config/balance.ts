@@ -686,8 +686,19 @@ export const BALANCE = {
       { 2: 75, 3: 25 },
       { 3: 75, 4: 25 },
     ] as Record<number, number>[],
-    /** TODO(wyatt): every shop item's Quality, the plain curve (Luck doesn't change it). */
-    qualityOdds: [10, 20, 40, 20, 10] as readonly number[],
+    /**
+     * Every shop item's Quality (Luck doesn't change it): 3 to 5 only, the
+     * plain curve's top three rescaled (51-past-hikes-pop-up-shops-and-trail-signs.md,
+     * section 5). Stations, Merchants, the Trader, Thrifty's free item, Rocco's
+     * face-down goods and the Boutique all roll it. TODO(wyatt): [0, 0, 57, 29, 14].
+     */
+    qualityOdds: [0, 0, 57, 29, 14] as readonly number[],
+    /**
+     * Items above the biome's tier (its main tier + 1, at most Tier IV): at
+     * least this many at a station (focus slots first, then anything) and
+     * among a Merchant's items (51, section 5). TODO(wyatt): station [3], Merchant [2].
+     */
+    aboveTier: { station: 3, merchant: 2 },
     /**
      * Blueprints for sale, from the theme's pool; kept for good.
      * TODO(wyatt): [6] (44-phase-12g.md, section 9.2; was 3).
