@@ -6,6 +6,10 @@
  * fill and 'o' for the outline ('.' is clear); digits use 'd'. Each shape is
  * cached, so the same shape is the same object and a memoized sprite skips
  * drawing it again.
+ *
+ * The bare-rows helpers at the end (`rrectRows`, `ellipseRows`, `ringRows`,
+ * `lineCells`) are the same shapes for the moving pieces whose size changes
+ * (a ring closing, a key bubble as wide as its keys).
  */
 import type { PixelArt } from './pixelSprites';
 
@@ -124,3 +128,57 @@ export function pixelDigits(s: string, big = false): PixelArt {
 /** px.py's `digits_w(s, big, scale)`: how wide a number is. */
 export const pixelDigitsWidth = (s: string, big = false, scale = 1): number =>
   (s.length * ((big ? 5 : 3) + 1) - 1) * scale;
+
+/** Which parts of a shape to draw: the fill, the outline, or both (the default). */
+export interface ShapeStyle {
+  fill?: boolean;
+  outline?: boolean;
+}
+
+/** A `w` × `h` rect with pixel corners of radius `r` (px.py's `rrect`), as bare rows. */
+export const rrectRows = (
+  w: number,
+  h: number,
+  r: number,
+  { fill = true, outline = true }: ShapeStyle = {},
+): readonly string[] => pixelRRect(w, h, r, fill, outline).rows;
+
+/** The ellipse that fills a `w` × `h` box (px.py's `ellipse(0, 0, w - 1, h - 1)`), as bare rows. */
+export const ellipseRows = (
+  w: number,
+  h: number,
+  { fill = true, outline = true }: ShapeStyle = {},
+): readonly string[] => pixelEllipse(w, h, fill, outline).rows;
+
+/** A circle's outline of radius `r` around its middle pixel (`2r + 1` wide), for rings that close. */
+export function ringRows(r: number): readonly string[] {
+  const k = Math.max(1, Math.round(r));
+  return ellipseRows(2 * k + 1, 2 * k + 1, { fill: false });
+}
+
+/** The pixels of a line from (x0, y0) to (x1, y1) (Bresenham, as px.py's `line`). */
+export function lineCells(x0: number, y0: number, x1: number, y1: number): [number, number][] {
+  let x = Math.round(x0);
+  let y = Math.round(y0);
+  const ex = Math.round(x1);
+  const ey = Math.round(y1);
+  const dx = Math.abs(ex - x);
+  const dy = -Math.abs(ey - y);
+  const sx = x < ex ? 1 : -1;
+  const sy = y < ey ? 1 : -1;
+  let err = dx + dy;
+  const out: [number, number][] = [];
+  for (;;) {
+    out.push([x, y]);
+    if (x === ex && y === ey) return out;
+    const e2 = 2 * err;
+    if (e2 >= dy) {
+      err += dy;
+      x += sx;
+    }
+    if (e2 <= dx) {
+      err += dx;
+      y += sy;
+    }
+  }
+}
