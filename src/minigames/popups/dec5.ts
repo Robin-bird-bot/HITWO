@@ -95,7 +95,8 @@ export const RACCOON_CARDS_POPUP: GamePopup = {
   controls: [
     { action: 'HIGHER', inputs: [...key('↑'), OR, mouse('Click')] },
     { action: 'LOWER', inputs: [...key('↓'), OR, mouse('Click')] },
-    { action: 'TAKE IT', inputs: [...key('T'), OR, mouse('Click')] },
+    // The new look's button (50-game-text.md, game:raccoonCards:buttons).
+    { action: 'TAKE THE POT', inputs: [...key('T'), OR, mouse('Click')] },
   ],
   chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN', 'DOUBLE OR NOTHING'],
   ifFail: KEEP_WINNINGS,

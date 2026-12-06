@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../../config/balance';
+import { playing } from '../quick/turns';
 import { raccoonCardsBot } from './bot';
-import { guess, newRaccoonCards, result, takeIt, tick, type RaccoonCardsState } from './logic';
+import {
+  cardsLeft,
+  deckLeft,
+  guess,
+  newRaccoonCards,
+  result,
+  takeIt,
+  tick,
+  type RaccoonCardsState,
+} from './logic';
+
+const RC = BALANCE.minigames.raccoonCards;
 
 const POOL = ['wood'];
 const settle = (s: RaccoonCardsState) => {
@@ -65,5 +78,77 @@ describe('Raccoon Cards', () => {
       s = tick(s, 1 / 30);
     }
     expect(s.over).toBe(true);
+  });
+});
+
+describe('Raccoon Cards: THIS TURN', () => {
+  it('starts with the card Rocco turned up', () => {
+    const s = newRaccoonCards({ tier: 1 }, ['a'], POOL, 2);
+    expect(s.history).toEqual([{ card: s.card, guess: null, went: null }]);
+  });
+
+  it('adds each card a guess turns up, with the guess and how it went', () => {
+    let s = newRaccoonCards({ tier: 1 }, ['a'], POOL, 2);
+    s = {
+      ...s,
+      card: { value: 4, suit: 'leaf' },
+      history: [{ card: { value: 4, suit: 'leaf' }, guess: null, went: null }],
+    };
+    s = settle(guess(rig(s, 9), 'higher'));
+    s = settle(guess(rig(s, 7), 'lower'));
+    expect(s.history.map((t) => [t.card.value, t.guess, t.went])).toEqual([
+      [4, null, null],
+      [9, 'higher', 'right'],
+      [7, 'lower', 'right'],
+    ]);
+    // A wrong guess: the card that lost, marked wrong.
+    s = settle(guess(rig(s, 9), 'lower'));
+    expect(s.phase).toBe('lost');
+    expect(s.history.map((t) => [t.card.value, t.guess, t.went]).at(-1)).toEqual([
+      9,
+      'lower',
+      'wrong',
+    ]);
+  });
+
+  it('a tie that draws again is neither right nor wrong; from Tier III it loses', () => {
+    let low = newRaccoonCards({ tier: 2 }, ['a'], POOL, 2);
+    low = settle(guess(rig({ ...low, card: { value: 5, suit: 'leaf' } }, 5), 'higher'));
+    expect(low.history.at(-1)).toMatchObject({ guess: 'higher', went: 'tie' });
+    let high = newRaccoonCards({ tier: RC.tieLosesFrom as 3 }, ['a'], POOL, 2);
+    high = settle(guess(rig({ ...high, card: { value: 5, suit: 'leaf' } }, 5), 'higher'));
+    expect(high.history.at(-1)).toMatchObject({ guess: 'higher', went: 'wrong' });
+  });
+
+  it('starts again for the next hiker', () => {
+    let s = newRaccoonCards({ tier: 1 }, ['a', 'b'], POOL, 2);
+    s = { ...s, card: { value: 3, suit: 'leaf' } };
+    s = takeIt(settle(guess(rig(s, 8), 'higher')));
+    for (let i = 0; i < 400 && !(playing(s.turns) && s.phase === 'guess'); i++) s = tick(s, 0.05);
+    expect(s.turns.at).toBe(1);
+    expect(s.history).toEqual([{ card: s.card, guess: null, went: null }]);
+  });
+});
+
+describe('Raccoon Cards: IN THE DECK', () => {
+  it('counts each number still in the deck: three of each, less the card turned up', () => {
+    const s = newRaccoonCards({ tier: 1 }, ['a'], POOL, 2);
+    const left = deckLeft(s);
+    expect(Object.keys(left).map(Number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    for (let v = 1; v <= RC.high; v++) expect(left[v]).toBe(v === s.card.value ? 2 : 3);
+    expect(cardsLeft(s)).toBe(3 * RC.high - 1);
+  });
+
+  it('a drawn card leaves the count once it’s shown, not while it flips', () => {
+    let s = newRaccoonCards({ tier: 1 }, ['a'], POOL, 2);
+    const before = deckLeft(s);
+    const v = s.deck[0]!.value;
+    s = guess(s, 'higher');
+    expect(s.phase).toBe('flip');
+    expect(deckLeft(s)).toEqual(before);
+    expect(cardsLeft(s)).toBe(3 * RC.high - 1);
+    s = settle(s);
+    expect(deckLeft(s)[v]).toBe(before[v]! - 1);
+    expect(cardsLeft(s)).toBe(3 * RC.high - 2);
   });
 });
