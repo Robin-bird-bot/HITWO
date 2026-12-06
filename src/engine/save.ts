@@ -32,10 +32,11 @@ import {
 import { freshWeather } from './weather';
 import { CARDS } from '../content/challenges';
 import { placePool } from './challenges/pool';
+import { pickSignTargets } from './challenges/trailSign';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 43;
+export const SAVE_VERSION = 44;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -230,7 +231,18 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // space's old reward (an item, Lucky or double XP), so logged challenges
   // lose their `reward`. Crates and extreme spaces are new and optional.
   42: (save) => dropSpaceRewards(save),
+  // Dec 6 evening (51-past-hikes-pop-up-shops-and-trail-signs.md, section
+  // 6.1): Trail Signs show tiles now. A save's signs get their picks the way
+  // a new biome's do, from their own stream, so nothing else changes.
+  43: (save) => signPicks(save),
 };
+
+/** Gives the section's Trail Signs their tiles (a save from before they had any). */
+export function signPicks(save: SaveData): SaveData {
+  const state = save as unknown as GameState;
+  if (state.section?.tiles && typeof state.seed === 'number') pickSignTargets(state);
+  return save;
+}
 
 /** Takes the old challenge-space reward off every logged challenge's results. */
 export function dropSpaceRewards(save: SaveData): SaveData {

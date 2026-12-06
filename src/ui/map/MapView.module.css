@@ -1010,6 +1010,168 @@
   background: #8d8794;
 }
 
+/* ── The Trail Sign (51-past-hikes-pop-up-shops-and-trail-signs.md, section 6.2) ── */
+
+/* A card it shows: gold, a brown glyph, a cream rim, the sign's brown ring and a soft glow. */
+.revealed[data-sign] {
+  background: linear-gradient(#f4cf72, #e9a93c);
+  color: #5a3d1c;
+  border-color: #f7f1e4;
+  box-shadow:
+    0 0 0 3px #8a6a3e,
+    0 0 14px 4px rgba(244, 207, 114, 0.55),
+    0 3px 8px rgba(20, 32, 28, 0.35);
+  animation:
+    signPop 0.32s cubic-bezier(0.3, 1.7, 0.5, 1) var(--pop-delay, 0s) backwards,
+    signHop var(--hop-cycle, 1.8s) ease-in-out var(--hop-delay, 0.3s) infinite;
+}
+
+/* It pops in as its tile is shown. */
+@keyframes signPop {
+  from {
+    transform: scale(0);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* Two hops, then a rest (the hops take a third of the cycle). */
+@keyframes signHop {
+  0%,
+  33%,
+  100% {
+    transform: translateY(0);
+  }
+  8% {
+    transform: translateY(var(--hop-px, -9px));
+  }
+  16.5% {
+    transform: translateY(0);
+  }
+  24.5% {
+    transform: translateY(calc(var(--hop-px, -9px) * 0.7));
+  }
+}
+
+/* The dashed cream-on-brown ring just outside a shown tile, pulsing gently. */
+.signRing {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+  filter: drop-shadow(0 2px 3px rgba(20, 32, 28, 0.35));
+  animation: signPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes signPulse {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+/* The dotted lines from the sign to its tiles: over the land, under the tiles. */
+.signLines {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* The wooden banner beside the sign; it folds into a small tag on the sign's tile. */
+.signBanner {
+  position: absolute;
+  z-index: 7;
+  width: 232px;
+  padding: 10px 12px 11px;
+  border: 3px solid #3e2a17;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.07) 0 2px, transparent 2px 9px),
+    linear-gradient(#7a5530, #5e3f22);
+  box-shadow:
+    inset 0 0 0 2px rgba(244, 207, 114, 0.35),
+    0 6px 14px rgba(20, 32, 28, 0.45);
+  text-align: center;
+  pointer-events: none;
+  transform-origin: 0 50%;
+  transition:
+    transform 0.32s ease,
+    opacity 0.32s ease;
+}
+
+.signBanner[data-folded] {
+  transform: translateX(-30px) scale(0.2, 0.4);
+  opacity: 0;
+}
+
+/* Its nail: a little point toward the sign. */
+.signBanner::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  margin-top: -9px;
+  border: 9px solid transparent;
+  border-right: 9px solid #3e2a17;
+  border-left: 0;
+}
+
+.signBannerTitle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-family: var(--font-pixel);
+  font-size: 17px;
+  letter-spacing: 0.12em;
+  color: #f4cf72;
+}
+
+.signBannerLine {
+  margin-top: 6px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  line-height: 1.45;
+  letter-spacing: 0.08em;
+  color: #f1eadb;
+}
+
+.signTag {
+  position: absolute;
+  z-index: 6;
+  padding: 3px 7px 4px;
+  border: 2px solid #3e2a17;
+  border-radius: 4px;
+  background: linear-gradient(#7a5530, #5e3f22);
+  box-shadow: 0 3px 6px rgba(20, 32, 28, 0.4);
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: #f4cf72;
+  white-space: nowrap;
+  cursor: default;
+  transition: opacity 0.25s ease;
+}
+
+.signTag[data-hidden] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .revealed[data-sign],
+  .signRing {
+    animation: none;
+  }
+  .signBanner,
+  .signTag {
+    transition: none;
+  }
+}
+
 .revealed:hover,
 .revealed:focus-visible {
   scale: 1.12;

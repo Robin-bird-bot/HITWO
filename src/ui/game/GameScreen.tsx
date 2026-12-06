@@ -208,6 +208,7 @@ import { MinigameFlow } from '../minigames/MinigameFlow';
 import { changesOf, finishAction, minigameHikersFor, popupFor } from '../challenge/minigameOnTile';
 import { atTrailhead } from '../../engine/challenges/infoboard';
 import { gogglesOn } from '../../engine/items/phoneApps';
+import { signsShowing } from '../../engine/challenges/trailSign';
 import { debugEnabled } from '../debug/debugEnabled';
 import { useAutoPass, useShowPlaced } from '../debug/testingSettings';
 import { InfoboardWindow } from '../infoboard/InfoboardWindow';
@@ -554,6 +555,8 @@ export function GameScreen({
   // Trial tiles on the map: orange where it was revealed, red for Rocco's tile.
   // A card revealed early whose small pop-up is open (from its tile's icon).
   const [revealedOpen, setRevealedOpen] = useState<TileId | null>(null);
+  // The Trail Signs a hiker stands on (51, section 6), each with its latest arrival.
+  const signs = useMemo(() => signsInUse(state), [state]);
   // The Wonder pop-up: opened when a Wonder is found or a hiker arrives at it,
   // and from its map icon.
   const [wonderOpen, setWonderOpen] = useWonderOpener(state);
@@ -1856,6 +1859,8 @@ export function GameScreen({
                 {...(section.pool?.length ? { onInfoboardClick: openInfoboard } : {})}
                 showPlaced={showPlaced}
                 goggles={gogglesOn(state)}
+                signs={signs}
+                signHold={mainWindow || revealShows || !!passed}
                 selectedId={selected?.id ?? null}
                 onSelectHiker={pickHiker}
                 camera={camera}
@@ -2625,4 +2630,13 @@ function busiestTile(hikers: readonly Hiker[]): TileId | undefined {
     if (n > most) [best, most] = [tile, n];
   }
   return best;
+}
+
+/** The Trail Signs in use, the tiles each shows, and the event of the latest arrival (opens the banner). */
+function signsInUse(state: GameState) {
+  return signsShowing(state).map((s) => {
+    let look = 0;
+    for (const e of state.log) if (e.kind === 'signLook' && e.tileId === s.signId) look = e.id;
+    return { ...s, look };
+  });
 }

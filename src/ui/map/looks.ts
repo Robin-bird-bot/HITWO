@@ -110,7 +110,14 @@ export const SPECIAL_LOOK: Record<SpecialSpace, SpecialLook> = {
     fg: '#F7F1E4',
     tip: 'Choice: pick one of two challenges.',
   },
-  trailSign: { name: 'Trail Sign', icon: 'sign', bg: '#8A6A3E', fg: '#F7F1E4', tip: 'Trail Sign' },
+  // 51-past-hikes-pop-up-shops-and-trail-signs.md, section 6: the doc's sentence.
+  trailSign: {
+    name: 'Trail Sign',
+    icon: 'sign',
+    bg: '#8A6A3E',
+    fg: '#F7F1E4',
+    tip: 'Trail Sign: reveals the challenges on certain tiles, visible only while a hiker stands on it.',
+  },
   geoCache: { name: 'Geo-cache', icon: 'package', bg: '#E9B44C', fg: '#1D2220', tip: 'Geo-cache' },
   campsite: {
     name: 'Campsite',
@@ -119,7 +126,14 @@ export const SPECIAL_LOOK: Record<SpecialSpace, SpecialLook> = {
     fg: '#F7F1E4',
     tip: 'Campsite: a sheltered place to sleep.',
   },
-  overlook: { name: 'Overlook', icon: 'binoculars', bg: '#3E7FA8', fg: '#F7F1E4', tip: 'Overlook' },
+  // 51, section 6.3: the doc's sentence.
+  overlook: {
+    name: 'Overlook',
+    icon: 'binoculars',
+    bg: '#3E7FA8',
+    fg: '#F7F1E4',
+    tip: 'Overlook: reveals every tile connected to it.',
+  },
   narrowPath: {
     name: 'Narrow Path',
     icon: 'users',

@@ -170,6 +170,14 @@ export interface Tile {
   wonder?: WonderState;
   /** Items working for everyone on this tile this phase (a Wheelbarrow). */
   boosts?: ItemBoost[];
+  /**
+   * A Trail Sign's tiles (51-past-hikes-pop-up-shops-and-trail-signs.md,
+   * section 6.1): their cards show face up while a hiker stands here. Picked
+   * when the biome is made, from tiles with a card.
+   */
+  signTargets?: TileId[];
+  /** An Overlook someone has looked out from: it reveals its neighbors once (51, section 6.3). */
+  overlooked?: true;
   /** A Camping Lamp keeps watch here tonight. */
   lampTonight?: true;
   nodes: TileNode[];
@@ -1796,6 +1804,22 @@ export type GameEventBody =
     }
   /** The Trail Infoboard: a poster pinned face up for caps (25-challenges-on-the-map.md, section 2). */
   | { kind: 'infoboardPin'; cardId: string; caps: number }
+  /**
+   * Hikers arrived on a Trail Sign (51, section 6): the cards it shows, so
+   * their posters count as seen. A look, not a reveal; no trail log line.
+   */
+  /**
+   * A hiker landed on an Overlook for the first time: every tile connected to
+   * it was revealed, as if Scouted (51, section 6.3). `tileIds` are the tiles
+   * that showed something new.
+   */
+  | { kind: 'overlook'; hikerId: HikerId; tileId: TileId; tileIds: TileId[] }
+  | {
+      kind: 'signLook';
+      tileId: TileId;
+      hikerIds: HikerId[];
+      cards: { tileId: TileId; cardId: string; version?: number }[];
+    }
   /** A Wonder was found: its 3 goals are picked. `cause` is how, if nobody landed there. */
   | { kind: 'wonderRevealed'; tileId: TileId; wonderId: string; cause?: string }
   /** A Wonder was accomplished, and who took which reward. */

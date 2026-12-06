@@ -32,6 +32,8 @@ import {
   type TileId,
 } from '../types';
 import { applyEffects, type EffectResult } from './applyEffects';
+import { signArrival } from './trailSign';
+import { overlookArrival } from './overlook';
 import { openNext } from './reveal';
 import { amount } from './rolls';
 import type { Deadline, TrialDef } from './types';
@@ -363,13 +365,20 @@ function payRanger(state: GameState, trial: ActiveTrial, card: TrialDef, people:
 
 // ── Things that happen ──────────────────────────────────────────────────────
 
-/** Hikers arrived on a tile: Rocco's Running Trial pays whoever reaches his red tile. */
+/**
+ * Hikers arrived on a tile: Rocco's Running Trial pays whoever reaches his
+ * red tile, a Trail Sign shows its tiles and an Overlook reveals its neighbors.
+ */
 export function noteArrival(state: GameState, hikerIds: readonly HikerId[], tileId: TileId): void {
   for (const trial of state.trials ?? []) {
     const card = trialDef(trial.cardId);
     if (card?.goal.kind !== 'roccoReach' || trial.targetTile !== tileId) continue;
     for (const id of hikerIds) roccoReward(state, trial, card, id);
   }
+  // A Trail Sign shows its tiles to whoever arrives (51, section 6).
+  signArrival(state, hikerIds, tileId);
+  // An Overlook reveals the tiles around it, the first time (51, section 6.3).
+  overlookArrival(state, hikerIds, tileId);
 }
 
 /** A hiker scavenged: Rocco's Resource Trial, and Ranger's Request's tally. */

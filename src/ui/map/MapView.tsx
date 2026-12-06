@@ -5,6 +5,7 @@
 import {
   useEffect,
   useRef,
+  useState,
   type CSSProperties,
   type Dispatch,
   type ReactNode,
@@ -38,6 +39,7 @@ import { nightPools } from './nightPools';
 import { DayFires } from './DayFires';
 import styles from './MapView.module.css';
 import { LineBadges, TrailLines } from './TrailLines';
+import { SignBanner, SignLines, type SignInUse } from './TrailSignLayer';
 import type { MapGeometry } from './illustrated/geometry';
 import type { Bridge } from './illustrated/land/features';
 import { revealedTiles } from './illustrated/land/mask';
@@ -70,6 +72,10 @@ interface MapViewProps {
   showPlaced?: boolean;
   /** Goggle Maps: every picked card shows this phase. */
   goggles?: boolean;
+  /** Trail Signs a hiker stands on, and the tiles each shows (51, section 6). */
+  signs?: readonly SignInUse[];
+  /** A challenge or window is up: a sign's banner waits to open until it's gone. */
+  signHold?: boolean;
   /** A card waiting for a hiker (Traveller II): its tile, and who it waits for. */
   waiting?: { tileId: string; name: string };
   /** Scouting just happened: tiles swept, and maybe counts to show where. */
@@ -164,6 +170,8 @@ function tableStyle(camera: Camera): CSSProperties {
   };
 }
 
+const NO_SIGNS: readonly SignInUse[] = [];
+
 export function MapView({
   section,
   hikers,
@@ -180,6 +188,8 @@ export function MapView({
   onGuessClick,
   showPlaced,
   goggles,
+  signs = NO_SIGNS,
+  signHold = false,
   fx = [],
   overlay,
   selectedId,
@@ -224,6 +234,9 @@ export function MapView({
   const mapDrop = useDrop('map', itemDrag?.map ?? NO_DROP);
   const viewportRef = useRef<HTMLDivElement>(null);
   const draggedRef = useRef(false);
+  // A click on the map folds the Trail Signs' banners; hovering a sign brings its banner back.
+  const [signFold, setSignFold] = useState(0);
+  const [signHover, setSignHover] = useState<string | null>(null);
   // Latest values for the native listeners below.
   const live = useRef({ fit, bounds });
   useEffect(() => {
@@ -252,6 +265,7 @@ export function MapView({
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
+    if (signs.length) setSignFold((n) => n + 1);
     draggedRef.current = false;
     let last = { x: e.clientX, y: e.clientY };
     const start = last;
@@ -287,6 +301,13 @@ export function MapView({
     checkedIn: hikers.filter((h) => h.status === 'checkedIn').length,
     total: hikers.filter((h) => h.status !== 'abandoned').length,
   };
+  const signTurn = new Map<string, number>();
+  for (const s of signs) {
+    s.targets.forEach((id, i) => {
+      if (!signTurn.has(id)) signTurn.set(id, i);
+    });
+  }
+  const signInUse = new Set(signs.map((s) => s.signId));
   const reachOf = (tileId: string) => {
     const target = targets.find((t) => t.tileId === tileId);
     return target ? (target.reason === null ? 'ok' : 'blocked') : undefined;
@@ -335,6 +356,7 @@ export function MapView({
             {...(bridges ? { bridges } : {})}
           />
           {weather && <MapWeather {...weather} night={night} camera={camera} />}
+          <SignLines signs={signs} section={section} place={place} />
           {tiles.map((t) => (
             <MapTile
               key={t.id}
@@ -355,6 +377,10 @@ export function MapView({
                 : {})}
               {...(showPlaced ? { showPlaced } : {})}
               {...(goggles ? { goggles } : {})}
+              {...(signTurn.has(t.id) ? { signShown: signTurn.get(t.id) } : {})}
+              {...(signInUse.has(t.id)
+                ? { onSignHover: (on: boolean) => setSignHover(on ? t.id : null) }
+                : {})}
               {...(waiting?.tileId === t.id ? { waiting: waiting.name } : {})}
               checkpointLabelOnHover={checkpointLabelOnHover}
               onClick={reachOf(t.id) ? () => onTileClick(t.id) : undefined}
@@ -410,6 +436,18 @@ export function MapView({
             headlamps={nightLight !== 'lanterns'}
             {...(rideOf ? { rideOf } : {})}
           />
+          {signs.map((s) => (
+            <SignBanner
+              key={s.signId}
+              sign={s}
+              section={section}
+              place={place}
+              foldKey={signFold}
+              hold={signHold}
+              hovered={signHover === s.signId}
+              onHover={(on) => setSignHover(on ? s.signId : null)}
+            />
+          ))}
           {overlay}
           {dragged && (
             <DragArrow

@@ -59,14 +59,18 @@ export function playedGame(before: OpenSeen | null, after: OpenSeen | null): str
  */
 export function revealedKeys(state: GameState, sinceId: number): string[] {
   const keys: string[] = [];
+  const add = (cardId: string, version: number | undefined) => {
+    const card = CARDS[cardId];
+    if (!card || card.kind === 'trial') return;
+    keys.push(card.id);
+    const v = version !== undefined ? versionKey(card, version) : undefined;
+    if (v) keys.push(v);
+  };
   for (const e of state.log) {
     if (e.id < sinceId) continue;
-    if (e.kind !== 'challengeOpened' && e.kind !== 'revealedCard') continue;
-    const card = CARDS[e.cardId];
-    if (!card || card.kind === 'trial') continue;
-    keys.push(card.id);
-    const v = e.version !== undefined ? versionKey(card, e.version) : undefined;
-    if (v) keys.push(v);
+    if (e.kind === 'challengeOpened' || e.kind === 'revealedCard') add(e.cardId, e.version);
+    // A Trail Sign showed them (51, section 6.1): the player saw the posters.
+    if (e.kind === 'signLook') for (const c of e.cards) add(c.cardId, c.version);
   }
   return [...new Set(keys)];
 }

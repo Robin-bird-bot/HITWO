@@ -34,6 +34,7 @@ import { CARDS, CHALLENGES } from '../../content/challenges';
 import { seedRng, shuffle } from '../rng';
 import type { GameState, RngState, Tile } from '../types';
 import { notPlayableYet, playable, spaceTier, TOP_TIER } from './pick';
+import { pickSignTargets } from './trailSign';
 import type { ChallengeDef, Gate, MinigameVersion } from './types';
 
 const PB = BALANCE.challenges.pool;
@@ -276,6 +277,8 @@ export function placePool(state: GameState): void {
     };
   }
   state.section.pool = pool.map((c) => c.id);
+  // The Trail Signs pick their tiles from the cards just placed (their own stream).
+  pickSignTargets(state);
 }
 
 /** The section's pool cards (the Infoboard's posters), in order. */
