@@ -1,13 +1,16 @@
 /**
  * Campfire Sing-Along on the GPS (48-hikers-games-and-gallery.md, section
  * 9.4): the party round a fire at night. Three lanes of sparks fall to the
- * line over the flames; each hit plays the next note of the tune.
+ * line over the flames; each hit plays the next note of the tune, on the
+ * hiker's own instrument (50, section 7), which the strip shows.
  */
 import { useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { singAlongBot } from '../../../minigames/campfireSingAlong/bot';
 import {
+  INSTRUMENT_WORDS,
   newSingAlong,
+  noteSound,
   result,
   strum,
   tick,
@@ -22,6 +25,7 @@ import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
+import quick from '../quick/Quick.module.css';
 
 const CF = BALANCE.minigames.campfireSingAlong;
 const LANE_X = [124, 160, 196];
@@ -64,7 +68,7 @@ export function CampfireSingAlong({
   const hit = (lane: number) => {
     const out = strum(game, lane);
     if (out === game) return;
-    mgSfx(`mg.note${lane * 2 + (out.hits % 2) + 1}`);
+    mgSfx(noteSound(game.instruments[current(game.turns) ?? ''] ?? 'beeps', lane, out.hits));
     setGame(out);
   };
   useKeys(running, (k) => {
@@ -91,6 +95,11 @@ export function CampfireSingAlong({
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR VERSE` : null}
       hikers={hikers}
       word={(id) => turnWord(game.turns, id)}
+      extra={(id) =>
+        game.instruments[id] && (
+          <span className={quick.slotNote}>{INSTRUMENT_WORDS[game.instruments[id]]}</span>
+        )
+      }
       active={game.over ? undefined : who}
       onPointerDown={(e) => {
         if (!running || demo) return;
