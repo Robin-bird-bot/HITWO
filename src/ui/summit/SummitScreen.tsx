@@ -15,21 +15,27 @@
  *
  * The scene is a canvas (summitScene.ts); the words are drawn over it and
  * moved each frame by the same clock, without re-rendering.
+ *
+ * It can't lose a score (51-past-hikes-pop-up-shops-and-trail-signs.md,
+ * sections 1.4 and 1.5): the clock never runs below 0, and if a frame
+ * throws, the screen jumps to its end and saves the crash. If even that
+ * fails it shows the safe board.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { sfx } from '../../audio/engine';
 import { useMusic } from '../../audio/useMusic';
 import { BALANCE } from '../../config/balance';
-import { biome } from '../../content/biomes';
 import { hikerColor } from '../../content/characters';
-import { DIFFICULTY, DEFAULT_DIFFICULTY } from '../../config/difficulty';
 import type { GameState, Hiker } from '../../engine';
 import type { ScoreCard } from '../../engine/score';
-import { runBiomes } from '../../engine/run';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { HikerPortrait } from '../hikers/HikerPortrait';
-import { countUp, gradeKey, spriteOf, summitLookOf } from './summitParty';
-import { createSummitScene, timelineFor, type SummitLook } from './summitScene';
+import { recordCrash } from './crashRecord';
+import { SafeBoard } from './SafeBoard';
+import { summitClock, guardFrames } from './summitFrame';
+import { countUp, gradeKey, spriteOf, summitLookOf, summitWords } from './summitParty';
+import { useForceSafeBoard } from './summitPreview';
+import { createSummitScene, timelineFor, type SummitLook, type SummitScene } from './summitScene';
 import styles from './SummitScreen.module.css';
 
 const BALANCE_ROW = BALANCE.ui.summit.row;
@@ -64,13 +70,10 @@ export function SummitScreen({
   const look: SummitLook = abandoned ? 'abandoned' : summitLookOf(state);
   const TL = useMemo(() => timelineFor(abandoned, card.rows.length), [abandoned, card.rows.length]);
   const great = !abandoned && ['P+', 'P', 'A+', 'A'].includes(card.overall);
-  const difficulty = DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY].name.toUpperCase();
-  const lastBiome = runBiomes(state).at(-1);
-  const peakName = (lastBiome && biome(lastBiome).summitName) ?? 'THE SUMMIT';
-  const title = abandoned ? 'HIKE ABANDONED' : 'SUMMIT REACHED';
-  const sub = abandoned
-    ? `NO ONE IS LEFT WHO CAN KEEP HIKING · DAY ${day}`
-    : `${peakName.toUpperCase()} · DAY ${day}`;
+  const { title, sub, difficulty } = summitWords(state, day, abandoned);
+  /** Even the end state failed to show: the safe board instead. */
+  const [failed, setFailed] = useState(false);
+  const forced = useForceSafeBoard();
 
   // The music: the summit's piece, or Hike Abandoned's silence (Claude's call).
   useMusic(abandoned ? { place: 'over' } : { place: 'summit' });
@@ -93,12 +96,6 @@ export function SummitScreen({
     const cv = canvas.current;
     const root = stage.current;
     if (!cv || !root) return;
-    const scene = createSummitScene(cv, {
-      look,
-      party: state.hikers.map(spriteOf),
-      timeline: TL,
-      fireworks: great && !reduced ? (card.overall.startsWith('P') ? 'holo' : 'gold') : null,
-    });
     const letters = [...(titleRef.current?.querySelectorAll<HTMLElement>('[data-letter]') ?? [])];
     const rows = [...(boardRef.current?.querySelectorAll<HTMLElement>('[data-row]') ?? [])];
     const played = new Set<string>();
@@ -199,17 +196,36 @@ export function SummitScreen({
       if (skipRef.current) skipRef.current.style.opacity = t < TL.overall ? '0.55' : '0';
     };
 
+    // A frame that throws jumps to the end and stops drawing (the canvas keeps its last frame).
+    let scene: SummitScene | null = null;
+    const guard = guardFrames({
+      apply,
+      draw: (t) => scene?.draw(t),
+      end: TL.end,
+      onCrash: (error) => recordCrash('frame', error),
+      onFail: () => setFailed(true),
+    });
+    try {
+      scene = createSummitScene(cv, {
+        look,
+        party: state.hikers.map(spriteOf),
+        timeline: TL,
+        fireworks: great && !reduced ? (card.overall.startsWith('P') ? 'holo' : 'gold') : null,
+      });
+    } catch (error) {
+      guard.crash(error);
+      return;
+    }
+
     if (reduced) {
       // The end at once: the scene still, every row stamped, no shake and no fireworks.
-      scene.draw(TL.end + 1);
-      apply(TL.end + 1, true);
+      guard.run(TL.end + 1, true);
       return;
     }
     const frame = (now: number) => {
-      const t = (now - start.current) / 1000 + offset.current;
+      const t = summitClock(now, start.current, offset.current);
       // A skip jumps the clock: what it jumps over happens without its sounds.
-      apply(t, t - last > 0.5);
-      scene.draw(t);
+      if (!guard.run(t, t - last > 0.5)) return;
       last = t;
       if (t < TL.end + 60) raf = requestAnimationFrame(frame);
     };
@@ -221,13 +237,13 @@ export function SummitScreen({
 
   // Any click or key skips to the end.
   const skip = () => {
-    const t = (performance.now() - start.current) / 1000 + offset.current;
+    const t = summitClock(performance.now(), start.current, offset.current);
     if (t < TL.end) offset.current += TL.end - t;
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Tab') return;
-      const t = (performance.now() - start.current) / 1000 + offset.current;
+      const t = summitClock(performance.now(), start.current, offset.current);
       if (t >= TL.end) return;
       e.preventDefault();
       skip();
@@ -239,6 +255,23 @@ export function SummitScreen({
 
   const ended = (h: Hiker) =>
     h.status === 'abandoned' ? 'LEFT THE HIKE' : abandoned ? 'PASSED OUT' : 'REACHED THE TOP';
+
+  // Debug: FORCE SAFE BOARD throws here, for the error boundary to catch.
+  if (forced) throw new Error('FORCE SAFE BOARD (debug)');
+  if (failed)
+    return (
+      <SafeBoard
+        card={card}
+        abandoned={abandoned}
+        title={title}
+        sub={sub}
+        difficulty={difficulty}
+        partial={partial}
+        onNewHike={onNewHike}
+        onTitle={onTitle}
+        onClose={onClose}
+      />
+    );
 
   return (
     <div

@@ -7,7 +7,14 @@
  * stats, resources, traits, the next scavenge, Abundance, conditions,
  * challenges, weather and tonight's night event.
  */
-import { SUMMIT_SAMPLES, summitPreview, type SummitSample } from '../summit/summitPreview';
+import { clearCrash, crashText, useLastCrash } from '../summit/crashRecord';
+import {
+  forceSafeBoard,
+  SUMMIT_SAMPLES,
+  summitPreview,
+  useForceSafeBoard,
+  type SummitSample,
+} from '../summit/summitPreview';
 import { useState } from 'react';
 import { CARDS, CONDITIONS, ITEMS, SCAVENGE_CARDS, SCAVENGE_CARD_ORDER } from '../../content';
 import { WEATHERS, WEATHER_IDS } from '../../content/weather';
@@ -1356,6 +1363,9 @@ function StatsForm({
  */
 function SummitDebug() {
   const [sample, setSample] = useState<SummitSample>('hike');
+  const forced = useForceSafeBoard();
+  const crash = useLastCrash();
+  const [copied, setCopied] = useState(false);
   return (
     <section className={styles.group}>
       <h3 className={styles.heading}>End screens</h3>
@@ -1387,6 +1397,51 @@ function SummitDebug() {
           HIKE ABANDONED
         </button>
       </div>
+      <div className={styles.row}>
+        {/* 51, section 1.5: the end screens throw while rendering, to show the safe board. */}
+        <button
+          type="button"
+          className={styles.button}
+          aria-pressed={forced}
+          onClick={() => forceSafeBoard.set(!forced)}
+        >
+          FORCE SAFE BOARD
+        </button>
+      </div>
+      <h3 className={styles.heading}>Last crash</h3>
+      {crash ? (
+        <>
+          <p className={styles.note}>
+            {crash.at.replace('T', ' ').slice(0, 19)} · {crash.where}: {crash.message}
+          </p>
+          <div className={styles.row}>
+            <button
+              type="button"
+              className={styles.button}
+              onClick={() => {
+                void navigator.clipboard
+                  ?.writeText(crashText(crash))
+                  .then(() => setCopied(true))
+                  .catch(() => setCopied(false));
+              }}
+            >
+              {copied ? 'COPIED' : 'COPY'}
+            </button>
+            <button
+              type="button"
+              className={styles.button}
+              onClick={() => {
+                clearCrash();
+                setCopied(false);
+              }}
+            >
+              CLEAR
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className={styles.note}>None saved.</p>
+      )}
     </section>
   );
 }

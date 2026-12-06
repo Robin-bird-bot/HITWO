@@ -483,6 +483,60 @@
   filter: saturate(0.45) sepia(0.35) hue-rotate(-18deg) brightness(0.92);
 }
 
+/*
+ * ── The safe board (51-past-hikes-pop-up-shops-and-trail-signs.md, section 1.5) ──
+ * If the summit screen ever fails: the board as it ends, centred, on a plain
+ * night sky, with no canvas and nothing moving in.
+ */
+.screen[data-safe] {
+  cursor: default;
+  background: linear-gradient(#2b2140, #0b0920 70%);
+}
+
+.screen[data-safe][data-look='abandoned'] {
+  background: linear-gradient(#3a0a12, #120205 70%);
+}
+
+.screen[data-safe] .title span[data-letter] {
+  opacity: 1;
+  transform: none;
+}
+
+.screen[data-safe] .sub,
+.screen[data-safe] .value,
+.screen[data-safe] .overall {
+  opacity: 1;
+}
+
+.screen[data-safe] .board {
+  left: 390px;
+  top: 262px;
+  opacity: 1;
+  transform: none;
+}
+
+.screen[data-safe] .buttons {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 214px;
+  margin: 0;
+  color: #ffe7a8;
+  font: 400 22px var(--font-pixel);
+  letter-spacing: 1px;
+  text-align: center;
+  text-shadow: 2px 2px 0 #000000;
+}
+
+.screen[data-look='abandoned'] .note {
+  color: #ffc2b5;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .screen[data-shake],
   .title[data-shine] span[data-letter],
