@@ -20,10 +20,27 @@ import {
   type RaccoonCardsState,
 } from '../../../minigames/raccoonCards/logic';
 import { PREVIEWS } from '../runners';
-import { DeckPanel, NextCard, PotLadder, RoccoDealer, ThisTurn } from './RaccoonCardsArt';
-import { COUNTER, roccoSays, rungLook } from './raccoonCardsLook';
+import {
+  DeckPanel,
+  NextCard,
+  PotContents,
+  PotLadder,
+  RoccoDealer,
+  ThisTurn,
+} from './RaccoonCardsArt';
+import {
+  BUTTONS,
+  COUNTER,
+  LADDER,
+  POT_TAG,
+  potLines,
+  potTag,
+  roccoSays,
+  rungLook,
+} from './raccoonCardsLook';
 
 const RC = BALANCE.minigames.raccoonCards;
+const PZ = BALANCE.minigames.prizes;
 const HIKERS = ['finn', 'ellie', 'mom'].map((id) => minigameHiker(id));
 const svg = (el: ReturnType<typeof createElement>) =>
   renderToStaticMarkup(createElement('svg', null, el));
@@ -99,6 +116,37 @@ describe('Raccoon Cards’ screen', () => {
     ]);
     // Every pip still in the deck is filled: three of each number but the one turned up.
     expect(pips(html)).toBe(3 * RC.high - 1);
+  });
+
+  it('shows what’s in the pot on a tag under THE POT, from the first right guess', () => {
+    // Nothing in the pot yet: no tag.
+    expect(potLines(start().pot)).toEqual([]);
+    expect(svg(createElement(PotContents, { lines: [] }))).toBe('<svg></svg>');
+    // 4 ▲ 9 at Tier I (no stat prizes there): a small prize of wood.
+    const s = draw(withCard(start(1), 4), 9, 'higher');
+    expect(s.step).toBe(1);
+    const lines = potLines(s.pot);
+    expect(lines).toEqual([`${PZ.resources.small[1]} WOOD`]);
+    expect(svg(createElement(PotContents, { lines }))).toContain(`>${lines[0]}</text>`);
+    // A line for each kind, and stats in the same words as the winnings.
+    expect(potLines({ kind: 'resources', ids: ['wood', 'fish', 'wood'] })).toEqual([
+      '2 WOOD',
+      '1 FISH',
+    ]);
+    expect(potLines({ kind: 'stat', stat: 'energy', n: 4 })).toEqual(['+4 ENERGY']);
+  });
+
+  it('the pot’s tag fits between the ladder and the buttons, in two columns past four kinds', () => {
+    const kinds = (n: number) => Array.from({ length: n }, (_, k) => `${k + 1} MUSHROOM`);
+    expect(POT_TAG.y).toBeGreaterThanOrEqual(LADDER.y + 128);
+    for (const n of [1, 4, 5, 8, 12]) {
+      const tag = potTag(kinds(n));
+      expect(POT_TAG.y + tag.h).toBeLessThan(BUTTONS.y);
+      expect(new Set(tag.at.map((a) => a.x)).size).toBe(n > POT_TAG.rows ? 2 : 1);
+      for (const a of tag.at) expect(a.y).toBeLessThan(POT_TAG.y + tag.h);
+    }
+    // The biggest prize has at most this many kinds (the double keeps the kinds), so two columns hold it.
+    expect(Math.max(...Object.values(PZ.resources.big))).toBeLessThanOrEqual(2 * POT_TAG.rows);
   });
 
   it('IN THE DECK fills a pip for each card of a number still in the deck', () => {

@@ -2,8 +2,8 @@
  * Raccoon Cards' pieces in the new look (50-gallery-mode-fixes-and-new-looks.md,
  * section 10; mock-ups in docs/mockups/dec6/raccoon-cards/), in scene units:
  * Rocco the dealer and his bubble, the pixel cards and the paw-print deck,
- * IN THE DECK, THE POT's ladder and THIS TURN. PNG layers for the parts that
- * don't change, pixel sprites for the rest, and SVG text.
+ * IN THE DECK, THE POT's ladder and what's in it, and THIS TURN. PNG layers
+ * for the parts that don't change, pixel sprites for the rest, and SVG text.
  */
 import { memo, type ReactNode } from 'react';
 import { g, RED } from '../../../minigames/greens';
@@ -24,6 +24,8 @@ import {
   LADDER,
   MARKER,
   POT_ICONS,
+  POT_TAG,
+  potTag,
   ROCCO_BOX,
   RUNGS,
   rungLook,
@@ -170,6 +172,33 @@ export const PotLadder = memo(function PotLadder({ step, lost }: { step: number;
           </g>
         );
       })}
+    </g>
+  );
+});
+
+/** The tag looks like THE POT's panel (rc.py's `ladder`: light, with a dark edge). */
+const TAG = { f: g(9), o: g(2) };
+
+/** What's in the pot, on a tag under THE POT's ladder: a line for each kind ("2 WOOD"). */
+export const PotContents = memo(function PotContents({ lines }: { lines: readonly string[] }) {
+  if (!lines.length) return null;
+  const tag = potTag(lines);
+  return (
+    <g>
+      <Sprite art={pixelRRect(POT_TAG.w, tag.h, 3)} colors={TAG} x={POT_TAG.x} y={POT_TAG.y} />
+      {lines.map((line, k) => (
+        <text
+          key={k}
+          x={tag.at[k]!.x}
+          y={tag.at[k]!.y}
+          fontSize={tag.size}
+          textAnchor="middle"
+          fill={g(1)}
+          fontFamily={FONT}
+        >
+          {line}
+        </text>
+      ))}
     </g>
   );
 });

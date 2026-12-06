@@ -8,6 +8,7 @@
 import { asset } from '../../../config/assets';
 import { g } from '../../../minigames/greens';
 import { MISTAKE_RED, MISTAKE_RED_DARK, MISTAKE_RED_LIGHT } from '../../../minigames/palette';
+import { prizeLabel, type Prize } from '../../../minigames/prizes/prizes';
 import type { RaccoonCardsState, Suit, Turned } from '../../../minigames/raccoonCards/logic';
 import type { PixelColors } from '../shell/pixelSprites';
 
@@ -38,6 +39,19 @@ export const LADDER = { x: 262, y: 26 } as const;
 export const BUBBLE = { x: 192, y: 30, w: 64, h: 26 } as const;
 /** THIS TURN's row of small cards, centered under the big ones. */
 export const HISTORY = { cx: 160, y: 165, card: 13, gap: 9, most: 6 } as const;
+/** The buttons, under the table: their top, and each one's left edge and width. */
+export const BUTTONS = {
+  y: 187.5,
+  higher: [66.5, 61],
+  lower: [132.5, 61],
+  take: [198.5, 71],
+} as const;
+/**
+ * What's in the pot, on a tag under THE POT's ladder (the ladder ends at
+ * y 154), above the buttons: a line for each kind, in two columns past
+ * `rows` lines.
+ */
+export const POT_TAG = { x: 262, y: 156, w: 52, rows: 4, line: 5.2, pad: 3.5 } as const;
 
 /** The mock-ups' suits (rc.py's `SUITS`): a outline, b fill, c shine. */
 export const SUIT_ROWS: Readonly<Record<Suit, readonly string[]>> = {
@@ -198,3 +212,27 @@ export const shownHistory = (history: readonly Turned[]): readonly Turned[] =>
 /** Where THIS TURN's row of `n` small cards starts (rc.py's `history`). */
 export const historyX = (n: number): number =>
   HISTORY.cx - Math.floor((n * HISTORY.card + (n - 1) * HISTORY.gap) / 2);
+
+/** What's in the pot, a line for each kind: "2 WOOD", "1 FISH", or "+2 ENERGY". None before a right guess. */
+export function potLines(pot: Prize | null): readonly string[] {
+  return pot ? prizeLabel(pot).split(', ') : [];
+}
+
+/** The pot's tag for these lines: its height, the words' size, and where each line sits (its middle and baseline). */
+export function potTag(lines: readonly string[]): {
+  h: number;
+  size: number;
+  at: readonly { x: number; y: number }[];
+} {
+  const { x, y, w, rows: most, line: tall, pad } = POT_TAG;
+  const cols = lines.length > most ? 2 : 1;
+  const rows = Math.max(1, Math.ceil(lines.length / cols));
+  // More lines than fit (not in today's numbers): they squeeze to keep clear of the buttons.
+  const line = Math.min(tall, (most * tall) / rows);
+  const size = cols === 2 ? 3.8 : 4.2;
+  const at = lines.map((_, k) => ({
+    x: cols === 2 ? x + w / 4 + (k % 2) * (w / 2) : x + w / 2,
+    y: y + pad + Math.floor(k / cols) * line + size,
+  }));
+  return { h: Math.round(rows * line + 2 * pad), size, at };
+}
