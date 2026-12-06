@@ -205,6 +205,8 @@ export function miniMap(
   w: number,
   h: number,
   pad = 24,
+  /** Tiles a Trail Sign shows right now: seen, as if revealed (51, section 6.1). */
+  shown?: ReadonlyMap<string, unknown>,
 ): { tiles: MiniTile[]; r: number; lines: [MiniTile, MiniTile][] } {
   const last = lastRowOf(section);
   const raw = Object.values(section.tiles).map((t) => ({ t, p: tileCenter(t, last) }));
@@ -227,7 +229,7 @@ export function miniMap(
     x: ox + (p.x - minX) * k,
     y: oy + (p.y - minY) * k,
     kind: t.kind,
-    seen: !!t.visited || (!!t.revealedCard && !t.revealedCard.hidden),
+    seen: !!t.visited || (!!t.revealedCard && !t.revealedCard.hidden) || !!shown?.has(t.id),
   }));
   const byId = new Map(tiles.map((t) => [t.id, t]));
   const lines: [MiniTile, MiniTile][] = [];

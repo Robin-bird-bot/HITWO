@@ -392,12 +392,14 @@ export const cardShown = (tile: { revealedCard?: { hidden?: true } }) =>
 export function peekTile(
   state: GameState,
   tileId: TileId,
+  /** The stream to pick with: the game's own, or one of its own (a Trail Sign's). */
+  rng: RngState = state.rng,
 ): { has: boolean; kind?: 'challenge' | 'opportunity' | 'trial'; tier?: number } {
   const tile = state.section.tiles[tileId];
   if (!tile || tile.visited || state.noChallenges || !triggers(state, tileId))
     return { has: false };
   if (!tile.revealedCard) {
-    const picked = pickForTile(state, state.rng, tile, []);
+    const picked = pickForTile(state, rng, tile, []);
     if (!picked) return { has: false };
     tile.revealedCard = {
       cardId: picked.cardId,

@@ -20,6 +20,20 @@ function splitmix32(seed: number): () => number {
   };
 }
 
+/**
+ * A small, steady hash (FNV-1a) of some text, to seed a stream of its own
+ * ("{seed}|{section}|{tile}|sign"). Its own stream leaves the game's main
+ * one, and every other stream, as they were.
+ */
+export function hashText(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
 /** A fresh generator state for a seed. */
 export function seedRng(seed: number): RngState {
   const next = splitmix32(seed);

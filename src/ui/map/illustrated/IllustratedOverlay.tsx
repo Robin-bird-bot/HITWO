@@ -256,9 +256,9 @@ export function Legend({
         <b>Walked</b>
         <span>first hiker’s color, solid</span>
       </div>
-      {/* The challenge spaces (49-tutorial-gallery-and-rewards.md, section 7). */}
+      {/* The challenge spaces (49-tutorial-gallery-and-rewards.md, section 7) and the Trail Sign (51, section 6). */}
       <span className={styles.legendTitle}>SPACES</span>
-      {(['challenge', 'extreme'] as const).map((space) => {
+      {(['challenge', 'extreme', 'trailSign'] as const).map((space) => {
         const look = SPECIAL_LOOK[space];
         return (
           <div key={space} className={`${styles.legendRow} ${styles.legendSpace}`}>

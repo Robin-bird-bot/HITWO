@@ -34,6 +34,7 @@ import { useReducedMotion } from '../app/useReducedMotion';
 import styles from './InfoboardWindow.module.css';
 import { Icon } from '../icons/Icon';
 import { SPECIAL_LOOK } from '../map/looks';
+import { signShown } from '../../engine/challenges/trailSign';
 import {
   CAP_ICON,
   POSTER,
@@ -670,7 +671,7 @@ function TipBox({
 function PrintedMap({ state, biome }: { state: GameState; biome: string }) {
   const [paper, low, high] = landTones(state.section.biome);
   // The prototype's map: 306 wide, its art 338 tall squeezed into 304.
-  const { tiles, r, lines } = miniMap(state.section, 306, 338, 30);
+  const { tiles, r, lines } = miniMap(state.section, 306, 338, 30, signShown(state));
   const at = (y: number) => y + 6;
   const found = new Set(boardOf(state).found);
   /** "Sketchy Bridge, Bee Trouble or Lost Trail" where Binoculars looked. */
@@ -858,7 +859,7 @@ function FoundCard({
   tileId: TileId;
   onShow(): void;
 }) {
-  const { tiles, r, lines } = miniMap(state.section, 708, 420, 30);
+  const { tiles, r, lines } = miniMap(state.section, 708, 420, 30, signShown(state));
   const steps = stepsTo(state.section, tileId);
   const name = poster?.name ?? 'That challenge';
   return (

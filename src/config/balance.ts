@@ -2345,6 +2345,12 @@ export const BALANCE = {
       merchant: { chance: 0.12, maxPerSection: 1 },
       trader: { chance: 0.08, maxPerSection: 1 },
     },
+    /**
+     * The Trail Sign (51-past-hikes-pop-up-shops-and-trail-signs.md, section
+     * 6.1): how many tiles it shows, each count equally likely, picked when
+     * the biome is made from tiles with a card. TODO(wyatt): 1, 2 or 3.
+     */
+    trailSign: { picks: [1, 2, 3] as readonly number[] },
   },
 
   biomes: {
@@ -7848,6 +7854,14 @@ export const BALANCE = {
      * each pass keeps its newest finished hikes. TODO(wyatt): [50].
      */
     pastHikes: { max: 50 },
+    /**
+     * The Trail Sign on the map (51, section 6.2): the banner stays this long
+     * before it folds into its tag, the pops come this far apart (as the
+     * icons start bouncing), and a bounce is two hops of this height, then a
+     * rest. The first pop waits for the reveal's notes (Claude's call).
+     * TODO(wyatt): the banner [5] s and the pops [0.18] s.
+     */
+    trailSign: { bannerSec: 5, popStartSec: 0.45, popGapSec: 0.18, hopPx: 9, restSec: 1.2 },
     /**
      * Summit Reached and Hike Abandoned (43-phase-12f.md, sections 12 and 13),
      * in seconds from when the screen opens. TODO(wyatt): the climb's [3%]

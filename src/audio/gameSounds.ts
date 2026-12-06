@@ -76,7 +76,8 @@ export const NIGHT_SOUND: Readonly<Record<string, string>> = {
 };
 
 const SPACE_SOUND: Readonly<Record<string, string>> = {
-  trailSign: 'space.trailSign',
+  // The Trail Sign's reveal replaces its old knock (51, section 6.2).
+  trailSign: 'space.trailSign.reveal',
   geoCache: 'space.geoCache',
   campsite: 'space.campsite',
   overlook: 'space.overlook',
@@ -330,6 +331,18 @@ export function cuesFor(
         addOnce('map.pin');
         addOnce('res.capsSpend');
         break;
+      case 'signLook': {
+        // A Trail Sign shows its tiles (51, section 6.2): the reveal, then a
+        // pop for each tile as its icon pops in, a step higher each time.
+        addOnce('space.trailSign.reveal', walkSec);
+        const TS = BALANCE.ui.trailSign;
+        e.cards.forEach((_, i) =>
+          add('space.trailSign.pop', walkSec + TS.popStartSec + i * TS.popGapSec, {
+            version: i % 3,
+          }),
+        );
+        break;
+      }
       default:
         break;
     }

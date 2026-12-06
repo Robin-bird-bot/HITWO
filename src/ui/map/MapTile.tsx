@@ -1,6 +1,7 @@
 import { tierLabel } from '../../minigames/types';
 import { tileLabel } from '../../content/tileLabels';
 import { ASSETS, asset } from '../../config/assets';
+import { BALANCE } from '../../config/balance';
 import { isAccomplished, isRevealed, type Tile, type TileNode } from '../../engine';
 import { nameFor } from '../../engine/challenges/minigame';
 import { CARDS, ITEMS } from '../../content';
@@ -56,6 +57,13 @@ interface MapTileProps {
   /** Goggle Maps (48, section 5): the card picked here shows this phase, as if revealed. */
   goggles?: boolean;
   /**
+   * A Trail Sign shows this tile's card while a hiker stands on it (51, section
+   * 6): its turn among the sign's tiles, for the pop and the bounce.
+   */
+  signShown?: number;
+  /** A Trail Sign in use: hovering its tile brings its banner back (51, section 6.2). */
+  onSignHover?(on: boolean): void;
+  /**
    * Traveller II (44-phase-12g.md, section 13): the card here waits for this
    * hiker, by name; it opens if they stay. Its icon shows with a WAITING tag.
    */
@@ -97,6 +105,8 @@ export function MapTile({
   onGuess,
   showPlaced,
   goggles = false,
+  signShown,
+  onSignHover,
   waiting,
   checkpoint = { number: 1, summit: false, checkedIn: 0, total: 4 },
   drop,
@@ -139,8 +149,10 @@ export function MapTile({
     ? `Wonder: ${wonderName}${wonderDone ? ' (accomplished)' : ''}`
     : describeTile({ ...tile, nodes }, label);
   // A popup's second line when the tile's card is known (39-phase-12c.md, #3).
-  const known = knownCard(tile, goggles);
-  const cardOut = !!tile.revealedCard && (!tile.revealedCard.hidden || goggles);
+  // A Trail Sign's tile says so instead (51, section 6.2); its icon names the card.
+  const bySign = signShown !== undefined;
+  const known = knownCard(tile, goggles || bySign);
+  const cardOut = !!tile.revealedCard && (!tile.revealedCard.hidden || goggles || bySign);
   const specialTip = special
     ? tile.special === 'narrowPath'
       ? `Narrow Path: only ${tile.narrowCapacity ?? 'a few'} hikers fit at once.`
@@ -157,12 +169,19 @@ export function MapTile({
         height: HEX.h,
         ...(scale !== 1 ? { transform: `scale(${scale})` } : {}),
       }}
-      {...tipProps(describe, known)}
+      {...tipProps(describe, bySign ? 'SHOWN BY THE TRAIL SIGN' : known)}
       data-tip-kind="tile"
       data-reach={reach}
+      {...(onSignHover
+        ? {
+            onPointerEnter: () => onSignHover(true),
+            onPointerLeave: () => onSignHover(false),
+          }
+        : {})}
       {...drop}
       {...clickable(onClick, reach === 'ok' ? `${reachLabel}: ${describe}` : describe)}
     >
+      {bySign && <SignRing />}
       {mark && <div className={`${styles.hex} ${styles.markRing}`} data-mark={mark} />}
       {mark === 'found' && <div className={styles.foundPin} aria-hidden />}
       {reach === 'ok' && <div className={`${styles.hex} ${styles.reachRing}`} />}
@@ -281,6 +300,7 @@ export function MapTile({
           known={known}
           onOpen={onRevealed}
           {...(waiting ? { waiting } : {})}
+          {...(bySign ? { signTurn: signShown } : {})}
         />
       )}
       {showPlaced && !cardOut && tile.revealedCard?.hidden && !tile.visited && (
@@ -585,11 +605,14 @@ function RevealedIcon({
   known,
   onOpen,
   waiting,
+  signTurn,
 }: {
   cardId: string;
   known: string | undefined;
   onOpen: (() => void) | undefined;
   waiting?: string;
+  /** Shown by a Trail Sign: gold, popping in on its turn, then bouncing (51, section 6.2). */
+  signTurn?: number;
 }) {
   const card = CARDS[cardId];
   const kind = card?.kind ?? 'challenge';
@@ -604,6 +627,9 @@ function RevealedIcon({
       className={styles.revealed}
       data-kind={kind}
       data-waiting={waiting ? true : undefined}
+      {...(signTurn !== undefined
+        ? { 'data-sign': '', style: signTiming(signTurn) as React.CSSProperties }
+        : {})}
       {...tipProps(tip, known ?? name)}
       aria-label={
         waiting ? `Waiting here: ${name}. Read the card` : `Revealed here: ${name}. Read the card`
@@ -621,6 +647,60 @@ function RevealedIcon({
       />
       {waiting && <span className={styles.waitingTag}>WAITING</span>}
     </button>
+  );
+}
+
+/**
+ * A Trail Sign's shown icon pops in as the hiker arrives, a turn after the
+ * one before, in step with its sound (51, section 6.2), then bounces in turn.
+ */
+function signTiming(turn: number): Record<string, string> {
+  const T = BALANCE.ui.trailSign;
+  const pop = BALANCE.audio.walkSec + T.popStartSec + turn * T.popGapSec;
+  return {
+    '--pop-delay': `${pop.toFixed(2)}s`,
+    '--hop-delay': `${(pop + SIGN_POP_SEC).toFixed(2)}s`,
+    '--hop-cycle': `${(SIGN_HOPS_SEC + T.restSec).toFixed(2)}s`,
+    '--hop-px': `${-T.hopPx}px`,
+  };
+}
+
+/** The pop-in, and the two hops before each rest (their share of the cycle is set in the CSS). */
+const SIGN_POP_SEC = 0.32;
+const SIGN_HOPS_SEC = 0.6;
+
+/**
+ * The ring around a tile a Trail Sign shows: a dashed cream-on-brown hex just
+ * outside the tile, pulsing gently (51, section 6.2), not the gold reach ring.
+ */
+function SignRing() {
+  const pad = 11;
+  const w = HEX.w + pad * 2;
+  const h = HEX.h + pad * 2;
+  const R = HEX.h / 2 + pad - 3;
+  const pts = Array.from({ length: 6 }, (_, i) => {
+    const a = ((-90 + 60 * i) * Math.PI) / 180;
+    return `${(w / 2 + R * Math.cos(a)).toFixed(1)},${(h / 2 + R * Math.sin(a)).toFixed(1)}`;
+  }).join(' ');
+  return (
+    <svg
+      className={styles.signRing}
+      style={{ left: -pad, top: -pad }}
+      width={w}
+      height={h}
+      viewBox={`0 0 ${w} ${h}`}
+      aria-hidden="true"
+    >
+      <polygon points={pts} fill="none" stroke="#8A6A3E" strokeWidth={6} strokeLinejoin="round" />
+      <polygon
+        points={pts}
+        fill="none"
+        stroke="#F7F1E4"
+        strokeWidth={2.4}
+        strokeDasharray="8 6"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 
