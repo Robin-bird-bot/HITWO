@@ -1,0 +1,117 @@
+/**
+ * The end screen's safe board (51-past-hikes-pop-up-shops-and-trail-signs.md,
+ * section 1.5): if the summit screen ever fails, the score still shows. The
+ * plain board (the title, the rows, their letters and the overall), the note
+ * and the buttons, in the summit board's look, with no canvas and no
+ * animation. The music still plays.
+ */
+import { useMusic } from '../../audio/useMusic';
+import type { ScoreCard } from '../../engine/score';
+import { gradeKey } from './summitParty';
+import styles from './SummitScreen.module.css';
+
+export const SAFE_NOTE =
+  "The summit's animation hit a snag, so here's your score. It's saved in Gallery → Past Hikes.";
+
+export function SafeBoard({
+  card,
+  abandoned,
+  title,
+  sub,
+  difficulty,
+  partial = false,
+  onNewHike,
+  onTitle,
+  onClose,
+}: {
+  /** Null only if even the score failed: the title, the note and the buttons. */
+  card: ScoreCard | null;
+  abandoned: boolean;
+  title: string;
+  sub?: string | undefined;
+  difficulty: string;
+  partial?: boolean | undefined;
+  onNewHike?: (() => void) | undefined;
+  onTitle(): void;
+  onClose?: (() => void) | undefined;
+}) {
+  useMusic(abandoned ? { place: 'over' } : { place: 'summit' });
+  return (
+    <div
+      className={styles.screen}
+      data-look={abandoned ? 'abandoned' : 'summit'}
+      data-safe=""
+      role="dialog"
+      aria-modal="true"
+      aria-label={abandoned ? 'Hike abandoned' : 'Summit reached'}
+    >
+      <h1 className={styles.title} aria-label={title}>
+        {[...title].map((ch, i) =>
+          ch === ' ' ? (
+            <span key={i} className={styles.space} />
+          ) : (
+            <span key={i} data-letter aria-hidden="true">
+              {ch}
+            </span>
+          ),
+        )}
+      </h1>
+      {sub && <div className={styles.sub}>{sub}</div>}
+      <p className={styles.note}>{SAFE_NOTE}</p>
+      {card && (
+        <div className={styles.board}>
+          {card.rows.map((row) => (
+            <div key={row.id} className={styles.row} data-row={row.id}>
+              <div className={styles.name}>{row.name.toUpperCase()}</div>
+              <div className={styles.value} data-penalty={row.penalty || undefined}>
+                {row.shown}
+              </div>
+              <div
+                className={styles.grade}
+                data-grade
+                data-on=""
+                data-letter={gradeKey(row.letter)}
+                aria-label={row.letter ? `${row.shown}, ${row.letter}` : row.shown}
+              >
+                {row.letter ?? ''}
+              </div>
+            </div>
+          ))}
+          <div className={styles.overall}>
+            <div className={styles.overallLabel}>
+              {abandoned ? 'FINAL GRADE' : 'OVERALL'}
+              <small>ON {difficulty}</small>
+            </div>
+            <div
+              className={`${styles.grade} ${styles.big}`}
+              data-grade
+              data-on=""
+              data-letter={gradeKey(abandoned ? 'F' : card.overall)}
+              aria-label={`Overall: ${card.overall}`}
+            >
+              {card.overall}
+            </div>
+          </div>
+          {partial && <p className={styles.partial}>Counted from when scoring arrived</p>}
+        </div>
+      )}
+      <div className={styles.buttons}>
+        {onNewHike && (
+          // The way on is first, and focused (as on the real screen once it ends).
+          <button type="button" autoFocus onClick={onNewHike}>
+            {abandoned ? 'TRY AGAIN' : 'NEW HIKE'}
+          </button>
+        )}
+        {onClose ? (
+          <button type="button" className={styles.alt} onClick={onClose}>
+            BACK TO THE HIKE
+          </button>
+        ) : (
+          <button type="button" className={styles.alt} autoFocus={!onNewHike} onClick={onTitle}>
+            MAIN MENU
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

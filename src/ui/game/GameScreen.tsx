@@ -125,9 +125,8 @@ import { PresentFx } from '../presents/PresentFx';
 import { WrapWindow } from '../presents/WrapWindow';
 import { OPEN_WONDER_EVENT, WonderWindow } from '../wonder/WonderWindow';
 import { WeatherScreen } from '../weather/WeatherScreen';
-import { HikeEnd } from '../summit/HikeEnd';
-import { SummitScreen } from '../summit/SummitScreen';
-import { previewCard, summitPreview, useSummitPreview } from '../summit/summitPreview';
+import { HikeEnd, PreviewEnd } from '../summit/HikeEnd';
+import { summitPreview, useSummitPreview } from '../summit/summitPreview';
 import { useRunClock } from '../runClock/useRunClock';
 import { emitTut } from '../tutorial/bus';
 import { StationScreen } from '../station/StationScreen';
@@ -2370,12 +2369,10 @@ export function GameScreen({
                 />
               )}
               {preview && (
-                <SummitScreen
+                <PreviewEnd
                   key={`${preview.abandoned}-${preview.sample}`}
                   state={state}
-                  {...previewCard(state, preview)}
-                  abandoned={preview.abandoned}
-                  onTitle={() => summitPreview.set(null)}
+                  preview={preview}
                   onClose={() => summitPreview.set(null)}
                 />
               )}

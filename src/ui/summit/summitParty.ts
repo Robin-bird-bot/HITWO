@@ -3,6 +3,8 @@
  * title's sprites, the summit's look by the run's Biome 3, a letter's chip,
  * and a row's numbers counting up.
  */
+import { DEFAULT_DIFFICULTY, DIFFICULTY } from '../../config/difficulty';
+import { biome } from '../../content/biomes';
 import { hikerColor } from '../../content/characters';
 import type { GameState, Hiker } from '../../engine';
 import { runBiomes } from '../../engine/run';
@@ -60,6 +62,19 @@ export function spriteOf(h: Hiker): PartySprite {
 export function summitLookOf(state: GameState): SummitLook {
   const last = runBiomes(state).at(-1);
   return last === 'lavaLands' ? 'lava' : last === 'glacierFields' ? 'glacier' : 'alpine';
+}
+
+/** The screen's title, the line under it and the difficulty (the real screen's and the safe board's). */
+export function summitWords(state: GameState, day: number, abandoned: boolean) {
+  const lastBiome = runBiomes(state).at(-1);
+  const peakName = (lastBiome && biome(lastBiome).summitName) ?? 'THE SUMMIT';
+  return {
+    title: abandoned ? 'HIKE ABANDONED' : 'SUMMIT REACHED',
+    sub: abandoned
+      ? `NO ONE IS LEFT WHO CAN KEEP HIKING · DAY ${day}`
+      : `${peakName.toUpperCase()} · DAY ${day}`,
+    difficulty: DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY].name.toUpperCase(),
+  };
 }
 
 /** A letter's chip class ('P+' → 'Pp'). */

@@ -106,6 +106,29 @@ export const summitPreview = {
 export const useSummitPreview = () =>
   useSyncExternalStore(summitPreview.subscribe, summitPreview.get, () => null);
 
+/**
+ * Debug only (51-past-hikes-pop-up-shops-and-trail-signs.md, section 1.5):
+ * FORCE SAFE BOARD makes the summit screen throw while rendering, so the
+ * safe board shows in its place.
+ */
+let forced = false;
+const forcedListeners = new Set<() => void>();
+
+export const forceSafeBoard = {
+  get: () => forced,
+  set(on: boolean) {
+    forced = on;
+    for (const l of forcedListeners) l();
+  },
+  subscribe(listener: () => void) {
+    forcedListeners.add(listener);
+    return () => forcedListeners.delete(listener);
+  },
+};
+
+export const useForceSafeBoard = () =>
+  useSyncExternalStore(forceSafeBoard.subscribe, forceSafeBoard.get, forceSafeBoard.get);
+
 /** The preview's card and the day it shows. */
 export function previewCard(state: GameState, p: SummitPreview): { card: ScoreCard; day: number } {
   const challengeShare = difficultyOf(state).challengeShare;

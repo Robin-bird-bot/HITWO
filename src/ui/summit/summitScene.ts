@@ -218,6 +218,8 @@ function put(L: Layer, x0: number, y0: number, col: Rgb): void {
 
 const done = (L: Layer) => L.g.putImageData(L.img, 0, 0);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** A remainder that's never negative, so a moment before 0 still picks a real frame (51, section 1.4). */
+const mod = (a: number, n: number) => ((a % n) + n) % n;
 const APEX = { x: 160, y: 54 };
 
 interface Spark {
@@ -543,9 +545,9 @@ export function createSummitScene(
       }
     }
     // The layers, nearer ones moving more as the view rises.
-    const drift = (t * 3) % 640;
-    const fx = -((drift * 0.3 + cx * 0.45) % 640);
-    const cx2 = -((drift * 0.8 + cx * 0.7) % 640);
+    const drift = mod(t * 3, 640);
+    const fx = -mod(drift * 0.3 + cx * 0.45, 640);
+    const cx2 = -mod(drift * 0.8 + cx * 0.7, 640);
     ctx.drawImage(far.c, fx, -cy * 0.45 - 20);
     ctx.drawImage(far.c, fx + 640, -cy * 0.45 - 20);
     ctx.drawImage(clouds.c, cx2, -cy * 0.7 - 14);
@@ -577,7 +579,7 @@ export function createSummitScene(
         const nx = TRAIL[Math.min(TRAIL.length - 1, at + 3)]![0];
         const flip = nx < px;
         const frames = m.frames[flip ? 1 : 0]!;
-        const f = frames[t < TL.top ? Math.floor(t * 6 + i) % 2 : 1]!;
+        const f = frames[t < TL.top ? mod(Math.floor(t * 6 + i), 2) : 1]!;
         const hop =
           t > TL.top + 0.2 && t < TL.top + 2.5
             ? Math.round(Math.abs(Math.sin((t - TL.top) * 9 + i * 1.3)) * 3)
@@ -591,7 +593,7 @@ export function createSummitScene(
         ctx.fillStyle = '#3a2a1a';
         ctx.fillRect(APEX.x, APEX.y - poleH - cy, 1, poleH);
         if (up >= 1) {
-          const fl = Math.floor(t * 7) % 3;
+          const fl = mod(Math.floor(t * 7), 3);
           ctx.fillStyle = leader;
           for (let yy = 0; yy < 5; yy++) {
             for (let xx = 0; xx < 8; xx++) {
@@ -626,15 +628,16 @@ export function createSummitScene(
       ctx.fillStyle = 'rgba(255,90,74,.45)';
       for (let k = 0; k < 120; k++) {
         const x = rr() * W;
-        const y = (rr() * H + t * 160) % H;
+        const y = mod(rr() * H + t * 160, H);
+        // A drop slanted past the left edge is off the canvas, as before.
         ctx.fillRect(Math.round(x - y * 0.25) % W, Math.round(y), 1, 3);
       }
-      if (t % T.lightningSec > T.lightningSec - 0.15) {
+      if (mod(t, T.lightningSec) > T.lightningSec - 0.15) {
         ctx.fillStyle = 'rgba(255,120,100,.18)';
         ctx.fillRect(0, 0, W, H);
       }
     }
-    const px2 = -((drift * 0.2 + cx * 1.25) % 640);
+    const px2 = -mod(drift * 0.2 + cx * 1.25, 640);
     ctx.drawImage(pines.c, px2, WORLD_H - 70 - cy * 1.25 + 6);
     ctx.drawImage(pines.c, px2 + 640, WORLD_H - 70 - cy * 1.25 + 6);
     // Fireworks for a great grade.
