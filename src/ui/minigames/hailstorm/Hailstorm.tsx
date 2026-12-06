@@ -2,6 +2,10 @@
  * Hailstorm on the GPS (48-hikers-games-and-gallery.md, section 9.7): a
  * snowy clearing ringed by pines, the hiker in the middle with an armful of
  * snowballs. Jagged hailstones drift across and wrap round the edges.
+ *
+ * The look (50-gallery-mode-fixes-and-new-looks.md, section 10): storm
+ * clouds, snowy pines, ice hail in three sizes with streaks, the aim line and
+ * the crosshair, and the mock-ups' chunky hiker.
  */
 import { useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
@@ -9,7 +13,6 @@ import { g, RED } from '../../../minigames/greens';
 import { hailstormBot, type HailAction } from '../../../minigames/hailstorm/bot';
 import {
   aimAt,
-  FIELD,
   HERO,
   newHailstorm,
   result,
@@ -24,18 +27,26 @@ import { toScene } from '../sceneCoords';
 import { mgSfx } from '../sound';
 import { Squares } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
+import { useReducedMotion } from '../../app/useReducedMotion';
 import { GameShell, Scene } from '../shell/GameShell';
-import { HikerFigure } from '../shell/HikerFigure';
+import { PixelLayer } from '../shell/PixelLayer';
+import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
+import { CHUNKY, chunkyByFeet, pxPath } from '../shell/pixelPlacement';
+import {
+  aimDashes,
+  CROSSHAIR,
+  CROSSHAIR_COLORS,
+  crosshairAt,
+  HAIL_ART,
+  hailBox,
+  SHARDS,
+  SNOWBALL,
+  SNOWBALL_COLORS,
+  streaks,
+  THROWER_SCALE,
+} from './hailArt';
 
 const HS = BALANCE.minigames.hailstorm;
-
-/** A jagged stone of radius r. */
-const jag = (r: number, id: number) =>
-  Array.from({ length: 9 }, (_, k) => {
-    const a = (k / 9) * Math.PI * 2;
-    const rr = r * (0.8 + 0.25 * Math.abs(Math.sin(id * 7.3 + k * 2.1)));
-    return `${(Math.cos(a) * rr).toFixed(1)},${(Math.sin(a) * rr).toFixed(1)}`;
-  }).join(' ');
 
 export function Hailstorm({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
@@ -78,8 +89,21 @@ export function Hailstorm({ settings, hikers, seed, onDone, still = false }: Puz
   useDemoBot(demo && running, game, hailstormBot, act);
 
   const name = who ? byId(who).name.toUpperCase() : '';
-  const a = (game.aim * Math.PI) / 180;
+  const reduced = useReducedMotion();
   const blink = game.time < game.safeUntil && Math.floor(game.time * 12) % 2 === 0;
+  // The hiker in the middle of the logic's hit circle, throwing arm toward the aim.
+  const flip = Math.cos((game.aim * Math.PI) / 180) < 0;
+  const thrower = chunkyByFeet(
+    HERO.x,
+    HERO.y + (CHUNKY.h / 2) * THROWER_SCALE,
+    THROWER_SCALE,
+    flip,
+  );
+  const aiming = playing(game.turns) && !game.done;
+  const cross = crosshairAt(HERO.x, HERO.y, game.aim);
+  const trails = reduced
+    ? []
+    : game.stones.flatMap((st) => streaks(st.x, st.y, st.vx, st.vy, HS.radius[st.size]));
 
   return (
     <GameShell
@@ -116,69 +140,73 @@ export function Hailstorm({ settings, hikers, seed, onDone, still = false }: Puz
       }}
     >
       <Scene>
-        <rect width={320} height={240} fill={g(8)} />
-        {Array.from({ length: 14 }, (_, k) => (
-          <path
-            key={k}
-            d={`M${k * 24 + 6} ${FIELD.top + 6} l7 -14 l7 14z`}
-            fill={g(4)}
-            opacity={0.6}
-          />
-        ))}
-        {Array.from({ length: 30 }, (_, k) => (
-          <circle
-            key={k}
-            cx={(k * 53 + game.time * 9) % 320}
-            cy={FIELD.top + ((k * 37 + game.time * 20) % (FIELD.bottom - FIELD.top))}
-            r={0.7}
-            fill={g(9)}
-          />
-        ))}
-        <ellipse cx={HERO.x} cy={HERO.y + 10} rx={22} ry={6} fill={g(7)} />
-        {/* The aim. */}
-        {playing(game.turns) && !game.done && (
-          <path
-            d={`M${HERO.x + Math.cos(a) * 12} ${HERO.y + Math.sin(a) * 12} L${HERO.x + Math.cos(a) * 26} ${HERO.y + Math.sin(a) * 26}`}
-            stroke={g(2)}
-            strokeWidth={1.2}
-            strokeDasharray="2 2"
-          />
+        {/* The storm, the snowy pines and the snowfield. */}
+        <PixelLayer href={HAIL_ART.background} width={320} height={240} />
+        {/* The aim line and the crosshair. */}
+        {aiming && (
+          <>
+            <path
+              d={pxPath(aimDashes(HERO.x, HERO.y, game.aim))}
+              fill={g(4)}
+              shapeRendering="crispEdges"
+            />
+            <PixelSprite art={CROSSHAIR} colors={CROSSHAIR_COLORS} x={cross.x} y={cross.y} />
+          </>
         )}
         {who && !blink && (
-          <HikerFigure hiker={byId(who)} x={HERO.x} y={HERO.y + 10} scale={1.4} pose="stand" />
+          <PixelHiker
+            hiker={byId(who)}
+            x={thrower.x}
+            y={thrower.y}
+            scale={THROWER_SCALE}
+            armUp
+            flip={flip}
+          />
         )}
+        {/* The hail: ice in three sizes, with streaks behind. */}
+        {trails.length > 0 && <path d={pxPath(trails)} fill={g(6)} shapeRendering="crispEdges" />}
         {game.stones.map((st) => (
-          <g key={st.id} transform={`translate(${st.x} ${st.y})`}>
-            <polygon
-              points={jag(HS.radius[st.size], st.id)}
-              fill={g(9)}
-              stroke={g(3)}
-              strokeWidth={0.9}
-            />
-            <path
-              d={`M${-HS.radius[st.size] * 0.4} ${-HS.radius[st.size] * 0.3} l3 -2`}
-              stroke={g(6)}
-              strokeWidth={0.8}
-            />
-          </g>
+          <PixelLayer
+            key={st.id}
+            href={HAIL_ART[st.size]}
+            {...hailBox(st.x, st.y, HS.radius[st.size])}
+          />
         ))}
         {game.balls.map((b, k) => (
-          <circle key={k} cx={b.x} cy={b.y} r={2} fill={g(9)} stroke={g(4)} strokeWidth={0.5} />
+          <PixelSprite
+            key={k}
+            art={SNOWBALL}
+            colors={SNOWBALL_COLORS}
+            x={Math.round(b.x) - 3}
+            y={Math.round(b.y) - 3}
+          />
         ))}
+        {/* A stone breaking into shards; red where hail hits the hiker. */}
         {game.bursts.map((b, k) => {
-          const age = game.time - b.at;
+          const t = Math.min(1, (game.time - b.at) / 0.6);
+          const hit = b.x === HERO.x && b.y === HERO.y;
           return (
-            <g key={k} stroke={g(3)} strokeWidth={0.8} opacity={1 - age / 0.6}>
-              {[0, 1, 2, 3, 4, 5].map((j) => {
-                const ang = (j / 6) * Math.PI * 2;
-                const r0 = 3 + age * 20;
-                return (
-                  <path
-                    key={j}
-                    d={`M${b.x + Math.cos(ang) * r0} ${b.y + Math.sin(ang) * r0} l${Math.cos(ang) * 3} ${Math.sin(ang) * 3}`}
-                  />
-                );
-              })}
+            <g key={k} opacity={1 - t}>
+              <circle
+                cx={b.x}
+                cy={b.y}
+                r={4 + t * 6}
+                fill="none"
+                stroke={hit ? RED : g(7)}
+                strokeWidth={1}
+              />
+              <path
+                d={pxPath(
+                  SHARDS.map(([dx, dy]) => ({
+                    x: Math.round(b.x + dx * (0.5 + t)),
+                    y: Math.round(b.y + dy * (0.5 + t)),
+                    w: 2,
+                    h: 2,
+                  })),
+                )}
+                fill={hit ? RED : g(6)}
+                shapeRendering="crispEdges"
+              />
             </g>
           );
         })}

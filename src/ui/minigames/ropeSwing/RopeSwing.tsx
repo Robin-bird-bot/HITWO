@@ -4,6 +4,10 @@
  * ropes swinging from it. One button (click, tap or Space): jump, let go,
  * land. Tier I shows a dotted landing arc; wind blows leaves from Tier
  * III; frayed ropes (dashed) snap from Tier IV.
+ *
+ * The look (50-gallery-mode-fixes-and-new-looks.md, section 10): a leafy
+ * branch, braided ropes with knots, layered cliffs and a river gorge, and the
+ * mock-ups' chunky hikers.
  */
 import { useEffect, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
@@ -11,6 +15,7 @@ import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { ropeSwingBot } from '../../../minigames/ropeSwing/bot';
 import {
+  angleOf,
   arc,
   arcShown,
   FEET,
@@ -25,10 +30,36 @@ import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
+import { useReducedMotion } from '../../app/useReducedMotion';
 import { GameShell, Scene } from '../shell/GameShell';
-import { HikerFigure } from '../shell/HikerFigure';
+import { PixelLayer } from '../shell/PixelLayer';
+import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
+import { chunkyByFeet, chunkyByHand, pxPath, type Px } from '../shell/pixelPlacement';
+import {
+  braid,
+  BRAID,
+  FAR_CLIFF,
+  KNOT,
+  KNOT_COLORS,
+  LEAF,
+  LEAF_COLORS,
+  ROPE_ART,
+  SWINGER_SCALE,
+  swingTrail,
+} from './ropeArt';
 
 const RW = BALANCE.minigames.ropeSwing;
+
+/** A braided rope's pixels: its shadow, then its light and dark turns. */
+function Braid({ dark, light, shade }: { dark: Px[]; light: Px[]; shade: Px[] }) {
+  return (
+    <g shapeRendering="crispEdges">
+      <path d={pxPath(shade)} fill={BRAID.shade} />
+      <path d={pxPath(light)} fill={BRAID.light} />
+      <path d={pxPath(dark)} fill={BRAID.dark} />
+    </g>
+  );
+}
 
 export function RopeSwing({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
@@ -64,7 +95,8 @@ export function RopeSwing({ settings, hikers, seed, onDone, still = false }: Puz
   useKeys(running, (k) => (k === ' ' || k === 'Enter' ? (go(), true) : false));
   useDemoBot(demo && running, game, (s, mem, rng) => ropeSwingBot(s, mem, rng), go);
 
-  const land = landX(game);
+  const reduced = useReducedMotion();
+  const land = Math.round(landX(game));
   const dots = arcShown(game) ? arc(game) : [];
   const name = who ? byId(who).name.toUpperCase() : '';
   const order = game.turns.order;
@@ -79,6 +111,21 @@ export function RopeSwing({ settings, hikers, seed, onDone, still = false }: Puz
         : game.snapped.length && game.stage === 'flight'
           ? 'SNAP!'
           : '';
+  // The one swinging: their raised hand on the logic's point, feet FEET below.
+  const swinger = chunkyByHand(game.x, game.y, SWINGER_SCALE);
+  const armUp = game.stage === 'flight' || game.stage === 'hang' || game.stage === 'fell';
+  const held = game.stage === 'hang' ? game.ropes[game.rope] : undefined;
+  const trail =
+    held && !reduced
+      ? swingTrail(
+          held.x,
+          RW.anchorY,
+          held.length,
+          angleOf(held, game.time),
+          ropeEnd(held, game.time).vx,
+        )
+      : [];
+  const flow = reduced ? [] : [0, 1, 2, 3, 4];
 
   return (
     <GameShell
@@ -104,66 +151,56 @@ export function RopeSwing({ settings, hikers, seed, onDone, still = false }: Puz
       }}
     >
       <Scene>
-        <rect width={320} height={240} fill={g(8)} />
-        {/* The river, the cliffs and the branch. */}
-        <rect x={0} y={RW.riverY - 6} width={320} height={30} fill={g(4)} />
-        {[0, 1, 2, 3, 4].map((k) => (
+        {/* The gorge, the river, the start ledge's cliff and the branch. */}
+        <PixelLayer href={ROPE_ART.background} width={320} height={240} />
+        {flow.length > 0 && (
           <path
-            key={k}
-            d={`M${((k * 70 + game.time * 18) % 340) - 20} ${RW.riverY + 2 + (k % 2) * 5} h16`}
-            stroke={g(6)}
-            strokeWidth={1}
+            d={pxPath(
+              flow.map((k) => ({
+                x: Math.round(((k * 70 + game.time * 18) % 340) - 20),
+                y: RW.riverY - 4 + (k % 2) * 4,
+                w: 6,
+              })),
+            )}
+            fill={g(9)}
+            shapeRendering="crispEdges"
           />
-        ))}
-        <path d={`M0 ${RW.ledgeY} H${RW.startEdge} l-6 ${RW.riverY - RW.ledgeY} H0z`} fill={g(3)} />
-        <path d={`M${land} ${RW.ledgeY} H320 V${RW.riverY} H${land + 6}z`} fill={g(3)} />
-        <rect x={0} y={RW.ledgeY} width={RW.startEdge} height={3} fill={g(2)} />
-        <rect x={land} y={RW.ledgeY} width={320 - land} height={3} fill={g(2)} />
-        <path
-          d={`M30 ${RW.anchorY - 4} Q160 ${RW.anchorY - 12} 300 ${RW.anchorY - 2}`}
-          stroke={g(1)}
-          strokeWidth={6}
-          fill="none"
-          strokeLinecap="round"
+        )}
+        {/* The landing ledge's cliff. */}
+        <PixelLayer
+          href={ROPE_ART.farCliff}
+          x={land}
+          y={FAR_CLIFF.top}
+          width={FAR_CLIFF.w}
+          height={FAR_CLIFF.h}
         />
-        {/* The ropes. */}
+        {/* The ropes: braided, with a knot at the end (not the one in the hiker's hands). */}
         {game.ropes.map((r, k) => {
-          if (game.snapped.includes(k)) {
-            return (
-              <line
-                key={k}
-                x1={r.x}
-                y1={RW.anchorY}
-                x2={r.x}
-                y2={RW.anchorY + 12}
-                stroke={g(2)}
-                strokeWidth={1.5}
-              />
-            );
-          }
+          if (game.snapped.includes(k))
+            return <Braid key={k} {...braid(r.x, RW.anchorY, r.x, RW.anchorY + 12, true)} />;
           const e = ropeEnd(r, game.time);
           return (
             <g key={k}>
-              <line
-                x1={r.x}
-                y1={RW.anchorY}
-                x2={e.x}
-                y2={e.y}
-                stroke={g(2)}
-                strokeWidth={1.5}
-                strokeDasharray={r.frayed ? '4 2' : undefined}
-              />
-              <circle cx={e.x} cy={e.y} r={2} fill={r.frayed ? RED : g(1)} />
+              <Braid {...braid(r.x, RW.anchorY, e.x, e.y, r.frayed)} />
+              {held !== r && (
+                <PixelSprite
+                  art={KNOT}
+                  colors={KNOT_COLORS}
+                  x={Math.round(e.x) - 3}
+                  y={Math.round(e.y)}
+                />
+              )}
             </g>
           );
         })}
         {/* The landing arc. */}
         {dots.map((d, k) => (
-          <circle
+          <rect
             key={k}
-            cx={d.x}
-            cy={d.y + FEET / 2}
-            r={0.9}
+            x={Math.round(d.x)}
+            y={Math.round(d.y + FEET / 2)}
+            width={1}
+            height={1}
             fill={g(1)}
             opacity={1 - k / dots.length}
           />
@@ -172,42 +209,38 @@ export function RopeSwing({ settings, hikers, seed, onDone, still = false }: Puz
         {leaves.map((k) => {
           const x = ((((k * 61 + game.time * game.wind * 2) % 340) + 340) % 340) - 10;
           return (
-            <ellipse
+            <PixelSprite
               key={k}
-              cx={x}
-              cy={50 + k * 17 + Math.sin(game.time * 3 + k) * 4}
-              rx={2}
-              ry={1}
-              fill={g(3)}
+              art={LEAF}
+              colors={LEAF_COLORS}
+              x={Math.round(x) - 1}
+              y={Math.round(50 + k * 17 + Math.sin(game.time * 3 + k) * 4) - 1}
             />
           );
         })}
-        {/* The hikers: waiting, across, and the one swinging. */}
-        {waiting.map((id, k) => (
-          <HikerFigure
-            key={id}
-            hiker={byId(id)}
-            x={RW.startX - 8 - k * 7}
-            y={RW.ledgeY}
-            scale={1.3}
-          />
-        ))}
-        {across.map((id, k) => (
-          <HikerFigure
-            key={id}
-            hiker={byId(id)}
-            x={Math.min(312, land + 14 + k * 9)}
-            y={RW.ledgeY}
-            scale={1.3}
-          />
-        ))}
+        {/* The hikers: waiting, across, and the one swinging (with the swing's trail). */}
+        {/* The queue, the next one up in front. */}
+        {waiting
+          .map((id, k) => ({
+            id,
+            p: chunkyByFeet(RW.startX - 8 - k * 6, RW.ledgeY, SWINGER_SCALE),
+          }))
+          .reverse()
+          .map(({ id, p }) => (
+            <PixelHiker key={id} hiker={byId(id)} x={p.x} y={p.y} scale={SWINGER_SCALE} />
+          ))}
+        {across.map((id, k) => {
+          const p = chunkyByFeet(Math.min(312, land + 14 + k * 9), RW.ledgeY, SWINGER_SCALE);
+          return <PixelHiker key={id} hiker={byId(id)} x={p.x} y={p.y} scale={SWINGER_SCALE} />;
+        })}
+        {trail.length > 0 && <path d={pxPath(trail)} fill={g(9)} shapeRendering="crispEdges" />}
         {who && playing(game.turns) && (
-          <HikerFigure
+          <PixelHiker
             hiker={byId(who)}
-            x={game.x}
-            y={game.y + FEET}
-            scale={1.4}
-            pose={game.stage === 'flight' ? 'walk1' : 'stand'}
+            x={swinger.x}
+            y={swinger.y}
+            scale={SWINGER_SCALE}
+            armUp={armUp}
           />
         )}
         <text
