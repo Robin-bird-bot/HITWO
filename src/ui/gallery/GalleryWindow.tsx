@@ -6,7 +6,11 @@
  *   game opens its page, and PLAY plays it over everything (test mode:
  *   nothing is saved).
  * - **Patches:** the pass's patches, earned ones sewn on.
- * - **Art:** SOON.
+ * - **Art:** the poster wall (49-tutorial-gallery-and-rewards.md, section 1.2).
+ *
+ * It opens from the chooser on the tab picked there (49, section 1.1). BACK
+ * in its corner, or Esc, goes back to the chooser; × closes everything. In a
+ * game, the TrailMate's side buttons STOP it (49, section 2).
  */
 import { useRef, useState } from 'react';
 import type { MinigameChallenge } from '../../content/minigameChallenges';
@@ -15,6 +19,9 @@ import type { MinigameHiker, MinigameSettings, Tier } from '../../minigames/type
 import type { TrailPass } from '../../store/passes';
 import { MinigameFlow } from '../minigames/MinigameFlow';
 import { ParchWindow } from '../parchment/ParchWindow';
+import parch from '../parchment/parchment.module.css';
+import type { ArtPoster } from './art';
+import { ArtTab } from './ArtTab';
 import { GALLERY_TABS, TIER_MODE_START, type Chip, type GalleryTab } from './gallery';
 import { GamePage } from './GamePage';
 import { MinigamesTab, TierMode } from './MinigamesTab';
@@ -33,14 +40,21 @@ export interface Playing {
 export function GalleryWindow({
   pass,
   dev,
+  initialTab = 'minigames',
+  onBack,
   onClose,
 }: {
   pass: TrailPass;
-  /** Dev mode (`?debug`): every game unlocked, and MORE SETTINGS on a game's page. */
+  /** Dev mode (`?debug`): every game and poster unlocked, and MORE SETTINGS on a game's page. */
   dev: boolean;
+  /** The tab picked in the chooser. */
+  initialTab?: GalleryTab;
+  /** BACK (or Esc): back to the chooser. Without it, Esc closes. */
+  onBack?(): void;
   onClose(): void;
 }) {
-  const [tab, setTab] = useState<GalleryTab>('minigames');
+  const [tab, setTab] = useState<GalleryTab>(initialTab);
+  const [poster, setPoster] = useState<ArtPoster | null>(null);
   const [chip, setChip] = useState<Chip>('all');
   const [tierMode, setTierMode] = useState<Tier>(TIER_MODE_START);
   const [gameId, setGameId] = useState<string | null>(null);
@@ -70,9 +84,20 @@ export function GalleryWindow({
         title="Gallery"
         box={BOX}
         className={styles.window}
-        holdEscape={!!playing}
+        holdEscape={!!playing || !!poster}
+        {...(onBack ? { onEscape: onBack } : {})}
         onClose={onClose}
       >
+        {onBack && (
+          <button
+            type="button"
+            className={`${parch.btn} ${styles.cornerBack}`}
+            data-gallery-back
+            onClick={onBack}
+          >
+            ◀ BACK
+          </button>
+        )}
         <div className={styles.bar} role="tablist" aria-label="Gallery">
           {GALLERY_TABS.map((t) => (
             <button
@@ -121,6 +146,7 @@ export function GalleryWindow({
             />
           ))}
         {tab === 'patches' && <PatchesTab pass={pass} />}
+        {tab === 'art' && <ArtTab pass={pass} dev={dev} open={poster} onOpen={setPoster} />}
       </ParchWindow>
       {playing && (
         <MinigameFlow
@@ -130,6 +156,7 @@ export function GalleryWindow({
           testMode
           backLabel="BACK TO GALLERY"
           onBack={() => setPlaying(null)}
+          onStop={() => setPlaying(null)}
         />
       )}
     </>

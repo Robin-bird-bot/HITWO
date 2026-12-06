@@ -70,6 +70,12 @@ export interface PassRecord {
    * Gallery unlocks these: 48-hikers-games-and-gallery.md, section 10.2).
    */
   metGames: string[];
+  /**
+   * Every card a hike of this pass has revealed, by poster key: the card's id,
+   * and `<id>--<version>` for a version (the Gallery's Art wall shows these:
+   * 49-tutorial-gallery-and-rewards.md, section 1.2).
+   */
+  seenCards: string[];
 }
 
 export type Slots = [SlotInfo | null, SlotInfo | null, SlotInfo | null];
@@ -211,6 +217,10 @@ export function normalizePass(v: unknown): TrailPass | null {
       metGames: Array.isArray(r.metGames)
         ? [...new Set(r.metGames.filter((g): g is string => typeof g === 'string'))]
         : [],
+      // Passes from before the Art wall have seen none.
+      seenCards: Array.isArray(r.seenCards)
+        ? [...new Set(r.seenCards.filter((g): g is string => typeof g === 'string'))]
+        : [],
     },
     caps: { gold: num(caps.gold), prism: num(caps.prism) },
     unlocked: 'all',
@@ -296,6 +306,7 @@ const freshRecord = (): PassRecord => ({
   biomes: [],
   lastBiome: null,
   metGames: [],
+  seenCards: [],
 });
 
 export type PassResult =
@@ -507,6 +518,13 @@ export function recordEnd(pass: TrailPass, slot: SlotIndex, state: GameState): T
 export function meetGame(pass: TrailPass, gameId: string): TrailPass {
   if (pass.record.metGames.includes(gameId)) return pass;
   return { ...pass, record: { ...pass.record, metGames: [...pass.record.metGames, gameId] } };
+}
+
+/** Cards were revealed on a hike: the pass has seen their posters. The same pass when it had. */
+export function seeCards(pass: TrailPass, keys: readonly string[]): TrailPass {
+  const fresh = [...new Set(keys)].filter((k) => !pass.record.seenCards.includes(k));
+  if (!fresh.length) return pass;
+  return { ...pass, record: { ...pass.record, seenCards: [...pass.record.seenCards, ...fresh] } };
 }
 
 /** Sews on any patch whose rule the record now meets (placeholders, section 3.7). */

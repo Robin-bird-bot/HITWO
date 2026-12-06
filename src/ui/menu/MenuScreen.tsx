@@ -20,6 +20,8 @@ import type { BiomeId } from '../../engine';
 import { passHikerIds, type SlotIndex, type TrailPass } from '../../store/passes';
 import { gameStore, passStore } from '../app/gameStore';
 import { debugEnabled } from '../debug/debugEnabled';
+import type { GalleryTab } from '../gallery/gallery';
+import { GalleryChooser } from '../gallery/GalleryChooser';
 import { GalleryWindow } from '../gallery/GalleryWindow';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { PassSettings, SettingsWindow } from '../panels/TopBar';
@@ -73,6 +75,12 @@ export function MenuScreen({
   const [now] = useState(() => new Date());
   const [win, setWin] = useState<MenuWindow>(null);
   const step = (event: MenuEvent) => setWin((w) => menuStep(w, event));
+  // The Gallery's tab, picked in its chooser (49-tutorial-gallery-and-rewards.md, section 1.1).
+  const [galleryTab, setGalleryTab] = useState<GalleryTab>('minigames');
+  const openGallery = (tab: GalleryTab, event: MenuEvent) => {
+    setGalleryTab(tab);
+    step(event);
+  };
   const [toast, setToast] = useState(0);
   const [shake, setShake] = useState<{ id: MenuButtonId; n: number } | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -288,7 +296,11 @@ export function MenuScreen({
       {testPicker !== undefined && (
         <div className={styles.dev}>
           {/* The Gallery's Minigames tab is the testing tab now (48, section 10.2). */}
-          <button type="button" className={styles.plain} onClick={() => step('gallery')}>
+          <button
+            type="button"
+            className={styles.plain}
+            onClick={() => openGallery('minigames', 'testing')}
+          >
             Minigame testing
           </button>
           <details className={styles.testPicker}>
@@ -341,8 +353,22 @@ export function MenuScreen({
           }
         />
       )}
+      {win === 'galleryPick' && (
+        <GalleryChooser
+          passName={pass.name}
+          onPick={(tab) => openGallery(tab, 'galleryTab')}
+          onClose={() => step('close')}
+        />
+      )}
       {win === 'gallery' && (
-        <GalleryWindow pass={pass} dev={debugEnabled()} onClose={() => step('close')} />
+        <GalleryWindow
+          key={galleryTab}
+          pass={pass}
+          dev={debugEnabled()}
+          initialTab={galleryTab}
+          onBack={() => step('back')}
+          onClose={() => step('close')}
+        />
       )}
       {win === 'manage' && (
         <ManagePasses onClose={() => step('close')} onCopied={() => setToast((n) => n + 1)} />

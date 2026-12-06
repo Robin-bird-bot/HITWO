@@ -9,7 +9,7 @@
 import type { GameState, LoadResult } from '../engine';
 import type { StorageLike } from './autosave';
 import type { GameStoreHooks, SlotRef } from './gameStore';
-import { openSeen, playedGame, type OpenSeen } from './metGames';
+import { openSeen, playedGame, revealedKeys, type OpenSeen } from './metGames';
 import {
   adoptWaiting,
   clearSlot,
@@ -17,6 +17,7 @@ import {
   editPass,
   makePass,
   meetGame,
+  seeCards,
   putPass,
   readPasses,
   readSlotText,
@@ -115,6 +116,8 @@ export function createPassStore({
   const peeks = new Map<string, { text: string | null; result: LoadResult }>();
   /** Each open slot's open card, to tell when a minigame closes (it was played). */
   const seen = new Map<string, OpenSeen | null>();
+  // Each open slot's log, read up to here (the cards revealed since go on the Art wall).
+  const logFrom = new Map<string, number>();
   const seenKey = ({ passId, slot }: SlotRef) => `${passId}/${slot}`;
 
   return {
@@ -182,6 +185,7 @@ export function createPassStore({
     gameHooks: {
       opened({ passId, slot }: SlotRef, state) {
         seen.set(seenKey({ passId, slot }), openSeen(state));
+        if (state) logFrom.set(seenKey({ passId, slot }), state.nextEventId);
         update(passId, (p) => {
           const touched = touchSlot(p, slot, state, now());
           return state ? recordEnd(touched, slot, state) : touched;
@@ -189,6 +193,7 @@ export function createPassStore({
       },
       started({ passId, slot }, state) {
         seen.set(seenKey({ passId, slot }), openSeen(state));
+        logFrom.set(seenKey({ passId, slot }), state.nextEventId);
         update(passId, (p) => recordStart(p, slot, state, now()));
       },
       changed({ passId, slot }, state) {
@@ -196,9 +201,13 @@ export function createPassStore({
         const open = openSeen(state);
         const played = playedGame(seen.get(key) ?? null, open);
         seen.set(key, open);
+        // Cards revealed since the last change: the Art wall shows their posters.
+        const revealed = revealedKeys(state, logFrom.get(key) ?? state.nextEventId);
+        logFrom.set(key, state.nextEventId);
         update(passId, (was) => {
           // A minigame was played: the Gallery unlocks it.
-          const p = played ? meetGame(was, played) : was;
+          const met = played ? meetGame(was, played) : was;
+          const p = revealed.length ? seeCards(met, revealed) : met;
           const ended = recordEnd(p, slot, state);
           if (ended !== p) return ended;
           // Into the next biome: the pass's footer follows.

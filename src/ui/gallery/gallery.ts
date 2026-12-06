@@ -31,11 +31,11 @@ export type GalleryTab = 'minigames' | 'patches' | 'art';
 /** The tier mode when the Gallery opens (Claude's call: Tier I). */
 export const TIER_MODE_START: Tier = 1;
 
-/** The three tabs along the top (10.1): Art is SOON for now. */
+/** The three tabs along the top (10.1); Art is the poster wall (49, section 1.2). */
 export const GALLERY_TABS: readonly { id: GalleryTab; label: string; soon?: true }[] = [
   { id: 'minigames', label: 'MINIGAMES' },
   { id: 'patches', label: 'PATCHES' },
-  { id: 'art', label: 'ART', soon: true },
+  { id: 'art', label: 'ART' },
 ];
 
 // ── The grid ─────────────────────────────────────────────────────────────────

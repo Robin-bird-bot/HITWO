@@ -190,6 +190,48 @@ const ICONS = {
       />
     </>
   ),
+  // The Gallery chooser's three (49-tutorial-gallery-and-rewards.md, section
+  // 1.1; Claude's drawings): a TrailMate, a sewn patch, a framed poster.
+  minigames: (
+    <>
+      <rect x="5" y="2.4" width="14" height="19.2" rx="2.6" fill="currentColor" />
+      <rect x="7.4" y="5" width="9.2" height="8.4" rx="1" fill={IB} />
+      <path
+        d="M9 11.4l2.2-2.6 1.6 1.8 1.2-1.2 1.4 2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        {...round}
+      />
+      <circle cx="9.4" cy="17.4" r="1.4" fill={IB} />
+      <circle cx="14.6" cy="17.4" r="1.4" fill={IB} />
+    </>
+  ),
+  patches: (
+    <>
+      <path
+        d="M12 2.4 20 5.6v6.2c0 4.6-3.4 8.2-8 9.8-4.6-1.6-8-5.2-8-9.8V5.6z"
+        fill="currentColor"
+      />
+      <path
+        d="M12 4.8 17.8 7.2v4.6c0 3.4-2.4 6.1-5.8 7.4-3.4-1.3-5.8-4-5.8-7.4V7.2z"
+        fill="none"
+        stroke={IB}
+        strokeWidth="1.1"
+        strokeDasharray="1.6 1.4"
+      />
+      <path d="M8.6 13.6 11 10.4l1.8 2.2 1.4-1.4 1.6 2.4z" fill={IB} />
+    </>
+  ),
+  art: (
+    <>
+      <rect x="5" y="2" width="14" height="20" rx="1.2" fill="currentColor" />
+      <rect x="7" y="4" width="10" height="13" fill={IB} />
+      <path d="M7 15.2l3.6-5 2.4 3 1.6-1.8 2.4 3.8V17H7z" fill="currentColor" />
+      <circle cx="14.2" cy="7" r="1.4" fill="currentColor" />
+      <rect x="7" y="18.6" width="10" height="1.4" rx="0.7" fill={IB} />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type MenuIconName = keyof typeof ICONS;

@@ -558,3 +558,13 @@
     transform: none;
   }
 }
+
+/* BACK to the chooser, in the window's corner beside the ✕ (49, section 1.1). */
+.cornerBack {
+  position: absolute;
+  top: 18px;
+  right: 82px;
+  z-index: 1;
+  height: 50px;
+  font-size: 19px;
+}

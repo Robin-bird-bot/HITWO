@@ -34,9 +34,9 @@ const sliderOf = (id: string, settings: Record<string, unknown>, bar: string) =>
   sliders(info(id), settings as never).find((s) => s.id === bar)!;
 
 describe('the Gallery', () => {
-  it('has MINIGAMES, PATCHES and ART (soon) along the top', () => {
+  it('has MINIGAMES, PATCHES and ART along the top (Art is the poster wall now: 49, section 1.2)', () => {
     expect(GALLERY_TABS.map((t) => t.label)).toEqual(['MINIGAMES', 'PATCHES', 'ART']);
-    expect(GALLERY_TABS.find((t) => t.id === 'art')?.soon).toBe(true);
+    expect(GALLERY_TABS.some((t) => t.soon)).toBe(false);
   });
 
   it('[5] across, a demo after [0.4 s]', () => {

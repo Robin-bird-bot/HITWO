@@ -8,9 +8,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { MINIGAME_BY_ID } from '../../minigames/catalog';
 import { emptyPassList, makePass, type TrailPass } from '../../store/passes';
-import { MENU_BUTTONS, menuStep } from '../menu/menuFlow';
+import { GALLERY_CHOICES, MENU_BUTTONS, menuStep } from '../menu/menuFlow';
 import { MenuScreen } from '../menu/MenuScreen';
 import { GALLERY_GAMES } from './gallery';
+import { GalleryChooser } from './GalleryChooser';
 import { GalleryWindow } from './GalleryWindow';
 import { GamePage } from './GamePage';
 import { MinigamesTab } from './MinigamesTab';
@@ -32,16 +33,64 @@ const count = (html: string, text: string) => html.split(text).length - 1;
 const noop = () => undefined;
 
 describe('the Gallery window', () => {
-  it('opens on MINIGAMES, with PATCHES and ART (soon) beside it', () => {
+  it('opens on MINIGAMES, with PATCHES and ART beside it', () => {
     const html = renderToStaticMarkup(
       createElement(GalleryWindow, { pass: pass(), dev: false, onClose: noop }),
     );
     expect(html).toContain('GALLERY · WYATT');
     expect(html).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>MINIGAMES/);
     expect(html).toContain('PATCHES');
-    expect(html).toContain('ART: coming soon');
+    // Art isn't SOON any more (49, section 1.2).
+    expect(html).not.toContain('coming soon');
+    expect(html).toMatch(/role="tab"[^>]*aria-selected="false"[^>]*>ART</);
     // The tier mode, at the top.
     expect(html).toContain('aria-label="Tier"');
+    // No chooser behind it: no BACK.
+    expect(html).not.toContain('data-gallery-back');
+  });
+
+  it('opens on the tab the chooser picked, with BACK in its corner', () => {
+    const html = renderToStaticMarkup(
+      createElement(GalleryWindow, {
+        pass: pass(),
+        dev: false,
+        initialTab: 'art',
+        onBack: noop,
+        onClose: noop,
+      }),
+    );
+    expect(html).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>ART</);
+    expect(html).toContain('SEEN 0 / 55');
+    expect(html).toMatch(/data-gallery-back="true"[^>]*>◀ BACK</);
+  });
+});
+
+describe('the chooser (49, section 1.1)', () => {
+  it('What Do You Want to See?, with Minigames, Patches and Art', () => {
+    const html = renderToStaticMarkup(
+      createElement(GalleryChooser, { passName: 'Wyatt', onPick: noop, onClose: noop }),
+    );
+    expect(html).toContain('GALLERY · WYATT');
+    expect(html).toContain('What Do You Want to See?');
+    for (const c of GALLERY_CHOICES) {
+      expect(html).toContain(`data-gallery-pick="${c.id}"`);
+      expect(html).toContain(c.line);
+    }
+    expect(GALLERY_CHOICES.map((c) => [c.name, c.color])).toEqual([
+      ['Minigames', '#2E7D6B'],
+      ['Patches', '#7A5AA6'],
+      ['Art', '#D99A2B'],
+    ]);
+  });
+
+  it('Gallery opens the chooser; a pick opens the Gallery; BACK returns', () => {
+    expect(menuStep(null, 'gallery')).toBe('galleryPick');
+    expect(menuStep('galleryPick', 'galleryTab')).toBe('gallery');
+    expect(menuStep('gallery', 'back')).toBe('galleryPick');
+    expect(menuStep('galleryPick', 'close')).toBeNull();
+    expect(menuStep('gallery', 'close')).toBeNull();
+    // The dev-only Minigame testing link goes straight to the Gallery.
+    expect(menuStep(null, 'testing')).toBe('gallery');
   });
 });
 
@@ -132,10 +181,9 @@ describe('the Patches tab', () => {
 });
 
 describe('the menu', () => {
-  it('Gallery isn’t SOON any more, and opens the Gallery', () => {
+  it('Gallery isn’t SOON any more, and opens the chooser', () => {
     expect(MENU_BUTTONS.find((b) => b.id === 'gallery')).not.toHaveProperty('soon');
-    expect(menuStep(null, 'gallery')).toBe('gallery');
-    expect(menuStep('gallery', 'close')).toBeNull();
+    expect(menuStep(null, 'gallery')).toBe('galleryPick');
     const html = renderToStaticMarkup(
       createElement(MenuScreen, {
         pass: pass(),

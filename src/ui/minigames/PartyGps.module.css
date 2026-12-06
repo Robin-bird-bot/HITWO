@@ -346,3 +346,52 @@
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
+
+/*
+ * The Gallery's STOP (49-tutorial-gallery-and-rewards.md, section 2): the side
+ * buttons are real buttons while a game plays. On hover a button lights up
+ * and a small tag says STOP, turned to read upright on the turned device.
+ */
+.stop {
+  z-index: 2;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    background 0.12s,
+    box-shadow 0.12s;
+}
+
+.stop:hover,
+.stop:focus-visible {
+  outline: none;
+  background: #e5624a;
+  box-shadow:
+    0 0 calc(var(--u) * 22px) rgba(229, 98, 74, 0.9),
+    0 calc(var(--u) * 3px) 0 rgba(0, 0, 0, 0.5);
+}
+
+.stopTag {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  padding: calc(var(--u) * 4px) calc(var(--u) * 8px);
+  font: 700 calc(var(--u) * 20px) var(--font-lcd);
+  letter-spacing: 0.12em;
+  color: #fff6e4;
+  white-space: nowrap;
+  background: #2b2520;
+  border: calc(var(--u) * 2px) solid #e5624a;
+  opacity: 0;
+  pointer-events: none;
+  /* Beside the button, turned back to read upright on the turned GPS. */
+  transform: translate(calc(var(--u) * 46px), -50%) rotate(-90deg)
+    translate(0, calc(var(--u) * -40px));
+  transition: opacity 0.12s;
+}
+
+.stop:hover .stopTag,
+.stop:focus-visible .stopTag {
+  opacity: 1;
+}
