@@ -1,0 +1,259 @@
+/**
+ * Past Hikes (51-past-hikes-pop-up-shops-and-trail-signs.md, sections 1.2
+ * and 1.3): every finished hike, kept on its pass the moment it ends, with
+ * enough to show its board and play its end screen again.
+ *
+ * Pure, like `passes.ts`: a hike's record from its state, a stored list read
+ * leniently, and the device's older list (`recordHike`'s, from before Past
+ * Hikes) for the hikes no pass has.
+ */
+import { BALANCE } from '../config/balance';
+import { DEFAULT_DIFFICULTY, DIFFICULTY } from '../config/difficulty';
+import { BIOME_IDS, biome } from '../content/biomes';
+import { hikerColor } from '../content/characters';
+import type { BiomeId, GameState, Hiker } from '../engine';
+import { runBiomes } from '../engine/run';
+import { hikeScore, rowName, type RowId } from '../engine/score';
+import type { Family } from '../engine/types';
+
+/** The summit's look, by the run's Biome 3 (Hike Abandoned has its own). */
+export type SummitLookId = 'alpine' | 'lava' | 'glacier';
+
+export interface PastHikeRow {
+  id: RowId;
+  name: string;
+  /** "41/48 ×1.9", "96 / 75", "−2". */
+  shown: string;
+  letter: string | null;
+  /** Injuries and hikers abandoned: the value shows in pale red. */
+  penalty?: true;
+}
+
+export interface PastHiker {
+  id: string;
+  name: string;
+  family: Family;
+  /** Their party color. */
+  color: string;
+  /** Who they are (for the title's sprites). */
+  characterId?: string;
+  /** They left the hike (LEFT THE HIKE under their portrait). */
+  left?: true;
+}
+
+export interface PastHike {
+  seed: number;
+  /** When it ended (ISO date and time). */
+  ended: string;
+  /** The difficulty's name ("Medium"). */
+  difficulty: string;
+  /** The run's biomes. */
+  biomes: BiomeId[];
+  /** How many of them the party reached. */
+  reached: number;
+  day: number;
+  /** Summit Reached, or Hike Abandoned. */
+  summit: boolean;
+  /** The run's peak ("Mount Jefferson"). */
+  peak: string;
+  look: SummitLookId;
+  card: { rows: PastHikeRow[]; overall: string; average: number; partial: boolean };
+  party: PastHiker[];
+  /** Kept on this device before Past Hikes: no party, peak or day. */
+  older?: true;
+}
+
+/** The summit's look by the run's Biome 3. */
+export function summitLookFor(state: GameState): SummitLookId {
+  const last = runBiomes(state).at(-1);
+  return last === 'lavaLands' ? 'lava' : last === 'glacierFields' ? 'glacier' : 'alpine';
+}
+
+/** The run's peak, by its Biome 3. */
+export function peakOf(state: GameState): string {
+  const last = runBiomes(state).at(-1);
+  return (last && biome(last).summitName) ?? 'The Summit';
+}
+
+/** A finished hike's record: its score, where it went, and who hiked it. */
+export function pastHikeOf(state: GameState, ended: string): PastHike {
+  const score = hikeScore(state);
+  return {
+    seed: state.seed,
+    ended,
+    difficulty: DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY].name,
+    biomes: [...runBiomes(state)],
+    reached: Math.min(runBiomes(state).length, state.sectionIndex + 1),
+    day: state.day,
+    summit: !!state.summit,
+    peak: peakOf(state),
+    look: summitLookFor(state),
+    card: {
+      rows: score.rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        shown: r.shown,
+        letter: r.letter,
+        ...(r.penalty ? { penalty: true as const } : {}),
+      })),
+      overall: score.overall,
+      average: score.average,
+      partial: score.partial,
+    },
+    party: state.hikers.map(pastHikerOf),
+  };
+}
+
+/** A hiker as Past Hikes keeps them: enough for the title's sprites and their portrait. */
+export function pastHikerOf(h: Hiker): PastHiker {
+  return {
+    id: h.id,
+    name: h.name,
+    family: h.family,
+    color: hikerColor(h),
+    ...(h.characterId ? { characterId: h.characterId } : {}),
+    ...(h.status === 'abandoned' ? { left: true as const } : {}),
+  };
+}
+
+/** Adds a hike, newest first, once per seed, keeping the newest [50]. The same list if it's there. */
+export function addPastHike(list: readonly PastHike[], hike: PastHike): PastHike[] {
+  if (list.some((h) => h.seed === hike.seed)) return list as PastHike[];
+  return [hike, ...list].slice(0, BALANCE.ui.pastHikes.max);
+}
+
+// ------------------------------------------------------------- reading
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown, or = ''): string => (typeof v === 'string' ? v : or);
+const num = (v: unknown, or = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : or);
+const ROW_IDS: readonly RowId[] = [
+  'challenges',
+  'caps',
+  'crafted',
+  'level',
+  'days',
+  'injuries',
+  'abandoned',
+];
+const FAMILIES: readonly Family[] = ['human', 'dog', 'cat', 'plush'];
+const LOOKS: readonly SummitLookId[] = ['alpine', 'lava', 'glacier'];
+const isBiome = (v: unknown): v is BiomeId =>
+  typeof v === 'string' && (BIOME_IDS as readonly string[]).includes(v);
+
+function rowFrom(v: unknown, summit: boolean): PastHikeRow | null {
+  if (!isRecord(v) || !ROW_IDS.includes(v.id as RowId)) return null;
+  const id = v.id as RowId;
+  return {
+    id,
+    name: str(v.name) || rowName(id, summit),
+    shown: str(v.shown),
+    letter: typeof v.letter === 'string' ? v.letter : null,
+    ...(v.penalty === true ? { penalty: true as const } : {}),
+  };
+}
+
+function hikerFrom(v: unknown): PastHiker | null {
+  if (!isRecord(v) || typeof v.id !== 'string') return null;
+  return {
+    id: v.id,
+    name: str(v.name, v.id),
+    family: FAMILIES.includes(v.family as Family) ? (v.family as Family) : 'human',
+    color: str(v.color, '#C9C2B2'),
+    ...(typeof v.characterId === 'string' ? { characterId: v.characterId } : {}),
+    ...(v.left === true ? { left: true as const } : {}),
+  };
+}
+
+function hikeFrom(v: unknown): PastHike | null {
+  if (!isRecord(v) || typeof v.seed !== 'number') return null;
+  const card = isRecord(v.card) ? v.card : {};
+  const summit = v.summit === true;
+  const biomes = Array.isArray(v.biomes) ? v.biomes.filter(isBiome) : [];
+  return {
+    seed: v.seed,
+    ended: str(v.ended, new Date(0).toISOString()),
+    difficulty: str(v.difficulty, 'Medium'),
+    biomes,
+    reached: Math.max(0, Math.min(biomes.length, Math.round(num(v.reached, biomes.length)))),
+    day: Math.max(0, Math.round(num(v.day))),
+    summit,
+    peak: str(v.peak, 'The Summit'),
+    look: LOOKS.includes(v.look as SummitLookId) ? (v.look as SummitLookId) : 'alpine',
+    card: {
+      rows: Array.isArray(card.rows)
+        ? card.rows.map((r) => rowFrom(r, summit)).filter((r): r is PastHikeRow => !!r)
+        : [],
+      overall: str(card.overall, 'F'),
+      average: num(card.average),
+      partial: card.partial === true,
+    },
+    party: Array.isArray(v.party) ? v.party.map(hikerFrom).filter((h): h is PastHiker => !!h) : [],
+    ...(v.older === true ? { older: true as const } : {}),
+  };
+}
+
+/** A stored list, read leniently: a pass from before Past Hikes has none. */
+export function readPastHikes(v: unknown): PastHike[] {
+  if (!Array.isArray(v)) return [];
+  const out: PastHike[] = [];
+  for (const h of v.map(hikeFrom)) {
+    if (h && !out.some((o) => o.seed === h.seed)) out.push(h);
+  }
+  return out.slice(0, BALANCE.ui.pastHikes.max);
+}
+
+// ------------------------------------------------------------- the device's older list
+
+/** `recordHike`'s list on this device (43-phase-12f.md, section 11, "Kept"): the last 50 hikes. */
+export const HISTORY_KEY = 'hike-in-the-woods/hike-history';
+
+export interface HikeRecord {
+  seed: number;
+  date: string;
+  difficulty: string;
+  biomes: string[];
+  rows: { id: string; shown: string; letter: string | null }[];
+  overall: string;
+  summit: boolean;
+}
+
+/**
+ * The device's records whose seed no pass has (section 1.2): "On this
+ * device, from before Past Hikes", newest first. Without their party, peak
+ * or day, they show the board only.
+ */
+export function olderHikes(history: unknown, onPasses: ReadonlySet<number>): PastHike[] {
+  if (!Array.isArray(history)) return [];
+  const out: PastHike[] = [];
+  for (const v of history) {
+    if (!isRecord(v) || typeof v.seed !== 'number' || onPasses.has(v.seed)) continue;
+    if (out.some((o) => o.seed === v.seed)) continue;
+    const summit = v.summit === true;
+    const biomes = Array.isArray(v.biomes) ? v.biomes.filter(isBiome) : [];
+    const date = str(v.date);
+    out.push({
+      seed: v.seed,
+      ended: /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T12:00:00.000Z` : new Date(0).toISOString(),
+      difficulty: str(v.difficulty, 'Medium'),
+      biomes,
+      reached: biomes.length,
+      day: 0,
+      summit,
+      peak: '',
+      look: 'alpine',
+      card: {
+        rows: Array.isArray(v.rows)
+          ? v.rows.map((r) => rowFrom(r, summit)).filter((r): r is PastHikeRow => !!r)
+          : [],
+        overall: str(v.overall, 'F'),
+        average: 0,
+        partial: false,
+      },
+      party: [],
+      older: true,
+    });
+  }
+  return out.reverse();
+}

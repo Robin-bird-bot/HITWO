@@ -232,6 +232,15 @@ const ICONS = {
       <rect x="7" y="18.6" width="10" height="1.4" rx="0.7" fill={IB} />
     </>
   ),
+  // Past Hikes (51-past-hikes-pop-up-shops-and-trail-signs.md, section 1.3): a
+  // peak with a flag over a score line (the mock-up's drawing).
+  past: (
+    <g fill="none" stroke="currentColor" strokeWidth="2" {...round}>
+      <path d="M2.5 20 L9 9 L13 15 L15.5 12 L21.5 20 Z" />
+      <path d="M9 9 V3 L13 4.5 L9 6" />
+      <path d="M6 17h4M14 17h3" />
+    </g>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type MenuIconName = keyof typeof ICONS;

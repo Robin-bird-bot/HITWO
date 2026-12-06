@@ -185,15 +185,15 @@ describe('46 test 4: a hike’s end is recorded once', () => {
   it('records the end once, and once more never; summits only with the summit', () => {
     const game = fixtureGame();
     let pass = recordStart(pass0(), 0, game, NOW);
-    expect(recordEnd(pass, 0, game)).toBe(pass); // not over yet
+    expect(recordEnd(pass, 0, game, NOW)).toBe(pass); // not over yet
     const ended = over(game);
-    pass = recordEnd(pass, 0, ended);
+    pass = recordEnd(pass, 0, ended, NOW);
     expect(pass.record).toMatchObject({ hikes: 1, finished: 1, summits: 0 });
     expect(pass.slots[0]).toMatchObject({ over: true, recorded: true });
-    expect(recordEnd(pass, 0, ended)).toBe(pass);
+    expect(recordEnd(pass, 0, ended, NOW)).toBe(pass);
 
     let two = recordStart(pass, 1, game, NOW);
-    two = recordEnd(two, 1, over(game, true));
+    two = recordEnd(two, 1, over(game, true), NOW);
     expect(two.record).toMatchObject({ hikes: 2, finished: 2, summits: 1 });
   });
 
@@ -224,8 +224,8 @@ describe('46 test 4: a hike’s end is recorded once', () => {
     const lowScore = hikeScore(low).average;
     const highScore = hikeScore(high).average;
     expect(highScore).toBeGreaterThan(lowScore);
-    let pass = recordEnd(recordStart(pass0(), 0, game, NOW), 0, high);
-    pass = recordEnd(recordStart(pass, 1, game, NOW), 1, low);
+    let pass = recordEnd(recordStart(pass0(), 0, game, NOW), 0, high, NOW);
+    pass = recordEnd(recordStart(pass, 1, game, NOW), 1, low, NOW);
     expect(pass.record.best).toEqual({ average: highScore, letter: hikeScore(high).overall });
   });
 
@@ -235,13 +235,13 @@ describe('46 test 4: a hike’s end is recorded once', () => {
     const first = over(game);
     first.sectionIndex = 1;
     first.section.biome = 'borealForest';
-    let pass = recordEnd(recordStart(pass0(), 0, game, NOW), 0, first);
+    let pass = recordEnd(recordStart(pass0(), 0, game, NOW), 0, first, NOW);
     expect(pass.record.biomes).toEqual(['meadow', 'borealForest']);
     expect(pass.record.lastBiome).toBe('borealForest');
     const second = over({ ...game, runBiomes: ['meadow', 'marshland', 'alpine'] });
     second.sectionIndex = 2;
     second.section.biome = 'alpine';
-    pass = recordEnd(recordStart(pass, 1, game, NOW), 1, second);
+    pass = recordEnd(recordStart(pass, 1, game, NOW), 1, second, NOW);
     expect(pass.record.biomes).toEqual(['meadow', 'borealForest', 'marshland', 'alpine']);
   });
 });

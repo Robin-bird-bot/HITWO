@@ -121,6 +121,26 @@ function ratioRow(value: number, perfect: number, plus: number): { pts: number; 
   return { pts, letter };
 }
 
+/** Each row's name. Days is "Days on the trail" on a hike that ended early. */
+export function rowName(id: RowId, reachedSummit: boolean): string {
+  switch (id) {
+    case 'challenges':
+      return 'Challenges passed';
+    case 'caps':
+      return 'Caps collected';
+    case 'crafted':
+      return 'Items crafted';
+    case 'level':
+      return 'Party level';
+    case 'days':
+      return reachedSummit ? 'Days' : 'Days on the trail';
+    case 'injuries':
+      return 'Injuries sustained';
+    case 'abandoned':
+      return 'Hikers abandoned';
+  }
+}
+
 /** The score card for a tally (the prototype's `scoreHike`, the same rules and numbers). */
 export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
   const rows = Math.max(1, o.trailRows);
@@ -132,7 +152,7 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
   const z = Math.min(S.challenges.zCap, t.faced / route);
   out.push({
     id: 'challenges',
-    name: 'Challenges passed',
+    name: rowName('challenges', o.reachedSummit),
     shown: `${t.passes}/${t.attempts} ×${z.toFixed(1)}`,
     ...ratioRow(rate * z, S.challenges.perfect, S.challenges.plus),
   });
@@ -141,7 +161,7 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
   const capsPlus = Math.round(S.caps.plus * rows);
   out.push({
     id: 'caps',
-    name: 'Caps collected',
+    name: rowName('caps', o.reachedSummit),
     shown: `${t.capsGained} / ${capsP}`,
     ...ratioRow(t.capsGained, capsP, capsPlus),
   });
@@ -150,7 +170,7 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
   const craftPlus = Math.round(S.crafted.plus * rows);
   out.push({
     id: 'crafted',
-    name: 'Items crafted',
+    name: rowName('crafted', o.reachedSummit),
     shown: `${t.crafted} / ${craftP}`,
     ...ratioRow(t.crafted, craftP, craftPlus),
   });
@@ -158,7 +178,7 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
   const levelP = Math.max(1, Math.round(S.level.perfect * rows));
   out.push({
     id: 'level',
-    name: 'Party level',
+    name: rowName('level', o.reachedSummit),
     shown: `${t.partyLevel} / ${levelP}`,
     ...ratioRow(t.partyLevel, levelP, levelP + S.level.plusExtra),
   });
@@ -169,7 +189,7 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
     const pts = (100 * daysP) / Math.max(1, t.days);
     out.push({
       id: 'days',
-      name: 'Days',
+      name: rowName('days', true),
       shown: `${t.days} / ${daysP}`,
       pts,
       letter: t.days <= daysPlus ? 'P+' : t.days <= daysP ? 'P' : letterFor(pts),
@@ -178,7 +198,7 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
     // A hike that ended early: how long it lasted, with no letter, not counted.
     out.push({
       id: 'days',
-      name: 'Days on the trail',
+      name: rowName('days', false),
       shown: `${t.days}`,
       pts: null,
       letter: null,
@@ -189,7 +209,7 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
   const injury: Letter = S.injuries.find(([, most]) => perHiker <= most)?.[0] ?? 'F';
   out.push({
     id: 'injuries',
-    name: 'Injuries sustained',
+    name: rowName('injuries', o.reachedSummit),
     shown: t.injuries ? `−${t.injuries}` : '0',
     pts: S.letterPoints[injury],
     letter: injury,
@@ -199,7 +219,7 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
   const gone: Letter = S.abandoned[t.abandoned] ?? 'F';
   out.push({
     id: 'abandoned',
-    name: 'Hikers abandoned',
+    name: rowName('abandoned', o.reachedSummit),
     shown: t.abandoned ? `−${t.abandoned}` : '0',
     pts: S.letterPoints[gone],
     letter: gone,

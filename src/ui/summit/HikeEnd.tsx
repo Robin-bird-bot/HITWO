@@ -13,7 +13,7 @@ import type { GameState } from '../../engine';
 import { hikeScore } from '../../engine/score';
 import { SafeBoard } from './SafeBoard';
 import { SummitBoundary } from './SummitBoundary';
-import { summitWords } from './summitParty';
+import { summitViewOf, summitWords } from './summitParty';
 import { previewCard, recordHike, type SummitPreview } from './summitPreview';
 import { SummitScreen } from './SummitScreen';
 
@@ -33,10 +33,11 @@ export function HikeEnd(props: EndProps) {
 
 function HikeEndScreen({ state, onNewHike, onTitle }: EndProps) {
   const score = useMemo(() => hikeScore(state), [state]);
+  const view = useMemo(() => summitViewOf(state), [state]);
   useEffect(() => recordHike(state, score), [state, score]);
   return (
     <SummitScreen
-      state={state}
+      view={view}
       card={score}
       abandoned={!state.summit}
       partial={score.partial}
@@ -59,7 +60,7 @@ function SafeHikeEnd({ state, onNewHike, onTitle }: EndProps) {
   useEffect(() => {
     if (score) recordHike(state, score);
   }, [state, score]);
-  const { title, sub, difficulty } = summitWords(state, state.day, abandoned);
+  const { title, sub, difficulty } = summitWords(summitViewOf(state), abandoned);
   return (
     <SafeBoard
       card={score}
@@ -85,7 +86,8 @@ export function PreviewEnd({
   onClose(): void;
 }) {
   const { card, day } = previewCard(state, preview);
-  const { title, sub, difficulty } = summitWords(state, day, preview.abandoned);
+  const view = summitViewOf(state, day);
+  const { title, sub, difficulty } = summitWords(view, preview.abandoned);
   return (
     <SummitBoundary
       fallback={
@@ -101,9 +103,8 @@ export function PreviewEnd({
       }
     >
       <SummitScreen
-        state={state}
+        view={view}
         card={card}
-        day={day}
         abandoned={preview.abandoned}
         onTitle={onClose}
         onClose={onClose}
