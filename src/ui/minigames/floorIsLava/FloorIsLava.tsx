@@ -26,12 +26,13 @@ import { g, RED } from '../../../minigames/greens';
 import { MAGMA } from '../../../minigames/palette';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { useDemoBot, useDemoMode } from '../demo';
-import ui from '../gpsUi.module.css';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
+import { coarsePointer } from '../shell/coarse';
 import { GameShell, Scene } from '../shell/GameShell';
 import { MagmaPattern } from '../shell/MagmaPattern';
+import { Pad } from '../shell/Pad';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import { PixelLayer } from '../shell/PixelLayer';
 import { chunkyByFeet, pxPath } from '../shell/pixelPlacement';
@@ -56,46 +57,6 @@ import {
 const FL = BALANCE.minigames.floorIsLava;
 const TOP = 22;
 const VIEW = 172;
-
-const coarse = () =>
-  typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
-
-/** An on-screen button for a phone: held (◀ ▶) or tapped (JUMP). */
-function Pad({
-  label,
-  x,
-  onDown,
-  onUp,
-}: {
-  label: string;
-  x: number;
-  onDown(): void;
-  onUp?(): void;
-}) {
-  return (
-    <button
-      type="button"
-      className={ui.button}
-      onPointerDown={(e) => {
-        e.stopPropagation();
-        onDown();
-      }}
-      onPointerUp={onUp}
-      onPointerLeave={onUp}
-      style={{
-        position: 'absolute',
-        left: x,
-        top: 172,
-        width: 34,
-        height: 18,
-        fontSize: 7,
-        opacity: 0.85,
-      }}
-    >
-      {label}
-    </button>
-  );
-}
 
 /**
  * A spiked ledge's spikes: pixel teeth `up` (0 to 1) of the way out, red once
@@ -142,7 +103,7 @@ function RockLedge({
 
 export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [phone] = useState(coarse);
+  const [phone] = useState(coarsePointer);
   const [game, setGame] = useState(() =>
     newFloorIsLava(
       { tier, ...(typeof settings.height === 'number' ? { height: settings.height } : {}) },
