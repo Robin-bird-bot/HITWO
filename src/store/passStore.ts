@@ -7,6 +7,7 @@
  * codes.
  */
 import type { GameState, LoadResult } from '../engine';
+import type { ClassId } from '../engine/types';
 import type { StorageLike } from './autosave';
 import type { GameStoreHooks, SlotRef } from './gameStore';
 import { openSeen, playedGame, revealedKeys, type OpenSeen } from './metGames';
@@ -19,6 +20,7 @@ import {
   meetGame,
   seeCards,
   unlockHiker,
+  setTeamBuilds,
   putPass,
   readPasses,
   readSlotText,
@@ -73,6 +75,8 @@ export interface PassStore {
   clearSlot(passId: string, slot: SlotIndex): void;
   /** A key opened a Locked hiker on this pass (49, section 3.3). */
   unlockHiker(passId: string, hikerId: string): void;
+  /** The Team Builder's CUSTOM lineups changed (49, section 4.2). */
+  setTeamBuilds(passId: string, builds: readonly (readonly (ClassId | null)[])[]): void;
   /** The game store's hooks: they keep the record. */
   readonly gameHooks: GameStoreHooks;
 }
@@ -178,6 +182,9 @@ export function createPassStore({
     },
     unlockHiker(passId, hikerId) {
       update(passId, (p) => unlockHiker(p, hikerId));
+    },
+    setTeamBuilds(passId, builds) {
+      update(passId, (p) => setTeamBuilds(p, builds));
     },
     peekSlot(passId, slot) {
       const text = readSlotText(storage, passId, slot);

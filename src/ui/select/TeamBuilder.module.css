@@ -1,0 +1,256 @@
+/*
+ * The Team Builder window (49-tutorial-gallery-and-rewards.md, section 4.2).
+ * Stage pixels, inside a 1360 × 920 parchment box.
+ */
+
+/* Holds the window; a spot's card dropped anywhere off a spot empties it. */
+.offLayer {
+  display: contents;
+}
+
+.body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 10px;
+}
+
+.label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: #6b5b49;
+}
+
+/* ── YOUR TEAM ── */
+
+.yours {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 34px;
+  align-items: center;
+}
+
+.yours .label {
+  grid-column: 1 / -1;
+}
+
+.bigSpots {
+  display: flex;
+  gap: 16px;
+}
+
+.pick {
+  justify-self: start;
+  height: 64px;
+  padding: 0 30px;
+  font-size: 26px;
+}
+
+/* ── A spot (big or small) ── */
+
+.spot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 3px dashed rgba(43, 37, 32, 0.35);
+  border-radius: 10px;
+  background: rgba(43, 37, 32, 0.05);
+  transition:
+    box-shadow 0.12s,
+    border-color 0.12s;
+}
+
+.spot.big {
+  width: 150px;
+  height: 172px;
+}
+
+.spot.small {
+  width: 106px;
+  height: 62px;
+}
+
+.spot:has(> .card) {
+  border-color: transparent;
+  background: none;
+}
+
+.spot[data-draggable] {
+  cursor: grab;
+}
+
+.spot[data-drop='ok'] {
+  border-color: #2e7d6b;
+  box-shadow: 0 0 0 3px rgba(46, 125, 107, 0.25);
+}
+
+.spot[data-drop='hover'] {
+  border-color: #2e7d6b;
+  border-style: solid;
+  box-shadow: 0 0 0 5px rgba(46, 125, 107, 0.45);
+}
+
+.any {
+  font-family: var(--font-lcd);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  color: rgba(43, 37, 32, 0.5);
+}
+
+/* The × on a filled spot. */
+.clear {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  z-index: 1;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  font: 400 18px/1 var(--font-slab);
+  color: #2b2520;
+  background: #f6eedb;
+  border: 2px solid #2b2520;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.spot.big .clear {
+  width: 32px;
+  height: 32px;
+  font-size: 22px;
+}
+
+.clear:hover,
+.clear:focus-visible {
+  background: #fff6e4;
+  outline: none;
+}
+
+/* ── A class card ── */
+
+.card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  color: var(--ink);
+  background: var(--c);
+  border: 3px solid #2b2520;
+  border-radius: 9px;
+  box-shadow: 0 3px 0 #2b2520;
+  font-family: var(--font-lcd);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  user-select: none;
+}
+
+.card.big {
+  width: 150px;
+  height: 172px;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 19px;
+}
+
+.card.small {
+  width: 106px;
+  height: 62px;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.card.strip {
+  width: 118px;
+  height: 54px;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+
+.cardName {
+  white-space: nowrap;
+}
+
+/* ── The lineups ── */
+
+.lineups {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 28px;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 10px;
+  border: 3px solid transparent;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: rgba(43, 37, 32, 0.06);
+}
+
+.row:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 2px;
+}
+
+/* The ringed lineup: the big spots show it. */
+.row[data-ringed] {
+  border-color: #c1502e;
+  background: rgba(193, 80, 46, 0.08);
+}
+
+.rowName {
+  width: 132px;
+  flex: none;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: #2b2520;
+}
+
+.rowSpots {
+  display: flex;
+  gap: 8px;
+}
+
+/* ── The classes ── */
+
+.strip {
+  display: grid;
+  grid-template-columns: repeat(10, 118px);
+  gap: 8px 10px;
+}
+
+.stripCard {
+  display: block;
+  cursor: grab;
+}
+
+.stripCard:hover .card {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 0 #2b2520;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stripCard:hover .card {
+    transform: none;
+  }
+}

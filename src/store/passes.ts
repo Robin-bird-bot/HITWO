@@ -23,6 +23,7 @@ import {
   type LoadResult,
 } from '../engine';
 import { runBiomes } from '../engine/run';
+import { CLASS_IDS, type ClassId } from '../engine/types';
 import { hikeScore } from '../engine/score';
 import { AUTOSAVE_KEY, loadAutosave, type StorageLike } from './autosave';
 
@@ -82,6 +83,11 @@ export interface PassRecord {
    * and-rewards.md, section 3.1). The six open from the start aren't listed.
    */
   unlocked: string[];
+  /**
+   * The Team Builder's four CUSTOM lineups (49, section 4.2): 4 rows of 4
+   * spots, each a class or blank (any class).
+   */
+  teamBuilds: (ClassId | null)[][];
 }
 
 export type Slots = [SlotInfo | null, SlotInfo | null, SlotInfo | null];
@@ -229,6 +235,8 @@ export function normalizePass(v: unknown): TrailPass | null {
       unlocked: Array.isArray(r.unlocked)
         ? [...new Set(r.unlocked.filter((g): g is string => typeof g === 'string'))]
         : [],
+      // Passes from before the Team Builder have four empty lineups.
+      teamBuilds: readTeamBuilds(r.teamBuilds),
     },
     caps: { gold: num(caps.gold), prism: num(caps.prism) },
     patches: Array.isArray(v.patches)
@@ -315,6 +323,7 @@ const freshRecord = (): PassRecord => ({
   metGames: [],
   seenCards: [],
   unlocked: [],
+  teamBuilds: readTeamBuilds(undefined),
 });
 
 export type PassResult =
@@ -560,6 +569,28 @@ export const passHikerIds = (pass: WithUnlocks): string[] =>
 export function unlockHiker(pass: TrailPass, hikerId: string): TrailPass {
   if (pass.record.unlocked.includes(hikerId)) return pass;
   return { ...pass, record: { ...pass.record, unlocked: [...pass.record.unlocked, hikerId] } };
+}
+
+/** The Team Builder's lineups: always 4 × 4, read leniently (an unknown class is blank). */
+export function readTeamBuilds(v: unknown): (ClassId | null)[][] {
+  const rows: unknown[] = Array.isArray(v) ? v : [];
+  return Array.from({ length: 4 }, (_, r) => {
+    const row: unknown[] = Array.isArray(rows[r]) ? (rows[r] as unknown[]) : [];
+    return Array.from({ length: 4 }, (_, s) => {
+      const c = row[s];
+      return typeof c === 'string' && (CLASS_IDS as readonly string[]).includes(c)
+        ? (c as ClassId)
+        : null;
+    });
+  });
+}
+
+/** The Team Builder's CUSTOM lineups changed (49, section 4.2). */
+export function setTeamBuilds(
+  pass: TrailPass,
+  builds: readonly (readonly (ClassId | null)[])[],
+): TrailPass {
+  return { ...pass, record: { ...pass.record, teamBuilds: readTeamBuilds(builds) } };
 }
 
 /** How many of the pass's slots hold a hike. */

@@ -28,6 +28,7 @@ import { CraftingMockup } from './ui/mockup/CraftingMockup';
 import { StationExtrasMockup } from './ui/mockup/StationExtrasMockup';
 import { HikerCardsMockup } from './ui/mockup/HikerCardsMockup';
 import { HikerSelect, type Selection } from './ui/select/HikerSelect';
+import { EMPTY_BUILDS } from './ui/select/teamBuilder';
 import { selectionOf } from './ui/select/selection';
 import { PackingBackdrop, PackingScreen } from './ui/packing/PackingScreen';
 import { useSkipPacking } from './ui/debug/testingSettings';
@@ -259,6 +260,11 @@ function Screens() {
               unlocked: active?.record.unlocked ?? [],
               dev: debugEnabled(),
               onUnlock: (id) => active && passStore.unlockHiker(active.id, id),
+            }}
+            team={{
+              // The Team Builder's CUSTOM lineups (49, section 4.2).
+              builds: active?.record.teamBuilds ?? EMPTY_BUILDS,
+              onSave: (builds) => active && passStore.setTeamBuilds(active.id, builds),
             }}
             onStart={(hikers, picked) => {
               setSelection(picked);

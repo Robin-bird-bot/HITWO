@@ -22,6 +22,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { HikerId, ResourceId } from '../../engine';
+import type { ClassId } from '../../engine/types';
 
 /**
  * What's being dragged: a hiker, a bag item or resource from a pack, a shop
@@ -42,7 +43,13 @@ export type DragPayload =
   | { kind: 'levelOption'; option: number; placed?: true }
   | { kind: 'item'; hikerId: HikerId; itemUid: string }
   | { kind: 'resource'; hikerId: HikerId; resource: ResourceId }
-  | { kind: 'offer'; offerId: string };
+  | { kind: 'offer'; offerId: string }
+  /**
+   * The Team Builder's class card (49-tutorial-gallery-and-rewards.md,
+   * section 4.2): from the classes strip, or `from` a lineup's spot ("yours:2",
+   * "premade:1:3", "custom:0:2").
+   */
+  | { kind: 'class'; cls: ClassId; from?: string };
 
 /** How far (screen pixels) the pointer moves before a press becomes a drag. */
 export const DRAG_START = 6;
