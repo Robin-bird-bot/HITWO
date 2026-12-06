@@ -64,7 +64,7 @@ import { useTinted } from './tint';
 import { useDemoBot, useDemoMode } from '../demo';
 import styles from './Dodge.module.css';
 import { stripOrder } from '../quick/strip';
-import { MAGMA_TILE } from '../shell/magma';
+import { HOT_FLOOR_PX, HOT_FLOOR_TILE } from '../shell/magma';
 
 const D = BALANCE.minigames.dodge;
 const FIXED = 1 / 120;
@@ -333,7 +333,12 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
             top: boxTop,
             width: box.w,
             height: box.h,
-            ...(game.hot ? { backgroundImage: `url(${MAGMA_TILE})` } : {}),
+            ...(game.hot
+              ? {
+                  backgroundImage: `url(${HOT_FLOOR_TILE})`,
+                  backgroundSize: `${HOT_FLOOR_PX}px ${HOT_FLOOR_PX}px`,
+                }
+              : {}),
           }}
         >
           <div className={styles.inside} style={{ left: -boxLeft, top: -boxTop }}>

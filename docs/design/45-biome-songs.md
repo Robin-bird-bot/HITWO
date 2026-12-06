@@ -7,8 +7,8 @@ Wyatt made songs for five biomes in Suno, each with a Day and a Night version, p
 | Piece | Song (Wyatt's title) | Plays | Versions | Files |
 | --- | --- | --- | --- | --- |
 | `title` | Forest Loop | The title screen | `main` | `title` |
-| `borealForest` | Forest Loop (1) and (2) | The Boreal Forest, and the slot's biomes without their own song (the Painted Hills, the Autumn Hardwoods) | `day`, `night` | `boreal-forest-day`, `boreal-forest-night` |
-| `highDesert` | Sagebrush Serpent | The High Desert | `day`, `night` | `high-desert-day`, `high-desert-night` |
+| `borealForest` | Forest Loop (1) and (2) | The Boreal Forest, and the slot's biomes without their own song (the Autumn Hardwoods) | `day`, `night` | `boreal-forest-day`, `boreal-forest-night` |
+| `highDesert` | Sagebrush Serpent | The High Desert, and the Painted Hills (Dec 6 evening, `SHARES_SONG` in `audio/music.ts`; 51, section 8) | `day`, `night` | `high-desert-day`, `high-desert-night` |
 | `lavaLands` | Gentle Simmer | The Lava Lands | `day`, `night` | `lava-lands-day`, `lava-lands-night` |
 | `oregonCoast` | Pacific Harbor Shanty | The Oregon Coast | `day`, `night` | `oregon-coast-day`, `oregon-coast-night` |
 | `marshland` | Mist Cattails | The Marshland | `day`, `night` | `marshland-day`, `marshland-night` |
@@ -70,7 +70,7 @@ Each file plays its intro once and then loops between `loopStart` and `loopEnd`,
 1. The manifest has 23 pieces: the list in the test, minus `rainforest`, plus `title`, `borealForest`, `highDesert`, `lavaLands`, `oregonCoast` and `marshland`.
 2. Each new piece has its versions' files, and `loopEnd` > `loopStart`.
 3. The Boreal Forest, High Desert, Lava Lands, Oregon Coast and Marshland each play their own piece: `day` by day and `night` at night.
-4. The Painted Hills and the Autumn Hardwoods play `borealForest`; the Lake Country plays `meadow`; the Glacier Fields play `alpine`.
+4. The Autumn Hardwoods play `borealForest`; the Lake Country plays `meadow`; the Glacier Fields play `alpine`. The Painted Hills play `highDesert`, day and night (51, section 8).
 5. A weather song still wins: rain in the Oregon Coast plays `weatherRain`, and wind in the Boreal Forest falls back to `borealForest` when the wind song has no files.
 6. `{ place: 'title' }` plays `title` (the test that expected none changes).
 

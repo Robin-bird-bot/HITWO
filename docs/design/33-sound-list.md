@@ -1,6 +1,6 @@
 # Sound
 
-Every sound the game needs: where it plays, what it sounds like, and whether it's made. **410 sounds** (502 files, counting variations): **382 made**, **10 placeholders** (made, but a real recording would be better), **13 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
+Every sound the game needs: where it plays, what it sounds like, and whether it's made. **412 sounds** (506 files, counting variations): **384 made**, **10 placeholders** (made, but a real recording would be better), **13 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
 
 ## How the sound works
 - **Two families, like the art.** The trail side (menus, cards, the map) sounds organic: wood clicks, marimba, kalimba, paper, cloth. The TrailMate side (items, the packing machine, minigames) uses soft device bleeps.
@@ -180,6 +180,8 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | Sound | When it plays | What it sounds like | Status |
 | --- | --- | --- | --- |
 | `space.trailSign` | Landing on a Trail Sign. | Knock-knock on a wooden post. | Made |
+| `space.trailSign.reveal` | A hiker stands on a Trail Sign: its tiles light up (51, section 6). | The post's knock, then three little glockenspiel notes going up. | Made |
+| `space.trailSign.pop` | Each tile the Trail Sign shows, as its icon bounces in (51, section 6), one after another. | A soft cork pop with a tiny bell on top, a step higher each time. (3 variations) | Made |
 | `space.geoCache` | Landing on a Geocache. | A metal detector: TrailMate beeps that speed up, then a found chime. | Made |
 | `space.campsite` | Landing on a Campsite. | A fire catching, and a warm guitar-like chord. | Made |
 | `space.overlook` | Landing on an Overlook. | A gust of wind and a wide, airy chord that swells. | Made |
