@@ -79,5 +79,11 @@ export function switchChallenge(
     ...(card.alternative && card.alternative !== next ? { alternative: card.alternative } : {}),
     ...(version !== undefined ? { version } : {}),
   };
-  pushEvent(state, { kind: 'revealedCard', tileId, cardId: next, cause });
+  pushEvent(state, {
+    kind: 'revealedCard',
+    tileId,
+    cardId: next,
+    ...(version !== undefined ? { version } : {}),
+    cause,
+  });
 }

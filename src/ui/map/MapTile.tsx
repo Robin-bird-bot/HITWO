@@ -2,6 +2,7 @@ import { tierLabel } from '../../minigames/types';
 import { tileLabel } from '../../content/tileLabels';
 import { ASSETS, asset } from '../../config/assets';
 import { isAccomplished, isRevealed, type Tile, type TileNode } from '../../engine';
+import { nameFor } from '../../engine/challenges/minigame';
 import { CARDS, ITEMS } from '../../content';
 import { WONDER_BY_ID } from '../../content/wonders';
 import { Icon } from '../icons/Icon';
@@ -280,7 +281,11 @@ export function MapTile({
         />
       )}
       {showPlaced && !cardOut && tile.revealedCard?.hidden && !tile.visited && (
-        <PlacedName cardId={tile.revealedCard.cardId} alternative={tile.revealedCard.alternative} />
+        <PlacedName
+          cardId={tile.revealedCard.cardId}
+          alternative={tile.revealedCard.alternative}
+          version={tile.revealedCard.version}
+        />
       )}
 
       {tile.guess?.length && !tile.visited && onGuess ? (
@@ -503,6 +508,12 @@ function ScanBadge({ scan }: { scan: NonNullable<Tile['scan']> }) {
   );
 }
 
+/** A card's name on a tile: its version's own name when it has one (49, section 8.2). */
+function cardName(id: string, version?: number): string {
+  const card = CARDS[id];
+  return card ? nameFor(card, version) : id;
+}
+
 /**
  * A tile's known card: "Bear Country · Tier II" (or both of a Choice's), when
  * it's revealed, or picked and Goggle Maps is on.
@@ -512,7 +523,7 @@ function knownCard(tile: Tile, goggles: boolean): string | undefined {
   if (!c || (c.hidden && !goggles)) return undefined;
   const names = [c.cardId, c.alternative]
     .filter((id): id is string => !!id)
-    .map((id) => CARDS[id]?.name ?? id);
+    .map((id) => cardName(id, id === c.cardId ? c.version : undefined));
   return `${names.join(' or ')} · Tier ${tierLabel(c.shownTier ?? c.tier)}`;
 }
 
@@ -543,10 +554,18 @@ function describeTile(tile: Tile, label: string | null): string {
 
 /** A card revealed early on this tile (Old Firewatch Tower): tap it to read the card. */
 /** Settings → Testing → Show placed cards: the hidden card's name on its tile. */
-function PlacedName({ cardId, alternative }: { cardId: string; alternative?: string | undefined }) {
+function PlacedName({
+  cardId,
+  alternative,
+  version,
+}: {
+  cardId: string;
+  alternative?: string | undefined;
+  version?: number | undefined;
+}) {
   const names = [cardId, alternative]
     .filter((id): id is string => !!id)
-    .map((id) => CARDS[id]?.name ?? id);
+    .map((id) => cardName(id, id === cardId ? version : undefined));
   return (
     <span className={styles.placedName} {...tipProps(`Placed here: ${names.join(' or ')}`)}>
       {names.join(' / ')}

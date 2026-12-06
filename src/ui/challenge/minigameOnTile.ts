@@ -24,7 +24,12 @@ import {
   type PrepSpend,
 } from '../../engine';
 import { dodgeSpeeds, freePrepareSlots } from '../../engine/effects';
-import { minigameSettings, openMinigameCard, prepPack } from '../../engine/challenges/minigame';
+import {
+  minigameSettings,
+  nameFor,
+  openMinigameCard,
+  prepPack,
+} from '../../engine/challenges/minigame';
 import { MINIGAME_BY_ID } from '../../minigames/catalog';
 import type { Spent } from '../../minigames/prepare';
 import type { MinigameHiker, MinigameResult, Tier } from '../../minigames/types';
@@ -69,7 +74,8 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
   const opportunity = card.kind === 'opportunity';
   return {
     id: card.id,
-    name: card.name,
+    // The version's own name (Traffic Crossing…; 49, section 8.2).
+    name: nameFor(card, open.version),
     ...(opportunity ? { kind: 'opportunity' as const } : {}),
     tier,
     who: here.map((h) => h.name).join(', '),

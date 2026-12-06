@@ -7,7 +7,8 @@
  * - Each entry shows its gates and anything still waiting on a later phase.
  */
 import { useMemo, useState, type CSSProperties } from 'react';
-import { cardArt, wonderArt } from '../../config/assets';
+import { wonderArt } from '../../config/assets';
+import { cardPicture } from '../reveal/posterPath';
 import { BALANCE } from '../../config/balance';
 import { CARDS, CONDITIONS, RESOURCES } from '../../content';
 import { STARTING_PARTY } from '../../content/characters';
@@ -344,8 +345,8 @@ function Entry({ card, seed, luck, scale, hikers }: EntryProps) {
       data-off={notPlayableYet(card) ? '' : undefined}
     >
       <div className={styles.art}>
-        {card.art ? (
-          <img src={cardArt(card)} alt="" loading="lazy" width={960} height={540} />
+        {cardPicture(card) ? (
+          <img src={cardPicture(card)} alt="" loading="lazy" width={960} height={540} />
         ) : (
           <span>No art yet</span>
         )}

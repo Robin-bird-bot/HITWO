@@ -75,6 +75,11 @@ export const lose = (s: StatName, n: Amount, extra: Partial<Effect> = {}): Effec
 export const DESCRIPTION = 'Placeholder text';
 
 export type ChallengeInput = Omit<ChallengeDef, 'id' | 'kind' | 'description' | 'art'> & {
+  /**
+   * A card renamed to its poster's title keeps its old id (saves, passes and
+   * `seenCards` use it; 49-tutorial-gallery-and-rewards.md, section 8.2).
+   */
+  id?: string;
   kind?: 'challenge' | 'opportunity';
   art?: boolean;
 };
@@ -95,7 +100,7 @@ export function ch(input: ChallengeInput): ChallengeDef {
     // Every challenge and Trial has art (Nov 6 update).
     art: true,
     ...input,
-    id: slug(input.name),
+    id: input.id ?? slug(input.name),
     description: DESCRIPTION,
     descriptionPlaceholder: true,
   } as ChallengeDef;

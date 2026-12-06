@@ -218,9 +218,9 @@ describe('the minigame list', () => {
         [
           ['Trail Blocks', 'ready'],
           ['Sleeping Bear', 'ready'],
-          ['Whackoon', 'ready'],
+          ['Whaccoon!', 'ready'],
           ['Trail Blazes', 'ready'],
-          ['Size Up', 'ready'],
+          ['Size-Match', 'ready'],
           ['Fly Swatter', 'ready'],
           ['Fly Block', 'ready'],
           ['Squirrel Theft', 'ready'],

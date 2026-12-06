@@ -30,6 +30,7 @@ import { tierLabel } from '../../minigames/types';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { useStage } from '../stage/StageContext';
 import { Poster } from './Poster';
+import { ribbonFontPx } from './ribbonFit';
 import {
   backColors,
   backFile,
@@ -41,6 +42,7 @@ import {
   revealFrame,
   revealKey,
   revealPress,
+  ribbonTone,
   stingFor,
   tierOf,
   type Cue,
@@ -111,8 +113,8 @@ function Bang({ kind, tier }: { kind: RevealKind; tier: number }) {
 
 /** The face-up card: the poster in a cream frame, the name in a ribbon, the tier numeral. */
 export function CardFace({ card }: { card: RevealCard }) {
-  const c = backColors(card.kind, card.tier);
-  const tone = tierOf(card.tier) >= 4 ? c.line : c.bg;
+  const tone = ribbonTone(card.kind, card.tier);
+  const name = card.name.toUpperCase();
   return (
     <div className={styles.face} style={{ '--tone': tone } as CSSProperties}>
       <div className={styles.posterBox}>
@@ -127,7 +129,9 @@ export function CardFace({ card }: { card: RevealCard }) {
       <span className={styles.numeral}>{tierLabel(card.tier)}</span>
       {card.badge && <span className={styles.badge}>{card.badge}</span>}
       <span className={styles.ribbon}>
-        <span className={styles.ribbonText}>{card.name.toUpperCase()}</span>
+        <span className={styles.ribbonText} style={{ fontSize: ribbonFontPx(name) }}>
+          {name}
+        </span>
       </span>
     </div>
   );

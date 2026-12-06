@@ -7,6 +7,7 @@ import { tierLabel } from '../../minigames/types';
 import { useEffect, useRef } from 'react';
 import { CARDS } from '../../content';
 import type { GameState, TileId } from '../../engine';
+import { nameFor } from '../../engine/challenges/minigame';
 import { Icon } from '../icons/Icon';
 import { tileName } from '../panels/hikerInfo';
 import { cardText } from './cardText';
@@ -28,6 +29,8 @@ export function RevealedCard({
   const card = shown && CARDS[shown.cardId];
   if (!tile || !shown || !card) return null;
   const other = shown.alternative ? CARDS[shown.alternative] : undefined;
+  // The version's own name (Traffic Crossing…; 49, section 8.2).
+  const name = nameFor(card, shown.version);
   const kind =
     card.kind === 'trial' ? 'trial' : card.kind === 'opportunity' ? 'opportunity' : 'challenge';
   const label = kind === 'trial' ? 'TRIAL' : kind === 'opportunity' ? 'OPPORTUNITY' : 'CHALLENGE';
@@ -41,7 +44,7 @@ export function RevealedCard({
         className={styles.panel}
         role="dialog"
         aria-modal="true"
-        aria-label={`${label.toLowerCase()} on ${tileName(tile)}: ${card.name}`}
+        aria-label={`${label.toLowerCase()} on ${tileName(tile)}: ${name}`}
         onPointerDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === 'Escape' || e.key === 'Enter') onClose();
@@ -52,7 +55,7 @@ export function RevealedCard({
             {label} · TIER {tierLabel(shown.shownTier ?? shown.tier)} ·{' '}
             {tileName(tile).toUpperCase()}
           </span>
-          <h2 className={styles.name}>{card.name.toUpperCase()}</h2>
+          <h2 className={styles.name}>{name.toUpperCase()}</h2>
           {other && <span className={styles.kind}>OR {other.name.toUpperCase()} (CHOICE)</span>}
         </header>
         <div className={styles.body}>

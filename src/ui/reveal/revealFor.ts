@@ -7,7 +7,7 @@
 import type { MusicScene } from '../../audio/music';
 import { CARDS } from '../../content';
 import type { GameState, HikerId, OpenChallenge, TileId } from '../../engine';
-import { minigameSettings } from '../../engine/challenges/minigame';
+import { minigameSettings, nameFor } from '../../engine/challenges/minigame';
 import type { ChallengeDef } from '../../engine/challenges/types';
 import { MINIGAME_BY_ID } from '../../minigames/catalog';
 import type { RevealCard } from './CardReveal';
@@ -46,7 +46,8 @@ export function revealCard(card: ChallengeDef, tier: number, version?: number): 
   } else if (kind === 'opportunity') music = { place: 'opportunity' };
   return {
     cardId: card.id,
-    name: card.name,
+    // The version's own name (Traffic Crossing…; 49, section 8.2).
+    name: nameFor(card, version),
     kind,
     tier,
     poster: posterFor(card, version),
@@ -101,7 +102,7 @@ export function passedAsOpened(state: GameState, sinceId: number): PassedOpening
     const hikerId = done.results[0]?.hikerId;
     out.push({
       id: e.id,
-      card: revealCard(card, e.tier ?? card.tier),
+      card: revealCard(card, e.tier ?? card.tier, e.version),
       tileId: e.tileId,
       faceUp: !!e.faceUp,
       ...(hikerId ? { hikerId } : {}),

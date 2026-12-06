@@ -273,6 +273,7 @@ export function openCard(
   pushEvent(state, {
     kind: 'challengeOpened',
     cardId: card.id,
+    ...(picked.version !== undefined ? { version: picked.version } : {}),
     tileId,
     tier: at,
     ...(picked.faceUp ? { faceUp: true as const } : {}),
@@ -321,7 +322,14 @@ export function revealCardOn(
   // Picked already but not shown (a Security Camera): show it now.
   if (tile.revealedCard?.hidden) {
     delete tile.revealedCard.hidden;
-    pushEvent(state, { kind: 'revealedCard', tileId, cardId: tile.revealedCard.cardId, cause });
+    const { cardId, version } = tile.revealedCard;
+    pushEvent(state, {
+      kind: 'revealedCard',
+      tileId,
+      cardId,
+      ...(version !== undefined ? { version } : {}),
+      cause,
+    });
     return revealedBy(state, tileId, tile.revealedCard.cardId, by);
   }
   if (tile.revealedCard) return undefined;

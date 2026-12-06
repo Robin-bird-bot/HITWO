@@ -56,6 +56,8 @@ const op = (input: Omit<ChallengeInput, 'kind' | 'penalty' | 'penaltyText'>): Ch
  */
 const opGame = (input: {
   name: string;
+  /** The old id of a card renamed to its poster's title (49, section 8.2). */
+  id?: string;
   game: string;
   text: string;
   /** No art yet: the placeholder poster until Wyatt paints one. */
@@ -69,6 +71,7 @@ const opGame = (input: {
 }): ChallengeDef =>
   op({
     name: input.name,
+    ...(input.id ? { id: input.id } : {}),
     tier: 1,
     nodes: input.nodes ?? 'any',
     ...(input.biomes ? { biomes: input.biomes } : {}),
@@ -293,7 +296,9 @@ const OPPORTUNITIES: ChallengeDef[] = [
   }),
   // Hot Springs (section 7.8): the only biome opportunity, with soaks for anyone.
   op({
-    name: 'Hot Springs',
+    // Renamed to its poster's title; the id stays (49, section 8.2).
+    name: 'Hotsprings',
+    id: 'hot-springs',
     tier: 1,
     nodes: 'any',
     scope: 'each',

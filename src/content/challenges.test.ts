@@ -71,6 +71,16 @@ function listRows() {
 /** Rows of 24 that left the challenge lists: Firefly Catch is an opportunity now (48, section 6.13). */
 const NOW_OPPORTUNITIES = ['Firefly Catch'];
 
+/** The cards renamed to their posters' titles, by their kept ids (49-tutorial-gallery-and-rewards.md, section 8.2). */
+const RENAMED_49: Readonly<Record<string, string>> = {
+  'line-off': 'Ants Line-Off',
+  whackoon: 'Whaccoon!',
+  'size-up': 'Size-Match Challenge',
+  'broken-trail-signs': 'Broken Trail Sign',
+  'hot-springs': 'Hotsprings',
+  'snowgirl-attack': 'Abominable Snowgirl Attack!',
+};
+
 describe('the challenge list matches docs/design/24-challenges-reset.md (Nov 26 evening)', () => {
   const rows = listRows();
   const kept = rows.filter((r) => !NOW_OPPORTUNITIES.includes(r.name));
@@ -114,7 +124,8 @@ describe('the challenge list matches docs/design/24-challenges-reset.md (Nov 26 
   it.each(kept.map((r) => [r.name, r] as const))('%s', (_, row) => {
     const card = CARDS[slug(row.name)] as ChallengeDef;
     expect(card?.kind).toBe('challenge');
-    expect(card.name).toBe(row.name.replace(/'/g, '’'));
+    // Cards renamed to their posters' titles keep their ids (49, section 8.2).
+    expect(card.name).toBe(RENAMED_49[card.id] ?? row.name.replace(/'/g, '’'));
     expect(card.tier).toBe(row.from);
     expect(!!card.minigame).toBe(!row.cost);
     if (row.nodes === 'any') expect(card.nodes).toBe('any');
