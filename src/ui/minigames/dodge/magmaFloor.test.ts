@@ -1,8 +1,9 @@
 /**
- * Dodge's hot floor is Wyatt's pixel magma (50-gallery-mode-fixes-and-new-looks.md,
- * section 9): the box tiles `minigames/lava/magma.png`, a seamless 32 × 32 tile
- * in his four colors, and no other floor does. Floor Is Lava's lava fills with
- * the same tile.
+ * Wyatt's pixel magma (50-gallery-mode-fixes-and-new-looks.md, section 9): a
+ * seamless 32 × 32 tile in his four colors, which Floor Is Lava's lava fills
+ * with. Dodge's hot floor is calmer now (51, section 7; 52, section 3): a
+ * still 64 × 64 tile of gray stones with thin orange cracks, and no other
+ * floor has it.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -10,7 +11,8 @@ import { describe, expect, it } from 'vitest';
 import { DODGE, FLOOR_IS_LAVA, defaultSettings } from '../../../minigames/catalog';
 import { minigameHiker } from '../../../minigames/hikers';
 import { MAGMA } from '../../../minigames/palette';
-import { MAGMA_TILE } from '../shell/magma';
+import { HOT_FLOOR_PX, HOT_FLOOR_TILE, MAGMA_TILE } from '../shell/magma';
+import dodgeCss from './Dodge.module.css?raw';
 import { FloorIsLava } from '../floorIsLava/FloorIsLava';
 import { Dodge } from './Dodge';
 
@@ -63,19 +65,51 @@ async function readPng(dataUrl: string) {
   return { w, h, colors };
 }
 
-describe('Dodge’s magma floor (50, section 9)', () => {
-  it('the hot floor tiles the magma; normal and ice floors don’t', () => {
+/** The hot floor tile, as a data URL. */
+const HOT_URL = Object.values(
+  import.meta.glob<string>('/public/assets/minigames/lava/hot-floor.png', {
+    eager: true,
+    query: '?inline',
+    import: 'default',
+  }),
+)[0]!;
+
+/** A PNG's width and height, from its header. */
+function pngSize(dataUrl: string): [number, number] {
+  const data = Uint8Array.from(atob(dataUrl.split(',')[1]!), (c) => c.charCodeAt(0));
+  const view = new DataView(data.buffer);
+  return [view.getUint32(16), view.getUint32(20)];
+}
+
+describe('Dodge’s hot floor (51, section 7; 52, section 3)', () => {
+  it('the hot floor tiles the stones at 64 px; normal and ice floors don’t', () => {
     const hot = dodge('hot');
     expect(hot).toContain('data-hot="true"');
-    expect(hot).toContain(`background-image:url(${MAGMA_TILE})`);
-    expect(MAGMA_TILE).toMatch(/assets\/minigames\/lava\/magma\.png$/);
+    expect(hot).toContain(`background-image:url(${HOT_FLOOR_TILE})`);
+    expect(hot).toContain(`background-size:${HOT_FLOOR_PX}px ${HOT_FLOOR_PX}px`);
+    expect(hot).not.toContain('magma.png');
+    expect(HOT_FLOOR_TILE).toMatch(/assets\/minigames\/lava\/hot-floor\.png$/);
     for (const floor of ['normal', 'ice']) {
       const html = dodge(floor);
-      expect(html).not.toContain('magma.png');
+      expect(html).not.toContain('hot-floor.png');
       expect(html).not.toContain('data-hot');
     }
   });
 
+  it('the tile is 64 × 64', () => {
+    expect(HOT_FLOOR_PX).toBe(64);
+    expect(pngSize(HOT_URL)).toEqual([64, 64]);
+  });
+
+  it('the floor is still: no drift and no glow', () => {
+    const rules = [...dodgeCss.matchAll(/\.box\[data-hot\][^{]*\{[^}]*\}/g)].map((m) => m[0]);
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) expect(rule).not.toMatch(/animation|::before/);
+    expect(dodgeCss).not.toMatch(/magmaDrift|magmaGlow/);
+  });
+});
+
+describe('Wyatt’s magma (50, section 9)', () => {
   it('the tile is 32 × 32 and drawn only in Wyatt’s four magma colors', async () => {
     const png = await readPng(TILE_URL);
     expect([png.w, png.h]).toEqual([32, 32]);

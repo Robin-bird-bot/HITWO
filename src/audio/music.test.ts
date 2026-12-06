@@ -5,6 +5,7 @@ import type { Tier } from '../minigames/types';
 import type { BiomeId, WeatherId } from '../engine';
 import {
   barSeconds,
+  biomePieces,
   chooseMusic,
   loopRange,
   dbToGain,
@@ -15,6 +16,7 @@ import {
   parseMusicManifest,
   planMusic,
   positionOf,
+  SHARES_SONG,
   weatherEffects,
   type MusicManifest,
 } from './music';
@@ -491,10 +493,21 @@ describe('45: the biome songs and the menu song', () => {
   });
 
   it('test 4: a biome without its own song plays its slot’s', () => {
-    expect(trail('paintedHills')?.piece).toBe('borealForest');
     expect(trail('autumnHardwoods', true)).toEqual({ piece: 'borealForest', version: 'night' });
     expect(trail('lakeCountry')?.piece).toBe('meadow');
     expect(trail('glacierFields')?.piece).toBe('alpine');
+  });
+
+  it('51 §8: the Painted Hills play the High Desert’s songs, day and night', () => {
+    expect(SHARES_SONG).toEqual({ paintedHills: 'highDesert' });
+    expect(biomePieces('paintedHills')).toEqual(['highDesert', 'borealForest']);
+    expect(trail('paintedHills')).toEqual({ piece: 'highDesert', version: 'day' });
+    expect(trail('paintedHills', true)).toEqual({ piece: 'highDesert', version: 'night' });
+    // A weather song still wins; without the desert's files, the slot's plays.
+    expect(trail('paintedHills', false, 'rain')?.piece).toBe('weatherRain');
+    expect(trail('paintedHills', false, undefined, minus('highDesert'))?.piece).toBe(
+      'borealForest',
+    );
   });
 
   it('test 5: a weather song still wins, and its biome’s own piece is next', () => {

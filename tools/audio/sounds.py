@@ -441,6 +441,12 @@ A = 'Spaces on the map'
 snd('space.trailSign', A, 'Landing on a Trail Sign.',
     'Knock-knock on a wooden post.',
     fn=lambda v: mix(wood(520, 0.15), (wood(540, 0.15), 0.14)))
+snd('space.trailSign.reveal', A, 'A hiker stands on a Trail Sign: its tiles light up (51, section 6).',
+    'The post\'s knock, then three little glockenspiel notes going up.',
+    fn=lambda v: mix(wood(520, 0.12), (tones(lambda m: glock(m, 0.7) * 0.45, [79, 83, 86], 0.09), 0.12)))
+snd('space.trailSign.pop', A, 'Each tile the Trail Sign shows, as its icon bounces in (51, section 6), one after another.',
+    'A soft cork pop with a tiny bell on top, a step higher each time.', level='soft', variants=3,
+    fn=lambda v: mix(burst(0.03, 600, 2400, 0.008) * 0.6, (bell(V(v, 1568, 1760, 1976), 0.35, 2.0, 1.2, 0.05, 0.12) * 0.5, 0.006)))
 snd('space.geoCache', A, 'Landing on a Geocache.',
     'A metal detector: TrailMate beeps that speed up, then a found chime.',
     fn=lambda v: mix(chips([84, None, None, 84, None, 84, 84, 84], 0.07, 0.05, duty=0.5), (tones(lambda m: glock(m, 0.7) * 0.5, [88, 91], 0.06), 0.6)))

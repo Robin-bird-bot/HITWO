@@ -167,10 +167,18 @@ const BASE_PIECE: Record<BaseBiome, string> = {
   borealForest: 'borealForest',
   alpine: 'alpine',
 };
-/** A biome's own piece (its id), then its slot's, when they differ. */
-const biomePieces = (id: BiomeId): string[] => {
+/**
+ * A biome that plays another biome's songs instead of its own
+ * (51-past-hikes-pop-up-shops-and-trail-signs.md, section 8): the Painted
+ * Hills play the High Desert's, day and night. Weather songs still win.
+ */
+export const SHARES_SONG: Partial<Record<BiomeId, BiomeId>> = { paintedHills: 'highDesert' };
+
+/** A biome's own piece (its id, or the one it shares), then its slot's, when they differ. */
+export const biomePieces = (id: BiomeId): string[] => {
+  const own = SHARES_SONG[id] ?? id;
   const base = BASE_PIECE[BIOMES[id].base];
-  return id === base ? [id] : [id, base];
+  return own === base ? [own] : [own, base];
 };
 
 const NIGHT_PIECE = { nuisance: 'nightNuisance', danger: 'nightDanger', eerie: 'nightEerie' };

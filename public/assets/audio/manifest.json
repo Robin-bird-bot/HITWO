@@ -960,6 +960,22 @@
    "bus": "sfx",
    "status": "made"
   },
+  "space.trailSign.reveal": {
+   "files": [
+    "space-trailSign-reveal"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "space.trailSign.pop": {
+   "files": [
+    "space-trailSign-pop-1",
+    "space-trailSign-pop-2",
+    "space-trailSign-pop-3"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
   "space.geoCache": {
    "files": [
     "space-geoCache"

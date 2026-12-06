@@ -504,49 +504,13 @@
 
 /* Ice (the snow animals' whole box): light streaks on the floor. */
 /*
- * The hot floor (47, section 9.2; 48, section 6.2; 50, section 9): Wyatt's
- * pixel magma, one tile pixel to a scene unit (the tile is set inline). It
- * drifts a pixel at a time and glows slowly; with Reduced Motion it's still.
+ * The hot floor (47, section 9.2; 51, section 7; 52, section 3): gray stones
+ * with thin orange cracks, one tile pixel to a scene unit (the 64 × 64 tile
+ * and its size are set inline). It's still: no drift and no glow.
  */
 .box[data-hot] {
-  background-color: #620e26;
-  background-size: 32px 32px;
+  background-color: #3c3b3a;
   image-rendering: pixelated;
-  animation: magmaDrift 24s steps(32) infinite;
-}
-
-.box[data-hot]::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at 50% 100%, rgba(249, 195, 68, 0.3), transparent 70%);
-  animation: magmaGlow 3.2s ease-in-out infinite alternate;
-  pointer-events: none;
-}
-
-@keyframes magmaDrift {
-  from {
-    background-position: 0 0;
-  }
-  to {
-    background-position: 32px -32px;
-  }
-}
-
-@keyframes magmaGlow {
-  from {
-    opacity: 0.35;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .box[data-hot],
-  .box[data-hot]::before {
-    animation: none;
-  }
 }
 
 .box[data-ice] {
