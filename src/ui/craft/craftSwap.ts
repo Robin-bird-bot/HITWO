@@ -28,6 +28,14 @@ function partAt(recipe: Recipe, at: number) {
   return { parts, partIndex, part, key: !!part?.ids && part.ids.length > 1 };
 }
 
+/**
+ * A stand-in for a key part (Ellie's Garbage recipe: Metal for Meat) goes in
+ * one space and can mix with the named resource (53-dec-7, section 1.1), as
+ * the craft itself allows.
+ */
+const standIn = (part: Recipe[number] | undefined, r: ResourceId) =>
+  !!part?.subs?.includes(r) && !part.ids?.includes(r);
+
 /** How many of a hiker's resource the other spaces already use. */
 const usedElsewhere = (
   slots: readonly (PaidSlot | null)[],
@@ -50,7 +58,8 @@ export function swapOptions(
   for (const h of craftPool(state, crafter)) {
     for (const [r, n] of Object.entries(h.inventory.resources) as [ResourceId, number][]) {
       if (!fitsPart(part, r)) continue;
-      const skip = key ? (k: number) => parts[k] === partIndex : (k: number) => k === at;
+      const skip =
+        key && !standIn(part, r) ? (k: number) => parts[k] === partIndex : (k: number) => k === at;
       const left = n - usedElsewhere(slots, h.id, r, skip);
       if (left > 0) options.push({ from: h, resource: r, left });
     }
@@ -67,7 +76,7 @@ export function keyEnough(
   r: ResourceId,
 ) {
   const { part, key } = partAt(recipe, at);
-  if (!part || !key) return true;
+  if (!part || !key || standIn(part, r)) return true;
   return (
     craftPool(state, crafter).reduce((n, h) => n + (h.inventory.resources[r] ?? 0), 0) >= part.n
   );
@@ -91,9 +100,9 @@ export function swapInto(
     (o) => o.from.id === from && o.resource === resource,
   );
   if (!fits || !keyEnough(state, crafter, recipe, at, resource)) return null;
-  const { parts, partIndex, key } = partAt(recipe, at);
+  const { parts, partIndex, part, key } = partAt(recipe, at);
   const next = [...slots];
-  if (!key) {
+  if (!key || standIn(part, resource)) {
     next[at] = { from, resource };
     return next;
   }

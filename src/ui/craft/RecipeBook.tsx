@@ -29,9 +29,11 @@ import {
   craftSetup,
   craftTier,
   itemText,
+  recipeSubs,
   spaceParts,
   stepRecipeKey,
   stepRecipesFor,
+  swapRecipeKey,
   CRAFT_TYPES,
   type Action,
   type GameState,
@@ -61,7 +63,7 @@ const TIERS = [1, 2, 3, 4] as const;
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
 /** A row's recipe: how it's paid now (null spaces: missing), and whether it can be made. */
-interface Row {
+export interface Row {
   key: string;
   name: string;
   sub: string;
@@ -74,6 +76,29 @@ interface Row {
 }
 
 const resourceName = (id: string) => RESOURCES.find((r) => r.id === id)?.name ?? id;
+
+/** "Metal, Stone or Flint". */
+const orList = (ids: readonly string[]) => {
+  const names = ids.map(resourceName);
+  return names.length > 1
+    ? `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`
+    : (names[0] ?? '');
+};
+
+/** What a swap recipe's stand-ins do to Quality, at the step's level (as its words say it). */
+const swapQualityWords = (q: number) =>
+  q < 0 ? `${-q} Quality lower` : q > 0 ? `${q} Quality higher` : 'loses no Quality';
+
+/**
+ * A swap recipe's line (Ellie's Garbage recipe, 53-dec-7, section 1.1):
+ * "Food with Metal, Stone or Flint in place of Meat, Fish or Mushroom · 2 Quality lower".
+ */
+function swapSub(state: GameState, hiker: Hiker, type: ItemTypeName): string {
+  const subs = recipeSubs(state, hiker, type);
+  if (!subs) return '';
+  const what = TAB_NAME[type].charAt(0) + TAB_NAME[type].slice(1).toLowerCase();
+  return `${what} with ${orList(subs.with)} in place of ${orList(subs.for)} · ${swapQualityWords(subs.quality)}`;
+}
 
 function partWords(part: RecipePart | undefined): string {
   if (!part) return '';
@@ -102,6 +127,19 @@ function rowFor(state: GameState, hiker: Hiker, key: string): Row | null {
       type: taught.type,
       parts,
       paid: autoPay(state, hiker, parts).map((x) => !!x),
+      state: 'open',
+    };
+  }
+  // A swap recipe (Ellie's Garbage recipe): learned, so it's open, at the crafter's tier.
+  if (kind === 'swap') {
+    const type = a as ItemTypeName;
+    return {
+      key,
+      name: r.name,
+      sub: swapSub(state, hiker, type),
+      type,
+      parts: r.parts,
+      paid: autoPay(state, hiker, r.parts).map((x) => !!x),
       state: 'open',
     };
   }
@@ -143,6 +181,25 @@ function rowFor(state: GameState, hiker: Hiker, key: string): Row | null {
   };
 }
 
+/**
+ * A type's left page: its basic recipes, Tier I to IV (trinkets' one), then
+ * the recipes the hiker's steps teach (Truffle Food), then a swap recipe
+ * they've learned (Ellie's Garbage recipe, 53-dec-7, section 1.1).
+ */
+export function typePage(state: GameState, hiker: Hiker, tab: ItemTypeName): Row[] {
+  return [
+    ...(tab === 'trinket' ? [1] : TIERS).flatMap(
+      (t) => rowFor(state, hiker, basicKey(tab, t)) ?? [],
+    ),
+    ...stepRecipesFor(state, hiker)
+      .filter((x) => x.type === tab)
+      .flatMap((x) => rowFor(state, hiker, stepRecipeKey(x.id)) ?? []),
+    ...(tab === 'trinket'
+      ? []
+      : [rowFor(state, hiker, swapRecipeKey(tab))].flatMap((r) => r ?? [])),
+  ];
+}
+
 export function RecipeBook({
   state,
   hiker,
@@ -178,15 +235,7 @@ export function RecipeBook({
       ? starredRecipes
           .flatMap((k) => rowFor(state, hiker, k) ?? [])
           .sort((a, b) => missing(a) - missing(b))
-      : [
-          ...(tab === 'trinket' ? [1] : TIERS).flatMap(
-            (t) => rowFor(state, hiker, basicKey(tab, t)) ?? [],
-          ),
-          // Recipes the hiker's steps teach (Dec 5, Truffle Food).
-          ...stepRecipesFor(state, hiker)
-            .filter((x) => x.type === tab)
-            .flatMap((x) => rowFor(state, hiker, stepRecipeKey(x.id)) ?? []),
-        ];
+      : typePage(state, hiker, tab);
   const right: Row[] =
     tab === 'starred'
       ? []
