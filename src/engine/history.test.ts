@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../config/balance';
+import { injuryLimit } from '../config/difficulty';
 import { CARDS } from '../content/challenges';
 import { ITEMS } from '../content/items';
 import { STATION_THEME_BY_ID } from '../content/stations';
@@ -81,7 +82,7 @@ describe('the hike graph’s snapshots (54, section 9.1)', () => {
     // No sleep tonight takes Ash's last Energy: the third injury, and nobody is left.
     const ash = hiker(s, 'ash');
     ash.stats.energy = 1;
-    ash.injuries = BALANCE.injuries.passOutAt - 1;
+    ash.injuries = injuryLimit(s) - 1;
     const over = run(s, END);
     expect(isHikeOver(over)).toBe(true);
     expect(over.history?.map((h) => `${h.day} ${h.phase}`)).toEqual([
@@ -91,7 +92,7 @@ describe('the hike graph’s snapshots (54, section 9.1)', () => {
     ]);
     expect(over.history?.at(-1)?.hikers.ash).toMatchObject({
       status: 'passedOut',
-      injuries: BALANCE.injuries.passOutAt,
+      injuries: injuryLimit(over),
     });
     expect(over.history?.at(-1)?.hikers.ash?.notes).toContain('Passed out.');
   });
@@ -311,6 +312,10 @@ describe('noteOf', () => {
         logged(s, { kind: 'give', fromId: 'ash', toId: 'birch', itemId: food.id, taken: true }),
       ),
     ).toEqual([]);
+    const caught = logged(s, { kind: 'stormCaught', hikerId: 'cedar', lost: 4 });
+    expect(texts(s, caught)).toEqual(['cedar: Caught in the storm: Lost 4.']);
+    // The storm moving up is the party's, not a hiker's.
+    expect(noteOf(s, logged(s, { kind: 'stormMoved', rows: 1, row: 2 }))).toEqual([]);
   });
 
   it('gives nothing for kinds it doesn’t know', () => {

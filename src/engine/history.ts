@@ -211,7 +211,8 @@ export function noteOf(state: GameState, e: GameEvent): HikerNote[] {
       // An item handed over (resources and things taken from a passed-out hiker aren't noted).
       if (!e.itemId || e.taken) return [];
       return one(e.fromId, `Gave ${itemName(e.itemId)} to ${name(e.toId)}.`);
-    // TODO(storm): the storm branch adds its case here: "Caught in the storm: Lost {n}."
+    case 'stormCaught':
+      return one(e.hikerId, `Caught in the storm: Lost ${e.lost}.`);
     default:
       return [];
   }
