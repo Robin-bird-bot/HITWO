@@ -1,35 +1,65 @@
 /**
- * Berry Patch on the GPS (48-hikers-games-and-gallery.md, section 9.5): a
- * hedge maze from above, berries along every path, honey pots in the
- * corners and the bears' den in the middle.
+ * Berry Patch on the GPS (53-dec-7-fixes-games-and-dodge-weather.md, section
+ * 13; mock-up `docs/mockups/dec7/berry-patch.png`): a hedge maze from above.
+ * Round hedge bushes with berries peeking out, the dirt path with white
+ * berries along it, tall grass, the creek and its log bridge, the hollow-log
+ * den in the middle, honey pots, and four bears each drawn its own way. The
+ * BASKET meter fills toward the goal.
+ *
+ * Arrows or WASD walk (held); E or Space drops the honey. On a phone: the
+ * pad and an E button.
  */
-import { useEffect, useRef, useState } from 'react';
-import { BALANCE } from '../../../config/balance';
-import { berryPatchBot } from '../../../minigames/berryPatch/bot';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { berryPatchBot, type BerryMove } from '../../../minigames/berryPatch/bot';
 import {
-  eaten,
+  dropHoney,
+  goal,
+  hidden,
   newBerryPatch,
+  optionsFrom,
   posOf,
   result,
   steer,
   tick,
+  type Bear,
+  type BearKind,
+  type BerryPatchState,
   type Dir,
 } from '../../../minigames/berryPatch/logic';
-import { isPath } from '../../../minigames/berryPatch/maze';
+import { groundAt, xOf, yOf, type Maze } from '../../../minigames/berryPatch/mazes';
 import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
+import { useReducedMotion } from '../../app/useReducedMotion';
 import { useDemoBot, useDemoMode } from '../demo';
-import { tierOf, type PuzzleRunProps } from '../puzzleProps';
-import { toScene } from '../sceneCoords';
+import type { PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
+import { coarsePointer } from '../shell/coarse';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
+import { Pad } from '../shell/Pad';
 
-const BP = BALANCE.minigames.berryPatch;
 const CELL = 12;
-const X0 = 160 - (BP.cols * CELL) / 2;
 const Y0 = 30;
+/**
+ * On a phone the maze is drawn smaller and to the right, so the Pad (left)
+ * and the E button (under it, right) cover none of it: the 300 × 156 maze
+ * becomes 246 × 128, from x 70 and y 30.
+ */
+const PHONE_FIT = 'translate(61.8 5.4) scale(0.82)';
+
+/** 53-game-text.md, "Berry Patch". */
+const WORDS = {
+  name: 'BERRY PATCH',
+  meter: 'BASKET',
+  hint: 'ARROWS OR WASD · E DROPS THE HONEY · HIDE IN TALL GRASS',
+  nom: 'NOM',
+  // From the Dec 5 game.
+  caught: 'CAUGHT!',
+  won: 'THE PATCH IS PICKED!',
+  lost: 'THE BEARS GOT EVERYONE',
+};
+
 const KEY_DIR: Readonly<Record<string, Dir>> = {
   ArrowUp: 0,
   w: 0,
@@ -41,69 +71,125 @@ const KEY_DIR: Readonly<Record<string, Dir>> = {
   a: 3,
 };
 
+/** A steady 0–1 number for a tile (which bushes show berries). */
+const hash = (k: number, salt = 0): number =>
+  (((k + 1) * 2654435761 + salt * 40503) >>> 0) / 4294967296;
+
 export function BerryPatch({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
-  const tier = tierOf(settings);
+  const [phone] = useState(coarsePointer);
   const [game, setGame] = useState(() =>
     newBerryPatch(
-      { tier },
+      optionsFrom(settings),
       hikers.map((h) => h.id),
       seed,
     ),
   );
-  const sceneRef = useRef<HTMLDivElement>(null);
   const running = !still && !game.over;
   const demo = useDemoMode();
+  const reduced = useReducedMotion();
   useFixedLoop(running, setGame, tick);
   useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
-  useKeys(running, (k) => {
-    const d = KEY_DIR[k];
-    if (d === undefined) return false;
-    setGame((s) => steer(s, d));
-    return true;
+  // The ways held, the last pressed last: the hiker walks the last one.
+  const held = useRef<Dir[]>([]);
+  const hold = (d: Dir, on: boolean) => {
+    held.current = [...held.current.filter((x) => x !== d), ...(on ? [d] : [])];
+    const way = held.current.at(-1) ?? null;
+    setGame((s) => steer(s, way));
+  };
+  const drop = () => setGame((s) => dropHoney(s));
+  useKeys(
+    running,
+    (k) => {
+      const d = KEY_DIR[k];
+      if (d !== undefined) {
+        hold(d, true);
+        return true;
+      }
+      if (k === 'e' || k === ' ') {
+        drop();
+        return true;
+      }
+      return false;
+    },
+    (k) => {
+      const d = KEY_DIR[k];
+      if (d !== undefined) hold(d, false);
+    },
+  );
+  // A key held while the window loses focus never comes up: forget them all.
+  useEffect(() => {
+    const blur = () => {
+      held.current = [];
+      setGame((s) => steer(s, null));
+    };
+    window.addEventListener('blur', blur);
+    return () => window.removeEventListener('blur', blur);
+  }, []);
+  useDemoBot(demo && running, game, berryPatchBot, (a: BerryMove) => {
+    if (a === 'drop') drop();
+    else setGame((s) => steer(s, a === 'stop' ? null : a));
   });
-  useDemoBot(demo && running, game, berryPatchBot, (d) => setGame((s) => steer(s, d)));
 
-  const ate = eaten(game);
   useEffect(() => {
-    if (ate > 0) mgSfx('mg.point', { volume: 0.35 });
-  }, [ate]);
-  const pots = game.honey.size;
+    if (game.picked > 0) mgSfx('mg.point', { volume: 0.35 });
+  }, [game.picked]);
+  const carrying = game.carrying >= 0;
   useEffect(() => {
-    if (pots < 4) mgSfx('mg.heartGained');
-  }, [pots]);
+    if (carrying) mgSfx('mg.heartGained');
+  }, [carrying]);
+  const lures = game.lures.length;
+  const lureCount = useRef(lures);
+  useEffect(() => {
+    if (lures > lureCount.current) mgSfx('berryPatch.honeyDrop');
+    lureCount.current = lures;
+  }, [lures]);
+  useEffect(() => {
+    if (game.noms > 0) mgSfx('berryPatch.nom', { volume: 0.7 });
+  }, [game.noms]);
   const caught = game.caught.length;
   useEffect(() => {
     if (caught > 0) mgSfx('bear.roar');
+    // The next hiker starts over: a way still held keeps walking.
+    const way = held.current.at(-1);
+    if (caught > 0 && way !== undefined) setGame((s) => steer(s, way));
   }, [caught]);
 
   const m = game.maze;
+  const X0 = 160 - (m.cols * CELL) / 2;
   const name = who ? byId(who).name.toUpperCase() : '';
+  const field = useMemo(() => <Field maze={m} x0={X0} />, [m, X0]);
   const h = posOf(game.hiker);
-  const scared = game.time < game.scaredUntil;
-  const blink = scared && game.scaredUntil - game.time < 1.5 && Math.floor(game.time * 8) % 2 === 0;
-  const walls: string[] = [];
-  for (let y = 0; y < m.rows; y++)
-    for (let x = 0; x < m.cols; x++)
-      if (!isPath(m, x, y))
-        walls.push(`M${X0 + x * CELL} ${Y0 + y * CELL}h${CELL}v${CELL}h-${CELL}z`);
+  const hx = X0 + (h.x + 0.5) * CELL;
+  const hy = Y0 + (h.y + 0.5) * CELL;
+  // Tall grass in front of a hiker standing in it.
+  const [gx, gy] = [Math.round(h.x), Math.round(h.y)];
+  const onGrass = groundAt(m, gx, gy) === 'grass';
+  const isHidden = hidden(game);
+  const pad = (label: string, d: Dir, x: number, y: number) => (
+    <Pad
+      key={label}
+      label={label}
+      x={x}
+      y={y}
+      width={18}
+      onDown={() => hold(d, true)}
+      onUp={() => hold(d, false)}
+    />
+  );
 
   return (
     <GameShell
-      ref={sceneRef}
       still={still}
-      name="BERRY PATCH"
-      tier={tier}
-      meter={{
-        label: `BERRIES ${eaten(game)}/${game.need}`,
-        value: Math.min(1, eaten(game) / game.need),
-      }}
-      hint="ARROWS OR WASD TO WALK. HONEY SENDS THE BEARS RUNNING."
+      name={WORDS.name}
+      tier={game.tier}
+      meter={{ label: WORDS.meter, value: Math.min(1, game.picked / Math.max(1, goal(game))) }}
+      hint={WORDS.hint}
       banner={
         game.time - game.caughtAt < 1.2 && !game.over
-          ? 'CAUGHT!'
+          ? WORDS.caught
           : !game.over && who && !playing(game.turns)
             ? `${name}, YOUR TURN`
             : null
@@ -111,81 +197,68 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
       hikers={hikers}
       word={(id) => turnWord(game.turns, id)}
       active={game.over ? undefined : who}
-      onPointerDown={(e) => {
-        if (!running || demo) return;
-        e.preventDefault();
-        const p = toScene(sceneRef.current, e.clientX, e.clientY);
-        const dx = p.x - (X0 + (h.x + 0.5) * CELL);
-        const dy = p.y - (Y0 + (h.y + 0.5) * CELL);
-        setGame((s) =>
-          steer(s, (Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy > 0 ? 2 : 0) as Dir),
-        );
-      }}
+      overlay={
+        phone && running && !demo ? (
+          <>
+            {pad('↑', 0, 26, 118)}
+            {pad('←', 3, 6, 138)}
+            {pad('→', 1, 46, 138)}
+            {pad('↓', 2, 26, 158)}
+            <Pad label="E" x={278} y={164} onDown={drop} />
+          </>
+        ) : null
+      }
     >
       <Scene>
-        <rect width={320} height={240} fill={g(7)} />
-        <path d={walls.join('')} fill={g(3)} />
-        {m.den.map(([x, y]) => (
-          <rect
-            key={`${x}-${y}`}
-            x={X0 + x * CELL}
-            y={Y0 + y * CELL}
-            width={CELL}
-            height={CELL}
-            fill={g(5)}
-          />
-        ))}
-        {[...game.berries].map((k) => {
-          const x = X0 + ((k % m.cols) + 0.5) * CELL;
-          const y = Y0 + (Math.floor(k / m.cols) + 0.5) * CELL;
-          return <circle key={k} cx={x} cy={y} r={1.8} fill={g(1)} />;
-        })}
-        {[...game.honey].map((k) => {
-          const x = X0 + ((k % m.cols) + 0.5) * CELL;
-          const y = Y0 + (Math.floor(k / m.cols) + 0.5) * CELL;
-          return (
-            <g key={k}>
-              <rect
-                x={x - 3.5}
-                y={y - 3}
-                width={7}
-                height={7}
-                rx={2}
-                fill={g(5)}
-                stroke={g(1)}
-                strokeWidth={0.7}
+        <rect width={320} height={240} fill={g(6)} />
+        <g transform={phone && !still && !demo ? PHONE_FIT : undefined}>
+          {field}
+          <Creek maze={m} x0={X0} time={reduced ? 0 : game.time} />
+          {[...game.berries].map((k) => (
+            <circle
+              key={k}
+              cx={X0 + (xOf(m, k) + 0.5) * CELL}
+              cy={Y0 + (yOf(m, k) + 0.5) * CELL}
+              r={1.7}
+              fill={g(9)}
+              stroke={g(2)}
+              strokeWidth={0.6}
+            />
+          ))}
+          {[...game.honey].map((k) => (
+            <HoneyPot key={k} x={X0 + (xOf(m, k) + 0.5) * CELL} y={Y0 + (yOf(m, k) + 0.5) * CELL} />
+          ))}
+          {game.lures.map((l) => (
+            <Lure
+              key={`${l.tile}-${l.from}`}
+              x={X0 + (xOf(m, l.tile) + 0.5) * CELL}
+              y={Y0 + (yOf(m, l.tile) + 0.5) * CELL}
+            />
+          ))}
+          <Bears game={game} x0={X0} />
+          {who && playing(game.turns) && (
+            <g>
+              <HikerFigure
+                hiker={byId(who)}
+                x={hx}
+                y={hy + CELL / 2 - 1}
+                scale={0.8}
+                pose={
+                  game.hiker.dir === null
+                    ? 'stand'
+                    : reduced || Math.floor(game.time * 8) % 2
+                      ? 'walk1'
+                      : 'walk2'
+                }
+                flip={game.hiker.dir === 3}
+                opacity={isHidden ? 0.45 : 1}
               />
-              <rect x={x - 4} y={y - 4.5} width={8} height={2} fill={g(2)} />
+              {carrying && <HoneyPot x={hx + 5} y={hy - 2} size={0.6} />}
+              {onGrass && <Blades x={X0 + gx * CELL} y={Y0 + gy * CELL} front />}
             </g>
-          );
-        })}
-        {game.bears.map((b, k) => {
-          if (game.time < b.denUntil && game.time > 1) return null;
-          const p = posOf(b);
-          const x = X0 + (p.x + 0.5) * CELL;
-          const y = Y0 + (p.y + 0.5) * CELL;
-          const fill = scared ? (blink ? g(9) : g(5)) : g(0);
-          return (
-            <g key={k}>
-              <circle cx={x - 3.6} cy={y - 4} r={2.2} fill={fill} />
-              <circle cx={x + 3.6} cy={y - 4} r={2.2} fill={fill} />
-              <circle cx={x} cy={y} r={5.2} fill={fill} />
-              <circle cx={x - 1.8} cy={y - 1} r={0.9} fill={scared ? g(0) : g(9)} />
-              <circle cx={x + 1.8} cy={y - 1} r={0.9} fill={scared ? g(0) : g(9)} />
-              <ellipse cx={x} cy={y + 2} rx={1.8} ry={1.2} fill={scared ? g(1) : g(5)} />
-            </g>
-          );
-        })}
-        {who && playing(game.turns) && (
-          <HikerFigure
-            hiker={byId(who)}
-            x={X0 + (h.x + 0.5) * CELL}
-            y={Y0 + (h.y + 1) * CELL - 1}
-            scale={0.8}
-            pose={Math.floor(game.time * 8) % 2 ? 'walk1' : 'walk2'}
-            flip={game.hiker.dir === 3}
-          />
-        )}
+          )}
+          <NomBubbles game={game} x0={X0} />
+        </g>
         {game.over && (
           <text
             x={160}
@@ -195,10 +268,332 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
             fill={game.won ? g(1) : RED}
             fontFamily="var(--font-pixel)"
           >
-            {game.won ? 'THE PATCH IS PICKED!' : 'THE BEARS GOT EVERYONE'}
+            {game.won ? WORDS.won : WORDS.lost}
           </text>
         )}
       </Scene>
     </GameShell>
+  );
+}
+
+// ── The patch (drawn once a maze) ────────────────────────────────────────────
+
+/** The ground: the dirt path, round hedge bushes, tall grass, the bridges and the den's hollow log. */
+function Field({ maze: m, x0 }: { maze: Maze; x0: number }) {
+  const out: ReactNode[] = [];
+  for (let k = 0; k < m.ground.length; k++) {
+    const x = x0 + xOf(m, k) * CELL;
+    const y = Y0 + yOf(m, k) * CELL;
+    const ground = m.ground[k];
+    if (ground === 'hedge') out.push(<Bush key={k} x={x} y={y} tile={k} />);
+    else if (ground === 'grass') out.push(<Blades key={k} x={x} y={y} />);
+    else if (ground === 'bridge') {
+      const acrossX = groundAt(m, xOf(m, k), yOf(m, k) - 1) === 'creek';
+      out.push(<Bridge key={k} x={x} y={y} acrossX={acrossX} />);
+    }
+  }
+  return (
+    <g shapeRendering="geometricPrecision">
+      <rect width={320} height={240} fill={g(6)} />
+      {out}
+      <Den maze={m} x0={x0} />
+    </g>
+  );
+}
+
+/** A round hedge bush; some have berries peeking out. */
+function Bush({ x, y, tile }: { x: number; y: number; tile: number }) {
+  const berries = hash(tile) < 0.4 ? (hash(tile, 1) < 0.5 ? 1 : 2) : 0;
+  return (
+    <g>
+      <rect
+        x={x + 0.4}
+        y={y + 0.4}
+        width={CELL - 0.8}
+        height={CELL - 0.8}
+        rx={4}
+        fill={g(2)}
+        stroke={g(1)}
+        strokeWidth={0.8}
+      />
+      <ellipse cx={x + 4.5} cy={y + 3.5} rx={2.6} ry={1.9} fill={g(3)} />
+      {Array.from({ length: berries }, (_, i) => (
+        <circle
+          key={i}
+          cx={x + 4 + hash(tile, 2 + i) * 5}
+          cy={y + 5 + hash(tile, 4 + i) * 4}
+          r={0.9}
+          fill={g(9)}
+        />
+      ))}
+    </g>
+  );
+}
+
+/** Tall grass: blades on a darker patch (or just the blades, over a hiker standing in it). */
+function Blades({ x, y, front = false }: { x: number; y: number; front?: boolean }) {
+  const blades = [0, 1, 2, 3].map(
+    (i) =>
+      `M${x + 1.5 + i * 3} ${y + CELL}L${x + 2.5 + i * 3} ${y + (front ? 6 : 3) + (i % 2) * 2}`,
+  );
+  return (
+    <g>
+      {!front && <rect x={x} y={y} width={CELL} height={CELL} fill={g(5)} />}
+      <path d={blades.join('')} stroke={g(3)} strokeWidth={1} fill="none" />
+    </g>
+  );
+}
+
+/** A log bridge over the creek: planks across the way it's walked. */
+function Bridge({ x, y, acrossX }: { x: number; y: number; acrossX: boolean }) {
+  const lines = [1, 2, 3].map((i) =>
+    acrossX ? `M${x + i * 3} ${y + 2}v8` : `M${x + 2} ${y + i * 3}h8`,
+  );
+  return (
+    <g>
+      <rect x={x} y={y} width={CELL} height={CELL} fill={g(4)} />
+      <rect
+        x={acrossX ? x : x + 2}
+        y={acrossX ? y + 2 : y}
+        width={acrossX ? CELL : 8}
+        height={acrossX ? 8 : CELL}
+        fill={g(3)}
+        stroke={g(1)}
+        strokeWidth={0.6}
+      />
+      <path d={lines.join('')} stroke={g(2)} strokeWidth={0.8} />
+    </g>
+  );
+}
+
+/** The den: a hollow log lying across the middle, open at the end the bears come out of. */
+function Den({ maze: m, x0 }: { maze: Maze; x0: number }) {
+  const xs = m.den.map((k) => xOf(m, k));
+  const left = x0 + Math.min(...xs) * CELL;
+  const width = (Math.max(...xs) - Math.min(...xs) + 1) * CELL;
+  const y = Y0 + yOf(m, m.den[0]!) * CELL;
+  const doorLeft = xOf(m, m.door) < Math.min(...xs);
+  const holeX = doorLeft ? left + 3.5 : left + width - 3.5;
+  const endX = doorLeft ? left + width - 3 : left + 3;
+  return (
+    <g>
+      <rect
+        x={left - 1}
+        y={y + 1}
+        width={width + 2}
+        height={CELL - 2}
+        rx={4.5}
+        fill={g(3)}
+        stroke={g(1)}
+        strokeWidth={0.8}
+      />
+      <path
+        d={`M${left + 6} ${y + 4}h${width - 14}M${left + 9} ${y + 8}h${width - 16}`}
+        stroke={g(2)}
+        strokeWidth={0.8}
+      />
+      <ellipse
+        cx={endX}
+        cy={y + CELL / 2}
+        rx={2.2}
+        ry={4}
+        fill={g(5)}
+        stroke={g(2)}
+        strokeWidth={0.6}
+      />
+      <ellipse cx={holeX} cy={y + CELL / 2} rx={3} ry={4.2} fill={g(4)} />
+      <ellipse cx={holeX} cy={y + CELL / 2} rx={2.1} ry={3.3} fill={g(0)} />
+    </g>
+  );
+}
+
+/** The creek, its ripples drifting downstream. */
+function Creek({ maze: m, x0, time }: { maze: Maze; x0: number; time: number }) {
+  const drift = Math.floor(time * 4);
+  const tiles: ReactNode[] = [];
+  m.ground.forEach((ground, k) => {
+    if (ground !== 'creek') return;
+    const x = x0 + xOf(m, k) * CELL;
+    const y = Y0 + yOf(m, k) * CELL;
+    const r = yOf(m, k) + xOf(m, k);
+    tiles.push(
+      <g key={k}>
+        <rect x={x} y={y} width={CELL} height={CELL} fill={g(4)} />
+        {[0, 4, 8].map((i) => (
+          <rect
+            key={i}
+            x={x + i}
+            y={y + ((i * 3 + r + drift) % CELL)}
+            width={3}
+            height={1}
+            fill={g(7)}
+          />
+        ))}
+      </g>,
+    );
+  });
+  return <g>{tiles}</g>;
+}
+
+/** A honey pot. */
+function HoneyPot({ x, y, size = 1 }: { x: number; y: number; size?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${size})`}>
+      <ellipse cx={0} cy={0.6} rx={4} ry={4.4} fill={g(8)} stroke={g(1)} strokeWidth={0.8} />
+      <rect x={-3} y={-4.6} width={6} height={2} rx={0.6} fill={g(2)} />
+      <rect x={-1.6} y={0} width={3.2} height={2} fill={g(5)} />
+    </g>
+  );
+}
+
+/** A honey pot dropped as a lure: tipped over in a puddle of honey. */
+function Lure({ x, y }: { x: number; y: number }) {
+  return (
+    <g>
+      <ellipse cx={x + 1} cy={y + 2.5} rx={5.5} ry={2.5} fill={g(8)} opacity={0.8} />
+      <g transform={`rotate(70 ${x} ${y})`}>
+        <HoneyPot x={x} y={y} size={0.8} />
+      </g>
+    </g>
+  );
+}
+
+// ── The bears ────────────────────────────────────────────────────────────────
+
+/** Each bear its own way: size, color, a pale snout, the mask. */
+const LOOK: Readonly<Record<BearKind, { size: number; body: number; snout: number }>> = {
+  big: { size: 1, body: 1, snout: 3 },
+  cub: { size: 0.72, body: 2, snout: 5 },
+  grizzly: { size: 1.15, body: 0, snout: 7 },
+  black: { size: 0.95, body: 1, snout: 4 },
+};
+
+function BearSprite({
+  kind,
+  x,
+  y,
+  size = 1,
+}: {
+  kind: BearKind;
+  x: number;
+  y: number;
+  size?: number;
+}) {
+  const look = LOOK[kind];
+  const body = g(look.body);
+  return (
+    <g transform={`translate(${x} ${y}) scale(${look.size * size})`}>
+      {kind === 'grizzly' && <ellipse cx={0} cy={-4.8} rx={3.4} ry={1.8} fill={body} />}
+      <circle cx={-3.8} cy={-4.2} r={2.2} fill={body} stroke={g(0)} strokeWidth={0.5} />
+      <circle cx={3.8} cy={-4.2} r={2.2} fill={body} stroke={g(0)} strokeWidth={0.5} />
+      <circle cx={-3.8} cy={-4.2} r={0.9} fill={g(4)} />
+      <circle cx={3.8} cy={-4.2} r={0.9} fill={g(4)} />
+      <ellipse cx={0} cy={0} rx={5.3} ry={5} fill={body} stroke={g(0)} strokeWidth={0.6} />
+      {kind === 'black' && <rect x={-4.3} y={-2.3} width={8.6} height={2.6} rx={1.2} fill={g(6)} />}
+      <circle
+        cx={-1.9}
+        cy={-1}
+        r={kind === 'cub' ? 1.1 : 0.85}
+        fill={kind === 'black' ? g(0) : g(9)}
+      />
+      <circle
+        cx={1.9}
+        cy={-1}
+        r={kind === 'cub' ? 1.1 : 0.85}
+        fill={kind === 'black' ? g(0) : g(9)}
+      />
+      <ellipse
+        cx={0}
+        cy={2}
+        rx={kind === 'grizzly' ? 2.6 : 2}
+        ry={kind === 'grizzly' ? 1.7 : 1.3}
+        fill={g(look.snout)}
+      />
+      <ellipse cx={0} cy={1.4} rx={0.9} ry={0.6} fill={g(0)} />
+    </g>
+  );
+}
+
+/** Where each bear is drawn: waiting ones sit along the log; ones at the same lure gather round it. */
+function bearSpots(
+  game: BerryPatchState,
+  x0: number,
+): { bear: Bear; x: number; y: number; size: number }[] {
+  const m = game.maze;
+  const waiting = game.bears.filter((b) => !b.out && b.dir === null);
+  const xs = m.den.map((k) => xOf(m, k));
+  const logMid = x0 + ((Math.min(...xs) + Math.max(...xs)) / 2 + 0.5) * CELL;
+  const logY = Y0 + (yOf(m, m.den[0]!) + 0.5) * CELL;
+  return game.bears.map((b) => {
+    const wait = waiting.indexOf(b);
+    if (wait >= 0)
+      return { bear: b, x: logMid + (wait - (waiting.length - 1) / 2) * 8, y: logY - 1, size: 0.8 };
+    const p = posOf(b);
+    let x = x0 + (p.x + 0.5) * CELL;
+    let y = Y0 + (p.y + 0.5) * CELL;
+    if (b.eating === 'lure') {
+      // In a ring round the pot (left and right for two, the corners for four), the pot showing.
+      const group = game.bears.filter((o) => o.eating === 'lure' && o.x === b.x && o.y === b.y);
+      const a = Math.PI / 2 + ((group.indexOf(b) + 0.5) / group.length) * Math.PI * 2;
+      x += Math.cos(a) * 9;
+      y += Math.sin(a) * 7;
+      return { bear: b, x, y, size: 0.8 };
+    }
+    return { bear: b, x, y, size: 1 };
+  });
+}
+
+function Bears({ game, x0 }: { game: BerryPatchState; x0: number }) {
+  return (
+    <g>
+      {bearSpots(game, x0).map(({ bear, x, y, size }, i) => (
+        <BearSprite key={i} kind={bear.kind} x={x} y={y} size={size} />
+      ))}
+    </g>
+  );
+}
+
+/** NOM over every bear eating (berries or honey). */
+function NomBubbles({ game, x0 }: { game: BerryPatchState; x0: number }) {
+  const eating = bearSpots(game, x0).filter(({ bear }) => bear.eating !== null);
+  // One bubble a lure, however many bears share it.
+  const shown = eating.filter(
+    ({ bear }, i) =>
+      bear.eating === 'berries' ||
+      eating.findIndex(
+        (o) => o.bear.eating === 'lure' && o.bear.x === bear.x && o.bear.y === bear.y,
+      ) === i,
+  );
+  return (
+    <g>
+      {shown.map(({ bear }, i) => {
+        const x = x0 + (bear.x + 0.5) * CELL;
+        const y = Y0 + (bear.y + 0.5) * CELL - (bear.eating === 'lure' ? 18 : 11);
+        return (
+          <g key={i}>
+            <rect
+              x={x - 9}
+              y={y - 5}
+              width={18}
+              height={8}
+              rx={2}
+              fill={g(9)}
+              stroke={g(2)}
+              strokeWidth={0.6}
+            />
+            <text
+              x={x}
+              y={y + 1.3}
+              fontSize={5}
+              textAnchor="middle"
+              fill={g(1)}
+              fontFamily="var(--font-pixel)"
+            >
+              {WORDS.nom}
+            </text>
+          </g>
+        );
+      })}
+    </g>
   );
 }

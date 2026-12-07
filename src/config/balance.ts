@@ -7355,25 +7355,54 @@ export const BALANCE = {
       )[],
     },
 
-    /** Berry Patch (9.5): a hedge maze of berries, with bears; honey turns the tables. */
+    /**
+     * Berry Patch, rebuilt (53-dec-7-fixes-games-and-dodge-weather.md, section
+     * 13): hand-made hedge mazes, four bears with their own ways, tall grass
+     * to hide in and honey pots to lure the bears with.
+     */
     berryPatch: {
-      cols: 25,
-      rows: 13,
+      /** How many of the hand-made mazes are in the draw (berryPatch/mazes.ts, the first ones). TODO(wyatt): [6]. */
+      mazes: 6,
+      /** The chance a maze is drawn mirrored, left to right. TODO(wyatt): Claude's call. */
+      mirrorChance: 0.5,
+      /**
+       * By tier: the bears (the first of big, cub, grizzly, black: [1, 2, 3, 4, 4]),
+       * the basket's share of the berries, the bears' speed (a share of the
+       * hiker's) and how often a chasing bear takes a wrong turn.
+       * TODO(wyatt): bears [1, 2, 3, 4, 4]; the rest kept from Dec 5.
+       */
       tiers: {
-        1: { bears: 1, need: 0.6, bearSpeed: 0.72, honeySec: 7 },
-        2: { bears: 2, need: 0.7, bearSpeed: 0.76, honeySec: 6 },
-        3: { bears: 2, need: 0.8, bearSpeed: 0.82, honeySec: 5 },
-        4: { bears: 3, need: 0.9, bearSpeed: 0.88, honeySec: 4.5 },
-        5: { bears: 4, need: 1, bearSpeed: 0.92, honeySec: 4 },
+        1: { bears: 1, need: 0.6, bearSpeed: 0.72, wobble: 0.29 },
+        2: { bears: 2, need: 0.7, bearSpeed: 0.76, wobble: 0.23 },
+        3: { bears: 3, need: 0.8, bearSpeed: 0.82, wobble: 0.17 },
+        4: { bears: 4, need: 0.9, bearSpeed: 0.88, wobble: 0.11 },
+        5: { bears: 4, need: 1, bearSpeed: 0.92, wobble: 0.05 },
       } as Readonly<
-        Record<MgTier, { bears: number; need: number; bearSpeed: number; honeySec: number }>
+        Record<MgTier, { bears: number; need: number; bearSpeed: number; wobble: number }>
       >,
-      /** Cells a second. */
+      /** The hiker's speed, tiles a second. */
       speed: 5,
-      /** Bears chase this long, then wander to their corners this long. */
+      /** Each bear chases this long, then wanders this long. */
       chaseSec: 8,
-      scatterSec: 4,
+      wanderSec: 4,
+      /** No bear leaves the den for the first [3] s of a hiker's go; then one every [1.5] s. TODO(wyatt). */
       denSec: 3,
+      denStagger: 1.5,
+      /** The cub aims this many tiles ahead of where the hiker is going. TODO(wyatt): [4]. */
+      cubAhead: 4,
+      /** The grizzly charges when the hiker is within this many tiles. TODO(wyatt): [5]. */
+      grizzlyRange: 5,
+      /** How much faster the grizzly runs while charging. TODO(wyatt): Claude's call. */
+      grizzlyCharge: 1.2,
+      /** The black bear stops this long to eat a bunch of berries. TODO(wyatt): [1] s. */
+      blackEatSec: 1,
+      /** Standing still in tall grass this long hides the hiker. TODO(wyatt): [1] s. */
+      grassSec: 1,
+      /** A dropped honey pot draws the bears within this many tiles; they eat it this long. TODO(wyatt): [6], [5] s. */
+      lureTiles: 6,
+      lureSec: 5,
+      /** A bear this close (in tiles) catches the hiker. */
+      catchTiles: 0.6,
     },
 
     /** Ember Watch (9.6): splash the falling embers before they reach the tents. */

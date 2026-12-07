@@ -21,6 +21,8 @@ import type { TileThing } from './endScreen';
 import { VERSIONS as CROSSING_VERSIONS } from './crossing/logic';
 import { ropeCount } from './ropeSwing/logic';
 import { holdsAt } from './cocoaCounter/logic';
+import { BEAR_KINDS } from './berryPatch/logic';
+import { MAZES } from './berryPatch/mazes';
 import { TRAIL_TYPES } from './trails/course';
 import { QUESTION_TYPES } from './safari/logic';
 import { FINDS } from './sizeUp/logic';
@@ -2218,13 +2220,14 @@ export const CAMPFIRE_SING_ALONG: MinigameInfo = {
   settings: [TIER, HIKERS],
 };
 
-/** BerryPatch (48-hikers-games-and-gallery.md, section 9). */
+/** BerryPatch (48-hikers-games-and-gallery.md, section 9; rebuilt in 53, section 13). */
 export const BERRY_PATCH: MinigameInfo = {
   id: 'berryPatch',
   name: 'Berry Patch',
   baseGame: 'Maze chase',
   category: 'move',
-  description: 'Eat the berries in the hedge maze; dodge the bears. Honey turns the tables.',
+  description:
+    'Fill the basket in the hedge maze. Four bears, each with its own ways; honey lures them.',
   status: 'ready',
   lineUp: true,
   settings: [
@@ -2234,12 +2237,51 @@ export const BERRY_PATCH: MinigameInfo = {
       'bears',
       'Bears',
       1,
-      4,
+      BEAR_KINDS.length,
       B.berryPatch.tiers[1].bears,
       '',
       1,
-      byTier((t) => B.berryPatch.tiers[t].bears),
+      `${byTier((t) => B.berryPatch.tiers[t].bears)}: big, cub, grizzly, black, in that order`,
     ),
+    // Screenshots and checking one bear's ways (53, section 13).
+    {
+      kind: 'pick',
+      id: 'bear',
+      dev: true,
+      label: 'One bear',
+      options: [
+        { id: 'auto', label: 'Off' },
+        { id: 'big', label: 'Big bear' },
+        { id: 'cub', label: 'Cub' },
+        { id: 'grizzly', label: 'Grizzly' },
+        { id: 'black', label: 'Black bear' },
+      ],
+      default: 'auto',
+      hint: 'Just this bear, in place of the Bears setting',
+    },
+    {
+      kind: 'pick',
+      id: 'maze',
+      dev: true,
+      label: 'Maze',
+      options: [{ id: 'auto', label: 'Auto' }, ...MAZES.map((m) => ({ id: m.id, label: m.name }))],
+      default: 'auto',
+      hint: 'Auto picks one by the seed (mirrored half the time)',
+    },
+    {
+      kind: 'pick',
+      id: 'setup',
+      dev: true,
+      label: 'Start with',
+      options: [
+        { id: 'auto', label: 'Nothing' },
+        { id: 'out', label: 'Bears out' },
+        { id: 'hiding', label: 'Hiding' },
+        { id: 'lure', label: 'A lure' },
+      ],
+      default: 'auto',
+      hint: 'For stills: the bears out of the den (the black bear eating), the hiker hidden in tall grass, or the bears eating a lure',
+    },
   ],
 };
 
