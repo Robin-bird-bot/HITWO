@@ -19,7 +19,7 @@ import { learnStep } from '../../engine/trails';
 import { hiker, run, trailGame } from '../../engine/test/fixtures';
 import { recipeOf } from '../scavenge/needed';
 import { keyEnough, swapInto, swapOptions } from './craftSwap';
-import { typePage } from './RecipeBook';
+import { typePage } from './recipeRows';
 
 const GB = BALANCE.trails.garbage;
 
