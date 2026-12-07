@@ -463,3 +463,62 @@ describe('reward crates replace the old space reward (save v42 → v43)', () => 
     }
   });
 });
+
+describe('the Woods Monster (save v46 → v47)', () => {
+  /** Ash moves onto L, where the Woods Monster takes Bee Attack!'s place. */
+  function metHim(): GameState {
+    const s = fixtureGame({ seed: 5, challenges: true });
+    s.section.tiles.L!.revealedCard = {
+      cardId: 'bee-attack',
+      tier: 2,
+      scale: 1,
+      shownTier: 2,
+      hidden: true,
+    };
+    s.debugMonster = true;
+    return run(s, { type: 'move', hikerId: 'ash', toTileId: 'L' });
+  }
+
+  it('round-trips a game with him open, and the biome that met him', () => {
+    const s = metHim();
+    expect(s.challenge).toMatchObject({
+      cardId: 'woods-monster',
+      replaced: { cardId: 'bee-attack', tier: 2 },
+    });
+    expect(s.section.monsterMet).toBe(true);
+    expect(deserialize(serialize(s))).toEqual({ ok: true, state: s });
+  });
+
+  it('a v46 save loads: its biome (and the next, at a station) hasn’t met him', () => {
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(47);
+    const raw = { ...JSON.parse(serialize(fixtureGame())), saveVersion: 46 };
+    delete raw.section.monsterMet;
+    const loaded = deserialize(JSON.stringify(raw));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.saveVersion).toBe(SAVE_VERSION);
+    expect(loaded.state.section.monsterMet).toBe(false);
+    // The next biome's section, waiting at a station.
+    const next = JSON.parse(serialize(fixtureGame())).section;
+    const atStation = { ...raw, station: { next } };
+    const both = deserialize(JSON.stringify(atStation));
+    if (!both.ok) throw new Error(both.reason);
+    expect(both.state.station?.next?.monsterMet).toBe(false);
+  });
+
+  it('a v46 save mid-challenge never crashes, and its biome can still meet him', () => {
+    const raw = { ...JSON.parse(serialize(metHim())), saveVersion: 46 };
+    delete raw.section.monsterMet;
+    delete raw.challenge.replaced;
+    delete raw.debugMonster;
+    raw.challenge.cardId = 'bee-attack';
+    const loaded = deserialize(JSON.stringify(raw));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    const done = run(loaded.state, {
+      type: 'resolveMinigameChallenge',
+      outcome: { passed: ['ash'] },
+      spent: [],
+    });
+    expect(done.challenge).toBeUndefined();
+    expect(done.section.monsterMet).toBe(false);
+  });
+});

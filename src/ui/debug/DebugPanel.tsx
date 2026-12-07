@@ -458,6 +458,21 @@ function ChallengeTools({ state, onApply }: { state: GameState; onApply(action: 
       </div>
       <div className={styles.row}>
         <span className={styles.note}>
+          Woods Monster: {state.debugMonster ? 'on the next challenge' : 'by chance'}
+          {state.section.monsterMet ? ' (met in this biome)' : ''}
+        </span>
+        <button
+          type="button"
+          className={styles.button}
+          onClick={() =>
+            onApply({ type: 'debug', op: { kind: 'forceMonster', on: !state.debugMonster } })
+          }
+        >
+          {state.debugMonster ? 'Back to chance' : 'Next challenge is him'}
+        </button>
+      </div>
+      <div className={styles.row}>
+        <span className={styles.note}>
           Wonder:{' '}
           {wonder
             ? `${WONDER_BY_ID[wonder.wonder?.id ?? '']?.name ?? '?'} on ${wonder.id}`

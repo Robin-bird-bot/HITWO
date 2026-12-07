@@ -55,6 +55,7 @@ import { offerCrates } from './crates';
 import { openNext, revealTile } from './reveal';
 import { riskReading, riskSpendFits, type RiskReading } from './risk';
 import { amount, chanceOf } from './rolls';
+import { openCardOf } from './woodsMonster';
 import type { ChallengeDef, Effect, Requirement, ResourceFilter, Who } from './types';
 import { fireChallengeResult, hikerHas, challengeEase } from '../effects';
 import { CONDITIONS } from '../../content/conditions';
@@ -67,9 +68,12 @@ const STAT_WORD: Record<StatName, string> = {
   morale: 'Morale',
 };
 
-/** The open card, if it's one the pop-up resolves (not a Trial). */
+/**
+ * The open card, if it's one the pop-up resolves (not a Trial). The Woods
+ * Monster's carries the punishment of the card he replaced (53-dec-7, section 17).
+ */
 export function openCardDef(open: OpenChallenge): ChallengeDef | undefined {
-  const card = CARDS[open.cardId];
+  const card = openCardOf(open);
   return card && card.kind !== 'trial' ? card : undefined;
 }
 

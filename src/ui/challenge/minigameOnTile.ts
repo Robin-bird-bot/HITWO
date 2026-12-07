@@ -12,7 +12,11 @@
  * - **IF YOU FAIL:** the punishment, with its numbers rolled.
  */
 import { voiceOf } from '../../content/roster';
-import { CHALLENGE_OPTIONS, type MinigameChallenge } from '../../content/minigameChallenges';
+import {
+  CHALLENGE_OPTIONS,
+  WOODS_MONSTER_LINE,
+  type MinigameChallenge,
+} from '../../content/minigameChallenges';
 import {
   applyAction,
   challengeHikers,
@@ -71,8 +75,14 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
   // "If failed: lose 2 Energy." reads "Each hiker who fails: Lose 2 Energy."; a card's own
   // "If your mitten isn't found: …" becomes the label itself.
   const penalty = cardText(card, card.penaltyText, { rolls: open.rolls, at: tier });
-  const own = /^If (?!failed:|caught:)[^:]+:/i.exec(penalty)?.[0];
-  const fail = penalty.replace(/^If [^:]+:\s*/i, '');
+  // The Woods Monster (53-dec-7, section 17) takes the punishment of the card
+  // he replaced, but not its game's words ("If your mitten isn't found:").
+  const monster = !!open.replaced;
+  const own = monster ? undefined : /^If (?!failed:|caught:)[^:]+:/i.exec(penalty)?.[0];
+  const fail = penalty.replace(monster ? /^[^:]+:\s*/ : /^If [^:]+:\s*/i, '');
+  const note = [monster ? WOODS_MONSTER_LINE : undefined, sitOutLine(state, open)]
+    .filter(Boolean)
+    .join(' ');
   const opportunity = card.kind === 'opportunity';
   return {
     id: card.id,
@@ -82,7 +92,7 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
     tier,
     who: here.map((h) => h.name).join(', '),
     flavor: card.descriptionPlaceholder ? '' : card.description,
-    ...(sitOutLine(state, open) ? { note: sitOutLine(state, open) } : {}),
+    ...(note ? { note } : {}),
     ...(extremeTag(open) ? { tag: extremeTag(open) } : {}),
     ...(poster ? { poster } : {}),
     minigame: card.minigame.game,

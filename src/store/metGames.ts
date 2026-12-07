@@ -55,7 +55,10 @@ export function playedGame(before: OpenSeen | null, after: OpenSeen | null): str
  * (49-tutorial-gallery-and-rewards.md, section 1.2): a card opening on its
  * tile, or shown face up before anyone lands (a scout, binoculars, a camera).
  * A card's id, and `<id>--<version>` too when its version is known, so a
- * card-level poster counts as seen whichever version was met.
+ * card-level poster counts as seen whichever version was met. The Woods
+ * Monster's opening counts his card (`woods-monster`, which opens his
+ * Gallery tile and his poster on the Art wall), not the card he replaced,
+ * which nobody saw (53-dec-7, section 17).
  */
 export function revealedKeys(state: GameState, sinceId: number): string[] {
   const keys: string[] = [];

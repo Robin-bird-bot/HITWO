@@ -12,6 +12,12 @@
  *   it would settle, with the sting and the music change.
  * - **Skipping:** any click, tap or key jumps to the face-up card. The sting
  *   still plays (and isn't cut short), and the game's music starts.
+ * - **The Woods Monster** (53-dec-7-fixes-games-and-dodge-weather.md, section
+ *   17): the card he replaced deals as usual (its back, its "!" and its
+ *   sting), waits face down a moment, trembling, then turns into his black
+ *   card with two eyes and IT'S THE WOODS MONSTER!. His sting plays as it
+ *   finishes, then Big Trouble starts. Reduced Motion: a plain swap. A skip
+ *   jumps to his card with his sting.
  */
 import { BALANCE } from '../../config/balance';
 
@@ -23,6 +29,21 @@ export interface RevealOptions {
   /** The card was face up on the map before anyone landed. */
   faceUp: boolean;
   reduced: boolean;
+  /** The Woods Monster took the card's place: the extra beat (53-dec-7, section 17). */
+  monster?: boolean;
+}
+
+const M = R.monster;
+
+/** The Woods Monster's sting, as his card finishes turning. TODO(wyatt): the Tier V sting until he has his own. */
+export const MONSTER_STING = 'reveal.challenge.5';
+
+/** His card's look: black, with two white eyes that glow red (his Dodge portrait's). */
+export const MONSTER_LOOK = { bg: '#0B0A0A', line: '#C8423A', eye: '#F4F1E6', glow: '#C8423A' };
+
+/** When the Woods Monster's card starts turning (a plain swap under Reduced Motion). */
+export function monsterTurnAt(o: Pick<RevealOptions, 'reduced'>): number {
+  return o.reduced ? R.bangAtSec + R.flipSec + M.holdSec : R.dealAtSec + R.dealSec + M.holdSec;
 }
 
 /** A card back's colors by tier (47, section 3.2). */
@@ -94,16 +115,27 @@ export function stingFor(kind: RevealKind, tier: number): string {
 
 /** When the card is face up and settled. */
 export function faceUpAt(o: RevealOptions): number {
+  if (o.monster) return monsterTurnAt(o) + (o.reduced ? 0 : M.turnSec);
   if (o.reduced) return R.bangAtSec + R.flipSec;
   if (o.faceUp) return R.dealAtSec + R.dealSec;
   return R.flipAtSec + R.flipSec;
 }
 
-export type Cue = 'sting' | 'musicStop' | 'deal' | 'flip' | 'musicStart';
+export type Cue = 'sting' | 'musicStop' | 'deal' | 'flip' | 'monsterSting' | 'musicStart';
 
 /** The reveal's sounds and music changes, in order. */
 export function revealCues(o: RevealOptions): { at: number; cue: Cue }[] {
   const settled = faceUpAt(o);
+  // The Woods Monster: the card's "!" and sting, its deal, then his sting and Big Trouble.
+  if (o.monster) {
+    return [
+      { at: R.bangAtSec, cue: 'sting' },
+      { at: R.bangAtSec, cue: 'musicStop' },
+      ...(o.reduced ? [] : [{ at: R.dealAtSec, cue: 'deal' as const }]),
+      { at: settled, cue: 'monsterSting' },
+      { at: settled + M.musicAfterSec, cue: 'musicStart' },
+    ];
+  }
   if (o.reduced) {
     return [
       ...(o.faceUp ? [] : [{ at: R.bangAtSec, cue: 'sting' as const }]),
@@ -134,7 +166,11 @@ export function revealCues(o: RevealOptions): { at: number; cue: Cue }[] {
  */
 export function cuesOnSkip(o: RevealOptions, fired: ReadonlySet<Cue>): Cue[] {
   const owed = new Set(revealCues(o).map((c) => c.cue));
-  return (['sting', 'musicStart'] as const).filter((c) => owed.has(c) && !fired.has(c));
+  // The Woods Monster: a skip jumps to his card, so his sting plays (not the card's).
+  const kept = o.monster
+    ? (['monsterSting', 'musicStart'] as const)
+    : (['sting', 'musicStart'] as const);
+  return kept.filter((c) => owed.has(c) && !fired.has(c));
 }
 
 export interface RevealFrame {
@@ -149,6 +185,10 @@ export interface RevealFrame {
     scaleX: number;
     /** The poster side is showing. */
     front: boolean;
+    /** The Woods Monster: his card's turn, 0 (the back) to 1 (his card). */
+    turn?: number;
+    /** The Woods Monster: the face-down card's tremble before it turns (px). */
+    shakeX?: number;
   };
   /** The map's dim, 0 to `R.dim`. */
   dim: number;
@@ -184,6 +224,7 @@ export function revealFrame(t: number, o: RevealOptions): RevealFrame {
   const settled = t >= settledAt;
   const hint = settled ? clamp01((t - settledAt - R.hintAfterSec) / 0.4) : 0;
   const bob = settled ? R.bobPx * Math.sin(((t - settledAt) / R.bobSec) * Math.PI * 2) : 0;
+  if (o.monster) return monsterFrame(t, o, { settled, hint, bob });
 
   if (o.reduced) {
     const p = clamp01((t - R.bangAtSec) / R.flipSec);
@@ -242,6 +283,49 @@ export function revealFrame(t: number, o: RevealOptions): RevealFrame {
     hint,
     bob,
     settled,
+  };
+}
+
+/**
+ * The Woods Monster's frames: the card's back deals as usual (face down,
+ * no flip), trembles while it waits, then turns into his card. Under
+ * Reduced Motion the back fades in, then swaps to his card at once.
+ */
+function monsterFrame(
+  t: number,
+  o: RevealOptions,
+  at: Pick<RevealFrame, 'settled' | 'hint' | 'bob'>,
+): RevealFrame {
+  const turnAt = monsterTurnAt(o);
+  if (o.reduced) {
+    const p = clamp01((t - R.bangAtSec) / R.flipSec);
+    return {
+      bang: null,
+      card: { opacity: p, from: 0, rotate: 0, scaleX: 1, front: false, turn: t >= turnAt ? 1 : 0 },
+      dim: R.dim * p,
+      hint: at.hint,
+      bob: 0,
+      settled: at.settled,
+    };
+  }
+  const plain = revealFrame(t, { ...o, monster: false, faceUp: false });
+  // The tremble grows while it waits, and stops as it turns.
+  const dealt = R.dealAtSec + R.dealSec;
+  const wait = t >= dealt && t < turnAt ? (t - dealt) / (turnAt - dealt) : 0;
+  const shakeX = wait > 0 ? M.shakePx * wait * Math.sin((t - dealt) * Math.PI * 2 * 9) : 0;
+  return {
+    bang: plain.bang,
+    card: {
+      ...plain.card,
+      scaleX: 1,
+      front: false,
+      turn: easeOutCubic(clamp01((t - turnAt) / M.turnSec)),
+      shakeX,
+    },
+    dim: plain.dim,
+    hint: at.hint,
+    bob: at.bob,
+    settled: at.settled,
   };
 }
 

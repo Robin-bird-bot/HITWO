@@ -24,7 +24,6 @@
  */
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
-import { CARDS } from '../../content/challenges';
 import { RESOURCES } from '../../content/resources';
 import { countChallenge } from '../counters';
 import { fireChallengeResult, fireMinigameOpen, waivedFailures } from '../effects';
@@ -40,6 +39,7 @@ import { applyEffects, type EffectResult } from './applyEffects';
 import { offerCrates } from './crates';
 import { challengeHikers, shortfallFor } from './resolve';
 import { openNext, revealTile } from './reveal';
+import { openCardOf } from './woodsMonster';
 import type { ChallengeDef, MinigameVersion } from './types';
 
 /** What a game's own result says (src/minigames/types.ts, MinigameResult), as the engine needs it. */
@@ -87,9 +87,12 @@ export interface ResolveMinigameAction {
   spent: PrepSpend[];
 }
 
-/** The open challenge's card, if it's a minigame challenge. */
+/**
+ * The open challenge's card, if it's a minigame challenge. The Woods
+ * Monster's carries the punishment of the card he replaced (53-dec-7, section 17).
+ */
 export function openMinigameCard(open: OpenChallenge | undefined): ChallengeDef | undefined {
-  const card = open && CARDS[open.cardId];
+  const card = open && openCardOf(open);
   // A challenge, or an opportunity that plays a game (47, section 5.4).
   return card && card.kind !== 'trial' && card.minigame ? card : undefined;
 }

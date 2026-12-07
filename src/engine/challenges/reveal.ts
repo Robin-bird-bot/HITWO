@@ -21,15 +21,24 @@ import type {
   HikerId,
   OpenChallenge,
   QueuedReveal,
+  ReplacedCard,
   RngState,
   TileId,
 } from '../types';
-import { extremeTier, gatePasses, notPlayableYet, pickForTile, type Picked } from './pick';
+import {
+  extremeTier,
+  gatePasses,
+  notPlayableYet,
+  pickForTile,
+  playable,
+  type Picked,
+} from './pick';
 import { fitsTile, poolCards } from './pool';
 import { rollCard } from './rolls';
 import { revealWonder } from '../wonders/wonders';
 import { pickTrialTargets } from './trials';
 import type { CardDef, ChallengeDef } from './types';
+import { meetMonster, monsterCard, monsterTier, monsterWaits } from './woodsMonster';
 
 /** Hikers on a tile who can be affected (not abandoned). */
 function hikersHere(state: GameState, tileId: TileId, only?: readonly HikerId[]) {
@@ -114,7 +123,20 @@ export function revealTile(
     // An opportunity left face up opens only for hikers who haven't used it (47, section 5.2).
     const fresh = early.usedBy ? here.filter((h) => !early.usedBy!.includes(h.id)) : here;
     if (!fresh.length) return;
+    // The Woods Monster may be waiting instead (53-dec-7, section 17): asked
+    // while the card is still on the tile, since a card shown there was seen.
+    const monster = monsterWaits(state, tile, stored, early.alternative);
     delete tile.revealedCard;
+    if (monster && stored.kind === 'challenge') {
+      const shownTier = early.shownTier ?? early.tier;
+      const replaced = {
+        cardId: stored.id,
+        tier: shownTier,
+        ...(early.version !== undefined ? { version: early.version } : {}),
+      };
+      openMonster(state, replaced, stored, tileId, fresh, leaderId);
+      return;
+    }
     const faced = sitOut(state, stored, fresh, leaderId);
     openCard(state, stored, tileId, faced.ids, {
       ...(faced.sitOut.length ? { sitOut: faced.sitOut } : {}),
@@ -145,10 +167,41 @@ export function revealTile(
   const picked = pickForTile(state, state.rng, tile, here);
   const card = picked && CARDS[picked.cardId];
   if (!picked || !card) return;
+  if (monsterWaits(state, tile, card, picked.alternative) && card.kind === 'challenge') {
+    openMonster(state, { cardId: card.id, tier: picked.shownTier }, card, tileId, here, leaderId);
+    return;
+  }
   const faced = sitOut(state, card, here, leaderId);
   openCard(state, card, tileId, faced.ids, {
     ...picked,
     ...(faced.sitOut.length ? { sitOut: faced.sitOut } : {}),
+  });
+  markLeader(state, tileId, leaderId);
+}
+
+/**
+ * The Woods Monster opens in place of a card (53-dec-7, section 17): one tier
+ * higher (at most V), with its punishment, for the same hikers. His rolls use
+ * the card's numbers, so the game's main stream moves just as the card's would.
+ */
+function openMonster(
+  state: GameState,
+  replaced: ReplacedCard,
+  card: ChallengeDef,
+  tileId: TileId,
+  here: readonly Hiker[],
+  leaderId: HikerId | undefined,
+): void {
+  const monster = monsterCard(card);
+  const { tier, scale, shownTier } = playable(monsterTier(replaced.tier));
+  const faced = sitOut(state, monster, here, leaderId);
+  meetMonster(state);
+  openCard(state, monster, tileId, faced.ids, {
+    tier,
+    scale,
+    shownTier,
+    ...(faced.sitOut.length ? { sitOut: faced.sitOut } : {}),
+    replaced,
   });
   markLeader(state, tileId, leaderId);
 }
@@ -233,6 +286,8 @@ export function openCard(
     faceUp?: boolean;
     /** An opportunity's hikers who've used it already (47, section 5.2). */
     usedBy?: HikerId[];
+    /** The Woods Monster took this card's place (53-dec-7, section 17). */
+    replaced?: ReplacedCard;
   },
 ): void {
   const here = hikersHere(state, tileId, hikerIds);
@@ -277,6 +332,7 @@ export function openCard(
     ...(picked.faceUp ? { faceUp: true as const } : {}),
     ...(picked.usedBy?.length ? { usedBy: picked.usedBy } : {}),
     ...(soaks !== undefined ? { soaks } : {}),
+    ...(picked.replaced ? { replaced: picked.replaced } : {}),
   };
   const targets = card.kind === 'trial' ? pickTrialTargets(state, card, tileId) : undefined;
   if (targets) open.trial = targets;
@@ -291,6 +347,7 @@ export function openCard(
     tileId,
     tier: at,
     ...(picked.faceUp ? { faceUp: true as const } : {}),
+    ...(picked.replaced ? { replaced: picked.replaced } : {}),
   });
 }
 

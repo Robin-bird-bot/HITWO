@@ -318,6 +318,17 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       pushEvent(state, { kind: 'debug', note: `Opened ${card.name}` });
       break;
     }
+    case 'forceMonster':
+      // The Woods Monster (53-dec-7, section 17): the next challenge he could take is his.
+      if (op.on) state.debugMonster = true;
+      else delete state.debugMonster;
+      pushEvent(state, {
+        kind: 'debug',
+        note: op.on
+          ? 'The Woods Monster waits on the next challenge'
+          : 'The Woods Monster by chance',
+      });
+      break;
     case 'revealCard':
       revealCardOn(state, op.tileId, 'the debug panel');
       break;

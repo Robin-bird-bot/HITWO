@@ -38,7 +38,7 @@ import { pickSignTargets } from './challenges/trailSign';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 46;
+export const SAVE_VERSION = 47;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -247,7 +247,20 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // It's optional: an older pop-up has bought none. Section 5's starting caps
   // count from new hikes only, since a save doesn't keep what was packed.
   45: (save) => save,
+  // Dec 7 (53-dec-7-fixes-games-and-dodge-weather.md, section 17): the Woods
+  // Monster comes at most once a biome, and a section says when he has. An
+  // older save's biome (and the next one, at a station) hasn't met him yet.
+  46: (save) => monsterNotMet(save),
 };
+
+/** Marks a save's sections as not having met the Woods Monster yet. */
+export function monsterNotMet(save: SaveData): SaveData {
+  const state = save as unknown as GameState;
+  for (const section of [state.section, state.station?.next]) {
+    if (isRecord(section) && typeof section.monsterMet !== 'boolean') section.monsterMet = false;
+  }
+  return save;
+}
 
 /** The pop-up and the Trader's trades, for a save from before them. */
 export function popupShops(save: SaveData): SaveData {

@@ -220,6 +220,11 @@ export interface Section {
   goggles?: { until: number; cause: string };
   /** This biome's Merchant: the moving pop-up (51-past-hikes-pop-up-shops-and-trail-signs.md, section 2.3). */
   popup?: PopupState;
+  /**
+   * The Woods Monster has come in this biome (53-dec-7, section 17): he comes
+   * at most once a biome. Missing or false: not yet.
+   */
+  monsterMet?: boolean;
 }
 
 /**
@@ -909,6 +914,20 @@ export interface OpenChallenge {
   version?: number;
   /** Hikers on the tile who sit this one out, and why (Alpha Dog II: "Alpha Dog"). */
   sitOut?: { hikerId: HikerId; source: string }[];
+  /**
+   * The Woods Monster took this card's place (53-dec-7, section 17): its id,
+   * the tier it showed (I to V) and its version. He plays its punishment at
+   * his own tier, and the reveal deals its back before he shows.
+   */
+  replaced?: ReplacedCard;
+}
+
+/** The card the Woods Monster replaced (53-dec-7-fixes-games-and-dodge-weather.md, section 17). */
+export interface ReplacedCard {
+  cardId: string;
+  /** The tier it showed, I to V. */
+  tier: number;
+  version?: number;
 }
 
 /**
@@ -1371,6 +1390,11 @@ export type DebugOp =
       /** A minigame card's version; the tile picks one when left out (49, section 8.2). */
       version?: number;
     }
+  /**
+   * The Woods Monster takes the next challenge he could (53-dec-7, section
+   * 17), whatever the odds and even if he came in this biome; off: back to chance.
+   */
+  | { kind: 'forceMonster'; on: boolean }
   /** Reveals a tile's card early, as Old Firewatch Tower does. */
   | { kind: 'revealCard'; tileId: TileId }
   /** Reveals this section's Wonder where it stands. */
@@ -1806,6 +1830,8 @@ export type GameEventBody =
       tier?: number;
       /** Its card was face up on the map before anyone landed (47, section 3.1). */
       faceUp?: true;
+      /** The Woods Monster took this card's place (53-dec-7, section 17). */
+      replaced?: ReplacedCard;
     }
   /** A challenge was resolved: who passed, and what they paid. */
   | {
@@ -2144,6 +2170,11 @@ export interface GameState {
   challengeQueue?: QueuedReveal[];
   /** Debug only: show the rolled numbers in the challenge pop-up. */
   debugRolls?: true;
+  /**
+   * Debug only: the next challenge that could be the Woods Monster is (the
+   * odds and once a biome are skipped; the spaces he never takes still count).
+   */
+  debugMonster?: true;
   /** Counts items made, so every item's uid is unique. */
   itemSerial?: number;
   /** Debug only: what tonight's night event will be. */
