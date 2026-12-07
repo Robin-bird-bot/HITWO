@@ -157,8 +157,9 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
     ...ratioRow(rate * z, S.challenges.perfect, S.challenges.plus),
   });
 
-  const capsP = Math.round(S.caps.perfect * rows);
-  const capsPlus = Math.round(S.caps.plus * rows);
+  // About 20 on a full hike, counting the packing machine's caps (53-dec-7, section 5).
+  const capsP = Math.min(S.caps.max, Math.round(S.caps.perRow * rows));
+  const capsPlus = Math.round(S.caps.plus * capsP);
   out.push({
     id: 'caps',
     name: rowName('caps', o.reachedSummit),

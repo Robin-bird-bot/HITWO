@@ -60,8 +60,12 @@ export function sellPrice(item: ItemInstance): number {
   return Math.max(1, down(half * leftShare(item)));
 }
 
-/** This visit's market: ×2, ×½ or ×1 for a resource. */
-export function marketMult(state: GameState, resource: ResourceId): number {
+/**
+ * This visit's market: ×2, ×½ or ×1 for a resource. A pop-up has no market
+ * (×1): pass the `seller` when they might be at one (53-dec-7, section 7).
+ */
+export function marketMult(state: GameState, resource: ResourceId, seller?: Hiker): number {
+  if (seller && seller.status !== 'checkedIn') return 1;
   const market = state.station?.market;
   if (market?.high.includes(resource)) return S.market.highMult;
   if (market?.low.includes(resource)) return S.market.lowMult;
@@ -69,8 +73,12 @@ export function marketMult(state: GameState, resource: ResourceId): number {
 }
 
 /** What the shop pays for `count` of one resource (two ×½ ones make a cap). */
-export const resourceSellPrice = (state: GameState, resource: ResourceId, count: number): number =>
-  down(count * S.resourcePrice * marketMult(state, resource));
+export const resourceSellPrice = (
+  state: GameState,
+  resource: ResourceId,
+  count: number,
+  seller?: Hiker,
+): number => down(count * S.resourcePrice * marketMult(state, resource, seller));
 
 /**
  * Caps from one sale for this seller: the price, then their traits, flat

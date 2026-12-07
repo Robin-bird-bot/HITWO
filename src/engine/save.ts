@@ -38,7 +38,7 @@ import { pickSignTargets } from './challenges/trailSign';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 45;
+export const SAVE_VERSION = 46;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -242,6 +242,11 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // this biome's pop-up (its stock kept, a random ranger), a biome without
   // one gets one, and an old Trader's one trade becomes the first.
   44: (save) => popupShops(save),
+  // Dec 7 (53-dec-7-fixes-games-and-dodge-weather.md, section 7): a pop-up
+  // counts the new stock bought there (`rolls`, which seeds the next roll).
+  // It's optional: an older pop-up has bought none. Section 5's starting caps
+  // count from new hikes only, since a save doesn't keep what was packed.
+  45: (save) => save,
 };
 
 /** The pop-up and the Trader's trades, for a save from before them. */

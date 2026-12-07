@@ -148,9 +148,24 @@ export function applyBuy(state: GameState, action: BuyAction): void {
   pushEvent(state, { kind: 'bought', hikerId: hiker.id, price, itemId: item.itemId, ...mystery });
 }
 
+/**
+ * Where a hiker can sell: at the station they're checked in at, or at the
+ * biome's pop-up on their tile (53-dec-7-fixes-games-and-dodge-weather.md,
+ * section 7), at the station's prices with no market. The Trader doesn't buy.
+ */
+function sellerReason(state: GameState, hiker: Hiker | undefined): string | undefined {
+  if (hiker?.status === 'checkedIn') return shopperReason(state, hiker);
+  if (!hiker || hiker.status !== 'active') return shopperReason(state, hiker);
+  const popup = state.section.popup;
+  const shop = state.section.tiles[hiker.tileId]?.shop;
+  if (popup?.tileId === hiker.tileId && shop?.kind === 'merchant') return undefined;
+  if (shop?.kind === 'trader') return 'The Traveling Trader doesn’t buy.';
+  return `${hiker.name} isn’t at a station or a pop-up.`;
+}
+
 export function validateSell(state: GameState, action: SellAction): string | undefined {
   const hiker = findHiker(state, action.hikerId);
-  const reason = shopperReason(state, hiker);
+  const reason = sellerReason(state, hiker);
   if (reason || !hiker) return reason;
   if (action.itemUid) {
     const item = hiker.inventory.bag.find((i) => i.uid === action.itemUid);
@@ -165,8 +180,8 @@ export function validateSell(state: GameState, action: SellAction): string | und
   const n = action.count ?? 1;
   if (!r || n < 1) return 'Pick something to sell.';
   if ((hiker.inventory.resources[r] ?? 0) < n) return `${hiker.name} doesn’t have that many.`;
-  if (resourceSellPrice(state, r, n) < 1) {
-    return `Worth less than a cap here: sell ${Math.ceil(1 / marketMult(state, r))} together.`;
+  if (resourceSellPrice(state, r, n, hiker) < 1) {
+    return `Worth less than a cap here: sell ${Math.ceil(1 / marketMult(state, r, hiker))} together.`;
   }
   return undefined;
 }
@@ -188,7 +203,7 @@ export function applySell(state: GameState, action: SellAction): void {
   const r = action.resource;
   const n = action.count ?? 1;
   if (!r) return;
-  const caps = saleCaps(state, hiker, resourceSellPrice(state, r, n));
+  const caps = saleCaps(state, hiker, resourceSellPrice(state, r, n, hiker));
   const left = (hiker.inventory.resources[r] ?? 0) - n;
   if (left > 0) hiker.inventory.resources[r] = left;
   else delete hiker.inventory.resources[r];

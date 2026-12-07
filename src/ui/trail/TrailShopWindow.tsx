@@ -13,9 +13,10 @@
  *   happens once.
  * Esc (or the X) closes it; while picking, Esc stops picking first.
  */
-import { Fragment, useEffect, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useOpenSound } from '../../audio/uiSounds';
 import { ASSETS } from '../../config/assets';
+import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
 import { hikerColor } from '../../content/characters';
 import { STATION_THEME_BY_ID } from '../../content/stations';
@@ -36,10 +37,19 @@ import { Icon } from '../icons/Icon';
 import { Previewable } from '../preview/Previewable';
 import type { PreviewContent } from '../preview/preview';
 import { BuyDialog } from '../station/BuyDialog';
+import { Packs, type SaleRequest } from '../station/Packs';
+import { SellConfirm } from '../station/SellConfirm';
+import { useDrop, type DropTarget } from '../drag/drag';
+import { sellDrop } from '../drag/dropRules';
 import { ABOVE_TIP, pips, tagTilt, tierCorner, type Good } from '../station/shelf';
 import { useTypewriter } from '../station/useTypewriter';
 import {
+  POPUP_CRATE,
   POPUP_FOOT,
+  POPUP_POOR,
+  popupRerollTip,
+  popupRestockLabel,
+  popupSoldWords,
   TRADER_EMPTY,
   TRADER_GREET,
   daysTag,
@@ -78,14 +88,16 @@ export function TrailShopWindow({
   useOpenSound();
   const shop = state.section.tiles[tileId]?.shop;
   const [buying, setBuying] = useState<string | null>(null);
+  /** A sale at the pop-up's crate, waiting for its confirm (53-dec-7, section 7). */
+  const [selling, setSelling] = useState<SaleRequest | null>(null);
   /** The Trader: the trade whose item is being picked. */
   const [picking, setPicking] = useState<number | null>(null);
   const windowRef = useFocusOnOpen<HTMLElement>();
   const here = popupOn(state.section, tileId);
 
   useEffect(() => {
-    // The buy dialog closes itself on Esc first.
-    if (buying) return;
+    // The buy and sell dialogs close themselves on Esc first.
+    if (buying || selling) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (picking !== null) setPicking(null);
@@ -93,14 +105,19 @@ export function TrailShopWindow({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [buying, picking, onClose]);
+  }, [buying, selling, picking, onClose]);
 
   if (!shop) return null;
   const merchant = shop.kind === 'merchant';
+  // The pop-up buys from the packs of the hikers on its tile, shown below it as at a station.
+  const shoppers = merchant
+    ? state.hikers.filter((h) => h.tileId === tileId && h.status === 'active')
+    : [];
 
   return (
     <div
       className={styles.overlay}
+      data-packs={shoppers.length ? '' : undefined}
       onPointerDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <section
@@ -115,9 +132,12 @@ export function TrailShopWindow({
           <PopupStall
             state={state}
             shop={shop}
+            tileId={tileId}
             theme={here?.theme ?? STATION_THEME_BY_ID.finn}
             days={here ? daysTag(state.day, here.popup) : null}
             onPick={setBuying}
+            onSell={setSelling}
+            onDispatch={onDispatch}
           />
         ) : (
           <TraderStall
@@ -133,6 +153,28 @@ export function TrailShopWindow({
           <Icon name="x" size={20} />
         </button>
       </section>
+
+      {shoppers.length > 0 && (
+        <Packs
+          state={state}
+          hikers={shoppers}
+          onSell={setSelling}
+          onDispatch={onDispatch}
+          sellNote="You can also drag it onto the crate."
+        />
+      )}
+
+      {selling && (
+        <SellConfirm
+          state={state}
+          sale={selling}
+          onSell={(action) => {
+            onDispatch(action);
+            setSelling(null);
+          }}
+          onCancel={() => setSelling(null)}
+        />
+      )}
 
       {buying && (
         <BuyDialog
@@ -154,24 +196,52 @@ export function TrailShopWindow({
 function PopupStall({
   state,
   shop,
+  tileId,
   theme,
   days,
   onPick,
+  onSell,
+  onDispatch,
 }: {
   state: GameState;
   shop: Merchant;
+  tileId: TileId;
   theme: StationTheme;
   days: { big: string; small: string } | null;
   onPick(offerId: string): void;
+  /** Something dropped on the crate: confirm the sale. */
+  onSell(sale: SaleRequest): void;
+  /** True when the action went through. */
+  onDispatch(action: Action): boolean;
 }) {
   const [tab, setTab] = useState<PopupTab>('all');
+  /** The ranger's line: the greeting, then their new-stock line (keyed so it types again). */
+  const [said, setSaid] = useState({ line: theme.popup.greet, n: 0 });
+  /** "Not enough caps." in the footer for a moment. */
+  const [poor, setPoor] = useState(false);
+  const poorTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(poorTimer.current), []);
   const goods = popupGoods(shop, biomeTier(state));
   const shown = goodsOn(goods, tab);
   const color = theme.popup.color;
   const cream = '#F3E2C0';
   const keeper = theme.shopkeeper;
-  // Room for every good on the table, the caps tin at the right end.
-  const pitch = Math.min(206, Math.floor(860 / Math.max(1, shown.length)));
+  const cost = BALANCE.station.popup.restock;
+  // Room for every good on the table: the sell crate at the left end, the caps tin at the right.
+  const pitch = Math.min(206, Math.floor(770 / Math.max(1, shown.length)));
+  /** New stock, or why not: the purse is short. */
+  const restock = (action: Action, price: number) => {
+    if (state.caps < price) {
+      setPoor(true);
+      window.clearTimeout(poorTimer.current);
+      poorTimer.current = window.setTimeout(() => setPoor(false), 2600);
+      return;
+    }
+    if (onDispatch(action)) {
+      setPoor(false);
+      setSaid((s) => ({ line: theme.popup.restock, n: s.n + 1 }));
+    }
+  };
   return (
     <>
       <div className={styles.scene} data-shop="merchant">
@@ -230,7 +300,7 @@ function PopupStall({
             <small>{days.small}</small>
           </div>
         )}
-        <Bubble who={keeper.name} line={theme.popup.greet} keeper={keeper} />
+        <Bubble key={said.n} who={keeper.name} line={said.line} keeper={keeper} />
       </div>
 
       <div className={styles.table}>
@@ -242,6 +312,7 @@ function PopupStall({
         <div className={styles.leg} style={{ left: 96 }} />
         <div className={styles.leg} style={{ right: 96 }} />
         <div className={styles.top} />
+        <SellCrate state={state} onSell={onSell} />
         <ul className={styles.goods} aria-label="For sale">
           {shown.map((g, i) => (
             <PopupGood
@@ -250,8 +321,9 @@ function PopupStall({
               shop={shop}
               good={g}
               slot={i}
-              left={150 + i * pitch}
+              left={240 + i * pitch}
               onPick={() => onPick(g.id)}
+              onReroll={() => restock({ type: 'rerollPopupCard', tileId, offerId: g.id }, cost.one)}
             />
           ))}
         </ul>
@@ -286,9 +358,58 @@ function PopupStall({
             </button>
           ))}
         </div>
-        <span className={styles.footLine}>{POPUP_FOOT}</span>
+        <span className={styles.footLine} data-poor={poor || undefined} aria-live="polite">
+          {poor ? POPUP_POOR : POPUP_FOOT}
+        </span>
+        <button
+          type="button"
+          className={styles.restock}
+          data-short={state.caps < cost.all || undefined}
+          onClick={() => restock({ type: 'restockPopup', tileId }, cost.all)}
+        >
+          <Icon name="refresh" size={18} />
+          {popupRestockLabel(cost.all)}
+        </button>
       </footer>
     </>
+  );
+}
+
+/**
+ * The wooden crate at the left end of the table (53-dec-7, section 7): drop
+ * a bag item or resource from a pack on it to sell it (Shift for a stack),
+ * with the station's confirm. After a sale its tag says what it sold for.
+ */
+function SellCrate({ state, onSell }: { state: GameState; onSell(sale: SaleRequest): void }) {
+  const target: DropTarget = {
+    accepts: (p) => !!sellDrop(state, p),
+    onDrop: (p) => {
+      const sale = sellDrop(state, p);
+      if (sale) onSell(sale);
+    },
+  };
+  const drop = useDrop('popupSell', target);
+  // The last sale made while the window is up, for a moment.
+  const lastSold = state.log.findLast((e) => e.kind === 'sold');
+  const [doneId, setDoneId] = useState(() => lastSold?.id ?? 0);
+  const showing = lastSold?.kind === 'sold' && lastSold.id > doneId ? lastSold : null;
+  const showingId = showing?.id;
+  useEffect(() => {
+    if (showingId === undefined) return;
+    const t = window.setTimeout(() => setDoneId(showingId), 2600);
+    return () => window.clearTimeout(t);
+  }, [showingId]);
+  return (
+    <div className={styles.crate} {...drop.props()}>
+      <div className={styles.box} aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
+      <div className={`${styles.tag} ${styles.crateTag}`} aria-live="polite">
+        <b className={styles.name}>{showing ? popupSoldWords(showing.caps) : POPUP_CRATE}</b>
+      </div>
+    </div>
   );
 }
 
@@ -300,6 +421,7 @@ function PopupGood({
   slot,
   left,
   onPick,
+  onReroll,
 }: {
   state: GameState;
   shop: Merchant;
@@ -307,6 +429,8 @@ function PopupGood({
   slot: number;
   left: number;
   onPick(): void;
+  /** The tag's ↻: this card rolled again for a cap (53-dec-7, section 7). */
+  onReroll(): void;
 }) {
   const short = state.caps < good.price && !good.sold;
   const offer = shop.offers.find((o) => o.id === good.id);
@@ -366,6 +490,16 @@ function PopupGood({
             </span>
           </span>
         </span>
+      </button>
+      <button
+        type="button"
+        className={styles.reroll}
+        data-short={state.caps < BALANCE.station.popup.restock.one || undefined}
+        aria-label={`${goodLabel(good)}: ${popupRerollTip(BALANCE.station.popup.restock.one)}`}
+        title={popupRerollTip(BALANCE.station.popup.restock.one)}
+        onClick={onReroll}
+      >
+        <Icon name="refresh" size={16} />
       </button>
     </li>
   );

@@ -90,6 +90,8 @@ export const ICON_PATHS = {
   popup:
     'M4 9 L6 4 H18 L20 9 M4 9 q1.33 2.4 2.67 0 q1.33 2.4 2.66 0 q1.34 2.4 2.67 0 q1.33 2.4 2.67 0 q1.33 2.4 2.66 0 q1.34 2.4 2.67 0 M6 11.5 V20 M18 11.5 V20 M5 15.5 H19',
   /** Added Dec 6 for the Traveling Trader (51, section 4): ⇄. */
+  /** ↻: the pop-up's new stock (53-dec-7, section 7). */
+  refresh: 'M21 12a9 9 0 1 1-2.64-6.36L21 8 M21 3v5h-5',
   swap: 'M8 4 L4 8 L8 12 M4 8 H17 M16 12 L20 16 L16 20 M20 16 H7',
 } as const;
 

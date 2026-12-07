@@ -1,4 +1,4 @@
-import { freshScore } from './score';
+import { freshScore, scoreCaps } from './score';
 import { makeItem, withDefaults } from './items/make';
 import { ITEMS, isOffered } from '../content/items';
 import { PARTY_COLORS } from '../content/partyColors';
@@ -270,8 +270,10 @@ function givePacked(state: GameState, packed: readonly PackedHiker[]): void {
         cause: 'no room in the pack',
       });
     }
-    // Caps take no room: they go straight into the purse (no bonuses yet at the start).
+    // Caps take no room: they go straight into the purse (no bonuses yet at the start),
+    // and count toward the score's caps (53-dec-7, section 5).
     state.caps += p.caps ?? 0;
+    scoreCaps(state, p.caps ?? 0);
   });
 }
 
