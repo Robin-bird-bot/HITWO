@@ -2064,6 +2064,23 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Su
 **Wyatt's answers (Dec 5 evening):** the Gallery's options are Minigames, Patches and Art; the crates replace the old challenge-space reward; cards take their posters' titles and keep the ribbon; the tutorial is only offered from the menu.
 
 **Tests:** `49`, section 11.
+
+### Difficulty levels, the Storm, Black Diamond, the hike graph and the food audit (Dec 7, part 2)
+
+(New in the second Dec 7 update: `docs/UPDATE-2026-12-07-difficulty.md`. The spec is `docs/design/54-difficulty-storm-and-food.md`, and every new word is in `docs/design/54-game-text.md` (a copy of the Game Text doc's New: Dec 7, part 2 tab). Mock-ups in `docs/mockups/dec7b/`.)
+
+**Build,** in 7 branches, in order:
+1. **`food-audit`:** eleven foods, Butterfinger to Tier I (section 1).
+2. **`difficulty-levels`:** the four levels' dials, two- or three-biome Easy and Medium, the injury limit, length scoring, and Nightmare renamed Black Diamond (sections 2, 3 and 4).
+3. **`how-hard`:** the How Hard? window, its trail map and the Trail map look setting, Black Diamond's tracker and lock, the slot tag (section 5).
+4. **`storm`:** the Storm and Lost (section 6).
+5. **`black-diamond-score`:** rows climbed, challenges beaten and items crafted (section 7).
+6. **`sun-spots`:** Dodge's sun spots, smaller and fainter (section 8).
+7. **`hike-graph`:** How the Hike Went (section 9).
+
+**From now on (section 10):** levels are a few dials, not copies of content; a new per-level number starts the same at every level; never assume 3 biomes or a fixed length (`lastSectionIndex`, `runBiomes`, the hike's saved `sectionRows`); tune Medium as things are built.
+
+**Tests:** `54`, section 12.
 ---
 
 ## Phase 13: Objectives and scoring

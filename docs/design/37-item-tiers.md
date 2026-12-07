@@ -2,6 +2,8 @@
 
 Wyatt's item audit, November 29. Items move from Tiers 1–3 to **Tiers I–V**. Where this doc and `03-items.md`, `29-core-loop.md` or `35-ui-overhaul.md` disagree, **this doc wins**. The design doc's **Items by tier** tab is the same list.
 
+**Foods (Dec 7):** the food audit in `54-difficulty-storm-and-food.md`, section 1, wins over this doc for eleven foods (more bites, Butterfinger to Tier I) until its tables are updated.
+
 Numbers in [brackets] are first guesses: put them in `balance.ts` with `TODO(wyatt)`. Ideas marked *(Claude's idea)* are mine, not Wyatt's.
 
 ---
