@@ -1,8 +1,14 @@
 // Logjam's puzzle bank (Node port of gen.py, much faster): random boards, then
-// hill-climbing (move, add or remove a log; keep it if still solvable and at least as hard).
+// hill-climbing (move, add or remove a log; keep it if still solvable, at least as hard,
+// and no harder than the tier allows) until the fewest moves land in the tier's range.
+// The ranges are balance.ts's (BALANCE.minigames.logjam.tiers[t].moves; 53, section 11).
+// Run from the repo root (Node 22.18+ reads balance.ts as it is):
+//   node tools/logjam/gen.mjs src/minigames/logjam/puzzles.ts
 import { writeFileSync } from 'node:fs';
+import { BALANCE } from '../../src/config/balance.ts';
+
 const N = 6, EXIT_ROW = 2;
-let seed = 20261205;
+let seed = 20261207;
 const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const rr = (n) => Math.floor(rand() * n);
 
@@ -62,10 +68,11 @@ function randomBoard(n) {
   for (let i = 0; i < n; i++) { const nx = tryAdd(ps, String.fromCharCode(66 + i)); if (nx) ps = nx; }
   return ps;
 }
-function climb(ps, iters) {
+// Climbs toward `target` fewest moves: never past hi, and stops once it's there.
+function climb(ps, iters, target, hi) {
   let best = solve(ps);
-  if (!best) return [null, null];
-  for (let t = 0; t < iters; t++) {
+  if (!best || best.n > hi) return [null, null];
+  for (let t = 0; t < iters && best.n < target; t++) {
     let cand = ps.slice();
     const op = rand();
     if (op < 0.45 && cand.length > 2) {
@@ -82,38 +89,41 @@ function climb(ps, iters) {
     }
     cand = relabel(cand);
     const res = solve(cand);
-    if (res && res.n >= best.n) { ps = cand; best = res; }
+    if (res && res.n >= best.n && res.n <= hi) { ps = cand; best = res; }
   }
   return [ps, best];
 }
 const render = (ps) => { const b = Array(36).fill('o'); for (const p of ps) for (let j = 0; j < p.L; j++) b[p.h ? p.r * 6 + p.c + j : (p.r + j) * 6 + p.c] = p.ch; return b.join(''); };
-const RANGES = { 1: [3, 5], 2: [6, 8], 3: [9, 11], 4: [12, 14], 5: [15, 60] };
-const PER = 10;
+const TIERS = [1, 2, 3, 4, 5];
+const RANGES = Object.fromEntries(TIERS.map((t) => [t, BALANCE.minigames.logjam.tiers[t].moves]));
+// How hard each tier climbs (iterations), how many puzzles each tier gets, and how far
+// past the bottom of its range a climb aims at most (a spread, not all at the bottom).
+const ITERS = { 1: 60, 2: 200, 3: 600, 4: 1500, 5: 4000 };
+const PER = 12;
+const SPREAD = 6;
 const bank = { 1: [], 2: [], 3: [], 4: [], 5: [] };
 const seen = new Set();
 let attempts = 0;
-while (Object.values(bank).some((v) => v.length < PER) && attempts < 20000) {
+while (TIERS.some((t) => bank[t].length < PER) && attempts < 40000) {
   attempts++;
-  const want = Object.keys(bank).map(Number).filter((t) => bank[t].length < PER)[0];
-  const [ps, best] = climb(randomBoard(5 + rr(5)), want <= 1 ? 0 : want <= 2 ? 60 : want <= 3 ? 200 : 600);
-  if (!best) continue;
-  for (const [t, [lo, hi]] of Object.entries(RANGES)) {
-    if (best.n >= lo && best.n <= hi && bank[t].length < PER) {
-      const b = render(ps);
-      if (seen.has(b)) break;
-      seen.add(b);
-      bank[t].push({ b, n: best.n, moves: best.moves });
-      process.stderr.write(`${t} ${best.n} ${b}\n`);
-      break;
-    }
-  }
+  const want = TIERS.filter((t) => bank[t].length < PER)[0];
+  const [lo, hi] = RANGES[want];
+  const target = lo + rr(Math.min(hi - lo, SPREAD) + 1);
+  const [ps, best] = climb(randomBoard(5 + rr(5)), ITERS[want], target, hi);
+  if (!best || best.n < lo || best.n > hi) continue;
+  const b = render(ps);
+  if (seen.has(b)) continue;
+  seen.add(b);
+  bank[want].push({ b, n: best.n, moves: best.moves });
+  process.stderr.write(`${want} ${best.n} ${b}\n`);
 }
 const lines = [
   '/**',
-  " * Logjam's puzzles (48-hikers-games-and-gallery.md, section 9.9), made by",
-  ' * tools/logjam/gen.mjs: 6 x 6 boards, row by row ("o" is open water, "A" the',
-  ' * canoe, the other letters logs), with the fewest moves to free the canoe and',
-  " * one way to do it (a log's letter and how far it slides).",
+  " * Logjam's puzzles (48-hikers-games-and-gallery.md, section 9.9; harder in",
+  ' * 53, section 11), made by tools/logjam/gen.mjs: 6 x 6 boards, row by row',
+  ' * ("o" is open water, "A" the canoe, the other letters logs), with the',
+  " * fewest moves to free the canoe (in the tier's range in balance.ts) and one",
+  " * way to do it (a log's letter and how far it slides).",
   ' */',
   'export interface LogjamPuzzle {',
   '  board: string;',
@@ -123,7 +133,7 @@ const lines = [
   '',
   'export const PUZZLES: Readonly<Record<1 | 2 | 3 | 4 | 5, readonly LogjamPuzzle[]>> = {',
 ];
-for (const t of [1, 2, 3, 4, 5]) {
+for (const t of TIERS) {
   lines.push(`  ${t}: [`);
   for (const p of bank[t]) lines.push(`    { board: '${p.b}', moves: ${p.n}, solution: [${p.moves.map(([c, d]) => `['${c}', ${d}]`).join(', ')}] },`);
   lines.push('  ],');

@@ -1,12 +1,15 @@
 /**
  * Train! on the GPS (docs/design/17-minigames-lanes.md, section 2; mockups
- * 4-train.png and 5-train-fog.png), in scene units (320 × 240): tracks
- * across the screen, the party's sprite in the middle hopping up and down,
- * and trains warned by a flashing headlight and a "!" at the edge they come
- * from. With fog (Tiers IV and V), the far side is hidden: the warnings show
- * through, dimmed, and trains only appear as they come out of it.
+ * 4-train.png and 5-train-fog.png; run and grab in 53, section 12, mock-up
+ * docs/mockups/dec7/train.png), in scene units (320 × 240): tracks across
+ * the screen, the party's sprite running along them (A D or the arrows) and
+ * hopping between them (W S or the arrows), gear glowing on the tracks to
+ * grab, and trains warned by a flashing headlight and a "!" at the edge they
+ * come from. With fog (Tiers IV and V), the far side is hidden: the warnings
+ * show through, dimmed, and trains only appear as they come out of it. On a
+ * phone, the Pad runs and hops (a tap or a swipe still hops too).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { g } from '../../../minigames/greens';
@@ -14,9 +17,12 @@ import {
   hop,
   newTrain,
   result,
+  run,
   spriteAt,
   tick,
   trainSpan,
+  type Gear,
+  type GearKind,
   type Train as TrainT,
 } from '../../../minigames/train/logic';
 import { TIER_LABELS } from '../../../minigames/types';
@@ -24,7 +30,7 @@ import { art as dodgeArt } from '../dodge/parts/drawTypes';
 import { useTinted } from '../dodge/tint';
 import { Bar } from '../Bar';
 import { PixelScreen } from '../PixelScreen';
-import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
+import { clock, pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { playSound, useFrameSounds, useMgLoop, type FrameSound } from '../sound';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
@@ -35,11 +41,104 @@ import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { trainBot } from '../../../minigames/train/bot';
 import { useDemoBot, useDemoMode } from '../demo';
 import { stripIds } from '../quick/strip';
+import { useKeys } from '../quick/useQuick';
+import { coarsePointer } from '../shell/coarse';
+import { Pad } from '../shell/Pad';
 
 const T = BALANCE.minigames.train;
 const FIXED = 1 / 120;
+/**
+ * The phone Pad's top (scene units): just under the bottom track's trains at
+ * five tracks (they end at 190), where the keys' hint was.
+ */
+const PAD_Y = 190;
 const art = (f: string) => asset(`minigames/train/${f}`);
 const num = (v: unknown): 'auto' | number => (typeof v === 'number' ? v : 'auto');
+
+/** The words (53-game-text.md). */
+const WORDS = {
+  hint: 'A D RUN · W S HOP TRACKS · GRAB THE GLOWING GEAR',
+  meter: (n: number, goal: number) => `GRABBED ${n}/${goal}`,
+};
+
+/** Held keys that run: left or right. */
+const RUN_KEYS: Readonly<Record<string, -1 | 1>> = { a: -1, ArrowLeft: -1, d: 1, ArrowRight: 1 };
+
+/** Dropped gear from above, in the greens (about 9 units across, its middle at 0, 0). */
+const GEAR_ART: Readonly<Record<GearKind, ReactNode>> = {
+  bottle: (
+    <>
+      <rect
+        x={-2.1}
+        y={-2.8}
+        width={4.2}
+        height={7}
+        rx={1.2}
+        fill={g(7)}
+        stroke={g(0)}
+        strokeWidth={0.6}
+      />
+      <rect x={-1.3} y={-4.4} width={2.6} height={1.8} fill={g(1)} />
+      <rect x={-1.2} y={-0.6} width={2.4} height={1.6} fill={g(4)} />
+    </>
+  ),
+  map: (
+    <>
+      <rect x={-4} y={-3} width={8} height={6} fill={g(9)} stroke={g(0)} strokeWidth={0.6} />
+      <path d="M-1.3 -3 V3 M1.3 -3 V3" stroke={g(6)} strokeWidth={0.35} />
+      <path d="M-3 1 L-1.2 -0.6 L0.6 0.8 L3 -1.4" fill="none" stroke={g(3)} strokeWidth={0.6} />
+    </>
+  ),
+  hat: (
+    <>
+      <ellipse cx={0} cy={1.2} rx={4.6} ry={1.6} fill={g(2)} stroke={g(0)} strokeWidth={0.6} />
+      <rect
+        x={-2.5}
+        y={-2.8}
+        width={5}
+        height={4}
+        rx={1.2}
+        fill={g(4)}
+        stroke={g(0)}
+        strokeWidth={0.6}
+      />
+      <rect x={-2.5} y={-0.4} width={5} height={0.9} fill={g(8)} />
+    </>
+  ),
+  phone: (
+    <>
+      <rect
+        x={-2.4}
+        y={-3.9}
+        width={4.8}
+        height={7.8}
+        rx={0.9}
+        fill={g(1)}
+        stroke={g(0)}
+        strokeWidth={0.6}
+      />
+      <rect x={-1.7} y={-3.1} width={3.4} height={5.2} fill={g(8)} />
+      <circle cx={0} cy={3} r={0.45} fill={g(6)} />
+    </>
+  ),
+};
+
+/** A piece of gear glowing on its track: two soft rings and the thing itself. */
+function GearSprite({ gear, top }: { gear: Gear; top: number }) {
+  return (
+    <svg
+      className={`${styles.thing} ${styles.gear}`}
+      viewBox="-11 -11 22 22"
+      style={{ left: gear.x - 11, top: top - 11, width: 22, height: 22 }}
+      aria-hidden="true"
+    >
+      <circle r={8} fill={g(9)} opacity={0.12} />
+      <circle r={8} fill="none" stroke={g(9)} strokeWidth={0.8} strokeDasharray="1.6 1.1" />
+      <circle r={9.8} fill="none" stroke={g(8)} strokeWidth={0.7} strokeDasharray="1.2 1.4" />
+      {GEAR_ART[gear.kind]}
+    </svg>
+  );
+}
 
 export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
@@ -49,7 +148,8 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
       {
         tier,
         lives: num(settings.lives),
-        surviveSec: num(settings.survive),
+        timeSec: num(settings.time),
+        grabs: num(settings.grabs),
         fog: fogPick === 'on' || fogPick === 'off' ? fogPick : 'auto',
         extraLives: perHikerCounts(settings, 'prep.lives'),
         slower: slowerShare(prepNumber(settings, 'prep.slower')),
@@ -66,6 +166,7 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
 
   const running = !still && !game.over;
   const demo = useDemoMode();
+  const [phone] = useState(coarsePointer);
   useEffect(() => {
     if (!running) return;
     let last = performance.now();
@@ -91,13 +192,15 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
   useEffect(() => {
     if (hitAt !== undefined && !still) playSound('hit');
   }, [hitAt, still]);
-  // The horn with the headlight's flash, the rumble going past, and the crossing bell while one is near.
+  // The horn with the headlight's flash, the rumble going past, the crossing bell while one is near, and a grab.
   useFrameSounds(game, (a, b) => {
     const out: FrameSound[] = [];
     for (const t of b.trains) {
       if (a.time < t.warnAt && b.time >= t.warnAt) out.push('train.horn');
       if (a.time < t.enterAt && b.time >= t.enterAt) out.push('train.pass');
     }
+    if (b.lastGrab && b.lastGrab.at !== a.lastGrab?.at)
+      out.push('train.grab', ['mg.point', { volume: 0.7 }]);
     return out;
   });
   useMgLoop(
@@ -124,6 +227,28 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
     anchor: () => ({ x: 160, y: trackY(at) }),
     onDir: (d) => setGame((s) => hop(s, d === 'up' ? -1 : 1)),
   });
+
+  // Running: A D or the arrows held (or the Pad's ◀ ▶), the last one pressed winning.
+  const held = useRef<(-1 | 1)[]>([]);
+  const steer = () => setGame((s) => run(s, held.current.at(-1) ?? 0));
+  const hold = (dir: -1 | 1, on: boolean) => {
+    held.current = held.current.filter((d) => d !== dir);
+    if (on) held.current.push(dir);
+    steer();
+  };
+  useKeys(
+    running,
+    (k) => {
+      const dir = RUN_KEYS[k];
+      if (!dir) return false;
+      hold(dir, true);
+      return true;
+    },
+    (k) => {
+      const dir = RUN_KEYS[k];
+      if (dir) hold(dir, false);
+    },
+  );
 
   const flashOn = Math.floor(game.time / 0.12) % 2 === 0;
   const both = tier >= T.bothSidesFrom;
@@ -163,9 +288,13 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
   const who = game.active;
   const color = byId(who)?.color ?? '#d3dfaf';
   const left = Math.max(0, game.lengthSec - game.time);
+  const got = game.grabs[who] ?? 0;
+  const grab = game.lastGrab && game.time - game.lastGrab.at < 0.5 ? game.lastGrab : null;
 
-  // The pop-up's demo: the bot hops through the same handler.
-  useDemoBot(demo && running, game, trainBot, (dir) => setGame((s) => hop(s, dir)));
+  // The pop-up's demo: the bot runs and hops through the same handlers.
+  useDemoBot(demo && running, game, trainBot, (a) =>
+    setGame((s) => ('hop' in a ? hop(s, a.hop) : run(s, a.run))),
+  );
   return (
     <PixelScreen ref={sceneRef} measure={!still}>
       <div
@@ -183,16 +312,25 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
           />
         ))}
 
-        {/* Trains, then the sprite. */}
+        {/* Trains, then the sprite (facing the way it runs, with a little dust behind). */}
         {game.trains.map(drawTrain)}
+        {game.run !== 0 &&
+          [0, 1, 2].map((k) => (
+            <span
+              key={`d${k}`}
+              className={styles.dash}
+              style={{ left: game.x - game.run * (9 + k * 4) - 1.5, top: trackY(at) - 5 + k * 1.5 }}
+            />
+          ))}
         <img
           className={`${ui.sprite} ${styles.hiker}`}
           data-hop={game.hop ? '' : undefined}
           data-safe={game.safeFor > 0 || undefined}
+          data-left={game.run < 0 || undefined}
           src={tints[color] ?? dodgeArt('person.png')}
           alt=""
           draggable={false}
-          style={{ left: 155, top: trackY(at) - 11 }}
+          style={{ left: game.x - T.hitHalf, top: trackY(at) - 11 }}
         />
 
         {/* Fog over the far side(s) trains come from. */}
@@ -217,6 +355,18 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
               />
             )}
           </>
+        )}
+
+        {/* The gear glows through the fog; a grab rings out. */}
+        {game.gear.map((gr) => (
+          <GearSprite key={gr.id} gear={gr} top={trackY(gr.track) - 1} />
+        ))}
+        {grab && (
+          <span
+            className={styles.burst}
+            style={{ left: grab.x, top: trackY(grab.track) - 1 }}
+            key={`g${grab.at}`}
+          />
         )}
 
         {/* Warnings: the headlight flashing at the edge it comes from, and a "!" (dimmed in fog). */}
@@ -254,18 +404,19 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
           );
         })}
 
-        <p className={`${ui.muted} ${styles.hint}`}>
-          UP / DOWN: ARROWS, W S, TAP ABOVE OR BELOW, OR SWIPE
+        <p className={`${ui.muted} ${styles.hint}`} hidden={phone || undefined}>
+          {WORDS.hint}
           {game.fog ? ' · FOG: TRAINS APPEAR LATE' : ''}
         </p>
 
-        {/* The top HUD. */}
+        {/* The top HUD: the active hiker's grabs, and the clock under it. */}
         <div className={`${ui.box} ${hud.name}`}>TRAIN!</div>
         <div className={`${ui.box} ${hud.meter}`}>
-          <span>SURVIVE</span>
-          <Bar value={left / game.lengthSec} live />
+          <span>{WORDS.meter(got, game.goal)}</span>
+          <Bar value={got / game.goal} />
         </div>
         <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[tier]}</div>
+        <div className={`${ui.box} ${styles.clock}`}>{clock(left)}</div>
 
         {/* Each hiker with their hearts; the active one outlined. */}
         <div className={`${ui.box} ${hud.panel}`}>
@@ -286,7 +437,12 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
                     alt=""
                     draggable={false}
                   />
-                  <span className={styles.slotName}>{byId(id).name.toUpperCase()}</span>
+                  <span className={styles.slotName}>
+                    {byId(id).name.toUpperCase()}{' '}
+                    <span className={styles.slotState}>
+                      {game.grabs[id] ?? 0}/{game.goal}
+                    </span>
+                  </span>
                   <span className={styles.hearts}>
                     {Array.from({ length: game.startLives[id] ?? game.maxLives }, (_, i) => (
                       <span key={i} data-lit={i < lives || undefined}>
@@ -299,6 +455,29 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
             })}
           </span>
         </div>
+
+        {/* On a phone, the Pad: ◀ ▶ run, ▲ ▼ hop. It sits below the tracks (over the
+            keys' hint), so it never hides the bottom track's trains or warnings. */}
+        {phone && running && !demo && (
+          <>
+            <Pad
+              label="◀"
+              x={8}
+              y={PAD_Y}
+              onDown={() => hold(-1, true)}
+              onUp={() => hold(-1, false)}
+            />
+            <Pad
+              label="▶"
+              x={46}
+              y={PAD_Y}
+              onDown={() => hold(1, true)}
+              onUp={() => hold(1, false)}
+            />
+            <Pad label="▲" x={240} y={PAD_Y} onDown={() => setGame((s) => hop(s, -1))} />
+            <Pad label="▼" x={278} y={PAD_Y} onDown={() => setGame((s) => hop(s, 1))} />
+          </>
+        )}
       </div>
     </PixelScreen>
   );

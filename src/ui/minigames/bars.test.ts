@@ -74,7 +74,6 @@ describe('each game’s bar', () => {
     ['fireflyCatch'],
     ['sizeUp'],
     ['sleepingBear'],
-    ['train'],
     ['crossing'],
     ['rafting'],
     ['trails'],
@@ -86,8 +85,9 @@ describe('each game’s bar', () => {
     expect(hudBar(id)).toContain('data-live="true"');
   });
 
-  // Counts change all at once: a fly, a swat, a hiker across, a hold, a note, a swing.
+  // Counts change all at once: a fly, a swat, a hiker across, a hold, a note, a swing, a grab.
   it.each([
+    ['train'],
     ['flyBlock'],
     ['flySwatter'],
     ['thinIce'],

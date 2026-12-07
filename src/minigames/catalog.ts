@@ -874,7 +874,8 @@ export const TRAIN: MinigameInfo = {
   name: 'Train!',
   baseGame: 'Dodging',
   category: 'move',
-  description: 'Hop between the tracks as trains come through. Watch for the headlights.',
+  description:
+    'Run the tracks and hop between them, grabbing the gear people dropped as trains come through. Watch for the headlights.',
   status: 'ready',
   lineUp: true,
   settings: [
@@ -882,14 +883,24 @@ export const TRAIN: MinigameInfo = {
     HIKERS,
     autoRange('lives', 'Lives', 1, 3, TR.tiers[1].lives, ''),
     autoRange(
-      'survive',
-      'Survive',
+      'time',
+      'Time',
       10,
-      60,
-      TR.tiers[1].surviveSec,
+      120,
+      TR.tiers[1].sec,
       ' s',
       5,
-      `${byTier((t) => TR.tiers[t].surviveSec)} s`,
+      `${byTier((t) => TR.tiers[t].sec)} s`,
+    ),
+    autoRange(
+      'grabs',
+      'Grabs each',
+      1,
+      10,
+      TR.tiers[1].grabs,
+      '',
+      1,
+      byTier((t) => TR.tiers[t].grabs),
     ),
     {
       kind: 'pick',
@@ -2081,6 +2092,16 @@ export const ABANDONED_STATION: MinigameInfo = {
       '',
       1,
       byTier((t) => B.abandonedStation.tiers[t].ghosts),
+    ),
+    // The share of boxes and cabinets that are haunted (53, section 10).
+    autoRange(
+      'haunted',
+      'Haunted',
+      0,
+      100,
+      Math.round(B.abandonedStation.hauntedShare * 100),
+      ' %',
+      5,
     ),
   ],
 };

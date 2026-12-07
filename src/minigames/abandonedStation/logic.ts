@@ -9,12 +9,17 @@
  *   and a small ring around them are lit. Walls block the light.
  * - **Moving:** click (or tap) a spot to walk there, or hold WASD / the arrows.
  * - **Searching:** next to a piece of furniture, click it (or press E) to
- *   search it for a moment. Most hold 1–3 resources, some an item; from
- *   Tier II one footlocker holds a tool, clothing item or blueprint; the
- *   rest are empty.
+ *   search it for a moment. Fewer finds (53, section 10): [35] % of the
+ *   boxes and cabinets hold 1 resource, a few an item (the old odds beside
+ *   resources); from Tier II one footlocker holds a tool, clothing item or
+ *   blueprint; the rest are empty or haunted.
+ * - **Haunted** pieces ([15] %) look like the rest until they've been in the
+ *   hiker's light a moment ([0.6] s); then they shake. Opening one costs
+ *   [5] s of the clock (BOO!).
  * - **Rangers** patrol with flashlights (station/patrol.ts). One that sees
  *   the hiker chases them, slower than the hiker walks; caught means kicked
- *   out, keeping what they found.
+ *   out, keeping what they found. Their beams show only where the hiker
+ *   could see (the screen clips them to the hiker's line of sight).
  * - **Ghosts** drift through the walls, seen only in the light. One kept in
  *   the light too long (`ghostSec`, by tier) takes `ghostCost` seconds off
  *   the clock, then drifts back in from far away.
@@ -23,7 +28,7 @@
  * Pure and seeded.
  */
 import { BALANCE } from '../../config/balance';
-import { int, nextFloat, seedRng, shuffle } from '../../engine/rng';
+import { nextFloat, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { addPrize, someResources, winsResult, type Prize } from '../prizes/prizes';
 import {
@@ -37,14 +42,36 @@ import {
 } from '../quick/turns';
 import type { MinigameResult, Tier, Win } from '../types';
 import { caughtBy, makePatrol, stepPatroller, type Patroller, type Watch } from '../station/patrol';
-import { cellOf, distTo, makePlan, pathTo, solidSet, type Plan } from '../station/plan';
-import { lit } from '../station/sight';
+import {
+  cellOf,
+  distTo,
+  makePlan,
+  pathTo,
+  solidSet,
+  type Furniture,
+  type Plan,
+} from '../station/plan';
+import { lampPolygon, lit } from '../station/sight';
 import { follow, slide } from '../station/walk';
 
 const AS = BALANCE.minigames.abandonedStation;
 const ST = BALANCE.minigames.station;
 
 type Pt = { x: number; y: number };
+
+/** A ranger's flashlight: as far and as wide as they see. */
+export const RANGER_BEAM = {
+  reach: AS.ranger.sight,
+  deg: AS.ranger.coneDeg,
+  rays: AS.ranger.beamRays,
+};
+
+/** A ranger's beam (cell units), cut by walls from where they stand. */
+export const rangerBeam = (plan: Plan, r: Pick<Patroller, 'pos' | 'facing'>): Pt[] =>
+  lampPolygon(plan, r.pos, r.facing, RANGER_BEAM);
+
+/** The middle of a piece of furniture. */
+export const middleOf = (f: Furniture): Pt => ({ x: f.x + f.w / 2, y: f.y + 0.5 });
 
 /** A ghost: where it is, where it drifts to, and how long it's been in the light. */
 export interface Ghost {
@@ -60,12 +87,18 @@ export interface AbandonedState {
   /** Rangers and ghosts in each hiker's station. */
   rangerCount: number;
   ghostCount: number;
+  /** The share of boxes and cabinets that are haunted (the usual, or the testing tab's). */
+  hauntedShare: number;
   turns: Turns;
   plan: Plan;
   solid: Set<number>;
   /** What each piece of furniture holds (by id), and which have been searched. */
   holds: Record<number, Prize>;
   searched: number[];
+  /** The haunted pieces; how long each has been in the hiker's light; those that have shaken. */
+  haunted: number[];
+  litFor: Record<number, number>;
+  spotted: number[];
   /** The piece being searched, and since when (turn time). */
   searching: { id: number; at: number } | null;
   pos: { x: number; y: number };
@@ -85,7 +118,12 @@ export interface AbandonedState {
   /** The last find, for the screen. */
   found: { at: number; id: number; prize: Prize } | null;
   /** What just happened, for the screen and its sounds (the last 2 s). */
-  events: { at: number; kind: 'seen' | 'kicked' | 'ghost'; x: number; y: number }[];
+  events: {
+    at: number;
+    kind: 'seen' | 'kicked' | 'ghost' | 'boo' | 'rattle';
+    x: number;
+    y: number;
+  }[];
   wins: Record<string, Win>;
   time: number;
   over: boolean;
@@ -110,8 +148,24 @@ function farGhost(p: Plan, rng: RngState, from: Pt): Ghost {
   return { ...best, to: anywhere(p, rng), litFor: 0 };
 }
 
+/**
+ * What a box or cabinet holds: haunted, 1 resource, an item, or nothing (53,
+ * section 10). With more or fewer haunted pieces than usual (the testing
+ * tab), the other shares grow or shrink alike, so they always fit.
+ */
+function rollPiece(rng: RngState, pool: readonly string[], haunted: number): Prize | 'haunted' {
+  const rest = AS.hauntedShare < 1 ? (1 - haunted) / (1 - AS.hauntedShare) : 0;
+  const resource = AS.resourceShare * rest;
+  const item = AS.itemShare * rest;
+  const r = nextFloat(rng);
+  if (r < haunted) return 'haunted';
+  if (r < haunted + resource) return { kind: 'resources', ids: someResources(rng, pool, 1) };
+  if (r < haunted + resource + item) return { kind: 'item', item: 'any' };
+  return { kind: 'nothing' };
+}
+
 function newStation(
-  s: Pick<AbandonedState, 'tier' | 'pool' | 'rangerCount' | 'ghostCount'>,
+  s: Pick<AbandonedState, 'tier' | 'pool' | 'rangerCount' | 'ghostCount' | 'hauntedShare'>,
   rng: RngState,
 ) {
   const t = AS.tiers[s.tier];
@@ -123,17 +177,16 @@ function newStation(
   );
   const solid = solidSet(plan);
   const holds: Record<number, Prize> = {};
-  const plain = plan.furniture.filter((f) => f.kind !== 'footlocker');
-  for (const f of shuffle(rng, plain).slice(0, t.finds)) {
-    // A find: 1–3 of the pool's resources, or now and then an item.
-    const item = nextFloat(rng) < AS.itemChance;
-    const n = int(rng, AS.amount[0], AS.amount[1]);
-    holds[f.id] = item
-      ? { kind: 'item', item: 'any' }
-      : { kind: 'resources', ids: someResources(rng, s.pool, n) };
+  const haunted: number[] = [];
+  for (const f of plan.furniture) {
+    if (f.kind === 'footlocker') {
+      holds[f.id] = { kind: 'item', item: 'gear' };
+      continue;
+    }
+    const got = rollPiece(rng, s.pool, s.hauntedShare);
+    if (got === 'haunted') haunted.push(f.id);
+    else if (got.kind !== 'nothing') holds[f.id] = got;
   }
-  for (const f of plan.furniture.filter((x) => x.kind === 'footlocker'))
-    holds[f.id] = { kind: 'item', item: 'gear' };
   const rangers = makePatrol(plan, solid, rng, {
     count: s.rangerCount,
     wanderers: 0,
@@ -141,7 +194,7 @@ function newStation(
     turnEverySec: AS.ranger.turnEverySec,
   });
   const ghosts = Array.from({ length: s.ghostCount }, () => farGhost(plan, rng, plan.start));
-  return { plan, solid, holds, rangers, ghosts };
+  return { plan, solid, holds, haunted, rangers, ghosts };
 }
 
 function startTurn(s: AbandonedState): AbandonedState {
@@ -151,6 +204,8 @@ function startTurn(s: AbandonedState): AbandonedState {
     ...newStation(s, rng),
     rng,
     searched: [],
+    litFor: {},
+    spotted: [],
     searching: null,
     pos: { x: 0, y: 0 },
     facing: -Math.PI / 2,
@@ -167,7 +222,15 @@ function startTurn(s: AbandonedState): AbandonedState {
 const placed = (s: AbandonedState): AbandonedState => ({ ...s, pos: { ...s.plan.start } });
 
 export function newAbandoned(
-  options: { tier: Tier; pool: readonly string[]; sec?: number; rangers?: number; ghosts?: number },
+  options: {
+    tier: Tier;
+    pool: readonly string[];
+    sec?: number;
+    rangers?: number;
+    ghosts?: number;
+    /** The share of boxes and cabinets that are haunted (0–1). */
+    haunted?: number;
+  },
   order: readonly string[],
   seed: number,
 ): AbandonedState {
@@ -178,12 +241,15 @@ export function newAbandoned(
     pool: options.pool,
     rangerCount: Math.max(0, options.rangers ?? t.rangers),
     ghostCount: Math.max(0, options.ghosts ?? t.ghosts),
+    hauntedShare: Math.max(0, Math.min(1, options.haunted ?? AS.hauntedShare)),
   };
   const s = {
     ...counts,
     turns: newTurns(order),
     ...newStation(counts, rng),
     searched: [],
+    litFor: {},
+    spotted: [],
     searching: null,
     pos: { x: 0, y: 0 },
     facing: -Math.PI / 2,
@@ -267,6 +333,17 @@ function moveHiker(s: AbandonedState, dt: number): AbandonedState {
   if (s.searching) {
     if (s.turnTime - s.searching.at < ST.searchSec) return s;
     const id = s.searching.id;
+    if (s.haunted.includes(id)) {
+      // BOO! A haunted piece takes time off the clock.
+      const f = s.plan.furniture.find((x) => x.id === id)!;
+      return {
+        ...s,
+        searching: null,
+        searched: [...s.searched, id],
+        left: s.left - AS.haunt.cost,
+        events: [...s.events, { at: s.time, kind: 'boo', ...middleOf(f) }],
+      };
+    }
     const prize = s.holds[id] ?? { kind: 'nothing' as const };
     const who = current(s.turns)!;
     return {
@@ -293,6 +370,31 @@ function moveHiker(s: AbandonedState, dt: number): AbandonedState {
     };
   }
   return s;
+}
+
+/** Haunted pieces not opened yet that have been in the light long enough to shake. */
+export const shaking = (s: AbandonedState): number[] =>
+  s.haunted.filter((id) => !s.searched.includes(id) && (s.litFor[id] ?? 0) >= AS.haunt.revealSec);
+
+/** Haunted pieces in the hiker's light count up; one lit long enough shakes (and rattles as it starts). */
+function spook(s: AbandonedState, dt: number): AbandonedState {
+  if (!s.haunted.length) return s;
+  const litFor: Record<number, number> = {};
+  const events = [...s.events];
+  const spotted = [...s.spotted];
+  for (const id of s.haunted) {
+    if (s.searched.includes(id)) continue;
+    const f = s.plan.furniture.find((x) => x.id === id)!;
+    if (!lit(s.plan, s.pos, s.facing, middleOf(f))) continue;
+    const was = s.litFor[id] ?? 0;
+    const now = was + dt;
+    litFor[id] = now;
+    if (was < AS.haunt.revealSec && now >= AS.haunt.revealSec) {
+      events.push({ at: s.time, kind: 'rattle', ...middleOf(f) });
+      if (!spotted.includes(id)) spotted.push(id);
+    }
+  }
+  return { ...s, litFor, events, spotted };
 }
 
 /** Whether a ghost is in the hiker's light. */
@@ -368,7 +470,7 @@ export function tick(s0: AbandonedState, dt: number): AbandonedState {
   if (s.kicked !== null) return s.turnTime - s.kicked < AS.kickedSec ? s : nextTurn(s);
   s = { ...s, left: s.left - dt };
   if (s.left <= 0) return nextTurn({ ...s, left: 0 });
-  return patrol(haunt(moveHiker(s, dt), dt), dt);
+  return patrol(haunt(spook(moveHiker(s, dt), dt), dt), dt);
 }
 
 export const result = (s: AbandonedState): MinigameResult => winsResult(s.turns.order, s.wins);

@@ -3110,69 +3110,78 @@ export const BALANCE = {
     },
 
     /**
-     * Train!: hop between tracks as trains come through; one party sprite,
-     * switching hikers, with lives as in Dodge. By tier: tracks, the clock to
-     * survive, the warning, train speeds (from–to), a new train every this
-     * long, fog, and lives per hiker.
+     * Train!: run the tracks and hop between them, grabbing dropped gear as
+     * trains come through (53, section 12); one party sprite, switching
+     * hikers, with lives as in Dodge. By tier: tracks, the clock, the
+     * warning, train speeds (from–to), a new train every this long, fog,
+     * lives per hiker, and the grabs each hiker needs.
+     * TODO(wyatt): the clock [40, 45, 50, 55, 60] s (was 20–30 to survive)
+     * and grabs [3, 4, 5, 5, 6] are 53's first guesses.
      */
     train: {
       tiers: {
         1: {
           tracks: 3,
-          surviveSec: 20,
+          sec: 40,
           warnSec: 1.0,
           speed: [140, 170],
           everySec: 1.6,
           fog: false,
           lives: 2,
+          grabs: 3,
         },
         2: {
           tracks: 4,
-          surviveSec: 20,
+          sec: 45,
           warnSec: 0.9,
           speed: [150, 190],
           everySec: 1.3,
           fog: false,
           lives: 2,
+          grabs: 4,
         },
         3: {
           tracks: 5,
-          surviveSec: 25,
+          sec: 50,
           warnSec: 0.8,
           speed: [160, 210],
           everySec: 1.1,
           fog: false,
           lives: 2,
+          grabs: 5,
         },
         4: {
           tracks: 5,
-          surviveSec: 25,
+          sec: 55,
           warnSec: 0.7,
           speed: [170, 220],
           everySec: 1.0,
           fog: true,
           lives: 2,
+          grabs: 5,
         },
         5: {
           tracks: 5,
-          surviveSec: 30,
+          sec: 60,
           warnSec: 0.6,
           speed: [180, 240],
           everySec: 0.9,
           fog: true,
           lives: 2,
+          grabs: 6,
         },
       } as Readonly<
         Record<
           MgTier,
           {
             tracks: number;
-            surviveSec: number;
+            sec: number;
             warnSec: number;
             speed: readonly [number, number];
             everySec: number;
             fog: boolean;
             lives: number;
+            grabs: number;
           }
         >
       >,
@@ -3191,6 +3200,22 @@ export const BALANCE = {
       carLength: 56,
       /** Fog covers the far share of the screen on each side trains come from. */
       fogShare: 0.4,
+      /**
+       * Running and the gear (53, section 12; scene units, 320 across): the
+       * run's speed (a second) and how near the screen's edges it goes; how
+       * much of the sprite a train hits either side of its middle; gear out at
+       * a time, how far in from the edges it lands (clear of the warnings),
+       * how far from the sprite and other gear at least, and how near the
+       * sprite's middle a grab is.
+       * TODO(wyatt): run [70] units/s and [2] gear out are 53's guesses.
+       */
+      runSpeed: 70,
+      runMargin: 10,
+      hitHalf: 5,
+      gearOut: 2,
+      gearMargin: 36,
+      gearFar: 48,
+      grabReach: 9,
       failEnergy: 1,
     },
 
@@ -6541,18 +6566,16 @@ export const BALANCE = {
 
     /**
      * Bountiful Ranger Station (was Abandoned; 47, section 6.6; 48, section
-     * 6.5): by tier, rooms, seconds, pieces with finds, footlockers, rangers
-     * on patrol (and whether they turn around), and ghosts.
-     * TODO(wyatt): "more resources" (finds up 2–4 a tier, 1–3 of a resource
-     * each, was 1–2), the item chance, the rangers and ghosts by tier and
-     * their speeds are Claude's guesses. ghostSec and ghostCost are 48's.
+     * 6.5; 53, section 10): by tier, rooms, seconds, footlockers, rangers on
+     * patrol (and whether they turn around), and ghosts.
+     * TODO(wyatt): the rangers and ghosts by tier and their speeds are
+     * Claude's guesses. ghostSec and ghostCost are 48's.
      */
     abandonedStation: {
       tiers: {
         1: {
           rooms: 5,
           sec: 45,
-          finds: 5, // TODO(wyatt): 5/6/7/8/8 a hiker (Dec 6, 50, section 4; was 10–16)
           footlockers: 0,
           rangers: 1,
           turnAround: false,
@@ -6561,7 +6584,6 @@ export const BALANCE = {
         2: {
           rooms: 6,
           sec: 50,
-          finds: 6,
           footlockers: 1,
           rangers: 1,
           turnAround: false,
@@ -6570,7 +6592,6 @@ export const BALANCE = {
         3: {
           rooms: 7,
           sec: 55,
-          finds: 7,
           footlockers: 1,
           rangers: 2,
           turnAround: true,
@@ -6579,7 +6600,6 @@ export const BALANCE = {
         4: {
           rooms: 8,
           sec: 60,
-          finds: 8,
           footlockers: 1,
           rangers: 2,
           turnAround: true,
@@ -6588,7 +6608,6 @@ export const BALANCE = {
         5: {
           rooms: 9,
           sec: 60,
-          finds: 8,
           footlockers: 1,
           rangers: 3,
           turnAround: true,
@@ -6600,7 +6619,6 @@ export const BALANCE = {
           {
             rooms: number;
             sec: number;
-            finds: number;
             footlockers: number;
             rangers: number;
             turnAround: boolean;
@@ -6608,11 +6626,27 @@ export const BALANCE = {
           }
         >
       >,
-      /** Furniture per room (from–to), finds or not. */
+      /** Furniture per room (from–to). */
       furniture: [2, 4] as const,
-      /** How much of a resource a find holds (from–to), and each find's chance to be an item instead. */
-      amount: [1, 3] as const,
-      itemChance: 0.12,
+      /**
+       * Boxes and cabinets (not footlockers), 53 section 10: the share that
+       * holds a resource (1 each), the share that holds an item, and the
+       * share that's haunted; the rest are empty. Items are "lowered to
+       * match": before, a find was an item 12 % of the time and otherwise
+       * 1–3 resources (2 on average), so about 1 item came per 15 resources.
+       * Kept at that, 0.35 × 0.12 ÷ 0.88 ÷ 2 ≈ 2.4 % of pieces hold an item.
+       * With more haunted pieces (the testing tab), the rest shrink alike.
+       * TODO(wyatt): [35] % with a resource, [15] % haunted; items 2.4 % (Claude's).
+       */
+      resourceShare: 0.35,
+      hauntedShare: 0.15,
+      itemShare: 0.024,
+      /**
+       * A haunted piece looks normal until it's been in the hiker's light
+       * this long (seconds), then shakes; opening one takes this many
+       * seconds off the clock. TODO(wyatt): [0.6] s, [5] s (Claude's).
+       */
+      haunt: { revealSec: 0.6, cost: 5 },
       /**
        * Rangers: slower than the hiker even when they chase, so a hiker who
        * sees one coming can get away. Caught: kicked out, keeping the finds.
@@ -6625,6 +6659,8 @@ export const BALANCE = {
         searchSec: 2.5,
         catchCells: 0.7,
         turnEverySec: 7,
+        /** How many even rays draw a flashlight's beam (walls' corners add their own). */
+        beamRays: 24,
       },
       /** A ranger's route goes through up to this many rooms. */
       rangerStops: 3,
@@ -7402,16 +7438,21 @@ export const BALANCE = {
       elkRadius: 2.5,
     },
 
-    /** Logjam (9.9): slide the logs to free the canoe. */
+    /**
+     * Logjam (9.9): slide the logs to free the canoe. By tier: the clock, and
+     * the fewest moves a jam takes to clear (from–to). tools/logjam/gen.mjs
+     * reads these to build the bank (puzzles.ts).
+     * TODO(wyatt): harder (53, section 11): moves [6–9], [9–12], [12–16],
+     * [16–22], [22–40] (were 3–6 up to 15–40); seconds [55]–[95] (were 60–100).
+     */
     logjam: {
       tiers: {
-        1: { sec: 60, moves: [3, 6] },
-        2: { sec: 70, moves: [6, 9] },
-        3: { sec: 80, moves: [9, 12] },
-        4: { sec: 90, moves: [12, 15] },
-        5: { sec: 100, moves: [15, 40] },
+        1: { sec: 55, moves: [6, 9] },
+        2: { sec: 65, moves: [9, 12] },
+        3: { sec: 75, moves: [12, 16] },
+        4: { sec: 85, moves: [16, 22] },
+        5: { sec: 95, moves: [22, 40] },
       } as Readonly<Record<MgTier, { sec: number; moves: readonly [number, number] }>>,
-      slideSec: 0.12,
     },
 
     /** Trail Gauntlet (9.10): quick little games in a row. */

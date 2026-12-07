@@ -1,22 +1,49 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { current, playing } from '../quick/turns';
+import { lit } from '../station/sight';
+import type { Furniture } from '../station/plan';
 import { abandonedBot } from './bot';
-import { newAbandoned, result, search, tick, walkTo, type AbandonedState } from './logic';
+import {
+  middleOf,
+  newAbandoned,
+  result,
+  search,
+  shaking,
+  tick,
+  walkTo,
+  type AbandonedState,
+} from './logic';
 
 const AS = BALANCE.minigames.abandonedStation;
 const ST = BALANCE.minigames.station;
 const POOL = ['wood', 'metal'];
 
-function playBot(s0: AbandonedState): AbandonedState {
+function playBot(s0: AbandonedState, sec = 400, each?: (s: AbandonedState) => void) {
   let s = s0;
-  for (let k = 0; k < 60 * 400 && !s.over; k++) {
-    const a = abandonedBot(s);
+  const mem = {};
+  for (let k = 0; k < 60 * sec && !s.over; k++) {
+    const a = abandonedBot(s, mem);
     if (a && 'walk' in a) s = walkTo(s, a.walk);
     else if (a) s = search(s, a.search);
     s = tick(s, 1 / 60);
+    each?.(s);
   }
   return s;
+}
+
+/** A free cell next to a piece (its middle), or nothing. */
+function besideOf(s: AbandonedState, f: Furniture) {
+  for (const [x, y] of [
+    [f.x - 1, f.y],
+    [f.x + f.w, f.y],
+    [f.x, f.y - 1],
+    [f.x, f.y + 1],
+  ] as const) {
+    if (x > 0 && y > 0 && x < s.plan.cols - 1 && y < s.plan.rows - 1)
+      if (!s.solid.has(y * s.plan.cols + x)) return { x: x + 0.5, y: y + 0.5 };
+  }
+  return null;
 }
 
 /** Ticks until the hand-off is over and the hiker is playing. */
@@ -34,16 +61,12 @@ function quiet(tier: 1 | 2 | 3 | 4 | 5, seed: number, order = ['a']): AbandonedS
 }
 
 describe('Bountiful Ranger Station', () => {
-  it('the tier’s rooms, finds, footlockers, rangers and ghosts', () => {
+  it('the tier’s rooms, footlockers, rangers and ghosts', () => {
     for (const tier of [1, 2, 3, 4, 5] as const) {
       const s = newAbandoned({ tier, pool: POOL }, ['a'], tier);
       const t = AS.tiers[tier];
       expect(s.plan.rooms).toHaveLength(t.rooms);
       expect(s.plan.furniture.filter((f) => f.kind === 'footlocker')).toHaveLength(t.footlockers);
-      const finds = Object.entries(s.holds).filter(
-        ([id]) => s.plan.furniture.find((f) => f.id === Number(id))?.kind !== 'footlocker',
-      );
-      expect(finds.length).toBe(Math.min(t.finds, s.plan.furniture.length - t.footlockers));
       expect(s.rangers).toHaveLength(t.rangers);
       expect(s.ghosts).toHaveLength(t.ghosts);
     }
@@ -52,26 +75,126 @@ describe('Bountiful Ranger Station', () => {
     expect(set.ghosts).toHaveLength(0);
   });
 
-  it('more resources: 1–3 a find, and now and then an item', () => {
+  it('fewer finds (53, section 10): [35] % hold 1 resource, items lowered to match, [15] % haunted, the rest empty', () => {
+    let pieces = 0;
+    let resources = 0;
     let items = 0;
-    let finds = 0;
-    for (let seed = 1; seed <= 40; seed++) {
+    let haunted = 0;
+    for (let seed = 1; seed <= 200; seed++) {
       const s = newAbandoned({ tier: 3, pool: POOL }, ['a'], seed);
-      const footlockers = new Set(
-        s.plan.furniture.filter((f) => f.kind === 'footlocker').map((f) => f.id),
-      );
-      for (const [id, p] of Object.entries(s.holds)) {
-        if (footlockers.has(Number(id))) continue;
-        finds++;
-        if (p.kind === 'item') items++;
-        else if (p.kind === 'resources') {
-          expect(p.ids.length).toBeGreaterThanOrEqual(AS.amount[0]);
-          expect(p.ids.length).toBeLessThanOrEqual(AS.amount[1]);
+      for (const f of s.plan.furniture) {
+        const p = s.holds[f.id];
+        if (f.kind === 'footlocker') {
+          expect(p).toEqual({ kind: 'item', item: 'gear' });
+          continue;
         }
+        pieces++;
+        if (s.haunted.includes(f.id)) {
+          haunted++;
+          expect(p).toBeUndefined();
+        } else if (p?.kind === 'resources') {
+          resources++;
+          expect(p.ids).toHaveLength(1);
+        } else if (p?.kind === 'item') items++;
       }
     }
-    expect(items).toBeGreaterThan(0);
-    expect(items / finds).toBeLessThan(AS.itemChance * 2.5);
+    expect(pieces).toBeGreaterThan(3000);
+    expect(resources / pieces).toBeCloseTo(AS.resourceShare, 1);
+    expect(Math.abs(resources / pieces - AS.resourceShare)).toBeLessThan(0.03);
+    expect(Math.abs(haunted / pieces - AS.hauntedShare)).toBeLessThan(0.03);
+    // Items lowered to match: about 1 item per 15 resources, as before (12 % of
+    // finds were items; the rest gave 2 resources on average).
+    expect(Math.abs(items / pieces - AS.itemShare)).toBeLessThan(0.01);
+    expect(resources / items).toBeGreaterThan(10);
+    expect(resources / items).toBeLessThan(20);
+    // More haunted pieces (the testing tab): the others shrink alike, and still fit.
+    let many = 0;
+    let found = 0;
+    let gotItems = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      const s = newAbandoned({ tier: 3, pool: POOL, haunted: 0.8 }, ['a'], seed);
+      for (const f of s.plan.furniture) {
+        if (f.kind === 'footlocker') continue;
+        many++;
+        const p = s.holds[f.id];
+        if (p?.kind === 'resources') found++;
+        if (p?.kind === 'item') gotItems++;
+      }
+    }
+    const rest = 0.2 / (1 - AS.hauntedShare);
+    expect(Math.abs(found / many - AS.resourceShare * rest)).toBeLessThan(0.03);
+    expect(gotItems).toBeGreaterThan(0);
+    // The testing tab can set the haunted share.
+    const all = newAbandoned({ tier: 2, pool: POOL, haunted: 1 }, ['a'], 1);
+    expect(all.haunted).toHaveLength(
+      all.plan.furniture.filter((f) => f.kind !== 'footlocker').length,
+    );
+    expect(newAbandoned({ tier: 2, pool: POOL, haunted: 0 }, ['a'], 1).haunted).toEqual([]);
+  });
+
+  it('a haunted box looks normal until lit [0.6] s, then shakes; opening one costs [5] s with a BOO', () => {
+    const s0 = quiet(2, 6);
+    const start = s0.plan.start;
+    const f = s0.plan.furniture.find(
+      (x) =>
+        x.kind !== 'footlocker' &&
+        besideOf(s0, x) &&
+        !lit(s0.plan, start, -Math.PI / 2, middleOf(x)) &&
+        Math.hypot(middleOf(x).x - start.x, middleOf(x).y - start.y) > 4,
+    )!;
+    const beside = besideOf(s0, f)!;
+    const facing = Math.atan2(middleOf(f).y - beside.y, middleOf(f).x - beside.x);
+    let s: AbandonedState = {
+      ...s0,
+      haunted: [f.id],
+      holds: {},
+      pos: { ...start },
+      facing: -Math.PI / 2,
+    };
+    // Out of the light: nothing.
+    for (let k = 0; k < 60; k++) s = tick(s, 1 / 60);
+    expect(shaking(s)).toEqual([]);
+    // In the light: normal until revealSec, then it shakes (and rattles).
+    s = { ...s, pos: beside, facing };
+    let k = 0;
+    for (; k < 120 && !shaking(s).length; k++) s = tick(s, 1 / 60);
+    expect(k / 60).toBeCloseTo(AS.haunt.revealSec, 1);
+    expect(shaking(s)).toEqual([f.id]);
+    expect(s.spotted).toEqual([f.id]);
+    expect(s.events.map((e) => e.kind)).toContain('rattle');
+    // Out of the light again: it stops.
+    s = tick({ ...s, pos: { ...start }, facing: -Math.PI / 2 }, 1 / 60);
+    expect(shaking(s)).toEqual([]);
+    // Opened (before it shows): BOO, and the time it costs.
+    s = search({ ...s, pos: beside, facing, litFor: {} }, f.id);
+    expect(s.searching?.id).toBe(f.id);
+    const left = s.left;
+    s = tick(s, ST.searchSec + 0.01);
+    expect(left - s.left).toBeCloseTo(AS.haunt.cost + ST.searchSec + 0.01, 5);
+    expect(s.events.at(-1)?.kind).toBe('boo');
+    expect(s.wins.a).toBeUndefined();
+    expect(s.searched).toContain(f.id);
+    expect(shaking(s)).toEqual([]);
+  });
+
+  it('the bot leaves alone the haunted boxes it has seen shake', () => {
+    let boos = 0;
+    let spotted = 0;
+    let found = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const end = playBot(
+        newAbandoned({ tier: 2, pool: POOL, rangers: 0, ghosts: 0, haunted: 0.5 }, ['a'], seed),
+        40,
+        (s) => {
+          for (const e of s.events) if (e.kind === 'boo' && e.at === s.time) boos++;
+        },
+      );
+      spotted += end.spotted.length;
+      found += end.wins.a?.resources?.length ?? 0;
+    }
+    expect(spotted).toBeGreaterThan(4);
+    expect(found).toBeGreaterThan(0);
+    expect(boos).toBeLessThan(spotted / 2);
   });
 
   it('searching takes a moment and gives what the piece holds; each piece once', () => {

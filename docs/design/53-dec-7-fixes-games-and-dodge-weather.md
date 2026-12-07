@@ -201,7 +201,7 @@ Clear weather changes nothing. Fog isn't on the list (nothing changes).
 - **The rangers' flashlights:**
   - A ranger's beam shows **only where the player could see it**: clip it to the player's line of sight, so it never shows through walls.
   - It's **as bright as the player's own light**.
-  - A ranger outside the player's light is still drawn as today (a dim shape), but without the beam.
+  - **Changed (Wyatt, Dec 7):** a ranger outside the player's light isn't drawn at all (this was a dim shape). Its beam still shows wherever the player has a line of sight to it, so a flashlight peeking through the doorway of the player's room shows even while the ranger is in the dark. The rule line: Rangers patrol with flashlights. Watch for their beams: you see a ranger only in your light.
 - **Haunted boxes and cabinets:**
   - [15] % of them are haunted.
   - Kept in the flashlight, they **shake**, rattle a little and their doors creak open a crack.
