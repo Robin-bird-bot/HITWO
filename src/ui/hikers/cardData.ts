@@ -210,12 +210,14 @@ function frameOf(colors: readonly string[]): readonly [string, string, string] {
  * Duke No. 11, Brutus No. 12; 42-phase-12e.md, section 18. Phase 12g: the
  * five new hikers No. 13 to 17 in 44-phase-12g.md's order, section 13. Dec 5:
  * from No. 18 in 48-hikers-games-and-gallery.md's order, section 4, as each
- * gets trees).
+ * gets trees. Dec 6: Muffin after them, 52-gallery-dodge-biome-games-and-muffin.md,
+ * section 8).
  */
 const LATER: readonly string[] = [
   ...['duke', 'brutus', 'hershal', 'sinjon', 'erin', 'anni', 'catie'],
   ...['kai', 'bossGracie', 'loki', 'melissa', 'jackson', 'noseworkEllie'],
   ...['agilityFinn', 'madeline', 'ben', 'coco'],
+  'muffin',
 ];
 export const DESIGNED: readonly string[] = [
   ...ROSTER.filter((h) => !h.wip && TREES_BY_HIKER.has(h.id) && !LATER.includes(h.id)).map(
@@ -299,7 +301,10 @@ function trailCard(hiker: RosterHiker, trees: HikerTrees): HikerCardData {
     variant: !!hiker.variantOf,
     roles,
     mainColor: roles[0]?.color ?? CLASS_COLORS.jack,
-    badges: trees.trees.map((t, i) => stepBadge(t.steps[0]!.id, i)),
+    // In this hiker's own words (a shared path names whoever has it; 52, section 9).
+    badges: trees.trees.map((t, i) =>
+      stepBadge(t.steps[0]!.id, i, { text: stepText(t.steps[0]!) }),
+    ),
     rows: [],
     bag: bagWords(hiker.startingBag),
     locked: false,

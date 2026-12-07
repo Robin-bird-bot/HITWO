@@ -91,6 +91,10 @@ export function applyEat(state: GameState, action: EatAction): void {
   const bad = (id: string) => toughGut && CONDITIONS[id]?.kind === 'negative';
   let keep = false;
   let ateAppetite = false;
+  // The Appetite the food itself gives for each bite eaten now, with what's on
+  // its card, before the eater's own sources (Food Finished hears of it).
+  const biteAppetites: number[] = [];
+  let counting = false;
 
   pushEvent(state, {
     kind: 'ate',
@@ -109,6 +113,8 @@ export function applyEat(state: GameState, action: EatAction): void {
     appetite: (n) => {
       ateAppetite = true;
       const base = Math.max(0, biteAppetite(item, n));
+      const at = biteAppetites.length - 1;
+      if (counting && at >= 0) biteAppetites[at] = (biteAppetites[at] ?? 0) + base;
       const gain = computeGain(
         state,
         [hiker],
@@ -179,10 +185,17 @@ export function applyEat(state: GameState, action: EatAction): void {
       if (n) hiker.later = [...(hiker.later ?? []), { stat, n, cause: def.name }];
     },
   };
-  def.onEat?.(e);
+  /** A bite: the food's own effect, with the Appetite it gives counted. */
+  const eatBite = (bite: EatContext) => {
+    biteAppetites.push(0);
+    counting = true;
+    def.onEat?.(bite);
+    counting = false;
+  };
+  eatBite(e);
   // Food Fiend (Cody): 2 bites at once, both bites' Appetite, and a bonus each time he eats.
   const extra = bitesAtOnce(state, hiker) >= 2 && bitesLeft >= 2 && !def.oneBiteADay ? 1 : 0;
-  if (extra) def.onEat?.({ ...e, bitesLeft: bitesLeft - 1, firstBite: false });
+  if (extra) eatBite({ ...e, bitesLeft: bitesLeft - 1, firstBite: false });
   const bonus = eatBonus(state, hiker);
   if (bonus) e.appetite(bonus);
   // Food Fiend level 3: more from a food's last bite.
@@ -191,13 +204,28 @@ export function applyEat(state: GameState, action: EatAction): void {
     if (last) e.appetite(last);
   }
   // Food with no Appetite of its own still gives what's been added to the card.
-  if (!ateAppetite && (item.appetiteMod ?? 0) > 0) e.appetite(0);
+  if (!ateAppetite && (item.appetiteMod ?? 0) > 0) {
+    counting = true;
+    e.appetite(0);
+    counting = false;
+  }
   if (def.oneBiteADay) item.lastBiteDay = state.day;
 
   const ctx = effectContext(state, hiker);
   for (const source of effectSourcesFor(state, hiker))
     source.hooks.onEat?.({ itemId: item.itemId }, ctx);
-  fireTileEat(state, hiker, item.itemId);
+  // Which bites these were: a kept bite (Costco Sample) isn't used up, so it's never the last.
+  const finished = !keep && bitesLeft - 1 - extra <= 0;
+  fireTileEat(
+    state,
+    hiker,
+    item.itemId,
+    biteAppetites.map((appetite, i) => ({
+      first: i === 0 && bitesLeft >= fullBites,
+      last: finished && i === biteAppetites.length - 1,
+      appetite,
+    })),
+  );
   // Puked Nuggets someone else made (Nugget Puker III).
   fireMadeEaten(state, hiker, item);
   fireAction(state, hiker, { kind: 'eat', role: 'actor', tileId: hiker.tileId });

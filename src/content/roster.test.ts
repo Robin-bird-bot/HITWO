@@ -249,6 +249,11 @@ describe('the roster matches 07-characters.md', () => {
     for (const [name, text] of tableAfter('## Starting bags')) {
       const h = hikerNamed(name ?? '');
       listed.add(h.id);
+      // 52 wins for Muffin (52-gallery-dodge-biome-games-and-muffin.md, section 8): no kit, like Coco.
+      if (h.id === 'muffin') {
+        expect(h.startingBag, name).toEqual({});
+        continue;
+      }
       let blueprints: { count: number; type?: string } | undefined;
       let presents = 0;
       const parts = (text ?? '')
@@ -420,7 +425,9 @@ describe('the roster’s rules', () => {
         'wyatt',
       ]),
     );
-    expect(canJoin([], 'muffin')).toBe(false);
+    // Muffin since Dec 6 (52, section 8); Mitchell has no Skill Trails yet.
+    expect(canJoin([], 'muffin')).toBe(true);
+    expect(canJoin([], 'mitchell')).toBe(false);
     expect(canJoin([], 'duke')).toBe(true);
     expect(canJoin([], 'finn')).toBe(true);
     expect(canJoin(['finn'], 'finn')).toBe(false);

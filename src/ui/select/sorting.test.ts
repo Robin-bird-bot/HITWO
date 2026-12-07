@@ -44,7 +44,7 @@ const DESIGNED_ORDER = [
   'erin',
   'anni',
   'catie',
-  // Dec 5 (48-hikers-games-and-gallery.md, section 4), in the spec's order.
+  // Dec 5 (48-hikers-games-and-gallery.md, section 4), in the spec's order, then Muffin (Dec 6).
   ...DESIGNED.slice(17),
 ];
 const OPEN = DESIGNED_ORDER.length;
@@ -55,14 +55,16 @@ describe('the bar (42-phase-12e.md, section 18)', () => {
     expect(pickCount(ROSTER)).toBe(`${OPEN} to pick from, ${LOCKED} locked`);
   });
 
-  it('the collector’s number counts the designed hikers: Duke No. 11, Catie No. 17, Coco last', () => {
+  it('the collector’s number counts the designed hikers: Duke No. 11, Catie No. 17, Muffin last', () => {
     const of = OPEN;
     expect(cardFor('duke')?.collector).toEqual({ no: 11, of });
     expect(cardFor('brutus')?.collector).toEqual({ no: 12, of });
     expect(cardFor('hershal')?.collector).toEqual({ no: 13, of });
     expect(cardFor('catie')?.collector).toEqual({ no: 17, of });
     expect(cardFor('kai')?.collector).toEqual({ no: 18, of });
-    expect(cardFor('coco')?.collector).toEqual({ no: of, of });
+    expect(cardFor('coco')?.collector).toEqual({ no: of - 1, of });
+    // Dec 6 (52-gallery-dodge-biome-games-and-muffin.md, section 8).
+    expect(cardFor('muffin')?.collector).toEqual({ no: of, of });
   });
 });
 

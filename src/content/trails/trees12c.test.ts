@@ -85,7 +85,9 @@ describe('every tree (38-hiker-trees.md)', () => {
   it('the 4 Phase 12c hikers can be picked, and Duke and Brutus since Phase 12e', () => {
     for (const id of ['cody', 'grandpaSherman', 'pearl', 'scarlet', 'duke', 'brutus'])
       expect(isPlayable(id), id).toBe(true);
-    expect(isPlayable('muffin')).toBe(false);
+    // A hiker without Skill Trails can't be (Muffin got his on Dec 6, 52 section 8).
+    expect(isPlayable('muffin')).toBe(true);
+    expect(isPlayable('mitchell')).toBe(false);
   });
 
   it('Gdog: Chef, Crafter and (since Phase 12e) Tailor', () => {

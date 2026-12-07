@@ -6,9 +6,9 @@
  *
  * As everywhere (42-phase-12e.md, section 11), an upgrade's words are written
  * out: the step it builds on at its top level, then what's new (`changed`).
- * Nosework Ellie's Scout path is Duke's Nose for Trouble, shared as it is.
+ * Nosework Ellie's Scout path is Duke's Nose for Trouble, its words naming her.
  */
-import { NOSE_FOR_TROUBLE } from './noseForTrouble';
+import { noseForTrouble } from './noseForTrouble';
 import { at, B, lv, pct, step, tree, type HikerTrees } from './treeKit';
 
 const MB = B.melissa;
@@ -474,8 +474,8 @@ export const TREES_DEC5_B: readonly HikerTrees[] = [
           levels: [lv(truffleFoodIII(2), `+${at(NE.truffleFoodIII.quality, 2)} Quality`)],
         }),
       ]),
-      // Duke's path, the same words and the same steps (48-game-text.md).
-      NOSE_FOR_TROUBLE,
+      // Duke's path and steps (48-game-text.md), its words naming her (52, section 9).
+      noseForTrouble('Ellie'),
     ],
   },
   {

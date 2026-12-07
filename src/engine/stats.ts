@@ -18,6 +18,7 @@ import {
   blocksInjury,
   fireMoraleChange,
   fireStatChange,
+  gainRedirect,
   statMaxModifiers,
 } from './effects';
 import { passOut, wakeUp } from './health';
@@ -77,22 +78,28 @@ export interface StatChangeOptions {
 /**
  * Changes a stat. Sources change it first (Strained loses 1 more, Refreshed
  * loses none, Inspired gains 1 more). Energy or Appetite reaching 0 gives an injury.
+ * A gain a source sends to another stat goes there instead, 1 for 1, up to
+ * that stat's maximum (Catsumer: Appetite as Energy), even from a condition
+ * that could push past it. Returns the stat the change went to.
  */
 export function changeStat(
   state: GameState,
   hiker: Hiker,
-  stat: StatName,
+  asked: StatName,
   delta: number,
   cause: string,
-  { pastMax = false, why }: StatChangeOptions = {},
-): void {
-  if (delta === 0 || hiker.status === 'abandoned') return;
-  const change = adjustStatChange(state, hiker, { stat, delta, cause });
-  if (change === 0) return;
+  { pastMax = false, why: given }: StatChangeOptions = {},
+): StatName {
+  if (delta === 0 || hiker.status === 'abandoned') return asked;
+  const change = adjustStatChange(state, hiker, { stat: asked, delta, cause });
+  if (change === 0) return asked;
+  const redirect = change > 0 ? gainRedirect(state, hiker, asked) : undefined;
+  const stat = redirect?.stat ?? asked;
+  const why = given ?? redirect?.source;
   const from = hiker.stats[stat];
-  const ceiling = pastMax ? Infinity : Math.max(statMax(state, hiker, stat), from);
+  const ceiling = pastMax && !redirect ? Infinity : Math.max(statMax(state, hiker, stat), from);
   const to = Math.max(BALANCE.stats.min, Math.min(from + change, ceiling));
-  if (to === from) return;
+  if (to === from) return stat;
 
   hiker.stats[stat] = to;
   mirrorStuffing(hiker, stat);
@@ -112,6 +119,7 @@ export function changeStat(
   if (injures && to === BALANCE.stats.min && change < 0) addInjury(state, hiker, `${stat} hit 0`);
   // Hangry's Morale cap moves with Appetite.
   clampToCaps(state, hiker);
+  return stat;
 }
 
 /** A Plush hiker's Energy and Appetite are one bar, Stuffing: a change to either is a change to both. */

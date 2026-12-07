@@ -8,6 +8,7 @@
  * Ids are the 07-characters.md ids that special and unique traits name as
  * their owners (src/content/traits/special.ts).
  */
+import { BALANCE } from '../config/balance';
 import type { HikerSetup, StartingBag } from '../engine/newGame';
 import type { ClassId, Family, SlotType, TraitSetting } from '../engine/types';
 import { DESIGNED_HIKERS } from './trails/trees';
@@ -262,12 +263,14 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'coco',
     startingBag: NO_KIT,
   }),
-  hiker('muffin', 'Muffin', 'cat', ['crafter'], {
+  hiker('muffin', 'Muffin', 'cat', ['scavenger', 'hardy'], {
     title: 'The Cat',
-    slots: slots('U focused', 'U savvy', 'M zen'),
-    difficulty: 3,
+    // Dec 6 (52-gallery-dodge-biome-games-and-muffin.md, section 8): Skill Trails in place of slots.
+    slots: [],
+    difficulty: BALANCE.trails.muffin.difficulty,
     portrait: 'muffin',
-    startingBag: { blueprints: { count: 1, tier: 1, type: 'tool' } },
+    // TODO(wyatt): 52 §8, Claude's call: no kit, like Coco, now he's no longer a Crafter.
+    startingBag: NO_KIT,
   }),
 
   // ── Humans ──

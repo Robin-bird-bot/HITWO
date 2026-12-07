@@ -231,6 +231,7 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
   - Gdog: Family Cookbook, Clothing Catalogue, Homemade.
   - Wink: Lead the Way (I–II), Floor Plans, Packed Toolbox, The Proper Way, Prepper.
   - Wyatt: Toy Chest.
+  - Muffin (`52-gallery-dodge-biome-games-and-muffin.md`, section 8): Early Cat Gets the Bird (I–IV), Food Finished, Catsumer, Restless (I–II).
   - The rest reuse the old traits' icons: Leash Puller (`puller`), Whatcha Up To? (`follower`), Copydog, Singer, Loud, Dog Mom, MBA, Experienced Traveler (`wanderlust`), Short, Just Around the Next Corner, Rain Lover, Rule Changer, and the Artisan and Master steps (`artisan-cook`/`master-cook` for Chef, `-tailor` for Seamstress, `-architect`, and `-crafter` for Smith).
 - **Morale type symbols (Phase 10.7):** the 7 types (Extrovert, Introvert, Ambivert, Foody, Energetic, Wanderlust, Homebody) use placeholder line symbols drawn in code (`src/ui/trails/glyphPaths.ts`), from the legend board.
 - **Class glyphs (Phase 10.7):** the 19 small class glyphs in placeholder badges are drawn in code too.

@@ -29,6 +29,7 @@ import { NOSE_FOR_TROUBLE } from './noseForTrouble';
 import { TREES_DEC5_A } from './treesDec5a';
 import { TREES_DEC5_B } from './treesDec5b';
 import { TREES_DEC5_C } from './treesDec5c';
+import { TREES_DEC6 } from './treesDec6';
 
 export * from './treeKit';
 
@@ -2027,6 +2028,8 @@ export const HIKER_TREES: readonly HikerTrees[] = [
   ...TREES_DEC5_A,
   ...TREES_DEC5_B,
   ...TREES_DEC5_C,
+  // Dec 6 (52-gallery-dodge-biome-games-and-muffin.md, section 8): Muffin.
+  ...TREES_DEC6,
 ];
 
 export const TREES_BY_HIKER: ReadonlyMap<string, HikerTrees> = new Map(
@@ -2056,6 +2059,20 @@ export const STEPS: ReadonlyMap<
     return out;
   })(),
 );
+
+/**
+ * A step as this hiker has it: on a shared path, their own copy, whose words
+ * name them (Nose for Trouble on Nosework Ellie; 52, section 9). Anyone else
+ * gets the step as STEPS has it.
+ */
+export function stepFor(hikerId: string | undefined, stepId: string): TrailStep | undefined {
+  const own = hikerId
+    ? TREES_BY_HIKER.get(hikerId)
+        ?.trees.flatMap((t) => t.steps)
+        .find((s) => s.id === stepId)
+    : undefined;
+  return own ?? STEPS.get(stepId)?.step;
+}
 
 /** Does this hiker's trees hold this step? */
 export const hasStep = (trees: HikerTrees, stepId: string): boolean =>
