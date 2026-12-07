@@ -4,11 +4,17 @@
  * ahead (the game stepped on with the sprite standing still), scores spots
  * in the box by how near every hit shape is, and steers to the safest one
  * near it. Now and then it hesitates, so the demo shows hits too.
+ *
+ * On the sand floor (52-gallery-dodge-biome-games-and-muffin.md, section 2)
+ * it would rather not stand on sand, and it goes around sand on its way
+ * when it can (sand.ts).
  */
+import { BALANCE } from '../../config/balance';
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { edges } from './geometry';
 import { blocksNow, effectiveBox, hitShapes, step, type DodgeState } from './logic';
+import { onSandAt, sandWaypoint } from './sand';
 import { touches, type Point, type Shape } from './shapes';
 
 type Memory = { at?: number; target?: Point; idleUntil?: number } & Record<string, unknown>;
@@ -49,6 +55,7 @@ export function dodgeBot(
     const box = effectiveBox(s);
     const e = edges(box);
     const blocks = blocksNow(s);
+    const sand = s.sand ?? [];
     let best: Point = s.pos;
     let bestScore = Infinity;
     for (let i = 0; i < 9; i++) {
@@ -62,7 +69,8 @@ export function dodgeBot(
         const far = Math.hypot(p.x - s.pos.x, p.y - s.pos.y) / 200;
         const edge =
           Math.min(p.x - e.left, e.right - p.x, p.y - e.top, e.bottom - p.y) < 12 ? 0.05 : 0;
-        const score = danger(shapes, p) + far + edge;
+        const sandy = onSandAt(box, sand, p) ? BALANCE.minigames.dodge.sand.botAvoid : 0;
+        const score = danger(shapes, p) + far + edge + sandy;
         if (score < bestScore) {
           bestScore = score;
           best = p;
@@ -71,7 +79,9 @@ export function dodgeBot(
     }
     mem.target = best;
   }
-  const t = mem.target ?? s.pos;
+  // Around the sand, when it can.
+  const goal = mem.target ?? s.pos;
+  const t = s.sand?.length ? sandWaypoint(effectiveBox(s), s.sand, s.pos, goal) : goal;
   const dx = t.x - s.pos.x;
   const dy = t.y - s.pos.y;
   const d = Math.hypot(dx, dy);

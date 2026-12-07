@@ -113,10 +113,15 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
   };
 }
 
-/** Dodge's floor in a biome: ice in the Alpine and Glacier Fields, hot in the Lava Lands (47, section 9.2). */
-export function floorFor(biome: string): 'ice' | 'hot' | undefined {
+/**
+ * Dodge's floor in a biome: ice in the Alpine and Glacier Fields, hot in the
+ * Lava Lands (47, section 9.2), sand in the Painted Hills and the High Desert
+ * (52, section 2).
+ */
+export function floorFor(biome: string): 'ice' | 'hot' | 'sand' | undefined {
   if (biome === 'alpine' || biome === 'glacierFields') return 'ice';
   if (biome === 'lavaLands') return 'hot';
+  if (biome === 'paintedHills' || biome === 'highDesert') return 'sand';
   return undefined;
 }
 

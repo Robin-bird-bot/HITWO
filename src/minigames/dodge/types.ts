@@ -556,6 +556,12 @@ export interface DodgeState {
    * `burstUntil`: a turn's burst of speed lasts until then.
    */
   hot?: true;
+  /**
+   * The sand floor (52-gallery-dodge-biome-games-and-muffin.md, section 2):
+   * the sand cells of the 6 × 6 grid over the box (row × 6 + column), placed
+   * at the start. The sprite moves slower on them (sand.ts).
+   */
+  sand?: readonly number[];
   heading?: Point;
   pressed?: Point;
   burstUntil?: number;

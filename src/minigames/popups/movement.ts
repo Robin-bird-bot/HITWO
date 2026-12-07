@@ -13,6 +13,7 @@ import {
   eagleVersionFor,
   isAnimal,
   levelFor,
+  SNOW_ANIMALS,
 } from '../dodge/animals';
 import { autoLength } from '../dodge/logic';
 import type { AnimalId, EagleVersion } from '../dodge/types';
@@ -211,6 +212,8 @@ export const DODGE_POPUP: GamePopup = {
         line(
           'Hot ground: you never stop. You bounce off the walls, and turning gives a burst of speed.',
         ),
+      // Sand in the Painted Hills and High Desert (52, section 2); none on the snow animals' ice.
+      s.floor === 'sand' && !SNOW_ANIMALS.includes(animalOf(s)) && line('Sand slows you down.'),
       ...animalLines(s),
     ),
   controls: [

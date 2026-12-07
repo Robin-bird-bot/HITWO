@@ -27,6 +27,9 @@
  * - Every attack warns first. Honey puddles and sprung bear traps slow the
  *   sprite; a bear hug or a shrinking box pushes it back inside, and holes
  *   and the Ant Hill push it out to their edge, like walls.
+ * - **Floors:** ice slides, the hot floor never stops, and sand
+ *   (52-gallery-dodge-biome-games-and-muffin.md, section 2) slows the sprite
+ *   on a few cells of a grid over the box (sand.ts). Ice wins over sand.
  * - **Hits** are checked part by part: most cost 1 heart, a snipe 2, and a
  *   trap snaps shut as it hits.
  *
@@ -53,6 +56,7 @@ import { oneClawRow } from './attacks/bear';
 import { puddleShape, squeezed } from './attacks/claudesIdeas';
 import { between, clampToBox, coin, type Box } from './geometry';
 import { ATTACKS, rulesFor } from './library';
+import { onSandAt, placeSand } from './sand';
 import { touches, type Point, type Shape } from './shapes';
 import type {
   AnimalId,
@@ -125,11 +129,18 @@ export interface DodgeOptions {
   grip?: boolean;
   /**
    * The floor (47-opportunities-and-new-challenges.md, section 9.2): ice in
-   * the Alpine and Glacier Fields, hot in the Lava Lands. The snow animals
-   * are always on ice.
+   * the Alpine and Glacier Fields, hot in the Lava Lands, sand in the
+   * Painted Hills and the High Desert (52, section 2). The snow animals are
+   * always on ice (and ice wins over sand, so they get none).
    */
-  floor?: 'normal' | 'ice' | 'hot';
+  floor?: DodgeFloor;
 }
+
+/** Dodge's floors. */
+export const DODGE_FLOORS = ['normal', 'ice', 'hot', 'sand'] as const;
+export type DodgeFloor = (typeof DODGE_FLOORS)[number];
+export const isDodgeFloor = (v: unknown): v is DodgeFloor =>
+  typeof v === 'string' && (DODGE_FLOORS as readonly string[]).includes(v);
 
 const orAuto = (v: 'auto' | number | undefined, fallback: number) =>
   typeof v === 'number' ? v : fallback;
@@ -223,6 +234,11 @@ export function newDodge(
         ? 1
         : Math.min(1, t.overlapChance + (boost ? B.overlapChance : 0));
   const cap = overlaps === 'on' ? Math.max(t.maxAtOnce, D.tiers[5].maxAtOnce) : t.maxAtOnce;
+  const rng = seedRng(seed);
+  const ice = SNOW_ANIMALS.includes(animal) || options.floor === 'ice';
+  // The sand (52, section 2): from the game's own seeded randomness, never
+  // where the sprite starts (the box's middle). None on ice: ice wins.
+  const sand = options.floor === 'sand' && !ice ? placeSand(rng, hudTier) : undefined;
   return {
     animal,
     level: Math.max(1, rank) as Level,
@@ -236,8 +252,9 @@ export function newDodge(
     antSlow: Math.max(0, Math.min(0.8, options.antSlow ?? 0)),
     sandbags: options.sandbags ?? false,
     vel: { x: 0, y: 0 },
-    ice: SNOW_ANIMALS.includes(animal) || options.floor === 'ice',
+    ice,
     ...(options.floor === 'hot' ? { hot: true as const } : {}),
+    ...(sand ? { sand } : {}),
     friction: D.ice.friction * (options.grip ? D.ice.grip : 1),
     eagle: version,
     overlapChance,
@@ -278,7 +295,7 @@ export function newDodge(
     shrunkFor: 0,
     slowUntil: 0,
     over: order.length === 0,
-    rng: seedRng(seed),
+    rng,
   };
 }
 
@@ -338,6 +355,13 @@ export const effectiveBox = (s: DodgeState): Box => squeezed(s.box, s.parts, s.t
 /** Whether the sprite is in a honey puddle (it moves slower there). */
 export const inHoney = (s: DodgeState): boolean =>
   s.parts.some((p) => p.kind === 'puddle' && touches(puddleShape(p), s.pos, D.hitRadius));
+
+/**
+ * Whether the sprite is on sand now (52, section 2): its middle decides, in
+ * the box as the sprite feels it (the patches stretch with the box).
+ */
+export const onSand = (s: DodgeState): boolean =>
+  !!s.sand?.length && onSandAt(effectiveBox(s), s.sand, s.pos);
 
 /** Whether a sprung bear trap has the sprite slowed now. */
 export const slowed = (s: DodgeState): boolean => s.time < s.slowUntil;
@@ -641,8 +665,8 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
     s.boxMove = moveBoxTo(s, targetBox('monster', s).box, D.monster.shrinkSec);
   }
 
-  // The box moves to its size; the sprite moves (slower in honey or a trap),
-  // stays inside, and keeps out of holes and the Ant Hill.
+  // The box moves to its size; the sprite moves (slower in honey, a trap or
+  // on sand), stays inside, and keeps out of holes and the Ant Hill.
   s.box = boxAt(s.boxMove, s.time);
   const len = Math.hypot(input.x, input.y);
   const dir = len > 1 ? { x: input.x / len, y: input.y / len } : input;
@@ -654,6 +678,8 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
     (inHoney(s) ? D.honey.slow : 1) *
     (slowed(s) ? D.gun.traps.slow : 1) *
     (s.hot ? D.hot.speed : 1) *
+    // Sand slows it; ice wins over sand (the Freeagle's oil puddles).
+    (!icy && onSand(s) ? D.sand.speed : 1) *
     (1 + (s.faster?.[s.active] ?? 0));
   // On ice the sprite speeds up and slides (section 9.4); elsewhere it goes where it's steered.
   let vel: Point;

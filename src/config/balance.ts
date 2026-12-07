@@ -5422,6 +5422,35 @@ export const BALANCE = {
        */
       hot: { speed: 1, burst: 1.5, burstSec: 0.25, turnDeg: 30, pressDeg: 10 },
       /**
+       * The sand floor in the Painted Hills and the High Desert
+       * (52-gallery-dodge-biome-games-and-muffin.md, section 2). The box is a
+       * `grid` × `grid` grid, kept as fractions of the box so the patches
+       * stretch with it. At the start `cells` of them by tier become sand
+       * (never where the sprite starts, never three in a row). On sand (the
+       * sprite's middle decides) the sprite moves at × `speed`; ice wins.
+       * TODO(wyatt): [6, 7, 8, 9, 10] and ×[0.45] are the spec's; 6 × 6 is Claude's call.
+       *
+       * Claude's first guesses, TODO(wyatt): while it moves on sand, `puffs`
+       * small puffs trail the sprite, each growing from `puffSize[0]` to
+       * `puffSize[1]` units and fading as it drifts from `puffDrift[0]` to
+       * `puffDrift[1]` units behind over `puffSec` (still ones under reduced
+       * motion); the demo bot counts a spot on sand as `botAvoid` more
+       * danger (one hit shape touching a spot counts 1), and on its way a
+       * sand cell costs it ×`botPath` a clear one, so it goes around sand
+       * unless the way around is much longer.
+       */
+      sand: {
+        grid: 6,
+        cells: { 1: 6, 2: 7, 3: 8, 4: 9, 5: 10 } as Readonly<Record<MgTier, number>>,
+        speed: 0.45,
+        puffs: 3,
+        puffSec: 0.36,
+        puffSize: [1.5, 3.5] as const,
+        puffDrift: [4, 12] as const,
+        botAvoid: 0.35,
+        botPath: 4,
+      },
+      /**
        * Arrows on attacks that move across the box (26-fixes-and-wyatt-trees.md,
        * section 3.1): they blink this many times a second during the warning
        * and fade over this long once the attack starts moving. Comb-Over shows

@@ -530,6 +530,22 @@
   pointer-events: none;
 }
 
+/* The sand (52, section 2): a cell of the tile with a 1-unit darker edge. */
+.sand {
+  position: absolute;
+  image-rendering: pixelated;
+  box-shadow: inset 0 0 0 1px #5f5034;
+  pointer-events: none;
+}
+
+/* Sand kicked up behind the sprite: pale dust, so it shows on the sand. */
+.puff {
+  position: absolute;
+  border-radius: 50%;
+  background: #eadbb2;
+  pointer-events: none;
+}
+
 /* A turn's burst on the hot floor: a short trail of heat behind the sprite. */
 .burst {
   position: absolute;
