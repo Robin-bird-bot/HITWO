@@ -104,11 +104,14 @@ export function applyEat(state: GameState, action: EatAction): void {
     ...(owner.id !== hiker.id ? { fromHikerId: owner.id } : {}),
   });
 
+  const eaters = item.eatenBy ?? [];
   const e: EatContext = {
     hiker,
     v: (key) => valueAt(def.values?.[key], quality),
     bitesLeft,
     firstBite: bitesLeft >= fullBites,
+    firstOfCard: eaters.length === 0,
+    firstForHiker: !eaters.includes(hiker.id),
     night: state.phase === 'night',
     appetite: (n) => {
       ateAppetite = true;
@@ -195,7 +198,17 @@ export function applyEat(state: GameState, action: EatAction): void {
   eatBite(e);
   // Food Fiend (Cody): 2 bites at once, both bites' Appetite, and a bonus each time he eats.
   const extra = bitesAtOnce(state, hiker) >= 2 && bitesLeft >= 2 && !def.oneBiteADay ? 1 : 0;
-  if (extra) eatBite({ ...e, bitesLeft: bitesLeft - 1, firstBite: false });
+  if (extra) {
+    eatBite({
+      ...e,
+      bitesLeft: bitesLeft - 1,
+      firstBite: false,
+      firstOfCard: false,
+      firstForHiker: false,
+    });
+  }
+  // The card remembers who has eaten from it (54, section 1).
+  if (def.remembersEaters && !eaters.includes(hiker.id)) item.eatenBy = [...eaters, hiker.id];
   const bonus = eatBonus(state, hiker);
   if (bonus) e.appetite(bonus);
   // Food Fiend level 3: more from a food's last bite.

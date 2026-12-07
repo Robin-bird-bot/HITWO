@@ -522,3 +522,24 @@ describe('the Woods Monster (save v46 → v47)', () => {
     expect(done.section.monsterMet).toBe(false);
   });
 });
+
+describe('the food audit (save v47 → v48)', () => {
+  it('food keeps its bites; a bitten Meatball Soup remembers its carrier', () => {
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(48);
+    const raw = { ...JSON.parse(serialize(fixtureGame())), saveVersion: 47 };
+    const ash = raw.hikers.find((h: { id: string }) => h.id === 'ash');
+    ash.inventory.bag.push(
+      { uid: 'old-soup', itemId: 'meatballSoup', quality: 5, bitesLeft: 1 },
+      { uid: 'new-soup', itemId: 'meatballSoup', quality: 3, bitesLeft: 1 },
+      { uid: 'old-osf', itemId: 'oldSpaghettiFactory', quality: 5, bitesLeft: 2 },
+    );
+    const loaded = deserialize(JSON.stringify(raw));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    const bag = loaded.state.hikers.find((h) => h.id === 'ash')!.inventory.bag;
+    const of = (uid: string) => bag.find((i) => i.uid === uid)!;
+    expect(of('old-soup')).toMatchObject({ bitesLeft: 1, eatenBy: ['ash'] });
+    expect(of('new-soup').eatenBy).toBeUndefined();
+    expect(of('new-soup').bitesLeft).toBe(1);
+    expect(of('old-osf').eatenBy).toBeUndefined();
+  });
+});
