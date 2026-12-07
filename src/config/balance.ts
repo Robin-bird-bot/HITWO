@@ -8867,6 +8867,12 @@ export const BALANCE = {
       darkDim: 0.8,
     },
     /**
+     * How Hard? (54-difficulty-storm-and-food.md, section 5.3), in seconds:
+     * the start sliding along the trail when the length changes, and a newly
+     * picked trail drawing itself in. TODO(wyatt): [0.3], [0.5].
+     */
+    howHard: { slideSec: 0.3, drawInSec: 0.5 },
+    /**
      * The menu: the trail map (46-menu-and-trail-passes.md, sections 4 and 9).
      * Stage px and seconds.
      */

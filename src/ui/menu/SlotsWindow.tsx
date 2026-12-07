@@ -158,7 +158,8 @@ export function SlotsWindow({
             className={`${parch.btn} ${parch.go}`}
             style={{ '--c': action === 'start' ? STANDARD : '#C1502E' } as CSSProperties}
             disabled={!action}
-            data-sound={action === 'replace' ? undefined : 'title.start'}
+            // A new hike's start sound plays on How Hard?'s START (54, section 5.1).
+            data-sound={action === 'continue' ? 'title.start' : undefined}
             onClick={() => go()}
           >
             {action === 'start'

@@ -62,7 +62,8 @@ import {
   type TileId,
   type WeatherId,
 } from '../../engine';
-import { gameStore } from '../app/gameStore';
+import { gameStore, usePasses } from '../app/gameStore';
+import { opensBlackDiamond } from '../levels/howHard';
 import { CARDS, ITEMS } from '../../content';
 import { useUiMode } from '../app/uiMode';
 import { Backdrop } from '../backdrop/Backdrop';
@@ -339,6 +340,11 @@ export function GameScreen({
   sandbox?: boolean;
 }) {
   const { section, hikers } = state;
+  // The pass's Hard summits when the hike opened: the first one opens Black Diamond, and
+  // its end screen says so (54-game-text.md). A finished hike opened again doesn't.
+  const { active: pass } = usePasses();
+  const [hardSummitsBefore] = useState(() => pass?.record.summitsBy.hard ?? 0);
+  const blackDiamondOpened = !sandbox && opensBlackDiamond(state, hardSummitsBefore);
   // Debug: the end screens with this hike's tally or a sample (43-phase-12f.md, section 12).
   const preview = useSummitPreview();
   const uiMode = useUiMode();
@@ -2411,6 +2417,7 @@ export function GameScreen({
               {view === 'over' && isHikeOver(state) && (
                 <HikeEnd
                   state={state}
+                  levelOpened={blackDiamondOpened}
                   onTitle={onQuit}
                   onNewHike={state.summit ? onNewHike : (onTryAgain ?? onNewHike)}
                 />

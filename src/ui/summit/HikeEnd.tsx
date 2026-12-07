@@ -16,6 +16,8 @@ import { SummitBoundary } from './SummitBoundary';
 import { summitViewOf, summitWords } from './summitParty';
 import { previewCard, recordHike, type SummitPreview } from './summitPreview';
 import { SummitScreen } from './SummitScreen';
+import styles from './SummitScreen.module.css';
+import { OPENED_TOAST } from '../levels/howHard';
 
 interface EndProps {
   state: GameState;
@@ -23,11 +25,35 @@ interface EndProps {
   onTitle(): void;
 }
 
-export function HikeEnd(props: EndProps) {
+export function HikeEnd({ levelOpened = false, ...props }: EndProps & { levelOpened?: boolean }) {
+  const toast = levelOpened && <LevelOpenedToast />;
   return (
-    <SummitBoundary fallback={<SafeHikeEnd {...props} />}>
+    <SummitBoundary
+      fallback={
+        <>
+          <SafeHikeEnd {...props} />
+          {toast}
+        </>
+      }
+    >
       <HikeEndScreen {...props} />
+      {toast}
     </SummitBoundary>
+  );
+}
+
+/** After the first summit on Hard (54-game-text.md): Black Diamond is open. */
+function LevelOpenedToast() {
+  return (
+    <div className={styles.opened} role="status">
+      <span className={styles.openedMark} aria-hidden="true">
+        ◆
+      </span>
+      <span>
+        <b>{OPENED_TOAST.title}</b>
+        <small>{OPENED_TOAST.line}</small>
+      </span>
+    </div>
   );
 }
 

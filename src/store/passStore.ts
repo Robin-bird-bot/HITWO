@@ -6,6 +6,7 @@
  * old single autosave into the first pass's Slot 1, and reads and adds save
  * codes.
  */
+import type { DifficultyId, HikeLength } from '../config/difficulty';
 import type { GameState, LoadResult } from '../engine';
 import type { ClassId } from '../engine/types';
 import type { StorageLike } from './autosave';
@@ -24,6 +25,7 @@ import {
   unlockHiker,
   setTeamBuilds,
   setGalleryHikers,
+  setLastLevel,
   finishLesson,
   putPass,
   readPasses,
@@ -83,6 +85,8 @@ export interface PassStore {
   setTeamBuilds(passId: string, builds: readonly (readonly (ClassId | null)[])[]): void;
   /** Who's Playing? picked these hikers for the Minigame Gallery (50, section 1.1). */
   setGalleryHikers(passId: string, ids: readonly string[]): void;
+  /** How Hard?'s START: the level and length it opens on next time (54, section 5.2). */
+  setLastLevel(passId: string, difficulty: DifficultyId, length: HikeLength): void;
   /** A tutorial lesson was finished (49, section 9.1). */
   finishLesson(passId: string, lessonId: string): void;
   /** A code typed into Settings (codes.ts). False when it isn't a code. */
@@ -201,6 +205,9 @@ export function createPassStore({
     },
     setGalleryHikers(passId, ids) {
       update(passId, (p) => setGalleryHikers(p, ids));
+    },
+    setLastLevel(passId, difficulty, length) {
+      update(passId, (p) => setLastLevel(p, difficulty, length));
     },
     finishLesson(passId, lessonId) {
       update(passId, (p) => finishLesson(p, lessonId));

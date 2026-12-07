@@ -220,6 +220,10 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
   - `incoming-bike/`: `trail` (320 × 240, hills and the trail to the far point; the pines, bikers and hiker are drawn in code).
   - `coastal-cliff/`: `coast` (640 × 200, sky, sea and sea stacks, panned at half the camera's speed), `cliff` (916 × 89, the cliff top the world's width), `rock` (19 × 10) and `gauge` (the speed gauge's frame, 12 × 70; its 10 segments are drawn in code). The mock-up's far cliff is left out: the game has one cliff.
 
+## Dec 7, part 2: How Hard?'s trail map
+
+- **The trail map's three looks** (`public/assets/ui/`, `54-difficulty-storm-and-food.md`, section 5.3), Wyatt's art from `art/ui/`, each 1720 × 600 (the map's 860 × 300 at 2×): `how-hard-map.png` (Painted, the default: shaded hills, woods and a snowy peak), `how-hard-map-neutral.png` (Bold: flat shapes and fine contour lines, in browns) and `how-hard-map-color.png` (Bold color). The **Trail map look** setting picks one. The trails, their tags, the start marker and the area names are drawn in code over it (`src/ui/levels/TrailMap.tsx`), from the points in `src/content/howHardTrails.ts`.
+
 ## Still missing
 
 - **Bigger icon:** a hi-res mushroom.
