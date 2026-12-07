@@ -468,3 +468,74 @@ describe('Floor Is Lava, Dec 6 evening: rocks to throw, and things to throw them
     expect(rim).toBeGreaterThanOrEqual(9);
   });
 });
+
+describe('Floor Is Lava, after review (52, section 6)', () => {
+  const TH = FL.throwing;
+  const FO = FL.foes;
+  function climbing(tier: 1 | 2 | 3 | 4 | 5, seed = 1, foes: Foe[] = []): FloorIsLavaState {
+    let s = newFloorIsLava({ tier }, ['a'], seed);
+    for (let i = 0; i < 600 && !playingNow(s); i++) s = tick(s, 1 / 120);
+    return { ...s, foes, lava: s.y + 400, nextEmber: 99, nextCrow: 99, nextRock: 99 };
+  }
+
+  it('foes move whether or not the tier throws (a bat at Tier I still flaps)', () => {
+    const s = climbing(1, 1, [
+      { kind: 'bat', x: FL.left + 40, y: -999, vx: FO.bat.speed, health: 1, hitAt: -9 },
+    ]);
+    const next = tick(s, 0.25);
+    expect(next.foes[0]!.x).toBeGreaterThan(FL.left + 40);
+  });
+
+  it('crows come from the rim, wherever the hiker is', () => {
+    let s = climbing(5, 3);
+    s = { ...s, nextCrow: 0 };
+    s = tick(s, 1 / 120);
+    const crow = s.foes.find((f) => f.kind === 'crow')!;
+    expect(crow).toBeDefined();
+    expect(crow.y).toBeLessThanOrEqual(FO.crow.top + 1);
+    expect(s.y).toBeGreaterThan(FO.crow.top + 100);
+  });
+
+  it('after a touch the foes there rest, but an ember that comes during the rest floats up at once', () => {
+    let s = climbing(3, 2);
+    s = { ...s, touchedAt: s.turnTime, nextEmber: s.turnTime };
+    s = tick(s, 1 / 120);
+    const ember = s.foes.find((f) => f.kind === 'ember')!;
+    const y0 = ember.y;
+    const old = {
+      kind: 'ember' as const,
+      x: FL.left + 10,
+      y: s.y + 60,
+      vx: 0,
+      health: 1,
+      hitAt: -9,
+    };
+    s = { ...s, foes: [...s.foes, old] };
+    s = tick(s, 0.1);
+    expect(s.foes.find((f) => f.bornAt !== undefined)!.y).toBeLessThan(y0);
+    // The one from before the touch is still resting.
+    expect(s.foes.find((f) => f.bornAt === undefined)!.y).toBe(old.y);
+  });
+
+  it('a rock thrown at a wall drops down it, inside the walls', () => {
+    let s = climbing(2, 1);
+    s = throwRock(s, { x: FL.left - 200, y: s.y - 40 });
+    expect(s.thrown).toHaveLength(1);
+    let dropped = false;
+    for (let i = 0; i < 240 && s.thrown.length; i++) {
+      s = tick(s, 1 / 120);
+      for (const r of s.thrown) {
+        expect(r.x).toBeGreaterThanOrEqual(FL.left);
+        if (r.vx === 0) dropped = true;
+      }
+    }
+    expect(dropped).toBe(true);
+  });
+
+  it('the bats’ spread and the no-pointer throw live in balance.ts', () => {
+    expect(FO.bat.jitter).toBe(0.5);
+    const s = climbing(2, 1);
+    const t = throwToward(s, null);
+    expect(t.aim.y).toBeCloseTo(handOf(s).y - TH.range * TH.noAim);
+  });
+});

@@ -47,6 +47,7 @@ import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import { PixelLayer } from '../shell/PixelLayer';
 import { chunkyByFeet, pxPath } from '../shell/pixelPlacement';
 import { useReducedMotion } from '../../app/useReducedMotion';
+import ui from '../gpsUi.module.css';
 import {
   BAT_COLORS,
   BAT_DOWN,
@@ -168,6 +169,11 @@ function FoeSprite({
       </g>
     </g>
   );
+}
+
+/** Whether a tap landed on the scene, not on the boxes over it (name, meter, tier, turns, hint). */
+function onScenePicture(target: EventTarget): boolean {
+  return target instanceof Element && target.closest(`.${ui.box}, .${ui.muted}`) === null;
 }
 
 export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
@@ -318,8 +324,9 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
         pointer.current = toScene(sceneRef.current, e.clientX, e.clientY);
       }}
       onPointerDown={(e) => {
-        // On a phone, a tap on the scene throws at that spot.
+        // On a phone, a tap on the scene throws at that spot (not a tap on the boxes over it).
         if (!running || demo || e.pointerType === 'mouse' || !throwsAt(tier)) return;
+        if (!onScenePicture(e.target)) return;
         const at = toScene(sceneRef.current, e.clientX, e.clientY);
         pointer.current = at;
         fling(at);

@@ -81,6 +81,8 @@ export interface Foe {
   health: number;
   /** When a rock last hit it (turn time), for a flash. */
   hitAt: number;
+  /** When it came (turn time): one that came after a touch isn't held by the rest. */
+  bornAt?: number;
 }
 
 export type Stage = 'climb' | 'rim' | 'caught';
@@ -157,7 +159,7 @@ function makeBats(tier: Tier, height: number, rng: RngState): Foe[] {
   const [lo, hi] = FO.bat.band;
   const slot = (hi - lo) / Math.max(1, n);
   return Array.from({ length: n }, (_, k) => {
-    const f = lo + slot * (k + 0.25 + nextFloat(rng) * 0.5);
+    const f = lo + slot * (k + (1 - FO.bat.jitter) / 2 + nextFloat(rng) * FO.bat.jitter);
     return {
       kind: 'bat' as const,
       x: FL.left + FO.r + nextFloat(rng) * (FL.width - FO.r * 2),
@@ -194,7 +196,10 @@ export function throwToward(
 ): { vx: number; vy: number; sec: number; aim: { x: number; y: number } } {
   const from = handOf(s);
   const ahead = s.vx < 0 ? -1 : 1;
-  const want = aim ?? { x: from.x + ahead * TH.range * 0.7, y: from.y - TH.range * 0.7 };
+  const want = aim ?? {
+    x: from.x + ahead * TH.range * TH.noAim,
+    y: from.y - TH.range * TH.noAim,
+  };
   let dx = want.x - from.x;
   let dy = want.y - from.y;
   const dist = Math.hypot(dx, dy);
@@ -238,7 +243,8 @@ export function foeVelocity(
   f: Foe,
 ): { vx: number; vy: number } {
   if (f.kind === 'bat') return { vx: f.vx, vy: 0 };
-  if (s.turnTime - s.touchedAt < FO.restSec) return { vx: 0, vy: 0 };
+  const resting = s.turnTime - s.touchedAt < FO.restSec && (f.bornAt ?? -Infinity) <= s.touchedAt;
+  if (resting) return { vx: 0, vy: 0 };
   const speed = f.kind === 'ember' ? FO.ember.speed : FO.crow.speed;
   const dx = s.x - f.x;
   const dy = s.y - FL.hikerH / 2 - f.y;
@@ -537,7 +543,7 @@ export function tick(s0: FloorIsLavaState, dt: number): FloorIsLavaState {
   // Erupting rocks (Tier IV and up): thrown up slowly, falling back in.
   if (tier.rocks) s = rocksStep(s, dt, turnTime);
   // Rocks the hiker threw, and the bats, embers and crows (52, section 6).
-  if (throwsAt(s.tier)) s = foesStep(s, dt, turnTime);
+  s = foesStep(s, dt, turnTime);
   if (s.y >= s.lava - 1) return finish(s, 'caught');
   for (const b of s.bursts) {
     const age = turnTime - b.at;
@@ -621,7 +627,7 @@ function knocked(
 function foesStep(s0: FloorIsLavaState, dt: number, turnTime: number): FloorIsLavaState {
   let s = s0;
   const ft = FO.tiers[s.tier];
-  // New embers (from the lava) and crows (from above), each on its wait.
+  // New embers (from the lava) and crows (from the rim), each on its wait.
   if (ft.emberSec > 0 && turnTime >= s.nextEmber) {
     const rng: RngState = [...s.rng];
     const ember: Foe = {
@@ -631,6 +637,7 @@ function foesStep(s0: FloorIsLavaState, dt: number, turnTime: number): FloorIsLa
       vx: 0,
       health: ft.health,
       hitAt: -9,
+      bornAt: turnTime,
     };
     s = { ...s, rng, foes: [...s.foes, ember], nextEmber: s.nextEmber + ft.emberSec };
   }
@@ -639,10 +646,11 @@ function foesStep(s0: FloorIsLavaState, dt: number, turnTime: number): FloorIsLa
     const crow: Foe = {
       kind: 'crow',
       x: FL.left + FO.r + nextFloat(rng) * (FL.width - FO.r * 2),
-      y: Math.max(FO.crow.top, s.y - FO.crow.above),
+      y: FO.crow.top,
       vx: 0,
       health: ft.health,
       hitAt: -9,
+      bornAt: turnTime,
     };
     s = { ...s, rng, foes: [...s.foes, crow], nextCrow: s.nextCrow + ft.crowSec };
   }
@@ -664,13 +672,16 @@ function foesStep(s0: FloorIsLavaState, dt: number, turnTime: number): FloorIsLa
   const thrown: Thrown[] = [];
   let hits = s.hits;
   for (const r0 of s.thrown) {
-    const r: Thrown = {
+    let r: Thrown = {
       ...r0,
       x: r0.x + r0.vx * dt,
       y: r0.y + r0.vy * dt + (TH.gravity * dt * dt) / 2,
       vy: r0.vy + TH.gravity * dt,
     };
-    const gone = r.y > s.lava || r.x < FL.left || r.x > right || turnTime - r.at > TH.fallSec;
+    // A wall stops it, and it drops down the wall.
+    if (r.x < FL.left + TH.r || r.x > right - TH.r)
+      r = { ...r, x: Math.max(FL.left + TH.r, Math.min(right - TH.r, r.x)), vx: 0 };
+    const gone = r.y > s.lava || turnTime - r.at > TH.fallSec;
     if (gone) continue;
     const k = foes.findIndex((f) => Math.hypot(f.x - r.x, f.y - r.y) <= FO.r + TH.r);
     if (k < 0) {

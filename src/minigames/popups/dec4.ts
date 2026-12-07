@@ -408,23 +408,27 @@ export const FLOOR_IS_LAVA_POPUP: GamePopup = {
     const t = FLV.tiers[tier];
     const foes = FLV.foes.tiers[tier];
     // 52, section 6: the rule lines stop at 4, so the throw comes first, then
-    // what's newest at this tier (each line says the tier it starts at).
+    // every foe in play on one line, then what's newest at this tier (each
+    // line says the tier it starts at).
+    const them = [
+      foes.bats > 0 && 'Bats flap back and forth.',
+      foes.emberSec > 0 && 'Embers float up from the lava.',
+      foes.crowSec > 0 && 'Crows dive from the rim.',
+      foes.health > 1 && 'They take more hits.',
+    ].filter((w): w is string => !!w);
     return rulesOf(
       tier >= FLV.throwing.fromTier &&
         line('Throw rocks with E at whatever’s in the way.', fromTier(2)),
+      them.length > 0 && line(them.join(' '), fromTier(2)),
       t.hot && line('The hot floor: you’re fast and hard to stop.', 'TIER V'),
-      foes.crowSec > 0 && line('Crows dive from the rim.', fromTier(4)),
-      foes.health > 1 && line('They take more hits.', fromTier(4)),
       t.bursts && line('The lava bursts up.', fromTier(4)),
       t.rocks && line('Rocks fly up from the lava and knock you back.', fromTier(4)),
-      foes.emberSec > 0 && line('Embers float up from the lava.', fromTier(3)),
       t.moving > 0 && line('Some ledges slide side to side.', fromTier(3)),
       t.spikes > 0 &&
         line(
           'Spiked ledges: the spikes pop in and out. Touch them and you bounce off.',
           fromTier(3),
         ),
-      foes.bats > 0 && line('Bats flap back and forth.', fromTier(2)),
       t.crumble > 0 && line('Cracked ledges crumble a moment after you land.', fromTier(2)),
     );
   },

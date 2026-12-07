@@ -6774,8 +6774,10 @@ export const BALANCE = {
        * through the pointer when it's within `range`, else as far as it goes
        * toward it; unlimited, one every `cooldownSec`. A throw flies at about
        * `speed` (units a second; never quicker than `minSec` to the aim) under
-       * its own `gravity`, a rock `r` units round; it's gone once it falls
-       * below `fallSec`'s worth of flight or into the lava or the walls.
+       * its own `gravity`, a rock `r` units round. A wall stops it and it
+       * drops down the wall; it's gone after `fallSec` or in the lava. With
+       * no pointer over the scene yet, E throws up and ahead, `noAim` of the
+       * range each way.
        * TODO(wyatt): 52, section 6: the range [140] and the cooldown [0.8] s
        * are the spec's; the rest are Claude's.
        */
@@ -6788,18 +6790,20 @@ export const BALANCE = {
         gravity: 360,
         r: 2,
         fallSec: 3,
+        noAim: 0.7,
       },
       /**
        * Things to throw rocks at (52, section 6): bats flap left and right at
-       * a set height (`bats` of them, spread up the climb's `band`, the same
-       * for every hiker); embers float up from the lava toward the hiker
-       * (1 every `emberSec`); crows dive from above toward the hiker (1 every
-       * `crowSec`, from `crow.above` over the hiker's feet, never higher
-       * than `crow.top`). The first ember or crow comes after `firstShare`
-       * of its wait. Each has `health` (a rock hit takes 1; at 0 it poofs
-       * away). Touching one knocks the hiker like an erupting rock, and it
-       * rests `restSec` (no more touches from any foe till then). They're
-       * `r` units round; ones the lava reaches are gone.
+       * a set height (`bats` of them, one in each even slice of the climb's
+       * `band`, within the middle `jitter` of it, the same for every
+       * hiker); embers float up from the lava toward the hiker (1 every
+       * `emberSec`); crows dive from the rim (`crow.top`) toward the hiker
+       * (1 every `crowSec`). The first ember or crow comes after
+       * `firstShare` of its wait. Each has `health` (a rock hit takes 1; at
+       * 0 it poofs away). Touching one knocks the hiker like an erupting
+       * rock, and the foes there rest `restSec` (no more touches till then;
+       * ones that come after keep moving). They're `r` units round; ones the
+       * lava reaches are gone.
        * TODO(wyatt): 52, section 6: the counts, waits and health are the
        * spec's table; the speeds, sizes, band and rest are Claude's.
        */
@@ -6814,9 +6818,9 @@ export const BALANCE = {
           Record<MgTier, { bats: number; emberSec: number; crowSec: number; health: number }>
         >,
         r: 5,
-        bat: { speed: 34, band: [0.15, 0.9] as const },
+        bat: { speed: 34, band: [0.15, 0.9] as const, jitter: 0.5 },
         ember: { speed: 34 },
-        crow: { speed: 32, above: 150, top: -20 },
+        crow: { speed: 32, top: -20 },
         firstShare: 0.5,
         restSec: 0.8,
         /** A poof shows this long. */

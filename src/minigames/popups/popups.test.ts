@@ -228,3 +228,22 @@ describe('Dodge’s cards', () => {
     expect(bees.value).toBe(bees.base - 1);
   });
 });
+
+describe('Floor Is Lava’s pop-up names every foe in play (52, section 6)', () => {
+  const rules = (tier: number) =>
+    POPUPS.floorIsLava!.rules({ tier } as MinigameSettings)
+      .map((r) => text(r.text))
+      .join(' ');
+  it('bats from Tier II, embers from III, crows and more hits from IV, all still there at V', () => {
+    expect(rules(1)).not.toContain('Bats');
+    expect(rules(2)).toContain('Bats flap back and forth.');
+    for (const tier of [3, 4, 5]) {
+      expect(rules(tier)).toContain('Bats flap back and forth.');
+      expect(rules(tier)).toContain('Embers float up from the lava.');
+    }
+    for (const tier of [4, 5]) {
+      expect(rules(tier)).toContain('Crows dive from the rim.');
+      expect(rules(tier)).toContain('They take more hits.');
+    }
+  });
+});
