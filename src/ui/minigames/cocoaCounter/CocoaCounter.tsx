@@ -452,9 +452,8 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   const live = running && playing(game.turns) && !game.shiftOver;
   const shift = game.turns.at;
   useEffect(() => {
-    if (live && held.current.size) walkHeld();
     // walkHeld only reads the held keys (a ref) and sets the state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (live && held.current.size) walkHeld();
   }, [live, shift]);
   // Keys let go while the window was elsewhere don't stay held.
   useEffect(() => {
