@@ -1,0 +1,356 @@
+/* How Hard? (54-difficulty-storm-and-food.md, section 5.2; docs/mockups/dec7b/how-hard-*.png). */
+
+.body {
+  display: flex;
+  gap: 24px;
+  margin-top: 14px;
+  height: 772px;
+}
+
+/* ── The four level buttons ── */
+
+.levels {
+  width: 400px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.level {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 22px;
+  background: var(--c);
+  border: 3px solid #2b2520;
+  box-shadow: 0 6px 0 #2b2520;
+  color: #fff6e4;
+  font: 400 42px/1 var(--font-slab);
+  letter-spacing: 0.3px;
+  text-align: left;
+  text-shadow: 0 3px 3px rgba(0, 0, 0, 0.22);
+  cursor: pointer;
+}
+.level:hover {
+  filter: brightness(1.06);
+}
+.level:active {
+  transform: translateY(3px);
+  box-shadow: 0 3px 0 #2b2520;
+}
+.level:focus-visible {
+  outline: 5px solid #2f6fa8;
+  outline-offset: 3px;
+}
+.level[data-on] {
+  outline: 5px solid #e9b44c;
+  outline-offset: 3px;
+}
+/* The small gold arrow pointing at the pane. */
+.level[data-on]::after {
+  content: '';
+  position: absolute;
+  right: -24px;
+  top: 50%;
+  translate: 0 -50%;
+  border: 12px solid transparent;
+  border-left-color: #e9b44c;
+}
+/* Locked: greyed, with its name still showing (section 5.4); the gold ring stays gold. */
+.level[data-locked] {
+  background: #55545a;
+  color: #cfc8b8;
+}
+.level[data-locked] .mark {
+  opacity: 0.7;
+}
+
+.mark {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.25));
+}
+.name {
+  flex: 1;
+}
+.lock {
+  position: absolute;
+  right: 16px;
+  top: 14px;
+}
+
+/* ── The pane ── */
+
+.pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 20px 16px;
+  background: #fbf5e6;
+  border: 3px solid #2b2520;
+  border-radius: 6px;
+  box-shadow: 0 6px 0 #2b2520;
+}
+.title {
+  margin: 0;
+  font: 400 44px/1 var(--font-slab);
+  color: var(--c);
+}
+.line {
+  margin: 6px 0 0;
+  font: 400 17px/1.4 var(--font-body);
+  color: #4a3e30;
+}
+
+.lengthRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.label {
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 2px;
+  color: #6e5a44;
+}
+.seg {
+  display: flex;
+  border: 3px solid #2b2520;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.seg button {
+  padding: 7px 12px 8px;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #2b2520;
+  background: #fff6e4;
+  border: 0;
+  cursor: pointer;
+}
+.seg button + button {
+  border-left: 3px solid #2b2520;
+}
+.seg button:hover {
+  background: #fff;
+}
+.seg button[data-on] {
+  background: var(--c);
+  color: #fff6e4;
+}
+.seg button:focus-visible {
+  outline: 3px solid #2f6fa8;
+  outline-offset: -5px;
+}
+.chip {
+  padding: 7px 12px 8px;
+  border: 3px solid #2b2520;
+  border-radius: 5px;
+  background: var(--c);
+  color: #fff6e4;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 1.5px;
+}
+.tiles {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tiles b {
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #2b2520;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+.card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 2px solid #d9ccb0;
+  border-radius: 6px;
+  background: #fff8ec;
+}
+.card small {
+  display: block;
+  font: 400 11px var(--font-pixel);
+  letter-spacing: 1.8px;
+  color: #8a7560;
+}
+.card b {
+  display: block;
+  margin-top: 3px;
+  font: 400 20px/1 var(--font-slab);
+  color: #2b2520;
+  white-space: nowrap;
+}
+.card i {
+  display: block;
+  margin-top: 3px;
+  font: 400 12px/1.3 var(--font-body);
+  font-style: normal;
+  color: #6e5a44;
+}
+
+.added {
+  margin-top: 14px;
+  padding: 10px 14px 12px;
+  border: 2px dashed var(--c);
+  border-radius: 6px;
+  background: #fff8ec;
+}
+.added h4 {
+  margin: 0 0 6px;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 2px;
+  color: var(--c);
+}
+.added ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 22px;
+}
+.added li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 14px/1.3 var(--font-body);
+  color: #2b2520;
+  white-space: nowrap;
+}
+.added li::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex: none;
+  background: var(--c);
+  rotate: 45deg;
+}
+
+/* The map, or Black Diamond's tracker, right above the foot. */
+.map {
+  margin-top: auto;
+  padding-top: 14px;
+}
+.mapFrame {
+  border: 3px solid #2b2520;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 14px;
+}
+.start {
+  min-width: 200px;
+}
+.dev {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 2px dashed #8a7560;
+  border-radius: 4px;
+  font: 400 11px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #6e5a44;
+  cursor: pointer;
+}
+
+/* ── Black Diamond: the tracker in place of the map (section 5.4) ── */
+
+.tracker {
+  position: relative;
+  height: 270px;
+  padding: 14px 18px;
+  border: 3px solid #2b2520;
+  border-radius: 6px;
+  background: #efe6cf;
+}
+.trackTop {
+  display: flex;
+  align-items: flex-end;
+  gap: 22px;
+}
+.trackNum {
+  font: 400 74px/0.9 var(--font-pixel);
+  color: #1f1f24;
+}
+.trackLab small {
+  display: block;
+  font: 400 12px var(--font-pixel);
+  letter-spacing: 2px;
+  color: #6e5a44;
+}
+.trackLab b {
+  display: block;
+  margin-top: 2px;
+  font: 400 22px var(--font-pixel);
+  letter-spacing: 2px;
+  color: #1f1f24;
+}
+.trackLab p {
+  margin: 6px 0 0;
+  font: 400 15px/1.3 var(--font-body);
+  color: #4a3e30;
+}
+.trackStats {
+  position: absolute;
+  right: 18px;
+  top: 16px;
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 16px;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #4a3e30;
+}
+.trackStats dd {
+  margin: 0;
+  color: #1f1f24;
+  text-align: right;
+}
+.trackLine {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 128px;
+}
+
+.locked {
+  height: 270px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 3px dashed #8a7560;
+  border-radius: 6px;
+  background: #efe6cf;
+}
+.locked p {
+  margin: 0;
+  font: 400 20px var(--font-slab);
+  color: #2b2520;
+}

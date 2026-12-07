@@ -8,6 +8,7 @@ import {
   NIGHT_LIGHT_SETTING,
   WEATHER_EFFECTS_SETTING,
   SCAVENGE_REVEAL_SETTING,
+  TRAIL_MAP_LOOK_SETTING,
 } from './lookSettings';
 
 const storage = (values: Record<string, string>): StorageLike => ({
@@ -28,6 +29,7 @@ describe('the four look settings (35-ui-overhaul.md, section 1)', () => {
     expect(CRAFTING_LOOK_SETTING.read(empty)).toBe('paper');
     expect(LOADING_LOOK_SETTING.read(empty)).toBe('runner');
     expect(NIGHT_LIGHT_SETTING.read(empty)).toBe('lanterns');
+    expect(TRAIL_MAP_LOOK_SETTING.read(empty)).toBe('painted');
   });
 
   it('read what was stored, and fall back on a bad value', () => {
@@ -47,12 +49,16 @@ describe('the four look settings (35-ui-overhaul.md, section 1)', () => {
     }
   });
 
-  it('each have their own key and their choices (Night light and Weather effects have three)', () => {
+  it('each have their own key and their choices (Night light, Weather effects and Trail map look have three)', () => {
     expect(new Set(LOOK_SETTINGS.map((l) => l.setting.key)).size).toBe(LOOK_SETTINGS.length);
-    // Weather effects joined in Phase 12d (41-phase-12d.md, section 6).
-    expect(LOOK_SETTINGS).toHaveLength(6);
+    // Weather effects joined in Phase 12d (41-phase-12d.md, section 6), and the
+    // Trail map look with How Hard? (54-difficulty-storm-and-food.md, section 5.3).
+    expect(LOOK_SETTINGS).toHaveLength(7);
     for (const l of LOOK_SETTINGS) {
-      const three = l.setting === NIGHT_LIGHT_SETTING || l.setting === WEATHER_EFFECTS_SETTING;
+      const three =
+        l.setting === NIGHT_LIGHT_SETTING ||
+        l.setting === WEATHER_EFFECTS_SETTING ||
+        l.setting === TRAIL_MAP_LOOK_SETTING;
       expect(l.choices).toHaveLength(three ? 3 : 2);
     }
   });

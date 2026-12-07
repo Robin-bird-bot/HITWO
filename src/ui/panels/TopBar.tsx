@@ -381,6 +381,7 @@ export function SettingsBody({
       )}
       <LookRow look={LOOK_SETTINGS[4]} />
       <LookRow look={LOOK_SETTINGS[5]} />
+      {menu && <LookRow look={LOOK_SETTINGS[6]} />}
       {menu && (
         <div className={styles.setting}>
           <span className={styles.settingName}>Packing machine</span>

@@ -15,6 +15,7 @@ export type MenuWindow =
   | 'modes'
   | 'slotsContinue'
   | 'slotsNew'
+  | 'howHard'
   | 'settings'
   | 'manage'
   | 'galleryPick'
@@ -26,6 +27,7 @@ export type MenuEvent =
   | 'continue'
   | 'singleplayer'
   | 'standard'
+  | 'howHard'
   | 'tutorial'
   | 'settings'
   | 'manage'
@@ -45,7 +47,9 @@ export type MenuEvent =
  * leave the menu for the Minigame Gallery's own mode (50, section 1.1), as
  * does the dev-only Minigame testing link. Back from a new hike's slots
  * returns to the modes. How Do You Hike?'s Tutorial opens the Tutorials
- * window, whose Back returns to the modes (49, section 9.1).
+ * window, whose Back returns to the modes (49, section 9.1). A new hike's
+ * slot opens How Hard?, whose Back returns to the slots (54-difficulty-
+ * storm-and-food.md, section 5.1).
  */
 export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
   switch (event) {
@@ -55,6 +59,8 @@ export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
       return 'modes';
     case 'standard':
       return win === 'modes' ? 'slotsNew' : win;
+    case 'howHard':
+      return win === 'slotsNew' ? 'howHard' : win;
     case 'tutorial':
       return win === 'modes' ? 'tutorials' : win;
     case 'settings':
@@ -68,11 +74,13 @@ export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
     case 'pastHikes':
       return win === 'galleryPick' ? 'pastHikes' : win;
     case 'back':
-      return win === 'slotsNew' || win === 'tutorials'
-        ? 'modes'
-        : win === 'gallery' || win === 'pastHikes'
-          ? 'galleryPick'
-          : null;
+      return win === 'howHard'
+        ? 'slotsNew'
+        : win === 'slotsNew' || win === 'tutorials'
+          ? 'modes'
+          : win === 'gallery' || win === 'pastHikes'
+            ? 'galleryPick'
+            : null;
     case 'close':
       return null;
   }

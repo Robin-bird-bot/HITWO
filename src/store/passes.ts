@@ -9,6 +9,7 @@
  */
 import { BALANCE } from '../config/balance';
 import {
+  DIFFICULTY,
   DIFFICULTY_IDS,
   readDifficulty,
   type DifficultyId,
@@ -88,6 +89,9 @@ export interface PassRecord {
   bestBy: BestBy;
   /** Summits by level (54, section 5.5). Passes from before levels: from their Past Hikes. */
   summitsBy: Partial<Record<DifficultyId, number>>;
+  /** The level and length last picked on How Hard? (54, section 5.2): it opens on them. */
+  lastDifficulty: DifficultyId | null;
+  lastLength: HikeLength | null;
   /** Every biome a hike of this pass has reached. */
   biomes: BiomeId[];
   lastBiome: BiomeId | null;
@@ -341,6 +345,9 @@ export function normalizePass(v: unknown): TrailPass | null {
       // Passes from before levels: their Past Hikes say.
       bestBy: isRecord(r.bestBy) ? readBestBy(r.bestBy) : bestByOf(pastHikes),
       summitsBy: isRecord(r.summitsBy) ? readSummitsBy(r.summitsBy) : summitsByOf(pastHikes),
+      // Passes from before How Hard? open on Medium.
+      lastDifficulty: r.lastDifficulty == null ? null : readDifficulty(r.lastDifficulty),
+      lastLength: r.lastLength === 'normal' || r.lastLength === 'full' ? r.lastLength : null,
     },
     caps: { gold: num(caps.gold), prism: num(caps.prism) },
     patches: Array.isArray(v.patches)
@@ -433,6 +440,8 @@ const freshRecord = (): PassRecord => ({
   pastHikes: [],
   bestBy: {},
   summitsBy: {},
+  lastDifficulty: null,
+  lastLength: null,
 });
 
 export type PassResult =
@@ -755,6 +764,22 @@ function readGalleryHikers(v: unknown): string[] {
 /** Who's Playing? picked these hikers for the Minigame Gallery (50, section 1.1). */
 export function setGalleryHikers(pass: TrailPass, ids: readonly string[]): TrailPass {
   return { ...pass, record: { ...pass.record, galleryHikers: readGalleryHikers(ids) } };
+}
+
+/**
+ * How Hard?'s START: the pass remembers the level and length (54, section
+ * 5.2). Hard and Black Diamond are always full, so they keep the length last
+ * picked for Easy or Medium.
+ */
+export function setLastLevel(
+  pass: TrailPass,
+  difficulty: DifficultyId,
+  length: HikeLength,
+): TrailPass {
+  const r = pass.record;
+  const lastLength = DIFFICULTY[difficulty].lengths.includes('normal') ? length : r.lastLength;
+  if (r.lastDifficulty === difficulty && r.lastLength === lastLength) return pass;
+  return { ...pass, record: { ...r, lastDifficulty: difficulty, lastLength } };
 }
 
 /** A tutorial lesson was finished on this pass (49, section 9.1). The same pass when it had been. */

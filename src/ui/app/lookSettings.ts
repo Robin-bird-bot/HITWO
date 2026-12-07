@@ -9,6 +9,8 @@
  * - **Loading screen:** the Runner (the default, Claude's idea), or the Node wheel.
  * - **Night light** (39-phase-12c.md, #17): Lanterns (the default), Headlamps
  *   or Red headlamps.
+ * - **Trail map look** (54-difficulty-storm-and-food.md, section 5.3): How
+ *   Hard?'s map, Painted (the default), Bold or Bold color.
  */
 import { deviceSetting, useDeviceSetting, type DeviceSetting } from './deviceSetting';
 
@@ -18,6 +20,7 @@ export type CraftingLook = 'paper' | 'trailmate';
 export type LoadingLook = 'runner' | 'nodeWheel';
 export type NightLight = 'lanterns' | 'headlamps' | 'red';
 export type WeatherEffects = 'full' | 'light' | 'off';
+export type TrailMapLook = 'painted' | 'bold' | 'boldColor';
 
 export const ACTIONS_SETTING = deviceSetting<ActionsLook>(
   'hike-in-the-woods/actions-look',
@@ -66,12 +69,20 @@ export const WEATHER_EFFECTS_SETTING = deviceSetting<WeatherEffects>(
   'full',
 );
 
+/** How Hard?'s trail map (54, section 5.3): Painted by default. */
+export const TRAIL_MAP_LOOK_SETTING = deviceSetting<TrailMapLook>(
+  'hike-in-the-woods/trail-map-look',
+  ['painted', 'bold', 'boldColor'],
+  'painted',
+);
+
 export const useActionsLook = (): ActionsLook => useDeviceSetting(ACTIONS_SETTING);
 export const useWeatherEffects = (): WeatherEffects => useDeviceSetting(WEATHER_EFFECTS_SETTING);
 export const useNightLight = (): NightLight => useDeviceSetting(NIGHT_LIGHT_SETTING);
 export const useScavengeReveal = (): ScavengeReveal => useDeviceSetting(SCAVENGE_REVEAL_SETTING);
 export const useCraftingLook = (): CraftingLook => useDeviceSetting(CRAFTING_LOOK_SETTING);
 export const useLoadingLook = (): LoadingLook => useDeviceSetting(LOADING_LOOK_SETTING);
+export const useTrailMapLook = (): TrailMapLook => useDeviceSetting(TRAIL_MAP_LOOK_SETTING);
 
 interface Choice<T extends string> {
   id: T;
@@ -137,4 +148,13 @@ export const LOOK_SETTINGS = [
       { id: 'off', label: 'Off', text: 'No weather on the map.' },
     ],
   } satisfies LookSetting<WeatherEffects>,
+  {
+    name: 'Trail map look',
+    setting: TRAIL_MAP_LOOK_SETTING,
+    choices: [
+      { id: 'painted', label: 'Painted', text: 'Shaded hills, woods and a snowy peak.' },
+      { id: 'bold', label: 'Bold', text: 'Flat shapes and fine contour lines, in browns.' },
+      { id: 'boldColor', label: 'Bold color', text: 'The same flat shapes, in color.' },
+    ],
+  } satisfies LookSetting<TrailMapLook>,
 ] as const;

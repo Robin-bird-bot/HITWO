@@ -22,6 +22,9 @@ import { gameStore, passStore } from '../app/gameStore';
 import { debugEnabled } from '../debug/debugEnabled';
 import type { GalleryTab, GalleryWindowTab } from '../gallery/gallery';
 import { GalleryChooser } from '../gallery/GalleryChooser';
+import { NO_TRIES, type LevelPick } from '../levels/howHard';
+import { HowHardWindow } from '../levels/HowHardWindow';
+import { OPEN_LEVELS_SETTING, useOpenLevels } from '../levels/openLevels';
 import { GalleryWindow } from '../gallery/GalleryWindow';
 import { PastHikesWindow } from '../gallery/PastHikesWindow';
 import { useReducedMotion } from '../app/useReducedMotion';
@@ -59,12 +62,15 @@ interface MenuScreenProps {
   /** Play the entrance (just in from Who's Hiking, the first time). */
   intro: boolean;
   onContinue(slot: SlotIndex): void;
-  onNewHike(slot: SlotIndex): void;
+  /** A new hike in this slot, at the level and length picked on How Hard? (none in the tutorial). */
+  onNewHike(slot: SlotIndex, level?: LevelPick): void;
   onSwitchPass(): void;
   /** Dev only: a picker for a hike with test hikers. */
   testPicker?: ReactNode;
   /** The window open at the start (back from the tutorial: the Tutorials window). */
   startWindow?: MenuWindow;
+  /** How Hard?'s slot, when it opens at the start (an end screen's New hike). */
+  startSlot?: SlotIndex | null;
   /** The Tutorials window's FULL TUTORIAL (null) or a lesson (its index). */
   onTutorial?(lesson: number | null): void;
   /** In the tutorial: the window it shows (Pick a Trail Slot), and nothing else opens. */
@@ -81,6 +87,7 @@ export function MenuScreen({
   onSwitchPass,
   testPicker,
   startWindow = null,
+  startSlot = null,
   onTutorial,
   tutorialWindow,
   onMinigames,
@@ -90,6 +97,9 @@ export function MenuScreen({
   const [ownWin, setWin] = useState<MenuWindow>(startWindow);
   const win = tutorialWindow !== undefined ? tutorialWindow : ownWin;
   const step = (event: MenuEvent) => setWin((w) => menuStep(w, event));
+  // How Hard?'s slot (54-difficulty-storm-and-food.md, section 5.1).
+  const [hardSlot, setHardSlot] = useState<SlotIndex | null>(startSlot);
+  const openAll = useOpenLevels();
   // The Gallery's tab, picked in its chooser (49-tutorial-gallery-and-rewards.md, section 1.1).
   // Minigames leaves the menu for its own mode (50, section 1.1).
   const [galleryTab, setGalleryTab] = useState<GalleryWindowTab>('patches');
@@ -364,13 +374,40 @@ export function MenuScreen({
           onBack={() => step('back')}
           onClose={() => step('close')}
           onContinue={onContinue}
-          onStart={onNewHike}
+          onStart={(slot) => {
+            // The tutorial starts its hike from the slots; every other new hike picks its level.
+            if (tutorialWindow !== undefined) {
+              onNewHike(slot);
+              return;
+            }
+            setHardSlot(slot);
+            step('howHard');
+          }}
           onDelete={(slot) => {
             // A deleted slot that's still open in the game store lets go of it first.
             const open = gameStore.where();
             if (open?.passId === pass.id && open.slot === slot) gameStore.close();
             passStore.clearSlot(pass.id, slot);
           }}
+        />
+      )}
+      {win === 'howHard' && hardSlot !== null && (
+        <HowHardWindow
+          slot={hardSlot}
+          record={pass.record}
+          tracker={NO_TRIES}
+          openAll={openAll}
+          dev={
+            debugEnabled()
+              ? { on: openAll, toggle: () => OPEN_LEVELS_SETTING.set(openAll ? 'off' : 'on') }
+              : undefined
+          }
+          onStart={(difficulty, length) => {
+            passStore.setLastLevel(pass.id, difficulty, length);
+            onNewHike(hardSlot, { difficulty, length });
+          }}
+          onBack={() => step('back')}
+          onClose={() => step('close')}
         />
       )}
       {win === 'settings' && (

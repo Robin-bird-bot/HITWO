@@ -1,0 +1,176 @@
+/**
+ * How Hard?'s facts and words (54-difficulty-storm-and-food.md, section 5;
+ * 54-game-text.md, "How Hard?"). Built from the level's settings in
+ * difficulty.ts, so the pane changes when they do.
+ */
+import { BALANCE } from '../../config/balance';
+import {
+  DIFFICULTY,
+  sectionRowsFor,
+  type DifficultyId,
+  type HikeLength,
+} from '../../config/difficulty';
+import type { PassRecord } from '../../store/passes';
+import { nth } from '../app/ordinal';
+
+/** A new hike's level and length, picked on How Hard?. */
+export interface LevelPick {
+  difficulty: DifficultyId;
+  length: HikeLength;
+}
+
+/** Each level's line under its name. */
+export const LEVEL_LINES: Readonly<Record<DifficultyId, string>> = {
+  easy: 'Grandpa might even let Grandma do this one on her own.',
+  medium: 'The standard family hike.',
+  hard: 'For the more dedicated families.',
+  blackDiamond: 'For only the most dedicated. How far can you get?',
+};
+
+/** The line under the starting tier. */
+const TIER_LINES: Readonly<Record<DifficultyId, string>> = {
+  easy: 'and gentle after that',
+  medium: 'rising each biome',
+  hard: 'a tier above Medium',
+  blackDiamond: 'and Tier V all the way',
+};
+
+export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'] as const;
+
+/** The storm's rows a morning, for the words (the storm itself reads BALANCE). */
+const STORM_ROWS = { usual: 1, fast: 2 } as const;
+
+export interface LevelFacts {
+  /** Middle rows a biome: the hexes and `{n} TILES A BIOME`. */
+  tiles: number;
+  /** Injuries a hiker can carry; the next one passes them out. */
+  injuries: number;
+  /** "The 3rd passes them out". */
+  injuryLine: string;
+  /** Tiles with a challenge, out of 10. */
+  challengesOf10: number;
+  /** "5 in 10 tiles", or "Every tile". */
+  challengeWords: string;
+  /** Biome 1's usual tier after the level's offset (Easy I, Medium I, Hard II, Black Diamond V). */
+  tier: number;
+  tierLine: string;
+  /** Whether a normal length (2 biomes) can be picked. */
+  choosesLength: boolean;
+}
+
+export function levelFacts(id: DifficultyId): LevelFacts {
+  const d = DIFFICULTY[id];
+  const of10 = Math.round(d.challengeShare * 10);
+  const tier = d.alwaysTier ?? Math.min(5, Math.max(1, 1 + d.challengeTierOffset));
+  return {
+    tiles: sectionRowsFor(id, BALANCE.trail.middleRows),
+    injuries: d.injuryLimit - 1,
+    injuryLine: `The ${nth(d.injuryLimit)} passes them out`,
+    challengesOf10: of10,
+    challengeWords: of10 >= 10 ? 'Every tile' : `${of10} in 10 tiles`,
+    tier,
+    tierLine: TIER_LINES[id],
+    choosesLength: d.lengths.includes('normal'),
+  };
+}
+
+/**
+ * Added challenges (Hard and Black Diamond): what the level makes harder than
+ * Medium, in plain words, in the order the words file lists them. Empty for
+ * a level that adds none.
+ */
+export function addedChallenges(id: DifficultyId): string[] {
+  const d = DIFFICULTY[id];
+  const base = DIFFICULTY.medium;
+  const out: string[] = [];
+  if (d.storm === 'lastBiome') out.push(`A storm in Biome 3, up a row each morning`);
+  if (d.storm === 'everyBiome') {
+    out.push(
+      d.stormFastLastBiome
+        ? `A storm in every biome (${STORM_ROWS.fast} rows a day in Biome 3)`
+        : 'A storm in every biome, up a row each morning',
+    );
+  }
+  if (d.kitPicks.max !== null) out.push(`At most ${d.kitPicks.max} items to start`);
+  if (d.luckBonus < 0) out.push(`−${-d.luckBonus} Luck for every hiker`);
+  if (d.nightEventsCertain) out.push('A night event every night without a watch');
+  else if (d.nightEventChanceMultiplier > base.nightEventChanceMultiplier) {
+    out.push('More night events');
+  }
+  if (d.woodsMonsterMultiplier > base.woodsMonsterMultiplier) {
+    out.push('The Woods Monster shows up more');
+  }
+  if (!d.merchantEachBiome) out.push('No Merchant you can count on');
+  if (d.shopPriceMultiplier > base.shopPriceMultiplier) out.push('Shop prices are higher');
+  if (d.rarityMultiplier < base.rarityMultiplier) {
+    out.push(
+      d.rarityMultiplier <= 0.85 ? 'Rare finds are much rarer' : 'Rare finds are a little rarer',
+    );
+  }
+  if (d.appetitePerPhase > 0) {
+    out.push(`Hikers lose ${d.appetitePerPhase} Appetite every phase`);
+  }
+  return out;
+}
+
+/** The length row's words. */
+export const LENGTH_WORDS: Readonly<Record<HikeLength, string>> = {
+  normal: 'NORMAL · 2 BIOMES',
+  full: 'FULL · 3 BIOMES',
+};
+
+/**
+ * Easy, Medium and Hard are open from the start; Black Diamond opens after a
+ * summit on Hard (section 5.5), or with the debug panel's Open every level.
+ */
+export function levelOpen(
+  record: Pick<PassRecord, 'summitsBy'>,
+  id: DifficultyId,
+  openAll = false,
+): boolean {
+  return id !== 'blackDiamond' || openAll || (record.summitsBy.hard ?? 0) > 0;
+}
+
+/** The level and length How Hard? opens on: the pass's last pick (Medium, normal by default). */
+export function startingPick(
+  record: Pick<PassRecord, 'lastDifficulty' | 'lastLength' | 'summitsBy'>,
+  openAll = false,
+): LevelPick {
+  const last = record.lastDifficulty ?? 'medium';
+  const difficulty = levelOpen(record, last, openAll) ? last : 'medium';
+  return { difficulty, length: record.lastLength ?? 'normal' };
+}
+
+/** The length a level starts with: the remembered pick where it can choose, else full. */
+export const lengthOn = (id: DifficultyId, picked: HikeLength): HikeLength =>
+  DIFFICULTY[id].lengths.includes(picked) ? picked : 'full';
+
+/**
+ * The end screen says Black Diamond is open after the pass's first summit on
+ * Hard: the summit's own hike, when the pass had none on Hard as it opened.
+ */
+export const opensBlackDiamond = (
+  state: { summit?: true; difficulty?: DifficultyId },
+  hardSummitsBefore: number,
+): boolean => !!state.summit && state.difficulty === 'hard' && hardSummitsBefore === 0;
+
+/** The end screen's toast after the first summit on Hard (54-game-text.md). */
+export const OPENED_TOAST = {
+  title: 'BLACK DIAMOND IS OPEN',
+  line: 'Pick it on How Hard? next hike.',
+} as const;
+
+/** Black Diamond's tracker (section 5.4): this pass's best and tries. */
+export interface BlackDiamondTracker {
+  /** The best try: rows climbed, then its challenges beaten, items crafted and days. */
+  best: { climbed: number; beaten: number; crafted: number; days: number } | null;
+  tries: number;
+  /** Where the other recent tries ended, in rows climbed. */
+  ends: readonly number[];
+}
+
+/** The whole Black Diamond trail in rows: three biomes, each its middle rows and checkpoint. */
+export const blackDiamondRows = (): number => 3 * (levelFacts('blackDiamond').tiles + 1);
+
+/** No tries yet: the tracker reads "—". */
+export const NO_TRIES: BlackDiamondTracker = { best: null, tries: 0, ends: [] };

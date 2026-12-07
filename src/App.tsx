@@ -8,6 +8,7 @@ import { DEFAULT_PARTY } from './content/roster';
 import { TEST_HIKERS } from './content/testHikers';
 import { BALANCE } from './config/balance';
 import { createGame, isHikeOver, type HikerSetup, type NewGameOptions } from './engine';
+import { kitPicksFor } from './config/difficulty';
 import { autoPack } from './packing/logic';
 import { seatsFor } from './packing/seats';
 import { gameStore, passStore, useGame, usePasses } from './ui/app/gameStore';
@@ -16,6 +17,7 @@ import type { SlotIndex } from './store/passes';
 import { WhiteFlash } from './ui/menu/WhiteFlash';
 import { whiteFlash } from './ui/menu/flashStore';
 import { menuReady, preloadMenu } from './ui/menu/menuMaps';
+import type { LevelPick } from './ui/levels/howHard';
 import { MenuScreen } from './ui/menu/MenuScreen';
 import type { MenuWindow } from './ui/menu/menuFlow';
 import { TutorialApp } from './ui/tutorial/TutorialApp';
@@ -90,10 +92,19 @@ function Screens() {
   const [menuIntro, setMenuIntro] = useState(true);
   /** Hiker select's spots, kept while packing so Back returns to the same party. */
   const [selection, setSelection] = useState<Selection | null>(null);
-  /** The packing screen's run (27-packing-screen.md): its seed and hikers. */
-  const [packing, setPacking] = useState<{ seed: number; hikers: readonly HikerSetup[] } | null>(
-    null,
-  );
+  /** The packing screen's run (27-packing-screen.md): its seed, hikers and level. */
+  const [packing, setPacking] = useState<{
+    seed: number;
+    hikers: readonly HikerSetup[];
+    level: LevelPick | null;
+  } | null>(null);
+  /**
+   * The new hike's level and length, picked on How Hard? (54-difficulty-storm-
+   * and-food.md, section 5), carried through hiker select and packing.
+   */
+  const [level, setLevel] = useState<LevelPick | null>(null);
+  /** How Hard?'s slot when the menu opens on it (an end screen's New hike). */
+  const [menuSlot, setMenuSlot] = useState<SlotIndex | null>(null);
   const skipPacking = useSkipPacking();
   const packingLook = usePackingLook();
   /** Just in from the title or packing: the hike opens on its loading screen. */
@@ -153,12 +164,22 @@ function Screens() {
     seed = randomSeed(),
     hikers: readonly HikerSetup[] = DEFAULT_PARTY,
     packed?: NewGameOptions['packed'],
+    picked: LevelPick | null = null,
   ) => {
     const slot = newSlot ?? gameStore.where()?.slot ?? 0;
     if (active) gameStore.open(active.id, slot);
-    gameStore.newGame(createGame({ seed, hikers, ...(packed ? { packed } : {}) }));
+    // A hike without a level (the dev test hikes) is today's: 3 biomes of 5 rows, Medium's dials.
+    gameStore.newGame(
+      createGame({
+        seed,
+        hikers,
+        ...(packed ? { packed } : {}),
+        ...(picked ? { difficulty: picked.difficulty, length: picked.length } : {}),
+      }),
+    );
     sfx('hike.start');
     setNewSlot(null);
+    setLevel(null);
     // Packing → the hike's loading screen → the map.
     go(() => {
       setPacking(null);
@@ -171,10 +192,12 @@ function Screens() {
   /** Hiker select's Start: the party packs for the hike (Testing → Skip packing: at random). */
   const pack = (hikers: readonly HikerSetup[]) => {
     const seed = randomSeed();
-    if (skipPacking) startNew(seed, hikers, autoPack({ seed, seats: seatsFor(seed, hikers) }));
-    else {
+    if (skipPacking) {
+      const kit = level ? { kit: kitPicksFor(level.difficulty) } : {};
+      startNew(seed, hikers, autoPack({ seed, seats: seatsFor(seed, hikers), ...kit }), level);
+    } else {
       go(() => {
-        setPacking({ seed, hikers });
+        setPacking({ seed, hikers, level });
         setScreen('pack');
       });
     }
@@ -187,16 +210,39 @@ function Screens() {
       setMenuStart(null);
       setScreen('select');
     });
-  /** The end screens' New hike: hiker select for the same slot (46, section 1.1). */
-  const newHikeHere = () => toSelect(gameStore.where()?.slot ?? null);
-  /** Hike Abandoned's TRY AGAIN: hiker select with the same party and their starts (43, section 13). */
-  const tryAgain = () =>
+  /**
+   * The end screens' New hike: How Hard? for the same slot (46, section 1.1;
+   * 54, section 5.1), over the menu, then hiker select.
+   */
+  const newHikeHere = () => {
+    const slot = gameStore.where()?.slot ?? null;
+    if (slot === null) {
+      toSelect(null);
+      return;
+    }
+    go(() => {
+      setMenuIntro(false);
+      setPacking(null);
+      setMenuSlot(slot);
+      setMenuStart('howHard');
+      setScreen('menu');
+    });
+  };
+  /**
+   * Hike Abandoned's TRY AGAIN: hiker select with the same party and their
+   * starts (43, section 13), on the same level and length (Claude's call).
+   */
+  const tryAgain = () => {
+    setLevel(game ? { difficulty: game.difficulty ?? 'medium', length: game.length } : null);
     toSelect(gameStore.where()?.slot ?? null, game ? selectionOf(game.hikers) : null);
+  };
   /** Back to the menu from a hike, hiker select, packing or the Minigame Gallery: already settled. */
   const toMenu = () =>
     go(() => {
       setMenuIntro(false);
       setPacking(null);
+      setMenuStart(null);
+      setMenuSlot(null);
       setScreen('menu');
     });
   /**
@@ -340,7 +386,8 @@ function Screens() {
             setSelection(null);
             toMenu();
           }}
-          onDone={(packed) => startNew(packing.seed, packing.hikers, packed)}
+          {...(packing.level ? { levelKit: kitPicksFor(packing.level.difficulty) } : {})}
+          onDone={(packed) => startNew(packing.seed, packing.hikers, packed, packing.level)}
         />
       </Stage>
     );
@@ -369,9 +416,13 @@ function Screens() {
         pass={active}
         intro={menuIntro}
         onContinue={continueSlot}
-        onNewHike={(slot) => toSelect(slot)}
+        onNewHike={(slot, picked) => {
+          setLevel(picked ?? null);
+          toSelect(slot);
+        }}
         onSwitchPass={switchPass}
         startWindow={menuStart}
+        startSlot={menuSlot}
         onTutorial={openTutorial}
         onMinigames={() =>
           go(() => {

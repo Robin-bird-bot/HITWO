@@ -10,6 +10,7 @@ import { DIFFICULTY, DIFFICULTY_IDS, DEFAULT_DIFFICULTY } from '../../config/dif
 import { ITEMS } from '../../content';
 import { FOODS_ON } from '../../content/items/food';
 import { shelterDeployments, type Action, type GameState } from '../../engine';
+import { OPEN_LEVELS_SETTING, useOpenLevels } from '../levels/openLevels';
 import { WHOLE_MAP_SETTING, useWholeMap } from '../map/mapStyleSetting';
 import styles from './DebugPanel.module.css';
 
@@ -31,6 +32,8 @@ export function SimplifyTools({
     shelterDeployments(SHELTERS[0]?.id ?? 'tent'),
   );
   const wholeMap = useWholeMap();
+  // How Hard?'s Black Diamond without a summit on Hard (54-game-text.md, "The debug panel").
+  const openAll = useOpenLevels();
   const current = state.difficulty ?? DEFAULT_DIFFICULTY;
   const fed = state.counters.foodCrafted;
   const who = (
@@ -65,6 +68,14 @@ export function SimplifyTools({
             {DIFFICULTY[id].name}
           </button>
         ))}
+        <label className={styles.note}>
+          <input
+            type="checkbox"
+            checked={openAll}
+            onChange={(e) => OPEN_LEVELS_SETTING.set(e.target.checked ? 'on' : 'off')}
+          />{' '}
+          Open every level
+        </label>
       </div>
       <div className={styles.row}>
         {who}
