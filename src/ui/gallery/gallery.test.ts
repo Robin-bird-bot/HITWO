@@ -25,14 +25,18 @@ import {
   GALLERY_TABS,
   galleryHikers,
   gridSections,
+  MOST_HIKERS,
   moreSettings,
   pageSettings,
+  pickedWords,
   resetSliders,
   setSlider,
   sliders,
   snap,
+  START_PLACE,
   tileAtTier,
   tilePageSettings,
+  togglePick,
 } from './gallery';
 
 const info = (id: string): MinigameInfo => {
@@ -48,6 +52,9 @@ const tile = (key: string): GalleryTile => {
 const sliderOf = (id: string, settings: Record<string, unknown>, bar: string) =>
   sliders(info(id), settings as never).find((s) => s.id === bar)!;
 const NEW_PASS: TileRecord = { seenCards: [], metGames: [] };
+/** The tiles outside the Dodge chip (ALL and the types), and Dodge's versions (52, section 1.3). */
+const MAIN = GALLERY_TILES.filter((t) => t.family !== 'dodge');
+const DODGE_VERSIONS = GALLERY_TILES.filter((t) => t.family === 'dodge');
 const flat = (
   chip: Parameters<typeof gridSections>[0],
   record: TileRecord = NEW_PASS,
@@ -69,44 +76,40 @@ describe('locked and unlocked', () => {
   it('a tile the pass has seen is unlocked; the rest are locked', () => {
     const grid = flat('all', { seenCards: ['bee-attack', 'crossing--road'], metGames: [] });
     const open = grid.filter((g) => g.unlocked).map((g) => g.tile.key);
-    expect(open.sort()).toEqual(['bee-attack', 'crossing--road']);
-    expect(grid.filter((g) => !g.unlocked)).toHaveLength(GALLERY_TILES.length - 2);
+    // Bee Attack! opens Dodge's one tile; its own tile is in the Dodge chip.
+    expect(open.sort()).toEqual(['crossing--road', 'game:dodge']);
+    expect(grid.filter((g) => !g.unlocked)).toHaveLength(MAIN.length - 2);
     // A new pass: everything locked.
     expect(flat('all').every((g) => !g.unlocked)).toBe(true);
   });
 
   it('dev mode shows every tile, unlocked', () => {
     const grid = flat('all', NEW_PASS, true);
-    expect(grid).toHaveLength(GALLERY_TILES.length);
+    expect(grid).toHaveLength(MAIN.length);
     expect(grid.every((g) => g.unlocked)).toBe(true);
   });
 });
 
 describe('sections', () => {
-  it('the single tiles first, then DODGE, CROSSING, TRAILS and TRAIL BLOCKED under their headers', () => {
+  it('the single tiles first (Dodge is one of them), then CROSSING, TRAILS and TRAIL BLOCKED', () => {
     const all = gridSections('all', NEW_PASS, true);
-    expect(all.map((s) => s.label)).toEqual([
-      undefined,
-      'DODGE',
-      'CROSSING',
-      'TRAILS',
-      'TRAIL BLOCKED',
-    ]);
+    expect(all.map((s) => s.label)).toEqual([undefined, 'CROSSING', 'TRAILS', 'TRAIL BLOCKED']);
     expect(all[0]!.tiles.every((g) => !g.tile.family)).toBe(true);
-    expect(all[1]!.tiles.map((g) => g.tile.name)).toContain('Bee Attack!');
-    expect(all[2]!.tiles.map((g) => g.tile.name)).toEqual([
+    expect(all[0]!.tiles.map((g) => g.tile.name)).toContain('Dodge');
+    expect(all[0]!.tiles.map((g) => g.tile.name)).not.toContain('Bee Attack!');
+    expect(all[1]!.tiles.map((g) => g.tile.name)).toEqual([
       'Traffic Crossing',
       'River Crossing',
       'Critter Crossing',
     ]);
-    expect(all[4]!.tiles.map((g) => g.tile.name)).toEqual([
+    expect(all[3]!.tiles.map((g) => g.tile.name)).toEqual([
       'Chop Tree',
       'Mine Rockslide',
       'River Flood',
       'Clearing Animals',
     ]);
-    // Every tile, once.
-    expect(all.flatMap((s) => s.tiles)).toHaveLength(GALLERY_TILES.length);
+    // Every tile but Dodge's versions, once.
+    expect(all.flatMap((s) => s.tiles)).toHaveLength(MAIN.length);
   });
 
   it('a chip leaves out the sections it has nothing for', () => {
@@ -120,28 +123,33 @@ describe('sections', () => {
 describe('sorting by type', () => {
   it('ALL, then each type with its count, in the chips’ order', () => {
     const row = chips();
-    expect(row[0]).toEqual({ id: 'all', label: 'ALL', count: GALLERY_TILES.length });
+    expect(row[0]).toEqual({ id: 'all', label: 'ALL', count: MAIN.length });
+    const types = [
+      'MOVEMENT',
+      'PUZZLE',
+      'MEMORY',
+      'SEARCH',
+      'REACTION',
+      'RHYTHM',
+      'LUCK',
+      'OPPORTUNITIES',
+    ].filter((_, i) => MAIN.some((g) => g.category === CATEGORIES[i]!.id));
+    // The Dodge chip comes right after MOVEMENT.
     expect(row.slice(1).map((c) => c.label)).toEqual(
-      [
-        'MOVEMENT',
-        'PUZZLE',
-        'MEMORY',
-        'SEARCH',
-        'REACTION',
-        'RHYTHM',
-        'LUCK',
-        'OPPORTUNITIES',
-      ].filter((_, i) => GALLERY_TILES.some((g) => g.category === CATEGORIES[i]!.id)),
+      types.flatMap((l) => (l === 'MOVEMENT' ? [l, 'DODGE'] : [l])),
     );
-    // The type counts add up to ALL.
-    expect(row.slice(1).reduce((n, c) => n + c.count, 0)).toBe(GALLERY_TILES.length);
+    // The type counts add up to ALL; the Dodge chip has every version of Dodge.
+    const typeChips = row.slice(1).filter((c) => c.id !== 'dodge');
+    expect(typeChips.reduce((n, c) => n + c.count, 0)).toBe(MAIN.length);
+    expect(row.find((c) => c.id === 'dodge')?.count).toBe(DODGE_VERSIONS.length);
   });
 
   it('a chip shows only its type, locked ones too', () => {
     for (const c of chips().slice(1)) {
       const grid = flat(c.id);
       expect(grid).toHaveLength(c.count);
-      expect(grid.every((g) => g.tile.category === c.id)).toBe(true);
+      if (c.id === 'dodge') expect(grid.every((g) => g.tile.family === 'dodge')).toBe(true);
+      else expect(grid.every((g) => g.tile.category === c.id)).toBe(true);
     }
     const seen = { seenCards: ['snake-slots'], metGames: [] };
     expect(flat('opportunity', seen).find((g) => g.tile.key === 'snake-slots')?.unlocked).toBe(
@@ -324,5 +332,40 @@ describe('who plays', () => {
     expect(party.map((h) => h.id)).toEqual(['mom', 'finn', 'gdog', 'ellie']);
     expect(party.map((h) => h.color)).toEqual(PARTY_COLORS.slice(0, 4));
     expect(galleryHikers(['finn'])).toHaveLength(1);
+  });
+});
+
+describe('Who’s Playing?’s picks (52, section 1.1)', () => {
+  it('a click picks, another unpicks and the rest renumber', () => {
+    let picks: string[] = [];
+    for (const id of ['finn', 'ellie', 'mom']) picks = togglePick(picks, id).picks;
+    expect(picks).toEqual(['finn', 'ellie', 'mom']);
+    picks = togglePick(picks, 'finn').picks;
+    // Ellie plays 1 now.
+    expect(picks).toEqual(['ellie', 'mom']);
+  });
+
+  it('a 5th click does nothing, and says so', () => {
+    expect(MOST_HIKERS).toBe(4);
+    const four = ['finn', 'ellie', 'mom', 'gdog'];
+    expect(togglePick(four, 'wink')).toEqual({ picks: four, full: true });
+    // Unpicking at 4 still works.
+    expect(togglePick(four, 'mom')).toEqual({ picks: ['finn', 'ellie', 'gdog'], full: false });
+  });
+
+  it('the footer’s words', () => {
+    expect(pickedWords([])).toBe('NOBODY PICKED YET');
+    expect(pickedWords(['Finn', 'Ellie', 'Mom'])).toBe('3 PICKED: FINN · ELLIE · MOM');
+  });
+});
+
+describe('the grid keeps its place (52, section 1.2)', () => {
+  it('starts at ALL, the top, nothing focused, any tier', () => {
+    expect(START_PLACE).toMatchObject({
+      chip: 'all',
+      scrollTop: 0,
+      focusKey: null,
+      creature: null,
+    });
   });
 });

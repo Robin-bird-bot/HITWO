@@ -12,9 +12,9 @@
  * - It plays the way the testing tab does (`MinigameFlow` in test mode):
  *   nothing is saved. Dev mode remembers the page's settings for the tile.
  */
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { PARTY_COLORS } from '../../content/partyColors';
-import type { GalleryTile } from '../../minigames/galleryTiles';
+import { WOODS_MONSTER_KEY, type GalleryTile } from '../../minigames/galleryTiles';
 import type { TestPacks } from '../../minigames/hikers';
 import { POPUPS } from '../../minigames/popups';
 import {
@@ -54,6 +54,7 @@ import {
   tilePoster,
   type Slider,
 } from './gallery';
+import { CreatureHead } from './CreatureHead';
 import { inertRef } from './inert';
 import { TierMode } from './MinigameGrid';
 import type { Playing } from './MinigamesWindow';
@@ -85,6 +86,8 @@ export function GamePage({
   hikerIds,
   dev,
   tier,
+  picker,
+  onTier,
   onBack,
   onPlay,
 }: {
@@ -94,6 +97,10 @@ export function GamePage({
   dev: boolean;
   /** The tier mode's: the page starts at it. */
   tier: Tier;
+  /** Over the tier: Dodge's CREATURE picker (52, section 1.3). */
+  picker?: ReactNode;
+  /** The page's tier changed (Dodge keeps it when another creature is picked). */
+  onTier?(t: Tier): void;
   onBack(): void;
   onPlay(play: Playing): void;
 }) {
@@ -144,6 +151,11 @@ export function GamePage({
               </ScaledScreen>
             </div>
           </div>
+          {tile.key === WOODS_MONSTER_KEY && (
+            <div className={`${styles.pagePoster} ${styles.headPoster}`} data-page-poster>
+              <CreatureHead head="monster" />
+            </div>
+          )}
           {tile.cardId && (
             <div className={styles.pagePoster} data-page-poster>
               <Poster
@@ -196,7 +208,14 @@ export function GamePage({
         )}
 
         <h4 className={`${styles.pix} ${styles.h}`}>SETTINGS</h4>
-        <TierMode tier={tierOf(settings)} onTier={(t) => update(tileAtTier(tile, settings, t))} />
+        {picker}
+        <TierMode
+          tier={tierOf(settings)}
+          onTier={(t) => {
+            update(tileAtTier(tile, settings, t));
+            onTier?.(t);
+          }}
+        />
         {rows.length > 0 && (
           <div className={styles.sliders} style={{ marginTop: 14 }}>
             {rows.map((s) => (

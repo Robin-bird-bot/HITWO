@@ -1,20 +1,22 @@
 /**
  * The Gallery, drawn (48-hikers-games-and-gallery.md, section 10;
  * 50-gallery-mode-fixes-and-new-looks.md, section 1): the window's tabs, the
- * chooser, the Minigame Gallery's mode (Who's Playing?, the window with no
- * tabs, its sections and tiles, a tile's page with its poster and MORE
- * SETTINGS), the patches, and the menu's Gallery button.
+ * chooser, the Minigame Gallery's mode (Who's Playing?'s round portraits,
+ * the window with no tabs, its sections and tiles, Dodge's one tile and its
+ * CREATURE picker, a tile's page with its poster and MORE SETTINGS), the
+ * patches, and the menu's Gallery button.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { lockOf } from '../../content/hikerLocks';
 import { ROSTER } from '../../content/roster';
-import { GALLERY_TILES, TILE_BY_KEY } from '../../minigames/galleryTiles';
+import { GALLERY_TILES, TILE_BY_KEY, WOODS_MONSTER_KEY } from '../../minigames/galleryTiles';
 import { emptyPassList, makePass, type TrailPass } from '../../store/passes';
 import { GALLERY_CHOICES, MENU_BUTTONS, menuStep } from '../menu/menuFlow';
 import { MenuScreen } from '../menu/MenuScreen';
-import { galleryHikers } from './gallery';
+import { DodgePage } from './DodgePage';
+import { CREATURE_LOCKED, galleryHikers, START_PLACE } from './gallery';
 import { GalleryChooser } from './GalleryChooser';
 import { GalleryMode } from './GalleryMode';
 import { GalleryWindow } from './GalleryWindow';
@@ -106,29 +108,36 @@ describe('the Minigame Gallery’s mode (50, section 1.1)', () => {
   const mode = (p: TrailPass, dev = false) =>
     renderToStaticMarkup(createElement(GalleryMode, { pass: p, dev, onPicks: noop, onExit: noop }));
 
-  it('opens on Who’s Playing?: pick 1 to 4, PLAY; no Team Builder, keys or locked hikers', () => {
+  it('opens on Who’s Playing? (52, section 1.1): round faces of the open hikers, PLAY waits', () => {
     const html = mode(pass());
+    expect(html).toContain('MINIGAMES · WYATT');
     expect(html).toContain('Who’s Playing?');
-    expect(html).toContain('Pick 1 to 4 of your hikers.');
-    expect(html).toMatch(/data-gallery-play="true"[^>]*>PLAY</);
+    expect(html).toContain('Pick 1 to 4 of your hikers. They play in the order you pick them.');
+    expect(html).toMatch(/data-gallery-play="true"[^>]*>PLAY ▶</);
+    expect(html).toMatch(/>◀ Back</);
     // Nobody picked yet: PLAY waits.
     expect(html).toMatch(/disabled=""[^>]*data-gallery-play/);
-    expect(html).not.toContain('TEAM BUILDER');
-    expect(html).not.toContain('data-keys');
-    expect(html).not.toContain('SHOW LOCKED');
-    expect(html).not.toContain('START HIKE');
-    // Only the pass's open hikers: no padlocks, no WIP stamps.
-    expect(html).not.toContain('data-lock="locked"');
-    expect(html).not.toContain('data-lock="wip"');
-    expect(html).toContain(`${OPEN.length} to pick from`);
+    expect(html).toContain('NOBODY PICKED YET');
+    // No traits, sorting, cards, keys or Team Builder.
+    for (const gone of ['TEAM BUILDER', 'data-keys', 'SHOW LOCKED', 'START HIKE', 'ORDER']) {
+      expect(html).not.toContain(gone);
+    }
+    // Only the pass's open hikers, in roster order: no padlocks, no WIP stamps.
+    expect(html).not.toContain('data-lock=');
+    const ids = [...html.matchAll(/data-hiker="([^"]+)"/g)].map((m) => m[1]);
+    expect(ids).toEqual(OPEN);
+    // One tab stop, on the first face.
+    expect(count(html, 'tabindex="0"')).toBe(1);
   });
 
-  it('remembers last time’s picks, keeping only hikers the pass can pick', () => {
+  it('remembers last time’s picks in order, keeping only hikers the pass can pick', () => {
     const p = pass();
     const html = mode({ ...p, record: { ...p.record, galleryHikers: ['mom', 'pearl', 'finn'] } });
-    expect(html).not.toContain('aria-label="Hiker 1: empty"');
-    expect(html).toContain('aria-label="Hiker 2: empty"');
-    expect(html).not.toContain('aria-label="Hiker 3: empty"');
+    expect(OPEN).not.toContain('pearl');
+    expect(count(html, 'data-picked="true"')).toBe(2);
+    expect(html).toContain('aria-label="Mom, plays 1"');
+    expect(html).toContain('aria-label="Finn, plays 2"');
+    expect(html).toContain('2 PICKED: MOM · FINN');
     expect(html).not.toMatch(/disabled=""[^>]*data-gallery-play/);
     // Nobody hikes: no starting trait to pick.
     expect(html).not.toContain('PICK A STARTING TRAIT');
@@ -161,20 +170,22 @@ describe('the Minigame Gallery’s mode (50, section 1.1)', () => {
 
   it('dev mode: every Locked hiker can play (WIP hikers still can’t)', () => {
     const html = mode(pass(), true);
-    expect(html).not.toContain('data-lock="locked"');
-    expect(html).not.toContain('data-lock="wip"');
+    expect(html).not.toContain('data-lock=');
     const dev = ROSTER.filter((h) => lockOf(h.id, [], true) === 'open').length;
-    expect(html).toContain(`${dev} to pick from`);
+    expect(count(html, 'data-hiker=')).toBe(dev);
+    expect(dev).toBeGreaterThan(OPEN.length);
   });
 });
 
 describe('the minigames window', () => {
-  const win = (p: TrailPass, dev = false) =>
+  const win = (p: TrailPass, dev = false, place = START_PLACE) =>
     renderToStaticMarkup(
       createElement(MinigamesWindow, {
         pass: p,
         dev,
         hikerIds: ['mom', 'finn'],
+        place,
+        onPlace: noop,
         onBack: noop,
         onExit: noop,
       }),
@@ -191,27 +202,43 @@ describe('the minigames window', () => {
     expect(html).toMatch(/aria-pressed="true"[^>]*>ALL<b>\d+<\/b>/);
   });
 
-  it('the families under their headers', () => {
+  it('comes back where it was: the chip and the tier mode (52, section 1.2)', () => {
+    const html = win(pass(), true, { ...START_PLACE, chip: 'dodge', tier: 4 });
+    expect(html).toMatch(/aria-pressed="true"[^>]*>DODGE<b>14<\/b>/);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>ALL</);
+    expect(count(html, 'data-tile=')).toBe(14);
+    expect(html).toMatch(/role="radio" aria-checked="true"[^>]*>IV</);
+  });
+
+  it('the families under their headers; Dodge is one tile, its versions in its chip', () => {
     const html = win(pass(), true);
-    for (const label of ['DODGE', 'CROSSING', 'TRAILS', 'TRAIL BLOCKED']) {
+    for (const label of ['CROSSING', 'TRAILS', 'TRAIL BLOCKED']) {
       expect(html).toContain(`data-section="${label}"`);
     }
-    expect(html.indexOf('data-section="DODGE"')).toBeLessThan(
-      html.indexOf('data-section="TRAIL BLOCKED"'),
-    );
-    // A tile for every card and version.
-    expect(count(html, 'data-tile=')).toBe(GALLERY_TILES.length);
+    expect(html).not.toContain('data-section="DODGE"');
+    expect(html).toContain('data-tile="game:dodge"');
+    expect(html).not.toContain('aria-label="Bee Attack!"');
+    // A tile for every card and version but Dodge's.
+    const main = GALLERY_TILES.filter((t) => t.family !== 'dodge');
+    expect(count(html, 'data-tile=')).toBe(main.length);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>DODGE<b>14<\/b>/);
   });
 });
 
 describe('the grid', () => {
-  const grid = (p: TrailPass, dev: boolean, chip: 'all' | 'opportunity' | 'move' = 'all') =>
+  const grid = (
+    p: TrailPass,
+    dev: boolean,
+    chip: 'all' | 'opportunity' | 'move' | 'dodge' = 'all',
+    creature: string | null = null,
+  ) =>
     renderToStaticMarkup(
       createElement(MinigameGrid, {
         record: p.record,
         dev,
         chip,
         tier: 1,
+        creature,
         // Who's Playing? always has 1 to 4.
         hikers: galleryHikers(['mom', 'finn']),
         gridPx: 1440,
@@ -230,11 +257,32 @@ describe('the grid', () => {
     expect(html).not.toContain('DEV MODE');
   });
 
-  it('a Dodge animal is its own tile, named like its card', () => {
-    const html = grid(pass(['bee-attack', 'eagle-attack--toupee-eagle']), false, 'move');
+  it('Movement has one Dodge tile, open once any Dodge card is seen (52, section 1.3)', () => {
+    const none = grid(pass(), false, 'move');
+    expect(none).toMatch(/data-locked="true" data-tile="game:dodge"/);
+    const html = grid(pass(['eagle-attack--toupee-eagle']), false, 'move');
+    expect(html).toContain('aria-label="Dodge"');
+    expect(html).not.toContain('aria-label="Toupee Eagle Attack!"');
+    expect(html).not.toContain('data-section="DODGE"');
+    // Its poster is the last creature picked, else the first one met (Bee Attack! in dev mode).
+    expect(html).toContain('/posters/eagle-attack--toupee-eagle.webp');
+    expect(grid(pass(), true, 'move')).toContain('/posters/bee-attack.webp');
+    expect(grid(pass(['snowgirl-attack']), false, 'move', 'snowgirl')).toContain(
+      '/posters/snowgirl-attack.webp',
+    );
+  });
+
+  it('the DODGE chip: every creature named like its card, then the Woods Monster', () => {
+    const html = grid(pass(['bee-attack', 'eagle-attack--toupee-eagle']), false, 'dodge');
     expect(html).toContain('aria-label="Bee Attack!"');
     expect(html).toContain('aria-label="Toupee Eagle Attack!"');
-    expect(html).toContain('data-section="DODGE"');
+    expect(html).toContain('aria-label="Woods Monster"');
+    expect(html).not.toContain('data-tile="game:dodge"');
+    expect(count(html, 'data-tile=')).toBe(14);
+    expect(html.indexOf('Bee Attack!')).toBeLessThan(html.indexOf('Woods Monster'));
+    // No poster yet: his head on cream.
+    expect(html).toContain('data-head-poster="true"');
+    expect(html).toContain('solid-red/');
   });
 
   it('a pass from before seenCards: a game it met opens all its tiles', () => {
@@ -306,6 +354,52 @@ describe('a tile’s page', () => {
     expect(html).toContain('MORE SETTINGS');
     expect(html).toMatch(/SHOW HITBOXES|Show hitboxes/);
     expect(html).toContain('PACKS');
+  });
+});
+
+describe('Dodge’s page (52, section 1.3)', () => {
+  const dodge = (seenCards: string[], creature: string | null, dev = false) =>
+    renderToStaticMarkup(
+      createElement(DodgePage, {
+        record: { seenCards, metGames: [] },
+        creature,
+        onCreature: noop,
+        hikerIds: ['mom'],
+        dev,
+        tier: 2,
+        onBack: noop,
+        onPlay: noop,
+      }),
+    );
+
+  it('the CREATURE picker: a head and name each; unmet ones locked, with the words', () => {
+    const html = dodge(['bee-attack', 'bear-attack'], null);
+    expect(html).toContain('>CREATURE<');
+    expect(count(html, 'data-creature=')).toBe(14);
+    expect(count(html, 'role="radio" class=')).toBeGreaterThanOrEqual(14);
+    // Bees, Bear and the Woods Monster are open.
+    expect(count(html, 'data-locked="true"')).toBe(11);
+    expect(html).toMatch(/aria-checked="true"[^>]*data-creature="bees"/);
+    expect(html).toMatch(/data-creature="bobcat" data-locked="true" title="([^"]+)"/);
+    expect(html).toContain(`title="${CREATURE_LOCKED.replace(/'/g, '&#x27;')}"`);
+    // The page is the creature's: its card's name and poster.
+    expect(html).toContain('Bee Attack!');
+    expect(html).toContain('/posters/bee-attack.webp');
+  });
+
+  it('the picked creature’s page, and its tier', () => {
+    const html = dodge(['eagle-attack--freeagle'], 'freeagle');
+    expect(html).toMatch(/aria-checked="true"[^>]*data-creature="freeagle"/);
+    expect(html).toContain('/posters/eagle-attack--freeagle.webp');
+    expect(html).toMatch(/role="radio" aria-checked="true"[^>]*>II</);
+  });
+
+  it('the Woods Monster’s page shows his head; dev mode opens every creature', () => {
+    const html = dodge([], 'monster', true);
+    expect(html).not.toContain('data-locked');
+    expect(html).toContain('Woods Monster');
+    expect(TILE_BY_KEY.get(WOODS_MONSTER_KEY)!.settings).toEqual({ animal: 'monster' });
+    expect(html).toMatch(/data-page-poster="true"[\s\S]*solid-red\//);
   });
 });
 

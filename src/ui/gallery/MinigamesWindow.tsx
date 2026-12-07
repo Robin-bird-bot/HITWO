@@ -8,15 +8,16 @@
  *   goes back to the menu. Esc on a page goes back to the grid.
  * - In a game, the TrailMate's side buttons STOP it (49, section 2).
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { MinigameChallenge } from '../../content/minigameChallenges';
-import type { GalleryTile } from '../../minigames/galleryTiles';
-import type { MinigameHiker, MinigameSettings, Tier } from '../../minigames/types';
+import { DODGE_KEY, type GalleryTile } from '../../minigames/galleryTiles';
+import type { MinigameHiker, MinigameSettings } from '../../minigames/types';
 import type { TrailPass } from '../../store/passes';
 import { MinigameFlow } from '../minigames/MinigameFlow';
 import { ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
-import { galleryHikers, TIER_MODE_START, type Chip } from './gallery';
+import { DodgePage } from './DodgePage';
+import { galleryHikers, type GridPlace } from './gallery';
 import { GamePage } from './GamePage';
 import { MinigameGrid, TierMode } from './MinigameGrid';
 import styles from './Gallery.module.css';
@@ -36,6 +37,8 @@ export function MinigamesWindow({
   pass,
   dev,
   hikerIds,
+  place,
+  onPlace,
   onBack,
   onExit,
 }: {
@@ -44,16 +47,34 @@ export function MinigamesWindow({
   dev: boolean;
   /** Who's Playing?'s picks. */
   hikerIds: readonly string[];
+  /** Where the grid was (52, section 1.2), kept by the Gallery mode. */
+  place: GridPlace;
+  onPlace: Dispatch<SetStateAction<GridPlace>>;
   /** BACK: to Who's Playing?. */
   onBack(): void;
   /** EXIT: to the menu. */
   onExit(): void;
 }) {
-  const [chip, setChip] = useState<Chip>('all');
-  const [tierMode, setTierMode] = useState<Tier>(TIER_MODE_START);
   const [tile, setTile] = useState<GalleryTile | null>(null);
   const [playing, setPlaying] = useState<Playing | null>(null);
   const stills = useMemo(() => galleryHikers(hikerIds), [hikerIds]);
+  // The grid's scroll as it moves: kept when it's left (a page, or BACK).
+  const scrollTop = useRef(place.scrollTop);
+  const open = (t: GalleryTile) => {
+    onPlace((p) => ({ ...p, scrollTop: scrollTop.current, focusKey: t.key }));
+    setTile(t);
+  };
+  const back = () => {
+    if (!tile) onPlace((p) => ({ ...p, scrollTop: scrollTop.current }));
+    onBack();
+  };
+  const page = tile && {
+    hikerIds,
+    dev,
+    tier: place.tier,
+    onBack: () => setTile(null),
+    onPlay: setPlaying,
+  };
 
   return (
     <>
@@ -69,34 +90,46 @@ export function MinigamesWindow({
         onClose={onExit}
       >
         <div className={styles.cornerButtons}>
-          <button type="button" className={parch.btn} data-gallery-back onClick={onBack}>
+          <button type="button" className={parch.btn} data-gallery-back onClick={back}>
             ◀ BACK
           </button>
           <button type="button" className={parch.btn} data-gallery-exit onClick={onExit}>
             EXIT
           </button>
         </div>
-        {tile ? (
-          <GamePage
-            key={tile.key}
-            tile={tile}
-            hikerIds={hikerIds}
-            dev={dev}
-            tier={tierMode}
-            onBack={() => setTile(null)}
-            onPlay={setPlaying}
-          />
+        {tile && page ? (
+          tile.key === DODGE_KEY ? (
+            <DodgePage
+              record={pass.record}
+              creature={place.creature}
+              onCreature={(creature) => onPlace((p) => ({ ...p, creature }))}
+              {...page}
+            />
+          ) : (
+            <GamePage key={tile.key} tile={tile} {...page} />
+          )
         ) : (
           <MinigameGrid
             record={pass.record}
             dev={dev}
-            chip={chip}
-            tier={tierMode}
+            chip={place.chip}
+            tier={place.tier}
             hikers={stills}
             gridPx={GRID_PX}
-            onChip={setChip}
-            onPick={setTile}
-            aside={<TierMode tier={tierMode} onTier={setTierMode} />}
+            creature={place.creature}
+            scrollTop={place.scrollTop}
+            focusKey={place.focusKey}
+            onScroll={(top) => {
+              scrollTop.current = top;
+            }}
+            onChip={(chip) => {
+              scrollTop.current = 0;
+              onPlace((p) => ({ ...p, chip, scrollTop: 0, focusKey: null }));
+            }}
+            onPick={open}
+            aside={
+              <TierMode tier={place.tier} onTier={(tier) => onPlace((p) => ({ ...p, tier }))} />
+            }
           />
         )}
       </ParchWindow>

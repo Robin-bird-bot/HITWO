@@ -17,6 +17,7 @@ import { VERSION_SETTINGS } from '../../content/posters';
 import type { ChallengeDef } from '../../engine/challenges/types';
 import { defaultSettings } from '../../minigames/catalog';
 import {
+  DODGE_CREATURES,
   GALLERY_TILES,
   TILE_FAMILIES,
   tierSettings,
@@ -61,7 +62,8 @@ export const GALLERY_TABS: readonly { id: GalleryWindowTab; label: string; soon?
 
 // ── The grid ─────────────────────────────────────────────────────────────────
 
-export type Chip = 'all' | MinigameCategory;
+/** A type's chip, or the Dodge chip after Movement (52, section 1.3). */
+export type Chip = 'all' | MinigameCategory | 'dodge';
 
 /** Each type's chip (10.2). */
 const CHIP_LABELS: Readonly<Record<MinigameCategory, string>> = {
@@ -81,15 +83,27 @@ export interface ChipView {
   count: number;
 }
 
-/** ALL, then each type that has tiles, with how many tiles each holds (locked ones too). */
+/** Dodge's versions: the Dodge chip's tiles, and nowhere else (52, section 1.3). */
+const inDodge = (t: GalleryTile): boolean => t.family === 'dodge';
+
+/**
+ * ALL, then each type that has tiles, with how many tiles each holds (locked
+ * ones too), and the Dodge chip after Movement with every Dodge version.
+ */
 export function chips(tiles: readonly GalleryTile[] = GALLERY_TILES): ChipView[] {
+  const main = tiles.filter((t) => !inDodge(t));
+  const dodge = tiles.filter(inDodge).length;
   return [
-    { id: 'all', label: 'ALL', count: tiles.length },
-    ...CATEGORIES.map((c) => ({
-      id: c.id,
-      label: CHIP_LABELS[c.id],
-      count: tiles.filter((t) => t.category === c.id).length,
-    })).filter((c) => c.count > 0),
+    { id: 'all', label: 'ALL', count: main.length },
+    ...CATEGORIES.flatMap((c): ChipView[] => {
+      const count = main.filter((t) => t.category === c.id).length;
+      return [
+        ...(count > 0 ? [{ id: c.id, label: CHIP_LABELS[c.id], count }] : []),
+        ...(c.id === 'move' && dodge > 0
+          ? [{ id: 'dodge' as const, label: 'DODGE', count: dodge }]
+          : []),
+      ];
+    }),
   ];
 }
 
@@ -108,7 +122,9 @@ export interface GridSection {
 /**
  * The grid under a chip (50, section 1.2): the chip's single tiles first,
  * then each family under its small header, so the big families don't bury
- * the rest. Empty sections are left out.
+ * the rest. Empty sections are left out. Dodge is one tile in Movement and
+ * ALL; the Dodge chip has its versions, in the creature picker's order
+ * (52, section 1.3).
  */
 export function gridSections(
   chip: Chip,
@@ -116,9 +132,15 @@ export function gridSections(
   dev: boolean,
   tiles: readonly GalleryTile[] = GALLERY_TILES,
 ): GridSection[] {
+  const grid = (tile: GalleryTile): GridTile => ({ tile, unlocked: tileOpen(tile, record, dev) });
+  if (chip === 'dodge') {
+    const order = (t: GalleryTile) => DODGE_CREATURES.findIndex((c) => c.tileKey === t.key);
+    const versions = tiles.filter(inDodge).sort((a, b) => order(a) - order(b));
+    return versions.length ? [{ tiles: versions.map(grid) }] : [];
+  }
   const shown = tiles
-    .filter((t) => chip === 'all' || t.category === chip)
-    .map((tile) => ({ tile, unlocked: tileOpen(tile, record, dev) }));
+    .filter((t) => !inDodge(t) && (chip === 'all' || t.category === chip))
+    .map(grid);
   return [
     { tiles: shown.filter((g) => !g.tile.family) },
     ...TILE_FAMILIES.map((f) => ({
@@ -346,3 +368,53 @@ export function moreSettings(tile: GalleryTile, dev: boolean): MinigameSetting[]
     (s) => s.id !== 'tier' && s.kind !== 'hikers' && (dev || (!s.dev && !own.has(s.id))),
   );
 }
+
+// ── Who's Playing? ───────────────────────────────────────────────────────────
+
+/**
+ * A click on Who's Playing? (52, section 1.1): picks the hiker, or unpicks
+ * one (the rest renumber). At 4 picked, another pick does nothing (`full`).
+ */
+export function togglePick(
+  picks: readonly string[],
+  id: string,
+): { picks: string[]; full: boolean } {
+  if (picks.includes(id)) return { picks: picks.filter((p) => p !== id), full: false };
+  if (picks.length >= MOST_HIKERS) return { picks: [...picks], full: true };
+  return { picks: [...picks, id], full: false };
+}
+
+/** The footer's words (`gallery:pick:count`): 3 PICKED: FINN · ELLIE · MOM. */
+export function pickedWords(names: readonly string[]): string {
+  if (!names.length) return 'NOBODY PICKED YET';
+  return `${names.length} PICKED: ${names.map((n) => n.toUpperCase()).join(' · ')}`;
+}
+
+/** A creature not met yet, on Dodge's page (`gallery:dodge:locked`). */
+export const CREATURE_LOCKED = 'Meet it on the trail to play it here.';
+
+// ── Where the grid was ───────────────────────────────────────────────────────
+
+/**
+ * Where the minigames window was (52, section 1.2), kept in the Gallery
+ * mode for the session: coming back from a page, a game or Who's Playing?
+ * puts the grid back. EXIT forgets it. The tier mode and Dodge's creature
+ * (its tile's poster) are kept the same way (Claude's call).
+ */
+export interface GridPlace {
+  chip: Chip;
+  scrollTop: number;
+  /** The tile last opened, focused again. */
+  focusKey: string | null;
+  tier: Tier;
+  /** Dodge's creature picked last (`DODGE_CREATURES` id), or none yet. */
+  creature: string | null;
+}
+
+export const START_PLACE: GridPlace = {
+  chip: 'all',
+  scrollTop: 0,
+  focusKey: null,
+  tier: TIER_MODE_START,
+  creature: null,
+};

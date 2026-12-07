@@ -11,9 +11,15 @@
  * - A locked tile (not seen yet) is a dark silhouette with "???", no poster.
  * - Hovering a still (a mouse) for [0.4 s] plays its demo there, muted, its
  *   bot playing; one at a time. Not with reduced motion.
+ * - Coming back to it puts back its scroll and focuses the tile last opened
+ *   (52-gallery-dodge-biome-games-and-muffin.md, section 1.2).
+ * - Dodge's one tile shows the creature picked last (Bees at first); the
+ *   Woods Monster has no poster yet, so his tile shows his portrait (52,
+ *   section 1.3).
  */
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -23,13 +29,23 @@ import {
 } from 'react';
 import { BALANCE } from '../../config/balance';
 import { defaultSettings } from '../../minigames/catalog';
-import { tileSettings, type GalleryTile, type TileRecord } from '../../minigames/galleryTiles';
+import {
+  creatureTile,
+  DODGE_CREATURES,
+  DODGE_KEY,
+  firstCreature,
+  tileSettings,
+  WOODS_MONSTER_KEY,
+  type GalleryTile,
+  type TileRecord,
+} from '../../minigames/galleryTiles';
 import { TIERS, TIER_LABELS, type MinigameHiker, type Tier } from '../../minigames/types';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { DemoRunner } from '../minigames/DemoRunner';
 import { PREVIEWS } from '../minigames/runners';
 import { ScaledScreen } from '../minigames/ScaledScreen';
 import { Poster } from '../reveal/Poster';
+import { CreatureHead } from './CreatureHead';
 import { chips, gridSections, tilePoster, type Chip, type GridTile } from './gallery';
 import { inertRef } from './inert';
 import styles from './Gallery.module.css';
@@ -66,6 +82,10 @@ export function MinigameGrid({
   tier,
   hikers,
   gridPx,
+  creature = null,
+  scrollTop = 0,
+  focusKey = null,
+  onScroll,
   onChip,
   onPick,
   aside,
@@ -78,6 +98,12 @@ export function MinigameGrid({
   hikers: readonly MinigameHiker[];
   /** The grid's width inside the window, less its scrollbar. */
   gridPx: number;
+  /** Dodge's creature picked last: its tile plays and shows it. */
+  creature?: string | null;
+  /** Where the grid was scrolled, and the tile last opened (section 1.2). */
+  scrollTop?: number;
+  focusKey?: string | null;
+  onScroll?(top: number): void;
   onChip(c: Chip): void;
   onPick(tile: GalleryTile): void;
   /** At the chips' right end: the tier mode. */
@@ -87,6 +113,26 @@ export function MinigameGrid({
   const sections = gridSections(chip, record, dev);
   const tilePx = Math.floor((gridPx - (G.columns - 1) * GAP_PX) / G.columns);
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Back where it was, before it paints; then the tile last opened takes the
+  // focus (after the window's own focus on opening).
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = scrollTop;
+    if (!focusKey || !el) return;
+    const raf = window.requestAnimationFrame(() =>
+      el
+        .querySelector<HTMLButtonElement>(`[data-tile="${CSS.escape(focusKey)}"]`)
+        ?.focus({ preventScroll: true }),
+    );
+    return () => window.cancelAnimationFrame(raf);
+    // Only as it opens: from then on the player scrolls it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Dodge's tile plays the creature picked last.
+  const dodgeFace = useMemo(() => {
+    const c = DODGE_CREATURES.find((x) => x.id === creature) ?? firstCreature(record, dev);
+    return creatureTile(c);
+  }, [creature, record, dev]);
   // One demo at a time: the hovered still's, after [0.4 s].
   const [demo, setDemo] = useState<string | null>(null);
   const hoverTimer = useRef(0);
@@ -109,7 +155,11 @@ export function MinigameGrid({
             type="button"
             className={`${styles.pix} ${styles.chip}`}
             aria-pressed={chip === c.id}
-            onClick={() => onChip(c.id)}
+            onClick={() => {
+              // A new chip starts at the top.
+              if (scrollRef.current) scrollRef.current.scrollTop = 0;
+              onChip(c.id);
+            }}
           >
             {c.label}
             <b>{c.count}</b>
@@ -118,7 +168,12 @@ export function MinigameGrid({
         {aside}
       </div>
       {dev && <p className={`${styles.pix} ${styles.devNote}`}>DEV MODE: EVERY GAME IS UNLOCKED</p>}
-      <div ref={scrollRef} className={styles.scroll} data-gallery-grid>
+      <div
+        ref={scrollRef}
+        className={styles.scroll}
+        data-gallery-grid
+        onScroll={(e) => onScroll?.(e.currentTarget.scrollTop)}
+      >
         {sections.map((section) => (
           <section key={section.label ?? 'games'} className={styles.section}>
             {section.label && (
@@ -134,6 +189,7 @@ export function MinigameGrid({
                 <Tile
                   key={g.tile.key}
                   grid={g}
+                  face={g.tile.key === DODGE_KEY ? dodgeFace : g.tile}
                   tier={tier}
                   hikers={hikers}
                   innerPx={tilePx - 6}
@@ -157,6 +213,7 @@ export function MinigameGrid({
 /** One tile: its still (or its demo), its poster and its name; locked, a silhouette and ???. */
 function Tile({
   grid,
+  face,
   tier,
   hikers,
   innerPx,
@@ -166,6 +223,8 @@ function Tile({
   onPick,
 }: {
   grid: GridTile;
+  /** What it shows and plays: the tile, or Dodge's creature picked last. */
+  face: GalleryTile;
   tier: Tier;
   hikers: readonly MinigameHiker[];
   /** The still inside its 3 px frame. */
@@ -192,8 +251,8 @@ function Tile({
     return () => io.disconnect();
   }, [seen, root]);
   const settings = useMemo(
-    () => tileSettings(tile, tier, defaultSettings(tile.info)),
-    [tile, tier],
+    () => tileSettings(face, tier, defaultSettings(face.info)),
+    [face, tier],
   );
   const Still = PREVIEWS[tile.game];
 
@@ -220,15 +279,20 @@ function Tile({
             )}
           </ScaledScreen>
         )}
-        {unlocked && seen && tile.cardId && (
+        {unlocked && seen && face.cardId && (
           <span className={styles.tilePoster}>
             <Poster
-              src={tilePoster(tile, tier)}
-              id={tile.cardId}
-              name={tile.name}
-              kind={tile.kind === 'opportunity' ? 'opportunity' : 'challenge'}
+              src={tilePoster(face, tier)}
+              id={face.cardId}
+              name={face.name}
+              kind={face.kind === 'opportunity' ? 'opportunity' : 'challenge'}
               tier={tier}
             />
+          </span>
+        )}
+        {unlocked && face.key === WOODS_MONSTER_KEY && (
+          <span className={`${styles.tilePoster} ${styles.headPoster}`} data-head-poster>
+            <CreatureHead head="monster" />
           </span>
         )}
         {!unlocked && (

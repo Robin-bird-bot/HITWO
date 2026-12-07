@@ -1,0 +1,159 @@
+/* Who's Playing? in the Minigame Gallery (GalleryHikerPick.tsx; 52, section 1.1). */
+
+.window {
+  display: flex;
+  flex-direction: column;
+}
+
+.line {
+  position: relative;
+  margin: 10px 0 0;
+  font: 400 17px/1.4 var(--font-body);
+  color: #4a4035;
+}
+
+.grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(7, 148px);
+  gap: 18px 0;
+  margin-top: 22px;
+  align-content: start;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  /* A long roster scrolls: the bottom fades, and the last row clears the fade. */
+  padding: 8px 0 30px;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+}
+
+.hiker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #2b2520;
+  transition: opacity 0.15s ease;
+}
+
+/* At 4 picked, the others dim a little. */
+.grid[data-full] .hiker:not([data-picked]) {
+  opacity: 0.45;
+}
+
+.circle {
+  position: relative;
+  display: block;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #ece2c8;
+  border: 3px solid #2b2520;
+  box-shadow: 0 4px 0 rgba(43, 37, 32, 0.25);
+  transition:
+    transform 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.hiker:hover .circle {
+  transform: translateY(-2px);
+}
+
+/* A pick: a thick ring in its party slot's color. */
+.hiker[data-picked] .circle {
+  border: 6px solid var(--ring);
+  width: 116px;
+  height: 116px;
+  margin: -6px 0;
+}
+
+/* The arrows' focus ring. */
+.hiker:focus-visible {
+  outline: none;
+}
+
+.hiker:focus-visible .circle {
+  box-shadow:
+    0 0 0 4px #f6eedb,
+    0 0 0 7px #2e7d6b;
+}
+
+.portrait {
+  position: absolute;
+  display: block;
+  -webkit-user-drag: none;
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.icon {
+  position: absolute;
+  inset: 22%;
+  width: auto;
+  height: auto;
+}
+
+/* The pick's number, in its party slot's color. */
+.badge {
+  position: absolute;
+  top: -2px;
+  left: calc(50% + 30px);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font: 700 15px var(--font-lcd);
+  color: #2b2520;
+  background: var(--ring);
+  border: 3px solid #2b2520;
+}
+
+.name {
+  font: 700 12px var(--font-lcd);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: center;
+  max-width: 140px;
+}
+
+.foot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 14px;
+}
+
+.words {
+  font: 700 13px var(--font-lcd);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #4a4035;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hiker,
+  .circle {
+    transition: none;
+  }
+
+  .hiker:hover .circle {
+    transform: none;
+  }
+}
