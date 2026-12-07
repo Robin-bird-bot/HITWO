@@ -7410,16 +7410,21 @@ export const BALANCE = {
       elkRadius: 2.5,
     },
 
-    /** Logjam (9.9): slide the logs to free the canoe. */
+    /**
+     * Logjam (9.9): slide the logs to free the canoe. By tier: the clock, and
+     * the fewest moves a jam takes to clear (from–to). tools/logjam/gen.mjs
+     * reads these to build the bank (puzzles.ts).
+     * TODO(wyatt): harder (53, section 11): moves [6–9], [9–12], [12–16],
+     * [16–22], [22–40] (were 3–6 up to 15–40); seconds [55]–[95] (were 60–100).
+     */
     logjam: {
       tiers: {
-        1: { sec: 60, moves: [3, 6] },
-        2: { sec: 70, moves: [6, 9] },
-        3: { sec: 80, moves: [9, 12] },
-        4: { sec: 90, moves: [12, 15] },
-        5: { sec: 100, moves: [15, 40] },
+        1: { sec: 55, moves: [6, 9] },
+        2: { sec: 65, moves: [9, 12] },
+        3: { sec: 75, moves: [12, 16] },
+        4: { sec: 85, moves: [16, 22] },
+        5: { sec: 95, moves: [22, 40] },
       } as Readonly<Record<MgTier, { sec: number; moves: readonly [number, number] }>>,
-      slideSec: 0.12,
     },
 
     /** Trail Gauntlet (9.10): quick little games in a row. */

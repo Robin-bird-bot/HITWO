@@ -6,8 +6,9 @@
  *   along its length. Free the canoe out of the gap on the right.
  * - **Drag a log** (or pick one with Tab and slide it with the arrows).
  * - **Each hiker gets their own jam** from the puzzle bank (puzzles.ts,
- *   made by tools/logjam/gen.mjs), harder by tier ([3–5] moves at Tier I up
- *   to [15+] at Tier V), and a clock ([60–100 s]). Freed in time: pass.
+ *   made by tools/logjam/gen.mjs), harder by tier (53, section 11: [6–9]
+ *   moves at Tier I up to [22–40] at Tier V, balance.ts's `moves`), and a
+ *   clock ([55–95 s]). Freed in time: pass.
  *
  * Pure and seeded.
  */
