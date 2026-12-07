@@ -30,6 +30,7 @@ import {
   spotAt,
   spotShow,
   sunAt,
+  takeSun,
   windAt,
   windPush,
   windVector,
@@ -472,6 +473,28 @@ describe('53 section 9.4: heat wave', () => {
     const later = run(s, W.heat.boostSec + 0.05, { x: 0, y: 0 });
     expect(boosted(later)).toBe(false);
     expect(speed(step(later, DT, { x: 0, y: 1 }))).toBeCloseTo(D.moveSpeed * W.heat.speed);
+  });
+});
+
+describe('54 section 8: smaller, fainter sun spots', () => {
+  it('[16] across, at [45] % with the glow at [30] %', () => {
+    expect(2 * W.heat.spotR).toBe(16);
+    expect([W.heat.spotOpacity, W.heat.glowOpacity]).toEqual([0.45, 0.3]);
+  });
+
+  it('the touch area is the new size', () => {
+    const sun: SunState = {
+      spots: [{ id: 1, x: 100, y: 80, at: 0, until: 5 }],
+      nextAt: 4,
+      boostUntil: 0,
+      taken: 0,
+      nextId: 2,
+    };
+    const at = (d: number) => takeSun(sun, 1, { x: 100 + d, y: 80 });
+    expect(at(W.heat.spotR - 0.1).taken).toBe(1);
+    expect(at(W.heat.spotR + 0.5)).toBe(sun);
+    // Inside the old spot (about 29 across), but outside the new one.
+    expect(at(12)).toBe(sun);
   });
 });
 

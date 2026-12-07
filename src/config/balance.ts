@@ -5631,7 +5631,9 @@ export const BALANCE = {
        * - **Snow** (9.3): `ice` and `snow` cells by tier, in clumps like the
        *   sand's; on snow the sprite moves at × `speed`.
        * - **Heat wave** (9.4): the sprite moves at × `speed`, with a sweat drop
-       *   every `sweatEverySec` for `sweatSec`. A sun spot (radius `spotR`)
+       *   every `sweatEverySec` for `sweatSec`. A sun spot (radius `spotR`,
+       *   drawn at `spotOpacity` with its glow at `glowOpacity`, per
+       *   54-difficulty-storm-and-food.md, section 8)
        *   appears every `spotEverySec` seconds (the first at that time too),
        *   at most `spotMost` at a time, each for `spotSec`, fading in and out
        *   over `spotFadeSec`, never within `spotGap` units of the sprite.
@@ -5641,7 +5643,8 @@ export const BALANCE = {
        * TODO(wyatt): the spec's numbers: rain [40] %; wind [3–5] s, [1.5] s
        * calm, [24] to [36] units/s, [0.5] s warning; snow ice [3, 3, 4, 5, 6]
        * and snow [4, 5, 6, 7, 8] cells, ×[0.55]; heat ×[0.85], a spot every
-       * [4] s, at most [2], lasting [5] s, ×[1.4] for [3] s. Claude's guesses:
+       * [4] s, at most [2], lasting [5] s, ×[1.4] for [3] s; spots [16] across
+       * (`spotR` 8), at [45] % opacity, the glow at [30] % (54, section 8). Claude's guesses:
        * the in-between pushes, `pushMost` [0.6], the puddles, the blink, the streaks, the sweat,
        * the spots' size, fade and gap, and the bot's numbers.
        */
@@ -5678,7 +5681,9 @@ export const BALANCE = {
           spotMost: 2,
           spotSec: 5,
           spotFadeSec: 0.6,
-          spotR: 14,
+          spotR: 8,
+          spotOpacity: 0.45,
+          glowOpacity: 0.3,
           spotGap: 30,
           boost: 1.4,
           boostSec: 3,
