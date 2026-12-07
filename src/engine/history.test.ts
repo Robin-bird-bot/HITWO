@@ -112,6 +112,37 @@ describe('running totals by hiker', () => {
     expect(after.history?.[0]?.hikers.ash).toMatchObject({ passed: 2, crafted: 0 });
     expect(after.history?.[0]?.hikers.birch).toMatchObject({ passed: 0, crafted: 2 });
   });
+
+  it('a real challenge failed counts for no one, and its line says what it took', () => {
+    const s = fixtureGame({ seed: 5, challenges: true });
+    s.section.monsterMet = true;
+    s.section.tiles.L!.revealedCard = {
+      cardId: 'bee-attack',
+      tier: 2,
+      scale: 1,
+      shownTier: 2,
+      hidden: true,
+    };
+    place(s, 'ash', 'T', { energy: 9 });
+    const opened = run(s, { type: 'move', hikerId: 'ash', toTileId: 'L' });
+    expect(opened.challenge?.cardId).toBe('bee-attack');
+    const failed = run(opened, {
+      type: 'resolveMinigameChallenge',
+      outcome: { passed: [] },
+      spent: [],
+    });
+    expect(failed.score?.passedBy).toEqual({});
+    // What the penalty took, as the log has it.
+    const lost = failed.log
+      .filter((e) => e.kind === 'stat' && e.hikerId === 'ash' && e.cause === 'Bee Attack!')
+      .reduce((n, e) => n + (e.kind === 'stat' ? e.from - e.to : 0), 0);
+    expect(lost).toBeGreaterThan(0);
+    const after = run(failed, END);
+    expect(after.history?.[0]?.hikers.ash?.notes).toEqual([
+      'Moved to a new tile.',
+      `Failed Bee Attack: −${lost} Energy.`,
+    ]);
+  });
 });
 
 describe('noteOf', () => {
