@@ -22,16 +22,10 @@ import { ASSETS } from '../../config/assets';
 import { ITEMS } from '../../content';
 import { RESOURCES } from '../../content/resources';
 import {
-  autoPay,
-  basicKey,
   blueprintKey,
-  craftRecipe,
   craftSetup,
   craftTier,
-  itemText,
   spaceParts,
-  stepRecipeKey,
-  stepRecipesFor,
   CRAFT_TYPES,
   type Action,
   type GameState,
@@ -39,109 +33,14 @@ import {
   type ItemTypeName,
   type Recipe,
 } from '../../engine';
-import type { RecipePart } from '../../engine/items/recipe';
 import { Icon } from '../icons/Icon';
 import { TYPE_ICON, TYPE_LOOK } from '../items/itemLook';
 import { PartIcon } from './PartIcon';
 import { NODE_IMAGE, NODE_NAME } from '../map/looks';
-import { recipeOf } from '../scavenge/needed';
+import { partWords, ROMAN, rowFor, TAB_NAME, TIERS, typePage, type Row } from './recipeRows';
 import styles from './RecipeBook.module.css';
 
 export type BookTab = 'starred' | ItemTypeName;
-
-const TAB_NAME: Record<ItemTypeName, string> = {
-  tool: 'TOOLS',
-  clothes: 'CLOTHES',
-  food: 'FOOD',
-  shelter: 'SHELTERS',
-  trinket: 'TRINKETS',
-};
-/** The general recipes' tiers, I–IV (37-item-tiers.md, section 4: crafting never makes a V). */
-const TIERS = [1, 2, 3, 4] as const;
-const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
-
-/** A row's recipe: how it's paid now (null spaces: missing), and whether it can be made. */
-interface Row {
-  key: string;
-  name: string;
-  sub: string;
-  type: ItemTypeName;
-  blueprint?: string;
-  parts: Recipe;
-  paid: readonly boolean[];
-  /** locked: above the crafter's tier (every tier from I up to it is open). */
-  state: 'open' | 'locked';
-}
-
-const resourceName = (id: string) => RESOURCES.find((r) => r.id === id)?.name ?? id;
-
-function partWords(part: RecipePart | undefined): string {
-  if (!part) return '';
-  if (part.ids) return part.ids.map(resourceName).join(' or ');
-  if (part.nodes?.length) return `Any ${part.nodes.map((n) => NODE_NAME[n]).join(' or ')}`;
-  return 'Any resource';
-}
-
-/** A recipe in words: "3 Grass, 1 Fur, 2 any". */
-function recipeWords(parts: Recipe): string {
-  return parts.map((p) => `${p.n} ${partWords(p)}`).join(', ');
-}
-
-function rowFor(state: GameState, hiker: Hiker, key: string): Row | null {
-  const r = recipeOf(state, hiker, key);
-  if (!r) return null;
-  const [kind, a, b] = key.split(':');
-  // A recipe a step teaches (Dec 5, Truffle Food): open whatever the crafter's tier.
-  const taught = kind === 'step' ? stepRecipesFor(state, hiker).find((x) => x.id === a) : undefined;
-  if (taught) {
-    const parts = taught.recipe;
-    return {
-      key,
-      name: r.name,
-      sub: `${recipeWords(parts)} · Tier ${ROMAN[taught.tier - 1]} ${TAB_NAME[taught.type].toLowerCase()}, +${taught.quality} Quality`,
-      type: taught.type,
-      parts,
-      paid: autoPay(state, hiker, parts).map((x) => !!x),
-      state: 'open',
-    };
-  }
-  const type = (kind === 'bp' ? ITEMS[a ?? '']?.type : a) as ItemTypeName;
-  const tier = craftTier(state, hiker, type);
-  const own = kind === 'basic' ? Number(b) : (ITEMS[a ?? '']?.tier ?? 1);
-  // A starred blueprint this hiker doesn't know can't be made (yet).
-  const known = kind !== 'bp' || (hiker.blueprints ?? []).includes(a ?? '');
-  // Trinkets' one recipe is open whatever the crafter's tier.
-  const rowState: Row['state'] =
-    kind === 'basic'
-      ? type !== 'trinket' && own > tier
-        ? 'locked'
-        : 'open'
-      : !known || own > tier
-        ? 'locked'
-        : 'open';
-  const parts =
-    kind === 'basic' && rowState === 'open'
-      ? (craftRecipe(state, hiker, type, undefined, own) ?? r.parts)
-      : r.parts;
-  const paid = autoPay(state, hiker, parts).map((s) => !!s);
-  const def = kind === 'bp' ? ITEMS[a ?? ''] : undefined;
-  return {
-    key,
-    name: r.name,
-    sub: !known
-      ? `${hiker.name} doesn’t know this blueprint yet`
-      : rowState === 'locked'
-        ? `Unlocks at crafter Tier ${ROMAN[own - 1]}`
-        : def
-          ? itemText(def)
-          : recipeWords(parts),
-    type,
-    ...(def ? { blueprint: def.id } : {}),
-    parts,
-    paid,
-    state: rowState,
-  };
-}
 
 export function RecipeBook({
   state,
@@ -178,15 +77,7 @@ export function RecipeBook({
       ? starredRecipes
           .flatMap((k) => rowFor(state, hiker, k) ?? [])
           .sort((a, b) => missing(a) - missing(b))
-      : [
-          ...(tab === 'trinket' ? [1] : TIERS).flatMap(
-            (t) => rowFor(state, hiker, basicKey(tab, t)) ?? [],
-          ),
-          // Recipes the hiker's steps teach (Dec 5, Truffle Food).
-          ...stepRecipesFor(state, hiker)
-            .filter((x) => x.type === tab)
-            .flatMap((x) => rowFor(state, hiker, stepRecipeKey(x.id)) ?? []),
-        ];
+      : typePage(state, hiker, tab);
   const right: Row[] =
     tab === 'starred'
       ? []

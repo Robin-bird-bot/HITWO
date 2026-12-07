@@ -397,6 +397,31 @@ describe('Find the Path', () => {
     }
   });
 
+  it('a trail never touches itself: the only trail tile next to a step is the next one (53, section 1.6)', () => {
+    for (const tier of [1, 2, 3, 4, 5] as const) {
+      for (let seed = 1; seed <= 400; seed++) {
+        const s = FP.newFindPath({ tier, fog: 'auto' }, FOUR, seed);
+        const t = s.trail;
+        t.forEach((at, i) => {
+          const around = [
+            { c: at.c, r: at.r - 1 },
+            { c: at.c - 1, r: at.r },
+            { c: at.c + 1, r: at.r },
+          ];
+          const later = t.slice(i + 1).filter((x) => around.some((a) => FP.key(a) === FP.key(x)));
+          expect(later, `tier ${tier}, seed ${seed}, step ${i}`).toEqual(
+            t[i + 1] ? [t[i + 1]] : [],
+          );
+        });
+        // A hiker on any trail tile is offered exactly one trail tile: the next.
+        for (const at of t.slice(0, -1)) {
+          const on = { ...s, at };
+          expect(FP.choices(on).filter((c) => FP.isTrail(on, c))).toEqual([s.nextOf[FP.key(at)]]);
+        }
+      }
+    }
+  });
+
   it('down is never offered, and known trees can’t be picked', () => {
     let s = FP.newFindPath({ tier: 2, fog: 'off' }, FOUR, 3);
     for (const c of FP.choices(s)) expect(c.r).toBeLessThanOrEqual(s.at.r);

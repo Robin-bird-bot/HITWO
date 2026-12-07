@@ -15,8 +15,10 @@ import {
   basicRecipe,
   craftRecipe,
   fitsPart,
+  recipeSubs,
   spaceParts,
   stepRecipesFor,
+  swapRecipe,
   type GameState,
   type Hiker,
   type ItemTypeName,
@@ -34,6 +36,12 @@ const TYPE_WORD: Record<ItemTypeName, string> = {
   trinket: 'Trinkets',
 };
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
+
+/** A swap recipe's name: the hiker's own ("Ellie’s Garbage recipe"). */
+export function swapRecipeName(state: GameState, hiker: Hiker, type: ItemTypeName): string {
+  const name = recipeSubs(state, hiker, type)?.name ?? 'swap recipe';
+  return `${hiker.name}’s ${name}`;
+}
 
 /** A starred recipe: its name, its parts, and which spaces are paid (null: missing). */
 export interface StarredRecipe {
@@ -57,6 +65,11 @@ export function recipeOf(
     if (!def || def.type === 'present') return null;
     const parts = craftRecipe(state, hiker, def.type, def.id);
     return parts ? { name: def.name, parts } : null;
+  }
+  // A swap recipe (Ellie's Garbage recipe, 53-dec-7, section 1.1).
+  if (kind === 'swap' && a && a in TYPE_WORD) {
+    const parts = swapRecipe(state, hiker, a as ItemTypeName);
+    return parts ? { name: swapRecipeName(state, hiker, a as ItemTypeName), parts } : null;
   }
   // A recipe a step teaches (Dec 5, Truffle Food).
   if (kind === 'step' && a) {

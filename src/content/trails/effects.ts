@@ -248,6 +248,7 @@ const garbage: Hooks = {
           for: ['meat', 'fish', 'mushroom'],
           with: ['metal', 'stone', 'flint'],
           quality: atLv(ctx, GARBAGE, B.garbage.quality),
+          name: 'Garbage recipe',
         }
       : undefined,
 };

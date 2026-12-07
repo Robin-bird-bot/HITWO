@@ -518,6 +518,8 @@ export interface RecipeSubs {
   for: readonly ResourceId[];
   with: readonly ResourceId[];
   quality: number;
+  /** What the recipe book calls it, after the hiker's name ("Garbage recipe"). */
+  name?: string;
 }
 
 export interface Hooks {

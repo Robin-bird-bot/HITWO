@@ -253,6 +253,28 @@ export const basicKey = (type: ItemTypeName, tier: number): string => `basic:${t
 /** Dec 5: a recipe a step teaches (Truffle Food). */
 export const stepRecipeKey = (id: string): string => `step:${id}`;
 
+/** A swap recipe's key in the recipe book and on the bench (Ellie's Garbage recipe). */
+export const swapRecipeKey = (type: ItemTypeName): string => `swap:${type}`;
+
+/**
+ * A swap recipe (Ellie's Garbage recipe, 53-dec-7, section 1.1): the type's
+ * basic recipe at the crafter's tier, with only the stand-ins in the part
+ * they swap into. The recipe book shows it as learned, and picking it fills
+ * the bench with them. It crafts as the basic recipe (the stand-ins fit it).
+ */
+export function swapRecipe(
+  state: GameState,
+  hiker: Hiker,
+  type: ItemTypeName,
+  tier?: number,
+): Recipe | undefined {
+  if (type === 'trinket') return undefined;
+  const subs = recipeSubs(state, hiker, type);
+  const recipe = subs && craftRecipe(state, hiker, type, undefined, tier);
+  if (!recipe?.some((part) => part.subs?.length)) return undefined;
+  return recipe.map((part) => (part.subs?.length ? { ...part, ids: [...part.subs] } : part));
+}
+
 /** The recipe a star key names, or undefined. */
 export function starredRecipe(state: GameState, key: string): Recipe | undefined {
   const [kind, a, b] = key.split(':');

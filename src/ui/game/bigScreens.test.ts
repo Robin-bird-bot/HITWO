@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { hiker, run, toNight, trailGame } from '../../engine/test/fixtures';
 import { gainXp, xpForLevel } from '../../engine/xp';
-import { canOpenBigScreen, dueAfterStation, dueBeforeCheckIn, screenChange } from './bigScreens';
+import {
+  canOpenBigScreen,
+  dueAfterStation,
+  dueBeforeCheckIn,
+  screenChange,
+  weatherCanShow,
+} from './bigScreens';
 import gameScreenSource from './GameScreen.tsx?raw';
 
 /** A night with a level-up the recap hasn't shown. */
@@ -105,5 +111,34 @@ describe('changing the screen (35-ui-overhaul.md, section 10)', () => {
     const toEnd = effect.slice(effect.indexOf("if (target === 'over') {"), effect.indexOf('}, ['));
     expect(toEnd).toMatch(/setLoadingBiome\(null\);/);
     expect(toEnd).toMatch(/setWeatherShown\(null\);/);
+  });
+});
+
+describe('the new day’s weather after Rest & Go (53-dec-7, section 1.4)', () => {
+  const big = (view: 'map' | 'station', moving: boolean, loading: boolean) =>
+    canOpenBigScreen({ view, moving, loading });
+
+  it('waits for the station, the spotlight and the loading screen, in that order', () => {
+    const ask = (bigOk: boolean) => weatherCanShow({ pending: true, bigOk, camp: false });
+    // Rest & Go: the new day's weather arrives while the station is still up.
+    expect(ask(big('station', false, false))).toBe(false);
+    // The spotlight to the next biome.
+    expect(ask(big('station', true, false))).toBe(false);
+    expect(ask(big('map', true, true))).toBe(false);
+    // The loading screen.
+    expect(ask(big('map', false, true))).toBe(false);
+    // READY: the map, and only now the weather.
+    expect(ask(big('map', false, false))).toBe(true);
+  });
+
+  it('waits for a recap that’s up first, and shows nothing with no change', () => {
+    expect(weatherCanShow({ pending: true, bigOk: true, camp: true })).toBe(false);
+    expect(weatherCanShow({ pending: false, bigOk: true, camp: false })).toBe(false);
+  });
+
+  it('the screen uses the rule', () => {
+    const at = gameScreenSource.indexOf('<WeatherScreen');
+    const gate = gameScreenSource.slice(gameScreenSource.lastIndexOf('{weatherShown', at), at);
+    expect(gate).toMatch(/weatherCanShow\(\{ pending: true, bigOk, camp: !!camp \}\)/);
   });
 });

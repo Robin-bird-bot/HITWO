@@ -29,6 +29,7 @@ import {
   craftSetup,
   fitsPart,
   spaceParts,
+  swapRecipe,
   validateAction,
   type Action,
   type GameState,
@@ -66,6 +67,15 @@ const tierOfKey = (key: string): number | undefined =>
 /** A step's recipe from its key (`step:<id>`, Dec 5), or none. */
 const stepOfKey = (key: string): string | undefined =>
   key.startsWith('step:') ? key.slice('step:'.length) : undefined;
+
+/**
+ * The recipe a picked row fills the bench with: a swap recipe (Ellie's
+ * Garbage recipe, 53-dec-7, section 1.1) puts its stand-ins in the spaces.
+ */
+const recipeFor = (state: GameState, hiker: Hiker, t: Target) =>
+  t.key.startsWith('swap:')
+    ? swapRecipe(state, hiker, t.type)
+    : craftRecipe(state, hiker, t.type, t.blueprint, tierOfKey(t.key), stepOfKey(t.key));
 
 export function CraftBench({
   state,
@@ -166,14 +176,7 @@ export function CraftBench({
   const fill = async (t: Target) => {
     if (busy) return;
     const me = ++run.current;
-    const recipe = craftRecipe(
-      state,
-      hiker,
-      t.type,
-      t.blueprint,
-      tierOfKey(t.key),
-      stepOfKey(t.key),
-    );
+    const recipe = recipeFor(state, hiker, t);
     if (!recipe) return;
     setBusy('fill');
     if (bench.length) {
@@ -217,16 +220,7 @@ export function CraftBench({
       sfx('ui.error');
       return;
     }
-    const recipe = target
-      ? craftRecipe(
-          state,
-          hiker,
-          target.type,
-          target.blueprint,
-          tierOfKey(target.key),
-          stepOfKey(target.key),
-        )
-      : undefined;
+    const recipe = target ? recipeFor(state, hiker, target) : undefined;
     const parts = recipe ? spaceParts(recipe) : [];
     let at = bench.findIndex((s, i) => !s && !!recipe && fitsPart(recipe[parts[i] ?? 0]!, id));
     const next = [...bench];
@@ -327,16 +321,7 @@ export function CraftBench({
             const s = bench[i];
             const inBench = i < bench.length && i < landed;
             const ghost = inBench && !s;
-            const part = target
-              ? craftRecipe(
-                  state,
-                  hiker,
-                  target.type,
-                  target.blueprint,
-                  tierOfKey(target.key),
-                  stepOfKey(target.key),
-                )
-              : undefined;
+            const part = target ? recipeFor(state, hiker, target) : undefined;
             const ghostPart = ghost ? part?.[spaceParts(part)[i] ?? 0] : undefined;
             return (
               <button

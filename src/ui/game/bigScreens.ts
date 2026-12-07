@@ -22,6 +22,24 @@ export function canOpenBigScreen(s: {
   return s.view === 'map' && !s.moving && !s.loading;
 }
 
+/**
+ * The new day's weather screen (53-dec-7, section 1.4): like the other big
+ * screens it waits for the map (never over the station, during a spotlight
+ * or under the next biome's loading screen), and for a recap or level-up
+ * that's up first. After Rest & Go: the station, the spotlight, the loading
+ * screen, then the weather.
+ */
+export function weatherCanShow(s: {
+  /** A weather change waits to be shown. */
+  pending: boolean;
+  /** A big screen may open (`canOpenBigScreen`). */
+  bigOk: boolean;
+  /** The night camp recap, the picker or Skill Trails is up. */
+  camp: boolean;
+}): boolean {
+  return s.pending && s.bigOk && !s.camp;
+}
+
 export type DueScreen = 'traitPick' | 'recap' | 'picker' | null;
 
 /**
@@ -29,7 +47,10 @@ export type DueScreen = 'traitPick' | 'recap' | 'picker' | null;
  * waits for its roll (44-phase-12g.md, section 14: the recap plays the reel).
  */
 const unseenLevel = (state: GameState): boolean =>
-  partyOf(state).level > lastRecap(state).level || !!partyOf(state).rolls?.length;
+  partyOf(state).level > lastRecap(state).level ||
+  !!partyOf(state).rolls?.length ||
+  // The free trinket still needs a carrier (53, section 1.5).
+  !!partyOf(state).trinket;
 
 /**
  * When the party checks in: a trait pick waiting, a level-up not shown yet

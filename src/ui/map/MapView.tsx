@@ -27,6 +27,7 @@ import {
   worldToStage,
   worldTransform,
   zoomAt,
+  wheelPan,
   type Bounds,
   type Camera,
 } from './mapLayout';
@@ -252,20 +253,22 @@ export function MapView({
     live.current = { fit, bounds };
   });
 
-  // Wheel scrolls; ctrl + wheel (and trackpad pinch) zooms around the pointer.
-  // Attached natively so preventDefault stops the browser from zooming the page.
+  // Wheel scrolls (Shift + wheel sideways); ctrl + wheel (and trackpad pinch) zooms around the pointer.
+  // Attached natively (not passive) so preventDefault stops the browser from zooming
+  // the page, or taking a sideways touchpad swipe as Back (53-dec-7, section 1.8).
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const { fit: f, bounds: b } = live.current;
-      const unit = e.deltaMode === 1 ? 32 : 1;
       if (e.ctrlKey || e.metaKey) {
+        const unit = e.deltaMode === 1 ? 32 : 1;
         const anchor = { x: (e.clientX - f.left) / f.scale, y: (e.clientY - f.top) / f.scale };
         setCamera((c) => zoomAt(c, Math.exp(-e.deltaY * unit * 0.01), anchor, b));
       } else {
-        setCamera((c) => panBy(c, (-e.deltaX * unit) / f.scale, (-e.deltaY * unit) / f.scale, b));
+        const { dx, dy } = wheelPan(e);
+        setCamera((c) => panBy(c, dx / f.scale, dy / f.scale, b));
       }
     };
     el.addEventListener('wheel', onWheel, { passive: false });

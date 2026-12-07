@@ -6,6 +6,8 @@
   overflow: hidden;
   cursor: grab;
   touch-action: none;
+  /* A swipe over the map pans it and never leaves the page (53-dec-7, section 1.8). */
+  overscroll-behavior: none;
 }
 
 .viewport:active {
