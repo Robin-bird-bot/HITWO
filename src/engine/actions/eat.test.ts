@@ -142,13 +142,13 @@ describe('eating', () => {
     expect(hiker(s, 'birch').stats).toMatchObject({ appetite: 8, morale: 6 });
   });
 
-  it('Energy Drink: Energized for 2 days, then Buzzed', () => {
+  it('Energy Drink: 2 stacks of Energized for 1 day, then Buzzed at Quality 2 (54, section 1)', () => {
     let s = fixtureGame();
-    s = run(s, eat('ash', food(s, 'ash', 'energyDrink')));
+    s = run(s, eat('ash', food(s, 'ash', 'energyDrink', 2)));
     expect(hiker(s, 'ash').conditions.find((c) => c.id === 'energized')).toMatchObject({
-      remaining: 2,
+      remaining: 1,
       unit: 'days',
-      // Buzzed for [1–2] days: 1 at Quality 3.
+      stacks: 2,
       then: { id: 'buzzed', remaining: 1, unit: 'days' },
     });
   });

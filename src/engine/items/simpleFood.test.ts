@@ -195,7 +195,7 @@ describe('the foods match the table', () => {
     expect(bites('mysteryMeat')).toEqual([1, 1, 1, 1, 1]);
     expect(bites('smores')).toEqual([2, 2, 2, 2, 2]);
     expect(bites('jerky')).toEqual([2, 3, 3, 3, 4]);
-    expect(bites('popcorn')).toEqual([1, 2, 2, 3, 4]);
+    expect(bites('popcorn')).toEqual([3, 4, 4, 4, 5]); // the food audit (54, section 1)
     expect(bites('fishAndChips')).toEqual([2, 2, 2, 2, 2]);
     expect(bites('rotisserieChicken')).toEqual([2, 3, 3, 3, 4]);
     expect(bites('dinTaiFung')).toEqual([4, 5, 5, 5, 6]);
@@ -204,12 +204,11 @@ describe('the foods match the table', () => {
 
   it('tiers I–IV as the table has them', () => {
     const tier = (id: string) => ITEMS[id]!.tier;
-    expect(['costcoSample', 'khachapuri', 'caprisun', 'waterBottle'].map(tier)).toEqual([
-      1, 1, 1, 1,
-    ]);
-    expect(['butterfinger', 'mysteryMeat', 'popcorn', 'smores', 'hotCocoa'].map(tier)).toEqual([
-      2, 2, 2, 2, 2,
-    ]);
+    // Butterfinger moved to Tier I in the food audit (54, section 1).
+    expect(
+      ['costcoSample', 'khachapuri', 'caprisun', 'waterBottle', 'butterfinger'].map(tier),
+    ).toEqual([1, 1, 1, 1, 1]);
+    expect(['mysteryMeat', 'popcorn', 'smores', 'hotCocoa'].map(tier)).toEqual([2, 2, 2, 2]);
     expect(['meatballSoup', 'pumpkinPie', 'energyDrink', 'thermos'].map(tier)).toEqual([
       3, 3, 3, 3,
     ]);

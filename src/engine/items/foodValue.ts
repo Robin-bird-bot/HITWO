@@ -18,6 +18,9 @@ export function foodAppetiteEstimate(def: ItemDef, quality: Quality): number {
       v: (key) => valueAt(def.values?.[key], quality),
       bitesLeft: left,
       firstBite: left === bites,
+      // One hiker eats every bite.
+      firstOfCard: left === bites,
+      firstForHiker: left === bites,
       night: false,
       appetite: (n) => {
         total += Math.max(0, n);

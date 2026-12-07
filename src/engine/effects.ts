@@ -1373,6 +1373,8 @@ export interface ItemDef {
   onEat?: (e: EatContext) => void;
   /** Food that never loses Appetite value (Jerky). */
   keepsValue?: true;
+  /** Food that remembers who has eaten from it (`ItemInstance.eatenBy`). */
+  remembersEaters?: true;
   /**
    * A camp meal (Rotisserie Chicken, Phase 10.6): any hiker on the owner's
    * tile can eat a bite of it without trading for it first.
@@ -1397,6 +1399,13 @@ export interface EatContext {
   bitesLeft: number;
   /** The food's first bite (Dog Food's and Fish and Chips' Morale). */
   firstBite: boolean;
+  /**
+   * Nobody has eaten from this card yet (Meatball Soup, Butterfinger), by
+   * its memory, so a card from an older save with fewer bites still counts.
+   */
+  firstOfCard: boolean;
+  /** This hiker hasn't eaten from this card yet (Old Spaghetti Factory). */
+  firstForHiker: boolean;
   /** Eaten at night (S'mores). */
   night: boolean;
   /** Gains Appetite from the food: plus any change recorded on it, less Food Poisoning. */

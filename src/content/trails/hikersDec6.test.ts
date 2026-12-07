@@ -324,10 +324,10 @@ describe('Muffin’s Hardy path', () => {
     expect(two).toEqual([MU.foodFinished.bite, ...two.slice(1, -1).map(() => 0), 1]);
     const three = gains(3);
     expect(three).toEqual([...three.slice(0, -1).map(() => MU.foodFinished.bite), 1]);
-    // A one-bite food: its only bite is its last.
+    // A one-bite food: its only bite is its last (Khachapuri has 1 bite at Quality 1 since the food audit).
     for (const level of [1, 2, 3]) {
       const s = toLevel(hardy(), 'muffin', 'muffin-hardy-t1', level);
-      const food = makeItem(s, 'khachapuri', { quality: 3 });
+      const food = makeItem(s, 'khachapuri', { quality: 1 });
       hiker(s, 'gdog').inventory.bag.push(food);
       const after = eat(s, 'gdog', food.uid);
       expect(stat(after, 'muffin', 'appetite') - 5, `level ${level}`).toBe(

@@ -129,10 +129,10 @@ describe('card text at each Quality', () => {
     // Drinks restore Energy (29-core-loop.md, section 3).
     expect(at('wine', 1)).toBe('+1 Energy, then Unlucky for 1 day.');
     expect(at('wine', 3)).toBe('+2 Energy, then Lucky (50%) or Unlucky for 1 day.');
-    expect(at('energyDrink', 1)).toBe('Buzzed for 1 day.');
-    expect(at('energyDrink', 5)).toBe('Energized for 2 days, then Buzzed for 2 days.');
+    expect(at('energyDrink', 1)).toBe('+2 Energy. Then Buzzed for 1 day.');
+    expect(at('energyDrink', 5)).toBe('+4 Energy, and 2 stacks of Energized for 1 day.');
     expect(at('butterfinger', 2)).toBe(
-      '+2 Appetite, Lucky for 1 phase. Also Butterfingers for 1 phase.',
+      '+2 Appetite. First bite: Lucky for 1 phase. Also Butterfingers for 1 phase.',
     );
     expect(at('tent', 3)).toBe('Sleeping here: +2 Energy.');
   });

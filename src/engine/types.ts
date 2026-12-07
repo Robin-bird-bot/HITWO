@@ -515,6 +515,12 @@ export interface ItemInstance {
   lastBiteDay?: number;
   /** Food: gives this much more (or less) Appetite (a challenge's −1, Meatball Soup's +1). */
   appetiteMod?: number;
+  /**
+   * Food that remembers who has eaten from it (54-difficulty-storm-and-food.md,
+   * section 1): the Old Spaghetti Factory's Happy once per hiker, Meatball
+   * Soup's and Butterfinger's first bite. Empty or missing: nobody yet.
+   */
+  eatenBy?: HikerId[];
   /** Made with a node, which its effect needs (Birkenstocks), or rolled (a Resource Pack). */
   node?: NodeType;
   /** A Resource Pack that rolled every node (37-item-tiers.md, section 7): any resource. */

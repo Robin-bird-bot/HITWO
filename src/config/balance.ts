@@ -596,23 +596,27 @@ export const BALANCE = {
     // ── Food and drinks ──
     costcoSample: { bites: [1, 3], keep: 45 },
     dogFood: { dogs: 3, others: 2 },
-    khachapuri: { appetite: 3 },
+    /**
+     * The food audit (54-difficulty-storm-and-food.md, section 1, Wyatt's
+     * approved table): bites are [low–high] by Quality. TODO(wyatt).
+     */
+    khachapuri: { appetite: 3, bites: [1, 3] },
     pelmeni: { bites: [3, 5] },
     trailMix: { bites: [2, 4] },
-    caprisun: { energy: 1, appetite: 1 },
+    caprisun: { energy: 1, appetite: 1, bites: [1, 3] },
     coffee: { energy: 2, bites: [1, 2] },
     /** Energy rolled each sip; Nauseous for 1 day (as Stinky Feet Popcorn's). */
     creekWater: { energyEach: [1, 4], nauseous: 30 },
     /** Energy now, then this much less at the start of the next phase. */
     lacroix: { energy: 3, after: 1 },
     waterBottle: { bites: [3, 5] },
-    butterfinger: { appetite: [1, 3], lucky: [1, 2] },
+    butterfinger: { appetite: [1, 3], lucky: [1, 2], bites: [1, 3] },
     dillRolls: { full: [1, 2], bites: [2, 4] },
     fishAndChips: { appetite: [2, 4] },
     jerky: { bites: [2, 4] },
     /** Appetite rolled each bite; the chance and the phases are bad, so Quality 5 gets the low end. */
     mysteryMeat: { appetiteEach: [2, 10], pct: [40, 60], phases: [1, 3] },
-    popcorn: { bites: [1, 4] },
+    popcorn: { bites: [3, 5] },
     sevenUp: { energy: [1, 3], bites: [1, 2] },
     citroDrink: { phases: [1, 2], bites: [1, 2] },
     hotCocoa: { energy: [1, 3], morale: 1, bites: [1, 3] },
@@ -623,15 +627,17 @@ export const BALANCE = {
     pinaColada: { energy: [1, 4], good: [0, 40, 50, 60, 70], bites: [1, 3] },
     /** Lucky or Unlucky, the same way as the Piña Colada. */
     wine: { energy: [1, 4], good: [0, 40, 50, 60, 70], bites: [1, 3] },
-    meatballSoup: { appetite: [1, 3], bites: [1, 2] },
-    oldSpaghettiFactory: { appetite: [2, 5], bites: [1, 2] },
-    pumpkinPie: { appetite: [1, 4], bites: [1, 2] },
-    smokedSalmon: { appetite: [2, 5], bites: [1, 2] },
-    energyDrink: { buzzed: [1, 2], bites: [1, 2] },
-    thermos: { energy: 2, bites: [2, 3] },
+    meatballSoup: { appetite: [2, 4], bites: [1, 3] },
+    oldSpaghettiFactory: { appetite: [2, 5], bites: [2, 4] },
+    /** Appetite each slice (Claude's call in 54: fixed at 2). */
+    pumpkinPie: { appetite: 2, bites: [2, 4] },
+    smokedSalmon: { appetite: [2, 5], bites: [1, 3] },
+    /** Energy each sip (Claude's call in 54: [2–4]); Energized's stacks, for 1 day. */
+    energyDrink: { energy: [2, 4], stacks: 2, bites: [1, 2] },
+    thermos: { energy: 2, bites: [2, 4] },
     /** Both rolled each sip. */
     venteCoffeeMisto: { energyEach: [1, 10], moraleEach: [1, 10] },
-    cheeseSouffle: { appetite: [4, 8], full: [3, 4] },
+    cheeseSouffle: { appetite: [6, 10] },
     dinTaiFung: { bites: [4, 6] },
     rotisserieChicken: { bites: [2, 4] },
     punchBowl: { energy: [1, 6], morale: [1, 4], bites: [1, 3] },

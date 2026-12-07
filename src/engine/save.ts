@@ -38,7 +38,7 @@ import { pickSignTargets } from './challenges/trailSign';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
 
-export const SAVE_VERSION = 47;
+export const SAVE_VERSION = 48;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -251,7 +251,27 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // Monster comes at most once a biome, and a section says when he has. An
   // older save's biome (and the next one, at a station) hasn't met him yet.
   46: (save) => monsterNotMet(save),
+  // Dec 7, part 2 (54-difficulty-storm-and-food.md, section 1): food keeps
+  // the bites it has left, and three foods remember who has eaten from them.
+  // A card nobody has eaten from starts fresh; one already bitten (only
+  // Quality 5 had a second bite) remembers the hiker carrying it.
+  47: (save) => rememberEaters(save),
 };
+
+/** Old bites by Quality for the foods that now remember their eaters (1, 1, 1, 1, 2 before the audit). */
+const OLD_TWO_BITES_AT_Q5 = new Set(['meatballSoup', 'oldSpaghettiFactory']);
+
+/** A bitten Meatball Soup or Old Spaghetti Factory remembers its carrier as having eaten. */
+export function rememberEaters(save: SaveData): SaveData {
+  const state = save as unknown as GameState;
+  for (const h of state.hikers ?? []) {
+    for (const item of h.inventory?.bag ?? []) {
+      if (!OLD_TWO_BITES_AT_Q5.has(item.itemId) || item.eatenBy) continue;
+      if ((item.quality ?? 3) === 5 && item.bitesLeft === 1) item.eatenBy = [h.id];
+    }
+  }
+  return save;
+}
 
 /** Marks a save's sections as not having met the Woods Monster yet. */
 export function monsterNotMet(save: SaveData): SaveData {

@@ -123,7 +123,7 @@ export const FOOD: readonly ItemDef[] = [
       poison(e);
     },
     tier: 1,
-    bites: 1,
+    bites: qn(NUM.khachapuri?.bites),
     values: { appetite: qn(NUM.khachapuri?.appetite), poison: poisonAtQ1(25) },
     text: `+{appetite} Appetite.${POISON}`,
     recipe: 'Grass 2, Meat 1, Oil 1, Salt 1, any 1',
@@ -187,17 +187,21 @@ export const FOOD: readonly ItemDef[] = [
     name: 'Butterfinger',
     onEat: (e) => {
       e.appetite(e.v('appetite'));
+      // The first bite only (54, section 1).
+      if (!e.firstOfCard) return;
       e.condition('lucky', e.v('phases'), 'phases');
       e.condition('butterfingers', e.v('butterfingers'), 'phases');
     },
-    tier: 2,
-    bites: 1,
+    // Tier II → I in the food audit (54, section 1).
+    tier: 1,
+    bites: qn(NUM.butterfinger?.bites),
+    remembersEaters: true,
     values: {
       appetite: qn(NUM.butterfinger?.appetite),
       phases: lose1(qn(NUM.butterfinger?.lucky)),
       butterfingers: q(1, 1, 0, 0, 0),
     },
-    text: '+{appetite} Appetite[, Lucky for {phases} phase{phases:s}].[ Also Butterfingers for {butterfingers} phase.]',
+    text: '+{appetite} Appetite.[phases? First bite: Lucky for {phases} phase{phases:s}.][butterfingers? Also Butterfingers for {butterfingers} phase.]',
     recipe: 'Grass 1, Oil 1, Salt 1, any 1',
   }),
   food({
@@ -343,15 +347,16 @@ export const FOOD: readonly ItemDef[] = [
     name: 'Cheese Soufflé',
     onEat: (e) => {
       e.appetite(e.v('appetite'));
-      e.condition('full', e.v('full'), 'phases');
+      e.condition('full', e.v('full'), 'days');
     },
     tier: 4,
     bites: 1,
     values: {
       appetite: qn(NUM.cheeseSouffle?.appetite),
-      full: lose1(qn(NUM.cheeseSouffle?.full)),
+      // Full for 1 day now (was 3–4 phases); none at Quality 1.
+      full: q(0, 1, 1, 1, 1),
     },
-    text: '+{appetite} Appetite[, Full for {full} phase{full:s}].',
+    text: '+{appetite} Appetite[full?, Full for 1 day].',
     recipe: 'Meat 1, Oil 1, Grass 1, Salt 1, Mushroom 1, any 2',
   }),
   food({
@@ -431,12 +436,14 @@ export const FOOD: readonly ItemDef[] = [
     name: 'Old Spaghetti Factory',
     onEat: (e) => {
       e.appetite(e.v('appetite'));
-      e.condition('happy', e.v('happy'), 'days');
+      // Each hiker's first bite of this card (54, section 1): good to pass around.
+      if (e.firstForHiker) e.condition('happy', e.v('happy'), 'days');
     },
     tier: 3,
     bites: qn(NUM.oldSpaghettiFactory?.bites),
+    remembersEaters: true,
     values: { appetite: qn(NUM.oldSpaghettiFactory?.appetite), happy: q(0, 1, 1, 1, 1) },
-    text: '+{appetite} Appetite[happy?, Happy for 1 day].',
+    text: '+{appetite} Appetite.[happy? Each hiker’s first bite: Happy for 1 day.]',
     recipe: 'Grass 2, Meat 1, Salt 1, any 1',
   }),
   food({
@@ -489,7 +496,7 @@ export const FOOD: readonly ItemDef[] = [
     tier: 3,
     bites: qn(NUM.pumpkinPie?.bites),
     values: { appetite: qn(NUM.pumpkinPie?.appetite), motivated: q(0, 1, 1, 1, 1) },
-    text: '+{appetite} Appetite[motivated?, Motivated for 1 day].',
+    text: '+{appetite} Appetite[motivated?, and Motivated for 1 day].',
     recipe: 'Grass 2, Mushroom 1, Oil 1, any 1',
   }),
   food({
@@ -509,19 +516,27 @@ export const FOOD: readonly ItemDef[] = [
     id: 'energyDrink',
     name: 'Kirkland Energy Drink',
     onEat: (e) => {
+      e.stat('energy', e.v('energy'));
+      // Buzzed afterwards only at Quality 1–2 (54, section 1).
       const buzzed = e.v('buzzed');
       if (e.v('energized') > 0) {
-        e.condition('energized', e.v('energized'), 'days', {
-          then: { id: 'buzzed', n: buzzed, unit: 'days' },
+        e.condition('energized', 1, 'days', {
+          stacks: e.v('energized'),
+          ...(buzzed ? { then: { id: 'buzzed', n: buzzed, unit: 'days' as const } } : {}),
         });
-      } else {
+      } else if (buzzed) {
         e.condition('buzzed', buzzed, 'days');
       }
     },
     tier: 3,
     bites: qn(NUM.energyDrink?.bites),
-    values: { energized: q(0, 2, 2, 2, 2), buzzed: qn(NUM.energyDrink?.buzzed) },
-    text: '[energized?Energized for {energized} days, then ]Buzzed for {buzzed} day{buzzed:s}.',
+    values: {
+      energy: qn(NUM.energyDrink?.energy),
+      // Stacks of Energized for 1 day; none at Quality 1.
+      energized: lose1(qn(NUM.energyDrink?.stacks)),
+      buzzed: q(1, 1, 0, 0, 0),
+    },
+    text: '+{energy} Energy[energized?, and {energized} stacks of Energized for 1 day].[buzzed? Then Buzzed for {buzzed} day{buzzed:s}.]',
     recipe: 'Grass 1, Salt 1, Metal 1, any 2',
   }),
   drink({
@@ -544,18 +559,21 @@ export const FOOD: readonly ItemDef[] = [
     name: 'Meatball Soup',
     onEat: (e) => {
       e.appetite(e.v('appetite'));
+      // The first bite only (54, section 1): the card remembers it has given it.
+      if (!e.firstOfCard) return;
       for (const other of e.otherFood(e.v('others') ? 'tile' : 'own')) {
         other.appetiteMod = (other.appetiteMod ?? 0) + 1;
       }
     },
     tier: 3,
     bites: qn(NUM.meatballSoup?.bites),
+    remembersEaters: true,
     values: {
       appetite: qn(NUM.meatballSoup?.appetite),
       others: q(0, 1, 1, 1, 1),
       own: q(1, 0, 0, 0, 0),
     },
-    text: '+{appetite} Appetite. [others?Every other food card carried by hikers on this tile][own?Every other food card this hiker carries] gives +1 Appetite for good.',
+    text: '+{appetite} Appetite. First bite: [others?every other food card carried by hikers on this tile][own?every other food card this hiker carries] gives +1 Appetite for good.',
     recipe: 'Meat 2, Mushroom 1, Salt 1, Clay 1',
   }),
   food({
@@ -625,7 +643,7 @@ export const FOOD: readonly ItemDef[] = [
       e.appetite(e.v('appetite'));
     },
     tier: 1,
-    bites: 1,
+    bites: qn(NUM.caprisun?.bites),
     values: { energy: qn(NUM.caprisun?.energy), appetite: qn(NUM.caprisun?.appetite) },
     text: '+{energy} Energy and +{appetite} Appetite.',
     recipe: 'Grass 2, Shell 1, any 1',
