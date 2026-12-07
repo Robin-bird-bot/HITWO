@@ -199,6 +199,11 @@ const whatchaTop = `Bringing Finn along costs the mover no extra Appetite for hi
 const garbageTop = `Ellie’s Garbage recipe: food made with Metal, Stone or Flint is ${at(GB.quality, 4)} Quality higher.`;
 const furTop = `Fur is ×${at(B.furrager.weight, 3)} as likely when Ellie scavenges.`;
 const singerTop = `Every hiker on Ellie’s tile gains ${at(SG.morale, 4)} Morale, for no Energy.`;
+/** Just Around the Next Corner (53-dec-7, section 19): each level adds a sentence. */
+const JA = B.justAroundTheNextCorner;
+const justAround = `+${JA.morale} Morale when Grandpa Wink moves onto a tile ${JA.steps} or fewer steps from the checkpoint.`;
+const justAroundAll = `Every hiker who moves onto one gains +${JA.morale} Morale too.`;
+const justAroundLuck = `+${JA.luck} Luck while he’s on one.`;
 const prepperTop = `At the start of each biome, ${at(B.prepper.challenges, 3)} random challenges and ${at(B.prepper.opportunities, 3)} opportunity in it are revealed.`;
 const rainTop = `In any weather but Clear: +${at(RL.luck, 3)} Luck and ${at(RL.cards, 3)} more cards when scavenging.`;
 const alphaTop = `Cody’s Move All onto a tile with a challenge costs ${at(B.alphaDog.discount, 3)} less Appetite. The saving shows after the move.`;
@@ -798,16 +803,10 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         winkLeader(3, 'Just Around the Next Corner', {
           step: 'new',
           kind: 'passive',
-          text: `Within ${B.justAroundTheNextCorner.tiles} tiles of the checkpoint, each hiker in Wink’s Move All has a ${pct(at(B.justAroundTheNextCorner.chance, 1))} chance to cost no Appetite.`,
+          text: justAround,
           levels: [
-            lv(
-              `Within ${B.justAroundTheNextCorner.tiles} tiles of the checkpoint, each hiker in Wink’s Move All has a ${pct(at(B.justAroundTheNextCorner.chance, 2))} chance to cost no Appetite.`,
-              pct(at(B.justAroundTheNextCorner.chance, 2)),
-            ),
-            lv(
-              `Within ${B.justAroundTheNextCorner.tiles} tiles of the checkpoint, Wink’s Move All costs no Appetite.`,
-              'costs no Appetite',
-            ),
+            lv(`${justAround} ${justAroundAll}`, justAroundAll),
+            lv(`${justAround} ${justAroundAll} ${justAroundLuck}`, justAroundLuck),
           ],
         }),
       ]),

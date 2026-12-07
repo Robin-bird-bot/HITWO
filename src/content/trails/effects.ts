@@ -543,16 +543,38 @@ const leadTheWay: Hooks = {
       : undefined,
 };
 const JUST_AROUND_ID = 'wink-leader-t3';
+const JA = B.justAroundTheNextCorner;
+/** A tile this many steps from the checkpoint or fewer (the checkpoint itself too). */
+const nearCheckpoint = (ctx: QueryContext, tileId: string) =>
+  ctx.distance(tileId, ctx.state.section.checkpointId) <= JA.steps;
+/** Level 3: Wink's Luck for scavenging and crafting while he's on such a tile. */
+const justAroundLuck = (ctx: QueryContext) =>
+  stepLevelOf(ctx.self, JUST_AROUND_ID) >= 3 && nearCheckpoint(ctx, ctx.self.tileId)
+    ? luckFrom(
+        'Just Around the Next Corner',
+        `Just Around the Next Corner: +${JA.luck} Luck near the checkpoint`,
+        JA.luck,
+      )
+    : undefined;
+/**
+ * Just Around the Next Corner (53-dec-7, section 19): Morale for Wink when he
+ * moves onto a tile near the checkpoint, however he moves; at level 2 for
+ * every hiker who does (TODO(wyatt): Claude's reading of "all hikers"); at
+ * level 3, Luck while he's on one.
+ */
 const JUST_AROUND: Hooks = {
-  // Rolled once they've arrived, so each hiker's tile is where they moved to.
-  waiveForGroup: (e, ctx) => {
-    const h = ctx.state.hikers.find((x) => x.id === e.payerId);
-    const near =
-      !!h &&
-      ctx.distance(h.tileId, ctx.state.section.checkpointId) <= B.justAroundTheNextCorner.tiles;
-    const chance = atLv(ctx, JUST_AROUND_ID, B.justAroundTheNextCorner.chance);
-    return near && (chance >= 1 || ctx.roll(chance));
+  onMove: (e, ctx) => {
+    if (nearCheckpoint(ctx, e.to)) {
+      ctx.changeStat(ctx.self, 'morale', JA.morale, 'Just Around the Next Corner');
+    }
   },
+  onPartyMove: (e, ctx) => {
+    if (stepLevelOf(ctx.self, JUST_AROUND_ID) < 2 || !nearCheckpoint(ctx, e.to)) return;
+    const mover = ctx.state.hikers.find((h) => h.id === e.hikerId);
+    if (mover) ctx.changeStat(mover, 'morale', JA.morale, 'Just Around the Next Corner');
+  },
+  modifyScavenge: (_q, ctx) => justAroundLuck(ctx),
+  modifyCraft: (_q, ctx) => justAroundLuck(ctx),
 };
 
 const PREPPER = 'wink-packer-t1';

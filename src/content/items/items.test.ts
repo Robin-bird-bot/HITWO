@@ -25,8 +25,8 @@ describe('the item list (37-item-tiers.md)', () => {
     expect(count('food')).toBe(43);
     expect(count('shelter')).toBe(10);
     // 15 listed (and Lucky Charm at V) plus the 4 retired Photo and Manual trinkets,
-    // and Phase 12e's 4 catalogues.
-    expect(count('trinket')).toBe(24);
+    // Phase 12e's 4 catalogues, and Dec 7's Magic Dust and Magic Hammer.
+    expect(count('trinket')).toBe(26);
     for (const id of ['forestPack', 'riverPack', 'wildlifePack', 'mountainPack']) {
       expect(ITEMS[id]).toBeUndefined();
     }

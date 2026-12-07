@@ -343,9 +343,10 @@ The Tier 3 step on his Leader path becomes:
 | Trinket | Tier | Mana | Does |
 | --- | --- | --- | --- |
 | **Magic Dust** | [III] | [3] | Everything this hiker crafts is **+1 Quality** at the trinket's Quality 1–2, **+2** at 3–4, **+3** at 5 (never past 5). 1 Mana a craft. |
-| **Magic Hammer** | [IV] | [2] | Everything this hiker crafts is **1 tier higher** (never past V). 1 Mana a craft. |
+| **Magic Hammer** | [IV] | [2] | Everything this hiker crafts is **1 tier higher** (never past IV: crafting never makes a V). 1 Mana a craft. |
 
 - Wyatt bracketed "and after every day". Claude's call: **only per craft**, so a day without crafting doesn't waste them (`TODO(wyatt)`).
+- **The Hammer at Tier IV** (Wyatt): crafting's Tier IV cap stands (`37-item-tiers.md`), so a craft that would already be Tier IV stays IV and uses no Mana. A blueprint makes its own item, so the Hammer doesn't change it and uses no Mana there either (Claude's call, `TODO(wyatt)`).
 - They come from where trinkets come from (the level reel, shops, geocaches), with the one trinket recipe.
 - Pictures are on Art needed.
 

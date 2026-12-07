@@ -796,8 +796,12 @@ export interface PaidSlot {
 export interface PendingCraft {
   hikerId: HikerId;
   type: ItemTypeName;
-  /** `changed`: a card Chaotic Crafter turned into another type (42-phase-12e.md, section 20). */
-  options: { itemId: ItemId; quality?: 1 | 2 | 3 | 4 | 5; changed?: true }[];
+  /**
+   * `changed`: a card Chaotic Crafter turned into another type (42-phase-12e.md,
+   * section 20). `raised`: a card a Magic Hammer made a tier higher (53-dec-7,
+   * section 20); keeping it spends the Hammer's Mana. An older deal has none.
+   */
+  options: { itemId: ItemId; quality?: 1 | 2 | 3 | 4 | 5; changed?: true; raised?: true }[];
   /**
    * The 3×3 deal (37-item-tiers.md, section 4): how many cards can be flipped,
    * and which are face up so far. Only a face-up card can be kept. An older

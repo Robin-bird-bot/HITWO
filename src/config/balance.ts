@@ -244,6 +244,20 @@ export const BALANCE = {
      */
     catalogue: { tier: 2, quality: 2 },
     /**
+     * Magic Dust and Magic Hammer (53-dec-7, section 20): Keep trinkets whose
+     * Mana drops 1 a craft, not a day. Dust: Tier [III], Mana [3], and the
+     * Quality it adds at its own Quality 1–5 (never past 5). Hammer: Tier
+     * [IV], Mana [2], and the tiers it adds (never past IV: crafting never
+     * makes a V). TODO(wyatt): every number; Mana only per craft (Wyatt
+     * bracketed "and after every day").
+     */
+    magicDust: {
+      tier: 3,
+      mana: 3,
+      quality: [1, 1, 2, 2, 3] as readonly [number, number, number, number, number],
+    },
+    magicHammer: { tier: 4, mana: 2, tiers: 1 },
+    /**
      * Quality rolls: the odds of Quality 1–5 (Wyatt, Nov 7). Each point of the
      * crafter's Luck moves `luckStep` points from Quality 1–2 to 4–5, half from
      * each (Luck +2: 5/15/40/25/15).
@@ -1518,8 +1532,14 @@ export const BALANCE = {
     },
     /** Lead the Way: Appetite off the whole Move All, at its levels. */
     leadTheWay: { discount: [1, 2] as readonly number[] },
-    /** Just Around the Next Corner: within this many tiles, each hiker's chance to cost nothing, at its levels. */
-    justAroundTheNextCorner: { tiles: 3, chance: [0.5, 0.75, 1] as readonly number[] },
+    /**
+     * Just Around the Next Corner (53-dec-7, section 19): a tile this many
+     * steps from the checkpoint or fewer; the Morale for moving onto one (Wink
+     * at level 1, every hiker at level 2) and Wink's Luck while he's on one
+     * (level 3). TODO(wyatt): [2] steps; level 2 read as every hiker who moves
+     * onto one, however they move (Claude's reading).
+     */
+    justAroundTheNextCorner: { steps: 2, morale: 1, luck: 1 },
     /** Prepper: challenges revealed at the start of each biome, at its levels; level 3 adds opportunities. */
     prepper: {
       challenges: [1, 2, 2] as readonly number[],

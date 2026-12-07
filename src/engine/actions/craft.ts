@@ -287,6 +287,7 @@ export function applyCraftTake(state: GameState, action: TakeAction): void {
     ...(open.energyCost !== undefined ? { energy: open.energyCost } : {}),
     ...(action.node ? { node: action.node } : {}),
     ...(open.biteMod ? { biteMod: open.biteMod } : {}),
+    ...(option.raised ? { raised: true as const } : {}),
   });
 }
 
@@ -310,6 +311,8 @@ function finishCraft(
     node?: NodeType;
     /** Food: Appetite added to every bite (Garbage Connoisseur's swaps). */
     biteMod?: number;
+    /** A card a Magic Hammer made a tier higher. */
+    raised?: true;
   },
 ): void {
   const def = ITEMS[itemId];
@@ -347,7 +350,11 @@ function finishCraft(
   noteCrafted(state, hiker, def.type);
   // A new set of trinket resources after every trinket.
   if (def.type === 'trinket') state.trinketRecipe = rollTrinketRecipe(state.rng);
-  fireCraft(state, hiker, itemId, def.type, { item, paid: how.paid.map((p) => p.resource) });
+  fireCraft(state, hiker, itemId, def.type, {
+    item,
+    paid: how.paid.map((p) => p.resource),
+    ...(how.raised ? { raised: true as const } : {}),
+  });
   fireAction(state, hiker, {
     kind: 'craft',
     role: 'actor',
