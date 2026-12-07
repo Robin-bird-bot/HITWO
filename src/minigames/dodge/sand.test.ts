@@ -1,24 +1,31 @@
 /**
- * Dodge's sand floor (52-gallery-dodge-biome-games-and-muffin.md, section 2):
- * a 6 × 6 grid over the box with a few seeded sand cells by tier, never the
- * start, never three in a row; ×0.45 speed on sand, ice wins, the cells
- * stretch with the box, and the demo bot goes around.
+ * Dodge's sand floor (52-gallery-dodge-biome-games-and-muffin.md, section 2;
+ * 53-dec-7-fixes-games-and-dodge-weather.md, section 8): a 6 × 6 grid over
+ * the box with a few seeded sand cells by tier, in clumps, never the start,
+ * never a whole row or column; drawn as one smooth shape with rounded outer
+ * corners; ×0.45 speed on sand, ice wins, the cells stretch with the box,
+ * and the demo bot goes around.
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
-import { seedRng } from '../../engine/rng';
+import { seedRng, shuffle } from '../../engine/rng';
 import { SNOW_ANIMALS } from './animals';
 import { dodgeBot } from './bot';
 import type { Box } from './geometry';
 import { DODGE_FLOORS, effectiveBox, isDodgeFloor, newDodge, onSand, step } from './logic';
 import {
+  besideCells,
   cellOf,
   cellsTouching,
-  makesThree,
+  fillsLine,
   onSandAt,
+  patchPath,
+  placeClumps,
+  roundCorners,
   SAND_GRID,
   sandCellRect,
   sandWaypoint,
+  startCells,
 } from './sand';
 import type { DodgeState, Tier } from './types';
 
@@ -38,6 +45,43 @@ const middle = (box: Box, cell: number) => {
 };
 const col = (c: number) => c % SAND_GRID;
 const row = (c: number) => Math.floor(c / SAND_GRID);
+const LINE = Array.from({ length: SAND_GRID }, (_, i) => i);
+/** The whole rows and columns these cells cover ("r2", "c4"). */
+const fullLines = (set: ReadonlySet<number>): string[] => [
+  ...LINE.filter((r) => LINE.every((c) => set.has(r * SAND_GRID + c))).map((r) => `r${r}`),
+  ...LINE.filter((c) => LINE.every((r) => set.has(r * SAND_GRID + c))).map((c) => `c${c}`),
+];
+/** Sides shared between two cells. */
+const sharedSides = (set: ReadonlySet<number>): number =>
+  [...set].reduce((n, c) => n + besideCells(c).filter((b) => b > c && set.has(b)).length, 0);
+/** The clumps: groups of cells joined by their sides. */
+function clumpsOf(set: ReadonlySet<number>): number[][] {
+  const left = new Set(set);
+  const out: number[][] = [];
+  for (const start of set) {
+    if (!left.has(start)) continue;
+    const group = [start];
+    left.delete(start);
+    for (let i = 0; i < group.length; i++) {
+      for (const b of besideCells(group[i]!)) {
+        if (left.delete(b)) group.push(b);
+      }
+    }
+    out.push(group);
+  }
+  return out;
+}
+/** The old way, for comparison: shuffled cells under the same rules. */
+function scattered(rng: ReturnType<typeof seedRng>, want: number): number[] {
+  const blocked = startCells();
+  const set = new Set<number>();
+  const all = Array.from({ length: SAND_GRID * SAND_GRID }, (_, i) => i);
+  for (const c of shuffle(rng, all)) {
+    if (set.size >= want) break;
+    if (!blocked.has(c) && !fillsLine(set, c)) set.add(c);
+  }
+  return [...set];
+}
 
 describe('52 section 2: where the sand is', () => {
   it('a floor of its own: SAND beside normal, ice and hot', () => {
@@ -70,23 +114,44 @@ describe('52 section 2: where the sand is', () => {
     }
   });
 
-  it('never three in a row, across or down', () => {
+  it('never a whole row or column (53, section 8: this replaces “never three in a row”)', () => {
     for (const tier of TIERS) {
       for (const seed of SEEDS) {
         const set = new Set(sandy(tier, seed).sand);
-        for (const c of set) {
-          const across = [0, 1, 2].every((i) => col(c) + i < SAND_GRID && set.has(c + i));
-          const down = [0, 1, 2].every((i) => set.has(c + i * SAND_GRID));
-          expect(across || down, `${tier}/${seed} at ${c}`).toBe(false);
-        }
+        expect(fullLines(set), `${tier}/${seed}`).toEqual([]);
       }
     }
-    // The check itself: two in a row, and a third would make three.
-    expect(makesThree(new Set([0, 1]), 2)).toBe(true);
-    expect(makesThree(new Set([0, 2]), 1)).toBe(true);
-    expect(makesThree(new Set([0, 12]), 6)).toBe(true);
-    // Not across the end of a row.
-    expect(makesThree(new Set([4, 5]), 6)).toBe(false);
+    // The check itself: the sixth of a row or a column fills it; five don't, nor across a row's end.
+    expect(fillsLine(new Set([0, 1, 2, 3, 4]), 5)).toBe(true);
+    expect(fillsLine(new Set([0, 6, 12, 18, 30]), 24)).toBe(true);
+    expect(fillsLine(new Set([0, 1, 2, 3]), 4)).toBe(false);
+    expect(fillsLine(new Set([2, 3, 4, 5, 6]), 7)).toBe(false);
+    // Three in a row is fine now.
+    expect(fillsLine(new Set([0, 1]), 2)).toBe(false);
+  });
+
+  it('in clumps (53, section 8): [2] seeds ([3] at IV–V), growing [75] % of the time', () => {
+    expect(TIERS.map((t) => S.seeds[t])).toEqual([2, 2, 2, 3, 3]);
+    expect(S.grow).toBe(0.75);
+    // Every clump grows from a seed: with no growing, the cells are all seeds; with
+    // nothing but growing, the seeds' clumps (at most the seed count of them).
+    const blocked = startCells();
+    for (const seed of SEEDS.slice(0, 10)) {
+      const all = placeClumps(seedRng(seed), 10, 3, blocked, new Set(), 1);
+      expect(clumpsOf(new Set(all)).length).toBeLessThanOrEqual(3);
+      expect(all).toHaveLength(10);
+    }
+    // Clumpier than random: more sides shared between cells, on average, than the
+    // same count scattered at random under the same rules.
+    for (const tier of TIERS) {
+      let clumped = 0;
+      let random = 0;
+      for (const seed of SEEDS) {
+        clumped += sharedSides(new Set(sandy(tier, seed).sand));
+        random += sharedSides(new Set(scattered(seedRng(seed), S.cells[tier])));
+      }
+      expect(clumped, `tier ${tier}`).toBeGreaterThan(random * 1.4);
+    }
   });
 
   it('seeded: the same seed, the same sand; other seeds, other sand', () => {
@@ -179,5 +244,47 @@ describe('52 section 2: the demo bot goes around', () => {
     }
     // The sand is 9 of 36 cells: the bot spends well under that share on it.
     expect(onIt / steps).toBeLessThan(S.cells[4] / 36);
+  });
+});
+
+describe('53 section 8: one smooth shape', () => {
+  const box: Box = { cx: 160, cy: 120, w: 120, h: 120 };
+
+  it('a corner is rounded where both neighbours on it aren’t sand (the box’s edge counts as not)', () => {
+    // A lone cell: all four corners.
+    expect(roundCorners(new Set([7]), 7)).toEqual([true, true, true, true]);
+    // Two side by side (7 and 8): only the outer corners.
+    const pair = new Set([7, 8]);
+    expect(roundCorners(pair, 7)).toEqual([true, false, false, true]);
+    expect(roundCorners(pair, 8)).toEqual([false, true, true, false]);
+    // An L (7, 8 and 14 under 8): 8's bottom right is inside the clump, its top right still round.
+    const ell = new Set([7, 8, 14]);
+    expect(roundCorners(ell, 8)).toEqual([false, true, false, false]);
+    expect(roundCorners(ell, 14)).toEqual([false, false, true, true]);
+    // In the box's corner: rounded too, as in the mock-up.
+    expect(roundCorners(new Set([0]), 0)[0]).toBe(true);
+  });
+
+  it('the path: a cell each, rounded by [45] % of a cell, with no outline', () => {
+    expect(S.round).toBe(0.45);
+    const one = patchPath(box, [7]);
+    // One subpath, with four arcs of 45 % of a 20-unit cell.
+    expect(one.match(/M/g)).toHaveLength(1);
+    expect(one.match(/A9 9 0 0 1/g)).toHaveLength(4);
+    // Starts at the top edge, just right of the rounded corner: cell 7 is (1, 1) → x 120, y 80.
+    expect(one.startsWith('M129 80')).toBe(true);
+    // A clump: a subpath a cell, all wound the same way, and only the outer corners round.
+    const two = patchPath(box, [7, 8]);
+    expect(two.match(/M/g)).toHaveLength(2);
+    expect(two.match(/A9 9/g)).toHaveLength(4);
+    // Cells of a clump reach a hair into each other, so no seam shows.
+    expect(two).toContain('L140.05 80');
+    expect(patchPath(box, [])).toBe('');
+  });
+
+  it('the shape follows the box', () => {
+    const small: Box = { cx: 160, cy: 110, w: 60, h: 60 };
+    // Cell 0 in a 60-unit box: 10-unit cells, rounded by 4.5, from (130, 80).
+    expect(patchPath(small, [0]).startsWith('M134.5 80')).toBe(true);
   });
 });

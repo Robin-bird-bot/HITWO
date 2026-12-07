@@ -49,7 +49,6 @@ import {
 } from '../../../minigames/dodge/logic';
 import { dodgeLevelPick } from '../../../minigames/catalog';
 import { dodgeBot } from '../../../minigames/dodge/bot';
-import { sandCellRect } from '../../../minigames/dodge/sand';
 import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { TIER_LABELS, type MinigameHiker, type MinigameSettings } from '../../../minigames/types';
@@ -58,6 +57,7 @@ import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
 import ui from '../gpsUi.module.css';
+import { FloorPatches } from './Floor';
 import { Hitboxes } from './Hitboxes';
 import { PartsLayer } from './parts/drawParts';
 import { art, type DrawCtx } from './parts/drawTypes';
@@ -68,15 +68,6 @@ import { useDemoBot, useDemoMode } from '../demo';
 import styles from './Dodge.module.css';
 import { stripOrder } from '../quick/strip';
 import { HOT_FLOOR_PX, HOT_FLOOR_TILE } from '../shell/magma';
-
-/**
- * The sand (52-gallery-dodge-biome-games-and-muffin.md, section 2): one
- * seamless 32 × 32 tile (`tools/art/dec6/sand.py`), one tile pixel to a scene
- * unit, in real color like the hot floor. TODO(wyatt): a greens version if
- * the tan looks out of place.
- */
-const SAND_TILE = art('sand.png');
-const SAND_PX = 32;
 
 /** The Floor pick, when it names a floor ('auto' leaves it to the animal). */
 const floorOf = (v: string) => (isDodgeFloor(v) ? { floor: v } : {});
@@ -358,27 +349,8 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
           }}
         >
           <div className={styles.inside} style={{ left: -boxLeft, top: -boxTop }}>
-            {/* The sand's cells, where the box is now: they stretch with it. */}
-            {game.sand?.map((cell) => {
-              const r = sandCellRect(box, cell);
-              return (
-                <span
-                  key={cell}
-                  className={styles.sand}
-                  data-sand-cell={cell}
-                  style={{
-                    left: r.x,
-                    top: r.y,
-                    width: r.w,
-                    height: r.h,
-                    backgroundImage: `url(${SAND_TILE})`,
-                    backgroundSize: `${SAND_PX}px ${SAND_PX}px`,
-                    // One sheet of sand under the box, seen through each cell.
-                    backgroundPosition: `${boxLeft - r.x}px ${boxTop - r.y}px`,
-                  }}
-                />
-              );
-            })}
+            {/* The sand, where the box is now: one smooth shape that stretches with it. */}
+            <FloorPatches game={game} box={box} />
             <svg className={styles.svg} viewBox="0 0 320 240" aria-hidden="true">
               <PartsLayer parts={game.parts} layer="svg" ctx={ctx} />
             </svg>

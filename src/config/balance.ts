@@ -5466,9 +5466,16 @@ export const BALANCE = {
        * (52-gallery-dodge-biome-games-and-muffin.md, section 2). The box is a
        * `grid` × `grid` grid, kept as fractions of the box so the patches
        * stretch with it. At the start `cells` of them by tier become sand
-       * (never where the sprite starts, never three in a row). On sand (the
-       * sprite's middle decides) the sprite moves at × `speed`; ice wins.
+       * (never where the sprite starts, never a whole row or column). On sand
+       * (the sprite's middle decides) the sprite moves at × `speed`; ice wins.
        * TODO(wyatt): [6, 7, 8, 9, 10] and ×[0.45] are the spec's; 6 × 6 is Claude's call.
+       *
+       * Clumps (53-dec-7-fixes-games-and-dodge-weather.md, section 8): the
+       * sand starts as `seeds` cells by tier, then each next cell is a free
+       * neighbour of a sand cell `grow` of the time (else a new seed), until
+       * the tier's count. Drawn as one smooth shape: a corner is rounded by
+       * `round` of a cell wherever both neighbours on that corner aren't sand.
+       * TODO(wyatt): seeds [2] ([3] at Tiers IV–V), grow [75] %, round [45] %.
        *
        * Claude's first guesses, TODO(wyatt): while it moves on sand, `puffs`
        * small puffs trail the sprite, each growing from `puffSize[0]` to
@@ -5489,6 +5496,9 @@ export const BALANCE = {
         puffDrift: [4, 12] as const,
         botAvoid: 0.35,
         botPath: 4,
+        seeds: { 1: 2, 2: 2, 3: 2, 4: 3, 5: 3 } as Readonly<Record<MgTier, number>>,
+        grow: 0.75,
+        round: 0.45,
       },
       /**
        * Arrows on attacks that move across the box (26-fixes-and-wyatt-trees.md,
