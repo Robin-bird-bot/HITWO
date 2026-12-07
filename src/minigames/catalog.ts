@@ -19,6 +19,7 @@ import {
 import type { EagleVersion } from './dodge/types';
 import type { TileThing } from './endScreen';
 import { VERSIONS as CROSSING_VERSIONS } from './crossing/logic';
+import { ropeCount } from './ropeSwing/logic';
 import { TRAIL_TYPES } from './trails/course';
 import { QUESTION_TYPES } from './safari/logic';
 import { FINDS } from './sizeUp/logic';
@@ -1964,22 +1965,13 @@ export const ROPE_SWING: MinigameInfo = {
   name: 'Rope Swing',
   baseGame: 'One button',
   category: 'move',
-  description: 'Swing across the gorge on the ropes: one button to jump, let go and land.',
+  description: 'Swing across the gorge, rope to rope: hold to power up a jump, and let go to jump.',
   status: 'ready',
   lineUp: true,
   settings: [
     TIER,
     HIKERS,
-    autoRange(
-      'ropes',
-      'Ropes',
-      1,
-      7,
-      B.ropeSwing.tiers[1].ropes,
-      '',
-      1,
-      byTier((t) => B.ropeSwing.tiers[t].ropes),
-    ),
+    autoRange('ropes', 'Ropes', 1, 16, ropeCount(1), '', 1, byTier(ropeCount)),
   ],
 };
 

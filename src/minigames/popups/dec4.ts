@@ -25,6 +25,7 @@ import {
   ARROWS,
   WASD,
 } from './common';
+import { ropeCount } from '../ropeSwing/logic';
 import type { GamePopup, IfFail } from './types';
 
 const MG = BALANCE.minigames;
@@ -365,7 +366,7 @@ const RWS = MG.ropeSwing;
 export const ROPE_SWING_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
-      'Press to jump onto the first rope, press again to let go and fly to the next, and land on the far ledge. Let go on the forward swing to go far. **Miss and you fall in the river.** One hiker at a time.',
+      'Swing across the gorge, rope to rope. **Hold Space to power up a jump:** the bar climbs and falls, so let go when it’s high and the rope is swinging forward. Miss a rope and you fall in the river.',
     ),
   rules: (s) => {
     const t = RWS.tiers[tierIn(s)];
@@ -376,20 +377,19 @@ export const ROPE_SWING_POPUP: GamePopup = {
       t.frayed > 0 && line('Frayed ropes (dashed) snap soon after you grab them.', fromTier(4)),
     );
   },
-  controls: [tapRow('JUMP, LET GO', 'SPACE')],
+  // 52-game-text.md: "POWER UP: hold SPACE, a click, or the button · JUMP: let go".
+  controls: [
+    {
+      action: 'POWER UP',
+      inputs: [...key('SPACE'), OR, mouse('Hold a click'), OR, finger('Hold the button')],
+    },
+    { action: 'JUMP', inputs: [mouse('Let go'), OR, finger('Let go')] },
+  ],
   chips: () => ['ONE AT A TIME', 'PASSING'],
   ifFail: [{ who: 'each', label: 'Each hiker who falls:', value: 'go back, a Fall' }],
   bars: (s) => {
-    const ropes = numOr(s, 'ropes', RWS.tiers[tierIn(s)].ropes);
-    return [
-      countBar(
-        'ropes',
-        'ROPES',
-        ropes,
-        ropes,
-        mostOver((t) => RWS.tiers[t].ropes),
-      ),
-    ];
+    const ropes = numOr(s, 'ropes', ropeCount(tierIn(s)));
+    return [countBar('ropes', 'ROPES', ropes, ropes, mostOver(ropeCount))];
   },
   options: () => [],
 };
