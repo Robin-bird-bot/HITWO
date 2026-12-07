@@ -2072,6 +2072,16 @@
    "bus": "minigame",
    "status": "made"
   },
+  "berryPatch.nom": {
+   "files": [],
+   "bus": "minigame",
+   "status": "need"
+  },
+  "berryPatch.honeyDrop": {
+   "files": [],
+   "bus": "minigame",
+   "status": "need"
+  },
   "ghost.wail": {
    "files": [
     "ghost-wail"

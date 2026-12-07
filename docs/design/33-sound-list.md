@@ -1,6 +1,6 @@
 # Sound
 
-Every sound the game needs: where it plays, what it sounds like, and whether it's made. **419 sounds** (506 files, counting variations): **384 made**, **10 placeholders** (made, but a real recording would be better), **20 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
+Every sound the game needs: where it plays, what it sounds like, and whether it's made. **421 sounds** (506 files, counting variations): **384 made**, **10 placeholders** (made, but a real recording would be better), **22 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
 
 ## How the sound works
 - **Two families, like the art.** The trail side (menus, cards, the map) sounds organic: wood clicks, marimba, kalimba, paper, cloth. The TrailMate side (items, the packing machine, minigames) uses soft device bleeps.
@@ -369,6 +369,8 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `bear.snore` | **Sleeping Bear:** the bear sleeps (a loop). | Slow, rumbly snoring. | Made |
 | `bear.tiptoe` (2 versions) | **Sleeping Bear:** a careful step near the bear. | A tiny, careful step. | Made |
 | `bear.roar` | **Sleeping Bear:** the bear wakes up. | A bear growl. From Pixabay (universfield), Pixabay Content License. | Made |
+| `berryPatch.nom` | **Berry Patch:** a bear starts eating, with the NOM bubble: the black bear at a bunch of berries, or any bear at a honey lure. | A quick, greedy munch: two soft chomps and a snuffle. | **Needs a recording** |
+| `berryPatch.honeyDrop` | **Berry Patch:** a hiker drops a honey pot as a lure. | A clay pot set down on dirt with a soft thunk, and a sticky glug. | **Needs a recording** |
 | `ghost.wail` | **Spooky Ghost!:** a ghost floats by. | A wavering, theremin-like wail with an echo. | Made |
 | `ghost.flashlight` | **Spooky Ghost!:** the flashlight clicks on or off. | A plastic switch click. | Made |
 | `ghost.heartbeat` | **Spooky Ghost!:** sanity is low (a loop that speeds up). | A heartbeat. | Made |

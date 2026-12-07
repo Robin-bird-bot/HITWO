@@ -11,6 +11,12 @@ import { BALANCE } from '../../config/balance';
 import { PREP_ROLLS, redsIn, rollsPerRedIn } from '../hikerDice/logic';
 import { splashRadius } from '../emberWatch/logic';
 import { holdsAt } from '../cocoaCounter/logic';
+import {
+  BEAR_KINDS,
+  bearsIn,
+  optionsFrom as berryOptions,
+  type BearKind,
+} from '../berryPatch/logic';
 import { category, prepNumber, res } from '../prepare';
 import {
   countBar,
@@ -35,7 +41,7 @@ import {
   WASD,
 } from './common';
 import type { GamePopup, IfFail } from './types';
-import type { MinigameSettings } from '../types';
+import type { MinigameSettings, Tier } from '../types';
 
 const MG = BALANCE.minigames;
 
@@ -192,36 +198,51 @@ export const CAMPFIRE_SING_ALONG_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Berry Patch ────────────────────────────────────────────────────────────
+// ── Berry Patch (rebuilt: 53-dec-7-fixes-games-and-dodge-weather.md, section 13; 53-game-text.md) ──
 
 const BP = MG.berryPatch;
 
+/** One rule line a bear in play (53-game-text.md, `game:berryPatch:bears`), and the tier that brings it. */
+const BEAR_LINES: Readonly<Record<BearKind, { text: string; tier: Tier }>> = {
+  big: { text: 'The big bear comes straight for you.', tier: 1 },
+  cub: { text: 'The cub tries to cut you off.', tier: 2 },
+  grizzly: { text: 'The grizzly guards his corner.', tier: 3 },
+  black: { text: 'The black bear eats the berries.', tier: 4 },
+};
+
 export const BERRY_PATCH_POPUP: GamePopup = {
-  howToPlay: (s) =>
+  // The words doc's text; what costs you (getting caught) in red.
+  howToPlay: () =>
     phrases(
-      `Walk the hedge maze eating berries. **A bear that catches you ends your turn.** Honey pots in the corners send the bears running, and you can catch them then. The party shares the patch: eat ${Math.round(BP.tiers[tierIn(s)].need * 100)}% of the berries.`,
+      'Fill the basket with berries **before the bears catch you.** Each bear has its own ways. Pick up a honey pot and drop it to lure bears away, and stand still in tall grass to hide.',
     ),
-  rules: (s) =>
-    rulesOf(
-      line('Caught: the next hiker starts where the first did.'),
-      BP.tiers[tierIn(s)].bears > 1 && line('More bears.', fromTier(2)),
-    ),
-  controls: [{ action: 'WALK', inputs: [...ARROWS, OR, ...WASD, OR, finger('Tap')] }],
-  chips: (s) => [
-    'ONE AT A TIME',
-    `${BP.tiers[tierIn(s)].bears} BEAR${BP.tiers[tierIn(s)].bears === 1 ? '' : 'S'}`,
+  rules: (s) => {
+    const o = berryOptions(s);
+    // Tagged with the tier that brings a bear, unless the testing tab picked the bears.
+    const byTier = o.bears === undefined && !o.only;
+    return rulesOf(
+      ...bearsIn(o).map((kind) => {
+        const { text, tier } = BEAR_LINES[kind];
+        return line(text, byTier && tier > 1 ? fromTier(tier) : undefined);
+      }),
+    );
+  },
+  controls: [
+    { action: 'MOVE', inputs: [...ARROWS, OR, ...WASD] },
+    { action: 'DROP HONEY', inputs: [...key('E'), OR, ...key('SPACE')] },
   ],
+  chips: (s) => {
+    const n = bearsIn(berryOptions(s)).length;
+    return ['ONE AT A TIME', `${n} BEAR${n === 1 ? '' : 'S'}`];
+  },
   ifFail: [{ who: 'each', label: 'Caught:', value: 'fails' }],
   bars: (s) => {
-    const h = BP.tiers[tierIn(s)].honeySec;
+    const o = berryOptions(s);
+    const n = bearsIn(o).length;
+    const share = Math.round(BP.tiers[o.tier].need * 100);
     return [
-      timeBar(
-        'honey',
-        'HONEY',
-        h,
-        h,
-        mostOver((t) => BP.tiers[t].honeySec),
-      ),
+      countBar('bears', 'BEARS', n, n, BEAR_KINDS.length),
+      { ...countBar('basket', 'BASKET', share, share, 100), display: (v: number) => `${v}%` },
     ];
   },
   options: () => [],

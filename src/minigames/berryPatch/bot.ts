@@ -1,53 +1,101 @@
 /**
- * Berry Patch's demo bot: heads for the nearest berry by the shortest path
- * that keeps away from the bears, and for honey when a bear is close.
+ * Berry Patch's demo bot (53-dec-7-fixes-games-and-dodge-weather.md,
+ * section 13): it heads for the nearest berry by the shortest way that keeps
+ * clear of the bears, picks up honey pots near its way, drops one when a
+ * bear comes close, and hides in tall grass when a bear's close and it has
+ * no honey.
  */
 import { playing } from '../quick/turns';
-import { DIRS, isPath } from './maze';
+import { DIRS, distances, keyOf, step, type Maze } from './mazes';
 import { posOf, type BerryPatchState, type Dir } from './logic';
 
-export function berryPatchBot(s: BerryPatchState): Dir | null {
-  if (s.over || !playing(s.turns)) return null;
-  const m = s.maze;
-  const h =
-    s.hiker.dir === null
-      ? { x: s.hiker.x, y: s.hiker.y }
-      : { x: s.hiker.x + DIRS[s.hiker.dir][0], y: s.hiker.y + DIRS[s.hiker.dir][1] };
-  const scared = s.time < s.scaredUntil;
-  const danger = new Set<number>();
-  if (!scared) {
-    for (const b of s.bears) {
-      if (s.time < b.denUntil) continue;
-      const p = posOf(b);
-      for (let dy = -2; dy <= 2; dy++)
-        for (let dx = -2; dx <= 2; dx++)
-          if (Math.abs(dx) + Math.abs(dy) <= 2)
-            danger.add((Math.round(p.y) + dy) * m.cols + Math.round(p.x) + dx);
-    }
-  }
-  const near =
-    !scared &&
-    s.bears.some((b) => s.time >= b.denUntil && Math.hypot(posOf(b).x - h.x, posOf(b).y - h.y) < 4);
-  const goal = (k: number) => (near && s.honey.has(k)) || s.berries.has(k) || s.honey.has(k);
-  // Breadth-first from where the hiker is heading.
+/** What the bot does: hold a way, let go (stop at the next tile), or drop the honey. */
+export type BerryMove = Dir | 'stop' | 'drop';
+
+/** A bear this many steps away is close: drop the honey, or hide. */
+const CLOSE = 4;
+/** Tiles this many steps from a bear are kept clear of. */
+const KEEP_CLEAR = 2;
+/** Hidden, the bot waits while a bear is within this many steps... */
+const WAIT_NEAR = 6;
+/** ...but no longer than this (seconds still). */
+const WAIT_MOST = 8;
+/** Grass this many steps away is worth running to. */
+const GRASS_NEAR = 3;
+/** A honey pot this many steps away is worth the detour. */
+const POT_NEAR = 8;
+
+const bearTile = (m: Maze, b: { x: number; y: number; dir: Dir | null; k: number }) => {
+  const p = posOf(b);
+  return keyOf(m, Math.round(p.x), Math.round(p.y));
+};
+
+/** The first step toward the nearest tile that `goal` likes, keeping off `blocked` tiles. */
+function firstStep(
+  m: Maze,
+  from: number,
+  goal: (k: number) => boolean,
+  blocked: (k: number) => boolean,
+): Dir | 'here' | null {
+  if (goal(from)) return 'here';
   const first = new Map<number, Dir>();
-  const start = h.y * m.cols + h.x;
-  const queue: number[] = [start];
-  const seen = new Set([start]);
-  while (queue.length) {
-    const k = queue.shift()!;
-    if (k !== start && goal(k) && !danger.has(k)) return first.get(k) ?? null;
-    const x = k % m.cols;
-    const y = Math.floor(k / m.cols);
+  const queue = [from];
+  const seen = new Set(queue);
+  for (let i = 0; i < queue.length; i++) {
+    const k = queue[i]!;
     for (let d = 0; d < 4; d++) {
-      const nx = x + DIRS[d]![0];
-      const ny = y + DIRS[d]![1];
-      const nk = ny * m.cols + nx;
-      if (!isPath(m, nx, ny) || seen.has(nk) || (danger.has(nk) && nk !== start)) continue;
-      seen.add(nk);
-      first.set(nk, k === start ? (d as Dir) : first.get(k)!);
-      queue.push(nk);
+      const n = step(m, k, d);
+      if (n < 0 || seen.has(n) || blocked(n)) continue;
+      seen.add(n);
+      const way = k === from ? (d as Dir) : first.get(k)!;
+      if (goal(n)) return way;
+      first.set(n, way);
+      queue.push(n);
     }
   }
   return null;
+}
+
+export function berryPatchBot(s: BerryPatchState): BerryMove | null {
+  if (s.over || !playing(s.turns)) return null;
+  const m = s.maze;
+  const h = s.hiker;
+  // Plan from the tile the hiker is heading to.
+  const from =
+    h.dir === null ? keyOf(m, h.x, h.y) : keyOf(m, h.x + DIRS[h.dir][0], h.y + DIRS[h.dir][1]);
+  const dist = distances(m, from);
+  // Bears that can catch: out of the den and not eating honey.
+  const threats = s.bears.filter((b) => b.out && b.eating !== 'lure').map((b) => bearTile(m, b));
+  const steps = threats.map((t) => (dist[t]! < 0 ? Infinity : dist[t]!));
+  const nearest = Math.min(Infinity, ...steps);
+  const danger = new Set<number>();
+  for (const t of threats) {
+    const around = distances(m, t);
+    around.forEach((d, k) => {
+      if (d >= 0 && d <= KEEP_CLEAR) danger.add(k);
+    });
+  }
+  // A bear close: drop the honey where it'll smell it.
+  if (s.carrying >= 0 && nearest <= CLOSE) return 'drop';
+  // Hidden in the grass: wait while a bear's about, unless one is about to bump into us.
+  const inGrass = m.ground[from] === 'grass';
+  if (inGrass && nearest > 1 && nearest <= WAIT_NEAR && s.still < WAIT_MOST) return 'stop';
+  const avoid = (k: number) => danger.has(k) && k !== from;
+  // A bear close and no honey: run for tall grass nearby.
+  if (nearest <= CLOSE && s.carrying < 0) {
+    const way = firstStep(
+      m,
+      from,
+      (k) => m.ground[k] === 'grass' && dist[k]! >= 0 && dist[k]! <= GRASS_NEAR,
+      avoid,
+    );
+    if (way === 'here') return 'stop';
+    if (way !== null) return way;
+  }
+  const potNear = (k: number) =>
+    s.carrying < 0 && s.honey.has(k) && dist[k]! >= 0 && dist[k]! <= POT_NEAR;
+  const wanted = (k: number) => potNear(k) || s.berries.has(k);
+  const way = firstStep(m, from, wanted, avoid) ?? firstStep(m, from, wanted, () => false);
+  if (way === null || way === 'here') return null;
+  return way;
 }
