@@ -6,7 +6,7 @@
  */
 import type { Change } from '../../engine/changes';
 import { counted } from '../../minigames/prizes/prizes';
-import type { ItemPrize, MinigameResult, Win } from '../../minigames/types';
+import { tierLabel, type ItemPrize, type MinigameResult, type Win } from '../../minigames/types';
 
 /** The chips' room on a line (scene px), and a pixel-font letter's width at their size. */
 export const CHIP_ROOM = 88;
@@ -22,7 +22,12 @@ const ITEM_CHIP: Readonly<Record<ItemPrize, string>> = {
   gear: 'GEAR',
   trailMix: 'TRAIL MIX',
   ofTier: 'ITEM',
+  tierUp: 'ITEM',
 };
+
+/** A `tierUp` item's chip says its tier when the game knows it: "TIER III ITEM". */
+const itemChip = (i: ItemPrize, w: Win | undefined): string =>
+  i === 'tierUp' && w?.itemTier ? `TIER ${tierLabel(w.itemTier)} ITEM` : ITEM_CHIP[i];
 
 /**
  * A game's own winnings as chips, for the testing tab's end screen (a run
@@ -46,10 +51,11 @@ export function winChanges(w: Win | undefined, found: readonly string[] = []): C
   }
   if (w?.caps) out.push({ kind: 'caps', key: 'caps', text: 'CAPS', count: w.caps, gain: true });
   (w?.items ?? []).forEach((i, k) =>
-    out.push({ kind: 'item', key: `i:${i}:${k}`, text: ITEM_CHIP[i], count: 1, gain: true }),
+    out.push({ kind: 'item', key: `i:${i}:${k}`, text: itemChip(i, w), count: 1, gain: true }),
   );
   for (const c of w?.conditions ?? [])
     out.push({ kind: 'condition', key: `c:${c.id}`, text: c.id.toUpperCase(), gain: true });
+  if (w?.xp) out.push({ kind: 'xp', key: 'xp', text: 'XP', count: w.xp, gain: true });
   return out;
 }
 

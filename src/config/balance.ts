@@ -7221,12 +7221,14 @@ export const BALANCE = {
     /**
      * Cocoa Counter, rebuilt (50-gallery-mode-fixes-and-new-looks.md, sections 6 and 12; 52,
      * section 7): walk the kitchen, take mugs from the brewers, slide them down the counters to
-     * the patrons who want that kind.
+     * the patrons who want that kind. Dec 7 (53, section 18): one shift for the party, patrons
+     * in the hikers' colors, prizes per hiker, and a chef from Tier IV.
      */
     cocoaCounter: {
       /**
        * By tier: counters, kinds of cocoa and how fast patrons walk (px/s) are section 12's first
-       * guesses (TODO(wyatt)); how often someone comes in (s) and the shift's clock are as before.
+       * guesses (TODO(wyatt)); how often someone comes in (s) is as before (the shift's clock is
+       * `shiftSec` now, the same at every tier).
        * 52 (section 7) moved the rail from x 250 to 200, so the walks are section 12's 6–10 ×
        * 166/216: patrons take as long to reach you as before (Claude's call, TODO(wyatt)).
        * `wishes`: how likely each kind of wish is (section 6.4 says which come at which tier;
@@ -7239,7 +7241,6 @@ export const BALANCE = {
           kinds: 2,
           walk: 4.6,
           every: [2.2, 3.2],
-          clockSec: 35,
           wishes: { one: 1, any: 1 },
           several: [2, 2],
         },
@@ -7248,7 +7249,6 @@ export const BALANCE = {
           kinds: 2,
           walk: 5.4,
           every: [1.9, 2.8],
-          clockSec: 35,
           wishes: { one: 1, either: 1, any: 1 },
           several: [2, 2],
         },
@@ -7257,7 +7257,6 @@ export const BALANCE = {
           kinds: 3,
           walk: 6.1,
           every: [1.7, 2.5],
-          clockSec: 38,
           wishes: { one: 1, either: 1, any: 1, several: 1 },
           several: [2, 2],
         },
@@ -7266,7 +7265,6 @@ export const BALANCE = {
           kinds: 4,
           walk: 6.9,
           every: [1.5, 2.2],
-          clockSec: 38,
           wishes: { one: 1, either: 1, any: 1, several: 1 },
           several: [2, 2],
         },
@@ -7275,7 +7273,6 @@ export const BALANCE = {
           kinds: 4,
           walk: 7.7,
           every: [1.3, 2],
-          clockSec: 40,
           wishes: { one: 1, either: 1, any: 1, several: 1 },
           several: [2, 3],
         },
@@ -7287,7 +7284,6 @@ export const BALANCE = {
             kinds: number;
             walk: number;
             every: readonly [number, number];
-            clockSec: number;
             wishes: Readonly<Partial<Record<'one' | 'either' | 'any' | 'several', number>>>;
             several: readonly [number, number];
           }
@@ -7316,7 +7312,7 @@ export const BALANCE = {
        * The Gallery's sliders go up to these (and the pop-up's bars are this
        * long). TODO(wyatt): Claude's call (52, section 7).
        */
-      most: { holds: 8, trayMax: 6 },
+      most: { holds: 8, trayMax: 6, timeSec: 180 },
       /** A slid mug's speed, px/s. TODO(wyatt): section 12's first guess (as before). */
       mugSpeed: 110,
       /**
@@ -7328,16 +7324,94 @@ export const BALANCE = {
       /** A served patron sips this long, then walks back out at `leaveSpeed` px/s. */
       drinkSec: 0.5,
       leaveSpeed: 24,
-      /** The most cold patrons at one counter at once. */
+      /**
+       * The most cold patrons at one counter at once, raised when the counters couldn't otherwise
+       * hold the party's most at once (logic.ts `perCounterFor`).
+       */
       perCounter: 3,
-      /** The first patron comes in after this long; the shift's last frame stays up this long. */
+      /**
+       * The first patron comes in after this long. When the shift ends, everyone's results
+       * ({NAME} SERVED {n}) stay up this long. TODO(wyatt): Claude's call, [4] s (was 1.6 s, the
+       * last frame of one hiker's shift).
+       */
       firstSec: 0.6,
-      endSec: 1.6,
-      /** The pop-up's still frame shows the shift this many seconds in, with patrons at the counters. */
+      endSec: 4,
+      /**
+       * The pop-up's still frame: the demo bot plays this many seconds in, so patrons are at the
+       * counters and mugs are on the tray (and, from Tier IV, the chef is about).
+       */
       stillSec: 8,
+      /**
+       * One shift for the whole party (53, section 18): `shiftSec`, plus `shiftPerHikerSec` for
+       * each hiker after the first. The first hiker in line works it (Claude's call). TODO(wyatt):
+       * [60] s + [20] s.
+       */
+      shiftSec: 60,
+      shiftPerHikerSec: 20,
+      /**
+       * The most cold patrons in the café at once: `atOnce`, plus `atOncePerHiker` for each hiker
+       * after the first (Wyatt, Dec 7). Patrons keep coming all shift, as before; one who'd be
+       * one too many stays out. Those served and on their way out don't count (Claude's call).
+       * TODO(wyatt): [6] + [3].
+       */
+      atOnce: 6,
+      atOncePerHiker: 3,
+      /**
+       * Misses still end the shift: `misses`, plus `missesPerHiker` for each hiker after the
+       * first, so it's one a [20] s of shift at any party size (Claude's call). TODO(wyatt):
+       * [3] + [1].
+       */
       misses: 3,
-      /** Served this many: a small prize as Morale, then Energy, then more Energy and Morale. */
-      served: { small: 4, medium: 8, big: 12 },
+      missesPerHiker: 1,
+      /**
+       * Prizes per hiker (53, section 18; Wyatt, Dec 7), by the patrons in their color served
+       * right (a "several" patron counts once they have every mug). Each step adds to the last:
+       *
+       * - `at[0]` served: a resource bundle (`bundle` on the prize ladder) and Morale (the
+       *   ladder's small Morale);
+       * - `at[1]`: that, plus Energy (the ladder's medium Energy) and `caps` caps;
+       * - `top[tier]`: that, plus an item one tier above the challenge's (Tier IV at most:
+       *   opportunities.itemTierMax), `extra` more resources and `xpPerTier` × the tier party XP.
+       *
+       * `top` is for a hiker who plays alone (Wyatt: "the party has to choose between good
+       * rewards for all, or a really good for 1"). Colors are dealt evenly, so in a party of n
+       * each hiker has 1/n of the patrons. It's one more than the most patrons of one color that
+       * can come in at all in a party of 4 (logic.ts `colorMost`: every wait the shortest),
+       * 14 / 16 / 18 / 20 / 23 by tier, so 4 hikers can't reach it. From runs of the bots
+       * (bot.ts, 30 seeds a tier; the demo bot, and the sharp bot, which acts every frame):
+       *
+       * - **Alone** (60 s): the demo bot serves about 20 / 22 / 24 / 23 / 21, the sharp bot
+       *   21 / 22 / 26 / 27 / 28. Both reach the top every time at Tiers I–III: good play does.
+       * - **Two hikers** (80 s): about 15 / 15 / 18 / 21 / 23 patrons come in each hiker's
+       *   color; the sharp bot serves 14 / 15 / 17 / 19 / 19 of them each and reaches the top
+       *   23 % / 0 / 5 % / 3 % / 0 of the time: it takes every patron in your color on a busy
+       *   day, a near-perfect shift.
+       * - **Three:** never (the sharp bot's best is 13 / 14 / 16 / 17 / 19; reaching it would
+       *   need the door at least 7 standard deviations busier than usual). **Four:** can't.
+       *
+       * TODO(wyatt): [2], [4], top as below, [5] caps, [4] XP a tier.
+       */
+      prizes: {
+        at: [2, 4] as readonly [number, number],
+        top: { 1: 15, 2: 17, 3: 19, 4: 21, 5: 24 } as Readonly<Record<MgTier, number>>,
+        bundle: 'medium' as 'small' | 'medium' | 'big',
+        caps: 5,
+        extra: 'big' as 'small' | 'medium' | 'big',
+        xpPerTier: 4,
+      },
+      /**
+       * The chef (Tier IV and up, 53 section 18): he walks the kitchen between `spots` spots
+       * (evenly round its middle, clear of the brewers' fronts and the counters' ends, so he never
+       * blocks one completely) and stands at each for `standSec` s (picked each time), walking
+       * at `walkSpeed` units a second. The hiker goes around him. TODO(wyatt): [4] spots,
+       * [2–3] s; the speed is Claude's call.
+       */
+      chef: {
+        fromTier: 4 as MgTier,
+        spots: 4,
+        standSec: [2, 3] as readonly [number, number],
+        walkSpeed: 40,
+      },
     },
 
     /** Campfire Sing-Along (9.4): three lanes of notes over the fire; each hiker sings a verse. */

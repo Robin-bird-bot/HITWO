@@ -10,7 +10,7 @@
 import { BALANCE } from '../../config/balance';
 import { PREP_ROLLS, redsIn, rollsPerRedIn } from '../hikerDice/logic';
 import { splashRadius } from '../emberWatch/logic';
-import { holdsAt } from '../cocoaCounter/logic';
+import { atOnceFor, chefAt, holdsAt, missesFor, shiftSecFor } from '../cocoaCounter/logic';
 import {
   BEAR_KINDS,
   bearsIn,
@@ -111,9 +111,15 @@ export const RACCOON_CARDS_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Cocoa Counter (rebuilt: 50, section 6, and 50-game-text.md) ────────────
+// ── Cocoa Counter (rebuilt: 50, section 6, and 50-game-text.md; one shift ──
+// ── for the party: 53, section 18, and 53-game-text.md) ────────────────────
 
 const CC = MG.cocoaCounter;
+
+/** The shift's length: the Gallery's, or the party's ([60] s + [20] s a hiker after the first). */
+const shiftTime = (s: MinigameSettings): number => numOr(s, 'time', shiftSecFor(hikerCount(s)));
+/** The longest shift: the biggest party's. */
+const LONGEST_SHIFT = shiftSecFor(BALANCE.minigames.hikers.max);
 
 /** "Some patrons want one kind, some want either of two, …": the wishes the tier has (section 6.4). */
 function wishLine(s: MinigameSettings): string {
@@ -129,9 +135,9 @@ function wishLine(s: MinigameSettings): string {
 }
 
 export const COCOA_COUNTER_POPUP: GamePopup = {
-  howToPlay: () =>
+  howToPlay: (s) =>
     phrases(
-      `Cold hikers and critters come in and wait at the counters, each wanting a kind of cocoa. Walk the kitchen to the brewers, take mugs, and slide them down the counters. Your mugs go in the order you took them. **A mug nobody wants, or someone who reaches you still cold, is a miss. ${CC.misses} misses end your shift.**`,
+      `Cold hikers and critters come in and wait at the counters, each wanting a kind of cocoa. Walk the kitchen to the brewers, take mugs, and slide them down the counters. Your mugs go in the order you took them. The whole party works one shift. Each patron wears a hiker’s color: serve them right, and it counts for that hiker. **A mug nobody wants, or someone who reaches you still cold, is a miss. ${missesFor(hikerCount(s))} misses end your shift.**`,
     ),
   rules: (s) =>
     rulesOf(
@@ -139,6 +145,8 @@ export const COCOA_COUNTER_POPUP: GamePopup = {
         `A brewer holds ${numOr(s, 'holds', holdsAt(tierIn(s)))} mugs. When it runs dry it brews a new batch, faster while you hold E there. Your tray holds ${numOr(s, 'trayMax', CC.trayMax)}.`,
       ),
       line(wishLine(s)),
+      chefAt(tierIn(s)) &&
+        line('A chef walks the kitchen. Go around them.', fromTier(CC.chef.fromTier)),
     ),
   controls: [
     { action: 'WALK', inputs: [...WASD, OR, ...ARROWS, OR, finger('Drag')] },
@@ -146,13 +154,17 @@ export const COCOA_COUNTER_POPUP: GamePopup = {
     // One short label (the column is 66 wide), so the pop-up's left column fits.
     { action: 'MUG', inputs: [...key('E'), OR, finger('The E button')] },
   ],
-  chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
+  chips: (s) => [seconds(shiftTime(s)), 'ALL TOGETHER', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,
   bars: (s) => {
     const auto = holdsAt(tierIn(s));
     const holds = numOr(s, 'holds', auto);
     const tray = numOr(s, 'trayMax', CC.trayMax);
+    const time = shiftTime(s);
+    const atOnce = atOnceFor(hikerCount(s));
     return [
+      timeBar('time', 'TIME', time, time, Math.max(LONGEST_SHIFT, CC.most.timeSec)),
+      countBar('atOnce', 'PATRONS AT ONCE', atOnce, atOnce, atOnceFor(MG.hikers.max)),
       countBar('holds', 'MUGS A BREWER HOLDS', auto, holds, CC.most.holds),
       countBar('trayMax', 'MUGS YOU CAN CARRY', tray, tray, CC.most.trayMax),
     ];

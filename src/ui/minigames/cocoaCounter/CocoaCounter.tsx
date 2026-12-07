@@ -1,16 +1,18 @@
 /**
  * Cocoa Counter on the GPS, rebuilt (50-gallery-mode-fixes-and-new-looks.md,
  * sections 6 and 10; the kitchen is 52, section 7, and `docs/mockups/
- * dec6-evening/cocoa-counter.png`): a ski-lodge cocoa bar. Patrons wait
- * behind the counters with their wish bubbles; the hiker walks the kitchen
- * right of the rail, between the brewers in its corners.
+ * dec6-evening/cocoa-counter.png`; one shift for the party is 53, section
+ * 18): a ski-lodge cocoa bar. Patrons wait behind the counters with their
+ * wish bubbles, each in a hiker's color (a hat and scarf); the first hiker in
+ * line works the kitchen right of the rail, between the brewers in its
+ * corners, the tray over their head. From Tier IV a chef walks the kitchen.
  *
  * WASD or the arrows walk; E takes a mug at a brewer with cocoa, brews
  * faster held at a dry one, and slides the next mug at a counter's end. On a
- * phone: drag to walk, and the E button.
+ * phone: drag to walk, and the E button. When the shift ends, everyone's
+ * results stay up: {NAME} SERVED {n}, with the prize steps they reached.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { BALANCE } from '../../../config/balance';
 import { cocoaCounterBot, type CocoaAction } from '../../../minigames/cocoaCounter/bot';
 import {
   boostedBrewer,
@@ -26,26 +28,29 @@ import {
   press,
   release,
   result,
+  servedAll,
+  stepFor,
   stillWants,
   tick,
   upTop,
   eDoes,
   walkTo,
   walkToSpot,
-  winFor,
   type Brewer,
+  type Chef,
   type CocoaCounterState,
   type Patron,
 } from '../../../minigames/cocoaCounter/logic';
 import { g } from '../../../minigames/greens';
-import { winText } from '../../../minigames/prizes/prizes';
-import { current, playing, turnWord } from '../../../minigames/quick/turns';
+import { resourcePool } from '../../../minigames/prizes/prizes';
+import type { MinigameHiker } from '../../../minigames/types';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { useDemoBot, useDemoMode } from '../demo';
 import { clock, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
+import { Squares } from '../quick/TurnBar';
 import { coarsePointer } from '../shell/coarse';
 import { GameShell, Scene } from '../shell/GameShell';
 import { Pad } from '../shell/Pad';
@@ -59,6 +64,10 @@ import {
   brewerMid,
   bubbleRows,
   bubbleWidth,
+  CHEF_COLORS,
+  CHEF_H,
+  CHEF_ROWS,
+  CHEF_W,
   COUNTER_H,
   COUNTER_LEFT,
   FLAKE_ROWS,
@@ -70,32 +79,35 @@ import {
   ledSegments,
   LEDS,
   MISSES_AT,
+  missesWidth,
   MUG_COLORS,
   MUG_GHOST,
   MUG_ROWS,
+  OVERHEAD,
   PATRON_ROWS,
   PATRON_SCALE,
   patronColors,
+  plankLeft,
+  plankWidth,
   PLAQUE,
   RING,
   ringPixels,
   rrectRows,
+  servedWords,
   SIGN,
   SLASH_ROWS,
   stillGame,
-  TRAY_AT,
-  trayWidth,
 } from './art';
 
-const CC = BALANCE.minigames.cocoaCounter;
 const PIXEL = { imageRendering: 'pixelated' } as const;
 const FONT = 'var(--font-pixel)';
 /** How long a miss's red mark stays up. */
 const MISS_SEC = 0.9;
+/** The prize steps (53, section 18): a bundle and Morale, then Energy and caps, then the top. */
+const STEPS = 3;
 
 const PANEL = { a: g(2), b: g(9) };
-const SLOT_FULL = { a: g(2), b: g(8) };
-const SLOT_EMPTY = { a: g(5), b: g(9) };
+const PLANK = { a: g(1), b: g(6) };
 /** The ring's pixels, clockwise from the top. */
 const RING_PIXELS = ringPixels(RING.r);
 /** The walking keys: which way each walks. */
@@ -152,15 +164,28 @@ function Bubble({ p, x, y }: { p: Patron; x: number; y: number }) {
   );
 }
 
-/** A patron behind a counter (top at the counter's top − 19), with their bubble, or warm and going home. */
-function PatronSprite({ p, cy, bob }: { p: Patron; cy: number; bob: number }) {
+/**
+ * A patron behind a counter (top at the counter's top − 19), in their
+ * hiker's hat and scarf, with their bubble, or warm and going home.
+ */
+function PatronSprite({
+  p,
+  cy,
+  bob,
+  color,
+}: {
+  p: Patron;
+  cy: number;
+  bob: number;
+  color: string;
+}) {
   const top = cy + 9 - 14 * PATRON_SCALE;
   const warm = p.state !== 'walk';
   return (
     <g>
       <PixelSprite
         art={PATRON_ROWS[p.look] ?? PATRON_ROWS[0]!}
-        colors={patronColors(p.look)}
+        colors={patronColors(p.look, color)}
         x={Math.round(p.x)}
         y={top - bob}
         scale={PATRON_SCALE}
@@ -274,53 +299,24 @@ function BrewRing({ b, boosted }: { b: Brewer; boosted: boolean }) {
   );
 }
 
-/** The TRAY panel (cc2.py's `tray`): the mugs in the order they were taken, NEXT over the first. */
-function TrayPanel({ tray, max }: { tray: readonly number[]; max: number }) {
-  const { x, y } = TRAY_AT;
-  const w = trayWidth(max);
+/** The MISSES panel (cc2.py's `misses`): a broken red mug for each miss, as many as end the shift. */
+function MissesPanel({ misses, most }: { misses: number; most: number }) {
+  const { x, y } = MISSES_AT;
+  const w = missesWidth(most);
   return (
     <g>
       <PixelSprite art={rrectRows(w, 22, 3)} colors={PANEL} x={x} y={y} />
-      {Array.from({ length: max }, (_, k) => {
-        const sx = x + 4 + k * 15;
-        const kind = tray[k];
-        return (
-          <g key={k}>
-            <PixelSprite
-              art={rrectRows(13, 12, 2)}
-              colors={kind === undefined ? SLOT_EMPTY : SLOT_FULL}
-              x={sx}
-              y={y + 8}
-            />
-            {kind !== undefined && <Kind kind={kind} x={sx + 3} y={y + 10} />}
-          </g>
-        );
-      })}
-      {tray.length > 0 && (
-        <>
-          <PixelSprite art={ARROW_ROWS} colors={{ a: g(1) }} x={x + 8} y={y + 2} />
-          <text x={x + 14} y={y + 6.5} fontSize={4} fill={g(1)} fontFamily={FONT}>
-            NEXT
-          </text>
-        </>
-      )}
-      <text x={x + w - 4} y={y + 6.5} fontSize={4} textAnchor="end" fill={g(1)} fontFamily={FONT}>
-        TRAY {tray.length}/{max}
-      </text>
-    </g>
-  );
-}
-
-/** The MISSES panel (cc2.py's `misses`): a broken red mug for each miss. */
-function MissesPanel({ misses }: { misses: number }) {
-  const { x, y } = MISSES_AT;
-  return (
-    <g>
-      <PixelSprite art={rrectRows(46, 22, 3)} colors={PANEL} x={x} y={y} />
-      <text x={x + 23} y={y + 6.5} fontSize={4} textAnchor="middle" fill={g(1)} fontFamily={FONT}>
+      <text
+        x={x + w / 2}
+        y={y + 6.5}
+        fontSize={4}
+        textAnchor="middle"
+        fill={g(1)}
+        fontFamily={FONT}
+      >
         MISSES
       </text>
-      {Array.from({ length: CC.misses }, (_, k) => (
+      {Array.from({ length: most }, (_, k) => (
         <PixelSprite
           key={k}
           art={k < misses ? BROKEN_ROWS : MUG_ROWS}
@@ -346,28 +342,44 @@ function Server({ game, color, bob }: { game: CocoaCounterState; color: string; 
   );
 }
 
-/** The mugs the hiker carries, under their feet in a row, each with its kind under it (the mock-up). */
-function Carried({ game }: { game: CocoaCounterState }) {
-  const n = game.tray.length;
-  if (n === 0) return null;
-  const left = Math.round(game.x - (n * 8 - 1) / 2);
-  const y = Math.round(game.y) + 2;
+/**
+ * The tray over the hiker's head (53, section 18): a plank with a place for
+ * each mug it holds, the mugs on it in the order they were taken, left to
+ * right, each kind's symbol over its mug, and the arrow over the one that
+ * goes next.
+ */
+function OverheadTray({ game, bob }: { game: CocoaCounterState; bob: number }) {
+  const left = plankLeft(game.x, game.trayMax);
+  const y = Math.round(game.y) - bob;
   return (
     <g>
-      {game.tray.map((kind, k) => (
-        <g key={k}>
-          <PixelSprite art={MUG_ROWS} colors={MUG_COLORS} x={left + k * 8} y={y} />
-          <Kind kind={kind} x={left + k * 8} y={y + 7} />
-        </g>
-      ))}
+      <PixelSprite
+        art={rrectRows(plankWidth(game.trayMax), 3, 1)}
+        colors={PLANK}
+        x={left}
+        y={y + OVERHEAD.plank}
+      />
+      {game.tray.map((kind, k) => {
+        const x = left + 1 + k * OVERHEAD.slot;
+        return (
+          <g key={k}>
+            <PixelSprite art={MUG_ROWS} colors={MUG_COLORS} x={x} y={y + OVERHEAD.mug} />
+            <Kind kind={kind} x={x} y={y + OVERHEAD.kind} />
+          </g>
+        );
+      })}
+      {game.tray.length > 0 && (
+        <PixelSprite art={ARROW_ROWS} colors={{ a: g(1) }} x={left + 2} y={y + OVERHEAD.arrow} />
+      )}
     </g>
   );
 }
 
-/** The E key over the hiker's shoulder when E would do something where they stand. */
+/** The E key beside the hiker's head (the tray is over it) when E would do something there. */
 function KeyCap({ game }: { game: CocoaCounterState }) {
-  const x = Math.round(game.x) + 5;
-  const y = Math.round(game.y) - 44;
+  const right = Math.round(game.x) + 9;
+  const x = right + KEY_CAP.w < 320 ? right : Math.round(game.x) - 9 - KEY_CAP.w;
+  const y = Math.round(game.y) - 30;
   return (
     <g>
       <PixelSprite art={rrectRows(KEY_CAP.w, KEY_CAP.h, 2)} colors={PANEL} x={x} y={y} />
@@ -385,6 +397,68 @@ function KeyCap({ game }: { game: CocoaCounterState }) {
   );
 }
 
+/** The chef (Tier IV and up): his hat, mustache and apron, his feet at his (x, y). */
+function ChefSprite({ chef, bob }: { chef: Chef; bob: number }) {
+  return (
+    <g>
+      <title>Chef</title>
+      <PixelSprite
+        art={CHEF_ROWS}
+        colors={CHEF_COLORS}
+        x={Math.round(chef.x) - CHEF_W / 2}
+        y={Math.round(chef.y) - CHEF_H - bob}
+        flip={chef.facing < 0}
+      />
+    </g>
+  );
+}
+
+/** The results board: its width, a row for each hiker, and the padding round them. */
+const BOARD = { w: 150, row: 13, pad: 5 } as const;
+
+/** When the shift ends: {NAME} SERVED {n} for each hiker, in their color, with their prize steps. */
+function Results({ game, hikers }: { game: CocoaCounterState; hikers: readonly MinigameHiker[] }) {
+  const h = BOARD.pad * 2 + BOARD.row * hikers.length - 2;
+  const x = Math.round(160 - BOARD.w / 2);
+  const y = Math.round(118 - h / 2);
+  return (
+    <g>
+      <PixelSprite art={rrectRows(BOARD.w, h, 3)} colors={PANEL} x={x} y={y} />
+      {hikers.map((hk, k) => {
+        const n = game.served[hk.id] ?? 0;
+        const steps = stepFor(n, game.tier);
+        const ry = y + BOARD.pad + k * BOARD.row;
+        return (
+          <g key={hk.id}>
+            <rect
+              x={x + 6}
+              y={ry + 2}
+              width={6}
+              height={6}
+              fill={hk.color}
+              stroke={g(1)}
+              strokeWidth={1}
+              shapeRendering="crispEdges"
+            />
+            <text x={x + 16} y={ry + 8} fontSize={6} fill={g(1)} fontFamily={FONT}>
+              {servedWords(hk.name, n)}
+            </text>
+            {Array.from({ length: STEPS }, (_, s) => (
+              <PixelSprite
+                key={s}
+                art={MUG_ROWS}
+                colors={s < steps ? MUG_COLORS : MUG_GHOST}
+                x={x + BOARD.w - 30 + s * 8}
+                y={ry + 2}
+              />
+            ))}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
 export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const [game, setGame] = useState(() => {
@@ -392,6 +466,8 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
       tier,
       ...(typeof settings.holds === 'number' ? { holds: settings.holds } : {}),
       ...(typeof settings.trayMax === 'number' ? { trayMax: settings.trayMax } : {}),
+      ...(typeof settings.time === 'number' ? { time: settings.time } : {}),
+      pool: resourcePool(settings),
     };
     const order = hikers.map((h) => h.id);
     return still ? stillGame(options, order, seed) : newCocoaCounter(options, order, seed);
@@ -403,8 +479,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   const [phone] = useState(coarsePointer);
   useFixedLoop(running, setGame, tick);
   useReportOnce(game, still, onDone, result);
-  const who = current(game.turns);
-  const byId = (id: string) => hikers.find((h) => h.id === id)!;
+  const colorOf = (id: string) => hikers.find((h) => h.id === id)?.color ?? g(5);
 
   // E: takes a mug or slides one (the sound from the frame on screen).
   const pressDown = () => {
@@ -448,13 +523,6 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
       else if (held.current.delete(k)) walkHeld();
     },
   );
-  // Walking keys already held when a shift starts walk at once.
-  const live = running && playing(game.turns) && !game.shiftOver;
-  const shift = game.turns.at;
-  useEffect(() => {
-    // walkHeld only reads the held keys (a ref) and sets the state.
-    if (live && held.current.size) walkHeld();
-  }, [live, shift]);
   // Keys let go while the window was elsewhere don't stay held.
   useEffect(() => {
     const clear = () => {
@@ -491,37 +559,40 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
     else setGame((s) => walkToSpot(s, a.to));
   });
 
-  // Sounds: someone warmed up; a mug broke or someone got cold; a batch is done.
+  // Sounds: someone warmed up; a hiker reached a prize step; a mug broke or
+  // someone got cold; a batch is done.
+  const total = servedAll(game);
   useEffect(() => {
-    if (game.served > 0) mgSfx('item.drink', { volume: 0.7 });
-  }, [game.served]);
+    if (total > 0) mgSfx('item.drink', { volume: 0.7 });
+  }, [total]);
+  const steps = game.order.map((id) => stepFor(game.served[id] ?? 0, tier)).join('');
+  const lastSteps = useRef(steps);
+  useEffect(() => {
+    if (!still && [...steps].some((c, k) => c > (lastSteps.current[k] ?? '0')))
+      mgSfx('mg.point', { volume: 0.7 });
+    lastSteps.current = steps;
+  }, [steps, still]);
   const lastMiss = game.misses.at(-1);
   useEffect(() => {
     if (lastMiss) mgSfx(lastMiss.why === 'mug' ? 'item.break' : 'mg.miss');
   }, [lastMiss]);
   const full = game.brewers.map((b) => (b.fill > 0 ? '1' : '0')).join('');
-  const lastFull = useRef({ at: game.turns.at, full });
+  const lastFull = useRef(full);
   useEffect(() => {
-    const was = lastFull.current;
-    if (
-      !still &&
-      was.at === game.turns.at &&
-      [...full].some((c, k) => c === '1' && was.full[k] === '0')
-    )
+    if (!still && [...full].some((c, k) => c === '1' && lastFull.current[k] === '0'))
       mgSfx('mg.pop', { volume: 0.6 });
-    lastFull.current = { at: game.turns.at, full };
-  }, [full, game.turns.at, still]);
+    lastFull.current = full;
+  }, [full, still]);
 
-  const hiker = who ? byId(who) : hikers[0];
-  const name = who ? byId(who).name.toUpperCase() : '';
-  const won = winFor(game.served, tier);
+  const server = hikers.find((h) => h.id === game.server) ?? hikers[0];
   const boosted = boostedBrewer(game);
   const moving = game.dir.x !== 0 || game.dir.y !== 0 || game.goal !== null;
   const hikerBob = moving && !reduced ? Math.floor(game.time * 8) % 2 : 0;
+  const chefBob = game.chef && game.chef.wait <= 0 && !reduced ? Math.floor(game.time * 6) % 2 : 0;
   const phase = reduced ? 0 : Math.floor(game.time * 3) % 2;
-  const shown = hiker && playing(game.turns);
+  const shown = !!server;
   const does = eDoes(game);
-  // The brewers and the hiker, back to front by where their feet are.
+  // The brewers, the chef and the hiker, back to front by where their feet are.
   const standing = [
     ...game.brewers.map((b) => ({
       base: (BREWER_AT[b.kind]?.y ?? 0) + BREWER_H,
@@ -535,11 +606,14 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
         />
       ),
     })),
+    ...(game.chef
+      ? [{ base: game.chef.y, node: <ChefSprite key="chef" chef={game.chef} bob={chefBob} /> }]
+      : []),
     ...(shown
       ? [
           {
             base: game.y,
-            node: <Server key="hiker" game={game} color={hiker.color} bob={hikerBob} />,
+            node: <Server key="hiker" game={game} color={server.color} bob={hikerBob} />,
           },
         ]
       : []),
@@ -552,22 +626,22 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
       name="COCOA COUNTER"
       tier={tier}
       meter={{
-        label: `SERVED ${game.served} · ${clock(game.clock)}`,
-        value: Math.min(1, game.served / CC.served.big),
+        label: `SERVED ${total} · ${clock(game.clock)}`,
+        value: game.shiftSec > 0 ? Math.max(0, game.clock) / game.shiftSec : 0,
+        live: running && !game.shiftOver,
       }}
       hint="WASD MOVES · E: TAKE A MUG, HOLD TO BREW, SLIDE A MUG"
-      banner={
-        game.over
-          ? null
-          : game.shiftOver
-            ? `${game.served} SERVED${winText(won) ? `: ${winText(won)}` : ''}`
-            : who && !playing(game.turns)
-              ? `${name}, YOUR TURN`
-              : null
-      }
       hikers={hikers}
-      word={(id) => turnWord(game.turns, id)}
-      active={game.over ? undefined : who}
+      word={(id) => `SERVED ${game.served[id] ?? 0}`}
+      extra={(id) => (
+        <Squares
+          total={STEPS}
+          lit={stepFor(game.served[id] ?? 0, tier)}
+          label="Prizes"
+          color={colorOf(id)}
+        />
+      )}
+      active={game.over ? undefined : game.server}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -591,6 +665,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
                   key={p.id}
                   p={p}
                   cy={cy}
+                  color={colorOf(p.owner)}
                   bob={
                     p.state === 'drink' || reduced ? 0 : Math.floor(game.time * 4 + p.id * 0.5) % 2
                   }
@@ -645,15 +720,15 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
             />
           );
         })}
-        {/* The panels hang on the wall: the hiker, the patrons and the E key go in front. */}
-        <TrayPanel tray={game.tray} max={game.trayMax} />
-        <MissesPanel misses={game.misses.length} />
+        {/* The panel hangs on the wall: the hiker, the chef, the tray and the E key go in front. */}
+        <MissesPanel misses={game.misses.length} most={game.missesMax} />
         {standing.map((x) => x.node)}
         {game.brewers.map((b) => (
           <BrewRing key={b.kind} b={b} boosted={b.kind === boosted} />
         ))}
-        {shown && <Carried game={game} />}
+        {shown && <OverheadTray game={game} bob={hikerBob} />}
         {shown && does && <KeyCap game={game} />}
+        {game.shiftOver && <Results game={game} hikers={hikers} />}
       </Scene>
     </GameShell>
   );
