@@ -7522,6 +7522,96 @@ export const BALANCE = {
       /** The still: this far into the first hiker's turn. */
       stillSec: 2.4,
     },
+
+    /**
+     * Leaf Raker (52-gallery-dodge-biome-games-and-muffin.md, section 4.2):
+     * one hiker at a time walks a lawn and rakes leaves onto the tarp in its
+     * corner. The rake reaches from the hiker toward the pointer; leaves its
+     * head touches move with it. By tier: the leaves to get on the tarp, the
+     * clock (seconds), gusts every so many seconds (0: none) and whether
+     * leaves near the tarp's edge can blow off in a gust.
+     *
+     * TODO(wyatt): 52 section 4.2's numbers: leaves [20, 22, 25, 30, 35],
+     * time [45, 45, 45, 45, 40] s, gusts every [6, 5, 4] s from Tier III,
+     * the tarp's edge from Tier IV, reach [26] units, walk [70] units a
+     * second. Every other number here is Claude's call (a first guess).
+     */
+    leafRaker: {
+      tiers: {
+        1: { goal: 20, sec: 45, gustEvery: 0, edge: false },
+        2: { goal: 22, sec: 45, gustEvery: 0, edge: false },
+        3: { goal: 25, sec: 45, gustEvery: 6, edge: false },
+        4: { goal: 30, sec: 45, gustEvery: 5, edge: true },
+        5: { goal: 35, sec: 40, gustEvery: 4, edge: true },
+      } as Readonly<
+        Record<MgTier, { goal: number; sec: number; gustEvery: number; edge: boolean }>
+      >,
+      /** The hiker walks this fast (scene units a second). TODO(wyatt): [70]. */
+      walk: 70,
+      /** From the hiker's middle to the rake head's middle. TODO(wyatt): [26]. */
+      reach: 26,
+      /** Leaves on the lawn: the goal times this, rounded up. A first guess. */
+      spare: 1.8,
+      /** Where the leaves' middles stay: under the HUD, above the hint. A first guess. */
+      lawn: { left: 6, right: 314, top: 30, bottom: 188 },
+      /** Where the hiker's middle (at hand height) stays. A first guess. */
+      hikerBox: { left: 10, right: 310, top: 34, bottom: 178 },
+      /** Where each hiker starts: the lawn's middle. A first guess. */
+      start: { x: 150, y: 116 },
+      /** The tarp, top right (the mock-up's): a leaf counts while its middle is on it. */
+      tarp: { x: 238, y: 28, w: 70, h: 50 },
+      /**
+       * Scattering the leaves: at least `tarpGap` off the tarp, `startGap`
+       * from where the hiker starts, `edge` in from the lawn's edges (room
+       * to get behind them) and `spacing` apart (`tries` each). A first guess.
+       */
+      scatter: { tarpGap: 14, startGap: 30, edge: 14, spacing: 9, tries: 40 },
+      /** A leaf's size for the rake (its middle's reach). A first guess. */
+      leafR: 6,
+      /** The rake's head: `half` its width each way, `thick` through. A first guess. */
+      head: { half: 9, thick: 2 },
+      /** How close a leaf can be to the head's face and still move along with it. A first guess. */
+      grip: 1.5,
+      /** The rake turns toward the pointer this fast (radians a second). A first guess. */
+      turnRate: 14,
+      /** A pointer this close to the hiker's middle leaves the rake where it is. A first guess. */
+      minAim: 6,
+      /**
+       * Gusts (Tier III and up) blow each loose leaf `dist` units (a range),
+       * up to `spread` radians off the gust's way, slowing at `drag` a second;
+       * the wind shows for `sec`. A first guess.
+       */
+      gust: { dist: [10, 24] as const, spread: 0.5, drag: 4, sec: 0.9 },
+      /** From Tier IV, leaves this close to the tarp's edge can blow off. A first guess. */
+      edgeBand: 10,
+      /** The longest step the physics takes (seconds), so the head can't skip a leaf. */
+      maxStep: 1 / 120,
+      /** Rake sounds at most this often (seconds). A first guess. */
+      catchGapSec: 0.35,
+      /** The words after a turn ("ENOUGH LEAVES!", "TIME'S UP!") stay this long. */
+      doneSec: 1.5,
+      /**
+       * The demo's bot: it stands `gap` past touching a leaf, arrives
+       * within `arrive`, turns the rake to within `turnTol` radians, rakes
+       * until the leaf is `depth` inside the tarp, and weighs a leaf's stroke
+       * `pushWeight` against the walk to it (each score up to `jitter` worse
+       * at random).
+       * A walk to a leaf taking `slackSec` longer than it should is given up,
+       * and that leaf left for `skipSec`.
+       */
+      bot: {
+        gap: 4,
+        arrive: 4,
+        turnTol: 0.2,
+        depth: 14,
+        pushWeight: 0.7,
+        jitter: 0.3,
+        slackSec: 1.5,
+        skipSec: 4,
+      },
+      /** The still: the bot rakes this long first. */
+      stillSec: 4,
+    },
   },
 
   /** Screen timings (Nov 14 update). */

@@ -2398,6 +2398,48 @@ export const PILE_JUMP: MinigameInfo = {
   ],
 };
 
+// ── Leaf Raker (52-gallery-dodge-biome-games-and-muffin.md, section 4.2) ──
+
+const LRK = B.leafRaker;
+
+/** Leaf Raker: one hiker at a time rakes leaves onto the tarp. */
+export const LEAF_RAKER: MinigameInfo = {
+  id: 'leafRaker',
+  name: 'Leaf Raker',
+  baseGame: 'Raking',
+  category: 'move',
+  // Claude's line (the card carries 52-game-text.md's card text).
+  description: 'Rake enough leaves onto the tarp before time runs out.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'goal',
+      'Leaves to get on the tarp',
+      5,
+      60,
+      LRK.tiers[1].goal,
+      '',
+      1,
+      byTier((t) => LRK.tiers[t].goal),
+    ),
+    autoRange(
+      'time',
+      'Time',
+      10,
+      90,
+      LRK.tiers[1].sec,
+      ' s',
+      1,
+      `${byTier((t) => LRK.tiers[t].sec)} s`,
+    ),
+    override('gusts', 'Gusts', ON_OFF, 'Auto: from Tier III'),
+    override('edge', 'Leaves blow off the tarp’s edge', ON_OFF, 'Auto: from Tier IV, in a gust'),
+  ],
+};
+
 export const MINIGAMES: readonly MinigameInfo[] = [
   DODGE,
   CROSSING,
@@ -2465,6 +2507,7 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   TRAIL_GAUNTLET,
   LEAF_SEARCH,
   PILE_JUMP,
+  LEAF_RAKER,
 ];
 
 /** The testing tab's list: each category with its games, in order (empty ones left out). */

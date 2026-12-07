@@ -81,7 +81,7 @@ import {
   RACCOON_CARDS_POPUP,
   TRAIL_GAUNTLET_POPUP,
 } from './dec5';
-import { LEAF_SEARCH_POPUP, PILE_JUMP_POPUP } from './dec6evening';
+import { LEAF_RAKER_POPUP, LEAF_SEARCH_POPUP, PILE_JUMP_POPUP } from './dec6evening';
 
 export type { Bar, ControlRow, GamePopup, IfFail, Input, PerHiker, Phrase } from './types';
 
@@ -99,6 +99,7 @@ export const POPUPS: Readonly<Record<string, GamePopup>> = {
   hikerDice: HIKER_DICE_POPUP,
   leafSearch: LEAF_SEARCH_POPUP,
   pileJump: PILE_JUMP_POPUP,
+  leafRaker: LEAF_RAKER_POPUP,
 
   creepyStation: CREEPY_STATION_POPUP,
   abandonedStation: ABANDONED_STATION_POPUP,

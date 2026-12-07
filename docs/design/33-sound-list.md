@@ -1,6 +1,6 @@
 # Sound
 
-Every sound the game needs: where it plays, what it sounds like, and whether it's made. **414 sounds** (506 files, counting variations): **384 made**, **10 placeholders** (made, but a real recording would be better), **15 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
+Every sound the game needs: where it plays, what it sounds like, and whether it's made. **415 sounds** (506 files, counting variations): **384 made**, **10 placeholders** (made, but a real recording would be better), **16 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
 
 ## How the sound works
 - **Two families, like the art.** The trail side (menus, cards, the map) sounds organic: wood clicks, marimba, kalimba, paper, cloth. The TrailMate side (items, the packing machine, minigames) uses soft device bleeps.
@@ -80,7 +80,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `craft.ghost` | A slot the recipe needs but the hiker is missing. | A hollow, muted knock. | Made |
 | `craft.clear` | The workbench is cleared (Clear, or picking another recipe). | A quick wooden rattle sliding down. | Made |
 | `craft.ready` | Every slot is filled: the recipe can be crafted. | Two small glockenspiel notes, a fifth apart. | Made |
-| `scav.brush.forest` (3 versions) | Brushing leaves off a scavenge card (the brush reveal) on a Forest card; repeats while dragging. Also **Leaf Search:** a leaf is picked up (and, softer, a leaf drifts down). Also **Pile Jump:** softer, with the landing in the pile. | A dry leaf rustle. | Made |
+| `scav.brush.forest` (3 versions) | Brushing leaves off a scavenge card (the brush reveal) on a Forest card; repeats while dragging. Also **Leaf Search:** a leaf is picked up (and, softer, a leaf drifts down). Also **Pile Jump:** softer, with the landing in the pile. Also **Leaf Raker:** softer, with the rake catching leaves. | A dry leaf rustle. | Made |
 | `scav.brush.river` (3 versions) | Brushing water and pebbles off a River card. Also **Beach Glass:** a stone is picked up. | A small water swish with a pebble click. | Made |
 | `scav.brush.wildlife` (3 versions) | Brushing tall grass aside on a Wildlife card. | A grassy swish. | Made |
 | `scav.brush.mountain` (3 versions) | Brushing gravel off a Mountain card. | A gravelly scrape. | Made |
@@ -280,7 +280,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `mg.count` | Each number of the 3-2-1 countdown. | A TrailMate beep. | Made |
 | `mg.go` | GO! | A higher, longer beep. | Made |
 | `mg.turn` | The next hiker's turn. | A quick two-tone swap blip. | Made |
-| `mg.point` (3 versions) | Something right (a dodge, a catch, a match, a locked bearing). | A bright bleep up. | Made |
+| `mg.point` (3 versions) | Something right (a dodge, a catch, a match, a locked bearing). Also **Leaf Raker:** softly, a leaf onto the tarp. | A bright bleep up. | Made |
 | `mg.wrong` | Something wrong (a wrong key, a miss). | A low double bleep. | Made |
 | `mg.heartLost` | A heart (or a try) is lost. Also **Pile Jump** and **Cliff Dive:** a branch, rock, bird or gull hits the hiker. | A crunchy TrailMate hit going down. | Made |
 | `mg.heartGained` | A heart is gained (Bandages). | A warm bleep arpeggio up. | Made |
@@ -371,9 +371,10 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `ghost.wail` | **Spooky Ghost!:** a ghost floats by. | A wavering, theremin-like wail with an echo. | Made |
 | `ghost.flashlight` | **Spooky Ghost!:** the flashlight clicks on or off. | A plastic switch click. | Made |
 | `ghost.heartbeat` | **Spooky Ghost!:** sanity is low (a loop that speeds up). | A heartbeat. | Made |
-| `ghost.mitten` | **Spooky Ghost!:** a hiker's mitten is found. Also **Leaf Search** and **Beach Glass:** a hiker's mitten or sea glass is found. | A soft, relieved chime. | Made |
+| `ghost.mitten` | **Spooky Ghost!:** a hiker's mitten is found. Also **Leaf Search** and **Beach Glass:** a hiker's mitten or sea glass is found. Also **Leaf Raker:** a hiker gets enough leaves onto the tarp. | A soft, relieved chime. | Made |
 | `leafSearch.wave` | **Beach Glass:** a wave rolls in and shifts the stones (Tier IV and V). | A small wave washing up the sand and sliding back, with pebbles clinking. | **Needs a recording** |
 | `pileJump.leafLand` | **Pile Jump:** a hiker lands in the leaf pile. | A soft, deep crunch into a big pile of dry leaves, with leaves settling. | **Needs a recording** |
+| `leafRaker.rake` | **Leaf Raker:** the rake catches leaves. | A rake's tines scratching through dry leaves on grass. | **Needs a recording** |
 | `pots.shard` (3 versions) | **Cracked Pots:** a shard is picked up or set down. | A ceramic clink. | Made |
 | `pots.whole` | **Cracked Pots:** a pot is whole again. | A ringing "ting" of a full pot. | Made |
 | `ice.crack` (2 versions) | **Thin Ice:** the ice cracks under a step. | A sharp, zinging ice crack. | Made |
@@ -426,7 +427,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `cleanup.crash` | **Camp Cleanup:** the line crashes and drops bags. | A bump and bags tumbling. | Made |
 | `signs.stamp` (2 versions) | **Fake Trail Signs:** a sign is judged REAL or FAKE. | A wooden stamp. | Made |
 | `trails.offTrail` | **Trails:** the hiker leaves the trail (a loop while off it). | Brushing through undergrowth. | Made |
-| `trails.gust` | **Trails:** Ridgeline: a wind gust. Also **Pile Jump** and **Cliff Dive:** a gust (Tier III and up). | A strong gust. | Made |
+| `trails.gust` | **Trails:** Ridgeline: a wind gust. Also **Pile Jump** and **Cliff Dive:** a gust (Tier III and up). Also **Leaf Raker:** a gust (Tier III and up). | A strong gust. | Made |
 | `trails.scree` | **Trails:** Ridgeline: scree slides. | Gravel sliding away. | Made |
 | `crossroads.arrow` (4 versions) | **Crossroads:** each arrow of the row shows. | A soft blip, higher for each arrow. | Made |
 | `traildle.key` (2 versions) | **Traildle:** typing a letter. | A typewriter-ish key tick. | Made |

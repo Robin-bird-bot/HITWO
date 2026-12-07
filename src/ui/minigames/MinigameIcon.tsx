@@ -138,6 +138,14 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M4 22q8-6 16 0z" />
     </>
   ),
+  // A rake over a leaf (Leaf Raker).
+  leafRaker: (
+    <>
+      <path d="M3 21l11-11M10.5 6.5l7 7" />
+      <path d="M11 7l2-2M13.5 9.5l2-2M16 12l2-2" />
+      <path d="M17 21q-1-4 4-5q1 5-4 5" />
+    </>
+  ),
   // A cliff's edge with a flag (Coastal Cliff).
   coastalCliff: (
     <>

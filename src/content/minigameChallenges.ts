@@ -917,6 +917,16 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     penaltyText: 'Missed the deep water, or out of hearts: a Fall for {fall}.',
     text: 'The locals say it’s safe. The locals are gulls.',
   }),
+  mg({
+    name: 'Leaf Raker',
+    from: 2,
+    nodes: [F, W],
+    biomes: ['autumnHardwoods'],
+    game: { game: 'leafRaker' },
+    penalty: [P.energy],
+    penaltyText: 'If failed: lose {x} Energy.',
+    text: 'The ranger wants the trail cleared. Rake every leaf onto the tarp.',
+  }),
 ];
 
 /** Prepare options a challenge adds to its game's (Gun Bear Attack!'s SKIP IT). */

@@ -184,6 +184,7 @@ describe('47 section 9.3: cards for one biome', () => {
       'beach-glass': ['oregonCoast'],
       'pile-jump': ['autumnHardwoods'],
       'cliff-dive': ['oregonCoast'],
+      'leaf-raker': ['autumnHardwoods'],
     });
     expect(
       CARDS['rock-skipping']?.kind === 'challenge' && CARDS['rock-skipping'].biomes,

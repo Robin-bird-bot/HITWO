@@ -1,10 +1,11 @@
 /**
  * The pop-up content for the Dec 6 evening biome games
  * (52-gallery-dodge-biome-games-and-muffin.md, section 4; the words are
- * 52-game-text.md's): Leaf Search, with its Beach Glass skin, and Pile Jump,
- * with its Cliff Dive skin.
+ * 52-game-text.md's): Leaf Search, with its Beach Glass skin, Pile Jump,
+ * with its Cliff Dive skin, and Leaf Raker.
  */
 import { BALANCE } from '../../config/balance';
+import { edgeFor, gustEveryFor } from '../leafRaker/logic';
 import { fallEveryFor } from '../leafSearch/logic';
 import { gustsFor } from '../pileJump/logic';
 import { item, prepNumber } from '../prepare';
@@ -26,6 +27,7 @@ import {
   rulesOf,
   tierIn,
   timeBar,
+  WASD,
 } from './common';
 import type { GamePopup } from './types';
 
@@ -158,5 +160,59 @@ export const PILE_JUMP_POPUP: GamePopup = {
     ];
   },
   // The spec gives Pile Jump no Prepare (Claude's call). TODO(wyatt): 52 section 4.3.
+  options: () => [],
+};
+
+// ── Leaf Raker (section 4.2) ───────────────────────────────────────────────
+
+const LRK = MG.leafRaker;
+const onOff = (v: unknown) => (v === 'on' || v === 'off' ? v : 'auto');
+
+export const LEAF_RAKER_POPUP: GamePopup = {
+  howToPlay: () =>
+    phrases(
+      'Walk with WASD or the arrows. Your rake reaches toward the mouse, and leaves it touches move with it. **Get enough leaves onto the tarp before time runs out.**',
+    ),
+  rules: (s) => {
+    const tier = tierIn(s);
+    const own = LRK.tiers[tier];
+    const gusts = gustEveryFor(tier, onOff(s.gusts)) > 0;
+    return rulesOf(
+      gusts && line('Gusts blow leaves around.', own.gustEvery > 0 ? fromTier(3) : undefined),
+      // The edge only matters when a gust blows.
+      gusts &&
+        edgeFor(tier, onOff(s.edge)) &&
+        line('Leaves near the tarp’s edge can blow off.', own.edge ? fromTier(4) : undefined),
+    );
+  },
+  controls: [
+    { action: 'MOVE', inputs: [...WASD, OR, ...key('←', '↑', '→', '↓')] },
+    { action: 'AIM THE RAKE', inputs: [mouse('Point'), OR, finger('Drag')] },
+  ],
+  chips: () => ['ONE AT A TIME'],
+  // Claude's label.
+  ifFail: [{ who: 'each', label: 'Too few on the tarp:', value: 'fails' }],
+  bars(s) {
+    const tier = tierIn(s);
+    const goal = numOr(s, 'goal', LRK.tiers[tier].goal);
+    const sec = numOr(s, 'time', LRK.tiers[tier].sec);
+    return [
+      countBar(
+        'goal',
+        'LEAVES',
+        goal,
+        goal,
+        mostOver((t) => LRK.tiers[t].goal),
+      ),
+      timeBar(
+        'time',
+        'TIME',
+        sec,
+        sec,
+        mostOver((t) => LRK.tiers[t].sec),
+      ),
+    ];
+  },
+  // The spec gives Leaf Raker no Prepare (Claude's call). TODO(wyatt): 52 section 4.2.
   options: () => [],
 };

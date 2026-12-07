@@ -178,6 +178,7 @@ describe('the minigame list', () => {
           ['Hailstorm', 'ready'],
           ['Corral', 'ready'],
           ['Pile Jump', 'ready'],
+          ['Leaf Raker', 'ready'],
         ],
       ],
       [
