@@ -344,3 +344,18 @@ describe('Berry Patch: the demo bot', () => {
     expect(wins).toBeGreaterThanOrEqual(5);
   });
 });
+
+describe('53 §13 after the review: bears keep their whole step', () => {
+  it('reaching a tile mid-tick, a bear carries the rest of the step into the next way', () => {
+    // Big Bear on the long open row 5 of Hedgerows, heading right, almost at the next tile.
+    const s0 = standAt(withBear(game(), 'big', 2, 5), 20, 5);
+    const b0 = { ...s0.bears[0]!, dir: 1 as Dir, k: 0.95 };
+    const s = { ...s0, bears: [b0], play: 99 };
+    const per = BP.speed * BP.tiers[1].bearSpeed;
+    const dt = 0.2 / per;
+    const after = tick(s, dt).bears[0]!;
+    expect(after.x).toBe(3);
+    expect(after.dir).toBe(1);
+    expect(after.k).toBeCloseTo(0.15, 5);
+  });
+});

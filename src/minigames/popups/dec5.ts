@@ -239,9 +239,11 @@ export const BERRY_PATCH_POPUP: GamePopup = {
   bars: (s) => {
     const o = berryOptions(s);
     const n = bearsIn(o).length;
+    // The bar's base is the tier's own count, so the testing tab's pick shows as a change.
+    const usual = bearsIn({ tier: o.tier }).length;
     const share = Math.round(BP.tiers[o.tier].need * 100);
     return [
-      countBar('bears', 'BEARS', n, n, BEAR_KINDS.length),
+      countBar('bears', 'BEARS', usual, n, BEAR_KINDS.length),
       { ...countBar('basket', 'BASKET', share, share, 100), display: (v: number) => `${v}%` },
     ];
   },

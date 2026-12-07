@@ -154,11 +154,14 @@ export function bearStep(world: BerryPatchState, b0: Bear, dt: number, rng: RngS
     b = { ...b, eating: null };
   }
   let arrived = b.dir === null;
+  // What's left of this step past the tile it reached: it carries on into the next way.
+  let spare = 0;
   if (b.dir !== null) {
     const charge = b.mode === 'charge' ? BP.grizzlyCharge : 1;
     const k = b.k + BP.speed * BP.tiers[world.tier].bearSpeed * charge * dt;
     if (k < 1) return { ...b, k };
     b = { ...b, x: b.x + DIRS[b.dir][0], y: b.y + DIRS[b.dir][1], k: 0 };
+    spare = Math.min(k - 1, 0.999);
     arrived = true;
   }
   if (!arrived) return b;
@@ -187,5 +190,6 @@ export function bearStep(world: BerryPatchState, b0: Bear, dt: number, rng: RngS
     }
   }
   const g = bearGoal(world, b);
-  return { ...b, mode: g.mode, dir: bearWay(world, b, g, rng) };
+  const dir = bearWay(world, b, g, rng);
+  return { ...b, mode: g.mode, dir, k: dir === null ? 0 : spare };
 }

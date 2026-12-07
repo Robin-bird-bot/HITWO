@@ -29,6 +29,7 @@ import {
 import { groundAt, xOf, yOf, type Maze } from '../../../minigames/berryPatch/mazes';
 import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
+import { useReducedMotion } from '../../app/useReducedMotion';
 import { useDemoBot, useDemoMode } from '../demo';
 import type { PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
@@ -40,6 +41,12 @@ import { Pad } from '../shell/Pad';
 
 const CELL = 12;
 const Y0 = 30;
+/**
+ * On a phone the maze is drawn smaller and to the right, so the Pad (left)
+ * and the E button (under it, right) cover none of it: the 300 × 156 maze
+ * becomes 246 × 128, from x 70 and y 30.
+ */
+const PHONE_FIT = 'translate(61.8 5.4) scale(0.82)';
 
 /** 53-game-text.md, "Berry Patch". */
 const WORDS = {
@@ -79,6 +86,7 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   );
   const running = !still && !game.over;
   const demo = useDemoMode();
+  const reduced = useReducedMotion();
   useFixedLoop(running, setGame, tick);
   useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
@@ -111,6 +119,15 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
       if (d !== undefined) hold(d, false);
     },
   );
+  // A key held while the window loses focus never comes up: forget them all.
+  useEffect(() => {
+    const blur = () => {
+      held.current = [];
+      setGame((s) => steer(s, null));
+    };
+    window.addEventListener('blur', blur);
+    return () => window.removeEventListener('blur', blur);
+  }, []);
   useDemoBot(demo && running, game, berryPatchBot, (a: BerryMove) => {
     if (a === 'drop') drop();
     else setGame((s) => steer(s, a === 'stop' ? null : a));
@@ -135,6 +152,9 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   const caught = game.caught.length;
   useEffect(() => {
     if (caught > 0) mgSfx('bear.roar');
+    // The next hiker starts over: a way still held keeps walking.
+    const way = held.current.at(-1);
+    if (caught > 0 && way !== undefined) setGame((s) => steer(s, way));
   }, [caught]);
 
   const m = game.maze;
@@ -180,62 +200,65 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
       overlay={
         phone && running && !demo ? (
           <>
-            {pad('↑', 0, 28, 136)}
-            {pad('←', 3, 8, 156)}
-            {pad('→', 1, 48, 156)}
-            {pad('↓', 2, 28, 176)}
-            <Pad label="E" x={278} onDown={drop} />
+            {pad('↑', 0, 26, 118)}
+            {pad('←', 3, 6, 138)}
+            {pad('→', 1, 46, 138)}
+            {pad('↓', 2, 26, 158)}
+            <Pad label="E" x={278} y={164} onDown={drop} />
           </>
         ) : null
       }
     >
       <Scene>
-        {field}
-        <Creek maze={m} x0={X0} time={game.time} />
-        {[...game.berries].map((k) => (
-          <circle
-            key={k}
-            cx={X0 + (xOf(m, k) + 0.5) * CELL}
-            cy={Y0 + (yOf(m, k) + 0.5) * CELL}
-            r={1.7}
-            fill={g(9)}
-            stroke={g(2)}
-            strokeWidth={0.6}
-          />
-        ))}
-        {[...game.honey].map((k) => (
-          <HoneyPot key={k} x={X0 + (xOf(m, k) + 0.5) * CELL} y={Y0 + (yOf(m, k) + 0.5) * CELL} />
-        ))}
-        {game.lures.map((l) => (
-          <Lure
-            key={`${l.tile}-${l.from}`}
-            x={X0 + (xOf(m, l.tile) + 0.5) * CELL}
-            y={Y0 + (yOf(m, l.tile) + 0.5) * CELL}
-          />
-        ))}
-        <Bears game={game} x0={X0} />
-        {who && playing(game.turns) && (
-          <g>
-            <HikerFigure
-              hiker={byId(who)}
-              x={hx}
-              y={hy + CELL / 2 - 1}
-              scale={0.8}
-              pose={
-                game.hiker.dir === null
-                  ? 'stand'
-                  : Math.floor(game.time * 8) % 2
-                    ? 'walk1'
-                    : 'walk2'
-              }
-              flip={game.hiker.dir === 3}
-              opacity={isHidden ? 0.45 : 1}
+        <rect width={320} height={240} fill={g(6)} />
+        <g transform={phone && !still && !demo ? PHONE_FIT : undefined}>
+          {field}
+          <Creek maze={m} x0={X0} time={reduced ? 0 : game.time} />
+          {[...game.berries].map((k) => (
+            <circle
+              key={k}
+              cx={X0 + (xOf(m, k) + 0.5) * CELL}
+              cy={Y0 + (yOf(m, k) + 0.5) * CELL}
+              r={1.7}
+              fill={g(9)}
+              stroke={g(2)}
+              strokeWidth={0.6}
             />
-            {carrying && <HoneyPot x={hx + 5} y={hy - 2} size={0.6} />}
-            {onGrass && <Blades x={X0 + gx * CELL} y={Y0 + gy * CELL} front />}
-          </g>
-        )}
-        <NomBubbles game={game} x0={X0} />
+          ))}
+          {[...game.honey].map((k) => (
+            <HoneyPot key={k} x={X0 + (xOf(m, k) + 0.5) * CELL} y={Y0 + (yOf(m, k) + 0.5) * CELL} />
+          ))}
+          {game.lures.map((l) => (
+            <Lure
+              key={`${l.tile}-${l.from}`}
+              x={X0 + (xOf(m, l.tile) + 0.5) * CELL}
+              y={Y0 + (yOf(m, l.tile) + 0.5) * CELL}
+            />
+          ))}
+          <Bears game={game} x0={X0} />
+          {who && playing(game.turns) && (
+            <g>
+              <HikerFigure
+                hiker={byId(who)}
+                x={hx}
+                y={hy + CELL / 2 - 1}
+                scale={0.8}
+                pose={
+                  game.hiker.dir === null
+                    ? 'stand'
+                    : reduced || Math.floor(game.time * 8) % 2
+                      ? 'walk1'
+                      : 'walk2'
+                }
+                flip={game.hiker.dir === 3}
+                opacity={isHidden ? 0.45 : 1}
+              />
+              {carrying && <HoneyPot x={hx + 5} y={hy - 2} size={0.6} />}
+              {onGrass && <Blades x={X0 + gx * CELL} y={Y0 + gy * CELL} front />}
+            </g>
+          )}
+          <NomBubbles game={game} x0={X0} />
+        </g>
         {game.over && (
           <text
             x={160}
