@@ -9,10 +9,14 @@
  */
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
+import { cocoaCounterBot } from '../../../minigames/cocoaCounter/bot';
 import {
   BREWER_W,
   newCocoaCounter,
+  press,
+  release,
   tick,
+  walkToSpot,
   type CocoaCounterState,
 } from '../../../minigames/cocoaCounter/logic';
 import {
@@ -71,12 +75,28 @@ export function ringPixels(r: number = RING.r): { x: number; y: number }[] {
 /** A brewer's middle, across. */
 export const brewerMid = (x: number): number => x + Math.floor(BREWER_W / 2);
 
-/** The panels. */
-export const TRAY_AT = { x: 4, y: 20 };
+/** The MISSES panel, on the wall over the kitchen. */
 export const MISSES_AT = { x: 200, y: 20 };
-export const trayWidth = (slots: number): number => 4 + slots * 15;
+/** The MISSES panel's width for this many misses: a mug each, 13 apart. */
+export const missesWidth = (n: number): number => 7 + 13 * Math.max(1, n);
+
+/**
+ * The tray over the hiker's head (53, section 18): a plank with a place for
+ * each mug it holds, the mugs on it in the order they were taken, left to
+ * right (the first goes next), each kind's symbol over its mug. From the
+ * hiker's feet: the plank's top, the mugs' and the symbols'.
+ */
+export const OVERHEAD = { plank: -37, mug: -43, kind: -51, arrow: -55, slot: 8 } as const;
+/** The plank's width for this many places. */
+export const plankWidth = (slots: number): number => 1 + OVERHEAD.slot * Math.max(1, slots);
+/** The plank's left edge over feet at x: centered, kept on the screen. */
+export const plankLeft = (x: number, slots: number): number =>
+  Math.max(1, Math.min(320 - plankWidth(slots) - 1, Math.round(x - plankWidth(slots) / 2)));
 /** The sign over the counters: HOT COCOA. */
 export const SIGN = { x: 162, y: 30 };
+
+/** "FINN SERVED 4" on the results board (53-game-text.md, `game:cocoaCounter:served`). */
+export const servedWords = (name: string, n: number): string => `${name.toUpperCase()} SERVED ${n}`;
 
 // ── Sprites (the mock-ups' rows) ───────────────────────────────────────────
 
@@ -91,60 +111,119 @@ export const KIND_ROWS: readonly (readonly string[])[] = [
 export const KIND_SYMBOLS = ['square', 'circle', 'triangle', 'snowflake'];
 export const KIND_COLORS: PixelColors = { a: G[1], b: G[6] };
 
-/** The patrons, drawn twice size: a bunny, a fox and a skier. */
+/**
+ * The patrons, drawn twice size: a bunny, a fox and a skier. Each wears a hat
+ * and a scarf ('h') in the color of the hiker serving them counts for (53,
+ * section 18): the bunny a beanie between its ears, the fox one with a pom,
+ * the skier their striped ski hat; the scarf round the neck, its end down
+ * the front.
+ */
 export const PATRON_ROWS: readonly (readonly string[])[] = [
   [
     '..a...a.....',
     '.aba.aba....',
     '.aba.aba....',
     '.aba.aba....',
-    '.abaaaba....',
-    'abbbbbbba...',
+    'ahhhhhhha...',
+    'ahhhhhhha...',
     'abebbbebba..',
     'abbbcbbbba..',
     '.abbbbbba...',
-    '..abbbbba...',
-    '.abbbbbbba..',
-    'abbbbbbbbba.',
+    '..ahhhhha...',
+    '.ahhbbbbba..',
+    'abhhbbbbbba.',
     'abbbbbbbbba.',
     '.aaaaaaaaa..',
   ],
   [
-    '.a.......a..',
-    'aba.....aba.',
-    'abbaaaaabba.',
+    '.a...h...a..',
+    'abaahhhaaba.',
+    'abbhhhhhbba.',
     'abbbbbbbbba.',
     'abebbbbebba.',
     '.abbbbbbba..',
     '..abdddba...',
     '...adeda....',
-    '..abbbbba...',
-    '.abbbbbbba..',
-    'abbbbbbbbba.',
+    '..ahhhhha...',
+    '.ahhbbbbba..',
+    'abhhbbbbbba.',
     'abbbbbbbbbaa',
     '.aaaaaaaaaab',
     '...........a',
   ],
   [
     '...aaaa.....',
-    '..accca.....',
-    '.acdcdca....',
+    '..ahhha.....',
+    '.ahdhdha....',
     '.aaaaaaa....',
     '.affffffa...',
     '.afefefa....',
     '.affffffa...',
     '..affffa....',
-    '.accccccca..',
-    'acccdccccca.',
-    'acccdcccca..',
+    '.ahhhhhhha..',
+    'achcdccccca.',
+    'achcdcccca..',
     'accccccca...',
     'abbbbbbba...',
     '.aaaaaaa....',
   ],
 ];
 const PATRON_BASE: PixelColors = { a: G[1], b: G[8], c: G[4], d: G[9], e: G[0], f: SKIN };
-export const patronColors = (look: number): PixelColors =>
-  look === 1 ? { ...PATRON_BASE, b: G[5], d: G[9] } : PATRON_BASE;
+/** A patron's colors: their look's, with their hat and scarf in a hiker's color. */
+export const patronColors = (look: number, color: string): PixelColors => ({
+  ...(look === 1 ? { ...PATRON_BASE, b: G[5], d: G[9] } : PATRON_BASE),
+  h: color,
+});
+
+/**
+ * The chef (Tier IV and up, 53 section 18), drawn in the greens so he isn't
+ * mistaken for the hiker: a tall white chef's hat, a mustache, a dark jacket
+ * and a white apron, no pack. 14 × 32; his feet are the bottom row.
+ */
+export const CHEF_ROWS: readonly string[] = [
+  '....oooooo....',
+  '...owwwwwwo...',
+  '..owwwwwwwwo..',
+  '..owwwwwwwwo..',
+  '..owwwwwwwwo..',
+  '...owwwwwwo...',
+  '...owwwwwwo...',
+  '...owwwwwwo...',
+  '...oooooooo...',
+  '...osssssso...',
+  '...osossoso...',
+  '...osssssso...',
+  '...osmmmmso...',
+  '...osssssso...',
+  '....oooooo....',
+  '..oooooooooo..',
+  '.ojjjjjjjjjjo.',
+  'ojjojwwwwjojjo',
+  'ojjojwwwwjojjo',
+  'ojjowwwwwwojjo',
+  'ojjowwwwwwojjo',
+  'ojjowwwwwwojjo',
+  'ossowwwwwwosso',
+  '.oo.owwwwo.oo.',
+  '....owwwwo....',
+  '....oooooo....',
+  '....ll..ll....',
+  '....ll..ll....',
+  '....ll..ll....',
+  '....ll..ll....',
+  '...ooo..ooo...',
+  '...ooo..ooo...',
+];
+export const CHEF_COLORS: PixelColors = {
+  o: G[1],
+  w: G[9],
+  s: SKIN,
+  m: G[0],
+  j: G[4],
+  l: G[2],
+};
+export const CHEF_W = 14;
+export const CHEF_H = CHEF_ROWS.length;
 /** A patron is drawn this many times size; their rows are 14 tall. */
 export const PATRON_SCALE = 2;
 export const PATRON_H = 14 * PATRON_SCALE;
@@ -223,14 +302,36 @@ export function bubbleRows(w: number): string[] {
 
 // ── The still ──────────────────────────────────────────────────────────────
 
-/** The pop-up's and the Gallery's still frame: a few seconds in, so patrons are at the counters. */
+/** The still frame's steps a second, and how much longer it waits for 2 mugs on the tray. */
+const STILL_FPS = 30;
+const STILL_MORE_SEC = 6;
+
+/**
+ * The pop-up's and the Gallery's still frame: the demo bot plays a few
+ * seconds in, so patrons in the hikers' colors are at the counters, then on
+ * until it carries 2 mugs over its head (a few seconds more at most). From
+ * Tier IV the chef is about.
+ */
 export function stillGame(
   options: Parameters<typeof newCocoaCounter>[0],
   order: readonly string[],
   seed: number,
 ): CocoaCounterState {
   let s = newCocoaCounter(options, order, seed);
+  const mem = {};
   const sec = BALANCE.minigames.cocoaCounter.stillSec;
-  for (let i = 0; i < sec * 30 && !s.over && !s.shiftOver; i++) s = tick(s, 1 / 30);
+  const step = () => {
+    const a = cocoaCounterBot(s, mem);
+    if (a === 'press') s = press(s);
+    else if (a === 'release') s = release(s);
+    else if (a) s = walkToSpot(s, a.to);
+    s = tick(s, 1 / STILL_FPS);
+  };
+  for (let i = 0; i < sec * STILL_FPS && !s.shiftOver; i++) step();
+  const carrying = Math.min(2, s.trayMax);
+  for (let i = 0; i < STILL_MORE_SEC * STILL_FPS && !s.shiftOver; i++) {
+    if (s.tray.length >= carrying && !s.holding) break;
+    step();
+  }
   return s;
 }

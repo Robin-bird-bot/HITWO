@@ -2174,7 +2174,8 @@ export const RACCOON_CARDS: MinigameInfo = {
 
 /**
  * CocoaCounter (48-hikers-games-and-gallery.md, section 9; rebuilt in 50, section 6), with
- * sliders for its two bars: the mugs a pot holds and the mugs the tray holds.
+ * sliders for its bars: the mugs a pot holds and the mugs the tray holds, and (53, section 18)
+ * the party's shift.
  */
 export const COCOA_COUNTER: MinigameInfo = {
   id: 'cocoaCounter',
@@ -2204,6 +2205,16 @@ export const COCOA_COUNTER: MinigameInfo = {
       B.cocoaCounter.most.trayMax,
       B.cocoaCounter.trayMax,
       '',
+    ),
+    autoRange(
+      'time',
+      'Time',
+      10,
+      B.cocoaCounter.most.timeSec,
+      B.cocoaCounter.shiftSec,
+      ' s',
+      5,
+      `${B.cocoaCounter.shiftSec} s, +${B.cocoaCounter.shiftPerHikerSec} s per extra hiker`,
     ),
   ],
 };
