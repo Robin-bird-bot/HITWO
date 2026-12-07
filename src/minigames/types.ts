@@ -72,10 +72,11 @@ export interface MinigameResult {
 
 /**
  * An item a game wins, rolled by the engine: any item, a Tier III one, a
- * shelter, a tool, clothing item or blueprint, a Trail Mix, or an item of
- * the card's tier (Hiker Dice's: 49-tutorial-gallery-and-rewards.md, section 5.3).
+ * shelter, a tool, clothing item or blueprint, a Trail Mix, an item of
+ * the card's tier (Hiker Dice's: 49-tutorial-gallery-and-rewards.md, section 5.3),
+ * or one a tier above it (Cocoa Counter's top prize: 53, section 18).
  */
-export type ItemPrize = 'any' | 'tier3' | 'shelter' | 'gear' | 'trailMix' | 'ofTier';
+export type ItemPrize = 'any' | 'tier3' | 'shelter' | 'gear' | 'trailMix' | 'ofTier' | 'tierUp';
 
 /** A condition a game gives (Gone Fishin’s Energized). */
 export interface WinCondition {
@@ -96,6 +97,13 @@ export interface Win {
   items?: ItemPrize[];
   /** The Quality of the items of the card's tier won (Cairn Stacker's Big prize; 50, section 4). */
   itemQuality?: number;
+  /**
+   * The tier of the `tierUp` items won (Cocoa Counter's top prize; 53, section 18): the
+   * card's tier + 1, Tier IV at most. The engine holds it to that.
+   */
+  itemTier?: number;
+  /** Party XP (Cocoa Counter's top prize). */
+  xp?: number;
   conditions?: WinCondition[];
   /** Resources the game took as a stake (Snake Slots' spins), by id, one each. */
   paid?: string[];

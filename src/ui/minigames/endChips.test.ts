@@ -71,6 +71,11 @@ describe('the testing tab’s winnings as chips (48, section 6.8)', () => {
     ]);
   });
 
+  it('Cocoa Counter’s top prize: the item a tier up says its tier, and the party XP (53, section 18)', () => {
+    const chips = winChanges({ items: ['tierUp'], itemTier: 3, xp: 12 });
+    expect(chips.map(chipText)).toEqual(['TIER III ITEM +1', '+12 XP']);
+  });
+
   it('a long haul wraps, and past two lines the rest go under +N MORE', () => {
     const many = winChanges({
       resources: ['wood', 'fish', 'salt', 'moss', 'clay', 'fur', 'oil', 'metal', 'stone', 'shell'],

@@ -12,6 +12,7 @@
  *   `resources` setting (the biome's, from the tile), or all 16 in the
  *   testing tab.
  * - Items are rolled by the engine (`ItemPrize`); the games only say what kind.
+ * - Party XP (Cocoa Counter's top prize; 53, section 18) goes to the party bar.
  *
  * Pure and seeded.
  */
@@ -20,13 +21,14 @@ import { RESOURCE_BY_ID, RESOURCES } from '../../content/resources';
 import type { ResourceId } from '../../engine/types';
 import { nextFloat, pick } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
-import type {
-  ItemPrize,
-  MinigameResult,
-  MinigameSettings,
-  Tier,
-  Win,
-  WinCondition,
+import {
+  tierLabel,
+  type ItemPrize,
+  type MinigameResult,
+  type MinigameSettings,
+  type Tier,
+  type Win,
+  type WinCondition,
 } from '../types';
 
 const PZ = BALANCE.minigames.prizes;
@@ -38,7 +40,9 @@ export type Prize =
   | { kind: 'resources'; ids: string[] }
   | { kind: 'stat'; stat: StatName; n: number }
   | { kind: 'caps'; n: number }
-  | { kind: 'item'; item: ItemPrize; quality?: number }
+  | { kind: 'xp'; n: number }
+  /** `tier`: a `tierUp` item's tier, for its words (the engine holds it to the card's + 1). */
+  | { kind: 'item'; item: ItemPrize; quality?: number; tier?: number }
   | { kind: 'condition'; condition: WinCondition; label: string }
   | { kind: 'nothing' };
 
@@ -80,6 +84,7 @@ export function doubled(p: Prize): Prize {
       return { kind: 'resources', ids: [...p.ids, ...p.ids] };
     case 'stat':
     case 'caps':
+    case 'xp':
       return { ...p, n: p.n * 2 };
     default:
       return p;
@@ -102,7 +107,12 @@ const ITEM_WORDS: Readonly<Record<ItemPrize, string>> = {
   gear: 'A TOOL, CLOTHES OR BLUEPRINT',
   trailMix: 'A TRAIL MIX',
   ofTier: 'AN ITEM',
+  tierUp: 'AN ITEM A TIER UP',
 };
+
+/** An item prize in words: a `tierUp` item says its tier when it's known ("A TIER III ITEM"). */
+const itemWords = (item: ItemPrize, tier?: number): string =>
+  item === 'tierUp' && tier ? `A TIER ${tierLabel(tier)} ITEM` : ITEM_WORDS[item];
 
 /** A prize in words, for the game's screen: "2 WOOD, 1 FISH", "+2 ENERGY", "3 CAPS". */
 export function prizeLabel(p: Prize): string {
@@ -115,8 +125,10 @@ export function prizeLabel(p: Prize): string {
       return `+${p.n} ${p.stat.toUpperCase()}`;
     case 'caps':
       return `${p.n} CAP${p.n === 1 ? '' : 'S'}`;
+    case 'xp':
+      return `+${p.n} XP`;
     case 'item':
-      return ITEM_WORDS[p.item];
+      return itemWords(p.item, p.tier);
     case 'condition':
       return p.label;
     case 'nothing':
@@ -133,11 +145,14 @@ export function addPrize(w: Win, p: Prize): Win {
       return { ...w, [p.stat]: (w[p.stat] ?? 0) + p.n };
     case 'caps':
       return { ...w, caps: (w.caps ?? 0) + p.n };
+    case 'xp':
+      return { ...w, xp: (w.xp ?? 0) + p.n };
     case 'item':
       return {
         ...w,
         items: [...(w.items ?? []), p.item],
         ...(p.quality ? { itemQuality: Math.max(w.itemQuality ?? 0, p.quality) } : {}),
+        ...(p.tier ? { itemTier: Math.max(w.itemTier ?? 0, p.tier) } : {}),
       };
     case 'condition':
       return { ...w, conditions: [...(w.conditions ?? []), p.condition] };
@@ -155,6 +170,7 @@ export const wonAnything = (w: Win | undefined): boolean =>
     w.appetite ||
     w.morale ||
     w.caps ||
+    w.xp ||
     w.items?.length ||
     w.conditions?.length
   );
@@ -168,7 +184,8 @@ export function winText(w: Win | undefined): string {
   if (w.appetite) parts.push(`+${w.appetite} APPETITE`);
   if (w.morale) parts.push(`+${w.morale} MORALE`);
   if (w.caps) parts.push(`+${w.caps} CAP${w.caps === 1 ? '' : 'S'}`);
-  for (const i of w.items ?? []) parts.push(ITEM_WORDS[i]);
+  for (const i of w.items ?? []) parts.push(itemWords(i, w.itemTier));
+  if (w.xp) parts.push(`+${w.xp} XP`);
   for (const c of w.conditions ?? []) parts.push(c.id.toUpperCase());
   for (const [id, n] of counted(w.paid ?? [])) parts.push(`−${n} ${name(id)}`);
   if (w.capsPaid) parts.push(`−${w.capsPaid} CAP${w.capsPaid === 1 ? '' : 'S'}`);
