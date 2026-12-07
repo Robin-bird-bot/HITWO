@@ -83,6 +83,8 @@ const company = (state: GameState, h: Hiker) =>
 
 /** An exposed hiker's chance to be hit tonight. */
 export function hitChance(state: GameState, h: Hiker): number {
+  // Black Diamond (54, section 2): every exposed hiker, every night. Safe still works.
+  if (difficultyOf(state).nightEventsCertain) return 1;
   const c = N.chance;
   const others = company(state, h).length;
   let p = c.base * (others === 0 ? c.alone : c.perOther ** others);

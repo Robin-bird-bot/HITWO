@@ -37,8 +37,15 @@ import { placePool } from './challenges/pool';
 import { pickSignTargets } from './challenges/trailSign';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
+import {
+  CLASSIC_LENGTH,
+  CLASSIC_RULES,
+  CLASSIC_SECTION_ROWS,
+  injuryLimit,
+  readDifficulty,
+} from '../config/difficulty';
 
-export const SAVE_VERSION = 48;
+export const SAVE_VERSION = 49;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -256,7 +263,22 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // A card nobody has eaten from starts fresh; one already bitten (only
   // Quality 5 had a second bite) remembers the hiker carrying it.
   47: (save) => rememberEaters(save),
+  // Dec 7, part 2 (54, sections 2 to 6): the four levels. Nightmare is Black
+  // Diamond now, and a hike saves its length, middle rows and storm rule. An
+  // older hike keeps today's shape: 3 biomes of 5 rows, no storm (and, with
+  // no level, Medium's dials and injury limit).
+  48: (save) => saveHikeShape(save),
 };
+
+/** A save from before levels: 'nightmare' renamed, and the classic shape saved on it. */
+export function saveHikeShape(save: SaveData): SaveData {
+  const out: SaveData = { ...save };
+  if (save.difficulty !== undefined) out.difficulty = readDifficulty(save.difficulty);
+  if (!isNumber(save.sectionRows)) out.sectionRows = CLASSIC_SECTION_ROWS;
+  if (save.length !== 'normal' && save.length !== 'full') out.length = CLASSIC_LENGTH;
+  if (!isRecord(save.rules)) out.rules = { ...CLASSIC_RULES };
+  return out;
+}
 
 /** Old bites by Quality for the foods that now remember their eaters (1, 1, 1, 1, 2 before the audit). */
 const OLD_TWO_BITES_AT_Q5 = new Set(['meatballSoup', 'oldSpaghettiFactory']);
@@ -918,7 +940,8 @@ function upgradeItems(save: SaveData): SaveData {
 function addCountdown(h: unknown): unknown {
   if (!isRecord(h)) return h;
   const out = { ...h };
-  if (isNumber(out.injuries)) out.injuries = Math.min(out.injuries, BALANCE.injuries.passOutAt);
+  // A save this old has no level: Medium's limit.
+  if (isNumber(out.injuries)) out.injuries = Math.min(out.injuries, injuryLimit({}));
   if (out.status === 'passedOut' && !isNumber(out.countdown)) {
     out.countdown = BALANCE.passOut.countdownNights;
   }

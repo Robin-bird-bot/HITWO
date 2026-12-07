@@ -10,6 +10,16 @@ import { noteXpRows } from './xp';
 import { startTrails, treesOf } from './trails';
 import { freshCounters } from './counters';
 import { BALANCE } from '../config/balance';
+import {
+  CLASSIC_LENGTH,
+  CLASSIC_RULES,
+  CLASSIC_SECTION_ROWS,
+  lengthFor,
+  rulesFor,
+  sectionRowsFor,
+  type DifficultyId,
+  type HikeLength,
+} from '../config/difficulty';
 import { freshAbundance } from './abundance';
 import { RESOURCES } from '../content/resources';
 import { resourceCount, resourceLimit } from './inventory';
@@ -92,6 +102,14 @@ export interface NewGameOptions {
    * party order. It replaces the random starting resources.
    */
   packed?: readonly PackedHiker[];
+  /**
+   * The level picked on How Hard? (54-difficulty-storm-and-food.md, section
+   * 5). Without one (the tutorial, tests, the dev "Test hike"): today's shape,
+   * 3 biomes of 5 rows with Medium's dials and no storm.
+   */
+  difficulty?: DifficultyId;
+  /** Easy and Medium: 2 biomes (normal) or 3 (full). Hard and Black Diamond are always full. */
+  length?: HikeLength;
 }
 
 /** One hiker's packing: item ids for the bag, and the resources their bundles opened into. */
@@ -111,15 +129,30 @@ export function createGame({
   tier = 1,
   startingResources = true,
   packed,
+  difficulty,
+  length: asked,
 }: NewGameOptions): GameState {
   const rng = seedRng(seed);
+  // The hike's shape, saved now and read from the state after (54, section 2).
+  const length = difficulty ? lengthFor(difficulty, asked) : (asked ?? CLASSIC_LENGTH);
+  const sectionRows = difficulty
+    ? sectionRowsFor(difficulty, BALANCE.trail.middleRows)
+    : CLASSIC_SECTION_ROWS;
+  const rules = difficulty ? rulesFor(difficulty) : { ...CLASSIC_RULES };
   // Each run picks its biomes (43-phase-12f.md, section 4). A biome asked for
   // (tests, the debug map) or a ready-made section takes the first slot.
-  const runBiomes = pickRunBiomes(seed);
+  const runBiomes = pickRunBiomes(seed, difficulty, length);
   const first = given?.biome ?? biome;
   if (first) runBiomes[0] = first;
   const section = structuredClone(
-    given ?? generateSection(rng, { biome: runBiomes[0] ?? 'meadow', tier, first: true }),
+    given ??
+      generateSection(rng, {
+        biome: runBiomes[0] ?? 'meadow',
+        tier,
+        first: true,
+        rows: sectionRows,
+        ...(difficulty ? { difficulty } : {}),
+      }),
   );
   const trailhead = section.tiles[section.trailheadId];
   if (trailhead) trailhead.visited = true;
@@ -127,6 +160,10 @@ export function createGame({
     saveVersion: SAVE_VERSION,
     seed,
     runBiomes,
+    ...(difficulty ? { difficulty } : {}),
+    length,
+    sectionRows,
+    rules,
     rng,
     day: 1,
     phase: 'morning',

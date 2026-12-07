@@ -11,6 +11,7 @@
  */
 import { useState, type CSSProperties } from 'react';
 import { asset } from '../../config/assets';
+import { DIFFICULTY, readDifficulty } from '../../config/difficulty';
 import { hikerColor } from '../../content/characters';
 import { biome } from '../../content/biomes';
 import type { SlotIndex, TrailPass } from '../../store/passes';
@@ -31,6 +32,7 @@ import {
   startSlot,
   type SlotMode,
   type SlotView,
+  levelTag,
 } from './menuFlow';
 import type { MapMeta } from './menuPlan';
 import styles from './menuWindows.module.css';
@@ -223,6 +225,7 @@ function SlotTile({
   const art = slotArtBiome(view, MENU_STILLS);
   const card = slotCard(view);
   const s = view.state;
+  const level = readDifficulty(view.info?.difficulty ?? s?.difficulty);
   const artStyle = {
     backgroundImage: `url('${asset(`menu/maps/${art}.webp`)}')`,
     backgroundPosition: artPosition(meta),
@@ -289,8 +292,12 @@ function SlotTile({
             ) : (
               <span className={styles.chips}>
                 <span className={`${styles.pix} ${styles.chip}`}>STANDARD</span>
-                <span className={`${styles.pix} ${styles.chip}`} data-ink="">
-                  {(view.info?.difficulty ?? s?.difficulty ?? 'medium').toUpperCase()}
+                <span
+                  className={`${styles.pix} ${styles.chip}`}
+                  data-level={level}
+                  style={{ '--c': DIFFICULTY[level].color } as CSSProperties}
+                >
+                  {levelTag(level, view.info?.length ?? s?.length)}
                 </span>
               </span>
             )}

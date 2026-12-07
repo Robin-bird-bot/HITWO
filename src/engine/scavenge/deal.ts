@@ -35,6 +35,8 @@ export interface DealInput {
   /** The biome's Abundance: it sets the chance a resource card is Empty. */
   abundance: number;
   luck: number;
+  /** Scales every rarity above Common (the level's; 54, section 2). Missing: 1. */
+  rarityMultiplier?: number;
   count: number;
   /** Multipliers on how likely each node is (Finder, Hound). */
   nodeWeight?: Partial<Record<NodeType, number>>;
@@ -288,7 +290,7 @@ function dealContents(rng: RngState, input: DealInput, forced?: ScavengeCardType
       );
     }
   }
-  let rarity: Rarity = rollRarity(rng, input.luck);
+  let rarity: Rarity = rollRarity(rng, input.luck, input.rarityMultiplier);
   for (;;) {
     const candidates = Object.values(SCAVENGE_CARDS).filter(
       (def) => def.rarity === rarity && possible(def),

@@ -13,7 +13,12 @@
  * These are the pure parts; `store.ts` keeps it and `useRunClock.ts` runs it.
  */
 import { BALANCE } from '../../config/balance';
-import type { DifficultyId } from '../../config/difficulty';
+import {
+  DIFFICULTY,
+  readDifficulty,
+  type DifficultyId,
+  type HikeLength,
+} from '../../config/difficulty';
 
 export interface MinigameTime {
   name: string;
@@ -27,6 +32,8 @@ export interface RunClock {
   /** The run's seed: a new seed is a new run. */
   seed: number;
   difficulty: DifficultyId;
+  /** 2 biomes or 3 (missing: a clock from before lengths, full). */
+  length?: HikeLength;
   totalSec: number;
   /** Seconds in each section, by section index. */
   sections: number[];
@@ -37,9 +44,14 @@ export interface RunClock {
   ended?: true;
 }
 
-export const freshClock = (seed: number, difficulty: DifficultyId): RunClock => ({
+export const freshClock = (
+  seed: number,
+  difficulty: DifficultyId,
+  length: HikeLength = 'full',
+): RunClock => ({
   seed,
   difficulty,
+  length,
   totalSec: 0,
   sections: [],
   minigames: [],
@@ -86,8 +98,12 @@ export function clockText(sec: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 }
 
-/** The target for the run's difficulty, "30–45 min", or null when it has none. */
-export function targetText(difficulty: DifficultyId): string | null {
+/**
+ * The target for the run's level, "30–45 min", or null when it has none.
+ * Only normal length has targets yet (54, section 3.1).
+ */
+export function targetText(difficulty: DifficultyId, length: HikeLength = 'full'): string | null {
+  if (length !== 'normal') return null;
   const t = BALANCE.run.targetMinutes[difficulty];
   return t ? `${t[0]}–${t[1]} min` : null;
 }
@@ -97,18 +113,14 @@ export const longestMinigames = (clock: RunClock, count = 5): MinigameTime[] =>
   [...clock.minigames].sort((a, b) => b.sec - a.sec).slice(0, count);
 
 const TIER = ['I', 'II', 'III', 'IV', 'V'];
-const DIFFICULTY_NAME: Readonly<Record<DifficultyId, string>> = {
-  easy: 'Easy',
-  medium: 'Medium',
-  hard: 'Hard',
-  nightmare: 'Nightmare',
-};
 
 /** The summary logged when a run ends: the total, each section, the 5 longest minigames, the difficulty. */
 export function summary(clock: RunClock): string {
-  const target = targetText(clock.difficulty);
+  // A clock kept from before Black Diamond may still say 'nightmare'.
+  const level = readDifficulty(clock.difficulty);
+  const target = targetText(level, clock.length);
   const lines = [
-    `Run clock: ${clockText(clock.totalSec)} (${DIFFICULTY_NAME[clock.difficulty]}${target ? `, aim ${target}` : ''})`,
+    `Run clock: ${clockText(clock.totalSec)} (${DIFFICULTY[level].name}${clock.length === 'normal' ? ', normal length' : ''}${target ? `, aim ${target}` : ''})`,
     ...clock.sections.map((sec, k) => `  Section ${k + 1}: ${clockText(sec)}`),
     `  Minigames: ${clock.minigames.length}, ${clockText(clock.minigames.reduce((n, m) => n + m.sec, 0))} in all`,
     ...longestMinigames(clock).map(

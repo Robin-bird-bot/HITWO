@@ -83,6 +83,8 @@ export function SummitScreen({
   const subRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const overallRef = useRef<HTMLDivElement>(null);
+  /** The full-length bonus's line (54, section 3.2): it shows with the overall. */
+  const bonusRef = useRef<HTMLDivElement>(null);
   const partyRef = useRef<HTMLDivElement>(null);
   const buttonsRef = useRef<HTMLDivElement>(null);
   const skipRef = useRef<HTMLDivElement>(null);
@@ -165,6 +167,7 @@ export function SummitScreen({
             row.letter === 'P' || row.letter === 'P+' ? 'score.stampP' : 'score.stamp',
           );
       });
+      if (bonusRef.current) bonusRef.current.style.opacity = t > TL.overall - 0.3 ? '1' : '0';
       if (overallRef.current) {
         overallRef.current.style.opacity = t > TL.overall - 0.3 ? '1' : '0';
         const on = t >= TL.overall;
@@ -316,6 +319,11 @@ export function SummitScreen({
             </div>
           </div>
         ))}
+        {card.bonus ? (
+          <div ref={bonusRef} className={styles.bonus}>
+            FULL LENGTH +{Math.round(card.bonus)}
+          </div>
+        ) : null}
         <div ref={overallRef} className={styles.overall}>
           <div className={styles.overallLabel}>
             {abandoned ? 'FINAL GRADE' : 'OVERALL'}

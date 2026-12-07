@@ -1,6 +1,6 @@
 /** The packing screen's shared words. */
 import { BALANCE } from '../../config/balance';
-import { picksFor, type PackType, type PackingState } from '../../packing/logic';
+import { picksFor, type KitPicks, type PackType, type PackingState } from '../../packing/logic';
 
 const P = BALANCE.packing;
 
@@ -17,13 +17,26 @@ export const CAP_ROW = 3;
 
 export const TIER_SUFFIX: Readonly<Record<1 | 2 | 3, string>> = { 1: '', 2: ' · II', 3: ' · III' };
 
+/**
+ * The plate's sum (54-game-text.md, "The packing machine"): the usual one,
+ * Easy's extra item, or Black Diamond's most.
+ */
+export function picksLine(n: number, kit?: KitPicks): string {
+  const sum = `${P.picks.base} + ${P.picks.perHiker} PER HIKER`;
+  const total = picksFor(n, 0, kit);
+  const level = kit?.level?.toUpperCase() ?? '';
+  if (kit?.max != null) return `${sum}, AT MOST ${kit.max} ON ${level} = ${total} ITEMS`;
+  if (kit?.add) return `${sum} + ${kit.add} ON ${level} = ${total} ITEMS`;
+  return `${sum} = ${total} ITEMS`;
+}
+
 /** The plate's words: what's still owed. */
 export function owedWords(state: PackingState): { big: string; small: string } {
   const n = state.seats.length;
   if (state.step === 'items') {
     return {
       big: state.picksLeft > 0 ? `TAKE ${state.picksLeft} MORE` : 'ALL PACKED',
-      small: `${P.picks.base} + ${P.picks.perHiker} PER HIKER = ${picksFor(n)} ITEMS`,
+      small: picksLine(n, state.kit),
     };
   }
   if (state.step === 'resources') {

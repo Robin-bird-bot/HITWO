@@ -1,105 +1,244 @@
 /**
- * Difficulty (Phase 10.6, docs/design/08-overhaul-plan.md): every number a
- * difficulty changes, in one place. The game always plays on Medium for now;
- * there's no player-facing choice yet. The debug panel can switch it, and the
- * change applies to the next section made.
+ * The four levels (54-difficulty-storm-and-food.md, sections 2 to 4): every
+ * number a level changes, in one place. A hike saves its level, its length,
+ * its middle rows and its storm rule when it's made (`createGame`), and reads
+ * those from the state after that, never this table's live numbers.
  *
- * Numbers in [brackets] in the update are first guesses: TODO(wyatt).
+ * Building with levels from now on (section 10): a new feature that needs a
+ * per-level number adds it here with the same value at every level until it's
+ * tuned. Medium is tuned as things are built; the others stay first guesses.
+ *
+ * Numbers in [brackets] in the spec are first guesses: TODO(wyatt).
  */
-export type DifficultyId = 'easy' | 'medium' | 'hard' | 'nightmare';
+export type DifficultyId = 'easy' | 'medium' | 'hard' | 'blackDiamond';
 
-export const DIFFICULTY_IDS: readonly DifficultyId[] = ['easy', 'medium', 'hard', 'nightmare'];
+export const DIFFICULTY_IDS: readonly DifficultyId[] = ['easy', 'medium', 'hard', 'blackDiamond'];
+
+/** Normal is 2 biomes; full is 3 (section 3.1). Hard and Black Diamond are always full. */
+export type HikeLength = 'normal' | 'full';
+
+/** Where the hike has the Storm (section 6.1). */
+export type StormRule = 'off' | 'lastBiome' | 'everyBiome';
+
+/** The rules a hike carries from its level, read from the state after (section 6.1). */
+export interface HikeRules {
+  storm: StormRule;
+  /** Black Diamond: the storm moves faster in the last biome. */
+  stormFastLastBiome?: true;
+}
 
 export interface DifficultySettings {
   name: string;
+  /** The level's color and its trail-sign mark (section 5.2). */
+  color: string;
+  mark: string;
   /** The share of plain tiles that hold a challenge when a section is made. */
   challengeShare: number;
   /** Plain tiles without a challenge that get an opportunity, per section. */
   opportunitiesPerSection: number;
   /** A multiplier on the section's middle rows (BALANCE.trail.middleRows), rounded. */
   sectionRows: number;
-  /** Added to every tile's challenge tier. */
+  /** Added to every tile's rolled challenge tier, then clamped to I–V. */
   challengeTierOffset: number;
-  /**
-   * Not used yet (the same at every level): added to every hiker's Luck,
-   * scaling the odds of every rarity above Common, scaling the Appetite actions
-   * cost, and scaling the night event odds. Each plugs in when difficulties
-   * are built (Luck in thresholds.ts, rarity in scavenge/deal.ts, Appetite in
-   * costs.ts). The night event odds already use theirs.
-   */
+  /** Every challenge is this tier, whatever the table, extreme spaces and tier bonuses say (Black Diamond). */
+  alwaysTier: number | null;
+  /** The packing machine: items added to the usual count, and the most it can be (null: no cap). */
+  kitPicks: { add: number; max: number | null };
+  /** Added to every hiker's Luck for scavenging and crafting. */
   luckBonus: number;
+  /** Scales the odds of every rarity above Common when scavenging. */
   rarityMultiplier: number;
+  /** Scales the Appetite moving costs. 1 everywhere (Wyatt); the hook stays. */
   appetiteDrainMultiplier: number;
+  /** Appetite every active hiker loses at the end of every phase. */
+  appetitePerPhase: number;
+  /** Scales each exposed hiker's night event chance. */
   nightEventChanceMultiplier: number;
-  /** Starting kit picks: today's for every level (null means "as now"). */
-  startingKitPicks: number | null;
+  /** Every exposed hiker is hit every night (Black Diamond). Safe still works. */
+  nightEventsCertain: boolean;
+  /** Scales the Woods Monster's chances (53, section 17), at most `WOODS_MONSTER_MAX`. */
+  woodsMonsterMultiplier: number;
+  /** Scales every price at the Ranger Station and the Merchant (not what the Merchant pays). */
+  shopPriceMultiplier: number;
   /**
    * Every biome has the Merchant's pop-up (51-past-hikes-pop-up-shops-and-trail-signs.md,
    * section 2.2). Off: the old random roll decides, and it still moves.
    */
   merchantEachBiome: boolean;
+  /** The injury that passes a hiker out (section 4): the 4th, 3rd, 2nd or 1st. */
+  injuryLimit: number;
+  /** Where the Storm is (section 6.1). */
+  storm: StormRule;
+  /** Black Diamond: 2 rows a day in the last biome. */
+  stormFastLastBiome: boolean;
+  /** The lengths How Hard? offers; the first is the default (section 3.1). */
+  lengths: readonly HikeLength[];
 }
 
-/**
- * Half the map is challenges and the rest is empty, at every difficulty, with
- * no opportunities for now (29-core-loop.md, section 5; Wyatt: "only about
- * 50% of the spaces are occupied by challenges, with the rest being empty.
- * We'll incorporate opportunities later"). Difficulties still differ in
- * section rows. TODO(wyatt): [50%].
- */
-const MAP = { challengeShare: 0.5, opportunitiesPerSection: 0 } as const;
-
-const SAME = {
-  challengeTierOffset: 0,
-  luckBonus: 0,
-  rarityMultiplier: 1,
-  appetiteDrainMultiplier: 1,
-  nightEventChanceMultiplier: 1,
-  startingKitPicks: null,
-  /** TODO(wyatt): on at every level for now; harder levels may turn it off. */
-  merchantEachBiome: true,
-} as const;
+/** The Woods Monster's chance is never more than this, whatever the level (section 2). TODO(wyatt): [0.5]. */
+export const WOODS_MONSTER_MAX = 0.5;
 
 export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
-  /** TODO(wyatt): section rows ×[0.8]. (Before Nov 27: 25% challenges, 3 opportunities.) */
+  /**
+   * TODO(wyatt): rows ×[1], challenges [40] %, Luck +[1], rarity ×[1.2],
+   * night events ×[0.7], Woods Monster ×[0.5], prices ×[0.9], packing +[1].
+   */
   easy: {
     name: 'Easy',
-    ...MAP,
-    sectionRows: 0.8,
-    ...SAME,
+    color: '#2E7D6B',
+    mark: '●',
+    challengeShare: 0.4,
+    opportunitiesPerSection: 0,
+    sectionRows: 1,
+    challengeTierOffset: -1,
+    alwaysTier: null,
+    kitPicks: { add: 1, max: null },
+    luckBonus: 1,
+    rarityMultiplier: 1.2,
+    appetiteDrainMultiplier: 1,
+    appetitePerPhase: 0,
+    nightEventChanceMultiplier: 0.7,
+    nightEventsCertain: false,
+    woodsMonsterMultiplier: 0.5,
+    shopPriceMultiplier: 0.9,
+    merchantEachBiome: true,
+    injuryLimit: 4,
+    storm: 'off',
+    stormFastLastBiome: false,
+    lengths: ['normal', 'full'],
   },
-  /** (Before Nov 27: 2 opportunities.) */
+  /** TODO(wyatt): rows ×[1.3], challenges [50] % (as before). */
   medium: {
     name: 'Medium',
-    ...MAP,
-    sectionRows: 1,
-    ...SAME,
+    color: '#2F6FA8',
+    mark: '■',
+    challengeShare: 0.5,
+    opportunitiesPerSection: 0,
+    sectionRows: 1.3,
+    challengeTierOffset: 0,
+    alwaysTier: null,
+    kitPicks: { add: 0, max: null },
+    luckBonus: 0,
+    rarityMultiplier: 1,
+    appetiteDrainMultiplier: 1,
+    appetitePerPhase: 0,
+    nightEventChanceMultiplier: 1,
+    nightEventsCertain: false,
+    woodsMonsterMultiplier: 1,
+    shopPriceMultiplier: 1,
+    merchantEachBiome: true,
+    injuryLimit: 3,
+    storm: 'off',
+    stormFastLastBiome: false,
+    lengths: ['normal', 'full'],
   },
-  /** TODO(wyatt): section rows ×[1.2]. (Before Nov 27: 75% challenges, 1 opportunity.) */
+  /**
+   * TODO(wyatt): rows ×[1.1], challenges [70] %, rarity ×[0.9], night events
+   * ×[1.2], Woods Monster ×[1.5].
+   */
   hard: {
     name: 'Hard',
-    ...MAP,
-    sectionRows: 1.2,
-    ...SAME,
+    color: '#C1502E',
+    mark: '▲',
+    challengeShare: 0.7,
+    opportunitiesPerSection: 0,
+    sectionRows: 1.1,
+    challengeTierOffset: 1,
+    alwaysTier: null,
+    kitPicks: { add: 0, max: null },
+    luckBonus: 0,
+    rarityMultiplier: 0.9,
+    appetiteDrainMultiplier: 1,
+    appetitePerPhase: 0,
+    nightEventChanceMultiplier: 1.2,
+    nightEventsCertain: false,
+    woodsMonsterMultiplier: 1.5,
+    shopPriceMultiplier: 1,
+    merchantEachBiome: true,
+    injuryLimit: 2,
+    storm: 'lastBiome',
+    stormFastLastBiome: false,
+    lengths: ['full'],
   },
-  /** TODO(wyatt): section rows ×[1.4]. (Before Nov 27: every plain tile a challenge.) */
-  nightmare: {
-    name: 'Nightmare',
-    ...MAP,
-    sectionRows: 1.4,
-    ...SAME,
+  /**
+   * TODO(wyatt): rows ×[1.3], Luck −[1], rarity ×[0.8], prices ×[1.15],
+   * packing at most [3], Appetite [1] a phase.
+   */
+  blackDiamond: {
+    name: 'Black Diamond',
+    color: '#1F1F24',
+    mark: '◆',
+    challengeShare: 1,
+    opportunitiesPerSection: 0,
+    sectionRows: 1.3,
+    challengeTierOffset: 0,
+    alwaysTier: 5,
+    kitPicks: { add: 0, max: 3 },
+    luckBonus: -1,
+    rarityMultiplier: 0.8,
+    appetiteDrainMultiplier: 1,
+    appetitePerPhase: 1,
+    nightEventChanceMultiplier: 1,
+    nightEventsCertain: true,
+    woodsMonsterMultiplier: 1,
+    shopPriceMultiplier: 1.15,
+    merchantEachBiome: false,
+    injuryLimit: 1,
+    storm: 'everyBiome',
+    stormFastLastBiome: true,
+    lengths: ['full'],
   },
 };
 
-/** Always Medium for now. */
+/** A hike made without a level (an old save, the tutorial, tests) plays Medium's dials. */
 export const DEFAULT_DIFFICULTY: DifficultyId = 'medium';
+
+/**
+ * The shape of a hike made without a level, and of every save from before
+ * levels (section 2): 3 biomes of 5 middle rows, no storm.
+ */
+export const CLASSIC_SECTION_ROWS = 5;
+export const CLASSIC_LENGTH: HikeLength = 'full';
+export const CLASSIC_RULES: HikeRules = { storm: 'off' };
 
 /**
  * Spread challenges out: no path from the trailhead to the checkpoint should
  * have more than this many challenge tiles in a row, if it can be avoided.
- * TODO(wyatt): [3].
+ * Skipped when every tile is a challenge. TODO(wyatt): [3].
  */
 export const MAX_CHALLENGES_IN_A_ROW = 3;
 
 export const difficultyOf = (state: { difficulty?: DifficultyId }): DifficultySettings =>
   DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY];
+
+/** A level id from a save: 'nightmare' is Black Diamond now, and anything unknown is Medium. */
+export function readDifficulty(v: unknown): DifficultyId {
+  if (v === 'nightmare') return 'blackDiamond';
+  return DIFFICULTY_IDS.includes(v as DifficultyId) ? (v as DifficultyId) : DEFAULT_DIFFICULTY;
+}
+
+/** The middle rows a new hike at this level gets (Easy 5, Medium 7, Hard 6, Black Diamond 7). */
+export const sectionRowsFor = (difficulty: DifficultyId, base: number): number =>
+  Math.max(1, Math.round(base * DIFFICULTY[difficulty].sectionRows));
+
+/** The length a level allows: Hard and Black Diamond are always full. */
+export function lengthFor(difficulty: DifficultyId, asked?: HikeLength): HikeLength {
+  const allowed = DIFFICULTY[difficulty].lengths;
+  return asked && allowed.includes(asked) ? asked : (allowed[0] ?? 'full');
+}
+
+/** The rules a new hike at this level carries. */
+export function rulesFor(difficulty: DifficultyId): HikeRules {
+  const d = DIFFICULTY[difficulty];
+  return { storm: d.storm, ...(d.stormFastLastBiome ? { stormFastLastBiome: true as const } : {}) };
+}
+
+/** The injury that passes a hiker out on this hike (section 4). */
+export const injuryLimit = (state: { difficulty?: DifficultyId }): number =>
+  difficultyOf(state).injuryLimit;
+
+/** The packing machine's picks at this level, with its name for the plate's line. */
+export const kitPicksFor = (difficulty: DifficultyId) => ({
+  ...DIFFICULTY[difficulty].kitPicks,
+  level: DIFFICULTY[difficulty].name,
+});

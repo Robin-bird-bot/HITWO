@@ -4,9 +4,10 @@
  * hooks as traits.
  */
 import { BALANCE } from '../config/balance';
+import { difficultyOf } from '../config/difficulty';
 import type { ActQuery, EffectSource } from './effects';
 import { moraleLuck } from './scavenge/rarity';
-import type { Action, Hiker } from './types';
+import type { Action, GameState, Hiker } from './types';
 
 const T = BALANCE.thresholds;
 const TE = BALANCE.thresholdEffects;
@@ -192,4 +193,23 @@ export function thresholdSources(h: Hiker): EffectSource[] {
   }
 
   return sources;
+}
+
+/**
+ * The level's Luck for every hiker's scavenging and crafting
+ * (54-difficulty-storm-and-food.md, section 2): Easy +1, Black Diamond −1.
+ */
+export function levelLuckSource(state: Pick<GameState, 'difficulty'>): EffectSource | null {
+  const d = difficultyOf(state);
+  const luck = d.luckBonus;
+  if (!luck) return null;
+  const label = `${d.name}: ${luck > 0 ? '+' : '−'}${Math.abs(luck)} Luck`;
+  const tone = luck > 0 ? ('luck' as const) : ('warning' as const);
+  const mod = () => ({ source: d.name, label, tone, luck });
+  return {
+    id: 'level:luck',
+    kind: 'level',
+    name: d.name,
+    hooks: { modifyScavenge: mod, modifyCraft: mod },
+  };
 }

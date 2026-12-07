@@ -6,6 +6,7 @@ import { WONDER_BY_ID } from '../../content/wonders';
 import { CONDITIONS } from '../../content/conditions';
 import { tileLabel } from '../../content/tileLabels';
 import { BALANCE } from '../../config/balance';
+import { injuryLimit } from '../../config/difficulty';
 import {
   adjacentTileIds,
   blockedByStatus,
@@ -176,7 +177,8 @@ export function timeLeft(c: ConditionInstance): string {
  * Threshold states, injuries and timed conditions, as icons on the hiker card.
  * A plain list for now: Phase 6 designs the real condition display.
  */
-export function conditionChips(h: Hiker): ConditionChip[] {
+/** `limit` is the level's injury limit (54, section 4). */
+export function conditionChips(h: Hiker, limit: number = injuryLimit({})): ConditionChip[] {
   const states = thresholdStates(h);
   const chips: ConditionChip[] = [];
   if (states.includes('famished')) {
@@ -229,7 +231,7 @@ export function conditionChips(h: Hiker): ConditionChip[] {
       key: 'injury',
       icon: 'medical',
       kind: 'injury',
-      label: `${h.injuries} ${h.injuries === 1 ? 'injury' : 'injuries'} (passes out at ${BALANCE.injuries.passOutAt})`,
+      label: `${h.injuries} ${h.injuries === 1 ? 'injury' : 'injuries'} (passes out at ${limit})`,
     });
   }
   for (const c of h.conditions) {

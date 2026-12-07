@@ -42,7 +42,7 @@ import type {
   TileId,
   TrailShop,
 } from '../types';
-import { blueprintPrice, freeItemAtShop } from './prices';
+import { blueprintPrice, freeItemAtShop, restockCost, shopPrice } from './prices';
 import {
   fromUsedOrLost,
   isAboveTier,
@@ -135,7 +135,7 @@ function extraCard(
     kind: 'blueprint',
     id,
     itemId: blueprint,
-    price: blueprintPrice(blueprint),
+    price: shopPrice(state, blueprintPrice(blueprint)),
     ...(theme.mystery ? { hidden: true } : {}),
   };
 }
@@ -326,7 +326,7 @@ function openPopupOn(
 export function validateRestockPopup(state: GameState, action: Restock): string | undefined {
   const here = openPopupOn(state, action.tileId);
   if (typeof here === 'string') return here;
-  if (state.caps < P.restock.all) return 'Not enough caps.';
+  if (state.caps < restockCost(state).all) return 'Not enough caps.';
   return undefined;
 }
 
@@ -342,12 +342,13 @@ export function applyRestockPopup(state: GameState, action: Restock): void {
   const free = shop.offers.some((o) => o.kind === 'item' && o.free && !o.sold);
   tile.shop = withRng(state, stockRng(state, popup), () => rollPopup(state, theme, free));
   popup.rolls = (popup.rolls ?? 0) + 1;
-  state.caps -= P.restock.all;
+  const all = restockCost(state).all;
+  state.caps -= all;
   pushEvent(state, {
     kind: 'popupRestock',
     themeId: theme.id,
     tileId: tile.id,
-    price: P.restock.all,
+    price: all,
   });
 }
 
@@ -356,7 +357,7 @@ export function validateRerollPopupCard(state: GameState, action: Reroll): strin
   if (typeof here === 'string') return here;
   if (!here.shop.offers.some((o) => o.id === action.offerId))
     return 'The Merchant doesn’t have that.';
-  if (state.caps < P.restock.one) return 'Not enough caps.';
+  if (state.caps < restockCost(state).one) return 'Not enough caps.';
   return undefined;
 }
 
@@ -405,12 +406,13 @@ export function applyRerollPopupCard(state: GameState, action: Reroll): void {
   if (!next) return;
   shop.offers[at] = next;
   popup.rolls = (popup.rolls ?? 0) + 1;
-  state.caps -= P.restock.one;
+  const one = restockCost(state).one;
+  state.caps -= one;
   pushEvent(state, {
     kind: 'popupRestock',
     themeId: theme.id,
     tileId: tile.id,
-    price: P.restock.one,
+    price: one,
     one: true,
   });
 }

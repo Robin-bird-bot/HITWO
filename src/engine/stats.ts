@@ -13,6 +13,7 @@
  */
 import { scoreInjury } from './score';
 import { BALANCE } from '../config/balance';
+import { injuryLimit } from '../config/difficulty';
 import {
   adjustStatChange,
   blocksInjury,
@@ -161,14 +162,15 @@ export function addInjury(
   { chosen = false }: { chosen?: boolean } = {},
 ): void {
   // Injuries stop at the one that passes a hiker out.
-  if (hiker.status === 'abandoned' || hiker.injuries >= BALANCE.injuries.passOutAt) return;
+  if (hiker.status === 'abandoned' || hiker.injuries >= injuryLimit(state)) return;
   // Something blocks it (a Star; the Hardhat), unless the hiker chose it.
   if (!chosen && blocksInjury(state, hiker, cause)) return;
   hiker.injuries += 1;
   scoreInjury(state);
   pushEvent(state, { kind: 'injury', hikerId: hiker.id, injuries: hiker.injuries, cause });
 
-  if (hiker.injuries >= BALANCE.injuries.passOutAt) passOut(state, hiker);
+  // The level's injury passes them out (54, section 4); injuries stop there.
+  if (hiker.injuries >= injuryLimit(state)) passOut(state, hiker);
 
   const floor = BALANCE.injuries.raiseStatsBelowTo;
   for (const stat of STAT_NAMES) {
@@ -185,5 +187,5 @@ export function cureInjuries(state: GameState, hiker: Hiker, n: number, cause: s
   if (healed <= 0 || hiker.status === 'abandoned') return;
   hiker.injuries -= healed;
   pushEvent(state, { kind: 'healed', hikerId: hiker.id, healed, injuries: hiker.injuries, cause });
-  if (hiker.injuries < BALANCE.injuries.passOutAt) wakeUp(state, hiker, cause);
+  if (hiker.injuries < injuryLimit(state)) wakeUp(state, hiker, cause);
 }

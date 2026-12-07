@@ -36,6 +36,7 @@ import {
   type PackingState,
   type ReelSymbol,
   type Seat,
+  type KitPicks,
 } from '../../packing/logic';
 import type { MachineView, Rect, ReelView, SkinFx, Words } from './machine';
 import { CAP_ROW } from './words';
@@ -95,8 +96,8 @@ export class PackingDirector {
   // Filler symbols streaming past while a reel spins: for show only.
   private readonly fillerRng = seedRng(Math.floor(Math.random() * 2 ** 31));
 
-  constructor(seed: number, seats: readonly Seat[]) {
-    this.state = newPacking({ seed, seats });
+  constructor(seed: number, seats: readonly Seat[], kit?: KitPicks) {
+    this.state = newPacking({ seed, seats, ...(kit ? { kit } : {}) });
     this.view = {
       // Dark until the machine lights them up.
       reels: this.state.reels.map(() => reelView(false, true)),
@@ -501,8 +502,13 @@ export class PackingDirector {
 }
 
 /** The director for one packing, started when the screen opens. */
-export function useDirector(seed: number, seats: readonly Seat[], env: DirectorEnv) {
-  const [director] = useState(() => new PackingDirector(seed, seats));
+export function useDirector(
+  seed: number,
+  seats: readonly Seat[],
+  env: DirectorEnv,
+  kit?: KitPicks,
+) {
+  const [director] = useState(() => new PackingDirector(seed, seats, kit));
   useSyncExternalStore(director.subscribe, director.snapshot, director.snapshot);
   useEffect(() => {
     director.connect(env);

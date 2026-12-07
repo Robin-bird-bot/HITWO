@@ -46,7 +46,8 @@ describe('51 §1.3: the words', () => {
   it('a row’s date, line and the board’s subtitle', () => {
     const h = pastHikeOf(summitState(), '2026-12-06T12:00:00.000Z');
     expect(pastDate(h)).toEqual({ month: 'DEC', day: 6 });
-    expect(pastLine(h)).toMatch(new RegExp(`^${h.difficulty.toUpperCase()} · 19 DAYS · `));
+    // A hike made without a level counts as Medium at full length (54, section 3.2).
+    expect(pastLine(h)).toMatch(new RegExp(`^${h.difficulty.toUpperCase()} · FULL · 19 DAYS · `));
     expect(pastSub(h)).toBe(`${h.peak.toUpperCase()} · DAY 19 · DEC 6`);
     expect(watchLabel(h)).toBe('▶ WATCH THE SUMMIT AGAIN');
     expect(canWatch(h)).toBe(true);

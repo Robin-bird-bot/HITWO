@@ -2,7 +2,7 @@
  * The shape of the whole game. Everything here is plain JSON data so a game
  * can be saved, loaded, replayed and compared in tests.
  */
-import type { DifficultyId } from '../config/difficulty';
+import type { DifficultyId, HikeLength, HikeRules } from '../config/difficulty';
 import type { StationThemeId } from './station/types';
 import type { WonderPick, WonderState } from './wonders/types';
 
@@ -2156,8 +2156,18 @@ export interface GameState {
    * the trail log says "Found …" once for each.
    */
   foundPlaces?: string[];
-  /** The difficulty (Phase 10.6): always Medium for now; the debug panel can switch it. */
+  /**
+   * The level (54-difficulty-storm-and-food.md, section 2), picked on How
+   * Hard?. Missing: Medium's dials (a hike made without a level). The debug
+   * panel can switch it.
+   */
   difficulty?: DifficultyId;
+  /** 2 biomes or 3 (54, section 3.1), saved when the hike is made. */
+  length: HikeLength;
+  /** Each biome's middle rows (54, section 2), saved when the hike is made. */
+  sectionRows: number;
+  /** The rules the hike carries from its level (54, section 6.1), saved when it's made. */
+  rules: HikeRules;
   /** A Present opened by a Choosy hiker: the items to pick 1 from. Everything else waits for it. */
   presentPick?: PresentPick;
   /** Reward crates after a passed challenge space (49, section 6). Everything else waits for them. */

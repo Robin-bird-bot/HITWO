@@ -283,6 +283,17 @@
     opacity 0.1s;
 }
 
+/* The full-length bonus, under the rows (54, section 3.2): shown with the overall. */
+.bonus {
+  margin-top: 12px;
+  color: #e9b44c;
+  font: 400 22px var(--font-pixel);
+  letter-spacing: 2px;
+  text-align: right;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
 .partial {
   margin: 10px 0 0;
   color: rgba(255, 246, 228, 0.65);

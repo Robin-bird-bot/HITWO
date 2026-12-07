@@ -227,8 +227,6 @@ export const BALANCE = {
   },
 
   injuries: {
-    /** The 3rd injury passes a hiker out. TODO(wyatt): injuries stop there, so a passed-out hiker gains no more. */
-    passOutAt: 3,
     /** Stats that give an injury when they hit 0 (Wyatt, Nov 5: not Morale, which stops at 0). */
     fromStats: ['energy', 'appetite'] as StatName[],
     /** Gaining an injury raises each stat below this back up to it. */
@@ -664,8 +662,9 @@ export const BALANCE = {
     /**
      * How long a run should take, in minutes of play (29-core-loop.md,
      * section 9; Wyatt: "Easy about 30–45 minutes, Medium about an hour").
-     * The debug panel shows it next to the run clock. Hard and Nightmare
-     * have none yet. TODO(wyatt): [30–45], [55–65].
+     * The debug panel shows it next to the run clock. At normal length only
+     * (54, section 3.1); full length, Hard and Black Diamond have none yet.
+     * TODO(wyatt): [30–45], [55–65].
      */
     targetMinutes: { easy: [30, 45], medium: [55, 65] } as Partial<
       Record<DifficultyId, readonly [number, number]>
@@ -1062,11 +1061,13 @@ export const BALANCE = {
     /**
      * Which tier a challenge gets (15-challenge-tiers.md, Nov 25): each
      * challenge rolls its tier from its biome's table (Biome 1, 2, 3) when
-     * it's placed, as [tier, weight] pairs. Normal is used on Easy, Medium
-     * and Hard; Nightmare climbs from III to V. Hard, Random tiers and Boss
-     * Rush are written down for later and not used yet (Boss Rush: every
-     * challenge a Dodge fight, its tiers climbing from I to V by the end).
-     * TODO(wyatt): every percentage is a first guess.
+     * it's placed, as [tier, weight] pairs. Normal is used at every level,
+     * with the level's offset on top and Black Diamond always Tier V
+     * (54-difficulty-storm-and-food.md, section 2; `difficulty.ts`). The
+     * `nightmare` and `hard` tables are unused now, kept as written; Random
+     * tiers and Boss Rush are written down for later and not used yet (Boss
+     * Rush: every challenge a Dodge fight, its tiers climbing from I to V by
+     * the end). TODO(wyatt): every percentage is a first guess.
      */
     tierTables: {
       normal: [
@@ -1083,6 +1084,7 @@ export const BALANCE = {
           [4, 25],
         ],
       ],
+      // Unused (54, section 2): Black Diamond is always Tier V.
       nightmare: [
         [
           [3, 80],
@@ -1097,7 +1099,7 @@ export const BALANCE = {
           [4, 25],
         ],
       ],
-      // Later: Hard is Normal with a rare Tier V in Biome 3.
+      // Unused (54, section 2): Hard is Normal plus one tier.
       hard: [
         [
           [1, 80],
@@ -2485,10 +2487,18 @@ export const BALANCE = {
     /** Challenges: pass rate × Z, Z = faced ÷ the straight route's challenges, at most ×2. */
     challenges: { zCap: 2, perfect: 1.6, plus: 1.9 },
     /**
-     * Caps (53-dec-7, section 5): P is `perRow` a trail row, at most `max`;
-     * P+ is `plus` × P. The packing machine's caps count. TODO(wyatt): [1.33], [20], [1.3].
+     * Caps (53-dec-7, section 5): P is `perRow` a trail row, at most `max` for
+     * the hike's biomes (54, section 3.2: [14] for two, [20] for three); P+ is
+     * `plus` × P. The packing machine's caps count. TODO(wyatt): [1.33], [14],
+     * [20], [1.3].
      */
-    caps: { perRow: 1.33, max: 20, plus: 1.3 },
+    caps: { perRow: 1.33, max: { 2: 14, 3: 20 } as Readonly<Record<number, number>>, plus: 1.3 },
+    /**
+     * An Easy or Medium hike at full length adds this to the overall average
+     * at the summit (54, section 3.2): it can lift a letter, at most A+, and
+     * never makes a P. TODO(wyatt): [5].
+     */
+    fullLengthBonus: 5,
     crafted: { perfect: 1, plus: 1.4 },
     /** Party level: perfect at 2/3 of the rows, P+ two levels past it. */
     level: { perfect: 2 / 3, plusExtra: 2 },

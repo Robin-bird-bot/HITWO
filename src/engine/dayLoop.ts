@@ -17,6 +17,7 @@ import { openNext } from './challenges/reveal';
 import { runNightEvent } from './night/nightEvents';
 import { checkTrials } from './challenges/trials';
 import { BALANCE } from '../config/balance';
+import { difficultyOf } from '../config/difficulty';
 import { recoverOvernight } from './abundance';
 import { tickConditions } from './conditions';
 import {
@@ -54,6 +55,7 @@ export function endPhase(state: GameState): void {
   }
   // Conditions that act each phase (Soaked, Allergies, Burning cooling off), then the tick.
   for (const h of state.hikers) if (h.status === 'active') firePhaseEnd(state, h, state.phase);
+  levelAppetite(state);
   tickConditions(state, 'phases');
   // Items used "this phase" stop working.
   tickBoosts(state, 'phases');
@@ -69,6 +71,21 @@ export function endPhase(state: GameState): void {
   } else {
     campStep(state);
     startNewDay(state);
+  }
+}
+
+/**
+ * Black Diamond (54-difficulty-storm-and-food.md, section 2): every hiker
+ * loses the level's Appetite at the end of every phase, through the usual
+ * stat change (0 gives an injury; a Plush hiker loses Stuffing). Passed-out
+ * hikers follow the camp-drain rule.
+ */
+function levelAppetite(state: GameState): void {
+  const d = difficultyOf(state);
+  if (d.appetitePerPhase <= 0) return;
+  for (const h of state.hikers) {
+    // The cause is the level's name: the log reads "Black Diamond: −1 Appetite."
+    if (takesCampDrains(h)) changeStat(state, h, 'appetite', -d.appetitePerPhase, d.name);
   }
 }
 

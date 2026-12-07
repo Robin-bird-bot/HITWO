@@ -201,10 +201,16 @@ function Board({ hike, onWatch }: { hike: PastHike; onWatch(): void }) {
           </div>
         ))}
       </div>
+      {hike.card.bonus ? (
+        <div className={styles.bonus}>FULL LENGTH +{Math.round(hike.card.bonus)}</div>
+      ) : null}
       <div className={styles.ov}>
         <div>
           <b>{hike.summit ? 'OVERALL' : 'FINAL GRADE'}</b>
-          <small>ON {hike.difficulty.toUpperCase()}</small>
+          <small>
+            ON {hike.difficulty.toUpperCase()}
+            {hike.fullLength ? ' · FULL LENGTH' : ''}
+          </small>
         </div>
         <Grade letter={hike.card.overall} abandoned={!hike.summit} size="big" />
       </div>

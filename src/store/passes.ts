@@ -8,7 +8,12 @@
  * in try/catch, so a private window or full storage never crashes the game.
  */
 import { BALANCE } from '../config/balance';
-import type { DifficultyId } from '../config/difficulty';
+import {
+  DIFFICULTY_IDS,
+  readDifficulty,
+  type DifficultyId,
+  type HikeLength,
+} from '../config/difficulty';
 import { BIOME_IDS } from '../content/biomes';
 import { PATCHES, type PatchId } from '../content/patches';
 import { openHikerIds } from '../content/hikerLocks';
@@ -46,8 +51,10 @@ export type { PatchId };
 export interface SlotInfo {
   /** More modes later. */
   mode: 'standard';
-  /** Medium until the Standard window (section 12). */
+  /** The hike's level (54, section 5.5). */
   difficulty: DifficultyId;
+  /** 2 biomes or 3 (missing on older slots: full). */
+  length?: HikeLength;
   /** ISO date. */
   started: string;
   seed: number;
@@ -57,14 +64,30 @@ export interface SlotInfo {
   recorded: boolean;
 }
 
+/** A best score: the overall's average and its letter. */
+export interface Best {
+  average: number;
+  letter: string;
+}
+
+/** The best for each level and length. */
+export type BestBy = Partial<Record<DifficultyId, Partial<Record<HikeLength, Best>>>>;
+
 export interface PassRecord {
   /** Hikes started. */
   hikes: number;
   /** Hikes that ended: the summit, or abandoned. */
   finished: number;
   summits: number;
-  /** The best finished hike, by its score's average. */
-  best: { average: number; letter: string } | null;
+  /** The best finished hike, by its score's average (any level: the older screens' best). */
+  best: Best | null;
+  /**
+   * The best finished hike for each level and length (54, section 3.2).
+   * Passes from before levels: from their Past Hikes.
+   */
+  bestBy: BestBy;
+  /** Summits by level (54, section 5.5). Passes from before levels: from their Past Hikes. */
+  summitsBy: Partial<Record<DifficultyId, number>>;
   /** Every biome a hike of this pass has reached. */
   biomes: BiomeId[];
   lastBiome: BiomeId | null;
@@ -199,12 +222,63 @@ function slotInfoFrom(v: unknown): SlotInfo | null {
   if (!isRecord(v)) return null;
   return {
     mode: 'standard',
-    difficulty: (str(v.difficulty) as DifficultyId | null) ?? 'medium',
+    difficulty: readDifficulty(v.difficulty),
+    ...(v.length === 'normal' || v.length === 'full' ? { length: v.length } : {}),
     started: str(v.started) ?? new Date(0).toISOString(),
     seed: num(v.seed),
     over: v.over === true,
     recorded: v.recorded === true,
   };
+}
+
+const LENGTHS: readonly HikeLength[] = ['normal', 'full'];
+
+function readBest(v: unknown): Best | null {
+  return isRecord(v) && typeof v.average === 'number' && typeof v.letter === 'string'
+    ? { average: v.average, letter: v.letter }
+    : null;
+}
+
+function readBestBy(v: Record<string, unknown>): BestBy {
+  const out: BestBy = {};
+  for (const id of DIFFICULTY_IDS) {
+    const by = v[id];
+    if (!isRecord(by)) continue;
+    for (const length of LENGTHS) {
+      const best = readBest(by[length]);
+      if (best) out[id] = { ...out[id], [length]: best };
+    }
+  }
+  return out;
+}
+
+function readSummitsBy(v: Record<string, unknown>): Partial<Record<DifficultyId, number>> {
+  const out: Partial<Record<DifficultyId, number>> = {};
+  for (const id of DIFFICULTY_IDS) if (num(v[id]) > 0) out[id] = Math.round(num(v[id]));
+  return out;
+}
+
+/** A best with this hike, if it's better (a higher average). */
+export function betterBest(best: Best | null | undefined, average: number, letter: string): Best {
+  return !best || average > best.average ? { average, letter } : best;
+}
+
+/** Bests by level and length, from Past Hikes (a pass from before levels). */
+export function bestByOf(hikes: readonly PastHike[]): BestBy {
+  const out: BestBy = {};
+  for (const h of hikes) {
+    const by = out[h.level] ?? {};
+    by[h.length] = betterBest(by[h.length], h.card.average, h.card.overall);
+    out[h.level] = by;
+  }
+  return out;
+}
+
+/** Summits by level, from Past Hikes (a pass from before levels). */
+export function summitsByOf(hikes: readonly PastHike[]): Partial<Record<DifficultyId, number>> {
+  const out: Partial<Record<DifficultyId, number>> = {};
+  for (const h of hikes) if (h.summit) out[h.level] = (out[h.level] ?? 0) + 1;
+  return out;
 }
 
 /**
@@ -221,6 +295,7 @@ export function normalizePass(v: unknown): TrailPass | null {
   const best = isRecord(r.best) ? r.best : null;
   const slots = Array.isArray(v.slots) ? v.slots : [];
   const caps = isRecord(v.caps) ? v.caps : {};
+  const pastHikes = readPastHikes(r.pastHikes);
   return {
     id,
     no: Math.max(1, Math.round(num(v.no, 1))),
@@ -262,7 +337,10 @@ export function normalizePass(v: unknown): TrailPass | null {
       // Passes from before the Gallery's own mode have picked nobody yet.
       galleryHikers: readGalleryHikers(r.galleryHikers),
       // Passes from before Past Hikes have none.
-      pastHikes: readPastHikes(r.pastHikes),
+      pastHikes,
+      // Passes from before levels: their Past Hikes say.
+      bestBy: isRecord(r.bestBy) ? readBestBy(r.bestBy) : bestByOf(pastHikes),
+      summitsBy: isRecord(r.summitsBy) ? readSummitsBy(r.summitsBy) : summitsByOf(pastHikes),
     },
     caps: { gold: num(caps.gold), prism: num(caps.prism) },
     patches: Array.isArray(v.patches)
@@ -353,6 +431,8 @@ const freshRecord = (): PassRecord => ({
   tutorials: [],
   galleryHikers: [],
   pastHikes: [],
+  bestBy: {},
+  summitsBy: {},
 });
 
 export type PassResult =
@@ -483,6 +563,7 @@ export function writeSlotText(
 export const slotInfoFor = (state: GameState, started: string): SlotInfo => ({
   mode: 'standard',
   difficulty: state.difficulty ?? 'medium',
+  length: state.length,
   started,
   seed: state.seed,
   over: isHikeOver(state),
@@ -545,10 +626,17 @@ export function recordEnd(
   const info = pass.slots[slot];
   if (!info || info.recorded || !isHikeOver(state)) return pass;
   const score = hikeScore(state);
-  const best =
-    !pass.record.best || score.average > pass.record.best.average
-      ? { average: score.average, letter: score.overall }
-      : pass.record.best;
+  const best = betterBest(pass.record.best, score.average, score.overall);
+  // By level and length too (54, section 3.2).
+  const level = state.difficulty ?? 'medium';
+  const by = pass.record.bestBy[level] ?? {};
+  const bestBy: BestBy = {
+    ...pass.record.bestBy,
+    [level]: { ...by, [state.length]: betterBest(by[state.length], score.average, score.overall) },
+  };
+  const summitsBy = state.summit
+    ? { ...pass.record.summitsBy, [level]: (pass.record.summitsBy[level] ?? 0) + 1 }
+    : pass.record.summitsBy;
   const biomes = [...pass.record.biomes];
   for (const b of biomesReached(state)) if (!biomes.includes(b)) biomes.push(b);
   return earnPatches({
@@ -559,6 +647,8 @@ export function recordEnd(
       finished: pass.record.finished + 1,
       summits: pass.record.summits + (state.summit ? 1 : 0),
       best,
+      bestBy,
+      summitsBy,
       biomes,
       lastBiome: state.section.biome,
       pastHikes: addPastHike(pass.record.pastHikes, pastHikeOf(state, now)),

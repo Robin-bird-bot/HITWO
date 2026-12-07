@@ -25,6 +25,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
+import { injuryLimit } from '../../config/difficulty';
 import { hikerColor } from '../../content/characters';
 import { ITEMS } from '../../content';
 import { moraleForecast, type GameState, type Hiker, type HikerId } from '../../engine';
@@ -275,9 +276,10 @@ function Frame({
           <span className={styles.name}>{h.name.toUpperCase()}</span>
           <span
             className={styles.injuries}
-            title={`Injuries: ${h.injuries} of ${BALANCE.injuries.passOutAt}`}
+            title={`Injuries: ${h.injuries} of ${injuryLimit(state)}`}
           >
-            {Array.from({ length: BALANCE.injuries.passOutAt }, (_, i) => (
+            {/* One pip for each injury up to the level's limit (54, section 4). */}
+            {Array.from({ length: injuryLimit(state) }, (_, i) => (
               <i key={i} data-on={i < h.injuries || undefined} />
             ))}
           </span>

@@ -16,7 +16,7 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useOpenSound } from '../../audio/uiSounds';
 import { ASSETS } from '../../config/assets';
-import { BALANCE } from '../../config/balance';
+import { restockCost } from '../../engine/station/prices';
 import { ITEMS } from '../../content';
 import { hikerColor } from '../../content/characters';
 import { STATION_THEME_BY_ID } from '../../content/stations';
@@ -226,7 +226,7 @@ function PopupStall({
   const color = theme.popup.color;
   const cream = '#F3E2C0';
   const keeper = theme.shopkeeper;
-  const cost = BALANCE.station.popup.restock;
+  const cost = restockCost(state);
   // Room for every good on the table: the sell crate at the left end, the caps tin at the right.
   const pitch = Math.min(206, Math.floor(770 / Math.max(1, shown.length)));
   /** New stock, or why not: the purse is short. */
@@ -494,9 +494,9 @@ function PopupGood({
       <button
         type="button"
         className={styles.reroll}
-        data-short={state.caps < BALANCE.station.popup.restock.one || undefined}
-        aria-label={`${goodLabel(good)}: ${popupRerollTip(BALANCE.station.popup.restock.one)}`}
-        title={popupRerollTip(BALANCE.station.popup.restock.one)}
+        data-short={state.caps < restockCost(state).one || undefined}
+        aria-label={`${goodLabel(good)}: ${popupRerollTip(restockCost(state).one)}`}
+        title={popupRerollTip(restockCost(state).one)}
         onClick={onReroll}
       >
         <Icon name="refresh" size={16} />

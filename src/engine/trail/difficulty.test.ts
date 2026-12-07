@@ -44,29 +44,51 @@ describe('challenge density', () => {
     });
   }
 
-  it('about half the plain tiles hold a challenge at every difficulty, and none an opportunity (29, section 5)', () => {
+  it('each level’s share of challenge tiles (54, section 2), and no opportunities yet', () => {
+    expect(DIFFICULTY_IDS.map((id) => DIFFICULTY[id].challengeShare)).toEqual([0.4, 0.5, 0.7, 1]);
     for (const id of DIFFICULTY_IDS) {
-      expect(DIFFICULTY[id]).toMatchObject({ challengeShare: 0.5, opportunitiesPerSection: 0 });
+      expect(DIFFICULTY[id].opportunitiesPerSection).toBe(0);
       for (const seed of SEEDS) {
         const s = generateSection(seedRng(seed), { biome: 'meadow', tier: 1, difficulty: id });
         const plain = plainOf(s);
         const share = plain.filter(isChallengeTile).length / plain.length;
-        expect(Math.abs(share - 0.5), `${id} ${seed}`).toBeLessThanOrEqual(
-          0.5 / plain.length + 1e-9,
-        );
+        expect(
+          Math.abs(share - DIFFICULTY[id].challengeShare),
+          `${id} ${seed}`,
+        ).toBeLessThanOrEqual(0.5 / plain.length + 1e-9);
         expect(plain.some((t) => t.opportunity)).toBe(false);
       }
     }
   });
 
-  it('sections get longer on harder settings', () => {
-    expect(middleRowsFor('easy')).toBeLessThan(middleRowsFor('medium'));
-    expect(middleRowsFor('hard')).toBeGreaterThan(middleRowsFor('medium'));
+  it('Black Diamond: every plain tile is a challenge', () => {
+    for (const seed of SEEDS) {
+      const s = generateSection(seedRng(seed), {
+        biome: 'meadow',
+        tier: 1,
+        difficulty: 'blackDiamond',
+      });
+      expect(plainOf(s).every(isChallengeTile)).toBe(true);
+    }
+  });
+
+  it('middle rows by level: Easy 5, Medium 7, Hard 6, Black Diamond 7 (54, section 2)', () => {
+    expect(DIFFICULTY_IDS.map((id) => middleRowsFor(id))).toEqual([5, 7, 6, 7]);
+    // Without a level (tests, the debug map): the classic 5.
+    expect(middleRowsFor()).toBe(5);
     for (const id of DIFFICULTY_IDS) {
       const s = generateSection(seedRng(5), { biome: 'meadow', tier: 1, difficulty: id });
       const lastRow = Math.max(...Object.values(s.tiles).map((t) => t.row));
       expect(lastRow - 1).toBe(middleRowsFor(id));
     }
+    // A hike's saved rows win over its level's.
+    const s = generateSection(seedRng(5), {
+      biome: 'meadow',
+      tier: 1,
+      difficulty: 'medium',
+      rows: 5,
+    });
+    expect(Math.max(...Object.values(s.tiles).map((t) => t.row)) - 1).toBe(5);
   });
 
   it(`spreads challenges out: on Medium, no more than ${MAX_CHALLENGES_IN_A_ROW} in a row along a path`, () => {

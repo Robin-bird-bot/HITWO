@@ -131,6 +131,8 @@ export interface PackingState {
   reels: Reel[];
   /** Items the party still takes. */
   picksLeft: number;
+  /** The hike's level packing, for the plate's line (missing: as usual). */
+  kit?: KitPicks;
   respins: number;
   /** The next spin costs nothing: the first of a step or a turn, and Second Wind's. */
   freeSpin: boolean;
@@ -164,12 +166,24 @@ export const FORCE_BUNDLES: readonly { id: ForceSpin; label: string }[] = [
 /** Mixed into the run's seed for packing's own stream. */
 const STREAM = 0x9ac4ed;
 
+/** The level's packing (54-difficulty-storm-and-food.md, section 2): items added, and the most. */
+export interface KitPicks {
+  add: number;
+  max: number | null;
+  /** The level's name, for the plate's line ("EASY"). */
+  level?: string;
+}
+
 /**
  * Items the party takes: 2 plus 1 per hiker (Wyatt), from 3 for 1 hiker to 8
- * for 6, plus any extras (Packed Toolbox picked at the start: +2).
+ * for 6, plus any extras (Packed Toolbox picked at the start: +2), plus the
+ * level's (Easy +1). Black Diamond's most (3) counts the extras too (Claude's
+ * call: "at most 3 items, whatever the party size").
  */
-export const picksFor = (hikers: number, extra = 0): number =>
-  P.picks.base + P.picks.perHiker * hikers + extra;
+export const picksFor = (hikers: number, extra = 0, kit?: KitPicks): number => {
+  const n = P.picks.base + P.picks.perHiker * hikers + extra + (kit?.add ?? 0);
+  return kit?.max != null ? Math.min(kit.max, n) : n;
+};
 
 /** Free bag slots a seat has before packing. */
 const roomOf = (seat: Seat): number => Math.max(0, seat.bagSlots - seat.start.length);
@@ -246,10 +260,12 @@ const freshReels = (n: number): Reel[] =>
 export interface NewPacking {
   seed: number;
   seats: readonly Seat[];
+  /** The level's packing (Easy +1 item; Black Diamond at most 3). */
+  kit?: KitPicks;
 }
 
 /** The machine before its first spin: 5 lit reels, the first spin free. */
-export function newPacking({ seed, seats }: NewPacking): PackingState {
+export function newPacking({ seed, seats, kit }: NewPacking): PackingState {
   const room = seats.reduce((sum, seat) => sum + roomOf(seat), 0);
   return {
     rng: seedRng((seed ^ STREAM) >>> 0),
@@ -262,9 +278,11 @@ export function newPacking({ seed, seats }: NewPacking): PackingState {
       picksFor(
         seats.length,
         seats.reduce((sum, seat) => sum + (seat.extraPicks ?? 0), 0),
+        kit,
       ),
       room,
     ),
+    ...(kit && (kit.add || kit.max != null) ? { kit } : {}),
     respins: P.itemRespins,
     freeSpin: true,
     jackpotOpen: false,

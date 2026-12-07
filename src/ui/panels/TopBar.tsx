@@ -41,12 +41,14 @@ import { usePanelCollapsed } from './panelState';
 import panel from './Panel.module.css';
 import styles from './TopBar.module.css';
 import { BIOMES } from '../../content/biomes';
+import { runBiomes } from '../../engine/run';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
-const SECTIONS = 3;
 
 export function BiomeCard({ state }: { state: GameState }) {
   const { biome, tier } = state.section;
+  // 2 or 3 biomes (54, section 3.1).
+  const sections = runBiomes(state).length;
   return (
     <Panel
       id="biome"
@@ -59,13 +61,13 @@ export function BiomeCard({ state }: { state: GameState }) {
       <div className={styles.biomeRow}>
         <span className={styles.biome}>{BIOMES[biome].caps}</span>
         <div className={styles.dashes} aria-hidden="true">
-          {Array.from({ length: SECTIONS }, (_, i) => (
+          {Array.from({ length: sections }, (_, i) => (
             <span key={i} data-done={i <= state.sectionIndex} />
           ))}
         </div>
       </div>
       <span className={styles.small}>
-        Section {state.sectionIndex + 1} of {SECTIONS} · Tier {ROMAN[tier - 1] ?? tier}
+        Section {state.sectionIndex + 1} of {sections} · Tier {ROMAN[tier - 1] ?? tier}
       </span>
     </Panel>
   );

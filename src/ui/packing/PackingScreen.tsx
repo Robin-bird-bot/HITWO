@@ -26,6 +26,7 @@ import {
   type ForceSpin,
   type Packed,
   type ReelSymbol,
+  type KitPicks,
 } from '../../packing/logic';
 import { seatsFor } from '../../packing/seats';
 import { useReducedMotion } from '../app/useReducedMotion';
@@ -82,9 +83,12 @@ export function PackingScreen({
   onTitle,
   onDone,
   look: fixedLook,
+  levelKit,
 }: {
   seed: number;
   hikers: readonly HikerSetup[];
+  /** The hike's level packing (54, section 2): Easy +1 item, Black Diamond at most 3. */
+  levelKit?: KitPicks;
   onBack(): void;
   onTitle(): void;
   onDone(packed: Packed[]): void;
@@ -144,22 +148,27 @@ export function PackingScreen({
     reduced,
   };
 
-  const director = useDirector(seed, seats, {
-    fx: () => fxRef.current,
-    slotRect(hiker, slot, bundle) {
-      const el = find(
-        `[data-hiker="${hiker}"] ${bundle ? `[data-bundle-slot="${slot}"]` : `[data-slot="${slot}"]`}`,
-      );
-      return el ? rectOf(el) : null;
+  const director = useDirector(
+    seed,
+    seats,
+    {
+      fx: () => fxRef.current,
+      slotRect(hiker, slot, bundle) {
+        const el = find(
+          `[data-hiker="${hiker}"] ${bundle ? `[data-bundle-slot="${slot}"]` : `[data-slot="${slot}"]`}`,
+        );
+        return el ? rectOf(el) : null;
+      },
+      onDone,
+      takeForce() {
+        const f = force.current;
+        force.current = null;
+        if (f) setForced(null);
+        return f;
+      },
     },
-    onDone,
-    takeForce() {
-      const f = force.current;
-      force.current = null;
-      if (f) setForced(null);
-      return f;
-    },
-  });
+    levelKit,
+  );
   const { state, view } = director;
 
   useEffect(() => {

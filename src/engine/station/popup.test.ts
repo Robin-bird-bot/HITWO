@@ -31,8 +31,11 @@ function toDay(s: GameState, day: number): void {
 }
 
 describe('51 §2.2: one per biome', () => {
-  it('every difficulty has it on', () => {
-    for (const d of Object.values(DIFFICULTY)) expect(d.merchantEachBiome).toBe(true);
+  it('every level has it on but Black Diamond (54, section 2: no Merchant to count on)', () => {
+    expect(DIFFICULTY.easy.merchantEachBiome).toBe(true);
+    expect(DIFFICULTY.medium.merchantEachBiome).toBe(true);
+    expect(DIFFICULTY.hard.merchantEachBiome).toBe(true);
+    expect(DIFFICULTY.blackDiamond.merchantEachBiome).toBe(false);
   });
 
   it('every new hike’s first biome has one, on a middle tile with nothing else', () => {

@@ -247,6 +247,14 @@
 .r i[data-penalty] {
   color: #b5533c;
 }
+/* The full-length bonus, under the rows (54, section 3.2). */
+.bonus {
+  margin-top: 10px;
+  color: #a8741c;
+  font: 400 18px var(--font-pixel);
+  letter-spacing: 2px;
+  text-align: right;
+}
 .ov {
   display: flex;
   align-items: center;
