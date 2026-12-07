@@ -1,22 +1,32 @@
 /**
  * Bountiful and Train! after the Dec 7 review (53-dec-7-fixes-games-and-dodge-weather.md,
- * sections 10 and 12): a ranger's beam only while the ranger is in the
- * hiker's own light, BOO! still under reduced motion, the hiker's line of
+ * sections 10 and 12): a ranger, and its beam, only while the ranger is in
+ * the hiker's own light (Wyatt, Dec 7), BOO! still under reduced motion, the hiker's line of
  * sight kept while they stand still, and the phone Pad clear of the tracks.
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../config/balance';
 import { newAbandoned } from '../../../minigames/abandonedStation/logic';
+import { POPUPS } from '../../../minigames/popups';
 import { sightPolygon } from '../../../minigames/station/sight';
 import trainSource from '../lanes/Train.tsx?raw';
 import source from './AbandonedStation.tsx?raw';
 
-describe('53 §10: the rangers’ beams', () => {
-  it('only rangers in the hiker’s own light shine a beam', () => {
-    const at = source.indexOf('lights={game.rangers');
-    expect(at).toBeGreaterThan(-1);
-    expect(source.slice(at, at + 120)).toContain(
-      '.filter((r) => lit(game.plan, game.pos, game.facing, r.pos))',
+describe('53 §10: the rangers and their beams', () => {
+  it('only rangers in the hiker’s own light are drawn, beam and all (Wyatt, Dec 7)', () => {
+    expect(source).toContain(
+      'const seen = game.rangers.filter((r) => lit(game.plan, game.pos, game.facing, r.pos));',
+    );
+    expect(source).toContain('lights={seen.map((r) => ({');
+    expect(source).toContain('{seen.map((r, k) => {');
+    // Nothing else draws the rangers.
+    expect(source).not.toContain('game.rangers.map(');
+  });
+
+  it('the rule line says so', () => {
+    const rules = POPUPS.abandonedStation!.rules({ tier: 3 });
+    expect(JSON.stringify(rules)).toContain(
+      'Rangers patrol with flashlights. They show only in your light.',
     );
   });
 

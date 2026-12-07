@@ -7,8 +7,9 @@
  * in reach. Search before time runs out.
  *
  * Rangers carry flashlights: their beams light the dark like the headlamp,
- * but only where the hiker could see (53, section 10); a ranger always shows
- * as a dim shape. One that reaches the hiker kicks them out. Ghosts show
+ * but only where the hiker could see (53, section 10). A ranger shows only
+ * in the hiker's own light (Wyatt, Dec 7), beam and all. One that reaches the
+ * hiker kicks them out. Ghosts show
  * only in the light: a red ring fills while one is lit, and when it's full
  * the ghost wails and takes time off the clock. Haunted boxes shake in the
  * light; opening one says BOO! and takes time.
@@ -182,6 +183,8 @@ export function AbandonedStation({
   const ghostFrame = Math.floor(game.time / 0.4) % 2 === 0 ? 'ghost-1.png' : 'ghost-2.png';
   const lostTime = game.events.filter((e) => e.kind === 'ghost' && game.time - e.at < 1.4);
   const boos = game.events.filter((e) => e.kind === 'boo' && game.time - e.at < BOO_SEC);
+  // The rangers the hiker can see: only those in their own light (Wyatt, Dec 7).
+  const seen = game.rangers.filter((r) => lit(game.plan, game.pos, game.facing, r.pos));
 
   return (
     <GameShell
@@ -224,14 +227,12 @@ export function AbandonedStation({
           searched={game.searched}
           pose={walking ? (Math.floor(game.time * 8) % 2 ? 'walk1' : 'walk2') : 'stand'}
           // A ranger's beam shows only while the ranger is in the hiker's own
-          // light (53, section 10); one out of it is just the dim shape.
-          lights={game.rangers
-            .filter((r) => lit(game.plan, game.pos, game.facing, r.pos))
-            .map((r) => ({
-              points: rangerBeam(game.plan, r),
-              tint: r.mode === 'chase' ? RED : g(9),
-              opacity: r.mode === 'chase' ? 0.2 : 0.08,
-            }))}
+          // light (53, section 10); one out of it isn't drawn at all.
+          lights={seen.map((r) => ({
+            points: rangerBeam(game.plan, r),
+            tint: r.mode === 'chase' ? RED : g(9),
+            opacity: r.mode === 'chase' ? 0.2 : 0.08,
+          }))}
           shaking={{ ids: shaking(game), t: reduced ? 0 : game.time }}
           lit={
             <>
@@ -270,8 +271,8 @@ export function AbandonedStation({
           }
           over={
             <>
-              {/* Rangers always show as a dim shape (their beams light the dark, above). */}
-              {game.rangers.map((r, k) => {
+              {/* Rangers show only in the hiker's light (Wyatt, Dec 7); their beams light the dark, above. */}
+              {seen.map((r, k) => {
                 const x = sx(r.pos.x);
                 const y = sy(r.pos.y);
                 const chasing = r.mode === 'chase';
