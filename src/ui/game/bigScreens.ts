@@ -50,3 +50,31 @@ export function dueAfterStation(state: GameState): DueScreen {
   if (unseenLevel(state)) return 'recap';
   return null;
 }
+
+/**
+ * The spotlight that changes the screen (35-ui-overhaul.md, section 10):
+ * Rest & Go's (the next biome), checking in at a station, or any other
+ * (back to the map, or the hike's end). None while one is running or a
+ * check-in waits for what it found. A change asked for while one runs is
+ * made once it's done (the screen asks again then), so a hike that ends
+ * during a spotlight still gets its end screen.
+ */
+export type ScreenChange = 'section' | 'station' | 'screen';
+
+export function screenChange(s: {
+  /** What the game says should fill the screen. */
+  target: ScreenView;
+  /** What fills it now. */
+  view: ScreenView;
+  /** The game is on a biome the screen hasn't shown yet (Rest & Go). */
+  newSection: boolean;
+  /** A spotlight is running. */
+  changing: boolean;
+  /** A check-in waits for a level-up or picks to close. */
+  holdCheckIn: boolean;
+}): ScreenChange | null {
+  if (s.changing || (s.target === s.view && !s.newSection)) return null;
+  if (s.target === 'station' && s.holdCheckIn) return null;
+  if (s.newSection) return 'section';
+  return s.target === 'station' ? 'station' : 'screen';
+}

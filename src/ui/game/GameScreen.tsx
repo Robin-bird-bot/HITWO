@@ -195,7 +195,13 @@ import { NightEventWindow, type NightEventShown } from '../night/NightEventWindo
 import { NightCamp } from '../night/NightCamp';
 import { LoadingScreen } from '../loading/LoadingScreen';
 import { spotlight, spotlightView, stageToClient, type Point } from '../transition/transition';
-import { canOpenBigScreen, dueAfterStation, dueBeforeCheckIn, type ScreenView } from './bigScreens';
+import {
+  canOpenBigScreen,
+  dueAfterStation,
+  dueBeforeCheckIn,
+  screenChange,
+  type ScreenView,
+} from './bigScreens';
 import { NextStepButton } from './NextStepButton';
 import { EncounterButtons } from './EncounterButtons';
 import { encountersFor } from './encounters';
@@ -1454,16 +1460,25 @@ export function GameScreen({
     };
   });
   const changing = useRef(false);
+  // Each spotlight's end, so the screen asks again: the game may have moved on
+  // while it ran (the hike ended during Rest & Go's), and nothing else would.
+  const [settled, setSettled] = useState(0);
   useEffect(() => {
-    const newSection = state.sectionIndex !== shownSection;
-    if (changing.current || (target === view && !newSection)) return;
-    // A check-in waits for the level-up (or picks) it found to close.
-    if (target === 'station' && holdCheckIn) return;
+    const change = screenChange({
+      target,
+      view,
+      newSection: state.sectionIndex !== shownSection,
+      changing: changing.current,
+      // A check-in waits for the level-up (or picks) it found to close.
+      holdCheckIn,
+    });
+    if (!change) return;
     changing.current = true;
     const done = () => {
       changing.current = false;
+      setSettled((n) => n + 1);
     };
-    if (newSection) {
+    if (change === 'section') {
       // Rest & Go: the station closes, the next biome loads, then its map opens.
       const biome = state.section.biome;
       spotlight({
@@ -1474,7 +1489,7 @@ export function GameScreen({
           setLoadingBiome(biome);
         },
       }).finally(done);
-    } else if (target === 'station') {
+    } else if (change === 'station') {
       const theme = state.station ? STATION_THEME_BY_ID[state.station.themeId] : undefined;
       spotlight({
         from: partyPoint.current(),
@@ -1487,7 +1502,15 @@ export function GameScreen({
     } else {
       spotlight({
         from: view === 'map' ? partyPoint.current() : null,
-        change: () => setView(target),
+        change: () => {
+          setView(target);
+          // A hike that ended during Rest & Go's spotlight: no next biome to
+          // load, and no new day's weather to read.
+          if (target === 'over') {
+            setLoadingBiome(null);
+            setWeatherShown(null);
+          }
+        },
         ...(target === 'map' ? { to: () => partyPoint.current() } : {}),
       }).finally(done);
     }
@@ -1499,6 +1522,8 @@ export function GameScreen({
     state.section.biome,
     state.station,
     holdCheckIn,
+    settled,
+    setWeatherShown,
   ]);
   const stationShown = view === 'station' ? (state.station ? state : stationState) : null;
 
