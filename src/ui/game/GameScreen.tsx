@@ -200,6 +200,7 @@ import {
   dueAfterStation,
   dueBeforeCheckIn,
   screenChange,
+  weatherCanShow,
   type ScreenView,
 } from './bigScreens';
 import { NextStepButton } from './NextStepButton';
@@ -2322,8 +2323,8 @@ export function GameScreen({
                   onClose={() => setNightShown(null)}
                 />
               )}
-              {/* The weather waits for a recap or level-up that's up first. */}
-              {weatherShown && !(camp && bigOk) && (
+              {/* The weather waits for the map (after a loading screen) and for a recap that's up first. */}
+              {weatherShown && weatherCanShow({ pending: true, bigOk, camp: !!camp }) && (
                 <WeatherScreen
                   weather={weatherShown.weather}
                   days={weatherShown.days}
