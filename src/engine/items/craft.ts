@@ -379,12 +379,15 @@ export interface CraftSetup {
   higher?: number;
   /** Wine Expert: food cards turning into drinks (or, switched off, drinks into food). */
   swap?: NonNullable<CraftModifier['swap']>;
+  /** Every card dealt comes this many tiers higher, never above IV (Magic Hammer). */
+  tiers?: number;
 }
 
 export function craftSetup(state: GameState, hiker: Hiker, type: ItemTypeName): CraftSetup {
   const mods = craftModifiers(state, hiker, { type, tileId: hiker.tileId });
-  const sum = (k: 'luck' | 'cards' | 'quality' | 'durability') =>
+  const sum = (k: 'luck' | 'cards' | 'quality' | 'durability' | 'tiers') =>
     mods.reduce((n, m) => n + (m[k] ?? 0), 0);
+  const tiers = sum('tiers');
   const D = C.deal;
   return {
     luck: sum('luck'),
@@ -407,6 +410,7 @@ export function craftSetup(state: GameState, hiker: Hiker, type: ItemTypeName): 
       return caught ? Math.min(limit, BALANCE.items.catalogue.quality) : limit;
     },
     mods,
+    ...(tiers > 0 ? { tiers } : {}),
     ...otherTypeOf(mods),
     ...higherOf(mods),
     ...swapOf(mods),
@@ -456,11 +460,16 @@ export function craftQuality(
 export const dealEntries = (def: { rollsNode?: { entries: number } }): number =>
   def.rollsNode?.entries ?? 1;
 
+/** A card in a deal. `raised`: a tier higher than it would have been (Magic Hammer). */
+export type DealtCard = { itemId: ItemId; quality?: Quality; changed?: true; raised?: true };
+
 /**
  * A general recipe's deal (37-item-tiers.md, section 4): 9 cards face down,
  * each an item of the crafter's tier, a tier higher now and then (never a V),
  * never "Not crafted" ones. Different items while there are enough, then
  * repeats. Each card's Quality is rolled now, so it shows when it's flipped.
+ * A Magic Hammer raises every card a tier, never past IV (53-dec-7, section
+ * 20); a card it raised is marked, so its Mana is spent only then.
  */
 export function dealCraft(
   state: GameState,
@@ -468,53 +477,69 @@ export function dealCraft(
   tier: number,
   setup: CraftSetup,
   cards: number = C.deal.cards,
-): { itemId: ItemId; quality?: Quality; changed?: true }[] {
-  const out: { itemId: ItemId; quality?: Quality; changed?: true }[] = [];
+): DealtCard[] {
+  const out: DealtCard[] = [];
+  const up = setup.tiers ?? 0;
   for (let i = 0; i < cards; i++) {
     // A trinket card rolls its own tier (44-phase-12g.md, section 7.3).
     const higher = Math.max(C.higher, setup.higher ?? 0);
-    const want =
+    const plain =
       type === 'trinket'
         ? trinketTier(state.rng)
         : Math.min(C.maxTier, roll(state.rng, higher) ? tier + 1 : tier);
-    let all: ItemDef[] = [];
-    for (let t = want; t >= 1 && !all.length; t--) all = craftableItems(type, t);
-    if (!all.length) break;
-    const fresh = all.filter((d) => !out.some((o) => o.itemId === d.id));
-    const from = fresh.length ? fresh : all;
-    const itemId = weightedPick(
-      state.rng,
-      from.map((d) => ({ item: d.id, weight: dealEntries(d) })),
-    );
-    const quality = craftQuality(state.rng, itemId, setup);
-    // Wine Expert (44-phase-12g.md, section 13): a food card becomes a drink of
-    // the same tier (switched off, a drink becomes food), with its bonus.
-    const swap = setup.swap;
-    const isDrink = !!ITEMS[itemId]?.drink;
-    if (
-      type === 'food' &&
-      swap &&
-      isDrink === (swap.from === 'drink') &&
-      roll(state.rng, swap.chance)
-    ) {
-      const turned = swappedCard(state, want, swap, setup);
-      if (turned) {
-        out.push(turned);
-        continue;
-      }
-    }
-    // Chaotic Crafter (42-phase-12e.md, section 20): a random item of another type.
-    const other = setup.otherType;
-    if (other && roll(state.rng, other.chance)) {
-      const swapped = otherTypeCard(state, type, want, other, setup);
-      if (swapped) {
-        out.push(swapped);
-        continue;
-      }
-    }
-    out.push({ itemId, ...(quality ? { quality } : {}) });
+    const want = Math.min(C.maxTier, plain + up);
+    const dealt = dealtCard(state, type, want, setup, out);
+    if (!dealt) break;
+    // Raised: above what it would have been without the Hammer (Chaotic
+    // Crafter's and Wine Expert's own tiers counted in both).
+    const made = ITEMS[dealt.card.itemId]?.tier ?? 0;
+    const raised = made > Math.min(C.maxTier, plain + dealt.extra);
+    out.push(raised ? { ...dealt.card, raised: true } : dealt.card);
   }
   return out;
+}
+
+/**
+ * One card of a deal at this tier (falling back a tier when there's nothing
+ * at it), and the tiers a Wine Expert or Chaotic Crafter swap added to it.
+ */
+function dealtCard(
+  state: GameState,
+  type: ItemTypeName,
+  want: number,
+  setup: CraftSetup,
+  out: readonly DealtCard[],
+): { card: DealtCard; extra: number } | undefined {
+  let all: ItemDef[] = [];
+  for (let t = want; t >= 1 && !all.length; t--) all = craftableItems(type, t);
+  if (!all.length) return undefined;
+  const fresh = all.filter((d) => !out.some((o) => o.itemId === d.id));
+  const from = fresh.length ? fresh : all;
+  const itemId = weightedPick(
+    state.rng,
+    from.map((d) => ({ item: d.id, weight: dealEntries(d) })),
+  );
+  const quality = craftQuality(state.rng, itemId, setup);
+  // Wine Expert (44-phase-12g.md, section 13): a food card becomes a drink of
+  // the same tier (switched off, a drink becomes food), with its bonus.
+  const swap = setup.swap;
+  const isDrink = !!ITEMS[itemId]?.drink;
+  if (
+    type === 'food' &&
+    swap &&
+    isDrink === (swap.from === 'drink') &&
+    roll(state.rng, swap.chance)
+  ) {
+    const turned = swappedCard(state, want, swap, setup);
+    if (turned) return { card: turned, extra: swap.tiers };
+  }
+  // Chaotic Crafter (42-phase-12e.md, section 20): a random item of another type.
+  const other = setup.otherType;
+  if (other && roll(state.rng, other.chance)) {
+    const swapped = otherTypeCard(state, type, want, other, setup);
+    if (swapped) return { card: swapped, extra: other.tiers };
+  }
+  return { card: { itemId, ...(quality ? { quality } : {}) }, extra: 0 };
 }
 
 /**

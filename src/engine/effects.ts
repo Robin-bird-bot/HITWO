@@ -265,6 +265,12 @@ export interface CraftModifier {
    * same tier, with this much more Quality and these more tiers.
    */
   swap?: { from: 'food' | 'drink'; chance: number; quality: number; tiers: number };
+  /**
+   * Everything dealt comes this many tiers higher, never above IV (Magic
+   * Hammer; 53-dec-7, section 20). A blueprint makes its own item, so it
+   * isn't raised.
+   */
+  tiers?: number;
 }
 
 export interface ActQuery {
@@ -543,6 +549,12 @@ export interface Hooks {
   /** Returns a reason when this source stops the action. */
   canAct?(q: ActQuery, ctx: QueryContext): string | undefined;
   onMove?(e: MoveHookEvent, ctx: EffectContext): void;
+  /**
+   * Another hiker in the party moved, wherever they are: who, and the move
+   * (Just Around the Next Corner, level 2). Heard by hikers still hiking or
+   * checked in.
+   */
+  onPartyMove?(e: MoveHookEvent & { hikerId: HikerId }, ctx: EffectContext): void;
   onStartOfDay?(ctx: EffectContext): void;
   onEndOfDay?(ctx: EffectContext): void;
   onSleep?(ctx: EffectContext): void;
@@ -573,7 +585,14 @@ export interface Hooks {
    * Chef, Talented, Careful Hands) and the resources it took (Savvy).
    */
   onCraft?(
-    e: { itemId: ItemId; type: ItemType; item?: ItemInstance; paid?: readonly ResourceId[] },
+    e: {
+      itemId: ItemId;
+      type: ItemType;
+      item?: ItemInstance;
+      paid?: readonly ResourceId[];
+      /** It came out a tier higher than it would have without a raise (Magic Hammer). */
+      raised?: true;
+    },
     ctx: EffectContext,
   ): void;
   /** Someone on this hiker's tile (them included) crafted an item (Soup Socks). */
@@ -1275,9 +1294,15 @@ export interface ItemDef {
   /**
    * A trinket that works while carried has Mana (37-item-tiers.md, section 5):
    * days, by Quality, dropping 1 at each day's camp step. At 0 it's gone.
-   * One-use and permanent trinkets have none.
+   * One-use and permanent trinkets have none. A lone number is the same at
+   * every Quality (Magic Dust's [3]).
    */
-  mana?: QualityValues;
+  mana?: QualityValues | number;
+  /**
+   * Mana drops 1 each time it's used on a craft instead of at each day's
+   * camp step (Magic Dust, Magic Hammer; 53-dec-7, section 20).
+   */
+  manaPer?: 'craft';
   /**
    * Its blueprint can be crafted whatever the crafter's craft tier (the
    * Weather App, learned through Rain Lover III: 37, section 3).
@@ -2056,7 +2081,7 @@ export function fireCraft(
   crafter: Hiker,
   itemId: ItemId,
   type: ItemType,
-  extra: { item?: ItemInstance; paid?: readonly ResourceId[] } = {},
+  extra: { item?: ItemInstance; paid?: readonly ResourceId[]; raised?: true } = {},
 ): void {
   const own = effectContext(state, crafter);
   for (const source of effectSourcesFor(state, crafter))
@@ -2708,6 +2733,16 @@ export function fireMove(state: GameState, hiker: Hiker, e: MoveHookEvent): void
   hiker.lastMovedDay = state.day;
   const ctx = effectContext(state, hiker);
   for (const source of effectSourcesFor(state, hiker)) source.hooks.onMove?.(e, ctx);
+  // Everyone else in the party hears of it too (Just Around the Next Corner).
+  for (const other of state.hikers) {
+    if (other.id === hiker.id || (other.status !== 'active' && other.status !== 'checkedIn')) {
+      continue;
+    }
+    const octx = effectContext(state, other);
+    for (const source of effectSourcesFor(state, other)) {
+      source.hooks.onPartyMove?.({ ...e, hikerId: hiker.id }, octx);
+    }
+  }
   fireAction(state, hiker, { kind: 'move', role: e.role, tileId: e.to });
 }
 

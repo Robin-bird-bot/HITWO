@@ -50,6 +50,16 @@ function catalogue(
   });
 }
 
+/**
+ * Magic Dust and Magic Hammer (53-dec-7, section 20): Keep trinkets that
+ * change everything the carrier crafts, and use 1 Mana each craft they
+ * change instead of 1 a day. Art: placeholders until Wyatt's (the Star's and
+ * the Pickaxe's), listed in docs/ASSETS.md.
+ */
+const DUST = BALANCE.items.magicDust;
+const HAMMER = BALANCE.items.magicHammer;
+const HAMMER_TIERS = `${HAMMER.tiers} tier${HAMMER.tiers === 1 ? '' : 's'} higher`;
+
 export const TRINKETS: readonly ItemDef[] = [
   trinket({
     id: 'diploma',
@@ -279,4 +289,58 @@ export const TRINKETS: readonly ItemDef[] = [
   catalogue('cookBook', 'Cook Book', 'food', 'Food'),
   catalogue('macysCatalogue', 'Macy’s Catalogue', 'clothes', 'Clothes'),
   catalogue('ikeaCatalogue', 'Ikea Catalogue', 'shelter', 'Shelters'),
+  // ── Dec 7: Magic Dust and Magic Hammer ──
+  trinket({
+    id: 'magicDust',
+    name: 'Magic Dust',
+    tier: DUST.tier as ItemTier,
+    trinket: 'keep',
+    mana: DUST.mana,
+    manaPer: 'craft',
+    // Placeholder art: the Star's.
+    art: 'star',
+    values: { q: DUST.quality },
+    text: 'Everything this hiker crafts is +{q} Quality. Uses 1 Mana a craft.',
+    hooksAt: (v, self) => ({
+      // Added after the roll, never past 5 (and a Quality limit still applies last).
+      modifyCraft: () => ({
+        source: 'Magic Dust',
+        label: `Magic Dust: +${v('q')} Quality`,
+        tone: 'bonus',
+        quality: v('q'),
+      }),
+      // Every craft it adds Quality to: an item with a Quality (not a Present),
+      // and not this Dust itself, just made. TODO(wyatt): it uses Mana even when the
+      // item would have been Quality 5 anyway (Claude's call).
+      onCraft: (e, ctx) => {
+        if (e.item?.quality === undefined || e.item.uid === self.uid) return;
+        ctx.wearItem(ctx.self, self.uid, 1, 'Magic Dust');
+      },
+    }),
+  }),
+  trinket({
+    id: 'magicHammer',
+    name: 'Magic Hammer',
+    tier: HAMMER.tier as ItemTier,
+    trinket: 'keep',
+    mana: HAMMER.mana,
+    manaPer: 'craft',
+    // Placeholder art: the Pickaxe's.
+    art: 'pickaxe',
+    text: `Everything this hiker crafts is ${HAMMER_TIERS}. Uses 1 Mana a craft.`,
+    hooksAt: (_v, self) => ({
+      // Crafting never makes a V (37-item-tiers.md): a card already at IV stays IV.
+      modifyCraft: () => ({
+        source: 'Magic Hammer',
+        label: `Magic Hammer: ${HAMMER_TIERS}`,
+        tone: 'bonus',
+        tiers: HAMMER.tiers,
+      }),
+      // Only a craft it raised. TODO(wyatt): a blueprint makes its own item, so it never
+      // is (Claude's call).
+      onCraft: (e, ctx) => {
+        if (e.raised) ctx.wearItem(ctx.self, self.uid, 1, 'Magic Hammer');
+      },
+    }),
+  }),
 ];

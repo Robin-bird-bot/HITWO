@@ -207,10 +207,13 @@ function rollItems(state: GameState, theme: StationTheme, checkpoint: number): I
   const out: ItemOffer[] = [];
   // Above the biome's tier: the first slots roll there until enough are (51, section 5).
   let above = 0;
+  const canRise = aboveTier(state) > biomeTier(state);
   for (let i = 0; i < count; i++) {
     let itemId = fixed[i];
+    // The last slots still owed above the biome's tier aren't given to a trinket.
+    const owed = canRise ? Math.max(0, S.aboveTier.station - above) : 0;
     // The 8% trinket chance only applies to slots the log doesn't fill.
-    if (!itemId && roll(state.rng, S.trinketChance)) {
+    if (!itemId && count - i > owed && roll(state.rng, S.trinketChance)) {
       itemId = pickFrom(state, trinkets, theme.favoredTrinkets ?? [], taken);
     } else if (!itemId) {
       const fromFocus = !boutique && i < S.focusSlots;

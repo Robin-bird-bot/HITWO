@@ -122,14 +122,15 @@ export function wearAtCamp(state: GameState): void {
 
 /**
  * The camp step: every carried trinket with Mana loses 1 (37-item-tiers.md,
- * section 5, like clothing wear); at 0 it's gone.
+ * section 5, like clothing wear); at 0 it's gone. A trinket whose Mana goes
+ * a craft at a time keeps it (Magic Dust, Magic Hammer).
  */
 export function drainMana(state: GameState): void {
   for (const h of state.hikers) {
     if (h.status !== 'active' && h.status !== 'passedOut') continue;
     for (const item of [...h.inventory.bag]) {
       const def = ITEMS[item.itemId];
-      if (def && hasMana(def))
+      if (def && hasMana(def) && def.manaPer !== 'craft')
         loseDurability(state, h, item, BALANCE.items.campWear, 'its Mana ran low');
     }
   }
