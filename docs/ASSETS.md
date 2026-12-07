@@ -224,6 +224,10 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 
 - **The trail map's three looks** (`public/assets/ui/`, `54-difficulty-storm-and-food.md`, section 5.3), Wyatt's art from `art/ui/`, each 1720 × 600 (the map's 860 × 300 at 2×): `how-hard-map.png` (Painted, the default: shaded hills, woods and a snowy peak), `how-hard-map-neutral.png` (Bold: flat shapes and fine contour lines, in browns) and `how-hard-map-color.png` (Bold color). The **Trail map look** setting picks one. The trails, their tags, the start marker and the area names are drawn in code over it (`src/ui/levels/TrailMap.tsx`), from the points in `src/content/howHardTrails.ts`.
 
+## Dec 7, part 2: the Storm's clouds
+
+- **The Storm on the map** (`public/assets/map/storm/`, `54-difficulty-storm-and-food.md`, section 6.4), Wyatt's art, made by `docs/mockups/dec7b/tools/storm_clouds.py`: `storm-field.png` (512 × 512, tiles both ways: the cloud cover) and `storm-front.png` (512 × 240, tiles left to right: the ragged front, its cloud tops about 60 px down and its bottom 60 px fading over the field). Slate cloud masses lit from the upper left, like the map's trees. `src/ui/map/StormLayer.tsx` lays them over the covered rows, with the shadow, the drift and the lightning drawn in CSS.
+
 ## Still missing
 
 - **Bigger icon:** a hi-res mushroom.

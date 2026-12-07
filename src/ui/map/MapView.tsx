@@ -40,6 +40,8 @@ import { nightPools } from './nightPools';
 import { DayFires } from './DayFires';
 import styles from './MapView.module.css';
 import { LineBadges, TrailLines } from './TrailLines';
+import { StormLayer, StormReach, type StormView } from './StormLayer';
+import { useReducedMotion } from '../app/useReducedMotion';
 import { SignBanner, SignLines, type SignInUse } from './TrailSignLayer';
 import type { MapGeometry } from './illustrated/geometry';
 import type { Bridge } from './illustrated/land/features';
@@ -148,6 +150,8 @@ interface MapViewProps {
   water?: Omit<MapWaterProps, 'camera'>;
   /** Lake Country: a tile on the water, its hikers' ride and the lake's color. */
   rideOf?(tileId: string): { kind: Ride; water: string } | undefined;
+  /** The Storm in this section (54, section 6.4): the rows it covers and tomorrow's line. */
+  storm?: StormView & { key: number };
 }
 
 /** A scouting tool at work, for a few seconds: tiles to sweep, and counts to fade away. */
@@ -226,7 +230,9 @@ export function MapView({
   weather,
   water,
   rideOf,
+  storm,
 }: MapViewProps) {
+  const reduced = useReducedMotion();
   const fit = useStage();
   const drag = useDragState();
   const dragged = drag?.payload.kind === 'hiker' ? drag.payload.hikerId : null;
@@ -324,6 +330,11 @@ export function MapView({
     const target = targets.find((t) => t.tileId === tileId);
     return target ? (target.reason === null ? 'ok' : 'blocked') : undefined;
   };
+  // The storm covers every tile on its row or below (54, section 6.2).
+  const covered = (t: { row: number } | undefined) => !!storm && !!t && t.row <= storm.row;
+  const stormy = storm
+    ? new Set(hikers.filter((h) => covered(section.tiles[h.tileId])).map((h) => h.id))
+    : undefined;
 
   return (
     <div
@@ -378,6 +389,7 @@ export function MapView({
               look={tileLook(section, t, currentTileId)}
               currentColor={selected ? hikerColor(selected) : undefined}
               reach={reachOf(t.id)}
+              stormy={covered(t)}
               reachLabel={reachLabel}
               checkpoint={checkpointInfo}
               mark={marks?.[t.id]}
@@ -413,6 +425,22 @@ export function MapView({
           ))}
           <LineBadges section={section} />
           {labels}
+          {storm && (
+            <StormLayer
+              key={storm.key}
+              section={section}
+              bounds={bounds}
+              row={storm.row}
+              tomorrow={storm.tomorrow}
+              reduced={reduced}
+            />
+          )}
+          {storm && (
+            <StormReach
+              tiles={tiles.filter((t) => covered(t) && reachOf(t.id) === 'ok')}
+              center={place.center}
+            />
+          )}
           {!night && (
             <DayFires
               hikers={hikers}
@@ -451,6 +479,7 @@ export function MapView({
             {...(lanterns ? { lanternHolders: lanterns } : {})}
             headlamps={nightLight !== 'lanterns'}
             {...(rideOf ? { rideOf } : {})}
+            {...(stormy ? { stormy } : {})}
           />
           {signs.map((s) => (
             <SignBanner

@@ -18,6 +18,7 @@ interface Shown {
   el: HTMLElement;
   line: string;
   line2: string | undefined;
+  line3?: string | undefined;
 }
 
 /** How long a hover waits: an icon's popup comes quickly, a whole tile's a little later. */
@@ -40,7 +41,12 @@ export function TileTips({ root }: { root: RefObject<HTMLElement | null> }) {
     const tipOf = (target: EventTarget | null): HTMLElement | null =>
       target instanceof Element ? (target.closest('[data-tip]') as HTMLElement | null) : null;
     const show = (t: HTMLElement) =>
-      setShown({ el: t, line: t.dataset.tip ?? '', line2: t.dataset.tip2 || undefined });
+      setShown({
+        el: t,
+        line: t.dataset.tip ?? '',
+        line2: t.dataset.tip2 || undefined,
+        line3: t.dataset.tip3 || undefined,
+      });
     const over = (e: PointerEvent) => {
       if (e.pointerType === 'touch') return;
       const t = tipOf(e.target);
@@ -120,6 +126,7 @@ export function TileTips({ root }: { root: RefObject<HTMLElement | null> }) {
     >
       <span className={styles.tileTipLine}>{shown.line}</span>
       {shown.line2 && <span className={styles.tileTipLine2}>{shown.line2}</span>}
+      {shown.line3 && <span className={styles.tileTipLine3}>{shown.line3}</span>}
     </div>,
     layer,
   );

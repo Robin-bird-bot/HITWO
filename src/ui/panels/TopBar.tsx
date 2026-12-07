@@ -6,6 +6,7 @@ import { setTraitWarnings, useTraitWarnings, type TraitWarnings } from '../app/t
 import { useRef, useState, type ReactNode } from 'react';
 import { WEATHERS } from '../../content/weather';
 import { PHASES, type GameState, type Phase } from '../../engine';
+import { StormChip } from '../storm/StormChip';
 import { Icon } from '../icons/Icon';
 import { AbundanceBar } from './AbundanceBar';
 import type { IconName } from '../icons/paths';
@@ -106,6 +107,7 @@ export function DayBar({ state }: { state: GameState }) {
               </div>
             ))}
           </div>
+          {state.storm && <StormChip state={state} />}
           {!collapsed && (
             <>
               <span className={styles.divider} />

@@ -1,0 +1,117 @@
+/* The Storm on the map (54-difficulty-storm-and-food.md, section 6.4). Map space. */
+
+.storm {
+  position: absolute;
+  top: 0;
+  height: 0;
+  /* Clicks and hovers pass through the clouds to the tiles under them. */
+  pointer-events: none;
+}
+
+.sky {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 0;
+  will-change: transform;
+}
+
+.shadow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: linear-gradient(rgba(24, 30, 38, 0), rgba(24, 30, 38, 0.28));
+}
+
+.field {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background-size: 512px 512px;
+}
+.field[data-drift] {
+  animation: stormDrift linear infinite;
+}
+
+.front {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background-size: 512px 240px;
+  background-repeat: repeat-x;
+}
+
+@keyframes stormDrift {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 512px 0;
+  }
+}
+
+/* A faint lightning flash brightening a patch of cloud. */
+.flash {
+  position: absolute;
+  width: 420px;
+  height: 260px;
+  margin: -130px 0 0 -210px;
+  border-radius: 50%;
+  background: radial-gradient(rgba(235, 240, 255, 0.3), rgba(235, 240, 255, 0) 70%);
+  opacity: 0;
+  animation: stormFlash 0.9s ease-out;
+}
+@keyframes stormFlash {
+  0% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Tomorrow's line: a faint dashed line where the storm reaches tomorrow. */
+.tomorrow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 2px dashed rgba(232, 238, 242, 0.85);
+  filter: drop-shadow(0 0 1.5px rgba(30, 37, 45, 0.7));
+}
+.tomorrowTag {
+  position: absolute;
+  top: -13px;
+  padding: 3px 8px 4px;
+  background: rgba(30, 37, 45, 0.85);
+  color: #e8eef2;
+  border-radius: 3px;
+  font: 400 12px var(--font-pixel);
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+
+/* A covered tile a hiker can move to: its reach ring again, above the clouds. */
+.reach {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field[data-drift],
+  .flash {
+    animation: none;
+  }
+  .flash {
+    display: none;
+  }
+}

@@ -91,6 +91,15 @@ export { offTrailTargets } from './offTrail';
 export { isSheltered } from './actions/sleep';
 export { sleepEnergyFor } from './items/shelters';
 export { SAVE_VERSION, serialize, deserialize, type LoadResult, type LoadFailure } from './save';
+export {
+  STORM_CAUSE,
+  checkpointRow,
+  inStorm,
+  stormCovers,
+  stormInSection,
+  stormRowsADay,
+  stormTomorrow,
+} from './storm';
 export { generateSection, type SectionOptions } from './trail/generate';
 export { checkSection } from './trail/check';
 export { seedRng, nextFloat, shuffle } from './rng';

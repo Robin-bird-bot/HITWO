@@ -53,6 +53,8 @@ import {
   tendAmount,
   tendCost,
   wrapsPresents,
+  stormTomorrow,
+  stormRowsADay,
   type Action,
   type BiomeId,
   type GameState,
@@ -127,6 +129,7 @@ import { CrateScreen } from '../crates/CrateScreen';
 import { PresentFx } from '../presents/PresentFx';
 import { WrapWindow } from '../presents/WrapWindow';
 import { OPEN_WONDER_EVENT, WonderWindow } from '../wonder/WonderWindow';
+import { StormNotice } from '../weather/StormNotice';
 import { WeatherScreen } from '../weather/WeatherScreen';
 import { HikeEnd, PreviewEnd } from '../summit/HikeEnd';
 import { summitPreview, useSummitPreview } from '../summit/summitPreview';
@@ -1437,6 +1440,13 @@ export function GameScreen({
   // station, during a change of screen, or while loading.
   const moving = useSyncExternalStore(spotlightView.subscribe, () => spotlightView.get().active);
   const bigOk = canOpenBigScreen({ view, moving, loading: !!loadingBiome });
+  // The storm's notice waits like the weather does, and for the weather to be read.
+  const stormNoticeUp =
+    !!state.storm &&
+    !state.stormNoticed &&
+    !weatherShown &&
+    !nightShown &&
+    weatherCanShow({ pending: true, bigOk, camp: !!camp });
   // Checking in: a level-up, a trait pick or points to spend play first, on the map.
   const checkInKey = target === 'station' && view === 'map' ? `in-${state.sectionIndex}` : null;
   const [checkInAsked, setCheckInAsked] = useState<string | null>(null);
@@ -1797,6 +1807,15 @@ export function GameScreen({
                 night={state.phase === 'night'}
                 {...(state.phase === 'night'
                   ? { lanterns: lanternHolders(state.hikers, state.log), nightLight }
+                  : {})}
+                {...(state.storm
+                  ? {
+                      storm: {
+                        key: state.sectionIndex,
+                        row: state.storm.row,
+                        tomorrow: stormTomorrow(state),
+                      },
+                    }
                   : {})}
                 {...(water
                   ? {
@@ -2337,8 +2356,15 @@ export function GameScreen({
                   onReady={() => setWeatherShown(null)}
                 />
               )}
+              {/* The storm's first-time notice (once a hike), after the weather (54, section 6.4). */}
+              {stormNoticeUp && (
+                <StormNotice
+                  fast={stormRowsADay(state) > 1}
+                  onClose={() => dispatch({ type: 'stormNotice' })}
+                />
+              )}
               {/* A level-up (or an Old Photo) waits for the night and the weather to be read. */}
-              {state.traitPick && !nightShown && !weatherShown && bigOk && (
+              {state.traitPick && !nightShown && !weatherShown && !stormNoticeUp && bigOk && (
                 <LevelUpScreen
                   // A new pick (the next level-up, or the next hiker's) starts fresh.
                   key={`${state.traitPick.hikerId}-${state.traitPick.source}-${state.traitPick.level ?? state.traitPick.slot}`}

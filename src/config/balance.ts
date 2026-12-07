@@ -2139,6 +2139,36 @@ export const BALANCE = {
     default: 0.25,
   },
 
+  /**
+   * The Storm (54-difficulty-storm-and-food.md, section 6): which biomes have
+   * it is the hike's own rule (`state.rules.storm`), saved when it's made.
+   */
+  storm: {
+    /** Rows it moves up each morning. TODO(wyatt): [1]. */
+    rowsPerDay: 1,
+    /** Black Diamond's Biome 3 (`rules.stormFastLastBiome`). TODO(wyatt): [2]. */
+    fastRowsPerDay: 2,
+    /** Lost the first time a hiker is caught on this hike. TODO(wyatt): [3]. */
+    lostFirst: 3,
+    /** Lost added each phase after that, in the storm. TODO(wyatt): [1]. */
+    lostEachPhase: 1,
+    /** The look (section 6.4), in map px and seconds. TODO(wyatt): every number below. */
+    look: {
+      /** How far above the front line the ragged front strip starts: [100]. */
+      frontAbovePx: 100,
+      /** The soft shadow on the land just ahead of the front, fading up: [200]. */
+      shadowPx: 200,
+      /** The field's slow sideways drift: [6] px a second. */
+      driftPxPerSec: 6,
+      /** A faint lightning flash on a patch of cloud, every [8–14] s. */
+      flashEverySec: [8, 14] as const,
+      /** The front sliding up to its new row at dawn: [1.2] s. */
+      slideSec: 1.2,
+      /** Hiker tokens in the storm: opacity [0.62], brightness ×[0.62], saturation ×[0.75]. */
+      token: { opacity: 0.62, brightness: 0.62, saturate: 0.75 },
+    },
+  },
+
   /** Weather (05-nights-and-weather.md, Phase 6). */
   weather: {
     /**

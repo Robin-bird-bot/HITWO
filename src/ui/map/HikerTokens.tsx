@@ -58,7 +58,12 @@ interface HikerTokensProps {
    * hikers in a kayak or waist-deep, in the lake's color.
    */
   rideOf?(tileId: string): { kind: Ride; water: string } | undefined;
+  /** Hikers in the storm (54, section 6.4): their tokens show above the clouds, fainter and darker. */
+  stormy?: ReadonlySet<HikerId>;
 }
+
+/** A token in the storm: fainter and darker. */
+const STORMY = BALANCE.storm.look.token;
 
 export function HikerTokens({
   section,
@@ -72,6 +77,7 @@ export function HikerTokens({
   lanternHolders,
   headlamps = false,
   rideOf,
+  stormy,
 }: HikerTokensProps) {
   const place = usePlacer(section);
   const onMap = hikers.filter((h) => h.status !== 'abandoned');
@@ -145,8 +151,16 @@ export function HikerTokens({
             width: size,
             height: size,
             zIndex: z,
-            opacity: faded && !passedOut ? 0.6 : 1,
-            filter: passedOut ? 'saturate(0.4)' : faded ? 'grayscale(1)' : 'none',
+            opacity: (faded && !passedOut ? 0.6 : 1) * (stormy?.has(h.id) ? STORMY.opacity : 1),
+            filter:
+              [
+                passedOut ? 'saturate(0.4)' : faded ? 'grayscale(1)' : '',
+                stormy?.has(h.id)
+                  ? `brightness(${STORMY.brightness}) saturate(${STORMY.saturate})`
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' ') || 'none',
             boxShadow: selected
               ? `0 0 0 3px ${color}, 0 0 0 6px #F7F1E4, 0 10px 16px rgba(0,0,0,0.3)`
               : `0 0 0 ${small ? 2 : 3}px ${color}, 0 6px 10px rgba(0,0,0,0.25)`,

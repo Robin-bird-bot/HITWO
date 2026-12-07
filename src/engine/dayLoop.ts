@@ -7,7 +7,8 @@
  * conditions tick. Clothing durability and passed-out countdowns join in
  * Phases 7 and 9.
  */
-import { popupMorning } from './station/popup';
+import { popupMorning, popupUnderStorm } from './station/popup';
+import { stormCatch, stormMorning } from './storm';
 import { openWaiting } from './actions/move';
 import { countSleep } from './counters';
 import { countdownAtCamp } from './health';
@@ -64,10 +65,12 @@ export function endPhase(state: GameState): void {
     state.phase = 'afternoon';
     pushEvent(state, { kind: 'phase', day: state.day, phase: state.phase });
     firePhaseStart(state);
+    stormCatch(state);
   } else if (state.phase === 'afternoon') {
     state.phase = 'night';
     pushEvent(state, { kind: 'phase', day: state.day, phase: state.phase });
     firePhaseStart(state);
+    stormCatch(state);
   } else {
     campStep(state);
     startNewDay(state);
@@ -147,8 +150,15 @@ export function startNewDay(state: GameState): void {
   }
   state.scavengedToday = [];
   pushEvent(state, { kind: 'phase', day: state.day, phase: state.phase });
+  // The storm moves up (not on a biome's first morning; 54, section 6.2).
+  // It goes before the Merchant, so the Merchant never pops up on a tile the
+  // storm covers this morning; if it's under the storm now, it packs up.
+  stormMorning(state);
   // The Merchant's pop-up packs up, or pops up somewhere else (51, section 2.3).
   popupMorning(state);
+  popupUnderStorm(state);
+  // Hikers in the storm as the morning starts get Lost.
+  stormCatch(state);
   advanceWeather(state);
   // Quirky, Zany, Nosework and Moody change for the day, before the morning's traits.
   rollDailyTraits(state);

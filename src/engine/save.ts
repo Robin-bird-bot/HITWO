@@ -37,6 +37,7 @@ import { placePool } from './challenges/pool';
 import { pickSignTargets } from './challenges/trailSign';
 import { levelForXp } from './xp';
 import { CLASSIC_RUN } from './run';
+import { stormInSection } from './storm';
 import {
   CLASSIC_LENGTH,
   CLASSIC_RULES,
@@ -45,7 +46,7 @@ import {
   readDifficulty,
 } from '../config/difficulty';
 
-export const SAVE_VERSION = 49;
+export const SAVE_VERSION = 50;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -268,7 +269,28 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // older hike keeps today's shape: 3 biomes of 5 rows, no storm (and, with
   // no level, Medium's dials and injury limit).
   48: (save) => saveHikeShape(save),
+  // Dec 7, part 2 (54, section 6): the Storm. Every hiker has Lost (0: never
+  // caught). An older hike's rule is 'off', so it has no storm; a level picked
+  // on How Hard? before this (Hard, Black Diamond) gets its storm behind the
+  // trailhead.
+  49: (save) => addStorm(save),
 };
+
+/** A save from before the Storm: Lost 0, and a storm where the hike's rule gives one. */
+export function addStorm(save: SaveData): SaveData {
+  const state = save as unknown as GameState;
+  for (const h of state.hikers ?? []) if (!isNumber(h.lost)) h.lost = 0;
+  if (
+    state.storm === undefined &&
+    isRecord(state.rules) &&
+    state.section &&
+    !state.station &&
+    stormInSection(state, state.sectionIndex ?? 0)
+  ) {
+    state.storm = { row: -1 };
+  }
+  return save;
+}
 
 /** A save from before levels: 'nightmare' renamed, and the classic shape saved on it. */
 export function saveHikeShape(save: SaveData): SaveData {

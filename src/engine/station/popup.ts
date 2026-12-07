@@ -28,6 +28,7 @@ import { STATION_THEME_BY_ID, STATION_THEMES } from '../../content/stations';
 import { pushEvent } from '../log';
 import { tileDistance } from '../map';
 import { hashText, pick, seedRng, shuffle, weightedPick } from '../rng';
+import { stormCovers } from '../storm';
 import type {
   Action,
   BlueprintOffer,
@@ -102,7 +103,9 @@ export function popupSpots(state: GameState, not?: TileId): Tile[] {
       !t.feature &&
       !t.wonder &&
       t.id !== not &&
-      !party.includes(t.id),
+      !party.includes(t.id) &&
+      // Never under the storm (54-difficulty-storm-and-food.md, section 6.2).
+      !stormCovers(state, t),
   );
   const far = open.filter((t) =>
     party.every((at) => tileDistance(state.section, at, t.id) >= P.minSteps),
@@ -229,20 +232,35 @@ export function startBiomePopup(state: GameState, quiet = false): void {
 export function popupMorning(state: GameState): void {
   const p = state.section.popup;
   if (!p) return;
-  if (p.tileId !== null && state.day > p.until) {
-    const tile = state.section.tiles[p.tileId];
-    if (tile) {
-      delete tile.feature;
-      delete tile.shop;
-    }
-    pushEvent(state, { kind: 'popupGone', themeId: p.themeId, tileId: p.tileId });
-    p.left = p.tileId;
-    p.tileId = null;
-    p.back = p.until + P.goneDays + 1;
-  }
+  if (p.tileId !== null && state.day > p.until) packUp(state, p.until);
   if (p.tileId === null && p.back !== undefined && state.day >= p.back) {
     popUp(state, p.left);
   }
+}
+
+/**
+ * The storm reached the Merchant's tile this morning (54, section 6.2): it
+ * packs up now and pops up again the usual way.
+ */
+export function popupUnderStorm(state: GameState): void {
+  const p = state.section.popup;
+  const tile = p?.tileId != null ? state.section.tiles[p.tileId] : undefined;
+  if (tile && stormCovers(state, tile)) packUp(state, state.day - 1);
+}
+
+/** The pop-up packs up; it's back [1] day after `lastDay`. */
+function packUp(state: GameState, lastDay: number): void {
+  const p = state.section.popup;
+  if (!p || p.tileId === null) return;
+  const tile = state.section.tiles[p.tileId];
+  if (tile) {
+    delete tile.feature;
+    delete tile.shop;
+  }
+  pushEvent(state, { kind: 'popupGone', themeId: p.themeId, tileId: p.tileId });
+  p.left = p.tileId;
+  p.tileId = null;
+  p.back = lastDay + P.goneDays + 1;
 }
 
 /**
