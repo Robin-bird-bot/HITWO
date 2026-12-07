@@ -62,10 +62,20 @@ describe('the game’s sounds from its log (32-audio-system.md, section 6)', () 
     expect(ids(cuesFor([], after, lower))).not.toContain('stat.low');
   });
 
-  it('opens a night event with its group’s sting, then the creature', () => {
+  it('opens a night event that hit someone with its group’s sting, then the creature', () => {
+    const hit = { hikerId: 'ash', outcomeId: 'x', text: 'Ash got bitten.', chip: 'Bitten' };
     for (const creature of Object.keys(NIGHT_GROUP)) {
       const cues = cuesFor(
-        [ev({ kind: 'nightEvent', tier: 1, creatureId: creature, hits: [], safe: [], from: 0 })],
+        [
+          ev({
+            kind: 'nightEvent',
+            tier: 1,
+            creatureId: creature,
+            hits: [hit],
+            safe: [],
+            from: 0,
+          }),
+        ],
         game,
         game,
       );
@@ -75,6 +85,17 @@ describe('the game’s sounds from its log (32-audio-system.md, section 6)', () 
         delay: BALANCE.audio.night.creatureDelaySec,
       });
       for (const c of cues) expect(known(c.id), c.id).toBe(true);
+    }
+  });
+
+  it('a night event that hit nobody plays only the all-clear (53-dec-7, section 1.2)', () => {
+    for (const creature of [...Object.keys(NIGHT_GROUP), ...Object.keys(NIGHT_SOUND)]) {
+      const cues = cuesFor(
+        [ev({ kind: 'nightEvent', tier: 1, creatureId: creature, hits: [], safe: [], from: 0 })],
+        game,
+        game,
+      );
+      expect(cues).toEqual([{ id: 'night.good', delay: BALANCE.audio.night.endDelaySec }]);
     }
   });
 

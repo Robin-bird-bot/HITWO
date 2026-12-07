@@ -203,12 +203,16 @@ export function cuesFor(
         if (e.from !== e.to) addOnce(`weather.${e.to}`);
         break;
       case 'nightEvent': {
+        // Nobody was hit, so no window opens: only the soft all-clear, with no
+        // creature or group sting (53-dec-7, section 1.2).
+        if (!e.hits.length) {
+          add('night.good', A.night.endDelaySec);
+          break;
+        }
         const group = NIGHT_GROUP[e.creatureId];
         if (group) add(`night.${group}`);
         const own = NIGHT_SOUND[e.creatureId];
         if (own) add(own, A.night.creatureDelaySec);
-        // Nobody was hit, so no window opens: it ends well at once.
-        if (!e.hits.length) add('night.good', A.night.endDelaySec);
         break;
       }
       case 'checkedIn':
