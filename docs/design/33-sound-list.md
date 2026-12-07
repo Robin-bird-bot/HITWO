@@ -359,6 +359,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `train.horn` | **Train!:** a train is coming (with the headlight flash). | A three-note train horn. | Made |
 | `train.pass` | **Train!:** a train rumbles past. | A rumble with wheels clacking over rail joints. | Made |
 | `train.crossing` | **Train!:** the crossing bell (a loop while a train is near). | Ding-ding of a railroad crossing. | Made |
+| `train.grab` | **Train!:** the sprite grabs a piece of dropped gear. | A bright little pickup chime with a soft thump of something caught. | **Needs a recording** |
 | `crossing.car` (2 versions) | **Crossing:** a car whooshes by. | A car passing: engine hum and air. | Made |
 | `crossing.horn` | **Crossing:** a car honks at a slow hiker. | A short car horn. | Made |
 | `crossing.hop` | **Crossing:** each hop forward. | A small hop. | Made |

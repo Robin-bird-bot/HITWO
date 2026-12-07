@@ -3110,69 +3110,78 @@ export const BALANCE = {
     },
 
     /**
-     * Train!: hop between tracks as trains come through; one party sprite,
-     * switching hikers, with lives as in Dodge. By tier: tracks, the clock to
-     * survive, the warning, train speeds (from–to), a new train every this
-     * long, fog, and lives per hiker.
+     * Train!: run the tracks and hop between them, grabbing dropped gear as
+     * trains come through (53, section 12); one party sprite, switching
+     * hikers, with lives as in Dodge. By tier: tracks, the clock, the
+     * warning, train speeds (from–to), a new train every this long, fog,
+     * lives per hiker, and the grabs each hiker needs.
+     * TODO(wyatt): the clock [40, 45, 50, 55, 60] s (was 20–30 to survive)
+     * and grabs [3, 4, 5, 5, 6] are 53's first guesses.
      */
     train: {
       tiers: {
         1: {
           tracks: 3,
-          surviveSec: 20,
+          sec: 40,
           warnSec: 1.0,
           speed: [140, 170],
           everySec: 1.6,
           fog: false,
           lives: 2,
+          grabs: 3,
         },
         2: {
           tracks: 4,
-          surviveSec: 20,
+          sec: 45,
           warnSec: 0.9,
           speed: [150, 190],
           everySec: 1.3,
           fog: false,
           lives: 2,
+          grabs: 4,
         },
         3: {
           tracks: 5,
-          surviveSec: 25,
+          sec: 50,
           warnSec: 0.8,
           speed: [160, 210],
           everySec: 1.1,
           fog: false,
           lives: 2,
+          grabs: 5,
         },
         4: {
           tracks: 5,
-          surviveSec: 25,
+          sec: 55,
           warnSec: 0.7,
           speed: [170, 220],
           everySec: 1.0,
           fog: true,
           lives: 2,
+          grabs: 5,
         },
         5: {
           tracks: 5,
-          surviveSec: 30,
+          sec: 60,
           warnSec: 0.6,
           speed: [180, 240],
           everySec: 0.9,
           fog: true,
           lives: 2,
+          grabs: 6,
         },
       } as Readonly<
         Record<
           MgTier,
           {
             tracks: number;
-            surviveSec: number;
+            sec: number;
             warnSec: number;
             speed: readonly [number, number];
             everySec: number;
             fog: boolean;
             lives: number;
+            grabs: number;
           }
         >
       >,
@@ -3191,6 +3200,22 @@ export const BALANCE = {
       carLength: 56,
       /** Fog covers the far share of the screen on each side trains come from. */
       fogShare: 0.4,
+      /**
+       * Running and the gear (53, section 12; scene units, 320 across): the
+       * run's speed (a second) and how near the screen's edges it goes; how
+       * much of the sprite a train hits either side of its middle; gear out at
+       * a time, how far in from the edges it lands (clear of the warnings),
+       * how far from the sprite and other gear at least, and how near the
+       * sprite's middle a grab is.
+       * TODO(wyatt): run [70] units/s and [2] gear out are 53's guesses.
+       */
+      runSpeed: 70,
+      runMargin: 10,
+      hitHalf: 5,
+      gearOut: 2,
+      gearMargin: 36,
+      gearFar: 48,
+      grabReach: 9,
       failEnergy: 1,
     },
 

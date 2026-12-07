@@ -1,18 +1,24 @@
 /**
- * Train! (docs/design/17-minigames-lanes.md, section 2): hop between
- * railroad tracks as trains come through. Pure and seeded, in small steps.
+ * Train! (docs/design/17-minigames-lanes.md, section 2; run and grab in
+ * 53-dec-7-fixes-games-and-dodge-weather.md, section 12): run along
+ * railroad tracks and hop between them, grabbing the gear people dropped,
+ * as trains come through. Pure and seeded, in small steps.
  *
  * - **One party sprite,** like Dodge: the active hiker switches every few
- *   seconds, and each hiker has lives. It stands in the middle of the
- *   screen and only hops up and down, one track at a time.
+ *   seconds, and each hiker has lives. It runs along its track ([70] units
+ *   a second) and hops up and down, one track at a time.
+ * - **Gear** ([2] out at a time) glows on the tracks. Running over one grabs
+ *   it for the active hiker, and another drops somewhere else: never on a
+ *   track with a train warned or passing, and not right next to the sprite.
  * - **Trains** (an engine and a few cars) come from the right on Tiers I
  *   and II, from either side from Tier III. Each is warned first (a
  *   headlight flashing at the edge it comes from, and a "!"). At least one
  *   track always stays clear for the next moment.
  * - **A hit** costs the active hiker a life, then a moment of safety; a
  *   hiker with none left is out and the next takes over at once.
- * - **The end:** when the clock runs out (or everyone is out). A passing
- *   challenge: hikers with lives left move on; hikers who are out lose energy.
+ * - **The end:** when the clock runs out, everyone is out, or every hiker
+ *   still in has their grabs ([3–6] by tier). A passing challenge: a hiker
+ *   with lives left and their grabs moves on; the rest lose Energy.
  */
 import { BALANCE } from '../../config/balance';
 import { int, nextFloat, seedRng, shuffle } from '../../engine/rng';
@@ -24,6 +30,21 @@ const T = BALANCE.minigames.train;
 
 export type { Tier };
 export type CarKind = 'boxcar' | 'tanker';
+
+/** The scene's width (units): trains come on and go off its edges. */
+const WIDTH = 320;
+
+/** What people dropped on the tracks. */
+export const GEAR_KINDS = ['bottle', 'map', 'hat', 'phone'] as const;
+export type GearKind = (typeof GEAR_KINDS)[number];
+
+/** A piece of gear on a track, at `x` (scene units, its middle). */
+export interface Gear {
+  id: number;
+  track: number;
+  x: number;
+  kind: GearKind;
+}
 
 /** A train: its track, which way it goes (1 left to right, −1 right to left), its cars, speed and timing. */
 export interface Train {
@@ -55,6 +76,15 @@ export interface TrainState {
   /** The sprite's track, and a hop on its way. */
   track: number;
   hop?: { from: number; to: number; at: number };
+  /** Where the sprite is along the track (its middle, scene units), and which way it runs (held). */
+  x: number;
+  run: -1 | 0 | 1;
+  /** The gear out on the tracks, and each hiker's grabs and how many they need. */
+  gear: Gear[];
+  nextGear: number;
+  grabs: Record<string, number>;
+  goal: number;
+  lastGrab?: { hikerId: string; at: number; x: number; track: number; kind: GearKind };
   trains: Train[];
   nextTrain: number;
   nextId: number;
@@ -72,7 +102,8 @@ export interface TrainOptions {
   tier: Tier;
   /** The testing tab's overrides: "auto" uses the tier's. */
   lives?: 'auto' | number;
-  surviveSec?: 'auto' | number;
+  timeSec?: 'auto' | number;
+  grabs?: 'auto' | number;
   fog?: 'auto' | 'on' | 'off';
   /**
    * Prepare (20-challenge-popup.md, section 7): extra lives by hiker, the
@@ -90,7 +121,7 @@ export function newTrain(
 ): TrainState {
   const t = T.tiers[options.tier];
   const lives = Math.max(1, typeof options.lives === 'number' ? options.lives : t.lives);
-  return {
+  const s: TrainState = {
     tier: options.tier,
     tracks: t.tracks,
     order: [...order],
@@ -104,17 +135,25 @@ export function newTrain(
     switchSec: T.switchSec,
     switchIn: T.switchSec,
     track: Math.floor((t.tracks - 1) / 2),
+    x: WIDTH / 2,
+    run: 0,
+    gear: [],
+    nextGear: 1,
+    grabs: Object.fromEntries(order.map((id) => [id, 0])),
+    goal: Math.max(1, typeof options.grabs === 'number' ? options.grabs : t.grabs),
     trains: [],
     nextTrain: 0.6,
     nextId: 1,
     safeFor: 0,
     warnSec: t.warnSec + (options.brighter ?? 0),
     fog: options.fog === 'on' ? true : options.fog === 'off' ? false : t.fog,
-    lengthSec: typeof options.surviveSec === 'number' ? options.surviveSec : t.surviveSec,
+    lengthSec: typeof options.timeSec === 'number' ? options.timeSec : t.sec,
     time: 0,
     over: order.length === 0,
     rng: seedRng(seed),
   };
+  // The first gear is out from the start.
+  return dropGear(s, s.rng);
 }
 
 /** Where a train's body is along the screen now (x from its back to its front, or nothing yet). */
@@ -122,7 +161,7 @@ export function trainSpan(tr: Train, time: number): { left: number; right: numbe
   if (time < tr.enterAt) return null;
   const run = tr.speed * (time - tr.enterAt);
   if (tr.dir < 0) {
-    const left = 322 - run;
+    const left = WIDTH + 2 - run;
     return { left, right: left + tr.length };
   }
   const right = -2 + run;
@@ -147,6 +186,43 @@ export function spriteAt(s: TrainState): number {
   return s.hop.from + (s.hop.to - s.hop.from) * u;
 }
 
+/** Run left (−1) or right (1) along the track, or stop (0): the keys or the Pad held. */
+export const run = (s: TrainState, dir: -1 | 0 | 1): TrainState =>
+  s.over || s.run === dir ? s : { ...s, run: dir };
+
+/** Whether a track has a train warned or passing now. */
+export const trackBusy = (s: TrainState, track: number): boolean =>
+  busy(s.trains, track, s.time, s.time);
+
+/** How far a spot on a track is from the sprite (scene units, tracks `trackGap` apart). */
+export const fromSprite = (s: TrainState, track: number, x: number): number =>
+  Math.hypot(x - s.x, (track - spriteAt(s)) * T.trackGap);
+
+/**
+ * New gear until [2] are out, each on a track with no train warned or
+ * passing, not right next to the sprite or other gear. Where there's no such
+ * spot now, it tries again next moment.
+ */
+function dropGear(s: TrainState, rng: RngState): TrainState {
+  let out = s;
+  const free = Array.from({ length: s.tracks }, (_, k) => k).filter((k) => !trackBusy(s, k));
+  if (!free.length) return s;
+  for (let tries = 0; out.gear.length < T.gearOut && tries < 40; tries++) {
+    const track = free[int(rng, 0, free.length - 1)]!;
+    const x = T.gearMargin + nextFloat(rng) * (WIDTH - 2 * T.gearMargin);
+    const kind = GEAR_KINDS[int(rng, 0, GEAR_KINDS.length - 1)]!;
+    if (fromSprite(out, track, x) < T.gearFar) continue;
+    if (out.gear.some((g) => Math.hypot(g.x - x, (g.track - track) * T.trackGap) < T.gearFar))
+      continue;
+    out = {
+      ...out,
+      gear: [...out.gear, { id: out.nextGear, track, x, kind }],
+      nextGear: out.nextGear + 1,
+    };
+  }
+  return out;
+}
+
 /** A hop up (−1) or down (1), if the sprite isn't already hopping. */
 export function hop(s: TrainState, dir: -1 | 1): TrainState {
   if (s.over || s.hop) return s;
@@ -157,6 +233,10 @@ export function hop(s: TrainState, dir: -1 | 1): TrainState {
 
 /** Hikers still in, in line order. */
 export const stillIn = (s: TrainState): string[] => s.order.filter((id) => (s.lives[id] ?? 0) > 0);
+
+/** Hikers who pass: lives left and their grabs. */
+export const passers = (s: TrainState): string[] =>
+  stillIn(s).filter((id) => (s.grabs[id] ?? 0) >= s.goal);
 
 /** The next hiker in line after `from` who is still in (wrapping around). */
 function nextInLine(s: TrainState, from: string): string | undefined {
@@ -181,7 +261,7 @@ function spawn(s: TrainState, rng: RngState): TrainState {
   const speed = (t.speed[0] + nextFloat(rng) * (t.speed[1] - t.speed[0])) * s.pace;
   const warnAt = s.time;
   const enterAt = warnAt + s.warnSec;
-  const leaveAt = enterAt + (324 + length) / speed;
+  const leaveAt = enterAt + (WIDTH + 4 + length) / speed;
   const window = [s.time, s.time + T.clearSec] as const;
   for (const track of shuffle(
     rng,
@@ -214,7 +294,7 @@ function spawn(s: TrainState, rng: RngState): TrainState {
   return { ...s, nextTrain: s.time + 0.2 };
 }
 
-/** Time passes: switching, hops, trains, hits and the clock. */
+/** Time passes: switching, running and hops, grabs, trains, hits and the clock. */
 export function tick(s0: TrainState, dt: number): TrainState {
   if (s0.over) return s0;
   const rng = [...s0.rng] as RngState;
@@ -227,7 +307,11 @@ export function tick(s0: TrainState, dt: number): TrainState {
     s = switchIn <= 0 ? { ...s, active: next, switchIn: s.switchSec } : { ...s, switchIn };
   }
 
-  // The hop lands.
+  // Running along the track, and the hop landing.
+  if (s.run) {
+    const x = s.x + s.run * T.runSpeed * dt;
+    s = { ...s, x: Math.max(T.runMargin, Math.min(WIDTH - T.runMargin, x)) };
+  }
   if (s.hop && s.time - s.hop.at >= T.hopSec) {
     s = { ...s, track: s.hop.to };
     delete s.hop;
@@ -237,13 +321,26 @@ export function tick(s0: TrainState, dt: number): TrainState {
   s = { ...s, trains: s.trains.filter((tr) => s.time <= tr.leaveAt) };
   if (s.time >= s.nextTrain) s = spawn(s, rng);
 
-  // A train at the sprite (its middle, x 160) on its track is a hit.
+  // Gear the sprite reaches is grabbed for the active hiker; more drops.
+  const here = spriteTrack(s);
+  const got = s.gear.find((g) => g.track === here && Math.abs(g.x - s.x) <= T.grabReach);
+  if (got) {
+    s = {
+      ...s,
+      gear: s.gear.filter((g) => g !== got),
+      grabs: { ...s.grabs, [s.active]: (s.grabs[s.active] ?? 0) + 1 },
+      lastGrab: { hikerId: s.active, at: s.time, x: got.x, track: got.track, kind: got.kind },
+    };
+  }
+  if (s.gear.length < T.gearOut) s = dropGear(s, rng);
+
+  // A train at the sprite (its middle, either side) on its track is a hit.
   if (s.safeFor <= 0) {
     const track = spriteTrack(s);
     const hitBy = s.trains.some((tr) => {
       if (tr.track !== track) return false;
       const span = trainSpan(tr, s.time);
-      return !!span && span.left < 165 && span.right > 155;
+      return !!span && span.left < s.x + T.hitHalf && span.right > s.x - T.hitHalf;
     });
     if (hitBy) {
       const who = s.active;
@@ -256,13 +353,17 @@ export function tick(s0: TrainState, dt: number): TrainState {
     }
   }
 
-  if (s.time >= s.lengthSec) s = { ...s, over: true };
+  // The clock runs out, or every hiker still in has their grabs.
+  const left = stillIn(s);
+  if (s.time >= s.lengthSec || (left.length > 0 && passers(s).length === left.length))
+    s = { ...s, over: true };
   return s;
 }
 
-/** A passing challenge: hikers with lives left move on; hikers who are out lose energy. */
+/** A passing challenge: hikers with lives left and their grabs move on; the rest lose Energy. */
 export function result(s: TrainState): MinigameResult {
+  const pass = passers(s);
   const costs: Record<string, Pay> = {};
-  for (const id of s.order) if ((s.lives[id] ?? 0) <= 0) costs[id] = { energy: T.failEnergy };
-  return passingResult(s.order, s.tier, stillIn(s), costs);
+  for (const id of s.order) if (!pass.includes(id)) costs[id] = { energy: T.failEnergy };
+  return passingResult(s.order, s.tier, pass, costs);
 }

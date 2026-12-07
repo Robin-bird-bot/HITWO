@@ -40,6 +40,67 @@
   transform: scaleY(0.85);
 }
 
+/* Train!: running left, the sprite faces left. */
+.hiker[data-left] {
+  transform: scaleX(-1);
+}
+
+.hiker[data-left][data-hop] {
+  transform: scaleX(-1) scaleY(0.85);
+}
+
+/* Train!: a little dust behind the running sprite. */
+.dash {
+  position: absolute;
+  width: 3px;
+  height: 0.75px;
+  background: #d3dfaf;
+  pointer-events: none;
+}
+
+/* Train!: gear glowing on the tracks (53, section 12), and the ring a grab sends out. */
+.gear {
+  animation: glow 1.2s ease-in-out infinite;
+}
+
+@keyframes glow {
+  50% {
+    opacity: 0.75;
+  }
+}
+
+.burst {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border: 0.75px solid #f4f8dc;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: burst 0.5s ease-out forwards;
+}
+
+@keyframes burst {
+  from {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+/* Train!: the clock, under the meter. */
+.clock {
+  position: absolute;
+  left: 160px;
+  top: 21px;
+  width: 31px;
+  height: 10px;
+  font-size: 4.5px;
+}
+
 .hiker[data-safe] {
   animation: blink 0.2s steps(2) infinite;
 }
@@ -205,5 +266,10 @@
   .hiker[data-safe] {
     animation: none;
     opacity: 0.6;
+  }
+
+  .gear,
+  .burst {
+    animation: none;
   }
 }

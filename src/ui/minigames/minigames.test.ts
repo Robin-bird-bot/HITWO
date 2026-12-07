@@ -267,10 +267,10 @@ describe('the minigame list', () => {
     expect(MINIGAMES.some((m) => m.id === 'trailMemory')).toBe(false);
   });
 
-  it('the lane games’ settings: Crossing’s version, lives and time; Train!’s lives, clock and fog; Rafting’s distance', () => {
+  it('the lane games’ settings: Crossing’s version, lives and time; Train!’s lives, time, grabs and fog; Rafting’s distance', () => {
     const ids = (info: (typeof MINIGAMES)[number]) => info.settings.map((x) => x.id);
     expect(ids(CROSSING)).toEqual(['version', 'tier', 'hikers', 'lives', 'time']);
-    expect(ids(TRAIN)).toEqual(['tier', 'hikers', 'lives', 'survive', 'fog']);
+    expect(ids(TRAIN)).toEqual(['tier', 'hikers', 'lives', 'time', 'grabs', 'fog']);
     expect(ids(RAFTING)).toEqual(['tier', 'hikers', 'distance']);
     const version = CROSSING.settings[0];
     if (version?.kind !== 'pick') throw new Error('Version is a pick');
@@ -281,10 +281,13 @@ describe('the minigame list', () => {
       'Mixed',
     ]);
     expect([CROSSING, TRAIN, RAFTING].every((m) => m.category === 'move' && m.lineUp)).toBe(true);
-    expect(cleanSettings(TRAIN, { fog: 'thick', survive: 70 }, TEST_HIKERS)).toMatchObject({
-      fog: 'auto',
-      survive: 60,
-    });
+    expect(cleanSettings(TRAIN, { fog: 'thick', time: 130, grabs: 12 }, TEST_HIKERS)).toMatchObject(
+      {
+        fog: 'auto',
+        time: 120,
+        grabs: 10,
+      },
+    );
     expect(cleanSettings(RAFTING, { distance: 2550 }, TEST_HIKERS).distance).toBe(2600);
   });
 

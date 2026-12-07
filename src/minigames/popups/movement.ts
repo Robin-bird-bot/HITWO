@@ -495,10 +495,13 @@ const TR = MG.train;
 const trainFog = (s: MinigameSettings) =>
   s.fog === 'on' ? true : s.fog === 'off' ? false : TR.tiers[tierIn(s)].fog;
 
+/** Each hiker's grabs (53, section 12): the tier's, or the testing tab's. */
+const trainGrabs = (s: MinigameSettings) => numOr(s, 'grabs', TR.tiers[tierIn(s)].grabs);
+
 export const TRAIN_POPUP: GamePopup = {
-  howToPlay: () =>
+  howToPlay: (s) =>
     phrases(
-      `Hop up and down between the tracks as trains come through. Watch for the headlight and the "!". **A hit costs a life.** Hikers take turns every ${TR.switchSec} seconds.`,
+      `Run along the tracks and hop between them, grabbing the gear people dropped. Trains flash before they come, so get off that track. **Each hiker needs to grab ${trainGrabs(s)} before time runs out.** A train hit costs a life.`,
     ),
   rules: (s) =>
     rulesOf(
@@ -506,28 +509,38 @@ export const TRAIN_POPUP: GamePopup = {
         line('Trains come from either side.', fromTier(TR.bothSidesFrom as Tier)),
       trainFog(s) && line('Fog hides the far side. Watch the warnings.'),
     ),
+  // RUN: A D or ← → · HOP TRACKS: W S or ↑ ↓ · on a phone: the Pad (53-game-text.md).
   controls: [
+    { action: 'RUN', inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, finger('The Pad')] },
     {
-      action: 'HOP',
-      inputs: [...key('W', 'S'), OR, ...key('↑', '↓'), OR, finger('Swipe'), OR, mouse('Click')],
+      action: 'HOP TRACKS',
+      inputs: [...key('W', 'S'), OR, ...key('↑', '↓'), OR, finger('The Pad')],
     },
   ],
   chips: (s) => [
-    seconds(numOr(s, 'survive', TR.tiers[tierIn(s)].surviveSec)),
+    seconds(numOr(s, 'time', TR.tiers[tierIn(s)].sec)),
     'TAKE TURNS',
     ...(trainFog(s) ? ['FOG'] : []),
   ],
   ifFail: FAIL_ENERGY,
   bars(s) {
-    const sec = numOr(s, 'survive', TR.tiers[tierIn(s)].surviveSec);
+    const t = TR.tiers[tierIn(s)];
+    const sec = numOr(s, 'time', t.sec);
     return [
       levelBar('speed', 'TRAIN SPEED', s, -prepNumber(s, P_('slower'))),
       timeBar(
-        'survive',
-        'SURVIVE',
+        'time',
+        'TIME',
         sec,
         sec,
-        mostOver((t) => TR.tiers[t].surviveSec),
+        mostOver((k) => TR.tiers[k].sec),
+      ),
+      countBar(
+        'grabs',
+        'GRABS',
+        trainGrabs(s),
+        trainGrabs(s),
+        mostOver((k) => TR.tiers[k].grabs),
       ),
     ];
   },

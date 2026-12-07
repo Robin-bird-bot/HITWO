@@ -2001,6 +2001,11 @@
    "bus": "minigame",
    "status": "made"
   },
+  "train.grab": {
+   "files": [],
+   "bus": "minigame",
+   "status": "need"
+  },
   "crossing.car": {
    "files": [
     "crossing-car-1",
