@@ -40,6 +40,11 @@ const same = (a: Tile, b: Tile) => a.c === b.c && a.r === b.r;
  * A trail: from a random trailhead on the bottom row, each step goes up about
  * 45% of the time, otherwise left or right, never straight back, never down,
  * never onto a tile it used, until it reaches the top row.
+ *
+ * It never touches itself (53-dec-7, section 1.6): a step is never up, left
+ * or right of an earlier trail tile, except the one it comes from. So the
+ * only trail tile next to a hiker on the trail is always the next one, and a
+ * later trail tile can never be picked by mistake.
  */
 export function makeTrail(rng: RngState, cols: number, rows: number): Tile[] {
   const trail: Tile[] = [{ c: int(rng, 0, cols - 1), r: rows - 1 }];
@@ -47,8 +52,9 @@ export function makeTrail(rng: RngState, cols: number, rows: number): Tile[] {
   while (trail.at(-1)!.r > 0) {
     const at = trail.at(-1)!;
     const prev = trail.at(-2);
+    const touches = (t: Tile, p: Tile) => Math.abs(t.c - p.c) + Math.abs(t.r - p.r) <= 1;
     const free = (t: Tile) =>
-      t.c >= 0 && t.c < cols && !trail.some((p) => same(p, t)) && !(prev && same(prev, t));
+      t.c >= 0 && t.c < cols && !trail.some((p) => p !== at && touches(t, p));
     const up = { c: at.c, r: at.r - 1 };
     // Keep going the same way along a row (it can't turn straight back), or pick a side.
     if (!prev || prev.r !== at.r) side = nextFloat(rng) < 0.5 ? -1 : 1;
