@@ -579,3 +579,16 @@ export function result(s: PileJumpState): MinigameResult {
     fell: order.filter((id) => !made(id)),
   };
 }
+
+/**
+ * How far below the top of the view the camera keeps the hiker (53, section
+ * 14, after the review): `camera.above` at Tier I's fall, down to
+ * `camera.aboveFast` at Tier V's, so faster falls show more of what's coming.
+ */
+export function cameraAbove(fall: number): number {
+  const { above, aboveFast } = PJ.camera;
+  const slow = PJ.tiers[1].fall;
+  const fast = PJ.tiers[5].fall;
+  const u = fast > slow ? Math.max(0, Math.min(1, (fall - slow) / (fast - slow))) : 0;
+  return above + (aboveFast - above) * u;
+}

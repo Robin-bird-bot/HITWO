@@ -41,7 +41,7 @@ describe('Leaf Raker on screen', () => {
   });
 
   it('the testing tab’s goal shows on the meter', () => {
-    expect(render(at(5, { goal: 12 }))).toMatch(/LEAVES \d+\/36/);
+    expect(render(at(5, { each: 12 }))).toMatch(/LEAVES \d+\/36/);
   });
 
   it('each hiker’s count in the strip', () => {
@@ -65,7 +65,7 @@ describe('Leaf Raker’s pop-up', () => {
     );
     expect(LEAF_RAKER_POPUP.howToPlay(at(1)).filter((p) => p.red)).toHaveLength(1);
     expect(text(LEAF_RAKER_POPUP.howToPlay(at(5)))).toContain('needs 10 of their leaves');
-    expect(text(LEAF_RAKER_POPUP.howToPlay(at(2, { goal: 4 })))).toContain(
+    expect(text(LEAF_RAKER_POPUP.howToPlay(at(2, { each: 4 })))).toContain(
       'needs 4 of their leaves',
     );
   });
@@ -94,11 +94,11 @@ describe('Leaf Raker’s pop-up', () => {
     const bars = (tier: Tier, more: MinigameSettings = {}) =>
       LEAF_RAKER_POPUP.bars(at(tier, more)).map((b) => [b.id, b.label, b.base, b.max]);
     expect(bars(1)).toEqual([
-      ['goal', 'LEAVES EACH', 6, 10],
+      ['each', 'LEAVES EACH', 6, 10],
       ['time', 'TIME', 60, 70],
     ]);
     expect(bars(5)).toEqual([
-      ['goal', 'LEAVES EACH', 10, 10],
+      ['each', 'LEAVES EACH', 10, 10],
       ['time', 'TIME', 60, 70],
     ]);
     // Two hikers: 30 + 10 × 2.

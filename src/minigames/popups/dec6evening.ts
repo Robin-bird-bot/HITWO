@@ -16,7 +16,6 @@ import {
   fromTier,
   hikerCount,
   key,
-  levelBar,
   line,
   mostOver,
   mouse,
@@ -166,8 +165,14 @@ export const PILE_JUMP_POPUP: GamePopup = {
         screens,
         mostOver((t) => PJ.tiers[t].screens),
       ),
-      // Faster by tier (53, section 14).
-      levelBar('speed', 'SPEED', s, 0),
+      // Faster by tier (53, section 14), or the testing tab's Fall speed.
+      countBar(
+        'fall',
+        'SPEED',
+        PJ.tiers[tier].fall,
+        numOr(s, 'fall', PJ.tiers[tier].fall),
+        mostOver((t) => PJ.tiers[t].fall),
+      ),
     ];
   },
   // The spec gives Pile Jump no Prepare (Claude's call). TODO(wyatt): 52 section 4.3.
@@ -180,7 +185,7 @@ const LRK = MG.leafRaker;
 const onOff = (v: unknown) => (v === 'on' || v === 'off' ? v : 'auto');
 
 /** Each hiker's leaves to get on the tarp: the tier's, or the testing tab's. */
-const leafRakerGoal = (s: MinigameSettings) => numOr(s, 'goal', LRK.tiers[tierIn(s)].goal);
+const leafRakerGoal = (s: MinigameSettings) => numOr(s, 'each', LRK.tiers[tierIn(s)].goal);
 
 export const LEAF_RAKER_POPUP: GamePopup = {
   // 53-game-text.md, "Leaf Raker (changes)".
@@ -213,7 +218,7 @@ export const LEAF_RAKER_POPUP: GamePopup = {
     const sec = numOr(s, 'time', secFor(hikerCount(s)));
     return [
       countBar(
-        'goal',
+        'each',
         'LEAVES EACH',
         goal,
         goal,

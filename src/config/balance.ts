@@ -7766,8 +7766,12 @@ export const BALANCE = {
       /**
        * The camera keeps the hiker `above` units below the top of the view
        * (from `top`, under the HUD) and stops with the landing at `groundAt`.
+       * The faster the fall, the higher the hiker rides, to see more coming:
+       * `above` at Tier I's fall, down to `aboveFast` at Tier V's (in
+       * between by the fall speed). At Tier V that's about 1.1 s of warning
+       * instead of 0.8. Claude's call.
        */
-      camera: { top: 20, above: 50, groundAt: 158 },
+      camera: { top: 20, above: 50, aboveFast: 14, groundAt: 158 },
       /**
        * The way down (`pileJump/ways.ts`): worked out with a hiker steering
        * at `share` of their top speed, so a person has some to spare. A

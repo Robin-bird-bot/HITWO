@@ -98,7 +98,7 @@ const onOff = (v: unknown): 'on' | 'off' | undefined => (v === 'on' || v === 'of
 
 /** The game's settings: the testing tab's overrides. */
 function leafRakerOptions(settings: MinigameSettings): LeafRakerOptions {
-  const goal = num(settings, 'goal');
+  const goal = num(settings, 'each');
   const sec = num(settings, 'time');
   const gusts = onOff(settings.gusts);
   const edge = onOff(settings.edge);

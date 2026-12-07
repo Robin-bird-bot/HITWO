@@ -2505,8 +2505,9 @@ export const LEAF_RAKER: MinigameInfo = {
   settings: [
     TIER,
     HIKERS,
+    // 'each', not 'goal': a goal saved before Dec 7 was the party's total, and is dropped.
     autoRange(
-      'goal',
+      'each',
       'Leaves for each hiker',
       1,
       30,

@@ -94,14 +94,27 @@ describe('Pile Jump’s pop-up', () => {
     expect(bars(1)).toEqual([
       ['target', 'TARGET', 'count'],
       ['screens', 'DROP', 'count'],
-      ['speed', 'SPEED', 'level'],
+      ['fall', 'SPEED', 'count'],
     ]);
     const base = (tier: Tier) => PILE_JUMP_POPUP.bars(at(tier)).map((b) => b.base);
     expect(base(1).slice(0, 2)).toEqual([64, 3]);
     expect(base(5).slice(0, 2)).toEqual([34, 6]);
-    // Faster at each tier up (53, section 14).
+    // SPEED is the tier's fall speed (53, section 14), faster at each tier up.
+    expect([1, 2, 3, 4, 5].map((t) => base(t as Tier)[2])).toEqual(
+      [1, 2, 3, 4, 5].map((t) => PJ.tiers[t as Tier].fall),
+    );
     expect(base(5)[2]).toBeGreaterThan(base(1)[2]!);
     expect(PILE_JUMP_POPUP.options(at(1))).toEqual([]);
+  });
+
+  it('SPEED follows the Fall speed setting, on the same bar as the tiers', () => {
+    const speed = (more: MinigameSettings) =>
+      PILE_JUMP_POPUP.bars(at(1, more)).find((b) => b.id === 'fall')!;
+    const most = Math.max(...[1, 2, 3, 4, 5].map((t) => PJ.tiers[t as Tier].fall));
+    expect(speed({}).value).toBe(PJ.tiers[1].fall);
+    expect(speed({}).max).toBe(most);
+    expect(speed({ fall: 130 }).value).toBe(130);
+    expect(speed({ fall: 130 }).base).toBe(PJ.tiers[1].fall);
   });
 });
 

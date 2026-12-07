@@ -9,6 +9,7 @@ import {
   birdClock,
   birdKinds,
   birdSweep,
+  cameraAbove,
   branchBlock,
   clearOf,
   gapDown,
@@ -397,5 +398,17 @@ describe('Pile Jump and Cliff Dive, Dec 7 (53, section 14)', () => {
         expect(passed, `tier ${tier} ${skin}`).toBeGreaterThanOrEqual(15);
       }
     }
+  });
+});
+
+describe('the camera (53, section 14, after the review)', () => {
+  it('keeps the hiker lower in the view at faster falls, so more of what’s coming shows', () => {
+    expect(cameraAbove(PJ.tiers[1].fall)).toBe(PJ.camera.above);
+    expect(cameraAbove(PJ.tiers[5].fall)).toBe(PJ.camera.aboveFast);
+    expect(cameraAbove(PJ.tiers[3].fall)).toBeLessThan(PJ.camera.above);
+    expect(cameraAbove(PJ.tiers[3].fall)).toBeGreaterThan(PJ.camera.aboveFast);
+    // Clamped outside the tiers' range.
+    expect(cameraAbove(10)).toBe(PJ.camera.above);
+    expect(cameraAbove(999)).toBe(PJ.camera.aboveFast);
   });
 });

@@ -18,6 +18,7 @@ import { playFor, pileJumpBot } from '../../../minigames/pileJump/bot';
 import {
   birdAt,
   birdClock,
+  cameraAbove,
   gustAt,
   newPileJump,
   obstacleSpan,
@@ -304,10 +305,10 @@ export function PileJump({ settings, hikers, seed, onDone, still = false }: Puzz
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   const c = game.course;
-  // The camera follows the jumper down, a whole unit at a time, and stops at the bottom.
-  const cam = Math.round(
-    Math.max(-CAM.above, Math.min(c.depth - CAM.groundAt, game.y - CAM.above)),
-  );
+  // The camera follows the jumper down, a whole unit at a time, and stops at the
+  // bottom. The faster the fall, the higher the jumper rides in the view.
+  const above = cameraAbove(c.fall);
+  const cam = Math.round(Math.max(-above, Math.min(c.depth - CAM.groundAt, game.y - above)));
   const sy = (y: number) => Math.round(y - cam + CAM.top);
   const viewFrom = cam - CAM.top - 10;
   const viewTo = cam + 240;
