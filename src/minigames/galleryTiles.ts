@@ -17,6 +17,10 @@
  *   version was known (a scout's look) opens all its versions. A pass from
  *   before `seenCards` opens every tile of a game it has met (`metGames`), as
  *   long as none of that game's tiles were seen. Dev mode opens everything.
+ * - **Dodge** (52-gallery-dodge-biome-games-and-muffin.md, section 1.3): one
+ *   tile, Dodge, plays the creature picked on its page; its versions (every
+ *   card's, and the Woods Monster's, whom no card uses) are the Dodge chip's
+ *   tiles. Dodge and the Woods Monster open once any Dodge card is open.
  */
 import { CARDS } from '../content/challenges';
 import { versionKey } from '../content/posters';
@@ -109,9 +113,31 @@ function cardTiles(card: ChallengeDef, info: MinigameInfo): GalleryTile[] {
   }));
 }
 
+/** Dodge's one tile in Movement (52, section 1.3): it plays the creature picked on its page. */
+export const DODGE_KEY = 'game:dodge';
+/** The Woods Monster's tile in the Dodge chip: Dodge's boss, whom no card uses. */
+export const WOODS_MONSTER_KEY = 'game:dodge--monster';
+
+/** Dodge's tiles: the one tile, then each card's, then the Woods Monster's. */
+function dodgeTiles(info: MinigameInfo, cards: readonly ChallengeDef[]): GalleryTile[] {
+  const base = { game: info.id, info, kind: 'game' as const, category: info.category };
+  return [
+    { ...base, key: DODGE_KEY, name: 'Dodge', settings: {} },
+    ...cards.flatMap((c) => cardTiles(c, info)),
+    {
+      ...base,
+      key: WOODS_MONSTER_KEY,
+      name: 'Woods Monster',
+      family: 'dodge',
+      settings: { animal: 'monster' },
+    },
+  ];
+}
+
 /** Every tile, in the chips' order: each game's cards (and their versions), or the game alone. */
 export const GALLERY_TILES: readonly GalleryTile[] = READY.flatMap((info) => {
   const cards = MINIGAME_CARDS.filter((c) => c.minigame!.game === info.id);
+  if (info.id === 'dodge') return dodgeTiles(info, cards);
   if (cards.length) return cards.flatMap((c) => cardTiles(c, info));
   return [
     {
@@ -200,6 +226,12 @@ export interface TileRecord {
 /** Is this tile open on the pass (section 1.2)? */
 export function tileOpen(tile: GalleryTile, record: TileRecord, dev: boolean): boolean {
   if (dev) return true;
+  // Dodge and the Woods Monster: once any Dodge card is open (52, section 1.3).
+  if (tile.key === DODGE_KEY || tile.key === WOODS_MONSTER_KEY) {
+    return GALLERY_TILES.some(
+      (t) => t.family === 'dodge' && !!t.cardId && tileOpen(t, record, dev),
+    );
+  }
   const seen = new Set(record.seenCards);
   if (seen.has(tile.key)) return true;
   // The card was seen before its version was known: every version of it.
@@ -212,4 +244,45 @@ export function tileOpen(tile: GalleryTile, record: TileRecord, dev: boolean): b
   return !GALLERY_TILES.some(
     (t) => t.game === tile.game && (seen.has(t.key) || (!!t.cardId && seen.has(t.cardId))),
   );
+}
+
+/** A creature on Dodge's page (52, section 1.3): its portrait head and the tile it plays. */
+export interface DodgeCreature {
+  id: string;
+  name: string;
+  /** Its head in Dodge's portraits (`PORTRAITS`). */
+  head: string;
+  /** The Dodge chip's tile it plays: its card's (or version's), or the Woods Monster's. */
+  tileKey: string;
+}
+
+/** The CREATURE picker's chips, in the spec's order. */
+export const DODGE_CREATURES: readonly DodgeCreature[] = [
+  { id: 'bees', name: 'Bees', head: 'bees', tileKey: 'bee-attack' },
+  { id: 'squirrels', name: 'Squirrels', head: 'squirrels', tileKey: 'squirrel-attack' },
+  { id: 'ants', name: 'Ants', head: 'ants', tileKey: 'ant-attack' },
+  { id: 'bobcat', name: 'Bobcat', head: 'bobcat', tileKey: 'bobcat-attack' },
+  { id: 'bear', name: 'Bear', head: 'bear', tileKey: 'bear-attack' },
+  { id: 'swordBear', name: 'Sword Bear', head: 'swordBear', tileKey: 'sword-bear-attack' },
+  { id: 'gunBear', name: 'Gun Bear', head: 'gunBear', tileKey: 'gun-bear-attack' },
+  { id: 'snowLeopard', name: 'Snow Leopard', head: 'snowLeopard', tileKey: 'snow-leopard-attack' },
+  { id: 'snowgirl', name: 'Snowgirl', head: 'snowgirl', tileKey: 'snowgirl-attack' },
+  { id: 'stampede', name: 'Stampede', head: 'herd', tileKey: 'stampede' },
+  { id: 'eagle', name: 'Eagle', head: 'eagle', tileKey: 'eagle-attack--eagle' },
+  {
+    id: 'toupeeEagle',
+    name: 'Toupee Eagle',
+    head: 'toupeeEagle',
+    tileKey: 'eagle-attack--toupee-eagle',
+  },
+  { id: 'freeagle', name: 'Freeagle', head: 'freeagle', tileKey: 'eagle-attack--freeagle' },
+  { id: 'monster', name: 'Woods Monster', head: 'monster', tileKey: WOODS_MONSTER_KEY },
+];
+
+/** The tile a creature plays. */
+export const creatureTile = (c: DodgeCreature): GalleryTile => TILE_BY_KEY.get(c.tileKey)!;
+
+/** The creature picked when nothing's been picked yet: Bees, or the first one open. */
+export function firstCreature(record: TileRecord, dev: boolean): DodgeCreature {
+  return DODGE_CREATURES.find((c) => tileOpen(creatureTile(c), record, dev)) ?? DODGE_CREATURES[0]!;
 }

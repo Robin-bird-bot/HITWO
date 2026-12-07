@@ -8,11 +8,17 @@ import { CARDS } from '../content/challenges';
 import { POSTER_KEYS } from '../content/posters';
 import type { ChallengeDef } from '../engine/challenges/types';
 import { defaultSettings, MINIGAMES } from './catalog';
+import { PORTRAITS } from './dodge/animals';
 import {
   CARD_TILE_KEYS,
+  creatureTile,
+  DODGE_CREATURES,
+  DODGE_KEY,
+  firstCreature,
   GALLERY_TILES,
   TILE_BY_KEY,
   tileOpen,
+  WOODS_MONSTER_KEY,
   tileSettings,
   tileVersion,
   type GalleryTile,
@@ -32,8 +38,9 @@ describe('one tile per variation', () => {
     expect(new Set(GALLERY_TILES.map((t) => t.key)).size).toBe(GALLERY_TILES.length);
   });
 
-  it('Dodge: a tile per animal card, and Eagle Attack!’s three', () => {
+  it('Dodge: its one tile, a tile per animal card, Eagle Attack!’s three and the Woods Monster', () => {
     expect(names('dodge')).toEqual([
+      'Dodge',
       'Bee Attack!',
       'Squirrel Attack!',
       'Ant Attack!',
@@ -47,6 +54,7 @@ describe('one tile per variation', () => {
       'Stampede!',
       'Snow Leopard Attack!',
       'Abominable Snowgirl Attack!',
+      'Woods Monster',
     ]);
     expect(tile('bee-attack').settings).toEqual({ animal: 'bees' });
     expect(tile('eagle-attack--freeagle').settings).toEqual({
@@ -101,7 +109,9 @@ describe('one tile per variation', () => {
   it('a tile’s key is its poster’s, or its card’s plus its version', () => {
     expect(POSTER_KEYS).toContain('crossing--road');
     for (const t of GALLERY_TILES) {
-      if (t.version === undefined) expect(t.key).toBe(t.cardId);
+      // A tile no card has (Dodge's one tile, the Woods Monster): `game:` and the game's id.
+      if (!t.cardId) expect(t.key.startsWith(`game:${t.game}`)).toBe(true);
+      else if (t.version === undefined) expect(t.key).toBe(t.cardId);
       else expect(t.key.startsWith(`${t.cardId}--`)).toBe(true);
     }
     expect(CARD_TILE_KEYS).toHaveLength(GALLERY_TILES.filter((t) => t.cardId).length);
@@ -164,5 +174,78 @@ describe('unlocking', () => {
     for (const t of GALLERY_TILES) {
       expect(tileOpen(t, { seenCards: [], metGames: [] }, true)).toBe(true);
     }
+  });
+});
+
+describe('52 §1.3: Dodge in the Gallery', () => {
+  const dodgeCards = GALLERY_TILES.filter((t) => t.family === 'dodge' && t.cardId);
+
+  it('one Dodge tile in Movement, not in a family; the Woods Monster is a Dodge version', () => {
+    expect(tile(DODGE_KEY)).toMatchObject({ name: 'Dodge', category: 'move', settings: {} });
+    expect(tile(DODGE_KEY).family).toBeUndefined();
+    expect(tile(WOODS_MONSTER_KEY)).toMatchObject({
+      name: 'Woods Monster',
+      family: 'dodge',
+      settings: { animal: 'monster' },
+    });
+    expect(tile(WOODS_MONSTER_KEY).cardId).toBeUndefined();
+    // Neither is a card: DEV's seenCards keys stay the cards'.
+    expect(CARD_TILE_KEYS).not.toContain(DODGE_KEY);
+    expect(CARD_TILE_KEYS).not.toContain(WOODS_MONSTER_KEY);
+  });
+
+  it('both open once any Dodge card is open, and not before', () => {
+    expect(open(DODGE_KEY, [])).toBe(false);
+    expect(open(WOODS_MONSTER_KEY, [])).toBe(false);
+    for (const t of dodgeCards) {
+      expect(open(DODGE_KEY, [t.key])).toBe(true);
+      expect(open(WOODS_MONSTER_KEY, [t.key])).toBe(true);
+    }
+    // Another game's card doesn't.
+    expect(open(DODGE_KEY, ['rock-climb'])).toBe(false);
+    // A pass from before seenCards that met Dodge.
+    expect(open(DODGE_KEY, [], ['dodge'])).toBe(true);
+    expect(tileOpen(tile(WOODS_MONSTER_KEY), { seenCards: [], metGames: [] }, true)).toBe(true);
+  });
+
+  it('the CREATURE picker: the spec’s fourteen, each a Dodge version with a head', () => {
+    expect(DODGE_CREATURES.map((c) => c.name)).toEqual([
+      'Bees',
+      'Squirrels',
+      'Ants',
+      'Bobcat',
+      'Bear',
+      'Sword Bear',
+      'Gun Bear',
+      'Snow Leopard',
+      'Snowgirl',
+      'Stampede',
+      'Eagle',
+      'Toupee Eagle',
+      'Freeagle',
+      'Woods Monster',
+    ]);
+    for (const c of DODGE_CREATURES) {
+      expect(creatureTile(c).family, c.id).toBe('dodge');
+      expect(Object.keys(PORTRAITS)).toContain(c.head);
+    }
+    // Every Dodge version is a creature, once.
+    const keys = DODGE_CREATURES.map((c) => c.tileKey).sort();
+    expect(keys).toEqual(
+      GALLERY_TILES.filter((t) => t.family === 'dodge')
+        .map((t) => t.key)
+        .sort(),
+    );
+    // Picking one sets the animal, and the Eagle's version.
+    const freeagle = DODGE_CREATURES.find((c) => c.id === 'freeagle')!;
+    expect(creatureTile(freeagle).settings).toEqual({ animal: 'eagle', eagleVersion: 'freeagle' });
+  });
+
+  it('a creature is locked until its card is seen; the first open one is picked at first', () => {
+    const record = { seenCards: ['snowgirl-attack'], metGames: [] };
+    const openOnes = DODGE_CREATURES.filter((c) => tileOpen(creatureTile(c), record, false));
+    expect(openOnes.map((c) => c.id)).toEqual(['snowgirl', 'monster']);
+    expect(firstCreature(record, false).id).toBe('snowgirl');
+    expect(firstCreature({ seenCards: [], metGames: [] }, true).id).toBe('bees');
   });
 });

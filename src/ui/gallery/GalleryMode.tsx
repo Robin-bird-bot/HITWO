@@ -3,20 +3,22 @@
  * section 1.1), like a party game's minigame mode. The menu is gone while
  * it's up (no map, wildlife or menu song).
  *
- * 1. **Who's Playing?:** Hiker Select's list and spots with the pass's open
- *    hikers (everyone in dev mode), no Team Builder or keys; PLAY with 1 to 4.
- *    The picks are remembered on the pass.
+ * 1. **Who's Playing?** (52-gallery-dodge-biome-games-and-muffin.md,
+ *    section 1.1): round portraits of the pass's open hikers (everyone in dev
+ *    mode); PLAY with 1 to 4. The picks are remembered on the pass.
  * 2. **The minigames window:** BACK returns to the pick; EXIT goes to the menu.
+ *    Where its grid was (the chip, the scroll, the tile last opened, the tier
+ *    mode and Dodge's creature) is kept here for the session (52, section 1.2),
+ *    so coming back to it puts it back; EXIT forgets it.
  *
  * Each change goes through the spotlight, as every full-screen change does.
  */
 import { useState } from 'react';
 import type { TrailPass } from '../../store/passes';
-import { HikerSelect } from '../select/HikerSelect';
 import { spotlight } from '../transition/transition';
+import { START_PLACE, type GridPlace } from './gallery';
+import { GalleryHikerPick } from './GalleryHikerPick';
 import { MinigamesWindow } from './MinigamesWindow';
-
-const noop = () => undefined;
 
 export function GalleryMode({
   pass,
@@ -36,21 +38,20 @@ export function GalleryMode({
 }) {
   const [stage, setStage] = useState<'pick' | 'games'>(start);
   const [ids, setIds] = useState<readonly string[]>(pass.record.galleryHikers);
+  const [place, setPlace] = useState<GridPlace>(START_PLACE);
   const to = (next: 'pick' | 'games') => spotlight({ change: () => setStage(next) });
 
   if (stage === 'pick') {
     return (
-      <HikerSelect
-        keys={{ unlocked: pass.record.unlocked, dev, onUnlock: noop }}
-        gallery={{
-          picked: ids,
-          onPlay: (picked) => {
-            setIds(picked);
-            onPicks(picked);
-            to('games');
-          },
+      <GalleryHikerPick
+        pass={pass}
+        dev={dev}
+        picked={ids}
+        onPlay={(picked) => {
+          setIds(picked);
+          onPicks(picked);
+          to('games');
         }}
-        onStart={noop}
         onBack={onExit}
       />
     );
@@ -60,6 +61,8 @@ export function GalleryMode({
       pass={pass}
       dev={dev}
       hikerIds={ids}
+      place={place}
+      onPlace={setPlace}
       onBack={() => to('pick')}
       onExit={onExit}
     />
