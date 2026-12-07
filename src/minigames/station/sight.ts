@@ -135,15 +135,21 @@ export function ringPolygon(p: Plan, pos: { x: number; y: number }): { x: number
  * ranger's flashlight) shows only inside it, so it never shows through a wall.
  */
 export function sightPolygon(p: Plan, pos: { x: number; y: number }): { x: number; y: number }[] {
+  // The same place gives the same polygon: kept per plan while the hiker stands still.
+  const kept = sightKept.get(p);
+  if (kept && kept.x === pos.x && kept.y === pos.y) return kept.poly;
   // Far enough to reach every corner of the station.
   const reach = Math.hypot(p.cols, p.rows);
-  return fanAngles(p, pos, 0, Math.PI * 2, reach, ST.lamp.rays)
+  const poly = fanAngles(p, pos, 0, Math.PI * 2, reach, ST.lamp.rays)
     .filter((a) => a < Math.PI * 2 - 1e-9)
     .map((a) => {
       const r = castRay(p, pos.x, pos.y, a, reach);
       return { x: pos.x + Math.cos(a) * r, y: pos.y + Math.sin(a) * r };
     });
+  sightKept.set(p, { x: pos.x, y: pos.y, poly });
+  return poly;
 }
+const sightKept = new WeakMap<Plan, { x: number; y: number; poly: { x: number; y: number }[] }>();
 
 /** Whether a point is inside a polygon (even–odd). */
 export function inPolygon(poly: readonly { x: number; y: number }[], at: { x: number; y: number }) {

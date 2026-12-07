@@ -75,7 +75,7 @@ describe('Bountiful Ranger Station', () => {
     expect(set.ghosts).toHaveLength(0);
   });
 
-  it('fewer finds (53, section 10): [35] % hold 1 resource, items at their old odds, [15] % haunted, the rest empty', () => {
+  it('fewer finds (53, section 10): [35] % hold 1 resource, items lowered to match, [15] % haunted, the rest empty', () => {
     let pieces = 0;
     let resources = 0;
     let items = 0;
@@ -102,8 +102,28 @@ describe('Bountiful Ranger Station', () => {
     expect(resources / pieces).toBeCloseTo(AS.resourceShare, 1);
     expect(Math.abs(resources / pieces - AS.resourceShare)).toBeLessThan(0.03);
     expect(Math.abs(haunted / pieces - AS.hauntedShare)).toBeLessThan(0.03);
-    // Items beside resources as before: itemChance of the finds.
-    expect(Math.abs(items / (items + resources) - AS.itemChance)).toBeLessThan(0.03);
+    // Items lowered to match: about 1 item per 15 resources, as before (12 % of
+    // finds were items; the rest gave 2 resources on average).
+    expect(Math.abs(items / pieces - AS.itemShare)).toBeLessThan(0.01);
+    expect(resources / items).toBeGreaterThan(10);
+    expect(resources / items).toBeLessThan(20);
+    // More haunted pieces (the testing tab): the others shrink alike, and still fit.
+    let many = 0;
+    let found = 0;
+    let gotItems = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      const s = newAbandoned({ tier: 3, pool: POOL, haunted: 0.8 }, ['a'], seed);
+      for (const f of s.plan.furniture) {
+        if (f.kind === 'footlocker') continue;
+        many++;
+        const p = s.holds[f.id];
+        if (p?.kind === 'resources') found++;
+        if (p?.kind === 'item') gotItems++;
+      }
+    }
+    const rest = 0.2 / (1 - AS.hauntedShare);
+    expect(Math.abs(found / many - AS.resourceShare * rest)).toBeLessThan(0.03);
+    expect(gotItems).toBeGreaterThan(0);
     // The testing tab can set the haunted share.
     const all = newAbandoned({ tier: 2, pool: POOL, haunted: 1 }, ['a'], 1);
     expect(all.haunted).toHaveLength(

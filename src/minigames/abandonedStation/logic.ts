@@ -148,15 +148,19 @@ function farGhost(p: Plan, rng: RngState, from: Pt): Ghost {
   return { ...best, to: anywhere(p, rng), litFor: 0 };
 }
 
-/** What a box or cabinet holds: haunted, 1 resource, an item, or nothing. */
+/**
+ * What a box or cabinet holds: haunted, 1 resource, an item, or nothing (53,
+ * section 10). With more or fewer haunted pieces than usual (the testing
+ * tab), the other shares grow or shrink alike, so they always fit.
+ */
 function rollPiece(rng: RngState, pool: readonly string[], haunted: number): Prize | 'haunted' {
-  // Items keep their old odds beside resources (53, section 10).
-  const item = (AS.resourceShare * AS.itemChance) / (1 - AS.itemChance);
+  const rest = AS.hauntedShare < 1 ? (1 - haunted) / (1 - AS.hauntedShare) : 0;
+  const resource = AS.resourceShare * rest;
+  const item = AS.itemShare * rest;
   const r = nextFloat(rng);
   if (r < haunted) return 'haunted';
-  if (r < haunted + AS.resourceShare)
-    return { kind: 'resources', ids: someResources(rng, pool, 1) };
-  if (r < haunted + AS.resourceShare + item) return { kind: 'item', item: 'any' };
+  if (r < haunted + resource) return { kind: 'resources', ids: someResources(rng, pool, 1) };
+  if (r < haunted + resource + item) return { kind: 'item', item: 'any' };
   return { kind: 'nothing' };
 }
 

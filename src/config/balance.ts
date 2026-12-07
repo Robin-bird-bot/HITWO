@@ -6630,14 +6630,17 @@ export const BALANCE = {
       furniture: [2, 4] as const,
       /**
        * Boxes and cabinets (not footlockers), 53 section 10: the share that
-       * holds a resource (1 each) and the share that's haunted; the rest are
-       * empty. Items keep their old odds beside resources: before, a find
-       * was an item this often (and a resource the rest of the time).
-       * TODO(wyatt): [35] % with a resource, [15] % haunted (Claude's).
+       * holds a resource (1 each), the share that holds an item, and the
+       * share that's haunted; the rest are empty. Items are "lowered to
+       * match": before, a find was an item 12 % of the time and otherwise
+       * 1–3 resources (2 on average), so about 1 item came per 15 resources.
+       * Kept at that, 0.35 × 0.12 ÷ 0.88 ÷ 2 ≈ 2.4 % of pieces hold an item.
+       * With more haunted pieces (the testing tab), the rest shrink alike.
+       * TODO(wyatt): [35] % with a resource, [15] % haunted; items 2.4 % (Claude's).
        */
       resourceShare: 0.35,
       hauntedShare: 0.15,
-      itemChance: 0.12,
+      itemShare: 0.024,
       /**
        * A haunted piece looks normal until it's been in the hiker's light
        * this long (seconds), then shakes; opening one takes this many

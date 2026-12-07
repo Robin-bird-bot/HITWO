@@ -47,6 +47,11 @@ import { Pad } from '../shell/Pad';
 
 const T = BALANCE.minigames.train;
 const FIXED = 1 / 120;
+/**
+ * The phone Pad's top (scene units): just under the bottom track's trains at
+ * five tracks (they end at 190), where the keys' hint was.
+ */
+const PAD_Y = 190;
 const art = (f: string) => asset(`minigames/train/${f}`);
 const num = (v: unknown): 'auto' | number => (typeof v === 'number' ? v : 'auto');
 
@@ -399,7 +404,7 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
           );
         })}
 
-        <p className={`${ui.muted} ${styles.hint}`}>
+        <p className={`${ui.muted} ${styles.hint}`} hidden={phone || undefined}>
           {WORDS.hint}
           {game.fog ? ' · FOG: TRAINS APPEAR LATE' : ''}
         </p>
@@ -451,13 +456,26 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
           </span>
         </div>
 
-        {/* On a phone, the Pad: ◀ ▶ run, ▲ ▼ hop. */}
+        {/* On a phone, the Pad: ◀ ▶ run, ▲ ▼ hop. It sits below the tracks (over the
+            keys' hint), so it never hides the bottom track's trains or warnings. */}
         {phone && running && !demo && (
           <>
-            <Pad label="◀" x={8} onDown={() => hold(-1, true)} onUp={() => hold(-1, false)} />
-            <Pad label="▶" x={46} onDown={() => hold(1, true)} onUp={() => hold(1, false)} />
-            <Pad label="▲" x={240} onDown={() => setGame((s) => hop(s, -1))} />
-            <Pad label="▼" x={278} onDown={() => setGame((s) => hop(s, 1))} />
+            <Pad
+              label="◀"
+              x={8}
+              y={PAD_Y}
+              onDown={() => hold(-1, true)}
+              onUp={() => hold(-1, false)}
+            />
+            <Pad
+              label="▶"
+              x={46}
+              y={PAD_Y}
+              onDown={() => hold(1, true)}
+              onUp={() => hold(1, false)}
+            />
+            <Pad label="▲" x={240} y={PAD_Y} onDown={() => setGame((s) => hop(s, -1))} />
+            <Pad label="▼" x={278} y={PAD_Y} onDown={() => setGame((s) => hop(s, 1))} />
           </>
         )}
       </div>

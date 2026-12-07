@@ -223,11 +223,15 @@ export function AbandonedStation({
           hiker={who ? byId(who) : undefined}
           searched={game.searched}
           pose={walking ? (Math.floor(game.time * 8) % 2 ? 'walk1' : 'walk2') : 'stand'}
-          lights={game.rangers.map((r) => ({
-            points: rangerBeam(game.plan, r),
-            tint: r.mode === 'chase' ? RED : g(9),
-            opacity: r.mode === 'chase' ? 0.2 : 0.08,
-          }))}
+          // A ranger's beam shows only while the ranger is in the hiker's own
+          // light (53, section 10); one out of it is just the dim shape.
+          lights={game.rangers
+            .filter((r) => lit(game.plan, game.pos, game.facing, r.pos))
+            .map((r) => ({
+              points: rangerBeam(game.plan, r),
+              tint: r.mode === 'chase' ? RED : g(9),
+              opacity: r.mode === 'chase' ? 0.2 : 0.08,
+            }))}
           shaking={{ ids: shaking(game), t: reduced ? 0 : game.time }}
           lit={
             <>
@@ -330,8 +334,10 @@ export function AbandonedStation({
               ))}
               {/* A haunted box: BOO!, the time it took, and a ghost puffing out of it. */}
               {boos.map((e) => {
-                const u = (game.time - e.at) / BOO_SEC;
-                const fade = 1 - u;
+                const t = (game.time - e.at) / BOO_SEC;
+                const fade = 1 - t;
+                // Under reduced motion the puff and the ghost stay put and only fade.
+                const u = reduced ? 0 : t;
                 return (
                   <g key={`b${e.at}`}>
                     {[-3, 0, 3].map((dx) => (
