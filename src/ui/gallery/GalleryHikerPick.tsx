@@ -102,6 +102,10 @@ export function GalleryHikerPick({
       title="Who’s Playing?"
       box={BOX}
       className={styles.window}
+      // Hiker Select's swirl shows behind it, bare, as on Hiker Select (53-dec-7, section 6);
+      // a click on it doesn't leave the Gallery.
+      clear
+      dimCloses={false}
       onClose={onBack}
     >
       <p className={styles.line}>

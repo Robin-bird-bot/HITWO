@@ -23,6 +23,11 @@ interface ParchWindowProps {
   onEscape?(): void;
   /** A click on the dim layer closes it (not for a full-screen window, where it'd be a misclick). */
   dimCloses?: boolean;
+  /**
+   * No dim or blur: the screen behind shows as it is. For a window that is a
+   * screen of its own (the Gallery's Who's Playing? over the swirl, 53-dec-7, section 6).
+   */
+  clear?: boolean;
   className?: string;
   children: ReactNode;
 }
@@ -36,6 +41,7 @@ export function ParchWindow({
   holdEscape = false,
   onEscape,
   dimCloses = true,
+  clear = false,
   className,
   children,
 }: ParchWindowProps) {
@@ -58,6 +64,7 @@ export function ParchWindow({
   return (
     <div
       className={styles.dim}
+      data-clear={clear || undefined}
       onPointerDown={(e) => dimCloses && e.target === e.currentTarget && onClose()}
     >
       <div
