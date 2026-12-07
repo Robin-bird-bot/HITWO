@@ -5,7 +5,7 @@
  * with its Cliff Dive skin, and Leaf Raker.
  */
 import { BALANCE } from '../../config/balance';
-import { edgeFor, gustEveryFor } from '../leafRaker/logic';
+import { edgeFor, gustEveryFor, secFor } from '../leafRaker/logic';
 import { fallEveryFor } from '../leafSearch/logic';
 import { birdKinds, gustsFor } from '../pileJump/logic';
 import { item, prepNumber } from '../prepare';
@@ -14,6 +14,7 @@ import {
   countBar,
   finger,
   fromTier,
+  hikerCount,
   key,
   levelBar,
   line,
@@ -177,10 +178,14 @@ export const PILE_JUMP_POPUP: GamePopup = {
 const LRK = MG.leafRaker;
 const onOff = (v: unknown) => (v === 'on' || v === 'off' ? v : 'auto');
 
+/** Each hiker's leaves to get on the tarp: the tier's, or the testing tab's. */
+const leafRakerGoal = (s: MinigameSettings) => numOr(s, 'goal', LRK.tiers[tierIn(s)].goal);
+
 export const LEAF_RAKER_POPUP: GamePopup = {
-  howToPlay: () =>
+  // 53-game-text.md, "Leaf Raker (changes)".
+  howToPlay: (s) =>
     phrases(
-      'Walk with WASD or the arrows. Your rake reaches toward the mouse, and leaves it touches move with it. **Get enough leaves onto the tarp before time runs out.**',
+      `Rake everyone's leaves onto the tarp: each hiker's are in their color. Walk with WASD; the rake points the way the mouse is from the middle of the screen. **Each hiker needs ${leafRakerGoal(s)} of their leaves on the tarp before time runs out.**`,
     ),
   rules: (s) => {
     const tier = tierIn(s);
@@ -198,28 +203,22 @@ export const LEAF_RAKER_POPUP: GamePopup = {
     { action: 'MOVE', inputs: [...WASD, OR, ...key('←', '↑', '→', '↓')] },
     { action: 'AIM THE RAKE', inputs: [mouse('Point'), OR, finger('Drag')] },
   ],
-  chips: () => ['ONE AT A TIME'],
+  chips: () => ['ALL TOGETHER'],
   // Claude's label.
   ifFail: [{ who: 'each', label: 'Too few on the tarp:', value: 'fails' }],
   bars(s) {
-    const tier = tierIn(s);
-    const goal = numOr(s, 'goal', LRK.tiers[tier].goal);
-    const sec = numOr(s, 'time', LRK.tiers[tier].sec);
+    const goal = leafRakerGoal(s);
+    // The clock is the party's: [30] s, plus [10] s a hiker (53, section 15).
+    const sec = numOr(s, 'time', secFor(hikerCount(s)));
     return [
       countBar(
         'goal',
-        'LEAVES',
+        'LEAVES EACH',
         goal,
         goal,
         mostOver((t) => LRK.tiers[t].goal),
       ),
-      timeBar(
-        'time',
-        'TIME',
-        sec,
-        sec,
-        mostOver((t) => LRK.tiers[t].sec),
-      ),
+      timeBar('time', 'TIME', sec, sec, secFor(BALANCE.party.size)),
     ];
   },
   // The spec gives Leaf Raker no Prepare (Claude's call). TODO(wyatt): 52 section 4.2.

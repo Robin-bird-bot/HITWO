@@ -1,11 +1,13 @@
 /**
  * Leaf Raker on screen, in the pop-up and on its card
- * (52-gallery-dodge-biome-games-and-muffin.md, section 4.2; the words are
- * 52-game-text.md's).
+ * (52-gallery-dodge-biome-games-and-muffin.md, section 4.2; one rake for the
+ * party, 53-dec-7-fixes-games-and-dodge-weather.md, section 15; the words
+ * are 52-game-text.md's and 53-game-text.md's).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../../../config/balance';
 import { CARDS } from '../../../content/challenges';
 import type { ChallengeDef } from '../../../engine/challenges/types';
 import { defaultSettings, endInfo, LEAF_RAKER } from '../../../minigames/catalog';
@@ -27,25 +29,45 @@ const render = (settings: MinigameSettings) =>
   );
 const text = (p: readonly { text: string }[]) => p.map((x) => x.text).join('');
 
+const LR = BALANCE.minigames.leafRaker;
+
 describe('Leaf Raker on screen', () => {
-  it('its name, the words doc’s hint and the LEAVES meter', () => {
+  it('its name, the words doc’s hint and the LEAVES meter for the party', () => {
     const html = render(at(1));
     expect(html).toContain('LEAF RAKER');
-    expect(html).toContain('WASD MOVES · THE RAKE POINTS AT THE MOUSE');
-    expect(html).toMatch(/LEAVES \d+\/20/);
+    expect(html).toContain('WASD MOVES · THE RAKE POINTS TOWARD THE MOUSE');
+    // Each hiker's 6, three hikers.
+    expect(html).toMatch(/LEAVES \d+\/18/);
   });
 
   it('the testing tab’s goal shows on the meter', () => {
-    expect(render(at(5, { goal: 12 }))).toMatch(/LEAVES \d+\/12/);
+    expect(render(at(5, { goal: 12 }))).toMatch(/LEAVES \d+\/36/);
+  });
+
+  it('each hiker’s count in the strip', () => {
+    const html = render(at(2));
+    expect(html.match(/\d+ OF 7/g)?.length ?? 0).toBeGreaterThanOrEqual(1);
+  });
+
+  it('each hiker’s leaves in their color', () => {
+    const html = render(at(1));
+    for (const h of HIKERS)
+      expect(html.split(`fill="${h.color}"`).length - 1, h.id).toBeGreaterThanOrEqual(
+        LR.tiers[1].goal,
+      );
   });
 });
 
 describe('Leaf Raker’s pop-up', () => {
-  it('How to play, with one line in red', () => {
+  it('How to play (53-game-text.md), with one line in red and each hiker’s leaves', () => {
     expect(text(LEAF_RAKER_POPUP.howToPlay(at(1)))).toBe(
-      'Walk with WASD or the arrows. Your rake reaches toward the mouse, and leaves it touches move with it. Get enough leaves onto the tarp before time runs out.',
+      "Rake everyone's leaves onto the tarp: each hiker's are in their color. Walk with WASD; the rake points the way the mouse is from the middle of the screen. Each hiker needs 6 of their leaves on the tarp before time runs out.",
     );
     expect(LEAF_RAKER_POPUP.howToPlay(at(1)).filter((p) => p.red)).toHaveLength(1);
+    expect(text(LEAF_RAKER_POPUP.howToPlay(at(5)))).toContain('needs 10 of their leaves');
+    expect(text(LEAF_RAKER_POPUP.howToPlay(at(2, { goal: 4 })))).toContain(
+      'needs 4 of their leaves',
+    );
   });
 
   it('the rule lines come with their tiers: gusts from III, the tarp’s edge from IV', () => {
@@ -62,23 +84,25 @@ describe('Leaf Raker’s pop-up', () => {
     expect(rules(4, { gusts: 'off' })).toEqual([]);
   });
 
-  it('move and aim the rake; one at a time', () => {
+  it('move and aim the rake; all together', () => {
     expect(LEAF_RAKER_POPUP.controls.map((c) => c.action)).toEqual(['MOVE', 'AIM THE RAKE']);
-    expect(LEAF_RAKER_POPUP.chips(at(1))).toEqual(['ONE AT A TIME']);
+    expect(LEAF_RAKER_POPUP.chips(at(1))).toEqual(['ALL TOGETHER']);
     expect(LEAF_RAKER_POPUP.ifFail.map((f) => f.value)).toEqual(['fails']);
   });
 
-  it('bars: LEAVES and TIME by tier; no Prepare', () => {
-    const bars = (tier: Tier) =>
-      LEAF_RAKER_POPUP.bars(at(tier)).map((b) => [b.id, b.label, b.base]);
+  it('bars: LEAVES EACH by tier and TIME by the party; no Prepare', () => {
+    const bars = (tier: Tier, more: MinigameSettings = {}) =>
+      LEAF_RAKER_POPUP.bars(at(tier, more)).map((b) => [b.id, b.label, b.base, b.max]);
     expect(bars(1)).toEqual([
-      ['goal', 'LEAVES', 20],
-      ['time', 'TIME', 45],
+      ['goal', 'LEAVES EACH', 6, 10],
+      ['time', 'TIME', 60, 70],
     ]);
     expect(bars(5)).toEqual([
-      ['goal', 'LEAVES', 35],
-      ['time', 'TIME', 40],
+      ['goal', 'LEAVES EACH', 10, 10],
+      ['time', 'TIME', 60, 70],
     ]);
+    // Two hikers: 30 + 10 × 2.
+    expect(bars(3, { hikers: ['finn', 'mom'] })[1]).toEqual(['time', 'TIME', 50, 70]);
     expect(LEAF_RAKER_POPUP.options(at(1))).toEqual([]);
   });
 });

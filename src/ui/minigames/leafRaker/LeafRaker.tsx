@@ -1,11 +1,14 @@
 /**
  * Leaf Raker on the GPS (52-gallery-dodge-biome-games-and-muffin.md, section
- * 4.2; mock-up `docs/mockups/dec6-evening/leaf-raker.png`): a lawn from
- * above with leaves scattered on it and a tarp in the top-right corner. One
- * hiker at a time walks with WASD or the arrows (the Pad on a phone); the
- * rake reaches from them toward the mouse (a drag on a phone), and leaves
- * its head touches move with it. The LEAVES meter counts the leaves on the
- * tarp; the clock box at the top left counts down.
+ * 4.2; one rake for the party, 53-dec-7-fixes-games-and-dodge-weather.md,
+ * section 15; mock-up `docs/mockups/dec6-evening/leaf-raker.png`): a lawn
+ * from above with leaves scattered on it and a tarp in the top-right corner.
+ * Each hiker's leaves are in their color, the plain ones in the greens. The
+ * first hiker in line walks with WASD or the arrows (the Pad on a phone);
+ * the rake points the way the mouse is from the screen's middle (a faint
+ * ring; a drag on a phone), and leaves its head touches move with it. Each
+ * hiker's count shows in the strip; the LEAVES meter counts the party's
+ * leaves that count; the clock box at the top left counts down.
  *
  * From Tier III a gust's arrows stream across the lawn; from Tier IV a
  * dotted line inside the tarp shows where leaves can blow off.
@@ -23,8 +26,11 @@ import { applyMove, leafRakerBot, playFor } from '../../../minigames/leafRaker/b
 import {
   aimAt,
   headOf,
+  made,
   newLeafRaker,
   onTarpCount,
+  partyCount,
+  raker,
   result,
   tick,
   walk,
@@ -33,7 +39,6 @@ import {
 } from '../../../minigames/leafRaker/logic';
 import { LEAF_ROWS, type LeafKind } from '../../../minigames/leafSearch/shapes';
 import { g, RED } from '../../../minigames/greens';
-import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import type { MinigameSettings } from '../../../minigames/types';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { useDemoBot, useDemoMode } from '../demo';
@@ -48,14 +53,14 @@ import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import { chunkyByFeet } from '../shell/pixelPlacement';
 import { pixelDigits, pixelDigitsWidth, rrectRows } from '../shell/pixelShapes';
 import { useClockTicks, useFrameSounds, type FrameSound } from '../sound';
-import { CROSS, edgeDots, lawnSpecks, rakePaths, tarpPaths, windArrows } from './art';
+import { CROSS, edgeDots, lawnSpecks, MIDDLE_RING, rakePaths, tarpPaths, windArrows } from './art';
 
 const LR = BALANCE.minigames.leafRaker;
 const T = LR.tarp;
 
-/** The words (52-game-text.md; the phone's hint and the end-of-turn words are Claude's). */
+/** The words (53-game-text.md; the phone's hint and the words at the end are Claude's). */
 const WORDS = {
-  hint: 'WASD MOVES · THE RAKE POINTS AT THE MOUSE',
+  hint: 'WASD MOVES · THE RAKE POINTS TOWARD THE MOUSE',
   phone: 'THE PAD WALKS · DRAG TO AIM THE RAKE',
   made: 'ENOUGH LEAVES!',
   short: 'TIME’S UP!',
@@ -137,17 +142,22 @@ const Tarp = memo(function Tarp({ edge }: { edge: boolean }) {
   );
 });
 
-/** A leaf by its middle (whole units), Leaf Search's art at 2 units a pixel. */
+/**
+ * A leaf by its middle (whole units), Leaf Search's art at 2 units a pixel:
+ * in the greens, or a hiker's color with a dark green edge and stem.
+ */
 const LeafSprite = memo(function LeafSprite({
   kind,
   flip,
   shade,
+  color,
   x,
   y,
 }: {
   kind: LeafKind;
   flip: boolean;
   shade: number;
+  color: string | undefined;
   x: number;
   y: number;
 }) {
@@ -155,12 +165,15 @@ const LeafSprite = memo(function LeafSprite({
   const rows = LEAF_ROWS[kind];
   return (
     <g transform={`translate(${x - rows[0]!.length} ${y - rows.length}) scale(2)`}>
-      <path d={p.a} fill={g(shade - 3)} />
-      <path d={p.b} fill={g(shade)} />
-      <path d={p.c} fill={g(shade - 4)} />
+      <path d={p.a} fill={color ? g(0) : g(shade - 3)} />
+      <path d={p.b} fill={color ?? g(shade)} />
+      <path d={p.c} fill={color ? g(0) : g(shade - 4)} />
     </g>
   );
 });
+
+/** The leaves of the party's hikers on the tarp now. */
+const ownedOnTarp = (s: LeafRakerState) => s.order.reduce((n, id) => n + onTarpCount(s, id), 0);
 
 /** The rake, from the hiker's hand to its head. */
 function Rake({ game, hand }: { game: LeafRakerState; hand: { x: number; y: number } }) {
@@ -184,7 +197,7 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
       hikers.map((h) => h.id),
       seed,
     );
-    // The still: the first hiker a few seconds into raking.
+    // The still: the raker a few seconds in.
     return still ? playFor(s, LR.stillSec, seed) : s;
   });
   const sceneRef = useRef<HTMLDivElement>(null);
@@ -196,8 +209,7 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
   const demo = useDemoMode();
   const reduced = useReducedMotion();
 
-  // The held keys (or Pad buttons) walk the hiker, every step, so a hiker
-  // who keeps a key down through the hand-off walks straight away.
+  // The held keys (or Pad buttons) walk the hiker, every step.
   useFixedLoop(running, setGame, (s, dt) => {
     if (demo) return tick(s, dt);
     const on = new Set<Way>();
@@ -236,7 +248,7 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
     const out: FrameSound[] = [];
     if (b.catchAt !== null && b.catchAt !== a.catchAt)
       out.push('leafRaker.rake', ['scav.brush.forest', { volume: 0.4 }]);
-    if (b.leaves !== a.leaves && b.stage === 'play' && onTarpCount(b) > onTarpCount(a))
+    if (b.leaves !== a.leaves && b.stage === 'play' && ownedOnTarp(b) > ownedOnTarp(a))
       out.push(['mg.point', { volume: 0.3 }]);
     if (b.lastGust && b.lastGust !== a.lastGust) out.push('trails.gust');
     if (b.stage === 'done' && a.stage !== 'done' && b.outcome === 'made') out.push('ghost.mitten');
@@ -244,11 +256,12 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
   });
 
   const at = (e: ReactPointerEvent) => toScene(sceneRef.current, e.clientX, e.clientY);
-  const who = current(game.turns);
-  const byId = (id: string) => hikers.find((h) => h.id === id)!;
-  const name = who ? byId(who).name.toUpperCase() : '';
-  const raking = who !== undefined && playing(game.turns);
-  const count = onTarpCount(game);
+  const who = raker(game);
+  const byId = (id: string) => hikers.find((h) => h.id === id);
+  const rakerHiker = who ? byId(who) : undefined;
+  const count = partyCount(game);
+  const goalAll = game.goal * game.order.length;
+  const playingNow = !game.over && game.stage === 'play';
 
   // The hiker, facing the way the rake points; the rake behind them when it points up the lawn.
   const flip = Math.cos(game.angle) < 0;
@@ -297,14 +310,18 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
       name="LEAF RAKER"
       tier={tier}
       meter={{
-        label: `LEAVES ${count}/${game.goal}`,
-        value: count / game.goal,
+        label: `LEAVES ${count}/${goalAll}`,
+        value: count / Math.max(1, goalAll),
         live: running && game.stage === 'play',
       }}
       hint={phone ? WORDS.phone : WORDS.hint}
-      banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
       hikers={hikers}
-      word={(id) => turnWord(game.turns, id)}
+      word={(id) => {
+        // Each hiker's leaves on the tarp (Claude's: like Camp Cleanup's strip).
+        if (!playingNow) return made(game, id) ? 'PASSED' : 'FAILED';
+        const n = onTarpCount(game, id);
+        return n >= game.goal ? 'DONE' : `${n} OF ${game.goal}`;
+      }}
       active={game.over ? undefined : who}
       onPointerDown={(e) => {
         if (!running || demo) return;
@@ -339,25 +356,32 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
         <g shapeRendering="crispEdges">
           <Lawn seed={seed} />
           <Tarp edge={game.edge && game.lawn.gusts.length > 0} />
+          <PixelSprite
+            art={MIDDLE_RING}
+            colors={{ a: g(6) }}
+            x={LR.middle.x - 2}
+            y={LR.middle.y - 2}
+          />
           {game.leaves.map((l) => (
             <LeafSprite
               key={l.id}
               kind={l.kind}
               flip={l.flip}
               shade={l.shade}
+              color={l.owner ? byId(l.owner)?.color : undefined}
               x={Math.round(l.x)}
               y={Math.round(l.y)}
             />
           ))}
           {arrows && <path d={arrows} fill={g(8)} />}
-          {raking && who && (
+          {rakerHiker && (
             <g>
               {rakeBehind && <Rake game={game} hand={hand} />}
-              <PixelHiker hiker={byId(who)} x={feet.x} y={feet.y} flip={flip} />
+              <PixelHiker hiker={rakerHiker} x={feet.x} y={feet.y} flip={flip} />
               {!rakeBehind && <Rake game={game} hand={hand} />}
             </g>
           )}
-          {raking && game.stage === 'play' && game.pointer && (
+          {playingNow && game.pointer && (
             <PixelSprite
               art={CROSS}
               colors={{ a: g(9) }}

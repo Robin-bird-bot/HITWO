@@ -7772,39 +7772,47 @@ export const BALANCE = {
     },
 
     /**
-     * Leaf Raker (52-gallery-dodge-biome-games-and-muffin.md, section 4.2):
-     * one hiker at a time walks a lawn and rakes leaves onto the tarp in its
-     * corner. The rake reaches from the hiker toward the pointer; leaves its
-     * head touches move with it. By tier: the leaves to get on the tarp, the
-     * clock (seconds), gusts every so many seconds (0: none) and whether
-     * leaves near the tarp's edge can blow off in a gust.
+     * Leaf Raker (52-gallery-dodge-biome-games-and-muffin.md, section 4.2;
+     * 53-dec-7-fixes-games-and-dodge-weather.md, section 15): one rake for
+     * the party. The first hiker in line walks a lawn and rakes everyone's
+     * leaves (each hiker's in their color) onto the tarp in its corner. The
+     * rake points the way the pointer is from the screen's middle; leaves
+     * its head touches move with it. By tier: each hiker's leaves to get on
+     * the tarp (`goal`), the plain leaves in the way, gusts every so many
+     * seconds (0: none) and whether leaves near the tarp's edge can blow off
+     * in a gust.
      *
-     * TODO(wyatt): 52 section 4.2's numbers: leaves [20, 22, 25, 30, 35],
-     * time [45, 45, 45, 45, 40] s, gusts every [6, 5, 4] s from Tier III,
-     * the tarp's edge from Tier IV, reach [26] units, walk [70] units a
-     * second. Every other number here is Claude's call (a first guess).
+     * TODO(wyatt): 53 section 15's numbers: [6, 7, 8, 9, 10] leaves each,
+     * time [30] s plus [10] s a hiker. 52 section 4.2's: gusts every
+     * [6, 5, 4] s from Tier III, the tarp's edge from Tier IV, reach [26]
+     * units, walk [70] units a second. The plain leaves, the extra of each
+     * color and every other number here are Claude's calls (first guesses).
      */
     leafRaker: {
       tiers: {
-        1: { goal: 20, sec: 45, gustEvery: 0, edge: false },
-        2: { goal: 22, sec: 45, gustEvery: 0, edge: false },
-        3: { goal: 25, sec: 45, gustEvery: 6, edge: false },
-        4: { goal: 30, sec: 45, gustEvery: 5, edge: true },
-        5: { goal: 35, sec: 40, gustEvery: 4, edge: true },
+        1: { goal: 6, plain: 6, gustEvery: 0, edge: false },
+        2: { goal: 7, plain: 8, gustEvery: 0, edge: false },
+        3: { goal: 8, plain: 10, gustEvery: 6, edge: false },
+        4: { goal: 9, plain: 12, gustEvery: 5, edge: true },
+        5: { goal: 10, plain: 14, gustEvery: 4, edge: true },
       } as Readonly<
-        Record<MgTier, { goal: number; sec: number; gustEvery: number; edge: boolean }>
+        Record<MgTier, { goal: number; plain: number; gustEvery: number; edge: boolean }>
       >,
+      /** The clock: `base` seconds, plus `perHiker` for each hiker. TODO(wyatt): [30] s + [10] s. */
+      time: { base: 30, perHiker: 10 },
+      /** Each hiker's leaves on the lawn: their goal and this many extra. Claude's call. */
+      extra: 2,
       /** The hiker walks this fast (scene units a second). TODO(wyatt): [70]. */
       walk: 70,
       /** From the hiker's middle to the rake head's middle. TODO(wyatt): [26]. */
       reach: 26,
-      /** Leaves on the lawn: the goal times this, rounded up. A first guess. */
-      spare: 1.8,
+      /** The screen's middle: the rake points the way the pointer is from here (53, section 15). */
+      middle: { x: 160, y: 120 },
       /** Where the leaves' middles stay: under the HUD, above the hint. A first guess. */
       lawn: { left: 6, right: 314, top: 30, bottom: 188 },
       /** Where the hiker's middle (at hand height) stays. A first guess. */
       hikerBox: { left: 10, right: 310, top: 34, bottom: 178 },
-      /** Where each hiker starts: the lawn's middle. A first guess. */
+      /** Where the raker starts: the lawn's middle. A first guess. */
       start: { x: 150, y: 116 },
       /**
        * The tarp, top right (the mock-up's): a leaf counts while its middle
@@ -7831,7 +7839,7 @@ export const BALANCE = {
       carrySlack: 0.2,
       /** The rake turns toward the pointer this fast (radians a second). A first guess. */
       turnRate: 14,
-      /** A pointer this close to the hiker's middle leaves the rake where it is. A first guess. */
+      /** A pointer this close to the screen's middle leaves the rake where it is. A first guess. */
       minAim: 6,
       /**
        * Gusts (Tier III and up) blow each loose leaf `dist` units (a range),
@@ -7845,7 +7853,7 @@ export const BALANCE = {
       maxStep: 1 / 120,
       /** Rake sounds at most this often (seconds). A first guess. */
       catchGapSec: 0.35,
-      /** The words after a turn ("ENOUGH LEAVES!", "TIME'S UP!") stay this long. */
+      /** The words at the end ("ENOUGH LEAVES!", "TIME'S UP!") stay this long. */
       doneSec: 1.5,
       /**
        * The demo's bot: it stands `gap` past touching a leaf, arrives

@@ -1,22 +1,25 @@
 /**
- * Leaf Raker's demo bot. It picks a leaf (the one whose stroke gathers the
- * most leaves for the walk, now and then a worse one) and walks to just
+ * Leaf Raker's demo bot. It picks a hiker's leaf (one whose hiker still
+ * needs leaves on the tarp: the one whose stroke gathers the most of those
+ * for the walk, now and then a worse one) and walks to just
  * behind it with the rake held out to the side, so it misses. Then it turns
  * the rake toward the tarp and walks the leaf (and whatever else it
  * gathers) onto it. By the lawn's edge, where there's no room behind a
  * leaf, it stands beyond it and pulls it instead. Once the leaf is well on
  * the tarp it steps back, far enough to turn the rake clear of the pile.
- * It walks the eight ways WASD gives, like a person.
+ * It walks the eight ways WASD gives, like a person, and points the rake
+ * the way a person would: with the pointer that way from the screen's
+ * middle.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat, seedRng } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
-import { playing } from '../quick/turns';
 import {
   against,
   aimAt,
   CONTACT,
   headOf,
+  needs,
   onTarp,
   tarpDepth,
   TARP_MIDDLE,
@@ -75,10 +78,11 @@ export function strokeFor(l: Pick<Leaf, 'x' | 'y'>, kind?: number) {
   };
 }
 
-/** Leaves still to rake: off the tarp. */
-const loose = (s: LeafRakerState) => s.leaves.filter((l) => !onTarp(l.x, l.y));
+/** Leaves still to rake: off the tarp, and a hiker's who still needs leaves there. */
+const loose = (s: LeafRakerState) =>
+  s.leaves.filter((l) => !onTarp(l.x, l.y) && l.owner !== null && needs(s, l.owner));
 
-/** The leaf to rake next: the most leaves gathered for the walk there and the stroke. */
+/** The leaf to rake next: the most leaves that count gathered for the walk there and the stroke. */
 function pickLeaf(s: LeafRakerState, rng: RngState, skip: readonly number[]): number | null {
   const left = loose(s);
   let best: number | null = null;
@@ -106,10 +110,9 @@ function pickLeaf(s: LeafRakerState, rng: RngState, skip: readonly number[]): nu
 }
 
 interface Mem {
-  turn?: number;
   phase?: 'pick' | 'approach' | 'swing' | 'stroke' | 'letGo';
   target?: number | null;
-  /** When the phase started (the turn's seconds). */
+  /** When the phase started (the game's seconds). */
   since?: number;
   /** When the leaf was last against the rake in a stroke. */
   held?: number;
@@ -138,10 +141,8 @@ export function leafRakerBot(
   rng: RngState,
 ): RakeMove | null {
   const mem = memory as Mem;
-  if (s.over || !playing(s.turns) || s.stage !== 'play')
-    return s.walkX !== 0 || s.walkY !== 0 ? { walk: [0, 0] } : null;
-  if (mem.turn !== s.turns.at) {
-    mem.turn = s.turns.at;
+  if (s.over || s.stage !== 'play') return s.walkX !== 0 || s.walkY !== 0 ? { walk: [0, 0] } : null;
+  if (!mem.phase) {
     mem.phase = 'pick';
     mem.target = null;
     mem.skip = [];
@@ -265,7 +266,10 @@ export function leafRakerBot(
   return out(s, eightWay(goal.x - s.x, goal.y - s.y), aim);
 }
 
-/** The move, leaving out what wouldn't change. */
+/**
+ * The move, leaving out what wouldn't change. `aim` is a point on the lawn
+ * to point the rake at; the pointer goes that way from the screen's middle.
+ */
 function out(
   s: LeafRakerState,
   w: readonly [number, number],
@@ -273,8 +277,13 @@ function out(
 ): RakeMove | null {
   const m: RakeMove = {};
   if (w[0] !== s.walkX || w[1] !== s.walkY) m.walk = w;
-  if (aim && (!s.pointer || Math.hypot(aim.x - s.pointer.x, aim.y - s.pointer.y) > 0.5))
-    m.aim = { x: Math.round(aim.x * 10) / 10, y: Math.round(aim.y * 10) / 10 };
+  if (aim) {
+    const p = {
+      x: Math.round((LR.middle.x + aim.x - s.x) * 10) / 10,
+      y: Math.round((LR.middle.y + aim.y - s.y) * 10) / 10,
+    };
+    if (!s.pointer || Math.hypot(p.x - s.pointer.x, p.y - s.pointer.y) > 0.5) m.aim = p;
+  }
   return m.walk || m.aim ? m : null;
 }
 

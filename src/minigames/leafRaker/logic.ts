@@ -1,41 +1,44 @@
 /**
- * Leaf Raker (52-gallery-dodge-biome-games-and-muffin.md, section 4.2): a
- * challenge, Autumn Hardwoods only.
+ * Leaf Raker (52-gallery-dodge-biome-games-and-muffin.md, section 4.2; one
+ * rake for the party, 53-dec-7-fixes-games-and-dodge-weather.md, section
+ * 15): a challenge, Autumn Hardwoods only.
  *
- * - **One hiker at a time**, in line order, on a top-down lawn with leaves
- *   scattered on it and a tarp in a corner.
+ * - **One playthrough for everyone** on a top-down lawn with leaves
+ *   scattered on it and a tarp in a corner. The leaves are **colored by
+ *   hiker** (the party colors), with some plain ones in the way. The raker
+ *   is the first hiker in line (Claude's call).
  * - **Walking:** WASD or the arrows ([70] units a second); the Pad on a phone.
- * - **The rake** reaches from the hiker toward the pointer, a fixed [26]
- *   units (it turns toward it quickly, not at once, so a fast swing can't
- *   skip a leaf). Leaves its head touches move with it as the hiker walks or
- *   the rake turns: the head pushes them out of its way, and carries those
- *   against its face sideways along with it (Claude's call: so a pile stays
- *   on the rake as it turns). Walking away from them leaves them be.
- * - **Pass:** get the tier's number of leaves onto the tarp before time
- *   runs out; a leaf counts while its middle is on the tarp, and the turn
- *   ends the moment there are enough.
+ * - **The rake** reaches a fixed [26] units from the hiker, the way the
+ *   pointer is **from the screen's middle** (not from the hiker): walking
+ *   with the mouse still keeps its angle. It turns quickly, not at once, so
+ *   a fast swing can't skip a leaf. Leaves its head touches move with it as
+ *   the hiker walks or the rake turns: the head pushes them out of its way,
+ *   and carries those against its face sideways along with it (Claude's
+ *   call: so a pile stays on the rake as it turns). Walking away from them
+ *   leaves them be.
+ * - **Pass:** each hiker needs the tier's number of their leaves on the
+ *   tarp when time runs out ([30] s, plus [10] s a hiker); a leaf counts
+ *   while its middle is on the tarp. Each hiker passes or fails on their own
+ *   count, and the game ends early once everyone has enough.
  * - **By tier:** from Tier III gusts blow loose leaves a short way (not the
  *   ones against the rake, nor those on the tarp); from Tier IV the ones
  *   near the tarp's edge can blow off too.
  *
- * Every hiker rakes the same lawn, with the same gusts (Claude's call:
- * fair, and the next hiker can learn from the last). Pure and seeded.
- * Scene units (320 × 240); a leaf's (x, y) is its middle, the hiker's is
- * their middle at hand height.
+ * Pure and seeded. Scene units (320 × 240); a leaf's (x, y) is its middle,
+ * the hiker's is their middle at hand height.
  */
 import { BALANCE } from '../../config/balance';
-import { int, nextFloat, pick, seedRng } from '../../engine/rng';
+import { int, nextFloat, pick, seedRng, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { LEAF_KINDS, type LeafKind } from '../leafSearch/shapes';
 import { passFailResult } from '../lineup';
-import { allDone, endTurn, newTurns, playing, tickTurns, type Turns } from '../quick/turns';
 import type { MinigameResult, Tier } from '../types';
 
 const LR = BALANCE.minigames.leafRaker;
 
-/** `play`: raking; `done`: the words after a turn, before the next hiker. */
+/** `play`: raking; `done`: the words at the end, before the results. */
 export type Stage = 'play' | 'done';
-/** Enough leaves on the tarp; time ran out first. */
+/** Everyone has enough leaves on the tarp; time ran out first. */
 export type Outcome = 'made' | 'short';
 
 export interface Leaf {
@@ -49,6 +52,8 @@ export interface Leaf {
   /** Its green (the lawn's leaves are lighter than the lawn). */
   shade: number;
   flip: boolean;
+  /** The hiker whose leaf it is (in their color), or null for a plain one. */
+  owner: string | null;
 }
 
 /** A gust: seconds into a turn, and the way it blows (radians, 0 is right). */
@@ -57,7 +62,7 @@ export interface Gust {
   angle: number;
 }
 
-/** The lawn every hiker rakes: where the leaves start, and the gusts. */
+/** The lawn: where the leaves start, and the gusts. */
 export interface Lawn {
   leaves: readonly Leaf[];
   gusts: readonly Gust[];
@@ -65,8 +70,9 @@ export interface Lawn {
 
 export interface LeafRakerState {
   tier: Tier;
-  turns: Turns;
-  /** Leaves to get on the tarp, and each turn's clock. */
+  /** The party in line order; the first is the raker. */
+  order: readonly string[];
+  /** Each hiker's leaves to get on the tarp, and the clock. */
   goal: number;
   sec: number;
   timeLeft: number;
@@ -85,7 +91,7 @@ export interface LeafRakerState {
   /** Whether leaves near the tarp's edge blow off in a gust (Tier IV and V). */
   edge: boolean;
   stage: Stage;
-  /** Seconds in this stage; in `play`, seconds into the turn. */
+  /** Seconds in this stage; in `play`, seconds into the game. */
   stageTime: number;
   /** The next gust of `lawn.gusts`, and the last one that blew (for the screen and its sound). */
   nextGust: number;
@@ -95,7 +101,8 @@ export interface LeafRakerState {
   /** When the rake last caught leaves (`time`; for its sound), or null. */
   catchAt: number | null;
   outcome: Outcome | null;
-  outcomes: Record<string, Outcome>;
+  /** Each hiker's leaves on the tarp when it ended. */
+  final: Readonly<Record<string, number>> | null;
   time: number;
   over: boolean;
   rng: RngState;
@@ -103,7 +110,7 @@ export interface LeafRakerState {
 
 export interface LeafRakerOptions {
   tier: Tier;
-  /** The testing tab's overrides (Auto when missing). */
+  /** The testing tab's overrides (Auto when missing): each hiker's leaves, and the whole clock. */
   goal?: number;
   sec?: number;
   /** Gusts: Auto follows the tier; On at Tiers I and II uses Tier III's. */
@@ -127,8 +134,11 @@ export function edgeFor(tier: Tier, edge: LeafRakerOptions['edge'] = 'auto'): bo
   return LR.tiers[tier].edge;
 }
 
-/** How many leaves lie on the lawn for a goal. */
-export const leavesFor = (goal: number): number => Math.ceil(goal * LR.spare);
+/** The clock for a party: [30] s, plus [10] s a hiker. */
+export const secFor = (hikers: number): number => LR.time.base + LR.time.perHiker * hikers;
+
+/** Each hiker's leaves on the lawn for a goal: the goal and a few extra. */
+export const leavesEach = (goal: number): number => goal + LR.extra;
 
 // ── The tarp and the rake ─────────────────────────────────────────────────
 
@@ -142,9 +152,22 @@ export const onTarp = (x: number, y: number): boolean =>
 export const tarpDepth = (x: number, y: number): number =>
   Math.min(x - T.x, T.x + T.w - x, y - T.y, T.y + T.h - y);
 
-/** Leaves on the tarp now. */
-export const onTarpCount = (s: Pick<LeafRakerState, 'leaves'>): number =>
-  s.leaves.filter((l) => onTarp(l.x, l.y)).length;
+/** A hiker's leaves on the tarp now (`null`: the plain ones). */
+export const onTarpCount = (s: Pick<LeafRakerState, 'leaves'>, owner: string | null): number =>
+  s.leaves.filter((l) => l.owner === owner && onTarp(l.x, l.y)).length;
+
+/** Each hiker's leaves on the tarp now, in line order. */
+export function counts(s: Pick<LeafRakerState, 'leaves' | 'order'>): Record<string, number> {
+  return Object.fromEntries(s.order.map((id) => [id, onTarpCount(s, id)]));
+}
+
+/** The party's leaves that count on the tarp: each hiker's, up to their goal. */
+export const partyCount = (s: Pick<LeafRakerState, 'leaves' | 'order' | 'goal'>): number =>
+  s.order.reduce((n, id) => n + Math.min(s.goal, onTarpCount(s, id)), 0);
+
+/** Whether a hiker still needs leaves on the tarp. */
+export const needs = (s: Pick<LeafRakerState, 'leaves' | 'goal'>, id: string): boolean =>
+  onTarpCount(s, id) < s.goal;
 
 /** The tarp's middle. */
 export const TARP_MIDDLE = { x: T.x + T.w / 2, y: T.y + T.h / 2 } as const;
@@ -158,6 +181,22 @@ export interface Head {
   tx: number;
   ty: number;
 }
+
+/**
+ * The rake's way for a pointer: from the screen's middle to it (53, section
+ * 15), or null when it's too near the middle to tell.
+ */
+export function aimAngle(p: { x: number; y: number }): number | null {
+  const dx = p.x - LR.middle.x;
+  const dy = p.y - LR.middle.y;
+  return Math.hypot(dx, dy) >= LR.minAim ? Math.atan2(dy, dx) : null;
+}
+
+/** A point the pointer can be at to aim the rake `angle` (`far` from the middle). */
+export const pointerFor = (angle: number, far: number): { x: number; y: number } => ({
+  x: LR.middle.x + Math.cos(angle) * far,
+  y: LR.middle.y + Math.sin(angle) * far,
+});
 
 export function headOf(s: Pick<LeafRakerState, 'x' | 'y' | 'angle'>): Head {
   const nx = Math.cos(s.angle);
@@ -193,12 +232,26 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // ── A new game ─────────────────────────────────────────────────────────────
 
-/** The lawn: leaves scattered off the tarp and away from the start, and the gusts. */
-export function newLawn(rng: RngState, goal: number, sec: number, gustEvery: number): Lawn {
+/**
+ * The lawn: each hiker's leaves (their goal and a few extra) and the tier's
+ * plain ones, mixed and scattered off the tarp and away from the start; and
+ * the gusts.
+ */
+export function newLawn(
+  rng: RngState,
+  order: readonly string[],
+  goal: number,
+  plain: number,
+  sec: number,
+  gustEvery: number,
+): Lawn {
   const S = LR.scatter;
   const A = LR.lawn;
   const leaves: Leaf[] = [];
-  const n = leavesFor(goal);
+  const owners: (string | null)[] = shuffle(rng, [
+    ...order.flatMap((id) => Array.from({ length: leavesEach(goal) }, () => id)),
+    ...Array.from({ length: plain }, () => null),
+  ]);
   const clear = (x: number, y: number) =>
     !(
       x > T.x - S.tarpGap &&
@@ -210,7 +263,7 @@ export function newLawn(rng: RngState, goal: number, sec: number, gustEvery: num
     x: A.left + S.edge + nextFloat(rng) * (A.right - A.left - 2 * S.edge),
     y: A.top + S.edge + nextFloat(rng) * (A.bottom - A.top - 2 * S.edge),
   });
-  for (let k = 0; k < n; k++) {
+  for (const [k, owner] of owners.entries()) {
     let { x, y } = somewhere();
     for (let tries = 0; tries < S.tries; tries++) {
       if (clear(x, y) && leaves.every((l) => Math.hypot(l.x - x, l.y - y) >= S.spacing)) break;
@@ -227,6 +280,7 @@ export function newLawn(rng: RngState, goal: number, sec: number, gustEvery: num
       kind: pick(rng, LEAF_KINDS),
       shade: int(rng, 6, 9),
       flip: nextFloat(rng) < 0.5,
+      owner,
     });
   }
   const gusts: Gust[] = [];
@@ -240,27 +294,6 @@ export function newLawn(rng: RngState, goal: number, sec: number, gustEvery: num
 /** The rake's start: toward the tarp. */
 const START_ANGLE = Math.atan2(TARP_MIDDLE.y - LR.start.y, TARP_MIDDLE.x - LR.start.x);
 
-/** The next hiker's turn: a fresh lawn, the hiker at the start, the clock full. */
-function fresh(s: LeafRakerState): LeafRakerState {
-  return {
-    ...s,
-    leaves: s.lawn.leaves.map((l) => ({ ...l })),
-    x: LR.start.x,
-    y: LR.start.y,
-    angle: START_ANGLE,
-    walkX: 0,
-    walkY: 0,
-    stage: 'play',
-    stageTime: 0,
-    timeLeft: s.sec,
-    nextGust: 0,
-    lastGust: null,
-    touching: 0,
-    catchAt: null,
-    outcome: null,
-  };
-}
-
 export function newLeafRaker(
   opts: LeafRakerOptions,
   order: readonly string[],
@@ -269,16 +302,16 @@ export function newLeafRaker(
   const rng = seedRng(seed);
   const tier = opts.tier;
   const goal = Math.max(1, Math.round(opts.goal ?? LR.tiers[tier].goal));
-  const sec = Math.max(1, opts.sec ?? LR.tiers[tier].sec);
-  const lawn = newLawn(rng, goal, sec, gustEveryFor(tier, opts.gusts));
-  return fresh({
+  const sec = Math.max(1, opts.sec ?? secFor(order.length));
+  const lawn = newLawn(rng, order, goal, LR.tiers[tier].plain, sec, gustEveryFor(tier, opts.gusts));
+  return {
     tier,
-    turns: newTurns(order),
+    order,
     goal,
     sec,
     timeLeft: sec,
     lawn,
-    leaves: [],
+    leaves: lawn.leaves.map((l) => ({ ...l })),
     x: LR.start.x,
     y: LR.start.y,
     angle: START_ANGLE,
@@ -293,12 +326,15 @@ export function newLeafRaker(
     touching: 0,
     catchAt: null,
     outcome: null,
-    outcomes: {},
+    final: null,
     time: 0,
     over: false,
     rng,
-  });
+  };
 }
+
+/** The raker: the first hiker in line. */
+export const raker = (s: Pick<LeafRakerState, 'order'>): string | undefined => s.order[0];
 
 // ── Input ─────────────────────────────────────────────────────────────────
 
@@ -311,7 +347,7 @@ export function walk(s: LeafRakerState, dx: number, dy: number): LeafRakerState 
   return x === s.walkX && y === s.walkY ? s : { ...s, walkX: x, walkY: y };
 }
 
-/** Point the rake at (x, y): the mouse, or a drag on a phone. */
+/** The pointer is at (x, y): the mouse, or a drag on a phone. The rake points its way from the middle. */
 export function aimAt(s: LeafRakerState, x: number, y: number): LeafRakerState {
   if (s.pointer && s.pointer.x === x && s.pointer.y === y) return s;
   return { ...s, pointer: { x, y } };
@@ -330,16 +366,13 @@ function step(s: LeafRakerState, leaves: Leaf[], h: number): LeafRakerState {
     x = clamp(x + (LR.walk * s.walkX * h) / len, B.left, B.right);
     y = clamp(y + (LR.walk * s.walkY * h) / len, B.top, B.bottom);
   }
-  // The rake turns toward the pointer, quickly but not at once.
+  // The rake turns toward the pointer's way from the middle, quickly but not at once.
   let angle = s.angle;
-  if (s.pointer) {
-    const dx = s.pointer.x - x;
-    const dy = s.pointer.y - y;
-    if (Math.hypot(dx, dy) >= LR.minAim) {
-      const turn = wrap(Math.atan2(dy, dx) - angle);
-      const most = LR.turnRate * h;
-      angle = wrap(angle + clamp(turn, -most, most));
-    }
+  const want = s.pointer ? aimAngle(s.pointer) : null;
+  if (want !== null) {
+    const turn = wrap(want - angle);
+    const most = LR.turnRate * h;
+    angle = wrap(angle + clamp(turn, -most, most));
   }
   const h0 = headOf(s);
   const h1 = headOf({ x, y, angle });
@@ -433,7 +466,6 @@ function blow(s: LeafRakerState, leaves: Leaf[], g: Gust): LeafRakerState {
 }
 
 function finish(s: LeafRakerState, outcome: Outcome): LeafRakerState {
-  const id = s.turns.order[s.turns.at];
   return {
     ...s,
     stage: 'done',
@@ -441,7 +473,7 @@ function finish(s: LeafRakerState, outcome: Outcome): LeafRakerState {
     walkX: 0,
     walkY: 0,
     outcome,
-    outcomes: id ? { ...s.outcomes, [id]: outcome } : s.outcomes,
+    final: counts(s),
   };
 }
 
@@ -462,7 +494,7 @@ function rake(s0: LeafRakerState, dt: number): LeafRakerState {
   const caught =
     before === 0 && s.touching > 0 && (s.catchAt === null || s.time - s.catchAt >= LR.catchGapSec);
   s = { ...s, leaves, ...(caught ? { catchAt: s.time } : {}) };
-  if (onTarpCount(s) >= s.goal) return finish(s, 'made');
+  if (s.order.every((id) => !needs(s, id))) return finish(s, 'made');
   const timeLeft = Math.max(0, s.timeLeft - dt);
   if (timeLeft <= 0) return finish({ ...s, timeLeft }, 'short');
   return { ...s, timeLeft };
@@ -471,18 +503,16 @@ function rake(s0: LeafRakerState, dt: number): LeafRakerState {
 export function tick(s: LeafRakerState, dt: number): LeafRakerState {
   if (s.over) return s;
   const time = s.time + dt;
-  const turns = tickTurns(s.turns, dt);
-  if (!playing(turns)) return { ...s, time, turns };
-  const now = { ...s, time, turns };
-  if (s.stage === 'play') return rake(now, dt);
+  if (s.stage === 'play') return rake({ ...s, time }, dt);
   const t = s.stageTime + dt;
-  if (t < LR.doneSec) return { ...now, stageTime: t };
-  const next = endTurn(turns, s.outcome === 'made');
-  if (allDone(next)) return { ...now, stageTime: t, turns: next, over: true };
-  return fresh({ ...now, turns: next });
+  return { ...s, time, stageTime: t, ...(t >= LR.doneSec ? { over: true } : {}) };
 }
 
-/** Enough leaves on the tarp: passed. Short of the goal when time ran out: failed. */
+/** Whether a hiker made it: enough of their leaves on the tarp at the end (or now). */
+export const made = (s: LeafRakerState, id: string): boolean =>
+  (s.final?.[id] ?? onTarpCount(s, id)) >= s.goal;
+
+/** Each hiker on their own count: enough of their leaves on the tarp passes, fewer fails. */
 export function result(s: LeafRakerState): MinigameResult {
-  return passFailResult(s.turns.order, (id) => s.outcomes[id] === 'made');
+  return passFailResult(s.order, (id) => made(s, id));
 }
