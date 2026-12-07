@@ -45,6 +45,7 @@ export {
   hasBagRoom,
   peekLevelRoll,
   rollOutcomes,
+  rollReason,
   waitingRoll,
   type LevelRollEvent,
   type RollOutcome,

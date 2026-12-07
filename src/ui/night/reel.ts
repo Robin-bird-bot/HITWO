@@ -3,7 +3,17 @@
  * 14.3), kept apart from the component so they can be tested.
  */
 import { BALANCE } from '../../config/balance';
-import { bonusXpFor, rollOutcomes, type LevelRollEvent, type RollOutcome } from '../../engine';
+import {
+  bonusXpFor,
+  partyOf,
+  peekLevelRoll,
+  rollOutcomes,
+  rollReason,
+  type GameState,
+  type ItemId,
+  type LevelRollEvent,
+  type RollOutcome,
+} from '../../engine';
 
 const RC = BALANCE.ui.overhaul.camp.reel;
 
@@ -171,3 +181,22 @@ export function tileAt(x: number): number {
 
 /** The ease as it slows: fast, then a long glide (ease-out, quartic). */
 export const easeOut = (t: number): number => 1 - Math.pow(1 - t, 4);
+
+/**
+ * What STOP does (53-dec-7, section 1.5): it never does nothing. With a roll
+ * waiting it rolls; with the free trinket's carrier still to pick (a reload,
+ * or the recap opening again before anyone was picked) it asks WHO CARRIES
+ * IT?; with no level waiting it lands on nothing, and CONTINUE goes on.
+ */
+export type StopOutcome =
+  | { kind: 'roll'; e: LevelRollEvent }
+  | { kind: 'carrier'; itemId: ItemId }
+  | { kind: 'none'; reason: string };
+
+export function stopOutcome(state: Readonly<GameState>): StopOutcome {
+  const e = peekLevelRoll(state);
+  if (e) return { kind: 'roll', e };
+  const trinket = partyOf(state).trinket;
+  if (trinket) return { kind: 'carrier', itemId: trinket.itemId };
+  return { kind: 'none', reason: rollReason(state) ?? 'The roll gave nothing.' };
+}

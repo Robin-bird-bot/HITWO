@@ -11,6 +11,11 @@
  *   with every bag full it's caps instead, and it spins again.
  *
  * Reduced motion: no spin; STOP shows the result after a short fade.
+ *
+ * STOP never does nothing (53-dec-7, section 1.5): with the free trinket's
+ * carrier still to pick it asks WHO CARRIES IT?, and with no level waiting
+ * it lands on nothing and CONTINUE goes on. A reel that opens with a trinket
+ * waiting (a reload, or the recap opening again) asks straight away.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { sfx } from '../../audio/engine';
@@ -19,7 +24,7 @@ import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content/items';
 import {
   hasBagRoom,
-  peekLevelRoll,
+  partyOf,
   type GameState,
   type HikerId,
   type LevelRollEvent,
@@ -33,6 +38,7 @@ import {
   oddsChips,
   reelStrip,
   resultWords,
+  stopOutcome,
   stripAt,
   tileAt,
   tileFor,
@@ -48,7 +54,28 @@ const TRINKET_IDS = Object.values(ITEMS)
   .filter((d) => d.type === 'trinket' && d.art && !d.notCrafted)
   .map((d) => d.id);
 
-type Phase = 'spin' | 'stop' | 'settle' | 'landed' | 'carrier';
+type Phase = 'spin' | 'stop' | 'settle' | 'landed' | 'carrier' | 'empty';
+
+/** The free trinket waiting for its carrier, as a landed roll (for WHO CARRIES IT?). */
+const waitingTrinket = (state: GameState, level: number): LevelRollEvent | null => {
+  const t = partyOf(state).trinket;
+  return t
+    ? ({
+        kind: 'levelRoll',
+        id: 0,
+        day: state.day,
+        phase: state.phase,
+        level,
+        outcome: 'trinket',
+        itemId: t.itemId,
+      } as LevelRollEvent)
+    : null;
+};
+
+/** Why STOP didn't roll, in the console (dev only). */
+const devNote = (why: string) => {
+  if (import.meta.env.DEV) console.info(`Level reel: STOP didn't roll. ${why}`);
+};
 
 /** A strip that repeats every LOOP tiles, three times over. */
 function newStrip(level: number): ReelTile[] {
@@ -81,9 +108,13 @@ export function LevelReel({
 }) {
   const [round, setRound] = useState(0);
   const [strip, setStrip] = useState(() => newStrip(level));
-  const [phase, setPhase] = useState<Phase>('spin');
-  const phaseRef = useRef<Phase>('spin');
-  const [landed, setLanded] = useState<{ e: LevelRollEvent; k: number } | null>(null);
+  // A trinket already waiting for its carrier asks who carries it straight away.
+  const [opening] = useState(() => waitingTrinket(state, level));
+  const [phase, setPhase] = useState<Phase>(opening ? 'carrier' : 'spin');
+  const phaseRef = useRef<Phase>(opening ? 'carrier' : 'spin');
+  const [landed, setLanded] = useState<{ e: LevelRollEvent; k: number } | null>(
+    opening ? { e: opening, k: -1 } : null,
+  );
   // The round whose hint has brightened.
   const [hintRound, setHintRound] = useState(-1);
   const stripEl = useRef<HTMLDivElement>(null);
@@ -171,8 +202,20 @@ export function LevelReel({
   /** STOP: roll now, then slow down to land on it. */
   const stop = () => {
     if (phaseRef.current !== 'spin') return;
-    const e = peekLevelRoll(stateRef.current);
-    if (!e) return;
+    const out = stopOutcome(stateRef.current);
+    if (out.kind === 'carrier') {
+      devNote('The free trinket still needs a carrier.');
+      const e = waitingTrinket(stateRef.current, level);
+      if (e) setLanded({ e, k: -1 });
+      go('carrier');
+      return;
+    }
+    if (out.kind === 'none') {
+      devNote(out.reason);
+      go('empty');
+      return;
+    }
+    const e = out.e;
     onRoll();
     const cur = tileAt(x.current);
     const k = reduced ? cur : cur + RC.landTiles;
@@ -282,7 +325,7 @@ export function LevelReel({
         ))}
       </div>
 
-      {!won ? (
+      {phase === 'empty' ? null : !won ? (
         <>
           <div className={styles.btnRow}>
             <button
@@ -346,7 +389,7 @@ export function LevelReel({
         </div>
       )}
 
-      {phase === 'landed' && landed?.e.outcome === 'points' && (
+      {((phase === 'landed' && landed?.e.outcome === 'points') || phase === 'empty') && (
         <div className={styles.btnRow}>
           <button
             type="button"
