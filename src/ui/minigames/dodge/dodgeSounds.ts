@@ -55,12 +55,15 @@ interface FrameLike {
   parts: readonly PieceLike[];
   rounds: readonly { no: number }[];
   over: boolean;
+  /** A heat wave's sun spots (53-dec-7-fixes-games-and-dodge-weather.md, section 9.4). */
+  sun?: { taken: number };
 }
 
 /**
  * What a frame of Dodge sounds like, from the frame before: each piece going
  * live (once per sound), a warning showing (no closer than [0.4 s] to the
- * last, `lastWarn`), and an attack ending with the party still standing.
+ * last, `lastWarn`), an attack ending with the party still standing, and a
+ * sun spot taken (a bright chime, `mg.dodge.sunSpot`).
  */
 export function dodgeFrameSounds(
   a: FrameLike,
@@ -87,5 +90,6 @@ export function dodgeFrameSounds(
   }
   const still = new Set(b.rounds.map((r) => r.no));
   if (!b.over && a.rounds.some((r) => !still.has(r.no))) sounds.add('dodge.roundClear');
+  if ((b.sun?.taken ?? 0) > (a.sun?.taken ?? 0)) sounds.add('mg.dodge.sunSpot');
   return { sounds: [...sounds], warnedAt };
 }

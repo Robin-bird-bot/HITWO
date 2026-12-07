@@ -2431,6 +2431,11 @@
    "bus": "minigame",
    "status": "made"
   },
+  "mg.dodge.sunSpot": {
+   "files": [],
+   "bus": "minigame",
+   "status": "need"
+  },
   "squirrel.scurry": {
    "files": [
     "squirrel-scurry"

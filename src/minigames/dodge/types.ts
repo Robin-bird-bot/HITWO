@@ -471,6 +471,50 @@ export interface BoxMove {
   sec: number;
 }
 
+/**
+ * Dodge's weather (53-dec-7-fixes-games-and-dodge-weather.md, section 9), as
+ * the game's weather ids: clear changes nothing.
+ */
+export const DODGE_WEATHERS = ['clear', 'rain', 'wind', 'snow', 'heatwave'] as const;
+export type DodgeWeather = (typeof DODGE_WEATHERS)[number];
+/** A weather that changes something. */
+export type DodgeWeatherOn = Exclude<DodgeWeather, 'clear'>;
+
+/**
+ * The wind (9.2): it's calm (the lull), then the next direction's arrow
+ * blinks (`warn`), then the gust blows; and around again.
+ */
+export interface WindState {
+  phase: 'calm' | 'warn' | 'gust';
+  /** The way it pushes, in eighths of a turn from right (2: down, 4: left, 6: up). */
+  dir: number;
+  /** When this phase ends. */
+  until: number;
+}
+
+/** A sun spot (9.4): where (as fractions of the box, so it sits on the floor), and when. */
+export interface SunSpot {
+  id: number;
+  x: number;
+  y: number;
+  /** When it appeared and when it goes. */
+  at: number;
+  until: number;
+}
+
+/** The heat wave's sun spots (9.4). */
+export interface SunState {
+  spots: SunSpot[];
+  /** When the next one comes. */
+  nextAt: number;
+  /** The burst of speed lasts until then. */
+  boostUntil: number;
+  /** How many were taken, and the last (where, in scene units, and when), for the chime and the flash. */
+  taken: number;
+  last?: { x: number; y: number; at: number };
+  nextId: number;
+}
+
 export interface DodgeState {
   /** Speed Racer (Dec 5): how much faster each hiker moves. */
   faster?: Readonly<Record<string, number>>;
@@ -562,6 +606,22 @@ export interface DodgeState {
    * at the start. The sprite moves slower on them (sand.ts).
    */
   sand?: readonly number[];
+  /**
+   * The weather (53-dec-7-fixes-games-and-dodge-weather.md, section 9), on
+   * top of the floor: none when it's clear or changes nothing here (rain on
+   * ice or the hot floor). Its own randomness (`wxRng`: the snow's patches,
+   * the gusts and the sun spots), so the attacks are the same whatever the
+   * weather.
+   */
+  weather?: DodgeWeatherOn;
+  wxRng?: RngState;
+  /** Snow (9.3): ice and snow patches, cells of the sand's grid (no ice patches on an icy floor). */
+  iceCells?: readonly number[];
+  snowCells?: readonly number[];
+  /** Wind (9.2): the gusts. */
+  wind?: WindState;
+  /** Heat wave (9.4): the sun spots and their burst of speed. */
+  sun?: SunState;
   heading?: Point;
   pressed?: Point;
   burstUntil?: number;

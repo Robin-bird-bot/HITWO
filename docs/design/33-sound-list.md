@@ -1,6 +1,6 @@
 # Sound
 
-Every sound the game needs: where it plays, what it sounds like, and whether it's made. **415 sounds** (506 files, counting variations): **384 made**, **10 placeholders** (made, but a real recording would be better), **16 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
+Every sound the game needs: where it plays, what it sounds like, and whether it's made. **416 sounds** (506 files, counting variations): **384 made**, **10 placeholders** (made, but a real recording would be better), **17 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
 
 ## How the sound works
 - **Two families, like the art.** The trail side (menus, cards, the map) sounds organic: wood clicks, marimba, kalimba, paper, cloth. The TrailMate side (items, the packing machine, minigames) uses soft device bleeps.
@@ -419,6 +419,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `dodge.crumbs` | **Dodge:** crumbs scatter (Crumb Rush). | A crunchy scatter. | Made |
 | `dodge.herd` | **Dodge:** a herd stampedes (a loop while it runs). | A low rumble of hooves. | Made |
 | `dodge.roundClear` | **Dodge:** an attack ends and the party is still standing. | Two soft kalimba notes going up: "phew". | Made |
+| `mg.dodge.sunSpot` | **Dodge:** in a heat wave, the sprite steps on a sun spot and gets a burst of speed (the spot vanishes). | A bright chime: a quick, warm shimmer going up. | **Needs a recording** |
 | `squirrel.scurry` | **Squirrel Theft:** a squirrel scurries. | Tiny claws pattering on bark. | Made |
 | `squirrel.chitter` | **Squirrel Theft:** a squirrel steals something. | A squirrel chitter (a real recording would be better). | Placeholder |
 | `pack.drop` (2 versions) | **Pack It Up:** an item drops into the pack grid. | A soft canvas thunk. | Made |

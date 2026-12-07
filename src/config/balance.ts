@@ -5501,6 +5501,78 @@ export const BALANCE = {
         round: 0.45,
       },
       /**
+       * Dodge's weather (53-dec-7-fixes-games-and-dodge-weather.md, section 9):
+       * in a run, the day's weather; in the Gallery, MORE SETTINGS' Weather.
+       *
+       * - **Rain** (9.1): ice physics, but the sprite keeps only `slide` of
+       *   ice's slide (it speeds up and stops 1 ÷ `slide` as fast). The look:
+       *   a faint diagonal sheen, `puddles` puddles `puddleW` units wide
+       *   (`puddleTall` as tall as wide, their middles within `puddleIn` of
+       *   the box), and the slide marks.
+       * - **Wind** (9.2): a gust pushes the sprite `push` units/s by tier, for
+       *   `gustSec` seconds, from one of 8 directions; then `calmSec` of calm;
+       *   then the next direction's arrow blinks (`blinkPerSec`) for `warnSec`
+       *   before it blows. A game starts calm. While it blows, `streaks`
+       *   faint streaks `streakLen` units long drift across the floor at
+       *   `streakSpeed` units/s. The demo bot leans into it, steering against
+       *   `botLean` of the push.
+       * - **Snow** (9.3): `ice` and `snow` cells by tier, in clumps like the
+       *   sand's; on snow the sprite moves at × `speed`.
+       * - **Heat wave** (9.4): the sprite moves at × `speed`, with a sweat drop
+       *   every `sweatEverySec` for `sweatSec`. A sun spot (radius `spotR`)
+       *   appears every `spotEverySec` seconds (the first at that time too),
+       *   at most `spotMost` at a time, each for `spotSec`, fading in and out
+       *   over `spotFadeSec`, never within `spotGap` units of the sprite.
+       *   Touching one gives × `boost` speed for `boostSec`. The demo bot
+       *   counts a spot as `botWant` less danger.
+       *
+       * TODO(wyatt): the spec's numbers: rain [40] %; wind [3–5] s, [1.5] s
+       * calm, [24] to [36] units/s, [0.5] s warning; snow ice [3, 3, 4, 5, 6]
+       * and snow [4, 5, 6, 7, 8] cells, ×[0.55]; heat ×[0.85], a spot every
+       * [4] s, at most [2], lasting [5] s, ×[1.4] for [3] s. Claude's guesses:
+       * the in-between pushes, the puddles, the blink, the streaks, the sweat,
+       * the spots' size, fade and gap, and the bot's numbers.
+       */
+      weather: {
+        rain: {
+          slide: 0.4,
+          puddles: 4,
+          puddleW: [20, 40] as const,
+          puddleTall: 0.4,
+          puddleIn: [0.15, 0.85] as const,
+        },
+        wind: {
+          gustSec: [3, 5] as const,
+          calmSec: 1.5,
+          warnSec: 0.5,
+          push: { 1: 24, 2: 27, 3: 30, 4: 33, 5: 36 } as Readonly<Record<MgTier, number>>,
+          blinkPerSec: 4,
+          streaks: 10,
+          streakLen: [12, 30] as const,
+          streakSpeed: 70,
+          botLean: 1,
+        },
+        snow: {
+          ice: { 1: 3, 2: 3, 3: 4, 4: 5, 5: 6 } as Readonly<Record<MgTier, number>>,
+          snow: { 1: 4, 2: 5, 3: 6, 4: 7, 5: 8 } as Readonly<Record<MgTier, number>>,
+          speed: 0.55,
+        },
+        heat: {
+          speed: 0.85,
+          sweatEverySec: 3,
+          sweatSec: 0.7,
+          spotEverySec: 4,
+          spotMost: 2,
+          spotSec: 5,
+          spotFadeSec: 0.6,
+          spotR: 14,
+          spotGap: 30,
+          boost: 1.4,
+          boostSec: 3,
+          botWant: 0.4,
+        },
+      },
+      /**
        * Arrows on attacks that move across the box (26-fixes-and-wyatt-trees.md,
        * section 3.1): they blink this many times a second during the warning
        * and fade over this long once the attack starts moving. Comb-Over shows

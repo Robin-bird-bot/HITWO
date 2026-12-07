@@ -7,7 +7,9 @@
  *
  * On the sand floor (52-gallery-dodge-biome-games-and-muffin.md, section 2)
  * it would rather not stand on sand, and it goes around sand on its way
- * when it can (sand.ts).
+ * when it can (sand.ts); snow's snow patches the same
+ * (53-dec-7-fixes-games-and-dodge-weather.md, section 9.3). In a heat wave
+ * it likes a sun spot (9.4), and in the wind it leans into the gusts (9.2).
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat } from '../../engine/rng';
@@ -16,6 +18,26 @@ import { edges } from './geometry';
 import { blocksNow, effectiveBox, hitShapes, step, type DodgeState } from './logic';
 import { onSandAt, sandWaypoint } from './sand';
 import { touches, type Point, type Shape } from './shapes';
+import { spotAt, windPush } from './weather';
+
+const D = BALANCE.minigames.dodge;
+
+/** The cells that slow the sprite: the sand, or snow's snow patches (never both). */
+const slowCells = (s: DodgeState): readonly number[] => s.sand ?? s.snowCells ?? [];
+
+/**
+ * Leaning into the wind (53, section 9.2): the way to go, as a speed, less
+ * the gust's push, as an input (up to length 1).
+ */
+function lean(s: DodgeState, way: Point): Point {
+  const push = windPush(s);
+  if (!push.x && !push.y) return way;
+  const top = D.moveSpeed;
+  const k = D.weather.wind.botLean;
+  const v = { x: way.x * top - push.x * k, y: way.y * top - push.y * k };
+  const len = Math.hypot(v.x, v.y) / top;
+  return len > 1 ? { x: v.x / top / len, y: v.y / top / len } : { x: v.x / top, y: v.y / top };
+}
 
 type Memory = { at?: number; target?: Point; idleUntil?: number } & Record<string, unknown>;
 
@@ -37,13 +59,13 @@ export function dodgeBot(
 ): Point | null {
   const mem = memo as Memory;
   if (s.over) return { x: 0, y: 0 };
-  if (mem.idleUntil !== undefined && time < mem.idleUntil) return { x: 0, y: 0 };
+  if (mem.idleUntil !== undefined && time < mem.idleUntil) return lean(s, { x: 0, y: 0 });
   if (mem.at === undefined || time >= mem.at) {
     mem.at = time + 0.12 + nextFloat(rng) * 0.1;
     // Sometimes it hesitates for a moment.
     if (nextFloat(rng) < 0.18) {
       mem.idleUntil = time + 0.15 + nextFloat(rng) * 0.2;
-      return { x: 0, y: 0 };
+      return lean(s, { x: 0, y: 0 });
     }
     // A moment ahead: the game stepped on with the sprite still.
     let ahead = s;
@@ -55,7 +77,8 @@ export function dodgeBot(
     const box = effectiveBox(s);
     const e = edges(box);
     const blocks = blocksNow(s);
-    const sand = s.sand ?? [];
+    const sand = slowCells(s);
+    const spots = (s.sun?.spots ?? []).map((sp) => spotAt(box, sp));
     let best: Point = s.pos;
     let bestScore = Infinity;
     for (let i = 0; i < 9; i++) {
@@ -69,8 +92,11 @@ export function dodgeBot(
         const far = Math.hypot(p.x - s.pos.x, p.y - s.pos.y) / 200;
         const edge =
           Math.min(p.x - e.left, e.right - p.x, p.y - e.top, e.bottom - p.y) < 12 ? 0.05 : 0;
-        const sandy = onSandAt(box, sand, p) ? BALANCE.minigames.dodge.sand.botAvoid : 0;
-        const score = danger(shapes, p) + far + edge + sandy;
+        const sandy = onSandAt(box, sand, p) ? D.sand.botAvoid : 0;
+        const sunny = spots.some((c) => Math.hypot(p.x - c.x, p.y - c.y) <= D.weather.heat.spotR)
+          ? D.weather.heat.botWant
+          : 0;
+        const score = danger(shapes, p) + far + edge + sandy - sunny;
         if (score < bestScore) {
           bestScore = score;
           best = p;
@@ -79,11 +105,12 @@ export function dodgeBot(
     }
     mem.target = best;
   }
-  // Around the sand, when it can.
+  // Around the sand (or snow), when it can; leaning into the wind.
   const goal = mem.target ?? s.pos;
-  const t = s.sand?.length ? sandWaypoint(effectiveBox(s), s.sand, s.pos, goal) : goal;
+  const slow = slowCells(s);
+  const t = slow.length ? sandWaypoint(effectiveBox(s), slow, s.pos, goal) : goal;
   const dx = t.x - s.pos.x;
   const dy = t.y - s.pos.y;
   const d = Math.hypot(dx, dy);
-  return d < 2 ? { x: 0, y: 0 } : { x: dx / d, y: dy / d };
+  return lean(s, d < 2 ? { x: 0, y: 0 } : { x: dx / d, y: dy / d });
 }
