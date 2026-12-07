@@ -7340,6 +7340,308 @@ export const BALANCE = {
       tumbleSec: 0.8,
       afterSec: 1.5,
     },
+
+    /**
+     * Leaf Search and its Beach Glass skin (52-gallery-dodge-biome-games-and-muffin.md,
+     * section 4.1): the whole party clears one board against one clock to
+     * find each hiker's mitten (or sea glass) under the leaves (or stones).
+     * By tier: the clock (`sec`), the leaves or stones (`cover`), the decoys
+     * (gray gloves or plain glass), and the falling cover (a leaf drifts
+     * down, or a wave shifts the stones) every `fallEvery` seconds (0: none).
+     *
+     * TODO(wyatt): 52 section 4.1's numbers: time [30, 28, 26, 24, 20] s,
+     * cover [60, 80, 100, 120, 150], decoys [3, 4, 6] from Tier III,
+     * falling cover every [3] s at IV and [2] s at V, found at [60] %
+     * uncovered. Everything else here is Claude's call.
+     */
+    leafSearch: {
+      tiers: {
+        1: { sec: 30, cover: 60, decoys: 0, fallEvery: 0 },
+        2: { sec: 28, cover: 80, decoys: 0, fallEvery: 0 },
+        3: { sec: 26, cover: 100, decoys: 3, fallEvery: 0 },
+        4: { sec: 24, cover: 120, decoys: 4, fallEvery: 3 },
+        5: { sec: 20, cover: 150, decoys: 6, fallEvery: 2 },
+      } as Readonly<
+        Record<MgTier, { sec: number; cover: number; decoys: number; fallEvery: number }>
+      >,
+      /** A hiker's thing is found once this share of it is uncovered. TODO(wyatt): [60] %. */
+      foundShare: 0.6,
+      /**
+       * Prepare: FEWER LEAVES (FEWER STONES) starts the board with this many
+       * fewer: Wyatt's change to Find the Object's −1 TO FIND, at the same
+       * cost. TODO(wyatt): [20] (52, section 4.1).
+       */
+      fewerStep: 20,
+      /** Prepare's +time card, as Find the Object's: seconds a use. */
+      plusSec: 5,
+      /** The board never starts with fewer than this (Prepare, or a slider). Claude's call. */
+      minCover: 10,
+      /** Where the leaves' (stones') middles stay: under the HUD, above the hint. Claude's call. */
+      field: { left: 4, right: 316, top: 26, bottom: 190 },
+      /**
+       * Where the things hide (their middles), at least `spacing` apart: clear
+       * of the found strip at the top. Claude's call.
+       */
+      things: { left: 18, right: 302, top: 48, bottom: 178, spacing: 34 },
+      /**
+       * The cover lies in piles of about `size`, each within `spread` of the
+       * pile's middle. Every thing (and decoy) is under a pile; the other
+       * piles hide nothing. A thing's pile starts with leaves over its
+       * uncovered spots (up to `jitter` off), up to `tries` leaves, so it
+       * starts fully covered. Claude's calls.
+       */
+      pile: { size: 6, spread: 8, jitter: 3, tries: 24 },
+      /** Stones' sizes (Beach Glass), as the mock-up's: width and height ranges. */
+      stone: { w: [14, 29] as const, h: [9, 17] as const },
+      /**
+       * A quick tap (let go within `tapSec`, having moved less than
+       * `tapMove`) flicks the leaf or stone `flick` units away from the
+       * finger. Claude's calls.
+       */
+      tapSec: 0.3,
+      tapMove: 4,
+      flick: 26,
+      /** A falling leaf lands within this of a thing still hidden (Tier IV and V). Claude's call. */
+      fallNear: 20,
+      /** Each wave (Beach Glass, Tier IV and V) shifts this many stones up to `dist` units. Claude's call. */
+      wave: { stones: 3, dist: 10 },
+      /** The look: a found thing's hop, a leaf drifting in, a wave's wash and the found words (seconds). */
+      hopSec: 0.5,
+      driftSec: 0.7,
+      waveSec: 0.8,
+      foundWordSec: 1.4,
+      /**
+       * The demo's bot: each drag takes `dragSec`, then it waits `waitSec`;
+       * it drops things at least `clear` from any thing still hidden, and a
+       * `missShare` of its drags dig a pile that hides nothing.
+       */
+      bot: { dragSec: 0.35, waitSec: 0.2, clear: 40, missShare: 0.1 },
+      /** The still (the pop-up's and the Gallery's): the bot plays this long first. */
+      stillSec: 5,
+    },
+
+    /**
+     * Pile Jump and its Cliff Dive skin (52-gallery-dodge-biome-games-and-muffin.md,
+     * section 4.3): one hiker at a time jumps off a cliff top and steers down
+     * a tall shaft, missing branches and birds (rock outcrops and gulls), to
+     * land in the leaf pile (the deep water). By tier: the drop in screens,
+     * things in the way a screen (few, more, more, many, many), birds a
+     * screen and their flock (single to Tier III, flocks from IV), the
+     * target's width (scene units), and gusts (from Tier III).
+     *
+     * TODO(wyatt): 52 section 4.3's numbers: drop [3, 4, 4, 5, 6] screens,
+     * target [64, 56, 48, 40, 34] units, [2] hearts. "Few, more, many" as
+     * [1.5, 2, 2, 3, 3] a screen, the birds, the flock of [3] and every
+     * other number here are Claude's calls.
+     */
+    pileJump: {
+      tiers: {
+        1: { screens: 3, perScreen: 1.5, birds: 0.5, flock: 1, target: 64, gusts: false },
+        2: { screens: 4, perScreen: 2, birds: 0.75, flock: 1, target: 56, gusts: false },
+        3: { screens: 4, perScreen: 2, birds: 0.75, flock: 1, target: 48, gusts: true },
+        4: { screens: 5, perScreen: 3, birds: 0.75, flock: 3, target: 40, gusts: true },
+        5: { screens: 6, perScreen: 3, birds: 0.75, flock: 3, target: 34, gusts: true },
+      } as Readonly<
+        Record<
+          MgTier,
+          {
+            screens: number;
+            perScreen: number;
+            birds: number;
+            flock: number;
+            target: number;
+            gusts: boolean;
+          }
+        >
+      >,
+      /** Hearts each hiker has. TODO(wyatt): [2]. */
+      hearts: 2,
+      /** A screen of drop, in scene units. */
+      screen: 200,
+      /** The shaft between the cliff and the trees (the rock walls): the hiker stays inside it. */
+      shaft: { left: 106, right: 270 },
+      /**
+       * The ledge they jump from: its far edge (past the shaft's left wall),
+       * how thick it is (no steering above its foot) and where they stand.
+       */
+      ledge: { right: 132, h: 14, standX: 118 },
+      /** Falling: gravity up to the fall speed (units a second), and the jump off the top. */
+      gravity: 240,
+      fallSpeed: 85,
+      jump: { up: 70, out: 60 },
+      /**
+       * Steering: A D or ← → push this hard; the drift dies off at `drag` a
+       * second, up to `max`. At full speed a hiker coasts about max ÷ drag
+       * (22 units) after letting go. TODO(wyatt): "a little drift" (Claude's
+       * numbers).
+       */
+      steer: { accel: 560, drag: 5, max: 110 },
+      /** The hiker's box: `halfW` each side of their middle, `h` tall from their feet. */
+      hiker: { halfW: 6, h: 24 },
+      /** The target's middle stays this far in from the walls, past its half-width. */
+      targetMargin: 6,
+      /**
+       * Branches or outcrops: each reaches this share of the shaft in from
+       * its side, `half` thick each way, spaced a screen ÷ `perScreen` ×
+       * `spacing` apart, from `startClear` below the top to `landClear`
+       * above the landing. Two in a row from opposite sides always leave a
+       * `passage` this wide between their tips, so there's always a way down.
+       */
+      obstacle: {
+        reach: [0.3, 0.55] as const,
+        half: 6,
+        spacing: [0.7, 1.3] as const,
+        startClear: 110,
+        landClear: 60,
+        passage: 36,
+      },
+      /**
+       * Birds or gulls: their speed, box (half sizes), a flock's spacing, the
+       * room they keep from a branch's height, and where they fly (they wrap).
+       */
+      bird: {
+        speed: [40, 65] as const,
+        halfW: 7,
+        halfH: 4,
+        flockGap: { x: 12, y: 7 },
+        keepOff: 24,
+        /** Tries to find a height clear of the branches and other birds. */
+        tries: 30,
+        span: [-24, 344] as const,
+      },
+      /** A hit: no more hits for `invulnSec`, knocked sideways at `knock`. */
+      hit: { invulnSec: 1, knock: 110 },
+      /**
+       * Gusts (Tier III and up): about every `everySec` seconds (± `jitter`),
+       * for `sec`, pushing this hard; planned for the longest fall there
+       * could be, plus `spareSec`.
+       */
+      gust: { everySec: 3.5, jitter: 0.3, sec: 0.9, accel: 270, spareSec: 4 },
+      /** Standing on the ledge before the jump, and a moment after landing. */
+      readySec: 0.9,
+      landedSec: 1.5,
+      /**
+       * The camera keeps the hiker `above` units below the top of the view
+       * (from `top`, under the HUD) and stops with the landing at `groundAt`.
+       */
+      camera: { top: 20, above: 50, groundAt: 158 },
+      /**
+       * The demo's bot: it looks `lookahead` seconds ahead (reckoning on at
+       * least `minSpeed` down), keeps `clearance` from a branch or bird,
+       * steers with gain `kp` toward its aim, holding still within
+       * `deadband`, and aims up to `aimOff` of the target's width off its
+       * middle.
+       */
+      bot: { lookahead: 1.2, clearance: 10, kp: 4, deadband: 12, aimOff: 0.2, minSpeed: 30 },
+      /** The still: this far into the first hiker's turn. */
+      stillSec: 2.4,
+    },
+
+    /**
+     * Leaf Raker (52-gallery-dodge-biome-games-and-muffin.md, section 4.2):
+     * one hiker at a time walks a lawn and rakes leaves onto the tarp in its
+     * corner. The rake reaches from the hiker toward the pointer; leaves its
+     * head touches move with it. By tier: the leaves to get on the tarp, the
+     * clock (seconds), gusts every so many seconds (0: none) and whether
+     * leaves near the tarp's edge can blow off in a gust.
+     *
+     * TODO(wyatt): 52 section 4.2's numbers: leaves [20, 22, 25, 30, 35],
+     * time [45, 45, 45, 45, 40] s, gusts every [6, 5, 4] s from Tier III,
+     * the tarp's edge from Tier IV, reach [26] units, walk [70] units a
+     * second. Every other number here is Claude's call (a first guess).
+     */
+    leafRaker: {
+      tiers: {
+        1: { goal: 20, sec: 45, gustEvery: 0, edge: false },
+        2: { goal: 22, sec: 45, gustEvery: 0, edge: false },
+        3: { goal: 25, sec: 45, gustEvery: 6, edge: false },
+        4: { goal: 30, sec: 45, gustEvery: 5, edge: true },
+        5: { goal: 35, sec: 40, gustEvery: 4, edge: true },
+      } as Readonly<
+        Record<MgTier, { goal: number; sec: number; gustEvery: number; edge: boolean }>
+      >,
+      /** The hiker walks this fast (scene units a second). TODO(wyatt): [70]. */
+      walk: 70,
+      /** From the hiker's middle to the rake head's middle. TODO(wyatt): [26]. */
+      reach: 26,
+      /** Leaves on the lawn: the goal times this, rounded up. A first guess. */
+      spare: 1.8,
+      /** Where the leaves' middles stay: under the HUD, above the hint. A first guess. */
+      lawn: { left: 6, right: 314, top: 30, bottom: 188 },
+      /** Where the hiker's middle (at hand height) stays. A first guess. */
+      hikerBox: { left: 10, right: 310, top: 34, bottom: 178 },
+      /** Where each hiker starts: the lawn's middle. A first guess. */
+      start: { x: 150, y: 116 },
+      /**
+       * The tarp, top right (the mock-up's): a leaf counts while its middle
+       * is on it. It reaches past the lawn's top and right edges, so a leaf
+       * pushed into its corner stays on it.
+       */
+      tarp: { x: 238, y: 28, w: 77, h: 50 },
+      /**
+       * Scattering the leaves: at least `tarpGap` off the tarp, `startGap`
+       * from where the hiker starts, `edge` in from the lawn's edges (room
+       * to get behind them) and `spacing` apart (`tries` each). A first guess.
+       */
+      scatter: { tarpGap: 14, startGap: 30, edge: 14, spacing: 9, tries: 40 },
+      /** A leaf's size for the rake (its middle's reach). A first guess. */
+      leafR: 6,
+      /** The rake's head: `half` its width each way, `thick` through. A first guess. */
+      head: { half: 9, thick: 2 },
+      /** How close a leaf can be to the head's face and still move along with it. A first guess. */
+      grip: 1.5,
+      /**
+       * A leaf against the face moves along with it unless the head pulls
+       * away faster than this share of how far it moved. A first guess.
+       */
+      carrySlack: 0.2,
+      /** The rake turns toward the pointer this fast (radians a second). A first guess. */
+      turnRate: 14,
+      /** A pointer this close to the hiker's middle leaves the rake where it is. A first guess. */
+      minAim: 6,
+      /**
+       * Gusts (Tier III and up) blow each loose leaf `dist` units (a range),
+       * up to `spread` radians off the gust's way, slowing at `drag` a second
+       * and stopping under `stopSpeed`; the wind shows for `sec`. A first guess.
+       */
+      gust: { dist: [10, 24] as const, spread: 0.5, drag: 4, sec: 0.9, stopSpeed: 0.5 },
+      /** From Tier IV, leaves this close to the tarp's edge can blow off. A first guess. */
+      edgeBand: 10,
+      /** The longest step the physics takes (seconds), so the head can't skip a leaf. */
+      maxStep: 1 / 120,
+      /** Rake sounds at most this often (seconds). A first guess. */
+      catchGapSec: 0.35,
+      /** The words after a turn ("ENOUGH LEAVES!", "TIME'S UP!") stay this long. */
+      doneSec: 1.5,
+      /**
+       * The demo's bot: it stands `gap` past touching a leaf, arrives
+       * within `arrive`, turns the rake to within `turnTol` radians, rakes
+       * until the leaf is `depth` inside the tarp, and weighs a leaf's stroke
+       * `pushWeight` against the walk to it (each score up to `jitter` worse
+       * at random).
+       * A walk to a leaf taking `slackSec` longer than it should is given up,
+       * and that leaf left for `skipSec`. After a stroke it steps back for up
+       * to `backOffSec`; it gives up turning the rake after `swingSec`, and
+       * a leaf it hasn't touched for `lostSec`. It points the rake `aimAhead`
+       * units out.
+       */
+      bot: {
+        gap: 4,
+        arrive: 4,
+        turnTol: 0.2,
+        depth: 14,
+        pushWeight: 0.7,
+        jitter: 0.3,
+        slackSec: 1.5,
+        skipSec: 4,
+        backOffSec: 1.5,
+        swingSec: 1,
+        lostSec: 0.4,
+        aimAhead: 50,
+      },
+      /** The still: the bot rakes this long first. */
+      stillSec: 4,
+    },
   },
 
   /** Screen timings (Nov 14 update). */

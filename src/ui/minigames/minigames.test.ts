@@ -177,6 +177,8 @@ describe('the minigame list', () => {
           ['Berry Patch', 'ready'],
           ['Hailstorm', 'ready'],
           ['Corral', 'ready'],
+          ['Pile Jump', 'ready'],
+          ['Leaf Raker', 'ready'],
         ],
       ],
       [
@@ -211,6 +213,7 @@ describe('the minigame list', () => {
           ['Find the Object', 'ready'],
           ['Spooky Ghost!', 'ready'],
           ['Abandoned Ranger Station', 'ready'],
+          ['Leaf Search', 'ready'],
         ],
       ],
       [

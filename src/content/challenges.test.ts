@@ -104,10 +104,12 @@ describe('the challenge list matches docs/design/24-challenges-reset.md (Nov 26 
     ];
     // December 5 (48-hikers-games-and-gallery.md, section 9; 48-game-text.md).
     const dec5 = ['berry-patch', 'ember-watch', 'hailstorm', 'corral', 'logjam', 'trail-gauntlet'];
-    expect(CHALLENGES).toHaveLength(82);
-    expect(MINIGAME_CHALLENGES).toHaveLength(64);
+    // December 6, evening (52-gallery-dodge-biome-games-and-muffin.md, section 4; 52-game-text.md).
+    const dec6evening = ['leaf-search', 'beach-glass', 'pile-jump', 'cliff-dive', 'leaf-raker'];
+    expect(CHALLENGES).toHaveLength(87);
+    expect(MINIGAME_CHALLENGES).toHaveLength(69);
     expect(CHALLENGES.map((c) => c.id).sort()).toEqual(
-      [...kept.map((r) => slug(r.name)), ...dec4, ...dec5].sort(),
+      [...kept.map((r) => slug(r.name)), ...dec4, ...dec5, ...dec6evening].sort(),
     );
     // No risk cards for now (Wyatt).
     expect(CHALLENGES.some((c) => c.risk)).toBe(false);

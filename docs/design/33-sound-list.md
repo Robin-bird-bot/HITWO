@@ -1,6 +1,6 @@
 # Sound
 
-Every sound the game needs: where it plays, what it sounds like, and whether it's made. **412 sounds** (506 files, counting variations): **384 made**, **10 placeholders** (made, but a real recording would be better), **13 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
+Every sound the game needs: where it plays, what it sounds like, and whether it's made. **415 sounds** (506 files, counting variations): **384 made**, **10 placeholders** (made, but a real recording would be better), **16 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
 
 ## How the sound works
 - **Two families, like the art.** The trail side (menus, cards, the map) sounds organic: wood clicks, marimba, kalimba, paper, cloth. The TrailMate side (items, the packing machine, minigames) uses soft device bleeps.
@@ -80,8 +80,8 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `craft.ghost` | A slot the recipe needs but the hiker is missing. | A hollow, muted knock. | Made |
 | `craft.clear` | The workbench is cleared (Clear, or picking another recipe). | A quick wooden rattle sliding down. | Made |
 | `craft.ready` | Every slot is filled: the recipe can be crafted. | Two small glockenspiel notes, a fifth apart. | Made |
-| `scav.brush.forest` (3 versions) | Brushing leaves off a scavenge card (the brush reveal) on a Forest card; repeats while dragging. | A dry leaf rustle. | Made |
-| `scav.brush.river` (3 versions) | Brushing water and pebbles off a River card. | A small water swish with a pebble click. | Made |
+| `scav.brush.forest` (3 versions) | Brushing leaves off a scavenge card (the brush reveal) on a Forest card; repeats while dragging. Also **Leaf Search:** a leaf is picked up (and, softer, a leaf drifts down). Also **Pile Jump:** softer, with the landing in the pile. Also **Leaf Raker:** softer, with the rake catching leaves. | A dry leaf rustle. | Made |
+| `scav.brush.river` (3 versions) | Brushing water and pebbles off a River card. Also **Beach Glass:** a stone is picked up. | A small water swish with a pebble click. | Made |
 | `scav.brush.wildlife` (3 versions) | Brushing tall grass aside on a Wildlife card. | A grassy swish. | Made |
 | `scav.brush.mountain` (3 versions) | Brushing gravel off a Mountain card. | A gravelly scrape. | Made |
 | `scav.uncover` | A covered card is fully brushed clear and pops up. | A puff, then a little rising sparkle. | Made |
@@ -280,9 +280,9 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `mg.count` | Each number of the 3-2-1 countdown. | A TrailMate beep. | Made |
 | `mg.go` | GO! | A higher, longer beep. | Made |
 | `mg.turn` | The next hiker's turn. | A quick two-tone swap blip. | Made |
-| `mg.point` (3 versions) | Something right (a dodge, a catch, a match, a locked bearing). | A bright bleep up. | Made |
+| `mg.point` (3 versions) | Something right (a dodge, a catch, a match, a locked bearing). Also **Leaf Raker:** softly, a leaf onto the tarp. | A bright bleep up. | Made |
 | `mg.wrong` | Something wrong (a wrong key, a miss). | A low double bleep. | Made |
-| `mg.heartLost` | A heart (or a try) is lost. | A crunchy TrailMate hit going down. | Made |
+| `mg.heartLost` | A heart (or a try) is lost. Also **Pile Jump** and **Cliff Dive:** a branch, rock, bird or gull hits the hiker. | A crunchy TrailMate hit going down. | Made |
 | `mg.heartGained` | A heart is gained (Bandages). | A warm bleep arpeggio up. | Made |
 | `mg.tick` (5 versions) | The last 5 seconds on a clock (one per second, getting higher). | A clock tick from the device. | Made |
 | `mg.timeUp` | Time runs out. | A low buzzer. | Made |
@@ -362,7 +362,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `crossing.car` (2 versions) | **Crossing:** a car whooshes by. | A car passing: engine hum and air. | Made |
 | `crossing.horn` | **Crossing:** a car honks at a slow hiker. | A short car horn. | Made |
 | `crossing.hop` | **Crossing:** each hop forward. | A small hop. | Made |
-| `crossing.splash` | **Crossing:** falling in the river. | A splash. | Made |
+| `crossing.splash` | **Crossing:** falling in the river. Also **Cliff Dive:** landing in the deep water. | A splash. | Made |
 | `raft.paddle` (2 versions) | **Rafting:** each paddle stroke. | A paddle dipping into water. | Made |
 | `raft.bump` | **Rafting:** the raft hits a rock. | A rubbery thud and a splash. | Made |
 | `bear.snore` | **Sleeping Bear:** the bear sleeps (a loop). | Slow, rumbly snoring. | Made |
@@ -371,7 +371,10 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `ghost.wail` | **Spooky Ghost!:** a ghost floats by. | A wavering, theremin-like wail with an echo. | Made |
 | `ghost.flashlight` | **Spooky Ghost!:** the flashlight clicks on or off. | A plastic switch click. | Made |
 | `ghost.heartbeat` | **Spooky Ghost!:** sanity is low (a loop that speeds up). | A heartbeat. | Made |
-| `ghost.mitten` | **Spooky Ghost!:** a hiker's mitten is found. | A soft, relieved chime. | Made |
+| `ghost.mitten` | **Spooky Ghost!:** a hiker's mitten is found. Also **Leaf Search** and **Beach Glass:** a hiker's mitten or sea glass is found. Also **Leaf Raker:** a hiker gets enough leaves onto the tarp. | A soft, relieved chime. | Made |
+| `leafSearch.wave` | **Beach Glass:** a wave rolls in and shifts the stones (Tier IV and V). | A small wave washing up the sand and sliding back, with pebbles clinking. | **Needs a recording** |
+| `pileJump.leafLand` | **Pile Jump:** a hiker lands in the leaf pile. | A soft, deep crunch into a big pile of dry leaves, with leaves settling. | **Needs a recording** |
+| `leafRaker.rake` | **Leaf Raker:** the rake catches leaves. | A rake's tines scratching through dry leaves on grass. | **Needs a recording** |
 | `pots.shard` (3 versions) | **Cracked Pots:** a shard is picked up or set down. | A ceramic clink. | Made |
 | `pots.whole` | **Cracked Pots:** a pot is whole again. | A ringing "ting" of a full pot. | Made |
 | `ice.crack` (2 versions) | **Thin Ice:** the ice cracks under a step. | A sharp, zinging ice crack. | Made |
@@ -383,11 +386,11 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `bridge.creak` (2 versions) | **Sketchy Bridge:** the bridge creaks (louder as it weakens). | Old wood and rope creaking. | Made |
 | `bridge.break` | **Sketchy Bridge:** the bridge breaks. | Planks snapping and falling. | Made |
 | `rocks.fall` (2 versions) | **Falling Rocks:** a rock falls toward its shadow. | A falling whistle. | Made |
-| `rocks.impact` (2 versions) | **Falling Rocks:** a rock lands. | A heavy thud and gravel. | Made |
+| `rocks.impact` (2 versions) | **Falling Rocks:** a rock lands. Also **Cliff Dive:** missing the deep water and landing on the rocks. | A heavy thud and gravel. | Made |
 | `rocks.rumble` | **Falling Rocks:** a rockslide or avalanche warning. | A deep rumble. | Made |
 | `climb.grab` (2 versions) | **Rock Climb:** a hand grabs a hold. | A hand slap on rock. | Made |
 | `climb.power` | **Rock Climb:** the power meter goes up and down. | A soft tone that rises and falls with it. | Made |
-| `climb.fall` | **Rock Climb:** a climber falls. | A whoosh down and a bump. | Made |
+| `climb.fall` | **Rock Climb:** a climber falls. Also **Pile Jump:** missing the pile, and **Pile Jump** and **Cliff Dive:** out of hearts. | A whoosh down and a bump. | Made |
 | `dodge.bees` | **Dodge:** bees (a loop while they swarm). | A swarm buzz. | Made |
 | `dodge.swordSwing` (2 versions) | **Dodge:** a sword swings or flies. | A sharp blade whoosh. | Made |
 | `dodge.swordPoke` | **Dodge:** Sword Volley: a numbered sword pokes in. | A metal "shing". | Made |
@@ -405,7 +408,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `dodge.bearRoar` | **Dodge:** Bear with a Sword or Gun arrives. | The bear growl, a little bigger. From Pixabay (universfield), Pixabay Content License. | Made |
 | `dodge.monster` | **Dodge:** the Woods Monster attacks. | A deep, weird growl. | Placeholder |
 | `dodge.warn` | **Dodge:** a danger zone flashes its warning before it goes live (once per wave of them). | Two quick, soft high blips. | Made |
-| `dodge.whoosh` (3 versions) | **Dodge:** a fast move goes live: a dash, swoop, leap, pounce, slash, claw, talon, tail, jab, poke or grab. | A quick air whoosh. | Made |
+| `dodge.whoosh` (3 versions) | **Dodge:** a fast move goes live: a dash, swoop, leap, pounce, slash, claw, talon, tail, jab, poke or grab. Also **Pile Jump** and **Cliff Dive:** the jump off the ledge. | A quick air whoosh. | Made |
 | `dodge.throw` (2 versions) | **Dodge:** something is thrown: a nut, pinecone, acorn, snowball, icicle or anything else tossed. | A small launch click and a tossing whoosh. | Made |
 | `dodge.splat` (2 versions) | **Dodge:** a puddle, oil, honey or a drip lands. | A wet splat. | Made |
 | `dodge.flame` | **Dodge:** fire or a flame bursts up. | A "whoomph" of fire with a crackle. | Made |
@@ -424,7 +427,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `cleanup.crash` | **Camp Cleanup:** the line crashes and drops bags. | A bump and bags tumbling. | Made |
 | `signs.stamp` (2 versions) | **Fake Trail Signs:** a sign is judged REAL or FAKE. | A wooden stamp. | Made |
 | `trails.offTrail` | **Trails:** the hiker leaves the trail (a loop while off it). | Brushing through undergrowth. | Made |
-| `trails.gust` | **Trails:** Ridgeline: a wind gust. | A strong gust. | Made |
+| `trails.gust` | **Trails:** Ridgeline: a wind gust. Also **Pile Jump** and **Cliff Dive:** a gust (Tier III and up). Also **Leaf Raker:** a gust (Tier III and up). | A strong gust. | Made |
 | `trails.scree` | **Trails:** Ridgeline: scree slides. | Gravel sliding away. | Made |
 | `crossroads.arrow` (4 versions) | **Crossroads:** each arrow of the row shows. | A soft blip, higher for each arrow. | Made |
 | `traildle.key` (2 versions) | **Traildle:** typing a letter. | A typewriter-ish key tick. | Made |

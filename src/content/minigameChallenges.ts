@@ -115,8 +115,10 @@ function mg(input: {
   rolls?: ChallengeDef['rolls'];
   penalty: readonly Effect[];
   penaltyText: string;
+  /** The card's own text, when Wyatt's words give one (52-game-text.md): the pop-up's flavor. */
+  text?: string;
 }): ChallengeDef {
-  return listed({
+  const card = listed({
     name: input.name,
     ...(input.id ? { id: input.id } : {}),
     art: !!input.artFile,
@@ -133,6 +135,10 @@ function mg(input: {
     penaltyText: [input.penaltyText],
     minigame: input.game,
   });
+  if (input.text === undefined) return card;
+  const out: ChallengeDef = { ...card, description: input.text };
+  delete out.descriptionPlaceholder;
+  return out;
 }
 
 const dodge = (animal: string, rest: Partial<MinigameCard> = {}): MinigameCard => ({
@@ -865,6 +871,61 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     game: { game: 'trailGauntlet' },
     penalty: [P.energy],
     penaltyText: 'If failed: lose {x} Energy.',
+  }),
+
+  // ── December 6, evening (52-gallery-dodge-biome-games-and-muffin.md, section 4;
+  // the words are 52-game-text.md's). Each only in its biome. No poster yet.
+  // Not passing challenges: the words have no going back (Claude's call). TODO(wyatt).
+  mg({
+    name: 'Leaf Search',
+    from: 1,
+    nodes: [F],
+    biomes: ['autumnHardwoods'],
+    game: { game: 'leafSearch' },
+    penalty: [P.appetite],
+    penaltyText: 'If your mitten isn’t found: lose {x} Appetite.',
+    text: 'Everyone dropped a mitten in the leaves. Find them before your hands freeze.',
+  }),
+  mg({
+    name: 'Beach Glass',
+    from: 1,
+    nodes: 'any',
+    biomes: ['oregonCoast'],
+    game: { game: 'leafSearch', settings: { skin: 'beachGlass' } },
+    penalty: [P.appetite],
+    penaltyText: 'If your glass isn’t found: lose {x} Appetite.',
+    text: 'Sea glass in everyone’s colors, somewhere under the stones.',
+  }),
+  // A Fall, like Coastal Cliff's "over the edge", and they stay (section 4.3).
+  mg({
+    name: 'Pile Jump',
+    from: 1,
+    nodes: [F, M],
+    biomes: ['autumnHardwoods'],
+    game: { game: 'pileJump', fall: [FALL] },
+    penalty: [FALL],
+    penaltyText: 'Missed the pile, or out of hearts: a Fall for {fall}.',
+    text: 'A cliff, a long way down, and a big pile of leaves at the bottom. Probably.',
+  }),
+  mg({
+    name: 'Cliff Dive',
+    from: 1,
+    nodes: 'any',
+    biomes: ['oregonCoast'],
+    game: { game: 'pileJump', settings: { skin: 'cliffDive' }, fall: [FALL] },
+    penalty: [FALL],
+    penaltyText: 'Missed the deep water, or out of hearts: a Fall for {fall}.',
+    text: 'The locals say it’s safe. The locals are gulls.',
+  }),
+  mg({
+    name: 'Leaf Raker',
+    from: 2,
+    nodes: [F, W],
+    biomes: ['autumnHardwoods'],
+    game: { game: 'leafRaker' },
+    penalty: [P.energy],
+    penaltyText: 'If failed: lose {x} Energy.',
+    text: 'The ranger wants the trail cleared. Rake every leaf onto the tarp.',
   }),
 ];
 

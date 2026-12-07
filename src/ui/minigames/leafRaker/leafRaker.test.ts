@@ -1,0 +1,105 @@
+/**
+ * Leaf Raker on screen, in the pop-up and on its card
+ * (52-gallery-dodge-biome-games-and-muffin.md, section 4.2; the words are
+ * 52-game-text.md's).
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { CARDS } from '../../../content/challenges';
+import type { ChallengeDef } from '../../../engine/challenges/types';
+import { defaultSettings, endInfo, LEAF_RAKER } from '../../../minigames/catalog';
+import { minigameHiker } from '../../../minigames/hikers';
+import { LEAF_RAKER_POPUP } from '../../../minigames/popups/dec6evening';
+import type { MinigameSettings, Tier } from '../../../minigames/types';
+import { LeafRaker } from './LeafRaker';
+
+const HIKERS = ['finn', 'mom', 'ellie'].map((id) => minigameHiker(id));
+const at = (tier: Tier, more: MinigameSettings = {}): MinigameSettings => ({
+  ...defaultSettings(LEAF_RAKER),
+  tier,
+  hikers: HIKERS.map((h) => h.id),
+  ...more,
+});
+const render = (settings: MinigameSettings) =>
+  renderToStaticMarkup(
+    createElement(LeafRaker, { settings, hikers: HIKERS, seed: 3, onDone: () => {}, still: true }),
+  );
+const text = (p: readonly { text: string }[]) => p.map((x) => x.text).join('');
+
+describe('Leaf Raker on screen', () => {
+  it('its name, the words doc’s hint and the LEAVES meter', () => {
+    const html = render(at(1));
+    expect(html).toContain('LEAF RAKER');
+    expect(html).toContain('WASD MOVES · THE RAKE POINTS AT THE MOUSE');
+    expect(html).toMatch(/LEAVES \d+\/20/);
+  });
+
+  it('the testing tab’s goal shows on the meter', () => {
+    expect(render(at(5, { goal: 12 }))).toMatch(/LEAVES \d+\/12/);
+  });
+});
+
+describe('Leaf Raker’s pop-up', () => {
+  it('How to play, with one line in red', () => {
+    expect(text(LEAF_RAKER_POPUP.howToPlay(at(1)))).toBe(
+      'Walk with WASD or the arrows. Your rake reaches toward the mouse, and leaves it touches move with it. Get enough leaves onto the tarp before time runs out.',
+    );
+    expect(LEAF_RAKER_POPUP.howToPlay(at(1)).filter((p) => p.red)).toHaveLength(1);
+  });
+
+  it('the rule lines come with their tiers: gusts from III, the tarp’s edge from IV', () => {
+    const rules = (tier: Tier, more: MinigameSettings = {}) =>
+      LEAF_RAKER_POPUP.rules(at(tier, more)).map((r) => [text(r.text), r.when]);
+    expect(rules(2)).toEqual([]);
+    expect(rules(3)).toEqual([['Gusts blow leaves around.', 'TIER III AND UP']]);
+    expect(rules(5)).toEqual([
+      ['Gusts blow leaves around.', 'TIER III AND UP'],
+      ['Leaves near the tarp’s edge can blow off.', 'TIER IV AND UP'],
+    ]);
+    // Switched on by hand below its tier: no tag; no gusts, no edge.
+    expect(rules(1, { gusts: 'on' })).toEqual([['Gusts blow leaves around.', undefined]]);
+    expect(rules(4, { gusts: 'off' })).toEqual([]);
+  });
+
+  it('move and aim the rake; one at a time', () => {
+    expect(LEAF_RAKER_POPUP.controls.map((c) => c.action)).toEqual(['MOVE', 'AIM THE RAKE']);
+    expect(LEAF_RAKER_POPUP.chips(at(1))).toEqual(['ONE AT A TIME']);
+    expect(LEAF_RAKER_POPUP.ifFail.map((f) => f.value)).toEqual(['fails']);
+  });
+
+  it('bars: LEAVES and TIME by tier; no Prepare', () => {
+    const bars = (tier: Tier) =>
+      LEAF_RAKER_POPUP.bars(at(tier)).map((b) => [b.id, b.label, b.base]);
+    expect(bars(1)).toEqual([
+      ['goal', 'LEAVES', 20],
+      ['time', 'TIME', 45],
+    ]);
+    expect(bars(5)).toEqual([
+      ['goal', 'LEAVES', 35],
+      ['time', 'TIME', 40],
+    ]);
+    expect(LEAF_RAKER_POPUP.options(at(1))).toEqual([]);
+  });
+});
+
+describe('the card (52, section 4.2)', () => {
+  const card = (id: string) => CARDS[id] as ChallengeDef;
+
+  it('from Tier II, Forest and Wildlife nodes, Autumn Hardwoods only; lose Energy', () => {
+    const c = card('leaf-raker');
+    expect(c.tier).toBe(2);
+    expect(c.nodes).toEqual(['forest', 'wildlife']);
+    expect(c.biomes).toEqual(['autumnHardwoods']);
+    expect(c.minigame?.game).toBe('leafRaker');
+    expect(c.penalty).toEqual(card('corral').penalty);
+    expect(c.penaltyText).toEqual(['If failed: lose {x} Energy.']);
+    expect(c.description).toBe(
+      'The ranger wants the trail cleared. Rake every leaf onto the tarp.',
+    );
+  });
+
+  it('the end screen names it', () => {
+    expect(endInfo(LEAF_RAKER, { tier: 2 }).subtitle).toBe('LEAF RAKER · TIER II');
+  });
+});

@@ -2298,6 +2298,148 @@ export const HIKER_DICE: MinigameInfo = {
   ],
 };
 
+// ── Leaf Search and Beach Glass (52-gallery-dodge-biome-games-and-muffin.md, section 4.1) ──
+
+const LSK = B.leafSearch;
+
+/**
+ * Leaf Search, with its Beach Glass skin (`skin: 'beachGlass'`, from the
+ * card; the testing tab's `#…&skin=beachGlass`). The whole party plays one
+ * board together, so there's no Line up.
+ */
+export const LEAF_SEARCH: MinigameInfo = {
+  id: 'leafSearch',
+  name: 'Leaf Search',
+  baseGame: 'Search',
+  category: 'search',
+  // One line for both looks (Claude's call; the cards carry 52-game-text.md's card text).
+  description: 'Clear the leaves or stones to find everyone’s things before time runs out.',
+  status: 'ready',
+  lineUp: false,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'time',
+      'Time',
+      10,
+      60,
+      LSK.tiers[1].sec,
+      ' s',
+      1,
+      `${byTier((t) => LSK.tiers[t].sec)} s`,
+    ),
+    autoRange(
+      'cover',
+      'Leaves or stones',
+      LSK.minCover,
+      200,
+      LSK.tiers[1].cover,
+      '',
+      10,
+      byTier((t) => LSK.tiers[t].cover),
+    ),
+    autoRange(
+      'decoys',
+      'Decoys',
+      0,
+      8,
+      LSK.tiers[1].decoys,
+      '',
+      1,
+      byTier((t) => LSK.tiers[t].decoys),
+    ),
+    override('falling', 'Falling cover', ON_OFF, 'Auto: from Tier IV'),
+  ],
+};
+
+// ── Pile Jump and Cliff Dive (52-gallery-dodge-biome-games-and-muffin.md, section 4.3) ──
+
+const PJ = B.pileJump;
+
+/**
+ * Pile Jump, with its Cliff Dive skin (`skin: 'cliffDive'`, from the card;
+ * the testing tab's `#…&skin=cliffDive`). One hiker at a time.
+ */
+export const PILE_JUMP: MinigameInfo = {
+  id: 'pileJump',
+  name: 'Pile Jump',
+  baseGame: 'Falling',
+  category: 'move',
+  // One line for both looks (Claude's call; the cards carry 52-game-text.md's card text).
+  description: 'Jump, steer past what’s in the way, and land on the target.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'target',
+      'Target width',
+      20,
+      100,
+      PJ.tiers[1].target,
+      '',
+      2,
+      byTier((t) => PJ.tiers[t].target),
+    ),
+    autoRange(
+      'screens',
+      'Drop (screens)',
+      2,
+      8,
+      PJ.tiers[1].screens,
+      '',
+      1,
+      byTier((t) => PJ.tiers[t].screens),
+    ),
+    autoRange('hearts', 'Hearts', 1, 5, PJ.hearts, ''),
+    override('gusts', 'Gusts', ON_OFF, 'Auto: from Tier III'),
+  ],
+};
+
+// ── Leaf Raker (52-gallery-dodge-biome-games-and-muffin.md, section 4.2) ──
+
+const LRK = B.leafRaker;
+
+/** Leaf Raker: one hiker at a time rakes leaves onto the tarp. */
+export const LEAF_RAKER: MinigameInfo = {
+  id: 'leafRaker',
+  name: 'Leaf Raker',
+  baseGame: 'Raking',
+  category: 'move',
+  // Claude's line (the card carries 52-game-text.md's card text).
+  description: 'Rake enough leaves onto the tarp before time runs out.',
+  status: 'ready',
+  lineUp: true,
+  settings: [
+    TIER,
+    HIKERS,
+    autoRange(
+      'goal',
+      'Leaves to get on the tarp',
+      5,
+      60,
+      LRK.tiers[1].goal,
+      '',
+      1,
+      byTier((t) => LRK.tiers[t].goal),
+    ),
+    autoRange(
+      'time',
+      'Time',
+      10,
+      90,
+      LRK.tiers[1].sec,
+      ' s',
+      1,
+      `${byTier((t) => LRK.tiers[t].sec)} s`,
+    ),
+    override('gusts', 'Gusts', ON_OFF, 'Auto: from Tier III'),
+    override('edge', 'Leaves blow off the tarp’s edge', ON_OFF, 'Auto: from Tier IV, in a gust'),
+  ],
+};
+
 export const MINIGAMES: readonly MinigameInfo[] = [
   DODGE,
   CROSSING,
@@ -2363,6 +2505,9 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   CORRAL,
   LOGJAM,
   TRAIL_GAUNTLET,
+  LEAF_SEARCH,
+  PILE_JUMP,
+  LEAF_RAKER,
 ];
 
 /** The testing tab's list: each category with its games, in order (empty ones left out). */
@@ -2481,6 +2626,9 @@ export function endInfo(
   if (info.id === 'berryPatch') thing = { name: 'patch' };
   if (info.id === 'corral') thing = { name: 'meadow' };
   if (info.id === 'emberWatch') thing = { name: 'camp' };
+  // 52-gallery-dodge-biome-games-and-muffin.md, section 4: the skins' names.
+  if (info.id === 'leafSearch' && settings.skin === 'beachGlass') name = 'Beach Glass';
+  if (info.id === 'pileJump' && settings.skin === 'cliffDive') name = 'Cliff Dive';
   const tier = isTier(settings.tier) ? ` · Tier ${TIER_LABELS[settings.tier]}` : '';
   return { subtitle: `${name}${tier}`.toUpperCase(), thing };
 }

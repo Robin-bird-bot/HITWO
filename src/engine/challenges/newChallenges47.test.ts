@@ -179,6 +179,12 @@ describe('47 section 9.3: cards for one biome', () => {
       // Dec 5 (48, section 9).
       'ember-watch': ['lavaLands'],
       hailstorm: ['alpine', 'glacierFields'],
+      // Dec 6, evening (52, section 4).
+      'leaf-search': ['autumnHardwoods'],
+      'beach-glass': ['oregonCoast'],
+      'pile-jump': ['autumnHardwoods'],
+      'cliff-dive': ['oregonCoast'],
+      'leaf-raker': ['autumnHardwoods'],
     });
     expect(
       CARDS['rock-skipping']?.kind === 'challenge' && CARDS['rock-skipping'].biomes,
@@ -207,21 +213,30 @@ describe('47 section 9.3: cards for one biome', () => {
   it('each biome card joins its biome’s pool when a tile fits it', () => {
     const HIKERS = ['finn', 'mom', 'ellie'].map((id) => fixtureHiker(id));
     for (const card of biomeCards) {
-      let fitting = 0;
+      let joined = 0;
       for (let seed = 1; seed <= 16; seed++) {
         const s = createGame({ seed, hikers: HIKERS, startingResources: false });
-        s.section.biome = card.biomes![0]!;
+        const biome = card.biomes![0]!;
+        s.section.biome = biome;
         for (const t of Object.values(s.section.tiles)) delete t.revealedCard;
         // Only where a tile fits it (Floor Is Lava needs a Mountain).
-        const fits = challengeTiles(s).some((t) =>
+        const its = challengeTiles(s).filter((t) =>
           fitsTile(card as ChallengeDef, s, t, placedTier(s, t)),
         );
         placePool(s);
-        if (!fits) continue;
-        fitting += 1;
-        expect(s.section.pool, `${card.id}, seed ${seed}`).toContain(card.id);
+        if (!its.length) continue;
+        if (s.section.pool?.includes(card.id)) {
+          joined += 1;
+          continue;
+        }
+        // Left out only when another of the biome's own cards has each of its
+        // tiles (Leaf Search and Pile Jump on the one Forest tile).
+        for (const t of its) {
+          const there = CARDS[t.revealedCard!.cardId] as ChallengeDef;
+          expect(there.biomes, `${card.id}, seed ${seed}`).toContain(biome);
+        }
       }
-      expect(fitting, card.id).toBeGreaterThan(3);
+      expect(joined, card.id).toBeGreaterThan(3);
     }
   });
 });
