@@ -21,7 +21,7 @@ const strong = {
   attempts: 48,
   passes: 41,
   faced: 14,
-  capsGained: 96,
+  capsGained: 24,
   crafted: 14,
   partyLevel: 11,
   days: 19,

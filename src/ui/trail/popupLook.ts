@@ -103,6 +103,14 @@ export const TRADER_GREET = 'Something of yours for something of mine. Fair’s 
 export const TRADER_EMPTY = 'The Trader’s all traded out.';
 export const POPUP_FOOT = 'Click a tag to buy. Anyone on this tile can shop here.';
 
+/** The Merchant's pop-up buying and selling new stock (53-game-text.md, "The Merchant's pop-up"). */
+export const POPUP_CRATE = 'DROP HERE TO SELL';
+export const popupSoldWords = (caps: number) => `SOLD FOR ${caps} CAP${caps === 1 ? '' : 'S'}`;
+export const popupRestockLabel = (caps: number) => `NEW STOCK · ${caps} CAPS`;
+export const popupRerollTip = (caps: number) =>
+  `Swap this one for something new: ${caps} cap${caps === 1 ? '' : 's'}.`;
+export const POPUP_POOR = 'Not enough caps.';
+
 const WANTS_WORD: Record<TraderTrade['wants'], string> = {
   tool: 'TOOL',
   food: 'FOOD',

@@ -98,6 +98,7 @@ export const STATION_THEMES: readonly StationTheme[] = [
       name: 'Fancy Finn’s Pop-Up',
       specialty: 'FASHION',
       greet: 'A pop-up! Out here! *wiggle* Only the fanciest for the trail!',
+      restock: 'Fresh off the truck! New fits, still in the box! *wiggle*',
       color: '#C8403A',
     },
     lines: {
@@ -140,6 +141,7 @@ export const STATION_THEMES: readonly StationTheme[] = [
       name: 'Chef Bear’s Grill-to-Go',
       specialty: 'FOOD',
       greet: 'Fresh off the grill! Mostly fresh. Some grill.',
+      restock: 'New batch! Hot off the grill. Careful, it’s still sizzling.',
       color: '#D9822B',
     },
     lines: {
@@ -176,6 +178,7 @@ export const STATION_THEMES: readonly StationTheme[] = [
       name: 'Sleepy Wink’s Nap Stop',
       specialty: 'COMFORT',
       greet: 'Mmm… you woke me. Buy something soft. Then let me sleep.',
+      restock: 'Mmm… new stuff. I put it out in my sleep. Probably.',
       color: '#8E7CC3',
     },
     lines: {
@@ -219,6 +222,7 @@ export const STATION_THEMES: readonly StationTheme[] = [
       name: 'Serious Businessman’s Satellite Office',
       specialty: 'BUSINESS',
       greet: 'I’ve opened a satellite office. Very serious. Very portable.',
+      restock: 'Fresh inventory, shipped overnight. Very serious.',
       color: '#2F4A6E',
     },
     lines: {
@@ -250,6 +254,7 @@ export const STATION_THEMES: readonly StationTheme[] = [
       name: 'Rocco’s “Borrowed” Pop-Up',
       specialty: '“FOUND” GOODS',
       greet: 'Don’t ask where it came from. It came from the trail.',
+      restock: 'New stock. Don’t ask. It fell off a trail.',
       color: '#6B7A70',
     },
     lines: {
@@ -284,6 +289,7 @@ export const STATION_THEMES: readonly StationTheme[] = [
       name: 'Rocco’s Random Pop-Up',
       specialty: 'MYSTERIES',
       greet: 'Mystery goods! Even I don’t know what’s in them!',
+      restock: 'Fresh mystery goods! Even more mysterious than the last ones!',
       color: '#7A4E9E',
     },
     lines: {
@@ -315,6 +321,7 @@ export const STATION_THEMES: readonly StationTheme[] = [
       name: 'Dr. Sckhunk’s Trailside Clinic',
       specialty: 'MEDICINE',
       greet: 'Trailside checkup! Say ahh. Now buy a bandage.',
+      restock: 'Fresh supplies off the truck! Doctor’s orders: buy something.',
       color: '#3E9C8F',
     },
     lines: {
@@ -346,6 +353,7 @@ export const STATION_THEMES: readonly StationTheme[] = [
       name: 'Bea-R-E-I Trail Outpost',
       specialty: 'HIKING GEAR',
       greet: 'Outpost open, hoomhen. Normal hoomhen stuff. Out here.',
+      restock: 'New hoomhen stuff, fresh off the truck. Very normal.',
       color: '#5A8F3C',
     },
     lines: {
@@ -379,6 +387,7 @@ export const STATION_THEMES: readonly StationTheme[] = [
       name: 'Bearnes and Nobles Book Cart',
       specialty: 'BOOKS',
       greet: 'Quiet, please. The book cart is open.',
+      restock: 'New arrivals. Shh. Browse quietly.',
       color: '#1F5A44',
     },
     lines: {

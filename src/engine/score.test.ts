@@ -31,7 +31,7 @@ const RUNS: Record<string, ScoreInputs> = {
     attempts: 48,
     passes: 41,
     faced: 14,
-    capsGained: 96,
+    capsGained: 24,
     crafted: 14,
     partyLevel: 11,
     days: 19,
@@ -42,7 +42,7 @@ const RUNS: Record<string, ScoreInputs> = {
     attempts: 52,
     passes: 44,
     faced: 15,
-    capsGained: 80,
+    capsGained: 21,
     crafted: 16,
     partyLevel: 10,
     days: 17,
@@ -53,7 +53,7 @@ const RUNS: Record<string, ScoreInputs> = {
     attempts: 60,
     passes: 57,
     faced: 16,
-    capsGained: 110,
+    capsGained: 29,
     crafted: 16,
     partyLevel: 10,
     days: 17,
@@ -64,7 +64,7 @@ const RUNS: Record<string, ScoreInputs> = {
     attempts: 40,
     passes: 30,
     faced: 11,
-    capsGained: 52,
+    capsGained: 13,
     crafted: 9,
     partyLevel: 7,
     days: 24,
@@ -80,7 +80,7 @@ describe('43 test 11: the score', () => {
     const typical = scoreHike(RUNS.typical!, MEDIUM);
     expect(typical.rows.map((r) => r.letter)).toEqual(['C', 'C', 'C', 'B', 'B', 'B', 'P']);
     expect(typical.overall).toBe('B');
-    expect(Math.round(typical.average)).toBe(74);
+    expect(Math.round(typical.average)).toBe(73);
 
     const strong = scoreHike(RUNS.strong!, MEDIUM);
     expect(strong.rows.map((r) => r.letter)).toEqual(['A+', 'P', 'A+', 'P', 'A+', 'P', 'P']);
@@ -104,7 +104,7 @@ describe('43 test 11: the score', () => {
     const rows = scoreHike(RUNS.strong!, MEDIUM).rows;
     expect(rows.map((r) => r.shown)).toEqual([
       '41/48 ×1.9',
-      '96 / 75',
+      '24 / 20',
       '14 / 15',
       '11 / 10',
       '19 / 18',
@@ -139,7 +139,7 @@ describe('43 test 11: the score', () => {
     expect(trailRowsOf(medium, true)).toBe(15);
     expect(trailRowsOf(easy, true)).toBe(12);
     const shown = scoreHike(RUNS.strong!, { ...MEDIUM, trailRows: 12 }).rows.map((r) => r.shown);
-    expect(shown[1]).toBe('96 / 60');
+    expect(shown[1]).toBe('24 / 16');
     expect(shown[2]).toBe('14 / 12');
   });
 
@@ -210,7 +210,7 @@ describe('43 test 13: a hike that ends early', () => {
       attempts: 20,
       passes: 16,
       faced: 6,
-      capsGained: 31,
+      capsGained: 8,
       crafted: 5,
       partyLevel: 4,
       days: 9,

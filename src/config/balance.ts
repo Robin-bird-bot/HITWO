@@ -771,6 +771,12 @@ export const BALANCE = {
       items: 3,
       extras: 1,
       extraKinds: { blueprint: 1, bundle: 1 } as Record<'blueprint' | 'bundle', number>,
+      /**
+       * New stock for caps (53-dec-7, section 7): NEW STOCK rolls every card
+       * again for `all`; a tag's ↻ rolls that one for `one`. Neither is
+       * limited (the caps are the limit). TODO(wyatt): [3] and [1].
+       */
+      restock: { all: 3, one: 1 },
     },
     /** A Traveling Trader's items are this many tiers above the biome's (Wyatt, Nov 14), at most `traderMaxTier`. */
     traderTierAbove: 1,
@@ -2438,8 +2444,11 @@ export const BALANCE = {
     ] as const,
     /** Challenges: pass rate × Z, Z = faced ÷ the straight route's challenges, at most ×2. */
     challenges: { zCap: 2, perfect: 1.6, plus: 1.9 },
-    /** Per trail row. */
-    caps: { perfect: 5, plus: 7 },
+    /**
+     * Caps (53-dec-7, section 5): P is `perRow` a trail row, at most `max`;
+     * P+ is `plus` × P. The packing machine's caps count. TODO(wyatt): [1.33], [20], [1.3].
+     */
+    caps: { perRow: 1.33, max: 20, plus: 1.3 },
     crafted: { perfect: 1, plus: 1.4 },
     /** Party level: perfect at 2/3 of the rows, P+ two levels past it. */
     level: { perfect: 2 / 3, plusExtra: 2 },

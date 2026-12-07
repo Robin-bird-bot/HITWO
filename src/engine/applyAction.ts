@@ -89,6 +89,12 @@ import { endPhase } from './dayLoop';
 import { isHikeOver } from './health';
 import { applyMerchantBuy, applyTrade, validateMerchantBuy, validateTrade } from './station/trail';
 import {
+  applyRerollPopupCard,
+  applyRestockPopup,
+  validateRerollPopupCard,
+  validateRestockPopup,
+} from './station/popup';
+import {
   applyBuy,
   applyRestAndGo,
   applySell,
@@ -279,6 +285,10 @@ export function validateAction(state: GameState, action: Action): string | null 
       return validateRestAndGo(state) ?? null;
     case 'merchantBuy':
       return validateMerchantBuy(state, action) ?? null;
+    case 'restockPopup':
+      return validateRestockPopup(state, action) ?? null;
+    case 'rerollPopupCard':
+      return validateRerollPopupCard(state, action) ?? null;
     case 'trade':
       return validateTrade(state, action) ?? null;
     case 'pickUp':
@@ -446,6 +456,12 @@ export function applyAction(state: GameState, action: Action): GameState {
       break;
     case 'restAndGo':
       applyRestAndGo(draft);
+      break;
+    case 'restockPopup':
+      applyRestockPopup(draft, action);
+      break;
+    case 'rerollPopupCard':
+      applyRerollPopupCard(draft, action);
       break;
     case 'merchantBuy':
       applyMerchantBuy(draft, action);

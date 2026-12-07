@@ -66,8 +66,9 @@ export interface StationTheme {
    * The ranger's pop-up on the trail (51-past-hikes-pop-up-shops-and-trail-signs.md,
    * section 2.4): its name, its specialty on the sign, its greeting and its
    * awning's color (TODO(wyatt): the colors are a first guess, look only).
+   * `restock`: their line on NEW STOCK or a ↻ (53-dec-7, section 7; Claude's drafts).
    */
-  popup: { name: string; specialty: string; greet: string; color: string };
+  popup: { name: string; specialty: string; greet: string; color: string; restock: string };
   /** Placeholder lines in the shopkeeper's voice. The first greeting is the doc's quote. */
   lines: {
     greet: readonly string[];

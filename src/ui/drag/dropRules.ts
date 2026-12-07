@@ -222,7 +222,7 @@ export function sellDrop(
   state: GameState,
   p: DragPayload,
 ): { hikerId: HikerId; itemUid?: string; resource?: string; count?: number } | null {
-  if (!state.station) return null;
+  // At the station, or the Merchant's pop-up (53-dec-7, section 7): the sell action says where.
   if (p.kind === 'item') {
     return ok(state, { type: 'sell', hikerId: p.hikerId, itemUid: p.itemUid })
       ? { hikerId: p.hikerId, itemUid: p.itemUid }

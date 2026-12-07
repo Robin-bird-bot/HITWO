@@ -240,6 +240,11 @@ export interface PopupState {
   left?: TileId;
   /** How many times it has opened in this biome (it seeds the next one's stream). */
   count: number;
+  /**
+   * New stock bought here (53-dec-7, section 7): every NEW STOCK and ↻ so
+   * far, which seeds the next one's stream. Missing is 0.
+   */
+  rolls?: number;
 }
 
 // ── Night events ───────────────────────────────────────────────────────────
@@ -1262,6 +1267,10 @@ export type Action =
   | { type: 'sell'; hikerId: HikerId; itemUid?: string; resource?: ResourceId; count?: number }
   /** A trail Merchant (free): buy one of their cards for the purse; `hikerId` takes it. */
   | { type: 'merchantBuy'; hikerId: HikerId; offerId: string }
+  /** NEW STOCK at the pop-up on this tile: every card rolled again (53-dec-7, section 7). */
+  | { type: 'restockPopup'; tileId: TileId }
+  /** A tag's ↻ at the pop-up on this tile: that card rolled again. */
+  | { type: 'rerollPopupCard'; tileId: TileId; offerId: string }
   /** A Traveling Trader (free): give them an item of the type one trade wants for its item. */
   | { type: 'trade'; hikerId: HikerId; itemUid: string; tradeIndex: number }
   /** Leave the ranger station: the free night, then the next biome's Trailhead. */
@@ -1641,6 +1650,8 @@ export type GameEventBody =
   /** The Merchant's pop-up packs up for the day, or pops up on a tile (51, section 2.3). */
   | { kind: 'popupGone'; themeId: StationThemeId; tileId: TileId }
   | { kind: 'popupNew'; themeId: StationThemeId; tileId: TileId }
+  /** New stock at the pop-up for caps: every card (`one` absent) or one card. */
+  | { kind: 'popupRestock'; themeId: StationThemeId; tileId: TileId; price: number; one?: true }
   /** The free night at the station, and the next section starts. */
   | { kind: 'nextSection'; biome: BiomeId; section: number }
   | { kind: 'sleep'; hikerId: HikerId }

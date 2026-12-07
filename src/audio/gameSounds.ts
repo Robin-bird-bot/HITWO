@@ -339,6 +339,10 @@ export function cuesFor(
       case 'popupNew':
         addOnce('map.pin');
         break;
+      // New stock at the pop-up: the purse pays (53-dec-7, section 7).
+      case 'popupRestock':
+        addOnce('res.capsSpend');
+        break;
       // The Overlook's reveal spreads the paint (51, section 6.3): the map's reveal, as the hiker lands.
       case 'overlook':
         if (e.tileIds.length) addOnce('map.reveal', walkSec);

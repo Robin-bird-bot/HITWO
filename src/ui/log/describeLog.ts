@@ -691,6 +691,16 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
           tone: 'phase',
         });
         break;
+      // New stock for caps (53-dec-7, section 7).
+      case 'popupRestock':
+        lines.push({
+          id: e.id,
+          text: e.one
+            ? `${popupName(e.themeId)} swapped a card for something new (${e.price} cap${e.price === 1 ? '' : 's'}).`
+            : `${popupName(e.themeId)} put out new stock (${e.price} caps).`,
+          tone: 'scavenge',
+        });
+        break;
       case 'nextSection':
         lines.push({
           id: e.id,

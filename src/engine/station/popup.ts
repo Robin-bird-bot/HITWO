@@ -11,11 +11,15 @@
  * - Each is a ranger's own version: [3] items from their focus ([2] above
  *   the biome's tier) and [1] blueprint or bundle. Rocco's two keep their
  *   rules: the Boutique stocks used or lost items first, the Resale sells
- *   face-down. No selling at a pop-up.
+ *   face-down.
+ * - It buys at the station's prices (53-dec-7-fixes-games-and-dodge-weather.md,
+ *   section 7; the `sell` action), and sells new stock for caps: NEW STOCK
+ *   rolls every card again, a tag's ↻ rolls that one.
  *
  * Opening one at a biome's start or a morning uses its own RNG stream (the
- * run's seed, the biome and how many have opened), so every other roll in
- * the game stays as it was.
+ * run's seed, the biome and how many have opened), and so does new stock
+ * (with how many times it was bought), so every other roll in the game stays
+ * as it was and a reload gives the same rolls.
  */
 import { BALANCE } from '../../config/balance';
 import { DEFAULT_DIFFICULTY, DIFFICULTY } from '../../config/difficulty';
@@ -25,11 +29,14 @@ import { pushEvent } from '../log';
 import { tileDistance } from '../map';
 import { hashText, pick, seedRng, shuffle, weightedPick } from '../rng';
 import type {
+  Action,
   BlueprintOffer,
   BundleOffer,
   GameState,
   ItemId,
   ItemOffer,
+  PopupState,
+  ResourceId,
   RngState,
   Tile,
   TileId,
@@ -103,14 +110,45 @@ export function popupSpots(state: GameState, not?: TileId): Tile[] {
   return far.length ? far : open;
 }
 
+/** Where a ranger's pop-up picks its items: their focus (Rocco's Boutique: anything). */
+const poolFor = (theme: StationTheme) =>
+  poolOf(theme, 'usedOrLost' in theme.focus ? { any: true } : theme.focus);
+
+const extraKinds = () =>
+  Object.entries(P.extraKinds).map(([item, weight]) => ({
+    item: item as 'blueprint' | 'bundle',
+    weight,
+  }));
+
+/** A blueprint (not one of `taken`) or a bundle of `resource`, by `extraKinds`. */
+function extraCard(
+  state: GameState,
+  theme: StationTheme,
+  id: string,
+  taken: ReadonlySet<ItemId>,
+  resource: ResourceId,
+): BlueprintOffer | BundleOffer {
+  const kind = weightedPick(state.rng, extraKinds());
+  const blueprint = kind === 'blueprint' ? rollBlueprints(state, theme, 1, taken)[0] : undefined;
+  if (!blueprint) return makeBundle(state, theme, id, resource);
+  return {
+    kind: 'blueprint',
+    id,
+    itemId: blueprint,
+    price: blueprintPrice(blueprint),
+    ...(theme.mystery ? { hidden: true } : {}),
+  };
+}
+
 /**
  * A ranger's pop-up stock (section 2.4): [3] items from their focus, at
- * least [2] above the biome's tier, then [1] blueprint or bundle.
+ * least [2] above the biome's tier, then [1] blueprint or bundle. `free`:
+ * Thrifty's free item (off for new stock once the free one is gone).
  */
-export function rollPopup(state: GameState, theme: StationTheme): TrailShop {
+export function rollPopup(state: GameState, theme: StationTheme, free = true): TrailShop {
   const boutique = 'usedOrLost' in theme.focus;
   const fixed = boutique ? fromUsedOrLost(state, P.items) : [];
-  const pool = poolOf(theme, boutique ? { any: true } : theme.focus);
+  const pool = poolFor(theme);
   const taken = new Set<ItemId>(fixed);
   const items: ItemOffer[] = [];
   let above = 0;
@@ -124,37 +162,14 @@ export function rollPopup(state: GameState, theme: StationTheme): TrailShop {
     items.push(stockItem(state, theme, itemId, `popup-${i}`));
   }
   const extras: (BlueprintOffer | BundleOffer)[] = [];
-  const kinds = Object.entries(P.extraKinds).map(([item, weight]) => ({
-    item: item as 'blueprint' | 'bundle',
-    weight,
-  }));
   const resources = shuffle(state.rng, RESOURCES).map((r) => r.id);
   for (let i = 0; i < P.extras; i++) {
-    const id = `popup-${P.items + i}`;
-    const kind = weightedPick(state.rng, kinds);
-    const blueprint =
-      kind === 'blueprint'
-        ? rollBlueprints(
-            state,
-            theme,
-            1,
-            new Set(extras.flatMap((o) => (o.kind === 'blueprint' ? [o.itemId] : []))),
-          )[0]
-        : undefined;
-    if (blueprint) {
-      extras.push({
-        kind: 'blueprint',
-        id,
-        itemId: blueprint,
-        price: blueprintPrice(blueprint),
-        ...(theme.mystery ? { hidden: true } : {}),
-      });
-    } else {
-      extras.push(makeBundle(state, theme, id, resources[i % resources.length] ?? 'wood'));
-    }
+    const blueprints = new Set(extras.flatMap((o) => (o.kind === 'blueprint' ? [o.itemId] : [])));
+    const resource = resources[i % resources.length] ?? 'wood';
+    extras.push(extraCard(state, theme, `popup-${P.items + i}`, blueprints, resource));
   }
   // Thrifty: 1 random item free.
-  freeItemAtShop(state, items);
+  if (free) freeItemAtShop(state, items);
   return { kind: 'merchant', offers: [...items, ...extras] };
 }
 
@@ -278,5 +293,124 @@ export function adoptPopup(state: GameState, tile: Tile): void {
       count: 1,
     };
     state.popupThemes = [...(state.popupThemes ?? []), theme.id];
+  });
+}
+
+// ── New stock for caps (53-dec-7, section 7) ─────────────────────────────
+
+type Restock = Extract<Action, { type: 'restockPopup' }>;
+type Reroll = Extract<Action, { type: 'rerollPopupCard' }>;
+type Merchant = Extract<TrailShop, { kind: 'merchant' }>;
+
+/** New stock's stream: the pop-up's own, and how many times new stock was bought here. */
+const stockRng = (state: GameState, p: PopupState): RngState =>
+  seedRng(hashText(`${state.seed}|${state.sectionIndex}|popup|${p.count}|stock|${p.rolls ?? 0}`));
+
+/** The pop-up open on this tile with someone there to shop, or why not. */
+function openPopupOn(
+  state: GameState,
+  tileId: TileId,
+): { popup: PopupState; shop: Merchant; theme: StationTheme; tile: Tile } | string {
+  const popup = state.section.popup;
+  const tile = state.section.tiles[tileId];
+  const theme = popupTheme(state);
+  if (!popup || popup.tileId !== tileId || tile?.shop?.kind !== 'merchant' || !theme) {
+    return 'There’s no pop-up here.';
+  }
+  if (!state.hikers.some((h) => h.tileId === tileId && h.status === 'active')) {
+    return 'Nobody is at the pop-up.';
+  }
+  return { popup, shop: tile.shop, theme, tile };
+}
+
+export function validateRestockPopup(state: GameState, action: Restock): string | undefined {
+  const here = openPopupOn(state, action.tileId);
+  if (typeof here === 'string') return here;
+  if (state.caps < P.restock.all) return 'Not enough caps.';
+  return undefined;
+}
+
+/**
+ * NEW STOCK: every card rolled again with the pop-up's rules (its ranger, the
+ * tiers above, Quality 3+); sold cards come back as new ones. Thrifty's free
+ * item comes again only if the last one wasn't bought.
+ */
+export function applyRestockPopup(state: GameState, action: Restock): void {
+  const here = openPopupOn(state, action.tileId);
+  if (typeof here === 'string') return;
+  const { popup, shop, theme, tile } = here;
+  const free = shop.offers.some((o) => o.kind === 'item' && o.free && !o.sold);
+  tile.shop = withRng(state, stockRng(state, popup), () => rollPopup(state, theme, free));
+  popup.rolls = (popup.rolls ?? 0) + 1;
+  state.caps -= P.restock.all;
+  pushEvent(state, {
+    kind: 'popupRestock',
+    themeId: theme.id,
+    tileId: tile.id,
+    price: P.restock.all,
+  });
+}
+
+export function validateRerollPopupCard(state: GameState, action: Reroll): string | undefined {
+  const here = openPopupOn(state, action.tileId);
+  if (typeof here === 'string') return here;
+  if (!here.shop.offers.some((o) => o.id === action.offerId))
+    return 'The Merchant doesn’t have that.';
+  if (state.caps < P.restock.one) return 'Not enough caps.';
+  return undefined;
+}
+
+/**
+ * A tag's ↻: that card rolled again. An item becomes another item from the
+ * ranger's focus (not one already on the table, and above the biome's tier
+ * when the table would otherwise have too few); a blueprint or bundle
+ * becomes a blueprint or bundle. A free card stays free. Nothing is paid if
+ * there's nothing else to roll.
+ */
+export function applyRerollPopupCard(state: GameState, action: Reroll): void {
+  const here = openPopupOn(state, action.tileId);
+  if (typeof here === 'string') return;
+  const { popup, shop, theme, tile } = here;
+  const at = shop.offers.findIndex((o) => o.id === action.offerId);
+  const old = shop.offers[at];
+  if (!old) return;
+  const next = withRng(
+    state,
+    stockRng(state, popup),
+    (): ItemOffer | BlueprintOffer | BundleOffer | undefined => {
+      if (old.kind === 'item') {
+        const others = shop.offers.filter(
+          (o): o is ItemOffer => o.kind === 'item' && o.id !== old.id && !o.sold,
+        );
+        const taken = new Set([old.item.itemId, ...others.map((o) => o.item.itemId)]);
+        const above = others.filter((o) => isAboveTier(state, o.item.itemId)).length;
+        const itemId = pickFrom(
+          state,
+          poolFor(theme),
+          theme.featured,
+          taken,
+          above < BALANCE.station.aboveTier.popup,
+        );
+        if (!itemId) return undefined;
+        const offer = stockItem(state, theme, itemId, old.id);
+        if (old.free) Object.assign(offer, { price: 0, free: true });
+        return offer;
+      }
+      const blueprints = new Set(
+        shop.offers.flatMap((o) => (o.kind === 'blueprint' ? [o.itemId] : [])),
+      );
+      return extraCard(state, theme, old.id, blueprints, pick(state.rng, RESOURCES).id);
+    },
+  );
+  if (!next) return;
+  shop.offers[at] = next;
+  popup.rolls = (popup.rolls ?? 0) + 1;
+  state.caps -= P.restock.one;
+  pushEvent(state, {
+    kind: 'popupRestock',
+    themeId: theme.id,
+    tileId: tile.id,
+    price: P.restock.one,
+    one: true,
   });
 }

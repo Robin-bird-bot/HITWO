@@ -19,17 +19,8 @@
 import { sfx } from '../../audio/engine';
 import { useOpenSound } from '../../audio/uiSounds';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { ITEMS } from '../../content';
 import { STATION_THEME_BY_ID } from '../../content/stations';
-import {
-  findOffer,
-  resourceSellPrice,
-  saleCaps,
-  sellPrice,
-  type Action,
-  type GameState,
-  type StationTheme,
-} from '../../engine';
+import { findOffer, type Action, type GameState, type StationTheme } from '../../engine';
 import { useFocusOnOpen } from '../app/useFocusOnOpen';
 import { STAGE_WIDTH } from '../stage/fitStage';
 import { ConfirmDialog } from '../game/ConfirmDialog';
@@ -37,13 +28,13 @@ import { Icon } from '../icons/Icon';
 import type { DropTarget } from '../drag/drag';
 import { buyDrop, sellDrop } from '../drag/dropRules';
 import { ItemText } from '../preview/ItemText';
-import { resourceName } from '../scavenge/cardLook';
 import { BuyDialog } from './BuyDialog';
 import { Counter } from './Counter';
 import { PreviewTrail, type PreviewMode } from './PreviewTrail';
 import { Workbench } from './Workbench';
 import { CraftWindow } from '../craft/CraftWindow';
 import { Packs, type SaleRequest } from './Packs';
+import { SellConfirm } from './SellConfirm';
 import { offerName } from './stationLook';
 import { KeeperArm, StationRoom } from './StationRoom';
 import { Radio, RecordPlayer } from './RoomDevices';
@@ -410,65 +401,5 @@ function TalkBubble({
         )}
       </div>
     </div>
-  );
-}
-
-/** Selling: the price first, since it can't be undone. */
-function SellConfirm({
-  state,
-  sale,
-  onSell,
-  onCancel,
-}: {
-  state: GameState;
-  sale: SaleRequest;
-  onSell(action: Action): void;
-  onCancel(): void;
-}) {
-  const hiker = state.hikers.find((h) => h.id === sale.hikerId);
-  if (!hiker) return null;
-  if (sale.itemUid) {
-    const item = hiker.inventory.bag.find((i) => i.uid === sale.itemUid);
-    if (!item) return null;
-    const price = saleCaps(state, hiker, sellPrice(item));
-    const name = ITEMS[item.itemId]?.name ?? 'item';
-    return (
-      <ConfirmDialog
-        title={`Sell the ${name}?`}
-        message={`The shop pays ${price} cap${price === 1 ? '' : 's'}. Once it’s sold, it’s gone.`}
-        confirmLabel={`Sell for ${price}`}
-        cancelLabel="Keep it"
-        onConfirm={() => onSell({ type: 'sell', hikerId: hiker.id, itemUid: item.uid })}
-        onCancel={onCancel}
-      />
-    );
-  }
-  const r = sale.resource;
-  const count = sale.count ?? 1;
-  if (!r) return null;
-  const base = resourceSellPrice(state, r, count);
-  const price = base < 1 ? base : saleCaps(state, hiker, base);
-  const name = resourceName(r);
-  if (price < 1) {
-    return (
-      <ConfirmDialog
-        title={`${name} sells for ×½ here`}
-        message={`One ${name} is worth less than a cap at this station. Sell two together, or keep it.`}
-        confirmLabel="OK"
-        cancelLabel="Keep it"
-        onConfirm={onCancel}
-        onCancel={onCancel}
-      />
-    );
-  }
-  return (
-    <ConfirmDialog
-      title={`Sell ${count} ${name}?`}
-      message={`The shop pays ${price} cap${price === 1 ? '' : 's'}. Once they’re sold, they’re gone.`}
-      confirmLabel={`Sell for ${price}`}
-      cancelLabel="Keep them"
-      onConfirm={() => onSell({ type: 'sell', hikerId: hiker.id, resource: r, count })}
-      onCancel={onCancel}
-    />
   );
 }

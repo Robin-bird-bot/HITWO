@@ -56,12 +56,18 @@ export function Packs({
   onSell,
   onDispatch,
   buyDrop,
+  hikers,
+  sellNote = 'You can also drag it onto the sell slot.',
 }: {
   state: GameState;
   onSell(sale: SaleRequest): void;
   onDispatch(action: Action): void;
   /** A counter card dropped on a pack (its arg is the hiker's id). */
   buyDrop?: DropTarget;
+  /** Whose packs show (the Merchant's pop-up: the hikers on its tile). Default: everyone's. */
+  hikers?: readonly Hiker[];
+  /** The bag menu's last line: where else a thing can be dragged to sell it. */
+  sellNote?: string;
 }) {
   const [menu, setMenu] = useState<Open | null>(null);
   const pack = useDrop('pack', buyDrop ?? NO_DROP);
@@ -72,7 +78,7 @@ export function Packs({
 
   return (
     <ul className={look.packs} aria-label="Packs">
-      {state.hikers.map((h) => {
+      {(hikers ?? state.hikers).map((h) => {
         // A hiker who has left the hike has no pack (43-phase-12f.md, section 3).
         if (h.status === 'abandoned') return null;
         const slots = bagSlots(state, h).total;
@@ -113,6 +119,7 @@ export function Packs({
                         state={state}
                         hiker={h}
                         itemUid={item.uid}
+                        note={sellNote}
                         onSell={onSell}
                         onDispatch={onDispatch}
                         onClose={() => setMenu(null)}
@@ -160,14 +167,18 @@ export function Packs({
   );
 }
 
-/** Others at the station this could go to, and why not if it can't. */
+/** Others here (at the station, or on the pop-up's tile) this could go to, and why not if it can't. */
 function giveTargets(
   state: GameState,
   hiker: Hiker,
   thing: { itemUid?: string; resource?: string },
 ) {
+  const here = (o: Hiker) =>
+    hiker.status === 'checkedIn'
+      ? o.status === 'checkedIn'
+      : o.status === 'active' && o.tileId === hiker.tileId;
   return state.hikers
-    .filter((o) => o.id !== hiker.id && o.status === 'checkedIn')
+    .filter((o) => o.id !== hiker.id && here(o))
     .map((o) => {
       const action: Action = { type: 'give', fromId: hiker.id, toId: o.id, ...thing };
       return { hiker: o, action, reason: validateAction(state, action) };
@@ -178,6 +189,7 @@ function ItemMenu({
   state,
   hiker,
   itemUid,
+  note,
   onSell,
   onDispatch,
   onClose,
@@ -185,6 +197,7 @@ function ItemMenu({
   state: GameState;
   hiker: Hiker;
   itemUid: string;
+  note: string;
   onSell(sale: SaleRequest): void;
   onDispatch(action: Action): void;
   onClose(): void;
@@ -230,7 +243,7 @@ function ItemMenu({
           Give to {t.hiker.name}
         </button>
       ))}
-      <p className={styles.menuNote}>You can also drag it onto the sell slot.</p>
+      <p className={styles.menuNote}>{note}</p>
     </Popout>
   );
 }
@@ -253,12 +266,13 @@ function ResourceMenu({
   const have = hiker.inventory.resources[resource] ?? 0;
   // Start on as many as make a cap (two ×½ ones), or 1.
   const [count, setCount] = useState(() =>
-    Math.min(have, Math.max(1, Math.ceil(1 / marketMult(state, resource)))),
+    Math.min(have, Math.max(1, Math.ceil(1 / marketMult(state, resource, hiker)))),
   );
-  const base = resourceSellPrice(state, resource, count);
+  const base = resourceSellPrice(state, resource, count, hiker);
   // Under a cap can't be sold; otherwise the seller's traits add to it.
   const price = base < 1 ? base : saleCaps(state, hiker, base);
-  const mult = marketMult(state, resource);
+  // A pop-up has no market (53-dec-7, section 7).
+  const mult = marketMult(state, resource, hiker);
   const name = resourceName(resource);
   return (
     <Popout
