@@ -16,8 +16,8 @@
  *   fails: a Fall, and they stay on the tile (`fell`).
  *
  * Every hiker falls the same course (Claude's call: fair, and the next
- * hiker can learn from the last); the birds fly on their own clock, so no
- * two falls are the same. Pure and seeded. World units: x as on screen, y
+ * hiker can learn from the last): the birds and the gusts start over at
+ * each jump, so each hiker meets them the same way. Pure and seeded. World units: x as on screen, y
  * down from the ledge's top (0) to the landing (`depth`).
  */
 import { BALANCE } from '../../config/balance';
@@ -74,6 +74,8 @@ export interface PileJumpState {
   stage: Stage;
   /** Seconds in this stage (in `fall`: since the jump). */
   stageTime: number;
+  /** How long the last fall took (the birds fly on from there while landed). */
+  flown: number;
   /** The jumper: the middle of their feet, and their speed. */
   x: number;
   y: number;
@@ -121,7 +123,7 @@ export function newCourse(
   const T = PJ.tiers[tier];
   const depth = Math.round(opts.screens * PJ.screen);
   const target = opts.target;
-  const margin = target / 2 + 6;
+  const margin = target / 2 + PJ.targetMargin;
   const targetX = Math.round(
     PJ.shaft.left + margin + nextFloat(rng) * Math.max(0, shaftWidth - 2 * margin),
   );
@@ -143,7 +145,7 @@ export function newCourse(
   const [lo, hi] = PJ.bird.span;
   for (let k = 0; k < groups; k++) {
     let y = 0;
-    for (let tries = 0; tries < 30; tries++) {
+    for (let tries = 0; tries < PJ.bird.tries; tries++) {
       y = Math.round(O.startClear + nextFloat(rng) * (depth - O.landClear - O.startClear));
       const near = [...obstacles.map((o) => o.y), ...birds.map((b) => b.y)].some(
         (oy) => Math.abs(oy - y) < PJ.bird.keepOff,
@@ -170,7 +172,7 @@ export function newCourse(
   // Gusts, through the longest fall there could be.
   const gusts: Course['gusts'] = [];
   if (opts.gusts) {
-    const last = depth / PJ.fallSpeed + 4;
+    const last = depth / PJ.fallSpeed + PJ.gust.spareSec;
     const G = PJ.gust;
     for (let t = G.everySec * between(rng, [1 - G.jitter, 1 + G.jitter]); t < last;) {
       gusts.push({ at: Math.round(t * 100) / 100, dir: nextFloat(rng) < 0.5 ? 1 : -1 });
@@ -178,6 +180,16 @@ export function newCourse(
     }
   }
   return { depth, targetX, target, obstacles, birds, gusts };
+}
+
+/**
+ * The birds' clock: seconds into the fall. Before the jump it runs up to 0
+ * (they fly in while the hiker waits), and after a landing it runs on.
+ */
+export function birdClock(s: Pick<PileJumpState, 'stage' | 'stageTime' | 'flown'>): number {
+  if (s.stage === 'fall') return s.stageTime;
+  if (s.stage === 'landed') return s.flown + s.stageTime;
+  return s.stageTime - PJ.readySec;
 }
 
 /** Where a bird is, `t` seconds into the fall (it wraps round past the screen's edges). */
@@ -240,6 +252,7 @@ export function newPileJump(
     heartsLeft: hearts,
     stage: 'ready',
     stageTime: 0,
+    flown: 0,
     x: PJ.ledge.standX,
     y: 0,
     vx: 0,
@@ -267,6 +280,7 @@ function landed(s: PileJumpState, outcome: Outcome): PileJumpState {
     ...s,
     stage: 'landed',
     stageTime: 0,
+    flown: s.stageTime,
     vx: 0,
     vy: 0,
     outcome,

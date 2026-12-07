@@ -19,7 +19,7 @@ function aimFor(s: PileJumpState, off: number): number {
   const lo = PJ.shaft.left + H.halfW;
   const hi = PJ.shaft.right - H.halfW;
   let want = c.targetX + off;
-  const ahead = s.y + Math.max(s.vy, 30) * B.lookahead;
+  const ahead = s.y + Math.max(s.vy, B.minSpeed) * B.lookahead;
   const room = H.halfW + B.clearance;
   // The branches coming up: keep to the way between their tips (the nearest first).
   let from = lo;
@@ -35,7 +35,7 @@ function aimFor(s: PileJumpState, off: number): number {
   }
   want = Math.max(from, Math.min(to, want));
   // A bird crossing their line on the way down: keep to the side with more room.
-  const speed = Math.max(s.vy, 30);
+  const speed = Math.max(s.vy, B.minSpeed);
   for (const b of c.birds) {
     const dt = (b.y - (s.y - H.h / 2)) / speed;
     if (dt < 0 || dt > B.lookahead) continue;

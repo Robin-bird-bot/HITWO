@@ -11,10 +11,11 @@
  * The Cliff Dive skin (`settings.skin`): rock walls with outcrops, gulls,
  * and the deep water between the rocks at the bottom.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { playFor, pileJumpBot } from '../../../minigames/pileJump/bot';
 import {
+  birdClock,
   birdX,
   gustAt,
   newPileJump,
@@ -260,6 +261,17 @@ export function PileJump({ settings, hikers, seed, onDone, still = false }: Puzz
       update();
     },
   );
+  // A held key whose let-go never comes (the window lost focus) stops steering.
+  useEffect(() => {
+    if (!running) return;
+    const clear = () => {
+      held.current.left = false;
+      held.current.right = false;
+      setGame((s) => steer(s, 0));
+    };
+    window.addEventListener('blur', clear);
+    return () => window.removeEventListener('blur', clear);
+  }, [running]);
   useDemoBot(demo && running, game, pileJumpBot, (d) => setGame((s) => steer(s, d)));
   // The jump's whoosh, a hit, a gust, and the landing.
   useFrameSounds(game, (a, b) => {
@@ -297,7 +309,7 @@ export function PileJump({ settings, hikers, seed, onDone, still = false }: Puzz
   const viewFrom = cam - CAM.top - 10;
   const viewTo = cam + 240;
   const inView = (y: number, pad = 20) => y > viewFrom - pad && y < viewTo + pad;
-  const flight = game.stage === 'fall' ? game.stageTime : 0;
+  const flight = birdClock(game);
   const gust = game.stage === 'fall' ? gustAt(c, game.stageTime) : 0;
   const frame = reduced ? 0 : Math.floor(game.time * 6) % 2;
   const name = who ? byId(who).name.toUpperCase() : '';

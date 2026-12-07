@@ -68,6 +68,10 @@ describe('Pile Jump’s pop-up', () => {
     // Switched on by hand below its tier: no tag; off by hand: gone.
     expect(rules(1, { gusts: 'on' })).toEqual([['Gusts push you sideways.', undefined]]);
     expect(rules(4, { gusts: 'off' })).toEqual([['Birds fly in flocks.', 'TIER IV AND UP']]);
+    // Cliff Dive's are gulls.
+    expect(rules(4, { gusts: 'off', skin: 'cliffDive' })).toEqual([
+      ['Gulls fly in flocks.', 'TIER IV AND UP'],
+    ]);
   });
 
   it('steer with A D, ← → or ◀ ▶; one at a time, with the hearts; a Fall', () => {

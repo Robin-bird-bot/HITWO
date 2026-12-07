@@ -123,7 +123,9 @@ export const PILE_JUMP_POPUP: GamePopup = {
     return rulesOf(
       gustsFor(tier, gusts) &&
         line('Gusts push you sideways.', own.gusts ? fromTier(3) : undefined),
-      own.flock > 1 && line('Birds fly in flocks.', fromTier(4)),
+      // The words doc has no Cliff Dive rules row: gulls, as its How to play says (Claude's call).
+      own.flock > 1 &&
+        line(cliff(s) ? 'Gulls fly in flocks.' : 'Birds fly in flocks.', fromTier(4)),
     );
   },
   controls: [

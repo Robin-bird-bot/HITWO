@@ -5,6 +5,7 @@ import { current, playing } from '../quick/turns';
 import { TIERS } from '../types';
 import { pileJumpBot } from './bot';
 import {
+  birdClock,
   birdX,
   gustAt,
   hitAt,
@@ -160,7 +161,8 @@ describe('Pile Jump (52, section 4.3)', () => {
     const s = newPileJump({ tier: 3 }, THREE, 3);
     const g = s.course.gusts[0]!;
     expect(gustAt(s.course, g.at + 0.1)).toBe(g.dir);
-    expect(gustAt(s.course, g.at + PJ.gust.sec + 0.01)).not.toBe(g.dir === 1 ? 2 : -2);
+    // Over once it has blown its time (the next comes seconds later).
+    expect(gustAt(s.course, g.at + PJ.gust.sec + 0.01)).toBe(0);
     expect(newPileJump({ tier: 1, gusts: 'on' }, THREE, 3).course.gusts.length).toBeGreaterThan(0);
     expect(newPileJump({ tier: 5, gusts: 'off' }, THREE, 3).course.gusts).toEqual([]);
   });
@@ -205,5 +207,45 @@ describe('Pile Jump (52, section 4.3)', () => {
       // Nearly every jump lands (a person misses now and then too).
       expect(passed, skin).toBeGreaterThanOrEqual(22);
     }
+  });
+});
+
+describe('Pile Jump, after review', () => {
+  it('the birds’ clock never jumps: in from before the jump, on through the landing', () => {
+    let s = newPileJump({ tier: 1 }, THREE, 2);
+    s = until(s, (z) => playing(z.turns));
+    let last = birdClock(s);
+    expect(last).toBeLessThanOrEqual(0);
+    let landings = 0;
+    for (let k = 0; k < 60 / DT && !s.over && landings < 2; k++) {
+      const was = s.stage;
+      s = tick(s, DT);
+      if (s.stage === 'ready') {
+        last = birdClock(s);
+        continue;
+      }
+      const now = birdClock(s);
+      // A new turn starts the clock over (the camera's back at the top); otherwise it runs on.
+      if (!(was === 'landed' && s.stage !== 'landed')) expect(now - last).toBeCloseTo(DT, 5);
+      if (was === 'fall' && s.stage === 'landed') landings++;
+      last = now;
+    }
+    expect(landings).toBe(2);
+  });
+
+  it('a little drift: let go at full speed and they coast about max ÷ drag', () => {
+    let s = clear(newPileJump({ tier: 1 }, THREE, 3));
+    s = until(s, (z) => z.stage === 'fall' && z.y > PJ.ledge.h + 2);
+    s = steer(s, 1);
+    for (let k = 0; k < 1 / DT; k++) s = tick(s, DT);
+    expect(Math.abs(s.vx)).toBeGreaterThan(PJ.steer.max * 0.9);
+    s = steer(s, 0);
+    const from = s.x;
+    for (let k = 0; k < 2 / DT && s.stage === 'fall'; k++) s = tick(s, DT);
+    const coast = s.x - from;
+    expect(coast).toBeGreaterThan(0);
+    expect(coast).toBeLessThanOrEqual((PJ.steer.max / PJ.steer.drag) * 1.05);
+    // Smaller than Tier I's half-target, so letting go over the pile lands in it.
+    expect(coast).toBeLessThan(PJ.tiers[1].target / 2);
   });
 });

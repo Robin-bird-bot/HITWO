@@ -7469,10 +7469,17 @@ export const BALANCE = {
       gravity: 240,
       fallSpeed: 85,
       jump: { up: 70, out: 60 },
-      /** Steering: A D or ← → push this hard; the drift dies off at `drag` a second, up to `max`. */
-      steer: { accel: 320, drag: 2.5, max: 110 },
+      /**
+       * Steering: A D or ← → push this hard; the drift dies off at `drag` a
+       * second, up to `max`. At full speed a hiker coasts about max ÷ drag
+       * (22 units) after letting go. TODO(wyatt): "a little drift" (Claude's
+       * numbers).
+       */
+      steer: { accel: 560, drag: 5, max: 110 },
       /** The hiker's box: `halfW` each side of their middle, `h` tall from their feet. */
       hiker: { halfW: 6, h: 24 },
+      /** The target's middle stays this far in from the walls, past its half-width. */
+      targetMargin: 6,
       /**
        * Branches or outcrops: each reaches this share of the shaft in from
        * its side, `half` thick each way, spaced a screen ÷ `perScreen` ×
@@ -7498,12 +7505,18 @@ export const BALANCE = {
         halfH: 4,
         flockGap: { x: 12, y: 7 },
         keepOff: 24,
+        /** Tries to find a height clear of the branches and other birds. */
+        tries: 30,
         span: [-24, 344] as const,
       },
       /** A hit: no more hits for `invulnSec`, knocked sideways at `knock`. */
       hit: { invulnSec: 1, knock: 110 },
-      /** Gusts (Tier III and up): about every `everySec` seconds (± `jitter`), for `sec`, pushing this hard. */
-      gust: { everySec: 3.5, jitter: 0.3, sec: 0.9, accel: 150 },
+      /**
+       * Gusts (Tier III and up): about every `everySec` seconds (± `jitter`),
+       * for `sec`, pushing this hard; planned for the longest fall there
+       * could be, plus `spareSec`.
+       */
+      gust: { everySec: 3.5, jitter: 0.3, sec: 0.9, accel: 270, spareSec: 4 },
       /** Standing on the ledge before the jump, and a moment after landing. */
       readySec: 0.9,
       landedSec: 1.5,
@@ -7513,12 +7526,13 @@ export const BALANCE = {
        */
       camera: { top: 20, above: 50, groundAt: 158 },
       /**
-       * The demo's bot: it looks `lookahead` seconds ahead, keeps
-       * `clearance` from a branch or bird, steers with gain `kp` toward its
-       * aim, holding still within `deadband`, and aims up to `aimOff` of the
-       * target's width off its middle.
+       * The demo's bot: it looks `lookahead` seconds ahead (reckoning on at
+       * least `minSpeed` down), keeps `clearance` from a branch or bird,
+       * steers with gain `kp` toward its aim, holding still within
+       * `deadband`, and aims up to `aimOff` of the target's width off its
+       * middle.
        */
-      bot: { lookahead: 1.2, clearance: 10, kp: 3, deadband: 12, aimOff: 0.2 },
+      bot: { lookahead: 1.2, clearance: 10, kp: 4, deadband: 12, aimOff: 0.2, minSpeed: 30 },
       /** The still: this far into the first hiker's turn. */
       stillSec: 2.4,
     },
