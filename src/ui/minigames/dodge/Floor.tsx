@@ -129,7 +129,7 @@ export function Floor({
           ) : null}
           {sun ? (
             <radialGradient id={`${id}-glow`}>
-              <stop offset="55%" stopColor="#e9b44c" stopOpacity={0.35} />
+              <stop offset="55%" stopColor="#e9b44c" stopOpacity={1} />
               <stop offset="100%" stopColor="#e9b44c" stopOpacity={0} />
             </radialGradient>
           ) : null}
@@ -189,23 +189,28 @@ export function Floor({
               opacity={r2(spotShow(sp, game.time))}
               data-sun-spot
             >
-              <circle
-                r={r2(SPOT_R * 1.3)}
-                fill={`url(#${id}-glow)`}
-                className={reduced ? undefined : styles.sunGlow}
-              />
-              <circle r={SPOT_R} className={styles.sunSpot} />
-              <circle r={r2(SPOT_R * 0.26)} className={styles.sun} />
-              {RAYS.map((ray, i) => (
-                <line
-                  key={i}
-                  x1={ray.from.x}
-                  y1={ray.from.y}
-                  x2={ray.to.x}
-                  y2={ray.to.y}
-                  className={styles.ray}
+              {/* Faint (54, section 8): the glow and the spot each at their own opacity. */}
+              <g opacity={W.heat.glowOpacity}>
+                <circle
+                  r={r2(SPOT_R * 1.3)}
+                  fill={`url(#${id}-glow)`}
+                  className={reduced ? undefined : styles.sunGlow}
                 />
-              ))}
+              </g>
+              <g opacity={W.heat.spotOpacity}>
+                <circle r={SPOT_R} className={styles.sunSpot} />
+                <circle r={r2(SPOT_R * 0.26)} className={styles.sun} />
+                {RAYS.map((ray, i) => (
+                  <line
+                    key={i}
+                    x1={ray.from.x}
+                    y1={ray.from.y}
+                    x2={ray.to.x}
+                    y2={ray.to.y}
+                    className={styles.ray}
+                  />
+                ))}
+              </g>
             </g>
           );
         })}
