@@ -30,6 +30,9 @@ import { TrailLine } from '../levels/TrailLine';
 import type { PastHiker } from '../../store/pastHikes';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { HikerPortrait } from '../hikers/HikerPortrait';
+import { GRAPH_WORDS } from '../hikeGraph/graphWords';
+import { HikeGraphWindow } from '../hikeGraph/HikeGraphWindow';
+import type { HikeGraph } from '../hikeGraph/graphLayout';
 import { recordCrash } from './crashRecord';
 import { SafeBoard } from './SafeBoard';
 import { summitClock, guardFrames } from './summitFrame';
@@ -61,6 +64,7 @@ export function SummitScreen({
   onTitle,
   onClose,
   closeLabel = 'BACK TO THE HIKE',
+  graph,
 }: {
   /** What it draws: the summit, the party and the words (a hike's, or a past hike's). */
   view: SummitView;
@@ -75,8 +79,14 @@ export function SummitScreen({
   /** Close the screen instead of MAIN MENU: back to the hike (debug), or to Past Hikes. */
   onClose?(): void;
   closeLabel?: string;
+  /**
+   * The hike graph's history and when the hike ended (54, section 9.2): 📈
+   * HOW THE HIKE WENT opens it. No button when there's no history.
+   */
+  graph?: HikeGraph | undefined;
 }) {
   const reduced = useReducedMotion();
+  const [graphOpen, setGraphOpen] = useState(false);
   const look: SummitLook = abandoned ? 'abandoned' : view.look;
   // Black Diamond's board (54, section 7.2): rows climbed and two plain rows, no letters.
   const bd = view.blackDiamond;
@@ -303,6 +313,8 @@ export function SummitScreen({
         onNewHike={onNewHike}
         onTitle={onTitle}
         onClose={onClose}
+        graph={graph}
+        party={view.party}
       />
     );
 
@@ -415,6 +427,16 @@ export function SummitScreen({
         ))}
       </div>
       <div ref={buttonsRef} className={styles.buttons} onClick={(e) => e.stopPropagation()}>
+        {!!graph?.history.length && (
+          <button
+            type="button"
+            className={`${styles.alt} ${styles.graph}`}
+            data-graph-button=""
+            onClick={() => setGraphOpen(true)}
+          >
+            {GRAPH_WORDS.button}
+          </button>
+        )}
         {onNewHike && (
           <button ref={firstButton} type="button" onClick={onNewHike}>
             {abandoned ? 'TRY AGAIN' : 'NEW HIKE'}
@@ -439,6 +461,14 @@ export function SummitScreen({
       <div ref={skipRef} className={styles.skip} aria-hidden="true">
         CLICK TO SKIP
       </div>
+      {graphOpen && graph && (
+        <HikeGraphWindow
+          history={graph.history}
+          party={view.party}
+          ended={graph.ended}
+          onClose={() => setGraphOpen(false)}
+        />
+      )}
     </div>
   );
 }

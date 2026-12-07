@@ -5,8 +5,13 @@
  * and the buttons, in the summit board's look, with no canvas and no
  * animation. The music still plays.
  */
+import { useState } from 'react';
 import { useMusic } from '../../audio/useMusic';
 import type { ScoreCard } from '../../engine/score';
+import type { PastHiker } from '../../store/pastHikes';
+import { GRAPH_WORDS } from '../hikeGraph/graphWords';
+import { HikeGraphWindow } from '../hikeGraph/HikeGraphWindow';
+import type { HikeGraph } from '../hikeGraph/graphLayout';
 import { TrailLine } from '../levels/TrailLine';
 import {
   blackDiamondRows,
@@ -31,6 +36,8 @@ export function SafeBoard({
   onTitle,
   onClose,
   closeLabel = 'BACK TO THE HIKE',
+  graph,
+  party = [],
 }: {
   /** Null only if even the score failed: the title, the note and the buttons. */
   card: ScoreCard | null;
@@ -46,8 +53,13 @@ export function SafeBoard({
   onClose?: (() => void) | undefined;
   /** The close button's words, as on the summit screen (BACK in a Past Hikes replay). */
   closeLabel?: string;
+  /** The hike graph (54, section 9.2): its button shows when there's a history. */
+  graph?: HikeGraph | undefined;
+  /** The party, for the graph's legend. */
+  party?: readonly PastHiker[] | undefined;
 }) {
   useMusic(abandoned ? { place: 'over' } : { place: 'summit' });
+  const [graphOpen, setGraphOpen] = useState(false);
   return (
     <div
       className={styles.screen}
@@ -114,6 +126,16 @@ export function SafeBoard({
         </div>
       )}
       <div className={styles.buttons}>
+        {!!graph?.history.length && (
+          <button
+            type="button"
+            className={`${styles.alt} ${styles.graph}`}
+            data-graph-button=""
+            onClick={() => setGraphOpen(true)}
+          >
+            {GRAPH_WORDS.button}
+          </button>
+        )}
         {onNewHike && (
           // The way on is first, and focused (as on the real screen once it ends).
           <button type="button" autoFocus onClick={onNewHike}>
@@ -130,6 +152,14 @@ export function SafeBoard({
           </button>
         )}
       </div>
+      {graphOpen && graph && (
+        <HikeGraphWindow
+          history={graph.history}
+          party={party}
+          ended={graph.ended}
+          onClose={() => setGraphOpen(false)}
+        />
+      )}
     </div>
   );
 }

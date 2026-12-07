@@ -37,7 +37,7 @@ import {
   type BlackDiamondScore,
 } from '../engine/score';
 import { AUTOSAVE_KEY, loadAutosave, type StorageLike } from './autosave';
-import { addPastHike, pastHikeOf, readPastHikes, type PastHike } from './pastHikes';
+import { addPastHike, keepHistories, pastHikeOf, readPastHikes, type PastHike } from './pastHikes';
 
 const W = BALANCE.ui.who;
 const S = BALANCE.score;
@@ -782,7 +782,7 @@ export function backfillPastHikes(storage: StorageLike | undefined, list: PassLi
     // Newest first, whatever order the slots were in.
     if (hikes === pass.record.pastHikes) return pass;
     changed = true;
-    const sorted = [...hikes].sort((a, b) => b.ended.localeCompare(a.ended));
+    const sorted = keepHistories([...hikes].sort((a, b) => b.ended.localeCompare(a.ended)));
     return { ...pass, record: { ...pass.record, pastHikes: sorted } };
   });
   return changed ? { ...list, passes } : list;

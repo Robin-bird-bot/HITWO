@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { difficultyOf } from '../../config/difficulty';
-import type { GameState } from '../../engine';
+import { PHASES, type GameState, type PhaseSnap } from '../../engine';
 import { HISTORY_KEY, type HikeRecord } from '../../store/pastHikes';
 import {
   scoreHike,
@@ -149,6 +149,93 @@ export function previewCard(state: GameState, p: SummitPreview): { card: ScoreCa
     reachedSummit: !p.abandoned,
   });
   return { card, day: t.days };
+}
+
+/**
+ * The preview's hike graph (54-difficulty-storm-and-food.md, section 9): this
+ * hike's history when it has one, else made-up sample data over this party,
+ * so How the Hike Went can be seen without playing a whole hike.
+ */
+export function previewHistory(state: GameState, p: SummitPreview): PhaseSnap[] {
+  if (p.sample === 'hike' && state.history?.length) return state.history;
+  const { day } = previewCard(state, p);
+  return sampleHistory(
+    state.hikers.map((h) => h.id),
+    Math.max(1, day),
+    p.abandoned,
+  );
+}
+
+/** Sample notes for the preview (debug only): one of these now and then. */
+const SAMPLE_NOTES = [
+  'Scavenged Wood ×2 and Stone.',
+  'Passed Bobcat Attack (Tier II): +3 caps.',
+  'Failed River Flood: −2 Energy, 1 injury.',
+  'Crafted Trail Mix (Quality 3).',
+  'Ate Jerky.',
+  'Moved to a new tile.',
+];
+
+/**
+ * Debug only: a made-up hike's history, the same every time for the same
+ * party and length. Three biomes, a hiker who leaves the hike early on a
+ * hike that ended early, and a few notes.
+ */
+export function sampleHistory(
+  ids: readonly string[],
+  days: number,
+  abandoned: boolean,
+): PhaseSnap[] {
+  let seed = 7;
+  const next = () => {
+    seed = (seed * 9301 + 49297) % 233280;
+    return seed / 233280;
+  };
+  const walk = (v: number, lo: number, hi: number, step = 1) => {
+    const r = next();
+    return Math.max(lo, Math.min(hi, v + (r < 0.35 ? -step : r > 0.7 ? step : 0)));
+  };
+  const rows = days * 3 - (abandoned ? 1 : 0);
+  const leaver = abandoned ? ids.at(-1) : undefined;
+  const leaveAt = Math.floor(rows * 0.6);
+  const now = Object.fromEntries(
+    ids.map((id) => [
+      id,
+      { energy: 8, appetite: 7, morale: 6, injuries: 0, resources: 3, passed: 0, crafted: 0 },
+    ]),
+  );
+  let caps = 0;
+  const out: PhaseSnap[] = [];
+  for (let i = 0; i < rows; i++) {
+    caps = Math.max(0, caps + (next() < 0.3 ? 2 : next() < 0.15 ? -1 : 0));
+    const hikers: PhaseSnap['hikers'] = {};
+    for (const id of ids) {
+      if (id === leaver && i > leaveAt) continue;
+      const h = now[id]!;
+      h.energy = walk(h.energy, 1, 10, 2);
+      h.appetite = walk(h.appetite, 1, 10);
+      h.morale = walk(h.morale, 0, 10);
+      h.resources = walk(h.resources, 0, 10);
+      if (next() < 0.06) h.injuries = Math.min(2, h.injuries + 1);
+      if (next() < 0.25) h.passed += 1;
+      if (next() < 0.15) h.crafted += 1;
+      const notes = next() < 0.5 ? [SAMPLE_NOTES[Math.floor(next() * SAMPLE_NOTES.length)]!] : [];
+      const left = id === leaver && i === leaveAt;
+      hikers[id] = {
+        ...h,
+        status: left ? 'abandoned' : abandoned && i === rows - 1 ? 'passedOut' : 'active',
+        notes: left ? [...notes, 'Left the hike.'] : notes,
+      };
+    }
+    out.push({
+      day: Math.floor(i / 3) + 1,
+      phase: PHASES[i % 3]!,
+      section: Math.min(2, Math.floor((i / Math.max(1, rows)) * 3)),
+      caps,
+      hikers,
+    });
+  }
+  return out;
 }
 
 /** A sample hike that ended early: the typical one is the prototype's failed hike. */

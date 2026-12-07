@@ -13,7 +13,7 @@ export function countChallenge(state: GameState, hikerId: HikerId, passed: boole
   const table = passed ? state.counters.passed : state.counters.failed;
   table[hikerId] = (table[hikerId] ?? 0) + 1;
   // The score's tally: this try, and the challenge as faced (43-phase-12f.md, section 11).
-  scoreTry(state, passed);
+  scoreTry(state, passed, hikerId);
 }
 
 /** At camp: a hiker who slept starts over; one who didn't adds a night. */
@@ -42,5 +42,5 @@ export function countFoodCrafted(state: GameState, appetite: number): void {
 export function countCrafted(state: GameState, hikerId: HikerId, type: string): void {
   const mine = (state.counters.crafted[hikerId] ??= {});
   mine[type] = (mine[type] ?? 0) + 1;
-  scoreCrafted(state);
+  scoreCrafted(state, hikerId);
 }

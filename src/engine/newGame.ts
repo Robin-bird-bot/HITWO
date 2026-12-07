@@ -221,6 +221,7 @@ export function createGame({
     usedCards: [],
     counters: freshCounters(),
     score: freshScore(),
+    history: [],
     party: { xp: 0, level: 0, points: 0 },
     nextEventId: 1,
     log: [],

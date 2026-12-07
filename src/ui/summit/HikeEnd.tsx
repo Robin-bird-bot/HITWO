@@ -8,7 +8,7 @@
  * section 1.5): if the screen throws while rendering, the safe board shows
  * the same score, and the hike is still kept.
  */
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { GameState } from '../../engine';
 import { hikeScore } from '../../engine/score';
 import type { PastBlackDiamond } from '../../store/pastHikes';
@@ -16,7 +16,7 @@ import { usePasses } from '../app/gameStore';
 import { SafeBoard } from './SafeBoard';
 import { SummitBoundary } from './SummitBoundary';
 import { summitViewOf, summitWords } from './summitParty';
-import { previewCard, recordHike, type SummitPreview } from './summitPreview';
+import { previewCard, previewHistory, recordHike, type SummitPreview } from './summitPreview';
 import { SummitScreen } from './SummitScreen';
 import styles from './SummitScreen.module.css';
 import { OPENED_TOAST } from '../levels/howHard';
@@ -69,10 +69,17 @@ function useBlackDiamondRecord(state: GameState): PastBlackDiamond | undefined {
   return active?.record.pastHikes.find((h) => h.seed === state.seed)?.blackDiamond;
 }
 
+/** The hike graph (54, section 9.2) from the hike's history, dated when the screen opened. */
+function useGraph(state: GameState) {
+  const [ended] = useState(() => new Date().toISOString());
+  return useMemo(() => ({ history: state.history ?? [], ended }), [state, ended]);
+}
+
 function HikeEndScreen({ state, onNewHike, onTitle }: EndProps) {
   const score = useMemo(() => hikeScore(state), [state]);
   const record = useBlackDiamondRecord(state);
   const view = useMemo(() => summitViewOf(state, state.day, record), [state, record]);
+  const graph = useGraph(state);
   useEffect(() => recordHike(state, score), [state, score]);
   return (
     <SummitScreen
@@ -82,6 +89,7 @@ function HikeEndScreen({ state, onNewHike, onTitle }: EndProps) {
       partial={score.partial}
       {...(onNewHike ? { onNewHike } : {})}
       onTitle={onTitle}
+      graph={graph}
     />
   );
 }
@@ -101,6 +109,7 @@ function SafeHikeEnd({ state, onNewHike, onTitle }: EndProps) {
   }, [state, score]);
   const record = useBlackDiamondRecord(state);
   const view = summitViewOf(state, state.day, record);
+  const graph = useGraph(state);
   const { title, sub, difficulty } = summitWords(view, abandoned);
   return (
     <SafeBoard
@@ -113,6 +122,8 @@ function SafeHikeEnd({ state, onNewHike, onTitle }: EndProps) {
       partial={score?.partial}
       onNewHike={onNewHike}
       onTitle={onTitle}
+      graph={graph}
+      party={view.party}
     />
   );
 }
@@ -130,6 +141,12 @@ export function PreviewEnd({
   const { card, day } = previewCard(state, preview);
   const view = summitViewOf(state, day);
   const { title, sub, difficulty } = summitWords(view, preview.abandoned);
+  // The graph with this hike's history, or sample data (debug).
+  const [ended] = useState(() => new Date().toISOString());
+  const graph = useMemo(
+    () => ({ history: previewHistory(state, preview), ended }),
+    [state, preview, ended],
+  );
   return (
     <SummitBoundary
       fallback={
@@ -141,6 +158,8 @@ export function PreviewEnd({
           difficulty={difficulty}
           onTitle={onClose}
           onClose={onClose}
+          graph={graph}
+          party={view.party}
         />
       }
     >
@@ -150,6 +169,7 @@ export function PreviewEnd({
         abandoned={preview.abandoned}
         onTitle={onClose}
         onClose={onClose}
+        graph={graph}
       />
     </SummitBoundary>
   );

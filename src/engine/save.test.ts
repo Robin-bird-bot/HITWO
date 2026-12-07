@@ -589,3 +589,41 @@ describe('the four levels (save v48 → v49)', () => {
     expect(loaded.state.runBiomes).toHaveLength(2);
   });
 });
+
+describe('the hike graph (save v51 → v52)', () => {
+  it('round-trips a game with its history and running totals', () => {
+    const s = run(fixtureGame({ seed: 12 }), ...SCRIPT);
+    expect(s.history?.length).toBeGreaterThan(0);
+    expect(s.history?.[0]?.hikers.ash?.notes).toEqual(['Moved to a new tile.']);
+    s.score!.passedBy = { ash: 2 };
+    s.score!.craftedBy = { birch: 1 };
+    expect(deserialize(serialize(s))).toEqual({ ok: true, state: s });
+  });
+
+  it('a v51 save loads with no history and empty totals, and keeps playing', () => {
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(52);
+    const raw = { ...JSON.parse(serialize(fixtureGame())), saveVersion: 51 };
+    delete raw.history;
+    delete raw.score.passedBy;
+    delete raw.score.craftedBy;
+    const loaded = deserialize(JSON.stringify(raw));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.saveVersion).toBe(SAVE_VERSION);
+    expect(loaded.state.history).toEqual([]);
+    expect(loaded.state.score).toMatchObject({ passedBy: {}, craftedBy: {} });
+    const next = run(loaded.state, END);
+    expect(next.history?.map((h) => h.phase)).toEqual(['morning']);
+  });
+
+  it('a v51 save without a tally still loads, and the graph starts from there', () => {
+    const raw = { ...JSON.parse(serialize(fixtureGame())), saveVersion: 51 };
+    delete raw.history;
+    delete raw.score;
+    const loaded = deserialize(JSON.stringify(raw));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.history).toEqual([]);
+    const s = run(loaded.state, END);
+    expect(s.history).toHaveLength(1);
+    expect(s.history?.[0]?.hikers.ash).toMatchObject({ passed: 0, crafted: 0 });
+  });
+});

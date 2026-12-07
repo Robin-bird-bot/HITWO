@@ -24,6 +24,7 @@ import { dropSectionBoosts, tickBoosts } from '../items/boosts';
 import { knowsBlueprint } from '../items/craft';
 import { removeItem } from '../items/wear';
 import { pushEvent } from '../log';
+import { snapPhase } from '../history';
 import { changeStat } from '../stats';
 import { buyPrice, marketMult, resourceSellPrice, saleCaps, sellPrice } from '../station/prices';
 import type { Action, GameState, Hiker, StationVisit } from '../types';
@@ -228,6 +229,9 @@ export function validateRestAndGo(state: GameState): string | undefined {
 export function applyRestAndGo(state: GameState): void {
   const station = state.station;
   if (!station) return;
+  // The phase the party checked in ends here: the hike graph's row for it
+  // (54, section 9.1), with whatever was bought, sold or crafted at the station.
+  snapPhase(state);
   const here = state.hikers.filter((h) => h.status === 'checkedIn');
   for (const h of here) {
     changeStat(state, h, 'energy', BALANCE.sleep.stationEnergy, 'The station’s free night');

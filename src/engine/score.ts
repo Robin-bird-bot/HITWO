@@ -15,7 +15,7 @@
 import { BALANCE } from '../config/balance';
 import { difficultyOf } from '../config/difficulty';
 import { lastSectionIndex, runBiomes } from './run';
-import type { GameState, ScoreTally } from './types';
+import type { GameState, HikerId, ScoreTally } from './types';
 
 const S = BALANCE.score;
 
@@ -81,18 +81,22 @@ export const freshScore = (): ScoreTally => ({
   seen: [],
   beaten: 0,
   beatenSeen: [],
+  passedBy: {},
+  craftedBy: {},
 });
 
 const tallyOf = (state: GameState): ScoreTally => (state.score ??= freshScore());
 
 /**
  * A hiker's try at the open challenge. The challenge itself counts as faced
- * once, however many hikers try it or how often.
+ * once, however many hikers try it or how often. A pass counts for the
+ * hiker too (the hike graph's running total, 54, section 9.1).
  */
-export function scoreTry(state: GameState, passed: boolean): void {
+export function scoreTry(state: GameState, passed: boolean, hikerId?: HikerId): void {
   const t = tallyOf(state);
   t.attempts += 1;
   if (passed) t.passes += 1;
+  if (passed && hikerId) t.passedBy[hikerId] = (t.passedBy[hikerId] ?? 0) + 1;
   const open = state.challenge;
   const key = open
     ? `${state.sectionIndex}:${open.tileId}`
@@ -108,8 +112,11 @@ export function scoreTry(state: GameState, passed: boolean): void {
   }
 }
 
-export function scoreCrafted(state: GameState): void {
-  tallyOf(state).crafted += 1;
+/** An item crafted, by this hiker when known (the hike graph's running total). */
+export function scoreCrafted(state: GameState, hikerId?: HikerId): void {
+  const t = tallyOf(state);
+  t.crafted += 1;
+  if (hikerId) t.craftedBy[hikerId] = (t.craftedBy[hikerId] ?? 0) + 1;
 }
 
 export function scoreInjury(state: GameState): void {

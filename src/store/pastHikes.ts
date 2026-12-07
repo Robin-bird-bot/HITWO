@@ -30,7 +30,7 @@ import {
   type BlackDiamondScore,
   type RowId,
 } from '../engine/score';
-import type { Family } from '../engine/types';
+import { PHASES, type Family, type PhaseSnap, type PhaseSnapHiker } from '../engine/types';
 
 /** The summit's look, by the run's Biome 3 (Hike Abandoned has its own). */
 export type SummitLookId = 'alpine' | 'lava' | 'glacier';
@@ -95,6 +95,12 @@ export interface PastHike {
    * hike (the board's BEST mark), and whether this one beat it.
    */
   blackDiamond?: PastBlackDiamond;
+  /**
+   * The hike graph's snapshots (54-difficulty-storm-and-food.md, section 9.2),
+   * kept on the newest [5] hikes only so saves stay small. Older hikes have
+   * none, and their graph button hides.
+   */
+  history?: PhaseSnap[];
   /** Kept on this device before Past Hikes: no party, peak or day. */
   older?: true;
 }
@@ -180,6 +186,7 @@ export function pastHikeOf(
     },
     party: state.hikers.map(pastHikerOf),
     ...(blackDiamond ? { blackDiamond } : {}),
+    ...(state.history?.length ? { history: structuredClone(state.history) } : {}),
   };
 }
 
@@ -195,10 +202,23 @@ export function pastHikerOf(h: Hiker): PastHiker {
   };
 }
 
-/** Adds a hike, newest first, once per seed, keeping the newest [50]. The same list if it's there. */
+/**
+ * Adds a hike, newest first, once per seed, keeping the newest [50]. Only
+ * the newest [5] keep their graph's history. The same list if it's there.
+ */
 export function addPastHike(list: readonly PastHike[], hike: PastHike): PastHike[] {
   if (list.some((h) => h.seed === hike.seed)) return list as PastHike[];
-  return [hike, ...list].slice(0, BALANCE.ui.pastHikes.max);
+  return keepHistories([hike, ...list].slice(0, BALANCE.ui.pastHikes.max));
+}
+
+/** The list with `history` only on its first [5] hikes (the newest, when it's in order). */
+export function keepHistories(list: readonly PastHike[]): PastHike[] {
+  return list.map((h, i) => {
+    if (i < BALANCE.hikeGraph.keptHikes || !h.history) return h;
+    const rest = { ...h };
+    delete rest.history;
+    return rest;
+  });
 }
 
 // ------------------------------------------------------------- reading
@@ -291,6 +311,7 @@ function hikeFrom(v: unknown): PastHike | null {
     },
     party: Array.isArray(v.party) ? v.party.map(hikerFrom).filter((h): h is PastHiker => !!h) : [],
     ...(blackDiamond ? { blackDiamond } : {}),
+    ...historyField(v.history),
     ...(v.older === true ? { older: true as const } : {}),
   };
 }
@@ -301,6 +322,55 @@ function levelNamed(name: string): string | undefined {
   return DIFFICULTY_IDS.find((id) => DIFFICULTY[id].name.toLowerCase() === name.toLowerCase());
 }
 
+const STATUSES: readonly PhaseSnapHiker['status'][] = [
+  'active',
+  'passedOut',
+  'checkedIn',
+  'abandoned',
+];
+
+function snapHikerFrom(v: unknown): PhaseSnapHiker | null {
+  if (!isRecord(v)) return null;
+  return {
+    energy: num(v.energy),
+    appetite: num(v.appetite),
+    morale: num(v.morale),
+    injuries: num(v.injuries),
+    resources: num(v.resources),
+    passed: num(v.passed),
+    crafted: num(v.crafted),
+    status: STATUSES.includes(v.status as PhaseSnapHiker['status'])
+      ? (v.status as PhaseSnapHiker['status'])
+      : 'active',
+    notes: Array.isArray(v.notes) ? v.notes.filter((n): n is string => typeof n === 'string') : [],
+  };
+}
+
+function snapFrom(v: unknown): PhaseSnap | null {
+  if (!isRecord(v) || !PHASES.includes(v.phase as PhaseSnap['phase']) || !isRecord(v.hikers)) {
+    return null;
+  }
+  const hikers: PhaseSnap['hikers'] = {};
+  for (const [id, h] of Object.entries(v.hikers)) {
+    const row = snapHikerFrom(h);
+    if (row) hikers[id] = row;
+  }
+  return {
+    day: Math.max(1, Math.round(num(v.day, 1))),
+    phase: v.phase as PhaseSnap['phase'],
+    section: Math.max(0, Math.round(num(v.section))),
+    caps: num(v.caps),
+    hikers,
+  };
+}
+
+/** A stored hike's history, read leniently: none when it has no rows. */
+function historyField(v: unknown): { history?: PhaseSnap[] } {
+  if (!Array.isArray(v)) return {};
+  const rows = v.map(snapFrom).filter((r): r is PhaseSnap => !!r);
+  return rows.length ? { history: rows } : {};
+}
+
 /** A stored list, read leniently: a pass from before Past Hikes has none. */
 export function readPastHikes(v: unknown): PastHike[] {
   if (!Array.isArray(v)) return [];
@@ -308,7 +378,7 @@ export function readPastHikes(v: unknown): PastHike[] {
   for (const h of v.map(hikeFrom)) {
     if (h && !out.some((o) => o.seed === h.seed)) out.push(h);
   }
-  return out.slice(0, BALANCE.ui.pastHikes.max);
+  return keepHistories(out.slice(0, BALANCE.ui.pastHikes.max));
 }
 
 // ------------------------------------------------------------- the device's older list

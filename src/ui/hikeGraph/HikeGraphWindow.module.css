@@ -1,0 +1,331 @@
+/*
+ * How the Hike Went (54-difficulty-storm-and-food.md, section 9.2; mock-up
+ * hike-graph.png): parchment, ink chips, the plot on lighter paper, and a
+ * dark tooltip. Stage pixels. Pixel font for labels and numbers, DM Sans for
+ * the notes, the slab for the title and the big button.
+ */
+
+/*
+ * Its own layer: over Past Hikes, or inside the summit screen (an arrow, not
+ * its click-to-skip hand).
+ */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-windows);
+  cursor: default;
+}
+
+/* ── The tabs ── */
+.tabs {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px 8px;
+  border: 3px solid #2b2520;
+  border-radius: 5px;
+  background: #fff6e4;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #6e5a44;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+
+.tab:hover,
+.tab:focus-visible {
+  background: #fffaf0;
+  color: #2b2520;
+  outline: none;
+}
+
+.tab:focus-visible {
+  box-shadow: 0 0 0 3px #e9b44c;
+}
+
+.tab[data-on],
+.tab[data-on]:hover {
+  background: #2b2520;
+  color: #fff6e4;
+}
+
+.sample {
+  display: block;
+  flex: none;
+}
+
+/* It wraps within the row as more tabs open, so the legend and plot don't jump down. */
+.hint {
+  flex: 1 1 0;
+  min-width: 220px;
+  font: 400 13px/1.35 var(--font-body);
+  color: #6e5a44;
+  text-align: right;
+}
+
+/* ── The legend and the style key ── */
+.legend {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 40px;
+  margin-top: 12px;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #2b2520;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px 4px 4px;
+  border: 2px solid transparent;
+  border-radius: 20px;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: opacity 0.12s;
+}
+
+.chip[data-on] {
+  border-color: #2b2520;
+  background: #fff6e4;
+}
+
+.chip[data-off] {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+
+.chip:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 2px;
+}
+
+.face {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #ddd;
+  box-shadow:
+    0 0 0 2px #fbf5e6,
+    0 0 0 4px var(--c, #c9c2b2);
+}
+
+.key {
+  display: flex;
+  gap: 16px;
+  margin-left: auto;
+}
+
+.key > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* ── The plot ── */
+.body {
+  position: relative;
+  margin-top: 12px;
+}
+
+.plot {
+  background: #fbf5e6;
+  border: 3px solid #2b2520;
+  border-radius: 6px;
+  padding: 8px 4px 4px;
+}
+
+.svg {
+  display: block;
+  touch-action: none;
+}
+
+.svg text {
+  font-family: var(--font-pixel);
+}
+
+.night {
+  fill: #2b2520;
+  opacity: 0.05;
+}
+
+.grid {
+  stroke: #d9ccb0;
+  stroke-width: 1;
+}
+
+.tick {
+  font-size: 11px;
+  fill: #6e5a44;
+}
+
+.biome {
+  stroke: #8a7560;
+  stroke-dasharray: 3 3;
+}
+
+.biomeText {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  fill: #8a7560;
+}
+
+.lit {
+  fill: #e9b44c;
+  opacity: 0.25;
+}
+
+.litLine {
+  stroke: #2b2520;
+  stroke-width: 1;
+}
+
+.phaseTick {
+  font-size: 9px;
+  fill: #8a7560;
+}
+
+.day {
+  font-size: 12px;
+  letter-spacing: 1px;
+  fill: #2b2520;
+}
+
+.endName {
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+/* ── The tooltip ── */
+.tip {
+  position: absolute;
+  z-index: 1;
+  width: 330px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: #2b2520;
+  color: #f1eadb;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+.tip h4 {
+  margin: 0 0 8px;
+  font: 400 14px var(--font-pixel);
+  letter-spacing: 2px;
+  color: #e9b44c;
+}
+
+.who {
+  margin-top: 8px;
+}
+
+.who b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 1.5px;
+}
+
+.who b i {
+  flex: none;
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.who b em {
+  margin-left: auto;
+  font: 400 12px var(--font-pixel);
+  font-style: normal;
+  color: #f1eadb;
+  white-space: nowrap;
+}
+
+.note {
+  margin: 3px 0 0 24px;
+  font: 400 13px/1.35 var(--font-body);
+  color: #c9c2b2;
+}
+
+/* ── The table ── */
+.tableBox {
+  height: 574px;
+  overflow: auto;
+  background: #fbf5e6;
+  border: 3px solid #2b2520;
+  border-radius: 6px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 1px;
+  color: #2b2520;
+}
+
+.table th,
+.table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #e3d7bd;
+  text-align: right;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  background: #2b2520;
+  color: #fff6e4;
+  font-weight: 400;
+}
+
+.table tbody th {
+  text-align: left;
+  font-weight: 400;
+  color: #6e5a44;
+}
+
+.table tbody tr[data-night] {
+  background: rgba(43, 37, 32, 0.05);
+}
+
+.table .notes {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  font: 400 13px/1.35 var(--font-body);
+  letter-spacing: 0;
+  color: #4a3e30;
+}
+
+/* ── The table button ── */
+.tableBtn {
+  position: relative;
+  margin-top: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab,
+  .chip {
+    transition: none;
+  }
+}
