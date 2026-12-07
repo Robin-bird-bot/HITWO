@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { hiker, run, toNight, trailGame } from '../../engine/test/fixtures';
 import { gainXp, xpForLevel } from '../../engine/xp';
-import { canOpenBigScreen, dueAfterStation, dueBeforeCheckIn } from './bigScreens';
+import { canOpenBigScreen, dueAfterStation, dueBeforeCheckIn, screenChange } from './bigScreens';
+import gameScreenSource from './GameScreen.tsx?raw';
 
 /** A night with a level-up the recap hasn't shown. */
 function levelUpAtNight() {
@@ -58,5 +59,51 @@ describe('the big screens and the station (36-phase-12b.md, section 13)', () => 
     // While the station is up nothing big may open; after it, the recap is due.
     expect(canOpenBigScreen({ view: 'station', moving: false, loading: false })).toBe(false);
     expect(dueAfterStation(s)).toBe('recap');
+  });
+});
+
+describe('changing the screen (35-ui-overhaul.md, section 10)', () => {
+  const at = (s: Partial<Parameters<typeof screenChange>[0]>) =>
+    screenChange({
+      target: 'map',
+      view: 'map',
+      newSection: false,
+      changing: false,
+      holdCheckIn: false,
+      ...s,
+    });
+
+  it('Rest & Go, checking in, and the rest', () => {
+    expect(at({})).toBeNull();
+    expect(at({ newSection: true })).toBe('section');
+    expect(at({ target: 'station' })).toBe('station');
+    expect(at({ target: 'map', view: 'station' })).toBe('screen');
+    expect(at({ target: 'over' })).toBe('screen');
+    expect(at({ target: 'over', view: 'station' })).toBe('screen');
+  });
+
+  it('a check-in waits for what it found; nothing starts while a spotlight runs', () => {
+    expect(at({ target: 'station', holdCheckIn: true })).toBeNull();
+    expect(at({ target: 'over', changing: true })).toBeNull();
+    expect(at({ newSection: true, changing: true })).toBeNull();
+  });
+
+  it('a hike that ends during a spotlight gets its end screen once it’s done', () => {
+    // Rest & Go's spotlight is running when everyone leaves the hike.
+    expect(at({ target: 'over', newSection: true, changing: true })).toBeNull();
+    // It ends on the new biome's map; asked again, the end screen is next.
+    expect(at({ target: 'over', view: 'map', changing: false })).toBe('screen');
+    // The screen asks again when a spotlight ends: its end is state, not only a ref.
+    const effect = gameScreenSource.slice(gameScreenSource.indexOf('screenChange({'));
+    const done = effect.slice(effect.indexOf('const done'), effect.indexOf('};'));
+    expect(done).toMatch(/changing\.current = false;/);
+    expect(done).toMatch(/setSettled\(/);
+    const deps = effect.slice(effect.indexOf('}, ['), effect.indexOf(']);'));
+    expect(deps).toMatch(/\bsettled\b/);
+    // And the next biome's loading screen and the new day's weather go, so
+    // they aren't left under the end (or the loading screen's music over it).
+    const toEnd = effect.slice(effect.indexOf("if (target === 'over') {"), effect.indexOf('}, ['));
+    expect(toEnd).toMatch(/setLoadingBiome\(null\);/);
+    expect(toEnd).toMatch(/setWeatherShown\(null\);/);
   });
 });
