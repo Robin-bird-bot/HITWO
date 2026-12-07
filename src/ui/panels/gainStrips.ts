@@ -112,7 +112,7 @@ export function stripsFrom(state: GameState, events: readonly GameEvent[]): Stri
         break;
       }
       case 'give': {
-        const res = e.resource ? [e.resource] : [];
+        const res = e.resource ? Array<ResourceId>(e.count ?? 1).fill(e.resource) : [];
         const items = e.itemId ? [e.itemId] : [];
         out.push({
           key: `${e.id}:from`,

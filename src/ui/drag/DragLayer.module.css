@@ -8,3 +8,22 @@
   opacity: 0.9;
   filter: drop-shadow(0 12px 18px rgba(8, 10, 9, 0.5));
 }
+
+/* A whole stack (Shift as the drag started): ×N on the ghost's corner (53-dec-7, section 4). */
+.stack {
+  position: relative;
+  display: inline-block;
+}
+
+.stack b {
+  position: absolute;
+  right: -12px;
+  bottom: -8px;
+  padding: 1px 6px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 18px/1 var(--font-callout);
+  white-space: nowrap;
+}

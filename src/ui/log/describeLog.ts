@@ -219,7 +219,7 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
       }
       case 'give': {
         const what = e.resource
-          ? resourceName(e.resource)
+          ? `${e.count ? `${e.count} ` : ''}${resourceName(e.resource)}`
           : `the ${ITEMS[e.itemId ?? '']?.name ?? 'item'}`;
         lines.push({
           id: e.id,
@@ -233,7 +233,7 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
       case 'returned':
         lines.push({
           id: e.id,
-          text: `${name(e.hikerId)} returned ${resourceName(e.resource)} to nature (+1 Abundance).`,
+          text: `${name(e.hikerId)} returned ${e.count ? `${e.count} ` : ''}${resourceName(e.resource)} to nature (+${(e.count ?? 1) * BALANCE.abundance.returnToNature} Abundance).`,
           tone: 'scavenge',
         });
         break;

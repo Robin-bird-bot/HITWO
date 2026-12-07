@@ -8321,13 +8321,15 @@ export const BALANCE = {
      * fade in [0.15 s].
      */
     /**
-     * The map's tools (44-phase-12g.md, section 8.2): they move anywhere over
-     * the map's area (the prototype's, on the 1600 × 1000 stage) and, dropped
-     * within [60 px] of an edge, stick to it [14 px] in. Mine: home is where
-     * 12e put them, centred at x 892, 24 px off the bottom.
+     * The map's tools (44-phase-12g.md, section 8.2): dropped within [60 px]
+     * of an edge, they stick to it [14 px] in. Mine: home is where 12e put
+     * them, centred at x 892, 24 px off the bottom.
+     *
+     * 53-dec-7, section 2: they move anywhere on the 1600 × 1000 stage, over
+     * the side panels too, and only the top and bottom edges hold them.
      */
     mapTools: {
-      area: { x: 330, y: 70, w: 880, h: 920 },
+      area: { x: 0, y: 0, w: 1600, h: 1000 },
       edgePx: 60,
       insetPx: 14,
       home: { centreX: 892, bottomPx: 24 },

@@ -477,6 +477,7 @@ export function PackingScreen({
       </div>
       <MenuButton
         onTitle={() => leave('title')}
+        list="all"
         note="Packing isn’t saved: a reload starts it over."
         {...(debugEnabled()
           ? {

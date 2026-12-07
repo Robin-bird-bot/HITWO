@@ -610,14 +610,7 @@
   z-index: calc(var(--layer-map-ui) + 4);
 }
 
-/* Dragging: the map's area as a dashed gold outline; the strip lifts. */
-.toolsArea {
-  position: absolute;
-  z-index: var(--layer-map-ui);
-  outline: 2px dashed rgba(233, 180, 76, 0.6);
-  pointer-events: none;
-}
-
+/* Dragging: the strip lifts. */
 .tools[data-dragging] .toolsRow {
   box-shadow:
     0 0 0 2px #e9b44c,
@@ -652,25 +645,11 @@
   min-width: 44px;
 }
 
-/* On a side edge it stands up: the buttons stack, the zoom goes − / 100% / + top to bottom. */
-.tools[data-upright] .toolsRow {
-  flex-direction: column;
-}
-
-.tools[data-upright] .grip {
-  width: auto;
-  height: 16px;
-  letter-spacing: 0;
-}
-
-.tools[data-upright] .zoom {
-  flex-direction: column;
-}
-
-.tools[data-upright] .toolsGap {
-  width: auto;
-  height: 1px;
-  margin: 2px 4px;
+/* The × that hides the whole strip (53-dec-7, section 2). */
+.toolsHide {
+  padding: 0;
+  min-width: 36px;
+  color: #6b5f45;
 }
 
 /* The legend, the route colors and the ⚙ card: above the strip, or below it near the top. */
@@ -690,12 +669,18 @@
   bottom: auto;
 }
 
-.tools[data-upright] .toolsPop {
-  top: 0;
-  bottom: auto;
-  left: calc(100% + 10px);
+/* Near a side of the stage they line up with the strip's end, so they stay on it. */
+.tools[data-side='left'] .toolsPop {
+  left: 0;
   transform: none;
   align-items: flex-start;
+}
+
+.tools[data-side='right'] .toolsPop {
+  left: auto;
+  right: 0;
+  transform: none;
+  align-items: flex-end;
 }
 
 /* SHOW ON THE TOOLS. */

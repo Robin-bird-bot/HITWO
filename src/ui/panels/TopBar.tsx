@@ -35,6 +35,7 @@ import { Popout } from './Popout';
 import { SoundSettings } from './SoundSettings';
 import { MOVE_ON_SETTING, useMoveOn } from '../game/nextStep';
 import { LOOK_SETTINGS, type LookSetting } from '../app/lookSettings';
+import { MAP_TOOLS_LAYOUT, readLayout, withStripOff, writeLayout } from '../map/mapTools';
 import { useDeviceSetting } from '../app/deviceSetting';
 import { usePanelCollapsed } from './panelState';
 import panel from './Panel.module.css';
@@ -228,19 +229,53 @@ function LookRow<T extends string>({ look }: { look: LookSetting<T> }) {
   );
 }
 
+/** Settings → MAP TOOLS: SHOW · HIDDEN (53-dec-7, section 2): the strip's × hides it. */
+function MapToolsRow() {
+  const layout = readLayout(useDeviceSetting(MAP_TOOLS_LAYOUT));
+  const choices = [
+    { off: false, label: 'Show' },
+    { off: true, label: 'Hidden' },
+  ];
+  return (
+    <div className={styles.setting}>
+      <span className={styles.settingName}>Map tools</span>
+      <div className={styles.segmented} role="radiogroup" aria-label="Map tools">
+        {choices.map((c) => (
+          <button
+            key={c.label}
+            type="button"
+            role="radio"
+            aria-checked={layout.off === c.off}
+            className={styles.segment}
+            onClick={() => MAP_TOOLS_LAYOUT.set(writeLayout(withStripOff(layout, c.off)))}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Every setting: the sound, the screen and the looks, and the testing
- * switches with the debug tools on. In the ☰ menu and the title's Settings.
+ * switches with the debug tools on. The main menu's Settings has them all;
+ * the ☰ menu in a hike leaves out the packing machine, the loading screen
+ * and the looks of actions, scavenging and crafting (53-dec-7, section 3).
  */
 export function SettingsBody({
+  list = 'all',
   testing,
   moreTesting,
 }: {
+  /** The shorter list in a hike, or all of them (the main menu's Settings, the packing screen). */
+  list?: 'hike' | 'all';
   /** Settings → Testing's Minigames only (it's in the run), with the debug tools on. */
   testing?: { minigamesOnly: boolean; onMinigamesOnly(on: boolean): void };
   /** More testing switches for the screen it's on. */
   moreTesting?: ReactNode;
 }) {
+  const menu = list === 'all';
   const mode = useUiMode();
   const warnings = useTraitWarnings();
   const mapStyle = useMapStyle();
@@ -334,31 +369,38 @@ export function SettingsBody({
           </label>
         )}
       </div>
-      <LookRow look={LOOK_SETTINGS[0]} />
-      <LookRow look={LOOK_SETTINGS[1]} />
-      <LookRow look={LOOK_SETTINGS[2]} />
-      <LookRow look={LOOK_SETTINGS[3]} />
+      {menu && (
+        <>
+          <LookRow look={LOOK_SETTINGS[0]} />
+          <LookRow look={LOOK_SETTINGS[1]} />
+          <LookRow look={LOOK_SETTINGS[2]} />
+          <LookRow look={LOOK_SETTINGS[3]} />
+        </>
+      )}
       <LookRow look={LOOK_SETTINGS[4]} />
-      <div className={styles.setting}>
-        <span className={styles.settingName}>Packing machine</span>
-        <div className={styles.segmented} role="radiogroup" aria-label="Packing machine">
-          {PACKING_LOOKS.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              role="radio"
-              aria-checked={packingLook === m.id}
-              className={styles.segment}
-              onClick={() => PACKING_LOOK_SETTING.set(m.id)}
-            >
-              {m.label}
-            </button>
-          ))}
+      <LookRow look={LOOK_SETTINGS[5]} />
+      {menu && (
+        <div className={styles.setting}>
+          <span className={styles.settingName}>Packing machine</span>
+          <div className={styles.segmented} role="radiogroup" aria-label="Packing machine">
+            {PACKING_LOOKS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="radio"
+                aria-checked={packingLook === m.id}
+                className={styles.segment}
+                onClick={() => PACKING_LOOK_SETTING.set(m.id)}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <span className={styles.small}>
+            {PACKING_LOOKS.find((m) => m.id === packingLook)?.text}
+          </span>
         </div>
-        <span className={styles.small}>
-          {PACKING_LOOKS.find((m) => m.id === packingLook)?.text}
-        </span>
-      </div>
+      )}
       {/*
         44-phase-12g.md, section 6.3: "after Skip packing", which is a testing
         switch; this one is for every player, so it sits just above TESTING.
@@ -379,6 +421,7 @@ export function SettingsBody({
           </span>
         </label>
       </div>
+      <MapToolsRow />
       {debugEnabled() && (
         <div className={styles.setting}>
           <span className={panel.label}>TESTING</span>
@@ -430,6 +473,11 @@ export function SettingsBody({
           </label>
           {moreTesting}
         </div>
+      )}
+      {!menu && (
+        <p className={styles.more}>
+          More choices (packing machine, loading screen, looks) are in the main menu’s Settings.
+        </p>
       )}
       {/* The placeholder songs' credit (40-music-placeholders.md, section 4.3): remove it with the ut-* files. */}
       <p className={styles.credit}>Placeholder music: UNDERTALE Soundtrack by Toby Fox</p>
@@ -546,8 +594,11 @@ export function MenuButton({
   testing,
   moreTesting,
   note = 'Your hike is saved after every action.',
+  list = 'hike',
 }: {
   onTitle(): void;
+  /** Which settings it lists: a hike's shorter list, or all (the packing screen, before the hike). */
+  list?: 'hike' | 'all';
   /** Settings → Testing's Minigames only (it's in the run), with the debug tools on. */
   testing?: { minigamesOnly: boolean; onMinigamesOnly(on: boolean): void };
   /** More testing switches for the screen it's on (the packing screen's Force next spin). */
@@ -581,7 +632,7 @@ export function MenuButton({
           <span className={panel.label} data-drag-handle>
             SETTINGS
           </span>
-          <SettingsBody {...(testing ? { testing } : {})} moreTesting={moreTesting} />
+          <SettingsBody list={list} {...(testing ? { testing } : {})} moreTesting={moreTesting} />
           <button type="button" className={styles.menuItem} onClick={resetWindowLayout}>
             Reset window layout
           </button>

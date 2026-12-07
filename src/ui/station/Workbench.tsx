@@ -45,7 +45,7 @@ import { partLabel, payWords, recipeWords, resName } from '../craft/craftWords';
 import { Icon } from '../icons/Icon';
 import { usePreview, withPreview } from '../preview/preview';
 import { useDrop, type DragPayload } from '../drag/drag';
-import { swapInto } from '../craft/craftSwap';
+import { swapAll, swapInto } from '../craft/craftSwap';
 import { TYPE_ICON, TYPE_LOOK } from '../items/itemLook';
 import { NODE_IMAGE, NODE_NAME } from '../map/looks';
 import { WrapBody } from '../presents/WrapWindow';
@@ -198,9 +198,18 @@ function CraftHere({
   const reason = validateAction(state, action);
   // A resource dragged from a pack onto a space pays for it (Nov 14 update).
   // TODO(wyatt): what dragging an item onto the Workbench should do (nothing yet).
+  // With Shift (a whole stack), it pays the part's other spaces too, as far as it goes.
   const into = (p: DragPayload, arg: string | undefined) =>
     p.kind === 'resource' && arg !== undefined
-      ? swapInto(state, crafter, recipe, slots, Number(arg), p.hikerId, p.resource)
+      ? (p.all ? swapAll : swapInto)(
+          state,
+          crafter,
+          recipe,
+          slots,
+          Number(arg),
+          p.hikerId,
+          p.resource,
+        )
       : null;
   const space = useDrop('space', {
     accepts: (p, arg) => !!into(p, arg),

@@ -1,12 +1,15 @@
 /**
- * The map's tools strip (44-phase-12g.md, section 8.2): where it is and which
- * tools show, remembered on this device.
+ * The map's tools strip (44-phase-12g.md, section 8.2; 53-dec-7, section 2):
+ * where it is and which tools show, remembered on this device.
  *
- * - **Moving:** a grip drags it anywhere over the map's area. Dropped within
- *   [60 px] of an edge it sticks to that edge, [14 px] in; on the left or
- *   right edge it stands up. It never leaves the area.
+ * - **Moving:** a grip drags it anywhere on the stage, over the side panels
+ *   too. Dropped within [60 px] of the top or bottom edge it sticks there,
+ *   [14 px] in; otherwise it stays where it's dropped. It's always flat, and
+ *   never leaves the 1600 × 1000 stage.
  * - **Showing:** each tool can be left off the strip; PUT BACK shows them all
  *   and sends it home (bottom centre), HIDE ALL leaves just the grip and ⚙.
+ * - **Hidden:** the × hides the whole strip, grip included; Settings → MAP
+ *   TOOLS: SHOW brings it back.
  */
 import { BALANCE } from '../../config/balance';
 import { deviceText } from '../app/deviceSetting';
@@ -24,7 +27,8 @@ export const MAP_TOOL_NAMES: Record<MapTool, string> = {
   centre: 'CENTRE',
 };
 
-export type Edge = 'left' | 'right' | 'top' | 'bottom';
+/** The edges it sticks to: only the top and bottom (53-dec-7, section 2: it stays flat). */
+export type Edge = 'top' | 'bottom';
 
 /** Where the strip is: its top left on the stage, and the edge it sticks to (none: home). */
 export interface ToolsAt {
@@ -37,27 +41,31 @@ export interface ToolsLayout {
   /** None: home, bottom centre. */
   at: ToolsAt | null;
   hidden: MapTool[];
+  /** The whole strip is hidden (its ×); Settings → MAP TOOLS: SHOW brings it back. */
+  off: boolean;
 }
 
-export const HOME_LAYOUT: ToolsLayout = { at: null, hidden: [] };
+export const HOME_LAYOUT: ToolsLayout = { at: null, hidden: [], off: false };
 
 /** Remembered on this device, as JSON. */
 export const MAP_TOOLS_LAYOUT = deviceText('hike-in-the-woods/map-tools', '');
 
-/** The stored layout (anything unreadable: home, with every tool). */
+/**
+ * The stored layout (anything unreadable: home, with every tool). An older
+ * strip stood up on a side edge: it stays where it was, lying flat.
+ */
 export function readLayout(stored: string): ToolsLayout {
   try {
-    const raw = JSON.parse(stored) as Partial<ToolsLayout> | null;
+    const raw = JSON.parse(stored) as Partial<
+      Omit<ToolsLayout, 'at'> & { at: { x: number; y: number; edge?: string | null } }
+    > | null;
     const hidden = Array.isArray(raw?.hidden)
       ? raw.hidden.filter((t): t is MapTool => MAP_TOOLS.includes(t as MapTool))
       : [];
     const at = raw?.at;
-    const ok =
-      !!at &&
-      Number.isFinite(at.x) &&
-      Number.isFinite(at.y) &&
-      (at.edge === null || ['left', 'right', 'top', 'bottom'].includes(at.edge as string));
-    return { at: ok ? { x: at.x, y: at.y, edge: at.edge ?? null } : null, hidden };
+    const ok = !!at && Number.isFinite(at.x) && Number.isFinite(at.y);
+    const edge = at?.edge === 'top' || at?.edge === 'bottom' ? at.edge : null;
+    return { at: ok ? { x: at.x, y: at.y, edge } : null, hidden, off: raw?.off === true };
   } catch {
     return HOME_LAYOUT;
   }
@@ -74,31 +82,31 @@ export function toggleTool(layout: ToolsLayout, tool: MapTool): ToolsLayout {
   };
 }
 
-/** A side edge stands the strip up. */
-export const isUpright = (edge: Edge | null): boolean => edge === 'left' || edge === 'right';
+/** The strip hidden by its ×, or shown again from Settings. */
+export const withStripOff = (layout: ToolsLayout, off: boolean): ToolsLayout => ({
+  ...layout,
+  off,
+});
 
 /**
- * Where a dropped strip goes: the nearest edge of the area if it's within
- * `edgePx`, otherwise where it was dropped (it never leaves the area).
+ * Where a dropped strip goes: stuck to the top or bottom edge if it's within
+ * `edgePx` of it, otherwise where it was dropped (it never leaves the stage).
  */
 export function dropAt(
   rect: { x: number; y: number; w: number; h: number },
   area = T.area,
   edgePx = T.edgePx,
 ): ToolsAt {
-  const gaps: [Edge, number][] = [
-    ['left', rect.x - area.x],
-    ['right', area.x + area.w - (rect.x + rect.w)],
-    ['top', rect.y - area.y],
-    ['bottom', area.y + area.h - (rect.y + rect.h)],
-  ];
-  const [edge, gap] = gaps.reduce((a, b) => (b[1] < a[1] ? b : a));
-  return { x: rect.x, y: rect.y, edge: gap < edgePx ? edge : null };
+  const top = rect.y - area.y;
+  const bottom = area.y + area.h - (rect.y + rect.h);
+  const edge: Edge | null =
+    Math.min(top, bottom) >= edgePx ? null : top <= bottom ? 'top' : 'bottom';
+  return { x: rect.x, y: rect.y, edge };
 }
 
 /**
  * The strip's top left for its size: home (bottom centre), stuck to its edge
- * `insetPx` in, or where it was dropped, kept inside the area.
+ * `insetPx` in, or where it was dropped, kept inside the stage.
  */
 export function placeTools(
   at: ToolsAt | null,
@@ -112,10 +120,6 @@ export function placeTools(
   const clampY = (y: number) =>
     Math.max(area.y + inset, Math.min(area.y + area.h - size.h - inset, y));
   switch (at.edge) {
-    case 'left':
-      return { left: area.x + inset, top: clampY(at.y) };
-    case 'right':
-      return { left: area.x + area.w - size.w - inset, top: clampY(at.y) };
     case 'top':
       return { left: clampX(at.x), top: area.y + inset };
     case 'bottom':

@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, type GameState, type ItemInstance } from '../../engine';
+import { BALANCE } from '../../config/balance';
+import {
+  applyAction,
+  resourceLimit,
+  validateAction,
+  type Action,
+  type GameState,
+  type ItemInstance,
+} from '../../engine';
 import { makeItem } from '../../engine/items/make';
 import { fixtureGame, hiker, place, run } from '../../engine/test/fixtures';
 import { bringChoices, popupAction } from '../game/movePlan';
-import type { DragPayload } from './drag';
+import { DRAG_HINT, stackBadge, withShift, type DragPayload } from './drag';
 import {
   buyDrop,
   canDragHiker,
   canPickUpOffer,
   hikerDropTiles,
+  dragCount,
   mapDrop,
   mapDropOptions,
   portraitDrop,
@@ -33,6 +42,8 @@ function trail(): { s: GameState; give(itemId: string): ItemInstance } {
 }
 const itemFrom = (itemUid: string): DragPayload => ({ kind: 'item', hikerId: 'ash', itemUid });
 const wood: DragPayload = { kind: 'resource', hikerId: 'ash', resource: 'wood' };
+/** Ash's wood with Shift held as the drag started. */
+const woodStack: DragPayload = { ...wood, stack: 2, all: true };
 
 describe('dragging a hiker (Nov 14 update)', () => {
   it('lights up only the connected tiles the hiker can move to', () => {
@@ -205,13 +216,25 @@ describe('dragging at the ranger station', () => {
     expect(canPickUpOffer(s, 'special')).toBe(false);
   });
 
-  it('selling: a bag item, or a whole stack of a resource', () => {
+  it('selling: a bag item, 1 of a resource, or the whole stack with Shift (53, section 4)', () => {
     const s = open(0);
     const mix = makeItem(s, 'trailMix', { quality: 3 });
     hiker(s, 'ash').inventory.bag.push(mix);
     hiker(s, 'ash').inventory.resources = { wood: 3 };
     expect(sellDrop(s, itemFrom(mix.uid))).toEqual({ hikerId: 'ash', itemUid: mix.uid });
-    expect(sellDrop(s, wood)).toEqual({ hikerId: 'ash', resource: 'wood', count: 3 });
+    // 1 Wood isn't worth a cap: a plain drop starts at the fewest that is.
+    const fewest = [1, 2, 3].find(
+      (n) =>
+        validateAction(s, { type: 'sell', hikerId: 'ash', resource: 'wood', count: n }) === null,
+    );
+    expect(sellDrop(s, wood)).toEqual({ hikerId: 'ash', resource: 'wood', count: fewest });
+    hiker(s, 'ash').inventory.resources = { wood: 3, metal: 3 };
+    expect(sellDrop(s, { ...wood, resource: 'metal' })).toEqual({
+      hikerId: 'ash',
+      resource: 'metal',
+      count: 1,
+    });
+    expect(sellDrop(s, woodStack)).toEqual({ hikerId: 'ash', resource: 'wood', count: 3 });
     expect(sellDrop(fixtureGame(), wood)).toBeNull();
   });
 });
@@ -246,5 +269,79 @@ describe('Presents on portraits (holiday hikers)', () => {
     expect(portraitDrop(p, itemFrom(uid), 'birch')?.kind).toBe('no');
     // Her resources still go.
     expect(portraitDrop(p, wood, 'birch')?.kind).toBe('give');
+  });
+});
+
+describe('Shift-drag a whole stack (53-dec-7, section 4)', () => {
+  it('Shift as the drag starts takes the stack; a stack of 1, or no Shift, takes 1', () => {
+    const p: DragPayload = { kind: 'resource', hikerId: 'ash', resource: 'wood', stack: 4 };
+    expect(withShift(p, true)).toEqual({ ...p, all: true });
+    expect(withShift(p, false)).toBe(p);
+    expect(withShift({ ...p, stack: 1 }, true)).toEqual({ ...p, stack: 1 });
+    expect(withShift(itemFrom('x'), true)).toEqual(itemFrom('x'));
+    expect(stackBadge(withShift(p, true))).toBe('×4');
+    expect(stackBadge(p)).toBeNull();
+    expect(DRAG_HINT).toBe('Drag to move 1. Hold Shift to move them all.');
+  });
+
+  it('given on a frame: the whole stack, or as many as fit', () => {
+    const { s } = trail();
+    expect(dragCount(s, wood)).toBe(1);
+    expect(dragCount(s, woodStack)).toBe(2);
+    const d = portraitDrop(s, woodStack, 'birch');
+    expect(d).toEqual({
+      kind: 'give',
+      action: { type: 'give', fromId: 'ash', toId: 'birch', resource: 'wood', count: 2 },
+    });
+    const after = run(s, d!.kind === 'give' ? d!.action : { type: 'endPhase' });
+    expect(hiker(after, 'ash').inventory.resources.wood ?? 0).toBe(0);
+    expect(hiker(after, 'birch').inventory.resources.wood).toBe(2);
+    // Room for only 1: 1 goes, the rest stays.
+    const tight = trail().s;
+    const birch = hiker(tight, 'birch');
+    const limit = resourceLimit(tight, birch);
+    birch.inventory.resources = { stone: limit - 1 };
+    const one = portraitDrop(tight, woodStack, 'birch');
+    expect(one).toEqual({
+      kind: 'give',
+      action: { type: 'give', fromId: 'ash', toId: 'birch', resource: 'wood' },
+    });
+  });
+
+  it('the engine moves a stack in one give, only on the same tile', () => {
+    const { s } = trail();
+    hiker(s, 'ash').inventory.resources = { wood: 3 };
+    const give = {
+      type: 'give',
+      fromId: 'ash',
+      toId: 'birch',
+      resource: 'wood',
+      count: 3,
+    } as const;
+    expect(validateAction(s, give)).toBeNull();
+    const after = run(s, give);
+    expect(hiker(after, 'birch').inventory.resources.wood).toBe(3);
+    const e = after.log.findLast((x) => x.kind === 'give');
+    expect(e).toMatchObject({ kind: 'give', resource: 'wood', count: 3 });
+    expect(validateAction(s, { ...give, count: 4 })).toBe('Ash doesn’t have that.');
+    expect(validateAction(s, { ...give, count: 0 })).toBe('Pick how many to give.');
+    // Cedar is on another tile: no stack goes there.
+    expect(validateAction(s, { ...give, toId: 'cedar' })).toBe('Cedar isn’t on this tile.');
+  });
+
+  it('returned to nature: the stack, for that much Abundance', () => {
+    const { s } = trail();
+    s.abundance = 2;
+    const [option] = mapDropOptions(s, woodStack);
+    expect(option).toMatchObject({
+      kind: 'return',
+      label: `RETURN TO NATURE (+${2 * BALANCE.abundance.returnToNature} Abundance)`,
+    });
+    const after = run(s, (option as { action: Action }).action);
+    expect(hiker(after, 'ash').inventory.resources.wood ?? 0).toBe(0);
+    expect(after.abundance).toBe(
+      Math.min(2 + 2 * BALANCE.abundance.returnToNature, after.abundance),
+    );
+    expect(after.log.findLast((x) => x.kind === 'returned')).toMatchObject({ count: 2 });
   });
 });

@@ -6,12 +6,14 @@
  * again; whether it's folded is remembered on the device.
  *
  * Phase 12g (44-phase-12g.md, section 8.2; docs/mockups/phase-12g/prototype/
- * maptools/): the ⋮⋮ grip at its left end drags the strip anywhere over the
- * map (the map's area shows as a dashed gold outline while dragging). Dropped
- * near an edge it sticks there, and on a side it stands up. The ⚙ at its
- * right end opens SHOW ON THE TOOLS: a checkbox per tool, PUT BACK (every tool,
- * and home) and HIDE ALL (just the grip and ⚙). All of it is remembered on
- * the device (mapTools.ts).
+ * maptools/): the ⋮⋮ grip at its left end drags the strip. The ⚙ opens SHOW
+ * ON THE TOOLS: a checkbox per tool, PUT BACK (every tool, and home) and HIDE
+ * ALL (just the grip, ⚙ and ×). All of it is remembered on the device
+ * (mapTools.ts).
+ *
+ * Dec 7 (53, section 2): it goes anywhere on the stage, above the side panels,
+ * and always lies flat; near the top or bottom edge it sticks there. The × at
+ * its right end hides it all; Settings → MAP TOOLS: SHOW brings it back.
  */
 import {
   useLayoutEffect,
@@ -21,7 +23,6 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { BALANCE } from '../../config/balance';
 import { useDeviceSetting } from '../app/deviceSetting';
 import { Icon } from '../icons/Icon';
 import { usePanelCollapsed } from '../panels/panelState';
@@ -39,13 +40,13 @@ import {
 import {
   dropAt,
   HOME_LAYOUT,
-  isUpright,
   MAP_TOOL_NAMES,
   MAP_TOOLS,
   MAP_TOOLS_LAYOUT,
   placeTools,
   readLayout,
   toggleTool,
+  withStripOff,
   writeLayout,
   type MapTool,
   type ToolsLayout,
@@ -67,7 +68,8 @@ interface MapToolsProps {
 }
 
 const CENTER = { x: MAP_VIEW.x + MAP_VIEW.w / 2, y: MAP_VIEW.y + MAP_VIEW.h / 2 };
-const AREA = BALANCE.ui.mapTools.area;
+/** Half the widest card over the strip (the legend): closer to a side, it lines up with the strip's end. */
+const POP_ROOM = 220;
 /** The ⚙: a gear (the prototype's). */
 const GEAR =
   'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z';
@@ -108,12 +110,11 @@ export function MapControls({
   const folded = foldedPref && shows('map');
   const showLegend = legendOn && !folded && !!legend && shows('legend');
 
-  // Where it is: placed for its measured size, so a side edge can stand it up.
+  // Where it is: placed for its measured size, kept on the stage.
   const fit = useStage();
   const rowRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ dx: number; dy: number; x: number; y: number } | null>(null);
-  const [placed, setPlaced] = useState<{ left: number; top: number } | null>(null);
-  const upright = !drag && isUpright(layout.at?.edge ?? null);
+  const [placed, setPlaced] = useState<{ left: number; top: number; w: number } | null>(null);
   // After every render: folding, hidden tools and the zoom's text all change its size.
   // It only sets state when the place changes, so it settles at once.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -121,8 +122,13 @@ export function MapControls({
     const row = rowRef.current;
     if (!row) return;
     const size = { w: row.offsetWidth, h: row.offsetHeight };
-    const next = drag ? { left: drag.x, top: drag.y } : placeTools(layout.at, size);
-    setPlaced((p) => (p && p.left === next.left && p.top === next.top ? p : next));
+    const next = {
+      ...(drag ? { left: drag.x, top: drag.y } : placeTools(layout.at, size)),
+      w: size.w,
+    };
+    setPlaced((p) =>
+      p && p.left === next.left && p.top === next.top && p.w === next.w ? p : next,
+    );
   });
   const toStage = (e: { clientX: number; clientY: number }) => ({
     x: (e.clientX - fit.left) / fit.scale,
@@ -137,9 +143,13 @@ export function MapControls({
     setDrag({ dx: p.x - placed.left, dy: p.y - placed.top, x: placed.left, y: placed.top });
   };
   const move = (e: ReactPointerEvent<HTMLSpanElement>) => {
-    if (!drag) return;
+    const row = rowRef.current;
+    if (!drag || !row) return;
     const p = toStage(e);
-    setDrag({ ...drag, x: p.x - drag.dx, y: p.y - drag.dy });
+    // Kept inside the stage while it's dragged, too.
+    const size = { w: row.offsetWidth, h: row.offsetHeight };
+    const at = placeTools({ x: p.x - drag.dx, y: p.y - drag.dy, edge: null }, size);
+    setDrag({ ...drag, x: at.left, y: at.top });
   };
   const drop = () => {
     const row = rowRef.current;
@@ -150,24 +160,27 @@ export function MapControls({
       at: dropAt({ x: drag.x, y: drag.y, w: row.offsetWidth, h: row.offsetHeight }),
     });
   };
-  // The legend, the route colors and the ⚙ card open above the strip, or below it near the top.
+  // The legend, the route colors and the ⚙ card open above the strip, or below it near the top,
+  // lined up with its end near a side of the stage.
   const below = !!placed && placed.top < 500;
+  const side = !placed
+    ? undefined
+    : placed.left + placed.w / 2 < POP_ROOM
+      ? 'left'
+      : placed.left + placed.w / 2 > 1600 - POP_ROOM
+        ? 'right'
+        : undefined;
+  // Hidden by its ×: nothing shows, grip included, until Settings brings it back.
+  if (layout.off) return null;
 
   return (
     <>
-      {drag && (
-        <div
-          className={styles.toolsArea}
-          style={{ left: AREA.x, top: AREA.y, width: AREA.w, height: AREA.h }}
-          aria-hidden="true"
-        />
-      )}
       <div
         className={styles.tools}
         data-tut="map-tools"
         data-folded={folded || undefined}
-        data-upright={upright || undefined}
         data-below={below || undefined}
+        data-side={side}
         data-open={menu || showLegend || undefined}
         data-dragging={drag ? 'true' : undefined}
         style={{
@@ -197,7 +210,7 @@ export function MapControls({
               title={folded ? 'Show the map tools' : 'Fold the map tools'}
               onClick={toggleFolded}
             >
-              <span aria-hidden>{folded ? '▸' : upright ? '▴' : '◂'}</span> MAP
+              <span aria-hidden>{folded ? '▸' : '◂'}</span> MAP
             </button>
           )}
           {!folded && (
@@ -288,6 +301,18 @@ export function MapControls({
           >
             <Glyph path={GEAR} size={18} color="currentColor" strokeWidth={2} />
           </button>
+          <button
+            type="button"
+            className={`${styles.tool} ${styles.toolsHide}`}
+            aria-label="Hide the map tools"
+            title="Hide the map tools. Turn them back on in Settings."
+            onClick={() => {
+              setMenu(false);
+              save(withStripOff(layout, true));
+            }}
+          >
+            <Icon name="x" size={16} strokeWidth={2.6} />
+          </button>
         </div>
         <div className={styles.toolsPop}>
           {menu && (
@@ -352,8 +377,8 @@ function ToolsMenu({
         </button>
       </div>
       <small>
-        Drag the ⋮⋮ to move the tools anywhere on the map. Near an edge they stick to it; on a side
-        they stand up.
+        Drag the ⋮⋮ to move the tools anywhere. Near the top or bottom they stick to it. The × hides
+        them; Settings brings them back.
       </small>
     </div>
   );

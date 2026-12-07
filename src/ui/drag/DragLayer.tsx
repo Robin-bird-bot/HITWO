@@ -16,7 +16,9 @@ import {
   type DragState,
   type DropSpot,
   type DropTarget,
+  stackBadge,
   startsDrag,
+  withShift,
 } from './drag';
 import styles from './DragLayer.module.css';
 
@@ -82,7 +84,10 @@ export function DragLayer({
         };
       },
       accepts: () => false,
-      begin(e, payload, g) {
+      begin(e, picked, g) {
+        // Shift as it starts: a resource's whole stack (53-dec-7, section 4).
+        const payload = withShift(picked, e.shiftKey);
+        const badge = stackBadge(payload);
         const x0 = e.clientX;
         const y0 = e.clientY;
         let active = false;
@@ -92,7 +97,16 @@ export function DragLayer({
           if (!active) {
             active = true;
             sfx('ui.dragPick');
-            setGhost(g);
+            setGhost(
+              badge ? (
+                <span className={styles.stack}>
+                  {g}
+                  <b>{badge}</b>
+                </span>
+              ) : (
+                g
+              ),
+            );
             update({ payload, hover: null });
           }
           pointer.set({ x: ev.clientX, y: ev.clientY });

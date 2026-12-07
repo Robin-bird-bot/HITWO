@@ -29,7 +29,7 @@ import { Icon } from '../icons/Icon';
 import { ItemCard as CardFace } from '../items/ItemCard';
 import { usePreview } from '../preview/preview';
 import { mergeHandlers } from '../app/mergeHandlers';
-import { useDrag, useDrop, type DropProps } from '../drag/drag';
+import { DRAG_HINT, useDrag, useDrop, type DropProps } from '../drag/drag';
 import { NO_DROP, useItemDrops } from '../drag/itemDrops';
 import { useStage } from '../stage/StageContext';
 import { FEATURE_LOOK, NODE_IMAGE, NODE_NAME, SPECIAL_LOOK } from '../map/looks';
@@ -1062,7 +1062,8 @@ export function Resources({
                 key={r.id}
                 hikerId={dragFrom}
                 resource={r.id}
-                title={`${r.name} ×${n}`}
+                stack={n}
+                title={n > 1 ? `${r.name} ×${n} · ${DRAG_HINT}` : `${r.name} ×${n}`}
                 aria-label={`${r.name} ×${n}: drag to a hiker to give it, or over the map to return it`}
                 onClick={(e) =>
                   onPick({ kind: 'resource', id: r.id, top: stageTop(e.currentTarget) })
@@ -1086,15 +1087,18 @@ export function Resources({
 function ResourceButton({
   hikerId,
   resource,
+  stack,
   children,
   ...rest
 }: {
   hikerId: HikerId | undefined;
   resource: ResourceId;
+  /** How many: with Shift held as the drag starts, they all go (53-dec-7, section 4). */
+  stack: number;
   children: ReactNode;
 } & React.ComponentProps<'button'>) {
   const drag = useDrag(
-    hikerId ? { kind: 'resource', hikerId, resource } : null,
+    hikerId ? { kind: 'resource', hikerId, resource, stack } : null,
     <img src={ASSETS.resources[resource]} alt="" width={44} height={44} />,
   );
   return (
