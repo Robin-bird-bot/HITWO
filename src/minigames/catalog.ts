@@ -353,6 +353,21 @@ export const DODGE: MinigameInfo = {
       hint: 'Auto: ice for the snow animals. In a run it follows the biome: ice in the Alpine and Glacier Fields, hot in the Lava Lands, sand in the Painted Hills and High Desert',
     },
     {
+      // 53-dec-7-fixes-games-and-dodge-weather.md, section 9 (`game:dodge:weathers`).
+      kind: 'pick',
+      id: 'weather',
+      label: 'Weather',
+      options: [
+        { id: 'clear', label: 'CLEAR' },
+        { id: 'rain', label: 'RAIN' },
+        { id: 'wind', label: 'WIND' },
+        { id: 'snow', label: 'SNOW' },
+        { id: 'heatwave', label: 'HEAT WAVE' },
+      ],
+      default: 'clear',
+      hint: 'In a run it follows the day’s weather',
+    },
+    {
       kind: 'pick',
       id: 'attack',
       label: 'Attack',

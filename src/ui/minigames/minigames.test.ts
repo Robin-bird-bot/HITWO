@@ -515,13 +515,14 @@ describe('the minigame list', () => {
     for (const info of [TRAILDLE, FIND_OBJECT, REMEMBER_PATH, FIND_PATH, DODGE]) {
       expect(info.lineUp).toBe(true);
     }
-    // Dodge: Animal, Version (the Eagle only), Floor (47, section 9.2), Attack, Overlaps, Level,
-    // Include Claude's ideas, Show hitboxes, Portrait style and motion, Tier, Hikers, Lives
-    // (1 to 3), Length (10 to 60 s) and Switch every (3 to 10 s).
+    // Dodge: Animal, Version (the Eagle only), Floor (47, section 9.2), Weather (53, section 9),
+    // Attack, Overlaps, Level, Include Claude's ideas, Show hitboxes, Portrait style and motion,
+    // Tier, Hikers, Lives (1 to 3), Length (10 to 60 s) and Switch every (3 to 10 s).
     expect(ids(DODGE)).toEqual([
       'animal',
       'eagleVersion',
       'floor',
+      'weather',
       'attack',
       'overlaps',
       'level',
