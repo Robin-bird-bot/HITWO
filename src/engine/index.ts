@@ -216,7 +216,7 @@ export {
   type WonderProgress,
 } from './wonders/wonders';
 export { weatherDaysLeft } from './weather';
-export { canHandOver, overBag } from './actions/give';
+export { canHandOver, overBag, stackGiveCount } from './actions/give';
 export { tilesAhead } from './traits/reveal';
 export { bringReach } from './effects';
 export { tileDistance } from './map';

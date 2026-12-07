@@ -1105,10 +1105,20 @@ export type Action =
   | { type: 'scavengeReroll'; card: number }
   /** Raises the biome's Abundance from a tile with a resource node (day only). */
   | { type: 'tend'; hikerId: HikerId }
-  /** A free action: hands one resource or bag item to a hiker on the same tile. */
-  | { type: 'give'; fromId: HikerId; toId: HikerId; resource?: ResourceId; itemUid?: string }
-  /** A free action: puts a resource back, +1 Abundance. */
-  | { type: 'returnToNature'; hikerId: HikerId; resource: ResourceId }
+  /**
+   * A free action: hands one resource or bag item to a hiker on the same tile.
+   * `count`: a whole stack of a resource at once (Shift-drag, 53-dec-7, section 4).
+   */
+  | {
+      type: 'give';
+      fromId: HikerId;
+      toId: HikerId;
+      resource?: ResourceId;
+      itemUid?: string;
+      count?: number;
+    }
+  /** A free action: puts a resource back, +1 Abundance each (`count` of them: Shift-drag). */
+  | { type: 'returnToNature'; hikerId: HikerId; resource: ResourceId; count?: number }
   /**
    * Tactical: reveals the nodes and card of a tile the hiker picks, for the
    * rest of the biome. No tile skips it.
@@ -1662,10 +1672,19 @@ export type GameEventBody =
       toId: HikerId;
       resource?: ResourceId;
       itemId?: ItemId;
+      /** How many of the resource, when more than 1 (a stack, 53-dec-7, section 4). */
+      count?: number;
       /** Taken from a passed-out hiker, rather than given. */
       taken?: true;
     }
-  | { kind: 'returned'; hikerId: HikerId; resource: ResourceId; node: NodeType }
+  | {
+      kind: 'returned';
+      hikerId: HikerId;
+      resource: ResourceId;
+      node: NodeType;
+      /** How many, when more than 1. */
+      count?: number;
+    }
   /** Overnight, nodes nobody scavenged recover. */
   /** The bar's overnight recovery. `nodes` only in logs from before the one bar. */
   | { kind: 'recovered'; from?: number; to?: number; nodes?: NodeType[] }

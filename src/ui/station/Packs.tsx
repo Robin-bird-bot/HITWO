@@ -34,7 +34,7 @@ import { ItemCard } from '../items/ItemCard';
 import { Popout } from '../panels/Popout';
 import { usePreview } from '../preview/preview';
 import { mergeHandlers } from '../app/mergeHandlers';
-import { useDrag, useDrop, type DropTarget } from '../drag/drag';
+import { DRAG_HINT, useDrag, useDrop, type DropTarget } from '../drag/drag';
 import { NO_DROP } from '../drag/itemDrops';
 import { resourceName } from '../scavenge/cardLook';
 import styles from './Counter.module.css';
@@ -131,6 +131,7 @@ export function Packs({
                     <PackResource
                       hikerId={h.id}
                       resource={id}
+                      stack={n}
                       open={same(menu, open)}
                       aria-label={`${n} ${resourceName(id)}: sell or give`}
                       onClick={() => click(open)}
@@ -369,17 +370,20 @@ function PackItem({
 function PackResource({
   hikerId,
   resource,
+  stack,
   open,
   children,
   ...rest
 }: {
   hikerId: string;
   resource: ResourceId;
+  /** How many: with Shift held as the drag starts, they all go (53-dec-7, section 4). */
+  stack: number;
   open: boolean;
   children: ReactNode;
 } & ComponentProps<'button'>) {
   const drag = useDrag(
-    { kind: 'resource', hikerId, resource },
+    { kind: 'resource', hikerId, resource, stack },
     <img src={ASSETS.resources[resource]} alt="" width={46} height={46} />,
   );
   return (
@@ -387,6 +391,7 @@ function PackResource({
       type="button"
       className={look.resource}
       data-open={open || undefined}
+      {...(stack > 1 ? { title: DRAG_HINT } : {})}
       {...mergeHandlers(rest, drag)}
     >
       {children}

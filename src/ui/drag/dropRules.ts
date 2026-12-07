@@ -8,6 +8,7 @@ import { ITEMS } from '../../content';
 import {
   findOffer,
   mapTargets,
+  stackGiveCount,
   validateAction,
   type Action,
   type EquipSlot,
@@ -28,6 +29,19 @@ const itemOf = (state: GameState, p: DragPayload) =>
     ? hikerOf(state, p.hikerId)?.inventory.bag.find((i) => i.uid === p.itemUid)
     : undefined;
 const defOf = (state: GameState, p: DragPayload) => ITEMS[itemOf(state, p)?.itemId ?? ''];
+
+/**
+ * How many of a dragged resource go: 1, or the whole stack held now when
+ * Shift was down as the drag started (53-dec-7, section 4).
+ */
+export function dragCount(state: GameState, p: DragPayload): number {
+  if (p.kind !== 'resource') return 1;
+  const have = hikerOf(state, p.hikerId)?.inventory.resources[p.resource] ?? 0;
+  return p.all ? have : Math.min(1, have);
+}
+
+/** A count only when it's more than 1, so a single give or return is the same action as before. */
+const countOf = (n: number) => (n > 1 ? { count: n } : {});
 
 // ── Hikers ───────────────────────────────────────────────────────────────────
 
@@ -81,9 +95,14 @@ export function portraitDrop(state: GameState, p: DragPayload, toId: HikerId): P
     const eat: Action = { type: 'eat', hikerId: toId, itemUid: p.itemUid };
     return defOf(state, p)?.type === 'food' && ok(state, eat) ? { kind: 'eat', action: eat } : null;
   }
+  // A whole stack goes as far as it can: as many as they have room for.
+  const from = hikerOf(state, p.hikerId);
+  const to = hikerOf(state, toId);
+  const n =
+    p.kind === 'resource' && p.all && from && to ? stackGiveCount(state, from, to, p.resource) : 1;
   const give: Action =
     p.kind === 'resource'
-      ? { type: 'give', fromId: p.hikerId, toId, resource: p.resource }
+      ? { type: 'give', fromId: p.hikerId, toId, resource: p.resource, ...countOf(n) }
       : { type: 'give', fromId: p.hikerId, toId, itemUid: p.itemUid };
   const why = validateAction(state, give);
   if (!why) return { kind: 'give', action: give };
@@ -145,12 +164,18 @@ export function mapDropOptions(state: GameState, p: DragPayload): MapDropOption[
   const hiker = p.kind === 'item' || p.kind === 'resource' ? hikerOf(state, p.hikerId) : undefined;
   if (!hiker || hiker.status !== 'active') return [];
   if (p.kind === 'resource') {
-    const action: Action = { type: 'returnToNature', hikerId: hiker.id, resource: p.resource };
+    const n = dragCount(state, p);
+    const action: Action = {
+      type: 'returnToNature',
+      hikerId: hiker.id,
+      resource: p.resource,
+      ...countOf(n),
+    };
     return ok(state, action)
       ? [
           {
             kind: 'return',
-            label: `RETURN TO NATURE (+${BALANCE.abundance.returnToNature} Abundance)`,
+            label: `RETURN TO NATURE (+${BALANCE.abundance.returnToNature * n} Abundance)`,
             action,
           },
         ]
@@ -188,7 +213,11 @@ export function buyDrop(state: GameState, p: DragPayload, hikerId: HikerId): Act
   return ok(state, buy) ? buy : null;
 }
 
-/** A pack thing dropped on the sell slot: what's being sold (a whole resource stack). */
+/**
+ * A pack thing dropped on the sell slot: what's being sold. A resource sells
+ * 1 (or the fewest worth a cap: 1 Wood isn't), or the whole stack with Shift
+ * (53-dec-7, section 4); the confirm can change how many.
+ */
 export function sellDrop(
   state: GameState,
   p: DragPayload,
@@ -200,9 +229,12 @@ export function sellDrop(
       : null;
   }
   if (p.kind === 'resource') {
-    const count = hikerOf(state, p.hikerId)?.inventory.resources[p.resource] ?? 0;
-    return count > 0 && ok(state, { type: 'sell', hikerId: p.hikerId, resource: p.resource, count })
-      ? { hikerId: p.hikerId, resource: p.resource, count }
+    const have = hikerOf(state, p.hikerId)?.inventory.resources[p.resource] ?? 0;
+    const sells = (count: number) =>
+      ok(state, { type: 'sell', hikerId: p.hikerId, resource: p.resource, count });
+    const first = p.all ? have : Array.from({ length: have }, (_, i) => i + 1).find(sells);
+    return first && sells(first)
+      ? { hikerId: p.hikerId, resource: p.resource, count: first }
       : null;
   }
   return null;

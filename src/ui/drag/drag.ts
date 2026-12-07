@@ -42,7 +42,11 @@ export type DragPayload =
   /** A level-up option card; `placed`: picked up again from the slot it was put in. */
   | { kind: 'levelOption'; option: number; placed?: true }
   | { kind: 'item'; hikerId: HikerId; itemUid: string }
-  | { kind: 'resource'; hikerId: HikerId; resource: ResourceId }
+  /**
+   * A resource from a pack. `stack`: how many the pack holds; `all`: Shift was
+   * held as the drag started, so the whole stack goes (53-dec-7, section 4).
+   */
+  | { kind: 'resource'; hikerId: HikerId; resource: ResourceId; stack?: number; all?: true }
   | { kind: 'offer'; offerId: string }
   /**
    * The Team Builder's class card (49-tutorial-gallery-and-rewards.md,
@@ -50,6 +54,22 @@ export type DragPayload =
    * "premade:1:3", "custom:0:2").
    */
   | { kind: 'class'; cls: ClassId; from?: string };
+
+/**
+ * Holding Shift as a resource drag starts takes the whole stack (53-dec-7,
+ * section 4). A stack of 1 is just 1.
+ */
+export function withShift(payload: DragPayload, shift: boolean): DragPayload {
+  if (payload.kind !== 'resource' || !shift || (payload.stack ?? 1) < 2) return payload;
+  return { ...payload, all: true };
+}
+
+/** The ghost's ×N while a whole stack is dragged, or null. */
+export const stackBadge = (payload: DragPayload): string | null =>
+  payload.kind === 'resource' && payload.all ? `×${payload.stack ?? 1}` : null;
+
+/** The tooltip on a resource stack in a pack. */
+export const DRAG_HINT = 'Drag to move 1. Hold Shift to move them all.';
 
 /** How far (screen pixels) the pointer moves before a press becomes a drag. */
 export const DRAG_START = 6;

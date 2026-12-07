@@ -127,3 +127,31 @@ export function swapInto(
   }
   return next;
 }
+
+/**
+ * A whole stack dropped on a space (Shift-drag, 53-dec-7, section 4): it pays
+ * that space, then the same part's other spaces, as far as it goes. The rest
+ * stays in the pack. Null when it doesn't fit there.
+ */
+export function swapAll(
+  state: GameState,
+  crafter: Hiker,
+  recipe: Recipe,
+  slots: readonly (PaidSlot | null)[],
+  at: number,
+  from: string,
+  resource: ResourceId,
+): (PaidSlot | null)[] | null {
+  let next = swapInto(state, crafter, recipe, slots, at, from, resource);
+  if (!next) return null;
+  const { parts, partIndex } = partAt(recipe, at);
+  for (let k = 0; k < parts.length; k++) {
+    if (k === at || parts[k] !== partIndex) continue;
+    const paid = next[k];
+    if (paid?.from === from && paid.resource === resource) continue;
+    const more = swapInto(state, crafter, recipe, next, k, from, resource);
+    if (!more) break;
+    next = more;
+  }
+  return next;
+}
