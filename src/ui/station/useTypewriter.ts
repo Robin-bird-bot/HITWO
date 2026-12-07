@@ -34,7 +34,9 @@ export function useTypewriter(
   const instant = reduced || chars.length === 0;
 
   useEffect(() => {
+    // No voice (the Traveling Trader, until theirs is made): the line types out quietly.
     const blip = () =>
+      voice &&
       sfx(`talk.${voice}`, { volume: S.blipVolume, rate: blipRate(voiceRate, Math.random()) });
     if (instant) {
       if (text) blip();

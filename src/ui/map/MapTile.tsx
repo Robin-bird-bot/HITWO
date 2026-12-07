@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { tierLabel } from '../../minigames/types';
 import { tileLabel } from '../../content/tileLabels';
 import { ASSETS, asset } from '../../config/assets';
@@ -10,6 +11,7 @@ import { Icon } from '../icons/Icon';
 import { MAP_STYLE, u } from '../../config/mapStyle';
 import { CHECKPOINT_HEX, HEX, type Point } from './mapLayout';
 import type { DropProps } from '../drag/drag';
+import type { ShopIconLook } from '../trail/popupLook';
 import styles from './MapView.module.css';
 import { tipProps } from './tipProps';
 import {
@@ -21,8 +23,11 @@ import {
   type TileLookName,
 } from './looks';
 
-/** A ring on a tile: a Trial, Rocco's target, one just made easier, or one the Infoboard found. */
-export type TileMark = 'trial' | 'target' | 'easier' | 'found';
+/**
+ * A ring on a tile: a Trial, Rocco's target, one just made easier, one the
+ * Infoboard found, or where the Merchant's pop-up just popped up (51, section 2.3).
+ */
+export type TileMark = 'trial' | 'target' | 'easier' | 'found' | 'popup';
 
 interface MapTileProps {
   tile: Tile;
@@ -48,6 +53,13 @@ interface MapTileProps {
   onRevealed?(): void;
   /** A Wonder found here: its icon opens the Wonder. */
   onWonder?(): void;
+  /**
+   * The Merchant's pop-up or the Traveling Trader here (51, section 4): big
+   * icons in the tile's row, with their tooltips.
+   */
+  shops?: readonly ShopIconLook[];
+  /** One of this turn's active hikers stands here: a shop icon opens its window. */
+  onShop?(): void;
   /** The trailhead's kiosk: opens the Trail Infoboard. */
   onInfoboard?(): void;
   /** Binoculars looked here: the mark opens their window again, look only (42, section 5). */
@@ -101,6 +113,8 @@ export function MapTile({
   mark,
   onRevealed,
   onWonder,
+  shops = NO_SHOPS,
+  onShop,
   onInfoboard,
   onGuess,
   showPlaced,
@@ -153,6 +167,10 @@ export function MapTile({
   const bySign = signShown !== undefined;
   const known = knownCard(tile, goggles || bySign);
   const cardOut = !!tile.revealedCard && (!tile.revealedCard.hidden || goggles || bySign);
+  // The centred row (51, section 4): the special (until visited), the Wonder, the shops.
+  const rowCount = (specialCentered ? 1 : 0) + (wonderName ? 1 : 0) + shops.length;
+  const small = rowCount >= 3;
+  const caption = specialCentered ? special.name : (wonderName ?? (shops.length ? label : null));
   const specialTip = special
     ? tile.special === 'narrowPath'
       ? `Narrow Path: only ${tile.narrowCapacity ?? 'a few'} hikers fit at once.`
@@ -201,51 +219,55 @@ export function MapTile({
         </>
       )}
 
-      {specialCentered && (
+      {rowCount > 0 && (
         <div
           className={styles.special}
+          data-small={small || undefined}
           style={{ opacity: look === 'fog' && !illustrated ? 0.8 : 1 }}
         >
-          <div
-            className={styles.specialIcon}
-            {...tipProps(specialTip, known)}
-            data-pencil={pencil || undefined}
-            style={
-              pencil
-                ? { background: '#EEE5CB', color: '#5E5648', boxShadow: '0 0 0 2px #5E5648' }
-                : illustrated
-                  ? { background: special.bg, color: special.fg, boxShadow: '0 0 0 2px #F7F1E4' }
-                  : { background: special.bg, color: special.fg }
-            }
-          >
-            {tile.special === 'narrowPath' ? (
-              <span className={styles.capacity}>{tile.narrowCapacity}</span>
-            ) : (
-              <Icon name={special.icon} size={22} />
+          <div className={styles.iconRow}>
+            {specialCentered && (
+              <div
+                className={styles.specialIcon}
+                {...tipProps(specialTip, known)}
+                data-pencil={pencil || undefined}
+                style={
+                  pencil
+                    ? { background: '#EEE5CB', color: '#5E5648', boxShadow: '0 0 0 2px #5E5648' }
+                    : illustrated
+                      ? {
+                          background: special.bg,
+                          color: special.fg,
+                          boxShadow: '0 0 0 2px #F7F1E4',
+                        }
+                      : { background: special.bg, color: special.fg }
+                }
+              >
+                {tile.special === 'narrowPath' ? (
+                  <span className={styles.capacity}>{tile.narrowCapacity}</span>
+                ) : (
+                  <Icon name={special.icon} size={small ? 17 : 22} />
+                )}
+              </div>
             )}
+            {wonderName && (
+              <div className={styles.wonderEmblem} data-done={wonderDone}>
+                <Icon name="sparkles" size={small ? 19 : 24} strokeWidth={2.25} />
+              </div>
+            )}
+            {shops.map((shop) => (
+              <ShopIcon key={shop.kind} look={shop} small={small} onOpen={onShop} />
+            ))}
           </div>
-          {!illustrated && (
+          {!illustrated && caption && (
             <span className={styles.specialName} style={{ color: colors.text }}>
-              {special.name}
+              {caption}
             </span>
           )}
         </div>
       )}
 
-      {wonderName && (
-        <div className={styles.special}>
-          <div className={styles.wonderEmblem} data-done={wonderDone}>
-            <Icon name="sparkles" size={24} strokeWidth={2.25} />
-          </div>
-          {!illustrated && (
-            <span className={styles.specialName} style={{ color: colors.text }}>
-              {wonderName}
-            </span>
-          )}
-        </div>
-      )}
-
-      {!illustrated && !specialCentered && !wonderName && label && (
+      {!illustrated && rowCount === 0 && label && (
         <div className={styles.label} style={{ color: colors.text }}>
           {label}
         </div>
@@ -262,16 +284,6 @@ export function MapTile({
           ) : (
             <Icon name={special.icon} size={14} strokeWidth={2.5} />
           )}
-        </div>
-      )}
-
-      {tile.feature && (
-        <div
-          className={styles.corner}
-          style={{ left: -4, background: '#E9B44C', color: '#1D2220' }}
-          {...tipProps(FEATURE_LOOK[tile.feature].tip)}
-        >
-          <Icon name={FEATURE_LOOK[tile.feature].icon} size={14} strokeWidth={2.25} />
         </div>
       )}
 
@@ -368,6 +380,68 @@ export function MapTile({
         ))}
       </div>
     </div>
+  );
+}
+
+const NO_SHOPS: readonly ShopIconLook[] = [];
+
+/**
+ * A shop's big icon (51, section 4): a cream canvas circle with a brown rim,
+ * an awning band across its top (the ranger's color, or the Trader's teal)
+ * and its glyph. With `onOpen` it's a button; otherwise its tooltip only,
+ * and a click goes on to the tile.
+ */
+function ShopIcon({
+  look,
+  small,
+  onOpen,
+}: {
+  look: ShopIconLook;
+  small: boolean;
+  onOpen?: (() => void) | undefined;
+}) {
+  const size = small ? 34 : 44;
+  const style = {
+    width: size,
+    height: size,
+    color: look.ink,
+    '--band': look.band,
+    '--bandH': `${Math.round(size * 0.27)}px`,
+  } as CSSProperties;
+  const inner = (
+    <>
+      <span className={styles.shopBand} aria-hidden="true" />
+      <Icon
+        name={look.kind === 'merchant' ? 'popup' : 'swap'}
+        size={small ? 16 : 20}
+        strokeWidth={2.3}
+      />
+    </>
+  );
+  const tip = tipProps(look.tip, look.tip2);
+  if (!onOpen) {
+    return (
+      <div className={styles.shopIcon} data-empty={look.empty || undefined} style={style} {...tip}>
+        {inner}
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className={styles.shopIcon}
+      data-empty={look.empty || undefined}
+      style={style}
+      {...tip}
+      aria-label={`${look.tip}. Open it`}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen();
+      }}
+    >
+      {inner}
+    </button>
   );
 }
 

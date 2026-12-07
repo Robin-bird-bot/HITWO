@@ -14,7 +14,7 @@ import { useFocusOnOpen } from '../app/useFocusOnOpen';
 import { Icon } from '../icons/Icon';
 import { ItemCard } from '../items/ItemCard';
 import { MysteryBack, SpecialCard } from './Counter';
-import { bundleName, offerName } from './stationLook';
+import { offerWords } from './stationLook';
 import styles from './BuyDialog.module.css';
 
 export function BuyDialog({
@@ -74,17 +74,8 @@ export function BuyDialog({
 
   if ((!station && !tileId) || !offer) return null;
 
-  const what = tileId
-    ? offer?.kind === 'item'
-      ? `the ${ITEMS[offer.item.itemId]?.name}`
-      : offer?.kind === 'blueprint'
-        ? `the ${ITEMS[offer.itemId]?.name} blueprint`
-        : offer?.kind === 'bundle'
-          ? bundleName(offer)
-          : 'this'
-    : station
-      ? offerName(station, offerId)
-      : 'this';
+  // Face-down goods (Rocco's Random Resale, or his pop-up) stay a mystery.
+  const what = offerWords(offer);
   const question = offer.kind === 'blueprint' ? 'Who learns it?' : 'Who takes it?';
   const short = state.caps < price;
   // Which picture to show.

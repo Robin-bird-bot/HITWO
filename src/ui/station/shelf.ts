@@ -79,7 +79,10 @@ const itemArt = (itemId: string) => ASSETS.itemTrim(ITEMS[itemId]?.art ?? '');
  * Every good at this visit, in shelf order. `biomeTier` is the biome's main
  * tier: items over it get the gold corner.
  */
-export function shelfGoods(station: StationVisit, biomeTier = Infinity): Good[] {
+export function shelfGoods(
+  station: Pick<StationVisit, 'items' | 'blueprints' | 'bundles' | 'special'>,
+  biomeTier = Infinity,
+): Good[] {
   const goods: Good[] = [];
   for (const o of station.items) {
     const hidden = !!o.hidden;

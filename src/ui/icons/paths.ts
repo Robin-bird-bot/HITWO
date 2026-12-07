@@ -83,6 +83,14 @@ export const ICON_PATHS = {
     'M12 2v20 M3.3 7l17.4 10 M3.3 17l17.4-10 M9.5 3.5 12 6l2.5-2.5 M9.5 20.5 12 18l2.5 2.5 M3.6 10.4l3.4-1-1-3.4 M20.4 13.6l-3.4 1 1 3.4 M3.6 13.6l3.4 1-1 3.4 M20.4 10.4l-3.4-1 1-3.4',
   /** Added in Phase 6 for Ringing Ears. */
   ear: 'M6 8.5a6 6 0 0 1 12 0c0 3.5-2.5 4.5-3.5 6.5S13 19 10.5 20 6 19 6 16.5 M15 8.5a3 3 0 0 0-6 0c0 1.5 1 2 2 2.5',
+  /**
+   * Added Dec 6 for the Merchant's pop-up on a tile (51, section 4): a roof,
+   * a scalloped awning, two poles and a counter.
+   */
+  popup:
+    'M4 9 L6 4 H18 L20 9 M4 9 q1.33 2.4 2.67 0 q1.33 2.4 2.66 0 q1.34 2.4 2.67 0 q1.33 2.4 2.67 0 q1.33 2.4 2.66 0 q1.34 2.4 2.67 0 M6 11.5 V20 M18 11.5 V20 M5 15.5 H19',
+  /** Added Dec 6 for the Traveling Trader (51, section 4): ⇄. */
+  swap: 'M8 4 L4 8 L8 12 M4 8 H17 M16 12 L20 16 L16 20 M20 16 H7',
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

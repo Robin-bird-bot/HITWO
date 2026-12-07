@@ -1488,3 +1488,97 @@
 .mapWeather[data-night] {
   z-index: 2;
 }
+
+/* ── Big icons in a row (51-past-hikes-pop-up-shops-and-trail-signs.md, section 4) ── */
+
+/* The special, the Wonder and the shops side by side: 44 px with a 6 px gap, 34 px and 4 px at 3 or more. */
+.iconRow {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.special[data-small] .iconRow {
+  gap: 4px;
+}
+
+.special[data-small] .specialIcon,
+.special[data-small] .wonderEmblem {
+  width: 34px;
+  height: 34px;
+}
+
+.special[data-small] .capacity {
+  font-size: 16px;
+}
+
+/* A shop: a cream canvas circle, a brown rim, an awning band and its glyph. */
+.shopIcon {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  padding: 0;
+  padding-top: calc(var(--bandH) - 2px);
+  border: 2px solid #5e3820;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #f7ebcf;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 0 0 2px #f7f1e4,
+    0 3px 0 rgba(0, 0, 0, 0.25);
+}
+
+button.shopIcon {
+  cursor: pointer;
+}
+
+button.shopIcon:hover,
+button.shopIcon:focus-visible {
+  box-shadow:
+    0 0 0 2px #f7f1e4,
+    0 0 0 5px #e9b44c,
+    0 3px 0 rgba(0, 0, 0, 0.25);
+}
+
+.shopBand {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--bandH);
+  background: repeating-linear-gradient(90deg, var(--band) 0 7px, #f7ebcf 7px 13px);
+  border-bottom: 2px solid #5e3820;
+}
+
+/* The Trader's all traded out. */
+.shopIcon[data-empty] {
+  filter: saturate(0.2) brightness(0.85);
+  opacity: 0.75;
+}
+
+/* The pop-up just popped up here: a ring pings out a few times. */
+.markRing[data-mark='popup'] {
+  background: #e9b44c;
+  animation: popupPing 1s ease-out 3 both;
+}
+
+@keyframes popupPing {
+  0% {
+    transform: scale(0.85);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .markRing[data-mark='popup'] {
+    animation: none;
+    opacity: 0.8;
+  }
+}

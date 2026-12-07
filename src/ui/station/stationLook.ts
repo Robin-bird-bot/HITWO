@@ -27,7 +27,11 @@ export const bundleName = (b: { item?: { itemId: string }; resource?: string; co
 /** What a counter card is, in words ("the Shovel", "a mystery item", "the Shovel blueprint"). */
 export function offerName(station: StationVisit, offerId: string): string {
   const offer = findOffer(station, offerId);
-  if (!offer) return 'this';
+  return offer ? offerWords(offer) : 'this';
+}
+
+/** A good's name in a sentence, at a station or a pop-up: face-down ones stay a mystery. */
+export function offerWords(offer: NonNullable<ReturnType<typeof findOffer>>): string {
   switch (offer.kind) {
     case 'item':
       return offer.hidden ? 'a mystery item' : `the ${ITEMS[offer.item.itemId]?.name}`;

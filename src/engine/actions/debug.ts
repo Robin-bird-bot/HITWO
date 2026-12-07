@@ -1,4 +1,5 @@
 import { rollTrailShop } from '../station/trail';
+import { popupHere } from '../station/popup';
 import { openLevelUpFor } from '../traits/levelUp';
 import { addPartyXp, levelForXp } from '../xp';
 import { hasLearned, learnStep, treesOf } from '../trails';
@@ -413,6 +414,15 @@ export function applyDebug(state: GameState, op: DebugOp): void {
         rollTrailShop(state, tile);
       }
       pushEvent(state, { kind: 'debug', note: `A ${op.feature} on ${op.tileId}` });
+      break;
+    }
+    case 'popupHere': {
+      const at = state.hikers.find((h) => h.status === 'active');
+      const tile = at ? state.section.tiles[at.tileId] : undefined;
+      const theme = STATION_THEME_BY_ID[op.themeId];
+      if (!tile || tile.kind !== 'normal' || !theme) return;
+      popupHere(state, tile, theme);
+      pushEvent(state, { kind: 'debug', note: `${theme.popup.name} on ${tile.id}` });
       break;
     }
     case 'giveCaps':

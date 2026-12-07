@@ -33,6 +33,7 @@ import { useDrag, useDrop, type DropProps } from '../drag/drag';
 import { NO_DROP, useItemDrops } from '../drag/itemDrops';
 import { useStage } from '../stage/StageContext';
 import { FEATURE_LOOK, NODE_IMAGE, NODE_NAME, SPECIAL_LOOK } from '../map/looks';
+import { shopButtonTip } from '../trail/popupLook';
 import { groupActionStates, tileName, type ActionId, type ActionState } from './hikerInfo';
 import { Panel } from './Panel';
 import panel from './Panel.module.css';
@@ -661,7 +662,7 @@ export function TileCard({
             disabled={!onFeature || !tile.shop || hiker.status !== 'active'}
             title={
               hiker.status === 'active'
-                ? `Visit the ${FEATURE_LOOK[tile.feature].name} (free)`
+                ? shopButtonTip(state, tile)
                 : `Only an active hiker can visit the ${FEATURE_LOOK[tile.feature].name}`
             }
             onClick={onFeature}
