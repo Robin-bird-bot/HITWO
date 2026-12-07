@@ -6,7 +6,8 @@
  * the DOWN meter and the gauge on the right edge show how far is left. A D
  * or ← → (◀ ▶ on a phone) steer, with a little drift. Branches and birds
  * cost a heart; land in the leaf pile, marked by an arrow as it comes into
- * view.
+ * view. The birds stay in the shaft, each flying its pattern at its own
+ * depth (53-dec-7-fixes-games-and-dodge-weather.md, section 14).
  *
  * The Cliff Dive skin (`settings.skin`): rock walls with outcrops, gulls,
  * and the deep water between the rocks at the bottom.
@@ -15,8 +16,8 @@ import { useEffect, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { playFor, pileJumpBot } from '../../../minigames/pileJump/bot';
 import {
+  birdAt,
   birdClock,
-  birdX,
   gustAt,
   newPileJump,
   obstacleSpan,
@@ -91,6 +92,7 @@ const num = (s: MinigameSettings, id: string): number | undefined =>
 function pileJumpOptions(settings: MinigameSettings): PileJumpOptions {
   const target = num(settings, 'target');
   const screens = num(settings, 'screens');
+  const fall = num(settings, 'fall');
   const hearts = num(settings, 'hearts');
   const gusts = settings.gusts;
   return {
@@ -98,6 +100,7 @@ function pileJumpOptions(settings: MinigameSettings): PileJumpOptions {
     skin: settings.skin === 'cliffDive' ? 'cliffDive' : 'pile',
     ...(target !== undefined ? { target } : {}),
     ...(screens !== undefined ? { screens } : {}),
+    ...(fall !== undefined ? { fall } : {}),
     ...(hearts !== undefined ? { hearts } : {}),
     ...(gusts === 'on' || gusts === 'off' ? { gusts: gusts as 'on' | 'off' } : {}),
   };
@@ -458,11 +461,11 @@ export function PileJump({ settings, hikers, seed, onDone, still = false }: Puzz
                 <Branch key={`${o.y}-${k}`} o={o} sy={sy(o.y)} />
               ),
             )}
-          {/* Birds (gulls) crossing. */}
+          {/* Birds (gulls), each flying its pattern at its own depth. */}
           {c.birds
-            .filter((b) => inView(b.y))
+            .filter((b) => inView(b.y, 40))
             .map((b, k) => {
-              const bx = Math.round(birdX(b, flight));
+              const at = birdAt(b, flight);
               const gull = skin === 'cliffDive';
               const art = gull ? GULL[frame]! : BIRD[frame]!;
               const half = gull ? 9 : 7;
@@ -471,10 +474,10 @@ export function PileJump({ settings, hikers, seed, onDone, still = false }: Puzz
                   key={k}
                   art={art}
                   colors={gull ? { a: g(1), b: g(9) } : { a: g(1), b: g(3) }}
-                  x={bx - half}
-                  y={sy(b.y) - 4}
+                  x={Math.round(at.x) - half}
+                  y={sy(at.y) - 4}
                   scale={2}
-                  flip={b.dir < 0}
+                  flip={at.face < 0}
                 />
               );
             })}

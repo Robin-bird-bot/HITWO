@@ -7,7 +7,7 @@
 import { BALANCE } from '../../config/balance';
 import { edgeFor, gustEveryFor } from '../leafRaker/logic';
 import { fallEveryFor } from '../leafSearch/logic';
-import { gustsFor } from '../pileJump/logic';
+import { birdKinds, gustsFor } from '../pileJump/logic';
 import { item, prepNumber } from '../prepare';
 import type { MinigameSettings } from '../types';
 import {
@@ -15,6 +15,7 @@ import {
   finger,
   fromTier,
   key,
+  levelBar,
   line,
   mostOver,
   mouse,
@@ -120,12 +121,16 @@ export const PILE_JUMP_POPUP: GamePopup = {
     const tier = tierIn(s);
     const own = PJ.tiers[tier];
     const gusts = s.gusts === 'on' || s.gusts === 'off' ? s.gusts : 'auto';
+    // The birds' patterns from their tiers (53, section 14). The words doc
+    // has no lines for them, nor Cliff Dive rules: Claude's, with gulls as
+    // its How to play says.
+    const kinds = birdKinds(tier);
+    const birds = cliff(s) ? 'gulls' : 'birds';
     return rulesOf(
       gustsFor(tier, gusts) &&
         line('Gusts push you sideways.', own.gusts ? fromTier(3) : undefined),
-      // The words doc has no Cliff Dive rules row: gulls, as its How to play says (Claude's call).
-      own.flock > 1 &&
-        line(cliff(s) ? 'Gulls fly in flocks.' : 'Birds fly in flocks.', fromTier(4)),
+      kinds.includes('circle') && line(`Some ${birds} fly in circles.`, fromTier(3)),
+      kinds.includes('eight') && line(`Some ${birds} fly figure eights.`, fromTier(4)),
     );
   },
   controls: [
@@ -159,6 +164,8 @@ export const PILE_JUMP_POPUP: GamePopup = {
         screens,
         mostOver((t) => PJ.tiers[t].screens),
       ),
+      // Faster by tier (53, section 14).
+      levelBar('speed', 'SPEED', s, 0),
     ];
   },
   // The spec gives Pile Jump no Prepare (Claude's call). TODO(wyatt): 52 section 4.3.

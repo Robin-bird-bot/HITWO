@@ -56,21 +56,29 @@ describe('Pile Jump’s pop-up', () => {
     );
   });
 
-  it('the rule lines come with their tiers: gusts from III, flocks from IV', () => {
+  it('the rule lines come with their tiers: gusts and circles from III, figure eights from IV (53, section 14)', () => {
     const rules = (tier: Tier, more: MinigameSettings = {}) =>
       PILE_JUMP_POPUP.rules(at(tier, more)).map((r) => [text(r.text), r.when]);
     expect(rules(2)).toEqual([]);
-    expect(rules(3)).toEqual([['Gusts push you sideways.', 'TIER III AND UP']]);
+    expect(rules(3)).toEqual([
+      ['Gusts push you sideways.', 'TIER III AND UP'],
+      ['Some birds fly in circles.', 'TIER III AND UP'],
+    ]);
     expect(rules(5)).toEqual([
       ['Gusts push you sideways.', 'TIER III AND UP'],
-      ['Birds fly in flocks.', 'TIER IV AND UP'],
+      ['Some birds fly in circles.', 'TIER III AND UP'],
+      ['Some birds fly figure eights.', 'TIER IV AND UP'],
     ]);
     // Switched on by hand below its tier: no tag; off by hand: gone.
     expect(rules(1, { gusts: 'on' })).toEqual([['Gusts push you sideways.', undefined]]);
-    expect(rules(4, { gusts: 'off' })).toEqual([['Birds fly in flocks.', 'TIER IV AND UP']]);
+    expect(rules(4, { gusts: 'off' })).toEqual([
+      ['Some birds fly in circles.', 'TIER III AND UP'],
+      ['Some birds fly figure eights.', 'TIER IV AND UP'],
+    ]);
     // Cliff Dive's are gulls.
     expect(rules(4, { gusts: 'off', skin: 'cliffDive' })).toEqual([
-      ['Gulls fly in flocks.', 'TIER IV AND UP'],
+      ['Some gulls fly in circles.', 'TIER III AND UP'],
+      ['Some gulls fly figure eights.', 'TIER IV AND UP'],
     ]);
   });
 
@@ -81,16 +89,18 @@ describe('Pile Jump’s pop-up', () => {
     expect(PILE_JUMP_POPUP.ifFail.map((f) => f.value)).toEqual(['a Fall']);
   });
 
-  it('bars: TARGET and DROP by tier; no Prepare yet', () => {
-    const bars = (tier: Tier) => PILE_JUMP_POPUP.bars(at(tier)).map((b) => [b.id, b.label, b.base]);
+  it('bars: TARGET, DROP and SPEED by tier; no Prepare yet', () => {
+    const bars = (tier: Tier) => PILE_JUMP_POPUP.bars(at(tier)).map((b) => [b.id, b.label, b.kind]);
     expect(bars(1)).toEqual([
-      ['target', 'TARGET', 64],
-      ['screens', 'DROP', 3],
+      ['target', 'TARGET', 'count'],
+      ['screens', 'DROP', 'count'],
+      ['speed', 'SPEED', 'level'],
     ]);
-    expect(bars(5)).toEqual([
-      ['target', 'TARGET', 34],
-      ['screens', 'DROP', 6],
-    ]);
+    const base = (tier: Tier) => PILE_JUMP_POPUP.bars(at(tier)).map((b) => b.base);
+    expect(base(1).slice(0, 2)).toEqual([64, 3]);
+    expect(base(5).slice(0, 2)).toEqual([34, 6]);
+    // Faster at each tier up (53, section 14).
+    expect(base(5)[2]).toBeGreaterThan(base(1)[2]!);
     expect(PILE_JUMP_POPUP.options(at(1))).toEqual([]);
   });
 });

@@ -7617,25 +7617,27 @@ export const BALANCE = {
 
     /**
      * Pile Jump and its Cliff Dive skin (52-gallery-dodge-biome-games-and-muffin.md,
-     * section 4.3): one hiker at a time jumps off a cliff top and steers down
-     * a tall shaft, missing branches and birds (rock outcrops and gulls), to
-     * land in the leaf pile (the deep water). By tier: the drop in screens,
+     * section 4.3; 53-dec-7-fixes-games-and-dodge-weather.md, section 14):
+     * one hiker at a time jumps off a cliff top and steers down a tall
+     * shaft, missing branches and birds (rock outcrops and gulls), to land
+     * in the leaf pile (the deep water). By tier: the drop in screens,
      * things in the way a screen (few, more, more, many, many), birds a
-     * screen and their flock (single to Tier III, flocks from IV), the
-     * target's width (scene units), and gusts (from Tier III).
+     * screen, the fall speed (units a second), the target's width (scene
+     * units), and gusts (from Tier III).
      *
      * TODO(wyatt): 52 section 4.3's numbers: drop [3, 4, 4, 5, 6] screens,
-     * target [64, 56, 48, 40, 34] units, [2] hearts. "Few, more, many" as
-     * [1.5, 2, 2, 3, 3] a screen, the birds, the flock of [3] and every
+     * target [64, 56, 48, 40, 34] units, [2] hearts. 53 section 14's: fall
+     * [85, 100, 115, 130, 150] units a second, birds [1, 1.2, 1.5, 1.8, 2]
+     * a screen. "Few, more, many" as [1.5, 2, 2, 3, 3] a screen and every
      * other number here are Claude's calls.
      */
     pileJump: {
       tiers: {
-        1: { screens: 3, perScreen: 1.5, birds: 0.5, flock: 1, target: 64, gusts: false },
-        2: { screens: 4, perScreen: 2, birds: 0.75, flock: 1, target: 56, gusts: false },
-        3: { screens: 4, perScreen: 2, birds: 0.75, flock: 1, target: 48, gusts: true },
-        4: { screens: 5, perScreen: 3, birds: 0.75, flock: 3, target: 40, gusts: true },
-        5: { screens: 6, perScreen: 3, birds: 0.75, flock: 3, target: 34, gusts: true },
+        1: { screens: 3, perScreen: 1.5, birds: 1, fall: 85, target: 64, gusts: false },
+        2: { screens: 4, perScreen: 2, birds: 1.2, fall: 100, target: 56, gusts: false },
+        3: { screens: 4, perScreen: 2, birds: 1.5, fall: 115, target: 48, gusts: true },
+        4: { screens: 5, perScreen: 3, birds: 1.8, fall: 130, target: 40, gusts: true },
+        5: { screens: 6, perScreen: 3, birds: 2, fall: 150, target: 34, gusts: true },
       } as Readonly<
         Record<
           MgTier,
@@ -7643,7 +7645,7 @@ export const BALANCE = {
             screens: number;
             perScreen: number;
             birds: number;
-            flock: number;
+            fall: number;
             target: number;
             gusts: boolean;
           }
@@ -7660,9 +7662,8 @@ export const BALANCE = {
        * how thick it is (no steering above its foot) and where they stand.
        */
       ledge: { right: 132, h: 14, standX: 118 },
-      /** Falling: gravity up to the fall speed (units a second), and the jump off the top. */
+      /** Falling: gravity up to the tier's fall speed (units a second), and the jump off the top. */
       gravity: 240,
-      fallSpeed: 85,
       jump: { up: 70, out: 60 },
       /**
        * Steering: A D or ← → push this hard; the drift dies off at `drag` a
@@ -7678,31 +7679,51 @@ export const BALANCE = {
       /**
        * Branches or outcrops: each reaches this share of the shaft in from
        * its side, `half` thick each way, spaced a screen ÷ `perScreen` ×
-       * `spacing` apart, from `startClear` below the top to `landClear`
-       * above the landing. Two in a row from opposite sides always leave a
+       * `spacing` apart, from `startSec` of falling below the top to
+       * `landSec` of falling above the landing (at the tier's fall speed,
+       * so a faster fall still has time to steer clear of the first and
+       * onto the target). Two in a row from opposite sides always leave a
        * `passage` this wide between their tips, so there's always a way down.
        */
       obstacle: {
         reach: [0.3, 0.55] as const,
         half: 6,
         spacing: [0.7, 1.3] as const,
-        startClear: 110,
-        landClear: 60,
+        startSec: 1.3,
+        landSec: 0.7,
         passage: 36,
       },
       /**
-       * Birds or gulls: their speed, box (half sizes), a flock's spacing, the
-       * room they keep from a branch's height, and where they fly (they wrap).
+       * Birds or gulls (53, section 14): each stays in the shaft at its own
+       * depth and flies a pattern. `halfW` and `halfH` are its box. The
+       * kinds and the tier each starts at: hovering (bobbing `bob` units
+       * up and down, once every `bobSec`) and patrolling (back and forth
+       * `patrol` units each way of its middle) from Tier I, circling
+       * (`circle` units round) from III and figure eights (`eight`: half
+       * its width and height) from IV. They fly at `speed` units a second.
+       * The drop is cut into a slot for each bird; it lives inside its own.
+       * Spread like the branches so there's always a way down: a bird's
+       * whole path, with everything within `near` units above or below it,
+       * leaves a branch's `passage`, and so does it with the nearest thing
+       * above and below. It first tries `tries` places `keepOff` clear of
+       * the branches' heights (then the same again over them). Claude's
+       * calls (the patterns).
        */
       bird: {
-        speed: [40, 65] as const,
         halfW: 7,
         halfH: 4,
-        flockGap: { x: 12, y: 7 },
-        keepOff: 24,
-        /** Tries to find a height clear of the branches and other birds. */
-        tries: 30,
-        span: [-24, 344] as const,
+        from: { hover: 1, patrol: 1, circle: 3, eight: 4 } as Readonly<
+          Record<'hover' | 'patrol' | 'circle' | 'eight', MgTier>
+        >,
+        bob: 3,
+        bobSec: 1.4,
+        patrol: [20, 42] as const,
+        circle: [12, 18] as const,
+        eight: { w: [22, 36] as const, h: [7, 11] as const },
+        speed: [30, 48] as const,
+        near: 40,
+        keepOff: 6,
+        tries: 40,
       },
       /** A hit: no more hits for `invulnSec`, knocked sideways at `knock`. */
       hit: { invulnSec: 1, knock: 110 },
@@ -7721,13 +7742,31 @@ export const BALANCE = {
        */
       camera: { top: 20, above: 50, groundAt: 158 },
       /**
-       * The demo's bot: it looks `lookahead` seconds ahead (reckoning on at
-       * least `minSpeed` down), keeps `clearance` from a branch or bird,
-       * steers with gain `kp` toward its aim, holding still within
-       * `deadband`, and aims up to `aimOff` of the target's width off its
-       * middle.
+       * The way down (`pileJump/ways.ts`): worked out with a hiker steering
+       * at `share` of their top speed, so a person has some to spare. A
+       * bird only goes where it leaves one. Claude's call.
        */
-      bot: { lookahead: 1.2, clearance: 10, kp: 4, deadband: 12, aimOff: 0.2, minSpeed: 30 },
+      way: { share: 0.7, grow: 4 },
+      /**
+       * The demo's bot: it works out the way down keeping the first of
+       * `room` (units) round everything that still leaves one, then looks
+       * `planSec` ahead along it from where it is (give or take `slack`
+       * units), keeping `clearance` inside it, and steers for the way
+       * `leadSec` ahead, with gain `kp`, holding still within `deadband`
+       * and leaning `lean` (units a second) into a gust. It aims up to
+       * `aimOff` of the target's width off its middle.
+       */
+      bot: {
+        room: [10, 6, 3] as const,
+        planSec: 0.6,
+        leadSec: 0.15,
+        slack: 2,
+        clearance: 8,
+        kp: 7,
+        deadband: 12,
+        lean: 20,
+        aimOff: 0.2,
+      },
       /** The still: this far into the first hiker's turn. */
       stillSec: 2.4,
     },
