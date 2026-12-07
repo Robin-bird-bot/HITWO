@@ -13,10 +13,9 @@ import {
   eagleVersionFor,
   isAnimal,
   levelFor,
-  SNOW_ANIMALS,
 } from '../dodge/animals';
-import { autoLength } from '../dodge/logic';
-import type { AnimalId, EagleVersion } from '../dodge/types';
+import { autoLength, groundFor } from '../dodge/logic';
+import type { AnimalId, DodgeWeatherOn, EagleVersion } from '../dodge/types';
 import { category, item, prepNumber, res } from '../prepare';
 import { TRAIL_TYPES } from '../trails/course';
 import { TIERS, type MinigameSettings, type Tier } from '../types';
@@ -195,6 +194,16 @@ function animalLines(s: MinigameSettings) {
 
 const BEARS: readonly AnimalId[] = ['bear', 'swordBear', 'gunBear'];
 
+const stringOf = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+
+/** Each weather's rule line (53-dec-7-fixes-games-and-dodge-weather.md, section 9; `game:dodge:*`). */
+const WEATHER_LINES: Readonly<Record<DodgeWeatherOn, string>> = {
+  rain: 'Rain makes the floor slippery.',
+  wind: 'Gusts push you around. Watch the arrow.',
+  snow: 'Ice slides and snow slows you down.',
+  heatwave: 'The heat slows you down. Step on a sun spot for a burst of speed.',
+};
+
 export const DODGE_POPUP: GamePopup = {
   howToPlay(s) {
     const animal = animalOf(s);
@@ -203,8 +212,10 @@ export const DODGE_POPUP: GamePopup = {
       `Dodge ${ANIMAL_WORDS[animal]}! Steer your hiker around the box and stay out of the way. **${animal === 'bees' ? 'Each sting costs a heart.' : 'Each hit costs a heart.'}** Hikers take turns every ${sw} seconds. Survive for ${dodgeLength(s).value} seconds.`,
     );
   },
-  rules: (s) =>
-    rulesOf(
+  rules: (s) => {
+    // What's underfoot: the floor, and the weather on top (53, section 9.6).
+    const ground = groundFor(animalOf(s), stringOf(s.floor), stringOf(s.weather));
+    return rulesOf(
       line('A hiker who loses every heart is out. The others keep going.'),
       // The biome's floor (47, section 9.2).
       s.floor === 'ice' && line('On ice: you slide.'),
@@ -212,10 +223,14 @@ export const DODGE_POPUP: GamePopup = {
         line(
           'Hot ground: you never stop. You bounce off the walls, and turning gives a burst of speed.',
         ),
-      // Sand in the Painted Hills and High Desert (52, section 2); none on the snow animals' ice.
-      s.floor === 'sand' && !SNOW_ANIMALS.includes(animalOf(s)) && line('Sand slows you down.'),
+      // Sand in the Painted Hills and High Desert (52, section 2); none on the snow animals'
+      // ice, nor in snow (its patches replace the sand).
+      ground.sand && line('Sand slows you down.'),
+      // The day's weather (53, section 9), when it changes something here.
+      ground.weather && line(WEATHER_LINES[ground.weather]),
       ...animalLines(s),
-    ),
+    );
+  },
   controls: [
     { action: 'MOVE', inputs: [mouse('Drag'), OR, finger('Drag'), OR, ...WASD, OR, ...ARROWS] },
   ],

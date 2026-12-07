@@ -29,7 +29,15 @@
  *   and the Ant Hill push it out to their edge, like walls.
  * - **Floors:** ice slides, the hot floor never stops, and sand
  *   (52-gallery-dodge-biome-games-and-muffin.md, section 2) slows the sprite
- *   on a few cells of a grid over the box (sand.ts). Ice wins over sand.
+ *   on a few cells of a grid over the box, in clumps (sand.ts). Ice wins
+ *   over sand.
+ * - **Weather** (53-dec-7-fixes-games-and-dodge-weather.md, section 9) sits
+ *   on top of the floor (weather.ts): rain makes it slippery (but not on
+ *   sand, and ice is no slicker), wind gusts push the sprite, snow lays ice
+ *   and snow patches (they replace sand; snow on ice gives grip), and a heat
+ *   wave tires the sprite while sun spots give it a burst of speed (with the
+ *   hot floor, both apply). What's on top wins: an oil puddle slides on
+ *   snow, and snow on ice doesn't.
  * - **Hits** are checked part by part: most cost 1 heart, a snipe 2, and a
  *   trap snaps shut as it hits.
  *
@@ -56,8 +64,19 @@ import { oneClawRow } from './attacks/bear';
 import { puddleShape, squeezed } from './attacks/claudesIdeas';
 import { between, clampToBox, coin, type Box } from './geometry';
 import { ATTACKS, rulesFor } from './library';
-import { onSandAt, placeSand } from './sand';
+import { onCellsAt, onSandAt, placeSand } from './sand';
 import { touches, type Point, type Shape } from './shapes';
+import {
+  heatSpeed,
+  isDodgeWeather,
+  startWeather,
+  sunAt,
+  takeSun,
+  windAt,
+  windPush,
+  type DodgeWeather,
+  type DodgeWeatherOn,
+} from './weather';
 import type {
   AnimalId,
   AttackCtx,
@@ -89,8 +108,11 @@ export type { Box } from './geometry';
 export type { Point, Shape } from './shapes';
 export { clampToBox, markSpot, rayToWall, SPRITE_HALF } from './geometry';
 export { beeAt } from './attacks/bees';
+export { DODGE_WEATHERS, isDodgeWeather } from './weather';
+export type { DodgeWeather, DodgeWeatherOn } from './weather';
 
 const D = BALANCE.minigames.dodge;
+const WX = D.weather;
 
 export interface DodgeOptions {
   animal: AnimalId;
@@ -134,6 +156,11 @@ export interface DodgeOptions {
    * always on ice (and ice wins over sand, so they get none).
    */
   floor?: DodgeFloor;
+  /**
+   * The weather (53-dec-7-fixes-games-and-dodge-weather.md, section 9): the
+   * day's in a run, or MORE SETTINGS' Weather. Clear changes nothing.
+   */
+  weather?: DodgeWeather;
 }
 
 /** Dodge's floors. */
@@ -141,6 +168,42 @@ export const DODGE_FLOORS = ['normal', 'ice', 'hot', 'sand'] as const;
 export type DodgeFloor = (typeof DODGE_FLOORS)[number];
 export const isDodgeFloor = (v: unknown): v is DodgeFloor =>
   typeof v === 'string' && (DODGE_FLOORS as readonly string[]).includes(v);
+
+/** What's underfoot: the whole box icy or hot, sand patches, and the weather on top. */
+export interface DodgeGround {
+  ice: boolean;
+  hot: boolean;
+  sand: boolean;
+  /** The weather, when it changes something here. */
+  weather?: DodgeWeatherOn;
+}
+
+/**
+ * What's underfoot for an animal on a floor in a weather (47, section 9.2;
+ * 52, section 2; 53, section 9.6), for the game and the pop-up alike:
+ *
+ * - the snow animals are always on ice, and ice wins over sand;
+ * - rain doesn't make ice any slicker, and the hot floor never stops anyway,
+ *   so rain changes nothing on either;
+ * - snow's patches replace the sand;
+ * - a heat wave on the hot floor: both apply.
+ */
+export function groundFor(
+  animal: AnimalId,
+  floor: string | undefined,
+  weather: string | undefined,
+): DodgeGround {
+  const ice = SNOW_ANIMALS.includes(animal) || floor === 'ice';
+  const hot = floor === 'hot';
+  const w = isDodgeWeather(weather) && weather !== 'clear' ? weather : undefined;
+  const on = w === 'rain' && (ice || hot) ? undefined : w;
+  return {
+    ice,
+    hot,
+    sand: floor === 'sand' && !ice && on !== 'snow',
+    ...(on ? { weather: on } : {}),
+  };
+}
 
 const orAuto = (v: 'auto' | number | undefined, fallback: number) =>
   typeof v === 'number' ? v : fallback;
@@ -235,10 +298,12 @@ export function newDodge(
         : Math.min(1, t.overlapChance + (boost ? B.overlapChance : 0));
   const cap = overlaps === 'on' ? Math.max(t.maxAtOnce, D.tiers[5].maxAtOnce) : t.maxAtOnce;
   const rng = seedRng(seed);
-  const ice = SNOW_ANIMALS.includes(animal) || options.floor === 'ice';
-  // The sand (52, section 2): from the game's own seeded randomness, never
-  // where the sprite starts (the box's middle). None on ice: ice wins.
-  const sand = options.floor === 'sand' && !ice ? placeSand(rng, hudTier) : undefined;
+  const ground = groundFor(animal, options.floor, options.weather);
+  const ice = ground.ice;
+  // The sand (52, section 2; clumps: 53, section 8): from the game's own
+  // seeded randomness, never where the sprite starts (the box's middle).
+  // None on ice (ice wins), nor in snow (its patches replace the sand).
+  const sand = ground.sand ? placeSand(rng, hudTier) : undefined;
   return {
     animal,
     level: Math.max(1, rank) as Level,
@@ -253,8 +318,10 @@ export function newDodge(
     sandbags: options.sandbags ?? false,
     vel: { x: 0, y: 0 },
     ice,
-    ...(options.floor === 'hot' ? { hot: true as const } : {}),
+    ...(ground.hot ? { hot: true as const } : {}),
     ...(sand ? { sand } : {}),
+    // The weather (53, section 9), from its own stream.
+    ...(ground.weather ? startWeather(ground.weather, hudTier, ice, seed) : {}),
     friction: D.ice.friction * (options.grip ? D.ice.grip : 1),
     eagle: version,
     overlapChance,
@@ -366,29 +433,52 @@ export const onSand = (s: DodgeState): boolean =>
 /** Whether a sprung bear trap has the sprite slowed now. */
 export const slowed = (s: DodgeState): boolean => s.time < s.slowUntil;
 
+/** Whether the sprite is on one of snow's snow patches now (53, section 9.3). */
+export const onSnow = (s: DodgeState): boolean =>
+  !!s.snowCells?.length && onCellsAt(effectiveBox(s), s.snowCells, s.pos);
+
+/** Whether the sprite is on one of snow's ice patches now (53, section 9.3). */
+export const onIcePatch = (s: DodgeState): boolean =>
+  !!s.iceCells?.length && onCellsAt(effectiveBox(s), s.iceCells, s.pos);
+
 /**
  * Whether the sprite slides on ice now (23-minigames-final.md, section
- * 9.4): the snow animals' whole box, or inside one of Freeagle's oil puddles.
+ * 9.4): the snow animals' (or an icy biome's) whole box, snow's ice patches
+ * (53, section 9.3), or inside one of Freeagle's oil puddles. What's on top
+ * wins: an oil puddle slides anywhere, and a snow patch on ice doesn't.
  */
 export function onIce(s: DodgeState): boolean {
-  if (s.ice) return true;
+  if (s.ice && !s.snowCells?.length) return true;
   const w = worldOf(s, 0, [...s.rng] as RngState, { next: s.nextId });
-  return s.parts.some((p) =>
+  const oil = s.parts.some((p) =>
     rulesFor(p)
       .slippery?.(p, w)
       .some((sh) => touches(sh, s.pos, 0)),
   );
+  if (oil) return true;
+  if (onSnow(s)) return false;
+  return s.ice || onIcePatch(s);
 }
 
-/** Any push on the sprite now (Wing Gust), in units a second. */
-function pushNow(s: DodgeState): Point {
+/**
+ * Whether the rain has the floor slick here now (53, sections 9.1 and 9.6):
+ * everywhere but on sand (it stays slow and isn't slick).
+ */
+export const rainSlick = (s: DodgeState): boolean => s.weather === 'rain' && !onSand(s);
+
+/**
+ * Any push on the sprite now (Wing Gust, and the wind's gusts: 53, section
+ * 9.2), in units a second. `top`: the sprite's top speed now, which caps the
+ * wind's part.
+ */
+function pushNow(s: DodgeState, top: number): Point {
   const w = worldOf(s, 0, [...s.rng] as RngState, { next: s.nextId });
   return s.parts.reduce(
     (acc, p) => {
       const v = rulesFor(p).push?.(p, w);
       return v ? { x: acc.x + v.x, y: acc.y + v.y } : acc;
     },
-    { x: 0, y: 0 },
+    windPush(s, top),
   );
 }
 
@@ -668,6 +758,14 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
   // The box moves to its size; the sprite moves (slower in honey, a trap or
   // on sand), stays inside, and keeps out of holes and the Ant Hill.
   s.box = boxAt(s.boxMove, s.time);
+  // The weather moves on (53, section 9): the wind's gusts and lulls, and
+  // the sun spots coming and going, from the weather's own stream.
+  if (s.wxRng && (s.wind || s.sun)) {
+    const wx = [...s.wxRng] as RngState;
+    s.wxRng = wx;
+    if (s.wind) s.wind = windAt(s.wind, s.time, wx);
+    if (s.sun) s.sun = sunAt(s.sun, s.time, effectiveBox(s), s.pos, wx, blocksNow(s));
+  }
   const len = Math.hypot(input.x, input.y);
   const dir = len > 1 ? { x: input.x / len, y: input.y / len } : input;
   const icy = onIce(s);
@@ -678,29 +776,36 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
     (inHoney(s) ? D.honey.slow : 1) *
     (slowed(s) ? D.gun.traps.slow : 1) *
     (s.hot ? D.hot.speed : 1) *
-    // Sand slows it; ice wins over sand (the Freeagle's oil puddles).
+    // Sand and snow slow it; ice wins over sand (the Freeagle's oil puddles).
     (!icy && onSand(s) ? D.sand.speed : 1) *
+    (!icy && onSnow(s) ? WX.snow.speed : 1) *
+    // A heat wave tires it; a sun spot's burst speeds it up (53, section 9.4).
+    heatSpeed(s) *
     (1 + (s.faster?.[s.active] ?? 0));
+  // How much it slides: all of ice's on ice, part of it in the rain (53, section 9.1).
+  const slide = icy ? 1 : rainSlick(s) ? WX.rain.slide : 0;
   // On ice the sprite speeds up and slides (section 9.4); elsewhere it goes where it's steered.
   let vel: Point;
   if (hot) {
     s = steerHot(s, dir, len);
     const pace = top * (s.time < (s.burstUntil ?? -1) ? D.hot.burst : 1);
     vel = s.heading ? { x: s.heading.x * pace, y: s.heading.y * pace } : { x: 0, y: 0 };
-  } else if (icy) {
+  } else if (slide > 0) {
+    // Less slide: it speeds up and slows down faster, by the same share.
     if (len > 0.01) {
-      const v = { x: s.vel.x + dir.x * D.ice.accel * dt, y: s.vel.y + dir.y * D.ice.accel * dt };
+      const accel = (D.ice.accel / slide) * dt;
+      const v = { x: s.vel.x + dir.x * accel, y: s.vel.y + dir.y * accel };
       const most = top * Math.min(1, len);
       const speed = Math.hypot(v.x, v.y);
       vel = speed > most ? { x: (v.x / speed) * most, y: (v.y / speed) * most } : v;
     } else {
-      const f = Math.exp(-s.friction * dt);
+      const f = Math.exp(-(s.friction / slide) * dt);
       vel = { x: s.vel.x * f, y: s.vel.y * f };
     }
   } else {
     vel = { x: dir.x * top, y: dir.y * top };
   }
-  const push = pushNow(s);
+  const push = pushNow(s, top);
   const want = { x: s.pos.x + (vel.x + push.x) * dt, y: s.pos.y + (vel.y + push.y) * dt };
   s.pos = keepOut(want, effectiveBox(s), blocksNow(s));
   const stopX = Math.abs(s.pos.x - want.x) > 1e-6;
@@ -720,6 +825,8 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
     if (stopY) vel = { ...vel, y: 0 };
   }
   s.vel = vel;
+  // A sun spot under the sprite is taken (53, section 9.4).
+  if (s.sun?.spots.length) s.sun = takeSun(s.sun, s.time, s.pos);
 
   // The next attack, when it's due.
   s = schedule(s, rng);

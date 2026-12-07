@@ -1,8 +1,8 @@
 /**
  * Dodge's sand, drawn and passed along (52-gallery-dodge-biome-games-and-muffin.md,
  * section 2): sand in the Painted Hills and the High Desert, SAND in MORE
- * SETTINGS, the pop-up's line, and the cells in the tile's tan with a darker
- * edge.
+ * SETTINGS, the pop-up's line, and (53-dec-7-fixes-games-and-dodge-weather.md,
+ * section 8) the cells as one smooth shape in the spotted tile, no outline.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -71,28 +71,35 @@ describe('52 section 2: where there’s sand', () => {
   });
 });
 
-describe('52 section 2: the look', () => {
-  it('the tier’s cells, each the sand tile at one pixel a unit', () => {
+describe('52 section 2 and 53 section 8: the look', () => {
+  it('the tier’s cells as one shape, filled with the sand tile at one pixel a unit', () => {
     for (const tier of [1, 3, 5] as const) {
       const html = dodge('sand', tier);
-      expect(html.split('data-sand-cell=').length - 1).toBe(S.cells[tier]);
+      expect(html.split('data-patch="sand"').length - 1).toBe(1);
+      expect(html).toContain(`data-cells="${S.cells[tier]}"`);
       expect(html).toContain('minigames/dodge/sand.png');
-      expect(html).toContain('background-size:32px 32px');
+      // The tile repeats every 32 units, from the box's corner.
+      expect(html).toMatch(/<pattern[^>]*patternUnits="userSpaceOnUse"[^>]*width="32" height="32"/);
     }
     // No sand on other floors.
     for (const floor of ['normal', 'ice', 'hot', 'auto']) {
-      expect(dodge(floor)).not.toContain('data-sand-cell');
+      expect(dodge(floor)).not.toContain('data-patch');
     }
     // The snow animals stand on ice.
-    expect(dodge('sand', 2, 'snowgirl')).not.toContain('data-sand-cell');
+    expect(dodge('sand', 2, 'snowgirl')).not.toContain('data-patch');
   });
 
-  it('a 1-unit darker edge, pixelated; the puffs are drawn in code', () => {
+  it('smooth: no edge or outline, the tile pixelated; the puffs are drawn in code', () => {
     const rule = (sel: string) => dodgeCss.match(new RegExp(`\\${sel} \\{[^}]+\\}`))?.[0] ?? '';
-    expect(rule('.sand')).toContain('inset 0 0 0 1px');
-    expect(rule('.sand')).toContain('pixelated');
+    expect(dodgeCss).not.toContain('inset 0 0 0 1px');
+    expect(rule('.tile')).toContain('pixelated');
+    const html = dodge('sand', 3);
+    const path = html.match(/<path[^>]*data-patch="sand"[^>]*>/)?.[0] ?? '';
+    expect(path).not.toContain('stroke');
+    // Its corners are rounded: arcs in the shape.
+    expect(path).toMatch(/A\d/);
     expect(rule('.puff')).toContain('border-radius: 50%');
     // Standing still at the start: no puffs yet.
-    expect(dodge('sand', 2)).not.toContain('data-puff');
+    expect(html).not.toContain('data-puff');
   });
 });

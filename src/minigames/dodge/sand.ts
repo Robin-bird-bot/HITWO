@@ -1,23 +1,30 @@
 /**
- * Dodge's sand floor (52-gallery-dodge-biome-games-and-muffin.md, section 2):
- * in the Painted Hills and the High Desert, a few cells of a 6 × 6 grid over
- * the box are sand, and the sprite moves slower on them.
+ * Dodge's floor patches: the sand (52-gallery-dodge-biome-games-and-muffin.md,
+ * section 2; spotted, smooth and in clumps since
+ * 53-dec-7-fixes-games-and-dodge-weather.md, section 8), and snow's ice and
+ * snow patches (53, section 9.3), which are placed and drawn the same way.
  *
  * - **The grid** is kept as fractions of the box: a cell is a column and a
  *   row, and where it is comes from the box as it is now, so the patches
  *   stretch with the box (the Sword Bear's shrink, the Woods Monster's).
- * - **The sand** is placed at the start, seeded: the tier's count, never a
- *   cell the sprite starts in (the box's middle, where four cells meet, so
- *   all four stay clear), and never three in a row across or down.
- * - **On sand** the sprite's middle decides.
- * - **The demo bot** goes around sand when it can: the cheapest way through
- *   the grid (a sand cell costs several clear ones), cutting corners where
- *   the straight line misses the sand.
+ * - **Clumps** (53, section 8), seeded: a few seed cells, then each next cell
+ *   is a free neighbour of a patch cell most of the time (else a new seed),
+ *   until the count. Never a cell the sprite starts in (the box's middle,
+ *   where four cells meet, so all four stay clear), and never a whole row or
+ *   column (with the other patches counted in), so there's always a clear way
+ *   across.
+ * - **The look:** one smooth shape, no cell edges: the cells of a clump join,
+ *   and a corner is rounded wherever both neighbours on that corner aren't
+ *   patch (`patchPath`).
+ * - **On a patch** the sprite's middle decides.
+ * - **The demo bot** goes around slow patches when it can: the cheapest way
+ *   through the grid (a patch cell costs several clear ones), cutting
+ *   corners where the straight line misses them.
  *
  * A cell is a number: row × grid + column. Scene units.
  */
 import { BALANCE } from '../../config/balance';
-import { shuffle } from '../../engine/rng';
+import { nextFloat, pick } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { edges, type Box } from './geometry';
 import type { Point } from './shapes';
@@ -32,6 +39,10 @@ const colOf = (cell: number) => cell % SAND_GRID;
 const rowOf = (cell: number) => Math.floor(cell / SAND_GRID);
 const cellAt = (col: number, row: number) => row * SAND_GRID + col;
 const inGrid = (n: number) => n >= 0 && n < SAND_GRID;
+const ALL_CELLS = Array.from({ length: SAND_GRID * SAND_GRID }, (_, i) => i);
+
+/** Where the sprite starts, as fractions of the box: its middle. */
+export const START: Point = { x: 0.5, y: 0.5 };
 
 /** The columns (or rows) a fraction of the box touches: one, or two on a line between them. */
 function linesAt(f: number): number[] {
@@ -46,34 +57,84 @@ export function cellsTouching(f: Point): number[] {
   return linesAt(f.y).flatMap((row) => linesAt(f.x).map((col) => cellAt(col, row)));
 }
 
-/** Whether adding `cell` would make three sand cells in a row, across or down. */
-export function makesThree(sand: ReadonlySet<number>, cell: number): boolean {
+/** The cells beside a cell (above, right, below and left), those in the grid. */
+export function besideCells(cell: number): number[] {
   const col = colOf(cell);
   const row = rowOf(cell);
-  const has = (c: number, r: number) =>
-    inGrid(c) && inGrid(r) && (sand.has(cellAt(c, r)) || (c === col && r === row));
-  for (let k = -2; k <= 0; k++) {
-    if ([0, 1, 2].every((i) => has(col + k + i, row))) return true;
-    if ([0, 1, 2].every((i) => has(col, row + k + i))) return true;
-  }
-  return false;
+  return (
+    [
+      [col, row - 1],
+      [col + 1, row],
+      [col, row + 1],
+      [col - 1, row],
+    ] as const
+  )
+    .filter(([c, r]) => inGrid(c) && inGrid(r))
+    .map(([c, r]) => cellAt(c, r));
+}
+
+/** Whether `cells` with `cell` added cover a whole row or a whole column. */
+export function fillsLine(cells: ReadonlySet<number>, cell: number): boolean {
+  const has = (c: number) => c === cell || cells.has(c);
+  const line = Array.from({ length: SAND_GRID }, (_, i) => i);
+  return (
+    line.every((col) => has(cellAt(col, rowOf(cell)))) ||
+    line.every((row) => has(cellAt(colOf(cell), row)))
+  );
 }
 
 /**
- * The sand at the start: the tier's count, seeded, never a cell the sprite
- * starts in (`start`, as fractions of the box) and never three in a row.
+ * Patches in clumps (53, section 8), seeded: `seeds` cells first, then each
+ * next cell is a free neighbour of a patch cell `grow` of the time (else a
+ * new seed), until there are `want`. Never a `blocked` cell or one of
+ * `others` (the other patches), and never a whole row or column, the
+ * others counted in. Fewer only if nothing is free.
  */
-export function placeSand(rng: RngState, tier: Tier, start: Point = { x: 0.5, y: 0.5 }): number[] {
-  const want = S.cells[tier];
-  const startCells = new Set(cellsTouching(start));
-  const sand = new Set<number>();
-  const all = Array.from({ length: SAND_GRID * SAND_GRID }, (_, i) => i);
-  for (const cell of shuffle(rng, all)) {
-    if (sand.size >= want) break;
-    if (startCells.has(cell) || makesThree(sand, cell)) continue;
-    sand.add(cell);
+export function placeClumps(
+  rng: RngState,
+  want: number,
+  seeds: number,
+  blocked: ReadonlySet<number>,
+  others: ReadonlySet<number> = new Set(),
+  grow: number = S.grow,
+): number[] {
+  const cells = new Set<number>();
+  const ok = (c: number) =>
+    !blocked.has(c) &&
+    !others.has(c) &&
+    !cells.has(c) &&
+    !fillsLine(new Set([...cells, ...others]), c);
+  const seed = (): boolean => {
+    const free = ALL_CELLS.filter(ok);
+    if (!free.length) return false;
+    cells.add(pick(rng, free));
+    return true;
+  };
+  for (let i = 0; i < Math.min(seeds, want); i++) if (!seed()) break;
+  while (cells.size < want) {
+    if (cells.size && nextFloat(rng) < grow) {
+      const edge = [...new Set([...cells].sort((a, b) => a - b).flatMap(besideCells))].filter(ok);
+      if (edge.length) {
+        cells.add(pick(rng, edge));
+        continue;
+      }
+    }
+    if (!seed()) break;
   }
-  return [...sand].sort((a, b) => a - b);
+  return [...cells].sort((a, b) => a - b);
+}
+
+/** The cells the sprite starts in (where four cells meet): no patch there. */
+export const startCells = (start: Point = START): ReadonlySet<number> =>
+  new Set(cellsTouching(start));
+
+/**
+ * The sand at the start: the tier's count in clumps, seeded, never a cell the
+ * sprite starts in (`start`, as fractions of the box) and never a whole row
+ * or column.
+ */
+export function placeSand(rng: RngState, tier: Tier, start: Point = START): number[] {
+  return placeClumps(rng, S.cells[tier], S.seeds[tier], startCells(start));
 }
 
 /** A cell's rectangle in the box as it is now (top left, width and height). */
@@ -95,9 +156,79 @@ export function cellOf(box: Box, p: Point): number {
   return cellAt(line(p.x, e.left, box.w), line(p.y, e.top, box.h));
 }
 
+/** Whether a point is on one of these cells (sand, ice or snow). */
+export const onCellsAt = (box: Box, cells: readonly number[], p: Point): boolean =>
+  cells.length > 0 && cells.includes(cellOf(box, p));
+
 /** Whether a point is on sand. */
-export const onSandAt = (box: Box, sand: readonly number[], p: Point): boolean =>
-  sand.length > 0 && sand.includes(cellOf(box, p));
+export const onSandAt = onCellsAt;
+
+/**
+ * Which corners of a cell are rounded (53, section 8): each where both
+ * neighbours on that corner aren't in `cells` (the box's edge counts as
+ * not). Top left, top right, bottom right, bottom left.
+ */
+export function roundCorners(
+  cells: ReadonlySet<number>,
+  cell: number,
+): [boolean, boolean, boolean, boolean] {
+  const col = colOf(cell);
+  const row = rowOf(cell);
+  const has = (c: number, r: number) => inGrid(c) && inGrid(r) && cells.has(cellAt(c, r));
+  const up = has(col, row - 1);
+  const right = has(col + 1, row);
+  const down = has(col, row + 1);
+  const left = has(col - 1, row);
+  return [!up && !left, !up && !right, !down && !right, !down && !left];
+}
+
+/** A hair (scene units) each cell reaches into a neighbour, so joined cells show no seam. */
+const SEAM = 0.05;
+
+/**
+ * The patches as one smooth shape (53, section 8): an SVG path in scene
+ * units, in the box as it is now. Each cell is a rectangle, its corners
+ * rounded by `round` of a cell where `roundCorners` says, all wound the same
+ * way, so filled together they make one shape with no inner edges.
+ */
+export function patchPath(box: Box, cells: readonly number[], round: number = S.round): string {
+  const set = new Set(cells);
+  const n = (v: number) => String(Math.round(v * 100) / 100);
+  return cells
+    .map((cell) => {
+      const r = sandCellRect(box, cell);
+      const rad = round * Math.min(r.w, r.h);
+      const [tl, tr, br, bl] = roundCorners(set, cell).map((on) => (on ? rad : 0)) as [
+        number,
+        number,
+        number,
+        number,
+      ];
+      const col = colOf(cell);
+      const row = rowOf(cell);
+      const near = (c: number, rr: number) =>
+        inGrid(c) && inGrid(rr) && set.has(cellAt(c, rr)) ? SEAM : 0;
+      const x0 = r.x - near(col - 1, row);
+      const x1 = r.x + r.w + near(col + 1, row);
+      const y0 = r.y - near(col, row - 1);
+      const y1 = r.y + r.h + near(col, row + 1);
+      const to = (x: number, y: number, a: number) =>
+        a > 0 ? `A${n(a)} ${n(a)} 0 0 1 ${n(x)} ${n(y)}` : `L${n(x)} ${n(y)}`;
+      return [
+        `M${n(x0 + tl)} ${n(y0)}`,
+        `L${n(x1 - tr)} ${n(y0)}`,
+        to(x1, y0 + tr, tr),
+        `L${n(x1)} ${n(y1 - br)}`,
+        to(x1 - br, y1, br),
+        `L${n(x0 + bl)} ${n(y1)}`,
+        to(x0, y1 - bl, bl),
+        `L${n(x0)} ${n(y0 + tl)}`,
+        to(x0 + tl, y0, tl),
+        'Z',
+      ].join('');
+    })
+    .join('');
+}
 
 /** A cell's middle, in the box as it is now. */
 function middle(box: Box, cell: number): Point {
@@ -147,9 +278,9 @@ function cheapestPath(box: Box, sand: ReadonlySet<number>, a: number, b: number)
 
 /**
  * Where the demo bot heads next on its way from `from` to `to`: straight
- * there if the line misses the sand (the cells it starts and ends in don't
- * count), or else the farthest cell along the cheapest way that it can see
- * in a straight line.
+ * there if the line misses the slow cells (the cells it starts and ends in
+ * don't count), or else the farthest cell along the cheapest way that it
+ * can see in a straight line.
  */
 export function sandWaypoint(box: Box, sand: readonly number[], from: Point, to: Point): Point {
   if (!sand.length) return to;

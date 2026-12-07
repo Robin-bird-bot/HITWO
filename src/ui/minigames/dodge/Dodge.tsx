@@ -30,12 +30,14 @@ import {
   effectiveBox,
   hitShapes,
   isDodgeFloor,
+  isDodgeWeather,
   joystickVector,
   keysToVector,
   newDodge,
   nextInLine,
   onIce,
   onSand,
+  rainSlick,
   slowed,
   result,
   step,
@@ -49,7 +51,6 @@ import {
 } from '../../../minigames/dodge/logic';
 import { dodgeLevelPick } from '../../../minigames/catalog';
 import { dodgeBot } from '../../../minigames/dodge/bot';
-import { sandCellRect } from '../../../minigames/dodge/sand';
 import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { TIER_LABELS, type MinigameHiker, type MinigameSettings } from '../../../minigames/types';
@@ -58,6 +59,9 @@ import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
 import ui from '../gpsUi.module.css';
+import { Floor } from './Floor';
+import { WindChip } from './WindChip';
+import { boosted } from '../../../minigames/dodge/weather';
 import { Hitboxes } from './Hitboxes';
 import { PartsLayer } from './parts/drawParts';
 import { art, type DrawCtx } from './parts/drawTypes';
@@ -69,17 +73,11 @@ import styles from './Dodge.module.css';
 import { stripOrder } from '../quick/strip';
 import { HOT_FLOOR_PX, HOT_FLOOR_TILE } from '../shell/magma';
 
-/**
- * The sand (52-gallery-dodge-biome-games-and-muffin.md, section 2): one
- * seamless 32 × 32 tile (`tools/art/dec6/sand.py`), one tile pixel to a scene
- * unit, in real color like the hot floor. TODO(wyatt): a greens version if
- * the tan looks out of place.
- */
-const SAND_TILE = art('sand.png');
-const SAND_PX = 32;
-
 /** The Floor pick, when it names a floor ('auto' leaves it to the animal). */
 const floorOf = (v: string) => (isDodgeFloor(v) ? { floor: v } : {});
+
+/** The Weather pick (53, section 9): the day's in a run, MORE SETTINGS' in the Gallery. */
+const weatherOf = (v: string) => (isDodgeWeather(v) ? { weather: v } : {});
 
 const D = BALANCE.minigames.dodge;
 const FIXED = 1 / 120;
@@ -140,6 +138,8 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
         // The floor (47, section 9.2; sand: 52, section 2): from the biome in a
         // run, or the testing tab's Floor.
         ...floorOf(pickOf(settings, 'floor')),
+        // The weather on top of it (53, section 9).
+        ...weatherOf(pickOf(settings, 'weather')),
         // The testing tab's Version (the Eagle only): Auto follows the level.
         eagleVersion: (EAGLE_VERSIONS as readonly string[]).includes(
           pickOf(settings, 'eagleVersion'),
@@ -279,11 +279,15 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
   const safe = game.safeFor > 0;
   // Sliding on ice: marks trail the sprite while it moves.
   const slideSpeed = Math.hypot(game.vel.x, game.vel.y) || 1;
-  const sliding = slideSpeed > 8 && onIce(game);
+  const sliding = slideSpeed > 8 && (onIce(game) || rainSlick(game));
   // The hot floor (48, section 6.2): a turn's burst leaves a short trail of heat.
   const bursting = !!game.hot && game.time < (game.burstUntil ?? -1) && slideSpeed > 8;
   // On sand (52, section 2): small puffs behind the sprite while it moves.
   const puffing = slideSpeed > 4 && !onIce(game) && onSand(game);
+  // A heat wave (53, section 9.4): a sun spot's burst leaves a gold trail; a sweat drop now and then.
+  const golden = boosted(game) && slideSpeed > 4;
+  const H = D.weather.heat;
+  const sweat = game.weather === 'heatwave' ? (game.time % H.sweatEverySec) / H.sweatSec : 1;
   const recentHit = game.lastHit && game.time - game.lastHit.at < 0.7 ? game.lastHit : null;
   const beeFrame = Math.floor(game.time / D.bees.frameSec) % 2 === 0 ? 'bee-1.png' : 'bee-2.png';
   const ctx: DrawCtx = {
@@ -358,27 +362,8 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
           }}
         >
           <div className={styles.inside} style={{ left: -boxLeft, top: -boxTop }}>
-            {/* The sand's cells, where the box is now: they stretch with it. */}
-            {game.sand?.map((cell) => {
-              const r = sandCellRect(box, cell);
-              return (
-                <span
-                  key={cell}
-                  className={styles.sand}
-                  data-sand-cell={cell}
-                  style={{
-                    left: r.x,
-                    top: r.y,
-                    width: r.w,
-                    height: r.h,
-                    backgroundImage: `url(${SAND_TILE})`,
-                    backgroundSize: `${SAND_PX}px ${SAND_PX}px`,
-                    // One sheet of sand under the box, seen through each cell.
-                    backgroundPosition: `${boxLeft - r.x}px ${boxTop - r.y}px`,
-                  }}
-                />
-              );
-            })}
+            {/* The sand, where the box is now: one smooth shape that stretches with it. */}
+            <Floor game={game} box={box} seed={seed} reduced={reduced} />
             <svg className={styles.svg} viewBox="0 0 320 240" aria-hidden="true">
               <PartsLayer parts={game.parts} layer="svg" ctx={ctx} />
             </svg>
@@ -421,6 +406,19 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
                   />
                 );
               })}
+            {golden &&
+              [1, 2, 3, 4].map((k) => (
+                <span
+                  key={k}
+                  className={styles.gold}
+                  data-gold
+                  style={{
+                    left: game.pos.x - (game.vel.x / slideSpeed) * k * 3 - 1,
+                    top: game.pos.y + 2 - (game.vel.y / slideSpeed) * k * 3,
+                    opacity: 0.9 - k * 0.18,
+                  }}
+                />
+              ))}
             {bursting &&
               [1, 2, 3, 4].map((k) => (
                 <span
@@ -442,6 +440,17 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
               draggable={false}
               style={{ left: game.pos.x - 5, top: game.pos.y - 6 }}
             />
+            {sweat < 1 && (
+              <span
+                className={styles.sweat}
+                data-sweat
+                style={{
+                  left: game.pos.x + 4,
+                  top: game.pos.y - 9 + (reduced ? 0 : sweat * 3),
+                  opacity: 1 - sweat * sweat,
+                }}
+              />
+            )}
             {slowed(game) && (
               <span
                 className={styles.slowRing}
@@ -475,6 +484,16 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
           </div>
         </div>
         <PartsLayer parts={game.parts} layer="outside" ctx={ctx} />
+        {/* The wind chip, just outside the box's top edge, under the attacker (53, section 9.2). */}
+        {game.wind && (
+          <WindChip
+            wind={game.wind}
+            time={game.time}
+            x={box.cx}
+            bottom={boxTop}
+            reduced={reduced}
+          />
+        )}
         {recentHit && (
           <span
             className={styles.hitText}

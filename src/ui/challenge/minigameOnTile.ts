@@ -92,6 +92,8 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
       ...(card.minigame.game === 'dodge' && floorFor(state.section.biome)
         ? { floor: floorFor(state.section.biome)! }
         : {}),
+      // And the day's weather on top of it (53, section 9).
+      ...(card.minigame.game === 'dodge' ? { weather: state.weather.today } : {}),
       // An opportunity's resource prizes come from this biome's resources (47, section 5.4).
       ...(opportunity ? { resources: biomeResourceIds(state).join(',') } : {}),
       // Citro Tub's extra picks are paid from the party purse (48, section 6.12).
