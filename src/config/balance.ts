@@ -6769,6 +6769,63 @@ export const BALANCE = {
         r: 4,
         knock: { dist: 28, sec: 0.3, hop: 110 },
       },
+      /**
+       * Rocks to throw (52, section 6), from Tier II: E throws one on an arc
+       * through the pointer when it's within `range`, else as far as it goes
+       * toward it; unlimited, one every `cooldownSec`. A throw flies at about
+       * `speed` (units a second; never quicker than `minSec` to the aim) under
+       * its own `gravity`, a rock `r` units round. A wall stops it and it
+       * drops down the wall; it's gone after `fallSec` or in the lava. With
+       * no pointer over the scene yet, E throws up and ahead, `noAim` of the
+       * range each way.
+       * TODO(wyatt): 52, section 6: the range [140] and the cooldown [0.8] s
+       * are the spec's; the rest are Claude's.
+       */
+      throwing: {
+        fromTier: 2,
+        range: 140,
+        cooldownSec: 0.8,
+        speed: 220,
+        minSec: 0.25,
+        gravity: 360,
+        r: 2,
+        fallSec: 3,
+        noAim: 0.7,
+      },
+      /**
+       * Things to throw rocks at (52, section 6): bats flap left and right at
+       * a set height (`bats` of them, one in each even slice of the climb's
+       * `band`, within the middle `jitter` of it, the same for every
+       * hiker); embers float up from the lava toward the hiker (1 every
+       * `emberSec`); crows dive from the rim (`crow.top`) toward the hiker
+       * (1 every `crowSec`). The first ember or crow comes after
+       * `firstShare` of its wait. Each has `health` (a rock hit takes 1; at
+       * 0 it poofs away). Touching one knocks the hiker like an erupting
+       * rock, and the foes there rest `restSec` (no more touches till then;
+       * ones that come after keep moving). They're `r` units round; ones the
+       * lava reaches are gone.
+       * TODO(wyatt): 52, section 6: the counts, waits and health are the
+       * spec's table; the speeds, sizes, band and rest are Claude's.
+       */
+      foes: {
+        tiers: {
+          1: { bats: 0, emberSec: 0, crowSec: 0, health: 1 },
+          2: { bats: 2, emberSec: 0, crowSec: 0, health: 1 },
+          3: { bats: 3, emberSec: 12, crowSec: 0, health: 1 },
+          4: { bats: 3, emberSec: 10, crowSec: 14, health: 2 },
+          5: { bats: 4, emberSec: 8, crowSec: 10, health: 3 },
+        } as Readonly<
+          Record<MgTier, { bats: number; emberSec: number; crowSec: number; health: number }>
+        >,
+        r: 5,
+        bat: { speed: 34, band: [0.15, 0.9] as const, jitter: 0.5 },
+        ember: { speed: 34 },
+        crow: { speed: 32, top: -20 },
+        firstShare: 0.5,
+        restSec: 0.8,
+        /** A poof shows this long. */
+        poofSec: 0.4,
+      },
       /** A jump pressed a moment early, or a moment after leaving a ledge, still counts. */
       bufferSec: 0.12,
       coyoteSec: 0.08,

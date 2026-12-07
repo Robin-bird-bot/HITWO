@@ -3,15 +3,44 @@
  * reach, runs under its near end, and jumps; in the air it steers onto it.
  * Before a spiked ledge it waits under it until the spikes will be in when
  * it lands. It doesn't look out for rocks.
+ *
+ * From Tier II (52, section 6) it throws at the nearest bat, ember or crow
+ * in range whenever it can, aiming where the foe will be when the rock gets
+ * there.
  */
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { BALANCE } from '../../config/balance';
 import { playing } from '../quick/turns';
-import { ledgeThere, ledgeX, spikesOut, type FloorIsLavaState } from './logic';
+import {
+  canThrow,
+  foeVelocity,
+  handOf,
+  ledgeThere,
+  ledgeX,
+  spikesOut,
+  throwToward,
+  type FloorIsLavaState,
+} from './logic';
 
 const FL = BALANCE.minigames.floorIsLava;
-export type LavaAction = { dir: number } | 'jump';
+export type LavaAction = { dir: number } | 'jump' | { throw: { x: number; y: number } };
+
+/** Where to throw now: at the nearest foe in range, led by its speed; or nowhere. */
+export function aimAt(s: FloorIsLavaState): { x: number; y: number } | null {
+  const hand = handOf(s);
+  let best: { x: number; y: number } | null = null;
+  let bestD = Infinity;
+  for (const f of s.foes) {
+    const d = Math.hypot(f.x - hand.x, f.y - hand.y);
+    if (d > FL.throwing.range || d >= bestD) continue;
+    const v = foeVelocity(s, f);
+    const sec = throwToward(s, f).sec;
+    best = { x: f.x + v.vx * sec, y: f.y + v.vy * sec };
+    bestD = d;
+  }
+  return best;
+}
 
 export function floorIsLavaBot(
   s: FloorIsLavaState,
@@ -19,6 +48,11 @@ export function floorIsLavaBot(
   rng: RngState,
 ): LavaAction | null {
   if (s.over || !playing(s.turns) || s.stage !== 'climb') return null;
+  // A foe in range: throw at it.
+  if (canThrow(s)) {
+    const aim = aimAt(s);
+    if (aim) return { throw: aim };
+  }
   // The target: the lowest ledge clearly above the feet, within a jump. In
   // the air it keeps the one it jumped for.
   const reachUp = (FL.jumpV * FL.jumpV) / (2 * FL.gravity) - 6;

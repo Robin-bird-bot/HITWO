@@ -5,6 +5,7 @@
  * The lava itself is Wyatt's magma (section 9, `MagmaPattern`).
  */
 import { asset } from '../../../config/assets';
+import { BALANCE } from '../../../config/balance';
 import { g } from '../../../minigames/greens';
 import { MAGMA } from '../../../minigames/palette';
 import type { PixelColors } from '../shell/pixelSprites';
@@ -27,6 +28,14 @@ export const LAVA_ART = {
 export const SHAFT = { w: 320, h: 180 } as const;
 export const RIM = { x: 10, w: 300, h: 64, line: 62 } as const;
 export const HEAT = { x: 10, w: 300, h: 40, up: 38 } as const;
+
+/** Where the world's view starts on screen (under the HUD), and how tall it is. */
+export const TOP = 22;
+const VIEW = 172;
+
+/** The camera (world y at the view's top), a whole unit at a time so the pixel art stays crisp. */
+export const camOf = (s: { height: number; y: number }): number =>
+  Math.round(Math.max(-30, Math.min(s.height + 40 - VIEW, s.y - 110)));
 
 /** The climber at half the mock-ups' size: as tall as before, on the logic's 8 × 12. */
 export const CLIMBER_SCALE = 0.5;
@@ -156,4 +165,100 @@ export function jumpTrail(x: number, y: number, vx: number, vy: number): Px[] {
     x: Math.round(x + ux * (8 + k * 5)),
     y: Math.round(y + uy * (8 + k * 5)),
   }));
+}
+
+/**
+ * The things to throw rocks at (52, section 6; mock-up
+ * `docs/mockups/dec6-evening/floor-is-lava.png`), at the climber's half
+ * size: a bat flapping (wings up, wings down), an ember, a diving crow.
+ */
+export const BAT_UP: readonly string[] = [
+  'a.........a',
+  'aa..a.a..aa',
+  'aaa.aaa.aaa',
+  '.aaababaaa.',
+  '...aaaaa...',
+  '....a.a....',
+];
+export const BAT_DOWN: readonly string[] = [
+  '....a.a....',
+  '...aaaaa...',
+  '.aaababaaa.',
+  'aaaaaaaaaaa',
+  'aa..aaa..aa',
+  'a.........a',
+];
+export const BAT_COLORS: PixelColors = { a: g(1), b: g(9) };
+
+export const EMBER: readonly string[] = [
+  '..aaa..',
+  '.abbba.',
+  'abbcbba',
+  'abcccba',
+  'abbcbba',
+  '.abbba.',
+  '..aaa..',
+];
+export const EMBER_COLORS: PixelColors = { a: g(1), b: MAGMA.orange, c: MAGMA.yellow };
+
+export const CROW: readonly string[] = [
+  'aa.......aa',
+  '.aaa...aaa.',
+  '..aaaaaaa..',
+  '...aaaaa...',
+  '....aba....',
+  '....aaa....',
+  '.....c.....',
+];
+export const CROW_COLORS: PixelColors = { a: g(0), b: g(9), c: g(6) };
+
+/** A thrown rock. */
+export const THROWN_ROCK: readonly string[] = ['.aa.', 'abba', 'abba', '.aa.'];
+export const THROWN_ROCK_COLORS: PixelColors = { a: g(1), b: g(3) };
+
+/**
+ * A foe's health pips over its head (52, section 6): `most` 2 × 2 squares,
+ * centered on `x` with their bottom at `y`; the first `health` full, the
+ * rest empty.
+ */
+export function healthPips(
+  x: number,
+  y: number,
+  health: number,
+  most: number,
+): { full: Px[]; empty: Px[] } {
+  const w = most * 3 - 1;
+  const left = Math.round(x - w / 2);
+  const full: Px[] = [];
+  const empty: Px[] = [];
+  for (let k = 0; k < most; k++)
+    (k < health ? full : empty).push({ x: left + k * 3, y: Math.round(y) - 2, w: 2, h: 2 });
+  return { full, empty };
+}
+
+/** A poof where a foe was: six light pixels spreading out over `share` (0 to 1) of its time. */
+export function poofPixels(x: number, y: number, share: number): Px[] {
+  const r = 2 + share * 6;
+  return Array.from({ length: 6 }, (_, k) => ({
+    x: Math.round(x + Math.cos((k * Math.PI) / 3) * r),
+    y: Math.round(y + Math.sin((k * Math.PI) / 3) * r),
+  }));
+}
+
+/**
+ * A thrown rock's trail: three light dots where it was a moment ago
+ * (decorative: none with Reduced Motion). `sy` puts a world y on screen.
+ */
+export function thrownTrail(
+  r: { x: number; y: number; vx: number; vy: number },
+  sy: (y: number) => number,
+): Px[] {
+  const gravity = BALANCE.minigames.floorIsLava.throwing.gravity;
+  return [1, 2, 3].map((k) => {
+    const t = k * 0.04;
+    return {
+      x: Math.round(r.x - r.vx * t),
+      y: Math.round(sy(r.y - r.vy * t + (gravity * t * t) / 2)),
+    };
+  });
 }
