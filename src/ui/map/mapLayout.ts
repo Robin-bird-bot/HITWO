@@ -152,6 +152,24 @@ export function panBy(cam: Camera, dx: number, dy: number, b: Bounds): Camera {
   return clampCamera({ ...cam, x: cam.x - dx / cam.zoom, y: cam.y - dy / cam.zoom }, b);
 }
 
+/**
+ * How far a wheel or touchpad swipe pans the map, in screen pixels. A
+ * sideways swipe pans sideways (and never goes back a page), and Shift
+ * turns a mouse wheel sideways where the browser doesn't already
+ * (53-dec-7, section 1.8). Lines (deltaMode 1) count as 32 pixels.
+ */
+export function wheelPan(e: {
+  deltaX: number;
+  deltaY: number;
+  deltaMode: number;
+  shiftKey: boolean;
+}): { dx: number; dy: number } {
+  const unit = e.deltaMode === 1 ? 32 : 1;
+  const by = (d: number) => (d ? -d * unit : 0);
+  if (e.shiftKey && e.deltaX === 0) return { dx: by(e.deltaY), dy: 0 };
+  return { dx: by(e.deltaX), dy: by(e.deltaY) };
+}
+
 /** Centres the camera on a point, as far as the map's edges allow. */
 export function focusOn(p: Point, zoom: number, b: Bounds): Camera {
   return clampCamera({ x: p.x, y: p.y, zoom }, b);

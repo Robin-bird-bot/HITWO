@@ -13,10 +13,14 @@ import {
   stageToWorld,
   tileCenter,
   visibleRange,
+  wheelPan,
   worldToStage,
   ZOOM,
   zoomAt,
 } from './mapLayout';
+import globalCss from '../../styles/global.css?raw';
+import mapCss from './MapView.module.css?raw';
+import mapViewSource from './MapView.tsx?raw';
 
 const section = generateSection(seedRng(123), { biome: 'meadow', tier: 1 });
 const bounds = mapBounds(section);
@@ -102,5 +106,31 @@ describe('camera', () => {
     expect(visibleRange(top, bounds).top).toBe(0);
     const bottom = clampCamera({ x: 0, y: 99999, zoom: 1 }, bounds);
     expect(visibleRange(bottom, bounds).bottom).toBeCloseTo(1);
+  });
+});
+
+describe('a touchpad swipe over the map (53-dec-7, section 1.8)', () => {
+  const wheel = (deltaX: number, deltaY: number, shiftKey = false, deltaMode = 0) => ({
+    deltaX,
+    deltaY,
+    deltaMode,
+    shiftKey,
+  });
+
+  it('a sideways swipe pans sideways, and Shift turns a mouse wheel sideways', () => {
+    expect(wheelPan(wheel(30, 0))).toEqual({ dx: -30, dy: 0 });
+    expect(wheelPan(wheel(0, 40))).toEqual({ dx: 0, dy: -40 });
+    expect(wheelPan(wheel(0, 40, true))).toEqual({ dx: -40, dy: 0 });
+    // The browser already turned it sideways: kept as it is.
+    expect(wheelPan(wheel(25, 0, true))).toEqual({ dx: -25, dy: 0 });
+    // Lines count as 32 pixels.
+    expect(wheelPan(wheel(0, 2, true, 1))).toEqual({ dx: -64, dy: 0 });
+  });
+
+  it('the page and the map never take a swipe as Back', () => {
+    expect(globalCss).toMatch(/#root \{[^}]*overscroll-behavior: none/);
+    expect(mapCss).toMatch(/\.viewport \{[^}]*overscroll-behavior: none/);
+    expect(mapViewSource).toContain("addEventListener('wheel', onWheel, { passive: false })");
+    expect(mapViewSource).toMatch(/onWheel = \(e: WheelEvent\) => \{\s*e\.preventDefault\(\);/);
   });
 });

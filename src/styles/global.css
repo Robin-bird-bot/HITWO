@@ -11,6 +11,8 @@ body,
   width: 100%;
   height: 100dvh;
   overflow: hidden;
+  /* A sideways touchpad swipe never goes back a page, and nothing bounces (53-dec-7, section 1.8). */
+  overscroll-behavior: none;
 }
 
 body {
