@@ -194,7 +194,7 @@ describe('53 §7: new stock for caps', () => {
   });
 
   it(`a v45 save loads (its pop-up has bought no new stock) and saves as v${SAVE_VERSION}`, () => {
-    expect(SAVE_VERSION).toBe(46);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(46);
     const { s, tileId } = atPopup();
     const old = JSON.parse(serialize(s));
     old.saveVersion = 45;

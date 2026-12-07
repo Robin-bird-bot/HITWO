@@ -932,6 +932,36 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
   }),
 ];
 
+/** The Woods Monster's card (53-dec-7-fixes-games-and-dodge-weather.md, section 17). */
+export const WOODS_MONSTER_ID = 'woods-monster';
+
+/**
+ * The Woods Monster (53, section 17): Dodge's boss, a rare surprise who takes
+ * the place of a challenge nobody has seen yet. He's in no biome's pool (he
+ * isn't in MINIGAME_CHALLENGES, only in CARDS), so only a reveal opens him.
+ * On a tile he plays one tier higher than the card he replaced, with that
+ * card's punishment worked out at his tier (engine/challenges/woodsMonster.ts).
+ * Words: 53-game-text.md, "The Woods Monster".
+ */
+export const WOODS_MONSTER: ChallengeDef = mg({
+  name: 'The Woods Monster',
+  id: WOODS_MONSTER_ID,
+  from: 1,
+  nodes: 'any',
+  game: dodge('monster'),
+  // Only when he opens with no card replaced (the debug panel's list).
+  // TODO(wyatt): Claude's stand-in, 1 injury like the other big Dodge cards.
+  penalty: [P.injury],
+  penaltyText: 'If failed: 1 injury.',
+  text: 'Something big was waiting where the challenge should have been.',
+});
+
+/** His card's line, on his pop-up (`card:woods-monster:line`). */
+export const WOODS_MONSTER_LINE = 'Dodge’s boss, one tier higher than the card it replaced.';
+
+/** What his card says as it turns (`card:woods-monster:reveal`). */
+export const WOODS_MONSTER_REVEAL = 'IT’S THE WOODS MONSTER!';
+
 /** Prepare options a challenge adds to its game's (Gun Bear Attack!'s SKIP IT). */
 export const CHALLENGE_OPTIONS: Readonly<Record<string, readonly Option[]>> = {
   'gun-bear-attack': [SKIP_IT],

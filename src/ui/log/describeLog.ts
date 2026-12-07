@@ -817,6 +817,17 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
           tone: 'challenge',
         });
         break;
+      case 'challengeOpened': {
+        // Only the Woods Monster's opening has a line (53-dec-7, section 17): what he replaced.
+        if (!e.replaced) break;
+        const was = cardName(e.replaced.cardId, e.replaced.version) ?? 'a challenge';
+        lines.push({
+          id: e.id,
+          text: `The Woods Monster was waiting where ${was} should have been.`,
+          tone: 'challenge',
+        });
+        break;
+      }
       case 'revealedCard': {
         const tile = state.section.tiles[e.tileId];
         const where = tile ? tileName(tile) : 'A tile';

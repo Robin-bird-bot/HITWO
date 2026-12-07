@@ -19,10 +19,13 @@
  *   long as none of that game's tiles were seen. Dev mode opens everything.
  * - **Dodge** (52-gallery-dodge-biome-games-and-muffin.md, section 1.3): one
  *   tile, Dodge, plays the creature picked on its page; its versions (every
- *   card's, and the Woods Monster's, whom no card uses) are the Dodge chip's
- *   tiles. Dodge and the Woods Monster open once any Dodge card is open.
+ *   card's, and the Woods Monster's) are the Dodge chip's tiles. Dodge and
+ *   the Woods Monster open once any Dodge card is open; the Woods Monster
+ *   also once he's been met (his card, `woods-monster`, seen; 53-dec-7,
+ *   section 17). His card is only for the trail: he keeps his one tile.
  */
 import { CARDS } from '../content/challenges';
+import { WOODS_MONSTER_ID } from '../content/minigameChallenges';
 import { versionKey } from '../content/posters';
 import type { ChallengeDef } from '../engine/challenges/types';
 import { MINIGAMES_BY_CATEGORY } from './catalog';
@@ -70,9 +73,12 @@ const READY: readonly MinigameInfo[] = MINIGAMES_BY_CATEGORY.flatMap((c) =>
   c.games.filter((m) => m.status === 'ready'),
 );
 
-/** Challenges, then opportunities, that play a minigame. */
+/**
+ * Challenges, then opportunities, that play a minigame. The Woods Monster's
+ * card isn't one: his tile is Dodge's own (`WOODS_MONSTER_KEY`).
+ */
 const MINIGAME_CARDS: readonly ChallengeDef[] = Object.values(CARDS).filter(
-  (c): c is ChallengeDef => c.kind !== 'trial' && !!c.minigame,
+  (c): c is ChallengeDef => c.kind !== 'trial' && !!c.minigame && c.id !== WOODS_MONSTER_ID,
 );
 
 /** The card's versions each get a tile: two or more, each named by its own setting. */
@@ -115,7 +121,7 @@ function cardTiles(card: ChallengeDef, info: MinigameInfo): GalleryTile[] {
 
 /** Dodge's one tile in Movement (52, section 1.3): it plays the creature picked on its page. */
 export const DODGE_KEY = 'game:dodge';
-/** The Woods Monster's tile in the Dodge chip: Dodge's boss, whom no card uses. */
+/** The Woods Monster's tile in the Dodge chip: Dodge's boss (his card is only for the trail). */
 export const WOODS_MONSTER_KEY = 'game:dodge--monster';
 
 /** Dodge's tiles: the one tile, then each card's, then the Woods Monster's. */
@@ -226,6 +232,8 @@ export interface TileRecord {
 /** Is this tile open on the pass (section 1.2)? */
 export function tileOpen(tile: GalleryTile, record: TileRecord, dev: boolean): boolean {
   if (dev) return true;
+  // The Woods Monster: once the pass has met him on the trail (53-dec-7, section 17).
+  if (tile.key === WOODS_MONSTER_KEY && record.seenCards.includes(WOODS_MONSTER_ID)) return true;
   // Dodge and the Woods Monster: once any Dodge card is open (52, section 1.3).
   if (tile.key === DODGE_KEY || tile.key === WOODS_MONSTER_KEY) {
     return GALLERY_TILES.some(

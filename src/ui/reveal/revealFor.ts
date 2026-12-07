@@ -2,7 +2,8 @@
  * What the card reveal shows (47-opportunities-and-new-challenges.md,
  * section 3.1): the open challenge's card (or a Split Path's two), whether it
  * was face up before, and the challenges Minigame Master passed as they
- * opened (the reveal still plays for them).
+ * opened (the reveal still plays for them). The Woods Monster's card deals
+ * as the card he replaced first (53-dec-7, section 17).
  */
 import type { MusicScene } from '../../audio/music';
 import { CARDS } from '../../content';
@@ -69,11 +70,14 @@ export function revealCardsFor(open: OpenChallenge): RevealCard[] {
     const soaks = card.soaks && id === open.cardId ? open.soaks : undefined;
     // An extreme space's card says so, and by how much (49, section 7).
     const tag = id === open.cardId ? extremeTag(open) : undefined;
+    // The Woods Monster deals as the card he replaced, then shows (53-dec-7, section 17).
+    const replaced = id === open.cardId ? open.replaced : undefined;
     return [
       {
         ...shown,
         ...(soaks !== undefined ? { badge: `${soaks} SOAKS` } : {}),
         ...(tag ? { tag } : {}),
+        ...(replaced ? { monster: { dealTier: replaced.tier } } : {}),
       },
     ];
   });
@@ -109,9 +113,10 @@ export function passedAsOpened(state: GameState, sinceId: number): PassedOpening
       .find((x) => x.kind === 'challenge' && x.cardId === e.cardId && x.tileId === e.tileId);
     if (done?.kind !== 'challenge') return;
     const hikerId = done.results[0]?.hikerId;
+    const shown = revealCard(card, e.tier ?? card.tier, e.version);
     out.push({
       id: e.id,
-      card: revealCard(card, e.tier ?? card.tier, e.version),
+      card: e.replaced ? { ...shown, monster: { dealTier: e.replaced.tier } } : shown,
       tileId: e.tileId,
       faceUp: !!e.faceUp,
       ...(hikerId ? { hikerId } : {}),

@@ -1181,6 +1181,20 @@ export const BALANCE = {
     color: '#6E0F1A',
   },
 
+  /**
+   * The Woods Monster (53-dec-7-fixes-games-and-dodge-weather.md, section
+   * 17): when a hiker lands on a tile whose challenge hasn't been revealed,
+   * this chance that Dodge's boss takes its place, one tier higher (at most
+   * Tier V), at most once per biome. Difficulty will scale these later; they
+   * stay here so there's one place to change them.
+   * TODO(wyatt): [4%] by day and [12%] at night, [1] tier up.
+   */
+  woodsMonster: {
+    chance: { day: 0.04, night: 0.12 },
+    /** Tiers he plays above the card he replaced (never above Tier V). */
+    tierUp: 1,
+  },
+
   /** Opportunities (Nov 6 update). TODO(wyatt): first guesses where the doc gives no number. */
   opportunities: {
     /** How long Mysterious Berries' random negative condition lasts. */
@@ -8182,6 +8196,15 @@ export const BALANCE = {
       bobPx: 5,
       bobSec: 2.4,
       shakePx: 3,
+      /**
+       * The Woods Monster's beat (53-dec-7, section 17): after the deal the
+       * card waits face down this long, trembling this many px, then turns
+       * into his black card over `turnSec`. His sting plays as it finishes,
+       * and Big Trouble `musicAfterSec` after that. Under Reduced Motion the
+       * swap is instant. TODO(wyatt): Claude's guesses: [0.7 s], [3 px],
+       * [0.45 s], [0.9 s].
+       */
+      monster: { holdSec: 0.7, shakePx: 3, turnSec: 0.45, musicAfterSec: 0.9 },
     },
     /**
      * A recipe slot that takes several resources shows each in turn, this
