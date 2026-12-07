@@ -147,7 +147,7 @@ describe('which tier a challenge gets (15-challenge-tiers.md)', () => {
    * How often each tier comes up over many tiles of one section of the run.
    * Phase 12f: the section's place in the run picks the table, whichever biome it is.
    */
-  function shares(biome: 'meadow' | 'borealForest' | 'alpine', nightmare = false) {
+  function shares(biome: 'meadow' | 'borealForest' | 'alpine') {
     const counts = new Map<number, number>();
     const n = 4000;
     const index = ['meadow', 'borealForest', 'alpine'].indexOf(biome);
@@ -155,7 +155,6 @@ describe('which tier a challenge gets (15-challenge-tiers.md)', () => {
       const s = fixtureGame({ seed: k + 1 });
       s.section.biome = biome;
       s.sectionIndex = index;
-      if (nightmare) s.difficulty = 'nightmare';
       const t = rolledTier(s, { id: `tile-${k % 97}` });
       counts.set(t, (counts.get(t) ?? 0) + 1);
     }
@@ -174,17 +173,6 @@ describe('which tier a challenge gets (15-challenge-tiers.md)', () => {
     for (const [t, w] of table) expect(got.get(t)).toBeCloseTo(w / total, 1);
   });
 
-  it.each([
-    ['meadow', 0],
-    ['borealForest', 1],
-    ['alpine', 2],
-  ] as const)('Nightmare, %s: close to its table', (biome, i) => {
-    const table = BALANCE.challenges.tierTables.nightmare[i]!;
-    const got = shares(biome, true);
-    const total = table.reduce((a, [, w]) => a + w, 0);
-    for (const [t, w] of table) expect(got.get(t)).toBeCloseTo(w / total, 1);
-  });
-
   it('a tile’s tier stays the same however often it’s asked, and the tile’s changes add on top', () => {
     const s = fixtureGame({ seed: 9 });
     const t = rolledTier(s, forest);
@@ -196,7 +184,7 @@ describe('which tier a challenge gets (15-challenge-tiers.md)', () => {
   it('Tiers IV and V play a Tier III card, scaled up, and show IV or V; nothing goes above V', () => {
     const s = fixtureGame({ seed: 3 });
     s.section.biome = 'alpine';
-    s.difficulty = 'nightmare';
+    s.sectionIndex = 2;
     const base = rolledTier(s, forest);
     for (const p of picks({ ...s, snowy: true }, { ...forest, tierBonus: 3 }, 20)) {
       expect(p.shownTier).toBe(5);

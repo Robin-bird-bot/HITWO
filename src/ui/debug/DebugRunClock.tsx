@@ -13,7 +13,7 @@ const TIER = ['I', 'II', 'III', 'IV', 'V'];
 
 export function DebugRunClock({ state }: { state: GameState }) {
   const clock = useRunClockValue();
-  const target = targetText(state.difficulty ?? DEFAULT_DIFFICULTY);
+  const target = targetText(state.difficulty ?? DEFAULT_DIFFICULTY, state.length);
   if (!clock || clock.seed !== state.seed) {
     return <p className={styles.note}>The clock starts with this run.</p>;
   }
@@ -23,7 +23,7 @@ export function DebugRunClock({ state }: { state: GameState }) {
       <div className={styles.row}>
         <span>
           Played <strong>{clockText(clock.totalSec)}</strong>
-          {target ? ` · aim ${target}` : ' · no aim for this difficulty yet'}
+          {target ? ` · aim ${target}` : ' · no aim for this level and length yet'}
           {clock.ended ? ' · run over (summary in the console)' : ''}
         </span>
       </div>

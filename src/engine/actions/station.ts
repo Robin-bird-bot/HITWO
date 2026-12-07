@@ -11,6 +11,7 @@
  */
 import { startBiomePopup } from '../station/popup';
 import { BALANCE } from '../../config/balance';
+import { injuryLimit } from '../../config/difficulty';
 import { ITEMS } from '../../content/items';
 import { freshAbundance } from '../abundance';
 import { revealCardOn } from '../challenges/reveal';
@@ -240,7 +241,7 @@ export function applyRestAndGo(state: GameState): void {
   if (trailhead) trailhead.visited = true;
   for (const h of here) {
     h.tileId = state.section.trailheadId;
-    const out = h.injuries >= BALANCE.injuries.passOutAt;
+    const out = h.injuries >= injuryLimit(state);
     h.status = out ? 'passedOut' : 'active';
     if (out) h.countdown = BALANCE.passOut.countdownNights;
     h.acted = false;

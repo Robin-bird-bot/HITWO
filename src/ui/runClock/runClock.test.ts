@@ -57,11 +57,15 @@ describe('the run clock', () => {
     expect(openMinigame(c, { name: 'Bee Attack!', tier: 1 }, 0)).toBe(c);
   });
 
-  it('shows the target for Easy and Medium (Hard and Nightmare have none yet)', () => {
+  it('shows the target for Easy and Medium at normal length (54, section 3.1)', () => {
     const [lo, hi] = BALANCE.run.targetMinutes.easy!;
-    expect(targetText('easy')).toBe(`${lo}–${hi} min`);
-    expect(targetText('medium')).toBe('55–65 min');
-    expect(targetText('hard')).toBeNull();
+    expect(targetText('easy', 'normal')).toBe(`${lo}–${hi} min`);
+    expect(targetText('medium', 'normal')).toBe('55–65 min');
+    // Full length, Hard and Black Diamond have none yet.
+    expect(targetText('medium', 'full')).toBeNull();
+    expect(targetText('medium')).toBeNull();
+    expect(targetText('hard', 'full')).toBeNull();
+    expect(targetText('blackDiamond', 'full')).toBeNull();
   });
 
   it('reads as minutes and seconds, and hours past one', () => {
@@ -71,7 +75,7 @@ describe('the run clock', () => {
   });
 
   it('the summary: the total, each section, the 5 longest minigames, the difficulty', () => {
-    let c = freshClock(7, 'medium');
+    let c = freshClock(7, 'medium', 'normal');
     c = addTime(c, 600, 0);
     c = addTime(c, 900, 1);
     for (const [name, sec] of [
@@ -88,7 +92,7 @@ describe('the run clock', () => {
     }
     expect(longestMinigames(c).map((m) => m.name)).toEqual(['D', 'B', 'F', 'C', 'E']);
     const text = summary(c);
-    expect(text).toMatch(/^Run clock: 28:40 \(Medium, aim 55–65 min\)/);
+    expect(text).toMatch(/^Run clock: 28:40 \(Medium, normal length, aim 55–65 min\)/);
     expect(text).toContain('Section 1: 10:00');
     expect(text).toContain('Section 2: 18:40');
     expect(text).toContain('D (Tier I): 1:10');

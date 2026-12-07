@@ -161,14 +161,14 @@ function biomeIndex(state: GameState): number {
 }
 
 /**
- * A tile's rolled tier, from its biome's table (Nightmare's on Nightmare,
- * otherwise Normal's). It's fixed for the tile: the roll comes from the
- * run's seed, the section and the tile, so it never changes on a reload
- * and scouting tools see the same tier.
+ * A tile's rolled tier, from its biome's row of Normal's table at every level
+ * (54-difficulty-storm-and-food.md, section 2: the level's offset goes on
+ * after). It's fixed for the tile: the roll comes from the run's seed, the
+ * section and the tile, so it never changes on a reload and scouting tools
+ * see the same tier.
  */
 export function rolledTier(state: GameState, tile: Pick<Tile, 'id'>): number {
-  const T = BALANCE.challenges.tierTables;
-  const table = (state.difficulty === 'nightmare' ? T.nightmare : T.normal)[biomeIndex(state)]!;
+  const table = BALANCE.challenges.tierTables.normal[biomeIndex(state)]!;
   const rng = seedRng(hash(`${state.seed}|${state.sectionIndex}|${tile.id}`));
   return weightedPick(
     rng,
@@ -176,9 +176,16 @@ export function rolledTier(state: GameState, tile: Pick<Tile, 'id'>): number {
   );
 }
 
-/** The tier a tile's card plays at, before Challenge spaces. */
+/**
+ * The tier a tile's card plays at, before Challenge spaces (54, section 2):
+ * the rolled tier plus the level's offset, kept within I to V, then the
+ * tile's own bonus. Black Diamond: always its tier (V).
+ */
 export function tileTier(state: GameState, tile: Tile): number {
-  return rolledTier(state, tile) + (tile.tierBonus ?? 0) + difficultyOf(state).challengeTierOffset;
+  const d = difficultyOf(state);
+  if (d.alwaysTier) return d.alwaysTier;
+  const base = Math.max(1, Math.min(TOP_TIER, rolledTier(state, tile) + d.challengeTierOffset));
+  return base + (tile.tierBonus ?? 0);
 }
 
 /**
@@ -204,6 +211,9 @@ export function extremeRoll(state: GameState, tile: Pick<Tile, 'id'>): number {
  * the biome's after the cap (the card's EXTREME · +n TIERS).
  */
 export function extremeTier(state: GameState, tile: Tile): { tier: number; added: number } {
+  // Black Diamond: Tier V whatever an extreme space says.
+  const always = difficultyOf(state).alwaysTier;
+  if (always) return { tier: always, added: 0 };
   const cap = Math.min(TOP_TIER, BALANCE.extreme.cap);
   const base = Math.max(1, Math.min(cap, tileTier(state, tile)));
   const tier = Math.min(cap, base + extremeRoll(state, tile));
@@ -215,6 +225,8 @@ export function extremeTier(state: GameState, tile: Tile): { tier: number; added
  * challenge space one higher, an extreme space 2 or more higher.
  */
 export function spaceTier(state: GameState, tile: Tile): number {
+  const always = difficultyOf(state).alwaysTier;
+  if (always) return always;
   if (tile.special === 'extreme') return extremeTier(state, tile).tier;
   return tileTier(state, tile) + (tile.special === 'challenge' ? 1 : 0);
 }

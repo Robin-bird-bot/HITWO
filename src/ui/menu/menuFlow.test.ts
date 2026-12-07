@@ -166,7 +166,9 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
     expect(html).toContain('PICK A LESSON ▶');
     expect(html).toContain('Ranger Finn shows you how to hike, one lesson at a time.');
     expect(html.match(/>SOON</g)).toHaveLength(3);
-    expect(html).toContain('DIFFICULTY AND SETTINGS FOR STANDARD COME IN THEIR OWN WINDOW, LATER');
+    // 54, How Do You Hike?: Standard's new line, and the note about a later window is gone.
+    expect(html).toContain('Two or three biomes to the summit, as hard as you pick.');
+    expect(html).not.toContain('COME IN THEIR OWN WINDOW, LATER');
   });
 });
 

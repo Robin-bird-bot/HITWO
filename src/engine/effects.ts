@@ -32,7 +32,7 @@ import { pushEvent } from './log';
 import { hikersOnTile, isAlone, isSheltered, tileDistance } from './map';
 import { int, pick, roll } from './rng';
 import { changeStat, cureInjuries, shiftStat, statMax } from './stats';
-import { thresholdSources } from './thresholds';
+import { levelLuckSource, thresholdSources } from './thresholds';
 import { resourceLimit } from './inventory';
 import { boostSources } from './items/boosts';
 import { shelterSources } from './items/shelters';
@@ -1447,7 +1447,7 @@ export interface FamilyDef {
 
 export interface EffectSource {
   id: string;
-  kind: 'threshold' | 'trait' | 'family' | 'condition' | 'item' | 'weather';
+  kind: 'threshold' | 'trait' | 'family' | 'condition' | 'item' | 'weather' | 'level';
   name: string;
   /** Items and boosts: which item. */
   itemId?: ItemId;
@@ -1484,6 +1484,8 @@ function heldHooks(hiker: Hiker, runs: TraitDef, setting: TraitSetting): Hooks {
 /** Every source affecting a hiker right now, the weather included (its scavenging boost). */
 export function effectSourcesFor(state: GameState, hiker: Hiker): EffectSource[] {
   const sources = thresholdSources(hiker);
+  const level = levelLuckSource(state);
+  if (level) sources.push(level);
   const weather = WEATHERS[state.weather?.today ?? 'clear'];
   if (weather?.hooks) {
     sources.push({

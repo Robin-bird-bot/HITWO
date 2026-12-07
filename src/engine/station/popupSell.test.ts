@@ -58,8 +58,17 @@ describe('53 §5: the caps target', () => {
       },
     ).rows.find((r) => r.id === 'caps')!;
 
-  it('P is 1.33 a row, at most 20; P+ is 1.3 × P', () => {
-    expect(BALANCE.score.caps).toEqual({ perRow: 1.33, max: 20, plus: 1.3 });
+  it('P is 1.33 a row, at most 20 (14 on two biomes); P+ is 1.3 × P', () => {
+    expect(BALANCE.score.caps).toEqual({ perRow: 1.33, max: { 2: 14, 3: 20 }, plus: 1.3 });
+    // 54, section 3.2: the ceiling scales with the biomes.
+    const two = scoreHike(T, {
+      trailRows: 14,
+      challengeShare: 0.5,
+      partySize: 4,
+      reachedSummit: true,
+      biomes: 2,
+    }).rows.find((r) => r.id === 'caps')!;
+    expect(two.shown).toBe('0 / 14');
     expect(caps(15, 0).shown).toBe('0 / 20');
     expect(caps(12, 0).shown).toBe('0 / 16');
     expect(caps(7, 0).shown).toBe('0 / 9');

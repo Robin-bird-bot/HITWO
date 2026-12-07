@@ -23,6 +23,7 @@ export function useRunClock(
   // Off: a seed no clock has (NaN equals nothing), so nothing below touches the kept one.
   const seed = off ? NaN : state.seed;
   const difficulty = state.difficulty ?? DEFAULT_DIFFICULTY;
+  const length = state.length;
   const over = off || isHikeOver(state);
 
   // This run's clock: picked up where it was, or a new one for a new run.
@@ -30,8 +31,8 @@ export function useRunClock(
     if (off) return;
     const c = runClockStore.get();
     if (!c || c.seed !== seed || (c.ended && !over))
-      runClockStore.set(freshClock(seed, difficulty));
-  }, [off, seed, difficulty, over]);
+      runClockStore.set(freshClock(seed, difficulty, length));
+  }, [off, seed, difficulty, length, over]);
 
   // Played time, while the page is in view.
   const sectionRef = useRef(section);

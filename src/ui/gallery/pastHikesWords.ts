@@ -19,9 +19,14 @@ export function pastDate(h: PastHike): { month: string; day: number } {
 /** SUMMIT REACHED or HIKE ABANDONED. */
 export const pastResult = (h: PastHike): string => (h.summit ? 'SUMMIT REACHED' : 'HIKE ABANDONED');
 
-/** "{DIFFICULTY} · {n} DAYS · {biome} → {biome} → {biome}": the biomes the party reached. */
+/**
+ * "{DIFFICULTY} · {n} DAYS · {biome} → {biome} → {biome}": the biomes the
+ * party reached. An Easy or Medium hike at full length: "MEDIUM · FULL · …"
+ * (54-game-text.md, "Past Hikes' line").
+ */
 export function pastLine(h: PastHike): string {
   const parts = [h.difficulty.toUpperCase()];
+  if (h.fullLength) parts.push('FULL');
   // An older device record doesn't know its days.
   if (!h.older) parts.push(`${h.day} DAY${h.day === 1 ? '' : 'S'}`);
   const names = h.biomes.slice(0, Math.max(1, h.reached)).map((b) => biome(b).name);
@@ -56,5 +61,6 @@ export function cardOf(h: PastHike): ScoreCard {
     })),
     average: h.card.average,
     overall: h.card.overall as Letter | FailLetter,
+    ...(h.card.bonus ? { bonus: h.card.bonus } : {}),
   };
 }

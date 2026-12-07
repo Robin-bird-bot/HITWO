@@ -5,6 +5,7 @@
  */
 import { biomeTierWeights } from '../station/stock';
 import { BALANCE } from '../../config/balance';
+import { difficultyOf } from '../../config/difficulty';
 import { biome } from '../../content/biomes';
 import { RESOURCES } from '../../content/resources';
 import { WEATHERS } from '../../content/weather';
@@ -180,10 +181,13 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
     : [];
   const giving = [...(tile?.nodes ?? []), ...near];
   const canGive = new Set(scavengeSpots({ nodes: giving }).map((s) => s.node));
+  // The level's rarer finds (54-difficulty-storm-and-food.md, section 2).
+  const rarityMultiplier = difficultyOf(state).rarityMultiplier;
   return {
     nodes: giving,
     abundance: state.abundance,
     itemTier: higherTiers(biomeTierWeights(state), itemTiers),
+    ...(rarityMultiplier !== 1 ? { rarityMultiplier } : {}),
     ...(itemQualityPlus ? { itemQualityPlus } : {}),
     ...(findDraws ? { findDraws } : {}),
     ...(takeBonuses.length ? { takeBonuses } : {}),

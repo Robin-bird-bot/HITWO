@@ -4,6 +4,7 @@
  * In the script they're `{tokens}`: "Each move costs {move.appetite} Appetite."
  */
 import { BALANCE } from '../config/balance';
+import { DIFFICULTY } from '../config/difficulty';
 import { QUALITIES } from '../engine/items/quality';
 import { SLOT_INDEXES } from '../store/passes';
 
@@ -52,7 +53,8 @@ export const TUT_NUMBERS: Readonly<Record<string, number>> = {
   'thresholds.exhausted': B.thresholds.exhausted,
   'thresholds.hungry': B.thresholds.hungry,
   'thresholds.famished': B.thresholds.famished,
-  'injuries.passOut': B.injuries.passOutAt,
+  // The tutorial's hike has no level: Medium's limit.
+  'injuries.passOut': DIFFICULTY.medium.injuryLimit,
   'injuries.raiseTo': B.injuries.raiseStatsBelowTo,
   'passOut.nights': B.passOut.countdownNights,
   'lucky.luck': B.conditions.luck,

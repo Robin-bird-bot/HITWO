@@ -12,6 +12,7 @@ import {
   DEFAULT_DIFFICULTY,
   DIFFICULTY,
   MAX_CHALLENGES_IN_A_ROW,
+  sectionRowsFor,
   type DifficultyId,
 } from '../../config/difficulty';
 import { ENABLE_WONDERS, WONDERS } from '../../content/wonders';
@@ -45,8 +46,13 @@ export interface SectionOptions {
    * passes them when it makes the next section).
    */
   usedWonders?: readonly string[];
-  /** The difficulty: how many rows, and how many plain tiles hold a challenge (Phase 10.6). */
+  /** The level: how many plain tiles hold a challenge, and the Merchant (54, section 2). */
   difficulty?: DifficultyId;
+  /**
+   * The hike's middle rows (`state.sectionRows`, 54 section 2). Missing: the
+   * level's, or 5 without a level (tests, the debug map).
+   */
+  rows?: number;
   /**
    * The first biome's first section: no extreme spaces this early
    * (49-tutorial-gallery-and-rewards.md, section 7).
@@ -54,9 +60,12 @@ export interface SectionOptions {
   first?: boolean;
 }
 
-/** How many middle rows a section has at this difficulty. */
-export function middleRowsFor(difficulty: DifficultyId = DEFAULT_DIFFICULTY): number {
-  return Math.max(1, Math.round(cfg.middleRows * DIFFICULTY[difficulty].sectionRows));
+/**
+ * How many middle rows a new hike's sections have at this level (Easy 5,
+ * Medium 7, Hard 6, Black Diamond 7). Without a level: the classic 5.
+ */
+export function middleRowsFor(difficulty?: DifficultyId): number {
+  return difficulty ? sectionRowsFor(difficulty, cfg.middleRows) : cfg.middleRows;
 }
 
 export const tileId = (row: number, col: number): TileId => `r${row}c${col}`;
@@ -274,14 +283,16 @@ function placeWonder(rng: RngState, middle: Tile[], used: readonly string[]): vo
 function placeCards(rng: RngState, middle: Tile[], lines: Line[], difficulty: DifficultyId): void {
   const d = DIFFICULTY[difficulty];
   const plain = middle.filter((t) => !t.special && !t.wonder);
-  const want = Math.round(Math.max(0, Math.min(1, d.challengeShare)) * plain.length);
+  const share = Math.max(0, Math.min(1, d.challengeShare));
+  const want = Math.round(share * plain.length);
   const order = shuffle(rng, plain);
   const ids = new Set<TileId>();
   const skipped: Tile[] = [];
   for (const t of order) {
     if (ids.size >= want) break;
     ids.add(t.id);
-    if (longestRun(ids, lines, middle) > MAX_CHALLENGES_IN_A_ROW) {
+    // Every tile a challenge (Black Diamond): no spreading to do.
+    if (share < 1 && longestRun(ids, lines, middle) > MAX_CHALLENGES_IN_A_ROW) {
       ids.delete(t.id);
       skipped.push(t);
     }
@@ -345,9 +356,9 @@ export function longestRun(
 
 export function generateSection(
   rng: RngState,
-  { biome, tier, usedWonders = [], difficulty = DEFAULT_DIFFICULTY, first = false }: SectionOptions,
+  { biome, tier, usedWonders = [], difficulty, rows: middleRows, first = false }: SectionOptions,
 ): Section {
-  const rows = layoutRows(rng, middleRowsFor(difficulty));
+  const rows = layoutRows(rng, Math.max(1, middleRows ?? middleRowsFor(difficulty)));
   const lastRow = rows.length - 1;
   const tiles: Record<TileId, Tile> = {};
   const middle: Tile[] = [];
@@ -363,10 +374,10 @@ export function generateSection(
 
   const lines = makeLines(rng, rows, biome);
   for (const tile of middle) decorate(rng, tile, biome, first);
-  addSideFeatures(rng, middle, !DIFFICULTY[difficulty].merchantEachBiome);
+  addSideFeatures(rng, middle, !DIFFICULTY[difficulty ?? DEFAULT_DIFFICULTY].merchantEachBiome);
   // Wonders are switched off for now (Phase 10.6).
   if (ENABLE_WONDERS) placeWonder(rng, middle, usedWonders);
-  placeCards(rng, middle, lines, difficulty);
+  placeCards(rng, middle, lines, difficulty ?? DEFAULT_DIFFICULTY);
 
   return {
     biome,

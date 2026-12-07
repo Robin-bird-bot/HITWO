@@ -8,12 +8,19 @@
  * Hikes) for the hikes no pass has.
  */
 import { BALANCE } from '../config/balance';
-import { DEFAULT_DIFFICULTY, DIFFICULTY } from '../config/difficulty';
+import {
+  DEFAULT_DIFFICULTY,
+  DIFFICULTY,
+  DIFFICULTY_IDS,
+  readDifficulty,
+  type DifficultyId,
+  type HikeLength,
+} from '../config/difficulty';
 import { BIOME_IDS, biome } from '../content/biomes';
 import { hikerColor } from '../content/characters';
 import type { BiomeId, GameState, Hiker } from '../engine';
 import { runBiomes } from '../engine/run';
-import { hikeScore, rowName, type RowId } from '../engine/score';
+import { fullLengthBonus, hikeScore, rowName, type RowId } from '../engine/score';
 import type { Family } from '../engine/types';
 
 /** The summit's look, by the run's Biome 3 (Hike Abandoned has its own). */
@@ -47,6 +54,12 @@ export interface PastHike {
   ended: string;
   /** The difficulty's name ("Medium"). */
   difficulty: string;
+  /** The level (54, section 3.2). An older record: from its name, else Medium. */
+  level: DifficultyId;
+  /** 2 biomes or 3. An older record: full. */
+  length: HikeLength;
+  /** An Easy or Medium hike at full length (the board's FULL LENGTH +5). */
+  fullLength?: true;
   /** The run's biomes. */
   biomes: BiomeId[];
   /** How many of them the party reached. */
@@ -57,7 +70,14 @@ export interface PastHike {
   /** The run's peak ("Mount Jefferson"). */
   peak: string;
   look: SummitLookId;
-  card: { rows: PastHikeRow[]; overall: string; average: number; partial: boolean };
+  card: {
+    rows: PastHikeRow[];
+    overall: string;
+    average: number;
+    partial: boolean;
+    /** The full-length bonus added to the average. */
+    bonus?: number;
+  };
   party: PastHiker[];
   /** Kept on this device before Past Hikes: no party, peak or day. */
   older?: true;
@@ -82,6 +102,9 @@ export function pastHikeOf(state: GameState, ended: string): PastHike {
     seed: state.seed,
     ended,
     difficulty: DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY].name,
+    level: state.difficulty ?? DEFAULT_DIFFICULTY,
+    length: state.length,
+    ...(fullLengthBonus(state) ? { fullLength: true as const } : {}),
     biomes: [...runBiomes(state)],
     reached: Math.min(runBiomes(state).length, state.sectionIndex + 1),
     day: state.day,
@@ -99,6 +122,7 @@ export function pastHikeOf(state: GameState, ended: string): PastHike {
       overall: score.overall,
       average: score.average,
       partial: score.partial,
+      ...(score.bonus ? { bonus: score.bonus } : {}),
     },
     party: state.hikers.map(pastHikerOf),
   };
@@ -171,10 +195,15 @@ function hikeFrom(v: unknown): PastHike | null {
   const card = isRecord(v.card) ? v.card : {};
   const summit = v.summit === true;
   const biomes = Array.isArray(v.biomes) ? v.biomes.filter(isBiome) : [];
+  const level = readDifficulty(v.level ?? levelNamed(str(v.difficulty)));
   return {
     seed: v.seed,
     ended: str(v.ended, new Date(0).toISOString()),
-    difficulty: str(v.difficulty, 'Medium'),
+    // 'Nightmare' reads as Black Diamond now.
+    difficulty: DIFFICULTY[level].name,
+    level,
+    length: v.length === 'normal' ? 'normal' : 'full',
+    ...(v.fullLength === true ? { fullLength: true as const } : {}),
     biomes,
     reached: Math.max(0, Math.min(biomes.length, Math.round(num(v.reached, biomes.length)))),
     day: Math.max(0, Math.round(num(v.day))),
@@ -188,10 +217,17 @@ function hikeFrom(v: unknown): PastHike | null {
       overall: str(card.overall, 'F'),
       average: num(card.average),
       partial: card.partial === true,
+      ...(num(card.bonus) > 0 ? { bonus: num(card.bonus) } : {}),
     },
     party: Array.isArray(v.party) ? v.party.map(hikerFrom).filter((h): h is PastHiker => !!h) : [],
     ...(v.older === true ? { older: true as const } : {}),
   };
+}
+
+/** A level from its name ("Medium", "Nightmare"), for a record from before levels were kept. */
+function levelNamed(name: string): string | undefined {
+  if (name.toLowerCase() === 'nightmare') return 'nightmare';
+  return DIFFICULTY_IDS.find((id) => DIFFICULTY[id].name.toLowerCase() === name.toLowerCase());
 }
 
 /** A stored list, read leniently: a pass from before Past Hikes has none. */
@@ -233,10 +269,13 @@ export function olderHikes(history: unknown, onPasses: ReadonlySet<number>): Pas
     const summit = v.summit === true;
     const biomes = Array.isArray(v.biomes) ? v.biomes.filter(isBiome) : [];
     const date = str(v.date);
+    const level = readDifficulty(levelNamed(str(v.difficulty, 'Medium')));
     out.push({
       seed: v.seed,
       ended: /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T12:00:00.000Z` : new Date(0).toISOString(),
-      difficulty: str(v.difficulty, 'Medium'),
+      difficulty: DIFFICULTY[level].name,
+      level,
+      length: 'full',
       biomes,
       reached: biomes.length,
       day: 0,

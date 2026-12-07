@@ -21,6 +21,8 @@ import { MAP_STYLE, u } from '../../config/mapStyle';
 import { landRect } from '../map/illustrated/land/model';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { BALANCE } from '../../config/balance';
+import { injuryLimit } from '../../config/difficulty';
+import { ordinalWord } from '../app/ordinal';
 import {
   actionLosses,
   forecastStartOfDay,
@@ -274,19 +276,16 @@ function abandonMessage(state: GameState, h: Hiker): string {
 }
 
 /** What submitting to an injury does for this hiker: the injury, the stats it lifts, passing out. */
-function injureMessage(h: Hiker): string {
-  const { passOutAt, raiseStatsBelowTo: line } = BALANCE.injuries;
+function injureMessage(h: Hiker, passOutAt: number): string {
+  const line = BALANCE.injuries.raiseStatsBelowTo;
   const n = h.injuries + 1;
   const low = STAT_NAMES.filter((s) => h.stats[s] < line).map((s) => STAT_META[s].label);
   const lifts = low.length
     ? `${listNames(low)} rise${low.length === 1 ? 's' : ''} to ${line}.`
     : '';
-  const out = n >= passOutAt ? ` It’s their ${ordinal(n)} injury: they pass out.` : '';
+  const out = n >= passOutAt ? ` It’s their ${ordinalWord(n)} injury: they pass out.` : '';
   return `${h.name} takes an injury (${n} of ${passOutAt}). ${lifts}${out} This can’t be undone.`;
 }
-
-const ordinal = (n: number) =>
-  n === 1 ? 'first' : n === 2 ? 'second' : n === 3 ? 'third' : `${n}th`;
 
 function listNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? '';
@@ -2479,7 +2478,7 @@ export function GameScreen({
               {injuring && (
                 <ConfirmDialog
                   title={`Submit ${injuring.name} to an injury?`}
-                  message={injureMessage(injuring)}
+                  message={injureMessage(injuring, injuryLimit(state))}
                   confirmLabel="Take the injury"
                   cancelLabel="Not now"
                   focusCancel

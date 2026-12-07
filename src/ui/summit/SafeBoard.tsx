@@ -77,6 +77,11 @@ export function SafeBoard({
               </div>
             </div>
           ))}
+          {card.bonus ? (
+            <div className={styles.bonus} style={{ opacity: 1 }}>
+              FULL LENGTH +{Math.round(card.bonus)}
+            </div>
+          ) : null}
           <div className={styles.overall}>
             <div className={styles.overallLabel}>
               {abandoned ? 'FINAL GRADE' : 'OVERALL'}

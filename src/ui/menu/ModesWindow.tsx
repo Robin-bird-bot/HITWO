@@ -87,9 +87,6 @@ export function ModesWindow({
         <button type="button" className={parch.btn} onClick={onClose}>
           ◀ Back
         </button>
-        <span className={`${styles.pix} ${styles.note}`}>
-          DIFFICULTY AND SETTINGS FOR STANDARD COME IN THEIR OWN WINDOW, LATER
-        </span>
       </div>
     </ParchWindow>
   );

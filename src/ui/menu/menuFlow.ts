@@ -3,6 +3,7 @@
  * which window is open, and what each hike slot shows and allows in Pick a
  * Trail Slot. Pure, so it can be tested without a page.
  */
+import { DIFFICULTY, type DifficultyId, type HikeLength } from '../../config/difficulty';
 import { BIOMES, biome } from '../../content/biomes';
 import { isHikeOver, type GameState, type LoadFailure, type LoadResult } from '../../engine';
 import { runBiomes } from '../../engine/run';
@@ -111,7 +112,8 @@ export const MODES = [
     id: 'standard',
     name: 'Standard',
     color: '#2E7D6B',
-    line: 'Three biomes to the summit, with checkpoints.',
+    // 54-game-text.md, "How Do You Hike?".
+    line: 'Two or three biomes to the summit, as hard as you pick.',
   },
   {
     id: 'endless',
@@ -328,3 +330,15 @@ export const GALLERY_CHOICES = [
     color: '#B5533C',
   },
 ] as const;
+
+/**
+ * A slot's level tag (54-game-text.md, "Pick a Trail Slot"): `EASY`,
+ * `MEDIUM · FULL`, `HARD`, `◆ BLACK DIAMOND`. A slot from before levels is
+ * Medium at full length.
+ */
+export function levelTag(difficulty: DifficultyId, length: HikeLength = 'full'): string {
+  const d = DIFFICULTY[difficulty];
+  const name = d.name.toUpperCase();
+  if (difficulty === 'blackDiamond') return `${d.mark} ${name}`;
+  return d.lengths.includes('normal') && length === 'full' ? `${name} · FULL` : name;
+}

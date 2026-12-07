@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { injuryLimit } from '../../config/difficulty';
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content/items';
 import { RESOURCES } from '../../content/resources';
@@ -379,7 +380,7 @@ describe('Rest & Go', () => {
 
   it('a hiker carried in, still out cold, starts the next biome passed out', () => {
     let s = station('finn', 5, (g) => {
-      hiker(g, 'dot').injuries = BALANCE.injuries.passOutAt;
+      hiker(g, 'dot').injuries = injuryLimit(g);
       hiker(g, 'dot').status = 'passedOut';
       hiker(g, 'ash').carrying = 'dot';
     });

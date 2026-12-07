@@ -1,5 +1,6 @@
 /** Plain words for what using an item will do (the stash menu's choices and confirm). */
 import { BALANCE } from '../../config/balance';
+import { injuryLimit } from '../../config/difficulty';
 import { ITEMS } from '../../content';
 import { CONDITIONS } from '../../content/conditions';
 import { RESOURCES } from '../../content/resources';
@@ -73,7 +74,7 @@ export function whatItDoes(
   else if (n > 0 && target.injuries > 0) {
     const after = Math.max(0, target.injuries - n);
     out.push(`${target.injuries} → ${after} injur${after === 1 ? 'y' : 'ies'}`);
-    if (target.status === 'passedOut' && after < BALANCE.injuries.passOutAt) out.push('wakes up');
+    if (target.status === 'passedOut' && after < injuryLimit(state)) out.push('wakes up');
   }
   if (use.gives) {
     const g = use.gives;

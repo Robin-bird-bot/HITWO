@@ -12,6 +12,7 @@ import { makePresent } from '../items/presents';
 import { presentName } from '../../content/items/presents';
 import { rollWishLists } from '../items/wishLists';
 import { BALANCE } from '../../config/balance';
+import { injuryLimit, rulesFor, sectionRowsFor } from '../../config/difficulty';
 import { CARDS } from '../../content/challenges';
 import { CONDITIONS } from '../../content/conditions';
 import { pickForTile, playable } from '../challenges/pick';
@@ -35,7 +36,7 @@ import { adjacentTileIds } from '../map';
 import type { BiomeId, DebugOp, GameState, ItemInstance, NodeType } from '../types';
 import { canAddSlot } from '../traits/slots';
 import { setDaily } from '../traits/daily';
-import { biomeOfSection, lastSectionIndex } from '../run';
+import { biomeOfSection, lastSectionIndex, sectionShape } from '../run';
 import { freshAbundance } from '../abundance';
 import { generateSection } from '../trail/generate';
 import { redrawForecast } from '../weather';
@@ -77,8 +78,8 @@ export function applyDebug(state: GameState, op: DebugOp): void {
         }
       }
       if (op.injuries !== undefined) {
-        hiker.injuries = Math.min(BALANCE.injuries.passOutAt, Math.max(0, op.injuries));
-        const out = hiker.injuries >= BALANCE.injuries.passOutAt;
+        hiker.injuries = Math.min(injuryLimit(state), Math.max(0, op.injuries));
+        const out = hiker.injuries >= injuryLimit(state);
         if (out) passOut(state, hiker);
         else wakeUp(state, hiker, 'debug');
       }
@@ -254,7 +255,11 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       break;
     }
     case 'setDifficulty':
+      // For testing, the switch takes the level's rows and rules too (from
+      // the next section); the length and the biomes stay.
       state.difficulty = op.difficulty;
+      state.sectionRows = sectionRowsFor(op.difficulty, BALANCE.trail.middleRows);
+      state.rules = rulesFor(op.difficulty);
       pushEvent(state, {
         kind: 'debug',
         note: `Difficulty: ${op.difficulty} (from the next section)`,
@@ -374,7 +379,7 @@ export function applyDebug(state: GameState, op: DebugOp): void {
           biome: op.biome,
           tier: state.station.next.tier,
           usedWonders: state.usedWonders ?? [],
-          ...(state.difficulty ? { difficulty: state.difficulty } : {}),
+          ...sectionShape(state),
         });
         redrawForecast(state, op.biome);
       }
@@ -670,7 +675,7 @@ function remakeSection(state: GameState, biome: BiomeId): void {
     biome,
     tier: state.section.tier,
     usedWonders: state.usedWonders ?? [],
-    ...(state.difficulty ? { difficulty: state.difficulty } : {}),
+    ...sectionShape(state),
     ...(state.sectionIndex === 0 ? { first: true } : {}),
   });
   const trailhead = section.tiles[section.trailheadId];

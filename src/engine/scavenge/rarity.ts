@@ -25,7 +25,12 @@ export function moraleLuck(morale: number): number {
 }
 
 /** Each rarity's chance (0–1, adding up to 1) at this Luck. */
-export function rarityOdds(luck: number): Record<Rarity, number> {
+/**
+ * The odds of each rarity at this Luck. `multiplier` (the level's rarer
+ * finds; 54-difficulty-storm-and-food.md, section 2) scales every rarity
+ * above Common, and Common takes the rest.
+ */
+export function rarityOdds(luck: number, multiplier = 1): Record<Rarity, number> {
   const rows = [...BALANCE.scavenge.rarityByLuck].sort((a, b) => a.luck - b.luck);
   const first = rows[0];
   const last = rows.at(-1);
@@ -48,11 +53,26 @@ export function rarityOdds(luck: number): Record<Rarity, number> {
     RARITIES.map((r) => [r, lo.odds[r] + (hi.odds[r] - lo.odds[r]) * t]),
   ) as Record<Rarity, number>;
   const total = RARITIES.reduce((sum, r) => sum + raw[r], 0);
-  return Object.fromEntries(RARITIES.map((r) => [r, raw[r] / total])) as Record<Rarity, number>;
+  const odds = Object.fromEntries(RARITIES.map((r) => [r, raw[r] / total])) as Record<
+    Rarity,
+    number
+  >;
+  if (multiplier === 1) return odds;
+  const scaled = { ...odds };
+  let rarer = 0;
+  for (const r of RARITIES) {
+    if (r === 'common') continue;
+    scaled[r] = odds[r] * Math.max(0, multiplier);
+    rarer += scaled[r];
+  }
+  // More than everything (a big multiplier): scale the rarer ones back to fit.
+  if (rarer > 1) for (const r of RARITIES) if (r !== 'common') scaled[r] /= rarer;
+  scaled.common = Math.max(0, 1 - Math.min(1, rarer));
+  return scaled;
 }
 
-export function rollRarity(rng: RngState, luck: number): Rarity {
-  const odds = rarityOdds(luck);
+export function rollRarity(rng: RngState, luck: number, multiplier = 1): Rarity {
+  const odds = rarityOdds(luck, multiplier);
   return weightedPick(
     rng,
     RARITIES.map((r) => ({ item: r, weight: odds[r] })),

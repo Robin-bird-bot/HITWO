@@ -19,6 +19,7 @@
  * (`state.debugMonster`), whatever the odds.
  */
 import { BALANCE } from '../../config/balance';
+import { difficultyOf, WOODS_MONSTER_MAX } from '../../config/difficulty';
 import { CARDS } from '../../content/challenges';
 import { WOODS_MONSTER, WOODS_MONSTER_ID } from '../../content/minigameChallenges';
 import { hashText, nextFloat, seedRng } from '../rng';
@@ -36,9 +37,13 @@ export function monsterRoll(state: Pick<GameState, 'seed' | 'sectionIndex'>, til
   return nextFloat(seedRng(hashText(`${state.seed}|${state.sectionIndex}|${tileId}|monster`)));
 }
 
-/** The chance he's there: more at night. */
-export const monsterChance = (state: Pick<GameState, 'phase'>): number =>
-  state.phase === 'night' ? WM.chance.night : WM.chance.day;
+/** The chance he's there: more at night, times the level's (at most `WOODS_MONSTER_MAX`; 54, section 2). */
+export const monsterChance = (state: Pick<GameState, 'phase' | 'difficulty'>): number =>
+  Math.min(
+    WOODS_MONSTER_MAX,
+    (state.phase === 'night' ? WM.chance.night : WM.chance.day) *
+      difficultyOf(state).woodsMonsterMultiplier,
+  );
 
 /** His tier: one higher than the card he replaced, at most Tier V. */
 export const monsterTier = (tier: number): number => Math.min(TOP_TIER, tier + WM.tierUp);

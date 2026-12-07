@@ -11,6 +11,7 @@ import { HISTORY_KEY, type HikeRecord } from '../../store/pastHikes';
 import {
   scoreHike,
   scoreInputs,
+  scoreOptions,
   trailRowsOf,
   type ScoreCard,
   type ScoreInputs,
@@ -134,12 +135,10 @@ export const useForceSafeBoard = () =>
 export function previewCard(state: GameState, p: SummitPreview): { card: ScoreCard; day: number } {
   const challengeShare = difficultyOf(state).challengeShare;
   if (p.sample === 'hike') {
-    const card = scoreHike(scoreInputs(state), {
-      trailRows: trailRowsOf(state, !p.abandoned),
-      challengeShare,
-      partySize: state.hikers.length,
-      reachedSummit: !p.abandoned,
-    });
+    const card = scoreHike(
+      scoreInputs(state),
+      scoreOptions(state, trailRowsOf(state, !p.abandoned), !p.abandoned),
+    );
     return { card, day: state.day };
   }
   const t = p.abandoned ? { ...SAMPLES[p.sample], ...pickFailed(p.sample) } : SAMPLES[p.sample];

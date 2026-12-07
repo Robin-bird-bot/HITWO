@@ -14,8 +14,7 @@
  */
 import { BALANCE } from '../config/balance';
 import { difficultyOf } from '../config/difficulty';
-import { lastSectionIndex } from './run';
-import { middleRowsFor } from './trail/generate';
+import { lastSectionIndex, runBiomes } from './run';
 import type { GameState, ScoreTally } from './types';
 
 const S = BALANCE.score;
@@ -42,6 +41,10 @@ export interface ScoreOptions {
   challengeShare: number;
   partySize: number;
   reachedSummit: boolean;
+  /** The hike's biomes, for the caps ceiling (missing: 3). */
+  biomes?: number;
+  /** Added to the overall average at the summit (an Easy or Medium hike at full length). */
+  bonus?: number;
 }
 
 export type RowId = 'challenges' | 'caps' | 'crafted' | 'level' | 'days' | 'injuries' | 'abandoned';
@@ -60,9 +63,11 @@ export interface ScoreRow {
 
 export interface ScoreCard {
   rows: ScoreRow[];
-  /** The counted rows' points, each at most 100, averaged. */
+  /** The counted rows' points, each at most 100, averaged (with the bonus). */
   average: number;
   overall: Letter | FailLetter;
+  /** The full-length bonus added to the average (the board's FULL LENGTH +5). */
+  bonus?: number;
 }
 
 /** A fresh tally, at the start of a hike. */
@@ -158,7 +163,8 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
   });
 
   // About 20 on a full hike, counting the packing machine's caps (53-dec-7, section 5).
-  const capsP = Math.min(S.caps.max, Math.round(S.caps.perRow * rows));
+  const capsMax = S.caps.max[o.biomes ?? 3] ?? S.caps.max[3] ?? 20;
+  const capsP = Math.min(capsMax, Math.round(S.caps.perRow * rows));
   const capsPlus = Math.round(S.caps.plus * capsP);
   out.push({
     id: 'caps',
@@ -229,7 +235,11 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
 
   // The overall: the counted rows' points, each at most 100, averaged.
   const counted = out.filter((r): r is ScoreRow & { pts: number } => r.pts !== null);
-  const average = counted.reduce((sum, r) => sum + Math.min(100, r.pts), 0) / counted.length;
+  // Full length (54, section 3.2): added at the summit only; a hike that ended early
+  // is scored on the rows it crossed (Claude's call).
+  const bonus = o.reachedSummit ? (o.bonus ?? 0) : 0;
+  const average =
+    counted.reduce((sum, r) => sum + Math.min(100, r.pts), 0) / counted.length + bonus;
   let overall: Letter | FailLetter;
   if (!o.reachedSummit) {
     overall = S.failed.find(([, at]) => average >= at)?.[0] ?? 'F−';
@@ -239,7 +249,7 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
     // Better than perfect somewhere can't make up for less than perfect elsewhere: A+ at most.
     overall = letterFor(average);
   }
-  return { rows: out, average, overall };
+  return { rows: out, average, overall, ...(bonus ? { bonus } : {}) };
 }
 
 /**
@@ -248,7 +258,7 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
  * finished plus the rows crossed in the one it ended in.
  */
 export function trailRowsOf(state: GameState, reachedSummit: boolean): number {
-  const perSection = middleRowsFor(state.difficulty);
+  const perSection = state.sectionRows;
   const sections = lastSectionIndex(state) + 1;
   if (reachedSummit) return perSection * sections;
   const reached = Object.values(state.section.tiles)
@@ -259,6 +269,33 @@ export function trailRowsOf(state: GameState, reachedSummit: boolean): number {
     ...state.hikers.map((h) => state.section.tiles[h.tileId]?.row ?? 0),
   );
   return perSection * state.sectionIndex + Math.min(perSection, here);
+}
+
+/**
+ * The full-length bonus (54, section 3.2): an Easy or Medium hike (a level
+ * with a normal length to pick) at full length. An old save counts as Medium
+ * at full length.
+ */
+export function fullLengthBonus(state: Pick<GameState, 'difficulty' | 'length'>): number {
+  const choosable = difficultyOf(state).lengths.includes('normal');
+  return choosable && state.length === 'full' ? S.fullLengthBonus : 0;
+}
+
+/** The score's options for this hike: its rows, level, party, biomes and bonus. */
+export function scoreOptions(
+  state: GameState,
+  trailRows: number,
+  reachedSummit: boolean,
+): ScoreOptions {
+  const bonus = fullLengthBonus(state);
+  return {
+    trailRows,
+    challengeShare: difficultyOf(state).challengeShare,
+    partySize: state.hikers.length,
+    reachedSummit,
+    biomes: runBiomes(state).length,
+    ...(bonus ? { bonus } : {}),
+  };
 }
 
 /** What the hike's score reads from the state. */
@@ -281,11 +318,6 @@ export function scoreInputs(state: GameState): ScoreInputs {
 export function hikeScore(state: GameState): ScoreCard & { partial: boolean; trailRows: number } {
   const reachedSummit = !!state.summit;
   const trailRows = trailRowsOf(state, reachedSummit);
-  const card = scoreHike(scoreInputs(state), {
-    trailRows,
-    challengeShare: difficultyOf(state).challengeShare,
-    partySize: state.hikers.length,
-    reachedSummit,
-  });
+  const card = scoreHike(scoreInputs(state), scoreOptions(state, trailRows, reachedSummit));
   return { ...card, partial: !!state.score?.partial, trailRows };
 }

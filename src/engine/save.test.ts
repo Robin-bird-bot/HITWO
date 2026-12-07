@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { applyAction } from './applyAction';
 import { SAVE_VERSION, deserialize, serialize } from './save';
 import { CARDS } from '../content/challenges';
+import { STARTING_PARTY } from '../content/characters';
 import { createGame } from './newGame';
 import { END, fixtureGame, fixtureHiker, run, trailGame } from './test/fixtures';
 import type { Action, ClassId, GameState } from './types';
+import { injuryLimit } from '../config/difficulty';
 
 const SCRIPT: Action[] = [
   { type: 'moveAll', hikerId: 'ash', toTileId: 'M', bring: ['birch'] },
@@ -541,5 +543,49 @@ describe('the food audit (save v47 → v48)', () => {
     expect(of('new-soup').eatenBy).toBeUndefined();
     expect(of('new-soup').bitesLeft).toBe(1);
     expect(of('old-osf').eatenBy).toBeUndefined();
+  });
+});
+
+describe('the four levels (save v48 → v49)', () => {
+  const old = (extra: Record<string, unknown> = {}) => {
+    const raw = { ...JSON.parse(serialize(fixtureGame())), saveVersion: 48, ...extra };
+    delete raw.length;
+    delete raw.sectionRows;
+    delete raw.rules;
+    return raw;
+  };
+
+  it('an old hike keeps today’s shape: 3 biomes of 5 rows, no storm, Medium’s injury limit', () => {
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(49);
+    const loaded = deserialize(JSON.stringify(old()));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    const s = loaded.state;
+    expect(s.difficulty).toBeUndefined();
+    expect(s.sectionRows).toBe(5);
+    expect(s.length).toBe('full');
+    expect(s.rules).toEqual({ storm: 'off' });
+    expect(injuryLimit(s)).toBe(3);
+  });
+
+  it('Nightmare is Black Diamond now', () => {
+    const loaded = deserialize(JSON.stringify(old({ difficulty: 'nightmare' })));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.difficulty).toBe('blackDiamond');
+    // Its shape is still the one it had, not Black Diamond's.
+    expect(loaded.state.sectionRows).toBe(5);
+    expect(loaded.state.rules).toEqual({ storm: 'off' });
+  });
+
+  it('a new hike’s shape round-trips', () => {
+    const s = createGame({ seed: 8, hikers: STARTING_PARTY, difficulty: 'easy', length: 'normal' });
+    const loaded = deserialize(serialize(s));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state).toMatchObject({
+      difficulty: 'easy',
+      length: 'normal',
+      sectionRows: 5,
+      rules: { storm: 'off' },
+    });
+    expect(loaded.state.runBiomes).toHaveLength(2);
   });
 });

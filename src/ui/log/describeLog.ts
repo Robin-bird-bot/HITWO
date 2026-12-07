@@ -4,6 +4,10 @@
  * "Hiker 1 moved to Creek (−1 Appetite)."
  */
 import { BALANCE } from '../../config/balance';
+import { DIFFICULTY, difficultyOf, injuryLimit } from '../../config/difficulty';
+
+/** Stat changes caused by the level itself (Black Diamond's Appetite) carry its name. */
+const LEVEL_NAMES = new Set(Object.values(DIFFICULTY).map((d) => d.name));
 import { chipsOf, stripLine } from '../panels/gainStrips';
 import { MORALE_TYPES } from '../../content/moraleTypes';
 import { CARDS, CONDITIONS, ITEMS } from '../../content';
@@ -261,6 +265,17 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
       }
       case 'stat': {
         if (e.cause === 'injury') break; // Folded into the injury line.
+        // A level's Appetite each phase (Black Diamond; 54, section 2): one line for the party.
+        if (LEVEL_NAMES.has(e.cause)) {
+          while (i < events.length) {
+            const next = events[i];
+            if (next?.kind !== 'stat' || next.cause !== e.cause) break;
+            i += 1;
+          }
+          const n = Math.max(1, difficultyOf(state).appetitePerPhase);
+          lines.push({ id: e.id, text: `${e.cause}: −${n} Appetite.`, tone: 'drain' });
+          break;
+        }
         const camp = ['No sleep', 'End of day'];
         if (camp.includes(e.cause)) {
           // One line per hiker for the night's drains.
@@ -297,7 +312,7 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
       case 'injury':
         lines.push({
           id: e.id,
-          text: `${name(e.hikerId)} took an injury (${e.cause}): ${e.injuries} of 3. Stats below 5 rise to 5.`,
+          text: `${name(e.hikerId)} took an injury (${e.cause}): ${e.injuries} of ${injuryLimit(state)}. Stats below 5 rise to 5.`,
           tone: 'injury',
         });
         break;

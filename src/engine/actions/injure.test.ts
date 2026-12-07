@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { injuryLimit } from '../../config/difficulty';
 import { BALANCE } from '../../config/balance';
 import { validateAction } from '../applyAction';
 import { addInjury } from '../stats';
@@ -35,7 +36,7 @@ describe('submit to injury (Wyatt, Nov 14)', () => {
 
   it('the third injury passes the hiker out', () => {
     const s = fixtureGame();
-    hiker(s, 'ash').injuries = BALANCE.injuries.passOutAt - 1;
+    hiker(s, 'ash').injuries = injuryLimit(s) - 1;
     const after = run(s, injure('ash'));
     expect(hiker(after, 'ash').status).toBe('passedOut');
     expect(validateAction(after, injure('ash'))).toBe('Ash can’t do that right now.');

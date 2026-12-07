@@ -4,6 +4,8 @@
  * count. Shivering at 3 or more also shows Frozen.
  */
 import { BALANCE } from '../../config/balance';
+import { injuryLimit } from '../../config/difficulty';
+import { nth } from '../app/ordinal';
 import { CONDITIONS } from '../../content/conditions';
 import { thresholdStates, type ConditionInstance, type Hiker } from '../../engine';
 import { NODE_NAME } from '../map/looks';
@@ -119,14 +121,13 @@ export function timedLooks(h: Hiker): ConditionLook[] {
   return out;
 }
 
-/** The injury badge, for lists that show injuries as badges. */
-export function injuryLook(h: Hiker): ConditionLook | undefined {
+/** The injury badge, for lists that show injuries as badges. `of` is the level's limit. */
+export function injuryLook(h: Hiker, of: number = injuryLimit({})): ConditionLook | undefined {
   if (h.injuries <= 0) return undefined;
-  const of = BALANCE.injuries.passOutAt;
   return {
     key: 'injury',
     name: h.injuries === 1 ? '1 injury' : `${h.injuries} injuries`,
-    text: `Strikes: the ${of}${of === 3 ? 'rd' : 'th'} one makes this hiker pass out.`,
+    text: `Strikes: the ${nth(of)} one makes this hiker pass out.`,
     icon: 'medical',
     tone: 'injury',
     long: `${h.injuries} of ${of}`,

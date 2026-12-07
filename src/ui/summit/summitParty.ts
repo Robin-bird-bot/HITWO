@@ -10,6 +10,7 @@
 import { DEFAULT_DIFFICULTY, DIFFICULTY } from '../../config/difficulty';
 import { hikerColor } from '../../content/characters';
 import type { GameState } from '../../engine';
+import { fullLengthBonus } from '../../engine/score';
 import type { Family } from '../../engine/types';
 import {
   pastHikerOf,
@@ -87,6 +88,8 @@ export interface SummitView {
   peak: string;
   /** The difficulty's name ("Medium"). */
   difficulty: string;
+  /** An Easy or Medium hike at full length: "ON MEDIUM · FULL LENGTH" (54, section 3.2). */
+  fullLength?: boolean;
   day: number;
   party: PastHiker[];
 }
@@ -97,6 +100,7 @@ export function summitViewOf(state: GameState, day = state.day): SummitView {
     look: summitLookFor(state),
     peak: peakOf(state),
     difficulty: DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY].name,
+    ...(fullLengthBonus(state) ? { fullLength: true } : {}),
     day,
     party: state.hikers.map(pastHikerOf),
   };
@@ -104,7 +108,14 @@ export function summitViewOf(state: GameState, day = state.day): SummitView {
 
 /** A past hike's view, from its record: the same scene, party and words. */
 export function summitViewOfHike(h: PastHike): SummitView {
-  return { look: h.look, peak: h.peak, difficulty: h.difficulty, day: h.day, party: h.party };
+  return {
+    look: h.look,
+    peak: h.peak,
+    difficulty: h.difficulty,
+    ...(h.fullLength ? { fullLength: true } : {}),
+    day: h.day,
+    party: h.party,
+  };
 }
 
 /** The screen's title, the line under it and the difficulty (the real screen's and the safe board's). */
@@ -114,7 +125,7 @@ export function summitWords(view: SummitView, abandoned: boolean) {
     sub: abandoned
       ? `NO ONE IS LEFT WHO CAN KEEP HIKING · DAY ${view.day}`
       : `${view.peak.toUpperCase()} · DAY ${view.day}`,
-    difficulty: view.difficulty.toUpperCase(),
+    difficulty: `${view.difficulty.toUpperCase()}${view.fullLength ? ' · FULL LENGTH' : ''}`,
   };
 }
 

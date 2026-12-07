@@ -24,8 +24,9 @@ import { STATION_THEMES } from '../../content/stations';
 import { PRESENT_WRAPPINGS, presentName } from '../../content/items/presents';
 import { NIGHT_CREATURES, NIGHT_CREATURE_BY_ID } from '../../content/nightEvents';
 import { BALANCE } from '../../config/balance';
+import { injuryLimit } from '../../config/difficulty';
 import { BIOMES } from '../../content/biomes';
-import { runBiomes } from '../../engine/run';
+import { runBiomes, slotsFor } from '../../engine/run';
 import {
   PHASES,
   adjacentTileIds,
@@ -194,7 +195,8 @@ export function DebugPanel({ state, onQuit, onNewGame, onNewTestHike }: DebugPan
         </div>
         {/* This run's biomes (43-phase-12f.md, section 4): one select per slot. */}
         <div className={styles.row}>
-          {BALANCE.run.slots.map((options, slot) => (
+          {/* 2 or 3, by the hike's length (54, section 3.1). */}
+          {slotsFor(state.length).map((options, slot) => (
             <select
               key={slot}
               className={styles.button}
@@ -250,7 +252,7 @@ export function DebugPanel({ state, onQuit, onNewGame, onNewTestHike }: DebugPan
 
       <section className={styles.group}>
         <h3 className={styles.heading}>Stats</h3>
-        <StatsEditor hikers={state.hikers} onApply={run} />
+        <StatsEditor hikers={state.hikers} limit={injuryLimit(state)} onApply={run} />
       </section>
 
       <section className={styles.group}>
@@ -752,14 +754,14 @@ function NightTools({ state, onApply }: { state: GameState; onApply(action: Acti
 }
 
 /**
- * Pass a hiker out (3 injuries) or wake them (back to 2), and set how many
- * nights alone they have left before they abandon the hike.
+ * Pass a hiker out (the level's injury limit) or wake them (one below it),
+ * and set how many nights alone they have left before they abandon the hike.
  */
 function PassOutTools({ state, onApply }: { state: GameState; onApply(action: Action): void }) {
   const [hikerId, setHikerId] = useState(state.hikers[0]?.id ?? '');
   const [nights, setNights] = useState(1);
   const h = state.hikers.find((x) => x.id === hikerId);
-  const out = BALANCE.injuries.passOutAt;
+  const out = injuryLimit(state);
   const set = (injuries: number) =>
     onApply({ type: 'debug', op: { kind: 'setStats', hikerId, stats: {}, injuries } });
   return (
@@ -1292,7 +1294,16 @@ function AbundanceEditor({
 }
 
 /** Set any hiker's stats and injuries directly (no injury rule), e.g. to test thresholds. */
-function StatsEditor({ hikers, onApply }: { hikers: Hiker[]; onApply(action: Action): void }) {
+function StatsEditor({
+  hikers,
+  limit,
+  onApply,
+}: {
+  hikers: Hiker[];
+  /** The level's injury limit (54, section 4). */
+  limit: number;
+  onApply(action: Action): void;
+}) {
   const [hikerId, setHikerId] = useState(hikers[0]?.id ?? '');
   const hiker = hikers.find((h) => h.id === hikerId);
   return hiker ? (
@@ -1319,7 +1330,7 @@ function StatsEditor({ hikers, onApply }: { hikers: Hiker[]; onApply(action: Act
                   className={styles.number}
                   type="number"
                   min={0}
-                  max={key === 'injuries' ? 3 : 10}
+                  max={key === 'injuries' ? limit : 10}
                   value={values[key]}
                   onChange={(e) => setValue(key, Number(e.target.value))}
                 />

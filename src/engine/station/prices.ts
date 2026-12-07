@@ -12,6 +12,7 @@
  * - Selling resources: the normal price, ×2 or ×½ by this visit's market.
  */
 import { BALANCE } from '../../config/balance';
+import { difficultyOf } from '../../config/difficulty';
 import { ITEMS } from '../../content/items';
 import { fullCounters, maxDurabilityOf, qualityOf } from '../items/make';
 import type { Quality } from '../items/quality';
@@ -23,6 +24,25 @@ const S = BALANCE.station;
 
 /** Floating-point safety for prices that land exactly on a whole cap. */
 const down = (n: number) => Math.floor(n + 1e-9);
+
+/**
+ * A shop's price at this hike's level (54-difficulty-storm-and-food.md,
+ * section 2): × the level's multiplier, rounded, at least 1 cap. Every price
+ * at the Ranger Station and the Merchant goes through this when its offer is
+ * made, and so do the Merchant's restock and reroll. What a shop pays for
+ * things sold doesn't.
+ */
+export function shopPrice(state: Pick<GameState, 'difficulty'>, price: number): number {
+  const m = difficultyOf(state).shopPriceMultiplier;
+  if (m === 1 || price <= 0) return price;
+  return Math.max(1, Math.round(price * m));
+}
+
+/** The Merchant's restock (all) and reroll (one) at this level. */
+export const restockCost = (state: Pick<GameState, 'difficulty'>) => ({
+  all: shopPrice(state, S.popup.restock.all),
+  one: shopPrice(state, S.popup.restock.one),
+});
 
 /** An item's price new, from its tier and Quality. */
 export function itemPrice(itemId: ItemId, quality?: Quality): number {

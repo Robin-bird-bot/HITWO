@@ -17,6 +17,9 @@ import {
 import { addInjury } from './stats';
 import { fixtureGame, run } from './test/fixtures';
 import { countChallenge, countCrafted } from './counters';
+import { createGame } from './newGame';
+import { STARTING_PARTY } from '../content/characters';
+import type { DifficultyId, HikeLength } from '../config/difficulty';
 
 const MEDIUM: ScoreOptions = {
   trailRows: 15,
@@ -132,12 +135,21 @@ describe('43 test 11: the score', () => {
     expect(Number(z(5))).toBeLessThan(1);
   });
 
-  it('an Easy hike’s targets are 12/15 of Medium’s', () => {
-    const easy = fixtureGame();
-    easy.difficulty = 'easy';
-    const medium = fixtureGame();
-    expect(trailRowsOf(medium, true)).toBe(15);
-    expect(trailRowsOf(easy, true)).toBe(12);
+  it('targets scale with the hike’s own rows (54, section 3.2)', () => {
+    // A hike made without a level (and an old save): 3 biomes of 5 rows.
+    expect(trailRowsOf(fixtureGame(), true)).toBe(15);
+    const rows = (difficulty: DifficultyId, length?: HikeLength) =>
+      trailRowsOf(createGame({ seed: 4, hikers: STARTING_PARTY, difficulty, length }), true);
+    expect(rows('easy', 'normal')).toBe(10);
+    expect(rows('easy', 'full')).toBe(15);
+    expect(rows('medium', 'normal')).toBe(14);
+    expect(rows('medium', 'full')).toBe(21);
+    expect(rows('hard')).toBe(18);
+    expect(rows('blackDiamond')).toBe(21);
+    // A level switched later doesn't change the rows a hike saved.
+    const switched = fixtureGame();
+    switched.difficulty = 'easy';
+    expect(trailRowsOf(switched, true)).toBe(15);
     const shown = scoreHike(RUNS.strong!, { ...MEDIUM, trailRows: 12 }).rows.map((r) => r.shown);
     expect(shown[1]).toBe('24 / 16');
     expect(shown[2]).toBe('14 / 12');

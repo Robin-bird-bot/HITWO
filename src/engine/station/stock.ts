@@ -36,9 +36,9 @@ import type {
   StationSpecialId,
   StationVisit,
 } from '../types';
-import { blueprintPrice, itemPrice } from './prices';
+import { blueprintPrice, itemPrice, shopPrice } from './prices';
 import type { StationFocus, StationTheme } from './types';
-import { biomeOfSection } from '../run';
+import { biomeOfSection, runBiomes, sectionShape } from '../run';
 import { redrawForecast } from '../weather';
 
 const S = BALANCE.station;
@@ -192,7 +192,8 @@ export function stockItem(
 ): ItemOffer {
   const item = makeShopItem(state, itemId);
   // A Mystery Item costs its tier's Quality 3 price, whatever is inside.
-  const price = theme.mystery ? itemPrice(itemId, 3) : itemPrice(itemId, qualityOf(item));
+  const base = theme.mystery ? itemPrice(itemId, 3) : itemPrice(itemId, qualityOf(item));
+  const price = shopPrice(state, base);
   return { kind: 'item', id, item, price, ...(theme.mystery ? { hidden: true } : {}) };
 }
 
@@ -266,16 +267,27 @@ export function makeBundle(
 ): BundleOffer {
   if (theme.bundles?.packs && roll(state.rng, S.packChance)) {
     const item = makeItem(state, pick(state.rng, PACKS), { prefix: 'shop' });
-    return { kind: 'bundle', id, item, price: S.bundlePrice };
+    return { kind: 'bundle', id, item, price: shopPrice(state, S.bundlePrice) };
   }
-  return { kind: 'bundle', id, resource, count: S.bundleSize, price: S.bundlePrice };
+  return {
+    kind: 'bundle',
+    id,
+    resource,
+    count: S.bundleSize,
+    price: shopPrice(state, S.bundlePrice),
+  };
 }
 
 function rollSpecial(state: GameState): SpecialOffer | undefined {
   const ids = Object.keys(S.specials) as StationSpecialId[];
   if (!ids.length) return undefined;
   const special = pick(state.rng, ids);
-  return { kind: 'special', id: 'special', special, price: S.specials[special] ?? 0 };
+  return {
+    kind: 'special',
+    id: 'special',
+    special,
+    price: shopPrice(state, S.specials[special] ?? 0),
+  };
 }
 
 /** This visit's market: 4 resources sell for ×2 and 4 others for ×½. */
@@ -305,7 +317,7 @@ export function rollStock(
     kind: 'blueprint',
     id: `blueprint-${i}`,
     itemId,
-    price: blueprintPrice(itemId),
+    price: shopPrice(state, blueprintPrice(itemId)),
     ...(theme.mystery ? { hidden: true } : {}),
   }));
   const tempBlueprints = rollBlueprints(state, theme, S.tempBlueprints, new Set(forSale));
@@ -331,9 +343,10 @@ export function openStation(state: GameState): StationVisit {
   redrawForecast(state, nextBiome);
   const next = generateSection(state.rng, {
     biome: nextBiome,
-    tier: Math.min(nextIndex + 1, 3),
+    // Tiers go by the biome's place in the hike (54, section 3.1).
+    tier: Math.min(nextIndex + 1, runBiomes(state).length),
     usedWonders: state.usedWonders ?? [],
-    ...(state.difficulty ? { difficulty: state.difficulty } : {}),
+    ...sectionShape(state),
   });
   return { checkpoint, themeId: theme.id, ...rollStock(state, theme, checkpoint), next };
 }
