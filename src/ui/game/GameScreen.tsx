@@ -1919,36 +1919,6 @@ export function GameScreen({
                   bounds={bounds}
                   onJump={setCamera}
                 />
-                <MapControls
-                  camera={camera}
-                  bounds={bounds}
-                  onCamera={setCamera}
-                  onCenter={() =>
-                    setCamera(focusOn(centerOf(selected?.tileId), camera.zoom, bounds))
-                  }
-                  routes={routes}
-                  onRoutes={() => setRoutesOn((on) => !on)}
-                  routeLegend={
-                    <RouteLegend
-                      hikers={hikers
-                        .filter((h) => h.status !== 'abandoned')
-                        .map((h) => ({ id: h.id, name: h.name, color: hikerColor(h) }))}
-                    />
-                  }
-                  {...(mapStyle === 'illustrated'
-                    ? {
-                        legend: (close: () => void) => (
-                          <Legend
-                            hikerColors={hikers
-                              .filter((h) => h.status !== 'abandoned')
-                              .map((h) => hikerColor(h))}
-                            onClose={close}
-                            boardwalk={boardwalksIn(section.biome)}
-                          />
-                        ),
-                      }
-                    : {})}
-                />
                 {chosenStyle === 'illustrated' && land.status === 'drawing' && (
                   <div className={illustrated.drawing} role="status">
                     Drawing the map…
@@ -2074,6 +2044,37 @@ export function GameScreen({
                   </>
                 )}
                 <TrailLog state={state} />
+                {/* After the party frames, so it's above them anywhere on the stage (53-dec-7, section 2). */}
+                <MapControls
+                  camera={camera}
+                  bounds={bounds}
+                  onCamera={setCamera}
+                  onCenter={() =>
+                    setCamera(focusOn(centerOf(selected?.tileId), camera.zoom, bounds))
+                  }
+                  routes={routes}
+                  onRoutes={() => setRoutesOn((on) => !on)}
+                  routeLegend={
+                    <RouteLegend
+                      hikers={hikers
+                        .filter((h) => h.status !== 'abandoned')
+                        .map((h) => ({ id: h.id, name: h.name, color: hikerColor(h) }))}
+                    />
+                  }
+                  {...(mapStyle === 'illustrated'
+                    ? {
+                        legend: (close: () => void) => (
+                          <Legend
+                            hikerColors={hikers
+                              .filter((h) => h.status !== 'abandoned')
+                              .map((h) => hikerColor(h))}
+                            onClose={close}
+                            boardwalk={boardwalksIn(section.biome)}
+                          />
+                        ),
+                      }
+                    : {})}
+                />
                 {/* Everyone has acted: move on (36-phase-12b.md, section 7). */}
                 {view === 'map' && !camp && (
                   <NextStepButton
