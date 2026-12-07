@@ -555,7 +555,7 @@ export const ABANDONED_STATION_POPUP: GamePopup = {
       t.footlockers > 0 && line('A footlocker holds a tool, clothes or a blueprint.', fromTier(2)),
       numOr(s, 'rangers', t.rangers) > 0 &&
         line(
-          'Rangers patrol with flashlights. They show only in your light. **If one catches you, you’re kicked out,** but you keep what you found.',
+          'Rangers patrol with flashlights. Watch for their beams: you see a ranger only in your light. **If one catches you, you’re kicked out,** but you keep what you found.',
         ),
       numOr(s, 'ghosts', t.ghosts) > 0 &&
         line(

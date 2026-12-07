@@ -7,9 +7,10 @@
  * in reach. Search before time runs out.
  *
  * Rangers carry flashlights: their beams light the dark like the headlamp,
- * but only where the hiker could see (53, section 10). A ranger shows only
- * in the hiker's own light (Wyatt, Dec 7), beam and all. One that reaches the
- * hiker kicks them out. Ghosts show
+ * wherever the hiker has a line of sight to them (53, section 10), even
+ * through a doorway while the ranger is in the dark; the ranger itself shows
+ * only in the hiker's own light (Wyatt, Dec 7). One that reaches the hiker
+ * kicks them out. Ghosts show
  * only in the light: a red ring fills while one is lit, and when it's full
  * the ghost wails and takes time off the clock. Haunted boxes shake in the
  * light; opening one says BOO! and takes time.
@@ -226,9 +227,10 @@ export function AbandonedStation({
           hiker={who ? byId(who) : undefined}
           searched={game.searched}
           pose={walking ? (Math.floor(game.time * 8) % 2 ? 'walk1' : 'walk2') : 'stand'}
-          // A ranger's beam shows only while the ranger is in the hiker's own
-          // light (53, section 10); one out of it isn't drawn at all.
-          lights={seen.map((r) => ({
+          // Every ranger's beam, shown wherever the hiker has a line of sight to
+          // it (StationScene clips it to their sight), so one peeking through a
+          // doorway shows even while the ranger is in the dark (Wyatt, Dec 7).
+          lights={game.rangers.map((r) => ({
             points: rangerBeam(game.plan, r),
             tint: r.mode === 'chase' ? RED : g(9),
             opacity: r.mode === 'chase' ? 0.2 : 0.08,
@@ -271,7 +273,7 @@ export function AbandonedStation({
           }
           over={
             <>
-              {/* Rangers show only in the hiker's light (Wyatt, Dec 7); their beams light the dark, above. */}
+              {/* Rangers show only in the hiker's light (Wyatt, Dec 7); their beams show wherever the hiker can see them, above. */}
               {seen.map((r, k) => {
                 const x = sx(r.pos.x);
                 const y = sy(r.pos.y);
