@@ -5,9 +5,12 @@
  * rest up to a small mountain. Ticks where each biome begins, the biomes'
  * names under it, the best so far, and small ✕ marks where other tries ended.
  */
-const INK = '#2B2520';
-const MUTED = '#6E5A44';
 const CREAM = '#FFF8EA';
+/** Its words and marks: on parchment (How Hard?, Past Hikes), or on the summit's dark board. */
+const TONES = {
+  light: { ink: '#2B2520', muted: '#6E5A44', number: null, small: 11, big: 16 },
+  dark: { ink: '#FFF6E4', muted: '#D9CBAE', number: '#FFF6E4', small: 13, big: 22 },
+} as const;
 
 interface Props {
   width: number;
@@ -24,6 +27,8 @@ interface Props {
   tries?: readonly number[];
   /** The walked part's color (gold on a Black Diamond summit). */
   walked?: string;
+  /** On parchment, or on the summit's dark board. */
+  tone?: keyof typeof TONES;
 }
 
 export function TrailLine({
@@ -35,13 +40,22 @@ export function TrailLine({
   best,
   tries = [],
   walked = '#1F1F24',
+  tone = 'light',
 }: Props) {
+  const { ink: INK, muted: MUTED, number, small, big } = TONES[tone];
   const x0 = 26;
   const x1 = W - 54;
   const y = H * 0.5;
   const n = Math.max(1, labels.length);
   const at = (v: number) => x0 + (x1 - x0) * (Math.min(of, Math.max(0, v)) / Math.max(1, of));
   const end = at(climbed ?? 0);
+  // BEST's label sits just above its dot, unless that would run into the flag
+  // and its number (from the pole to past the number); then it goes above the flag.
+  const bestX = best === undefined ? 0 : at(best);
+  const bestHalf = (`BEST ${best ?? ''}`.length * small * 0.9) / 2;
+  const flagRight = end + 24 + String(climbed ?? '').length * big * 0.8;
+  const bestHitsFlag =
+    climbed !== undefined && bestX + bestHalf > end - 4 && bestX - bestHalf < flagRight;
   return (
     <svg
       width={W}
@@ -93,7 +107,7 @@ export function TrailLine({
           y={y + 30}
           textAnchor="middle"
           fill={MUTED}
-          style={{ font: '400 11px var(--font-pixel)', letterSpacing: 1.5 }}
+          style={{ font: `400 ${small}px var(--font-pixel)`, letterSpacing: 1.5 }}
         >
           {t}
         </text>
@@ -120,13 +134,13 @@ export function TrailLine({
       ))}
       {best !== undefined && (
         <g>
-          <circle cx={at(best)} cy={y} r={7} fill={CREAM} stroke={MUTED} strokeWidth={3} />
+          <circle cx={bestX} cy={y} r={7} fill={CREAM} stroke={MUTED} strokeWidth={3} />
           <text
-            x={at(best)}
-            y={y - 18}
+            x={bestX}
+            y={bestHitsFlag ? y - 44 : y - 18}
             textAnchor="middle"
             fill={MUTED}
-            style={{ font: '400 11px var(--font-pixel)', letterSpacing: 1.5 }}
+            style={{ font: `400 ${small}px var(--font-pixel)`, letterSpacing: 1.5 }}
           >
             BEST {best}
           </text>
@@ -135,13 +149,19 @@ export function TrailLine({
       {climbed !== undefined && (
         <g>
           <path d={`M${end},${y} V${y - 34}`} stroke={INK} strokeWidth={2.5} />
-          <path d={`M${end},${y - 34} l20,5 l-20,6 Z`} fill={walked} />
+          <path
+            d={`M${end},${y - 34} l20,5 l-20,6 Z`}
+            fill={walked}
+            stroke={tone === 'dark' ? CREAM : 'none'}
+            strokeWidth={1.5}
+            strokeLinejoin="round"
+          />
           <circle cx={end} cy={y} r={8} fill={walked} stroke={CREAM} strokeWidth={3} />
           <text
             x={end + 24}
             y={y - 22}
-            fill={walked}
-            style={{ font: '400 16px var(--font-pixel)' }}
+            fill={number ?? walked}
+            style={{ font: `400 ${big}px var(--font-pixel)` }}
           >
             {climbed}
           </text>

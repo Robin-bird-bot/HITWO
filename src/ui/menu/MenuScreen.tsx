@@ -22,7 +22,7 @@ import { gameStore, passStore } from '../app/gameStore';
 import { debugEnabled } from '../debug/debugEnabled';
 import type { GalleryTab, GalleryWindowTab } from '../gallery/gallery';
 import { GalleryChooser } from '../gallery/GalleryChooser';
-import { NO_TRIES, type LevelPick } from '../levels/howHard';
+import { trackerOf, type LevelPick } from '../levels/howHard';
 import { HowHardWindow } from '../levels/HowHardWindow';
 import { OPEN_LEVELS_SETTING, useOpenLevels } from '../levels/openLevels';
 import { GalleryWindow } from '../gallery/GalleryWindow';
@@ -395,7 +395,7 @@ export function MenuScreen({
         <HowHardWindow
           slot={hardSlot}
           record={pass.record}
-          tracker={NO_TRIES}
+          tracker={trackerOf(pass.record)}
           openAll={openAll}
           dev={
             debugEnabled()

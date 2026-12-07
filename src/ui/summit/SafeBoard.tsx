@@ -7,7 +7,13 @@
  */
 import { useMusic } from '../../audio/useMusic';
 import type { ScoreCard } from '../../engine/score';
-import { gradeKey } from './summitParty';
+import { TrailLine } from '../levels/TrailLine';
+import {
+  blackDiamondRows,
+  blackDiamondStamp,
+  gradeKey,
+  type BlackDiamondView,
+} from './summitParty';
 import styles from './SummitScreen.module.css';
 
 export const SAFE_NOTE =
@@ -15,6 +21,7 @@ export const SAFE_NOTE =
 
 export function SafeBoard({
   card,
+  blackDiamond: bd,
   abandoned,
   title,
   sub,
@@ -23,9 +30,12 @@ export function SafeBoard({
   onNewHike,
   onTitle,
   onClose,
+  closeLabel = 'BACK TO THE HIKE',
 }: {
   /** Null only if even the score failed: the title, the note and the buttons. */
   card: ScoreCard | null;
+  /** A Black Diamond hike: the same lines as its board (54, section 7.2). */
+  blackDiamond?: BlackDiamondView | undefined;
   abandoned: boolean;
   title: string;
   sub?: string | undefined;
@@ -34,6 +44,8 @@ export function SafeBoard({
   onNewHike?: (() => void) | undefined;
   onTitle(): void;
   onClose?: (() => void) | undefined;
+  /** The close button's words, as on the summit screen (BACK in a Past Hikes replay). */
+  closeLabel?: string;
 }) {
   useMusic(abandoned ? { place: 'over' } : { place: 'summit' });
   return (
@@ -58,7 +70,8 @@ export function SafeBoard({
       </h1>
       {sub && <div className={styles.sub}>{sub}</div>}
       <p className={styles.note}>{SAFE_NOTE}</p>
-      {card && (
+      {bd && <SafeBlackDiamond bd={bd} abandoned={abandoned} />}
+      {card && !bd && (
         <div className={styles.board}>
           {card.rows.map((row) => (
             <div key={row.id} className={styles.row} data-row={row.id}>
@@ -109,7 +122,7 @@ export function SafeBoard({
         )}
         {onClose ? (
           <button type="button" className={styles.alt} onClick={onClose}>
-            BACK TO THE HIKE
+            {closeLabel}
           </button>
         ) : (
           <button type="button" className={styles.alt} autoFocus={!onNewHike} onClick={onTitle}>
@@ -117,6 +130,44 @@ export function SafeBoard({
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Black Diamond's board, still: the rows climbed, the trail line, the two rows and the stamp. */
+function SafeBlackDiamond({ bd, abandoned }: { bd: BlackDiamondView; abandoned: boolean }) {
+  const stamp = blackDiamondStamp(bd, abandoned);
+  return (
+    <div className={styles.board} data-black-diamond="">
+      {stamp && (
+        <div className={styles.bdStamp} data-kind={stamp.kind} data-on="">
+          {stamp.text}
+        </div>
+      )}
+      <div className={styles.bdTop}>
+        <span className={styles.bdNum}>{bd.climbed}</span>
+        <span className={styles.bdLab}>ROWS CLIMBED</span>
+      </div>
+      <div className={styles.bdLine}>
+        <TrailLine
+          tone="dark"
+          width={760}
+          height={96}
+          climbed={bd.climbed}
+          of={bd.of}
+          labels={bd.labels}
+          best={bd.best}
+          {...(abandoned ? {} : { walked: '#E9B44C' })}
+        />
+      </div>
+      {blackDiamondRows(bd).map((row) => (
+        <div key={row.id} className={styles.row} data-row={row.id}>
+          <div className={styles.name}>{row.name.toUpperCase()}</div>
+          <div className={styles.value}>{row.shown}</div>
+          <div className={styles.grade} data-letter="none" />
+        </div>
+      ))}
+      <div className={`${styles.overall} ${styles.bdOn}`}>◆ ON BLACK DIAMOND</div>
     </div>
   );
 }

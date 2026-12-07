@@ -30,11 +30,17 @@ import {
 } from '../engine';
 import { runBiomes } from '../engine/run';
 import { CLASS_IDS, type ClassId } from '../engine/types';
-import { hikeScore } from '../engine/score';
+import {
+  blackDiamondScore,
+  compareBlackDiamond,
+  hikeScore,
+  type BlackDiamondScore,
+} from '../engine/score';
 import { AUTOSAVE_KEY, loadAutosave, type StorageLike } from './autosave';
 import { addPastHike, pastHikeOf, readPastHikes, type PastHike } from './pastHikes';
 
 const W = BALANCE.ui.who;
+const S = BALANCE.score;
 
 export const PASS_VERSION = 1;
 export const PASSES_KEY = 'hike-in-the-woods/passes';
@@ -74,6 +80,11 @@ export interface Best {
 /** The best for each level and length. */
 export type BestBy = Partial<Record<DifficultyId, Partial<Record<HikeLength, Best>>>>;
 
+/** Black Diamond's best try (54, section 7.4): its counters and how many days it lasted. */
+export interface BlackDiamondBest extends BlackDiamondScore {
+  days: number;
+}
+
 export interface PassRecord {
   /** Hikes started. */
   hikes: number;
@@ -92,6 +103,16 @@ export interface PassRecord {
   /** The level and length last picked on How Hard? (54, section 5.2): it opens on them. */
   lastDifficulty: DifficultyId | null;
   lastLength: HikeLength | null;
+  /**
+   * Black Diamond (54, section 7.4): the best try (more rows climbed, then
+   * more challenges beaten, then more items crafted), how many tries ended,
+   * and where the latest [8] ended, newest first (the tracker's ✕ marks).
+   * Black Diamond hikes don't change the letter bests. Passes from before
+   * this: from their Past Hikes.
+   */
+  bestBlackDiamond: BlackDiamondBest | null;
+  blackDiamondTries: number;
+  blackDiamondEnds: number[];
   /** Every biome a hike of this pass has reached. */
   biomes: BiomeId[];
   lastBiome: BiomeId | null;
@@ -267,10 +288,11 @@ export function betterBest(best: Best | null | undefined, average: number, lette
   return !best || average > best.average ? { average, letter } : best;
 }
 
-/** Bests by level and length, from Past Hikes (a pass from before levels). */
+/** Bests by level and length, from Past Hikes (a pass from before levels). Black Diamond has no letters. */
 export function bestByOf(hikes: readonly PastHike[]): BestBy {
   const out: BestBy = {};
   for (const h of hikes) {
+    if (h.blackDiamond) continue;
     const by = out[h.level] ?? {};
     by[h.length] = betterBest(by[h.length], h.card.average, h.card.overall);
     out[h.level] = by;
@@ -283,6 +305,48 @@ export function summitsByOf(hikes: readonly PastHike[]): Partial<Record<Difficul
   const out: Partial<Record<DifficultyId, number>> = {};
   for (const h of hikes) if (h.summit) out[h.level] = (out[h.level] ?? 0) + 1;
   return out;
+}
+
+/** The better of two Black Diamond tries (the first, on a tie). */
+export function betterBlackDiamond(
+  best: BlackDiamondBest | null | undefined,
+  next: BlackDiamondBest,
+): BlackDiamondBest {
+  return !best || compareBlackDiamond(next, best) > 0 ? next : best;
+}
+
+/** Black Diamond's record from Past Hikes (a pass from before it kept one). */
+export function blackDiamondOf(
+  hikes: readonly PastHike[],
+): Pick<PassRecord, 'bestBlackDiamond' | 'blackDiamondTries' | 'blackDiamondEnds'> {
+  let best: BlackDiamondBest | null = null;
+  const tries = hikes.filter((h) => h.blackDiamond);
+  for (const h of tries) {
+    const bd = h.blackDiamond!;
+    best = betterBlackDiamond(best, {
+      climbed: bd.climbed,
+      beaten: bd.beaten,
+      crafted: bd.crafted,
+      days: h.day,
+    });
+  }
+  return {
+    bestBlackDiamond: best,
+    blackDiamondTries: tries.length,
+    blackDiamondEnds: tries.slice(0, S.blackDiamondEnds).map((h) => h.blackDiamond!.climbed),
+  };
+}
+
+/** A kept best, read leniently. */
+function readBlackDiamondBest(v: unknown): BlackDiamondBest | null {
+  if (!isRecord(v) || typeof v.climbed !== 'number') return null;
+  const whole = (x: unknown) => Math.max(0, Math.round(num(x)));
+  return {
+    climbed: whole(v.climbed),
+    beaten: whole(v.beaten),
+    crafted: whole(v.crafted),
+    days: whole(v.days),
+  };
 }
 
 /**
@@ -348,6 +412,19 @@ export function normalizePass(v: unknown): TrailPass | null {
       // Passes from before How Hard? open on Medium.
       lastDifficulty: r.lastDifficulty == null ? null : readDifficulty(r.lastDifficulty),
       lastLength: r.lastLength === 'normal' || r.lastLength === 'full' ? r.lastLength : null,
+      // Passes from before Black Diamond's record: their Past Hikes say.
+      ...(typeof r.blackDiamondTries === 'number'
+        ? {
+            bestBlackDiamond: readBlackDiamondBest(r.bestBlackDiamond),
+            blackDiamondTries: Math.max(0, Math.round(num(r.blackDiamondTries))),
+            blackDiamondEnds: Array.isArray(r.blackDiamondEnds)
+              ? r.blackDiamondEnds
+                  .filter((e): e is number => typeof e === 'number' && Number.isFinite(e))
+                  .map((e) => Math.max(0, Math.round(e)))
+                  .slice(0, S.blackDiamondEnds)
+              : [],
+          }
+        : blackDiamondOf(pastHikes)),
     },
     caps: { gold: num(caps.gold), prism: num(caps.prism) },
     patches: Array.isArray(v.patches)
@@ -442,6 +519,9 @@ const freshRecord = (): PassRecord => ({
   summitsBy: {},
   lastDifficulty: null,
   lastLength: null,
+  bestBlackDiamond: null,
+  blackDiamondTries: 0,
+  blackDiamondEnds: [],
 });
 
 export type PassResult =
@@ -634,15 +714,30 @@ export function recordEnd(
 ): TrailPass {
   const info = pass.slots[slot];
   if (!info || info.recorded || !isHikeOver(state)) return pass;
-  const score = hikeScore(state);
-  const best = betterBest(pass.record.best, score.average, score.overall);
-  // By level and length too (54, section 3.2).
   const level = state.difficulty ?? 'medium';
-  const by = pass.record.bestBy[level] ?? {};
-  const bestBy: BestBy = {
-    ...pass.record.bestBy,
-    [level]: { ...by, [state.length]: betterBest(by[state.length], score.average, score.overall) },
-  };
+  const r = pass.record;
+  // Black Diamond keeps its own record and leaves the letter bests alone (54, section 7.4).
+  const bd = level === 'blackDiamond' ? blackDiamondScore(state) : null;
+  const score = hikeScore(state);
+  const best = bd ? r.best : betterBest(r.best, score.average, score.overall);
+  // By level and length too (54, section 3.2).
+  const by = r.bestBy[level] ?? {};
+  const bestBy: BestBy = bd
+    ? r.bestBy
+    : {
+        ...r.bestBy,
+        [level]: {
+          ...by,
+          [state.length]: betterBest(by[state.length], score.average, score.overall),
+        },
+      };
+  const blackDiamond = bd
+    ? {
+        bestBlackDiamond: betterBlackDiamond(r.bestBlackDiamond, { ...bd, days: state.day }),
+        blackDiamondTries: r.blackDiamondTries + 1,
+        blackDiamondEnds: [bd.climbed, ...r.blackDiamondEnds].slice(0, S.blackDiamondEnds),
+      }
+    : {};
   const summitsBy = state.summit
     ? { ...pass.record.summitsBy, [level]: (pass.record.summitsBy[level] ?? 0) + 1 }
     : pass.record.summitsBy;
@@ -660,7 +755,8 @@ export function recordEnd(
       summitsBy,
       biomes,
       lastBiome: state.section.biome,
-      pastHikes: addPastHike(pass.record.pastHikes, pastHikeOf(state, now)),
+      pastHikes: addPastHike(r.pastHikes, pastHikeOf(state, now, r.bestBlackDiamond)),
+      ...blackDiamond,
     },
   });
 }

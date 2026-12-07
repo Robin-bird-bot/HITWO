@@ -11,6 +11,8 @@
 import { useEffect, useMemo } from 'react';
 import type { GameState } from '../../engine';
 import { hikeScore } from '../../engine/score';
+import type { PastBlackDiamond } from '../../store/pastHikes';
+import { usePasses } from '../app/gameStore';
 import { SafeBoard } from './SafeBoard';
 import { SummitBoundary } from './SummitBoundary';
 import { summitViewOf, summitWords } from './summitParty';
@@ -57,9 +59,20 @@ function LevelOpenedToast() {
   );
 }
 
+/**
+ * A Black Diamond hike's board as its pass kept it (54, section 7.2): the
+ * best before this hike and NEW BEST. None in a sandbox.
+ */
+function useBlackDiamondRecord(state: GameState): PastBlackDiamond | undefined {
+  const { active } = usePasses();
+  if (state.difficulty !== 'blackDiamond') return undefined;
+  return active?.record.pastHikes.find((h) => h.seed === state.seed)?.blackDiamond;
+}
+
 function HikeEndScreen({ state, onNewHike, onTitle }: EndProps) {
   const score = useMemo(() => hikeScore(state), [state]);
-  const view = useMemo(() => summitViewOf(state), [state]);
+  const record = useBlackDiamondRecord(state);
+  const view = useMemo(() => summitViewOf(state, state.day, record), [state, record]);
   useEffect(() => recordHike(state, score), [state, score]);
   return (
     <SummitScreen
@@ -86,10 +99,13 @@ function SafeHikeEnd({ state, onNewHike, onTitle }: EndProps) {
   useEffect(() => {
     if (score) recordHike(state, score);
   }, [state, score]);
-  const { title, sub, difficulty } = summitWords(summitViewOf(state), abandoned);
+  const record = useBlackDiamondRecord(state);
+  const view = summitViewOf(state, state.day, record);
+  const { title, sub, difficulty } = summitWords(view, abandoned);
   return (
     <SafeBoard
       card={score}
+      blackDiamond={view.blackDiamond}
       abandoned={abandoned}
       title={title}
       sub={sub}

@@ -1,0 +1,128 @@
+/**
+ * Black Diamond on the pass and in Past Hikes (54-difficulty-storm-and-food.md,
+ * section 7.4; tests in section 12): the best and its tie-breaks, the tries'
+ * ends, no letter bests, the record's board and old passes.
+ */
+import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../config/balance';
+import { STARTING_PARTY } from '../content/characters';
+import { createGame, type GameState } from '../engine';
+import { freshScore } from '../engine/score';
+import { readPastHikes } from './pastHikes';
+import {
+  emptyPassList,
+  makePass,
+  normalizePass,
+  recordEnd,
+  recordStart,
+  type TrailPass,
+} from './passes';
+
+const NOW = '2026-12-07T21:30:00.000Z';
+
+function freshPass(): TrailPass {
+  const made = makePass(
+    emptyPassList(),
+    { name: 'Claude', color: 'blue', favorite: 'finn' },
+    { now: NOW, rand: () => 0.3 },
+  );
+  if (!made.ok) throw new Error(made.error);
+  return made.pass;
+}
+
+/** A Black Diamond hike abandoned at `climbed` rows (in Biome 1 or 2), with its counters. */
+function triedTo(seed: number, climbed: number, beaten = 0, crafted = 0, day = 9): GameState {
+  const s = createGame({ seed, hikers: STARTING_PARTY, difficulty: 'blackDiamond' });
+  s.sectionIndex = Math.floor(climbed / 8);
+  const row = climbed % 8;
+  for (const t of Object.values(s.section.tiles)) {
+    if (t.row <= row) t.visited = true;
+    else delete t.visited;
+  }
+  for (const h of s.hikers) {
+    h.tileId = s.section.trailheadId;
+    h.status = 'abandoned';
+  }
+  s.score = { ...freshScore(), beaten, crafted };
+  s.day = day;
+  return s;
+}
+
+/** Each hike in its own slot, ended. */
+function play(pass: TrailPass, ...hikes: GameState[]): TrailPass {
+  for (const s of hikes) pass = recordEnd(recordStart(pass, 0, s, NOW), 0, s, NOW);
+  return pass;
+}
+
+describe('54 §7.4: Black Diamond on the pass', () => {
+  it('keeps the best try, the tries and where the latest ended, newest first', () => {
+    const pass = play(freshPass(), triedTo(1, 12, 5, 2), triedTo(2, 17, 3, 1), triedTo(3, 9));
+    expect(pass.record.bestBlackDiamond).toEqual({ climbed: 17, beaten: 3, crafted: 1, days: 9 });
+    expect(pass.record.blackDiamondTries).toBe(3);
+    expect(pass.record.blackDiamondEnds).toEqual([9, 17, 12]);
+  });
+
+  it('breaks a tie on rows by challenges beaten, then items crafted', () => {
+    let pass = play(freshPass(), triedTo(1, 15, 20, 9));
+    pass = play(pass, triedTo(2, 15, 21, 0));
+    expect(pass.record.bestBlackDiamond).toMatchObject({ climbed: 15, beaten: 21, crafted: 0 });
+    pass = play(pass, triedTo(3, 15, 21, 4));
+    expect(pass.record.bestBlackDiamond).toMatchObject({ beaten: 21, crafted: 4 });
+    // A full tie keeps the earlier try.
+    pass = play(pass, triedTo(4, 15, 21, 4, 30));
+    expect(pass.record.bestBlackDiamond?.days).toBe(9);
+  });
+
+  it('keeps only the latest [8] ends', () => {
+    const n = BALANCE.score.blackDiamondEnds;
+    const tries = Array.from({ length: n + 3 }, (_, i) => triedTo(10 + i, i));
+    const pass = play(freshPass(), ...tries);
+    expect(pass.record.blackDiamondTries).toBe(n + 3);
+    expect(pass.record.blackDiamondEnds).toHaveLength(n);
+    expect(pass.record.blackDiamondEnds[0]).toBe(n + 2);
+  });
+
+  it('doesn’t change the letter bests', () => {
+    const pass = play(freshPass(), triedTo(1, 20, 30, 30));
+    expect(pass.record.best).toBeNull();
+    expect(pass.record.bestBy).toEqual({});
+    expect(pass.record.finished).toBe(1);
+  });
+
+  it('a Past Hike keeps the board: its counters, no letter rows, and the best before it', () => {
+    let pass = play(freshPass(), triedTo(1, 15));
+    expect(pass.record.pastHikes[0]).toMatchObject({
+      level: 'blackDiamond',
+      card: { rows: [] },
+      blackDiamond: { climbed: 15, beaten: 0, crafted: 0, of: 24, newBest: true },
+    });
+    expect(pass.record.pastHikes[0]!.blackDiamond).not.toHaveProperty('best');
+    pass = play(pass, triedTo(2, 17));
+    expect(pass.record.pastHikes[0]!.blackDiamond).toMatchObject({
+      climbed: 17,
+      best: 15,
+      newBest: true,
+    });
+    pass = play(pass, triedTo(3, 10));
+    expect(pass.record.pastHikes[0]!.blackDiamond).toMatchObject({ climbed: 10, best: 17 });
+    expect(pass.record.pastHikes[0]!.blackDiamond).not.toHaveProperty('newBest');
+  });
+
+  it('reads back from storage, and a pass from before it builds the record from Past Hikes', () => {
+    const pass = play(freshPass(), triedTo(1, 12, 4), triedTo(2, 17, 2));
+    const stored = JSON.parse(JSON.stringify(pass)) as Record<string, unknown> & {
+      record: Record<string, unknown>;
+    };
+    expect(normalizePass(stored)?.record.bestBlackDiamond).toEqual(pass.record.bestBlackDiamond);
+    delete stored.record.bestBlackDiamond;
+    delete stored.record.blackDiamondTries;
+    delete stored.record.blackDiamondEnds;
+    const old = normalizePass(stored)!;
+    expect(old.record.bestBlackDiamond).toMatchObject({ climbed: 17, beaten: 2 });
+    expect(old.record.blackDiamondTries).toBe(2);
+    expect(old.record.blackDiamondEnds).toEqual([17, 12]);
+    // A kept board reads leniently, and only on a Black Diamond hike.
+    const [bd] = readPastHikes([{ ...pass.record.pastHikes[0], blackDiamond: { climbed: '?' } }]);
+    expect(bd?.blackDiamond).toBeUndefined();
+  });
+});

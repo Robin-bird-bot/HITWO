@@ -20,6 +20,7 @@ import {
   levelOpen,
   opensBlackDiamond,
   startingPick,
+  trackerOf,
 } from './howHard';
 import { pathOf, roundedPath, smoothPath, startIndex, trailMapImage } from './trailPaths';
 
@@ -222,5 +223,23 @@ describe('the trail map (section 5.3)', () => {
     expect(trailMapImage('painted')).toMatch(/ui\/how-hard-map\.png$/);
     expect(trailMapImage('bold')).toMatch(/ui\/how-hard-map-neutral\.png$/);
     expect(trailMapImage('boldColor')).toMatch(/ui\/how-hard-map-color\.png$/);
+  });
+});
+
+describe('54 §5.4: the tracker', () => {
+  const none = { bestBlackDiamond: null, blackDiamondTries: 0, blackDiamondEnds: [] };
+  it('reads "No tries yet" with no tries', () => {
+    expect(trackerOf(none)).toEqual({ best: null, tries: 0, ends: [] });
+  });
+
+  it('shows the best try and marks where the other tries ended (none under its flag)', () => {
+    const best = { climbed: 17, beaten: 3, crafted: 1, days: 9 };
+    expect(
+      trackerOf({
+        bestBlackDiamond: best,
+        blackDiamondTries: 5,
+        blackDiamondEnds: [9, 17, 12, 17],
+      }),
+    ).toEqual({ best, tries: 5, ends: [9, 12] });
   });
 });

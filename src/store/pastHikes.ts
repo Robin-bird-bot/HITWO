@@ -20,7 +20,16 @@ import { BIOME_IDS, biome } from '../content/biomes';
 import { hikerColor } from '../content/characters';
 import type { BiomeId, GameState, Hiker } from '../engine';
 import { runBiomes } from '../engine/run';
-import { fullLengthBonus, hikeScore, rowName, type RowId } from '../engine/score';
+import {
+  blackDiamondScore,
+  compareBlackDiamond,
+  fullLengthBonus,
+  hikeScore,
+  rowName,
+  trailLength,
+  type BlackDiamondScore,
+  type RowId,
+} from '../engine/score';
 import type { Family } from '../engine/types';
 
 /** The summit's look, by the run's Biome 3 (Hike Abandoned has its own). */
@@ -79,8 +88,25 @@ export interface PastHike {
     bonus?: number;
   };
   party: PastHiker[];
+  /**
+   * A Black Diamond hike's counters (54-difficulty-storm-and-food.md, section
+   * 7.4): it shows these instead of letters, and its `card.rows` stay empty.
+   * Kept with them: the whole trail in rows, the pass's best before this
+   * hike (the board's BEST mark), and whether this one beat it.
+   */
+  blackDiamond?: PastBlackDiamond;
   /** Kept on this device before Past Hikes: no party, peak or day. */
   older?: true;
+}
+
+/** A Black Diamond hike's board, as Past Hikes keeps it. */
+export interface PastBlackDiamond extends BlackDiamondScore {
+  /** The whole trail in rows (24). */
+  of: number;
+  /** The pass's best rows climbed before this hike. */
+  best?: number;
+  /** It beat the pass's best (or was the first try). */
+  newBest?: true;
 }
 
 /** The summit's look by the run's Biome 3. */
@@ -95,9 +121,37 @@ export function peakOf(state: GameState): string {
   return (last && biome(last).summitName) ?? 'The Summit';
 }
 
-/** A finished hike's record: its score, where it went, and who hiked it. */
-export function pastHikeOf(state: GameState, ended: string): PastHike {
+/**
+ * A Black Diamond hike's board (54, section 7): its counters, the trail's
+ * length, and how it stands against the pass's best before it. A first try
+ * is a new best (Claude's call).
+ */
+export function pastBlackDiamondOf(
+  state: GameState,
+  before: BlackDiamondScore | null,
+): PastBlackDiamond {
+  const bd = blackDiamondScore(state);
+  return {
+    ...bd,
+    of: trailLength(state),
+    ...(before ? { best: before.climbed } : {}),
+    ...(!before || compareBlackDiamond(bd, before) > 0 ? { newBest: true as const } : {}),
+  };
+}
+
+/**
+ * A finished hike's record: its score, where it went, and who hiked it. A
+ * Black Diamond hike keeps its counters instead of letter rows, against
+ * `before`, the pass's best try until now.
+ */
+export function pastHikeOf(
+  state: GameState,
+  ended: string,
+  before: BlackDiamondScore | null = null,
+): PastHike {
   const score = hikeScore(state);
+  const blackDiamond =
+    state.difficulty === 'blackDiamond' ? pastBlackDiamondOf(state, before) : null;
   return {
     seed: state.seed,
     ended,
@@ -112,7 +166,7 @@ export function pastHikeOf(state: GameState, ended: string): PastHike {
     peak: peakOf(state),
     look: summitLookFor(state),
     card: {
-      rows: score.rows.map((r) => ({
+      rows: (blackDiamond ? [] : score.rows).map((r) => ({
         id: r.id,
         name: r.name,
         shown: r.shown,
@@ -125,6 +179,7 @@ export function pastHikeOf(state: GameState, ended: string): PastHike {
       ...(score.bonus ? { bonus: score.bonus } : {}),
     },
     party: state.hikers.map(pastHikerOf),
+    ...(blackDiamond ? { blackDiamond } : {}),
   };
 }
 
@@ -190,12 +245,27 @@ function hikerFrom(v: unknown): PastHiker | null {
   };
 }
 
+/** A kept Black Diamond board, read leniently. */
+function blackDiamondFrom(v: unknown): PastBlackDiamond | null {
+  if (!isRecord(v) || typeof v.climbed !== 'number') return null;
+  const whole = (x: unknown) => Math.max(0, Math.round(num(x)));
+  return {
+    climbed: whole(v.climbed),
+    beaten: whole(v.beaten),
+    crafted: whole(v.crafted),
+    of: Math.max(1, whole(v.of) || 24),
+    ...(typeof v.best === 'number' ? { best: whole(v.best) } : {}),
+    ...(v.newBest === true ? { newBest: true as const } : {}),
+  };
+}
+
 function hikeFrom(v: unknown): PastHike | null {
   if (!isRecord(v) || typeof v.seed !== 'number') return null;
   const card = isRecord(v.card) ? v.card : {};
   const summit = v.summit === true;
   const biomes = Array.isArray(v.biomes) ? v.biomes.filter(isBiome) : [];
   const level = readDifficulty(v.level ?? levelNamed(str(v.difficulty)));
+  const blackDiamond = level === 'blackDiamond' ? blackDiamondFrom(v.blackDiamond) : null;
   return {
     seed: v.seed,
     ended: str(v.ended, new Date(0).toISOString()),
@@ -220,6 +290,7 @@ function hikeFrom(v: unknown): PastHike | null {
       ...(num(card.bonus) > 0 ? { bonus: num(card.bonus) } : {}),
     },
     party: Array.isArray(v.party) ? v.party.map(hikerFrom).filter((h): h is PastHiker => !!h) : [],
+    ...(blackDiamond ? { blackDiamond } : {}),
     ...(v.older === true ? { older: true as const } : {}),
   };
 }

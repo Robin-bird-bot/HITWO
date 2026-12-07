@@ -23,7 +23,14 @@ import { HikerPortrait } from '../hikers/HikerPortrait';
 import { ParchWindow } from '../parchment/ParchWindow';
 import { SafeBoard } from '../summit/SafeBoard';
 import { SummitBoundary } from '../summit/SummitBoundary';
-import { gradeKey, summitViewOfHike, summitWords } from '../summit/summitParty';
+import { TrailLine } from '../levels/TrailLine';
+import {
+  blackDiamondStamp,
+  gradeKey,
+  summitViewOfHike,
+  summitWords,
+  type BlackDiamondView,
+} from '../summit/summitParty';
 import { SummitScreen } from '../summit/SummitScreen';
 import {
   canWatch,
@@ -121,7 +128,11 @@ export function PastHikesWindow({
             </span>
           )}
         </span>
-        <Grade letter={h.card.overall} abandoned={!h.summit} />
+        {h.blackDiamond ? (
+          <BlackDiamondBadge climbed={h.blackDiamond.climbed} />
+        ) : (
+          <Grade letter={h.card.overall} abandoned={!h.summit} />
+        )}
       </button>
     );
   };
@@ -182,12 +193,87 @@ function Grade({
   );
 }
 
+/** A Black Diamond hike's badge in place of a letter (54-game-text.md, "Past Hikes"). */
+function BlackDiamondBadge({ climbed }: { climbed: number }) {
+  return (
+    <span
+      className={styles.bdBadge}
+      title={`Rows climbed: ${climbed}`}
+      aria-label={`Rows climbed: ${climbed}`}
+    >
+      <b>
+        <i aria-hidden="true">◆</i>
+        {climbed}
+      </b>
+      <small>ROWS</small>
+    </span>
+  );
+}
+
+/** A Black Diamond hike's board (54, section 7.2; mock-up black-diamond-board.png). */
+function BlackDiamondBoard({ bd, summit }: { bd: BlackDiamondView; summit: boolean }) {
+  const stamp = blackDiamondStamp(bd, !summit);
+  return (
+    <>
+      {stamp && (
+        <span className={styles.bdStamp} data-kind={stamp.kind}>
+          {stamp.text}
+        </span>
+      )}
+      <div className={styles.bdTop}>
+        <b>{bd.climbed}</b>
+        <span>ROWS CLIMBED</span>
+      </div>
+      <div className={styles.bdLine}>
+        <TrailLine
+          width={706}
+          height={96}
+          climbed={bd.climbed}
+          of={bd.of}
+          labels={bd.labels}
+          best={bd.best}
+          {...(summit ? { walked: '#C99A2E' } : {})}
+        />
+      </div>
+      <div className={styles.rows}>
+        <div className={styles.r}>
+          <span>CHALLENGES BEATEN</span>
+          <i>{bd.beaten}</i>
+        </div>
+        <div className={styles.r}>
+          <span>ITEMS CRAFTED</span>
+          <i>{bd.crafted}</i>
+        </div>
+      </div>
+      <div className={styles.bdOn}>◆ ON BLACK DIAMOND</div>
+    </>
+  );
+}
+
 /** The picked hike's board, in the summit board's look. */
 function Board({ hike, onWatch }: { hike: PastHike; onWatch(): void }) {
+  const bd = summitViewOfHike(hike).blackDiamond;
   return (
     <div className={styles.board} data-past-board={hike.seed}>
       <div className={styles.bh}>{pastResult(hike)}</div>
       <div className={styles.bs}>{pastSub(hike)}</div>
+      {bd ? <BlackDiamondBoard bd={bd} summit={hike.summit} /> : <LetterBoard hike={hike} />}
+      <div className={styles.note}>
+        <span>Saved the moment the hike ended.</span>
+        {canWatch(hike) && (
+          <button type="button" className={styles.watch} onClick={onWatch}>
+            {watchLabel(hike)}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The seven lettered rows and the overall. */
+function LetterBoard({ hike }: { hike: PastHike }) {
+  return (
+    <>
       <div className={styles.rows}>
         {hike.card.rows.map((r) => (
           <div key={r.id} className={styles.r}>
@@ -214,15 +300,7 @@ function Board({ hike, onWatch }: { hike: PastHike; onWatch(): void }) {
         </div>
         <Grade letter={hike.card.overall} abandoned={!hike.summit} size="big" />
       </div>
-      <div className={styles.note}>
-        <span>Saved the moment the hike ended.</span>
-        {canWatch(hike) && (
-          <button type="button" className={styles.watch} onClick={onWatch}>
-            {watchLabel(hike)}
-          </button>
-        )}
-      </div>
-    </div>
+    </>
   );
 }
 
@@ -244,6 +322,7 @@ function Replay({ hike, onBack }: { hike: PastHike; onBack(): void }) {
       fallback={
         <SafeBoard
           card={card}
+          blackDiamond={view.blackDiamond}
           abandoned={abandoned}
           title={title}
           sub={sub}
@@ -251,6 +330,7 @@ function Replay({ hike, onBack }: { hike: PastHike; onBack(): void }) {
           partial={hike.card.partial}
           onTitle={onBack}
           onClose={onBack}
+          closeLabel="BACK"
         />
       }
     >

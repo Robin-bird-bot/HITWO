@@ -294,6 +294,71 @@
   transition: opacity 0.3s;
 }
 
+/* ── Black Diamond's board (54-difficulty-storm-and-food.md, section 7.2) ── */
+.bdTop {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 22px;
+  margin: 4px 0 2px;
+}
+
+.bdNum {
+  font: 400 116px/0.9 var(--font-pixel);
+  color: #fff6e4;
+  text-shadow: 5px 5px 0 #000000;
+}
+
+.bdLab {
+  padding-bottom: 8px;
+  font: 400 28px var(--font-pixel);
+  letter-spacing: 4px;
+  color: #ffe7a8;
+  text-shadow: 3px 3px 0 #000000;
+}
+
+.bdLine {
+  margin: 6px 0 6px;
+}
+
+/* Where the overall sits: the level, with no grade. */
+.bdOn {
+  font: 400 34px var(--font-pixel);
+  letter-spacing: 6px;
+  text-shadow: 3px 3px 0 #000000;
+}
+
+/* NEW BEST (red), or BLACK DIAMOND SUMMIT (gold): stamped on the board's corner. */
+.bdStamp {
+  position: absolute;
+  right: -26px;
+  top: -30px;
+  z-index: 2;
+  padding: 8px 16px 10px;
+  border: 4px solid currentColor;
+  border-radius: 6px;
+  background: rgba(17, 14, 38, 0.92);
+  color: #ff8a73;
+  font: 400 30px var(--font-pixel);
+  letter-spacing: 4px;
+  white-space: nowrap;
+  text-shadow: 2px 2px 0 #000000;
+  opacity: 0;
+  transform: scale(2.6) rotate(-14deg);
+}
+
+.bdStamp[data-kind='summit'] {
+  color: #e9b44c;
+}
+
+.bdStamp[data-on] {
+  opacity: 1;
+  transform: scale(1) rotate(6deg);
+  transition:
+    transform 0.26s cubic-bezier(0.2, 1.6, 0.4, 1),
+    opacity 0.1s;
+}
+
 .partial {
   margin: 10px 0 0;
   color: rgba(255, 246, 228, 0.65);
@@ -531,6 +596,12 @@
   pointer-events: auto;
 }
 
+/* The note sits just above the safe board, so the stamp comes down onto its corner. */
+.screen[data-safe] .bdStamp {
+  top: 18px;
+  right: -40px;
+}
+
 .note {
   position: absolute;
   left: 0;
@@ -557,7 +628,8 @@
     animation: none;
   }
   .grade[data-on],
-  .grade.big[data-on] {
+  .grade.big[data-on],
+  .bdStamp[data-on] {
     transition: none;
   }
 }

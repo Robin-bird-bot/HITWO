@@ -2554,6 +2554,11 @@ export const BALANCE = {
       ['F+', 60],
       ['F', 35],
     ] as const,
+    /**
+     * Black Diamond (54, section 7.4): the pass keeps where this many of its
+     * latest tries ended, for the tracker's ✕ marks. TODO(wyatt): [8].
+     */
+    blackDiamondEnds: 8,
   },
 
   log: {
