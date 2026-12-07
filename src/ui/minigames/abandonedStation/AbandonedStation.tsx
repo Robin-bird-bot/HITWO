@@ -6,10 +6,12 @@
  * furniture once next to it. WASD or the arrows walk too; E searches what's
  * in reach. Search before time runs out.
  *
- * Rangers carry flashlights, so they and their beams show in the dark; one
- * that reaches the hiker kicks them out. Ghosts show only in the light: a
- * red ring fills while one is lit, and when it's full the ghost wails and
- * takes time off the clock.
+ * Rangers carry flashlights: their beams light the dark like the headlamp,
+ * but only where the hiker could see (53, section 10); a ranger always shows
+ * as a dim shape. One that reaches the hiker kicks them out. Ghosts show
+ * only in the light: a red ring fills while one is lit, and when it's full
+ * the ghost wails and takes time off the clock. Haunted boxes shake in the
+ * light; opening one says BOO! and takes time.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
@@ -20,8 +22,10 @@ import {
   look,
   nearest,
   newAbandoned,
+  rangerBeam,
   result,
   search,
+  shaking,
   steer,
   tick,
   walkTo,
@@ -29,7 +33,8 @@ import {
 import { g, RED } from '../../../minigames/greens';
 import { prizeLabel, resourcePool } from '../../../minigames/prizes/prizes';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
-import { lampPolygon, lit } from '../../../minigames/station/sight';
+import { lit } from '../../../minigames/station/sight';
+import { useReducedMotion } from '../../app/useReducedMotion';
 import { useDemoBot, useDemoMode } from '../demo';
 import { clock, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
@@ -51,8 +56,10 @@ const KEYS: Readonly<Record<string, [number, number]>> = {
   d: [1, 0],
   ArrowRight: [1, 0],
 };
-/** A ranger's flashlight: as far and as wide as they see. */
-const BEAM = { reach: AS.ranger.sight, deg: AS.ranger.coneDeg, rays: 24 };
+/** The words (53-game-text.md). */
+const BOO = (n: number) => `BOO! −${n} S`;
+/** How long BOO! and its ghost puff show (seconds). */
+const BOO_SEC = 1.4;
 const num = (v: unknown): number | undefined => (typeof v === 'number' ? v : undefined);
 
 export function AbandonedStation({
@@ -67,6 +74,7 @@ export function AbandonedStation({
     const sec = num(settings.sec);
     const rangers = num(settings.rangers);
     const ghosts = num(settings.ghosts);
+    const haunted = num(settings.haunted);
     return newAbandoned(
       {
         tier,
@@ -74,6 +82,7 @@ export function AbandonedStation({
         ...(sec !== undefined ? { sec } : {}),
         ...(rangers !== undefined ? { rangers } : {}),
         ...(ghosts !== undefined ? { ghosts } : {}),
+        ...(haunted !== undefined ? { haunted: haunted / 100 } : {}),
       },
       hikers.map((h) => h.id),
       seed,
@@ -83,18 +92,27 @@ export function AbandonedStation({
   const held = useRef(new Set<string>());
   const running = !still && !game.over;
   const demo = useDemoMode();
+  const reduced = useReducedMotion();
   useFixedLoop(running, setGame, tick);
   useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
-  // A ranger spots you; kicked out; a ghost takes time.
+  // A ranger spots you; kicked out; a ghost takes time; a haunted box rattles, or says BOO!
   const last = game.events.at(-1);
   useEffect(() => {
     if (!running || !last) return;
     if (last.kind === 'seen') mgSfx('mg.wrong', { volume: 0.6 });
     if (last.kind === 'kicked') mgSfx('mg.hikerFailed');
     if (last.kind === 'ghost') mgSfx('ghost.wail', { volume: 0.8 });
+    if (last.kind === 'rattle') {
+      mgSfx('station.rattle');
+      mgSfx('shuffle.lift', { volume: 0.4 });
+    }
+    if (last.kind === 'boo') {
+      mgSfx('station.boo');
+      mgSfx('ghost.wail', { volume: 0.6 });
+    }
     // Only when a new event comes in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last?.at]);
@@ -163,6 +181,7 @@ export function AbandonedStation({
   const ghostNeed = AS.ghostSec[tier];
   const ghostFrame = Math.floor(game.time / 0.4) % 2 === 0 ? 'ghost-1.png' : 'ghost-2.png';
   const lostTime = game.events.filter((e) => e.kind === 'ghost' && game.time - e.at < 1.4);
+  const boos = game.events.filter((e) => e.kind === 'boo' && game.time - e.at < BOO_SEC);
 
   return (
     <GameShell
@@ -204,6 +223,12 @@ export function AbandonedStation({
           hiker={who ? byId(who) : undefined}
           searched={game.searched}
           pose={walking ? (Math.floor(game.time * 8) % 2 ? 'walk1' : 'walk2') : 'stand'}
+          lights={game.rangers.map((r) => ({
+            points: rangerBeam(game.plan, r),
+            tint: r.mode === 'chase' ? RED : g(9),
+            opacity: r.mode === 'chase' ? 0.2 : 0.08,
+          }))}
+          shaking={{ ids: shaking(game), t: reduced ? 0 : game.time }}
           lit={
             <>
               {inReach &&
@@ -241,19 +266,13 @@ export function AbandonedStation({
           }
           over={
             <>
-              {/* Rangers carry flashlights: their beams and them show in the dark. */}
+              {/* Rangers always show as a dim shape (their beams light the dark, above). */}
               {game.rangers.map((r, k) => {
                 const x = sx(r.pos.x);
                 const y = sy(r.pos.y);
-                const beam = lampPolygon(game.plan, r.pos, r.facing, BEAM);
                 const chasing = r.mode === 'chase';
                 return (
                   <g key={k}>
-                    <polygon
-                      points={beam.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ')}
-                      fill={chasing ? RED : g(9)}
-                      opacity={chasing ? 0.2 : 0.13}
-                    />
                     {/* The hat's brim and crown, from above, and the flashlight. */}
                     <circle cx={x} cy={y} r={4} fill={g(3)} stroke={g(1)} strokeWidth={0.6} />
                     <circle cx={x} cy={y} r={2.1} fill={g(5)} />
@@ -309,6 +328,44 @@ export function AbandonedStation({
                   −{AS.ghostCost} S
                 </text>
               ))}
+              {/* A haunted box: BOO!, the time it took, and a ghost puffing out of it. */}
+              {boos.map((e) => {
+                const u = (game.time - e.at) / BOO_SEC;
+                const fade = 1 - u;
+                return (
+                  <g key={`b${e.at}`}>
+                    {[-3, 0, 3].map((dx) => (
+                      <circle
+                        key={dx}
+                        cx={sx(e.x) + dx * (1 + u * 2)}
+                        cy={sy(e.y) - 1 - u * 3}
+                        r={1.5 + u * 3}
+                        fill={g(8)}
+                        opacity={0.5 * fade}
+                      />
+                    ))}
+                    <image
+                      href={asset(`minigames/spooky-ghost/${ghostFrame}`)}
+                      x={sx(e.x) - 5}
+                      y={sy(e.y) - 8 - u * 10}
+                      width={10}
+                      height={11}
+                      opacity={fade}
+                      style={{ imageRendering: 'pixelated' }}
+                    />
+                    <text
+                      x={sx(e.x)}
+                      y={sy(e.y) - 12 - u * 8}
+                      fontSize={6}
+                      textAnchor="middle"
+                      fill={RED}
+                      fontFamily="var(--font-pixel)"
+                    >
+                      {BOO(AS.haunt.cost)}
+                    </text>
+                  </g>
+                );
+              })}
               {game.searching && (
                 <text
                   x={sx(game.pos.x)}

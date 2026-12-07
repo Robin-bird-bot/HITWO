@@ -550,7 +550,8 @@ export const ABANDONED_STATION_POPUP: GamePopup = {
   rules: (s) => {
     const t = ABS.tiers[tierIn(s)];
     return rulesOf(
-      line('Most furniture holds 1 to 3 resources. Some holds an item.'),
+      numOr(s, 'haunted', ABS.hauntedShare * 100) > 0 &&
+        line('Some boxes are haunted. They shake in your light. Opening one costs time.'),
       t.footlockers > 0 && line('A footlocker holds a tool, clothes or a blueprint.', fromTier(2)),
       numOr(s, 'rangers', t.rangers) > 0 &&
         line(

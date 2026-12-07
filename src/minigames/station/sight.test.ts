@@ -4,14 +4,32 @@
  * wall, even where a wall ends beside a doorway.
  */
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../../config/balance';
-import { newAbandoned, tick } from '../abandonedStation/logic';
-import { clearLine, lampPolygon, ringPolygon } from './sight';
+import { newAbandoned, RANGER_BEAM, rangerBeam, tick } from '../abandonedStation/logic';
+import { clearLine, inPolygon, lampPolygon, ringPolygon, sightPolygon } from './sight';
 import type { Plan } from './plan';
 
-const AS = BALANCE.minigames.abandonedStation;
-const BEAM = { reach: AS.ranger.sight, deg: AS.ranger.coneDeg, rays: 24 };
+const BEAM = RANGER_BEAM;
 type Pt = { x: number; y: number };
+
+/** Whether a point is behind a wall from `from` by more than a hair (either side of it too). */
+function deepBlocked(plan: Plan, from: Pt, at: Pt): boolean {
+  const len = Math.hypot(at.x - from.x, at.y - from.y) || 1;
+  const nx = (-(at.y - from.y) / len) * 0.01;
+  const ny = ((at.x - from.x) / len) * 0.01;
+  return [at, { x: at.x + nx, y: at.y + ny }, { x: at.x - nx, y: at.y - ny }].every(
+    (z) => !clearLine(plan, from, z),
+  );
+}
+
+/** Whether a point is in plain sight of `from` (either side of it too). */
+function deepClear(plan: Plan, from: Pt, at: Pt): boolean {
+  const len = Math.hypot(at.x - from.x, at.y - from.y) || 1;
+  const nx = (-(at.y - from.y) / len) * 0.01;
+  const ny = ((at.x - from.x) / len) * 0.01;
+  return [at, { x: at.x + nx, y: at.y + ny }, { x: at.x - nx, y: at.y - ny }].every((z) =>
+    clearLine(plan, from, z),
+  );
+}
 
 /**
  * Points on the light's edges, between each two neighbouring rays, that are
@@ -76,5 +94,43 @@ describe('light and walls', () => {
         expect(behindWalls(s.plan, pos, ringPolygon(s.plan, pos))).toEqual([]);
       }
     }
+  });
+
+  it("a ranger's beam shows only in the hiker's line of sight, never through a wall (53, section 10)", () => {
+    let shown = 0;
+    let cut = 0;
+    let leaks = 0;
+    let missing = 0;
+    for (const seed of [1, 2, 3]) {
+      let s = newAbandoned({ tier: 3, pool: ['wood'], rangers: 2 }, ['a'], seed);
+      for (let f = 0; f < 90; f++) s = tick(s, 1 / 30);
+      for (const room of s.plan.rooms) {
+        // The hiker a little off the middle of each room.
+        const pos = {
+          x: (room.x0 + room.x1 + 1) / 2 + 0.37,
+          y: (room.y0 + room.y1 + 1) / 2 + 0.21,
+        };
+        const sight = sightPolygon(s.plan, pos);
+        for (const r of s.rangers) {
+          const beam = rangerBeam(s.plan, r);
+          for (let y = 0.13; y < s.plan.rows; y += 0.5) {
+            for (let x = 0.29; x < s.plan.cols; x += 0.5) {
+              const at = { x, y };
+              if (!inPolygon(beam, at)) continue;
+              const inSight = inPolygon(sight, at);
+              if (inSight) shown++;
+              else if (deepBlocked(s.plan, pos, at)) cut++;
+              if (inSight && deepBlocked(s.plan, pos, at)) leaks++;
+              if (!inSight && deepClear(s.plan, pos, at)) missing++;
+            }
+          }
+        }
+      }
+    }
+    // Some of the beams show, some are cut off by walls, and none shows behind one.
+    expect(shown).toBeGreaterThan(100);
+    expect(cut).toBeGreaterThan(100);
+    expect(leaks).toBe(0);
+    expect(missing).toBe(0);
   });
 });

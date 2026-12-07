@@ -2095,6 +2095,16 @@
    "bus": "minigame",
    "status": "made"
   },
+  "station.rattle": {
+   "files": [],
+   "bus": "minigame",
+   "status": "need"
+  },
+  "station.boo": {
+   "files": [],
+   "bus": "minigame",
+   "status": "need"
+  },
   "leafSearch.wave": {
    "files": [],
    "bus": "minigame",

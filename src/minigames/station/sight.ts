@@ -129,6 +129,34 @@ export function ringPolygon(p: Plan, pos: { x: number; y: number }): { x: number
     });
 }
 
+/**
+ * The hiker's line of sight (53, section 10): everything they could see from
+ * where they stand, all the way round, cut by walls. Another light (a
+ * ranger's flashlight) shows only inside it, so it never shows through a wall.
+ */
+export function sightPolygon(p: Plan, pos: { x: number; y: number }): { x: number; y: number }[] {
+  // Far enough to reach every corner of the station.
+  const reach = Math.hypot(p.cols, p.rows);
+  return fanAngles(p, pos, 0, Math.PI * 2, reach, ST.lamp.rays)
+    .filter((a) => a < Math.PI * 2 - 1e-9)
+    .map((a) => {
+      const r = castRay(p, pos.x, pos.y, a, reach);
+      return { x: pos.x + Math.cos(a) * r, y: pos.y + Math.sin(a) * r };
+    });
+}
+
+/** Whether a point is inside a polygon (even–odd). */
+export function inPolygon(poly: readonly { x: number; y: number }[], at: { x: number; y: number }) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i]!;
+    const b = poly[j]!;
+    if (a.y > at.y !== b.y > at.y && at.x < ((b.x - a.x) * (at.y - a.y)) / (b.y - a.y) + a.x)
+      inside = !inside;
+  }
+  return inside;
+}
+
 /** Whether a point is lit: in the cone (and not behind a wall) or in the ring. */
 export function lit(
   p: Plan,

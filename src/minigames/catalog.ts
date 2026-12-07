@@ -2082,6 +2082,16 @@ export const ABANDONED_STATION: MinigameInfo = {
       1,
       byTier((t) => B.abandonedStation.tiers[t].ghosts),
     ),
+    // The share of boxes and cabinets that are haunted (53, section 10).
+    autoRange(
+      'haunted',
+      'Haunted',
+      0,
+      100,
+      Math.round(B.abandonedStation.hauntedShare * 100),
+      ' %',
+      5,
+    ),
   ],
 };
 

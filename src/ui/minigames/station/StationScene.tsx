@@ -11,12 +11,17 @@
  * and the rest is cut off at its edges. Hiding spots look like what they
  * are (a locker's door, a barrel's lid); `highlight` gives pieces a soft
  * outline (furniture not searched yet).
+ *
+ * Other lights (a ranger's flashlight, 53 section 10) are cut out of the
+ * dark as brightly as the headlamp, but only inside the hiker's line of
+ * sight, so they never show through a wall. `shaking` pieces (haunted ones)
+ * rattle, their doors open a crack.
  */
 import { useId, type ReactNode } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { g } from '../../../minigames/greens';
 import type { Furniture, Plan } from '../../../minigames/station/plan';
-import { lampPolygon, ringPolygon } from '../../../minigames/station/sight';
+import { lampPolygon, ringPolygon, sightPolygon } from '../../../minigames/station/sight';
 import type { MinigameHiker } from '../../../minigames/types';
 import { HikerFigure } from '../shell/HikerFigure';
 
@@ -24,6 +29,47 @@ import { cameraShift, sx, sy, VIEW } from './coords';
 import { DARK, DARKNESS } from './Flashlight';
 
 const ST = BALANCE.minigames.station;
+
+type Pt = { x: number; y: number };
+
+/** Another light in the station: its area (cells), and a faint tint over it. */
+export interface Light {
+  points: readonly Pt[];
+  tint: string;
+  opacity: number;
+}
+
+/** A shaking piece's rattle (scene units and degrees) at time `t`: small and quick. */
+const rattle = (t: number, id: number) => ({
+  dx: Math.sin(t * 53 + id) * 0.45,
+  deg: Math.sin(t * 37 + id * 2) * 3,
+});
+
+/** A door (or lid) open a crack: a dark gap along the front with a faint glow inside. */
+function Crack({ f }: { f: Furniture }) {
+  const x = sx(f.x) + 0.6;
+  const y = sy(f.y) + 0.6;
+  const w = f.w * ST.cell - 1.2;
+  const h = ST.cell - 1.2;
+  if (f.kind === 'barrel') {
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    return (
+      <path
+        d={`M${cx - h / 2 + 0.6} ${cy + 1} A${h / 2 - 0.6} ${h / 2 - 0.6} 0 0 0 ${cx + h / 2 - 0.6} ${cy + 1}`}
+        fill="none"
+        stroke={g(0)}
+        strokeWidth={1}
+      />
+    );
+  }
+  return (
+    <g>
+      <rect x={x + 0.8} y={y + h - 1.9} width={w - 1.6} height={1.1} fill={g(0)} />
+      <rect x={x + 1.4} y={y + h - 1.5} width={w - 2.8} height={0.35} fill={g(8)} opacity={0.7} />
+    </g>
+  );
+}
 
 function Piece({ f, done }: { f: Furniture; done: boolean }) {
   const x = sx(f.x) + 0.6;
@@ -102,6 +148,8 @@ export function StationScene({
   darkness = DARKNESS,
   camera,
   highlight = [],
+  lights = [],
+  shaking,
 }: {
   plan: Plan;
   pos: { x: number; y: number };
@@ -117,13 +165,22 @@ export function StationScene({
   camera?: { x: number; y: number };
   /** Pieces with a soft outline (seen only in the light). */
   highlight?: readonly number[];
+  /** Other lights, shown only where the hiker could see. */
+  lights?: readonly Light[];
+  /** Pieces that rattle with their doors open a crack, and the time that shakes them (fixed: still). */
+  shaking?: { ids: readonly number[]; t: number };
 }) {
   const id = useId().replace(/:/g, '');
   const mask = `${id}m`;
   const clip = `${id}c`;
+  const sightClip = `${id}s`;
   const lamp = lampPolygon(plan, pos, facing);
   const ring = ringPolygon(plan, pos);
-  const pts = (ps: { x: number; y: number }[]) => ps.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ');
+  const pts = (ps: readonly Pt[]) => ps.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ');
+  // Other lights show only in the hiker's line of sight.
+  const sight = lights.length ? sightPolygon(plan, pos) : null;
+  const inSight = (children: ReactNode) =>
+    sight ? <g clipPath={`url(#${sightClip})`}>{children}</g> : null;
   // The dark covers the whole screen wherever the station is drawn.
   const shift = camera ? cameraShift(camera) : { x: 0, y: 0 };
   const screen = { x: -shift.x, y: -shift.y, width: 320, height: 240 };
@@ -150,9 +207,19 @@ export function StationScene({
           />
         ) : null,
       )}
-      {plan.furniture.map((f) => (
-        <Piece key={f.id} f={f} done={searched.includes(f.id)} />
-      ))}
+      {plan.furniture.map((f) => {
+        if (!shaking?.ids.includes(f.id))
+          return <Piece key={f.id} f={f} done={searched.includes(f.id)} />;
+        const r = rattle(shaking.t, f.id);
+        const cx = sx(f.x + f.w / 2);
+        const cy = sy(f.y + 0.5);
+        return (
+          <g key={f.id} transform={`translate(${r.dx} 0) rotate(${r.deg} ${cx} ${cy})`}>
+            <Piece f={f} done={false} />
+            <Crack f={f} />
+          </g>
+        );
+      })}
       {outlined.map((f) => (
         <rect
           key={`h${f.id}`}
@@ -170,13 +237,24 @@ export function StationScene({
       {lit}
       {/* The dark, with the light cut out of it. */}
       <defs>
+        {sight && (
+          <clipPath id={sightClip}>
+            <polygon points={pts(sight)} />
+          </clipPath>
+        )}
         <mask id={mask}>
           <rect {...screen} fill="#fff" />
           <polygon points={pts(lamp)} fill="#000" />
           <polygon points={pts(ring)} fill="#000" />
+          {inSight(lights.map((l, k) => <polygon key={k} points={pts(l.points)} fill="#000" />))}
         </mask>
       </defs>
       <rect {...screen} fill={DARK} opacity={darkness} mask={`url(#${mask})`} />
+      {inSight(
+        lights.map((l, k) => (
+          <polygon key={k} points={pts(l.points)} fill={l.tint} opacity={l.opacity} />
+        )),
+      )}
       {/* The hiker, always seen. */}
       {hiker && !hidden && (
         <HikerFigure hiker={hiker} x={sx(pos.x)} y={sy(pos.y) + 4} scale={0.9} pose={pose} />
