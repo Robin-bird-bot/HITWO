@@ -1,20 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { seedRng } from '../../engine/rng';
-import { current, playing } from '../quick/turns';
 import { TIERS, type Tier } from '../types';
 import { applyMove, eightWay, leafRakerBot, playFor } from './bot';
 import {
+  aimAngle,
   aimAt,
   CONTACT,
+  counts,
   edgeFor,
   gustEveryFor,
   headOf,
-  leavesFor,
+  leavesEach,
+  made,
+  needs,
   newLeafRaker,
   onTarp,
   onTarpCount,
+  partyCount,
+  pointerFor,
+  raker,
   result,
+  secFor,
   tarpDepth,
   TARP_MIDDLE,
   tick,
@@ -41,7 +48,7 @@ function run(s0: LeafRakerState, sec: number) {
   return s;
 }
 
-const leaf = (id: number, x: number, y: number): Leaf => ({
+const leaf = (id: number, x: number, y: number, owner: string | null = null): Leaf => ({
   id,
   x,
   y,
@@ -50,7 +57,12 @@ const leaf = (id: number, x: number, y: number): Leaf => ({
   kind: 'maple',
   shade: 7,
   flip: false,
+  owner,
 });
+
+/** Points the rake toward a spot on the lawn: the pointer that way from the screen's middle. */
+const aimToward = (s: LeafRakerState, x: number, y: number) =>
+  aimAt(s, LR.middle.x + x - s.x, LR.middle.y + y - s.y);
 
 /** A lawn with only these leaves, the hiker at (x, y) and the rake pointing `angle`. */
 function lawnWith(
@@ -66,12 +78,19 @@ function lawnWith(
     x: at.x,
     y: at.y,
     angle: at.angle,
-    // Far off, so walking a little doesn't turn the rake.
-    pointer: {
-      x: at.x + Math.cos(at.angle) * 5000,
-      y: at.y + Math.sin(at.angle) * 5000,
-    },
+    pointer: pointerFor(at.angle, 60),
     ...more,
+  };
+}
+
+/** Puts the first `n` of a hiker's leaves in the tarp's middle. */
+function onTarpNow(s: LeafRakerState, owner: string | null, n: number): LeafRakerState {
+  let left = n;
+  return {
+    ...s,
+    leaves: s.leaves.map((l, k) =>
+      l.owner === owner && left-- > 0 ? { ...l, x: TARP_MIDDLE.x + (k % 5), y: TARP_MIDDLE.y } : l,
+    ),
   };
 }
 
@@ -87,10 +106,9 @@ function play(s0: LeafRakerState, seed: number): LeafRakerState {
   return s;
 }
 
-describe('Leaf Raker (52, section 4.2)', () => {
-  it('the tier table: leaves to get, the clock, gusts from III and the tarp’s edge from IV', () => {
-    expect(TIERS.map((t) => LR.tiers[t].goal)).toEqual([20, 22, 25, 30, 35]);
-    expect(TIERS.map((t) => LR.tiers[t].sec)).toEqual([45, 45, 45, 45, 40]);
+describe('Leaf Raker (52, section 4.2; 53, section 15)', () => {
+  it('the tier table: each hiker’s leaves, gusts from III and the tarp’s edge from IV', () => {
+    expect(TIERS.map((t) => LR.tiers[t].goal)).toEqual([6, 7, 8, 9, 10]);
     expect(TIERS.map((t) => LR.tiers[t].gustEvery)).toEqual([0, 0, 6, 5, 4]);
     expect(TIERS.map((t) => LR.tiers[t].edge)).toEqual([false, false, false, true, true]);
     expect(LR.reach).toBe(26);
@@ -99,23 +117,56 @@ describe('Leaf Raker (52, section 4.2)', () => {
       const T = LR.tiers[tier];
       const s = newLeafRaker({ tier }, THREE, 5);
       expect(s.goal).toBe(T.goal);
-      expect(s.sec).toBe(T.sec);
-      expect(s.timeLeft).toBe(T.sec);
+      expect(s.sec).toBe(secFor(3));
+      expect(s.timeLeft).toBe(secFor(3));
       expect(s.edge).toBe(T.edge);
-      // More leaves than the goal, none on the tarp to start with.
-      expect(s.leaves).toHaveLength(leavesFor(T.goal));
-      expect(s.leaves.length).toBeGreaterThan(T.goal);
-      expect(onTarpCount(s)).toBe(0);
+      // None on the tarp to start with.
+      expect(s.leaves.every((l) => !onTarp(l.x, l.y))).toBe(true);
       // Gusts every so many seconds through the clock, from Tier III.
       expect(s.lawn.gusts.map((g) => g.at)).toEqual(
         T.gustEvery
           ? Array.from(
-              { length: Math.ceil(T.sec / T.gustEvery) - 1 },
+              { length: Math.ceil(s.sec / T.gustEvery) - 1 },
               (_, k) => (k + 1) * T.gustEvery,
             )
           : [],
       );
     }
+  });
+
+  it('the time: 30 seconds, plus 10 a hiker', () => {
+    expect(LR.time).toEqual({ base: 30, perHiker: 10 });
+    expect([1, 2, 3, 4].map(secFor)).toEqual([40, 50, 60, 70]);
+    for (const order of [['finn'], ['finn', 'mom'], THREE, [...THREE, 'gdog']]) {
+      const s = newLeafRaker({ tier: 2 }, order, 3);
+      expect(s.sec).toBe(30 + 10 * order.length);
+      expect(s.timeLeft).toBe(s.sec);
+    }
+  });
+
+  it('leaves colored by hiker: each hiker’s goal and a few extra, plus the tier’s plain ones', () => {
+    for (const tier of TIERS) {
+      const T = LR.tiers[tier];
+      const s = newLeafRaker({ tier }, THREE, 6);
+      for (const id of THREE)
+        expect(
+          s.leaves.filter((l) => l.owner === id),
+          `${id}, Tier ${tier}`,
+        ).toHaveLength(leavesEach(T.goal));
+      expect(s.leaves.filter((l) => l.owner === null)).toHaveLength(T.plain);
+      expect(leavesEach(T.goal)).toBeGreaterThan(T.goal);
+      expect(s.leaves).toHaveLength(3 * leavesEach(T.goal) + T.plain);
+      // Only the party's colors.
+      expect(s.leaves.every((l) => l.owner === null || THREE.includes(l.owner))).toBe(true);
+      // Mixed: the colors aren't in runs.
+      expect(s.leaves.slice(0, leavesEach(T.goal)).every((l) => l.owner === 'finn')).toBe(false);
+      expect(counts(s)).toEqual({ finn: 0, mom: 0, ellie: 0 });
+    }
+  });
+
+  it('one rake for the party: the raker is the first in line', () => {
+    expect(raker(newLeafRaker({ tier: 1 }, THREE, 1))).toBe('finn');
+    expect(raker(newLeafRaker({ tier: 1 }, ['ellie', 'finn'], 1))).toBe('ellie');
   });
 
   it('is seeded: the same seed, the same lawn', () => {
@@ -142,24 +193,45 @@ describe('Leaf Raker (52, section 4.2)', () => {
     expect(run(s, 0.5).x).toBe(s.x);
   });
 
-  it('the rake reaches a fixed 26 toward the pointer, turning quickly but not at once', () => {
+  it('the rake points the way the pointer is from the screen’s middle, turning quickly but not at once', () => {
     let s = lawnWith([], { x: 100, y: 100, angle: 0 });
-    s = aimAt(s, 100, 200);
+    // The pointer below the middle: the rake turns down.
+    s = aimAt(s, LR.middle.x, LR.middle.y + 80);
     s = tick(s, DT);
     // Partway round after one frame...
     expect(s.angle).toBeGreaterThan(0);
     expect(s.angle).toBeLessThan(Math.PI / 2 - 0.01);
     s = run(s, 0.5);
-    // ...then straight at it, 26 away.
+    // ...then straight down, 26 from the hiker.
     const h = headOf(s);
     expect(h.cx).toBeCloseTo(100, 5);
     expect(h.cy).toBeCloseTo(126, 5);
-    // The pointer stays put as the hiker walks: the rake keeps pointing at it.
+    // Walking with the mouse still keeps the angle.
     s = run(walk(s, 1, 0), 0.5);
-    expect(s.angle).toBeCloseTo(Math.atan2(200 - s.y, 100 - s.x), 1);
-    // Right on the hiker, the rake stays where it is.
-    const still = run(aimAt(walk(s, 0, 0), s.x + 1, s.y), 0.3);
+    expect(s.x).toBeGreaterThan(130);
+    expect(s.angle).toBeCloseTo(Math.PI / 2, 5);
+    s = run(walk(s, -1, -1), 0.5);
+    expect(s.angle).toBeCloseTo(Math.PI / 2, 5);
+    // Right by the middle, the rake stays where it is.
+    const still = run(aimAt(walk(s, 0, 0), LR.middle.x + 1, LR.middle.y), 0.3);
     expect(still.angle).toBeCloseTo(s.angle, 5);
+  });
+
+  it('the angle comes from the middle, not the hiker: the same pointer, the same way anywhere', () => {
+    expect(aimAngle({ x: LR.middle.x + 30, y: LR.middle.y })).toBe(0);
+    expect(aimAngle({ x: LR.middle.x, y: LR.middle.y - 30 })).toBeCloseTo(-Math.PI / 2, 9);
+    expect(aimAngle(pointerFor(2, 50))).toBeCloseTo(2, 9);
+    expect(aimAngle({ x: LR.middle.x + 2, y: LR.middle.y - 2 })).toBeNull();
+    const p = pointerFor(2.5, 70);
+    for (const at of [
+      { x: 40, y: 60 },
+      { x: 280, y: 170 },
+      { x: LR.middle.x, y: LR.middle.y },
+      { x: p.x, y: p.y },
+    ]) {
+      const s = run(aimAt(lawnWith([], { ...at, angle: 0 }), p.x, p.y), 0.6);
+      expect(s.angle, `${at.x},${at.y}`).toBeCloseTo(2.5, 5);
+    }
   });
 
   it('leaves the head touches move with it: pushed as the hiker walks', () => {
@@ -187,7 +259,7 @@ describe('Leaf Raker (52, section 4.2)', () => {
     // A leaf just below the head; the rake turns down through it.
     const h = headOf({ x: 100, y: 100, angle: 0 });
     let s = lawnWith([leaf(0, h.cx, h.cy + CONTACT + 1)], { x: 100, y: 100, angle: 0 });
-    s = aimAt(s, 100, 200);
+    s = aimToward(s, 100, 200);
     s = run(s, 0.1);
     const l = s.leaves[0]!;
     expect(l.y).toBeGreaterThan(h.cy + CONTACT + 2);
@@ -207,60 +279,50 @@ describe('Leaf Raker (52, section 4.2)', () => {
     expect(s.leaves[0]!.x).toBeLessThan(headOf(s).cx);
   });
 
-  it('a leaf counts while its middle is on the tarp; enough on it passes the turn', () => {
+  it('a leaf counts for its hiker while its middle is on the tarp; plain ones count for no one', () => {
     const T = LR.tarp;
     expect(onTarp(T.x, T.y)).toBe(true);
     expect(onTarp(T.x - 0.1, T.y)).toBe(false);
     expect(tarpDepth(TARP_MIDDLE.x, TARP_MIDDLE.y)).toBe(T.h / 2);
-    const s = newLeafRaker({ tier: 1, goal: 3 }, THREE, 2);
-    const onIt = s.leaves.map((l, k) =>
-      k < 2 ? { ...l, x: TARP_MIDDLE.x + k, y: TARP_MIDDLE.y } : l,
-    );
-    // Two on it: not yet.
-    let next = tick({ ...s, leaves: onIt }, DT);
-    expect(onTarpCount(next)).toBe(2);
-    expect(next.stage).toBe('play');
-    // A third: passed at once.
-    next = tick(
-      {
-        ...next,
-        leaves: next.leaves.map((l, k) => (k === 2 ? { ...l, x: T.x + 5, y: T.y + 5 } : l)),
-      },
-      DT,
-    );
-    expect(next.stage).toBe('done');
-    expect(next.outcome).toBe('made');
-    expect(next.outcomes.finn).toBe('made');
+    let s = newLeafRaker({ tier: 1, goal: 2 }, THREE, 2);
+    s = onTarpNow(onTarpNow(s, 'finn', 2), null, 3);
+    expect(counts(s)).toEqual({ finn: 2, mom: 0, ellie: 0 });
+    expect(onTarpCount(s, null)).toBe(3);
+    expect(needs(s, 'finn')).toBe(false);
+    expect(needs(s, 'mom')).toBe(true);
+    expect(partyCount(s)).toBe(2);
+    // More than the goal still counts for the hiker, but not past their goal for the party.
+    expect(partyCount(onTarpNow(s, 'finn', 4))).toBe(2);
+    s = tick(s, DT);
+    expect(s.stage).toBe('play');
   });
 
-  it('one hiker at a time, each on the same fresh lawn; time running out fails', () => {
-    let s = newLeafRaker({ tier: 1, sec: 2 }, THREE, 3);
-    expect(current(s.turns)).toBe('finn');
-    const lawn = s.leaves;
-    s = run(walk(s, 1, 1), 1);
-    expect(s.leaves).not.toEqual(lawn);
+  it('the game ends once everyone has enough on the tarp', () => {
+    let s = newLeafRaker({ tier: 1, goal: 3 }, THREE, 2);
+    s = tick(onTarpNow(onTarpNow(s, 'finn', 3), 'mom', 3), DT);
+    expect(s.stage).toBe('play');
+    s = tick(onTarpNow(s, 'ellie', 2), DT);
+    expect(s.stage).toBe('play');
+    s = tick(onTarpNow(s, 'ellie', 3), DT);
+    expect(s.stage).toBe('done');
+    expect(s.outcome).toBe('made');
+    expect(s.final).toEqual({ finn: 3, mom: 3, ellie: 3 });
+    s = until(s, (x) => x.over);
+    expect(s.over).toBe(true);
+    expect(result(s).safe).toEqual(THREE);
+  });
+
+  it('each hiker passes or fails on their own count when time runs out', () => {
+    let s = newLeafRaker({ tier: 1, goal: 2, sec: 1 }, THREE, 4);
+    // Finn: both. Mom: one. Ellie: both, plus plain ones (no help to Mom).
+    s = onTarpNow(onTarpNow(onTarpNow(onTarpNow(s, 'finn', 2), 'mom', 1), 'ellie', 2), null, 4);
     s = until(s, (x) => x.stage === 'done');
     expect(s.outcome).toBe('short');
     expect(s.timeLeft).toBe(0);
-    // Mom's turn: the lawn as it was, the hiker back at the start.
-    s = until(s, (x) => current(x.turns) === 'mom' && playing(x.turns));
-    expect(s.leaves).toEqual(lawn);
-    expect([s.x, s.y]).toEqual([LR.start.x, LR.start.y]);
-    expect(s.timeLeft).toBeGreaterThan(1.95);
-    expect(s.walkX).toBe(0);
-  });
-
-  it('pass and fail per hiker', () => {
-    let s = newLeafRaker({ tier: 1, goal: 1, sec: 1 }, THREE, 4);
-    const onTarpNow = (x: LeafRakerState): LeafRakerState => ({
-      ...x,
-      leaves: x.leaves.map((l, k) => (k === 0 ? { ...l, x: TARP_MIDDLE.x, y: TARP_MIDDLE.y } : l)),
-    });
-    // Finn: one on the tarp. Mom: none. Ellie: one.
-    s = until(tick(onTarpNow(s), DT), (x) => current(x.turns) === 'mom' && playing(x.turns));
-    s = until(s, (x) => current(x.turns) === 'ellie' && playing(x.turns));
-    s = until(tick(onTarpNow(s), DT), (x) => x.over);
-    expect(s.over).toBe(true);
+    expect(s.final).toEqual({ finn: 2, mom: 1, ellie: 2 });
+    s = until(s, (x) => x.over);
+    expect(made(s, 'finn')).toBe(true);
+    expect(made(s, 'mom')).toBe(false);
     const r = result(s);
     expect(r.safe).toEqual(['finn', 'ellie']);
     expect(r.hit.map((h) => h.hikerId)).toEqual(['mom']);
@@ -274,10 +336,10 @@ describe('Leaf Raker (52, section 4.2)', () => {
     expect(gustEveryFor(5, 'off')).toBe(0);
     const h = headOf({ x: 100, y: 140, angle: 0 });
     const lawn = [
-      leaf(0, 60, 80),
-      leaf(1, TARP_MIDDLE.x, TARP_MIDDLE.y),
-      leaf(2, LR.tarp.x + 3, TARP_MIDDLE.y),
-      leaf(3, h.cx + CONTACT, h.cy),
+      leaf(0, 60, 80, 'finn'),
+      leaf(1, TARP_MIDDLE.x, TARP_MIDDLE.y, 'finn'),
+      leaf(2, LR.tarp.x + 3, TARP_MIDDLE.y, 'mom'),
+      leaf(3, h.cx + CONTACT, h.cy, 'ellie'),
     ];
     let s = lawnWith(lawn, { x: 100, y: 140, angle: 0 }, 3);
     const g = s.lawn.gusts[0]!;
@@ -299,7 +361,10 @@ describe('Leaf Raker (52, section 4.2)', () => {
     expect(edgeFor(4)).toBe(true);
     expect(edgeFor(1, 'on')).toBe(true);
     expect(edgeFor(5, 'off')).toBe(false);
-    const lawn = [leaf(0, TARP_MIDDLE.x, TARP_MIDDLE.y), leaf(1, LR.tarp.x + 3, TARP_MIDDLE.y)];
+    const lawn = [
+      leaf(0, TARP_MIDDLE.x, TARP_MIDDLE.y, 'finn'),
+      leaf(1, LR.tarp.x + 3, TARP_MIDDLE.y, 'finn'),
+    ];
     let s = lawnWith(lawn, { x: 100, y: 140, angle: Math.PI }, 4);
     // A gust the way that blows the edge leaf off.
     s = { ...s, lawn: { ...s.lawn, gusts: [{ at: 0.1, angle: Math.PI }] } };
@@ -308,10 +373,10 @@ describe('Leaf Raker (52, section 4.2)', () => {
     expect(onTarp(s.leaves[1]!.x, s.leaves[1]!.y)).toBe(false);
   });
 
-  it('the testing tab: leaves to get, time, gusts and the tarp’s edge by hand', () => {
+  it('the testing tab: leaves each, time, gusts and the tarp’s edge by hand', () => {
     const s = newLeafRaker({ tier: 1, goal: 8, sec: 30, gusts: 'on', edge: 'on' }, THREE, 1);
     expect(s.goal).toBe(8);
-    expect(s.leaves).toHaveLength(leavesFor(8));
+    expect(s.leaves.filter((l) => l.owner === 'mom')).toHaveLength(leavesEach(8));
     expect(s.sec).toBe(30);
     expect(s.lawn.gusts.length).toBeGreaterThan(0);
     expect(s.edge).toBe(true);
@@ -332,12 +397,12 @@ describe('Leaf Raker (52, section 4.2)', () => {
       expect(s.over).toBe(true);
       passed += result(s).safe.length;
     }
-    // Nearly every turn makes it (a person falls short now and then too).
+    // Nearly everyone makes it (a person falls short now and then too).
     expect(passed).toBeGreaterThanOrEqual(22);
     for (const tier of [3, 5] as const) {
       const s = play(newLeafRaker({ tier }, THREE, 2), 2);
       expect(s.over, `Tier ${tier}`).toBe(true);
-      expect(Object.keys(s.outcomes)).toEqual(THREE);
+      expect(Object.keys(s.final ?? {})).toEqual(THREE);
     }
   });
 
@@ -351,26 +416,26 @@ describe('Leaf Raker (52, section 4.2)', () => {
 
 describe('Leaf Raker, after review', () => {
   it('turning the rake back to the lawn leaves a raked leaf on the tarp', () => {
-    // The leaf against the rake's head, in the middle of the tarp; then the pointer goes back.
+    // The leaf against the rake's head, in the middle of the tarp; then the rake turns back.
     const x = TARP_MIDDLE.x - LR.reach - CONTACT;
     for (const to of [
       { x: 100, y: 150 },
       { x: 60, y: 60 },
       { x: 250, y: 180 },
     ]) {
-      const s0 = lawnWith([leaf(0, TARP_MIDDLE.x, TARP_MIDDLE.y)], {
+      const s0 = lawnWith([leaf(0, TARP_MIDDLE.x, TARP_MIDDLE.y, 'finn')], {
         x,
         y: TARP_MIDDLE.y,
         angle: 0,
       });
       expect(onTarp(s0.leaves[0]!.x, s0.leaves[0]!.y)).toBe(true);
-      const s = run(aimAt(s0, to.x, to.y), 0.6);
+      const s = run(aimToward(s0, to.x, to.y), 0.6);
       const l = s.leaves[0]!;
       expect(onTarp(l.x, l.y), `${to.x},${to.y}`).toBe(true);
     }
     // Off the tarp, a leaf against the head still moves with it as the rake turns.
     const off = lawnWith([leaf(0, 150 + LR.reach + CONTACT, 130)], { x: 150, y: 130, angle: 0 });
-    const turned = run(aimAt(off, 150, 300), 0.6).leaves[0]!;
+    const turned = run(aimToward(off, 150, 300), 0.6).leaves[0]!;
     expect(Math.hypot(turned.x - off.leaves[0]!.x, turned.y - off.leaves[0]!.y)).toBeGreaterThan(5);
   });
 

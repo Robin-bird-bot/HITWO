@@ -18,7 +18,7 @@ import { asset } from '../config/assets';
 import { BALANCE } from '../config/balance';
 import type { ChallengeDef, Effect, MinigameCard } from '../engine/challenges/types';
 import { item, type Option } from '../minigames/prepare';
-import type { Tier } from '../minigames/types';
+import type { MinigameSettings, Tier } from '../minigames/types';
 import { F, M, R, W, P, Y, cond, fromTier, listed, lose, upToTier } from './cardBuilders';
 
 export interface MinigameChallenge {
@@ -41,9 +41,12 @@ export interface MinigameChallenge {
   tag?: string;
   /** Its poster (2:3), when Wyatt has painted one; otherwise its art for now, cropped. */
   poster?: string;
-  /** The minigame it plays (src/minigames/catalog.ts), and the settings it plays with. */
+  /**
+   * The minigame it plays (src/minigames/catalog.ts), and the settings it
+   * plays with (in a hike, `hikers` too: who plays, as the Gallery passes it).
+   */
   minigame: string;
-  settings?: Readonly<Record<string, string | number>>;
+  settings?: Readonly<MinigameSettings>;
   /** The game, as the pop-up shows it. */
   game: { name: string; line: string; chip?: string };
   /**

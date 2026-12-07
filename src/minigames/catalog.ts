@@ -2411,11 +2411,11 @@ export const LEAF_SEARCH: MinigameInfo = {
       'cover',
       'Leaves or stones',
       LSK.minCover,
-      200,
-      LSK.tiers[1].cover,
+      80,
+      LSK.tiers[1].leaves,
       '',
-      10,
-      byTier((t) => LSK.tiers[t].cover),
+      1,
+      `the tier's: ${TIERS.map((t) => LSK.tiers[t].leaves).join(', ')} leaves, or ${TIERS.map((t) => LSK.tiers[t].stones).join(', ')} stones`,
     ),
     autoRange(
       'decoys',
@@ -2471,33 +2471,46 @@ export const PILE_JUMP: MinigameInfo = {
       1,
       byTier((t) => PJ.tiers[t].screens),
     ),
+    autoRange(
+      'fall',
+      'Fall speed',
+      60,
+      200,
+      PJ.tiers[1].fall,
+      '',
+      5,
+      byTier((t) => PJ.tiers[t].fall),
+    ),
     autoRange('hearts', 'Hearts', 1, 5, PJ.hearts, ''),
     override('gusts', 'Gusts', ON_OFF, 'Auto: from Tier III'),
   ],
 };
 
-// ── Leaf Raker (52-gallery-dodge-biome-games-and-muffin.md, section 4.2) ──
+// ── Leaf Raker (52-gallery-dodge-biome-games-and-muffin.md, section 4.2;
+// one rake for the party, 53-dec-7-fixes-games-and-dodge-weather.md, section 15) ──
 
 const LRK = B.leafRaker;
 
-/** Leaf Raker: one hiker at a time rakes leaves onto the tarp. */
+/** Leaf Raker: the party's leaves, each in their color, raked onto the tarp by the first in line. */
 export const LEAF_RAKER: MinigameInfo = {
   id: 'leafRaker',
   name: 'Leaf Raker',
   baseGame: 'Raking',
   category: 'move',
   // Claude's line (the card carries 52-game-text.md's card text).
-  description: 'Rake enough leaves onto the tarp before time runs out.',
+  description: 'Rake everyone’s leaves onto the tarp before time runs out.',
   status: 'ready',
+  // The line's order picks the raker: the first hiker in it.
   lineUp: true,
   settings: [
     TIER,
     HIKERS,
+    // 'each', not 'goal': a goal saved before Dec 7 was the party's total, and is dropped.
     autoRange(
-      'goal',
-      'Leaves to get on the tarp',
-      5,
-      60,
+      'each',
+      'Leaves for each hiker',
+      1,
+      30,
       LRK.tiers[1].goal,
       '',
       1,
@@ -2507,11 +2520,11 @@ export const LEAF_RAKER: MinigameInfo = {
       'time',
       'Time',
       10,
-      90,
-      LRK.tiers[1].sec,
+      120,
+      LRK.time.base + LRK.time.perHiker * BALANCE.party.size,
       ' s',
       1,
-      `${byTier((t) => LRK.tiers[t].sec)} s`,
+      `${LRK.time.base} s + ${LRK.time.perHiker} s a hiker`,
     ),
     override('gusts', 'Gusts', ON_OFF, 'Auto: from Tier III'),
     override('edge', 'Leaves blow off the tarp’s edge', ON_OFF, 'Auto: from Tier IV, in a gust'),

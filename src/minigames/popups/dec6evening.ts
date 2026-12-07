@@ -5,15 +5,16 @@
  * with its Cliff Dive skin, and Leaf Raker.
  */
 import { BALANCE } from '../../config/balance';
-import { edgeFor, gustEveryFor } from '../leafRaker/logic';
-import { fallEveryFor } from '../leafSearch/logic';
-import { gustsFor } from '../pileJump/logic';
+import { edgeFor, gustEveryFor, secFor } from '../leafRaker/logic';
+import { fallEveryFor, tierCover } from '../leafSearch/logic';
+import { birdKinds, gustsFor } from '../pileJump/logic';
 import { item, prepNumber } from '../prepare';
 import type { MinigameSettings } from '../types';
 import {
   countBar,
   finger,
   fromTier,
+  hikerCount,
   key,
   line,
   mostOver,
@@ -70,7 +71,8 @@ export const LEAF_SEARCH_POPUP: GamePopup = {
   bars(s) {
     const tier = tierIn(s);
     const sec = numOr(s, 'time', LSK.tiers[tier].sec);
-    const cover = Math.max(LSK.minCover, numOr(s, 'cover', LSK.tiers[tier].cover));
+    const skin = beach(s) ? 'beachGlass' : 'leaves';
+    const cover = Math.max(LSK.minCover, numOr(s, 'cover', tierCover(tier, skin)));
     return [
       timeBar(
         'time',
@@ -84,7 +86,7 @@ export const LEAF_SEARCH_POPUP: GamePopup = {
         beach(s) ? 'STONES' : 'LEAVES',
         cover,
         Math.max(LSK.minCover, cover - prepNumber(s, P_('fewer'))),
-        mostOver((t) => LSK.tiers[t].cover),
+        mostOver((t) => tierCover(t, skin)),
       ),
     ];
   },
@@ -120,12 +122,16 @@ export const PILE_JUMP_POPUP: GamePopup = {
     const tier = tierIn(s);
     const own = PJ.tiers[tier];
     const gusts = s.gusts === 'on' || s.gusts === 'off' ? s.gusts : 'auto';
+    // The birds' patterns from their tiers (53, section 14). The words doc
+    // has no lines for them, nor Cliff Dive rules: Claude's, with gulls as
+    // its How to play says.
+    const kinds = birdKinds(tier);
+    const birds = cliff(s) ? 'gulls' : 'birds';
     return rulesOf(
       gustsFor(tier, gusts) &&
         line('Gusts push you sideways.', own.gusts ? fromTier(3) : undefined),
-      // The words doc has no Cliff Dive rules row: gulls, as its How to play says (Claude's call).
-      own.flock > 1 &&
-        line(cliff(s) ? 'Gulls fly in flocks.' : 'Birds fly in flocks.', fromTier(4)),
+      kinds.includes('circle') && line(`Some ${birds} fly in circles.`, fromTier(3)),
+      kinds.includes('eight') && line(`Some ${birds} fly figure eights.`, fromTier(4)),
     );
   },
   controls: [
@@ -159,6 +165,14 @@ export const PILE_JUMP_POPUP: GamePopup = {
         screens,
         mostOver((t) => PJ.tiers[t].screens),
       ),
+      // Faster by tier (53, section 14), or the testing tab's Fall speed.
+      countBar(
+        'fall',
+        'SPEED',
+        PJ.tiers[tier].fall,
+        numOr(s, 'fall', PJ.tiers[tier].fall),
+        mostOver((t) => PJ.tiers[t].fall),
+      ),
     ];
   },
   // The spec gives Pile Jump no Prepare (Claude's call). TODO(wyatt): 52 section 4.3.
@@ -170,10 +184,14 @@ export const PILE_JUMP_POPUP: GamePopup = {
 const LRK = MG.leafRaker;
 const onOff = (v: unknown) => (v === 'on' || v === 'off' ? v : 'auto');
 
+/** Each hiker's leaves to get on the tarp: the tier's, or the testing tab's. */
+const leafRakerGoal = (s: MinigameSettings) => numOr(s, 'each', LRK.tiers[tierIn(s)].goal);
+
 export const LEAF_RAKER_POPUP: GamePopup = {
-  howToPlay: () =>
+  // 53-game-text.md, "Leaf Raker (changes)".
+  howToPlay: (s) =>
     phrases(
-      'Walk with WASD or the arrows. Your rake reaches toward the mouse, and leaves it touches move with it. **Get enough leaves onto the tarp before time runs out.**',
+      `Rake everyone's leaves onto the tarp: each hiker's are in their color. Walk with WASD; the rake points the way the mouse is from the middle of the screen. **Each hiker needs ${leafRakerGoal(s)} of their leaves on the tarp before time runs out.**`,
     ),
   rules: (s) => {
     const tier = tierIn(s);
@@ -191,28 +209,22 @@ export const LEAF_RAKER_POPUP: GamePopup = {
     { action: 'MOVE', inputs: [...WASD, OR, ...key('←', '↑', '→', '↓')] },
     { action: 'AIM THE RAKE', inputs: [mouse('Point'), OR, finger('Drag')] },
   ],
-  chips: () => ['ONE AT A TIME'],
+  chips: () => ['ALL TOGETHER'],
   // Claude's label.
   ifFail: [{ who: 'each', label: 'Too few on the tarp:', value: 'fails' }],
   bars(s) {
-    const tier = tierIn(s);
-    const goal = numOr(s, 'goal', LRK.tiers[tier].goal);
-    const sec = numOr(s, 'time', LRK.tiers[tier].sec);
+    const goal = leafRakerGoal(s);
+    // The clock is the party's: [30] s, plus [10] s a hiker (53, section 15).
+    const sec = numOr(s, 'time', secFor(hikerCount(s)));
     return [
       countBar(
-        'goal',
-        'LEAVES',
+        'each',
+        'LEAVES EACH',
         goal,
         goal,
         mostOver((t) => LRK.tiers[t].goal),
       ),
-      timeBar(
-        'time',
-        'TIME',
-        sec,
-        sec,
-        mostOver((t) => LRK.tiers[t].sec),
-      ),
+      timeBar('time', 'TIME', sec, sec, secFor(BALANCE.party.size)),
     ];
   },
   // The spec gives Leaf Raker no Prepare (Claude's call). TODO(wyatt): 52 section 4.2.

@@ -89,6 +89,9 @@ export function rakePaths(
 /** The pointer: the mock-up's little cross (7 × 7). */
 export const CROSS = ['...a...', '...a...', '.......', 'aa.a.aa', '.......', '...a...', '...a...'];
 
+/** The screen's middle, where the rake's way is taken from (Claude's: a faint ring, 5 × 5). */
+export const MIDDLE_RING = ['.aaa.', 'a...a', 'a...a', 'a...a', '.aaa.'];
+
 /**
  * A gust's arrows (the mock-up's: a shaft and a head), `angle` the way it
  * blows: six spread over the lawn, `run` units along their way (they wrap).

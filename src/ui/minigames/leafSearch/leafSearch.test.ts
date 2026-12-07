@@ -81,15 +81,16 @@ describe('Leaf Search’s pop-up', () => {
 
   it('bars: TIME and LEAVES (STONES), by tier, and what Prepare changes', () => {
     const bars = LEAF_SEARCH_POPUP.bars(at(5));
-    expect(bars.map((b) => [b.id, b.label, b.base])).toEqual([
-      ['time', 'TIME', 20],
-      ['cover', 'LEAVES', 150],
+    expect(bars.map((b) => [b.id, b.label, b.base, b.max])).toEqual([
+      ['time', 'TIME', 20, 30],
+      ['cover', 'LEAVES', 44, 44],
     ]);
-    expect(LEAF_SEARCH_POPUP.bars(at(1, { skin: 'beachGlass' }))[1]!.label).toBe('STONES');
+    const stones = LEAF_SEARCH_POPUP.bars(at(1, { skin: 'beachGlass' }))[1]!;
+    expect([stones.label, stones.base, stones.max]).toEqual(['STONES', 14, 30]);
     const prepared = LEAF_SEARCH_POPUP.bars(
       at(1, { 'prep.extraSec': LS.plusSec, 'prep.fewer': LS.fewerStep }),
     );
-    expect(prepared.map((b) => b.value)).toEqual([30 + LS.plusSec, 60 - LS.fewerStep]);
+    expect(prepared.map((b) => b.value)).toEqual([30 + LS.plusSec, 18 - LS.fewerStep]);
   });
 
   it('Prepare: Find the Object’s +time, and FEWER LEAVES (FEWER STONES) for its −1 TO FIND; no FLASHLIGHT', () => {

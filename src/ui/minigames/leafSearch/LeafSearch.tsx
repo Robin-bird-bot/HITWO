@@ -1,10 +1,12 @@
 /**
  * Leaf Search on the GPS (52-gallery-dodge-biome-games-and-muffin.md, section
- * 4.1; mock-ups `docs/mockups/dec6-evening/leaf-search.png` and
- * `beach-glass.png`): one board for the whole party and one clock. Press on
- * the topmost leaf (stone), drag it and let go; a quick tap flicks it. Each
- * hiker's mitten (sea glass) shows in their color once it's found, and their
- * pip lights in the found strip, top right.
+ * 4.1; big leaves and stones, 53-dec-7-fixes-games-and-dodge-weather.md,
+ * section 16; mock-ups `docs/mockups/dec7/leaf-search-big.png` and
+ * `beach-glass-big.png`): one board for the whole party and one clock. Press
+ * on the topmost leaf (stone), drag it and let go; a quick tap flicks it.
+ * Each hiker's mitten (sea glass), 3× as big as before so it peeks out,
+ * shows in their color once it's found, and their pip lights in the found
+ * strip, top right. All in the greens but the hikers' colors.
  *
  * The Beach Glass skin (`settings.skin`): wet sand, rounded stones, the foam
  * along the top that washes down with each wave (Tier IV and V).
@@ -26,7 +28,12 @@ import {
   type Skin,
   type Thing,
 } from '../../../minigames/leafSearch/logic';
-import { GLASS_ROWS, GLOVE_ROWS, MITTEN_ROWS, SCALE } from '../../../minigames/leafSearch/shapes';
+import {
+  GLASS_ROWS,
+  GLOVE_ROWS,
+  MITTEN_ROWS,
+  THING_SCALE,
+} from '../../../minigames/leafSearch/shapes';
 import { g } from '../../../minigames/greens';
 import { prepNumber } from '../../../minigames/prepare';
 import type { MinigameHiker, MinigameSettings } from '../../../minigames/types';
@@ -39,7 +46,15 @@ import { GameShell, Scene } from '../shell/GameShell';
 import { PixelSprite } from '../shell/PixelSprite';
 import { rrectRows } from '../shell/pixelShapes';
 import { useClockTicks, useFrameSounds, type FrameSound } from '../sound';
-import { floorSpecks, foamPaths, HAND, leafPaths, stonePaths } from './art';
+import {
+  bigLeafPaths,
+  floorSpecks,
+  foamPaths,
+  HAND,
+  STONE_SHINE_AT,
+  stonePaths,
+  stoneSpecks,
+} from './art';
 
 const LS = BALANCE.minigames.leafSearch;
 
@@ -78,25 +93,39 @@ function leafSearchOptions(settings: MinigameSettings): LeafSearchOptions {
   };
 }
 
-/** A leaf or a stone, at its place (and a drift while it falls in). */
+/** Stones with a crack across them: this many in ten (the mock-up's 40 %). */
+const CRACKED_IN_TEN = 4;
+
+/**
+ * A leaf or a stone, at its place (and a drift while it falls in), as the
+ * Dec 7 mock-ups draw them: a dark outline, a stone's light top, crack and
+ * specks, a leaf's lighter half, midrib, veins and stem.
+ */
 const Piece = memo(function Piece({ c, dx = 0, dy = 0 }: { c: Cover; dx?: number; dy?: number }) {
   if (c.kind === 'stone') {
     const p = stonePaths(c.w, c.h);
     return (
       <g transform={`translate(${c.x + dx} ${c.y + dy})`}>
-        <path d={p.body.o} fill={g(c.shade - 2)} />
+        <path d={p.body.o} fill={g(1)} />
         <path d={p.body.f} fill={g(c.shade)} />
-        <path d={p.shine} fill={g(c.shade + 1)} transform="translate(3 2)" />
-        {c.id % 10 < 3 && <path d={p.crack} fill={g(c.shade - 1)} />}
+        <path
+          d={p.shine}
+          fill={g(c.shade + 1)}
+          transform={`translate(${STONE_SHINE_AT.x} ${STONE_SHINE_AT.y})`}
+        />
+        {c.id % 10 < CRACKED_IN_TEN && <path d={p.crack} fill={g(c.shade - 1)} />}
+        <path d={stoneSpecks(c.w, c.h, c.id)} fill={g(c.shade - 1)} />
       </g>
     );
   }
-  const p = leafPaths(c.kind, c.flip);
+  const p = bigLeafPaths(c.kind, c.turn);
   return (
-    <g transform={`translate(${c.x + dx} ${c.y + dy}) scale(${SCALE})`}>
-      <path d={p.a} fill={g(c.shade - 3)} />
-      <path d={p.b} fill={g(c.shade)} />
-      <path d={p.c} fill={g(c.shade - 4)} />
+    <g transform={`translate(${c.x + dx} ${c.y + dy})`}>
+      {p.b && <path d={p.b} fill={g(c.shade)} />}
+      {p.l && <path d={p.l} fill={g(c.shade + 1)} />}
+      {p.v && <path d={p.v} fill={g(c.shade - 2)} />}
+      {p.a && <path d={p.a} fill={g(1)} />}
+      {p.m && <path d={p.m} fill={g(1)} />}
     </g>
   );
 });
@@ -120,7 +149,7 @@ function ThingSprite({
         colors={color ? { a: g(1), b: color, w: g(9) } : { a: g(4), b: g(8), w: g(9) }}
         x={t.x}
         y={t.y + dy}
-        scale={SCALE}
+        scale={THING_SCALE}
         flip={t.flip}
       />
     );
@@ -131,7 +160,7 @@ function ThingSprite({
       colors={color ? { a: g(0), b: color, c: g(9) } : { a: g(1), b: g(5), c: g(7) }}
       x={t.x}
       y={t.y + dy}
-      scale={SCALE}
+      scale={THING_SCALE}
       flip={t.flip}
     />
   );
@@ -275,9 +304,11 @@ export function LeafSearch({ settings, hikers, seed, onDone, still = false }: Pu
     const len = Math.hypot(vx, vy) || 1;
     const cx = held!.x + held!.w / 2;
     const cy = held!.y + held!.h / 2;
+    // From just past the piece's edge.
+    const from = Math.max(held!.w, held!.h) / 2 + 2;
     return [0, 1, 2, 3].map((k) => ({
-      x: Math.round(cx - (vx / len) * (12 + k * 5)),
-      y: Math.round(cy - (vy / len) * (12 + k * 5)),
+      x: Math.round(cx - (vx / len) * (from + k * 5)),
+      y: Math.round(cy - (vy / len) * (from + k * 5)),
     }));
   })();
 

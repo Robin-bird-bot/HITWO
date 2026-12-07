@@ -9,6 +9,7 @@ import { fixtureGame, place, run } from '../../engine/test/fixtures';
 import type { BiomeId, GameState } from '../../engine/types';
 import { FOSSILS, findSet, newFindObject } from '../../minigames/findObject/logic';
 import { POPUPS } from '../../minigames/popups';
+import { challengeHikers } from '../../engine/challenges/resolve';
 import { biomeResourceIds, floorFor, popupFor } from './minigameOnTile';
 
 function opened(cardId: string, biome: BiomeId = 'meadow'): GameState {
@@ -87,5 +88,13 @@ describe('the pop-up’s IF YOU FAIL line (52, section 4)', () => {
     const [plain] = popup(opened('logjam')).ifHit!;
     expect(plain!.label).toBe('Each hiker who fails:');
     expect(plain!.value).toMatch(/^Lose \d+ Energy\.$/);
+  });
+});
+
+describe('the pop-up gets who plays (53, section 15, after the review)', () => {
+  it('passes the hikers on the tile, so numbers that grow with the party are this party’s', () => {
+    const s = opened('leaf-raker', 'autumnHardwoods');
+    expect(popup(s).settings?.hikers).toEqual(challengeHikers(s, s.challenge!).map((h) => h.id));
+    expect(popup(s).settings?.hikers).toEqual(['ash']);
   });
 });

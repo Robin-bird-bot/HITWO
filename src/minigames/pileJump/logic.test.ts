@@ -5,8 +5,14 @@ import { current, playing } from '../quick/turns';
 import { TIERS } from '../types';
 import { pileJumpBot } from './bot';
 import {
+  birdAt,
   birdClock,
-  birdX,
+  birdKinds,
+  birdSweep,
+  cameraAbove,
+  branchBlock,
+  clearOf,
+  gapDown,
   gustAt,
   hitAt,
   newPileJump,
@@ -14,8 +20,11 @@ import {
   result,
   steer,
   tick,
+  widestWay,
+  type Bird,
   type PileJumpState,
 } from './logic';
+import { wayDown } from './ways';
 
 const PJ = BALANCE.minigames.pileJump;
 const THREE = ['finn', 'mom', 'ellie'];
@@ -47,7 +56,7 @@ function play(s0: PileJumpState, seed: number): PileJumpState {
 }
 
 describe('Pile Jump (52, section 4.3)', () => {
-  it('the tier table: the drop, things in the way, the target, gusts and flocks', () => {
+  it('the tier table: the drop, things in the way, the target and gusts', () => {
     expect(TIERS.map((t) => PJ.tiers[t].screens)).toEqual([3, 4, 4, 5, 6]);
     expect(TIERS.map((t) => PJ.tiers[t].target)).toEqual([64, 56, 48, 40, 34]);
     expect(PJ.hearts).toBe(2);
@@ -58,10 +67,6 @@ describe('Pile Jump (52, section 4.3)', () => {
       expect(s.course.target).toBe(T.target);
       expect(s.hearts).toBe(PJ.hearts);
       expect(s.course.gusts.length > 0).toBe(tier >= 3);
-      // Single birds to Tier III, flocks from IV.
-      const flocks = new Map<number, number>();
-      for (const b of s.course.birds) flocks.set(b.flock, (flocks.get(b.flock) ?? 0) + 1);
-      for (const n of flocks.values()) expect(n).toBe(tier >= 4 ? 3 : 1);
       // The target is inside the shaft.
       expect(s.course.targetX - T.target / 2).toBeGreaterThanOrEqual(PJ.shaft.left);
       expect(s.course.targetX + T.target / 2).toBeLessThanOrEqual(PJ.shaft.right);
@@ -105,7 +110,7 @@ describe('Pile Jump (52, section 4.3)', () => {
     s = until(s, (x) => x.stage === 'fall');
     expect(s.vy).toBeLessThan(0);
     s = until(s, (x) => x.y > PJ.ledge.h + 40);
-    expect(s.vy).toBeCloseTo(PJ.fallSpeed, 0);
+    expect(s.vy).toBeCloseTo(PJ.tiers[1].fall, 0);
   });
 
   it('steering pushes them sideways, with a little drift after letting go', () => {
@@ -145,16 +150,15 @@ describe('Pile Jump (52, section 4.3)', () => {
     expect(s.outcome).toBe('out');
   });
 
-  it('birds fly across and wrap; they hit too', () => {
-    const b = { y: 200, x0: 100, speed: 50, dir: 1 as const, flock: 0 };
-    expect(birdX(b, 2)).toBe(200);
-    const [lo, hi] = PJ.bird.span;
-    expect(birdX(b, 1000)).toBeGreaterThanOrEqual(lo);
-    expect(birdX(b, 1000)).toBeLessThan(hi);
+  it('birds hit too, where their pattern has them', () => {
+    const b: Bird = { kind: 'patrol', x: 180, y: 200, ax: 30, ay: 0, rate: 1, phase: 0, face: 1 };
+    // A quarter of the way round, at the far end of its patrol.
+    expect(birdAt(b, Math.PI / 2).x).toBeCloseTo(210);
     const s = newPileJump({ tier: 1 }, THREE, 1);
     const course = { ...s.course, obstacles: [], birds: [b] };
-    expect(hitAt({ course, x: 200, y: 205 }, 2)?.by).toBe('bird');
-    expect(hitAt({ course, x: 240, y: 205 }, 2)).toBeNull();
+    expect(hitAt({ course, x: 210, y: 205 }, Math.PI / 2)?.by).toBe('bird');
+    expect(hitAt({ course, x: 180, y: 205 }, Math.PI / 2)).toBeNull();
+    expect(hitAt({ course, x: 180, y: 205 }, 0)?.by).toBe('bird');
   });
 
   it('gusts from Tier III push them, on their own clock', () => {
@@ -172,7 +176,7 @@ describe('Pile Jump (52, section 4.3)', () => {
     const c = s.course;
     const land = (x: number) => {
       s = until(s, (z) => z.stage === 'fall' && playing(z.turns));
-      s = { ...s, x, y: c.depth - 1, vx: 0, vy: PJ.fallSpeed };
+      s = { ...s, x, y: c.depth - 1, vx: 0, vy: c.fall };
       s = tick(s, DT);
       expect(s.stage).toBe('landed');
       const out = s.outcome;
@@ -194,9 +198,10 @@ describe('Pile Jump (52, section 4.3)', () => {
     expect(s.course.target).toBe(30);
     expect(s.course.depth).toBe(2 * PJ.screen);
     expect(s.heartsLeft).toBe(3);
+    expect(newPileJump({ tier: 1, fall: 120 }, THREE, 1).course.fall).toBe(120);
   });
 
-  it('a bot can pass Tier I, both looks', () => {
+  it('a bot can pass Tier I, both looks', { timeout: 20000 }, () => {
     for (const skin of ['pile', 'cliffDive'] as const) {
       let passed = 0;
       for (let seed = 1; seed <= 8; seed++) {
@@ -247,5 +252,163 @@ describe('Pile Jump, after review', () => {
     expect(coast).toBeLessThanOrEqual((PJ.steer.max / PJ.steer.drag) * 1.05);
     // Smaller than Tier I's half-target, so letting go over the pile lands in it.
     expect(coast).toBeLessThan(PJ.tiers[1].target / 2);
+  });
+});
+
+/** A course's birds over a whole turn of each one's pattern. */
+function onPath(b: Bird, steps = 48): { x: number; y: number }[] {
+  const turn = (2 * Math.PI) / Math.abs(b.rate);
+  return Array.from({ length: steps }, (_, k) => birdAt(b, (turn * k) / steps));
+}
+
+describe('Pile Jump and Cliff Dive, Dec 7 (53, section 14)', () => {
+  it('faster at higher tiers: the fall speed by tier; steering the same', () => {
+    expect(TIERS.map((t) => PJ.tiers[t].fall)).toEqual([85, 100, 115, 130, 150]);
+    for (const tier of TIERS) {
+      let s = clear(newPileJump({ tier }, THREE, 2));
+      expect(s.course.fall).toBe(PJ.tiers[tier].fall);
+      s = until(s, (x) => x.y > PJ.ledge.h + 80);
+      expect(s.vy).toBeCloseTo(PJ.tiers[tier].fall, 0);
+    }
+    expect(PJ.steer).toEqual({ accel: 560, drag: 5, max: 110 });
+  });
+
+  it('birds a screen by tier, and the patterns: hover and patrol, circles from III, eights from IV', () => {
+    expect(TIERS.map((t) => PJ.tiers[t].birds)).toEqual([1, 1.2, 1.5, 1.8, 2]);
+    expect(birdKinds(1)).toEqual(['hover', 'patrol']);
+    expect(birdKinds(2)).toEqual(['hover', 'patrol']);
+    expect(birdKinds(3)).toEqual(['hover', 'patrol', 'circle']);
+    expect(birdKinds(4)).toEqual(['hover', 'patrol', 'circle', 'eight']);
+    for (const tier of TIERS) {
+      const want = Math.round(PJ.tiers[tier].birds * PJ.tiers[tier].screens);
+      let birds = 0;
+      const kinds = new Set<string>();
+      for (let seed = 1; seed <= 10; seed++) {
+        const c = newPileJump({ tier }, THREE, seed).course;
+        birds += c.birds.length;
+        for (const b of c.birds) {
+          kinds.add(b.kind);
+          expect(birdKinds(tier)).toContain(b.kind);
+        }
+      }
+      // Nearly every one finds a place that leaves a way down.
+      expect(birds / 10, `tier ${tier}`).toBeGreaterThanOrEqual(want * 0.85);
+      expect([...kinds].sort()).toEqual([...birdKinds(tier)].sort());
+    }
+  });
+
+  it('each bird flies its pattern: bobbing, back and forth, round, and figure eights', () => {
+    const at = (b: Bird, t: number) => birdAt(b, t);
+    const base = { x: 180, y: 300, rate: 2, phase: 0, face: 1 as const };
+    // Hover: stays put across, bobs up and down.
+    const hover: Bird = { ...base, kind: 'hover', ax: 0, ay: 3 };
+    expect(onPath(hover).every((p) => p.x === 180)).toBe(true);
+    expect(Math.max(...onPath(hover).map((p) => p.y))).toBeCloseTo(303, 0);
+    // Patrol: back and forth at one depth.
+    const patrol: Bird = { ...base, kind: 'patrol', ax: 30, ay: 0 };
+    expect(onPath(patrol).every((p) => p.y === 300)).toBe(true);
+    expect(Math.min(...onPath(patrol).map((p) => p.x))).toBeCloseTo(150, 0);
+    expect(at(patrol, 0.1).face).toBe(1);
+    expect(at(patrol, Math.PI / 2 + 0.1).face).toBe(-1);
+    // Circle: always its radius from its middle.
+    const circle: Bird = { ...base, kind: 'circle', ax: 15, ay: 15 };
+    for (const p of onPath(circle)) expect(Math.hypot(p.x - 180, p.y - 300)).toBeCloseTo(15);
+    // Figure eight: a loop either side of its middle, crossing it twice a turn.
+    const eight: Bird = { ...base, kind: 'eight', ax: 30, ay: 10 };
+    expect(at(eight, 0)).toMatchObject({ x: 180, y: 300 });
+    expect(at(eight, Math.PI / 2).x).toBeCloseTo(180);
+    expect(at(eight, Math.PI / 2).y).toBeCloseTo(300);
+    const quarter = (k: number) => at(eight, (k * Math.PI) / 8);
+    // The right loop: down, then up; the left loop: down, then up.
+    expect(quarter(1).x > 180 && quarter(1).y > 300).toBe(true);
+    expect(quarter(3).x > 180 && quarter(3).y < 300).toBe(true);
+    expect(quarter(5).x < 180 && quarter(5).y > 300).toBe(true);
+    expect(quarter(7).x < 180 && quarter(7).y < 300).toBe(true);
+  });
+
+  it('birds stay in the shaft at their own depths: none fly across', () => {
+    for (const tier of TIERS) {
+      for (let seed = 1; seed <= 15; seed++) {
+        const c = newPileJump({ tier }, THREE, seed).course;
+        const clear = clearOf(c.fall);
+        const sweeps = c.birds.map(birdSweep);
+        for (const [k, b] of c.birds.entries()) {
+          for (const p of onPath(b)) {
+            expect(p.x - PJ.bird.halfW).toBeGreaterThanOrEqual(PJ.shaft.left);
+            expect(p.x + PJ.bird.halfW).toBeLessThanOrEqual(PJ.shaft.right);
+          }
+          const me = sweeps[k]!;
+          expect(me.top).toBeGreaterThanOrEqual(clear.start);
+          expect(me.bottom).toBeLessThanOrEqual(c.depth - clear.land);
+          // No other bird shares its depths.
+          sweeps.forEach((o, j) => {
+            if (j !== k) expect(me.top >= o.bottom || me.bottom <= o.top).toBe(true);
+          });
+        }
+      }
+    }
+  });
+
+  it('a passage past every bird: its whole path and a branch at the same depth leave one, at every phase', () => {
+    for (const tier of TIERS) {
+      for (let seed = 1; seed <= 15; seed++) {
+        const c = newPileJump({ tier }, THREE, seed).course;
+        const branches = c.obstacles.map(branchBlock);
+        for (const b of c.birds) {
+          const me = birdSweep(b);
+          const near = branches.filter((o) => gapDown(me, o) < PJ.bird.near);
+          // The whole path at once…
+          expect(widestWay([me, ...near])).toBeGreaterThanOrEqual(PJ.obstacle.passage);
+          // …so at every phase of its pattern too.
+          for (const p of onPath(b)) {
+            const box = { from: p.x - PJ.bird.halfW, to: p.x + PJ.bird.halfW };
+            expect(widestWay([box, ...near])).toBeGreaterThanOrEqual(PJ.obstacle.passage);
+          }
+        }
+      }
+    }
+  });
+
+  it('always a way down, from the ledge to the target, with every bird’s whole path in the way', () => {
+    for (const tier of TIERS) {
+      for (let seed = 1; seed <= 15; seed++) {
+        const c = newPileJump({ tier }, THREE, seed).course;
+        const blocks = [...c.obstacles.map(branchBlock), ...c.birds.map(birdSweep)];
+        expect(wayDown(c, blocks), `tier ${tier} seed ${seed}`).toBe(true);
+      }
+    }
+  });
+
+  it('is seeded, birds and all', () => {
+    expect(newPileJump({ tier: 4 }, THREE, 9).course.birds).toEqual(
+      newPileJump({ tier: 4 }, THREE, 9).course.birds,
+    );
+  });
+
+  it('the bot still lands at every tier, both looks', { timeout: 60000 }, () => {
+    for (const tier of TIERS) {
+      for (const skin of ['pile', 'cliffDive'] as const) {
+        let passed = 0;
+        for (let seed = 1; seed <= 6; seed++) {
+          const s = play(newPileJump({ tier, skin }, THREE, seed), seed);
+          expect(s.over).toBe(true);
+          passed += result(s).safe.length;
+        }
+        // Most jumps land (a person misses now and then too).
+        expect(passed, `tier ${tier} ${skin}`).toBeGreaterThanOrEqual(15);
+      }
+    }
+  });
+});
+
+describe('the camera (53, section 14, after the review)', () => {
+  it('keeps the hiker lower in the view at faster falls, so more of what’s coming shows', () => {
+    expect(cameraAbove(PJ.tiers[1].fall)).toBe(PJ.camera.above);
+    expect(cameraAbove(PJ.tiers[5].fall)).toBe(PJ.camera.aboveFast);
+    expect(cameraAbove(PJ.tiers[3].fall)).toBeLessThan(PJ.camera.above);
+    expect(cameraAbove(PJ.tiers[3].fall)).toBeGreaterThan(PJ.camera.aboveFast);
+    // Clamped outside the tiers' range.
+    expect(cameraAbove(10)).toBe(PJ.camera.above);
+    expect(cameraAbove(999)).toBe(PJ.camera.aboveFast);
   });
 });

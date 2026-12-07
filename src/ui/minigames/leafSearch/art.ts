@@ -1,11 +1,18 @@
 /**
  * Leaf Search's art in code (mock-ups `docs/mockups/dec6-evening/leaf-search.png`
- * and `beach-glass.png`, from `tools/dec6b.py`): the leaves and stones as
- * one SVG path per color (cached by shape), the floor's specks and twigs,
- * the wet sand and its foam, the mitten, the sea glass and the hand.
+ * and `beach-glass.png`, from `tools/dec6b.py`; the big leaves and stones,
+ * `docs/mockups/dec7/leaf-search-big.png` and `beach-glass-big.png`, from
+ * `dec7/tools/dec7.py`): the leaves and stones as one SVG path per color
+ * (cached by shape), the floor's specks and twigs, the wet sand and its
+ * foam, the mitten, the sea glass and the hand.
  */
 import { seedRng, int, nextFloat } from '../../../engine/rng';
-import { LEAF_ROWS, type LeafKind } from '../../../minigames/leafSearch/shapes';
+import {
+  bigLeafRows,
+  LEAF_ROWS,
+  type BigLeafKind,
+  type LeafKind,
+} from '../../../minigames/leafSearch/shapes';
 import { ellipseRows, lineCells } from '../shell/pixelShapes';
 import { pxPath, type Px } from '../shell/pixelPlacement';
 import { pixelRuns } from '../shell/pixelSprites';
@@ -31,28 +38,70 @@ export function leafPaths(kind: LeafKind, flip: boolean): Record<string, string>
   return p;
 }
 
+const bigLeafCache = new Map<string, Record<string, string>>();
+/**
+ * A big leaf's paths, in scene units (53, section 16): 'a' the outline,
+ * 'b' the leaf, 'l' its lighter half, 'v' the veins, 'm' the midrib and stem.
+ */
+export function bigLeafPaths(kind: BigLeafKind, turn: number): Record<string, string> {
+  const key = `${kind}${turn}`;
+  let p = bigLeafCache.get(key);
+  if (!p) {
+    p = letterPaths(bigLeafRows(kind, turn));
+    bigLeafCache.set(key, p);
+  }
+  return p;
+}
+
+/**
+ * A stone's look (the Dec 7 mock-up's): the shine's inset and size (shares
+ * of the stone, less the inset), the crack's ends in from the corners, and
+ * the specks kept in from the edge.
+ */
+const STONE = {
+  shine: { x: 5, y: 3, w: 0.55, h: 0.5 },
+  crack: { x0: 8, y0: 6, x1: 10, y1: 7 },
+  specks: { n: 3, inX: 6, inY: 4 },
+} as const;
+
 const stoneCache = new Map<
   string,
   { body: Record<string, string>; shine: string; crack: string }
 >();
 /**
  * A stone's paths (the mock-up's): its ellipse ('f' fill, 'o' outline), the
- * lighter shine at its top-left, and a crack line across some of them.
+ * lighter shine at its top-left (at `STONE.shine`'s inset), and a crack
+ * line across some of them.
  */
 export function stonePaths(w: number, h: number) {
   const key = `${w}x${h}`;
   let p = stoneCache.get(key);
   if (!p) {
-    const sw = Math.max(2, Math.floor(w / 2) - 2);
-    const sh = Math.max(2, Math.floor(h / 2) - 1);
+    const S = STONE.shine;
+    const C = STONE.crack;
+    const sw = Math.max(2, Math.round(w * S.w) - S.x);
+    const sh = Math.max(2, Math.round(h * S.h) - S.y);
     p = {
       body: letterPaths(ellipseRows(w, h)),
       shine: letterPaths(ellipseRows(sw, sh, { outline: false })).f ?? '',
-      crack: pxPath(lineCells(4, h - 3, w - 5, 4).map(([x, y]) => ({ x, y }))),
+      crack: pxPath(lineCells(C.x0, h - C.y0, w - C.x1, C.y1).map(([x, y]) => ({ x, y }))),
     };
     stoneCache.set(key, p);
   }
   return p;
+}
+
+/** Where the shine sits on a stone. */
+export const STONE_SHINE_AT = { x: STONE.shine.x, y: STONE.shine.y } as const;
+
+/** A few darker specks on a stone, seeded by its id (the same every time). */
+export function stoneSpecks(w: number, h: number, id: number): string {
+  const rng = seedRng(id * 13 + 1);
+  const K = STONE.specks;
+  const out: Px[] = [];
+  for (let k = 0; k < K.n; k++)
+    out.push({ x: int(rng, K.inX, w - 1 - K.inX), y: int(rng, K.inY, h - 1 - K.inY) });
+  return pxPath(out);
 }
 
 /**

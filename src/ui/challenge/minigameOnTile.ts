@@ -99,6 +99,9 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
       // Citro Tub's extra picks are paid from the party purse (48, section 6.12).
       ...(card.minigame.game === 'citroTub' ? { caps: state.caps } : {}),
       ...(faster ? { faster } : {}),
+      // Who plays, as the Gallery passes it, so the pop-up's numbers that
+      // grow with the party (Leaf Raker's clock) are this party's.
+      hikers: here.map((h) => h.id),
     },
     game: { name: game?.name ?? card.name, line: game?.description ?? '' },
     ...(CHALLENGE_OPTIONS[card.id] ? { options: CHALLENGE_OPTIONS[card.id] } : {}),
