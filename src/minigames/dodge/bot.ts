@@ -78,7 +78,7 @@ export function dodgeBot(
     const e = edges(box);
     const blocks = blocksNow(s);
     const sand = slowCells(s);
-    const spots = (s.sun?.spots ?? []).map((sp) => spotAt(box, sp));
+    const spots = (s.sun?.spots ?? []).map(spotAt);
     let best: Point = s.pos;
     let bestScore = Infinity;
     for (let i = 0; i < 9; i++) {

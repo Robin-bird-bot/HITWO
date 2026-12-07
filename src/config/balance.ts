@@ -5510,9 +5510,11 @@ export const BALANCE = {
        *   (`puddleTall` as tall as wide, their middles within `puddleIn` of
        *   the box), and the slide marks.
        * - **Wind** (9.2): a gust pushes the sprite `push` units/s by tier, for
-       *   `gustSec` seconds, from one of 8 directions; then `calmSec` of calm;
-       *   then the next direction's arrow blinks (`blinkPerSec`) for `warnSec`
-       *   before it blows. A game starts calm. While it blows, `streaks`
+       *   `gustSec` seconds, from one of 8 directions; then `calmSec` of calm,
+       *   the last `warnSec` of it with the next direction's arrow blinking
+       *   (`blinkPerSec`). A gust pushes at most `pushMost` of the sprite's
+       *   top speed, so it can always walk upwind (on sand, 80 × 0.45 = 36
+       *   units/s would otherwise stand still against Tier V's 36). A game starts calm. While it blows, `streaks`
        *   faint streaks `streakLen` units long drift across the floor at
        *   `streakSpeed` units/s. The demo bot leans into it, steering against
        *   `botLean` of the push.
@@ -5530,7 +5532,7 @@ export const BALANCE = {
        * calm, [24] to [36] units/s, [0.5] s warning; snow ice [3, 3, 4, 5, 6]
        * and snow [4, 5, 6, 7, 8] cells, ×[0.55]; heat ×[0.85], a spot every
        * [4] s, at most [2], lasting [5] s, ×[1.4] for [3] s. Claude's guesses:
-       * the in-between pushes, the puddles, the blink, the streaks, the sweat,
+       * the in-between pushes, `pushMost` [0.6], the puddles, the blink, the streaks, the sweat,
        * the spots' size, fade and gap, and the bot's numbers.
        */
       weather: {
@@ -5546,6 +5548,7 @@ export const BALANCE = {
           calmSec: 1.5,
           warnSec: 0.5,
           push: { 1: 24, 2: 27, 3: 30, 4: 33, 5: 36 } as Readonly<Record<MgTier, number>>,
+          pushMost: 0.6,
           blinkPerSec: 4,
           streaks: 10,
           streakLen: [12, 30] as const,

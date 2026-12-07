@@ -6,18 +6,21 @@
  *
  * - **Rain** (9.1): a wet, slippery floor: ice physics, with only part of
  *   ice's slide (logic.ts moves the sprite).
- * - **Wind** (9.2): calm, then the next direction's arrow blinks, then a
- *   gust from one of 8 directions pushes the sprite; and around again. A
- *   new gust never comes from the last one's direction.
+ * - **Wind** (9.2): calm, then the next direction's arrow blinks (the last
+ *   part of the calm), then a gust from one of 8 directions pushes the
+ *   sprite; and around again. A new gust never comes from the last one's
+ *   direction. A gust never pushes harder than part of the sprite's top
+ *   speed, so it can always move upwind (even on sand).
  * - **Snow** (9.3): ice and snow patches in clumps, like the sand's
  *   (sand.ts). On an icy floor (the snow animals, the Alpine and Glacier
  *   Fields) the whole box is ice already, so only the snow is laid on it.
  * - **Heat wave** (9.4): the sprite is tired (slower), and sun spots on the
  *   floor give a burst of speed when touched. They come by the clock, at
- *   most a few at a time, and never right under the sprite.
+ *   most a few at a time, never right under the sprite, and never in a
+ *   hole or the Ant Hill.
  *
- * Scene units; a sun spot is kept as fractions of the box, so it sits on
- * the floor as the box moves.
+ * Scene units. A sun spot never moves: if the box squeezes past it, it
+ * fades out.
  */
 import { BALANCE } from '../../config/balance';
 import { hashText, int, nextFloat, seedRng } from '../../engine/rng';
@@ -27,6 +30,7 @@ import { placeClumps, startCells } from './sand';
 import type { Point } from './shapes';
 import {
   DODGE_WEATHERS,
+  type Block,
   type DodgeState,
   type DodgeWeather,
   type DodgeWeatherOn,
@@ -72,8 +76,8 @@ export function startWeather(
       return { ...base, ...(ice.length ? { iceCells: ice } : {}), snowCells: snow };
     }
     case 'wind':
-      // A game starts calm; the first gust's arrow blinks once the lull is over.
-      return { ...base, wind: { phase: 'calm', dir: int(wxRng, 0, 7), until: W.wind.calmSec } };
+      // A game starts calm; the first gust's arrow blinks at the end of the lull.
+      return { ...base, wind: { phase: 'calm', dir: int(wxRng, 0, 7), until: calmPart() } };
     case 'heatwave':
       return {
         ...base,
@@ -86,6 +90,17 @@ export function startWeather(
 
 // ── Wind ───────────────────────────────────────────────────────────────────
 
+/**
+ * The shortest a wind phase or the sun's clock can be, so numbers of 0 in
+ * balance.ts can't freeze the game.
+ */
+const LEAST_SEC = 0.05;
+
+/** The warning's share of the lull: the arrow blinks for its last `warnSec`. */
+const warnPart = () => Math.max(LEAST_SEC, Math.min(W.wind.warnSec, W.wind.calmSec));
+/** The lull before the arrow blinks. */
+const calmPart = () => Math.max(LEAST_SEC, W.wind.calmSec - warnPart());
+
 /** A wind direction (eighths of a turn from right) as a unit vector, screen y down. */
 export function windVector(dir: number): Point {
   const a = (dir * Math.PI) / 4;
@@ -96,6 +111,7 @@ export function windVector(dir: number): Point {
 /**
  * The wind by `time` (9.2): calm → warn (a new direction, never the last
  * one) → gust → calm…, each phase starting exactly when the last ended.
+ * The calm and the warning together last `calmSec`.
  */
 export function windAt(w: WindState, time: number, rng: RngState): WindState {
   let out = w;
@@ -104,94 +120,128 @@ export function windAt(w: WindState, time: number, rng: RngState): WindState {
       out = {
         phase: 'warn',
         dir: (out.dir + int(rng, 1, 7)) % 8,
-        until: out.until + W.wind.warnSec,
+        until: out.until + warnPart(),
       };
     } else if (out.phase === 'warn') {
       const [lo, hi] = W.wind.gustSec;
-      out = { ...out, phase: 'gust', until: out.until + between(rng, lo, hi) };
+      out = { ...out, phase: 'gust', until: out.until + Math.max(LEAST_SEC, between(rng, lo, hi)) };
     } else {
-      out = { ...out, phase: 'calm', until: out.until + W.wind.calmSec };
+      out = { ...out, phase: 'calm', until: out.until + calmPart() };
     }
   }
   return out;
 }
 
-/** The wind's push on the sprite now, in units a second: only while a gust blows. */
-export function windPush(s: Pick<DodgeState, 'wind' | 'hudTier'>): Point {
+/**
+ * The wind's push on the sprite now, in units a second: only while a gust
+ * blows. It's at most `pushMost` of the sprite's top speed now (`top`), so
+ * on sand or snow it can still walk into the wind.
+ */
+export function windPush(
+  s: Pick<DodgeState, 'wind' | 'hudTier'>,
+  top: number = BALANCE.minigames.dodge.moveSpeed,
+): Point {
   if (s.wind?.phase !== 'gust') return { x: 0, y: 0 };
   const v = windVector(s.wind.dir);
-  const push = W.wind.push[s.hudTier];
+  const push = Math.min(W.wind.push[s.hudTier], W.wind.pushMost * Math.max(0, top));
   return { x: v.x * push, y: v.y * push };
 }
 
 // ── Heat wave ──────────────────────────────────────────────────────────────
 
-/** A sun spot's middle, in the box as it is now. */
-export function spotAt(box: Box, spot: Pick<SunSpot, 'x' | 'y'>): Point {
+/** A sun spot's middle, in scene units. It stays put whatever the box does. */
+export const spotAt = (spot: Pick<SunSpot, 'x' | 'y'>): Point => ({ x: spot.x, y: spot.y });
+
+/** Whether a spot still lies wholly on the floor of the box as it is now. */
+function spotInBox(box: Box, spot: Pick<SunSpot, 'x' | 'y'>): boolean {
   const e = edges(box);
-  return { x: e.left + spot.x * box.w, y: e.top + spot.y * box.h };
+  const r = W.heat.spotR;
+  return (
+    spot.x >= e.left + r && spot.x <= e.right - r && spot.y >= e.top + r && spot.y <= e.bottom - r
+  );
 }
 
 /** How many places a new sun spot tries before it settles for the last. */
 const SPOT_TRIES = 12;
 
 /**
- * Where a new sun spot goes: inside the box, never within `spotGap` of the
- * sprite, and not on another spot (it settles for its last try if the box
- * is too small).
+ * Where a new sun spot goes, in scene units: inside the box, never within
+ * `spotGap` of the sprite, not on another spot, and clear of the holes and
+ * the Ant Hill (`blocks`). Undefined when no try fits: it comes next time.
  */
 function placeSpot(
   box: Box,
   pos: Point,
   spots: readonly SunSpot[],
+  blocks: readonly Block[],
   rng: RngState,
-): { x: number; y: number } {
+): Point | undefined {
   const r = W.heat.spotR;
-  const mx = Math.min(0.5, r / Math.max(1, box.w));
-  const my = Math.min(0.5, r / Math.max(1, box.h));
-  let last = { x: 0.5, y: 0.5 };
+  const e = edges(box);
+  const mx = Math.min(box.w / 2, r);
+  const my = Math.min(box.h / 2, r);
   for (let i = 0; i < SPOT_TRIES; i++) {
-    last = { x: mx + nextFloat(rng) * (1 - 2 * mx), y: my + nextFloat(rng) * (1 - 2 * my) };
-    const p = spotAt(box, last);
+    const p = {
+      x: e.left + mx + nextFloat(rng) * (box.w - 2 * mx),
+      y: e.top + my + nextFloat(rng) * (box.h - 2 * my),
+    };
     const far = Math.hypot(p.x - pos.x, p.y - pos.y) >= W.heat.spotGap;
-    const apart = spots.every((sp) => {
-      const q = spotAt(box, sp);
-      return Math.hypot(p.x - q.x, p.y - q.y) >= 2 * r;
-    });
-    if (far && apart) return last;
+    const apart = spots.every((sp) => Math.hypot(p.x - sp.x, p.y - sp.y) >= 2 * r);
+    const clear = blocks.every((b) => Math.hypot(p.x - b.x, p.y - b.y) >= b.r + r);
+    if (far && apart && clear) return p;
   }
-  return last;
+  return undefined;
 }
 
 /**
  * The sun spots by `time` (9.4): old ones go after `spotSec`, and one comes
- * every `spotEverySec` (unless `spotMost` are out already).
+ * every `spotEverySec` (unless `spotMost` are out already, or there's no
+ * clear place for it). A spot the box squeezes past fades out early.
  */
-export function sunAt(sun: SunState, time: number, box: Box, pos: Point, rng: RngState): SunState {
-  let spots = sun.spots.filter((sp) => time < sp.until);
-  const expired = spots.length !== sun.spots.length;
-  let { nextAt, nextId } = sun;
-  while (time >= nextAt) {
-    if (spots.length < W.heat.spotMost) {
-      const at = placeSpot(box, pos, spots, rng);
-      spots = [...spots, { id: nextId++, ...at, at: nextAt, until: nextAt + W.heat.spotSec }];
+export function sunAt(
+  sun: SunState,
+  time: number,
+  box: Box,
+  pos: Point,
+  rng: RngState,
+  blocks: readonly Block[] = [],
+): SunState {
+  const fade = Math.max(0, W.heat.spotFadeSec);
+  let changed = false;
+  let spots = sun.spots.flatMap((sp) => {
+    if (time >= sp.until) {
+      changed = true;
+      return [];
     }
-    nextAt += W.heat.spotEverySec;
+    if (!spotInBox(box, sp) && sp.until > time + fade) {
+      changed = true;
+      return [{ ...sp, until: time + fade }];
+    }
+    return [sp];
+  });
+  let { nextAt, nextId } = sun;
+  const every = Math.max(LEAST_SEC, W.heat.spotEverySec);
+  while (time >= nextAt) {
+    if (spots.filter((sp) => time < sp.until).length < W.heat.spotMost) {
+      const at = placeSpot(box, pos, spots, blocks, rng);
+      if (at)
+        spots = [...spots, { id: nextId++, ...at, at: nextAt, until: nextAt + W.heat.spotSec }];
+    }
+    nextAt += every;
   }
-  return !expired && nextAt === sun.nextAt ? sun : { ...sun, spots, nextAt, nextId };
+  return !changed && nextAt === sun.nextAt ? sun : { ...sun, spots, nextAt, nextId };
 }
 
 /**
  * The sprite takes a sun spot its middle is on: a burst of speed for
  * `boostSec` (a new one starts it over), and the spot goes.
  */
-export function takeSun(sun: SunState, time: number, box: Box, pos: Point): SunState {
-  const spot = sun.spots.find((sp) => {
-    const c = spotAt(box, sp);
-    return Math.hypot(c.x - pos.x, c.y - pos.y) <= W.heat.spotR;
-  });
+export function takeSun(sun: SunState, time: number, pos: Point): SunState {
+  const spot = sun.spots.find(
+    (sp) => time < sp.until && Math.hypot(sp.x - pos.x, sp.y - pos.y) <= W.heat.spotR,
+  );
   if (!spot) return sun;
-  const c = spotAt(box, spot);
+  const c = spotAt(spot);
   return {
     ...sun,
     spots: sun.spots.filter((sp) => sp !== spot),

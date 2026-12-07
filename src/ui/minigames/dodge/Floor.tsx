@@ -181,7 +181,7 @@ export function Floor({
           })}
         {/* The sun spots: soft and golden, on the floor, under everything. */}
         {sun?.spots.map((sp) => {
-          const c = spotAt(box, sp);
+          const c = spotAt(sp);
           return (
             <g
               key={sp.id}

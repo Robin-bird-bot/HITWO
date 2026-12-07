@@ -466,13 +466,20 @@ export function onIce(s: DodgeState): boolean {
  */
 export const rainSlick = (s: DodgeState): boolean => s.weather === 'rain' && !onSand(s);
 
-/** Any push on the sprite now (Wing Gust, and the wind's gusts: 53, section 9.2), in units a second. */
-function pushNow(s: DodgeState): Point {
+/**
+ * Any push on the sprite now (Wing Gust, and the wind's gusts: 53, section
+ * 9.2), in units a second. `top`: the sprite's top speed now, which caps the
+ * wind's part.
+ */
+function pushNow(s: DodgeState, top: number): Point {
   const w = worldOf(s, 0, [...s.rng] as RngState, { next: s.nextId });
-  return s.parts.reduce((acc, p) => {
-    const v = rulesFor(p).push?.(p, w);
-    return v ? { x: acc.x + v.x, y: acc.y + v.y } : acc;
-  }, windPush(s));
+  return s.parts.reduce(
+    (acc, p) => {
+      const v = rulesFor(p).push?.(p, w);
+      return v ? { x: acc.x + v.x, y: acc.y + v.y } : acc;
+    },
+    windPush(s, top),
+  );
 }
 
 /** Every circle the sprite can't enter now (holes, the Ant Hill). */
@@ -757,7 +764,7 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
     const wx = [...s.wxRng] as RngState;
     s.wxRng = wx;
     if (s.wind) s.wind = windAt(s.wind, s.time, wx);
-    if (s.sun) s.sun = sunAt(s.sun, s.time, effectiveBox(s), s.pos, wx);
+    if (s.sun) s.sun = sunAt(s.sun, s.time, effectiveBox(s), s.pos, wx, blocksNow(s));
   }
   const len = Math.hypot(input.x, input.y);
   const dir = len > 1 ? { x: input.x / len, y: input.y / len } : input;
@@ -798,7 +805,7 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
   } else {
     vel = { x: dir.x * top, y: dir.y * top };
   }
-  const push = pushNow(s);
+  const push = pushNow(s, top);
   const want = { x: s.pos.x + (vel.x + push.x) * dt, y: s.pos.y + (vel.y + push.y) * dt };
   s.pos = keepOut(want, effectiveBox(s), blocksNow(s));
   const stopX = Math.abs(s.pos.x - want.x) > 1e-6;
@@ -819,7 +826,7 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
   }
   s.vel = vel;
   // A sun spot under the sprite is taken (53, section 9.4).
-  if (s.sun?.spots.length) s.sun = takeSun(s.sun, s.time, effectiveBox(s), s.pos);
+  if (s.sun?.spots.length) s.sun = takeSun(s.sun, s.time, s.pos);
 
   // The next attack, when it's due.
   s = schedule(s, rng);

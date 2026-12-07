@@ -162,7 +162,7 @@ describe('53 section 9.2: wind', () => {
     return out;
   }
 
-  it('the cycle: calm [1.5] s, the new arrow [0.5] s, a gust [3–5] s; and around again', () => {
+  it('the cycle: [1.5] s of calm (the new arrow blinks its last [0.5] s), a gust [3–5] s; and around again', () => {
     expect(W.wind.calmSec).toBe(1.5);
     expect(W.wind.warnSec).toBe(0.5);
     expect(W.wind.gustSec).toEqual([3, 5]);
@@ -183,13 +183,16 @@ describe('53 section 9.2: wind', () => {
         const [phase, at] = list[i]!;
         const lasted = at - list[i - 1]![1];
         const was = list[i - 1]![0];
-        if (i === 1) expect(at).toBeCloseTo(W.wind.calmSec, 1);
-        else if (was === 'calm') expect(lasted).toBeCloseTo(W.wind.calmSec, 1);
+        const lull = W.wind.calmSec - W.wind.warnSec;
+        if (i === 1) expect(at).toBeCloseTo(lull, 1);
+        else if (was === 'calm') expect(lasted).toBeCloseTo(lull, 1);
         else if (was === 'warn') expect(lasted).toBeCloseTo(W.wind.warnSec, 1);
         else {
           expect(lasted).toBeGreaterThanOrEqual(W.wind.gustSec[0] - DT);
           expect(lasted).toBeLessThanOrEqual(W.wind.gustSec[1] + DT);
         }
+        // From one gust's end to the next gust: [1.5] s in all.
+        if (phase === 'gust' && i > 3) expect(at - list[i - 2]![1]).toBeCloseTo(W.wind.calmSec, 1);
         // The arrow shows the new way when it starts blinking, and a gust never repeats the last way.
         if (phase === 'warn' && i > 2) expect(list[i]![2]).not.toBe(list[i - 1]![2]);
         if (phase !== 'warn') expect(list[i]![2]).toBe(list[i - 1]![2]);
@@ -237,6 +240,22 @@ describe('53 section 9.2: wind', () => {
     const sandy = game({ weather: 'wind', floor: 'sand' });
     expect(sandy.sand?.length).toBeGreaterThan(0);
     expect(sandy.wind).toBeDefined();
+  });
+
+  it('a gust is at most [0.6] of the sprite’s top speed: on sand at Tier V it still walks upwind', () => {
+    expect(W.wind.pushMost).toBe(0.6);
+    // Tier V's 36 against sand's 80 × 0.45 = 36 would stand it still.
+    const s0 = game({ weather: 'wind', floor: 'sand' }, 3, 5);
+    const sandCell = s0.sand![0]!;
+    const at = middleOf(s0, sandCell);
+    const s = { ...s0, pos: at, wind: { phase: 'gust' as const, dir: 0, until: 99 } };
+    expect(onSand(s)).toBe(true);
+    const moved = step(s, DT, { x: -1, y: 0 });
+    const top = D.moveSpeed * D.sand.speed;
+    expect((s.pos.x - moved.pos.x) / DT).toBeCloseTo(top * (1 - W.wind.pushMost));
+    expect(windPush(s, top).x).toBeCloseTo(top * W.wind.pushMost);
+    // Off the sand the push is the tier's own.
+    expect(windPush(s).x).toBe(W.wind.push[5]);
   });
 
   it('windAt: exact times however big the steps', () => {
@@ -356,17 +375,17 @@ describe('53 section 9.4: heat wave', () => {
     for (const [id, at] of gone) expect(at - born.get(id)!).toBeCloseTo(W.heat.spotSec, 1);
     expect(most).toBe(2);
     // With two out already, the next waits for its turn after.
+    const box = effectiveBox(s);
     const full: SunState = {
       spots: [
-        { id: 1, x: 0.2, y: 0.2, at: 0, until: 9 },
-        { id: 2, x: 0.8, y: 0.8, at: 0, until: 9 },
+        { id: 1, x: box.cx - 30, y: box.cy - 20, at: 0, until: 9 },
+        { id: 2, x: box.cx + 30, y: box.cy + 20, at: 0, until: 9 },
       ],
       nextAt: 4,
       boostUntil: 0,
       taken: 0,
       nextId: 3,
     };
-    const box = effectiveBox(s);
     const later = sunAt(full, 4.01, box, { x: 160, y: 137 }, seedRng(1));
     expect(later.spots).toHaveLength(2);
     expect(later.nextAt).toBe(8);
@@ -380,19 +399,51 @@ describe('53 section 9.4: heat wave', () => {
       const spots = s.sun!.spots;
       expect(spots.length).toBeGreaterThan(0);
       for (const sp of spots) {
-        const c = spotAt(box, sp);
+        const c = spotAt(sp);
         expect(c.x - W.heat.spotR).toBeGreaterThanOrEqual(box.cx - box.w / 2 - 1e-9);
         expect(c.x + W.heat.spotR).toBeLessThanOrEqual(box.cx + box.w / 2 + 1e-9);
         expect(c.y - W.heat.spotR).toBeGreaterThanOrEqual(box.cy - box.h / 2 - 1e-9);
         expect(c.y + W.heat.spotR).toBeLessThanOrEqual(box.cy + box.h / 2 + 1e-9);
       }
       if (spots.length === 2) {
-        const [a, b] = spots.map((sp) => spotAt(box, sp));
+        const [a, b] = spots.map(spotAt);
         expect(Math.hypot(a!.x - b!.x, a!.y - b!.y)).toBeGreaterThanOrEqual(2 * W.heat.spotR);
       }
       const after = step(s, DT, STILL);
       expect(after.sun!.spots.map((sp) => [sp.x, sp.y])).toEqual(spots.map((sp) => [sp.x, sp.y]));
     }
+  });
+
+  it('never in a hole or the Ant Hill', () => {
+    const box = effectiveBox(game({ weather: 'heatwave' }));
+    // A hole over most of the box's left half, the Ant Hill on the right.
+    const blocks = [
+      { x: box.cx - box.w / 4, y: box.cy, r: 40 },
+      { x: box.cx + box.w / 4, y: box.cy, r: 30 },
+    ];
+    for (const seed of SEEDS) {
+      const sun: SunState = { spots: [], nextAt: 4, boostUntil: 0, taken: 0, nextId: 1 };
+      const out = sunAt(sun, 4, box, { x: box.cx, y: box.cy - 60 }, seedRng(seed), blocks);
+      for (const sp of out.spots)
+        for (const b of blocks)
+          expect(Math.hypot(sp.x - b.x, sp.y - b.y)).toBeGreaterThanOrEqual(b.r + W.heat.spotR);
+    }
+  });
+
+  it('when the box squeezes past a spot, it stays put and fades out', () => {
+    const box = effectiveBox(game({ weather: 'heatwave' }));
+    const e = { left: box.cx - box.w / 2, top: box.cy - box.h / 2 };
+    const spot = { id: 1, x: e.left + 20, y: e.top + 20, at: 0, until: 5 };
+    const sun: SunState = { spots: [spot], nextAt: 99, boostUntil: 0, taken: 0, nextId: 2 };
+    const small: Box = { ...box, w: box.w / 2, h: box.h / 2 };
+    const later = sunAt(sun, 2, small, { x: box.cx, y: box.cy }, seedRng(1));
+    const kept = later.spots[0]!;
+    expect([kept.x, kept.y]).toEqual([spot.x, spot.y]);
+    expect(kept.until).toBeCloseTo(2 + W.heat.spotFadeSec);
+    expect(spotShow(kept, 2)).toBe(1);
+    expect(spotShow(kept, 2 + W.heat.spotFadeSec)).toBe(0);
+    // In the box as it was, it's untouched.
+    expect(sunAt(sun, 2, box, { x: box.cx, y: box.cy }, seedRng(1))).toBe(sun);
   });
 
   it('they fade in and out rather than popping', () => {
@@ -408,7 +459,7 @@ describe('53 section 9.4: heat wave', () => {
     expect([W.heat.boost, W.heat.boostSec]).toEqual([1.4, 3]);
     let s = run(game({ weather: 'heatwave' }), 4.05);
     const spot = s.sun!.spots[0]!;
-    const c = spotAt(effectiveBox(s), spot);
+    const c = spotAt(spot);
     // Step onto it.
     s = step({ ...s, pos: { x: c.x - W.heat.spotR - 0.5, y: c.y } }, DT, RIGHT);
     expect(s.sun!.taken).toBe(1);

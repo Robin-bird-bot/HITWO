@@ -492,7 +492,7 @@ export interface WindState {
   until: number;
 }
 
-/** A sun spot (9.4): where (as fractions of the box, so it sits on the floor), and when. */
+/** A sun spot (9.4): where (scene units: it never moves), and when. */
 export interface SunSpot {
   id: number;
   x: number;
