@@ -973,9 +973,43 @@ export interface ScoreTally {
   beaten: number;
   /** The challenges already counted in `beaten` ("section:tile"). */
   beatenSeen: string[];
+  /**
+   * Running totals by hiker, for the hike graph (54-difficulty-storm-and-food.md,
+   * section 9.1): each challenge they passed, and each item they crafted.
+   */
+  passedBy: Record<HikerId, number>;
+  craftedBy: Record<HikerId, number>;
   /** Counted only from when scoring arrived (an older save). */
   partial?: true;
 }
+
+/**
+ * The hike graph's row for one phase (54-difficulty-storm-and-food.md,
+ * section 9.1): taken at the end of every phase, and once when the hike ends.
+ */
+export interface PhaseSnap {
+  day: number;
+  phase: Phase;
+  section: number;
+  caps: number; // the party's purse
+  hikers: Record<
+    HikerId,
+    {
+      energy: number;
+      appetite: number;
+      morale: number;
+      injuries: number;
+      resources: number; // resources held
+      passed: number; // running totals
+      crafted: number;
+      status: 'active' | 'passedOut' | 'checkedIn' | 'abandoned';
+      notes: string[]; // what happened this phase, at most [4]
+    }
+  >;
+}
+
+/** One hiker's row in a phase's snapshot. */
+export type PhaseSnapHiker = PhaseSnap['hikers'][HikerId];
 
 export interface RunCounters {
   /** Challenges each hiker passed and failed (not Risk challenges). */
@@ -2250,6 +2284,11 @@ export interface GameState {
    * from before it (the load adds one, marked partial).
    */
   score?: ScoreTally;
+  /**
+   * The hike graph (54-difficulty-storm-and-food.md, section 9.1): a snapshot
+   * after every phase, and one when the hike ends. Saves from before it have none.
+   */
+  history?: PhaseSnap[];
   /** Trials in progress (at most BALANCE.challenges.maxTrials). */
   trials?: ActiveTrial[];
   /** The snowy, high part of the trail (Phase 11). Until then, a debug toggle. */

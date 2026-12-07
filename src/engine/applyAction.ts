@@ -87,6 +87,7 @@ import { applyLearn, applyToggle, validateLearn, validateToggle } from './action
 import { syncExtraUses } from './items/properWay';
 import { endPhase } from './dayLoop';
 import { isHikeOver } from './health';
+import { snapPhase } from './history';
 import { applyMerchantBuy, applyTrade, validateMerchantBuy, validateTrade } from './station/trail';
 import {
   applyRerollPopupCard,
@@ -562,7 +563,10 @@ export function applyAction(state: GameState, action: Action): GameState {
   // once any reward crates are claimed.
   if (!draft.crates && readyToLeave(draft)) finishSection(draft);
   // The last active hiker passed out or abandoned, or the summit: the hike is over.
-  if (!isHikeOver(state) && isHikeOver(draft))
+  if (!isHikeOver(state) && isHikeOver(draft)) {
     pushEvent(draft, { kind: 'hikeOver', day: draft.day });
+    // The hike graph's last row (54, section 9.1). Ending a phase just took its own.
+    if (action.type !== 'endPhase') snapPhase(draft);
+  }
   return draft;
 }

@@ -11,7 +11,7 @@ import { hikerColor } from '../content/characters';
 import { serialize, type GameState } from '../engine';
 import { runBiomes } from '../engine/run';
 import { hikeScore } from '../engine/score';
-import { fixtureGame } from '../engine/test/fixtures';
+import { END, fixtureGame, run } from '../engine/test/fixtures';
 import {
   addPastHike,
   olderHikes,
@@ -126,6 +126,79 @@ describe('51 §1.2: a finished hike’s record', () => {
     expect(read.map((x) => x.seed)).toEqual([4, 9]);
     // A record with only a seed still reads, with plain defaults.
     expect(read[1]).toMatchObject({ summit: false, party: [], biomes: [], look: 'alpine' });
+  });
+});
+
+describe('54 §9: the hike graph’s history', () => {
+  /** A hike played for a day (four phases), then over. */
+  const played = (seed: number, ended = NOW): PastHike => {
+    const s = run(fixtureGame({ seed }), END, END, END, END);
+    return pastHikeOf(over(s, true), ended);
+  };
+
+  it('a record keeps its hike’s history, as plain data', () => {
+    const h = played(3);
+    expect(h.history?.map((r) => `${r.day} ${r.phase}`)).toEqual([
+      '1 morning',
+      '1 afternoon',
+      '1 night',
+      '2 morning',
+    ]);
+    expect(readPastHikes(JSON.parse(JSON.stringify([h])))).toEqual([h]);
+    // A hike with no history (an old save) keeps none, and its graph button hides.
+    expect('history' in hikeWith(8)).toBe(false);
+  });
+
+  it('only the newest [5] hikes keep it', () => {
+    const kept = BALANCE.hikeGraph.keptHikes;
+    expect(kept).toBe(5);
+    let list: PastHike[] = [];
+    for (let s = 1; s <= kept + 3; s++) list = addPastHike(list, played(s));
+    expect(list.map((h) => !!h.history)).toEqual([
+      ...Array<boolean>(kept).fill(true),
+      ...Array<boolean>(3).fill(false),
+    ]);
+    // The oldest dropped theirs, and nothing else.
+    expect(list.at(-1)?.seed).toBe(1);
+    expect(list.at(-1)?.card.overall).toBeTruthy();
+    expect(readPastHikes(list).map((h) => !!h.history)).toEqual(list.map((h) => !!h.history));
+  });
+
+  it('reads a stored history leniently', () => {
+    const h = played(4);
+    const bad = [
+      null,
+      { phase: 'dusk', hikers: {} },
+      {
+        day: 2,
+        phase: 'night',
+        hikers: { ash: { energy: 'x', status: 'gone', notes: [1, 'Ok.'] } },
+      },
+    ];
+    const [read] = readPastHikes([{ ...h, history: bad }]);
+    expect(read?.history).toEqual([
+      {
+        day: 2,
+        phase: 'night',
+        section: 0,
+        caps: 0,
+        hikers: {
+          ash: {
+            energy: 0,
+            appetite: 0,
+            morale: 0,
+            injuries: 0,
+            resources: 0,
+            passed: 0,
+            crafted: 0,
+            status: 'active',
+            notes: ['Ok.'],
+          },
+        },
+      },
+    ]);
+    const [none] = readPastHikes([{ ...h, history: 'oops' }]);
+    expect(none && 'history' in none).toBe(false);
   });
 });
 

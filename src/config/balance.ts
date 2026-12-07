@@ -2566,6 +2566,26 @@ export const BALANCE = {
   },
 
   /**
+   * The hike graph, How the Hike Went (54-difficulty-storm-and-food.md,
+   * sections 9 and 11). TODO(wyatt): [4] notes a hiker a phase (the last one
+   * "…and {n} more." when there are more), each at most [70] characters;
+   * `history` kept on the newest [5] Past Hikes; lines with equal values
+   * [1.8] px apart; at most [4] tabs open at once (Claude's call). Lines are
+   * 2.2 px wide, and a party color under 3:1 against the plot's parchment
+   * gets a darker step of its hue.
+   */
+  hikeGraph: {
+    notes: 4,
+    noteChars: 70,
+    keptHikes: 5,
+    lineGapPx: 1.8,
+    maxTabs: 4,
+    lineWidthPx: 2.2,
+    inkContrast: 3,
+    plotPaper: '#FBF5E6',
+  },
+
+  /**
    * Minigames (Phase 10.8, docs/design/10-minigames.md): the party GPS and
    * every game. TODO(wyatt): every number here is a first guess.
    */

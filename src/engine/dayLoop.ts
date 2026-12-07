@@ -30,6 +30,7 @@ import {
   waivesNoSleep,
 } from './effects';
 import { pushEvent } from './log';
+import { snapPhase } from './history';
 import { advanceWeather } from './weather';
 import { changeStat } from './stats';
 import type { GameState, Hiker } from './types';
@@ -61,6 +62,9 @@ export function endPhase(state: GameState): void {
   // Items used "this phase" stop working.
   tickBoosts(state, 'phases');
 
+  // The hike graph's row for the phase that's ending (54, section 9.1). The
+  // night's waits for the camp step, so the night event's hits are in its notes.
+  if (state.phase !== 'night') snapPhase(state);
   if (state.phase === 'morning') {
     state.phase = 'afternoon';
     pushEvent(state, { kind: 'phase', day: state.day, phase: state.phase });
@@ -73,6 +77,7 @@ export function endPhase(state: GameState): void {
     stormCatch(state);
   } else {
     campStep(state);
+    snapPhase(state);
     startNewDay(state);
   }
 }
