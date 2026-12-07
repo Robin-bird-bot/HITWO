@@ -10,7 +10,14 @@
  * From Tier III a gust's arrows stream across the lawn; from Tier IV a
  * dotted line inside the tarp shows where leaves can blow off.
  */
-import { memo, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  memo,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import { BALANCE } from '../../../config/balance';
 import { applyMove, leafRakerBot, playFor } from '../../../minigames/leafRaker/bot';
 import {
@@ -66,10 +73,19 @@ const KEY_WAY: Readonly<Record<string, Way>> = {
   d: 'right',
 };
 
+const PAD_WAY: Readonly<Record<string, Way>> = {
+  'pad:up': 'up',
+  'pad:down': 'down',
+  'pad:left': 'left',
+  'pad:right': 'right',
+};
+
 /** The chunky hiker's sleeve ends this far above their feet (the rake's hand). */
 const HAND_ABOVE_FEET = 12;
 /** The clock box, under the game's name (Claude's). */
 const CLOCK = { x: 5, y: 22, w: 28, h: 13 } as const;
+/** How much of the clock shows while a leaf is under it. */
+const CLOCK_SEE_THROUGH = 0.45;
 
 const num = (s: MinigameSettings, id: string): number | undefined =>
   typeof s[id] === 'number' ? (s[id] as number) : undefined;
@@ -172,7 +188,8 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
     return still ? playFor(s, LR.stillSec, seed) : s;
   });
   const sceneRef = useRef<HTMLDivElement>(null);
-  const held = useRef<Record<Way, boolean>>({ up: false, down: false, left: false, right: false });
+  // Each key (or Pad button, as "pad:up") held down now; a way walks while any of its keys is held.
+  const held = useRef(new Set<string>());
   // The finger aiming the rake on a phone (not the one on the Pad).
   const aiming = useRef<number | null>(null);
   const running = !still && !game.over;
@@ -183,11 +200,13 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
   // who keeps a key down through the hand-off walks straight away.
   useFixedLoop(running, setGame, (s, dt) => {
     if (demo) return tick(s, dt);
-    const k = held.current;
-    return tick(
-      walk(s, (k.right ? 1 : 0) - (k.left ? 1 : 0), (k.down ? 1 : 0) - (k.up ? 1 : 0)),
-      dt,
-    );
+    const on = new Set<Way>();
+    for (const k of held.current) {
+      const w = KEY_WAY[k] ?? PAD_WAY[k];
+      if (w) on.add(w);
+    }
+    const n = (w: Way) => (on.has(w) ? 1 : 0);
+    return tick(walk(s, n('right') - n('left'), n('down') - n('up')), dt);
   });
   useReportOnce(game, still, onDone, result);
   useClockTicks(game.timeLeft, running);
@@ -195,16 +214,20 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
   useKeys(
     running,
     (k) => {
-      const w = KEY_WAY[k];
-      if (!w) return false;
-      held.current[w] = true;
+      if (!KEY_WAY[k]) return false;
+      held.current.add(k);
       return true;
     },
     (k) => {
-      const w = KEY_WAY[k];
-      if (w) held.current[w] = false;
+      held.current.delete(k);
     },
   );
+  // Keys let go while the window was elsewhere don't stay held.
+  useEffect(() => {
+    const clear = () => held.current.clear();
+    window.addEventListener('blur', clear);
+    return () => window.removeEventListener('blur', clear);
+  }, []);
   useDemoBot(demo && running, game, leafRakerBot, (m) => setGame((s) => applyMove(s, m)));
 
   // The rake catching leaves, a leaf onto the tarp, a gust, and enough leaves.
@@ -243,6 +266,13 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
 
   const left = Math.ceil(game.timeLeft);
   const clock = String(left);
+  const clockOverLeaf = game.leaves.some(
+    (l) =>
+      l.x + LR.leafR > CLOCK.x &&
+      l.x - LR.leafR < CLOCK.x + CLOCK.w &&
+      l.y + LR.leafR > CLOCK.y &&
+      l.y - LR.leafR < CLOCK.y + CLOCK.h,
+  );
   const doneWord =
     game.stage === 'done' && game.outcome ? WORDS[game.outcome === 'made' ? 'made' : 'short'] : '';
   const pad = (label: string, w: Way, x: number, y: number) => (
@@ -252,10 +282,10 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
       y={y}
       width={18}
       onDown={() => {
-        held.current[w] = true;
+        held.current.add(`pad:${w}`);
       }}
       onUp={() => {
-        held.current[w] = false;
+        held.current.delete(`pad:${w}`);
       }}
     />
   );
@@ -335,19 +365,21 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
               y={Math.round(game.pointer.y) - 3}
             />
           )}
-          {/* The clock. */}
-          <PixelSprite
-            art={rrectRows(CLOCK.w, CLOCK.h, 2)}
-            colors={{ f: g(9), o: g(2) }}
-            x={CLOCK.x}
-            y={CLOCK.y}
-          />
-          <PixelSprite
-            art={pixelDigits(clock, true)}
-            colors={{ d: left <= 5 && game.stage === 'play' ? RED : g(1) }}
-            x={CLOCK.x + Math.round((CLOCK.w - pixelDigitsWidth(clock, true)) / 2)}
-            y={CLOCK.y + 3}
-          />
+          {/* The clock: see-through while a leaf is under it. */}
+          <g opacity={clockOverLeaf ? CLOCK_SEE_THROUGH : 1}>
+            <PixelSprite
+              art={rrectRows(CLOCK.w, CLOCK.h, 2)}
+              colors={{ f: g(9), o: g(2) }}
+              x={CLOCK.x}
+              y={CLOCK.y}
+            />
+            <PixelSprite
+              art={pixelDigits(clock, true)}
+              colors={{ d: left <= 5 && game.stage === 'play' ? RED : g(1) }}
+              x={CLOCK.x + Math.round((CLOCK.w - pixelDigitsWidth(clock, true)) / 2)}
+              y={CLOCK.y + 3}
+            />
+          </g>
         </g>
         {doneWord && (
           <text

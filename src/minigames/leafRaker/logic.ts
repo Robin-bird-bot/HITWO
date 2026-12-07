@@ -354,7 +354,8 @@ function step(s: LeafRakerState, leaves: Leaf[], h: number): LeafRakerState {
     let vy = l0.vy;
     const n0 = nearHead(h0, lx, ly);
     // Against the face: carried along it as the head moves (unless it's pulling away).
-    if (Math.abs(n0.raw) <= LR.head.half && n0.dist <= CONTACT + LR.grip) {
+    // Not a leaf on the tarp: turning the rake to go for the next one leaves it there.
+    if (Math.abs(n0.raw) <= LR.head.half && n0.dist <= CONTACT + LR.grip && !onTarp(lx, ly)) {
       const q1x = h1.cx + n0.t * h1.tx;
       const q1y = h1.cy + n0.t * h1.ty;
       const mx = q1x - n0.qx;
@@ -362,7 +363,7 @@ function step(s: LeafRakerState, leaves: Leaf[], h: number): LeafRakerState {
       const moved = Math.hypot(mx, my);
       const side = (lx - n0.qx) * h0.nx + (ly - n0.qy) * h0.ny >= 0 ? 1 : -1;
       const into = (mx * h0.nx + my * h0.ny) * side;
-      if (moved > 0 && into >= -0.2 * moved) {
+      if (moved > 0 && into >= -LR.carrySlack * moved) {
         const along = mx * h0.tx + my * h0.ty;
         lx += along * h0.tx;
         ly += along * h0.ty;
@@ -394,7 +395,7 @@ function step(s: LeafRakerState, leaves: Leaf[], h: number): LeafRakerState {
       ly += vy * h;
       vx *= drag;
       vy *= drag;
-      if (Math.hypot(vx, vy) < 0.5) {
+      if (Math.hypot(vx, vy) < LR.gust.stopSpeed) {
         vx = 0;
         vy = 0;
       }

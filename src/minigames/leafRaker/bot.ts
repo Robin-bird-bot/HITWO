@@ -156,8 +156,11 @@ export function leafRakerBot(
     // Step back off what was raked, the rake still pointing the same way, till it can turn.
     const u = mem.u ?? { x: 1, y: 0 };
     const m = mem.m ?? 1;
-    if (!clearOfTarp(s) && t - (mem.since ?? t) < 1.5)
-      return out(s, eightWay(-u.x, -u.y), { x: s.x + m * u.x * 50, y: s.y + m * u.y * 50 });
+    if (!clearOfTarp(s) && t - (mem.since ?? t) < B.backOffSec)
+      return out(s, eightWay(-u.x, -u.y), {
+        x: s.x + m * u.x * B.aimAhead,
+        y: s.y + m * u.y * B.aimAhead,
+      });
     mem.phase = 'pick';
   }
   let leaf = s.leaves.find((l) => l.id === mem.target);
@@ -210,11 +213,11 @@ export function leafRakerBot(
       // A push: the rake pointing away from the leaf, so it never touches it.
       if (at.m > 0) {
         const w = unit(s.x - leaf.x, s.y - leaf.y);
-        return out(s, eightWay(dx, dy), { x: s.x + w.x * 50, y: s.y + w.y * 50 });
+        return out(s, eightWay(dx, dy), { x: s.x + w.x * B.aimAhead, y: s.y + w.y * B.aimAhead });
       }
       // A pull: out to the side, square to the way there (kept close in, so it doesn't twitch).
       if (d > 10 || !mem.way) mem.way = { x: dx / d, y: dy / d };
-      const k = (mem.side ?? 1) * 50;
+      const k = (mem.side ?? 1) * B.aimAhead;
       return out(s, eightWay(dx, dy), { x: s.x - mem.way.y * k, y: s.y + mem.way.x * k });
     }
   }
@@ -227,10 +230,10 @@ export function leafRakerBot(
     if (off <= B.turnTol) {
       to('stroke');
       mem.held = t;
-    } else if (t - (mem.since ?? t) > 1) {
+    } else if (t - (mem.since ?? t) > B.swingSec) {
       mem.phase = 'pick';
       return out(s, [0, 0], null);
-    } else return out(s, [0, 0], { x: s.x + m * u.x * 50, y: s.y + m * u.y * 50 });
+    } else return out(s, [0, 0], { x: s.x + m * u.x * B.aimAhead, y: s.y + m * u.y * B.aimAhead });
   }
   // The stroke: walk the leaf (and whatever it gathers) onto the tarp.
   const h = headOf(s);
@@ -242,9 +245,12 @@ export function leafRakerBot(
         B.arrive;
   if (deep || end) {
     to('letGo');
-    return out(s, eightWay(-u.x, -u.y), { x: s.x + m * u.x * 50, y: s.y + m * u.y * 50 });
+    return out(s, eightWay(-u.x, -u.y), {
+      x: s.x + m * u.x * B.aimAhead,
+      y: s.y + m * u.y * B.aimAhead,
+    });
   }
-  if (t - (mem.held ?? t) > 0.4) {
+  if (t - (mem.held ?? t) > B.lostSec) {
     // Lost it: pick again.
     mem.phase = 'pick';
     return out(s, [0, 0], null);
@@ -255,7 +261,7 @@ export function leafRakerBot(
       ? { x: TARP_MIDDLE.x - u.x * LR.reach, y: TARP_MIDDLE.y - u.y * LR.reach }
       : { x: TARP_MIDDLE.x + u.x * B.depth, y: TARP_MIDDLE.y + u.y * B.depth };
   const w = unit(goal.x - s.x, goal.y - s.y);
-  const aim = m > 0 ? TARP_MIDDLE : { x: s.x - w.x * 50, y: s.y - w.y * 50 };
+  const aim = m > 0 ? TARP_MIDDLE : { x: s.x - w.x * B.aimAhead, y: s.y - w.y * B.aimAhead };
   return out(s, eightWay(goal.x - s.x, goal.y - s.y), aim);
 }
 

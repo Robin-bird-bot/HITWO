@@ -7572,8 +7572,12 @@ export const BALANCE = {
       hikerBox: { left: 10, right: 310, top: 34, bottom: 178 },
       /** Where each hiker starts: the lawn's middle. A first guess. */
       start: { x: 150, y: 116 },
-      /** The tarp, top right (the mock-up's): a leaf counts while its middle is on it. */
-      tarp: { x: 238, y: 28, w: 70, h: 50 },
+      /**
+       * The tarp, top right (the mock-up's): a leaf counts while its middle
+       * is on it. It reaches past the lawn's top and right edges, so a leaf
+       * pushed into its corner stays on it.
+       */
+      tarp: { x: 238, y: 28, w: 77, h: 50 },
       /**
        * Scattering the leaves: at least `tarpGap` off the tarp, `startGap`
        * from where the hiker starts, `edge` in from the lawn's edges (room
@@ -7586,16 +7590,21 @@ export const BALANCE = {
       head: { half: 9, thick: 2 },
       /** How close a leaf can be to the head's face and still move along with it. A first guess. */
       grip: 1.5,
+      /**
+       * A leaf against the face moves along with it unless the head pulls
+       * away faster than this share of how far it moved. A first guess.
+       */
+      carrySlack: 0.2,
       /** The rake turns toward the pointer this fast (radians a second). A first guess. */
       turnRate: 14,
       /** A pointer this close to the hiker's middle leaves the rake where it is. A first guess. */
       minAim: 6,
       /**
        * Gusts (Tier III and up) blow each loose leaf `dist` units (a range),
-       * up to `spread` radians off the gust's way, slowing at `drag` a second;
-       * the wind shows for `sec`. A first guess.
+       * up to `spread` radians off the gust's way, slowing at `drag` a second
+       * and stopping under `stopSpeed`; the wind shows for `sec`. A first guess.
        */
-      gust: { dist: [10, 24] as const, spread: 0.5, drag: 4, sec: 0.9 },
+      gust: { dist: [10, 24] as const, spread: 0.5, drag: 4, sec: 0.9, stopSpeed: 0.5 },
       /** From Tier IV, leaves this close to the tarp's edge can blow off. A first guess. */
       edgeBand: 10,
       /** The longest step the physics takes (seconds), so the head can't skip a leaf. */
@@ -7611,7 +7620,10 @@ export const BALANCE = {
        * `pushWeight` against the walk to it (each score up to `jitter` worse
        * at random).
        * A walk to a leaf taking `slackSec` longer than it should is given up,
-       * and that leaf left for `skipSec`.
+       * and that leaf left for `skipSec`. After a stroke it steps back for up
+       * to `backOffSec`; it gives up turning the rake after `swingSec`, and
+       * a leaf it hasn't touched for `lostSec`. It points the rake `aimAhead`
+       * units out.
        */
       bot: {
         gap: 4,
@@ -7622,6 +7634,10 @@ export const BALANCE = {
         jitter: 0.3,
         slackSec: 1.5,
         skipSec: 4,
+        backOffSec: 1.5,
+        swingSec: 1,
+        lostSec: 0.4,
+        aimAhead: 50,
       },
       /** The still: the bot rakes this long first. */
       stillSec: 4,

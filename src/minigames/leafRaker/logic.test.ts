@@ -348,3 +348,37 @@ describe('Leaf Raker (52, section 4.2)', () => {
     expect([s.x, s.y]).not.toEqual([LR.start.x, LR.start.y]);
   });
 });
+
+describe('Leaf Raker, after review', () => {
+  it('turning the rake back to the lawn leaves a raked leaf on the tarp', () => {
+    // The leaf against the rake's head, in the middle of the tarp; then the pointer goes back.
+    const x = TARP_MIDDLE.x - LR.reach - CONTACT;
+    for (const to of [
+      { x: 100, y: 150 },
+      { x: 60, y: 60 },
+      { x: 250, y: 180 },
+    ]) {
+      const s0 = lawnWith([leaf(0, TARP_MIDDLE.x, TARP_MIDDLE.y)], {
+        x,
+        y: TARP_MIDDLE.y,
+        angle: 0,
+      });
+      expect(onTarp(s0.leaves[0]!.x, s0.leaves[0]!.y)).toBe(true);
+      const s = run(aimAt(s0, to.x, to.y), 0.6);
+      const l = s.leaves[0]!;
+      expect(onTarp(l.x, l.y), `${to.x},${to.y}`).toBe(true);
+    }
+    // Off the tarp, a leaf against the head still moves with it as the rake turns.
+    const off = lawnWith([leaf(0, 150 + LR.reach + CONTACT, 130)], { x: 150, y: 130, angle: 0 });
+    const turned = run(aimAt(off, 150, 300), 0.6).leaves[0]!;
+    expect(Math.hypot(turned.x - off.leaves[0]!.x, turned.y - off.leaves[0]!.y)).toBeGreaterThan(5);
+  });
+
+  it('the tarp reaches past the lawn’s top and right edges: its corner has no strip off it', () => {
+    expect(LR.tarp.x + LR.tarp.w).toBeGreaterThanOrEqual(LR.lawn.right);
+    expect(LR.tarp.y).toBeLessThanOrEqual(LR.lawn.top);
+    // Every spot a leaf can reach in the corner counts.
+    for (let x = LR.lawn.right - 20; x <= LR.lawn.right; x++)
+      for (let y = LR.lawn.top; y <= LR.lawn.top + 20; y++) expect(onTarp(x, y)).toBe(true);
+  });
+});
