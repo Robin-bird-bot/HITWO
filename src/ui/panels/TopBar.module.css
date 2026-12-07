@@ -256,6 +256,13 @@
 }
 
 /* The placeholder music's credit, under every setting. */
+/* In a hike: where the rest of the settings went (53-dec-7, section 3). */
+.more {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .credit {
   margin: 0;
   font-size: 11px;
