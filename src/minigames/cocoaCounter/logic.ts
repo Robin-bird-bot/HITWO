@@ -1,25 +1,29 @@
 /**
  * Cocoa Counter, rebuilt (docs/design/50-gallery-mode-fixes-and-new-looks.md,
- * section 6): an opportunity, a movement game in a ski-lodge cocoa bar.
+ * section 6; the kitchen and its brewers are 52-gallery-dodge-biome-games-
+ * and-muffin.md, section 7): an opportunity, a movement game in a ski-lodge
+ * cocoa bar.
  *
- * - **The room:** counters run left to right, from the door to the aisle.
- *   Patrons come in at the door and walk toward the aisle, each wishing for
- *   one kind of cocoa, either of two, any, or several (section 6.4).
- * - **The aisle:** the hiker walks up and down it while ↑ or ↓ is held
- *   ([80] px/s). Let go and they walk on to the next stop: a pot or a
- *   counter's end (Claude's call). Pots, one per kind: kind 1 top left, 2
- *   bottom left, 3 top right, 4 bottom right. The aisle is one path: past
- *   the top-left pot, ↑ walks on across to the top-right one, and past the
- *   bottom-left pot ↓ walks on to the bottom-right one (Claude's call).
- * - **Pots** brew 1 mug every [3] s on their own, or every [1] s while the
- *   button is held at them, up to [6]. A press at a pot takes 1 mug onto
- *   the tray ([4] mugs, first in, first out).
- * - **Serving:** a press at a counter's end slides the tray's first mug down
- *   it. The first patron it reaches who wants that kind takes it; each mug
- *   taken is 1 served (Claude's call). A "several" patron waits for every
- *   mug, then leaves.
+ * - **The room:** counters run left to right, from the door to the kitchen's
+ *   rail. Patrons come in at the door and walk toward the rail, each wishing
+ *   for one kind of cocoa, either of two, any, or several (50, section 6.4).
+ * - **The kitchen:** the open floor right of the rail. WASD or the arrows
+ *   walk the hiker anywhere in it ([70] units/s); on a phone a finger drags
+ *   them. The brewers stand in its corners, 2 up top and 2 below: kind 1 top
+ *   left, 2 top right, 3 bottom left, 4 bottom right, only the first `kinds`
+ *   of them. The hiker walks around them.
+ * - **E does everything,** by where the hiker stands: near a brewer with
+ *   cocoa, take 1 mug onto the tray ([4] mugs, first in, first out); near a
+ *   dry brewer, hold E to brew faster; at a counter's end, slide the tray's
+ *   first mug.
+ * - **Brewers** hold [5, 5, 4, 4, 3] mugs by tier and start a shift full
+ *   (Claude's call). One that runs dry brews a full batch in [6] s, ×[3] as
+ *   fast while E is held there; then it's full again.
+ * - **Serving:** a mug slides down the counter. The first patron it reaches
+ *   who wants that kind takes it; each mug taken is 1 served (Claude's call).
+ *   A "several" patron waits for every mug, then leaves.
  * - **A miss:** a mug nobody takes falls off at the door end, or a patron
- *   reaches the aisle still cold. [3] misses end the shift, and so does the
+ *   reaches the rail still cold. [3] misses end the shift, and so does the
  *   clock.
  * - **Winnings** by how many were served: [4] a Morale prize, [8] Energy,
  *   [12] more Energy and Morale (the prize ladder's stat numbers).
@@ -47,9 +51,13 @@ const PZ = BALANCE.minigames.prizes;
 
 // ── The room, in scene units (320 × 240; the mock-ups' pixels) ─────────────
 
-/** The counters run from the door end (x = DOOR) to their ends at the aisle (x = END). */
+/**
+ * The counters run from the door end (x = DOOR) to the kitchen's rail
+ * (x = END). Claude's call: the mock-up's rail, rounded, so the kitchen has
+ * room to walk.
+ */
 export const DOOR = 34;
-export const END = 250;
+export const END = 200;
 /** A patron is this wide; they come in at x = ENTER (their left edge). */
 export const PATRON_W = 24;
 export const ENTER = 10;
@@ -59,15 +67,42 @@ const MEET = 14;
 /** The first counter's top and the last one's, the others evenly between. */
 export const FIRST_Y = 74;
 export const LAST_Y = 154;
-/** The aisle's two columns: the hiker's x (their hat brim's left edge) at the left and right pots. */
-export const LEFT_X = 264;
-export const RIGHT_X = 295;
-/** The hiker's feet at the top pots and the bottom pots: just behind them. */
-export const TOP_FEET = 52;
-export const BOTTOM_FEET = 168;
 
-/** The kinds, in order (section 6.2): Classic, Marshmallow, Mint, Peppermint. */
-export const KIND_COUNT = 4;
+/** The kitchen's floor, right of the rail (the room layer's checkered floor). */
+export const KITCHEN = { left: END + 3, right: 320, top: 44, bottom: 196 } as const;
+/** The hiker's feet stay this far from the kitchen's sides and the brewers (half their width). */
+export const HIKER_HALF = 8;
+/** How high and low the hiker's feet go: the wall's foot, and the play area's bottom. */
+export const FEET = {
+  left: KITCHEN.left + HIKER_HALF,
+  right: KITCHEN.right - HIKER_HALF,
+  top: 60,
+  bottom: 192,
+} as const;
+/** The brewers' feet go this far past their tops and bottoms, so the hiker stands clear of them. */
+const BREWER_FOOT = 2;
+/** Where the hiker stands to use a brewer: this far out from its front. */
+const FRONT = 4;
+
+/** A brewer's size (the layer's). */
+export const BREWER_W = 29;
+export const BREWER_H = 28;
+/**
+ * Each kind's brewer (its top-left), 2 up top and 2 below (section 7):
+ * Classic top left, Marshmallow top right, Peppermint bottom left, Mint
+ * bottom right.
+ */
+export const BREWER_AT: readonly { x: number; y: number }[] = [
+  { x: 232, y: 46 },
+  { x: 276, y: 46 },
+  { x: 232, y: 167 },
+  { x: 276, y: 167 },
+];
+/** Whether a kind's brewer is up top (its front faces down). */
+export const upTop = (kind: number): boolean => kind < 2;
+
+/** The kinds, in order (52, section 7): Classic, Marshmallow, Peppermint, Mint. */
+export const KIND_COUNT = BREWER_AT.length;
 
 /** A counter's top. */
 export function counterY(i: number, counters: number): number {
@@ -117,46 +152,56 @@ export interface Miss {
   why: 'mug' | 'cold';
 }
 
-export interface Pot {
+export interface Brewer {
   kind: number;
   fill: number;
-  /** How far the next mug is brewed, 0 to 1. */
+  /** Once it's dry: how far the new batch is brewed, 0 to 1. */
   brew: number;
 }
 
 /**
- * A place on the aisle where the button does something: a pot (its kind) or
- * a counter's end (its index). `at` is how far along the aisle it is.
+ * A place where E does something: a brewer (its kind) or a counter's end
+ * (its index). (x, y) is where the hiker's feet go to use it (the bot and a
+ * finger walk there).
  */
-export interface Stop {
-  what: 'pot' | 'counter';
+export interface Spot {
+  what: 'brewer' | 'counter';
   index: number;
   x: number;
-  feet: number;
-  at: number;
+  y: number;
+}
+
+/** What E would do now. */
+export type EUse = 'take' | 'brew' | 'slide';
+
+export interface Point {
+  x: number;
+  y: number;
 }
 
 export interface CocoaCounterState {
   tier: Tier;
   counters: number;
   kinds: number;
-  potMax: number;
+  /** Mugs a brewer holds. */
+  holds: number;
   trayMax: number;
-  /** Along the aisle: the top pots, the counters' ends, the bottom pots. */
-  stops: readonly Stop[];
+  /** The brewers' fronts, then the counters' ends. */
+  spots: readonly Spot[];
   turns: Turns;
-  /** Where the hiker is along the aisle. */
-  pos: number;
-  /** The way a key is walking them (−1 up, 1 down), or 0. */
-  walking: -1 | 0 | 1;
-  /** The way they last walked. */
-  heading: -1 | 1;
-  /** Where they're walking on to once the key is let go (or a tap sent them). */
-  goal: number | null;
-  /** The button is down. */
+  /** The hiker's feet. */
+  x: number;
+  y: number;
+  /** The way the held keys walk them, each −1, 0 or 1. */
+  dir: { x: -1 | 0 | 1; y: -1 | 0 | 1 };
+  /** Where a finger (or the bot) sent them, until they get there. */
+  goal: Point | null;
+  /** The way they face. */
+  facing: -1 | 1;
+  /** E is down. */
   holding: boolean;
   /** By kind. */
-  pots: readonly Pot[];
+  brewers: readonly Brewer[];
   /** Kinds, in the order they were taken: the first goes next. */
   tray: readonly number[];
   patrons: readonly Patron[];
@@ -174,59 +219,58 @@ export interface CocoaCounterState {
   rng: RngState;
 }
 
-/** The aisle's stops, top to bottom: kind 3's pot and kind 1's, the counters, kind 2's and kind 4's. */
-export function stopsFor(counters: number, kinds: number): Stop[] {
-  const spots: Omit<Stop, 'at'>[] = [];
-  const pot = (index: number, x: number, feet: number) =>
-    index < kinds && spots.push({ what: 'pot', index, x, feet });
-  pot(2, RIGHT_X, TOP_FEET);
-  pot(0, LEFT_X, TOP_FEET);
-  for (let i = 0; i < counters; i++)
-    spots.push({ what: 'counter', index: i, x: LEFT_X, feet: counterY(i, counters) });
-  pot(1, LEFT_X, BOTTOM_FEET);
-  pot(3, RIGHT_X, BOTTOM_FEET);
-  let at = 0;
-  return spots.map((p, k) => {
-    const prev = spots[k - 1];
-    if (prev) at += Math.abs(p.x - prev.x) + Math.abs(p.feet - prev.feet);
-    return { ...p, at };
-  });
+/** Mugs a brewer holds at a tier. */
+export const holdsAt = (tier: Tier): number => CC.holds[tier];
+
+/** The brewers' fronts (the first `kinds`), then each counter's end. */
+export function spotsFor(counters: number, kinds: number): Spot[] {
+  const brewers = BREWER_AT.slice(0, kinds).map((b, index): Spot => ({
+    what: 'brewer',
+    index,
+    x: b.x + Math.floor(BREWER_W / 2),
+    y: upTop(index) ? b.y + BREWER_H + FRONT : b.y - FRONT,
+  }));
+  const ends = Array.from({ length: counters }, (_, index): Spot => ({
+    what: 'counter',
+    index,
+    x: FEET.left,
+    y: counterY(index, counters),
+  }));
+  return [...brewers, ...ends];
 }
 
-/** Where a shift starts: at the Classic pot (top left). Claude's call. */
-const startPos = (stops: readonly Stop[]): number =>
-  stops.find((p) => p.what === 'pot' && p.index === 0)?.at ?? 0;
+/** Where a shift starts: in front of the Classic brewer (top left). Claude's call. */
+const startAt = (spots: readonly Spot[]): Point => {
+  const p = spots.find((q) => q.what === 'brewer' && q.index === 0);
+  return { x: p?.x ?? FEET.left, y: p?.y ?? FEET.top };
+};
 
-const freshPots = (kinds: number, potMax: number): Pot[] =>
-  Array.from({ length: kinds }, (_, kind) => ({
-    kind,
-    fill: Math.min(potMax, CC.potStart),
-    brew: 0,
-  }));
+const freshBrewers = (kinds: number, holds: number): Brewer[] =>
+  Array.from({ length: kinds }, (_, kind) => ({ kind, fill: holds, brew: 0 }));
 
 export function newCocoaCounter(
-  options: { tier: Tier; potMax?: number; trayMax?: number },
+  options: { tier: Tier; holds?: number; trayMax?: number },
   order: readonly string[],
   seed: number,
 ): CocoaCounterState {
   const t = CC.tiers[options.tier];
   const kinds = Math.min(KIND_COUNT, t.kinds);
-  const potMax = Math.max(1, Math.round(options.potMax ?? CC.potMax));
-  const stops = stopsFor(t.counters, kinds);
+  const holds = Math.max(1, Math.round(options.holds ?? holdsAt(options.tier)));
+  const spots = spotsFor(t.counters, kinds);
   return {
     tier: options.tier,
     counters: t.counters,
     kinds,
-    potMax,
+    holds,
     trayMax: Math.max(1, Math.round(options.trayMax ?? CC.trayMax)),
-    stops,
+    spots,
     turns: newTurns(order),
-    pos: startPos(stops),
-    walking: 0,
-    heading: 1,
+    ...startAt(spots),
+    dir: { x: 0, y: 0 },
     goal: null,
+    facing: 1,
     holding: false,
-    pots: freshPots(kinds, potMax),
+    brewers: freshBrewers(kinds, holds),
     tray: [],
     patrons: [],
     mugs: [],
@@ -256,43 +300,37 @@ export function winFor(served: number, tier: Tier): Win {
 
 const active = (s: CocoaCounterState): boolean => !s.over && playing(s.turns) && !s.shiftOver;
 
-/** The hiker's spot: x (their hat brim's left edge) and their feet. */
-export function hikerSpot(s: CocoaCounterState): { x: number; feet: number } {
-  const stops = s.stops;
-  for (let k = 0; k < stops.length - 1; k++) {
-    const a = stops[k]!;
-    const b = stops[k + 1]!;
-    if (s.pos <= b.at || k === stops.length - 2) {
-      const f = b.at === a.at ? 0 : Math.max(0, Math.min(1, (s.pos - a.at) / (b.at - a.at)));
-      return { x: a.x + (b.x - a.x) * f, feet: a.feet + (b.feet - a.feet) * f };
-    }
-  }
-  const only = stops[0];
-  return { x: only?.x ?? LEFT_X, feet: only?.feet ?? TOP_FEET };
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+/** Whether feet at (x, y) would stand in one of the brewers there. */
+export function inBrewer(x: number, y: number, kinds: number): boolean {
+  return BREWER_AT.slice(0, kinds).some(
+    (b) =>
+      x > b.x - HIKER_HALF &&
+      x < b.x + BREWER_W + HIKER_HALF &&
+      y > b.y - BREWER_FOOT &&
+      y < b.y + BREWER_H + BREWER_FOOT,
+  );
 }
 
-/** The stop the hiker is at (within [4] px), or −1. */
-export function stopIndexAt(s: CocoaCounterState): number {
+/**
+ * How far the hiker's feet are from a spot's brewer (to its box) or counter's
+ * end (from the nearest the feet can stand to it, just inside the rail).
+ */
+function distanceTo(s: CocoaCounterState, p: Spot): number {
+  if (p.what === 'counter') return Math.hypot(s.x - FEET.left, s.y - counterY(p.index, s.counters));
+  const b = BREWER_AT[p.index]!;
+  const dx = Math.max(b.x - s.x, 0, s.x - (b.x + BREWER_W));
+  const dy = Math.max(b.y - s.y, 0, s.y - (b.y + BREWER_H));
+  return Math.hypot(dx, dy);
+}
+
+/** The spot the hiker is at: the nearest brewer or counter's end within [14] units, or −1. */
+export function spotIndexAt(s: CocoaCounterState): number {
   let best = -1;
   let gap = CC.reach + 1e-9;
-  s.stops.forEach((p, k) => {
-    const d = Math.abs(p.at - s.pos);
-    if (d <= gap) {
-      best = k;
-      gap = d;
-    }
-  });
-  return best;
-}
-
-export const stopAt = (s: CocoaCounterState): Stop | undefined => s.stops[stopIndexAt(s)];
-
-/** The stop nearest a point on the scene (a finger dragging): measured to the hiker standing there. */
-export function stopNear(s: CocoaCounterState, x: number, y: number): number {
-  let best = 0;
-  let gap = Infinity;
-  s.stops.forEach((p, k) => {
-    const d = Math.hypot(p.x + 7 - x, p.feet - 15 - y);
+  s.spots.forEach((p, k) => {
+    const d = distanceTo(s, p);
     if (d < gap) {
       best = k;
       gap = d;
@@ -301,91 +339,69 @@ export function stopNear(s: CocoaCounterState, x: number, y: number): number {
   return best;
 }
 
-/** The pot being brewed faster now (the button held there, and room in it), or −1. */
-export function boostedPot(s: CocoaCounterState): number {
-  if (!s.holding || !active(s)) return -1;
-  const at = stopAt(s);
-  if (at?.what !== 'pot') return -1;
-  const pot = s.pots[at.index];
-  return pot && pot.fill < s.potMax ? at.index : -1;
+export const spotAt = (s: CocoaCounterState): Spot | undefined => s.spots[spotIndexAt(s)];
+
+/** What E would do where the hiker stands: take a mug, brew, slide a mug, or nothing. */
+export function eDoes(s: CocoaCounterState): EUse | null {
+  if (!active(s)) return null;
+  const at = spotAt(s);
+  if (!at) return null;
+  if (at.what === 'counter') return s.tray.length > 0 ? 'slide' : null;
+  const b = s.brewers[at.index];
+  if (!b) return null;
+  if (b.fill <= 0) return 'brew';
+  return s.tray.length < s.trayMax ? 'take' : null;
 }
 
-/**
- * Where the hiker settles once the key is let go: the next stop the way they
- * were going. A tap let go before they've taken a step still walks on to the
- * next stop, so one tap is always one stop.
- */
-function settle(s: CocoaCounterState): number | null {
-  const ahead =
-    s.heading > 0
-      ? s.stops.find((p) => p.at > s.pos)
-      : [...s.stops].reverse().find((p) => p.at < s.pos);
-  return ahead ? ahead.at : null;
+/** The brewer being brewed faster now (E held at it while it's dry), or −1. */
+export function boostedBrewer(s: CocoaCounterState): number {
+  if (!s.holding || !active(s)) return -1;
+  const at = spotAt(s);
+  if (at?.what !== 'brewer') return -1;
+  return (s.brewers[at.index]?.fill ?? 1) <= 0 ? at.index : -1;
 }
 
 // ── What the player does ───────────────────────────────────────────────────
 
-/** ↑ (−1) or ↓ (1) pressed, or 0 when let go (they walk on to the next stop). */
-export function walk(s: CocoaCounterState, d: -1 | 0 | 1): CocoaCounterState {
+/** The walking keys held: each way −1, 0 or 1 (both 0 when let go). */
+export function move(s: CocoaCounterState, x: -1 | 0 | 1, y: -1 | 0 | 1): CocoaCounterState {
   if (!active(s)) return s;
-  if (d === 0) return s.walking === 0 ? s : { ...s, walking: 0, goal: settle(s) };
-  if (s.walking === d && s.goal === null) return s;
-  return { ...s, walking: d, heading: d, goal: null };
+  const walking = x !== 0 || y !== 0;
+  if (s.dir.x === x && s.dir.y === y && (!walking || s.goal === null)) return s;
+  return { ...s, dir: { x, y }, goal: walking ? null : s.goal };
 }
 
-/** Walk to a stop and stop there (a drag on a phone, and the bot). */
-export function walkTo(s: CocoaCounterState, stop: number): CocoaCounterState {
-  const p = s.stops[stop];
-  if (!active(s) || !p) return s;
-  if (s.walking === 0 && (s.goal === p.at || (s.goal === null && s.pos === p.at))) return s;
-  return {
-    ...s,
-    walking: 0,
-    goal: p.at,
-    heading: p.at < s.pos ? -1 : p.at > s.pos ? 1 : s.heading,
-  };
+/** Walk to a point and stop there (a finger on a phone, and the bot). */
+export function walkTo(s: CocoaCounterState, x: number, y: number): CocoaCounterState {
+  if (!active(s)) return s;
+  const goal = { x: clamp(x, FEET.left, FEET.right), y: clamp(y, FEET.top, FEET.bottom) };
+  if (s.goal && s.goal.x === goal.x && s.goal.y === goal.y) return s;
+  return { ...s, goal, dir: { x: 0, y: 0 } };
 }
 
-/**
- * ← or → (−1, 1): along the top or bottom pots, which way along the aisle
- * that walks (−1, 1), or 0 where they don't walk anywhere.
- */
-export function sideways(s: CocoaCounterState, d: -1 | 1): -1 | 0 | 1 {
-  const st = s.stops;
-  const first = st[0];
-  const second = st[1];
-  const last = st[st.length - 1];
-  const before = st[st.length - 2];
-  if (first?.what === 'pot' && second?.what === 'pot' && s.pos <= second.at) {
-    // The top: the right pot comes first along the aisle.
-    if (d > 0 && s.pos > first.at) return -1;
-    if (d < 0 && s.pos < second.at) return 1;
-    return 0;
-  }
-  if (last?.what === 'pot' && before?.what === 'pot' && s.pos >= before.at) {
-    if (d > 0 && s.pos < last.at) return 1;
-    if (d < 0 && s.pos > before.at) return -1;
-  }
-  return 0;
+/** Walk to a spot (the bot). */
+export function walkToSpot(s: CocoaCounterState, spot: number): CocoaCounterState {
+  const p = s.spots[spot];
+  return p ? walkTo(s, p.x, p.y) : s;
 }
 
 /**
- * The button goes down: at a pot with cocoa, take a mug (if the tray has
- * room); at a counter's end, slide the tray's first mug. Held at a pot, it
+ * E goes down: near a brewer with cocoa, take a mug (if the tray has room);
+ * at a counter's end, slide the tray's first mug. Held at a dry brewer, it
  * brews faster until let go.
  */
 export function press(s: CocoaCounterState): CocoaCounterState {
   if (!active(s)) return s;
   const out = s.holding ? s : { ...s, holding: true };
-  const at = stopAt(s);
+  const at = spotAt(s);
   if (!at) return out;
-  if (at.what === 'pot') {
-    const pot = s.pots[at.index];
-    if (!pot || pot.fill <= 0 || s.tray.length >= s.trayMax) return out;
+  if (at.what === 'brewer') {
+    const b = s.brewers[at.index];
+    if (!b || b.fill <= 0 || s.tray.length >= s.trayMax) return out;
     return {
       ...out,
-      pots: s.pots.map((p) => (p.kind === pot.kind ? { ...p, fill: p.fill - 1 } : p)),
-      tray: [...s.tray, pot.kind],
+      brewers: s.brewers.map((q) => (q.kind === b.kind ? { ...q, fill: q.fill - 1, brew: 0 } : q)),
+      tray: [...s.tray, b.kind],
     };
   }
   const [kind, ...rest] = s.tray;
@@ -398,9 +414,40 @@ export function press(s: CocoaCounterState): CocoaCounterState {
   };
 }
 
-/** The button comes up. */
+/** E comes up. */
 export const release = (s: CocoaCounterState): CocoaCounterState =>
   s.holding ? { ...s, holding: false } : s;
+
+/** The hiker walks for `dt`: the held keys' way, or on toward the goal, around the brewers. */
+function walkStep(
+  s: CocoaCounterState,
+  dt: number,
+): Pick<CocoaCounterState, 'x' | 'y' | 'goal' | 'facing'> {
+  const step = CC.walkSpeed * dt;
+  let to: Point | null = null;
+  if (s.dir.x !== 0 || s.dir.y !== 0) {
+    const n = Math.hypot(s.dir.x, s.dir.y);
+    to = { x: s.x + (s.dir.x / n) * step, y: s.y + (s.dir.y / n) * step };
+  } else if (s.goal) {
+    const d = Math.hypot(s.goal.x - s.x, s.goal.y - s.y);
+    to =
+      d <= step
+        ? s.goal
+        : { x: s.x + ((s.goal.x - s.x) / d) * step, y: s.y + ((s.goal.y - s.y) / d) * step };
+  }
+  if (!to) return { x: s.x, y: s.y, goal: s.goal, facing: s.facing };
+  // Each way on its own, so they slide along a brewer they walk into.
+  let { x, y } = s;
+  const nx = clamp(to.x, FEET.left, FEET.right);
+  if (!inBrewer(nx, y, s.kinds)) x = nx;
+  const ny = clamp(to.y, FEET.top, FEET.bottom);
+  if (!inBrewer(x, ny, s.kinds)) y = ny;
+  let goal = s.goal;
+  // There, or stuck against something: they stop.
+  if (goal && ((x === goal.x && y === goal.y) || (x === s.x && y === s.y))) goal = null;
+  const facing = x > s.x + 1e-6 ? 1 : x < s.x - 1e-6 ? -1 : s.facing;
+  return { x, y, goal, facing };
+}
 
 // ── Wishes ─────────────────────────────────────────────────────────────────
 
@@ -458,7 +505,15 @@ function newWish(rng: RngState, tier: Tier, kinds: number): Wish {
 function endShift(s: CocoaCounterState): CocoaCounterState {
   const id = current(s.turns);
   const wins = id ? { ...s.wins, [id]: winFor(s.served, s.tier) } : s.wins;
-  return { ...s, wins, shiftOver: true, endTime: s.time, walking: 0, goal: null, holding: false };
+  return {
+    ...s,
+    wins,
+    shiftOver: true,
+    endTime: s.time,
+    dir: { x: 0, y: 0 },
+    goal: null,
+    holding: false,
+  };
 }
 
 function nextTurn(s: CocoaCounterState): CocoaCounterState {
@@ -467,12 +522,12 @@ function nextTurn(s: CocoaCounterState): CocoaCounterState {
   return {
     ...s,
     turns,
-    pos: startPos(s.stops),
-    walking: 0,
-    heading: 1,
+    ...startAt(s.spots),
+    dir: { x: 0, y: 0 },
     goal: null,
+    facing: 1,
     holding: false,
-    pots: freshPots(s.kinds, s.potMax),
+    brewers: freshBrewers(s.kinds, s.holds),
     tray: [],
     patrons: [],
     mugs: [],
@@ -495,29 +550,14 @@ export function tick(s0: CocoaCounterState, dt: number): CocoaCounterState {
   let { served, ids, nextIn } = s;
 
   // The hiker walks.
-  const end = s.stops[s.stops.length - 1]?.at ?? 0;
-  const step = CC.walkSpeed * dt;
-  let { pos, goal } = s;
-  if (s.walking !== 0) pos = Math.max(0, Math.min(end, pos + s.walking * step));
-  else if (goal !== null) {
-    if (Math.abs(goal - pos) <= step) {
-      pos = goal;
-      goal = null;
-    } else pos += Math.sign(goal - pos) * step;
-  }
-  const moved: CocoaCounterState = { ...s, pos, goal };
+  const moved: CocoaCounterState = { ...s, ...walkStep(s, dt) };
 
-  // The pots brew, faster where the button is held.
-  const boosted = boostedPot(moved);
-  const pots = s.pots.map((p) => {
-    if (p.fill >= s.potMax) return p.brew === 0 ? p : { ...p, brew: 0 };
-    let brew = p.brew + dt / (p.kind === boosted ? CC.brewHeldSec : CC.brewSec);
-    let fill = p.fill;
-    while (brew >= 1 && fill < s.potMax) {
-      brew -= 1;
-      fill++;
-    }
-    return { ...p, fill, brew: fill >= s.potMax ? 0 : brew };
+  // Dry brewers brew a new batch, faster where E is held; done, they're full again.
+  const boosted = boostedBrewer(moved);
+  const brewers = s.brewers.map((b) => {
+    if (b.fill > 0) return b;
+    const brew = b.brew + (dt / CC.batchSec) * (b.kind === boosted ? CC.heldTimes : 1);
+    return brew >= 1 ? { ...b, fill: s.holds, brew: 0 } : { ...b, brew };
   });
 
   // Someone new comes in at the door.
@@ -546,7 +586,7 @@ export function tick(s0: CocoaCounterState, dt: number): CocoaCounterState {
     nextIn = t.every[0] + nextFloat(rng) * (t.every[1] - t.every[0]);
   }
 
-  // Patrons walk toward the aisle; the served sip, then walk back out.
+  // Patrons walk toward the rail; the served sip, then walk back out.
   patrons = patrons.flatMap((p) => {
     if (p.state === 'walk') {
       const x = p.x + t.walk * dt;
@@ -601,7 +641,7 @@ export function tick(s0: CocoaCounterState, dt: number): CocoaCounterState {
   const next: CocoaCounterState = {
     ...moved,
     rng,
-    pots,
+    brewers,
     patrons,
     mugs,
     misses,
