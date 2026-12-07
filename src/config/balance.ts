@@ -7538,46 +7538,70 @@ export const BALANCE = {
 
     /**
      * Leaf Search and its Beach Glass skin (52-gallery-dodge-biome-games-and-muffin.md,
-     * section 4.1): the whole party clears one board against one clock to
+     * section 4.1; big leaves and stones, 53-dec-7-fixes-games-and-dodge-weather.md,
+     * section 16): the whole party clears one board against one clock to
      * find each hiker's mitten (or sea glass) under the leaves (or stones).
-     * By tier: the clock (`sec`), the leaves or stones (`cover`), the decoys
+     * By tier: the clock (`sec`), the leaves and the stones, the decoys
      * (gray gloves or plain glass), and the falling cover (a leaf drifts
      * down, or a wave shifts the stones) every `fallEvery` seconds (0: none).
      *
      * TODO(wyatt): 52 section 4.1's numbers: time [30, 28, 26, 24, 20] s,
-     * cover [60, 80, 100, 120, 150], decoys [3, 4, 6] from Tier III,
-     * falling cover every [3] s at IV and [2] s at V, found at [60] %
-     * uncovered. Everything else here is Claude's call.
+     * decoys [3, 4, 6] from Tier III, falling cover every [3] s at IV and
+     * [2] s at V, found at [60] % uncovered. 53 section 16's: leaves
+     * [18, 24, 30, 36, 44], stones [14, 18, 22, 26, 30]. Everything else
+     * here is Claude's call.
      */
     leafSearch: {
       tiers: {
-        1: { sec: 30, cover: 60, decoys: 0, fallEvery: 0 },
-        2: { sec: 28, cover: 80, decoys: 0, fallEvery: 0 },
-        3: { sec: 26, cover: 100, decoys: 3, fallEvery: 0 },
-        4: { sec: 24, cover: 120, decoys: 4, fallEvery: 3 },
-        5: { sec: 20, cover: 150, decoys: 6, fallEvery: 2 },
+        1: { sec: 30, leaves: 18, stones: 14, decoys: 0, fallEvery: 0 },
+        2: { sec: 28, leaves: 24, stones: 18, decoys: 0, fallEvery: 0 },
+        3: { sec: 26, leaves: 30, stones: 22, decoys: 3, fallEvery: 0 },
+        4: { sec: 24, leaves: 36, stones: 26, decoys: 4, fallEvery: 3 },
+        5: { sec: 20, leaves: 44, stones: 30, decoys: 6, fallEvery: 2 },
       } as Readonly<
-        Record<MgTier, { sec: number; cover: number; decoys: number; fallEvery: number }>
+        Record<
+          MgTier,
+          { sec: number; leaves: number; stones: number; decoys: number; fallEvery: number }
+        >
       >,
       /** A hiker's thing is found once this share of it is uncovered. TODO(wyatt): [60] %. */
       foundShare: 0.6,
       /**
        * Prepare: FEWER LEAVES (FEWER STONES) starts the board with this many
        * fewer: Wyatt's change to Find the Object's −1 TO FIND, at the same
-       * cost. TODO(wyatt): [20] (52, section 4.1).
+       * cost. TODO(wyatt): 52 section 4.1 says [20], of 60 to 150 small
+       * leaves; with 53 section 16's 18 to 44 big ones, Claude's call scales
+       * it to 6.
        */
-      fewerStep: 20,
+      fewerStep: 6,
       /** Prepare's +time card, as Find the Object's: seconds a use. */
       plusSec: 5,
       /** The board never starts with fewer than this (Prepare, or a slider). Claude's call. */
-      minCover: 10,
+      minCover: 6,
+      /**
+       * The big leaves (53, section 16; mock-up `docs/mockups/dec7/leaf-search-big.png`):
+       * almond leaves `long` units tip to tip (a stem past that), and maples
+       * `across` units across their middle (the mock-up's: their points
+       * reach past it). Each lies one of `turns` ways round, and is an
+       * almond, a nibbled almond or a maple, by `kinds` (weights, the
+       * mock-up's mix). TODO(wyatt): [46] long, [44] wide; the rest is
+       * Claude's.
+       */
+      leaf: { long: 46, across: 44, turns: 16, kinds: { almond: 12, nibbled: 3, maple: 5 } },
+      /**
+       * The mittens and sea glass are drawn at this many scene units a
+       * pixel: 3× (53, section 16, as its mock-ups draw them), so they still
+       * peek out from the big leaves. TODO(wyatt): [3].
+       */
+      thingScale: 3,
       /** Where the leaves' (stones') middles stay: under the HUD, above the hint. Claude's call. */
       field: { left: 4, right: 316, top: 26, bottom: 190 },
       /**
        * Where the things hide (their middles), at least `spacing` apart: clear
-       * of the found strip at the top. Claude's call.
+       * of the found strip at the top. Claude's call (wider apart for the
+       * big leaves, so each pile hides one).
        */
-      things: { left: 18, right: 302, top: 48, bottom: 178, spacing: 34 },
+      things: { left: 20, right: 300, top: 52, bottom: 176, spacing: 56 },
       /**
        * The cover lies in piles of about `size`, each within `spread` of the
        * pile's middle. Every thing (and decoy) is under a pile; the other
@@ -7585,17 +7609,20 @@ export const BALANCE = {
        * uncovered spots (up to `jitter` off), up to `tries` leaves, so it
        * starts fully covered. Claude's calls.
        */
-      pile: { size: 6, spread: 8, jitter: 3, tries: 24 },
-      /** Stones' sizes (Beach Glass), as the mock-up's: width and height ranges. */
-      stone: { w: [14, 29] as const, h: [9, 17] as const },
+      pile: { size: 3, spread: 24, jitter: 6, tries: 12 },
+      /**
+       * Stones' sizes (Beach Glass, 53 section 16 and its mock-up): width and
+       * height ranges. TODO(wyatt): about [34–58] × [22–34].
+       */
+      stone: { w: [34, 58] as const, h: [22, 34] as const },
       /**
        * A quick tap (let go within `tapSec`, having moved less than
        * `tapMove`) flicks the leaf or stone `flick` units away from the
-       * finger. Claude's calls.
+       * finger. Claude's calls (a longer flick for the big leaves).
        */
       tapSec: 0.3,
       tapMove: 4,
-      flick: 26,
+      flick: 40,
       /** A falling leaf lands within this of a thing still hidden (Tier IV and V). Claude's call. */
       fallNear: 20,
       /** Each wave (Beach Glass, Tier IV and V) shifts this many stones up to `dist` units. Claude's call. */
@@ -7610,9 +7637,9 @@ export const BALANCE = {
        * it drops things at least `clear` from any thing still hidden, and a
        * `missShare` of its drags dig a pile that hides nothing.
        */
-      bot: { dragSec: 0.35, waitSec: 0.2, clear: 40, missShare: 0.1 },
-      /** The still (the pop-up's and the Gallery's): the bot plays this long first. */
-      stillSec: 5,
+      bot: { dragSec: 0.35, waitSec: 0.2, clear: 56, missShare: 0.1 },
+      /** The still (the pop-up's and the Gallery's): the bot plays this long first (short: the big leaves go quickly). */
+      stillSec: 2,
     },
 
     /**

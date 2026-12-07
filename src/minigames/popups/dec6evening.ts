@@ -6,7 +6,7 @@
  */
 import { BALANCE } from '../../config/balance';
 import { edgeFor, gustEveryFor, secFor } from '../leafRaker/logic';
-import { fallEveryFor } from '../leafSearch/logic';
+import { fallEveryFor, tierCover } from '../leafSearch/logic';
 import { birdKinds, gustsFor } from '../pileJump/logic';
 import { item, prepNumber } from '../prepare';
 import type { MinigameSettings } from '../types';
@@ -72,7 +72,8 @@ export const LEAF_SEARCH_POPUP: GamePopup = {
   bars(s) {
     const tier = tierIn(s);
     const sec = numOr(s, 'time', LSK.tiers[tier].sec);
-    const cover = Math.max(LSK.minCover, numOr(s, 'cover', LSK.tiers[tier].cover));
+    const skin = beach(s) ? 'beachGlass' : 'leaves';
+    const cover = Math.max(LSK.minCover, numOr(s, 'cover', tierCover(tier, skin)));
     return [
       timeBar(
         'time',
@@ -86,7 +87,7 @@ export const LEAF_SEARCH_POPUP: GamePopup = {
         beach(s) ? 'STONES' : 'LEAVES',
         cover,
         Math.max(LSK.minCover, cover - prepNumber(s, P_('fewer'))),
-        mostOver((t) => LSK.tiers[t].cover),
+        mostOver((t) => tierCover(t, skin)),
       ),
     ];
   },

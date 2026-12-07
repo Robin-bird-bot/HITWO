@@ -7,6 +7,9 @@ import {
   middleOf,
   rowsOf,
   coverHas,
+  coverFor,
+  thingSize,
+  unitsOf,
   drag,
   grab,
   isFound,
@@ -20,7 +23,14 @@ import {
   tick,
   type LeafSearchState,
 } from './logic';
-import { GLOVE_ROWS, MITTEN_ROWS } from './shapes';
+import {
+  BIG_LEAF_KINDS,
+  bigLeafRows,
+  GLASS_ROWS,
+  GLOVE_ROWS,
+  MITTEN_ROWS,
+  THING_SCALE,
+} from './shapes';
 
 const LS = BALANCE.minigames.leafSearch;
 const FOUR = ['finn', 'mom', 'ellie', 'wyatt'];
@@ -58,33 +68,116 @@ function play(s0: LeafSearchState, seed: number): LeafSearchState {
   return s;
 }
 
-describe('Leaf Search (52, section 4.1)', () => {
-  it('the tier table: time, cover, decoys and falling cover', () => {
+describe('Leaf Search (52, section 4.1; 53, section 16)', () => {
+  it('the tier table: time, leaves or stones, decoys and falling cover', () => {
     for (const tier of TIERS) {
-      const s = newLeafSearch({ tier }, FOUR, 3);
       const T = LS.tiers[tier];
+      const s = newLeafSearch({ tier }, FOUR, 3);
       expect(s.sec).toBe(T.sec);
-      expect(s.cover).toHaveLength(T.cover);
+      expect(s.cover).toHaveLength(T.leaves);
+      expect(newLeafSearch({ tier, skin: 'beachGlass' }, FOUR, 3).cover).toHaveLength(T.stones);
       expect(s.things.filter((t) => t.owner === null)).toHaveLength(T.decoys);
       expect(s.things.filter((t) => t.owner !== null).map((t) => t.owner)).toEqual(FOUR);
       expect(s.fallEvery).toBe(T.fallEvery);
     }
-    expect(LS.tiers[1]).toEqual({ sec: 30, cover: 60, decoys: 0, fallEvery: 0 });
-    expect(LS.tiers[5]).toEqual({ sec: 20, cover: 150, decoys: 6, fallEvery: 2 });
+    expect(LS.tiers[1]).toEqual({ sec: 30, leaves: 18, stones: 14, decoys: 0, fallEvery: 0 });
+    expect(LS.tiers[5]).toEqual({ sec: 20, leaves: 44, stones: 30, decoys: 6, fallEvery: 2 });
     expect(LS.foundShare).toBe(0.6);
   });
 
+  it('fewer, since they’re bigger: leaves 18 to 44 and stones 14 to 30 by tier', () => {
+    expect(TIERS.map((t) => LS.tiers[t].leaves)).toEqual([18, 24, 30, 36, 44]);
+    expect(TIERS.map((t) => LS.tiers[t].stones)).toEqual([14, 18, 22, 26, 30]);
+    expect(TIERS.map((t) => coverFor(t, 'leaves'))).toEqual([18, 24, 30, 36, 44]);
+    expect(TIERS.map((t) => coverFor(t, 'beachGlass'))).toEqual([14, 18, 22, 26, 30]);
+  });
+
+  it('big leaves: almonds about 46 long, maples about 44 across, any way round, some nibbled', () => {
+    expect(LS.leaf.long).toBe(46);
+    expect(LS.leaf.across).toBe(44);
+    // An almond lying along: 46 tip to tip, with its stem past that.
+    const almond = bigLeafRows('almond', 0);
+    expect(almond[0]!.length - 6).toBeGreaterThanOrEqual(46);
+    expect(almond[0]!.length - 6).toBeLessThanOrEqual(48);
+    // An outline, a lighter half, veins and a midrib with its stem.
+    for (const ch of ['a', 'b', 'l', 'v', 'm']) expect(almond.join(''), ch).toContain(ch);
+    // A maple: 44 across its middle (where its stem starts), its points reaching past.
+    const maple = bigLeafRows('maple', 0);
+    const middle = maple.find((r) => r.includes('m'))!;
+    const span = middle.lastIndexOf('a') - middle.indexOf('a') + 1;
+    expect(Math.abs(span - 44)).toBeLessThanOrEqual(2);
+    expect(maple[0]!.length).toBeGreaterThan(44);
+    expect(maple[0]!.length).toBeLessThanOrEqual(66);
+    // A nibbled one has a bite out of its edge.
+    const count = (rows: readonly string[]) => rows.join('').replace(/\./g, '').length;
+    expect(count(bigLeafRows('nibbled', 0))).toBeLessThan(count(almond));
+    // Turned, a leaf stays the same size, give or take its pixels.
+    for (const kind of BIG_LEAF_KINDS)
+      for (let turn = 0; turn < LS.leaf.turns; turn++)
+        expect(
+          Math.abs(count(bigLeafRows(kind, turn)) / count(bigLeafRows(kind, 0)) - 1),
+          `${kind} ${turn}`,
+        ).toBeLessThan(0.08);
+    // The board's leaves come in all three kinds and many turns.
+    const cover = newLeafSearch({ tier: 5 }, FOUR, 1).cover;
+    expect(new Set(cover.map((c) => c.kind))).toEqual(new Set(BIG_LEAF_KINDS));
+    expect(new Set(cover.map((c) => c.turn)).size).toBeGreaterThan(6);
+    // Each leaf is as big as its rows, and covers them pixel for pixel.
+    for (const c of cover) {
+      const rows = bigLeafRows(c.kind as 'almond', c.turn);
+      expect([c.w, c.h]).toEqual([rows[0]!.length, rows.length]);
+    }
+  });
+
+  it('big stones: about 34–58 × 22–34, rounded', () => {
+    for (const tier of TIERS) {
+      for (const c of newLeafSearch({ tier, skin: 'beachGlass' }, FOUR, tier).cover) {
+        expect(c.kind).toBe('stone');
+        expect(c.w).toBeGreaterThanOrEqual(34);
+        expect(c.w).toBeLessThanOrEqual(58);
+        expect(c.h).toBeGreaterThanOrEqual(22);
+        expect(c.h).toBeLessThanOrEqual(34);
+        // Rounded: its corners are bare.
+        expect(coverHas(c, c.x + 0.5, c.y + 0.5)).toBe(false);
+        expect(coverHas(c, c.x + c.w / 2, c.y + c.h / 2)).toBe(true);
+      }
+    }
+  });
+
+  it('the mittens and glass are 3× bigger, so they still peek out', () => {
+    expect(THING_SCALE).toBe(3);
+    const s = newLeafSearch({ tier: 3 }, FOUR, 2);
+    for (const t of s.things) expect(thingSize(s, t)).toEqual({ w: 24, h: 24 });
+    const glass = newLeafSearch({ tier: 3, skin: 'beachGlass' }, FOUR, 2);
+    for (const t of glass.things)
+      expect(thingSize(glass, t)).toEqual({ w: 24, h: GLASS_ROWS[0]!.length * 3 });
+    // Each pixel of it is 3 units square.
+    expect(unitsOf(s, s.things[0]!)).toHaveLength(samplesOf(s, s.things[0]!).length * 9);
+  });
+
   it.each(TIERS.map((t) => [t] as const))(
-    'Tier %i: every thing starts fully covered, apart from the others',
+    'Tier %i: every thing starts fully covered, not a corner showing, apart from the others',
     (tier: Tier) => {
       for (const skin of ['leaves', 'beachGlass'] as const) {
         for (let seed = 1; seed <= 6; seed++) {
           const s = newLeafSearch({ tier, skin }, FOUR, seed);
-          for (const t of s.things) expect(shownShare(s, t), `${skin} ${seed}`).toBe(0);
+          for (const t of s.things) {
+            expect(shownShare(s, t), `${skin} ${seed}`).toBe(0);
+            const bare = unitsOf(s, t).filter((p) => !s.cover.some((c) => coverHas(c, p.x, p.y)));
+            expect(bare, `${skin} ${seed}`).toEqual([]);
+          }
           for (const c of s.cover) {
             expect(c.x + c.w / 2).toBeGreaterThanOrEqual(LS.field.left - 1);
             expect(c.y + c.h / 2).toBeLessThanOrEqual(LS.field.bottom + 1);
           }
+          // Things apart: no two hikers' things touch.
+          const mids = s.things.map((t) => middleOf(s, t));
+          for (let a = 0; a < mids.length; a++)
+            for (let b = a + 1; b < mids.length; b++)
+              expect(
+                Math.hypot(mids[a]!.x - mids[b]!.x, mids[a]!.y - mids[b]!.y),
+                `${skin} ${seed}`,
+              ).toBeGreaterThanOrEqual(24);
         }
       }
     },
@@ -172,7 +265,10 @@ describe('Leaf Search (52, section 4.1)', () => {
 
   it('Prepare: FEWER LEAVES starts with fewer (never under the least); +time adds seconds', () => {
     const s = newLeafSearch({ tier: 1, fewer: LS.fewerStep, extraSec: LS.plusSec }, FOUR, 1);
-    expect(s.cover).toHaveLength(LS.tiers[1].cover - LS.fewerStep);
+    expect(s.cover).toHaveLength(LS.tiers[1].leaves - LS.fewerStep);
+    expect(
+      newLeafSearch({ tier: 1, skin: 'beachGlass', fewer: LS.fewerStep }, FOUR, 1).cover,
+    ).toHaveLength(LS.tiers[1].stones - LS.fewerStep);
     expect(s.sec).toBe(LS.tiers[1].sec + LS.plusSec);
     expect(newLeafSearch({ tier: 1, cover: 12, fewer: 40 }, FOUR, 1).cover).toHaveLength(
       LS.minCover,
@@ -180,9 +276,9 @@ describe('Leaf Search (52, section 4.1)', () => {
   });
 
   it('the testing tab: time, cover and decoys by hand; falling cover on and off', () => {
-    const s = newLeafSearch({ tier: 1, sec: 50, cover: 90, decoys: 2, falling: 'on' }, FOUR, 1);
+    const s = newLeafSearch({ tier: 1, sec: 50, cover: 40, decoys: 2, falling: 'on' }, FOUR, 1);
     expect(s.sec).toBe(50);
-    expect(s.cover).toHaveLength(90);
+    expect(s.cover).toHaveLength(40);
     expect(s.things.filter((t) => t.owner === null)).toHaveLength(2);
     expect(s.fallEvery).toBe(LS.tiers[4].fallEvery);
     expect(newLeafSearch({ tier: 5, falling: 'off' }, FOUR, 1).nextFall).toBeNull();
@@ -197,8 +293,8 @@ describe('Leaf Search (52, section 4.1)', () => {
     expect(leaf.born).toBeGreaterThan(0);
     const near = s.things.some(
       (t) =>
-        Math.abs(leaf.x + leaf.w / 2 - (t.x + 8)) <= LS.fallNear + 10 &&
-        Math.abs(leaf.y + leaf.h / 2 - (t.y + 8)) <= LS.fallNear + 10,
+        Math.abs(leaf.x + leaf.w / 2 - middleOf(s, t).x) <= LS.fallNear + 10 &&
+        Math.abs(leaf.y + leaf.h / 2 - middleOf(s, t).y) <= LS.fallNear + 10,
     );
     expect(near).toBe(true);
   });

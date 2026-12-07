@@ -1,18 +1,20 @@
 /**
  * Leaf Search, and its Beach Glass skin (52-gallery-dodge-biome-games-and-muffin.md,
- * section 4.1): a challenge, Autumn Hardwoods only (Beach Glass: the Oregon
+ * section 4.1; big leaves and stones, 53-dec-7-fixes-games-and-dodge-weather.md,
+ * section 16): a challenge, Autumn Hardwoods only (Beach Glass: the Oregon
  * Coast).
  *
  * - **One board, one clock:** the whole party plays together. Each hiker's
- *   thing (a mitten, or a piece of sea glass) is hidden in their color under
- *   overlapping leaves (stones).
+ *   thing (a mitten, or a piece of sea glass, 3× its old size) is hidden in
+ *   their color under big overlapping leaves (almonds, some nibbled, and
+ *   maples, lying any way round) or big stones.
  * - **Dragging:** press on the topmost leaf or stone under the pointer, drag
  *   it, and let go to drop it. Things on top have to move first. A quick tap
  *   flicks it a short way, for phones.
  * - **Found** once [60] % of it is uncovered: it hops up, its hiker's pip
  *   lights in the found strip, and it stays uncovered (drawn on top). The
  *   piece in hand still covers what's under it until it's moved away.
- * - **By tier:** the clock, the cover, decoys from Tier III (gray gloves,
+ * - **By tier:** the clock, the leaves or stones, decoys from Tier III (gray gloves,
  *   plain glass: they don't count) and falling cover from Tier IV (a leaf
  *   drifts down near a thing still hidden; a wave shifts a few stones).
  * - **Pass and fail, per hiker:** when time runs out, each hiker whose
@@ -29,19 +31,18 @@ import type { RngState } from '../../engine/types';
 import { passFailResult } from '../lineup';
 import type { MinigameResult, Tier } from '../types';
 import {
-  LEAF_KINDS,
-  LEAF_ROWS,
-  SCALE,
+  bigLeafRows,
   rowsHave,
   rowsSize,
+  THING_SCALE,
   thingRows,
-  type LeafKind,
+  type BigLeafKind,
 } from './shapes';
 
 const LS = BALANCE.minigames.leafSearch;
 
 export type Skin = 'leaves' | 'beachGlass';
-export type CoverKind = LeafKind | 'stone';
+export type CoverKind = BigLeafKind | 'stone';
 
 /** A leaf or a stone. */
 export interface Cover {
@@ -51,8 +52,10 @@ export interface Cover {
   y: number;
   w: number;
   h: number;
-  /** Its green (leaves 4–8, stones 2–5). */
+  /** Its green (leaves 4–7, stones 2–5). */
   shade: number;
+  /** Which way round a leaf lies (of `leaf.turns`); 0 for a stone. */
+  turn: number;
   flip: boolean;
   /** When it fell in (falling cover), for its drift; −1 for the board's own. */
   born: number;
@@ -127,14 +130,15 @@ export function fallEveryFor(tier: Tier, falling: LeafSearchOptions['falling'] =
   return own;
 }
 
+/** The tier's leaves, or (Beach Glass) stones. */
+export const tierCover = (tier: Tier, skin: Skin = 'leaves'): number =>
+  skin === 'beachGlass' ? LS.tiers[tier].stones : LS.tiers[tier].leaves;
+
 /** How many leaves (stones) a board starts with, after Prepare. */
-export const coverFor = (tier: Tier, cover?: number, fewer = 0): number =>
-  Math.max(LS.minCover, (cover ?? LS.tiers[tier].cover) - Math.max(0, fewer));
+export const coverFor = (tier: Tier, skin: Skin, cover?: number, fewer = 0): number =>
+  Math.max(LS.minCover, (cover ?? tierCover(tier, skin)) - Math.max(0, fewer));
 
 // ── Shapes and what covers what ───────────────────────────────────────────
-
-/** A cover piece's size: the leaf's rows, or the stone's own. */
-const leafSize = (kind: LeafKind) => rowsSize(LEAF_ROWS[kind]);
 
 /** Whether a cover piece has the point (scene units), pixel for pixel as it's drawn. */
 export function coverHas(c: Cover, px: number, py: number): boolean {
@@ -147,7 +151,7 @@ export function coverHas(c: Cover, px: number, py: number): boolean {
     const j = (ly - (c.h - 1) / 2) / (c.h / 2);
     return i * i + j * j <= 1;
   }
-  return rowsHave(LEAF_ROWS[c.kind], Math.floor(lx / SCALE), Math.floor(ly / SCALE), c.flip);
+  return rowsHave(bigLeafRows(c.kind, c.turn), lx, ly);
 }
 
 /** A thing's rows and size. */
@@ -155,7 +159,7 @@ export const rowsOf = (s: Pick<LeafSearchState, 'skin'>, t: Thing) =>
   thingRows(s.skin, t.shape, t.owner === null);
 
 export function thingSize(s: Pick<LeafSearchState, 'skin'>, t: Thing): { w: number; h: number } {
-  return rowsSize(rowsOf(s, t));
+  return rowsSize(rowsOf(s, t), THING_SCALE);
 }
 
 /** The middle of each of a thing's pixels: where it's tested for cover. */
@@ -165,7 +169,29 @@ export function samplesOf(s: Pick<LeafSearchState, 'skin'>, t: Thing): { x: numb
   rows.forEach((row, j) => {
     for (let i = 0; i < row.length; i++) {
       if (rowsHave(rows, i, j, t.flip))
-        out.push({ x: t.x + i * SCALE + SCALE / 2, y: t.y + j * SCALE + SCALE / 2 });
+        out.push({
+          x: t.x + i * THING_SCALE + THING_SCALE / 2,
+          y: t.y + j * THING_SCALE + THING_SCALE / 2,
+        });
+    }
+  });
+  return out;
+}
+
+/**
+ * The middle of every scene unit a thing is drawn on (each of its pixels is
+ * `THING_SCALE` units square): the board starts with all of them covered,
+ * so not even a corner peeks out.
+ */
+export function unitsOf(s: Pick<LeafSearchState, 'skin'>, t: Thing): { x: number; y: number }[] {
+  const rows = rowsOf(s, t);
+  const out: { x: number; y: number }[] = [];
+  rows.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) {
+      if (!rowsHave(rows, i, j, t.flip)) continue;
+      for (let b = 0; b < THING_SCALE; b++)
+        for (let a = 0; a < THING_SCALE; a++)
+          out.push({ x: t.x + i * THING_SCALE + a + 0.5, y: t.y + j * THING_SCALE + b + 0.5 });
     }
   });
   return out;
@@ -202,7 +228,12 @@ function foundAtPoint(s: LeafSearchState, x: number, y: number): boolean {
   return s.things.some((t) => {
     if (t.foundAt === null) return false;
     const rows = rowsOf(s, t);
-    return rowsHave(rows, Math.floor((x - t.x) / SCALE), Math.floor((y - t.y) / SCALE), t.flip);
+    return rowsHave(
+      rows,
+      Math.floor((x - t.x) / THING_SCALE),
+      Math.floor((y - t.y) / THING_SCALE),
+      t.flip,
+    );
   });
 }
 
@@ -226,6 +257,14 @@ function placed(w: number, h: number, cx: number, cy: number): { x: number; y: n
   return { x: Math.round(mx - w / 2), y: Math.round(my - h / 2) };
 }
 
+/** A big leaf's kind, by the weights in `leaf.kinds`. */
+function leafKind(rng: RngState): BigLeafKind {
+  const K = LS.leaf.kinds;
+  const all = K.almond + K.nibbled + K.maple;
+  const r = nextFloat(rng) * all;
+  return r < K.almond ? 'almond' : r < K.almond + K.nibbled ? 'nibbled' : 'maple';
+}
+
 function newPiece(
   skin: Skin,
   rng: RngState,
@@ -238,13 +277,13 @@ function newPiece(
     const w = int(rng, LS.stone.w[0], LS.stone.w[1]);
     const h = int(rng, LS.stone.h[0], LS.stone.h[1]);
     const shade = int(rng, 2, 5);
-    return { id, kind: 'stone', ...placed(w, h, cx, cy), w, h, shade, flip: false, born };
+    return { id, kind: 'stone', ...placed(w, h, cx, cy), w, h, shade, turn: 0, flip: false, born };
   }
-  const kind = pick(rng, LEAF_KINDS);
-  const { w, h } = leafSize(kind);
-  const shade = int(rng, 4, 8);
-  const flip = nextFloat(rng) < 0.5;
-  return { id, kind, ...placed(w, h, cx, cy), w, h, shade, flip, born };
+  const kind = leafKind(rng);
+  const turn = int(rng, 0, LS.leaf.turns - 1);
+  const { w, h } = rowsSize(bigLeafRows(kind, turn), 1);
+  const shade = int(rng, 4, 7);
+  return { id, kind, ...placed(w, h, cx, cy), w, h, shade, turn, flip: false, born };
 }
 
 /** Spots at least `gap` apart in the things' area (closer when there's no room). */
@@ -281,7 +320,7 @@ export function newLeafSearch(
   const tier = opts.tier;
   const T = LS.tiers[tier];
   const sec = (opts.sec ?? T.sec) + Math.max(0, opts.extraSec ?? 0);
-  const n = coverFor(tier, opts.cover, opts.fewer);
+  const n = coverFor(tier, skin, opts.cover, opts.fewer);
   const decoys = Math.max(0, opts.decoys ?? T.decoys);
   const fallEvery = fallEveryFor(tier, opts.falling);
 
@@ -291,7 +330,7 @@ export function newLeafSearch(
   const things: Thing[] = owners.map((owner, k) => {
     const shape = int(rng, 0, 1);
     const flip = nextFloat(rng) < 0.5;
-    const { w, h } = rowsSize(thingRows(skin, shape, owner === null));
+    const { w, h } = rowsSize(thingRows(skin, shape, owner === null), THING_SCALE);
     const m = middles[k]!;
     return {
       owner,
@@ -324,7 +363,7 @@ export function newLeafSearch(
   const laid = things.map((t) => {
     let k = 0;
     for (; k < LS.pile.tries && left > 0; k++) {
-      const open = samplesOf(board, t).filter((p) => !covered(cover, p.x, p.y));
+      const open = unitsOf(board, t).filter((p) => !covered(cover, p.x, p.y));
       if (open.length === 0) break;
       const p = pick(rng, open);
       add(
