@@ -30,7 +30,34 @@ export function topClaim(all: Iterable<Claim>): MusicScene {
   return best?.scene ?? { place: 'none' };
 }
 
-const settle = () => music.set(topClaim(claims.values()));
+let settling = false;
+
+/**
+ * Tells the player once every claim of a render has changed. A claim swapped
+ * for another (Hiker Select's for the packing slots') drops the old one
+ * before the new one lands; settling at once would play a stop in between
+ * and start the same song over (53-dec-7, section 1.7).
+ */
+function settle(): void {
+  if (settling) return;
+  settling = true;
+  queueMicrotask(() => {
+    settling = false;
+    music.set(topClaim(claims.values()));
+  });
+}
+
+/** A part of the screen claims the music (the hook's effect; exported for tests). */
+export function claimMusic(id: number, layer: number, scene: MusicScene): void {
+  claims.set(id, { layer, scene, at: ++clock });
+  settle();
+}
+
+/** The claim is let go (the hook's cleanup; exported for tests). */
+export function releaseMusic(id: number): void {
+  claims.delete(id);
+  settle();
+}
 
 export function useMusic(scene: MusicScene | null, layer: number = MUSIC_LAYER.screen): void {
   const [id] = useState(() => nextId++);
@@ -38,11 +65,7 @@ export function useMusic(scene: MusicScene | null, layer: number = MUSIC_LAYER.s
   const key = scene ? JSON.stringify(scene) : null;
   useEffect(() => {
     if (!key) return;
-    claims.set(id, { layer, scene: JSON.parse(key) as MusicScene, at: ++clock });
-    settle();
-    return () => {
-      claims.delete(id);
-      settle();
-    };
+    claimMusic(id, layer, JSON.parse(key) as MusicScene);
+    return () => releaseMusic(id);
   }, [id, key, layer]);
 }
