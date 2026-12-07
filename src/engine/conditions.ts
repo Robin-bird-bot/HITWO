@@ -131,13 +131,15 @@ function applyShift(state: GameState, hiker: Hiker, c: ConditionInstance, times 
   if (!def?.shift) return;
   for (const [stat, each] of Object.entries(def.shift) as [keyof Hiker['stats'], number][]) {
     const amount = each * times;
-    const from = hiker.stats[stat];
-    // A positive condition can push a stat above its maximum.
-    changeStat(state, hiker, stat, amount, def.name, { pastMax: amount > 0 });
-    const moved = hiker.stats[stat] - from;
+    const from = { ...hiker.stats };
+    // A positive condition can push a stat above its maximum. A gain sent to
+    // another stat (Catsumer: Sated's Appetite as Energy) is counted there, so
+    // that's where it's taken back.
+    const went = changeStat(state, hiker, stat, amount, def.name, { pastMax: amount > 0 });
+    const moved = hiker.stats[went] - from[went];
     // Never give back more than the condition itself took (Strained may have taken more).
     const counted = amount < 0 ? Math.max(amount, moved) : Math.min(amount, moved);
-    if (counted !== 0) c.applied = { ...c.applied, [stat]: (c.applied?.[stat] ?? 0) + counted };
+    if (counted !== 0) c.applied = { ...c.applied, [went]: (c.applied?.[went] ?? 0) + counted };
   }
 }
 

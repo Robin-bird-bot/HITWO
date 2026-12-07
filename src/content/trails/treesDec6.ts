@@ -33,7 +33,7 @@ const EARLY_TOP = earlyCat(top(MU.earlyCat.morale));
 const morningCards = (l: number) => {
   const keep = at(MU.earlyCatII.keep, l);
   const shows = `Scavenging in the Morning shows ${cards(at(MU.earlyCatII.cards, l))}`;
-  return keep ? `${shows}, and Muffin keeps ${keep} more.` : `${shows}.`;
+  return keep ? `${shows}, and keep ${keep} more.` : `${shows}.`;
 };
 const earlyCatII = (l: number) => `${EARLY_TOP} ${morningCards(l)}`;
 const CARDS_TOP = morningCards(top(MU.earlyCatII.cards));
@@ -89,7 +89,7 @@ export const TREES_DEC6: readonly HikerTrees[] = [
           changed: [morningCards(1)],
           levels: [
             lv(earlyCatII(2), cards(at(MU.earlyCatII.cards, 2))),
-            lv(earlyCatII(3), `and Muffin keeps ${at(MU.earlyCatII.keep, 3)} more`),
+            lv(earlyCatII(3), `and keep ${at(MU.earlyCatII.keep, 3)} more`),
           ],
         }),
         muffinScavenger(3, 'Early Cat Gets the Bird III', {

@@ -17,6 +17,7 @@ import type {
   ScavengeModifier,
   ScavengeQuery,
 } from '../../engine/effects';
+import { ITEMS } from '../items';
 import { atLv, luckFrom, merge, type StepEffect } from './effects';
 import { stepLevelOf } from './treeKit';
 
@@ -108,12 +109,15 @@ const RESTLESS_II = 'muffin-hardy-t4';
 
 /**
  * Food Finished: when another hiker on Muffin's tile eats a food's last bite,
- * he gains that bite's Appetite. Level 2: their first bite gives him 1 (a
- * food's only bite is its last); level 3: every bite but the last does.
+ * he gains that bite's Appetite. Level 2: their first bite gives him 1; level
+ * 3: every bite but the last does. A drink's sips aren't a food's bites.
+ * TODO(wyatt): 52 §8, Claude's reading: a food's only bite is its last, so a
+ * one-bite food gives him its Appetite and not the level 2 bite as well.
  */
 const foodFinished: Hooks = {
   onTileEat: (e, ctx) => {
     if (e.eaterId === ctx.self.id || !e.bites?.length) return;
+    if (ITEMS[e.itemId]?.drink) return;
     const level = stepLevelOf(ctx.self, FINISHED);
     const F = MU.foodFinished;
     let n = 0;

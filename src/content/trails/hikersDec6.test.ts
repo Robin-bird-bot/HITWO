@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
+import { addCondition, removeCondition } from '../../engine/conditions';
 import { firePhaseStart, guardNight } from '../../engine/effects';
 import { craftSetup } from '../../engine/items/craft';
 import { makeItem } from '../../engine/items/make';
@@ -111,7 +112,7 @@ describe('Muffin, playable', () => {
     );
     const IV = 'Early Cat Gets the Bird';
     const ALL_CARDS =
-      'Scavenging in the Morning shows 2 more cards, and Muffin keeps 1 more. Items are likelier when Muffin scavenges in the Morning.';
+      'Scavenging in the Morning shows 2 more cards, and keep 1 more. Items are likelier when Muffin scavenges in the Morning.';
     const FED =
       'When a hiker on Muffin’s tile eats the last bite of a food, Muffin gains its Appetite too.';
     expect(words).toEqual([
@@ -120,7 +121,7 @@ describe('Muffin, playable', () => {
       `${IV} 3: +1 Luck in the Morning, and +2 Morale at the start of each Morning.`,
       `${IV} II 1: +1 Luck in the Morning, and +2 Morale at the start of each Morning. Scavenging in the Morning shows 1 more card.`,
       `${IV} II 2: +1 Luck in the Morning, and +2 Morale at the start of each Morning. Scavenging in the Morning shows 2 more cards.`,
-      `${IV} II 3: +1 Luck in the Morning, and +2 Morale at the start of each Morning. Scavenging in the Morning shows 2 more cards, and Muffin keeps 1 more.`,
+      `${IV} II 3: +1 Luck in the Morning, and +2 Morale at the start of each Morning. Scavenging in the Morning shows 2 more cards, and keep 1 more.`,
       `${IV} III 1: +1 Luck in the Morning, and +2 Morale at the start of each Morning. ${ALL_CARDS}`,
       `${IV} III 2: +2 Luck in the Morning, and +2 Morale at the start of each Morning. ${ALL_CARDS}`,
       `${IV} IV 1: +2 Luck in the Morning, and +2 Morale at the start of each Morning. ${ALL_CARDS} Muffin gets another turn in the Morning.`,
@@ -258,6 +259,25 @@ describe('Muffin’s Scavenger path: Early Cat Gets the Bird', () => {
     const three = cat('muffin-scavenger', SCAVENGER.slice(1));
     expect(hiker(tend(three, 'muffin'), 'muffin').acted).toBe(true);
   });
+
+  it('IV with Restless II: a Morning that starts with his Energy full gives him three turns', () => {
+    const s = cat('muffin-scavenger', [
+      ...SCAVENGER.slice(1),
+      'muffin-scavenger-t4',
+      'muffin-hardy-t1',
+      'muffin-hardy-t2',
+      'muffin-hardy-t3',
+      'muffin-hardy-t4',
+    ]);
+    place(s, 'muffin', 'L', { energy: 10 });
+    firePhaseStart(s);
+    let after = tend(s, 'muffin');
+    expect(hiker(after, 'muffin').acted).toBe(false);
+    after = tend(after, 'muffin');
+    expect(hiker(after, 'muffin').acted).toBe(false);
+    after = tend(after, 'muffin');
+    expect(hiker(after, 'muffin').acted).toBe(true);
+  });
 });
 
 describe('Muffin’s Hardy path', () => {
@@ -374,6 +394,40 @@ describe('Muffin’s Hardy path', () => {
     ).toBe(true);
   });
 
+  it('Catsumer with Sated: its Appetite is Energy up to his maximum, taken back from Energy when it ends', () => {
+    const s = hardy(['muffin-hardy-t2']);
+    place(s, 'muffin', 'L', { energy: 8 });
+    addCondition(s, hiker(s, 'muffin'), 'sated', 1, 'phases', 'test');
+    expect([stat(s, 'muffin', 'appetite'), stat(s, 'muffin', 'energy')]).toEqual([5, 9]);
+    removeCondition(s, hiker(s, 'muffin'), 'sated');
+    expect([stat(s, 'muffin', 'appetite'), stat(s, 'muffin', 'energy')]).toEqual([5, 8]);
+    // At his maximum: nothing more, and nothing taken back.
+    place(s, 'muffin', 'L', { energy: 10 });
+    addCondition(s, hiker(s, 'muffin'), 'sated', 1, 'phases', 'test');
+    expect([stat(s, 'muffin', 'appetite'), stat(s, 'muffin', 'energy')]).toEqual([5, 10]);
+    removeCondition(s, hiker(s, 'muffin'), 'sated');
+    expect([stat(s, 'muffin', 'appetite'), stat(s, 'muffin', 'energy')]).toEqual([5, 10]);
+    // Off: Sated is Appetite past the maximum, as usual, and taken back.
+    const off = run(s, { type: 'toggleTrait', hikerId: 'muffin', traitId: 'muffin-hardy-t2' });
+    place(off, 'muffin', 'L', { energy: 5, appetite: 10 });
+    addCondition(off, hiker(off, 'muffin'), 'sated', 1, 'phases', 'test');
+    expect([stat(off, 'muffin', 'appetite'), stat(off, 'muffin', 'energy')]).toEqual([11, 5]);
+    removeCondition(off, hiker(off, 'muffin'), 'sated');
+    expect([stat(off, 'muffin', 'appetite'), stat(off, 'muffin', 'energy')]).toEqual([10, 5]);
+  });
+
+  it('Food Finished: a drink’s sips aren’t a food’s bites', () => {
+    let s = toLevel(hardy(), 'muffin', 'muffin-hardy-t1', 3);
+    const cocoa = makeItem(s, 'hotCocoa', { quality: 5 });
+    expect(cocoa.bitesLeft).toBeGreaterThanOrEqual(3);
+    hiker(s, 'gdog').inventory.bag.push(cocoa);
+    for (let i = 0; i < 10 && hiker(s, 'gdog').inventory.bag.length; i++) {
+      s = run(s, { type: 'eat', hikerId: 'gdog', itemUid: cocoa.uid });
+    }
+    expect(hiker(s, 'gdog').inventory.bag).toHaveLength(0);
+    expect(stat(s, 'muffin', 'appetite')).toBe(5);
+  });
+
   /** Is Muffin kept from tonight's night events at this Energy? */
   const kept = (s: GameState, energy: number) => {
     place(s, 'muffin', 'L', { energy });
@@ -445,6 +499,29 @@ describe('Muffin’s Hardy path', () => {
     u = run(u, END);
     u = tend(u, 'muffin');
     expect(hiker(u, 'muffin').acted).toBe(true);
+    // In the Morning and at Night too.
+    const morning = hardy(steps);
+    place(morning, 'muffin', 'L', { energy: 10 });
+    firePhaseStart(morning);
+    let m = tend(morning, 'muffin');
+    expect(hiker(m, 'muffin').acted).toBe(false);
+    m = tend(m, 'muffin');
+    expect(hiker(m, 'muffin').acted).toBe(true);
+    const night = hardy(steps);
+    night.phase = 'night';
+    place(night, 'muffin', 'L', { energy: 10 });
+    firePhaseStart(night);
+    const watched = run(night, { type: 'keepWatch', hikerId: 'muffin' });
+    expect(hiker(watched, 'muffin').watching).toBe(true);
+    expect(hiker(watched, 'muffin').acted).toBe(false);
+    // Without Restless II, keeping watch is his turn.
+    const plainNight = hardy(steps.slice(0, 2));
+    plainNight.phase = 'night';
+    place(plainNight, 'muffin', 'L', { energy: 10 });
+    firePhaseStart(plainNight);
+    expect(hiker(run(plainNight, { type: 'keepWatch', hikerId: 'muffin' }), 'muffin').acted).toBe(
+      true,
+    );
     // Restless II still guards at Restless's level.
     const g = hardy(steps);
     toLevel(g, 'muffin', 'muffin-hardy-t3', 4);
