@@ -237,7 +237,7 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 - **Special-space icons:** the mockups use simple stroke icons (`docs/mockups/Ic.dc.html` has the SVG paths).
 - **Biome layers:** a Boreal Forest foreground, and alpine snow and rock layers in the flat style.
 - **Ranger station (Phase 9):** the stone fireplace (`src/ui/station/fireplace-stones.svg` and CSS flames), the hanging sign, the counter and the brass caps plaque are drawn in code. The specials (Cement Mixer, Scout Report, Taxi Service) and the shop's blueprint squares use stroke icons. Wyatt may want to paint any of them.
-- **Merchant and Traveling Trader:** no art yet. Their window and the map use the bag and backpack icons.
+- **The Traveling Trader's portrait** (`51-past-hikes-pop-up-shops-and-trail-signs.md`, section 3): 465 × 800, transparent, standing behind the blanket like the rangers do at their counters. Until it arrives the Trader's window shows a dark silhouette with a "?" (`src/ui/trail/TrailShopWindow.tsx`). The Merchant's pop-up uses its ranger's station portrait, and both shops' map icons (an awning over a stall or a swap arrow) are drawn in code (`src/ui/icons/paths.ts`, `popup` and `swap`).
 - **Empty scavenge card (Phase 9.5):** a placeholder face, drawn in code. It shows the node's backdrop, faded, with "EMPTY" in Edit Undo (`src/ui/scavenge/ScavCard.tsx`). Wyatt may want to paint one.
 - **Test hikers (Phase 10a):** no art, on purpose. They're drawn as a colored circle with their initials (`src/ui/hikers/portraitArt.ts`) and never appear in the real roster.
 

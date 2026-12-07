@@ -1375,6 +1375,8 @@ export type DebugOp =
   | { kind: 'rerollStation' }
   /** Put a side feature on a tile (rolling its wares if someone is there). */
   | { kind: 'setFeature'; tileId: TileId; feature: SideFeature }
+  /** The Merchant's pop-up moves to the first active hiker's tile, as this ranger's version. */
+  | { kind: 'popupHere'; themeId: StationThemeId }
   /** Add caps to the party purse. */
   | { kind: 'giveCaps'; caps: number }
   /** Add an item to Rocco's used-or-lost log. */

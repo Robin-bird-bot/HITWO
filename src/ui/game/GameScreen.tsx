@@ -135,6 +135,7 @@ import { TakeFly, type Fly } from '../scavenge/TakeFly';
 import { tookLabel } from '../scavenge/tookWords';
 import { CraftWindow, type CraftTab } from '../craft/CraftWindow';
 import { TrailShopWindow } from '../trail/TrailShopWindow';
+import { usePopupPing } from '../trail/usePopupPing';
 import { PreviewLayer } from '../preview/PreviewLayer';
 import { DragLayer } from '../drag/DragLayer';
 import type { DragPayload, DragState, DropTarget } from '../drag/drag';
@@ -564,6 +565,12 @@ export function GameScreen({
   const [weatherShown, setWeatherShown] = useWeatherChange(state);
   // The night event window, when something hit the party at camp.
   const [nightShown, setNightShown] = useNightEvent(state);
+  // The new pop-up's ring waits for the morning's windows (51, section 2.3).
+  const popupPing = usePopupPing(
+    state.sectionIndex,
+    section.popup,
+    !!nightShown || !!weatherShown || !!state.station,
+  );
   // The night camp recap and the hiker picker (35-ui-overhaul.md, section 7).
   const [camp, setCamp] = useState<CampOpen | null>(null);
   // "Move on when everyone has acted" (36-phase-12b.md, section 7).
@@ -620,6 +627,9 @@ export function GameScreen({
   );
   for (const id of easier) marks[id] = 'easier';
   if (foundPin) marks[foundPin] = 'found';
+  if (popupPing && !marks[popupPing]) marks[popupPing] = 'popup';
+  // A shop's icon opens its window where one of this turn's active hikers stands (51, section 4).
+  const shopTiles = state.hikers.filter((h) => h.status === 'active').map((h) => h.tileId);
 
   const centerOf = (tileId: string | undefined) => {
     const tile = tileId ? section.tiles[tileId] : undefined;
@@ -1639,7 +1649,11 @@ export function GameScreen({
     !pendingTile &&
     !stash &&
     !abilitiesOpen &&
-    !windowOpen;
+    !windowOpen &&
+    // The encounter windows too, or the wheel's keys (Esc, 1 to 7) act behind them.
+    !shopTile &&
+    !springsTile &&
+    !infoboardOpen;
   // When the wheel opens, the map scrolls so the whole ring fits in view
   // (42-phase-12e.md, section 9); panning after that is the player's.
   const [ringFitted, setRingFitted] = useState(false);
@@ -1856,6 +1870,8 @@ export function GameScreen({
                 onRevealedClick={setRevealedOpen}
                 {...waitingOf(state)}
                 onWonderClick={setWonderOpen}
+                onShopClick={setShopTile}
+                shopTiles={shopTiles}
                 {...(section.pool?.length ? { onInfoboardClick: openInfoboard } : {})}
                 showPlaced={showPlaced}
                 goggles={gogglesOn(state)}

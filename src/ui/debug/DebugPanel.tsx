@@ -1492,6 +1492,15 @@ function StationDebug({ state, run }: { state: GameState; run(action: Action): v
         <button
           type="button"
           className={styles.button}
+          disabled={!!state.station}
+          title="The Merchant's pop-up, as this ranger's version, on the first active hiker's tile (a plain tile)"
+          onClick={() => run({ type: 'debug', op: { kind: 'popupHere', themeId: theme } })}
+        >
+          Pop-up here
+        </button>
+        <button
+          type="button"
+          className={styles.button}
           disabled={!state.station}
           onClick={() => run({ type: 'debug', op: { kind: 'rerollStation' } })}
         >

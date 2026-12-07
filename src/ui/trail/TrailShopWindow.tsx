@@ -1,45 +1,67 @@
 /**
- * A trail tile's Merchant or Traveling Trader (Phase 9 step 6; approved in
- * #mockup-station-extras, Wyatt, Nov 14). Free for any active hiker on the
- * tile, at station prices.
+ * A trail tile's two shops (51-past-hikes-pop-up-shops-and-trail-signs.md,
+ * sections 2 and 3; mock-ups merchant-pop-up.png and trader.png). Free for
+ * any active hiker on the tile.
  *
- * - Merchant: 3 cards. Click one to buy it; the buy dialog asks who takes it,
- *   as at a station. Each card sells once.
- * - Traveling Trader: their item for any 1 item of the type they want, from a
- *   bag or worn, from anyone on the tile. Pick yours, then the button names
- *   both items: that's the confirm. One trade.
- * Esc or the X closes it.
+ * - The Merchant is a ranger's pop-up: a tent with an awning in their color,
+ *   a plank sign, a days tag, the ranger with their greeting typed out, and
+ *   the goods on a folding table with their tags hanging from its edge.
+ *   Click a tag to buy: the buy dialog asks who takes it, as at a station.
+ * - The Traveling Trader: a tarp, a chalkboard and three trade cards on a
+ *   blanket. PICK WHAT TO GIVE shows the items that fit (in the footer);
+ *   then the button names both items, which is the confirm. Each trade
+ *   happens once.
+ * Esc (or the X) closes it; while picking, Esc stops picking first.
  */
+import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { useOpenSound } from '../../audio/uiSounds';
-import { useEffect, useState, type CSSProperties } from 'react';
 import { ASSETS } from '../../config/assets';
-import { hikerColor } from '../../content/characters';
 import { ITEMS } from '../../content';
+import { hikerColor } from '../../content/characters';
+import { STATION_THEME_BY_ID } from '../../content/stations';
 import {
+  biomeTier,
   tradeable,
   validateAction,
   type Action,
   type GameState,
   type Hiker,
   type ItemInstance,
+  type StationTheme,
   type TileId,
-  type TrailShop,
 } from '../../engine';
 import { useFocusOnOpen } from '../app/useFocusOnOpen';
-import { Icon } from '../icons/Icon';
-import { ItemCard } from '../items/ItemCard';
-import { Previewable } from '../preview/Previewable';
-import { TYPE_ICON, TYPE_LOOK } from '../items/itemLook';
-import { BuyDialog } from '../station/BuyDialog';
-import { PriceTag } from '../station/Counter';
-import counter from '../station/Counter.module.css';
-import { bundleName } from '../station/stationLook';
-import room from '../station/StationScreen.module.css';
-import styles from './TrailShopWindow.module.css';
 import { HikerPortrait } from '../hikers/HikerPortrait';
-
-type Merchant = Extract<TrailShop, { kind: 'merchant' }>;
-type Trader = Extract<TrailShop, { kind: 'trader' }>;
+import { Icon } from '../icons/Icon';
+import { Previewable } from '../preview/Previewable';
+import type { PreviewContent } from '../preview/preview';
+import { BuyDialog } from '../station/BuyDialog';
+import { ABOVE_TIP, pips, tagTilt, tierCorner, type Good } from '../station/shelf';
+import { useTypewriter } from '../station/useTypewriter';
+import {
+  POPUP_FOOT,
+  TRADER_EMPTY,
+  TRADER_GREET,
+  daysTag,
+  giveWords,
+  goodsOn,
+  popupBubbleBox,
+  popupGoods,
+  popupKeeperBox,
+  popupOn,
+  popupTabs,
+  signSize,
+  signSub,
+  tradeItem,
+  tradedWords,
+  traderSign,
+  tradesLeft,
+  wantsWords,
+  type Merchant,
+  type PopupTab,
+  type Trader,
+} from './popupLook';
+import styles from './TrailShopWindow.module.css';
 
 export function TrailShopWindow({
   state,
@@ -56,21 +78,25 @@ export function TrailShopWindow({
   useOpenSound();
   const shop = state.section.tiles[tileId]?.shop;
   const [buying, setBuying] = useState<string | null>(null);
+  /** The Trader: the trade whose item is being picked. */
+  const [picking, setPicking] = useState<number | null>(null);
   const windowRef = useFocusOnOpen<HTMLElement>();
+  const here = popupOn(state.section, tileId);
 
   useEffect(() => {
     // The buy dialog closes itself on Esc first.
     if (buying) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape') return;
+      if (picking !== null) setPicking(null);
+      else onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [buying, onClose]);
+  }, [buying, picking, onClose]);
 
   if (!shop) return null;
   const merchant = shop.kind === 'merchant';
-  const here = state.hikers.filter((h) => h.status === 'active' && h.tileId === tileId);
 
   return (
     <div
@@ -83,29 +109,29 @@ export function TrailShopWindow({
         className={styles.window}
         role="dialog"
         aria-modal="true"
-        aria-label={merchant ? 'Merchant' : 'Traveling Trader'}
+        aria-label={merchant ? (here?.theme.popup.name ?? 'Merchant') : 'Traveling Trader'}
       >
-        <header className={`${styles.head} ${room.wood}`}>
-          <span className={styles.keeperIcon}>
-            <Icon name={merchant ? 'bag' : 'backpack'} size={30} color="#FCE9C4" />
-          </span>
-          <span className={styles.headText}>
-            <h2>{merchant ? 'MERCHANT' : 'TRAVELING TRADER'}</h2>
-            <small>
-              {merchant
-                ? 'By the trail · free to shop for anyone on this tile'
-                : 'By the trail · one trade, free, for anyone on this tile'}
-            </small>
-          </span>
-          <button type="button" className={styles.close} aria-label="Close" onClick={onClose}>
-            <Icon name="x" size={18} />
-          </button>
-        </header>
         {merchant ? (
-          <MerchantBody state={state} shop={shop} onPick={setBuying} />
+          <PopupStall
+            state={state}
+            shop={shop}
+            theme={here?.theme ?? STATION_THEME_BY_ID.finn}
+            days={here ? daysTag(state.day, here.popup) : null}
+            onPick={setBuying}
+          />
         ) : (
-          <TraderBody state={state} shop={shop} here={here} onDispatch={onDispatch} />
+          <TraderStall
+            state={state}
+            shop={shop}
+            tileId={tileId}
+            picking={picking}
+            setPicking={setPicking}
+            onDispatch={onDispatch}
+          />
         )}
+        <button type="button" className={styles.close} aria-label="Close" onClick={onClose}>
+          <Icon name="x" size={20} />
+        </button>
       </section>
 
       {buying && (
@@ -123,105 +149,481 @@ export function TrailShopWindow({
   );
 }
 
-function MerchantBody({
+// ── The Merchant's pop-up ────────────────────────────────────────────────
+
+function PopupStall({
   state,
   shop,
+  theme,
+  days,
   onPick,
 }: {
   state: GameState;
   shop: Merchant;
+  theme: StationTheme;
+  days: { big: string; small: string } | null;
   onPick(offerId: string): void;
 }) {
+  const [tab, setTab] = useState<PopupTab>('all');
+  const goods = popupGoods(shop, biomeTier(state));
+  const shown = goodsOn(goods, tab);
+  const color = theme.popup.color;
+  const cream = '#F3E2C0';
+  const keeper = theme.shopkeeper;
+  // Room for every good on the table, the caps tin at the right end.
+  const pitch = Math.min(206, Math.floor(860 / Math.max(1, shown.length)));
   return (
-    <div className={styles.merchant}>
-      {/* TODO(wyatt): the Merchant's lines (placeholder). */}
-      <p className={styles.line}>“Good wares, fair prices. Same as any station, friend.”</p>
-      <ul className={styles.offers} aria-label="For sale">
-        {shop.offers.map((o) => {
-          const def =
-            ITEMS[o.kind === 'item' ? o.item.itemId : o.kind === 'blueprint' ? o.itemId : ''];
-          const name =
-            o.kind === 'item'
-              ? `${def?.name}, Quality ${o.item.quality ?? 3}`
-              : o.kind === 'blueprint'
-                ? `${def?.name} blueprint`
-                : bundleName(o);
-          return (
-            <li key={o.id} className={counter.offer} data-sold={o.sold || undefined}>
-              <button
-                type="button"
-                className={counter.cardButton}
-                disabled={!!o.sold}
-                onClick={() => onPick(o.id)}
-                aria-label={`${name}, ${o.sold ? 'sold' : `${o.price} caps`}`}
-              >
-                {o.kind === 'item' ? (
-                  <Previewable
-                    className={styles.cardWrap}
-                    content={{ kind: 'item', itemId: o.item.itemId, item: o.item }}
-                  >
-                    <ItemCard itemId={o.item.itemId} item={o.item} width={170} />
-                  </Previewable>
-                ) : o.kind === 'blueprint' && def ? (
-                  <Previewable
-                    className={styles.bigBp}
-                    style={{ '--type': TYPE_LOOK[def.type].accent } as CSSProperties}
-                    content={{ kind: 'item', itemId: def.id, unrolled: true }}
-                  >
-                    <Icon name={TYPE_ICON[def.type]} size={44} />
-                    <span>{def.name.toUpperCase()}</span>
-                    <em>BLUEPRINT</em>
-                  </Previewable>
-                ) : o.kind === 'bundle' ? (
-                  <div className={styles.bigBundle}>
-                    <img src={ASSETS.resources[o.resource ?? '']} alt="" draggable={false} />
-                    <span className={counter.count}>×{o.count}</span>
-                  </div>
-                ) : null}
-                {o.sold && <span className={counter.sold}>SOLD</span>}
-              </button>
-              <PriceTag
-                price={o.price}
-                sold={!!o.sold}
-                {...(state.caps < o.price ? { short: true as const } : {})}
-              />
-            </li>
-          );
-        })}
-      </ul>
+    <>
+      <div className={styles.scene} data-shop="merchant">
+        <div className={styles.sky} />
+        <Pines x={-30} s={1.1} />
+        <Pines x={1170} s={1.2} c="#34503a" />
+        <Pines x={1060} s={0.8} c="#4a6a44" />
+        <div className={styles.ground} />
+        {/* The guy ropes. */}
+        <div className={styles.rope} style={{ left: 104, top: 64, width: 130, rotate: '128deg' }} />
+        <div className={styles.rope} style={{ left: 1196, top: 64, width: 130, rotate: '52deg' }} />
+        <div className={styles.wall} />
+        <div className={styles.pole} style={{ left: 96 }} />
+        <div className={styles.pole} style={{ right: 96 }} />
+        <div className={styles.keeper} style={popupKeeperBox(keeper.scale)}>
+          <img
+            src={ASSETS.shopkeeper(keeper.portrait)}
+            alt={`${keeper.name}, the shopkeeper`}
+            draggable={false}
+          />
+        </div>
+        <div className={styles.awning} aria-hidden="true">
+          <div
+            className={styles.stripes}
+            style={{
+              background: `repeating-linear-gradient(90deg, ${color} 0 40px, ${cream} 40px 80px)`,
+            }}
+          />
+          <Scallops a={color} b={cream} />
+        </div>
+        <div className={styles.sign}>
+          <span className={styles.nail} style={{ left: 28 }} />
+          <span className={styles.nail} style={{ right: 28 }} />
+          <h2 className={styles.signName} data-size={signSize(theme.popup.name)}>
+            {/* Each word stays whole: POP-UP never breaks at its hyphen. */}
+            {theme.popup.name
+              .toUpperCase()
+              .split(' ')
+              .map((word, i) => (
+                <Fragment key={i}>
+                  {i > 0 && ' '}
+                  <span className={styles.word}>{word}</span>
+                </Fragment>
+              ))}
+          </h2>
+          <span className={styles.signSub}>{signSub(theme)}</span>
+        </div>
+        <div className={styles.lantern} aria-hidden="true">
+          <div className={styles.glow} />
+          <div className={styles.lanternCap} />
+          <div className={styles.lanternBody} />
+        </div>
+        {days && (
+          <div className={styles.days} data-last={days.big === 'LAST DAY HERE' || undefined}>
+            <b>{days.big}</b>
+            <small>{days.small}</small>
+          </div>
+        )}
+        <Bubble who={keeper.name} line={theme.popup.greet} keeper={keeper} />
+      </div>
+
+      <div className={styles.table}>
+        <div className={styles.floor} />
+        <div
+          className={styles.cloth}
+          style={{ background: `linear-gradient(${cream} 0 78%, ${color} 78% 100%)` }}
+        />
+        <div className={styles.leg} style={{ left: 96 }} />
+        <div className={styles.leg} style={{ right: 96 }} />
+        <div className={styles.top} />
+        <ul className={styles.goods} aria-label="For sale">
+          {shown.map((g, i) => (
+            <PopupGood
+              key={g.id}
+              state={state}
+              shop={shop}
+              good={g}
+              slot={i}
+              left={150 + i * pitch}
+              onPick={() => onPick(g.id)}
+            />
+          ))}
+        </ul>
+        <div className={styles.tin} aria-live="polite" aria-label={`Party caps: ${state.caps}`}>
+          <div className={styles.can} aria-hidden="true">
+            <div className={styles.canCaps}>
+              <span />
+              <span />
+              <span />
+            </div>
+          </div>
+          <div className={`${styles.tag} ${styles.capsTag}`}>
+            <span className={styles.kind}>PARTY CAPS</span>
+            <b className={styles.name}>{state.caps}</b>
+          </div>
+        </div>
+      </div>
+
       <footer className={styles.foot}>
-        <span className={`${styles.miniCaps} ${room.brass}`} aria-label={`${state.caps} caps`}>
-          <Icon name="acorn" size={18} /> {state.caps}
-        </span>
-        <span className={styles.small}>
-          {shop.offers.every((o) => o.sold)
-            ? 'Sold out. Thanks, friend!'
-            : 'Click a card to buy it. Buying asks who takes it, like a station.'}
-        </span>
+        <div role="tablist" aria-label="What's for sale" style={{ display: 'flex', gap: 14 }}>
+          {popupTabs(goods).map((t) => (
+            <button
+              key={t.tab}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.tab}
+              className={styles.chip}
+              data-sound="select.sort"
+              onClick={() => setTab(t.tab)}
+            >
+              {t.text}
+            </button>
+          ))}
+        </div>
+        <span className={styles.footLine}>{POPUP_FOOT}</span>
       </footer>
-    </div>
+    </>
   );
 }
 
-const WANTS_WORD = { tool: 'TOOL', clothes: 'CLOTHING', food: 'FOOD' } as const;
-
-function TraderBody({
+/** A good on the table: its art, its tag hanging from the edge. */
+function PopupGood({
   state,
   shop,
-  here,
+  good,
+  slot,
+  left,
+  onPick,
+}: {
+  state: GameState;
+  shop: Merchant;
+  good: Good;
+  slot: number;
+  left: number;
+  onPick(): void;
+}) {
+  const short = state.caps < good.price && !good.sold;
+  const offer = shop.offers.find((o) => o.id === good.id);
+  const item = offer && 'item' in offer ? offer.item : undefined;
+  const content: PreviewContent | null =
+    good.hidden || !good.itemId
+      ? null
+      : good.kind === 'blueprint'
+        ? { kind: 'item', itemId: good.itemId, unrolled: true }
+        : { kind: 'item', itemId: good.itemId, ...(item ? { item } : {}) };
+  const learn = good.kind === 'blueprint';
+  return (
+    <li
+      className={styles.good}
+      style={{ left, '--rt': `${tagTilt(slot).tilt * 0.4}deg` } as CSSProperties}
+      data-sold={good.sold || undefined}
+      data-short={short || undefined}
+    >
+      <button
+        type="button"
+        className={styles.goodButton}
+        disabled={good.sold}
+        onClick={onPick}
+        aria-label={goodLabel(good)}
+      >
+        <Previewable className={styles.art} content={content}>
+          <GoodArt good={good} />
+        </Previewable>
+        <span className={styles.tag}>
+          {good.tier || learn ? (
+            <span
+              className={styles.tier}
+              data-above={good.above || undefined}
+              data-learn={learn || undefined}
+              {...(good.above ? { title: ABOVE_TIP } : {})}
+            >
+              {learn ? 'LEARN IT' : tierCorner(good.tier ?? 1, good.above)}
+            </span>
+          ) : null}
+          <span className={styles.kind}>{good.label}</span>
+          <b className={styles.name}>{good.name.toUpperCase()}</b>
+          <span className={styles.row}>
+            <span className={styles.q}>
+              {good.quality ? pips(good.quality) : good.note === 'bundle' ? 'BUNDLE' : ''}
+            </span>
+            <span className={styles.price}>
+              {good.sold ? (
+                'SOLD'
+              ) : good.price === 0 ? (
+                'FREE'
+              ) : (
+                <>
+                  <Icon name="acorn" size={14} />
+                  {good.price}
+                </>
+              )}
+            </span>
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** A good's art: the item, a blueprint's blue grid card, a resource with ×N, or "?" face-down. */
+function GoodArt({ good }: { good: Good }) {
+  if (good.hidden) {
+    return (
+      <span className={styles.mystery} aria-hidden="true">
+        ?
+      </span>
+    );
+  }
+  if (good.kind === 'blueprint') {
+    return (
+      <span className={styles.blueprint} aria-hidden="true">
+        {good.art ? (
+          <img src={good.art} alt="" draggable={false} style={{ width: 44, height: 44 }} />
+        ) : null}
+        BLUEPRINT
+      </span>
+    );
+  }
+  return (
+    <>
+      {good.art && <img src={good.art} alt="" draggable={false} />}
+      {good.count !== undefined && <span className={styles.count}>×{good.count}</span>}
+    </>
+  );
+}
+
+function goodLabel(g: Good): string {
+  if (g.hidden) return `mystery ${g.kind}, ${g.sold ? 'sold' : `${g.price} caps`}`;
+  const what = g.kind === 'blueprint' ? `${g.name} blueprint` : g.name;
+  const q = g.quality ? `, Quality ${g.quality}` : '';
+  return `${what}${q}, ${g.sold ? 'sold' : `${g.price} caps`}`;
+}
+
+// ── The Traveling Trader ─────────────────────────────────────────────────
+
+/** The Trader has no voice yet: the line types out without blips. */
+const TRADER_KEEPER = { voice: '', letterMs: 34 };
+
+function TraderStall({
+  state,
+  shop,
+  tileId,
+  picking,
+  setPicking,
   onDispatch,
 }: {
   state: GameState;
   shop: Trader;
-  here: Hiker[];
+  tileId: TileId;
+  picking: number | null;
+  setPicking(i: number | null): void;
   onDispatch(action: Action): boolean;
 }) {
-  // The first trade still open (the Trader's own window, with all three, is next).
-  const open = shop.trades.findIndex((t) => !t.traded);
-  const tradeIndex = open < 0 ? shop.trades.length - 1 : open;
-  const trade = shop.trades[tradeIndex]!;
-  const theirs = ITEMS[trade.item.itemId];
-  const mine = here.flatMap((h) => {
+  const [chosen, setChosen] = useState<string | null>(null);
+  const here = state.hikers.filter((h) => h.status === 'active' && h.tileId === tileId);
+  const fits = picking === null ? [] : fitting(state, here, picking);
+  const pick = fits.find((m) => m.item.uid === chosen);
+  const action: Action | null =
+    pick && picking !== null
+      ? { type: 'trade', hikerId: pick.hiker.id, itemUid: pick.item.uid, tradeIndex: picking }
+      : null;
+  const reason = action ? validateAction(state, action) : undefined;
+  const sign = traderSign(shop);
+  const startPicking = (i: number | null) => {
+    setPicking(i);
+    setChosen(null);
+  };
+  const left = tradesLeft(shop);
+
+  return (
+    <>
+      <div className={styles.scene} data-shop="trader">
+        <div className={styles.sky} />
+        <Pines x={-40} s={1.3} c="#34503a" />
+        <Pines x={1160} s={1.3} c="#34503a" />
+        <Pines x={420} s={0.7} c="#5d7a52" />
+        <Pines x={760} s={0.6} c="#6a855c" />
+        <div className={styles.ground} />
+        {/* The tarp, tied tree to tree on a ridge rope. */}
+        <div className={styles.rope} style={{ left: 40, top: 60, width: 1220 }} />
+        <div className={styles.tarp} style={{ background: 'linear-gradient(#3F7A6B, #2f6458)' }} />
+        <div
+          className={styles.tarp}
+          style={{
+            background:
+              'repeating-linear-gradient(90deg, rgba(0,0,0,.10) 0 3px, transparent 3px 180px)',
+          }}
+        />
+        <svg className={styles.grommets} width={1080} height={250} aria-hidden="true">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <circle
+              key={i}
+              cx={30 + i * 255}
+              cy={i === 2 ? 14 : 92 - Math.abs(2 - i) * 6}
+              r={6}
+              fill="#d8c7a0"
+              stroke="#3a2112"
+              strokeWidth={2}
+            />
+          ))}
+        </svg>
+        <div className={styles.chalk}>
+          <b>{sign[0]}</b>
+          <small>
+            {sign[1]}
+            <br />
+            {sign[2]}
+          </small>
+        </div>
+        <Bubble
+          who="The Trader"
+          line={TRADER_GREET}
+          keeper={TRADER_KEEPER}
+          at={{ left: 460, width: 380, top: 210 }}
+        />
+        <div className={styles.silhouette} role="img" aria-label="The Trader">
+          ?
+        </div>
+        <div className={styles.crate} style={{ left: 1150, top: 380, width: 84, height: 74 }} />
+        <div className={styles.crate} style={{ left: 300, top: 380, width: 70, height: 58 }} />
+      </div>
+
+      <div className={styles.blanketArea}>
+        <div className={styles.blanket} />
+        <ul className={styles.trades} aria-label="Trades">
+          {shop.trades.map((t, i) => {
+            const theirs = tradeItem(t);
+            const wants = wantsWords(t);
+            const who = t.traded && state.hikers.find((h) => h.id === t.traded?.hikerId);
+            const mine = picking === i ? pick : undefined;
+            return (
+              <li
+                key={i}
+                className={styles.trade}
+                style={{ left: 130 + i * 360 }}
+                data-done={t.traded ? true : undefined}
+                data-picking={picking === i || undefined}
+              >
+                <span className={styles.tradeHead}>TRADE {i + 1}</span>
+                <div
+                  className={styles.slot + ' ' + styles.give}
+                  data-filled={mine ? true : undefined}
+                >
+                  {mine ? (
+                    <>
+                      <img src={ASSETS.itemTrim(ITEMS[mine.item.itemId]?.art ?? '')} alt="" />
+                      <span className={styles.slotWhat}>{itemName(mine.item)}</span>
+                      <span className={styles.slotSmall}>{mine.hiker.name.toUpperCase()}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className={styles.bigQ}>?</span>
+                      <span className={styles.slotWhat}>{wants.what}</span>
+                      <span className={styles.slotSmall}>{wants.from}</span>
+                    </>
+                  )}
+                </div>
+                <span className={styles.arrows} aria-hidden="true">
+                  <Icon name="swap" size={24} strokeWidth={2.6} />
+                </span>
+                <Previewable
+                  className={styles.slot + ' ' + styles.get}
+                  content={{ kind: 'item', itemId: t.item.itemId, item: t.item }}
+                >
+                  <img src={ASSETS.itemTrim(ITEMS[t.item.itemId]?.art ?? '')} alt="" />
+                  <span className={styles.slotWhat}>{theirs.name.toUpperCase()}</span>
+                  <span className={styles.slotSmall}>{tierCorner(theirs.tier)}</span>
+                  {theirs.quality ? (
+                    <span className={styles.slotPips}>{pips(theirs.quality)}</span>
+                  ) : null}
+                </Previewable>
+                {t.traded ? (
+                  <button type="button" className={styles.tradeButton} disabled>
+                    {tradedWords(who ? who.name : 'Someone')}
+                  </button>
+                ) : mine && picking === i ? (
+                  <button
+                    type="button"
+                    className={styles.tradeButton}
+                    data-give
+                    disabled={!action || !!reason}
+                    onClick={() => {
+                      if (action && onDispatch(action)) startPicking(null);
+                    }}
+                  >
+                    {giveWords(itemName(mine.item), theirs.name)}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className={styles.tradeButton}
+                    aria-pressed={picking === i}
+                    onClick={() => startPicking(picking === i ? null : i)}
+                  >
+                    PICK WHAT TO GIVE
+                  </button>
+                )}
+                {t.traded && <span className={styles.stamp}>TRADED</span>}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <footer className={styles.foot}>
+        {picking !== null ? (
+          fits.length === 0 ? (
+            <span className={styles.footLine}>{nobody(shop.trades[picking]?.wants)}</span>
+          ) : (
+            <>
+              <ul className={styles.fits} aria-label="Your items that fit">
+                {fits.map((m) => (
+                  <li key={m.item.uid}>
+                    <button
+                      type="button"
+                      className={styles.fit}
+                      aria-pressed={chosen === m.item.uid}
+                      onClick={() => setChosen(m.item.uid)}
+                    >
+                      <img src={ASSETS.itemTrim(ITEMS[m.item.itemId]?.art ?? '')} alt="" />
+                      {itemName(m.item)}
+                      <span className={styles.fitOwner}>
+                        <HikerPortrait
+                          hikerId={m.hiker.id}
+                          className={styles.face}
+                          style={{ boxShadow: `0 0 0 2px ${hikerColor(m.hiker)}` }}
+                        />
+                        {m.hiker.name.toUpperCase()}
+                        {m.worn && ' · WORN'}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {reason && <span className={styles.reason}>{reason}</span>}
+            </>
+          )
+        ) : left === 0 ? (
+          <span className={styles.footLine}>{TRADER_EMPTY}</span>
+        ) : (
+          <span className={styles.footLine}>
+            Pick a trade, then the item you’ll give. <b>Each trade happens once.</b> No caps here.
+          </span>
+        )}
+      </footer>
+    </>
+  );
+}
+
+/** The items the hikers here could give for this trade: bags, and worn clothes. */
+function fitting(state: GameState, here: Hiker[], tradeIndex: number) {
+  return here.flatMap((h) => {
     const worn = new Set(Object.values(h.inventory.equipped).map((i) => i?.uid));
     return tradeable(state, h, tradeIndex).map((item) => ({
       hiker: h,
@@ -229,110 +631,87 @@ function TraderBody({
       worn: worn.has(item.uid),
     }));
   });
-  const [chosen, setChosen] = useState<string | null>(mine[0]?.item.uid ?? null);
-  const pick = mine.find((m) => m.item.uid === chosen);
-  const action: Action | null = pick
-    ? { type: 'trade', hikerId: pick.hiker.id, itemUid: pick.item.uid, tradeIndex }
-    : null;
-  const reason = action ? validateAction(state, action) : undefined;
-  const small = mine.length > 3;
+}
 
-  if (trade.traded) {
-    const who = state.hikers.find((h) => h.id === trade.traded?.hikerId);
-    return (
-      <div className={styles.trader}>
-        <div className={styles.theirs}>
-          <span className={styles.kicker}>THEIR ITEM</span>
-          <div className={styles.stamped}>
-            <div className={styles.faded}>
-              <ItemCard itemId={trade.item.itemId} item={trade.item} width={190} />
-            </div>
-            <span className={counter.sold}>TRADED</span>
-          </div>
-        </div>
-        <div className={styles.yours}>
-          <p className={styles.done}>
-            {who?.name ?? 'Someone'} traded the {ITEMS[trade.traded.itemId]?.name} for the{' '}
-            {theirs?.name}.
-          </p>
-          <p className={styles.small}>The Trader’s all traded out.</p>
-        </div>
-      </div>
-    );
-  }
+const nobody = (wants: string | undefined) =>
+  `Nobody here has ${wants === 'clothes' ? 'any clothes' : `a ${wants ?? ''} item`} to trade. Items in bags and worn ones both count.`;
 
+const itemName = (item: ItemInstance) => (ITEMS[item.itemId]?.name ?? '').toUpperCase();
+
+// ── Shared pieces ────────────────────────────────────────────────────────
+
+/** The speech bubble: the line types out in the ranger's voice; a click finishes it. */
+function Bubble({
+  who,
+  line,
+  keeper,
+  at,
+}: {
+  who: string;
+  line: string;
+  keeper: Pick<StationTheme['shopkeeper'], 'voice' | 'voiceRate' | 'letterMs'> & { scale?: number };
+  at?: { left: number; width: number; top: number };
+}) {
+  const typed = useTypewriter(line, keeper);
+  const box = at ?? { ...popupBubbleBox(keeper.scale ?? 1), top: 262 };
   return (
-    <div className={styles.trader}>
-      <div className={styles.theirs}>
-        <span className={styles.kicker}>THEIR ITEM</span>
-        <Previewable
-          className={styles.cardWrap}
-          content={{ kind: 'item', itemId: trade.item.itemId, item: trade.item }}
-        >
-          <ItemCard itemId={trade.item.itemId} item={trade.item} width={190} />
-        </Previewable>
-      </div>
-      <span className={styles.swap} aria-hidden="true">
-        ⇄
-      </span>
-      <div className={styles.yours}>
-        <span className={styles.kicker}>FOR ANY 1 {WANTS_WORD[trade.wants]} ITEM</span>
-        {mine.length === 0 ? (
-          <p className={styles.none}>
-            Nobody here has {trade.wants === 'clothes' ? 'any clothes' : `a ${trade.wants} item`} to
-            trade. Items in bags and worn ones both count.
-          </p>
-        ) : (
-          <ul className={styles.mine} aria-label="Your items">
-            {mine.map((m) => (
-              <li key={m.item.uid}>
-                <button
-                  type="button"
-                  className={styles.pickCard}
-                  aria-pressed={chosen === m.item.uid}
-                  aria-label={`${m.hiker.name}’s ${ITEMS[m.item.itemId]?.name}${m.worn ? ', worn' : ''}`}
-                  onClick={() => setChosen(m.item.uid)}
-                >
-                  <Previewable
-                    className={styles.cardWrap}
-                    content={{ kind: 'item', itemId: m.item.itemId, item: m.item }}
-                  >
-                    <ItemCard itemId={m.item.itemId} item={m.item} width={small ? 118 : 150} />
-                  </Previewable>
-                  <Owner hiker={m.hiker} worn={m.worn} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {reason && <p className={styles.reason}>{reason}</p>}
-        {pick && (
-          <button
-            type="button"
-            className={styles.gold}
-            disabled={!action || !!reason}
-            onClick={() => action && onDispatch(action)}
-          >
-            TRADE THE {itemName(pick.item)} FOR THE {(theirs?.name ?? '').toUpperCase()}
-          </button>
-        )}
-      </div>
+    <div
+      className={styles.bubble}
+      style={box}
+      role="group"
+      aria-label={`${who} says`}
+      onClick={typed.done ? undefined : typed.finish}
+    >
+      <span className={styles.bubbleWho}>{who.toUpperCase()}</span>
+      <p className={styles.bubbleLine} aria-live="polite">
+        <span aria-hidden="true">
+          {typed.shown}
+          <span className={styles.unseen}>{typed.rest}</span>
+        </span>
+        <span className={styles.whole}>{line}</span>
+      </p>
     </div>
   );
 }
 
-const itemName = (item: ItemInstance) => (ITEMS[item.itemId]?.name ?? '').toUpperCase();
-
-function Owner({ hiker, worn }: { hiker: Hiker; worn: boolean }) {
+function Pines({ x, s = 1, c = '#3d5a3a' }: { x: number; s?: number; c?: string }) {
   return (
-    <span className={styles.owner}>
-      <HikerPortrait
-        hikerId={hiker.id}
-        className={styles.face}
-        style={{ boxShadow: `0 0 0 2px ${hikerColor(hiker)}` }}
-      />
-      {hiker.name.toUpperCase()}
-      {worn && <em>· WORN</em>}
-    </span>
+    <svg
+      className={styles.tree}
+      style={{ left: x }}
+      width={120 * s}
+      height={260 * s}
+      viewBox="0 0 120 260"
+      aria-hidden="true"
+    >
+      <rect x="54" y="200" width="12" height="60" fill="#4a3424" />
+      <polygon points="60,0 112,120 8,120" fill={c} />
+      <polygon points="60,50 118,180 2,180" fill={c} />
+      <polygon points="60,100 120,230 0,230" fill={c} />
+    </svg>
+  );
+}
+
+/** The awning's scalloped edge, in the ranger's color and cream. */
+function Scallops({ a, b }: { a: string; b: string }) {
+  const n = 29;
+  return (
+    <svg
+      className={styles.scallops}
+      width="100%"
+      height="22"
+      viewBox={`0 0 ${n * 40} 22`}
+      preserveAspectRatio="none"
+    >
+      {Array.from({ length: n }, (_, i) => (
+        <path
+          key={i}
+          d={`M${i * 40} 0 h40 v4 a20 18 0 0 1 -40 0 z`}
+          fill={i % 2 ? b : a}
+          stroke="#3a2112"
+          strokeWidth="3"
+        />
+      ))}
+    </svg>
   );
 }

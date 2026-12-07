@@ -253,6 +253,18 @@ export function rollPopupHere(state: GameState, tile: Tile): void {
   openOn(state, tile, pickPopupTheme(state), (p?.count ?? 0) + 1);
 }
 
+/** The debug panel: this ranger's pop-up opens on this tile now (off any other), with fresh stock. */
+export function popupHere(state: GameState, tile: Tile, theme: StationTheme): void {
+  const p = state.section.popup;
+  const old = p?.tileId ? state.section.tiles[p.tileId] : undefined;
+  if (old) {
+    delete old.feature;
+    delete old.shop;
+  }
+  delete tile.shop;
+  openOn(state, tile, theme, (p?.count ?? 0) + 1);
+}
+
 /** Old saves: a random ranger for a pop-up that had none (from its own stream). */
 export function adoptPopup(state: GameState, tile: Tile): void {
   withRng(state, popupRng(state, 1), () => {

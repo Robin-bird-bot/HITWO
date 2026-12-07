@@ -97,12 +97,15 @@ export function validateMerchantBuy(state: GameState, action: MerchantBuy): stri
   const bagFull = hiker.inventory.bag.length >= bagSlots(state, hiker).total;
   if (offer.kind === 'item' && bagFull) return `${hiker.name}’s bag is full.`;
   if (offer.kind === 'bundle') {
+    // Rocco's pop-up can sell a resource pack, as his station does.
+    if (offer.item && bagFull) return `${hiker.name}’s bag is full.`;
     const room = resourceLimit(state, hiker) - resourceCount(hiker);
-    if (room < (offer.count ?? 0)) {
+    if (offer.resource && room < (offer.count ?? 0)) {
       return `${hiker.name} has room for ${Math.max(0, room)} more resource${room === 1 ? '' : 's'}.`;
     }
   }
-  if (offer.kind === 'blueprint' && knowsBlueprint(hiker, offer.itemId)) {
+  // A face-down blueprint is a gamble: it might be one they know (as at the station).
+  if (offer.kind === 'blueprint' && !offer.hidden && knowsBlueprint(hiker, offer.itemId)) {
     return `${hiker.name} already knows the ${ITEMS[offer.itemId]?.name ?? 'blueprint'}.`;
   }
   return undefined;
@@ -116,9 +119,20 @@ export function applyMerchantBuy(state: GameState, action: MerchantBuy): void {
   const price = buyPrice(state, hiker, offer.price);
   state.caps -= price;
   offer.sold = true;
+  // Face-down goods (Rocco's Random Pop-Up) turn over once bought, as at his station.
+  const mystery = offer.hidden ? { mystery: true as const } : {};
+  delete offer.hidden;
   if (offer.kind === 'blueprint') {
-    hiker.blueprints = [...(hiker.blueprints ?? []), offer.itemId];
-    pushEvent(state, { kind: 'bought', hikerId: hiker.id, price, blueprint: offer.itemId });
+    if (!knowsBlueprint(hiker, offer.itemId)) {
+      hiker.blueprints = [...(hiker.blueprints ?? []), offer.itemId];
+    }
+    pushEvent(state, {
+      kind: 'bought',
+      hikerId: hiker.id,
+      price,
+      blueprint: offer.itemId,
+      ...mystery,
+    });
   } else if (offer.kind === 'bundle' && offer.resource) {
     const n = offer.count ?? 0;
     hiker.inventory.resources[offer.resource] =
@@ -130,9 +144,11 @@ export function applyMerchantBuy(state: GameState, action: MerchantBuy): void {
       resource: offer.resource,
       count: n,
     });
-  } else if (offer.kind === 'item') {
-    hiker.inventory.bag.push(offer.item);
-    pushEvent(state, { kind: 'bought', hikerId: hiker.id, price, itemId: offer.item.itemId });
+  } else {
+    const item = offer.item;
+    if (!item) return;
+    hiker.inventory.bag.push(item);
+    pushEvent(state, { kind: 'bought', hikerId: hiker.id, price, itemId: item.itemId, ...mystery });
   }
 }
 

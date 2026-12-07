@@ -45,6 +45,7 @@ import type { Bridge } from './illustrated/land/features';
 import { revealedTiles } from './illustrated/land/mask';
 import { tableImage } from './illustrated/sheet';
 import { MapGeometryContext, placer, type Placer } from './illustrated/geometryContext';
+import { shopIcons } from '../trail/popupLook';
 
 interface MapViewProps {
   section: Section;
@@ -66,6 +67,12 @@ interface MapViewProps {
   onWonderClick?(tileId: string): void;
   /** The trailhead's kiosk was tapped (only when the biome has a Trail Infoboard). */
   onInfoboardClick?(): void;
+  /**
+   * A shop's icon was tapped (51, section 4): only on `shopTiles`, where one
+   * of this turn's active hikers stands. Elsewhere it shows its tooltip.
+   */
+  onShopClick?(tileId: string): void;
+  shopTiles?: readonly string[];
   /** A tile's binoculars mark: opens what Binoculars saw there (42-phase-12e.md, section 5). */
   onGuessClick?(tileId: string): void;
   /** Settings → Testing → Show placed cards: every tile shows its placed card. */
@@ -185,6 +192,8 @@ export function MapView({
   waiting,
   onWonderClick,
   onInfoboardClick,
+  onShopClick,
+  shopTiles,
   onGuessClick,
   showPlaced,
   goggles,
@@ -371,6 +380,10 @@ export function MapView({
               mark={marks?.[t.id]}
               onRevealed={onRevealedClick ? () => onRevealedClick(t.id) : undefined}
               onWonder={onWonderClick ? () => onWonderClick(t.id) : undefined}
+              shops={shopIcons(section, t)}
+              {...(onShopClick && t.shop && shopTiles?.includes(t.id)
+                ? { onShop: () => onShopClick(t.id) }
+                : {})}
               {...(onGuessClick ? { onGuess: () => onGuessClick(t.id) } : {})}
               {...(t.kind === 'trailhead' && onInfoboardClick
                 ? { onInfoboard: onInfoboardClick }
