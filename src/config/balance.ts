@@ -7324,7 +7324,10 @@ export const BALANCE = {
       /** A served patron sips this long, then walks back out at `leaveSpeed` px/s. */
       drinkSec: 0.5,
       leaveSpeed: 24,
-      /** The most cold patrons at one counter at once. */
+      /**
+       * The most cold patrons at one counter at once, raised when the counters couldn't otherwise
+       * hold the party's most at once (logic.ts `perCounterFor`).
+       */
       perCounter: 3,
       /**
        * The first patron comes in after this long. When the shift ends, everyone's results

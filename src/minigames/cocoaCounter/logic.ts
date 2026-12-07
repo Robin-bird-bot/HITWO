@@ -163,6 +163,14 @@ export const shiftSecFor = (hikers: number): number =>
 export const atOnceFor = (hikers: number): number =>
   CC.atOnce + CC.atOncePerHiker * Math.max(0, hikers - 1);
 
+/**
+ * The most cold patrons at one counter: `perCounter`, or more when the
+ * counters couldn't otherwise hold the party's most at once (a party of 4
+ * at 3 counters needs 5 a counter for its 15).
+ */
+export const perCounterFor = (atOnce: number, counters: number): number =>
+  Math.max(CC.perCounter, Math.ceil(atOnce / Math.max(1, counters)));
+
 /** The misses that end the shift: [3], plus [1] for each hiker after the first. */
 export const missesFor = (hikers: number): number =>
   CC.misses + CC.missesPerHiker * Math.max(0, hikers - 1);
@@ -226,7 +234,8 @@ export const winFor = (served: number, tier: Tier, rng: RngState, pool: readonly
  * The most patrons of one color that can come in during a shift: every
  * patron as early as the door allows (the first at `firstSec`, then one each
  * shortest wait), dealt evenly among the party. The top step is above this
- * for a party of 3 or 4.
+ * for a party of 4, so four can't reach it; for three it's within this but
+ * out of reach in practice (see `prizes` in balance.ts).
  */
 export function colorMost(tier: Tier, hikers: number, sec = shiftSecFor(hikers)): number {
   const n = Math.max(1, hikers);
@@ -843,7 +852,8 @@ export function tick(s0: CocoaCounterState, dt: number): CocoaCounterState {
         ? []
         : Array.from({ length: s.counters }, (_, c) => c).filter(
             (c) =>
-              patrons.filter((p) => p.counter === c && p.state === 'walk').length < CC.perCounter &&
+              patrons.filter((p) => p.counter === c && p.state === 'walk').length <
+                perCounterFor(s.atOnce, s.counters) &&
               !patrons.some((p) => p.counter === c && p.x < ENTER + PATRON_W + 2),
           );
     if (open.length) {

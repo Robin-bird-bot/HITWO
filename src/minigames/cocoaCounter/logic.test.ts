@@ -21,6 +21,7 @@ import { prizeLabel, winText } from '../prizes/prizes';
 import { cocoaCounterBot, sharpCocoaBot, type CocoaBot } from './bot';
 import {
   atOnceFor,
+  perCounterFor,
   blocked,
   boostedBrewer,
   BREWER_AT,
@@ -612,6 +613,31 @@ describe('Cocoa Counter: patrons at once', () => {
     expect(
       [1, 2, 3, 4].map((n) => newCocoaCounter({ tier: 1 }, PARTY.slice(0, n), 1).atOnce),
     ).toEqual([6, 9, 12, 15]);
+  });
+
+  it('the counters can hold the most at once for every party and tier (each holds more if need be)', () => {
+    for (const t of [1, 2, 3, 4, 5] as const)
+      for (const n of [1, 2, 3, 4]) {
+        const counters = CC.tiers[t].counters;
+        const each = perCounterFor(atOnceFor(n), counters);
+        expect(each).toBeGreaterThanOrEqual(CC.perCounter);
+        expect(each * counters).toBeGreaterThanOrEqual(atOnceFor(n));
+      }
+    // A party of 4 at Tier I's 3 counters: 5 a counter for its 15.
+    expect(perCounterFor(15, 3)).toBe(5);
+    expect(perCounterFor(6, 3)).toBe(CC.perCounter);
+  });
+
+  it('a party of 4 at Tier I can have 15 cold patrons in at once', () => {
+    const party = PARTY.slice(0, 4);
+    const most = atOnceFor(4);
+    // 14 in, spread over Tier I's 3 counters (5, 5 and 4), clear of the door and short of the
+    // counters' ends: one more may come in.
+    const cold = Array.from({ length: most - 1 }, (_, k) =>
+      patron(100 + k, k % 3, 40 + 20 * Math.floor(k / 3), one(0)),
+    );
+    const base = { ...quiet(1, party), nextIn: 0 };
+    expect(tick({ ...base, patrons: cold }, DT).patrons).toHaveLength(most);
   });
 
   it('nobody comes in while the café has its most cold patrons', () => {
