@@ -10,7 +10,8 @@
  *   it, and let go to drop it. Things on top have to move first. A quick tap
  *   flicks it a short way, for phones.
  * - **Found** once [60] % of it is uncovered: it hops up, its hiker's pip
- *   lights in the found strip, and it stays uncovered (drawn on top).
+ *   lights in the found strip, and it stays uncovered (drawn on top). The
+ *   piece in hand still covers what's under it until it's moved away.
  * - **By tier:** the clock, the cover, decoys from Tier III (gray gloves,
  *   plain glass: they don't count) and falling cover from Tier IV (a leaf
  *   drifts down near a thing still hidden; a wave shifts a few stones).
@@ -150,7 +151,8 @@ export function coverHas(c: Cover, px: number, py: number): boolean {
 }
 
 /** A thing's rows and size. */
-export const rowsOf = (s: Pick<LeafSearchState, 'skin'>, t: Thing) => thingRows(s.skin, t.shape);
+export const rowsOf = (s: Pick<LeafSearchState, 'skin'>, t: Thing) =>
+  thingRows(s.skin, t.shape, t.owner === null);
 
 export function thingSize(s: Pick<LeafSearchState, 'skin'>, t: Thing): { w: number; h: number } {
   return rowsSize(rowsOf(s, t));
@@ -175,17 +177,16 @@ export function middleOf(s: Pick<LeafSearchState, 'skin'>, t: Thing): { x: numbe
   return { x: t.x + w / 2, y: t.y + h / 2 };
 }
 
-/** Whether a point is under any cover but the piece in hand. */
-function covered(cover: readonly Cover[], heldId: number | null, x: number, y: number): boolean {
-  for (const c of cover) if (c.id !== heldId && coverHas(c, x, y)) return true;
+/** Whether a point is under any cover (the piece in hand too, where it is now). */
+function covered(cover: readonly Cover[], x: number, y: number): boolean {
+  for (const c of cover) if (coverHas(c, x, y)) return true;
   return false;
 }
 
-/** The share of a thing that shows (0–1); the piece in hand doesn't cover anything. */
+/** The share of a thing that shows (0–1). */
 export function shownShare(s: LeafSearchState, t: Thing): number {
   const pts = samplesOf(s, t);
-  const heldId = s.held?.id ?? null;
-  const shown = pts.filter((p) => !covered(s.cover, heldId, p.x, p.y)).length;
+  const shown = pts.filter((p) => !covered(s.cover, p.x, p.y)).length;
   return pts.length ? shown / pts.length : 1;
 }
 
@@ -290,7 +291,7 @@ export function newLeafSearch(
   const things: Thing[] = owners.map((owner, k) => {
     const shape = int(rng, 0, 1);
     const flip = nextFloat(rng) < 0.5;
-    const { w, h } = rowsSize(thingRows(skin, shape));
+    const { w, h } = rowsSize(thingRows(skin, shape, owner === null));
     const m = middles[k]!;
     return {
       owner,
@@ -323,7 +324,7 @@ export function newLeafSearch(
   const laid = things.map((t) => {
     let k = 0;
     for (; k < LS.pile.tries && left > 0; k++) {
-      const open = samplesOf(board, t).filter((p) => !covered(cover, null, p.x, p.y));
+      const open = samplesOf(board, t).filter((p) => !covered(cover, p.x, p.y));
       if (open.length === 0) break;
       const p = pick(rng, open);
       add(
@@ -341,7 +342,8 @@ export function newLeafSearch(
   const rest = empty.length ? empty : things.map((t) => middleOf(board, t));
   for (let k = 0; left > 0 && rest.length > 0; k++) scatter(rest[k % rest.length]!);
 
-  return {
+  // Anything that shows from the start (the testing tab's least cover) counts at once.
+  return checkFound({
     tier,
     skin,
     order,
@@ -358,7 +360,7 @@ export function newLeafSearch(
     lastFound: null,
     over: false,
     rng,
-  };
+  });
 }
 
 /** Any hiker's thing that shows enough now counts as found; all found ends it. */
@@ -377,20 +379,23 @@ function checkFound(s: LeafSearchState): LeafSearchState {
   return { ...s, things, lastFound, over, ...(over ? { held: null } : {}) };
 }
 
-/** Press on the topmost piece under the pointer: it comes up into the hand. */
+/**
+ * Press on the topmost piece under the pointer: it comes up into the hand.
+ * It still covers what's under it, so nothing is found until it moves.
+ */
 export function grab(s: LeafSearchState, x: number, y: number): LeafSearchState {
   if (s.over || s.held) return s;
   const c = pieceAt(s, x, y);
   if (!c) return s;
   const cover = [...s.cover.filter((p) => p.id !== c.id), c];
-  return checkFound({
+  return {
     ...s,
     cover,
     held: { id: c.id, dx: x - c.x, dy: y - c.y, at: s.time, from: { x, y }, moved: 0 },
-  });
+  };
 }
 
-/** Move the piece in hand with the pointer. */
+/** Move the piece in hand with the pointer: what it uncovers counts at once. */
 export function drag(s: LeafSearchState, x: number, y: number): LeafSearchState {
   const h = s.held;
   if (s.over || !h) return s;
@@ -398,12 +403,12 @@ export function drag(s: LeafSearchState, x: number, y: number): LeafSearchState 
   if (!c) return s;
   const at = placed(c.w, c.h, x - h.dx + c.w / 2, y - h.dy + c.h / 2);
   const moved = Math.max(h.moved, Math.hypot(x - h.from.x, y - h.from.y));
-  if (at.x === c.x && at.y === c.y && moved === h.moved) return s;
-  return {
+  if (at.x === c.x && at.y === c.y) return moved === h.moved ? s : { ...s, held: { ...h, moved } };
+  return checkFound({
     ...s,
     cover: s.cover.map((p) => (p.id === c.id ? { ...p, ...at } : p)),
     held: { ...h, moved },
-  };
+  });
 }
 
 /** Let go: it drops where it is, or a quick tap flicks it away from the finger. */

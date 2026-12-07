@@ -62,15 +62,34 @@ export const MITTEN_ROWS: readonly string[] = [
   '.aaaaaa.',
 ];
 
+/**
+ * A decoy's gray glove: the mitten's size, with fingers ('a' the outline,
+ * 'b' the glove, 'c' the cuff).
+ */
+export const GLOVE_ROWS: readonly string[] = [
+  '.a.a.a..',
+  'abababaa',
+  'abbbbaba',
+  'abbbbbba',
+  'abbbbbba',
+  '.abbbba.',
+  '.acccca.',
+  '.aaaaaa.',
+];
+
 /** Two pieces of sea glass: 'a' the outline, 'b' the hiker's color, 'w' the shine. */
 export const GLASS_ROWS: readonly (readonly string[])[] = [
   ['..aaaa..', '.abbbbaa', 'abwbbbba', 'abbbbbba', '.abbbbba', '.aabbba.', '...aaa..'],
   ['.aaa....', 'abbbaa..', 'abwbbbaa', 'abbbbbba', '.abbbbba', '..aabbba', '....aaa.'],
 ];
 
-/** A thing's rows: the mitten, or one of the sea glass shapes. */
-export const thingRows = (skin: 'leaves' | 'beachGlass', shape: number): readonly string[] =>
-  skin === 'beachGlass' ? GLASS_ROWS[shape % GLASS_ROWS.length]! : MITTEN_ROWS;
+/** A thing's rows: the mitten (a decoy's glove), or one of the sea glass shapes. */
+export const thingRows = (
+  skin: 'leaves' | 'beachGlass',
+  shape: number,
+  decoy = false,
+): readonly string[] =>
+  skin === 'beachGlass' ? GLASS_ROWS[shape % GLASS_ROWS.length]! : decoy ? GLOVE_ROWS : MITTEN_ROWS;
 
 /** The rows' size in scene units. */
 export const rowsSize = (rows: readonly string[]): { w: number; h: number } => ({

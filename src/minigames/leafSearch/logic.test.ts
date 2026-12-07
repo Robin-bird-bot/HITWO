@@ -4,6 +4,8 @@ import { seedRng } from '../../engine/rng';
 import { TIERS, type Tier } from '../types';
 import { leafSearchBot, type LeafSearchMove } from './bot';
 import {
+  middleOf,
+  rowsOf,
   coverHas,
   drag,
   grab,
@@ -18,6 +20,7 @@ import {
   tick,
   type LeafSearchState,
 } from './logic';
+import { GLOVE_ROWS, MITTEN_ROWS } from './shapes';
 
 const LS = BALANCE.minigames.leafSearch;
 const FOUR = ['finn', 'mom', 'ellie', 'wyatt'];
@@ -218,6 +221,63 @@ describe('Leaf Search (52, section 4.1)', () => {
         expect(s.over).toBe(true);
         expect(result(s).safe, `${skin} ${seed}`).toEqual(FOUR);
       }
+    }
+  });
+});
+
+describe('Leaf Search, after review', () => {
+  /** A thing with only one leaf left on it (the leaf on top there). */
+  function lastLeafOn(owner: string, seed: number) {
+    let s = newLeafSearch({ tier: 1 }, FOUR, seed);
+    for (let guard = 0; guard < 200; guard++) {
+      const t = thingOf(s, owner)!;
+      const on = s.cover.filter((c) => samplesOf(s, t).some((q) => coverHas(c, q.x, q.y)));
+      if (on.length <= 1) return { s, leaf: on[0] };
+      const top = on.at(-1)!;
+      const p = samplesOf(s, t).find((q) => pieceAt(s, q.x, q.y)?.id === top.id)!;
+      s = release(drag(tick(grab(s, p.x, p.y), 0.5), 300, 185), 300, 185);
+    }
+    throw new Error('never got down to one leaf');
+  }
+
+  it('pressing the last leaf on a mitten doesn’t find it; moving the leaf away does', () => {
+    let tried = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const { s: s0, leaf } = lastLeafOn('finn', seed);
+      if (!leaf || isFound(s0, 'finn')) continue;
+      tried++;
+      const t = thingOf(s0, 'finn')!;
+      const p = samplesOf(s0, t).find((q) => pieceAt(s0, q.x, q.y)?.id === leaf.id)!;
+      let s = grab(s0, p.x, p.y);
+      expect(s.held?.id, `${seed}`).toBe(leaf.id);
+      expect(isFound(s, 'finn'), `${seed}`).toBe(false);
+      // Still in hand, dragged off it: found.
+      s = drag(tick(s, 0.2), p.x + 60, p.y + 40);
+      expect(s.held, `${seed}`).not.toBeNull();
+      expect(isFound(s, 'finn'), `${seed}`).toBe(true);
+      // Dropped back on it: it stays found.
+      s = release(drag(s, p.x, p.y), p.x, p.y);
+      expect(isFound(s, 'finn'), `${seed}`).toBe(true);
+    }
+    expect(tried).toBeGreaterThanOrEqual(5);
+  });
+
+  it('the decoys are gray gloves (fingers), the hikers’ things mittens', () => {
+    const s = newLeafSearch({ tier: 3 }, FOUR, 2);
+    for (const t of s.things) expect(rowsOf(s, t)).toBe(t.owner ? MITTEN_ROWS : GLOVE_ROWS);
+    expect(GLOVE_ROWS[0]).toMatch(/a\.a\.a/);
+    // The same size, so they hide the same way.
+    expect(GLOVE_ROWS.map((r) => r.length)).toEqual(MITTEN_ROWS.map((r) => r.length));
+  });
+
+  it('with the least cover, a thing showing from the start counts at once', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = newLeafSearch({ tier: 1, cover: LS.minCover }, FOUR, seed);
+      for (const t of s.things.filter((x) => x.owner)) {
+        if (shownShare(s, t) >= LS.foundShare) expect(t.foundAt, `${seed}`).toBe(0);
+        else expect(t.foundAt, `${seed}`).toBeNull();
+      }
+      expect(middleOf(s, s.things[0]!).x).toBeGreaterThan(0);
     }
   });
 });

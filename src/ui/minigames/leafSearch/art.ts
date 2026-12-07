@@ -55,7 +55,12 @@ export function stonePaths(w: number, h: number) {
   return p;
 }
 
-/** Litter on the floor (Claude's call): flat old leaves, or little pebbles, that can't be moved. */
+/**
+ * Litter on the floor (Claude's call): flat old leaves, or little pebbles,
+ * that can't be moved. Each in one flat tone with no edge: darker than the
+ * forest floor (the leaves you can move are lighter, with a dark edge), or
+ * lighter than the wet sand (the stones are darker).
+ */
 export const LITTER = { leaves: 120, pebbles: 70 } as const;
 
 /**
@@ -66,21 +71,19 @@ export const LITTER = { leaves: 120, pebbles: 70 } as const;
 export function floorSpecks(
   beach: boolean,
   seed: number,
-): { light: string; dark: string; twigs: string; litterDark: string; litterLight: string } {
+): { light: string; dark: string; twigs: string; litter: string } {
   const rng = seedRng(seed * 31 + 7);
   const light: Px[] = [];
   const dark: Px[] = [];
-  const litterDark: Px[] = [];
-  const litterLight: Px[] = [];
+  const litter: Px[] = [];
   if (beach) {
     for (let k = 0; k < LITTER.pebbles; k++) {
       const w = int(rng, 3, 6);
       const h = int(rng, 2, 4);
       const x = int(rng, 0, 316);
       const y = int(rng, 26, 200);
-      const into = nextFloat(rng) < 0.5 ? litterDark : litterLight;
       for (const r of pixelRuns(ellipseRows(w, h), { f: 'f', o: 'o' }))
-        into.push({ x: x + r.x, y: y + r.y, w: r.w });
+        litter.push({ x: x + r.x, y: y + r.y, w: r.w });
     }
   } else {
     const kinds = Object.keys(LEAF_ROWS) as LeafKind[];
@@ -89,9 +92,8 @@ export function floorSpecks(
       const flip = nextFloat(rng) < 0.5;
       const x = int(rng, -8, 310);
       const y = int(rng, 18, 196);
-      const into = nextFloat(rng) < 0.7 ? litterDark : litterLight;
       for (const r of pixelRuns(rows, { a: 'a', b: 'b', c: 'c' }, flip))
-        into.push({ x: x + r.x * 2, y: y + r.y * 2, w: r.w * 2, h: 2 });
+        litter.push({ x: x + r.x * 2, y: y + r.y * 2, w: r.w * 2, h: 2 });
     }
   }
   const count = beach ? 700 : 500;
@@ -113,8 +115,7 @@ export function floorSpecks(
     light: pxPath(light),
     dark: pxPath(dark),
     twigs: pxPath(twigs),
-    litterDark: pxPath(litterDark),
-    litterLight: pxPath(litterLight),
+    litter: pxPath(litter),
   };
 }
 

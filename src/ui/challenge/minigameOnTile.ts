@@ -68,10 +68,11 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
           .map(([id, n]) => `${id}:${n}`)
           .join(',')
       : '';
-  const fail = cardText(card, card.penaltyText, { rolls: open.rolls, at: tier }).replace(
-    /^If (failed|caught):\s*/i,
-    '',
-  );
+  // "If failed: lose 2 Energy." reads "Each hiker who fails: Lose 2 Energy."; a card's own
+  // "If your mitten isn't found: …" becomes the label itself.
+  const penalty = cardText(card, card.penaltyText, { rolls: open.rolls, at: tier });
+  const own = /^If (?!failed:|caught:)[^:]+:/i.exec(penalty)?.[0];
+  const fail = penalty.replace(/^If [^:]+:\s*/i, '');
   const opportunity = card.kind === 'opportunity';
   return {
     id: card.id,
@@ -105,7 +106,7 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
           {
             who: 'each',
             // Fly Swatter's bites cost every hiker, pass or fail (47, section 1.3).
-            label: card.minigame.perFly ? 'Each hiker:' : 'Each hiker who fails:',
+            label: card.minigame.perFly ? 'Each hiker:' : (own ?? 'Each hiker who fails:'),
             value: fail.charAt(0).toUpperCase() + fail.slice(1),
           },
         ],

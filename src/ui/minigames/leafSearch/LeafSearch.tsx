@@ -26,7 +26,7 @@ import {
   type Skin,
   type Thing,
 } from '../../../minigames/leafSearch/logic';
-import { GLASS_ROWS, MITTEN_ROWS, SCALE } from '../../../minigames/leafSearch/shapes';
+import { GLASS_ROWS, GLOVE_ROWS, MITTEN_ROWS, SCALE } from '../../../minigames/leafSearch/shapes';
 import { g } from '../../../minigames/greens';
 import { prepNumber } from '../../../minigames/prepare';
 import type { MinigameHiker, MinigameSettings } from '../../../minigames/types';
@@ -127,7 +127,7 @@ function ThingSprite({
   }
   return (
     <PixelSprite
-      art={MITTEN_ROWS}
+      art={t.owner === null ? GLOVE_ROWS : MITTEN_ROWS}
       colors={color ? { a: g(0), b: color, c: g(9) } : { a: g(1), b: g(5), c: g(7) }}
       x={t.x}
       y={t.y + dy}
@@ -144,8 +144,7 @@ const Floor = memo(function Floor({ skin, seed }: { skin: Skin; seed: number }) 
   return (
     <g shapeRendering="crispEdges">
       <rect width={320} height={240} fill={g(beach ? 6 : 3)} />
-      <path d={f.litterDark} fill={g(beach ? 5 : 2)} />
-      <path d={f.litterLight} fill={g(beach ? 7 : 4)} />
+      <path d={f.litter} fill={g(beach ? 7 : 2)} />
       <path d={f.dark} fill={g(beach ? 5 : 2)} />
       <path d={f.light} fill={g(beach ? 7 : 4)} />
       {!beach && <path d={f.twigs} fill={g(1)} />}
@@ -303,7 +302,8 @@ export function LeafSearch({ settings, hikers, seed, onDone, still = false }: Pu
       onPointerDown={(e) => {
         if (!running || demo) return;
         e.preventDefault();
-        (e.target as Element).setPointerCapture?.(e.pointerId);
+        // On the scene, not the leaf: the leaf is drawn again as it comes up.
+        (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
         const p = at(e);
         setGame((s) => grab(s, p.x, p.y));
       }}
@@ -334,6 +334,11 @@ export function LeafSearch({ settings, hikers, seed, onDone, still = false }: Pu
             const d = drift(c);
             return d ? <Piece key={c.id} c={c} dx={d.dx} dy={d.dy} /> : <Piece key={c.id} c={c} />;
           })}
+          {trail.map((p, k) => (
+            <rect key={k} x={p.x} y={p.y} width={1} height={1} fill={g(9)} />
+          ))}
+          {held && <Piece c={held} />}
+          {/* Found things stay on top, over the piece in hand too. */}
           {found.map(({ t, key }) => (
             <ThingSprite
               key={key}
@@ -343,10 +348,6 @@ export function LeafSearch({ settings, hikers, seed, onDone, still = false }: Pu
               dy={hop(t)}
             />
           ))}
-          {trail.map((p, k) => (
-            <rect key={k} x={p.x} y={p.y} width={1} height={1} fill={g(9)} />
-          ))}
-          {held && <Piece c={held} />}
           {hand && (
             <PixelSprite
               art={HAND}

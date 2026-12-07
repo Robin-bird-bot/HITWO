@@ -74,3 +74,18 @@ describe('47 section 5.4: an opportunity game in a run', () => {
     expect(biomeResourceIds(s).length).toBeGreaterThan(3);
   });
 });
+
+describe('the pop-up’s IF YOU FAIL line (52, section 4)', () => {
+  it('a card’s own “If …:” is the label, not a second “If” after “Each hiker who fails:”', () => {
+    const [mitten] = popup(opened('leaf-search', 'autumnHardwoods')).ifHit!;
+    expect(mitten!.label).toBe('If your mitten isn’t found:');
+    expect(mitten!.value).toMatch(/^Lose \d+ Appetite\.$/);
+    const [lava] = popup(opened('floor-is-lava', 'lavaLands')).ifHit!;
+    expect(lava!.label).toBe('If the lava catches you:');
+    expect(lava!.value).toMatch(/^Go back, and gain \d+ Burning\.$/);
+    // “If failed:” keeps the usual label.
+    const [plain] = popup(opened('logjam')).ifHit!;
+    expect(plain!.label).toBe('Each hiker who fails:');
+    expect(plain!.value).toMatch(/^Lose \d+ Energy\.$/);
+  });
+});
