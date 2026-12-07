@@ -1,0 +1,33 @@
+/* The storm's first-time notice, on the weather screen's blur (54, section 6.4). */
+
+.cloud {
+  display: grid;
+  place-items: center;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: #3a4654;
+  border: 4px solid #1e252d;
+  color: #e8eef2;
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.3);
+}
+
+.title {
+  margin: 18px 0 0;
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: 56px;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+.body {
+  max-width: 640px;
+  margin: 14px 0 0;
+  font: 400 19px/1.45 var(--font-body);
+  text-align: center;
+  color: #e4e8ec;
+}
+.body b {
+  color: #fff;
+}

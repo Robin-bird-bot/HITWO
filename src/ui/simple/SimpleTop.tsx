@@ -7,6 +7,7 @@
 import { useRef, useState } from 'react';
 import { PHASES, type GameState, type Phase } from '../../engine';
 import { Icon } from '../icons/Icon';
+import { StormChip } from '../storm/StormChip';
 import { AbundanceBar } from '../panels/AbundanceBar';
 import type { IconName } from '../icons/paths';
 import { Popout } from '../panels/Popout';
@@ -61,6 +62,8 @@ export function DayPill({ state }: { state: GameState }) {
             color={WEATHER_COLOR[state.weather.today]}
           />
         </button>
+        {/* The storm's chip, after the phases (54, section 6.4). */}
+        {state.storm && <StormChip state={state} beside />}
       </div>
       {weatherOpen && (
         <Popout

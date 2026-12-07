@@ -40,6 +40,7 @@ import { biomeOfSection, lastSectionIndex, sectionShape } from '../run';
 import { freshAbundance } from '../abundance';
 import { generateSection } from '../trail/generate';
 import { redrawForecast } from '../weather';
+import { checkpointRow, startStorm, stormInSection } from '../storm';
 
 /** Dev tools for the debug panel. They bypass the rules on purpose, and say so in the log. */
 export function applyDebug(state: GameState, op: DebugOp): void {
@@ -260,6 +261,8 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       state.difficulty = op.difficulty;
       state.sectionRows = sectionRowsFor(op.difficulty, BALANCE.trail.middleRows);
       state.rules = rulesFor(op.difficulty);
+      // The storm follows the new rule in this section now (behind the trailhead).
+      syncStorm(state);
       pushEvent(state, {
         kind: 'debug',
         note: `Difficulty: ${op.difficulty} (from the next section)`,
@@ -366,6 +369,7 @@ export function applyDebug(state: GameState, op: DebugOp): void {
     case 'sectionIndex': {
       state.sectionIndex = Math.max(0, Math.min(lastSectionIndex(state), op.index));
       state.section.biome = biomeOfSection(state, state.sectionIndex);
+      syncStorm(state);
       pushEvent(state, { kind: 'debug', note: `Section ${state.sectionIndex + 1}` });
       break;
     }
@@ -657,6 +661,18 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       else state.noChallenges = true;
       pushEvent(state, { kind: 'debug', note: `Challenges ${op.on ? 'on' : 'off'}` });
       break;
+    case 'stormRow': {
+      if (op.row === null) delete state.storm;
+      else {
+        const row = Math.max(-1, Math.min(checkpointRow(state.section), Math.round(op.row)));
+        state.storm = { row };
+      }
+      pushEvent(state, {
+        kind: 'debug',
+        note: op.row === null ? 'No storm' : `Storm on row ${state.storm?.row}`,
+      });
+      break;
+    }
     case 'setAbundance': {
       state.abundance = Math.min(BALANCE.abundance.max, Math.max(0, Math.round(op.abundance)));
       pushEvent(state, { kind: 'debug', note: 'Set Abundance' });
@@ -693,4 +709,12 @@ function remakeSection(state: GameState, biome: BiomeId): void {
   state.scavengedToday = [];
   placePool(state);
   redrawForecast(state, biome);
+  // A storm here starts again behind the trailhead.
+  startStorm(state, false);
+}
+
+/** Debug: the storm as the hike's rule now gives it here (a storm already here keeps its row). */
+function syncStorm(state: GameState): void {
+  if (!stormInSection(state, state.sectionIndex)) delete state.storm;
+  else state.storm ??= { row: -1 };
 }

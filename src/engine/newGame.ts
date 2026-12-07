@@ -44,6 +44,7 @@ import type {
   TraitSlot,
 } from './types';
 import { startBiomePopup } from './station/popup';
+import { startStorm } from './storm';
 import { placePool } from './challenges/pool';
 import { pushEvent } from './log';
 
@@ -191,6 +192,7 @@ export function createGame({
         ...setup.stats,
       },
       injuries: 0,
+      lost: 0,
       slots: setup.slots.map((s) => ({
         ...s,
         ...(s.setting ? { setting: { ...s.setting } } : {}),
@@ -237,6 +239,9 @@ export function createGame({
   // The biome's challenge pool goes on its tiles (25-challenges-on-the-map.md,
   // section 1). A ready-made section (tests) draws its cards on landing, as before.
   if (!given) placePool(state);
+  // The storm, if Biome 1 has one: behind the trailhead, first moving on Day 2
+  // (54, section 6.2). Before the Merchant, which never pops up under it.
+  startStorm(state, false);
   // Every biome's Merchant: a pop-up from its own stream (51, section 2.2).
   if (!given) startBiomePopup(state);
   // The run begins (Gift Wrapper rolls the wish lists), then the first day's daily

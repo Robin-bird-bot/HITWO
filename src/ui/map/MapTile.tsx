@@ -39,6 +39,8 @@ interface MapTileProps {
   currentColor?: string;
   /** A connected tile the selected hiker can move to ('ok', gold ring) or can't ('blocked'). */
   reach?: 'ok' | 'blocked';
+  /** Under the storm (54, section 6.4): its tip says what that does. */
+  stormy?: boolean;
   /** What clicking a reachable tile does ("Move here", "Use the Scanner here"). */
   reachLabel?: string;
   onClick?(): void;
@@ -100,6 +102,9 @@ export interface CheckpointInfo {
   total: number;
 }
 
+/** A covered tile's tip line (54-game-text.md). */
+export const STORM_TIP = 'In the storm: Lost goes up and costs Energy each phase.';
+
 export function MapTile({
   tile,
   at,
@@ -107,6 +112,7 @@ export function MapTile({
   look,
   currentColor,
   reach,
+  stormy = false,
   reachLabel = 'Move here',
   onClick,
   checkpointLabelOnHover,
@@ -187,7 +193,11 @@ export function MapTile({
         height: HEX.h,
         ...(scale !== 1 ? { transform: `scale(${scale})` } : {}),
       }}
-      {...tipProps(describe, bySign ? 'SHOWN BY THE TRAIL SIGN' : known)}
+      {...tipProps(
+        describe,
+        bySign ? 'SHOWN BY THE TRAIL SIGN' : known,
+        stormy ? STORM_TIP : undefined,
+      )}
       data-tip-kind="tile"
       data-reach={reach}
       {...(onSignHover

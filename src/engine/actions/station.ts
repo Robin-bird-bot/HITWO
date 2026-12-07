@@ -18,6 +18,7 @@ import { revealCardOn } from '../challenges/reveal';
 import { tickConditions } from '../conditions';
 import { countSleep } from '../counters';
 import { startNewDay } from '../dayLoop';
+import { startStorm } from '../storm';
 import { bagSlots, resourceCount, resourceLimit } from '../inventory';
 import { dropSectionBoosts, tickBoosts } from '../items/boosts';
 import { knowsBlueprint } from '../items/craft';
@@ -272,6 +273,9 @@ export function applyRestAndGo(state: GameState): void {
   // A new biome: Prepared and Tactical show a tile ahead.
   delete state.tacticalPicks;
   fireBiomeStart(state);
+  // The storm, if this biome has one, waits behind the trailhead; the first
+  // morning here doesn't move it (54, section 6.2).
+  startStorm(state, true);
   startNewDay(state);
   // The new biome's Merchant pops up (51-past-hikes-pop-up-shops-and-trail-signs.md, section 2.3).
   startBiomePopup(state);

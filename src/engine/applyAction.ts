@@ -167,6 +167,8 @@ export function validateAction(state: GameState, action: Action): string | null 
   if (action.type === 'star') return null;
   // The camp recap only marks what the party bar showed.
   if (action.type === 'campRecap') return null;
+  // The storm's notice only marks that it was shown.
+  if (action.type === 'stormNotice') return null;
   // The level-up reel rolls for the party (at night, or checking in at a station).
   if (action.type === 'rollLevel') return rollReason(state) ?? null;
   if (action.type === 'giveRollTrinket')
@@ -442,6 +444,9 @@ export function applyAction(state: GameState, action: Action): GameState {
       party.recap = { xp: party.xp, level: party.level, eventId: draft.nextEventId };
       break;
     }
+    case 'stormNotice':
+      draft.stormNoticed = true;
+      break;
     case 'rollLevel':
       applyRollLevel(draft);
       break;

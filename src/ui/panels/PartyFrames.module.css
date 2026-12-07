@@ -17,8 +17,19 @@
   z-index: var(--layer-map-ui);
 }
 
+/* A Lost chip beside a frame: the column widens to hold it, and its empty part lets clicks through to the map. */
+.column[data-lost] {
+  width: 412px;
+  padding-right: 104px;
+  pointer-events: none;
+}
+.column[data-lost] > * {
+  pointer-events: auto;
+}
+
 /* Under a window: no hovering, so no hints. */
-.column[data-covered] {
+.column[data-covered],
+.column[data-covered] > * {
   pointer-events: none;
 }
 
@@ -143,6 +154,39 @@
 }
 
 /* Why a drop couldn't be given (42-phase-12e.md, section 7). */
+/* Lost in the opened part: a slate pill in the storm, a quiet grey line out of it. */
+.lostPill {
+  padding: 3px 8px 4px;
+  background: #3a4654;
+  color: #e8eef2;
+  border-radius: 4px;
+  font: 400 12px var(--font-pixel);
+  letter-spacing: 1.5px;
+}
+.lostQuiet {
+  display: block;
+  margin: -2px 0 8px;
+  font: 400 12px/1.3 var(--font-body);
+  color: var(--ink-3);
+}
+
+/* Lost, while the storm has them (54-difficulty-storm-and-food.md, section 6.3): slate, beside the frame. */
+.lost {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 22px;
+  z-index: 3;
+  padding: 4px 9px 5px;
+  background: #3a4654;
+  color: #e8eef2;
+  border: 2px solid #1e252d;
+  border-radius: 4px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  font: 400 13px/1 var(--font-pixel);
+  letter-spacing: 1.5px;
+  white-space: nowrap;
+}
+
 .dropNote {
   position: absolute;
   left: 50%;

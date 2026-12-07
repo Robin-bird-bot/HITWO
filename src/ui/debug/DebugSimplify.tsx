@@ -35,6 +35,7 @@ export function SimplifyTools({
   // How Hard?'s Black Diamond without a summit on Hard (54-game-text.md, "The debug panel").
   const openAll = useOpenLevels();
   const current = state.difficulty ?? DEFAULT_DIFFICULTY;
+  const storm = (row: number | null) => onApply({ type: 'debug', op: { kind: 'stormRow', row } });
   const fed = state.counters.foodCrafted;
   const who = (
     <select
@@ -76,6 +77,35 @@ export function SimplifyTools({
           />{' '}
           Open every level
         </label>
+      </div>
+      {/* The Storm (54, section 6): put it on a row here, whatever the hike's rule. */}
+      <div className={styles.row}>
+        <span className={styles.note}>
+          Storm ({state.rules.storm}): {state.storm ? `row ${state.storm.row}` : 'none'}
+        </span>
+        <button
+          type="button"
+          className={styles.button}
+          onClick={() => storm((state.storm?.row ?? -2) + 1)}
+        >
+          Up a row
+        </button>
+        <button
+          type="button"
+          className={styles.button}
+          disabled={!state.storm}
+          onClick={() => storm((state.storm?.row ?? 0) - 1)}
+        >
+          Down a row
+        </button>
+        <button
+          type="button"
+          className={styles.button}
+          disabled={!state.storm}
+          onClick={() => storm(null)}
+        >
+          No storm
+        </button>
       </div>
       <div className={styles.row}>
         {who}

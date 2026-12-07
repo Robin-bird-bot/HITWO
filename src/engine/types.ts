@@ -612,6 +612,12 @@ export interface Hiker {
   craftTier?: Partial<Record<ItemTypeName, number>>;
   /** Strikes toward passing out. */
   injuries: number;
+  /**
+   * Lost, from the Storm (54-difficulty-storm-and-food.md, section 6.3): 0
+   * until the storm first catches them, then it only goes up. Not a
+   * condition, so cures never touch it; it lasts the whole hike.
+   */
+  lost: number;
   slots: TraitSlot[];
   conditions: ConditionInstance[];
   inventory: Inventory;
@@ -1266,6 +1272,8 @@ export type Action =
    * bar as it is now becomes the one the Party LV pill shows. Only a look.
    */
   | { type: 'campRecap' }
+  /** The storm's first-time notice was shown (54, section 6.4). Only a look. */
+  | { type: 'stormNotice' }
   /** The level-up reel (44-phase-12g.md, section 14): the first waiting level's roll. */
   | { type: 'rollLevel' }
   /** A roll's free trinket goes to this hiker's bag. */
@@ -1379,6 +1387,11 @@ export type DebugOp =
   | { kind: 'edgeCraft'; hikerId: HikerId; count: number }
   /** The difficulty for the next section made (Phase 10.6). */
   | { kind: 'setDifficulty'; difficulty: DifficultyId }
+  /**
+   * Puts the storm on this row (−1 is behind the trailhead), making one here
+   * if the section has none; null takes it away (54, section 6).
+   */
+  | { kind: 'stormRow'; row: number | null }
   /** Add a shelter to a hiker's pack with this many deployments (Phase 10.6). */
   | { kind: 'addShelter'; hikerId: HikerId; itemId: ItemId; deployments: number }
   /** Gives a hiker a condition, by the usual rules (Wet again makes Soaked). */
@@ -1683,6 +1696,10 @@ export type GameEventBody =
   | { kind: 'traded'; hikerId: HikerId; gave: ItemId; got: ItemId }
   /** The Merchant's pop-up packs up for the day, or pops up on a tile (51, section 2.3). */
   | { kind: 'popupGone'; themeId: StationThemeId; tileId: TileId }
+  /** The storm moved up at dawn, and the row it covers now (54, section 6.2). */
+  | { kind: 'stormMoved'; rows: number; row: number }
+  /** A hiker in the storm at the start of a phase: their Lost now (and that much Energy lost). */
+  | { kind: 'stormCaught'; hikerId: HikerId; lost: number }
   | { kind: 'popupNew'; themeId: StationThemeId; tileId: TileId }
   /** New stock at the pop-up for caps: every card (`one` absent) or one card. */
   | { kind: 'popupRestock'; themeId: StationThemeId; tileId: TileId; price: number; one?: true }
@@ -2084,6 +2101,17 @@ export interface PartyXp {
   recap?: { xp: number; level: number; eventId: number };
 }
 
+/**
+ * The Storm in the current section (54-difficulty-storm-and-food.md, section
+ * 6.2): every tile on `row` or below is covered. It starts behind the
+ * trailhead (−1) and only moves up, to the checkpoint's row at most.
+ */
+export interface StormState {
+  row: number;
+  /** A new biome's first morning (after the station's free night) doesn't move it. */
+  fresh?: true;
+}
+
 export interface GameState {
   saveVersion: number;
   seed: number;
@@ -2168,6 +2196,10 @@ export interface GameState {
   sectionRows: number;
   /** The rules the hike carries from its level (54, section 6.1), saved when it's made. */
   rules: HikeRules;
+  /** The Storm in this section, when the hike's rule gives it one (54, section 6.2). */
+  storm?: StormState;
+  /** The storm's first-time notice was shown (once a hike; 54, section 6.4). */
+  stormNoticed?: true;
   /** A Present opened by a Choosy hiker: the items to pick 1 from. Everything else waits for it. */
   presentPick?: PresentPick;
   /** Reward crates after a passed challenge space (49, section 6). Everything else waits for them. */

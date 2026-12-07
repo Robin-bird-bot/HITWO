@@ -1,0 +1,30 @@
+/* The storm's chip (54-difficulty-storm-and-food.md, section 6.4): slate with pale text. */
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  height: 30px;
+  padding: 0 10px;
+  background: #3a4654;
+  color: #e8eef2;
+  border: 2px solid #1e252d;
+  border-radius: 6px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 2px;
+  white-space: nowrap;
+  cursor: default;
+}
+
+/* Beside Simple mode's day pill, the pill's height. */
+.chip[data-beside] {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: -2px;
+  height: 44px;
+  padding: 0 13px;
+  border-width: 3px;
+  font-size: 14px;
+}

@@ -17,6 +17,7 @@ import { WEATHERS } from '../../content/weather';
 import { ENABLE_WONDERS, WONDER_BY_ID } from '../../content/wonders';
 import {
   paidCause,
+  STORM_CAUSE,
   type ChallengePaid,
   type GameEvent,
   type GameState,
@@ -265,6 +266,7 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
       }
       case 'stat': {
         if (e.cause === 'injury') break; // Folded into the injury line.
+        if (e.cause === STORM_CAUSE) break; // Folded into the storm's line.
         // A level's Appetite each phase (Black Diamond; 54, section 2): one line for the party.
         if (LEVEL_NAMES.has(e.cause)) {
           while (i < events.length) {
@@ -692,6 +694,21 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
         });
         break;
       // The Merchant's pop-up (51-past-hikes-pop-up-shops-and-trail-signs.md, section 2.3).
+      // The Storm (54-game-text.md).
+      case 'stormMoved':
+        lines.push({
+          id: e.id,
+          text: e.rows > 1 ? 'The storm moves up two rows.' : 'The storm moves up a row.',
+          tone: 'phase',
+        });
+        break;
+      case 'stormCaught':
+        lines.push({
+          id: e.id,
+          text: `${name(e.hikerId)} is caught in the storm: Lost ${e.lost}, −${e.lost} Energy.`,
+          tone: 'drain',
+        });
+        break;
       case 'popupGone':
         lines.push({
           id: e.id,

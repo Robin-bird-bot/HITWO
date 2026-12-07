@@ -165,6 +165,13 @@ export function cuesFor(
       case 'condition':
         addOnce(CONDITIONS[e.condition]?.kind === 'positive' ? 'cond.good' : 'cond.bad');
         break;
+      // The Storm (54, section 6.4): thunder as it moves, the bad-condition sting when it catches someone.
+      case 'stormMoved':
+        addOnce('weather.thunder');
+        break;
+      case 'stormCaught':
+        addOnce('cond.bad');
+        break;
       case 'conditionEnded':
         if (CONDITIONS[e.condition]?.kind === 'negative') addOnce('cond.cured');
         break;

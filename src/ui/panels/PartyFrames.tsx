@@ -28,7 +28,7 @@ import { BALANCE } from '../../config/balance';
 import { injuryLimit } from '../../config/difficulty';
 import { hikerColor } from '../../content/characters';
 import { ITEMS } from '../../content';
-import { moraleForecast, type GameState, type Hiker, type HikerId } from '../../engine';
+import { inStorm, moraleForecast, type GameState, type Hiker, type HikerId } from '../../engine';
 import { moraleLuck } from '../../engine/scavenge/rarity';
 import { ConditionPill } from '../conditions/ConditionBadges';
 import { thresholdLooks, timedLooks } from '../conditions/hikerConditions';
@@ -127,6 +127,7 @@ export function PartyFrames(props: PartyFramesProps) {
         data-tut="party-frames"
         style={{ top, maxHeight: 1000 - top - 12 }}
         data-covered={props.covered || undefined}
+        data-lost={state.hikers.some((h) => lostShows(state, h)) || undefined}
         aria-label="Party"
       >
         {onPicking && (
@@ -157,6 +158,14 @@ export function PartyFrames(props: PartyFramesProps) {
     </>
   );
 }
+
+/** Lost's card text (54-game-text.md): the chip's hover. */
+const LOST_CARD =
+  'Caught in the storm. Each phase in it: Lost goes up by 1, and the hiker loses 1 Energy for each Lost. Lost never goes away.';
+
+/** Lost shows as a chip only while the storm has them (54, section 6.3). */
+const lostShows = (state: GameState, h: Hiker): boolean =>
+  h.lost > 0 && h.status !== 'abandoned' && inStorm(state, h.tileId);
 
 /** What the tag's label says about a hiker who isn't active. */
 const OUT_WORDS: Partial<Record<Hiker['status'], string>> = {
@@ -298,6 +307,11 @@ function Frame({
           ))}
         </span>
         {note && <span className={styles.note}>{note}</span>}
+        {lostShows(state, h) && (
+          <span className={styles.lost} title={LOST_CARD}>
+            LOST {h.lost}
+          </span>
+        )}
       </button>
       <button
         type="button"
@@ -491,6 +505,8 @@ function More({
   traitView: Parameters<typeof traitBadges>[2];
 }) {
   const party = shownProgress(state);
+  // Lost (54, section 6.3): a chip in the storm; out of it, one quiet grey line.
+  const lostHere = lostShows(state, h);
   return (
     <div className={styles.more}>
       <div className={styles.stats}>
@@ -510,12 +526,26 @@ function More({
 
       <span className={styles.label}>CONDITIONS</span>
       <div className={`${styles.row} ${styles.chips}`}>
-        {looks.length ? (
-          looks.map((l) => <ConditionPill key={l.key} look={l} />)
+        {looks.length || lostHere ? (
+          <>
+            {lostHere && (
+              <span className={styles.lostPill} title={LOST_CARD}>
+                LOST {h.lost}
+              </span>
+            )}
+            {looks.map((l) => (
+              <ConditionPill key={l.key} look={l} />
+            ))}
+          </>
         ) : (
           <span className={styles.hint}>None right now</span>
         )}
       </div>
+      {h.lost > 0 && !lostHere && (
+        <span className={styles.lostQuiet}>
+          Lost {h.lost} (shows again if the storm catches them)
+        </span>
+      )}
 
       <span className={styles.labelRow}>
         <span className={styles.label}>TRAITS · PARTY LV {party.level}</span>
