@@ -7052,6 +7052,8 @@ export const BALANCE = {
       /**
        * By tier: counters, kinds of cocoa and how fast patrons walk (px/s) are section 12's first
        * guesses (TODO(wyatt)); how often someone comes in (s) and the shift's clock are as before.
+       * 52 (section 7) moved the rail from x 250 to 200, so the walks are section 12's 6–10 ×
+       * 166/216: patrons take as long to reach you as before (Claude's call, TODO(wyatt)).
        * `wishes`: how likely each kind of wish is (section 6.4 says which come at which tier;
        * equal chances are Claude's call, TODO(wyatt)). `several`: how many mugs a "several" wish
        * wants, fewest to most (Tier V: 2 or 3).
@@ -7060,7 +7062,7 @@ export const BALANCE = {
         1: {
           counters: 3,
           kinds: 2,
-          walk: 6,
+          walk: 4.6,
           every: [2.2, 3.2],
           clockSec: 35,
           wishes: { one: 1, any: 1 },
@@ -7069,7 +7071,7 @@ export const BALANCE = {
         2: {
           counters: 3,
           kinds: 2,
-          walk: 7,
+          walk: 5.4,
           every: [1.9, 2.8],
           clockSec: 35,
           wishes: { one: 1, either: 1, any: 1 },
@@ -7078,7 +7080,7 @@ export const BALANCE = {
         3: {
           counters: 4,
           kinds: 3,
-          walk: 8,
+          walk: 6.1,
           every: [1.7, 2.5],
           clockSec: 38,
           wishes: { one: 1, either: 1, any: 1, several: 1 },
@@ -7087,7 +7089,7 @@ export const BALANCE = {
         4: {
           counters: 4,
           kinds: 4,
-          walk: 9,
+          walk: 6.9,
           every: [1.5, 2.2],
           clockSec: 38,
           wishes: { one: 1, either: 1, any: 1, several: 1 },
@@ -7096,7 +7098,7 @@ export const BALANCE = {
         5: {
           counters: 5,
           kinds: 4,
-          walk: 10,
+          walk: 7.7,
           every: [1.3, 2],
           clockSec: 40,
           wishes: { one: 1, either: 1, any: 1, several: 1 },

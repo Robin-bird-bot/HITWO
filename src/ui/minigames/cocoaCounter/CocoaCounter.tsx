@@ -448,6 +448,14 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
       else if (held.current.delete(k)) walkHeld();
     },
   );
+  // Walking keys already held when a shift starts walk at once.
+  const live = running && playing(game.turns) && !game.shiftOver;
+  const shift = game.turns.at;
+  useEffect(() => {
+    if (live && held.current.size) walkHeld();
+    // walkHeld only reads the held keys (a ref) and sets the state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, shift]);
   // Keys let go while the window was elsewhere don't stay held.
   useEffect(() => {
     const clear = () => {
@@ -638,14 +646,15 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
             />
           );
         })}
+        {/* The panels hang on the wall: the hiker, the patrons and the E key go in front. */}
+        <TrayPanel tray={game.tray} max={game.trayMax} />
+        <MissesPanel misses={game.misses.length} />
         {standing.map((x) => x.node)}
         {game.brewers.map((b) => (
           <BrewRing key={b.kind} b={b} boosted={b.kind === boosted} />
         ))}
         {shown && <Carried game={game} />}
         {shown && does && <KeyCap game={game} />}
-        <TrayPanel tray={game.tray} max={game.trayMax} />
-        <MissesPanel misses={game.misses.length} />
       </Scene>
     </GameShell>
   );

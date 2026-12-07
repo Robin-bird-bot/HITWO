@@ -313,9 +313,12 @@ export function inBrewer(x: number, y: number, kinds: number): boolean {
   );
 }
 
-/** How far the hiker's feet are from a spot's brewer (to its box) or counter's end. */
+/**
+ * How far the hiker's feet are from a spot's brewer (to its box) or counter's
+ * end (from the nearest the feet can stand to it, just inside the rail).
+ */
 function distanceTo(s: CocoaCounterState, p: Spot): number {
-  if (p.what === 'counter') return Math.hypot(s.x - END, s.y - counterY(p.index, s.counters));
+  if (p.what === 'counter') return Math.hypot(s.x - FEET.left, s.y - counterY(p.index, s.counters));
   const b = BREWER_AT[p.index]!;
   const dx = Math.max(b.x - s.x, 0, s.x - (b.x + BREWER_W));
   const dy = Math.max(b.y - s.y, 0, s.y - (b.y + BREWER_H));

@@ -25,6 +25,7 @@ import {
   inBrewer,
   move,
   newCocoaCounter,
+  PATRON_W,
   press,
   release,
   result,
@@ -205,6 +206,22 @@ describe('Cocoa Counter: E does all three, by where the hiker stands', () => {
       s = { ...s, x: FEET.left, y: counterY(c, 5) + 4 };
       expect(spotAt(s)).toMatchObject({ what: 'counter', index: c });
     }
+  });
+
+  it('a counter’s end reaches as far as a brewer does, from where the feet can stand by the rail', () => {
+    let s = quiet(3);
+    const y = counterY(1, s.counters);
+    // Stopped a few steps off the rail, or a little above or below the counter: still its end.
+    for (const [dx, dy] of [
+      [10, 0],
+      [0, 10],
+      [6, -8],
+    ] as const) {
+      s = { ...s, x: FEET.left + dx, y: y + dy };
+      expect(spotAt(s), `${dx}, ${dy}`).toMatchObject({ what: 'counter', index: 1 });
+    }
+    s = { ...s, x: FEET.left + CC.reach + 2, y };
+    expect(spotAt(s)?.what === 'counter').toBe(false);
   });
 });
 
@@ -443,8 +460,17 @@ describe('Cocoa Counter by tier', () => {
     ]);
   });
 
-  it('patrons walk faster by tier: [6, 7, 8, 9, 10] px/s', () => {
-    expect(([1, 2, 3, 4, 5] as Tier[]).map((t) => CC.tiers[t].walk)).toEqual([6, 7, 8, 9, 10]);
+  it('patrons walk faster by tier: [6, 7, 8, 9, 10] px/s over the old counters, the same time over the new', () => {
+    const old = [6, 7, 8, 9, 10];
+    const walks = ([1, 2, 3, 4, 5] as Tier[]).map((t) => CC.tiers[t].walk);
+    // The rail moved from 250 to END (52, section 7): each walk takes as long as before.
+    walks.forEach((w, k) => {
+      const before = (250 - PATRON_W - ENTER) / old[k]!;
+      const now = (END - PATRON_W - ENTER) / w;
+      expect(now).toBeCloseTo(before, 0);
+    });
+    // Tier I: no one reaches the rail within a shift.
+    expect((END - PATRON_W - ENTER) / walks[0]!).toBeGreaterThan(CC.tiers[1].clockSec);
   });
 });
 
