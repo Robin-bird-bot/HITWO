@@ -29,11 +29,13 @@ import { darkness } from '../../../minigames/dodge/attacks/monster';
 import {
   effectiveBox,
   hitShapes,
+  isDodgeFloor,
   joystickVector,
   keysToVector,
   newDodge,
   nextInLine,
   onIce,
+  onSand,
   slowed,
   result,
   step,
@@ -47,6 +49,7 @@ import {
 } from '../../../minigames/dodge/logic';
 import { dodgeLevelPick } from '../../../minigames/catalog';
 import { dodgeBot } from '../../../minigames/dodge/bot';
+import { sandCellRect } from '../../../minigames/dodge/sand';
 import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { TIER_LABELS, type MinigameHiker, type MinigameSettings } from '../../../minigames/types';
@@ -65,6 +68,18 @@ import { useDemoBot, useDemoMode } from '../demo';
 import styles from './Dodge.module.css';
 import { stripOrder } from '../quick/strip';
 import { HOT_FLOOR_PX, HOT_FLOOR_TILE } from '../shell/magma';
+
+/**
+ * The sand (52-gallery-dodge-biome-games-and-muffin.md, section 2): one
+ * seamless 32 × 32 tile (`tools/art/dec6/sand.py`), one tile pixel to a scene
+ * unit, in real color like the hot floor. TODO(wyatt): a greens version if
+ * the tan looks out of place.
+ */
+const SAND_TILE = art('sand.png');
+const SAND_PX = 32;
+
+/** The Floor pick, when it names a floor ('auto' leaves it to the animal). */
+const floorOf = (v: string) => (isDodgeFloor(v) ? { floor: v } : {});
 
 const D = BALANCE.minigames.dodge;
 const FIXED = 1 / 120;
@@ -122,10 +137,9 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
         sandbags: prepNumber(settings, 'prep.sandbags') > 0,
         antSlow: prepNumber(settings, 'prep.salt'),
         grip: prepNumber(settings, 'prep.grip') > 0,
-        // The floor (47, section 9.2): from the biome in a run, or the testing tab's Floor.
-        ...(['normal', 'ice', 'hot'].includes(pickOf(settings, 'floor'))
-          ? { floor: pickOf(settings, 'floor') as 'normal' | 'ice' | 'hot' }
-          : {}),
+        // The floor (47, section 9.2; sand: 52, section 2): from the biome in a
+        // run, or the testing tab's Floor.
+        ...floorOf(pickOf(settings, 'floor')),
         // The testing tab's Version (the Eagle only): Auto follows the level.
         eagleVersion: (EAGLE_VERSIONS as readonly string[]).includes(
           pickOf(settings, 'eagleVersion'),
@@ -268,6 +282,8 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
   const sliding = slideSpeed > 8 && onIce(game);
   // The hot floor (48, section 6.2): a turn's burst leaves a short trail of heat.
   const bursting = !!game.hot && game.time < (game.burstUntil ?? -1) && slideSpeed > 8;
+  // On sand (52, section 2): small puffs behind the sprite while it moves.
+  const puffing = slideSpeed > 4 && !onIce(game) && onSand(game);
   const recentHit = game.lastHit && game.time - game.lastHit.at < 0.7 ? game.lastHit : null;
   const beeFrame = Math.floor(game.time / D.bees.frameSec) % 2 === 0 ? 'bee-1.png' : 'bee-2.png';
   const ctx: DrawCtx = {
@@ -342,6 +358,27 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
           }}
         >
           <div className={styles.inside} style={{ left: -boxLeft, top: -boxTop }}>
+            {/* The sand's cells, where the box is now: they stretch with it. */}
+            {game.sand?.map((cell) => {
+              const r = sandCellRect(box, cell);
+              return (
+                <span
+                  key={cell}
+                  className={styles.sand}
+                  data-sand-cell={cell}
+                  style={{
+                    left: r.x,
+                    top: r.y,
+                    width: r.w,
+                    height: r.h,
+                    backgroundImage: `url(${SAND_TILE})`,
+                    backgroundSize: `${SAND_PX}px ${SAND_PX}px`,
+                    // One sheet of sand under the box, seen through each cell.
+                    backgroundPosition: `${boxLeft - r.x}px ${boxTop - r.y}px`,
+                  }}
+                />
+              );
+            })}
             <svg className={styles.svg} viewBox="0 0 320 240" aria-hidden="true">
               <PartsLayer parts={game.parts} layer="svg" ctx={ctx} />
             </svg>
@@ -359,6 +396,31 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
                   }}
                 />
               ))}
+            {puffing &&
+              Array.from({ length: D.sand.puffs }, (_, k) => {
+                // Each puff grows and fades as it drifts back; still ones under reduced motion.
+                const f = reduced
+                  ? (k + 1) / (D.sand.puffs + 1)
+                  : (game.time / D.sand.puffSec + k / D.sand.puffs) % 1;
+                const [d0, d1] = D.sand.puffDrift;
+                const [s0, s1] = D.sand.puffSize;
+                const back = d0 + (d1 - d0) * f;
+                const size = s0 + (s1 - s0) * f;
+                return (
+                  <span
+                    key={k}
+                    className={styles.puff}
+                    data-puff
+                    style={{
+                      left: game.pos.x - (game.vel.x / slideSpeed) * back - size / 2,
+                      top: game.pos.y + 5 - (game.vel.y / slideSpeed) * back - size / 2,
+                      width: size,
+                      height: size,
+                      opacity: 0.8 * (1 - f),
+                    }}
+                  />
+                );
+              })}
             {bursting &&
               [1, 2, 3, 4].map((k) => (
                 <span

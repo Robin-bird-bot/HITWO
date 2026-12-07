@@ -344,10 +344,11 @@ export const DODGE: MinigameInfo = {
         { id: 'normal', label: 'Normal' },
         { id: 'ice', label: 'Ice' },
         { id: 'hot', label: 'Hot' },
+        { id: 'sand', label: 'Sand' },
       ],
       default: 'auto',
-      // 47-opportunities-and-new-challenges.md, section 9.2.
-      hint: 'Auto: ice for the snow animals. In a run it follows the biome: ice in the Alpine and Glacier Fields, hot in the Lava Lands',
+      // 47-opportunities-and-new-challenges.md, section 9.2; sand: 52, section 2.
+      hint: 'Auto: ice for the snow animals. In a run it follows the biome: ice in the Alpine and Glacier Fields, hot in the Lava Lands, sand in the Painted Hills and High Desert',
     },
     {
       kind: 'pick',
