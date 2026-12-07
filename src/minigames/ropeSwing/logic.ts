@@ -100,6 +100,11 @@ export interface RopeSwingState {
   camX: number;
   /** When the hold that powers up the jump started (game time), or null when not holding. */
   chargeAt: number | null;
+  /**
+   * Whether Space, the mouse or the button is held down. A hold that started
+   * in the air starts the bar on the next grab (or back on the start ledge).
+   */
+  held: boolean;
   /** The wind now (units a second²), and when it next changes. */
   wind: number;
   gustUntil: number;
@@ -158,6 +163,9 @@ function startTurn(s: RopeSwingState): RopeSwingState {
     leftAt: -9,
     snapped: [],
     chargeAt: null,
+    held: false,
+    // Each hiker starts with the camera at the start.
+    camX: 0,
   };
 }
 
@@ -175,6 +183,7 @@ export function newRopeSwing(
     course: courseFor(options.tier, n, options.ropes === undefined),
     camX: 0,
     chargeAt: null,
+    held: false,
     stage: 'ledge',
     stageTime: 0,
     ...standing,
@@ -206,17 +215,29 @@ export function power(s: Pick<RopeSwingState, 'chargeAt' | 'time' | 'tier'>): nu
 const ready = (s: RopeSwingState): boolean =>
   !s.over && playing(s.turns) && (s.stage === 'ledge' || s.stage === 'hang');
 
-/** Pressed (Space, a click, the button): the power bar starts. */
+/**
+ * Pressed (Space, a click, the button): the power bar starts. Pressed in
+ * the air, it starts on the next grab (or back on the start ledge) instead.
+ */
 export function press(s: RopeSwingState): RopeSwingState {
-  if (!ready(s) || s.chargeAt !== null) return s;
-  return { ...s, chargeAt: s.time };
+  if (s.over || s.held) return s;
+  if (!ready(s) || s.chargeAt !== null) return { ...s, held: true };
+  return { ...s, held: true, chargeAt: s.time };
 }
 
 /** Let go: jump off the ledge, or let go of the rope, with the bar's power. */
 export function release(s: RopeSwingState): RopeSwingState {
-  if (!ready(s) || s.chargeAt === null) return s;
+  if (!ready(s) || s.chargeAt === null) return s.held ? { ...s, held: false } : s;
   const v = launch(s, power(s));
-  const out = { ...s, chargeAt: null, stage: 'flight' as const, stageTime: 0, vx: v.vx, vy: v.vy };
+  const out = {
+    ...s,
+    held: false,
+    chargeAt: null,
+    stage: 'flight' as const,
+    stageTime: 0,
+    vx: v.vx,
+    vy: v.vy,
+  };
   return s.stage === 'hang' ? { ...out, leftAt: s.time } : out;
 }
 
@@ -279,8 +300,14 @@ function done(s: RopeSwingState, how: 'across' | 'fell'): RopeSwingState {
 /** One step of flight: gravity and wind; a grab, a landing or a fall. */
 function fly(s: RopeSwingState, dt: number): RopeSwingState {
   const vy = s.vy + RW.gravity * dt;
-  const vx = s.vx + s.wind * dt;
-  const x = s.x + vx * dt;
+  let vx = s.vx + s.wind * dt;
+  let x = s.x + vx * dt;
+  // The far end of the course is a wall: a long jump drops onto the landing ledge.
+  const wall = s.course - RW.farWall;
+  if (x > wall) {
+    x = wall;
+    vx = Math.min(0, vx);
+  }
   const y = s.y + vy * dt;
   const next = { ...s, x, y, vx, vy };
   // A rope's end within reach (not the one just let go of, for a moment).
@@ -289,7 +316,14 @@ function fly(s: RopeSwingState, dt: number): RopeSwingState {
     if (s.snapped.includes(k)) continue;
     const e = ropeEnd(s.ropes[k]!, s.time);
     if (Math.hypot(e.x - x, e.y - y) <= RW.reach)
-      return { ...next, stage: 'hang', stageTime: 0, rope: k, x: e.x, y: e.y };
+      return {
+        ...next,
+        stage: 'hang',
+        stageTime: 0,
+        rope: k,
+        x: e.x,
+        y: e.y,
+      };
   }
   // Feet onto a ledge, coming down.
   const feetBefore = s.y + FEET;
@@ -297,9 +331,16 @@ function fly(s: RopeSwingState, dt: number): RopeSwingState {
   if (vy > 0 && feetBefore <= RW.ledgeY && feet >= RW.ledgeY) {
     if (x >= landX(s)) return done({ ...next, y: RW.ledgeY - FEET }, 'across');
     if (x <= RW.startEdge)
-      return { ...next, stage: 'ledge', stageTime: 0, ...standing, vx: 0, vy: 0 };
+      return {
+        ...next,
+        stage: 'ledge',
+        stageTime: 0,
+        ...standing,
+        vx: 0,
+        vy: 0,
+      };
   }
-  if (y > RW.riverY || x < -10 || x > s.course + 10) return done(next, 'fell');
+  if (y > RW.riverY || x < -10) return done(next, 'fell');
   return next;
 }
 
@@ -322,6 +363,8 @@ function step(s0: RopeSwingState, dt: number): RopeSwingState {
     s = { ...s, rng, wind: (nextFloat(rng) * 2 - 1) * most, gustUntil: s.time + span };
   }
   if (!playing(s.turns)) return s;
+  // Still held from before (pressed in the air, or before the turn began): the bar starts now.
+  if (s.held && s.chargeAt === null && ready(s)) s = { ...s, chargeAt: s.time };
   const t = s.stageTime + dt;
   switch (s.stage) {
     case 'ledge':

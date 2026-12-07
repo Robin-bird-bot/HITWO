@@ -123,9 +123,16 @@ export function RopeSwing({ settings, hikers, seed, onDone, still = false }: Puz
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
   // Hold to power up, let go to jump (a tap jumps with almost no power).
+  // One hop sound per jump, though a let-go can arrive twice (the button's
+  // pointer-up and pointer-leave) before the screen catches up.
+  const hopFor = useRef<number | null>(null);
   const down = () => setGame((s) => press(s));
   const up = () => {
-    if (release(game) !== game) mgSfx('bike.hop', { volume: 0.7 });
+    const jumps = game.stage !== 'flight' && release(game).stage === 'flight';
+    if (jumps && hopFor.current !== game.chargeAt) {
+      hopFor.current = game.chargeAt;
+      mgSfx('bike.hop', { volume: 0.7 });
+    }
     setGame((s) => release(s));
   };
   const act = (m: RopeSwingMove) => (m === 'down' ? down() : up());

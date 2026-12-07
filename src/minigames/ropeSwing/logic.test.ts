@@ -6,6 +6,8 @@ import {
   arc,
   arcShown,
   camTarget,
+  FEET,
+  landX,
   launch,
   newRopeSwing,
   power,
@@ -107,8 +109,71 @@ describe('Rope Swing', () => {
     s = release(s);
     expect(s.stage).toBe('flight');
     expect(s.chargeAt).toBeNull();
-    // In the air, a press does nothing.
-    expect(press(s)).toBe(s);
+    // In the air, a press doesn't start the bar…
+    const air = press(s);
+    expect(air.chargeAt).toBeNull();
+    expect(air.held).toBe(true);
+    // …and letting go there does nothing but let go.
+    expect(release(air).stage).toBe('flight');
+    expect(release(air).held).toBe(false);
+  });
+
+  it('a hold that started in the air starts the bar on the grab', () => {
+    let s = newRopeSwing({ tier: 1 }, ['a'], 2);
+    for (let k = 0; k < 600 && tryJump(s) !== 0; k++) s = tick(s, 1 / 60);
+    s = tap(s);
+    // Pressed mid-flight and kept held.
+    for (let k = 0; k < 6; k++) s = tick(s, 1 / 60);
+    s = press(s);
+    expect(s.stage).toBe('flight');
+    for (let k = 0; k < 120 && s.stage === 'flight'; k++) s = tick(s, 1 / 60);
+    expect(s.stage).toBe('hang');
+    s = tick(s, 1 / 60);
+    expect(s.chargeAt).not.toBeNull();
+    expect(power(tick(s, 0.2))).toBeGreaterThan(0);
+    // Letting go now jumps off the rope.
+    expect(release(s).stage).toBe('flight');
+    // A hold from before the turn began starts the bar when it does.
+    const early = press({ ...newRopeSwing({ tier: 1 }, ['a'], 2), stage: 'flight' as const });
+    const back = tick({ ...early, stage: 'ledge' as const }, 1 / 60);
+    expect(back.chargeAt).not.toBeNull();
+  });
+
+  it('a long jump past the landing ledge drops onto it: the course’s end is a wall', () => {
+    const s0 = newRopeSwing({ tier: 1 }, ['a'], 3);
+    const land = landX(s0);
+    // Flying fast over the ledge, high above it.
+    let s: RopeSwingState = {
+      ...s0,
+      stage: 'flight',
+      x: land + 10,
+      y: RW.ledgeY - FEET - 40,
+      vx: 400,
+      vy: -60,
+    };
+    for (let k = 0; k < 600 && s.stage === 'flight'; k++) {
+      s = tick(s, 1 / 60);
+      expect(s.x).toBeLessThanOrEqual(s.course - RW.farWall);
+    }
+    expect(s.stage).toBe('landed');
+    // Every full-power let-go from the last rope that flies on over the ledge lands on it.
+    let overs = 0;
+    for (const tier of TIERS) {
+      const base = newRopeSwing({ tier }, ['a'], tier);
+      const last = base.ropes.length - 1;
+      for (let t = 0; t < 2.5; t += 0.05) {
+        const on = hanging({ ...base, time: t, wind: 0 }, last);
+        let f = release({ ...on, chargeAt: t - RW.sweepSec[tier] / 2 });
+        let over = false;
+        for (let k = 0; k < 600 && f.stage === 'flight'; k++) {
+          f = tick({ ...f, wind: 0, gustUntil: Infinity }, 1 / 60);
+          if (f.vx > 0 && f.x >= landX(f) && f.y + FEET < RW.ledgeY) over = true;
+        }
+        if (over) expect(f.stage, `Tier ${tier} at ${t.toFixed(2)} s`).toBe('landed');
+        if (over) overs++;
+      }
+    }
+    expect(overs).toBeGreaterThan(20);
   });
 
   it('power adds to the launch, the way the hiker is going: off the ledge and off a rope', () => {
@@ -179,6 +244,14 @@ describe('Rope Swing', () => {
       h = tick(h, 1 / 60);
       expect(Math.abs(h.camX - camTarget(h))).toBeLessThan(RW.screen / 6);
     }
+  });
+
+  it('the next hiker starts with the camera at the start', () => {
+    let s = newRopeSwing({ tier: 3 }, ['a', 'b'], 9);
+    s = { ...s, stage: 'flight', x: s.course / 2, y: RW.riverY + 1, camX: s.course / 2 };
+    for (let k = 0; k < 600 && s.turns.at === 0; k++) s = tick(s, 1 / 60);
+    expect(s.turns.at).toBe(1);
+    expect(s.camX).toBeLessThan(1);
   });
 
   it('jumping at a bad moment falls in: the hiker fails and goes back', () => {

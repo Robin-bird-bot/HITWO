@@ -1,6 +1,7 @@
 /**
  * An on-screen button for a phone, over a game's scene (in scene units):
- * held (◀ ▶) or tapped (JUMP). Its press doesn't reach the scene below.
+ * held (◀ ▶) or tapped (JUMP). Its press and its let-go don't reach the scene
+ * below.
  */
 import ui from '../gpsUi.module.css';
 
@@ -27,7 +28,10 @@ export function Pad({
         e.stopPropagation();
         onDown();
       }}
-      onPointerUp={onUp}
+      onPointerUp={(e) => {
+        e.stopPropagation();
+        onUp?.();
+      }}
       onPointerLeave={onUp}
       style={{
         position: 'absolute',

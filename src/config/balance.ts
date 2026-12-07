@@ -6215,9 +6215,15 @@ export const BALANCE = {
       ropeGap: 62,
       /** TODO(wyatt): 52, section 5: the ropes are [1.5]× as far apart as they were. */
       gapTimes: 1.5,
-      /** The landing ledge starts this far past the last rope, and is at least `landRoom` wide (to the course's end). */
+      /**
+       * The landing ledge starts this far past the last rope, and is at least
+       * `landRoom` wide (to the course's end, where a wall `farWall` in stops
+       * a long jump so it drops onto the ledge).
+       * TODO(wyatt): 52, section 5: `landRoom` and `farWall` are Claude's.
+       */
       landPast: 34,
       landRoom: 60,
+      farWall: 6,
       /** The river: falling below this is a fall. */
       riverY: 190,
       /** The jump off the start ledge (units a second). */
