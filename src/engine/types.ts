@@ -965,6 +965,14 @@ export interface ScoreTally {
   injuries: number;
   /** The challenges already counted in `faced` ("section:tile"). */
   seen: string[];
+  /**
+   * Challenges beaten (54-difficulty-storm-and-food.md, section 7.1): each
+   * one once, when any hiker passes it. Black Diamond's board and the hike
+   * graph read it.
+   */
+  beaten: number;
+  /** The challenges already counted in `beaten` ("section:tile"). */
+  beatenSeen: string[];
   /** Counted only from when scoring arrived (an older save). */
   partial?: true;
 }

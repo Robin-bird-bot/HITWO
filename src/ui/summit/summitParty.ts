@@ -8,14 +8,17 @@
  * its Past Hikes record, so a past hike's end can play again.
  */
 import { DEFAULT_DIFFICULTY, DIFFICULTY } from '../../config/difficulty';
+import { biome } from '../../content/biomes';
 import { hikerColor } from '../../content/characters';
-import type { GameState } from '../../engine';
-import { fullLengthBonus } from '../../engine/score';
+import type { BiomeId, GameState } from '../../engine';
+import { runBiomes } from '../../engine/run';
+import { blackDiamondScore, fullLengthBonus, trailLength } from '../../engine/score';
 import type { Family } from '../../engine/types';
 import {
   pastHikerOf,
   peakOf,
   summitLookFor,
+  type PastBlackDiamond,
   type PastHike,
   type PastHiker,
   type SummitLookId,
@@ -92,10 +95,33 @@ export interface SummitView {
   fullLength?: boolean;
   day: number;
   party: PastHiker[];
+  /** A Black Diamond hike: its board shows these instead of letters (54, section 7.2). */
+  blackDiamond?: BlackDiamondView;
 }
 
-/** A hike's view, from its state (the day a debug sample's own). */
-export function summitViewOf(state: GameState, day = state.day): SummitView {
+/** Black Diamond's board: the counters, the trail and the pass's best before this hike. */
+export interface BlackDiamondView extends PastBlackDiamond {
+  /** The hike's biome names, one under each part of the trail line. */
+  labels: string[];
+}
+
+const biomeLabels = (biomes: readonly BiomeId[]): string[] =>
+  biomes.map((b) => biome(b).name.toUpperCase());
+
+/**
+ * A hike's view, from its state (the day a debug sample's own). A Black
+ * Diamond hike's board comes from its Past Hikes record when the pass has it
+ * (its BEST and NEW BEST); without one (a sandbox), just its counters.
+ */
+export function summitViewOf(
+  state: GameState,
+  day = state.day,
+  record?: PastBlackDiamond,
+): SummitView {
+  const bd =
+    state.difficulty === 'blackDiamond'
+      ? (record ?? { ...blackDiamondScore(state), of: trailLength(state) })
+      : null;
   return {
     look: summitLookFor(state),
     peak: peakOf(state),
@@ -103,6 +129,7 @@ export function summitViewOf(state: GameState, day = state.day): SummitView {
     ...(fullLengthBonus(state) ? { fullLength: true } : {}),
     day,
     party: state.hikers.map(pastHikerOf),
+    ...(bd ? { blackDiamond: { ...bd, labels: biomeLabels(runBiomes(state)) } } : {}),
   };
 }
 
@@ -115,6 +142,9 @@ export function summitViewOfHike(h: PastHike): SummitView {
     ...(h.fullLength ? { fullLength: true } : {}),
     day: h.day,
     party: h.party,
+    ...(h.blackDiamond
+      ? { blackDiamond: { ...h.blackDiamond, labels: biomeLabels(h.biomes) } }
+      : {}),
   };
 }
 
@@ -139,4 +169,31 @@ export function countUp(shown: string, u: number): string {
     const v = parseFloat(m) * smooth(clamp(u, 0, 1));
     return m.includes('.') ? v.toFixed(m.split('.')[1]!.length) : String(Math.round(v));
   });
+}
+
+/** A board row without a letter: Black Diamond's two plain rows. */
+export interface PlainRow {
+  id: string;
+  name: string;
+  shown: string;
+  letter: null;
+  penalty?: never;
+}
+
+/** Black Diamond's two plain rows (54-game-text.md, "Black Diamond's board"). */
+export const blackDiamondRows = (bd: BlackDiamondView): PlainRow[] => [
+  { id: 'beaten', name: 'Challenges beaten', shown: String(bd.beaten), letter: null },
+  { id: 'crafted', name: 'Items crafted', shown: String(bd.crafted), letter: null },
+];
+
+/**
+ * Black Diamond's stamp: BLACK DIAMOND SUMMIT in gold at the top, else
+ * NEW BEST when it beat the pass's best; none otherwise.
+ */
+export function blackDiamondStamp(
+  bd: BlackDiamondView,
+  abandoned: boolean,
+): { kind: 'summit' | 'best'; text: string } | null {
+  if (!abandoned) return { kind: 'summit', text: 'BLACK DIAMOND SUMMIT' };
+  return bd.newBest ? { kind: 'best', text: 'NEW BEST' } : null;
 }

@@ -79,6 +79,8 @@ export const freshScore = (): ScoreTally => ({
   crafted: 0,
   injuries: 0,
   seen: [],
+  beaten: 0,
+  beatenSeen: [],
 });
 
 const tallyOf = (state: GameState): ScoreTally => (state.score ??= freshScore());
@@ -98,6 +100,11 @@ export function scoreTry(state: GameState, passed: boolean): void {
   if (!t.seen.includes(key)) {
     t.seen.push(key);
     t.faced += 1;
+  }
+  // Beaten once, by the first hiker who passes it (54, section 7.1).
+  if (passed && !t.beatenSeen.includes(key)) {
+    t.beatenSeen.push(key);
+    t.beaten += 1;
   }
 }
 
@@ -320,4 +327,57 @@ export function hikeScore(state: GameState): ScoreCard & { partial: boolean; tra
   const trailRows = trailRowsOf(state, reachedSummit);
   const card = scoreHike(scoreInputs(state), scoreOptions(state, trailRows, reachedSummit));
   return { ...card, partial: !!state.score?.partial, trailRows };
+}
+
+// ------------------------------------------------------------- Black Diamond
+
+/** Black Diamond's three counters (54, section 7.1). */
+export interface BlackDiamondScore {
+  /** Rows climbed: every finished biome's rows, plus the highest row reached in this one. */
+  climbed: number;
+  /** Challenges beaten, each once. */
+  beaten: number;
+  /** Items crafted. */
+  crafted: number;
+}
+
+/** A biome's rows on this hike, from the trailhead to the checkpoint: its middle rows + 1. */
+export const rowsPerBiome = (state: Pick<GameState, 'sectionRows'>): number =>
+  state.sectionRows + 1;
+
+/** The whole trail in rows: a summit (24 on Black Diamond). */
+export const trailLength = (state: GameState): number =>
+  rowsPerBiome(state) * (lastSectionIndex(state) + 1);
+
+/**
+ * How far up the trail the hike got (54, section 7.1): each finished biome's
+ * rows, plus, in the biome it ended in, the highest row any hiker reached
+ * (visited tiles, or where they stand). A summit is the whole trail.
+ */
+export function blackDiamondScore(state: GameState): BlackDiamondScore {
+  const t = state.score ?? freshScore();
+  const per = rowsPerBiome(state);
+  let climbed: number;
+  if (state.summit) {
+    climbed = trailLength(state);
+  } else {
+    const visited = Object.values(state.section.tiles)
+      .filter((tile) => tile.visited)
+      .reduce((most, tile) => Math.max(most, tile.row), 0);
+    const here = Math.max(
+      visited,
+      ...state.hikers.map((h) => state.section.tiles[h.tileId]?.row ?? 0),
+    );
+    climbed = per * state.sectionIndex + Math.min(per, here);
+  }
+  return { climbed, beaten: t.beaten ?? 0, crafted: t.crafted };
+}
+
+/**
+ * Which of two Black Diamond tries went better (54, section 7.4): more rows
+ * climbed, then more challenges beaten, then more items crafted. Above 0
+ * when `a` is better.
+ */
+export function compareBlackDiamond(a: BlackDiamondScore, b: BlackDiamondScore): number {
+  return a.climbed - b.climbed || a.beaten - b.beaten || a.crafted - b.crafted;
 }

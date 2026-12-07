@@ -24,7 +24,10 @@ export function useGame(): GameState | null {
   return useSyncExternalStore(gameStore.subscribe, gameStore.getState);
 }
 
-/** The passes on this computer, re-rendering whenever they change. */
+/**
+ * The passes on this computer, re-rendering whenever they change. The same
+ * snapshot serves a server render (the end screen's tests render its safe board).
+ */
 export function usePasses(): PassSnapshot {
-  return useSyncExternalStore(passStore.subscribe, passStore.getSnapshot);
+  return useSyncExternalStore(passStore.subscribe, passStore.getSnapshot, passStore.getSnapshot);
 }

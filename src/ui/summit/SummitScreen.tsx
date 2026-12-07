@@ -26,18 +26,29 @@ import { sfx } from '../../audio/engine';
 import { useMusic } from '../../audio/useMusic';
 import { BALANCE } from '../../config/balance';
 import type { ScoreCard } from '../../engine/score';
+import { TrailLine } from '../levels/TrailLine';
 import type { PastHiker } from '../../store/pastHikes';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { recordCrash } from './crashRecord';
 import { SafeBoard } from './SafeBoard';
 import { summitClock, guardFrames } from './summitFrame';
-import { countUp, gradeKey, spriteOf, summitWords, type SummitView } from './summitParty';
+import {
+  blackDiamondRows,
+  blackDiamondStamp,
+  countUp,
+  gradeKey,
+  spriteOf,
+  summitWords,
+  type SummitView,
+} from './summitParty';
 import { useForceSafeBoard } from './summitPreview';
 import { createSummitScene, timelineFor, type SummitLook, type SummitScene } from './summitScene';
 import styles from './SummitScreen.module.css';
 
 const BALANCE_ROW = BALANCE.ui.summit.row;
+/** A Black Diamond summit's walked trail. */
+const GOLD = '#E9B44C';
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const smooth = (u: number) => u * u * (3 - 2 * u);
 
@@ -67,8 +78,12 @@ export function SummitScreen({
 }) {
   const reduced = useReducedMotion();
   const look: SummitLook = abandoned ? 'abandoned' : view.look;
-  const TL = useMemo(() => timelineFor(abandoned, card.rows.length), [abandoned, card.rows.length]);
-  const great = !abandoned && ['P+', 'P', 'A+', 'A'].includes(card.overall);
+  // Black Diamond's board (54, section 7.2): rows climbed and two plain rows, no letters.
+  const bd = view.blackDiamond;
+  const lines = useMemo(() => (bd ? blackDiamondRows(bd) : card.rows), [bd, card.rows]);
+  const stamp = bd ? blackDiamondStamp(bd, abandoned) : null;
+  const TL = useMemo(() => timelineFor(abandoned, lines.length), [abandoned, lines.length]);
+  const great = bd ? !abandoned : !abandoned && ['P+', 'P', 'A+', 'A'].includes(card.overall);
   const { title, sub, difficulty } = summitWords(view, abandoned);
   /** Even the end state failed to show: the safe board instead. */
   const [failed, setFailed] = useState(false);
@@ -85,6 +100,9 @@ export function SummitScreen({
   const overallRef = useRef<HTMLDivElement>(null);
   /** The full-length bonus's line (54, section 3.2): it shows with the overall. */
   const bonusRef = useRef<HTMLDivElement>(null);
+  /** Black Diamond's big number, and its NEW BEST or BLACK DIAMOND SUMMIT stamp. */
+  const climbedRef = useRef<HTMLSpanElement>(null);
+  const stampRef = useRef<HTMLDivElement>(null);
   const partyRef = useRef<HTMLDivElement>(null);
   const buttonsRef = useRef<HTMLDivElement>(null);
   const skipRef = useRef<HTMLDivElement>(null);
@@ -139,8 +157,14 @@ export function SummitScreen({
         boardRef.current.style.transform = `translateY(${(1 - bu) * 60}px)`;
       }
       if (t > TL.top) play('flag', 'score.flag');
+      // Black Diamond: the rows climbed count up as the board arrives.
+      if (bd && climbedRef.current) {
+        const cu = clamp((t - TL.board - 0.2) / BALANCE_ROW.count, 0, 1);
+        climbedRef.current.textContent = String(Math.round(bd.climbed * smooth(cu)));
+        if (cu > 0) play('climbed', 'score.count');
+      }
       // Each row: its name types out, its number counts up, its letter stamps in.
-      card.rows.forEach((row, i) => {
+      lines.forEach((row, i) => {
         const el = rows[i];
         if (!el) return;
         const t0 = TL.rows + i * TL.rowGap;
@@ -183,6 +207,11 @@ export function SummitScreen({
           played.add('shake');
         }
       }
+      if (stampRef.current) {
+        const on = t >= TL.overall + 0.25;
+        stampRef.current.toggleAttribute('data-on', on);
+        if (on) play('stamp', 'score.stampP');
+      }
       if (great && !reduced && t > TL.overall + 0.1) play('fireworks', 'score.fireworks');
       if (partyRef.current)
         partyRef.current.style.opacity = String(clamp((t - TL.party) / 0.6, 0, 1));
@@ -212,7 +241,8 @@ export function SummitScreen({
         look,
         party: view.party.map(spriteOf),
         timeline: TL,
-        fireworks: great && !reduced ? (card.overall.startsWith('P') ? 'holo' : 'gold') : null,
+        fireworks:
+          great && !reduced ? (!bd && card.overall.startsWith('P') ? 'holo' : 'gold') : null,
       });
     } catch (error) {
       guard.crash(error);
@@ -264,6 +294,7 @@ export function SummitScreen({
     return (
       <SafeBoard
         card={card}
+        blackDiamond={bd}
         abandoned={abandoned}
         title={title}
         sub={sub}
@@ -301,8 +332,35 @@ export function SummitScreen({
       <div ref={subRef} className={styles.sub}>
         {sub}
       </div>
-      <div ref={boardRef} className={styles.board}>
-        {card.rows.map((row) => (
+      <div ref={boardRef} className={styles.board} data-black-diamond={bd ? '' : undefined}>
+        {bd && (
+          <>
+            {stamp && (
+              <div ref={stampRef} className={styles.bdStamp} data-kind={stamp.kind}>
+                {stamp.text}
+              </div>
+            )}
+            <div className={styles.bdTop}>
+              <span ref={climbedRef} className={styles.bdNum} aria-label={String(bd.climbed)}>
+                {bd.climbed}
+              </span>
+              <span className={styles.bdLab}>ROWS CLIMBED</span>
+            </div>
+            <div className={styles.bdLine}>
+              <TrailLine
+                tone="dark"
+                width={760}
+                height={96}
+                climbed={bd.climbed}
+                of={bd.of}
+                labels={bd.labels}
+                best={bd.best}
+                {...(abandoned ? {} : { walked: GOLD })}
+              />
+            </div>
+          </>
+        )}
+        {lines.map((row) => (
           <div key={row.id} className={styles.row} data-row>
             <div className={styles.name}>
               <span data-name aria-hidden="true" />
@@ -319,25 +377,32 @@ export function SummitScreen({
             </div>
           </div>
         ))}
-        {card.bonus ? (
+        {!bd && card.bonus ? (
           <div ref={bonusRef} className={styles.bonus}>
             FULL LENGTH +{Math.round(card.bonus)}
           </div>
         ) : null}
-        <div ref={overallRef} className={styles.overall}>
-          <div className={styles.overallLabel}>
-            {abandoned ? 'FINAL GRADE' : 'OVERALL'}
-            <small>ON {difficulty}</small>
+        {bd ? (
+          // No grades: where the overall sits, the level (54, section 7.2).
+          <div ref={overallRef} className={`${styles.overall} ${styles.bdOn}`}>
+            ◆ ON BLACK DIAMOND
           </div>
-          <div
-            className={`${styles.grade} ${styles.big}`}
-            data-grade
-            data-letter={gradeKey(abandoned ? 'F' : card.overall)}
-            aria-label={`Overall: ${card.overall}`}
-          >
-            {card.overall}
+        ) : (
+          <div ref={overallRef} className={styles.overall}>
+            <div className={styles.overallLabel}>
+              {abandoned ? 'FINAL GRADE' : 'OVERALL'}
+              <small>ON {difficulty}</small>
+            </div>
+            <div
+              className={`${styles.grade} ${styles.big}`}
+              data-grade
+              data-letter={gradeKey(abandoned ? 'F' : card.overall)}
+              aria-label={`Overall: ${card.overall}`}
+            >
+              {card.overall}
+            </div>
           </div>
-        </div>
+        )}
         {partial && <p className={styles.partial}>Counted from when scoring arrived</p>}
       </div>
       <div ref={partyRef} className={styles.party}>

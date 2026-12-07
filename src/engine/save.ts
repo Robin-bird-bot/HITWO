@@ -46,7 +46,7 @@ import {
   readDifficulty,
 } from '../config/difficulty';
 
-export const SAVE_VERSION = 50;
+export const SAVE_VERSION = 51;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -274,7 +274,21 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // on How Hard? before this (Hard, Black Diamond) gets its storm behind the
   // trailhead.
   49: (save) => addStorm(save),
+  // Dec 7, part 2 (54, section 7.1): challenges beaten, each once. An older
+  // hike starts counting now, at 0.
+  50: (save) => addBeaten(save),
 };
+
+/** A save from before `beaten`: it starts at 0. */
+export function addBeaten(save: SaveData): SaveData {
+  const state = save as unknown as GameState;
+  const t = state.score;
+  if (isRecord(t)) {
+    if (!isNumber(t.beaten)) t.beaten = 0;
+    if (!Array.isArray(t.beatenSeen)) t.beatenSeen = [];
+  }
+  return save;
+}
 
 /** A save from before the Storm: Lost 0, and a storm where the hike's rule gives one. */
 export function addStorm(save: SaveData): SaveData {

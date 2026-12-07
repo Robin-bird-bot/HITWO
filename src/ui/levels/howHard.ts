@@ -174,3 +174,17 @@ export const blackDiamondRows = (): number => 3 * (levelFacts('blackDiamond').ti
 
 /** No tries yet: the tracker reads "—". */
 export const NO_TRIES: BlackDiamondTracker = { best: null, tries: 0, ends: [] };
+
+/**
+ * The tracker from the pass's record (section 5.4): the best try, the tries,
+ * and ✕ marks where the other recent tries ended. Tries that ended as far as
+ * the best are left out: their ✕ would sit under its flag.
+ */
+export function trackerOf(
+  record: Pick<PassRecord, 'bestBlackDiamond' | 'blackDiamondTries' | 'blackDiamondEnds'>,
+): BlackDiamondTracker {
+  const best = record.bestBlackDiamond;
+  if (!best || record.blackDiamondTries <= 0) return NO_TRIES;
+  const ends = record.blackDiamondEnds.filter((n) => n !== best.climbed);
+  return { best, tries: record.blackDiamondTries, ends };
+}
