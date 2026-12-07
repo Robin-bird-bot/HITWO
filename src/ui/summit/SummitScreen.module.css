@@ -432,6 +432,12 @@
   background: #b9b2cf;
 }
 
+/* 📈 HOW THE HIKE WENT (54, section 9.2): beside the way on, a size smaller. */
+.buttons button.graph {
+  font-size: 20px;
+  letter-spacing: 2px;
+}
+
 .buttons button:hover {
   transform: translateY(-2px);
 }

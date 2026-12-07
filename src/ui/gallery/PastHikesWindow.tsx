@@ -20,6 +20,8 @@ import { browserStorage } from '../../store/autosave';
 import type { TrailPass } from '../../store/passes';
 import { HISTORY_KEY, olderHikes, type PastHike } from '../../store/pastHikes';
 import { HikerPortrait } from '../hikers/HikerPortrait';
+import { HikeGraphWindow } from '../hikeGraph/HikeGraphWindow';
+import { GRAPH_WORDS } from '../hikeGraph/graphWords';
 import { ParchWindow } from '../parchment/ParchWindow';
 import { SafeBoard } from '../summit/SafeBoard';
 import { SummitBoundary } from '../summit/SummitBoundary';
@@ -75,12 +77,14 @@ export function PastHikesWindow({
   const all = useMemo(() => [...hikes, ...older], [hikes, older]);
   const [at, setAt] = useState(0);
   const [watching, setWatching] = useState<PastHike | null>(null);
+  /** The hike whose graph is open (54, section 9.2). */
+  const [graphOf, setGraphOf] = useState<PastHike | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const picked = all[Math.min(at, all.length - 1)];
 
-  // ↑ ↓ pick a row (not while the end screen plays).
+  // ↑ ↓ pick a row (not while the end screen plays or the graph is open).
   useEffect(() => {
-    if (watching) return;
+    if (watching || graphOf) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
       e.preventDefault();
@@ -88,7 +92,7 @@ export function PastHikesWindow({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [watching, all.length]);
+  }, [watching, graphOf, all.length]);
   // The picked row scrolls into view.
   useEffect(() => {
     list.current?.querySelector('[data-on]')?.scrollIntoView?.({ block: 'nearest' });
@@ -144,7 +148,7 @@ export function PastHikesWindow({
         kickerColor="#B5533C"
         title="Past Hikes"
         box={BOX}
-        holdEscape={!!watching}
+        holdEscape={!!watching || !!graphOf}
         onEscape={onBack}
         onClose={onClose}
       >
@@ -163,11 +167,25 @@ export function PastHikesWindow({
                 </>
               )}
             </div>
-            {picked && <Board hike={picked} onWatch={() => setWatching(picked)} />}
+            {picked && (
+              <Board
+                hike={picked}
+                onWatch={() => setWatching(picked)}
+                onGraph={() => setGraphOf(picked)}
+              />
+            )}
           </div>
         )}
       </ParchWindow>
       {watching && <Replay hike={watching} onBack={() => setWatching(null)} />}
+      {graphOf?.history?.length ? (
+        <HikeGraphWindow
+          history={graphOf.history}
+          party={graphOf.party}
+          ended={graphOf.ended}
+          onClose={() => setGraphOf(null)}
+        />
+      ) : null}
     </>
   );
 }
@@ -251,7 +269,16 @@ function BlackDiamondBoard({ bd, summit }: { bd: BlackDiamondView; summit: boole
 }
 
 /** The picked hike's board, in the summit board's look. */
-function Board({ hike, onWatch }: { hike: PastHike; onWatch(): void }) {
+function Board({
+  hike,
+  onWatch,
+  onGraph,
+}: {
+  hike: PastHike;
+  onWatch(): void;
+  /** How the Hike Went: only for a hike that kept its history. */
+  onGraph(): void;
+}) {
   const bd = summitViewOfHike(hike).blackDiamond;
   return (
     <div className={styles.board} data-past-board={hike.seed}>
@@ -260,11 +287,18 @@ function Board({ hike, onWatch }: { hike: PastHike; onWatch(): void }) {
       {bd ? <BlackDiamondBoard bd={bd} summit={hike.summit} /> : <LetterBoard hike={hike} />}
       <div className={styles.note}>
         <span>Saved the moment the hike ended.</span>
-        {canWatch(hike) && (
-          <button type="button" className={styles.watch} onClick={onWatch}>
-            {watchLabel(hike)}
-          </button>
-        )}
+        <span className={styles.acts}>
+          {!!hike.history?.length && (
+            <button type="button" className={styles.watch} data-graph-button="" onClick={onGraph}>
+              {GRAPH_WORDS.button}
+            </button>
+          )}
+          {canWatch(hike) && (
+            <button type="button" className={styles.watch} onClick={onWatch}>
+              {watchLabel(hike)}
+            </button>
+          )}
+        </span>
       </div>
     </div>
   );

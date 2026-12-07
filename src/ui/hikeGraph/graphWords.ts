@@ -1,0 +1,84 @@
+/**
+ * How the Hike Went's words (54-game-text.md, "How the Hike Went" and "Past
+ * Hikes"), used exactly.
+ */
+import type { Phase } from '../../engine/types';
+
+/** The graph's tabs, in their row's order. */
+export type TabId =
+  'energy' | 'appetite' | 'morale' | 'injuries' | 'resources' | 'caps' | 'passed' | 'crafted';
+
+export const TAB_IDS: readonly TabId[] = [
+  'energy',
+  'appetite',
+  'morale',
+  'injuries',
+  'resources',
+  'caps',
+  'passed',
+  'crafted',
+];
+
+/** A tab's chip. */
+export const TAB_LABEL: Readonly<Record<TabId, string>> = {
+  energy: 'ENERGY',
+  appetite: 'APPETITE',
+  morale: 'MORALE',
+  injuries: 'INJURIES',
+  resources: 'RESOURCES HELD',
+  caps: 'CAPS',
+  passed: 'CHALLENGES PASSED',
+  crafted: 'ITEMS CRAFTED',
+};
+
+/** A tab's value in the tooltip: `EN 6`, `CAPS 9`. */
+export const TAB_SHORT: Readonly<Record<TabId, string>> = {
+  energy: 'EN',
+  appetite: 'AP',
+  morale: 'MO',
+  injuries: 'INJ',
+  resources: 'RES',
+  caps: 'CAPS',
+  passed: 'PASSED',
+  crafted: 'CRAFTED',
+};
+
+export const GRAPH_WORDS = {
+  title: 'How the Hike Went',
+  /** The button on the end screens and Past Hikes' board. */
+  button: '📈 HOW THE HIKE WENT',
+  hint: 'Open up to 4 to compare them. Click a hiker to hide or show them.',
+  /** CAPS' one line. */
+  party: 'PARTY',
+  showTable: '▦ Show as a table',
+  showGraph: '📈 Show as a graph',
+} as const;
+
+const PHASE_WORD: Readonly<Record<Phase, string>> = {
+  morning: 'MORNING',
+  afternoon: 'AFTERNOON',
+  night: 'NIGHT',
+};
+
+/** The axis's phase ticks under each day. */
+export const PHASE_TICK: Readonly<Record<Phase, string>> = {
+  morning: 'M',
+  afternoon: 'A',
+  night: 'N',
+};
+
+/** `DAY 4 · AFTERNOON`. */
+export const phaseTitle = (day: number, phase: Phase): string =>
+  `DAY ${day} · ${PHASE_WORD[phase]}`;
+
+export const dayLabel = (day: number): string => `DAY ${day}`;
+export const biomeLabel = (n: number): string => `BIOME ${n}`;
+
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+/** The kicker: `PAST HIKES · DEC 7` (the hike's end, in local time). */
+export function graphKicker(ended: string): string {
+  const d = new Date(ended);
+  if (Number.isNaN(d.getTime())) return 'PAST HIKES';
+  return `PAST HIKES · ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
