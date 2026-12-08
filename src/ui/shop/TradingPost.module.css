@@ -331,3 +331,38 @@
     transform: translateY(var(--ty)) scale(0.8);
   }
 }
+
+.flyN {
+  position: absolute;
+  left: 40px;
+  top: 6px;
+  font: 400 24px/1 var(--font-slab);
+  color: #fff6e4;
+  text-shadow:
+    0 3px 0 #2b2520,
+    0 0 10px rgba(255, 214, 120, 0.8);
+  white-space: nowrap;
+}
+
+/*
+ * A pack opening over the Trading Post (55, section 14): its own things step
+ * aside, and the wallet comes back for the end, when a repeat's reward flies
+ * to it.
+ */
+.screen[data-opening] > .head,
+.screen[data-opening] > .tabs,
+.screen[data-opening] > .hikers,
+.screen[data-opening] > .pane,
+.screen[data-opening] .exit {
+  visibility: hidden;
+}
+
+.screen[data-opening] > .topRight {
+  z-index: 26;
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+
+.screen[data-opening='end'] > .topRight {
+  opacity: 1;
+}

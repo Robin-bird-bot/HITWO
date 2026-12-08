@@ -200,11 +200,31 @@ export interface PassStyle {
   cover?: string;
 }
 
-/** A pack bought but not opened yet (55, section 11.3); a bundle keeps its packs in `inside`. */
+/**
+ * A pack's cards, drawn when it's ripped and kept on it until a hiker is
+ * chosen, so closing it halfway never draws again (55, section 14).
+ */
+export interface SavedDraw {
+  /** In a bundle: which of its packs this is (it has left `inside`). */
+  pack?: PackId;
+  /** A typed pack's type (a Random type is picked when it's drawn). */
+  type?: string;
+  /** The hikers, in their places. */
+  cards: string[];
+}
+
+/**
+ * A pack bought but not opened yet (55, section 11.3); a bundle keeps its
+ * packs in `inside`, picked when it's first opened.
+ */
 export interface UnopenedPack {
   pack: PackId;
   type?: string;
   inside?: PackId[];
+  /** Ripped, with its cards drawn, and no hiker chosen yet. */
+  draw?: SavedDraw;
+  /** A bundle's packs already opened, and who was kept from each. */
+  done?: { pack: PackId; kept: string[] }[];
 }
 
 export interface TrailPass {
@@ -474,14 +494,38 @@ function readUnopened(v: unknown): UnopenedPack[] {
     const type = str(u.type);
     // A bundle's packs, repeats kept (a Booster Box can hold two of one).
     const inside = Array.isArray(u.inside) ? u.inside.filter(isPackId) : null;
+    const draw = readDraw(u.draw);
+    const done = Array.isArray(u.done)
+      ? u.done.flatMap((d): { pack: PackId; kept: string[] }[] =>
+          isRecord(d) && isPackId(d.pack) ? [{ pack: d.pack, kept: strings(d.kept) }] : [],
+        )
+      : null;
     return [
       {
         pack: u.pack,
         ...(type ? { type } : {}),
         ...(inside ? { inside } : {}),
+        ...(draw ? { draw } : {}),
+        ...(done?.length ? { done } : {}),
       },
     ];
   });
+}
+
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string' && s !== '') : [];
+
+/** A ripped pack's cards, read leniently: none without any cards. */
+function readDraw(v: unknown): SavedDraw | null {
+  if (!isRecord(v)) return null;
+  const cards = strings(v.cards);
+  if (!cards.length) return null;
+  const type = str(v.type);
+  return {
+    ...(isPackId(v.pack) ? { pack: v.pack } : {}),
+    ...(type ? { type } : {}),
+    cards,
+  };
 }
 
 /** A count for each hiker, read leniently: whole, and only the ones above 0. */

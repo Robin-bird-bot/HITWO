@@ -66,7 +66,7 @@ interface Drop {
 }
 
 export function VendingMachine({ onOpen }: { onOpen?(index: number): void }) {
-  const { pass, buy, asking, flyKey } = useShop();
+  const { pass, buy, asking, flyKey, opening } = useShop();
   const reduced = useReducedMotion();
   const [pad, setPad] = useState<Keypad>({ pick: { row: 0, col: 0 }, letter: null });
   /** Each Choice pack's picked type. */
@@ -102,16 +102,16 @@ export function VendingMachine({ onOpen }: { onOpen?(index: number): void }) {
   };
 
   // The keyboard: arrows move, a row's letter then a number picks, Backspace
-  // clears the letter, Enter is BUY. Not while the confirm asks.
-  const live = useRef({ pad, asking, canBuy: !block && !drop });
+  // clears the letter, Enter is BUY. Not while the confirm asks or a pack opens.
+  const live = useRef({ pad, asking, opening, canBuy: !block && !drop });
   useEffect(() => {
-    live.current = { pad, asking, canBuy: !block && !drop };
+    live.current = { pad, asking, opening, canBuy: !block && !drop };
   });
   const buyRef = useRef<() => void>(() => {});
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
-      if (live.current.asking) return;
+      if (live.current.asking || live.current.opening !== null) return;
       const t = e.target as HTMLElement | null;
       if (t?.closest?.('input, textarea, [role="radiogroup"], [role="tablist"]')) return;
       const cur = live.current.pad;

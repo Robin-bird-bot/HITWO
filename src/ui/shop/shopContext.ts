@@ -23,6 +23,9 @@ export interface Purchase {
   key?: KeyKind;
 }
 
+/** The wallet's four chips (10.3). */
+export type WalletChip = 'gold-caps' | 'prism-caps' | 'gold-keys' | 'prism-keys';
+
 export interface ShopApi {
   pass: TrailPass;
   /** Asks to buy: the confirm opens. */
@@ -33,6 +36,14 @@ export interface ShopApi {
   answer(cost: Cost | null): void;
   /** A bought key flies from this element to its wallet chip, which counts it as it lands. */
   flyKey(kind: KeyKind, from: Element): void;
+  /** The wallet holds back this much of a chip until it lands (`fly`): a repeat's reward (14). */
+  hold(chip: WalletChip, n: number): void;
+  /** `n` of a chip's things fly from this element to the chip, which counts them as they land. */
+  fly(chip: WalletChip, n: number, from: Element): void;
+  /** The tray's pack (`pass.unopened[index]`) being opened over the Trading Post (14), or null. */
+  opening: number | null;
+  /** Opens the tray's pack at `index` (14). */
+  openPack(index: number): void;
 }
 
 export const ShopContext = createContext<ShopApi | null>(null);

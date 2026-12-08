@@ -22,7 +22,7 @@ import {
   type ComponentType,
   type CSSProperties,
 } from 'react';
-import { sfx } from '../../audio/engine';
+import { audio, sfx } from '../../audio/engine';
 import type { KeyKind } from '../../content/packs';
 import { passStore } from '../app/gameStore';
 import { useReducedMotion } from '../app/useReducedMotion';
@@ -33,10 +33,12 @@ import { Key } from '../parchment/Key';
 import type { TrailPass } from '../../store/passes';
 import type { Cost } from '../../store/shop';
 import { BuyConfirm } from './BuyConfirm';
+import { OPENING_SOUNDS } from './opening/openingSounds';
+import { PackOpening, type OpeningPhase } from './opening/PackOpening';
 import { CardArtPane } from './cardArt/CardArtPane';
 import { CosmeticsPane } from './cosmetics/CosmeticsPane';
 import { PacksPane } from './packs/PacksPane';
-import { ShopContext, type Purchase, type ShopApi } from './shopContext';
+import { ShopContext, type Purchase, type ShopApi, type WalletChip } from './shopContext';
 import {
   capsEarnedLine,
   completeLine,
@@ -67,11 +69,20 @@ const TAB_ICON: Record<ShopTab, MenuIconName> = {
 
 const count = (n: number) => n.toLocaleString('en-US');
 
-const NO_KEYS: Record<KeyKind, number> = { gold: 0, prism: 0 };
+const NO_HELD: Record<WalletChip, number> = {
+  'gold-caps': 0,
+  'prism-caps': 0,
+  'gold-keys': 0,
+  'prism-keys': 0,
+};
 
-interface KeyFlight {
+const keysChip = (kind: KeyKind): WalletChip => (kind === 'gold' ? 'gold-keys' : 'prism-keys');
+
+/** Something flying to its wallet chip: a bought key, a repeat's reward. */
+interface Flight {
   id: number;
-  kind: KeyKind;
+  chip: WalletChip;
+  n: number;
   from: { x: number; y: number };
   to: { x: number; y: number };
 }
@@ -90,14 +101,28 @@ export function TradingPost({
   const [asking, setAsking] = useState<Purchase | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
-  /** Keys bought and still on their way to the wallet (the chip counts them as they land). */
-  const [held, setHeld] = useState<Record<KeyKind, number>>(NO_KEYS);
-  const [flights, setFlights] = useState<KeyFlight[]>([]);
+  /** Keys and caps on their way to the wallet (each chip counts them as they land). */
+  const [held, setHeld] = useState<Record<WalletChip, number>>(NO_HELD);
+  const [flights, setFlights] = useState<Flight[]>([]);
+  /** The tray's pack being opened (14), and how far along it is. */
+  const [opening, setOpening] = useState<number | null>(null);
+  const [phase, setPhase] = useState<OpeningPhase>('pack');
+  const closeOpening = useCallback(() => {
+    setOpening(null);
+    setPhase('pack');
+    setHeld(NO_HELD);
+    setFlights([]);
+  }, []);
 
-  // Esc: CANCEL while the confirm is up, else EXIT.
-  const esc = useRef({ asking, onExit });
+  // Opening a pack's sounds are fetched and decoded now, so none waits on a download (14.1).
   useEffect(() => {
-    esc.current = { asking, onExit };
+    void audio.preload(OPENING_SOUNDS);
+  }, []);
+
+  // Esc: CANCEL while the confirm is up, closes a pack being opened (it's kept), else EXIT.
+  const esc = useRef({ asking, onExit, opening, closeOpening });
+  useEffect(() => {
+    esc.current = { asking, onExit, opening, closeOpening };
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -106,11 +131,20 @@ export function TradingPost({
       if (esc.current.asking) {
         sfx('ui.cancel');
         setAsking(null);
+      } else if (esc.current.opening !== null) {
+        sfx('ui.cancel');
+        esc.current.closeOpening();
       } else esc.current.onExit();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  const hold = useCallback((chip: WalletChip, n: number) => {
+    if (n > 0) setHeld((h) => ({ ...h, [chip]: h[chip] + n }));
+  }, []);
+  const release = (chip: WalletChip, n: number) =>
+    setHeld((h) => ({ ...h, [chip]: Math.max(0, h[chip] - n) }));
 
   const bought = (p: Purchase, cost: Cost) => {
     const ok = passStore.spend(pass.id, cost, p.give);
@@ -120,7 +154,7 @@ export function TradingPost({
       return;
     }
     sfx('station.buy');
-    if (p.key && !reduced) setHeld((h) => ({ ...h, [p.key!]: h[p.key!] + 1 }));
+    if (p.key && !reduced) hold(keysChip(p.key), 1);
     p.onBought?.(cost);
   };
   const live = useRef({ bought });
@@ -128,14 +162,15 @@ export function TradingPost({
     live.current = { bought };
   });
 
-  /** A key's flight: from `from` to its wallet chip, in stage pixels. */
+  /** A flight: from `from` to its wallet chip, in stage pixels. */
   const flightIds = useRef(0);
-  const flyKey = useCallback(
-    (kind: KeyKind, from: Element) => {
+  const fly = useCallback(
+    (chipId: WalletChip, n: number, from: Element) => {
+      if (n <= 0) return;
       const root = rootRef.current;
-      const chip = root?.querySelector(`[data-wallet="${kind}-keys"]`);
+      const chip = root?.querySelector(`[data-wallet="${chipId}"]`);
       if (!root || !chip || reduced) {
-        setHeld((h) => ({ ...h, [kind]: Math.max(0, h[kind] - 1) }));
+        release(chipId, n);
         return;
       }
       const box = root.getBoundingClientRect();
@@ -149,7 +184,8 @@ export function TradingPost({
         ...f,
         {
           id,
-          kind,
+          chip: chipId,
+          n,
           from: mid(from.getBoundingClientRect()),
           to: mid(chip.getBoundingClientRect()),
         },
@@ -157,10 +193,11 @@ export function TradingPost({
     },
     [reduced],
   );
-  const landed = (f: KeyFlight) => {
+  const flyKey = useCallback((kind: KeyKind, from: Element) => fly(keysChip(kind), 1, from), [fly]);
+  const landed = (f: Flight) => {
     setFlights((all) => all.filter((x) => x.id !== f.id));
-    setHeld((h) => ({ ...h, [f.kind]: Math.max(0, h[f.kind] - 1) }));
-    sfx('infoboard.clink');
+    release(f.chip, f.n);
+    sfx(f.chip.endsWith('keys') ? 'infoboard.clink' : 'res.caps');
   };
 
   const api: ShopApi = useMemo(
@@ -174,14 +211,21 @@ export function TradingPost({
         else setAsking(null);
       },
       flyKey,
+      hold,
+      fly,
+      opening,
+      openPack: (index) => {
+        setOpening(index);
+        setPhase('pack');
+      },
     }),
-    [pass, asking, flyKey],
+    [pass, asking, flyKey, hold, fly, opening],
   );
 
   const showTab = (t: ShopTab) => {
     setTab(t);
     // A tab change ends the machine's drop: whatever was held lands at once.
-    setHeld(NO_KEYS);
+    setHeld(NO_HELD);
     setFlights([]);
   };
 
@@ -189,7 +233,13 @@ export function TradingPost({
   const Pane = PANES[tab];
   return (
     <ShopContext.Provider value={api}>
-      <div ref={rootRef} className={styles.screen} data-trading-post="" data-tab={tab}>
+      <div
+        ref={rootRef}
+        className={styles.screen}
+        data-trading-post=""
+        data-tab={tab}
+        data-opening={opening !== null ? phase : undefined}
+      >
         <header className={styles.head}>
           <p className={styles.kicker}>{shopKicker(pass.name)}</p>
           <h1 className={styles.title}>{SHOP_TITLE}</h1>
@@ -247,10 +297,25 @@ export function TradingPost({
             }
           >
             <span className={styles.flyY} onAnimationEnd={() => landed(f)}>
-              <Key kind={f.kind} size={46} />
+              {f.chip.endsWith('keys') ? (
+                <Key kind={f.chip.startsWith('gold') ? 'gold' : 'prism'} size={46} />
+              ) : (
+                <Cap kind={f.chip.startsWith('gold') ? 'gold' : 'prism'} size={46} />
+              )}
+              {f.n > 1 && <b className={styles.flyN}>+{count(f.n)}</b>}
             </span>
           </span>
         ))}
+
+        {opening !== null && (
+          <PackOpening
+            key={opening}
+            pass={pass}
+            index={opening}
+            onPhase={setPhase}
+            onClose={closeOpening}
+          />
+        )}
 
         {asking && !asking.inPlace && (
           <div className={styles.confirmLayer}>
@@ -268,30 +333,30 @@ export function TradingPost({
 }
 
 /** The four chips: golden caps, prismatic caps, golden keys, prismatic keys (less any still flying). */
-function Wallet({ pass, held }: { pass: TrailPass; held: Record<KeyKind, number> }) {
+function Wallet({ pass, held }: { pass: TrailPass; held: Record<WalletChip, number> }) {
   const chips = [
     {
       key: 'gold-caps',
       icon: <Cap kind="gold" size={32} />,
-      n: pass.caps.gold,
+      n: Math.max(0, pass.caps.gold - held['gold-caps']),
       label: 'golden caps',
     },
     {
       key: 'prism-caps',
       icon: <Cap kind="prism" size={32} />,
-      n: pass.caps.prism,
+      n: Math.max(0, pass.caps.prism - held['prism-caps']),
       label: 'prismatic caps',
     },
     {
       key: 'gold-keys',
       icon: <Key kind="gold" size={32} />,
-      n: Math.max(0, pass.keys.gold - held.gold),
+      n: Math.max(0, pass.keys.gold - held['gold-keys']),
       label: 'golden keys',
     },
     {
       key: 'prism-keys',
       icon: <Key kind="prism" size={32} />,
-      n: Math.max(0, pass.keys.prism - held.prism),
+      n: Math.max(0, pass.keys.prism - held['prism-keys']),
       label: 'prismatic keys',
     },
   ];

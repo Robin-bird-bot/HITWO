@@ -43,7 +43,8 @@ export interface SfxOptions {
 }
 
 export interface SoundHandle {
-  stop(): void;
+  /** Stops it, fading out over `fade` seconds (at once without). */
+  stop(fade?: number): void;
 }
 
 export interface LoopOptions {
@@ -293,16 +294,23 @@ class AudioEngine {
     if (A.music.stingers.includes(id)) this.duckForStinger(length ?? A.music.stingerSec);
 
     let source: AudioBufferSourceNode | null = null;
+    let fader: GainNode | null = null;
     let cancelled = false;
     const voice: Voice = {
       id,
       started: startsAt,
       ...(length !== undefined ? { ends: startsAt + (length / rate) * 1000 } : {}),
-      stop: () => {
+      stop: (fade = 0) => {
         cancelled = true;
         this.forgetVoice(voice);
         try {
-          source?.stop();
+          if (fade > 0 && source && fader) {
+            const t = context.currentTime;
+            fader.gain.cancelScheduledValues(t);
+            fader.gain.setValueAtTime(fader.gain.value, t);
+            fader.gain.linearRampToValueAtTime(0, t + fade);
+            source.stop(t + fade + 0.05);
+          } else source?.stop();
         } catch {
           // Already stopped.
         }
@@ -333,6 +341,7 @@ class AudioEngine {
         node.disconnect();
       };
       source = node;
+      fader = level;
       node.start(context.currentTime + Math.max(0, options.delay ?? 0));
     });
     return voice;

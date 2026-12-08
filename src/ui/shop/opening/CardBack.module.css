@@ -1,0 +1,93 @@
+/* A hiker card face down (55, section 14). */
+
+.box {
+  position: relative;
+}
+
+.stamp {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 300px;
+  height: 420px;
+  transform-origin: 0 0;
+  box-sizing: border-box;
+  padding: 15px;
+  background: #f7f1e3;
+  /* The Trail Post stamp's perforated edge (HikerCard.module.css). */
+  -webkit-mask:
+    radial-gradient(circle at 50% 0, transparent 5px, #000 5.6px) 0 0 / 15px 100% repeat-x,
+    radial-gradient(circle at 50% 100%, transparent 5px, #000 5.6px) 0 0 / 15px 100% repeat-x,
+    radial-gradient(circle at 0 50%, transparent 5px, #000 5.6px) 0 0 / 100% 15px repeat-y,
+    radial-gradient(circle at 100% 50%, transparent 5px, #000 5.6px) 0 0 / 100% 15px repeat-y;
+  -webkit-mask-composite: source-in;
+  mask:
+    radial-gradient(circle at 50% 0, transparent 5px, #000 5.6px) 0 0 / 15px 100% repeat-x,
+    radial-gradient(circle at 50% 100%, transparent 5px, #000 5.6px) 0 0 / 15px 100% repeat-x,
+    radial-gradient(circle at 0 50%, transparent 5px, #000 5.6px) 0 0 / 100% 15px repeat-y,
+    radial-gradient(circle at 100% 50%, transparent 5px, #000 5.6px) 0 0 / 100% 15px repeat-y;
+  mask-composite: intersect;
+}
+
+/* The panel: a night sky in a halftone, with a gold frame inside. */
+.panel {
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 26px 0 24px;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle, rgba(233, 180, 76, 0.16) 1.2px, transparent 1.6px) 0 0 / 8px 8px,
+    radial-gradient(ellipse at 50% 38%, #3a3f7a 0%, #232a52 55%, #161b36 100%);
+  box-shadow:
+    inset 0 0 0 4px #161b36,
+    inset 0 0 0 7px #e9b44c,
+    inset 0 0 0 9px #161b36;
+}
+
+.top,
+.bottom {
+  font: 800 13px/1 var(--font-stamp);
+  letter-spacing: 0.28em;
+  color: #e9b44c;
+}
+
+.bottom {
+  font-size: 11px;
+  letter-spacing: 0.34em;
+  opacity: 0.85;
+}
+
+.art {
+  width: 196px;
+  height: 196px;
+  shape-rendering: crispEdges;
+}
+
+.ring {
+  fill: #e9b44c;
+}
+
+.sky {
+  fill: #1b2147;
+}
+
+.stars {
+  fill: #fff6e4;
+}
+
+.peak {
+  fill: #e9b44c;
+}
+
+.snow {
+  fill: #fff6e4;
+}
+
+.ground {
+  fill: #a87a1c;
+}

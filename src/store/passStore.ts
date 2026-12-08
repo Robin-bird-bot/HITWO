@@ -15,6 +15,7 @@ import type { GameStoreHooks, SlotRef } from './gameStore';
 import { applyCode } from './codes';
 import type { CapsAmount } from './goldenCaps';
 import { openSeen, playedGame, revealedKeys, type OpenSeen } from './metGames';
+import { keepHikers, openBundle, ripPack, type KeptPack, type Ripped } from './packOpening';
 import { unlockWithKeys } from './packs';
 import { showArt, spend, type Cost } from './shop';
 import {
@@ -113,6 +114,16 @@ export interface PassStore {
    * spent, when the pass hasn't enough.
    */
   spend(passId: string, cost: Cost, then?: (p: TrailPass, now: string) => TrailPass): boolean;
+  /** A bundle in the tray opened: its packs are picked, once (55, section 13.1). */
+  openBundle(passId: string, index: number): void;
+  /**
+   * Rips the tray's pack at `index` (a bundle's pack `inner`): its cards are
+   * drawn and kept on it until a hiker is chosen (55, section 14). Null when
+   * there's no such pack.
+   */
+  ripPack(passId: string, index: number, inner?: number): Ripped | null;
+  /** Keeps the chosen hiker from a ripped pack (the Mini Pack: both) (55, section 13.4). */
+  keepHikers(passId: string, index: number, chosen: readonly string[]): KeptPack | null;
   /** Changes the looks a pass has on (55, sections 16 to 19): hats, flag, table, ring, device, cover. */
   setStyle(passId: string, change: (style: PassStyle) => PassStyle): void;
   /** Shows an owned golden or prismatic card for a hiker, or Standard (null) (55, section 15.4). */
@@ -295,6 +306,25 @@ export function createPassStore({
         return then ? then(spent, now()) : spent;
       });
       return paid;
+    },
+    openBundle(passId, index) {
+      update(passId, (p) => openBundle(p, index, rand));
+    },
+    ripPack(passId, index, inner) {
+      let out: Ripped | null = null;
+      update(passId, (p) => {
+        out = ripPack(p, index, rand, inner);
+        return out?.pass ?? p;
+      });
+      return out;
+    },
+    keepHikers(passId, index, chosen) {
+      let out: KeptPack | null = null;
+      update(passId, (p) => {
+        out = keepHikers(p, index, chosen);
+        return out?.pass ?? p;
+      });
+      return out;
     },
     setStyle(passId, change) {
       update(passId, (p) => {

@@ -228,6 +228,15 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 
 - **The Storm on the map** (`public/assets/map/storm/`, `54-difficulty-storm-and-food.md`, section 6.4), Wyatt's art, made by `docs/mockups/dec7b/tools/storm_clouds.py`: `storm-field.png` (512 × 512, tiles both ways: the cloud cover) and `storm-front.png` (512 × 240, tiles left to right: the ragged front, its cloud tops about 60 px down and its bottom 60 px fading over the field). Slate cloud masses lit from the upper left, like the map's trees. `src/ui/map/StormLayer.tsx` lays them over the covered rows, with the shadow, the drift and the lightning drawn in CSS.
 
+## Dec 7, part 3: the Trading Post
+
+- **The vending machine** (`public/assets/shop/machine/`, `55-medium-fixes-caps-and-the-shop.md`, section 11.1): `cabinet-swirl.png` and `marquee-swirl.png`, Wyatt's static purple-and-red swirls, made by `docs/mockups/dec7c/tools/machine_swirl.py`. The trim, bulbs, glass, coils, tags, tray, keypad and sticker are drawn in code (`src/ui/shop/packs/`).
+- **The packs** (`public/assets/shop/packs/`, section 11.5): Wyatt's pack art in `art/` (one per pack, 1120 × 1800), clipped to `pack-mask.png` with `pack-overlay.png` on top; the Booster Box is his picture (`art/booster-box.png`). The foil stand-ins (`base.png`, `random*.png`, `class.png`, `family.png`, `difficulty.png`, `variants.png`, `booster-*.png`, under `shade.png` and `spec.png`) show only if his art fails to load. The kits that made them are in `docs/art/pack-art-kit/` and `docs/art/pack-icons/`.
+- **Opening a pack's sounds** (`public/assets/audio/sfx/shop-*`, section 14.1), Wyatt's from Pixabay (Pixabay Content License), cut and leveled:
+  - `shop-crinkle-1`…`5`, `shop-rip-1`…`4` and `shop-sparkle` (`docs/mockups/dec7c/tools/shop_sfx_cut.py`), from recordings by tanweraman, freesound_community, kai_audio, scottishperson, geriart, dragon-studio and davidgallie;
+  - `shop-choir-common`, `-rare`, `-epic` and `-legendary`, his suspense choir by poorartistt, cut so each ends on the choir's cut-off at 1.1, 1.6, 2.2 and 3.0 s (`docs/mockups/dec7c/tools/shop_choir_cut.py`).
+- **The face-down hiker card** in a pack is drawn in code (`src/ui/shop/opening/CardBack.tsx`): the Trail Post stamp's perforated edge, a night-sky panel and a gold mountain. Wyatt may want to paint it.
+
 ## Still missing
 
 - **Bigger icon:** a hi-res mushroom.

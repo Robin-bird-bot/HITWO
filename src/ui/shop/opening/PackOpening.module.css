@@ -1,0 +1,592 @@
+/*
+ * Opening a pack over the Trading Post (55, section 14; mock-ups
+ * `pack-rip.png`, `pack-reveal.png`, `box-open.png`), from the Pack opening
+ * preview Wyatt played. Stage px.
+ */
+
+.room {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  color: #fff6e4;
+}
+
+/* The Trading Post's background, dimmed (scene.ts sets how much). */
+.dim {
+  position: absolute;
+  inset: 0;
+  background: #07030d;
+  opacity: 0.45;
+}
+
+.dust,
+.fx {
+  position: absolute;
+  inset: 0;
+  width: 1600px;
+  height: 1000px;
+  pointer-events: none;
+}
+
+.world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1600px;
+  height: 1000px;
+  will-change: transform;
+}
+
+/* ── The pack ── */
+
+.halo {
+  position: absolute;
+  width: 680px;
+  height: 680px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--c) 36%, transparent),
+    transparent 62%
+  );
+}
+
+.pack {
+  position: absolute;
+  cursor: grab;
+  outline: none;
+  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.55))
+    drop-shadow(0 0 26px color-mix(in srgb, var(--c) 55%, transparent));
+}
+
+.pack:focus-visible {
+  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 0 #fff6e4)
+    drop-shadow(0 0 12px #fff6e4);
+}
+
+.half {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.half[data-lid] {
+  transform-origin: 80% 4%;
+}
+
+.tearLine {
+  position: absolute;
+  height: 0;
+  border-top: 4px dashed #fff6e4;
+  filter: drop-shadow(0 0 3px #2b2520) drop-shadow(0 0 8px rgba(255, 255, 255, 0.6));
+  pointer-events: none;
+}
+
+.tearProg {
+  position: absolute;
+  height: 6px;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow:
+    0 0 12px #fff,
+    0 0 24px #ffe9b0;
+  pointer-events: none;
+}
+
+.dot {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow:
+    0 0 0 4px rgba(43, 37, 32, 0.6),
+    0 0 16px #fff;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* ── The cards ── */
+
+.card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  perspective: 1400px;
+  cursor: pointer;
+  outline: none;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+}
+
+.room[data-phase='fly'] .card,
+.room[data-phase='take'] .card {
+  cursor: default;
+}
+
+.glow {
+  position: absolute;
+  border-radius: 40%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.flip {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.front {
+  transform: rotateY(180deg);
+}
+
+/* Chosen: a gold ring. While choosing, hovering one shows it faintly. */
+.ring {
+  position: absolute;
+  inset: -12px;
+  border-radius: 18px;
+  border: 6px solid #f2c94c;
+  box-shadow: 0 0 24px #f2c94c;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+
+.room[data-phase='choose'] .card:hover .ring,
+.room[data-phase='choose'] .card:focus-visible .ring {
+  opacity: 0.45;
+}
+
+.card[data-chosen] .ring,
+.room[data-phase='choose'] .card[data-chosen]:hover .ring {
+  opacity: 1;
+}
+
+.room[data-phase='turn'] .card:focus-visible .face {
+  outline: 4px solid #fff6e4;
+  outline-offset: 4px;
+}
+
+.tag {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 16px);
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  border-radius: 4px;
+  border: 2px solid #1d1a22;
+  font: 400 15px/1 var(--font-pixel);
+  letter-spacing: 3px;
+  color: #1d1a22;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.newTab {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  padding: 4px 14px;
+  border-radius: 5px;
+  background: #e5624a;
+  color: #fff6e4;
+  border: 3px solid #2b2520;
+  font: 400 17px/1.1 var(--font-slab);
+  opacity: 0;
+  transition: opacity 0.25s 0.25s;
+}
+
+.tag[data-before],
+.card[data-done] .tag,
+.card[data-done] .newTab,
+.card[data-done] .rep {
+  opacity: 1;
+}
+
+/* A repeat, turned over: darkened, with its count and what it pays. */
+.rep {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 10px 22%;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: linear-gradient(rgba(23, 19, 31, 0.25), rgba(23, 19, 31, 0.92) 55%);
+  color: #fff6e4;
+  font: 400 13px/1.25 var(--font-pixel);
+  letter-spacing: 2px;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.3s 0.35s;
+}
+
+/* A last repeat: a gold edge. */
+.rep[data-last] {
+  box-shadow:
+    inset 0 0 0 5px #f2c94c,
+    inset 0 0 18px rgba(242, 201, 76, 0.5);
+}
+
+.pips {
+  display: flex;
+  gap: 9px;
+}
+
+.pips i {
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 3px solid #fff6e4;
+  transition:
+    background 0.3s,
+    border-color 0.3s;
+}
+
+.pips i[data-on] {
+  background: #fff6e4;
+}
+
+.pips i[data-next] {
+  background: #f2c94c;
+  border-color: #f2c94c;
+  box-shadow: 0 0 10px #f2c94c;
+}
+
+.repStep {
+  font-size: 14px;
+  color: #f2c94c;
+}
+
+.reward {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 400 24px/1 var(--font-slab);
+}
+
+.reward span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.leaves {
+  font-size: 11px;
+  line-height: 1.3;
+  opacity: 0.9;
+}
+
+/* ── Words and buttons ── */
+
+.ui {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 40px;
+  margin: 0;
+  text-align: center;
+  font: 400 52px/1.1 var(--font-slab);
+  color: #fff6e4;
+  text-shadow: 0 5px 0 rgba(0, 0, 0, 0.45);
+  transition: opacity 0.35s;
+}
+
+.sub {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 108px;
+  margin: 0;
+  text-align: center;
+  font: 400 17px/1 var(--font-pixel);
+  letter-spacing: 4px;
+  color: #e6d8f2;
+  transition: opacity 0.35s;
+}
+
+.title[data-off],
+.sub[data-off] {
+  opacity: 0;
+}
+
+.line {
+  position: absolute;
+  right: 40px;
+  top: 46px;
+  margin: 0;
+  font: 400 15px/1 var(--font-pixel);
+  letter-spacing: 3px;
+  color: #f2c94c;
+}
+
+.banner {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 150px;
+  margin: 0;
+  text-align: center;
+  font: 400 74px/1.05 var(--font-slab);
+  color: #f2c94c;
+  text-shadow:
+    0 6px 0 #2b2520,
+    0 0 30px rgba(242, 201, 76, 0.6);
+  animation: bannerIn 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.banner small,
+.complete {
+  display: block;
+  margin-top: 8px;
+  font: 400 18px/1.3 var(--font-pixel);
+  letter-spacing: 3px;
+  color: #fff6e4;
+  text-shadow: none;
+}
+
+.complete {
+  font-style: normal;
+  font-family: var(--font-body);
+  letter-spacing: 0;
+  font-size: 20px;
+}
+
+@keyframes bannerIn {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.btns {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 70px;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  pointer-events: none;
+}
+
+.btn {
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 14px 30px;
+  border: 3px solid #2b2520;
+  border-radius: 8px;
+  box-shadow: 0 5px 0 #2b2520;
+  font: 400 26px/1 var(--font-slab);
+  color: #2b2520;
+  background: #e9b44c;
+  white-space: nowrap;
+}
+
+.btn[data-ghost] {
+  background: #fff6e4;
+}
+
+.btn:hover,
+.btn:focus-visible {
+  outline: none;
+  filter: brightness(1.08);
+  box-shadow:
+    0 5px 0 #2b2520,
+    0 0 0 3px #fff6e4;
+}
+
+.btn:active {
+  translate: 0 3px;
+  box-shadow: 0 2px 0 #2b2520;
+}
+
+.btn:disabled {
+  cursor: default;
+  background: #8b8296;
+  color: #3a3440;
+  filter: none;
+  box-shadow: 0 5px 0 #2b2520;
+  translate: none;
+}
+
+.foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 28px;
+  margin: 0;
+  text-align: center;
+  font: 400 15px/1 var(--font-pixel);
+  letter-spacing: 4px;
+  color: #e6d8f2;
+}
+
+.room[data-phase='idle'] .foot,
+.room[data-phase='shake'] .foot,
+.room[data-phase='autorip'] .foot {
+  bottom: 104px;
+}
+
+/* ── A Booster Set or Box, open (box-open.png) ── */
+
+.bundlePacks {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 180px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  justify-content: center;
+  gap: 130px;
+}
+
+.bundlePack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 26px;
+}
+
+.bundleArt {
+  display: block;
+  rotate: var(--tilt);
+  filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.55))
+    drop-shadow(0 0 30px color-mix(in srgb, var(--c) 45%, transparent));
+  animation: floaty 3.2s ease-in-out var(--delay) infinite;
+}
+
+.bundlePack[data-opened] .bundleArt {
+  filter: grayscale(0.7) brightness(0.45) drop-shadow(0 18px 22px rgba(0, 0, 0, 0.55));
+}
+
+.openedTag {
+  position: absolute;
+  left: 50%;
+  top: 130px;
+  translate: -50% 0;
+  rotate: -4deg;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px 14px;
+  background: #1d1a22;
+  border: 3px solid #e9b44c;
+  border-radius: 10px;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+
+.openedTag b {
+  font: 400 32px/1 var(--font-slab);
+  color: #fff6e4;
+}
+
+.openedTag small {
+  font: 400 13px/1 var(--font-pixel);
+  letter-spacing: 2px;
+  color: #e6d8f2;
+}
+
+.leave {
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 10px 16px;
+  background: none;
+  border: none;
+  font: 400 15px/1 var(--font-pixel);
+  letter-spacing: 4px;
+  color: #e6d8f2;
+}
+
+.leave:hover,
+.leave:focus-visible {
+  outline: none;
+  color: #fff6e4;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+@keyframes floaty {
+  0%,
+  100% {
+    translate: 0 -6px;
+  }
+  50% {
+    translate: 0 6px;
+  }
+}
+
+/* ── Reduced motion: no bobbing, flying or tearing; the cards fade in and turn with a fade ── */
+
+.room[data-still] .card {
+  transition: opacity 0.3s;
+}
+
+.room[data-still] .front {
+  transform: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.room[data-still] .back {
+  transition: opacity 0.3s;
+}
+
+.room[data-still] .card[data-turned] .front {
+  opacity: 1;
+}
+
+.room[data-still] .card[data-turned] .back {
+  opacity: 0;
+}
+
+.room[data-still] .bundleArt {
+  animation: none;
+}
+
+.room[data-still] .banner {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn:active {
+    translate: none;
+  }
+}
