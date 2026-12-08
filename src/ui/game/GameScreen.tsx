@@ -81,10 +81,11 @@ import { landCellUnits, landScale } from '../map/illustrated/device';
 import { LandCanvas } from '../map/illustrated/LandCanvas';
 import { Legend, MapCorners, PlaceLabels } from '../map/illustrated/IllustratedOverlay';
 import { Folds, Sheet } from '../map/illustrated/PaperSheet';
-import { paintedPlaces } from '../map/illustrated/land/mask';
+import { paintedPlaces, type MaskGrid } from '../map/illustrated/land/mask';
 import { FieldView, StampBoxes } from '../map/illustrated/MapDebugLayers';
 import { boardwalksIn, paletteFor, PALETTES } from '../map/illustrated/land/palette';
 import { buildWater, waterRide } from '../map/water/model';
+import { RevealSource } from '../map/water/paint';
 import type { Ride } from '../map/water/WaterRide';
 import { shimmerFor } from '../map/weather/sim';
 import { landDebugOf, paintOverridden, useMapDebug } from '../map/illustrated/mapDebug';
@@ -435,6 +436,7 @@ export function GameScreen({
         seed: (landReq.input.runSeed * 31 + landReq.input.sectionIndex) >>> 0,
         ocean: !!pal.land?.ocean,
         still: name === 'marsh',
+        ...(landReady.sea ? { sea: landReady.sea } : {}),
       },
     );
     const rides = new Map<string, { kind: Ride; water: string }>();
@@ -451,7 +453,10 @@ export function GameScreen({
   // Place names show once the paint covers their spot (one string, so it only re-renders on a change).
   const [shownKey, setShownKey] = useState('');
   const shown = useMemo(() => new Set(shownKey ? shownKey.split('\n') : []), [shownKey]);
-  const onMask = (paintAt: (x: number, y: number) => number) => {
+  // The land's reveal mask, shared with the water layer (the coast's waves show only where it's painted).
+  const [reveal] = useState(() => new RevealSource());
+  const onMask = (paintAt: (x: number, y: number) => number, mask: MaskGrid) => {
+    reveal.set(mask);
     if (!landReady) return;
     setShownKey(
       paintedPlaces(landReady.features.places, paintAt)
@@ -1825,6 +1830,7 @@ export function GameScreen({
                         reduced: reduceMotion,
                         wind: state.weather.today === 'wind',
                         paused: windowOpen,
+                        reveal,
                       },
                       ...(water.rides.size ? { rideOf: (id: string) => water.rides.get(id) } : {}),
                     }

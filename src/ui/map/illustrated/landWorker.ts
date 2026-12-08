@@ -34,6 +34,7 @@ self.addEventListener('message', (e: MessageEvent<Request>) => {
         sketch,
         g.result.debug.type.buffer,
         g.result.debug.heightN.buffer,
+        ...(g.result.sea ? [g.result.sea.kind.buffer] : []),
       ]);
     } catch (err) {
       post({ id, ok: false, error: err instanceof Error ? err.message : String(err) });

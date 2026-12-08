@@ -150,7 +150,7 @@ describe('water that moves (section 7)', () => {
     expect(still.glints.length).toBeLessThan(open.glints.length);
   });
 
-  it('an ocean on the west edge gets a wave band with sand beside it', () => {
+  it('an ocean on the west edge gets a wave band with sand beside it (from its cells, without a painted mask)', () => {
     const gw = 60;
     const gh = 20;
     const type = new Uint8Array(gw * gh).fill(LAND.meadowA);
@@ -161,8 +161,14 @@ describe('water that moves (section 7)', () => {
       { seed: 1, ocean: true },
     );
     expect(m.bodies[0]?.ocean).toBe(true);
-    expect(m.ocean?.wave.length).toBeGreaterThan(0);
+    expect(m.ocean?.levels.some((l) => l.length > 0)).toBe(true);
+    expect(m.ocean?.foam.length).toBeGreaterThan(0);
     expect(m.ocean?.sand.length).toBeGreaterThan(0);
+    // A lake palette has no band, whatever its water touches.
+    expect(
+      buildWater({ gw, gh, type, x0: 0, y0: 0, width: gw * cell, height: gh * cell }, { seed: 1 })
+        .ocean,
+    ).toBeUndefined();
   });
 
   it('Off and reduced motion draw no water layer', () => {

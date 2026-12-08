@@ -4,6 +4,7 @@
  * thread where there's no worker or no OffscreenCanvas.
  */
 import { asset } from '../../../config/assets';
+import { seaMask, type SeaMask } from '../water/coast';
 import { buildFeatures, STAMP_KINDS, type LandFeatures, type StampKind } from './land/features';
 import { biomeOfPalette, namesFor } from './land/input';
 import { buildLand, LAND_TIMINGS, type LandInput } from './land/model';
@@ -30,6 +31,11 @@ export interface LandResult {
   features: LandFeatures;
   /** For the debug panel's views. */
   debug: { gw: number; gh: number; type: Uint8Array; heightN: Float32Array; lake: Uint8Array };
+  /**
+   * The Oregon Coast: the painted sea on a grid of about 4 px, from the same
+   * outline the painter fills (55-medium-fixes-caps-and-the-shop.md, section 1).
+   */
+  sea?: SeaMask;
   timings: LandTimings;
 }
 
@@ -79,6 +85,7 @@ export async function generate(key: string, input: LandInput, scale: number): Pr
   const images = await loadStamps(input.palette);
   const t3 = performance.now();
   const p = paintLand(land, features, images, scale);
+  const sea = seaMask({ ...land, stamps: features.stamps });
   const t4 = performance.now();
   return {
     result: {
@@ -96,6 +103,7 @@ export async function generate(key: string, input: LandInput, scale: number): Pr
         heightN: land.heightN,
         lake: land.lake,
       },
+      ...(sea ? { sea } : {}),
       timings: {
         land: t1 - t0,
         features: t2 - t1,
