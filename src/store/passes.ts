@@ -37,12 +37,20 @@ import {
   type BlackDiamondScore,
 } from '../engine/score';
 import { AUTOSAVE_KEY, loadAutosave, type StorageLike } from './autosave';
+import { capsEarned, earnCaps, earnInputOf, readCaps } from './goldenCaps';
 import { addPastHike, keepHistories, pastHikeOf, readPastHikes, type PastHike } from './pastHikes';
 
 const W = BALANCE.ui.who;
 const S = BALANCE.score;
 
-export const PASS_VERSION = 1;
+/**
+ * The pass list's version. 2 (55-medium-fixes-caps-and-the-shop.md, section
+ * 21): the Trading Post's keys, card art, cosmetics, looks, unopened packs,
+ * repeats and best tiers. A version 1 list is read and filled in.
+ */
+export const PASS_VERSION = 2;
+/** The versions `readPasses` can read: older ones are filled in. */
+const READABLE_VERSIONS: readonly number[] = [1, 2];
 export const PASSES_KEY = 'hike-in-the-woods/passes';
 
 export type PassColor = keyof typeof W.passColors;
@@ -149,6 +157,12 @@ export interface PassRecord {
    */
   galleryHikers: string[];
   /**
+   * The highest Skill Trail tier each hiker has reached on this pass (55,
+   * section 15.3: the golden and prismatic cards' medallion), updated at
+   * each hike's end. A hiker who isn't here reads as 1 (`bestTierOf`).
+   */
+  bestTier: Record<string, number>;
+  /**
    * Every finished hike, newest first (51-past-hikes-pop-up-shops-and-trail-
    * signs.md, section 1.2): the Gallery's Past Hikes. Passes from before it
    * read as none, then get their finished slots back (`backfillPastHikes`).
@@ -157,6 +171,40 @@ export interface PassRecord {
 }
 
 export type Slots = [SlotInfo | null, SlotInfo | null, SlotInfo | null];
+
+/** A golden or prismatic card (55, section 15). */
+export type Foil = 'gold' | 'prism';
+
+/** A pack in the Trading Post's machine (55, section 13.1). The machine's branch names them. */
+export type PackId = string;
+
+/** The card art a pass owns and shows (55, section 15.4). */
+export interface PassArt {
+  owned: Record<string, Foil[]>;
+  /** The version showing for a hiker; Standard when they're not here. */
+  shown: Record<string, Foil>;
+  /** When each was bought (ISO dates, for the postmark). */
+  bought: Record<string, { gold?: string; prism?: string }>;
+}
+
+/** The looks a pass has on (55, sections 16 to 19). */
+export interface PassStyle {
+  hats: Record<string, { head?: string; face?: string }>;
+  flag?: string;
+  /** Flags drop onto beaten challenges' tiles (on unless switched off). */
+  plantFlags: boolean;
+  table?: string;
+  ring?: string;
+  device?: string;
+  cover?: string;
+}
+
+/** A pack bought but not opened yet (55, section 11.3); a bundle keeps its packs in `inside`. */
+export interface UnopenedPack {
+  pack: PackId;
+  type?: string;
+  inside?: PackId[];
+}
 
 export interface TrailPass {
   /** 'p_' + 10 base-36 characters; kept when moved by save code. */
@@ -174,9 +222,24 @@ export interface TrailPass {
   lastSlot: SlotIndex | null;
   slots: Slots;
   record: PassRecord;
-  /** Golden and prismatic caps: 0 until the Shop. */
+  /** Golden and prismatic caps (55, section 9): earned by playing, spent in the Trading Post. */
   caps: { gold: number; prism: number };
+  /**
+   * Every golden and prismatic cap earned by playing, spent or not: hikes and
+   * repeats, not the welcome gift (YOUR HIKERS' "Golden caps earned", 10.3).
+   */
+  capsEarned: { gold: number; prism: number };
   patches: PatchId[];
+  /** Golden and prismatic keys (55, section 12). */
+  keys: { gold: number; prism: number };
+  art: PassArt;
+  /** Every cosmetic owned, by id: hats, flags, table skins, rings, device colors, covers. */
+  cosmetics: string[];
+  style: PassStyle;
+  unopened: UnopenedPack[];
+  /** Each hiker's repeats from packs, 0 to 3 (55, section 13.4). */
+  repeats: Record<string, number>;
+  packsOpened: number;
 }
 
 export interface PassList {
@@ -349,6 +412,137 @@ function readBlackDiamondBest(v: unknown): BlackDiamondBest | null {
   };
 }
 
+const strs = (v: unknown): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((g): g is string => typeof g === 'string'))] : [];
+const isFoil = (v: unknown): v is Foil => v === 'gold' || v === 'prism';
+
+/** The pass's card art, read leniently: a version shows only if it's owned. */
+function readArt(v: unknown): PassArt {
+  const o = isRecord(v) ? v : {};
+  const owned: PassArt['owned'] = {};
+  if (isRecord(o.owned)) {
+    for (const [id, list] of Object.entries(o.owned)) {
+      const foils = Array.isArray(list) ? [...new Set(list.filter(isFoil))] : [];
+      if (foils.length) owned[id] = foils;
+    }
+  }
+  const shown: PassArt['shown'] = {};
+  if (isRecord(o.shown)) {
+    for (const [id, f] of Object.entries(o.shown))
+      if (isFoil(f) && owned[id]?.includes(f)) shown[id] = f;
+  }
+  const bought: PassArt['bought'] = {};
+  if (isRecord(o.bought)) {
+    for (const [id, b] of Object.entries(o.bought)) {
+      if (!isRecord(b)) continue;
+      const gold = str(b.gold);
+      const prism = str(b.prism);
+      if (gold || prism) bought[id] = { ...(gold ? { gold } : {}), ...(prism ? { prism } : {}) };
+    }
+  }
+  return { owned, shown, bought };
+}
+
+const STYLE_PICKS = ['flag', 'table', 'ring', 'device', 'cover'] as const;
+
+/** The pass's looks, read leniently: flags are planted unless switched off. */
+function readStyle(v: unknown): PassStyle {
+  const o = isRecord(v) ? v : {};
+  const hats: PassStyle['hats'] = {};
+  if (isRecord(o.hats)) {
+    for (const [id, h] of Object.entries(o.hats)) {
+      if (!isRecord(h)) continue;
+      const head = str(h.head);
+      const face = str(h.face);
+      if (head || face) hats[id] = { ...(head ? { head } : {}), ...(face ? { face } : {}) };
+    }
+  }
+  const style: PassStyle = { hats, plantFlags: o.plantFlags !== false };
+  for (const k of STYLE_PICKS) {
+    const pick = str(o[k]);
+    if (pick) style[k] = pick;
+  }
+  return style;
+}
+
+/** Packs bought and not opened yet, read leniently. */
+function readUnopened(v: unknown): UnopenedPack[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((u): UnopenedPack[] => {
+    if (!isRecord(u) || typeof u.pack !== 'string') return [];
+    const type = str(u.type);
+    return [
+      {
+        pack: u.pack,
+        ...(type ? { type } : {}),
+        ...(Array.isArray(u.inside) ? { inside: strs(u.inside) } : {}),
+      },
+    ];
+  });
+}
+
+/** A count for each hiker, read leniently: whole, and only the ones above 0. */
+function readCounts(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!isRecord(v)) return out;
+  for (const [id, n] of Object.entries(v)) {
+    const k = Math.max(0, Math.round(num(n)));
+    if (k > 0) out[id] = k;
+  }
+  return out;
+}
+
+/** The highest tier a Skill Trail goes to. */
+const TOP_TIER = 4;
+
+/** Best tiers, read leniently: each from 1 to the top tier. */
+function readBestTier(v: Record<string, unknown>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [id, n] of Object.entries(v)) {
+    if (typeof n === 'number' && Number.isFinite(n)) {
+      out[id] = Math.max(1, Math.min(TOP_TIER, Math.round(n)));
+    }
+  }
+  return out;
+}
+
+/** Best tiers with a hike's party in: each hiker's highest, where the record knows it. */
+export function bestTierWith(
+  best: Readonly<Record<string, number>>,
+  party: readonly { id: string; characterId?: string; tier?: number }[],
+): Record<string, number> {
+  const out = { ...best };
+  for (const h of party) {
+    if (!h.tier) continue;
+    const id = h.characterId ?? h.id;
+    out[id] = Math.max(out[id] ?? 1, Math.min(TOP_TIER, h.tier));
+  }
+  return out;
+}
+
+/** A pass from before best tiers: its Past Hikes say, where they kept tiers (else 1). */
+export const bestTierOfHikes = (hikes: readonly PastHike[]): Record<string, number> =>
+  hikes.reduce<Record<string, number>>((best, h) => bestTierWith(best, h.party), {});
+
+/** The highest tier a hiker has reached on this pass: 1 before any. */
+export const bestTierOf = (pass: { record: Pick<PassRecord, 'bestTier'> }, hikerId: string) =>
+  pass.record.bestTier[hikerId] ?? 1;
+
+/** A new pass's Trading Post things: nothing yet, and flags planted (55, section 21). */
+const freshShop = (): Pick<
+  TrailPass,
+  'capsEarned' | 'keys' | 'art' | 'cosmetics' | 'style' | 'unopened' | 'repeats' | 'packsOpened'
+> => ({
+  capsEarned: { gold: 0, prism: 0 },
+  keys: { gold: 0, prism: 0 },
+  art: { owned: {}, shown: {}, bought: {} },
+  cosmetics: [],
+  style: { hats: {}, plantFlags: true },
+  unopened: [],
+  repeats: {},
+  packsOpened: 0,
+});
+
 /**
  * A stored or pasted pass, checked and filled in where a field is missing
  * (so a later version's extra fields never break it). Null when it has no
@@ -362,7 +556,6 @@ export function normalizePass(v: unknown): TrailPass | null {
   const r = isRecord(v.record) ? v.record : {};
   const best = isRecord(r.best) ? r.best : null;
   const slots = Array.isArray(v.slots) ? v.slots : [];
-  const caps = isRecord(v.caps) ? v.caps : {};
   const pastHikes = readPastHikes(r.pastHikes);
   return {
     id,
@@ -406,6 +599,8 @@ export function normalizePass(v: unknown): TrailPass | null {
       galleryHikers: readGalleryHikers(r.galleryHikers),
       // Passes from before Past Hikes have none.
       pastHikes,
+      // Passes from before the Trading Post: their Past Hikes say, where they kept tiers.
+      bestTier: isRecord(r.bestTier) ? readBestTier(r.bestTier) : bestTierOfHikes(pastHikes),
       // Passes from before levels: their Past Hikes say.
       bestBy: isRecord(r.bestBy) ? readBestBy(r.bestBy) : bestByOf(pastHikes),
       summitsBy: isRecord(r.summitsBy) ? readSummitsBy(r.summitsBy) : summitsByOf(pastHikes),
@@ -426,10 +621,19 @@ export function normalizePass(v: unknown): TrailPass | null {
           }
         : blackDiamondOf(pastHikes)),
     },
-    caps: { gold: num(caps.gold), prism: num(caps.prism) },
+    caps: readCaps(v.caps),
     patches: Array.isArray(v.patches)
       ? (v.patches.filter((p) => typeof p === 'string' && PATCH_IDS.includes(p)) as PatchId[])
       : [],
+    // Passes from before the Trading Post (version 1) start with none of these.
+    capsEarned: readCaps(v.capsEarned),
+    keys: readCaps(v.keys),
+    art: readArt(v.art),
+    cosmetics: strs(v.cosmetics),
+    style: readStyle(v.style),
+    unopened: readUnopened(v.unopened),
+    repeats: readCounts(v.repeats),
+    packsOpened: Math.max(0, Math.round(num(v.packsOpened))),
   };
 }
 
@@ -447,7 +651,12 @@ export function readPasses(storage: StorageLike | undefined, now: string): Passe
   if (raw === null) return { list: emptyPassList(), broken: false, fresh: true };
   try {
     const v: unknown = JSON.parse(raw);
-    if (!isRecord(v) || v.passVersion !== PASS_VERSION || !Array.isArray(v.passes)) {
+    // A version 1 list is read as it is: each pass is filled in (55, section 21).
+    if (
+      !isRecord(v) ||
+      !READABLE_VERSIONS.includes(v.passVersion as number) ||
+      !Array.isArray(v.passes)
+    ) {
       throw new Error('not a pass list');
     }
     const passes = v.passes.map(normalizePass).filter((p): p is TrailPass => !!p);
@@ -515,6 +724,7 @@ const freshRecord = (): PassRecord => ({
   tutorials: [],
   galleryHikers: [],
   pastHikes: [],
+  bestTier: {},
   bestBy: {},
   summitsBy: {},
   lastDifficulty: null,
@@ -527,7 +737,10 @@ const freshRecord = (): PassRecord => ({
 export type PassResult =
   { ok: true; list: PassList; pass: TrailPass } | { ok: false; error: PassError };
 
-/** Fills out a new pass (section 2.4). At most 6. */
+/**
+ * Fills out a new pass (section 2.4). At most 6. It starts with the welcome
+ * gift of golden caps (55, section 9.1).
+ */
 export function makePass(
   list: PassList,
   input: PassInput,
@@ -548,8 +761,10 @@ export function makePass(
     record: freshRecord(),
     caps: { gold: 0, prism: 0 },
     patches: [],
+    ...freshShop(),
   };
-  return { ok: true, list: { ...list, passes: [...list.passes, pass] }, pass };
+  const gifted = earnCaps(pass, { gold: BALANCE.goldenCaps.welcome }, 'welcome');
+  return { ok: true, list: { ...list, passes: [...list.passes, gifted] }, pass: gifted };
 }
 
 /** Changes a pass's name, color and favorite (Manage Passes' Edit). */
@@ -704,7 +919,9 @@ export const biomesReached = (state: GameState): BiomeId[] => [
  * The open slot's hike has ended (section 3.3): recorded once, guarded by the
  * slot's `recorded` flag, so a reload never counts it twice. Returns the
  * same pass when there's nothing to record. The hike goes in Past Hikes now,
- * before any end screen draws (51, section 1.2).
+ * before any end screen draws (51, section 1.2), with the golden and
+ * prismatic caps it paid (55, section 9), and its hikers' tiers go in the
+ * best tiers (55, section 15.3).
  */
 export function recordEnd(
   pass: TrailPass,
@@ -743,8 +960,11 @@ export function recordEnd(
     : pass.record.summitsBy;
   const biomes = [...pass.record.biomes];
   for (const b of biomesReached(state)) if (!biomes.includes(b)) biomes.push(b);
+  const hike = pastHikeOf(state, now, r.bestBlackDiamond);
+  const earned = capsEarned(earnInputOf(state, hike));
+  const paid = earnCaps(pass, earned, 'hike');
   return earnPatches({
-    ...pass,
+    ...paid,
     slots: withSlot(pass, slot, { ...info, over: true, recorded: true }),
     record: {
       ...pass.record,
@@ -755,7 +975,8 @@ export function recordEnd(
       summitsBy,
       biomes,
       lastBiome: state.section.biome,
-      pastHikes: addPastHike(r.pastHikes, pastHikeOf(state, now, r.bestBlackDiamond)),
+      pastHikes: addPastHike(r.pastHikes, { ...hike, earned }),
+      bestTier: bestTierWith(r.bestTier, hike.party),
       ...blackDiamond,
     },
   });

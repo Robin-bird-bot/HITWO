@@ -12,6 +12,7 @@ import type { ClassId } from '../engine/types';
 import type { StorageLike } from './autosave';
 import type { GameStoreHooks, SlotRef } from './gameStore';
 import { applyCode } from './codes';
+import type { CapsAmount } from './goldenCaps';
 import { openSeen, playedGame, revealedKeys, type OpenSeen } from './metGames';
 import {
   adoptWaiting,
@@ -59,6 +60,11 @@ export interface PassSnapshot {
   waiting: boolean;
   /** The pass picked this launch, or null on Who's Hiking at launch. */
   active: TrailPass | null;
+  /**
+   * A pass made this launch whose welcome gift hasn't been said yet (55,
+   * section 9.1): the menu says it once.
+   */
+  welcome: string | null;
 }
 
 export interface PassStore {
@@ -91,6 +97,14 @@ export interface PassStore {
   finishLesson(passId: string, lessonId: string): void;
   /** A code typed into Settings (codes.ts). False when it isn't a code. */
   enterCode(passId: string, text: string): boolean;
+  /** The menu said the welcome gift. */
+  welcomed(): void;
+  /**
+   * A pass's golden and prismatic caps just before a hike paid them, when it
+   * paid this launch (55, section 9.2: the end board's caps fly from here).
+   * Null for a hike that paid before, or never.
+   */
+  paidBefore(passId: string, seed: number): CapsAmount | null;
   /** The game store's hooks: they keep the record. */
   readonly gameHooks: GameStoreHooks;
 }
@@ -112,6 +126,7 @@ export function createPassStore({
   let list = filled;
   let waiting: GameState | null = list.passes.length === 0 ? waitingAutosave(storage) : null;
   let active: string | null = null;
+  let welcome: string | null = null;
   const listeners = new Set<() => void>();
 
   const snapshotOf = (): PassSnapshot => ({
@@ -119,6 +134,7 @@ export function createPassStore({
     broken: read.broken,
     waiting: !!waiting,
     active: list.passes.find((p) => p.id === active) ?? null,
+    welcome,
   });
   let snapshot = snapshotOf();
 
@@ -143,6 +159,17 @@ export function createPassStore({
   // Each open slot's log, read up to here (the cards revealed since go on the Art wall).
   const logFrom = new Map<string, number>();
   const seenKey = ({ passId, slot }: SlotRef) => `${passId}/${slot}`;
+  /** The caps each pass had before a hike paid this launch, by pass and seed. */
+  const paid = new Map<string, CapsAmount>();
+  const paidKey = (passId: string, seed: number) => `${passId}#${seed}`;
+  /** Records a slot's end (if it ended), keeping what the pass had before it paid. */
+  const recordAndPay = (p: TrailPass, slot: SlotIndex, state: GameState): TrailPass => {
+    const ended = recordEnd(p, slot, state, now());
+    if (ended.caps.gold !== p.caps.gold || ended.caps.prism !== p.caps.prism) {
+      paid.set(paidKey(p.id, state.seed), p.caps);
+    }
+    return ended;
+  };
 
   return {
     getSnapshot: () => snapshot,
@@ -162,6 +189,7 @@ export function createPassStore({
         }
       }
       active = pass.id;
+      welcome = pass.id;
       commit({ ...putPass(made.list, pass), last: pass.id });
       return { ok: true, list, pass };
     },
@@ -228,13 +256,22 @@ export function createPassStore({
       peeks.set(key, { text, result });
       return result;
     },
+    welcomed() {
+      if (!welcome) return;
+      welcome = null;
+      snapshot = snapshotOf();
+      for (const l of listeners) l();
+    },
+    paidBefore(passId, seed) {
+      return paid.get(paidKey(passId, seed)) ?? null;
+    },
     gameHooks: {
       opened({ passId, slot }: SlotRef, state) {
         seen.set(seenKey({ passId, slot }), openSeen(state));
         if (state) logFrom.set(seenKey({ passId, slot }), state.nextEventId);
         update(passId, (p) => {
           const touched = touchSlot(p, slot, state, now());
-          return state ? recordEnd(touched, slot, state, now()) : touched;
+          return state ? recordAndPay(touched, slot, state) : touched;
         });
       },
       started({ passId, slot }, state) {
@@ -254,7 +291,7 @@ export function createPassStore({
           // A minigame was played: the Gallery unlocks it.
           const met = played ? meetGame(was, played) : was;
           const p = revealed.length ? seeCards(met, revealed) : met;
-          const ended = recordEnd(p, slot, state, now());
+          const ended = recordAndPay(p, slot, state);
           if (ended !== p) return ended;
           // Into the next biome: the pass's footer follows.
           return p.record.lastBiome === state.section.biome

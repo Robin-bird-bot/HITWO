@@ -47,6 +47,17 @@ export const treesOf = (h: Pick<Hiker, 'characterId'>): HikerTrees | undefined =
 export const hasLearned = (h: Hiker, stepId: string): boolean =>
   !!h.trails?.learned.includes(stepId);
 
+/**
+ * The highest Skill Trail tier a hiker has learned a step in: 1 with none
+ * (the golden and prismatic cards' medallion: 55-medium-fixes-caps-and-the-
+ * shop.md, section 15.3).
+ */
+export function tierReached(h: Pick<Hiker, 'trails'>): number {
+  let best = 1;
+  for (const id of h.trails?.learned ?? []) best = Math.max(best, STEPS.get(id)?.step.tier ?? 1);
+  return best;
+}
+
 /** The step a trait chain started from (Leash Puller III → Leash Puller). Toggles are kept by it. */
 export function rootStep(stepId: string): string {
   let id = stepId;

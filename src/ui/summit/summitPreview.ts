@@ -5,11 +5,14 @@
  * the targets. Also the finished hike's record (section 11, "Kept").
  */
 import { useSyncExternalStore } from 'react';
-import { difficultyOf } from '../../config/difficulty';
+import { DEFAULT_DIFFICULTY, difficultyOf } from '../../config/difficulty';
 import { PHASES, type GameState, type PhaseSnap } from '../../engine';
 import { freshTotals } from '../../engine/totals';
+import { capsEarned, type Earned } from '../../store/goldenCaps';
 import { HISTORY_KEY, type HikeRecord } from '../../store/pastHikes';
 import {
+  blackDiamondScore,
+  trailLength,
   scoreHike,
   scoreInputs,
   scoreOptions,
@@ -95,6 +98,9 @@ const SAMPLES: Record<Exclude<SummitSample, 'hike'> | 'failed', ScoreInputs> = {
   },
 };
 
+/** The samples' trail rows: a summit's, and how far the one that ended early got. */
+const SAMPLE_ROWS = { summit: 15, ended: 7 } as const;
+
 let current: SummitPreview | null = null;
 const listeners = new Set<() => void>();
 
@@ -148,12 +154,38 @@ export function previewCard(state: GameState, p: SummitPreview): { card: ScoreCa
   }
   const t = p.abandoned ? { ...SAMPLES[p.sample], ...pickFailed(p.sample) } : SAMPLES[p.sample];
   const card = scoreHike(t, {
-    trailRows: p.abandoned ? 7 : 15,
+    trailRows: p.abandoned ? SAMPLE_ROWS.ended : SAMPLE_ROWS.summit,
     challengeShare,
     partySize: 4,
     reachedSummit: !p.abandoned,
   });
   return { card, day: t.days };
+}
+
+/**
+ * What the preview's hike would pay its pass (55-medium-fixes-caps-and-the-
+ * shop.md, section 9.2), so the caps strip can be seen. A sample that ended
+ * early got as far as its rows (7 of 15); Black Diamond as far as the hike.
+ */
+export function previewEarned(state: GameState, p: SummitPreview): Earned {
+  const { card } = previewCard(state, p);
+  const of = trailLength(state);
+  // Black Diamond pays by the rows its board shows: the hike's own.
+  const climbed =
+    state.difficulty === 'blackDiamond' || (p.abandoned && p.sample === 'hike')
+      ? blackDiamondScore(state).climbed
+      : !p.abandoned
+        ? of
+        : Math.round((of * SAMPLE_ROWS.ended) / SAMPLE_ROWS.summit);
+  return capsEarned({
+    level: state.difficulty ?? DEFAULT_DIFFICULTY,
+    length: state.length,
+    summit: !p.abandoned,
+    grade: card.overall,
+    climbed,
+    of,
+    newBest: state.difficulty === 'blackDiamond',
+  });
 }
 
 /**

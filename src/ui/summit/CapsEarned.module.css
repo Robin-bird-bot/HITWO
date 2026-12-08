@@ -1,0 +1,134 @@
+/*
+ * The golden and prismatic caps on the end board (55-medium-fixes-caps-and-
+ * the-shop.md, section 9.2): the strip under the board, the wallet chip in
+ * the corner and the caps flying between them. Stage pixels, in the board's
+ * look.
+ */
+
+/* Under the board: its top is set from the board's bottom. */
+.strip {
+  position: absolute;
+  left: 740px;
+  top: 850px;
+  width: 820px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  min-height: 50px;
+  padding: 4px 24px;
+  background: rgba(17, 14, 38, 0.84);
+  box-shadow:
+    0 0 0 4px #fff6e4,
+    0 0 0 8px #2b2140;
+  color: #e9b44c;
+  font: 400 24px var(--font-pixel);
+  letter-spacing: 2px;
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.strip[data-still] {
+  opacity: 1;
+}
+
+.amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.amount[data-prism] {
+  color: #cda6ee;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+}
+
+/* How it was worked out: small, on the right. */
+.how {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  color: #c9c2b2;
+  font-size: 14px;
+  letter-spacing: 1.5px;
+}
+
+/* The top right corner: the pass's caps, ticking up as the caps land. */
+.wallet {
+  position: absolute;
+  top: 26px;
+  right: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px 6px 10px;
+  background: rgba(17, 14, 38, 0.84);
+  box-shadow:
+    0 0 0 3px #fff6e4,
+    0 0 0 6px #2b2140;
+  color: #fff6e4;
+  font: 400 22px var(--font-pixel);
+  letter-spacing: 1px;
+  opacity: 0;
+}
+
+.wallet b {
+  min-width: 34px;
+  margin-right: 8px;
+  font-weight: 400;
+}
+
+.wallet b:last-child {
+  margin-right: 0;
+}
+
+.wallet[data-tick] {
+  animation: tick 0.18s ease-out;
+}
+
+@keyframes tick {
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+.flying {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.flying span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  will-change: transform;
+}
+
+/* Hike Abandoned's colors. */
+[data-look='abandoned'] .strip {
+  background: rgba(38, 4, 8, 0.86);
+  box-shadow:
+    0 0 0 4px #ff6a5a,
+    0 0 0 8px #200306;
+}
+
+[data-look='abandoned'] .wallet {
+  background: rgba(38, 4, 8, 0.86);
+  box-shadow:
+    0 0 0 3px #ff6a5a,
+    0 0 0 6px #200306;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wallet[data-tick] {
+    animation: none;
+  }
+}

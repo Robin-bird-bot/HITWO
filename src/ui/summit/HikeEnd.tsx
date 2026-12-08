@@ -12,11 +12,18 @@ import { useEffect, useMemo, useState } from 'react';
 import type { GameState } from '../../engine';
 import { hikeScore } from '../../engine/score';
 import type { PastBlackDiamond } from '../../store/pastHikes';
-import { usePasses } from '../app/gameStore';
+import { passStore, usePasses } from '../app/gameStore';
+import type { CapsOnBoard } from './CapsEarned';
 import { SafeBoard } from './SafeBoard';
 import { SummitBoundary } from './SummitBoundary';
 import { summitViewOf, summitWords } from './summitParty';
-import { previewCard, previewHistory, recordHike, type SummitPreview } from './summitPreview';
+import {
+  previewCard,
+  previewEarned,
+  previewHistory,
+  recordHike,
+  type SummitPreview,
+} from './summitPreview';
 import { SummitScreen } from './SummitScreen';
 import styles from './SummitScreen.module.css';
 import { OPENED_TOAST } from '../levels/howHard';
@@ -69,6 +76,21 @@ function useBlackDiamondRecord(state: GameState): PastBlackDiamond | undefined {
   return active?.record.pastHikes.find((h) => h.seed === state.seed)?.blackDiamond;
 }
 
+/**
+ * The golden and prismatic caps the hike paid its pass (55, section 9.2), as
+ * its Past Hike kept them, and the pass's caps before, when it paid this
+ * launch (the caps fly to the wallet then). None in a sandbox.
+ */
+function useCaps(state: GameState): CapsOnBoard | undefined {
+  const { active } = usePasses();
+  const earned = active?.record.pastHikes.find((h) => h.seed === state.seed)?.earned;
+  const [before] = useState(() => (active ? passStore.paidBefore(active.id, state.seed) : null));
+  return useMemo(
+    () => (earned ? { earned, ...(before ? { before } : {}) } : undefined),
+    [earned, before],
+  );
+}
+
 /** The hike graph (54, section 9.2) from the hike's history, dated when the screen opened. */
 function useGraph(state: GameState) {
   const [ended] = useState(() => new Date().toISOString());
@@ -80,9 +102,11 @@ function HikeEndScreen({ state, onNewHike, onTitle }: EndProps) {
   const record = useBlackDiamondRecord(state);
   const view = useMemo(() => summitViewOf(state, state.day, record), [state, record]);
   const graph = useGraph(state);
+  const caps = useCaps(state);
   useEffect(() => recordHike(state, score), [state, score]);
   return (
     <SummitScreen
+      caps={caps}
       view={view}
       card={score}
       abandoned={!state.summit}
@@ -110,9 +134,11 @@ function SafeHikeEnd({ state, onNewHike, onTitle }: EndProps) {
   const record = useBlackDiamondRecord(state);
   const view = summitViewOf(state, state.day, record);
   const graph = useGraph(state);
+  const caps = useCaps(state);
   const { title, sub, difficulty } = summitWords(view, abandoned);
   return (
     <SafeBoard
+      caps={caps}
       card={score}
       blackDiamond={view.blackDiamond}
       abandoned={abandoned}
@@ -147,6 +173,13 @@ export function PreviewEnd({
     () => ({ history: previewHistory(state, preview), ended }),
     [state, preview, ended],
   );
+  // What it would pay, flying to the pass's caps as they are (nothing is paid).
+  const { active } = usePasses();
+  const [before] = useState(() => active?.caps ?? { gold: 0, prism: 0 });
+  const caps = useMemo(
+    () => ({ earned: previewEarned(state, preview), before }),
+    [state, preview, before],
+  );
   return (
     <SummitBoundary
       fallback={
@@ -160,6 +193,7 @@ export function PreviewEnd({
           onClose={onClose}
           graph={graph}
           party={view.party}
+          caps={caps}
         />
       }
     >
@@ -167,6 +201,7 @@ export function PreviewEnd({
         view={view}
         card={card}
         abandoned={preview.abandoned}
+        caps={caps}
         onTitle={onClose}
         onClose={onClose}
         graph={graph}
