@@ -83,6 +83,8 @@ export const freshScore = (): ScoreTally => ({
   beatenSeen: [],
   passedBy: {},
   craftedBy: {},
+  by: {},
+  counted: 0,
 });
 
 const tallyOf = (state: GameState): ScoreTally => (state.score ??= freshScore());

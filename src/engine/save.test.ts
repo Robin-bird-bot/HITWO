@@ -627,3 +627,32 @@ describe('the hike graph (save v51 → v52)', () => {
     expect(s.history?.[0]?.hikers.ash).toMatchObject({ passed: 0, crafted: 0 });
   });
 });
+
+describe('the results table’s totals (save v52 → v53)', () => {
+  it('round-trips a game with totals in its tally and snapshots', () => {
+    const s = run(fixtureGame({ seed: 12 }), ...SCRIPT);
+    expect(s.score?.by.ash?.tiles).toBe(1);
+    expect(s.history?.[0]?.hikers.ash?.totals).toMatchObject({ tiles: 1 });
+    expect(deserialize(serialize(s))).toEqual({ ok: true, state: s });
+  });
+
+  it('a v52 save counts from its next event, and its old snapshots keep no totals', () => {
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(53);
+    const played = run(fixtureGame({ seed: 12 }), SCRIPT[0]!, END);
+    const raw = { ...JSON.parse(serialize(played)), saveVersion: 52 };
+    delete raw.score.by;
+    delete raw.score.counted;
+    for (const snap of raw.history)
+      for (const h of Object.values(snap.hikers)) delete (h as { totals?: unknown }).totals;
+    const loaded = deserialize(JSON.stringify(raw));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.saveVersion).toBe(SAVE_VERSION);
+    expect(loaded.state.score).toMatchObject({ by: {}, counted: played.nextEventId });
+    expect(loaded.state.history?.[0]?.hikers.ash?.totals).toBeUndefined();
+    // The move before the save isn't counted again; the next one is.
+    const next = run(loaded.state, { type: 'move', hikerId: 'cedar', toTileId: 'L' }, END);
+    expect(next.score?.by.ash).toBeUndefined();
+    expect(next.score?.by.cedar?.tiles).toBe(1);
+    expect(next.history?.at(-1)?.hikers.cedar?.totals).toMatchObject({ tiles: 1 });
+  });
+});

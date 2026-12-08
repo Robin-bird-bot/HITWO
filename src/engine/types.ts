@@ -979,8 +979,40 @@ export interface ScoreTally {
    */
   passedBy: Record<HikerId, number>;
   craftedBy: Record<HikerId, number>;
+  /**
+   * The results table's running totals by hiker (55-medium-fixes-caps-and-the-shop.md,
+   * section 7.3), counted from the log as it grows.
+   */
+  by: Record<HikerId, HikerTotals>;
+  /** The next event id to count into `by` (events before it are counted). */
+  counted: number;
   /** Counted only from when scoring arrived (an older save). */
   partial?: true;
+}
+
+/**
+ * A hiker's running totals for the results table (55-medium-fixes-caps-and-the-shop.md,
+ * section 7.3). Challenges passed and items crafted are kept beside them
+ * (`passedBy`, `craftedBy`).
+ */
+export interface HikerTotals {
+  /** Caps found: what they scavenged, sold or won, and the party's rewards for challenges they passed. */
+  caps: number;
+  /** Resources gathered: scavenged, or given to them by a card. */
+  resources: number;
+  /** Food eaten: each bite and drink. */
+  food: number;
+  /** Tiles walked: each move, theirs or one they were brought along on (not carried). */
+  tiles: number;
+  /** Injuries taken (healing doesn't lower it). */
+  injuries: number;
+  /** Energy spent on their turns (not what the night or the storm took). */
+  energy: number;
+  scavenges: number;
+  /** Nights on watch. */
+  watches: number;
+  /** Lost, from the storm (it only goes up). */
+  lost: number;
 }
 
 /**
@@ -1004,6 +1036,8 @@ export interface PhaseSnap {
       crafted: number;
       status: 'active' | 'passedOut' | 'checkedIn' | 'abandoned';
       notes: string[]; // what happened this phase, at most [4]
+      /** The results table's running totals (55, section 7.3); older snapshots have none. */
+      totals?: HikerTotals;
     }
   >;
 }

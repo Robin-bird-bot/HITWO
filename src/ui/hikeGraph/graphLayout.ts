@@ -1,8 +1,10 @@
 /**
  * How the Hike Went's layout math (54-difficulty-storm-and-food.md, section
- * 9.2), pure so it can be tested: the tabs and their line styles, each
- * line's values, the phase columns, the count axis, the step lines, equal
- * values nudged apart, names at the lines' ends, and the table.
+ * 9.2; 55-medium-fixes-caps-and-the-shop.md, section 6), pure so it can be
+ * tested: the tabs and their line styles, each line's values, the phase
+ * columns, the count axis, the lines from point to point, equal values
+ * nudged apart, and names at the lines' ends. The results table is
+ * `resultsTable.ts`.
  *
  * - **Columns:** three a day (M, A, N) from the history's first day. A phase
  *   with no row (the rest of a day spent at a ranger station) holds the
@@ -13,7 +15,7 @@
  */
 import { BALANCE } from '../../config/balance';
 import { PHASES, type HikerId, type PhaseSnap } from '../../engine/types';
-import { TAB_IDS, TAB_SHORT, phaseTitle, type TabId } from './graphWords';
+import { TAB_IDS, TAB_SHORT, type TabId } from './graphWords';
 
 const G = BALANCE.hikeGraph;
 
@@ -22,6 +24,14 @@ export interface HikeGraph {
   history: readonly PhaseSnap[];
   /** ISO date and time, for the kicker. */
   ended: string;
+}
+
+/** A hiker on the graph and in the table: their name, color, and their line's ink. */
+export interface GraphHiker {
+  id: string;
+  name: string;
+  color: string;
+  ink: string;
 }
 
 // ------------------------------------------------------------- tabs
@@ -61,7 +71,14 @@ export function toggleTab(open: readonly OpenTab[], id: TabId, max: number = G.m
   return [...kept, { id, style }];
 }
 
-/** Open tabs in the row's order (for the tooltip and the table). */
+/**
+ * The style a tab's lines are drawn in: always solid when it's the only one
+ * open (55, section 6); the styles only tell two or more apart.
+ */
+export const styleShown = (open: readonly OpenTab[], tab: OpenTab): LineStyle =>
+  open.length === 1 ? 'solid' : tab.style;
+
+/** Open tabs in the row's order (for the tooltip). */
 export const inRowOrder = (open: readonly OpenTab[]): OpenTab[] =>
   [...open].sort((a, b) => TAB_IDS.indexOf(a.id) - TAB_IDS.indexOf(b.id));
 
@@ -139,7 +156,7 @@ export function linesOf(
       .filter((o) => !hidden.has(o))
       .map((owner) => ({
         tab: t.id,
-        style: t.style,
+        style: styleShown(open, t),
         owner,
         values: seriesOf(history, t.id, owner),
       })),
@@ -291,16 +308,20 @@ export function nudges(
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
+/** A row's point across: the middle of its phase's column. */
+export const pointX = (frame: Pick<PlotFrame, 'x' | 'colW'>, col: number): number =>
+  frame.x(col) + frame.colW / 2;
+
 /**
- * A line drawn as steps: each row's value holds across its phase (to the
- * next row), with a straight drop or rise between. Gaps (a hiker who left)
- * lift the pen.
+ * A line drawn straight from point to point (55, section 6): each row's
+ * value is a point in the middle of its phase's column. Gaps (a hiker who
+ * left) lift the pen.
  */
-export function stepPath(
+export function linePath(
   values: readonly (number | null)[],
   offsets: readonly number[],
   slots: readonly number[],
-  frame: Pick<PlotFrame, 'x' | 'y'>,
+  frame: Pick<PlotFrame, 'x' | 'y' | 'colW'>,
 ): string {
   let d = '';
   let down = false;
@@ -309,24 +330,36 @@ export function stepPath(
       down = false;
       return;
     }
-    const [from, to] = rowSpan(i, slots);
+    const x = r1(pointX(frame, slots[i] ?? 0));
     const y = r1(frame.y(v) + (offsets[i] ?? 0));
-    const x0 = r1(frame.x(from));
-    const x1 = r1(frame.x(to));
-    d += `${down ? 'L' : 'M'}${x0},${y} L${x1},${y} `;
+    d += `${down ? 'L' : 'M'}${x},${y} `;
     down = true;
   });
   return d.trim();
 }
 
-/** Where a line ends: the right end of its last value, for its name. */
+/** Each point on a line, for its dots: where it sits, and its row. */
+export function linePoints(
+  values: readonly (number | null)[],
+  offsets: readonly number[],
+  slots: readonly number[],
+  frame: Pick<PlotFrame, 'x' | 'y' | 'colW'>,
+): { x: number; y: number; row: number }[] {
+  return values.flatMap((v, i) =>
+    v === null
+      ? []
+      : [{ x: r1(pointX(frame, slots[i] ?? 0)), y: r1(frame.y(v) + (offsets[i] ?? 0)), row: i }],
+  );
+}
+
+/** Where a line ends: its last point's column and value, for its name. */
 export function lineEnd(
   values: readonly (number | null)[],
   slots: readonly number[],
 ): { col: number; value: number; row: number } | null {
   for (let i = values.length - 1; i >= 0; i--) {
     const v = values[i];
-    if (v !== null && v !== undefined) return { col: rowSpan(i, slots)[1], value: v, row: i };
+    if (v !== null && v !== undefined) return { col: slots[i] ?? 0, value: v, row: i };
   }
   return null;
 }
@@ -351,7 +384,17 @@ export function spreadLabels(ys: readonly number[], gap: number, lo: number, hi:
   return out;
 }
 
-// ------------------------------------------------------------- the tooltip and the table
+// ------------------------------------------------------------- the tooltip
+
+/** The hikers with a row in the tooltip at this phase: ticked, and still on the hike. */
+export function tipHikers<H extends { id: HikerId }>(
+  history: readonly PhaseSnap[],
+  hikers: readonly H[],
+  hidden: ReadonlySet<string>,
+  at: number,
+): H[] {
+  return hikers.filter((h) => !hidden.has(h.id) && presence(history, h.id)[at]);
+}
 
 /** `EN 6 · AP 5`: the open tabs' values for one hiker (CAPS is the party's). */
 export function valuesLine(snap: PhaseSnap, open: readonly OpenTab[], owner: string): string {
@@ -363,41 +406,4 @@ export function valuesLine(snap: PhaseSnap, open: readonly OpenTab[], owner: str
     })
     .filter((s): s is string => s !== null)
     .join(' · ');
-}
-
-/** The table: one row a phase, a column a hiker per open tab, and the notes. */
-export interface GraphTable {
-  head: string[];
-  rows: { key: string; phase: string; night: boolean; cells: string[]; notes: string[] }[];
-}
-
-export function tableOf(
-  history: readonly PhaseSnap[],
-  open: readonly OpenTab[],
-  hikers: readonly { id: HikerId; name: string }[],
-  hidden: ReadonlySet<string> = new Set(),
-  partyName = 'PARTY',
-): GraphTable {
-  const shown = hikers.filter((h) => !hidden.has(h.id));
-  const cols = inRowOrder(open).flatMap((t) =>
-    t.id === 'caps'
-      ? hidden.has(PARTY)
-        ? []
-        : [{ tab: t.id, owner: PARTY, name: partyName }]
-      : shown.map((h) => ({ tab: t.id, owner: h.id, name: h.name.toUpperCase() })),
-  );
-  const here = new Map(cols.map((c) => [c.owner, presence(history, c.owner)]));
-  return {
-    head: ['', ...cols.map((c) => `${c.name} ${TAB_SHORT[c.tab]}`), ''],
-    rows: history.map((snap, i) => ({
-      key: `${snap.day}-${snap.phase}-${i}`,
-      phase: phaseTitle(snap.day, snap.phase),
-      night: snap.phase === 'night',
-      cells: cols.map((c) => {
-        const v = here.get(c.owner)?.[i] ? valueAt(snap, c.tab, c.owner) : null;
-        return v === null ? '' : String(v);
-      }),
-      notes: shown.flatMap((h) => (snap.hikers[h.id]?.notes ?? []).map((n) => `${h.name}: ${n}`)),
-    })),
-  };
 }

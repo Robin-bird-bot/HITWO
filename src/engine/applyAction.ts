@@ -3,6 +3,7 @@
  * returns a new state and never touches the one passed in.
  */
 import { scoreCaps } from './score';
+import { countAction } from './totals';
 import { applyDebug } from './actions/debug';
 import { applyChoose, applyResolve, validateChoose, validateResolve } from './challenges/resolve';
 import { applyAccept, validateAccept } from './challenges/trials';
@@ -551,6 +552,8 @@ export function applyAction(state: GameState, action: Action): GameState {
   }
   // The score counts every cap gained, not the purse at the end (the debug panel's aside).
   if (action.type !== 'debug') scoreCaps(draft, draft.caps - state.caps);
+  // The results table's running totals by hiker (55, section 7.3).
+  countAction(draft, state, action);
   // A minigame challenge that just opened: Minigame Master may pass it without playing.
   passIfMastered(draft);
   // Scouts see the nodes around wherever they are now.

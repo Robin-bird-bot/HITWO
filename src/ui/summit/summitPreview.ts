@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from 'react';
 import { difficultyOf } from '../../config/difficulty';
 import { PHASES, type GameState, type PhaseSnap } from '../../engine';
+import { freshTotals } from '../../engine/totals';
 import { HISTORY_KEY, type HikeRecord } from '../../store/pastHikes';
 import {
   scoreHike,
@@ -199,6 +200,12 @@ export function sampleHistory(
     const r = next();
     return Math.max(lo, Math.min(hi, v + (r < 0.35 ? -step : r > 0.7 ? step : 0)));
   };
+  // The results table's totals (55, section 7.3), on their own roll so the walk above stays put.
+  let seed2 = 11;
+  const roll = () => {
+    seed2 = (seed2 * 9301 + 49297) % 233280;
+    return seed2 / 233280;
+  };
   const rows = days * 3 - (abandoned ? 1 : 0);
   const leaver = abandoned ? ids.at(-1) : undefined;
   const leaveAt = Math.floor(rows * 0.6);
@@ -208,6 +215,7 @@ export function sampleHistory(
       { energy: 8, appetite: 7, morale: 6, injuries: 0, resources: 3, passed: 0, crafted: 0 },
     ]),
   );
+  const totals = Object.fromEntries(ids.map((id) => [id, freshTotals()]));
   let caps = 0;
   const out: PhaseSnap[] = [];
   for (let i = 0; i < rows; i++) {
@@ -216,6 +224,7 @@ export function sampleHistory(
     for (const id of ids) {
       if (id === leaver && i > leaveAt) continue;
       const h = now[id]!;
+      const before = { ...h };
       h.energy = walk(h.energy, 1, 10, 2);
       h.appetite = walk(h.appetite, 1, 10);
       h.morale = walk(h.morale, 0, 10);
@@ -225,8 +234,23 @@ export function sampleHistory(
       if (next() < 0.15) h.crafted += 1;
       const notes = next() < 0.5 ? [SAMPLE_NOTES[Math.floor(next() * SAMPLE_NOTES.length)]!] : [];
       const left = id === leaver && i === leaveAt;
+      const t = totals[id]!;
+      const night = i % 3 === 2;
+      if (!night) {
+        if (roll() < 0.5) t.tiles += 1;
+        if (roll() < 0.4) {
+          t.scavenges += 1;
+          t.resources += 1 + Math.floor(roll() * 3);
+        }
+        if (roll() < 0.2) t.caps += 1 + Math.floor(roll() * 4);
+        t.energy += Math.max(0, before.energy - h.energy);
+      } else if (roll() < 0.2) t.watches += 1;
+      if (roll() < 0.25) t.food += 1;
+      t.injuries += Math.max(0, h.injuries - before.injuries);
+      if (abandoned && i > rows * 0.8 && roll() < 0.4) t.lost += 1;
       hikers[id] = {
         ...h,
+        totals: { ...t },
         status: left ? 'abandoned' : abandoned && i === rows - 1 ? 'passedOut' : 'active',
         notes: left ? [...notes, 'Left the hike.'] : notes,
       };

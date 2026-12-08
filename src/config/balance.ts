@@ -2577,8 +2577,9 @@ export const BALANCE = {
    * "…and {n} more." when there are more), each at most [70] characters;
    * `history` kept on the newest [5] Past Hikes; lines with equal values
    * [1.8] px apart; at most [4] tabs open at once (Claude's call). Lines are
-   * 2.2 px wide, and a party color under 3:1 against the plot's parchment
-   * gets a darker step of its hue.
+   * 3 px wide over a 5 px parchment casing, with a 5 px dot at every point
+   * (55-medium-fixes-caps-and-the-shop.md, section 6), and a party color
+   * under 3:1 against the plot's parchment gets a darker step of its hue.
    */
   hikeGraph: {
     notes: 4,
@@ -2586,7 +2587,9 @@ export const BALANCE = {
     keptHikes: 5,
     lineGapPx: 1.8,
     maxTabs: 4,
-    lineWidthPx: 2.2,
+    lineWidthPx: 3,
+    casingPx: 5,
+    dotPx: 5,
     inkContrast: 3,
     plotPaper: '#FBF5E6',
   },

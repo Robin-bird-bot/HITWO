@@ -16,6 +16,40 @@
   cursor: default;
 }
 
+/* ── The switch: 📈 GRAPH | ▦ TABLE (55, section 7; the one on is light brown) ── */
+.switch {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.switch button {
+  height: 36px;
+  padding: 0 14px;
+  border: 3px solid #2b2520;
+  border-radius: 4px;
+  background: #fff6e4;
+  font: 400 12px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #2b2520;
+  cursor: pointer;
+}
+
+.switch button:hover,
+.switch button:focus-visible {
+  background: #fffaf0;
+  outline: none;
+}
+
+.switch button:focus-visible {
+  box-shadow: 0 0 0 3px #e9b44c;
+}
+
+.switch button[data-on] {
+  background: #7d5f42;
+  color: #f1eadb;
+}
+
 /* ── The tabs ── */
 .tabs {
   position: relative;
@@ -77,7 +111,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   min-height: 40px;
   margin-top: 12px;
   font: 400 13px var(--font-pixel);
@@ -88,10 +122,10 @@
 .chip {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 4px 12px 4px 4px;
+  gap: 8px;
+  padding: 4px 8px 4px 4px;
   border: 2px solid transparent;
-  border-radius: 20px;
+  border-radius: 6px;
   background: none;
   font: inherit;
   letter-spacing: inherit;
@@ -100,14 +134,36 @@
   transition: opacity 0.12s;
 }
 
-.chip[data-on] {
-  border-color: #2b2520;
+.chip[data-off] {
+  color: #8a7560;
+}
+
+/* The tick box, in the hiker's line ink. */
+.box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2.5px solid var(--ink, #2b2520);
+  border-radius: 4px;
   background: #fff6e4;
 }
 
-.chip[data-off] {
-  opacity: 0.4;
-  text-decoration: line-through;
+.box[data-checked='true'],
+.box[data-checked='mixed'] {
+  background: var(--ink, #2b2520);
+}
+
+.box i {
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  background: #fff6e4;
+}
+
+.chip[data-off] .face {
+  opacity: 0.45;
 }
 
 .chip:focus-visible {
@@ -262,65 +318,6 @@
   margin: 3px 0 0 24px;
   font: 400 13px/1.35 var(--font-body);
   color: #c9c2b2;
-}
-
-/* ── The table ── */
-.tableBox {
-  height: 574px;
-  overflow: auto;
-  background: #fbf5e6;
-  border: 3px solid #2b2520;
-  border-radius: 6px;
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font: 400 13px var(--font-pixel);
-  letter-spacing: 1px;
-  color: #2b2520;
-}
-
-.table th,
-.table td {
-  padding: 6px 10px;
-  border-bottom: 1px solid #e3d7bd;
-  text-align: right;
-  vertical-align: top;
-  white-space: nowrap;
-}
-
-.table thead th {
-  position: sticky;
-  top: 0;
-  background: #2b2520;
-  color: #fff6e4;
-  font-weight: 400;
-}
-
-.table tbody th {
-  text-align: left;
-  font-weight: 400;
-  color: #6e5a44;
-}
-
-.table tbody tr[data-night] {
-  background: rgba(43, 37, 32, 0.05);
-}
-
-.table .notes {
-  width: 100%;
-  text-align: left;
-  white-space: normal;
-  font: 400 13px/1.35 var(--font-body);
-  letter-spacing: 0;
-  color: #4a3e30;
-}
-
-/* ── The table button ── */
-.tableBtn {
-  position: relative;
-  margin-top: 18px;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -46,7 +46,7 @@ import {
   readDifficulty,
 } from '../config/difficulty';
 
-export const SAVE_VERSION = 52;
+export const SAVE_VERSION = 53;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -281,7 +281,23 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // graph. An older hike has no history (its graph button hides until it has
   // one), and the tally's running totals by hiker start at 0.
   51: (save) => hikeGraphFields(save),
+  // Dec 7, part 3 (55-medium-fixes-caps-and-the-shop.md, section 7.3): the
+  // results table's running totals by hiker. An older hike counts from now
+  // (its earlier snapshots have none, and show a dash).
+  52: (save) => addTotals(save),
 };
+
+/** The results table's totals on an older save: empty, counting from the next event. */
+export function addTotals(save: SaveData): SaveData {
+  const state = save as unknown as GameState;
+  const score = state.score as unknown;
+  if (isRecord(score)) {
+    if (!isRecord(score.by)) score.by = {};
+    if (!isNumber(score.counted))
+      score.counted = isNumber(state.nextEventId) ? state.nextEventId : 0;
+  }
+  return save;
+}
 
 /** The hike graph's fields on an older save: no history yet, and empty totals by hiker. */
 export function hikeGraphFields(save: SaveData): SaveData {

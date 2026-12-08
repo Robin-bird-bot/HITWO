@@ -1,0 +1,323 @@
+/*
+ * How the Hike Went's table view (55-medium-fixes-caps-and-the-shop.md,
+ * section 7; mock-ups results-table.png and turn-by-turn.png). Light brown
+ * heads (#7D5F42, the gold column's #B8862E) with cream icons and words,
+ * big slab numbers, gold crowns. Stage pixels.
+ */
+
+/* ── The results table ── */
+.results {
+  position: relative;
+  margin-top: 18px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 230px repeat(var(--cols), 146px);
+  grid-auto-rows: 102px;
+  grid-template-rows: 114px;
+  column-gap: 10px;
+}
+
+.corner {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0 4px 10px 0;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 6px 6px 0;
+  border-radius: 6px 6px 0 0;
+  border-bottom: 4px solid #5f4631;
+  background: #7d5f42;
+  color: #f1eadb;
+  font: 400 10px var(--font-pixel);
+  letter-spacing: 1.5px;
+  text-align: center;
+}
+
+.head[data-gold] {
+  border-bottom-color: #93691f;
+  background: #b8862e;
+}
+
+.pic {
+  display: block;
+  object-fit: contain;
+  image-rendering: auto;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 3px solid #2b2520;
+  font: 400 26px var(--font-slab);
+  color: #2b2520;
+}
+
+.face {
+  flex: none;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: #ddd;
+  box-shadow:
+    0 0 0 3px #fbf5e6,
+    0 0 0 6px var(--c, #c9c2b2);
+  margin-left: 6px;
+}
+
+.cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-bottom: 2px solid #d6c9ad;
+  background: #e9e0cc;
+  font: inherit;
+  color: #2b2520;
+  cursor: pointer;
+}
+
+.cell[data-gold] {
+  border-bottom-color: #d9a93a;
+  background: #efc34c;
+}
+
+.cell b {
+  font: 400 40px/1 var(--font-slab);
+}
+
+/* Hovering a cell outlines it. */
+.cell:hover,
+.cell:focus-visible {
+  z-index: 1;
+  outline: 3px solid #2b2520;
+  outline-offset: -3px;
+  background: #f6f1e4;
+}
+
+.cell[data-gold]:hover,
+.cell[data-gold]:focus-visible {
+  background: #f6d579;
+}
+
+.crown {
+  display: block;
+  margin-bottom: -2px;
+}
+
+.page,
+.next {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 3px solid #2b2520;
+  border-radius: 5px;
+  background: #fff6e4;
+  font: 400 16px var(--font-pixel);
+  color: #2b2520;
+  cursor: pointer;
+}
+
+.next {
+  position: absolute;
+  top: 37px;
+  right: 0;
+}
+
+.page:hover,
+.next:hover,
+.page:focus-visible,
+.next:focus-visible {
+  background: #7d5f42;
+  color: #f1eadb;
+  outline: none;
+}
+
+.under {
+  margin: 16px 0 0;
+  font: 400 15px/1.35 var(--font-body);
+  color: #6e5a44;
+}
+
+/* ── Turn by turn ── */
+.turns {
+  margin-top: 14px;
+}
+
+.turnsHead {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.back {
+  height: 54px;
+  padding: 0 20px;
+  border: 3px solid #2b2520;
+  background: #f6eedb;
+  box-shadow: 0 5px 0 #2b2520;
+  font: 400 24px var(--font-slab);
+  color: #2b2520;
+  cursor: pointer;
+}
+
+.back:hover,
+.back:focus-visible {
+  background: #fff6e4;
+  outline: none;
+}
+
+.back:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #2b2520;
+}
+
+.tile {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 6px;
+  background: #7d5f42;
+}
+
+.turnsHead h3 {
+  margin: 0;
+  font: 400 28px var(--font-slab);
+  color: #2b2520;
+}
+
+.scroll {
+  height: 650px;
+  margin-top: 16px;
+  overflow: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font: 400 15px var(--font-body);
+  color: #2b2520;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 50px;
+  padding: 0 10px;
+  background: #7d5f42;
+  color: #f1eadb;
+  font: 400 11px var(--font-pixel);
+  letter-spacing: 1.5px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.table thead th:first-child {
+  border-radius: 6px 0 0 0;
+}
+
+.table thead th:last-child {
+  border-radius: 0 6px 0 0;
+}
+
+.pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: none;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pick:focus-visible {
+  outline: 2px solid #e9b44c;
+}
+
+.small {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #ddd;
+  box-shadow:
+    0 0 0 1.5px #fbf5e6,
+    0 0 0 3.5px var(--c, #c9c2b2);
+}
+
+.table tbody th,
+.table tbody td {
+  height: 32px;
+  padding: 0 10px;
+  border-bottom: 1px solid #e3d7bd;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.table tbody th {
+  font: 400 11px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #6e5a44;
+  text-align: left;
+}
+
+.table tbody tr[data-night] {
+  background: rgba(43, 37, 32, 0.05);
+}
+
+.table tbody td[data-lit] {
+  background: #fcefbd;
+}
+
+.table tbody tr[data-night] td[data-lit] {
+  background: #f6e3a4;
+}
+
+.table td b {
+  font-weight: 700;
+}
+
+.table td b[data-none] {
+  font-weight: 400;
+  color: #8a7d68;
+}
+
+.table td small {
+  margin-left: 5px;
+  font-size: 13px;
+  color: #8a7d68;
+}
+
+.none {
+  color: #8a7d68;
+}
+
+.table .did {
+  width: 40%;
+}
+
+.table .notes {
+  text-align: left;
+  white-space: normal;
+  font-size: 14px;
+  color: #4a3e30;
+}
