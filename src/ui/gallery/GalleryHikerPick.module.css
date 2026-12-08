@@ -91,6 +91,18 @@
   -webkit-user-drag: none;
 }
 
+/* Wearing a hat (55, section 17.2): the circle lets it stick out; the face is clipped inside. */
+.circle[data-hats] {
+  overflow: visible;
+}
+
+.clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
 .fill {
   position: absolute;
   inset: 0;

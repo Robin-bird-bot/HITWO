@@ -455,7 +455,7 @@ export function SummitScreen({
       <div ref={partyRef} className={styles.party}>
         {view.party.map((h) => (
           <div key={h.id} style={{ '--c': h.color } as CSSProperties}>
-            <HikerPortrait hikerId={h.id} className={styles.face} />
+            <HikerPortrait hikerId={h.id} className={styles.face} hats />
             {h.name.toUpperCase()}
             <small>{ended(h)}</small>
           </div>

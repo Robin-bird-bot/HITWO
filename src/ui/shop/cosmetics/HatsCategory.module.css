@@ -1,0 +1,240 @@
+/* The Cosmetics tab's hats (55, section 17.4; shop-hats.png). Stage pixels. */
+.hats {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 24px;
+  padding-top: 2px;
+  color: #2b2520;
+}
+
+/* ── Left: the three hats ── */
+.left {
+  flex: none;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 128px;
+  box-sizing: border-box;
+  padding: 10px 12px 10px 8px;
+  border: 3px solid #1a1024;
+  background: #fffdf6;
+  box-shadow: 0 5px 0 #1a1024;
+}
+
+.item[data-on] {
+  outline: 5px solid #f2c14e;
+  outline-offset: 2px;
+}
+
+.pickHat {
+  flex: none;
+  width: 104px;
+  height: 100px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.pickHat img {
+  max-width: 96px;
+  max-height: 84px;
+  object-fit: contain;
+}
+
+.pickHat:focus-visible {
+  outline: 3px solid #2e7d6b;
+  outline-offset: 2px;
+}
+
+.itemText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.itemText b {
+  font: 400 22px/1.1 var(--font-slab);
+}
+
+.itemText small {
+  margin-bottom: 4px;
+  color: #8a7560;
+  font: 700 10px var(--font-lcd);
+  letter-spacing: 0.18em;
+}
+
+.itemText button {
+  width: 100%;
+}
+
+.note {
+  margin: 8px 0 0;
+  color: #8a7560;
+  font: 700 11px/1.9 var(--font-lcd);
+  letter-spacing: 0.16em;
+}
+
+/* ── Right: trying it on ── */
+.try {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 16px 18px 14px;
+  border: 3px solid #1a1024;
+  background: #fffdf6;
+}
+
+.label {
+  margin: 0;
+  color: #8a7560;
+  font: 700 10px var(--font-lcd);
+  letter-spacing: 0.2em;
+}
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 3px;
+  max-height: 128px;
+  margin: 10px 0 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.stripFace {
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.stripPortrait {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px #3a4a34,
+    0 0 0 5px #1a1024;
+}
+
+.stripFace[data-on] .stripPortrait {
+  box-shadow:
+    0 0 0 3px #f2c14e,
+    0 0 0 5px #1a1024;
+}
+
+.stripFace:focus-visible {
+  outline: 3px solid #2e7d6b;
+  outline-offset: 5px;
+}
+
+/* A variant's face: grey, and it can't be picked. */
+.stripFace[data-variant] {
+  cursor: not-allowed;
+}
+
+.stripFace[data-variant] .stripPortrait {
+  filter: grayscale(1) brightness(0.8);
+}
+
+/* The picked hiker wearing it: big and round, and on their card. */
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 34px;
+}
+
+.big {
+  flex: none;
+  width: 212px;
+  height: 212px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 4px #d26a3a,
+    0 0 0 7px #1a1024;
+}
+
+.card {
+  flex: none;
+  width: 300px;
+  height: 420px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.put,
+.off {
+  height: 50px;
+  padding: 0 16px;
+  border: 3px solid #1a1024;
+  box-shadow: 0 4px 0 #1a1024;
+  font: 400 22px/1 var(--font-slab);
+  color: #2b2520;
+  cursor: pointer;
+}
+
+.put {
+  background: #e9b44c;
+}
+
+.off {
+  background: #fff6e4;
+}
+
+.put:hover:not(:disabled),
+.put:focus-visible,
+.off:hover:not(:disabled),
+.off:focus-visible {
+  outline: none;
+  filter: brightness(1.06);
+  box-shadow:
+    0 4px 0 #1a1024,
+    0 0 0 3px #fff6e4;
+}
+
+.put:active:not(:disabled),
+.off:active:not(:disabled) {
+  translate: 0 2px;
+  box-shadow: 0 2px 0 #1a1024;
+}
+
+.put:disabled,
+.off:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.wearing {
+  min-width: 0;
+  color: #8a7560;
+  font: 700 10px/1.6 var(--font-lcd);
+  letter-spacing: 0.18em;
+}

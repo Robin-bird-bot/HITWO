@@ -200,7 +200,8 @@
   padding: 7px 0 3px;
   text-align: center;
   color: #f7f1e3;
-  font: 800 10px var(--font-stamp);
+  /* A set line height keeps the window (and the hats over its portrait) in one place. */
+  font: 800 10px/12px var(--font-stamp);
   letter-spacing: 0.32em;
 }
 
@@ -1392,4 +1393,16 @@ button.tab:hover {
   .sheen {
     animation: none;
   }
+}
+
+/*
+ * Hats over the portrait (55, section 17.2): the layer sits exactly on the portrait's 750 × 620
+ * picture (the window's height × 1.04, standing on its bottom edge, centered), outside the paper so
+ * nothing clips it.
+ */
+.hats {
+  z-index: 7;
+  left: 24.19px;
+  top: 35px;
+  width: 251.61px;
 }

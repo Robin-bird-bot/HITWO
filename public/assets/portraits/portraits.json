@@ -1,123 +1,153 @@
 {
  "anni.png": {
   "hiker": "Anni",
-  "faceY": 0.331
+  "faceY": 0.331,
+  "hat": {"head": [[0.5, 0.142, 0.3, 0]], "eyes": [0.5, 0.374, 0.2, 0]}
  },
  "catie.png": {
   "hiker": "Catie",
-  "faceY": 0.342
+  "faceY": 0.342,
+  "hat": {"head": [[0.5, 0.129, 0.32, 0]], "eyes": [0.5, 0.335, 0.2, 0]}
  },
  "erin.png": {
   "hiker": "Erin",
-  "faceY": 0.342
+  "faceY": 0.342,
+  "hat": {"head": [[0.493, 0.116, 0.33, 0]], "eyes": [0.48, 0.342, 0.22, 0]}
  },
  "gdog.png": {
   "hiker": "Gdog",
-  "faceY": 0.836
+  "faceY": 0.836,
+  "hat": {"head": [[0.5, 0.62, 0.37, 0]], "eyes": [0.49, 0.894, 0.3, 0]}
  },
  "jackson.png": {
   "hiker": "Jackson",
-  "faceY": 0.316
+  "faceY": 0.316,
+  "hat": {"head": [[0.512, 0.132, 0.3, 0]], "eyes": [0.493, 0.432, 0.22, 0]}
  },
  "leah.png": {
   "hiker": "Leah",
-  "faceY": 0.569
+  "faceY": 0.569,
+  "hat": {"head": [[0.493, 0.335, 0.35, 0]], "eyes": [0.493, 0.587, 0.25, 0]}
  },
  "madeline.png": {
   "hiker": "Madeline",
-  "faceY": 0.347
+  "faceY": 0.347,
+  "hat": {"head": [[0.48, 0.168, 0.33, 0]], "eyes": [0.48, 0.419, 0.2, 0]}
  },
  "melissa.png": {
   "hiker": "Melissa",
-  "faceY": 0.374
+  "faceY": 0.374,
+  "hat": {"head": [[0.507, 0.223, 0.33, 0]], "eyes": [0.52, 0.41, 0.2, 0]}
  },
  "mitchell.png": {
   "hiker": "Mitchell",
-  "faceY": 0.308
+  "faceY": 0.308,
+  "hat": {"head": [[0.507, 0.132, 0.25, 0]], "eyes": [0.515, 0.413, 0.19, 0]}
  },
  "mom.png": {
   "hiker": "Mom",
-  "faceY": 0.329
+  "faceY": 0.329,
+  "hat": {"head": [[0.48, 0.12, 0.26, 0]], "eyes": [0.5, 0.535, 0.2, 0]}
  },
  "nathan.png": {
   "hiker": "Nathan",
-  "faceY": 0.339
+  "faceY": 0.339,
+  "hat": {"head": [[0.5, 0.129, 0.32, 0]], "eyes": [0.493, 0.387, 0.22, 0]}
  },
  "sherman.png": {
   "hiker": "Sherman",
-  "faceY": 0.515
+  "faceY": 0.515,
+  "hat": {"head": [[0.493, 0.348, 0.33, 0]], "eyes": [0.5, 0.555, 0.28, 0]}
  },
  "wink.png": {
   "hiker": "Wink",
-  "faceY": 0.515
+  "faceY": 0.515,
+  "hat": {"head": [[0.493, 0.342, 0.33, 0]], "eyes": [0.5, 0.61, 0.3, 0]}
  },
  "wyatt.png": {
   "hiker": "Wyatt",
-  "faceY": 0.337
+  "faceY": 0.337,
+  "hat": {"head": [[0.613, 0.132, 0.325, 0]], "eyes": [0.608, 0.432, 0.21, 0]}
  },
  "boss-and-gracie.png": {
   "hiker": "Boss & Gracie",
-  "faceY": 0.403
+  "faceY": 0.403,
+  "hat": {"head": [[0.307, 0.313, 0.27, 0], [0.667, 0.258, 0.3, 0]], "eyes": [0.307, 0.506, 0.22, 0]}
  },
  "brutus.png": {
   "hiker": "Brutus",
-  "faceY": 0.704
+  "faceY": 0.704,
+  "hat": {"head": [[0.5, 0.503, 0.33, 0]], "eyes": [0.5, 0.648, 0.3, 0]}
  },
  "coco.png": {
   "hiker": "Coco",
-  "faceY": 0.415
+  "faceY": 0.415,
+  "hat": {"head": [[0.507, 0.245, 0.37, 0]], "eyes": [0.507, 0.432, 0.27, 0]}
  },
  "cody.png": {
   "hiker": "Cody",
-  "faceY": 0.518
+  "faceY": 0.518,
+  "hat": {"head": [[0.52, 0.387, 0.32, -8]], "eyes": [0.44, 0.56, 0.25, -8]}
  },
  "duke.png": {
   "hiker": "Duke",
-  "faceY": 0.432
+  "faceY": 0.432,
+  "hat": {"head": [[0.52, 0.31, 0.35, -10]], "eyes": [0.533, 0.44, 0.25, -12]}
  },
  "ellie.png": {
   "hiker": "Ellie",
-  "faceY": 0.678
+  "faceY": 0.678,
+  "hat": {"head": [[0.53, 0.49, 0.3, -5]], "eyes": [0.533, 0.584, 0.27, -5]}
  },
  "finn.png": {
   "hiker": "Finn",
-  "faceY": 0.569
+  "faceY": 0.569,
+  "hat": {"head": [[0.515, 0.39, 0.3, 0]], "eyes": [0.493, 0.513, 0.24, 0]}
  },
  "goldie.png": {
   "hiker": "Goldie",
-  "faceY": 0.419
+  "faceY": 0.419,
+  "hat": {"head": [[0.46, 0.239, 0.3, 10]], "eyes": [0.507, 0.348, 0.22, 10]}
  },
  "hershal.png": {
   "hiker": "Hershal",
-  "faceY": 0.403
+  "faceY": 0.403,
+  "hat": {"head": [[0.5, 0.242, 0.4, 0]], "eyes": [0.507, 0.361, 0.3, 0]}
  },
  "kai.png": {
   "hiker": "Kai",
-  "faceY": 0.711
+  "faceY": 0.711,
+  "hat": {"head": [[0.4, 0.539, 0.3, 0]], "eyes": [0.4, 0.69, 0.22, 0]}
  },
  "loki.png": {
   "hiker": "Loki",
-  "faceY": 0.526
+  "faceY": 0.526,
+  "hat": {"head": [[0.667, 0.39, 0.36, 0]], "eyes": [0.64, 0.568, 0.25, 0]}
  },
  "muffin.png": {
   "hiker": "Muffin",
-  "faceY": 0.402
+  "faceY": 0.402,
+  "hat": {"head": [[0.5, 0.265, 0.35, 0]], "eyes": [0.493, 0.474, 0.27, 0]}
  },
  "pearl.png": {
   "hiker": "Pearl",
-  "faceY": 0.565
+  "faceY": 0.565,
+  "hat": {"head": [[0.493, 0.44, 0.33, 12]], "eyes": [0.6, 0.616, 0.2, 15]}
  },
  "pepper.png": {
   "hiker": "Pepper",
-  "faceY": 0.395
+  "faceY": 0.395,
+  "hat": {"head": [[0.467, 0.229, 0.3, 20]], "eyes": [0.507, 0.358, 0.2, 25]}
  },
  "scarlet.png": {
   "hiker": "Scarlet",
-  "faceY": 0.389
+  "faceY": 0.389,
+  "hat": {"head": [[0.48, 0.229, 0.3, -8]], "eyes": [0.44, 0.455, 0.25, -10]}
  },
  "sinjon.png": {
   "hiker": "Sinjon",
-  "faceY": 0.573
+  "faceY": 0.573,
+  "hat": {"head": [[0.387, 0.41, 0.35, -8]], "eyes": [0.333, 0.587, 0.22, -8]}
  },
  "wywee.png": {
   "hiker": "Wywee",
@@ -169,10 +199,12 @@
  },
  "ben.png": {
   "hiker": "Ben",
-  "faceY": 0.34
+  "faceY": 0.34,
+  "hat": {"head": [[0.48, 0.142, 0.3, 0]], "eyes": [0.48, 0.361, 0.22, 0]}
  },
  "mindy.png": {
   "hiker": "Mindy",
-  "faceY": 0.35
+  "faceY": 0.35,
+  "hat": {"head": [[0.432, 0.135, 0.3, -5]], "eyes": [0.413, 0.361, 0.2, -5]}
  }
 }

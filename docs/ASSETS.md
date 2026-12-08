@@ -237,6 +237,10 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
   - `shop-choir-common`, `-rare`, `-epic` and `-legendary`, his suspense choir by poorartistt, cut so each ends on the choir's cut-off at 1.1, 1.6, 2.2 and 3.0 s (`docs/mockups/dec7c/tools/shop_choir_cut.py`).
 - **The face-down hiker card** in a pack is drawn in code (`src/ui/shop/opening/CardBack.tsx`): the Trail Post stamp's perforated edge, a night-sky panel and a gold mountain. Wyatt may want to paint it.
 
+## Dec 7, part 3: hats
+
+- **The hats** (`public/assets/hats/`, `55-medium-fixes-caps-and-the-shop.md`, section 17), Wyatt's pictures from `art/hats/`, trimmed to their edges: `pirate-hat.png` (600 × 562), `sunglasses.png` (656 × 227) and `crown.png` (594 × 436). Where each sits on a portrait is in `public/assets/portraits/portraits.json` as `hat` (`head`: a list of `[x, y, width, tilt]`, `eyes`: one), for the 32 portraits that can wear hats; the variants have none. The seed values came from `art/hats/hat-anchors.json`; the hat sheet kit (`docs/art/hat-sheet-kit/`) and the Hat Fitter (`#debug-hats`) fix them. `src/ui/hats/HatLayer.tsx` draws them.
+
 ## Still missing
 
 - **Bigger icon:** a hi-res mushroom.
