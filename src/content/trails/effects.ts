@@ -46,6 +46,7 @@ const PICK: Readonly<Record<string, 'max' | 'min'>> = {
   dayNapEnergy: 'max',
   watchReach: 'max',
   bringReach: 'max',
+  moveReach: 'max',
 };
 
 /** Merges hooks: a step that upgrades another keeps the earlier one's hooks (38, rule 4). */

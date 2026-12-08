@@ -22,6 +22,7 @@
  */
 import { asset } from '../../config/assets';
 import { CLASS_COLORS, CLASS_NAMES } from '../../content/classes';
+import { FAMILIES } from '../../content/families';
 import { MORALE_TYPES, moraleRule } from '../../content/moraleTypes';
 import { HOUSEHOLDS, ROSTER, ROSTER_BY_ID, type RosterHiker } from '../../content/roster';
 import { TRAITS } from '../../content/traits';
@@ -89,6 +90,12 @@ export interface HikerCardData {
   frame: readonly [string, string, string];
   /** The title as the ribbon shows it: The Follower. */
   titleText?: string;
+  /**
+   * The family's own rules, for a family that has them (a plush: 55-medium-
+   * fixes-caps-and-the-shop.md, section 27), and the family's name.
+   */
+  familyRule?: string;
+  familyName?: string;
   /** The morale type, its name and its rule, and its +1 and −1 alone (designed hikers). */
   morale?: { id: MoraleTypeId; name: string; rule: string; up: string; down: string };
   /** The scene behind the portrait. */
@@ -218,6 +225,8 @@ const LATER: readonly string[] = [
   ...['kai', 'bossGracie', 'loki', 'melissa', 'jackson', 'noseworkEllie'],
   ...['agilityFinn', 'madeline', 'ben', 'coco'],
   'muffin',
+  // Dec 7, part 3 (55-medium-fixes-caps-and-the-shop.md, section 26), in the spec's order.
+  ...['mindy', 'wywee', 'graduateMom', 'pepper', 'goldie'],
 ];
 export const DESIGNED: readonly string[] = [
   ...ROSTER.filter((h) => !h.wip && TREES_BY_HIKER.has(h.id) && !LATER.includes(h.id)).map(
@@ -255,6 +264,12 @@ function slotTrait(slot: TraitSlot) {
     name: (set && def.nameWith?.(set)) || def.name,
     text: (set && def.textWith?.(set)) || def.text,
   };
+}
+
+/** A family's rules line, if it has one (every plush). */
+function familyRuleOf(hiker: RosterHiker): Pick<HikerCardData, 'familyRule' | 'familyName'> {
+  const family = FAMILIES[hiker.family];
+  return family.rules ? { familyRule: family.rules, familyName: family.name } : {};
 }
 
 /** A locked hiker's card: nothing but the silhouette and the word. */
@@ -310,6 +325,7 @@ function trailCard(hiker: RosterHiker, trees: HikerTrees): HikerCardData {
     locked: false,
     frame: frameOf(roles.map((r) => r.color)),
     ...(hiker.title ? { titleText: hiker.title } : {}),
+    ...familyRuleOf(hiker),
     morale: {
       id: trees.moraleType,
       name: morale.name,

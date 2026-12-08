@@ -20,7 +20,7 @@ export const isHungry = (h: Hiker) => !plush(h) && h.stats.appetite <= T.hungry;
 export const isFamished = (h: Hiker) => !plush(h) && h.stats.appetite <= T.famished;
 export const isFatigued = (h: Hiker) => !plush(h) && h.stats.energy <= T.fatigued;
 export const isExhausted = (h: Hiker) => !plush(h) && h.stats.energy <= T.exhausted;
-/** A Plush hiker's Stuffing is low: can't move the group, and only sleeps at night. */
+/** A Plush hiker's Stuffing is low: only sleeps at night (a plush never moves the group; 55, section 27). */
 export const isLowStuffing = (h: Hiker) => plush(h) && h.stats.energy <= P.low;
 /** A Plush hiker's Stuffing is very low: can only sleep. */
 export const isVeryLowStuffing = (h: Hiker) => plush(h) && h.stats.energy <= P.veryLow;
@@ -69,9 +69,6 @@ export function thresholdSources(h: Hiker): EffectSource[] {
       name: 'Low Stuffing',
       hooks: {
         canAct(q) {
-          if (q.role === 'actor' && q.action.type === 'moveAll') {
-            return `Low Stuffing: can’t move the group (${P.low} or less).`;
-          }
           if (q.phase !== 'night' || !usesAction(q) || isSleep(q)) return undefined;
           if (q.role === 'brought' && canBeBrought) return undefined;
           return `Low Stuffing: at night, can only sleep (${P.low} or less).`;

@@ -32,7 +32,7 @@ import {
   type TrailStep,
   type Tree,
 } from '../content/trails/trees';
-import { effectContext } from './effects';
+import { effectContext, queryContext } from './effects';
 import { pushEvent } from './log';
 import type { GameState, Hiker } from './types';
 import { partyOf } from './xp';
@@ -155,6 +155,8 @@ export function learnReason(
     if (next === undefined) {
       return levelCount(place.step) > 1 ? 'At its last level.' : 'Already learned.';
     }
+    const block = learnBlock(state, h, stepId);
+    if (block) return block;
     if (partyOf(state).points < next) return `Needs ${next} point${next === 1 ? '' : 's'}.`;
     if (!anyTime && !canSpendNow(state)) return SPEND_WHEN;
     return undefined;
@@ -166,10 +168,17 @@ export function learnReason(
   const party = partyOf(state);
   const level = unlockLevel(place.step);
   if (party.level < level) return `Needs party level ${level}.`;
+  const block = learnBlock(state, h, stepId);
+  if (block) return block;
   const cost = stepCost(place.step);
   if (party.points < cost) return `Needs ${cost} point${cost === 1 ? '' : 's'}.`;
   if (!anyTime && !canSpendNow(state)) return SPEND_WHEN;
   return undefined;
+}
+
+/** The step's own reason it can't be learned or raised now (Golden Crafter: no type left to roll). */
+function learnBlock(state: Readonly<GameState>, h: Hiker, stepId: string): string | undefined {
+  return TRAITS[stepId]?.hooks?.learnBlock?.(queryContext(state as GameState, h));
 }
 
 /**
@@ -217,6 +226,8 @@ function raiseLevel(state: GameState, h: Hiker, stepId: string): void {
   if (STEPS.get(stepId)?.step.kind === 'grant') {
     TRAITS[stepId]?.hooks?.onLearn?.(effectContext(state, h), { start: false });
   }
+  // A step that rolls something new at each level (Golden Crafter).
+  TRAITS[stepId]?.hooks?.onRaise?.(effectContext(state, h), { level });
 }
 
 /** Gives a designed hiker their trees, starting with one tree's Tier 1 (the first by default). */

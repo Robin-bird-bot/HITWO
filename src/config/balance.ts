@@ -2296,6 +2296,77 @@ export const BALANCE = {
        */
       restless: { atLeast: [9, 8, 7] as readonly number[] },
     },
+    /**
+     * Pepper, "The Troublemaker" (55-medium-fixes-caps-and-the-shop.md,
+     * section 31): Trekker (Shifty, Hidden, Teleport) and Hardy
+     * (Troublemaker, Always Awake). The words are in 55-game-text.md.
+     */
+    pepper: {
+      /** TODO(wyatt): 55 §26, his difficulty, kept at [9] for now. Never shown in the game. */
+      difficulty: 9,
+      /**
+       * Shifty: how many lines away his move reaches, with Shifty II at its
+       * levels 1–3 after Shifty's 1. TODO(wyatt): 55 §33, [1, 2, 3, 4].
+       */
+      shifty: { range: [1, 2, 3, 4] as readonly number[] },
+      /**
+       * Troublemaker: what each night chance is multiplied by. Alone, his own
+       * (`alone`); hikers on the tiles next to his (`nextTo`); Troublemaker II
+       * at its levels 1–3, everyone on his tile (`tile`). TODO(wyatt): 55 §33,
+       * [0.5], [1.1] and [0.75, 0.5, 0.25].
+       */
+      troublemaker: {
+        alone: 0.5,
+        nextTo: 1.1,
+        tile: [0.75, 0.5, 0.25] as readonly number[],
+      },
+      /** Always Awake, level 2: Luck at Night. TODO(wyatt): 55 §33, [2]. */
+      alwaysAwake: { luck: 2 },
+      /**
+       * Teleport: its Stuffing and how often, by level. TODO(wyatt): 55 §33,
+       * [3, 2, 2] Stuffing, once a day, then once a phase at level 3.
+       */
+      teleport: {
+        stuffing: [3, 2, 2] as readonly number[],
+        per: ['day', 'day', 'phase'] as readonly ('day' | 'phase')[],
+      },
+    },
+    /**
+     * Goldie, "The Golden" (55, section 32): Support (Golden Child, Golden
+     * Hand) and Crafter (Golden Crafter, Super Golden Crafter).
+     */
+    goldie: {
+      /** TODO(wyatt): 55 §26, his difficulty, kept at [6] for now. Never shown in the game. */
+      difficulty: 6,
+      /**
+       * Golden Child: Luck for every hiker on his tile at levels 1–3, while
+       * his Morale is at least `atMorale` (0: always); the Luck falls back to
+       * the first number below it. Golden Child II: Quality at its levels 1–2.
+       * TODO(wyatt): 55 §33, [1, 2, 2], [0, 10, 8] and [1, 2].
+       */
+      goldenChild: {
+        luck: [1, 2, 2] as readonly number[],
+        atMorale: [0, 10, 8] as readonly number[],
+        quality: [1, 2] as readonly number[],
+      },
+      /**
+       * Golden Hand at levels 1–3: more flips when he crafts, more cards when
+       * he scavenges. TODO(wyatt): 55 §33, [1, 1, 2] and [0, 1, 1].
+       */
+      goldenHand: {
+        flips: [1, 1, 2] as readonly number[],
+        cards: [0, 1, 1] as readonly number[],
+      },
+      /**
+       * Golden Crafter and Super Golden Crafter: what levels 2–4 cost, and the
+       * Quality limit of the tier's rolled types (then with the II upgrade at
+       * levels 1 and 2). TODO(wyatt): 55 §33, [1, 2, 3] and [2, 3, 5].
+       */
+      crafter: {
+        levelCost: [1, 2, 3] as readonly number[],
+        qualityLimit: [2, 3, 5] as readonly number[],
+      },
+    },
   },
 
   /**
@@ -2665,6 +2736,12 @@ export const BALANCE = {
      * brought still uses their action.
      */
     exhaustedOrFatiguedCanBeBrought: true,
+    /**
+     * TODO(wyatt): once no one but plushes is left on the trail to carry them
+     * (everyone else has checked in, or can't act), a plush moves by itself
+     * and checks itself in, so a hike can't get stuck. 55 §27 doesn't say.
+     */
+    strandedPlushMovesAlone: true,
   },
 
   /** One section's trail: a tree from the trailhead to the checkpoint (Phase 2). */

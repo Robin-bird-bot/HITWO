@@ -177,7 +177,8 @@ describe('the card', () => {
     // The first ten in roster order, then Duke No. 11 and Brutus No. 12 (42-phase-12e.md, section 18),
     // then Hershal, Sinjon, Erin, Anni and Catie, No. 13 to 17 (44-phase-12g.md, section 13),
     // then the Dec 5 hikers from No. 18 (48-hikers-games-and-gallery.md, section 4),
-    // then Muffin (52-gallery-dodge-biome-games-and-muffin.md, section 8).
+    // then Muffin (52-gallery-dodge-biome-games-and-muffin.md, section 8), then the Dec 7
+    // hikers in 55-medium-fixes-caps-and-the-shop.md's order, Pepper and Goldie last (section 26).
     const numbers = DESIGNED.map((id) => card(id).collector?.no);
     expect(numbers).toEqual(DESIGNED.map((_, i) => i + 1));
     const of = DESIGNED.length;
@@ -190,8 +191,10 @@ describe('the card', () => {
     expect(card('bossGracie').collector).toEqual({ no: 19, of });
     expect(card('loki').collector).toEqual({ no: 20, of });
     expect(card('mitchell').collector).toBeUndefined();
-    expect(card('coco').collector).toEqual({ no: of - 1, of });
-    expect(card('muffin').collector).toEqual({ no: of, of });
+    expect(card('coco').collector).toEqual({ no: 27, of });
+    expect(card('muffin').collector).toEqual({ no: 28, of });
+    expect(card('pepper').collector).toEqual({ no: of - 1, of });
+    expect(card('goldie').collector).toEqual({ no: of, of });
   });
 
   it('in a spot, the path rows pick the starting trait; the picked one is marked', () => {

@@ -23,7 +23,7 @@ import {
   takeCondition,
 } from './conditions';
 import { revealCardOn } from './challenges/reveal';
-import { moveForThem, movedForReason } from './actions/move';
+import { arriveAt, moveForThem, movedForReason } from './actions/move';
 import { moveCost } from './costs';
 import { switchChallenge, switchOptions } from './challenges/ruleChanger';
 import { makeItem } from './items/make';
@@ -417,6 +417,22 @@ export interface EffectContext extends QueryContext {
    * using their action; they pay the move's cost when `pay` (Commander).
    */
   moveFor(hiker: Hiker, toTileId: TileId, pay: boolean, cause: string): void;
+  /**
+   * Puts a hiker straight onto any tile, with no line and no cost, arriving
+   * as a move does: the tile is entered, and its card opens unless something
+   * keeps it from them (Teleport; 55, section 31).
+   */
+  arriveAt(hiker: Hiker, tileId: TileId, cause: string): void;
+  /**
+   * Keeps what a step rolled for this hiker (Golden Crafter's type), and says
+   * so in the log and as a pop-up, with `bold` in bold.
+   */
+  keepRoll(
+    hiker: Hiker,
+    stepId: string,
+    value: string,
+    line: { trait: string; text: string; bold: string },
+  ): void;
   /** Makes an item in a hiker's bag (true), or says why it doesn't fit (Nugget Puker's nuggets). */
   makeInBag(
     hiker: Hiker,
@@ -492,6 +508,9 @@ export interface ActionHookEvent {
   node?: NodeType;
   /** Crafting: what was made. */
   itemType?: ItemType;
+  /** Moves: the tile they set off from, and who went with them (Move All). */
+  from?: TileId;
+  group?: readonly HikerId[];
 }
 
 /** A stat change about to happen, for sources that change it (Strained, Refreshed, Inspired). */
@@ -922,6 +941,40 @@ export interface Hooks {
    * stat's maximum (Catsumer: Appetite as Energy). Losses aren't changed.
    */
   gainsAs?(stat: StatName, ctx: QueryContext): StatName | undefined;
+  // ── Dec 7, part 3 (55-medium-fixes-caps-and-the-shop.md, Part C) ──
+  /**
+   * Any hiker in the party, wherever they are: what their chance of a night
+   * event tonight is multiplied by (Troublemaker: ×0.5 alone, ×1.1 next to
+   * him). Asked of every active hiker; the answers multiply.
+   */
+  nightChanceFor?(target: Hiker, ctx: QueryContext): number | undefined;
+  /** Someone else on this hiker's tile did something (Always Awake II). */
+  onTileAction?(e: ActionHookEvent & { hikerId: HikerId }, ctx: EffectContext): void;
+  /**
+   * The Move action reaches tiles this many lines away (Shifty II). The tiles
+   * on the way aren't visited, and the move costs the first line's crossing.
+   */
+  moveReach?(ctx: QueryContext): number;
+  /**
+   * A challenge this hiker faced just ended: true keeps its card on the tile,
+   * face up, for whoever comes next (Shifty: one he faced alone); false makes
+   * sure it goes (Hidden, level 2). Asked of each hiker who faced it.
+   */
+  keepsChallenge?(
+    e: { tileId: TileId; hikerIds: readonly HikerId[]; passedIds: readonly HikerId[] },
+    ctx: QueryContext,
+  ): boolean | undefined;
+  /**
+   * This hiker sits out every challenge (not an opportunity) that opens with
+   * them in it: the line that says so ("Pepper is hiding. He sits this one
+   * out."). Alone, the card stays on the tile, face up, for whoever comes
+   * next (Hidden).
+   */
+  hidesFrom?(ctx: QueryContext): string | undefined;
+  /** A learned step was pressed again for its next level (Golden Crafter rolls another type). */
+  onRaise?(ctx: EffectContext, e: { level: number }): void;
+  /** Why this step can't be learned, or raised a level, right now (Golden Crafter: no type left). */
+  learnBlock?(ctx: QueryContext): string | undefined;
 }
 
 /**
@@ -991,6 +1044,11 @@ export interface AbilityDef {
   id: string;
   label: string;
   limit: { per: 'day' | 'phase' | 'biome'; uses: number };
+  /**
+   * Its limit now, when a level or another step changes it (Teleport: once a
+   * phase at level 3). `limit` when left out.
+   */
+  limitFor?(ctx: QueryContext): AbilityDef['limit'];
   choices?: readonly AbilityChoice[];
   /** Choices that depend on the moment (Supportive: who to help, and with what). */
   choicesFor?(ctx: QueryContext): AbilityChoice[];
@@ -1443,6 +1501,8 @@ export interface EatContext {
 export interface FamilyDef {
   name: string;
   hooks: Hooks;
+  /** The family's rules in a line, for Hiker Select and the card's back (Plush; 55, section 27). */
+  rules?: string;
 }
 
 export interface EffectSource {
@@ -1756,6 +1816,20 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
       });
     },
     moveFor: (hiker, toTileId, pay, cause) => moveForThem(state, hiker, toTileId, pay, cause),
+    arriveAt: (hiker, tileId, cause) => arriveAt(state, hiker, tileId, cause),
+    keepRoll: (hiker, stepId, value, line) => {
+      if (!hiker.trails) return;
+      const rolled = { ...hiker.trails.rolled };
+      rolled[stepId] = [...(rolled[stepId] ?? []), value];
+      hiker.trails.rolled = rolled;
+      pushEvent(state, {
+        kind: 'trait',
+        hikerId: hiker.id,
+        trait: line.trait,
+        text: line.text,
+        popup: { bold: line.bold },
+      });
+    },
     makeInBag: (hiker, itemId, how, cause) => {
       if (hiker.inventory.bag.length >= bagSlots(state, hiker).total) return false;
       const item = makeItem(state, itemId, { prefix: 'made' });
@@ -2754,13 +2828,35 @@ export function fireMove(state: GameState, hiker: Hiker, e: MoveHookEvent): void
       source.hooks.onPartyMove?.({ ...e, hikerId: hiker.id }, octx);
     }
   }
-  fireAction(state, hiker, { kind: 'move', role: e.role, tileId: e.to });
+  fireAction(state, hiker, {
+    kind: 'move',
+    role: e.role,
+    tileId: e.to,
+    from: e.from,
+    ...(e.group ? { group: e.group } : {}),
+  });
 }
 
 /** A hiker did something: their own sources hear of it (Action, Traveler, Simple Pleasures). */
 export function fireAction(state: GameState, hiker: Hiker, e: ActionHookEvent): void {
   const ctx = effectContext(state, hiker);
   for (const source of effectSourcesFor(state, hiker)) source.hooks.onAction?.(e, ctx);
+  // Everyone else on the tile where it happened hears of it too (Always Awake II).
+  // A move happens where it set off from: whoever is still there, and whoever went along.
+  const there =
+    e.from === undefined
+      ? hikersOnTile(state, e.tileId)
+      : state.hikers.filter(
+          (h) =>
+            h.status === 'active' && (h.tileId === e.from || (e.group?.includes(h.id) ?? false)),
+        );
+  for (const other of there) {
+    if (other.id === hiker.id) continue;
+    const octx = effectContext(state, other);
+    for (const source of effectSourcesFor(state, other)) {
+      source.hooks.onTileAction?.({ ...e, hikerId: hiker.id }, octx);
+    }
+  }
 }
 
 /**
@@ -2971,6 +3067,64 @@ export function nightShield(state: GameState, hiker: Hiker): number {
   return Math.round((1 - left) * 1000) / 10;
 }
 
+/**
+ * What a hiker's night event chance is multiplied by tonight (Troublemaker):
+ * every active hiker's answer, multiplied together; 1 when nobody changes it.
+ */
+export function nightChanceMultiplier(state: GameState, hiker: Hiker): number {
+  let x = 1;
+  for (const other of state.hikers) {
+    if (other.status !== 'active') continue;
+    const ctx = queryContext(state, other);
+    for (const source of effectSourcesFor(state, other)) {
+      const m = source.hooks.nightChanceFor?.(hiker, ctx);
+      if (m !== undefined && m >= 0) x *= m;
+    }
+  }
+  return x;
+}
+
+/** How many lines away this hiker's Move reaches (Shifty II); 1 for everyone else. */
+export function moveReach(state: GameState, hiker: Hiker): number {
+  const ctx = queryContext(state, hiker);
+  return Math.max(1, ...effectSourcesFor(state, hiker).map((s) => s.hooks.moveReach?.(ctx) ?? 1));
+}
+
+/**
+ * Does a challenge's card stay on its tile, face up, once these hikers have
+ * faced it (Shifty)? Any hiker's "no" wins over a "yes" (Hidden, level 2).
+ */
+export function challengeStays(
+  state: GameState,
+  e: { tileId: TileId; hikerIds: readonly HikerId[]; passedIds: readonly HikerId[] },
+): boolean {
+  let keep = false;
+  for (const id of e.hikerIds) {
+    const h = state.hikers.find((x) => x.id === id);
+    if (!h) continue;
+    const ctx = queryContext(state, h);
+    for (const source of effectSourcesFor(state, h)) {
+      const says = source.hooks.keepsChallenge?.(e, ctx);
+      if (says === false) return false;
+      if (says) keep = true;
+    }
+  }
+  return keep;
+}
+
+/** Does this hiker sit out challenges that open with them (Hidden)? What does it, and the line. */
+export function hidesFrom(
+  state: GameState,
+  hiker: Hiker,
+): { source: string; line: string } | undefined {
+  const ctx = queryContext(state, hiker);
+  for (const source of effectSourcesFor(state, hiker)) {
+    const line = source.hooks.hidesFrom?.(ctx);
+    if (line) return { source: source.name, line };
+  }
+  return undefined;
+}
+
 /** Skill points each level-up roll gets on top (Wise III), from anyone still hiking. */
 export function levelRollBonus(state: GameState): number {
   let n = 0;
@@ -3097,8 +3251,19 @@ export interface AvailableAbility {
   ability: AbilityDef;
   sourceName: string;
   usesLeft: number;
+  /** How often it can be used now: its own limit, or the one its level gives (Teleport). */
+  limit: AbilityDef['limit'];
   /** Its choices now: fixed ones, or ones that depend on the moment. */
   choices?: readonly AbilityChoice[];
+}
+
+/** An ability's limit for this hiker now: what its level or another step makes it (Teleport, Dictator III). */
+export function abilityLimit(
+  state: GameState,
+  hiker: Hiker,
+  ability: AbilityDef,
+): AbilityDef['limit'] {
+  return ability.limitFor?.(queryContext(state, hiker)) ?? ability.limit;
 }
 
 /** The hiker's active traits with their uses left, for the Abilities panel. */
@@ -3107,14 +3272,16 @@ export function abilitiesFor(state: GameState, hiker: Hiker): AvailableAbility[]
   for (const source of effectSourcesFor(state, hiker)) {
     const ability = source.ability;
     if (!ability) continue;
+    const limit = abilityLimit(state, hiker, ability);
     const use = hiker.abilityUses[ability.id];
-    const period = abilityPeriod(state, ability.limit.per);
+    const period = abilityPeriod(state, limit.per);
     const used = use && use.period === period ? use.count : 0;
     const choices = ability.choicesFor?.(queryContext(state, hiker)) ?? ability.choices;
     out.push({
       ability,
       sourceName: source.name,
-      usesLeft: Math.max(0, ability.limit.uses - used),
+      usesLeft: Math.max(0, limit.uses - used),
+      limit,
       ...(choices ? { choices } : {}),
     });
   }

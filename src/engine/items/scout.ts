@@ -28,7 +28,7 @@ import { decoyChallenges, spaceTier } from '../challenges/pick';
 import { CARDS } from '../../content/challenges';
 import { valueAt, type Quality } from './quality';
 import { pick } from '../rng';
-import { fireRevealChallenge, type ItemUse } from '../effects';
+import { canActReason, fireRevealChallenge, type ItemUse } from '../effects';
 import { pushEvent } from '../log';
 import { checkInArrivals } from '../station/checkIn';
 import { adjacentTileIds, besideTileIds, lineBetween } from '../map';
@@ -147,7 +147,14 @@ export function mapUseReason(
     }
     case 'hop': {
       if (!tile) return 'Pick a tile next to this one.';
-      return tileEntryReason(state, tile.id) ?? carryMoveReason(state, [hiker]);
+      // A hop is a move: whatever stops one stops it too (the plush rule, Frozen),
+      // as with Jogging Shoes' free move and Commander's.
+      const move = { type: 'move' as const, hikerId: hiker.id, toTileId: tile.id };
+      return (
+        canActReason(state, hiker, { action: move, role: 'actor', phase: state.phase }) ??
+        tileEntryReason(state, tile.id) ??
+        carryMoveReason(state, [hiker])
+      );
     }
     case 'challengeSpace':
       if (!tile) return 'Pick a tile next to this one.';

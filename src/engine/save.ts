@@ -46,7 +46,7 @@ import {
   readDifficulty,
 } from '../config/difficulty';
 
-export const SAVE_VERSION = 53;
+export const SAVE_VERSION = 54;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -285,6 +285,12 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // results table's running totals by hiker. An older hike counts from now
   // (its earlier snapshots have none, and show a dash).
   52: (save) => addTotals(save),
+  // Dec 7, part 3 (55-medium-fixes-caps-and-the-shop.md, sections 27, 31 and
+  // 32): Pepper's and Goldie's Skill Trails. What a step rolled for a hiker
+  // (`trails.rolled`), a log line's pop-up and why a hiker sat a challenge out
+  // are new and optional, so an older save has none and needs no change. A
+  // Pepper or Goldie from an older hike keeps their old slots, as Muffin did.
+  53: (save) => save,
 };
 
 /** The results table's totals on an older save: empty, counting from the next event. */

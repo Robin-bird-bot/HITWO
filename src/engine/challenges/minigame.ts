@@ -37,7 +37,7 @@ import { gainXp } from '../xp';
 import type { GameState, Hiker, HikerId, OpenChallenge, ResourceId } from '../types';
 import { applyEffects, type EffectResult } from './applyEffects';
 import { offerCrates } from './crates';
-import { challengeHikers, shortfallFor } from './resolve';
+import { challengeHikers, keepIfItStays, shortfallFor } from './resolve';
 import { openNext, revealTile } from './reveal';
 import { openCardOf } from './woodsMonster';
 import type { ChallengeDef, MinigameVersion } from './types';
@@ -395,6 +395,15 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
       ...(open.shownTier ? { shownTier: open.shownTier } : {}),
       ...(open.version !== undefined ? { version: open.version } : {}),
     };
+  }
+  // Or its hikers' traits keep it there (Shifty: one Pepper faced alone).
+  if (!action.outcome.skipped) {
+    keepIfItStays(
+      state,
+      open,
+      card,
+      here.filter(passed).map((h) => h.id),
+    );
   }
 
   delete state.challenge;

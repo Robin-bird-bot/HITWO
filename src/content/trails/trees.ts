@@ -30,6 +30,7 @@ import { TREES_DEC5_A } from './treesDec5a';
 import { TREES_DEC5_B } from './treesDec5b';
 import { TREES_DEC5_C } from './treesDec5c';
 import { TREES_DEC6 } from './treesDec6';
+import { TREES_DEC7 } from './treesDec7';
 
 export * from './treeKit';
 
@@ -2029,6 +2030,8 @@ export const HIKER_TREES: readonly HikerTrees[] = [
   ...TREES_DEC5_C,
   // Dec 6 (52-gallery-dodge-biome-games-and-muffin.md, section 8): Muffin.
   ...TREES_DEC6,
+  // Dec 7, part 3 (55-medium-fixes-caps-and-the-shop.md, Part C).
+  ...TREES_DEC7,
 ];
 
 export const TREES_BY_HIKER: ReadonlyMap<string, HikerTrees> = new Map(

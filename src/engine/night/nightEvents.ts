@@ -45,6 +45,7 @@ import { nextFloat, pick, roll } from '../rng';
 import {
   guardNight,
   nightSafeItem,
+  nightChanceMultiplier,
   nightShield,
   packGuardedBy,
   suppliesGuarded,
@@ -94,6 +95,8 @@ export function hitChance(state: GameState, h: Hiker): number {
   if (low) p += low.add;
   // A Disco Harness on the tile makes everyone there less likely to be hit.
   p *= 1 - nightShield(state, h) / 100;
+  // Troublemaker (55, section 31): ×0.5 for Pepper alone, ×1.1 next to him, and so on.
+  p *= nightChanceMultiplier(state, h);
   p *= difficultyOf(state).nightEventChanceMultiplier;
   return Math.min(1, p);
 }

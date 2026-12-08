@@ -45,6 +45,13 @@ export interface TrailStep {
   /** A toggle that starts off (Minigame Master); every other toggle starts on. */
   startsOff?: true;
   /**
+   * A step that rolls something for the hiker as it's learned and raised
+   * (Golden Crafter's item types; 55, section 32): the tier the types are
+   * at, and the step whose rolls an upgrade shows (its own when left out).
+   * Skill Trails lists what the hiker rolled ("Tier II: Food, Tools").
+   */
+  rolls?: { tier: string; from?: string };
+  /**
    * A Tier 4 shared by two paths (Boss & Gracie's Double Trouble): the other
    * path's id. It sits at the end of both, where they meet, and needs both
    * paths' Tier 3.
@@ -142,6 +149,28 @@ export const at = (values: readonly number[], level: number): number =>
   values[Math.min(level, values.length) - 1] ?? 0;
 
 export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+
+/** An item type as a rolled step names it (Golden Crafter: "Goldie crafts Food at Tier II!"). */
+export const TYPE_WORDS: Readonly<Record<string, string>> = {
+  tool: 'Tools',
+  clothes: 'Clothes',
+  food: 'Food',
+  shelter: 'Shelter',
+};
+
+/**
+ * What a rolling step rolled for this hiker, as Skill Trails lists it ("Tier
+ * II: Food, Tools"), or nothing before the first roll.
+ */
+export function rolledNote(
+  h: { trails?: { rolled?: Partial<Record<string, readonly string[]>> } },
+  step: Pick<TrailStep, 'id' | 'rolls'>,
+): string | undefined {
+  if (!step.rolls) return undefined;
+  const values = h.trails?.rolled?.[step.rolls.from ?? step.id] ?? [];
+  if (!values.length) return undefined;
+  return `Tier ${step.rolls.tier}: ${values.map((v) => TYPE_WORDS[v] ?? v).join(', ')}`;
+}
 
 /**
  * Chef, Smith and Architect Paths (Gdog, Wink, Erin, Anni, Ben): a tier of a type, from Quality 2 or

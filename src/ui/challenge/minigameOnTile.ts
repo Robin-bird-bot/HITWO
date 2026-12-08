@@ -48,6 +48,7 @@ import { changesBetween, type Change } from '../../engine/changes';
 /** "Alpha Dog: Pearl sits this one out." for each hiker on the tile who does (42, section 15). */
 export function sitOutLine(state: GameState, open: OpenChallenge): string | undefined {
   const lines = (open.sitOut ?? []).map((s) => {
+    if (s.line) return s.line;
     const name = state.hikers.find((h) => h.id === s.hikerId)?.name ?? s.hikerId;
     return `${s.source}: ${name} sits this one out.`;
   });
