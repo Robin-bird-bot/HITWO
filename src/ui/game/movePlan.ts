@@ -8,6 +8,7 @@ import {
   tileDistance,
   atLastSection,
   checkInPreview,
+  farMoveTargets,
   hikersOnTile,
   moveAllCost,
   moveCost,
@@ -39,12 +40,17 @@ function actionFor(hiker: Hiker, mode: MoveMode, toTileId: TileId): Action {
 /**
  * Every connected tile, and whether the hiker can move there now. A hiker who
  * can cross where there's no line (Trespasser) also gets the tiles beside
- * theirs that no line joins.
+ * theirs that no line joins, and one whose Move reaches farther (Shifty II)
+ * the tiles up to that many lines away.
  */
 export function moveTargets(state: GameState, hiker: Hiker, mode: MoveMode): MoveTarget[] {
   const lined = adjacentTileIds(state.section, hiker.tileId);
   const off = offTrailTargets(state, hiker, mode.kind).filter((id) => !lined.includes(id));
-  return [...lined, ...off].map((tileId) => ({
+  const far =
+    mode.kind === 'move'
+      ? farMoveTargets(state, hiker).filter((id) => !lined.includes(id) && !off.includes(id))
+      : [];
+  return [...lined, ...off, ...far].map((tileId) => ({
     tileId,
     reason: validateAction(state, actionFor(hiker, mode, tileId)),
   }));

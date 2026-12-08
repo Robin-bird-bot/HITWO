@@ -1009,6 +1009,8 @@ function Back({ data }: { data: HikerCardData }) {
                 {data.morale.rule}
               </span>
             )}
+            {/* A plush's rules line (55-medium-fixes-caps-and-the-shop.md, section 27). */}
+            {data.familyRule && <span className={styles.factLine}>{data.familyRule}</span>}
             <span className={styles.factLine}>
               {data.band && (
                 <b className={styles.diff} style={{ background: data.band.color }}>

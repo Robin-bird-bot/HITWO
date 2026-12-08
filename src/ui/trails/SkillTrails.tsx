@@ -19,7 +19,7 @@ import { unlockLevel } from '../../engine/trails';
 import { useOpenSound } from '../../audio/uiSounds';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { stepText } from '../../content/trails/traits';
-import { treesOf, type Action, type GameState } from '../../engine';
+import { treesOf, type Action, type GameEvent, type GameState } from '../../engine';
 import { hikerColor } from '../../content/characters';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { traitIconUrl } from '../traits/traitIcons';
@@ -70,9 +70,12 @@ export function SkillTrails({
   const view = hiker ? trailsView(state, hiker) : [];
   const width = full ? 1600 : WINDOW.width;
   const height = full ? 1000 : WINDOW.height;
+  // What a step rolled as it was learned or raised (Golden Crafter), shown until OK.
+  const [since, setSince] = useState<number | null>(null);
   if (!hiker) return null;
   const { level, points, fill } = partyProgress(state);
   const color = hikerColor(hiker);
+  const rolled = since === null ? undefined : rolledSince(state, hiker.id, since);
 
   return (
     <div className={full ? styles.full : styles.backdrop} onClick={full ? undefined : onClose}>
@@ -150,9 +153,52 @@ export function SkillTrails({
           view={view}
           width={width}
           height={height - HEADER}
-          onLearn={(stepId) => onAction({ type: 'learnStep', hikerId: hiker.id, stepId })}
+          onLearn={(stepId) => {
+            setSince(state.nextEventId);
+            onAction({ type: 'learnStep', hikerId: hiker.id, stepId });
+          }}
           hikerName={hiker.name}
         />
+        {rolled && <RolledPopup event={rolled} onOk={() => setSince(null)} />}
+      </div>
+    </div>
+  );
+}
+
+type RolledEvent = Extract<GameEvent, { kind: 'trait' }> & { popup: { bold: string } };
+
+/** The newest pop-up a step logged for this hiker since the event id, if any. */
+function rolledSince(state: GameState, hikerId: string, since: number): RolledEvent | undefined {
+  return state.log.findLast(
+    (e): e is RolledEvent =>
+      e.id >= since && e.kind === 'trait' && e.hikerId === hikerId && !!e.popup,
+  );
+}
+
+/**
+ * "Golden Crafter: Goldie crafts **Food** at Tier II!" (55-medium-fixes-caps-
+ * and-the-shop.md, section 32): what a level rolled, as it's bought.
+ */
+export function RolledPopup({ event, onOk }: { event: RolledEvent; onOk(): void }) {
+  const at = event.text.indexOf(event.popup.bold);
+  const before = at < 0 ? event.text : event.text.slice(0, at);
+  const after = at < 0 ? '' : event.text.slice(at + event.popup.bold.length);
+  return (
+    <div className={styles.rolledBack} onClick={onOk}>
+      <div
+        className={styles.rolled}
+        role="alertdialog"
+        aria-label={event.trait}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p className={styles.rolledText}>
+          {event.trait}: {before}
+          {at >= 0 && <b>{event.popup.bold}</b>}
+          {after}
+        </p>
+        <button type="button" className={styles.rolledOk} onClick={onOk} autoFocus>
+          OK
+        </button>
       </div>
     </div>
   );
@@ -518,6 +564,8 @@ function SidePanel({
           </div>
         ))}
       </div>
+      {/* What a rolling step rolled (Golden Crafter): "Tier II: Food, Tools". */}
+      {step.note && <span className={styles.note}>{step.note}</span>}
       <span className={styles.newKey}>
         <i aria-hidden="true" /> New at this level
       </span>
@@ -541,10 +589,8 @@ function SidePanel({
               onClick={onLearn}
               aria-label={`Raise ${step.step.name} to level ${step.level + 1} for ${next.cost} points (${hikerName})`}
             >
-              LEVEL UP{' '}
-              <span>
-                {next.cost} point{next.cost === 1 ? '' : 's'}
-              </span>
+              {/* "LEVEL 3 · 2 POINTS" (55-game-text.md, Part C): a level's cost can differ. */}
+              LEVEL {step.level + 1} · {next.cost} POINT{next.cost === 1 ? '' : 'S'}
             </button>
           </>
         ) : learned ? (
