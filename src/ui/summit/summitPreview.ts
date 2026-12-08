@@ -31,14 +31,18 @@ export interface SummitPreview {
   sample: SummitSample;
 }
 
-/** The prototype's sample hikes, on Medium (15 trail rows; 7 for the hike that ended early). */
+/**
+ * The prototype's sample hikes, on Medium (15 trail rows; 7 for the hike that
+ * ended early), their caps and items crafted scaled to spec 55's targets
+ * (section 5) so each keeps its letters.
+ */
 const SAMPLES: Record<Exclude<SummitSample, 'hike'> | 'failed', ScoreInputs> = {
   typical: {
     attempts: 40,
     passes: 30,
     faced: 11,
-    capsGained: 13,
-    crafted: 9,
+    capsGained: 18,
+    crafted: 6,
     partyLevel: 7,
     days: 24,
     injuries: 5,
@@ -48,8 +52,8 @@ const SAMPLES: Record<Exclude<SummitSample, 'hike'> | 'failed', ScoreInputs> = {
     attempts: 48,
     passes: 41,
     faced: 14,
-    capsGained: 24,
-    crafted: 14,
+    capsGained: 32,
+    crafted: 9,
     partyLevel: 11,
     days: 19,
     injuries: 2,
@@ -59,8 +63,8 @@ const SAMPLES: Record<Exclude<SummitSample, 'hike'> | 'failed', ScoreInputs> = {
     attempts: 52,
     passes: 44,
     faced: 15,
-    capsGained: 21,
-    crafted: 16,
+    capsGained: 28,
+    crafted: 11,
     partyLevel: 10,
     days: 17,
     injuries: 2,
@@ -70,8 +74,8 @@ const SAMPLES: Record<Exclude<SummitSample, 'hike'> | 'failed', ScoreInputs> = {
     attempts: 60,
     passes: 57,
     faced: 16,
-    capsGained: 29,
-    crafted: 16,
+    capsGained: 39,
+    crafted: 11,
     partyLevel: 10,
     days: 17,
     injuries: 1,
@@ -81,8 +85,8 @@ const SAMPLES: Record<Exclude<SummitSample, 'hike'> | 'failed', ScoreInputs> = {
     attempts: 20,
     passes: 16,
     faced: 6,
-    capsGained: 8,
-    crafted: 5,
+    capsGained: 11,
+    crafted: 3,
     partyLevel: 4,
     days: 9,
     injuries: 4,

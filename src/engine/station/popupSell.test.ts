@@ -58,8 +58,8 @@ describe('53 §5: the caps target', () => {
       },
     ).rows.find((r) => r.id === 'caps')!;
 
-  it('P is 1.33 a row, at most 20 (14 on two biomes); P+ is 1.3 × P', () => {
-    expect(BALANCE.score.caps).toEqual({ perRow: 1.33, max: { 2: 14, 3: 20 }, plus: 1.3 });
+  it('P is 1.8 a row, at most 38 (25 on two biomes); P+ is 1.3 × P (55, section 5)', () => {
+    expect(BALANCE.score.caps).toEqual({ perRow: 1.8, max: { 2: 25, 3: 38 }, plus: 1.3 });
     // 54, section 3.2: the ceiling scales with the biomes.
     const two = scoreHike(T, {
       trailRows: 14,
@@ -68,15 +68,16 @@ describe('53 §5: the caps target', () => {
       reachedSummit: true,
       biomes: 2,
     }).rows.find((r) => r.id === 'caps')!;
-    expect(two.shown).toBe('0 / 14');
-    expect(caps(15, 0).shown).toBe('0 / 20');
-    expect(caps(12, 0).shown).toBe('0 / 16');
-    expect(caps(7, 0).shown).toBe('0 / 9');
-    expect(caps(30, 0).shown).toBe('0 / 20');
-    expect(caps(15, 19).letter).not.toBe('P');
-    expect(caps(15, 20).letter).toBe('P');
-    expect(caps(15, 25).letter).toBe('P');
-    expect(caps(15, 26).letter).toBe('P+');
+    expect(two.shown).toBe('0 / 25');
+    expect(caps(15, 0).shown).toBe('0 / 27');
+    expect(caps(12, 0).shown).toBe('0 / 22');
+    expect(caps(7, 0).shown).toBe('0 / 13');
+    expect(caps(21, 0).shown).toBe('0 / 38');
+    expect(caps(30, 0).shown).toBe('0 / 38');
+    expect(caps(15, 26).letter).not.toBe('P');
+    expect(caps(15, 27).letter).toBe('P');
+    expect(caps(15, 34).letter).toBe('P');
+    expect(caps(15, 35).letter).toBe('P+');
   });
 
   it('the packing machine’s caps count', () => {
