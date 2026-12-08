@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seedRng } from '../../engine/rng';
-import { makePlan, pathTo, solidSet } from './plan';
+import { insideOf, makePlan, pathTo, solidSet } from './plan';
 import { castRay, lit } from './sight';
 
 describe('the station engine', () => {
@@ -25,6 +25,35 @@ describe('the station engine', () => {
         }
       }
     }
+  });
+
+  it('ways to other areas: wall cells on the sides asked for, kept clear, the hiker starting inside the first', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const p = makePlan(seedRng(seed), 7, [2, 3], ['locker', 'barrel'], {
+        ways: ['left', 'top'],
+        entrance: false,
+      });
+      const solid = solidSet(p);
+      expect(p.ways!.map((w) => w.side)).toEqual(['left', 'top']);
+      const [left, top] = p.ways!;
+      expect(left!.x).toBe(0);
+      expect(top!.y).toBe(0);
+      for (const w of p.ways!) {
+        expect(p.walls[w.y * p.cols + w.x]).toBe(true);
+        const i = insideOf(w);
+        expect(solid.has(i.y * p.cols + i.x)).toBe(false);
+      }
+      // No entrance: the bottom wall is whole, and the hiker starts inside the left way.
+      for (let x = 0; x < p.cols; x++) expect(p.walls[(p.rows - 1) * p.cols + x]).toBe(true);
+      expect(p.start).toEqual({ x: 1.5, y: left!.y + 0.5 });
+      expect(pathTo(p, solid, insideOf(left!), insideOf(top!))).not.toBeNull();
+      // A back door keeps away from a way up.
+      const q = makePlan(seedRng(seed), 7, [2, 3], [], { ways: ['bottom'], backDoor: true });
+      expect(q.backDoor!.y).toBe(0);
+      expect(q.ways![0]!.y).toBe(q.rows - 1);
+    }
+    // Without ways, the plan is as it was.
+    expect(makePlan(seedRng(3), 6, [2, 3]).ways).toBeUndefined();
   });
 
   it('walls stop light; open floor doesn’t', () => {

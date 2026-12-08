@@ -2108,7 +2108,10 @@ export const ABANDONED_STATION: MinigameInfo = {
   ],
 };
 
-/** Abandoned Ranger Station (was Creepy; 47-opportunities-and-new-challenges.md, section 8.4; 48, section 6.4): find 3 keys while bears patrol. */
+/**
+ * Abandoned Ranger Station (was Creepy; 47-opportunities-and-new-challenges.md, section 8.4; 48,
+ * section 6.4; 55, section 2): find 3 keys while bears patrol. Rooms are each area's (one screen).
+ */
 export const CREEPY_STATION: MinigameInfo = {
   id: 'creepyStation',
   name: 'Abandoned Ranger Station',
@@ -2123,9 +2126,9 @@ export const CREEPY_STATION: MinigameInfo = {
     HIKERS,
     autoRange(
       'rooms',
-      'Rooms',
+      'Rooms per area',
       4,
-      16,
+      12,
       B.creepyStation.tiers[1].rooms,
       '',
       1,

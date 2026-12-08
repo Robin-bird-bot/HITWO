@@ -1,26 +1,34 @@
 /**
  * Abandoned Ranger Station on the GPS (was Creepy;
- * 47-opportunities-and-new-challenges.md, section 8.4, and
- * 48-hikers-games-and-gallery.md, section 6.4): the dark station, three
- * keys to find, bears on patrol, then out the back door.
+ * 47-opportunities-and-new-challenges.md, section 8.4;
+ * 48-hikers-games-and-gallery.md, section 6.4; and
+ * 55-medium-fixes-caps-and-the-shop.md, section 2): the dark station, keys
+ * to find, bears on patrol, then out the back door.
  *
- * The station is bigger than the screen and scrolls with the hiker in the
- * middle (the headlamp aims from there). Bears (and their sight) show only
- * in the headlamp; a heartbeat says one is close. Furniture not searched yet
- * has a soft outline; lockers and barrels look like a door and a lid.
- * Resources lying about are picked up by walking over them. Once the third
- * key is found, an arrow beside the hiker points the way to the back door.
+ * Each area of the station fits the screen (no scrolling; the headlamp aims
+ * from the hiker). At Tiers IV–V a door (and at V a staircase) leads to the
+ * next area: walking into one fades to it, and a strip of boxes in the meter
+ * shows the areas, the one the hiker's in lit, with a key for each key found
+ * there. Bears (and their sight) show only in the headlamp; a heartbeat says
+ * one is close, loud while one sniffs at the hiker's hiding spot (a "?" over
+ * it, shown even in the dark). Furniture not searched yet has a soft outline; lockers and barrels
+ * look like a door and a lid. Resources lying about are picked up by
+ * walking over them. Once enough keys are found, an arrow beside the hiker
+ * points the way to the back door (or to the door or stairs toward it).
  * Click or tap to walk (double-click, or hold Shift, to run); next to
  * furniture, click it or press E to search it, or to hide in a locker or
- * barrel (E or a click again gets out).
+ * barrel (E or a click again gets out); click a door or walk into it to go
+ * through.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { creepyBot } from '../../../minigames/creepyStation/bot';
 import {
+  areaOf,
   exitHeading,
   exitOpen,
   hide,
+  keysByArea,
   look,
   newCreepy,
   pickedCount,
@@ -31,6 +39,7 @@ import {
   unhide,
   pressE,
   walkTo,
+  type AreaDoor,
 } from '../../../minigames/creepyStation/logic';
 import { asset } from '../../../config/assets';
 import { g, RED } from '../../../minigames/greens';
@@ -43,15 +52,19 @@ import { toScene } from '../sceneCoords';
 import { mgSfx, useMgLoop } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
-import { sx, sy, toCellAt, VIEW_MID } from '../station/coords';
+import { sx, sy, toCellAt } from '../station/coords';
 import { StationScene } from '../station/StationScene';
 import { useJumpScares } from '../../app/lookSettings';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { Jumpscare } from './Jumpscare';
 import { scareLength } from './scareTimeline';
+import { SniffMarks } from './SniffMarks';
 
 const CS = BALANCE.minigames.creepyStation;
 const ST = BALANCE.minigames.station;
+/** The middle of an area (cells): the camera that shows it whole. */
+const areaMiddle = (area: number) => ({ x: area * ST.cols + ST.cols / 2, y: ST.rows / 2 });
+
 const KEYS: Readonly<Record<string, [number, number]>> = {
   w: [0, -1],
   ArrowUp: [0, -1],
@@ -93,9 +106,19 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
-  // A heartbeat while a bear is close; a roar when one spots you; a find.
-  const close = game.bears.some((b) => Math.hypot(b.pos.x - game.pos.x, b.pos.y - game.pos.y) < 6);
-  useMgLoop('ghost.heartbeat', running && close && game.stage === 'search');
+  // The area the hiker's in, shown whole, and its bears.
+  const area = areaOf(game, game.pos);
+  const camera = areaMiddle(area);
+  const here = game.bears.filter((b) => areaOf(game, b.pos) === area);
+  // A heartbeat while a bear is close, loud while one sniffs at the hiding
+  // spot; a roar when one spots you; a find.
+  const close = here.some((b) => Math.hypot(b.pos.x - game.pos.x, b.pos.y - game.pos.y) < 6);
+  const sniffed = game.hidden !== null && here.some((b) => b.mode === 'sniff');
+  useMgLoop(
+    'ghost.heartbeat',
+    running && (close || sniffed) && game.stage === 'search',
+    sniffed ? CS.heartbeat.sniff : CS.heartbeat.near,
+  );
   const last = game.events.at(-1);
   useEffect(() => {
     if (!running || !last) return;
@@ -103,6 +126,10 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
     if (last.kind === 'key') mgSfx('infoboard.clink');
     if (last.kind === 'open') mgSfx('traildle.key');
     if (last.kind === 'pickup') mgSfx('cleanup.pick', { volume: 0.8 });
+    // A door creaks as the hiker goes through, and again as the wanderer comes in.
+    if (last.kind === 'through' || last.kind === 'follow')
+      mgSfx('bridge.creak', { volume: last.kind === 'follow' ? 0.8 : 0.5 });
+    if (last.kind === 'sniff') mgSfx('minefield.sniff');
     // The jumpscare has its own sounds.
     if (last.kind === 'caught' && !scare) mgSfx('dodge.hurt');
     // Only when a new event comes in.
@@ -144,15 +171,16 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
       update();
     },
   );
-  // The station scrolls: the hiker (or their hiding spot) stays in the middle.
   const hiding =
     game.hidden !== null ? game.plan.furniture.find((f) => f.id === game.hidden) : undefined;
-  const camera = hiding ? { x: hiding.x + hiding.w / 2, y: hiding.y + 0.5 } : game.pos;
   const onMove = (e: ReactPointerEvent) => {
     if (!running || demo || e.pointerType !== 'mouse') return;
-    // The headlamp aims from the middle of the screen.
+    // The headlamp aims from the hiker toward the pointer.
     const p = toScene(sceneRef.current, e.clientX, e.clientY);
-    setGame((s) => look(s, Math.atan2(p.y - VIEW_MID.y, p.x - VIEW_MID.x)));
+    setGame((s) => {
+      const c = toCellAt(p, areaMiddle(areaOf(s, s.pos)));
+      return look(s, Math.atan2(c.y - s.pos.y, c.x - s.pos.x));
+    });
   };
   const onDown = (e: ReactPointerEvent) => {
     if (!running || demo) return;
@@ -184,6 +212,13 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
   const unsearched = game.plan.furniture
     .filter((f) => f.kind !== 'locker' && f.kind !== 'barrel' && !game.searched.includes(f.id))
     .map((f) => f.id);
+  const ways = game.doors.filter((d) => d.area === area);
+  const needed = game.keysNeeded;
+  // Going through a door: dark at the middle of the fade, when the hiker moves over.
+  const fade =
+    game.stage === 'door'
+      ? Math.max(0, 1 - Math.abs(game.stageTime - CS.fadeSec / 2) / (CS.fadeSec / 2))
+      : 0;
 
   return (
     <GameShell
@@ -191,11 +226,17 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
       still={still}
       name="ABANDONED STATION"
       tier={tier}
-      meter={{ label: `KEYS ${game.keysFound}/${CS.keys}`, value: game.keysFound / CS.keys }}
+      meter={{
+        label: `KEYS ${Math.min(game.keysFound, needed)}/${needed}`,
+        value: game.keysFound / needed,
+        ...(game.areas > 1
+          ? { body: <AreaStrip count={game.areas} here={area} keys={keysByArea(game)} /> }
+          : {}),
+      }}
       hint={
         open
           ? 'THE EXIT →'
-          : 'FIND 3 KEYS. IF A BEAR SEES YOU, HIDE IN A LOCKER OR BARREL. RUNNING IS LOUD.'
+          : `FIND ${needed} KEYS. IF A BEAR SEES YOU, HIDE IN A LOCKER OR BARREL. RUNNING IS LOUD.`
       }
       banner={
         game.stage === 'caught'
@@ -258,6 +299,10 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
                   height={6}
                   style={{ imageRendering: 'pixelated' }}
                 />
+              ))}
+              {/* Doors and stairs to the other areas. */}
+              {ways.map((d) => (
+                <Way key={`w${d.x},${d.y}`} d={d} />
               ))}
               {/* The back door, locked: a door with a padlock. */}
               {door && !open && (
@@ -338,6 +383,20 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
           }
           over={
             <>
+              {/* Doors and stairs show faintly in the dark, so they can be found. */}
+              {ways.map((d) => (
+                <rect
+                  key={`o${d.x},${d.y}`}
+                  x={sx(d.x) + 0.5}
+                  y={sy(d.y) + 0.5}
+                  width={ST.cell - 1}
+                  height={ST.cell - 1}
+                  fill="none"
+                  stroke={g(7)}
+                  strokeWidth={0.5}
+                  opacity={0.45}
+                />
+              ))}
               {/* The back door, open: light from outside. */}
               {door && open && (
                 <rect
@@ -383,6 +442,8 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
                   strokeWidth={0.8}
                 />
               )}
+              {/* A "?" over each bear sniffing at a hiding spot (55, 2.3): always shown. */}
+              <SniffMarks game={game} />
               {game.searching && (
                 <text
                   x={sx(game.pos.x)}
@@ -424,7 +485,89 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
             </>
           }
         />
+        {fade > 0 && <rect width={320} height={240} fill="#000" opacity={fade} />}
       </Scene>
     </GameShell>
+  );
+}
+
+/** A door (in a side wall) or stairs (in the top or bottom wall) to another area. */
+function Way({ d }: { d: AreaDoor }) {
+  const x = sx(d.x);
+  const y = sy(d.y);
+  const c = ST.cell;
+  if (d.kind === 'stairs')
+    return (
+      <g>
+        <rect x={x + 0.5} y={y + 0.5} width={c - 1} height={c - 1} fill={g(4)} />
+        {[1.6, 3.2, 4.8, 6.4].map((k, i) => (
+          <path
+            key={k}
+            d={`M${x + 1} ${y + k} h${c - 2}`}
+            stroke={g(d.out.y < 0 ? 6 - i : 3 + i)}
+            strokeWidth={0.7}
+          />
+        ))}
+      </g>
+    );
+  // A door: its leaf, and a knob on the side away from the hinge.
+  return (
+    <g>
+      <rect
+        x={x + 1}
+        y={y + 0.6}
+        width={c - 2}
+        height={c - 1.2}
+        fill={g(4)}
+        stroke={g(0)}
+        strokeWidth={0.4}
+      />
+      <circle cx={x + c / 2 - d.out.x * 1.6} cy={y + c / 2 + 1.4} r={0.6} fill={g(8)} />
+    </g>
+  );
+}
+
+/**
+ * The strip of areas in the meter (55, 2.1): a box for each, the one the
+ * hiker's in lit, a key in each for every key found there.
+ */
+function AreaStrip({ count, here, keys }: { count: number; here: number; keys: number[] }) {
+  const W = 94;
+  const H = 8;
+  const gap = 3;
+  const w = (W - gap * (count - 1)) / count;
+  return (
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+      {Array.from({ length: count }, (_, a) => {
+        const x = a * (w + gap);
+        const lit = a === here;
+        const ink = lit ? g(0) : g(9);
+        return (
+          <g key={a}>
+            <rect
+              x={x + 0.3}
+              y={0.3}
+              width={w - 0.6}
+              height={H - 0.6}
+              rx={0.8}
+              fill={lit ? g(9) : g(2)}
+              stroke={lit ? g(9) : g(5)}
+              strokeWidth={0.6}
+            />
+            {Array.from({ length: keys[a] ?? 0 }, (_, k) => {
+              const kx = x + 2 + k * 6;
+              return (
+                <g key={k} stroke={ink} strokeWidth={0.7} fill="none">
+                  <circle cx={kx + 1.1} cy={H / 2} r={1} />
+                  <path
+                    d={`M${kx + 2.1} ${H / 2} h2.6 M${kx + 3.9} ${H / 2} v1.2 M${kx + 4.7} ${H / 2} v1`}
+                  />
+                </g>
+              );
+            })}
+          </g>
+        );
+      })}
+    </svg>
   );
 }

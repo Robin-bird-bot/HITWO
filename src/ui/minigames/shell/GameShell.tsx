@@ -20,8 +20,11 @@ export interface ShellProps {
   /** The game's name, top left. */
   name: string;
   tier: Tier;
-  /** The meter's words and its fill (0–1), top middle. */
-  meter?: { label: string; value: number; live?: boolean };
+  /**
+   * The meter's words and its fill (0–1), top middle. `body` takes the bar's
+   * place (Abandoned Ranger Station's strip of areas).
+   */
+  meter?: { label: string; value: number; live?: boolean; body?: ReactNode };
   hint?: string;
   /** "MOM, YOUR TURN" between hikers, or any other message in the middle. */
   banner?: string | null;
@@ -74,7 +77,7 @@ export const GameShell = forwardRef<HTMLDivElement, ShellProps>(function GameShe
         {meter && (
           <div className={`${ui.box} ${hud.meter}`}>
             <span>{meter.label}</span>
-            <Bar value={Math.max(0, Math.min(1, meter.value))} live={meter.live} />
+            {meter.body ?? <Bar value={Math.max(0, Math.min(1, meter.value))} live={meter.live} />}
           </div>
         )}
         <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[tier]}</div>

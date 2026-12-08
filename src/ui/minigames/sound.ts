@@ -94,21 +94,27 @@ export function mgVoice(voice: VoiceKind | undefined, moment: VoiceMoment): void
   playVoice(voiceId(voice, moment));
 }
 
-/** A game's loop while `on` (and the game is on screen), fading in and out. */
+/**
+ * A game's loop while `on` (and the game is on screen), fading in and out. A
+ * new `volume` glides the playing loop there; it doesn't start it over.
+ */
 export function useMgLoop(id: string, on: boolean, volume = 1): void {
   const handle = useRef<LoopHandle | null>(null);
+  const level = useRef(volume);
+  // First, so a loop that starts on the same render starts at the new level.
+  useEffect(() => {
+    level.current = volume;
+    handle.current?.setVolume(volume, 0.2);
+  }, [volume]);
   useEffect(() => {
     if (!on || mutedBy > 0) return;
-    const h = loop(id, { fadeIn: 0.2, volume });
+    const h = loop(id, { fadeIn: 0.2, volume: level.current });
     handle.current = h;
     return () => {
       h.fadeOut(0.3);
       if (handle.current === h) handle.current = null;
     };
-  }, [id, on, volume]);
-  useEffect(() => {
-    handle.current?.setVolume(volume, 0.2);
-  }, [volume]);
+  }, [id, on]);
 }
 
 /**
