@@ -279,6 +279,13 @@ export const BALANCE = {
    */
   cardArt: {
     price: { gold: { gold: 120 }, prism: { prism: 10 } },
+    /**
+     * The glare sweeps across once every this many seconds (15.1, "now and
+     * then"), and the prismatic sheen drifts back and forth over this many.
+     * TODO(wyatt): [7], [9].
+     */
+    glareSec: 7,
+    sheenSec: 9,
   },
 
   /**
