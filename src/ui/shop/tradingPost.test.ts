@@ -33,6 +33,7 @@ import { BuyConfirm } from './BuyConfirm';
 import { SHOP_FRAGMENT_SOURCE, SHOP_UNIFORMS, shopShader } from './shopShader';
 import { PriceButton } from './ShopButtons';
 import { ShopContext } from './shopContext';
+import { shopApiFor } from './test/shopApi';
 import { buyQuestion, COSMETIC_CATEGORIES, needMore, SHOP_TABS } from './shopWords';
 import { TradingPost } from './TradingPost';
 import { yourHikers } from './yourHikers';
@@ -316,7 +317,7 @@ describe('the panes and their looks', () => {
       renderToStaticMarkup(
         createElement(
           ShopContext.Provider,
-          { value: { pass, buy: noop } },
+          { value: shopApiFor(pass) },
           createElement(PriceButton, { price, onBuy: noop }),
         ),
       );

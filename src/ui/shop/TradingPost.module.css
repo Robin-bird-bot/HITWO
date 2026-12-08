@@ -293,3 +293,41 @@
     translate: none;
   }
 }
+
+/*
+ * A bought key's flight to its wallet chip (55, section 11.3): across at an
+ * even pace, up on an ease, so it arcs.
+ */
+.flyX {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  pointer-events: none;
+  animation: flyX 0.8s linear both;
+}
+
+.flyY {
+  display: block;
+  translate: -23px -23px;
+  filter: drop-shadow(0 0 8px rgba(255, 214, 120, 0.9));
+  animation: flyY 0.8s cubic-bezier(0.2, -0.6, 0.6, 1) both;
+}
+
+@keyframes flyX {
+  from {
+    transform: translateX(var(--fx));
+  }
+  to {
+    transform: translateX(var(--tx));
+  }
+}
+
+@keyframes flyY {
+  from {
+    transform: translateY(var(--fy)) scale(1.3);
+  }
+  to {
+    transform: translateY(var(--ty)) scale(0.8);
+  }
+}

@@ -284,9 +284,9 @@ describe('55 §21: the pass’s version 2', () => {
         cover: 'cover:night',
       },
       unopened: [
-        { pack: 'random' },
-        { pack: 'family', type: 'dog' },
-        { pack: 'boosterBox', inside: ['randomClass', 'randomFamily'] },
+        { pack: 'randomHiker' },
+        { pack: 'choiceFamily', type: 'family:leichty' },
+        { pack: 'boosterBox', inside: ['randomClass', 'randomClass', 'randomFamily'] },
       ],
       repeats: { mom: 2, finn: 1 },
       packsOpened: 7,
@@ -307,6 +307,7 @@ describe('55 §21: the pass’s version 2', () => {
       art: { owned: { mom: ['gold', 'shiny'] }, shown: { mom: 'prism', finn: 'gold' }, bought: 4 },
       repeats: { mom: 2.4, finn: -1, ellie: 'two' },
       packsOpened: -2,
+      unopened: [{ pack: 'random' }, { pack: 'boosterSet', inside: ['mega', 'randomHiker', 'x'] }],
       style: { hats: { mom: { head: 5 } }, plantFlags: 'no', ring: 3 },
       record: { ...pass.record, bestTier: { mom: 9, finn: 0, gdog: 'x' } },
     })!;
@@ -314,6 +315,7 @@ describe('55 §21: the pass’s version 2', () => {
     expect(p.art).toEqual({ owned: { mom: ['gold'] }, shown: {}, bought: {} });
     expect(p.repeats).toEqual({ mom: 2 });
     expect(p.packsOpened).toBe(0);
+    expect(p.unopened).toEqual([{ pack: 'boosterSet', inside: ['mega', 'randomHiker'] }]);
     expect(p.style).toEqual({ hats: {}, plantFlags: true });
     expect(p.record.bestTier).toEqual({ mom: 4, finn: 1 });
   });

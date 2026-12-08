@@ -1,9 +1,11 @@
 /**
  * Who can be picked (49-tutorial-gallery-and-rewards.md, section 3.1):
  *
- * - **Open:** the six from the start (`BALANCE.keys.openFromStart`), and any
- *   hiker the pass has unlocked with a key (`record.unlocked`).
- * - **Locked:** every other hiker with Skill Trails. A key opens them.
+ * - **Open:** the ten from the start (`BALANCE.keys.openFromStart`), and any
+ *   hiker the pass has unlocked with keys (`record.unlocked`).
+ * - **Locked:** every other hiker with Skill Trails. Golden keys open them
+ *   (`keyCost`: 1 to 4 by rarity, 55-medium-fixes-caps-and-the-shop.md,
+ *   section 12), or one prismatic key.
  * - **WIP:** no Skill Trails yet (worked out from the trees, not a list).
  *   Never pickable, not even with a key.
  *
@@ -33,3 +35,26 @@ export const readyHikerIds = (): string[] => ROSTER.filter((h) => !h.wip).map((h
 /** Can a key open this hiker? Only a Locked one. */
 export const canUnlock = (id: string, unlocked: readonly string[], dev: boolean): boolean =>
   lockOf(id, unlocked, dev) === 'locked';
+
+/** A hiker's rarity in packs: their golden-key cost (55, sections 12 and 13.2). */
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+export const RARITIES: readonly Rarity[] = ['common', 'rare', 'epic', 'legendary'];
+
+/**
+ * How many golden keys open a hiker (55, section 12): every Holiday hiker
+ * `holiday`, every other variant `variant`, everyone else as listed, or the
+ * fallback.
+ */
+export function keyCost(id: string): number {
+  const k = BALANCE.keys;
+  const h = ROSTER_BY_ID.get(id);
+  if (h?.households.includes('holiday')) return k.holiday;
+  if (h?.variantOf) return k.variant;
+  return k.cost[id] ?? k.fallback;
+}
+
+/** A hiker's rarity: Common for 1 golden key up to Legendary for 4. */
+export function rarityOf(id: string): Rarity {
+  const n = Math.min(RARITIES.length, Math.max(1, Math.round(keyCost(id))));
+  return RARITIES[n - 1] ?? 'rare';
+}

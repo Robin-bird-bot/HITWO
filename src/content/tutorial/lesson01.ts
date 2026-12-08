@@ -145,7 +145,7 @@ export const LESSON_1: TutLesson = {
             targets: ['hiker-list'],
           },
           {
-            text: 'Press KEYS, click a Locked hiker, then press UNLOCK. Keys are unlimited for now.',
+            text: 'Press KEYS, click a Locked hiker, then press UNLOCK. Keys are free here; on your pass they come from the Trading Post.',
             targets: ['keys-button', 'hiker-list', 'unlock-ask'],
             arrow: true,
             wait: { kind: 'event', event: 'unlock' },

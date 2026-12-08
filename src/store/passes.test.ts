@@ -359,13 +359,13 @@ describe('46 test 7: a broken passes list', () => {
 });
 
 describe('46 section 3.4: HIKERS n / N', () => {
-  it('counts the hikers a pass can pick out of every hiker (the six, and its unlocks: 49)', () => {
+  it('counts the hikers a pass can pick out of every hiker (the ten, and its unlocks: 49, 55)', () => {
     const { n, total } = passHikers({ record: { unlocked: [] } });
     expect(total).toBe(ROSTER.length);
-    expect(n).toBe(6);
-    expect(passHikers({ record: { unlocked: ['cody', 'pearl'] } }).n).toBe(8);
+    expect(n).toBe(10);
+    expect(passHikers({ record: { unlocked: ['duke', 'scarlet'] } }).n).toBe(12);
     // A WIP hiker in the list doesn't count.
-    expect(passHikers({ record: { unlocked: ['pepper'] } }).n).toBe(6);
+    expect(passHikers({ record: { unlocked: ['pepper'] } }).n).toBe(10);
   });
 });
 

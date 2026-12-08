@@ -113,9 +113,9 @@ describe('44 test 4: hiker select', () => {
     expect(categories.every((c) => c.locked === 0)).toBe(true);
     // "Not set yet" had only locked hikers: it goes.
     expect(categories.some((c) => c.key === 'none')).toBe(false);
-    // Without keys, only the six are open (49, section 3.1).
-    const lockedCount = ROSTER.length - 6;
-    expect(html).toContain(`6 to pick from, ${lockedCount} locked (hidden)`);
+    // Without keys, only the ten starters are open (49, section 3.1; 55, section 12).
+    const lockedCount = ROSTER.length - 10;
+    expect(html).toContain(`10 to pick from, ${lockedCount} locked (hidden)`);
     expect(pickCount(ROSTER)).not.toContain('(hidden)');
     // Remembered on the device, on at first.
     const store = (value: string | null): StorageLike => ({

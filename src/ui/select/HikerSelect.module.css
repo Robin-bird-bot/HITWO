@@ -1608,3 +1608,20 @@
     animation: none;
   }
 }
+
+/* The pass's keys on KEYS (55, section 12): golden, then prismatic. */
+.keyCounts {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 2px;
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  color: #f1eadb;
+}
+
+.keyCounts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}

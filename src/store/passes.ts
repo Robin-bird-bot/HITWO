@@ -18,6 +18,7 @@ import {
 import { BIOME_IDS } from '../content/biomes';
 import { PATCHES, type PatchId } from '../content/patches';
 import { openHikerIds } from '../content/hikerLocks';
+import { isPackId, type PackId } from '../content/packs';
 import { ROSTER } from '../content/roster';
 import {
   deserialize,
@@ -175,8 +176,8 @@ export type Slots = [SlotInfo | null, SlotInfo | null, SlotInfo | null];
 /** A golden or prismatic card (55, section 15). */
 export type Foil = 'gold' | 'prism';
 
-/** A pack in the Trading Post's machine (55, section 13.1). The machine's branch names them. */
-export type PackId = string;
+/** A pack in the Trading Post's machine (55, section 13.1). */
+export type { PackId };
 
 /** The card art a pass owns and shows (55, section 15.4). */
 export interface PassArt {
@@ -469,13 +470,15 @@ function readStyle(v: unknown): PassStyle {
 function readUnopened(v: unknown): UnopenedPack[] {
   if (!Array.isArray(v)) return [];
   return v.flatMap((u): UnopenedPack[] => {
-    if (!isRecord(u) || typeof u.pack !== 'string') return [];
+    if (!isRecord(u) || !isPackId(u.pack)) return [];
     const type = str(u.type);
+    // A bundle's packs, repeats kept (a Booster Box can hold two of one).
+    const inside = Array.isArray(u.inside) ? u.inside.filter(isPackId) : null;
     return [
       {
         pack: u.pack,
         ...(type ? { type } : {}),
-        ...(Array.isArray(u.inside) ? { inside: strs(u.inside) } : {}),
+        ...(inside ? { inside } : {}),
       },
     ];
   });

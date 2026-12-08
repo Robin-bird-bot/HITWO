@@ -262,7 +262,7 @@ describe('the screen', () => {
   const screen = () =>
     renderToStaticMarkup(
       createElement(HikerSelect, {
-        keys: { unlocked: [], dev: true, onUnlock: () => {} },
+        keys: { unlocked: [], dev: true, wallet: null, onUnlock: () => {} },
         onStart: () => {},
         onBack: () => {},
       }),

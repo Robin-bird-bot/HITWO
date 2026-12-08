@@ -9,11 +9,13 @@
 import type { DifficultyId, HikeLength } from '../config/difficulty';
 import type { GameState, LoadResult } from '../engine';
 import type { ClassId } from '../engine/types';
+import type { KeyKind } from '../content/packs';
 import type { StorageLike } from './autosave';
 import type { GameStoreHooks, SlotRef } from './gameStore';
 import { applyCode } from './codes';
 import type { CapsAmount } from './goldenCaps';
 import { openSeen, playedGame, revealedKeys, type OpenSeen } from './metGames';
+import { unlockWithKeys } from './packs';
 import { showArt, spend, type Cost } from './shop';
 import {
   adoptWaiting,
@@ -24,7 +26,6 @@ import {
   makePass,
   meetGame,
   seeCards,
-  unlockHiker,
   setTeamBuilds,
   setGalleryHikers,
   setLastLevel,
@@ -88,8 +89,12 @@ export interface PassStore {
   peekSlot(passId: string, slot: SlotIndex): LoadResult;
   /** Deletes one slot's hike; the pass's record stays (47, section 15.3). */
   clearSlot(passId: string, slot: SlotIndex): void;
-  /** A key opened a Locked hiker on this pass (49, section 3.3). */
-  unlockHiker(passId: string, hikerId: string): void;
+  /**
+   * Keys opened a Locked hiker on this pass (49, section 3.3; 55, section
+   * 12): golden keys (the hiker's cost) or one prismatic key. False, and
+   * nothing spent, when the pass hasn't enough.
+   */
+  unlockHiker(passId: string, hikerId: string, key: KeyKind): boolean;
   /** The Team Builder's CUSTOM lineups changed (49, section 4.2). */
   setTeamBuilds(passId: string, builds: readonly (readonly (ClassId | null)[])[]): void;
   /** Who's Playing? picked these hikers for the Minigame Gallery (50, section 1.1). */
@@ -238,8 +243,14 @@ export function createPassStore({
     clearSlot(passId, slot) {
       commit(clearSlot(storage, list, passId, slot));
     },
-    unlockHiker(passId, hikerId) {
-      update(passId, (p) => unlockHiker(p, hikerId));
+    unlockHiker(passId, hikerId, key) {
+      let opened = false;
+      update(passId, (p) => {
+        const next = unlockWithKeys(p, hikerId, key);
+        opened = !!next;
+        return next ?? p;
+      });
+      return opened;
     },
     setTeamBuilds(passId, builds) {
       update(passId, (p) => setTeamBuilds(p, builds));

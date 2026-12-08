@@ -3130,6 +3130,11 @@
    ],
    "bus": "sfx",
    "status": "made"
+  },
+  "shop.whirr": {
+   "files": [],
+   "bus": "ui",
+   "status": "need"
   }
  }
 }

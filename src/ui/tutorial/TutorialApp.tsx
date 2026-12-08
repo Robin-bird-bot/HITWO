@@ -79,6 +79,8 @@ export function TutorialApp({
             keys={{
               unlocked,
               dev: false,
+              // Keys are free in the tutorial: nothing on a pass is spent.
+              wallet: null,
               onUnlock: (id) => setUnlocked((u) => (u.includes(id) ? u : [...u, id])),
             }}
             team={{ builds, onSave: setBuilds }}

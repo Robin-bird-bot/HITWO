@@ -5,6 +5,7 @@
  * with the register's clink. Nothing is spent by a misclick.
  */
 import { createContext, useContext } from 'react';
+import type { KeyKind } from '../../content/packs';
 import type { TrailPass } from '../../store/passes';
 import type { Cost, Price } from '../../store/shop';
 
@@ -16,12 +17,22 @@ export interface Purchase {
   give?(p: TrailPass, now: string): TrailPass;
   /** After it's bought (the machine's coil turns, a card shines). */
   onBought?(cost: Cost): void;
+  /** The tab asks on its own screen (the machine's, 11.3), not over the whole Trading Post. */
+  inPlace?: boolean;
+  /** A key bought: the wallet's chip holds it back until it lands (`flyKey`). */
+  key?: KeyKind;
 }
 
 export interface ShopApi {
   pass: TrailPass;
   /** Asks to buy: the confirm opens. */
   buy(purchase: Purchase): void;
+  /** What's being asked about, for a tab that asks in place. */
+  asking: Purchase | null;
+  /** BUY with this cost, or CANCEL (null). */
+  answer(cost: Cost | null): void;
+  /** A bought key flies from this element to its wallet chip, which counts it as it lands. */
+  flyKey(kind: KeyKind, from: Element): void;
 }
 
 export const ShopContext = createContext<ShopApi | null>(null);
