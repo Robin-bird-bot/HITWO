@@ -29,3 +29,10 @@
     transition: none;
   }
 }
+
+/* The Submit to injury confirm's diamonds (55-medium-fixes-caps-and-the-shop.md, section 3). */
+.injureDiamonds {
+  display: flex;
+  justify-content: center;
+  margin: 2px 0 12px;
+}

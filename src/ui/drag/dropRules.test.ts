@@ -20,6 +20,7 @@ import {
   dragCount,
   mapDrop,
   mapDropOptions,
+  packCount,
   portraitDrop,
   sellDrop,
   slotDrop,
@@ -343,5 +344,47 @@ describe('Shift-drag a whole stack (53-dec-7, section 4)', () => {
       Math.min(2 + 2 * BALANCE.abundance.returnToNature, after.abundance),
     );
     expect(after.log.findLast((x) => x.kind === 'returned')).toMatchObject({ count: 2 });
+  });
+});
+
+describe('pack counts on the party frames while dragging (55, section 4)', () => {
+  it('a resource shows resources held of the limit, Fanny Packs included', () => {
+    const { s } = trail();
+    hiker(s, 'birch').inventory.resources = { stone: 3 };
+    const limit = BALANCE.inventory.resourceLimit;
+    expect(packCount(s, wood, 'birch')).toEqual({
+      kind: 'resource',
+      held: 3,
+      limit,
+      full: false,
+    });
+    const pack = makeItem(s, 'fannyPack', { quality: 3 });
+    hiker(s, 'birch').inventory.equipped.gear = pack;
+    expect(packCount(s, wood, 'birch')?.limit).toBe(resourceLimit(s, hiker(s, 'birch')));
+    expect(packCount(s, wood, 'birch')!.limit).toBeGreaterThan(limit);
+  });
+
+  it('an item shows bag slots used of the hiker’s slots', () => {
+    const { s, give } = trail();
+    const knife = give('shovel');
+    hiker(s, 'birch').inventory.bag.push(makeItem(s, 'walkieTalkie', { quality: 2 }));
+    expect(packCount(s, itemFrom(knife.uid), 'birch')).toEqual({
+      kind: 'item',
+      held: 1,
+      limit: BALANCE.inventory.bagSlots,
+      full: false,
+    });
+  });
+
+  it('a full hiker’s badge is red, and a drop on them is refused', () => {
+    const { s } = trail();
+    hiker(s, 'birch').inventory.resources = { stone: BALANCE.inventory.resourceLimit };
+    expect(packCount(s, wood, 'birch')?.full).toBe(true);
+    expect(portraitDrop(s, wood, 'birch')).toEqual({ kind: 'no', why: 'No room' });
+  });
+
+  it('nothing for other drags', () => {
+    const { s } = trail();
+    expect(packCount(s, { kind: 'hiker', hikerId: 'ash' }, 'birch')).toBeNull();
   });
 });

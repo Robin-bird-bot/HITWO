@@ -227,6 +227,7 @@ import { signsShowing } from '../../engine/challenges/trailSign';
 import { debugEnabled } from '../debug/debugEnabled';
 import { useAutoPass, useShowPlaced } from '../debug/testingSettings';
 import { InfoboardWindow } from '../infoboard/InfoboardWindow';
+import { InjuryDiamonds } from '../hikers/InjuryDiamonds';
 
 const PHASE_WORD = { morning: 'morning', afternoon: 'afternoon', night: 'night' } as const;
 
@@ -2517,6 +2518,16 @@ export function GameScreen({
               {injuring && (
                 <ConfirmDialog
                   title={`Submit ${injuring.name} to an injury?`}
+                  head={
+                    <div className={screen.injureDiamonds}>
+                      <InjuryDiamonds
+                        taken={injuring.injuries + 1}
+                        limit={injuryLimit(state)}
+                        size={16}
+                        next
+                      />
+                    </div>
+                  }
                   message={injureMessage(injuring, injuryLimit(state))}
                   confirmLabel="Take the injury"
                   cancelLabel="Not now"

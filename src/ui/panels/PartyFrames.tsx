@@ -33,10 +33,13 @@ import { moraleLuck } from '../../engine/scavenge/rarity';
 import { ConditionPill } from '../conditions/ConditionBadges';
 import { thresholdLooks, timedLooks } from '../conditions/hikerConditions';
 import type { ConditionLook } from '../conditions/conditionLook';
-import { useDrop, type DropProps } from '../drag/drag';
+import { useDrop, useDragState, useLastDrag, type DropProps } from '../drag/drag';
+import { packCount, type PackCount } from '../drag/dropRules';
 import { FrameStrips } from './FrameStrips';
 import { NO_DROP, useItemDrops } from '../drag/itemDrops';
 import { HikerPortrait } from '../hikers/HikerPortrait';
+import { InjuryDiamonds } from '../hikers/InjuryDiamonds';
+import { useReducedMotion } from '../app/useReducedMotion';
 import { Icon } from '../icons/Icon';
 import { ASSETS } from '../../config/assets';
 import { SLOT_NAME } from '../items/itemLook';
@@ -234,8 +237,11 @@ function Frame({
   // The tag nudges on any loss: a counter that bumps when a bar goes down.
   const nudge = useLossCount(bars.map((b) => b.value));
   const names = looks.map((l) => `${l.name}${l.short ? ` · ${l.short}` : ''}`);
+  const count = usePackCount(state, h.id);
+  const shaker = useRefusedShake(dropNote?.key);
   return (
     <div
+      ref={shaker}
       className={styles.frame}
       data-frame={h.id}
       data-tut={`frame-${h.id}`}
@@ -271,6 +277,7 @@ function Frame({
           </span>
           <AtRiskTag hikerId={h.id} name={h.name} />
         </span>
+        <PackBadge count={count} />
         {tone && (
           <span className={styles.dot} data-tone={tone} title={names.join(', ')}>
             {looks.length}
@@ -283,15 +290,13 @@ function Frame({
         )}
         <span className={styles.banner}>
           <span className={styles.name}>{h.name.toUpperCase()}</span>
-          <span
+          {/* One diamond for each injury up to the level's limit (54, section 4; 55, section 3). */}
+          <InjuryDiamonds
             className={styles.injuries}
+            taken={h.injuries}
+            limit={injuryLimit(state)}
             title={`Injuries: ${h.injuries} of ${injuryLimit(state)}`}
-          >
-            {/* One pip for each injury up to the level's limit (54, section 4). */}
-            {Array.from({ length: injuryLimit(state) }, (_, i) => (
-              <i key={i} data-on={i < h.injuries || undefined} />
-            ))}
-          </span>
+          />
         </span>
         <span className={styles.bars}>
           {bars.map((b) => (
@@ -607,4 +612,53 @@ function More({
       )}
     </div>
   );
+}
+
+/**
+ * While a resource or item is dragged, how full this hiker is (55-medium-
+ * fixes-caps-and-the-shop.md, section 4). After the drag ends the badge
+ * fades out still showing it.
+ */
+function usePackCount(
+  state: GameState,
+  hikerId: HikerId,
+): { count: PackCount | null; on: boolean } {
+  const drag = useDragState();
+  const last = useLastDrag();
+  const payload = drag?.payload ?? last;
+  return { count: payload ? packCount(state, payload, hikerId) : null, on: !!drag };
+}
+
+/** The badge at the portrait's bottom left: a bag and `7/10`, red when full. */
+function PackBadge({ count: { count, on } }: { count: { count: PackCount | null; on: boolean } }) {
+  if (!count) return null;
+  const what = count.kind === 'resource' ? 'Resources' : 'Bag';
+  return (
+    <span
+      className={styles.packBadge}
+      data-on={on || undefined}
+      data-full={count.full || undefined}
+      aria-hidden={!on}
+      aria-label={`${what}: ${count.held} of ${count.limit}${count.full ? ', full' : ''}`}
+      style={{ '--fade': `${BALANCE.ui.dragCounts.fade}s` } as CSSProperties}
+    >
+      <Icon name="bag" size={14} strokeWidth={2.5} />
+      {count.held}/{count.limit}
+    </span>
+  );
+}
+
+/** A frame refuses a drop with a short shake (55, section 4): each new refusal's note shakes it once. */
+function useRefusedShake(key: number | undefined) {
+  const ref = useRef<HTMLDivElement>(null);
+  const still = useReducedMotion();
+  useEffect(() => {
+    if (key === undefined || still) return;
+    const { shake, shakePx: d } = BALANCE.ui.dragCounts;
+    ref.current?.animate?.(
+      [0, -d, d, -d * 0.6, d * 0.6, 0].map((x) => ({ translate: `${x}px 0` })),
+      { duration: shake * 1000, easing: 'ease-out' },
+    );
+  }, [key, still]);
+  return ref;
 }

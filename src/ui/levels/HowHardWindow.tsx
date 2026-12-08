@@ -35,6 +35,7 @@ import { LevelMark } from './LevelMark';
 import styles from './HowHard.module.css';
 import { TrailLine } from './TrailLine';
 import { TrailMap } from './TrailMap';
+import { InjuryDiamonds } from '../hikers/InjuryDiamonds';
 
 const WIN = { left: 120, top: 20, width: 1360, height: 960 };
 const STANDARD = '#2E7D6B';
@@ -339,7 +340,7 @@ function TileRow({ n, color }: { n: number; color: string }) {
   );
 }
 
-/** The party frames' red injury diamonds, one for each injury a hiker can carry; a slashed one for none. */
+/** The party frames' injury diamonds, one for each injury a hiker can carry; a slashed one for none. */
 function InjuryPips({ n }: { n: number }) {
   if (!n) {
     return (
@@ -349,19 +350,8 @@ function InjuryPips({ n }: { n: number }) {
       </svg>
     );
   }
-  return (
-    <svg width={n * 24 + 4} height={30} aria-hidden="true">
-      {Array.from({ length: n }, (_, i) => (
-        <polygon
-          key={i}
-          points={`${14 + i * 24},4 ${25 + i * 24},15 ${14 + i * 24},26 ${3 + i * 24},15`}
-          fill="#E5624A"
-          stroke="#2b2520"
-          strokeWidth={2}
-        />
-      ))}
-    </svg>
-  );
+  // The party frames' diamonds (55-medium-fixes-caps-and-the-shop.md, section 3).
+  return <InjuryDiamonds taken={n} limit={n} size={16} light />;
 }
 
 /** Ten small tiles in two rows, the share with a challenge filled red. */

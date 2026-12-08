@@ -8339,6 +8339,17 @@ export const BALANCE = {
   },
   ui: {
     /**
+     * Injury diamonds (55-medium-fixes-caps-and-the-shop.md, section 3): a
+     * taken one's side in pixels on the party frames (was 10).
+     */
+    injuryDiamond: { size: 12 },
+    /**
+     * The party frames' pack counts while something is dragged (55, section
+     * 4): how long the badges fade in and out (s), and the refused drop's
+     * shake (s and px). Claude's numbers.
+     */
+    dragCounts: { fade: 0.18, shake: 0.35, shakePx: 6 },
+    /**
      * The night event window's trailcam stamp (48-hikers-games-and-gallery.md,
      * section 8): the temperature in snow and in a heatwave, otherwise the
      * biome's night temperature (°F) moved by the weather and a seeded few
