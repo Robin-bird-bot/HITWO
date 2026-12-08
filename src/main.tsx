@@ -13,6 +13,7 @@ import './styles/tokens.css';
 import './styles/global.css';
 import { App } from './App';
 import { startAudio } from './audio/start';
+import { PassLooks } from './ui/hikers/PassLooks';
 
 startAudio();
 
@@ -21,6 +22,9 @@ if (!root) throw new Error('Missing #root element');
 
 createRoot(root).render(
   <StrictMode>
-    <App />
+    {/* The picked pass's card art for every screen (55, section 15.4). */}
+    <PassLooks>
+      <App />
+    </PassLooks>
   </StrictMode>,
 );

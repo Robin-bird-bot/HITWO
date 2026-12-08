@@ -24,6 +24,14 @@
  *   while it's hovered (the card leans toward it), and a sweep on pick-up and
  *   drop (the selection screen's ghost and spots). None under reduced motion.
  *
+ * **Golden and prismatic** (55-medium-fixes-caps-and-the-shop.md, section 15;
+ * docs/mockups/dec7c/cards.png): `foil` (or, left out, the version the pass
+ * shows; hikerLooks.ts) sets `data-foil` on the paper, and the CSS module
+ * recolors the stamp from it: the paper, the engraved panel, the window, the
+ * name band and the words. The ribbon, the medallion (the best tier reached),
+ * the sheen and the glare are elements of their own; the postmark gives the
+ * month it was bought. No glare or sheen movement under reduced motion.
+ *
  * A click (or Space) turns it over in place, unless `onPress` takes the click
  * (the selection screen lifts the card instead, and the lifted card turns with
  * `turn`). Only the face toward the player takes clicks. Locked hikers are a
@@ -44,6 +52,8 @@ import {
 import { createPortal } from 'react-dom';
 import { BALANCE } from '../../config/balance';
 import { CLASS_NAMES } from '../../content/classes';
+import { baseOf } from '../../content/roster';
+import type { Foil } from '../../store/passes';
 import { mergeHandlers } from '../app/mergeHandlers';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { placePopup } from '../layout/placePopup';
@@ -66,6 +76,8 @@ import {
 } from './cardData';
 import styles from './HikerCard.module.css';
 import { useFit } from './fitText';
+import { foilFooter, FOIL_HEADER, FOIL_RIBBON, postmarkLines, tierNumeral } from './foilWords';
+import { useHikerLooks, type CardLook } from './hikerLooks';
 import { FamilyMark } from './HikerPortrait';
 import { usePaths } from './pathsContext';
 import { portraitArt } from './portraitArt';
@@ -77,6 +89,11 @@ export const CARD_H = 420;
 
 const TILT = BALANCE.ui.hikerCard;
 const TP = BALANCE.ui.trailPost;
+/** The golden and prismatic cards' glare and sheen (55, section 15). */
+const FOIL_VARS = {
+  '--glare-s': `${BALANCE.cardArt.glareSec}s`,
+  '--sheen-s': `${BALANCE.cardArt.sheenSec}s`,
+} as CSSProperties;
 
 /** The PATHS button's glyph: a trail winding up. */
 const PATHS_GLYPH = 'M4 18c4-1 4-11 8-12s4 9 8 8M4 18h.01M12 6h.01M20 14h.01';
@@ -100,6 +117,7 @@ export function HikerCard({
   outline,
   tips = false,
   silhouette = false,
+  foil,
 }: {
   /** A roster id. */
   hikerId: string;
@@ -144,6 +162,11 @@ export function HikerCard({
   tips?: boolean;
   /** Drawn as a silhouette: a Locked hiker in Hiker Select (49, section 3.2). */
   silhouette?: boolean;
+  /**
+   * The golden or prismatic card (55, section 15), or null for Standard.
+   * Left out, the card shows the version the picked pass shows for this hiker.
+   */
+  foil?: Foil | null;
 }) {
   const [own, setOwn] = useState(defaultFlipped);
   const turned = turn !== undefined ? Math.abs(Math.round(turn / 180)) % 2 === 1 : undefined;
@@ -151,7 +174,14 @@ export function HikerCard({
   const data = silhouette ? silhouetteFor(hikerId) : cardFor(hikerId);
   const reduced = useReducedMotion();
   const paths = usePaths();
+  const looks = useHikerLooks();
   if (!data) return null;
+  const look: CardLook | null =
+    data.locked || foil === null
+      ? null
+      : foil === undefined
+        ? (looks?.card(hikerId) ?? null)
+        : (looks?.foil(hikerId, foil) ?? { foil, tier: 1 });
 
   const box = { width: CARD_W * scale, height: CARD_H * scale };
   // The stamp is the card's own path (one card per path), else the hiker's
@@ -163,6 +193,8 @@ export function HikerCard({
   const front = (
     <Front
       data={data}
+      look={look}
+      still={reduced}
       stamp={stampId}
       picked={onId}
       outline={outline}
@@ -479,8 +511,43 @@ function Portrait({ data }: { data: HikerCardData }) {
   return <FamilyMark icon={art.icon} className={styles.standIn} />;
 }
 
+/** The postmark's household: the hiker's, or for a variant their base hiker's (55, section 15.3). */
+const postmarkFamily = (data: HikerCardData): string | undefined =>
+  data.postmark ?? (data.variant ? cardFor(baseOf(data.id))?.postmark : undefined);
+
+/** The postmark: the household, then OREGON and the year, or a card's month and year bought. */
+function Postmark({ data, look }: { data: HikerCardData; look: CardLook | null }) {
+  if (!look) {
+    if (!data.postmark) return null;
+    return (
+      <span className={styles.mark} aria-hidden="true">
+        {data.postmark.toUpperCase()}
+        <br />
+        OREGON
+        <br />
+        2026
+      </span>
+    );
+  }
+  const family = postmarkFamily(data);
+  // A version not bought yet (the shop's preview) is stamped this month.
+  const lines = family && postmarkLines(family, look.bought ?? new Date().toISOString());
+  if (!lines) return null;
+  return (
+    <span className={styles.mark} data-postmark={lines.join(' / ')} aria-hidden="true">
+      {lines[0]}
+      <br />
+      {lines[1]}
+      <br />
+      {lines[2]}
+    </span>
+  );
+}
+
 function Front({
   data,
+  look,
+  still,
   stamp,
   picked,
   outline,
@@ -490,6 +557,10 @@ function Front({
   onPaths,
 }: {
   data: HikerCardData;
+  /** Golden or prismatic, or null for Standard. */
+  look: CardLook | null;
+  /** Reduced motion: no glare or sheen movement. */
+  still: boolean;
   /** The path whose color the stamp takes (none: it drifts). */
   stamp: string | undefined;
   /** The path whose tab is lit. */
@@ -500,13 +571,27 @@ function Front({
   onPick?: (tree: string) => void;
   onPaths?: () => void;
 }) {
-  const { vars, drift } = stampVars(data, stamp);
-  return (
-    <div className={styles.paper} style={vars} data-locked={data.locked || undefined}>
+  const stamped = stampVars(data, stamp);
+  // A golden or prismatic card has its own colors: no drift through the paths'.
+  const drift = stamped.drift && !look;
+  const paper = (
+    <div
+      className={styles.paper}
+      style={{ ...stamped.vars, ...(look ? FOIL_VARS : {}) }}
+      data-locked={data.locked || undefined}
+      data-foil={look?.foil}
+      data-still={(look && still) || undefined}
+    >
+      {look && (
+        <>
+          <span className={styles.sheen} aria-hidden="true" />
+          <span className={styles.glare} aria-hidden="true" />
+        </>
+      )}
       <div className={styles.eng} data-drift={drift || undefined}>
         <span className={styles.scene} aria-hidden="true" />
         <span className={styles.lines} aria-hidden="true" />
-        <span className={styles.hdr}>HIKE IN THE WOODS</span>
+        <span className={styles.hdr}>{look ? FOIL_HEADER[look.foil] : 'HIKE IN THE WOODS'}</span>
         <div
           className={styles.win}
           data-drift={drift || undefined}
@@ -544,9 +629,11 @@ function Front({
           </span>
         )}
         <span className={styles.ft}>
-          {data.collector
-            ? `TRAIL POST · NO. ${String(data.collector.no).padStart(2, '0')}`
-            : 'TRAIL POST'}
+          {look
+            ? foilFooter(look.foil, data.collector?.no)
+            : data.collector
+              ? `TRAIL POST · NO. ${String(data.collector.no).padStart(2, '0')}`
+              : 'TRAIL POST'}
           {onPaths && (
             <button
               type="button"
@@ -566,16 +653,21 @@ function Front({
         </span>
         <Glint />
       </div>
-      {!data.locked && data.postmark && (
-        <span className={styles.mark} aria-hidden="true">
-          {data.postmark.toUpperCase()}
-          <br />
-          OREGON
-          <br />
-          2026
-        </span>
-      )}
+      {!data.locked && <Postmark data={data} look={look} />}
     </div>
+  );
+  if (!look) return paper;
+  // The ribbon sticks out past the card's left edge, so it sits outside the perforated paper.
+  return (
+    <>
+      {paper}
+      <span className={styles.ribbon} data-foil={look.foil} aria-hidden="true">
+        {FOIL_RIBBON[look.foil]}
+      </span>
+      <span className={styles.medal} data-foil={look.foil} data-tier={look.tier} aria-hidden="true">
+        {tierNumeral(look.tier)}
+      </span>
+    </>
   );
 }
 
