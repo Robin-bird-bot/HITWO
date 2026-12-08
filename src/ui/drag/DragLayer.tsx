@@ -52,6 +52,8 @@ export function DragLayer({
   onDragChange?(state: DragState | null): void;
 }) {
   const [state, setState] = useState<DragState | null>(null);
+  // The last drag's payload, kept after it ends (the frames' pack counts fade out with it).
+  const [last, setLast] = useState<DragPayload | null>(null);
   const [ghost, setGhost] = useState<ReactNode>(null);
   const pointer = useMemo(() => new PointerStore(), []);
   const targets = useRef(new Map<string, DropTarget>());
@@ -69,6 +71,7 @@ export function DragLayer({
   const api = useMemo<DragApi>(() => {
     const update = (next: DragState | null) => {
       setState(next);
+      if (next) setLast(next.payload);
       change.current?.(next);
       if (next) document.body.dataset.dragging = next.payload.kind;
       else delete document.body.dataset.dragging;
@@ -168,9 +171,10 @@ export function DragLayer({
     () => ({
       ...api,
       state,
+      last,
       accepts: (id, arg) => !!state && !!targets.current.get(id)?.accepts(state.payload, arg),
     }),
-    [api, state],
+    [api, state, last],
   );
 
   return (

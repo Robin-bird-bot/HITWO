@@ -10,6 +10,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   /** Start on the cancel button, so Enter keeps things as they are (abandoning a hiker). */
   focusCancel?: boolean;
+  /** Something between the title and the message (the injury diamonds). */
+  head?: ReactNode;
   /** A list under the message (who's about to lose Morale, and why). */
   lines?: readonly string[];
   /** Something under the buttons (a "Don't ask again" box). */
@@ -35,6 +37,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Keep playing',
   focusCancel = false,
+  head,
   lines,
   extra,
   options,
@@ -72,6 +75,7 @@ export function ConfirmDialog({
         <h2 id="confirm-title" className={styles.title} data-drag-handle>
           {title}
         </h2>
+        {head}
         <p id="confirm-message" className={styles.message}>
           {message}
         </p>

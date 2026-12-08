@@ -1,0 +1,80 @@
+/* Injury diamonds (55, section 3): solid red with a black ✕ when taken, outlines when not. */
+.row {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--d) * 0.45);
+  /* The turned squares reach past their boxes: room for their corners. */
+  padding: 0 calc(var(--d) * 0.2);
+}
+
+.row i {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--d);
+  height: var(--d);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  transform: rotate(45deg);
+  transition: background 0.2s;
+}
+
+.row[data-light] i {
+  border-color: #8a7560;
+}
+
+.row i[data-on] {
+  border-color: #2b1d16;
+  background: #e5624a;
+  box-shadow: 0 0 0 1.5px #f1eadb;
+  animation: pop 0.45s;
+}
+
+/* The ✕: a + in the turned square. */
+.row i[data-on]::before,
+.row i[data-on]::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: #15100c;
+  transform: translate(-50%, -50%);
+}
+
+.row i[data-on]::before {
+  width: 64%;
+  height: max(2px, calc(var(--d) * 0.17));
+}
+
+.row i[data-on]::after {
+  width: max(2px, calc(var(--d) * 0.17));
+  height: 64%;
+}
+
+.row i[data-next] {
+  animation: next 1.1s ease-in-out infinite;
+}
+
+@keyframes pop {
+  0% {
+    transform: rotate(45deg) scale(0.4);
+  }
+  60% {
+    transform: rotate(45deg) scale(1.35);
+  }
+}
+
+@keyframes next {
+  50% {
+    transform: rotate(45deg) scale(1.2);
+    box-shadow:
+      0 0 0 1.5px #f1eadb,
+      0 0 10px 2px rgba(229, 98, 74, 0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row i[data-on],
+  .row i[data-next] {
+    animation: none;
+  }
+}

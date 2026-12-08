@@ -354,32 +354,47 @@
 }
 
 .injuries {
+  flex: none;
+}
+
+/*
+ * While a resource or item is dragged: how full this hiker is (55, section 4),
+ * at the portrait's bottom left. Red when nothing more fits.
+ */
+.packBadge {
+  position: absolute;
+  left: 2px;
+  top: 64px;
+  z-index: 4;
   display: flex;
+  align-items: center;
   gap: 4px;
+  padding: 2px 7px 2px 5px;
+  border: 2px solid var(--ink);
+  border-radius: 9px;
+  background: #fff8ef;
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  line-height: 16px;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.85);
+  transition:
+    opacity var(--fade) ease-out,
+    transform var(--fade) ease-out;
 }
 
-.injuries i {
-  width: 10px;
-  height: 10px;
-  border: 1.5px solid rgba(255, 255, 255, 0.9);
-  transform: rotate(45deg);
-  transition: background 0.2s;
+.packBadge[data-on] {
+  opacity: 1;
+  transform: none;
 }
 
-.injuries i[data-on] {
-  background: #fff;
-  border-color: #fff;
-  box-shadow: 0 0 0 1.5px var(--rust);
-  animation: popDiamond 0.45s;
-}
-
-@keyframes popDiamond {
-  0% {
-    transform: rotate(45deg) scale(0.4);
-  }
-  60% {
-    transform: rotate(45deg) scale(1.35);
-  }
+.packBadge[data-full] {
+  background: #e5624a;
+  color: #fff8ef;
 }
 
 .bars {

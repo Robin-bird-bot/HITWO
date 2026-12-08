@@ -6,8 +6,11 @@
  */
 import { ITEMS } from '../../content';
 import {
+  bagSlots,
   findOffer,
   mapTargets,
+  resourceCount,
+  resourceLimit,
   stackGiveCount,
   validateAction,
   type Action,
@@ -117,6 +120,29 @@ export function portraitDrop(state: GameState, p: DragPayload, toId: HikerId): P
     if (ok(state, campEat)) return { kind: 'eat', action: campEat };
   }
   return { kind: 'no', why: shortWhy(why) };
+}
+
+/**
+ * A party frame's pack count while a resource or item is dragged (55-medium-
+ * fixes-caps-and-the-shop.md, section 4): resources held of the hiker's
+ * resource limit (Fanny Packs included), or bag slots used of their slots.
+ * Null for any other drag.
+ */
+export interface PackCount {
+  kind: 'resource' | 'item';
+  held: number;
+  limit: number;
+  /** Nothing more fits: the badge is red. */
+  full: boolean;
+}
+
+export function packCount(state: GameState, p: DragPayload, hikerId: HikerId): PackCount | null {
+  if (p.kind !== 'resource' && p.kind !== 'item') return null;
+  const h = hikerOf(state, hikerId);
+  if (!h) return null;
+  const held = p.kind === 'resource' ? resourceCount(h) : h.inventory.bag.length;
+  const limit = p.kind === 'resource' ? resourceLimit(state, h) : bagSlots(state, h).total;
+  return { kind: p.kind, held, limit, full: held >= limit };
 }
 
 /** Clothes dropped on one of the wearer's slots: put them on, if it's their slot. */

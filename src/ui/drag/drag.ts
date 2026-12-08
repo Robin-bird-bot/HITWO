@@ -115,6 +115,8 @@ export class PointerStore {
 
 export interface DragApi {
   state: DragState | null;
+  /** The payload of the drag in progress, or of the last one after it ended. */
+  last?: DragPayload | null;
   pointer: PointerStore;
   /** On a source's pointerdown: becomes a drag once the pointer moves. */
   begin(e: PointerEvent<Element>, payload: DragPayload, ghost: ReactNode): void;
@@ -128,6 +130,9 @@ export const DragContext = createContext<DragApi | null>(null);
 
 /** The drag in progress, if any. */
 export const useDragState = () => useContext(DragContext)?.state ?? null;
+
+/** What was dragged last: the drag in progress, or the one that just ended. */
+export const useLastDrag = () => useContext(DragContext)?.last ?? null;
 
 /** The pointer during a drag (screen pixels), re-rendering on every move. */
 export function useDragPointer() {
