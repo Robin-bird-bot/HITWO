@@ -6786,34 +6786,113 @@ export const BALANCE = {
 
     /**
      * Abandoned Ranger Station (was Creepy; 47, section 8.4; 48, section
-     * 6.4): find 3 keys while bears patrol, then get out the back door. By
-     * tier: rooms, bears, whether bears turn around at random, how many
-     * wander instead of patrolling, and the resources lying about.
-     * TODO(wyatt): rooms [9–14] by tier (48, 6.4); the resources lying
-     * about, the room size and the reaches are Claude's guesses.
+     * 6.4; 55-medium-fixes-caps-and-the-shop.md, section 2): find the keys
+     * while bears patrol, then get out the back door. Each area of the
+     * station fits one screen (55, 2.1). By tier (55, 2.2): the areas, the
+     * keys hidden and needed, the rooms in each area, the bears in each area,
+     * whether bears turn around at random, how many of the first area's
+     * bears wander and follow the hiker through doors, and the resources
+     * lying about (as before).
+     * TODO(wyatt): the table in 55, 2.2. The rooms in each area [6, 7, 8, 7,
+     * 6] (47's static station up to Tier III, fewer in each of the bigger
+     * stations' areas) and the resources lying about are Claude's guesses.
      */
     creepyStation: {
       tiers: {
-        1: { rooms: 9, bears: 1, turnAround: false, wanderers: 0, loose: 6 },
-        2: { rooms: 10, bears: 2, turnAround: false, wanderers: 0, loose: 7 },
-        3: { rooms: 11, bears: 2, turnAround: true, wanderers: 0, loose: 8 },
-        4: { rooms: 13, bears: 3, turnAround: true, wanderers: 0, loose: 9 },
-        5: { rooms: 14, bears: 4, turnAround: true, wanderers: 1, loose: 10 },
+        1: {
+          areas: 1,
+          keysHidden: 5,
+          keysNeeded: 3,
+          rooms: 6,
+          bears: 1,
+          turnAround: false,
+          wanderers: 0,
+          loose: 6,
+        },
+        2: {
+          areas: 1,
+          keysHidden: 4,
+          keysNeeded: 3,
+          rooms: 7,
+          bears: 2,
+          turnAround: false,
+          wanderers: 0,
+          loose: 7,
+        },
+        3: {
+          areas: 1,
+          keysHidden: 4,
+          keysNeeded: 3,
+          rooms: 8,
+          bears: 2,
+          turnAround: true,
+          wanderers: 0,
+          loose: 8,
+        },
+        4: {
+          areas: 2,
+          keysHidden: 4,
+          keysNeeded: 3,
+          rooms: 7,
+          bears: 2,
+          turnAround: true,
+          wanderers: 0,
+          loose: 9,
+        },
+        5: {
+          areas: 3,
+          keysHidden: 3,
+          keysNeeded: 3,
+          rooms: 6,
+          bears: 2,
+          turnAround: true,
+          wanderers: 1,
+          loose: 10,
+        },
       } as Readonly<
         Record<
           MgTier,
-          { rooms: number; bears: number; turnAround: boolean; wanderers: number; loose: number }
+          {
+            areas: number;
+            keysHidden: number;
+            keysNeeded: number;
+            rooms: number;
+            bears: number;
+            turnAround: boolean;
+            wanderers: number;
+            loose: number;
+          }
         >
       >,
-      /** The bigger station: rows of rooms, and each room's cells (one wall included). */
-      roomRows: 3,
-      room: { w: 12, h: 10 },
+      /**
+       * Going between areas (55, 2.1): walking into a door or stairs fades to
+       * the next area over `fadeSec` (dark at the middle, when the hiker
+       * moves); the wanderer reaches the door `followSec` after the hiker and
+       * comes in. Pressing into a door walks through it once the hiker is
+       * this close to it (cells, from the wall). TODO(wyatt): [0.35] s and
+       * [3] s; the press distance is Claude's.
+       */
+      fadeSec: 0.35,
+      followSec: 3,
+      doorPressCells: 0.4,
+      /**
+       * The heartbeat's level while a bear is close, and while one sniffs at
+       * the hiker's hiding spot (55, 2.3: loud). Claude's guesses.
+       */
+      heartbeat: { near: 0.7, sniff: 1 },
+      /**
+       * The demo bot comes out of hiding once no bear in its area could see
+       * it and none is close, and (for the first `hideSec` it hides) once
+       * they're all back on their routes; after that, whatever they're doing.
+       * 15 s did best over 100 seeds (10 s came out too soon at Tier IV).
+       * TODO(wyatt): [15] s (Claude's).
+       */
+      bot: { hideSec: 15 },
       /** A bear's route goes through up to this many rooms. */
       bearStops: 4,
       /** How close (cells) the hiker picks up a resource lying about, and reaches the back door. */
       pickupCells: 0.7,
       exitCells: 1.1,
-      keys: 3,
       furniture: [2, 3] as const,
       /** Lockers and barrels per room (from–to). */
       hiding: [1, 2] as const,
@@ -6830,6 +6909,11 @@ export const BALANCE = {
         catchCells: 0.7,
         /** A bear that turns around at random does it about this often (seconds). */
         turnEverySec: 6,
+        /**
+         * A bear that watched the hiker hide sniffs about the spot this long,
+         * then goes back to its route (55, 2.3). TODO(wyatt): [3] s.
+         */
+        sniffSec: 3,
       },
       /** A caught hiker's moment before the next one starts. */
       caughtSec: 1.2,

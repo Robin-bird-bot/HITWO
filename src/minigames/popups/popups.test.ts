@@ -168,6 +168,32 @@ describe('rule lines show only when they apply', () => {
     expect(lines('swordBear', 3)).toContainEqual(['The box can shrink.', 'TIER III AND UP']);
   });
 
+  it('Abandoned Ranger Station: hiding keeps you safe; the areas’ line only at Tiers IV and V', () => {
+    const p = POPUPS.creepyStation!;
+    const how = text(p.howToPlay({ tier: 1 }));
+    expect(how).toContain('Hiding in a barrel or locker always keeps you safe.');
+    expect(how).not.toContain('before it catches you');
+    const lines = (tier: number) => p.rules({ tier }).map((r) => [text(r.text), r.when ?? '']);
+    expect(lines(3).some(([t]) => t!.includes('lead'))).toBe(false);
+    expect(lines(4)).toContainEqual(['A door leads to the next area.', 'TIER IV']);
+    expect(lines(5)).toContainEqual(['A door and stairs lead on. One bear follows you.', 'TIER V']);
+    // The tier comes from the table: the lowest tier with that many areas.
+    const tiers = BALANCE.minigames.creepyStation.tiers as Record<number, { areas: number }>;
+    const was = [3, 4, 5].map((k) => tiers[k]!.areas);
+    try {
+      tiers[3]!.areas = 2;
+      tiers[4]!.areas = 3;
+      expect(lines(3)).toContainEqual(['A door leads to the next area.', 'TIER III']);
+      expect(lines(5)).toContainEqual([
+        'A door and stairs lead on. One bear follows you.',
+        'TIER IV AND UP',
+      ]);
+    } finally {
+      [3, 4, 5].forEach((k, i) => (tiers[k]!.areas = was[i]!));
+    }
+    expect(lines(4)).toContainEqual(['A door leads to the next area.', 'TIER IV']);
+  });
+
   it('Raccoon Shuffle: the take-away line only from Tier III', () => {
     const rs = POPUPS.raccoonShuffle!;
     const takes = (tier: number) => rs.rules({ tier }).some((r) => text(r.text).includes('takes'));

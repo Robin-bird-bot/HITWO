@@ -49,6 +49,30 @@ export interface Plan {
    * 48-hikers-games-and-gallery.md, section 6.4).
    */
   backDoor?: { x: number; y: number };
+  /**
+   * Ways to the station's other areas (55-medium-fixes-caps-and-the-shop.md,
+   * section 2.1), when the game asked for them: wall cells in the outer
+   * walls, one per side asked for, in that order. Furniture keeps clear.
+   */
+  ways?: Way[];
+}
+
+/** A side of the outer wall. */
+export type WaySide = 'left' | 'right' | 'top' | 'bottom';
+
+/** A way to another area: its wall cell and the side it's on. */
+export interface Way {
+  x: number;
+  y: number;
+  side: WaySide;
+}
+
+/** The cell just inside a way (or any door in an outer wall on that side). */
+export function insideOf(w: Way): { x: number; y: number } {
+  if (w.side === 'left') return { x: w.x + 1, y: w.y };
+  if (w.side === 'right') return { x: w.x - 1, y: w.y };
+  if (w.side === 'top') return { x: w.x, y: w.y + 1 };
+  return { x: w.x, y: w.y - 1 };
 }
 
 /**
@@ -97,13 +121,17 @@ export function gridForRooms(
  * Makes a station with `rooms` rooms. `furniture` (from–to per room) are
  * plain pieces; `extras` are extra kinds placed one each in random rooms
  * (lockers and barrels to hide in, footlockers).
+ *
+ * `ways` puts a way to another area in the outer wall on each side asked
+ * for (55, section 2.1). With `entrance: false` there's no entrance: the
+ * hiker comes in by the first way, and starts just inside it.
  */
 export function makePlan(
   rng: RngState,
   rooms: number,
   furniture: readonly [number, number],
   extras: readonly FurnitureKind[] = [],
-  options: { grid?: Grid; backDoor?: boolean } = {},
+  options: { grid?: Grid; backDoor?: boolean; ways?: readonly WaySide[]; entrance?: boolean } = {},
 ): Plan {
   const cols = options.grid?.cols ?? ST.cols;
   const rows = options.grid?.rows ?? ST.rows;
@@ -188,25 +216,54 @@ export function makePlan(
       roomList.push({ x0: xs[i]! + 1, y0: ys[j]! + 1, x1: xs[last + 1]! - 1, y1: ys[j + 1]! - 1 });
     }
   // The entrance: the bottom wall of the bottom-left room.
-  const ex = int(rng, xs[0]! + 2, xs[1]! - 3);
-  walls[(rows - 1) * cols + ex] = false;
-  doors.add((rows - 1) * cols + ex);
+  const entrance = options.entrance !== false || !options.ways?.length;
+  const ex = entrance ? int(rng, xs[0]! + 2, xs[1]! - 3) : 0;
+  if (entrance) {
+    walls[(rows - 1) * cols + ex] = false;
+    doors.add((rows - 1) * cols + ex);
+  }
+  // Ways to other areas: the middle of a room's side along that outer wall.
+  // They stay walls; furniture keeps clear of them like any door.
+  const ways = (options.ways ?? []).map((side): Way => {
+    const along = roomList.filter((r) =>
+      side === 'left'
+        ? r.x0 === 1
+        : side === 'right'
+          ? r.x1 === cols - 2
+          : side === 'top'
+            ? r.y0 === 1
+            : r.y1 === rows - 2,
+    );
+    const r = along[int(rng, 0, along.length - 1)]!;
+    const w: Way =
+      side === 'left' || side === 'right'
+        ? { x: side === 'left' ? 0 : cols - 1, y: int(rng, r.y0 + 1, r.y1 - 1), side }
+        : { x: int(rng, r.x0 + 1, r.x1 - 1), y: side === 'top' ? 0 : rows - 1, side };
+    doors.add(w.y * cols + w.x);
+    return w;
+  });
+  const first = !entrance ? insideOf(ways[0]!) : null;
   const plan: Plan = {
     cols,
     rows,
     walls,
     rooms: roomList,
     furniture: [],
-    start: { x: ex + 0.5, y: rows - 1.5 },
-    entrance: { x: ex, y: rows - 1 },
+    start: first ? { x: first.x + 0.5, y: first.y + 0.5 } : { x: ex + 0.5, y: rows - 1.5 },
+    entrance: first ? { x: ways[0]!.x, y: ways[0]!.y } : { x: ex, y: rows - 1 },
+    ...(options.ways ? { ways } : {}),
   };
-  // The back door: the top wall of the top room farthest from the entrance.
+  // The back door: the top wall of the top room farthest from the entrance
+  // (or where the hiker comes in), not a room with a way up.
   // It stays a wall (locked); furniture keeps clear of it like any door.
   if (options.backDoor) {
-    const top = roomList.filter((r) => r.y0 === 1);
+    const o = { x: plan.start.x - 0.5, y: plan.start.y + 1.5 };
+    const upTop = (r: Room) => ways.some((w) => w.side === 'top' && w.x >= r.x0 && w.x <= r.x1);
+    const tops = roomList.filter((r) => r.y0 === 1);
+    const top = tops.some((r) => !upTop(r)) ? tops.filter((r) => !upTop(r)) : tops;
     const far = top.reduce((a, b) =>
-      Math.hypot((b.x0 + b.x1) / 2 - ex, b.y0 - rows) >
-      Math.hypot((a.x0 + a.x1) / 2 - ex, a.y0 - rows)
+      Math.hypot((b.x0 + b.x1) / 2 - o.x, b.y0 - o.y) >
+      Math.hypot((a.x0 + a.x1) / 2 - o.x, a.y0 - o.y)
         ? b
         : a,
     );

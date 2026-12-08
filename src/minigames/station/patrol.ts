@@ -7,8 +7,10 @@
  *
  * - One that sees the hiker **chases** them. Losing sight a moment, it goes
  *   where it last saw them and looks around, then goes back to its route.
- * - A hiker hiding where it can't see is safe; one it watched hide, it
- *   comes and gets.
+ * - A hiding hiker is always safe (55-medium-fixes-caps-and-the-shop.md,
+ *   section 2.3): one it watched hide, it walks to the hiding spot, sniffs
+ *   about a moment, then gives up and goes back to its route. Getting out
+ *   right beside it is still dangerous: it can see the hiker again.
  * - From the tiers that say so, it turns around now and then; a wanderer
  *   picks its next stop at random.
  *
@@ -16,7 +18,7 @@
  */
 import { int, nextFloat, shuffle } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
-import { cellOf, distTo, pathTo, type Plan } from './plan';
+import { cellOf, pathTo, type Plan } from './plan';
 import { clearLine } from './sight';
 import { follow } from './walk';
 
@@ -31,12 +33,14 @@ export interface PatrolNumbers {
   searchSec: number;
   catchCells: number;
   turnEverySec: number;
+  /** How long one sniffs at a hiding spot it watched the hiker get into (none: `searchSec`). */
+  sniffSec?: number;
 }
 
 export interface Patroller {
   pos: Pt;
   facing: number;
-  mode: 'patrol' | 'chase' | 'look' | 'search' | 'return';
+  mode: 'patrol' | 'chase' | 'look' | 'search' | 'sniff' | 'return';
   /** The route's stops (cells), and which one it's heading for. */
   route: Pt[];
   stop: number;
@@ -47,7 +51,7 @@ export interface Patroller {
   sawAt: number;
   until: number;
   turnAt: number;
-  /** It watched the hiker hide: it'll open that hiding spot. */
+  /** It watched the hiker hide: it's going to that hiding spot (`target`) to sniff about. */
   sawHide: boolean;
   wanders: boolean;
 }
@@ -66,7 +70,7 @@ export interface Watch {
 const middle = (c: Pt): Pt => ({ x: c.x + 0.5, y: c.y + 0.5 });
 
 /** A free cell in a room (its middle if free). */
-function freeIn(p: Plan, solid: Set<number>, r: Plan['rooms'][number], rng: RngState): Pt {
+export function freeIn(p: Plan, solid: Set<number>, r: Plan['rooms'][number], rng: RngState): Pt {
   for (let k = 0; k < 30; k++) {
     const c = { x: int(rng, r.x0, r.x1), y: int(rng, r.y0, r.y1) };
     if (!solid.has(c.y * p.cols + c.x)) return c;
@@ -148,9 +152,9 @@ export function stepPatroller(
   turnAround: boolean,
 ): Patroller {
   let b = { ...b0 };
-  const seen = sees(w, b, n);
-  if (seen && !b.sawHide) {
-    if (b.mode !== 'chase') b = { ...b, mode: 'chase', path: [] };
+  // Seeing the hiker (never while they hide): a chase, even from sniffing beside them.
+  if (sees(w, b, n)) {
+    if (b.mode !== 'chase' || b.sawHide) b = { ...b, mode: 'chase', path: [], sawHide: false };
     b.sawAt = w.turnTime;
     b.target = { ...w.pos };
   }
@@ -163,8 +167,14 @@ export function stepPatroller(
       }
       if (b.sawHide) {
         if (!b.path.length) b = goTo(w, b, b.target ?? w.pos);
-        // Nowhere to go (it's already beside it, or can't get there): it gives up and looks around.
-        if (!b.path.length && w.hidden === null) b = { ...b, sawHide: false };
+        // Beside the spot (or it can't get there): it sniffs about.
+        if (!b.path.length)
+          b = {
+            ...b,
+            mode: 'sniff',
+            sawHide: false,
+            until: w.turnTime + (n.sniffSec ?? n.searchSec),
+          };
       } else if (!b.path.length || Math.floor(w.turnTime * 4) !== Math.floor((w.turnTime - dt) * 4))
         b = goTo(w, b, w.pos);
       break;
@@ -172,6 +182,17 @@ export function stepPatroller(
     case 'look':
       if (!b.path.length) b = { ...b, mode: 'search', until: w.turnTime + n.searchSec };
       break;
+    case 'sniff': {
+      // Nose to the spot, head going side to side; then it gives up.
+      const at = b.target ?? b.pos;
+      const to = Math.atan2(at.y - b.pos.y, at.x - b.pos.x);
+      b.facing = (at === b.pos ? b.facing : to) + Math.sin(w.turnTime * 5) * 0.5;
+      if (w.turnTime >= b.until) {
+        const stop = b.route[b.stop] ?? cellOf(b.pos);
+        b = { ...goTo(w, b, stop), mode: 'return', target: null };
+      }
+      break;
+    }
     case 'search':
       b.facing += dt * 2.2;
       if (w.turnTime >= b.until) {
@@ -201,7 +222,7 @@ export function stepPatroller(
   }
   // Moving along its path (standing still while it turns around).
   const paused = b.mode === 'patrol' && w.turnTime < b.until;
-  if (b.path.length && !paused && b.mode !== 'search') {
+  if (b.path.length && !paused && b.mode !== 'search' && b.mode !== 'sniff') {
     const speed = b.mode === 'chase' ? n.chase : n.walk;
     const f = follow(w.plan, w.solid, b.pos, b.path, speed * dt);
     b = { ...b, pos: f.pos, path: f.path, ...(f.heading !== null ? { facing: f.heading } : {}) };
@@ -209,14 +230,8 @@ export function stepPatroller(
   return b;
 }
 
-/** Whether a patrol has the hiker: touching them, or at the hiding spot it watched them get into. */
+/** Whether a patrol has the hiker: touching them. A hiding hiker is never caught (55, section 2.3). */
 export function caughtBy(w: Watch, patrol: readonly Patroller[], n: PatrolNumbers): boolean {
-  return patrol.some((b) => {
-    if (w.hidden !== null) {
-      if (!b.sawHide) return false;
-      const f = w.plan.furniture.find((x) => x.id === w.hidden)!;
-      return distTo(f, b.pos) <= 1.2;
-    }
-    return Math.hypot(b.pos.x - w.pos.x, b.pos.y - w.pos.y) <= n.catchCells;
-  });
+  if (w.hidden !== null) return false;
+  return patrol.some((b) => Math.hypot(b.pos.x - w.pos.x, b.pos.y - w.pos.y) <= n.catchCells);
 }

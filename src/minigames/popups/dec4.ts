@@ -26,6 +26,7 @@ import {
   WASD,
 } from './common';
 import { ropeCount } from '../ropeSwing/logic';
+import { TIER_LABELS, TIERS } from '../types';
 import type { GamePopup, IfFail } from './types';
 
 const MG = BALANCE.minigames;
@@ -605,17 +606,34 @@ export const ABANDONED_STATION_POPUP: GamePopup = {
 const CRS = MG.creepyStation;
 
 export const CREEPY_STATION_POPUP: GamePopup = {
-  howToPlay: () =>
+  // 55-medium-fixes-caps-and-the-shop.md, section 2.3 (55-game-text.md): the line about a
+  // bear that sees you hide is gone, and hiding always keeps you safe.
+  howToPlay: (s) =>
     phrases(
-      'Find the 3 keys hidden in the dark station, then get out the back door. Bears patrol the halls: **if one sees you, hide in a locker or barrel before it catches you.** Running is faster but loud. Keys you find stay found.',
+      `Find ${CRS.tiers[tierIn(s)].keysNeeded} keys hidden in the dark station, then get out the back door. Bears patrol the halls: if one sees you, hide in a locker or barrel. **Hiding in a barrel or locker always keeps you safe.** Running is faster but loud. Keys you find stay found.`,
     ),
   rules: (s) => {
-    const t = CRS.tiers[tierIn(s)];
+    const tier = tierIn(s);
+    const t = CRS.tiers[tier];
+    // The areas and the wanderer (55, 2.1): Claude's words.
+    const areas =
+      t.areas === 2
+        ? 'A door leads to the next area.'
+        : t.areas > 2
+          ? `A door and stairs lead on.${t.wanderers > 0 ? ' **One bear follows you.**' : ''}`
+          : null;
+    // Its tier: the lowest with this many areas in the table ("and up" when the top tier has as many).
+    const same = TIERS.filter((k) => CRS.tiers[k].areas === t.areas);
+    const first = same[0] ?? tier;
+    const from =
+      same.length > 1 && same.at(-1) === TIERS.at(-1)
+        ? fromTier(first)
+        : `TIER ${TIER_LABELS[first]}`;
     return rulesOf(
       line('A caught hiker fails; the next one starts at the door.'),
       line('Walk over resources on the floor to pick them up. **A caught hiker loses them.**'),
       t.turnAround && line('Bears turn around now and then.', fromTier(3)),
-      t.wanderers > 0 && line('One bear wanders anywhere.', 'TIER V'),
+      areas !== null && line(areas, from),
     );
   },
   controls: [
@@ -623,25 +641,27 @@ export const CREEPY_STATION_POPUP: GamePopup = {
     { action: 'RUN', inputs: [mouse('Double-click'), OR, ...key('SHIFT')] },
     tapRow('SEARCH, HIDE', 'E'),
   ],
-  chips: () => ['ONE AT A TIME', '3 KEYS'],
+  chips: (s) => ['ONE AT A TIME', `${CRS.tiers[tierIn(s)].keysNeeded} KEYS`],
   ifFail: [{ who: 'each', label: 'Each hiker caught:', value: 'Bleeding' }],
+  // The whole station's bears and rooms: each area's, times the areas.
   bars: (s) => {
-    const bears = CRS.tiers[tierIn(s)].bears;
-    const rooms = numOr(s, 'rooms', CRS.tiers[tierIn(s)].rooms);
+    const t = CRS.tiers[tierIn(s)];
+    const bears = t.bears * t.areas;
+    const rooms = numOr(s, 'rooms', t.rooms) * t.areas;
     return [
       countBar(
         'bears',
         'BEARS',
         bears,
         bears,
-        mostOver((t) => CRS.tiers[t].bears),
+        mostOver((k) => CRS.tiers[k].bears * CRS.tiers[k].areas),
       ),
       countBar(
         'rooms',
         'ROOMS',
         rooms,
         rooms,
-        mostOver((t) => CRS.tiers[t].rooms),
+        mostOver((k) => CRS.tiers[k].rooms * CRS.tiers[k].areas),
       ),
     ];
   },
