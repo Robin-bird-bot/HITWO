@@ -45,6 +45,15 @@
   border: 18px solid rgba(255, 255, 255, 0.14);
 }
 
+/* A cover (55, section 16.1): its own picture, so no ring, and a shadow under the words. */
+.hd[data-cover]::after {
+  display: none;
+}
+
+.hd[data-cover] {
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
 .hd .k {
   font-size: 12px;
   opacity: 0.9;

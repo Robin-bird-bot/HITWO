@@ -17,6 +17,7 @@ import {
 import { Cap } from '../parchment/Cap';
 import parch from '../parchment/parchment.module.css';
 import { MenuIcon } from '../menu/menuIcons';
+import { coverBackground, coverOf } from '../cosmetics/coverLook';
 import {
   biomeHexes,
   footerWords,
@@ -47,9 +48,15 @@ export function TrailPassCard({
 }) {
   const s = passStats(pass);
   const foot = footerWords(pass, now);
+  // The pass's cover (55, section 16.1): its top.
+  const cover = coverOf(pass);
   return (
     <div className={styles.pass} style={vars({ '--c': passHex(pass) })}>
-      <div className={styles.hd}>
+      <div
+        className={styles.hd}
+        data-cover={cover?.id}
+        style={cover ? { background: coverBackground(cover) } : undefined}
+      >
         <div className={`${styles.pix} ${styles.k}`}>TRAIL PASS</div>
         <b>{pass.name}</b>
         <span className={`${styles.pix} ${styles.no}`}>{passNumber(pass.no)}</span>

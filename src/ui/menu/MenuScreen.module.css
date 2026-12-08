@@ -289,6 +289,21 @@
   color: #6b5b49;
 }
 
+/* A cover (55, section 16.1): the chip wears it, with light words. */
+.passChip[data-cover] {
+  color: #fff6e4;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+}
+
+.passChip[data-cover] small {
+  color: rgba(255, 246, 228, 0.85);
+}
+
+.passChip[data-cover]:hover,
+.passChip[data-cover]:focus-visible {
+  filter: brightness(1.1);
+}
+
 .pav {
   flex: none;
   width: 44px;

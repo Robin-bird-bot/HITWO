@@ -1,0 +1,15 @@
+/* A map token as a shop's picture (55, section 16.1). */
+.token {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  border-radius: 50%;
+  background: #1d2220;
+}
+
+.face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}

@@ -34,3 +34,13 @@ export function withEquipped(style: PassStyle, kind: LookKind, key: string | und
   else next[kind] = lookId(kind, key);
   return next;
 }
+
+/** The pass as if it wore this look (a shop's preview): owned and on, or the default. */
+export function wearing<P extends Styled>(pass: P, kind: LookKind, key: string | undefined): P {
+  const id = key === undefined ? undefined : lookId(kind, key);
+  return {
+    ...pass,
+    cosmetics: id && !pass.cosmetics.includes(id) ? [...pass.cosmetics, id] : pass.cosmetics,
+    style: withEquipped(pass.style, kind, key),
+  } as P;
+}

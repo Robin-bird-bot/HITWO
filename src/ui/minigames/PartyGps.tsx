@@ -20,6 +20,8 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { BALANCE } from '../../config/balance';
 import { useReducedMotion } from '../app/useReducedMotion';
+import { deviceVars } from '../cosmetics/deviceLook';
+import { useDeviceColor } from '../cosmetics/useLooks';
 import { GAME } from '../../minigames/screen';
 import {
   DEVICE,
@@ -67,6 +69,8 @@ export function PartyGps({
   onStop?(): void;
 }) {
   const reduced = useReducedMotion();
+  // The pass's device color (55, section 16.1): the shell and buttons.
+  const device = useDeviceColor();
   const u = layout.unit;
   const pose = turned ? 'turned' : 'upright';
   const motion = gpsMotion(reduced, pose);
@@ -89,6 +93,7 @@ export function PartyGps({
         data-turned={turned || undefined}
         data-motion={motion.kind}
         data-moved={moved || undefined}
+        data-device={device.id}
         role="region"
         aria-label="Party GPS"
         style={
@@ -102,6 +107,7 @@ export function PartyGps({
             '--ms': `${motion.ms}ms`,
             '--band-share': `${S.bandShare * 100}%`,
             '--band-ms': `${S.bandEveryMs}ms`,
+            ...deviceVars(device),
           } as CSSProperties
         }
       >
