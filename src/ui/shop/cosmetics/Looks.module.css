@@ -1,0 +1,125 @@
+/*
+ * The look categories (55, sections 16.1, 18 and 19; shop-flags.png,
+ * shop-tables.png): a grid of cards with a picture, a name and a button, and
+ * what the picked one looks like. Stage pixels.
+ */
+.layout {
+  display: flex;
+  gap: 24px;
+  height: 100%;
+}
+
+.grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px 12px;
+  align-content: start;
+}
+
+.grid[data-cols='2'] {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+/* A look: click it to see it in the preview; the button buys or equips. */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 12px;
+  background: #fff6e4;
+  border: 3px solid #1a1024;
+  border-radius: 6px;
+  box-shadow: 0 4px 0 #1a1024;
+  cursor: pointer;
+}
+
+.card:focus-visible {
+  outline: none;
+  box-shadow:
+    0 4px 0 #1a1024,
+    0 0 0 3px #2e7d6b;
+}
+
+/* The one in the preview: a gold ring. */
+.card[data-picked] {
+  box-shadow:
+    0 4px 0 #1a1024,
+    0 0 0 5px #fff6e4,
+    0 0 0 9px #e9b44c;
+}
+
+.name {
+  font: 400 19px/1.1 var(--font-slab);
+  color: #2b2520;
+  text-align: center;
+}
+
+/* A bench card: the name and button side by side under the picture. */
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 0 4px;
+}
+
+/* The right column: what it is, the switch, and the previews. */
+.side {
+  flex: none;
+  width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.box {
+  padding: 12px 16px 14px;
+  background: #fffaf0;
+  border: 3px solid #1a1024;
+  border-radius: 6px;
+}
+
+.label {
+  margin: 0;
+  font: 700 11px var(--font-lcd);
+  letter-spacing: 0.18em;
+  color: #6b5d4c;
+}
+
+.text {
+  margin: 8px 0 0;
+  font: 400 15px/1.5 var(--font-body);
+  color: #4a3e30;
+}
+
+/* A preview's frame. */
+.frame {
+  position: relative;
+  overflow: hidden;
+  background: #2b2520;
+  border: 3px solid #1a1024;
+  border-radius: 10px;
+}
+
+/* A flag's sky. */
+.sky {
+  position: relative;
+  width: 100%;
+  height: 100px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: linear-gradient(#a9d3ee, #e3f1f9);
+}
+
+.sky > svg {
+  margin-left: 22px;
+  margin-bottom: -6px;
+}

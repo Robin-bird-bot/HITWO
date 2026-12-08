@@ -28,7 +28,9 @@ import { BALANCE } from '../../config/balance';
 import type { ScoreCard } from '../../engine/score';
 import { TrailLine } from '../levels/TrailLine';
 import type { PastHiker } from '../../store/pastHikes';
+import { usePasses } from '../app/gameStore';
 import { useReducedMotion } from '../app/useReducedMotion';
+import { clothOf, equippedFlag, flagColors } from '../cosmetics/flagLook';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { GRAPH_WORDS } from '../hikeGraph/graphWords';
 import { HikeGraphWindow } from '../hikeGraph/HikeGraphWindow';
@@ -107,6 +109,18 @@ export function SummitScreen({
   /** Even the end state failed to show: the safe board instead. */
   const [failed, setFailed] = useState(false);
   const forced = useForceSafeBoard();
+  // The leader plants the pass's flag (55-medium-fixes-caps-and-the-shop.md, section 18.2).
+  const { active } = usePasses();
+  const flagId = equippedFlag(active);
+  const leader = view.party[0] ? spriteOf(view.party[0]).color : null;
+  const passColor = active?.color;
+  const flag = useMemo(
+    () =>
+      leader
+        ? clothOf(flagId, flagColors(passColor ? { color: passColor } : null, leader))
+        : undefined,
+    [flagId, leader, passColor],
+  );
 
   // The music: the summit's piece, or Hike Abandoned's silence (Claude's call).
   useMusic(abandoned ? { place: 'over' } : { place: 'summit' });
@@ -278,6 +292,7 @@ export function SummitScreen({
         timeline: TL,
         fireworks:
           great && !reduced ? (!bd && card.overall.startsWith('P') ? 'holo' : 'gold') : null,
+        ...(flag ? { flag } : {}),
       });
     } catch (error) {
       guard.crash(error);
@@ -298,9 +313,9 @@ export function SummitScreen({
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-    // The screen is drawn once for its state and card.
+    // The screen is drawn once for its state and card (and the pass's flag).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [look, TL, reduced]);
+  }, [look, TL, reduced, flag]);
 
   // Any click or key skips to the end.
   const skip = () => {

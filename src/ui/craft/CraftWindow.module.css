@@ -321,6 +321,26 @@
   background: transparent;
 }
 
+/*
+ * A bought table skin at the ranger station's Workbench (55, section 19):
+ * its slots' fill, ring and glow (tableSkin.ts sets the properties).
+ */
+:where([data-skin]) .slot {
+  border-color: transparent;
+  background: var(--slot-fill);
+  box-shadow: var(--slot-shadow);
+}
+
+:where([data-skin]) .slot[data-empty] {
+  border-color: color-mix(in srgb, var(--bench-ink) 55%, transparent);
+  background: var(--slot-fill);
+  box-shadow: none;
+}
+
+:where([data-skin]) .slot img {
+  filter: var(--slot-img);
+}
+
 .slotWho {
   position: absolute;
   right: -4px;

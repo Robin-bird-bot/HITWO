@@ -49,6 +49,8 @@ import { revealedTiles } from './illustrated/land/mask';
 import { tableImage } from './illustrated/sheet';
 import { MapGeometryContext, placer, type Placer } from './illustrated/geometryContext';
 import { shopIcons } from '../trail/popupLook';
+import { BeatenFlags } from '../cosmetics/BeatenFlags';
+import type { Cloth } from '../cosmetics/flagLook';
 
 interface MapViewProps {
   section: Section;
@@ -152,6 +154,12 @@ interface MapViewProps {
   rideOf?(tileId: string): { kind: Ride; water: string } | undefined;
   /** The Storm in this section (54, section 6.4): the rows it covers and tomorrow's line. */
   storm?: StormView & { key: number };
+  /**
+   * Flags on beaten challenges (55, section 18.2): the tiles, the pass's
+   * flag, and whether a window is up (a new flag waits to drop). `key` is
+   * the section: a new map starts with its own.
+   */
+  flags?: { key: number; tiles: readonly string[]; cloth: Cloth; hold: boolean };
 }
 
 /** A scouting tool at work, for a few seconds: tiles to sweep, and counts to fade away. */
@@ -231,6 +239,7 @@ export function MapView({
   water,
   rideOf,
   storm,
+  flags,
 }: MapViewProps) {
   const reduced = useReducedMotion();
   const fit = useStage();
@@ -425,6 +434,19 @@ export function MapView({
           ))}
           <LineBadges section={section} />
           {labels}
+          {flags && (
+            <BeatenFlags
+              key={flags.key}
+              tiles={flags.tiles}
+              cloth={flags.cloth}
+              hold={flags.hold}
+              centerOf={(id) => {
+                const t = section.tiles[id];
+                return t ? place.center(t) : undefined;
+              }}
+              scaleOf={(id) => place.scale(id)}
+            />
+          )}
           {storm && (
             <StormLayer
               key={storm.key}

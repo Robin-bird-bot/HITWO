@@ -128,6 +128,24 @@
   gap: 6px;
 }
 
+/*
+ * A bought table skin (55-medium-fixes-caps-and-the-shop.md, section 19): the
+ * recipe sits on the skin's surface, in its slots (CraftWindow.module.css).
+ * Classic keeps the panel.
+ */
+.recipe[data-skin] {
+  margin: -6px -10px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: center / 100% 100% no-repeat;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.4));
+}
+
+.recipe[data-skin] .plus {
+  color: var(--bench-ink);
+  text-shadow: var(--bench-ink-shadow);
+}
+
 .part {
   position: relative;
   display: flex;

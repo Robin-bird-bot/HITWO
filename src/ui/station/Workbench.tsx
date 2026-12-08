@@ -49,6 +49,9 @@ import { swapAll, swapInto } from '../craft/craftSwap';
 import { TYPE_ICON, TYPE_LOOK } from '../items/itemLook';
 import { NODE_IMAGE, NODE_NAME } from '../map/looks';
 import { WrapBody } from '../presents/WrapWindow';
+import { benchArt, benchVars } from '../cosmetics/tableSkin';
+import { useTableSkin } from '../cosmetics/useTableSkin';
+import { DEFAULT_TABLE_SKIN } from '../../content/tableSkins';
 import countTag from '../items/CountTag.module.css';
 import styles from './Workbench.module.css';
 
@@ -170,6 +173,9 @@ function CraftHere({
   const [custom, setCustom] = useState<(PaidSlot | null)[] | null>(null);
   const [swapAt, setSwapAt] = useState<number | null>(null);
   const [node, setNode] = useState<NodeType | null>(null);
+  // A bought table skin puts the recipe on its surface (55, section 19).
+  const tableSkin = useTableSkin();
+  const skin = tableSkin.id === DEFAULT_TABLE_SKIN ? null : tableSkin;
   const reset = () => {
     setCustom(null);
     setSwapAt(null);
@@ -306,7 +312,15 @@ function CraftHere({
               : `At the Workbench everyone crafts up to one tier higher. Flip ${flips} of the 9 cards; keep 1.`}
           </p>
         )}
-        <div className={styles.recipe}>
+        <div
+          className={styles.recipe}
+          data-skin={skin?.id}
+          style={
+            skin
+              ? ({ ...benchVars(skin), backgroundImage: `url(${benchArt(skin)})` } as CSSProperties)
+              : undefined
+          }
+        >
           {recipe.map((part, i) => (
             <div key={i} className={styles.part} title={partLabel(part)}>
               {i > 0 && <span className={styles.plus}>+</span>}

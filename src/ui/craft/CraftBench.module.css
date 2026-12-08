@@ -449,3 +449,54 @@
     animation: none !important;
   }
 }
+
+/*
+ * A bought table skin (55-medium-fixes-caps-and-the-shop.md, section 19): its
+ * own surface (with its own rim, so no frame), its slots, and words in its ink.
+ * Classic is the look above. tableSkin.ts sets the custom properties.
+ */
+.bench[data-skin] {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35));
+}
+
+.bench[data-skin] .slot:not([data-ghost]) {
+  background: var(--slot-fill);
+  box-shadow: var(--slot-shadow);
+}
+
+.bench[data-skin] .slot img {
+  filter: var(--slot-img);
+}
+
+.bench[data-skin] .slot[data-ghost] img {
+  filter: grayscale(1) brightness(1.4);
+}
+
+.bench[data-skin] .q {
+  color: var(--bench-ink);
+  opacity: 0.6;
+}
+
+.bench[data-skin] .arrow {
+  color: var(--bench-arrow);
+}
+
+.bench[data-skin] .result {
+  background: var(--bench-well);
+}
+
+.bench[data-skin='futuristic'] .result {
+  box-shadow:
+    inset 0 0 0 2px rgba(57, 243, 220, 0.6),
+    0 0 12px rgba(57, 243, 220, 0.35);
+}
+
+.bench[data-skin] .info,
+.bench[data-skin] .info b,
+.bench[data-skin] .cost {
+  color: var(--bench-ink);
+  text-shadow: var(--bench-ink-shadow);
+}

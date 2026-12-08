@@ -40,12 +40,16 @@ import {
   type ResourceId,
 } from '../../engine';
 import { colorOfHiker } from '../app/hikerLook';
+import { useCraftingLook } from '../app/lookSettings';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { Icon } from '../icons/Icon';
 import { TYPE_ICON, TYPE_LOOK } from '../items/itemLook';
 import { PartIcon } from './PartIcon';
 import { NODE_IMAGE, NODE_NAME } from '../map/looks';
 import { burst } from '../scavenge/brush';
+import { benchArt, benchVars } from '../cosmetics/tableSkin';
+import { useTableSkin } from '../cosmetics/useTableSkin';
+import { DEFAULT_TABLE_SKIN } from '../../content/tableSkins';
 import { matchBench } from './bench';
 import { RecipeBook } from './RecipeBook';
 import countTag from '../items/CountTag.module.css';
@@ -91,6 +95,10 @@ export function CraftBench({
   onDispatch(action: Action): void;
 }) {
   const reduced = useReducedMotion();
+  // The equipped table skin (55, section 19). The TrailMate look keeps its own screen.
+  const tableSkin = useTableSkin();
+  const skin =
+    useCraftingLook() !== 'trailmate' && tableSkin.id !== DEFAULT_TABLE_SKIN ? tableSkin : null;
   const root = useRef<HTMLDivElement>(null);
   const benchRef = useRef<HTMLDivElement>(null);
   const [target, setTarget] = useState<Target | null>(null);
@@ -310,7 +318,12 @@ export function CraftBench({
         className={styles.bench}
         data-hammering={busy === 'craft' || undefined}
         data-hit={hits % 2}
-        style={{ backgroundImage: `url(${ASSETS.ui.workbench})` }}
+        data-skin={skin?.id}
+        style={
+          skin
+            ? ({ ...benchVars(skin), backgroundImage: `url(${benchArt(skin)})` } as CSSProperties)
+            : { backgroundImage: `url(${ASSETS.ui.workbench})` }
+        }
       >
         <div
           className={styles.slots}

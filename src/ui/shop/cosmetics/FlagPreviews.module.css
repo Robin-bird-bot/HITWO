@@ -1,0 +1,35 @@
+/* The FLAGS category's map and summit pictures (shop-flags.png). Stage pixels. */
+.map,
+.summit {
+  position: relative;
+  overflow: hidden;
+  border: 3px solid #1a1024;
+  border-radius: 10px;
+  background-color: #2b3a2a;
+  background-repeat: no-repeat;
+}
+
+.summit {
+  background: #5b3a8a;
+}
+
+.mapFlag {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.shadow {
+  position: absolute;
+  left: calc(var(--px) * -2.25);
+  top: calc(var(--px) * -0.9);
+  width: calc(var(--px) * 4.5);
+  height: calc(var(--px) * 1.8);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(20, 14, 8, 0.45), rgba(20, 14, 8, 0));
+}
+
+.canvas {
+  position: absolute;
+  image-rendering: pixelated;
+}
