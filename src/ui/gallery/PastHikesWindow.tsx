@@ -6,7 +6,8 @@
  * summit board's look.
  *
  * - **A row:** the date, SUMMIT REACHED or HIKE ABANDONED, the difficulty,
- *   days and biomes, the party's portraits in their colors, the overall.
+ *   days and biomes, the party's portraits in their colors, the golden caps
+ *   it earned (55-medium-fixes-caps-and-the-shop.md, section 9.2), the overall.
  * - **The board:** the title and `{PEAK} · DAY {n} · {DATE}`, the seven rows
  *   with their letters, OVERALL on the difficulty, "Saved the moment the
  *   hike ended." and ▶ WATCH THE SUMMIT AGAIN (or THE END).
@@ -22,7 +23,9 @@ import { HISTORY_KEY, olderHikes, type PastHike } from '../../store/pastHikes';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { HikeGraphWindow } from '../hikeGraph/HikeGraphWindow';
 import { GRAPH_WORDS } from '../hikeGraph/graphWords';
+import { Cap } from '../parchment/Cap';
 import { ParchWindow } from '../parchment/ParchWindow';
+import { pastEarned } from '../summit/capsWords';
 import { SafeBoard } from '../summit/SafeBoard';
 import { SummitBoundary } from '../summit/SummitBoundary';
 import { TrailLine } from '../levels/TrailLine';
@@ -132,6 +135,16 @@ export function PastHikesWindow({
             </span>
           )}
         </span>
+        {h.earned && (
+          <span
+            className={styles.earned}
+            data-past-earned={h.earned.gold}
+            title={`${h.earned.gold} golden caps`}
+          >
+            <Cap kind="gold" size={20} />
+            {pastEarned(h.earned.gold)}
+          </span>
+        )}
         {h.blackDiamond ? (
           <BlackDiamondBadge climbed={h.blackDiamond.climbed} />
         ) : (
@@ -351,10 +364,13 @@ function Replay({ hike, onBack }: { hike: PastHike; onBack(): void }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onBack]);
   const { title, sub, difficulty } = summitWords(view, abandoned);
+  // What it paid, still: nothing flies in a replay.
+  const caps = hike.earned ? { earned: hike.earned } : undefined;
   return (
     <SummitBoundary
       fallback={
         <SafeBoard
+          caps={caps}
           card={card}
           blackDiamond={view.blackDiamond}
           abandoned={abandoned}
@@ -373,6 +389,7 @@ function Replay({ hike, onBack }: { hike: PastHike; onBack(): void }) {
         card={card}
         abandoned={abandoned}
         partial={hike.card.partial}
+        caps={caps}
         onTitle={onBack}
         onClose={onBack}
         closeLabel="BACK"

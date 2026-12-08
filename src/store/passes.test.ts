@@ -20,6 +20,7 @@ import {
   makePass,
   nextNo,
   passHikers,
+  PASS_VERSION,
   PASSES_KEY,
   readPasses,
   recordEnd,
@@ -65,7 +66,8 @@ describe('46 test 1: making, editing and deleting a pass', () => {
     expect(pass).toMatchObject({ no: 1, name: 'Wyatt', color: 'blue', favorite: 'finn' });
     expect(pass.id).toMatch(/^p_[0-9a-z]{10}$/);
     expect(pass.slots).toEqual([null, null, null]);
-    expect(pass.caps).toEqual({ gold: 0, prism: 0 });
+    // The welcome gift (55, section 9.1).
+    expect(pass.caps).toEqual({ gold: BALANCE.goldenCaps.welcome, prism: 0 });
     // Character Keys (49, section 3): a new pass has opened nobody yet.
     expect(pass.record.unlocked).toEqual([]);
     ({ list } = made(list, 'Mom'));
@@ -115,7 +117,10 @@ describe('46 test 1: making, editing and deleting a pass', () => {
     expect(out.ok).toBe(true);
     expect(passes.getSnapshot().active?.name).toBe('Wyatt');
     const stored = JSON.parse(storage.data.get(PASSES_KEY)!) as PassList;
-    expect(stored).toMatchObject({ passVersion: 1, last: passes.getSnapshot().active?.id });
+    expect(stored).toMatchObject({
+      passVersion: PASS_VERSION,
+      last: passes.getSnapshot().active?.id,
+    });
     expect(stored.passes).toHaveLength(1);
     // Reopened: the same passes, none active until one is picked.
     const again = createPassStore({ storage, now: () => NOW, rand });

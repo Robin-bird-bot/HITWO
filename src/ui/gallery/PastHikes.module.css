@@ -112,6 +112,17 @@
   display: flex;
   margin: 8px 0 2px 4px;
 }
+
+/* The golden caps it earned (55, section 9.2): small, beside the overall. */
+.earned {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 400 15px var(--font-pixel);
+  color: #8a6418;
+  letter-spacing: 1px;
+}
 .face {
   width: 34px;
   height: 34px;

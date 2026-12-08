@@ -31,6 +31,8 @@ import {
   type RowId,
 } from '../engine/score';
 import { freshTotals } from '../engine/totals';
+import { tierReached } from '../engine/trails';
+import { readCaps, readHow, type Earned } from './goldenCaps';
 import {
   PHASES,
   type Family,
@@ -62,6 +64,11 @@ export interface PastHiker {
   characterId?: string;
   /** They left the hike (LEFT THE HIKE under their portrait). */
   left?: true;
+  /**
+   * The highest Skill Trail tier they reached on it (55-medium-fixes-caps-
+   * and-the-shop.md, section 15.3: the card's medallion). Older records have none.
+   */
+  tier?: number;
 }
 
 export interface PastHike {
@@ -110,6 +117,11 @@ export interface PastHike {
   history?: PhaseSnap[];
   /** Kept on this device before Past Hikes: no party, peak or day. */
   older?: true;
+  /**
+   * The golden and prismatic caps it paid the pass (55, section 9.2), and how
+   * they were worked out. Hikes from before the Trading Post have none.
+   */
+  earned?: Earned;
 }
 
 /** A Black Diamond hike's board, as Past Hikes keeps it. */
@@ -206,6 +218,7 @@ export function pastHikerOf(h: Hiker): PastHiker {
     color: hikerColor(h),
     ...(h.characterId ? { characterId: h.characterId } : {}),
     ...(h.status === 'abandoned' ? { left: true as const } : {}),
+    tier: tierReached(h),
   };
 }
 
@@ -269,7 +282,17 @@ function hikerFrom(v: unknown): PastHiker | null {
     color: str(v.color, '#C9C2B2'),
     ...(typeof v.characterId === 'string' ? { characterId: v.characterId } : {}),
     ...(v.left === true ? { left: true as const } : {}),
+    ...(typeof v.tier === 'number' && Number.isFinite(v.tier)
+      ? { tier: Math.max(1, Math.min(4, Math.round(v.tier))) }
+      : {}),
   };
+}
+
+/** A kept payout, read leniently: none when it has no amounts. */
+function earnedFrom(v: unknown): { earned?: Earned } {
+  if (!isRecord(v)) return {};
+  const how = readHow(v.how);
+  return how ? { earned: { ...readCaps(v), how } } : {};
 }
 
 /** A kept Black Diamond board, read leniently. */
@@ -320,6 +343,7 @@ function hikeFrom(v: unknown): PastHike | null {
     ...(blackDiamond ? { blackDiamond } : {}),
     ...historyField(v.history),
     ...(v.older === true ? { older: true as const } : {}),
+    ...earnedFrom(v.earned),
   };
 }
 

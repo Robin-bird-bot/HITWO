@@ -33,6 +33,8 @@ import { HikerPortrait } from '../hikers/HikerPortrait';
 import { GRAPH_WORDS } from '../hikeGraph/graphWords';
 import { HikeGraphWindow } from '../hikeGraph/HikeGraphWindow';
 import type { HikeGraph } from '../hikeGraph/graphLayout';
+import { CapsStrip, CapsWallet, type CapsOnBoard } from './CapsEarned';
+import { capsFlight, placeUnder } from './capsFlight';
 import { recordCrash } from './crashRecord';
 import { SafeBoard } from './SafeBoard';
 import { summitClock, guardFrames } from './summitFrame';
@@ -50,6 +52,7 @@ import { createSummitScene, timelineFor, type SummitLook, type SummitScene } fro
 import styles from './SummitScreen.module.css';
 
 const BALANCE_ROW = BALANCE.ui.summit.row;
+const FLIGHT = BALANCE.goldenCaps.flight;
 /** A Black Diamond summit's walked trail. */
 const GOLD = '#E9B44C';
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -65,6 +68,7 @@ export function SummitScreen({
   onClose,
   closeLabel = 'BACK TO THE HIKE',
   graph,
+  caps,
 }: {
   /** What it draws: the summit, the party and the words (a hike's, or a past hike's). */
   view: SummitView;
@@ -84,6 +88,11 @@ export function SummitScreen({
    * HOW THE HIKE WENT opens it. No button when there's no history.
    */
   graph?: HikeGraph | undefined;
+  /**
+   * The golden and prismatic caps the hike paid (55, section 9.2): the strip
+   * under the board, and (when it just paid) the caps flying to the wallet.
+   */
+  caps?: CapsOnBoard | undefined;
 }) {
   const reduced = useReducedMotion();
   const [graphOpen, setGraphOpen] = useState(false);
@@ -117,6 +126,9 @@ export function SummitScreen({
   const buttonsRef = useRef<HTMLDivElement>(null);
   const skipRef = useRef<HTMLDivElement>(null);
   const firstButton = useRef<HTMLButtonElement>(null);
+  const capsRef = useRef<HTMLDivElement>(null);
+  const walletRef = useRef<HTMLDivElement>(null);
+  const flyRef = useRef<HTMLDivElement>(null);
   /** Skipping moves the clock forward by this much. */
   const offset = useRef(0);
   const start = useRef(0);
@@ -136,6 +148,17 @@ export function SummitScreen({
     let last = 0;
     let raf = 0;
     start.current = performance.now();
+    // The caps strip sits under the board; its caps fly to the wallet after the overall.
+    if (boardRef.current && capsRef.current)
+      placeUnder(boardRef.current, capsRef.current, buttonsRef.current);
+    const capsMove = caps
+      ? capsFlight(
+          root,
+          { strip: capsRef.current, wallet: walletRef.current, flying: flyRef.current },
+          caps,
+          { stripAt: TL.overall + FLIGHT.stripAfter, flyAt: TL.overall + FLIGHT.flyAfter },
+        )
+      : null;
 
     const apply = (t: number, quiet: boolean) => {
       const play = (key: string, id: string) => once(key, quiet ? null : id);
@@ -235,6 +258,8 @@ export function SummitScreen({
         }
       }
       if (skipRef.current) skipRef.current.style.opacity = t < TL.overall ? '0.55' : '0';
+      // A jump to the end (a skip, reduced motion) lands every cap at once.
+      capsMove?.(quiet && t >= TL.end ? Infinity : t, quiet);
     };
 
     // A frame that throws jumps to the end and stops drawing (the canvas keeps its last frame).
@@ -315,6 +340,7 @@ export function SummitScreen({
         onClose={onClose}
         graph={graph}
         party={view.party}
+        caps={caps}
       />
     );
 
@@ -417,6 +443,15 @@ export function SummitScreen({
         )}
         {partial && <p className={styles.partial}>Counted from when scoring arrived</p>}
       </div>
+      {caps && <CapsStrip earned={caps.earned} stripRef={capsRef} />}
+      {caps?.before && (
+        <CapsWallet
+          before={caps.before}
+          earned={caps.earned}
+          walletRef={walletRef}
+          flyRef={flyRef}
+        />
+      )}
       <div ref={partyRef} className={styles.party}>
         {view.party.map((h) => (
           <div key={h.id} style={{ '--c': h.color } as CSSProperties}>

@@ -184,6 +184,45 @@ export const BALANCE = {
   },
 
   /**
+   * Golden and prismatic caps (55-medium-fixes-caps-and-the-shop.md, section
+   * 9): what a finished hike pays its pass at the end board. They aren't the
+   * hike's caps. Wyatt's pace: about one golden key for an A on Medium, and
+   * 2 to 2.5 packs for a P.
+   * - **A summit:** the level's base (by length) × the grade's multiplier,
+   *   rounded. Hard is always full.
+   * - **Abandoned:** the base × `abandoned.share` × the share of the trail
+   *   climbed, rounded, at least `abandoned.min`.
+   * - **Black Diamond:** `goldPerRow` golden caps a row climbed; `prismEach`
+   *   prismatic cap for every `prismEvery` rows, + `summit` for a summit and
+   *   + `newBest` for a new best.
+   * - **The welcome gift:** a pass made from now on starts with this many.
+   * - **The flight** to the wallet chip: each cap flies `seconds`, `gap`
+   *   apart, up to `caps` golden and `prismCaps` prismatic ones. The strip
+   *   shows `stripAfter` after the overall stamps; the caps leave at `flyAfter`.
+   * TODO(wyatt): every number: bases [25]/[38], [40]/[60], [80]; grades F
+   * [0.4], D [0.6], C [0.8], A [1.25], A+ [1.5], P [1.75], P+ [2]; abandoned
+   * [0.5], at least [1]; Black Diamond [3] a row, [1] per [5] rows, +[3], +[1];
+   * the welcome gift [60]; the flight [0.8] s. Claude's: the welcome's
+   * [8] s on the menu, the caps [0.08] s apart, the strip's and flight's timing.
+   */
+  goldenCaps: {
+    base: {
+      easy: { normal: 25, full: 38 },
+      medium: { normal: 40, full: 60 },
+      hard: { normal: 80, full: 80 },
+    } as Readonly<Record<'easy' | 'medium' | 'hard', Readonly<Record<'normal' | 'full', number>>>>,
+    grade: { F: 0.4, D: 0.6, C: 0.8, B: 1, A: 1.25, 'A+': 1.5, P: 1.75, 'P+': 2 } as Readonly<
+      Record<string, number>
+    >,
+    abandoned: { share: 0.5, min: 1 },
+    blackDiamond: { goldPerRow: 3, prismEvery: 5, prismEach: 1, summit: 3, newBest: 1 },
+    welcome: 60,
+    /** The menu says the welcome gift this long. */
+    welcomeSec: 8,
+    flight: { seconds: 0.8, gap: 0.08, caps: 10, prismCaps: 4, stripAfter: 0.5, flyAfter: 0.9 },
+  },
+
+  /**
    * The Team Builder (49-tutorial-gallery-and-rewards.md, section 4.4): the
    * pre-made lineups, in order Balanced, Explorers, Campers, Thrill-seekers.
    * Claude's picks; the six starters can fill each one. TODO(wyatt): change any.

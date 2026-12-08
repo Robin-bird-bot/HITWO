@@ -18,7 +18,7 @@ import { BALANCE } from '../../config/balance';
 import { BIOMES } from '../../content/biomes';
 import type { BiomeId } from '../../engine';
 import { passHikerIds, type SlotIndex, type TrailPass } from '../../store/passes';
-import { gameStore, passStore } from '../app/gameStore';
+import { gameStore, passStore, usePasses } from '../app/gameStore';
 import { debugEnabled } from '../debug/debugEnabled';
 import type { GalleryTab, GalleryWindowTab } from '../gallery/gallery';
 import { GalleryChooser } from '../gallery/GalleryChooser';
@@ -53,6 +53,7 @@ import { introAt, type MapMeta } from './menuPlan';
 import { ModesWindow } from './ModesWindow';
 import { SlotsWindow } from './SlotsWindow';
 import { TutorialsWindow } from '../tutorial/TutorialsWindow';
+import { welcomeLine } from '../summit/capsWords';
 import styles from './MenuScreen.module.css';
 
 const M = BALANCE.ui.menu;
@@ -143,6 +144,8 @@ export function MenuScreen({
   // ── The intro, on the song's clock ──
   const playIntro = intro && !reduced;
   const [skipped, setSkipped] = useState(!playIntro);
+  /** The intro has come to rest (the welcome gift waits for it). */
+  const [introDone, setIntroDone] = useState(!playIntro);
   const shadeRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLDivElement>(null);
   const kickerRef = useRef<HTMLDivElement>(null);
@@ -177,6 +180,7 @@ export function MenuScreen({
       });
       if (topRef.current) topRef.current.style.transform = `translateY(${f.chipsY.toFixed(1)}px)`;
       if (!f.done) frame = requestAnimationFrame(tick);
+      else setIntroDone(true);
     };
     tick();
     return () => cancelAnimationFrame(frame);
@@ -188,6 +192,16 @@ export function MenuScreen({
     setSkipped(true);
     whiteFlash.skip();
   };
+
+  // A pass made just now: its welcome gift, said once (55, section 9.1) once the
+  // intro is over, until its time is up.
+  const { welcome } = usePasses();
+  const welcomed = welcome === pass.id && introDone;
+  useEffect(() => {
+    if (!welcomed) return;
+    const t = window.setTimeout(() => passStore.welcomed(), BALANCE.goldenCaps.welcomeSec * 1000);
+    return () => window.clearTimeout(t);
+  }, [welcomed]);
 
   const say = (text: string) => {
     setNote(text);
@@ -295,7 +309,6 @@ export function MenuScreen({
       </p>
 
       <div ref={topRef} className={styles.top}>
-        {/* TODO(wyatt): the caps chip shows 0 and 0 until the Shop (46, section 11, question 2). */}
         <div
           className={styles.chip}
           aria-label={`${pass.caps.gold} golden caps, ${pass.caps.prism} prismatic caps`}
@@ -321,6 +334,12 @@ export function MenuScreen({
             <small className={styles.pix}>SWITCH PASS ▾</small>
           </span>
         </button>
+        {welcomed && (
+          <p className={styles.welcome} role="status" data-welcome="">
+            <Cap kind="gold" size={26} />
+            {welcomeLine(BALANCE.goldenCaps.welcome)}
+          </p>
+        )}
       </div>
 
       <div className={`${styles.pix} ${styles.tag}`} aria-live="polite">

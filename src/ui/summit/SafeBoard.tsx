@@ -5,7 +5,7 @@
  * and the buttons, in the summit board's look, with no canvas and no
  * animation. The music still plays.
  */
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useMusic } from '../../audio/useMusic';
 import type { ScoreCard } from '../../engine/score';
 import type { PastHiker } from '../../store/pastHikes';
@@ -19,6 +19,8 @@ import {
   gradeKey,
   type BlackDiamondView,
 } from './summitParty';
+import { CapsStrip, type CapsOnBoard } from './CapsEarned';
+import { placeUnder } from './capsFlight';
 import styles from './SummitScreen.module.css';
 
 export const SAFE_NOTE =
@@ -38,6 +40,7 @@ export function SafeBoard({
   closeLabel = 'BACK TO THE HIKE',
   graph,
   party = [],
+  caps,
 }: {
   /** Null only if even the score failed: the title, the note and the buttons. */
   card: ScoreCard | null;
@@ -57,9 +60,18 @@ export function SafeBoard({
   graph?: HikeGraph | undefined;
   /** The party, for the graph's legend. */
   party?: readonly PastHiker[] | undefined;
+  /** The golden and prismatic caps the hike paid (55, section 9.2): the strip, still. */
+  caps?: CapsOnBoard | undefined;
 }) {
   useMusic(abandoned ? { place: 'over' } : { place: 'summit' });
   const [graphOpen, setGraphOpen] = useState(false);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const buttonsRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (boardRef.current && stripRef.current)
+      placeUnder(boardRef.current, stripRef.current, buttonsRef.current);
+  });
   return (
     <div
       className={styles.screen}
@@ -82,9 +94,9 @@ export function SafeBoard({
       </h1>
       {sub && <div className={styles.sub}>{sub}</div>}
       <p className={styles.note}>{SAFE_NOTE}</p>
-      {bd && <SafeBlackDiamond bd={bd} abandoned={abandoned} />}
+      {bd && <SafeBlackDiamond bd={bd} abandoned={abandoned} boardRef={boardRef} />}
       {card && !bd && (
-        <div className={styles.board}>
+        <div ref={boardRef} className={styles.board}>
           {card.rows.map((row) => (
             <div key={row.id} className={styles.row} data-row={row.id}>
               <div className={styles.name}>{row.name.toUpperCase()}</div>
@@ -125,7 +137,8 @@ export function SafeBoard({
           {partial && <p className={styles.partial}>Counted from when scoring arrived</p>}
         </div>
       )}
-      <div className={styles.buttons}>
+      {caps && <CapsStrip earned={caps.earned} stripRef={stripRef} still />}
+      <div ref={buttonsRef} className={styles.buttons}>
         {!!graph?.history.length && (
           <button
             type="button"
@@ -165,10 +178,18 @@ export function SafeBoard({
 }
 
 /** Black Diamond's board, still: the rows climbed, the trail line, the two rows and the stamp. */
-function SafeBlackDiamond({ bd, abandoned }: { bd: BlackDiamondView; abandoned: boolean }) {
+function SafeBlackDiamond({
+  bd,
+  abandoned,
+  boardRef,
+}: {
+  bd: BlackDiamondView;
+  abandoned: boolean;
+  boardRef: RefObject<HTMLDivElement>;
+}) {
   const stamp = blackDiamondStamp(bd, abandoned);
   return (
-    <div className={styles.board} data-black-diamond="">
+    <div ref={boardRef} className={styles.board} data-black-diamond="">
       {stamp && (
         <div className={styles.bdStamp} data-kind={stamp.kind} data-on="">
           {stamp.text}
