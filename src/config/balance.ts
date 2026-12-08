@@ -339,6 +339,12 @@ export const BALANCE = {
         campfire: { gold: 60 },
         aurora: { prism: 5 },
       },
+      /**
+       * How a ring is drawn: its width (a share of the token's) and the
+       * seconds of Campfire's flicker and of Aurora's colors going once round.
+       * TODO(wyatt): all three.
+       */
+      look: { width: 0.16, flickerSec: 1.6, shiftSec: 16 },
     },
 
     /** Device colors (16.1); Trail Green is owned. */

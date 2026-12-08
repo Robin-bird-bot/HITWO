@@ -1272,6 +1272,19 @@
   touch-action: none;
 }
 
+/*
+ * A token ring (55, section 16.1) is drawn round the token, so the token
+ * doesn't clip it; the face and the Frozen mark stay round.
+ */
+.token[data-ring] {
+  overflow: visible;
+}
+
+.token[data-ring] .tokenFace,
+.token[data-ring] .tokenFrozen {
+  border-radius: 50%;
+}
+
 /* What follows the pointer: the hiker's portrait. */
 .tokenGhost {
   display: block;

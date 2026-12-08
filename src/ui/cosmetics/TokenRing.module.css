@@ -1,0 +1,57 @@
+/*
+ * A token ring (55, section 16.1): drawn round the token, over nothing it
+ * would hide, and never in the way of a click. Campfire and Aurora glow.
+ */
+.ring {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ring[data-motion] {
+  filter: drop-shadow(0 0 3px var(--glow, transparent));
+}
+
+/* Campfire: the big flames and the small ones flicker in turn. */
+.a,
+.b {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: flicker var(--flicker) ease-in-out infinite alternate;
+}
+
+.b {
+  animation-delay: calc(var(--flicker) / -2);
+}
+
+@keyframes flicker {
+  from {
+    opacity: 0.72;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.025);
+  }
+}
+
+/* Aurora: its colors drift slowly round. */
+.spin {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: spin var(--shift) linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .a,
+  .b,
+  .spin {
+    animation: none;
+  }
+}

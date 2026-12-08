@@ -55,6 +55,7 @@ import { ModesWindow } from './ModesWindow';
 import { SlotsWindow } from './SlotsWindow';
 import { TutorialsWindow } from '../tutorial/TutorialsWindow';
 import { welcomeLine } from '../summit/capsWords';
+import { coverBackground, coverOf } from '../cosmetics/coverLook';
 import styles from './MenuScreen.module.css';
 
 const M = BALANCE.ui.menu;
@@ -201,6 +202,8 @@ export function MenuScreen({
   // intro is over, until its time is up.
   const { welcome } = usePasses();
   const welcomed = welcome === pass.id && introDone;
+  // The pass's cover (55, section 16.1) on its chip.
+  const cover = coverOf(pass);
   useEffect(() => {
     if (!welcomed) return;
     const t = window.setTimeout(() => passStore.welcomed(), BALANCE.goldenCaps.welcomeSec * 1000);
@@ -323,7 +326,13 @@ export function MenuScreen({
           type="button"
           className={`${styles.chip} ${styles.passChip}`}
           data-tut="pass-chip"
-          style={{ '--c': passHex(pass) } as CSSProperties}
+          data-cover={cover?.id}
+          style={
+            {
+              '--c': passHex(pass),
+              ...(cover ? { background: coverBackground(cover) } : {}),
+            } as CSSProperties
+          }
           onClick={onSwitchPass}
           aria-label={`${pass.name}: switch pass`}
         >

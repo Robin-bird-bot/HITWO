@@ -57,11 +57,12 @@
   position: absolute;
   inset: 0;
   border-radius: calc(var(--u) * 84px);
-  background: linear-gradient(180deg, #f6cb3a 0%, #e2a91e 100%);
+  /* The shell's color is the pass's device color (55, section 16.1); these are Trail Green's. */
+  background: var(--shell, linear-gradient(180deg, #f6cb3a 0%, #e2a91e 100%));
   box-shadow:
     0 30px 70px rgba(0, 0, 0, 0.55),
     inset 0 calc(var(--u) * 3px) 0 rgba(255, 255, 255, 0.45),
-    inset 0 calc(var(--u) * -5px) 0 rgba(120, 70, 0, 0.35);
+    inset 0 calc(var(--u) * -5px) 0 var(--shell-edge, rgba(120, 70, 0, 0.35));
 }
 
 .face {
@@ -245,7 +246,7 @@
   font-size: calc(var(--u) * 22px);
   line-height: 1;
   letter-spacing: 0.32em;
-  color: #f2bd20;
+  color: var(--brand, #f2bd20);
 }
 
 .knob {
@@ -268,7 +269,7 @@
   width: calc(var(--u) * 44px);
   height: calc(var(--u) * 44px);
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffe27a, #f2bd20 60%, #c68f10);
+  background: var(--cap, radial-gradient(circle at 35% 30%, #ffe27a, #f2bd20 60%, #c68f10));
   box-shadow: 0 calc(var(--u) * 3px) 0 rgba(0, 0, 0, 0.45);
 }
 
@@ -279,7 +280,7 @@
   width: calc(var(--u) * 42px);
   height: calc(var(--u) * 42px);
   border-radius: calc(var(--u) * 10px);
-  background: #2b302d;
+  background: var(--button, #2b302d);
   box-shadow: 0 calc(var(--u) * 3px) 0 rgba(0, 0, 0, 0.5);
 }
 

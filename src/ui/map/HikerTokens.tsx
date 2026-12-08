@@ -24,6 +24,9 @@ import { ASSETS } from '../../config/assets';
 import styles from './MapView.module.css';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { WaterRide, type Ride } from './water/WaterRide';
+import { TokenRing } from '../cosmetics/TokenRing';
+import { ringGap } from '../cosmetics/ringLook';
+import { useTokenRing } from '../cosmetics/useLooks';
 
 /** A carried hiker's token: this size, on the carrier's top outer corner. */
 const CARRIED_SIZE = 28;
@@ -80,6 +83,8 @@ export function HikerTokens({
   stormy,
 }: HikerTokensProps) {
   const place = usePlacer(section);
+  // The pass's token ring (55, section 16.1), round every token.
+  const ring = useTokenRing();
   const onMap = hikers.filter((h) => h.status !== 'abandoned');
   const walkRef = useWalks(section, onMap, place, snowing);
   // A carried hiker rides on their carrier's token instead of taking a spot.
@@ -136,6 +141,7 @@ export function HikerTokens({
           buttonRef={walkRef(h.id)}
           data-token={h.id}
           data-tut={`token-${h.id}`}
+          data-ring={ring?.id}
           draggable={!riding && !!canDrag?.(h)}
           className={styles.token}
           aria-label={`${h.name}${selected ? ' (selected)' : ''}${marks.length ? `: ${marks.join(', ')}` : ''}`}
@@ -177,6 +183,7 @@ export function HikerTokens({
               <Icon name="snowflake" size={Math.round(size * 0.6)} strokeWidth={2.5} />
             </span>
           )}
+          {ring && <TokenRing ring={ring} size={size} gap={ringGap(selected, small)} />}
         </TokenButton>
         {/* At night each hiker carries a lantern (36-phase-12b.md, section 4). */}
         {night &&
