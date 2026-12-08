@@ -184,6 +184,15 @@ export const BALANCE = {
   },
 
   /**
+   * Hiker packs (55-medium-fixes-caps-and-the-shop.md, section 13). Each hiker
+   * repeats at most `repeats` times on a pass (13.4); after that they're
+   * complete and leave the packs. TODO(wyatt): [3].
+   */
+  packs: {
+    repeats: 3,
+  },
+
+  /**
    * Golden and prismatic caps (55-medium-fixes-caps-and-the-shop.md, section
    * 9): what a finished hike pays its pass at the end board. They aren't the
    * hike's caps. Wyatt's pace: about one golden key for an A on Medium, and
@@ -9090,6 +9099,27 @@ export const BALANCE = {
       cardsAt: 2.0,
       dealGapSeconds: 0.15,
       traitsAt: 2.5,
+    },
+    /**
+     * The Trading Post (55-medium-fixes-caps-and-the-shop.md, section 10).
+     * Its background (10.2) runs on hiker select's loop (`selectBackground`'s
+     * pixel ratio, drift and ease): [150] pixel rows, [10] rays, the purple
+     * and red sets crossing once each way every [16] s, the rays' center
+     * leaning `pull` toward the pointer (Claude's, like hiker select's). A
+     * pack opens over it dimmed to [0.55]. TODO(wyatt): [150], [10], [16],
+     * [0.55].
+     */
+    shop: {
+      background: {
+        pixels: 150,
+        rays: 10,
+        cycleSec: 16,
+        pull: 0.5,
+        purple: { deep: '#160A28', mid: '#3A1766', high: '#7A3FC0' },
+        red: { deep: '#24060E', mid: '#5E1426', high: '#B4344C' },
+        seams: '#E9B44C',
+        openDim: 0.55,
+      },
     },
     selectBackground: {
       /** How much the paint twists toward the edges. */

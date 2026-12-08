@@ -14,6 +14,7 @@ import type { GameStoreHooks, SlotRef } from './gameStore';
 import { applyCode } from './codes';
 import type { CapsAmount } from './goldenCaps';
 import { openSeen, playedGame, revealedKeys, type OpenSeen } from './metGames';
+import { spend, type Cost } from './shop';
 import {
   adoptWaiting,
   backfillPastHikes,
@@ -99,6 +100,12 @@ export interface PassStore {
   enterCode(passId: string, text: string): boolean;
   /** The menu said the welcome gift. */
   welcomed(): void;
+  /**
+   * Buys something in the Trading Post (55, section 10.4): pays the cost and
+   * hands over what was bought (`then`) in one change. False, and nothing
+   * spent, when the pass hasn't enough.
+   */
+  spend(passId: string, cost: Cost, then?: (p: TrailPass) => TrailPass): boolean;
   /**
    * A pass's golden and prismatic caps just before a hike paid them, when it
    * paid this launch (55, section 9.2: the end board's caps fly from here).
@@ -261,6 +268,16 @@ export function createPassStore({
       welcome = null;
       snapshot = snapshotOf();
       for (const l of listeners) l();
+    },
+    spend(passId, cost, then) {
+      let paid = false;
+      update(passId, (p) => {
+        const spent = spend(p, cost);
+        if (!spent) return p;
+        paid = true;
+        return then ? then(spent) : spent;
+      });
+      return paid;
     },
     paidBefore(passId, seed) {
       return paid.get(paidKey(passId, seed)) ?? null;

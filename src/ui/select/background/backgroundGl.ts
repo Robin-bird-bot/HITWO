@@ -1,6 +1,8 @@
 /**
  * The hiker selection screen's background (Phase 10b): a slow, swirling,
  * pixelated paint in forest greens, from src/shaders/hiker-select-bg.frag.
+ * The Trading Post's rays (55-medium-fixes-caps-and-the-shop.md, section
+ * 10.2) run on the same loop with their own shader (`startShader`).
  *
  * - One WebGL2 fragment shader on one full-screen triangle.
  * - Drawn at no more than 1.5× device pixels; paused while the tab is hidden.
@@ -56,10 +58,13 @@ export type BackgroundPresetId = keyof typeof BG_PRESETS;
 /** What shows without WebGL2. */
 export const BG_FALLBACK = BG_COLORS.deep;
 
-export const FRAGMENT_SOURCE = `#version 300 es
+/** What goes in front of a fragment shader file's body. */
+export const FRAGMENT_HEADER = `#version 300 es
 precision highp float;
 out vec4 outColor;
-${FRAGMENT_BODY}`;
+`;
+
+export const FRAGMENT_SOURCE = `${FRAGMENT_HEADER}${FRAGMENT_BODY}`;
 
 /** A triangle that covers the screen, from the vertex number alone (no buffers). */
 export const VERTEX_SOURCE = `#version 300 es
@@ -81,7 +86,24 @@ export const UNIFORMS = [
   'uPull',
   'uDim',
 ] as const;
-type Uniform = (typeof UNIFORMS)[number];
+
+/** Where a shader's uniforms are, by name. */
+export type UniformSpots = Readonly<Record<string, WebGLUniformLocation | null>>;
+
+/**
+ * A full-screen shader on the shared loop: its source, every uniform it
+ * declares, and the ones that never change. The loop sets `uTime`,
+ * `uResolution` and `uMouse` each frame.
+ */
+export interface ShaderSpec {
+  /** The whole fragment source, header and all. */
+  fragment: string;
+  uniforms: readonly string[];
+  /** Sets the uniforms that never change. */
+  constants(gl: WebGL2RenderingContext, at: UniformSpots): void;
+  /** Where its clock starts (s): 0 unless it says. */
+  startTime?: number;
+}
 
 /** A frame after a long gap (a hidden tab) moves time on by at most this (s). */
 const MAX_STEP_S = 0.1;
@@ -126,13 +148,32 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string): WebG
 interface Graphics {
   program: WebGLProgram;
   vao: WebGLVertexArrayObject | null;
-  at: Record<Uniform, WebGLUniformLocation | null>;
+  at: UniformSpots;
+}
+
+/** Hiker select's paint (and Who's Hiking's and the packing screen's) in a preset's colors. */
+export function selectShader(preset: BackgroundPreset = BG_PRESETS.select): ShaderSpec {
+  return {
+    fragment: FRAGMENT_SOURCE,
+    uniforms: UNIFORMS,
+    constants(gl, at) {
+      const tune = BALANCE.ui.selectBackground;
+      gl.uniform3fv(at.uDeep ?? null, hexToRgb(preset.deep));
+      gl.uniform3fv(at.uMoss ?? null, hexToRgb(preset.moss));
+      gl.uniform3fv(at.uMist ?? null, hexToRgb(preset.mist));
+      gl.uniform3fv(at.uGlow ?? null, hexToRgb(preset.glow));
+      gl.uniform1f(at.uDim ?? null, preset.dim);
+      gl.uniform1f(at.uSwirl ?? null, tune.swirl);
+      gl.uniform1f(at.uPixels ?? null, tune.pixels);
+      gl.uniform1f(at.uPull ?? null, tune.pull);
+    },
+  };
 }
 
 /** Compiles and links the shader and sets the uniforms that never change. */
-function setUp(gl: WebGL2RenderingContext, preset: BackgroundPreset): Graphics | null {
+function setUp(gl: WebGL2RenderingContext, spec: ShaderSpec): Graphics | null {
   const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX_SOURCE);
-  const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT_SOURCE);
+  const fragment = compile(gl, gl.FRAGMENT_SHADER, spec.fragment);
   const program = vertex && fragment ? gl.createProgram() : null;
   if (program && vertex && fragment) {
     gl.attachShader(program, vertex);
@@ -150,29 +191,35 @@ function setUp(gl: WebGL2RenderingContext, preset: BackgroundPreset): Graphics |
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   gl.useProgram(program);
-  const at = Object.fromEntries(
-    UNIFORMS.map((u) => [u, gl.getUniformLocation(program, u)]),
-  ) as Graphics['at'];
-  const tune = BALANCE.ui.selectBackground;
-  gl.uniform3fv(at.uDeep, hexToRgb(preset.deep));
-  gl.uniform3fv(at.uMoss, hexToRgb(preset.moss));
-  gl.uniform3fv(at.uMist, hexToRgb(preset.mist));
-  gl.uniform3fv(at.uGlow, hexToRgb(preset.glow));
-  gl.uniform1f(at.uDim, preset.dim);
-  gl.uniform1f(at.uSwirl, tune.swirl);
-  gl.uniform1f(at.uPixels, tune.pixels);
-  gl.uniform1f(at.uPull, tune.pull);
+  const at: UniformSpots = Object.fromEntries(
+    spec.uniforms.map((u) => [u, gl.getUniformLocation(program, u)]),
+  );
+  spec.constants(gl, at);
   return { program, vao, at };
 }
 
 /**
- * Starts drawing on `canvas` (sized by CSS). Returns null when there's no
- * WebGL2 or the shader won't build: the fallback color shows instead.
+ * Starts drawing hiker select's paint on `canvas` (sized by CSS). Returns
+ * null when there's no WebGL2 or the shader won't build: the fallback color
+ * shows instead.
  */
 export function startBackground(
   canvas: HTMLCanvasElement,
   env: BackgroundEnv,
   preset: BackgroundPreset = BG_PRESETS.select,
+): Background | null {
+  return startShader(canvas, env, selectShader(preset));
+}
+
+/**
+ * Starts drawing a shader on `canvas`: the frame loop, the pixel ratio cap,
+ * the pause in a hidden tab and the still frame under reduced motion. Null
+ * without WebGL2 or when it won't build.
+ */
+export function startShader(
+  canvas: HTMLCanvasElement,
+  env: BackgroundEnv,
+  spec: ShaderSpec,
 ): Background | null {
   const gl = canvas.getContext('webgl2', {
     alpha: false,
@@ -182,11 +229,11 @@ export function startBackground(
     powerPreference: 'low-power',
   });
   if (!gl) return null;
-  let gfx = setUp(gl, preset);
+  let gfx = setUp(gl, spec);
   if (!gfx) return null;
 
   const tune = BALANCE.ui.selectBackground;
-  let time = 0;
+  let time = spec.startTime ?? 0;
   let last: number | null = null;
   let frame: number | null = null;
   let drawn = 0;
@@ -202,9 +249,9 @@ export function startBackground(
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     gl.viewport(0, 0, w, h);
-    gl.uniform1f(gfx.at.uTime, time);
-    gl.uniform2f(gfx.at.uResolution, w, h);
-    gl.uniform2f(gfx.at.uMouse, mouse.x, mouse.y);
+    gl.uniform1f(gfx.at.uTime ?? null, time);
+    gl.uniform2f(gfx.at.uResolution ?? null, w, h);
+    gl.uniform2f(gfx.at.uMouse ?? null, mouse.x, mouse.y);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     drawn++;
   };
@@ -258,7 +305,7 @@ export function startBackground(
     gfx = null;
   };
   const onRestored = () => {
-    gfx = setUp(gl, preset);
+    gfx = setUp(gl, spec);
     if (gfx) {
       draw();
       refresh();

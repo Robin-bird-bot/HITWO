@@ -232,6 +232,41 @@ const ICONS = {
       <rect x="7" y="18.6" width="10" height="1.4" rx="0.7" fill={IB} />
     </>
   ),
+  // The Trading Post's tabs (55-medium-fixes-caps-and-the-shop.md, section
+  // 10.3; Claude's drawings): a foil pack, a card, a crown.
+  packs: (
+    <>
+      <path
+        d="M6 2.5h12l-.6 1.6.6 1.4V18.5l.6 1.4-.6 1.6H6l.6-1.6-.6-1.4V5.5l-.6-1.4z"
+        fill="currentColor"
+      />
+      <circle cx="12" cy="11.4" r="4.4" fill={IB} />
+      <path
+        d="M12 8.6l.9 1.9 2 .2-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.2z"
+        fill="currentColor"
+      />
+      <rect x="7.6" y="17" width="8.8" height="1.4" rx="0.7" fill={IB} />
+    </>
+  ),
+  cardArt: (
+    <>
+      <rect x="5" y="2" width="14" height="20" rx="1.6" fill="currentColor" />
+      <rect x="7" y="4" width="10" height="9.6" rx="0.6" fill={IB} />
+      <circle cx="12" cy="7.6" r="2" fill="currentColor" />
+      <path d="M8.4 13.6c.6-2.2 2-3.2 3.6-3.2s3 1 3.6 3.2z" fill="currentColor" />
+      <rect x="7" y="15.6" width="10" height="1.6" rx="0.8" fill={IB} />
+      <rect x="8.6" y="18.6" width="6.8" height="1.2" rx="0.6" fill={IB} />
+    </>
+  ),
+  cosmetics: (
+    <>
+      <path d="M3 8.5l4.4 3.6L12 4.5l4.6 7.6L21 8.5l-1.8 10H4.8z" fill="currentColor" />
+      <rect x="4.8" y="19.6" width="14.4" height="2" rx="0.6" fill="currentColor" />
+      <circle cx="12" cy="14.6" r="1.6" fill={IB} />
+      <circle cx="7.6" cy="15.4" r="1.1" fill={IB} />
+      <circle cx="16.4" cy="15.4" r="1.1" fill={IB} />
+    </>
+  ),
   // Past Hikes (51-past-hikes-pop-up-shops-and-trail-signs.md, section 1.3): a
   // peak with a flag over a score line (the mock-up's drawing).
   past: (

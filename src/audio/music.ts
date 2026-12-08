@@ -119,6 +119,8 @@ export type MusicPlace =
   | 'title'
   /** The one-button opportunities' window (47-opportunities-and-new-challenges.md, section 4.2). */
   | 'opportunity'
+  /** The Trading Post (55-medium-fixes-caps-and-the-shop.md, section 10.5). */
+  | 'shop'
   | 'select'
   | 'packing'
   | 'loading'
@@ -313,6 +315,7 @@ export function piecesFor(scene: MusicScene): string[] {
     case 'station':
     case 'briefing':
     case 'opportunity':
+    case 'shop':
       return [scene.place, 'andante'];
     case 'minigame':
       return scene.game ? minigamePieces(scene.game, scene.boss, scene.tier) : [];

@@ -47,6 +47,8 @@ import { debugEnabled } from './ui/debug/debugEnabled';
 import { GameScreen } from './ui/game/GameScreen';
 import { Stage } from './ui/stage/Stage';
 import { DebugMinigame } from './ui/debug/DebugMinigame';
+import { ShopBackground } from './ui/shop/ShopBackground';
+import { TradingPost } from './ui/shop/TradingPost';
 import { Spotlight } from './ui/transition/Spotlight';
 import { spotlight } from './ui/transition/transition';
 
@@ -78,9 +80,10 @@ function Screens() {
   const reduced = useReducedMotion();
   // Who's Hiking is the first screen, every launch (46-menu-and-trail-passes.md, section 2.1).
   // The Minigame Gallery is a screen of its own (50-gallery-mode-fixes-and-new-looks.md, section 1.1).
-  const [screen, setScreen] = useState<'who' | 'menu' | 'select' | 'pack' | 'game' | 'minigames'>(
-    'who',
-  );
+  // The Trading Post too (55-medium-fixes-caps-and-the-shop.md, section 10.1).
+  const [screen, setScreen] = useState<
+    'who' | 'menu' | 'select' | 'pack' | 'game' | 'minigames' | 'shop'
+  >('who');
   /** Who's Hiking fades up from black at launch, not when coming back to it. */
   const [whoFadeIn, setWhoFadeIn] = useState(true);
   /** The slot a new hike goes in (section 3.2): its old save goes only when the new hike starts. */
@@ -135,7 +138,9 @@ function Screens() {
         ? { place: 'select' }
         : shown === 'pack'
           ? { place: 'packing', look: packingLook }
-          : null,
+          : shown === 'shop'
+            ? { place: 'shop' }
+            : null,
   );
   useEffect(() => {
     if (switching) audio.duck('music', 'whosHiking', SWITCH_DUCK, 0.5);
@@ -408,6 +413,15 @@ function Screens() {
     );
   }
 
+  // The Trading Post's own mode (55, section 10.1): the menu is unmounted while it's up.
+  if (screen === 'shop') {
+    return (
+      <Stage backdrop={<ShopBackground />}>
+        <TradingPost pass={active} onExit={toMenu} />
+      </Stage>
+    );
+  }
+
   // The menu: the trail map (46, sections 4–8).
   return (
     <Stage>
@@ -428,6 +442,12 @@ function Screens() {
           go(() => {
             setMenuIntro(false);
             setScreen('minigames');
+          })
+        }
+        onShop={() =>
+          go(() => {
+            setMenuIntro(false);
+            setScreen('shop');
           })
         }
         {...(debugEnabled()

@@ -249,6 +249,8 @@ describe('the music player (32-audio-system.md, section 5)', () => {
       { place: 'packing', look: 'cabinet' },
       { place: 'station' },
       { place: 'briefing' },
+      // The Trading Post (55-medium-fixes-caps-and-the-shop.md, section 10.5).
+      { place: 'shop' },
     ] as const) {
       expect(chooseMusic(scene, INTRO)).toEqual({ piece: 'andante', version: 'main' });
     }

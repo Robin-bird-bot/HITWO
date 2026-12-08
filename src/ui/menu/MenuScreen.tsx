@@ -40,6 +40,7 @@ import {
   continueLine,
   continueSlot,
   MENU_BUTTONS,
+  menuPress,
   menuStep,
   slotViews,
   type MenuButtonId,
@@ -78,6 +79,8 @@ interface MenuScreenProps {
   tutorialWindow?: MenuWindow;
   /** The Gallery's Minigames: the Minigame Gallery's own mode (50, section 1.1). */
   onMinigames?(): void;
+  /** Shop: the Trading Post's own mode (55-medium-fixes-caps-and-the-shop.md, section 10.1). */
+  onShop?(): void;
 }
 
 export function MenuScreen({
@@ -92,6 +95,7 @@ export function MenuScreen({
   onTutorial,
   tutorialWindow,
   onMinigames,
+  onShop,
 }: MenuScreenProps) {
   const reduced = useReducedMotion();
   const [now] = useState(() => new Date());
@@ -210,16 +214,13 @@ export function MenuScreen({
   };
 
   const pick = (id: MenuButtonId) => {
-    const b = MENU_BUTTONS.find((x) => x.id === id);
-    if (b && 'soon' in b && b.soon) {
+    const press = menuPress(id);
+    if ('soon' in press) {
+      const label = MENU_BUTTONS.find((x) => x.id === id)?.label ?? '';
       setShake((s) => ({ id, n: (s?.n ?? 0) + 1 }));
-      say(`${b.label.toUpperCase()}: COMING SOON`);
-      return;
-    }
-    if (id === 'continue') step('continue');
-    else if (id === 'single') step('singleplayer');
-    else if (id === 'settings') step('settings');
-    else if (id === 'gallery') step('gallery');
+      say(`${label.toUpperCase()}: COMING SOON`);
+    } else if ('step' in press) step(press.step);
+    else onShop?.();
   };
 
   // Up and Down (or W and S) move through the buttons; P switches passes.
