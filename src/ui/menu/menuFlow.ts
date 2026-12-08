@@ -102,7 +102,8 @@ export const MENU_BUTTONS = [
     line: 'CO-OP AND VERSUS ON ONE SCREEN · COMING LATER',
     soon: true,
   },
-  { id: 'shop', label: 'Shop', color: '#D99A2B', line: 'PACKS, HIKERS AND COSMETICS', soon: true },
+  // The Trading Post (55-medium-fixes-caps-and-the-shop.md, section 10.1): its own mode.
+  { id: 'shop', label: 'Shop', color: '#D99A2B', line: 'PACKS, KEYS AND LOOKS' },
   {
     id: 'gallery',
     label: 'Gallery',
@@ -113,6 +114,32 @@ export const MENU_BUTTONS = [
 ] as const;
 
 export type MenuButtonId = (typeof MENU_BUTTONS)[number]['id'];
+
+/**
+ * What a menu button does: opens a window, leaves the menu for a mode of its
+ * own (the Trading Post, 55-medium-fixes-caps-and-the-shop.md, section
+ * 10.1), or shakes and says COMING SOON.
+ */
+export type MenuPress = { soon: true } | { step: MenuEvent } | { leave: 'shop' };
+
+export function menuPress(id: MenuButtonId): MenuPress {
+  const b = MENU_BUTTONS.find((x) => x.id === id);
+  if (b && 'soon' in b && b.soon) return { soon: true };
+  switch (id) {
+    case 'continue':
+      return { step: 'continue' };
+    case 'single':
+      return { step: 'singleplayer' };
+    case 'gallery':
+      return { step: 'gallery' };
+    case 'settings':
+      return { step: 'settings' };
+    case 'shop':
+      return { leave: 'shop' };
+    case 'multi':
+      return { soon: true };
+  }
+}
 
 /** The modes (section 5.1): Standard and the Tutorial play today (49, section 9.1). */
 export const MODES = [

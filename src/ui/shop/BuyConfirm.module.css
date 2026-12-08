@@ -1,0 +1,92 @@
+/*
+ * Buying's confirm (55, section 10.4; shop-confirm.png): slab words on the
+ * machine's dark screen, a gold BUY and a cream CANCEL. Stage pixels.
+ */
+.confirm {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  width: 340px;
+  padding: 26px 22px 24px;
+  background: rgba(10, 34, 34, 0.97);
+  border: 3px solid #1a1024;
+  box-shadow:
+    0 0 0 3px #e9b44c,
+    0 12px 0 rgba(0, 0, 0, 0.45);
+  color: #fff6e4;
+  text-align: center;
+}
+
+.question {
+  margin: 0;
+  font: 400 26px/1.25 var(--font-slab);
+  letter-spacing: 0.01em;
+}
+
+.buttons {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.buttons[data-two] {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+}
+
+.buy,
+.cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 96px;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 3px solid #1a1024;
+  box-shadow: 0 4px 0 #1a1024;
+  font: 400 21px/1 var(--font-slab);
+  letter-spacing: 0.02em;
+  color: #2b2520;
+  cursor: pointer;
+}
+
+.buy {
+  background: #e9b44c;
+}
+
+.buy[data-kind='prism'] {
+  background: linear-gradient(100deg, #ffd6ec, #fff1c2, #d4f7e2, #d3ecff, #e9dcff);
+}
+
+.cancel {
+  background: #fff6e4;
+}
+
+.buy:hover:not(:disabled),
+.buy:focus-visible,
+.cancel:hover,
+.cancel:focus-visible {
+  outline: none;
+  filter: brightness(1.08);
+  box-shadow:
+    0 4px 0 #1a1024,
+    0 0 0 3px #fff6e4;
+}
+
+.buy:active:not(:disabled),
+.cancel:active {
+  translate: 0 2px;
+  box-shadow: 0 2px 0 #1a1024;
+}
+
+/* Not enough caps: greyed, and it says how many more. */
+.buy:disabled {
+  background: #8d8577;
+  color: #3d3830;
+  cursor: not-allowed;
+  font-size: 18px;
+}

@@ -14,6 +14,7 @@ import type { GameStoreHooks, SlotRef } from './gameStore';
 import { applyCode } from './codes';
 import type { CapsAmount } from './goldenCaps';
 import { openSeen, playedGame, revealedKeys, type OpenSeen } from './metGames';
+import { showArt, spend, type Cost } from './shop';
 import {
   adoptWaiting,
   backfillPastHikes,
@@ -41,6 +42,8 @@ import {
   type PassList,
   type PassResult,
   type SlotIndex,
+  type Foil,
+  type PassStyle,
   type TrailPass,
 } from './passes';
 import { deserialize } from '../engine';
@@ -99,6 +102,16 @@ export interface PassStore {
   enterCode(passId: string, text: string): boolean;
   /** The menu said the welcome gift. */
   welcomed(): void;
+  /**
+   * Buys something in the Trading Post (55, section 10.4): pays the cost and
+   * hands over what was bought (`then`) in one change. False, and nothing
+   * spent, when the pass hasn't enough.
+   */
+  spend(passId: string, cost: Cost, then?: (p: TrailPass, now: string) => TrailPass): boolean;
+  /** Changes the looks a pass has on (55, sections 16 to 19): hats, flag, table, ring, device, cover. */
+  setStyle(passId: string, change: (style: PassStyle) => PassStyle): void;
+  /** Shows an owned golden or prismatic card for a hiker, or Standard (null) (55, section 15.4). */
+  showArt(passId: string, hikerId: string, foil: Foil | null): void;
   /**
    * A pass's golden and prismatic caps just before a hike paid them, when it
    * paid this launch (55, section 9.2: the end board's caps fly from here).
@@ -261,6 +274,25 @@ export function createPassStore({
       welcome = null;
       snapshot = snapshotOf();
       for (const l of listeners) l();
+    },
+    spend(passId, cost, then) {
+      let paid = false;
+      update(passId, (p) => {
+        const spent = spend(p, cost);
+        if (!spent) return p;
+        paid = true;
+        return then ? then(spent, now()) : spent;
+      });
+      return paid;
+    },
+    setStyle(passId, change) {
+      update(passId, (p) => {
+        const style = change(p.style);
+        return style === p.style ? p : { ...p, style };
+      });
+    },
+    showArt(passId, hikerId, foil) {
+      update(passId, (p) => showArt(p, hikerId, foil));
     },
     paidBefore(passId, seed) {
       return paid.get(paidKey(passId, seed)) ?? null;

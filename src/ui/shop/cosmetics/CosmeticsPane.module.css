@@ -1,0 +1,39 @@
+/* The Cosmetics tab's chips and the picked category under them (55, section 16). */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.chip {
+  height: 34px;
+  padding: 0 14px;
+  background: #fff6e4;
+  border: 3px solid #1a1024;
+  box-shadow: 0 3px 0 #1a1024;
+  font: 700 11px var(--font-lcd);
+  letter-spacing: 0.18em;
+  color: #2b2520;
+  cursor: pointer;
+}
+
+.chip:hover,
+.chip:focus-visible {
+  outline: none;
+  background: #f1e2bd;
+}
+
+.chip[data-on] {
+  background: #2e7d6b;
+  color: #fff6e4;
+}
+
+/* Under the chips, to the pane's bottom. */
+.body {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 128px;
+  bottom: 26px;
+}

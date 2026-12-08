@@ -1,0 +1,295 @@
+/*
+ * The Trading Post (55-medium-fixes-caps-and-the-shop.md, section 10.3;
+ * shop-packs-v2.png, shop-art.png). Stage pixels, over its rays.
+ */
+.screen {
+  position: absolute;
+  inset: 0;
+  font-family: var(--font-body);
+  color: #fff6e4;
+}
+
+/* ---------------------------------------------------------------- top left */
+
+.head {
+  position: absolute;
+  left: 40px;
+  top: 22px;
+}
+
+.kicker {
+  margin: 0 0 0 4px;
+  font: 700 13px var(--font-lcd);
+  letter-spacing: 0.3em;
+  color: #e9b44c;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+}
+
+/* Big cream letters with a dark outline. */
+.title {
+  margin: 0;
+  font: 400 64px/1.05 var(--font-slab);
+  letter-spacing: 0.01em;
+  color: #fff6e4;
+  -webkit-text-stroke: 3px #1a1024;
+  paint-order: stroke fill;
+  text-shadow: 0 5px 0 #1a1024;
+}
+
+/* --------------------------------------------------------------- top right */
+
+.topRight {
+  position: absolute;
+  right: 40px;
+  top: 34px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.wallet {
+  display: flex;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 18px 0 8px;
+  background: #fff6e4;
+  border: 3px solid #1a1024;
+  border-radius: 26px;
+  box-shadow: 0 4px 0 #1a1024;
+  color: #2b2520;
+}
+
+.chip b {
+  font: 400 26px/1 var(--font-slab);
+  min-width: 18px;
+}
+
+.exit {
+  height: 56px;
+  padding: 0 22px;
+  background: #fff6e4;
+  border: 3px solid #1a1024;
+  box-shadow: 0 5px 0 #1a1024;
+  font: 400 26px/1 var(--font-slab);
+  letter-spacing: 0.04em;
+  color: #2b2520;
+  cursor: pointer;
+}
+
+.exit:hover,
+.exit:focus-visible {
+  outline: none;
+  background: #e9b44c;
+}
+
+.exit:active {
+  translate: 0 3px;
+  box-shadow: 0 2px 0 #1a1024;
+}
+
+/* -------------------------------------------------------------------- tabs */
+
+.tabs {
+  position: absolute;
+  left: 40px;
+  top: 132px;
+  width: 296px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* In the menu buttons' style: an icon block in its color, the name and a line. */
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 84px;
+  padding: 0 12px 0 0;
+  overflow: hidden;
+  text-align: left;
+  color: #2b2520;
+  background: #f6eedb;
+  border: 3px solid #1a1024;
+  box-shadow: 0 6px 0 #1a1024;
+  cursor: pointer;
+}
+
+.ic {
+  flex: none;
+  align-self: stretch;
+  width: 78px;
+  display: grid;
+  place-items: center;
+  color: #f6eedb;
+  background: var(--c);
+  border-right: 3px solid #1a1024;
+  --ib: var(--c);
+}
+
+.tab b {
+  display: block;
+  font: 400 29px/0.98 var(--font-slab);
+  letter-spacing: 0.01em;
+}
+
+.tab small {
+  display: block;
+  margin-top: 6px;
+  font: 700 9.5px var(--font-lcd);
+  letter-spacing: 0.16em;
+  color: #6b5b49;
+}
+
+.tab:hover,
+.tab:focus-visible {
+  outline: none;
+  background: #fff6e4;
+}
+
+/* The open tab fills with its color and gets a gold outline. */
+.tab[data-open] {
+  background: var(--c);
+  box-shadow:
+    0 0 0 4px #e9b44c,
+    0 6px 0 4px #1a1024;
+}
+
+.tab[data-open] b,
+.tab[data-open] small {
+  color: #fff6e4;
+}
+
+.tab[data-open] .ic {
+  background: #fff6e4;
+  color: var(--c);
+  --ib: #fff6e4;
+}
+
+.tab:active {
+  translate: 0 3px;
+}
+
+/* ------------------------------------------------------------- your hikers */
+
+.hikers {
+  position: absolute;
+  left: 38px;
+  top: 470px;
+  width: 300px;
+  box-sizing: border-box;
+  padding: 18px 16px 18px;
+  background: rgba(24, 14, 36, 0.88);
+  border: 3px solid #0e0818;
+  box-shadow: inset 0 0 0 2px rgba(255, 246, 228, 0.08);
+}
+
+.small {
+  margin: 0;
+  font: 700 11px var(--font-lcd);
+  letter-spacing: 0.24em;
+  color: #e9b44c;
+}
+
+.count {
+  margin: 4px 0 10px;
+  font: 400 34px/1.05 var(--font-slab);
+  color: #fff6e4;
+}
+
+.bar {
+  height: 8px;
+  background: rgba(255, 246, 228, 0.16);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  background: #e9b44c;
+}
+
+.faces {
+  display: grid;
+  grid-template-columns: repeat(6, 38px);
+  gap: 7px;
+  margin: 16px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.faces li {
+  width: 38px;
+  height: 38px;
+}
+
+.face {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid #0e0818;
+  box-sizing: border-box;
+  filter: grayscale(1) brightness(0.55);
+  opacity: 0.85;
+}
+
+.faces li[data-have] .face {
+  filter: none;
+  opacity: 1;
+  border-color: #e9b44c;
+}
+
+.line {
+  margin: 4px 0 0;
+  font-size: 15px;
+  color: #f1eadb;
+}
+
+/* -------------------------------------------------------------------- pane */
+
+.pane {
+  position: absolute;
+  left: 376px;
+  top: 128px;
+  right: 40px;
+  bottom: 30px;
+}
+
+/* The confirm over a pane: the room dims behind it. */
+.confirmLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 4, 18, 0.45);
+  backdrop-filter: blur(2px);
+  animation: dimIn 0.18s ease-out both;
+}
+
+@keyframes dimIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confirmLayer {
+    animation: none;
+  }
+  .tab:active,
+  .exit:active {
+    translate: none;
+  }
+}

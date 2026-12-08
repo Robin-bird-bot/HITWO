@@ -1,0 +1,71 @@
+/* The Trading Post's price and state buttons (55, section 10.4). Stage pixels. */
+.price,
+.state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 140px;
+  height: 46px;
+  padding: 0 18px;
+  border: 3px solid #1a1024;
+  box-shadow: 0 4px 0 #1a1024;
+  cursor: pointer;
+}
+
+.price {
+  background: #e9b44c;
+  font: 400 24px/1 var(--font-slab);
+  color: #2b2520;
+}
+
+.price[data-prism] {
+  background: linear-gradient(100deg, #ffd6ec, #fff1c2, #d4f7e2, #d3ecff, #e9dcff);
+}
+
+.cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.price:hover:not(:disabled),
+.price:focus-visible,
+.state:hover:not(:disabled),
+.state:focus-visible {
+  outline: none;
+  filter: brightness(1.06);
+  box-shadow:
+    0 4px 0 #1a1024,
+    0 0 0 3px #fff6e4;
+}
+
+.price:active:not(:disabled),
+.state:active:not(:disabled) {
+  translate: 0 2px;
+  box-shadow: 0 2px 0 #1a1024;
+}
+
+/* Not enough caps. */
+.price[data-short] {
+  background: #b7ae9f;
+  color: #4a4036;
+  font-size: 17px;
+  cursor: not-allowed;
+}
+
+.state {
+  background: #fff6e4;
+  font: 700 11px var(--font-lcd);
+  letter-spacing: 0.18em;
+  color: #2e7d6b;
+}
+
+.state:disabled {
+  cursor: default;
+}
+
+.state[data-on] {
+  background: #2e7d6b;
+  color: #fff6e4;
+}
