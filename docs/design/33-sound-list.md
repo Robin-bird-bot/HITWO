@@ -1,6 +1,6 @@
 # Sound
 
-Every sound the game needs: where it plays, what it sounds like, and whether it's made. **422 sounds** (506 files, counting variations): **384 made**, **10 placeholders** (made, but a real recording would be better), **23 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
+Every sound the game needs: where it plays, what it sounds like, and whether it's made. **429 sounds** (520 files, counting variations): **391 made**, **10 placeholders** (made, but a real recording would be better), **23 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
 
 ## How the sound works
 - **Two families, like the art.** The trail side (menus, cards, the map) sounds organic: wood clicks, marimba, kalimba, paper, cloth. The TrailMate side (items, the packing machine, minigames) uses soft device bleeps.
@@ -560,3 +560,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | Sound | When it plays | What it sounds like | Status |
 | --- | --- | --- | --- |
 | `shop.whirr` | **The vending machine:** after BUY, while the coil turns and the item drops (about 0.8 s). The thunk as it lands is `ui.crateDrop`; a key landing in the wallet is `infoboard.clink`. | A small electric motor whirring, with a wire coil creaking round once. | **Needs a recording** |
+| `shop.crinkle` (5 versions) | **Opening a pack:** grabbing the pack to rip it. | Foil crinkling in a hand. Wyatt's (Pixabay). | Made |
+| `shop.rip` (4 versions) | **Opening a pack:** the tear, as it starts (a fifth of the way across, or as a click's tear begins). | A foil pouch tearing open. Wyatt's (Pixabay). | Made |
+| `shop.choir.common`, `.rare`, `.epic`, `.legendary` | **Opening a pack:** the build, from the moment the top flies off. Each ends on the same climax at 1.1, 1.6, 2.2 or 3.0 s (by the best card's rarity), when the cards fly, then about 1 s of echo. Skipping fades it out. | A suspense choir swelling to a cut-off. Wyatt's pick (Pixabay, `poorartistt`), cut by `shop_choir_cut.py`. | Made |
+| `shop.sparkle` | **Opening a pack:** the climax, when the best card is Rare or better. | A glittery shimmer. Wyatt's (Pixabay). | Made |

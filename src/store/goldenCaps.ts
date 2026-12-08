@@ -109,23 +109,26 @@ export function earnInputOf(
 
 /**
  * Where caps come from. The tutorial and the Minigame Gallery never pay
- * (section 9.1); `repeat` is a pack's repeat reward (13.4).
+ * (section 9.1); `repeat` is a pack's repeat reward (13.4), and `refund` a
+ * pack's price back when it has no one left to give (14).
  */
-export type EarnSource = 'hike' | 'welcome' | 'repeat' | 'tutorial' | 'gallery';
+export type EarnSource = 'hike' | 'welcome' | 'repeat' | 'refund' | 'tutorial' | 'gallery';
 
 const PAYS: Readonly<Record<EarnSource, boolean>> = {
   hike: true,
   welcome: true,
   repeat: true,
+  refund: true,
   tutorial: false,
   gallery: false,
 };
 
-/** What counts as earned by playing (YOUR HIKERS' "Golden caps earned"): not the welcome gift. */
+/** What counts as earned by playing (YOUR HIKERS' "Golden caps earned"): not the welcome gift or a refund. */
 const PLAYED: Readonly<Record<EarnSource, boolean>> = {
   hike: true,
   welcome: false,
   repeat: true,
+  refund: false,
   tutorial: false,
   gallery: false,
 };

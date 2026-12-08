@@ -3135,6 +3135,69 @@
    "files": [],
    "bus": "ui",
    "status": "need"
+  },
+  "shop.crinkle": {
+   "files": [
+    "shop-crinkle-1",
+    "shop-crinkle-2",
+    "shop-crinkle-3",
+    "shop-crinkle-4",
+    "shop-crinkle-5"
+   ],
+   "bus": "sfx",
+   "status": "made",
+   "volume": 0.7
+  },
+  "shop.rip": {
+   "files": [
+    "shop-rip-1",
+    "shop-rip-2",
+    "shop-rip-3",
+    "shop-rip-4"
+   ],
+   "bus": "sfx",
+   "status": "made",
+   "volume": 0.9
+  },
+  "shop.choir.common": {
+   "files": [
+    "shop-choir-common"
+   ],
+   "bus": "sfx",
+   "status": "made",
+   "volume": 0.75
+  },
+  "shop.choir.rare": {
+   "files": [
+    "shop-choir-rare"
+   ],
+   "bus": "sfx",
+   "status": "made",
+   "volume": 0.75
+  },
+  "shop.choir.epic": {
+   "files": [
+    "shop-choir-epic"
+   ],
+   "bus": "sfx",
+   "status": "made",
+   "volume": 0.75
+  },
+  "shop.choir.legendary": {
+   "files": [
+    "shop-choir-legendary"
+   ],
+   "bus": "sfx",
+   "status": "made",
+   "volume": 0.75
+  },
+  "shop.sparkle": {
+   "files": [
+    "shop-sparkle"
+   ],
+   "bus": "sfx",
+   "status": "made",
+   "volume": 0.6
   }
  }
 }

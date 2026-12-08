@@ -58,7 +58,8 @@ export interface Voice {
   readonly started: number;
   /** When it ends, when its length is known. */
   readonly ends?: number;
-  stop(): void;
+  /** Stops it, fading out over `fade` seconds (at once without). */
+  stop(fade?: number): void;
 }
 
 export type Admission = { play: false } | { play: true; stop: Voice[] };

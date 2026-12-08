@@ -253,6 +253,23 @@ export const BALANCE = {
     luckyOdds: { common: 35, rare: 35, epic: 22, legendary: 8 },
     minType: 2,
     repeats: 3,
+    /**
+     * What choosing a repeat pays (13.4), by the hiker's rarity, for their
+     * 1st, 2nd and 3rd (last) repeat: golden caps (`gold`), golden keys
+     * (`keys`) and prismatic caps (`prism`). Paid like a hike's caps.
+     * TODO(wyatt): every number in the table.
+     */
+    rewards: {
+      common: [{ gold: 10 }, { gold: 15 }, { gold: 25 }],
+      rare: [{ gold: 15 }, { gold: 20 }, { keys: 1 }],
+      epic: [{ gold: 20 }, { gold: 30 }, { keys: 1, prism: 1 }],
+      legendary: [{ gold: 25 }, { keys: 1 }, { keys: 2, prism: 1 }],
+    } as Readonly<
+      Record<
+        'common' | 'rare' | 'epic' | 'legendary',
+        readonly { gold?: number; keys?: number; prism?: number }[]
+      >
+    >,
   },
 
   /**
@@ -9278,6 +9295,73 @@ export const BALANCE = {
         fallSec: 0.45,
         keyWaitSec: 0.3,
         trayPackPx: 82,
+      },
+      /**
+       * Opening a pack (55, sections 14 and 14.1), from the Pack opening
+       * preview Wyatt played. Stage px and seconds.
+       *
+       * - **The rip:** a drag across [60] % of the tear line tears it; the
+       *   tear's sound starts at [20] %. A click shakes the pack, then tears
+       *   it along the line.
+       * - **The build** (`build`), by the best card's rarity: how long the
+       *   choir swells before its climax, how many beams, and the shake it
+       *   grows to. The rays hold the pack's color for `colorHold` of it,
+       *   then turn to the rarity's. Beams reach `beamPx + beamPerSize ×
+       *   size`, the core glow `corePx + corePerSize × size` (size 1, 1.22,
+       *   1.44, 1.66 by rarity).
+       * - **The climax:** Legendary's white flash lasts `flashSec`; Epic gets a
+       *   soft purple wash.
+       * - **The cards** fly `cardGapSec` apart, bob ±`bobPx`, and turn in
+       *   `turnSec`. Their glow by rarity (`glow`: strength, pulse, size,
+       *   blur and edge px); `glowBeforeTurn` shows it face down too.
+       * - Clicking during the rays skips to the cards; the choir fades in
+       *   `skipFadeSec`.
+       *
+       * TODO(wyatt): [60], [20], the build table [1.1] [1.6] [2.2] [3.0],
+       * [8] [10] [12] [16], [6] [11], [1250] [420], [260] [150], [45] %,
+       * [0.35], [0.14], [6], [0.5], the glows [0.38]/[8], [0.5]/[12],
+       * [0.9]/[26], and [0.2].
+       */
+      opening: {
+        ripShare: 0.6,
+        ripSoundShare: 0.2,
+        packW: 380,
+        build: {
+          common: { sec: 1.1, beams: 8, shake: 0 },
+          rare: { sec: 1.6, beams: 10, shake: 0 },
+          epic: { sec: 2.2, beams: 12, shake: 6 },
+          legendary: { sec: 3.0, beams: 16, shake: 11 },
+        },
+        colorHold: 0.45,
+        beamPx: 1250,
+        beamPerSize: 420,
+        corePx: 260,
+        corePerSize: 150,
+        flashSec: 0.35,
+        cardGapSec: 0.14,
+        flySec: 0.95,
+        bobPx: 6,
+        turnSec: 0.5,
+        glow: {
+          common: null,
+          rare: { a: 0.38, amp: 0.08, spread: 0.7, blur: 18, rim: 8, speed: 2.2 },
+          epic: { a: 0.5, amp: 0.12, spread: 1, blur: 24, rim: 12, speed: 3 },
+          legendary: { a: 0.9, amp: 0.2, spread: 1.45, blur: 32, rim: 26, speed: 4.2 },
+        } as Readonly<
+          Record<
+            'common' | 'rare' | 'epic' | 'legendary',
+            {
+              a: number;
+              amp: number;
+              spread: number;
+              blur: number;
+              rim: number;
+              speed: number;
+            } | null
+          >
+        >,
+        glowBeforeTurn: true,
+        skipFadeSec: 0.2,
       },
     },
     selectBackground: {

@@ -1,7 +1,7 @@
 /**
  * Hiker packs on a pass (55-medium-fixes-caps-and-the-shop.md, sections 11
  * to 13): who's in the pool, the types a pack can be, what's sold out, and
- * what buying an item gives. Pure; drawing and opening come with the packs.
+ * what buying an item gives. Pure; drawing and opening are in `packOpening`.
  *
  * - **The pool** (13.3): hikers who can be played, aren't open from the
  *   start, and haven't used up their repeats (13.4).

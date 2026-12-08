@@ -8,5 +8,9 @@ export const shopApiFor = (pass: TrailPass, over: Partial<ShopApi> = {}): ShopAp
   asking: null,
   answer: () => undefined,
   flyKey: () => undefined,
+  hold: () => undefined,
+  fly: () => undefined,
+  opening: null,
+  openPack: () => undefined,
   ...over,
 });
