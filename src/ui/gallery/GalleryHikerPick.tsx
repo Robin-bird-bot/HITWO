@@ -17,6 +17,9 @@ import { openHikerIds } from '../../content/hikerLocks';
 import { PARTY_COLORS } from '../../content/partyColors';
 import { ROSTER_BY_ID } from '../../content/roster';
 import type { TrailPass } from '../../store/passes';
+import type { HatsWorn } from '../../content/hats';
+import { hatsOn } from '../../store/hats';
+import { HatLayer } from '../hats/HatLayer';
 import { FamilyMark } from '../hikers/HikerPortrait';
 import { cropWindow, portraitArt } from '../hikers/portraitArt';
 import { ParchWindow } from '../parchment/ParchWindow';
@@ -34,21 +37,22 @@ const FACE_ZOOM = 1.6;
 const ERROR_VOLUME = 0.5;
 
 /** A round face: the portrait on cream, cropped at its `faceY`; else the family icon. */
-function Face({ hikerId }: { hikerId: string }) {
+function Face({ hikerId, worn }: { hikerId: string; worn: HatsWorn | null }) {
   const art = portraitArt(hikerId);
   if (art.kind === 'image') {
     return <img className={styles.fill} src={art.src} alt="" draggable={false} />;
   }
   if (art.kind === 'icon') return <FamilyMark icon={art.icon} className={styles.icon} />;
   const crop = cropWindow(1, FACE_ZOOM, art.faceY);
+  const place = { left: `${crop.left}%`, top: `${crop.top}%`, width: `${crop.width}%` };
   return (
-    <img
-      className={styles.portrait}
-      src={art.src}
-      alt=""
-      draggable={false}
-      style={{ left: `${crop.left}%`, top: `${crop.top}%`, width: `${crop.width}%` }}
-    />
+    <>
+      <span className={styles.clip}>
+        <img className={styles.portrait} src={art.src} alt="" draggable={false} style={place} />
+      </span>
+      {/* The pass's hats, not clipped by the circle (55, section 17.2). */}
+      <HatLayer hikerId={hikerId} worn={worn} style={place} />
+    </>
   );
 }
 
@@ -138,8 +142,8 @@ export function GalleryHikerPick({
               onFocus={() => setFocus(i)}
               onClick={() => pick(id)}
             >
-              <span className={styles.circle}>
-                <Face hikerId={id} />
+              <span className={styles.circle} data-hats={!!hatsOn(pass, id) || undefined}>
+                <Face hikerId={id} worn={hatsOn(pass, id)} />
               </span>
               {n >= 0 && (
                 <span className={styles.badge} aria-hidden="true">

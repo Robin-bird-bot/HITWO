@@ -1,0 +1,16 @@
+/* A hiker's hats over their portrait (HatLayer.tsx; 55, section 17.2). */
+.layer {
+  position: absolute;
+  z-index: 5;
+  display: block;
+  aspect-ratio: 750 / 620;
+  pointer-events: none;
+}
+
+.hat {
+  position: absolute;
+  display: block;
+  max-width: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}

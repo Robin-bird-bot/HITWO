@@ -245,6 +245,15 @@
   );
 }
 
+/* Wearing a hat (55, section 17.2): it sticks out over the frame; the face keeps its corners. */
+.portrait:has([data-hats]) {
+  overflow: visible;
+}
+
+.portrait:has([data-hats]) .face {
+  border-radius: 4px;
+}
+
 .face {
   position: absolute;
   inset: 0;

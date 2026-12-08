@@ -514,6 +514,15 @@
   display: block;
 }
 
+/* Wearing a hat (55, section 17.2): it sticks out over the token's ring; the face stays round. */
+.token:has([data-hats]) {
+  overflow: visible;
+}
+
+.token:has([data-hats]) .tokenFace {
+  border-radius: 50%;
+}
+
 /* ── Side rail ── */
 
 .rail {
@@ -1173,6 +1182,8 @@
 .tokenFrozen {
   position: absolute;
   inset: 0;
+  /* Round even when a hat or ring lets the token overflow (55, 16.1 and 17.2). */
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;

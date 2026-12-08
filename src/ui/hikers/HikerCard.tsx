@@ -32,6 +32,10 @@
  * the sheen and the glare are elements of their own; the postmark gives the
  * month it was bought. No glare or sheen movement under reduced motion.
  *
+ * **Hats** (55, section 17): the hats the hiker has on (`hat`, or the pass's)
+ * sit over the portrait, outside the window and the paper, so they're never
+ * clipped. Never on a locked hiker.
+ *
  * A click (or Space) turns it over in place, unless `onPress` takes the click
  * (the selection screen lifts the card instead, and the lifted card turns with
  * `turn`). Only the face toward the player takes clicks. Locked hikers are a
@@ -53,8 +57,10 @@ import { createPortal } from 'react-dom';
 import { BALANCE } from '../../config/balance';
 import { CLASS_NAMES } from '../../content/classes';
 import { baseOf } from '../../content/roster';
+import type { HatsWorn } from '../../content/hats';
 import type { Foil } from '../../store/passes';
 import { mergeHandlers } from '../app/mergeHandlers';
+import { HatLayer } from '../hats/HatLayer';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { placePopup } from '../layout/placePopup';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
@@ -118,6 +124,7 @@ export function HikerCard({
   tips = false,
   silhouette = false,
   foil,
+  hat,
 }: {
   /** A roster id. */
   hikerId: string;
@@ -167,6 +174,11 @@ export function HikerCard({
    * Left out, the card shows the version the picked pass shows for this hiker.
    */
   foil?: Foil | null;
+  /**
+   * The hats on (55, section 17), or null for none (the pack reveal). Left
+   * out, the hiker wears what they have on with the picked pass.
+   */
+  hat?: HatsWorn | null;
 }) {
   const [own, setOwn] = useState(defaultFlipped);
   const turned = turn !== undefined ? Math.abs(Math.round(turn / 180)) % 2 === 1 : undefined;
@@ -182,6 +194,7 @@ export function HikerCard({
       : foil === undefined
         ? (looks?.card(hikerId) ?? null)
         : (looks?.foil(hikerId, foil) ?? { foil, tier: 1 });
+  const worn = data.locked ? null : hat === undefined ? (looks?.hats(hikerId) ?? null) : hat;
 
   const box = { width: CARD_W * scale, height: CARD_H * scale };
   // The stamp is the card's own path (one card per path), else the hiker's
@@ -194,6 +207,7 @@ export function HikerCard({
     <Front
       data={data}
       look={look}
+      worn={worn}
       still={reduced}
       stamp={stampId}
       picked={onId}
@@ -547,6 +561,7 @@ function Postmark({ data, look }: { data: HikerCardData; look: CardLook | null }
 function Front({
   data,
   look,
+  worn,
   still,
   stamp,
   picked,
@@ -559,6 +574,8 @@ function Front({
   data: HikerCardData;
   /** Golden or prismatic, or null for Standard. */
   look: CardLook | null;
+  /** The hats on, over the portrait. */
+  worn: HatsWorn | null;
   /** Reduced motion: no glare or sheen movement. */
   still: boolean;
   /** The path whose color the stamp takes (none: it drifts). */
@@ -656,17 +673,31 @@ function Front({
       {!data.locked && <Postmark data={data} look={look} />}
     </div>
   );
-  if (!look) return paper;
-  // The ribbon sticks out past the card's left edge, so it sits outside the perforated paper.
+  const hats = worn && portraitArt(data.id).kind === 'portrait' && (
+    <HatLayer hikerId={data.id} worn={worn} className={styles.hats} />
+  );
+  if (!look && !hats) return paper;
+  // The ribbon sticks out past the card's left edge, and a hat over the window and header, so
+  // they sit outside the perforated paper.
   return (
     <>
       {paper}
-      <span className={styles.ribbon} data-foil={look.foil} aria-hidden="true">
-        {FOIL_RIBBON[look.foil]}
-      </span>
-      <span className={styles.medal} data-foil={look.foil} data-tier={look.tier} aria-hidden="true">
-        {tierNumeral(look.tier)}
-      </span>
+      {look && (
+        <>
+          <span className={styles.ribbon} data-foil={look.foil} aria-hidden="true">
+            {FOIL_RIBBON[look.foil]}
+          </span>
+          <span
+            className={styles.medal}
+            data-foil={look.foil}
+            data-tier={look.tier}
+            aria-hidden="true"
+          >
+            {tierNumeral(look.tier)}
+          </span>
+        </>
+      )}
+      {hats}
     </>
   );
 }

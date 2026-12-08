@@ -1,14 +1,18 @@
 /**
- * The looks a trail pass gives its hikers' cards (55-medium-fixes-caps-and-
- * the-shop.md, section 15): the golden or prismatic card a pass shows for a
- * hiker, the medallion's tier and the postmark's date.
+ * The looks a trail pass gives its hikers (55-medium-fixes-caps-and-the-
+ * shop.md, sections 15 and 17): the golden or prismatic card a pass shows for
+ * a hiker, the medallion's tier and the postmark's date, and the hats each
+ * hiker has on.
  *
  * The app provides the picked pass's looks around every screen
  * (`PassLooks`), so a `HikerCard` with no `foil` of its own shows the
  * version the pass picked: in Hiker Select, the Paths window and the
- * Gallery. The pack reveal (a hiker the pass had) uses `shownFoil`.
+ * Gallery. The pack reveal (a hiker the pass had) uses `shownFoil`. Cards
+ * and the portraits that ask for them (`hats`) wear the pass's hats.
  */
 import { createContext, useContext } from 'react';
+import type { HatsWorn } from '../../content/hats';
+import { hatsOn } from '../../store/hats';
 import { bestTierOf, type Foil, type TrailPass } from '../../store/passes';
 
 /** A golden or prismatic card's look on a pass. */
@@ -22,6 +26,7 @@ export interface CardLook {
 
 type ArtPass = Pick<TrailPass, 'art'>;
 type LookPass = Pick<TrailPass, 'art' | 'record'>;
+type LooksPass = Pick<TrailPass, 'art' | 'record' | 'cosmetics' | 'style'>;
 
 /** Does the pass own this version of a hiker's card? */
 export const ownsFoil = (pass: ArtPass, hikerId: string, foil: Foil): boolean =>
@@ -54,11 +59,14 @@ export interface HikerLooks {
   card(hikerId: string): CardLook | null;
   /** A version's look on the pass, owned or not. */
   foil(hikerId: string, foil: Foil): CardLook;
+  /** The hats a hiker has on (null: none, and always none on a variant). */
+  hats(hikerId: string): HatsWorn | null;
 }
 
-export const looksOf = (pass: LookPass): HikerLooks => ({
+export const looksOf = (pass: LooksPass): HikerLooks => ({
   card: (id) => shownLook(pass, id),
   foil: (id, foil) => foilLook(pass, id, foil),
+  hats: (id) => hatsOn(pass, id),
 });
 
 /** The picked pass's looks; none outside a pass (tests, the mock-up pages). */

@@ -14,6 +14,19 @@
   container-type: size;
 }
 
+/* Wearing hats (55, section 17.2): the box lets them stick out; the picture is clipped inside. */
+.box[data-hats] {
+  overflow: visible;
+}
+
+.clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  container-type: size;
+}
+
 /* The 750 × 620 portrait window: the forest backdrop covering it, on a misty grey. */
 .window {
   position: absolute;

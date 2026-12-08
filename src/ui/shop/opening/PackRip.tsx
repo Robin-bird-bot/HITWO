@@ -424,7 +424,8 @@ export function PackRip({
                   className={`${styles.face} ${styles.front}`}
                   style={{ filter: rimOf(c.rarity) }}
                 >
-                  <HikerCard hikerId={c.id} scale={L.w / CARD_W} side="front" />
+                  {/* Card art shows for a hiker the pass had; hats never here (55, 15.4 and 17.2). */}
+                  <HikerCard hikerId={c.id} scale={L.w / CARD_W} side="front" hat={null} />
                   {c.have && <RepeatFace card={c} taken={keptThis} />}
                 </div>
               </div>

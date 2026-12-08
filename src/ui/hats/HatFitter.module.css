@@ -1,0 +1,222 @@
+/* #debug-hats, the Hat Fitter (55, section 17.3; hats.png). */
+.fitter {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 20px 28px 40px;
+  background: #1d2220;
+  color: #f1eadb;
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 28px;
+}
+
+.title {
+  margin: 0;
+  font: 400 26px/1 var(--font-slab);
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.button,
+.hatPick {
+  min-width: 46px;
+  height: 42px;
+  padding: 0 14px;
+  border: 2px solid #9c9585;
+  border-radius: 6px;
+  background: rgba(29, 34, 32, 0.9);
+  color: #f1eadb;
+  font: 400 15px var(--font-pixel);
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.button:hover,
+.hatPick:hover,
+.button:focus-visible,
+.hatPick:focus-visible {
+  outline: none;
+  border-color: #f1eadb;
+}
+
+.button[data-on],
+.hatPick[data-on] {
+  border-color: #e9b44c;
+  background: #3a3424;
+  color: #e9b44c;
+}
+
+.button[data-done] {
+  border-color: #7fc29b;
+  color: #7fc29b;
+}
+
+.hatPick {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  padding: 3px;
+}
+
+.hatPick img {
+  max-width: 54px;
+  max-height: 32px;
+  object-fit: contain;
+}
+
+.who {
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font: 400 20px/1.1 var(--font-pixel);
+}
+
+.who small {
+  color: #9c9585;
+  font: 12px var(--font-body);
+}
+
+.hint {
+  margin: 14px 0 0;
+  color: #c9c2b2;
+  font-size: 15px;
+}
+
+/* The picture, with headroom above for a tall hat. */
+.room {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 130px 0 0 120px;
+}
+
+.frame {
+  position: relative;
+  width: 640px;
+  aspect-ratio: 750 / 620;
+  touch-action: none;
+  user-select: none;
+}
+
+.picture {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: 0 0 0 3px #1a1024;
+}
+
+.hats {
+  left: 0;
+  top: 0;
+  width: 100%;
+}
+
+/* The anchor itself, like the hat sheet's bars: cyan for a head, green for the eyes. */
+.line {
+  position: absolute;
+  z-index: 6;
+  height: 0;
+  border-top: 3px solid #35d6e8;
+  translate: 0 -1.5px;
+  pointer-events: none;
+}
+
+.line[data-slot='face'] {
+  border-top-color: #48d16a;
+}
+
+.edit {
+  position: absolute;
+  z-index: 7;
+  box-sizing: border-box;
+  border: 2px dashed #e5624a;
+  cursor: move;
+}
+
+.corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid #e5624a;
+  background: #fff;
+}
+
+.corner[data-at='tl'] {
+  left: -8px;
+  top: -8px;
+  cursor: nwse-resize;
+}
+
+.corner[data-at='tr'] {
+  right: -8px;
+  top: -8px;
+  cursor: nesw-resize;
+}
+
+.corner[data-at='bl'] {
+  left: -8px;
+  bottom: -8px;
+  cursor: nesw-resize;
+}
+
+.corner[data-at='br'] {
+  right: -8px;
+  bottom: -8px;
+  cursor: nwse-resize;
+}
+
+.stalk {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  height: 34px;
+  border-left: 2px solid #e5624a;
+  translate: -1px 0;
+  pointer-events: none;
+}
+
+.dot {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 34px);
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 2px solid #e5624a;
+  border-radius: 50%;
+  background: #fff;
+  translate: -50% 50%;
+  cursor: grab;
+}
+
+.numbers {
+  margin: 0;
+  color: #c9c2b2;
+  font:
+    14px ui-monospace,
+    monospace;
+}
+
+.json {
+  width: 640px;
+  height: 160px;
+  border: 2px solid #9c9585;
+  border-radius: 6px;
+  background: #111513;
+  color: #f1eadb;
+  font:
+    12px ui-monospace,
+    monospace;
+}
