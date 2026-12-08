@@ -698,6 +698,20 @@ const PARTY: ItemDef[] = [
   }),
 ];
 
+/**
+ * The medical tools (55-medium-fixes-caps-and-the-shop.md, section 28: what
+ * Mindy's Seen Some Things and Field Medic count). Crutches are Claude's call.
+ */
+export const MEDICAL_TOOLS: readonly string[] = [
+  'bandaid',
+  'helloKittyBandaid',
+  'ointment',
+  'bandages',
+  'crutches',
+  'healingSpray',
+  'medkit',
+];
+
 export const TOOLS: readonly ItemDef[] = [
   ...MOVING,
   ...SCAVENGING,

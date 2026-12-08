@@ -32,7 +32,7 @@ import {
   type TrailStep,
   type Tree,
 } from '../content/trails/trees';
-import { effectContext, queryContext } from './effects';
+import { effectContext, fireSwitchOn, queryContext } from './effects';
 import { pushEvent } from './log';
 import type { GameState, Hiker } from './types';
 import { partyOf } from './xp';
@@ -284,6 +284,10 @@ export function switchToggle(state: GameState, h: Hiker, traitId: string): void 
   if (off.size) h.trails.off = [...off];
   else delete h.trails.off;
   pushEvent(state, { kind: 'toggled', hikerId: h.id, traitId, on });
+  // Switched on: the step hears of it (Academic Weapon pays and inspires now).
+  if (on) {
+    fireSwitchOn(state, h, (id) => id.startsWith('trait:') && rootStep(id.slice(6)) === root);
+  }
 }
 
 /** A toggle trait this hiker holds (it must be held to be switched). */

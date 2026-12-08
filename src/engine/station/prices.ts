@@ -104,9 +104,15 @@ export const resourceSellPrice = (
  * Caps from one sale for this seller: the price, then their traits, flat
  * amounts first and then percentages (Charismatic: +2, then Non-Non-Profit:
  * +50%), rounded up. The party's own caps bonuses (Fancy Attire, the Wallet)
- * don't add to sales.
+ * don't add to sales. A sale of resources says which and how many (Supply
+ * and Demand pays more for the ones in demand; 55, section 30).
  */
-export function saleCaps(state: GameState, seller: Hiker, base: number): number {
+export function saleCaps(
+  state: GameState,
+  seller: Hiker,
+  base: number,
+  sold?: { resource: ResourceId; count: number },
+): number {
   return computeGain(
     state,
     [seller],
@@ -116,6 +122,7 @@ export function saleCaps(state: GameState, seller: Hiker, base: number): number 
       subjectId: seller.id,
       role: 'actor',
       phase: state.phase,
+      ...(sold ? { resource: sold.resource, count: sold.count } : {}),
     },
     base,
   );

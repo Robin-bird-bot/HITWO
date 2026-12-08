@@ -56,6 +56,37 @@ export interface TrailMapOptions {
   join?: boolean;
 }
 
+/** A path's name is at most this big (px); a long one shrinks them all to fit. */
+export const NAME_PX = 34;
+/** About how wide a name's letters are, as a share of its size (Fraunces, italic). */
+const NAME_EM = 0.56;
+/** How much of the space between two paths a name may take. */
+const NAME_ROOM = 0.92;
+
+/**
+ * One size for every path's name on this map: `NAME_PX`, or smaller when the
+ * longest name wouldn't fit between its neighbours or inside the map's edge
+ * (three paths with long names, like Graduate Mom's).
+ */
+export function nameSize(
+  shape: Pick<TrailMapShape, 'width' | 'columns'>,
+  names: readonly string[],
+): number {
+  const xs = shape.columns.map((c) => c.x);
+  const room = Math.min(
+    ...xs.map((x, i) =>
+      Math.min(
+        2 * x,
+        2 * (shape.width - x),
+        i > 0 ? x - xs[i - 1]! : Infinity,
+        i < xs.length - 1 ? xs[i + 1]! - x : Infinity,
+      ),
+    ),
+  );
+  const longest = Math.max(1, ...names.map((n) => n.length));
+  return Math.min(NAME_PX, Math.floor((room * NAME_ROOM) / (longest * NAME_EM)));
+}
+
 /** The paths' x, as a share of the width: two paths sit wider apart. */
 const COLUMN_X: Readonly<Record<number, readonly number[]>> = {
   2: [0.3, 0.7],

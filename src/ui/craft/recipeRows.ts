@@ -95,7 +95,8 @@ export function rowFor(state: GameState, hiker: Hiker, key: string): Row | null 
     return {
       key,
       name: r.name,
-      sub: `${recipeWords(parts)} · Tier ${ROMAN[taught.tier - 1]} ${TAB_NAME[taught.type].toLowerCase()}, +${taught.quality} Quality`,
+      // A step recipe for one item adds no Quality (Mindy's First Aid): no "+0 Quality".
+      sub: `${recipeWords(parts)} · Tier ${ROMAN[taught.tier - 1]} ${TAB_NAME[taught.type].toLowerCase()}${taught.quality ? `, +${taught.quality} Quality` : ''}`,
       type: taught.type,
       parts,
       paid: autoPay(state, hiker, parts).map((x) => !!x),

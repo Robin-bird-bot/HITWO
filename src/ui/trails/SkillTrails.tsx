@@ -27,7 +27,7 @@ import { Glyph } from './classGlyphs';
 import { CLASS_GLYPHS } from './glyphPaths';
 import { partyProgress } from './partyProgress';
 import { shade, type StepLook } from './stepLook';
-import { trailMap } from './trailMap';
+import { nameSize, trailMap } from './trailMap';
 import {
   firstStep,
   levelCards,
@@ -235,6 +235,10 @@ export function TrailsBody({
     () => trailMap(mapW, mapH, { columns, tiers, join }),
     [mapW, mapH, columns, tiers, join],
   );
+  const namePx = nameSize(
+    shape,
+    view.map((t) => t.tree.name),
+  );
   /** Where a step stands: its column's stop, or where two paths meet (a shared Tier 4). */
   const at = (s: StepView, c: number, k: number) =>
     (s.step.joins && shape.join?.node) || shape.columns[c]!.nodes[k]!;
@@ -315,7 +319,12 @@ export function TrailsBody({
           <span
             key={t.tree.id}
             className={styles.treeName}
-            style={{ left: shape.columns[c]!.x, top: shape.columns[c]!.nameY, color: t.color }}
+            style={{
+              left: shape.columns[c]!.x,
+              top: shape.columns[c]!.nameY,
+              color: t.color,
+              fontSize: namePx,
+            }}
           >
             {t.tree.name}
           </span>

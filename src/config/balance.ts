@@ -2367,6 +2367,121 @@ export const BALANCE = {
         qualityLimit: [2, 3, 5] as readonly number[],
       },
     },
+    /**
+     * Mindy (55-medium-fixes-caps-and-the-shop.md, section 28): Leader (Best
+     * Friend), Smith (First Aid, Seen Some Things, Field Medic) and Support
+     * (Live Laugh Love). The words are in 55-game-text.md.
+     */
+    mindy: {
+      /** TODO(wyatt): 55 §26, her difficulty, kept at [5] for now. Never shown in the game. */
+      difficulty: 5,
+      /**
+       * Best Friend: the Appetite off a Move All she leads; the Energy she
+       * (level 2) and the hiker she brings (level 4) gain; how many others she
+       * can bring for it (Best Friend, then Best Friend III at levels 1–2).
+       * TODO(wyatt): 55 §33, [1], [1], [1] and [1, 2, 3].
+       */
+      bestFriend: {
+        appetiteOff: 1,
+        energy: 1,
+        broughtEnergy: 1,
+        maxBrought: [1, 2, 3] as readonly number[],
+      },
+      /**
+       * Medical tools: how much likelier in her tool deals (Seen Some Things,
+       * then level 3), the Quality they get (level 2), the cards revealed
+       * (level 4), and Field Medic's extra use. TODO(wyatt): 55 §33, [3, 6],
+       * [1], [2] and [1].
+       */
+      medical: { weight: [3, 6] as readonly number[], quality: 1, flips: 2, uses: 1 },
+      /**
+       * Live Laugh Love: the chance at each phase's start (levels 1–4), and
+       * what it gives (then Live Laugh Love III at levels 1–2). TODO(wyatt):
+       * 55 §33, [0.1, 0.2, 0.3, 0.4] and [1, 2, 3].
+       */
+      liveLaughLove: {
+        chance: [0.1, 0.2, 0.3, 0.4] as readonly number[],
+        amount: [1, 2, 3] as readonly number[],
+      },
+    },
+    /**
+     * Wywee (55, section 29): Trekker (Trooper, Super Trooper) and Controller
+     * (Dictator, LAH!).
+     */
+    wywee: {
+      /** TODO(wyatt): 55 §26, his difficulty, kept at [2] for now. Never shown in the game. */
+      difficulty: 2,
+      /** Trooper, level 2: Morale for each special line he crosses. TODO(wyatt): 55 §33, [1]. */
+      trooper: { morale: 1 },
+      /**
+       * Trooper II: the Morale he needs for a line to change (levels 1, then
+       * 2–4). TODO(wyatt): 55 §33, [10, 8].
+       */
+      trooperII: { atMorale: [10, 8] as readonly number[] },
+      /** Super Trooper: paved crossings a phase that keep a turn. TODO(wyatt): 55 §33, [3]. */
+      superTrooper: { perPhase: 3 },
+      /**
+       * Dictator: its Energy by level, the cards and flips it gives, the Luck
+       * (level 3), and its uses a phase (then with Dictator III). TODO(wyatt):
+       * 55 §33, [3, 2, 2, 1], [2], [2], [1] and [1, 2].
+       */
+      dictator: {
+        energy: [3, 2, 2, 1] as readonly number[],
+        cards: 2,
+        flips: 2,
+        luck: 1,
+        uses: [1, 2] as readonly number[],
+      },
+      /** LAH!: its Appetite by level, and its uses a phase. TODO(wyatt): 55 §33, [3, 2, 1] and [1, 2]. */
+      lah: { appetite: [3, 2, 1] as readonly number[], uses: [1, 2] as readonly number[] },
+    },
+    /**
+     * Graduate Mom (55, section 30): Academic (Academic Weapon), Moneymaker
+     * (Supply and Demand, Insider Trading) and Packer (Surplus Seller, Long
+     * Distance Logistics).
+     */
+    graduateMom: {
+      /** TODO(wyatt): 55 §26, her difficulty, kept at [5] for now. Never shown in the game. */
+      difficulty: 5,
+      /**
+       * Academic Weapon: its Energy, and how long its Inspired lasts (then
+       * with Academic Weapon II at levels 1–2). TODO(wyatt): 55 §33, [1], and
+       * 1 phase, 2 phases, 1 day.
+       */
+      academicWeapon: {
+        energy: 1,
+        lasts: [
+          { n: 1, unit: 'phases' },
+          { n: 2, unit: 'phases' },
+          { n: 1, unit: 'days' },
+        ] as readonly { n: number; unit: 'phases' | 'days' }[],
+      },
+      /**
+       * Supply and Demand: the caps an in-demand resource pays her (levels
+       * 1–2); Supply and Demand II: more in demand (levels 1–2). TODO(wyatt):
+       * 55 §33, [1, 2] and [1, 2].
+       */
+      supplyAndDemand: {
+        caps: [1, 2] as readonly number[],
+        moreInDemand: [1, 2] as readonly number[],
+      },
+      /** Insider Trading: its Energy by level. TODO(wyatt): 55 §33, [5, 4, 3]. */
+      insiderTrading: { energy: [5, 4, 3] as readonly number[] },
+      /**
+       * Surplus Seller: how many of the ones over count each time (levels
+       * 1–4), the caps for each (then Surplus Seller II), and II's chance at
+       * levels 1–3 for one to pay `three`. TODO(wyatt): 55 §33, [3, 4, 5, 6], [1, 2],
+       * [0, 0.25, 0.5] and [3].
+       */
+      surplusSeller: {
+        max: [3, 4, 5, 6] as readonly number[],
+        caps: [1, 2] as readonly number[],
+        threeChance: [0, 0.25, 0.5] as readonly number[],
+        three: 3,
+      },
+      /** Long Distance Logistics: the caps less than the sell price (levels 1–2). TODO(wyatt): 55 §33, [1, 0]. */
+      logistics: { less: [1, 0] as readonly number[] },
+    },
   },
 
   /**

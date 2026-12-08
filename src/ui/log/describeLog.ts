@@ -158,6 +158,13 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
       folded.add(d.id);
     }
   }
+  // A trait's line with a heart over the hiker says the stat it gave ("Live
+  // Laugh Love: Kai +1 Energy."), so the stat change just before it folds in.
+  events.forEach((e, at) => {
+    const prev = events[at - 1];
+    if (e.kind !== 'trait' || !e.mark || !('heart' in e.mark) || prev?.kind !== 'stat') return;
+    if (prev.hikerId === e.hikerId && prev.cause === e.trait) folded.add(prev.id);
+  });
 
   for (let i = 0; i < events.length;) {
     const e = events[i] as GameEvent;

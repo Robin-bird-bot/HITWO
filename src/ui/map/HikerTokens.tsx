@@ -63,6 +63,8 @@ interface HikerTokensProps {
   rideOf?(tileId: string): { kind: Ride; water: string } | undefined;
   /** Hikers in the storm (54, section 6.4): their tokens show above the clouds, fainter and darker. */
   stormy?: ReadonlySet<HikerId>;
+  /** Hikers a trait just gave something to: a small heart floats over them (Live Laugh Love). */
+  hearts?: ReadonlySet<HikerId>;
 }
 
 /** A token in the storm: fainter and darker. */
@@ -81,6 +83,7 @@ export function HikerTokens({
   headlamps = false,
   rideOf,
   stormy,
+  hearts,
 }: HikerTokensProps) {
   const place = usePlacer(section);
   // The pass's token ring (55, section 16.1), round every token.
@@ -254,6 +257,15 @@ export function HikerTokens({
           >
             {bad > 0 && <span style={{ background: TONE_LOOK.negative.ring }}>{bad}</span>}
             {good > 0 && <span style={{ background: TONE_LOOK.positive.ring }}>{good}</span>}
+          </span>
+        )}
+        {hearts?.has(h.id) && (
+          <span
+            className={styles.tokenHeart}
+            aria-hidden="true"
+            style={{ left: left + size / 2, top: top - 6, zIndex: z + 3 }}
+          >
+            <Icon name="heart" size={18} solid color="#E5624A" />
           </span>
         )}
       </Fragment>

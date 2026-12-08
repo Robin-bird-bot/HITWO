@@ -20,10 +20,10 @@ import { BALANCE } from '../../config/balance';
 import { ITEMS, OFFERED_ITEMS } from '../../content/items';
 import { RESOURCES } from '../../content/resources';
 import { STATION_THEME_BY_ID, STATION_THEMES } from '../../content/stations';
-import type { ItemDef } from '../effects';
+import { marketHighExtra, type ItemDef } from '../effects';
 import { makeItem, qualityOf } from '../items/make';
 import { hasQuality, type Quality } from '../items/quality';
-import { pick, roll, shuffle, weightedPick } from '../rng';
+import { hashText, pick, roll, seedRng, shuffle, weightedPick } from '../rng';
 import { generateSection } from '../trail/generate';
 import type {
   BlueprintOffer,
@@ -290,16 +290,74 @@ function rollSpecial(state: GameState): SpecialOffer | undefined {
   };
 }
 
-/** This visit's market: 4 resources sell for ×2 and 4 others for ×½. */
+/**
+ * This visit's market: 4 resources sell for ×2 and 4 others for ×½, and the
+ * ×2 list is longer with Supply and Demand II in the party (55, section 30).
+ * When Insider Trading looked ahead this section, it's the market it saw.
+ */
 function rollMarket(state: GameState): StationVisit['market'] {
+  const extra = marketHighExtra(state);
+  if (state.nextMarket?.section === state.sectionIndex) {
+    return marketFrom(state.nextMarket.order, extra);
+  }
   const ids = shuffle(
     state.rng,
     RESOURCES.map((r) => r.id),
   );
+  return marketFrom(ids, extra);
+}
+
+/**
+ * A market from its resources in order: the first ones in demand, the next
+ * ones not wanted, then any more in demand after those.
+ */
+export function marketFrom(order: readonly ResourceId[], extra: number): StationVisit['market'] {
+  const { high, low } = S.market;
   return {
-    high: ids.slice(0, S.market.high),
-    low: ids.slice(S.market.high, S.market.high + S.market.low),
+    high: [...order.slice(0, high), ...order.slice(high + low, high + low + extra)],
+    low: order.slice(high, high + low),
   };
+}
+
+/**
+ * The next station's market, ahead of time (Insider Trading; 55, section
+ * 30): rolled from the hike's seed and this section, so it's the same
+ * whenever it's looked at, and nothing else in the hike changes for it.
+ */
+export function nextMarketOrder(state: GameState): ResourceId[] {
+  if (state.nextMarket?.section === state.sectionIndex) return [...state.nextMarket.order];
+  const rng = seedRng(hashText(`${state.seed}|${state.sectionIndex}|market`));
+  return shuffle(
+    rng,
+    RESOURCES.map((r) => r.id),
+  );
+}
+
+/** What the next station will want, as the party stands now (its ×2 list). */
+export const nextInDemand = (state: GameState): ResourceId[] =>
+  marketFrom(nextMarketOrder(state), marketHighExtra(state)).high;
+
+/** The next station's in-demand resources Insider Trading has shown so far. */
+export function knownInDemand(state: GameState): ResourceId[] {
+  const shown = state.nextMarket?.section === state.sectionIndex ? state.nextMarket.shown : 0;
+  return shown > 0 ? nextInDemand(state).slice(0, shown) : [];
+}
+
+/**
+ * Shows one more of them (Insider Trading): the market is kept from now on,
+ * so the station opens with it. The one shown, or none when all are known.
+ */
+export function showNextInDemand(state: GameState): ResourceId | undefined {
+  const all = nextInDemand(state);
+  const shown = knownInDemand(state).length;
+  const next = all[shown];
+  if (!next) return undefined;
+  state.nextMarket = {
+    section: state.sectionIndex,
+    order: nextMarketOrder(state),
+    shown: shown + 1,
+  };
+  return next;
 }
 
 /** Everything on the counter, rolled fresh (a new visit, or the debug panel's reroll). */
@@ -348,7 +406,10 @@ export function openStation(state: GameState): StationVisit {
     usedWonders: state.usedWonders ?? [],
     ...sectionShape(state),
   });
-  return { checkpoint, themeId: theme.id, ...rollStock(state, theme, checkpoint), next };
+  const stock = rollStock(state, theme, checkpoint);
+  // The market Insider Trading looked at is used now; it's done with.
+  delete state.nextMarket;
+  return { checkpoint, themeId: theme.id, ...stock, next };
 }
 
 /** The station's theme. */

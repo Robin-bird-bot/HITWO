@@ -46,7 +46,7 @@ import {
   readDifficulty,
 } from '../config/difficulty';
 
-export const SAVE_VERSION = 54;
+export const SAVE_VERSION = 55;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -291,6 +291,12 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // are new and optional, so an older save has none and needs no change. A
   // Pepper or Goldie from an older hike keeps their old slots, as Muffin did.
   53: (save) => save,
+  // Dec 7, part 3 (55, sections 28–30): Mindy's, Wywee's and Graduate Mom's
+  // Skill Trails. The next station's market looked at ahead (`nextMarket`)
+  // and a log line's mark on the map are new and optional, so an older save
+  // has none and needs no change. A Mindy, Wywee or Graduate Mom from an
+  // older hike keeps their old slots, as Muffin did.
+  54: (save) => save,
 };
 
 /** The results table's totals on an older save: empty, counting from the next event. */

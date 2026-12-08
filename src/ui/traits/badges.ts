@@ -224,6 +224,10 @@ export function traitBadges(state: GameState, hiker: Hiker, view?: ForecastView)
         status: { text: `Used. Back ${BACK[per]}.`, tone: 'used' },
       };
     }
+    // Greyed, with why (Insider Trading once everything is known).
+    if (available.unavailable) {
+      return { ...usable, state: 'used', status: { text: available.unavailable, tone: 'used' } };
+    }
     if (ability.scavengeReroll) {
       return {
         ...usable,

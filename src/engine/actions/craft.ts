@@ -187,6 +187,19 @@ export function applyCraft(state: GameState, action: CraftAction): void {
   // worked out now and paid after the craft (44-phase-12g.md, section 7.2).
   const energy = craftCost(state, hiker);
 
+  // A step's recipe for one item (Mindy's First Aid; 55, section 28): that
+  // item at its own tier, no deal. It's hers: its blueprint isn't learned.
+  if (taught?.itemId) {
+    const quality = craftQuality(state.rng, taught.itemId, setup);
+    finishCraft(state, hiker, taught.itemId, quality, {
+      blueprint: false,
+      learns: false,
+      durability: setup.durability,
+      paid: slots,
+      energy,
+    });
+    return;
+  }
   if (action.blueprint) {
     const quality = craftQuality(state.rng, action.blueprint, setup);
     finishCraft(state, hiker, action.blueprint, quality, {
@@ -304,6 +317,8 @@ function finishCraft(
   quality: Quality | undefined,
   how: {
     blueprint: boolean;
+    /** False: its blueprint isn't learned (a step's own recipe). */
+    learns?: false;
     durability: number;
     paid: PaidSlot[];
     /** The craft's Energy, paid at the very end (none: an older save's deal, paid already). */
@@ -330,7 +345,7 @@ function finishCraft(
   if (def.type === 'food' && how.biteMod) item.appetiteMod = (item.appetiteMod ?? 0) + how.biteMod;
   hiker.inventory.bag.push(item);
   // Only items with their own recipe have a blueprint to learn (not trinkets).
-  const learned = !!def.recipe && !knowsBlueprint(hiker, itemId);
+  const learned = how.learns !== false && !!def.recipe && !knowsBlueprint(hiker, itemId);
   if (learned) hiker.blueprints = [...(hiker.blueprints ?? []), itemId];
   pushEvent(state, {
     kind: 'crafted',

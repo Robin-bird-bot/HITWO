@@ -43,7 +43,7 @@ export function SellConfirm({
   const count = sale.count ?? 1;
   if (!r) return null;
   const base = resourceSellPrice(state, r, count, hiker);
-  const price = base < 1 ? base : saleCaps(state, hiker, base);
+  const price = base < 1 ? base : saleCaps(state, hiker, base, { resource: r, count });
   const name = resourceName(r);
   if (price < 1) {
     return (

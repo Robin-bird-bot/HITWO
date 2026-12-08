@@ -206,7 +206,10 @@ export function applySell(state: GameState, action: SellAction): void {
   const r = action.resource;
   const n = action.count ?? 1;
   if (!r) return;
-  const caps = saleCaps(state, hiker, resourceSellPrice(state, r, n, hiker));
+  const caps = saleCaps(state, hiker, resourceSellPrice(state, r, n, hiker), {
+    resource: r,
+    count: n,
+  });
   const left = (hiker.inventory.resources[r] ?? 0) - n;
   if (left > 0) hiker.inventory.resources[r] = left;
   else delete hiker.inventory.resources[r];
