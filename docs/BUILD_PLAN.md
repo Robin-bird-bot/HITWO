@@ -2081,6 +2081,32 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Su
 **From now on (section 10):** levels are a few dials, not copies of content; a new per-level number starts the same at every level; never assume 3 biomes or a fixed length (`lastSectionIndex`, `runBiomes`, the hike's saved `sectionRows`); tune Medium as things are built.
 
 **Tests:** `54`, section 12.
+
+### Fixes after Medium, golden and prismatic caps, the Trading Post and five hikers (Dec 7, part 3)
+
+(New in the third Dec 7 update: `docs/UPDATE-2026-12-07-shop.md`. The spec is `docs/design/55-medium-fixes-caps-and-the-shop.md`, and every new word is in `docs/design/55-game-text.md` (a copy of the Game Text doc's New: Dec 7, Shop tab). Mock-ups in `docs/mockups/dec7c/`; Wyatt's pack art kit, pack icons and hat sheet kit in `docs/art/`.)
+
+**Build,** in 16 branches, in order:
+1. **`coast-waves`:** the Oregon Coast's surf follows the painted coast, with wavelets at sea (section 1).
+2. **`abandoned-station-rooms`:** one screen at Tiers I–III with spare keys, safe hiding, two or three areas at Tiers IV–V (section 2).
+3. **`frames-and-drag-counts`:** the red ✕ injury diamonds, and pack counts on the party frames while dragging (sections 3 and 4).
+4. **`score-targets`:** the caps and crafting targets (section 5).
+5. **`graph-lines-and-table`:** the graph's straight lines and checkboxes, the results table and turn by turn (sections 6 and 7).
+6. **`rock-climb-poster`:** posters on tiles from `posterKeyOf` (section 8).
+7. **`caps-earning`:** golden and prismatic caps from every hike, and the pass's new shape (sections 9 and 21).
+8. **`trading-post-screen`:** the Trading Post's own mode, background, layout, wallet and music (section 10).
+9. **`vending-machine-and-keys`:** the vending machine, keys and their costs by rarity (sections 11 and 12).
+10. **`hiker-packs`:** the packs, their rules and opening them (sections 13 and 14).
+11. **`card-art`:** golden and prismatic cards (section 15).
+12. **`hats`:** hats, their anchors and the Hat Fitter (section 17).
+13. **`flags-and-table-skins`:** flags at the summit and on beaten challenges, and crafting table skins (sections 18 and 19).
+14. **`rings-devices-covers`:** token rings, device colors and pass covers (section 16.1).
+15. **`plush-rule-pepper-goldie`:** the plush rule, then Pepper's and Goldie's trees (sections 27, 31 and 32).
+16. **`mindy-wywee-graduate-mom`:** their trees (sections 28 to 30).
+
+**Not in this update:** the other cosmetic ideas (section 20), challenge runs, and the tutorial's polish.
+
+**Tests:** `55`, sections 23 and 33.
 ---
 
 ## Phase 13: Objectives and scoring

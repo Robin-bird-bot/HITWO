@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Alfa;src:url(assets/f/alfa.woff2)}
+@font-face{font-family:EditUndo;src:url(assets/f/edit-undo.ttf)}
+html,body{margin:0;background:transparent}
+#pack{position:relative;width:1120px;height:1800px;overflow:hidden}
+#pack > *{position:absolute}
+.band{left:0;right:0;top:1488px;bottom:0}
+.band .face{position:absolute;inset:0}
+.band .line{position:absolute;left:0;right:0;height:8px}
+.pillrow{position:absolute;left:0;right:0;top:0;height:184px;display:flex;align-items:center;justify-content:center}
+.pill{display:flex;align-items:center;gap:16px;padding:16px 22px 16px 40px;border-radius:60px;background:#1d1a22;color:#fff6e4;font:400 44px EditUndo;letter-spacing:6px;box-shadow:0 0 0 6px #fff6e4, 0 10px 0 rgba(0,0,0,.35)}
+.pill b{font-weight:400}
+.pill i{font-style:normal;display:grid;place-items:center;width:62px;height:62px;border-radius:50%;background:#fff6e4;color:#1d1a22;font:400 42px Alfa;letter-spacing:0}
+</style></head>
+<body><div id="pack"></div>
+<script>
+const q = new URLSearchParams(location.hash.slice(1));
+const IMG = q.get('img'), TOP = q.get('top'), BOT = q.get('bot'), EDGE = q.get('edge'), D = q.get('d') || '3', C = q.get('c') || '1';
+document.getElementById('pack').innerHTML = `
+  <img src="assets/${IMG}.png" style="left:0;top:0;width:1120px;height:1800px;image-rendering:pixelated">
+  <div class="band">
+    <div class="face" style="background:linear-gradient(${TOP},${BOT})"></div>
+    <div class="line" style="top:0;background:${EDGE}"></div>
+    <div class="line" style="top:176px;background:${EDGE};opacity:.55"></div>
+    <div class="pillrow"><span class="pill">DRAW<i>${D}</i><b>·</b>CHOOSE<i>${C}</i></span></div>
+  </div>`;
+</script></body></html>
