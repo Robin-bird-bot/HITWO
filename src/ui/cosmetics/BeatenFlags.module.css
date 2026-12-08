@@ -1,0 +1,56 @@
+/* A flag on a beaten tile (55, section 18.2): its pole's foot sits at (left, top). World pixels. */
+.flag {
+  position: absolute;
+  width: 0;
+  height: 0;
+  /* No z-index: it stands in the map's order, over the tiles and under the storm's clouds. */
+  pointer-events: none;
+}
+
+.cloth {
+  position: absolute;
+}
+
+/* A soft shadow at the pole's foot. */
+.shadow {
+  position: absolute;
+  left: calc(var(--px) * -2.25);
+  top: calc(var(--px) * -0.9);
+  width: calc(var(--px) * 4.5);
+  height: calc(var(--px) * 1.8);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(20, 14, 8, 0.45), rgba(20, 14, 8, 0));
+}
+
+/* A newly beaten tile: the flag drops in and lands, its shadow growing under it. */
+.flag[data-drop] .cloth {
+  animation: drop var(--drop) cubic-bezier(0.55, 0, 1, 0.45) both;
+}
+
+.flag[data-drop] .shadow {
+  animation: land var(--drop) ease-in both;
+}
+
+@keyframes drop {
+  from {
+    transform: translateY(calc(var(--px) * -14));
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+@keyframes land {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flag[data-drop] .cloth,
+  .flag[data-drop] .shadow {
+    animation: none;
+  }
+}

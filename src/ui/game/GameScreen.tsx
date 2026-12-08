@@ -94,6 +94,7 @@ import { useReducedMotion } from '../app/useReducedMotion';
 import illustrated from '../map/illustrated/Illustrated.module.css';
 import { placer } from '../map/illustrated/geometryContext';
 import { hikerColor } from '../../content/characters';
+import { mapFlags } from '../cosmetics/flagLook';
 import {
   clampCamera,
   CHECKPOINT_HEX,
@@ -1776,6 +1777,13 @@ export function GameScreen({
     !!weatherShown ||
     !!wonderOpen ||
     !!trialOpen;
+  // Flags on beaten challenges (55, section 18.2): a new one drops once the windows are gone.
+  const leaderColor = hikerColor(hikers[0]);
+  const { score, sectionIndex } = state;
+  const beatenFlags = useMemo(
+    () => mapFlags({ score, sectionIndex }, pass, leaderColor),
+    [score, sectionIndex, pass, leaderColor],
+  );
 
   return (
     <Stage>
@@ -1934,6 +1942,15 @@ export function GameScreen({
                 goggles={gogglesOn(state)}
                 signs={signs}
                 signHold={mainWindow || revealShows || !!passed}
+                {...(beatenFlags
+                  ? {
+                      flags: {
+                        key: state.sectionIndex,
+                        ...beatenFlags,
+                        hold: mainWindow || revealShows || !!passed,
+                      },
+                    }
+                  : {})}
                 selectedId={selected?.id ?? null}
                 onSelectHiker={pickHiker}
                 camera={camera}

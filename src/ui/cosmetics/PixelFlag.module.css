@@ -1,0 +1,34 @@
+/* A pixel flag (55, section 18): three frames of its wave, one showing at a time. */
+.flag {
+  display: block;
+  overflow: visible;
+}
+
+.frame {
+  animation-name: wave;
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+}
+
+@keyframes wave {
+  0%,
+  33.32% {
+    opacity: 1;
+  }
+  33.33%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Still: the first frame only. */
+@media (prefers-reduced-motion: reduce) {
+  .frame {
+    animation: none;
+    opacity: 0;
+  }
+
+  .frame[data-frame='0'] {
+    opacity: 1;
+  }
+}

@@ -1,0 +1,76 @@
+/* The flags' switch in the FLAGS category (55, section 18.2; shop-flags.png). Stage pixels. */
+.wrap {
+  padding: 10px 14px;
+  background: #fffaf0;
+  border: 3px solid #1a1024;
+  border-radius: 6px;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  font: 400 15px/1.3 var(--font-body);
+  color: #2b2520;
+  text-align: left;
+  cursor: pointer;
+}
+
+.toggle:focus-visible {
+  outline: 3px solid #2e7d6b;
+  outline-offset: 4px;
+}
+
+.track {
+  flex: none;
+  position: relative;
+  width: 58px;
+  height: 30px;
+  background: #b7ae9f;
+  border: 3px solid #1a1024;
+  border-radius: 15px;
+  transition: background 0.15s;
+}
+
+.knob {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 20px;
+  height: 20px;
+  background: #fff6e4;
+  border: 2px solid #1a1024;
+  border-radius: 50%;
+  transition: left 0.15s;
+}
+
+.toggle[aria-checked='true'] .track {
+  background: #2e7d6b;
+}
+
+.toggle[aria-checked='true'] .knob {
+  left: 28px;
+}
+
+/* Greyed while Party Color is on. */
+.toggle:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.line {
+  margin: 6px 0 0 72px;
+  font: 400 13px/1.35 var(--font-body);
+  color: #6b5d4c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track,
+  .knob {
+    transition: none;
+  }
+}

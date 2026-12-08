@@ -1,0 +1,12 @@
+/* The TABLE SKINS category (55, section 19; shop-tables.png). Stage pixels. */
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+
+/* A card's small bench. */
+.small {
+  padding: 6px 4px 2px;
+}

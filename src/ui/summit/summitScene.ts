@@ -15,6 +15,8 @@
  * UI code, not the engine: its own seeded generator is fine here.
  */
 import { BALANCE } from '../../config/balance';
+import { DEFAULT_FLAG, FLAG_H, FLAG_W } from '../../content/flags';
+import { clothOf, drawCloth, type Cloth } from '../cosmetics/flagLook';
 import {
   ART_H,
   ART_W,
@@ -221,6 +223,8 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** A remainder that's never negative, so a moment before 0 still picks a real frame (51, section 1.4). */
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const APEX = { x: 160, y: 54 };
+/** The summit flag's pole (art pixels): today's 16, 4 taller for the 12 × 8 cloth (55, section 18.2). */
+const FLAG_POLE = 20;
 
 interface Spark {
   x: number;
@@ -250,6 +254,12 @@ export function createSummitScene(
     timeline: Timeline;
     /** Fireworks for A and better (none under reduced motion). */
     fireworks: 'holo' | 'gold' | null;
+    /**
+     * The flag the leader plants (55-medium-fixes-caps-and-the-shop.md,
+     * section 18.2): the pass's equipped design, 12 × 8. Party Color (the
+     * leader's color with a light spot) when none is given.
+     */
+    flag?: Cloth;
   },
 ): SummitScene {
   const { look, timeline: TL } = opts;
@@ -465,6 +475,7 @@ export function createSummitScene(
     };
   });
   const leader = opts.party[0]?.color ?? '#E9B44C';
+  const cloth = opts.flag ?? clothOf(DEFAULT_FLAG, { party: leader, pass: leader });
 
   // Sparks: the flag's burst and the grade's fireworks.
   const sparks: Spark[] = [];
@@ -586,33 +597,18 @@ export function createSummitScene(
             : 0;
         ctx.drawImage(f, Math.round(px - f.width / 2), Math.round(py - f.height - cy - hop));
       });
-      // The flag, planted in the leader's colour.
+      // The flag the leader plants: the pass's design (55, section 18.2), its pole 4 art pixels taller.
       if (t > TL.top) {
         const up = clamp((t - TL.top) / T.climb.pole, 0, 1);
-        const poleH = Math.round(16 * up);
+        const poleH = Math.round(FLAG_POLE * up);
         ctx.fillStyle = '#3a2a1a';
         ctx.fillRect(APEX.x, APEX.y - poleH - cy, 1, poleH);
-        if (up >= 1) {
-          const fl = mod(Math.floor(t * 7), 3);
-          ctx.fillStyle = leader;
-          for (let yy = 0; yy < 5; yy++) {
-            for (let xx = 0; xx < 8; xx++) {
-              const wv = Math.round(Math.sin(xx * 0.9 - fl * 2) * 0.8);
-              ctx.fillRect(APEX.x + 1 + xx, APEX.y - 16 + yy + wv - cy, 1, 1);
-            }
-          }
-          ctx.fillStyle = '#fff6e4';
-          ctx.fillRect(
-            APEX.x + 4,
-            APEX.y - 14 - cy + Math.round(Math.sin(3.6 - fl * 2) * 0.8),
-            2,
-            1,
-          );
-        }
+        if (up >= 1)
+          drawCloth(ctx, cloth, APEX.x + 1, APEX.y - FLAG_POLE - cy, mod(Math.floor(t * 7), 3));
         burst(
           'flag',
-          APEX.x + 4,
-          APEX.y - 14,
+          APEX.x + 1 + FLAG_W / 2,
+          APEX.y - FLAG_POLE + FLAG_H / 2,
           36,
           ['#fff6e4', '#ffd35a', leader, '#7ac8ff'],
           1.4,

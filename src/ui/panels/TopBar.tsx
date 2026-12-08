@@ -43,6 +43,7 @@ import panel from './Panel.module.css';
 import styles from './TopBar.module.css';
 import { BIOMES } from '../../content/biomes';
 import { runBiomes } from '../../engine/run';
+import { PlantFlagsSetting } from '../cosmetics/PlantFlagsSetting';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
@@ -372,6 +373,8 @@ export function SettingsBody({
             </span>
           </label>
         )}
+        {/* The flags' switch, saved per pass (55, section 18.2). */}
+        <PlantFlagsSetting />
       </div>
       {menu && (
         <>

@@ -321,6 +321,7 @@ export const BALANCE = {
         bearPaw: { gold: 60 },
         rainbow: { prism: 5 },
       },
+      /** TODO(wyatt): [0.3] s. */
       dropSec: 0.3,
       mapPx: 4,
     },
