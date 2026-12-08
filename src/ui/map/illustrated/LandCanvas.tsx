@@ -51,8 +51,11 @@ interface LandCanvasProps {
   grade: Omit<Grade, 'time'>;
   reduceMotion: boolean;
   debug?: LandDebug;
-  /** The mask changed: how much paint shows at a world point, 0–1. */
-  onMask?(paintAt: (x: number, y: number) => number): void;
+  /**
+   * The mask changed: how much paint shows at a world point, 0–1, and the
+   * mask itself (the Oregon Coast's waves are cut to it).
+   */
+  onMask?(paintAt: (x: number, y: number) => number, mask: MaskGrid): void;
   /** A new land's first frame is on screen (the loading screen waits for it). */
   onDrawn?(): void;
 }
@@ -191,7 +194,7 @@ export function LandCanvas({
     engine.current = e;
     e.draw();
     live.current.onDrawn?.();
-    live.current.onMask?.((x, y) => paintAt(mask, x, y));
+    live.current.onMask?.((x, y) => paintAt(mask, x, y), mask);
     return () => {
       cancelAnimationFrame(e.frame);
       gl?.dispose();
@@ -232,7 +235,7 @@ export function LandCanvas({
     const finish = () => {
       e.gl?.uploadMask(e.mask.alpha, e.mask.w, full);
       e.draw();
-      live.current.onMask?.((x, y) => paintAt(e.mask, x, y));
+      live.current.onMask?.((x, y) => paintAt(e.mask, x, y), e.mask);
     };
     // Show whole map: everything is painted already; new reveals just join quietly.
     if (live.current.debug?.reveal === 'whole') {
@@ -273,7 +276,7 @@ export function LandCanvas({
       e.gl?.uploadMask(e.mask.alpha, e.mask.w, box);
       e.draw();
       // Names fade in as the paint reaches them, not after it has finished.
-      live.current.onMask?.((x, y) => paintAt(e.mask, x, y));
+      live.current.onMask?.((x, y) => paintAt(e.mask, x, y), e.mask);
       if (done) return;
       e.frame = requestAnimationFrame(step);
     };
@@ -297,7 +300,7 @@ export function LandCanvas({
     }
     e.gl?.uploadMask(e.mask.alpha, e.mask.w, { x0: 0, y0: 0, x1: e.mask.w - 1, y1: e.mask.h - 1 });
     e.draw();
-    live.current.onMask?.((x, y) => paintAt(e.mask, x, y));
+    live.current.onMask?.((x, y) => paintAt(e.mask, x, y), e.mask);
   }, [whole, result]);
 
   // Grades and views: redraw; rain keeps moving unless motion is reduced.

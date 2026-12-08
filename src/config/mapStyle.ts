@@ -168,8 +168,7 @@ export const MAP_STYLE = {
    * - Ripples: [16–38] long, drifting east at [14] a second, [×2] in the wind.
    * - The shore: dashes [14] on, [10] off, creeping [18] a second, breathing
    *   [55–80%] over [4.8 s].
-   * - The ocean's waves: two fronts from [26] cells out every [3.2 s], [1.6]
-   *   cells wide; the sand [5] cells in darkens as each pulls back.
+   * - The Oregon Coast's waves: `BALANCE.ui.coastWaves` (spec 55, section 1).
    * - The Marshland's still ponds: [half] the glints and ripples, no lapping.
    * - Light: half of everything. Mine: `openCells`, the caps, `fps`.
    * - A lake tile: a kayak past [24] from the shore (8 here: with the
@@ -194,7 +193,6 @@ export const MAP_STYLE = {
       cycle: 4.8,
       width: 2.4,
     },
-    waves: { reachCells: 26, bandCells: 1.6, period: 3.2, sandCells: 5, glints: 50 },
     kayakFromShore: 8,
     ride: {
       bob: 2.2,

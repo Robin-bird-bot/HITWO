@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pack opening preview</title>
+<meta name="claude:search" content="An interactive preview of opening a hiker card pack: swipe across the top of a foil pack to rip it, rays burst out in the pack's color and turn to the rarest card's color, cards glow by rarity, face-down cards fly up and hover, and clicking turns each over before you choose one. Like a loot box or treasure chest opening, over a purple and red pixel background.">
+<style>
+@font-face { font-family: Alfa; src: url(a/alfa.woff2); }
+@font-face { font-family: EditUndo; src: url(a/edit-undo.ttf); }
+@font-face { font-family: Pixelify; src: url(a/pixelify-700.woff2); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .banner { transition: none !important; } }
+html, body { margin: 0; height: 100%; background: #0b0614; overflow: hidden; }
+body { display: grid; place-items: center; font-family: system-ui, sans-serif; }
+#stage { position: relative; width: 1600px; height: 1000px; overflow: hidden; transform-origin: 0 0; position: absolute; left: 0; top: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
+#bg { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+#dust, #fx { position: absolute; inset: 0; width: 1600px; height: 1000px; pointer-events: none; }
+#world { position: absolute; left: 0; top: 0; width: 1600px; height: 1000px; will-change: transform; }
+.pack { position: absolute; width: 300px; height: 482px; filter: drop-shadow(0 18px 24px rgba(0,0,0,.55)); }
+.pack img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.halo { position: absolute; width: 640px; height: 640px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255,240,210,.28), rgba(255,240,210,0) 62%); }
+.tearline { position: absolute; height: 0; border-top: 4px dashed #fff6e4; filter: drop-shadow(0 0 3px #2b2520) drop-shadow(0 0 8px rgba(255,255,255,.6)); pointer-events: none; }
+.tearprog { position: absolute; height: 6px; border-radius: 3px; background: #fff; box-shadow: 0 0 12px #fff, 0 0 24px #ffe9b0; pointer-events: none; }
+.dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(43,37,32,.6), 0 0 16px #fff; pointer-events: none; }
+.card { position: absolute; perspective: 1400px; cursor: pointer; }
+.card .glow { position: absolute; border-radius: 40%; opacity: 0; pointer-events: none; }
+.card .face img.lit { transition: filter .4s; }
+.card .flip { position: absolute; inset: 0; transform-style: preserve-3d; }
+.card .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.card .face img { width: 100%; height: 100%; display: block; pointer-events: none; }
+.card .front { transform: rotateY(180deg); }
+.card .tag { position: absolute; left: 50%; top: calc(100% + 16px); transform: translateX(-50%); padding: 5px 14px; border-radius: 4px; border: 2px solid #1d1a22; font: 400 15px EditUndo; letter-spacing: 3px; color: #1d1a22; white-space: nowrap; opacity: 0; transition: opacity .3s; }
+.card .newtab { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); padding: 4px 14px; border-radius: 5px; background: #E5624A; color: #fff6e4; border: 3px solid #2b2520; font: 400 17px Alfa; opacity: 0; transition: opacity .25s .25s; z-index: 3; }
+.card .rep { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 22%; box-sizing: border-box; gap: 8px; border-radius: 12px; background: linear-gradient(rgba(23,19,31,.25), rgba(23,19,31,.92) 55%); color: #fff6e4; font: 400 13px EditUndo; letter-spacing: 2px; text-align: center; opacity: 0; transition: opacity .3s .35s; backface-visibility: hidden; transform: rotateY(180deg); }
+.card .rep b { display: flex; align-items: center; gap: 6px; font: 400 26px Alfa; }
+.card .rep .pips { display: flex; gap: 9px; }
+.card .rep .pips i { width: 16px; height: 16px; border-radius: 50%; border: 3px solid #fff6e4; }
+.card .rep .pips i.on { background: #fff6e4; }
+.card .rep .pips i.next { background: #F2C94C; border-color: #F2C94C; box-shadow: 0 0 10px #F2C94C; }
+.card .ring { position: absolute; inset: -12px; border-radius: 18px; border: 6px solid #F2C94C; box-shadow: 0 0 24px #F2C94C; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.card.sel .ring { opacity: 1; }
+.card.done .tag, .card.done .newtab, .card.done .rep { opacity: 1; }
+.cap { display: inline-block; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6c8, #e8bf52 50%, #a87a1c); box-shadow: inset 0 0 0 2px #7a5614; }
+#ui { position: absolute; inset: 0; pointer-events: none; }
+#ui .title { position: absolute; left: 0; right: 0; top: 40px; text-align: center; font: 400 52px Alfa; color: #fff6e4; text-shadow: 0 5px 0 rgba(0,0,0,.45); transition: opacity .35s; }
+#ui .sub { position: absolute; left: 0; right: 0; top: 108px; text-align: center; font: 400 17px EditUndo; letter-spacing: 4px; color: #e6d8f2; transition: opacity .35s; }
+#ui .count { position: absolute; right: 40px; top: 46px; font: 400 15px EditUndo; letter-spacing: 3px; color: #F2C94C; }
+.btns { position: absolute; left: 0; right: 0; bottom: 54px; display: flex; justify-content: center; gap: 18px; pointer-events: none; }
+.btn { pointer-events: auto; cursor: pointer; padding: 14px 30px; border: 3px solid #2b2520; border-radius: 8px; box-shadow: 0 5px 0 #2b2520; font: 400 26px Alfa; color: #2b2520; background: #e9b44c; white-space: nowrap; transition: transform .08s; }
+.btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #2b2520; }
+.btn.ghost { background: #fff6e4; }
+.banner { position: absolute; left: 0; right: 0; top: 150px; text-align: center; font: 400 74px Alfa; color: #F2C94C; text-shadow: 0 6px 0 #2b2520, 0 0 30px rgba(242,201,76,.6); transform: scale(.3); opacity: 0; transition: transform .45s cubic-bezier(.2,1.6,.4,1), opacity .25s; }
+.banner.on { transform: scale(1); opacity: 1; }
+.banner small { display: block; margin-top: 8px; font: 400 18px EditUndo; letter-spacing: 3px; color: #fff6e4; text-shadow: none; }
+#panel { position: fixed; left: 12px; bottom: 12px; z-index: 10; padding: 10px 12px; border-radius: 10px; background: rgba(20,12,32,.88); border: 1px solid rgba(255,255,255,.15); color: #e9e1f2; font: 12px/1.3 system-ui, sans-serif; display: flex; flex-direction: column; gap: 8px; max-width: 400px; }
+#panel .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#panel .row > span { width: 76px; color: #b9aacb; }
+#panel button { font: 12px system-ui, sans-serif; padding: 4px 9px; border-radius: 6px; border: 1px solid rgba(255,255,255,.2); background: #2a1d40; color: #e9e1f2; cursor: pointer; }
+#panel button.on { background: #e9b44c; color: #2b2520; border-color: #e9b44c; }
+#panel .note { color: #9c8db0; }
+#panel .hide { margin-left: auto; }
+#panel.min > :not(.top) { display: none; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <div class="row top"><b>Pack opening preview</b><button class="hide" id="hideBtn">Hide</button></div>
+  <div class="row"><span>Pack</span><span id="packBtns" style="width:auto;display:flex;gap:6px;flex-wrap:wrap"></span></div>
+  <div class="row"><span>Best card</span><span id="rarBtns" style="width:auto;display:flex;gap:6px;flex-wrap:wrap"></span></div>
+  <div class="row"><span>Glow</span><span id="glowBtns" style="width:auto;display:flex;gap:6px;flex-wrap:wrap"></span></div>
+  <div class="row"><span>Sound</span><button id="sndBtn" class="on">On</button><button id="replayBtn">Replay</button></div>
+  <div class="note">Swipe across the top of the pack, or click it. Click during the rays to skip. The rip, crinkle, sparkle and choir sounds are Wyatt's; the rest are stand-ins from the game. The rays build with the choir, starting in the pack's color and turning to the best card's; the cards fly on its climax. The Lucky Pack leans rarer. Pepper and Goldie are the Legendaries.</div>
+</div>
+<div id="stage">
+  <canvas id="bg" width="800" height="500"></canvas>
+  <canvas id="dust" width="1600" height="1000"></canvas>
+  <div id="world"></div>
+  <canvas id="fx" width="1600" height="1000"></canvas>
+  <div id="ui">
+    <div class="title" id="title"></div>
+    <div class="sub" id="sub"></div>
+    <div class="count" id="count"></div>
+    <div class="banner" id="banner"></div>
+    <div class="btns" id="btns"></div>
+  </div>
+</div>
+<script>
+'use strict';
+// ── Data ──────────────────────────────────────────────────────────────
+const RAR = {
+  // glow: none for Common; then stronger, wider and quicker to pulse by rarity (a: strength, amp: pulse, spread: size, rim: edge glow in px)
+  common:    { name: 'COMMON',    c: '#F4EFE2', rgb: [244, 239, 226], dur: 1.1, beams: 8,  shake: 0,  chimes: [], glow: null },
+  rare:      { name: 'RARE',      c: '#4AA8FF', rgb: [74, 168, 255],  dur: 1.6, beams: 10,  shake: 0,  chimes: ['card-reveal-uncommon'], glow: { a: .38, amp: .08, spread: .7, blur: 18, rim: 8, speed: 2.2 } },
+  epic:      { name: 'EPIC',      c: '#B46CFF', rgb: [180, 108, 255], dur: 2.2, beams: 12, shake: 6,  chimes: ['card-reveal-uncommon', 'card-reveal-rare'], glow: { a: .5, amp: .12, spread: 1, blur: 24, rim: 12, speed: 3 } },
+  legendary: { name: 'LEGENDARY', c: '#FFA436', rgb: [255, 164, 54],  dur: 3.0, beams: 16, shake: 11, chimes: ['card-reveal-uncommon', 'card-reveal-rare', 'card-reveal-veryRare', 'card-reveal-legendary'], glow: { a: .9, amp: .2, spread: 1.45, blur: 32, rim: 26, speed: 4.2 } },
+};
+const ORDER = ['common', 'rare', 'epic', 'legendary'];
+const ODDS = { common: 55, rare: 30, epic: 12, legendary: 3 };
+// the Lucky Pack (Wyatt): a higher chance of rarer cards
+const ODDS_BY_PACK = { lucky: { common: 35, rare: 35, epic: 22, legendary: 8 } };
+const POOL = {
+  common: [['duke', 'Duke'], ['scarlet', 'Scarlet'], ['kai', 'Kai'], ['coco', 'Coco'], ['muffin', 'Muffin']],
+  rare: [['erin', 'Erin'], ['jackson', 'Jackson'], ['anni', 'Anni'], ['catie', 'Catie'], ['loki', 'Loki']],
+  epic: [['bossGracie', 'Boss & Gracie'], ['agilityFinn', 'Agility Finn']],
+  // Pepper and Goldie (Legendary in this patch); their cards show stand-in Path tiles until their trees are built
+  legendary: [['pepper', 'Pepper'], ['goldie', 'Goldie']],
+};
+const REPEAT_PAY = { common: [10, 15, 25], rare: [15, 20, 'key'], epic: [20, 30, 'keyprism'], legendary: [25, 'key', 'keys2prism'] };
+const PACKS = {
+  // rgb: the pack's own color, which the rays start in
+  'random-hiker': { name: 'Random Hiker', img: 'a/pack-random-hiker.webp', draw: 3, choose: 1, repeats: true,  rgb: [178, 198, 218] },
+  mega:  { name: 'Mega Pack',  img: 'a/pack-mega.webp',  draw: 5, choose: 1, repeats: true,  rgb: [255, 118, 48] },
+  mini:  { name: 'Mini Pack',  img: 'a/pack-mini.webp',  draw: 2, choose: 2, repeats: true,  rgb: [92, 214, 118] },
+  lucky: { name: 'Lucky Pack', img: 'a/pack-lucky.webp', draw: 3, choose: 1, repeats: false, rgb: [72, 236, 188] },
+};
+const settings = { pack: 'random-hiker', best: 'random', sound: true, glow: 'always' };
+
+// ── Sound ─────────────────────────────────────────────────────────────
+// Every sound is fetched and decoded up front and played through Web Audio, so it starts on the frame it's asked for.
+const sndVol = { 'wonder-open': .6, 'levelUp': .55, 'map-pan': .45 };
+const pick = (base, n) => `${base}-${1 + Math.floor(Math.random() * n)}`;
+const SOUND_IDS = [
+  ...[1, 2, 3, 4].map((i) => `pack-rip-${i}`), ...[1, 2, 3, 4, 5].map((i) => `pack-crinkle-${i}`), 'pack-sparkle',
+  ...['common', 'rare', 'epic', 'legendary'].map((r) => `shop-choir-${r}`),
+  'map-pan', 'bike-whoosh-1', 'bike-whoosh-2', 'card-deal-1', 'card-deal-2', 'card-deal-3', 'card-flip-1', 'card-flip-2', 'card-flip-3',
+  'card-reveal-uncommon', 'card-reveal-rare', 'card-reveal-veryRare', 'card-reveal-legendary', 'card-hover', 'ui-click-1', 'res-caps-1', 'levelUp',
+];
+let AC = null; const BUF = {};
+try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; }
+if (AC) for (const id of SOUND_IDS) {
+  fetch(`a/${id}.mp3`).then((r) => r.arrayBuffer()).then((b) => AC.decodeAudioData(b)).then((buf) => { BUF[id] = buf; }).catch(() => {});
+}
+function wakeAudio() { if (AC && AC.state === 'suspended') AC.resume(); }
+function sfx(id, delay = 0, vol) {
+  if (!settings.sound) return null;
+  const v = vol ?? sndVol[id] ?? .8;
+  if (AC && BUF[id]) {
+    wakeAudio();
+    const src = AC.createBufferSource(); src.buffer = BUF[id];
+    const g = AC.createGain(); g.gain.value = v;
+    src.connect(g); g.connect(AC.destination); src.start(AC.currentTime + delay);
+    return { src, g };
+  }
+  setTimeout(() => { try { const a = new Audio(`a/${id}.mp3`); a.volume = v; a.play().catch(() => {}); } catch (e) {} }, delay * 1000);
+  return null;
+}
+let choir = null;
+function stopChoir(fade = .25) {
+  if (!choir || !AC) { choir = null; return; }
+  const t = AC.currentTime; choir.g.gain.cancelScheduledValues(t); choir.g.gain.setValueAtTime(choir.g.gain.value, t); choir.g.gain.linearRampToValueAtTime(0, t + fade);
+  try { choir.src.stop(t + fade + .05); } catch (e) {}
+  choir = null;
+}
+
+// ── Stage scaling ─────────────────────────────────────────────────────
+const stage = document.getElementById('stage');
+let scale = 1, offX = 0, offY = 0;
+function fit() {
+  scale = Math.min(innerWidth / 1600, innerHeight / 1000);
+  offX = (innerWidth - 1600 * scale) / 2; offY = (innerHeight - 1000 * scale) / 2;
+  stage.style.transform = `translate(${offX}px, ${offY}px) scale(${scale})`;
+}
+addEventListener('resize', fit); fit();
+const toStage = (e) => ({ x: (e.clientX - offX) / scale, y: (e.clientY - offY) / scale });
+
+// ── Background: the Trading Post shader, dimmed ───────────────────────
+const FRAG = `
+uniform float uTime; uniform vec2 uResolution; uniform vec2 uMouse;
+uniform vec3 uDeepA; uniform vec3 uMidA; uniform vec3 uHiA; uniform vec3 uDeepB; uniform vec3 uMidB; uniform vec3 uHiB; uniform vec3 uGlow;
+uniform float uPixels; uniform float uPull; uniform float uRays; uniform float uCycle; uniform float uDim; uniform float uLift;
+float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float noise(vec2 p){ vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.0-15.0)+10.0);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y); }
+float fbm(vec2 p){ float v=0.0,a=0.5; mat2 r=mat2(0.8,0.6,-0.6,0.8); for(int i=0;i<5;i++){ v+=a*noise(p); p=r*p*2.02; a*=0.5; } return v; }
+void main(){
+  float px=max(uResolution.y/max(uPixels,20.0),1.0);
+  vec2 fc=(floor(gl_FragCoord.xy/px)+0.5)*px;
+  vec2 p=(fc-0.5*uResolution)/uResolution.y; p.y+=uLift;
+  vec2 m=(uMouse-0.5)*uResolution/uResolution.y;
+  float t=uTime; vec2 c=vec2(0.0,-0.28)+uPull*0.22*m; vec2 d=p-c; float r=length(d); float a=atan(d.y,d.x);
+  vec2 q=p*1.9+vec2(0.0,-t*0.02); q+=0.45*vec2(fbm(q+t*0.04),fbm(q+3.7-t*0.035)); float rib=fbm(q*1.4);
+  float rays=0.5+0.5*sin(a*uRays+r*2.4+rib*2.2-t*0.22);
+  float v=mix(rays,rib,0.5)+0.22-r*0.32;
+  float lv=floor(clamp(v,0.0,0.999)*4.0)/3.0;
+  float k=smoothstep(0.2,0.8,0.5+0.5*sin(t*6.28318/max(uCycle,1.0)));
+  vec3 deep=mix(uDeepA,uDeepB,k), mid=mix(uMidA,uMidB,k), hi=mix(uHiA,uHiB,k);
+  vec3 col=mix(deep,mid,smoothstep(0.0,0.5,lv)); col=mix(col,hi,smoothstep(0.6,1.0,lv)*0.55);
+  float seam=1.0-smoothstep(0.0,0.05,abs(fract(clamp(v,0.0,0.999)*4.0)-0.02));
+  col+=uGlow*seam*step(0.55,v)*0.14; col+=hi*0.18*exp(-r*r*5.0);
+  col*=1.0-0.45*smoothstep(0.35,1.1,length((fc-0.5*uResolution)/uResolution.y));
+  col+=(hash(fc)-0.5)*0.015; col*=uDim; outColor=vec4(col,1.0);
+}`;
+const bgCanvas = document.getElementById('bg');
+const gl = bgCanvas.getContext('webgl2');
+let U = {};
+const hexv = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+if (gl) {
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s; };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, `#version 300 es
+void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2), float(gl_VertexID&2)); gl_Position=vec4(p*2.0-1.0,0.0,1.0); }`));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float;
+out vec4 outColor;
+${FRAG}`));
+  gl.linkProgram(pr); gl.useProgram(pr);
+  for (const n of ['uTime', 'uResolution', 'uMouse', 'uDeepA', 'uMidA', 'uHiA', 'uDeepB', 'uMidB', 'uHiB', 'uGlow', 'uPixels', 'uPull', 'uRays', 'uCycle', 'uDim', 'uLift']) U[n] = gl.getUniformLocation(pr, n);
+  gl.uniform3fv(U.uDeepA, hexv('#160A28')); gl.uniform3fv(U.uMidA, hexv('#3A1766')); gl.uniform3fv(U.uHiA, hexv('#7A3FC0'));
+  gl.uniform3fv(U.uDeepB, hexv('#24060E')); gl.uniform3fv(U.uMidB, hexv('#5E1426')); gl.uniform3fv(U.uHiB, hexv('#B4344C'));
+  gl.uniform3fv(U.uGlow, hexv('#E9B44C'));
+  gl.uniform1f(U.uPixels, 150); gl.uniform1f(U.uPull, .5); gl.uniform1f(U.uRays, 10); gl.uniform1f(U.uCycle, 16);
+  gl.uniform2f(U.uResolution, bgCanvas.width, bgCanvas.height); gl.uniform2f(U.uMouse, .5, .5);
+  gl.viewport(0, 0, bgCanvas.width, bgCanvas.height);
+} else { bgCanvas.style.background = '#160A28'; }
+
+// ── Scene state ───────────────────────────────────────────────────────
+const world = document.getElementById('world');
+const fx = document.getElementById('fx'), fxc = fx.getContext('2d');
+const dust = document.getElementById('dust'), dc = dust.getContext('2d');
+const $ = (id) => document.getElementById(id);
+const PACK = { x: 650, y: 400, w: 300, h: 482 };   // world coords (pack top-left)
+const TEAR = 0.086;                                 // the tear line, as a share of the pack's height
+const MOUTH = () => ({ x: PACK.x + PACK.w / 2, y: PACK.y + PACK.h * TEAR });
+const CAM_END = 600;
+let S;   // the current opening
+
+const motes = Array.from({ length: 70 }, () => ({ x: Math.random() * 1600, y: Math.random() * 2600 - 1300, r: 1 + Math.random() * 2.5, a: .2 + Math.random() * .5, s: .2 + Math.random() * .5 }));
+
+function rollRarity() {
+  const odds = ODDS_BY_PACK[settings.pack] ?? ODDS;
+  let n = Math.random() * 100;
+  for (const r of ORDER) { if ((n -= odds[r]) < 0) return r; }
+  return 'common';
+}
+function makeDraw(packId, best) {
+  const pk = PACKS[packId];
+  const rar = [];
+  if (best === 'random') { for (let i = 0; i < pk.draw; i++) rar.push(rollRarity()); }
+  else {
+    const cap = ORDER.indexOf(best);
+    rar.push(best);
+    for (let i = 1; i < pk.draw; i++) { let r = rollRarity(); while (ORDER.indexOf(r) > cap) r = rollRarity(); rar.push(r); }
+    rar.sort(() => Math.random() - .5);
+  }
+  const used = new Set();
+  const cards = rar.map((r) => {
+    const pool = POOL[r].filter(([id]) => !used.has(id));
+    const any = Object.values(POOL).flat().filter(([id]) => !used.has(id));
+    const [id, name] = pool[Math.floor(Math.random() * pool.length)] ?? any[0];
+    used.add(id);
+    return { id, name, rarity: r, repeat: 0 };
+  });
+  if (pk.repeats) {
+    // one card may be a hiker you already have
+    const cand = cards.filter((c) => c.rarity !== 'legendary');
+    if (cand.length && Math.random() < .55) { const c = cand[Math.floor(Math.random() * cand.length)]; c.repeat = 1 + Math.floor(Math.random() * 3); }
+  }
+  const top = cards.reduce((m, c) => (ORDER.indexOf(c.rarity) > ORDER.indexOf(m) ? c.rarity : m), 'common');
+  return { cards, top };
+}
+
+function el(tag, cls, parent, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; (parent ?? world).appendChild(e); return e; }
+
+function zigzag(top, y, n = 14, amp = .7) {
+  // a clip-path polygon cut along y% with a zigzag
+  const pts = [];
+  for (let i = 0; i <= n; i++) pts.push(`${(i / n) * 100}% ${y + (i % 2 ? amp : -amp)}%`);
+  return top ? `polygon(0% 0%, 100% 0%, ${pts.slice().reverse().join(', ')})` : `polygon(${pts.join(', ')}, 100% 100%, 0% 100%)`;
+}
+
+function setup() {
+  stopChoir(.15);
+  world.innerHTML = ''; $('btns').innerHTML = ''; $('banner').className = 'banner'; $('banner').innerHTML = '';
+  const pk = PACKS[settings.pack];
+  const draw = makeDraw(settings.pack, settings.best);
+  S = { phase: 'idle', shifted: false, flare: 0, ripSnd: false, packDy: 0, flyT: 0, t0: performance.now() / 1000, cam: 0, camFrom: 0, camT: 0, shake: 0, draw, pk, cards: [], flipped: 0, chosen: [], beamsA: 0, sparks: [], ribbonT: 0, tearX: null, swipe: null };
+  const halo = el('div', 'halo'); halo.style.background = `radial-gradient(circle, rgba(${pk.rgb},.34), rgba(${pk.rgb},0) 62%)`; halo.style.left = `${PACK.x + PACK.w / 2 - 320}px`; halo.style.top = `${PACK.y + PACK.h / 2 - 320}px`;
+  const p = el('div', 'pack'); p.style.left = `${PACK.x}px`; p.style.top = `${PACK.y}px`;
+  const body = el('img', null, p); body.src = pk.img; body.style.clipPath = zigzag(false, TEAR * 100);
+  const lid = el('img', null, p); lid.src = pk.img; lid.style.clipPath = zigzag(true, TEAR * 100);
+  const line = el('div', 'tearline'); line.style.left = `${PACK.x + 12}px`; line.style.width = `${PACK.w - 24}px`; line.style.top = `${PACK.y + PACK.h * TEAR - 2}px`;
+  const prog = el('div', 'tearprog'); prog.style.top = `${PACK.y + PACK.h * TEAR - 3}px`; prog.style.width = '0px';
+  const dot = el('div', 'dot');
+  S.el = { halo, pack: p, body, lid, line, prog, dot };
+  S.lid = { x: 0, y: 0, r: 0, vx: 0, vy: 0, vr: 0, on: false };
+  $('title').textContent = pk.name; $('title').style.opacity = 1;
+  $('sub').textContent = 'SWIPE ACROSS THE TOP TO RIP IT OPEN · OR CLICK THE PACK'; $('sub').style.opacity = 1;
+  $('count').textContent = '';
+}
+
+// ── Input ─────────────────────────────────────────────────────────────
+stage.addEventListener('pointerdown', (e) => {
+  const p = toStage(e);
+  if (S.phase === 'idle') {
+    const wy = p.y + S.cam;
+    const onPack = p.x > PACK.x - 20 && p.x < PACK.x + PACK.w + 20 && wy > PACK.y - 30 && wy < PACK.y + PACK.h;
+    if (!onPack) return;
+    S.swipe = { x0: p.x, min: p.x, max: p.x, nearTop: wy < PACK.y + PACK.h * .28, moved: false };
+    wakeAudio();
+    sfx(pick('pack-crinkle', 5), 0, .7);
+    stage.setPointerCapture(e.pointerId);
+  } else if (S.phase === 'rays' || S.phase === 'fly') {
+    skipToHover();
+  }
+});
+stage.addEventListener('pointermove', (e) => {
+  if (S.phase !== 'idle' || !S.swipe) return;
+  const p = toStage(e);
+  const sw = S.swipe;
+  sw.min = Math.min(sw.min, p.x); sw.max = Math.max(sw.max, p.x);
+  if (sw.max - sw.min > 12) sw.moved = true;
+  if (sw.nearTop && sw.moved) {
+    const a = Math.max(PACK.x, sw.min), b = Math.min(PACK.x + PACK.w, sw.max);
+    S.el.prog.style.left = `${a}px`; S.el.prog.style.width = `${Math.max(0, b - a)}px`;
+    // the tear sound starts as the tear does, not when it finishes
+    if (!S.ripSnd && b - a >= PACK.w * .2) { S.ripSnd = true; sfx(pick('pack-rip', 4), 0, .9); }
+    if (b - a >= PACK.w * .6) { S.swipe = null; rip(); }
+  }
+});
+stage.addEventListener('pointerup', () => {
+  if (S.phase !== 'idle' || !S.swipe) return;
+  const sw = S.swipe; S.swipe = null;
+  S.el.prog.style.width = '0px';
+  if (!sw.moved) { S.phase = 'shake'; S.shakeT = now(); }   // a click: shake, then rip
+  else S.ripSnd = false;
+});
+
+const now = () => (window.__clock != null ? window.__clock : performance.now() / 1000);
+
+function rip() {
+  S.phase = 'rays'; S.rip = now();
+  const r = RAR[S.draw.top];
+  S.el.line.style.opacity = 0; S.el.dot.style.opacity = 0; S.el.prog.style.opacity = 0;
+  $('sub').style.opacity = 0;
+  Object.assign(S.lid, { on: true, vx: 220 + Math.random() * 80, vy: -620, vr: 260 });
+  if (!S.ripSnd) { S.ripSnd = true; sfx(pick('pack-rip', 4), 0, .9); }
+  // Wyatt's suspense choir, cut to end on its climax after the build (longer for rarer)
+  stopChoir(.05); choir = sfx(`shop-choir-${S.draw.top}`, 0, .75);
+  S.shake = r.shake * .3;
+  // the cards fly on the choir's climax
+  S.launchAt = S.rip + r.dur;
+}
+
+// ── Cards ─────────────────────────────────────────────────────────────
+function layout(n) {
+  const w = n >= 5 ? 196 : 232, h = w * 1.4, gap = n >= 5 ? 44 : 64;
+  const total = n * w + (n - 1) * gap;
+  return Array.from({ length: n }, (_, i) => ({ x: 800 - total / 2 + i * (w + gap), y: -CAM_END + 470 - h / 2, w, h }));
+}
+function launch() {
+  S.phase = 'fly'; S.flyT = now();
+  const L = layout(S.draw.cards.length);
+  const m = MOUTH();
+  S.camFrom = S.cam; S.camT = now();
+  sfx('map-pan', .1);
+  S.draw.cards.forEach((c, i) => {
+    const r = RAR[c.rarity];
+    const box = el('div', 'card');
+    box.style.width = `${L[i].w}px`; box.style.height = `${L[i].h}px`;
+    const glow = el('div', 'glow', box);
+    if (r.glow) {
+      const g = r.glow;
+      Object.assign(glow.style, { left: `${-30 * g.spread}%`, top: `${-22 * g.spread}%`, width: `${100 + 60 * g.spread}%`, height: `${100 + 44 * g.spread}%`, filter: `blur(${g.blur}px)`, background: `radial-gradient(circle, ${r.c}, transparent 65%)` });
+    } else glow.style.display = 'none';
+    const ring = el('div', 'ring', box);
+    const flip = el('div', 'flip', box);
+    const rim = !r.glow ? 'none' : `drop-shadow(0 0 ${r.glow.rim * .5}px ${r.c}) drop-shadow(0 0 ${r.glow.rim}px ${r.c})` + (c.rarity === 'legendary' ? ` drop-shadow(0 0 ${r.glow.rim * 1.6}px ${r.c})` : '');
+    const backFace = el('div', 'face back', flip, `<img class="lit" src="a/card-back.webp" alt="">`);
+    const frontFace = el('div', 'face front', flip, `<img class="lit" src="a/card-${c.id}.webp" alt="">`);
+    frontFace.firstChild.style.filter = rim;
+    backFace.firstChild.style.filter = settings.glow === 'always' ? rim : 'none';
+    if (c.repeat) {
+      const step = c.repeat; const pay = REPEAT_PAY[c.rarity][step - 1];
+      const payHtml = typeof pay === 'number' ? `<span class="cap"></span>+${pay}` : pay === 'key' ? '+1 GOLDEN KEY' : pay === 'keyprism' ? '+1 KEY · +1 ◆' : '+2 KEYS · +1 ◆';
+      el('div', 'rep', flip, `<span>YOU HAVE ${c.name.toUpperCase()}</span><span class="pips">${[1, 2, 3].map((k) => `<i class="${k < step ? 'on' : k === step ? 'next' : ''}"></i>`).join('')}</span><span>${step === 3 ? 'LAST REPEAT' : `REPEAT ${step} OF 3`}</span><b style="font-size:${typeof pay === 'number' ? 26 : 16}px">${payHtml}</b>`);
+    } else {
+      el('div', 'newtab', box, 'NEW');
+    }
+    const tag = el('div', 'tag', box, r.name); tag.style.background = r.c;
+    box.addEventListener('pointerenter', () => { if (S.phase === 'hover' && !c.flipped) sfx('card-hover', 0, .4); });
+    box.addEventListener('pointerdown', (e) => { e.stopPropagation(); onCard(i); });
+    const delay = i * .14;
+    c.el = box; c.flip = flip; c.glow = glow; c.L = L[i]; c.r = r;
+    c.start = { x: m.x - L[i].w / 2, y: m.y - L[i].h / 2 };
+    c.launch = S.flyT + delay; c.dur = .95;
+    c.spin = (Math.random() < .5 ? -1 : 1) * (14 + Math.random() * 10);
+    c.phase = Math.random() * Math.PI * 2;
+    c.flipT = null; c.flipped = false;
+    box.style.opacity = 0;
+    sfx(i % 2 ? 'bike-whoosh-2' : 'bike-whoosh-1', delay, .55);
+    sfx(`card-deal-${1 + (i % 3)}`, delay + .05, .6);
+    S.cards.push(c);
+  });
+  $('count').textContent = `${S.pk.name.toUpperCase()} · DRAW ${S.pk.draw} · ${S.pk.choose === 2 ? 'KEEP BOTH' : 'CHOOSE 1'}`;
+}
+function skipToHover() {
+  if (S.phase === 'rays') { stopChoir(.2); S.rip -= 10; launch(); }
+  for (const c of S.cards) c.launch = now() - 5;
+  S.camT = now() - 5;
+}
+function toHover() {
+  S.phase = 'hover';
+  $('title').textContent = S.pk.choose === 2 ? 'Your Two Hikers' : `Choose 1 Hiker`;
+  $('sub').textContent = 'CLICK A CARD TO TURN IT OVER'; $('sub').style.opacity = 1;
+  const b = $('btns'); b.innerHTML = '';
+  const all = el('div', 'btn ghost', b, 'REVEAL ALL');
+  all.addEventListener('pointerdown', (e) => { e.stopPropagation(); S.cards.forEach((c, i) => setTimeout(() => onCard(i, true), i * 260)); });
+}
+function onCard(i, auto = false) {
+  const c = S.cards[i];
+  if (S.phase === 'hover' && !c.flipped) {
+    c.flipped = true; c.flipT = now();
+    const r = RAR[c.rarity];
+    sfx(`card-flip-${1 + (i % 3)}`);
+    r.chimes.forEach((id, k) => sfx(id, .16 + k * .16, .55));
+    burst(c, r);
+    if (r.shake) S.shake = Math.max(S.shake, r.shake * .6);
+    setTimeout(() => c.el.classList.add('done'), 260);
+    S.flipped++;
+    if (S.flipped === S.cards.length) setTimeout(toChoose, 700);
+  } else if (S.phase === 'choose' && !auto) {
+    if (S.pk.choose === 2) return;
+    S.cards.forEach((d) => d.el.classList.remove('sel'));
+    c.el.classList.add('sel'); S.chosen = [c];
+    sfx('ui-click-1', 0, .6);
+    takeBtn();
+  }
+}
+function toChoose() {
+  S.phase = 'choose';
+  if (S.pk.choose === 2) {
+    $('title').textContent = 'You Get Both'; $('sub').textContent = 'BOTH ARE YOURS';
+    S.chosen = S.cards.slice(); S.cards.forEach((c) => c.el.classList.add('sel'));
+    takeBtn();
+  } else {
+    $('sub').textContent = 'ALL TURNED OVER · CLICK 1 TO KEEP IT';
+    $('btns').innerHTML = '';
+  }
+}
+function takeBtn() {
+  const b = $('btns'); b.innerHTML = '';
+  const label = S.pk.choose === 2 ? 'TAKE BOTH ▶' : `TAKE ${S.chosen[0].name.toUpperCase()} ▶`;
+  const t = el('div', 'btn', b, label);
+  t.addEventListener('pointerdown', (e) => { e.stopPropagation(); take(); });
+}
+function take() {
+  S.phase = 'take'; S.takeT = now();
+  $('btns').innerHTML = ''; $('sub').style.opacity = 0; $('title').style.opacity = 0;
+  const kept = S.chosen;
+  const n = kept.length;
+  kept.forEach((c, k) => { c.to = { x: 800 - (n * c.L.w * 1.25 + (n - 1) * 60) / 2 + k * (c.L.w * 1.25 + 60), y: -CAM_END + 520 - c.L.h * 1.25 / 2 + 40, s: 1.25 }; c.from = { ...c.pos }; });
+  S.cards.filter((c) => !kept.includes(c)).forEach((c) => { c.fall = now(); });
+  const allRepeat = kept.every((c) => c.repeat);
+  setTimeout(() => {
+    const bn = $('banner');
+    if (allRepeat) {
+      const c = kept[0];
+      bn.innerHTML = c.repeat === 3 ? `COMPLETE!<small>${c.name.toUpperCase()} WON'T BE IN PACKS ANY MORE</small>` : `REPEAT ${c.repeat} OF 3<small>THE REWARD FLIES TO YOUR WALLET</small>`;
+      sfx('res-caps-1');
+    } else {
+      const names = kept.filter((c) => !c.repeat).map((c) => c.name.toUpperCase()).join(' AND ');
+      bn.innerHTML = `UNLOCKED!<small>${names}</small>`;
+      sfx('levelUp');
+    }
+    bn.className = 'banner on';
+    kept.forEach((c) => burst(c, RAR[c.rarity], 2));
+  }, 650);
+  setTimeout(() => {
+    const b = $('btns');
+    const again = el('div', 'btn', b, 'OPEN ANOTHER ▶');
+    again.addEventListener('pointerdown', (e) => { e.stopPropagation(); setup(); });
+  }, 1500);
+}
+
+// ── Effects ───────────────────────────────────────────────────────────
+function burst(c, r, big = 1) {
+  const cx = c.pos.x + c.L.w / 2, cy = c.pos.y + c.L.h / 2;
+  const n = (ORDER.indexOf(c.rarity) + 1) * 14 * big;
+  for (let k = 0; k < n; k++) {
+    const a = Math.random() * Math.PI * 2, v = 160 + Math.random() * 380 * (1 + ORDER.indexOf(c.rarity) * .25);
+    S.sparks.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, life: .7 + Math.random() * .6, t: 0, c: Math.random() < .5 ? r.rgb : [255, 255, 255], s: 2 + Math.random() * 4 });
+  }
+}
+// the rays' color: the pack's own at first, turning to the best card's rarity color
+function rayMix(t) {
+  const d = RAR[S.draw.top].dur;
+  const x = Math.min(1, Math.max(0, (t - d * .45) / (d * .55)));
+  return x * x * (3 - 2 * x);
+}
+function rayRGB(t) {
+  const a = S.pk.rgb, b = RAR[S.draw.top].rgb, k = rayMix(t);
+  return a.map((v, i) => Math.round(v + (b[i] - v) * k));
+}
+function drawRays(t, m, sx, sy) {
+  // t: seconds since the rip; m: mouth in screen coords
+  t = Math.max(0, t);   // the rip can land a moment after this frame's clock
+  const r = { ...RAR[S.draw.top], rgb: rayRGB(t) };
+  // the climax: a flash, and the sparkle for Rare and up
+  if (!S.shifted && t >= r.dur) {
+    S.shifted = true; S.flare = now();
+    S.shake = Math.max(S.shake, r.shake * 1.3);
+    if (S.draw.top !== 'common') sfx('pack-sparkle', 0, .5 + ORDER.indexOf(S.draw.top) * .12);
+  }
+  const flare = S.flare ? Math.exp(-(now() - S.flare) * 3.5) : 0;
+  const dur = r.dur;
+  // they grow fast, then swell with the choir to the climax
+  const build = Math.min(1, t / dur);
+  const grow = Math.min(1, t / .35) * (.62 + .38 * build * build);
+  if (S.phase === 'rays' && r.shake) S.shake = Math.max(S.shake, r.shake * .55 * build * build);
+  const fade = S.phase === 'rays' ? 1 : Math.max(0, 1 - (now() - S.flyT) / .9);
+  if (fade <= 0) return;
+  const big = 1 + ORDER.indexOf(S.draw.top) * .22;
+  const pulse = .85 + .15 * Math.sin(t * 14);
+  fxc.save();
+  fxc.globalCompositeOperation = 'lighter';
+  // core glow
+  const R = (260 + 150 * big) * grow * (1 + .45 * flare);
+  let g = fxc.createRadialGradient(m.x, m.y, 0, m.x, m.y, R);
+  g.addColorStop(0, `rgba(255,255,255,${.9 * fade})`); g.addColorStop(.35, `rgba(${r.rgb},${Math.min(1, .55 + .4 * flare) * fade})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+  fxc.fillStyle = g; fxc.beginPath(); fxc.arc(m.x, m.y, R, 0, Math.PI * 2); fxc.fill();
+  // beams fanning up out of the pack
+  const n = r.beams;
+  for (let i = 0; i < n; i++) {
+    const base = -Math.PI / 2 + ((i / (n - 1)) - .5) * 2.9;
+    const a = base + .08 * Math.sin(t * 1.6 + i * 1.7);
+    const len = (1250 + 420 * big) * grow * (.75 + .25 * Math.sin(i * 2.3 + t * 3));
+    const wd = (70 + 42 * big + 28 * Math.sin(i * 1.1 + t * 5)) * grow;
+    const ex = m.x + Math.cos(a) * len, ey = m.y + Math.sin(a) * len;
+    const nx = -Math.sin(a), ny = Math.cos(a);
+    g = fxc.createLinearGradient(m.x, m.y, ex, ey);
+    const col = i % 2 ? '255,255,255' : r.rgb.join(',');
+    g.addColorStop(0, `rgba(${col},${Math.min(1, .5 * pulse + .3 * flare) * fade})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    fxc.fillStyle = g;
+    fxc.beginPath(); fxc.moveTo(m.x + nx * 4, m.y + ny * 4); fxc.lineTo(ex + nx * wd, ey + ny * wd); fxc.lineTo(ex - nx * wd, ey - ny * wd); fxc.lineTo(m.x - nx * 4, m.y - ny * 4); fxc.fill();
+  }
+  // white swirl ribbons spiraling up
+  const ribbons = 2 + Math.min(2, ORDER.indexOf(S.draw.top));
+  for (let k = 0; k < ribbons; k++) {
+    const ph = k * Math.PI * 2 / ribbons;
+    fxc.lineCap = 'round';
+    for (let s = 0; s < 70; s++) {
+      const h0 = s * 13, h1 = (s + 1) * 13;
+      const rise = Math.min(1, t / .6) * 900;
+      if (h1 > rise) break;
+      const amp0 = 22 + h0 * .28, amp1 = 22 + h1 * .28;
+      const x0 = m.x + amp0 * Math.sin(h0 * .016 - t * 7 + ph), x1 = m.x + amp1 * Math.sin(h1 * .016 - t * 7 + ph);
+      const front = Math.cos(h0 * .016 - t * 7 + ph) > 0;
+      fxc.strokeStyle = `rgba(255,255,255,${(front ? .75 : .3) * (1 - h0 / 920) * fade})`;
+      fxc.lineWidth = (front ? 9 : 5) * (1 - h0 / 1100);
+      fxc.beginPath(); fxc.moveTo(x0, m.y - h0); fxc.lineTo(x1, m.y - h1); fxc.stroke();
+    }
+  }
+  fxc.restore();
+  // rising sparks
+  if (S.phase === 'rays' && Math.random() < .9) {
+    for (let k = 0; k < 2 + ORDER.indexOf(S.draw.top); k++) {
+      S.sparks.push({ x: m.x - sx + (Math.random() - .5) * 60, y: m.y - sy + S.cam, vx: (Math.random() - .5) * 260, vy: -300 - Math.random() * 500, life: .9 + Math.random() * .7, t: 0, c: Math.random() < .5 ? r.rgb : [255, 255, 255], s: 2 + Math.random() * 3 });
+    }
+  }
+  // the legendary flash
+  // the climax's flash: a white one for Legendary, a soft one in the rarity's color for Epic
+  if (S.flare && (S.draw.top === 'legendary' || S.draw.top === 'epic')) {
+    const k = Math.max(0, 1 - (now() - S.flare) / .35);
+    fxc.fillStyle = S.draw.top === 'legendary' ? `rgba(255,240,215,${k * .7})` : `rgba(${RAR.epic.rgb},${k * .25})`;
+    fxc.fillRect(0, 0, 1600, 1000);
+  }
+}
+
+const ease = (x) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+const easeIO = (x) => { x = Math.min(1, Math.max(0, x)); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+
+function frame() {
+  const T = now();
+  const t = T - S.t0;
+  // camera
+  if (S.camT) S.cam = S.camFrom + (CAM_END - S.camFrom) * easeIO((T - S.camT) / 1.25);
+  // shake
+  let sx = 0, sy = 0;
+  if (S.shake > .2) { sx = (Math.random() - .5) * S.shake * 2; sy = (Math.random() - .5) * S.shake * 2; S.shake *= .92; }
+  world.style.transform = `translate(${sx}px, ${S.cam + sy}px)`;
+  if (gl) {
+    gl.uniform1f(U.uTime, T % 1000);
+    gl.uniform1f(U.uLift, S.cam / 1000 * .35);
+    gl.uniform1f(U.uDim, .55 + (S.phase === 'rays' ? .12 : 0));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  // dust (parallax)
+  dc.clearRect(0, 0, 1600, 1000);
+  for (const d of motes) {
+    const y = ((d.y + S.cam * .45 - t * 12 * d.s) % 1400 + 1400) % 1400 - 200;
+    dc.fillStyle = `rgba(255,236,210,${d.a * (.6 + .4 * Math.sin(t * 2 + d.x))})`;
+    dc.fillRect(Math.round(d.x / 4) * 4, Math.round(y / 4) * 4, Math.ceil(d.r) * 2, Math.ceil(d.r) * 2);
+  }
+  // the pack
+  const P = S.el;
+  if (S.phase === 'idle' || S.phase === 'shake') {
+    let bob = Math.sin(t * 2.2) * 7, rot = -3 + Math.sin(t * 1.3) * 1.2;
+    if (S.phase === 'shake') {
+      const k = (T - S.shakeT) / .45;
+      rot += Math.sin(k * 40) * 5 * (1 - k * .5); bob += Math.sin(k * 33) * 4;
+      if (k >= 1) { // the auto-rip sweeps along the tear line
+        S.phase = 'autorip'; S.autoT = T;
+        if (!S.ripSnd) { S.ripSnd = true; sfx(pick('pack-rip', 4), 0, .9); }
+      }
+    }
+    P.pack.style.transform = `translateY(${bob}px) rotate(${rot}deg)`;
+    P.line.style.transform = P.prog.style.transform = `translateY(${bob}px)`;
+    const k = (t * .6) % 1.4;
+    P.dot.style.left = `${PACK.x + 20 + Math.min(1, k) * (PACK.w - 40)}px`; P.dot.style.top = `${PACK.y + PACK.h * TEAR + bob}px`;
+    P.dot.style.opacity = k < 1 ? .9 : 0;
+  }
+  if (S.phase === 'autorip') {
+    const k = (T - S.autoT) / .28;
+    P.prog.style.left = `${PACK.x}px`; P.prog.style.width = `${Math.min(1, k) * PACK.w}px`; P.dot.style.opacity = 0;
+    if (k >= 1) rip();
+  }
+  if (S.lid.on) {
+    const dt = 1 / 60; const L = S.lid;
+    L.vy += 1400 * dt; L.x += L.vx * dt; L.y += L.vy * dt; L.r += L.vr * dt;
+    P.lid.style.transform = `translate(${L.x}px, ${L.y}px) rotate(${L.r}deg)`;
+    P.lid.style.transformOrigin = '80% 4%';
+    P.lid.style.opacity = Math.max(0, 1 - (L.y + 200) / 900);
+  }
+  if (S.phase !== 'idle' && S.phase !== 'shake' && S.phase !== 'autorip') {
+    // the pack jolts, then holds still under its rays; only once the cards fly does it sink, and the rays go with it
+    const k = S.rip ? T - S.rip : 0;
+    const jolt = Math.exp(-k * 7) * Math.sin(k * 40) * 6;
+    const sink = S.flyT ? Math.pow(Math.max(0, T - S.flyT - .25), 1.6) * 70 : 0;
+    S.packDy = jolt + sink;
+    P.pack.style.transform = `translateY(${S.packDy}px) rotate(${-3 + jolt * .4}deg)`;
+    P.halo.style.opacity = Math.max(0, 1 - k * 1.5);
+  }
+  // fx canvas
+  fxc.clearRect(0, 0, 1600, 1000);
+  if (S.rip && S.phase !== 'take') {
+    const m = MOUTH();
+    drawRays(T - S.rip, { x: m.x + sx, y: m.y + S.cam + sy - 4 + (S.packDy || 0) }, sx, sy);
+  }
+  if (S.phase === 'rays' && T >= S.launchAt) launch();
+  // cards
+  let allHome = S.cards.length > 0;
+  for (const c of S.cards) {
+    const k = (T - c.launch) / c.dur;
+    let x, y, rot = 0, sc = 1;
+    if (k < 1) {
+      allHome = false;
+      if (k < 0) { c.el.style.opacity = 0; continue; }
+      c.el.style.opacity = Math.min(1, k * 6);
+      const e = ease(k);
+      // up out of the pack, overshoot a little, settle
+      const cx1 = c.start.x + (c.L.x - c.start.x) * .15, cy1 = c.start.y - 520;
+      x = (1 - e) * (1 - e) * c.start.x + 2 * (1 - e) * e * cx1 + e * e * c.L.x;
+      y = (1 - e) * (1 - e) * c.start.y + 2 * (1 - e) * e * cy1 + e * e * c.L.y;
+      rot = c.spin * (1 - e); sc = .35 + .65 * e;
+    } else {
+      c.el.style.opacity = 1;
+      const h = T - c.launch - c.dur;
+      x = c.L.x; y = c.L.y + Math.sin(h * 2.1 + c.phase) * 9 * Math.min(1, h * 2);
+      rot = Math.sin(h * 1.4 + c.phase) * 1.4 * Math.min(1, h * 2);
+    }
+    if (S.phase === 'take') {
+      const q = easeIO((T - S.takeT) / .7);
+      if (c.to) { x = c.from.x + (c.to.x - c.from.x) * q; y = c.from.y + (c.to.y - c.from.y) * q + Math.sin(T * 2 + c.phase) * 6 * q; sc = 1 + (c.to.s - 1) * q; rot = 0; }
+      else if (c.fall) { const f = T - c.fall; y = c.pos.y + f * f * 900; rot = c.spin * f * 3; c.el.style.opacity = Math.max(0, 1 - f * 1.6); x = c.pos.x; }
+    }
+    if (S.phase !== 'take' || !c.fall) c.pos = { x, y };
+    if (c.flipT != null) {
+      const f = Math.min(1, (T - c.flipT) / .5);
+      const lift = Math.sin(f * Math.PI) * .1;
+      sc *= 1 + lift;
+      c.flip.style.transform = `rotateY(${easeIO(f) * 180}deg)`;
+    } else {
+      c.flip.style.transform = 'rotateY(0deg)';
+    }
+    c.el.style.transform = `translate(${x}px, ${y}px) rotate(${rot}deg) scale(${sc})`;
+    c.el.style.left = '0px'; c.el.style.top = '0px';
+    if (c.r.glow) {
+      const g = c.r.glow;
+      // before the flip: full glow, or none when the panel's Glow is set to After flip; it eases in as the card turns
+      const seen = settings.glow === 'always' ? 1 : (c.flipT != null ? Math.min(1, (T - c.flipT) / .5) : 0);
+      const arrive = Math.min(1, Math.max(0, (T - c.launch) / c.dur));
+      c.glow.style.opacity = (g.a + g.amp * Math.sin(T * g.speed + c.phase)) * seen * arrive;
+    }
+  }
+  if (S.phase === 'fly' && allHome && T - S.camT > 1.2) toHover();
+  // sparks
+  for (const p of S.sparks) {
+    const dt = 1 / 60; p.t += dt; p.vy += 420 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .985;
+    const a = Math.max(0, 1 - p.t / p.life);
+    fxc.fillStyle = `rgba(${p.c},${a})`;
+    const s = Math.round(p.s);
+    fxc.fillRect(Math.round(p.x + sx), Math.round(p.y + S.cam + sy), s, s);
+  }
+  S.sparks = S.sparks.filter((p) => p.t < p.life);
+  if (!window.__manual) requestAnimationFrame(frame);
+}
+window.__step = (n) => { for (let i = 0; i < n; i++) { window.__clock += 1 / 60; frame(); } };
+
+// ── Panel ─────────────────────────────────────────────────────────────
+function buttons(host, items, key) {
+  const box = $(host); box.innerHTML = '';
+  for (const [v, label] of items) {
+    const b = document.createElement('button'); b.textContent = label; if (settings[key] === v) b.className = 'on';
+    b.onclick = () => { settings[key] = v; buttons(host, items, key); setup(); };
+    box.appendChild(b);
+  }
+}
+buttons('packBtns', [['random-hiker', 'Random Hiker (3)'], ['mega', 'Mega (5)'], ['mini', 'Mini (2)'], ['lucky', 'Lucky (3)']], 'pack');
+buttons('rarBtns', [['random', 'Random'], ['common', 'Common'], ['rare', 'Rare'], ['epic', 'Epic'], ['legendary', 'Legendary']], 'best');
+buttons('glowBtns', [['always', 'Before and after flip'], ['after', 'After flip only']], 'glow');
+$('sndBtn').onclick = () => { settings.sound = !settings.sound; $('sndBtn').textContent = settings.sound ? 'On' : 'Off'; $('sndBtn').className = settings.sound ? 'on' : ''; if (!settings.sound) stopChoir(.1); };
+$('replayBtn').onclick = () => setup();
+$('hideBtn').onclick = () => { const p = $('panel'); p.classList.toggle('min'); $('hideBtn').textContent = p.classList.contains('min') ? 'Show' : 'Hide'; };
+document.fonts.ready.then(() => { setup(); requestAnimationFrame(frame); });
+</script>
+</body>
+</html>

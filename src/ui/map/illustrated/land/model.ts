@@ -730,6 +730,7 @@ export function buildLand(input: LandInput): LandModel {
       cy: y0 + p.cy * cell,
       rx: p.rx * cell,
       ry: p.ry * cell,
+      ...(p.ocean ? { ocean: true } : {}),
     })),
     riverTiles: chain.map((t) => t.id),
     contours,

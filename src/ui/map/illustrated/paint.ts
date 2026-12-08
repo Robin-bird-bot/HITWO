@@ -15,6 +15,7 @@ import type { Point } from '../mapLayout';
 import type { LandFeatures, Stamp, StampKind } from './land/features';
 import type { Crown, LandModel } from './land/model';
 import { PALETTES, PAPER, rgbOf } from './land/palette';
+import { lakePoly, riverWidthAt, WATER_LAYERS } from './land/shapes';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type AnyCanvas = HTMLCanvasElement | OffscreenCanvas;
@@ -98,23 +99,13 @@ function applyGrain(ctx: Ctx, w: number, h: number, tile: AnyCanvas) {
 
 // ── Water ────────────────────────────────────────────────────────────────────
 
-function lakePoly(p: { cx: number; cy: number; rx: number; ry: number }): Point[] {
-  const out: Point[] = [];
-  for (let i = 0; i <= 90; i++) {
-    const a = (i / 90) * Math.PI * 2;
-    const r = 1 + 0.17 * Math.sin(3 * a + 1) + 0.08 * Math.sin(7 * a);
-    out.push({ x: p.cx + p.rx * r * Math.cos(a), y: p.cy + p.ry * r * Math.sin(a) });
-  }
-  return out;
-}
-
 /** One layer of all the water: the river (wider downstream, uneven), creeks and ponds. */
 function waterLayer(ctx: Ctx, land: LandModel, wr: number, wc: number, color: string) {
   const R = land.river;
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
   for (let i = 0; i < R.length - 1; i++) {
-    const k = 1 + 0.28 * Math.sin(i * 0.11) + 0.12 * Math.sin(i * 0.37 + 1) + 0.25 * (i / R.length);
+    const k = riverWidthAt(i, R.length);
     ctx.lineWidth = u(wr) * k;
     ctx.beginPath();
     ctx.moveTo(R[i]!.x, R[i]!.y);
@@ -139,9 +130,10 @@ function paintWater(ctx: Ctx, land: LandModel) {
   const W = PALETTES[land.input.palette].water;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  waterLayer(ctx, land, 22, 12, W.sand);
-  waterLayer(ctx, land, 17, 9, W.shallows);
-  waterLayer(ctx, land, 12.5, 6, W.water);
+  const L = WATER_LAYERS;
+  waterLayer(ctx, land, L.sand.river, L.sand.creek, W.sand);
+  waterLayer(ctx, land, L.shallows.river, L.shallows.creek, W.shallows);
+  waterLayer(ctx, land, L.water.river, L.water.creek, W.water);
   // A deep centre down the river, and in each pond.
   ctx.strokeStyle = W.deep;
   ctx.lineWidth = u(4.5);

@@ -8460,6 +8460,50 @@ export const BALANCE = {
       night: 0.7,
     },
     /**
+     * The Oregon Coast's waves (55-medium-fixes-caps-and-the-shop.md, section
+     * 1), in world pixels and seconds. The band is built from the painted
+     * sea's own outline on a `maskPx` grid, with a distance-from-shore field
+     * over the water.
+     * - Surf: `fronts` wave fronts, each a line of that field, rolling in from
+     *   `reachPx` out to the shore in `periodSec` (so one lands every
+     *   `periodSec / fronts`). Each is a `soft` pale line with a `crest` that
+     *   fades in over `fadeIn` of its run, brightens from `crest.far` to
+     *   `crest.near` as it nears the shore, and fades over the last
+     *   `fadeOut`. The fronts are drawn from lines worked out every
+     *   `levelStepPx`.
+     * - The `foam` line `atPx` from the water's edge, breathing between its
+     *   two alphas and brightest as a front lands.
+     * - The sand darkens up to `wet.reachPx` in as each wave pulls back.
+     * - Wavelets: one per `waveletArea` px² of open sea beyond the surf,
+     *   `length` long; each drifts east `drift.px` a second (times the
+     *   ripples' wind factor in wind weather) over a `drift.runPx` run, fading
+     *   in and out, and bobs `bob.px` over `bob.sec`. They fade in over
+     *   `fade.inPx` past the surf, and from `fade.near` to `fade.far` over
+     *   `fade.outPx` further out. Light: `light` of them.
+     * TODO(wyatt): [3] fronts and 1 per [7000] px² are the spec's; the rest
+     * are Claude's first guesses.
+     */
+    coastWaves: {
+      maskPx: 4,
+      fronts: 3,
+      reachPx: 96,
+      periodSec: 7.5,
+      levelStepPx: 1.5,
+      soft: { width: 7, alpha: 0.16 },
+      crest: { width: 1.8, far: 0.3, near: 0.85 },
+      fadeIn: 0.15,
+      fadeOut: 0.15,
+      foam: { atPx: 2, width: 1.6, alpha: [0.5, 0.85] as const },
+      wet: { reachPx: 12, alpha: 0.27 },
+      waveletArea: 7000,
+      length: [10, 18] as const,
+      waveletWidth: 1.4,
+      drift: { px: 16, runPx: 48 },
+      bob: { px: 1.5, sec: 2.6 },
+      fade: { inPx: 24, outPx: 480, near: 0.85, far: 0.3 },
+      light: 0.5,
+    },
+    /**
      * The UI overhaul (35-ui-overhaul.md). Sizes are stage pixels (the
      * prototype's 1440 × 900 numbers times 10/9).
      */

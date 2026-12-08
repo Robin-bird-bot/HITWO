@@ -1,11 +1,18 @@
 /**
  * Draws one frame of moving water (43-phase-12f.md, section 7) in world
  * pixels, over the painted land: wind ripples drifting east, glints that
- * flash on their own clocks, the dashed shore line lapping, and the Oregon
- * Coast's waves rolling in with the sand darkening as they pull back. The
- * prototype is docs/mockups/phase-12f/prototype/water/index.html.
+ * flash on their own clocks, and the dashed shore line lapping. The prototype
+ * is docs/mockups/phase-12f/prototype/water/index.html.
+ *
+ * The Oregon Coast (55-medium-fixes-caps-and-the-shop.md, section 1): surf
+ * along the painted coast, a foam line at the water's edge, the sand darkening
+ * as each wave pulls back, and wavelets on the open sea. It shows only where
+ * the map is painted: it's cut to the land's reveal mask.
  */
 import { MAP_STYLE, u } from '../../../config/mapStyle';
+import type { MaskGrid } from '../illustrated/land/mask';
+import { BALANCE } from '../../../config/balance';
+import { coastStrokes, wetSand, type CoastBand } from './coast';
 import type { WaterModel } from './model';
 
 const N = MAP_STYLE.water;
@@ -22,80 +29,145 @@ export interface WaterFrame {
   view: { x0: number; y0: number; x1: number; y1: number };
 }
 
-/** The ocean's wave layer, drawn at the grid's size and scaled up smoothly. */
-export class WavePainter {
-  private canvas: OffscreenCanvas | HTMLCanvasElement | null = null;
-  private image: ImageData | null = null;
+/**
+ * The land's reveal mask (`LandCanvas` paints it), shared with the water
+ * layer: `version` goes up each time the mask changes.
+ */
+export class RevealSource {
+  grid?: MaskGrid;
+  version = 0;
 
-  draw(ctx: CanvasRenderingContext2D, model: WaterModel, t: number): void {
-    const band = model.ocean;
-    if (!band) return;
-    if (!this.canvas || !this.image) {
-      this.canvas =
-        typeof OffscreenCanvas !== 'undefined'
-          ? new OffscreenCanvas(band.w, band.h)
-          : Object.assign(document.createElement('canvas'), { width: band.w, height: band.h });
-      const c = this.canvas.getContext('2d') as OffscreenCanvasRenderingContext2D | null;
-      this.image = c?.createImageData(band.w, band.h) ?? null;
-    }
-    const img = this.image;
-    const c = this.canvas.getContext('2d') as OffscreenCanvasRenderingContext2D | null;
-    if (!img || !c) return;
-    const d = img.data;
-    d.fill(0);
-    const W = N.waves;
-    const P = W.period;
-    for (let k = 0; k < band.wave.length; k++) {
-      const dist = band.waveDist[k]!;
-      let a = 0;
-      // Two fronts at a time roll in from `reachCells` out, brightening as they near.
-      for (let f = 0; f < 2; f++) {
-        const p = (t / P + f / 2) % 1;
-        const front = W.reachCells * (1 - p);
-        const off = Math.abs(dist - front);
-        if (off < W.bandCells) {
-          const near = p < 0.85 ? 1 : (1 - p) / 0.15;
-          a = Math.max(a, (1 - off / W.bandCells) * near * (0.45 + 0.55 * p));
-        }
+  set(grid: MaskGrid): void {
+    this.grid = grid;
+    this.version += 1;
+  }
+}
+
+type AnyCanvas = OffscreenCanvas | HTMLCanvasElement;
+
+function canvasOf(w: number, h: number): AnyCanvas | null {
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
+  if (typeof document === 'undefined') return null;
+  return Object.assign(document.createElement('canvas'), { width: w, height: h });
+}
+
+const ctxOf = (c: AnyCanvas) => c.getContext('2d') as OffscreenCanvasRenderingContext2D | null;
+
+/** The Oregon Coast's layer: the wet sand as a small image, the surf and wavelets as strokes. */
+export class CoastPainter {
+  private wet: { canvas: AnyCanvas; image: ImageData } | null = null;
+  private clip: {
+    canvas: AnyCanvas;
+    image: ImageData;
+    version: number;
+    grid: MaskGrid;
+  } | null = null;
+
+  draw(
+    ctx: CanvasRenderingContext2D,
+    band: CoastBand,
+    frame: WaterFrame,
+    reveal?: RevealSource,
+  ): void {
+    this.drawWetSand(ctx, band, frame.t);
+    const { strokes, wavelets } = coastStrokes(band, frame);
+    const v = frame.view;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const s of strokes) {
+      ctx.strokeStyle = `rgba(${s.rgb.join(',')},${s.alpha.toFixed(3)})`;
+      ctx.lineWidth = s.width;
+      ctx.beginPath();
+      for (const line of s.lines) {
+        const b = line.box;
+        if (b.x1 < v.x0 || b.x0 > v.x1 || b.y1 < v.y0 || b.y0 > v.y1) continue;
+        const p = line.pts;
+        ctx.moveTo(p[0]!, p[1]!);
+        for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i]!, p[i + 1]!);
       }
-      // The foam at the water's edge breathes with the waves.
-      if (dist < 2) a = Math.max(a, 0.35 + 0.25 * Math.sin((t * TAU) / P));
-      if (a <= 0) continue;
-      const o = band.wave[k]! * 4;
-      d[o] = 250;
-      d[o + 1] = 253;
-      d[o + 2] = 252;
-      d[o + 3] = a * 230;
+      ctx.stroke();
     }
-    // The sand darkens as each wave pulls back.
-    const pull = Math.max(0, Math.sin((t * TAU) / P - 1.2));
+    ctx.lineWidth = BALANCE.ui.coastWaves.waveletWidth;
+    for (const a of wavelets) {
+      ctx.strokeStyle = `rgba(245,252,252,${a.alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.moveTo(a.x0, a.y0);
+      ctx.quadraticCurveTo(a.cx, a.cy, a.x1, a.y1);
+      ctx.stroke();
+    }
+    ctx.restore();
+    this.clipToReveal(ctx, reveal);
+  }
+
+  /** The sand darkens near the water as each wave pulls back. */
+  private drawWetSand(ctx: CanvasRenderingContext2D, band: CoastBand, t: number): void {
+    const box = band.sandBox;
+    const w = box.gx1 - box.gx0;
+    const h = box.gy1 - box.gy0;
+    if (!band.sand.length || w <= 0 || h <= 0) return;
+    if (!this.wet) {
+      const canvas = canvasOf(w, h);
+      const image = canvas && ctxOf(canvas)?.createImageData(w, h);
+      if (!canvas || !image) return;
+      this.wet = { canvas, image };
+    }
+    const { canvas, image } = this.wet;
+    const c = ctxOf(canvas);
+    if (!c) return;
+    const d = image.data;
+    d.fill(0);
+    const now = wetSand(t);
     for (let k = 0; k < band.sand.length; k++) {
-      if (band.sandDist[k]! > 1 + pull * 3) continue;
-      const o = band.sand[k]! * 4;
-      d[o] = 120;
-      d[o + 1] = 110;
-      d[o + 2] = 80;
-      d[o + 3] = 70;
+      const edge = (now.reach - band.sandDist[k]!) / band.cell + 0.5;
+      if (edge <= 0) continue;
+      const i = band.sand[k]!;
+      const o = (((i / band.w) | 0) - box.gy0) * w + ((i % band.w) - box.gx0);
+      d[o * 4] = 120;
+      d[o * 4 + 1] = 110;
+      d[o * 4 + 2] = 80;
+      d[o * 4 + 3] = Math.min(1, edge) * now.alpha * 255;
     }
-    // The open sea glints.
-    for (let k = 0; k < band.glints.length; k++) {
-      const a = Math.max(0, Math.sin(t * 1.5 + band.glintPh[k]!)) ** 8;
-      if (a <= 0.05) continue;
-      const o = band.glints[k]! * 4;
-      d[o] = 255;
-      d[o + 1] = 255;
-      d[o + 2] = 255;
-      d[o + 3] = a * 255;
-    }
-    c.putImageData(img, 0, 0);
+    c.putImageData(image, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(
-      this.canvas as CanvasImageSource,
-      model.x0 + band.gx0 * model.cell,
-      model.y0 + band.gy0 * model.cell,
-      band.w * model.cell,
-      band.h * model.cell,
+      canvas as CanvasImageSource,
+      band.x0 + box.gx0 * band.cell,
+      band.y0 + box.gy0 * band.cell,
+      w * band.cell,
+      h * band.cell,
     );
+  }
+
+  /**
+   * Keeps the coast only where the map is painted: everything drawn so far is
+   * cut to the reveal mask (its edge fades, as the paint does).
+   */
+  private clipToReveal(ctx: CanvasRenderingContext2D, reveal?: RevealSource): void {
+    const grid = reveal?.grid;
+    if (!grid) return;
+    if (!this.clip || this.clip.grid !== grid || this.clip.version !== reveal.version) {
+      // Its canvas and image are kept while the mask's size stays the same.
+      const same = this.clip?.grid.w === grid.w && this.clip.grid.h === grid.h;
+      const canvas = same ? this.clip!.canvas : canvasOf(grid.w, grid.h);
+      const c = canvas && ctxOf(canvas);
+      const image = same ? this.clip!.image : c?.createImageData(grid.w, grid.h);
+      if (!canvas || !c || !image) return;
+      for (let i = 0; i < grid.alpha.length; i++) image.data[i * 4 + 3] = grid.alpha[i]!;
+      c.putImageData(image, 0, 0);
+      this.clip = { canvas, image, version: reveal.version, grid };
+    }
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(
+      this.clip.canvas as CanvasImageSource,
+      grid.x0,
+      grid.y0,
+      grid.w * grid.cell,
+      grid.h * grid.cell,
+    );
+    ctx.restore();
   }
 }
 
@@ -112,15 +184,16 @@ export function paintWater(
   ctx: CanvasRenderingContext2D,
   model: WaterModel,
   frame: WaterFrame,
-  waves: WavePainter,
+  coast: CoastPainter,
+  reveal?: RevealSource,
 ): void {
   const { t, view } = frame;
   const inView = (x: number, y: number, pad: number) =>
     x > view.x0 - pad && x < view.x1 + pad && y > view.y0 - pad && y < view.y1 + pad;
   const every = frame.light ? 2 : 1;
 
-  // The ocean's waves, under everything else.
-  if (model.ocean) waves.draw(ctx, model, t);
+  // The Oregon Coast's waves, under everything else (and cut to the paint before the rest).
+  if (model.ocean) coast.draw(ctx, model.ocean, frame, reveal);
 
   // Wind ripples: short light arcs drifting east inside their body.
   ctx.lineCap = 'round';

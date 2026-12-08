@@ -9,14 +9,16 @@
  *   for the dashed lapping line.
  * - **Glints and ripples,** placed on open water, seeded so a section always
  *   looks the same.
- * - **The ocean's band** (the Oregon Coast): the water cells within reach of
- *   the waves, and the sand cells next to it that darken as a wave pulls back.
+ * - **The ocean's band** (the Oregon Coast; 55-medium-fixes-caps-and-the-shop.md,
+ *   section 1): built from the painted sea's own mask (`coast.ts`), not these
+ *   cells, so the surf follows the coast the player sees.
  *
  * Pure: nothing here draws.
  */
 import { MAP_STYLE, u } from '../../../config/mapStyle';
 import { nextFloat, seedRng } from '../../../engine/rng';
 import { LAND } from '../illustrated/land/model';
+import { buildCoast, seaFromGrid, type CoastBand, type SeaMask } from './coast';
 
 export interface WaterGrid {
   gw: number;
@@ -64,23 +66,6 @@ export interface WaterBody {
   maxY: number;
 }
 
-export interface OceanBand {
-  /** The band's box in cells (inclusive start, exclusive end). */
-  gx0: number;
-  gy0: number;
-  w: number;
-  h: number;
-  /** Water cells within reach of the waves: their index in the box, and their distance from the beach. */
-  wave: Int32Array;
-  waveDist: Int16Array;
-  /** Sand next to the ocean: index in the box, and how many cells from the water. */
-  sand: Int32Array;
-  sandDist: Int8Array;
-  /** Open-sea glints: index in the box. */
-  glints: Int32Array;
-  glintPh: Float32Array;
-}
-
 export interface Shore {
   pts: number[];
   body: number;
@@ -102,7 +87,8 @@ export interface WaterModel {
   ripples: Ripple[];
   /** Shorelines as flat [x, y, x, y, …] world-pixel lists, with their body and box. */
   shores: Shore[];
-  ocean?: OceanBand;
+  /** The Oregon Coast's surf, foam, wet sand and wavelets. */
+  ocean?: CoastBand;
   /** Still water (the Marshland's murky ponds): fewer glints and ripples, no lapping. */
   still: boolean;
 }
@@ -111,12 +97,18 @@ const N = MAP_STYLE.water;
 
 /**
  * Builds the water from a land grid. `ocean`: the palette has an ocean (the
- * Oregon Coast), and it's the body touching the land's west edge. `still`:
- * the Marshland's ponds.
+ * Oregon Coast), and it's the body touching the land's west edge. `sea`: the
+ * painted sea's mask, for the ocean's band (without it, the band comes from
+ * the grid's ocean cells). `still`: the Marshland's ponds.
  */
 export function buildWater(
   grid: WaterGrid,
-  { seed, ocean = false, still = false }: { seed: number; ocean?: boolean; still?: boolean },
+  {
+    seed,
+    ocean = false,
+    still = false,
+    sea,
+  }: { seed: number; ocean?: boolean; still?: boolean; sea?: SeaMask },
 ): WaterModel {
   const { gw, gh, type } = grid;
   const cell = grid.width / gw;
@@ -204,7 +196,7 @@ export function buildWater(
   const cellArea = (cell / u(1)) ** 2;
   const open = (i: number) => (dist[i] ?? -1) >= N.openCells;
   bodies.forEach((b, id) => {
-    if (b.ocean) return; // The ocean has its own glints in its band.
+    if (b.ocean) return; // The ocean has its own wavelets in its band.
     const share = (b.cells * cellArea) / N.refLakeArea;
     const g = Math.min(N.glints.max, Math.round(N.glints.perLake * share * amount));
     const r = Math.min(N.ripples.max, Math.round(N.ripples.perLake * share * amount));
@@ -253,7 +245,11 @@ export function buildWater(
     glints,
     ripples,
     shores: still ? [] : shorelines(grid, body),
-    ...(bodies.some((b) => b.ocean) ? { ocean: oceanBand(grid, body, dist, bodies, rnd) } : {}),
+    ...(ocean && (sea || bodies.some((b) => b.ocean))
+      ? {
+          ocean: buildCoast(sea ?? seaFromGrid(grid, (i) => bodies[body[i]!]?.ocean === true), rnd),
+        }
+      : {}),
     still,
   };
 }
@@ -379,89 +375,6 @@ export function shorelines(grid: WaterGrid, body: Int32Array): Shore[] {
     lines.push({ pts: smooth, body: id, box });
   }
   return lines;
-}
-
-/** The ocean's band: the water within reach of the waves, and the sand beside it. */
-function oceanBand(
-  grid: WaterGrid,
-  body: Int32Array,
-  dist: Int16Array,
-  bodies: readonly WaterBody[],
-  rnd: () => number,
-): OceanBand {
-  const { gw, gh, type } = grid;
-  const reach = N.waves.reachCells;
-  const sandReach = N.waves.sandCells;
-  const isOcean = (i: number) => (bodies[body[i]!]?.ocean ?? false) === true;
-  // The band's box: every ocean cell within reach, and the sand beside them.
-  let gx0 = gw;
-  let gx1 = 0;
-  let gy0 = gh;
-  let gy1 = 0;
-  for (let i = 0; i < gw * gh; i++) {
-    if (!isOcean(i) || dist[i]! > reach) continue;
-    const gx = i % gw;
-    const gy = (i / gw) | 0;
-    gx0 = Math.min(gx0, gx);
-    gx1 = Math.max(gx1, gx);
-    gy0 = Math.min(gy0, gy);
-    gy1 = Math.max(gy1, gy);
-  }
-  gx0 = Math.max(0, gx0 - 1);
-  gy0 = Math.max(0, gy0 - 1);
-  gx1 = Math.min(gw - 1, gx1 + sandReach + 1);
-  gy1 = Math.min(gh - 1, gy1 + 1);
-  const w = Math.max(1, gx1 - gx0 + 1);
-  const h = Math.max(1, gy1 - gy0 + 1);
-  const wave: number[] = [];
-  const waveDist: number[] = [];
-  const sand: number[] = [];
-  const sandDist: number[] = [];
-  const open: number[] = [];
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const gx = gx0 + x;
-      const gy = gy0 + y;
-      const i = gy * gw + gx;
-      const local = y * w + x;
-      if (isOcean(i)) {
-        if (dist[i]! <= reach) {
-          wave.push(local);
-          waveDist.push(dist[i]!);
-        }
-        if (dist[i]! >= reach / 2) open.push(local);
-        continue;
-      }
-      if (type[i] === LAND.water) continue;
-      // Sand beside the sea: the nearest ocean cell to the west, within reach.
-      for (let r = 1; r <= sandReach; r++) {
-        if (gx - r >= 0 && isOcean(i - r)) {
-          sand.push(local);
-          sandDist.push(r);
-          break;
-        }
-      }
-    }
-  }
-  const count = Math.min(N.waves.glints, open.length);
-  const glints = new Int32Array(count);
-  const glintPh = new Float32Array(count);
-  for (let k = 0; k < count; k++) {
-    glints[k] = open[Math.floor(rnd() * open.length)]!;
-    glintPh[k] = rnd() * Math.PI * 2;
-  }
-  return {
-    gx0,
-    gy0,
-    w,
-    h,
-    wave: Int32Array.from(wave),
-    waveDist: Int16Array.from(waveDist),
-    sand: Int32Array.from(sand),
-    sandDist: Int8Array.from(sandDist),
-    glints,
-    glintPh,
-  };
 }
 
 /**

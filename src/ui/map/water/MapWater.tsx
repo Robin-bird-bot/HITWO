@@ -12,7 +12,7 @@ import { MAP_STYLE } from '../../../config/mapStyle';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../../stage/fitStage';
 import { stageToWorld, type Camera } from '../mapLayout';
 import type { WaterModel } from './model';
-import { paintWater, WavePainter } from './paint';
+import { CoastPainter, paintWater, type RevealSource } from './paint';
 import styles from '../MapView.module.css';
 
 const W = STAGE_WIDTH;
@@ -26,14 +26,24 @@ export interface MapWaterProps {
   wind: boolean;
   /** A window covers the map: hold still. */
   paused?: boolean;
+  /** The land's reveal mask: the Oregon Coast's waves show only where the map is painted. */
+  reveal?: RevealSource;
   camera: Camera;
 }
 
-export function MapWater({ model, level, reduced, wind, paused = false, camera }: MapWaterProps) {
+export function MapWater({
+  model,
+  level,
+  reduced,
+  wind,
+  paused = false,
+  reveal,
+  camera,
+}: MapWaterProps) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const latest = useRef({ model, level, wind, camera });
+  const latest = useRef({ model, level, wind, camera, reveal });
   useEffect(() => {
-    latest.current = { model, level, wind, camera };
+    latest.current = { model, level, wind, camera, reveal };
   });
   const off = level === 'off' || reduced;
 
@@ -42,7 +52,7 @@ export function MapWater({ model, level, reduced, wind, paused = false, camera }
     const canvas = ref.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
-    const waves = new WavePainter();
+    const coast = new CoastPainter();
     const start = performance.now();
     const step = 1000 / MAP_STYLE.water.fps;
     let last = 0;
@@ -51,7 +61,7 @@ export function MapWater({ model, level, reduced, wind, paused = false, camera }
       frame = requestAnimationFrame(tick);
       if (document.hidden || now - last < step) return;
       last = now;
-      const { model: m, level: lv, wind: wd, camera: cam } = latest.current;
+      const { model: m, level: lv, wind: wd, camera: cam, reveal: rv } = latest.current;
       const at = stageToWorld(cam, { x: 0, y: 0 });
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, W, H);
@@ -65,7 +75,8 @@ export function MapWater({ model, level, reduced, wind, paused = false, camera }
           wind: wd,
           view: { x0: at.x, y0: at.y, x1: at.x + W / cam.zoom, y1: at.y + H / cam.zoom },
         },
-        waves,
+        coast,
+        rv,
       );
     };
     frame = requestAnimationFrame(tick);
