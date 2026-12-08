@@ -1,6 +1,6 @@
 # Sound
 
-Every sound the game needs: where it plays, what it sounds like, and whether it's made. **421 sounds** (506 files, counting variations): **384 made**, **10 placeholders** (made, but a real recording would be better), **22 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
+Every sound the game needs: where it plays, what it sounds like, and whether it's made. **422 sounds** (506 files, counting variations): **384 made**, **10 placeholders** (made, but a real recording would be better), **23 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
 
 ## How the sound works
 - **Two families, like the art.** The trail side (menus, cards, the map) sounds organic: wood clicks, marimba, kalimba, paper, cloth. The TrailMate side (items, the packing machine, minigames) uses soft device bleeps.
@@ -554,3 +554,9 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `packing.rows` | Packing: rows and jackpots. | Already made in code for both looks: chime, win, fanfare, drum. | In code |
 | `packing.second` | Packing: Second Wind and misses. | Already made in code for both looks: whoosh, sad. | In code |
 | `packing.trailmate` | Packing: TrailMate only. | Already made in code for both looks: crtOn, zap, modem, boot, sweep. | In code |
+
+### Trading Post
+
+| Sound | When it plays | What it sounds like | Status |
+| --- | --- | --- | --- |
+| `shop.whirr` | **The vending machine:** after BUY, while the coil turns and the item drops (about 0.8 s). The thunk as it lands is `ui.crateDrop`; a key landing in the wallet is `infoboard.clink`. | A small electric motor whirring, with a wire coil creaking round once. | **Needs a recording** |

@@ -37,7 +37,7 @@ Screen: select. Setup: `select`.
 
 **Step 1**
 
-1. Every hiker is here. 6 are open from the start.
+1. Every hiker is here. 10 are open from the start.
    - Highlights: `hiker-list`
    - Waits for: NEXT
 2. ORDER sorts the list. GROUP BY puts the hikers in rows: by class, morale type, species, difficulty or family. SHOW LOCKED shows or hides the hikers you can’t pick yet.
@@ -100,7 +100,7 @@ Screen: select. Setup: `select`.
 1. A dark card with a padlock is a Locked hiker: a key opens them on this pass. A WIP hiker isn’t finished yet and can’t be picked.
    - Highlights: `hiker-list`
    - Waits for: NEXT
-2. Press KEYS, click a Locked hiker, then press UNLOCK. Keys are unlimited for now.
+2. Press KEYS, click a Locked hiker, then press UNLOCK. Keys are free here; on your pass they come from the Trading Post.
    - Highlights: `keys-button`, `hiker-list`, `unlock-ask` (arrow)
    - Waits for: on screen: `unlock`
 3. That hiker can join your party now. Hikers unlocked in the tutorial aren’t kept.

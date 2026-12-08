@@ -56,7 +56,8 @@ import {
 } from 'react';
 import { BALANCE } from '../../config/balance';
 import { PARTY_COLORS } from '../../content/partyColors';
-import { lockOf, type HikerLock } from '../../content/hikerLocks';
+import { keyCost, lockOf, type HikerLock } from '../../content/hikerLocks';
+import type { KeyKind } from '../../content/packs';
 import { ROSTER, ROSTER_BY_ID } from '../../content/roster';
 import { useDeviceSetting } from '../app/deviceSetting';
 import { useReducedMotion } from '../app/useReducedMotion';
@@ -71,6 +72,7 @@ import { PathsContext } from '../hikers/pathsContext';
 import { Icon } from '../icons/Icon';
 import { Glyph } from '../trails/classGlyphs';
 import { CLASS_GLYPHS, MORALE_GLYPHS } from '../trails/glyphPaths';
+import { Key } from '../parchment/Key';
 import { ParchConfirm } from '../parchment/ParchWindow';
 import { PreviewLayer } from '../preview/PreviewLayer';
 import { useStage } from '../stage/StageContext';
@@ -79,6 +81,16 @@ import { emitTut } from '../tutorial/bus';
 import { EMPTY_BUILDS, noneFit, pickTeam, type Lineup, type TeamBuilds } from './teamBuilder';
 import { TeamBuilderWindow } from './TeamBuilderWindow';
 import styles from './HikerSelect.module.css';
+import {
+  CANCEL,
+  GO_TO_SHOP,
+  keysLabel,
+  needKeys,
+  UNLOCK,
+  unlockFor,
+  unlockFree,
+  USE_PRISM_KEY,
+} from './keyWords';
 import { turnSideAt, type TurnSide } from './liftSides';
 import {
   add,
@@ -135,17 +147,25 @@ export interface Selection {
   starts: Starts;
 }
 
-/** What Hiker Select needs from the pass: its unlocks, dev mode, and a way to unlock (49, section 3). */
+/**
+ * What Hiker Select needs from the pass: its unlocks, dev mode, its keys and
+ * a way to unlock (49, section 3; 55-medium-fixes-caps-and-the-shop.md,
+ * section 12).
+ */
 export interface Keys {
   /** The Locked hikers this pass has opened. */
   unlocked: readonly string[];
   /** Dev mode (`?debug`): every Locked hiker is open. */
   dev: boolean;
-  /** A key opened this hiker. */
-  onUnlock(id: string): void;
+  /** The pass's golden and prismatic keys; null when keys are free (the tutorial). */
+  wallet: Readonly<Record<KeyKind, number>> | null;
+  /** Keys opened this hiker: golden keys or a prismatic one (null: free). */
+  onUnlock(id: string, key: KeyKind | null): void;
+  /** GO TO THE SHOP, when the pass hasn't enough keys: the party so far comes back after. */
+  onShop?(selection: Selection): void;
 }
 
-const NO_KEYS: Keys = { unlocked: [], dev: false, onUnlock: () => undefined };
+const NO_KEYS: Keys = { unlocked: [], dev: false, wallet: null, onUnlock: () => undefined };
 
 /** The Team Builder's CUSTOM lineups, kept on the pass (49, section 4.2). */
 export interface Team {
@@ -191,6 +211,58 @@ function KeyIcon({ size = 16 }: { size?: number }) {
       <circle cx="7" cy="12" r="4.5" fill="none" stroke="currentColor" strokeWidth="2.5" />
       <path d="M11 12h11M18 12v4M21 12v3" stroke="currentColor" strokeWidth="2.5" fill="none" />
     </svg>
+  );
+}
+
+/**
+ * Unlocking a Locked hiker (55, section 12): "Unlock {name} for {n} golden
+ * keys?" with UNLOCK, and USE A PRISMATIC KEY when the pass has one. Without
+ * enough golden keys it says how many more, and offers GO TO THE SHOP. Free
+ * keys (the tutorial) just ask.
+ */
+function UnlockAsk({
+  hikerId,
+  wallet,
+  onUnlock,
+  onShop,
+  onCancel,
+}: {
+  hikerId: string;
+  wallet: Readonly<Record<KeyKind, number>> | null;
+  onUnlock(key: KeyKind | null): void;
+  onShop?(): void;
+  onCancel(): void;
+}) {
+  const name = nameOf(hikerId);
+  if (!wallet) {
+    return (
+      <ParchConfirm
+        title={unlockFree(name)}
+        confirmLabel={UNLOCK}
+        cancelLabel={CANCEL}
+        tut="unlock-ask"
+        confirmColor="#2E7D6B"
+        onConfirm={() => onUnlock(null)}
+        onCancel={onCancel}
+      />
+    );
+  }
+  const n = keyCost(hikerId);
+  const short = Math.max(0, n - wallet.gold);
+  const prism =
+    wallet.prism > 0 ? { label: USE_PRISM_KEY, onPick: () => onUnlock('prism') } : undefined;
+  return (
+    <ParchConfirm
+      title={unlockFor(name, n)}
+      {...(short > 0 ? { message: needKeys(short) } : {})}
+      confirmLabel={short > 0 ? GO_TO_SHOP : UNLOCK}
+      cancelLabel={CANCEL}
+      tut="unlock-ask"
+      confirmColor={short > 0 ? '#B8860B' : '#2E7D6B'}
+      {...(prism ? { more: prism } : {})}
+      onConfirm={() => (short > 0 ? (onShop ?? onCancel)() : onUnlock('gold'))}
+      onCancel={onCancel}
+    />
   );
 }
 
@@ -240,7 +312,7 @@ function SelectScreen({
   onStart(hikers: HikerSetup[], selection: Selection): void;
   onBack(): void;
 }) {
-  const { unlocked, dev, onUnlock } = keys;
+  const { unlocked, dev, wallet, onUnlock, onShop } = keys;
   const lock = useCallback((id: string) => lockOf(id, unlocked, dev), [unlocked, dev]);
   const isOpen = useCallback((id: string) => lock(id) === 'open', [lock]);
   // A remembered party (TRY AGAIN) keeps only hikers this pass can pick.
@@ -324,12 +396,12 @@ function SelectScreen({
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [keyMode, asking]);
-  const unlockNow = (id: string) => {
+  const unlockNow = (id: string, key: KeyKind | null) => {
     setAsking(null);
     setKeyMode(false);
     sfx('ui.unlock');
     const done = () => {
-      onUnlock(id);
+      onUnlock(id, key);
       emitTut('unlock', id);
       setUnlocking(null);
       setJoined((j) => ({ text: `${nameOf(id)} has joined your hikers!`, n: (j?.n ?? 0) + 1 }));
@@ -538,22 +610,35 @@ function SelectScreen({
               type="button"
               className={styles.keys}
               aria-pressed={keyMode}
-              aria-label="Keys: infinite. Pick a locked hiker to unlock."
+              aria-label={keysLabel(dev ? null : wallet)}
               data-keys
               data-tut="keys-button"
               onClick={() => setKeyMode((k) => !k)}
             >
               <KeyIcon />
               KEYS
-              {/* ∞: Edit Undo has no ∞, so it's drawn. */}
-              <svg className={styles.infinity} viewBox="0 0 26 12" aria-hidden="true">
-                <path
-                  d="M7 2.2a3.8 3.8 0 1 0 0 7.6c3.2 0 8.8-7.6 12-7.6a3.8 3.8 0 1 1 0 7.6c-3.2 0-8.8-7.6-12-7.6z"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.4"
-                />
-              </svg>
+              {dev || !wallet ? (
+                /* ∞: Edit Undo has no ∞, so it's drawn. */
+                <svg className={styles.infinity} viewBox="0 0 26 12" aria-hidden="true">
+                  <path
+                    d="M7 2.2a3.8 3.8 0 1 0 0 7.6c3.2 0 8.8-7.6 12-7.6a3.8 3.8 0 1 1 0 7.6c-3.2 0-8.8-7.6-12-7.6z"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                  />
+                </svg>
+              ) : (
+                <span className={styles.keyCounts} aria-hidden="true">
+                  <span data-key-count="gold">
+                    <Key kind="gold" size={22} />
+                    {wallet.gold}
+                  </span>
+                  <span data-key-count="prism">
+                    <Key kind="prism" size={22} />
+                    {wallet.prism}
+                  </span>
+                </span>
+              )}
             </button>
           </>
           <button
@@ -735,13 +820,11 @@ function SelectScreen({
           />
         )}
         {asking && (
-          <ParchConfirm
-            title={`Use a key to unlock ${nameOf(asking)}?`}
-            confirmLabel="UNLOCK"
-            cancelLabel="CANCEL"
-            tut="unlock-ask"
-            confirmColor="#2E7D6B"
-            onConfirm={() => unlockNow(asking)}
+          <UnlockAsk
+            hikerId={asking}
+            wallet={dev ? null : wallet}
+            onUnlock={(key) => unlockNow(asking, key)}
+            {...(onShop ? { onShop: () => onShop({ party, starts }) } : {})}
             onCancel={() => setAsking(null)}
           />
         )}

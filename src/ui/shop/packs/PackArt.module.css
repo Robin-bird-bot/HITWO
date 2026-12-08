@@ -1,0 +1,138 @@
+/* The machine's items (55, sections 11.4 and 11.5). */
+
+.pack {
+  position: relative;
+  display: block;
+  flex: none;
+}
+
+.pack > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Wyatt's art, clipped to the pouch's silhouette (a white-on-black mask). */
+.art {
+  mask-mode: luminance;
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+
+/* The stand-in's two overlays, so the print bends and shines with the foil. */
+.shade {
+  mix-blend-mode: soft-light;
+  opacity: 0.95;
+}
+
+.spec {
+  mix-blend-mode: screen;
+  opacity: 0.5;
+}
+
+.standName {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 36%;
+  text-align: center;
+  font: 400 1em/1 var(--font-slab);
+  color: #fff6e4;
+  -webkit-text-stroke: 0.12em #2b2520;
+  paint-order: stroke fill;
+  overflow-wrap: anywhere;
+}
+
+/* The Booster Set: two packs fanned, the back one darker. */
+.set {
+  position: relative;
+  display: block;
+  flex: none;
+}
+
+.setBack,
+.setFront {
+  position: absolute;
+  top: 0;
+}
+
+.setBack {
+  left: 0;
+  rotate: -8deg;
+  filter: brightness(0.78);
+}
+
+.setFront {
+  top: 2%;
+  rotate: 5deg;
+}
+
+.box {
+  display: block;
+  flex: none;
+  user-select: none;
+}
+
+/* A key on a hang card under a clear bubble. */
+.keyCard {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  border-radius: 0.6em;
+  background: linear-gradient(160deg, #fff6e4, #e9d9b6);
+  border: 0.22em solid #2b2520;
+}
+
+.keyCard[data-prism] {
+  background: linear-gradient(160deg, #ffe3f2, #fff3c9 30%, #dcf9e8 55%, #dcefff 78%, #ece0ff);
+}
+
+.hole {
+  margin-top: 0.5em;
+  width: 2.2em;
+  height: 0.7em;
+  border-radius: 1em;
+  background: #2b2520;
+  opacity: 0.85;
+}
+
+.keyTitle {
+  margin-top: 0.4em;
+  max-width: 6em;
+  text-align: center;
+  font: 400 1.05em/1 var(--font-slab);
+  color: #2b2520;
+}
+
+.bubble {
+  margin-top: 0.4em;
+  width: 7.6em;
+  height: 6em;
+  border-radius: 1.4em;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(
+    circle at 35% 25%,
+    rgba(255, 255, 255, 0.9),
+    rgba(255, 255, 255, 0.25) 40%,
+    rgba(255, 255, 255, 0.1)
+  );
+  box-shadow:
+    inset 0 0 0 0.15em rgba(43, 37, 32, 0.35),
+    inset 0 -0.4em 0.8em rgba(0, 0, 0, 0.08);
+}
+
+.keyFoot {
+  margin-top: auto;
+  margin-bottom: 0.6em;
+  font: 400 0.6em var(--font-pixel);
+  letter-spacing: 0.1em;
+  color: #6e5a44;
+  white-space: nowrap;
+}

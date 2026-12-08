@@ -174,21 +174,84 @@ export const BALANCE = {
   },
 
   /**
-   * Character Keys (49-tutorial-gallery-and-rewards.md, section 3): the six
-   * open from the start; every other hiker with Skill Trails is Locked until
-   * a key opens them on that pass. Keys are infinite until the Shop sells them.
+   * Character Keys (49-tutorial-gallery-and-rewards.md, section 3; 55,
+   * section 12): the ten starters are open from the start; every other hiker
+   * with Skill Trails is Locked until keys open them on that pass.
+   *
+   * - **Golden keys:** a hiker takes `cost[id]` of them (`fallback` when not
+   *   listed); every variant takes `variant` and every Holiday hiker
+   *   `holiday`. The number is also the hiker's rarity in packs (1 Common,
+   *   2 Rare, 3 Epic, 4 Legendary).
+   * - **A prismatic key** opens anyone on its own.
+   * - **Prices** in the machine: a golden key for golden caps, a prismatic
+   *   key for prismatic caps.
+   *
+   * TODO(wyatt): the ten open from the start (Claude's reading of 55's "the
+   * ten starters"), [2], and the prices [50] and [8]. Kai Common, and Melissa
+   * and Loki Rare, are Claude's calls (55, section 12).
    */
   keys: {
-    openFromStart: ['mom', 'wyatt', 'finn', 'ellie', 'gdog', 'grandpaWink'] as readonly string[],
-    infinite: true,
+    openFromStart: [
+      'mom',
+      'wyatt',
+      'finn',
+      'ellie',
+      'gdog',
+      'grandpaWink',
+      'cody',
+      'grandpaSherman',
+      'pearl',
+      'brutus',
+    ] as readonly string[],
+    cost: {
+      duke: 1,
+      scarlet: 1,
+      hershal: 1,
+      sinjon: 1,
+      kai: 1,
+      coco: 1,
+      muffin: 1,
+      bossGracie: 3,
+      pepper: 4,
+      goldie: 4,
+    } as Readonly<Record<string, number>>,
+    fallback: 2,
+    variant: 3,
+    holiday: 4,
+    price: { gold: { gold: 50 }, prism: { prism: 8 } },
   },
 
   /**
-   * Hiker packs (55-medium-fixes-caps-and-the-shop.md, section 13). Each hiker
-   * repeats at most `repeats` times on a pass (13.4); after that they're
-   * complete and leave the packs. TODO(wyatt): [3].
+   * Hiker packs (55-medium-fixes-caps-and-the-shop.md, sections 11 to 13).
+   * - **Prices** in the machine (11.2), in golden caps, prismatic caps or either.
+   * - **Odds** per card by rarity, in % (13.2); the Lucky Pack's lean rarer.
+   * - **A type** (a class, family or difficulty) is offered only with at
+   *   least `minType` hikers in the pool (13.3).
+   * - Each hiker repeats at most `repeats` times on a pass (13.4); after that
+   *   they're complete and leave the packs.
+   *
+   * TODO(wyatt): every price, the odds [55] [30] [12] [3] and the Lucky
+   * Pack's [35] [35] [22] [8], [2] and [3].
    */
   packs: {
+    price: {
+      randomHiker: { gold: 30 },
+      randomClass: { gold: 30 },
+      randomFamily: { gold: 30 },
+      randomDifficulty: { gold: 30 },
+      variant: { gold: 75, prism: 6 },
+      choiceClass: { gold: 45 },
+      choiceFamily: { gold: 45 },
+      choiceDifficulty: { gold: 45 },
+      mega: { gold: 40 },
+      mini: { gold: 45 },
+      lucky: { gold: 45 },
+      boosterSet: { gold: 55 },
+      boosterBox: { gold: 80, prism: 6 },
+    },
+    odds: { common: 55, rare: 30, epic: 12, legendary: 3 },
+    luckyOdds: { common: 35, rare: 35, epic: 22, legendary: 8 },
+    minType: 2,
     repeats: 3,
   },
 
@@ -9197,6 +9260,24 @@ export const BALANCE = {
         red: { deep: '#24060E', mid: '#5E1426', high: '#B4344C' },
         seams: '#E9B44C',
         openDim: 0.55,
+      },
+      /**
+       * The vending machine (55, section 11.1 and 11.3), in stage pixels and
+       * seconds: a shelf row's height, a pack's height in it, how far the
+       * picked item lifts, and how long the coil turns before the item drops.
+       * TODO(wyatt): [162], [118], [10], [0.8].
+       * Then (Claude's numbers): how long it falls, how long a bought key sits
+       * in the tray before it flies to the wallet, and a pack's length lying
+       * in the tray.
+       */
+      machine: {
+        rowPx: 162,
+        packPx: 118,
+        liftPx: 10,
+        coilSec: 0.8,
+        fallSec: 0.45,
+        keyWaitSec: 0.3,
+        trayPackPx: 82,
       },
     },
     selectBackground: {

@@ -1,6 +1,6 @@
 /**
  * Locked hikers, Character Keys and WIP (49-tutorial-gallery-and-rewards.md,
- * section 3): the open six, WIP worked out from the trees, a key only opens
+ * section 3; 55, section 12): the open ten, WIP worked out from the trees, a key only opens
  * Locked hikers, unlocks per pass, dev mode, and RANDOM picking only open
  * hikers; and Hiker Select drawing it.
  */
@@ -8,6 +8,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
+import { addKey } from '../../store/packs';
 import { createPassStore } from '../../store/passStore';
 import { memoryStorage } from '../../store/test/memoryStorage';
 import { HikerSelect } from './HikerSelect';
@@ -22,7 +23,7 @@ const withLock = (l: string, unlocked: string[] = [], dev = false) =>
   ROSTER.filter((h) => lockOf(h.id, unlocked, dev) === l).map((h) => h.id);
 
 describe('who’s locked (3.1)', () => {
-  it('the six are open from the start', () => {
+  it('the ten starters are open from the start (55, section 12)', () => {
     expect(BALANCE.keys.openFromStart).toEqual([
       'mom',
       'wyatt',
@@ -30,17 +31,23 @@ describe('who’s locked (3.1)', () => {
       'ellie',
       'gdog',
       'grandpaWink',
+      'cody',
+      'grandpaSherman',
+      'pearl',
+      'brutus',
     ]);
     expect(names(withLock('open'))).toEqual(
-      ['Ellie', 'Finn', 'Gdog', 'Grandpa Wink', 'Mom', 'Wyatt'].sort(),
+      [
+        ...['Ellie', 'Finn', 'Gdog', 'Grandpa Wink', 'Mom', 'Wyatt'],
+        ...['Cody', 'Grandpa Sherman', 'Pearl', 'Brutus'],
+      ].sort(),
     );
-    expect(BALANCE.keys.infinite).toBe(true);
   });
 
-  it('every other hiker with Skill Trails is Locked: the spec’s 21, and Muffin (52, section 8)', () => {
+  it('every other hiker with Skill Trails is Locked: the spec’s 18 (55, section 13.3)', () => {
     expect(names(withLock('locked'))).toEqual(
       [
-        ...['Cody', 'Grandpa Sherman', 'Pearl', 'Brutus', 'Duke', 'Scarlet', 'Hershal'],
+        ...['Duke', 'Scarlet', 'Hershal'],
         ...['Sinjon', 'Kai', 'Boss & Gracie', 'Loki', 'Coco', 'Catie', 'Melissa', 'Erin'],
         ...['Jackson', 'Anni', 'Ben', 'Madeline', 'Agility Finn', 'Nosework Ellie'],
         'Muffin',
@@ -63,13 +70,14 @@ describe('who’s locked (3.1)', () => {
   });
 
   it('a key only opens a Locked hiker', () => {
-    expect(canUnlock('cody', [], false)).toBe(true);
+    expect(canUnlock('duke', [], false)).toBe(true);
     expect(canUnlock('mom', [], false)).toBe(false);
+    expect(canUnlock('cody', [], false)).toBe(false);
     expect(canUnlock('pepper', [], false)).toBe(false);
-    expect(canUnlock('cody', ['cody'], false)).toBe(false);
+    expect(canUnlock('duke', ['duke'], false)).toBe(false);
     // An unlocked WIP id does nothing.
     expect(lockOf('pepper', ['pepper'], false)).toBe('wip');
-    expect(lockOf('cody', ['cody'], false)).toBe('open');
+    expect(lockOf('duke', ['duke'], false)).toBe('open');
   });
 
   it('a pass’s favorite can be any hiker who isn’t WIP', () => {
@@ -91,20 +99,23 @@ describe('unlocks are kept per pass (3.1)', () => {
     const a = passes.make({ name: 'Wyatt', color: 'blue', favorite: 'finn' });
     const b = passes.make({ name: 'Mom', color: 'gold', favorite: 'mom' });
     if (!a.ok || !b.ok) throw new Error('pass');
-    passes.unlockHiker(a.pass.id, 'cody');
-    passes.unlockHiker(a.pass.id, 'cody');
+    // The welcome gift buys a golden key; Duke takes 1.
+    passes.spend(a.pass.id, { kind: 'gold', n: 50 }, (p) => addKey(p, 'gold'));
+    expect(passes.unlockHiker(a.pass.id, 'duke', 'gold')).toBe(true);
+    expect(passes.unlockHiker(a.pass.id, 'duke', 'gold')).toBe(true);
     const list = passes.getSnapshot().list.passes;
-    expect(list.find((p) => p.id === a.pass.id)!.record.unlocked).toEqual(['cody']);
+    expect(list.find((p) => p.id === a.pass.id)!.record.unlocked).toEqual(['duke']);
+    expect(list.find((p) => p.id === a.pass.id)!.keys.gold).toBe(0);
     expect(list.find((p) => p.id === b.pass.id)!.record.unlocked).toEqual([]);
     // Read back from storage.
     const again = createPassStore({ storage, now: () => '', rand: () => 0.5 });
     const saved = again.getSnapshot().list.passes.find((p) => p.id === a.pass.id)!;
-    expect(saved.record.unlocked).toEqual(['cody']);
+    expect(saved.record.unlocked).toEqual(['duke']);
   });
 });
 
 describe('picking (3.1)', () => {
-  const isOpen = (id: string) => lockOf(id, ['cody'], false) === 'open';
+  const isOpen = (id: string) => lockOf(id, ['duke'], false) === 'open';
 
   it('RANDOM picks only open hikers', () => {
     for (let i = 0; i < 40; i++) {
@@ -117,9 +128,9 @@ describe('picking (3.1)', () => {
   });
 
   it('a Locked or WIP hiker can’t go in a spot; an unlocked one can', () => {
-    expect(canPlace(EMPTY_PARTY, 'pearl', 0, isOpen)).toBe(false);
+    expect(canPlace(EMPTY_PARTY, 'scarlet', 0, isOpen)).toBe(false);
     expect(canPlace(EMPTY_PARTY, 'pepper', 0, isOpen)).toBe(false);
-    expect(canPlace(EMPTY_PARTY, 'cody', 0, isOpen)).toBe(true);
+    expect(canPlace(EMPTY_PARTY, 'duke', 0, isOpen)).toBe(true);
     expect(canPlace(EMPTY_PARTY, 'mom', 0, isOpen)).toBe(true);
   });
 });
@@ -128,7 +139,7 @@ describe('Hiker Select (3.2, 3.3)', () => {
   const screen = (unlocked: string[] = [], remembered?: { party: (string | null)[] }) =>
     renderToStaticMarkup(
       createElement(HikerSelect, {
-        keys: { unlocked, dev: false, onUnlock: () => {} },
+        keys: { unlocked, dev: false, wallet: null, onUnlock: () => {} },
         ...(remembered ? { remembered: { party: remembered.party, starts: {} } } : {}),
         onStart: () => {},
         onBack: () => {},
@@ -152,15 +163,15 @@ describe('Hiker Select (3.2, 3.3)', () => {
       'title="Work in progress: this hiker’s Skill Trails aren’t in the game yet."',
     );
     expect(html).toContain('>WIP</span>');
-    expect(html).toContain('6 to pick from');
+    expect(html).toContain('10 to pick from');
   });
 
   it('an unlocked hiker is open on that pass', () => {
-    expect(screen(['cody'])).toContain('7 to pick from');
+    expect(screen(['duke'])).toContain('11 to pick from');
   });
 
   it('a remembered party keeps only hikers this pass can pick', () => {
-    const html = screen([], { party: ['mom', 'cody', null, null] });
+    const html = screen([], { party: ['mom', 'duke', null, null] });
     expect(html).toContain('aria-label="Hiker 2: empty"');
     expect(html).not.toContain('aria-label="Hiker 1: empty"');
   });

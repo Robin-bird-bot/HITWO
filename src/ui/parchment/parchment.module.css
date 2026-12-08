@@ -208,6 +208,11 @@
   margin: 14px 0 22px;
 }
 
+/* No message: the buttons still keep clear of the title. */
+.confirm .title + .row {
+  margin-top: 22px;
+}
+
 .row {
   position: relative;
   display: flex;

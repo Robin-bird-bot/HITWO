@@ -69,8 +69,11 @@ describe('picking a team (section 4.3)', () => {
   });
 
   it('solves it as a matching: Leader goes to Finn when only Wink is a Smith', () => {
+    // The first six starters: Finn and Wink are their only Leaders.
+    const six = (id: string) =>
+      ['mom', 'wyatt', 'finn', 'ellie', 'gdog', 'grandpaWink'].includes(id);
     for (let seed = 1; seed <= 60; seed++) {
-      const { party, missing } = pickTeam(['leader', 'smith', null, null], starter, seeded(seed));
+      const { party, missing } = pickTeam(['leader', 'smith', null, null], six, seeded(seed));
       expect(missing).toEqual([]);
       expect(party[0]).toBe('finn');
       expect(party[1]).toBe('grandpaWink');

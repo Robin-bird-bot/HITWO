@@ -1,0 +1,476 @@
+/**
+ * The vending machine and keys (55-medium-fixes-caps-and-the-shop.md,
+ * sections 11, 12 and 23): each slot's item and price, picking by click,
+ * keypad and arrows, a picked-type pack waiting for its type, the confirm,
+ * buying through the pass store, the tray kept across a reload, and what each
+ * Locked hiker takes in keys.
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../../../config/balance';
+import { keyCost, rarityOf } from '../../../content/hikerLocks';
+import {
+  MACHINE,
+  PACKS,
+  RANDOM_PACKS,
+  keyOf,
+  slotCode,
+  type ItemId,
+  type PackId,
+} from '../../../content/packs';
+import { ROSTER } from '../../../content/roster';
+import {
+  addKey,
+  addUnopened,
+  holdsAll,
+  machinePrice,
+  packPool,
+  poolFor,
+  soldOut,
+  typeChoices,
+  unlockWithKeys,
+} from '../../../store/packs';
+import { emptyPassList, makePass, type TrailPass } from '../../../store/passes';
+import { createPassStore } from '../../../store/passStore';
+import { costsOf } from '../../../store/shop';
+import { memoryStorage } from '../../../store/test/memoryStorage';
+import { BuyConfirm } from '../BuyConfirm';
+import { ShopContext, type Purchase } from '../shopContext';
+import { shopApiFor } from '../test/shopApi';
+import { MachineScreen } from './MachineScreen';
+import { arrow, buyBlock, itemAt, press, type Keypad } from './machineNav';
+import { drawLine, kindLine, thingName } from './machineWords';
+import { VendingMachine } from './VendingMachine';
+
+const NOW = '2026-12-08T15:00:00.000Z';
+const INPUT = { name: 'Claude', color: 'blue', favorite: 'finn' } as const;
+
+function newPass(over: Partial<TrailPass> = {}): TrailPass {
+  const made = makePass(emptyPassList(), INPUT, { now: NOW, rand: () => 0.3 });
+  if (!made.ok) throw new Error('no pass');
+  return { ...made.pass, ...over };
+}
+
+const inShop = (pass: TrailPass, node: ReturnType<typeof createElement>, asking?: Purchase) =>
+  renderToStaticMarkup(
+    createElement(
+      ShopContext.Provider,
+      { value: shopApiFor(pass, { asking: asking ?? null }) },
+      node,
+    ),
+  );
+
+/** Every hiker packs can hold has used up their repeats. */
+const allRepeated = (): Record<string, number> =>
+  Object.fromEntries(ROSTER.map((h) => [h.id, BALANCE.packs.repeats]));
+
+describe('55 §11.2: what’s in the machine', () => {
+  const TABLE: [string, ItemId, number | null, number | null][] = [
+    ['A1', 'randomHiker', 30, null],
+    ['A2', 'randomClass', 30, null],
+    ['A3', 'randomFamily', 30, null],
+    ['A4', 'randomDifficulty', 30, null],
+    ['A5', 'variant', 75, 6],
+    ['B1', 'choiceClass', 45, null],
+    ['B2', 'choiceFamily', 45, null],
+    ['B3', 'choiceDifficulty', 45, null],
+    ['B4', 'mega', 40, null],
+    ['B5', 'mini', 45, null],
+    ['C1', 'lucky', 45, null],
+    ['C2', 'boosterSet', 55, null],
+    ['C3', 'boosterBox', 80, 6],
+    ['C4', 'goldKey', 50, null],
+    ['C5', 'prismKey', null, 8],
+  ];
+
+  it('has each slot’s item and price', () => {
+    for (const [code, item, gold, prism] of TABLE) {
+      const row = code.charCodeAt(0) - 65;
+      const col = Number(code[1]) - 1;
+      expect(slotCode(row, col)).toBe(code);
+      expect(itemAt(MACHINE, { row, col })).toBe(item);
+      const costs = costsOf(machinePrice(item));
+      expect(costs.find((c) => c.kind === 'gold')?.n ?? null).toBe(gold);
+      expect(costs.find((c) => c.kind === 'prism')?.n ?? null).toBe(prism);
+    }
+    expect(MACHINE.flat()).toHaveLength(15);
+  });
+
+  it('shows every slot with its code and price tag, and the tray says PUSH', () => {
+    const html = inShop(newPass(), createElement(VendingMachine));
+    for (const [code, item] of TABLE) {
+      expect(html).toContain(`data-slot="${code}"`);
+      expect(html).toContain(`data-item="${item}"`);
+    }
+    expect(html.match(/data-slot=/g)).toHaveLength(15);
+    expect(html).toContain('TRADING POST');
+    expect(html).toContain('HOW IT WORKS');
+    expect(html).toContain('PUSH');
+    expect(html).not.toContain('SOLD OUT');
+    // A1 is picked first: its screen, and the A and 1 keys lit.
+    expect(html).toContain('data-machine-screen="randomHiker"');
+    expect(html).toMatch(/data-on="true"[^>]*data-pad="A"/);
+    expect(html).toMatch(/data-on="true"[^>]*data-pad="1"/);
+  });
+
+  it('says what each item is on the screen', () => {
+    expect(kindLine('A1', 'randomHiker')).toBe('A1 · PACK');
+    expect(kindLine('C2', 'boosterSet')).toBe('C2 · SET');
+    expect(kindLine('C3', 'boosterBox')).toBe('C3 · BOX');
+    expect(kindLine('C4', 'goldKey')).toBe('C4 · KEY');
+    expect(drawLine('randomHiker')).toBe('DRAW 3 · CHOOSE 1');
+    expect(drawLine('mega')).toBe('DRAW 5 · CHOOSE 1');
+    expect(drawLine('mini')).toBe('DRAW 2 · CHOOSE 2');
+    expect(drawLine('boosterSet')).toBe('2 RANDOM PACKS');
+    expect(drawLine('boosterBox')).toBe('3 RANDOM PACKS');
+    expect(drawLine('prismKey')).toBeNull();
+  });
+
+  it('shows a pack’s odds, the Lucky Pack’s luckier ones, a bundle’s four packs and a key’s count', () => {
+    const pass = newPass({ keys: { gold: 2, prism: 0 } });
+    const screen = (item: ItemId) =>
+      inShop(
+        pass,
+        createElement(MachineScreen, {
+          item,
+          code: 'X1',
+          isSoldOut: false,
+          type: null,
+          onType: () => undefined,
+        }),
+      );
+    const random = screen('randomHiker');
+    expect(random).toMatch(/data-odds="legendary"[^]*?3%/);
+    expect(random).not.toContain('LUCKIER');
+    const lucky = screen('lucky');
+    expect(lucky).toMatch(/data-odds="legendary"[^]*?8%/);
+    expect(lucky).toContain('▲ LUCKIER THAN OTHER PACKS');
+    const box = screen('boosterBox');
+    expect(box).toContain('EACH ONE IS A');
+    for (const p of RANDOM_PACKS) expect(box).toContain(`data-pack-art="${p}"`);
+    expect(screen('goldKey')).toContain('You have 2.');
+  });
+});
+
+describe('55 §11.3: picking', () => {
+  const at = (row: number, col: number): Keypad => ({ pick: { row, col }, letter: null });
+
+  it('moves with the arrow keys and stays inside the machine', () => {
+    expect(arrow(MACHINE, { row: 0, col: 0 }, 'ArrowRight')).toEqual({ row: 0, col: 1 });
+    expect(arrow(MACHINE, { row: 0, col: 0 }, 'ArrowDown')).toEqual({ row: 1, col: 0 });
+    expect(arrow(MACHINE, { row: 0, col: 0 }, 'ArrowUp')).toEqual({ row: 0, col: 0 });
+    expect(arrow(MACHINE, { row: 2, col: 4 }, 'ArrowRight')).toEqual({ row: 2, col: 4 });
+    expect(arrow(MACHINE, { row: 2, col: 4 }, 'ArrowDown')).toEqual({ row: 2, col: 4 });
+    expect(arrow(MACHINE, { row: 1, col: 2 }, 'x')).toEqual({ row: 1, col: 2 });
+  });
+
+  it('picks by a slot’s code on the keypad; ◀ clears the letter', () => {
+    const c = press(MACHINE, at(0, 0), 'C');
+    expect(c).toEqual({ pick: { row: 0, col: 0 }, letter: 2 });
+    expect(press(MACHINE, c, '1')).toEqual(at(2, 0));
+    expect(press(MACHINE, c, '◀')).toEqual(at(0, 0));
+    // Lower case from the keyboard, and Backspace.
+    expect(press(MACHINE, press(MACHINE, at(0, 0), 'b'), '4')).toEqual(at(1, 3));
+    expect(press(MACHINE, c, 'Backspace').letter).toBeNull();
+    // A number alone picks in the picked row; nothing past the row or the machine.
+    expect(press(MACHINE, at(1, 0), '5')).toEqual(at(1, 4));
+    expect(press(MACHINE, at(1, 0), '6')).toEqual(at(1, 0));
+    expect(press(MACHINE, at(1, 0), 'D')).toEqual(at(1, 0));
+  });
+
+  it('keeps BUY grey for a picked-type pack until a type is picked, and for a sold-out item', () => {
+    expect(buyBlock('choiceFamily', false, null)).toBe('pickType');
+    expect(buyBlock('choiceFamily', false, 'family:leichty')).toBeNull();
+    expect(buyBlock('randomFamily', false, null)).toBeNull();
+    expect(buyBlock('mega', true, null)).toBe('soldOut');
+    expect(buyBlock('goldKey', false, null)).toBeNull();
+    const html = inShop(newPass(), createElement(VendingMachine));
+    expect(html).not.toMatch(/disabled=""[^>]*data-machine-buy/);
+  });
+
+  it('shows a picked-type pack’s types with their faces, NEW OF and NONE YET', () => {
+    const pass = newPass();
+    const html = inShop(
+      pass,
+      createElement(MachineScreen, {
+        item: 'choiceFamily',
+        code: 'B2',
+        isSoldOut: false,
+        type: 'family:leichty',
+        onType: () => undefined,
+      }),
+    );
+    expect(html).toContain('role="radiogroup"');
+    expect(html).toContain('PICK A FAMILY');
+    expect(html).toMatch(/aria-checked="true"[^>]*data-on="true"[^>]*data-type="family:leichty"/);
+    expect(html).toContain('4 NEW OF 4');
+    // Holiday hikers are all still coming: greyed, NONE YET.
+    expect(html).toMatch(/disabled=""[^>]*data-type="family:holiday"/);
+    expect(html).toContain('NONE YET');
+    // Picking a type shows no odds yet: the screen is for the picker.
+    expect(html).not.toContain('data-odds');
+  });
+});
+
+describe('55 §10.4 and §11.3: the confirm', () => {
+  it('names the thing, with the type for a picked-type pack', () => {
+    expect(thingName('randomHiker')).toBe('a Random Hiker pack');
+    expect(thingName('variant')).toBe('a Variant Pack');
+    expect(thingName('mega')).toBe('a Mega Pack');
+    expect(thingName('choiceFamily', 'family:leichty')).toBe('a Choice Family pack (Leichty)');
+    expect(thingName('choiceClass', 'class:hardy')).toBe('a Choice Class pack (Hardy)');
+    expect(thingName('boosterSet')).toBe('a Booster Set');
+    expect(thingName('boosterBox')).toBe('a Booster Box');
+    expect(thingName('goldKey')).toBe('a Golden Key');
+    expect(thingName('prismKey')).toBe('a Prismatic Key');
+  });
+
+  it('asks with one price, or both for the two-price items, and NEED n MORE when short', () => {
+    const one = renderToStaticMarkup(
+      createElement(BuyConfirm, {
+        purchase: { thing: thingName('lucky'), price: machinePrice('lucky') },
+        caps: { gold: 100, prism: 0 },
+        onBuy: () => undefined,
+        onCancel: () => undefined,
+      }),
+    );
+    expect(one).toContain('Buy a Lucky Pack for 45 golden caps?');
+    expect(one).toContain('>BUY<');
+    const two = renderToStaticMarkup(
+      createElement(BuyConfirm, {
+        purchase: { thing: thingName('boosterBox'), price: machinePrice('boosterBox') },
+        caps: { gold: 62, prism: 9 },
+        onBuy: () => undefined,
+        onCancel: () => undefined,
+      }),
+    );
+    expect(two).toContain('Buy a Booster Box?');
+    expect(two).toContain('NEED 18 MORE');
+    expect(two).toContain('BUY WITH 6 PRISMATIC CAPS');
+  });
+
+  it('asks on the machine’s screen, not over the whole Trading Post', () => {
+    const asking: Purchase = {
+      thing: thingName('goldKey'),
+      price: machinePrice('goldKey'),
+      inPlace: true,
+      key: 'gold',
+    };
+    const html = inShop(
+      newPass(),
+      createElement(MachineScreen, {
+        item: 'goldKey',
+        code: 'C4',
+        isSoldOut: false,
+        type: null,
+        onType: () => undefined,
+      }),
+      asking,
+    );
+    expect(html).toMatch(/data-machine-screen[^]*data-buy-confirm/);
+    expect(html).toContain('Buy a Golden Key for 50 golden caps?');
+  });
+});
+
+describe('55 §11.3: buying', () => {
+  const store = (caps = { gold: 100, prism: 5 }) => {
+    const storage = memoryStorage();
+    const s = createPassStore({ storage, now: () => NOW, rand: () => 0.3 });
+    const made = s.make(INPUT);
+    if (!made.ok) throw new Error('pass');
+    const id = made.pass.id;
+    // Set the caps (a free spend that gives them).
+    s.spend(id, { kind: 'gold', n: 1 }, (p) => ({ ...p, caps }));
+    const pass = () => s.getSnapshot().list.passes.find((p) => p.id === id)!;
+    return { storage, s, id, pass };
+  };
+
+  it('spends the right caps and puts the pack in the tray', () => {
+    const { s, id, pass } = store();
+    expect(
+      s.spend(id, { kind: 'gold', n: 45 }, (p) => addUnopened(p, 'choiceFamily', 'family:leichty')),
+    ).toBe(true);
+    expect(pass().caps).toEqual({ gold: 55, prism: 5 });
+    expect(pass().unopened).toEqual([{ pack: 'choiceFamily', type: 'family:leichty' }]);
+  });
+
+  it('refuses without enough, and nothing changes', () => {
+    const { s, id, pass } = store({ gold: 20, prism: 1 });
+    const before = pass();
+    expect(s.spend(id, { kind: 'gold', n: 80 }, (p) => addUnopened(p, 'boosterBox'))).toBe(false);
+    expect(s.spend(id, { kind: 'prism', n: 6 }, (p) => addUnopened(p, 'boosterBox'))).toBe(false);
+    expect(pass()).toEqual(before);
+  });
+
+  it('pays prismatic caps when that price is picked', () => {
+    const { s, id, pass } = store({ gold: 0, prism: 10 });
+    expect(s.spend(id, { kind: 'prism', n: 6 }, (p) => addUnopened(p, 'variant'))).toBe(true);
+    expect(pass().caps).toEqual({ gold: 0, prism: 4 });
+  });
+
+  it('puts a bought key in pass.keys', () => {
+    const { s, id, pass } = store();
+    expect(s.spend(id, { kind: 'gold', n: 50 }, (p) => addKey(p, 'gold'))).toBe(true);
+    expect(s.spend(id, { kind: 'prism', n: 5 }, (p) => addKey(p, 'prism'))).toBe(true);
+    expect(pass().keys).toEqual({ gold: 1, prism: 1 });
+    expect(pass().unopened).toEqual([]);
+  });
+
+  it('keeps a pack left in the tray across a reload, and shows it with CLICK TO OPEN', () => {
+    const { storage, s, id } = store();
+    s.spend(id, { kind: 'gold', n: 30 }, (p) => addUnopened(p, 'randomHiker'));
+    s.spend(id, { kind: 'gold', n: 40 }, (p) => addUnopened(p, 'mega'));
+    const again = createPassStore({ storage, now: () => NOW, rand: () => 0.3 });
+    const back = again.getSnapshot().list.passes.find((p) => p.id === id)!;
+    expect(back.unopened).toEqual([{ pack: 'randomHiker' }, { pack: 'mega' }]);
+    const html = inShop(back, createElement(VendingMachine));
+    expect(html).toContain('data-tray="2"');
+    expect(html).toContain('data-tray-pack="randomHiker"');
+    expect(html).toContain('data-tray-pack="mega"');
+    expect(html).toContain('CLICK TO OPEN');
+    expect(html).not.toContain('>PUSH<');
+  });
+});
+
+describe('55 §11.2 and §13.4: sold out', () => {
+  it('never sells out keys; sells out an item with no hikers left to give', () => {
+    const fresh = newPass();
+    for (const item of MACHINE.flat()) expect(soldOut(fresh, item)).toBe(false);
+    const done = newPass({ repeats: allRepeated() });
+    for (const item of MACHINE.flat()) expect(soldOut(done, item)).toBe(!keyOf(item));
+    const html = inShop(done, createElement(VendingMachine));
+    expect(html.match(/data-sold-out="true"/g)).toHaveLength(13);
+    expect(html).toContain('SOLD OUT');
+  });
+
+  it('sells out the Variant Pack with the last variant, and the bundles only with every Random pack', () => {
+    const variants = ROSTER.filter((h) => h.variantOf).map((h) => [h.id, BALANCE.packs.repeats]);
+    const pass = newPass({ repeats: Object.fromEntries(variants) });
+    expect(soldOut(pass, 'variant')).toBe(true);
+    expect(soldOut(pass, 'randomHiker')).toBe(false);
+    expect(soldOut(pass, 'boosterBox')).toBe(false);
+  });
+
+  it('sells out the Lucky Pack when the pass has every hiker it could draw', () => {
+    const all = ROSTER.filter((h) => !h.wip).map((h) => h.id);
+    const pass = newPass();
+    const full = { ...pass, record: { ...pass.record, unlocked: all } };
+    expect(soldOut(full, 'lucky')).toBe(true);
+    expect(soldOut(full, 'randomHiker')).toBe(false);
+  });
+
+  it('offers a type only with at least 2 hikers, and a small type’s pack holds all of it', () => {
+    const pass = newPass();
+    for (const c of typeChoices(pass, 'family'))
+      expect(c.offered).toBe(c.total >= BALANCE.packs.minType);
+    const holiday = typeChoices(pass, 'family').find((c) => c.type.id === 'family:holiday')!;
+    expect(holiday.total).toBe(0);
+    expect(holiday.offered).toBe(false);
+    // Leave two Leichtys in the pool: the pack draws those two.
+    const leichtys = poolFor(pass, 'choiceFamily', 'family:leichty').map((h) => h.id);
+    const used = Object.fromEntries(leichtys.slice(2).map((id) => [id, BALANCE.packs.repeats]));
+    const small = newPass({ repeats: used });
+    expect(holdsAll(small, 'choiceFamily', 'family:leichty')).toBe(2);
+    expect(holdsAll(pass, 'choiceFamily', 'family:leichty')).toBeNull();
+  });
+
+  it('counts a type’s new hikers apart from the ones the pass has', () => {
+    const pass = newPass();
+    const before = typeChoices(pass, 'family').find((c) => c.type.id === 'family:leichty')!;
+    const got = { ...pass, record: { ...pass.record, unlocked: ['bossGracie'] } };
+    const after = typeChoices(got, 'family').find((c) => c.type.id === 'family:leichty')!;
+    expect(after.total).toBe(before.total);
+    expect(after.fresh).toBe(before.fresh - 1);
+    // New hikers' faces come first.
+    expect(after.faces).not.toContain('bossGracie');
+  });
+
+  it('never puts the ten starters or WIP hikers in the pool', () => {
+    const pool = packPool(newPass()).map((h) => h.id);
+    for (const id of BALANCE.keys.openFromStart) expect(pool).not.toContain(id);
+    for (const h of ROSTER.filter((x) => x.wip)) expect(pool).not.toContain(h.id);
+    expect(BALANCE.keys.openFromStart).toHaveLength(10);
+  });
+});
+
+describe('55 §12: keys', () => {
+  it('takes each hiker’s cost from the table', () => {
+    const TABLE: Record<number, string[]> = {
+      1: ['duke', 'scarlet', 'hershal', 'sinjon', 'kai', 'coco', 'muffin'],
+      2: ['erin', 'jackson', 'anni', 'catie', 'madeline', 'melissa', 'loki', 'ben', 'mindy'],
+      3: ['bossGracie', 'agilityFinn', 'noseworkEllie', 'graduateMom', 'wywee'],
+      4: ['pepper', 'goldie'],
+    };
+    for (const [n, ids] of Object.entries(TABLE))
+      for (const id of ids) expect([id, keyCost(id)]).toEqual([id, Number(n)]);
+    expect(rarityOf('duke')).toBe('common');
+    expect(rarityOf('erin')).toBe('rare');
+    expect(rarityOf('bossGracie')).toBe('epic');
+    expect(rarityOf('goldie')).toBe('legendary');
+  });
+
+  it('gives variants 3, Holiday hikers 4 and anyone else the default', () => {
+    for (const h of ROSTER.filter((x) => x.variantOf && !x.households.includes('holiday')))
+      expect([h.id, keyCost(h.id)]).toEqual([h.id, BALANCE.keys.variant]);
+    for (const h of ROSTER.filter((x) => x.households.includes('holiday')))
+      expect([h.id, keyCost(h.id)]).toEqual([h.id, BALANCE.keys.holiday]);
+    expect(BALANCE.keys.variant).toBe(3);
+    expect(BALANCE.keys.holiday).toBe(4);
+    expect(keyCost('someoneNew')).toBe(BALANCE.keys.fallback);
+    expect(BALANCE.keys.fallback).toBe(2);
+  });
+
+  it('unlocks with golden keys, refusing when short; a prismatic key unlocks anyone', () => {
+    const pass = newPass({ keys: { gold: 3, prism: 1 } });
+    expect(
+      unlockWithKeys(newPass({ keys: { gold: 2, prism: 0 } }), 'bossGracie', 'gold'),
+    ).toBeNull();
+    const boss = unlockWithKeys(pass, 'bossGracie', 'gold')!;
+    expect(boss.keys).toEqual({ gold: 0, prism: 1 });
+    expect(boss.record.unlocked).toContain('bossGracie');
+    // The rarest take one prismatic key.
+    const pepper = unlockWithKeys(boss, 'pepper', 'prism')!;
+    expect(pepper.keys).toEqual({ gold: 0, prism: 0 });
+    expect(pepper.record.unlocked).toEqual(['bossGracie', 'pepper']);
+    // Already open costs nothing.
+    expect(unlockWithKeys(pepper, 'bossGracie', 'gold')).toBe(pepper);
+  });
+
+  it('spends them through the pass store and keeps them', () => {
+    const storage = memoryStorage();
+    const s = createPassStore({ storage, now: () => NOW, rand: () => 0.3 });
+    const made = s.make(INPUT);
+    if (!made.ok) throw new Error('pass');
+    const id = made.pass.id;
+    s.spend(id, { kind: 'gold', n: 1 }, (p) => ({ ...p, keys: { gold: 3, prism: 0 } }));
+    expect(s.unlockHiker(id, 'pepper', 'gold')).toBe(false);
+    expect(s.unlockHiker(id, 'bossGracie', 'gold')).toBe(true);
+    const back = createPassStore({ storage, now: () => NOW, rand: () => 0.3 })
+      .getSnapshot()
+      .list.passes.find((p) => p.id === id)!;
+    expect(back.keys.gold).toBe(0);
+    expect(back.record.unlocked).toEqual(['bossGracie']);
+  });
+
+  it('prices keys: a golden key for golden caps, a prismatic key for prismatic caps', () => {
+    expect(costsOf(machinePrice('goldKey'))).toEqual([{ kind: 'gold', n: 50 }]);
+    expect(costsOf(machinePrice('prismKey'))).toEqual([{ kind: 'prism', n: 8 }]);
+  });
+});
+
+describe('55 §11.4–11.5: the pack art', () => {
+  it('draws every pack from Wyatt’s art, masked and overlaid; the Box is a picture and keys hang on cards', () => {
+    const html = inShop(newPass(), createElement(VendingMachine));
+    for (const id of Object.keys(PACKS) as PackId[]) {
+      if (id === 'boosterBox') continue;
+      expect(html).toContain(`shop/packs/art/${PACKS[id].art}.png`);
+    }
+    expect(html).toContain('shop/packs/art/booster-box.png');
+    expect(html).toContain('pack-mask.png');
+    expect(html).toContain('pack-overlay.png');
+    expect(html).not.toContain('data-stand-in');
+    expect(html).toContain('GOLDEN KEY');
+    expect(html).toContain('PRISMATIC KEY');
+  });
+});

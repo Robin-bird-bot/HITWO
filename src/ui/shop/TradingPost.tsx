@@ -14,6 +14,7 @@
  * `useShop().buy(...)`, and BUY pays and hands it over in one change.
  */
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -22,7 +23,9 @@ import {
   type CSSProperties,
 } from 'react';
 import { sfx } from '../../audio/engine';
+import type { KeyKind } from '../../content/packs';
 import { passStore } from '../app/gameStore';
+import { useReducedMotion } from '../app/useReducedMotion';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { MenuIcon, type MenuIconName } from '../menu/menuIcons';
 import { Cap } from '../parchment/Cap';
@@ -64,6 +67,15 @@ const TAB_ICON: Record<ShopTab, MenuIconName> = {
 
 const count = (n: number) => n.toLocaleString('en-US');
 
+const NO_KEYS: Record<KeyKind, number> = { gold: 0, prism: 0 };
+
+interface KeyFlight {
+  id: number;
+  kind: KeyKind;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+}
+
 export function TradingPost({
   pass,
   start = 'packs',
@@ -76,26 +88,29 @@ export function TradingPost({
 }) {
   const [tab, setTab] = useState<ShopTab>(start);
   const [asking, setAsking] = useState<Purchase | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  /** Keys bought and still on their way to the wallet (the chip counts them as they land). */
+  const [held, setHeld] = useState<Record<KeyKind, number>>(NO_KEYS);
+  const [flights, setFlights] = useState<KeyFlight[]>([]);
 
   // Esc: CANCEL while the confirm is up, else EXIT.
-  const live = useRef({ asking, onExit });
+  const esc = useRef({ asking, onExit });
   useEffect(() => {
-    live.current = { asking, onExit };
+    esc.current = { asking, onExit };
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       e.preventDefault();
-      if (live.current.asking) {
+      if (esc.current.asking) {
         sfx('ui.cancel');
         setAsking(null);
-      } else live.current.onExit();
+      } else esc.current.onExit();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-
-  const api: ShopApi = useMemo(() => ({ pass, buy: (p) => setAsking(p) }), [pass]);
 
   const bought = (p: Purchase, cost: Cost) => {
     const ok = passStore.spend(pass.id, cost, p.give);
@@ -105,21 +120,83 @@ export function TradingPost({
       return;
     }
     sfx('station.buy');
+    if (p.key && !reduced) setHeld((h) => ({ ...h, [p.key!]: h[p.key!] + 1 }));
     p.onBought?.(cost);
+  };
+  const live = useRef({ bought });
+  useEffect(() => {
+    live.current = { bought };
+  });
+
+  /** A key's flight: from `from` to its wallet chip, in stage pixels. */
+  const flightIds = useRef(0);
+  const flyKey = useCallback(
+    (kind: KeyKind, from: Element) => {
+      const root = rootRef.current;
+      const chip = root?.querySelector(`[data-wallet="${kind}-keys"]`);
+      if (!root || !chip || reduced) {
+        setHeld((h) => ({ ...h, [kind]: Math.max(0, h[kind] - 1) }));
+        return;
+      }
+      const box = root.getBoundingClientRect();
+      const scale = box.width / (root.offsetWidth || 1);
+      const mid = (r: DOMRect) => ({
+        x: (r.left + r.width / 2 - box.left) / scale,
+        y: (r.top + r.height / 2 - box.top) / scale,
+      });
+      const id = ++flightIds.current;
+      setFlights((f) => [
+        ...f,
+        {
+          id,
+          kind,
+          from: mid(from.getBoundingClientRect()),
+          to: mid(chip.getBoundingClientRect()),
+        },
+      ]);
+    },
+    [reduced],
+  );
+  const landed = (f: KeyFlight) => {
+    setFlights((all) => all.filter((x) => x.id !== f.id));
+    setHeld((h) => ({ ...h, [f.kind]: Math.max(0, h[f.kind] - 1) }));
+    sfx('infoboard.clink');
+  };
+
+  const api: ShopApi = useMemo(
+    () => ({
+      pass,
+      buy: (p) => setAsking(p),
+      asking,
+      answer: (cost) => {
+        if (!asking) return;
+        if (cost) live.current.bought(asking, cost);
+        else setAsking(null);
+      },
+      flyKey,
+    }),
+    [pass, asking, flyKey],
+  );
+
+  const showTab = (t: ShopTab) => {
+    setTab(t);
+    // A tab change ends the machine's drop: whatever was held lands at once.
+    setHeld(NO_KEYS);
+    setFlights([]);
   };
 
   const shown = SHOP_TABS.find((t) => t.id === tab) ?? SHOP_TABS[0]!;
   const Pane = PANES[tab];
   return (
     <ShopContext.Provider value={api}>
-      <div className={styles.screen} data-trading-post="" data-tab={tab}>
+      <div ref={rootRef} className={styles.screen} data-trading-post="" data-tab={tab}>
         <header className={styles.head}>
           <p className={styles.kicker}>{shopKicker(pass.name)}</p>
           <h1 className={styles.title}>{SHOP_TITLE}</h1>
         </header>
 
         <div className={styles.topRight}>
-          <Wallet pass={pass} />
+          <Wallet pass={pass} held={held} />
           <button type="button" className={styles.exit} onClick={onExit} data-shop-exit="">
             {SHOP_EXIT}
           </button>
@@ -137,7 +214,7 @@ export function TradingPost({
               data-sound="ui.tab"
               className={styles.tab}
               style={{ '--c': t.color } as CSSProperties}
-              onClick={() => setTab(t.id)}
+              onClick={() => showTab(t.id)}
             >
               <span className={styles.ic}>
                 <MenuIcon name={TAB_ICON[t.id]} size={44} />
@@ -156,7 +233,26 @@ export function TradingPost({
           <Pane />
         </section>
 
-        {asking && (
+        {flights.map((f) => (
+          <span
+            key={f.id}
+            className={styles.flyX}
+            style={
+              {
+                '--fx': `${f.from.x}px`,
+                '--tx': `${f.to.x}px`,
+                '--fy': `${f.from.y}px`,
+                '--ty': `${f.to.y}px`,
+              } as CSSProperties
+            }
+          >
+            <span className={styles.flyY} onAnimationEnd={() => landed(f)}>
+              <Key kind={f.kind} size={46} />
+            </span>
+          </span>
+        ))}
+
+        {asking && !asking.inPlace && (
           <div className={styles.confirmLayer}>
             <BuyConfirm
               purchase={asking}
@@ -171,8 +267,8 @@ export function TradingPost({
   );
 }
 
-/** The four chips: golden caps, prismatic caps, golden keys, prismatic keys. */
-function Wallet({ pass }: { pass: TrailPass }) {
+/** The four chips: golden caps, prismatic caps, golden keys, prismatic keys (less any still flying). */
+function Wallet({ pass, held }: { pass: TrailPass; held: Record<KeyKind, number> }) {
   const chips = [
     {
       key: 'gold-caps',
@@ -189,13 +285,13 @@ function Wallet({ pass }: { pass: TrailPass }) {
     {
       key: 'gold-keys',
       icon: <Key kind="gold" size={32} />,
-      n: pass.keys.gold,
+      n: Math.max(0, pass.keys.gold - held.gold),
       label: 'golden keys',
     },
     {
       key: 'prism-keys',
       icon: <Key kind="prism" size={32} />,
-      n: pass.keys.prism,
+      n: Math.max(0, pass.keys.prism - held.prism),
       label: 'prismatic keys',
     },
   ];

@@ -93,7 +93,9 @@ function Screens() {
    * that (SWITCH PASS, or back from a hike) it's already settled (4.7, 2.9).
    */
   const [menuIntro, setMenuIntro] = useState(true);
-  /** Hiker select's spots, kept while packing so Back returns to the same party. */
+  /** Where EXIT leaves the Trading Post for: the menu, or Hiker Select's GO TO THE SHOP (55, section 12). */
+  const [shopFrom, setShopFrom] = useState<'menu' | 'select'>('menu');
+  /** Hiker select's spots, kept while packing (and shopping) so Back returns to the same party. */
   const [selection, setSelection] = useState<Selection | null>(null);
   /** The packing screen's run (27-packing-screen.md): its seed, hikers and level. */
   const [packing, setPacking] = useState<{
@@ -351,10 +353,20 @@ function Screens() {
           <HikerSelect
             remembered={selection}
             keys={{
-              // Character Keys (49, section 3): this pass's unlocks; dev mode opens every Locked hiker.
+              // Character Keys (49, section 3; 55, section 12): this pass's unlocks and keys;
+              // dev mode opens every Locked hiker.
               unlocked: active?.record.unlocked ?? [],
               dev: debugEnabled(),
-              onUnlock: (id) => active && passStore.unlockHiker(active.id, id),
+              wallet: active?.keys ?? null,
+              onUnlock: (id, key) => {
+                if (active && key) passStore.unlockHiker(active.id, id, key);
+              },
+              onShop: (kept) =>
+                go(() => {
+                  setSelection(kept);
+                  setShopFrom('select');
+                  setScreen('shop');
+                }),
             }}
             team={{
               // The Team Builder's CUSTOM lineups (49, section 4.2).
@@ -417,7 +429,10 @@ function Screens() {
   if (screen === 'shop') {
     return (
       <Stage backdrop={<ShopBackground />}>
-        <TradingPost pass={active} onExit={toMenu} />
+        <TradingPost
+          pass={active}
+          onExit={shopFrom === 'select' ? () => go(() => setScreen('select')) : toMenu}
+        />
       </Stage>
     );
   }
@@ -447,6 +462,7 @@ function Screens() {
         onShop={() =>
           go(() => {
             setMenuIntro(false);
+            setShopFrom('menu');
             setScreen('shop');
           })
         }

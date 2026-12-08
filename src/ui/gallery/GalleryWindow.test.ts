@@ -132,8 +132,9 @@ describe('the Minigame Gallery’s mode (50, section 1.1)', () => {
 
   it('remembers last time’s picks in order, keeping only hikers the pass can pick', () => {
     const p = pass();
-    const html = mode({ ...p, record: { ...p.record, galleryHikers: ['mom', 'pearl', 'finn'] } });
-    expect(OPEN).not.toContain('pearl');
+    const html = mode({ ...p, record: { ...p.record, galleryHikers: ['mom', 'duke', 'finn'] } });
+    // Duke is Locked (55 §12: Pearl is open from the start now).
+    expect(OPEN).not.toContain('duke');
     expect(count(html, 'data-picked="true"')).toBe(2);
     expect(html).toContain('aria-label="Mom, plays 1"');
     expect(html).toContain('aria-label="Finn, plays 2"');
