@@ -55,16 +55,19 @@ describe('the bar (42-phase-12e.md, section 18)', () => {
     expect(pickCount(ROSTER)).toBe(`${OPEN} to pick from, ${LOCKED} locked`);
   });
 
-  it('the collector’s number counts the designed hikers: Duke No. 11, Catie No. 17, Muffin last', () => {
+  it('the collector’s number counts the designed hikers: Duke No. 11, Catie No. 17, Pepper and Goldie last', () => {
     const of = OPEN;
     expect(cardFor('duke')?.collector).toEqual({ no: 11, of });
     expect(cardFor('brutus')?.collector).toEqual({ no: 12, of });
     expect(cardFor('hershal')?.collector).toEqual({ no: 13, of });
     expect(cardFor('catie')?.collector).toEqual({ no: 17, of });
     expect(cardFor('kai')?.collector).toEqual({ no: 18, of });
-    expect(cardFor('coco')?.collector).toEqual({ no: of - 1, of });
+    expect(cardFor('coco')?.collector).toEqual({ no: 27, of });
     // Dec 6 (52-gallery-dodge-biome-games-and-muffin.md, section 8).
-    expect(cardFor('muffin')?.collector).toEqual({ no: of, of });
+    expect(cardFor('muffin')?.collector).toEqual({ no: 28, of });
+    // Dec 7, part 3 (55-medium-fixes-caps-and-the-shop.md, section 26).
+    expect(cardFor('pepper')?.collector).toEqual({ no: of - 1, of });
+    expect(cardFor('goldie')?.collector).toEqual({ no: of, of });
   });
 });
 

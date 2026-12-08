@@ -57,7 +57,7 @@ import { riskReading, riskSpendFits, type RiskReading } from './risk';
 import { amount, chanceOf } from './rolls';
 import { openCardOf } from './woodsMonster';
 import type { ChallengeDef, Effect, Requirement, ResourceFilter, Who } from './types';
-import { fireChallengeResult, hikerHas, challengeEase } from '../effects';
+import { challengeStays, fireChallengeResult, hikerHas, challengeEase } from '../effects';
 import { CONDITIONS } from '../../content/conditions';
 
 type ResolveAction = Extract<Action, { type: 'resolveChallenge' }>;
@@ -725,6 +725,10 @@ export function applyResolve(state: GameState, action: ResolveAction): void {
     }
   });
 
+  if (card.kind === 'challenge' && !card.risk) {
+    const passedIds = action.sections.filter(passes).flatMap((s) => targetsOf(s).map((h) => h.id));
+    keepIfItStays(state, open, card, passedIds);
+  }
   delete state.challenge;
   // A challenge space's crates come first; tiles landed on wait for them.
   offerCrates(state, open, crated);
@@ -739,6 +743,29 @@ export function applyResolve(state: GameState, action: ResolveAction): void {
     ];
   }
   openNext(state);
+}
+
+/**
+ * A challenge its hikers' traits keep on the tile (Shifty: one Pepper faced
+ * alone; 55-medium-fixes-caps-and-the-shop.md, section 31): its card goes
+ * back, face up, for whoever comes next.
+ */
+export function keepIfItStays(
+  state: GameState,
+  open: OpenChallenge,
+  card: ChallengeDef,
+  passedIds: readonly HikerId[],
+): void {
+  const tile = state.section.tiles[open.tileId];
+  if (!tile || tile.revealedCard || open.replaced) return;
+  if (!challengeStays(state, { tileId: open.tileId, hikerIds: open.hikerIds, passedIds })) return;
+  tile.revealedCard = {
+    cardId: card.id,
+    tier: open.tier,
+    scale: open.scale,
+    ...(open.shownTier ? { shownTier: open.shownTier } : {}),
+    ...(open.version !== undefined ? { version: open.version } : {}),
+  };
 }
 
 /**

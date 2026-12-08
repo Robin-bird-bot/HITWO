@@ -209,13 +209,13 @@ export function traitBadges(state: GameState, hiker: Hiker, view?: ForecastView)
     const ability = runs.ability;
     const available = ability && abilities.find((a) => a.ability.id === ability.id);
     if (!ability || !available) return base;
-    const per = ability.limit.per;
-    const finite = Number.isFinite(ability.limit.uses);
+    const per = available.limit.per;
+    const finite = Number.isFinite(available.limit.uses);
     const usable: BadgeInfo = {
       ...base,
       shape: base.shape === 'square' ? 'square' : 'circle',
       abilityId: ability.id,
-      ...(finite ? { usesLeft: available.usesLeft, usesMax: ability.limit.uses } : {}),
+      ...(finite ? { usesLeft: available.usesLeft, usesMax: available.limit.uses } : {}),
     };
     if (finite && available.usesLeft <= 0) {
       return {

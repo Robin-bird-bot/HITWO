@@ -231,17 +231,19 @@ const ENTRIES: RosterHiker[] = [
   }),
 
   // ── Plush ──
-  hiker('pepper', 'Pepper', 'plush', ['scout'], {
+  // Dec 7, part 3 (55-medium-fixes-caps-and-the-shop.md, section 26): Skill Trails in place
+  // of slots; classes are their paths' classes, in order.
+  hiker('pepper', 'Pepper', 'plush', ['trekker', 'hardy'], {
     title: 'The Troublemaker',
-    slots: slots('T shifty', 'T nightShifty', 'M intrinsic'),
-    difficulty: 9,
+    slots: [],
+    difficulty: BALANCE.trails.pepper.difficulty,
     portrait: 'pepper',
     startingBag: NO_KIT,
   }),
-  hiker('goldie', 'Goldie', 'plush', ['support'], {
-    title: 'The Good One',
-    slots: slots('U luckyCharm', 'U cuddleBuddy', 'M extrinsic'),
-    difficulty: 6,
+  hiker('goldie', 'Goldie', 'plush', ['support', 'crafter'], {
+    title: 'The Golden',
+    slots: [],
+    difficulty: BALANCE.trails.goldie.difficulty,
     portrait: 'goldie',
     startingBag: NO_KIT,
   }),

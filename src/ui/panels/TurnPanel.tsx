@@ -280,7 +280,7 @@ export function Abilities({
       {badges.map((badge) => {
         const available = abilities.find((a) => a.ability.id === badge.abilityId);
         if (!available || !badge.abilityId) return null;
-        const { ability, choices } = available;
+        const { ability, choices, limit } = available;
         const id = badge.abilityId;
         const color = badgeColors(badge).ring;
         const used = badge.state === 'used';
@@ -300,9 +300,7 @@ export function Abilities({
               <div className={styles.abilityText}>
                 <span className={styles.abilityName} style={{ color }}>
                   {badge.name.toUpperCase()} ·{' '}
-                  {Number.isFinite(ability.limit.uses)
-                    ? `${ability.limit.uses}/${PER[ability.limit.per]}`
-                    : 'ANY TIME'}
+                  {Number.isFinite(limit.uses) ? `${limit.uses}/${PER[limit.per]}` : 'ANY TIME'}
                 </span>
                 <span className={styles.small}>{badge.text}</span>
                 {(used || badge.state === 'during') && badge.status && (

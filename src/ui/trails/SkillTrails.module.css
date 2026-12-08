@@ -620,6 +620,15 @@
   color: #1d2220;
 }
 
+/* What a rolling step rolled (Golden Crafter): "Tier II: Food, Tools". */
+.note {
+  margin: 0 0 10px;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  color: #e9b44c;
+}
+
 .newKey {
   display: flex;
   align-items: center;
@@ -751,4 +760,71 @@
     0 0 0 3px #3a4440,
     0 0 0 6px #121614,
     0 0 0 9px #3a4440;
+}
+
+/* What a level rolled, as it's bought (55-medium-fixes-caps-and-the-shop.md, section 32). */
+.rolledBack {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(18, 22, 20, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+.rolled {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  width: 520px;
+  padding: 32px 36px 28px;
+  border-radius: 18px;
+  background: rgba(29, 34, 32, 0.96);
+  box-shadow:
+    0 0 0 2px #e9b44c,
+    0 0 36px rgba(233, 180, 76, 0.35),
+    0 20px 50px rgba(0, 0, 0, 0.6);
+  animation: rolledIn 260ms ease-out;
+}
+
+.rolledText {
+  margin: 0;
+  font-family: var(--font-pixel);
+  font-size: 24px;
+  line-height: 1.4;
+  text-align: center;
+  color: #f1eadb;
+}
+
+.rolledText b {
+  color: #e9b44c;
+}
+
+.rolledOk {
+  min-width: 160px;
+  height: 56px;
+  border: none;
+  border-radius: 14px;
+  background: #e9b44c;
+  color: #1d2220;
+  font-family: var(--font-pixel);
+  font-size: 18px;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+}
+
+@keyframes rolledIn {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rolled {
+    animation: none;
+  }
 }

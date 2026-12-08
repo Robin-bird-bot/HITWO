@@ -12,7 +12,13 @@ import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
 import { CARDS, CHALLENGES } from '../../content/challenges';
 import { ENABLE_WONDERS } from '../../content/wonders';
-import { bringsPastChance, fireRevealChallenge, hikerHas, skipsChallenges } from '../effects';
+import {
+  bringsPastChance,
+  fireRevealChallenge,
+  hidesFrom,
+  hikerHas,
+  skipsChallenges,
+} from '../effects';
 import { pushEvent } from '../log';
 import { pick, roll, weightedPick } from '../rng';
 import type {
@@ -23,6 +29,7 @@ import type {
   QueuedReveal,
   ReplacedCard,
   RngState,
+  Tile,
   TileId,
 } from '../types';
 import {
@@ -126,6 +133,11 @@ export function revealTile(
     // The Woods Monster may be waiting instead (53-dec-7, section 17): asked
     // while the card is still on the tile, since a card shown there was seen.
     const monster = monsterWaits(state, tile, stored, early.alternative);
+    // Everyone here hides from it (Hidden): it stays, face up, for whoever comes next.
+    if (stored.kind === 'challenge' && fresh.every((h) => hidesFrom(state, h))) {
+      leaveShown(state, tileId, fresh, { ...early });
+      return;
+    }
     delete tile.revealedCard;
     if (monster && stored.kind === 'challenge') {
       const shownTier = early.shownTier ?? early.tier;
@@ -167,6 +179,19 @@ export function revealTile(
   const picked = pickForTile(state, state.rng, tile, here);
   const card = picked && CARDS[picked.cardId];
   if (!picked || !card) return;
+  if (card.kind === 'challenge' && here.every((h) => hidesFrom(state, h))) {
+    for (const id of [card.id, ...(picked.alternative ? [picked.alternative] : [])]) {
+      if (!state.usedCards.includes(id)) state.usedCards.push(id);
+    }
+    leaveShown(state, tileId, here, {
+      cardId: card.id,
+      tier: picked.tier,
+      scale: picked.scale,
+      shownTier: picked.shownTier,
+      ...(picked.alternative ? { alternative: picked.alternative } : {}),
+    });
+    return;
+  }
   if (monsterWaits(state, tile, card, picked.alternative) && card.kind === 'challenge') {
     openMonster(state, { cardId: card.id, tier: picked.shownTier }, card, tileId, here, leaderId);
     return;
@@ -207,9 +232,30 @@ function openMonster(
 }
 
 /**
+ * A challenge everyone on the tile hides from (Hidden; 55, section 31): its
+ * card stays there, face up, for whoever comes next, and the log says why.
+ */
+function leaveShown(
+  state: GameState,
+  tileId: TileId,
+  here: readonly Hiker[],
+  placed: NonNullable<Tile['revealedCard']>,
+): void {
+  const tile = state.section.tiles[tileId];
+  if (!tile) return;
+  delete placed.hidden;
+  tile.revealedCard = placed;
+  for (const h of here) {
+    const by = hidesFrom(state, h);
+    if (by) pushEvent(state, { kind: 'trait', hikerId: h.id, trait: by.source, text: by.line });
+  }
+}
+
+/**
  * Alpha Dog II (42-phase-12e.md, section 15): each hiker the leader brought
  * onto a challenge rolls the leader's chance not to face it. A hiker who
- * skips stays on the tile but sits the challenge out.
+ * skips stays on the tile but sits the challenge out. A hiker who hides
+ * (Hidden; 55, section 31) sits every challenge out.
  */
 function sitOut(
   state: GameState,
@@ -217,16 +263,24 @@ function sitOut(
   here: readonly Hiker[],
   leaderId: HikerId | undefined,
 ): { ids: HikerId[]; sitOut: NonNullable<OpenChallenge['sitOut']> } {
-  const all = { ids: here.map((h) => h.id), sitOut: [] };
-  const leader = leaderId ? here.find((h) => h.id === leaderId) : undefined;
+  const hiding: NonNullable<OpenChallenge['sitOut']> =
+    card.kind === 'challenge'
+      ? here.flatMap((h) => {
+          const by = hidesFrom(state, h);
+          return by ? [{ hikerId: h.id, source: by.source, line: by.line }] : [];
+        })
+      : [];
+  const facing = here.filter((h) => !hiding.some((x) => x.hikerId === h.id));
+  const all = { ids: facing.map((h) => h.id), sitOut: hiding };
+  const leader = leaderId ? facing.find((h) => h.id === leaderId) : undefined;
   if (!leader || card.kind !== 'challenge') return all;
   const chance = bringsPastChance(state, leader);
   if (chance <= 0) return all;
-  const out = here.filter((h) => h !== leader && (chance >= 1 || roll(state.rng, chance)));
+  const out = facing.filter((h) => h !== leader && (chance >= 1 || roll(state.rng, chance)));
   if (!out.length) return all;
   return {
-    ids: here.filter((h) => !out.includes(h)).map((h) => h.id),
-    sitOut: out.map((h) => ({ hikerId: h.id, source: 'Alpha Dog' })),
+    ids: facing.filter((h) => !out.includes(h)).map((h) => h.id),
+    sitOut: [...hiding, ...out.map((h) => ({ hikerId: h.id, source: 'Alpha Dog' }))],
   };
 }
 

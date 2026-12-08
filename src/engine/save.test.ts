@@ -656,3 +656,36 @@ describe('the results table’s totals (save v52 → v53)', () => {
     expect(next.history?.at(-1)?.hikers.cedar?.totals).toMatchObject({ tiles: 1 });
   });
 });
+
+describe('Pepper’s and Goldie’s Skill Trails (save v53 → v54)', () => {
+  it('round-trips what a step rolled, its pop-up line, and a hiker sitting a challenge out', () => {
+    const s = trailGame([
+      ['goldie', 'goldie-crafter'],
+      ['pepper', 'pepper-trekker'],
+    ]);
+    const goldie = s.hikers.find((h) => h.id === 'goldie');
+    expect(goldie?.trails?.rolled?.['goldie-crafter-t1']).toHaveLength(1);
+    expect(s.log.some((e) => e.kind === 'trait' && !!e.popup)).toBe(true);
+    const line = 'Pepper is hiding. He sits this one out.';
+    s.challenge = {
+      cardId: 'flies',
+      tileId: 'L',
+      tier: 1,
+      scale: 1,
+      hikerIds: ['goldie'],
+      rolls: {},
+      sitOut: [{ hikerId: 'pepper', source: 'Hidden', line }],
+    } as unknown as GameState['challenge'];
+    expect(deserialize(serialize(s))).toEqual({ ok: true, state: s });
+  });
+
+  it('a v53 save loads unchanged, and keeps playing', () => {
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(54);
+    const raw = { ...JSON.parse(serialize(fixtureGame())), saveVersion: 53 };
+    const loaded = deserialize(JSON.stringify(raw));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.saveVersion).toBe(SAVE_VERSION);
+    expect({ ...loaded.state, saveVersion: 53 }).toEqual(raw);
+    expect(run(loaded.state, END).phase).toBe('afternoon');
+  });
+});

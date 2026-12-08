@@ -32,14 +32,14 @@ export function validateUseAbility(state: GameState, action: UseAbilityAction): 
 
   const found = abilitiesFor(state, hiker).find((a) => a.ability.id === action.abilityId);
   if (!found) return `${hiker.name} doesn’t have that ability.`;
-  const { ability, usesLeft, choices } = found;
+  const { ability, usesLeft, choices, limit } = found;
   // One that takes the action, like crafting (Fur Trade), or only at some levels (Psychologist II).
   if (takesAction(state, hiker, ability)) {
     const busy = phaseActionReason(state, hiker, action);
     if (busy) return busy;
   }
   if (ability.scavengeReroll) return `${ability.label} is used from the scavenge window.`;
-  if (usesLeft <= 0) return `${ability.label} is used up ${PERIOD_WORDS[ability.limit.per]}.`;
+  if (usesLeft <= 0) return `${ability.label} is used up ${PERIOD_WORDS[limit.per]}.`;
   // A resource pick rides after the choice: "choice|wood,fish" (Spare Parts).
   const [base, picked] = (action.choice ?? '').split('|');
   if (ability.resourcePick) {
@@ -70,7 +70,7 @@ export function applyUseAbility(state: GameState, action: UseAbilityAction): voi
   if (!found) throw new Error('applyUseAbility: no such ability');
   const { ability } = found;
 
-  const period = abilityPeriod(state, ability.limit.per);
+  const period = abilityPeriod(state, found.limit.per);
   const use = hiker.abilityUses[ability.id];
   hiker.abilityUses[ability.id] = {
     period,

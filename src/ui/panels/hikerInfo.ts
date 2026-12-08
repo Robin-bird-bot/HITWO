@@ -208,7 +208,7 @@ export function conditionChips(h: Hiker, limit: number = injuryLimit({})): Condi
       key: 'lowStuffing',
       icon: 'package',
       kind: 'state',
-      label: 'Low Stuffing: can’t move the group; at night, can only sleep',
+      label: 'Low Stuffing: at night, can only sleep',
     });
   }
   if (states.includes('exhausted')) {

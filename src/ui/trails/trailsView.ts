@@ -13,6 +13,7 @@
  */
 import { BALANCE } from '../../config/balance';
 import { CLASS_COLORS } from '../../content/classes';
+import { rolledNote } from '../../content/trails/treeKit';
 import {
   atLevel,
   levelCount,
@@ -53,6 +54,8 @@ export interface StepView {
   levels: number;
   /** A learned step's next level: its words and its cost. */
   next?: { step: TrailStep; cost: number };
+  /** What a rolling step rolled for the hiker (Golden Crafter): "Tier II: Food, Tools". */
+  note?: string;
 }
 
 export interface TreeView {
@@ -73,6 +76,7 @@ export function trailsView(state: GameState, hiker: Hiker): TreeView[] {
       const levels = levelCount(base);
       const level = stepLevelOf(hiker, base.id);
       const step = { ...base, ...atLevel(base, Math.max(1, level)) };
+      const note = rolledNote(hiker, base);
       if (hasLearned(hiker, base.id)) {
         const nextCost = levelCost(hiker, base.id);
         const reason = nextCost === undefined ? undefined : learnReason(state, hiker, base.id);
@@ -88,6 +92,7 @@ export function trailsView(state: GameState, hiker: Hiker): TreeView[] {
             ? { next: { step: { ...base, ...atLevel(base, level + 1) }, cost: nextCost } }
             : {}),
           ...(reason ? { reason } : {}),
+          ...(note ? { note } : {}),
         };
       }
       const cost = stepCost(base);
@@ -105,6 +110,7 @@ export function trailsView(state: GameState, hiker: Hiker): TreeView[] {
         levels,
         ...(party.level < need ? { needLevel: need } : {}),
         ...(reason ? { reason } : {}),
+        ...(note ? { note } : {}),
       };
     }),
   }));

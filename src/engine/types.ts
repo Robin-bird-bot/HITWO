@@ -200,6 +200,12 @@ export interface Line {
    * much more Appetite.
    */
   offTrail?: { appetite: number };
+  /**
+   * A move to a tile more than one line away (Shifty II; 55, section 31):
+   * made for the move only, never stored. It has the first line's kind, so it
+   * costs that crossing; `lines` are the real lines on the way.
+   */
+  far?: { lines: LineId[] };
 }
 
 export interface Section {
@@ -630,7 +636,16 @@ export interface Hiker {
    * Steps learned, toggles switched off, and steps raised past level 1
    * (26-fixes-and-wyatt-trees.md, section 5.1).
    */
-  trails?: { learned: string[]; off?: string[]; levels?: Partial<Record<string, number>> };
+  trails?: {
+    learned: string[];
+    off?: string[];
+    levels?: Partial<Record<string, number>>;
+    /**
+     * What a step rolled for this hiker as it was learned and raised, by step
+     * id, in order (Golden Crafter's item types; 55, section 32). Save v53.
+     */
+    rolled?: Partial<Record<string, string[]>>;
+  };
   /** Sitting by the fire this phase (39-phase-12c.md, section 22), and whether its Morale came. */
   byFire?: true;
   fireMorale?: true;
@@ -928,8 +943,12 @@ export interface OpenChallenge {
   presses?: Record<string, number>;
   /** A minigame challenge's version, picked by the tile (24-challenges-reset.md, section 4). */
   version?: number;
-  /** Hikers on the tile who sit this one out, and why (Alpha Dog II: "Alpha Dog"). */
-  sitOut?: { hikerId: HikerId; source: string }[];
+  /**
+   * Hikers on the tile who sit this one out, and why (Alpha Dog II: "Alpha
+   * Dog"), with their own line when the trait has one (Hidden: "Pepper is
+   * hiding. He sits this one out.").
+   */
+  sitOut?: { hikerId: HikerId; source: string; line?: string }[];
   /**
    * The Woods Monster took this card's place (53-dec-7, section 17): its id,
    * the tier it showed (I to V) and its version. He plays its punishment at
@@ -1864,7 +1883,17 @@ export type GameEventBody =
       extra?: true;
     }
   /** A trait did something worth a line of its own ("Never Hungry: the move cost no Appetite"). */
-  | { kind: 'trait'; hikerId: HikerId; trait: string; text: string }
+  | {
+      kind: 'trait';
+      hikerId: HikerId;
+      trait: string;
+      text: string;
+      /**
+       * Also a pop-up where it happened, with this part of the text in bold
+       * (Golden Crafter: "Goldie crafts **Food** at Tier II!"; 55, section 32).
+       */
+      popup?: { bold: string };
+    }
   /** XP gained (after every bonus), and from what. `none` says why action XP didn't count. */
   | {
       kind: 'xp';

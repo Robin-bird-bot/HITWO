@@ -216,8 +216,11 @@ describe('the roster matches 07-characters.md', () => {
       ])
       .filter(([name]) => name && name !== 'Hiker');
     expect(pairs.length).toBe(30);
-    // Renamed since (48-game-text.md, "Renamed").
-    const RENAMED: Readonly<Record<string, string>> = { Jackson: 'The Nature Knower' };
+    // Renamed since (48-game-text.md, "Renamed"; Goldie: 55-medium-fixes-caps-and-the-shop.md, section 26).
+    const RENAMED: Readonly<Record<string, string>> = {
+      Jackson: 'The Nature Knower',
+      Goldie: 'The Golden',
+    };
     for (const [name, title] of pairs) {
       const want = RENAMED[name ?? ''] ?? clean(title ?? '').replace(/'/g, '’');
       expect(hikerNamed(name ?? '').title, name).toBe(want);

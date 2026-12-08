@@ -52,7 +52,7 @@ const THRESHOLD_LOOKS: Record<string, Omit<ConditionLook, 'tone'>> = {
   lowStuffing: {
     key: 'lowStuffing',
     name: 'Low Stuffing',
-    text: `Can’t move the group. At night, can only sleep (Stuffing ${BALANCE.plush.low} or less).`,
+    text: `At night, can only sleep (Stuffing ${BALANCE.plush.low} or less).`,
     icon: 'package',
   },
 };

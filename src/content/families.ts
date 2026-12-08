@@ -39,27 +39,48 @@ export const FAMILIES: Readonly<Record<Family, FamilyDef>> = {
    * real. Their Energy and Appetite are one bar, Stuffing (kept in both stats;
    * src/engine/stats.ts), up to BALANCE.plush.stuffingMax, with its own limits
    * (src/engine/thresholds.ts). Carried: they can't move alone, and being moved
-   * with the group costs nothing and keeps their action. Traits that check for
-   * Dogs don't count them.
+   * with the group costs the mover nothing extra. Traits that check for Dogs
+   * don't count them.
+   *
+   * The plush rule (Wyatt; 55-medium-fixes-caps-and-the-shop.md, section 27):
+   * a plush never leads a Move All, checks in only when another hiker's Move
+   * All brings them, and being brought uses their action like anyone's (so one
+   * who has acted can't be brought, unless the mover has Tank Butt).
+   *
+   * Never stranded (BALANCE.rules.strandedPlushMovesAlone): once no one but
+   * plushes is left on the trail (everyone else has checked in, or can't
+   * act), nobody can come back for them, so a plush makes its own way and
+   * checks itself in.
    */
   plush: {
     name: 'Plush',
+    rules:
+      'Stuffing instead of Appetite and Energy. Can’t move alone or lead the group; others carry them for free (it uses their turn).',
     hooks: {
       modifyStatMax: (stat) =>
         stat === 'energy' || stat === 'appetite'
           ? { delta: BALANCE.plush.stuffingMax - BALANCE.stats.max }
           : undefined,
       canAct(q, ctx) {
-        if (q.role !== 'actor' || q.action.type !== 'move') return undefined;
-        return ctx.canMoveAlone()
-          ? undefined
-          : 'A Plush can’t move alone: someone has to carry them.';
+        if (q.role !== 'actor') return undefined;
+        const name = ctx.self.name;
+        if (q.action.type === 'moveAll') return `${name} is a plush. Someone has to carry them.`;
+        if (q.action.type !== 'move') return undefined;
+        // Nobody left on the trail to carry them: they make their own way in.
+        const carrierLeft = ctx.state.hikers.some(
+          (h) => h.status === 'active' && h.family !== 'plush',
+        );
+        if (!carrierLeft && BALANCE.rules.strandedPlushMovesAlone) return undefined;
+        if (!ctx.canMoveAlone()) return 'A Plush can’t move alone: someone has to carry them.';
+        // Their own move (Shifty) never checks them in: someone has to bring them.
+        return q.action.toTileId === ctx.state.section.checkpointId
+          ? `${name} can’t check in alone. Someone has to bring them.`
+          : undefined;
       },
       modifyCost(q, ctx) {
         if (q.subjectId !== ctx.self.id || q.role !== 'brought') return undefined;
         return { source: 'Carried', percent: -100 };
       },
-      keepsActionWhenBrought: () => true,
     },
   },
 

@@ -8,7 +8,7 @@ import { freeMoveFor, spendFreeMove } from '../items/freeMoves';
 import { pushEvent } from '../log';
 import { checkInArrivals } from '../station/checkIn';
 import { routeBetween } from '../offTrail';
-import type { Action, GameState, Hiker } from '../types';
+import type { Action, GameState, Hiker, TileId } from '../types';
 import { bringCarried, carryMoveReason } from './carry';
 import {
   enterTile,
@@ -112,8 +112,13 @@ function stepTo(
   const free = how.by === 'action' ? freeMoveFor(state, hiker, action.toTileId) : undefined;
   hiker.cameFrom = from;
   hiker.tileId = action.toTileId;
-  // The first hiker to cross a line paints it their color (Phase 10.5).
+  // The first hiker to cross a line paints it their color (Phase 10.5); a
+  // longer move (Shifty II) paints the lines on its way.
   line.walkedBy ??= hiker.id;
+  for (const id of line.far?.lines ?? []) {
+    const real = state.section.lines.find((l) => l.id === id);
+    if (real) real.walkedBy ??= hiker.id;
+  }
   // Whoever they carry comes along.
   const carried = bringCarried(state, [hiker], from).map((c) => c.id);
   // A shelter they set up packs itself, if there's room (Phase 10.6).
@@ -150,6 +155,48 @@ function stepTo(
   if (opens && !slippedPast(state, hiker) && !heldForNow(state, hiker)) {
     revealTile(state, hiker.tileId, [hiker.id, ...carried]);
   }
+}
+
+/**
+ * Straight onto any tile, with no line and no cost, arriving as a move does
+ * (Teleport; 55-medium-fixes-caps-and-the-shop.md, section 31): the tile is
+ * entered, anyone carried comes along, the checkpoint checks them in, and the
+ * tile's card opens unless something keeps it from them (Hidden). It isn't a
+ * move along a line, so nothing that listens for moves hears of it.
+ */
+export function arriveAt(state: GameState, hiker: Hiker, tileId: TileId, cause: string): void {
+  const target = state.section.tiles[tileId];
+  const from = hiker.tileId;
+  if (!target || from === tileId) return;
+  if (state.waiting?.hikerId === hiker.id && state.waiting.tileId === from) {
+    const left = state.section.tiles[from]?.revealedCard;
+    if (left) delete left.hidden;
+    delete state.waiting;
+  }
+  const opens = opensOnArrival(target);
+  hiker.cameFrom = from;
+  hiker.tileId = tileId;
+  const carried = bringCarried(state, [hiker], from).map((c) => c.id);
+  ownerLeft(state, hiker, from);
+  const revealed = enterTile(state, tileId);
+  pushEvent(state, {
+    kind: 'move',
+    hikerId: hiker.id,
+    from,
+    to: tileId,
+    brought: [],
+    ...(carried.length ? { carried } : {}),
+    ...(revealed.length ? { revealed } : {}),
+  });
+  pushEvent(state, {
+    kind: 'trait',
+    hikerId: hiker.id,
+    trait: cause,
+    text: `${hiker.name} popped up on another tile.`,
+  });
+  noteArrival(state, [hiker.id, ...carried], tileId);
+  checkInArrivals(state, [hiker.id, ...carried], tileId);
+  if (opens && !slippedPast(state, hiker)) revealTile(state, tileId, [hiker.id, ...carried]);
 }
 
 /**

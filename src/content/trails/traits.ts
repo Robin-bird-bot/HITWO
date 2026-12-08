@@ -15,14 +15,16 @@ import { STEP_EFFECTS_DEC5_A } from './effectsDec5a';
 import { STEP_EFFECTS_DEC5_B } from './effectsDec5b';
 import { STEP_EFFECTS_DEC5_C } from './effectsDec5c';
 import { STEP_EFFECTS_DEC6 } from './effectsDec6';
+import { STEP_EFFECTS_DEC7 } from './effectsDec7';
 
-/** Every step's effect, the Dec 5 hikers' and Muffin's (Dec 6) included. */
+/** Every step's effect, the Dec 5 hikers', Muffin's (Dec 6) and the Dec 7 hikers' included. */
 const EFFECTS = {
   ...STEP_EFFECTS,
   ...STEP_EFFECTS_DEC5_A,
   ...STEP_EFFECTS_DEC5_B,
   ...STEP_EFFECTS_DEC5_C,
   ...STEP_EFFECTS_DEC6,
+  ...STEP_EFFECTS_DEC7,
 };
 import { STEPS } from './trees';
 

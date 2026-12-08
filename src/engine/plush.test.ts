@@ -68,11 +68,15 @@ describe('Stuffing', () => {
   });
 
   it('a move that costs both kinds takes both', () => {
-    // T–M is steep: 1 Appetite to cross and 1 Energy extra, plus 1 Appetite to bring Birch.
-    const s = run(withPlush(), moveAll('ash', 'M', ['birch']));
-    const cost = moveAllCost(withPlush(), 'ash', 'M', ['birch'])![0]!.cost;
-    expect(stuffing(s)).toBe(P.stuffingMax - cost.appetite - cost.energy);
-    expect(ash(s).stats.appetite).toBe(stuffing(s));
+    // T–M is steep: 1 Appetite to cross and 1 Energy extra. Ash moves by himself (Shifty).
+    const s = withPlush(['shifty']);
+    for (const id of ['birch', 'cedar', 'dot']) place(s, id, 'R');
+    const cost = moveCost(s, 'ash', 'M')!;
+    expect(cost.appetite).toBeGreaterThan(0);
+    expect(cost.energy).toBeGreaterThan(0);
+    const after = run(s, move('ash', 'M'));
+    expect(stuffing(after)).toBe(P.stuffingMax - cost.appetite - cost.energy);
+    expect(ash(after).stats.appetite).toBe(stuffing(after));
   });
 });
 
@@ -87,10 +91,12 @@ describe('Plush limits', () => {
     expect(thresholdStates(ash(s))).toEqual([]);
   });
 
-  it(`at ${P.low} or less: can’t move the group, and only sleeps at night`, () => {
+  it(`at ${P.low} or less: only sleeps at night (no plush ever moves the group: 55, section 27)`, () => {
     let s = withPlush();
     setStuffing(s, P.low);
-    expect(validateAction(s, moveAll('ash', 'L', ['birch']))).toMatch(/Low Stuffing/);
+    expect(validateAction(s, moveAll('ash', 'L', ['birch']))).toBe(
+      'Ash is a plush. Someone has to carry them.',
+    );
     place(s, 'ash', 'L');
     expect(validateAction(s, { type: 'scavenge', hikerId: 'ash' })).toBeNull();
     s = toNight(s);
@@ -125,20 +131,22 @@ describe('Carried', () => {
     expect(validateAction(s, move('ash', 'L'))).toMatch(/can’t move alone/);
   });
 
-  it('being brought along costs nothing extra and keeps their action', () => {
+  it('being brought along costs nothing extra, and uses their action (55, section 27)', () => {
     const s = withPlush();
     const leader = (bring: string[]) => moveAllCost(s, 'birch', 'L', bring)![0]!.cost.appetite;
     expect(leader(['ash'])).toBe(leader(['cedar']) - BALANCE.moveAll.perHikerAppetite);
     const after = run(s, moveAll('birch', 'L', ['ash']));
     expect(ash(after).tileId).toBe('L');
-    expect(ash(after).acted).toBe(false);
+    expect(ash(after).acted).toBe(true);
     expect(stuffing(after)).toBe(P.stuffingMax);
   });
 
-  it('can lead the group with Stuffing to spare', () => {
-    const s = run(withPlush(), moveAll('ash', 'L', ['birch']));
-    expect(ash(s).tileId).toBe('L');
-    expect(hiker(s, 'birch').tileId).toBe('L');
+  it('never leads the group, even with Stuffing to spare (55, section 27)', () => {
+    const s = withPlush();
+    expect(stuffing(s)).toBe(P.stuffingMax);
+    expect(validateAction(s, moveAll('ash', 'L', ['birch']))).toBe(
+      'Ash is a plush. Someone has to carry them.',
+    );
   });
 
   it('Shifty: moves alone, but only with no one else on the tile', () => {

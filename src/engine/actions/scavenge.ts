@@ -178,7 +178,7 @@ export function applyReroll(state: GameState, action: RerollAction): void {
     const found = rerollAbility(state);
     if (!found) throw new Error('applyReroll: nothing to reroll');
     const { ability } = found;
-    const period = abilityPeriod(state, ability.limit.per);
+    const period = abilityPeriod(state, found.limit.per);
     const use = hiker.abilityUses[ability.id];
     hiker.abilityUses[ability.id] = {
       period,

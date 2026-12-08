@@ -98,6 +98,8 @@ export function PathsWindow({
               <p className={styles.sub}>
                 Look only: points are spent on the hike, at night.
                 {data.morale ? ` ${data.morale.name}: ${data.morale.rule}` : ''}
+                {/* A plush's rules line (55-medium-fixes-caps-and-the-shop.md, section 27). */}
+                {data.familyRule ? ` ${data.familyName}: ${data.familyRule}` : ''}
               </p>
             </div>
             <button type="button" className={styles.close} data-sound="cancel" onClick={onClose}>
