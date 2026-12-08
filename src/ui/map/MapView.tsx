@@ -17,6 +17,7 @@ import { useStage } from '../stage/StageContext';
 import { useDragPointer, useDragState, useDrop, type DropTarget } from '../drag/drag';
 import { NO_DROP } from '../drag/itemDrops';
 import { HikerTokens } from './HikerTokens';
+import { Icon } from '../icons/Icon';
 import { MapTile, type TileMark } from './MapTile';
 import { TileTips } from './TileTips';
 import type { NightLight } from '../app/lookSettings';
@@ -60,7 +61,7 @@ interface MapViewProps {
   /** What clicking a target does, for screen readers: "Move here" unless a tool is picking. */
   reachLabel?: string;
   /** This section's checkpoint: its number, and whether it's the summit. */
-  checkpoint?: { number: number; summit: boolean };
+  checkpoint?: { number: number; summit: boolean; wants?: string };
   onTileClick(tileId: string): void;
   /** Simple mode shows the checkpoint's label only on hover. */
   checkpointLabelOnHover?: boolean;
@@ -167,6 +168,10 @@ export interface ScoutFx {
   key: number;
   sweep: string[];
   counts?: { challenge: number; opportunity: number; trial: number; at: string[] };
+  /** Lines a trait just changed: a sparkle at their middle (Trooper II; 55, section 29). */
+  lines?: string[];
+  /** Hikers a trait just gave something to: a heart over their token (Live Laugh Love). */
+  hearts?: string[];
 }
 
 const COUNT_COLOR = { challenge: '#E5624A', opportunity: '#7FC29B', trial: '#CDA6EE' } as const;
@@ -243,6 +248,7 @@ export function MapView({
 }: MapViewProps) {
   const reduced = useReducedMotion();
   const fit = useStage();
+  const hearts = new Set(fx.flatMap((f) => f.hearts ?? []));
   const drag = useDragState();
   const dragged = drag?.payload.kind === 'hiker' ? drag.payload.hikerId : null;
   const tileDrop = useDrop('tile', {
@@ -325,6 +331,7 @@ export function MapView({
   const checkpointInfo = {
     number: checkpoint?.number ?? 1,
     summit: checkpoint?.summit ?? false,
+    ...(checkpoint?.wants ? { wants: checkpoint.wants } : {}),
     checkedIn: hikers.filter((h) => h.status === 'checkedIn').length,
     total: hikers.filter((h) => h.status !== 'abandoned').length,
   };
@@ -502,6 +509,7 @@ export function MapView({
             headlamps={nightLight !== 'lanterns'}
             {...(rideOf ? { rideOf } : {})}
             {...(stormy ? { stormy } : {})}
+            {...(hearts.size ? { hearts } : {})}
           />
           {signs.map((s) => (
             <SignBanner
@@ -559,10 +567,31 @@ function ScoutLayer({ fx, section, place }: { fx: ScoutFx; section: Section; pla
         y: at.reduce((n, p) => n + p.y, 0) / at.length,
       }
     : null;
+  // A changed line's middle, along its path.
+  const middles = (fx.lines ?? []).flatMap((id) => {
+    const line = section.lines.find((l) => l.id === id);
+    const a = tileOf(section, line?.a);
+    const b = tileOf(section, line?.b);
+    if (!line || !a || !b) return [];
+    const path = place.path(line.id, a, b);
+    const p = path[Math.floor((path.length - 1) / 2)];
+    const q = path[Math.ceil((path.length - 1) / 2)];
+    return p && q ? [{ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }] : [];
+  });
   return (
     <>
       {centers(fx.sweep).map((p, i) => (
         <div key={i} className={styles.sweep} style={{ left: p.x, top: p.y }} />
+      ))}
+      {middles.map((p, i) => (
+        <div
+          key={`line-${i}`}
+          className={styles.lineSparkle}
+          style={{ left: p.x, top: p.y }}
+          aria-hidden="true"
+        >
+          <Icon name="sparkles" size={28} color="#E9B44C" strokeWidth={2.5} />
+        </div>
       ))}
       {fx.counts && mid && (
         <div

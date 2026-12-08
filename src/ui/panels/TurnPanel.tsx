@@ -334,6 +334,10 @@ export function Abilities({
                     key={c.id}
                     type="button"
                     className={styles.choice}
+                    // Greyed, with why (LAH! on someone who hasn't had their turn).
+                    disabled={!!c.reason}
+                    title={c.reason}
+                    aria-label={c.reason ? `${c.label}: ${c.reason}` : undefined}
                     onClick={() => {
                       if (ability.resourcePick) {
                         setPicking({ id, base: c.id, picked: [] });
@@ -346,6 +350,11 @@ export function Abilities({
                     {c.label}
                   </button>
                 ))}
+                {choices.some((c) => c.reason) && (
+                  <span className={styles.muted}>
+                    {choices.flatMap((c) => (c.reason ? [c.reason] : [])).join(' ')}
+                  </span>
+                )}
               </div>
             )}
             {picking?.id === id && ability.resourcePick && badge.state === 'ready' && (

@@ -392,6 +392,15 @@ describe('55 §11.2 and §13.4: sold out', () => {
     for (const h of ROSTER.filter((x) => x.wip)) expect(pool).not.toContain(h.id);
     expect(BALANCE.keys.openFromStart).toHaveLength(10);
   });
+
+  it('holds the spec’s 23 with Part C: 7 Common, 9 Rare, 5 Epic and 2 Legendary (13.3)', () => {
+    const pool = packPool(newPass());
+    const count = (r: string) => pool.filter((h) => rarityOf(h.id) === r).length;
+    expect(pool).toHaveLength(23);
+    expect([count('common'), count('rare'), count('epic'), count('legendary')]).toEqual([
+      7, 9, 5, 2,
+    ]);
+  });
 });
 
 describe('55 §12: keys', () => {

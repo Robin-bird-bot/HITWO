@@ -26,6 +26,7 @@ import {
   flipsOf,
   paymentReason,
   spaceParts,
+  stepRecipesFor,
   teachCost,
   validateAction,
   type Action,
@@ -125,7 +126,12 @@ export function CraftWindow(props: CraftWindowProps) {
   const dispatch = (action: Action) => {
     const from = state.nextEventId;
     const ok = props.onDispatch(action);
-    const makes = action.type === 'craftTake' || (action.type === 'craft' && !!action.blueprint);
+    // A step's recipe for one item makes it too (Mindy's First Aid).
+    const oneItem = (id: string | undefined) =>
+      !!id && !!stepRecipesFor(state, hiker).find((r) => r.id === id)?.itemId;
+    const makes =
+      action.type === 'craftTake' ||
+      (action.type === 'craft' && (!!action.blueprint || oneItem(action.stepRecipe)));
     if (ok && makes) setMadeFrom(from);
   };
 

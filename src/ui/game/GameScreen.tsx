@@ -31,6 +31,7 @@ import {
   hikersOnTile,
   hikersWhoHaventActed,
   atLastSection,
+  knownInDemand,
   abilitiesFor,
   abilityOptions,
   isHikeOver,
@@ -798,24 +799,32 @@ export function GameScreen({
     reset();
     // Scouting tools: sweep the tiles they looked at, or float their counts.
     const after = gameStore.getState();
-    const scouted = (after?.log ?? []).filter((e) => e.id >= before && e.kind === 'scouted');
-    if (scouted.length) {
-      setFx(
-        scouted.flatMap((e) => {
-          if (e.kind !== 'scouted') return [];
-          const tile = after?.hikers.find((h) => h.id === e.hikerId)?.tileId;
-          return [
-            e.counts
-              ? {
-                  key: e.id,
-                  sweep: [],
-                  counts: { ...e.counts, at: e.row !== undefined ? e.tileIds : tile ? [tile] : [] },
-                }
-              : { key: e.id, sweep: e.tileIds },
-          ];
-        }),
-      );
+    const fresh = (after?.log ?? []).filter((e) => e.id >= before);
+    const scouted = fresh.filter((e) => e.kind === 'scouted');
+    const scoutFx: ScoutFx[] = scouted.flatMap((e) => {
+      if (e.kind !== 'scouted') return [];
+      const tile = after?.hikers.find((h) => h.id === e.hikerId)?.tileId;
+      return [
+        e.counts
+          ? {
+              key: e.id,
+              sweep: [],
+              counts: { ...e.counts, at: e.row !== undefined ? e.tileIds : tile ? [tile] : [] },
+            }
+          : { key: e.id, sweep: e.tileIds },
+      ];
+    });
+    // A trait's mark on the map: a changed line's sparkle, a heart over a hiker (55, Part C).
+    const marks = fresh.flatMap((e) => (e.kind === 'trait' && e.mark ? [e] : []));
+    if (marks.length) {
+      scoutFx.push({
+        key: marks[0]?.id ?? before,
+        sweep: [],
+        lines: marks.flatMap((e) => (e.mark && 'line' in e.mark ? [e.mark.line] : [])),
+        hearts: marks.flatMap((e) => (e.mark && 'heart' in e.mark ? [e.hikerId] : [])),
+      });
     }
+    if (scoutFx.length) setFx(scoutFx);
     const usedPhase =
       action.type === 'move' ||
       action.type === 'moveAll' ||
@@ -1377,6 +1386,11 @@ export function GameScreen({
   };
 
   const waiting = hikersWhoHaventActed(state);
+  // Insider Trading's finds, on the checkpoint's tooltip (55, section 30).
+  const known = knownInDemand(state);
+  const wants = known.length
+    ? `The next station wants: ${known.map((id) => RESOURCES.find((r) => r.id === id)?.name ?? id).join(', ')}`
+    : undefined;
   const abandoning = confirmAbandon ? hikers.find((h) => h.id === confirmAbandon) : undefined;
   const injuring = confirmInjure ? hikers.find((h) => h.id === confirmInjure) : undefined;
   // Informative trait warnings: before the night ends, everyone about to lose Morale overnight.
@@ -1892,7 +1906,11 @@ export function GameScreen({
                     </>
                   ) : undefined
                 }
-                checkpoint={{ number: state.sectionIndex + 1, summit: atLastSection(state) }}
+                checkpoint={{
+                  number: state.sectionIndex + 1,
+                  summit: atLastSection(state),
+                  ...(wants ? { wants } : {}),
+                }}
                 reachLabel={
                   tactical
                     ? 'See this tile'

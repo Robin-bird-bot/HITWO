@@ -7,6 +7,7 @@ import { createGame } from './newGame';
 import { END, fixtureGame, fixtureHiker, run, trailGame } from './test/fixtures';
 import type { Action, ClassId, GameState } from './types';
 import { injuryLimit } from '../config/difficulty';
+import { pushEvent } from './log';
 
 const SCRIPT: Action[] = [
   { type: 'moveAll', hikerId: 'ash', toTileId: 'M', bring: ['birch'] },
@@ -686,6 +687,40 @@ describe('Pepper’s and Goldie’s Skill Trails (save v53 → v54)', () => {
     if (!loaded.ok) throw new Error(loaded.reason);
     expect(loaded.state.saveVersion).toBe(SAVE_VERSION);
     expect({ ...loaded.state, saveVersion: 53 }).toEqual(raw);
+    expect(run(loaded.state, END).phase).toBe('afternoon');
+  });
+});
+
+describe('Mindy’s, Wywee’s and Graduate Mom’s Skill Trails (save v54 → v55)', () => {
+  it('round-trips the next station’s market looked at ahead, and a log line’s marks', () => {
+    const s = trailGame([
+      ['graduateMom', 'graduateMom-moneymaker'],
+      ['wywee', 'wywee-trekker'],
+    ]);
+    s.nextMarket = { section: 0, order: ['wood', 'fish', 'moss'], shown: 1 };
+    const trait = { kind: 'trait', hikerId: 'wywee' } as const;
+    pushEvent(s, {
+      ...trait,
+      trait: 'Trooper',
+      text: 'the line is normal now.',
+      mark: { line: 'T-M' },
+    });
+    pushEvent(s, {
+      ...trait,
+      trait: 'Live Laugh Love',
+      text: 'Wywee +1 Energy.',
+      mark: { heart: true },
+    });
+    expect(deserialize(serialize(s))).toEqual({ ok: true, state: s });
+  });
+
+  it('a v54 save loads unchanged, and keeps playing', () => {
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(55);
+    const raw = { ...JSON.parse(serialize(fixtureGame())), saveVersion: 54 };
+    const loaded = deserialize(JSON.stringify(raw));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.saveVersion).toBe(SAVE_VERSION);
+    expect({ ...loaded.state, saveVersion: 54 }).toEqual(raw);
     expect(run(loaded.state, END).phase).toBe('afternoon');
   });
 });

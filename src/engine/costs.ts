@@ -36,13 +36,15 @@ interface Crossing {
   from: TileId;
   to: TileId;
   via: 'move' | 'moveAll';
+  /** Move All: everyone moving, the mover first. */
+  group?: readonly HikerId[];
 }
 
 function crossingCost(
   state: GameState,
   hiker: Hiker,
   actor: Hiker,
-  { line, from, to, via }: Crossing,
+  { line, from, to, via, group }: Crossing,
   role: Role,
 ): StatAmounts {
   const extra = BALANCE.lines.extra[line.kind];
@@ -62,6 +64,7 @@ function crossingCost(
     fromTileId: from,
     toTileId: to,
     ...(parts ? { parts } : {}),
+    ...(group ? { group } : {}),
   });
   const carry = hiker.carrying
     ? computeCost(state, [hiker], q('move.carry'), BALANCE.carry.appetite)
@@ -122,10 +125,11 @@ export function moveAllCost(
   const line = mover && routeBetween(state, mover, toTileId, 'moveAll');
   if (!mover || !line) return undefined;
   const brought = bring.map((id) => find(state, id)).filter((h): h is Hiker => !!h);
-  const crossing: Crossing = { line, from: mover.tileId, to: toTileId, via: 'moveAll' };
+  const group = [mover.id, ...brought.map((b) => b.id)];
+  const crossing: Crossing = { line, from: mover.tileId, to: toTileId, via: 'moveAll', group };
 
   const own = crossingCost(state, mover, mover, crossing, 'actor');
-  let group = 0;
+  let groupCost = 0;
   const shares = new Map<HikerId, number>();
   for (const b of brought) {
     const share = computeCost(
@@ -140,11 +144,12 @@ export function moveAllCost(
         line,
         via: 'moveAll',
         size: brought.length + 1,
+        group,
       },
       BALANCE.moveAll.perHikerAppetite,
     );
     shares.set(b.id, share);
-    group += share;
+    groupCost += share;
   }
   const moverAppetite = computeCost(
     state,
@@ -157,8 +162,9 @@ export function moveAllCost(
       phase: state.phase,
       line,
       via: 'moveAll',
+      group,
     },
-    own.appetite + group,
+    own.appetite + groupCost,
   );
 
   // Puller: the mover pays Energy instead of their Appetite for the group move.

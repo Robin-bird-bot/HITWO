@@ -40,6 +40,7 @@ export function validateUseAbility(state: GameState, action: UseAbilityAction): 
   }
   if (ability.scavengeReroll) return `${ability.label} is used from the scavenge window.`;
   if (usesLeft <= 0) return `${ability.label} is used up ${PERIOD_WORDS[limit.per]}.`;
+  if (found.unavailable) return found.unavailable;
   // A resource pick rides after the choice: "choice|wood,fish" (Spare Parts).
   const [base, picked] = (action.choice ?? '').split('|');
   if (ability.resourcePick) {
@@ -54,6 +55,9 @@ export function validateUseAbility(state: GameState, action: UseAbilityAction): 
       ? `Choose ${choices.map((c) => c.label).join(' or ')}.`
       : `There’s nothing for ${ability.label} to do right now.`;
   }
+  // A choice shown greyed says why (LAH!: someone who hasn't had their turn yet).
+  const greyed = choices?.find((c) => c.id === chosen)?.reason;
+  if (greyed) return greyed;
   // An option picked after the choice rides after it too: "choice|option" (Rule Changer).
   if (ability.optionsFor && chosen) {
     const options = ability.optionsFor(queryContext(state, hiker), chosen);

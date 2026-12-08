@@ -353,10 +353,12 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'ben',
     startingBag: NO_KIT,
   }),
-  hiker('mindy', 'Mindy', 'human', ['support', 'entertainer'], {
+  // Dec 7, part 3 (55-medium-fixes-caps-and-the-shop.md, section 26): Skill Trails in place
+  // of slots; classes are her paths' classes, in order.
+  hiker('mindy', 'Mindy', 'human', ['leader', 'smith', 'support'], {
     voice: 'woman',
-    slots: slots('T transparent', 'U therapist', 'M chatty'),
-    difficulty: 5,
+    slots: [],
+    difficulty: BALANCE.trails.mindy.difficulty,
     portrait: 'mindy',
     startingBag: NO_KIT,
   }),
@@ -413,10 +415,11 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'prepared-wink',
     startingBag: NO_KIT,
   }),
-  hiker('graduateMom', 'Graduate Mom', 'human', ['moneymaker'], {
+  // Dec 7, part 3 (55, section 26): Skill Trails in place of slots.
+  hiker('graduateMom', 'Graduate Mom', 'human', ['academic', 'moneymaker', 'packer'], {
     variantOf: 'mom',
-    slots: slots('U mba', 'U nonNonProfit', 'U frugal', 'M wanderlust'),
-    difficulty: 5,
+    slots: [],
+    difficulty: BALANCE.trails.graduateMom.difficulty,
     portrait: 'graduate-mom',
     startingBag: NO_KIT,
   }),
@@ -427,11 +430,12 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'showqueen-gdog',
     startingBag: NO_KIT,
   }),
-  hiker('wywee', 'Wywee', 'human', ['leader', 'support'], {
+  // Dec 7, part 3 (55, section 26): Skill Trails in place of slots; two paths for now.
+  hiker('wywee', 'Wywee', 'human', ['trekker', 'controller'], {
     voice: 'man',
     variantOf: 'wyatt',
-    slots: slots('T easyMode', 'T supportive', 'M rainLover'),
-    difficulty: 2,
+    slots: [],
+    difficulty: BALANCE.trails.wywee.difficulty,
     portrait: 'wywee',
     startingBag: NO_KIT,
   }),

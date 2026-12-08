@@ -13,7 +13,14 @@
 import { BALANCE } from '../../config/balance';
 import { RESOURCES } from '../../content/resources';
 import { changeAbundance } from '../abundance';
-import { boundItemReason, giveReach, keepsItemsReason, tradesAnywhere, fireGive } from '../effects';
+import {
+  boundItemReason,
+  fireDrop,
+  fireGive,
+  giveReach,
+  keepsItemsReason,
+  tradesAnywhere,
+} from '../effects';
 import { tileDistance } from '../map';
 import { bagSlots, resourceCount, resourceLimit } from '../inventory';
 import { pushEvent } from '../log';
@@ -191,6 +198,8 @@ export function applyDrop(state: GameState, action: DropAction): void {
     items: [item.itemId],
     cause: 'dropped',
   });
+  // Long Distance Logistics: caps for what was dropped (55, section 30).
+  fireDrop(state, hiker, item);
 }
 
 /** How many bag items don't fit any more (Weak). */

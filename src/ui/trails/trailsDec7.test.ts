@@ -16,6 +16,7 @@ import { HikerCard } from '../hikers/HikerCard';
 import { cardFor } from '../hikers/cardData';
 import { PathsWindow } from '../select/PathsWindow';
 import { RolledPopup, TrailsBody } from './SkillTrails';
+import { NAME_PX, nameSize, trailMap } from './trailMap';
 import { previewView, trailsView } from './trailsView';
 
 const noop = () => {};
@@ -139,5 +140,34 @@ describe('Shifty II on the map', () => {
     );
     const all = moveTargets(s, hiker(s, 'gdog'), { kind: 'moveAll', bring: [] });
     expect(all.map((t) => t.tileId).sort()).toEqual(['C', 'M', 'T']);
+  });
+});
+
+describe('the paths’ names fit between them (55, section 30)', () => {
+  it('Graduate Mom’s three long names shrink to fit; shorter ones stay full size', () => {
+    // About the Paths window's map.
+    const three = trailMap(810, 700, { columns: 3, tiers: 3 });
+    const mom = previewView('graduateMom').map((t) => t.tree.name);
+    expect(mom).toEqual(['Academic Path', 'Moneymaker Path', 'Packer Path']);
+    const px = nameSize(three, mom);
+    expect(px).toBeLessThan(NAME_PX);
+    expect(px).toBeGreaterThanOrEqual(24);
+    // The longest, at about 0.56 em a letter, fits between its neighbours.
+    const gap = three.columns[1]!.x - three.columns[0]!.x;
+    expect('Moneymaker Path'.length * 0.56 * px).toBeLessThan(gap);
+
+    expect(
+      nameSize(
+        three,
+        previewView('mindy').map((t) => t.tree.name),
+      ),
+    ).toBe(NAME_PX);
+    const two = trailMap(810, 700, { columns: 2, tiers: 4 });
+    expect(
+      nameSize(
+        two,
+        previewView('pepper').map((t) => t.tree.name),
+      ),
+    ).toBe(NAME_PX);
   });
 });

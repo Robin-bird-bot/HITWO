@@ -6,7 +6,7 @@
  * points, and the engine asks all of a hiker's sources at each point. The
  * engine never checks for a particular trait by name.
  */
-import { lowerTileChallenge } from './items/scout';
+import { lowerTileChallenge, PAVED } from './items/scout';
 import { BALANCE } from '../config/balance';
 import { FAMILIES, ITEMS, TRAITS } from '../content';
 import { isOffered } from '../content/items';
@@ -29,7 +29,7 @@ import { switchChallenge, switchOptions } from './challenges/ruleChanger';
 import { makeItem } from './items/make';
 import { bagSlots } from './inventory';
 import { pushEvent } from './log';
-import { hikersOnTile, isAlone, isSheltered, tileDistance } from './map';
+import { hikersOnTile, isAlone, isSheltered, lineBetween, tileDistance } from './map';
 import { int, pick, roll } from './rng';
 import { changeStat, cureInjuries, shiftStat, statMax } from './stats';
 import { levelLuckSource, thresholdSources } from './thresholds';
@@ -44,6 +44,9 @@ import { switchToggle, toggleOn } from './trails';
 import { rollWishLists } from './items/wishLists';
 import { valueAt, type QualityValues } from './items/quality';
 import type { Recipe } from './items/recipe';
+import { knownInDemand, nextInDemand, showNextInDemand } from './station/stock';
+import { sellPrice } from './station/prices';
+import { atLastSection } from './station/checkIn';
 import type {
   Action,
   ClassArea,
@@ -51,6 +54,7 @@ import type {
   ConditionUnit,
   EquipSlot,
   Family,
+  GameEvent,
   GameState,
   Hiker,
   HikerId,
@@ -58,6 +62,8 @@ import type {
   ItemInstance,
   PlacedShelter,
   Line,
+  LineId,
+  LineKind,
   NodeType,
   Phase,
   ResourceId,
@@ -138,13 +144,25 @@ export interface AmountQuery<K extends string> {
   parts?: { base: number; line: number; night: number };
   /** Move All (moveAll.perHiker): how many hikers move together, the mover included (Family Trip). */
   size?: number;
+  /**
+   * Move All (every move and moveAll key): everyone moving together, the
+   * mover first (Best Friend, Trooper III; 55, sections 28 and 29).
+   */
+  group?: readonly HikerId[];
+  /** A sale of resources (sale.caps): which, and how many (Supply and Demand; 55, section 30). */
+  resource?: ResourceId;
+  count?: number;
 }
 
 export type CostQuery = AmountQuery<CostKey>;
 export type GainQuery = AmountQuery<GainKey>;
 
-/** How much a hiker can hold. Flat modifiers only. */
-export type CapacityKey = 'bag.slots' | 'resources';
+/**
+ * How much a hiker can hold. Flat modifiers only. `market.high`: how many
+ * more resources a ranger station wants (its ×2 list), from anyone in the
+ * party (Supply and Demand II; 55, section 30).
+ */
+export type CapacityKey = 'bag.slots' | 'resources' | 'market.high';
 
 export interface CapacityQuery {
   key: CapacityKey;
@@ -156,6 +174,12 @@ export interface Modifier {
   flat?: number;
   /** Applied after flat amounts: −50 halves, +50 adds half. */
   percent?: number;
+  /**
+   * Modifiers with the same `once` count once, the biggest one: two steps
+   * that waive a special line's extras don't waive them twice (Trooper and
+   * Best Friend II; 55, sections 28 and 29).
+   */
+  once?: string;
 }
 
 /** A hiker about to scavenge their tile. */
@@ -271,6 +295,13 @@ export interface CraftModifier {
    * isn't raised.
    */
   tiers?: number;
+  /**
+   * How much likelier these items are in a general recipe's deal (Seen Some
+   * Things: medical tools ×3; 55, section 28). They multiply.
+   */
+  weights?: Partial<Record<ItemId, number>>;
+  /** These items come out with this much more Quality, before any limit (Seen Some Things). */
+  itemQuality?: Partial<Record<ItemId, number>>;
 }
 
 export interface ActQuery {
@@ -317,6 +348,15 @@ export interface QueryContext {
   moveForReason(hiker: Hiker, toTileId: TileId): string | undefined;
   /** A stat's maximum for a hiker right now: "full" (Restless). */
   statMax(hiker: Hiker, stat: StatName): number;
+  /** The line between two tiles, if one joins them (Super Trooper: a paved one). */
+  lineBetween(a: TileId, b: TileId): Line | undefined;
+  /** What a ranger station would pay for a bag item now (Long Distance Logistics). */
+  sellPrice(item: ItemInstance): number;
+  /**
+   * The next ranger station's in-demand resources (Insider Trading): the ones
+   * shown so far, and how many there are. None when no station is ahead.
+   */
+  nextDemand(): { known: readonly ResourceId[]; total: number } | undefined;
 }
 
 /** What an event handler or ability can do. */
@@ -331,8 +371,12 @@ export interface EffectContext extends QueryContext {
     remaining: number,
     unit: ConditionUnit,
     cause: string,
-    /** Several stacks at once ("Energized, 2 stacks"). */
-    extra?: { stacks?: number },
+    /**
+     * Several stacks at once ("Energized, 2 stacks"). `thisPhase`: a phase
+     * condition counts this phase as its first (Academic Weapon's Inspired
+     * "that phase", given as the phase starts).
+     */
+    extra?: { stacks?: number; thisPhase?: true },
   ): void;
   /** Pays an Energy cost: Energized's stacks first, then the hiker's own Energy. */
   payEnergy(hiker: Hiker, energy: number, cause: string): void;
@@ -352,8 +396,28 @@ export interface EffectContext extends QueryContext {
   roll(chance: number): boolean;
   int(min: number, max: number): number;
   pick<T>(items: readonly T[]): T;
-  /** A line in the trail log about what a trait did. */
-  note(hiker: Hiker, trait: string, text: string): void;
+  /**
+   * A line in the trail log about what a trait did; with a mark, the map
+   * shows it for a moment too (a line's sparkle, a heart over the hiker).
+   */
+  note(
+    hiker: Hiker,
+    trait: string,
+    text: string,
+    mark?: Extract<GameEvent, { kind: 'trait' }>['mark'],
+  ): void;
+  /**
+   * A line on the map is paved for the rest of the section, as the paving
+   * map tool does (Trooper II; 55, section 29): steep, muddy and rough turn
+   * normal, normal turns paved; `straight`, any line turns paved. Its new
+   * kind, or none when it didn't change (paved already, or off the trail).
+   */
+  paveLine(lineId: LineId, straight?: boolean): LineKind | undefined;
+  /**
+   * Shows one more of the resources the next ranger station will want
+   * (Insider Trading; 55, section 30), and returns it; none when all are known.
+   */
+  showNextInDemand(): ResourceId | undefined;
   /** Tiles nobody has reached that hold a card or a Wonder. */
   tilesAhead(): TileId[];
   /** Shows a tile's nodes and card for the rest of the biome (Prepared). */
@@ -378,8 +442,11 @@ export interface EffectContext extends QueryContext {
   gainXp(hiker: Hiker, xp: number, cause: string): void;
   /** Passes XP on to a hiker: nothing adds to it or passes it on again (Wise, VR Headset). */
   shareXp(hiker: Hiker, xp: number, cause: string): void;
-  /** The party gains caps (MBA). */
-  gainCaps(n: number, cause: string): void;
+  /**
+   * The party gains caps (MBA). The log reads "+N caps.", or this line with
+   * what was gained ("+3 caps for what didn't fit.": Surplus Seller).
+   */
+  gainCaps(n: number, cause: string, text?: (got: number) => string): void;
   /** Picks a new card for a tile whose card is shown (Rule Changer). */
   rerollCard(tileId: TileId, cause: string): void;
   /**
@@ -842,7 +909,8 @@ export interface Hooks {
    * and III, off). Rolls now.
    */
   broughtWaive?(
-    e: { hikerId: HikerId },
+    /** `count`: how many the leader brings this time (Best Friend II). */
+    e: { hikerId: HikerId; count: number },
     ctx: EffectContext,
   ): { appetite?: true; keepAction?: true } | undefined;
   /** This hiker, brought along by a Move All: a chance it costs them no Appetite (Experienced Traveler II). Rolls now. */
@@ -975,6 +1043,33 @@ export interface Hooks {
   onRaise?(ctx: EffectContext, e: { level: number }): void;
   /** Why this step can't be learned, or raised a level, right now (Golden Crafter: no type left). */
   learnBlock?(ctx: QueryContext): string | undefined;
+  /**
+   * Anyone in the party, wherever they are: a free move this hiker gives
+   * `target` (Super Trooper, level 3: every hiker has it). Counted on the
+   * target, as their own free move is.
+   */
+  partyFreeMove?(
+    q: { fromTileId: TileId; toTileId: TileId },
+    target: Hiker,
+    ctx: QueryContext,
+  ): TraitFreeMove | undefined;
+  /**
+   * A Move All is about to happen (asked of everyone in the party): the
+   * hikers in it whose turn it doesn't use (Super Trooper: across a paved
+   * line). The hook counts its own uses.
+   */
+  moveAllTurns?(
+    e: { line: Line; group: readonly HikerId[]; leaderId: HikerId },
+    ctx: EffectContext,
+  ): readonly HikerId[] | undefined;
+  /** The player switched this toggle step on (Academic Weapon pays and inspires). */
+  onSwitchOn?(ctx: EffectContext): void;
+  /** Resources this hiker gained didn't all fit: how many were left behind, this once (Surplus Seller). */
+  onNoRoom?(e: { count: number }, ctx: EffectContext): void;
+  /** This hiker dropped an item from their bag (Long Distance Logistics). */
+  onDrop?(e: { item: ItemInstance }, ctx: EffectContext): void;
+  /** Anyone else in the party did something, wherever they are (Dictator: its order is used up). */
+  onPartyAction?(e: ActionHookEvent & { hikerId: HikerId }, ctx: EffectContext): void;
 }
 
 /**
@@ -1007,6 +1102,11 @@ export interface StepRecipe {
   tier: number;
   recipe: Recipe;
   quality: number;
+  /**
+   * It makes this exact item, with no deal (Mindy's First Aid; 55, section
+   * 28). It isn't a blueprint: crafting it doesn't teach the item's.
+   */
+  itemId?: ItemId;
 }
 
 /**
@@ -1030,6 +1130,8 @@ export interface TraitFreeMove {
   extra?: number;
   /** Never used up: every move it fits is free (Never Alone). */
   unlimited?: true;
+  /** How many it gives each `per` (1 when left out; Super Trooper: 3 a phase). */
+  uses?: number;
 }
 
 export type EventHookName = 'onStartOfDay' | 'onEndOfDay' | 'onSleep';
@@ -1037,6 +1139,8 @@ export type EventHookName = 'onStartOfDay' | 'onEndOfDay' | 'onSleep';
 export interface AbilityChoice {
   id: string;
   label: string;
+  /** Shown greyed, with why (LAH!: "Kai hasn't had their turn yet."). */
+  reason?: string;
 }
 
 /** An active trait: a button in the hiker's Abilities panel. Using one is a free action. */
@@ -1071,6 +1175,11 @@ export interface AbilityDef {
    */
   optionsFor?(ctx: QueryContext, choice: string): AbilityChoice[];
   validate?(ctx: QueryContext, choice: string | undefined): string | undefined;
+  /**
+   * Why it can't be used at all right now, shown greyed in the Abilities
+   * panel (Insider Trading: "You know everything the next station wants.").
+   */
+  unavailable?(ctx: QueryContext): string | undefined;
   apply(ctx: EffectContext, choice: string | undefined): void;
 }
 
@@ -1725,6 +1834,12 @@ export function queryContext(state: GameState, self: Hiker): QueryContext {
     moveCostFor: (hiker, toTileId) => moveCost(state, hiker.id, toTileId),
     moveForReason: (hiker, toTileId) => movedForReason(state, hiker, toTileId),
     statMax: (hiker, stat) => statMax(state, hiker, stat),
+    lineBetween: (a, b) => lineBetween(state.section, a, b),
+    sellPrice: (item) => sellPrice(item),
+    nextDemand: () =>
+      atLastSection(state)
+        ? undefined
+        : { known: knownInDemand(state), total: nextInDemand(state).length },
   };
 }
 
@@ -1742,15 +1857,10 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
       changeStat(state, hiker, stat, delta, cause, why ? { why } : {}),
     gain: (hiker, resources, cause) => gainResources(state, hiker, resources, cause),
     addCondition: (hiker, id, remaining, unit, cause, extra) =>
-      addCondition(
-        state,
-        hiker,
-        id,
-        remaining,
-        unit,
-        cause,
-        extra?.stacks ? { stacks: extra.stacks } : {},
-      ),
+      addCondition(state, hiker, id, remaining, unit, cause, {
+        ...(extra?.stacks ? { stacks: extra.stacks } : {}),
+        ...(extra?.thisPhase ? { thisPhase: true as const } : {}),
+      }),
     payEnergy: (hiker, energy, cause) => payEnergy(state, hiker, energy, cause),
     addStacks: (hiker, id, n, cause) => addStacks(state, hiker, id, n, cause),
     wearItem: (hiker, uid, n, cause) => {
@@ -1775,8 +1885,22 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
     roll: (chance) => roll(state.rng, chance),
     int: (min, max) => int(state.rng, min, max),
     pick: (items) => pick(state.rng, items),
-    note: (hiker, trait, text) =>
-      pushEvent(state, { kind: 'trait', hikerId: hiker.id, trait, text }),
+    note: (hiker, trait, text, mark) =>
+      pushEvent(state, {
+        kind: 'trait',
+        hikerId: hiker.id,
+        trait,
+        text,
+        ...(mark ? { mark } : {}),
+      }),
+    paveLine: (lineId, straight) => {
+      const line = state.section.lines.find((l) => l.id === lineId);
+      const next = line && (straight ? 'paved' : PAVED[line.kind]);
+      if (!line || !next || line.kind === next) return undefined;
+      line.kind = next;
+      return next;
+    },
+    showNextInDemand: () => showNextInDemand(state),
     tilesAhead: () => tilesAhead(state),
     revealAhead: (tileId, cause) => revealAhead(state, tileId, cause),
     takeCondition: (from, to, id, cause) => takeCondition(state, from, to, id, cause),
@@ -1945,10 +2069,15 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
     shareXp: (hiker, xp, cause) => {
       gainXp(state, hiker, xp, 'shared', cause);
     },
-    gainCaps: (n, cause) => {
+    gainCaps: (n, cause, text) => {
       const got = gainCaps(state, n);
       if (got > 0) {
-        pushEvent(state, { kind: 'trait', hikerId: self.id, trait: cause, text: `+${got} caps.` });
+        pushEvent(state, {
+          kind: 'trait',
+          hikerId: self.id,
+          trait: cause,
+          text: text?.(got) ?? `+${got} caps.`,
+        });
       }
     },
     switchChallenge: (tileId, to, cause) => switchChallenge(state, tileId, to, cause),
@@ -2047,9 +2176,10 @@ const EPSILON = 1e-9;
  */
 export function applyModifiers(
   base: number,
-  modifiers: readonly Modifier[],
+  all: readonly Modifier[],
   direction: 'cost' | 'gain',
 ): number {
+  const modifiers = onceEach(all);
   let value = base;
   for (const m of modifiers) value += m.flat ?? 0;
   const percents = modifiers.map((m) => m.percent ?? 0).filter((p) => p !== 0);
@@ -2060,6 +2190,18 @@ export function applyModifiers(
   }
   const rounded = direction === 'cost' ? Math.floor(value + EPSILON) : Math.ceil(value - EPSILON);
   return Math.max(0, rounded);
+}
+
+/** Modifiers sharing a `once` count once: the one that changes the most. */
+function onceEach(modifiers: readonly Modifier[]): readonly Modifier[] {
+  if (!modifiers.some((m) => m.once)) return modifiers;
+  const best = new Map<string, Modifier>();
+  for (const m of modifiers) {
+    if (!m.once) continue;
+    const was = best.get(m.once);
+    if (!was || Math.abs(m.flat ?? 0) > Math.abs(was.flat ?? 0)) best.set(m.once, m);
+  }
+  return modifiers.filter((m) => !m.once || best.get(m.once) === m);
 }
 
 function asList(result: ModifierResult): Modifier[] {
@@ -2420,13 +2562,109 @@ export function traitFreeMoves(
 ): { source: string; move: TraitFreeMove }[] {
   const ctx = queryContext(state, hiker);
   const out: { source: string; move: TraitFreeMove }[] = [];
+  const left = (move: TraitFreeMove) =>
+    move.unlimited || ctx.used(hiker, move.key, move.per) < (move.uses ?? 1);
   for (const source of effectSourcesFor(state, hiker)) {
     const move = source.hooks.freeMove?.({ fromTileId, toTileId }, ctx);
-    if (move && (move.unlimited || ctx.used(hiker, move.key, move.per) === 0)) {
-      out.push({ source: source.name, move });
+    if (move && left(move)) out.push({ source: source.name, move });
+  }
+  // Ones others give them, wherever they are (Super Trooper, level 3).
+  for (const other of state.hikers) {
+    if (other.id === hiker.id || other.status === 'abandoned') continue;
+    const sources = effectSourcesFor(state, other).filter((s) => s.hooks.partyFreeMove);
+    if (!sources.length) continue;
+    const octx = queryContext(state, other);
+    for (const source of sources) {
+      const move = source.hooks.partyFreeMove?.({ fromTileId, toTileId }, hiker, octx);
+      if (move && left(move)) out.push({ source: source.name, move });
     }
   }
   return out;
+}
+
+/**
+ * The hikers a Move All doesn't use the turn of, and what keeps it (Super
+ * Trooper across a paved line). Asked of everyone still on the hike.
+ */
+export function moveAllKeeps(
+  state: GameState,
+  e: { line: Line; group: readonly HikerId[]; leaderId: HikerId },
+): Map<HikerId, string> {
+  const out = new Map<HikerId, string>();
+  for (const h of state.hikers) {
+    if (h.status !== 'active' && h.status !== 'checkedIn') continue;
+    const sources = effectSourcesFor(state, h).filter((s) => s.hooks.moveAllTurns);
+    if (!sources.length) continue;
+    const ctx = effectContext(state, h);
+    for (const source of sources) {
+      for (const id of source.hooks.moveAllTurns?.(e, ctx) ?? []) {
+        if (!out.has(id)) out.set(id, source.name);
+      }
+    }
+  }
+  return out;
+}
+
+/** How many more resources a ranger station wants for this party (Supply and Demand II). */
+export function marketHighExtra(state: GameState): number {
+  let n = 0;
+  for (const h of state.hikers) {
+    if (h.status === 'abandoned') continue;
+    const ctx = queryContext(state, h);
+    for (const source of effectSourcesFor(state, h)) {
+      for (const m of asList(source.hooks.modifyCapacity?.({ key: 'market.high' }, ctx))) {
+        n += m.flat ?? 0;
+      }
+    }
+  }
+  return Math.max(0, n);
+}
+
+/** Resources a hiker gained didn't all fit (Surplus Seller). */
+export function fireNoRoom(state: GameState, hiker: Hiker, count: number): void {
+  if (count <= 0 || hiker.status === 'abandoned') return;
+  const ctx = effectContext(state, hiker);
+  for (const source of effectSourcesFor(state, hiker)) source.hooks.onNoRoom?.({ count }, ctx);
+}
+
+/**
+ * Every gain since this event that didn't all fit, each heard once (Surplus
+ * Seller; 55, section 30). Run after every action, so it catches every kind
+ * of gain: a `gained` line's `noRoom` (challenges, crates, opportunities) and
+ * a scavenge's `left` (a card taken with too little room).
+ */
+export function fireNoRoomSince(state: GameState, fromEventId: number): void {
+  const over: { hikerId: HikerId; count: number }[] = [];
+  for (const e of state.log) {
+    if (e.id < fromEventId) continue;
+    if (e.kind === 'gained' && e.hikerId && (e.noRoom ?? 0) > 0) {
+      over.push({ hikerId: e.hikerId, count: e.noRoom ?? 0 });
+    } else if (e.kind === 'scavenge' && (e.left ?? 0) > 0) {
+      over.push({ hikerId: e.hikerId, count: e.left ?? 0 });
+    }
+  }
+  for (const { hikerId, count } of over) {
+    const h = state.hikers.find((x) => x.id === hikerId);
+    if (h) fireNoRoom(state, h, count);
+  }
+}
+
+/** A hiker dropped an item (Long Distance Logistics). */
+export function fireDrop(state: GameState, hiker: Hiker, item: ItemInstance): void {
+  const ctx = effectContext(state, hiker);
+  for (const source of effectSourcesFor(state, hiker)) source.hooks.onDrop?.({ item }, ctx);
+}
+
+/** A toggle step was switched on: its own sources hear of it (Academic Weapon). */
+export function fireSwitchOn(
+  state: GameState,
+  hiker: Hiker,
+  isOfChain: (id: string) => boolean,
+): void {
+  const ctx = effectContext(state, hiker);
+  for (const source of effectSourcesFor(state, hiker)) {
+    if (isOfChain(source.id)) source.hooks.onSwitchOn?.(ctx);
+  }
 }
 
 /** Does something waive the Energy of this cost (Boss Mode II, off)? Rolls now. */
@@ -2520,11 +2758,13 @@ export function broughtWaivers(
   state: GameState,
   leader: Hiker,
   brought: Hiker,
+  /** How many the leader brings this time. */
+  count = 1,
 ): { appetite?: string; keepAction?: string } {
   const out: { appetite?: string; keepAction?: string } = {};
   const lctx = effectContext(state, leader);
   for (const s of effectSourcesFor(state, leader)) {
-    const w = s.hooks.broughtWaive?.({ hikerId: brought.id }, lctx);
+    const w = s.hooks.broughtWaive?.({ hikerId: brought.id, count }, lctx);
     if (w?.appetite) out.appetite ??= s.name;
     if (w?.keepAction) out.keepAction ??= s.name;
   }
@@ -2856,6 +3096,16 @@ export function fireAction(state: GameState, hiker: Hiker, e: ActionHookEvent): 
     for (const source of effectSourcesFor(state, other)) {
       source.hooks.onTileAction?.({ ...e, hikerId: hiker.id }, octx);
     }
+  }
+  // And anyone in the party, wherever they are (Dictator).
+  for (const other of state.hikers) {
+    if (other.id === hiker.id || (other.status !== 'active' && other.status !== 'checkedIn')) {
+      continue;
+    }
+    const sources = effectSourcesFor(state, other).filter((s) => s.hooks.onPartyAction);
+    if (!sources.length) continue;
+    const octx = effectContext(state, other);
+    for (const source of sources) source.hooks.onPartyAction?.({ ...e, hikerId: hiker.id }, octx);
   }
 }
 
@@ -3255,6 +3505,8 @@ export interface AvailableAbility {
   limit: AbilityDef['limit'];
   /** Its choices now: fixed ones, or ones that depend on the moment. */
   choices?: readonly AbilityChoice[];
+  /** Why it can't be used at all right now (Insider Trading, everything known). */
+  unavailable?: string;
 }
 
 /** An ability's limit for this hiker now: what its level or another step makes it (Teleport, Dictator III). */
@@ -3276,13 +3528,16 @@ export function abilitiesFor(state: GameState, hiker: Hiker): AvailableAbility[]
     const use = hiker.abilityUses[ability.id];
     const period = abilityPeriod(state, limit.per);
     const used = use && use.period === period ? use.count : 0;
-    const choices = ability.choicesFor?.(queryContext(state, hiker)) ?? ability.choices;
+    const ctx = queryContext(state, hiker);
+    const choices = ability.choicesFor?.(ctx) ?? ability.choices;
+    const unavailable = ability.unavailable?.(ctx);
     out.push({
       ability,
       sourceName: source.name,
       usesLeft: Math.max(0, limit.uses - used),
       limit,
       ...(choices ? { choices } : {}),
+      ...(unavailable ? { unavailable } : {}),
     });
   }
   return out;

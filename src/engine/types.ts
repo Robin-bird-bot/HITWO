@@ -1893,6 +1893,12 @@ export type GameEventBody =
        * (Golden Crafter: "Goldie crafts **Food** at Tier II!"; 55, section 32).
        */
       popup?: { bold: string };
+      /**
+       * Also a mark on the map for a moment (55, sections 28 and 29): a
+       * sparkle on a line that changed (Trooper II), or a heart over the
+       * hiker (Live Laugh Love).
+       */
+      mark?: { line: LineId } | { heart: true };
     }
   /** XP gained (after every bonus), and from what. `none` says why action XP didn't count. */
   | {
@@ -2259,6 +2265,13 @@ export interface GameState {
   summit?: true;
   /** Station themes already used this run (none repeats). */
   stationThemes?: StationThemeId[];
+  /**
+   * The next ranger station's market, looked at ahead (Insider Trading;
+   * 55-medium-fixes-caps-and-the-shop.md, section 30): its resources in the
+   * order it rolled them for this section, and how many of the ones it wants
+   * have been shown. The station opens with it.
+   */
+  nextMarket?: { section: number; order: ResourceId[]; shown: number };
   /** The Merchant's pop-ups this run, in order: the next is never the one just before. */
   popupThemes?: StationThemeId[];
   /**

@@ -100,6 +100,8 @@ export interface CheckpointInfo {
   checkedIn: number;
   /** Everyone still on the hike. */
   total: number;
+  /** What Insider Trading has shown so far: "The next station wants: Wood, Berries" (55, section 30). */
+  wants?: string;
 }
 
 /** A covered tile's tip line (54-game-text.md). */
@@ -541,6 +543,7 @@ function CheckpointTile({
         {...tipProps(
           info.summit ? 'The summit: check in to finish the hike.' : `${name}: check in here.`,
           `${info.checkedIn} of ${info.total} checked in`,
+          info.summit ? undefined : info.wants,
         )}
         data-reach={reach}
         {...drop}

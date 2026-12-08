@@ -270,7 +270,7 @@ function ResourceMenu({
   );
   const base = resourceSellPrice(state, resource, count, hiker);
   // Under a cap can't be sold; otherwise the seller's traits add to it.
-  const price = base < 1 ? base : saleCaps(state, hiker, base);
+  const price = base < 1 ? base : saleCaps(state, hiker, base, { resource, count });
   // A pop-up has no market (53-dec-7, section 7).
   const mult = marketMult(state, resource, hiker);
   const name = resourceName(resource);

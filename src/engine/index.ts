@@ -175,7 +175,7 @@ export {
   saleCaps,
   sellPrice,
 } from './station/prices';
-export { biomeTier, stationItemCount, stationTheme } from './station/stock';
+export { biomeTier, knownInDemand, stationItemCount, stationTheme } from './station/stock';
 export { findOffer } from './actions/station';
 export { tradeable } from './station/trail';
 export type { StationFocus, StationTheme, StationThemeId } from './station/types';

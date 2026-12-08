@@ -158,9 +158,10 @@ const GEAR: ItemDef[] = [
     text: 'Ignores the extra costs of Steep, Muddy and Rough lines; each time it does, it loses 1 durability.',
     recipe: 'Metal 3, Oil 1, Shell 1, Flint 1, any 2',
     hooksAt: (_v, self) => ({
+      // Counted once with any step that waives them too (Trooper, Shifty).
       modifyCost: (q) =>
         isMoveCost(q) && q.parts?.line
-          ? { source: 'Trooper Mask', flat: -q.parts.line }
+          ? { source: 'Trooper Mask', flat: -q.parts.line, once: 'lineExtras' }
           : undefined,
       onMove: (e, ctx) => {
         if (hasExtra(e.line)) ctx.wearItem(ctx.self, self.uid, 1, 'Trooper Mask');

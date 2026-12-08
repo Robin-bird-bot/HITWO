@@ -9,6 +9,7 @@ import {
   effectSourcesFor,
   fireMove,
   keepsActionWhenBrought,
+  moveAllKeeps,
   queryContext,
   hikerHas,
   waivesForGroup,
@@ -98,18 +99,23 @@ export function applyMoveAll(state: GameState, action: MoveAllAction): void {
   );
   // Leash Puller II and III (off), Experienced Traveler II: each brought hiker's own roll.
   const waivers = new Map(
-    group.filter((h) => h !== mover).map((h) => [h.id, broughtWaivers(state, mover, h)] as const),
+    group
+      .filter((h) => h !== mover)
+      .map((h) => [h.id, broughtWaivers(state, mover, h, action.bring.length)] as const),
   );
+  // Super Trooper: across a paved line, the move may use no one's turn (55, section 29).
+  const kept = moveAllKeeps(state, { line, group: group.map((h) => h.id), leaderId: mover.id });
   for (const h of group) {
     h.cameFrom = h.tileId;
     h.tileId = action.toTileId;
     // Their own trait can keep their action too (Follower).
     const keeps =
-      h === mover
+      kept.get(h.id) ??
+      (h === mover
         ? undefined
         : (keep?.name ??
           waivers.get(h.id)?.keepAction ??
-          keepsActionWhenBrought(state, h, mover.id)?.name);
+          keepsActionWhenBrought(state, h, mover.id)?.name));
     if (keeps) {
       pushEvent(state, { kind: 'freeAction', hikerId: h.id, cause: keeps });
       continue;

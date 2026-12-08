@@ -1,33 +1,66 @@
 /**
- * Dec 7, part 3 (55-medium-fixes-caps-and-the-shop.md, sections 26, 27, 31,
- * 32 and 33): the plush rule, and Pepper's and Goldie's Skill Trails, every
- * step at every level.
+ * Dec 7, part 3 (55-medium-fixes-caps-and-the-shop.md, sections 26 to 33):
+ * the plush rule, and the Skill Trails of Mindy, Wywee, Graduate Mom, Pepper
+ * and Goldie, every step at every level.
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { validateAction } from '../../engine/applyAction';
-import { moveCost } from '../../engine/costs';
-import { guardNight, moveReach } from '../../engine/effects';
-import { craftSetup, ownCraftTier } from '../../engine/items/craft';
+import { moveAllCost, moveCost } from '../../engine/costs';
+import {
+  fireNoRoomSince,
+  gainResources,
+  guardNight,
+  moveReach,
+  stepRecipesFor,
+} from '../../engine/effects';
+import { craftSetup, craftTier, dealCraft, ownCraftTier } from '../../engine/items/craft';
 import { makeItem } from '../../engine/items/make';
+import { resourceLimit } from '../../engine/inventory';
 import { hitChance } from '../../engine/night/nightEvents';
 import { farMoveTargets } from '../../engine/offTrail';
 import { deserialize, serialize } from '../../engine/save';
 import { scavengeSetup } from '../../engine/scavenge/setup';
+import { sellPrice } from '../../engine/station/prices';
+import { knownInDemand, nextInDemand } from '../../engine/station/stock';
 import { END, hiker, place, run, toNight, trailGame } from '../../engine/test/fixtures';
 import { withRetiredCards } from '../../engine/test/retiredChallenges';
 import { learnReason, learnStep, levelCost, switchToggle } from '../../engine/trails';
-import type { Action, ChallengeSection, GameState } from '../../engine/types';
+import type { Action, ChallengeSection, GameEvent, GameState } from '../../engine/types';
 import TEXT from '../../../docs/design/55-game-text.md?raw';
 import { FAMILIES } from '../families';
+import { MEDICAL_TOOLS } from '../items/tools';
+import { ITEMS } from '../items';
 import { ROSTER_BY_ID } from '../roster';
 import { atLevel, DESIGNED_HIKERS, HIKER_TREES, levelCount, stepLevelOf, STEPS } from './trees';
 
 // The challenge mechanics are tested on the cards they were written for (Steep Trail).
 withRetiredCards();
 
+const MI = BALANCE.trails.mindy;
+const WY = BALANCE.trails.wywee;
+const GM = BALANCE.trails.graduateMom;
 const PE = BALANCE.trails.pepper;
 const GO = BALANCE.trails.goldie;
+
+/** Runs `fn` with a BALANCE list set to these numbers, then puts them back. */
+function withNumbers(list: readonly number[], values: readonly number[], fn: () => void) {
+  const arr = list as number[];
+  const before = [...arr];
+  values.forEach((v, i) => (arr[i] = v));
+  try {
+    fn();
+  } finally {
+    before.forEach((v, i) => (arr[i] = v));
+  }
+}
+
+const abilityAction = (hikerId: string, abilityId: string, choice?: string): Action => ({
+  type: 'useAbility',
+  hikerId,
+  abilityId,
+  ...(choice ? { choice } : {}),
+});
 
 /** Learns each step once (a second time raises its level). */
 function learn(s: GameState, hikerId: string, ...stepIds: string[]): GameState {
@@ -841,6 +874,893 @@ describe('Goldie’s Crafter path: Golden Crafter, Super Golden Crafter', () => 
     expect(limit(s, t, 3)).toBe(3);
     toLevel(s, 'goldie', 'goldie-crafter-t4', 2);
     expect(limit(s, t, 3)).toBe(5);
+  });
+});
+
+describe('Mindy, Wywee and Graduate Mom, playable (55, section 26)', () => {
+  it('their paths, classes, morale types and difficulty; no slots, no kit', () => {
+    for (const [id, classes, moraleType, difficulty] of [
+      ['mindy', ['leader', 'smith', 'support'], 'ambivert', MI.difficulty],
+      ['wywee', ['trekker', 'controller'], 'energetic', WY.difficulty],
+      ['graduateMom', ['academic', 'moneymaker', 'packer'], 'homebody', GM.difficulty],
+    ] as const) {
+      const r = ROSTER_BY_ID.get(id)!;
+      expect(r.wip, id).toBeFalsy();
+      expect(r.slots, id).toEqual([]);
+      expect(r.startingBag ?? {}, id).toEqual({});
+      expect(r.classes, id).toEqual(classes);
+      expect(r.difficulty, id).toBe(difficulty);
+      expect(trees(id).moraleType, id).toBe(moraleType);
+      expect(trees(id).trees.map((t) => t.cls)).toEqual(classes);
+      expect(DESIGNED_HIKERS).toContain(id);
+    }
+    expect([MI.difficulty, WY.difficulty, GM.difficulty]).toEqual([5, 2, 5]);
+  });
+
+  it('the steps, their kinds, and the Game Text doc’s names and tiers', () => {
+    for (const [id, heading] of [
+      ['mindy', "## Mindy's paths"],
+      ['wywee', "## Wywee's paths"],
+      ['graduateMom', "## Graduate Mom's paths"],
+    ] as const) {
+      const steps = trees(id).trees.flatMap((t) => t.steps);
+      expect(docRows(heading, id)).toEqual(steps.map((s) => [s.name, `Tier ${s.tier}`]));
+      for (const s of steps) expect(STEPS.get(s.id)?.owners).toEqual([id]);
+    }
+    const kinds = (id: string) =>
+      trees(id).trees.flatMap((t) => t.steps.map((s) => [s.id, s.step, s.kind, s.upgrades]));
+    expect(kinds('mindy')).toEqual([
+      ['mindy-leader-t1', 'new', 'passive', undefined],
+      ['mindy-leader-t2', 'upgrade', 'passive', 'mindy-leader-t1'],
+      ['mindy-leader-t3', 'upgrade', 'passive', 'mindy-leader-t2'],
+      ['mindy-smith-t1', 'new', 'passive', undefined],
+      ['mindy-smith-t2', 'new', 'passive', undefined],
+      ['mindy-smith-t3', 'new', 'passive', undefined],
+      ['mindy-support-t1', 'new', 'passive', undefined],
+      ['mindy-support-t2', 'upgrade', 'passive', 'mindy-support-t1'],
+      ['mindy-support-t3', 'upgrade', 'passive', 'mindy-support-t2'],
+    ]);
+    expect(kinds('wywee')).toEqual([
+      ['wywee-trekker-t1', 'new', 'passive', undefined],
+      ['wywee-trekker-t2', 'upgrade', 'passive', 'wywee-trekker-t1'],
+      ['wywee-trekker-t3', 'upgrade', 'passive', 'wywee-trekker-t2'],
+      ['wywee-trekker-t4', 'new', 'passive', undefined],
+      ['wywee-controller-t1', 'new', 'usable', undefined],
+      ['wywee-controller-t2', 'new', 'usable', undefined],
+      ['wywee-controller-t3', 'new', 'passive', undefined],
+      ['wywee-controller-t4', 'new', 'passive', undefined],
+    ]);
+    expect(kinds('graduateMom')).toEqual([
+      ['graduateMom-academic-t1', 'new', 'toggle', undefined],
+      ['graduateMom-academic-t2', 'upgrade', 'toggle', 'graduateMom-academic-t1'],
+      ['graduateMom-academic-t3', 'upgrade', 'passive', 'graduateMom-academic-t2'],
+      ['graduateMom-moneymaker-t1', 'new', 'passive', undefined],
+      ['graduateMom-moneymaker-t2', 'upgrade', 'passive', 'graduateMom-moneymaker-t1'],
+      ['graduateMom-moneymaker-t3', 'new', 'usable', undefined],
+      ['graduateMom-packer-t1', 'new', 'passive', undefined],
+      ['graduateMom-packer-t2', 'upgrade', 'passive', 'graduateMom-packer-t1'],
+      ['graduateMom-packer-t3', 'new', 'passive', undefined],
+    ]);
+  });
+
+  it('Mindy’s words at every level, written out', () => {
+    const one = 'When Mindy moves the group with only 1 other hiker';
+    const top = `${one}, it costs no Appetite, and Mindy and the hiker she brings each gain 1 Energy.`;
+    const many = (n: number) =>
+      `When Mindy moves the group with up to ${n} other hikers, it costs no Appetite, and Mindy and the hikers she brings each gain 1 Energy. A Best Friend move doesn’t use the other hikers’ turns, and it pays no extra costs for special lines. Mindy gets another turn after it, but can’t move again this phase.`;
+    const keeps = 'A Best Friend move doesn’t use the other hiker’s turn';
+    const likelier = 'Medical tools are likelier when Mindy crafts tools';
+    const even =
+      'Medical tools are even likelier when Mindy crafts tools, and the ones she crafts get +1 Quality.';
+    const lll = (p: number) =>
+      `Live Laugh Love ${p / 10}: At the start of each phase, a ${p}% chance a random hiker on Mindy’s tile gains 1 Morale, Appetite or Energy.`;
+    const each = (n: number) =>
+      `At the start of each phase, each hiker on Mindy’s tile has a 40% chance to gain ${n} Morale, Appetite or Energy.`;
+    expect(wordsOf('mindy')).toEqual([
+      `Best Friend 1: ${one}, it costs 1 less Appetite.`,
+      `Best Friend 2: ${one}, it costs 1 less Appetite, and Mindy gains 1 Energy.`,
+      `Best Friend 3: ${one}, it costs no Appetite, and Mindy gains 1 Energy.`,
+      `Best Friend 4: ${top}`,
+      `Best Friend II 1: ${top} ${keeps}.`,
+      `Best Friend II 2: ${top} ${keeps}, and it pays no extra costs for special lines.`,
+      `Best Friend II 3: ${top} ${keeps}, and it pays no extra costs for special lines. Mindy gets another turn after it, but can’t move again this phase.`,
+      `Best Friend III 1: ${many(2)}`,
+      `Best Friend III 2: ${many(3)}`,
+      'First Aid 1: Mindy knows the recipe for Bandaids.',
+      'First Aid 2: Mindy knows the recipes for Bandaids and Hello Kitty Bandaids.',
+      'First Aid 3: Mindy knows the recipes for Bandaids, Hello Kitty Bandaids and Ointment.',
+      'First Aid 4: Mindy knows the recipes for Bandaids, Hello Kitty Bandaids, Ointment and Bandages.',
+      `Seen Some Things 1: ${likelier}.`,
+      `Seen Some Things 2: ${likelier}, and the ones she crafts get +1 Quality.`,
+      `Seen Some Things 3: ${even}`,
+      `Seen Some Things 4: ${even} Her tool crafts reveal 2 more cards.`,
+      'Field Medic 1: Medical tools Mindy crafts get +1 use.',
+      'Field Medic 2: Medical tools Mindy crafts get +1 use, and she knows the recipe for Healing Spray.',
+      'Field Medic 3: Medical tools Mindy crafts get +1 use, and she knows the recipes for Healing Spray and the Medkit.',
+      ...[10, 20, 30, 40].map(lll),
+      `Live Laugh Love II 1: ${each(1)}`,
+      `Live Laugh Love III 1: ${each(2)}`,
+      `Live Laugh Love III 2: ${each(3)}`,
+    ]);
+  });
+
+  it('Wywee’s words at every level, written out', () => {
+    const trooper =
+      'Wywee pays no extra costs for special lines, and gets +1 Morale each time he crosses one (paved too).';
+    const bad = 'a steep, muddy or rough line he crosses turns normal afterwards';
+    const paved = 'every line he crosses turns paved afterwards.';
+    const group = 'Trooper covers the whole group on a Move All he’s in.';
+    const dictated =
+      'another hiker on Wywee’s tile draws 2 more cards when they scavenge, or reveals 2 more when they craft, this phase.';
+    expect(wordsOf('wywee')).toEqual([
+      'Trooper 1: Wywee pays no extra costs for special lines.',
+      `Trooper 2: ${trooper}`,
+      `Trooper II 1: ${trooper} At 10 or more Morale, ${bad}.`,
+      `Trooper II 2: ${trooper} At 8 or more Morale, ${bad}.`,
+      `Trooper II 3: ${trooper} At 8 or more Morale, ${bad}, and a normal line turns paved.`,
+      `Trooper II 4: ${trooper} At 8 or more Morale, ${paved}`,
+      `Trooper III 1: ${trooper} At 8 or more Morale, ${paved} ${group}`,
+      `Trooper III 2: ${trooper} At any Morale, ${paved} ${group}`,
+      'Super Trooper 1: Crossing a paved line doesn’t use Wywee’s turn (up to 3 a phase).',
+      'Super Trooper 2: Crossing a paved line doesn’t use Wywee’s turn, and a Move All across one uses no one’s turn (up to 3 a phase).',
+      'Super Trooper 3: Every hiker has Super Trooper: crossing a paved line doesn’t use their turn, and a Move All across one uses no one’s turn (up to 3 a phase each).',
+      `Dictator 1: For 3 Energy, ${dictated}`,
+      `Dictator 2: For 2 Energy, ${dictated}`,
+      `Dictator 3: For 2 Energy, ${dictated} They get +1 Luck this phase too.`,
+      `Dictator 4: For 1 Energy, ${dictated} They get +1 Luck this phase too.`,
+      ...[3, 2, 1].map(
+        (n, i) =>
+          `LAH! ${i + 1}: For ${n} Appetite, another hiker on Wywee’s tile gets another turn.`,
+      ),
+      'Dictator II 1: Dictator and LAH! cost nothing.',
+      'Dictator II 2: Dictator and LAH! cost nothing, and reach any hiker, on any tile.',
+      'Dictator III 1: Dictator and LAH! can each be used twice a phase.',
+    ]);
+  });
+
+  it('Graduate Mom’s words at every level, written out', () => {
+    const aw = (who: string) => `1 Energy each phase, and ${who} that phase. / Nothing.`;
+    const sd = 'Resources in demand at a ranger station pay Graduate Mom 2 more caps each.';
+    const surplus = (caps: string, max: number) =>
+      `When resources Graduate Mom gains don’t fit, she gets ${caps} for each one over, up to ${max} each time.`;
+    expect(wordsOf('graduateMom')).toEqual([
+      `Academic Weapon 1: ${aw('Graduate Mom is Inspired')}`,
+      `Academic Weapon 2: ${aw('Graduate Mom and 1 other random hiker on her tile are Inspired')}`,
+      `Academic Weapon 3: ${aw('every hiker on Graduate Mom’s tile is Inspired')}`,
+      `Academic Weapon 4: ${aw('every hiker is Inspired')}`,
+      'Academic Weapon II 1: 1 Energy, and every hiker is Inspired for 2 phases; again each time it runs out. / Nothing.',
+      'Academic Weapon II 2: 1 Energy, and every hiker is Inspired for 1 day; again each time it runs out. / Nothing.',
+      'Academic Weapon III 1: Academic Weapon costs no Energy and is always on: every hiker is Inspired for 1 day, again each time it runs out.',
+      'Supply and Demand 1: Resources in demand at a ranger station pay Graduate Mom 1 more cap each.',
+      `Supply and Demand 2: ${sd}`,
+      `Supply and Demand II 1: ${sd} Each ranger station has 1 more resource in demand.`,
+      `Supply and Demand II 2: ${sd} Each ranger station has 2 more resources in demand.`,
+      ...[5, 4, 3].map(
+        (n, i) =>
+          `Insider Trading ${i + 1}: For ${n} Energy, see 1 resource that will be in demand at the next ranger station.`,
+      ),
+      ...[3, 4, 5, 6].map((n, i) => `Surplus Seller ${i + 1}: ${surplus('1 cap', n)}`),
+      `Surplus Seller II 1: ${surplus('2 caps', 6)}`,
+      `Surplus Seller II 2: ${surplus('2 caps', 6)} Each has a 25% chance to be 3 caps.`,
+      `Surplus Seller II 3: ${surplus('2 caps', 6)} Each has a 50% chance to be 3 caps.`,
+      'Long Distance Logistics 1: When Graduate Mom drops an item, the party gets its sell price, less 1, in caps.',
+      'Long Distance Logistics 2: When Graduate Mom drops an item, the party gets its whole sell price in caps.',
+    ]);
+  });
+});
+
+describe('Mindy’s Leader path: Best Friend', () => {
+  /** Mindy, Gdog, Ellie and Finn on the trailhead; Mindy on these steps. */
+  function friends(start = 'mindy-leader', steps: string[] = []): GameState {
+    const s = learn(trailGame([['mindy', start], 'gdog', 'ellie', 'finn']), 'mindy', ...steps);
+    for (const id of ['mindy', 'gdog', 'ellie', 'finn']) {
+      place(s, id, 'T', { appetite: 8, energy: 5, morale: 8 });
+    }
+    return s;
+  }
+  const plain = friends('mindy-smith');
+  /** What Mindy pays (her part first), moving the group to a tile with these hikers. */
+  const costs = (s: GameState, to: string, bring: string[]) =>
+    moveAllCost(s, 'mindy', to, bring)!.map((c) => c.cost);
+  const appetite = (s: GameState, bring: string[]) => costs(s, 'L', bring)[0]!.appetite;
+  /** Best Friend at its top, then Best Friend II at this level. */
+  const bfII = (level = 1) =>
+    toLevel(
+      learn(toLevel(friends(), 'mindy', 'mindy-leader-t1', 4), 'mindy', 'mindy-leader-t2'),
+      'mindy',
+      'mindy-leader-t2',
+      level,
+    );
+
+  it('a Move All with 1 other costs 1 less Appetite; with 2 others, the usual', () => {
+    const s = friends();
+    expect(appetite(s, ['gdog'])).toBe(appetite(plain, ['gdog']) - MI.bestFriend.appetiteOff);
+    expect(appetite(s, ['gdog', 'ellie'])).toBe(appetite(plain, ['gdog', 'ellie']));
+    // Only when Mindy moves the group.
+    const led = moveAllCost(s, 'gdog', 'L', ['mindy'])![0]!.cost.appetite;
+    expect(led).toBe(moveAllCost(plain, 'gdog', 'L', ['mindy'])![0]!.cost.appetite);
+  });
+
+  it('Best Friend III: up to 2 others, then 3', () => {
+    const s = learn(bfII(3), 'mindy', 'mindy-leader-t3');
+    expect(appetite(s, ['gdog', 'ellie'])).toBe(0);
+    expect(appetite(s, ['gdog', 'ellie', 'finn'])).toBe(appetite(plain, ['gdog', 'ellie', 'finn']));
+    toLevel(s, 'mindy', 'mindy-leader-t3', 2);
+    expect(appetite(s, ['gdog', 'ellie', 'finn'])).toBe(0);
+  });
+
+  it('level 2: +1 Energy for Mindy; level 3: no Appetite, but a steep line’s Energy; level 4: +1 Energy for who she brings', () => {
+    const l2 = run(
+      toLevel(friends(), 'mindy', 'mindy-leader-t1', 2),
+      moveAll('mindy', 'L', ['gdog']),
+    );
+    expect(hiker(l2, 'mindy').stats.energy).toBe(5 + MI.bestFriend.energy);
+    expect(hiker(l2, 'gdog').stats.energy).toBe(5);
+    const l3 = toLevel(friends(), 'mindy', 'mindy-leader-t1', 3);
+    // T–M is steep: 1 more Energy each, still paid.
+    expect(costs(l3, 'M', ['gdog'])).toEqual([
+      { appetite: 0, energy: 1, morale: 0 },
+      { appetite: 0, energy: 1, morale: 0 },
+    ]);
+    expect(costs(l3, 'L', ['gdog'])[0]).toEqual({ appetite: 0, energy: 0, morale: 0 });
+    const l4 = run(
+      toLevel(friends(), 'mindy', 'mindy-leader-t1', 4),
+      moveAll('mindy', 'L', ['gdog']),
+    );
+    expect(hiker(l4, 'mindy').stats.appetite).toBe(8);
+    expect(hiker(l4, 'mindy').stats.energy).toBe(5 + MI.bestFriend.energy);
+    expect(hiker(l4, 'gdog').stats.energy).toBe(5 + MI.bestFriend.broughtEnergy);
+  });
+
+  it('Best Friend II keeps the other hiker’s turn; level 2, no special line’s extras for either', () => {
+    const after = run(bfII(), moveAll('mindy', 'L', ['gdog']));
+    expect(hiker(after, 'gdog').acted).toBe(false);
+    expect(hiker(after, 'mindy').acted).toBe(true);
+    // Two others: not a Best Friend move.
+    const two = run(bfII(), moveAll('mindy', 'L', ['gdog', 'ellie']));
+    expect(hiker(two, 'gdog').acted).toBe(true);
+    expect(costs(bfII(), 'M', ['gdog'])[1]!.energy).toBe(1);
+    expect(costs(bfII(2), 'M', ['gdog'])).toEqual([
+      { appetite: 0, energy: 0, morale: 0 },
+      { appetite: 0, energy: 0, morale: 0 },
+    ]);
+  });
+
+  it('Best Friend II, level 3: another turn for Mindy, and no other move this phase', () => {
+    const after = run(bfII(3), moveAll('mindy', 'L', ['gdog']));
+    expect(hiker(after, 'mindy').acted).toBe(false);
+    const NO = 'Mindy already moved with her best friend this phase.';
+    expect(validateAction(after, move('mindy', 'T'))).toBe(NO);
+    expect(validateAction(after, moveAll('mindy', 'T', ['gdog']))).toBe(NO);
+    expect(validateAction(after, moveAll('gdog', 'T', ['mindy']))).toBe(
+      `Mindy can’t come along. ${NO}`,
+    );
+    // Her other turn is for something else.
+    expect(validateAction(after, { type: 'tend', hikerId: 'mindy' })).not.toBe(NO);
+    expect(validateAction(run(after, END), move('mindy', 'T'))).toBeNull();
+  });
+});
+
+describe('Mindy’s Smith path: First Aid, Seen Some Things, Field Medic', () => {
+  function medic(steps: string[] = [], seed = 1): GameState {
+    const s = learn(trailGame([['mindy', 'mindy-smith'], 'gdog'], { seed }), 'mindy', ...steps);
+    place(s, 'mindy', 'T', { energy: 8 });
+    return s;
+  }
+  const recipeIds = (s: GameState) => stepRecipesFor(s, hiker(s, 'mindy')).map((r) => r.id);
+  const craft = (stepRecipe: string, hikerId = 'mindy'): Action => ({
+    type: 'craft',
+    hikerId,
+    itemType: 'tool',
+    stepRecipe,
+  });
+
+  it('First Aid: a recipe more at each level; Field Medic’s levels 2 and 3, two more', () => {
+    const s = medic();
+    expect(recipeIds(s)).toEqual(['mindy-bandaid']);
+    toLevel(s, 'mindy', 'mindy-smith-t1', 4);
+    expect(recipeIds(s)).toEqual([
+      'mindy-bandaid',
+      'mindy-helloKittyBandaid',
+      'mindy-ointment',
+      'mindy-bandages',
+    ]);
+    learn(s, 'mindy', 'mindy-smith-t3');
+    expect(recipeIds(s)).toHaveLength(4);
+    toLevel(s, 'mindy', 'mindy-smith-t3', 3);
+    expect(recipeIds(s).slice(4)).toEqual(['mindy-healingSpray', 'mindy-medkit']);
+    expect(stepRecipesFor(s, hiker(s, 'mindy')).find((r) => r.id === 'mindy-medkit')).toMatchObject(
+      { name: 'Medkit', type: 'tool', tier: 3, quality: 0, itemId: 'medkit' },
+    );
+  });
+
+  it('a recipe makes its item at its own tier from a Tier I crafter; she can’t teach it', () => {
+    const s = toLevel(medic(), 'mindy', 'mindy-smith-t1', 4);
+    expect(craftTier(s, hiker(s, 'mindy'), 'tool')).toBe(1);
+    Object.assign(hiker(s, 'mindy').inventory.resources, { fur: 2, moss: 2, salt: 1, wood: 2 });
+    const after = run(s, craft('mindy-bandages'));
+    expect(after.crafting).toBeUndefined();
+    expect(hiker(after, 'mindy').inventory.bag.map((i) => i.itemId)).toEqual(['bandages']);
+    expect(hiker(after, 'mindy').inventory.resources).toEqual({});
+    expect(hiker(after, 'mindy').blueprints ?? []).not.toContain('bandages');
+    expect(validateAction(s, craft('mindy-bandages', 'gdog'))).toMatch(/doesn’t know/);
+  });
+
+  it('Seen Some Things: medical tools ×3, then ×6, in her tool deals; +1 Quality; level 4, 5 flips', () => {
+    const setup = (s: GameState) => craftSetup(s, hiker(s, 'mindy'), 'tool');
+    const s = medic(['mindy-smith-t2']);
+    for (const id of MEDICAL_TOOLS) expect(setup(s).weights?.[id], id).toBe(MI.medical.weight[0]);
+    expect(setup(s).itemQuality).toBeUndefined();
+    toLevel(s, 'mindy', 'mindy-smith-t2', 2);
+    expect(setup(s).itemQuality?.bandaid).toBe(MI.medical.quality);
+    toLevel(s, 'mindy', 'mindy-smith-t2', 3);
+    expect(setup(s).weights?.medkit).toBe(MI.medical.weight[1]);
+    expect(setup(s).flips).toBe(setup(medic()).flips);
+    toLevel(s, 'mindy', 'mindy-smith-t2', 4);
+    expect(setup(s).flips).toBe(5);
+    // Gdog's crafts don't change.
+    expect(craftSetup(s, hiker(s, 'gdog'), 'tool').weights).toBeUndefined();
+    // In seeded deals, medical tools come up more often.
+    const medical = (st: GameState) => {
+      let n = 0;
+      for (let i = 0; i < 40; i++) {
+        const deal = dealCraft(st, 'tool', 1, setup(st));
+        n += deal.filter((c) => MEDICAL_TOOLS.includes(c.itemId)).length;
+      }
+      return n;
+    };
+    expect(medical(medic(['mindy-smith-t2'], 3))).toBeGreaterThan(medical(medic([], 3)));
+  });
+
+  it('Seen Some Things, level 2: her medical tools come out with +1 Quality', () => {
+    const quality = (steps: string[]) => {
+      const s = medic(steps, 7);
+      Object.assign(hiker(s, 'mindy').inventory.resources, { grass: 2, moss: 2, wood: 2 });
+      const after = run(s, craft('mindy-bandaid'));
+      return hiker(after, 'mindy').inventory.bag[0]!.quality ?? 0;
+    };
+    const base = quality([]);
+    const raised = (() => {
+      const s = toLevel(medic(['mindy-smith-t2'], 7), 'mindy', 'mindy-smith-t2', 2);
+      Object.assign(hiker(s, 'mindy').inventory.resources, { grass: 2, moss: 2, wood: 2 });
+      return hiker(run(s, craft('mindy-bandaid')), 'mindy').inventory.bag[0]!.quality ?? 0;
+    })();
+    expect(raised).toBe(Math.min(5, base + MI.medical.quality));
+  });
+
+  it('Field Medic: the medical tools she crafts get +1 use', () => {
+    const made = (steps: string[]) => {
+      const s = medic(steps, 2);
+      Object.assign(hiker(s, 'mindy').inventory.resources, { grass: 2, moss: 2, wood: 2 });
+      return hiker(run(s, craft('mindy-bandaid')), 'mindy').inventory.bag[0]!;
+    };
+    const plain = made([]);
+    const more = made(['mindy-smith-t3']);
+    expect(more.quality).toBe(plain.quality);
+    expect(more.usesLeft).toBe((plain.usesLeft ?? 0) + MI.medical.uses);
+  });
+});
+
+describe('Mindy’s Support path: Live Laugh Love', () => {
+  /** Mindy and Gdog on L, Ellie on R; Mindy on these steps. */
+  function love(steps: string[] = [], seed = 1): GameState {
+    const s = learn(
+      trailGame([['mindy', 'mindy-support'], 'gdog', 'ellie'], { seed }),
+      'mindy',
+      ...steps,
+    );
+    for (const [id, tile] of [
+      ['mindy', 'L'],
+      ['gdog', 'L'],
+      ['ellie', 'R'],
+    ] as const) {
+      place(s, id, tile, { morale: 5, appetite: 5, energy: 5 });
+    }
+    return s;
+  }
+  /** The hearts at the start of the next phase: who, and the line. */
+  const hearts = (s: GameState) => {
+    const from = s.nextEventId;
+    const after = run(s, END);
+    return after.log.filter(
+      (e): e is Extract<GameEvent, { kind: 'trait' }> =>
+        e.id >= from && e.kind === 'trait' && e.trait === 'Live Laugh Love',
+    );
+  };
+  const LINE = /^(Mindy|Gdog) \+(\d) (Morale|Appetite|Energy)\.$/;
+
+  it('a seeded roll gives one hiker on her tile +1 of a random stat, with a heart', () => {
+    withNumbers(MI.liveLaughLove.chance, [1, 1, 1, 1], () => {
+      for (const seed of [1, 2, 3, 4]) {
+        const got = hearts(love([], seed));
+        expect(got).toHaveLength(1);
+        expect(got[0]).toMatchObject({ mark: { heart: true } });
+        const e = got[0]!;
+        if (e.kind !== 'trait') throw new Error('trait');
+        expect(e.text).toMatch(LINE);
+        expect(LINE.exec(e.text)![2]).toBe('1');
+      }
+    });
+    withNumbers(MI.liveLaughLove.chance, [0, 0, 0, 0], () => {
+      expect(hearts(love())).toHaveLength(0);
+    });
+    // Seeded: the same seed gives the same.
+    expect(hearts(love([], 5))).toEqual(hearts(love([], 5)));
+  });
+
+  it('Live Laugh Love II: each hiker on her tile rolls; III gives 2, then 3', () => {
+    withNumbers(MI.liveLaughLove.chance, [1, 1, 1, 1], () => {
+      const two = hearts(love(['mindy-support-t2']));
+      expect(two.map((e) => e.hikerId).sort()).toEqual(['gdog', 'mindy']);
+      const three = love(['mindy-support-t2', 'mindy-support-t3']);
+      for (const e of hearts(three)) {
+        if (e.kind === 'trait') expect(LINE.exec(e.text)![2]).toBe('2');
+      }
+      toLevel(three, 'mindy', 'mindy-support-t3', 2);
+      for (const e of hearts(three)) {
+        if (e.kind === 'trait') expect(LINE.exec(e.text)![2]).toBe('3');
+      }
+    });
+  });
+});
+
+describe('Wywee’s Trekker path: Trooper, Super Trooper', () => {
+  /** Wywee and Gdog on the trailhead; Wywee on these steps. */
+  function trooper(steps: string[] = [], morale = 5): GameState {
+    const s = learn(trailGame([['wywee', 'wywee-trekker'], 'gdog']), 'wywee', ...steps);
+    place(s, 'wywee', 'T', { morale, appetite: 8, energy: 8 });
+    place(s, 'gdog', 'T', { morale: 5, appetite: 8, energy: 8 });
+    return s;
+  }
+  const plain = () => {
+    const s = trailGame([['wywee', 'wywee-controller'], 'gdog']);
+    for (const id of ['wywee', 'gdog']) place(s, id, 'T', { morale: 5, appetite: 8, energy: 8 });
+    return s;
+  };
+  const kind = (s: GameState, id: string) => s.section.lines.find((l) => l.id === id)!.kind;
+  /** Trooper II (or higher), Trooper at level 1. */
+  const II = ['wywee-trekker-t2'];
+
+  it('Trooper: no special line’s extras for his own crossings; level 2, +1 Morale on a special or paved line', () => {
+    expect(moveCost(trooper(), 'wywee', 'M')).toMatchObject({ appetite: 1, energy: 0 });
+    expect(moveCost(plain(), 'wywee', 'M')).toMatchObject({ appetite: 1, energy: 1 });
+    expect(moveCost(trooper(), 'gdog', 'M')).toMatchObject({ energy: 1 });
+    expect(hiker(run(trooper(), move('wywee', 'R')), 'wywee').stats.morale).toBe(5);
+    const l2 = toLevel(trooper(), 'wywee', 'wywee-trekker-t1', 2);
+    expect(hiker(run(l2, move('wywee', 'R')), 'wywee').stats.morale).toBe(5 + WY.trooper.morale);
+    expect(hiker(run(l2, move('wywee', 'L')), 'wywee').stats.morale).toBe(5);
+  });
+
+  it('Trooper II: at 10 Morale, a steep line turns normal after the group crosses (they paid); no Morale', () => {
+    const s = learn(trooper([], 10), 'wywee', ...II);
+    const after = run(s, moveAll('wywee', 'M', ['gdog']));
+    expect(hiker(after, 'gdog').stats.energy).toBe(7);
+    expect(hiker(after, 'wywee').stats.energy).toBe(8);
+    expect(hiker(after, 'wywee').stats.morale).toBe(10);
+    expect(kind(after, 'T-M')).toBe('normal');
+    expect(after.log.findLast((e) => e.kind === 'trait')).toMatchObject({
+      hikerId: 'wywee',
+      trait: 'Trooper',
+      text: 'the line is normal now.',
+      mark: { line: 'T-M' },
+    });
+    // Below 10, nothing; a normal line stays normal.
+    expect(kind(run(learn(trooper([], 9), 'wywee', ...II), move('wywee', 'M')), 'T-M')).toBe(
+      'steep',
+    );
+    expect(kind(run(s, move('wywee', 'L')), 'T-L')).toBe('normal');
+  });
+
+  it('Trooper II’s levels: 8 Morale; a normal line turns paved; every line turns paved', () => {
+    const at = (level: number, morale: number) =>
+      toLevel(learn(trooper([], morale), 'wywee', ...II), 'wywee', 'wywee-trekker-t2', level);
+    expect(kind(run(at(2, 8), move('wywee', 'M')), 'T-M')).toBe('normal');
+    expect(kind(run(at(2, 7), move('wywee', 'M')), 'T-M')).toBe('steep');
+    expect(kind(run(at(2, 8), move('wywee', 'L')), 'T-L')).toBe('normal');
+    expect(kind(run(at(3, 8), move('wywee', 'L')), 'T-L')).toBe('paved');
+    expect(kind(run(at(3, 8), move('wywee', 'M')), 'T-M')).toBe('normal');
+    expect(kind(run(at(4, 8), move('wywee', 'M')), 'T-M')).toBe('paved');
+  });
+
+  it('Trooper III: nobody in a Move All he’s in pays a special line’s extras, once; level 2, Trooper II at any Morale', () => {
+    const s = learn(trooper(), 'wywee', ...II, 'wywee-trekker-t3');
+    expect(moveAllCost(s, 'wywee', 'M', ['gdog'])!.map((c) => c.cost.energy)).toEqual([0, 0]);
+    expect(moveAllCost(s, 'gdog', 'M', ['wywee'])!.map((c) => c.cost.energy)).toEqual([0, 0]);
+    expect(moveAllCost(plain(), 'gdog', 'M', ['wywee'])!.map((c) => c.cost.energy)).toEqual([1, 1]);
+    // Waived once, not twice: at night on the muddy line, Wywee still pays his own crossing.
+    place(s, 'wywee', 'L');
+    place(s, 'gdog', 'L');
+    s.phase = 'night';
+    expect(moveAllCost(s, 'wywee', 'M', ['gdog'])!.map((c) => c.cost.appetite)).toEqual([3, 1]);
+    // Below the Morale Trooper II needs, until level 2.
+    expect(kind(run(s, moveAll('wywee', 'M', ['gdog'])), 'L-M')).toBe('muddy');
+    toLevel(s, 'wywee', 'wywee-trekker-t3', 2);
+    expect(kind(run(s, moveAll('wywee', 'M', ['gdog'])), 'L-M')).toBe('normal');
+  });
+
+  it('Trooper or Shifty with a Trooper Mask: a line’s extras are waived once, not twice', () => {
+    const mask = (st: GameState, id: string) => {
+      hiker(st, id).inventory.equipped[ITEMS.trooperMask!.slot!] = makeItem(st, 'trooperMask', {
+        quality: 3,
+      });
+      return st;
+    };
+    // L–M is muddy: 1 Appetite to cross and 1 more. Waived once, the crossing still costs 1.
+    const s = mask(trooper(), 'wywee');
+    place(s, 'wywee', 'L');
+    expect(moveCost(s, 'wywee', 'M')).toMatchObject({ appetite: 1 });
+    const p = toLevel(
+      learn(trailGame([['pepper', 'pepper-trekker'], 'gdog']), 'pepper'),
+      'pepper',
+      'pepper-trekker-t1',
+      2,
+    );
+    place(p, 'pepper', 'L');
+    place(p, 'gdog', 'R');
+    expect(moveCost(mask(p, 'pepper'), 'pepper', 'M')).toMatchObject({ appetite: 1 });
+  });
+
+  it('Super Trooper: 3 paved moves a phase keep his turn, the 4th doesn’t', () => {
+    let s = learn(trooper(), 'wywee', 'wywee-trekker-t4');
+    for (const to of ['R', 'T', 'R']) {
+      s = run(s, move('wywee', to));
+      expect(hiker(s, 'wywee').acted).toBe(false);
+    }
+    s = run(s, move('wywee', 'T'));
+    expect(hiker(s, 'wywee').acted).toBe(true);
+    expect(validateAction(run(s, END), move('wywee', 'R'))).toBeNull();
+    // Not a paved line: as usual. Not Gdog's either.
+    expect(
+      hiker(run(learn(trooper(), 'wywee', 'wywee-trekker-t4'), move('wywee', 'L')), 'wywee').acted,
+    ).toBe(true);
+    expect(
+      hiker(run(learn(trooper(), 'wywee', 'wywee-trekker-t4'), move('gdog', 'R')), 'gdog').acted,
+    ).toBe(true);
+  });
+
+  it('Super Trooper, level 2: a Move All across a paved line uses no one’s turn; level 3, every hiker has it', () => {
+    const l1 = run(learn(trooper(), 'wywee', 'wywee-trekker-t4'), moveAll('gdog', 'R', ['wywee']));
+    expect([hiker(l1, 'gdog').acted, hiker(l1, 'wywee').acted]).toEqual([true, false]);
+    const s = toLevel(
+      learn(trooper(), 'wywee', 'wywee-trekker-t4'),
+      'wywee',
+      'wywee-trekker-t4',
+      2,
+    );
+    const l2 = run(s, moveAll('gdog', 'R', ['wywee']));
+    expect([hiker(l2, 'gdog').acted, hiker(l2, 'wywee').acted]).toEqual([false, false]);
+    // Gdog's own paved move isn't free until level 3, with his own 3.
+    expect(hiker(run(s, move('gdog', 'R')), 'gdog').acted).toBe(true);
+    toLevel(s, 'wywee', 'wywee-trekker-t4', 3);
+    let g = s;
+    for (const to of ['R', 'T', 'R']) g = run(g, move('gdog', to));
+    expect(hiker(g, 'gdog').acted).toBe(false);
+    expect(hiker(run(g, move('gdog', 'T')), 'gdog').acted).toBe(true);
+    expect(hiker(run(g, move('wywee', 'R')), 'wywee').acted).toBe(false);
+  });
+});
+
+describe('Wywee’s Controller path: Dictator, LAH!', () => {
+  /** Wywee and Gdog on L, Ellie on M; Wywee on these steps. */
+  function boss(steps: string[] = []): GameState {
+    const s = learn(trailGame([['wywee', 'wywee-controller'], 'gdog', 'ellie']), 'wywee', ...steps);
+    place(s, 'wywee', 'L', { energy: 8, appetite: 8 });
+    place(s, 'gdog', 'L', { energy: 8 });
+    place(s, 'ellie', 'M', { energy: 8 });
+    return s;
+  }
+  const order = (choice = 'gdog') => abilityAction('wywee', 'wyweeDictator', choice);
+  const lah = (choice = 'gdog') => abilityAction('wywee', 'wyweeLah', choice);
+  const draws = (s: GameState, id = 'gdog') => scavengeSetup(s, hiker(s, id)).count;
+
+  it('Dictator: the hiker’s next scavenge draws 2 more cards, or their craft reveals 2 more; for 3 Energy', () => {
+    const s = boss();
+    const before = draws(s);
+    const flips = craftSetup(s, hiker(s, 'gdog'), 'tool').flips;
+    const after = run(s, order());
+    expect(hiker(after, 'wywee').stats.energy).toBe(8 - WY.dictator.energy[0]!);
+    expect(hiker(after, 'wywee').acted).toBe(false);
+    expect(draws(after)).toBe(before + WY.dictator.cards);
+    expect(craftSetup(after, hiker(after, 'gdog'), 'tool').flips).toBe(flips + WY.dictator.flips);
+    expect(draws(after, 'ellie')).toBe(draws(s, 'ellie'));
+    // The scavenge uses it.
+    after.debugDeal = Array(8).fill('resource');
+    const opened = run(after, { type: 'scavenge', hikerId: 'gdog' });
+    expect(opened.scavenge?.cards).toHaveLength(before + WY.dictator.cards);
+    const done = run(
+      opened,
+      { type: 'scavengeFlip', cards: [0] },
+      { type: 'scavengeTake', card: 0 },
+    );
+    expect(draws(done)).toBe(before);
+    // Once a phase; only someone on his tile.
+    expect(validateAction(after, order('gdog'))).toBe('Dictator is used up this phase.');
+    expect(validateAction(s, order('ellie'))).toBe('Choose Gdog.');
+  });
+
+  it('Dictator’s levels: 2 Energy, then +1 Luck this phase, then 1 Energy', () => {
+    const paid = (level: number) => {
+      const s = toLevel(boss(), 'wywee', 'wywee-controller-t1', level);
+      return 8 - hiker(run(s, order()), 'wywee').stats.energy;
+    };
+    expect([1, 2, 3, 4].map(paid)).toEqual(WY.dictator.energy);
+    const s = toLevel(boss(), 'wywee', 'wywee-controller-t1', 3);
+    const luck = scavengeSetup(s, hiker(s, 'gdog')).luck;
+    const after = run(s, order());
+    expect(scavengeSetup(after, hiker(after, 'gdog')).luck).toBe(luck + WY.dictator.luck);
+  });
+
+  it('LAH!: for 3 Appetite, a hiker who has had their turn gets another; greyed on one who hasn’t', () => {
+    const s = learn(boss(), 'wywee', 'wywee-controller-t2');
+    expect(validateAction(s, lah())).toBe('Gdog hasn’t had their turn yet.');
+    hiker(s, 'gdog').acted = true;
+    const after = run(s, lah());
+    expect(hiker(after, 'gdog').acted).toBe(false);
+    expect(hiker(after, 'wywee').stats.appetite).toBe(8 - WY.lah.appetite[0]!);
+    expect(hiker(after, 'wywee').acted).toBe(false);
+    expect(validateAction(after, lah())).toBe('LAH! is used up this phase.');
+    toLevel(s, 'wywee', 'wywee-controller-t2', 3);
+    expect(hiker(run(s, lah()), 'wywee').stats.appetite).toBe(8 - WY.lah.appetite[2]!);
+  });
+
+  it('Dictator II: both cost nothing; level 2, they reach another tile. III: twice a phase', () => {
+    const s = learn(boss(), 'wywee', 'wywee-controller-t2', 'wywee-controller-t3');
+    hiker(s, 'gdog').acted = true;
+    const after = run(s, order(), lah());
+    expect(hiker(after, 'wywee').stats).toMatchObject({ energy: 8, appetite: 8 });
+    expect(validateAction(s, order('ellie'))).toBe('Choose Gdog.');
+    toLevel(s, 'wywee', 'wywee-controller-t3', 2);
+    expect(validateAction(s, order('ellie'))).toBeNull();
+    learn(s, 'wywee', 'wywee-controller-t4');
+    const twice = run(s, order(), order('ellie'));
+    expect(validateAction(twice, order())).toBe('Dictator is used up this phase.');
+  });
+});
+
+describe('Graduate Mom’s Academic path: Academic Weapon', () => {
+  /** Graduate Mom and Gdog on L, Ellie on R. */
+  function weapon(steps: string[] = [], level = 1): GameState {
+    const s = trailGame([['graduateMom', 'graduateMom-academic'], 'gdog', 'ellie']);
+    toLevel(s, 'graduateMom', 'graduateMom-academic-t1', level);
+    learn(s, 'graduateMom', ...steps);
+    place(s, 'graduateMom', 'L', { energy: 6 });
+    place(s, 'gdog', 'L');
+    place(s, 'ellie', 'R');
+    return s;
+  }
+  const inspired = (s: GameState, id: string) =>
+    hiker(s, id).conditions.some((c) => c.id === 'inspired');
+  /** How many times Academic Weapon paid since this event. */
+  const paid = (s: GameState, from: number, cause = 'Academic Weapon') =>
+    s.log.filter(
+      (e) => e.id >= from && e.kind === 'stat' && e.cause === cause && e.stat === 'energy',
+    ).length;
+
+  it('on: 1 Energy at the start of each phase, and she’s Inspired that phase; off: nothing', () => {
+    const s = weapon();
+    const next = run(s, END);
+    expect(paid(next, s.nextEventId)).toBe(1);
+    expect(inspired(next, 'graduateMom')).toBe(true);
+    expect(inspired(next, 'gdog')).toBe(false);
+    const later = run(next, END);
+    expect(paid(later, next.nextEventId)).toBe(1);
+    // Off: nothing, and it runs out.
+    const off = run(s);
+    switchToggle(off, hiker(off, 'graduateMom'), 'graduateMom-academic-t1');
+    const quiet = run(off, END);
+    expect(paid(quiet, off.nextEventId)).toBe(0);
+    expect(inspired(quiet, 'graduateMom')).toBe(false);
+    // Switched on: it pays and inspires right away.
+    const from = quiet.nextEventId;
+    switchToggle(quiet, hiker(quiet, 'graduateMom'), 'graduateMom-academic-t1');
+    expect(paid(quiet, from)).toBe(1);
+    expect(inspired(quiet, 'graduateMom')).toBe(true);
+  });
+
+  it('its levels: 1 other on her tile; everyone on it; every hiker', () => {
+    const who = (level: number) => {
+      const next = run(weapon([], level), END);
+      return ['graduateMom', 'gdog', 'ellie'].filter((id) => inspired(next, id));
+    };
+    expect(who(2)).toEqual(['graduateMom', 'gdog']);
+    expect(who(3)).toEqual(['graduateMom', 'gdog']);
+    expect(who(4)).toEqual(['graduateMom', 'gdog', 'ellie']);
+    // Level 3 with Gdog away: only her.
+    const s = weapon([], 3);
+    place(s, 'gdog', 'R');
+    expect(inspired(run(s, END), 'gdog')).toBe(false);
+  });
+
+  it('Academic Weapon II pays every 2 phases; III is free and always on', () => {
+    let s = weapon(['graduateMom-academic-t2'], 4);
+    const from = s.nextEventId;
+    s = run(s, END);
+    expect(paid(s, from, 'Academic Weapon II')).toBe(1);
+    expect(inspired(s, 'ellie')).toBe(true);
+    s = run(s, END);
+    expect(paid(s, from, 'Academic Weapon II')).toBe(1);
+    expect(inspired(s, 'graduateMom')).toBe(true);
+    s = run(s, END);
+    expect(paid(s, from, 'Academic Weapon II')).toBe(2);
+    const free = weapon(['graduateMom-academic-t2', 'graduateMom-academic-t3'], 4);
+    switchToggle(free, hiker(free, 'graduateMom'), 'graduateMom-academic-t1');
+    const next = run(free, END);
+    expect(paid(next, free.nextEventId, 'Academic Weapon III')).toBe(0);
+    expect(['graduateMom', 'gdog', 'ellie'].every((id) => inspired(next, id))).toBe(true);
+    // III keeps II's level: 2 phases, or a day once II is at level 2.
+    const lasting = (st: GameState) =>
+      hiker(st, 'graduateMom').conditions.find((c) => c.id === 'inspired');
+    expect(lasting(next)).toMatchObject({ unit: 'phases' });
+    const day = weapon(
+      ['graduateMom-academic-t2', 'graduateMom-academic-t2', 'graduateMom-academic-t3'],
+      4,
+    );
+    expect(stepLevelOf(hiker(day, 'graduateMom'), 'graduateMom-academic-t2')).toBe(2);
+    expect(lasting(run(day, END))).toMatchObject({ unit: 'days' });
+  });
+});
+
+describe('Graduate Mom’s Moneymaker path: Supply and Demand, Insider Trading', () => {
+  function trader(start: string, steps: string[] = []): GameState {
+    const s = learn(
+      trailGame([['graduateMom', start], 'gdog'], { seed: 5 }),
+      'graduateMom',
+      ...steps,
+    );
+    place(s, 'graduateMom', 'T', { energy: 10 });
+    return s;
+  }
+  const open = (s: GameState) =>
+    run(s, { type: 'debug', op: { kind: 'openStation', themeId: 'finn' } });
+  const insider = abilityAction('graduateMom', 'graduateMomInsider');
+
+  it('Supply and Demand: her sales of in-demand resources pay 1 more cap each; nothing on others', () => {
+    const sell = (start: string, which: 'high' | 'other') => {
+      const s = open(trader(start));
+      const market = s.station!.market;
+      const r =
+        which === 'high'
+          ? market.high[0]!
+          : s.section &&
+            ['wood', 'fish', 'moss', 'clay', 'salt'].find(
+              (id) => !market.high.includes(id) && !market.low.includes(id),
+            )!;
+      hiker(s, 'graduateMom').inventory.resources[r] = 2;
+      const after = run(s, { type: 'sell', hikerId: 'graduateMom', resource: r, count: 2 });
+      return after.caps - s.caps;
+    };
+    expect(sell('graduateMom-moneymaker', 'high')).toBe(
+      sell('graduateMom-packer', 'high') + 2 * GM.supplyAndDemand.caps[0]!,
+    );
+    expect(sell('graduateMom-moneymaker', 'other')).toBe(sell('graduateMom-packer', 'other'));
+  });
+
+  it('Supply and Demand II: the station wants 5 resources, then 6; the ×½ list stays 4', () => {
+    const s = open(trader('graduateMom-moneymaker', ['graduateMom-moneymaker-t2']));
+    expect(s.station!.market.high).toHaveLength(5);
+    expect(s.station!.market.low).toHaveLength(4);
+    const l2 = toLevel(
+      trader('graduateMom-moneymaker', ['graduateMom-moneymaker-t2']),
+      'graduateMom',
+      'graduateMom-moneymaker-t2',
+      2,
+    );
+    expect(open(l2).station!.market.high).toHaveLength(6);
+  });
+
+  it('Insider Trading: for 5 Energy, one of the next station’s wants at a time; the station opens with them', () => {
+    let s = trader('graduateMom-moneymaker', ['graduateMom-moneymaker-t3']);
+    const wants = nextInDemand(s);
+    s = run(s, insider);
+    expect(hiker(s, 'graduateMom').stats.energy).toBe(10 - GM.insiderTrading.energy[0]!);
+    expect(knownInDemand(s)).toEqual(wants.slice(0, 1));
+    expect(s.log.findLast((e) => e.kind === 'trait')).toMatchObject({ trait: 'Insider Trading' });
+    for (let i = 1; i < wants.length; i++) {
+      hiker(s, 'graduateMom').stats.energy = 10;
+      s = run(s, insider);
+    }
+    expect(knownInDemand(s)).toEqual(wants);
+    expect(validateAction(s, insider)).toBe('You know everything the next station wants.');
+    expect(open(s).station!.market.high).toEqual(wants);
+    // Looking ahead changes nothing else in the hike.
+    expect(trader('graduateMom-moneymaker', ['graduateMom-moneymaker-t3']).rng).toEqual(
+      run(trader('graduateMom-moneymaker', ['graduateMom-moneymaker-t3']), insider).rng,
+    );
+  });
+});
+
+describe('Graduate Mom’s Packer path: Surplus Seller, Long Distance Logistics', () => {
+  function packer(steps: string[] = []): GameState {
+    const s = learn(
+      trailGame([['graduateMom', 'graduateMom-packer'], 'gdog']),
+      'graduateMom',
+      ...steps,
+    );
+    place(s, 'graduateMom', 'T');
+    return s;
+  }
+  /** Fills her pack, then 5 more wood: the caps the party got. */
+  const over = (s: GameState) => {
+    const mom = hiker(s, 'graduateMom');
+    mom.inventory.resources = { moss: resourceLimit(s, mom) };
+    const caps = s.caps;
+    const from = s.nextEventId;
+    gainResources(s, mom, ['wood', 'wood', 'wood', 'wood', 'wood'], 'Test');
+    fireNoRoomSince(s, from);
+    return s.caps - caps;
+  };
+
+  it('Surplus Seller: 5 that don’t fit pay 3 caps (up to 3); level 4, 5; II, 2 caps each', () => {
+    expect(over(packer())).toBe(3);
+    expect(over(packer()), 'a second gain counts on its own').toBe(3);
+    expect(over(toLevel(packer(), 'graduateMom', 'graduateMom-packer-t1', 4))).toBe(5);
+    const two = learn(
+      toLevel(packer(), 'graduateMom', 'graduateMom-packer-t1', 4),
+      'graduateMom',
+      'graduateMom-packer-t2',
+    );
+    expect(over(two)).toBe(10);
+    expect(two.log.findLast((e) => e.kind === 'trait')).toMatchObject({
+      trait: 'Surplus Seller',
+      text: '+10 caps for what didn’t fit.',
+    });
+    withNumbers(GM.surplusSeller.threeChance, [0, 1, 1], () => {
+      expect(over(toLevel(two, 'graduateMom', 'graduateMom-packer-t2', 2))).toBe(15);
+    });
+  });
+
+  it('Surplus Seller: a scavenge card that doesn’t all fit pays for what was left', () => {
+    /** Graduate Mom 1 short of full on L takes a card of 3 Wood: what's left, and the caps. */
+    const take = (s: GameState) => {
+      place(s, 'graduateMom', 'L', { appetite: 8, energy: 8 });
+      const mom = hiker(s, 'graduateMom');
+      mom.inventory.resources = { moss: resourceLimit(s, mom) - 1 };
+      const open = run(s, { type: 'scavenge', hikerId: 'graduateMom' });
+      open.scavenge!.cards[0] = {
+        type: 'resource',
+        resources: ['wood', 'wood', 'wood'],
+        rarity: 'common',
+        node: 'forest',
+        flipped: true,
+      };
+      const after = run(open, { type: 'scavengeTake', card: 0 });
+      const scavenged = after.log.findLast((e) => e.kind === 'scavenge');
+      return {
+        left: scavenged?.kind === 'scavenge' ? scavenged.left : 0,
+        caps: after.caps - s.caps,
+      };
+    };
+    expect(take(packer())).toEqual({ left: 2, caps: 2 });
+    expect(take(learn(packer(), 'graduateMom', 'graduateMom-packer-t2')).caps).toBe(4);
+    // Without Surplus Seller, nothing.
+    const plain = trailGame([['graduateMom', 'graduateMom-academic'], 'gdog']);
+    expect(take(plain)).toEqual({ left: 2, caps: 0 });
+  });
+
+  it('Long Distance Logistics: dropping a Quality 3 tool pays its sell price, less 1; level 2, all of it', () => {
+    const drop = (s: GameState) => {
+      const item = makeItem(s, 'ointment', { quality: 3 });
+      hiker(s, 'graduateMom').inventory.bag.push(item);
+      const after = run(s, { type: 'dropItem', hikerId: 'graduateMom', itemUid: item.uid });
+      return { caps: after.caps - s.caps, price: sellPrice(item), log: after.log.at(-1) };
+    };
+    const l1 = drop(learn(packer(), 'graduateMom', 'graduateMom-packer-t3'));
+    expect(l1.price).toBeGreaterThan(1);
+    expect(l1.caps).toBe(l1.price - 1);
+    expect(l1.log).toMatchObject({
+      trait: 'Long Distance Logistics',
+      text: `+${l1.price - 1} caps for the ${ITEMS.ointment!.name}.`,
+    });
+    const l2 = drop(
+      toLevel(
+        learn(packer(), 'graduateMom', 'graduateMom-packer-t3'),
+        'graduateMom',
+        'graduateMom-packer-t3',
+        2,
+      ),
+    );
+    expect(l2.caps).toBe(l2.price);
+    expect(drop(packer()).caps).toBe(0);
   });
 });
 

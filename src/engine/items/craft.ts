@@ -381,6 +381,10 @@ export interface CraftSetup {
   swap?: NonNullable<CraftModifier['swap']>;
   /** Every card dealt comes this many tiers higher, never above IV (Magic Hammer). */
   tiers?: number;
+  /** How much likelier some items are in the deal (Seen Some Things), all multiplied. */
+  weights?: Partial<Record<ItemId, number>>;
+  /** Some items' own Quality bonus, before the limit (Seen Some Things), all added. */
+  itemQuality?: Partial<Record<ItemId, number>>;
 }
 
 export function craftSetup(state: GameState, hiker: Hiker, type: ItemTypeName): CraftSetup {
@@ -414,6 +418,24 @@ export function craftSetup(state: GameState, hiker: Hiker, type: ItemTypeName): 
     ...otherTypeOf(mods),
     ...higherOf(mods),
     ...swapOf(mods),
+    ...perItemOf(mods),
+  };
+}
+
+/** The per-item weights (multiplied) and Quality (added) among the modifiers (Seen Some Things). */
+function perItemOf(mods: readonly CraftModifier[]): Pick<CraftSetup, 'weights' | 'itemQuality'> {
+  const weights: Partial<Record<ItemId, number>> = {};
+  const itemQuality: Partial<Record<ItemId, number>> = {};
+  for (const m of mods) {
+    for (const [id, w] of Object.entries(m.weights ?? {}))
+      weights[id] = (weights[id] ?? 1) * (w ?? 1);
+    for (const [id, q] of Object.entries(m.itemQuality ?? {})) {
+      itemQuality[id] = (itemQuality[id] ?? 0) + (q ?? 0);
+    }
+  }
+  return {
+    ...(Object.keys(weights).length ? { weights } : {}),
+    ...(Object.keys(itemQuality).length ? { itemQuality } : {}),
   };
 }
 
@@ -452,7 +474,8 @@ export function craftQuality(
   const def = ITEMS[itemId];
   if (!def || !hasQuality(def)) return undefined;
   if (def.fixedQuality) return def.fixedQuality;
-  const rolled = Math.min(5, rollQuality(rng, setup.luck) + setup.quality);
+  const own = setup.itemQuality?.[itemId] ?? 0;
+  const rolled = Math.min(5, rollQuality(rng, setup.luck) + setup.quality + own);
   return Math.max(1, Math.min(rolled, setup.limit(def.tier))) as Quality;
 }
 
@@ -517,7 +540,7 @@ function dealtCard(
   const from = fresh.length ? fresh : all;
   const itemId = weightedPick(
     state.rng,
-    from.map((d) => ({ item: d.id, weight: dealEntries(d) })),
+    from.map((d) => ({ item: d.id, weight: dealEntries(d) * (setup.weights?.[d.id] ?? 1) })),
   );
   const quality = craftQuality(state.rng, itemId, setup);
   // Wine Expert (44-phase-12g.md, section 13): a food card becomes a drink of

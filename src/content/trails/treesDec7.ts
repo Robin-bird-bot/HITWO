@@ -1,23 +1,222 @@
 /**
  * Dec 7, part 3 (55-medium-fixes-caps-and-the-shop.md, Part C; the words from
- * 55-game-text.md, "Part C: five new hikers"): the Skill Trails of Pepper and
- * Goldie. Their steps' effects are in effectsDec7.ts, their numbers in
- * BALANCE.trails.pepper and BALANCE.trails.goldie.
+ * 55-game-text.md, "Part C: five new hikers"): the Skill Trails of Mindy,
+ * Wywee, Graduate Mom, Pepper and Goldie. Their steps' effects are in
+ * effectsDec7.ts, their numbers in BALANCE.trails (mindy, wywee, graduateMom,
+ * pepper and goldie).
  *
  * An upgrade is written out (42-phase-12e.md, section 11): the step it builds
  * on at its top level, then what's new, with the new part in `changed`.
  */
 import { at, B, lv, lvt, pct, step, tree, type HikerTrees, type StepLevel } from './treeKit';
 
+const MI = B.mindy;
+const WY = B.wywee;
+const GM = B.graduateMom;
 const PE = B.pepper;
 const GO = B.goldie;
 
+const mindyLeader = step('mindy-leader');
+const mindySmith = step('mindy-smith');
+const mindySupport = step('mindy-support');
+const wyweeTrekker = step('wywee-trekker');
+const wyweeController = step('wywee-controller');
+const gradAcademic = step('graduateMom-academic');
+const gradMoneymaker = step('graduateMom-moneymaker');
+const gradPacker = step('graduateMom-packer');
 const pepperTrekker = step('pepper-trekker');
 const pepperHardy = step('pepper-hardy');
 const goldieSupport = step('goldie-support');
 const goldieCrafter = step('goldie-crafter');
 
 const top = (values: readonly unknown[]) => values.length;
+
+// ── Mindy: Leader (Best Friend) ─────────────────────────────────────────────
+
+const BF = MI.bestFriend;
+const others = (n: number) => (n <= 1 ? 'only 1 other hiker' : `up to ${n} other hikers`);
+const brings = (n: number) => (n <= 1 ? 'the hiker she brings' : 'the hikers she brings');
+/** Best Friend at a level, for this many others (Best Friend III raises it). */
+const bestFriend = (l: number, n = 1) => {
+  const cost = l >= 3 ? 'it costs no Appetite' : `it costs ${BF.appetiteOff} less Appetite`;
+  const head = `When Mindy moves the group with ${others(n)}, ${cost}`;
+  if (l >= 4) return `${head}, and Mindy and ${brings(n)} each gain ${BF.energy} Energy.`;
+  if (l >= 2) return `${head}, and Mindy gains ${BF.energy} Energy.`;
+  return `${head}.`;
+};
+const keepsTurns = (n: number) =>
+  n <= 1
+    ? 'A Best Friend move doesn’t use the other hiker’s turn'
+    : 'A Best Friend move doesn’t use the other hikers’ turns';
+const NO_EXTRAS_BF = 'it pays no extra costs for special lines';
+const AGAIN = 'Mindy gets another turn after it, but can’t move again this phase.';
+const bestFriendII = (l: number, n = 1) => {
+  const keeps = l >= 2 ? `${keepsTurns(n)}, and ${NO_EXTRAS_BF}.` : `${keepsTurns(n)}.`;
+  return `${bestFriend(4, n)} ${keeps}${l >= 3 ? ` ${AGAIN}` : ''}`;
+};
+const bestFriendIII = (l: number) => bestFriendII(3, at(BF.maxBrought.slice(1), l));
+
+// ── Mindy: Smith (First Aid, Seen Some Things, Field Medic) ─────────────────
+
+/**
+ * The medical recipes Mindy's steps teach, by level (55, section 28): First
+ * Aid's four, then Field Medic's two (its levels 2 and 3).
+ */
+export const MINDY_RECIPES = {
+  firstAid: ['bandaid', 'helloKittyBandaid', 'ointment', 'bandages'],
+  fieldMedic: ['healingSpray', 'medkit'],
+} as const;
+/** What the words call them. */
+const RECIPE_WORDS: Readonly<Record<string, string>> = {
+  bandaid: 'Bandaids',
+  helloKittyBandaid: 'Hello Kitty Bandaids',
+  ointment: 'Ointment',
+  bandages: 'Bandages',
+  healingSpray: 'Healing Spray',
+  medkit: 'the Medkit',
+};
+const listed = (ids: readonly string[]) => {
+  const words = ids.map((id) => RECIPE_WORDS[id] ?? id);
+  return words.length <= 1
+    ? (words[0] ?? '')
+    : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+};
+const recipes = (who: string, ids: readonly string[]) =>
+  `${who} the recipe${ids.length === 1 ? '' : 's'} for ${listed(ids)}`;
+const firstAid = (l: number) => `${recipes('Mindy knows', MINDY_RECIPES.firstAid.slice(0, l))}.`;
+
+const MED = MI.medical;
+const LIKELIER = 'Medical tools are likelier when Mindy crafts tools';
+const EVEN = 'Medical tools are even likelier when Mindy crafts tools';
+const MED_QUALITY = `the ones she crafts get +${MED.quality} Quality`;
+const MED_FLIPS = `Her tool crafts reveal ${MED.flips} more cards.`;
+const seenSomeThings = (l: number) => {
+  const head = l >= 3 ? EVEN : LIKELIER;
+  const quality = l >= 2 ? `${head}, and ${MED_QUALITY}.` : `${head}.`;
+  return l >= 4 ? `${quality} ${MED_FLIPS}` : quality;
+};
+const MED_USE = `Medical tools Mindy crafts get +${MED.uses} use`;
+const fieldMedic = (l: number) =>
+  l >= 2
+    ? `${MED_USE}, and ${recipes('she knows', MINDY_RECIPES.fieldMedic.slice(0, l - 1))}.`
+    : `${MED_USE}.`;
+
+// ── Mindy: Support (Live Laugh Love) ────────────────────────────────────────
+
+const LLL = MI.liveLaughLove;
+const STATS = 'Morale, Appetite or Energy';
+const liveLaughLove = (l: number) =>
+  `At the start of each phase, a ${pct(at(LLL.chance, l))} chance a random hiker on Mindy’s tile gains ${LLL.amount[0]} ${STATS}.`;
+const EACH = 'each hiker on Mindy’s tile';
+const gains = (n: number) => `gain ${n} ${STATS}`;
+const eachRolls = (n: number) =>
+  `At the start of each phase, ${EACH} has a ${pct(at(LLL.chance, top(LLL.chance)))} chance to ${gains(n)}.`;
+
+// ── Wywee: Trekker (Trooper, Super Trooper) ─────────────────────────────────
+
+const TROOPER = 'Wywee pays no extra costs for special lines';
+const TROOPER_MORALE = `+${WY.trooper.morale} Morale each time he crosses one (paved too)`;
+const trooper = (l: number) => (l >= 2 ? `${TROOPER}, and gets ${TROOPER_MORALE}.` : `${TROOPER}.`);
+const TROOPER_TOP = trooper(2);
+const BAD_TO_NORMAL = 'a steep, muddy or rough line he crosses turns normal afterwards';
+const NORMAL_TO_PAVED = 'a normal line turns paved';
+const EVERY_PAVED = 'every line he crosses turns paved afterwards';
+const ANY_MORALE = 'At any Morale';
+/** Trooper II's sentence at a level (at any Morale with Trooper III's level 2). */
+const lineTurns = (l: number, anyMorale = false) => {
+  const when = anyMorale ? ANY_MORALE : `At ${at(WY.trooperII.atMorale, l)} or more Morale`;
+  if (l >= 4) return `${when}, ${EVERY_PAVED}.`;
+  if (l >= 3) return `${when}, ${BAD_TO_NORMAL}, and ${NORMAL_TO_PAVED}.`;
+  return `${when}, ${BAD_TO_NORMAL}.`;
+};
+const trooperII = (l: number) => `${TROOPER_TOP} ${lineTurns(l)}`;
+const GROUP = 'Trooper covers the whole group on a Move All he’s in.';
+const trooperIII = (l: number) => `${TROOPER_TOP} ${lineTurns(4, l >= 2)} ${GROUP}`;
+
+const ST = WY.superTrooper.perPhase;
+const PAVED_TURN = 'Crossing a paved line doesn’t use Wywee’s turn';
+const MOVE_ALL_TURN = 'a Move All across one uses no one’s turn';
+const EVERY_ST = 'Every hiker has Super Trooper';
+const superTrooper = (l: number) => {
+  if (l >= 3) {
+    return `${EVERY_ST}: crossing a paved line doesn’t use their turn, and ${MOVE_ALL_TURN} (up to ${ST} a phase each).`;
+  }
+  if (l >= 2) return `${PAVED_TURN}, and ${MOVE_ALL_TURN} (up to ${ST} a phase).`;
+  return `${PAVED_TURN} (up to ${ST} a phase).`;
+};
+
+// ── Wywee: Controller (Dictator, LAH!) ──────────────────────────────────────
+
+const DI = WY.dictator;
+const DICTATED = `another hiker on Wywee’s tile draws ${DI.cards} more cards when they scavenge, or reveals ${DI.flips} more when they craft, this phase`;
+const DI_LUCK = `They get +${DI.luck} Luck this phase too.`;
+const dictator = (l: number) => {
+  const words = `For ${at(DI.energy, l)} Energy, ${DICTATED}.`;
+  return l >= 3 ? `${words} ${DI_LUCK}` : words;
+};
+const lah = (l: number) =>
+  `For ${at(WY.lah.appetite, l)} Appetite, another hiker on Wywee’s tile gets another turn.`;
+const FREE = 'Dictator and LAH! cost nothing';
+const ANYWHERE = 'reach any hiker, on any tile';
+const times = (n: number) => (n === 2 ? 'twice' : `${n} times`);
+const TWICE = `Dictator and LAH! can each be used ${times(top(DI.uses) > 1 ? DI.uses[1]! : 2)} a phase.`;
+
+// ── Graduate Mom: Academic (Academic Weapon) ────────────────────────────────
+
+const AW = GM.academicWeapon;
+const AW_WHO = [
+  'Graduate Mom is Inspired that phase',
+  'Graduate Mom and 1 other random hiker on her tile are Inspired that phase',
+  'every hiker on Graduate Mom’s tile is Inspired that phase',
+  'every hiker is Inspired that phase',
+];
+const AW_CHANGED = [
+  '1 other random hiker on her tile',
+  'every hiker on Graduate Mom’s tile',
+  'every hiker is Inspired',
+];
+const academicWeapon = (l: number) => `${AW.energy} Energy each phase, and ${AW_WHO[l - 1]}.`;
+const lasting = (t: { n: number; unit: string }) =>
+  `${t.n} ${t.n === 1 ? t.unit.replace(/s$/, '') : t.unit}`;
+const AW_AGAIN = 'again each time it runs out';
+const awII = (l: number) =>
+  `${AW.energy} Energy, and every hiker is Inspired for ${lasting(AW.lasts[l]!)}; ${AW_AGAIN}.`;
+const AW_ALWAYS = 'costs no Energy and is always on';
+const AW_III = `Academic Weapon ${AW_ALWAYS}: every hiker is Inspired for ${lasting(AW.lasts[AW.lasts.length - 1]!)}, ${AW_AGAIN}.`;
+
+// ── Graduate Mom: Moneymaker (Supply and Demand, Insider Trading) ───────────
+
+const SD = GM.supplyAndDemand;
+const capsMore = (n: number) => `${n} more cap${n === 1 ? '' : 's'}`;
+const supplyAndDemand = (l: number) =>
+  `Resources in demand at a ranger station pay Graduate Mom ${capsMore(at(SD.caps, l))} each.`;
+const SD_TOP = supplyAndDemand(top(SD.caps));
+const moreInDemand = (n: number) => `${n} more resource${n === 1 ? '' : 's'} in demand`;
+const supplyAndDemandII = (l: number) =>
+  `${SD_TOP} Each ranger station has ${moreInDemand(at(SD.moreInDemand, l))}.`;
+const insider = (l: number) =>
+  `For ${at(GM.insiderTrading.energy, l)} Energy, see 1 resource that will be in demand at the next ranger station.`;
+
+// ── Graduate Mom: Packer (Surplus Seller, Long Distance Logistics) ──────────
+
+const SS = GM.surplusSeller;
+const capsWord = (n: number) => `${n} cap${n === 1 ? '' : 's'}`;
+const surplus = (caps: number, max: number) =>
+  `When resources Graduate Mom gains don’t fit, she gets ${capsWord(caps)} for each one over, up to ${max} each time.`;
+const SS_MAX = at(SS.max, top(SS.max));
+const threeChance = (l: number) =>
+  `Each has a ${pct(at(SS.threeChance, l))} chance to be ${capsWord(SS.three)}.`;
+const surplusII = (l: number) => {
+  const words = surplus(at(SS.caps, 2), SS_MAX);
+  return l >= 2 ? `${words} ${threeChance(l)}` : words;
+};
+const LOGISTICS = 'When Graduate Mom drops an item, the party gets';
+const logistics = (l: number) => {
+  const less = at(GM.logistics.less, l);
+  return less > 0
+    ? `${LOGISTICS} its sell price, less ${less}, in caps.`
+    : `${LOGISTICS} its whole sell price in caps.`;
+};
 
 // ── Pepper: Trekker (Shifty, Hidden, Teleport) ──────────────────────────────
 
@@ -106,6 +305,245 @@ const raised = (name: string, roman: string, l: number) =>
   `Goldie crafts his ${name} types at Tier ${roman}, at ${limit(at(CR.qualityLimit.slice(1), l))}.`;
 
 export const TREES_DEC7: readonly HikerTrees[] = [
+  {
+    hikerId: 'mindy',
+    // 55 §26 (Claude's call, kept): Ambivert.
+    moraleType: 'ambivert',
+    trees: [
+      tree('mindy-leader', 'leader', [
+        mindyLeader(1, 'Best Friend', {
+          step: 'new',
+          kind: 'passive',
+          text: bestFriend(1),
+          levels: [
+            lv(bestFriend(2), `Mindy gains ${BF.energy} Energy`),
+            lv(bestFriend(3), 'no Appetite'),
+            lv(bestFriend(4), brings(1)),
+          ],
+        }),
+        mindyLeader(2, 'Best Friend II', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'mindy-leader-t1',
+          text: bestFriendII(1),
+          changed: [`${keepsTurns(1)}.`],
+          levels: [lv(bestFriendII(2), NO_EXTRAS_BF), lv(bestFriendII(3), AGAIN)],
+        }),
+        mindyLeader(3, 'Best Friend III', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'mindy-leader-t2',
+          text: bestFriendIII(1),
+          changed: [others(at(BF.maxBrought.slice(1), 1))],
+          levels: [lv(bestFriendIII(2), others(at(BF.maxBrought.slice(1), 2)))],
+        }),
+      ]),
+      tree('mindy-smith', 'smith', [
+        mindySmith(1, 'First Aid', {
+          step: 'new',
+          kind: 'passive',
+          text: firstAid(1),
+          levels: [2, 3, 4].map((l) =>
+            lv(firstAid(l), RECIPE_WORDS[MINDY_RECIPES.firstAid[l - 1]!]),
+          ),
+        }),
+        mindySmith(2, 'Seen Some Things', {
+          step: 'new',
+          kind: 'passive',
+          text: seenSomeThings(1),
+          levels: [
+            lv(seenSomeThings(2), MED_QUALITY),
+            lv(seenSomeThings(3), 'even likelier'),
+            lv(seenSomeThings(4), MED_FLIPS),
+          ],
+        }),
+        mindySmith(3, 'Field Medic', {
+          step: 'new',
+          kind: 'passive',
+          text: fieldMedic(1),
+          levels: [
+            lv(fieldMedic(2), recipes('she knows', MINDY_RECIPES.fieldMedic.slice(0, 1))),
+            lv(fieldMedic(3), RECIPE_WORDS.medkit),
+          ],
+        }),
+      ]),
+      tree('mindy-support', 'support', [
+        mindySupport(1, 'Live Laugh Love', {
+          step: 'new',
+          kind: 'passive',
+          text: liveLaughLove(1),
+          levels: [2, 3, 4].map((l) => lv(liveLaughLove(l), pct(at(LLL.chance, l)))),
+        }),
+        mindySupport(2, 'Live Laugh Love II', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'mindy-support-t1',
+          text: eachRolls(at(LLL.amount, 1)),
+          changed: [EACH],
+        }),
+        mindySupport(3, 'Live Laugh Love III', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'mindy-support-t2',
+          text: eachRolls(at(LLL.amount, 2)),
+          changed: [gains(at(LLL.amount, 2))],
+          levels: [lv(eachRolls(at(LLL.amount, 3)), gains(at(LLL.amount, 3)))],
+        }),
+      ]),
+    ],
+  },
+  {
+    hikerId: 'wywee',
+    // 55 §26 (Claude's call, kept): Energetic, like Wyatt.
+    moraleType: 'energetic',
+    trees: [
+      tree('wywee-trekker', 'trekker', [
+        wyweeTrekker(1, 'Trooper', {
+          step: 'new',
+          kind: 'passive',
+          text: trooper(1),
+          levels: [lv(trooper(2), TROOPER_MORALE)],
+        }),
+        wyweeTrekker(2, 'Trooper II', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'wywee-trekker-t1',
+          text: trooperII(1),
+          changed: [lineTurns(1)],
+          levels: [
+            lv(trooperII(2), `At ${at(WY.trooperII.atMorale, 2)} or more Morale`),
+            lv(trooperII(3), NORMAL_TO_PAVED),
+            lv(trooperII(4), EVERY_PAVED),
+          ],
+        }),
+        wyweeTrekker(3, 'Trooper III', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'wywee-trekker-t2',
+          text: trooperIII(1),
+          changed: [GROUP],
+          levels: [lv(trooperIII(2), ANY_MORALE)],
+        }),
+        wyweeTrekker(4, 'Super Trooper', {
+          step: 'new',
+          kind: 'passive',
+          text: superTrooper(1),
+          levels: [lv(superTrooper(2), MOVE_ALL_TURN), lv(superTrooper(3), EVERY_ST)],
+        }),
+      ]),
+      tree('wywee-controller', 'controller', [
+        wyweeController(1, 'Dictator', {
+          step: 'new',
+          kind: 'usable',
+          uses: '1 per phase',
+          text: dictator(1),
+          levels: [
+            lv(dictator(2), `${at(DI.energy, 2)} Energy`),
+            lv(dictator(3), DI_LUCK),
+            lv(dictator(4), `${at(DI.energy, 4)} Energy`),
+          ],
+        }),
+        wyweeController(2, 'LAH!', {
+          step: 'new',
+          kind: 'usable',
+          uses: '1 per phase',
+          text: lah(1),
+          levels: [2, 3].map((l) => lv(lah(l), `${at(WY.lah.appetite, l)} Appetite`)),
+        }),
+        // 55 §29: "changes both", so a step of its own (not an upgrade of one of them).
+        wyweeController(3, 'Dictator II', {
+          step: 'new',
+          kind: 'passive',
+          text: `${FREE}.`,
+          levels: [lv(`${FREE}, and ${ANYWHERE}.`, ANYWHERE)],
+        }),
+        wyweeController(4, 'Dictator III', {
+          step: 'new',
+          kind: 'passive',
+          text: TWICE,
+        }),
+      ]),
+    ],
+  },
+  {
+    hikerId: 'graduateMom',
+    // 55 §26 (Wyatt): Homebody.
+    moraleType: 'homebody',
+    trees: [
+      tree('graduateMom-academic', 'academic', [
+        gradAcademic(1, 'Academic Weapon', {
+          step: 'new',
+          kind: 'toggle',
+          on: academicWeapon(1),
+          off: 'Nothing.',
+          levels: [2, 3, 4].map((l) => lvt(academicWeapon(l), 'Nothing.', AW_CHANGED[l - 2])),
+        }),
+        gradAcademic(2, 'Academic Weapon II', {
+          step: 'upgrade',
+          kind: 'toggle',
+          upgrades: 'graduateMom-academic-t1',
+          on: awII(1),
+          off: 'Nothing.',
+          changed: [`Inspired for ${lasting(AW.lasts[1]!)}`],
+          levels: [lvt(awII(2), 'Nothing.', lasting(AW.lasts[2]!))],
+        }),
+        gradAcademic(3, 'Academic Weapon III', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'graduateMom-academic-t2',
+          text: AW_III,
+          changed: [AW_ALWAYS],
+        }),
+      ]),
+      tree('graduateMom-moneymaker', 'moneymaker', [
+        gradMoneymaker(1, 'Supply and Demand', {
+          step: 'new',
+          kind: 'passive',
+          text: supplyAndDemand(1),
+          levels: [lv(supplyAndDemand(2), capsMore(at(SD.caps, 2)))],
+        }),
+        gradMoneymaker(2, 'Supply and Demand II', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'graduateMom-moneymaker-t1',
+          text: supplyAndDemandII(1),
+          changed: [`Each ranger station has ${moreInDemand(at(SD.moreInDemand, 1))}.`],
+          levels: [lv(supplyAndDemandII(2), moreInDemand(at(SD.moreInDemand, 2)))],
+        }),
+        gradMoneymaker(3, 'Insider Trading', {
+          step: 'new',
+          kind: 'usable',
+          uses: 'No limit',
+          text: insider(1),
+          levels: [2, 3].map((l) => lv(insider(l), `${at(GM.insiderTrading.energy, l)} Energy`)),
+        }),
+      ]),
+      tree('graduateMom-packer', 'packer', [
+        gradPacker(1, 'Surplus Seller', {
+          step: 'new',
+          kind: 'passive',
+          text: surplus(at(SS.caps, 1), at(SS.max, 1)),
+          levels: [2, 3, 4].map((l) =>
+            lv(surplus(at(SS.caps, 1), at(SS.max, l)), `up to ${at(SS.max, l)}`),
+          ),
+        }),
+        gradPacker(2, 'Surplus Seller II', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'graduateMom-packer-t1',
+          text: surplusII(1),
+          changed: [capsWord(at(SS.caps, 2))],
+          levels: [lv(surplusII(2), threeChance(2)), lv(surplusII(3), pct(at(SS.threeChance, 3)))],
+        }),
+        gradPacker(3, 'Long Distance Logistics', {
+          step: 'new',
+          kind: 'passive',
+          text: logistics(1),
+          levels: [lv(logistics(2), 'its whole sell price')],
+        }),
+      ]),
+    ],
+  },
   {
     hikerId: 'pepper',
     // 55 §26 (Wyatt): Introvert.
