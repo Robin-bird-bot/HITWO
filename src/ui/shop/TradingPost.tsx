@@ -13,7 +13,14 @@
  * Buying anywhere in it goes through one confirm (10.4): a tab asks with
  * `useShop().buy(...)`, and BUY pays and hands it over in one change.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type CSSProperties,
+} from 'react';
 import { sfx } from '../../audio/engine';
 import { passStore } from '../app/gameStore';
 import { HikerPortrait } from '../hikers/HikerPortrait';
@@ -23,9 +30,11 @@ import { Key } from '../parchment/Key';
 import type { TrailPass } from '../../store/passes';
 import type { Cost } from '../../store/shop';
 import { BuyConfirm } from './BuyConfirm';
+import { CardArtPane } from './cardArt/CardArtPane';
+import { CosmeticsPane } from './cosmetics/CosmeticsPane';
+import { PacksPane } from './packs/PacksPane';
 import { ShopContext, type Purchase, type ShopApi } from './shopContext';
 import {
-  CARD_ART_LINE,
   capsEarnedLine,
   completeLine,
   hikersOf,
@@ -40,6 +49,13 @@ import {
 import styles from './TradingPost.module.css';
 import { yourHikers } from './yourHikers';
 
+/** Each tab's pane, a file of its own. */
+const PANES: Record<ShopTab, ComponentType> = {
+  packs: PacksPane,
+  art: CardArtPane,
+  cosmetics: CosmeticsPane,
+};
+
 const TAB_ICON: Record<ShopTab, MenuIconName> = {
   packs: 'packs',
   art: 'cardArt',
@@ -52,14 +68,11 @@ export function TradingPost({
   pass,
   start = 'packs',
   onExit,
-  panes = {},
 }: {
   pass: TrailPass;
   /** The tab it opens on (tests, and GO TO THE SHOP). */
   start?: ShopTab;
   onExit(): void;
-  /** Each tab's pane; a tab without one shows its heading. */
-  panes?: Partial<Record<ShopTab, ReactNode>>;
 }) {
   const [tab, setTab] = useState<ShopTab>(start);
   const [asking, setAsking] = useState<Purchase | null>(null);
@@ -96,6 +109,7 @@ export function TradingPost({
   };
 
   const shown = SHOP_TABS.find((t) => t.id === tab) ?? SHOP_TABS[0]!;
+  const Pane = PANES[tab];
   return (
     <ShopContext.Provider value={api}>
       <div className={styles.screen} data-trading-post="" data-tab={tab}>
@@ -139,7 +153,7 @@ export function TradingPost({
         <YourHikersPanel pass={pass} />
 
         <section className={styles.pane} role="tabpanel" aria-label={shown.name}>
-          {panes[tab] ?? <PaneHeading tab={tab} />}
+          <Pane />
         </section>
 
         {asking && (
@@ -154,17 +168,6 @@ export function TradingPost({
         )}
       </div>
     </ShopContext.Provider>
-  );
-}
-
-/** A tab's heading on its cream pane, for the tabs still to be filled. */
-function PaneHeading({ tab }: { tab: ShopTab }) {
-  const t = SHOP_TABS.find((x) => x.id === tab) ?? SHOP_TABS[0]!;
-  return (
-    <div className={styles.cream} data-pane={tab}>
-      <h2>{t.name}</h2>
-      {tab === 'art' && <p>{CARD_ART_LINE}</p>}
-    </div>
   );
 }
 

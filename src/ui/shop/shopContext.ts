@@ -12,8 +12,8 @@ export interface Purchase {
   /** As the question says it: "a Random Hiker pack", "a golden card for Finn". */
   thing: string;
   price: Price;
-  /** What buying it gives the pass, after paying. */
-  give?(p: TrailPass): TrailPass;
+  /** What buying it gives the pass, after paying (`now` dates card art's postmark). */
+  give?(p: TrailPass, now: string): TrailPass;
   /** After it's bought (the machine's coil turns, a card shines). */
   onBought?(cost: Cost): void;
 }

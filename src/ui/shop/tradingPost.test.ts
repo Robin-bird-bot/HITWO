@@ -13,7 +13,17 @@ import { readyHikerIds } from '../../content/hikerLocks';
 import SHOP_BODY from '../../shaders/shop-bg.frag?raw';
 import { makePass, emptyPassList, type TrailPass } from '../../store/passes';
 import { createPassStore } from '../../store/passStore';
-import { canPay, costsOf, shortBy, spend } from '../../store/shop';
+import {
+  canPay,
+  costsOf,
+  ownArt,
+  ownLook,
+  owns,
+  shortBy,
+  showArt,
+  spend,
+  type Price,
+} from '../../store/shop';
 import { memoryStorage } from '../../store/test/memoryStorage';
 import { MENU_BUTTONS, menuPress } from '../menu/menuFlow';
 import { MenuScreen } from '../menu/MenuScreen';
@@ -21,7 +31,9 @@ import { FRAGMENT_HEADER, hexToRgb, startShader } from '../select/background/bac
 import { fakeCanvas, fakeEnv, fakeGl } from '../select/background/test/fakeGl';
 import { BuyConfirm } from './BuyConfirm';
 import { SHOP_FRAGMENT_SOURCE, SHOP_UNIFORMS, shopShader } from './shopShader';
-import { buyQuestion, needMore, SHOP_TABS } from './shopWords';
+import { PriceButton } from './ShopButtons';
+import { ShopContext } from './shopContext';
+import { buyQuestion, COSMETIC_CATEGORIES, needMore, SHOP_TABS } from './shopWords';
 import { TradingPost } from './TradingPost';
 import { yourHikers } from './yourHikers';
 
@@ -277,5 +289,77 @@ describe('55 §10.2: the background', () => {
     bg.refresh();
     expect(env.queued()).toBe(0);
     bg.stop();
+  });
+});
+
+describe('the panes and their looks', () => {
+  it('Cosmetics has its six category chips, HATS first', () => {
+    const html = renderToStaticMarkup(
+      createElement(TradingPost, { pass: newPass(), onExit: noop, start: 'cosmetics' }),
+    );
+    expect(COSMETIC_CATEGORIES.map((c) => c.label)).toEqual([
+      'HATS',
+      'FLAGS',
+      'TABLE SKINS',
+      'TOKEN RINGS',
+      'DEVICE COLORS',
+      'PASS COVERS',
+    ]);
+    for (const c of COSMETIC_CATEGORIES) expect(html).toContain(`data-cosmetic-chip="${c.id}"`);
+    expect(html).toMatch(/aria-selected="true" data-on="true" data-cosmetic-chip="hats"/);
+    expect(html).toContain('data-category="hats"');
+  });
+
+  it('a price shows its cap and number, or greys with NEED n MORE', () => {
+    const pass = newPass({ caps: { gold: 50, prism: 2 } });
+    const tag = (price: Price) =>
+      renderToStaticMarkup(
+        createElement(
+          ShopContext.Provider,
+          { value: { pass, buy: noop } },
+          createElement(PriceButton, { price, onBuy: noop }),
+        ),
+      );
+    expect(tag({ gold: 40 })).toMatch(/<svg[^]*<\/svg>40<\/span>/);
+    expect(tag({ gold: 40 })).not.toContain('disabled');
+    expect(tag({ prism: 5 })).toContain('data-prism="true"');
+    expect(tag({ prism: 5 })).toContain('NEED 3 MORE');
+    expect(tag({ prism: 5 })).toContain('disabled');
+  });
+
+  it('owning a look, and a card’s art: owned once, dated, and shown only when owned', () => {
+    const pass = newPass();
+    const hat = ownLook(pass, 'hat:pirate');
+    expect(owns(hat, 'hat:pirate')).toBe(true);
+    expect(ownLook(hat, 'hat:pirate')).toBe(hat);
+    expect(showArt(pass, 'finn', 'gold')).toBe(pass);
+    const gold = ownArt(pass, 'finn', 'gold', NOW);
+    expect(gold.art.owned.finn).toEqual(['gold']);
+    expect(gold.art.bought.finn).toEqual({ gold: NOW });
+    expect(ownArt(gold, 'finn', 'gold', '2027-01-01')).toBe(gold);
+    const shown = showArt(gold, 'finn', 'gold');
+    expect(shown.art.shown.finn).toBe('gold');
+    expect(showArt(shown, 'finn', null).art.shown.finn).toBeUndefined();
+  });
+
+  it('the store saves looks and the card shown', () => {
+    const storage = memoryStorage();
+    const store = createPassStore({ storage, now: () => NOW, rand: () => 0.3 });
+    const made = store.make({ name: 'Claude', color: 'blue', favorite: 'finn' });
+    if (!made.ok) throw new Error('no pass');
+    const id = made.pass.id;
+    store.setStyle(id, (s) => ({ ...s, flag: 'flag:jollyRoger', plantFlags: false }));
+    expect(
+      store.spend(id, { kind: 'gold', n: 50 }, (p, now) => ownArt(p, 'finn', 'gold', now)),
+    ).toBe(true);
+    store.showArt(id, 'finn', 'gold');
+    const again = createPassStore({ storage, now: () => NOW, rand: () => 0.3 });
+    const p = again.getSnapshot().list.passes[0]!;
+    expect(p.style).toMatchObject({ flag: 'flag:jollyRoger', plantFlags: false });
+    expect(p.art).toEqual({
+      owned: { finn: ['gold'] },
+      shown: { finn: 'gold' },
+      bought: { finn: { gold: NOW } },
+    });
   });
 });

@@ -6,6 +6,7 @@
  * not got.
  */
 import type { CapsAmount } from './goldenCaps';
+import type { Foil, PassArt } from './passes';
 
 export type CapKind = 'gold' | 'prism';
 
@@ -40,4 +41,47 @@ export function spend<P extends { caps: CapsAmount }>(pass: P, cost: Cost): P | 
   if (!(cost.n > 0) || !Number.isFinite(cost.n)) return null;
   if (shortBy(pass.caps, cost) > 0) return null;
   return { ...pass, caps: { ...pass.caps, [cost.kind]: pass.caps[cost.kind] - cost.n } };
+}
+
+// ------------------------------------------------------------ owning looks
+
+/** The pass owns this look (a hat, flag, table skin, ring, device color or cover, by id). */
+export const owns = (pass: { cosmetics: readonly string[] }, id: string): boolean =>
+  pass.cosmetics.includes(id);
+
+/** The pass with a look owned (once). */
+export function ownLook<P extends { cosmetics: string[] }>(pass: P, id: string): P {
+  return pass.cosmetics.includes(id) ? pass : { ...pass, cosmetics: [...pass.cosmetics, id] };
+}
+
+/** The pass owning a hiker's golden or prismatic card, bought `now` (the postmark's month). */
+export function ownArt<P extends { art: PassArt }>(
+  pass: P,
+  hikerId: string,
+  foil: Foil,
+  now: string,
+): P {
+  const owned = pass.art.owned[hikerId] ?? [];
+  if (owned.includes(foil)) return pass;
+  return {
+    ...pass,
+    art: {
+      ...pass.art,
+      owned: { ...pass.art.owned, [hikerId]: [...owned, foil] },
+      bought: { ...pass.art.bought, [hikerId]: { ...pass.art.bought[hikerId], [foil]: now } },
+    },
+  };
+}
+
+/** The version showing for a hiker: an owned foil, or Standard (null). An unowned one isn't shown. */
+export function showArt<P extends { art: PassArt }>(
+  pass: P,
+  hikerId: string,
+  foil: Foil | null,
+): P {
+  const shown = { ...pass.art.shown };
+  if (foil === null) delete shown[hikerId];
+  else if ((pass.art.owned[hikerId] ?? []).includes(foil)) shown[hikerId] = foil;
+  else return pass;
+  return { ...pass, art: { ...pass.art, shown } };
 }

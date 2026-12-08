@@ -1,0 +1,25 @@
+/* A tab's cream pane (55, section 10.3). Stage pixels. */
+.pane {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 22px 28px 26px;
+  background: #f6eedb;
+  border: 3px solid #1a1024;
+  box-shadow: 0 8px 0 #1a1024;
+  color: #2b2520;
+  overflow: hidden;
+}
+
+.heading {
+  margin: 0;
+  font: 400 44px/1.1 var(--font-slab);
+}
+
+.line {
+  max-width: 800px;
+  margin: 8px 0 0;
+  font-size: 17px;
+  line-height: 1.45;
+  color: #4a4036;
+}

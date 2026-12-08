@@ -193,6 +193,84 @@ export const BALANCE = {
   },
 
   /**
+   * Card art (55-medium-fixes-caps-and-the-shop.md, section 15.3): a hiker's
+   * golden card for golden caps, the prismatic one for prismatic caps only.
+   * TODO(wyatt): [120], [10].
+   */
+  cardArt: {
+    price: { gold: { gold: 120 }, prism: { prism: 10 } },
+  },
+
+  /**
+   * Cosmetics (55-medium-fixes-caps-and-the-shop.md, sections 16–19): each
+   * look's price, by id, in golden or prismatic caps. Owned ones (the
+   * defaults) have none. Each category's branch keeps its own numbers here.
+   * TODO(wyatt): every price.
+   */
+  cosmetics: {
+    /** Hats (17.1) and how each sits (17.2): width × the anchor's, sunk a share of its height. */
+    hats: {
+      price: { pirateHat: { gold: 80 }, sunglasses: { gold: 60 }, crown: { prism: 8 } },
+      fit: {
+        pirateHat: { width: 1.25, sink: 0.42 },
+        crown: { width: 0.78, sink: 0.16 },
+        sunglasses: { width: 1.35, sink: 0.5 },
+      },
+    },
+
+    /** Flags (18.1); a flag drops onto a beaten tile in `dropSec` at `mapPx` per art pixel (18.2). */
+    flags: {
+      price: {
+        trailPass: { gold: 40 },
+        pine: { gold: 60 },
+        jollyRoger: { gold: 60 },
+        checkered: { gold: 60 },
+        sunrise: { gold: 60 },
+        mountain: { gold: 60 },
+        bearPaw: { gold: 60 },
+        rainbow: { prism: 5 },
+      },
+      dropSec: 0.3,
+      mapPx: 4,
+    },
+
+    /** Crafting table skins (19). */
+    tables: {
+      price: { stump: { gold: 80 }, rangerSteel: { gold: 100 }, futuristic: { gold: 150 } },
+    },
+
+    /** Token rings (16.1). */
+    rings: {
+      price: {
+        trailRope: { gold: 40 },
+        pineWreath: { gold: 60 },
+        campfire: { gold: 60 },
+        aurora: { prism: 5 },
+      },
+    },
+
+    /** Device colors (16.1); Trail Green is owned. */
+    devices: {
+      price: {
+        safetyOrange: { gold: 60 },
+        glacier: { gold: 60 },
+        midnight: { gold: 60 },
+        prismatic: { prism: 6 },
+      },
+    },
+
+    /** Pass covers (16.1); today's is the default. */
+    covers: {
+      price: {
+        rangerStripes: { gold: 80 },
+        topoMap: { gold: 80 },
+        nightSky: { gold: 100 },
+        sunset: { prism: 5 },
+      },
+    },
+  },
+
+  /**
    * Golden and prismatic caps (55-medium-fixes-caps-and-the-shop.md, section
    * 9): what a finished hike pays its pass at the end board. They aren't the
    * hike's caps. Wyatt's pace: about one golden key for an A on Medium, and
