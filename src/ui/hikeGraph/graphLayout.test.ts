@@ -10,6 +10,8 @@ import {
   columnsOf,
   daysOf,
   lineEnd,
+  linePath,
+  linePoints,
   linesOf,
   maxOf,
   nightColumns,
@@ -20,8 +22,7 @@ import {
   seriesOf,
   slotsOf,
   spreadLabels,
-  stepPath,
-  tableOf,
+  styleShown,
   toggleTab,
   valuesLine,
   type OpenTab,
@@ -199,13 +200,44 @@ describe('the count axis', () => {
   });
 });
 
-describe('the step lines', () => {
-  const f = { x: (c: number) => c * 10, y: (v: number) => 100 - v * 10 };
+describe('one tab alone is solid (55, section 6)', () => {
+  it('draws its lines solid, whatever style it took; two or more keep theirs', () => {
+    let open: OpenTab[] = toggleTab([...FIRST_TABS], 'energy');
+    open = toggleTab(open, 'resources');
+    expect(open).toEqual([{ id: 'energy', style: 'dashed' }]);
+    expect(styleShown(open, open[0]!)).toBe('solid');
+    expect(linesOf(HISTORY, open, ['wyatt']).map((l) => l.style)).toEqual(['solid']);
+    open = toggleTab(open, 'morale');
+    expect(linesOf(HISTORY, open, ['wyatt']).map((l) => l.style)).toEqual(['dashed', 'solid']);
+  });
+});
 
-  it('hold each value across its phase, and lift where a hiker has left', () => {
-    expect(stepPath([6, 4, null, 8], [0, 0, 0, 0], [0, 1, 3, 4], f)).toBe(
-      'M0,40 L10,40 L10,60 L30,60 M40,20 L50,20',
+describe('the lines (55, section 6)', () => {
+  const f = { x: (c: number) => c * 10, colW: 10, y: (v: number) => 100 - v * 10 };
+
+  it('run straight from point to point, each point mid-column, and lift where a hiker has left', () => {
+    expect(linePath([6, 4, null, 8, 7], [0, 0, 0, 0, 0], [0, 1, 3, 4, 6], f)).toBe(
+      'M5,40 L15,60 M45,20 L65,30',
     );
+    expect(linePath([6, 4], [0, 1.8], [0, 1], f)).toBe('M5,40 L15,61.8');
+  });
+
+  it('have a dot at every point', () => {
+    expect(linePoints([6, null, 8], [0, 0, 0], [0, 1, 2], f)).toEqual([
+      { x: 5, y: 40, row: 0 },
+      { x: 25, y: 20, row: 2 },
+    ]);
+  });
+
+  it('are 3 px over a 5 px casing, with 5 px dots', () => {
+    expect(BALANCE.hikeGraph).toMatchObject({ lineWidthPx: 3, casingPx: 5, dotPx: 5 });
+  });
+
+  it('a hiker unticked draws no lines', () => {
+    const open: OpenTab[] = [{ id: 'energy', style: 'solid' }];
+    expect(linesOf(HISTORY, open, ['wyatt', 'mom'], new Set(['mom'])).map((l) => l.owner)).toEqual([
+      'wyatt',
+    ]);
   });
 
   it('sit [1.8] px apart where their values are equal, and stay put where they aren’t', () => {
@@ -229,8 +261,8 @@ describe('the step lines', () => {
     ]);
   });
 
-  it('end where the last value ends, for the names', () => {
-    expect(lineEnd([6, 7, 5, null], [0, 1, 3, 4])).toEqual({ col: 4, value: 5, row: 2 });
+  it('end at the last point, for the names', () => {
+    expect(lineEnd([6, 7, 5, null], [0, 1, 3, 4])).toEqual({ col: 3, value: 5, row: 2 });
     expect(lineEnd([null], [0])).toBeNull();
   });
 
@@ -241,7 +273,7 @@ describe('the step lines', () => {
   });
 });
 
-describe('the tooltip and the table', () => {
+describe('the tooltip', () => {
   it('give the open tabs’ values with the words doc’s short names', () => {
     expect(phaseTitle(4, 'afternoon')).toBe('DAY 4 · AFTERNOON');
     const open: OpenTab[] = [
@@ -255,38 +287,6 @@ describe('the tooltip and the table', () => {
       (id) => ({ id, style: 'solid' }),
     );
     expect(valuesLine(HISTORY[0]!, all, 'mom')).toBe('MO 5 · INJ 0 · RES 2 · PASSED 0 · CRAFTED 0');
-  });
-
-  it('the table has a row a phase, a column a hiker per open tab, and the notes', () => {
-    const open: OpenTab[] = [
-      { id: 'energy', style: 'solid' },
-      { id: 'caps', style: 'dashed' },
-    ];
-    const hikers = [
-      { id: 'wyatt', name: 'Wyatt' },
-      { id: 'mom', name: 'Mom' },
-    ];
-    const t = tableOf(HISTORY, open, hikers);
-    expect(t.head).toEqual(['', 'WYATT EN', 'MOM EN', 'PARTY CAPS', '']);
-    expect(t.rows.map((r) => r.phase)).toEqual([
-      'DAY 1 · MORNING',
-      'DAY 1 · AFTERNOON',
-      'DAY 2 · MORNING',
-      'DAY 2 · AFTERNOON',
-    ]);
-    expect(t.rows.map((r) => r.cells)).toEqual([
-      ['6', '6', '1'],
-      ['4', '7', '0'],
-      ['9', '5', '12'],
-      ['8', '', '0'],
-    ]);
-    expect(t.rows[1]!.notes).toEqual(['Wyatt: Scavenged Wood.']);
-    expect(t.rows[2]!.notes).toEqual(['Mom: Left the hike.']);
-    expect(tableOf(HISTORY, open, hikers, new Set(['mom', PARTY])).head).toEqual([
-      '',
-      'WYATT EN',
-      '',
-    ]);
   });
 
   it('the kicker is the hike’s date', () => {

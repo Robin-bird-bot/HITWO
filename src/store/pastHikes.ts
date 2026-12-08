@@ -30,7 +30,14 @@ import {
   type BlackDiamondScore,
   type RowId,
 } from '../engine/score';
-import { PHASES, type Family, type PhaseSnap, type PhaseSnapHiker } from '../engine/types';
+import { freshTotals } from '../engine/totals';
+import {
+  PHASES,
+  type Family,
+  type HikerTotals,
+  type PhaseSnap,
+  type PhaseSnapHiker,
+} from '../engine/types';
 
 /** The summit's look, by the run's Biome 3 (Hike Abandoned has its own). */
 export type SummitLookId = 'alpine' | 'lava' | 'glacier';
@@ -343,7 +350,15 @@ function snapHikerFrom(v: unknown): PhaseSnapHiker | null {
       ? (v.status as PhaseSnapHiker['status'])
       : 'active',
     notes: Array.isArray(v.notes) ? v.notes.filter((n): n is string => typeof n === 'string') : [],
+    ...(isRecord(v.totals) ? { totals: totalsFrom(v.totals) } : {}),
   };
+}
+
+/** A snapshot's results-table totals (55, section 7.3), each a count. */
+function totalsFrom(v: Record<string, unknown>): HikerTotals {
+  const t = freshTotals();
+  for (const k of Object.keys(t) as (keyof HikerTotals)[]) t[k] = Math.max(0, num(v[k]));
+  return t;
 }
 
 function snapFrom(v: unknown): PhaseSnap | null {

@@ -42,24 +42,31 @@ const graphHtml = (s: GameState) =>
   );
 
 describe('54 §9.2: the window', () => {
-  it('has the words doc’s kicker, title, tabs, hint and table button', () => {
+  it('has the words doc’s kicker, title, switch, tabs and hint', () => {
     const html = graphHtml(played());
     expect(html).toContain('PAST HIKES · DEC 7');
     expect(html).toContain('How the Hike Went');
     for (const id of TAB_IDS) expect(html).toContain(`>${TAB_LABEL[id]}</button>`);
     expect(html).toContain('Open up to 4 to compare them. Click a hiker to hide or show them.');
-    expect(html).toContain('▦ Show as a table');
+    // 55, section 7: the switch at the top, on GRAPH.
+    expect(html).toContain('aria-pressed="true" data-graph-view="graph">📈 GRAPH</button>');
+    expect(html).toContain('aria-pressed="false" data-graph-view="table">▦ TABLE</button>');
   });
 
-  it('opens on RESOURCES HELD, with every hiker shown in the legend', () => {
+  it('opens on RESOURCES HELD, with ALL and every hiker ticked (55, section 6)', () => {
     const s = played();
     const html = graphHtml(s);
     expect(html).toMatch(/aria-pressed="true" data-graph-tab="resources"/);
     expect(html.match(/aria-pressed="true" data-graph-tab=/g)).toHaveLength(1);
+    expect(html).toContain('role="checkbox" aria-checked="true"');
+    expect(html).toMatch(/aria-checked="true"[^>]*data-graph-hiker="all"/);
+    expect(html).toContain('>ALL</button>');
     for (const h of s.hikers) {
-      expect(html).toContain(`aria-pressed="true" data-graph-hiker="${h.id}"`);
+      expect(html).toMatch(new RegExp(`aria-checked="true"[^>]*data-graph-hiker="${h.id}"`));
       expect(html).toContain(h.name.toUpperCase());
     }
+    // One tab alone: no style key.
+    expect(html).not.toContain('>RESOURCES HELD</span>');
   });
 
   it('draws the days with M, A and N, the biome mark, and a line for each hiker', () => {
@@ -72,7 +79,18 @@ describe('54 §9.2: the window', () => {
     // The third spot's gold is too pale on parchment: its line is the darker step.
     expect(html).toContain('stroke="#B07F0A"');
     expect(html).not.toContain('stroke="#EBC04A"');
-    expect(html.match(/<path /g)).toHaveLength(4);
+    // A line for each hiker, each solid over its casing, with a dot at every point.
+    const lines = html.match(/<g data-graph-line="[^"]+" data-style="solid">/g);
+    expect(lines).toHaveLength(4);
+    const first = html.slice(html.indexOf('data-graph-line='));
+    const group = first.slice(0, first.indexOf('</g>'));
+    expect(group.match(/<path /g)).toHaveLength(2);
+    expect(group).toContain('stroke-width="5"');
+    expect(group).toContain('stroke-width="3"');
+    expect(group.match(/<circle /g)).toHaveLength(6);
+    // Straight, not steps: one point a phase, so a line's path has one L fewer than its points.
+    const d = /<path d="([^"]+)"/.exec(group)?.[1] ?? '';
+    expect(d.match(/L/g)).toHaveLength(5);
   });
 });
 

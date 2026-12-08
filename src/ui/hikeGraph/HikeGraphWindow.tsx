@@ -1,31 +1,44 @@
 /**
  * How the Hike Went (54-difficulty-storm-and-food.md, section 9.2; mock-up
- * docs/mockups/dec7b/hike-graph.png): a line graph of the whole hike, phase
- * by phase, with a line for each hiker.
+ * docs/mockups/dec7b/hike-graph.png; changed by
+ * 55-medium-fixes-caps-and-the-shop.md, sections 6 and 7): the hike, phase
+ * by phase, as a line graph or a table.
  *
- * - **The tabs:** up to [4] open at once on one plot and one axis, each in
- *   the next free line style (solid, dashed, dotted, dash-dot), which its
- *   chip and the style key show. Opening a 5th closes the oldest. It opens
- *   on RESOURCES HELD. CAPS is one party line.
- * - **The legend:** each hiker's portrait, a short line in their color and
- *   their name; a click hides or shows their lines (hidden ones fade and are
- *   struck through). Then the style key.
+ * - **The switch:** `📈 GRAPH` | `▦ TABLE` at the top (the one on is light
+ *   brown).
+ * - **The tabs:** up to [4] open at once on one plot and one axis. One tab
+ *   alone is solid; with two or more, each takes the next free line style
+ *   (solid, dashed, dotted, dash-dot), which its chip and the style key
+ *   show. Opening a 5th closes the oldest. It opens on RESOURCES HELD. CAPS
+ *   is one party line.
+ * - **The hikers' boxes:** `ALL`, then a tick box, portrait and name for
+ *   each hiker (CAPS' line has its own `PARTY` box). Unticking hides their
+ *   lines and their row in the tooltip.
  * - **The plot:** days along the bottom with M, A, N under each, nights
  *   shaded faintly, a dashed `BIOME {n}` where each new biome began, and
- *   step lines in the hikers' colors (a darker step for a color too pale on
- *   parchment). Equal values sit [1.8] px apart. With one tab open, names sit
- *   at the lines' right ends.
- * - **Pointing at a phase** lights its column, puts a dot on each line and
- *   shows a dark tooltip beside it with each shown hiker's values and notes.
- *   ← → move the phase.
- * - **▦ Show as a table** swaps the plot for the same data as a table.
+ *   lines straight from point to point in the hikers' colors (a darker step
+ *   for a color too pale on parchment), each over a parchment casing, with a
+ *   dot at every point. Equal values sit [1.8] px apart. With one tab open,
+ *   names sit at the lines' right ends.
+ * - **Pointing at a phase** lights its column, puts a big dot on each line
+ *   and shows a dark tooltip beside it with each shown hiker's values and
+ *   notes. ← → move the phase.
+ * - **The table:** the results table, and a number clicked turn by turn
+ *   (`ResultsTable.tsx`).
  */
-import { useEffect, useMemo, useState, type CSSProperties, type PointerEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 import { BALANCE } from '../../config/balance';
 import { PHASES, type PhaseSnap } from '../../engine/types';
 import type { PastHiker } from '../../store/pastHikes';
 import { HikerPortrait } from '../hikers/HikerPortrait';
-import parch from '../parchment/parchment.module.css';
+import { Icon } from '../icons/Icon';
 import { ParchWindow } from '../parchment/ParchWindow';
 import {
   DASHES,
@@ -36,20 +49,22 @@ import {
   columnsOf,
   daysOf,
   lineEnd,
+  linePath,
+  linePoints,
   linesOf,
   maxOf,
   nightColumns,
   nudges,
   plotFrame,
-  presence,
+  pointX,
   rowAt,
-  rowSpan,
   slotsOf,
   spreadLabels,
-  stepPath,
-  tableOf,
+  styleShown,
+  tipHikers,
   toggleTab,
   valuesLine,
+  type GraphHiker,
   type LineStyle,
   type OpenTab,
 } from './graphLayout';
@@ -62,8 +77,10 @@ import {
   dayLabel,
   graphKicker,
   phaseTitle,
+  type StatId,
 } from './graphWords';
 import { lineInk } from './ink';
+import { ResultsTable, TurnByTurn } from './ResultsTable';
 import styles from './HikeGraphWindow.module.css';
 
 const G = BALANCE.hikeGraph;
@@ -72,7 +89,7 @@ const G = BALANCE.hikeGraph;
 const BOX = { left: 60, top: 40, width: 1480, height: 920 } as const;
 /** The plot's SVG, and its margins inside it (wider on the right for the names). */
 const W = 1398;
-const H = 556;
+const H = 616;
 const MARGIN = { left: 44, right: 20, top: 18, bottom: 40 } as const;
 const NAMES_RIGHT = 96;
 /** The plot box's border and padding: where the SVG sits in the body. */
@@ -82,13 +99,6 @@ const TIP = { width: 330, gap: 16, top: 60 } as const;
 /** The party's line ink (CAPS). */
 const PARTY_INK = '#2B2520';
 const PAPER = G.plotPaper;
-
-interface GraphHiker {
-  id: string;
-  name: string;
-  color: string;
-  ink: string;
-}
 
 /** The hikers on the graph: the party's, in its order, then anyone else the history names. */
 function hikersOf(history: readonly PhaseSnap[], party: readonly PastHiker[]): GraphHiker[] {
@@ -146,6 +156,10 @@ export function HikeGraphWindow({
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [at, setAt] = useState<number | null>(null);
   const [table, setTable] = useState(false);
+  /** The table's more columns are showing. */
+  const [more, setMore] = useState(false);
+  /** A number clicked in the table: that stat turn by turn, for that hiker. */
+  const [turns, setTurns] = useState<{ stat: StatId; hikerId: string } | null>(null);
 
   const hikers = useMemo(() => hikersOf(history, party), [history, party]);
   const ids = useMemo(() => hikers.map((h) => h.id), [hikers]);
@@ -194,6 +208,18 @@ export function HikeGraphWindow({
       else next.add(id);
       return next;
     });
+  // ALL ticks every hiker, or unticks them all when they're all ticked (PARTY keeps its own box).
+  const shownCount = ids.filter((id) => !hidden.has(id)).length;
+  const allState = shownCount === ids.length ? 'true' : shownCount === 0 ? 'false' : 'mixed';
+  const toggleAll = () =>
+    setHidden((h) => {
+      const next = new Set(h);
+      for (const id of ids) {
+        if (allState === 'true') next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
 
   const onMove = (e: PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -204,8 +230,9 @@ export function HikeGraphWindow({
   };
 
   const snap = at !== null ? history[at] : undefined;
-  const span = at !== null ? rowSpan(at, slots) : null;
-  const cx = span ? frame.x(span[0]) + ((span[1] - span[0]) * frame.colW) / 2 : 0;
+  // The pointed-at phase's column, and its points' line across it.
+  const col = at !== null ? (slots[at] ?? 0) : null;
+  const cx = col !== null ? pointX(frame, col) : 0;
 
   // Names at the lines' right ends, when one tab is open.
   const names = useMemo(() => {
@@ -216,7 +243,7 @@ export function HikeGraphWindow({
         return end
           ? {
               owner: l.owner,
-              x: frame.x(end.col) + 6,
+              x: pointX(frame, end.col) + 8,
               y: frame.y(end.value) + (offsets[i]?.[end.row] ?? 0),
             }
           : null;
@@ -233,7 +260,7 @@ export function HikeGraphWindow({
 
   const tip = (() => {
     if (!snap || at === null) return null;
-    const shown = hikers.filter((h) => !hidden.has(h.id) && presence(history, h.id)[at]);
+    const shown = tipHikers(history, hikers, hidden, at);
     const right = INSET.x + cx + TIP.gap;
     const left = right + TIP.width > BODY_W - 8 ? INSET.x + cx - TIP.gap - TIP.width : right;
     return (
@@ -318,12 +345,12 @@ export function HikeGraphWindow({
           </text>
         </g>
       ))}
-      {span && (
+      {col !== null && (
         <g>
           <rect
-            x={frame.x(span[0])}
+            x={frame.x(col)}
             y={frame.top}
-            width={(span[1] - span[0]) * frame.colW}
+            width={frame.colW}
             height={frame.height}
             className={styles.lit}
           />
@@ -336,18 +363,35 @@ export function HikeGraphWindow({
           />
         </g>
       )}
-      {lines.map((l, i) => (
-        <path
-          key={`${l.tab}:${l.owner}`}
-          d={stepPath(l.values, offsets[i] ?? [], slots, frame)}
-          fill="none"
-          stroke={inkOf(l.owner)}
-          strokeWidth={G.lineWidthPx}
-          strokeDasharray={DASHES[l.style]}
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-      ))}
+      {lines.map((l, i) => {
+        const d = linePath(l.values, offsets[i] ?? [], slots, frame);
+        const ink = inkOf(l.owner);
+        return (
+          <g key={`${l.tab}:${l.owner}`} data-graph-line={l.owner} data-style={l.style}>
+            {/* The parchment casing under it, so crossings stay clear (55, section 6). */}
+            <path
+              d={d}
+              fill="none"
+              stroke={PAPER}
+              strokeWidth={G.casingPx}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+            <path
+              d={d}
+              fill="none"
+              stroke={ink}
+              strokeWidth={G.lineWidthPx}
+              strokeDasharray={DASHES[l.style]}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+            {linePoints(l.values, offsets[i] ?? [], slots, frame).map((p) => (
+              <circle key={p.row} cx={p.x} cy={p.y} r={G.dotPx / 2} fill={ink} />
+            ))}
+          </g>
+        );
+      })}
       {at !== null &&
         lines.map((l, i) => {
           const v = l.values[at];
@@ -398,9 +442,83 @@ export function HikeGraphWindow({
     </svg>
   );
 
-  const rows = useMemo(
-    () => (table ? tableOf(history, open, hikers, hidden, GRAPH_WORDS.party) : null),
-    [table, history, open, hikers, hidden],
+  const show = (asTable: boolean) => {
+    setTable(asTable);
+    setAt(null);
+    setTurns(null);
+  };
+
+  const graphView = (
+    <>
+      <div className={styles.tabs} role="group" aria-label={GRAPH_WORDS.title}>
+        {TAB_IDS.map((id) => {
+          const on = open.find((t) => t.id === id);
+          return (
+            <button
+              key={id}
+              type="button"
+              className={styles.tab}
+              data-on={on ? '' : undefined}
+              aria-pressed={!!on}
+              data-graph-tab={id}
+              onClick={() => setOpen((o) => toggleTab(o, id))}
+            >
+              {on && <LineSample style={styleShown(open, on)} color="#FFF6E4" />}
+              {TAB_LABEL[id]}
+            </button>
+          );
+        })}
+        <span className={styles.hint}>{GRAPH_WORDS.hint}</span>
+      </div>
+      <div className={styles.legend}>
+        <Tick
+          label={GRAPH_WORDS.all}
+          checked={allState}
+          ink="#2B2520"
+          id="all"
+          onClick={toggleAll}
+        />
+        {hikers.map((h) => (
+          <Tick
+            key={h.id}
+            label={h.name.toUpperCase()}
+            checked={hidden.has(h.id) ? 'false' : 'true'}
+            ink={h.ink}
+            id={h.id}
+            onClick={() => toggleHiker(h.id)}
+          >
+            <HikerPortrait
+              hikerId={h.id}
+              className={styles.face}
+              style={{ '--c': h.color } as CSSProperties}
+            />
+          </Tick>
+        ))}
+        {capsOpen && (
+          <Tick
+            label={GRAPH_WORDS.party}
+            checked={hidden.has(PARTY) ? 'false' : 'true'}
+            ink={PARTY_INK}
+            id={PARTY}
+            onClick={() => toggleHiker(PARTY)}
+          />
+        )}
+        {open.length > 1 && (
+          <span className={styles.key}>
+            {open.map((t) => (
+              <span key={t.id}>
+                <LineSample style={t.style} color="#2B2520" width={26} />
+                {TAB_LABEL[t.id]}
+              </span>
+            ))}
+          </span>
+        )}
+      </div>
+      <div className={styles.body}>
+        <div className={styles.plot}>{grid}</div>
+        {tip}
+      </div>
+    </>
   );
 
   return (
@@ -413,121 +531,86 @@ export function HikeGraphWindow({
         box={BOX}
         onClose={onClose}
       >
-        <div className={styles.tabs} role="group" aria-label={GRAPH_WORDS.title}>
-          {TAB_IDS.map((id) => {
-            const on = open.find((t) => t.id === id);
-            return (
-              <button
-                key={id}
-                type="button"
-                className={styles.tab}
-                data-on={on ? '' : undefined}
-                aria-pressed={!!on}
-                data-graph-tab={id}
-                onClick={() => setOpen((o) => toggleTab(o, id))}
-              >
-                {on && <LineSample style={on.style} color="#FFF6E4" />}
-                {TAB_LABEL[id]}
-              </button>
-            );
-          })}
-          <span className={styles.hint}>{GRAPH_WORDS.hint}</span>
+        <div className={styles.switch} role="group" aria-label={GRAPH_WORDS.title}>
+          <button
+            type="button"
+            data-on={table ? undefined : ''}
+            aria-pressed={!table}
+            data-graph-view="graph"
+            onClick={() => show(false)}
+          >
+            {GRAPH_WORDS.graph}
+          </button>
+          <button
+            type="button"
+            data-on={table ? '' : undefined}
+            aria-pressed={table}
+            data-graph-view="table"
+            onClick={() => show(true)}
+          >
+            {GRAPH_WORDS.table}
+          </button>
         </div>
-        <div className={styles.legend}>
-          {hikers.map((h) => {
-            const off = hidden.has(h.id);
-            return (
-              <button
-                key={h.id}
-                type="button"
-                className={styles.chip}
-                data-on={off ? undefined : ''}
-                data-off={off ? '' : undefined}
-                aria-pressed={!off}
-                data-graph-hiker={h.id}
-                onClick={() => toggleHiker(h.id)}
-              >
-                <HikerPortrait
-                  hikerId={h.id}
-                  className={styles.face}
-                  style={{ '--c': h.color } as CSSProperties}
-                />
-                <LineSample color={h.ink} width={20} />
-                {h.name.toUpperCase()}
-              </button>
-            );
-          })}
-          {capsOpen && (
-            <button
-              type="button"
-              className={styles.chip}
-              data-on={hidden.has(PARTY) ? undefined : ''}
-              data-off={hidden.has(PARTY) ? '' : undefined}
-              aria-pressed={!hidden.has(PARTY)}
-              data-graph-hiker={PARTY}
-              onClick={() => toggleHiker(PARTY)}
-            >
-              <LineSample color={PARTY_INK} width={20} />
-              {GRAPH_WORDS.party}
-            </button>
-          )}
-          <span className={styles.key}>
-            {open.map((t) => (
-              <span key={t.id}>
-                <LineSample style={t.style} color="#2B2520" width={26} />
-                {TAB_LABEL[t.id]}
-              </span>
-            ))}
-          </span>
-        </div>
-        <div className={styles.body}>
-          {rows ? (
-            <div className={styles.tableBox}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    {rows.head.map((h, i) => (
-                      <th key={i} scope="col">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.rows.map((r) => (
-                    <tr key={r.key} data-night={r.night ? '' : undefined}>
-                      <th scope="row">{r.phase}</th>
-                      {r.cells.map((c, i) => (
-                        <td key={i}>{c}</td>
-                      ))}
-                      <td className={styles.notes}>
-                        {r.notes.map((n, i) => (
-                          <div key={i}>{n}</div>
-                        ))}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <>
-              <div className={styles.plot}>{grid}</div>
-              {tip}
-            </>
-          )}
-        </div>
-        <button
-          type="button"
-          className={`${parch.btn} ${styles.tableBtn}`}
-          onClick={() => {
-            setTable((t) => !t);
-            setAt(null);
-          }}
-        >
-          {table ? GRAPH_WORDS.showGraph : GRAPH_WORDS.showTable}
-        </button>
+        {!table ? (
+          graphView
+        ) : turns ? (
+          <TurnByTurn
+            history={history}
+            hikers={hikers}
+            stat={turns.stat}
+            hikerId={turns.hikerId}
+            onBack={() => setTurns(null)}
+            onPick={(hikerId) => setTurns({ ...turns, hikerId })}
+          />
+        ) : (
+          <ResultsTable
+            history={history}
+            hikers={hikers}
+            more={more}
+            onMore={setMore}
+            onOpen={(stat, hikerId) => setTurns({ stat, hikerId })}
+          />
+        )}
       </ParchWindow>
     </div>
+  );
+}
+
+/**
+ * A hiker's box in the legend (55, section 6): a tick box in their line's
+ * ink, their portrait, their name. `mixed` for ALL when only some are shown.
+ */
+function Tick({
+  label,
+  checked,
+  ink,
+  id,
+  onClick,
+  children,
+}: {
+  label: string;
+  checked: 'true' | 'false' | 'mixed';
+  ink: string;
+  id: string;
+  onClick(): void;
+  children?: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      className={styles.chip}
+      data-off={checked === 'false' ? '' : undefined}
+      data-graph-hiker={id}
+      onClick={onClick}
+    >
+      <span className={styles.box} style={{ '--ink': ink } as CSSProperties} data-checked={checked}>
+        {checked === 'true' && <Icon name="check" size={14} color="#FFF6E4" strokeWidth={3.5} />}
+        {checked === 'mixed' && <i />}
+      </span>
+      {children}
+      {label}
+    </button>
   );
 }

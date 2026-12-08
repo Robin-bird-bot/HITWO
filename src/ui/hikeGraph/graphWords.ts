@@ -50,9 +50,69 @@ export const GRAPH_WORDS = {
   hint: 'Open up to 4 to compare them. Click a hiker to hide or show them.',
   /** CAPS' one line. */
   party: 'PARTY',
-  showTable: '▦ Show as a table',
-  showGraph: '📈 Show as a graph',
+  /** The switch at the top (55-game-text.md). */
+  graph: '📈 GRAPH',
+  table: '▦ TABLE',
+  /** The hikers' boxes. */
+  all: 'ALL',
+  /** Under the results table. */
+  crownNote:
+    'A crown marks the most in each column (the fewest for injuries). Click a number to see it turn by turn.',
+  back: '◀ All stats',
+  turn: 'TURN',
+  more: 'More columns',
+  less: 'Back to the first columns',
 } as const;
+
+/** "{Stat}, turn by turn". */
+export const turnTitle = (stat: string): string => `${stat}, turn by turn`;
+/** "What {name} did". */
+export const whatTheyDid = (name: string): string => `What ${name} did`;
+
+/** The results table's columns (55-game-text.md), in order; the rest sit behind ▶. */
+export type StatId =
+  | 'passed'
+  | 'caps'
+  | 'resources'
+  | 'crafted'
+  | 'food'
+  | 'tiles'
+  | 'injuries'
+  | 'energy'
+  | 'scavenges'
+  | 'watches'
+  | 'lost';
+
+export const MAIN_STATS: readonly StatId[] = [
+  'passed',
+  'caps',
+  'resources',
+  'crafted',
+  'food',
+  'tiles',
+  'injuries',
+];
+export const MORE_STATS: readonly StatId[] = ['energy', 'scavenges', 'watches', 'lost'];
+
+export const STAT_LABEL: Readonly<Record<StatId, string>> = {
+  passed: 'CHALLENGES PASSED',
+  caps: 'CAPS FOUND',
+  resources: 'RESOURCES GATHERED',
+  crafted: 'ITEMS CRAFTED',
+  food: 'FOOD EATEN',
+  tiles: 'TILES WALKED',
+  injuries: 'INJURIES',
+  energy: 'ENERGY SPENT',
+  scavenges: 'SCAVENGES',
+  watches: 'NIGHTS ON WATCH',
+  lost: 'LOST',
+};
+
+/** The stat in turn by turn's title: "Caps found". */
+export const statName = (stat: StatId): string => {
+  const l = STAT_LABEL[stat].toLowerCase();
+  return `${l[0]!.toUpperCase()}${l.slice(1)}`;
+};
 
 const PHASE_WORD: Readonly<Record<Phase, string>> = {
   morning: 'MORNING',

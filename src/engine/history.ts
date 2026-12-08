@@ -24,6 +24,7 @@ import { STATION_THEME_BY_ID } from '../content/stations';
 import { nameFor } from './challenges/minigame';
 import { resourceCount } from './inventory';
 import { lastSectionIndex, runBiomes } from './run';
+import { countEvents, totalsOf } from './totals';
 import type {
   GameEvent,
   GameState,
@@ -51,6 +52,8 @@ export interface HikerNote {
  */
 export function snapPhase(state: GameState): void {
   const notes = phaseNotes(state, state.day, state.phase);
+  // The results table's totals, counted up to now (55, section 7.3).
+  countEvents(state);
   const tally = state.score;
   const snap: PhaseSnap = {
     day: state.day,
@@ -70,6 +73,7 @@ export function snapPhase(state: GameState): void {
           crafted: tally?.craftedBy[h.id] ?? 0,
           status: h.status,
           notes: notes[h.id] ?? [],
+          totals: { ...totalsOf(state, h.id), lost: h.lost },
         },
       ]),
     ),
