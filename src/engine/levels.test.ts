@@ -358,7 +358,7 @@ describe('levels: the score and length (54, section 3.2)', () => {
       days: 12,
       injuries: 0,
     };
-    const card = scoreHike({ ...great, crafted: 14 }, { ...OPTS, bonus: 50 });
+    const card = scoreHike({ ...great, crafted: 8 }, { ...OPTS, bonus: 50 });
     expect(card.overall).toBe('A+');
     const ended = scoreHike(T, { ...OPTS, reachedSummit: false, bonus: 5 });
     expect(ended.bonus).toBeUndefined();

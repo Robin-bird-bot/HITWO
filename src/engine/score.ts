@@ -176,8 +176,8 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
     ...ratioRow(rate * z, S.challenges.perfect, S.challenges.plus),
   });
 
-  // About 20 on a full hike, counting the packing machine's caps (53-dec-7, section 5).
-  const capsMax = S.caps.max[o.biomes ?? 3] ?? S.caps.max[3] ?? 20;
+  // P at [1.8] a row, at most [25] on two biomes and [38] on three (55, section 5), counting the packing machine's caps.
+  const capsMax = S.caps.max[o.biomes ?? 3] ?? S.caps.max[3] ?? Infinity;
   const capsP = Math.min(capsMax, Math.round(S.caps.perRow * rows));
   const capsPlus = Math.round(S.caps.plus * capsP);
   out.push({
@@ -188,7 +188,8 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
   });
 
   const craftP = Math.round(S.crafted.perfect * rows);
-  const craftPlus = Math.round(S.crafted.plus * rows);
+  // P+ stays at its multiple of P (55, section 5).
+  const craftPlus = Math.round(S.crafted.plus * craftP);
   out.push({
     id: 'crafted',
     name: rowName('crafted', o.reachedSummit),

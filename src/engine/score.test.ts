@@ -28,14 +28,18 @@ const MEDIUM: ScoreOptions = {
   reachedSummit: true,
 };
 
-/** The prototype's sample hikes (summit/index.html, RUNS). */
+/**
+ * The prototype's sample hikes (summit/index.html, RUNS), their caps and
+ * items crafted scaled to spec 55's targets (section 5) so each keeps its
+ * letters.
+ */
 const RUNS: Record<string, ScoreInputs> = {
   strong: {
     attempts: 48,
     passes: 41,
     faced: 14,
-    capsGained: 24,
-    crafted: 14,
+    capsGained: 32,
+    crafted: 9,
     partyLevel: 11,
     days: 19,
     injuries: 2,
@@ -45,8 +49,8 @@ const RUNS: Record<string, ScoreInputs> = {
     attempts: 52,
     passes: 44,
     faced: 15,
-    capsGained: 21,
-    crafted: 16,
+    capsGained: 28,
+    crafted: 11,
     partyLevel: 10,
     days: 17,
     injuries: 2,
@@ -56,8 +60,8 @@ const RUNS: Record<string, ScoreInputs> = {
     attempts: 60,
     passes: 57,
     faced: 16,
-    capsGained: 29,
-    crafted: 16,
+    capsGained: 39,
+    crafted: 11,
     partyLevel: 10,
     days: 17,
     injuries: 1,
@@ -67,8 +71,8 @@ const RUNS: Record<string, ScoreInputs> = {
     attempts: 40,
     passes: 30,
     faced: 11,
-    capsGained: 13,
-    crafted: 9,
+    capsGained: 18,
+    crafted: 6,
     partyLevel: 7,
     days: 24,
     injuries: 5,
@@ -83,7 +87,7 @@ describe('43 test 11: the score', () => {
     const typical = scoreHike(RUNS.typical!, MEDIUM);
     expect(typical.rows.map((r) => r.letter)).toEqual(['C', 'C', 'C', 'B', 'B', 'B', 'P']);
     expect(typical.overall).toBe('B');
-    expect(Math.round(typical.average)).toBe(73);
+    expect(Math.round(typical.average)).toBe(74);
 
     const strong = scoreHike(RUNS.strong!, MEDIUM);
     expect(strong.rows.map((r) => r.letter)).toEqual(['A+', 'P', 'A+', 'P', 'A+', 'P', 'P']);
@@ -98,7 +102,7 @@ describe('43 test 11: the score', () => {
     expect(plus.overall).toBe('P+');
 
     // P+ in two rows can't make up for an A in another: A+ at most.
-    const mixed = { ...RUNS.plus!, crafted: 13 };
+    const mixed = { ...RUNS.plus!, crafted: 8 };
     expect(letters(mixed)[2]).toBe('A');
     expect(scoreHike(mixed, MEDIUM).overall).toBe('A+');
   });
@@ -107,8 +111,8 @@ describe('43 test 11: the score', () => {
     const rows = scoreHike(RUNS.strong!, MEDIUM).rows;
     expect(rows.map((r) => r.shown)).toEqual([
       '41/48 ×1.9',
-      '24 / 20',
-      '14 / 15',
+      '32 / 27',
+      '9 / 10',
       '11 / 10',
       '19 / 18',
       '−2',
@@ -151,8 +155,8 @@ describe('43 test 11: the score', () => {
     switched.difficulty = 'easy';
     expect(trailRowsOf(switched, true)).toBe(15);
     const shown = scoreHike(RUNS.strong!, { ...MEDIUM, trailRows: 12 }).rows.map((r) => r.shown);
-    expect(shown[1]).toBe('24 / 16');
-    expect(shown[2]).toBe('14 / 12');
+    expect(shown[1]).toBe('32 / 22');
+    expect(shown[2]).toBe('9 / 8');
   });
 
   it('spending caps doesn’t lower capsGained; gaining raises it', () => {
@@ -258,5 +262,43 @@ describe('43 test 13: a hike that ends early', () => {
     const t = Object.values(s.section.tiles).find((x) => x.row === 2)!;
     t.visited = true;
     expect(trailRowsOf(s, false)).toBe(2);
+  });
+});
+
+describe('55 §5: the caps and crafting targets', () => {
+  /** P for caps and items crafted on a hike of this level and length. */
+  const targets = (difficulty: DifficultyId, length?: HikeLength) => {
+    const s = createGame({ seed: 4, hikers: STARTING_PARTY, difficulty, length });
+    const rows = trailRowsOf(s, true);
+    const card = scoreHike(
+      { ...RUNS.typical!, capsGained: 0, crafted: 0 },
+      { ...MEDIUM, trailRows: rows, biomes: s.runBiomes.length },
+    );
+    const of = (id: string) => card.rows.find((r) => r.id === id)!.shown.split(' / ')[1];
+    return [rows, Number(of('caps')), Number(of('crafted'))];
+  };
+
+  it('Medium normal: 25 caps and 9 items; Easy normal: 18 and 7', () => {
+    expect(targets('medium', 'normal')).toEqual([14, 25, 9]);
+    expect(targets('easy', 'normal')).toEqual([10, 18, 7]);
+  });
+
+  it('Hard: 32 caps and 12 items; Medium full: 38 and 14', () => {
+    expect(targets('hard')).toEqual([18, 32, 12]);
+    expect(targets('medium', 'full')).toEqual([21, 38, 14]);
+  });
+
+  it('P+ stays at its multiple of P', () => {
+    const card = scoreHike(
+      { ...RUNS.typical!, capsGained: 33, crafted: 13 },
+      {
+        ...MEDIUM,
+        trailRows: 14,
+        biomes: 2,
+      },
+    );
+    // Caps: P 25, P+ 1.3 × 25 = 33. Items: P 9, P+ 1.4 × 9 = 13.
+    expect(card.rows.find((r) => r.id === 'caps')!.letter).toBe('P+');
+    expect(card.rows.find((r) => r.id === 'crafted')!.letter).toBe('P+');
   });
 });

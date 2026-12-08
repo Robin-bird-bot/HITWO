@@ -2518,18 +2518,24 @@ export const BALANCE = {
     challenges: { zCap: 2, perfect: 1.6, plus: 1.9 },
     /**
      * Caps (53-dec-7, section 5): P is `perRow` a trail row, at most `max` for
-     * the hike's biomes (54, section 3.2: [14] for two, [20] for three); P+ is
-     * `plus` × P. The packing machine's caps count. TODO(wyatt): [1.33], [14],
-     * [20], [1.3].
+     * the hike's biomes; P+ is `plus` × P. The packing machine's caps count.
+     * 55-medium-fixes-caps-and-the-shop.md, section 5 (Wyatt: "maybe to 25 on
+     * Medium for perfect"): Medium normal 25, Easy normal 18, Hard 32, Medium
+     * full 38. TODO(wyatt): [1.8], [25], [38], [1.3].
      */
-    caps: { perRow: 1.33, max: { 2: 14, 3: 20 } as Readonly<Record<number, number>>, plus: 1.3 },
+    caps: { perRow: 1.8, max: { 2: 25, 3: 38 } as Readonly<Record<number, number>>, plus: 1.3 },
     /**
      * An Easy or Medium hike at full length adds this to the overall average
      * at the summit (54, section 3.2): it can lift a letter, at most A+, and
      * never makes a P. TODO(wyatt): [5].
      */
     fullLengthBonus: 5,
-    crafted: { perfect: 1, plus: 1.4 },
+    /**
+     * Items crafted: P is `perfect` a trail row (55, section 5; Wyatt: "around
+     * 4–5 items per biome on Medium"), so Medium normal 9, Easy normal 7, Hard
+     * 12, Medium full 14; P+ is `plus` × P. TODO(wyatt): [0.65], [1.4].
+     */
+    crafted: { perfect: 0.65, plus: 1.4 },
     /** Party level: perfect at 2/3 of the rows, P+ two levels past it. */
     level: { perfect: 2 / 3, plusExtra: 2 },
     /** Days, fewer better: perfect within 1.2 a row, P+ within 1. */
