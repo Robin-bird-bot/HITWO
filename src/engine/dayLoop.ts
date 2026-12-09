@@ -84,7 +84,8 @@ export function endPhase(state: GameState): void {
     snapPhase(state);
     // Endless (56, section 15.2): after a night at the summit or a loop's end, a new loop.
     const loop = startLoop(state);
-    startNewDay(state, wasSmog);
+    // A new loop had no smog yet: what it showed at its start (Prepared) stays.
+    startNewDay(state, wasSmog && !loop);
     if (loop) loopMorning(state);
   }
 }

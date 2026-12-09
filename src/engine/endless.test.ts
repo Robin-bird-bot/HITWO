@@ -14,7 +14,7 @@ import { deserialize, serialize } from './save';
 import { blackDiamondScore } from './score';
 import { smogHere, smogIn } from './smog';
 import { stormFast } from './storm';
-import { END, nextMorning, reachTheEnd, run } from './test/fixtures';
+import { END, fixtureHiker, nextMorning, reachTheEnd, run } from './test/fixtures';
 import type { Action, GameState, Tile } from './types';
 
 const blackDiamond = (seed = 11): GameState =>
@@ -145,6 +145,36 @@ describe('56 §15.2: a new trail, and another', () => {
     expect(blackDiamondScore(s).climbed).toBe(41);
     expect(s.log.find((e) => e.kind === 'endlessEnded')).toMatchObject({ loop: 3, rows: 41 });
     expect(s.log.some((e) => e.kind === 'summit')).toBe(false);
+  });
+
+  it('nothing shown on a new loop (Prepared’s tile too) is forgotten at its first morning', () => {
+    const loopWith = (seed: number) =>
+      nextMorning(
+        run(
+          reachTheEnd(
+            createGame({
+              seed,
+              hikers: [
+                fixtureHiker('ash', ['prepared']),
+                fixtureHiker('birch'),
+                fixtureHiker('cedar'),
+                fixtureHiker('dot'),
+              ],
+              difficulty: 'blackDiamond',
+            }),
+          ),
+          KEEP_GOING,
+        ),
+      );
+    const shownOn = (s: GameState) =>
+      middle(s).filter(
+        (t) => t.nodes.some((n) => n.revealed) || (t.revealedCard && !t.revealedCard.hidden),
+      ).length;
+    for (const seed of [1, 2, 3]) {
+      const s = loopWith(seed);
+      expect(shownOn(s)).toBeGreaterThan(0);
+      expect(middle(s).some((t) => t.fogged)).toBe(false);
+    }
   });
 
   it('a hike with nobody left hiking ends with its rows', () => {
