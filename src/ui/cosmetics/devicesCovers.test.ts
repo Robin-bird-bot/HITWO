@@ -27,6 +27,7 @@ import { PASS_COLOR_COVER } from '../shop/cosmetics/lookWords';
 import { PassCoversCategory } from '../shop/cosmetics/PassCoversCategory';
 import { ShopContext } from '../shop/shopContext';
 import { EQUIP, EQUIPPED } from '../shop/shopWords';
+import { LOCKED } from '../shop/unlockWords';
 import { TrailPassCard } from '../who/TrailPassCard';
 import { coverBackground, coverOf, equippedCover } from './coverLook';
 import { deviceVars, equippedDevice } from './deviceLook';
@@ -262,12 +263,19 @@ describe('55 §16.1 The DEVICE COLORS and PASS COVERS categories', () => {
     return { ...p, style: withEquipped(p.style, kind, key) };
   };
 
-  it('DEVICE COLORS: Trail Green equipped, four to buy, and the big device', () => {
+  it('DEVICE COLORS: Trail Green equipped, three to buy, three to unlock first, and the big device', () => {
     const html = shop(rich(), createElement(DeviceColorsCategory));
     expect(html).toContain('data-category="devices"');
     expect(cardOf(html, 'device:trailGreen')).toContain(EQUIPPED);
     expect(cardOf(html, 'device:safetyOrange')).toContain('>60<');
-    expect(cardOf(html, 'device:prismatic')).toContain('data-prism="true"');
+    // Prismatic is unlocked first (58, section 17), then bought.
+    expect(cardOf(html, 'device:prismatic')).toContain(LOCKED);
+    expect(cardOf(html, 'device:prismatic')).not.toContain('data-prism="true"');
+    const open = shop(
+      { ...rich(), unlocks: ['prismaticDevice'] },
+      createElement(DeviceColorsCategory),
+    );
+    expect(cardOf(open, 'device:prismatic')).toContain('data-prism="true"');
     expect(html).toContain('data-device-preview="trailGreen"');
     for (const d of DEVICE_COLORS)
       expect(cardOf(html, `device:${d.id}`)).toContain(`data-device="${d.id}"`);

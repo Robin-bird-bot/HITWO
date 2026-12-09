@@ -76,6 +76,12 @@
     0 0 0 3px #2e7d6b;
 }
 
+/* Not unlocked yet (58, section 13): the picture dimmed. */
+.card[data-locked] > :first-child {
+  filter: grayscale(0.7) brightness(0.8);
+  opacity: 0.6;
+}
+
 /* The one in the preview: a gold ring. */
 .card[data-picked] {
   box-shadow:

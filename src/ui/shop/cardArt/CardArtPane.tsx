@@ -3,29 +3,36 @@
  * shop-art.png).
  *
  * - **Left:** the pass's hikers as small round faces, a gold dot for a golden
- *   card owned and a rainbow one for prismatic, and three repeat pips under
- *   each name (13.4). A click picks one.
- * - **Right:** the picked hiker's three versions side by side, each with
- *   `SHOWING`, `OWNED · SHOW THIS`, or its price (buying asks first, then
- *   the card shows at once).
- * - **Under them:** what the medallion and the postmark mean.
+ *   card owned, a rainbow one for prismatic and a red one for nightmare, and
+ *   three repeat pips under each name (13.4). A click picks one.
+ * - **Right:** the picked hiker's four versions side by side (Nightmare is
+ *   58-hikers-unlocks-and-crafters.md, section 14), each with `SHOWING`,
+ *   `OWNED · SHOW THIS`, its price (buying asks first, then the card shows
+ *   at once), or, not earned yet, `LOCKED` and what earns it. A card earned
+ *   and not looked at has a `NEW` tag, on its face too.
+ * - **Under them:** what the medallion and the postmark mean, and that
+ *   Custom hikes and the Gallery don't count.
  */
 import { useMemo, useState, type CSSProperties } from 'react';
 import { BALANCE } from '../../../config/balance';
+import { CARD_FOILS, cardUnlockId, type UnlockId } from '../../../content/unlocks';
+import { unlockRecordOf } from '../../../store/unlocks';
 import { passStore } from '../../app/gameStore';
 import { HikerCard } from '../../hikers/HikerCard';
 import { HikerLooksContext, looksOf } from '../../hikers/hikerLooks';
 import { HikerPortrait } from '../../hikers/HikerPortrait';
+import { DontCount, LockedBox, NewTag } from '../Locked';
 import { PriceButton, StateButton } from '../ShopButtons';
 import { ShopPane } from '../ShopPane';
 import { useShop } from '../shopContext';
 import { CARD_ART, CARD_ART_LINE, SHOW_THIS, SHOWING } from '../shopWords';
+import { cardLock, useNewUnlocks } from '../unlockState';
 import { artHikers, artPrice, buyArt, versionState } from './cardArt';
 import styles from './CardArtPane.module.css';
 import { cardThing, DOTS_KEY, faceLabel, underCards, VERSIONS } from './cardArtWords';
 
-/** The three cards' size: 300 × 420 at this scale. */
-const CARD_SCALE = 0.92;
+/** The four cards' size: 300 × 420 at this scale. */
+const CARD_SCALE = 0.68;
 
 export function CardArtPane() {
   const { pass, buy } = useShop();
@@ -35,6 +42,16 @@ export function CardArtPane() {
     hikers.some((h) => h.id === pass.favorite) ? pass.favorite : hikers[0]?.id,
   );
   const picked = hikers.find((h) => h.id === pick) ?? hikers[0];
+  const record = useMemo(() => unlockRecordOf(pass), [pass]);
+  // The picked hiker's cards are looked at.
+  const onScreen = useMemo<UnlockId[]>(
+    () => (picked ? CARD_FOILS.map((f) => cardUnlockId(f, picked.id)) : []),
+    [picked],
+  );
+  const isNew = useNewUnlocks(pass, onScreen);
+  /** A card earned, not looked at, and not owned. */
+  const newCard = (id: string, owned: readonly string[]) =>
+    CARD_FOILS.some((f) => !owned.includes(f) && isNew(cardUnlockId(f, id)));
 
   return (
     <ShopPane heading={CARD_ART} line={CARD_ART_LINE} pane="art">
@@ -57,6 +74,7 @@ export function CardArtPane() {
                       <i key={f} className={styles.dot} data-foil={f} />
                     ))}
                   </span>
+                  {newCard(h.id, h.owned) && <NewTag />}
                   <HikerPortrait hikerId={h.id} className={styles.round} />
                   <span className={styles.name}>{h.name}</span>
                   <span className={styles.pips} aria-hidden="true">
@@ -78,6 +96,10 @@ export function CardArtPane() {
                 {VERSIONS.map((v) => {
                   const state = versionState(pass, picked.id, v.foil);
                   const foil = v.foil;
+                  const lock =
+                    state === 'locked' && foil
+                      ? cardLock(pass, foil, picked.id, picked.name, record)
+                      : null;
                   return (
                     <div
                       key={v.name}
@@ -94,6 +116,9 @@ export function CardArtPane() {
                           scale={CARD_SCALE}
                         />
                       </div>
+                      {state === 'buy' && foil && isNew(cardUnlockId(foil, picked.id)) && (
+                        <NewTag />
+                      )}
                       <b className={styles.vname}>{v.name}</b>
                       {state === 'showing' && <StateButton on>{SHOWING}</StateButton>}
                       {state === 'owned' && (
@@ -101,6 +126,7 @@ export function CardArtPane() {
                           {SHOW_THIS}
                         </StateButton>
                       )}
+                      {lock && <LockedBox lock={lock} />}
                       {state === 'buy' && foil && (
                         <PriceButton
                           price={artPrice(foil)}
@@ -120,6 +146,9 @@ export function CardArtPane() {
               </div>
             </HikerLooksContext.Provider>
             <p className={styles.under}>{underCards(picked.name)}</p>
+            {VERSIONS.some((v) => versionState(pass, picked.id, v.foil) === 'locked') && (
+              <DontCount />
+            )}
           </div>
         )}
       </div>

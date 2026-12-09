@@ -132,3 +132,58 @@
 .right {
   left: calc(var(--u) * 441px);
 }
+
+/*
+ * Golden and Nightmare (58-hikers-unlocks-and-crafters.md, section 17; zzUnlocks.tsx): Golden's
+ * gleam sweeps across the shell (under the face, so only the rim shines); Nightmare's red glow
+ * round the shell breathes. Timings from `deviceVars`. Still under reduced motion.
+ */
+.device[data-device='golden'] .body::before,
+.device[data-device='nightmare'] .body::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.device[data-device='golden'] .body::before {
+  background: linear-gradient(
+      115deg,
+      transparent 38%,
+      rgba(255, 250, 220, 0.8) 48%,
+      transparent 58%
+    )
+    0 0 / 300% 100%;
+  animation: deviceGleam var(--gleam-s, 2.6s) ease-in-out infinite;
+}
+
+@keyframes deviceGleam {
+  0%,
+  55% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -60% 0;
+  }
+}
+
+.device[data-device='nightmare'] .body::before {
+  box-shadow: 0 0 calc(var(--u) * 60px) rgba(255, 40, 20, 0.55);
+  animation: deviceBreathe var(--breathe-s, 3.4s) ease-in-out infinite alternate;
+}
+
+@keyframes deviceBreathe {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .device[data-device] .body::before {
+    animation: none;
+  }
+}

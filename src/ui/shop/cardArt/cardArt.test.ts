@@ -33,6 +33,7 @@ import { ShopContext } from '../shopContext';
 import { artHikers, artPrice, buyArt, versionState } from './cardArt';
 import { CardArtPane } from './CardArtPane';
 import { cardThing, underCards } from './cardArtWords';
+import { cardUnlockId } from '../../../content/unlocks';
 import { shopApiFor } from '../test/shopApi';
 
 const NOW = '2026-12-08T15:00:00.000Z';
@@ -185,7 +186,8 @@ describe('55 §15.4: buying and showing', () => {
   });
 
   it('buying owns it, dates it for the postmark and shows it; SHOW THIS switches', () => {
-    let pass = newPass();
+    // Earned first (58, section 14).
+    let pass = newPass({ unlocks: [cardUnlockId('gold', 'finn'), cardUnlockId('prism', 'finn')] });
     expect(versionState(pass, 'finn', null)).toBe('showing');
     expect(versionState(pass, 'finn', 'gold')).toBe('buy');
     pass = buyArt('finn', 'gold')(pass, DEC);
@@ -243,12 +245,14 @@ describe('55 §15.4: buying and showing', () => {
     expect(html).toMatch(/data-on="true" data-art-hiker="finn"/);
     expect(html).toContain('aria-label="Finn, golden owned, 2 of 3 repeats"');
     expect(html).toContain('data-foil="gold"');
-    expect(html).toContain('● GOLDEN OWNED · ◆ PRISMATIC OWNED');
+    expect(html).toContain('● GOLDEN OWNED · ◆ PRISMATIC OWNED · ▲ NIGHTMARE OWNED');
     expect(html).toContain(underCards('Finn'));
   });
 
-  it('the three versions: SHOWING, OWNED · SHOW THIS, or the price', () => {
-    const html = shop(goldFinn({ caps: { gold: 0, prism: 12 } }));
+  it('the versions: SHOWING, OWNED · SHOW THIS, or the price', () => {
+    const html = shop(
+      goldFinn({ caps: { gold: 0, prism: 12 }, unlocks: [cardUnlockId('prism', 'finn')] }),
+    );
     expect(html).toMatch(/data-version="standard" data-state="owned"/);
     expect(html).toMatch(/data-version="gold" data-state="showing"/);
     expect(html).toMatch(/data-version="prism" data-state="buy"/);
