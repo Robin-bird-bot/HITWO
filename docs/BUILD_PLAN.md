@@ -2107,6 +2107,30 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Su
 **Not in this update:** the other cosmetic ideas (section 20), challenge runs, and the tutorial's polish.
 
 **Tests:** `55`, sections 23 and 33.
+
+### Custom mode, the new Black Diamond, Shop changes, plush hikers and minigame changes (Dec 8)
+
+(New in the Dec 8 update: `docs/UPDATE-2026-12-08-custom-black-diamond-shop.md`. The specs are `docs/design/56-custom-black-diamond-and-shop.md` and `docs/design/57-minigame-changes.md`, and every new word is in `docs/design/56-game-text.md` (a copy of the Game Text doc's New: Dec 8, Custom tab; spec 57's are its Part E). Black Diamond's music sketches are in `docs/design/56-black-diamond-music.md`. Mock-ups and their tools in `docs/mockups/dec8/`.)
+
+**Build,** in 12 branches, in order:
+1. **`nightmare-lands`:** the Nightmare Lands and the new Black Diamond: one long trail in three areas (The Ashes, The Embers, The Blaze), the party starting at Level 3, the storm catching up at each area, smog, fire walls in Dodge and the music hooks (56, sections 10 to 14 and 16 to 18).
+2. **`nightmare-endless`:** Endless past Black Diamond's summit (56, section 15).
+3. **`custom-rules`:** Custom's rules in the hike, twists and helpers, hardness and its golden caps (56, sections 2 to 5 and 9).
+4. **`custom-window`:** the Custom Hike window, presets, and Custom during and after the hike (56, sections 1 and 6 to 8).
+5. **`player-colors-and-flags`:** player colors in place of token rings, eighteen new flags, the new Prismatic card and portraits that match (56, sections 19 to 21).
+6. **`packs-and-repeats`:** the 4 × 3 machine without choice packs, and repeats that pay as they turn (56, sections 22 and 23).
+7. **`plush-low-stuffing`:** a plush's traits off at Very Low Stuffing (56, section 24).
+8. **`station-footsteps-and-art`:** the bears' footsteps and the stations' pixel art (57, sections 1 and 2).
+9. **`game-balance`:** Rope Swing, Corral, Floor Is Lava, the dives, Birdsong, and Trail Gauntlet removed (57, sections 3, 5 to 7, 10 and 11).
+10. **`berry-patch-colors`:** Berry Patch's colored berries and one clock (57, section 4).
+11. **`rafting-overhaul`:** Rafting overhauled (57, section 8).
+12. **`snagged-pack-rules`:** Snagged Pack's spots, rope lengths and full boards (57, section 9).
+
+**Not in this update:** party sizes, sharing setups as codes, challenge runs, the Nightmare Lands' own backdrop, music and sounds, and proper sounds for the bear's steps and Rafting.
+
+**After this, Wyatt's order:** a cleanup phase (the art, bug fixes and text still needed), the phone version, then multiplayer.
+
+**Tests:** `56`, section 27, and `57`, section 14.
 ---
 
 ## Phase 13: Objectives and scoring

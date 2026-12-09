@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Vending machine v3: no choice packs (spec 56)</title>
+<style>
+@font-face { font-family: Alfa; src: url(alfa.woff2); }
+@font-face { font-family: EditUndo; src: url(edit-undo.ttf); }
+@font-face { font-family: Pixelify; src: url(pixelify-700.woff2); font-weight: 700; }
+@font-face { font-family: DMSans; src: url(dm-sans.woff2); font-weight: 100 1000; }
+html, body { margin: 0; background: #160A28; }
+#stage { position: relative; width: 1600px; height: 1000px; overflow: hidden; }
+#bg { position: absolute; inset: 0; width: 1600px; height: 1000px; image-rendering: pixelated; }
+.under { position: absolute; }
+.mach { position: absolute; left: 372px; top: 110px; width: 1194px; height: 900px; }
+/* the marquee */
+.marq { position: absolute; left: 26px; right: 26px; top: 0; height: 80px; border-radius: 18px 18px 6px 6px; border: 4px solid #2b2520;
+  background: linear-gradient(rgba(20,6,30,.62), rgba(20,6,30,.78)), url(swirl-marquee.png) center/cover; box-shadow: inset 0 0 0 3px #E9B44C, inset 0 0 24px rgba(0,0,0,.7), 0 8px 18px rgba(0,0,0,.5); z-index: 3; }
+.marq h1 { margin: 0; position: absolute; inset: 0; display: grid; place-items: center; font: 400 52px Alfa; letter-spacing: 6px; color: #FFF1C8;
+  text-shadow: 0 0 6px #FFD27A, 0 0 16px #FF9A3C, 0 0 34px #D94AA0, 0 3px 0 #5a2a10; }
+.bulbs { position: absolute; left: 22px; right: 22px; height: 8px; display: flex; justify-content: space-between; }
+.bulbs i { width: 8px; height: 8px; border-radius: 50%; background: #FFE7A6; box-shadow: 0 0 8px #FFC65A, 0 0 2px #fff; }
+.bulbs i:nth-child(3n) { background: #F59AC8; box-shadow: 0 0 8px #E8508F; }
+.bulbs.t { top: 8px; } .bulbs.b { bottom: 8px; }
+/* the cabinet: swirled purple and red, gold trim */
+.cab { position: absolute; left: 0; right: 0; top: 66px; bottom: 0; border-radius: 30px; border: 5px solid #2b2520;
+  background: url(swirl-cabinet.png) center/cover; box-shadow: inset 0 0 0 5px #E9B44C, inset 0 0 0 8px #2b2520, inset 0 14px 30px rgba(255,220,240,.18), inset 0 -30px 50px rgba(0,0,0,.45), 0 26px 50px rgba(0,0,0,.55); }
+.cab::after { content: ''; position: absolute; inset: 18px; border-radius: 20px; border: 2px dashed rgba(233,180,76,.55); pointer-events: none; }
+/* the glass */
+.glass { position: absolute; left: 44px; top: 44px; width: 790px; height: 536px; border-radius: 18px; padding: 8px; box-sizing: border-box;
+  background: linear-gradient(145deg, #3b2c49, #16101e 55%, #2b2137); border: 4px solid #2b2520; box-shadow: 0 0 0 3px #E9B44C, 0 10px 24px rgba(0,0,0,.5); }
+.win { position: relative; width: 100%; height: 100%; border-radius: 10px; overflow: hidden;
+  background: radial-gradient(120% 70% at 50% -10%, rgba(190,120,255,.35), transparent 60%), linear-gradient(#170b26, #0e0717 60%, #140a20); box-shadow: inset 0 0 40px rgba(0,0,0,.8); }
+.tube { position: absolute; left: 18px; right: 18px; top: 8px; height: 7px; border-radius: 4px; background: #fff3fb; box-shadow: 0 0 10px #e9a6ff, 0 0 26px #b46cff, 0 0 50px rgba(180,108,255,.6); }
+.row { position: absolute; left: 0; right: 0; height: 160px; }
+.slot { position: absolute; top: 0; bottom: 0; width: 190px; }
+.slot img { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); filter: drop-shadow(0 6px 6px rgba(0,0,0,.55)); z-index: 1; }
+.slot.sel img { transform: translate(-50%, -10px); filter: drop-shadow(0 0 10px #FFD27A) drop-shadow(0 0 22px rgba(255,190,80,.7)) drop-shadow(0 8px 6px rgba(0,0,0,.5)); }
+.slot.sel::before { content: ''; position: absolute; left: 10px; right: 10px; bottom: 20px; height: 130px; background: radial-gradient(60% 55% at 50% 70%, rgba(255,200,90,.38), transparent 70%); }
+.coil { position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); width: 128px; height: 15px; z-index: 2; }
+.rail { position: absolute; left: 10px; right: 10px; bottom: 23px; height: 6px; border-radius: 3px; background: linear-gradient(#e8e2ee, #8a8296 60%, #4b4456); box-shadow: 0 2px 4px rgba(0,0,0,.6); }
+.tag { position: absolute; bottom: 1px; z-index: 3; left: 50%; transform: translateX(-50%); height: 18px; padding: 0 8px; border-radius: 4px; display: flex; align-items: center; gap: 5px;
+  background: #0b0610; border: 1.5px solid #3a2d48; font: 400 12px EditUndo; letter-spacing: 1px; color: #F2E6FF; white-space: nowrap; box-shadow: 0 0 6px rgba(180,108,255,.25); }
+.tag b { font: 400 15px Alfa; letter-spacing: 0; color: #fff; }
+.tag .code { color: #C9A7FF; }
+.slot.sel .tag { background: #E9B44C; border-color: #2b2520; color: #2b2520; box-shadow: 0 0 12px #FFC65A; } .slot.sel .tag b, .slot.sel .tag .code { color: #2b2520; }
+.cap { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff6c8, #e8bf52 50%, #a87a1c); box-shadow: inset 0 0 0 1.5px #7a5614; }
+.prism { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: conic-gradient(#ff8fb1, #ffd27a, #9be7a8, #8fd3ff, #c6a2ff, #ff8fb1); box-shadow: inset 0 0 0 1.5px #5b4a7a; }
+.or { color: #9c8db0; font-size: 10px; }
+.refl { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 18%, rgba(255,255,255,.07) 19%, rgba(255,255,255,.07) 24%, transparent 25%, transparent 58%, rgba(255,255,255,.05) 59%, rgba(255,255,255,.05) 61%, transparent 62%); z-index: 5; }
+/* scrolling: a slim track that shows only when the rows overflow */
+.scroll { position: absolute; right: 6px; top: 26px; bottom: 10px; width: 8px; border-radius: 4px; background: rgba(255,255,255,.08); z-index: 6; }
+.scroll i { position: absolute; left: 0; right: 0; top: 0; height: 72%; border-radius: 4px; background: linear-gradient(#FFE29A, #E9B44C); box-shadow: 0 0 6px rgba(233,180,76,.6); }
+.more { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); font: 400 11px EditUndo; letter-spacing: 3px; color: #E9B44C; z-index: 6; text-shadow: 0 0 6px #000; }
+/* the tray */
+.tray { position: absolute; left: 44px; top: 600px; width: 790px; height: 84px; border-radius: 14px; border: 4px solid #2b2520; box-sizing: border-box; padding: 12px;
+  background: linear-gradient(145deg, #3b2c49, #16101e 55%, #2b2137); box-shadow: 0 0 0 3px #E9B44C, 0 8px 18px rgba(0,0,0,.45); }
+.tray div { height: 100%; border-radius: 8px; background: linear-gradient(#0a0510, #1c1226); box-shadow: inset 0 8px 14px rgba(0,0,0,.8); display: grid; place-items: center; font: 400 15px EditUndo; letter-spacing: 8px; color: #7d6a92; }
+/* the side */
+.side { position: absolute; left: 866px; top: 44px; width: 282px; }
+.screen { position: relative; height: 372px; border-radius: 14px; border: 4px solid #2b2520; padding: 10px; box-sizing: border-box; background: linear-gradient(145deg, #3b2c49, #16101e 55%, #2b2137); box-shadow: 0 0 0 3px #E9B44C, 0 8px 18px rgba(0,0,0,.45); }
+.disp { position: relative; height: 100%; border-radius: 8px; overflow: hidden; padding: 14px 14px 12px; box-sizing: border-box; color: #E6FFF8;
+  background: radial-gradient(120% 90% at 30% 0%, #1d5b5c, #0d2e33 60%, #081c20); box-shadow: inset 0 0 26px rgba(0,0,0,.6); }
+.disp::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(transparent 0 2px, rgba(0,0,0,.16) 2px 3px); pointer-events: none; }
+.disp .k { font: 400 12px EditUndo; letter-spacing: 3px; color: #7FE3C9; }
+.disp h2 { margin: 2px 0 8px; font: 400 30px Alfa; color: #FFF6E4; text-shadow: 0 2px 0 rgba(0,0,0,.4); }
+.disp .art { display: flex; gap: 12px; align-items: flex-start; }
+.disp .art img { width: 70px; filter: drop-shadow(0 4px 4px rgba(0,0,0,.5)); }
+.disp .chip { display: inline-block; padding: 2px 7px; border-radius: 4px; background: rgba(127,227,201,.16); border: 1px solid rgba(127,227,201,.45); font: 400 11px EditUndo; letter-spacing: 2px; color: #BFF5E6; margin-bottom: 6px; }
+.disp p { margin: 0; font: 13px/1.35 DMSans, sans-serif; color: #D9F2EC; }
+.odds { margin-top: 12px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+.odds span { border-radius: 5px; padding: 4px 0 3px; text-align: center; font: 400 9px EditUndo; letter-spacing: 1px; color: #fff; background: rgba(0,0,0,.3); border: 1.5px solid; }
+.odds span b { display: block; font: 400 15px Alfa; letter-spacing: 0; }
+.odds .up { position: relative; }
+.lucky-note { margin-top: 6px; font: 400 10px EditUndo; letter-spacing: 2px; color: #FFD27A; }
+.price { position: absolute; left: 14px; bottom: 12px; display: flex; align-items: center; gap: 8px; font: 400 34px Alfa; color: #FFF6E4; }
+.price .cap { width: 26px; height: 26px; } .price small { font: 400 10px EditUndo; letter-spacing: 2px; color: #BFF5E6; line-height: 1.2; }
+.buy { margin-top: 16px; height: 74px; border-radius: 14px; border: 4px solid #2b2520; display: grid; place-items: center; font: 400 38px Alfa; letter-spacing: 3px; color: #2b2520;
+  background: linear-gradient(#FFE39A, #F2B23E 55%, #D99422); box-shadow: inset 0 3px 0 rgba(255,255,255,.6), inset 0 -5px 0 rgba(0,0,0,.18), 0 6px 0 #2b2520, 0 0 22px rgba(255,190,80,.45); }
+.pad { margin-top: 20px; padding: 10px; border-radius: 12px; border: 4px solid #2b2520; background: rgba(20,8,30,.72); box-shadow: 0 0 0 3px #E9B44C; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pad i { height: 30px; border-radius: 6px; display: grid; place-items: center; font: 400 14px EditUndo; font-style: normal; color: #2b2520; background: linear-gradient(#fff6e4, #d9c9a8); border: 2px solid #2b2520; box-shadow: 0 3px 0 #2b2520; }
+.pad i.on { background: linear-gradient(#FFE39A, #E9B44C); box-shadow: 0 3px 0 #2b2520, 0 0 10px #FFC65A; }
+.pad i.blank { visibility: hidden; }
+.sticker { margin-top: 18px; padding: 9px 12px; background: #fff6e4; border: 2px dashed #c9b48e; rotate: -1.5deg; font: 12px/1.35 DMSans, sans-serif; color: #2b2520; box-shadow: 0 4px 8px rgba(0,0,0,.35); }
+.sticker b { display: block; font: 400 10px EditUndo; letter-spacing: 2px; color: #B23A48; margin-bottom: 3px; }
+/* the base */
+.kick { position: absolute; left: 44px; width: 790px; top: 702px; height: 70px; border-radius: 12px; border: 3px solid rgba(43,37,32,.7); background: rgba(14,6,20,.35);
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; }
+.vents { display: flex; gap: 10px; } .vents i { width: 60px; height: 7px; border-radius: 4px; background: #07030a; box-shadow: inset 0 2px 3px #000, 0 1px 0 rgba(255,255,255,.08); }
+.kick span { font: 400 12px EditUndo; letter-spacing: 6px; color: #FFE29A; padding: 3px 12px; border-radius: 4px; background: rgba(14,6,20,.75); border: 1.5px solid #E9B44C; }
+.note { position: absolute; left: 30px; bottom: 26px; width: 300px; font: 12px/1.4 DMSans, sans-serif; color: #e6d8f2; }
+</style></head><body>
+<div id="stage">
+  <img class="under" src="base-old.png" style="left:0;top:0">
+  <div class="mach">
+    <div class="cab">
+      <div class="glass"><div class="win" id="win"><div class="tube"></div><div class="refl"></div></div></div>
+      <div class="tray"><div>PUSH</div></div>
+      <div class="side">
+        <div class="screen"><div class="disp">
+          <div class="k">B4 · PACK</div>
+          <h2>Lucky Pack</h2>
+          <div class="art"><img src="lucky.png" alt="">
+            <div><span class="chip">DRAW 3 · CHOOSE 1</span><p>3 hikers you don't have yet. Rarer hikers are likelier. Choose 1.</p></div></div>
+          <div class="odds">
+            <span style="border-color:#F4EFE2">COMMON<b>35%</b></span>
+            <span style="border-color:#4AA8FF;color:#BFE0FF">RARE<b>35%</b></span>
+            <span style="border-color:#B46CFF;color:#E2C8FF">EPIC<b>22%</b></span>
+            <span style="border-color:#FFA436;color:#FFD9A8">LEGEND.<b>8%</b></span>
+          </div>
+          <div class="lucky-note">▲ LUCKIER THAN OTHER PACKS</div>
+          <div class="price"><span class="cap"></span>45<small>GOLDEN<br>CAPS</small></div>
+        </div></div>
+        <div class="buy">BUY</div>
+        <div class="pad"><i>A</i><i class="on">B</i><i>C</i><i>◀</i><i>1</i><i>2</i><i>3</i><i class="on">4</i></div>
+        <div class="sticker"><b>HOW IT WORKS</b>Click a pack, check it on the screen, then BUY. It drops in the tray; click it to open it.</div>
+      </div>
+      <div class="kick"><div class="vents"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span>HIKE IN THE WOODS · TRADING POST</span></div>
+    </div>
+    <div class="marq"><div class="bulbs t">BULBS</div><h1>TRADING POST</h1><div class="bulbs b">BULBS</div></div>
+  </div>
+</div>
+<script>
+const Q = new URLSearchParams(location.search);
+for (const b of document.querySelectorAll('.bulbs')) b.innerHTML = '<i></i>'.repeat(34);
+const ROWS = [
+  [['random-hiker', 'A1', 30], ['random-class', 'A2', 30], ['random-family', 'A3', 30], ['random-difficulty', 'A4', 30]],
+  [['variant', 'B1', 75, 6], ['mega', 'B2', 40], ['mini', 'B3', 45], ['lucky', 'B4', 45]],
+  [['booster-set', 'C1', 55], ['booster-box', 'C2', 80, 6], ['key-gold', 'C3', 50], ['key-prism', 'C4', null, 8]],
+];
+if (Q.get('scroll')) ROWS.push([['random-hiker', 'D1', 30], ['mega', 'D2', 40], ['mini', 'D3', 45], ['lucky', 'D4', 45], ['variant', 'D5', 75]]);
+const SIZE = { 'booster-set': { h: 112 }, 'booster-box': { w: 128 }, 'key-gold': { h: 108 }, 'key-prism': { h: 108 } };
+const win = document.getElementById('win');
+const PITCH = 162, TOP = 22 - (Number(Q.get('y')) || 0);
+const coil = '<svg class="coil" viewBox="0 0 132 16">' + Array.from({ length: 9 }, (_, i) => `<ellipse cx="${10 + i * 14}" cy="8" rx="8" ry="6.2" fill="none" stroke="#d8d0e2" stroke-width="2.2"/><ellipse cx="${10 + i * 14}" cy="8" rx="8" ry="6.2" fill="none" stroke="#6b6378" stroke-width="1" transform="translate(0.8 1)"/>`).join('') + '</svg>';
+ROWS.forEach((items, r) => {
+  const row = document.createElement('div'); row.className = 'row'; row.style.top = `${TOP + r * PITCH}px`; win.appendChild(row);
+  row.innerHTML = '<div class="rail"></div>';
+  items.forEach(([id, code, gold, prism], i) => {
+    const s = document.createElement('div'); s.className = 'slot' + (code === (Q.get('sel') ?? 'B4') ? ' sel' : ''); s.style.left = `${4 + i * 192}px`;
+    const z = SIZE[id] ?? { h: 118 };
+    const dim = z.w ? `width:${z.w}px` : `height:${z.h}px`;
+    const price = [gold != null ? `<span class="cap"></span><b>${gold}</b>` : '', gold != null && prism ? '<span class="or">OR</span>' : '', prism ? `<span class="prism"></span><b>${prism}</b>` : ''].join('');
+    s.innerHTML = `<img src="${id}.png" style="${dim}" alt="">${coil}<div class="tag"><span class="code">${code}</span>${price}</div>`;
+    row.appendChild(s);
+  });
+});
+if (ROWS.length * PITCH + 22 > 516) { win.insertAdjacentHTML('beforeend', '<div class="scroll"><i></i></div>'); }
+</script>
+</body></html>
