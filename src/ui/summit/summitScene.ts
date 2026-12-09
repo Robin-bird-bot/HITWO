@@ -260,6 +260,11 @@ export function createSummitScene(
      * leader's color with a light spot) when none is given.
      */
     flag?: Cloth;
+    /**
+     * A moving flag (56-custom-black-diamond-and-shop.md, sections 19.5 and
+     * 20): its cloth at `t` seconds. Left out under reduced motion: `flag` holds.
+     */
+    flagAt?: (t: number) => Cloth;
   },
 ): SummitScene {
   const { look, timeline: TL } = opts;
@@ -604,7 +609,13 @@ export function createSummitScene(
         ctx.fillStyle = '#3a2a1a';
         ctx.fillRect(APEX.x, APEX.y - poleH - cy, 1, poleH);
         if (up >= 1)
-          drawCloth(ctx, cloth, APEX.x + 1, APEX.y - FLAG_POLE - cy, mod(Math.floor(t * 7), 3));
+          drawCloth(
+            ctx,
+            opts.flagAt?.(t) ?? cloth,
+            APEX.x + 1,
+            APEX.y - FLAG_POLE - cy,
+            mod(Math.floor(t * 7), 3),
+          );
         burst(
           'flag',
           APEX.x + 1 + FLAG_W / 2,

@@ -4,6 +4,11 @@
   overflow: visible;
 }
 
+/* A moving flag (56, section 20): its canvas scaled up crisp. */
+.canvas {
+  image-rendering: pixelated;
+}
+
 .frame {
   animation-name: wave;
   animation-iteration-count: infinite;

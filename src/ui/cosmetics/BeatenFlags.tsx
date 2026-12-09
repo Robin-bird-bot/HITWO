@@ -23,6 +23,7 @@ const MAP_POLE = MAP_FLAG.pole;
 export function BeatenFlags({
   tiles,
   cloth,
+  at,
   hold = false,
   centerOf,
   scaleOf,
@@ -30,6 +31,8 @@ export function BeatenFlags({
   /** The tiles with a flag, in the order they were beaten. */
   tiles: readonly string[];
   cloth: Cloth;
+  /** A moving flag (56, section 20): its cloth at `t` seconds. */
+  at?: ((t: number) => Cloth) | undefined;
   /** A window is over the map: a new flag waits to drop until it's gone. */
   hold?: boolean;
   centerOf(tileId: string): { x: number; y: number } | undefined;
@@ -66,6 +69,7 @@ export function BeatenFlags({
               <span className={styles.shadow} aria-hidden="true" />
               <PixelFlag
                 cloth={cloth}
+                at={at}
                 px={px}
                 pole={MAP_POLE}
                 phase={(i * 0.37) % 1}

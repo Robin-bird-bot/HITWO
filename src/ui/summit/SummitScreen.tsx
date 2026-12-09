@@ -30,7 +30,9 @@ import { TrailLine } from '../levels/TrailLine';
 import type { PastHiker } from '../../store/pastHikes';
 import { usePasses } from '../app/gameStore';
 import { useReducedMotion } from '../app/useReducedMotion';
-import { clothOf, equippedFlag, flagColors } from '../cosmetics/flagLook';
+import { playerColor } from '../../content/playerColors';
+import { flagLookOf, equippedFlag, flagColors } from '../cosmetics/flagLook';
+import { PlayerRing } from '../cosmetics/playerColorLook';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { GRAPH_WORDS } from '../hikeGraph/graphWords';
 import { HikeGraphWindow } from '../hikeGraph/HikeGraphWindow';
@@ -114,14 +116,18 @@ export function SummitScreen({
   const { active } = usePasses();
   const flagId = equippedFlag(active);
   const leader = view.party[0] ? spriteOf(view.party[0]).color : null;
+  // An animated leader's color moves on the Party Color flag (56, section 19.5).
+  const leaderId = view.party[0]?.colorId;
   const passColor = active?.color;
-  const flag = useMemo(
+  const flagLook = useMemo(
     () =>
       leader
-        ? clothOf(flagId, flagColors(passColor ? { color: passColor } : null, leader))
+        ? flagLookOf(flagId, flagColors(passColor ? { color: passColor } : null, leader, leaderId))
         : undefined,
-    [flagId, leader, passColor],
+    [flagId, leader, leaderId, passColor],
   );
+  const flag = flagLook?.cloth;
+  const flagAt = reduced ? undefined : flagLook?.at;
 
   // The music: the summit's piece, or Hike Abandoned's silence (Claude's call).
   useMusic(abandoned ? { place: 'over' } : { place: 'summit' });
@@ -294,6 +300,7 @@ export function SummitScreen({
         fireworks:
           great && !reduced ? (!bd && card.overall.startsWith('P') ? 'holo' : 'gold') : null,
         ...(flag ? { flag } : {}),
+        ...(flagAt ? { flagAt } : {}),
       });
     } catch (error) {
       guard.crash(error);
@@ -316,7 +323,7 @@ export function SummitScreen({
     return () => cancelAnimationFrame(raf);
     // The screen is drawn once for its state and card (and the pass's flag).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [look, TL, reduced, flag]);
+  }, [look, TL, reduced, flag, flagAt]);
 
   // Any click or key skips to the end.
   const skip = () => {
@@ -476,7 +483,13 @@ export function SummitScreen({
       <div ref={partyRef} className={styles.party}>
         {view.party.map((h) => (
           <div key={h.id} style={{ '--c': h.color } as CSSProperties}>
-            <HikerPortrait hikerId={h.id} className={styles.face} hats />
+            <span className={styles.faceBox}>
+              <HikerPortrait hikerId={h.id} className={styles.face} hats />
+              {/* An animated player color moves round the circle (56, section 19.5). */}
+              {h.colorId && playerColor(h.colorId).look && (
+                <PlayerRing colorId={h.colorId} width={4} />
+              )}
+            </span>
             {h.name.toUpperCase()}
             <small>{ended(h)}</small>
           </div>
