@@ -30,6 +30,7 @@ import { SafeBoard } from '../summit/SafeBoard';
 import { SummitBoundary } from '../summit/SummitBoundary';
 import { TrailLine } from '../levels/TrailLine';
 import {
+  blackDiamondOn,
   blackDiamondStamp,
   gradeKey,
   summitViewOfHike,
@@ -145,6 +146,10 @@ export function PastHikesWindow({
             <Cap kind="gold" size={20} />
             {pastEarned(h.earned.gold)}
           </span>
+        )}
+        {/* Kept going past the summit (56, section 15.4). */}
+        {h.blackDiamond?.loop && (
+          <span className={styles.endlessChip}>ENDLESS · LOOP {h.blackDiamond.loop}</span>
         )}
         {h.blackDiamond ? (
           <BlackDiamondBadge climbed={h.blackDiamond.climbed} old={h.trail !== 2} />
@@ -279,7 +284,7 @@ function BlackDiamondBoard({ bd, summit }: { bd: BlackDiamondView; summit: boole
           <i>{bd.crafted}</i>
         </div>
       </div>
-      <div className={styles.bdOn}>◆ ON BLACK DIAMOND</div>
+      <div className={styles.bdOn}>{blackDiamondOn(bd)}</div>
     </>
   );
 }

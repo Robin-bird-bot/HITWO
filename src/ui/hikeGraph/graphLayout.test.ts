@@ -173,6 +173,17 @@ describe('the day axis', () => {
       [2, true],
       [3, true],
     ]);
+    // Endless (56, section 15): LOOP 1 and LOOP 2 where each loop began.
+    const loops = HISTORY.map((h, i) => ({
+      ...h,
+      section: i < 1 ? 0 : i < 3 ? 1 : 2,
+      stage: 2,
+      ...(i < 1 ? {} : { loop: i < 3 ? 1 : 2 }),
+    }));
+    expect(biomeMarks(loops, slots).map((m) => [m.biome, m.loop])).toEqual([
+      [1, true],
+      [2, true],
+    ]);
   });
 
   it('no AREA mark where an older three-biome Black Diamond save first gets its stage', () => {

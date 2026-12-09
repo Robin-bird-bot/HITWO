@@ -62,7 +62,7 @@ interface MapViewProps {
   /** What clicking a target does, for screen readers: "Move here" unless a tool is picking. */
   reachLabel?: string;
   /** This section's checkpoint: its number, and whether it's the summit. */
-  checkpoint?: { number: number; summit: boolean; wants?: string };
+  checkpoint?: { number: number; summit: boolean; wants?: string; loop?: number };
   onTileClick(tileId: string): void;
   /** Simple mode shows the checkpoint's label only on hover. */
   checkpointLabelOnHover?: boolean;
@@ -346,6 +346,7 @@ export function MapView({
     number: checkpoint?.number ?? 1,
     summit: checkpoint?.summit ?? false,
     ...(checkpoint?.wants ? { wants: checkpoint.wants } : {}),
+    ...(checkpoint?.loop ? { loop: checkpoint.loop } : {}),
     checkedIn: hikers.filter((h) => h.status === 'checkedIn').length,
     total: hikers.filter((h) => h.status !== 'abandoned').length,
   };

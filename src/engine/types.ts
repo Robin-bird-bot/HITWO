@@ -1059,6 +1059,8 @@ export interface PhaseSnap {
   section: number;
   /** The area reached (56-custom-black-diamond-and-shop.md, section 11.3), where the hike has areas. */
   stage?: number;
+  /** Endless's loop, once the party is on one (56, section 15). */
+  loop?: number;
   caps: number; // the party's purse
   hikers: Record<
     HikerId,
@@ -1388,6 +1390,10 @@ export type Action =
   | { type: 'stormNotice' }
   /** The smog's first screen was shown (56-custom-black-diamond-and-shop.md, section 14.1). Only a look. */
   | { type: 'smogNotice' }
+  /** At Black Diamond's summit: on into Endless (56, section 15.1). */
+  | { type: 'keepGoing' }
+  /** At Black Diamond's summit, or in Endless: the hike ends here, and it pays (56, section 15). */
+  | { type: 'endHike' }
   /** The level-up reel (44-phase-12g.md, section 14): the first waiting level's roll. */
   | { type: 'rollLevel' }
   /** A roll's free trinket goes to this hiker's bag. */
@@ -1820,6 +1826,10 @@ export type GameEventBody =
    * there plays at. The banner and the trail log read it.
    */
   | { kind: 'areaReached'; area: number; tier: number }
+  /** Endless (56, section 15.2): the summit or a loop's end; loop `loop` starts in the morning. */
+  | { kind: 'loopReached'; loop: number }
+  /** Endless ended with END THE HIKE (56, section 15.3), on loop `loop` with `rows` climbed. */
+  | { kind: 'endlessEnded'; loop: number; rows: number }
   /** At dawn, the storm caught up to an area's line and waits a day (56, section 13.2). */
   | { kind: 'stormCaughtUp'; area: number; row: number }
   | { kind: 'popupNew'; themeId: StationThemeId; tileId: TileId }
@@ -2254,6 +2264,16 @@ export interface StormState {
   fresh?: true | number;
 }
 
+/** Endless's progress (56-custom-black-diamond-and-shop.md, section 15.5). */
+export interface EndlessState {
+  /** The loop the party is on (or starts next morning), from 1. */
+  loop: number;
+  /** The rows climbed before this loop: 22 for the summit, then [8] more a loop. */
+  rowsBefore: number;
+  /** At the summit or a loop's end: the night is spent there, and the loop starts in the morning. */
+  waiting?: true;
+}
+
 export interface GameState {
   saveVersion: number;
   seed: number;
@@ -2294,6 +2314,19 @@ export interface GameState {
   arrivals?: Arrival[];
   /** The party reached the summit: the hike is over. */
   summit?: true;
+  /**
+   * Black Diamond's summit is reached and the party chooses: keep going into
+   * Endless, or end the hike (56-custom-black-diamond-and-shop.md, section
+   * 15.1). Everything else waits for it.
+   */
+  summitChoice?: true;
+  /**
+   * Endless, past Black Diamond's summit (56, section 15.5). `loop` from 1;
+   * `rowsBefore`: the rows climbed before this loop (22, then 30, 38…).
+   * `waiting`: the party reached the summit or a loop's end and spends the
+   * night there; the next loop starts in the morning.
+   */
+  endless?: EndlessState;
   /** Station themes already used this run (none repeats). */
   stationThemes?: StationThemeId[];
   /**

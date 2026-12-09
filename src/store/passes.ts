@@ -28,6 +28,7 @@ import {
   type GameState,
   type HikerId,
   type LoadResult,
+  summitReached,
 } from '../engine';
 import { runBiomes } from '../engine/run';
 import { CLASS_IDS, type ClassId } from '../engine/types';
@@ -1024,7 +1025,9 @@ export function recordEnd(
           blackDiamondEnds: [bd.climbed, ...r.blackDiamondEnds].slice(0, S.blackDiamondEnds),
         }
       : {};
-  const summitsBy = state.summit
+  // Endless reached the summit before it went on (56, section 15.1).
+  const summit = summitReached(state);
+  const summitsBy = summit
     ? { ...pass.record.summitsBy, [level]: (pass.record.summitsBy[level] ?? 0) + 1 }
     : pass.record.summitsBy;
   const biomes = [...pass.record.biomes];
@@ -1038,7 +1041,7 @@ export function recordEnd(
     record: {
       ...pass.record,
       finished: pass.record.finished + 1,
-      summits: pass.record.summits + (state.summit ? 1 : 0),
+      summits: pass.record.summits + (summit ? 1 : 0),
       best,
       bestBy,
       summitsBy,

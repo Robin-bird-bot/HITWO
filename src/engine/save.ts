@@ -46,7 +46,7 @@ import {
   readDifficulty,
 } from '../config/difficulty';
 
-export const SAVE_VERSION = 56;
+export const SAVE_VERSION = 57;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -304,6 +304,10 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // (`stage`), the storm catching up and smog are new and optional. A Black
   // Diamond hike saved before keeps its three biomes.
   55: (save) => renameStormRule(save),
+  // Dec 8 (56, section 15.5): Endless past Black Diamond's summit. `endless`
+  // and `summitChoice` are new and optional, so an older save has neither and
+  // needs no change.
+  56: (save) => save,
 };
 
 /** `rules.stormFastLastBiome` is `rules.stormFastLastThird` now (56, section 13.1). */

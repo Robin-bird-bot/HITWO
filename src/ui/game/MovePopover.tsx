@@ -187,11 +187,19 @@ export function MovePopover({
           {preview.checkIn && (
             <span className={styles.note}>
               {group ? 'They check' : 'Checks'} in at the{' '}
-              {preview.checkIn.summit ? 'summit' : 'checkpoint'}
+              {preview.checkIn.summit
+                ? 'summit'
+                : preview.checkIn.then === 'loop'
+                  ? 'loop’s end'
+                  : 'checkpoint'}
               {preview.checkIn.last
-                ? preview.checkIn.summit
-                  ? '. Everyone’s in: the party reaches the summit and the hike ends.'
-                  : '. Everyone’s in: the ranger station opens.'
+                ? preview.checkIn.then === 'loop'
+                  ? '. Everyone’s in: the next loop starts in the morning.'
+                  : preview.checkIn.then === 'choice'
+                    ? '. Everyone’s in: the party reaches the summit.'
+                    : preview.checkIn.summit
+                      ? '. Everyone’s in: the party reaches the summit and the hike ends.'
+                      : '. Everyone’s in: the ranger station opens.'
                 : ` and ${group ? 'wait' : 'waits'} there for the others, losing nothing.`}
             </span>
           )}

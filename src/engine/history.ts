@@ -24,6 +24,7 @@ import { STATION_THEME_BY_ID } from '../content/stations';
 import { nameFor } from './challenges/minigame';
 import { resourceCount } from './inventory';
 import { lastSectionIndex, runBiomes } from './run';
+import { onLoop } from './endless';
 import { countEvents, totalsOf } from './totals';
 import type {
   GameEvent,
@@ -60,6 +61,7 @@ export function snapPhase(state: GameState): void {
     phase: state.phase,
     section: state.sectionIndex,
     ...(state.stage !== undefined ? { stage: state.stage } : {}),
+    ...(onLoop(state) ? { loop: state.endless!.loop } : {}),
     caps: state.caps,
     hikers: Object.fromEntries(
       state.hikers.map((h) => [
@@ -159,6 +161,8 @@ function resourceWords(ids: readonly ResourceId[]): string[] {
 function stationName(state: GameState): string {
   if (state.station)
     return STATION_THEME_BY_ID[state.station.themeId]?.name ?? 'the ranger station';
+  // Endless's loops end on a plain end tile (56, section 15).
+  if (state.endless && !state.summit) return 'the end of the loop';
   if (state.summit || state.sectionIndex >= lastSectionIndex(state)) {
     return biome(runBiomes(state).at(-1)).summitName ?? 'the summit';
   }

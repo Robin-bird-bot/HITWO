@@ -12,6 +12,7 @@
  */
 import { BALANCE } from '../config/balance';
 import { areaOfRow, partOfRow } from './areas';
+import { onLoop } from './endless';
 import { pushEvent } from './log';
 import { lastSectionIndex } from './run';
 import { changeStat } from './stats';
@@ -47,15 +48,23 @@ export function stormInSection(
  * biome, so an older try plays as it did.
  */
 export function stormFast(
-  state: Pick<GameState, 'rules' | 'runBiomes' | 'sectionIndex' | 'sectionRows' | 'storm'>,
+  state: Pick<
+    GameState,
+    'rules' | 'runBiomes' | 'sectionIndex' | 'sectionRows' | 'storm' | 'endless'
+  >,
 ): boolean {
   if (!state.rules.stormFastLastThird) return false;
+  // Endless: each loop is all last third (56, section 15.5).
+  if (onLoop(state)) return true;
   return partOfRow(state, state.storm?.row ?? -1, THIRDS) >= THIRDS - 1;
 }
 
 /** Rows the storm moves each morning here: [1], or [2] over Black Diamond's last third. */
 export function stormRowsADay(
-  state: Pick<GameState, 'rules' | 'runBiomes' | 'sectionIndex' | 'sectionRows' | 'storm'>,
+  state: Pick<
+    GameState,
+    'rules' | 'runBiomes' | 'sectionIndex' | 'sectionRows' | 'storm' | 'endless'
+  >,
 ): number {
   return stormFast(state) ? S.fastRowsPerDay : S.rowsPerDay;
 }
@@ -79,7 +88,8 @@ export function startStorm(state: GameState, fresh: boolean): void {
   if (stormInSection(state, state.sectionIndex)) {
     state.storm = { row: -1, ...(fresh ? { fresh: true as const } : {}) };
     // Where it gets faster (an older Black Diamond's Biome 3), the notice shows again with its extra line.
-    if (stormFast(state)) delete state.stormNoticed;
+    // Not on Endless's loops: it was fast already.
+    if (stormFast(state) && !state.endless) delete state.stormNoticed;
   } else {
     delete state.storm;
   }

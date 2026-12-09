@@ -328,6 +328,13 @@
   text-shadow: 3px 3px 0 #000000;
 }
 
+/* Endless's line (56, section 15.4): BLACK DIAMOND · ENDLESS · LOOP n · rows ROWS. */
+.bdOn[data-long] {
+  font-size: 26px;
+  letter-spacing: 3px;
+  white-space: nowrap;
+}
+
 /* NEW BEST (red), or BLACK DIAMOND SUMMIT (gold): stamped on the board's corner. */
 .bdStamp {
   position: absolute;

@@ -14,6 +14,7 @@ import { HikeGraphWindow } from '../hikeGraph/HikeGraphWindow';
 import type { HikeGraph } from '../hikeGraph/graphLayout';
 import { TrailLine } from '../levels/TrailLine';
 import {
+  blackDiamondOn,
   blackDiamondRows,
   blackDiamondStamp,
   gradeKey,
@@ -218,7 +219,7 @@ function SafeBlackDiamond({
           <div className={styles.grade} data-letter="none" />
         </div>
       ))}
-      <div className={`${styles.overall} ${styles.bdOn}`}>◆ ON BLACK DIAMOND</div>
+      <div className={`${styles.overall} ${styles.bdOn}`}>{blackDiamondOn(bd)}</div>
     </div>
   );
 }

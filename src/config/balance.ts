@@ -2578,6 +2578,17 @@ export const BALANCE = {
   },
 
   /**
+   * Endless (56-custom-black-diamond-and-shop.md, section 15): past Black
+   * Diamond's summit, loops of The Blaze. Each loop has `loopRows` middle rows
+   * and an end tile (so it adds `loopRows + 1` to the rows climbed), every
+   * challenge at `tiers`. TODO(wyatt): [7] rows, all Tier [V].
+   */
+  endless: {
+    loopRows: 7,
+    tiers: [5] as readonly number[],
+  },
+
+  /**
    * The Storm (54-difficulty-storm-and-food.md, section 6): which biomes have
    * it is the hike's own rule (`state.rules.storm`), saved when it's made.
    */

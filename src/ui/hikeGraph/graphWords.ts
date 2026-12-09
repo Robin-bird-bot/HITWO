@@ -135,6 +135,8 @@ export const dayLabel = (day: number): string => `DAY ${day}`;
 export const biomeLabel = (n: number): string => `BIOME ${n}`;
 /** Black Diamond's areas on one long trail (56-game-text.md, "The areas"). */
 export const areaLabel = (n: number): string => `AREA ${n}`;
+/** Endless's loops past Black Diamond's summit (56-game-text.md, "Endless"). */
+export const loopLabel = (n: number): string => `LOOP ${n}`;
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 

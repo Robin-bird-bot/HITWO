@@ -35,6 +35,7 @@ import {
   abilitiesFor,
   abilityOptions,
   isHikeOver,
+  summitReached,
   resourceCount,
   isAccomplished,
   isRevealed,
@@ -135,17 +136,13 @@ import { PresentFx } from '../presents/PresentFx';
 import { WrapWindow } from '../presents/WrapWindow';
 import { OPEN_WONDER_EVENT, WonderWindow } from '../wonder/WonderWindow';
 import { StormNotice } from '../weather/StormNotice';
-import {
-  areaCorner,
-  areaMarks,
-  areaShown,
-  lastAreaReached,
-  paletteBandsFor,
-} from '../map/areaLook';
+import { areaCorner, areaMarks, areaShown, lastBanner, paletteBandsFor } from '../map/areaLook';
 import { AreaBanner, AreaFire } from '../map/NightmareLayers';
 import type { PaletteBand } from '../map/illustrated/land/model';
 import { smogCovered, smogHere, smogNow } from '../../engine/smog';
 import { SmogNotice } from '../weather/SmogNotice';
+import { EndlessRows, TrailGoesOn } from './Endless';
+import { blackDiamondScore } from '../../engine/score';
 import { beforeFirstAction } from '../../engine/trails';
 import { startLevelNote } from '../levels/howHard';
 import { WeatherScreen } from '../weather/WeatherScreen';
@@ -538,6 +535,11 @@ export function GameScreen({
   const [confirmEnd, setConfirmEnd] = useState(false);
   // A hiker the player asked to abandon the hike, waiting on the confirm.
   const [confirmAbandon, setConfirmAbandon] = useState<HikerId | null>(null);
+  // Endless (56, section 15.3): END THE HIKE in the game menu replaces a hiker's Abandon.
+  const abandonFor = state.endless ? undefined : setConfirmAbandon;
+  const [confirmEndHike, setConfirmEndHike] = useState(false);
+  const endHikeFromMenu =
+    state.endless && !isHikeOver(state) ? () => setConfirmEndHike(true) : undefined;
   /** Submit to injury (Wyatt, Nov 14), waiting for a yes. */
   const [confirmInjure, setConfirmInjure] = useState<HikerId | null>(null);
   // The card just taken, shown for a moment before the scavenge window closes.
@@ -1627,7 +1629,7 @@ export function GameScreen({
   // record player has the music (36-phase-12b.md, section 6).
   useMusic(
     view === 'over'
-      ? { place: state.summit ? 'summit' : 'over' }
+      ? { place: summitReached(state) ? 'summit' : 'over' }
       : view === 'station'
         ? null
         : {
@@ -1986,7 +1988,9 @@ export function GameScreen({
                 }
                 checkpoint={{
                   number: state.sectionIndex + 1,
-                  summit: atLastSection(state),
+                  summit: atLastSection(state) && !state.endless,
+                  // Endless's loop: its end starts the next (56, section 15).
+                  ...(state.endless && state.sectionIndex > 0 ? { loop: state.endless.loop } : {}),
                   ...(wants ? { wants } : {}),
                 }}
                 reachLabel={
@@ -2074,12 +2078,17 @@ export function GameScreen({
                   </div>
                 )}
                 {/* Going deeper (56, section 11.3): waits for the map to be seen. */}
-                <AreaBanner event={lastAreaReached(state)} hold={windowOpen || !bigOk} />
+                <AreaBanner event={lastBanner(state)} hold={windowOpen || !bigOk} />
 
                 {simple ? (
                   <>
                     {/* The biome pill went: the map's plaque already says it (35, section 2). */}
                     <DayPill state={state} />
+                    <EndlessRows
+                      state={state}
+                      best={pass?.record.bestBlackDiamond?.climbed}
+                      style={{ left: 768, top: 66, transform: 'translateX(-50%)' }}
+                    />
                     {/* The party goal is out until objectives come in Phase 13 (39-phase-12c.md, #8). */}
                     <CapsPill state={state} />
                     <PartyLevel
@@ -2087,7 +2096,11 @@ export function GameScreen({
                       onOpen={() => setCamp({ step: 'picker', ending: false })}
                       style={{ left: 16, top: 16 }}
                     />
-                    <MenuButton onTitle={onQuit} {...(debugOn ? { testing } : {})} />
+                    <MenuButton
+                      onTitle={onQuit}
+                      {...(debugOn ? { testing } : {})}
+                      {...(endHikeFromMenu ? { onEndHike: endHikeFromMenu } : {})}
+                    />
                     <PartyFrames
                       covered={windowOpen}
                       top={66}
@@ -2100,7 +2113,7 @@ export function GameScreen({
                         setPicking(on);
                         if (!on && group.length < 2) clearGroup();
                       }}
-                      onAbandon={setConfirmAbandon}
+                      onAbandon={abandonFor}
                       onInjure={setConfirmInjure}
                       onUseTrait={focusTrait}
                       onTrails={openTrails}
@@ -2127,7 +2140,7 @@ export function GameScreen({
                         onEndPhase={endPhase}
                         onPick={onPackPick}
                         onFree={dispatch}
-                        onAbandon={setConfirmAbandon}
+                        onAbandon={abandonFor}
                         onFeature={() => setShopTile(selected.tileId)}
                         onInfoboard={openInfoboard}
                         group={group}
@@ -2140,6 +2153,11 @@ export function GameScreen({
                   <>
                     <BiomeCard state={state} />
                     <DayBar state={state} />
+                    <EndlessRows
+                      state={state}
+                      best={pass?.record.bestBlackDiamond?.climbed}
+                      style={{ left: 1050, top: 86, transform: 'translateX(-100%)' }}
+                    />
                     {/* The party goal is out until objectives come in Phase 13 (39-phase-12c.md, #8). */}
                     <AbundanceCard state={state} />
                     <PartyLevel
@@ -2147,7 +2165,11 @@ export function GameScreen({
                       onOpen={() => setCamp({ step: 'picker', ending: false })}
                       style={{ left: 470, top: 86 }}
                     />
-                    <MenuButton onTitle={onQuit} {...(debugOn ? { testing } : {})} />
+                    <MenuButton
+                      onTitle={onQuit}
+                      {...(debugOn ? { testing } : {})}
+                      {...(endHikeFromMenu ? { onEndHike: endHikeFromMenu } : {})}
+                    />
                     <PartyFrames
                       covered={windowOpen}
                       top={156}
@@ -2160,7 +2182,7 @@ export function GameScreen({
                         setPicking(on);
                         if (!on && group.length < 2) clearGroup();
                       }}
-                      onAbandon={setConfirmAbandon}
+                      onAbandon={abandonFor}
                       onInjure={setConfirmInjure}
                       onUseTrait={focusTrait}
                       onTrails={openTrails}
@@ -2179,7 +2201,7 @@ export function GameScreen({
                         onEndPhase={endPhase}
                         onPick={onPackPick}
                         onFree={dispatch}
-                        onAbandon={setConfirmAbandon}
+                        onAbandon={abandonFor}
                         onFeature={() => setShopTile(selected.tileId)}
                         onInfoboard={openInfoboard}
                         group={group}
@@ -2488,6 +2510,13 @@ export function GameScreen({
                 />
               )}
               {smogNoticeUp && <SmogNotice onClose={() => dispatch({ type: 'smogNotice' })} />}
+              {/* Black Diamond's summit (56, section 15.1): keep going, or end the hike. */}
+              {state.summitChoice && bigOk && !state.traitPick && (
+                <TrailGoesOn
+                  onKeepGoing={() => dispatch({ type: 'keepGoing' })}
+                  onEndHike={() => dispatch({ type: 'endHike' })}
+                />
+              )}
               {/* A level-up (or an Old Photo) waits for the night and the weather to be read. */}
               {state.traitPick && !nightShown && !weatherShown && !stormNoticeUp && bigOk && (
                 <LevelUpScreen
@@ -2571,7 +2600,7 @@ export function GameScreen({
                   state={state}
                   levelOpened={blackDiamondOpened}
                   onTitle={onQuit}
-                  onNewHike={state.summit ? onNewHike : (onTryAgain ?? onNewHike)}
+                  onNewHike={summitReached(state) ? onNewHike : (onTryAgain ?? onNewHike)}
                 />
               )}
               {preview && (
@@ -2655,6 +2684,20 @@ export function GameScreen({
                   onConfirm={() => {
                     setConfirmInjure(null);
                     dispatch({ type: 'submitToInjury', hikerId: injuring.id });
+                  }}
+                />
+              )}
+              {confirmEndHike && state.endless && !isHikeOver(state) && (
+                <ConfirmDialog
+                  title="End the hike here?"
+                  message={`The try ends with ${blackDiamondScore(state).climbed} rows climbed. It can’t be undone.`}
+                  confirmLabel="End the hike"
+                  cancelLabel="Keep going"
+                  focusCancel
+                  onCancel={() => setConfirmEndHike(false)}
+                  onConfirm={() => {
+                    setConfirmEndHike(false);
+                    dispatch({ type: 'endHike' });
                   }}
                 />
               )}

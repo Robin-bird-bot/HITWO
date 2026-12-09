@@ -6,7 +6,7 @@
  */
 import { areaDef } from '../../content/areas';
 import { areaLines, areaTier, biomeStage, hasAreaLooks } from '../../engine/areas';
-import type { GameState } from '../../engine';
+import { onLoop, type GameState } from '../../engine';
 import { ROMAN } from '../levels/howHard';
 import type { PaletteBand } from './illustrated/land/model';
 
@@ -15,6 +15,8 @@ const roman = (n: number) => ROMAN[n] ?? String(n);
 /** The map's palette bands: the Ashes from the trailhead, then each area from its line. */
 export function paletteBandsFor(state: GameState): PaletteBand[] | undefined {
   if (!hasAreaLooks(state)) return undefined;
+  // Endless's loops are all The Blaze (56, section 15.2).
+  if (onLoop(state)) return [{ fromRow: 0, palette: areaDef(biomeStage(state)).palette }];
   return [
     { fromRow: 0, palette: areaDef(0).palette },
     ...areaLines(state).map((l) => ({ fromRow: l.row, palette: areaDef(l.area).palette })),
@@ -27,7 +29,7 @@ export const areaSign = (state: GameState, area: number): string =>
 
 /** The lines to draw across the map, with their signs (the trailhead's row has the first area's). */
 export function areaMarks(state: GameState): { row: number; area: number; sign: string }[] {
-  if (!hasAreaLooks(state)) return [];
+  if (!hasAreaLooks(state) || onLoop(state)) return [];
   return [
     { row: 0, area: 0, sign: areaSign(state, 0) },
     ...areaLines(state).map((l) => ({ ...l, sign: areaSign(state, l.area) })),
@@ -44,11 +46,42 @@ export const areaBanner = (area: number, tier: number) => ({
   line: `Every challenge from here is Tier ${roman(tier)}. The storm catches up to this line at dawn.`,
 });
 
-/** The map's corner box under `NIGHTMARE LANDS`: the area reached, with its tier. */
+/** The map's corner box under `NIGHTMARE LANDS`: the area reached with its tier, or Endless's loop. */
 export function areaCorner(state: GameState): string | undefined {
+  if (state.endless) return `ENDLESS · LOOP ${state.endless.loop}`;
   const area = areaShown(state);
   return area === undefined ? undefined : areaSign(state, area);
 }
+
+/** By the day bar in Endless: the rows climbed so far and the pass's best (56, section 15.4). */
+export const endlessRowsWords = (rows: number, best: number | null | undefined): string =>
+  `${rows} ROWS · BEST ${best ?? '—'}`;
+
+/** A banner's words, with the log event it's for. */
+export interface BannerWords {
+  id: number;
+  title: string;
+  line: string;
+}
+
+/**
+ * The latest banner this hike: a new area (`AREA 2 · THE EMBERS`), or
+ * Endless's next loop (`LOOP 2`, "The Blaze goes on."; 56, section 15.2).
+ */
+export function lastBanner(state: GameState): BannerWords | undefined {
+  for (let i = state.log.length - 1; i >= 0; i--) {
+    const e = state.log[i]!;
+    if (e.kind === 'areaReached') return { id: e.id, ...areaBanner(e.area, e.tier) };
+    if (e.kind === 'loopReached') return { id: e.id, ...loopBanner(e.loop) };
+  }
+  return undefined;
+}
+
+/** Endless's banner at the summit or a loop's end. */
+export const loopBanner = (loop: number) => ({
+  title: `LOOP ${loop}`,
+  line: 'The Blaze goes on.',
+});
 
 /** The latest `areaReached` this section (the banner's), if any. */
 export function lastAreaReached(

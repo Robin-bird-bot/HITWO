@@ -9,7 +9,7 @@
  * the same score, and the hike is still kept.
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { GameState } from '../../engine';
+import { summitReached, type GameState } from '../../engine';
 import { hikeScore } from '../../engine/score';
 import type { PastBlackDiamond } from '../../store/pastHikes';
 import { passStore, usePasses } from '../app/gameStore';
@@ -109,7 +109,7 @@ function HikeEndScreen({ state, onNewHike, onTitle }: EndProps) {
       caps={caps}
       view={view}
       card={score}
-      abandoned={!state.summit}
+      abandoned={!summitReached(state)}
       partial={score.partial}
       {...(onNewHike ? { onNewHike } : {})}
       onTitle={onTitle}
@@ -120,7 +120,7 @@ function HikeEndScreen({ state, onNewHike, onTitle }: EndProps) {
 
 /** The safe board for a finished hike: still scored, and still kept. */
 function SafeHikeEnd({ state, onNewHike, onTitle }: EndProps) {
-  const abandoned = !state.summit;
+  const abandoned = !summitReached(state);
   const score = useMemo(() => {
     try {
       return hikeScore(state);

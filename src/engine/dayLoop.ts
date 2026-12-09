@@ -35,6 +35,7 @@ import { snapPhase } from './history';
 import { advanceWeather } from './weather';
 import { changeStat } from './stats';
 import type { GameState, Hiker } from './types';
+import { loopMorning, startLoop } from './endless';
 import { rollDailyTraits } from './traits/daily';
 import { checkMoraleTypes } from './morale';
 
@@ -81,7 +82,11 @@ export function endPhase(state: GameState): void {
   } else {
     campStep(state);
     snapPhase(state);
-    startNewDay(state, wasSmog);
+    // Endless (56, section 15.2): after a night at the summit or a loop's end, a new loop.
+    const loop = startLoop(state);
+    // A new loop had no smog yet: what it showed at its start (Prepared) stays.
+    startNewDay(state, wasSmog && !loop);
+    if (loop) loopMorning(state);
   }
 }
 

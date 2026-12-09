@@ -108,6 +108,8 @@ export interface CheckpointInfo {
   total: number;
   /** What Insider Trading has shown so far: "The next station wants: Wood, Berries" (55, section 30). */
   wants?: string;
+  /** Endless's loop: its end tile starts the next loop (56, section 15). */
+  loop?: number;
 }
 
 /** A covered tile's tip line (54-game-text.md). */
@@ -565,7 +567,11 @@ function CheckpointTile({
   illustrated?: { revealed: boolean } | undefined;
 }) {
   const { w, h } = CHECKPOINT_HEX;
-  const name = info.summit ? 'The summit' : `Checkpoint ${info.number}: the ranger station`;
+  const name = info.loop
+    ? `The end of loop ${info.loop}`
+    : info.summit
+      ? 'The summit'
+      : `Checkpoint ${info.number}: the ranger station`;
   const describe = `${name} · ${info.checkedIn} of ${info.total} checked in`;
   return (
     <div className={styles.checkpointGroup} data-label={labelOnHover ? 'hover' : 'always'}>
@@ -574,9 +580,13 @@ function CheckpointTile({
         data-tut={`tile-${tileId}`}
         style={{ left: at.x - w / 2, top: at.y - h / 2, width: w, height: h }}
         {...tipProps(
-          info.summit ? 'The summit: check in to finish the hike.' : `${name}: check in here.`,
+          info.loop
+            ? `${name}: everyone checks in, and the next loop starts in the morning.`
+            : info.summit
+              ? 'The summit: check in to finish the hike.'
+              : `${name}: check in here.`,
           `${info.checkedIn} of ${info.total} checked in`,
-          info.summit ? undefined : info.wants,
+          info.summit || info.loop ? undefined : info.wants,
         )}
         data-reach={reach}
         {...drop}
@@ -606,12 +616,16 @@ function CheckpointTile({
       </div>
       <div className={styles.checkpointCard} style={{ left: at.x - w / 2 - 184, top: at.y - 34 }}>
         <span className={styles.cardTitle}>
-          {info.summit ? 'THE SUMMIT' : `CHECKPOINT ${info.number}`}
+          {info.loop
+            ? `LOOP ${info.loop} · THE END`
+            : info.summit
+              ? 'THE SUMMIT'
+              : `CHECKPOINT ${info.number}`}
         </span>
         <span className={styles.cardText}>
           {info.checkedIn > 0
             ? `${info.checkedIn} of ${info.total} checked in`
-            : `${info.summit ? 'Summit' : 'Ranger Station'} · all ${info.total} check in`}
+            : `${info.loop ? 'The Blaze goes on' : info.summit ? 'Summit' : 'Ranger Station'} · all ${info.total} check in`}
         </span>
       </div>
     </div>

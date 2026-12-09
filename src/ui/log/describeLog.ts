@@ -719,6 +719,23 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
           tone: 'phase',
         });
         break;
+      case 'endlessEnded':
+        lines.push({
+          id: e.id,
+          text: `The party ended the hike on loop ${e.loop}, ${e.rows} rows up.`,
+          tone: 'phase',
+        });
+        break;
+      case 'loopReached':
+        lines.push({
+          id: e.id,
+          text:
+            e.loop === 1
+              ? 'The party kept going past the summit. Loop 1 starts in the morning.'
+              : `The party reached the end of loop ${e.loop - 1}. Loop ${e.loop} starts in the morning.`,
+          tone: 'phase',
+        });
+        break;
       case 'stormCaughtUp':
         lines.push({
           id: e.id,
