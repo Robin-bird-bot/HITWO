@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../../config/balance';
 import { TRAIT_LIST, TRAITS } from '../../content/traits';
 import { setDaily } from '../../engine/traits/daily';
 import { END, fixtureGame, fixtureHiker, hiker, run, toNight } from '../../engine/test/fixtures';
@@ -144,5 +145,32 @@ describe('trait warnings on the badges', () => {
     const [extrinsic, focused] = traitBadges(s, hiker(s, 'ash'));
     expect(extrinsic?.morale).toBeUndefined();
     expect(focused?.working).toBeUndefined();
+  });
+});
+
+describe('a plush at Very low Stuffing (56-custom-black-diamond-and-shop.md, section 24)', () => {
+  it('every trait badge is off: dimmed, slashed, with why; above 5 they’re back', () => {
+    const s = fixtureGame({
+      hikers: [
+        { ...fixtureHiker('ash', ['stoic', 'leader']), family: 'plush' },
+        fixtureHiker('birch'),
+      ],
+    });
+    hiker(s, 'ash').stats.energy = BALANCE.plush.veryLow;
+    hiker(s, 'ash').stats.appetite = BALANCE.plush.veryLow;
+    const off = badges(s);
+    expect(off).toHaveLength(2);
+    for (const b of off) {
+      expect(b).toMatchObject({
+        traitsOff: true,
+        state: 'used',
+        status: { text: 'Ash’s Stuffing is too low to use their traits.', tone: 'used' },
+      });
+    }
+    expect(off.some((b) => b.abilityId)).toBe(false);
+    hiker(s, 'ash').stats.energy = BALANCE.plush.veryLow + 1;
+    hiker(s, 'ash').stats.appetite = BALANCE.plush.veryLow + 1;
+    expect(badges(s).some((b) => b.traitsOff)).toBe(false);
+    expect(badges(s)[0]!.state).toBe('ready');
   });
 });

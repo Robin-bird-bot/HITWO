@@ -171,7 +171,8 @@ describe('a Plush hiker’s card', () => {
     const ash = hiker(s, 'ash');
     ash.stats.energy = ash.stats.appetite = 7;
     expect(conditionChips(ash).map((c) => c.key)).toEqual(['lowStuffing']);
-    expect(statNote('stuffing', 7)).toBe('Very low at 3');
+    // Very low was 3; it's 5 now (56-custom-black-diamond-and-shop.md, section 24).
+    expect(statNote('stuffing', 7)).toBe('Very low at 5');
     ash.stats.energy = ash.stats.appetite = 2;
     expect(conditionChips(ash).map((c) => c.key)).toEqual(['veryLowStuffing']);
     expect(statNote('stuffing', 2)).toBe('Very low: can only sleep');

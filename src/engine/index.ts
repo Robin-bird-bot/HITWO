@@ -17,6 +17,8 @@ export { hikersWhoHaventActed } from './dayLoop';
 export { moveCost, moveAllCost, type HikerCost } from './costs';
 export {
   abilitiesFor,
+  offTraitHas,
+  traitSourcesFor,
   abilityOptions,
   workingTrait,
   type AvailableAbility,
@@ -84,6 +86,8 @@ export {
   isFatigued,
   isHungry,
   thresholdStates,
+  traitsOff,
+  traitsOffReason,
   type ThresholdState,
 } from './thresholds';
 export { adjacentTileIds, hikersOnTile, isAlone, lineBetween } from './map';

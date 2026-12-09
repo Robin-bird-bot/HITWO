@@ -207,3 +207,19 @@ describe('the round action wheel (42-phase-12e.md, section 9)', () => {
     expect(blocked.every((a) => !a.ready && a.text.length > 0)).toBe(true);
   });
 });
+
+describe('a plush at Very low Stuffing (56-custom-black-diamond-and-shop.md, section 24)', () => {
+  it('Abilities says its traits are off', () => {
+    const s = fixtureGame({
+      hikers: [{ ...fixtureHiker('ash', ['stoic']), family: 'plush' }, fixtureHiker('birch')],
+    });
+    const abilities = () => wheelActions(s, hiker(s, 'ash')).find((a) => a.id === 'abilities')!;
+    expect(abilities().ready).toBe(true);
+    hiker(s, 'ash').stats.energy = BALANCE.plush.veryLow;
+    hiker(s, 'ash').stats.appetite = BALANCE.plush.veryLow;
+    expect(abilities()).toMatchObject({
+      ready: false,
+      text: 'Ash’s Stuffing is too low to use their traits.',
+    });
+  });
+});

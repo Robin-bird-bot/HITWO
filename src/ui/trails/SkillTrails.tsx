@@ -19,7 +19,7 @@ import { unlockLevel } from '../../engine/trails';
 import { useOpenSound } from '../../audio/uiSounds';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { stepText } from '../../content/trails/traits';
-import { treesOf, type Action, type GameEvent, type GameState } from '../../engine';
+import { traitsOff, treesOf, type Action, type GameEvent, type GameState } from '../../engine';
 import { hikerColor } from '../../content/characters';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { traitIconUrl } from '../traits/traitIcons';
@@ -110,6 +110,12 @@ export function SkillTrails({
             <span className={styles.hikerName} style={{ color }}>
               {hiker.name}
             </span>
+            {/* A plush at Very low Stuffing (56-custom-black-diamond-and-shop.md, section 24). */}
+            {traitsOff(hiker) && (
+              <span className={styles.traitsOff} data-traits-off>
+                TRAITS OFF · STUFFING {BALANCE.plush.veryLow} OR LESS
+              </span>
+            )}
           </div>
           <div className={styles.party} role="tablist" aria-label="Hikers">
             {hikers.map((h) => (

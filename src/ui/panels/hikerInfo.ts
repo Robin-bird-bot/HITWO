@@ -201,7 +201,8 @@ export function conditionChips(h: Hiker, limit: number = injuryLimit({})): Condi
       key: 'veryLowStuffing',
       icon: 'package',
       kind: 'state',
-      label: 'Very low Stuffing: can only sleep',
+      // 56-game-text.md, Part D.
+      label: `Very low Stuffing (${P.veryLow} or less): can only sleep, and its traits are off.`,
     });
   } else if (states.includes('lowStuffing')) {
     chips.push({

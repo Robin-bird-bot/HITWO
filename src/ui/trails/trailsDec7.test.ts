@@ -7,6 +7,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../../config/balance';
 import { FAMILIES } from '../../content/families';
 import { givePoints, hiker, place, toNight, trailGame } from '../../engine/test/fixtures';
 import { learnStep } from '../../engine/trails';
@@ -15,7 +16,7 @@ import { moveTargets } from '../game/movePlan';
 import { HikerCard } from '../hikers/HikerCard';
 import { cardFor } from '../hikers/cardData';
 import { PathsWindow } from '../select/PathsWindow';
-import { RolledPopup, TrailsBody } from './SkillTrails';
+import { RolledPopup, SkillTrails, TrailsBody } from './SkillTrails';
 import { NAME_PX, nameSize, trailMap } from './trailMap';
 import { previewView, trailsView } from './trailsView';
 
@@ -123,6 +124,28 @@ describe('the plush rules line (55, section 27)', () => {
       }),
     );
     expect(paths).toContain(`Plush: ${RULE}`);
+  });
+});
+
+describe('a plush at Very low Stuffing (56-custom-black-diamond-and-shop.md, section 24)', () => {
+  it('Skill Trails says TRAITS OFF under its name; above 5, it doesn’t', () => {
+    const s = trailGame([['pepper', 'pepper-trekker'], 'gdog']);
+    const html = () =>
+      renderToStaticMarkup(
+        createElement(SkillTrails, {
+          state: s,
+          hikerId: 'pepper',
+          onPickHiker: noop,
+          onAction: () => true,
+          onClose: noop,
+        }),
+      );
+    const LINE = 'TRAITS OFF · STUFFING 5 OR LESS';
+    expect(html()).not.toContain(LINE);
+    hiker(s, 'pepper').stats.energy = hiker(s, 'pepper').stats.appetite = BALANCE.plush.veryLow;
+    expect(html()).toContain(LINE);
+    hiker(s, 'pepper').stats.energy = hiker(s, 'pepper').stats.appetite = BALANCE.plush.veryLow + 1;
+    expect(html()).not.toContain(LINE);
   });
 });
 

@@ -33,7 +33,7 @@ import { visibleTile } from './smog';
 import { hikersOnTile, isAlone, isSheltered, lineBetween, tileDistance } from './map';
 import { int, pick, roll } from './rng';
 import { changeStat, cureInjuries, shiftStat, statMax } from './stats';
-import { levelLuckSource, thresholdSources } from './thresholds';
+import { levelLuckSource, thresholdSources, traitsOff } from './thresholds';
 import { resourceLimit } from './inventory';
 import { boostSources } from './items/boosts';
 import { shelterSources } from './items/shelters';
@@ -1716,6 +1716,19 @@ export function effectSourcesFor(state: GameState, hiker: Hiker): EffectSource[]
     sources.push({ id: `condition:${c.id}`, kind: 'condition', name: def.name, hooks: def.hooks });
   }
   sources.push(...borrowedConditions(state, hiker));
+  // A plush at Very low Stuffing: its traits are off (56, section 24).
+  if (!traitsOff(hiker)) sources.push(...traitSourcesFor(state, hiker));
+  return sources;
+}
+
+/**
+ * A hiker's trait sources, as they'd be with their traits on: those a
+ * condition hasn't switched off. `effectSourcesFor` leaves them all out for a
+ * plush at Very low Stuffing; this asks what they'd be (to say why an action
+ * of theirs is refused).
+ */
+export function traitSourcesFor(state: GameState, hiker: Hiker): EffectSource[] {
+  const sources: EffectSource[] = [];
   const off = suppressedTraitTypes(hiker);
   for (const slot of hiker.slots) {
     // An unknown id (content removed since the save) is skipped, not fatal.
@@ -1734,6 +1747,18 @@ export function effectSourcesFor(state: GameState, hiker: Hiker): EffectSource[]
 }
 
 /**
+ * Is this an action of the hiker's traits that's refused because they're off
+ * (a plush at Very low Stuffing)? Asks the traits as they'd be on.
+ */
+export function offTraitHas(
+  state: GameState,
+  hiker: Hiker,
+  has: (source: EffectSource) => boolean,
+): boolean {
+  return traitsOff(hiker) && traitSourcesFor(state, hiker).some(has);
+}
+
+/**
  * Does one of this hiker's own traits say yes to a flag? Read from the traits
  * alone, so it can be asked while working out another hiker's sources.
  */
@@ -1742,6 +1767,7 @@ function traitFlag(
   hiker: Hiker,
   flag: 'borrowsPositive' | 'lendsPositive',
 ): boolean {
+  if (traitsOff(hiker)) return false;
   const off = suppressedTraitTypes(hiker);
   const ctx = queryContext(state, hiker);
   return hiker.slots.some((slot) => {
@@ -2962,12 +2988,22 @@ export function sleepsByDay(state: GameState, hiker: Hiker): boolean {
   return effectSourcesFor(state, hiker).some((s) => s.hooks.sleepsByDay?.(ctx));
 }
 
-/** The highest tier a hiker's traits let them craft this type at (0 for none). */
-export function traitCraftTier(state: GameState, hiker: Hiker, type: ItemType): number {
+/**
+ * The highest tier a hiker's traits let them craft this type at (0 for none).
+ * `withTraits`: as it would be with a plush's traits on (Golden Crafter at
+ * Very low Stuffing; 56, section 24), to say why a craft is refused.
+ */
+export function traitCraftTier(
+  state: GameState,
+  hiker: Hiker,
+  type: ItemType,
+  withTraits = false,
+): number {
   const ctx = queryContext(state, hiker);
+  const sources = effectSourcesFor(state, hiker);
+  if (withTraits && traitsOff(hiker)) sources.push(...traitSourcesFor(state, hiker));
   let best = 0;
-  for (const s of effectSourcesFor(state, hiker))
-    best = Math.max(best, s.hooks.craftTier?.(type, ctx) ?? 0);
+  for (const s of sources) best = Math.max(best, s.hooks.craftTier?.(type, ctx) ?? 0);
   return best;
 }
 

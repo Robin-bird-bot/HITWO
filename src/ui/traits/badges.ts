@@ -13,6 +13,8 @@
 import {
   abilitiesFor,
   dailyPickName,
+  traitsOff,
+  traitsOffReason,
   workingTrait,
   type GameState,
   type Hiker,
@@ -73,6 +75,8 @@ export interface BadgeInfo {
   glyph?: ClassId;
   /** A toggle (a rounded square): filled when on, outlined when off. */
   toggle?: { on: boolean; canSwitch: boolean };
+  /** A plush at Very low Stuffing: every trait off, dimmed with a slash (56, section 24). */
+  traitsOff?: true;
 }
 
 const TYPE_WORD = { T: 'Trail', U: 'Utility', M: 'Morale' } as const;
@@ -158,7 +162,7 @@ export function traitBadges(state: GameState, hiker: Hiker, view?: ForecastView)
       };
     }
     const { def, runs } = working;
-    const base: BadgeInfo =
+    let base: BadgeInfo =
       slot.type === 'trail'
         ? trailBase(state, hiker, def.id, i)
         : {
@@ -173,6 +177,17 @@ export function traitBadges(state: GameState, hiker: Hiker, view?: ForecastView)
             state: 'on',
             initials: initials(working.name),
           };
+    // A plush at Very low Stuffing: off, whatever it does (56, section 24).
+    if (traitsOff(hiker)) {
+      base = {
+        ...base,
+        state: 'used',
+        traitsOff: true,
+        status: { text: traitsOffReason(hiker), tone: 'used' },
+      };
+      if (base.toggle) base.toggle = { ...base.toggle, canSwitch: false };
+      return base;
+    }
     // What it is today, for one that changes each morning (Nosework's node, Moody's mood).
     const today = slot.daily?.day === state.day ? slot.daily.pick : undefined;
     if (def.daily && def.daily !== 'trait' && today) {

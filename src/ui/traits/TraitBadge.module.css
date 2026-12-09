@@ -218,6 +218,25 @@
   opacity: 0.65;
 }
 
+/* A plush's traits off at Very low Stuffing (56, section 24): dimmer, with a small slash. */
+.shape[data-traits-off] {
+  opacity: 0.45;
+  filter: saturate(0.4);
+}
+
+.slash {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 70%;
+  height: 2px;
+  border-radius: 1px;
+  background: #e5624a;
+  box-shadow: 0 0 0 1px #1d2220;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  pointer-events: none;
+}
+
 /* An empty slot: a faint outline in the slot's colors. */
 .outline {
   width: 22px;

@@ -4,9 +4,10 @@ import { validateAction } from './applyAction';
 import { moveAllCost, moveCost } from './costs';
 import { makeItem } from './items/make';
 import type { HikerSetup } from './newGame';
+import { effectSourcesFor } from './effects';
 import { changeStat, statMax } from './stats';
 import { END, fixtureGame, fixtureHiker, hiker, place, run, toNight } from './test/fixtures';
-import { thresholdStates } from './thresholds';
+import { thresholdStates, traitsOff } from './thresholds';
 import type { Action, Family, GameState } from './types';
 
 const P = BALANCE.plush;
@@ -122,6 +123,73 @@ describe('Plush limits', () => {
     expect(ash(s).injuries).toBe(1);
     expect(ash(s).stats.energy).toBe(BALANCE.injuries.raiseStatsBelowTo);
     expect(ash(s).stats.appetite).toBe(BALANCE.injuries.raiseStatsBelowTo);
+  });
+});
+
+describe('Very low Stuffing: traits off (56-custom-black-diamond-and-shop.md, section 24)', () => {
+  const traitIds = (s: GameState) =>
+    effectSourcesFor(s, ash(s))
+      .filter((x) => x.kind === 'trait')
+      .map((x) => x.id);
+  const stoic: Action = {
+    type: 'useAbility',
+    hikerId: 'ash',
+    abilityId: 'stoic',
+    choice: 'energy',
+  };
+  const OFF = 'Ash’s Stuffing is too low to use their traits.';
+
+  it(`at ${P.veryLow}: no trait sources, and its trait actions are refused; at ${P.veryLow + 1} they’re back`, () => {
+    const s = withPlush(['stoic', 'mule']);
+    expect(P.veryLow).toBe(5);
+    setStuffing(s, P.veryLow);
+    expect(traitsOff(ash(s))).toBe(true);
+    expect(traitIds(s)).toEqual([]);
+    expect(validateAction(s, stoic)).toBe(OFF);
+    // A human at that Energy keeps theirs.
+    expect(
+      traitsOff({ ...hiker(s, 'birch'), stats: { ...hiker(s, 'birch').stats, energy: 1 } }),
+    ).toBe(false);
+    setStuffing(s, P.veryLow + 1);
+    expect(traitsOff(ash(s))).toBe(false);
+    expect(traitIds(s)).toEqual(['trait:stoic', 'trait:mule']);
+    expect(validateAction(s, stoic)).toBeNull();
+  });
+
+  it(`at ${P.veryLow}: can only sleep`, () => {
+    let s = withPlush(['stoic']);
+    setStuffing(s, P.veryLow);
+    place(s, 'ash', 'L');
+    expect(validateAction(s, { type: 'scavenge', hikerId: 'ash' })).toMatch(/Very low Stuffing/);
+    s = toNight(s);
+    setStuffing(s, P.veryLow);
+    expect(validateAction(s, { type: 'keepWatch', hikerId: 'ash' })).toBeTruthy();
+    expect(validateAction(s, { type: 'sleep', hikerId: 'ash' })).toBeNull();
+  });
+
+  it('the trail log says when it goes floppy, and when it perks back up', () => {
+    let s = withPlush(['stoic']);
+    setStuffing(s, P.veryLow + 1);
+    // Down to 5 (as a cost would; the debug panel's set is an action too).
+    const to5 = { energy: P.veryLow, appetite: P.veryLow };
+    s = run(s, { type: 'debug', op: { kind: 'setStats', hikerId: 'ash', stats: to5 } });
+    expect(stuffing(s)).toBe(P.veryLow);
+    const lines = (st: GameState) =>
+      st.log.filter((e) => e.kind === 'trait' && e.hikerId === 'ash');
+    expect(lines(s).at(-1)).toMatchObject({
+      trait: 'Ash went floppy',
+      text: 'their traits are off until their Stuffing is above 5.',
+    });
+    const before = lines(s).length;
+    const food = makeItem(s, 'pelmeni', { quality: 3 });
+    ash(s).inventory.bag.push(food);
+    const fed = run(s, { type: 'eat', hikerId: 'ash', itemUid: food.uid });
+    expect(stuffing(fed)).toBeGreaterThan(P.veryLow);
+    expect(lines(fed)).toHaveLength(before + 1);
+    expect(lines(fed).at(-1)).toMatchObject({
+      trait: 'Ash perked back up',
+      text: 'their traits are on again.',
+    });
   });
 });
 
