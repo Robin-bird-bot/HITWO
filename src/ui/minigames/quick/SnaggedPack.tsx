@@ -46,6 +46,7 @@ import { useDemoBot, useDemoMode } from '../demo';
 import { PixelScreen } from '../PixelScreen';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
+import { useMinigameColors } from '../useMinigameColor';
 import { useClockTicks, useFrameSounds, type FrameSound } from '../sound';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
@@ -212,6 +213,8 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
   );
   const sceneRef = useRef<HTMLDivElement>(null);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
+  // Each hiker's color this frame, for their square (58, section 19).
+  const colorNow = useMinigameColors(hikers);
   const running = !still && !game.over;
   const demo = useDemoMode();
   useFixedLoop(running, setGame, tick);
@@ -434,7 +437,7 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
               total={1}
               lit={game.turns.done[id] ? 1 : 0}
               label={game.turns.done[id] ? 'untangled' : 'not yet'}
-              color={byId(id).color}
+              color={colorNow[id]}
             />
           )}
         />

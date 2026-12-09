@@ -3,10 +3,12 @@
  * "Hiker tokens"): a circle in their color with their initial, until
  * portraits are drawn into the games. Waiting; current (lifted, with a light
  * ring); safe (a small check); out (grey with a red slash). Scene units.
+ * An animated party color moves (58-hikers-unlocks-and-crafters.md, section 19).
  */
 import type { CSSProperties, PointerEvent } from 'react';
 import type { MinigameHiker } from '../../minigames/types';
 import ui from './gpsUi.module.css';
+import { useMinigameColor } from './useMinigameColor';
 
 export type TokenState = 'waiting' | 'current' | 'safe' | 'out';
 
@@ -25,6 +27,7 @@ export function HikerToken({
   className?: string;
   onPointerDown?(e: PointerEvent<HTMLSpanElement>): void;
 }) {
+  const color = useMinigameColor(hiker);
   return (
     <span
       className={`${ui.token} ${className ?? ''}`}
@@ -33,7 +36,7 @@ export function HikerToken({
       style={{
         width: size,
         height: size,
-        background: hiker.color,
+        background: color,
         fontSize: size * 0.48,
         ...style,
       }}

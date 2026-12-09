@@ -12,7 +12,7 @@
  *   between its lowest and highest at any tier.
  */
 import { CARDS } from '../../content/challenges';
-import { PARTY_COLORS } from '../../content/partyColors';
+import { DEFAULT_PLAYER_COLORS, type PlayerColorId } from '../../content/playerColors';
 import { VERSION_SETTINGS } from '../../content/posters';
 import type { ChallengeDef } from '../../engine/challenges/types';
 import { defaultSettings } from '../../minigames/catalog';
@@ -27,7 +27,7 @@ import {
   type GalleryTile,
   type TileRecord,
 } from '../../minigames/galleryTiles';
-import { minigameHiker } from '../../minigames/hikers';
+import { spotHiker } from '../../minigames/hikers';
 import { POPUPS } from '../../minigames/popups';
 import type { Bar, BarKind } from '../../minigames/popups/types';
 import { posterFor } from '../reveal/posterPath';
@@ -332,14 +332,15 @@ export const MOST_HIKERS = 4;
 
 /**
  * The hikers picked on Who's Playing? (50, section 1.1), as they play: in
- * their spots' colors (the pass's player colors' still shades, 56 section
- * 19.5), as in a run. Up to 4, each once.
+ * their spots' colors (the pass's player colors, in spot order: 56 section
+ * 19.5 and 58 section 19), as in a run, so an animated one moves. Up to 4,
+ * each once.
  */
 export function galleryHikers(
   ids: readonly string[],
-  colors: readonly string[] = PARTY_COLORS,
+  colors: readonly PlayerColorId[] = DEFAULT_PLAYER_COLORS,
 ): MinigameHiker[] {
-  return [...new Set(ids)].slice(0, MOST_HIKERS).map((id, i) => minigameHiker(id, colors[i]));
+  return [...new Set(ids)].slice(0, MOST_HIKERS).map((id, i) => spotHiker(id, i, colors));
 }
 
 /** The settings a tile's page opens with: the tile's, at the tier mode's tier, every slider at its value. */

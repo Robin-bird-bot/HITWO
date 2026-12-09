@@ -11,6 +11,7 @@ import {
   type PixelArt,
   type PixelColors,
 } from './pixelSprites';
+import { useMinigameColor } from '../useMinigameColor';
 
 /** A sprite with its (x, y) where the art's `ox`, `oy` say (top-left for bare rows). */
 export function PixelSprite({
@@ -60,7 +61,7 @@ export function PixelHiker({
   flip = false,
   opacity,
 }: {
-  hiker: Pick<MinigameHiker, 'color'>;
+  hiker: Pick<MinigameHiker, 'color' | 'colorId'>;
   x: number;
   y: number;
   armUp?: boolean;
@@ -68,10 +69,12 @@ export function PixelHiker({
   flip?: boolean;
   opacity?: number;
 }) {
+  // An animated party color moves (58-hikers-unlocks-and-crafters.md, section 19).
+  const color = useMinigameColor(hiker);
   return (
     <PixelSprite
       art={CHUNKY_HIKER[armUp ? 'armUp' : 'armDown']}
-      colors={hikerColors(hiker.color)}
+      colors={hikerColors(color)}
       x={x}
       y={y}
       scale={scale}

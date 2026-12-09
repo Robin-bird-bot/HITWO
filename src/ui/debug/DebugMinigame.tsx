@@ -1,12 +1,12 @@
 /**
  * One minigame on its own, full screen, for checking a game quickly
  * (dev only): `#debug-minigame?game=ropeSwing&tier=2&hikers=3&seed=4`.
- * The hikers are the testing tab's, with made-up packs. `&demo=1`: the game's
- * bot plays it (for stills).
+ * The hikers are the testing tab's, in the four default colors, with made-up
+ * packs. `&demo=1`: the game's bot plays it (for stills).
  */
 import { useState } from 'react';
 import { defaultSettings, MINIGAME_BY_ID } from '../../minigames/catalog';
-import { minigameHiker, testPack } from '../../minigames/hikers';
+import { spotHiker, testPack } from '../../minigames/hikers';
 import type { MinigameResult } from '../../minigames/types';
 import { hashParams } from '../app/useHash';
 import { DemoContext } from '../minigames/demo';
@@ -23,7 +23,8 @@ export function DebugMinigame({ hash }: { hash: string }) {
   const count = Number(p.get('hikers') ?? 3);
   const ids = TEST_HIKERS.slice(0, Math.max(1, Math.min(6, count)));
   const seed = Number(p.get('seed') ?? 1);
-  const hikers = ids.map((h) => ({ ...minigameHiker(h), pack: testPack(seed, h) }));
+  // The four default colors, in order (58, section 19).
+  const hikers = ids.map((h, i) => ({ ...spotHiker(h, i), pack: testPack(seed, h) }));
   // Anything else in the hash is a setting: &skin=rattlesnake, &floor=hot, &animal=bear.
   const extra = Object.fromEntries(
     [...p.entries()].filter(([k]) => !['game', 'tier', 'hikers', 'seed', 'demo'].includes(k)),

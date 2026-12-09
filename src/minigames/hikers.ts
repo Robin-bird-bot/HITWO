@@ -1,10 +1,13 @@
 /**
  * How each hiker looks in a minigame (docs/design/10-minigames.md, "Hikers"):
  * their own color, the same one that rings their portrait, so they're easy
- * to spot on the green screen. A hiker in a run uses their party color;
- * otherwise their own color (palette.ts).
+ * to spot on the green screen. A hiker in a run, the Gallery, the testing
+ * tab and `#debug-minigame` uses their spot's player color
+ * (58-hikers-unlocks-and-crafters.md, section 19: the four default colors in
+ * order where there's no pass); otherwise their own color (palette.ts).
  */
 import { BALANCE } from '../config/balance';
+import { DEFAULT_PLAYER_COLORS, playerColor, type PlayerColorId } from '../content/playerColors';
 import { RESOURCES } from '../content/resources';
 import { ROSTER_BY_ID, voiceOf } from '../content/roster';
 import { ITEMS } from '../content/items';
@@ -18,8 +21,12 @@ const COLORS: Readonly<Record<string, string>> = HIKER_COLORS;
 /** Roster ids that the art names differently. */
 const ART_ID: Readonly<Record<string, string>> = { grandpaWink: 'wink' };
 
-/** A hiker as a minigame draws them. `color`: their party color in a run, when there is one. */
-export function minigameHiker(id: string, color?: string): MinigameHiker {
+/**
+ * A hiker as a minigame draws them. `color`: their party color's still shade
+ * in a run, when there is one; `colorId`: the player color itself (an
+ * animated one moves).
+ */
+export function minigameHiker(id: string, color?: string, colorId?: PlayerColorId): MinigameHiker {
   const roster = ROSTER_BY_ID.get(id);
   const art = ART_ID[id] ?? id;
   // Their voice (36-phase-12b.md, section 10), for the testing tab's hikers.
@@ -28,10 +35,25 @@ export function minigameHiker(id: string, color?: string): MinigameHiker {
     id,
     name: roster?.name.replace(/^Grandpa /, '') ?? id,
     color: color ?? COLORS[art] ?? '#C9C2B2',
+    ...(colorId ? { colorId } : {}),
     art,
     ...(voice ? { voice } : {}),
     ...(roster?.family === 'plush' ? { plush: true as const } : {}),
   };
+}
+
+/**
+ * A hiker in spot `spot`'s player color (58, section 19): its still shade
+ * and the color. Without a pass, the four default colors, in order; a spot
+ * past the four (the testing tab's fifth and sixth) keeps their own color.
+ */
+export function spotHiker(
+  id: string,
+  spot: number,
+  colors: readonly PlayerColorId[] = DEFAULT_PLAYER_COLORS,
+): MinigameHiker {
+  const colorId = colors[spot];
+  return colorId ? minigameHiker(id, playerColor(colorId).shade, colorId) : minigameHiker(id);
 }
 
 /** The art ids that have minigame sprites. */

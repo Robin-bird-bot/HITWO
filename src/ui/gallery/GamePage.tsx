@@ -13,7 +13,7 @@
  *   nothing is saved. Dev mode remembers the page's settings for the tile.
  */
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { PARTY_COLORS } from '../../content/partyColors';
+import { DEFAULT_PLAYER_COLORS, type PlayerColorId } from '../../content/playerColors';
 import { WOODS_MONSTER_KEY, type GalleryTile } from '../../minigames/galleryTiles';
 import type { TestPacks } from '../../minigames/hikers';
 import { POPUPS } from '../../minigames/popups';
@@ -84,7 +84,7 @@ function valueWords(s: Slider, v: number): string {
 export function GamePage({
   tile,
   hikerIds,
-  colors = PARTY_COLORS,
+  colors = DEFAULT_PLAYER_COLORS,
   dev,
   tier,
   picker,
@@ -95,8 +95,8 @@ export function GamePage({
   tile: GalleryTile;
   /** Who's Playing?'s picks, in spot order. */
   hikerIds: readonly string[];
-  /** Each spot's still shade: the pass's player colors (56, section 19.5). */
-  colors?: readonly string[];
+  /** Each spot's player color: the pass's (56, section 19.5; 58, section 19). */
+  colors?: readonly PlayerColorId[];
   dev: boolean;
   /** The tier mode's: the page starts at it. */
   tier: Tier;

@@ -49,6 +49,7 @@ import { coarsePointer } from '../shell/coarse';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
 import { Pad } from '../shell/Pad';
+import { useMinigameColors } from '../useMinigameColor';
 
 const CELL = 12;
 const Y0 = 30;
@@ -207,8 +208,9 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   const [gx, gy] = [Math.round(h.x), Math.round(h.y)];
   const onGrass = groundAt(m, gx, gy) === 'grass';
   const isHidden = hidden(game);
-  const colorOf = (id: string | undefined) =>
-    (id !== undefined ? hikers.find((x) => x.id === id)?.color : undefined) ?? g(9);
+  // Each berry in its hiker's color this frame: an animated party color moves (58, section 19).
+  const colorNow = useMinigameColors(hikers);
+  const colorOf = (id: string | undefined) => (id !== undefined ? colorNow[id] : undefined) ?? g(9);
   const startClock = clockFor(game.tier, game.turns.order.length);
   const word = (id: string) =>
     `${ROW[rowOf(game, id)]} · ${Math.min(pickedBy(game, id), goal(game, id))} OF ${goal(game, id)}`;
