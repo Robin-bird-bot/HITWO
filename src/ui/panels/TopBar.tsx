@@ -620,8 +620,14 @@ export function MenuButton({
   note = 'Your hike is saved after every action.',
   list = 'hike',
   onEndHike,
+  rules,
 }: {
   onTitle(): void;
+  /**
+   * A Custom hike's RULES (56-custom-black-diamond-and-shop.md, section 8):
+   * each rule that differs from Medium, then each twist and helper that's on.
+   */
+  rules?: readonly string[];
   /** Which settings it lists: a hike's shorter list, or all (the packing screen, before the hike). */
   list?: 'hike' | 'all';
   /** Settings → Testing's Minigames only (it's in the run), with the debug tools on. */
@@ -656,6 +662,18 @@ export function MenuButton({
           ignore={[buttonRef]}
           dragId="settings"
         >
+          {rules && rules.length > 0 && (
+            <>
+              <span className={panel.label} data-drag-handle>
+                RULES
+              </span>
+              <ul className={styles.rulesList}>
+                {rules.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </>
+          )}
           <span className={panel.label} data-drag-handle>
             SETTINGS
           </span>

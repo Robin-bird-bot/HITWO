@@ -1,9 +1,31 @@
 /**
  * A level's trail-sign mark (54-difficulty-storm-and-food.md, section 5.2):
- * ● Easy, ■ Medium, ▲ Hard, ◆ Black Diamond, as an SVG shape centered on
- * (x, y) with size `s`.
+ * ● Easy, ■ Medium, ▲ Hard, ◆ Black Diamond, and Custom's small gear
+ * (56-custom-black-diamond-and-shop.md, section 8), as an SVG shape centered
+ * on (x, y) with size `s`.
  */
 import type { DifficultyId } from '../../config/difficulty';
+
+/** A level's mark, or a Custom hike's. */
+export type MarkId = DifficultyId | 'custom';
+
+/** Custom's gear: [8] teeth around a ring with a hole (even-odd), size `s`. */
+function gearPath(x: number, y: number, s: number): string {
+  const teeth = 8;
+  const outer = s * 1.1;
+  const inner = s * 0.8;
+  const pts: string[] = [];
+  for (let i = 0; i < teeth * 4; i++) {
+    const a = (i / (teeth * 4)) * Math.PI * 2 - Math.PI / 2;
+    const r = i % 4 < 2 ? outer : inner;
+    pts.push(`${(x + r * Math.cos(a)).toFixed(2)},${(y + r * Math.sin(a)).toFixed(2)}`);
+  }
+  const hole = s * 0.38;
+  return (
+    `M${pts.join('L')}Z` +
+    `M${x + hole},${y}a${hole},${hole} 0 1 0 ${-2 * hole},0a${hole},${hole} 0 1 0 ${2 * hole},0Z`
+  );
+}
 
 export function MarkShape({
   level,
@@ -14,7 +36,7 @@ export function MarkShape({
   stroke = 'none',
   strokeWidth = 2.5,
 }: {
-  level: DifficultyId;
+  level: MarkId;
   x: number;
   y: number;
   s: number;
@@ -42,6 +64,8 @@ export function MarkShape({
           {...p}
         />
       );
+    case 'custom':
+      return <path d={gearPath(x, y, s)} fillRule="evenodd" {...p} />;
   }
 }
 
@@ -51,7 +75,7 @@ export function LevelMark({
   size,
   fill = '#FFF8EA',
 }: {
-  level: DifficultyId;
+  level: MarkId;
   size: number;
   fill?: string;
 }) {

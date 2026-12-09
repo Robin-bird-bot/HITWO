@@ -243,6 +243,8 @@ import { useAutoPass, useShowPlaced } from '../debug/testingSettings';
 import { InfoboardWindow } from '../infoboard/InfoboardWindow';
 import { InjuryDiamonds } from '../hikers/InjuryDiamonds';
 import { minigameModsOf } from '../../minigames/customMods';
+import { biome } from '../../content/biomes';
+import { rulesLines } from '../custom/customWindow';
 import { LevelRow, PerfectionTrackerWindow } from '../perfection/PerfectionTracker';
 import { trackerOn } from '../../engine/perfection';
 
@@ -684,6 +686,11 @@ export function GameScreen({
   // A Custom hike's Extra Heart and Slower Minigames (56, section 9.7).
   const customRules = state.custom;
   const minigameMods = useMemo(() => minigameModsOf(customRules), [customRules]);
+  // The game menu's RULES (56, section 8).
+  const customRulesLines = useMemo(
+    () => (customRules ? rulesLines(customRules, (id) => biome(id).name) : []),
+    [customRules],
+  );
   const marks: Partial<Record<string, TileMark>> = Object.fromEntries(
     (state.trials ?? []).flatMap((t) => [
       [t.tileId, 'trial' as const],
@@ -2115,6 +2122,7 @@ export function GameScreen({
                       onTitle={onQuit}
                       {...(debugOn ? { testing } : {})}
                       {...(endHikeFromMenu ? { onEndHike: endHikeFromMenu } : {})}
+                      {...(customRules ? { rules: customRulesLines } : {})}
                     />
                     <PartyFrames
                       covered={windowOpen}
@@ -2190,6 +2198,7 @@ export function GameScreen({
                       onTitle={onQuit}
                       {...(debugOn ? { testing } : {})}
                       {...(endHikeFromMenu ? { onEndHike: endHikeFromMenu } : {})}
+                      {...(customRules ? { rules: customRulesLines } : {})}
                     />
                     <PartyFrames
                       covered={windowOpen}

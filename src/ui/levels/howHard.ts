@@ -3,6 +3,7 @@
  * 54-game-text.md, "How Hard?"). Built from the level's settings in
  * difficulty.ts, so the pane changes when they do.
  */
+import type { CustomRules } from '../../engine/custom';
 import { BALANCE } from '../../config/balance';
 import {
   DIFFICULTY,
@@ -19,6 +20,11 @@ import { nth } from '../app/ordinal';
 export interface LevelPick {
   difficulty: DifficultyId;
   length: HikeLength;
+  /**
+   * A Custom hike (56-custom-black-diamond-and-shop.md, section 1): its rules,
+   * and the preset's name when one was loaded. Its level is Medium, the base.
+   */
+  custom?: { rules: CustomRules; preset: string | null };
 }
 
 /** Each level's line under its name. */

@@ -11,6 +11,15 @@
 import { BALANCE } from '../config/balance';
 import type { DifficultyId, HikeLength } from '../config/difficulty';
 import type { GameState } from '../engine';
+import {
+  capsMultiplier,
+  customAbandonedCaps,
+  customCapsOff,
+  customHardness,
+  customSummitCaps,
+  shownHardness,
+  type CustomRules,
+} from '../engine/custom';
 import { blackDiamondScore, trailLength } from '../engine/score';
 
 const G = BALANCE.goldenCaps;
@@ -33,7 +42,13 @@ export type EarnHow =
     }
   /** `share`: of the trail climbed, 0 to 1. */
   | { kind: 'abandoned'; share: number }
-  | { kind: 'blackDiamond'; rows: number; summit: boolean; newBest: boolean };
+  | { kind: 'blackDiamond'; rows: number; summit: boolean; newBest: boolean }
+  /**
+   * A Custom hike (56-custom-black-diamond-and-shop.md, sections 5 and 8):
+   * its hardness as shown, the twists' and helpers' multiplier, and `off`
+   * when a minigame or an item was switched off (no golden caps).
+   */
+  | { kind: 'custom'; hardness: number; times: number; off: boolean; summit: boolean };
 
 export interface Earned extends CapsAmount {
   how: EarnHow;
@@ -51,10 +66,13 @@ export interface EarnInput {
   of: number;
   /** Black Diamond: this try beat the pass's best (or was the first). */
   newBest: boolean;
+  /** A Custom hike's rules: its own payout, at half caps (section 5). */
+  custom?: CustomRules;
 }
 
 /** What a finished hike pays (section 9.1). */
 export function capsEarned(h: EarnInput): Earned {
+  if (h.custom) return customEarned(h, h.custom);
   if (h.level === 'blackDiamond') {
     const b = G.blackDiamond;
     const rows = Math.max(0, Math.round(h.climbed));
@@ -85,6 +103,29 @@ export function capsEarned(h: EarnInput): Earned {
   };
 }
 
+/**
+ * A Custom hike's golden caps (section 5): its own rates at its hardness, the
+ * grade's multiplier, half, and the twists' and helpers' multiplier; an
+ * abandoned one is Standard's share of that, halved. None with a minigame or
+ * an item off, and never prismatic caps (Claude's call in the spec).
+ */
+function customEarned(h: EarnInput, rules: CustomRules): Earned {
+  const off = customCapsOff(rules);
+  const share = h.of > 0 ? Math.max(0, Math.min(1, h.climbed / h.of)) : 0;
+  const times = G.grade[h.grade] ?? G.grade.F ?? 1;
+  return {
+    gold: h.summit ? customSummitCaps(rules, times) : customAbandonedCaps(rules, share),
+    prism: 0,
+    how: {
+      kind: 'custom',
+      hardness: shownHardness(customHardness(rules)),
+      times: Math.round(capsMultiplier(rules) * 100) / 100,
+      off,
+      summit: h.summit,
+    },
+  };
+}
+
 /** The payout's input for a finished hike: its record's level, length and grade, and how far it got. */
 export function earnInputOf(
   state: GameState,
@@ -104,6 +145,7 @@ export function earnInputOf(
     climbed: blackDiamondScore(state).climbed,
     of: trailLength(state),
     newBest: !!hike.blackDiamond?.newBest,
+    ...(state.custom ? { custom: state.custom } : {}),
   };
 }
 
@@ -181,6 +223,18 @@ export function readHow(v: unknown): EarnHow | null {
   }
   if (o.kind === 'abandoned')
     return { kind: 'abandoned', share: Math.max(0, Math.min(1, n(o.share))) };
+  if (o.kind === 'custom') {
+    return {
+      kind: 'custom',
+      hardness: Math.max(
+        BALANCE.custom.hardness.min,
+        Math.min(BALANCE.custom.hardness.max, n(o.hardness)),
+      ),
+      times: n(o.times) > 0 ? n(o.times) : 1,
+      off: o.off === true,
+      summit: o.summit === true,
+    };
+  }
   if (o.kind === 'blackDiamond') {
     return {
       kind: 'blackDiamond',

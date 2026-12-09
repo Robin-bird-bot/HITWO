@@ -14,6 +14,7 @@ import {
   type LoadFailure,
   type LoadResult,
 } from '../../engine';
+import { customHardness, shownHardness } from '../../engine/custom';
 import { runBiomes } from '../../engine/run';
 import { hikeScore } from '../../engine/score';
 import { SLOT_INDEXES, type SlotIndex, type SlotInfo, type TrailPass } from '../../store/passes';
@@ -24,6 +25,7 @@ export type MenuWindow =
   | 'slotsContinue'
   | 'slotsNew'
   | 'howHard'
+  | 'custom'
   | 'settings'
   | 'manage'
   | 'galleryPick'
@@ -36,6 +38,8 @@ export type MenuEvent =
   | 'singleplayer'
   | 'standard'
   | 'howHard'
+  | 'customMode'
+  | 'customHike'
   | 'tutorial'
   | 'settings'
   | 'manage'
@@ -57,7 +61,9 @@ export type MenuEvent =
  * returns to the modes. How Do You Hike?'s Tutorial opens the Tutorials
  * window, whose Back returns to the modes (49, section 9.1). A new hike's
  * slot opens How Hard?, whose Back returns to the slots (54-difficulty-
- * storm-and-food.md, section 5.1).
+ * storm-and-food.md, section 5.1). Custom opens Pick a Trail Slot too, and
+ * its slot opens the Custom Hike window in How Hard?'s place, whose Back
+ * returns to the slots (56-custom-black-diamond-and-shop.md, section 1).
  */
 export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
   switch (event) {
@@ -66,9 +72,12 @@ export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
     case 'singleplayer':
       return 'modes';
     case 'standard':
+    case 'customMode':
       return win === 'modes' ? 'slotsNew' : win;
     case 'howHard':
       return win === 'slotsNew' ? 'howHard' : win;
+    case 'customHike':
+      return win === 'slotsNew' ? 'custom' : win;
     case 'tutorial':
       return win === 'modes' ? 'tutorials' : win;
     case 'settings':
@@ -82,7 +91,7 @@ export function menuStep(win: MenuWindow, event: MenuEvent): MenuWindow {
     case 'pastHikes':
       return win === 'galleryPick' ? 'pastHikes' : win;
     case 'back':
-      return win === 'howHard'
+      return win === 'howHard' || win === 'custom'
         ? 'slotsNew'
         : win === 'slotsNew' || win === 'tutorials'
           ? 'modes'
@@ -149,7 +158,7 @@ export function menuPress(id: MenuButtonId): MenuPress {
   }
 }
 
-/** The modes (section 5.1): Standard and the Tutorial play today (49, section 9.1). */
+/** The modes (section 5.1): Standard, the Tutorial (49, section 9.1) and Custom (56, section 1) play today. */
 export const MODES = [
   {
     id: 'standard',
@@ -175,8 +184,8 @@ export const MODES = [
     id: 'custom',
     name: 'Custom',
     color: '#53636F',
-    line: 'Change the rules: party size, biomes, weather and more.',
-    soon: true,
+    // 56-game-text.md, "How Do You Hike?".
+    line: 'Change the rules: biomes, challenges, weather, minigames, items and more.',
   },
   {
     id: 'challenges',
@@ -381,6 +390,19 @@ export const GALLERY_CHOICES = [
     color: '#B5533C',
   },
 ] as const;
+
+/**
+ * A Custom hike's hardness as its slot shows it (56, section 8): from the
+ * slot's info, else from its game; null for a Standard hike.
+ */
+export function slotHardness(view: Pick<SlotView, 'info' | 'state'>): number | null {
+  if (view.info?.mode === 'custom' && view.info.hardness !== undefined) return view.info.hardness;
+  const rules = view.state?.custom;
+  return rules ? shownHardness(customHardness(rules)) : null;
+}
+
+/** A Custom hike's trail-slot tag (56-game-text.md, "During and after"): `CUSTOM · HARDNESS 1.4`. */
+export const customTag = (hardness: number): string => `CUSTOM · HARDNESS ${hardness.toFixed(1)}`;
 
 /**
  * A slot's level tag (54-game-text.md, "Pick a Trail Slot"): `EASY`,

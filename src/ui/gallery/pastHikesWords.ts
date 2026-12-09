@@ -25,13 +25,23 @@ export const pastResult = (h: PastHike): string => (h.summit ? 'SUMMIT REACHED' 
  * (54-game-text.md, "Past Hikes' line").
  */
 export function pastLine(h: PastHike): string {
-  const parts = [h.difficulty.toUpperCase()];
+  // A Custom hike's chip says its level (56, section 8).
+  const parts = h.custom ? [] : [h.difficulty.toUpperCase()];
   if (h.fullLength) parts.push('FULL');
   // An older device record doesn't know its days.
   if (!h.older) parts.push(`${h.day} DAY${h.day === 1 ? '' : 'S'}`);
   const names = h.biomes.slice(0, Math.max(1, h.reached)).map((b) => biome(b).name);
   if (names.length) parts.push(names.join(' → '));
   return parts.join(' · ');
+}
+
+/**
+ * A Custom hike's chip in place of the level's mark (56-game-text.md, "During
+ * and after"): `CUSTOM 1.4`, and the preset's name if one was loaded.
+ */
+export function pastCustom(h: PastHike): { chip: string; preset: string | null } | null {
+  if (!h.custom) return null;
+  return { chip: `CUSTOM ${h.custom.hardness.toFixed(1)}`, preset: h.custom.preset ?? null };
 }
 
 /** The board's subtitle: "{PEAK} · DAY {n} · {DATE}" (only the date on an older record). */

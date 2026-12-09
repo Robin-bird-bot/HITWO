@@ -30,6 +30,7 @@ import {
   type LoadResult,
   summitReached,
 } from '../engine';
+import { customHardness, readCustomRules, shownHardness, type CustomRules } from '../engine/custom';
 import { runBiomes } from '../engine/run';
 import { CLASS_IDS, type ClassId } from '../engine/types';
 import {
@@ -39,6 +40,7 @@ import {
   type BlackDiamondScore,
 } from '../engine/score';
 import { AUTOSAVE_KEY, loadAutosave, type StorageLike } from './autosave';
+import { keptRules } from './customKept';
 import { capsEarned, earnCaps, earnInputOf, readCaps } from './goldenCaps';
 import {
   addPastHike,
@@ -76,8 +78,10 @@ export const SLOT_INDEXES: readonly SlotIndex[] = [0, 1, 2];
 export type { PatchId };
 
 export interface SlotInfo {
-  /** More modes later. */
-  mode: 'standard';
+  /** Standard, or a Custom hike (56-custom-black-diamond-and-shop.md, section 8). */
+  mode: 'standard' | 'custom';
+  /** A Custom hike's hardness as shown (one decimal): the slot's `CUSTOM · HARDNESS 1.4`. */
+  hardness?: number;
   /** The hike's level (54, section 5.5). */
   difficulty: DifficultyId;
   /** 2 biomes or 3 (missing on older slots: full). */
@@ -180,6 +184,20 @@ export interface PassRecord {
    * read as none, then get their finished slots back (`backfillPastHikes`).
    */
   pastHikes: PastHike[];
+  /**
+   * Custom's presets (56-custom-black-diamond-and-shop.md, section 6): up
+   * to `BALANCE.custom.presetsMax` named setups. Passes from before Custom
+   * have none.
+   */
+  customPresets: CustomPreset[];
+  /** The last Custom setup started: the Custom Hike window opens on it (section 6). */
+  lastCustom: CustomRules | null;
+}
+
+/** A named Custom setup (56, section 6). */
+export interface CustomPreset {
+  name: string;
+  rules: CustomRules;
 }
 
 export type Slots = [SlotInfo | null, SlotInfo | null, SlotInfo | null];
@@ -340,8 +358,18 @@ const PATCH_IDS = PATCHES.map((p) => p.id) as readonly string[];
 
 function slotInfoFrom(v: unknown): SlotInfo | null {
   if (!isRecord(v)) return null;
+  const custom = v.mode === 'custom';
   return {
-    mode: 'standard',
+    mode: custom ? 'custom' : 'standard',
+    // Hardness runs from below Easy to past Black Diamond; none kept: the slot works it out.
+    ...(custom && typeof v.hardness === 'number' && Number.isFinite(v.hardness)
+      ? {
+          hardness: Math.max(
+            BALANCE.custom.hardness.min,
+            Math.min(BALANCE.custom.hardness.max, v.hardness),
+          ),
+        }
+      : {}),
     difficulty: readDifficulty(v.difficulty),
     ...(v.length === 'normal' || v.length === 'full' ? { length: v.length } : {}),
     started: str(v.started) ?? new Date(0).toISOString(),
@@ -387,7 +415,8 @@ export function betterBest(best: Best | null | undefined, average: number, lette
 export function bestByOf(hikes: readonly PastHike[]): BestBy {
   const out: BestBy = {};
   for (const h of hikes) {
-    if (h.blackDiamond) continue;
+    // Black Diamond keeps its own record, and Custom hikes aren't Standard's bests (56, section 8).
+    if (h.blackDiamond || h.custom) continue;
     const by = out[h.level] ?? {};
     by[h.length] = betterBest(by[h.length], h.card.average, h.card.overall);
     out[h.level] = by;
@@ -398,7 +427,7 @@ export function bestByOf(hikes: readonly PastHike[]): BestBy {
 /** Summits by level, from Past Hikes (a pass from before levels). */
 export function summitsByOf(hikes: readonly PastHike[]): Partial<Record<DifficultyId, number>> {
   const out: Partial<Record<DifficultyId, number>> = {};
-  for (const h of hikes) if (h.summit) out[h.level] = (out[h.level] ?? 0) + 1;
+  for (const h of hikes) if (h.summit && !h.custom) out[h.level] = (out[h.level] ?? 0) + 1;
   return out;
 }
 
@@ -687,6 +716,9 @@ export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPas
               : [],
           }
         : blackDiamondOf(pastHikes)),
+      // Passes from before Custom have no presets and no last setup (56, section 25).
+      customPresets: readCustomPresets(r.customPresets),
+      lastCustom: readLastCustom(r.lastCustom),
     },
     caps: readCaps(v.caps),
     patches: Array.isArray(v.patches)
@@ -800,6 +832,8 @@ const freshRecord = (): PassRecord => ({
   bestBlackDiamond: null,
   blackDiamondTries: 0,
   blackDiamondEnds: [],
+  customPresets: [],
+  lastCustom: null,
 });
 
 export type PassResult =
@@ -933,7 +967,8 @@ export function writeSlotText(
 
 /** A new hike's slot info. */
 export const slotInfoFor = (state: GameState, started: string): SlotInfo => ({
-  mode: 'standard',
+  mode: state.custom ? 'custom' : 'standard',
+  ...(state.custom ? { hardness: shownHardness(customHardness(state.custom)) } : {}),
   difficulty: state.difficulty ?? 'medium',
   length: state.length,
   started,
@@ -1003,19 +1038,24 @@ export function recordEnd(
   const r = pass.record;
   // Black Diamond keeps its own record and leaves the letter bests alone (54, section 7.4).
   const bd = level === 'blackDiamond' ? blackDiamondScore(state) : null;
+  // A Custom hike counts as a hike, a finish and a summit, and in biomes and
+  // met games, but the bests and summits by level are Standard's, and only
+  // Standard hikes open levels (56, section 8).
+  const custom = !!state.custom;
   const score = hikeScore(state);
-  const best = bd ? r.best : betterBest(r.best, score.average, score.overall);
+  const best = bd || custom ? r.best : betterBest(r.best, score.average, score.overall);
   // By level and length too (54, section 3.2).
   const by = r.bestBy[level] ?? {};
-  const bestBy: BestBy = bd
-    ? r.bestBy
-    : {
-        ...r.bestBy,
-        [level]: {
-          ...by,
-          [state.length]: betterBest(by[state.length], score.average, score.overall),
-        },
-      };
+  const bestBy: BestBy =
+    bd || custom
+      ? r.bestBy
+      : {
+          ...r.bestBy,
+          [level]: {
+            ...by,
+            [state.length]: betterBest(by[state.length], score.average, score.overall),
+          },
+        };
   // Only the new trail's tries count for the record (56, section 17.2); an older try still ends.
   const blackDiamond =
     bd && newBlackDiamondTrail(state)
@@ -1027,9 +1067,10 @@ export function recordEnd(
       : {};
   // Endless reached the summit before it went on (56, section 15.1).
   const summit = summitReached(state);
-  const summitsBy = summit
-    ? { ...pass.record.summitsBy, [level]: (pass.record.summitsBy[level] ?? 0) + 1 }
-    : pass.record.summitsBy;
+  const summitsBy =
+    summit && !custom
+      ? { ...pass.record.summitsBy, [level]: (pass.record.summitsBy[level] ?? 0) + 1 }
+      : pass.record.summitsBy;
   const biomes = [...pass.record.biomes];
   for (const b of biomesReached(state)) if (!biomes.includes(b)) biomes.push(b);
   const hike = pastHikeOf(state, now, r.bestBlackDiamond);
@@ -1169,6 +1210,92 @@ export function setLastLevel(
   const lastLength = DIFFICULTY[difficulty].lengths.includes('normal') ? length : r.lastLength;
   if (r.lastDifficulty === difficulty && r.lastLength === lastLength) return pass;
   return { ...pass, record: { ...r, lastDifficulty: difficulty, lastLength } };
+}
+
+// ------------------------------------------------------------ Custom's presets
+
+const CU = BALANCE.custom;
+
+/** A preset's name as it's kept: trimmed, inner runs of spaces made one, at most `presetNameMax`. */
+export const presetName = (name: string): string => cleanName(name).slice(0, CU.presetNameMax);
+
+/** The last setup started, read leniently; games and items the game no longer has dropped. */
+export function readLastCustom(v: unknown): CustomRules | null {
+  const rules = readCustomRules(v);
+  return rules && keptRules(rules);
+}
+
+/**
+ * Kept presets, read leniently: each with a name and rules, up to the most;
+ * games and items the game no longer has dropped from them.
+ */
+export function readCustomPresets(v: unknown): CustomPreset[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .flatMap((p): CustomPreset[] => {
+      if (!isRecord(p)) return [];
+      const name = typeof p.name === 'string' ? presetName(p.name) : '';
+      const rules = readCustomRules(p.rules);
+      return name && rules ? [{ name, rules: keptRules(rules) }] : [];
+    })
+    .slice(0, CU.presetsMax);
+}
+
+/** The name a new preset starts with: "Custom {n}", the first not taken. */
+export function nextPresetName(pass: TrailPass): string {
+  const taken = new Set(pass.record.customPresets.map((p) => p.name));
+  for (let n = pass.record.customPresets.length + 1; ; n++) {
+    if (!taken.has(`Custom ${n}`)) return `Custom ${n}`;
+  }
+}
+
+const withPresets = (pass: TrailPass, customPresets: CustomPreset[]): TrailPass => ({
+  ...pass,
+  record: { ...pass.record, customPresets },
+});
+
+/** SAVE AS PRESET (section 6): a new preset at the end. The same pass at the limit or with no name. */
+export function addCustomPreset(pass: TrailPass, name: string, rules: CustomRules): TrailPass {
+  const kept = presetName(name);
+  const list = pass.record.customPresets;
+  if (!kept || list.length >= CU.presetsMax) return pass;
+  return withPresets(pass, [...list, { name: kept, rules }]);
+}
+
+/** A loaded preset's SAVE: its rules written over. */
+export function saveCustomPreset(pass: TrailPass, index: number, rules: CustomRules): TrailPass {
+  const list = pass.record.customPresets;
+  if (!list[index]) return pass;
+  return withPresets(
+    pass,
+    list.map((p, i) => (i === index ? { ...p, rules } : p)),
+  );
+}
+
+/** A preset's RENAME. The same pass with no name. */
+export function renameCustomPreset(pass: TrailPass, index: number, name: string): TrailPass {
+  const kept = presetName(name);
+  const list = pass.record.customPresets;
+  if (!kept || !list[index]) return pass;
+  return withPresets(
+    pass,
+    list.map((p, i) => (i === index ? { ...p, name: kept } : p)),
+  );
+}
+
+/** A preset's DELETE (after its confirm). */
+export function deleteCustomPreset(pass: TrailPass, index: number): TrailPass {
+  const list = pass.record.customPresets;
+  if (!list[index]) return pass;
+  return withPresets(
+    pass,
+    list.filter((_, i) => i !== index),
+  );
+}
+
+/** A Custom hike's START: the pass remembers the setup, and the window opens on it next time. */
+export function setLastCustom(pass: TrailPass, rules: CustomRules): TrailPass {
+  return { ...pass, record: { ...pass.record, lastCustom: rules } };
 }
 
 /** A tutorial lesson was finished on this pass (49, section 9.1). The same pass when it had been. */

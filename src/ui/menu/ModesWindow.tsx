@@ -1,8 +1,9 @@
 /**
  * How Do You Hike? (46-menu-and-trail-passes.md, section 5.1): the five
- * modes, no difficulties. Standard opens Pick a Trail Slot for a new hike,
- * Tutorial opens the Tutorials window (49, section 9.1), and the rest shake
- * and say COMING SOON.
+ * modes, no difficulties. Standard and Custom (56-custom-black-diamond-and-
+ * shop.md, section 1) open Pick a Trail Slot for a new hike, Tutorial opens
+ * the Tutorials window (49, section 9.1), and the rest shake and say COMING
+ * SOON.
  */
 import { useRef, useState, type CSSProperties } from 'react';
 import { ParchWindow } from '../parchment/ParchWindow';
@@ -15,11 +16,13 @@ export function ModesWindow({
   passName,
   onStandard,
   onTutorial,
+  onCustom,
   onClose,
 }: {
   passName: string;
   onStandard(): void;
   onTutorial(): void;
+  onCustom(): void;
   onClose(): void;
 }) {
   const [shake, setShake] = useState<{ id: string; n: number } | null>(null);
@@ -49,6 +52,7 @@ export function ModesWindow({
               onClick={() => {
                 if (!isSoon) {
                   if (m.id === 'tutorial') onTutorial();
+                  else if (m.id === 'custom') onCustom();
                   else onStandard();
                   return;
                 }

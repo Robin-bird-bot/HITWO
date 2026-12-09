@@ -17,6 +17,7 @@ import { ITEMS } from '../../content/items';
 import { RESOURCE_BY_ID } from '../../content/resources';
 import { ASSETS } from '../../config/assets';
 import type { HikerSetup } from '../../engine';
+import type { CustomRules } from '../../engine/custom';
 import {
   FORCE_BUNDLES,
   FORCE_ITEMS,
@@ -84,11 +85,14 @@ export function PackingScreen({
   onDone,
   look: fixedLook,
   levelKit,
+  custom,
 }: {
   seed: number;
   hikers: readonly HikerSetup[];
   /** The hike's level packing (54, section 2): Easy +1 item, Black Diamond at most 3. */
   levelKit?: KitPicks;
+  /** A Custom hike's rules: Heavy and Bigger Packs change the bags (56, section 9.7). */
+  custom?: CustomRules | undefined;
   onBack(): void;
   onTitle(): void;
   onDone(packed: Packed[]): void;
@@ -100,7 +104,7 @@ export function PackingScreen({
   const skin = SKINS[look];
   // The TrailMate machine hums (36-phase-12b.md, section 3; Claude's idea).
   useTmHum(look === 'trailmate');
-  const [seats] = useState(() => seatsFor(seed, hikers));
+  const [seats] = useState(() => seatsFor(seed, hikers, custom));
   const fit = useStage();
   const reduced = useReducedMotion();
   const muted = useMuted();
