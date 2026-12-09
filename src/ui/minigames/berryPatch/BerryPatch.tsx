@@ -3,8 +3,12 @@
  * 13; mock-up `docs/mockups/dec7/berry-patch.png`): a hedge maze from above.
  * Round hedge bushes with berries peeking out, the dirt path with white
  * berries along it, tall grass, the creek and its log bridge, the hollow-log
- * den in the middle, honey pots, and four bears each drawn its own way. The
- * BASKET meter fills toward the goal.
+ * den in the middle, honey pots, and four bears each drawn its own way.
+ *
+ * Dec 8 (57-minigame-changes.md, section 4; mock-up
+ * `docs/mockups/dec8/berry-patch-colors.png`): each berry in its hiker's
+ * color, the party's clock on top (`TIME 1:24`, its bar emptying), and each
+ * hiker's count in their row (`NOW · 9 OF 14`).
  *
  * Arrows or WASD walk (held); E or Space drops the honey. On a phone: the
  * pad and an E button.
@@ -12,23 +16,30 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { berryPatchBot, type BerryMove } from '../../../minigames/berryPatch/bot';
 import {
+  clockFor,
+  clockText,
   dropHoney,
   goal,
   hidden,
   newBerryPatch,
   optionsFrom,
+  pickedBy,
   posOf,
   result,
+  rowOf,
   steer,
   tick,
+  timeUp,
   type Bear,
   type BearKind,
   type BerryPatchState,
+  type BerryRow,
   type Dir,
 } from '../../../minigames/berryPatch/logic';
+import { BALANCE } from '../../../config/balance';
 import { groundAt, xOf, yOf, type Maze } from '../../../minigames/berryPatch/mazes';
-import { g, RED } from '../../../minigames/greens';
-import { current, playing, turnWord } from '../../../minigames/quick/turns';
+import { g } from '../../../minigames/greens';
+import { current, playing } from '../../../minigames/quick/turns';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { useDemoBot, useDemoMode } from '../demo';
 import type { PuzzleRunProps } from '../puzzleProps';
@@ -48,17 +59,33 @@ const Y0 = 30;
  */
 const PHONE_FIT = 'translate(61.8 5.4) scale(0.82)';
 
-/** 53-game-text.md, "Berry Patch". */
+/** 53-game-text.md, "Berry Patch"; Dec 8: 56-game-text.md, Part E. */
 const WORDS = {
   name: 'BERRY PATCH',
-  meter: 'BASKET',
-  hint: 'ARROWS OR WASD · E DROPS THE HONEY · HIDE IN TALL GRASS',
+  time: (sec: number) => `TIME ${clockText(sec)}`,
+  hint: 'ARROWS OR WASD · PICK YOUR COLOR · E DROPS THE HONEY · STAND STILL IN TALL GRASS',
   nom: 'NOM',
-  // From the Dec 5 game.
+  full: 'BASKET FULL!',
   caught: 'CAUGHT!',
+  timeUp: "TIME'S UP!",
   won: 'THE PATCH IS PICKED!',
+  // From the Dec 5 game: everyone caught.
   lost: 'THE BEARS GOT EVERYONE',
 };
+
+/** Each hiker's row: how their part stands, and their count. */
+const ROW: Readonly<Record<BerryRow, string>> = {
+  now: 'NOW',
+  waiting: 'WAITING',
+  passed: 'PASSED',
+  caught: 'CAUGHT',
+  outOfTime: 'OUT OF TIME',
+};
+
+/** A banner shows this long after a hiker's go ends. */
+const BANNER_SEC = 1.2;
+
+const BP = BALANCE.minigames.berryPatch;
 
 const KEY_DIR: Readonly<Record<string, Dir>> = {
   ArrowUp: 0,
@@ -133,9 +160,18 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
     else setGame((s) => steer(s, a === 'stop' ? null : a));
   });
 
+  const pickedNow = Object.values(game.picked).reduce((a, b) => a + b, 0);
   useEffect(() => {
-    if (game.picked > 0) mgSfx('mg.point', { volume: 0.35 });
-  }, [game.picked]);
+    if (pickedNow > 0) mgSfx('mg.point', { volume: 0.35 });
+  }, [pickedNow]);
+  const passedCount = game.passed.length;
+  useEffect(() => {
+    if (passedCount > 0) mgSfx('mg.hikerPassed');
+  }, [passedCount]);
+  const outOfTime = timeUp(game);
+  useEffect(() => {
+    if (outOfTime) mgSfx('mg.timeUp');
+  }, [outOfTime]);
   const carrying = game.carrying >= 0;
   useEffect(() => {
     if (carrying) mgSfx('mg.heartGained');
@@ -152,10 +188,13 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   const caught = game.caught.length;
   useEffect(() => {
     if (caught > 0) mgSfx('bear.roar');
-    // The next hiker starts over: a way still held keeps walking.
-    const way = held.current.at(-1);
-    if (caught > 0 && way !== undefined) setGame((s) => steer(s, way));
   }, [caught]);
+  // After a go ends (caught or a full basket) the next hiker starts over: a way still held keeps walking.
+  const goes = caught + passedCount;
+  useEffect(() => {
+    const way = held.current.at(-1);
+    if (goes > 0 && way !== undefined) setGame((s) => steer(s, way));
+  }, [goes]);
 
   const m = game.maze;
   const X0 = 160 - (m.cols * CELL) / 2;
@@ -168,6 +207,25 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   const [gx, gy] = [Math.round(h.x), Math.round(h.y)];
   const onGrass = groundAt(m, gx, gy) === 'grass';
   const isHidden = hidden(game);
+  const colorOf = (id: string | undefined) =>
+    (id !== undefined ? hikers.find((x) => x.id === id)?.color : undefined) ?? g(9);
+  const startClock = clockFor(game.tier, game.turns.order.length);
+  const word = (id: string) =>
+    `${ROW[rowOf(game, id)]} · ${Math.min(pickedBy(game, id), goal(game, id))} OF ${goal(game, id)}`;
+  // A go that just ended (CAUGHT!, BASKET FULL!), then the hand-off; at the end, how it went.
+  const recent = (at: number) => game.time - at < BANNER_SEC;
+  const justEnded = recent(game.caughtAt)
+    ? WORDS.caught
+    : recent(game.passedAt)
+      ? WORDS.full
+      : null;
+  const banner = game.won
+    ? WORDS.won
+    : timeUp(game)
+      ? WORDS.timeUp
+      : game.over && game.passed.length === 0
+        ? WORDS.lost
+        : (justEnded ?? (!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null));
   const pad = (label: string, d: Dir, x: number, y: number) => (
     <Pad
       key={label}
@@ -185,17 +243,15 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
       still={still}
       name={WORDS.name}
       tier={game.tier}
-      meter={{ label: WORDS.meter, value: Math.min(1, game.picked / Math.max(1, goal(game))) }}
+      meter={{
+        label: WORDS.time(game.clock),
+        value: game.clock / Math.max(1, startClock),
+        live: running,
+      }}
       hint={WORDS.hint}
-      banner={
-        game.time - game.caughtAt < 1.2 && !game.over
-          ? WORDS.caught
-          : !game.over && who && !playing(game.turns)
-            ? `${name}, YOUR TURN`
-            : null
-      }
+      banner={banner}
       hikers={hikers}
-      word={(id) => turnWord(game.turns, id)}
+      word={word}
       active={game.over ? undefined : who}
       overlay={
         phone && running && !demo ? (
@@ -219,9 +275,9 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
               key={k}
               cx={X0 + (xOf(m, k) + 0.5) * CELL}
               cy={Y0 + (yOf(m, k) + 0.5) * CELL}
-              r={1.7}
-              fill={g(9)}
-              stroke={g(2)}
+              r={BP.berryR}
+              fill={colorOf(game.owner.get(k))}
+              stroke={g(1)}
               strokeWidth={0.6}
             />
           ))}
@@ -259,18 +315,6 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
           )}
           <NomBubbles game={game} x0={X0} />
         </g>
-        {game.over && (
-          <text
-            x={160}
-            y={Y0 + m.rows * CELL + 14}
-            fontSize={7}
-            textAnchor="middle"
-            fill={game.won ? g(1) : RED}
-            fontFamily="var(--font-pixel)"
-          >
-            {game.won ? WORDS.won : WORDS.lost}
-          </text>
-        )}
       </Scene>
     </GameShell>
   );

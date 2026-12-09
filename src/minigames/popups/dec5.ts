@@ -15,8 +15,9 @@ import { atOnceFor, chefAt, holdsAt, missesFor, shiftSecFor } from '../cocoaCoun
 import {
   BEAR_KINDS,
   bearsIn,
+  clockFor,
+  clockText,
   optionsFrom as berryOptions,
-  type BearKind,
 } from '../berryPatch/logic';
 import { category, prepNumber, res } from '../prepare';
 import {
@@ -42,7 +43,7 @@ import {
   WASD,
 } from './common';
 import type { GamePopup, IfFail } from './types';
-import type { MinigameSettings, Tier } from '../types';
+import { TIERS, type MinigameSettings, type Tier } from '../types';
 
 const MG = BALANCE.minigames;
 
@@ -211,33 +212,32 @@ export const CAMPFIRE_SING_ALONG_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Berry Patch (rebuilt: 53-dec-7-fixes-games-and-dodge-weather.md, section 13; 53-game-text.md) ──
+// ── Berry Patch (rebuilt: 53-dec-7-fixes-games-and-dodge-weather.md, section 13; 53-game-text.md;
+// Dec 8: 57-minigame-changes.md, section 4, and 56-game-text.md, Part E) ──
 
 const BP = MG.berryPatch;
 
-/** One rule line a bear in play (53-game-text.md, `game:berryPatch:bears`), and the tier that brings it. */
-const BEAR_LINES: Readonly<Record<BearKind, { text: string; tier: Tier }>> = {
-  big: { text: 'The big bear comes straight for you.', tier: 1 },
-  cub: { text: 'The cub tries to cut you off.', tier: 2 },
-  grizzly: { text: 'The grizzly guards his corner.', tier: 3 },
-  black: { text: 'The black bear eats the berries.', tier: 4 },
-};
+/** The tier that brings the black bear (Tier IV: `BEAR_KINDS`' fourth). */
+const BLACK_TIER: Tier = TIERS.find((t) => bearsIn({ tier: t }).includes('black')) ?? 5;
 
 export const BERRY_PATCH_POPUP: GamePopup = {
-  // The words doc's text; what costs you (getting caught) in red.
+  // The words doc's text, its bold (your own color) in red.
   howToPlay: () =>
     phrases(
-      'Fill the basket with berries **before the bears catch you.** Each bear has its own ways. Pick up a honey pot and drop it to lure bears away, and stand still in tall grass to hide.',
+      'Pick **your own color** of berries before the bears catch you, and before the clock runs out. Each bear has its own ways. Pick up a honey pot and drop it to lure bears away. Stand still in tall grass and the bears walk right past you.',
     ),
+  // Part E's three lines; the bears' own ways are in How to play ("Each bear has its own ways").
   rules: (s) => {
     const o = berryOptions(s);
-    // Tagged with the tier that brings a bear, unless the testing tab picked the bears.
+    const share = Math.round(BP.tiers[o.tier].need * 100);
+    const sec = clockFor(o.tier, hikerCount(s));
+    // Tagged with the tier that brings the black bear, unless the testing tab picked the bears.
     const byTier = o.bears === undefined && !o.only;
     return rulesOf(
-      ...bearsIn(o).map((kind) => {
-        const { text, tier } = BEAR_LINES[kind];
-        return line(text, byTier && tier > 1 ? fromTier(tier) : undefined);
-      }),
+      line(`Each hiker needs ${share}% of their berries.`),
+      line(`One clock for everyone: ${sec} seconds. A slow hiker leaves less for the rest.`),
+      bearsIn(o).includes('black') &&
+        line('The black bear eats only spare berries.', byTier ? fromTier(BLACK_TIER) : undefined),
     );
   },
   controls: [
@@ -245,10 +245,15 @@ export const BERRY_PATCH_POPUP: GamePopup = {
     { action: 'DROP HONEY', inputs: [...key('E'), OR, ...key('SPACE')] },
   ],
   chips: (s) => {
-    const n = bearsIn(berryOptions(s)).length;
-    return ['ONE AT A TIME', `${n} BEAR${n === 1 ? '' : 'S'}`];
+    const o = berryOptions(s);
+    const n = bearsIn(o).length;
+    return [
+      'ONE AT A TIME',
+      `${n} BEAR${n === 1 ? '' : 'S'}`,
+      `${clockText(clockFor(o.tier, hikerCount(s)))} FOR THE PARTY`,
+    ];
   },
-  ifFail: [{ who: 'each', label: 'Caught:', value: 'fails' }],
+  ifFail: [{ who: 'each', label: 'Caught, or out of time:', value: 'fails' }],
   bars: (s) => {
     const o = berryOptions(s);
     const n = bearsIn(o).length;

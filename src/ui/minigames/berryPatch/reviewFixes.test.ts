@@ -11,7 +11,9 @@ import source from './BerryPatch.tsx?raw';
 describe('53 §13: Berry Patch after the review', () => {
   it('forgets held keys when the window loses focus, and keeps walking a held way after a catch', () => {
     expect(source).toContain("window.addEventListener('blur', blur)");
-    expect(source).toContain('if (caught > 0 && way !== undefined) setGame((s) => steer(s, way));');
+    // Dec 8 (57 §4): after any go ends, a catch or a full basket.
+    expect(source).toContain('const goes = caught + passedCount;');
+    expect(source).toContain('if (goes > 0 && way !== undefined) setGame((s) => steer(s, way));');
   });
 
   it('on a phone, the maze shrinks to the right and the Pad sits beside it', () => {
@@ -44,5 +46,52 @@ describe('53 §13: Berry Patch after the review', () => {
     const bear = bars.find((b) => b.id === 'bears')!;
     expect(bear.base).toBe(3);
     expect(bear.value).toBe(1);
+  });
+});
+
+describe('57 §4: Berry Patch on screen', () => {
+  it('berries in their hiker’s color at radius [2.1], the clock on top, the rows and the banners', () => {
+    expect(source).toContain('r={BP.berryR}');
+    expect(source).toContain('fill={colorOf(game.owner.get(k))}');
+    expect(source).toContain('time: (sec: number) => `TIME ${clockText(sec)}`');
+    expect(source).toContain(
+      "hint: 'ARROWS OR WASD · PICK YOUR COLOR · E DROPS THE HONEY · STAND STILL IN TALL GRASS'",
+    );
+    for (const w of ["'BASKET FULL!'", "'CAUGHT!'", '"TIME\'S UP!"', "'THE PATCH IS PICKED!'"])
+      expect(source).toContain(w);
+    for (const w of ["'NOW'", "'WAITING'", "'PASSED'", "'CAUGHT'", "'OUT OF TIME'"])
+      expect(source).toContain(w);
+    expect(source).toContain(
+      '`${ROW[rowOf(game, id)]} · ${Math.min(pickedBy(game, id), goal(game, id))} OF ${goal(game, id)}`',
+    );
+  });
+
+  it('the pop-up: the text, the rules, the chips and If you fail', () => {
+    const s = { tier: 4, hikers: ['a', 'b', 'c'] };
+    const how = BERRY_PATCH_POPUP.howToPlay(s);
+    expect(how.map((p) => p.text).join('')).toBe(
+      'Pick your own color of berries before the bears catch you, and before the clock runs out. Each bear has its own ways. Pick up a honey pot and drop it to lure bears away. Stand still in tall grass and the bears walk right past you.',
+    );
+    expect(how.filter((p) => p.red).map((p) => p.text)).toEqual(['your own color']);
+    const rules = BERRY_PATCH_POPUP.rules(s).map((r) => [
+      r.text.map((p) => p.text).join(''),
+      r.when,
+    ]);
+    expect(rules).toEqual([
+      ['Each hiker needs 90% of their berries.', undefined],
+      ['One clock for everyone: 150 seconds. A slow hiker leaves less for the rest.', undefined],
+      ['The black bear eats only spare berries.', 'TIER IV AND UP'],
+    ]);
+    // No black bear before Tier IV.
+    expect(BERRY_PATCH_POPUP.rules({ tier: 1, hikers: ['a'] })).toHaveLength(2);
+    expect(BERRY_PATCH_POPUP.chips(s)).toEqual(['ONE AT A TIME', '4 BEARS', '2:30 FOR THE PARTY']);
+    expect(BERRY_PATCH_POPUP.chips({ tier: 1, hikers: ['a', 'b'] })).toEqual([
+      'ONE AT A TIME',
+      '1 BEAR',
+      '1:30 FOR THE PARTY',
+    ]);
+    expect(BERRY_PATCH_POPUP.ifFail).toEqual([
+      { who: 'each', label: 'Caught, or out of time:', value: 'fails' },
+    ]);
   });
 });

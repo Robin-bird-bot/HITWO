@@ -2246,14 +2246,14 @@ export const CAMPFIRE_SING_ALONG: MinigameInfo = {
   settings: [TIER, HIKERS],
 };
 
-/** BerryPatch (48-hikers-games-and-gallery.md, section 9; rebuilt in 53, section 13). */
+/** BerryPatch (48-hikers-games-and-gallery.md, section 9; rebuilt in 53, section 13; colors and a clock in 57, section 4). */
 export const BERRY_PATCH: MinigameInfo = {
   id: 'berryPatch',
   name: 'Berry Patch',
   baseGame: 'Maze chase',
   category: 'move',
   description:
-    'Fill the basket in the hedge maze. Four bears, each with its own ways; honey lures them.',
+    'Pick your own color of berries in the hedge maze before the party’s clock runs out. Four bears, each with its own ways; honey lures them.',
   status: 'ready',
   lineUp: true,
   settings: [
@@ -2306,7 +2306,7 @@ export const BERRY_PATCH: MinigameInfo = {
         { id: 'lure', label: 'A lure' },
       ],
       default: 'auto',
-      hint: 'For stills: the bears out of the den (the black bear eating), the hiker hidden in tall grass, or the bears eating a lure',
+      hint: 'For stills: the bears out of the den (the black bear eating spare berries), the hiker hidden in tall grass, or the bears eating a lure',
     },
   ],
 };
