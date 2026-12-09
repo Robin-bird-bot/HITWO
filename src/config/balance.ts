@@ -271,9 +271,6 @@ export const BALANCE = {
       randomFamily: { gold: 30 },
       randomDifficulty: { gold: 30 },
       variant: { gold: 75, prism: 6 },
-      choiceClass: { gold: 45 },
-      choiceFamily: { gold: 45 },
-      choiceDifficulty: { gold: 45 },
       mega: { gold: 40 },
       mini: { gold: 45 },
       lucky: { gold: 45 },
@@ -284,6 +281,12 @@ export const BALANCE = {
     luckyOdds: { common: 35, rare: 35, epic: 22, legendary: 8 },
     minType: 2,
     repeats: 3,
+    /**
+     * The Choice packs are gone (56-custom-black-diamond-and-shop.md, section
+     * 22.2): each unopened one a pass still has is paid back, once.
+     * TODO(wyatt): [45] golden caps each.
+     */
+    choiceRefund: 45,
     /**
      * What choosing a repeat pays (13.4), by the hiker's rarity, for their
      * 1st, 2nd and 3rd (last) repeat: golden caps (`gold`), golden keys
@@ -9930,8 +9933,11 @@ export const BALANCE = {
        * Then (Claude's numbers): how long it falls, how long a bought key sits
        * in the tray before it flies to the wallet, and a pack's length lying
        * in the tray.
+       * A slot's width: four columns now (56, section 22.1). TODO(wyatt): [190]
+       * px (was 154).
        */
       machine: {
+        slotPx: 190,
         rowPx: 162,
         packPx: 118,
         liftPx: 10,

@@ -152,7 +152,7 @@ function BundleView({
               {s.kept ? (
                 <span className={styles.openedTag}>
                   <b>{OPENED}</b>
-                  <small>{youKept(s.kept.map(hikerName))}</small>
+                  {s.kept.length > 0 && <small>{youKept(s.kept.map(hikerName))}</small>}
                 </span>
               ) : (
                 <button

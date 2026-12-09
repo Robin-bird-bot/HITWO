@@ -122,12 +122,8 @@ export function machinePrice(item: ItemId): Price {
 }
 
 /** The pass with a bought pack waiting in the machine's tray (`pass.unopened`, 11.3). */
-export function addUnopened<P extends { unopened: UnopenedPack[] }>(
-  pass: P,
-  pack: PackId,
-  type?: string,
-): P {
-  return { ...pass, unopened: [...pass.unopened, { pack, ...(type ? { type } : {}) }] };
+export function addUnopened<P extends { unopened: UnopenedPack[] }>(pass: P, pack: PackId): P {
+  return { ...pass, unopened: [...pass.unopened, { pack }] };
 }
 
 /** The pass with a key bought (`pass.keys`, 12). */

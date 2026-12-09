@@ -346,8 +346,8 @@
 
 /*
  * A pack opening over the Trading Post (55, section 14): its own things step
- * aside, and the wallet comes back for the end, when a repeat's reward flies
- * to it.
+ * aside, and the wallet comes back once the cards can be turned (a repeat's
+ * reward flies to it as it turns, 56 section 23), and for the end.
  */
 .screen[data-opening] > .head,
 .screen[data-opening] > .tabs,
@@ -363,6 +363,7 @@
   transition: opacity 0.35s;
 }
 
+.screen[data-opening='turn'] > .topRight,
 .screen[data-opening='end'] > .topRight {
   opacity: 1;
 }

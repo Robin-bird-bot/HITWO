@@ -12,6 +12,9 @@
  * - **Buying:** BUY asks on the screen; then the coil turns, the item drops
  *   into the tray with a thunk, and a key flies on to the wallet. A pack waits
  *   in the tray (`pass.unopened`) until it's clicked.
+ * - **Four columns** (56-custom-black-diamond-and-shop.md, section 22.1;
+ *   `shop-packs-v3.png`): 12 items in wider slots, 2 px apart as in
+ *   `vending-v3.html`, and the keypad `A B C ◀` over `1 2 3 4`.
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { sfx } from '../../../audio/engine';
@@ -27,7 +30,7 @@ import {
   type KeyKind,
   type PackId,
 } from '../../../content/packs';
-import { addKey, addUnopened, machinePrice, soldOut, typeChoices } from '../../../store/packs';
+import { addKey, addUnopened, machinePrice, soldOut } from '../../../store/packs';
 import type { UnopenedPack } from '../../../store/passes';
 import { costsOf } from '../../../store/shop';
 import { useReducedMotion } from '../../app/useReducedMotion';
@@ -53,6 +56,8 @@ import { ItemArt, PackFront } from './PackArt';
 import styles from './VendingMachine.module.css';
 
 const M = BALANCE.ui.shop.machine;
+/** The widest row's slots: the keypad's numbers (56, section 22.1: `1 2 3 4`). */
+const COLS = Math.max(...MACHINE.map((row) => row.length));
 const BULBS = 34;
 /** Packs the tray shows before it says `+n`, and how each one tips. */
 const TRAY_MAX = 9;
@@ -69,8 +74,6 @@ export function VendingMachine({ onOpen }: { onOpen?(index: number): void }) {
   const { pass, buy, asking, flyKey, opening } = useShop();
   const reduced = useReducedMotion();
   const [pad, setPad] = useState<Keypad>({ pick: { row: 0, col: 0 }, letter: null });
-  /** Each Choice pack's picked type. */
-  const [types, setTypes] = useState<Partial<Record<PackId, string>>>({});
   const [drop, setDrop] = useState<Drop | null>(null);
   /** The slot that last dropped an item: its art fades back in (`n` replays it). */
   const [restock, setRestock] = useState<{ code: string; n: number } | null>(null);
@@ -87,14 +90,7 @@ export function VendingMachine({ onOpen }: { onOpen?(index: number): void }) {
   }, [pass]);
   const isSoldOut = sold.has(item);
 
-  // A Choice pack's type counts only while it's still offered.
-  const pack = keyOf(item) ? null : PACKS[item as PackId];
-  const type = useMemo(() => {
-    const t = pack?.choice ? types[pack.id] : undefined;
-    if (!t || !pack?.type) return null;
-    return typeChoices(pass, pack.type).some((c) => c.offered && c.type.id === t) ? t : null;
-  }, [pack, types, pass]);
-  const block = buyBlock(item, isSoldOut, type);
+  const block = buyBlock(isSoldOut);
 
   const pick = (spot: Spot) => {
     setPad({ pick: spot, letter: null });
@@ -188,13 +184,12 @@ export function VendingMachine({ onOpen }: { onOpen?(index: number): void }) {
     }
     const key = keyOf(item);
     const spot = pad.pick;
-    const t = type;
     buy({
-      thing: thingName(item, t),
+      thing: thingName(item),
       price: machinePrice(item),
       inPlace: true,
       ...(key ? { key } : {}),
-      give: (p) => (key ? addKey(p, key) : addUnopened(p, item as PackId, t ?? undefined)),
+      give: (p) => (key ? addKey(p, key) : addUnopened(p, item as PackId)),
       onBought: () => {
         if (reduced) {
           sfx('ui.crateDrop');
@@ -214,7 +209,8 @@ export function VendingMachine({ onOpen }: { onOpen?(index: number): void }) {
   const inTray = falling ? pass.unopened.slice(0, -1) : pass.unopened;
   const keyInTray = drop?.phase === 'land' ? keyOf(drop.item) : null;
   const lit = pad.letter ?? pad.pick.row;
-  const letters = ROW_LETTERS.slice(0, Math.max(MACHINE.length, 4));
+  // The letters, then ◀, fill the top row over the numbers: `A B C ◀` / `1 2 3 4`.
+  const letters = ROW_LETTERS.slice(0, Math.max(MACHINE.length, COLS - 1));
 
   return (
     <div className={styles.machine} data-pane="packs" data-machine="">
@@ -248,7 +244,7 @@ export function VendingMachine({ onOpen }: { onOpen?(index: number): void }) {
                           }}
                           item={it}
                           code={slot}
-                          left={6 + c * 153}
+                          left={4 + c * (M.slotPx + 2)}
                           picked={pad.pick.row === r && pad.pick.col === c}
                           isSoldOut={sold.has(it)}
                           phase={here ? drop.phase : null}
@@ -268,17 +264,7 @@ export function VendingMachine({ onOpen }: { onOpen?(index: number): void }) {
         <Tray packs={inTray} keyKind={keyInTray} keyRef={trayKey} onOpen={onOpen} />
 
         <div className={styles.side}>
-          <MachineScreen
-            item={item}
-            code={code}
-            isSoldOut={isSoldOut}
-            type={type}
-            onType={(id) => {
-              if (!pack) return;
-              setTypes((all) => ({ ...all, [pack.id]: id }));
-              sfx('ui.click');
-            }}
-          />
+          <MachineScreen item={item} code={code} isSoldOut={isSoldOut} />
           <button
             type="button"
             className={styles.buy}
@@ -289,7 +275,12 @@ export function VendingMachine({ onOpen }: { onOpen?(index: number): void }) {
           >
             {BUY}
           </button>
-          <div className={styles.pad} role="group" aria-label="Keypad">
+          <div
+            className={styles.pad}
+            role="group"
+            aria-label="Keypad"
+            style={{ '--cols': COLS } as CSSProperties}
+          >
             {letters.map((l, i) =>
               i < MACHINE.length ? (
                 <button
@@ -315,7 +306,7 @@ export function VendingMachine({ onOpen }: { onOpen?(index: number): void }) {
             >
               {CLEAR_KEY}
             </button>
-            {Array.from({ length: 5 }, (_, i) => String(i + 1)).map((n, i) => (
+            {Array.from({ length: COLS }, (_, i) => String(i + 1)).map((n, i) => (
               <button
                 key={n}
                 type="button"
@@ -432,7 +423,7 @@ function Slot({
       aria-selected={picked}
       aria-label={`${code} ${itemName(item)}${isSoldOut ? `, ${SOLD_OUT}` : ''}`}
       className={styles.slot}
-      style={{ left, '--lift': `${M.liftPx}px` } as CSSProperties}
+      style={{ left, width: M.slotPx, '--lift': `${M.liftPx}px` } as CSSProperties}
       data-slot={code}
       data-item={item}
       data-picked={picked || undefined}
