@@ -3,7 +3,8 @@
  * powering up after a short beat, then, as the bar climbs and falls, it
  * tries letting go in its head (the same steps the game takes) and lets go
  * when that jump reaches a rope further on or the far ledge. It hesitates
- * now and then.
+ * now and then. A jump that would grab a red top (57-minigame-changes.md,
+ * section 3.2) counts as a fall, so it aims below the red.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat } from '../../engine/rng';
@@ -16,13 +17,17 @@ const RW = BALANCE.minigames.ropeSwing;
 /** What the bot does: start holding, or let go. */
 export type RopeSwingMove = 'down' | 'up';
 
-/** Where letting go now would end up: a rope (its index), across, in the river, or back on the ledge. */
+/**
+ * Where letting go now would end up: a rope (its index; grabbed anywhere below
+ * the red), across, in the river (a red top slips too), or back on the ledge.
+ */
 export function tryJump(s: RopeSwingState): number | 'across' | 'fell' | 'back' {
   const held = s.chargeAt === null ? { ...s, chargeAt: s.time } : s;
   let t = release({ ...held, rng: [...s.rng] });
   for (let k = 0; k < 240; k++) {
     t = tick(t, 1 / 60);
-    if (t.stage === 'hang') return t.rope;
+    if (t.stage === 'hang' || t.stage === 'slide') return t.rope;
+    if (t.stage === 'slip') return 'fell';
     if (t.stage === 'landed') return 'across';
     if (t.stage === 'fell') return 'fell';
     if (t.stage === 'ledge') return 'back';

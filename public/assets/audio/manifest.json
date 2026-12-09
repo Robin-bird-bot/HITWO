@@ -1907,6 +1907,13 @@
    "bus": "minigame",
    "status": "made"
   },
+  "rope.slide": {
+   "files": [
+    "rope-join"
+   ],
+   "bus": "minigame",
+   "status": "placeholder"
+  },
   "whackoon.bonk": {
    "files": [
     "whackoon-bonk"

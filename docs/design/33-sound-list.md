@@ -346,6 +346,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `saw.through` | **Fallen Branch:** the branch is cut through and falls. | A crack and a heavy thud. | Made |
 | `rope.drag` | **Snagged Pack:** dragging a rope from cell to cell (a tick per cell). | A soft rope rub. | Made |
 | `rope.join` | **Snagged Pack:** a rope reaches its socket. | A snug click. | Made |
+| `rope.slide` | **Rope Swing:** a hiker grabs a rope above its knot and slides down to it, or grabs a red top and slips off (57-minigame-changes.md, section 3). | A short zip down a rope (for now `rope.join`, pitched up). | Placeholder |
 | `whackoon.bonk` | **Whackoon:** the mallet hits a raccoon (Wyatt's hammer). | A cartoon wooden BONK with a squeak. | Made |
 | `raccoon.chitter` | **Whackoon:** a raccoon pops up. | A raccoon chitter (a real recording would be better). | Placeholder |
 | `fly.buzz` | **Fly Swatter:** flies buzzing (a loop while they fly). | A fly buzz that wanders in pitch. | Made |

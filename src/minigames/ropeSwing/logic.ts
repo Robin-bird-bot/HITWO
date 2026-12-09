@@ -31,6 +31,17 @@
  *   bar's power × [boost], the way the hiker is going. A tap jumps with
  *   almost no power, as before.
  *
+ * Grab anywhere, red tops (57-minigame-changes.md, section 3):
+ *
+ * - **The whole rope grabs:** hands passing within [8] of any point on a
+ *   rope grab it (the knot keeps its own reach, [13]). A grab above the knot
+ *   slides the hiker down to it (`slide`) at [150] a second, riding the
+ *   swing; letting go does nothing while sliding.
+ * - **Red tops** (Tier III and up): the top share of every rope (by tier)
+ *   is red. Grabbing there slips (`slip`, [0.3] s), then the hiker drops
+ *   from there with no push and can't grab another rope on the way down:
+ *   a fall, like a miss.
+ *
  * Pure and seeded; scene units (a screen is 320 × 240), y down, x along the
  * course from its left end. The hiker's point is their hands; their feet are
  * `FEET` below.
@@ -56,7 +67,8 @@ export interface Rope {
   frayed: boolean;
 }
 
-export type Stage = 'ledge' | 'flight' | 'hang' | 'landed' | 'fell';
+/** `slide`: grabbed above the knot, sliding down to it. `slip`: grabbed the red, about to fall. */
+export type Stage = 'ledge' | 'flight' | 'slide' | 'slip' | 'hang' | 'landed' | 'fell';
 
 /** Where the landing ledge starts: a little past the last rope. */
 export const landX = (s: Pick<RopeSwingState, 'ropes'>): number =>
@@ -92,6 +104,10 @@ export interface RopeSwingState {
   /** The rope held (or last held), and when it was let go of (game time). */
   rope: number;
   leftAt: number;
+  /** Where on the held rope the hands are: 0 at its anchor, 1 at the knot. */
+  grabT: number;
+  /** Slipped off a red top: falling, and no rope can be grabbed on the way down. */
+  slipped: boolean;
   /** A frayed rope that snapped (by index), for the screen. */
   snapped: number[];
   /** The course's length, from its left end. */
@@ -117,6 +133,33 @@ export interface RopeSwingState {
 /** A rope's angle at a time (radians; 0 straight down, positive to the right). */
 export const angleOf = (r: Rope, t: number): number =>
   r.swing * Math.sin((t / r.periodSec) * Math.PI * 2 + r.phase);
+
+/** A point on a rope at a time: `t` 0 at its anchor, 1 at its end. */
+export function ropePoint(r: Rope, time: number, t: number): { x: number; y: number } {
+  const a = angleOf(r, time);
+  return { x: r.x + Math.sin(a) * r.length * t, y: RW.anchorY + Math.cos(a) * r.length * t };
+}
+
+/** The red share of the tier's ropes (from Tier III): grabbing above it slips. */
+export const redShare = (tier: Tier): number => RW.tiers[tier].red;
+
+/**
+ * Where on a rope (its `t`, 0 at the anchor) the nearest point to a spot is,
+ * and how far the spot is from it.
+ */
+export function nearestOnRope(
+  r: Rope,
+  time: number,
+  p: { x: number; y: number },
+): { t: number; dist: number } {
+  const e = ropePoint(r, time, 1);
+  const dx = e.x - r.x;
+  const dy = e.y - RW.anchorY;
+  const len2 = dx * dx + dy * dy;
+  const t =
+    len2 > 0 ? Math.max(0, Math.min(1, ((p.x - r.x) * dx + (p.y - RW.anchorY) * dy) / len2)) : 1;
+  return { t, dist: Math.hypot(r.x + dx * t - p.x, RW.anchorY + dy * t - p.y) };
+}
 
 /** A rope's end, and its speed, at a time. */
 export function ropeEnd(r: Rope, t: number): { x: number; y: number; vx: number; vy: number } {
@@ -161,6 +204,8 @@ function startTurn(s: RopeSwingState): RopeSwingState {
     vy: 0,
     rope: -1,
     leftAt: -9,
+    grabT: 1,
+    slipped: false,
     snapped: [],
     chargeAt: null,
     held: false,
@@ -191,6 +236,8 @@ export function newRopeSwing(
     vy: 0,
     rope: -1,
     leftAt: -9,
+    grabT: 1,
+    slipped: false,
     snapped: [],
     wind: 0,
     gustUntil: 0,
@@ -297,6 +344,27 @@ function done(s: RopeSwingState, how: 'across' | 'fell'): RopeSwingState {
   };
 }
 
+/**
+ * The rope the hands grab now, and where on it (57, section 3.1): its knot
+ * within `reach` (at the knot), or any point within `grabReach`. Not the rope
+ * just let go of, for a moment, nor a snapped one.
+ */
+export function grabbing(
+  s: Pick<RopeSwingState, 'ropes' | 'rope' | 'leftAt' | 'snapped' | 'time'>,
+  hands: { x: number; y: number },
+): { rope: number; t: number } | null {
+  for (let k = 0; k < s.ropes.length; k++) {
+    if (k === s.rope && s.time - s.leftAt < RW.regrabSec) continue;
+    if (s.snapped.includes(k)) continue;
+    const r = s.ropes[k]!;
+    const e = ropeEnd(r, s.time);
+    if (Math.hypot(e.x - hands.x, e.y - hands.y) <= RW.reach) return { rope: k, t: 1 };
+    const near = nearestOnRope(r, s.time, hands);
+    if (near.dist <= RW.grabReach) return { rope: k, t: near.t };
+  }
+  return null;
+}
+
 /** One step of flight: gravity and wind; a grab, a landing or a fall. */
 function fly(s: RopeSwingState, dt: number): RopeSwingState {
   const vy = s.vy + RW.gravity * dt;
@@ -310,20 +378,13 @@ function fly(s: RopeSwingState, dt: number): RopeSwingState {
   }
   const y = s.y + vy * dt;
   const next = { ...s, x, y, vx, vy };
-  // A rope's end within reach (not the one just let go of, for a moment).
-  for (let k = 0; k < s.ropes.length; k++) {
-    if (k === s.rope && s.time - s.leftAt < RW.regrabSec) continue;
-    if (s.snapped.includes(k)) continue;
-    const e = ropeEnd(s.ropes[k]!, s.time);
-    if (Math.hypot(e.x - x, e.y - y) <= RW.reach)
-      return {
-        ...next,
-        stage: 'hang',
-        stageTime: 0,
-        rope: k,
-        x: e.x,
-        y: e.y,
-      };
+  // A rope within reach (not the one just let go of, for a moment; none after a slip).
+  const grab = s.slipped ? null : grabbing(s, { x, y });
+  if (grab) {
+    const r = s.ropes[grab.rope]!;
+    const p = ropePoint(r, s.time, grab.t);
+    const stage: Stage = grab.t >= 1 ? 'hang' : grab.t < redShare(s.tier) ? 'slip' : 'slide';
+    return { ...next, stage, stageTime: 0, rope: grab.rope, grabT: grab.t, x: p.x, y: p.y };
   }
   // Feet onto a ledge, coming down.
   const feetBefore = s.y + FEET;
@@ -371,6 +432,30 @@ function step(s0: RopeSwingState, dt: number): RopeSwingState {
       return { ...s, stageTime: t };
     case 'flight':
       return fly({ ...s, stageTime: t }, dt);
+    case 'slide': {
+      // Down to the knot, riding the swing (the time on the rope keeps counting).
+      const rope = s.ropes[s.rope]!;
+      const grabT = Math.min(1, s.grabT + (RW.slideSpeed / rope.length) * dt);
+      const p = ropePoint(rope, s.time, grabT);
+      return { ...s, stage: grabT >= 1 ? 'hang' : 'slide', stageTime: t, grabT, x: p.x, y: p.y };
+    }
+    case 'slip': {
+      // The rope jerks; then the hiker drops from there, with no push.
+      const p = ropePoint(s.ropes[s.rope]!, s.time, s.grabT);
+      if (t < RW.slipSec) return { ...s, stageTime: t, x: p.x, y: p.y };
+      return {
+        ...s,
+        stage: 'flight',
+        stageTime: 0,
+        x: p.x,
+        y: p.y,
+        vx: 0,
+        vy: 0,
+        leftAt: s.time,
+        slipped: true,
+        chargeAt: null,
+      };
+    }
     case 'hang': {
       const rope = s.ropes[s.rope]!;
       if (rope.frayed && t >= RW.frayedSec)

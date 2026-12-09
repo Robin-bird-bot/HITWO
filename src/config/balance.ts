@@ -7231,6 +7231,7 @@ export const BALANCE = {
           frayed: 0,
           periodSec: [2.2, 2.7],
           swingDeg: [38, 44],
+          red: 0,
         },
         2: {
           screens: 2.5,
@@ -7239,6 +7240,7 @@ export const BALANCE = {
           frayed: 0,
           periodSec: [2.1, 2.6],
           swingDeg: [38, 44],
+          red: 0,
         },
         3: {
           screens: 3,
@@ -7247,6 +7249,7 @@ export const BALANCE = {
           frayed: 0,
           periodSec: [2.0, 2.5],
           swingDeg: [38, 44],
+          red: 0.35,
         },
         4: {
           screens: 3.5,
@@ -7255,6 +7258,7 @@ export const BALANCE = {
           frayed: 1,
           periodSec: [1.9, 2.4],
           swingDeg: [38, 46],
+          red: 0.45,
         },
         5: {
           screens: 4,
@@ -7263,6 +7267,7 @@ export const BALANCE = {
           frayed: 2,
           periodSec: [1.8, 2.3],
           swingDeg: [40, 46],
+          red: 0.55,
         },
       } as Readonly<
         Record<
@@ -7275,12 +7280,30 @@ export const BALANCE = {
             frayed: number;
             periodSec: readonly [number, number];
             swingDeg: readonly [number, number];
+            /**
+             * The red top (57-minigame-changes.md, section 3.2): the share of
+             * every rope from its anchor down that's red and slips.
+             * TODO(wyatt): 0, 0, [0.35], [0.45], [0.55].
+             */
+            red: number;
           }
         >
       >,
       gravity: 300,
-      /** How close the hiker's hands must pass to a rope's end to grab it. */
+      /** How close the hiker's hands must pass to a rope's end (its knot) to grab it. */
       reach: 13,
+      /**
+       * Grabbing anywhere (57-minigame-changes.md, section 3.1): hands passing
+       * within `grabReach` of any point on a rope grab it, and a grab above
+       * the knot slides the hiker down to it at `slideSpeed` (units a
+       * second), with `rope.join` at `slideRate` as the zip. A red-top grab
+       * holds `slipSec`, then the hiker drops from there.
+       * TODO(wyatt): grab within [8]; slide [150]; zip rate [1.3]; slip [0.3] s.
+       */
+      grabReach: 8,
+      slideSpeed: 150,
+      slideRate: 1.3,
+      slipSec: 0.3,
       ropeLength: [60, 74] as const,
       anchorY: 26,
       /** The ledges' top, where the hiker stands; the start ledge ends at startEdge. */
