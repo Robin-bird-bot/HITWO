@@ -47,7 +47,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 60;
+export const SAVE_VERSION = 61;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -323,6 +323,10 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // leaves the tiles (the tile draws again on landing), the open challenge,
   // the sections' pools and the Infoboard's posters. The log keeps its name.
   59: (save) => dropGoneCards(save),
+  // Dec 9 (58-hikers-unlocks-and-crafters.md, sections 12.2 and 23): what each
+  // hiker crafted on this hike, by type and tier (`hiker.crafted`), is new and
+  // optional. A hike in progress starts with none and counts from here.
+  60: (save) => save,
 };
 
 /** A save's Custom rules, read leniently (unknown keys dropped, numbers kept in range). */

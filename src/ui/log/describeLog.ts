@@ -38,6 +38,7 @@ import { biome } from '../../content/biomes';
 import { areaDef } from '../../content/areas';
 import { ROMAN } from '../levels/howHard';
 import { STATION_THEME_BY_ID } from '../../content/stations';
+import { tierLearnedLog } from '../craft/craftWords';
 
 export interface LogLine {
   /** The event it describes. */
@@ -485,6 +486,13 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
         });
         break;
       }
+      case 'craftTierLearned':
+        lines.push({
+          id: e.id,
+          text: tierLearnedLog(name(e.hikerId), e.itemType, e.tier, e.crafted),
+          tone: 'scavenge',
+        });
+        break;
       case 'found':
         lines.push({ id: e.id, text: `Found ${e.name}.`, tone: 'scavenge' });
         break;

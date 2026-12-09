@@ -29,6 +29,7 @@ import { switchChallenge, switchOptions } from './challenges/ruleChanger';
 import { makeItem } from './items/make';
 import { bagSlots } from './inventory';
 import { pushEvent } from './log';
+import { ownTier } from './items/learnTier';
 import { visibleTile } from './smog';
 import { hikersOnTile, isAlone, isSheltered, lineBetween, tileDistance } from './map';
 import { int, pick, roll } from './rng';
@@ -3018,6 +3019,9 @@ export function craftQualityLimit(
   type: ItemType,
   tier: number,
 ): number {
+  // Traits' limits are on the tiers traits give (58, section 12.2): a tier the hiker
+  // crafts on their own (learned by crafting) has none.
+  if (type !== 'present' && tier <= ownTier(hiker, type)) return 5;
   const ctx = queryContext(state, hiker);
   let limit = 5;
   for (const s of effectSourcesFor(state, hiker)) {

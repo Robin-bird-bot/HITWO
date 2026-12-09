@@ -53,7 +53,7 @@ import { dealBack } from './dealBack';
 import { useDraggable } from '../windows/useDraggable';
 import { useTmHum } from '../../audio/useTmHum';
 import styles from './CraftWindow.module.css';
-import { recipeWords, resName } from './craftWords';
+import { learnedSince, recipeWords, resName } from './craftWords';
 import { keyEnough, swapInto, swapOptions } from './craftSwap';
 import type { DropProps } from '../drag/drag';
 import { HikerPortrait } from '../hikers/HikerPortrait';
@@ -122,6 +122,7 @@ export function CraftWindow(props: CraftWindowProps) {
     madeFrom !== null
       ? state.log.find((e) => e.id >= madeFrom && e.kind === 'crafted' && e.hikerId === hikerId)
       : undefined;
+  const tierLearned = madeFrom !== null ? learnedSince(state, madeFrom, hikerId) : undefined;
   const teaching = tab === 'teach' && !pending && !made;
   // Taking a card, or crafting from a blueprint, makes the item: show it.
   const dispatch = (action: Action) => {
@@ -205,6 +206,7 @@ export function CraftWindow(props: CraftWindowProps) {
             itemId={made.itemId}
             quality={made.quality}
             learned={!!made.learned}
+            {...(tierLearned ? { tierLearned } : {})}
             hiker={hiker}
             onDone={onClose}
             fresh
@@ -753,6 +755,7 @@ export function Made({
   itemId,
   quality,
   learned,
+  tierLearned,
   hiker,
   onDone,
   cardWidth = 240,
@@ -761,6 +764,8 @@ export function Made({
   itemId: ItemId;
   quality?: number;
   learned: boolean;
+  /** The banner when this craft taught the next tier. */
+  tierLearned?: string;
   hiker: Hiker;
   onDone(): void;
   cardWidth?: number;
@@ -790,6 +795,11 @@ export function Made({
         {learned && (
           <p className={styles.learned}>
             <Icon name="book" size={16} /> {hiker.name} learned the {def?.name} blueprint.
+          </p>
+        )}
+        {tierLearned && (
+          <p className={styles.tierBanner} role="status">
+            {tierLearned}
           </p>
         )}
       </div>

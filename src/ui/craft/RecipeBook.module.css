@@ -110,6 +110,18 @@
   color: var(--ink-2);
 }
 
+/* The count toward the next tier (58, section 12.2). */
+.progress {
+  margin: 0 0 8px;
+  padding: 3px 10px;
+  border: 1.5px dashed var(--ink-2);
+  border-radius: 11px;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  color: var(--ink);
+  text-align: center;
+}
+
 .row {
   display: grid;
   grid-template-columns: 30px 1fr;

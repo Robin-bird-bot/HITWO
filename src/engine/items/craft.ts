@@ -41,6 +41,7 @@ import type {
 import { hasQuality, type Quality } from './quality';
 import { rollQuality } from './make';
 import { customHelper } from '../custom';
+import { ownTier } from './learnTier';
 
 const C = BALANCE.items.craft;
 /** Keeps the first trinket set apart from the hike's own random numbers. */
@@ -72,14 +73,17 @@ export function ownCraftTier(
   return Math.min(C.maxTier, base + bonus);
 }
 
-/** The tier without a catalogue: their own, or a step's. */
-function baseCraftTier(
+/**
+ * The tier without a catalogue or a Workbench: the highest of what crafting
+ * taught them (58, section 12.2), a step's, and Tier I.
+ */
+export function baseCraftTier(
   hiker: Hiker,
   type: ItemTypeName,
   state?: GameState,
   withTraits = false,
 ): number {
-  const own = hiker.craftTier?.[type] ?? C.startTier;
+  const own = ownTier(hiker, type);
   const trait = state ? traitCraftTier(state, hiker, type, withTraits) : 0;
   return Math.min(C.maxTier, Math.max(own, trait));
 }

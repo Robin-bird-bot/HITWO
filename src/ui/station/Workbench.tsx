@@ -41,7 +41,7 @@ import {
   type PaidSlot,
 } from '../../engine';
 import { Face, Made, PartIcons, Slot, Swap } from '../craft/CraftWindow';
-import { partLabel, payWords, recipeWords, resName } from '../craft/craftWords';
+import { learnedSince, partLabel, payWords, recipeWords, resName } from '../craft/craftWords';
 import { Icon } from '../icons/Icon';
 import { usePreview, withPreview } from '../preview/preview';
 import { useDrop, type DragPayload } from '../drag/drag';
@@ -86,12 +86,14 @@ export function Workbench({
 
   if (made && made.kind === 'crafted') {
     const who = state.hikers.find((h) => h.id === made.hikerId) ?? crafter;
+    const tierLearned = madeFrom !== null ? learnedSince(state, madeFrom, who.id) : undefined;
     return (
       <div className={styles.panelWide}>
         <Made
           itemId={made.itemId}
           {...(made.quality ? { quality: made.quality } : {})}
           learned={!!made.learned}
+          {...(tierLearned ? { tierLearned } : {})}
           hiker={who}
           cardWidth={140}
           onDone={() => setMadeFrom(null)}

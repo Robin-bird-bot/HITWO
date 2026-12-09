@@ -960,6 +960,13 @@ export const BALANCE = {
       /** Each card is a tier higher this often (never a V). TODO(wyatt): [10%]. */
       higher: 0.1,
       /**
+       * Learning the next tier by crafting (58-hikers-unlocks-and-crafters.md,
+       * section 12.2): this many items of a type crafted at a tier on this hike
+       * teach the hiker that type a tier higher, never above `maxTier`.
+       * TODO(wyatt): [5].
+       */
+      learnAfter: 5,
+      /**
        * Trinkets (44-phase-12g.md, section 7.3): one recipe, and each card in
        * the deal rolls its own tier, I to IV, whatever the crafter's tier.
        * TODO(wyatt): [55%], [30%], [12%], [3%].

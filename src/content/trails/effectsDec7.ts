@@ -24,6 +24,7 @@ import type {
   StepRecipe,
 } from '../../engine/effects';
 import type { Hiker, HikerId, ItemTypeName, Line, LineKind, StatName } from '../../engine/types';
+import { ownTier } from '../../engine/items/learnTier';
 import { ITEMS } from '../items';
 import { MEDICAL_TOOLS } from '../items/tools';
 import { RESOURCES } from '../resources';
@@ -931,7 +932,8 @@ function rollable(h: Hiker, tier: 2 | 3): ItemTypeName[] {
   return ROLLED_TYPES.filter((type) => {
     if (rolledBy(h, SUPER).includes(type)) return false;
     if (tier === 2 && rolledBy(h, CRAFTER).includes(type)) return false;
-    return (h.craftTier?.[type] ?? 1) < tier;
+    // What crafting taught him counts too (58, section 12.2).
+    return ownTier(h, type) < tier;
   });
 }
 

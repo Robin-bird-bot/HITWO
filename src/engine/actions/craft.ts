@@ -16,6 +16,7 @@ import { gainXp } from '../xp';
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content/items';
 import { countCrafted, countFoodCrafted } from '../counters';
+import { countCraftedTier } from '../items/learnTier';
 import { foodAppetiteEstimate } from '../items/foodValue';
 import {
   computeCost,
@@ -388,6 +389,8 @@ function finishCraft(
     paid: how.paid,
   });
   countCrafted(state, hiker.id, def.type);
+  // Enough of a tier teach the next (58, section 12.2): blueprints and trinkets count too.
+  if (def.type !== 'present') countCraftedTier(state, hiker, def.type, def.tier);
   if (def.type === 'food') countFoodCrafted(state, foodAppetiteEstimate(def, qualityOf(item) ?? 3));
   // Crafting XP by the item's tier (action XP, under the row rule).
   const xp = BALANCE.xp.craft[Math.min(def.tier, BALANCE.xp.craft.length) - 1] ?? 0;

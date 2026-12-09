@@ -38,6 +38,7 @@ import { TYPE_ICON, TYPE_LOOK } from '../items/itemLook';
 import { PartIcon } from './PartIcon';
 import { NODE_IMAGE, NODE_NAME } from '../map/looks';
 import { partWords, ROMAN, rowFor, TAB_NAME, TIERS, typePage, type Row } from './recipeRows';
+import { tierProgressWords } from './craftWords';
 import styles from './RecipeBook.module.css';
 
 export type BookTab = 'starred' | ItemTypeName;
@@ -87,6 +88,8 @@ export function RecipeBook({
   const tier = tab === 'starred' ? 0 : craftTier(state, hiker, tab);
   // Efficient Crafter II and other bonuses add flips (37-item-tiers.md, section 4).
   const flips = tab === 'starred' ? 0 : craftSetup(state, hiker, tab).flips;
+  // The count toward the next tier (58, section 12.2): TOOLS · 3 OF 5 TO TIER II.
+  const progress = tab === 'starred' ? undefined : tierProgressWords(state, hiker, tab);
 
   const row = (r: Row) => {
     const miss = missing(r);
@@ -159,6 +162,7 @@ export function RecipeBook({
             aria-selected={tab === t}
             data-sound="none"
             style={{ '--tc': t === 'starred' ? '#C98D16' : TYPE_LOOK[t].accent } as CSSProperties}
+            title={t === 'starred' ? undefined : tierProgressWords(state, hiker, t)}
             onClick={() => turn(t)}
           >
             <Icon name={t === 'starred' ? 'star' : TYPE_ICON[t]} size={14} strokeWidth={2.5} />
@@ -195,6 +199,7 @@ export function RecipeBook({
               <h5>
                 BASIC RECIPES <span>flip {flips}, keep 1</span>
               </h5>
+              {progress && !readOnly && <p className={styles.progress}>{progress}</p>}
               {left.map(row)}
             </>
           )}
