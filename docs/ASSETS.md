@@ -247,6 +247,10 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 - **Their stamps** (`public/assets/map/stamps/nightmare-ash/`, `nightmare-ember/` and `nightmare-blaze/`, six each: conifer, leafy-tree, autumn-tree, bush, rock and peak), Wyatt's, made by `docs/mockups/dec8/tools/nightmare_stamps.py`: bare snags and a cold stump, then smoldering ones, then on fire. The Blaze's flames, the embers and the Ashes' falling ash are drawn over them in code (`src/ui/map/NightmareLayers.tsx`).
 - **Its place names** (`public/assets/map/oregon-names.json` as `biomes.nightmareLands`), from `art/map/nightmare-names.json`.
 
+## Dec 8: the stations' pixel art
+
+- **The ranger stations' sprites** (`public/assets/minigames/station/`, `57-minigame-changes.md`, section 2): `station-sprites.png` (200 × 36, one sheet in the GPS greens, 1 pixel a scene unit, a cell 8 × 8) and `station-sprites.json` (each sprite's `x`, `y`, `w`, `h` on the sheet), drawn by `docs/mockups/dec8/tools/station_sprites.py` (`station-sprites-preview.png` shows them at 6×). The furniture in 3/4 view (`locker`, `barrel`, `crate`, `footlocker`, and the 2-cell `desk`, `shelf`, `cot`), each with a `.torn` version; the boards (`floor.a`, `floor.b`), `floor.grime`, `floor.dust` and `floor.hole`; the walls (`wall`, `wall.face`, `wall.claw`, `wall.window` and `.broken`, `wall.map` and `.crooked`); `rug` and `rug.torn` (3 × 2 cells), `runner` (2 × 1); and what lies about (`papers`, `paws`, `splinters`, `chair`, `chair.over`, `lantern`, `lantern.over`, `claws`, `cobweb`, `books`, `stuffing`). Both stations use them: Abandoned torn up by the bears, Bountiful dusty. `src/minigames/station/art.ts` places them and `src/ui/minigames/station/stationSprites.ts` bakes the floor layer; until the sheet loads, the stations draw their old flat look. A real heavy bear step on boards is still needed (`station.bearStep` plays `foot.pawHard`'s files lower and louder for now).
+
 ## Still missing
 
 - **Bigger icon:** a hi-res mushroom.

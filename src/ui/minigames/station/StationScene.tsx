@@ -16,10 +16,17 @@
  * dark as brightly as the headlamp, but only inside the hiker's line of
  * sight, so they never show through a wall. `shaking` pieces (haunted ones)
  * rattle, their doors open a crack.
+ *
+ * In pixel art (57-minigame-changes.md, section 2) once the sprite sheet has
+ * loaded: the floor, walls, rugs and what lies about baked into one picture
+ * a plan, and each piece of furniture its own sprite (a searched one
+ * fainter). `look` is Abandoned's `torn` or Bountiful's `dusty`. Until the
+ * sheet loads, the flat drawing.
  */
 import { useId, type ReactNode } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { g } from '../../../minigames/greens';
+import { pieceSprite, type StationLook } from '../../../minigames/station/art';
 import type { Furniture, Plan } from '../../../minigames/station/plan';
 import { lampPolygon, ringPolygon, sightPolygon } from '../../../minigames/station/sight';
 import type { MinigameHiker } from '../../../minigames/types';
@@ -27,8 +34,11 @@ import { HikerFigure } from '../shell/HikerFigure';
 
 import { cameraShift, sx, sy, VIEW } from './coords';
 import { DARK, DARKNESS } from './Flashlight';
+import { FloorLayer, Sprite } from './SpriteArt';
+import { bakedFloor, useStationSprites, type StationSprites } from './stationSprites';
 
 const ST = BALANCE.minigames.station;
+const ART = ST.art;
 
 type Pt = { x: number; y: number };
 
@@ -135,8 +145,34 @@ function Piece({ f, done }: { f: Furniture; done: boolean }) {
   );
 }
 
+/** A piece in pixel art: its sprite, fainter once searched. */
+function PieceArt({
+  sprites,
+  plan,
+  f,
+  look,
+  done,
+}: {
+  sprites: StationSprites;
+  plan: Plan;
+  f: Furniture;
+  look: StationLook;
+  done: boolean;
+}) {
+  return (
+    <Sprite
+      sprites={sprites}
+      name={pieceSprite(plan, f, look)}
+      x={sx(f.x)}
+      y={sy(f.y)}
+      {...(done ? { opacity: ART.searched } : {})}
+    />
+  );
+}
+
 export function StationScene({
   plan,
+  look,
   pos,
   facing,
   hiker,
@@ -152,6 +188,8 @@ export function StationScene({
   shaking,
 }: {
   plan: Plan;
+  /** The pixel art's look: Abandoned's `torn`, Bountiful's `dusty`. */
+  look: StationLook;
   pos: { x: number; y: number };
   facing: number;
   hiker: MinigameHiker | undefined;
@@ -185,37 +223,53 @@ export function StationScene({
   const shift = camera ? cameraShift(camera) : { x: 0, y: 0 };
   const screen = { x: -shift.x, y: -shift.y, width: 320, height: 240 };
   const outlined = plan.furniture.filter((f) => highlight.includes(f.id));
+  // The pixel art, once the sheet is in (57, 2.4); the flat drawing till then.
+  const sprites = useStationSprites();
+  const floor = sprites ? bakedFloor(plan, look, sprites) : null;
+  const art = sprites && floor ? sprites : null;
+  const piece = (f: Furniture, done: boolean) =>
+    art ? (
+      <PieceArt sprites={art} plan={plan} f={f} look={look} done={done} />
+    ) : (
+      <Piece f={f} done={done} />
+    );
   const station = (
     <g>
       {/* The floor and the walls. */}
-      <rect
-        x={sx(0)}
-        y={sy(0)}
-        width={plan.cols * ST.cell}
-        height={plan.rows * ST.cell}
-        fill={g(6)}
-      />
-      {plan.walls.map((w, k) =>
-        w ? (
+      {floor ? (
+        <FloorLayer plan={plan} href={floor} x={sx(0)} y={sy(0)} />
+      ) : (
+        <>
           <rect
-            key={k}
-            x={sx(k % plan.cols)}
-            y={sy(Math.floor(k / plan.cols))}
-            width={ST.cell}
-            height={ST.cell}
-            fill={g(1)}
+            x={sx(0)}
+            y={sy(0)}
+            width={plan.cols * ST.cell}
+            height={plan.rows * ST.cell}
+            fill={g(6)}
           />
-        ) : null,
+          {plan.walls.map((w, k) =>
+            w ? (
+              <rect
+                key={k}
+                x={sx(k % plan.cols)}
+                y={sy(Math.floor(k / plan.cols))}
+                width={ST.cell}
+                height={ST.cell}
+                fill={g(1)}
+              />
+            ) : null,
+          )}
+        </>
       )}
       {plan.furniture.map((f) => {
         if (!shaking?.ids.includes(f.id))
-          return <Piece key={f.id} f={f} done={searched.includes(f.id)} />;
+          return <g key={f.id}>{piece(f, searched.includes(f.id))}</g>;
         const r = rattle(shaking.t, f.id);
         const cx = sx(f.x + f.w / 2);
         const cy = sy(f.y + 0.5);
         return (
           <g key={f.id} transform={`translate(${r.dx} 0) rotate(${r.deg} ${cx} ${cy})`}>
-            <Piece f={f} done={false} />
+            {piece(f, false)}
             <Crack f={f} />
           </g>
         );

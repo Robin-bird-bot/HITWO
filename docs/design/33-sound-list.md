@@ -377,6 +377,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `ghost.mitten` | **Spooky Ghost!:** a hiker's mitten is found. Also **Leaf Search** and **Beach Glass:** a hiker's mitten or sea glass is found. Also **Leaf Raker:** a hiker gets enough leaves onto the tarp. | A soft, relieved chime. | Made |
 | `station.rattle` | **Bountiful Ranger Station:** a haunted box or cabinet starts to shake in the light. | A wooden box rattling on the floor and a door creaking open a crack. | **Needs a recording** |
 | `station.boo` | **Bountiful Ranger Station:** a haunted box or cabinet is opened (BOO!). | A ghostly "BOO!" with a whoosh, playful rather than scary. | **Needs a recording** |
+| `station.bearStep` | **Abandoned Ranger Station:** a bear's step, each cell it walks or charges, louder as it comes closer and from its side (57-minigame-changes.md, section 1). | A heavy paw step on wooden boards (for now `foot.pawHard`'s files, lower and louder: a real one would be much better). | Placeholder |
 | `leafSearch.wave` | **Beach Glass:** a wave rolls in and shifts the stones (Tier IV and V). | A small wave washing up the sand and sliding back, with pebbles clinking. | **Needs a recording** |
 | `pileJump.leafLand` | **Pile Jump:** a hiker lands in the leaf pile. | A soft, deep crunch into a big pile of dry leaves, with leaves settling. | **Needs a recording** |
 | `leafRaker.rake` | **Leaf Raker:** the rake catches leaves. | A rake's tines scratching through dry leaves on grass. | **Needs a recording** |

@@ -49,6 +49,7 @@ describe('the sniffing bear’s "?" (55, 2.3)', () => {
     const html = svg(
       createElement(StationScene, {
         plan: s.plan,
+        look: 'torn',
         pos: s.pos,
         facing: s.facing,
         hiker: undefined,

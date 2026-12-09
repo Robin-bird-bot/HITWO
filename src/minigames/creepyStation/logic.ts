@@ -57,6 +57,7 @@ import {
   makePatrol,
   sees as patrolSees,
   stepPatroller,
+  type PatrolNumbers,
   type Patroller,
   type Watch,
 } from '../station/patrol';
@@ -74,10 +75,23 @@ import {
   type WaySide,
 } from '../station/plan';
 import { follow, slide } from '../station/walk';
+import { areaAtX, areaOf, doorToward } from './areas';
+import { hearStep, type Heard } from './hearing';
+
+export { areaOf, doorToward };
 
 const CS = BALANCE.minigames.creepyStation;
 const ST = BALANCE.minigames.station;
 const BEAR = CS.bear;
+
+/**
+ * A bear's numbers at a tier: `bear`'s, with the tier's walk, charge and
+ * sight (57-minigame-changes.md, section 1.2: a little easier at Tiers I–II).
+ */
+export function bearFor(tier: Tier): PatrolNumbers {
+  const t = CS.tiers[tier];
+  return { ...BEAR, walk: t.walk, chase: t.chase, sight: t.sight };
+}
 
 type Pt = { x: number; y: number };
 
@@ -104,6 +118,17 @@ export interface AreaDoor {
   kind: 'door' | 'stairs';
   /** The door on the other side (its index), where the hiker comes in. */
   to: number;
+}
+
+/**
+ * A bear's step (57-minigame-changes.md, section 1.1): which bear, when, its
+ * count in the game, and how the hiker hears it (null: too far to hear).
+ */
+export interface BearStep {
+  n: number;
+  at: number;
+  bear: number;
+  heard: Heard | null;
 }
 
 export interface CreepyState {
@@ -151,6 +176,13 @@ export interface CreepyState {
   caught: string[];
   /** Someone got out the back door. */
   escaped: boolean;
+  /**
+   * The bears' footsteps (57, section 1.1): how far each bear has gone since
+   * its last step (cells), and the steps of the last second (newest last).
+   */
+  strides: number[];
+  steps: BearStep[];
+  stepCount: number;
   turnTime: number;
   events: {
     at: number;
@@ -186,13 +218,6 @@ const LINKS: readonly { on: WaySide; in: WaySide; kind: AreaDoor['kind'] }[] = [
   { on: 'right', in: 'left', kind: 'door' },
   { on: 'top', in: 'bottom', kind: 'stairs' },
 ];
-
-/** The area a column is in (each area is one screen across). */
-const areaAtX = (x: number) => Math.floor(x / ST.cols);
-
-/** The area a position is in. */
-export const areaOf = (s: Pick<CreepyState, 'areas'>, pos: Pt): number =>
-  Math.min(s.areas - 1, Math.max(0, areaAtX(pos.x)));
 
 /** The view of the state a bear needs. */
 const watch = (s: CreepyState): Watch => ({
@@ -417,6 +442,9 @@ export function newCreepy(
     follow: null,
     caught: [],
     escaped: false,
+    strides: bears.map(() => 0),
+    steps: [],
+    stepCount: 0,
     turnTime: 0,
     events: [],
     time: 0,
@@ -443,13 +471,6 @@ export function keysByArea(s: CreepyState): number[] {
     if (f) out[areaOf(s, f)]! += 1;
   }
   return out;
-}
-
-/** The door out of an area that leads toward another area. */
-export function doorToward(s: CreepyState, from: number, to: number): AreaDoor | null {
-  if (from === to) return null;
-  const next = from + Math.sign(to - from);
-  return s.doors.find((d) => d.area === from && s.doors[d.to]!.area === next) ?? null;
 }
 
 /**
@@ -535,7 +556,7 @@ export function hide(s: CreepyState, id: number): CreepyState {
   if (!f || !hidingKinds(f) || distTo(f, s.pos) > ST.reachCells) return s;
   const w = watch(s);
   const bears = s.bears.map((b) =>
-    b.mode === 'chase' && patrolSees(w, b, BEAR)
+    b.mode === 'chase' && patrolSees(w, b, bearFor(s.tier))
       ? { ...b, sawHide: true, target: { x: f.x + 0.5, y: f.y + 0.5 } }
       : b,
   );
@@ -567,7 +588,7 @@ export function pressE(s: CreepyState): CreepyState {
 }
 
 /** Whether a bear sees the hiker now: in its cone and in sight, close enough, not hidden (right beside it, always). */
-export const sees = (s: CreepyState, b: Bear): boolean => patrolSees(watch(s), b, BEAR);
+export const sees = (s: CreepyState, b: Bear): boolean => patrolSees(watch(s), b, bearFor(s.tier));
 
 /** Out the back door: everyone not caught passes. All caught: everyone fails. */
 function finishAll(s: CreepyState): CreepyState {
@@ -667,6 +688,7 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
       through: null,
       follow: null,
       bears: s.bearStart,
+      strides: s.bearStart.map(() => 0),
       turnTime: 0,
     };
   }
@@ -783,7 +805,8 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
   }
   const before = bears;
   const turnAround = CS.tiers[s.tier].turnAround;
-  bears = bears.map((b) => stepPatroller(w, b, dt, rng, BEAR, turnAround));
+  const numbers = bearFor(s.tier);
+  bears = bears.map((b) => stepPatroller(w, b, dt, rng, numbers, turnAround));
   bears.forEach((b, k) => {
     if (b.mode === 'chase' && before[k]!.mode !== 'chase')
       events.push({ at: s.time, kind: 'seen', x: b.pos.x, y: b.pos.y });
@@ -791,7 +814,8 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
       events.push({ at: s.time, kind: 'sniff', x: b.pos.x, y: b.pos.y });
   });
   s = { ...s, rng, bears, events, follow: followed };
-  if (caughtBy(watch(s), bears, BEAR)) {
+  s = { ...s, ...footsteps(s, before, dt) };
+  if (caughtBy(watch(s), bears, numbers)) {
     // Caught: they lose what they picked up.
     const picked = { ...s.picked };
     delete picked[who];
@@ -808,6 +832,36 @@ export function tick(s0: CreepyState, dt: number): CreepyState {
 }
 
 const near = (a: Pt, b: Pt, r: number) => Math.hypot(a.x - b.x, a.y - b.y) <= r;
+
+/**
+ * The bears' footsteps (57, section 1.1): a step each `stepCells` a bear goes,
+ * so at its own pace (walking or charging), heard from where the hiker is
+ * now. The wanderer following the hiker through a door steps at its walk the
+ * whole way, though it's still in the other area.
+ */
+function footsteps(
+  s: CreepyState,
+  before: readonly Bear[],
+  dt: number,
+): Pick<CreepyState, 'strides' | 'steps' | 'stepCount'> {
+  const each = CS.steps.stepCells;
+  const steps = s.steps.filter((p) => s.time - p.at < 1);
+  let count = s.stepCount;
+  const strides = s.bears.map((b, k) => {
+    const was = before[k] ?? b;
+    const moved =
+      s.follow && b.wanders
+        ? bearFor(s.tier).walk * dt
+        : Math.hypot(b.pos.x - was.pos.x, b.pos.y - was.pos.y);
+    let stride = (s.strides[k] ?? 0) + moved;
+    while (stride >= each) {
+      stride -= each;
+      steps.push({ n: ++count, at: s.time, bear: k, heard: hearStep(s, k) });
+    }
+    return stride;
+  });
+  return { strides, steps, stepCount: count };
+}
 
 /** How many resources a hiker has picked up (and keeps, unless caught). */
 export const pickedCount = (s: CreepyState, id: string): number => s.picked[id]?.length ?? 0;
