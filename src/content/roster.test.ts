@@ -334,10 +334,9 @@ describe('the roster matches 07-characters.md', () => {
 });
 
 describe('the roster’s rules', () => {
-  it('Mitchell: U, U, M, M with Cat Person', () => {
+  it('Mitchell: Skill Trails in place of his slots (58, section 2)', () => {
     const m = ROSTER_BY_ID.get('mitchell')!;
-    expect(m.slots.map((s) => s.type)).toEqual(['U', 'U', 'M', 'M']);
-    expect(m.slots[3]?.traitId).toBe('catPerson');
+    expect(m.slots).toEqual([]);
   });
 
   it('every trait fits its slot, suits the family, and belongs to them if it’s special', () => {
@@ -428,9 +427,10 @@ describe('the roster’s rules', () => {
         'wyatt',
       ]),
     );
-    // Muffin since Dec 6 (52, section 8); Mitchell has no Skill Trails yet.
+    // Muffin since Dec 6 (52, section 8), Mitchell since Dec 9 (58); Lelf has no Skill Trails yet.
     expect(canJoin([], 'muffin')).toBe(true);
-    expect(canJoin([], 'mitchell')).toBe(false);
+    expect(canJoin([], 'mitchell')).toBe(true);
+    expect(canJoin([], 'lelf')).toBe(false);
     expect(canJoin([], 'duke')).toBe(true);
     expect(canJoin([], 'finn')).toBe(true);
     expect(canJoin(['finn'], 'finn')).toBe(false);

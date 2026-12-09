@@ -2853,6 +2853,186 @@ export const BALANCE = {
       /** Long Distance Logistics: the caps less than the sell price (levels 1–2). TODO(wyatt): 55 §33, [1, 0]. */
       logistics: { less: [1, 0] as readonly number[] },
     },
+
+    // ── Dec 9: Nathan, Mitchell, Leah and Prepared Wink ──────────────────────
+    // 58-hikers-unlocks-and-crafters.md, sections 1 to 4 (numbers in section
+    // 24). Wyatt's numbers and Claude's [guesses] alike are TODO(wyatt).
+    // "once" lists how often a usable step works, by level: 'day',
+    // 'twoPhases' (every `everyPhases` phases) or 'phase'.
+
+    /** Nathan (58, section 1): Entertainer (Singer), Hardy (Strong Starter), Smith (Software Engineer). */
+    nathan: {
+      /**
+       * Singer: its Energy and how often, by level (then Choir and Singer III
+       * read it), and the Morale each hiker gains. TODO(wyatt): 58 §1, 2 → 1
+       * → 0 Energy; once a day → every 2 phases → a phase; 1 Morale.
+       */
+      singer: {
+        energy: [2, 1, 1, 0, 0] as readonly number[],
+        once: ['day', 'day', 'twoPhases', 'twoPhases', 'phase'] as readonly (
+          'day' | 'twoPhases' | 'phase'
+        )[],
+        everyPhases: 2,
+        morale: 1,
+      },
+      /**
+       * Choir: the Morale for each human on the tile, and (level 2) Happy for
+       * this many phases when Nathan has `happyAt` Morale or more. TODO(wyatt):
+       * 58 §1, 1 a human, 10 Morale, 1 phase.
+       */
+      choir: { perHuman: 1, happyAt: 10, happyPhases: 1 },
+      /**
+       * Singer III: how far it reaches (lines from Nathan), and the Luck it
+       * gives for a phase by level. TODO(wyatt): 58 §1, the next tiles; +0, +1, +2.
+       */
+      singerIII: { reach: 1, luck: [0, 1, 2] as readonly number[] },
+      /** Strong Starter: max Energy and Appetite by level. TODO(wyatt): 58 §1, +2/+3 and 0/+2/+3. */
+      strongStarter: {
+        energy: [2, 2, 3, 3] as readonly number[],
+        appetite: [0, 2, 2, 3] as readonly number[],
+      },
+      /**
+       * Strong Starter II: Quality on what he crafts or scavenges, and points
+       * on the chance of a tier higher, by level. TODO(wyatt): 58 §1, +1/+2
+       * Quality; [+10] then [+20] points.
+       */
+      strongStarterII: {
+        quality: [1, 2, 2, 2] as readonly number[],
+        higher: [0, 0, 0.1, 0.2] as readonly number[],
+      },
+      /**
+       * Strong Starter III: the last biome (from 0) whose mornings count, at
+       * levels 1–2, and the level it works all day everywhere. TODO(wyatt):
+       * 58 §1, the second biome's, then the third's; level 3.
+       */
+      strongStarterIII: { morningsThrough: [1, 2] as readonly number[], everywhereAt: 3 },
+      /** Software Engineer: more flips on tool deals, and tools' Quality by level. TODO(wyatt): 58 §1, +2; +0/+1/+2. */
+      softwareEngineer: { flips: 2, quality: [0, 1, 2] as readonly number[] },
+      /** Software Engineer II: the chance one card turned over is a tool a tier up. TODO(wyatt): 58 §1, 35/50/75/100%. */
+      softwareEngineerII: { chance: [0.35, 0.5, 0.75, 1] as readonly number[] },
+      /**
+       * Software Engineer III: a tool card's chance to be a tier higher, and
+       * (level 2 on) the chance such a card is two tiers up. TODO(wyatt): 58
+       * §1, [25%], [25%], [40%]; [30%] from level 2.
+       */
+      softwareEngineerIII: {
+        higher: [0.25, 0.25, 0.4] as readonly number[],
+        twoUp: [0, 0.3, 0.3] as readonly number[],
+      },
+    },
+
+    /** Mitchell (58, section 2): Challenger (Soccer Player), Moneymaker (Customer Service Voice), Chef (Wine Tasting). */
+    mitchell: {
+      /** Soccer Player: Appetite and Energy for beating a challenge, by level. TODO(wyatt): 58 §2, 1/1/2/2 and 0/1/1/2. */
+      soccerPlayer: {
+        appetite: [1, 1, 2, 2] as readonly number[],
+        energy: [0, 1, 1, 2] as readonly number[],
+      },
+      /** Soccer Player II: the lowest tier that gives another action, by level. TODO(wyatt): 58 §2, III then II. */
+      soccerPlayerII: { fromTier: [3, 2] as readonly number[] },
+      /** Customer Service Voice: caps off by level (never below 1). TODO(wyatt): 58 §2, 1/2/3/5. */
+      customerService: { less: [1, 2, 3, 5] as readonly number[] },
+      /**
+       * Knows a Guy: free items a biome, and free refreshes at a merchant by
+       * level. TODO(wyatt): 58 §2, 1; 0/1/2.
+       */
+      knowsAGuy: { perBiome: 1, refreshes: [0, 1, 2] as readonly number[] },
+      /**
+       * Wine Tasting: his Wine's Quality by level, and the Morale that makes
+       * it `topQuality` (0: not at that level). TODO(wyatt): 58 §2, +1/+2; 10, then 8; 5.
+       */
+      wineTasting: {
+        quality: [1, 2, 2, 2] as readonly number[],
+        fiveAtMorale: [0, 0, 10, 8] as readonly number[],
+        topQuality: 5,
+      },
+      /**
+       * Wine Tasting II: his Wine's chance of Lucky (else Unlucky), and the
+       * Morale and Energy each sip gives, by level. TODO(wyatt): 58 §2,
+       * 75%/100%; +2/+3 Morale; +1/+2 Energy.
+       */
+      wineTastingII: {
+        lucky: [0.75, 1, 1, 1] as readonly number[],
+        morale: [2, 2, 3, 3] as readonly number[],
+        energy: [0, 1, 1, 2] as readonly number[],
+      },
+      /** Wine Tasting III: caps added when his Wine sells, by level. TODO(wyatt): 58 §2, 3/5/7. */
+      wineTastingIII: { caps: [3, 5, 7] as readonly number[] },
+    },
+
+    /** Leah (58, section 3): Follower (Short, Tiny), Support (Chiropractic Assistant), Entertainer (Acts of Service). */
+    leah: {
+      /** Tiny: the chance she sits a challenge out, by level. TODO(wyatt): 58 §3, 15/25/35/50%. */
+      tiny: { chance: [0.15, 0.25, 0.35, 0.5] as readonly number[] },
+      /** Short II, level 3: another action after being brought, this often a phase. TODO(wyatt): 58 §3, once. */
+      shortII: { freeActions: 1 },
+      /** Chiropractic Assistant: its Energy by level, and how often (then Chiropractic Assistant II's). TODO(wyatt): 58 §3, 4/3/2/1; a biome → a day → 2 phases → a phase. */
+      chiropractic: {
+        energy: [4, 3, 2, 1] as readonly number[],
+        once: ['day', 'twoPhases', 'phase'] as readonly ('day' | 'twoPhases' | 'phase')[],
+        everyPhases: 2,
+      },
+      /**
+       * Acts of Service: its Energy and Morale by level, how often with Acts
+       * of Service II, and III's chance of Morale for the others. TODO(wyatt):
+       * 58 §3, 2/2/1/1 Energy, 1/2/2/3 Morale; a day → a phase; 50% of 1.
+       */
+      actsOfService: {
+        energy: [2, 2, 1, 1] as readonly number[],
+        morale: [1, 2, 2, 3] as readonly number[],
+        once: ['day', 'phase'] as readonly ('day' | 'twoPhases' | 'phase')[],
+        othersChance: 0.5,
+        othersMorale: 1,
+      },
+    },
+
+    /** Prepared Wink (58, section 4): Leader (Coming Prepared), Scout (Always Prepared), Crafter (Follows the Instructions). */
+    preparedWink: {
+      /**
+       * Coming Prepared: Energy for moving onto a revealed challenge, and
+       * Appetite back from a Move All onto a challenge, by level.
+       * TODO(wyatt): 58 §4, 2; 0/1/2/3.
+       */
+      comingPrepared: { energy: 2, appetite: [0, 1, 2, 3] as readonly number[] },
+      /** Coming Prepared II: free Prepare costs by level. TODO(wyatt): 58 §4, 1/2/3. */
+      comingPreparedII: { free: [1, 2, 3] as readonly number[] },
+      /**
+       * No One Left Behind: what a fail loses less of, by level (it isn't
+       * sent back from level 1). TODO(wyatt): 58 §4, 1 Energy, then 1 Appetite, then 1 resource.
+       */
+      noOneLeftBehind: {
+        energy: [0, 1, 1, 1] as readonly number[],
+        appetite: [0, 0, 1, 1] as readonly number[],
+        resources: [0, 0, 0, 1] as readonly number[],
+      },
+      /** No One Left Behind II: the share of the XP a fail still gets. TODO(wyatt): 58 §4, half, then all. */
+      noOneLeftBehindII: { xpShare: [0.5, 1] as readonly number[] },
+      /**
+       * Always Prepared: its Energy by level; how often with Always Prepared
+       * II (twice a day at level 2); III's reach in lines; IV's chance to
+       * lower a challenge a tier. TODO(wyatt): 58 §4, 2 → 1; a day → twice →
+       * a phase; the next tiles → 2 tiles; 15/25/35/45%.
+       */
+      alwaysPrepared: {
+        energy: [2, 1] as readonly number[],
+        once: ['day', 'day', 'phase'] as readonly ('day' | 'twoPhases' | 'phase')[],
+        uses: [1, 2, 1] as readonly number[],
+        reach: [1, 2] as readonly number[],
+        lower: [0.15, 0.25, 0.35, 0.45] as readonly number[],
+      },
+      /**
+       * Follows the Instructions: Quality on what he crafts from a blueprint
+       * (I, II, III; IV makes it Quality 5), the last resources a blueprint's
+       * recipe drops (II, III), and how many repeat levels each of I–III has.
+       * TODO(wyatt): 58 §4, +1/+2/+3, 5; 1 and 2; [15] repeats, as Tinkerer.
+       */
+      followsInstructions: {
+        quality: [1, 2, 3] as readonly number[],
+        topQuality: 5,
+        drops: [0, 1, 2] as readonly number[],
+        repeats: 15,
+      },
+    },
   },
 
   /**

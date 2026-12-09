@@ -294,10 +294,11 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'melissa',
     startingBag: NO_KIT,
   }),
-  hiker('leah', 'Leah', 'human', ['support'], {
+  // Dec 9 (58-hikers-unlocks-and-crafters.md, section 3): Skill Trails in place of slots.
+  hiker('leah', 'Leah', 'human', ['follower', 'support', 'entertainer'], {
     voice: 'woman',
     title: 'The Short One',
-    slots: slots('T rabbitDiet', 'T short', 'T/U supportive', 'M chatty'),
+    slots: [],
     difficulty: 6,
     portrait: 'leah',
     startingBag: NO_KIT,
@@ -329,18 +330,20 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'anni',
     startingBag: NO_KIT,
   }),
-  hiker('mitchell', 'Mitchell', 'human', ['crafter'], {
+  // Dec 9 (58, section 2): Skill Trails in place of slots.
+  hiker('mitchell', 'Mitchell', 'human', ['challenger', 'moneymaker', 'chef'], {
     voice: 'man',
     title: 'Cat Lover',
-    slots: slots('U stylish', 'U carefulHands', 'M extrinsic', 'M catPerson'),
+    slots: [],
     difficulty: 5,
     portrait: 'mitchell',
     startingBag: NO_KIT,
   }),
-  hiker('nathan', 'Nathan', 'human', ['entertainer'], {
+  // Dec 9 (58, section 1): Skill Trails in place of slots.
+  hiker('nathan', 'Nathan', 'human', ['entertainer', 'hardy', 'smith'], {
     voice: 'man',
     title: 'The Singer',
-    slots: slots('U singer', 'U liberal', 'M dressed'),
+    slots: [],
     difficulty: 4,
     portrait: 'nathan',
     startingBag: NO_KIT,
@@ -407,10 +410,10 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'nosework-ellie',
     startingBag: NO_KIT,
   }),
-  hiker('preparedWink', 'Prepared Wink', 'human', ['scout'], {
+  // Dec 9 (58, section 4): Skill Trails in place of slots.
+  hiker('preparedWink', 'Prepared Wink', 'human', ['leader', 'scout', 'crafter'], {
     variantOf: 'grandpaWink',
-    // TODO(wyatt): Traveler needs an action and the doc doesn't give one; Tend, like Anni's.
-    slots: slots('T prepared', 'T scout', 'M traveler:tend'),
+    slots: [],
     difficulty: 3,
     portrait: 'prepared-wink',
     startingBag: NO_KIT,
