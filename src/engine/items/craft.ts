@@ -18,6 +18,7 @@ import type { ItemDef } from '../effects';
 import { TRINKET_RESOURCES, generalRecipe } from '../../content/items/basicRecipes';
 import { RESOURCES } from '../../content/resources';
 import {
+  blueprintDrops,
   craftModifiers,
   craftQualityLimit,
   craftTierBonus,
@@ -28,7 +29,7 @@ import {
 } from '../effects';
 import type { Recipe, RecipePart } from './recipe';
 import { hikersOnTile } from '../map';
-import { pick, roll, seedRng, shuffle, weightedPick } from '../rng';
+import { int, pick, roll, seedRng, shuffle, weightedPick } from '../rng';
 import type {
   GameState,
   Hiker,
@@ -153,10 +154,27 @@ export function craftRecipe(
     const own = stepRecipesFor(state, hiker).find((r) => r.id === stepRecipe);
     return own?.type === type ? own.recipe : undefined;
   }
+  const own = blueprint ? ITEMS[blueprint]?.recipe : undefined;
+  // Follows the Instructions II and III (58, section 4): a blueprint's last spaces go.
   const recipe = blueprint
-    ? ITEMS[blueprint]?.recipe
+    ? own && dropLastSpaces(own, blueprintDrops(state, hiker, blueprint))
     : basicRecipe(state, type, type === 'trinket' ? 1 : (tier ?? craftTier(state, hiker, type)));
   return recipe && withSubs(recipe, recipeSubs(state, hiker, type));
+}
+
+/** A recipe without its last `n` spaces, never below 1 space (Follows the Instructions II). */
+export function dropLastSpaces(recipe: Recipe, n: number): Recipe {
+  const total = recipe.reduce((sum, p) => sum + p.n, 0);
+  let left = Math.min(n, total - 1);
+  if (left <= 0) return recipe;
+  const out = recipe.map((p) => ({ ...p }));
+  for (let i = out.length - 1; i >= 0 && left > 0; i--) {
+    const part = out[i]!;
+    const take = Math.min(left, part.n);
+    part.n -= take;
+    left -= take;
+  }
+  return out.filter((p) => p.n > 0);
 }
 
 /** A part naming one of the swappable resources also takes what can stand in for it. */
@@ -410,13 +428,28 @@ export interface CraftSetup {
   weights?: Partial<Record<ItemId, number>>;
   /** Some items' own Quality bonus, before the limit (Seen Some Things), all added. */
   itemQuality?: Partial<Record<ItemId, number>>;
+  /** A higher card's chance to be two tiers higher, never above IV (Software Engineer III). */
+  twoUp?: number;
+  /** The chance one card turned over is swapped for one a tier higher (Software Engineer II). */
+  swapUp?: number;
 }
 
-export function craftSetup(state: GameState, hiker: Hiker, type: ItemTypeName): CraftSetup {
-  const mods = craftModifiers(state, hiker, { type, tileId: hiker.tileId });
-  const sum = (k: 'luck' | 'cards' | 'quality' | 'durability' | 'tiers') =>
+/** `blueprint`: the craft makes this blueprint (Follows the Instructions; 58, section 4). */
+export function craftSetup(
+  state: GameState,
+  hiker: Hiker,
+  type: ItemTypeName,
+  blueprint?: ItemId,
+): CraftSetup {
+  const mods = craftModifiers(state, hiker, {
+    type,
+    tileId: hiker.tileId,
+    ...(blueprint ? { blueprint } : {}),
+  });
+  const sum = (k: 'luck' | 'cards' | 'quality' | 'durability' | 'tiers' | 'higherPlus') =>
     mods.reduce((n, m) => n + (m[k] ?? 0), 0);
   const tiers = sum('tiers');
+  const best = (k: 'twoUp' | 'swapUp') => Math.max(0, ...mods.map((m) => m[k] ?? 0));
   const D = C.deal;
   return {
     luck: sum('luck'),
@@ -441,9 +474,11 @@ export function craftSetup(state: GameState, hiker: Hiker, type: ItemTypeName): 
     mods,
     ...(tiers > 0 ? { tiers } : {}),
     ...otherTypeOf(mods),
-    ...higherOf(mods),
+    ...higherOf(mods, sum('higherPlus')),
     ...swapOf(mods),
     ...perItemOf(mods),
+    ...(best('twoUp') > 0 ? { twoUp: best('twoUp') } : {}),
+    ...(best('swapUp') > 0 ? { swapUp: best('swapUp') } : {}),
   };
 }
 
@@ -464,9 +499,14 @@ function perItemOf(mods: readonly CraftModifier[]): Pick<CraftSetup, 'weights' |
   };
 }
 
-/** The best chance of a card a tier higher among the modifiers (Artist III), if any. */
-function higherOf(mods: readonly CraftModifier[]): Pick<CraftSetup, 'higher'> {
+/**
+ * The best chance of a card a tier higher among the modifiers (Artist III),
+ * if any, with the points that add to it (Strong Starter II; 58, section 1)
+ * on top of the best or the usual chance.
+ */
+function higherOf(mods: readonly CraftModifier[], plus: number): Pick<CraftSetup, 'higher'> {
   const best = Math.max(0, ...mods.map((m) => m.higher ?? 0));
+  if (plus > 0) return { higher: Math.min(1, Math.max(C.higher, best) + plus) };
   return best > 0 ? { higher: best } : {};
 }
 
@@ -535,10 +575,12 @@ export function dealCraft(
   for (let i = 0; i < cards; i++) {
     // A trinket card rolls its own tier (44-phase-12g.md, section 7.3).
     const higher = Math.max(C.higher, setup.higher ?? 0, luck?.higher ?? 0);
+    // Software Engineer III (58, section 1): a higher card is now and then two higher.
+    const rise = (): number => (setup.twoUp && roll(state.rng, setup.twoUp) ? 2 : 1);
     const plain =
       type === 'trinket'
         ? trinketTier(state.rng, luck?.trinketTierOdds)
-        : Math.min(C.maxTier, roll(state.rng, higher) ? tier + 1 : tier);
+        : Math.min(C.maxTier, roll(state.rng, higher) ? tier + rise() : tier);
     const want = Math.min(C.maxTier, plain + up);
     const dealt = dealtCard(state, type, want, setup, out);
     if (!dealt) break;
@@ -549,6 +591,29 @@ export function dealCraft(
     out.push(raised ? { ...dealt.card, raised: true } : dealt.card);
   }
   return out;
+}
+
+/**
+ * Software Engineer II (58, section 1): at the setup's chance, which of the
+ * hiker's flips (0 for the first) turns over a random item a tier above the
+ * deal's in place of its card, and that card. Nothing at Tier IV, or with
+ * nothing a tier up. Rolled with the deal, so a reload turns over the same.
+ */
+export function rollSwapUp(
+  state: GameState,
+  type: ItemTypeName,
+  tier: number,
+  setup: CraftSetup,
+  flips: number,
+): { flip: number; card: DealtCard } | undefined {
+  if (!setup.swapUp || type === 'trinket' || tier >= C.maxTier || flips < 1) return undefined;
+  if (setup.swapUp < 1 && !roll(state.rng, setup.swapUp)) return undefined;
+  const all = craftableItems(type, tier + 1, state);
+  if (!all.length) return undefined;
+  const itemId = pick(state.rng, all).id;
+  const quality = craftQuality(state.rng, itemId, setup);
+  const flip = int(state.rng, 0, flips - 1);
+  return { flip, card: { itemId, ...(quality ? { quality } : {}), changed: true } };
 }
 
 /**

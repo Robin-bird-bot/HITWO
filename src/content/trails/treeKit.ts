@@ -102,6 +102,13 @@ export function stepLevelOf(
   return h.trails.levels?.[stepId] ?? 1;
 }
 
+/**
+ * A repeatable step with nothing left to give (Follows the Instructions: every
+ * blueprint of its tier known; 58, section 4): its `learnBlock`, which the
+ * Skill Trails button shows as its label, greyed.
+ */
+export const ALL_KNOWN = 'ALL KNOWN';
+
 /** No hiker known (a hiker's card before a hike, a generic list): every step at Level 1. */
 export const LEVEL_ONE: LevelOf = () => 1;
 

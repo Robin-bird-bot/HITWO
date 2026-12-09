@@ -4,7 +4,13 @@
  * since a sale can't be undone.
  */
 import { ITEMS } from '../../content';
-import { resourceSellPrice, saleCaps, sellPrice, type Action, type GameState } from '../../engine';
+import {
+  itemSaleCaps,
+  resourceSellPrice,
+  saleCaps,
+  type Action,
+  type GameState,
+} from '../../engine';
 import { ConfirmDialog } from '../game/ConfirmDialog';
 import { resourceName } from '../scavenge/cardLook';
 import type { SaleRequest } from './Packs';
@@ -26,7 +32,7 @@ export function SellConfirm({
   if (sale.itemUid) {
     const item = hiker.inventory.bag.find((i) => i.uid === sale.itemUid);
     if (!item) return null;
-    const price = saleCaps(state, hiker, sellPrice(item));
+    const price = itemSaleCaps(state, hiker, item);
     const name = ITEMS[item.itemId]?.name ?? 'item';
     return (
       <ConfirmDialog

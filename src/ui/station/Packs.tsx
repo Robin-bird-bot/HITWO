@@ -18,10 +18,10 @@ import { hikerColor } from '../../content/characters';
 import { ITEMS } from '../../content';
 import {
   bagSlots,
+  itemSaleCaps,
   marketMult,
   resourceSellPrice,
   saleCaps,
-  sellPrice,
   validateAction,
   type Action,
   type GameState,
@@ -109,7 +109,7 @@ export function Packs({
                   <span key={item.uid} className={look.filled}>
                     <PackItem
                       item={item}
-                      price={saleCaps(state, h, sellPrice(item))}
+                      price={itemSaleCaps(state, h, item)}
                       menuOpen={same(menu, open)}
                       onClick={() => click(open)}
                       hikerId={h.id}
@@ -205,7 +205,7 @@ function ItemMenu({
   const item = hiker.inventory.bag.find((i) => i.uid === itemUid);
   if (!item) return null;
   const name = ITEMS[item.itemId]?.name ?? 'Item';
-  const price = saleCaps(state, hiker, sellPrice(item));
+  const price = itemSaleCaps(state, hiker, item);
   return (
     <Popout
       label={`${name}: sell or give`}

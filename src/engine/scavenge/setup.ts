@@ -40,6 +40,8 @@ export interface ScavengeSetup extends Omit<DealInput, 'forceTypes'> {
   autoKeepDraws?: number;
   /** Dec 5 (Archeologist II, Mother Nature): Quality added to found items, up to 5. */
   itemQualityPlus?: number;
+  /** Points added to a found item's chance to be a tier higher (Strong Starter II; 58, section 1). */
+  findHigher?: number;
   /** Dec 5 (Survivalist II): each card dealt with this resource shows more cards. */
   findDraws?: { resource: ResourceId; draws: number };
   /** Dec 5 (Truffle Hunter II, III): taking a card with this resource keeps more, or gives Appetite. */
@@ -100,11 +102,13 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
   let adjacent = false;
   // Dec 5: Archeologist II, Mother Nature, Survivalist II and Truffle Hunter.
   let itemQualityPlus = 0;
+  let findHigher = 0;
   let itemTiers = 0;
   let findDraws: ScavengeSetup['findDraws'];
   const takeBonuses: NonNullable<ScavengeSetup['takeBonuses']> = [];
   for (const m of mods) {
     itemQualityPlus += m.itemQualityPlus ?? 0;
+    findHigher += m.findHigher ?? 0;
     itemTiers = Math.max(itemTiers, m.itemTiers ?? 0);
     if (m.findDraws && m.findDraws.draws > (findDraws?.draws ?? 0)) findDraws = m.findDraws;
     if (m.takeBonus) {
@@ -191,6 +195,7 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
     // A Custom hike's items switched off are never found (56, section 9.6).
     ...(state.custom?.itemsOff.length ? { itemsOff: state.custom.itemsOff } : {}),
     ...(itemQualityPlus ? { itemQualityPlus } : {}),
+    ...(findHigher ? { findHigher } : {}),
     ...(findDraws ? { findDraws } : {}),
     ...(takeBonuses.length ? { takeBonuses } : {}),
     ...(itemPoints ? { itemPoints } : {}),

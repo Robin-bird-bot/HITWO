@@ -14,6 +14,7 @@ import type { DropProps } from '../drag/drag';
 import type { ShopIconLook } from '../trail/popupLook';
 import styles from './MapView.module.css';
 import smogStyles from './NightmareLayers.module.css';
+import { shownTierWords } from './looks';
 import { tipProps } from './tipProps';
 import {
   FEATURE_LOOK,
@@ -353,7 +354,8 @@ export function MapTile({
         </div>
       ) : null}
 
-      {tile.revealedCard && cardOut && (!tile.visited || waiting) && (
+      {/* A card Tiny left waiting on a reached tile shows too (58, section 3). */}
+      {tile.revealedCard && cardOut && (!tile.visited || waiting || tile.revealedCard.waits) && (
         <RevealedIcon
           cardId={tile.revealedCard.cardId}
           known={known}
@@ -685,7 +687,7 @@ function knownCard(tile: Tile, goggles: boolean): string | undefined {
   const names = [c.cardId, c.alternative]
     .filter((id): id is string => !!id)
     .map((id) => cardName(id, id === c.cardId ? c.version : undefined));
-  return `${names.join(' or ')} · Tier ${tierLabel(c.shownTier ?? c.tier)}`;
+  return `${names.join(' or ')} · Tier ${shownTierWords(tile)}`;
 }
 
 /** "Tent set up here · 3 left" (Phase 10.6: the times it can still be set up). */

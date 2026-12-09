@@ -20,6 +20,7 @@ import { countCraftedTier } from '../items/learnTier';
 import { foodAppetiteEstimate } from '../items/foodValue';
 import {
   computeCost,
+  craftsAnyTier,
   fireCraft,
   fireAction,
   offTraitHas,
@@ -42,6 +43,7 @@ import {
   dealCraft,
   knowsBlueprint,
   paymentReason,
+  rollSwapUp,
   rollTrinketRecipe,
   spend,
   swapsIn,
@@ -125,8 +127,8 @@ export function validateCraft(state: GameState, action: CraftAction): string | u
     }
     if (!def.recipe) return `The ${def.name} has no recipe of its own.`;
     const tier = craftTier(state, hiker, def.type);
-    // The Weather App: whatever the crafter's tier (37-item-tiers.md, section 3).
-    if (def.tier > tier && !def.craftAnyTier) {
+    // The Weather App, or Mitchell's Wine: whatever the crafter's tier (37, section 3; 58, section 2).
+    if (def.tier > tier && !craftsAnyTier(state, hiker, def)) {
       // Only their traits let them (Golden Crafter), and they're off (56, section 24).
       if (traitsOff(hiker) && def.tier <= craftTier(state, hiker, def.type, true)) {
         return traitsOffReason(hiker);
@@ -191,7 +193,7 @@ export function validateCraft(state: GameState, action: CraftAction): string | u
 export function applyCraft(state: GameState, action: CraftAction): void {
   const hiker = mustFindHiker(state, action.hikerId);
   const slots = slotsFor(state, hiker, action).filter((s): s is PaidSlot => !!s);
-  const setup = craftSetup(state, hiker, action.itemType);
+  const setup = craftSetup(state, hiker, action.itemType, action.blueprint);
   // Ellie's Garbage recipe (38-hiker-trees.md): food made with a stand-in shifts Quality.
   const recipe = craftRecipe(
     state,
@@ -241,10 +243,15 @@ export function applyCraft(state: GameState, action: CraftAction): void {
     return;
   }
   const tier = taught?.tier ?? action.tier ?? craftTier(state, hiker, action.itemType);
+  const options = dealCraft(state, action.itemType, tier, setup);
+  // Software Engineer II (58, section 1): one card turned over may be a tier higher.
+  const swapUp = options.length
+    ? rollSwapUp(state, action.itemType, tier, setup, Math.min(setup.flips, options.length))
+    : undefined;
   state.crafting = {
     hikerId: hiker.id,
     type: action.itemType,
-    options: dealCraft(state, action.itemType, tier, setup),
+    options,
     flips: setup.flips,
     flipped: [],
     ...(setup.durability ? { durability: setup.durability } : {}),
@@ -252,9 +259,15 @@ export function applyCraft(state: GameState, action: CraftAction): void {
     paid: slots,
     ...(action.itemType === 'trinket' ? {} : { tier }),
     energyCost: energy,
+    ...(swapUp ? { swapUp } : {}),
   };
-  // Custom's All Crafting Revealed (56, section 9.7): every card face up from the start.
+  // Custom's All Crafting Revealed (56, section 9.7): every card face up from the start
+  // (Software Engineer II's card among them, in its flip's place).
   if (customHelper(state, 'allCraftingRevealed')) {
+    if (swapUp) {
+      state.crafting.options[swapUp.flip] = swapUp.card;
+      delete state.crafting.swapUp;
+    }
     state.crafting.flipped = state.crafting.options.map((_, i) => i);
   }
   // Nothing at all could be dealt (no items of the type): the craft ends with nothing.
@@ -297,6 +310,11 @@ export function validateCraftFlip(state: GameState, action: FlipAction): string 
 export function applyCraftFlip(state: GameState, action: FlipAction): void {
   const open = state.crafting;
   if (!open) return;
+  // Software Engineer II: this flip turns over the card a tier higher.
+  if (open.swapUp && (open.flipped ?? []).length === open.swapUp.flip) {
+    open.options[action.index] = open.swapUp.card;
+    delete open.swapUp;
+  }
   open.flipped = [...(open.flipped ?? []), action.index];
   pushEvent(state, {
     kind: 'craftFlipped',
@@ -369,6 +387,8 @@ function finishCraft(
     ...(quality ? { quality } : {}),
     ...(how.node ? { node: how.node } : {}),
   });
+  // Every crafted item remembers its maker (58, section 2: Mitchell's Wine).
+  item.madeBy = hiker.id;
   // Engineering Vest: crafted clothes last longer.
   if (def.type === 'clothes' && how.durability > 0 && item.durability !== undefined) {
     item.durability += how.durability;

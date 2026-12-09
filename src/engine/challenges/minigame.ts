@@ -26,7 +26,13 @@ import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
 import { RESOURCES } from '../../content/resources';
 import { countChallenge } from '../counters';
-import { fireChallengeResult, fireMinigameOpen, waivedFailures } from '../effects';
+import {
+  failEase,
+  fireChallengeBeaten,
+  fireChallengeResult,
+  fireMinigameOpen,
+  waivedFailures,
+} from '../effects';
 import { earnFreeMove } from '../items/freeMoves';
 import { resourceCount, resourceLimit } from '../inventory';
 import { usesLeftOf } from '../items/make';
@@ -370,19 +376,31 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
       earnFreeMove(state, h, 'afterChallenge');
       continue;
     }
+    // No One Left Behind (58, section 4): a Move All's leader may ease the fail.
+    const ease = failEase(state, open.leaderId, h.id);
+    if (ease?.xpShare && xp)
+      gainXp(state, h, Math.floor(xp * ease.xpShare), 'challenge', ease.source);
     if (waived.has(h.id)) continue;
-    const effects = fellOf(h)
+    const all = fellOf(h)
       ? game.fall!
       : hurtOf(h)
         ? [game.hurt!, card.penalty.filter((e) => e.op === 'move')].flat()
         : card.penalty;
-    entered.push(...applyEffects(state, runFor(h), effects).entered);
+    const effects = ease?.stays ? all.filter((e) => e.op !== 'move') : all;
+    const run = ease?.less ? { ...runFor(h), less: ease.less } : runFor(h);
+    entered.push(...applyEffects(state, run, effects).entered);
   }
   const anyPassed = here.some(passed);
   fireChallengeResult(state, open.tileId, {
     passed: anyPassed,
     hikerIds: here.map((h) => h.id),
     passedIds: here.filter(passed).map((h) => h.id),
+  });
+  // Soccer Player (58, section 2): hikers who beat it (SKIP IT too), at the tier it showed.
+  fireChallengeBeaten(state, {
+    hikerIds: here.filter(passed).map((h) => h.id),
+    tier,
+    tileId: open.tileId,
   });
 
   // A passing challenge nobody got past stays on the tile, face up.

@@ -3,12 +3,12 @@
  * just the banner and the card's text, opened from the icon on its tile. The
  * numbers show as ranges, since they're rolled when someone lands there.
  */
-import { tierLabel } from '../../minigames/types';
 import { useEffect, useRef } from 'react';
 import { CARDS } from '../../content';
 import type { GameState, TileId } from '../../engine';
 import { nameFor } from '../../engine/challenges/minigame';
 import { Icon } from '../icons/Icon';
+import { shownTierWords } from '../map/looks';
 import { tileName } from '../panels/hikerInfo';
 import { cardText } from './cardText';
 import styles from './RevealedCard.module.css';
@@ -52,8 +52,7 @@ export function RevealedCard({
       >
         <header className={styles.banner} data-kind={kind}>
           <span className={styles.kind}>
-            {label} · TIER {tierLabel(shown.shownTier ?? shown.tier)} ·{' '}
-            {tileName(tile).toUpperCase()}
+            {label} · TIER {shownTierWords(tile)} · {tileName(tile).toUpperCase()}
           </span>
           <h2 className={styles.name}>{name.toUpperCase()}</h2>
           {other && <span className={styles.kind}>OR {other.name.toUpperCase()} (CHOICE)</span>}

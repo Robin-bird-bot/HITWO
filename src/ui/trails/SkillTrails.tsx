@@ -19,6 +19,7 @@ import { unlockLevel } from '../../engine/trails';
 import { useOpenSound } from '../../audio/uiSounds';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { stepText } from '../../content/trails/traits';
+import { ALL_KNOWN } from '../../content/trails/treeKit';
 import { traitsOff, treesOf, type Action, type GameEvent, type GameState } from '../../engine';
 import { hikerColor } from '../../content/characters';
 import { HikerPortrait } from '../hikers/HikerPortrait';
@@ -605,6 +606,11 @@ function SidePanel({
                 ? 'A starting trait.'
                 : 'Opens once the step before it is learned.'}
           </span>
+        ) : next && why === ALL_KNOWN ? (
+          // A repeat with nothing left to learn (Follows the Instructions; 58, section 4).
+          <button type="button" className={styles.learn} disabled>
+            {ALL_KNOWN}
+          </button>
         ) : next ? (
           <>
             {why && <span className={styles.why}>{why}</span>}

@@ -17,6 +17,7 @@ import {
   fireRevealChallenge,
   hidesFrom,
   hikerHas,
+  sitOutChance,
   skipsChallenges,
 } from '../effects';
 import { pushEvent } from '../log';
@@ -139,6 +140,13 @@ export function revealTile(
       leaveShown(state, tileId, fresh, { ...early });
       return;
     }
+    // Tiny (58, section 3): a hiker may sit it out; nobody left to face it, it waits.
+    const tiny = tinyOut(state, stored, fresh);
+    if (nobodyLeft(state, fresh, tiny)) {
+      leaveWaiting(state, tileId, tiny, { ...early });
+      return;
+    }
+    const facing = fresh.filter((h) => !tiny.some((t) => t.hikerId === h.id));
     delete tile.revealedCard;
     if (monster && stored.kind === 'challenge') {
       const shownTier = early.shownTier ?? early.tier;
@@ -147,12 +155,13 @@ export function revealTile(
         tier: shownTier,
         ...(early.version !== undefined ? { version: early.version } : {}),
       };
-      openMonster(state, replaced, stored, tileId, fresh, leaderId);
+      openMonster(state, replaced, stored, tileId, facing, leaderId, tiny);
       return;
     }
-    const faced = sitOut(state, stored, fresh, leaderId);
+    const faced = sitOut(state, stored, facing, leaderId);
+    const out = [...tiny, ...faced.sitOut];
     openCard(state, stored, tileId, faced.ids, {
-      ...(faced.sitOut.length ? { sitOut: faced.sitOut } : {}),
+      ...(out.length ? { sitOut: out } : {}),
       tier: early.tier,
       scale: early.scale,
       ...(early.shownTier ? { shownTier: early.shownTier } : {}),
@@ -193,16 +202,81 @@ export function revealTile(
     });
     return;
   }
-  if (monsterWaits(state, tile, card, picked.alternative) && card.kind === 'challenge') {
-    openMonster(state, { cardId: card.id, tier: picked.shownTier }, card, tileId, here, leaderId);
+  // Tiny: nobody left to face it, the card is placed here face down and waits.
+  const tiny = tinyOut(state, card, here);
+  if (nobodyLeft(state, here, tiny)) {
+    for (const id of [card.id, ...(picked.alternative ? [picked.alternative] : [])]) {
+      if (!state.usedCards.includes(id)) state.usedCards.push(id);
+    }
+    leaveWaiting(state, tileId, tiny, {
+      cardId: card.id,
+      tier: picked.tier,
+      scale: picked.scale,
+      shownTier: picked.shownTier,
+      ...(picked.alternative ? { alternative: picked.alternative } : {}),
+      hidden: true,
+    });
     return;
   }
-  const faced = sitOut(state, card, here, leaderId);
+  const facing = here.filter((h) => !tiny.some((t) => t.hikerId === h.id));
+  if (monsterWaits(state, tile, card, picked.alternative) && card.kind === 'challenge') {
+    const replaced = { cardId: card.id, tier: picked.shownTier };
+    openMonster(state, replaced, card, tileId, facing, leaderId, tiny);
+    return;
+  }
+  const faced = sitOut(state, card, facing, leaderId);
+  const out = [...tiny, ...faced.sitOut];
   openCard(state, card, tileId, faced.ids, {
     ...picked,
-    ...(faced.sitOut.length ? { sitOut: faced.sitOut } : {}),
+    ...(out.length ? { sitOut: out } : {}),
   });
   markLeader(state, tileId, leaderId);
+}
+
+type SitOut = NonNullable<OpenChallenge['sitOut']>;
+
+/**
+ * Tiny (58-hikers-unlocks-and-crafters.md, section 3): each hiker here who'd
+ * face a challenge rolls their chance to sit it out (no pass, no fail, no XP).
+ */
+function tinyOut(state: GameState, card: CardDef, here: readonly Hiker[]): SitOut {
+  if (card.kind !== 'challenge') return [];
+  return here.flatMap((h) => {
+    if (hidesFrom(state, h)) return [];
+    const by = sitOutChance(state, h);
+    return by && (by.chance >= 1 || roll(state.rng, by.chance))
+      ? [{ hikerId: h.id, source: by.source }]
+      : [];
+  });
+}
+
+/** Everyone here sits it out (Tiny), or hides (Hidden), and at least one by Tiny. */
+const nobodyLeft = (state: GameState, here: readonly Hiker[], tiny: SitOut) =>
+  tiny.length > 0 &&
+  here.every((h) => tiny.some((t) => t.hikerId === h.id) || !!hidesFrom(state, h));
+
+/**
+ * A challenge nobody faced (Tiny, alone): it doesn't trigger. Its card stays
+ * on the tile as it was (face down if it was) and opens on the next landing.
+ */
+function leaveWaiting(
+  state: GameState,
+  tileId: TileId,
+  tiny: SitOut,
+  placed: NonNullable<Tile['revealedCard']>,
+): void {
+  const tile = state.section.tiles[tileId];
+  if (!tile) return;
+  tile.revealedCard = { ...placed, waits: true };
+  for (const t of tiny) {
+    const name = state.hikers.find((h) => h.id === t.hikerId)?.name ?? t.hikerId;
+    pushEvent(state, {
+      kind: 'trait',
+      hikerId: t.hikerId,
+      trait: t.source,
+      text: `${name} sits this one out. The challenge stays here.`,
+    });
+  }
 }
 
 /**
@@ -217,16 +291,19 @@ function openMonster(
   tileId: TileId,
   here: readonly Hiker[],
   leaderId: HikerId | undefined,
+  /** Who sat it out already (Tiny). */
+  tiny: SitOut = [],
 ): void {
   const monster = monsterCard(card);
   const { tier, scale, shownTier } = playable(monsterTier(replaced.tier));
   const faced = sitOut(state, monster, here, leaderId);
+  const out = [...tiny, ...faced.sitOut];
   meetMonster(state);
   openCard(state, monster, tileId, faced.ids, {
     tier,
     scale,
     shownTier,
-    ...(faced.sitOut.length ? { sitOut: faced.sitOut } : {}),
+    ...(out.length ? { sitOut: out } : {}),
     replaced,
   });
   markLeader(state, tileId, leaderId);
@@ -504,8 +581,10 @@ function revealedBy(state: GameState, tileId: TileId, cardId: string, by?: Hiker
  * Does landing here open a card? A tile nobody has reached, or one whose shown
  * card is still waiting: a Prepper landed there alone (Phase 10.7).
  */
-export const opensOnArrival = (tile: { visited?: boolean; revealedCard?: { hidden?: true } }) =>
-  !tile.visited || cardShown(tile);
+export const opensOnArrival = (tile: {
+  visited?: boolean;
+  revealedCard?: { hidden?: true; waits?: true };
+}) => !tile.visited || cardShown(tile) || !!tile.revealedCard?.waits;
 
 /** Is this tile's early card shown on the map (not just picked by a scouting tool)? */
 export const cardShown = (tile: { revealedCard?: { hidden?: true } }) =>

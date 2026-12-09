@@ -69,7 +69,15 @@ export interface EffectRun {
    * (`injured`). Both are shared across the challenge's sections.
    */
   shortfall?: Shortfall;
+  /**
+   * Each of these losses is this much smaller, never below 0 (No One Left
+   * Behind; 58-hikers-unlocks-and-crafters.md, section 4).
+   */
+  less?: { energy?: number; appetite?: number; resources?: number };
 }
+
+/** A loss made smaller by No One Left Behind, never below 0. */
+const fewer = (n: number, less: number | undefined) => (less ? Math.max(0, n - less) : n);
 
 /** The shortfall penalty's bookkeeping for one challenge. */
 export interface Shortfall {
@@ -440,7 +448,9 @@ function applyToHiker(
       result.injured.add(h.id);
       return;
     case 'stat': {
-      const n = amount(e.delta, ctx);
+      const less =
+        e.lose && (e.stat === 'energy' || e.stat === 'appetite') ? run.less?.[e.stat] : 0;
+      const n = fewer(amount(e.delta, ctx), less);
       if (e.lose && e.stat === 'energy') {
         loseEnergy(state, run, h, n, cause);
         return;
@@ -462,7 +472,7 @@ function applyToHiker(
       return;
     }
     case 'loseResources': {
-      const want = amount(e.count, ctx);
+      const want = fewer(amount(e.count, ctx), run.less?.resources);
       const lost = shuffle(state.rng, units(h)).slice(0, want);
       for (const id of lost) takeResource(h, id);
       logLost(state, h, lost, [], cause);
@@ -471,7 +481,7 @@ function applyToHiker(
       return;
     }
     case 'loseCategory': {
-      const want = amount(e.count, ctx);
+      const want = fewer(amount(e.count, ctx), run.less?.resources);
       const lost = shuffle(state.rng, units(h, { categories: [e.category] })).slice(0, want);
       for (const id of lost) takeResource(h, id);
       logLost(state, h, lost, [], cause);

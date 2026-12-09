@@ -57,7 +57,13 @@ import { riskReading, riskSpendFits, type RiskReading } from './risk';
 import { amount, chanceOf } from './rolls';
 import { openCardOf } from './woodsMonster';
 import type { ChallengeDef, Effect, Requirement, ResourceFilter, Who } from './types';
-import { challengeStays, fireChallengeResult, hikerHas, challengeEase } from '../effects';
+import {
+  challengeStays,
+  fireChallengeBeaten,
+  fireChallengeResult,
+  hikerHas,
+  challengeEase,
+} from '../effects';
 import { CONDITIONS } from '../../content/conditions';
 
 type ResolveAction = Extract<Action, { type: 'resolveChallenge' }>;
@@ -728,6 +734,9 @@ export function applyResolve(state: GameState, action: ResolveAction): void {
   if (card.kind === 'challenge' && !card.risk) {
     const passedIds = action.sections.filter(passes).flatMap((s) => targetsOf(s).map((h) => h.id));
     keepIfItStays(state, open, card, passedIds);
+    // Soccer Player (58, section 2): hikers who beat it.
+    const tier = open.shownTier ?? open.tier;
+    fireChallengeBeaten(state, { hikerIds: passedIds, tier, tileId: open.tileId });
   }
   delete state.challenge;
   // A challenge space's crates come first; tiles landed on wait for them.

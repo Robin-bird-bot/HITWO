@@ -24,7 +24,7 @@ import { bringCarried, carryMoveReason } from '../actions/carry';
 import { enterTile, tileEntryReason } from '../actions/common';
 import { noteArrival } from '../challenges/trials';
 import { peekTile, revealCardOn, revealTile, triggers } from '../challenges/reveal';
-import { decoyChallenges, spaceTier } from '../challenges/pick';
+import { decoyChallenges, pickForTile, spaceTier } from '../challenges/pick';
 import { CARDS } from '../../content/challenges';
 import { valueAt, type Quality } from './quality';
 import { pick } from '../rng';
@@ -381,11 +381,35 @@ export function lowerTileChallenge(state: GameState, tileId: TileId, cause: stri
   const effective = spaceTier(state, tile);
   if (effective <= 1) return;
   tile.tierBonus = (tile.tierBonus ?? 0) - 1;
-  const wasShown = !!tile.revealedCard && !tile.revealedCard.hidden;
+  // Each lowering shows as an arrow by its tier (Always Prepared IV; 58, section 4).
+  tile.lowered = (tile.lowered ?? 0) + 1;
+  const was = tile.revealedCard;
+  // A card waiting on a tile already reached (Tiny): picked again in its place, still waiting.
+  if (was?.waits) {
+    const picked = pickForTile(state, state.rng, tile, []);
+    if (!picked) return;
+    tile.revealedCard = {
+      cardId: picked.cardId,
+      tier: picked.tier,
+      scale: picked.scale,
+      shownTier: picked.shownTier,
+      ...(picked.alternative ? { alternative: picked.alternative } : {}),
+      ...(was.hidden ? { hidden: true as const } : {}),
+      waits: true,
+    };
+    for (const id of [picked.cardId, ...(picked.alternative ? [picked.alternative] : [])]) {
+      if (!state.usedCards.includes(id)) state.usedCards.push(id);
+    }
+    return;
+  }
+  const wasShown = !!was && !was.hidden;
   const knewKind = tile.scan?.kind !== undefined;
   delete tile.revealedCard;
   if (wasShown) revealCardOn(state, tile.id, cause);
   else if (knewKind) tile.scan = peekTile(state, tile.id);
+  // Shown without its tier (Always Prepared I) stays that way.
+  const now = state.section.tiles[tileId]?.revealedCard;
+  if (was?.tierHidden && now) now.tierHidden = true;
 }
 
 /** "2 challenges, 1 opportunity, 0 Trials". */

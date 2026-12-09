@@ -17,7 +17,7 @@ import { CARDS } from '../../content/challenges';
 import { RESOURCES } from '../../content/resources';
 import { CRAFT_TYPES } from '../items/craft';
 import { isSheltered } from '../actions/sleep';
-import { gainCaps } from '../effects';
+import { fireChallengeBeaten, gainCaps } from '../effects';
 import { pushEvent } from '../log';
 import { adjacentTileIds } from '../map';
 import { pick } from '../rng';
@@ -251,6 +251,7 @@ export function checkTrials(state: GameState): void {
     if (people.length > 0 && met.length === people.length) {
       pushEvent(state, { kind: 'trial', cardId: card.id, outcome: 'passed' });
       if (card.reward?.length) apply(state, trial, card, people, card.reward);
+      beaten(state, trial, card, people);
       continue;
     }
     if (!lastPhase) {
@@ -320,6 +321,18 @@ function finish(
     missed = people.filter((h) => !metNow(state, trial, card, h));
   }
   endWith(state, trial, card, missed);
+  beaten(
+    state,
+    trial,
+    card,
+    people.filter((h) => !missed.includes(h)),
+  );
+}
+
+/** Soccer Player (58, section 2): who beat a Trial, at its tier. */
+function beaten(state: GameState, trial: ActiveTrial, card: TrialDef, who: readonly Hiker[]) {
+  const hikerIds = who.map((h) => h.id);
+  fireChallengeBeaten(state, { hikerIds, tier: card.tier, tileId: trial.tileId });
 }
 
 function endWith(state: GameState, trial: ActiveTrial, card: TrialDef, missed: Hiker[]): void {

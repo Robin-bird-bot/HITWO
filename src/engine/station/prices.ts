@@ -16,9 +16,26 @@ import { difficultyOf } from '../../config/difficulty';
 import { ITEMS } from '../../content/items';
 import { fullCounters, maxDurabilityOf, qualityOf } from '../items/make';
 import type { Quality } from '../items/quality';
-import { computeCost, computeGain, partyGetsFreeItem } from '../effects';
+import {
+  computeCost,
+  computeGain,
+  freeShopRefreshes,
+  madeSaleBonus,
+  partyGetsFreeItem,
+} from '../effects';
 import { pick } from '../rng';
-import type { GameState, Hiker, ItemId, ItemInstance, ItemOffer, ResourceId } from '../types';
+import type {
+  BlueprintOffer,
+  BundleOffer,
+  GameState,
+  Hiker,
+  ItemId,
+  ItemInstance,
+  ItemOffer,
+  ResourceId,
+  SpecialOffer,
+  TileId,
+} from '../types';
 
 const S = BALANCE.station;
 
@@ -43,6 +60,17 @@ export const restockCost = (state: Pick<GameState, 'difficulty'>) => ({
   all: shopPrice(state, S.popup.restock.all),
   one: shopPrice(state, S.popup.restock.one),
 });
+
+/** NEW STOCK and ↻ at the pop-up on this tile: free while Knows a Guy has one left there. */
+export const restockCostAt = (state: GameState, tileId: TileId) =>
+  freeRefreshesLeft(state, tileId) > 0 ? { all: 0, one: 0 } : restockCost(state);
+
+/** Free NEW STOCK or ↻ left at the pop-up on this tile (Knows a Guy), this time it's open. */
+export function freeRefreshesLeft(state: GameState, tileId: TileId): number {
+  const popup = state.section.popup;
+  if (!popup || popup.tileId !== tileId) return 0;
+  return Math.max(0, freeShopRefreshes(state, tileId) - (popup.freeRefreshes ?? 0));
+}
 
 /** An item's price new, from its tier and Quality. */
 export function itemPrice(itemId: ItemId, quality?: Quality): number {
@@ -129,14 +157,63 @@ export function saleCaps(
 }
 
 /** What a purchase costs this buyer (Frugal: 1 cap less), never below 0. */
-export function buyPrice(state: GameState, buyer: Hiker | undefined, price: number): number {
+export function buyPrice(
+  state: GameState,
+  buyer: Hiker | undefined,
+  price: number,
+  /** What's bought (Customer Service Voice: resources, items, blueprints; 58, section 2). */
+  offer?: OfferKind,
+): number {
   if (!buyer) return price;
   return computeCost(
     state,
     [buyer],
-    { key: 'buy.caps', actorId: buyer.id, subjectId: buyer.id, role: 'actor', phase: state.phase },
+    {
+      key: 'buy.caps',
+      actorId: buyer.id,
+      subjectId: buyer.id,
+      role: 'actor',
+      phase: state.phase,
+      listed: price,
+      ...(offer ? { offer } : {}),
+    },
     price,
   );
+}
+
+type OfferKind = 'resource' | 'item' | 'blueprint';
+
+/** What an offer sells, for the buyer's price: a bundle is resources (Claude's call: a Resource Pack too). */
+export function offerKind(
+  offer: ItemOffer | BlueprintOffer | BundleOffer | SpecialOffer,
+): OfferKind | undefined {
+  if (offer.kind === 'bundle') return 'resource';
+  if (offer.kind === 'item' || offer.kind === 'blueprint') return offer.kind;
+  return undefined;
+}
+
+/** What selling an item pays this seller: its price, what its maker adds (Wine Tasting III), then the seller's own. */
+export const itemSaleCaps = (state: GameState, seller: Hiker, item: ItemInstance): number =>
+  saleCaps(state, seller, sellPrice(item) + madeSaleBonus(state, item));
+
+/**
+ * Knows a Guy (58, section 2): one random item not bought and not free
+ * already becomes free, marked as this hiker's. Undefined if none can.
+ */
+export function freeItemFor(
+  state: GameState,
+  offers: readonly (ItemOffer | BlueprintOffer | BundleOffer)[],
+  by: Hiker,
+): ItemOffer | undefined {
+  const items = offers.filter(
+    (o): o is ItemOffer => o.kind === 'item' && !o.sold && !o.free && o.price > 0,
+  );
+  if (!items.length) return undefined;
+  const offer = pick(state.rng, items);
+  offer.price = 0;
+  offer.free = true;
+  offer.freeBy = by.id;
+  return offer;
 }
 
 /**

@@ -20,6 +20,7 @@ import {
   effectContext,
   fireFoodFinished,
   fireMadeEaten,
+  madeEat,
   effectSourcesFor,
   fireTileEat,
   fireAction,
@@ -37,7 +38,7 @@ import { removeItem } from '../items/wear';
 import { noteGone } from '../items/gone';
 import { int, pick, roll } from '../rng';
 import { changeStat } from '../stats';
-import type { Action, GameState, Hiker, ItemInstance } from '../types';
+import type { Action, GameState, Hiker, ItemInstance, StatName } from '../types';
 import { findHiker, mustFindHiker, notActiveReason } from './common';
 import { negativeConditions } from './useItem';
 import { noteEat } from '../challenges/trials';
@@ -105,9 +106,12 @@ export function applyEat(state: GameState, action: EatAction): void {
   });
 
   const eaters = item.eatenBy ?? [];
+  // What its maker's steps change (Wine Tasting II; 58, section 2): values, and stats each bite.
+  const made = madeEat(state, hiker, item);
+  const madeValue = (key: string) => made.find((m) => m.values?.[key] !== undefined)?.values?.[key];
   const e: EatContext = {
     hiker,
-    v: (key) => valueAt(def.values?.[key], quality),
+    v: (key) => madeValue(key) ?? valueAt(def.values?.[key], quality),
     bitesLeft,
     firstBite: bitesLeft >= fullBites,
     firstOfCard: eaters.length === 0,
@@ -194,6 +198,11 @@ export function applyEat(state: GameState, action: EatAction): void {
     counting = true;
     def.onEat?.(bite);
     counting = false;
+    for (const m of made) {
+      for (const [stat, n] of Object.entries(m.stats ?? {}) as [StatName, number][]) {
+        if (n) changeStat(state, hiker, stat, n, m.source);
+      }
+    }
   };
   eatBite(e);
   // Food Fiend (Cody): 2 bites at once, both bites' Appetite, and a bonus each time he eats.

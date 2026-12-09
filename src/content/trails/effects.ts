@@ -1757,7 +1757,8 @@ const nuggetPukerII: Hooks = {
 const nuggetPukerIII: Hooks = {
   freesMade: () => true,
   onMadeEaten: (e, ctx) => {
-    if (stepLevelOf(ctx.self, NUGGET_III_ID) >= 2) return;
+    // Every craft remembers its maker now (58, section 2): only his Puked Nuggets count.
+    if (e.itemId !== 'pukedNuggets' || stepLevelOf(ctx.self, NUGGET_III_ID) >= 2) return;
     const eater = ctx.state.hikers.find((h) => h.id === e.eaterId);
     if (eater) ctx.addCondition(eater, 'foodPoisoning', 1, 'days', 'Puked Nuggets');
   },
