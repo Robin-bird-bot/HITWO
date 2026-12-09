@@ -177,7 +177,8 @@ describe('Hershal', () => {
     expect(nightShield(s, hiker(s, 'grandpaWink'))).toBe(75);
   });
 
-  it('several shields multiply: Guard Dog 25% and Chatter 25% leave 56.25% of the chance', () => {
+  // Chatter went on Dec 9 (58, section 9): a Disco Harness is the second shield now.
+  it('several shields multiply: Guard Dog 25% and a Disco Harness 50% leave 37.5% of the chance', () => {
     let s = trailGame([
       ['hershal', 'hershal-watcher'],
       ['erin', 'erin-support'],
@@ -185,8 +186,9 @@ describe('Hershal', () => {
     toLevel(s, 'hershal', 'hershal-watcher-t1', 2);
     place(s, 'hershal', 'L');
     place(s, 'erin', 'L');
-    s = run(toNight(s), use('hershal', 'guardDog'), sit('erin'));
-    expect(nightShield(s, hiker(s, 'erin'))).toBe(43.8);
+    hiker(s, 'erin').inventory.equipped.body = makeItem(s, 'discoHarness', { quality: 3 });
+    s = run(toNight(s), use('hershal', 'guardDog'));
+    expect(nightShield(s, hiker(s, 'erin'))).toBe(62.5);
   });
 
   it('Wise: +1, +2, +3, then +3 and doubled; doubling counts once with Inspired', () => {
@@ -486,49 +488,16 @@ describe('Erin (and Catie’s Artist)', () => {
     expect(higher(['erin-crafter-t2', 'erin-crafter-t3'])).toBeGreaterThan(higher([]));
   });
 
-  /** Erin and Gdog on L, Mom on M, Wink on R (two away): at night. */
-  function fireside(level = 1): GameState {
-    const s = trailGame([['erin', 'erin-support'], 'gdog', 'mom', 'grandpaWink']);
-    toLevel(s, 'erin', 'erin-support-t1', level);
-    place(s, 'erin', 'L');
-    place(s, 'gdog', 'L');
-    place(s, 'mom', 'M');
-    place(s, 'grandpaWink', 'R');
-    return toNight(s);
-  }
+  // Chatter and Chatter II went on Dec 9 (58, section 9): Recycler's tests are in treeChanges.test.ts.
 
-  it('Chatter: by the fire at night, 25% on her tile, 50% and next door, 75% and two away', () => {
-    const one = run(fireside(1), sit('erin'));
-    expect(['gdog', 'mom'].map((id) => nightShield(one, hiker(one, id)))).toEqual([25, 0]);
-    const two = run(fireside(2), sit('erin'));
-    expect(nightShield(two, hiker(two, 'mom'))).toBe(50);
-    expect(nightShield(two, hiker(two, 'grandpaWink'))).toBe(0);
-    const three = run(fireside(3), sit('erin'));
-    expect(nightShield(three, hiker(three, 'grandpaWink'))).toBe(75);
-    // Not sitting: nothing.
-    expect(nightShield(fireside(3), hiker(fireside(3), 'gdog'))).toBe(0);
-  });
-
-  it('Chatter II: her fire Morale goes to everyone on her tile, and then 1 more for her', () => {
-    const s = learn(fireside(), 'erin', 'erin-support-t2');
-    for (const id of ['erin', 'gdog', 'mom']) hiker(s, id).stats.morale = 5;
-    place(s, 'mom', 'L');
-    const one = run(s, sit('erin'), sit('gdog'));
-    // Gdog sits too, so both cheer; Mom only hears it.
-    expect(hiker(one, 'mom').stats.morale).toBeGreaterThan(5);
-    const two = run(toLevel(s, 'erin', 'erin-support-t2', 2), sit('erin'), sit('gdog'));
-    expect(hiker(two, 'erin').stats.morale - hiker(one, 'erin').stats.morale).toBe(
-      B.chatterII.extra,
-    );
-  });
-
-  it('Instructor: for 4, 3, then 2 Morale, a hiker on her tile gets another action', () => {
+  // Since Dec 9 (58, section 9): any other hiker, on any tile.
+  it('Instructor: for 4, 3, then 2 Morale, another hiker anywhere gets another action', () => {
     B.instructor.morale.forEach((cost, i) => {
       const s = learn(trailGame([['erin', 'erin-support'], 'gdog']), 'erin', 'erin-support-t2');
       learn(s, 'erin', 'erin-support-t3');
       toLevel(s, 'erin', 'erin-support-t3', i + 1);
       place(s, 'erin', 'L', { morale: 8 });
-      place(s, 'gdog', 'L');
+      place(s, 'gdog', 'M');
       let after = run(s, sit('gdog'));
       expect(hiker(after, 'gdog').acted).toBe(true);
       after = run(after, use('erin', 'instructor', 'gdog'));

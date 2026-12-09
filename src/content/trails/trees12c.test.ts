@@ -163,14 +163,7 @@ describe('the new steps', () => {
     expect(hiker(s, 'wyatt').blueprints).toContain('weatherApp');
   });
 
-  it('Tinkerer: a Tier I tool blueprint each time it’s learned or pressed again', () => {
-    let s = toNight(trailGame([['grandpaWink', 'wink-packer']]));
-    givePoints(s, 5, 10);
-    s = run(s, { type: 'learnStep', hikerId: 'grandpaWink', stepId: 'wink-packer-t2' });
-    expect(hiker(s, 'grandpaWink').blueprints).toHaveLength(1);
-    s = run(s, { type: 'learnStep', hikerId: 'grandpaWink', stepId: 'wink-packer-t2' });
-    expect(hiker(s, 'grandpaWink').blueprints).toHaveLength(2);
-  });
+  // Tinkerer went with Grandpa Wink's Packer tree on Dec 9 (58, section 8).
 
   it('Bigger Belly raises Cody’s maximum Appetite', () => {
     const s = trailGame([['cody', 'cody-hardy']]);

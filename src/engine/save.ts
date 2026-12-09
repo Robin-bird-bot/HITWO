@@ -14,7 +14,7 @@ import { WONDERS } from '../content/wonders';
 import { STARTING_PARTY } from '../content/characters';
 import { PARTY_COLORS } from '../content/partyColors';
 import { TEST_HIKERS } from '../content/testHikers';
-import { STEPS, TREES_BY_HIKER } from '../content/trails/trees';
+import { levelCount, STEPS, TREES_BY_HIKER } from '../content/trails/trees';
 import { syncTrailSlots } from './trails';
 import { ITEMS, RENAMED_ITEMS } from '../content/items';
 import { fullMana, hasMana, withDefaults } from './items/make';
@@ -47,7 +47,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 62;
+export const SAVE_VERSION = 63;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -335,6 +335,13 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // phase (`luckBonus`), and the craft's card a tier up (`swapUp`). Items made
   // before keep no `madeBy` and never count as anyone's.
   61: (save) => save,
+  // Dec 9 (58-hikers-unlocks-and-crafters.md, sections 5 to 9 and 23): the
+  // reworked trees. Learned steps stay by id; Chatter, Chatter II, the old
+  // Game Sight III and Grandpa Wink's Packer steps go, and levels past a
+  // step's new last level go, with their points back to the party. Classes
+  // follow the trees (Wywee's Scout, Wink's Architect). Seeker's marks
+  // (`scan.seeker`) are new and optional.
+  62: (save) => dec9Trees(save),
 };
 
 /** A save's Custom rules, read leniently (unknown keys dropped, numbers kept in range). */
@@ -1215,6 +1222,100 @@ function wyattTrees(save: SaveData): SaveData {
     syncTrailSlots(h);
   }
   if (refund && state.party) state.party.points += refund;
+  return save;
+}
+
+/** Dec 9's reworked steps: their ids stay, but what was learned under them went (58, section 23). */
+const REWORKED_DEC9: ReadonlySet<string> = new Set([
+  'erin-support-t1',
+  'erin-support-t2',
+  'wyatt-scout-t3',
+]);
+/** A path that went, and the one that starts a hiker in its place (58, section 8). */
+const REPLACED_DEC9: Readonly<Record<string, string>> = { 'wink-packer': 'wink-architect' };
+
+/** What a step at this tier cost to learn, read from its id (`…-t2`). */
+function tierCostOf(id: string): number {
+  const tier = Number(/-t(\d)$/.exec(id)?.[1] ?? 1);
+  const C = BALANCE.trails.cost;
+  return tier === 4 ? C.tier4 : tier === 3 ? C.tier3 : tier === 2 ? C.tier2 : C.openTree;
+}
+
+/**
+ * Dec 9's tree changes (58-hikers-unlocks-and-crafters.md, section 23), for a
+ * hike in progress. Steps that went (not in the trees any more, or reworked
+ * under the same id) are unlearned and their points come back to the party:
+ * their tier's cost (nothing for the free start) and each level past the
+ * first. A step kept with more levels than it has now drops to its last
+ * one, and the levels past it come back too (Game Sight: 4 levels, now 2).
+ * A hiker whose free start went starts on that tree's Tier I (Packer:
+ * Architect), free. What the old steps did stays done: blueprints Tinkerer
+ * taught, cards Prepper and Game Sight showed, tiers Prepper II lowered.
+ */
+function dec9Trees(save: SaveData): SaveData {
+  const state = save as unknown as GameState;
+  const levelCost = BALANCE.trails.cost.level;
+  let total = 0;
+  for (const h of state.hikers ?? []) {
+    const trees = h.characterId ? TREES_BY_HIKER.get(h.characterId) : undefined;
+    if (!trees || !h.trails) continue;
+    h.classes = trees.trees.map((t) => t.cls);
+    const trails = h.trails;
+    const levelOf = (id: string) => trails.levels?.[id] ?? 1;
+    const first = trails.learned[0];
+    let refund = 0;
+    const learned: string[] = [];
+    const levels = { ...(trails.levels ?? {}) };
+    const gone: string[] = [];
+    for (const [i, id] of trails.learned.entries()) {
+      const found = STEPS.get(id);
+      if (found && !REWORKED_DEC9.has(id)) {
+        // Kept: only levels past its new last one come back.
+        const most = levelCount(found.step);
+        if (levelOf(id) > most) {
+          refund += (levelOf(id) - most) * levelCost;
+          levels[id] = most;
+        }
+        learned.push(id);
+        continue;
+      }
+      refund += (i > 0 ? tierCostOf(id) : 0) + (levelOf(id) - 1) * levelCost;
+      delete levels[id];
+      gone.push(id);
+    }
+    if (!refund && !gone.length) continue;
+    // Their free start went: its tree's Tier I (or the tree in its place) starts them, free.
+    if (first && gone.includes(first)) {
+      const treeId = first.replace(/-t\d$/, '');
+      const tree =
+        trees.trees.find((t) => t.id === (REPLACED_DEC9[treeId] ?? treeId)) ?? trees.trees[0]!;
+      const start = tree.steps[0]!.id;
+      if (!learned.includes(start)) learned.unshift(start);
+    }
+    trails.learned = learned;
+    trails.levels = levels;
+    if (trails.off) trails.off = trails.off.filter((id) => !gone.includes(id));
+    if (trails.rolled) for (const id of gone) delete trails.rolled[id];
+    syncTrailSlots(h);
+    total += refund;
+    state.log = [
+      ...(state.log ?? []),
+      {
+        kind: 'trait',
+        hikerId: h.id,
+        trait: 'Skill Trails',
+        text: `${h.name}’s changed steps were reset${refund ? `: ${refund} point${refund === 1 ? '' : 's'} back to the party` : ''}.`,
+        id: state.nextEventId,
+        day: state.day,
+        phase: state.phase,
+      },
+    ];
+    state.nextEventId += 1;
+  }
+  if (total) {
+    const party = (state.party ??= { xp: 0, level: 0, points: 0 });
+    party.points += total;
+  }
   return save;
 }
 

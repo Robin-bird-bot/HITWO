@@ -22,9 +22,10 @@ import type {
   QueryContext,
   TraitDef,
 } from '../../engine/effects';
-import type { Hiker, Tile } from '../../engine/types';
+import type { Hiker, ResourceId, Tile } from '../../engine/types';
 import { CARDS } from '../challenges';
 import { offeredItems } from '../items';
+import { generalRecipe } from '../items/basicRecipes';
 import { RESOURCES } from '../resources';
 import { stepLevelOf } from './trees';
 
@@ -578,41 +579,9 @@ const JUST_AROUND: Hooks = {
   modifyCraft: (_q, ctx) => justAroundLuck(ctx),
 };
 
-const PREPPER = 'wink-packer-t1';
-const PREPPER_II = 'wink-packer-t3';
-/** Prepper: at the start of each biome, random challenges (and at level 3 an opportunity) are revealed. */
-const prepper: Hooks = {
-  onBiomeStart: (ctx) => {
-    const hidden = (kind: string) =>
-      Object.values(ctx.state.section.tiles).filter(
-        (t) => !t.visited && t.revealedCard?.hidden && CARDS[t.revealedCard.cardId]?.kind === kind,
-      );
-    const show = (kind: string, n: number) => {
-      const pool = [...hidden(kind)];
-      for (let i = 0; i < n && pool.length; i++) {
-        const t = ctx.pick(pool);
-        pool.splice(pool.indexOf(t), 1);
-        // Prepper II rolls when a challenge is shown (prepperII, below).
-        ctx.showCard(t.id, 'Prepper');
-      }
-    };
-    show('challenge', atLv(ctx, PREPPER, B.prepper.challenges));
-    show('opportunity', atLv(ctx, PREPPER, B.prepper.opportunities));
-  },
-};
-/**
- * Prepper II (42-phase-12e.md, section 15): every challenge Wink reveals,
- * however he reveals it (Prepper, a tool or trinket he uses, his own
- * Infoboard check), has its one roll to drop a tier.
- */
-const prepperII: Hooks = {
-  onRevealChallenge: (e, ctx) =>
-    ctx.lowerOnce(e.tileId, atLv(ctx, PREPPER_II, B.prepperII.lower), 'Prepper II'),
-};
-/** Tinkerer: 1 random Tier I tool blueprint Wink doesn't know, each time it's learned or pressed again. */
-const tinkerer: Hooks = {
-  onLearn: (ctx) => ctx.learnBlueprints(ctx.self, 'tool', 1, 1, 'Tinkerer'),
-};
+// Grandpa Wink's Architect Path (58, section 8): Erin's shelter path, in place of Packer.
+const WINK_ARCHITECT = ['wink-architect-t1', 'wink-architect-t2', 'wink-architect-t3'];
+const winkArchitect = craftPath('shelter', WINK_ARCHITECT);
 
 // ── Rule Changer ───────────────────────────────────────────────────────────
 
@@ -694,27 +663,28 @@ const minigameMaster: Hooks['onMinigameOpen'] = (_e, ctx) => {
   return true;
 };
 
-/** Can Game Sight show this tile's card: a minigame challenge, then (III) cost cards and opportunities. */
-function sightFinds(tile: Tile, third: number): boolean {
+/** Can Game Sight show this tile's card: a minigame challenge not shown yet (58, section 7). */
+function sightFinds(tile: Tile): boolean {
   const card = tile.revealedCard;
-  if (card && !card.hidden) return false;
-  const def = card ? CARDS[card.cardId] : undefined;
-  if (def?.kind === 'challenge') return !!def.minigame || third >= 1;
-  if (def?.kind === 'opportunity') return third >= 2;
-  return !card && third >= 2 && (!!tile.opportunity || tile.special === 'opportunity');
+  if (!card?.hidden) return false;
+  const def = CARDS[card.cardId];
+  return def?.kind === 'challenge' && !!def.minigame;
 }
 
 /**
- * Game Sight (II, III): at the start of each phase, each card it can see
- * within reach is revealed at Game Sight's chance. Its chance is Game
- * Sight's level; its reach, Game Sight II's; what it sees, Game Sight III's.
+ * Game Sight (II, III; 58-hikers-unlocks-and-crafters.md, section 7): at the
+ * start of each phase, each minigame challenge within reach is revealed at
+ * its chance. The chance is Game Sight's level, or Game Sight III's once
+ * learned; the reach, Game Sight II's.
  */
 const gameSight: Hooks['onPhaseStart'] = (_e, ctx) => {
-  const chance = B.gameSight.chance[stepLevelOf(ctx.self, GAME_SIGHT) - 1] ?? 0;
-  const reach = B.gameSight.reach[stepLevelOf(ctx.self, GAME_SIGHT_II)] ?? 1;
   const third = stepLevelOf(ctx.self, GAME_SIGHT_III);
+  const chance = third
+    ? atLv(ctx, GAME_SIGHT_III, B.gameSight.chanceIII)
+    : atLv(ctx, GAME_SIGHT, B.gameSight.chance);
+  const reach = B.gameSight.reach[stepLevelOf(ctx.self, GAME_SIGHT_II)] ?? 1;
   for (const tile of Object.values(ctx.state.section.tiles)) {
-    if (tile.visited || !sightFinds(tile, third)) continue;
+    if (tile.visited || !sightFinds(tile)) continue;
     const d = ctx.distance(ctx.self.tileId, tile.id);
     if (d < 1 || d > reach) continue;
     if (chance >= 1 || ctx.roll(chance)) ctx.showCard(tile.id, 'Game Sight');
@@ -1567,43 +1537,62 @@ function artist(ids: readonly [string, string, string]): [Hooks, Hooks, Hooks] {
 }
 const erinArtist = artist(['erin-crafter-t1', 'erin-crafter-t2', 'erin-crafter-t3']);
 
-const CHATTER_ID = 'erin-support-t1';
-const CHATTER_II_ID = 'erin-support-t2';
+// Erin's Support Path (58-hikers-unlocks-and-crafters.md, section 9): Recycler and Instructor.
+const RECYCLER = 'erin-support-t1';
+const RECYCLER_II = 'erin-support-t2';
 const INSTRUCTOR = 'erin-support-t3';
-/** Sitting by the fire at night: Chatter's shield lasts for tonight's night event. */
-const fireTonight: Hooks = {
-  onSitByFire: (ctx) => {
-    if (ctx.state.phase === 'night') ctx.setMemo(ctx.self, 'fireNight', ctx.state.day);
-  },
-};
-const chatter: Hooks = merge(fireTonight, {
-  nightShieldFor: (target, ctx) => {
-    if (ctx.memo(ctx.self, 'fireNight') !== ctx.state.day) return 0;
-    const reach = atLv(ctx, CHATTER_ID, B.chatter.reach);
-    return ctx.distance(ctx.self.tileId, target.tileId) <= reach
-      ? pctOf(atLv(ctx, CHATTER_ID, B.chatter.shield))
-      : 0;
-  },
-});
-const chatterII: Hooks = {
-  fireShare: () => true,
-  fireMoraleBonus: (ctx) => (stepLevelOf(ctx.self, CHATTER_II_ID) >= 2 ? B.chatterII.extra : 0),
-};
+/** The key and accent resources of the tools' Tier I general recipe (Recycler II, on). */
+const toolRecipeResources = (): ResourceId[] => [
+  ...new Set(generalRecipe('tool', 1).flatMap((part) => part.ids ?? [])),
+];
+/**
+ * Recycler: each use of a tool gives her a random resource back, and one more
+ * on its last use (level 2). Recycler II, on: only the Tier I recipe's
+ * resources, and (its level 2) one more.
+ */
+function recycler(recipeOnly: boolean): Hooks {
+  const label = recipeOnly ? 'Recycler II' : 'Recycler';
+  return {
+    onToolUse: (e, ctx) => {
+      let n = B.recycler.resources;
+      if (e.last && stepLevelOf(ctx.self, RECYCLER) >= 2) n += B.recycler.lastUse;
+      if (recipeOnly && stepLevelOf(ctx.self, RECYCLER_II) >= 2) n += B.recycler.onMore;
+      const from = recipeOnly ? toolRecipeResources() : RESOURCES.map((r) => r.id);
+      if (!from.length || n <= 0) return;
+      ctx.gain(
+        ctx.self,
+        Array.from({ length: n }, () => ctx.pick(from)),
+        label,
+      );
+    },
+  };
+}
+/** Instructor: once a day, for Morale, any other hiker who has had their turn gets another. */
 const instructor: AbilityDef = {
   id: 'instructor',
   label: 'Instructor',
   limit: { per: 'day', uses: 1 },
   choicesFor: (ctx) =>
-    others(ctx)
-      .filter((h) => h.acted && h.status === 'active')
-      .map((h) => ({ id: h.id, label: h.name })),
-  validate: (ctx) => {
+    ctx.state.hikers
+      .filter((h) => h.id !== ctx.self.id && h.status === 'active')
+      .map((h) => ({
+        id: h.id,
+        label: h.name,
+        ...(h.acted ? {} : { reason: `${h.name} hasn’t had their turn yet.` }),
+      })),
+  validate: (ctx, choice) => {
     const morale = atLv(ctx, INSTRUCTOR, B.instructor.morale);
-    return ctx.self.stats.morale < morale ? `Needs ${morale} Morale.` : undefined;
+    if (ctx.self.stats.morale < morale) return `Needs ${morale} Morale.`;
+    const who = ctx.state.hikers.find((h) => h.id === choice);
+    if (choice !== undefined && (!who || who.id === ctx.self.id || who.status !== 'active')) {
+      return 'Pick another hiker.';
+    }
+    if (who && !who.acted) return `${who.name} hasn’t had their turn yet.`;
+    return undefined;
   },
   apply(ctx, choice) {
     const who = ctx.state.hikers.find((h) => h.id === choice);
-    if (!who) return;
+    if (!who || who.id === ctx.self.id || who.status !== 'active' || !who.acted) return;
     ctx.changeStat(ctx.self, 'morale', -atLv(ctx, INSTRUCTOR, B.instructor.morale), 'Instructor');
     ctx.refundAction(who, 'Instructor');
   },
@@ -1852,9 +1841,9 @@ export const STEP_EFFECTS: Readonly<Record<string, StepEffect>> = {
   'wink-smith-t1': { hooks: smith[0]! },
   'wink-smith-t2': { hooks: merge(smith[0]!, smith[1]!) },
   'wink-smith-t3': { hooks: merge(smith[0]!, smith[1]!, smith[2]!) },
-  [PREPPER]: { hooks: prepper },
-  'wink-packer-t2': { hooks: tinkerer },
-  [PREPPER_II]: { hooks: merge(prepper, prepperII) },
+  'wink-architect-t1': { hooks: winkArchitect[0]! },
+  'wink-architect-t2': { hooks: merge(winkArchitect[0]!, winkArchitect[1]!) },
+  'wink-architect-t3': { hooks: merge(winkArchitect[0]!, winkArchitect[1]!, winkArchitect[2]!) },
 
   // Wyatt
   [RAIN]: { hooks: rainLover },
@@ -1967,8 +1956,8 @@ export const STEP_EFFECTS: Readonly<Record<string, StepEffect>> = {
   'erin-crafter-t1': { hooks: erinArtist[0] },
   'erin-crafter-t2': { hooks: erinArtist[1] },
   'erin-crafter-t3': { hooks: erinArtist[2] },
-  [CHATTER_ID]: { hooks: chatter },
-  [CHATTER_II_ID]: { hooks: chatterII },
+  [RECYCLER]: { hooks: recycler(false) },
+  [RECYCLER_II]: { toggle: { on: recycler(true), off: recycler(false) } },
   [INSTRUCTOR]: { ability: instructor },
   // Anni
   'anni-chef-t1': { hooks: anniChef[0]! },

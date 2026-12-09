@@ -23,12 +23,20 @@ import type {
   ScavengeModifier,
   StepRecipe,
 } from '../../engine/effects';
-import type { Hiker, HikerId, ItemTypeName, Line, LineKind, StatName } from '../../engine/types';
+import type {
+  Hiker,
+  HikerId,
+  ItemTypeName,
+  Line,
+  LineKind,
+  StatName,
+  Tile,
+} from '../../engine/types';
 import { ownTier } from '../../engine/items/learnTier';
 import { ITEMS } from '../items';
 import { MEDICAL_TOOLS } from '../items/tools';
 import { RESOURCES } from '../resources';
-import { atLv, luckFrom, tileLabel, type StepEffect } from './effects';
+import { atLv, luckFrom, merge, tileLabel, type StepEffect } from './effects';
 import { ROMAN, stepLevelOf, TYPE_WORDS } from './treeKit';
 import { MINDY_RECIPES } from './treesDec7';
 
@@ -478,6 +486,160 @@ const lah: AbilityDef = {
     const appetite = lahAppetite(ctx);
     if (appetite) ctx.changeStat(ctx.self, 'appetite', -appetite, 'LAH!');
     ctx.refundAction(target, 'LAH!');
+  },
+};
+
+// ── Wywee: Scout (Hike and Seek, Seeker; 58, section 5) ──────────────────────
+
+const HIDE = 'wywee-scout-t1';
+const HIDE_II = 'wywee-scout-t2';
+const SEEKER = 'wywee-scout-t3';
+const SEEKER_II = 'wywee-scout-t4';
+
+/** Wywee leaves a tile with other hikers on it for one with none. */
+const slipsAway = (ctx: QueryContext, from: string | undefined, to: string | undefined) =>
+  !!from &&
+  !!to &&
+  ctx.hikersOnTile(from).some((h) => h.id !== ctx.self.id) &&
+  !ctx.hikersOnTile(to).some((h) => h.id !== ctx.self.id);
+
+/**
+ * Hike and Seek: his own move away from the others costs no Appetite; at
+ * level 2 he gains Energy for it, at level 3 Appetite too.
+ */
+const hikeAndSeek: Hooks = {
+  modifyCost: (q, ctx) =>
+    q.key === 'move.appetite' &&
+    q.via === 'move' &&
+    q.role === 'actor' &&
+    q.subjectId === ctx.self.id &&
+    slipsAway(ctx, q.fromTileId, q.toTileId)
+      ? { source: 'Hike and Seek', percent: -100 }
+      : undefined,
+  onMove: (e, ctx) => {
+    if (e.via !== 'move' || e.role !== 'actor') return;
+    const level = stepLevelOf(ctx.self, HIDE);
+    // After the move: the others are still on the tile he left, and none where he went.
+    if (level < 2 || !slipsAway(ctx, e.from, e.to)) return;
+    ctx.changeStat(ctx.self, 'energy', WY.hikeAndSeek.energy, 'Hike and Seek');
+    if (level >= 3) ctx.changeStat(ctx.self, 'appetite', WY.hikeAndSeek.appetite, 'Hike and Seek');
+  },
+};
+
+/** The Appetite a hiker pays to move (their own, carrying someone, a Move All's). */
+const MOVE_APPETITE: ReadonlySet<CostKey> = new Set<CostKey>([
+  'move.appetite',
+  'move.carry',
+  'moveAll.appetite',
+  'moveAll.perHiker',
+]);
+
+/**
+ * Hike and Seek II: anyone moving onto Wywee's tile while he's alone there
+ * pays no Appetite (a Move All too); at level 2, even if others are there.
+ */
+const hikeAndSeekII: Hooks = merge(hikeAndSeek, {
+  modifyPartyCost: (q, ctx) => {
+    if (!MOVE_APPETITE.has(q.key) || q.subjectId === ctx.self.id) return undefined;
+    if (ctx.self.status !== 'active' || q.toTileId !== ctx.self.tileId) return undefined;
+    const alone = !ctx.hikersOnTile(ctx.self.tileId).some((h) => h.id !== ctx.self.id);
+    return alone || stepLevelOf(ctx.self, HIDE_II) >= 2
+      ? { source: 'Hike and Seek II', percent: -100 }
+      : undefined;
+  },
+});
+
+/** Seeker's level 2: the Tier too. */
+const seeksTier = (ctx: QueryContext) => stepLevelOf(ctx.self, SEEKER) >= 2;
+
+/**
+ * The connected tiles Seeker can still learn about: not landed on, not the
+ * trailhead or checkpoint, not a Mystery space (it stays "?"), its card not
+ * shown, and not known already (a mark, a scouting tool's or his own).
+ */
+function seekable(ctx: QueryContext): Tile[] {
+  const tier = seeksTier(ctx);
+  return Object.values(ctx.state.section.tiles).filter((t) => {
+    if (ctx.distance(ctx.self.tileId, t.id) !== 1) return false;
+    if (t.visited || t.kind !== 'normal' || t.special === 'mystery') return false;
+    if (t.revealedCard && !t.revealedCard.hidden) return false;
+    const known = t.scan && (!t.scan.has || !tier || t.scan.tier !== undefined);
+    return !known;
+  });
+}
+
+/** Seeker learns a tile: its mark on the map, and a line in the log. */
+function seek(ctx: EffectContext, tile: Tile, source: string): boolean {
+  const where = tileLabel(ctx, tile);
+  const found = ctx.seekTile(tile.id, seeksTier(ctx));
+  if (!found) return false;
+  const what = !found.challenge
+    ? 'no challenge'
+    : found.tier
+      ? `a Tier ${ROMAN[found.tier] ?? found.tier} challenge`
+      : 'a challenge';
+  ctx.note(ctx.self, source, `${where} has ${what}.`);
+  return found.challenge;
+}
+
+/**
+ * A Seeker mark goes when the party leaves its tile behind: every hiker
+ * still hiking is on a later row.
+ */
+const forgetLeftBehind = (ctx: EffectContext) => {
+  const rows = ctx.state.hikers
+    .filter((h) => h.status === 'active')
+    .map((h) => ctx.state.section.tiles[h.tileId]?.row);
+  if (!rows.length || rows.some((r) => r === undefined)) return;
+  const lowest = Math.min(...(rows as number[]));
+  for (const t of Object.values(ctx.state.section.tiles)) {
+    if (t.scan?.seeker && t.row < lowest) ctx.clearSeek(t.id);
+  }
+};
+const seekerMarks: Hooks = {
+  onMove: (_e, ctx) => forgetLeftBehind(ctx),
+  onPartyMove: (_e, ctx) => forgetLeftBehind(ctx),
+};
+
+/** Once a day, then (level 3) once a phase. Seeker II keeps Seeker's. */
+const seekerLimit = (ctx: QueryContext): AbilityDef['limit'] => {
+  const per = WY.seeker.per;
+  return {
+    per: per[Math.min(Math.max(1, stepLevelOf(ctx.self, SEEKER)), per.length) - 1] ?? 'day',
+    uses: 1,
+  };
+};
+const NOTHING_TO_SEEK = 'Every connected tile is known.';
+
+/** Seeker: learn whether a connected tile has a challenge (and from level 2 its Tier). */
+const seeker: AbilityDef = {
+  id: 'wyweeSeeker',
+  label: 'Seeker',
+  limit: { per: 'day', uses: 1 },
+  limitFor: seekerLimit,
+  tileChoices: true,
+  choicesFor: (ctx) => seekable(ctx).map((t) => ({ id: t.id, label: tileLabel(ctx, t) })),
+  unavailable: (ctx) => (seekable(ctx).length ? undefined : NOTHING_TO_SEEK),
+  apply(ctx, choice) {
+    const tile = seekable(ctx).find((t) => t.id === choice);
+    if (tile) seek(ctx, tile, 'Seeker');
+  },
+};
+
+/** Seeker II: every connected tile at once; at level 2 its challenges are revealed. */
+const seekerII: AbilityDef = {
+  id: 'wyweeSeeker',
+  label: 'Seeker II',
+  limit: { per: 'day', uses: 1 },
+  limitFor: seekerLimit,
+  unavailable: (ctx) => (seekable(ctx).length ? undefined : NOTHING_TO_SEEK),
+  apply(ctx) {
+    const reveal = stepLevelOf(ctx.self, SEEKER_II) >= 2;
+    for (const tile of seekable(ctx)) {
+      if (!seek(ctx, tile, 'Seeker II') || !reveal) continue;
+      ctx.showCard(tile.id, 'Seeker II');
+      ctx.clearSeek(tile.id);
+    }
   },
 };
 
@@ -996,6 +1158,10 @@ export const STEP_EFFECTS_DEC7: Readonly<Record<string, StepEffect>> = {
   // Dictator II and III change the two uses above (55, section 29).
   [DICTATOR_II]: { hooks: {} },
   [DICTATOR_III]: { hooks: {} },
+  [HIDE]: { hooks: hikeAndSeek },
+  [HIDE_II]: { hooks: hikeAndSeekII },
+  [SEEKER]: { ability: seeker, hooks: seekerMarks },
+  [SEEKER_II]: { ability: seekerII, hooks: seekerMarks },
   [AW_I]: { toggle: { on: academicWeapon(1), off: {} } },
   [AW_II]: { toggle: { on: academicWeapon(2), off: {} } },
   'graduateMom-academic-t3': { hooks: academicWeapon(3) },

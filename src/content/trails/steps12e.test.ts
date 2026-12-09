@@ -1,10 +1,8 @@
-/** Phase 12e, section 15 (42-phase-12e.md): Trespasser, Alpha Dog II, Prepper II and Red Pack II. */
+/** Phase 12e, section 15 (42-phase-12e.md): Trespasser, Alpha Dog II and Red Pack II (Prepper II went on Dec 9). */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { validateAction } from '../../engine/applyAction';
 import { moveAllCost, moveCost } from '../../engine/costs';
-import { fireRevealChallenge } from '../../engine/effects';
-import { makeItem } from '../../engine/items/make';
 import { offTrailTargets } from '../../engine/offTrail';
 import { seedRng } from '../../engine/rng';
 import { hiker, place, run, trailGame } from '../../engine/test/fixtures';
@@ -136,34 +134,7 @@ describe('Alpha Dog II (Cody)', () => {
   });
 });
 
-describe('Prepper II (Wink)', () => {
-  it('a challenge Wink reveals with a Telescope can drop a tier, and never twice', () => {
-    const s = trailGame([['grandpaWink', 'wink-packer']]);
-    // Level 2: always drops.
-    learn(s, 'grandpaWink', 'wink-packer-t2', 'wink-packer-t3', 'wink-packer-t3');
-    delete s.noChallenges;
-    const tile = s.section.tiles.C!;
-    tile.kind = 'normal';
-    tile.tierBonus = 2;
-    placeCard(s, 'C');
-    s.section.tiles.C!.revealedCard!.tier = 3;
-    const scope = makeItem(s, 'telescope', { quality: 3 });
-    hiker(s, 'grandpaWink').inventory.bag.push(scope);
-    const after = run(s, {
-      type: 'useItem',
-      hikerId: 'grandpaWink',
-      itemUid: scope.uid,
-      targetId: 'grandpaWink',
-      choice: 'C',
-    });
-    const t = after.section.tiles.C!;
-    expect(t.lowerRolled).toBe(true);
-    expect(t.tierBonus).toBe(1);
-    // Revealed again (any way): no second roll.
-    fireRevealChallenge(after, hiker(after, 'grandpaWink'), 'C');
-    expect(after.section.tiles.C!.tierBonus).toBe(1);
-  });
-});
+// Prepper II went with Grandpa Wink's Packer tree on Dec 9 (58, section 8).
 
 describe('Red Pack II (Scarlet)', () => {
   it('Cody brings 3, Scarlet picked last: her action isn’t used', () => {

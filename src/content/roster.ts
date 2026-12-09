@@ -133,7 +133,8 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'gdog',
     startingBag: { blueprints: { count: 2, tier: 1, type: 'food' } },
   }),
-  hiker('grandpaWink', 'Grandpa Wink', 'human', ['leader', 'smith', 'packer'], {
+  // Dec 9 (58, section 8): Architect in place of Packer.
+  hiker('grandpaWink', 'Grandpa Wink', 'human', ['leader', 'smith', 'architect'], {
     voice: 'man',
     title: 'Always Prepared',
     starter: true,
@@ -433,8 +434,8 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'showqueen-gdog',
     startingBag: NO_KIT,
   }),
-  // Dec 7, part 3 (55, section 26): Skill Trails in place of slots; two paths for now.
-  hiker('wywee', 'Wywee', 'human', ['trekker', 'controller'], {
+  // Dec 7, part 3 (55, section 26): Skill Trails in place of slots; Scout since Dec 9 (58, section 5).
+  hiker('wywee', 'Wywee', 'human', ['trekker', 'controller', 'scout'], {
     voice: 'man',
     variantOf: 'wyatt',
     slots: [],

@@ -5,7 +5,6 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { validateAction } from '../../engine/applyAction';
-import { addCondition } from '../../engine/conditions';
 import { moveAllCost } from '../../engine/costs';
 import { freePrepareSlots, guardNight } from '../../engine/effects';
 import { craftSetup, craftTier } from '../../engine/items/craft';
@@ -135,62 +134,7 @@ describe('Madeline', () => {
     return s;
   }
 
-  it('Therapist: once a day, 3 / 2 / 2 Morale for everyone on her tile to gain 1 / 1 / 2', () => {
-    for (let l = 1; l <= 3; l++) {
-      const s = toLevel(office('madeline-support'), 'madeline', 'madeline-support-t1', l);
-      const after = run(s, use('madeline', 'therapy'));
-      const cost = M.therapist.morale[l - 1]!;
-      const gain = M.therapist.gain[l - 1]!;
-      expect(stat(after, 'gdog', 'morale'), `level ${l}`).toBe(5 + gain);
-      expect(stat(after, 'madeline', 'morale'), `level ${l}`).toBe(5 - cost + gain);
-      expect(hiker(after, 'madeline').acted).toBe(false);
-      expect(validateAction(after, use('madeline', 'therapy'))).toMatch(/used up today/);
-    }
-    const poor = office('madeline-support');
-    place(poor, 'madeline', 'L', { morale: 2 });
-    expect(validateAction(poor, use('madeline', 'therapy'))).toMatch(/Needs 3 Morale/);
-  });
-
-  it('Therapist II: 35 / 50 / 75 / 100% chance every bad condition on her tile loses one of its unit', () => {
-    expect(M.therapistII.chance).toEqual([0.35, 0.5, 0.75, 1]);
-    const sick = (chance: number) => {
-      let after: GameState | undefined;
-      withNumbers(M.therapistII.chance, [chance, chance, chance, chance], () => {
-        const s = office('madeline-support', ['madeline-support-t2']);
-        addCondition(s, hiker(s, 'gdog'), 'bleeding', 3, 'phases', 'test');
-        addCondition(s, hiker(s, 'mom'), 'wet', 2, 'days', 'test');
-        addCondition(s, hiker(s, 'mom'), 'lucky', 2, 'days', 'test');
-        after = run(s, use('madeline', 'therapy'));
-      });
-      const left = (id: string, c: string) =>
-        hiker(after!, id).conditions.find((x) => x.id === c)?.remaining;
-      return [left('gdog', 'bleeding'), left('mom', 'wet'), left('mom', 'lucky')];
-    };
-    expect(sick(1)).toEqual([2, 1, 2]);
-    expect(sick(0)).toEqual([3, 2, 2]);
-  });
-
-  it('Therapist III: every 2 phases, then Happy too', () => {
-    const s = office('madeline-support', ['madeline-support-t2', 'madeline-support-t3']);
-    let after = run(s, use('madeline', 'therapy'));
-    expect(has(after, 'gdog', 'happy')).toBe(false);
-    after = run(after, END);
-    place(after, 'madeline', 'L', { morale: 8 });
-    expect(validateAction(after, use('madeline', 'therapy'))).toMatch(/ready again next phase/);
-    after = run(after, END);
-    expect(after.phase).toBe('night');
-    after = run(after, use('madeline', 'therapy'));
-    expect(after.log.filter((e) => e.kind === 'ability')).toHaveLength(2);
-
-    const happy = toLevel(
-      office('madeline-support', ['madeline-support-t2', 'madeline-support-t3']),
-      'madeline',
-      'madeline-support-t3',
-      2,
-    );
-    const done = run(happy, use('madeline', 'therapy'));
-    for (const id of ['madeline', 'gdog', 'mom']) expect(has(done, id, 'happy'), id).toBe(true);
-  });
+  // Therapist was reworked on Dec 9 (58, section 6): its tests are in treeChanges.test.ts.
 
   it('Psychologist: 3 Energy and her action, 2 / 3 / 4 XP for each hiker on her tile', () => {
     for (let l = 1; l <= 3; l++) {

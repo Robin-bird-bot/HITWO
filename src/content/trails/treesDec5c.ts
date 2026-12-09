@@ -9,7 +9,18 @@
  * `changed`. Madeline's Therapist steps still read Therapist's top level until
  * they're reworked (58, section 6).
  */
-import { at, B, crafts, lv, pct, step, tree, type HikerTrees, type LevelOf } from './treeKit';
+import {
+  at,
+  B,
+  crafts,
+  fromLevel,
+  lv,
+  pct,
+  step,
+  tree,
+  type HikerTrees,
+  type LevelOf,
+} from './treeKit';
 
 const M = B.madeline;
 const BEN = B.ben;
@@ -23,8 +34,6 @@ const benHardy = step('ben-hardy');
 const benSmith = step('ben-smith');
 const cocoHardy = step('coco-hardy');
 const cocoSupport = step('coco-support');
-
-const top = (values: readonly number[]) => values.length;
 
 /** The steps whose learned level an upgrade's words read. */
 const PSYCH = 'madeline-academic-t1';
@@ -42,22 +51,32 @@ const MOUSER_II = 'coco-support-t2';
 
 // ── Madeline ────────────────────────────────────────────────────────────────
 
-const therapyCost = (l: number) =>
-  `for ${at(M.therapist.morale, l)} Morale, everyone on her tile gains ${at(M.therapist.gain, l)} Morale`;
-const therapyText = (l: number) => `Once a day, ${therapyCost(l)}.`;
-const THERAPY_TOP = top(M.therapist.morale);
-const shortenText = (l: number) => {
-  const chance = at(M.therapistII.chance, l);
-  return chance < 1
-    ? `A ${pct(chance)} chance it shortens every bad condition on her tile by a phase.`
-    : 'It also shortens every bad condition on her tile by a phase.';
+// Therapist, reworked (58-hikers-unlocks-and-crafters.md, section 6): one
+// chance a phase for each hiker on her tile, raised by Therapist II's levels.
+const T1 = M.therapist;
+const T2 = M.therapistII;
+const T3 = M.therapistIII;
+const THERAPIST = 'madeline-support-t1';
+const THERAPIST_II = 'madeline-support-t2';
+const therapy = (chance: number) =>
+  `Each phase, every hiker on Madeline’s tile has a ${pct(chance)} chance not to lose Morale to their Morale type.`;
+/** The chance with Therapist at `one` and Therapist II at `two` (II's levels 2 and 3 raise it). */
+const therapyChance = (one: number, two: number) =>
+  two >= 2 ? Math.max(at(T1.chance, one), at(T2.chance, two - 1)) : at(T1.chance, one);
+const ALSO = `At the same chance, each also gains ${T2.morale} Morale`;
+const INSPIRED = 'and they’re Inspired';
+const therapyII = (two: number, one: number) =>
+  `${therapy(therapyChance(one, two))} ${ALSO}${two >= T2.inspiredFrom ? `, ${INSPIRED}` : ''}.`;
+const shorter = (l: number) => {
+  const n = at(T3.phases, l);
+  return `${n} phase${n === 1 ? '' : 's'} shorter`;
 };
-const SHORTEN_TOP = shortenText(top(M.therapistII.chance));
-const therapyII = (l: number) => `${therapyText(THERAPY_TOP)} ${shortenText(l)}`;
-const therapyIII = (happy: boolean) =>
-  `Every ${M.therapistIII.everyPhases} phases, ${therapyCost(THERAPY_TOP)}${
-    happy ? ` and is Happy for ${M.therapistIII.happyPhases} phase` : ''
-  }. ${SHORTEN_TOP}`;
+const SHORTER = 'At the same chance, each bad condition on them (not Bleeding) is';
+/** Therapist III at a level, read with the levels Madeline has Therapist and Therapist II at. */
+const therapyIII =
+  (three: number) =>
+  (lv: LevelOf): string =>
+    `${therapyII(lv(THERAPIST_II), lv(THERAPIST))} ${SHORTER} ${shorter(three)}.`;
 
 const psychXp = (l: number) => `${at(M.psychologist.xp, l)} XP for each hiker on her tile`;
 const psychText = (l: number) =>
@@ -197,38 +216,32 @@ export const TREES_DEC5_C: readonly HikerTrees[] = [
       tree('madeline-support', 'support', [
         madelineSupport(1, 'Therapist', {
           step: 'new',
-          kind: 'usable',
-          uses: '1 per day',
-          text: therapyText(1),
-          levels: [
-            lv(therapyText(2), `for ${at(M.therapist.morale, 2)} Morale`),
-            lv(therapyText(3), `gains ${at(M.therapist.gain, 3)} Morale`),
-          ],
+          kind: 'passive',
+          text: therapy(at(T1.chance, 1)),
+          levels: [2, 3, 4].map((l) => lv(therapy(at(T1.chance, l)), pct(at(T1.chance, l)))),
         }),
         madelineSupport(2, 'Therapist II', {
           step: 'upgrade',
-          kind: 'usable',
-          uses: '1 per day',
-          upgrades: 'madeline-support-t1',
-          text: therapyII(1),
-          changed: [shortenText(1)],
+          kind: 'passive',
+          upgrades: THERAPIST,
+          text: fromLevel(THERAPIST, (one) => therapyII(1, one)),
+          changed: [ALSO],
           levels: [2, 3, 4].map((l) =>
             lv(
-              therapyII(l),
-              at(M.therapistII.chance, l) < 1
-                ? pct(at(M.therapistII.chance, l))
-                : 'It also shortens',
+              fromLevel(THERAPIST, (one) => therapyII(l, one)),
+              l >= T2.inspiredFrom
+                ? INSPIRED
+                : fromLevel(THERAPIST, (one) => pct(therapyChance(one, l))),
             ),
           ),
         }),
         madelineSupport(3, 'Therapist III', {
           step: 'upgrade',
-          kind: 'usable',
-          uses: `Every ${M.therapistIII.everyPhases} phases`,
-          upgrades: 'madeline-support-t2',
-          text: therapyIII(false),
-          changed: [`Every ${M.therapistIII.everyPhases} phases`],
-          levels: [lv(therapyIII(true), 'and is Happy')],
+          kind: 'passive',
+          upgrades: THERAPIST_II,
+          text: therapyIII(1),
+          changed: [`${SHORTER} ${shorter(1)}`],
+          levels: [lv(therapyIII(2), shorter(2))],
         }),
       ]),
       tree('madeline-academic', 'academic', [
