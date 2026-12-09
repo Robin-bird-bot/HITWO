@@ -17,7 +17,7 @@
  * - The next section is made now, so Preview Next Trail can show it.
  */
 import { BALANCE } from '../../config/balance';
-import { ITEMS, OFFERED_ITEMS } from '../../content/items';
+import { ITEMS, offeredItems, type ItemsView } from '../../content/items';
 import { RESOURCES } from '../../content/resources';
 import { STATION_THEME_BY_ID, STATION_THEMES } from '../../content/stations';
 import { marketHighExtra, type ItemDef } from '../effects';
@@ -40,6 +40,7 @@ import type {
 import { blueprintPrice, itemPrice, shopPrice } from './prices';
 import type { StationFocus, StationTheme } from './types';
 import { biomeOfSection, runBiomes, sectionShape } from '../run';
+import { customTwist } from '../custom';
 import { redrawForecast } from '../weather';
 
 const S = BALANCE.station;
@@ -72,8 +73,9 @@ function pickTheme(state: GameState): StationTheme {
  * Every station sells from the doc's tables; Puked Nuggets only where featured
  * (Chef Bear). Never Tier V or an item that isn't sold.
  */
-const sellable = (theme: StationTheme) =>
-  OFFERED_ITEMS.filter(
+const sellable = (theme: StationTheme, state?: ItemsView) =>
+  // A Custom hike's items switched off are never sold (56, section 9.6).
+  offeredItems(state).filter(
     (d) =>
       (!d.notFound || theme.featured.includes(d.id)) &&
       !d.notSold &&
@@ -81,8 +83,8 @@ const sellable = (theme: StationTheme) =>
   );
 
 /** The items a focus (or a blueprint pool) stands for. Trinkets only come from the trinket chance. */
-export function poolOf(theme: StationTheme, focus: StationFocus): ItemDef[] {
-  const all = sellable(theme).filter((d) => d.type !== 'trinket');
+export function poolOf(theme: StationTheme, focus: StationFocus, state?: ItemsView): ItemDef[] {
+  const all = sellable(theme, state).filter((d) => d.type !== 'trinket');
   if ('type' in focus) return all.filter((d) => d.type === focus.type);
   if ('items' in focus) return all.filter((d) => focus.items.includes(d.id));
   return all;
@@ -172,7 +174,7 @@ export function pickFrom(
 export function fromUsedOrLost(state: GameState, slots: number): ItemId[] {
   // Never a Present (they're only wrapped by Gift Wrapper), even from an older log.
   const log = Object.entries(state.usedOrLost ?? {}).filter(
-    ([id]) => !!ITEMS[id] && ITEMS[id]?.type !== 'present',
+    ([id]) => !!ITEMS[id] && ITEMS[id]?.type !== 'present' && !state.custom?.itemsOff.includes(id),
   );
   // Shuffled first, so the stable sort breaks ties at random.
   const order = shuffle(state.rng, log).sort((a, b) => a[1] - b[1]);
@@ -212,9 +214,9 @@ function rollItems(state: GameState, theme: StationTheme, checkpoint: number): I
   const count = stationItemCount(checkpoint);
   const boutique = 'usedOrLost' in theme.focus;
   const fixed = boutique ? fromUsedOrLost(state, count) : [];
-  const focus = poolOf(theme, theme.focus);
-  const anything = poolOf(theme, { any: true });
-  const trinkets = sellable(theme).filter((d) => d.type === 'trinket');
+  const focus = poolOf(theme, theme.focus, state);
+  const anything = poolOf(theme, { any: true }, state);
+  const trinkets = sellable(theme, state).filter((d) => d.type === 'trinket');
   const taken = new Set<ItemId>(fixed);
   const out: ItemOffer[] = [];
   // Above the biome's tier: the first slots roll there until enough are (51, section 5).
@@ -250,7 +252,7 @@ export function rollBlueprints(
   count: number,
   not: ReadonlySet<ItemId>,
 ): ItemId[] {
-  const pool = poolOf(theme, theme.blueprints).filter((d) => !!d.recipe && !not.has(d.id));
+  const pool = poolOf(theme, theme.blueprints, state).filter((d) => !!d.recipe && !not.has(d.id));
   const taken = new Set<ItemId>();
   for (let i = 0; i < count; i++) {
     const id = pickFrom(state, pool, [], taken);
@@ -276,8 +278,10 @@ export function makeBundle(
   id: string,
   resource: ResourceId,
 ): BundleOffer {
-  if (theme.bundles?.packs && roll(state.rng, S.packChance)) {
-    const item = makeItem(state, pick(state.rng, PACKS), { prefix: 'shop' });
+  // A Custom hike's packs switched off aren't sold (56, section 9.6).
+  const packs = PACKS.filter((p) => !state.custom?.itemsOff.includes(p));
+  if (theme.bundles?.packs && packs.length && roll(state.rng, S.packChance)) {
+    const item = makeItem(state, pick(state.rng, packs), { prefix: 'shop' });
     return { kind: 'bundle', id, item, price: shopPrice(state, S.bundlePrice) };
   }
   return {
@@ -380,6 +384,12 @@ export function rollStock(
   StationVisit,
   'items' | 'blueprints' | 'bundles' | 'special' | 'market' | 'tempBlueprints'
 > {
+  // Custom's Closed Shops (56, section 9.7): nothing for sale; the Workbench's
+  // free blueprints and the market (selling) stay.
+  if (customTwist(state, 'closedShops')) {
+    const tempBlueprints = rollBlueprints(state, theme, S.tempBlueprints, new Set());
+    return { items: [], blueprints: [], bundles: [], market: rollMarket(state), tempBlueprints };
+  }
   const items = rollItems(state, theme, checkpoint);
   const forSale = rollBlueprints(state, theme, S.blueprints, new Set());
   const blueprints = forSale.map((itemId, i): BlueprintOffer => ({

@@ -49,6 +49,7 @@ export function useDemoBot<S, A>(
     if (!on) return;
     const mem: BotMemory = {};
     const rng = seedRng((botSeed = (botSeed * 48271) % 2147483647));
+    // real time: the demo's bot (the pop-up's demo runs at full speed).
     const start = performance.now();
     let frame = requestAnimationFrame(function loop(now) {
       const a = botRef.current(gameRef.current, mem, rng, (now - start) / 1000);

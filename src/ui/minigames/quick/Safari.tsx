@@ -41,6 +41,7 @@ import styles from './Safari.module.css';
 import { TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
 import { prepNumber } from '../../../minigames/prepare';
+import { frameSec, useGameSpeedRef } from '../gameClock';
 
 const S = BALANCE.minigames.safari;
 const art = (f: string) => asset(`minigames/safari/${f}`);
@@ -115,11 +116,13 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
     },
   );
   // Keys swing the beam while held.
+  // The game's clock: Slower Minigames slows it (56, section 9.7).
+  const speed = useGameSpeedRef();
   useEffect(() => {
     if (!run.night || !running) return;
     let last = performance.now();
     let frame = requestAnimationFrame(function loop(t) {
-      const dt = (t - last) / 1000;
+      const dt = frameSec(t - last, speed.current);
       last = t;
       const dir = (held.current.right ? 1 : 0) - (held.current.left ? 1 : 0);
       if (dir) {
@@ -133,7 +136,7 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [run.night, running]);
+  }, [run.night, running, speed]);
 
   const aimAt = (e: ReactPointerEvent) => {
     if (!run.night) return;

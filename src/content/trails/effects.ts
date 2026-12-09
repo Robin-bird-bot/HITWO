@@ -24,7 +24,7 @@ import type {
 } from '../../engine/effects';
 import type { Hiker, Tile } from '../../engine/types';
 import { CARDS } from '../challenges';
-import { OFFERED_ITEMS } from '../items';
+import { offeredItems } from '../items';
 import { RESOURCES } from '../resources';
 import { stepLevelOf } from './trees';
 
@@ -450,7 +450,7 @@ function plan(ctx: EffectContext, cause: string): void {
   const chance = atLv(ctx, PLAN_II, B.travelPlannerII.itemChance);
   if (chance < 1 && !ctx.roll(chance)) return;
   const min = atLv(ctx, PLAN_II, B.travelPlannerII.minTier);
-  const pool = OFFERED_ITEMS.filter(
+  const pool = offeredItems(ctx.state).filter(
     (d) => d.tier >= min && d.tier <= 4 && d.type !== 'present' && !d.placeholder,
   );
   if (pool.length) ctx.giveItem(ctx.self, ctx.pick(pool).id, cause);

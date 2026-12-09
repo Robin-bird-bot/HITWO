@@ -16,6 +16,7 @@ import { roll } from '../rng';
 import { fullCounters, fullDurability, fullMana, hasMana, qualityOf } from './make';
 import { valueAt } from './quality';
 import type { EquipSlot, GameState, Hiker, ItemInstance, NodeType } from '../types';
+import { customTwist } from '../custom';
 
 /** Takes an item off a hiker, wherever it is (bag or an equip slot). */
 export function removeItem(hiker: Hiker, uid: string): ItemInstance | undefined {
@@ -113,10 +114,13 @@ export function wornClothes(hiker: Hiker): ItemInstance[] {
 
 /** The camp step: every hiker's worn clothes lose a day of durability. */
 export function wearAtCamp(state: GameState): void {
+  // Custom's Fragile Gear (56, section 9.7): ×[2] a day; Paper Thin ×[3].
+  const step = customTwist(state, 'fragileGear');
+  const fragile = step ? (BALANCE.custom.effects.fragileWear[step - 1] ?? 1) : 1;
   for (const h of state.hikers) {
     if (h.status !== 'active' && h.status !== 'passedOut') continue;
     for (const item of wornClothes(h))
-      loseDurability(state, h, item, BALANCE.items.campWear, 'a day’s wear');
+      loseDurability(state, h, item, BALANCE.items.campWear * fragile, 'a day’s wear');
   }
 }
 

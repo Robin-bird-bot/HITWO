@@ -53,6 +53,8 @@ export interface ResourceMemoryOptions {
   wrong?: number;
   swaps?: number;
   dark?: boolean;
+  /** Custom hikes' Extra Heart: more wrong guesses allowed. */
+  extraLives?: number;
 }
 
 export interface ResourceMemoryState {
@@ -145,7 +147,7 @@ export function newResourceMemory(
   const s: ResourceMemoryState = {
     tier: options.tier,
     pairs: options.pairs ?? t.pairs,
-    wrong: Math.max(0, options.wrong ?? t.wrong),
+    wrong: Math.max(0, options.wrong ?? t.wrong) + (options.extraLives ?? 0),
     previewSec: t.previewSec,
     golden: t.golden,
     swapCount: Math.max(0, options.swaps ?? t.swaps),

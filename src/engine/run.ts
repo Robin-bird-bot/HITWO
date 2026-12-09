@@ -7,6 +7,7 @@
 import { BALANCE } from '../config/balance';
 import { DIFFICULTY, lengthFor, type DifficultyId, type HikeLength } from '../config/difficulty';
 import { seedRng, weightedPick } from './rng';
+import type { CustomRules } from './custom';
 import type { BiomeId, GameState } from './types';
 
 /** A save from before Phase 12f: the Meadow, the Boreal Forest and the Alpine. */
@@ -59,6 +60,45 @@ export function slotsFor(length: HikeLength): readonly (readonly BiomeId[])[] {
   return [slots.slice(0, -1).flat(), slots[slots.length - 1] ?? []];
 }
 
+/**
+ * A Custom hike's length, for anything that still asks (56, section 9.2):
+ * full at 3 biomes, normal at 1 or 2.
+ */
+export const customLength = (rules: Pick<CustomRules, 'biomes'>): HikeLength =>
+  rules.biomes.length >= 3 ? 'full' : 'normal';
+
+/**
+ * The slots a Custom hike's places pick a Random biome from (56, section
+ * 2.1): as Standard at 2 or 3 biomes; with 1, the peaks' slot. So a hike of
+ * Randoms still ends on a peak.
+ */
+export function customSlots(count: number): readonly (readonly BiomeId[])[] {
+  if (count >= 3) return slotsFor('full');
+  if (count === 2) return slotsFor('normal');
+  const slots = BALANCE.run.slots;
+  return [slots[slots.length - 1] ?? []];
+}
+
+/**
+ * A Custom hike's biomes (56, section 2.1): picked biomes in their order (a
+ * repeat and the Nightmare Lands allowed), and each Random rolled on the
+ * seed's stream from its place's slot. Random never gives the Nightmare
+ * Lands: it's in no slot.
+ */
+export function pickCustomBiomes(seed: number, rules: Pick<CustomRules, 'biomes'>): BiomeId[] {
+  const rng = seedRng(hash(`${seed}|run:biomes`));
+  const slots = customSlots(rules.biomes.length);
+  return rules.biomes.map((b, i) => {
+    if (b !== 'random') return b;
+    const slot = slots[Math.min(i, slots.length - 1)] ?? [];
+    if (!slot.length) return 'meadow';
+    return weightedPick(
+      rng,
+      slot.map((item) => ({ item, weight: BALANCE.run.slotWeights[item] ?? 1 })),
+    );
+  });
+}
+
 /** This run's biomes, in order (an old save without them: the classic run). */
 export const runBiomes = (state: Pick<GameState, 'runBiomes'>): readonly BiomeId[] =>
   state.runBiomes?.length ? state.runBiomes : CLASSIC_RUN;
@@ -78,8 +118,10 @@ export const lastSectionIndex = (state: Pick<GameState, 'runBiomes'>): number =>
  * section 2): its level and the middle rows it saved when it was made.
  */
 export const sectionShape = (
-  state: Pick<GameState, 'difficulty' | 'sectionRows'>,
-): { rows: number; difficulty?: DifficultyId } => ({
+  state: Pick<GameState, 'difficulty' | 'sectionRows' | 'custom'>,
+): { rows: number; difficulty?: DifficultyId; custom?: CustomRules } => ({
   rows: state.sectionRows,
   ...(state.difficulty ? { difficulty: state.difficulty } : {}),
+  // A Custom hike's dials: its challenge share, opportunities and Merchant (56, section 9.1).
+  ...(state.custom ? { custom: state.custom } : {}),
 });

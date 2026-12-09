@@ -5,6 +5,7 @@
  * Remember the Path, Memory Puzzle, Safari, Crossroads and Find the Object.
  */
 import { BALANCE } from '../../config/balance';
+import { extraLivesOf } from '../customMods';
 import { isDark, isWindy, targetsFor, type Mode } from '../findObject/logic';
 import { category, FOOD, item, prepNumber, res } from '../prepare';
 import { newSafari } from '../safari/logic';
@@ -668,7 +669,7 @@ export const REMEMBER_PATH_POPUP: GamePopup = {
         'strikes',
         'STRIKES',
         t.strikes,
-        t.strikes,
+        t.strikes + extraLivesOf(s),
         mostOver((x) => RP.tiers[x].strikes),
       ),
     ];

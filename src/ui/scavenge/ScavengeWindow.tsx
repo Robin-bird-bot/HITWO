@@ -15,6 +15,7 @@ import {
   forwardRef,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
   type CSSProperties,
@@ -29,6 +30,7 @@ import { PosterScene } from './PosterScene';
 import { brushBits, burst, clearedShare, paintCover, seedOf, uncovers } from './brush';
 import { starredRecipes, wantedRibbon } from './needed';
 import { RecipeBook } from '../craft/RecipeBook';
+import { shownQuality } from '../../engine/items/make';
 import type { RecipePart } from '../../engine/items/recipe';
 import { sfx } from '../../audio/engine';
 import { revealCues } from '../../audio/reveal';
@@ -92,7 +94,19 @@ export function ScavengeWindow({
   leaving = false,
   onDispatch,
 }: ScavengeWindowProps) {
-  const open = state.scavenge;
+  // Quality Control (Custom) shows on item cards as it will be made.
+  const open = useMemo(() => {
+    const o = state.scavenge;
+    if (!o?.cards.some((c) => c.itemQuality)) return o;
+    return {
+      ...o,
+      cards: o.cards.map((c) =>
+        c.itemQuality ? { ...c, itemQuality: shownQuality(state, c.itemQuality) } : c,
+      ),
+    };
+    // Only the deal and the rules change what's shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.scavenge, state.custom]);
   const [picked, setSelected] = useState<number | null>(null);
   // A card already taken (with a Sack) isn't the picked one any more.
   const selected =

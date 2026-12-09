@@ -85,6 +85,7 @@ export function FindPath({ settings, hikers, seed, onDone, still = false }: Puzz
   // The end: a moment to see it, then the results.
   useEffect(() => {
     if (!game.over || still || reported.current) return;
+    // real time: the pause after the game ends, before the results.
     const id = window.setTimeout(() => {
       reported.current = true;
       onDone(result(game));
@@ -102,6 +103,7 @@ export function FindPath({ settings, hikers, seed, onDone, still = false }: Puzz
     }
     let i = from;
     setShown(i);
+    // real time: the token walks the trail it already picked (an animation).
     walker.current = window.setInterval(() => {
       i += i < to ? 1 : -1;
       setShown(i);
@@ -120,10 +122,12 @@ export function FindPath({ settings, hikers, seed, onDone, still = false }: Puzz
     if (next.revealed && next.revealed.pick === next.picks) {
       const t = next.revealed.tile;
       setBang(t);
+      // real time: a flash on the tile.
       window.setTimeout(() => setBang((b) => (b && same(b, t) ? null : b)), P.revealMarkMs);
     }
     if (next.energy && !game.energy) {
       setEnergy(true);
+      // real time: a flash on the hiker.
       window.setTimeout(() => setEnergy(false), 1600);
     }
     // A new turn: the next hiker starts at the trailhead (and walks the trail, once someone is through).

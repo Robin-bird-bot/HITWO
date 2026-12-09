@@ -22,7 +22,9 @@ import { BALANCE } from '../config/balance';
 import { injuryLimit } from '../config/difficulty';
 import { AREAS } from '../content/areas';
 import { placePool } from './challenges/pool';
+import { customTwist } from './custom';
 import { fireBiomeStart } from './effects';
+import { abandonHike } from './health';
 import { dropSectionBoosts } from './items/boosts';
 import { pushEvent } from './log';
 import { runBiomes } from './run';
@@ -62,6 +64,8 @@ function waitHere(state: GameState, loop: number, rowsBefore: number): void {
     const out = h.injuries >= injuryLimit(state);
     h.status = out ? 'passedOut' : 'active';
     if (out) h.countdown = BALANCE.passOut.countdownNights;
+    // Custom's One Life (56, section 9.7): out cold means out of the hike, here too.
+    if (out && customTwist(state, 'oneLife')) abandonHike(state, h, 'oneLife');
   }
   delete state.storm;
   delete state.stormCatchUp;

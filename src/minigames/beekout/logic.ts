@@ -99,7 +99,13 @@ export interface BeekoutState {
   time: number;
   over: boolean;
   rng: RngState;
+  /** Custom hikes' Extra Heart: chances more for each hiker. */
+  extraChances?: number;
 }
+
+/** The chances each hiker starts with. */
+export const chancesOf = (s: Pick<BeekoutState, 'extraChances'>): number =>
+  BK.chances + (s.extraChances ?? 0);
 
 const blockW = BK.block.w;
 const blockH = BK.block.h;
@@ -145,7 +151,7 @@ const heldBee = (s: Pick<BeekoutState, 'paddle'>): Bee => ({
 });
 
 export function newBeekout(
-  options: { tier: Tier },
+  options: { tier: Tier; extraLives?: number },
   order: readonly string[],
   seed: number,
 ): BeekoutState {
@@ -156,7 +162,8 @@ export function newBeekout(
     tier: options.tier,
     order,
     queue: [...order],
-    chances: Object.fromEntries(order.map((id) => [id, BK.chances])),
+    chances: Object.fromEntries(order.map((id) => [id, BK.chances + (options.extraLives ?? 0)])),
+    ...(options.extraLives ? { extraChances: options.extraLives } : {}),
     drops: {},
     out: [],
     handoff: 0,

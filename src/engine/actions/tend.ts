@@ -6,6 +6,7 @@
  */
 import { BALANCE } from '../../config/balance';
 import { changeAbundance } from '../abundance';
+import { customTwist } from '../custom';
 import { computeCost, computeGain, fireAction } from '../effects';
 import { pushEvent } from '../log';
 import type { Action, GameState, Hiker, NodeType } from '../types';
@@ -56,6 +57,8 @@ export function validateTend(state: GameState, action: TendAction): string | und
   const hiker = findHiker(state, action.hikerId);
   const reason = phaseActionReason(state, hiker, action);
   if (reason || !hiker) return reason;
+  // Custom's No Tending (56-custom-black-diamond-and-shop.md, section 9.7).
+  if (customTwist(state, 'noTending')) return 'Tending is off on this hike.';
   if (state.phase === 'night') return 'Tending is a daytime action.';
   if (tendableNodes(state, hiker).length === 0) return 'There’s nothing to tend on this tile.';
   if (state.abundance >= BALANCE.abundance.max) return 'Abundance is already full.';

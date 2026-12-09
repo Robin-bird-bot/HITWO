@@ -74,6 +74,7 @@ import styles from './Dodge.module.css';
 import { FireWalls } from './FireWalls';
 import { stripOrder } from '../quick/strip';
 import { HOT_FLOOR_PX, HOT_FLOOR_TILE } from '../shell/magma';
+import { frameSec, useGameSpeedRef } from '../gameClock';
 
 /** The Floor pick, when it names a floor ('auto' leaves it to the animal). */
 const floorOf = (v: string) => (isDodgeFloor(v) ? { floor: v } : {});
@@ -204,12 +205,14 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
   // The game loop: fixed steps, as fast as the screen draws.
   const running = !game.over && !still;
   useDodgeSounds(game, running, hikers);
+  // The game's clock: Slower Minigames slows it (56, section 9.7).
+  const speed = useGameSpeedRef();
   useEffect(() => {
     if (!running) return;
     let last = performance.now();
     let spare = 0;
     let frame = requestAnimationFrame(function loop(now) {
-      spare = Math.min(0.25, spare + (now - last) / 1000);
+      spare = Math.min(0.25, spare + frameSec(now - last, speed.current));
       last = now;
       const s = stick.current;
       const input = demo
@@ -230,7 +233,7 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running, demo]);
+  }, [running, demo, speed]);
   useDemoBot(demo && running, game, dodgeBot, (v) => {
     botMove.current = v;
   });
@@ -238,6 +241,7 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
   // The end: a moment to see it, then the results.
   useEffect(() => {
     if (!game.over || still || reported.current) return;
+    // real time: the pause after the game ends, before the results.
     const id = window.setTimeout(() => {
       reported.current = true;
       onDone(result(game));

@@ -73,7 +73,13 @@ export interface HailstormState {
   time: number;
   over: boolean;
   rng: RngState;
+  /** Custom hikes' Extra Heart: hearts more each turn. */
+  extraHearts?: number;
 }
+
+/** The hearts each turn starts with. */
+export const heartsOf = (s: Pick<HailstormState, 'tier' | 'extraHearts'>): number =>
+  HS.tiers[s.tier].hearts + (s.extraHearts ?? 0);
 
 const SPEED: Readonly<Record<Size, number>> = { big: 1, medium: 1.3, small: 1.6 };
 
@@ -95,7 +101,7 @@ function storm(rng: RngState, tier: Tier, ids: number): Stone[] {
 }
 
 export function newHailstorm(
-  options: { tier: Tier },
+  options: { tier: Tier; extraLives?: number },
   order: readonly string[],
   seed: number,
 ): HailstormState {
@@ -108,7 +114,8 @@ export function newHailstorm(
     balls: [],
     bursts: [],
     aim: -90,
-    hearts: t.hearts,
+    hearts: t.hearts + (options.extraLives ?? 0),
+    ...(options.extraLives ? { extraHearts: options.extraLives } : {}),
     safeUntil: 0,
     lastThrow: -9,
     clock: t.clockSec,
@@ -165,7 +172,7 @@ function nextTurn(s: HailstormState): HailstormState {
     ids: s.ids + t.stones,
     balls: [],
     bursts: [],
-    hearts: t.hearts,
+    hearts: heartsOf(s),
     safeUntil: 0,
     clock: t.clockSec,
     done: false,

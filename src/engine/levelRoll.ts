@@ -13,7 +13,7 @@
  * The roll uses the state's RNG, so the same seed and actions land the same.
  */
 import { BALANCE } from '../config/balance';
-import { craftableItems } from '../content/items';
+import { craftableItems, type ItemsView } from '../content/items';
 import { gainCaps, levelRollBonus } from './effects';
 import { bagSlots } from './inventory';
 import { trinketTier } from './items/craft';
@@ -100,10 +100,11 @@ function landOn(rng: RngState, list: readonly RollOutcome[]): RollOutcome {
 }
 
 /** A random trinket, its tier by the trinket odds (falling back a tier when there's none). */
-function rollTrinketId(rng: RngState): ItemId | undefined {
+function rollTrinketId(rng: RngState, state?: ItemsView): ItemId | undefined {
   const tier = trinketTier(rng);
   for (let t = tier; t >= 1; t--) {
-    const all = craftableItems('trinket', t);
+    // A Custom hike's trinkets switched off never come (56, section 9.6).
+    const all = craftableItems('trinket', t, state);
     if (all.length) return pick(rng, all).id;
   }
   return undefined;
@@ -158,7 +159,7 @@ export function applyRollLevel(state: GameState): void {
     addPartyXp(state, xp);
     return;
   }
-  const itemId = rollTrinketId(state.rng);
+  const itemId = rollTrinketId(state.rng, state);
   const room = state.hikers.some((h) => hasBagRoom(state, h));
   if (!itemId || !room) {
     const caps = gainCaps(state, R.fullBagCaps);

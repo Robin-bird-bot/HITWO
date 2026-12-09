@@ -44,6 +44,7 @@ import { stripIds } from '../quick/strip';
 import { useKeys } from '../quick/useQuick';
 import { coarsePointer } from '../shell/coarse';
 import { Pad } from '../shell/Pad';
+import { frameSec, useGameSpeedRef } from '../gameClock';
 
 const T = BALANCE.minigames.train;
 const FIXED = 1 / 120;
@@ -167,12 +168,14 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
   const running = !still && !game.over;
   const demo = useDemoMode();
   const [phone] = useState(coarsePointer);
+  // The game's clock: Slower Minigames slows it (56, section 9.7).
+  const speed = useGameSpeedRef();
   useEffect(() => {
     if (!running) return;
     let last = performance.now();
     let spare = 0;
     let frame = requestAnimationFrame(function loop(now) {
-      spare = Math.min(0.25, spare + (now - last) / 1000);
+      spare = Math.min(0.25, spare + frameSec(now - last, speed.current));
       last = now;
       const steps = Math.floor(spare / FIXED);
       spare -= steps * FIXED;
@@ -186,7 +189,7 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running]);
+  }, [running, speed]);
 
   const hitAt = game.lastHit?.at;
   useEffect(() => {
@@ -210,6 +213,7 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
 
   useEffect(() => {
     if (!game.over || still || reported.current) return;
+    // real time: the pause after the game ends, before the results.
     const id = window.setTimeout(() => {
       reported.current = true;
       onDone(result(game));

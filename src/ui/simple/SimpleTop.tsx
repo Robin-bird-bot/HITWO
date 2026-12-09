@@ -18,6 +18,7 @@ import styles from './Simple.module.css';
 import { smogHere, smogIn } from '../../engine/smog';
 import { SmogBadge } from '../weather/SmogBadge';
 import smogStyles from '../weather/SmogBadge.module.css';
+import { dayWords } from '../perfection/dayWords';
 
 const PHASE_ICON: Record<Phase, { icon: IconName; name: string }> = {
   morning: { icon: 'sunrise', name: 'Morning' },
@@ -38,7 +39,7 @@ export function DayPill({ state }: { state: GameState }) {
         style={{ left: 768, top: 16 }}
         aria-label={`Day ${state.day}, ${PHASE_ICON[state.phase].name}`}
       >
-        <span className={styles.day}>DAY {state.day}</span>
+        <span className={styles.day}>{dayWords(state)}</span>
         {PHASES.map((p) => (
           <span
             key={p}

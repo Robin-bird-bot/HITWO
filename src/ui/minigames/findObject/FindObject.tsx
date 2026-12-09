@@ -42,6 +42,7 @@ import { toScene } from '../sceneCoords';
 import ui from '../gpsUi.module.css';
 import styles from './FindObject.module.css';
 import { prepNumber } from '../../../minigames/prepare';
+import { frameSec, gameMs, useGameSpeed, useGameSpeedRef } from '../gameClock';
 
 const F = BALANCE.minigames.findObject;
 /** A snack's sprite, or Fossil Dig's fossil (47, section 9.1). */
@@ -101,31 +102,35 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
   // The round's card, then the clock.
+  const clockSpeed = useGameSpeed();
   useEffect(() => {
     if (!intro) return;
-    const id = window.setTimeout(() => setIntro(false), F.introMs);
+    const id = window.setTimeout(() => setIntro(false), gameMs(F.introMs, clockSpeed));
     return () => window.clearTimeout(id);
-  }, [intro]);
+  }, [intro, clockSpeed]);
 
   // The clock (and the wind): a frame loop while a round is on.
   const running = !intro && game.phase === 'playing' && !still;
   useClockTicks(game.timeLeft, running);
+  // The game's clock: Slower Minigames slows it (56, section 9.7).
+  const speed = useGameSpeedRef();
   useEffect(() => {
     if (!running) return;
     let last = performance.now();
     let frame = requestAnimationFrame(function step(now) {
-      const dt = (now - last) / 1000;
+      const dt = frameSec(now - last, speed.current);
       last = now;
       setT((x) => x + dt);
       setGame((s) => tick(s, dt));
       frame = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running]);
+  }, [running, speed]);
 
   // A round ended: a moment to see who went out, then the next round's card.
   useEffect(() => {
     if (game.phase !== 'roundOver' || still) return;
+    // real time: a pause between rounds, with no clock running.
     const id = window.setTimeout(() => {
       setGame((s) => nextRound(s));
       setT(0);
@@ -139,6 +144,7 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
   // The end: a moment to see it, then the results.
   useEffect(() => {
     if (game.phase !== 'over' || still || reported.current) return;
+    // real time: the pause after the game ends, before the results.
     const id = window.setTimeout(() => {
       reported.current = true;
       onDone(result(game));

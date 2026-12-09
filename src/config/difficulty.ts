@@ -10,7 +10,9 @@
  *
  * Numbers in [brackets] in the spec are first guesses: TODO(wyatt).
  */
+import type { CustomRules } from '../engine/custom';
 import type { BiomeId } from '../engine/types';
+import { BALANCE } from './balance';
 
 export type DifficultyId = 'easy' | 'medium' | 'hard' | 'blackDiamond';
 
@@ -258,8 +260,57 @@ export const CLASSIC_RULES: HikeRules = { storm: 'off' };
  */
 export const MAX_CHALLENGES_IN_A_ROW = 3;
 
-export const difficultyOf = (state: { difficulty?: DifficultyId }): DifficultySettings =>
-  DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY];
+/** Custom's grey and its trail-sign mark, a gear (56-custom-black-diamond-and-shop.md, section 8). */
+export const CUSTOM_COLOR = '#53636F';
+export const CUSTOM_MARK = 'custom';
+
+/** What a hike's level is read from: its level, and a Custom hike's rules. */
+export interface LevelView {
+  difficulty?: DifficultyId;
+  custom?: Pick<CustomRules, 'dials' | 'storm' | 'stormFastLastThird' | 'twists'> | undefined;
+}
+
+const customCache = new WeakMap<object, DifficultySettings>();
+
+/**
+ * A Custom hike's settings (56, section 9.1): its dials merged over
+ * Medium's (so the Woods Monster comes as on Medium), named Custom, with
+ * its Storm. Its areas' lines (a one-biome trail's thirds, III → IV → V's
+ * parts) catch the storm up, as Black Diamond's do (9.3); no area looks. Random Mode decides the tiers (2.6): no
+ * offset and no fixed tiers then.
+ */
+export function customDifficulty(custom: NonNullable<LevelView['custom']>): DifficultySettings {
+  const cached = customCache.get(custom);
+  if (cached) return cached;
+  const d = custom.dials;
+  const random = !!custom.twists?.randomMode;
+  const fixed = !random && d.fixedTiers?.length ? [...d.fixedTiers] : null;
+  const settings: DifficultySettings = {
+    ...DIFFICULTY.medium,
+    ...d,
+    kitPicks: { ...d.kitPicks },
+    fixedTiers: fixed,
+    challengeTierOffset: random ? 0 : d.challengeTierOffset,
+    startPoints: Math.max(0, d.startLevel) * BALANCE.custom.pointsPerLevel,
+    name: 'Custom',
+    color: CUSTOM_COLOR,
+    mark: CUSTOM_MARK,
+    storm: custom.storm,
+    stormFastLastThird: custom.stormFastLastThird,
+    // At each area's line (a one-biome trail's thirds, or III → IV → V's parts).
+    stormCatchUp: true,
+    areaLooks: false,
+    lengths: ['normal'],
+  };
+  customCache.set(custom, settings);
+  return settings;
+}
+
+/** A hike's settings: its level's, or a Custom hike's dials over Medium's (56, section 9.1). */
+export const difficultyOf = (state: LevelView): DifficultySettings =>
+  state.custom
+    ? customDifficulty(state.custom)
+    : DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY];
 
 /** A level id from a save: 'nightmare' is Black Diamond now, and anything unknown is Medium. */
 export function readDifficulty(v: unknown): DifficultyId {
@@ -290,11 +341,15 @@ export function rulesFor(difficulty: DifficultyId): HikeRules {
 }
 
 /** The injury that passes a hiker out on this hike (section 4). */
-export const injuryLimit = (state: { difficulty?: DifficultyId }): number =>
-  difficultyOf(state).injuryLimit;
+export const injuryLimit = (state: LevelView): number => difficultyOf(state).injuryLimit;
 
-/** The packing machine's picks at this level, with its name for the plate's line. */
-export const kitPicksFor = (difficulty: DifficultyId) => ({
-  ...DIFFICULTY[difficulty].kitPicks,
-  level: DIFFICULTY[difficulty].name,
-});
+/**
+ * The packing machine's picks at this level (or a Custom hike's dials: 56,
+ * section 9.1), with its name for the plate's line.
+ */
+export const kitPicksFor = (difficulty: DifficultyId, custom?: CustomRules) => {
+  const d = difficultyOf({ difficulty, custom });
+  // A Custom hike's items switched off never land on the reels (9.6).
+  const off = custom?.itemsOff.length ? { itemsOff: custom.itemsOff } : {};
+  return { ...d.kitPicks, level: d.name, ...off };
+};

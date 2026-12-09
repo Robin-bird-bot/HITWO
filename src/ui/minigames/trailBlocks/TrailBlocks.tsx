@@ -53,6 +53,7 @@ import hud from '../hud.module.css';
 import styles from './TrailBlocks.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
+import { frameSec, useGameSpeedRef } from '../gameClock';
 
 const B = BALANCE.minigames.trailBlocks;
 const FIXED = 1 / 120;
@@ -122,12 +123,14 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
 
   // The game loop: fixed steps, as fast as the screen draws.
   const running = !still && (game.phase === 'play' || game.phase === 'swing');
+  // The game's clock: Slower Minigames slows it (56, section 9.7).
+  const speed = useGameSpeedRef();
   useEffect(() => {
     if (!running) return;
     let last = performance.now();
     let spare = 0;
     let frame = requestAnimationFrame(function loop(now) {
-      spare = Math.min(0.25, spare + (now - last) / 1000);
+      spare = Math.min(0.25, spare + frameSec(now - last, speed.current));
       last = now;
       const steps = Math.floor(spare / FIXED);
       spare -= steps * FIXED;
@@ -142,11 +145,12 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running]);
+  }, [running, speed]);
 
   // The end: a moment to see it, then the results.
   useEffect(() => {
     if (still || reported.current || (game.phase !== 'cleared' && game.phase !== 'out')) return;
+    // real time: the pause after the game ends, before the results.
     const id = window.setTimeout(() => {
       reported.current = true;
       onDone(result(game));

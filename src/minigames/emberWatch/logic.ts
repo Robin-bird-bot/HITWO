@@ -72,7 +72,13 @@ export interface EmberWatchState {
   time: number;
   over: boolean;
   rng: RngState;
+  /** Custom hikes' Extra Heart: more tents a hiker may lose. */
+  extraLose?: number;
 }
+
+/** The tents a hiker may lose and still pass. */
+export const tentsAllowed = (s: Pick<EmberWatchState, 'tier' | 'extraLose'>): number =>
+  EW.tiers[s.tier].lose + (s.extraLose ?? 0);
 
 function waveQueue(rng: RngState, tier: Tier): number[] {
   const n = EW.tiers[tier].embers;
@@ -87,12 +93,13 @@ export const splashRadius = (extra = 0): number =>
   Math.min(EW.splashMax, EW.splashR + Math.max(0, extra));
 
 export function newEmberWatch(
-  options: { tier: Tier; splashExtra?: number },
+  options: { tier: Tier; splashExtra?: number; extraLives?: number },
   order: readonly string[],
   seed: number,
 ): EmberWatchState {
   const rng = seedRng(seed);
   return {
+    ...(options.extraLives ? { extraLose: options.extraLives } : {}),
     tier: options.tier,
     splash: splashRadius(options.splashExtra),
     turns: newTurns(order),
@@ -226,7 +233,12 @@ export function tick(s0: EmberWatchState, dt: number): EmberWatchState {
   if (!queue.length && !embers.length) {
     const lost = standing.filter((x) => !x).length;
     const id = s.turns.order[s.turns.at]!;
-    return { ...out, waveOver: true, endAt: s.time, passed: { ...s.passed, [id]: lost <= t.lose } };
+    return {
+      ...out,
+      waveOver: true,
+      endAt: s.time,
+      passed: { ...s.passed, [id]: lost <= tentsAllowed(s) },
+    };
   }
   return out;
 }

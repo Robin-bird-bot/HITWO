@@ -10,6 +10,7 @@
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content/items';
 import type { ItemDef } from '../effects';
+import { customTwist } from '../custom';
 import { pick, roll, weightedPick } from '../rng';
 import type { GameState, ItemId, ItemInstance, NodeType, RngState } from '../types';
 import { hasQuality, valueAt, type Quality } from './quality';
@@ -100,8 +101,32 @@ export function withDefaults(item: ItemInstance): ItemInstance {
 }
 
 /**
- * A new item: Quality rolled on the plain curve (or as given), with full
- * counters. The uid is unique within the game.
+ * Custom's Quality Control (56-custom-black-diamond-and-shop.md, section
+ * 9.7): every item made for a hiker (packed, found, crafted, bought, a
+ * reward, a present) is [2] Quality lower, at least 1; Garbage Mode: Quality
+ * [1]. An item with a fixed Quality keeps it.
+ */
+export function controlled(state: Pick<GameState, 'custom'>, quality: Quality): Quality {
+  const step = customTwist(state, 'qualityControl');
+  const E = BALANCE.custom.effects;
+  if (step >= 2) return Math.max(1, Math.min(5, E.garbageQuality)) as Quality;
+  if (step === 1) return Math.max(1, quality - E.qualityDrop) as Quality;
+  return quality;
+}
+
+/**
+ * A Quality as a card shows it before the item is made (a scavenge item card,
+ * a craft deal's card): Custom's Quality Control lowers it there too, as it
+ * will when the item is made.
+ */
+export const shownQuality = <Q extends Quality | undefined>(
+  state: Pick<GameState, 'custom'>,
+  quality: Q,
+): Q => (quality === undefined ? quality : (controlled(state, quality) as Q));
+
+/**
+ * A new item: Quality rolled on the plain curve (or as given; lowered by
+ * Quality Control), with full counters. The uid is unique within the game.
  */
 export function makeItem(
   state: GameState,
@@ -118,7 +143,7 @@ export function makeItem(
   state.itemSerial = (state.itemSerial ?? 0) + 1;
   if (!def || !hasQuality(def))
     return { uid, itemId, ...(def ? fullCounters(def, undefined) : {}) };
-  const q = def.fixedQuality ?? quality ?? rollQuality(state.rng, luck);
+  const q = def.fixedQuality ?? controlled(state, quality ?? rollQuality(state.rng, luck));
   // A crafter picks the node; found ones get a random one.
   const made = def.madeWithNode
     ? { node: node ?? pick(state.rng, NODES) }

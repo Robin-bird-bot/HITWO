@@ -14,10 +14,12 @@ import { BALANCE } from '../../config/balance';
 import { injuryLimit } from '../../config/difficulty';
 import { ITEMS } from '../../content/items';
 import { freshAbundance } from '../abundance';
-import { revealCardOn } from '../challenges/reveal';
+import { revealCardOn, revealWholeMap } from '../challenges/reveal';
 import { tickConditions } from '../conditions';
 import { countSleep } from '../counters';
-import { startNewDay } from '../dayLoop';
+import { customTwist } from '../custom';
+import { abandonHike } from '../health';
+import { outOfTimeTonight, startNewDay } from '../dayLoop';
 import { startStorm } from '../storm';
 import { bagSlots, resourceCount, resourceLimit } from '../inventory';
 import { dropSectionBoosts, tickBoosts } from '../items/boosts';
@@ -235,6 +237,8 @@ export function applyRestAndGo(state: GameState): void {
   // The phase the party checked in ends here: the hike graph's row for it
   // (54, section 9.1), with whatever was bought, sold or crafted at the station.
   snapPhase(state);
+  // Custom's Speed Hike: a night at the station counts too (56, section 9.7).
+  if (outOfTimeTonight(state)) return;
   const here = state.hikers.filter((h) => h.status === 'checkedIn');
   for (const h of here) {
     changeStat(state, h, 'energy', BALANCE.sleep.stationEnergy, 'The station’s free night');
@@ -252,6 +256,8 @@ export function applyRestAndGo(state: GameState): void {
     const out = h.injuries >= injuryLimit(state);
     h.status = out ? 'passedOut' : 'active';
     if (out) h.countdown = BALANCE.passOut.countdownNights;
+    // Custom's One Life (56, section 9.7): out cold means out of the hike, here too.
+    if (out && customTwist(state, 'oneLife')) abandonHike(state, h, 'oneLife');
     h.acted = false;
     h.slept = true;
     delete h.cameFrom;
@@ -275,6 +281,8 @@ export function applyRestAndGo(state: GameState): void {
   });
   // The biome's challenge pool goes on its tiles (25-challenges-on-the-map.md, section 1).
   placePool(state);
+  // Custom's Map Revealed: every tile shows from the start (56, section 9.7).
+  revealWholeMap(state);
   // A Scout Report shows its cards now that the section is here.
   for (const id of station.scout ?? []) revealCardOn(state, id, 'the Scout Report');
   // A new biome: Prepared and Tactical show a tile ahead.

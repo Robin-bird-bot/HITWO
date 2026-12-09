@@ -15,6 +15,7 @@ import { beekoutBot } from '../../../minigames/beekout/bot';
 import {
   aim,
   beekoutWord,
+  chancesOf,
   current,
   launch,
   newBeekout,
@@ -24,6 +25,7 @@ import {
   tick,
   type Block,
 } from '../../../minigames/beekout/logic';
+import { extraLivesOf } from '../../../minigames/customMods';
 import { g, RED } from '../../../minigames/greens';
 import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
@@ -63,7 +65,7 @@ export function Beekout({ settings, hikers, seed, onDone, still = false }: Puzzl
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newBeekout(
-      { tier },
+      { tier, extraLives: extraLivesOf(settings) },
       hikers.map((h) => h.id),
       seed,
     ),
@@ -167,7 +169,7 @@ export function Beekout({ settings, hikers, seed, onDone, still = false }: Puzzl
       word={(id) => beekoutWord(game, id)}
       extra={(id) => (
         <Squares
-          total={BK.chances}
+          total={chancesOf(game)}
           lit={game.chances[id] ?? 0}
           label={`${game.chances[id] ?? 0} chances left`}
           color={byId(id).color}

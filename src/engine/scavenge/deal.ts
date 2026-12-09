@@ -76,6 +76,8 @@ export interface DealInput {
    * With `chance`, only that often (Truffle Hunter III).
    */
   multiply?: { resource: ResourceId; x2: number; chance?: number };
+  /** A Custom hike's items switched off: never found (56, section 9.6). */
+  itemsOff?: readonly string[];
   /** Quality added to item cards' items, up to 5 (Archeologist II, Mother Nature). */
   itemQualityPlus?: number;
   /** Each card's chance to come from a random node, any node; and what it then becomes (Lost). */
@@ -122,6 +124,7 @@ export function dealCards(rng: RngState, input: DealInput): ScavengeCard[] {
       others,
       input.itemTier,
       input.resourceWeight,
+      input.itemsOff,
     );
     cards.push(maybeEmpty(rng, card, input));
   }
@@ -243,6 +246,7 @@ function dealContents(rng: RngState, input: DealInput, forced?: ScavengeCardType
       [],
       input.itemTier,
       input.resourceWeight,
+      input.itemsOff,
     );
   }
 
@@ -253,7 +257,10 @@ function dealContents(rng: RngState, input: DealInput, forced?: ScavengeCardType
   const otherNodes = [...new Set(spots.map((s) => s.node))].filter((n) => n !== spot.node);
   const possible = (def: ScavengeCardDef) =>
     (!def.needsTwoNodes || otherNodes.length > 0) &&
-    (!def.itemType || findableItems(def.itemType).length > 0);
+    (!def.itemType ||
+      (input.itemsOff?.length
+        ? findableAt(def.itemType, BALANCE.items.maxFoundTier, input.itemsOff).length > 0
+        : findableItems(def.itemType).length > 0));
 
   const forcedDef = forced ? SCAVENGE_CARDS[forced] : undefined;
   if (forcedDef && possible(forcedDef)) {
@@ -265,6 +272,7 @@ function dealContents(rng: RngState, input: DealInput, forced?: ScavengeCardType
       otherNodes,
       input.itemTier,
       input.resourceWeight,
+      input.itemsOff,
     );
   }
 
@@ -285,6 +293,7 @@ function dealContents(rng: RngState, input: DealInput, forced?: ScavengeCardType
           otherNodes,
           input.itemTier,
           input.resourceWeight,
+          input.itemsOff,
         ),
         input,
       );
@@ -314,6 +323,7 @@ function dealContents(rng: RngState, input: DealInput, forced?: ScavengeCardType
           otherNodes,
           input.itemTier,
           input.resourceWeight,
+          input.itemsOff,
         ),
         input,
       );
@@ -345,6 +355,7 @@ function contents(
   otherNodes: readonly NodeType[],
   itemTier: DealInput['itemTier'] = 1,
   resourceWeight: DealInput['resourceWeight'] = {},
+  itemsOff?: DealInput['itemsOff'],
 ): ScavengeCard {
   const card: ScavengeCard = {
     type: def.id,
@@ -428,7 +439,7 @@ function contents(
       const count = def.choiceItem ? BALANCE.scavenge.choiceItemOptions : 1;
       const items: string[] = [];
       for (let i = 0; i < count; i++) {
-        const options = findableAt(type, foundTier(rng, itemTier)).filter(
+        const options = findableAt(type, foundTier(rng, itemTier), itemsOff).filter(
           (o) => !items.includes(o.id),
         );
         // A Resource Pack counts as 2 entries (37-item-tiers.md, section 7).
@@ -486,10 +497,16 @@ export function foundTier(
 }
 
 /** Items of a type to find at a tier, or the nearest lower tier that has some. */
-function findableAt(type: ItemType, tier: number) {
+function findableAt(type: ItemType, tier: number, itemsOff?: readonly string[]) {
+  const view = itemsOff?.length ? { custom: { itemsOff } } : undefined;
   for (let t = tier; t >= 1; t--) {
-    const found = findableItems(type, t);
+    const found = findableItems(type, t, view);
     if (found.length) return found;
   }
-  return findableItems(type, 1);
+  // A Custom hike's items off (56, section 9.6): a higher tier that has some.
+  for (let t = tier + 1; view && t <= BALANCE.items.maxFoundTier; t++) {
+    const found = findableItems(type, t, view);
+    if (found.length) return found;
+  }
+  return findableItems(type, 1, view);
 }

@@ -86,6 +86,7 @@ export function Minefield({ settings, hikers, seed, onDone, still = false }: Puz
 
   useEffect(() => {
     if (!game.over || still || reported.current) return;
+    // real time: the pause after the game ends, before the results.
     const id = window.setTimeout(() => {
       reported.current = true;
       onDone(result(game));
@@ -120,6 +121,7 @@ export function Minefield({ settings, hikers, seed, onDone, still = false }: Puz
   // Tap to check (or flag, in flag mode); a long press flags.
   const onDown = (e: ReactPointerEvent, c: number) => {
     if (!running || e.button === 2) return;
+    // real time: a long press flags a square (input).
     const timer = window.setTimeout(() => {
       if (press.current?.cell === c) {
         press.current.flagged = true;

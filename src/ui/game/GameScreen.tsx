@@ -242,6 +242,9 @@ import { debugEnabled } from '../debug/debugEnabled';
 import { useAutoPass, useShowPlaced } from '../debug/testingSettings';
 import { InfoboardWindow } from '../infoboard/InfoboardWindow';
 import { InjuryDiamonds } from '../hikers/InjuryDiamonds';
+import { minigameModsOf } from '../../minigames/customMods';
+import { LevelRow, PerfectionTrackerWindow } from '../perfection/PerfectionTracker';
+import { trackerOn } from '../../engine/perfection';
 
 const PHASE_WORD = { morning: 'morning', afternoon: 'afternoon', night: 'night' } as const;
 
@@ -675,6 +678,12 @@ export function GameScreen({
     // Only a new challenge changes the pop-up: the game runs inside it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openChallenge]);
+  // Custom's Perfection Tracker (56, section 2.7): its button and window.
+  const tracker = trackerOn(state);
+  const [perfectOpen, setPerfectOpen] = useState(false);
+  // A Custom hike's Extra Heart and Slower Minigames (56, section 9.7).
+  const customRules = state.custom;
+  const minigameMods = useMemo(() => minigameModsOf(customRules), [customRules]);
   const marks: Partial<Record<string, TileMark>> = Object.fromEntries(
     (state.trials ?? []).flatMap((t) => [
       [t.tileId, 'trial' as const],
@@ -2091,11 +2100,17 @@ export function GameScreen({
                     />
                     {/* The party goal is out until objectives come in Phase 13 (39-phase-12c.md, #8). */}
                     <CapsPill state={state} />
-                    <PartyLevel
-                      state={state}
-                      onOpen={() => setCamp({ step: 'picker', ending: false })}
+                    <LevelRow
+                      on={tracker}
                       style={{ left: 16, top: 16 }}
-                    />
+                      onOpen={() => setPerfectOpen(true)}
+                    >
+                      <PartyLevel
+                        state={state}
+                        onOpen={() => setCamp({ step: 'picker', ending: false })}
+                        style={tracker ? {} : { left: 16, top: 16 }}
+                      />
+                    </LevelRow>
                     <MenuButton
                       onTitle={onQuit}
                       {...(debugOn ? { testing } : {})}
@@ -2160,11 +2175,17 @@ export function GameScreen({
                     />
                     {/* The party goal is out until objectives come in Phase 13 (39-phase-12c.md, #8). */}
                     <AbundanceCard state={state} />
-                    <PartyLevel
-                      state={state}
-                      onOpen={() => setCamp({ step: 'picker', ending: false })}
+                    <LevelRow
+                      on={tracker}
                       style={{ left: 470, top: 86 }}
-                    />
+                      onOpen={() => setPerfectOpen(true)}
+                    >
+                      <PartyLevel
+                        state={state}
+                        onOpen={() => setCamp({ step: 'picker', ending: false })}
+                        style={tracker ? {} : { left: 470, top: 86 }}
+                      />
+                    </LevelRow>
                     <MenuButton
                       onTitle={onQuit}
                       {...(debugOn ? { testing } : {})}
@@ -2397,12 +2418,16 @@ export function GameScreen({
                   />
                 )}
 
+              {tracker && perfectOpen && (
+                <PerfectionTrackerWindow state={state} onClose={() => setPerfectOpen(false)} />
+              )}
               {state.challenge && minigame && !autoPass && windowShows && (
                 <MinigameFlow
                   key={`${state.challenge.tileId}:${state.challenge.cardId}`}
                   challenge={minigame.challenge}
                   hikers={minigame.hikers}
                   settings={minigame.challenge.settings ?? {}}
+                  {...(minigameMods ? { mods: minigameMods } : {})}
                   onFinish={(result, spent, skipped) =>
                     dispatch(finishAction(state, result, spent, skipped))
                   }

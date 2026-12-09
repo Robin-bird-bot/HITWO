@@ -102,6 +102,8 @@ export interface RememberPathState {
   /** How far along the path the current hiker is: −1 below the grid (where they start), 0 the start tile. */
   pos: number;
   strikesLeft: number;
+  /** Extra strikes each hiker gets (a Custom hike's Extra Heart; 56, section 9.7). */
+  extraStrikes?: number;
   /** The ranger walks the path; the hiker repeats it; everyone is done. */
   phase: 'watch' | 'repeat' | 'over';
   results: Record<string, 'passed' | 'failed'>;
@@ -123,7 +125,7 @@ function forHiker(s: RememberPathState, index: number): RememberPathState {
     path,
     crumbs: s.crumbCount ? shuffle(rng, path.slice(1, -1)).slice(0, s.crumbCount) : [],
     pos: BELOW,
-    strikesLeft: tier.strikes,
+    strikesLeft: tier.strikes + (s.extraStrikes ?? 0),
     phase: 'watch',
   };
 }
@@ -136,6 +138,8 @@ export function newRememberPath(
   fewerSteps = 0,
   /** Prepare's BREADCRUMBS. */
   crumbCount = 0,
+  /** A Custom hike's Extra Heart: more strikes each. */
+  extraStrikes = 0,
 ): RememberPathState {
   const t = R.tiers[tier];
   return forHiker(
@@ -150,7 +154,8 @@ export function newRememberPath(
       current: 0,
       path: [],
       pos: BELOW,
-      strikesLeft: t.strikes,
+      strikesLeft: t.strikes + extraStrikes,
+      ...(extraStrikes ? { extraStrikes } : {}),
       phase: 'watch',
       results: {},
       rng: seedRng(seed),

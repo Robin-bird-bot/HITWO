@@ -4,6 +4,7 @@
  * level sets one thing: the chance a resource card comes up Empty.
  */
 import { BALANCE } from '../config/balance';
+import { customTwist } from './custom';
 import { pushEvent } from './log';
 import type { BiomeId, GameState } from './types';
 
@@ -26,6 +27,17 @@ export function freshAbundance(biome?: BiomeId): number {
  */
 export const abundanceDrainOf = (biome: BiomeId): number =>
   BALANCE.biomes.effects[biome]?.abundanceDrain ?? 1;
+
+/**
+ * A scavenge's drain multiplier on this hike: the biome's, or Custom's
+ * Burned Woods (×[2]; Scorched ×[3]) in every biome, whichever is more
+ * (56, section 9.7).
+ */
+export function scavengeDrainOf(state: Pick<GameState, 'section' | 'custom'>): number {
+  const step = customTwist(state, 'burnedWoods');
+  const twist = step ? (BALANCE.custom.effects.burnedDrain[step - 1] ?? 1) : 1;
+  return Math.max(abundanceDrainOf(state.section.biome), twist);
+}
 
 /** Keeps a level between 0 and the maximum. */
 export function clampAbundance(level: number): number {

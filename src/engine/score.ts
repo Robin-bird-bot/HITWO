@@ -99,6 +99,8 @@ export function scoreTry(state: GameState, passed: boolean, hikerId?: HikerId): 
   t.attempts += 1;
   if (passed) t.passes += 1;
   if (passed && hikerId) t.passedBy[hikerId] = (t.passedBy[hikerId] ?? 0) + 1;
+  // Each hiker's tries, for the Perfection Tracker's strip (56, section 2.7).
+  if (hikerId) t.triedBy = { ...t.triedBy, [hikerId]: (t.triedBy?.[hikerId] ?? 0) + 1 };
   const open = state.challenge;
   const key = open
     ? `${state.sectionIndex}:${open.tileId}`
@@ -269,6 +271,36 @@ export function scoreHike(t: ScoreInputs, o: ScoreOptions): ScoreCard {
   return { rows: out, average, overall, ...(bonus ? { bonus } : {}) };
 }
 
+/** A row's targets: what a P needs, and a P+ (Days: the day to be at the summit by). */
+export interface RowTargets {
+  p: number;
+  plus: number;
+}
+
+/**
+ * The targets `scoreHike` grades the rows against, at the summit (the
+ * Perfection Tracker's "P at …", 56-custom-black-diamond-and-shop.md, section
+ * 2.7). Injuries and hikers lost: the most there can be for each.
+ */
+export function scoreTargets(o: ScoreOptions): Record<RowId, RowTargets> {
+  const rows = Math.max(1, o.trailRows);
+  const capsMax = S.caps.max[o.biomes ?? 3] ?? S.caps.max[3] ?? Infinity;
+  const capsP = Math.min(capsMax, Math.round(S.caps.perRow * rows));
+  const craftP = Math.round(S.crafted.perfect * rows);
+  const levelP = Math.max(1, Math.round(S.level.perfect * rows));
+  const most = (letter: Letter) => S.injuries.find(([l]) => l === letter)?.[1] ?? 0;
+  const party = Math.max(1, o.partySize);
+  return {
+    challenges: { p: S.challenges.perfect, plus: S.challenges.plus },
+    caps: { p: capsP, plus: Math.round(S.caps.plus * capsP) },
+    crafted: { p: craftP, plus: Math.round(S.crafted.plus * craftP) },
+    level: { p: levelP, plus: levelP + S.level.plusExtra },
+    days: { p: Math.round(S.days.perfect * rows), plus: Math.round(S.days.plus * rows) },
+    injuries: { p: Math.floor(most('P') * party), plus: Math.floor(most('P+') * party) },
+    abandoned: { p: 0, plus: 0 },
+  };
+}
+
 /**
  * The trail rows a hike's targets scale with: every section's middle rows for
  * a hike that reached the summit; for one that ended early, the sections
@@ -291,9 +323,13 @@ export function trailRowsOf(state: GameState, reachedSummit: boolean): number {
 /**
  * The full-length bonus (54, section 3.2): an Easy or Medium hike (a level
  * with a normal length to pick) at full length. An old save counts as Medium
- * at full length.
+ * at full length. Never on a Custom hike (56-custom-black-diamond-and-shop.md,
+ * section 9.2).
  */
-export function fullLengthBonus(state: Pick<GameState, 'difficulty' | 'length'>): number {
+export function fullLengthBonus(
+  state: Pick<GameState, 'difficulty' | 'length' | 'custom'>,
+): number {
+  if (state.custom) return 0;
   const choosable = difficultyOf(state).lengths.includes('normal');
   return choosable && state.length === 'full' ? S.fullLengthBonus : 0;
 }

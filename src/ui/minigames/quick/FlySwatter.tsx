@@ -17,6 +17,7 @@ import {
   tapAt,
   tick,
 } from '../../../minigames/flySwatter/logic';
+import { extraLivesOf } from '../../../minigames/customMods';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { TIER_LABELS } from '../../../minigames/types';
 import { Bar } from '../Bar';
@@ -59,6 +60,7 @@ export function FlySwatter({ settings, hikers, seed, onDone, still = false }: Pu
         strikes: typeof settings.strikes === 'number' ? settings.strikes : 'auto',
         bigger: prepNumber(settings, 'prep.bigger'),
         slowerShrink: prepNumber(settings, 'prep.slowerShrink'),
+        extraLives: extraLivesOf(settings),
       },
       hikers.map((h) => h.id),
       seed,

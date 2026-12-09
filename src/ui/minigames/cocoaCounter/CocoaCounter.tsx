@@ -41,6 +41,7 @@ import {
   type CocoaCounterState,
   type Patron,
 } from '../../../minigames/cocoaCounter/logic';
+import { extraLivesOf } from '../../../minigames/customMods';
 import { g } from '../../../minigames/greens';
 import { resourcePool } from '../../../minigames/prizes/prizes';
 import type { MinigameHiker } from '../../../minigames/types';
@@ -468,6 +469,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
       ...(typeof settings.trayMax === 'number' ? { trayMax: settings.trayMax } : {}),
       ...(typeof settings.time === 'number' ? { time: settings.time } : {}),
       pool: resourcePool(settings),
+      extraLives: extraLivesOf(settings),
     };
     const order = hikers.map((h) => h.id);
     return still ? stillGame(options, order, seed) : newCocoaCounter(options, order, seed);

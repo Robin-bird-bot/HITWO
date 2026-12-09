@@ -49,6 +49,7 @@ import { areaCorner } from '../map/areaLook';
 import { burnedHere } from './abundanceLook';
 import { runBiomes } from '../../engine/run';
 import { PlantFlagsSetting } from '../cosmetics/PlantFlagsSetting';
+import { dayWords } from '../perfection/dayWords';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
@@ -106,7 +107,7 @@ export function DayBar({ state }: { state: GameState }) {
       className={styles.dayBar}
       title={
         <>
-          <span className={styles.day}>DAY {state.day}</span>
+          <span className={styles.day}>{dayWords(state)}</span>
           <div className={styles.phases}>
             {phases.map((p) => (
               <div

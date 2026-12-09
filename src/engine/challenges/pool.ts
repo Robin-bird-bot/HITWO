@@ -34,9 +34,11 @@ import { CARDS, CHALLENGES } from '../../content/challenges';
 import { biomeStage } from '../areas';
 import { seedRng, shuffle } from '../rng';
 import type { GameState, RngState, Tile } from '../types';
+import { customTwist } from '../custom';
+import { playsHere, versionFits, versionOff } from './gamesOff';
 import { notPlayableYet, playable, spaceTier, TOP_TIER } from './pick';
 import { pickSignTargets } from './trailSign';
-import type { ChallengeDef, Gate, MinigameVersion } from './types';
+import type { ChallengeDef, Gate } from './types';
 
 const PB = BALANCE.challenges.pool;
 
@@ -102,10 +104,14 @@ const nodesFit = (card: ChallengeDef, tile: Tile) =>
 /** Can this card go on this tile (at its tier), as far as anyone can tell ahead? */
 export function fitsTile(card: ChallengeDef, state: GameState, tile: Tile, tier: number): boolean {
   if (card.kind !== 'challenge' || notPlayableYet(card) || card.risk) return false;
-  // A card for one biome fits nowhere else (47-opportunities-and-new-challenges.md, section 9.3).
-  if (card.biomes && !card.biomes.includes(state.section.biome)) return false;
+  // A card for one biome fits nowhere else (47-opportunities-and-new-challenges.md,
+  // section 9.3); in Custom's Random Mode, anywhere (56, section 9.7).
+  const random = !!customTwist(state, 'randomMode');
+  if (card.biomes && !random && !card.biomes.includes(state.section.biome)) return false;
   if (card.tier > tier) return false;
   if (!nodesFit(card, tile)) return false;
+  // A Custom hike's minigames switched off (56, section 9.5).
+  if (!playsHere(state, card, tile, tier)) return false;
   return (card.gates ?? []).every((g) => gateAhead(g, state));
 }
 
@@ -121,22 +127,27 @@ function candidates(state: GameState): ChallengeDef[] {
  */
 export function pickVersion(
   card: ChallengeDef,
-  state: Pick<GameState, 'snowy'>,
+  state: Pick<GameState, 'snowy' | 'custom'>,
   tile: Pick<Tile, 'nodes'>,
   tier: number,
   rng: RngState,
 ): number | undefined {
   const versions = card.minigame?.versions;
   if (!versions?.length) return undefined;
-  const fits = (v: MinigameVersion) =>
-    (!v.nodes || tile.nodes.some((n) => v.nodes!.includes(n.type as never))) &&
-    (v.fromTier === undefined || tier >= v.fromTier) &&
-    (v.upToTier === undefined || tier <= v.upToTier) &&
-    (v.snow === undefined || v.snow === !!state.snowy);
-  const ok = versions.map((v, i) => ({ v, i })).filter(({ v }) => fits(v));
+  const fitting = versions
+    .map((v, i) => ({ v, i }))
+    .filter(({ v }) => versionFits(v, state, tile, tier));
+  // A Custom hike's versions switched off are skipped (56, section 9.5).
+  const on = fitting.filter(({ i }) => !versionOff(state, card, i));
+  const ok = on.length ? on : fitting;
   const byNode = ok.filter(({ v }) => v.nodes);
   if (byNode.length) return shuffle(rng, byNode)[0]!.i;
-  return ok[0]?.i ?? 0;
+  if (ok[0]) return ok[0].i;
+  // Nothing fits: the first version (the first that's on, on a Custom hike).
+  return Math.max(
+    0,
+    versions.findIndex((_, i) => !versionOff(state, card, i)),
+  );
 }
 
 /** Which biome of the run this is (0, 1 or 2), for the cost-card share. */
@@ -191,11 +202,14 @@ export function placePool(state: GameState): void {
       if (!pool.includes(c) && seat(c, new Set())) pool.push(c);
     }
   };
-  // The biome's own cards first, so each biome reliably shows them (47, section 9.3).
-  fill(
-    usable.filter((c) => c.biomes?.includes(state.section.biome)),
-    size,
-  );
+  // The biome's own cards first, so each biome reliably shows them (47, section
+  // 9.3). Custom's Random Mode ignores the biome (56, section 9.7).
+  if (!customTwist(state, 'randomMode')) {
+    fill(
+      usable.filter((c) => c.biomes?.includes(state.section.biome)),
+      size,
+    );
+  }
   fill(
     usable.filter((c) => !c.minigame),
     wantCost,

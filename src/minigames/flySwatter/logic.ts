@@ -50,6 +50,8 @@ export interface FlySwatterOptions {
   /** Prepare: units more circle, and seconds more before a circle shrinks away. */
   bigger?: number;
   slowerShrink?: number;
+  /** Custom hikes' Extra Heart: one more strike, and one more fly let through. */
+  extraLives?: number;
 }
 
 export interface Circle {
@@ -157,8 +159,10 @@ export function newFlySwatter(
     everySec: t.everySec,
     maxUp: t.maxUp,
     beeShare: bees,
-    strikesAllowed: typeof options.strikes === 'number' ? options.strikes : t.strikes,
-    fliesAllowed: FS.fliesAllowed[options.tier],
+    strikesAllowed:
+      (typeof options.strikes === 'number' ? options.strikes : t.strikes) +
+      (options.extraLives ?? 0),
+    fliesAllowed: FS.fliesAllowed[options.tier] + (options.extraLives ?? 0),
     stray: t.stray,
     turns: newTurns(order),
     turnTime: 0,

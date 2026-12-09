@@ -46,6 +46,7 @@ import { revealWonder } from '../wonders/wonders';
 import { pickTrialTargets } from './trials';
 import type { CardDef, ChallengeDef } from './types';
 import { meetMonster, monsterCard, monsterTier, monsterWaits } from './woodsMonster';
+import { customHelper } from '../custom';
 
 /** Hikers on a tile who can be affected (not abandoned). */
 function hikersHere(state: GameState, tileId: TileId, only?: readonly HikerId[]) {
@@ -421,6 +422,21 @@ export function openNext(state: GameState): void {
     if (rest.length) state.challengeQueue = rest;
     else delete state.challengeQueue;
     if (next) revealTile(state, next.tileId, next.hikerIds, next.forced, next.leaderId);
+  }
+}
+
+/**
+ * Custom's Map Revealed (56-custom-black-diamond-and-shop.md, section 9.7): a
+ * new section starts with every tile's nodes shown and its card picked and
+ * shown (a Mystery space stays "?"). Quiet: no log line for each tile.
+ */
+export function revealWholeMap(state: GameState): void {
+  if (!customHelper(state, 'mapRevealed')) return;
+  for (const tile of Object.values(state.section.tiles)) {
+    for (const n of tile.nodes) n.revealed = true;
+    if (tile.special === 'mystery') continue;
+    if (!tile.revealedCard) peekTile(state, tile.id);
+    if (tile.revealedCard?.hidden) delete tile.revealedCard.hidden;
   }
 }
 

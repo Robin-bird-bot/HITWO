@@ -45,8 +45,9 @@ import {
   injuryLimit,
   readDifficulty,
 } from '../config/difficulty';
+import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 57;
+export const SAVE_VERSION = 58;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -308,7 +309,25 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // and `summitChoice` are new and optional, so an older save has neither and
   // needs no change.
   56: (save) => save,
+  // Dec 8 (56-custom-black-diamond-and-shop.md, sections 9.8 and 25): a
+  // Custom hike carries its rules (`custom`, `customPreset`) and may end Out
+  // of time (`outOfTime`). A save from before has none and plays as before;
+  // rules from elsewhere are read leniently.
+  57: (save) => readCustomSave(save),
 };
+
+/** A save's Custom rules, read leniently (unknown keys dropped, numbers kept in range). */
+export function readCustomSave(save: SaveData): SaveData {
+  if (save.custom === undefined) return save;
+  const { custom, customPreset, ...rest } = save;
+  const rules = readCustomRules(custom);
+  if (!rules) return rest;
+  return {
+    ...rest,
+    custom: rules,
+    ...(typeof customPreset === 'string' && customPreset ? { customPreset } : {}),
+  };
+}
 
 /** `rules.stormFastLastBiome` is `rules.stormFastLastThird` now (56, section 13.1). */
 export function renameStormRule(save: SaveData): SaveData {

@@ -12,7 +12,7 @@
 import { gainXp, levelForXp, levelReached } from '../xp';
 import { durabilityLeft, makeItem, maxDurabilityOf } from '../items/make';
 import { BALANCE } from '../../config/balance';
-import { ITEMS, TIER_3_ITEMS, findableItems } from '../../content';
+import { ITEMS, findableItems, tier3Items } from '../../content';
 import { CONDITIONS, POSITIVE_CONDITIONS } from '../../content/conditions';
 import { RESOURCE_BY_ID } from '../../content/resources';
 import { WEATHERS } from '../../content/weather';
@@ -80,7 +80,7 @@ export function revealWonder(state: GameState, tileId: TileId, cause?: string): 
   w.goals = chosen.map(({ g, index }) =>
     g.x ? { index, x: scaledNumber(g.x, state.sectionIndex) } : { index },
   );
-  w.tier3 = shuffle(state.rng, TIER_3_ITEMS).slice(0, 3);
+  w.tier3 = shuffle(state.rng, tier3Items(state)).slice(0, 3);
   pushEvent(state, { kind: 'wonderRevealed', tileId, wonderId: w.id, ...(cause ? { cause } : {}) });
   return true;
 }
@@ -443,7 +443,7 @@ function giveReward(
       if (choice.itemId) giveItems(state, h, [choice.itemId], cause);
       return;
     case 'shelters': {
-      const shelters = findableItems('shelter');
+      const shelters = findableItems('shelter', 1, state);
       if (!shelters.length) return;
       const ids = Array.from({ length: reward.count }, () => pick(state.rng, shelters).id);
       giveItems(state, h, ids, cause);
