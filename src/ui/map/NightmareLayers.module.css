@@ -20,6 +20,10 @@
   border-top-color: transparent;
   filter: none;
 }
+/* The signs' layer: over the Illustrated map's place names (z-index 1) and the storm. */
+.areaSigns {
+  z-index: 2;
+}
 /* A sign's row: where its line is, with nothing drawn but the sign. */
 .areaSignRow {
   position: absolute;
@@ -64,12 +68,14 @@
 .smog[data-cool] {
   background: rgba(96, 100, 106, 0.8);
 }
+/* The storm's cloud field drawn three times larger and fainter, so it reads
+   as a soft haze rather than the storm's puffs (nightmare-smog.png). */
 .smogDrift {
   position: absolute;
-  inset: 0 -512px 0 0;
-  background-size: 512px 512px;
+  inset: 0 -1536px 0 0;
+  background-size: 1536px 1536px;
   filter: sepia(0.7) brightness(0.8);
-  opacity: 0.55;
+  opacity: 0.35;
   animation:
     smogDrift linear infinite,
     smogBreath 11s ease-in-out infinite alternate;
@@ -82,15 +88,15 @@
     transform: translateX(0);
   }
   to {
-    transform: translateX(-512px);
+    transform: translateX(-1536px);
   }
 }
 @keyframes smogBreath {
   from {
-    opacity: 0.45;
+    opacity: 0.25;
   }
   to {
-    opacity: 0.65;
+    opacity: 0.4;
   }
 }
 .smog[data-still] .smogDrift {

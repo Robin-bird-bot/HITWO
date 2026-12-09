@@ -79,7 +79,11 @@ export function AreaLines({
   const left = bounds.minX - MARGIN;
   const width = bounds.maxX - bounds.minX + MARGIN * 2;
   return (
-    <div className={styles.areas} style={{ left, width }} aria-hidden="true">
+    <div
+      className={part === 'signs' ? `${styles.areas} ${styles.areaSigns}` : styles.areas}
+      style={{ left, width }}
+      aria-hidden="true"
+    >
       {marks.map((m) =>
         part === 'lines' ? (
           <div
