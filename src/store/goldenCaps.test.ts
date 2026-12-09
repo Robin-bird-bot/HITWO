@@ -253,7 +253,7 @@ describe('55 §21: the pass’s version 2', () => {
       keys: { gold: 0, prism: 0 },
       art: { owned: {}, shown: {}, bought: {} },
       cosmetics: [],
-      style: { hats: {}, plantFlags: true },
+      style: { hats: {}, plantFlags: true, colors: ['orange', 'blue', 'yellow', 'purple'] },
       unopened: [],
       repeats: {},
       packsOpened: 0,
@@ -274,13 +274,13 @@ describe('55 §21: the pass’s version 2', () => {
         shown: { mom: 'prism' },
         bought: { mom: { gold: '2026-12-08', prism: '2026-12-09' }, finn: { gold: '2026-12-08' } },
       },
-      cosmetics: ['hat:pirate', 'flag:jollyRoger', 'table:futuristic'],
+      cosmetics: ['hat:pirate', 'flag:jollyRoger', 'table:futuristic', 'color:pink'],
       style: {
         hats: { pearl: { head: 'hat:pirate' }, finn: { face: 'hat:sunglasses' } },
         flag: 'flag:jollyRoger',
         plantFlags: false,
         table: 'table:futuristic',
-        ring: 'ring:gold',
+        colors: ['pink', 'blue', 'orange', 'purple'],
         device: 'device:safetyOrange',
         cover: 'cover:night',
       },
@@ -317,7 +317,11 @@ describe('55 §21: the pass’s version 2', () => {
     expect(p.repeats).toEqual({ mom: 2 });
     expect(p.packsOpened).toBe(0);
     expect(p.unopened).toEqual([{ pack: 'boosterSet', inside: ['mega', 'randomHiker'] }]);
-    expect(p.style).toEqual({ hats: {}, plantFlags: true });
+    expect(p.style).toEqual({
+      hats: {},
+      plantFlags: true,
+      colors: ['orange', 'blue', 'yellow', 'purple'],
+    });
     expect(p.record.bestTier).toEqual({ mom: 4, finn: 1 });
   });
 

@@ -17,6 +17,7 @@ import {
 } from '../config/difficulty';
 import { BIOME_IDS } from '../content/biomes';
 import { PATCHES, type PatchId } from '../content/patches';
+import { DEFAULT_PLAYER_COLORS, type PlayerColorId } from '../content/playerColors';
 import { openHikerIds } from '../content/hikerLocks';
 import { isPackId, type PackId } from '../content/packs';
 import { ROSTER } from '../content/roster';
@@ -50,6 +51,7 @@ import {
   readPastHikes,
   type PastHike,
 } from './pastHikes';
+import { ownsColor, readColors } from './playerColors';
 
 const W = BALANCE.ui.who;
 const S = BALANCE.score;
@@ -224,10 +226,21 @@ export interface PassStyle {
   /** Flags drop onto beaten challenges' tiles (on unless switched off). */
   plantFlags: boolean;
   table?: string;
-  ring?: string;
   device?: string;
   cover?: string;
+  /**
+   * Each spot's player color, Player 1 to 4 (56-custom-black-diamond-and-
+   * shop.md, section 19.3): four, owned, none twice. Token rings (`ring`)
+   * are gone (19.2).
+   */
+  colors: PlayerColorId[];
 }
+
+/**
+ * A one-time note for the Trading Post's next visit, which shows it and then
+ * clears it (56, section 19.2): token rings paid back.
+ */
+export type PassNotice = { kind: 'rings'; gold: number; prism: number };
 
 /**
  * A pack's cards, drawn when it's ripped and kept on it until a hiker is
@@ -283,9 +296,11 @@ export interface TrailPass {
   /** Golden and prismatic keys (55, section 12). */
   keys: { gold: number; prism: number };
   art: PassArt;
-  /** Every cosmetic owned, by id: hats, flags, table skins, rings, device colors, covers. */
+  /** Every cosmetic owned, by id: hats, flags, table skins, player colors, device colors, covers. */
   cosmetics: string[];
   style: PassStyle;
+  /** Notes the Trading Post shows once and clears (none: nothing to say). */
+  notices?: PassNotice[];
   unopened: UnopenedPack[];
   /** Each hiker's repeats from packs, 0 to 3 (55, section 13.4). */
   repeats: Record<string, number>;
@@ -508,10 +523,14 @@ function readArt(v: unknown): PassArt {
   return { owned, shown, bought };
 }
 
-const STYLE_PICKS = ['flag', 'table', 'ring', 'device', 'cover'] as const;
+const STYLE_PICKS = ['flag', 'table', 'device', 'cover'] as const;
 
-/** The pass's looks, read leniently: flags are planted unless switched off. */
-function readStyle(v: unknown): PassStyle {
+/**
+ * The pass's looks, read leniently: flags are planted unless switched off,
+ * and each spot has an owned player color (a pass from before has the four
+ * defaults). A token ring's pick (`ring`) is gone (56, section 19.2).
+ */
+function readStyle(v: unknown, cosmetics: readonly string[]): PassStyle {
   const o = isRecord(v) ? v : {};
   const hats: PassStyle['hats'] = {};
   if (isRecord(o.hats)) {
@@ -522,7 +541,9 @@ function readStyle(v: unknown): PassStyle {
       if (head || face) hats[id] = { ...(head ? { head } : {}), ...(face ? { face } : {}) };
     }
   }
-  const style: PassStyle = { hats, plantFlags: o.plantFlags !== false };
+  const has = { cosmetics: [...cosmetics] };
+  const colors = readColors(o.colors, (id) => ownsColor(has, id));
+  const style: PassStyle = { hats, plantFlags: o.plantFlags !== false, colors };
   for (const k of STYLE_PICKS) {
     const pick = str(o[k]);
     if (pick) style[k] = pick;
@@ -628,21 +649,56 @@ const freshShop = (): Pick<
   keys: { gold: 0, prism: 0 },
   art: { owned: {}, shown: {}, bought: {} },
   cosmetics: [],
-  style: { hats: {}, plantFlags: true },
+  style: { hats: {}, plantFlags: true, colors: [...DEFAULT_PLAYER_COLORS] },
   unopened: [],
   repeats: {},
   packsOpened: 0,
 });
 
+const isWhole = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
+/** The notes waiting for the Trading Post, read leniently. */
+function readNotices(v: unknown): PassNotice[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((n): PassNotice[] =>
+    isRecord(n) && n.kind === 'rings' && isWhole(n.gold) && isWhole(n.prism)
+      ? [{ kind: 'rings', gold: Math.round(n.gold), prism: Math.round(n.prism) }]
+      : [],
+  );
+}
+
+/**
+ * Token rings are gone (56, section 19.2): every ring id leaves the
+ * cosmetics, and what each cost comes back, once (a pass with none left pays
+ * nothing again).
+ */
+export function refundRings(cosmetics: readonly string[]): {
+  cosmetics: string[];
+  gold: number;
+  prism: number;
+} {
+  let gold = 0;
+  let prism = 0;
+  for (const id of cosmetics) {
+    if (!id.startsWith('ring:')) continue;
+    const paid = BALANCE.cosmetics.ringRefund[id.slice('ring:'.length)];
+    gold += paid?.gold ?? 0;
+    prism += paid?.prism ?? 0;
+  }
+  return { cosmetics: cosmetics.filter((id) => !id.startsWith('ring:')), gold, prism };
+}
+
 /**
  * A stored or pasted pass, checked and filled in where a field is missing
  * (so a later version's extra fields never break it). Null when it has no
  * id or name.
- */
-/**
- * A stored pass, read leniently and filled in. `from` is the version it was
- * stored at: a pass from before version 3 has its Black Diamond record
- * rebuilt from the new trail's tries (56, section 17.2).
+ *
+ * Token rings bought before they went (56, section 19.2) are taken off and
+ * paid back here, with a note for the Trading Post: idempotent, since the
+ * rings are gone once paid.
+ *
+ * `from` is the version it was stored at: a pass from before version 3 has
+ * its Black Diamond record rebuilt from the new trail's tries (56, section 17.2).
  */
 export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPass | null {
   if (!isRecord(v)) return null;
@@ -653,6 +709,14 @@ export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPas
   const best = isRecord(r.best) ? r.best : null;
   const slots = Array.isArray(v.slots) ? v.slots : [];
   const pastHikes = readPastHikes(r.pastHikes);
+  const rings = refundRings(strs(v.cosmetics));
+  const caps = readCaps(v.caps);
+  const notices = [
+    ...readNotices(v.notices),
+    ...(rings.gold || rings.prism
+      ? [{ kind: 'rings' as const, gold: rings.gold, prism: rings.prism }]
+      : []),
+  ];
   return {
     id,
     no: Math.max(1, Math.round(num(v.no, 1))),
@@ -720,7 +784,7 @@ export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPas
       customPresets: readCustomPresets(r.customPresets),
       lastCustom: readLastCustom(r.lastCustom),
     },
-    caps: readCaps(v.caps),
+    caps: { gold: caps.gold + rings.gold, prism: caps.prism + rings.prism },
     patches: Array.isArray(v.patches)
       ? (v.patches.filter((p) => typeof p === 'string' && PATCH_IDS.includes(p)) as PatchId[])
       : [],
@@ -728,8 +792,9 @@ export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPas
     capsEarned: readCaps(v.capsEarned),
     keys: readCaps(v.keys),
     art: readArt(v.art),
-    cosmetics: strs(v.cosmetics),
-    style: readStyle(v.style),
+    cosmetics: rings.cosmetics,
+    style: readStyle(v.style, rings.cosmetics),
+    ...(notices.length ? { notices } : {}),
     unopened: readUnopened(v.unopened),
     repeats: readCounts(v.repeats),
     packsOpened: Math.max(0, Math.round(num(v.packsOpened))),

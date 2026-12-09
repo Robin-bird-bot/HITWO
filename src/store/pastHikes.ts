@@ -19,6 +19,7 @@ import {
 } from '../config/difficulty';
 import { BIOME_IDS, biome } from '../content/biomes';
 import { hikerColor } from '../content/characters';
+import { isPlayerColorId, type PlayerColorId } from '../content/playerColors';
 import { summitReached, type BiomeId, type GameState, type Hiker } from '../engine';
 import { customHardness, shownHardness } from '../engine/custom';
 import { runBiomes } from '../engine/run';
@@ -60,8 +61,13 @@ export interface PastHiker {
   id: string;
   name: string;
   family: Family;
-  /** Their party color. */
+  /** Their party color (the still shade). */
   color: string;
+  /**
+   * Their player color (56-custom-black-diamond-and-shop.md, section 19.5):
+   * the summit's circles move in an animated one. Older records have none.
+   */
+  colorId?: PlayerColorId;
   /** Who they are (for the title's sprites). */
   characterId?: string;
   /** They left the hike (LEFT THE HIKE under their portrait). */
@@ -262,6 +268,7 @@ export function pastHikerOf(h: Hiker): PastHiker {
     name: h.name,
     family: h.family,
     color: hikerColor(h),
+    ...(h.colorId ? { colorId: h.colorId } : {}),
     ...(h.characterId ? { characterId: h.characterId } : {}),
     ...(h.status === 'abandoned' ? { left: true as const } : {}),
     tier: tierReached(h),
@@ -326,6 +333,7 @@ function hikerFrom(v: unknown): PastHiker | null {
     name: str(v.name, v.id),
     family: FAMILIES.includes(v.family as Family) ? (v.family as Family) : 'human',
     color: str(v.color, '#C9C2B2'),
+    ...(isPlayerColorId(v.colorId) ? { colorId: v.colorId } : {}),
     ...(typeof v.characterId === 'string' ? { characterId: v.characterId } : {}),
     ...(v.left === true ? { left: true as const } : {}),
     ...(typeof v.tier === 'number' && Number.isFinite(v.tier)

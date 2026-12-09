@@ -2,6 +2,7 @@ import { freshScore, scoreCaps } from './score';
 import { makeItem, withDefaults } from './items/make';
 import { ITEMS, isOfferedOn } from '../content/items';
 import { PARTY_COLORS } from '../content/partyColors';
+import type { PlayerColorId } from '../content/playerColors';
 import { fireBiomeStart, fireRunStart, wrapsPresents } from './effects';
 import { makePresent } from './items/presents';
 import { scoutAround } from './traits/reveal';
@@ -87,6 +88,8 @@ export interface HikerSetup {
   startingBag?: StartingBag;
   /** Their party color. Without one, their spot's: 1 orange, 2 blue, 3 yellow, 4 purple. */
   color?: string;
+  /** Their spot's player color (56, section 19.5); `color` is its still shade. */
+  colorId?: PlayerColorId;
   /**
    * Skill Trails (Phase 10.7): the tree whose Tier 1 trait a designed hiker
    * starts with (the first tree when left out).
@@ -212,6 +215,7 @@ export function createGame({
       name: setup.name,
       family: setup.family,
       color: setup.color ?? PARTY_COLORS[i % PARTY_COLORS.length] ?? '#C9C2B2',
+      ...(setup.colorId ? { colorId: setup.colorId } : {}),
       ...(setup.placeholder ? { placeholder: true } : {}),
       classes: [...(setup.classes ?? [])],
       ...(setup.characterId ? { characterId: setup.characterId } : {}),

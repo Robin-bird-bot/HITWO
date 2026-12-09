@@ -3,6 +3,7 @@
  * can be saved, loaded, replayed and compared in tests.
  */
 import type { DifficultyId, HikeLength, HikeRules } from '../config/difficulty';
+import type { PlayerColorId } from '../content/playerColors';
 import type { CustomRules } from './custom';
 import type { StationThemeId } from './station/types';
 import type { WonderPick, WonderState } from './wonders/types';
@@ -612,8 +613,15 @@ export interface Hiker {
   id: HikerId;
   name: string;
   family: Family;
-  /** Their party color, from their spot when the run started (Phase 10b). */
+  /** Their party color, from their spot when the run started (Phase 10b): the still shade. */
   color?: string;
+  /**
+   * Their player color (56-custom-black-diamond-and-shop.md, section 19.5),
+   * from their spot's color on the pass when the run started, so the hike
+   * keeps its look if the pass changes colors later. An older save has none
+   * (plain colors).
+   */
+  colorId?: PlayerColorId;
   placeholder?: boolean;
   /** Their classes: which Trail and Utility traits level-ups offer them. */
   classes: ClassId[];

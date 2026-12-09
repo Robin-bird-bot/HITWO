@@ -18,6 +18,8 @@ import type { CapsAmount } from './goldenCaps';
 import { openSeen, playedGame, revealedKeys, type OpenSeen } from './metGames';
 import { keepHikers, openBundle, ripPack, type KeptPack, type Ripped } from './packOpening';
 import { unlockWithKeys } from './packs';
+import { withSpotColor } from './playerColors';
+import type { PlayerColorId } from '../content/playerColors';
 import { showArt, spend, type Cost } from './shop';
 import {
   adoptWaiting,
@@ -137,8 +139,15 @@ export interface PassStore {
   ripPack(passId: string, index: number, inner?: number): Ripped | null;
   /** Keeps the chosen hiker from a ripped pack (the Mini Pack: both) (55, section 13.4). */
   keepHikers(passId: string, index: number, chosen: readonly string[]): KeptPack | null;
-  /** Changes the looks a pass has on (55, sections 16 to 19): hats, flag, table, ring, device, cover. */
+  /** Changes the looks a pass has on (55, sections 16 to 19): hats, flag, table, device, cover. */
   setStyle(passId: string, change: (style: PassStyle) => PassStyle): void;
+  /**
+   * Puts an owned player color on a spot (56, section 19.3); the spot that
+   * had it takes this spot's old one.
+   */
+  setSpotColor(passId: string, spot: number, id: PlayerColorId): void;
+  /** The Trading Post has shown the pass's notes (56, section 19.2): they're cleared. */
+  clearNotices(passId: string): void;
   /** Shows an owned golden or prismatic card for a hiker, or Standard (null) (55, section 15.4). */
   showArt(passId: string, hikerId: string, foil: Foil | null): void;
   /**
@@ -358,6 +367,20 @@ export function createPassStore({
       update(passId, (p) => {
         const style = change(p.style);
         return style === p.style ? p : { ...p, style };
+      });
+    },
+    setSpotColor(passId, spot, id) {
+      update(passId, (p) => {
+        const style = withSpotColor(p.style, p, spot, id);
+        return style === p.style ? p : { ...p, style };
+      });
+    },
+    clearNotices(passId) {
+      update(passId, (p) => {
+        if (!p.notices) return p;
+        const rest = { ...p };
+        delete rest.notices;
+        return rest;
       });
     },
     showArt(passId, hikerId, foil) {

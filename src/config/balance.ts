@@ -317,6 +317,40 @@ export const BALANCE = {
      */
     glareSec: 7,
     sheenSec: 9,
+    /**
+     * The Prismatic card, cooler (56-custom-black-diamond-and-shop.md, section
+     * 21.1): how long each part drifts or turns (seconds), and the sparkles
+     * (how many, and how long each twinkles). TODO(wyatt): paper [6], panel
+     * [7], window [5], name band [4], glare every [4], [5] sparkles at [2.4],
+     * the medallion's ring [8]. Claude's: the portrait's rainbow drifts [4]
+     * and its gleam [3.6], as in the game (21.2).
+     */
+    prism: {
+      paperSec: 6,
+      panelSec: 7,
+      windowSec: 5,
+      bandSec: 4,
+      glareSec: 4,
+      sparkles: 5,
+      sparkleSec: 2.4,
+      medalSec: 8,
+      tintSec: 4,
+      gleamSec: 3.6,
+    },
+    /**
+     * Portraits in the game take the card's look (21.2): Golden's gleam
+     * comes every `goldGleamSec`; Prismatic's rainbow drifts over
+     * `prismTintSec`, its gleam every `prismGleamSec`, and its sheen at
+     * `prismSheen`. No gleam or sheen on a view under `minPx`.
+     * TODO(wyatt): [3.2] s; [4] s, [3.6] s, [0.35]; [40] px.
+     */
+    portrait: {
+      goldGleamSec: 3.2,
+      prismTintSec: 4,
+      prismGleamSec: 3.6,
+      prismSheen: 0.35,
+      minPx: 40,
+    },
   },
 
   /**
@@ -351,6 +385,26 @@ export const BALANCE = {
         mountain: { gold: 60 },
         bearPaw: { gold: 60 },
         rainbow: { prism: 5 },
+        // The new flags (56-custom-black-diamond-and-shop.md, section 20).
+        // TODO(wyatt): [60] golden each; Fiery, Tie Dye and Icy [4] prismatic.
+        cherries: { gold: 60 },
+        pride: { gold: 60 },
+        sunflower: { gold: 60 },
+        moonAndStars: { gold: 60 },
+        clover: { gold: 60 },
+        snowflake: { gold: 60 },
+        heart: { gold: 60 },
+        smiley: { gold: 60 },
+        campfire: { gold: 60 },
+        fish: { gold: 60 },
+        american: { gold: 60 },
+        canadian: { gold: 60 },
+        swiss: { gold: 60 },
+        german: { gold: 60 },
+        mexican: { gold: 60 },
+        fiery: { prism: 4 },
+        tieDye: { prism: 4 },
+        icy: { prism: 4 },
       },
       /** TODO(wyatt): [0.3] s. */
       dropSec: 0.3,
@@ -362,21 +416,86 @@ export const BALANCE = {
       price: { stump: { gold: 80 }, rangerSteel: { gold: 100 }, futuristic: { gold: 150 } },
     },
 
-    /** Token rings (16.1). */
-    rings: {
+    /**
+     * Player colors (56-custom-black-diamond-and-shop.md, section 19.1): the
+     * solids in golden caps, every animated one in prismatic caps. The four
+     * spots' own colors (orange, blue, yellow, purple) are owned.
+     * TODO(wyatt): solids [40] golden; animated [4] prismatic, Trippy [5],
+     * Gold [6], Holographic [7], Prismatic [8].
+     */
+    colors: {
       price: {
-        trailRope: { gold: 40 },
-        pineWreath: { gold: 60 },
-        campfire: { gold: 60 },
-        aurora: { prism: 5 },
+        lightBlue: { gold: 40 },
+        pink: { gold: 40 },
+        red: { gold: 40 },
+        green: { gold: 40 },
+        mint: { gold: 40 },
+        teal: { gold: 40 },
+        lime: { gold: 40 },
+        coral: { gold: 40 },
+        lavender: { gold: 40 },
+        navy: { gold: 40 },
+        brown: { gold: 40 },
+        white: { gold: 40 },
+        charcoal: { gold: 40 },
+        fiery: { prism: 4 },
+        frost: { prism: 4 },
+        galaxy: { prism: 4 },
+        toxic: { prism: 4 },
+        lavaLamp: { prism: 4 },
+        electric: { prism: 4 },
+        neon: { prism: 4 },
+        ocean: { prism: 4 },
+        aurora: { prism: 4 },
+        trippy: { prism: 5 },
+        gold: { prism: 6 },
+        holo: { prism: 7 },
+        prismatic: { prism: 8 },
       },
       /**
-       * How a ring is drawn: its width (a share of the token's) and the
-       * seconds of Campfire's flicker and of Aurora's colors going once round.
-       * TODO(wyatt): all three.
+       * Each animated color's loop, in seconds (19.1): Trippy's `spin` and
+       * `hues`. TODO(wyatt): Fiery [0.7], Frost [2.8], Toxic [1.8], Lava Lamp
+       * [5], Neon [2.2], Ocean [1.6], Aurora [5], Trippy [1.6] and [2.4], Gold
+       * [2.6], Holographic [3], Prismatic [3]. Galaxy's and Electric's aren't
+       * given: Claude's [6] and [0.5], as the preview's.
        */
-      look: { width: 0.16, flickerSec: 1.6, shiftSec: 16 },
+      loopSec: {
+        fiery: 0.7,
+        frost: 2.8,
+        galaxy: 6,
+        toxic: 1.8,
+        lavaLamp: 5,
+        electric: 0.5,
+        neon: 2.2,
+        ocean: 1.6,
+        aurora: 5,
+        trippy: 1.6,
+        trippyHues: 2.4,
+        gold: 2.6,
+        holo: 3,
+        prism: 3,
+      },
+      /**
+       * The shine on Gold, Holographic and Prismatic (19.1): a glint round a
+       * ring, `sparkles` four-point stars twinkling round it, a gleam across a
+       * bar or tag; no sparkles on a token under `minPx`.
+       * TODO(wyatt): glint [2.4] s a lap, [4] sparkles at [2.2] s, gleam every
+       * [2.6] s, none under [40] px.
+       */
+      shine: { glintSec: 2.4, sparkles: 4, sparkleSec: 2.2, gleamSec: 2.6, minPx: 40 },
     },
+
+    /**
+     * Token rings are gone (56, section 19.2): a pass that bought one gets
+     * what it paid back, once. TODO(wyatt): as paid: Trail Rope [40], Pine
+     * Wreath [60], Campfire [60] golden, Aurora [5] prismatic.
+     */
+    ringRefund: {
+      trailRope: { gold: 40 },
+      pineWreath: { gold: 60 },
+      campfire: { gold: 60 },
+      aurora: { prism: 5 },
+    } as Readonly<Record<string, { gold?: number; prism?: number }>>,
 
     /** Device colors (16.1); Trail Green is owned. */
     devices: {
