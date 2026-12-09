@@ -26,7 +26,7 @@ import { presentPool } from './items/presents';
 import { runNightEvent, hitChance } from './night/nightEvents';
 import { createGame } from './newGame';
 import { seedRng } from './rng';
-import { customSlots } from './run';
+import { customSlots, pickCustomBiomes } from './run';
 import { deserialize, serialize } from './save';
 import { fullLengthBonus, hikeScore } from './score';
 import { perfectionTracker, trackerOn } from './perfection';
@@ -76,12 +76,14 @@ describe('a Custom hike carries its rules (56, section 9.1)', () => {
     expect(customSlots(1)).toEqual([peaks]);
     for (let seed = 1; seed <= 1000; seed++) {
       for (const n of [1, 2, 3]) {
-        const s = { seed, biomes: Array.from({ length: n }, () => 'random' as const) };
-        const picked = createGameBiomes(s.seed, s.biomes);
+        const biomes = Array.from({ length: n }, () => 'random' as const);
+        const picked = pickCustomBiomes(seed, { biomes });
         expect(picked).not.toContain('nightmareLands');
         if (n === 1) expect(peaks).toContain(picked[0]);
         // Every hike still ends on a peak.
         expect(peaks).toContain(picked.at(-1));
+        // A new game picks the same (a few whole games: they're slow to make).
+        if (seed <= 20) expect(createGameBiomes(seed, biomes)).toEqual(picked);
       }
     }
   });
