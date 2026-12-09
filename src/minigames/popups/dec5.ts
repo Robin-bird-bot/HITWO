@@ -8,6 +8,7 @@
  * 49-game-text.md), from the evening's update, with one Prepare card.
  */
 import { BALANCE } from '../../config/balance';
+import { extraLivesOf } from '../customMods';
 import { PREP_ROLLS, redsIn, rollsPerRedIn } from '../hikerDice/logic';
 import { splashRadius } from '../emberWatch/logic';
 import { atOnceFor, chefAt, holdsAt, missesFor, shiftSecFor } from '../cocoaCounter/logic';
@@ -137,7 +138,7 @@ function wishLine(s: MinigameSettings): string {
 export const COCOA_COUNTER_POPUP: GamePopup = {
   howToPlay: (s) =>
     phrases(
-      `Cold hikers and critters come in and wait at the counters, each wanting a kind of cocoa. Walk the kitchen to the brewers, take mugs, and slide them down the counters. Your mugs go in the order you took them. The whole party works one shift. Each patron wears a hiker’s color: serve them right, and it counts for that hiker. **A mug nobody wants, or someone who reaches you still cold, is a miss. ${missesFor(hikerCount(s))} misses end your shift.**`,
+      `Cold hikers and critters come in and wait at the counters, each wanting a kind of cocoa. Walk the kitchen to the brewers, take mugs, and slide them down the counters. Your mugs go in the order you took them. The whole party works one shift. Each patron wears a hiker’s color: serve them right, and it counts for that hiker. **A mug nobody wants, or someone who reaches you still cold, is a miss. ${missesFor(hikerCount(s)) + extraLivesOf(s)} misses end your shift.**`,
     ),
   rules: (s) =>
     rulesOf(
@@ -268,7 +269,7 @@ const EW = MG.emberWatch;
 
 export const EMBER_WATCH_POPUP: GamePopup = {
   howToPlay: (s) => {
-    const lose = EW.tiers[tierIn(s)].lose;
+    const lose = EW.tiers[tierIn(s)].lose + extraLivesOf(s);
     return phrases(
       `Embers rain down on the camp. Click where to throw water: it splashes a moment later and puts out every ember it touches. **${lose ? `Lose more than ${lose} tent` : 'Lose a tent'} and you fail.** One wave each.`,
     );
@@ -336,10 +337,10 @@ export const HAILSTORM_POPUP: GamePopup = {
     { action: 'AIM', inputs: [mouse('Point'), OR, ...key('←', '→')] },
     tapRow('THROW', 'SPACE'),
   ],
-  chips: (s) => [
-    'ONE AT A TIME',
-    `${HS.tiers[tierIn(s)].hearts} HEART${HS.tiers[tierIn(s)].hearts === 1 ? '' : 'S'}`,
-  ],
+  chips: (s) => {
+    const hearts = HS.tiers[tierIn(s)].hearts + extraLivesOf(s);
+    return ['ONE AT A TIME', `${hearts} HEART${hearts === 1 ? '' : 'S'}`];
+  },
   ifFail: [{ who: 'each', label: 'Out of hearts:', value: 'fails' }],
   bars: (s) => {
     const n = HS.tiers[tierIn(s)].stones;

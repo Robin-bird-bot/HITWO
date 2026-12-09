@@ -30,6 +30,7 @@ import {
   type PileJumpState,
   type PileSkin,
 } from '../../../minigames/pileJump/logic';
+import { extraLivesOf } from '../../../minigames/customMods';
 import { LEAF_ROWS, type LeafKind } from '../../../minigames/leafSearch/shapes';
 import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
@@ -104,6 +105,7 @@ function pileJumpOptions(settings: MinigameSettings): PileJumpOptions {
     ...(fall !== undefined ? { fall } : {}),
     ...(hearts !== undefined ? { hearts } : {}),
     ...(gusts === 'on' || gusts === 'off' ? { gusts: gusts as 'on' | 'off' } : {}),
+    extraLives: extraLivesOf(settings),
   };
 }
 

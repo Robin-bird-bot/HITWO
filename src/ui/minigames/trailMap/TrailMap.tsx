@@ -90,6 +90,7 @@ export function TrailMap({ settings, hikers, seed, onDone, still = false }: Puzz
   // The end: a moment to see it, then the results.
   useEffect(() => {
     if (!game.over || still || reported.current) return;
+    // real time: the pause after the game ends, before the results.
     const id = window.setTimeout(
       () => {
         reported.current = true;
@@ -104,6 +105,7 @@ export function TrailMap({ settings, hikers, seed, onDone, still = false }: Puzz
   const walking = Object.values(walks).some((w) => w.step < w.route.length);
   useEffect(() => {
     if (!walking) return;
+    // real time: the hikers walk out after the game is over.
     const id = window.setInterval(
       () =>
         setWalks((ws) =>

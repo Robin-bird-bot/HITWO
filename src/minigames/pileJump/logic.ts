@@ -134,6 +134,8 @@ export interface PileJumpOptions {
   fall?: number;
   hearts?: number;
   gusts?: 'auto' | 'on' | 'off';
+  /** Custom hikes' Extra Heart: hearts more for each hiker. */
+  extraLives?: number;
 }
 
 const shaftWidth = PJ.shaft.right - PJ.shaft.left;
@@ -435,7 +437,7 @@ export function newPileJump(
     gusts: gustsFor(tier, opts.gusts),
     ...(opts.fall !== undefined ? { fall: opts.fall } : {}),
   });
-  const hearts = Math.max(1, opts.hearts ?? PJ.hearts);
+  const hearts = Math.max(1, opts.hearts ?? PJ.hearts) + (opts.extraLives ?? 0);
   return standing({
     tier,
     skin: opts.skin ?? 'pile',

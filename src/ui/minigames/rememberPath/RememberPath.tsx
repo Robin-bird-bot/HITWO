@@ -44,6 +44,8 @@ import styles from './RememberPath.module.css';
 import { slowerShare } from '../../../minigames/popups/common';
 import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
+import { gameMs, useGameSpeed } from '../gameClock';
+import { extraLivesOf } from '../../../minigames/customMods';
 
 const R = BALANCE.minigames.rememberPath;
 const TILE = 32;
@@ -92,6 +94,7 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
       seed,
       prepNumber(settings, 'prep.fewerSteps'),
       prepNumber(settings, 'prep.crumbs'),
+      extraLivesOf(settings),
     ),
   );
   /** Prepare's SLOWER RANGER: each step takes this many times as long. */
@@ -123,10 +126,13 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
   // Watch: the ranger walks his route one step at a time.
   const watching = game.phase === 'watch' && !still;
   const steps = route.length;
+  // The ranger walks on the game's clock (Slower Minigames slows him; 56, section 9.7).
+  const clockSpeed = useGameSpeed();
   useEffect(() => {
     if (!watching) return;
-    const stepMs = R.tiers[tier].stepMs * rangerSlow;
+    const stepMs = gameMs(R.tiers[tier].stepMs * rangerSlow, clockSpeed);
     let i = -1;
+    // game time: stepMs is on the game's clock.
     const id = window.setInterval(() => {
       i += 1;
       setWalk(i);
@@ -136,11 +142,12 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
       }
     }, stepMs);
     return () => window.clearInterval(id);
-  }, [watching, game.path, steps, tier, rangerSlow]);
+  }, [watching, game.path, steps, tier, rangerSlow, clockSpeed]);
 
   /** A hiker made it or is out: a moment to read it, then the next hiker (or the results). */
   const finishHiker = (text: string, after: typeof game) => {
     setMessage(text);
+    // real time: a moment to read it, between hikers.
     window.setTimeout(() => {
       const next = nextHiker(after);
       setMessage(null);
@@ -159,6 +166,7 @@ export function RememberPath({ settings, hikers, seed, onDone, still = false }: 
     const name = byId(who!).name.toUpperCase();
     if (out.outcome === 'wrong') {
       setWrong((w) => ({ tile, n: (w?.n ?? 0) + 1 }));
+      // real time: a flash on the wrong tile.
       window.setTimeout(
         () => setWrong((w) => (w && sameTile(w.tile, tile) ? null : w)),
         R.wrongFlashMs,

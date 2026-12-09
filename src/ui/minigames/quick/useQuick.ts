@@ -6,16 +6,21 @@ import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import { useDemoMode } from '../demo';
 import { BALANCE } from '../../../config/balance';
 import type { MinigameResult } from '../../../minigames/types';
+import { frameSec, useGameSpeedRef } from '../gameClock';
 
 const FIXED = 1 / 120;
 
-/** Runs `tick` at a fixed step while `running` (catching up after a slow frame, up to 0.25 s). */
+/**
+ * Runs `tick` at a fixed step while `running` (catching up after a slow frame,
+ * up to 0.25 s), on the game's clock: Slower Minigames gives fewer steps a second.
+ */
 export function useFixedLoop<S extends { over: boolean }>(
   running: boolean,
   setGame: Dispatch<SetStateAction<S>>,
   tick: (s: S, dt: number) => S,
 ): void {
   const tickRef = useRef(tick);
+  const speed = useGameSpeedRef();
   useEffect(() => {
     tickRef.current = tick;
   });
@@ -24,7 +29,7 @@ export function useFixedLoop<S extends { over: boolean }>(
     let last = performance.now();
     let spare = 0;
     let frame = requestAnimationFrame(function loop(now) {
-      spare = Math.min(0.25, spare + (now - last) / 1000);
+      spare = Math.min(0.25, spare + frameSec(now - last, speed.current));
       last = now;
       const steps = Math.floor(spare / FIXED);
       spare -= steps * FIXED;
@@ -38,7 +43,7 @@ export function useFixedLoop<S extends { over: boolean }>(
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running, setGame]);
+  }, [running, setGame, speed]);
 }
 
 /** Once the game is over, reports its result after the last frame has stayed up a moment. */
@@ -51,6 +56,7 @@ export function useReportOnce<S extends { over: boolean }>(
   const reported = useRef(false);
   useEffect(() => {
     if (!game.over || still || reported.current) return;
+    // real time: the pause after the game ends, before the results.
     const id = window.setTimeout(() => {
       reported.current = true;
       onDone(result(game));

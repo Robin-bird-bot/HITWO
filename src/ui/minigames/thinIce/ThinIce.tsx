@@ -119,6 +119,7 @@ export function ThinIce({ settings, hikers, seed, onDone, still = false }: Puzzl
   const flag = (c: number) => running && setGame((s) => toggleFlag(s, c));
   const onDown = (e: ReactPointerEvent, c: number) => {
     if (!running || demo || e.button === 2) return;
+    // real time: a long press flags a square (input).
     const timer = window.setTimeout(() => {
       if (press.current?.cell === c) {
         press.current.flagged = true;

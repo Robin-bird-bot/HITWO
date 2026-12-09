@@ -12,9 +12,11 @@ import {
   newEmberWatch,
   result,
   splashR,
+  tentsAllowed,
   throwAt,
   tick,
 } from '../../../minigames/emberWatch/logic';
+import { extraLivesOf } from '../../../minigames/customMods';
 import { g, RED } from '../../../minigames/greens';
 import { prepNumber } from '../../../minigames/prepare';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
@@ -34,7 +36,11 @@ export function EmberWatch({ settings, hikers, seed, onDone, still = false }: Pu
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newEmberWatch(
-      { tier, splashExtra: prepNumber(settings, 'prep.splash') },
+      {
+        tier,
+        splashExtra: prepNumber(settings, 'prep.splash'),
+        extraLives: extraLivesOf(settings),
+      },
       hikers.map((h) => h.id),
       seed,
     ),
@@ -83,7 +89,7 @@ export function EmberWatch({ settings, hikers, seed, onDone, still = false }: Pu
 
   const name = who ? byId(who).name.toUpperCase() : '';
   const lost = game.standing.filter((x) => !x).length;
-  const allowed = EW.tiers[tier].lose;
+  const allowed = tentsAllowed(game);
 
   return (
     <GameShell

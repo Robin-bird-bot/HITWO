@@ -5,6 +5,7 @@
  * Swatter and Raccoon Shuffle.
  */
 import { BALANCE } from '../../config/balance';
+import { extraLivesOf } from '../customMods';
 import { category, FOOD, item, prepNumber } from '../prepare';
 import { newRaccoonShuffle } from '../raccoonShuffle/logic';
 import { VERSIONS as BLOCK_VERSIONS } from '../trailBlocks/logic';
@@ -608,7 +609,7 @@ export const FLY_SWATTER_POPUP: GamePopup = {
   // Each fly that gets through costs a bite of food; the fly limit fails the
   // hiker (47-opportunities-and-new-challenges.md, section 1.3).
   howToPlay: (s) => {
-    const flies = FSW.fliesAllowed[tierIn(s)];
+    const flies = FSW.fliesAllowed[tierIn(s)] + extraLivesOf(s);
     // Mosquito Swatter (47, section 9.1): they bite you, not the food.
     return phrases(
       s.skin === 'mosquito'
@@ -618,7 +619,7 @@ export const FLY_SWATTER_POPUP: GamePopup = {
   },
   rules(s) {
     const bees = swatterBees(s) && prepNumber(s, P_('smoke')) === 0;
-    const strikes = numOr(s, 'strikes', FSW.tiers[tierIn(s)].strikes);
+    const strikes = numOr(s, 'strikes', FSW.tiers[tierIn(s)].strikes) + extraLivesOf(s);
     return rulesOf(
       tierIn(s) >= 3 &&
         line(

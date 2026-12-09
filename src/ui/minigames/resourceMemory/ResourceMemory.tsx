@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
+import { extraLivesOf } from '../../../minigames/customMods';
 import { resourcePool } from '../../../minigames/prizes/prizes';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import {
@@ -56,6 +57,7 @@ export function ResourceMemory({ settings, hikers, seed, onDone, still = false }
         ...(pairs !== undefined ? { pairs } : {}),
         ...(wrong !== undefined ? { wrong } : {}),
         ...(swaps !== undefined ? { swaps } : {}),
+        extraLives: extraLivesOf(settings),
         ...(settings.dark === 'on'
           ? { dark: true }
           : settings.dark === 'off'

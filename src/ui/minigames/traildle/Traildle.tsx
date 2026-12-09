@@ -38,6 +38,7 @@ import { BOARD, bigSigns, boardLayout, followRow } from './layout';
 import styles from './Traildle.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
+import { frameSec, useGameSpeedRef } from '../gameClock';
 
 const art = (f: string) => asset(`minigames/traildle/${f}`);
 
@@ -75,17 +76,20 @@ export function Traildle({ settings, hikers, seed, onDone, still = false }: Puzz
   const timed = game.timeLeft !== null;
   useClockTicks(game.timeLeft, game.phase === 'playing' && !still);
 
-  // The pair's clock.
+  // The pair's clock, on the game's clock (Slower Minigames slows it; 56, section 9.7).
+  const speed = useGameSpeedRef();
   useEffect(() => {
     if (!playing || !timed) return;
     let last = performance.now();
+    // real time: it looks at the clock 4 times a second; the seconds it adds are the game's.
     const id = window.setInterval(() => {
       const now = performance.now();
-      setGame((g0) => tick(g0, (now - last) / 1000));
+      const dt = frameSec(now - last, speed.current);
+      setGame((g0) => tick(g0, dt));
       last = now;
     }, 250);
     return () => window.clearInterval(id);
-  }, [playing, timed]);
+  }, [playing, timed, speed]);
 
   const put = (i: number, digit: number | null, moveOn: boolean) => {
     setCur((c) => c.map((d, k) => (k === i ? digit : d)));

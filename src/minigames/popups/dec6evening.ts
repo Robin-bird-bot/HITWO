@@ -5,6 +5,7 @@
  * with its Cliff Dive skin, and Leaf Raker.
  */
 import { BALANCE } from '../../config/balance';
+import { extraLivesOf } from '../customMods';
 import { edgeFor, gustEveryFor, secFor } from '../leafRaker/logic';
 import { fallEveryFor, tierCover } from '../leafSearch/logic';
 import { birdKinds, gustsFor } from '../pileJump/logic';
@@ -141,7 +142,7 @@ export const PILE_JUMP_POPUP: GamePopup = {
     },
   ],
   chips: (s) => {
-    const hearts = numOr(s, 'hearts', PJ.hearts);
+    const hearts = numOr(s, 'hearts', PJ.hearts) + extraLivesOf(s);
     return ['ONE AT A TIME', `${hearts} HEART${hearts === 1 ? '' : 'S'}`];
   },
   // Coastal Cliff's "over the edge" (section 4.3); the label is Claude's.

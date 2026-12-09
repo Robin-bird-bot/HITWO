@@ -432,6 +432,8 @@ export function newCocoaCounter(
     time?: number;
     /** The resources prizes come from (the biome's); all of them when not given. */
     pool?: readonly string[];
+    /** Custom hikes' Extra Heart: more misses allowed. */
+    extraLives?: number;
   },
   order: readonly string[],
   seed: number,
@@ -460,7 +462,7 @@ export function newCocoaCounter(
     pool: options.pool?.length ? options.pool : RESOURCES.map((r) => r.id),
     shiftSec,
     atOnce: atOnceFor(order.length),
-    missesMax: missesFor(order.length),
+    missesMax: missesFor(order.length) + (options.extraLives ?? 0),
     ...startAt(spots),
     dir: { x: 0, y: 0 },
     goal: null,

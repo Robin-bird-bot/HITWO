@@ -37,6 +37,7 @@ import { mgSfx } from '../sound';
 import ui from '../gpsUi.module.css';
 import styles from './PicturePuzzle.module.css';
 import { prepNumber } from '../../../minigames/prepare';
+import { frameSec, useGameSpeedRef } from '../gameClock';
 
 const PP = BALANCE.minigames.picturePuzzle;
 const PICTURE = 120;
@@ -100,12 +101,14 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
 
   // The round's clock: fixed steps, as fast as the screen draws.
   const running = !still && game.phase === 'play';
+  // The game's clock: Slower Minigames slows it (56, section 9.7).
+  const speed = useGameSpeedRef();
   useEffect(() => {
     if (!running) return;
     let last = performance.now();
     let spare = 0;
     let frame = requestAnimationFrame(function loop(now) {
-      spare = Math.min(0.25, spare + (now - last) / 1000);
+      spare = Math.min(0.25, spare + frameSec(now - last, speed.current));
       last = now;
       const steps = Math.floor(spare / FIXED);
       spare -= steps * FIXED;
@@ -113,7 +116,7 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running]);
+  }, [running, speed]);
   const left = game.timeLeft;
   const note =
     game.bonusNote && game.elapsed - game.bonusNote.at < PP.bonusNoteSec ? game.bonusNote : null;
@@ -121,6 +124,7 @@ export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }:
   // A round ended: a moment to see it, then the next pair (or the results).
   useEffect(() => {
     if (still || game.phase !== 'between') return;
+    // real time: a pause between rounds, with no clock running.
     const id = window.setTimeout(() => {
       setSelected(null);
       setGame((s) => nextRound(s));

@@ -25,9 +25,11 @@ export function Jumpscare({ options }: { options: ScareOptions }) {
   const fired = useRef(new Set<ScareCue>());
   useEffect(() => {
     const cues = scareCues(options);
+    // real time: the scare after a catch is an animation, not play.
     const start = performance.now();
     let raf = 0;
     const tick = () => {
+      // real time: the scare's own clock.
       const now = (performance.now() - start) / 1000;
       for (const c of cues) {
         if (now >= c.at && !fired.current.has(c.cue)) {
@@ -36,8 +38,10 @@ export function Jumpscare({ options }: { options: ScareOptions }) {
         }
       }
       setT(now);
+      // real time: the scare's next frame.
       if (!scareFrame(now, options).done) raf = requestAnimationFrame(tick);
     };
+    // real time: the scare's first frame.
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
     // It runs once, from the catch.

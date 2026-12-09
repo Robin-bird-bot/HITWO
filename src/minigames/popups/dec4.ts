@@ -5,6 +5,7 @@
  * None has Prepare cards yet. TODO(wyatt): Prepare for the new challenges.
  */
 import { BALANCE } from '../../config/balance';
+import { extraLivesOf } from '../customMods';
 import {
   countBar,
   finger,
@@ -46,7 +47,7 @@ const memoryDark = (s: Parameters<GamePopup['rules']>[0]): boolean =>
 
 export const RESOURCE_MEMORY_POPUP: GamePopup = {
   howToPlay: (s) => {
-    const wrong = numOr(s, 'wrong', RM.tiers[tierIn(s)].wrong);
+    const wrong = numOr(s, 'wrong', RM.tiers[tierIn(s)].wrong) + extraLivesOf(s);
     return phrases(
       `Flip two cards at a time to find matching resources. **Every pair you find is yours.** ${wrong === 1 ? '1 wrong guess is' : `${wrong} wrong guesses are`} allowed; **one more ends your turn.** One hiker at a time, each with a new deal.`,
     );
@@ -84,7 +85,7 @@ export const RESOURCE_MEMORY_POPUP: GamePopup = {
         'wrong',
         'WRONG GUESSES',
         t.wrong,
-        numOr(s, 'wrong', t.wrong),
+        numOr(s, 'wrong', t.wrong) + extraLivesOf(s),
         mostOver((k) => RM.tiers[k].wrong),
       ),
       countBar(
@@ -464,9 +465,9 @@ export const FLOOR_IS_LAVA_POPUP: GamePopup = {
 const BKO = MG.beekout;
 
 export const BEEKOUT_POPUP: GamePopup = {
-  howToPlay: () =>
+  howToPlay: (s) =>
     phrases(
-      `Bounce the bee off the honey dipper to break the comb, and catch the honey jars before time runs out. **Each bee you drop costs ${BKO.energyPerDrop} Energy and a chance (${BKO.chances} each).** Then the next hiker takes the dipper. The party shares one board.`,
+      `Bounce the bee off the honey dipper to break the comb, and catch the honey jars before time runs out. **Each bee you drop costs ${BKO.energyPerDrop} Energy and a chance (${BKO.chances + extraLivesOf(s)} each).** Then the next hiker takes the dipper. The party shares one board.`,
     ),
   rules: (s) => {
     const tier = tierIn(s);
@@ -490,7 +491,11 @@ export const BEEKOUT_POPUP: GamePopup = {
     { action: 'MOVE', inputs: [mouse('Move'), OR, finger('Drag'), OR, ...key('←', '→')] },
     tapRow('LAUNCH', 'SPACE'),
   ],
-  chips: () => ['ONE BOARD', `${BKO.chances} CHANCES EACH`, seconds(BKO.clockSec)],
+  chips: (s) => [
+    'ONE BOARD',
+    `${BKO.chances + extraLivesOf(s)} CHANCES EACH`,
+    seconds(BKO.clockSec),
+  ],
   ifFail: [
     { who: 'each', label: 'Each bee dropped:', value: `−${BKO.energyPerDrop} Energy` },
     { who: 'each', label: 'Each hiker who fails:', value: 'Allergies' },

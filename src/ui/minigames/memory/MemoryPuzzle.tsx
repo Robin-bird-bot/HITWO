@@ -35,6 +35,7 @@ import { snackKey, useSnackTints } from './tintSnack';
 import styles from './MemoryPuzzle.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
+import { frameSec, gameMs, useGameSpeed, useGameSpeedRef } from '../gameClock';
 
 const ME = BALANCE.minigames.memory;
 const CARD = { w: 33, h: 39, gap: 5 } as const;
@@ -77,12 +78,16 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
     game.sets.map((s) => ({ snack: s.snack, color: byId(s.hiker)?.color ?? '#d3dfaf' })),
   );
 
-  // The preview, then the swaps, one at a time.
+  // The preview, then the swaps, one at a time, on the game's clock (56, section 9.7).
+  const clockSpeed = useGameSpeed();
   useEffect(() => {
     if (still || game.phase !== 'preview') return;
-    const id = window.setTimeout(() => setGame((s) => previewDone(s)), previewSec * 1000);
+    const id = window.setTimeout(
+      () => setGame((s) => previewDone(s)),
+      gameMs(previewSec * 1000, clockSpeed),
+    );
     return () => window.clearTimeout(id);
-  }, [game.phase, still, previewSec]);
+  }, [game.phase, still, previewSec, clockSpeed]);
   // Keyed on the phase and the swaps left, not the whole game: anything else
   // that changes the game (the clock, before Dec 6) restarted this timer every
   // frame, so the swaps never ran and no card could be flipped from Tier II
@@ -94,24 +99,30 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
   });
   useEffect(() => {
     if (still || game.phase !== 'swaps' || sliding) return;
-    const id = window.setTimeout(() => {
-      const out = nextSwap(latest.current);
-      setGame(out.state);
-      setSliding(out.swapped ?? null);
-    }, 80);
+    const id = window.setTimeout(
+      () => {
+        const out = nextSwap(latest.current);
+        setGame(out.state);
+        setSliding(out.swapped ?? null);
+      },
+      gameMs(80, clockSpeed),
+    );
     return () => window.clearTimeout(id);
-  }, [game.phase, game.swapsLeft, still, sliding]);
+  }, [game.phase, game.swapsLeft, still, sliding, clockSpeed]);
   useEffect(() => {
     if (!sliding) return;
-    const id = window.setTimeout(() => setSliding(null), ME.swapSec * 1000);
+    const id = window.setTimeout(() => setSliding(null), gameMs(ME.swapSec * 1000, clockSpeed));
     return () => window.clearTimeout(id);
-  }, [sliding]);
+  }, [sliding, clockSpeed]);
   // A miss shows, then flips back.
   useEffect(() => {
     if (still || game.phase !== 'miss') return;
-    const id = window.setTimeout(() => setGame((s) => resolveMiss(s)), ME.missShowSec * 1000);
+    const id = window.setTimeout(
+      () => setGame((s) => resolveMiss(s)),
+      gameMs(ME.missShowSec * 1000, clockSpeed),
+    );
     return () => window.clearTimeout(id);
-  }, [game.phase, still]);
+  }, [game.phase, still, clockSpeed]);
 
   // The clock: fixed steps, as fast as the screen draws, after the preview.
   const running = !still && clockRuns(game);
@@ -120,12 +131,14 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
     b.matched.filter(Boolean).length > a.matched.filter(Boolean).length ? ['memory.match'] : [],
   );
   useClockTicks(game.timeLeft, running);
+  // The game's clock: Slower Minigames slows it (56, section 9.7).
+  const speed = useGameSpeedRef();
   useEffect(() => {
     if (!running) return;
     let last = performance.now();
     let spare = 0;
     let frame = requestAnimationFrame(function loop(now) {
-      spare = Math.min(0.25, spare + (now - last) / 1000);
+      spare = Math.min(0.25, spare + frameSec(now - last, speed.current));
       last = now;
       const steps = Math.floor(spare / FIXED);
       spare -= steps * FIXED;
@@ -133,7 +146,7 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running]);
+  }, [running, speed]);
   const left = game.timeLeft;
   const note =
     game.clockNote && game.elapsed - game.clockNote.at < ME.clockNoteSec ? game.clockNote : null;
@@ -141,6 +154,7 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
   // The end: a moment to see it, then the results.
   useEffect(() => {
     if (game.phase !== 'over' || still || reported.current) return;
+    // real time: the pause after the game ends, before the results.
     const id = window.setTimeout(() => {
       reported.current = true;
       onDone(result(game));
@@ -282,7 +296,11 @@ export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: 
             data-wrong={wrong || undefined}
             data-cursor={pos === cursor || undefined}
             aria-label={up ? `${s.snack}, ${byId(s.hiker)?.name}` : 'Face-down card'}
-            style={{ left: at.x, top: at.y, transitionDuration: `${ME.swapSec}s` }}
+            style={{
+              left: at.x,
+              top: at.y,
+              transitionDuration: `${gameMs(ME.swapSec * 1000, clockSpeed)}ms`,
+            }}
             onClick={() => {
               setCursor(null);
               flipAt(pos);

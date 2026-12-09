@@ -67,6 +67,7 @@ export function FireWalls({ w, h, reduced }: { w: number; h: number; reduced: bo
     };
     draw();
     if (reduced) return;
+    // real time: the flames' flicker (a look; the walls burn on the game's clock).
     const timer = window.setInterval(draw, F.flickerSec * 1000);
     return () => window.clearInterval(timer);
   }, [w, h, reduced]);

@@ -92,6 +92,7 @@ export function FlyBlock({ settings, hikers, seed, onDone, still = false }: Puzz
   const hold = (dir: 1 | -1) => {
     stop();
     step(dir);
+    // real time: a held key or finger repeats (input).
     repeat.current = { dir, timer: window.setInterval(() => step(dir), FB.repeatSec * 1000) };
   };
   useEffect(() => stop, []);
@@ -116,6 +117,7 @@ export function FlyBlock({ settings, hikers, seed, onDone, still = false }: Puzz
     e.preventDefault();
     const p = toScene(sceneRef.current, e.clientX, e.clientY);
     const dir: 1 | -1 = p.x >= 160 ? 1 : -1;
+    // real time: how long a press is held before it repeats (input).
     const timer = window.setTimeout(() => {
       if (press.current && !press.current.swiped) {
         press.current.swiped = true;

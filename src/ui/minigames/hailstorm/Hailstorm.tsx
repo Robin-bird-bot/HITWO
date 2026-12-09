@@ -9,10 +9,12 @@
  */
 import { useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
+import { extraLivesOf } from '../../../minigames/customMods';
 import { g, RED } from '../../../minigames/greens';
 import { hailstormBot, type HailAction } from '../../../minigames/hailstorm/bot';
 import {
   aimAt,
+  heartsOf,
   HERO,
   newHailstorm,
   result,
@@ -52,7 +54,7 @@ export function Hailstorm({ settings, hikers, seed, onDone, still = false }: Puz
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newHailstorm(
-      { tier },
+      { tier, extraLives: extraLivesOf(settings) },
       hikers.map((h) => h.id),
       seed,
     ),
@@ -122,7 +124,7 @@ export function Hailstorm({ settings, hikers, seed, onDone, still = false }: Puz
       active={game.over ? undefined : who}
       extra={(id) =>
         id === who && !game.over ? (
-          <Squares total={HS.tiers[tier].hearts} lit={game.hearts} label="Hearts" />
+          <Squares total={heartsOf(game)} lit={game.hearts} label="Hearts" />
         ) : null
       }
       onPointerMove={(e) => {

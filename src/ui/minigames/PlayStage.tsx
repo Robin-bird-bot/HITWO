@@ -20,7 +20,9 @@ import {
   type MinigameResult,
   type MinigameSettings,
 } from '../../minigames/types';
+import { speedOf } from '../../minigames/customMods';
 import { EndScreen, type ChangesByHiker } from './EndScreen';
+import { GameSpeed } from './gameClock';
 import { LineUp } from './LineUp';
 import { PUZZLES } from './runners';
 import { mgSfx } from './sound';
@@ -84,12 +86,15 @@ export function PlayStage({
   }
   return (
     <>
-      <Game
-        settings={settings}
-        hikers={ordered}
-        seed={seed}
-        onDone={(r) => setResult({ ...r, order: players })}
-      />
+      {/* The runner's clock: a Custom hike's Slower Minigames slows every game (56, section 9.7). */}
+      <GameSpeed.Provider value={speedOf(settings)}>
+        <Game
+          settings={settings}
+          hikers={ordered}
+          seed={seed}
+          onDone={(r) => setResult({ ...r, order: players })}
+        />
+      </GameSpeed.Provider>
       {result && (
         <EndScreen
           result={result}

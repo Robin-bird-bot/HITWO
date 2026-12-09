@@ -33,6 +33,7 @@ import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { raftingBot } from '../../../minigames/rafting/bot';
 import { useDemoBot, useDemoMode } from '../demo';
+import { frameSec, useGameSpeedRef } from '../gameClock';
 
 const R = BALANCE.minigames.rafting;
 const FIXED = 1 / 120;
@@ -60,12 +61,14 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
 
   const running = !still && !game.over;
   const demo = useDemoMode();
+  // The game's clock: Slower Minigames slows it (56, section 9.7).
+  const speed = useGameSpeedRef();
   useEffect(() => {
     if (!running) return;
     let last = performance.now();
     let spare = 0;
     let frame = requestAnimationFrame(function loop(now) {
-      spare = Math.min(0.25, spare + (now - last) / 1000);
+      spare = Math.min(0.25, spare + frameSec(now - last, speed.current));
       last = now;
       const steps = Math.floor(spare / FIXED);
       spare -= steps * FIXED;
@@ -79,7 +82,7 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running]);
+  }, [running, speed]);
 
   // A paddle stroke to change lanes, a rubbery bump on a rock.
   useFrameSounds(game, (a, b) => {
@@ -91,6 +94,7 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
 
   useEffect(() => {
     if (!game.over || still || reported.current) return;
+    // real time: the pause after the game ends, before the results.
     const id = window.setTimeout(() => {
       reported.current = true;
       onDone(result(game));

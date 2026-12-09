@@ -4,6 +4,7 @@
  * out. A new `resetKey` starts it over (a new round).
  */
 import { useEffect, useRef, useState } from 'react';
+import { frameSec, useGameSpeedRef } from './gameClock';
 import { useClockTicks } from './sound';
 
 export function useCountdown(
@@ -15,6 +16,8 @@ export function useCountdown(
   const [clock, setClock] = useState({ key: resetKey, elapsed: 0 });
   const elapsed = clock.key === resetKey ? clock.elapsed : 0;
   const up = useRef(onUp);
+  // Game seconds: Slower Minigames makes them last longer (56, section 9.7).
+  const speed = useGameSpeedRef();
   const firedFor = useRef<string | number | null>(null);
   useEffect(() => {
     up.current = onUp;
@@ -23,13 +26,13 @@ export function useCountdown(
     if (!running || total === null) return;
     let last = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
-      const dt = (now - last) / 1000;
+      const dt = frameSec(now - last, speed.current);
       last = now;
       setClock((c) => ({ key: resetKey, elapsed: (c.key === resetKey ? c.elapsed : 0) + dt }));
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running, total, resetKey]);
+  }, [running, total, resetKey, speed]);
   useEffect(() => {
     if (total !== null && running && elapsed >= total && firedFor.current !== resetKey) {
       firedFor.current = resetKey;

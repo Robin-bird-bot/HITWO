@@ -187,6 +187,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
     const p = toCellAt(toScene(sceneRef.current, e.clientX, e.clientY), camera);
     const cell = { x: Math.floor(p.x), y: Math.floor(p.y) };
     // A double tap runs.
+    // real time: two taps close together run (input).
     const t = performance.now();
     const twice =
       t - lastTap.current.at < 350 &&

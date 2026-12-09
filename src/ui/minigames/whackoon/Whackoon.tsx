@@ -30,6 +30,7 @@ import { slowerShare } from '../../../minigames/popups/common';
 import { prepNumber } from '../../../minigames/prepare';
 import { whackoonBot } from '../../../minigames/whackoon/bot';
 import { useDemoBot, useDemoMode } from '../demo';
+import { frameSec, useGameSpeedRef } from '../gameClock';
 
 const W = BALANCE.minigames.whackoon;
 const FIXED = 1 / 120;
@@ -73,12 +74,14 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
 
   const running = !still && !game.over;
   const demo = useDemoMode();
+  // The game's clock: Slower Minigames slows it (56, section 9.7).
+  const speed = useGameSpeedRef();
   useEffect(() => {
     if (!running) return;
     let last = performance.now();
     let spare = 0;
     let frame = requestAnimationFrame(function loop(now) {
-      spare = Math.min(0.25, spare + (now - last) / 1000);
+      spare = Math.min(0.25, spare + frameSec(now - last, speed.current));
       last = now;
       const steps = Math.floor(spare / FIXED);
       spare -= steps * FIXED;
@@ -92,10 +95,11 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running]);
+  }, [running, speed]);
 
   useEffect(() => {
     if (!game.over || still || reported.current) return;
+    // real time: the pause after the game ends, before the results.
     const id = window.setTimeout(() => {
       reported.current = true;
       onDone(result(game));
