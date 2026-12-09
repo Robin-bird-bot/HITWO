@@ -151,12 +151,13 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
     expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Slot 2: empty"/);
   });
 
-  it('How Do You Hike? lists the five modes; Standard and the Tutorial play', () => {
+  it('How Do You Hike? lists the five modes; Standard, the Tutorial and Custom play', () => {
     const html = renderToStaticMarkup(
       createElement(ModesWindow, {
         passName: 'Wyatt',
         onStandard: () => undefined,
         onTutorial: () => undefined,
+        onCustom: () => undefined,
         onClose: () => undefined,
       }),
     );
@@ -166,10 +167,47 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
     // 49, section 9.1: the Tutorial stops saying COMING SOON.
     expect(html).toContain('PICK A LESSON ▶');
     expect(html).toContain('Ranger Finn shows you how to hike, one lesson at a time.');
-    expect(html.match(/>SOON</g)).toHaveLength(3);
+    // 56, How Do You Hike?: Custom stops saying SOON.
+    expect(html.match(/>SOON</g)).toHaveLength(2);
+    expect(html).toContain(
+      'Change the rules: biomes, challenges, weather, minigames, items and more.',
+    );
+    expect(html).not.toContain('Custom: coming soon');
     // 54, How Do You Hike?: Standard's new line, and the note about a later window is gone.
     expect(html).toContain('Two or three biomes to the summit, as hard as you pick.');
     expect(html).not.toContain('COME IN THEIR OWN WINDOW, LATER');
+  });
+});
+
+describe('56: Custom → Pick a Trail Slot → the Custom Hike window', () => {
+  it('opens the slots, then the Custom Hike window in How Hard?’s place', () => {
+    expect(menuStep('modes', 'customMode')).toBe('slotsNew');
+    expect(menuStep('slotsNew', 'customHike')).toBe('custom');
+    expect(menuStep('custom', 'back')).toBe('slotsNew');
+    expect(menuStep('custom', 'close')).toBeNull();
+    // Only from their own windows.
+    expect(menuStep('settings', 'customHike')).toBe('settings');
+    expect(menuStep('slotsContinue', 'customMode')).toBe('slotsContinue');
+  });
+
+  it('says CUSTOM on a new Custom hike’s slots', () => {
+    const { pass: p, views } = withSlots([null, null, null], null);
+    const html = renderToStaticMarkup(
+      createElement(SlotsWindow, {
+        pass: p,
+        views,
+        mode: 'new',
+        newMode: 'custom',
+        metas: new Map(),
+        now: NOW,
+        onBack: () => undefined,
+        onClose: () => undefined,
+        onContinue: () => undefined,
+        onStart: () => undefined,
+        onDelete: () => undefined,
+      }),
+    );
+    expect(html).toContain('NEW HIKE · CUSTOM · WYATT’S SLOTS');
   });
 });
 

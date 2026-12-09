@@ -15,6 +15,7 @@ import { DIFFICULTY, readDifficulty } from '../../config/difficulty';
 import { hikerColor } from '../../content/characters';
 import { biome } from '../../content/biomes';
 import type { SlotIndex, TrailPass } from '../../store/passes';
+import { CUSTOM_GREY } from '../../content/customRules';
 import { ParchConfirm, ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
 import { Icon } from '../icons/Icon';
@@ -57,6 +58,7 @@ export function SlotsWindow({
   pass,
   views,
   mode,
+  newMode = 'standard',
   metas,
   now,
   onBack,
@@ -68,6 +70,8 @@ export function SlotsWindow({
   pass: TrailPass;
   views: readonly SlotView[];
   mode: SlotMode;
+  /** A new hike's mode, for the kicker: Standard, or Custom (56, section 1). */
+  newMode?: 'standard' | 'custom';
   /** The map stills' tile centers, to place each slot's art. */
   metas: ReadonlyMap<string, MapMeta>;
   now: Date;
@@ -98,9 +102,13 @@ export function SlotsWindow({
     <>
       <ParchWindow
         kicker={
-          mode === 'continue' ? `CONTINUE · ${name} HIKES` : `NEW HIKE · STANDARD · ${name} SLOTS`
+          mode === 'continue'
+            ? `CONTINUE · ${name} HIKES`
+            : `NEW HIKE · ${newMode === 'custom' ? 'CUSTOM' : 'STANDARD'} · ${name} SLOTS`
         }
-        kickerColor={mode === 'continue' ? '#C1502E' : STANDARD}
+        kickerColor={
+          mode === 'continue' ? '#C1502E' : newMode === 'custom' ? CUSTOM_GREY : STANDARD
+        }
         title="Pick a Trail Slot"
         box={WIN}
         onClose={onClose}

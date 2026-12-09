@@ -17,13 +17,14 @@ import { useAmbience } from '../../audio/useAmbience';
 import { BALANCE } from '../../config/balance';
 import { BIOMES } from '../../content/biomes';
 import type { BiomeId } from '../../engine';
-import { passHikerIds, type SlotIndex, type TrailPass } from '../../store/passes';
+import { nextPresetName, passHikerIds, type SlotIndex, type TrailPass } from '../../store/passes';
 import { gameStore, passStore, usePasses } from '../app/gameStore';
 import { debugEnabled } from '../debug/debugEnabled';
 import type { GalleryTab, GalleryWindowTab } from '../gallery/gallery';
 import { GalleryChooser } from '../gallery/GalleryChooser';
 import { trackerOf, type LevelPick } from '../levels/howHard';
 import { HowHardWindow } from '../levels/HowHardWindow';
+import { CustomHikeWindow } from '../custom/CustomHikeWindow';
 import { OPEN_LEVELS_SETTING, useOpenLevels } from '../levels/openLevels';
 import { GalleryWindow } from '../gallery/GalleryWindow';
 import { PastHikesWindow } from '../gallery/PastHikesWindow';
@@ -103,8 +104,12 @@ export function MenuScreen({
   const [ownWin, setWin] = useState<MenuWindow>(startWindow);
   const win = tutorialWindow !== undefined ? tutorialWindow : ownWin;
   const step = (event: MenuEvent) => setWin((w) => menuStep(w, event));
-  // How Hard?'s slot (54-difficulty-storm-and-food.md, section 5.1).
+  // How Hard?'s slot (54-difficulty-storm-and-food.md, section 5.1), and the Custom Hike window's.
   const [hardSlot, setHardSlot] = useState<SlotIndex | null>(startSlot);
+  // The new hike's mode: Standard picks its level on How Hard?, Custom its rules (56, section 1).
+  const [newMode, setNewMode] = useState<'standard' | 'custom'>(
+    startWindow === 'custom' ? 'custom' : 'standard',
+  );
   const openAll = useOpenLevels();
   // The Gallery's tab, picked in its chooser (49-tutorial-gallery-and-rewards.md, section 1.1).
   // Minigames leaves the menu for its own mode (50, section 1.1).
@@ -378,7 +383,14 @@ export function MenuScreen({
       {win === 'modes' && (
         <ModesWindow
           passName={pass.name}
-          onStandard={() => step('standard')}
+          onStandard={() => {
+            setNewMode('standard');
+            step('standard');
+          }}
+          onCustom={() => {
+            setNewMode('custom');
+            step('customMode');
+          }}
           onTutorial={() => step('tutorial')}
           onClose={() => step('close')}
         />
@@ -398,6 +410,7 @@ export function MenuScreen({
           pass={pass}
           views={views}
           mode={win === 'slotsContinue' ? 'continue' : 'new'}
+          newMode={newMode}
           metas={metas}
           now={now}
           onBack={() => step('back')}
@@ -410,7 +423,7 @@ export function MenuScreen({
               return;
             }
             setHardSlot(slot);
-            step('howHard');
+            step(newMode === 'custom' ? 'customHike' : 'howHard');
           }}
           onDelete={(slot) => {
             // A deleted slot that's still open in the game store lets go of it first.
@@ -434,6 +447,30 @@ export function MenuScreen({
           onStart={(difficulty, length) => {
             passStore.setLastLevel(pass.id, difficulty, length);
             onNewHike(hardSlot, { difficulty, length });
+          }}
+          onBack={() => step('back')}
+          onClose={() => step('close')}
+        />
+      )}
+      {win === 'custom' && hardSlot !== null && (
+        <CustomHikeWindow
+          slot={hardSlot}
+          record={pass.record}
+          dev={debugEnabled()}
+          nextName={nextPresetName(pass)}
+          presets={{
+            add: (name, rules) => passStore.addCustomPreset(pass.id, name, rules),
+            save: (i, rules) => passStore.saveCustomPreset(pass.id, i, rules),
+            rename: (i, name) => passStore.renameCustomPreset(pass.id, i, name),
+            remove: (i) => passStore.deleteCustomPreset(pass.id, i),
+          }}
+          onStart={(rules, preset) => {
+            // TODO(custom-rules): the hike is made with these rules once createGame takes them.
+            onNewHike(hardSlot, {
+              difficulty: 'medium',
+              length: 'normal',
+              custom: { rules, preset },
+            });
           }}
           onBack={() => step('back')}
           onClose={() => step('close')}

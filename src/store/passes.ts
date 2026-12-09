@@ -30,6 +30,7 @@ import {
   type LoadResult,
   summitReached,
 } from '../engine';
+import { readCustomRules, type CustomRules } from '../engine/custom';
 import { runBiomes } from '../engine/run';
 import { CLASS_IDS, type ClassId } from '../engine/types';
 import {
@@ -180,6 +181,20 @@ export interface PassRecord {
    * read as none, then get their finished slots back (`backfillPastHikes`).
    */
   pastHikes: PastHike[];
+  /**
+   * Custom's presets (56-custom-black-diamond-and-shop.md, section 6): up
+   * to `BALANCE.custom.presetsMax` named setups. Passes from before Custom
+   * have none.
+   */
+  customPresets: CustomPreset[];
+  /** The last Custom setup started: the Custom Hike window opens on it (section 6). */
+  lastCustom: CustomRules | null;
+}
+
+/** A named Custom setup (56, section 6). */
+export interface CustomPreset {
+  name: string;
+  rules: CustomRules;
 }
 
 export type Slots = [SlotInfo | null, SlotInfo | null, SlotInfo | null];
@@ -687,6 +702,9 @@ export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPas
               : [],
           }
         : blackDiamondOf(pastHikes)),
+      // Passes from before Custom have no presets and no last setup (56, section 25).
+      customPresets: readCustomPresets(r.customPresets),
+      lastCustom: readCustomRules(r.lastCustom),
     },
     caps: readCaps(v.caps),
     patches: Array.isArray(v.patches)
@@ -800,6 +818,8 @@ const freshRecord = (): PassRecord => ({
   bestBlackDiamond: null,
   blackDiamondTries: 0,
   blackDiamondEnds: [],
+  customPresets: [],
+  lastCustom: null,
 });
 
 export type PassResult =
@@ -1169,6 +1189,83 @@ export function setLastLevel(
   const lastLength = DIFFICULTY[difficulty].lengths.includes('normal') ? length : r.lastLength;
   if (r.lastDifficulty === difficulty && r.lastLength === lastLength) return pass;
   return { ...pass, record: { ...r, lastDifficulty: difficulty, lastLength } };
+}
+
+// ------------------------------------------------------------ Custom's presets
+
+const CU = BALANCE.custom;
+
+/** A preset's name as it's kept: trimmed, inner runs of spaces made one, at most `presetNameMax`. */
+export const presetName = (name: string): string => cleanName(name).slice(0, CU.presetNameMax);
+
+/** Kept presets, read leniently: each with a name and rules, up to the most. */
+export function readCustomPresets(v: unknown): CustomPreset[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .flatMap((p): CustomPreset[] => {
+      if (!isRecord(p)) return [];
+      const name = typeof p.name === 'string' ? presetName(p.name) : '';
+      const rules = readCustomRules(p.rules);
+      return name && rules ? [{ name, rules }] : [];
+    })
+    .slice(0, CU.presetsMax);
+}
+
+/** The name a new preset starts with: "Custom {n}", the first not taken. */
+export function nextPresetName(pass: TrailPass): string {
+  const taken = new Set(pass.record.customPresets.map((p) => p.name));
+  for (let n = pass.record.customPresets.length + 1; ; n++) {
+    if (!taken.has(`Custom ${n}`)) return `Custom ${n}`;
+  }
+}
+
+const withPresets = (pass: TrailPass, customPresets: CustomPreset[]): TrailPass => ({
+  ...pass,
+  record: { ...pass.record, customPresets },
+});
+
+/** SAVE AS PRESET (section 6): a new preset at the end. The same pass at the limit or with no name. */
+export function addCustomPreset(pass: TrailPass, name: string, rules: CustomRules): TrailPass {
+  const kept = presetName(name);
+  const list = pass.record.customPresets;
+  if (!kept || list.length >= CU.presetsMax) return pass;
+  return withPresets(pass, [...list, { name: kept, rules }]);
+}
+
+/** A loaded preset's SAVE: its rules written over. */
+export function saveCustomPreset(pass: TrailPass, index: number, rules: CustomRules): TrailPass {
+  const list = pass.record.customPresets;
+  if (!list[index]) return pass;
+  return withPresets(
+    pass,
+    list.map((p, i) => (i === index ? { ...p, rules } : p)),
+  );
+}
+
+/** A preset's RENAME. The same pass with no name. */
+export function renameCustomPreset(pass: TrailPass, index: number, name: string): TrailPass {
+  const kept = presetName(name);
+  const list = pass.record.customPresets;
+  if (!kept || !list[index]) return pass;
+  return withPresets(
+    pass,
+    list.map((p, i) => (i === index ? { ...p, name: kept } : p)),
+  );
+}
+
+/** A preset's DELETE (after its confirm). */
+export function deleteCustomPreset(pass: TrailPass, index: number): TrailPass {
+  const list = pass.record.customPresets;
+  if (!list[index]) return pass;
+  return withPresets(
+    pass,
+    list.filter((_, i) => i !== index),
+  );
+}
+
+/** A Custom hike's START: the pass remembers the setup, and the window opens on it next time. */
+export function setLastCustom(pass: TrailPass, rules: CustomRules): TrailPass {
+  return { ...pass, record: { ...pass.record, lastCustom: rules } };
 }
 
 /** A tutorial lesson was finished on this pass (49, section 9.1). The same pass when it had been. */

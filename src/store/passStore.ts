@@ -8,6 +8,7 @@
  */
 import type { DifficultyId, HikeLength } from '../config/difficulty';
 import type { GameState, LoadResult } from '../engine';
+import type { CustomRules } from '../engine/custom';
 import type { ClassId } from '../engine/types';
 import type { KeyKind } from '../content/packs';
 import type { StorageLike } from './autosave';
@@ -30,6 +31,11 @@ import {
   setTeamBuilds,
   setGalleryHikers,
   setLastLevel,
+  addCustomPreset,
+  saveCustomPreset,
+  renameCustomPreset,
+  deleteCustomPreset,
+  setLastCustom,
   finishLesson,
   putPass,
   readPasses,
@@ -102,6 +108,13 @@ export interface PassStore {
   setGalleryHikers(passId: string, ids: readonly string[]): void;
   /** How Hard?'s START: the level and length it opens on next time (54, section 5.2). */
   setLastLevel(passId: string, difficulty: DifficultyId, length: HikeLength): void;
+  /** Custom's presets (56-custom-black-diamond-and-shop.md, section 6). */
+  addCustomPreset(passId: string, name: string, rules: CustomRules): void;
+  saveCustomPreset(passId: string, index: number, rules: CustomRules): void;
+  renameCustomPreset(passId: string, index: number, name: string): void;
+  deleteCustomPreset(passId: string, index: number): void;
+  /** A Custom hike's START: the setup the window opens on next time. */
+  setLastCustom(passId: string, rules: CustomRules): void;
   /** A tutorial lesson was finished (49, section 9.1). */
   finishLesson(passId: string, lessonId: string): void;
   /** A code typed into Settings (codes.ts). False when it isn't a code. */
@@ -271,6 +284,21 @@ export function createPassStore({
     },
     setLastLevel(passId, difficulty, length) {
       update(passId, (p) => setLastLevel(p, difficulty, length));
+    },
+    addCustomPreset(passId, name, rules) {
+      update(passId, (p) => addCustomPreset(p, name, rules));
+    },
+    saveCustomPreset(passId, index, rules) {
+      update(passId, (p) => saveCustomPreset(p, index, rules));
+    },
+    renameCustomPreset(passId, index, name) {
+      update(passId, (p) => renameCustomPreset(p, index, name));
+    },
+    deleteCustomPreset(passId, index) {
+      update(passId, (p) => deleteCustomPreset(p, index));
+    },
+    setLastCustom(passId, rules) {
+      update(passId, (p) => setLastCustom(p, rules));
     },
     finishLesson(passId, lessonId) {
       update(passId, (p) => finishLesson(p, lessonId));
