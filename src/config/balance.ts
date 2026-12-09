@@ -22,6 +22,9 @@ import type { DifficultyId } from './difficulty';
 
 type PartialStats = Partial<Record<StatName, number>>;
 
+/** Marks on a line: [value, points] pairs, in order of value (Custom's hardness and caps). */
+type Marks = readonly (readonly [number, number])[];
+
 /** A minigame's challenge tier, I to V (docs/design/15-challenge-tiers.md). */
 type MgTier = 1 | 2 | 3 | 4 | 5;
 
@@ -433,6 +436,210 @@ export const BALANCE = {
     /** The menu says the welcome gift this long. */
     welcomeSec: 8,
     flight: { seconds: 0.8, gap: 0.08, caps: 10, prismCaps: 4, stripAfter: 0.5, flyAfter: 0.9 },
+  },
+
+  /**
+   * Custom mode (56-custom-black-diamond-and-shop.md, Part A): a Standard
+   * hike with its rules set by hand. Every number is a first guess:
+   * TODO(wyatt) on each.
+   */
+  custom: {
+    /** Presets a pass keeps (section 6). TODO(wyatt): [6]. */
+    presetsMax: 6,
+    /** A preset's name: 1 to this many characters (section 6). */
+    presetNameMax: 16,
+    /** Challenge tiles that must stay on in Minigames; opportunities don't count (3.1). TODO(wyatt): [8]. */
+    minGamesOn: 8,
+    /** Items of each type that must stay on (3.2). TODO(wyatt): [3]. */
+    minItemsOn: 3,
+    /** Skill points a starting level gives, to spend before the first step (2.3, 12). TODO(wyatt): [2]. */
+    pointsPerLevel: 2,
+    /**
+     * The hardness (section 4): each dial's value becomes points on the
+     * levels' scale (Easy 0, Medium 1, Hard 2, Black Diamond 3), with straight
+     * lines between the marks and beyond the ends; the hardness is their
+     * weighted average, then the small changes, kept between `min` and `max`.
+     * TODO(wyatt): every weight, mark and change: weights challenges [3], tier
+     * [3], injuries [2], nights [2], Storm [1.5], Luck [1], rare finds [1],
+     * packing [1], prices [0.5]; III → IV → V [3], Always V [3.5]; +[0.4] an
+     * Appetite a phase, +[0.15] the Merchant now and then, −[0.1] an
+     * opportunity, −[0.1] a starting level, +[0.15] a Nightmare Lands biome;
+     * "about" a level within [0.25].
+     */
+    hardness: {
+      weights: {
+        challenges: 3,
+        tier: 3,
+        injuries: 2,
+        nights: 2,
+        storm: 1.5,
+        luck: 1,
+        rarity: 1,
+        prices: 0.5,
+        packing: 1,
+      },
+      /** Each dial's marks: [value, points]. */
+      points: {
+        challenges: [
+          [0.4, 0],
+          [0.5, 1],
+          [0.7, 2],
+          [1, 3],
+        ] as Marks,
+        tierOffset: [
+          [-1, 0],
+          [0, 1],
+          [1, 2],
+          [2, 2.6],
+        ] as Marks,
+        /** A fixed tier list's points: III → IV → V, and Always V. */
+        tierFixed: [
+          { tiers: [3, 4, 5], points: 3 },
+          { tiers: [5], points: 3.5 },
+        ],
+        injuries: [
+          [1, 3],
+          [2, 2],
+          [3, 1],
+          [4, 0],
+        ] as Marks,
+        nights: [
+          [0.5, -0.5],
+          [0.7, 0],
+          [1, 1],
+          [1.2, 2],
+          [1.5, 2.6],
+        ] as Marks,
+        /** Every night (Black Diamond's). */
+        nightsEvery: 3,
+        storm: { off: 0.5, lastBiome: 2, everyBiome: 2.6, everyBiomeFast: 3 },
+        luck: [
+          [-1, 3],
+          [0, 1.5],
+          [1, 0],
+        ] as Marks,
+        rarity: [
+          [0.8, 3],
+          [0.9, 2],
+          [1, 1],
+          [1.2, 0],
+        ] as Marks,
+        prices: [
+          [0.9, 0],
+          [1, 1.5],
+          [1.15, 3],
+        ] as Marks,
+        /** The packing machine's extra items. */
+        packingAdd: [
+          [0, 1.5],
+          [1, 0],
+          [2, -1],
+        ] as Marks,
+        /** The packing machine's most. */
+        packingMax: [
+          [2, 3.5],
+          [3, 3],
+        ] as Marks,
+      },
+      changes: {
+        /** Each Appetite lost each phase. */
+        appetite: 0.4,
+        /** The Merchant only now and then. */
+        merchantNowAndThen: 0.15,
+        /** Each extra opportunity a biome. */
+        opportunity: -0.1,
+        /** Each level the party starts at. */
+        startLevel: -0.1,
+        /** Each Nightmare Lands biome. */
+        nightmareBiome: 0.15,
+      },
+      min: -1,
+      max: 3.5,
+      /** "About" a level: within this of it. */
+      about: 0.25,
+    },
+    /**
+     * Golden caps (section 5): (caps a biome at the hardness) × biomes ×
+     * (tiles a biome ÷ `tilesBase`, kept within `tilesFactor`) × the grade's
+     * multiplier × `share` × the twists' and helpers' multiplier.
+     * TODO(wyatt): a biome −1 [5], 0 [12.5], 1 [20], 2 [26.7], 3 [32], 3.5
+     * [34.5]; tiles ÷ 7 between [0.6] and [1.3]; Custom's share × [0.5].
+     */
+    caps: {
+      perBiome: [
+        [-1, 5],
+        [0, 12.5],
+        [1, 20],
+        [2, 26.7],
+        [3, 32],
+        [3.5, 34.5],
+      ] as Marks,
+      tilesBase: 7,
+      tilesFactor: { min: 0.6, max: 1.3 },
+      share: 0.5,
+    },
+    /**
+     * The twists' multipliers on the golden caps, by step (2.6). TODO(wyatt):
+     * Random Mode ×[1.15]; Smog ×[1.1], Perma Smog ×[1.2]; Energy Drain
+     * ×[1.1] / ×[1.2]; Quality Control ×[1.1], Garbage Mode ×[1.2]; Burned
+     * Woods ×[1.1] / ×[1.2]; Heavy Packs ×[1.05] / ×[1.1]; Fragile Gear
+     * ×[1.05] / ×[1.1]; Closed Shops ×[1.1]; One Life ×[1.15]; No Tending
+     * ×[1.05]; Speed Hike ×[1.1].
+     */
+    twists: {
+      randomMode: [1.15],
+      smog: [1.1, 1.2],
+      energyDrain: [1.1, 1.2],
+      qualityControl: [1.1, 1.2],
+      burnedWoods: [1.1, 1.2],
+      heavyPacks: [1.05, 1.1],
+      fragileGear: [1.05, 1.1],
+      closedShops: [1.1],
+      oneLife: [1.15],
+      noTending: [1.05],
+      speedHike: [1.1],
+    } as Readonly<Record<string, readonly number[]>>,
+    /**
+     * The helpers' multipliers (2.6). TODO(wyatt): Perfection Tracker ×[0.85];
+     * No Night Events ×[0.7]; All Crafting Revealed ×[0.85]; Better Crafting
+     * Luck ×[0.85]; Map Revealed ×[0.75]; Extra Heart ×[0.8]; Slower
+     * Minigames ×[0.7]; Bigger Packs ×[0.85].
+     */
+    helpers: {
+      perfectionTracker: 0.85,
+      noNightEvents: 0.7,
+      allCraftingRevealed: 0.85,
+      betterCraftingLuck: 0.85,
+      mapRevealed: 0.75,
+      extraHeart: 0.8,
+      slowerMinigames: 0.7,
+      biggerPacks: 0.85,
+    } as Readonly<Record<string, number>>,
+    /** The multiplier is kept between these (2.6). TODO(wyatt): [0.25] and [3]. */
+    multiplier: { min: 0.25, max: 3 },
+    /**
+     * What each twist and helper does, by step (9.7). TODO(wyatt): Energy
+     * Drain [1] / [2] a phase; Quality Control −[2] (at least [1]), Garbage
+     * Mode Quality [1]; Burned Woods × [2] / × [3]; Heavy Packs −[1] / −[2]
+     * slots, a bag at least [1]; Fragile Gear × [2] / × [3]; Speed Hike by day
+     * [1.5] × the middle rows; Better Crafting Luck: a tier higher [35] %,
+     * trinkets [30/35/25/10] %; Extra Heart +[1]; Slower Minigames at [0.8];
+     * Bigger Packs +[2] slots.
+     */
+    effects: {
+      energyDrain: [1, 2],
+      qualityDrop: 2,
+      garbageQuality: 1,
+      burnedDrain: [2, 3],
+      heavySlots: [1, 2],
+      bagMin: 1,
+      fragileWear: [2, 3],
+      speedDaysPerRow: 1.5,
+      betterCrafting: { higher: 0.35, trinketTierOdds: [0.3, 0.35, 0.25, 0.1] },
+      extraHeart: 1,
+      slowerClock: 0.8,
+      biggerSlots: 2,
+    },
   },
 
   /**
