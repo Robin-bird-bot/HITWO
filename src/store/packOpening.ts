@@ -206,7 +206,8 @@ export function cardOf(pass: PassLike, id: string): PackCard {
  */
 export function drawnCards(pass: PassLike, draw: SavedDraw): PackCard[] {
   return draw.cards.map((id) => {
-    const step = pass.repeats[id] ?? 0;
+    // The step it paid here (a pack from before kept none: the hiker's count now).
+    const step = draw.paidSteps?.[id] ?? pass.repeats[id] ?? 0;
     if (!draw.counted?.includes(id) || step < 1) return cardOf(pass, id);
     const rarity = rarityOf(id);
     return {
@@ -313,7 +314,14 @@ export function collectRepeat(pass: TrailPass, index: number, id: string): Colle
   let p: TrailPass = { ...pass, repeats: { ...pass.repeats, [id]: card.step } };
   p = earnCaps(p, { gold: r.gold ?? 0, prism: r.prism ?? 0 }, 'repeat');
   if (r.keys) p = { ...p, keys: { ...p.keys, gold: p.keys.gold + r.keys } };
-  p = withEntry(p, index, { ...u, draw: { ...draw, counted: [...(draw.counted ?? []), id] } });
+  p = withEntry(p, index, {
+    ...u,
+    draw: {
+      ...draw,
+      counted: [...(draw.counted ?? []), id],
+      paidSteps: { ...draw.paidSteps, [id]: card.step },
+    },
+  });
   return { pass: p, card };
 }
 

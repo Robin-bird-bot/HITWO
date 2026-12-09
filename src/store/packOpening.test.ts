@@ -359,6 +359,27 @@ describe('55 §13.4 and 56 §23: repeats pay as they turn', () => {
     expect(back.caps.gold - pass.caps.gold).toBe(rewardFor('common', 1).gold);
   });
 
+  it('two ripped packs with the same repeat each show the step they paid', () => {
+    const id = ofRarity('common')[0]!.id;
+    const others = pool.filter((h) => h.id !== id).map((h) => h.id);
+    const base = owning(newPass(), [id]);
+    const pass: TrailPass = {
+      ...base,
+      unopened: [
+        { pack: 'randomHiker', draw: { cards: [id, others[0]!, others[1]!] } },
+        { pack: 'randomHiker', draw: { cards: [id, others[2]!, others[3]!] } },
+      ],
+    };
+    const a = collectRepeat(pass, 0, id)!;
+    const b = collectRepeat(a.pass, 1, id)!;
+    expect(b.pass.repeats[id]).toBe(2);
+    const back = normalizePass(JSON.parse(JSON.stringify(b.pass)))!;
+    const [inA] = drawnCards(back, back.unopened[0]!.draw!);
+    const [inB] = drawnCards(back, back.unopened[1]!.draw!);
+    expect(inA).toMatchObject({ step: 1, counted: 0, paid: true, last: false });
+    expect(inB).toMatchObject({ step: 2, counted: 1, paid: true });
+  });
+
   it('pays nothing for a new hiker, or a hiker not in the pack', () => {
     const [a, b] = pool;
     const pass = ripped(newPass(), a!.id);

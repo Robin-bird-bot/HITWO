@@ -261,6 +261,11 @@ export interface SavedDraw {
    * coming back to the pack shows them paid, and never pays twice.
    */
   counted?: string[];
+  /**
+   * The step each of those paid (1 to 3), so a pack reopened after another
+   * counted the same hiker still shows its own.
+   */
+  paidSteps?: Record<string, number>;
 }
 
 /**
@@ -593,11 +598,20 @@ function readDraw(v: unknown): SavedDraw | null {
   const type = str(v.type);
   // The repeats already paid: drawn in this pack, each once.
   const counted = [...new Set(strings(v.counted).filter((id) => cards.includes(id)))];
+  const steps = isRecord(v.paidSteps) ? v.paidSteps : {};
+  const paidSteps: Record<string, number> = {};
+  for (const id of counted) {
+    const n = steps[id];
+    if (typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= BALANCE.packs.repeats) {
+      paidSteps[id] = n;
+    }
+  }
   return {
     ...(isPackId(v.pack) ? { pack: v.pack } : {}),
     ...(type ? { type } : {}),
     cards,
     ...(counted.length ? { counted } : {}),
+    ...(Object.keys(paidSteps).length ? { paidSteps } : {}),
   };
 }
 
