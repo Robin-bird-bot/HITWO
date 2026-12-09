@@ -11,9 +11,16 @@
  * - Dragging back along the rope shortens it; grabbing a rope's cell picks it
  *   up from there. Reaching the matching socket joins it. Tapping a rope
  *   clears it. The cells don't all have to be filled.
- * - Prepare: FOOD adds seconds, SORTED starts a pair joined for every hiker,
- *   a LUCKY CHARM gives each hiker one hint (a rope's path, for a moment),
- *   and a SACK takes a pair away.
+ * - Prepare: FOOD adds seconds, SORTED starts a pair joined for every hiker
+ *   (along its answer, so it meets its rules), a LUCKY CHARM gives each
+ *   hiker one hint (a rope's path, for a moment), and a SACK takes a pair
+ *   away (with its spots and tags).
+ * - Harder rules (Dec 8, 57-minigame-changes.md, section 9): rings (some
+ *   rope through each), diamonds (that color's rope through each), MAX and
+ *   MIN tags on a pair (a MAX rope stops growing at its number; a MIN rope
+ *   joined shorter doesn't count) and, at Tier V, every cell filled. A
+ *   hiker's pack is done when every pair is joined and every rule is met;
+ *   until then, once every pair is joined, `problem` says what's wrong.
  *
  * Pure and seeded. Cells are numbered row by row (`boards.ts`).
  */
@@ -31,7 +38,7 @@ import {
   type Turns,
 } from '../quick/turns';
 import type { MinigameResult, Tier } from '../types';
-import { makeBoard, nextTo, xy, type Board, type Pair } from './boards';
+import { makeBoard, nextTo, xy, type Board, type BoardRules, type Pair, type Spot } from './boards';
 
 const SP = BALANCE.minigames.snaggedPack;
 
@@ -53,6 +60,9 @@ export interface SnaggedState {
   clockSec: number;
   sorted: number;
   hints: number;
+  /** The tier's spots and tags for each board (and the pairs a SACK took away), and whether every cell needs a rope. */
+  rules: BoardRules;
+  fill: boolean;
   turns: Turns;
   /** This hiker's board, and their ropes by color (from the socket they started at). */
   board: Board;
@@ -93,12 +103,82 @@ export function joined(s: SnaggedState, color: number): boolean {
   return ends.includes(p.a) && ends.includes(p.b);
 }
 
+/** The cells a color's rope covers, its sockets included. */
+export const ropeLength = (s: SnaggedState, color: number): number => s.ropes[color]?.length ?? 0;
+
+/** A joined rope shorter than its MIN (or longer than its MAX): its tag turns red. */
+export function tagWrong(s: SnaggedState, color: number): boolean {
+  const p = pairOf(s, color);
+  if (!p || !joined(s, color)) return false;
+  const n = ropeLength(s, color);
+  return (p.min !== undefined && n < p.min) || (p.max !== undefined && n > p.max);
+}
+
+/** A rope at its MAX: it can't grow. */
+export function atMax(s: SnaggedState, color: number): boolean {
+  const max = pairOf(s, color)?.max;
+  return max !== undefined && ropeLength(s, color) >= max;
+}
+
+/** A pair that counts: joined, its length within its tags. */
+export const counts = (s: SnaggedState, color: number): boolean =>
+  joined(s, color) && !tagWrong(s, color);
+
+/** The pairs that count (PAIRS on screen). */
 export const joinedCount = (s: SnaggedState): number =>
-  s.board.pairs.filter((p) => joined(s, p.color)).length;
+  s.board.pairs.filter((p) => counts(s, p.color)).length;
+
+/** Every pair joined, whether or not it counts yet. */
+export const allJoined = (s: SnaggedState): boolean =>
+  s.board.pairs.length > 0 && s.board.pairs.every((p) => joined(s, p.color));
+
+/** A ring has some rope through it; a diamond has its color's rope. */
+export function covered(s: SnaggedState, spot: Spot): boolean {
+  if (spot.color !== null) return s.ropes[spot.color]?.includes(spot.cell) ?? false;
+  return ropeAt(s, spot.cell) !== null;
+}
+
+/** Cells with no rope and no socket in them (Tier V: every cell needs a rope). */
+export function emptyCells(s: SnaggedState): number {
+  let n = 0;
+  for (let c = 0; c < s.size * s.size; c++) if (ropeAt(s, c) === null && !socketAt(s, c)) n++;
+  return n;
+}
+
+/** What's still wrong once every pair is joined (the first of these), or null. */
+export type SnagProblem =
+  | { kind: 'ring' }
+  | { kind: 'diamond'; color: number }
+  | { kind: 'short'; color: number }
+  | { kind: 'empty'; cells: number };
+
+export function problem(s: SnaggedState): SnagProblem | null {
+  if (!allJoined(s)) return null;
+  if (s.board.spots.some((sp) => sp.color === null && !covered(s, sp))) return { kind: 'ring' };
+  const diamond = s.board.spots.find((sp) => sp.color !== null && !covered(s, sp));
+  if (diamond) return { kind: 'diamond', color: diamond.color! };
+  const short = s.board.pairs.find((p) => tagWrong(s, p.color));
+  if (short) return { kind: 'short', color: short.color };
+  const empty = s.fill ? emptyCells(s) : 0;
+  if (empty > 0) return { kind: 'empty', cells: empty };
+  return null;
+}
+
+/** The pack is done: every pair joined, every rule met. */
+export const packDone = (s: SnaggedState): boolean => allJoined(s) && problem(s) === null;
+
+/**
+ * A spot that pulses: a diamond whose color's rope is joined but misses it;
+ * a ring with no rope through it once every pair is joined.
+ */
+export function pulsing(s: SnaggedState, spot: Spot): boolean {
+  if (covered(s, spot)) return false;
+  return spot.color !== null ? joined(s, spot.color) : allJoined(s);
+}
 
 function startTurn(s: SnaggedState): SnaggedState {
   const rng: RngState = [...s.rng];
-  const board = makeBoard(s.size, s.pairCount, rng);
+  const board = makeBoard(s.size, s.pairCount, rng, s.rules);
   // SORTED: the first pairs start joined (their answer drawn in).
   const ropes: Record<number, readonly number[]> = {};
   for (const p of board.pairs.slice(0, Math.min(s.sorted, board.pairs.length - 1)))
@@ -133,8 +213,16 @@ export function newSnaggedPack(
     clockSec,
     sorted: Math.max(0, options.sorted ?? 0),
     hints: Math.max(0, options.hints ?? 0),
+    rules: {
+      rings: t.rings,
+      diamonds: t.diamonds,
+      max: t.max,
+      min: t.min,
+      sacked: t.pairs - pairCount,
+    },
+    fill: t.fill,
     turns: newTurns(order),
-    board: { size: t.size, pairs: [] },
+    board: { size: t.size, pairs: [], spots: [] },
     ropes: {},
     drag: null,
     timeLeft: clockSec,
@@ -184,6 +272,8 @@ function step(s: SnaggedState, cell: number): SnaggedState {
   // Back along the rope: it shortens.
   const back = r.indexOf(cell);
   if (back >= 0) return { ...s, ropes: { ...s.ropes, [color]: r.slice(0, back + 1) } };
+  // At its MAX, it stops growing.
+  if (atMax(s, color)) return s;
   const socket = socketAt(s, cell);
   if (socket) {
     if (socket.color !== color) return s;
@@ -194,7 +284,7 @@ function step(s: SnaggedState, cell: number): SnaggedState {
       drag: null,
       lastJoin: { at: s.time, color },
     };
-    return joinedCount(out) === out.board.pairs.length ? finish(out, true) : out;
+    return packDone(out) ? finish(out, true) : out;
   }
   if (ropeAt(s, cell) !== null) return s;
   return { ...s, ropes: { ...s.ropes, [color]: [...r, cell] } };
@@ -264,6 +354,6 @@ export function tick(s0: SnaggedState, dt: number): SnaggedState {
   return { ...s, hint, timeLeft };
 }
 
-/** Who passed (every pair joined in time); those who failed lose [1] energy. */
+/** Who passed (every pair joined, every rule met, in time); those who failed lose [1] energy. */
 export const result = (s: SnaggedState): MinigameResult =>
   quickResult(s.turns.order, (id) => s.turns.done[id] === true);
