@@ -115,6 +115,16 @@ export function controlled(state: Pick<GameState, 'custom'>, quality: Quality): 
 }
 
 /**
+ * A Quality as a card shows it before the item is made (a scavenge item card,
+ * a craft deal's card): Custom's Quality Control lowers it there too, as it
+ * will when the item is made.
+ */
+export const shownQuality = <Q extends Quality | undefined>(
+  state: Pick<GameState, 'custom'>,
+  quality: Q,
+): Q => (quality === undefined ? quality : (controlled(state, quality) as Q));
+
+/**
  * A new item: Quality rolled on the plain curve (or as given; lowered by
  * Quality Control), with full counters. The uid is unique within the game.
  */

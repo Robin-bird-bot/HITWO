@@ -23,7 +23,7 @@ import { endPhase, startNewDay } from './dayLoop';
 import { isHikeOver, passOut } from './health';
 import { bagSlots } from './inventory';
 import { canUseBlueprint, craftSetup, dealCraft } from './items/craft';
-import { makeItem } from './items/make';
+import { makeItem, shownQuality } from './items/make';
 import { presentPool } from './items/presents';
 import { runNightEvent, hitChance } from './night/nightEvents';
 import { createGame } from './newGame';
@@ -360,6 +360,10 @@ describe('twists and helpers (56, sections 2.6 and 9.7)', () => {
     const q = (quality: 1 | 4) => makeItem(s, FOOD, { quality }).quality;
     expect(q(4)).toBe(2);
     expect(q(1)).toBe(1);
+    // A card shows the Quality the item will be made at.
+    expect(shownQuality(s, 4)).toBe(q(4));
+    expect(shownQuality(s, undefined)).toBeUndefined();
+    expect(shownQuality(fixtureGame(), 4)).toBe(4);
     s.custom = rules({ twists: { qualityControl: 2 } });
     expect(makeItem(s, FOOD, { quality: 5 }).quality).toBe(1);
     const shop = customGame({ twists: { qualityControl: 2 } });

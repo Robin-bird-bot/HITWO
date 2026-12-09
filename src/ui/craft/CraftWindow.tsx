@@ -40,6 +40,7 @@ import {
   type RecipePart,
   type ResourceId,
 } from '../../engine';
+import { shownQuality } from '../../engine/items/make';
 import type { PendingCraft } from '../../engine/types';
 import { Icon } from '../icons/Icon';
 import { usePreview, withPreview } from '../preview/preview';
@@ -497,7 +498,10 @@ export function PickBody({
     if (done) continueRef.current?.focus();
   }, [done]);
   if (!open) return null;
-  const cards = open.options;
+  // Quality Control (Custom) shows on the cards as it will be made.
+  const cards = open.options.map((c) =>
+    c.quality ? { ...c, quality: shownQuality(state, c.quality) } : c,
+  );
   const { flipped, flips } = flipsOf(open);
   const flipsLeft = Math.max(0, flips - flipped.length);
   const shownAfter = after ? revealedDeal(open, after.taken, after.shown) : undefined;
