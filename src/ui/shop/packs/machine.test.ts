@@ -367,20 +367,24 @@ describe('55 §11.2 and §13.4: sold out', () => {
     expect(after.faces).not.toContain('bossGracie');
   });
 
-  it('never puts the ten starters or WIP hikers in the pool', () => {
+  it('never puts WIP hikers in the pool; the ten starters are in it (58, section 14)', () => {
     const pool = packPool(newPass()).map((h) => h.id);
-    for (const id of BALANCE.keys.openFromStart) expect(pool).not.toContain(id);
+    for (const id of BALANCE.keys.openFromStart) expect(pool).toContain(id);
     for (const h of ROSTER.filter((x) => x.wip)) expect(pool).not.toContain(h.id);
     expect(BALANCE.keys.openFromStart).toHaveLength(10);
   });
 
-  it('holds the spec’s 23 with Part C, and the 4 of 58: 7 Common, 12 Rare, 6 Epic and 2 Legendary (13.3)', () => {
+  it('holds the spec’s 23 with Part C, the 4 of 58 and the ten starters as Common: 17 Common, 12 Rare, 6 Epic and 2 Legendary (13.3)', () => {
     const pool = packPool(newPass());
     const count = (r: string) => pool.filter((h) => rarityOf(h.id) === r).length;
-    // Dec 9 (58): Nathan, Mitchell and Leah Rare, Prepared Wink Epic, as 55 §12's table says.
-    expect(pool).toHaveLength(27);
+    // Dec 9 (58): Nathan, Mitchell and Leah Rare, Prepared Wink Epic, as 55 §12's table
+    // says; the ten starters join as Common (58, section 14).
+    expect(pool).toHaveLength(27 + 10);
     expect([count('common'), count('rare'), count('epic'), count('legendary')]).toEqual([
-      7, 12, 6, 2,
+      7 + 10,
+      12,
+      6,
+      2,
     ]);
   });
 });

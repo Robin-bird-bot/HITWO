@@ -61,7 +61,14 @@ const complete = (pass: TrailPass, ids: readonly string[]): TrailPass =>
   );
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => i + 1);
-const pool = packPool(newPass());
+/**
+ * The hikers a new pass doesn't have. The starters are in the packs too
+ * (58-hikers-unlocks-and-crafters.md, section 14), always as repeats: see
+ * `STARTERS` and the tests at the end.
+ */
+const everyone = packPool(newPass());
+const pool = everyone.filter((h) => !BALANCE.keys.openFromStart.includes(h.id));
+const STARTERS = BALANCE.keys.openFromStart;
 const ofRarity = (r: Rarity) => pool.filter((h) => rarityOf(h.id) === r);
 
 describe('55 §13.2: odds', () => {
@@ -130,7 +137,7 @@ describe('55 §13.3: the rules', () => {
         const draw = drawPack(newPass(), pack, undefined, seeded(seed))!;
         const type = packType(draw.type)!;
         expect(type.kind).toBe(PACKS[pack].type);
-        expect(draw.cards.every((id) => type.has(pool.find((h) => h.id === id)!))).toBe(true);
+        expect(draw.cards.every((id) => type.has(everyone.find((h) => h.id === id)!))).toBe(true);
       }
     }
   });
@@ -140,7 +147,9 @@ describe('55 §13.3: the rules', () => {
     for (const seed of SEEDS.slice(0, 20)) {
       const draw = drawPack(newPass(), 'randomClass', offered.type.id, seeded(seed))!;
       expect(draw.type).toBe(offered.type.id);
-      expect(draw.cards.every((id) => offered.type.has(pool.find((h) => h.id === id)!))).toBe(true);
+      expect(draw.cards.every((id) => offered.type.has(everyone.find((h) => h.id === id)!))).toBe(
+        true,
+      );
     }
   });
 
@@ -180,7 +189,7 @@ describe('55 §13.3: the rules', () => {
     }
     // Cut a family down to 2: its pack holds both.
     const big = typeChoices(pass, 'family').find((c) => c.total >= 3)!;
-    const members = pool.filter((h) => big.type.has(h)).map((h) => h.id);
+    const members = everyone.filter((h) => big.type.has(h)).map((h) => h.id);
     const cut = complete(pass, members.slice(2));
     for (const seed of SEEDS.slice(0, 10)) {
       const draw = drawPack(cut, 'randomFamily', big.type.id, seeded(seed))!;
@@ -221,7 +230,8 @@ describe('55 §13.3: the rules', () => {
   it('the Variant Pack draws only variants', () => {
     for (const seed of SEEDS) {
       const draw = drawPack(newPass(), 'variant', undefined, seeded(seed))!;
-      for (const id of draw.cards) expect(pool.find((h) => h.id === id)?.variantOf).toBeTruthy();
+      for (const id of draw.cards)
+        expect(everyone.find((h) => h.id === id)?.variantOf).toBeTruthy();
     }
   });
 
@@ -258,7 +268,7 @@ describe('55 §13.3: the rules', () => {
   it('an item with an empty pool sells out', () => {
     const done = complete(
       newPass(),
-      pool.map((h) => h.id),
+      everyone.map((h) => h.id),
     );
     for (const pack of PACK_IDS) expect(soldOut(done, pack)).toBe(true);
     expect(soldOut(done, 'goldKey')).toBe(false);
@@ -281,7 +291,7 @@ describe('55 §13.1: bundles', () => {
     const keep = pool[0]!.id;
     const pass = complete(
       newPass(),
-      pool.filter((h) => h.id !== keep).map((h) => h.id),
+      everyone.filter((h) => h.id !== keep).map((h) => h.id),
     );
     expect(soldOut(pass, 'randomClass')).toBe(true);
     for (const seed of SEEDS)
@@ -597,5 +607,63 @@ describe('55 §14: opening, and nothing lost', () => {
     if (!('draw' in r)) throw new Error('no draw');
     const stranger = pool.find((h) => !r.draw.cards.includes(h.id))!.id;
     expect(keepHikers(r.pass, 0, [stranger])).toBeNull();
+  });
+});
+
+describe('58 §14: the starters join the packs', () => {
+  it('the ten starters are in the pool, Common, owned from the start', () => {
+    expect(STARTERS).toHaveLength(10);
+    expect(BALANCE.unlocks.starterRarity).toBe('common');
+    const ids = everyone.map((h) => h.id);
+    for (const id of STARTERS) {
+      expect(ids).toContain(id);
+      expect(rarityOf(id)).toBe('common');
+      expect(hasHiker(newPass(), id)).toBe(true);
+    }
+  });
+
+  it('a starter comes out of a pack as a repeat, and pays Common’s reward', () => {
+    const pass = newPass({ unopened: [{ pack: 'mini', draw: { cards: ['wyatt', pool[0]!.id] } }] });
+    expect(cardOf(pass, 'wyatt')).toMatchObject({ have: true, counted: 0, step: 1 });
+    expect(newCards(pass, pass.unopened[0]!.draw!)).toEqual([pool[0]!.id]);
+    const out = collectRepeat(pass, 0, 'wyatt')!;
+    expect(out.card.reward).toEqual(rewardFor('common', 1));
+    expect(out.pass.repeats.wyatt).toBe(1);
+    expect(out.pass.caps.gold - pass.caps.gold).toBe(rewardFor('common', 1).gold);
+  });
+
+  it('a starter leaves the packs at their 3rd repeat', () => {
+    const two = newPass({
+      repeats: { mom: 2 },
+      unopened: [{ pack: 'randomHiker', draw: { cards: ['mom'] } }],
+    });
+    expect(packPool(two).some((h) => h.id === 'mom')).toBe(true);
+    const out = collectRepeat(two, 0, 'mom')!;
+    expect(out.card).toMatchObject({ step: 3, last: true, reward: rewardFor('common', 3) });
+    expect(packPool(out.pass).some((h) => h.id === 'mom')).toBe(false);
+  });
+
+  it('“at least one you don’t have” and the Lucky Pack still count only hikers the pass doesn’t own', () => {
+    for (const seed of SEEDS) {
+      const draw = drawHikers(newPass(), 'randomHiker', undefined, seeded(seed));
+      expect(draw.some((id) => !hasHiker(newPass(), id))).toBe(true);
+      for (const id of drawHikers(newPass(), 'lucky', undefined, seeded(seed)))
+        expect(STARTERS).not.toContain(id);
+    }
+    // Everyone else owned: the Lucky Pack is sold out, though the starters are still in the pool.
+    const all = owning(
+      newPass(),
+      pool.map((h) => h.id),
+    );
+    expect(soldOut(all, 'lucky')).toBe(true);
+    expect(soldOut(all, 'randomHiker')).toBe(false);
+  });
+
+  it('saved packs don’t change', () => {
+    const saved = newPass({
+      unopened: [{ pack: 'randomHiker', draw: { cards: [pool[0]!.id, pool[1]!.id, pool[2]!.id] } }],
+    });
+    const back = normalizePass(JSON.parse(JSON.stringify(saved)))!;
+    expect(back.unopened).toEqual(saved.unopened);
   });
 });
