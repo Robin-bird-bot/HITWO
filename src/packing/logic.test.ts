@@ -490,8 +490,9 @@ describe('the start (29-core-loop.md, section 7)', () => {
     );
   });
 
-  it('Prepper picked at the start adds no item picks (Packed Toolbox is gone in Phase 12c)', () => {
-    const wink = { ...ROSTER_BY_ID.get('grandpaWink')!, start: 'wink-packer' };
+  // Packer (Prepper) went on Dec 9 (58, section 8): Architect is the path in its place.
+  it('Architect picked at the start adds no item picks (Packed Toolbox is gone in Phase 12c)', () => {
+    const wink = { ...ROSTER_BY_ID.get('grandpaWink')!, start: 'wink-architect' };
     const seats = seatsFor(9, [wink, ROSTER_BY_ID.get('mom')!]);
     expect(seats[0]?.extraPicks).toBe(0);
     expect(newPacking({ seed: 9, seats }).picksLeft).toBe(picksFor(2));
