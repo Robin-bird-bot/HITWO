@@ -69,15 +69,19 @@ export function AreaLines({
   bounds,
   marks,
   part,
+  onSheet = false,
 }: {
   section: Section;
   bounds: Bounds;
   marks: readonly AreaMark[];
   part: 'lines' | 'signs';
+  /** The Illustrated map: the lines end at the sheet's edges, not out over the table. */
+  onSheet?: boolean;
 }) {
   const { below, minX } = useRowEdges(section);
-  const left = bounds.minX - MARGIN;
-  const width = bounds.maxX - bounds.minX + MARGIN * 2;
+  const margin = onSheet ? 0 : MARGIN;
+  const left = bounds.minX - margin;
+  const width = bounds.maxX - bounds.minX + margin * 2;
   return (
     <div
       className={part === 'signs' ? `${styles.areas} ${styles.areaSigns}` : styles.areas}

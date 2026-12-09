@@ -410,7 +410,13 @@ export function MapView({
           />
           {weather && <MapWeather {...weather} night={night} camera={camera} />}
           {areas?.length ? (
-            <AreaLines section={section} bounds={bounds} marks={areas} part="lines" />
+            <AreaLines
+              section={section}
+              bounds={bounds}
+              marks={areas}
+              part="lines"
+              onSheet={illustrated}
+            />
           ) : null}
           <SignLines signs={signs} section={section} place={place} />
           {tiles.map((t) => (
@@ -502,7 +508,13 @@ export function MapView({
             />
           )}
           {areas?.length ? (
-            <AreaLines section={section} bounds={bounds} marks={areas} part="signs" />
+            <AreaLines
+              section={section}
+              bounds={bounds}
+              marks={areas}
+              part="signs"
+              onSheet={illustrated}
+            />
           ) : null}
           {!night && (
             <DayFires
