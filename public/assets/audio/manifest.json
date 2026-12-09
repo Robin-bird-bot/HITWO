@@ -1632,6 +1632,31 @@
    "bus": "sfx",
    "status": "made"
   },
+  "mg.note7": {
+   "files": [
+    "mg-note7"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "mg.note8": {
+   "files": [
+    "mg-note8"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "mg.birdDecoy": {
+   "files": [
+    "mg-birdDecoy-1",
+    "mg-birdDecoy-2",
+    "mg-birdDecoy-3",
+    "mg-birdDecoy-4",
+    "mg-birdDecoy-5"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
   "mg.sing.guitar1": {
    "files": [
     "mg-sing-guitar1"

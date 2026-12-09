@@ -298,12 +298,15 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `mg.hit` (2 versions) | Hook `hit`: hitting the target (a whack, a swat). | A punchy bonk. | Made |
 | `mg.miss` | Hook `miss`: missing (a whoosh through air). | A small swish. | Made |
 | `mg.bearUp` | Hook `bearUp`: the Sleeping Bear sits up. | A low grumble rising: the bear growl, slowed a little and faded in. From Pixabay (universfield), Pixabay Content License. | Made |
-| `mg.note1` | Hook `note`: Birdsong note 1 (one per color). | A whistled bird note, its own pitch (76 in MIDI), with a little slide. | Made |
-| `mg.note2` | Hook `note`: Birdsong note 2 (one per color). | A whistled bird note, its own pitch (79 in MIDI), with a little slide. | Made |
-| `mg.note3` | Hook `note`: Birdsong note 3 (one per color). | A whistled bird note, its own pitch (81 in MIDI), with a little slide. | Made |
-| `mg.note4` | Hook `note`: Birdsong note 4 (one per color). | A whistled bird note, its own pitch (84 in MIDI), with a little slide. | Made |
-| `mg.note5` | Hook `note`: Birdsong note 5 (one per color). | A whistled bird note, its own pitch (86 in MIDI), with a little slide. | Made |
-| `mg.note6` | Hook `note`: Birdsong note 6 (one per color). | A whistled bird note, its own pitch (88 in MIDI), with a little slide. | Made |
+| `mg.note1` | Hook `note`: Birdsong note 1 (one per color: orange). | A chirp from Wyatt's recordings, pitched to step 1 of a G major pentatonic ladder (57-minigame-changes.md, section 10.2). | Made |
+| `mg.note2` | Hook `note`: Birdsong note 2 (one per color: blue). | A chirp from Wyatt's recordings, pitched to step 2 of a G major pentatonic ladder (57-minigame-changes.md, section 10.2). | Made |
+| `mg.note3` | Hook `note`: Birdsong note 3 (one per color: yellow). | A chirp from Wyatt's recordings, pitched to step 3 of a G major pentatonic ladder (57-minigame-changes.md, section 10.2). | Made |
+| `mg.note4` | Hook `note`: Birdsong note 4 (one per color: purple). | A chirp from Wyatt's recordings, pitched to step 4 of a G major pentatonic ladder (57-minigame-changes.md, section 10.2). | Made |
+| `mg.note5` | Hook `note`: Birdsong note 5 (one per color: red). | A chirp from Wyatt's recordings, pitched to step 5 of a G major pentatonic ladder (57-minigame-changes.md, section 10.2). | Made |
+| `mg.note6` | Hook `note`: Birdsong note 6 (one per color: teal). | A chirp from Wyatt's recordings, pitched to step 6 of a G major pentatonic ladder (57-minigame-changes.md, section 10.2). | Made |
+| `mg.note7` | Hook `note`: Birdsong note 7 (one per color: pink). | A chirp from Wyatt's recordings, pitched to step 7 of a G major pentatonic ladder (57-minigame-changes.md, section 10.2). | Made |
+| `mg.note8` | Hook `note`: Birdsong note 8 (one per color: white). | A chirp from Wyatt's recordings, pitched to step 8 of a G major pentatonic ladder (57-minigame-changes.md, section 10.2). | Made |
+| `mg.birdDecoy` | **Birdsong:** another bird chirps between the song's notes, from Tier III (57-minigame-changes.md, section 10.3). | Five other birds' calls (warbles and buzzy calls) from Wyatt's recordings. | Made |
 | `mg.sing.guitar1` | Campfire Sing-Along: a hit by a hiker on acoustic guitar (lane × 2 + hits mod 2 + 1 = 1). | Acoustic guitar, D2 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
 | `mg.sing.guitar2` | Campfire Sing-Along: a hit by a hiker on acoustic guitar (lane × 2 + hits mod 2 + 1 = 2). | Acoustic guitar, E2 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
 | `mg.sing.guitar3` | Campfire Sing-Along: a hit by a hiker on acoustic guitar (lane × 2 + hits mod 2 + 1 = 3). | Acoustic guitar, F#2 (D major pentatonic), Wyatt's note, cropped, tuned and leveled, 1.6 s with a fade. | Made |
@@ -441,7 +444,7 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `traildle.key` (2 versions) | **Traildle:** typing a letter. | A typewriter-ish key tick. | Made |
 | `memory.match` | **Memory Puzzle:** two cards match. | A bright two-note chime. | Made |
 | `puzzle.snap` | **Picture Puzzle:** a piece snaps into place. | A satisfying cardboard snap. | Made |
-| `birdsong.phrase` | **Birdsong:** the bird sings the phrase to repeat (uses notes 1-6). | Uses the six `mg.note` sounds. | Made |
+| `birdsong.phrase` | **Birdsong:** the bird sings the phrase to repeat (uses notes 1-8). | Uses the eight `mg.note` sounds. | Made |
 
 ### Night events
 

@@ -251,6 +251,13 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 
 - **The ranger stations' sprites** (`public/assets/minigames/station/`, `57-minigame-changes.md`, section 2): `station-sprites.png` (200 × 36, one sheet in the GPS greens, 1 pixel a scene unit, a cell 8 × 8) and `station-sprites.json` (each sprite's `x`, `y`, `w`, `h` on the sheet), drawn by `docs/mockups/dec8/tools/station_sprites.py` (`station-sprites-preview.png` shows them at 6×). The furniture in 3/4 view (`locker`, `barrel`, `crate`, `footlocker`, and the 2-cell `desk`, `shelf`, `cot`), each with a `.torn` version; the boards (`floor.a`, `floor.b`), `floor.grime`, `floor.dust` and `floor.hole`; the walls (`wall`, `wall.face`, `wall.claw`, `wall.window` and `.broken`, `wall.map` and `.crooked`); `rug` and `rug.torn` (3 × 2 cells), `runner` (2 × 1); and what lies about (`papers`, `paws`, `splinters`, `chair`, `chair.over`, `lantern`, `lantern.over`, `claws`, `cobweb`, `books`, `stuffing`). Both stations use them: Abandoned torn up by the bears, Bountiful dusty. `src/minigames/station/art.ts` places them and `src/ui/minigames/station/stationSprites.ts` bakes the floor layer; until the sheet loads, the stations draw their old flat look. A real heavy bear step on boards is still needed (`station.bearStep` plays `foot.pawHard`'s files lower and louder for now).
 
+## Dec 8: Birdsong's chirps
+
+- **The notes and decoys** (`public/assets/audio/sfx/`, `57-minigame-changes.md`, section 10.2), Wyatt's own recordings of birds:
+  - `mg-note1`…`8` (`.ogg`, `.mp3`): one clear whistle from his third recording (at 15.65 s), pitched to a G major pentatonic ladder, lowest to highest (orange, blue, yellow, purple, red, teal, pink, white), about 0.24 s each. They replace the made-in-code `mg-note1`–`6`; `mg.note7` and `mg.note8` are new.
+  - `mg-birdDecoy-1`…`5`: other birds' calls (warbles and buzzy calls) from his other two recordings, for `mg.birdDecoy`.
+  - Cut by `make_chirps.py` (with `find_chirps.py`, which finds single chirps in a recording), in the Dec 8 update's `mockups/tools/`. The recordings themselves aren't in the repo.
+
 ## Still missing
 
 - **Bigger icon:** a hi-res mushroom.

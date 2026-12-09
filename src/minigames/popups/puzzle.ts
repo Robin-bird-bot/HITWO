@@ -9,7 +9,7 @@ import { extraLivesOf } from '../customMods';
 import { isDark, isWindy, targetsFor, type Mode } from '../findObject/logic';
 import { category, FOOD, item, prepNumber, res } from '../prepare';
 import { newSafari } from '../safari/logic';
-import { TIER_LABELS, type MinigameSettings, type Tier } from '../types';
+import { TIER_LABELS, TIERS, type MinigameSettings, type Tier } from '../types';
 import {
   countBar,
   FAIL_ENERGY,
@@ -1056,6 +1056,13 @@ export const SPOOKY_GHOST_POPUP: GamePopup = {
 // ── Birdsong (23-minigames-final.md, section 10) ───────────────────────────
 
 const BSG = MG.birdsong;
+/** "TIER III", "TIERS III AND IV", "TIERS III TO V": the tiers a line is for. */
+const tierSpan = (tiers: readonly Tier[]): string | undefined =>
+  tiers.length === 0
+    ? undefined
+    : tiers.length === 1
+      ? `TIER ${TIER_LABELS[tiers[0]!]}`
+      : `TIERS ${TIER_LABELS[tiers[0]!]} ${tiers.length === 2 ? 'AND' : 'TO'} ${TIER_LABELS[tiers.at(-1)!]}`;
 const songMode = (s: MinigameSettings) =>
   s.songs === 'grow' || s.songs === 'new' ? s.songs : tierIn(s) >= BSG.newFrom ? 'new' : 'grow';
 
@@ -1066,6 +1073,11 @@ export const BIRDSONG_POPUP: GamePopup = {
     ),
   rules: (s) => {
     const auto = s.songs !== 'grow' && s.songs !== 'new';
+    const tier = tierIn(s);
+    // Decoys (57-minigame-changes.md, section 10.3; 56-game-text.md, Part E).
+    const decoys = BSG.decoys[tier] > 0;
+    const notes = tier >= BSG.decoyNotesFrom;
+    const birdTiers = TIERS.filter((k) => BSG.decoys[k] > 0 && k < BSG.decoyNotesFrom);
     return rulesOf(
       songMode(s) === 'grow'
         ? line('Each song is the last one plus one more note.', auto ? 'TIERS I AND II' : undefined)
@@ -1074,6 +1086,16 @@ export const BIRDSONG_POPUP: GamePopup = {
             auto ? fromTier(BSG.newFrom as Tier) : undefined,
           ),
       line('After a wrong note, finish the song anyway.'),
+      decoys &&
+        (notes
+          ? line(
+              '**The bird sings extra notes** that don’t show. Only remember the notes you see.',
+              fromTier(BSG.decoyNotesFrom as Tier),
+            )
+          : line(
+              '**Other birds chirp too.** Only remember the notes you see.',
+              tierSpan(birdTiers),
+            )),
     );
   },
   controls: [

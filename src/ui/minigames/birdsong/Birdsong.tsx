@@ -10,17 +10,24 @@
  *   square per color, each with its shape. Tap them in order, or press 1
  *   to 8; the answer slots at the top fill as you go. A wrong note gets a
  *   red X under it, and the right color blinks.
+ * - **Chirps** (57-minigame-changes.md, section 10): a note's chirp plays
+ *   only when the count of chirps in this play goes up, so nothing plays
+ *   after the song; decoys chirp between notes from Tier III, and the bird
+ *   shows its singing frame on every chirp, real or not.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { birdsongBot } from '../../../minigames/birdsong/bot';
 import {
+  chirped,
   newBirdsong,
+  newChirps,
   notesNow,
   pick,
   result,
   singer,
+  singing,
   tick,
 } from '../../../minigames/birdsong/logic';
 import { slowerShare } from '../../../minigames/popups/common';
@@ -93,14 +100,20 @@ export function Birdsong({ settings, hikers, seed, onDone, still = false }: Puzz
   });
   useDemoBot(demo && running, game, birdsongBot, choose);
 
-  // Each note plays its tone as it lights up at the middle line.
+  // Each chirp plays as it comes: a note as it lights up at the middle line,
+  // a decoy between two. Only when the count goes up (a note leaving the
+  // screen doesn't play the last one again); a new play counts from 0.
   const notes = notesNow(game);
-  const litNotes = notes.filter((n) => n.lit && n.seen);
-  const lit = litNotes.length;
-  const litColor = litNotes.at(-1)?.color ?? 0;
+  const count = chirped(game);
+  const heard = useRef(0);
   useEffect(() => {
-    if (lit > 0 && !still) playSound('note', litColor + 1);
-  }, [lit, still, litColor]);
+    const fresh = still ? [] : newChirps(game, heard.current);
+    heard.current = count;
+    for (const c of fresh) {
+      if (c.color === null) mgSfx('mg.birdDecoy');
+      else playSound('note', c.color + 1);
+    }
+  }, [count, still, game]);
 
   const listening = game.phase === 'listen' || game.phase === 'handoff';
   const answering = game.phase === 'answer' || game.phase === 'after';
@@ -147,9 +160,7 @@ export function Birdsong({ settings, hikers, seed, onDone, still = false }: Puzz
             </svg>
             <img
               className={`${ui.sprite} ${styles.bird}`}
-              src={asset(
-                file(game.phase === 'listen' && lit % 2 === 1 ? 'bird-sing.png' : 'bird.png'),
-              )}
+              src={asset(file(singing(game) ? 'bird-sing.png' : 'bird.png'))}
               alt="A bird singing"
               draggable={false}
             />

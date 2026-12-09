@@ -5,7 +5,7 @@
  * so the demo can mute them all.
  *
  * - **Hooks:** `playSound('pop')` and the rest map to the shared `mg.` sounds;
- *   `tick` gets the seconds left (5 to 1) and `note` the Birdsong note (1 to 6).
+ *   `tick` gets the seconds left (5 to 1) and `note` the Birdsong note (1 to 8).
  * - **A game's own sounds:** `mgSfx('saw.stroke')`, and `useMgLoop` for the
  *   loops that play while their thing is on screen (`fly.buzz`, `bear.snore` …).
  * - **Shared moments:** `useClockTicks` (the last five seconds of a clock,
@@ -60,13 +60,14 @@ export function hookSound(sound: MinigameSound, n?: number): { id: string; versi
     case 'tick':
       return { id: 'mg.tick', version: Math.min(4, Math.max(0, 5 - Math.round(n ?? 5))) };
     case 'note':
-      return { id: `mg.note${Math.min(6, Math.max(1, Math.round(n ?? 1)))}` };
+      // Eight notes (57-minigame-changes.md, section 10.2): one for each of Tier V's colors.
+      return { id: `mg.note${Math.min(8, Math.max(1, Math.round(n ?? 1)))}` };
     default:
       return { id: `mg.${sound}` };
   }
 }
 
-/** Plays a minigame hook: `tick` with the seconds left, `note` with the note (1 to 6). */
+/** Plays a minigame hook: `tick` with the seconds left, `note` with the note (1 to 8). */
 export function playSound(sound: MinigameSound, n?: number): void {
   if (mutedBy > 0) return;
   for (const l of listeners) l(sound);

@@ -5421,6 +5421,19 @@ export const BALANCE = {
       handoffSec: 1.2,
       afterSec: 1.2,
       botRight: 0.92,
+      /**
+       * Decoys (57-minigame-changes.md, section 10.3): extra chirps a song by
+       * tier, between its notes (at most one in a gap, halfway between two
+       * notes' crossings), with no note on screen. From `decoyNotesFrom` they
+       * sound like real notes (a color in play, not the next note's); before
+       * it, like other birds (`mg.birdDecoy`). The bird shows its singing
+       * frame this long on every chirp, real or not. The chirps themselves
+       * (the sound files, cut by make_chirps.py) are about [0.24] s each.
+       * TODO(wyatt): decoys [0, 0, 1, 2, 2]; singing frame [0.25] s.
+       */
+      decoys: { 1: 0, 2: 0, 3: 1, 4: 2, 5: 2 } as Readonly<Record<MgTier, number>>,
+      decoyNotesFrom: 5,
+      singSec: 0.25,
     },
 
     /**
