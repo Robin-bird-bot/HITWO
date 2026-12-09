@@ -45,12 +45,11 @@ export function DeviceColorsCategory() {
   const isNew = useNewUnlocks(pass, UNLOCKS);
   const lockOf = (d: (typeof DEVICE_COLORS)[number]) =>
     d.unlock ? shopLock(pass, d.unlock, record) : null;
-  const anyLocked = DEVICE_COLORS.some(
-    (d) => !owns(pass, lookId('device', d.id)) && lockOf(d),
-  );
+  const anyLocked = DEVICE_COLORS.some((d) => !owns(pass, lookId('device', d.id)) && lockOf(d));
   return (
     <div className={looks.layout} data-category="devices">
-      <div className={looks.grid}>
+      {/* Seven colors with the unlockable ones (58, section 17): the grid scrolls. */}
+      <div className={looks.grid} data-scroll="">
         {DEVICE_COLORS.map((d) => {
           const id = lookId('device', d.id);
           return (
