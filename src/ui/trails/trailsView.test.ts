@@ -53,16 +53,17 @@ describe('the Skill Trails view', () => {
   it('a step with levels: its level, the next one and what it costs (26, section 5.1)', () => {
     let s = givePoints(toNight(trailGame([['wyatt', 'wyatt-scout']])), 0, 1);
     let sight = trailsView(s, hiker(s, 'wyatt'))[2]!.steps[0]!;
-    expect(sight).toMatchObject({ state: 'learned', level: 1, levels: 4 });
+    // Game Sight has 2 levels since Dec 9 (58, section 7).
+    expect(sight).toMatchObject({ state: 'learned', level: 1, levels: 2 });
     expect(sight.next?.cost).toBe(BALANCE.trails.cost.level);
     expect(sight.next?.step.text).toContain('50%');
     expect(sight.reason).toBeUndefined();
-    hiker(s, 'wyatt').trails!.levels = { 'wyatt-scout-t1': 4 };
+    hiker(s, 'wyatt').trails!.levels = { 'wyatt-scout-t1': 2 };
     s = givePoints(s, 0, 1);
     sight = trailsView(s, hiker(s, 'wyatt'))[2]!.steps[0]!;
-    expect(sight.level).toBe(4);
+    expect(sight.level).toBe(2);
     expect(sight.next).toBeUndefined();
-    expect(sight.step.text).toContain('every minigame challenge');
+    expect(sight.step.text).toContain('a 50% chance');
   });
 
   it('marks the parts of an upgrade that changed', () => {

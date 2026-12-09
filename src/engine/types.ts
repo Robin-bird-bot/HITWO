@@ -169,6 +169,13 @@ export interface Tile {
     tier?: number;
     /** Marked safe by Nose for Trouble (42-phase-12e.md, section 20): moving here can cost less. */
     nose?: true;
+    /**
+     * Learned by Wywee's Seeker (58-hikers-unlocks-and-crafters.md, section
+     * 5): `has` is a challenge (`!`, with its Tier from Seeker's level 2) or
+     * none (`–`). It shows until the card is revealed or the party leaves
+     * the tile behind.
+     */
+    seeker?: true;
   };
   /**
    * Marked safe by Nose for Trouble, kept when the smog forgot the scan that

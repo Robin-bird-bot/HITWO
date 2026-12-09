@@ -17,7 +17,7 @@ import type {
   NightGuard,
   QueryContext,
 } from '../../engine/effects';
-import { PHASES, type Hiker } from '../../engine/types';
+import type { Hiker } from '../../engine/types';
 import { CARDS } from '../challenges';
 import { CONDITIONS } from '../conditions';
 import { atLv, craftPath, luckFrom, merge, others, type StepEffect } from './effects';
@@ -26,10 +26,6 @@ import { stepLevelOf } from './treeKit';
 const M = BALANCE.trails.madeline;
 const BEN = BALANCE.trails.ben;
 const C = BALANCE.trails.coco;
-
-/** A count of phases since the hike began, for "every 2 phases". */
-const phaseNo = (ctx: QueryContext) =>
-  ctx.state.day * PHASES.length + PHASES.indexOf(ctx.state.phase);
 
 const hikerById = (ctx: QueryContext, id: string | undefined): Hiker | undefined =>
   ctx.state.hikers.find((h) => h.id === id);
@@ -42,49 +38,45 @@ const anotherTurn = (ctx: EffectContext, h: Hiker, cause: string) => ctx.refundA
 const THERAPIST = 'madeline-support-t1';
 const THERAPIST_II = 'madeline-support-t2';
 const THERAPIST_III = 'madeline-support-t3';
-/** When Therapist was last used, as a phase count (Therapist III: every 2 phases). */
-const THERAPY_MEMO = 'therapy';
+const THERAPY_NAMES = ['', 'Therapist', 'Therapist II', 'Therapist III'] as const;
+
+/** Therapist's chance: Therapist's level, raised (never lowered) by Therapist II's levels 2 and 3. */
+function therapyChance(ctx: QueryContext): number {
+  const one = atLv(ctx, THERAPIST, M.therapist.chance);
+  const two = stepLevelOf(ctx.self, THERAPIST_II);
+  if (two < 2) return one;
+  const raised = M.therapistII.chance;
+  return Math.max(one, raised[Math.min(two - 1, raised.length) - 1] ?? one);
+}
 
 /**
- * Therapist: everyone on her tile gains Morale for hers. II: a chance it also
- * shortens their bad conditions; III: every 2 phases, and (level 2) Happy.
+ * Therapist (58-hikers-unlocks-and-crafters.md, section 6): each phase, each
+ * hiker on her tile, her too, rolls once at her chance. A hit keeps them from
+ * losing Morale to their Morale type, and does everything else she has
+ * learned: II's Morale (and Inspired from its level 4), III's shorter bad
+ * conditions (not Bleeding; weather and stacking ones have no time to take).
  */
-function therapist(label: string, tier: 1 | 2 | 3): AbilityDef {
-  const cost = (ctx: QueryContext) => atLv(ctx, THERAPIST, M.therapist.morale);
+function therapist(tier: 1 | 2 | 3): Hooks {
+  const label = THERAPY_NAMES[tier];
   return {
-    id: 'therapy',
-    label,
-    limit: tier === 3 ? { per: 'phase', uses: 1 } : { per: 'day', uses: 1 },
-    validate(ctx) {
-      if (tier === 3) {
-        const last = ctx.memo(ctx.self, THERAPY_MEMO);
-        if (last !== undefined && phaseNo(ctx) - last < M.therapistIII.everyPhases) {
-          return `${label} is ready again next phase.`;
+    onMoraleTypeCheck: (e, ctx) => {
+      const target = hikerById(ctx, e.targetId);
+      if (!target || !ctx.roll(therapyChance(ctx))) return false;
+      if (tier >= 2) {
+        ctx.changeStat(target, 'morale', M.therapistII.morale, label);
+        if (stepLevelOf(ctx.self, THERAPIST_II) >= M.therapistII.inspiredFrom) {
+          ctx.addCondition(target, 'inspired', M.therapistII.inspiredPhases, 'phases', label);
         }
       }
-      const morale = cost(ctx);
-      return ctx.self.stats.morale < morale ? `Needs ${morale} Morale.` : undefined;
-    },
-    apply(ctx) {
-      ctx.setMemo(ctx.self, THERAPY_MEMO, phaseNo(ctx));
-      ctx.changeStat(ctx.self, 'morale', -cost(ctx), label);
-      const here = ctx.hikersOnTile(ctx.self.tileId);
-      const gain = atLv(ctx, THERAPIST, M.therapist.gain);
-      const happy = tier === 3 && stepLevelOf(ctx.self, THERAPIST_III) >= 2;
-      for (const h of here) {
-        ctx.changeStat(h, 'morale', gain, label);
-        if (happy) ctx.addCondition(h, 'happy', M.therapistIII.happyPhases, 'phases', label);
-      }
-      if (tier < 2) return;
-      const chance = atLv(ctx, THERAPIST_II, M.therapistII.chance);
-      if (chance < 1 && !ctx.roll(chance)) return;
-      // Every bad condition loses 1 of its own unit: a phase, or a day (Claude's call).
-      for (const h of here) {
-        for (const c of [...h.conditions]) {
+      if (tier >= 3) {
+        const by = atLv(ctx, THERAPIST_III, M.therapistIII.phases);
+        for (const c of [...target.conditions]) {
           if (CONDITIONS[c.id]?.kind !== 'negative' || c.unit === 'weather') continue;
-          ctx.shortenCondition(h, c.id, 1, label);
+          if (c.id === 'bleeding') continue;
+          ctx.shortenCondition(target, c.id, by, label, true);
         }
       }
+      return true;
     },
   };
 }
@@ -366,9 +358,9 @@ function mouser(tier: 1 | 2 | 3 | 4): Hooks {
 
 export const STEP_EFFECTS_DEC5_C: Readonly<Record<string, StepEffect>> = {
   // Madeline
-  [THERAPIST]: { ability: therapist('Therapist', 1) },
-  [THERAPIST_II]: { ability: therapist('Therapist II', 2) },
-  [THERAPIST_III]: { ability: therapist('Therapist III', 3) },
+  [THERAPIST]: { hooks: therapist(1) },
+  [THERAPIST_II]: { hooks: therapist(2) },
+  [THERAPIST_III]: { hooks: therapist(3) },
   [PSYCH]: { ability: psychologist('Psychologist', 1) },
   [PSYCH_II]: { ability: psychologist('Psychologist II', 2) },
   [PSYCH_III]: { ability: psychologist('Psychologist III', 3) },

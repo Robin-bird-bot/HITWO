@@ -961,7 +961,8 @@ describe('Mindy, Wywee and Graduate Mom, playable (55, section 26)', () => {
   it('their paths, classes, morale types and difficulty; no slots, no kit', () => {
     for (const [id, classes, moraleType, difficulty] of [
       ['mindy', ['leader', 'smith', 'support'], 'ambivert', MI.difficulty],
-      ['wywee', ['trekker', 'controller'], 'energetic', WY.difficulty],
+      // Scout since Dec 9 (58, section 5).
+      ['wywee', ['trekker', 'controller', 'scout'], 'energetic', WY.difficulty],
       ['graduateMom', ['academic', 'moneymaker', 'packer'], 'homebody', GM.difficulty],
     ] as const) {
       const r = ROSTER_BY_ID.get(id)!;
@@ -983,7 +984,10 @@ describe('Mindy, Wywee and Graduate Mom, playable (55, section 26)', () => {
       ['wywee', "## Wywee's paths"],
       ['graduateMom', "## Graduate Mom's paths"],
     ] as const) {
-      const steps = trees(id).trees.flatMap((t) => t.steps);
+      // Wywee's Scout tree came on Dec 9 (58, section 5): it isn't in this doc.
+      const steps = trees(id)
+        .trees.filter((t) => t.id !== 'wywee-scout')
+        .flatMap((t) => t.steps);
       expect(docRows(heading, id)).toEqual(steps.map((s) => [s.name, `Tier ${s.tier}`]));
       for (const s of steps) expect(STEPS.get(s.id)?.owners).toEqual([id]);
     }
@@ -1009,6 +1013,10 @@ describe('Mindy, Wywee and Graduate Mom, playable (55, section 26)', () => {
       ['wywee-controller-t2', 'new', 'usable', undefined],
       ['wywee-controller-t3', 'new', 'passive', undefined],
       ['wywee-controller-t4', 'new', 'passive', undefined],
+      ['wywee-scout-t1', 'new', 'passive', undefined],
+      ['wywee-scout-t2', 'upgrade', 'passive', 'wywee-scout-t1'],
+      ['wywee-scout-t3', 'new', 'usable', undefined],
+      ['wywee-scout-t4', 'upgrade', 'usable', 'wywee-scout-t3'],
     ]);
     expect(kinds('graduateMom')).toEqual([
       ['graduateMom-academic-t1', 'new', 'toggle', undefined],
@@ -1072,7 +1080,8 @@ describe('Mindy, Wywee and Graduate Mom, playable (55, section 26)', () => {
     const group = 'Trooper covers the whole group on a Move All he’s in.';
     const dictated =
       'another hiker on Wywee’s tile draws 2 more cards when they scavenge, or reveals 2 more when they craft, this phase.';
-    expect(wordsOf('wywee')).toEqual([
+    // The Scout tree's words (Dec 9) are in treeChanges.test.ts.
+    expect(wordsOf('wywee').filter((w) => !/^(Hike and Seek|Seeker)/.test(w))).toEqual([
       'Trooper 1: Wywee pays no extra costs for special lines.',
       `Trooper 2: ${trooper}`,
       `Trooper II 1: ${trooper} At 10 or more Morale, ${bad}.`,

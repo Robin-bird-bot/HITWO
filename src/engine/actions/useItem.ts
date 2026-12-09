@@ -612,8 +612,8 @@ export function applyUse(state: GameState, action: UseAction): void {
     });
   } else {
     loseUses(state, user, item, 1, '');
-    // German Efficiency: using a tool gives something back.
-    if (def.type === 'tool') fireToolUse(state, user, item.itemId);
+    // German Efficiency, Recycler: using a tool gives something back (more on its last use).
+    if (def.type === 'tool') fireToolUse(state, user, item.itemId, item.usesLeft === 0);
   }
   // Amazin' and Uber Treats: once the app's use is taken, so its last use frees its slot.
   if (use.delivery) {

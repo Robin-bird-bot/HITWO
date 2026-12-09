@@ -10,7 +10,8 @@
  */
 import { BALANCE } from '../config/balance';
 import { MORALE_TYPES } from '../content/moraleTypes';
-import { tally } from './effects';
+import { moraleTypeKeeper, tally } from './effects';
+import { pushEvent } from './log';
 import { hikersOnTile } from './map';
 import { changeStat } from './stats';
 import type { GameState, Hiker } from './types';
@@ -56,11 +57,26 @@ export function moraleForecast(state: GameState, h: Hiker): MoraleForecast {
   return moraleNow(state, h);
 }
 
-/** The end of a phase: every active hiker's type gives its +1 or −1 ("Finn +1 Morale (Extrovert)."). */
+/**
+ * The end of a phase: every active hiker's type gives its +1 or −1 ("Finn +1
+ * Morale (Extrovert)."). Someone on their tile may keep them from the −1
+ * (Therapist): asked for every active hiker, every phase, before it.
+ */
 export function checkMoraleTypes(state: GameState): void {
   for (const h of state.hikers) {
+    const keeper = moraleTypeKeeper(state, h);
     const delta = moraleNow(state, h);
     if (!delta || !h.moraleType) continue;
-    changeStat(state, h, 'morale', delta * M.change, MORALE_TYPES[h.moraleType].name);
+    const type = MORALE_TYPES[h.moraleType].name;
+    if (delta < 0 && keeper) {
+      pushEvent(state, {
+        kind: 'trait',
+        hikerId: keeper.hikerId,
+        trait: keeper.name,
+        text: `${h.name} lost no Morale (${type}).`,
+      });
+      continue;
+    }
+    changeStat(state, h, 'morale', delta * M.change, type);
   }
 }

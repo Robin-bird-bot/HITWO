@@ -19,7 +19,14 @@ import { pushEvent } from './log';
 import { tileNodeTypes } from './map';
 import { pick, shuffle } from './rng';
 import { addInjury, changeStat, clampToCaps, shiftStat } from './stats';
-import type { ConditionInstance, ConditionUnit, GameState, Hiker, NodeType } from './types';
+import {
+  PHASES,
+  type ConditionInstance,
+  type ConditionUnit,
+  type GameState,
+  type Hiker,
+  type NodeType,
+} from './types';
 
 /** Phases in a unit, to compare times across units (a day is 3 phases; weather lasts longest). */
 const PHASES_PER: Record<ConditionUnit, number> = { phases: 1, days: 3, nights: 3, weather: 1e6 };
@@ -281,6 +288,11 @@ function runOut(state: GameState, hiker: Hiker, c: ConditionInstance): void {
  * or phases for a phase-based one). Down to 0, it runs out as usual.
  * Stacking and weather conditions have no time to shorten.
  * TODO(wyatt): shortened to 0 counts as running out, so Bleeding still gives its injury.
+ *
+ * `inPhases` (Therapist III; 58-hikers-unlocks-and-crafters.md, section 6):
+ * `by` is phases, whatever its unit. One counted in days or nights is
+ * counted in phases from then: the phases left until the day ticks that
+ * would have ended it (this one's end counts, as a phase condition's does).
  */
 export function shortenCondition(
   state: GameState,
@@ -288,9 +300,14 @@ export function shortenCondition(
   id: string,
   by: number,
   cause: string,
+  inPhases = false,
 ): void {
   const c = hiker.conditions.find((x) => x.id === id);
   if (!c || c.unit === 'weather') return;
+  if (inPhases && c.unit !== 'phases') {
+    c.remaining = c.remaining * PHASES_PER[c.unit] - PHASES.indexOf(state.phase);
+    c.unit = 'phases';
+  }
   c.remaining -= by;
   delete c.fresh;
   pushEvent(state, {

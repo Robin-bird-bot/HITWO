@@ -2143,13 +2143,6 @@ export const BALANCE = {
      * onto one, however they move (Claude's reading).
      */
     justAroundTheNextCorner: { steps: 2, morale: 1, luck: 1 },
-    /** Prepper: challenges revealed at the start of each biome, at its levels; level 3 adds opportunities. */
-    prepper: {
-      challenges: [1, 2, 2] as readonly number[],
-      opportunities: [0, 0, 1] as readonly number[],
-    },
-    /** Prepper II: the chance a challenge Wink reveals drops a tier, at its levels. */
-    prepperII: { lower: [0.5, 1] as readonly number[] },
     /** Rain Lover: Luck and cards in weather, at its levels 1–3. */
     rainLover: {
       luck: [1, 2, 2] as readonly number[],
@@ -2177,13 +2170,16 @@ export const BALANCE = {
       uses: [1, 1, 2] as readonly number[],
     },
     /**
-     * Game Sight (26, section 5.3): each phase's chance to reveal a minigame
-     * challenge at Game Sight's levels 1–4, and the reach in tiles (Game
-     * Sight; Game Sight II at its levels 1–2). TODO(wyatt): [25%], [50%], [75%].
+     * Game Sight (58-hikers-unlocks-and-crafters.md, section 7): each phase's
+     * chance to reveal a minigame challenge, at Game Sight's levels 1–2, then
+     * Game Sight III's levels 1–2 (`chanceIII`), and the reach in tiles (Game
+     * Sight; Game Sight II at its levels 1–2). TODO(wyatt): 58 §24, 25/50%,
+     * 2/3 tiles, 75/100%.
      */
     gameSight: {
-      chance: [0.25, 0.5, 0.75, 1] as readonly number[],
+      chance: [0.25, 0.5] as readonly number[],
       reach: [1, 2, 3] as readonly number[],
+      chanceIII: [0.75, 1] as readonly number[],
     },
     // ── Cody ──
     /** Alpha Dog: Appetite off a Move All onto a challenge, at its levels. */
@@ -2329,19 +2325,19 @@ export const BALANCE = {
     pillowIII: { phases: 1 },
     /**
      * Erin and Catie. Artist: +[1] / +[2] flips; II: +[1] / +[2] Quality; III:
-     * [20%] / [30%] for a card a tier higher (was 10%). Erin's Chatter:
-     * [25/50/75]% less likely to be hit tonight (Wyatt: at most 75%), on her
-     * tile, then [1] and [2] tiles away; II: she gains [1] more; Instructor:
-     * [4/3/2] Morale.
+     * [20%] / [30%] for a card a tier higher (was 10%).
      */
     artist: { flips: [1, 2] as readonly number[] },
     artistII: { quality: [1, 2] as readonly number[] },
     artistIII: { higher: [0.2, 0.3] as readonly number[] },
-    chatter: {
-      shield: [0.25, 0.5, 0.75] as readonly number[],
-      reach: [0, 1, 2] as readonly number[],
-    },
-    chatterII: { extra: 1 },
+    /**
+     * Erin's Support path (58-hikers-unlocks-and-crafters.md, section 9).
+     * Recycler: resources back each time she uses a tool, and more on a
+     * tool's last use (level 2); Recycler II on, at its level 2: more again.
+     * TODO(wyatt): 58 §24, 1 a use, +1 on a last use, +1 when on.
+     */
+    recycler: { resources: 1, lastUse: 1, onMore: 1 },
+    /** Instructor: the Morale it costs at its levels 1–3, once a day. TODO(wyatt): 58 §24, 4/3/2. */
     instructor: { morale: [4, 3, 2] as readonly number[] },
     /**
      * Anni. Wine Expert: [25/50/75]% for a food card to be a drink; II: +[1]
@@ -2549,19 +2545,30 @@ export const BALANCE = {
     // ── Madeline (48-hikers-games-and-gallery.md, section 4). TODO(wyatt): every number. ──
     madeline: {
       /**
-       * Therapist: once a day, this much Morale (at its levels 1–3) for
-       * everyone on her tile, her too, to gain `gain`. Wyatt's "3 / 2 Morale:
-       * +1 Morale / +1 more" read as three levels (Claude's call).
+       * Therapist (58-hikers-unlocks-and-crafters.md, section 6): each phase,
+       * each hiker on her tile, her too, has this chance (at its levels 1–4)
+       * not to lose Morale to their Morale type. One roll a hiker a phase
+       * does everything she has learned. TODO(wyatt): 58 §24, 15/25/35/45%.
        */
-      therapist: { morale: [3, 2, 2] as readonly number[], gain: [1, 1, 2] as readonly number[] },
+      therapist: { chance: [0.15, 0.25, 0.35, 0.45] as readonly number[] },
       /**
-       * Therapist II: the chance it also shortens every bad condition on her
-       * tile by 1. A condition counted in days or nights loses a day
-       * (Claude's call: there's no part of a day to take off).
+       * Therapist II: a hit gives this much Morale; its levels 2 and 3 raise
+       * the chance to these (never lowering it); from `inspiredFrom`, a hit
+       * makes them Inspired for `inspiredPhases`. TODO(wyatt): 58 §24, +1
+       * Morale, 55/65%, Inspired [1] phase.
        */
-      therapistII: { chance: [0.35, 0.5, 0.75, 1] as readonly number[] },
-      /** Therapist III: used once every this many phases; level 2 makes them Happy this many phases (Claude's call: 1). */
-      therapistIII: { everyPhases: 2, happyPhases: 1 },
+      therapistII: {
+        morale: 1,
+        chance: [0.55, 0.65] as readonly number[],
+        inspiredFrom: 4,
+        inspiredPhases: 1,
+      },
+      /**
+       * Therapist III: a hit takes this many phases (at its levels 1–2) off
+       * each bad condition on them but Bleeding. TODO(wyatt): 58 §24, 1/2
+       * phases; a condition counted in days counts in phases from then.
+       */
+      therapistIII: { phases: [1, 2] as readonly number[] },
       /** Psychologist: once a day, this much Energy and her action: this much XP for each hiker on her tile. */
       psychologist: { energy: 3, xp: [2, 3, 4] as readonly number[] },
       /** Psychologist II: its Energy at levels 1–3; from `freeFrom` it doesn't use her action. */
@@ -2777,7 +2784,7 @@ export const BALANCE = {
     },
     /**
      * Wywee (55, section 29): Trekker (Trooper, Super Trooper) and Controller
-     * (Dictator, LAH!).
+     * (Dictator, LAH!); Scout (Hike and Seek, Seeker) from 58, section 5.
      */
     wywee: {
       /** TODO(wyatt): 55 §26, his difficulty, kept at [2] for now. Never shown in the game. */
@@ -2805,6 +2812,14 @@ export const BALANCE = {
       },
       /** LAH!: its Appetite by level, and its uses a phase. TODO(wyatt): 55 §33, [3, 2, 1] and [1, 2]. */
       lah: { appetite: [3, 2, 1] as readonly number[], uses: [1, 2] as readonly number[] },
+      /**
+       * Hike and Seek (58-hikers-unlocks-and-crafters.md, section 5): what
+       * slipping away from the others gives him, at its level 2 (Energy) and
+       * level 3 (Appetite too). TODO(wyatt): 58 §24, +1 Energy, +1 Appetite.
+       */
+      hikeAndSeek: { energy: 1, appetite: 1 },
+      /** Seeker: once a day, then (level 3) once a phase. TODO(wyatt): 58 §24, a day → a phase. */
+      seeker: { per: ['day', 'day', 'phase'] as readonly ('day' | 'phase')[] },
     },
     /**
      * Graduate Mom (55, section 30): Academic (Academic Weapon), Moneymaker

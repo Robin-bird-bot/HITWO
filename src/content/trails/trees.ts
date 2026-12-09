@@ -51,7 +51,7 @@ const gdogCrafter = step('gdog-crafter');
 const gdogTailor = step('gdog-tailor');
 const winkLeader = step('wink-leader');
 const winkSmith = step('wink-smith');
-const winkPacker = step('wink-packer');
+const winkArchitect = step('wink-architect');
 const wyattNaturalist = step('wyatt-naturalist');
 const wyattDaredevil = step('wyatt-daredevil');
 const wyattScout = step('wyatt-scout');
@@ -190,12 +190,26 @@ const rainXp = (l: number) =>
 
 const RC = B.ruleChanger;
 const MM = B.minigameMaster;
-const GS = B.gameSight;
 const SWITCH = 'Switch a revealed minigame challenge next to Wyatt';
 const masterOn = (energy: number, uses: string) =>
   `The next minigame challenge Wyatt lands on is passed without playing, for ${energy} Energy from Wyatt. Then this turns off. ${uses} per section.`;
-const sight = (chance: string) =>
-  `At the start of each phase, each minigame challenge next to Wyatt has ${chance} to be revealed.`;
+
+// ── Wyatt: Game Sight (58-hikers-unlocks-and-crafters.md, section 7) ──
+const GS = B.gameSight;
+/** How far Game Sight reaches with Game Sight II at this level (0: not learned). */
+const sightReach = (two: number) => GS.reach[Math.min(Math.max(two, 0), GS.reach.length - 1)] ?? 1;
+const sightWhere = (reach: number) =>
+  reach > 1 ? `up to ${reach} tiles from Wyatt` : 'next to Wyatt';
+const sight = (chance: number, reach: number) =>
+  chance >= 1
+    ? `Each phase, every minigame challenge ${sightWhere(reach)} is revealed.`
+    : `Each phase, a ${pct(chance)} chance each minigame challenge ${sightWhere(reach)} is revealed.`;
+/** Game Sight II at a level: Game Sight's chance at the level Wyatt has it. */
+const sightII = (l: number) =>
+  fromLevel('wyatt-scout-t1', (one) => sight(at(GS.chance, one), sightReach(l)));
+/** Game Sight III at a level: Game Sight II's reach at the level Wyatt has it. */
+const sightIII = (l: number) =>
+  fromLevel('wyatt-scout-t2', (two) => sight(at(GS.chanceIII, l), sightReach(two)));
 /** Rule Changer at a level: a random switch, then pick 1 of 2, then 1 of 4. */
 const switchText = (l: number) =>
   at(RC.picks, l) > 1
@@ -313,7 +327,6 @@ const JA = B.justAroundTheNextCorner;
 const justAround = `+${JA.morale} Morale when Grandpa Wink moves onto a tile ${JA.steps} or fewer steps from the checkpoint.`;
 const justAroundAll = `Every hiker who moves onto one gains +${JA.morale} Morale too.`;
 const justAroundLuck = `+${JA.luck} Luck while he’s on one.`;
-const prepperTop = `At the start of each biome, ${at(B.prepper.challenges, 3)} random challenges and ${at(B.prepper.opportunities, 3)} opportunity in it are revealed.`;
 const alphaText = (l: number) =>
   `Cody’s Move All onto a tile with a challenge costs ${at(B.alphaDog.discount, l)} less Appetite. The saving shows after the move.`;
 const alphaSkip = (l: number) =>
@@ -492,19 +505,26 @@ function artistPath(make: ReturnType<typeof step>, who: string): [TrailStep, Tra
   });
   return [a, b, c];
 }
-const CHATTER = [
-  '',
-  `While Erin sits by the fire, hikers on her tile are ${pct(at(B.chatter.shield, 1))} less likely to be hit by tonight’s night event.`,
-  `While Erin sits by the fire, hikers on her tile and the tiles next to it are ${pct(at(B.chatter.shield, 2))} less likely to be hit by tonight’s night event.`,
-  `While Erin sits by the fire, hikers up to ${at(B.chatter.reach, 3)} tiles away are ${pct(at(B.chatter.shield, 3))} less likely to be hit by tonight’s night event.`,
-];
-const CHATTER_II = [
-  '',
-  'When Erin gains Morale by the fire, every hiker on her tile gains it too.',
-  `When Erin gains Morale by the fire, she gains ${B.chatterII.extra} more, and every hiker on her tile gains it too.`,
-];
+// ── Erin: Support (58-hikers-unlocks-and-crafters.md, section 9) ──
+const RCY = B.recycler;
+const more = (n: number) => (n === 1 ? 'one more' : `${n} more`);
+const RECYCLE = `When Erin uses a tool, she gets ${RCY.resources === 1 ? 'a random resource' : `${RCY.resources} random resources`} back.`;
+const LAST_USE = `A tool’s last use gives ${more(RCY.lastUse)}.`;
+const recycler = (l: number) => (l >= 2 ? `${RECYCLE} ${LAST_USE}` : RECYCLE);
+const RECIPE_ONLY = 'Recycler gives only resources from the tool’s Tier I recipe';
+const ON_MORE = `and ${more(RCY.onMore)}`;
+/** Recycler II, on and off: Recycler at the level Erin has it, then the switch. */
+const recyclerOn = (l: number) =>
+  fromLevel(
+    'erin-support-t1',
+    (one) => `${recycler(one)} ${RECIPE_ONLY}${l >= 2 ? `, ${ON_MORE}` : ''}.`,
+  );
+const recyclerOff = fromLevel(
+  'erin-support-t1',
+  (one) => `${recycler(one)} Recycler gives any resource.`,
+);
 const instructorText = (l: number) =>
-  `For ${at(B.instructor.morale, l)} Morale, a hiker on Erin’s tile gets another action this phase.`;
+  `Once a day, for ${at(B.instructor.morale, l)} Morale, another hiker gets another action.`;
 
 const wineText = (l: number) =>
   `Each food card in Anni’s crafting deal has a ${pct(at(B.wineExpert.chance, l))} chance to be a drink of the same tier.`;
@@ -1000,46 +1020,16 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         'smith',
         crafts(winkSmith, 'Wink', 'tools', ['Artisan Smith', 'Experienced Smith', 'Master Smith']),
       ),
-      tree('wink-packer', 'packer', [
-        winkPacker(1, 'Prepper', {
-          step: 'new',
-          kind: 'passive',
-          text: `At the start of each biome, ${at(B.prepper.challenges, 1)} random challenge in it is revealed.`,
-          levels: [
-            lv(
-              `At the start of each biome, ${at(B.prepper.challenges, 2)} random challenges in it are revealed.`,
-              `${at(B.prepper.challenges, 2)} random challenges`,
-            ),
-            lv(
-              `At the start of each biome, ${at(B.prepper.challenges, 3)} random challenges and ${at(B.prepper.opportunities, 3)} opportunity in it are revealed.`,
-              `${at(B.prepper.opportunities, 3)} opportunity`,
-            ),
-          ],
-        }),
-        winkPacker(2, 'Tinkerer', {
-          step: 'new',
-          kind: 'grant',
-          text: 'Wink learns 1 random Tier I tool blueprint he doesn’t know. Press again for another, until he knows them all.',
-          levels: Array.from({ length: 15 }, () =>
-            lv('Wink learns 1 more random Tier I tool blueprint he doesn’t know.'),
-          ),
-        }),
-        winkPacker(3, 'Prepper II', {
-          step: 'upgrade',
-          kind: 'passive',
-          upgrades: 'wink-packer-t1',
-          text: `${prepperTop} Each challenge Wink reveals, however he reveals it, has a ${pct(at(B.prepperII.lower, 1))} chance to drop a tier, never below I.`,
-          changed: [
-            `Each challenge Wink reveals, however he reveals it, has a ${pct(at(B.prepperII.lower, 1))} chance to drop a tier, never below I.`,
-          ],
-          levels: [
-            lv(
-              `${prepperTop} Each challenge Wink reveals, however he reveals it, drops a tier, never below I.`,
-              'drops a tier',
-            ),
-          ],
-        }),
-      ]),
+      // Dec 9 (58, section 8): the shelter path Erin has, in place of Packer.
+      tree(
+        'wink-architect',
+        'architect',
+        crafts(winkArchitect, 'Wink', 'shelters', [
+          'Artisan Architect',
+          'Experienced Architect',
+          'Master Architect',
+        ]),
+      ),
     ],
   },
   {
@@ -1136,47 +1126,24 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         wyattScout(1, 'Game Sight', {
           step: 'new',
           kind: 'passive',
-          text: sight(`a ${pct(GS.chance[0]!)} chance`),
-          levels: [
-            {
-              text: sight(`a ${pct(GS.chance[1]!)} chance`),
-              changed: [pct(GS.chance[1]!)],
-            },
-            {
-              text: sight(`a ${pct(GS.chance[2]!)} chance`),
-              changed: [pct(GS.chance[2]!)],
-            },
-            {
-              text: 'At the start of each phase, every minigame challenge next to Wyatt is revealed.',
-              changed: ['every minigame challenge next to Wyatt is revealed'],
-            },
-          ],
+          text: sight(at(GS.chance, 1), sightReach(0)),
+          levels: [lv(sight(at(GS.chance, 2), sightReach(0)), pct(at(GS.chance, 2)))],
         }),
         wyattScout(2, 'Game Sight II', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'wyatt-scout-t1',
-          text: `At the start of each phase, every minigame challenge up to ${GS.reach[1]} tiles from Wyatt is revealed.`,
-          changed: [`up to ${GS.reach[1]} tiles from Wyatt`],
-          levels: [
-            {
-              text: `At the start of each phase, every minigame challenge up to ${GS.reach[2]} tiles from Wyatt is revealed.`,
-              changed: [`${GS.reach[2]} tiles`],
-            },
-          ],
+          text: sightII(1),
+          changed: [sightWhere(sightReach(1))],
+          levels: [lv(sightII(2), `${sightReach(2)} tiles`)],
         }),
         wyattScout(3, 'Game Sight III', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'wyatt-scout-t2',
-          text: `At the start of each phase, every minigame challenge up to ${GS.reach[2]} tiles from Wyatt is revealed, and every cost card too.`,
-          changed: ['and every cost card too'],
-          levels: [
-            {
-              text: `At the start of each phase, every minigame challenge up to ${GS.reach[2]} tiles from Wyatt is revealed, and every cost card and opportunity too.`,
-              changed: ['and opportunity'],
-            },
-          ],
+          text: sightIII(1),
+          changed: [`${pct(at(GS.chanceIII, 1))} chance`],
+          levels: [lv(sightIII(2), 'every minigame challenge')],
         }),
       ]),
     ],
@@ -2071,26 +2038,20 @@ export const HIKER_TREES: readonly HikerTrees[] = [
       ),
       tree('erin-crafter', 'crafter', artistPath(erinCrafter, 'Erin')),
       tree('erin-support', 'support', [
-        erinSupport(1, 'Chatter', {
+        erinSupport(1, 'Recycler', {
           step: 'new',
           kind: 'passive',
-          text: CHATTER[1]!,
-          levels: [
-            {
-              text: CHATTER[2]!,
-              changed: [pct(at(B.chatter.shield, 2)), 'and the tiles next to it'],
-            },
-            {
-              text: CHATTER[3]!,
-              changed: [pct(at(B.chatter.shield, 3)), `up to ${at(B.chatter.reach, 3)} tiles away`],
-            },
-          ],
+          text: recycler(1),
+          levels: [lv(recycler(2), LAST_USE)],
         }),
-        erinSupport(2, 'Chatter II', {
-          step: 'new',
-          kind: 'passive',
-          text: CHATTER_II[1]!,
-          levels: [lv(CHATTER_II[2]!, `${B.chatterII.extra} more`)],
+        erinSupport(2, 'Recycler II', {
+          step: 'upgrade',
+          kind: 'toggle',
+          upgrades: 'erin-support-t1',
+          on: recyclerOn(1),
+          off: recyclerOff,
+          changed: [RECIPE_ONLY, 'any resource'],
+          levels: [lvt(recyclerOn(2), recyclerOff, ON_MORE)],
         }),
         erinSupport(3, 'Instructor', {
           step: 'new',

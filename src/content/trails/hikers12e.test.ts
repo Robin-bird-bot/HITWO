@@ -68,7 +68,10 @@ describe('every new step, written out (section 11 and 20)', () => {
     expect(STEPS.get('wink-smith-t1')?.step.text).toBe(
       'Wink can craft Tier II tools at Quality 2 or less.',
     );
-    expect(STEPS.has('wink-architect-t1')).toBe(false);
+    // Since Dec 9 (58, section 8) Wink has Erin's shelter path again, in place of Packer.
+    expect(STEPS.get('wink-architect-t1')?.step.text).toBe(
+      'Wink can craft Tier II shelters at Quality 2 or less.',
+    );
     expect(STEPS.has('mom-trekker-t1')).toBe(false);
   });
 });

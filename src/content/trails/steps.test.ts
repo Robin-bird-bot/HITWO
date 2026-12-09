@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
-import { CARDS, CHALLENGES } from '../challenges';
+import { CHALLENGES } from '../challenges';
 import { validateAction } from '../../engine/applyAction';
 import { abilitiesFor, freePrepareSlots, queryContext } from '../../engine/effects';
 import { seedRng } from '../../engine/rng';
@@ -384,21 +384,18 @@ describe('Wyatt: Scout Trail, Game Sight (26-fixes-and-wyatt-trees.md, section 5
     expect(seen / 200).toBeLessThan(GS.chance[0]! + 0.1);
   });
 
-  it('level 4 reveals every one next to him; cost cards wait for Game Sight III', () => {
-    const s = game();
-    hiker(s, 'wyatt').trails!.levels = { 'wyatt-scout-t1': 4 };
-    hide(s, 'L', minigame.id);
-    hide(s, 'M', cost.id);
-    const after = nextPhase(s);
-    expect(shown(after, 'L')).toBe(true);
-    expect(shown(after, 'M')).toBe(false);
+  // Reworked on Dec 9 (58-hikers-unlocks-and-crafters.md, section 7): minigame challenges only.
+  it('Game Sight at level 2 is 50%; II reaches 2 tiles, then 3; III is 75%, then all', () => {
+    expect(GS.chance).toEqual([0.25, 0.5]);
+    expect(GS.reach).toEqual([1, 2, 3]);
+    expect(GS.chanceIII).toEqual([0.75, 1]);
   });
 
   it('Game Sight II reaches 2 tiles away', () => {
-    // From L, R is two steps away (through M or the trailhead).
+    // From L, R is two steps away (through M or the trailhead). Game Sight III at level 2 never misses.
     const far = (...steps: string[]) => {
-      const s = game(...steps);
-      hiker(s, 'wyatt').trails!.levels = { 'wyatt-scout-t1': 4 };
+      const s = game(...steps, 'wyatt-scout-t3');
+      hiker(s, 'wyatt').trails!.levels = { 'wyatt-scout-t3': 2 };
       s.section.tiles.R!.special = null;
       place(s, 'wyatt', 'L');
       hide(s, 'R', minigame.id);
@@ -408,19 +405,31 @@ describe('Wyatt: Scout Trail, Game Sight (26-fixes-and-wyatt-trees.md, section 5
     expect(far('wyatt-scout-t2')).toBe(true);
   });
 
-  it('Game Sight III shows cost cards; at level 2, opportunities too', () => {
+  it('Game Sight III at level 2 reveals every minigame challenge up to 3 tiles away, and no cost card', () => {
     const s = game('wyatt-scout-t2', 'wyatt-scout-t3');
-    hiker(s, 'wyatt').trails!.levels = { 'wyatt-scout-t1': 4 };
-    hide(s, 'M', cost.id);
-    s.section.tiles.L!.opportunity = true;
-    let after = nextPhase(s);
-    expect(shown(after, 'M')).toBe(true);
-    expect(after.section.tiles.L?.revealedCard).toBeUndefined();
-    hiker(s, 'wyatt').trails!.levels = { 'wyatt-scout-t1': 4, 'wyatt-scout-t3': 2 };
-    after = nextPhase(s);
-    const card = after.section.tiles.L?.revealedCard;
-    expect(card && !card.hidden).toBe(true);
-    expect(CARDS[card!.cardId]?.kind).toBe('opportunity');
+    hiker(s, 'wyatt').trails!.levels = { 'wyatt-scout-t2': 2, 'wyatt-scout-t3': 2 };
+    // X hangs off R: three lines from L.
+    s.section.tiles.X = { ...s.section.tiles.R!, id: 'X', col: 3, special: null };
+    s.section.lines.push({ id: 'R-X', a: 'R', b: 'X', kind: 'normal' });
+    s.section.tiles.R!.special = null;
+    place(s, 'wyatt', 'L');
+    hide(s, 'M', minigame.id);
+    hide(s, 'R', minigame.id);
+    hide(s, 'X', minigame.id);
+    hide(s, 'C', cost.id);
+    const after = nextPhase(s);
+    expect(['M', 'R', 'X'].map((id) => shown(after, id))).toEqual([true, true, true]);
+    expect(shown(after, 'C')).toBe(false);
+    // Level 1: 75%.
+    let seen = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const t = game('wyatt-scout-t2', 'wyatt-scout-t3');
+      t.rng = seedRng(seed);
+      hide(t, 'L', minigame.id);
+      if (shown(nextPhase(t), 'L')) seen++;
+    }
+    expect(seen / 200).toBeGreaterThan(GS.chanceIII[0]! - 0.1);
+    expect(seen / 200).toBeLessThan(GS.chanceIII[0]! + 0.1);
   });
 });
 
@@ -444,8 +453,9 @@ describe('Levels within a step (26-fixes-and-wyatt-trees.md, section 5.1)', () =
   it('a level needs the one before it, and stops at the last', () => {
     let s = night();
     s.party = { xp: 0, level: 0, points: 10 };
-    for (let lv = 2; lv <= 4; lv++) s = run(s, learnIt('wyatt-scout-t1'));
-    expect(hiker(s, 'wyatt').trails?.levels?.['wyatt-scout-t1']).toBe(4);
+    // Game Sight has 2 levels since Dec 9 (58, section 7).
+    s = run(s, learnIt('wyatt-scout-t1'));
+    expect(hiker(s, 'wyatt').trails?.levels?.['wyatt-scout-t1']).toBe(2);
     expect(validateAction(s, learnIt('wyatt-scout-t1'))).toMatch(/last level/);
   });
 

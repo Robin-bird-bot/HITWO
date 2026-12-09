@@ -466,8 +466,11 @@ export interface EffectContext extends QueryContext {
   askTilePick(hiker: Hiker): void;
   /** Moves a condition to another hiker with its time left (Supportive). */
   takeCondition(from: Hiker, to: Hiker, id: string, cause: string): void;
-  /** Takes time off a condition, in its own unit (Hardy, Therapist). */
-  shortenCondition(hiker: Hiker, id: string, by: number, cause: string): void;
+  /**
+   * Takes time off a condition, in its own unit (Hardy, Therapist), or in
+   * phases whatever its unit with `inPhases` (Therapist III).
+   */
+  shortenCondition(hiker: Hiker, id: string, by: number, cause: string, inPhases?: boolean): void;
   /** Takes resources from a hiker (one of each id listed; Lead Stomach, Alchemist) and logs it. */
   spendResources(hiker: Hiker, ids: readonly ResourceId[], cause: string): void;
   /** Evens a stat out across these hikers, rounded down (Liberal). */
@@ -515,6 +518,15 @@ export interface EffectContext extends QueryContext {
   lowerChallenge(tileId: TileId, cause: string): void;
   /** Marks a tile safe: "Scouted: no challenge here." (Nose for Trouble). */
   markSafe(tileId: TileId): void;
+  /**
+   * Learns whether a tile holds a challenge (or a Trial), with its Tier
+   * when `withTier`, and marks it on the map, `!` or `–` (Seeker;
+   * 58-hikers-unlocks-and-crafters.md, section 5). Its card is picked now,
+   * unseen, as a Security Camera picks one. Nothing for a tile not on the map.
+   */
+  seekTile(tileId: TileId, withTier: boolean): { challenge: boolean; tier?: number } | undefined;
+  /** A Seeker mark goes from a tile (left behind). */
+  clearSeek(tileId: TileId): void;
   /**
    * A tile's challenge gets its one roll, ever, to drop a tier at this
    * chance (Prepper II: each challenge rolls once).
@@ -689,6 +701,13 @@ export interface Hooks {
   ): void;
   /** At the end of every phase, before conditions tick (Soaked, Allergies, Ringing Ears). */
   onPhaseEnd?(e: { phase: Phase }, ctx: EffectContext): void;
+  /**
+   * At the end of every phase, before Morale types: asked once for each
+   * active hiker on this hiker's tile, this hiker too. True keeps them from
+   * losing Morale to their Morale type this phase (Therapist; 58-hikers-
+   * unlocks-and-crafters.md, section 6).
+   */
+  onMoraleTypeCheck?(e: { targetId: HikerId }, ctx: EffectContext): boolean | undefined;
   modifyGain?(q: GainQuery, ctx: QueryContext): ModifierResult;
   modifyCapacity?(q: CapacityQuery, ctx: QueryContext): ModifierResult;
   /**
@@ -877,8 +896,8 @@ export interface Hooks {
     e: { scavengerId: HikerId; tileId: TileId; node?: NodeType },
     ctx: EffectContext,
   ): void;
-  /** The hiker used a tool (German Efficiency). */
-  onToolUse?(e: { itemId: ItemId }, ctx: EffectContext): void;
+  /** The hiker used a tool (German Efficiency); `last`: it was the tool's last use (Recycler). */
+  onToolUse?(e: { itemId: ItemId; last?: boolean }, ctx: EffectContext): void;
   /** A night without sleep costs this stat instead of Energy (Nocturnal: Appetite). */
   noSleepStat?(ctx: QueryContext): StatName | undefined;
   /** Can Sleep in the Morning or Afternoon too (Day Napper). */
@@ -2333,6 +2352,22 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
       const tile = state.section.tiles[tileId];
       if (tile) tile.scan = { has: false, nose: true };
     },
+    seekTile: (tileId, withTier) => {
+      const tile = state.section.tiles[tileId];
+      if (!tile) return undefined;
+      const seen = peekTile(state, tileId);
+      // A Trial is something to face too; an opportunity isn't (Claude's call).
+      const challenge = seen.has && !!seen.kind && seen.kind !== 'opportunity';
+      const tier = challenge && withTier ? seen.tier : undefined;
+      tile.scan = challenge
+        ? { has: true, seeker: true, ...(tier && seen.kind ? { kind: seen.kind, tier } : {}) }
+        : { has: false, seeker: true };
+      return { challenge, ...(tier ? { tier } : {}) };
+    },
+    clearSeek: (tileId) => {
+      const tile = state.section.tiles[tileId];
+      if (tile?.scan?.seeker) delete tile.scan;
+    },
     lowerOnce: (tileId, chance, cause) => {
       const tile = state.section.tiles[tileId];
       if (!tile || tile.lowerRolled) return;
@@ -2372,7 +2407,8 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
       const avg = Math.floor(hikers.reduce((n, h) => n + h.stats[stat], 0) / hikers.length);
       for (const h of hikers) shiftStat(state, h, stat, avg - h.stats[stat], cause);
     },
-    shortenCondition: (hiker, id, by, cause) => shortenCondition(state, hiker, id, by, cause),
+    shortenCondition: (hiker, id, by, cause, inPhases) =>
+      shortenCondition(state, hiker, id, by, cause, inPhases),
     askTilePick: (hiker) => {
       if (!state.tacticalPicks?.includes(hiker.id)) {
         state.tacticalPicks = [...(state.tacticalPicks ?? []), hiker.id];
@@ -3076,10 +3112,36 @@ export function fireScavenged(
   }
 }
 
-/** A hiker used a tool (German Efficiency). */
-export function fireToolUse(state: GameState, hiker: Hiker, itemId: ItemId): void {
+/** A hiker used a tool (German Efficiency); `last`: its last use (Recycler). */
+export function fireToolUse(state: GameState, hiker: Hiker, itemId: ItemId, last = false): void {
   const ctx = effectContext(state, hiker);
-  for (const source of effectSourcesFor(state, hiker)) source.hooks.onToolUse?.({ itemId }, ctx);
+  for (const source of effectSourcesFor(state, hiker)) {
+    source.hooks.onToolUse?.({ itemId, ...(last ? { last } : {}) }, ctx);
+  }
+}
+
+/**
+ * Before a hiker's Morale type gives or takes at a phase's end: every source
+ * on their tile is asked once (Therapist rolls), and the first that keeps
+ * them from losing Morale to it is returned, with whose it is.
+ */
+export function moraleTypeKeeper(
+  state: GameState,
+  target: Hiker,
+): { name: string; hikerId: HikerId } | undefined {
+  if (target.status !== 'active') return undefined;
+  let keeper: { name: string; hikerId: HikerId } | undefined;
+  for (const other of hikersOnTile(state, target.tileId)) {
+    const sources = effectSourcesFor(state, other).filter((s) => s.hooks.onMoraleTypeCheck);
+    if (!sources.length) continue;
+    const ctx = effectContext(state, other);
+    for (const source of sources) {
+      if (source.hooks.onMoraleTypeCheck?.({ targetId: target.id }, ctx)) {
+        keeper ??= { name: source.name, hikerId: other.id };
+      }
+    }
+  }
+  return keeper;
 }
 
 /**

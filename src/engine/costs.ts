@@ -143,6 +143,9 @@ export function moveAllCost(
         phase: state.phase,
         line,
         via: 'moveAll',
+        // Where the group goes (Hike and Seek II: onto Wywee's tile).
+        fromTileId: mover.tileId,
+        toTileId,
         size: brought.length + 1,
         group,
       },
@@ -162,6 +165,8 @@ export function moveAllCost(
       phase: state.phase,
       line,
       via: 'moveAll',
+      fromTileId: mover.tileId,
+      toTileId,
       group,
     },
     own.appetite + groupCost,

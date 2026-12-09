@@ -335,7 +335,9 @@ export function MapTile({
         </div>
       )}
 
-      {tile.scan && !tile.visited && <ScanBadge scan={tile.scan} />}
+      {tile.scan && !tile.visited && !(tile.scan.seeker && cardOut) && (
+        <ScanBadge scan={tile.scan} />
+      )}
 
       {tile.shelters?.length && illustrated ? (
         // Illustrated: a small tent stamp beside the hex (Phase 10.6).
@@ -642,9 +644,17 @@ const SCAN_LOOK = {
 
 /**
  * What scouting found: a red ! for a card (its kind's color and tier when a
- * Security Camera looked), or a quiet check for nothing there.
+ * Security Camera looked), or a quiet check for nothing there. Wywee's
+ * Seeker marks nothing there with a dash (58, section 5).
  */
 function ScanBadge({ scan }: { scan: NonNullable<Tile['scan']> }) {
+  if (!scan.has && scan.seeker) {
+    return (
+      <div className={styles.scan} data-has="false" {...tipProps('Seeker: no challenge here.')}>
+        <span className={styles.scanBang}>–</span>
+      </div>
+    );
+  }
   if (!scan.has) {
     return (
       <div className={styles.scan} data-has="false" {...tipProps('Scouted: no challenge here.')}>
@@ -660,9 +670,9 @@ function ScanBadge({ scan }: { scan: NonNullable<Tile['scan']> }) {
       data-has="true"
       style={{ background: look.bg }}
       {...tipProps(
-        scan.kind
-          ? `Scouted: a Tier${tier} ${look.word.toLowerCase()} here.`
-          : 'Scouted: a challenge here.',
+        `${scan.seeker ? 'Seeker' : 'Scouted'}: ${
+          scan.kind ? `a Tier${tier} ${look.word.toLowerCase()} here.` : 'a challenge here.'
+        }`,
       )}
     >
       <span className={styles.scanBang}>!</span>

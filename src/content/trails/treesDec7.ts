@@ -13,6 +13,7 @@
 import {
   at,
   B,
+  fromLevel,
   lv,
   lvt,
   pct,
@@ -34,6 +35,7 @@ const mindySmith = step('mindy-smith');
 const mindySupport = step('mindy-support');
 const wyweeTrekker = step('wywee-trekker');
 const wyweeController = step('wywee-controller');
+const wyweeScout = step('wywee-scout');
 const gradAcademic = step('graduateMom-academic');
 const gradMoneymaker = step('graduateMom-moneymaker');
 const gradPacker = step('graduateMom-packer');
@@ -197,6 +199,40 @@ const FREE = 'Dictator and LAH! cost nothing';
 const ANYWHERE = 'reach any hiker, on any tile';
 const times = (n: number) => (n === 2 ? 'twice' : `${n} times`);
 const TWICE = `Dictator and LAH! can each be used ${times(top(DI.uses) > 1 ? DI.uses[1]! : 2)} a phase.`;
+
+// ── Wywee: Scout (Hike and Seek, Seeker; 58, section 5) ─────────────────────
+// Written with the levels he has learned (58, section 11): an upgrade reads
+// the step below at the level he has it.
+
+const HAS = WY.hikeAndSeek;
+const SLIP = 'Moving from a tile with other hikers to one with none costs Wywee no Appetite';
+const SLIP_ENERGY = `and he gains ${HAS.energy} Energy`;
+const SLIP_APPETITE = `and ${HAS.appetite} Appetite`;
+const hikeAndSeek = (l: number) =>
+  l >= 3
+    ? `${SLIP}, ${SLIP_ENERGY} ${SLIP_APPETITE}.`
+    : l >= 2
+      ? `${SLIP}, ${SLIP_ENERGY}.`
+      : `${SLIP}.`;
+const COME = 'Hikers moving onto a tile where Wywee is alone pay no Appetite';
+const EVEN_IF = 'even if others are there too';
+const hikeAndSeekII = (l: number) =>
+  fromLevel(
+    'wywee-scout-t1',
+    (one) => `${hikeAndSeek(one)} ${COME}${l >= 2 ? `, ${EVEN_IF}` : ''}.`,
+  );
+const SEEK = 'Wywee learns whether a connected tile has a challenge';
+const AND_TIER = 'and its Tier';
+const ONCE_A_PHASE = 'Once a phase';
+const seeker = (l: number) =>
+  `${l >= 3 ? ONCE_A_PHASE : 'Once a day'}, ${SEEK}${l >= 2 ? `, ${AND_TIER}` : ''}. It doesn’t use his turn.`;
+const EVERY_TILE = 'It checks every connected tile at once';
+const REVEALS = 'and reveals the challenges';
+const seekerII = (l: number) =>
+  fromLevel(
+    'wywee-scout-t3',
+    (three) => `${seeker(three)} ${EVERY_TILE}${l >= 2 ? `, ${REVEALS}` : ''}.`,
+  );
 
 // ── Graduate Mom: Academic (Academic Weapon) ────────────────────────────────
 
@@ -509,6 +545,39 @@ export const TREES_DEC7: readonly HikerTrees[] = [
           step: 'new',
           kind: 'passive',
           text: TWICE,
+        }),
+      ]),
+      // Dec 9 (58, section 5): a third tree.
+      tree('wywee-scout', 'scout', [
+        wyweeScout(1, 'Hike and Seek', {
+          step: 'new',
+          kind: 'passive',
+          text: hikeAndSeek(1),
+          levels: [lv(hikeAndSeek(2), SLIP_ENERGY), lv(hikeAndSeek(3), SLIP_APPETITE)],
+        }),
+        wyweeScout(2, 'Hike and Seek II', {
+          step: 'upgrade',
+          kind: 'passive',
+          upgrades: 'wywee-scout-t1',
+          text: hikeAndSeekII(1),
+          changed: [COME],
+          levels: [lv(hikeAndSeekII(2), EVEN_IF)],
+        }),
+        wyweeScout(3, 'Seeker', {
+          step: 'new',
+          kind: 'usable',
+          uses: '1 per day',
+          text: seeker(1),
+          levels: [lv(seeker(2), AND_TIER), lv(seeker(3), ONCE_A_PHASE)],
+        }),
+        wyweeScout(4, 'Seeker II', {
+          step: 'upgrade',
+          kind: 'usable',
+          upgrades: 'wywee-scout-t3',
+          uses: '1 per day',
+          text: seekerII(1),
+          changed: [EVERY_TILE],
+          levels: [lv(seekerII(2), REVEALS)],
         }),
       ]),
     ],
