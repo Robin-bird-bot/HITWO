@@ -8651,6 +8651,15 @@ export const BALANCE = {
       speed: 14,
       foxSpeed: 9,
       elkRadius: 2.5,
+      /**
+       * A fresh start after a catch (57-minigame-changes.md, section 5): the
+       * foxes go back to their corners and wait `grace` seconds; if a fox's
+       * corner is within `startAway` cells along the fence of the next
+       * hiker's start, they start at the bottom middle instead.
+       * TODO(wyatt): grace [2] s; a fox within [6] cells moves the start.
+       */
+      grace: 2,
+      startAway: 6,
     },
 
     /**
