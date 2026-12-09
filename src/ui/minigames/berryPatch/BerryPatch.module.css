@@ -1,0 +1,48 @@
+/* Berry Patch (58-hikers-unlocks-and-crafters.md, section 22), in scene units. */
+
+/* Where PASSED! hangs, at the right of a hiker's row. */
+.popAnchor {
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+/* PASSED! over the row of a hiker someone else's picking filled: it rises a little, then fades. */
+.passedPop {
+  position: absolute;
+  right: 0;
+  bottom: 5px;
+  padding: 1px 3px;
+  border-radius: 1.5px;
+  background: #f4f8dc;
+  color: #111a10;
+  font-family: var(--font-pixel);
+  font-size: 4.5px;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: passedPop 1.2s ease-out forwards;
+}
+
+@keyframes passedPop {
+  0% {
+    opacity: 0;
+    transform: translateY(3px) scale(0.8);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .passedPop {
+    animation: none;
+  }
+}

@@ -3,7 +3,9 @@
  * board (over many seeds, every tier) has an answer; ropes never share a
  * cell; joining every pair passes; Prepare; and the demo bot. The harder
  * rules (Dec 8, 57-minigame-changes.md, sections 9 and 14): rings,
- * diamonds, MAX and MIN tags, and filling every cell at Tier V.
+ * diamonds, MAX and MIN tags, and filling every cell (from Tier III since
+ * Dec 9, 58-hikers-unlocks-and-crafters.md, section 21, with rings only at
+ * I and II); and the answer shown after a fail (58, section 21).
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
@@ -13,6 +15,8 @@ import { makeBoard, nextTo, xy, type Board, type Pair } from './boards';
 import { snaggedPackBot, type SnaggedMove } from './bot';
 import {
   allJoined,
+  answerDrawn,
+  answerSec,
   atMax,
   clearRope,
   counts,
@@ -134,9 +138,11 @@ describe('the ropes', () => {
     expect(s.ropes[p.color]).toBeUndefined();
   });
 
-  it('the clock running out fails the hiker; the next one starts', () => {
+  it('the clock running out fails the hiker; after the answer shows, the next one starts', () => {
     let s = newSnaggedPack({ tier: 1 }, ['finn', 'mom'], 5);
     for (let k = 0; k < (SP.tiers[1].clockSec + 0.5) / DT; k++) s = tick(s, DT);
+    expect(s.answer).not.toBeNull();
+    for (let k = 0; k < answerSec(s) / DT; k++) s = tick(s, DT);
     expect(s.turns.done).toEqual({ finn: false });
     expect(result({ ...s, over: true }).pays?.finn).toEqual({ energy: 1 });
   });
@@ -235,11 +241,12 @@ describe('57 §9: the rules by tier', () => {
       [7, 7],
       [8, 8],
     ]);
-    expect(TIERS.map((t) => SP.tiers[t].rings)).toEqual([2, 2, 2, 2, 0]);
+    // 58 §21: rings only at I and II; every cell from Tier III.
+    expect(TIERS.map((t) => SP.tiers[t].rings)).toEqual([2, 2, 0, 0, 0]);
     expect(TIERS.map((t) => SP.tiers[t].diamonds)).toEqual([0, 2, 2, 2, 2]);
     expect(TIERS.map((t) => SP.tiers[t].max)).toEqual([0, 0, 1, 1, 1]);
     expect(TIERS.map((t) => SP.tiers[t].min)).toEqual([0, 0, 0, 1, 1]);
-    expect(TIERS.map((t) => SP.tiers[t].fill)).toEqual([false, false, false, false, true]);
+    expect(TIERS.map((t) => SP.tiers[t].fill)).toEqual([false, false, true, true, true]);
   });
 
   it.each(TIERS)('Tier %i: every board’s answer meets all its rules (1000 seeds)', (tier) => {
@@ -385,7 +392,7 @@ describe('57 §9: MAX, MIN, spots and filling every cell', () => {
     expect(pulsing(s, board.spots[0]!)).toBe(false);
   });
 
-  it('Tier V isn’t done with an empty cell', () => {
+  it('a full-board tier isn’t done with an empty cell', () => {
     // A 3 × 3 board: one pair, (0, 0) to (2, 0), whose answer winds through every cell.
     const board: Board = {
       size: 3,
@@ -402,8 +409,8 @@ describe('57 §9: MAX, MIN, spots and filling every cell', () => {
     expect(s.turns.done).toEqual({});
     s = release(drag(s, board.pairs[0]!.path as number[]));
     expect(s.turns.done).toEqual({ finn: true });
-    // Below Tier V the short way is fine.
-    const easy = release(drag(withBoard(4, board), [0, 1, 2]));
+    // Without the rule (Tiers I and II) the short way is fine.
+    const easy = release(drag(withBoard(2, board), [0, 1, 2]));
     expect(easy.turns.done).toEqual({ finn: true });
   });
 
@@ -485,5 +492,120 @@ describe('57 §9.4: Prepare with the rules', () => {
     s = showHint(s, p.color);
     expect(s.hint?.color).toBe(p.color);
     expect(p.path).toHaveLength(p.min!);
+  });
+});
+
+// ── 58 §21: fill from Tier III, and the answer after a fail ─────────────────
+
+describe('58 §21 Snagged Pack: fill from Tier III, and the answer after a fail', () => {
+  const drag = (s0: SnaggedState, cells: number[]) => {
+    let s = grab(s0, cells[0]!);
+    for (const c of cells.slice(1)) s = dragTo(s, c);
+    return s;
+  };
+
+  it.each([3, 4] as const)('Tier %i boards need every cell filled and have no rings', (tier) => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = newSnaggedPack({ tier }, ['finn'], seed);
+      expect(s.fill).toBe(true);
+      expect(s.board.spots.filter((sp) => sp.color === null)).toEqual([]);
+      // The board's answer fills every cell, so it's done.
+      expect(packDone(allAnswers(s))).toBe(true);
+    }
+    // A pair joined but a cell left empty isn't done.
+    const board: Board = {
+      size: 3,
+      pairs: [{ color: 0, a: 0, b: 2, path: [0, 3, 6, 7, 8, 5, 4, 1, 2] }],
+      spots: [],
+    };
+    const s0 = { ...newSnaggedPack({ tier }, ['finn'], 1), size: 3, board, ropes: {} };
+    const short = release(drag(s0, [0, 1, 2]));
+    expect(problem(short)).toEqual({ kind: 'empty', cells: 6 });
+    expect(short.turns.done).toEqual({});
+  });
+
+  it('Tiers I and II keep their rings and don’t need every cell', () => {
+    for (const tier of [1, 2] as const) {
+      const s = newSnaggedPack({ tier }, ['finn'], 3);
+      expect(s.fill).toBe(false);
+      expect(s.board.spots.filter((sp) => sp.color === null)).toHaveLength(2);
+    }
+  });
+
+  it('a fail shows the answer: the hiker’s ropes stay, nothing can be played, the board’s own paths draw in rope by rope', () => {
+    let s = newSnaggedPack({ tier: 3 }, ['finn', 'mom'], 7);
+    const board = s.board;
+    const p = board.pairs[0]!;
+    s = release(dragTo(grab(s, p.a), p.path[1]!));
+    const mine = s.ropes;
+    s = { ...s, timeLeft: DT / 2 };
+    s = tick(s, DT);
+    expect(s.answer).toEqual({ since: s.time, until: s.time + answerSec(s) });
+    // [0.25] s a rope and [2] s more: about [3.5] to [4] s in all.
+    expect(answerSec(s)).toBeCloseTo(board.pairs.length * SP.answer.ropeSec + SP.answer.holdSec);
+    expect(answerSec(s)).toBeGreaterThanOrEqual(3.5);
+    expect(answerSec(s)).toBeLessThanOrEqual(4);
+    expect(s.board).toBe(board);
+    expect(s.ropes).toEqual(mine);
+    expect(s.turns.done).toEqual({});
+    // Nothing can be played meanwhile.
+    expect(grab(s, p.a)).toBe(s);
+    expect(clearRope(s, p.color)).toBe(s);
+    expect(showHint({ ...s, hintsLeft: 1 }, p.color).hint).toBeNull();
+    // Rope by rope, in the board's order, each over [0.25] s.
+    const r = SP.answer.ropeSec;
+    expect(answerDrawn(s, 0)[board.pairs[0]!.color]).toBe(0);
+    expect(answerDrawn(s, r / 2)[board.pairs[0]!.color]).toBeCloseTo(0.5);
+    expect(answerDrawn(s, r / 2)[board.pairs[1]!.color]).toBe(0);
+    expect(answerDrawn(s, r * 1.5)[board.pairs[0]!.color]).toBe(1);
+    expect(answerDrawn(s, r * 1.5)[board.pairs[1]!.color]).toBeCloseTo(0.5);
+    const all = answerDrawn(s, board.pairs.length * r);
+    expect(Object.values(all).every((f) => f === 1)).toBe(true);
+    // Then the next hiker's board.
+    for (let k = 0; k < answerSec(s) / DT + 1; k++) s = tick(s, DT);
+    expect(s.answer).toBeNull();
+    expect(s.turns.done).toEqual({ finn: false });
+    expect(s.board).not.toBe(board);
+  });
+
+  it('a pass shows no answer', () => {
+    let s = newSnaggedPack({ tier: 3 }, ['finn', 'mom'], 2);
+    for (const p of s.board.pairs) s = solve(s, p.color);
+    expect(s.turns.done).toEqual({ finn: true });
+    expect(s.answer).toBeNull();
+  });
+
+  it('the last hiker’s fail shows it too, then the game ends', () => {
+    let s = { ...newSnaggedPack({ tier: 1 }, ['finn'], 4), timeLeft: DT / 2 };
+    s = tick(s, DT);
+    expect(s.answer).not.toBeNull();
+    expect(s.over).toBe(false);
+    for (let k = 0; k < answerSec(s) / DT + 1; k++) s = tick(s, DT);
+    expect(s.over).toBe(true);
+    expect(s.turns.done).toEqual({ finn: false });
+  });
+
+  it('the bot’s fails show it too', () => {
+    const act = (s: SnaggedState, m: SnaggedMove): SnaggedState =>
+      m.kind === 'grab'
+        ? grab(s, m.cell)
+        : m.kind === 'drag'
+          ? dragTo(s, m.cell)
+          : m.kind === 'release'
+            ? release(s)
+            : clearRope(s, m.color);
+    // A clock too short to finish: the bot fails, and the answer shows.
+    let s = newSnaggedPack({ tier: 5, clockSec: 3 }, ['finn'], 9);
+    const mem: Record<string, unknown> = {};
+    const rng = seedRng(5);
+    let shown = false;
+    while (!s.over) {
+      const m = snaggedPackBot(s, mem, rng, s.time);
+      if (m) s = act(s, m);
+      s = tick(s, DT);
+      if (s.answer) shown = true;
+    }
+    expect(shown).toBe(true);
+    expect(s.turns.done).toEqual({ finn: false });
   });
 });

@@ -3,12 +3,20 @@
  * 13; first 48-hikers-games-and-gallery.md, section 9.5): a challenge, a
  * maze chase in a hand-made hedge maze (`mazes.ts`). Forest and Wildlife.
  *
- * - **Fill your basket** (Dec 8, 57-minigame-changes.md, section 4). Every
- *   berry is a hiker's: they're dealt in turn (shuffled, seeded), each drawn
- *   in its hiker's color. Walk the dirt path (arrows or WASD, held; the
- *   hiker stops when let go) picking **your own color** only. Each hiker's
- *   goal is the tier's share ([0.6–0.95]) of their berries, set at the start.
- *   Their go ends on reaching it (they pass: BASKET FULL!) or on a catch.
+ * - **Fill the baskets** (Dec 8, 57-minigame-changes.md, section 4; Dec 9,
+ *   58-hikers-unlocks-and-crafters.md, section 22). Every berry is a
+ *   hiker's: they're dealt in turn (shuffled, seeded), each drawn in its
+ *   hiker's color. Walk the dirt path (arrows or WASD, held; the hiker stops
+ *   when let go) picking **any berry**: each counts for the hiker of its
+ *   color, whoever picks it. Each hiker's goal is the tier's share
+ *   ([0.6–0.95]) of their berries, set at the start.
+ * - **The pool:** the hikers still in it. Reaching a goal passes a hiker and
+ *   takes them out (they can't fail any more, and never need a go); if
+ *   they're playing, the next hiker in the pool starts (BASKET FULL!). A
+ *   catch fails the hiker playing and takes them out. Either way, their
+ *   berries still on the ground change, each to a hiker still in the pool
+ *   at random, blinking from the old color for [0.6] s. The game ends when
+ *   the pool is empty.
  * - **The bears** come out of the den one at a time, none for the first [3] s
  *   of a hiker's go. One of each, by tier ([1, 2, 3, 4, 4], in this order):
  *   the big bear comes straight for you, the cub aims [4] tiles ahead of
@@ -25,8 +33,8 @@
  *   can be walked past then.
  * - **The whole party shares one patch and one clock:** [45–55] s a hiker,
  *   running while someone plays (not in the hand-offs). After a go the next
- *   hiker starts at the start with the bears back in the den. Time's up: the
- *   hiker playing and everyone waiting fail.
+ *   hiker in the pool starts at the start with the bears back in the den.
+ *   Time's up: everyone still in the pool fails.
  *
  * Pure and seeded.
  */
@@ -36,7 +44,6 @@ import type { RngState } from '../../engine/types';
 import {
   allDone,
   current,
-  endTurn,
   newTurns,
   playing,
   quickResult,
@@ -60,6 +67,7 @@ import {
 } from './mazes';
 
 const BP = BALANCE.minigames.berryPatch;
+const Q = BALANCE.minigames.quick;
 
 export type Dir = 0 | 1 | 2 | 3;
 export type BearKind = 'big' | 'cub' | 'grizzly' | 'black';
@@ -97,6 +105,16 @@ export interface Lure {
   from: number;
   /** Eaten up at this play time (set when the first bear starts eating). */
   until: number | null;
+}
+
+/**
+ * Berries that changed color when their hiker left the pool (58 section
+ * 22): they blink from `from`'s color to their new one for [0.6] s from `at`.
+ */
+export interface Recolor {
+  at: number;
+  from: string;
+  tiles: readonly number[];
 }
 
 /** Ready-made scenes for the testing tab's stills and screenshots. */
@@ -148,11 +166,15 @@ export interface BerryPatchState {
   goStart: number;
   /** The party's clock: seconds left (it runs only while someone plays). */
   clock: number;
-  /** Hikers who filled their basket, and when the last one did (the BASKET FULL! banner). */
+  /** Hikers who reached their goal, and when the one playing last did (the BASKET FULL! banner). */
   passed: string[];
   passedAt: number;
   caught: string[];
   caughtAt: number;
+  /** Hikers filled by someone else's picking, and when (the PASSED! pop over their row). */
+  filled: readonly { id: string; at: number }[];
+  /** Berries changing color as their hiker left the pool, still blinking or lately. */
+  recolors: readonly Recolor[];
   /** Every hiker passed. */
   won: boolean;
   time: number;
@@ -267,6 +289,8 @@ export function newBerryPatch(
     passedAt: -9,
     caught: [],
     caughtAt: -9,
+    filled: [],
+    recolors: [],
     won: false,
     time: 0,
     over: order.length === 0,
@@ -276,6 +300,14 @@ export function newBerryPatch(
 }
 
 export { goal, isSpare, leftOf, pickedBy, spareOwners } from './spare';
+
+/** A hiker still in the pool: not passed, caught or out of time. */
+export const inPool = (s: BerryPatchState, id: string): boolean =>
+  s.turns.order.includes(id) && !(id in s.turns.done);
+
+/** The hikers still in the pool, in line order. */
+export const poolOf = (s: BerryPatchState): string[] =>
+  s.turns.order.filter((id) => !(id in s.turns.done));
 
 /** How a hiker's part stands: playing, waiting, passed, caught or out of time. */
 export type BerryRow = 'now' | 'waiting' | 'passed' | 'caught' | 'outOfTime';
@@ -325,7 +357,6 @@ export function dropHoney(s: BerryPatchState): BerryPatchState {
 /** The hiker walks: turns where they can, eats berries and picks up honey on arriving. */
 function walk(s: BerryPatchState, dt: number): BerryPatchState {
   const m = s.maze;
-  const who = current(s.turns);
   let h = s.hiker;
   let { facing, picked, carrying } = s;
   const berries = s.berries;
@@ -340,9 +371,10 @@ function walk(s: BerryPatchState, dt: number): BerryPatchState {
       spare = k - 1;
       arrived = true;
       const tile = keyOf(m, h.x, h.y);
-      // Only their own color: another's berry stays.
-      if (who !== undefined && s.owner.get(tile) === who && berries.delete(tile))
-        picked = { ...picked, [who]: pickedBy(s, who) + 1 };
+      // Any berry: it counts for the hiker of its color (58 section 22).
+      const id = s.owner.get(tile);
+      if (id !== undefined && berries.delete(tile))
+        picked = { ...picked, [id]: (picked[id] ?? 0) + 1 };
       if (carrying < 0 && honey.delete(tile)) carrying = tile;
     }
   }
@@ -359,22 +391,53 @@ function walk(s: BerryPatchState, dt: number): BerryPatchState {
 }
 
 /**
- * The hiker's go ends: caught (they fail) or a full basket (they pass). The
- * next one starts at the start with the bears back in the den.
+ * A hiker's berries still on the ground change, each to a hiker still in the
+ * pool at random (58 section 22, as Rock Climb's holds); with no one left in
+ * it, nothing changes.
  */
-function goEnds(s: BerryPatchState, passed: boolean): BerryPatchState {
-  const id = current(s.turns)!;
-  const turns = endTurn(s.turns, passed);
-  const base = passed
-    ? { ...s, turns, passed: [...s.passed, id], passedAt: s.time }
-    : { ...s, turns, caught: [...s.caught, id], caughtAt: s.time };
+function handOver(s: BerryPatchState, from: string): BerryPatchState {
+  const pool = poolOf(s);
+  const tiles = [...s.berries].filter((k) => s.owner.get(k) === from).sort((a, b) => a - b);
+  if (pool.length === 0 || tiles.length === 0) return s;
+  const rng: RngState = [...s.rng];
+  const owner = new Map(s.owner);
+  for (const k of tiles) owner.set(k, pool[int(rng, 0, pool.length - 1)]!);
+  const recolors = [
+    ...s.recolors.filter((r) => s.time - r.at < BP.recolor.blinkSec),
+    { at: s.time, from, tiles },
+  ];
+  return { ...s, owner, recolors, rng };
+}
+
+/** A hiker leaves the pool, passed or failed; their berries go to those still in it. */
+function leavePool(s: BerryPatchState, id: string, passed: boolean): BerryPatchState {
+  const turns = { ...s.turns, done: { ...s.turns.done, [id]: passed } };
+  const out = passed
+    ? { ...s, turns, passed: [...s.passed, id] }
+    : { ...s, turns, caught: [...s.caught, id] };
+  return handOver(out, id);
+}
+
+/**
+ * The next hiker still in the pool starts, after a hand-off, at the start
+ * with the bears back in the den. No one left: the end.
+ */
+function nextGo(s: BerryPatchState): BerryPatchState {
+  let next = s.turns.at + 1;
+  while (next < s.turns.order.length && s.turns.order[next]! in s.turns.done) next++;
+  const turns: Turns = {
+    ...s.turns,
+    at: next,
+    handoff: next < s.turns.order.length ? Q.handoffSec : 0,
+  };
   if (allDone(turns))
-    return { ...base, over: true, won: base.passed.length === turns.order.length };
+    return { ...s, turns, over: true, won: s.passed.length === turns.order.length };
   const honey = new Set(s.honey);
   // A pot carried goes back where it was.
   if (s.carrying >= 0) honey.add(s.carrying);
   return {
-    ...base,
+    ...s,
+    turns,
     hiker: at(s.maze, s.maze.start),
     facing: 0,
     want: null,
@@ -386,7 +449,14 @@ function goEnds(s: BerryPatchState, passed: boolean): BerryPatchState {
   };
 }
 
-/** Time's up: the hiker playing and everyone still waiting fail; those who passed pass. */
+/** The hiker playing is done: caught (they fail) or their goal reached (they pass). */
+function goEnds(s: BerryPatchState, passed: boolean): BerryPatchState {
+  const id = current(s.turns)!;
+  const out = leavePool(s, id, passed);
+  return nextGo(passed ? { ...out, passedAt: s.time } : { ...out, caughtAt: s.time });
+}
+
+/** Time's up: everyone still in the pool fails; those who passed pass. */
 function outOfTime(s: BerryPatchState): BerryPatchState {
   const done = { ...s.turns.done };
   for (const id of s.turns.order) if (!(id in done)) done[id] = false;
@@ -418,16 +488,22 @@ export function tick(s0: BerryPatchState, dt: number): BerryPatchState {
   const out = { ...s, lures, rng };
   out.bears = s.bears.map((b) => bearStep(out, b, dt, rng));
   const who = current(out.turns)!;
-  if (pickedBy(out, who) >= goal(out, who)) return goEnds(out, true);
+  // A hiker waiting whose goal is reached (by someone else's picking) passes and leaves the pool.
+  let now: BerryPatchState = out;
+  for (const id of poolOf(out)) {
+    if (id === who || pickedBy(now, id) < goal(now, id)) continue;
+    now = { ...leavePool(now, id, true), filled: [...now.filled, { id, at: now.time }] };
+  }
+  if (pickedBy(now, who) >= goal(now, who)) return goEnds(now, true);
   // A hidden hiker can't be caught: the bears walk right past.
-  if (isHidden(out)) return out;
-  const h = posOf(out.hiker);
-  for (const b of out.bears) {
+  if (isHidden(now)) return now;
+  const h = posOf(now.hiker);
+  for (const b of now.bears) {
     if (!b.out || b.eating === 'lure') continue;
     const p = posOf(b);
-    if (Math.hypot(p.x - h.x, p.y - h.y) < BP.catchTiles) return goEnds(out, false);
+    if (Math.hypot(p.x - h.x, p.y - h.y) < BP.catchTiles) return goEnds(now, false);
   }
-  return out;
+  return now;
 }
 
 export const result = (s: BerryPatchState): MinigameResult =>
@@ -459,7 +535,6 @@ function setUp(s: BerryPatchState, setup: Setup): BerryPatchState {
   const m = s.maze;
   const berries = new Set(s.berries);
   const honey = new Set(s.honey);
-  const first = s.turns.order[0];
   let { picked, bearAte, noms } = s;
   const lures: Lure[] = [];
   let hiker = s.hiker;
@@ -476,9 +551,9 @@ function setUp(s: BerryPatchState, setup: Setup): BerryPatchState {
   if (setup === 'lure') {
     // On a crossing of paths near the bottom middle, where the bears have room round it.
     const tile = nearestJunction(m, (m.cols - 1) / 2, m.rows - 4);
-    // The first hiker dropped it there, picking the berry if it was theirs.
-    if (first !== undefined && s.owner.get(tile) === first && berries.delete(tile))
-      picked = { ...picked, [first]: pickedBy(s, first) + 1 };
+    // The first hiker dropped it there, picking the berry there (for its hiker).
+    const id = s.owner.get(tile);
+    if (id !== undefined && berries.delete(tile)) picked = { ...picked, [id]: pickedBy(s, id) + 1 };
     // The pot nearest the lure is the one used.
     const dist = distances(m, tile);
     const used = [...honey].sort((a, b) => dist[a]! - dist[b]!)[0]!;

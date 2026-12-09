@@ -4463,19 +4463,30 @@ export const BALANCE = {
         Record<MgTier, { distance: number; pace: number; thingsPer100: number; rapids: number }>
       >,
       /**
-       * Steering (8.1): held, the raft speeds up to `max` units a second at
-       * `accel` a second²; let go, it eases to a stop (`drag` a second). The
-       * current drifts it toward the middle (`current` a second²). Dragging a
-       * finger: the raft heads for it, wanting `aimGain` × the gap a second.
-       * TODO(wyatt): max [110], accel [420], drag [5], current [8];
-       * aimGain Claude's call.
+       * Paddle strokes (58-hikers-unlocks-and-crafters.md, section 20, in
+       * place of 57's held steering): each press of A or D (← or →), or a tap
+       * on a side, adds `push` units a second of sideways speed that way, up
+       * to `max`. The raft keeps going: its sideways speed fades only slowly
+       * (`fade` a second), and the current still nudges it toward the middle
+       * (`current` a second²). Strokes are `rapids` weaker in rapids. The
+       * paddle dips on the pushing side for `dipSec` after a stroke (Claude's
+       * call). TODO(wyatt): push [45], max [150], fade [0.35], current 8,
+       * rapids [30%], dip [0.25] s.
        */
-      steer: { max: 110, accel: 420, drag: 5, current: 8, aimGain: 6 },
+      stroke: { push: 45, max: 150, fade: 0.35, current: 8, rapids: 0.3, dipSec: 0.25 },
+      /**
+       * The demo bot (58, section 20): it strokes toward the middle of the
+       * widest way ahead, never more than `botStrokesPerSec` a second,
+       * wanting to cross at `botAimGain` × the gap a second. The course keeps
+       * every way reachable stroking that fast. TODO(wyatt): ≤ [6] strokes a
+       * second; the gain is Claude's call [6].
+       */
+      botStrokesPerSec: 6,
+      botAimGain: 6,
       /** The raft (from the mock-up), and its hit box, a little smaller. TODO(wyatt): [32] × [26], [28] × [20]. */
       raft: { w: 32, h: 26, hitW: 28, hitH: 20 },
-      /** Rapids raise the pace by this share for the rest of the run, and steering is this much weaker in them. TODO(wyatt): [12%], [30%]. */
+      /** Rapids raise the pace by this share for the rest of the run (strokes are weaker in them: `stroke.rapids`). TODO(wyatt): [12%]. */
       rapidsBoost: 0.12,
-      rapidsSteer: 0.3,
       /** After a hit, no more hits for this long (blinking). */
       safeSec: 1,
       /**
@@ -7557,16 +7568,19 @@ export const BALANCE = {
      *   and `min`, pairs with a MAX or MIN length tag; and `fill`, every
      *   cell needs a rope. Each is placed from the answer, so the answer
      *   always meets them.
+     * - Dec 9 (58-hikers-unlocks-and-crafters.md, section 21): every cell
+     *   needs a rope from Tier III, so the rings go from Tier III (filling
+     *   every cell covers them).
      * TODO(wyatt): [5×5–8×8], [4–8] pairs, [3] cells, [+8 s], [1.5 s].
-     * TODO(wyatt): clocks [40, 50, 60, 70, 80] s (were 35–55); rings [2, 2, 2, 2, –];
-     * diamonds [–, 2, 2, 2, 2]; MAX [–, –, 1, 1, 1]; MIN [–, –, –, 1, 1]; fill at Tier V.
+     * TODO(wyatt): clocks [40, 50, 60, 70, 80] s (were 35–55); rings [2, 2, –, –, –];
+     * diamonds [–, 2, 2, 2, 2]; MAX [–, –, 1, 1, 1]; MIN [–, –, –, 1, 1]; fill from Tier III.
      */
     snaggedPack: {
       tiers: {
         1: { size: 5, pairs: 4, clockSec: 40, rings: 2, diamonds: 0, max: 0, min: 0, fill: false },
         2: { size: 6, pairs: 5, clockSec: 50, rings: 2, diamonds: 2, max: 0, min: 0, fill: false },
-        3: { size: 7, pairs: 6, clockSec: 60, rings: 2, diamonds: 2, max: 1, min: 0, fill: false },
-        4: { size: 7, pairs: 7, clockSec: 70, rings: 2, diamonds: 2, max: 1, min: 1, fill: false },
+        3: { size: 7, pairs: 6, clockSec: 60, rings: 0, diamonds: 2, max: 1, min: 0, fill: true },
+        4: { size: 7, pairs: 7, clockSec: 70, rings: 0, diamonds: 2, max: 1, min: 1, fill: true },
         5: { size: 8, pairs: 8, clockSec: 80, rings: 0, diamonds: 2, max: 1, min: 1, fill: true },
       } as Readonly<
         Record<
@@ -7588,6 +7602,13 @@ export const BALANCE = {
       foodSec: 8,
       hintSec: 1.5,
       bot: { thinkSec: [1.2, 2.6] as const, cellSec: 0.22, wrongChance: 0.2 },
+      /**
+       * The answer after a fail (58, section 21): the hiker's ropes fade and
+       * the board's own answer draws in, a pair's rope sliding along its path
+       * in `ropeSec`, one after another; it stays `holdSec` more, then the
+       * next hiker's board. TODO(wyatt): [0.25] s a rope, then [2] s.
+       */
+      answer: { ropeSec: 0.25, holdSec: 2 },
     },
 
     // ── The December 4 games (47-opportunities-and-new-challenges.md) ──────
@@ -8949,7 +8970,9 @@ export const BALANCE = {
      * 13): hand-made hedge mazes, four bears with their own ways, tall grass
      * to hide in and honey pots to lure the bears with. Dec 8
      * (57-minigame-changes.md, section 4): each hiker picks their own color,
-     * one clock for the party, and tall grass hides for real.
+     * one clock for the party, and tall grass hides for real. Dec 9
+     * (58-hikers-unlocks-and-crafters.md, section 22): anyone picks any berry,
+     * and it counts for the hiker of its color.
      */
     berryPatch: {
       /** How many of the hand-made mazes are in the draw (berryPatch/mazes.ts, the first ones). TODO(wyatt): [6]. */
@@ -8985,6 +9008,16 @@ export const BALANCE = {
       spare: 2,
       /** A berry's radius in the scene, drawn in its hiker's color (57 section 4.1). TODO(wyatt): [2.1]. */
       berryR: 2.1,
+      /**
+       * Dec 9 (58-hikers-unlocks-and-crafters.md, section 22): when a hiker
+       * leaves the pool (caught, or passed), their berries on the ground
+       * change to hikers still in it, each blinking from the old color to the
+       * new for `blinkSec`, swapping every `blinkFlipSec` (as Rock Climb's
+       * holds). A hiker filled by someone else's picking gets `PASSED!` over
+       * their row for `passedPopSec`.
+       * TODO(wyatt): blink [0.6] s; the [0.1] s flip and the [1.2] s pop are Claude's calls.
+       */
+      recolor: { blinkSec: 0.6, blinkFlipSec: 0.1, passedPopSec: 1.2 },
       /** The hiker's speed, tiles a second. */
       speed: 5,
       /** Each bear chases this long, then wanders this long. */

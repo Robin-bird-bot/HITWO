@@ -601,10 +601,16 @@ export const RAFTING_POPUP: GamePopup = {
   rules: (s) => {
     const t = tierIn(s);
     return rulesOf(
+      // The strokes (58, section 20), first at every tier.
+      line(
+        'Each tap is a paddle stroke. The raft keeps drifting, so stroke the other way to stop.',
+      ),
       line('Rapids don’t hurt, but they speed everything up and make the raft harder to steer.'),
-      // Logs come from Tier I; their line shows only until the others take its place (the four-line limit).
+      // Logs come from Tier I and branches from II; each line shows only until the next
+      // things take its place (the four-line limit).
       t < RF.branches.from && line('Logs drift across the river.'),
       t >= RF.branches.from &&
+        t < RF.chutes.from &&
         line('Branches hang out over the water.', fromTier(tierAt(RF.branches.from))),
       t >= RF.whirlpools.from &&
         line(
@@ -617,8 +623,8 @@ export const RAFTING_POPUP: GamePopup = {
   },
   controls: [
     {
-      action: 'STEER',
-      inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, finger('Hold a side of the screen')],
+      action: 'PADDLE',
+      inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, finger('Tap a side of the screen')],
     },
   ],
   chips: () => ['WHOLE PARTY'],

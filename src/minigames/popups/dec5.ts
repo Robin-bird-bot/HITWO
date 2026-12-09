@@ -221,12 +221,12 @@ const BP = MG.berryPatch;
 const BLACK_TIER: Tier = TIERS.find((t) => bearsIn({ tier: t }).includes('black')) ?? 5;
 
 export const BERRY_PATCH_POPUP: GamePopup = {
-  // The words doc's text, its bold (your own color) in red.
+  // The words doc's text (Dec 9: 58-game-text.md, "Berry Patch"), its bold (whose each berry is) in red.
   howToPlay: () =>
     phrases(
-      'Pick **your own color** of berries before the bears catch you, and before the clock runs out. Each bear has its own ways. Pick up a honey pot and drop it to lure bears away. Stand still in tall grass and the bears walk right past you.',
+      'Pick berries before the bears catch you, and before the clock runs out. **Each berry counts for the hiker of its color,** whoever picks it; fill a hiker’s share and they pass. Caught, you fail, and your berries go to the others. Pick up a honey pot and drop it to lure bears away. Stand still in tall grass and the bears walk right past you.',
     ),
-  // Part E's three lines; the bears' own ways are in How to play ("Each bear has its own ways").
+  // Part E's three lines.
   rules: (s) => {
     const o = berryOptions(s);
     const share = Math.round(BP.tiers[o.tier].need * 100);

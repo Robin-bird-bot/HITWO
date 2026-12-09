@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
+import { current } from '../quick/turns';
 import { TIERS } from '../types';
 import { bearGoal, chasing, lureNear } from './bears';
-import { berryPatchBot } from './bot';
+import { berryPatchBot, nearestToGoal } from './bot';
 import {
   bearsIn,
   clockFor,
@@ -10,8 +11,13 @@ import {
   dropHoney,
   goal,
   hidden,
+  inPool,
+  isSpare,
+  leftOf,
   newBerryPatch,
   optionsFrom,
+  pickedBy,
+  poolOf,
   posOf,
   result,
   rowOf,
@@ -360,13 +366,13 @@ function botPlays(
 }
 
 describe('Berry Patch: the demo bot', () => {
-  it('picks only its own color, and most hikers fill their basket at Tier I', () => {
+  it('each berry it picks counts for its hiker, and most hikers pass at Tier I', () => {
     let passed = 0;
     for (let seed = 1; seed <= 6; seed++) {
       const s = botPlays(newBerryPatch({ tier: 1 }, ['a', 'b', 'c'], seed));
       expect(s.over).toBe(true);
       passed += s.passed.length;
-      // Every berry gone was its own hiker's or the black bear's (none at Tier I).
+      // Every berry gone counts for its hiker (or went to the black bear: none at Tier I).
       for (const id of s.turns.order) {
         const gone = [...s.owner].filter(([t, o]) => o === id && !s.berries.has(t)).length;
         expect(gone).toBe(s.picked[id]);
@@ -408,14 +414,16 @@ describe('57 §4: each hiker’s own berries, one clock, tall grass', () => {
     }
   });
 
-  it('a hiker walks over another’s berry and it stays', () => {
+  // Dec 9 (58 §22): anyone picks any berry; the old 57 §4.1 rule ("it stays") is gone.
+  it('a hiker walking over another’s berry picks it, for its hiker', () => {
     let s: BerryPatchState = { ...game({}, ['a', 'b']), bears: [] };
     const row = [2, 3, 4, 5, 6].map((x) => k(s, x, 5));
     s = { ...s, owner: new Map([...s.owner, ...row.map((t) => [t, 'b'] as const)]) };
     s = run(standAt(s, 1, 5), 0.9, 1);
     expect(s.hiker.x).toBeGreaterThanOrEqual(5);
-    for (const t of row.slice(0, 3)) expect(s.berries.has(t)).toBe(true);
-    expect(s.picked).toEqual({ a: 0, b: 0 });
+    for (const t of row.slice(0, 3)) expect(s.berries.has(t)).toBe(false);
+    expect(s.picked.a).toBe(0);
+    expect(s.picked.b).toBeGreaterThanOrEqual(3);
   });
 
   it('a hiker reaching their goal passes, and the next starts at the start with the bears in the den', () => {
@@ -552,5 +560,196 @@ describe('57 §4: each hiker’s own berries, one clock, tall grass', () => {
     expect(s.over).toBe(true);
     expect(s.won).toBe(true);
     expect(result(s).safe).toEqual(['a', 'b']);
+  });
+});
+
+// ── 58 §22: any hiker picks any berry ───────────────────────────────────────
+
+describe('58 §22 Berry Patch: any hiker picks any berry', () => {
+  /** Row 5 of Hedgerows from x 2 on, given to `id`; the hiker playing at (1, 5); no bears. */
+  const rowFor = (s: BerryPatchState, id: string, n = 5) => {
+    const row = Array.from({ length: n }, (_, i) => k(s, 2 + i, 5));
+    return {
+      row,
+      s: standAt(
+        { ...s, bears: [], owner: new Map([...s.owner, ...row.map((t) => [t, id] as const)]) },
+        1,
+        5,
+      ),
+    };
+  };
+
+  it('a hiker picks another’s berry and it counts for its owner', () => {
+    const { row, s: s0 } = rowFor(game({}, ['a', 'b']), 'b');
+    const s = run(s0, 0.25, 1);
+    expect(s.berries.has(row[0]!)).toBe(false);
+    expect(pickedBy(s, 'b')).toBe(1);
+    expect(pickedBy(s, 'a')).toBe(0);
+  });
+
+  it('a hiker whose goal is reached by someone else passes and never plays', () => {
+    const base = game({}, ['a', 'b', 'c']);
+    const { s: s0 } = rowFor({ ...base, picked: { ...base.picked, b: goal(base, 'b') - 1 } }, 'b');
+    let s = run(s0, 0.25, 1);
+    expect(s.passed).toEqual(['b']);
+    expect(s.turns.done).toEqual({ b: true });
+    expect(inPool(s, 'b')).toBe(false);
+    expect(rowOf(s, 'b')).toBe('passed');
+    // The PASSED! pop over their row.
+    expect(s.filled).toEqual([{ id: 'b', at: s.filled[0]!.at }]);
+    // a is still playing; b's leftovers went to the pool (a and c).
+    expect(rowOf(s, 'a')).toBe('now');
+    expect(s.passedAt).toBe(-9);
+    expect(leftOf(s).b ?? 0).toBe(0);
+    // a is caught: c is next, not b.
+    s = withBear(s, 'big', s.hiker.x, s.hiker.y);
+    s = tick(s, DT);
+    expect(s.caught).toEqual(['a']);
+    expect(current(s.turns)).toBe('c');
+    expect(poolOf(s)).toEqual(['c']);
+  });
+
+  it('the playing hiker reaching their goal hands over to the next in the pool', () => {
+    const base = game({}, ['a', 'b', 'c']);
+    // b already passed (someone else picked theirs); a is one short.
+    let s: BerryPatchState = {
+      ...base,
+      passed: ['b'],
+      turns: { ...base.turns, done: { b: true } },
+      picked: { ...base.picked, a: goal(base, 'a') - 1 },
+    };
+    s = rowFor(s, 'a').s;
+    s = run(s, 0.25, 1);
+    expect(s.passed).toEqual(['b', 'a']);
+    expect(s.passedAt).toBeGreaterThan(0);
+    expect(current(s.turns)).toBe('c');
+    expect(s.turns.handoff).toBeGreaterThan(0);
+    expect(s.over).toBe(false);
+    // a's leftovers are all c's now.
+    expect(leftOf(s).a ?? 0).toBe(0);
+  });
+
+  it('a catch fails the playing hiker and changes all their berries on the ground to hikers still in the pool', () => {
+    let s = game({ tier: 3 }, ['a', 'b', 'c', 'd'], 5);
+    // d already passed.
+    s = { ...s, passed: ['d'], turns: { ...s.turns, done: { d: true } } };
+    const mine = [...s.berries].filter((t) => s.owner.get(t) === 'a');
+    expect(mine.length).toBeGreaterThan(4);
+    const others = new Map([...s.owner].filter(([t]) => !mine.includes(t)));
+    s = withBear(standAt(s, 1, 5), 'big', 1, 5);
+    const at = s.time + DT;
+    s = tick(s, DT);
+    expect(s.caught).toEqual(['a']);
+    expect(rowOf(s, 'a')).toBe('caught');
+    expect(current(s.turns)).toBe('b');
+    // Every one of a's is b's or c's now (not d's, who's out), at random: both get some.
+    const now = mine.map((t) => s.owner.get(t));
+    for (const o of now) expect(['b', 'c']).toContain(o);
+    expect(new Set(now).size).toBe(2);
+    // Nobody else's changed.
+    for (const [t, o] of others) expect(s.owner.get(t)).toBe(o);
+    // They blink from a's color: one recolor, from a, these tiles.
+    expect(s.recolors).toHaveLength(1);
+    expect(s.recolors[0]).toMatchObject({ from: 'a', tiles: [...mine].sort((x, y) => x - y) });
+    expect(s.recolors[0]!.at).toBeCloseTo(at);
+    expect(BP.recolor.blinkSec).toBe(0.6);
+    // The same seed, the same changes.
+    let again = game({ tier: 3 }, ['a', 'b', 'c', 'd'], 5);
+    again = { ...again, passed: ['d'], turns: { ...again.turns, done: { d: true } } };
+    again = tick(withBear(standAt(again, 1, 5), 'big', 1, 5), DT);
+    expect([...again.owner]).toEqual([...s.owner]);
+  });
+
+  it('with no one left in the pool, nothing changes', () => {
+    let s = game({}, ['a', 'b']);
+    s = { ...s, passed: ['b'], turns: { ...s.turns, done: { b: true } } };
+    const before = [...s.owner];
+    s = tick(withBear(standAt(s, 1, 5), 'big', 1, 5), DT);
+    expect(s.over).toBe(true);
+    expect(s.caught).toEqual(['a']);
+    expect([...s.owner]).toEqual(before);
+    expect(s.recolors).toEqual([]);
+  });
+
+  it('a passed hiker can’t fail when the clock runs out; everyone still in the pool does', () => {
+    const base = game({}, ['a', 'b', 'c']);
+    const { s: s0 } = rowFor(
+      { ...base, picked: { ...base.picked, c: goal(base, 'c') - 1 }, clock: 0.6 },
+      'c',
+    );
+    // c passes from a's picking while a plays; then time runs out.
+    const s = run(s0, 2, 1);
+    expect(s.passed).toEqual(['c']);
+    expect(timeUp(s)).toBe(true);
+    expect(['a', 'b', 'c'].map((id) => rowOf(s, id))).toEqual(['outOfTime', 'outOfTime', 'passed']);
+    expect(result(s).safe).toEqual(['c']);
+    expect(Object.keys(result(s).pays ?? {}).sort()).toEqual(['a', 'b']);
+  });
+
+  it('the game ends when the pool is empty: the last waiting hiker filled by the one playing', () => {
+    const base = game({}, ['a', 'b']);
+    let s: BerryPatchState = {
+      ...base,
+      picked: { a: goal(base, 'a') - 1, b: goal(base, 'b') - 1 },
+    };
+    // Two berries along the row: b's, then a's.
+    s = rowFor(s, 'b', 1).s;
+    s = { ...s, owner: new Map([...s.owner, [k(s, 3, 5), 'a']]) };
+    s = run(s, 0.6, 1);
+    expect(s.passed).toEqual(['b', 'a']);
+    expect(s.over).toBe(true);
+    expect(s.won).toBe(true);
+  });
+
+  it('the black bear eats only spares, by the colors as they are now', () => {
+    let s = game({ tier: 3, only: 'black' }, ['a', 'b'], 2);
+    // Six berries left: three each. b needs all six.
+    const tiles = [2, 3, 4, 6, 7, 8].map((x) => k(s, x, 5));
+    s = {
+      ...s,
+      berries: new Set(tiles),
+      owner: new Map(tiles.map((t, i) => [t, i < 3 ? 'a' : 'b'] as const)),
+      need: { a: 3, b: 6 },
+    };
+    // Were a out with their berries still theirs, every one would be spare (a finished hiker's).
+    const unchanged = { ...s, caught: ['a'], turns: { ...s.turns, at: 1, done: { a: false } } };
+    expect(tiles.slice(0, 3).every((t) => isSpare(unchanged, t))).toBe(true);
+    // a caught: their three are b's now, and b needs every one: none is spare.
+    s = tick(withBear(standAt(s, 1, 10), 'big', 1, 10), DT);
+    expect(s.caught).toEqual(['a']);
+    expect(leftOf(s)).toEqual({ b: 6 });
+    expect(tiles.some((t) => isSpare(s, t))).toBe(false);
+  });
+
+  it('the bot heads for the berries of the hiker closest to their goal, then any', () => {
+    const base = game({}, ['a', 'b', 'c']);
+    const s: BerryPatchState = {
+      ...base,
+      picked: { a: 0, b: goal(base, 'b') - 2, c: goal(base, 'c') - 4 },
+    };
+    expect(nearestToGoal(s)).toBe('b');
+    // b passed: c next.
+    expect(nearestToGoal({ ...s, turns: { ...s.turns, done: { b: true } } })).toBe('c');
+    // A berry of b's to the right and one of a's (closer) to the left: it goes right.
+    const tile = k(s, 3, 5);
+    const near = k(s, 1, 4);
+    const only = new Set([tile, near]);
+    const owner = new Map([
+      [tile, 'b'],
+      [near, 'a'],
+    ]);
+    const bot = berryPatchBot({
+      ...standAt(s, 1, 5),
+      bears: [],
+      berries: only,
+      honey: new Set(),
+      owner,
+    });
+    expect(bot).toBe(1);
+    // None of b's or c's left: any berry.
+    const anyOnly = new Set([near]);
+    expect(
+      berryPatchBot({ ...standAt(s, 1, 5), bears: [], berries: anyOnly, honey: new Set(), owner }),
+    ).toBe(0);
   });
 });

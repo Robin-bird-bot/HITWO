@@ -1,9 +1,10 @@
 /**
  * Rafting (docs/design/17-minigames-lanes.md, section 5; overhauled in
- * 57-minigame-changes.md, section 8): free steering, faster courses, logs,
- * branches, whirlpools and chutes; every row leaves a way through; rapids
- * raise the pace for the rest of the run and never cost a life; everyone
- * passes with any life left, and everyone fails with none.
+ * 57-minigame-changes.md, section 8): faster courses, logs, branches,
+ * whirlpools and chutes; every row leaves a way through; rapids raise the
+ * pace for the rest of the run and never cost a life; everyone passes with
+ * any life left, and everyone fails with none. Steering is paddle strokes
+ * (58-hikers-unlocks-and-crafters.md, section 20).
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
@@ -11,7 +12,6 @@ import { seedRng } from '../../engine/rng';
 import { TIERS, type Tier } from '../types';
 import { raftingBot } from './bot';
 import {
-  aim,
   blocks,
   freeSpans,
   livesLeft,
@@ -23,7 +23,7 @@ import {
   result,
   rowKindsAt,
   speedUp,
-  steer,
+  stroke,
   tick,
   touching,
   type RaftingState,
@@ -46,55 +46,80 @@ const run = (s0: RaftingState, sec: number) => {
 /** A river with nothing on it but `things`. */
 const only = (s: RaftingState, things: RaftThing[] = []): RaftingState => ({ ...s, things });
 
-describe('Rafting: steering', () => {
-  it('holding right moves the raft right, up to full speed, and stops at the bank', () => {
-    let s = only(steer(newRafting({ tier: 1 }, THREE, 1), 1));
+describe('58 §20 Rafting: paddle strokes', () => {
+  const S = R.stroke;
+
+  it('one press of D moves the raft right, and it keeps moving after the key is up', () => {
+    let s = only(newRafting({ tier: 1 }, THREE, 1));
     expect(s.x).toBe(MID);
-    s = run(s, 0.1);
-    expect(s.x).toBeGreaterThan(MID);
-    expect(s.vx).toBeCloseTo(R.steer.accel * 0.1, -1);
-    // About a quarter second to full speed.
-    s = run(s, 0.3);
-    expect(s.vx).toBeCloseTo(R.steer.max, 0);
-    s = run(s, 3);
+    s = stroke(s, 1);
+    expect(s.vx).toBe(S.push);
+    expect(s.strokes).toBe(1);
+    expect(s.lastStroke).toEqual({ dir: 1, at: 0 });
+    // No more presses: it keeps going, its speed fading only slowly (and the current against it).
+    s = run(s, 1);
+    expect(s.x).toBeGreaterThan(MID + 30);
+    expect(s.vx).toBeGreaterThan(S.push / 2);
+    expect(s.vx).toBeCloseTo(S.push * Math.exp(-S.fade) - S.current, -1);
+  });
+
+  it('a press of A then slows it; another turns it', () => {
+    let s = run(stroke(only(newRafting({ tier: 1 }, THREE, 1)), 1), 0.5);
+    const going = s.vx;
+    s = stroke(s, -1);
+    expect(s.vx).toBeCloseTo(going - S.push, 6);
+    expect(s.vx).toBeLessThan(going);
+    s = run(stroke(s, -1), 0.3);
+    expect(s.vx).toBeLessThan(0);
+  });
+
+  it('each stroke adds [45], up to [150] either way', () => {
+    let s = only(newRafting({ tier: 1 }, THREE, 1));
+    for (let k = 0; k < 6; k++) s = stroke(s, 1);
+    expect(s.vx).toBe(S.max);
+    for (let k = 0; k < 9; k++) s = stroke(s, -1);
+    expect(s.vx).toBe(-S.max);
+  });
+
+  it('it stops at a bank (a bump, no harm)', () => {
+    /** Ticks until the raft is at a bank (or 3 s pass). */
+    const toBank = (s0: RaftingState) => {
+      let s = s0;
+      for (let t = 0; t < 3 && s.x > RAFT_X_MIN && s.x < RAFT_X_MAX; t += DT) s = tick(s, DT);
+      return s;
+    };
+    let s = only(newRafting({ tier: 1 }, THREE, 1));
+    for (let k = 0; k < 4; k++) s = stroke(s, 1);
+    s = toBank(s);
     expect(s.x).toBe(RAFT_X_MAX);
     expect(s.vx).toBe(0);
+    expect(s.lost).toEqual([]);
     expect(RAFT_X_MAX).toBe(RIGHT - R.raft.w / 2);
-    // And left, to the other bank.
-    s = run(steer(s, -1), 4);
+    for (let k = 0; k < 4; k++) s = stroke(s, -1);
+    s = toBank(run(s, DT));
     expect(s.x).toBe(RAFT_X_MIN);
+    expect(s.vx).toBe(0);
   });
 
-  it('let go, it eases to a stop; the current drifts it a little toward the middle', () => {
-    let s = only(steer(newRafting({ tier: 1 }, THREE, 1), 1));
-    s = run(s, 0.5);
-    const fast = s.vx;
-    s = run(steer(s, 0), 0.2);
-    expect(s.vx).toBeLessThan(fast * Math.exp(-R.steer.drag * 0.2) + 2);
-    s = run(s, 2);
-    expect(Math.abs(s.vx)).toBeLessThan(R.steer.current / R.steer.drag + 0.5);
-    // Off to the right, it drifts back toward the middle, slowly.
-    const right = run({ ...s, vx: 0, x: 230 }, 2);
+  it('the current nudges it toward the middle', () => {
+    const right = run({ ...only(newRafting({ tier: 1 }, THREE, 1)), vx: 0, x: 230 }, 2);
     expect(right.x).toBeLessThan(230);
-    expect(right.x).toBeGreaterThan(220);
+    expect(right.x).toBeGreaterThan(215);
+    expect(S.current).toBe(8);
   });
 
-  it('a finger dragged on the river: the raft heads for it and stays there', () => {
-    let s = only(aim(newRafting({ tier: 1 }, THREE, 1), 90));
-    expect(s.strokes).toBe(1);
-    s = run(s, 2);
-    expect(s.x).toBeCloseTo(90, 0);
-    s = run(aim(s, 200), 2);
-    expect(s.x).toBeCloseTo(200, 0);
-  });
-
-  it('steering is [30%] weaker in rapids', () => {
+  it('strokes are [30%] weaker in rapids', () => {
     const s0 = newRafting({ tier: 1 }, THREE, 2);
     const rapids: RaftThing = { kind: 'rapids', at: 0, x: MID, w: 200, row: -1 };
-    const free = run(steer(only(s0), 1), 0.1);
-    const slow = run(steer(only(s0, [rapids]), 1), 0.1);
-    expect(slow.inRapids).toBe(true);
-    expect(slow.vx).toBeCloseTo(free.vx * (1 - R.rapidsSteer), 0);
+    const inRapids = run(only(s0, [rapids]), DT);
+    expect(inRapids.inRapids).toBe(true);
+    expect(stroke(inRapids, 1).vx).toBeCloseTo(inRapids.vx + S.push * (1 - S.rapids), 6);
+    expect(stroke(only(s0), 1).vx).toBe(S.push);
+  });
+
+  it('no strokes once the run is over', () => {
+    const s = { ...newRafting({ tier: 1 }, THREE, 1), over: true };
+    expect(stroke(s, 1)).toBe(s);
   });
 });
 
@@ -289,8 +314,10 @@ describe('Rafting: what costs a life', () => {
     expect(s.things[0]!.done).toBe(true);
     // Out the far side, clear of its pull.
     expect(Math.abs(s.x - pool.x)).toBeGreaterThan(16 * R.whirlpools.pullR);
-    // Steering hard the other way gets out.
-    const away = run(steer(only(s0, [pool]), -1), 1.5);
+    // Stroking hard the other way gets out.
+    let away = only(s0, [pool]);
+    for (let k = 0; k < 3; k++) away = stroke(away, -1);
+    away = run(away, 1.5);
     expect(away.lost).toEqual([]);
   });
 
@@ -316,20 +343,27 @@ describe('Rafting: what costs a life', () => {
 });
 
 describe('Rafting: the demo bot', () => {
-  it('finishes Tier III with a life left in most seeded runs ([80%])', () => {
+  it('finishes Tier III with a life left in most seeded runs ([80%]), never more than [6] strokes a second', () => {
     let made = 0;
     const runs = 60;
+    let fastest = Infinity;
     for (let seed = 1; seed <= runs; seed++) {
       let s = newRafting({ tier: 3 }, THREE, seed);
       const mem = {};
       const rng = seedRng(seed);
+      let last = -Infinity;
       while (!s.over) {
-        const x = raftingBot(s, mem, rng, s.time);
-        if (x !== null) s = aim(s, x);
+        const dir = raftingBot(s, mem, rng, s.time);
+        if (dir !== null) {
+          fastest = Math.min(fastest, s.time - last);
+          last = s.time;
+          s = stroke(s, dir);
+        }
         s = tick(s, DT);
       }
       if (livesLeft(s).length > 0) made++;
     }
     expect(made / runs).toBeGreaterThanOrEqual(0.8);
+    expect(fastest).toBeGreaterThanOrEqual(1 / R.botStrokesPerSec - 1e-6);
   }, 30_000);
 });

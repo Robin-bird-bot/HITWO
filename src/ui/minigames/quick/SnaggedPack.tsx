@@ -7,12 +7,18 @@
  *
  * The harder rules (Dec 8, 57-minigame-changes.md, section 9; mock-up
  * snagged-pack-rules.png): cream rings and colored diamonds on cells, MAX
- * and MIN tags on both of a pair's sockets, and at Tier V the empty cells a
+ * and MIN tags on both of a pair's sockets, and (from Tier III) the empty cells a
  * shade darker with `EMPTY CELLS: n` under the board. A missed spot pulses
  * and a MIN rope joined too short has a red tag; once every pair is joined,
  * the line under the board says what's still wrong.
+ *
+ * Dec 9 (58-hikers-unlocks-and-crafters.md, section 21): every cell needs a
+ * rope from Tier III. After a fail, the hiker's ropes fade and the board's
+ * answer draws in rope by rope under `HERE'S HOW IT GOES`, then the next
+ * hiker's board comes.
  */
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useReducedMotion } from '../../app/useReducedMotion';
 import { g } from '../../../minigames/greens';
 import { MISTAKE_RED } from '../../../minigames/palette';
 import { prepNumber } from '../../../minigames/prepare';
@@ -20,6 +26,7 @@ import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { snaggedPackBot, type SnaggedMove } from '../../../minigames/snaggedPack/bot';
 import { xy, type Pair, type Spot } from '../../../minigames/snaggedPack/boards';
 import {
+  answerDrawn,
   atMax,
   clearRope,
   dragTo,
@@ -73,8 +80,9 @@ const CREAM = '#FFF4DC';
 /** A MAX rope that can't grow: its tag goes gold. */
 const GOLD = '#E9B44C';
 
-/** Player-facing words (56-game-text.md, Part E). */
+/** Player-facing words (56-game-text.md, Part E; 58-game-text.md, "Snagged Pack"). */
 const WORDS = {
+  answer: 'HERE’S HOW IT GOES',
   max: (n: number) => `MAX ${n}`,
   min: (n: number) => `MIN ${n}`,
   emptyCells: (n: number) => `EMPTY CELLS: ${n}`,
@@ -119,6 +127,22 @@ function cellAt(s: SnaggedState, p: { x: number; y: number }): number | null {
 
 const line = (s: SnaggedState, cells: readonly number[]) =>
   cells.map((c) => `${cellBox(s, c).cx},${cellBox(s, c).cy}`).join(' ');
+
+/** A path drawn `f` of the way along (0–1): the cells it has passed, and a point between the last two. */
+function partLine(s: SnaggedState, cells: readonly number[], f: number): string {
+  const along = Math.max(0, Math.min(1, f)) * (cells.length - 1);
+  const whole = Math.floor(along);
+  const pts = cells.slice(0, whole + 1).map((c) => cellBox(s, c));
+  const from = cells[whole];
+  const to = cells[whole + 1];
+  if (from !== undefined && to !== undefined && along > whole) {
+    const a = cellBox(s, from);
+    const b = cellBox(s, to);
+    const k = along - whole;
+    pts.push({ ...b, cx: a.cx + (b.cx - a.cx) * k, cy: a.cy + (b.cy - a.cy) * k });
+  }
+  return pts.map((b) => `${b.cx},${b.cy}`).join(' ');
+}
 
 /** A ring (a cream circle) or a diamond (its color, a cream heart); pulsing, a red edge too. */
 function SpotMark({ s, spot }: { s: SnaggedState; spot: Spot }) {
@@ -212,6 +236,7 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
     ),
   );
   const sceneRef = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
   // Each hiker's color this frame, for their square (58, section 19).
   const colorNow = useMinigameColors(hikers);
@@ -246,7 +271,7 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
   const [hintArmed, setHintArmed] = useState(false);
   const press = useRef<{ cell: number; moved: boolean; onRope: number | null } | null>(null);
   const onDown = (e: ReactPointerEvent) => {
-    if (!running || demo || !playing(game.turns)) return;
+    if (!running || demo || !playing(game.turns) || game.answer) return;
     e.preventDefault();
     (e.target as Element).setPointerCapture?.(e.pointerId);
     const cell = cellAt(game, toScene(sceneRef.current, e.clientX, e.clientY));
@@ -279,7 +304,15 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
   };
 
   const who = current(game.turns);
-  const onTurn = playing(game.turns);
+  // After a fail, the answer shows (58, section 21): how far each pair's rope has drawn in
+  // (under reduced motion, each rope comes whole, in turn).
+  const drawnNow = game.answer ? answerDrawn(game, game.time - game.answer.since) : null;
+  const drawn =
+    drawnNow && reduced
+      ? Object.fromEntries(Object.entries(drawnNow).map(([c, f]) => [c, f > 0 ? 1 : 0]))
+      : drawnNow;
+  const onTurn = playing(game.turns) && !drawn;
+  const onBoard = playing(game.turns);
   const word = (id: string) => {
     const w = turnWord(game.turns, id);
     return w === 'NOW' ? 'UNTANGLING' : w;
@@ -288,7 +321,7 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
   const cells = Array.from({ length: game.size * game.size }, (_, k) => k);
   const hint = game.hint ? pairOf(game, game.hint.color) : undefined;
   const thick = cellBox(game, 0).pitch * 0.32;
-  // Tier V: the empty cells a shade darker, and how many under the board.
+  // Every cell needed (from Tier III): the empty cells a shade darker, and how many under the board.
   const empty = (c: number) =>
     game.fill && onTurn && ropeAt(game, c) === null && !socketAt(game, c);
   const wrong = onTurn && !dragging ? problem(game) : null;
@@ -328,17 +361,30 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
               />
             );
           })}
-          {onTurn && (
+          {onBoard && (
             <>
               {Object.entries(game.ropes).map(([c, r]) => (
                 <polyline
                   key={c}
                   points={line(game, r)}
-                  className={styles.rope}
+                  className={`${styles.rope} ${drawn ? styles.faded : ''}`}
                   stroke={rope(Number(c)).color}
                   strokeWidth={thick}
                 />
               ))}
+              {drawn &&
+                game.board.pairs.map((p) =>
+                  (drawn[p.color] ?? 0) > 0 ? (
+                    <polyline
+                      key={`answer-${p.color}`}
+                      data-answer={p.color}
+                      points={partLine(game, p.path, drawn[p.color]!)}
+                      className={styles.rope}
+                      stroke={rope(p.color).color}
+                      strokeWidth={thick}
+                    />
+                  ) : null,
+                )}
               {hint && (
                 <polyline
                   points={line(game, hint.path)}
@@ -378,6 +424,11 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
         <div className={`${ui.box} ${styles.pairs}`}>
           PAIRS {joinedCount(game)}/{game.board.pairs.length}
         </div>
+        {drawn && (
+          <span className={`${ui.box} ${styles.answer}`} role="status">
+            {WORDS.answer}
+          </span>
+        )}
         {game.hints > 0 && onTurn && (
           <button
             type="button"
@@ -407,7 +458,7 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
             {WORDS.problem(wrong)}
           </span>
         )}
-        {!onTurn && !game.over && who && (
+        {!onBoard && !game.over && who && (
           <span className={`${ui.box} ${q.handoff}`}>
             {byId(who).name.toUpperCase()}, YOUR TURN
           </span>

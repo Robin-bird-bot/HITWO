@@ -1784,7 +1784,7 @@ export const SNAGGED_PACK: MinigameInfo = {
   baseGame: 'Flow',
   category: 'puzzle',
   description:
-    'Drag each rope to the socket of its color. Ropes can’t cross. Each hiker untangles their own pack. Rings, diamonds and MAX and MIN tags from the tiers; at Tier V every cell needs a rope.',
+    'Drag each rope to the socket of its color. Ropes can’t cross. Each hiker untangles their own pack. Rings at Tiers I and II; diamonds and MAX and MIN tags from the tiers; from Tier III every cell needs a rope. A fail shows the answer.',
   status: 'ready',
   lineUp: true,
   settings: [
@@ -2270,7 +2270,7 @@ export const BERRY_PATCH: MinigameInfo = {
   baseGame: 'Maze chase',
   category: 'move',
   description:
-    'Pick your own color of berries in the hedge maze before the party’s clock runs out. Four bears, each with its own ways; honey lures them.',
+    'Pick berries in the hedge maze before the party’s clock runs out; each counts for the hiker of its color. Four bears, each with its own ways; honey lures them.',
   status: 'ready',
   lineUp: true,
   settings: [

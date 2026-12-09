@@ -6,7 +6,8 @@
  * bank boulders, a dark edge and tufts; lighter shallows; ripples and specks
  * drifting down; rocks with foam rings, drifting logs, whirlpools, rapids,
  * waterfall chutes and low branches; the raft of five logs, lashed with
- * rope, with the hikers sitting in their colors, a paddle and a small wake.
+ * rope, with the hikers sitting in their colors, a paddle (dipping on a
+ * stroke, with a splash) and a small wake.
  *
  * Where things are drawn matches where they hit (`rafting/logic.ts`): a
  * rock's ellipse, a log's trunk, a branch's reach from its bank, a chute's
@@ -157,6 +158,12 @@ export interface RiverLook {
   shake: number;
   /** Reduced motion: the specks go with the river instead of drifting on their own. */
   reduced: boolean;
+  /**
+   * Just after a paddle stroke (58-hikers-unlocks-and-crafters.md, section
+   * 20): the paddle dipping on `side` (−1 left, 1 right: the side it pushes
+   * from) with a small splash, `k` of the way through (0–1); else at rest.
+   */
+  dip?: { side: -1 | 1; k: number } | null;
 }
 
 /** The banks' wobble at a spot up the course: the left and right edges. */
@@ -411,5 +418,27 @@ export function drawRiver(px: Pixels, s: RaftingState, look: RiverLook): void {
     px.ellipse(hx - 2, hy - 3, hx + 1, hy - 1, FACE);
     px.dot(hx, hy + 4, C[1]!);
   });
-  px.line(rx + 18, ry - 4, rx + 26, ry + 8, C[2]!, 2);
+  if (!look.dip) {
+    px.line(rx + 18, ry - 4, rx + 26, ry + 8, C[2]!, 2);
+    return;
+  }
+  // A stroke: the paddle on the side it pushes from, its blade sweeping back through the water, a splash round it.
+  const { side, k } = look.dip;
+  const bx = rx + side * (26 + Math.round(k * 2));
+  const by = ry - 4 + Math.round(k * 14);
+  px.line(rx + side * 17, ry - 7, bx, by, C[2]!, 2);
+  const r = 2 + Math.round(k * 3);
+  for (const [dx, dy] of SPLASH) px.dot(bx + dx * r, by + dy * r, C[9]!);
+  px.dot(bx, by + r + 1, C[8]!);
 }
+
+/** The splash's drops round the blade, as a way out from it. */
+const SPLASH: readonly (readonly [number, number])[] = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [-1, -1],
+  [1, -1],
+  [-0.6, 0.8],
+  [0.6, 0.8],
+];

@@ -43,7 +43,8 @@ export function snaggedPackBot(
   rng: RngState,
   time: number,
 ): SnaggedMove | null {
-  if (s.over || !playing(s.turns)) {
+  // Nothing to do during a hand-off, or while a fail's answer shows (58, section 21).
+  if (s.over || !playing(s.turns) || s.answer) {
     mem.plan = null;
     return null;
   }

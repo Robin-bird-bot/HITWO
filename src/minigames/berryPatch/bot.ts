@@ -1,14 +1,24 @@
 /**
  * Berry Patch's demo bot (53-dec-7-fixes-games-and-dodge-weather.md,
- * section 13): it heads for the nearest berry of its own color (Dec 8,
- * 57-minigame-changes.md, section 4.5) by the shortest way that keeps
- * clear of the bears, picks up honey pots near its way, drops one when a
- * bear comes close, and hides in tall grass when a bear's close and it has
+ * section 13): it heads for the nearest berry of the hiker still in the pool
+ * who is closest to their goal, then any berry (Dec 9,
+ * 58-hikers-unlocks-and-crafters.md, section 22), by the shortest way that
+ * keeps clear of the bears, picks up honey pots near its way, drops one when
+ * a bear comes close, and hides in tall grass when a bear's close and it has
  * no honey.
  */
-import { current, playing } from '../quick/turns';
+import { playing } from '../quick/turns';
 import { DIRS, distances, keyOf, step, type Maze } from './mazes';
-import { hidden, posOf, type BerryPatchState, type Dir } from './logic';
+import {
+  goal,
+  hidden,
+  leftOf,
+  pickedBy,
+  poolOf,
+  posOf,
+  type BerryPatchState,
+  type Dir,
+} from './logic';
 
 /** What the bot does: hold a way, let go (stop at the next tile), or drop the honey. */
 export type BerryMove = Dir | 'stop' | 'drop';
@@ -57,6 +67,15 @@ function firstStep(
   return null;
 }
 
+/** The hiker in the pool closest to their goal who still has berries on the ground. */
+export function nearestToGoal(s: BerryPatchState): string | undefined {
+  const left = leftOf(s);
+  const short = (id: string) => goal(s, id) - pickedBy(s, id);
+  return poolOf(s)
+    .filter((id) => (left[id] ?? 0) > 0)
+    .sort((a, b) => short(a) - short(b))[0];
+}
+
 export function berryPatchBot(s: BerryPatchState): BerryMove | null {
   if (s.over || !playing(s.turns)) return null;
   const m = s.maze;
@@ -98,9 +117,11 @@ export function berryPatchBot(s: BerryPatchState): BerryMove | null {
   }
   const potNear = (k: number) =>
     s.carrying < 0 && s.honey.has(k) && dist[k]! >= 0 && dist[k]! <= POT_NEAR;
-  const who = current(s.turns);
-  const wanted = (k: number) => potNear(k) || (s.berries.has(k) && s.owner.get(k) === who);
-  const safe = firstStep(m, from, wanted, avoid);
+  // The berries of the hiker closest to their goal first, then any.
+  const target = nearestToGoal(s);
+  const wanted = (k: number) => potNear(k) || (s.berries.has(k) && s.owner.get(k) === target);
+  const anyBerry = (k: number) => potNear(k) || s.berries.has(k);
+  const safe = firstStep(m, from, wanted, avoid) ?? firstStep(m, from, anyBerry, avoid);
   if (safe !== null) return safe === 'here' ? null : safe;
   // No safe way with a bear close: run the way that's furthest from the bears.
   if (nearest <= CLOSE) {
@@ -112,7 +133,7 @@ export function berryPatchBot(s: BerryPatchState): BerryMove | null {
     }
     if (best !== null) return best;
   }
-  const way = firstStep(m, from, wanted, () => false);
+  const way = firstStep(m, from, wanted, () => false) ?? firstStep(m, from, anyBerry, () => false);
   if (way === null || way === 'here') return null;
   return way;
 }
