@@ -5,11 +5,16 @@
  * rings.
  *
  * In order: the four everyone owns (today's spot colors), the solids, the
- * animated ones, then Gold, Holographic and Prismatic, the three with a
- * shine. Every color has a still shade, used wherever a color is drawn small
- * or as a line (graphs, map paths, tables, logs). The animated ones move
- * where a color shows big (`ui/cosmetics/PlayerColor.module.css`); under
- * reduced motion they hold a still look.
+ * animated ones, the eight gems (58-hikers-unlocks-and-crafters.md, section
+ * 18), then Gold, Holographic and Prismatic. The gems and the last three have
+ * a shine. Every color has a still shade, used wherever a color is drawn
+ * small or as a line (graphs, map paths, tables, logs). The animated ones
+ * move where a color shows big (`ui/cosmetics/PlayerColor.module.css`);
+ * under reduced motion they hold a still look.
+ *
+ * In minigames (58, section 19) a hiker in an animated color steps through
+ * its `keys`, and a shine color flashes its light facet (`flash`, or a gem's
+ * first facet): `minigames/hikerColor.ts`.
  *
  * Prices are in `BALANCE.cosmetics.colors.price`.
  */
@@ -42,6 +47,14 @@ export type PlayerColorId =
   | 'ocean'
   | 'aurora'
   | 'trippy'
+  | 'diamond'
+  | 'emerald'
+  | 'ruby'
+  | 'sapphire'
+  | 'amethyst'
+  | 'topaz'
+  | 'opal'
+  | 'onyx'
   | 'gold'
   | 'holo'
   | 'prismatic';
@@ -58,6 +71,8 @@ export type ColorLook =
   | 'ocean'
   | 'aurora'
   | 'trippy'
+  | 'gem'
+  | 'opal'
   | 'gold'
   | 'holo'
   | 'prism';
@@ -69,11 +84,37 @@ export interface PlayerColor {
   shade: string;
   /** An animated color's look. */
   look?: ColorLook;
-  /** Gold, Holographic and Prismatic: a glint, sparkles and a gleam. */
+  /** The gems, Gold, Holographic and Prismatic: a glint, sparkles and a gleam. */
   shine?: true;
   /** A light color: words on it are dark ink. */
   light?: true;
+  /** A gem's five facets, light to dark (58, section 18): its cut look. */
+  facets?: readonly [string, string, string, string, string];
+  /** An animated color's keyframes in a minigame (58, section 19), stepped through in turn. */
+  keys?: readonly string[];
+  /** A shine color's light facet, flashed now and then in a minigame (a gem's: its first facet). */
+  flash?: string;
 }
+
+type GemRow = [
+  id: PlayerColorId,
+  name: string,
+  shade: string,
+  facets: NonNullable<PlayerColor['facets']>,
+  light?: true,
+];
+
+/** The eight gems (58, section 18): cut facets with a shine, Opal's hues turning. */
+const gems = (rows: readonly GemRow[]): PlayerColor[] =>
+  rows.map(([id, name, shade, facets, light]) => ({
+    id,
+    name,
+    shade,
+    look: id === 'opal' ? 'opal' : 'gem',
+    shine: true,
+    ...(light ? { light } : {}),
+    facets,
+  }));
 
 export const PLAYER_COLORS: readonly PlayerColor[] = [
   { id: 'orange', name: 'Orange', shade: '#E2683C' },
@@ -93,19 +134,114 @@ export const PLAYER_COLORS: readonly PlayerColor[] = [
   { id: 'brown', name: 'Brown', shade: '#8A5A3A' },
   { id: 'white', name: 'White', shade: '#F4F1EA', light: true },
   { id: 'charcoal', name: 'Charcoal', shade: '#3A3A42' },
-  { id: 'fiery', name: 'Fiery', shade: '#F0602A', look: 'fiery' },
-  { id: 'frost', name: 'Frost', shade: '#7CC6EA', look: 'frost', light: true },
-  { id: 'galaxy', name: 'Galaxy', shade: '#4B3C8C', look: 'galaxy' },
-  { id: 'toxic', name: 'Toxic', shade: '#6EE01A', look: 'toxic' },
-  { id: 'lavaLamp', name: 'Lava Lamp', shade: '#E0457A', look: 'lavaLamp' },
-  { id: 'electric', name: 'Electric', shade: '#2F6FE0', look: 'electric' },
-  { id: 'neon', name: 'Neon', shade: '#C43BFF', look: 'neon' },
-  { id: 'ocean', name: 'Ocean', shade: '#1A6FB8', look: 'ocean' },
-  { id: 'aurora', name: 'Aurora', shade: '#2BC4A0', look: 'aurora' },
-  { id: 'trippy', name: 'Trippy', shade: '#FF2BD6', look: 'trippy' },
-  { id: 'gold', name: 'Gold', shade: '#E2B33C', look: 'gold', shine: true },
-  { id: 'holo', name: 'Holographic', shade: '#C9C3E8', look: 'holo', shine: true, light: true },
-  { id: 'prismatic', name: 'Prismatic', shade: '#B48CFF', look: 'prism', shine: true },
+  {
+    id: 'fiery',
+    name: 'Fiery',
+    shade: '#F0602A',
+    look: 'fiery',
+    keys: ['#a8201a', '#e04a1e', '#ff8a2a', '#ffd257', '#ff8a2a', '#e04a1e'],
+  },
+  {
+    id: 'frost',
+    name: 'Frost',
+    shade: '#7CC6EA',
+    look: 'frost',
+    light: true,
+    keys: ['#a9e2f5', '#5fb4e0', '#bfeeff', '#6cbbe3', '#e9fbff'],
+  },
+  {
+    id: 'galaxy',
+    name: 'Galaxy',
+    shade: '#4B3C8C',
+    look: 'galaxy',
+    keys: ['#3a2a8a', '#7a3fa8', '#24185a', '#cfc6ff', '#3a2a8a'],
+  },
+  {
+    id: 'toxic',
+    name: 'Toxic',
+    shade: '#6EE01A',
+    look: 'toxic',
+    keys: ['#2a7a00', '#6ee01a', '#c6ff3a', '#eaff7a', '#6ee01a'],
+  },
+  {
+    id: 'lavaLamp',
+    name: 'Lava Lamp',
+    shade: '#E0457A',
+    look: 'lavaLamp',
+    keys: ['#c22a6e', '#ff4fa3', '#ff7a2e', '#ffb02e', '#8f2380'],
+  },
+  {
+    id: 'electric',
+    name: 'Electric',
+    shade: '#2F6FE0',
+    look: 'electric',
+    keys: ['#1f4aa8', '#2F6FE0', '#bef0ff', '#1f4aa8', '#0a1a4a'],
+  },
+  {
+    id: 'neon',
+    name: 'Neon',
+    shade: '#C43BFF',
+    look: 'neon',
+    keys: ['#ff2bd6', '#7a2bff', '#00e5ff', '#7a2bff'],
+  },
+  {
+    id: 'ocean',
+    name: 'Ocean',
+    shade: '#1A6FB8',
+    look: 'ocean',
+    keys: ['#0b3d78', '#1a6fb8', '#3fa9e0', '#bfe9ff', '#3fa9e0', '#1a6fb8'],
+  },
+  {
+    id: 'aurora',
+    name: 'Aurora',
+    shade: '#2BC4A0',
+    look: 'aurora',
+    keys: ['#19c48a', '#2be0c8', '#6a5cff', '#d16bff', '#6a5cff', '#2be0c8'],
+  },
+  {
+    id: 'trippy',
+    name: 'Trippy',
+    shade: '#FF2BD6',
+    look: 'trippy',
+    keys: ['#ff2bd6', '#ffe600', '#00f0ff', '#7cff00', '#8a2bff'],
+  },
+  ...gems([
+    [
+      'diamond',
+      'Diamond',
+      '#d8f3ff',
+      ['#ffffff', '#e6f8ff', '#b9e3f7', '#8cc4e2', '#5f9cc4'],
+      true,
+    ],
+    ['emerald', 'Emerald', '#2bb673', ['#b9f5d4', '#4fd08f', '#1f9d5c', '#127443', '#0a4d2c']],
+    ['ruby', 'Ruby', '#d6203f', ['#ffc2cc', '#f2506a', '#d6203f', '#a0122c', '#62091b']],
+    ['sapphire', 'Sapphire', '#2a5fd6', ['#c4d8ff', '#5b8cf2', '#2a5fd6', '#1a3fa0', '#0d2463']],
+    ['amethyst', 'Amethyst', '#9a4fd6', ['#ecd3ff', '#c08af2', '#9a4fd6', '#6f2aa8', '#431a6b']],
+    ['topaz', 'Topaz', '#f2a33a', ['#fff1c4', '#ffd27a', '#f2a33a', '#c9761c', '#8a4a0e'], true],
+    // Opal: milky white with pink, blue, green and gold flecks, its hues turning (`look: 'opal'`).
+    ['opal', 'Opal', '#e8eef6', ['#ffffff', '#ffe3f1', '#dff6ff', '#e8ffe6', '#f3e6ff'], true],
+    ['onyx', 'Onyx', '#2a2730', ['#8a8494', '#4a4552', '#2a2730', '#18161c', '#0b0a0d']],
+  ]),
+  { id: 'gold', name: 'Gold', shade: '#E2B33C', look: 'gold', shine: true, flash: '#fff1b0' },
+  {
+    id: 'holo',
+    name: 'Holographic',
+    shade: '#C9C3E8',
+    look: 'holo',
+    shine: true,
+    light: true,
+    keys: ['#f4f6fa', '#ffb3e6', '#b3f0ff', '#fff3b0', '#c9b3ff'],
+    flash: '#ffffff',
+  },
+  {
+    id: 'prismatic',
+    name: 'Prismatic',
+    shade: '#B48CFF',
+    look: 'prism',
+    shine: true,
+    keys: ['#ff6b9e', '#ffb347', '#ffe66b', '#7be08a', '#5cc8ff', '#8f7bff', '#e07bff'],
+    flash: '#ffffff',
+  },
 ];
 
 export const PLAYER_COLOR_BY_ID: Readonly<Record<PlayerColorId, PlayerColor>> = Object.fromEntries(

@@ -10,6 +10,7 @@
  * - The tier stays when another creature is picked.
  */
 import { useState } from 'react';
+import type { PlayerColorId } from '../../content/playerColors';
 import {
   creatureTile,
   DODGE_CREATURES,
@@ -41,8 +42,8 @@ export function DodgePage({
   creature: string | null;
   onCreature(id: string): void;
   hikerIds: readonly string[];
-  /** Each spot's still shade (the pass's player colors). */
-  colors?: readonly string[];
+  /** Each spot's player color (the pass's). */
+  colors?: readonly PlayerColorId[];
   dev: boolean;
   /** The tier mode's: the page starts at it. */
   tier: Tier;

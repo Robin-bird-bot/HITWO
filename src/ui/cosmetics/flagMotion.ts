@@ -9,13 +9,15 @@
  *   gleam sweeping across the gold, the gem twinkling with a glint passing,
  *   and the rainbow flowing.
  * - **The Party Color flag** in an animated player color: its `r` pixels take
- *   the color's look (flames rising, the rainbow turning, gold's gleam…), and
- *   Gold, Holographic and Prismatic add a white glint passing over the cloth
- *   and a pixel twinkling now and then.
+ *   the color's look (flames rising, the rainbow turning, gold's gleam, a
+ *   gem's facets by pixel, Opal's hues turning…), and the shine colors (the
+ *   gems, Gold, Holographic and Prismatic) add a white glint passing over the
+ *   cloth and a pixel twinkling now and then.
  *
  * Each has a still look for reduced motion (and the shop's small cards). Pure:
  * `t` is in seconds; the canvas that draws them is `MovingFlag`.
  */
+import { BALANCE } from '../../config/balance';
 import { FLAG_PALETTE, type FlagAnim } from '../../content/flags';
 import type { PlayerColor } from '../../content/playerColors';
 
@@ -87,9 +89,23 @@ const FIERY_ROWS = [
   '#8e1a10',
 ];
 
+/**
+ * A gem's facet at a pixel (58, section 18): its five facets cut across the
+ * cloth, from the preview's `partyPixel`.
+ */
+const facetAt = (c: PlayerColor, x: number, y: number): string =>
+  c.facets?.[(x * 3 + y * 5 + (x > 5 ? 2 : 0) + (y > 3 ? 1 : 0)) % 5] ?? c.shade;
+
+/** Opal's milky pastel at a pixel, its hues turned `turn` degrees. */
+const opalAt = (x: number, y: number, turn: number): string => hsl(x * 40 + y * 25 + turn, 80, 88);
+
 /** A still look per pixel for each animated color (reduced motion). */
 function stillPixel(c: PlayerColor, x: number, y: number): string {
   switch (c.look) {
+    case 'gem':
+      return facetAt(c, x, y);
+    case 'opal':
+      return opalAt(x, y, 0);
     case 'prism':
       return hsl(x * 30, 85, 70);
     case 'fiery':
@@ -132,6 +148,11 @@ export function partyPixel(
   if (!c.look) return c.shade;
   if (still) return stillPixel(c, x, y);
   switch (c.look) {
+    // The facets hold; the shine's glint band passes over them (`shinePixel`).
+    case 'gem':
+      return facetAt(c, x, y);
+    case 'opal':
+      return opalAt(x, y, (t * 360) / BALANCE.cosmetics.colors.loopSec.opalHues);
     case 'prism':
       return hsl(x * 26 + y * 10 + t * 120, 88, 68);
     case 'trippy': {
@@ -202,9 +223,9 @@ export function partyPixel(
 }
 
 /**
- * The shine over a shiny color's cloth at `t` (Gold, Holographic and
- * Prismatic): a white diagonal glint passing, and a pixel twinkling now and
- * then. Null where neither is.
+ * The shine over a shiny color's cloth at `t` (the gems, Gold, Holographic
+ * and Prismatic): a white diagonal glint passing, and a pixel twinkling now
+ * and then. Null where neither is.
  */
 export function shinePixel(x: number, y: number, t: number): string | null {
   const band = ((t * 6) % 20) - 4;

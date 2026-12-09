@@ -9,7 +9,8 @@ import {
   testChallenge,
   type MinigameChallenge,
 } from '../../content/minigameChallenges';
-import { minigameHiker, testPacks, type TestPacks } from '../../minigames/hikers';
+import { DEFAULT_PLAYER_COLORS, type PlayerColorId } from '../../content/playerColors';
+import { spotHiker, testPacks, type TestPacks } from '../../minigames/hikers';
 import type { MinigameHiker, MinigameInfo, MinigameSettings } from '../../minigames/types';
 import { tierOf } from './puzzleProps';
 
@@ -71,14 +72,18 @@ export function writePacks(packs: TestPacks): void {
   }
 }
 
-/** The hikers who play, with what they carry (`colors`: a run's party colors, by spot). */
+/**
+ * The hikers who play, with what they carry, in their spots' player colors
+ * (58, section 19): the pass's in the Gallery; the four default colors, in
+ * order, in the testing tab.
+ */
 export function testHikers(
   ids: readonly string[],
   packs: TestPacks,
-  colors?: readonly string[],
+  colors: readonly PlayerColorId[] = DEFAULT_PLAYER_COLORS,
 ): MinigameHiker[] {
   return ids.map((id, i) => {
     const pack = testPacks(packs, PACK_SEED, id);
-    return { ...minigameHiker(id, colors?.[i]), pack: pack.resources, items: pack.items };
+    return { ...spotHiker(id, i, colors), pack: pack.resources, items: pack.items };
   });
 }

@@ -17,12 +17,14 @@ import styles from './PlayerColor.module.css';
 const C = BALANCE.cosmetics.colors;
 const LOOP: Readonly<Record<ColorLook, number>> = C.loopSec;
 
-/** An animated color's timings, as CSS variables (none for a solid one). */
+/** An animated color's timings (and a gem's five facets), as CSS variables (none for a solid one). */
 export function colorVars(c: PlayerColor): CSSProperties {
   if (!c.look) return {};
   return {
     '--loop': `${LOOP[c.look]}s`,
     ...(c.look === 'trippy' ? { '--loop2': `${C.loopSec.trippyHues}s` } : {}),
+    ...(c.look === 'opal' ? { '--loop2': `${C.loopSec.opalHues}s` } : {}),
+    ...(c.facets ? Object.fromEntries(c.facets.map((f, i) => [`--g${i + 1}`, f])) : {}),
     ...(c.shine
       ? {
           '--gleam': `${C.shine.gleamSec}s`,

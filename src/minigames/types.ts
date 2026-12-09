@@ -8,12 +8,19 @@
  * GPS). Anything the player places or moves can be dragged, with mouse or
  * touch, and tap, then tap always works too (Nov 24 follow-up).
  */
+import type { PlayerColorId } from '../content/playerColors';
 
 /** A hiker in a minigame: who, and their color (their portrait ring and their figure). */
 export interface MinigameHiker {
   id: string;
   name: string;
+  /** Their color's still shade (a hike's or the Gallery's: their spot's player color). */
   color: string;
+  /**
+   * Their spot's player color (58-hikers-unlocks-and-crafters.md, section 19),
+   * when they have one: an animated color moves (`useMinigameColor`).
+   */
+  colorId?: PlayerColorId;
   /** The id their minigame art uses (hiker-<art>-100.png): Grandpa Wink is "wink". */
   art: string;
   /**

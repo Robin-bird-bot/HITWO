@@ -15,7 +15,7 @@
  */
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { MINIGAMES, MINIGAMES_BY_CATEGORY } from '../../minigames/catalog';
-import { minigameHiker, type TestPacks } from '../../minigames/hikers';
+import { spotHiker, type TestPacks } from '../../minigames/hikers';
 import type {
   MinigameInfo,
   MinigameSetting,
@@ -422,7 +422,8 @@ export function HikerToggles({
       </span>
       <div className={styles.hikers}>
         {TEST_HIKERS.map((id) => {
-          const h = minigameHiker(id);
+          // A picked hiker's ring is their spot's color in the game (58, section 19).
+          const h = spotHiker(id, on.indexOf(id));
           const isOn = on.includes(id);
           return (
             <button
@@ -457,7 +458,7 @@ function Preview({ info, settings }: { info: MinigameInfo; settings: MinigameSet
   return (
     <div className={styles.preview} aria-label={`${info.name} preview`} role="img">
       <ScaledScreen width={PREVIEW_WIDTH}>
-        {Still && <Still settings={settings} hikers={ids.map((id) => minigameHiker(id))} />}
+        {Still && <Still settings={settings} hikers={ids.map((id, i) => spotHiker(id, i))} />}
       </ScaledScreen>
     </div>
   );

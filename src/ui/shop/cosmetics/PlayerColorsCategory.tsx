@@ -2,11 +2,11 @@
  * The Cosmetics tab's PLAYER COLORS (56-custom-black-diamond-and-shop.md,
  * section 19.4), in place of TOKEN RINGS:
  *
- * - **Left:** a card for each of the 30 colors, in order: a token (the pass's
+ * - **Left:** a card for each of the 38 colors, in order: a token (the pass's
  *   favorite hiker, ringed in the color), the name, and its price or
- *   `OWNED`. The animated ones say `ANIMATED`; Gold, Holographic and
- *   Prismatic `SHINE`. Four across (five hid the last column under TRY IT);
- *   the grid scrolls.
+ *   `OWNED`. The animated ones say `ANIMATED`; the eight gems (58, section
+ *   18), Gold, Holographic and Prismatic `SHINE` too. Four across (five hid
+ *   the last column under TRY IT); the grid scrolls.
  * - **Right, `TRY IT · {COLOR}`:** the four spots' tokens on a map tile with
  *   the picked color on the chosen spot, a party frame with its header in
  *   it, the Party Color flag waving in it, `TRY ON PLAYER 1`…`4` (which spot

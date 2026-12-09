@@ -1,12 +1,17 @@
 /**
  * The little pixel hiker (Sleeping Bear's sprite, 10 × 13) in a hiker's
- * color, for the December 4 games' SVG scenes. `useHikerSprites` tints the
- * frames once per color; `HikerFigure` draws one with its feet at (x, y).
+ * color, for the December 4 games' SVG scenes. `HikerSprites` tints the
+ * frames once per color, and once per keyframe of an animated party color
+ * (58-hikers-unlocks-and-crafters.md, section 19), kept; `HikerFigure` draws
+ * one with its feet at (x, y), in the hiker's color this frame.
  */
 import { createContext, useContext, type ReactNode } from 'react';
 import { asset } from '../../../config/assets';
+import { hikerColorFrames } from '../../../minigames/hikerColor';
 import type { MinigameHiker } from '../../../minigames/types';
+import { useReducedMotion } from '../../app/useReducedMotion';
 import { tintKey, useTintedArt } from '../tintArt';
+import { useMinigameColor } from '../useMinigameColor';
 
 const FILES = ['hiker-stand.png', 'hiker-walk-1.png', 'hiker-walk-2.png'].map(
   (f) => `minigames/sleeping-bear/${f}`,
@@ -25,9 +30,10 @@ export function HikerSprites({
   hikers: readonly MinigameHiker[];
   children: ReactNode;
 }) {
+  const reduced = useReducedMotion();
   const tints = useTintedArt(
     FILES,
-    hikers.map((h) => h.color),
+    hikers.flatMap((h) => hikerColorFrames(h, reduced)),
   );
   const sprites: Sprites = (pose, color) =>
     tints[tintKey(FILES[POSE[pose]]!, color)] ?? asset(FILES[POSE[pose]]!);
@@ -53,11 +59,12 @@ export function HikerFigure({
   opacity?: number;
 }) {
   const sprites = useContext(SpriteContext);
+  const color = useMinigameColor(hiker);
   const w = 10 * scale;
   const h = 13 * scale;
   return (
     <image
-      href={sprites(pose, hiker.color)}
+      href={sprites(pose, color)}
       x={flip ? -x - w / 2 : x - w / 2}
       y={y - h}
       width={w}

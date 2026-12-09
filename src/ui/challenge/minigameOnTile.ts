@@ -194,12 +194,14 @@ export function finishAction(
 export function minigameHikersFor(state: GameState, open: OpenChallenge): MinigameHiker[] {
   return challengeHikers(state, open).map((h) => {
     const pack = prepPack(h);
-    const look = minigameHiker(h.characterId ?? h.id, h.color);
+    const look = minigameHiker(h.characterId ?? h.id, h.color, h.colorId);
     const voice = voiceOf(h);
     return {
       id: h.id,
       name: h.name,
       color: look.color,
+      // Their spot's player color: an animated one moves (58, section 19).
+      ...(look.colorId ? { colorId: look.colorId } : {}),
       art: look.art,
       pack: pack.resources,
       items: pack.items,
