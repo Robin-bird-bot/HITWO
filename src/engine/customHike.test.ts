@@ -12,6 +12,7 @@ import { STARTING_PARTY } from '../content/characters';
 import { ITEMS, findableItems, tier3Items } from '../content/items';
 import { STATION_THEMES } from '../content/stations';
 import { itemPool, rollItem } from '../packing/logic';
+import { seatsFor } from '../packing/seats';
 import { isOfferedOn } from '../content/items';
 import { fixedTierAt } from './areas';
 import { cardOff, playsHere, tileKeyOf } from './challenges/gamesOff';
@@ -20,6 +21,7 @@ import { placePool } from './challenges/pool';
 import { customReset, speedHikeDays, type CustomRules } from './custom';
 import { endPhase, startNewDay } from './dayLoop';
 import { isHikeOver, passOut } from './health';
+import { bagSlots } from './inventory';
 import { canUseBlueprint, craftSetup, dealCraft } from './items/craft';
 import { makeItem } from './items/make';
 import { presentPool } from './items/presents';
@@ -394,6 +396,17 @@ describe('twists and helpers (56, sections 2.6 and 9.7)', () => {
     expect(s.log.at(-1)).toMatchObject({ kind: 'abandoned', hikerId: 'ash', why: 'oneLife' });
   });
 
+  it('One Life: a hiker checked in at the injury limit leaves at the station’s night too', () => {
+    let s = customGame({ biomes: ['random', 'random'], twists: { oneLife: 1 } });
+    s.noNightEvents = true;
+    s = run(s, { type: 'debug', op: { kind: 'openStation', themeId: 'finn' } });
+    const ash = s.hikers[0]!;
+    ash.injuries = 99;
+    s = run(s, { type: 'restAndGo' });
+    expect(s.hikers[0]!.status).toBe('abandoned');
+    expect(s.log.some((e) => e.kind === 'abandoned' && e.why === 'oneLife')).toBe(true);
+  });
+
   it('No Tending: Tend is refused', async () => {
     const { validateAction } = await import('./applyAction');
     const s = fixtureGame();
@@ -418,6 +431,36 @@ describe('twists and helpers (56, sections 2.6 and 9.7)', () => {
     expect(isHikeOver(s)).toBe(true);
     expect(s.log.some((e) => e.kind === 'outOfTime' && e.day === 21)).toBe(true);
     expect(speedHikeDays(customGame())).toBeNull();
+  });
+
+  it('Heavy Packs reach the packing machine, and a bag never holds more than its room', () => {
+    const heavy = rules({ twists: { heavyPacks: 2 } });
+    const plain = seatsFor(7, STARTING_PARTY);
+    const seats = seatsFor(7, STARTING_PARTY, heavy);
+    seats.forEach((seat, i) => {
+      expect(seat.bagSlots).toBe(Math.max(1, plain[i]!.bagSlots - 2));
+    });
+    const s = createGame({
+      seed: 7,
+      hikers: STARTING_PARTY,
+      custom: heavy,
+      packed: STARTING_PARTY.map(() => ({ items: Array(6).fill('trailMix'), resources: [] })),
+    });
+    for (const h of s.hikers) {
+      expect(h.inventory.bag.length).toBeLessThanOrEqual(bagSlots(s, h).total);
+    }
+    expect(s.log.some((e) => e.kind === 'lost' && e.items.length > 0)).toBe(true);
+  });
+
+  it('Speed Hike: a night at a station on the last day ends the hike too', () => {
+    let s = customGame({ biomes: ['random', 'random'], twists: { speedHike: 1 } });
+    s.noNightEvents = true;
+    s.day = 21;
+    s = run(s, { type: 'debug', op: { kind: 'openStation', themeId: 'finn' } });
+    s = run(s, { type: 'restAndGo' });
+    expect(s.outOfTime).toBe(21);
+    expect(isHikeOver(s)).toBe(true);
+    expect(s.day).toBe(21);
   });
 
   it('No Night Events: none in 20 seeded nights', () => {

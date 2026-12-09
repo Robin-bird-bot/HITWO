@@ -83,13 +83,7 @@ export function endPhase(state: GameState): void {
   } else {
     campStep(state);
     snapPhase(state);
-    // Custom's Speed Hike (56, section 9.7): the night of the last day ends the hike.
-    const limit = speedHikeDays(state);
-    if (limit !== null && state.day >= limit && !state.summit) {
-      state.outOfTime = state.day;
-      pushEvent(state, { kind: 'outOfTime', day: state.day });
-      return;
-    }
+    if (outOfTimeTonight(state)) return;
     // Endless (56, section 15.2): after a night at the summit or a loop's end, a new loop.
     const loop = startLoop(state);
     // A new loop had no smog yet: what it showed at its start (Prepared) stays.
@@ -108,6 +102,19 @@ function phaseStartUnderSmog(state: GameState, wasSmog: boolean): void {
   const counts = smogWatch(state);
   firePhaseStart(state);
   smogNoteReveals(state, counts);
+}
+
+/**
+ * Custom's Speed Hike (56, section 9.7): the night of the last day ends the
+ * hike, out of time. Every way a night passes asks this: the camp's night
+ * and a station's Rest & Go. True when the hike ended.
+ */
+export function outOfTimeTonight(state: GameState): boolean {
+  const limit = speedHikeDays(state);
+  if (limit === null || state.day < limit || state.summit) return false;
+  state.outOfTime = state.day;
+  pushEvent(state, { kind: 'outOfTime', day: state.day });
+  return true;
 }
 
 /**

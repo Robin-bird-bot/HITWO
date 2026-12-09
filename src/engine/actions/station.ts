@@ -17,7 +17,9 @@ import { freshAbundance } from '../abundance';
 import { revealCardOn, revealWholeMap } from '../challenges/reveal';
 import { tickConditions } from '../conditions';
 import { countSleep } from '../counters';
-import { startNewDay } from '../dayLoop';
+import { customTwist } from '../custom';
+import { abandonHike } from '../health';
+import { outOfTimeTonight, startNewDay } from '../dayLoop';
 import { startStorm } from '../storm';
 import { bagSlots, resourceCount, resourceLimit } from '../inventory';
 import { dropSectionBoosts, tickBoosts } from '../items/boosts';
@@ -235,6 +237,8 @@ export function applyRestAndGo(state: GameState): void {
   // The phase the party checked in ends here: the hike graph's row for it
   // (54, section 9.1), with whatever was bought, sold or crafted at the station.
   snapPhase(state);
+  // Custom's Speed Hike: a night at the station counts too (56, section 9.7).
+  if (outOfTimeTonight(state)) return;
   const here = state.hikers.filter((h) => h.status === 'checkedIn');
   for (const h of here) {
     changeStat(state, h, 'energy', BALANCE.sleep.stationEnergy, 'The station’s free night');
@@ -252,6 +256,8 @@ export function applyRestAndGo(state: GameState): void {
     const out = h.injuries >= injuryLimit(state);
     h.status = out ? 'passedOut' : 'active';
     if (out) h.countdown = BALANCE.passOut.countdownNights;
+    // Custom's One Life (56, section 9.7): out cold means out of the hike, here too.
+    if (out && customTwist(state, 'oneLife')) abandonHike(state, h, 'oneLife');
     h.acted = false;
     h.slept = true;
     delete h.cameFrom;

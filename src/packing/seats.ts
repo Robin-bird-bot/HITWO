@@ -13,10 +13,16 @@ import {
   resourceLimit,
   type HikerSetup,
 } from '../engine';
+import type { CustomRules } from '../engine/custom';
 import type { Seat } from './logic';
 
-export function seatsFor(seed: number, hikers: readonly HikerSetup[]): Seat[] {
-  const dry = createGame({ seed, hikers, startingResources: false });
+/** A Custom hike's rules reach the dry run too: Heavy and Bigger Packs change the bags. */
+export function seatsFor(
+  seed: number,
+  hikers: readonly HikerSetup[],
+  custom?: CustomRules,
+): Seat[] {
+  const dry = createGame({ seed, hikers, startingResources: false, ...(custom ? { custom } : {}) });
   return dry.hikers.map((h) => ({
     id: h.id,
     name: h.name,

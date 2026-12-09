@@ -23,7 +23,7 @@ import {
 } from '../config/difficulty';
 import { freshAbundance } from './abundance';
 import { RESOURCES } from '../content/resources';
-import { resourceCount, resourceLimit } from './inventory';
+import { bagSlots, resourceCount, resourceLimit } from './inventory';
 import { pick, seedRng, shuffle } from './rng';
 import { SAVE_VERSION } from './save';
 import { generateSection } from './trail/generate';
@@ -352,8 +352,13 @@ function givePacked(state: GameState, packed: readonly PackedHiker[]): void {
   state.hikers.forEach((h, i) => {
     const p = packed[i];
     if (!p) return;
+    // Items past the bag's room (Custom's Heavy Packs can make it smaller) stay behind.
+    const left: ItemId[] = [];
     for (const itemId of p.items) {
-      if (ITEMS[itemId]) h.inventory.bag.push(makeItem(state, itemId, { prefix: 'pack' }));
+      if (!ITEMS[itemId]) continue;
+      if (h.inventory.bag.length < bagSlots(state, h).total) {
+        h.inventory.bag.push(makeItem(state, itemId, { prefix: 'pack' }));
+      } else left.push(itemId);
     }
     const dropped: ResourceId[] = [];
     for (const id of p.resources) {
@@ -361,12 +366,12 @@ function givePacked(state: GameState, packed: readonly PackedHiker[]): void {
         h.inventory.resources[id] = (h.inventory.resources[id] ?? 0) + 1;
       } else dropped.push(id);
     }
-    if (dropped.length) {
+    if (dropped.length || left.length) {
       pushEvent(state, {
         kind: 'lost',
         hikerId: h.id,
         resources: dropped,
-        items: [],
+        items: left,
         cause: 'no room in the pack',
       });
     }
