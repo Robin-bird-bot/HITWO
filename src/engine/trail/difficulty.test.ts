@@ -72,8 +72,9 @@ describe('challenge density', () => {
     }
   });
 
-  it('middle rows by level: Easy 5, Medium 7, Hard 6, Black Diamond 7 (54, section 2)', () => {
-    expect(DIFFICULTY_IDS.map((id) => middleRowsFor(id))).toEqual([5, 7, 6, 7]);
+  it('middle rows by level: Easy 5, Medium 7, Hard 6, Black Diamond 21 (54, section 2; 56, section 11.1)', () => {
+    // Black Diamond's one long trail through the Nightmare Lands.
+    expect(DIFFICULTY_IDS.map((id) => middleRowsFor(id))).toEqual([5, 7, 6, 21]);
     // Without a level (tests, the debug map): the classic 5.
     expect(middleRowsFor()).toBe(5);
     for (const id of DIFFICULTY_IDS) {

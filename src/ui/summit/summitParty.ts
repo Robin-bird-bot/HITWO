@@ -8,6 +8,7 @@
  * its Past Hikes record, so a past hike's end can play again.
  */
 import { DEFAULT_DIFFICULTY, DIFFICULTY } from '../../config/difficulty';
+import { AREAS } from '../../content/areas';
 import { biome } from '../../content/biomes';
 import { hikerColor } from '../../content/characters';
 import type { BiomeId, GameState } from '../../engine';
@@ -105,8 +106,15 @@ export interface BlackDiamondView extends PastBlackDiamond {
   labels: string[];
 }
 
+/**
+ * The names under the trail line: each biome's, or on the Nightmare Lands'
+ * one long trail its three areas' (56-custom-black-diamond-and-shop.md,
+ * section 11.3).
+ */
 const biomeLabels = (biomes: readonly BiomeId[]): string[] =>
-  biomes.map((b) => biome(b).name.toUpperCase());
+  biomes.length === 1 && biomes[0] === 'nightmareLands'
+    ? AREAS.map((a) => a.caps)
+    : biomes.map((b) => biome(b).name.toUpperCase());
 
 /**
  * A hike's view, from its state (the day a debug sample's own). A Black
