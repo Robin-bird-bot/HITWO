@@ -722,7 +722,7 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
       case 'stormCaughtUp':
         lines.push({
           id: e.id,
-          text: `The storm caught up to ${areaDef(e.area).the}’ edge. It will wait a day.`,
+          text: `The storm caught up to ${areaDef(e.area).whose} edge. It will wait a day.`,
           tone: 'phase',
         });
         break;

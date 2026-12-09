@@ -7,6 +7,8 @@ export interface AreaDef {
   /** "The Embers", in a sentence "the Embers". */
   name: string;
   the: string;
+  /** Whose: "the Embers’" (edge), "the Blaze’s" (56-game-text.md, the storm catching up). */
+  whose: string;
   /** "THE EMBERS", on signs. */
   caps: string;
   /** Its band of the illustrated map (`public/assets/map/palettes.json`). */
@@ -19,6 +21,7 @@ export const AREAS: readonly AreaDef[] = [
   {
     name: 'The Ashes',
     the: 'the Ashes',
+    whose: 'the Ashes’',
     caps: 'THE ASHES',
     palette: 'nightmare-ash',
     music: 'nightmareAshes',
@@ -26,6 +29,7 @@ export const AREAS: readonly AreaDef[] = [
   {
     name: 'The Embers',
     the: 'the Embers',
+    whose: 'the Embers’',
     caps: 'THE EMBERS',
     palette: 'nightmare-ember',
     music: 'nightmareEmbers',
@@ -33,6 +37,7 @@ export const AREAS: readonly AreaDef[] = [
   {
     name: 'The Blaze',
     the: 'the Blaze',
+    whose: 'the Blaze’s',
     caps: 'THE BLAZE',
     palette: 'nightmare-blaze',
     music: 'nightmareBlaze',
