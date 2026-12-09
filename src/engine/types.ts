@@ -183,6 +183,12 @@ export interface Tile {
   overlooked?: true;
   /** A Camping Lamp keeps watch here tonight. */
   lampTonight?: true;
+  /**
+   * Forgotten in the smog (56-custom-black-diamond-and-shop.md, section 14.3):
+   * what was revealed here was put back (nodes to `?`, a scouted card face
+   * down) when the smog rolled in. Revealing it again clears it.
+   */
+  fogged?: true;
   nodes: TileNode[];
 }
 
@@ -2340,6 +2346,11 @@ export interface GameState {
    * new area, then waits a day (56, section 13.2).
    */
   stormCatchUp?: { row: number };
+  /**
+   * Tiles revealed while the smog covered them (56, section 14.3): each shows
+   * until the end of the phase `until` (a phase number), then it's forgotten.
+   */
+  smogSeen?: { tileId: TileId; until: number }[];
   /** A Present opened by a Choosy hiker: the items to pick 1 from. Everything else waits for it. */
   presentPick?: PresentPick;
   /** Reward crates after a passed challenge space (49, section 6). Everything else waits for them. */

@@ -2,6 +2,7 @@
  * The one way the game changes (CLAUDE.md rule 1): applyAction(state, action)
  * returns a new state and never touches the one passed in.
  */
+import { smogAfterAction } from './smog';
 import { scoreCaps } from './score';
 import { countAction } from './totals';
 import { applyDebug } from './actions/debug';
@@ -561,6 +562,8 @@ export function applyAction(state: GameState, action: Action): GameState {
   passIfMastered(draft);
   // Scouts see the nodes around wherever they are now.
   scoutAround(draft);
+  // Smog (56, section 14.3): reveals of covered tiles show until the phase ends.
+  smogAfterAction(draft, state);
   // The XP row rule: a hiker who moved forward starts their new row now.
   noteXpRows(draft);
   // The Proper Way: tools in that hiker's pack carry an extra use (Phase 10.7).

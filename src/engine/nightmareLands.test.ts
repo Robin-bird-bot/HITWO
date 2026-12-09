@@ -13,9 +13,10 @@ import { createGame } from './newGame';
 import { validateAction } from './applyAction';
 import { pickRunBiomes } from './run';
 import { deserialize, SAVE_VERSION, serialize } from './save';
-import { smogNow } from './smog';
+import { smogCovered, smogNow, visibleTile } from './smog';
+import { adjacentTileIds } from './map';
 import { stormMorning, stormRowsADay } from './storm';
-import { run, trailHiker } from './test/fixtures';
+import { END, run, trailHiker } from './test/fixtures';
 import type { GameState, Tile } from './types';
 
 const S = BALANCE.storm;
@@ -205,6 +206,88 @@ describe('smog (56, section 14)', () => {
     // Medium never has it.
     const m = createGame({ seed: 11, hikers: STARTING_PARTY, difficulty: 'medium' });
     expect(smogNow({ ...m, phase: 'night', stage: 2 })).toBe(false);
+  });
+});
+
+describe('smog covers and forgets (56, sections 14.2 and 14.3)', () => {
+  /** Everyone on one row-15 tile (The Blaze), with a tile far from them all. */
+  function inTheBlaze() {
+    const s = blackDiamond();
+    s.noChallenges = true;
+    s.noNightEvents = true;
+    s.weather.hold = true;
+    const here = onRow(s, 15);
+    for (const h of s.hikers) {
+      h.tileId = here.id;
+      h.stats.appetite = 10;
+      h.stats.energy = 10;
+    }
+    enterTile(s, here.id);
+    const far = Object.values(s.section.tiles).find(
+      (t) => t.row >= 18 && t.kind === 'normal' && t.nodes.length > 0,
+    )!;
+    return { s, here, far };
+  }
+
+  it('in the afternoon a far tile isn’t visible; a hiker’s tile and its neighbors are', () => {
+    const { s, here, far } = inTheBlaze();
+    expect(visibleTile(s, far)).toBe(true);
+    const after = run(s, END);
+    expect(after.phase).toBe('afternoon');
+    expect(visibleTile(after, after.section.tiles[far.id]!)).toBe(false);
+    expect(smogCovered(after).has(far.id)).toBe(true);
+    expect(visibleTile(after, after.section.tiles[here.id]!)).toBe(true);
+    for (const id of adjacentTileIds(after.section, here.id)) {
+      expect(visibleTile(after, after.section.tiles[id]!)).toBe(true);
+    }
+  });
+
+  it('a tile scouted in the morning is forgotten, and stays forgotten the next morning until revealed again', () => {
+    const { s, far } = inTheBlaze();
+    for (const n of far.nodes) n.revealed = true;
+    let next = run(s, END);
+    const lost = next.section.tiles[far.id]!;
+    expect(lost.fogged).toBe(true);
+    expect(lost.nodes.every((n) => !n.revealed)).toBe(true);
+    // The same nodes are there to find again.
+    expect(lost.nodes.map((n) => n.type)).toEqual(far.nodes.map((n) => n.type));
+    next = run(next, END, END);
+    expect(next.phase).toBe('morning');
+    expect(smogNow(next)).toBe(false);
+    expect(visibleTile(next, next.section.tiles[far.id]!)).toBe(false);
+    // A hiker standing on it reveals it again.
+    const h = next.hikers[0]!;
+    h.tileId = far.id;
+    enterTile(next, far.id);
+    next = run(next, { type: 'debug', op: { kind: 'revealMap' } });
+    expect(next.section.tiles[far.id]!.fogged).toBeUndefined();
+    expect(visibleTile(next, next.section.tiles[far.id]!)).toBe(true);
+  });
+
+  it('a tile revealed during the smog shows until the phase ends, then it’s forgotten', () => {
+    const { s, far } = inTheBlaze();
+    let next = run(s, END);
+    expect(visibleTile(next, next.section.tiles[far.id]!)).toBe(false);
+    next = run(next, { type: 'debug', op: { kind: 'revealMap' } });
+    expect(visibleTile(next, next.section.tiles[far.id]!)).toBe(true);
+    expect(next.smogSeen).toContainEqual({ tileId: far.id, until: 1 });
+    next = run(next, END);
+    expect(next.phase).toBe('night');
+    expect(visibleTile(next, next.section.tiles[far.id]!)).toBe(false);
+    expect(next.section.tiles[far.id]!.fogged).toBe(true);
+    expect(next.smogSeen).toBeUndefined();
+  });
+
+  it('outside The Blaze every tile follows today’s rules', () => {
+    const s = blackDiamond();
+    s.noChallenges = true;
+    s.weather.hold = true;
+    const far = onRow(s, 6);
+    for (const n of far.nodes) n.revealed = true;
+    const next = run(s, END);
+    expect(next.section.tiles[far.id]!.fogged).toBeUndefined();
+    expect(next.section.tiles[far.id]!.nodes.every((n) => n.revealed)).toBe(true);
+    expect(visibleTile(next, next.section.tiles[far.id]!)).toBe(true);
   });
 });
 
