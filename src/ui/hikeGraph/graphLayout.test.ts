@@ -174,6 +174,12 @@ describe('the day axis', () => {
       [3, true],
     ]);
   });
+
+  it('no AREA mark where an older three-biome Black Diamond save first gets its stage', () => {
+    // Saved in Biome 2 before the update (no stage); played on, its stage follows the section.
+    const old = HISTORY.map((h, i) => ({ ...h, section: 1, ...(i < 2 ? {} : { stage: 1 }) }));
+    expect(biomeMarks(old, slots)).toEqual([]);
+  });
 });
 
 describe('the count axis', () => {

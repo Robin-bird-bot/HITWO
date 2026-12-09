@@ -167,4 +167,26 @@ describe('54 §7.4: Black Diamond on the pass', () => {
     expect(kept?.trail).toBe(2);
     expect(junk?.trail).toBeUndefined();
   });
+
+  it('56 §17.2: an older try is never a NEW BEST, and pays no NEW BEST cap', () => {
+    // The first try on a fresh pass, an older one: no best to beat, still no NEW BEST.
+    let pass = play(freshPass(), oldTriedTo(1, 6, 9));
+    let hike = pass.record.pastHikes[0]!;
+    expect(hike.blackDiamond).not.toHaveProperty('newBest');
+    expect(hike.earned?.how).toMatchObject({ kind: 'blackDiamond', newBest: false });
+    expect(hike.earned?.prism).toBe(
+      Math.floor(6 / BALANCE.goldenCaps.blackDiamond.prismEvery) *
+        BALANCE.goldenCaps.blackDiamond.prismEach,
+    );
+    // One that climbs past the new trail's best isn't either.
+    pass = play(pass, triedTo(2, 4));
+    pass = play(pass, oldTriedTo(3, 7, 9));
+    hike = pass.record.pastHikes[0]!;
+    expect(hike.blackDiamond).toMatchObject({ climbed: 7, best: 4 });
+    expect(hike.blackDiamond).not.toHaveProperty('newBest');
+    expect(hike.earned?.how).toMatchObject({ newBest: false });
+    // A new-trail try still is.
+    pass = play(pass, triedTo(4, 9));
+    expect(pass.record.pastHikes[0]!.blackDiamond).toMatchObject({ climbed: 9, newBest: true });
+  });
 });

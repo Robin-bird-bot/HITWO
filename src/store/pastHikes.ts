@@ -166,18 +166,21 @@ export function peakOf(state: GameState): string {
 /**
  * A Black Diamond hike's board (54, section 7): its counters, the trail's
  * length, and how it stands against the pass's best before it. A first try
- * is a new best (Claude's call).
+ * is a new best (Claude's call). Only a try on the new trail can be one: the
+ * pass's best is the new trail's, and an older try doesn't count for it (56,
+ * section 17.2).
  */
 export function pastBlackDiamondOf(
   state: GameState,
   before: BlackDiamondScore | null,
 ): PastBlackDiamond {
   const bd = blackDiamondScore(state);
+  const best = newBlackDiamondTrail(state) && (!before || compareBlackDiamond(bd, before) > 0);
   return {
     ...bd,
     of: trailLength(state),
     ...(before ? { best: before.climbed } : {}),
-    ...(!before || compareBlackDiamond(bd, before) > 0 ? { newBest: true as const } : {}),
+    ...(best ? { newBest: true as const } : {}),
   };
 }
 

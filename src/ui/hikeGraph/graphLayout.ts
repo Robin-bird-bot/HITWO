@@ -210,7 +210,9 @@ export const nightColumns = (columns: number): number[] =>
 /**
  * Where each new biome began: the first row in a later section (`BIOME {n}`).
  * Inside a section, where a new area began (`AREA {n}`: Black Diamond's
- * Embers and Blaze; 56-custom-black-diamond-and-shop.md, section 11.3).
+ * Embers and Blaze; 56-custom-black-diamond-and-shop.md, section 11.3). Only
+ * after a row that had an area: an older three-biome try saved before areas
+ * gets its stage when it's played on, and that isn't a new area.
  */
 export function biomeMarks(
   history: readonly PhaseSnap[],
@@ -221,7 +223,7 @@ export function biomeMarks(
     const before = history[i - 1];
     if (!before) return;
     if (s.section > before.section) out.push({ col: slots[i] ?? 0, biome: s.section + 1 });
-    else if (s.stage !== undefined && s.stage > (before.stage ?? 0))
+    else if (s.stage !== undefined && before.stage !== undefined && s.stage > before.stage)
       out.push({ col: slots[i] ?? 0, biome: s.stage + 1, area: true });
   });
   return out;
