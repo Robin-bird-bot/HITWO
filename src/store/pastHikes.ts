@@ -401,7 +401,11 @@ function hikeFrom(v: unknown): PastHike | null {
 function customFrom(v: unknown): PastCustom | null {
   if (!isRecord(v) || typeof v.hardness !== 'number' || !Number.isFinite(v.hardness)) return null;
   const preset = str(v.preset).trim().slice(0, BALANCE.custom.presetNameMax);
-  return { hardness: Math.max(0, v.hardness), ...(preset ? { preset } : {}) };
+  const hardness = Math.max(
+    BALANCE.custom.hardness.min,
+    Math.min(BALANCE.custom.hardness.max, v.hardness),
+  );
+  return { hardness, ...(preset ? { preset } : {}) };
 }
 
 /** A level from its name ("Medium", "Nightmare"), for a record from before levels were kept. */

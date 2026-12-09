@@ -361,7 +361,15 @@ function slotInfoFrom(v: unknown): SlotInfo | null {
   const custom = v.mode === 'custom';
   return {
     mode: custom ? 'custom' : 'standard',
-    ...(custom ? { hardness: Math.max(0, num(v.hardness)) } : {}),
+    // Hardness runs from below Easy to past Black Diamond; none kept: the slot works it out.
+    ...(custom && typeof v.hardness === 'number' && Number.isFinite(v.hardness)
+      ? {
+          hardness: Math.max(
+            BALANCE.custom.hardness.min,
+            Math.min(BALANCE.custom.hardness.max, v.hardness),
+          ),
+        }
+      : {}),
     difficulty: readDifficulty(v.difficulty),
     ...(v.length === 'normal' || v.length === 'full' ? { length: v.length } : {}),
     started: str(v.started) ?? new Date(0).toISOString(),

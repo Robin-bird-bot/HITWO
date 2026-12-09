@@ -226,7 +226,10 @@ export function readHow(v: unknown): EarnHow | null {
   if (o.kind === 'custom') {
     return {
       kind: 'custom',
-      hardness: Math.max(0, n(o.hardness)),
+      hardness: Math.max(
+        BALANCE.custom.hardness.min,
+        Math.min(BALANCE.custom.hardness.max, n(o.hardness)),
+      ),
       times: n(o.times) > 0 ? n(o.times) : 1,
       off: o.off === true,
       summit: o.summit === true,

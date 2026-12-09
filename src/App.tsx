@@ -210,7 +210,12 @@ function Screens() {
     const seed = randomSeed();
     if (skipPacking) {
       const kit = level ? { kit: kitPicksFor(level.difficulty, level.custom?.rules) } : {};
-      startNew(seed, hikers, autoPack({ seed, seats: seatsFor(seed, hikers), ...kit }), level);
+      startNew(
+        seed,
+        hikers,
+        autoPack({ seed, seats: seatsFor(seed, hikers, level?.custom?.rules), ...kit }),
+        level,
+      );
     } else {
       go(() => {
         setPacking({ seed, hikers, level });
@@ -240,7 +245,8 @@ function Screens() {
       setMenuIntro(false);
       setPacking(null);
       setMenuSlot(slot);
-      setMenuStart('howHard');
+      // A Custom hike's NEW HIKE opens the Custom Hike window again (56, section 1).
+      setMenuStart(game?.custom ? 'custom' : 'howHard');
       setScreen('menu');
     });
   };
@@ -426,6 +432,7 @@ function Screens() {
           {...(packing.level
             ? { levelKit: kitPicksFor(packing.level.difficulty, packing.level.custom?.rules) }
             : {})}
+          custom={packing.level?.custom?.rules}
           onDone={(packed) => startNew(packing.seed, packing.hikers, packed, packing.level)}
         />
       </Stage>

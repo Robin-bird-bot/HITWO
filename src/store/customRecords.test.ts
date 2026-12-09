@@ -85,6 +85,24 @@ describe('56 §8: the trail slot', () => {
   });
 });
 
+describe('56 §8: hardness below 0', () => {
+  it('a hardness below 0 (easier than Easy) reads back as itself', () => {
+    const pass = finish(freshPass(), customHike({}, 'Cozy'));
+    const slotted = recordStart(pass, 1, customHike(), NOW);
+    const raw = JSON.parse(JSON.stringify(slotted)) as TrailPass;
+    raw.slots[1]!.hardness = -0.5;
+    raw.record.pastHikes[0]!.custom!.hardness = -0.5;
+    const back = normalizePass(raw)!;
+    expect(back.slots[1]?.hardness).toBe(-0.5);
+    expect(back.record.pastHikes[0]?.custom?.hardness).toBe(-0.5);
+    expect(readHow({ kind: 'custom', hardness: -0.5, times: 1 })).toMatchObject({ hardness: -0.5 });
+    // Past either end, it's held to the meter's.
+    expect(readHow({ kind: 'custom', hardness: -9, times: 1 })).toMatchObject({
+      hardness: BALANCE.custom.hardness.min,
+    });
+  });
+});
+
 describe('56 §5: golden caps', () => {
   it('a Custom summit pays half its own rate, with the multiplier, and says so', () => {
     const game = customHike({ twists: { ...customReset().twists, smog: 1 } });

@@ -114,11 +114,12 @@ export function CustomHikeWindow({
 
   const answerName = () => {
     if (asking?.kind !== 'name') return;
-    const text = asking.text.trim() || nextName;
+    const text = asking.text.trim();
     if (asking.mode === 'add') {
-      presets.add(text, rules);
+      presets.add(text || nextName, rules);
       setLoaded(list.length);
-    } else {
+    } else if (text) {
+      // A blank name keeps the preset's own.
       presets.rename(asking.index, text);
     }
     setAsking(null);
