@@ -6,6 +6,7 @@
 import { BALANCE } from '../config/balance';
 import { difficultyOf } from '../config/difficulty';
 import type { ActQuery, EffectSource } from './effects';
+import { pushEvent } from './log';
 import { moraleLuck } from './scavenge/rarity';
 import type { Action, GameState, Hiker } from './types';
 
@@ -22,8 +23,48 @@ export const isFatigued = (h: Hiker) => !plush(h) && h.stats.energy <= T.fatigue
 export const isExhausted = (h: Hiker) => !plush(h) && h.stats.energy <= T.exhausted;
 /** A Plush hiker's Stuffing is low: only sleeps at night (a plush never moves the group; 55, section 27). */
 export const isLowStuffing = (h: Hiker) => plush(h) && h.stats.energy <= P.low;
-/** A Plush hiker's Stuffing is very low: can only sleep. */
+/** A Plush hiker's Stuffing is very low: can only sleep, and its traits are off. */
 export const isVeryLowStuffing = (h: Hiker) => plush(h) && h.stats.energy <= P.veryLow;
+
+/**
+ * A plush at Very low Stuffing has every trait off (56-custom-black-diamond-
+ * and-shop.md, section 24): its Skill Trails traits, its starting one
+ * included. Passives stop counting, abilities can't be used, and toggles keep
+ * their setting but do nothing, until its Stuffing is above `veryLow` again.
+ */
+export const traitsOff = (h: Hiker): boolean => isVeryLowStuffing(h);
+
+/** Why a trait's action is refused while its traits are off. */
+export const traitsOffReason = (h: Hiker): string =>
+  `${h.name}’s Stuffing is too low to use their traits.`;
+
+/**
+ * The trail log's lines when a plush's traits go off or come back on, after
+ * an action (56, section 24): "{Name} went floppy: …" and "{Name} perked back
+ * up: …". A line of the trait kind, which the log shows as "{trait}: {text}".
+ */
+export function noteTraitsOff(before: GameState, after: GameState): void {
+  for (const h of after.hikers) {
+    const was = before.hikers.find((b) => b.id === h.id);
+    if (!was || traitsOff(was) === traitsOff(h)) continue;
+    pushEvent(
+      after,
+      traitsOff(h)
+        ? {
+            kind: 'trait',
+            hikerId: h.id,
+            trait: `${h.name} went floppy`,
+            text: `their traits are off until their Stuffing is above ${P.veryLow}.`,
+          }
+        : {
+            kind: 'trait',
+            hikerId: h.id,
+            trait: `${h.name} perked back up`,
+            text: 'their traits are on again.',
+          },
+    );
+  }
+}
 
 export type ThresholdState =
   'hungry' | 'famished' | 'fatigued' | 'exhausted' | 'lowStuffing' | 'veryLowStuffing';

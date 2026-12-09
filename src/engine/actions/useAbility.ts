@@ -2,9 +2,11 @@ import {
   abilitiesFor,
   abilityPeriod,
   effectContext,
+  offTraitHas,
   queryContext,
   type AbilityDef,
 } from '../effects';
+import { traitsOffReason } from '../thresholds';
 import { RESOURCE_BY_ID } from '../../content/resources';
 import { pushEvent } from '../log';
 import type { Action, GameState, Hiker } from '../types';
@@ -31,6 +33,10 @@ export function validateUseAbility(state: GameState, action: UseAbilityAction): 
   if (reason || !hiker) return reason;
 
   const found = abilitiesFor(state, hiker).find((a) => a.ability.id === action.abilityId);
+  // A plush's trait ability at Very low Stuffing (56, section 24).
+  if (!found && offTraitHas(state, hiker, (s) => s.ability?.id === action.abilityId)) {
+    return traitsOffReason(hiker);
+  }
   if (!found) return `${hiker.name} doesn’t have that ability.`;
   const { ability, usesLeft, choices, limit } = found;
   // One that takes the action, like crafting (Fur Trade), or only at some levels (Psychologist II).

@@ -89,6 +89,7 @@ import { applyUseAbility, validateUseAbility } from './actions/useAbility';
 import { applyLearn, applyToggle, validateLearn, validateToggle } from './actions/trails';
 import { syncExtraUses } from './items/properWay';
 import { fireNoRoomSince } from './effects';
+import { noteTraitsOff } from './thresholds';
 import { endPhase } from './dayLoop';
 import { isHikeOver } from './health';
 import { snapPhase } from './history';
@@ -579,6 +580,8 @@ export function applyAction(state: GameState, action: Action): GameState {
   }
   // Resources that didn't fit, each gain once (Surplus Seller pays caps for them).
   fireNoRoomSince(draft, state.nextEventId);
+  // A plush's traits going off or back on with its Stuffing (56, section 24).
+  noteTraitsOff(state, draft);
   // The score counts every cap gained, not the purse at the end (the debug panel's aside).
   if (action.type !== 'debug') scoreCaps(draft, draft.caps - state.caps);
   // The results table's running totals by hiker (55, section 7.3).

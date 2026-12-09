@@ -21,6 +21,8 @@ import {
   computeCost,
   fireCraft,
   fireAction,
+  offTraitHas,
+  queryContext,
   recipeSubs,
   stepRecipesFor,
   tiredCards,
@@ -50,6 +52,7 @@ import { makeItem, qualityOf } from '../items/make';
 import type { Quality } from '../items/quality';
 import { pushEvent } from '../log';
 import { changeStat } from '../stats';
+import { traitsOff, traitsOffReason } from '../thresholds';
 import type { Action, GameState, Hiker, ItemId, NodeType, PaidSlot } from '../types';
 import {
   findHiker,
@@ -123,6 +126,10 @@ export function validateCraft(state: GameState, action: CraftAction): string | u
     const tier = craftTier(state, hiker, def.type);
     // The Weather App: whatever the crafter's tier (37-item-tiers.md, section 3).
     if (def.tier > tier && !def.craftAnyTier) {
+      // Only their traits let them (Golden Crafter), and they're off (56, section 24).
+      if (traitsOff(hiker) && def.tier <= craftTier(state, hiker, def.type, true)) {
+        return traitsOffReason(hiker);
+      }
       return `${hiker.name} crafts ${TYPE_WORD[def.type]} at Tier ${NUMERAL[tier]}: the ${def.name} needs Tier ${NUMERAL[def.tier]}. A ranger station’s workbench raises it.`;
     }
     if (def.madeWithNode && !action.node) return `Pick a node for the ${def.name}.`;
@@ -130,6 +137,17 @@ export function validateCraft(state: GameState, action: CraftAction): string | u
   // A recipe a step teaches (Dec 5, Truffle Food): at its own tier, whatever the crafter's.
   if (action.stepRecipe) {
     const own = stepRecipesFor(state, hiker).find((r) => r.id === action.stepRecipe);
+    // A step's recipe while the plush's traits are off (56, section 24).
+    if (
+      !own &&
+      offTraitHas(state, hiker, (s) =>
+        (s.hooks.stepRecipes?.(queryContext(state, hiker)) ?? []).some(
+          (r) => r.id === action.stepRecipe,
+        ),
+      )
+    ) {
+      return traitsOffReason(hiker);
+    }
     if (!own || own.type !== action.itemType || action.blueprint) {
       return `${hiker.name} doesn’t know that recipe.`;
     }
@@ -142,6 +160,14 @@ export function validateCraft(state: GameState, action: CraftAction): string | u
     action.itemType !== 'trinket'
   ) {
     const top = craftTier(state, hiker, action.itemType);
+    if (
+      Number.isInteger(action.tier) &&
+      action.tier > top &&
+      traitsOff(hiker) &&
+      action.tier <= craftTier(state, hiker, action.itemType, true)
+    ) {
+      return traitsOffReason(hiker);
+    }
     if (!Number.isInteger(action.tier) || action.tier < 1 || action.tier > top) {
       return `${hiker.name} crafts ${TYPE_WORD[action.itemType]} at Tier ${NUMERAL[top]} at most.`;
     }

@@ -25,7 +25,7 @@ import { sellPrice } from '../../engine/station/prices';
 import { knownInDemand, nextInDemand } from '../../engine/station/stock';
 import { END, hiker, place, run, toNight, trailGame } from '../../engine/test/fixtures';
 import { withRetiredCards } from '../../engine/test/retiredChallenges';
-import { learnReason, learnStep, levelCost, switchToggle } from '../../engine/trails';
+import { learnReason, learnStep, levelCost, switchToggle, toggleOn } from '../../engine/trails';
 import type { Action, ChallengeSection, GameEvent, GameState } from '../../engine/types';
 import TEXT from '../../../docs/design/55-game-text.md?raw';
 import { FAMILIES } from '../families';
@@ -485,6 +485,27 @@ describe('Pepper’s Trekker path: Shifty, Hidden, Teleport', () => {
     });
   });
 
+  it('Hidden at Very low Stuffing: the switch keeps its setting but does nothing (56, section 24)', () => {
+    const s = cardOn(sneak(['pepper-trekker-t2', 'pepper-trekker-t3']), 'M');
+    place(s, 'gdog', 'L');
+    hiker(s, 'pepper').stats.energy = BALANCE.plush.veryLow;
+    hiker(s, 'pepper').stats.appetite = BALANCE.plush.veryLow;
+    expect(
+      validateAction(s, { type: 'toggleTrait', hikerId: 'pepper', traitId: 'pepper-trekker-t3' }),
+    ).toBe('Pepper’s Stuffing is too low to use their traits.');
+    expect(toggleOn(hiker(s, 'pepper'), 'pepper-trekker-t3')).toBe(true);
+    // Brought onto a challenge, he faces it: Hidden is off with his other traits.
+    const after = run(s, moveAll('gdog', 'M', ['pepper']));
+    expect([...(after.challenge?.hikerIds ?? [])].sort()).toEqual(['gdog', 'pepper']);
+    expect(after.challenge?.sitOut).toBeUndefined();
+    // Above 5, it's back.
+    hiker(s, 'pepper').stats.energy = BALANCE.plush.veryLow + 1;
+    hiker(s, 'pepper').stats.appetite = BALANCE.plush.veryLow + 1;
+    expect(run(s, moveAll('gdog', 'M', ['pepper'])).challenge).toMatchObject({
+      hikerIds: ['gdog'],
+    });
+  });
+
   it('Hidden off: as usual; level 2, a challenge he beats alone is removed', () => {
     const s = sneak(['pepper-trekker-t2', 'pepper-trekker-t3']);
     switchToggle(s, hiker(s, 'pepper'), 'pepper-trekker-t3');
@@ -526,8 +547,14 @@ describe('Pepper’s Trekker path: Shifty, Hidden, Teleport', () => {
       // Not his own tile, nor the checkpoint.
       expect(validateAction(s, teleport('L'))).toBeTruthy();
       expect(validateAction(s, teleport('C'))).toBeTruthy();
+      // Below 3 Stuffing his traits are off now (Very low is 5 or less: 56, section 24),
+      // so that's the refusal; at 6, Teleport works.
       hiker(s, 'pepper').stats.energy = 2;
-      expect(validateAction(s, teleport('R'))).toBe('Needs 3 Stuffing.');
+      expect(validateAction(s, teleport('R'))).toBe(
+        'Pepper’s Stuffing is too low to use their traits.',
+      );
+      hiker(s, 'pepper').stats.energy = BALANCE.plush.veryLow + 1;
+      expect(validateAction(s, teleport('R'))).toBeNull();
     });
 
     it('level 2: 2 Stuffing; level 3: once a phase', () => {
@@ -850,6 +877,29 @@ describe('Goldie’s Crafter path: Golden Crafter, Super Golden Crafter', () => 
     expect(learnReason(s, h, 'goldie-crafter-t1')).toBe(
       'Goldie already crafts every type at Tier II.',
     );
+  });
+
+  it('at Very low Stuffing his Golden Crafter types are back at Tier I, and Tier II is refused (56, section 24)', () => {
+    const s = crafter();
+    const t = rolled(s, 'goldie-crafter-t1')[0] as (typeof TYPES)[number];
+    hiker(s, 'goldie').stats.energy = BALANCE.plush.veryLow;
+    hiker(s, 'goldie').stats.appetite = BALANCE.plush.veryLow;
+    expect(tier(s, t)).toBe(1);
+    // What he rolled is kept.
+    expect(rolled(s, 'goldie-crafter-t1')).toEqual([t]);
+    // At a station's Workbench (no action needed), one more tier than that.
+    const at = run(s, { type: 'debug', op: { kind: 'openStation', themeId: 'businessman' } });
+    hiker(at, 'goldie').stats.energy = BALANCE.plush.veryLow;
+    hiker(at, 'goldie').stats.appetite = BALANCE.plush.veryLow;
+    expect(craftTier(at, hiker(at, 'goldie'), t)).toBe(2);
+    expect(validateAction(at, { type: 'craft', hikerId: 'goldie', itemType: t, tier: 3 })).toBe(
+      'Goldie’s Stuffing is too low to use their traits.',
+    );
+    hiker(at, 'goldie').stats.energy = BALANCE.plush.veryLow + 1;
+    hiker(at, 'goldie').stats.appetite = BALANCE.plush.veryLow + 1;
+    expect(craftTier(at, hiker(at, 'goldie'), t)).toBe(3);
+    hiker(s, 'goldie').stats.energy = BALANCE.plush.veryLow + 1;
+    expect(tier(s, t)).toBe(2);
   });
 
   it('Golden Crafter II: his Tier II items can be Quality 3; level 2, any Quality', () => {

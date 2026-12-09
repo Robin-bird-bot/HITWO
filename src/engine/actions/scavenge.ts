@@ -34,8 +34,10 @@ import {
   gainCaps,
   fireAction,
   keepsAbundance,
+  offTraitHas,
   tiredCards,
 } from '../effects';
+import { traitsOffReason } from '../thresholds';
 import { spendOnceBoosts } from '../items/boosts';
 import { dealCard, dealCards } from '../scavenge/deal';
 import { scavengeCost, scavengeSetup, scavengeTileReason } from '../scavenge/setup';
@@ -162,6 +164,11 @@ export function validateReroll(state: GameState, action: RerollAction): string |
   if (!card.flipped) return 'Flip that card first.';
   if (open.rerolls) return undefined;
   const found = rerollAbility(state);
+  // A plush's reroll trait at Very low Stuffing (56, section 24).
+  const scavenger = findHiker(state, open.hikerId);
+  if (!found && scavenger && offTraitHas(state, scavenger, (s) => !!s.ability?.scavengeReroll)) {
+    return traitsOffReason(scavenger);
+  }
   if (!found) return 'Nobody here can reroll a card.';
   if (found.usesLeft <= 0) return `${found.ability.label} is used up today.`;
   return undefined;

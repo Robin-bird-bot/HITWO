@@ -3211,10 +3211,11 @@ export const BALANCE = {
   /**
    * Plush hikers (Nov 20 update, 07-characters.md): Energy and Appetite are one
    * bar, Stuffing. At `low` or less they can't move the group and can only
-   * sleep at night; at `veryLow` or less they can only sleep; at 0, an injury.
-   * TODO(wyatt): [12], [7] and [3].
+   * sleep at night; at `veryLow` or less they can only sleep, and their traits
+   * are off (56-custom-black-diamond-and-shop.md, section 24); at 0, an injury.
+   * TODO(wyatt): [12], [7] and [5] (very low was [3]; Wyatt's "about 5").
    */
-  plush: { stuffingMax: 12, low: 7, veryLow: 3 },
+  plush: { stuffingMax: 12, low: 7, veryLow: 5 },
 
   rules: {
     /** Passed-out hikers skip the camp-step drains: they're out cold (Wyatt, Nov 7). */

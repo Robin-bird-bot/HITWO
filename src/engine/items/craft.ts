@@ -55,18 +55,32 @@ export const CRAFT_TYPES: readonly ItemTypeName[] = [
   'trinket',
 ];
 
-/** The tier a hiker crafts this type at: their own, or higher with a trait (Artisan, Master). */
-export function ownCraftTier(hiker: Hiker, type: ItemTypeName, state?: GameState): number {
-  const base = baseCraftTier(hiker, type, state);
+/**
+ * The tier a hiker crafts this type at: their own, or higher with a trait
+ * (Artisan, Master). `withTraits`: as if a plush's traits were on (they're
+ * off at Very low Stuffing).
+ */
+export function ownCraftTier(
+  hiker: Hiker,
+  type: ItemTypeName,
+  state?: GameState,
+  withTraits = false,
+): number {
+  const base = baseCraftTier(hiker, type, state, withTraits);
   // A catalogue carried: one tier higher (42-phase-12e.md, section 12), never above IV.
   const bonus = state ? craftTierBonus(state, hiker, type) : 0;
   return Math.min(C.maxTier, base + bonus);
 }
 
 /** The tier without a catalogue: their own, or a step's. */
-function baseCraftTier(hiker: Hiker, type: ItemTypeName, state?: GameState): number {
+function baseCraftTier(
+  hiker: Hiker,
+  type: ItemTypeName,
+  state?: GameState,
+  withTraits = false,
+): number {
   const own = hiker.craftTier?.[type] ?? C.startTier;
-  const trait = state ? traitCraftTier(state, hiker, type) : 0;
+  const trait = state ? traitCraftTier(state, hiker, type, withTraits) : 0;
   return Math.min(C.maxTier, Math.max(own, trait));
 }
 
@@ -78,9 +92,14 @@ export const atWorkbench = (state: GameState, hiker: Hiker): boolean =>
  * The tier a hiker crafts this type at right now: their own, or one higher at
  * a station's Workbench (Wyatt, Nov 13). Their own tier doesn't change.
  */
-export function craftTier(state: GameState, hiker: Hiker, type: ItemTypeName): number {
+export function craftTier(
+  state: GameState,
+  hiker: Hiker,
+  type: ItemTypeName,
+  withTraits = false,
+): number {
   const bonus = atWorkbench(state, hiker) ? BALANCE.station.workbenchTiers : 0;
-  return Math.min(C.maxTier, ownCraftTier(hiker, type, state) + bonus);
+  return Math.min(C.maxTier, ownCraftTier(hiker, type, state, withTraits) + bonus);
 }
 
 /**

@@ -3,6 +3,7 @@
  * trait. Both are free: they never use the hiker's action.
  */
 import { toggleHeldOff } from '../effects';
+import { traitsOff, traitsOffReason } from '../thresholds';
 import { holdsToggle, learnReason, learnStep, switchToggle, toggleOn } from '../trails';
 import type { Action, GameState } from '../types';
 import { findHiker, mustFindHiker } from './common';
@@ -26,6 +27,8 @@ export function validateToggle(state: GameState, action: ToggleAction): string |
   if (!h) return 'That hiker isn’t in the party.';
   if (h.status !== 'active') return `${h.name} can’t do that right now.`;
   if (!holdsToggle(h, action.traitId)) return `${h.name} doesn’t have that switch.`;
+  // A plush at Very low Stuffing: its switches keep their setting (56, section 24).
+  if (traitsOff(h)) return traitsOffReason(h);
   // Switching it back on: a step may hold it off for now (Fluff Armor after it's used).
   if (!toggleOn(h, action.traitId)) return toggleHeldOff(state, h, action.traitId);
   return undefined;
