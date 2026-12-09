@@ -2589,6 +2589,11 @@ export const BALANCE = {
      * 56, section 13.1). TODO(wyatt): [2].
      */
     fastRowsPerDay: 2,
+    /**
+     * After it catches up to a new area's line (Black Diamond; 56, section
+     * 13.2), the mornings it waits before it moves again. TODO(wyatt): [1].
+     */
+    catchUpWaitDays: 1,
     /** Lost the first time a hiker is caught on this hike. TODO(wyatt): [3]. */
     lostFirst: 3,
     /** Lost added each phase after that, in the storm. TODO(wyatt): [1]. */
@@ -9437,6 +9442,22 @@ export const BALANCE = {
       maxEmbers: 220,
       /** The area banner stays this long, or until the map is clicked. */
       bannerSec: 6,
+      /**
+       * The backdrop's grade by area (56, section 11.4): The Ashes, The
+       * Embers and The Blaze, with The Embers' ember glow along the bottom.
+       * TODO(wyatt): the ember glow [0.25]. The Blaze's orange glow in the
+       * sky and along the bottom (0.35 and 0.3) are Claude's.
+       */
+      backdrop: {
+        grades: [
+          'grayscale(.75) brightness(.55)',
+          'grayscale(.5) sepia(.35) brightness(.6)',
+          'sepia(.6) saturate(1.6) hue-rotate(-12deg) brightness(.7)',
+        ] as readonly string[],
+        emberGlow: 0.25,
+        blazeSkyGlow: 0.35,
+        blazeGroundGlow: 0.3,
+      },
     },
     /**
      * Summit Reached and Hike Abandoned (43-phase-12f.md, sections 12 and 13),

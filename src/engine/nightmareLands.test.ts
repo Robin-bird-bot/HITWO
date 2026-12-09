@@ -174,6 +174,26 @@ describe('the storm (56, section 13)', () => {
     expect(s.storm.row).toBe(8);
   });
 
+  it('it waits BALANCE’s [1] day after catching up: two, when that says 2', () => {
+    const wait = S as { catchUpWaitDays: number };
+    const was = wait.catchUpWaitDays;
+    wait.catchUpWaitDays = 2;
+    try {
+      const s = blackDiamond();
+      s.storm = { row: 3 };
+      reach(s, 8);
+      stormMorning(s);
+      expect(s.storm.row).toBe(7);
+      stormMorning(s);
+      stormMorning(s);
+      expect(s.storm.row).toBe(7);
+      stormMorning(s);
+      expect(s.storm.row).toBe(8);
+    } finally {
+      wait.catchUpWaitDays = was;
+    }
+  });
+
   it('with the storm already at row 9, it stays at 9 and still waits a day', () => {
     const s = blackDiamond();
     s.storm = { row: 9 };

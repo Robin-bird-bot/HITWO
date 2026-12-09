@@ -107,10 +107,15 @@ export function stormMorning(state: GameState): void {
         row: storm.row,
       });
     }
-    // It waits a day, as on a biome's first morning.
-    storm.fresh = true;
+    // It waits a day ([1]), as on a biome's first morning.
+    const wait = S.catchUpWaitDays;
+    if (wait > 1) storm.fresh = wait;
+    else if (wait === 1) storm.fresh = true;
+    else delete storm.fresh;
   } else if (storm.fresh) {
-    delete storm.fresh;
+    const left = (storm.fresh === true ? 1 : storm.fresh) - 1;
+    if (left > 0) storm.fresh = left;
+    else delete storm.fresh;
     return;
   } else {
     const top = checkpointRow(state.section);

@@ -9,6 +9,7 @@ import { ASSETS } from '../../config/assets';
 import { PHASES, type BiomeId, type Phase } from '../../engine';
 import { useReducedMotion } from '../app/useReducedMotion';
 import styles from './Backdrop.module.css';
+import { areaGrade } from './areaGrades';
 import { BIOME_LAND } from './land';
 import { makeStars } from './stars';
 
@@ -66,26 +67,12 @@ export interface BackdropProps {
   area?: number | undefined;
 }
 
-/** Each area's grade over the land and sky, and the glow it adds (56, section 11.4). */
-const AREA_GRADES: readonly { filter: string; glow?: string }[] = [
-  { filter: 'grayscale(.75) brightness(.55)' },
-  {
-    filter: 'grayscale(.5) sepia(.35) brightness(.6)',
-    glow: 'linear-gradient(to top, rgba(255,106,42,0.25) 0%, rgba(255,106,42,0) 30%)',
-  },
-  {
-    filter: 'sepia(.6) saturate(1.6) hue-rotate(-12deg) brightness(.7)',
-    glow: 'linear-gradient(to bottom, rgba(255,122,42,0.35) 0%, rgba(255,122,42,0) 45%), linear-gradient(to top, rgba(255,106,42,0.3) 0%, rgba(255,106,42,0) 35%)',
-  },
-];
-
 export function Backdrop({ phase, biome, scrollY = 0, faded = false, area }: BackdropProps) {
   const reduced = useReducedMotion();
   const stars = useMemo(() => makeStars(), []);
   const night = phase === 'night';
   const look = PHASE_LOOK[phase];
-  const grade =
-    area === undefined ? undefined : AREA_GRADES[Math.min(area, AREA_GRADES.length - 1)];
+  const grade = area === undefined ? undefined : areaGrade(area);
   const shift = (factor: number) => `translateY(${reduced ? 0 : scrollY * factor}px)`;
   const body = (b: PhaseLook['body']): CSSProperties => ({
     left: W * b.x,

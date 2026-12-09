@@ -2246,8 +2246,12 @@ export interface PartyXp {
  */
 export interface StormState {
   row: number;
-  /** A new biome's first morning (after the station's free night) doesn't move it. */
-  fresh?: true;
+  /**
+   * Mornings it doesn't move: a new biome's first (after the station's free
+   * night) is `true`, one; after it catches up to an area's line,
+   * `BALANCE.storm.catchUpWaitDays` (56, section 13.2).
+   */
+  fresh?: true | number;
 }
 
 export interface GameState {
