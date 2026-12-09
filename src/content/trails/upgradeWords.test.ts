@@ -4,17 +4,20 @@
  * below at its top level, and every highlight is in its words, once, whatever
  * levels the hiker has.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { atLevel, LEVEL_ONE, levelCount, STEPS, type LevelOf } from './trees';
 
-const DIR = fileURLToPath(new URL('.', import.meta.url));
-
-/** The tree files: trees.ts, every treesDec*.ts, and the shared Nose for Trouble path. */
-const TREE_FILES = readdirSync(DIR).filter(
-  (f) => (/^trees.*\.ts$/.test(f) && !f.endsWith('.test.ts')) || f === 'noseForTrouble.ts',
+/** The tree files' source: trees.ts, every treesDec*.ts, and the shared Nose for Trouble path. */
+const SOURCES = Object.fromEntries(
+  Object.entries(
+    import.meta.glob(['./trees*.ts', './noseForTrouble.ts', '!./*.test.ts'], {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }) as Record<string, string>,
+  ).map(([path, text]) => [path.replace('./', ''), text]),
 );
+const TREE_FILES = Object.keys(SOURCES);
 
 /**
  * Trees still written from a top level, because another branch of the Dec 9
@@ -52,14 +55,18 @@ describe('upgrade words follow what the hiker has learned (58, section 11)', () 
 
   it('no tree file reads a top-level constant (but the trees another branch rewrites)', () => {
     const allowed = new Set(Object.values(NOT_YET).flat());
+    const seen = new Set<string>();
     for (const file of TREE_FILES) {
-      const source = readFileSync(`${DIR}${file}`, 'utf8');
+      const source = SOURCES[file] ?? '';
       const names = [...source.matchAll(TOP_NAME)].map((m) => m[0]);
+      names.forEach((n) => seen.add(n));
       expect(
         names.filter((n) => !allowed.has(n)),
         file,
       ).toEqual([]);
     }
+    // The scan sees them: each name still allowed is still there (drop it from NOT_YET when it goes).
+    for (const name of allowed) expect(seen.has(name), name).toBe(true);
   });
 
   it('every step’s words read whatever levels the hiker has: no gaps, each highlight once', () => {
