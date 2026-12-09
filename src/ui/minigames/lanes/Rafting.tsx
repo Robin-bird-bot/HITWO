@@ -7,10 +7,13 @@
  * (`raftingArt.ts`, ported from the mock-up `rafting_mock.py`); the dock
  * slides in at the top at the end. A bar on the right fills toward the dock.
  *
- * Steering: hold A D or ← →; or hold a side of the screen; or drag, and the
- * raft heads for the finger.
+ * Paddling (Dec 9, 58-hikers-unlocks-and-crafters.md, section 20): each
+ * press of A or D (← or →) is a stroke that way; holding a key is one stroke.
+ * On a phone, a tap on a side of the screen. The raft keeps drifting, so a
+ * narrow gap takes quick strokes back and forth. Each stroke dips the paddle
+ * on the side it pushes from, with a small splash.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { hikerColor } from '../../../content/characters';
@@ -18,13 +21,12 @@ import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { raftingBot } from '../../../minigames/rafting/bot';
 import {
-  aim,
   livesLeft,
   newRafting,
   result,
   ROW_KINDS,
   speedUp,
-  steer,
+  stroke,
   tick,
   type RaftingState,
 } from '../../../minigames/rafting/logic';
@@ -42,20 +44,21 @@ import { toScene } from '../sceneCoords';
 import { useFrameSounds, type FrameSound } from '../sound';
 import styles from './Lanes.module.css';
 import { drawRiver, H, Pixels, W } from './raftingArt';
+import { useMinigameColors } from '../useMinigameColor';
 
 const R = BALANCE.minigames.rafting;
 const art = (f: string) => asset(`minigames/rafting/${f}`);
 
-/** Player-facing words (56-game-text.md, Part E). */
+/** Player-facing words (58-game-text.md, "Rafting"). */
 const WORDS = {
-  hint: 'A D OR ← → TO STEER · MISS EVERYTHING',
+  hint: 'TAP A OR D TO PADDLE · THE RAFT KEEPS DRIFTING',
 } as const;
 
-/** How long the raft shakes after a splash through a chute, and how far a finger moves before it's a drag. */
+/** How long the raft shakes after a splash through a chute. */
 const SHAKE_SEC = 0.35;
-const DRAG_UNITS = 6;
 
-type Dir = -1 | 0 | 1;
+/** A key's stroke: left or right, or none. */
+const KEY_WAY: Readonly<Record<string, -1 | 1>> = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 1 };
 
 export function Rafting({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
@@ -79,64 +82,29 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
+  // The hikers on the raft in their party colors this frame (58, section 19).
+  const colorNow = useMinigameColors(hikers);
 
   const running = !still && !game.over;
   const demo = useDemoMode();
   useFixedLoop(running, setGame, tick);
   useReportOnce(game, still, onDone, result);
 
-  // Steering: keys held, and a finger or the mouse held on a side (or dragged).
-  const held = useRef({ left: false, right: false });
-  const finger = useRef<{ id: number; x: number; side: Dir; dragged: boolean } | null>(null);
-  const steerNow = () => {
-    const f = finger.current;
-    const keys: Dir = held.current.left === held.current.right ? 0 : held.current.left ? -1 : 1;
-    setGame((s) => steer(s, f && !f.dragged ? f.side : keys));
-  };
-  useKeys(
-    running && !demo,
-    (key) => {
-      if (key === 'ArrowLeft' || key === 'a') held.current.left = true;
-      else if (key === 'ArrowRight' || key === 'd') held.current.right = true;
-      else return false;
-      steerNow();
-      return true;
-    },
-    (key) => {
-      if (key === 'ArrowLeft' || key === 'a') held.current.left = false;
-      else if (key === 'ArrowRight' || key === 'd') held.current.right = false;
-      else return;
-      steerNow();
-    },
-  );
-  const sceneX = (e: PointerEvent) => toScene(sceneRef.current, e.clientX, e.clientY).x;
+  // Paddling: each press is a stroke (a key held is one: no repeats), and a tap on a side.
+  const paddle = (dir: -1 | 1) => setGame((s) => stroke(s, dir));
+  useKeys(running && !demo, (key) => {
+    const dir = Object.hasOwn(KEY_WAY, key) ? KEY_WAY[key] : undefined;
+    if (dir === undefined) return false;
+    paddle(dir);
+    return true;
+  });
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (!running || demo) return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const x = sceneX(e);
-    finger.current = { id: e.pointerId, x, side: x < W / 2 ? -1 : 1, dragged: false };
-    steerNow();
-  };
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    const f = finger.current;
-    if (!running || demo || !f || f.id !== e.pointerId) return;
-    const x = sceneX(e);
-    if (!f.dragged && Math.abs(x - f.x) < DRAG_UNITS) return;
-    // A drag: the raft heads for the finger.
-    if (!f.dragged) {
-      f.dragged = true;
-      steerNow();
-    }
-    setGame((s) => aim(s, x));
-  };
-  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
-    if (finger.current?.id !== e.pointerId) return;
-    finger.current = null;
-    setGame((s) => aim(s, null));
-    steerNow();
+    const x = toScene(sceneRef.current, e.clientX, e.clientY).x;
+    paddle(x < W / 2 ? -1 : 1);
   };
 
-  // A paddle stroke when steering starts; a bump (a knock on a log), the whirlpool's pull, a splash.
+  // A paddle stroke; a bump (a knock on a log), the whirlpool's pull, a splash.
   useFrameSounds(game, (a, b) => {
     const out: FrameSound[] = [];
     if (b.strokes > a.strokes) out.push('raft.paddle');
@@ -148,11 +116,21 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
     return out;
   });
 
-  // The pop-up's demo: the bot aims, as a dragged finger would.
-  useDemoBot(demo && running, game, raftingBot, (x) => setGame((s) => aim(s, x)));
+  // The pop-up's demo: the bot paddles, a stroke at a time.
+  useDemoBot(demo && running, game, raftingBot, paddle);
 
   // The river, drawn each frame.
-  const colors = livesLeft(game).map((id) => hikerColor(byId(id)));
+  const colors = livesLeft(game).map((id) => colorNow[id] ?? hikerColor(byId(id)));
+  // The paddle dips on the side it pushes from (the right side to go left), for a moment;
+  // under reduced motion it holds the dip, the splash still.
+  const sinceStroke = game.lastStroke ? game.time - game.lastStroke.at : Infinity;
+  const dip =
+    game.lastStroke && sinceStroke < R.stroke.dipSec
+      ? {
+          side: game.lastStroke.dir === 1 ? (-1 as const) : (1 as const),
+          k: reduced ? 0.5 : sinceStroke / R.stroke.dipSec,
+        }
+      : null;
   const safe = game.safeFor > 0;
   const raftShown = !safe || reduced || Math.floor(game.time / 0.1) % 2 === 0;
   const splashing = !reduced && game.time - game.splashAt < SHAKE_SEC;
@@ -166,16 +144,9 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
       pixels.current = { image, px: new Pixels(new Uint32Array(image.data.buffer)) };
     }
     const { image, px } = pixels.current;
-    drawRiver(px, game, { t: reduced ? 0 : game.time, colors, raftShown, shake, reduced });
+    drawRiver(px, game, { t: reduced ? 0 : game.time, colors, raftShown, shake, reduced, dip });
     ctx.putImageData(image, 0, 0);
   });
-  // Let go of everything when the run ends.
-  useEffect(() => {
-    if (running) return;
-    held.current = { left: false, right: false };
-    finger.current = null;
-  }, [running]);
-
   const toDock = game.distance - game.traveled;
   const alive = livesLeft(game);
   return (
@@ -183,9 +154,6 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
       <div
         className={styles.play}
         onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
         onContextMenu={(e) => e.preventDefault()}
       >
         <canvas

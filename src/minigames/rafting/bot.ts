@@ -1,8 +1,11 @@
 /**
  * Rafting's demo bot (docs/design/20-challenge-popup.md, section 7; Dec 8,
  * 57-minigame-changes.md, section 8.6): it looks [1.2] s ahead for the
- * widest way through and steers to its middle, as a finger dragged on the
- * river would. Now and then it reacts late.
+ * widest way through and heads for its middle. Now and then it reacts late.
+ *
+ * Dec 9 (58-hikers-unlocks-and-crafters.md, section 20): it paddles there,
+ * a stroke at a time, never more than [6] strokes a second: toward the way
+ * when it's going too slowly that way, back when it's going too fast.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat } from '../../engine/rng';
@@ -52,8 +55,34 @@ function within(a: readonly Span[], b: readonly Span[]): Span[] {
   return out;
 }
 
-/** Where to head (scene x), or null to keep on. */
+/**
+ * A paddle stroke toward where it's heading (−1 left, 1 right), or null to
+ * let the raft drift: it wants to cross at [6] × the gap a second (never
+ * past full speed), and strokes when it's half a stroke or more off that.
+ */
 export function raftingBot(
+  s: RaftingState,
+  mem: Record<string, unknown>,
+  rng: RngState,
+  time: number,
+): -1 | 1 | null {
+  if (s.over) return null;
+  const goal = heading(s, mem, rng, time);
+  if (goal !== null) mem.goal = goal;
+  const x = mem.goal as number | undefined;
+  const last = (mem.stroked as number | undefined) ?? -Infinity;
+  if (x === undefined || time - last < 1 / R.botStrokesPerSec - 1e-9) return null;
+  const S = R.stroke;
+  const want = Math.max(-S.max, Math.min(S.max, (x - s.x) * R.botAimGain));
+  const off = want - s.vx;
+  const push = S.push * (s.inRapids ? 1 - S.rapids : 1);
+  if (Math.abs(off) < push / 2) return null;
+  mem.stroked = time;
+  return off > 0 ? 1 : -1;
+}
+
+/** Where to head (scene x), or null to keep on. */
+export function heading(
   s: RaftingState,
   mem: Record<string, unknown>,
   rng: RngState,

@@ -3,11 +3,12 @@
  * (57-minigame-changes.md, section 8): the whole party in one raft, heading
  * upriver to the dock. Pure and seeded, in small steps.
  *
- * - **Steering is free:** hold left or right and the raft speeds up that way
- *   ([110] a second, [420] a second²); let go and it eases to a stop ([5]
- *   drag). A finger held on a side steers that way; dragged, the raft heads
- *   for it. The current drifts it toward the middle ([8] a second²). It
- *   can't go past the banks.
+ * - **Paddle strokes** (Dec 9, 58-hikers-unlocks-and-crafters.md, section
+ *   20): each press of A or D (← or →), or a tap on a side, is a stroke that
+ *   adds [45] a second of sideways speed that way (up to [150]); holding a
+ *   key is one stroke. The raft keeps going: its speed fades only slowly
+ *   ([0.35] a second), so to stop or turn, stroke the other way. The current
+ *   nudges it toward the middle ([8] a second²). A bank stops it.
  * - **The river comes down** at the tier's pace ([90–130] a second) over a
  *   course of [2200–3600], [1.4–2.6] things every 100.
  * - **Things on the river**, in rows; every row leaves a way through at
@@ -19,7 +20,7 @@
  *   - **Waterfall chutes** (Tier IV): a shelf of rocks across the river with
  *     [2] gaps (one at Tier V). The rocks cost a life; a gap is a splash.
  * - **Rapids** don't cost a life: the pace goes up for the rest of the run,
- *   and steering is weaker while in them.
+ *   and strokes are [30%] weaker while in them.
  * - **Lives:** one per hiker, lost in line order (Prepare's spare lives and
  *   the sturdier raft first), then [1] s of safety.
  * - **The dock:** reaching it with any life left, everyone passes; with
@@ -88,15 +89,13 @@ export interface RaftingState {
   /** Prepare: spare lives by hiker (+1 LIFE), and a sturdier raft whose first hit doesn't count. */
   spare: Record<string, number>;
   sturdy: boolean;
-  /** The raft: across the river (scene x) and its speed that way. */
+  /** The raft: across the river (scene x) and its speed that way (kept between frames). */
   x: number;
   vx: number;
-  /** Held left (−1), right (1) or nothing (0). */
-  steer: -1 | 0 | 1;
-  /** A finger dragged on the river: the raft heads for it (scene x), or null. */
-  aim: number | null;
-  /** Times steering started (a key or a finger down), for the paddle's sound. */
+  /** Paddle strokes so far, for the paddle's sound. */
   strokes: number;
+  /** The last stroke: the way it pushed (−1 left, 1 right) and when, for the paddle's dip. */
+  lastStroke: { dir: -1 | 1; at: number } | null;
   /** How far the raft has come, out of the whole distance, and its pace now. */
   traveled: number;
   distance: number;
@@ -109,7 +108,7 @@ export interface RaftingState {
   bump?: { kind: ThingKind; at: number };
   /** The last splash through a chute's gap (the raft drops a little). */
   splashAt: number;
-  /** Whether the raft is in rapids now (steering is weaker). */
+  /** Whether the raft is in rapids now (strokes are weaker). */
   inRapids: boolean;
   time: number;
   over: boolean;
@@ -157,12 +156,14 @@ export const rockHalfH = (th: RaftThing): number => rockR(th.size ?? 'm');
 export type Span = readonly [number, number];
 
 /**
- * How far across the raft can get in `sec` from a standstill: full speed
- * after its run-up (`max / accel`), on average half speed during it.
+ * How far across the raft can get in `sec` from a standstill, stroking as
+ * fast as the bot ([6] strokes a second of [45] each): full speed after its
+ * run-up (`max / accel`), on average half speed during it.
  */
 export function reachIn(sec: number): number {
-  const runUp = R.steer.max / R.steer.accel;
-  return R.steer.max * Math.max(0, sec - runUp / 2);
+  const S = R.stroke;
+  const runUp = S.max / (S.push * R.botStrokesPerSec);
+  return S.max * Math.max(0, sec - runUp / 2);
 }
 
 /** Where a log is across the river when it's `gap` units up the course from the raft (it bounces off the banks). */
@@ -467,9 +468,8 @@ export function newRafting(
     sturdy: options.sturdy ?? false,
     x: MID,
     vx: 0,
-    steer: 0,
-    aim: null,
     strokes: 0,
+    lastStroke: null,
     traveled: 0,
     distance,
     pace,
@@ -484,18 +484,21 @@ export function newRafting(
   };
 }
 
-/** Hold left (−1), right (1), or let go (0). */
-export function steer(s: RaftingState, dir: -1 | 0 | 1): RaftingState {
-  if (s.over || s.steer === dir) return s;
-  const starts = dir !== 0 && s.steer === 0 && s.aim === null;
-  return { ...s, steer: dir, strokes: s.strokes + (starts ? 1 : 0) };
-}
-
-/** A finger dragged on the river: the raft heads for it (scene x), or null to let go. */
-export function aim(s: RaftingState, x: number | null): RaftingState {
-  if (s.over || s.aim === x) return s;
-  const starts = x !== null && s.aim === null && s.steer === 0;
-  return { ...s, aim: x, strokes: s.strokes + (starts ? 1 : 0) };
+/**
+ * A paddle stroke (58, section 20): the raft gains [45] a second of sideways
+ * speed `dir` (−1 left, 1 right), up to [150] either way; [30%] less in
+ * rapids. It keeps that speed after (`tick` fades it slowly).
+ */
+export function stroke(s: RaftingState, dir: -1 | 1): RaftingState {
+  if (s.over) return s;
+  const S = R.stroke;
+  const push = S.push * (s.inRapids ? 1 - S.rapids : 1);
+  return {
+    ...s,
+    vx: clamp(s.vx + dir * push, -S.max, S.max),
+    strokes: s.strokes + 1,
+    lastStroke: { dir, at: s.time },
+  };
 }
 
 /** Hikers who still have their life. */
@@ -580,22 +583,10 @@ function hit(s: RaftingState, kind: ThingKind): RaftingState {
   return s;
 }
 
-/** The raft's speed across after a step: steering (or heading for a finger), drag, the current, whirlpools. */
-function steerStep(s: RaftingState, dt: number, inRapids: boolean): number {
-  const S = R.steer;
-  const weak = inRapids ? 1 - R.rapidsSteer : 1;
-  const accel = S.accel * weak;
-  const max = S.max * weak;
-  let vx = s.vx;
-  if (s.aim !== null) {
-    // Toward the finger: wanting to close the gap, never faster than full speed.
-    const want = clamp((s.aim - s.x) * S.aimGain, -max, max);
-    vx += clamp(want - vx, -accel * dt, accel * dt);
-  } else if (s.steer !== 0) {
-    vx = clamp(vx + s.steer * accel * dt, -max, max);
-  } else {
-    vx *= Math.exp(-S.drag * dt);
-  }
+/** The raft's speed across after a step: it fades slowly, the current nudges it to the middle, whirlpools pull. */
+function driftStep(s: RaftingState, dt: number): number {
+  const S = R.stroke;
+  let vx = s.vx * Math.exp(-S.fade * dt);
   // The current, toward the middle.
   vx += clamp(MID - s.x, -1, 1) * S.current * dt;
   // Whirlpools pull toward their middle.
@@ -608,7 +599,7 @@ function steerStep(s: RaftingState, dt: number, inRapids: boolean): number {
   return vx;
 }
 
-/** Time passes: the raft steers and goes on; things hit, rapids speed it up; the dock wins. */
+/** Time passes: the raft drifts and goes on; things hit, rapids speed it up; the dock wins. */
 export function tick(s0: RaftingState, dt: number): RaftingState {
   if (s0.over) return s0;
   let s: RaftingState = {
@@ -617,9 +608,9 @@ export function tick(s0: RaftingState, dt: number): RaftingState {
     traveled: s0.traveled + s0.pace * dt,
     safeFor: Math.max(0, s0.safeFor - dt),
   };
-  // Steering (weaker in rapids), then the banks.
+  // The drift, then the banks: reaching one stops the raft (a bump, no harm).
   const inRapids = s.things.some((th) => th.kind === 'rapids' && touching(s, th));
-  let vx = steerStep(s, dt, inRapids);
+  let vx = driftStep(s, dt);
   let x = s.x + vx * dt;
   if (x < RAFT_X_MIN || x > RAFT_X_MAX) {
     x = clamp(x, RAFT_X_MIN, RAFT_X_MAX);

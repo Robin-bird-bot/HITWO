@@ -4463,19 +4463,30 @@ export const BALANCE = {
         Record<MgTier, { distance: number; pace: number; thingsPer100: number; rapids: number }>
       >,
       /**
-       * Steering (8.1): held, the raft speeds up to `max` units a second at
-       * `accel` a second²; let go, it eases to a stop (`drag` a second). The
-       * current drifts it toward the middle (`current` a second²). Dragging a
-       * finger: the raft heads for it, wanting `aimGain` × the gap a second.
-       * TODO(wyatt): max [110], accel [420], drag [5], current [8];
-       * aimGain Claude's call.
+       * Paddle strokes (58-hikers-unlocks-and-crafters.md, section 20, in
+       * place of 57's held steering): each press of A or D (← or →), or a tap
+       * on a side, adds `push` units a second of sideways speed that way, up
+       * to `max`. The raft keeps going: its sideways speed fades only slowly
+       * (`fade` a second), and the current still nudges it toward the middle
+       * (`current` a second²). Strokes are `rapids` weaker in rapids. The
+       * paddle dips on the pushing side for `dipSec` after a stroke (Claude's
+       * call). TODO(wyatt): push [45], max [150], fade [0.35], current 8,
+       * rapids [30%], dip [0.25] s.
        */
-      steer: { max: 110, accel: 420, drag: 5, current: 8, aimGain: 6 },
+      stroke: { push: 45, max: 150, fade: 0.35, current: 8, rapids: 0.3, dipSec: 0.25 },
+      /**
+       * The demo bot (58, section 20): it strokes toward the middle of the
+       * widest way ahead, never more than `botStrokesPerSec` a second,
+       * wanting to cross at `botAimGain` × the gap a second. The course keeps
+       * every way reachable stroking that fast. TODO(wyatt): ≤ [6] strokes a
+       * second; the gain is Claude's call [6].
+       */
+      botStrokesPerSec: 6,
+      botAimGain: 6,
       /** The raft (from the mock-up), and its hit box, a little smaller. TODO(wyatt): [32] × [26], [28] × [20]. */
       raft: { w: 32, h: 26, hitW: 28, hitH: 20 },
-      /** Rapids raise the pace by this share for the rest of the run, and steering is this much weaker in them. TODO(wyatt): [12%], [30%]. */
+      /** Rapids raise the pace by this share for the rest of the run (strokes are weaker in them: `stroke.rapids`). TODO(wyatt): [12%]. */
       rapidsBoost: 0.12,
-      rapidsSteer: 0.3,
       /** After a hit, no more hits for this long (blinking). */
       safeSec: 1,
       /**
