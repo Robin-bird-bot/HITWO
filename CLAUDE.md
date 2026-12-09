@@ -85,7 +85,7 @@ Commands, once Phase 0 sets them up:
 ```
 npm install
 npm run dev        # local dev server
-npm test           # vitest
+npm test           # vitest (SLOW_TESTS=1 npm test for every sample)
 npm run build      # production build
 npm run lint
 ```
@@ -159,6 +159,11 @@ Player-facing text (cards, buttons, tooltips, dialogue) is short and plain. Foll
 - Do one phase at a time. Start each phase in plan mode, confirm the plan, then build.
 - Before a phase starts, read that phase's "Ask Wyatt first" list and ask any question that blocks you.
 - Engine work comes with Vitest tests: costs, thresholds, draws with a fixed seed, and save/load round-trips.
+- Running the checks:
+  - While working, run only the tests for the folders you changed: `npx vitest run <folder>` (for example `npx vitest run src/minigames/rafting`).
+  - Run the full `npm test`, `npx tsc -b` and `npm run lint` once, before opening each PR.
+  - `npm test` runs two Vitest projects: "logic" (everything outside `src/ui` and `src/audio`, sharing modules between files) and "ui" (`src/ui`, `src/audio`, each file with fresh modules). A test that keeps module state belongs in "ui".
+  - The slowest tests check a few samples; `SLOW_TESTS=1 npm test` runs every sample. Run it before changing what those tests cover.
 - End each phase with:
   - a short summary of what's playable now;
   - every `TODO(wyatt)` you added;

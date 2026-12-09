@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 /** Short commit id for the build stamp on the title screen. */
 function buildSha(): string {
@@ -31,8 +31,31 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.{ts,tsx}'],
     // Stylesheets read as text (`?raw`, the stacking scale's test) go through Vite.
     css: { include: [/\?raw$/] },
+    // Two projects, both run by `npm test` (`--project logic` or `--project ui` for one).
+    projects: [
+      {
+        extends: true,
+        test: {
+          // The engine, content, minigames and the rest: pure code, so the test
+          // files share each worker's modules instead of reloading them per file.
+          name: 'logic',
+          include: ['src/**/*.test.{ts,tsx}'],
+          exclude: [...configDefaults.exclude, 'src/ui/**', 'src/audio/**'],
+          isolate: false,
+        },
+      },
+      {
+        extends: true,
+        test: {
+          // The UI and the sound keep module state (settings, the music, the
+          // minigame loop), so each file still gets fresh modules. Without that,
+          // settingsLists, useMusic, mgLoop and coastalCliffLook fail.
+          name: 'ui',
+          include: ['src/ui/**/*.test.{ts,tsx}', 'src/audio/**/*.test.{ts,tsx}'],
+        },
+      },
+    ],
   },
 });

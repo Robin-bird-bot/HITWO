@@ -29,6 +29,7 @@ import {
   type CoastFrame,
   type SeaMask,
 } from './coast';
+import { samples } from '../../../test/slow';
 import { buildWater } from './model';
 import { CoastPainter, paintWater, RevealSource } from './paint';
 
@@ -248,7 +249,10 @@ describe('wave pixels only on water (section 1)', () => {
     const band = buildCoast(m, rndOf(5));
     let drawn = 0;
     let worst = 0;
-    for (let t = 0; t < C.periodSec * 1.5; t += 0.37) {
+    // Every 0.37 s through a period and a half with SLOW_TESTS; 6 of those times by default.
+    const times: number[] = [];
+    for (let t = 0; t < C.periodSec * 1.5; t += 0.37) times.push(t);
+    for (const t of samples(times, 6)) {
       for (const extra of [{}, { wind: true }]) {
         const { points, wavelets } = footprint(band, t, extra);
         drawn += points.length;
@@ -412,7 +416,8 @@ describe('a real Oregon Coast map', () => {
     );
     const band = water.ocean!;
     expect(band.cell).toBe(m.cell);
-    for (const t of [0, 1.3, 2.9, 4.4, 6.1]) {
+    // Five moments with SLOW_TESTS; the first and the last by default.
+    for (const t of samples([0, 1.3, 2.9, 4.4, 6.1], 2)) {
       const { points } = footprint(band, t);
       expect(points.length).toBeGreaterThan(100);
       for (const p of points) {
