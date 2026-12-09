@@ -24,10 +24,10 @@ export function LookCard({
   onEquip,
   children,
 }: {
-  /** The cosmetic id (`ring:campfire`), or the default's own (`ring:none`). */
+  /** The cosmetic id (`device:glacier`), or the default's own. */
   id: string;
   name: string;
-  /** As the confirm says it: "the Campfire ring". */
+  /** As the confirm says it: "the Glacier color". */
   thing: string;
   owned: boolean;
   on: boolean;

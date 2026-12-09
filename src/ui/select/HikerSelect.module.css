@@ -164,21 +164,104 @@
   }
 }
 
-.spotTab {
+/*
+ * The spot's color tag (56-custom-black-diamond-and-shop.md, section 19.3): `HIKER {n} ▾` in the
+ * spot's player color (moving if it's animated; dark ink on a light one), and its picker under it.
+ */
+.spotTabBox {
   position: absolute;
   left: 14px;
   top: -12px;
-  z-index: 3;
+  z-index: 6;
+}
+
+.spotTab {
+  position: relative;
   height: 24px;
-  padding: 0 10px;
+  padding: 0 8px 0 10px;
+  border: none;
   border-radius: 7px;
   background: var(--c);
   display: flex;
   align-items: center;
+  gap: 6px;
   font-family: var(--font-pixel);
   font-size: 12px;
   letter-spacing: 0.08em;
-  color: #1d2220;
+  color: #ffffff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+
+.spotTab:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 2px;
+}
+
+.spotTabArrow {
+  font-size: 10px;
+}
+
+.colorPicker {
+  position: absolute;
+  left: 0;
+  top: 32px;
+  display: grid;
+  grid-template-columns: repeat(5, 34px);
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(29, 34, 32, 0.96);
+  box-shadow:
+    0 0 0 2px rgba(241, 234, 219, 0.25),
+    0 10px 24px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(6px);
+}
+
+.colorOption {
+  width: 34px;
+  height: 34px;
+  padding: 2px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.colorOption > span {
+  display: block;
+}
+
+/* The spot's own color, ringed. */
+.colorOption[data-current] {
+  box-shadow:
+    0 0 0 2px #1d2220,
+    0 0 0 4px #f1eadb;
+}
+
+.colorOption:hover,
+.colorOption:focus-visible {
+  outline: 3px solid #e9b44c;
+  outline-offset: 1px;
+}
+
+.colorShop {
+  grid-column: 1 / -1;
+  height: 30px;
+  border: 2px solid #e9b44c;
+  border-radius: 7px;
+  background: transparent;
+  color: #e9b44c;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.colorShop:hover,
+.colorShop:focus-visible {
+  outline: none;
+  background: rgba(233, 180, 76, 0.18);
 }
 
 .spotBody {
@@ -1168,6 +1251,12 @@
   color: #1d2220;
   white-space: nowrap;
   pointer-events: none;
+}
+
+/* IN PARTY in the spot's player color: light ink, dark on a light color (56, section 19.1). */
+.tag[data-player-color] {
+  color: #ffffff;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
 }
 
 /* Debug only: the hidden difficulty, in the card's top-right corner. */

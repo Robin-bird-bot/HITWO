@@ -24,9 +24,8 @@ import { ASSETS } from '../../config/assets';
 import styles from './MapView.module.css';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { WaterRide, type Ride } from './water/WaterRide';
-import { TokenRing } from '../cosmetics/TokenRing';
-import { ringGap } from '../cosmetics/ringLook';
-import { useTokenRing } from '../cosmetics/useLooks';
+import { playerColor } from '../../content/playerColors';
+import { PlayerRing } from '../cosmetics/playerColorLook';
 
 /** A carried hiker's token: this size, on the carrier's top outer corner. */
 const CARRIED_SIZE = 28;
@@ -86,8 +85,6 @@ export function HikerTokens({
   hearts,
 }: HikerTokensProps) {
   const place = usePlacer(section);
-  // The pass's token ring (55, section 16.1), round every token.
-  const ring = useTokenRing();
   const onMap = hikers.filter((h) => h.status !== 'abandoned');
   const walkRef = useWalks(section, onMap, place, snowing);
   // A carried hiker rides on their carrier's token instead of taking a spot.
@@ -124,6 +121,8 @@ export function HikerTokens({
     ].filter(Boolean);
     const z = selected ? 3 : riding ? 4 : 2;
     const small = size < 36;
+    // An animated player color moves round the token (56, section 19.5); a solid one is the ring.
+    const animated = !!h.colorId && !!playerColor(h.colorId).look;
     const ride = riding ? undefined : rideOf?.(h.tileId);
     return (
       <Fragment key={h.id}>
@@ -144,7 +143,8 @@ export function HikerTokens({
           buttonRef={walkRef(h.id)}
           data-token={h.id}
           data-tut={`token-${h.id}`}
-          data-ring={ring?.id}
+          data-color={h.colorId}
+          data-moving-color={animated || undefined}
           draggable={!riding && !!canDrag?.(h)}
           className={styles.token}
           aria-label={`${h.name}${selected ? ' (selected)' : ''}${marks.length ? `: ${marks.join(', ')}` : ''}`}
@@ -179,6 +179,7 @@ export function HikerTokens({
             hikerId={h.id}
             className={styles.tokenFace}
             style={passedOut ? { transform: 'rotate(80deg)' } : undefined}
+            small={size < BALANCE.cardArt.portrait.minPx}
             hats
           />
           {stuck && (
@@ -186,7 +187,13 @@ export function HikerTokens({
               <Icon name="snowflake" size={Math.round(size * 0.6)} strokeWidth={2.5} />
             </span>
           )}
-          {ring && <TokenRing ring={ring} size={size} gap={ringGap(selected, small)} />}
+          {animated && (
+            <PlayerRing
+              colorId={h.colorId}
+              width={small && !selected ? 2 : 3}
+              small={size < BALANCE.cosmetics.colors.shine.minPx}
+            />
+          )}
         </TokenButton>
         {/* At night each hiker carries a lantern (36-phase-12b.md, section 4). */}
         {night &&

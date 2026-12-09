@@ -1,12 +1,13 @@
 /**
- * Token rings, device colors and pass covers (55-medium-fixes-caps-and-the-shop.md,
+ * Device colors and pass covers (55-medium-fixes-caps-and-the-shop.md,
  * section 16.1): each look shows where it should when it's bought and on
- * (the map's tokens, the minigame GPS, the trail pass and the menu's chip),
- * and the defaults show when it isn't: no ring, Trail Green (today's
- * TrailMate) and today's cover. Plus each category's cards and preview.
+ * (the minigame GPS, the trail pass and the menu's chip), and the defaults
+ * show when it isn't: Trail Green (today's TrailMate) and today's cover. Plus
+ * each category's cards and preview. Token rings are gone (56, section 19.2;
+ * their tests are in `playerColors.test.ts`).
  *
- * Tests run in Node: the map's tokens and the GPS read the app's pass store
- * (in memory); the pass and the menu take the pass as a prop.
+ * Tests run in Node: the GPS reads the app's pass store (in memory); the
+ * pass and the menu take the pass as a prop.
  */
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -14,29 +15,22 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { DEFAULT_DEVICE, DEVICE_COLOR_BY_ID, DEVICE_COLORS } from '../../content/deviceColors';
 import { PASS_COVERS } from '../../content/passCovers';
-import { TOKEN_RINGS } from '../../content/tokenRings';
-import { fixtureGame } from '../../engine/test/fixtures';
 import { emptyPassList, makePass, type TrailPass } from '../../store/passes';
 import { ownLook } from '../../store/shop';
 import { passStore } from '../app/gameStore';
-import { HikerTokens } from '../map/HikerTokens';
 import { MenuScreen } from '../menu/MenuScreen';
 import { gpsTurned } from '../minigames/gpsLayout';
 import { PartyGps } from '../minigames/PartyGps';
 import gpsCss from '../minigames/PartyGps.module.css?raw';
 import { DeviceColorsCategory } from '../shop/cosmetics/DeviceColorsCategory';
-import { NO_RING, PASS_COLOR_COVER } from '../shop/cosmetics/lookWords';
+import { PASS_COLOR_COVER } from '../shop/cosmetics/lookWords';
 import { PassCoversCategory } from '../shop/cosmetics/PassCoversCategory';
-import { TokenRingsCategory } from '../shop/cosmetics/TokenRingsCategory';
 import { ShopContext } from '../shop/shopContext';
 import { EQUIP, EQUIPPED } from '../shop/shopWords';
 import { TrailPassCard } from '../who/TrailPassCard';
 import { coverBackground, coverOf, equippedCover } from './coverLook';
 import { deviceVars, equippedDevice } from './deviceLook';
 import { wearing, withEquipped, type LookKind } from './equip';
-import { equippedRing, ringGap, ringGeometry, ringOf } from './ringLook';
-import { TokenRing } from './TokenRing';
-import ringCss from './TokenRing.module.css?raw';
 import { shopApiFor } from '../shop/test/shopApi';
 
 const NOW = '2026-12-08T15:00:00.000Z';
@@ -77,112 +71,6 @@ function appPass() {
       passStore.setStyle(passId, (s) => withEquipped(s, kind, key)),
   };
 }
-
-// ── Token rings ─────────────────────────────────────────────────────────────
-
-describe('55 §16.1 Token rings: round the party’s tokens on the map', () => {
-  const app = appPass();
-  const tokens = (selectedId: string | null = null) => {
-    const s = fixtureGame({ seed: 3 });
-    return renderToStaticMarkup(
-      createElement(HikerTokens, {
-        section: s.section,
-        hikers: s.hikers,
-        selectedId,
-        onSelect: noop,
-      }),
-    );
-  };
-
-  it('the four rings, with their prices; Campfire flickers and Aurora shifts', () => {
-    expect(TOKEN_RINGS.map((r) => r.name)).toEqual([
-      'Trail Rope',
-      'Pine Wreath',
-      'Campfire',
-      'Aurora',
-    ]);
-    expect(BALANCE.cosmetics.rings.price).toEqual({
-      trailRope: { gold: 40 },
-      pineWreath: { gold: 60 },
-      campfire: { gold: 60 },
-      aurora: { prism: 5 },
-    });
-    const motion = Object.fromEntries(
-      TOKEN_RINGS.map((r) => [r.id, 'motion' in r ? r.motion : undefined]),
-    );
-    expect(motion).toEqual({
-      trailRope: undefined,
-      pineWreath: undefined,
-      campfire: 'flicker',
-      aurora: 'shift',
-    });
-  });
-
-  it('default: no ring on any token', () => {
-    const html = tokens();
-    expect(html).toContain('data-token=');
-    expect(html).not.toContain('data-ring');
-    expect(ringOf(passStore.getSnapshot().active)).toBeUndefined();
-  });
-
-  it('a ring that isn’t bought is no ring', () => {
-    app.wear('ring', 'campfire');
-    expect(equippedRing(passStore.getSnapshot().active)).toBeUndefined();
-    expect(tokens()).not.toContain('data-ring');
-  });
-
-  it('each bought ring: on every token, drawn round it', () => {
-    const count = fixtureGame({ seed: 3 }).hikers.filter((h) => h.status !== 'abandoned').length;
-    for (const ring of TOKEN_RINGS) {
-      app.buy('ring', ring.id);
-      app.wear('ring', ring.id);
-      const html = tokens();
-      expect(html.split(`data-ring="${ring.id}"`)).toHaveLength(count + 1);
-      expect(html.split(`data-ring-look="${ring.id}"`)).toHaveLength(count + 1);
-      if ('motion' in ring) expect(html).toContain(`data-motion="${ring.motion}"`);
-      else expect(html).not.toContain('data-motion');
-    }
-    // Back to none.
-    app.wear('ring', undefined);
-    expect(tokens()).not.toContain('data-ring');
-  });
-
-  it('the ring sits just outside the color ring, and outside the cream one when selected', () => {
-    expect(ringGap(false, false)).toBe(3);
-    expect(ringGap(false, true)).toBe(2);
-    expect(ringGap(true, false)).toBe(6);
-    const g = ringGeometry(40, 3);
-    expect(g.inner).toBe(23);
-    expect(g.width).toBe(Math.round(40 * BALANCE.cosmetics.rings.look.width));
-    expect(g.outer).toBe(g.inner + g.width);
-    expect(g.box).toBeGreaterThan(2 * g.outer);
-    expect(g.offset).toBe((g.box - 40) / 2);
-    // Never a click: the ring is aria-hidden and takes no pointer.
-    const html = renderToStaticMarkup(
-      createElement(TokenRing, { ring: TOKEN_RINGS[0]!, size: 40, gap: 3 }),
-    );
-    expect(html).toContain('aria-hidden="true"');
-    expect(html).toContain(`left:-${g.offset}px`);
-    expect(ringCss).toMatch(/\.ring \{[^}]*pointer-events: none/);
-  });
-
-  it('both moving rings are still under reduced motion', () => {
-    expect(ringCss).toMatch(
-      /@media \(prefers-reduced-motion: reduce\) \{\s*\.a,\s*\.b,\s*\.spin \{\s*animation: none;/,
-    );
-    const L = BALANCE.cosmetics.rings.look;
-    const fire = renderToStaticMarkup(
-      createElement(TokenRing, { ring: TOKEN_RINGS[2]!, size: 40, gap: 3 }),
-    );
-    expect(fire).toContain(`--flicker:${L.flickerSec}s`);
-    expect(fire).toMatch(/<g class="_a_\w+"/);
-    const aurora = renderToStaticMarkup(
-      createElement(TokenRing, { ring: TOKEN_RINGS[3]!, size: 40, gap: 3 }),
-    );
-    expect(aurora).toContain(`--shift:${L.shiftSec}s`);
-    expect(aurora).toMatch(/<g class="_spin_\w+"/);
-  });
-});
 
 // ── Device colors ───────────────────────────────────────────────────────────
 
@@ -346,7 +234,7 @@ describe('55 §16.1 Pass covers: the trail pass on Who’s Hiking? and the menu�
 
 // ── The three categories ───────────────────────────────────────────────────
 
-describe('55 §16.1 The TOKEN RINGS, DEVICE COLORS and PASS COVERS categories', () => {
+describe('55 §16.1 The DEVICE COLORS and PASS COVERS categories', () => {
   const shop = (pass: TrailPass, body: ReactElement) =>
     renderToStaticMarkup(
       createElement(ShopContext.Provider, { value: shopApiFor(pass, { buy: noop }) }, body),
@@ -364,24 +252,6 @@ describe('55 §16.1 The TOKEN RINGS, DEVICE COLORS and PASS COVERS categories', 
     const p = ownLook(rich(), `${kind}:${key}`);
     return { ...p, style: withEquipped(p.style, kind, key) };
   };
-
-  it('TOKEN RINGS: No Ring equipped, four to buy, and the map preview', () => {
-    const html = shop(rich(), createElement(TokenRingsCategory));
-    expect(html).toContain('data-category="rings"');
-    expect(cardOf(html, 'ring:none')).toContain(NO_RING);
-    expect(cardOf(html, 'ring:none')).toContain(EQUIPPED);
-    expect(cardOf(html, 'ring:trailRope')).toContain('>40<');
-    expect(cardOf(html, 'ring:aurora')).toContain('data-prism="true"');
-    expect(html).toContain('data-ring-preview="none"');
-    // Each ring's card shows a token in it.
-    for (const r of TOKEN_RINGS)
-      expect(cardOf(html, `ring:${r.id}`)).toContain(`data-ring-look="${r.id}"`);
-    const on = shop(owning('ring', 'campfire'), createElement(TokenRingsCategory));
-    expect(cardOf(on, 'ring:campfire')).toContain(EQUIPPED);
-    expect(cardOf(on, 'ring:none')).toContain(EQUIP);
-    expect(cardOf(on, 'ring:none')).not.toContain(EQUIPPED);
-    expect(on).toContain('data-ring-preview="campfire"');
-  });
 
   it('DEVICE COLORS: Trail Green equipped, four to buy, and the big device', () => {
     const html = shop(rich(), createElement(DeviceColorsCategory));

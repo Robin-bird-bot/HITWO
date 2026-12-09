@@ -302,7 +302,7 @@ describe('the panes and their looks', () => {
       'HATS',
       'FLAGS',
       'TABLE SKINS',
-      'TOKEN RINGS',
+      'PLAYER COLORS',
       'DEVICE COLORS',
       'PASS COVERS',
     ]);

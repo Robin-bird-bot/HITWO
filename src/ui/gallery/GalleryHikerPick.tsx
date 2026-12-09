@@ -14,7 +14,7 @@
 import { useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { sfx } from '../../audio/engine';
 import { openHikerIds } from '../../content/hikerLocks';
-import { PARTY_COLORS } from '../../content/partyColors';
+import { passShades } from '../../store/playerColors';
 import { ROSTER_BY_ID } from '../../content/roster';
 import type { TrailPass } from '../../store/passes';
 import type { HatsWorn } from '../../content/hats';
@@ -72,6 +72,8 @@ export function GalleryHikerPick({
   onBack(): void;
 }) {
   const ids = useMemo(() => openHikerIds(pass.record.unlocked, dev), [pass.record.unlocked, dev]);
+  // Each pick's ring: its spot's player color (the still shade, 56 section 19.5).
+  const shades = useMemo(() => passShades(pass), [pass]);
   // Remembered picks this pass can still pick.
   const [picks, setPicks] = useState<string[]>(() =>
     picked.filter((id) => ids.includes(id)).slice(0, MOST_HIKERS),
@@ -138,7 +140,7 @@ export function GalleryHikerPick({
               tabIndex={i === focus ? 0 : -1}
               aria-pressed={n >= 0}
               aria-label={n >= 0 ? `${name}, plays ${n + 1}` : name}
-              style={n >= 0 ? ({ '--ring': PARTY_COLORS[n] } as CSSProperties) : undefined}
+              style={n >= 0 ? ({ '--ring': shades[n] } as CSSProperties) : undefined}
               onFocus={() => setFocus(i)}
               onClick={() => pick(id)}
             >

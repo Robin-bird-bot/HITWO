@@ -2,14 +2,14 @@
  * Which looks a pass has on (55-medium-fixes-caps-and-the-shop.md, section
  * 16): each is saved in `pass.style` by its cosmetic id (`flag:jollyRoger`,
  * `table:futuristic`, …). An unset field, or a look the pass doesn't own,
- * means the default: Party Color, Classic Workbench, no ring, Trail Green
- * and today's cover. Defaults aren't in `pass.cosmetics`.
+ * means the default: Party Color, Classic Workbench, Trail Green and
+ * today's cover. Player colors are kept per spot (`playerColorLook.ts`). Defaults aren't in `pass.cosmetics`.
  */
 import type { PassStyle } from '../../store/passes';
 import { owns } from '../../store/shop';
 
 /** The kinds of look a pass equips one of. */
-export type LookKind = 'flag' | 'table' | 'ring' | 'device' | 'cover';
+export type LookKind = 'flag' | 'table' | 'device' | 'cover';
 
 /** What these helpers need of a pass. */
 export interface Styled {

@@ -1,0 +1,576 @@
+/*
+ * Player colors (56-custom-black-diamond-and-shop.md, section 19.1), from the preview's CSS
+ * (docs/mockups/dec8/tools/player-colors-preview/index.html). An animated color's look is
+ * `.fill[data-look]`, over whatever the host draws in its still shade; a solid color is the host's
+ * own `var(--c)` (or the shade inline). Each loop's length comes from `BALANCE.cosmetics.colors`
+ * as `--loop` (and Trippy's hues as `--loop2`). Reduced motion: each holds a still look, no shine.
+ */
+
+@property --pc-a {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* ── The fills ─────────────────────────────────────────────────────────────── */
+
+.fill[data-look='fiery'] {
+  background: linear-gradient(
+    0deg,
+    #a8201a 0%,
+    #e04a1e 20%,
+    #ff8a2a 38%,
+    #ffd257 50%,
+    #ff8a2a 62%,
+    #e04a1e 80%,
+    #a8201a 100%
+  );
+  background-size: 100% 34px;
+  animation:
+    fire var(--loop, 0.7s) linear infinite,
+    flick 0.23s steps(2) infinite;
+}
+
+@keyframes fire {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 0 -34px;
+  }
+}
+
+@keyframes flick {
+  0% {
+    filter: brightness(1) saturate(1.1);
+  }
+  50% {
+    filter: brightness(1.18) saturate(1.3);
+  }
+}
+
+.fill[data-look='gold'] {
+  background: linear-gradient(
+    115deg,
+    #8a5a10 0%,
+    #c9952a 18%,
+    #e9b84a 34%,
+    #fff1b0 46%,
+    #e9b84a 58%,
+    #b9851f 76%,
+    #8a5a10 100%
+  );
+  background-size: 320% 100%;
+  background-position: 50% 0;
+  animation: gleamFill var(--loop, 2.6s) ease-in-out infinite;
+}
+
+@keyframes gleamFill {
+  0% {
+    background-position: 110% 0;
+  }
+  60%,
+  100% {
+    background-position: -10% 0;
+  }
+}
+
+.fill[data-look='prism'] {
+  background: conic-gradient(
+    from var(--pc-a, 0deg),
+    #ff6b9e,
+    #ffb347,
+    #ffe66b,
+    #7be08a,
+    #5cc8ff,
+    #8f7bff,
+    #e07bff,
+    #ff6b9e
+  );
+  animation: spin var(--loop, 3s) linear infinite;
+}
+
+@keyframes spin {
+  to {
+    --pc-a: 360deg;
+  }
+}
+
+.fill[data-look='galaxy'] {
+  background:
+    radial-gradient(1.4px 1.4px at 20% 30%, #fff 98%, transparent),
+    radial-gradient(1.2px 1.2px at 70% 20%, #fff 98%, transparent),
+    radial-gradient(1.6px 1.6px at 80% 70%, #ffe9ff 98%, transparent),
+    radial-gradient(1.1px 1.1px at 35% 80%, #fff 98%, transparent),
+    radial-gradient(1.3px 1.3px at 55% 55%, #cfe6ff 98%, transparent),
+    linear-gradient(135deg, #160f38 0%, #3a2a8a 40%, #7a3fa8 62%, #24185a 100%);
+  background-size:
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    100% 100%,
+    200% 200%;
+  animation:
+    drift var(--loop, 6s) ease-in-out infinite alternate,
+    twinkle 1.6s steps(3) infinite;
+}
+
+@keyframes drift {
+  from {
+    background-position:
+      0 0,
+      0 0,
+      0 0,
+      0 0,
+      0 0,
+      0% 0%;
+  }
+  to {
+    background-position:
+      0 0,
+      0 0,
+      0 0,
+      0 0,
+      0 0,
+      100% 100%;
+  }
+}
+
+@keyframes twinkle {
+  0% {
+    filter: brightness(1);
+  }
+  33% {
+    filter: brightness(1.25);
+  }
+  66% {
+    filter: brightness(0.9);
+  }
+}
+
+.fill[data-look='frost'] {
+  background: linear-gradient(
+    135deg,
+    #e9fbff 0%,
+    #a9e2f5 22%,
+    #5fb4e0 45%,
+    #bfeeff 58%,
+    #6cbbe3 78%,
+    #e9fbff 100%
+  );
+  background-size: 60px 60px;
+  animation: shimmer var(--loop, 2.8s) linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 60px 60px;
+  }
+}
+
+.fill[data-look='trippy'] {
+  background: repeating-conic-gradient(
+    from var(--pc-a, 0deg) at 50% 50%,
+    #ff2bd6 0 12deg,
+    #ffe600 12deg 24deg,
+    #00f0ff 24deg 36deg,
+    #7cff00 36deg 48deg,
+    #8a2bff 48deg 60deg
+  );
+  animation:
+    spin var(--loop, 1.6s) linear infinite,
+    hue var(--loop2, 2.4s) linear infinite;
+}
+
+@keyframes hue {
+  to {
+    filter: hue-rotate(360deg) saturate(1.3);
+  }
+}
+
+.fill[data-look='toxic'] {
+  background:
+    radial-gradient(5px 5px at 30% 70%, #eaff7a 95%, transparent),
+    radial-gradient(4px 4px at 70% 40%, #eaff7a 95%, transparent),
+    radial-gradient(3px 3px at 50% 20%, #f6ffb0 95%, transparent),
+    linear-gradient(0deg, #2a7a00, #6ee01a 55%, #c6ff3a);
+  background-size:
+    100% 40px,
+    100% 52px,
+    100% 30px,
+    100% 100%;
+  animation:
+    bubble var(--loop, 1.8s) linear infinite,
+    toxpulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes bubble {
+  from {
+    background-position:
+      0 0,
+      0 0,
+      0 0,
+      0 0;
+  }
+  to {
+    background-position:
+      0 -40px,
+      0 -52px,
+      0 -30px,
+      0 0;
+  }
+}
+
+@keyframes toxpulse {
+  from {
+    filter: brightness(0.95);
+  }
+  to {
+    filter: brightness(1.2) saturate(1.2);
+  }
+}
+
+.fill[data-look='lavaLamp'] {
+  background:
+    radial-gradient(40% 40% at 30% 30%, #ff4fa3 0 60%, transparent 62%),
+    radial-gradient(35% 35% at 70% 70%, #ffb02e 0 60%, transparent 62%),
+    radial-gradient(30% 30% at 70% 25%, #ff7a2e 0 60%, transparent 62%),
+    linear-gradient(160deg, #5b1a8a, #c22a6e);
+  background-size:
+    140% 140%,
+    150% 150%,
+    160% 160%,
+    100% 100%;
+  animation: lava var(--loop, 5s) ease-in-out infinite alternate;
+}
+
+@keyframes lava {
+  from {
+    background-position:
+      0% 0%,
+      100% 100%,
+      50% 0%,
+      0 0;
+  }
+  to {
+    background-position:
+      100% 60%,
+      0% 20%,
+      0% 100%,
+      0 0;
+  }
+}
+
+.fill[data-look='electric'] {
+  background:
+    repeating-linear-gradient(
+      115deg,
+      transparent 0 9px,
+      rgba(190, 240, 255, 0.95) 9px 11px,
+      transparent 11px 22px
+    ),
+    linear-gradient(160deg, #0a1a4a, #1f4aa8 60%, #0a1a4a);
+  background-size:
+    60px 60px,
+    100% 100%;
+  animation:
+    zap var(--loop, 0.5s) steps(4) infinite,
+    zapFlicker 1.3s steps(5) infinite;
+}
+
+@keyframes zap {
+  to {
+    background-position:
+      60px 0,
+      0 0;
+  }
+}
+
+@keyframes zapFlicker {
+  0%,
+  60% {
+    filter: brightness(1);
+  }
+  70% {
+    filter: brightness(1.8);
+  }
+  80% {
+    filter: brightness(0.9);
+  }
+  90% {
+    filter: brightness(1.5);
+  }
+}
+
+.fill[data-look='neon'] {
+  background: linear-gradient(90deg, #ff2bd6, #7a2bff, #00e5ff, #ff2bd6);
+  background-size: 300% 100%;
+  animation:
+    slide var(--loop, 2.2s) linear infinite,
+    glow 1s ease-in-out infinite alternate;
+}
+
+@keyframes slide {
+  to {
+    background-position: 300% 0;
+  }
+}
+
+@keyframes glow {
+  from {
+    filter: brightness(1) drop-shadow(0 0 2px #ff2bd6);
+  }
+  to {
+    filter: brightness(1.35) drop-shadow(0 0 6px #00e5ff);
+  }
+}
+
+.fill[data-look='ocean'] {
+  background: repeating-linear-gradient(
+    170deg,
+    #0b3d78 0 6px,
+    #1a6fb8 6px 12px,
+    #3fa9e0 12px 16px,
+    #bfe9ff 16px 18px,
+    #1a6fb8 18px 24px
+  );
+  background-size: 100% 48px;
+  animation: waves var(--loop, 1.6s) linear infinite;
+}
+
+@keyframes waves {
+  to {
+    background-position: 0 48px;
+  }
+}
+
+.fill[data-look='aurora'] {
+  background: linear-gradient(
+    100deg,
+    #0b2a3a,
+    #19c48a 25%,
+    #2be0c8 40%,
+    #6a5cff 60%,
+    #d16bff 75%,
+    #0b2a3a
+  );
+  background-size: 260% 100%;
+  animation: aur var(--loop, 5s) ease-in-out infinite alternate;
+}
+
+@keyframes aur {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 100% 0;
+  }
+}
+
+.fill[data-look='holo'] {
+  background: linear-gradient(
+    120deg,
+    #d9dde4,
+    #f4f6fa 20%,
+    #ffb3e6 32%,
+    #b3f0ff 44%,
+    #fff3b0 56%,
+    #c9b3ff 68%,
+    #f4f6fa 80%,
+    #c4c9d2
+  );
+  background-size: 300% 300%;
+  animation: holo var(--loop, 3s) ease-in-out infinite alternate;
+}
+
+@keyframes holo {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
+}
+
+/* ── Words on a light color are dark ink; the rest keep the host's light ink ── */
+
+/* Doubled, so it wins over a host's own ink. */
+.ink.ink[data-ink='dark'] {
+  color: #2b2118;
+  text-shadow: none;
+}
+
+/* ── The shine on a bar or tag: a gleam sweeping across ────────────────────── */
+
+.gleam[data-shine] {
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.gleam[data-shine]::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 40%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent);
+  transform: translateX(-160%) skewX(-18deg);
+  animation: glint var(--gleam, 2.6s) ease-in-out infinite;
+  mix-blend-mode: screen;
+}
+
+@keyframes glint {
+  0%,
+  55% {
+    transform: translateX(-160%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(360%) skewX(-18deg);
+  }
+}
+
+/* ── A round token's ring (PlayerRing) ─────────────────────────────────────── */
+
+.ringBox {
+  position: absolute;
+  inset: calc(-1 * (var(--rw) + var(--rg, 0px)));
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ring,
+.glintRing {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  -webkit-mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - var(--rw) - 0.5px),
+    #000 calc(100% - var(--rw))
+  );
+  mask: radial-gradient(
+    closest-side,
+    transparent calc(100% - var(--rw) - 0.5px),
+    #000 calc(100% - var(--rw))
+  );
+}
+
+/* The shine's glint, running round the ring. */
+.glintRing {
+  background: conic-gradient(
+    transparent 0 300deg,
+    rgba(255, 255, 255, 0) 300deg,
+    rgba(255, 255, 255, 0.95) 330deg,
+    rgba(255, 255, 255, 0) 345deg,
+    transparent 360deg
+  );
+  mix-blend-mode: screen;
+  animation: turn var(--glint, 2.4s) linear infinite;
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* A four-point sparkle twinkling round the ring. */
+.spark {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  pointer-events: none;
+  opacity: 0;
+  filter: drop-shadow(0 0 3px #ffffff);
+  animation: twinkleStar var(--spark, 2.2s) ease-in-out infinite;
+}
+
+.spark::before,
+.spark::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: #ffffff;
+  border-radius: 2px;
+  transform: translate(-50%, -50%);
+}
+
+.spark::before {
+  width: 2px;
+  height: 14px;
+}
+
+.spark::after {
+  width: 14px;
+  height: 2px;
+}
+
+@keyframes twinkleStar {
+  0%,
+  100% {
+    transform: scale(0.1) rotate(0);
+    opacity: 0;
+  }
+  45% {
+    transform: scale(1) rotate(45deg);
+    opacity: 1;
+  }
+  70% {
+    transform: scale(0.6) rotate(70deg);
+    opacity: 0.7;
+  }
+}
+
+/* ── A rounded box's edge (PlayerEdge): Hiker Select's spots ──────────────── */
+
+.edge {
+  position: absolute;
+  inset: calc(-1 * var(--rw));
+  padding: var(--rw);
+  border-radius: calc(var(--rr) + var(--rw));
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+/* ── A round swatch (the pickers) ──────────────────────────────────────────── */
+
+.swatch {
+  display: inline-block;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+
+/* ── Reduced motion: a still look each, and no shine ───────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .fill[data-look] {
+    animation: none;
+  }
+
+  .fill[data-look='prism'],
+  .fill[data-look='trippy'] {
+    --pc-a: 0deg;
+  }
+
+  .gleam[data-shine]::after,
+  .glintRing,
+  .spark {
+    display: none;
+  }
+}

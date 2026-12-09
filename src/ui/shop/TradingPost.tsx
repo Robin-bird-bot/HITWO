@@ -12,6 +12,10 @@
  *
  * Buying anywhere in it goes through one confirm (10.4): a tab asks with
  * `useShop().buy(...)`, and BUY pays and hands it over in one change.
+ *
+ * A pass's one-time notices (56-custom-black-diamond-and-shop.md, section
+ * 19.2: token rings paid back) show over the pane on the next visit, and are
+ * cleared from the pass as it opens.
  */
 import {
   useCallback,
@@ -30,7 +34,7 @@ import { HikerPortrait } from '../hikers/HikerPortrait';
 import { MenuIcon, type MenuIconName } from '../menu/menuIcons';
 import { Cap } from '../parchment/Cap';
 import { Key } from '../parchment/Key';
-import type { TrailPass } from '../../store/passes';
+import type { PassNotice, TrailPass } from '../../store/passes';
 import type { Cost } from '../../store/shop';
 import { BuyConfirm } from './BuyConfirm';
 import { OPENING_SOUNDS } from './opening/openingSounds';
@@ -43,12 +47,15 @@ import {
   capsEarnedLine,
   completeLine,
   hikersOf,
+  NOTICE_OK,
   packsOpenedLine,
+  ringRefundLine,
   SHOP_EXIT,
   SHOP_TABS,
   SHOP_TITLE,
   shopKicker,
   YOUR_HIKERS,
+  type CosmeticCategory,
   type ShopTab,
 } from './shopWords';
 import styles from './TradingPost.module.css';
@@ -87,17 +94,30 @@ interface Flight {
   to: { x: number; y: number };
 }
 
+/** A notice's words. */
+const noticeLine = (n: PassNotice): string => ringRefundLine(n.gold, n.prism);
+
 export function TradingPost({
   pass,
   start = 'packs',
+  cosmetic,
   onExit,
 }: {
   pass: TrailPass;
   /** The tab it opens on (tests, and GO TO THE SHOP). */
   start?: ShopTab;
+  /** The Cosmetics category it opens on (Hiker Select's MORE IN THE SHOP: PLAYER COLORS). */
+  cosmetic?: CosmeticCategory;
   onExit(): void;
 }) {
   const [tab, setTab] = useState<ShopTab>(start);
+  // The pass's notices, shown this visit and cleared from the pass at once (56, section 19.2).
+  const [notices] = useState<readonly PassNotice[]>(() => pass.notices ?? []);
+  const [seen, setSeen] = useState(0);
+  const notice = notices[seen];
+  useEffect(() => {
+    if (notices.length) passStore.clearNotices(pass.id);
+  }, [notices, pass.id]);
   const [asking, setAsking] = useState<Purchase | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
@@ -280,8 +300,18 @@ export function TradingPost({
         <YourHikersPanel pass={pass} />
 
         <section className={styles.pane} role="tabpanel" aria-label={shown.name}>
-          <Pane />
+          {tab === 'cosmetics' && cosmetic ? <CosmeticsPane start={cosmetic} /> : <Pane />}
         </section>
+
+        {notice && (
+          <div className={styles.notice} role="status" data-shop-notice={notice.kind}>
+            <Cap kind="gold" size={22} />
+            <p>{noticeLine(notice)}</p>
+            <button type="button" onClick={() => setSeen((n) => n + 1)}>
+              {NOTICE_OK}
+            </button>
+          </div>
+        )}
 
         {flights.map((f) => (
           <span

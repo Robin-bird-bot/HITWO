@@ -50,6 +50,8 @@ import { Stage } from './ui/stage/Stage';
 import { DebugMinigame } from './ui/debug/DebugMinigame';
 import { ShopBackground } from './ui/shop/ShopBackground';
 import { TradingPost } from './ui/shop/TradingPost';
+import type { CosmeticCategory } from './ui/shop/shopWords';
+import { ownedColors, passColors } from './store/playerColors';
 import { Spotlight } from './ui/transition/Spotlight';
 import { spotlight } from './ui/transition/transition';
 
@@ -96,6 +98,8 @@ function Screens() {
   const [menuIntro, setMenuIntro] = useState(true);
   /** Where EXIT leaves the Trading Post for: the menu, or Hiker Select's GO TO THE SHOP (55, section 12). */
   const [shopFrom, setShopFrom] = useState<'menu' | 'select'>('menu');
+  /** Hiker Select's MORE IN THE SHOP ▸ opens the Cosmetics tab on PLAYER COLORS (56, section 19.3). */
+  const [shopCosmetic, setShopCosmetic] = useState<CosmeticCategory | null>(null);
   /** Hiker select's spots, kept while packing (and shopping) so Back returns to the same party. */
   const [selection, setSelection] = useState<Selection | null>(null);
   /** The packing screen's run (27-packing-screen.md): its seed, hikers and level. */
@@ -391,6 +395,20 @@ function Screens() {
                 go(() => {
                   setSelection(kept);
                   setShopFrom('select');
+                  setShopCosmetic(null);
+                  setScreen('shop');
+                }),
+            }}
+            colors={{
+              // Player colors (56, section 19.3): each spot's, kept on the pass.
+              spots: passColors(active),
+              owned: ownedColors(active).map((c) => c.id),
+              onPick: (spot, id) => passStore.setSpotColor(active.id, spot, id),
+              onShop: (kept) =>
+                go(() => {
+                  setSelection(kept);
+                  setShopFrom('select');
+                  setShopCosmetic('colors');
                   setScreen('shop');
                 }),
             }}
@@ -460,6 +478,7 @@ function Screens() {
       <Stage backdrop={<ShopBackground />}>
         <TradingPost
           pass={active}
+          {...(shopCosmetic ? { start: 'cosmetics' as const, cosmetic: shopCosmetic } : {})}
           onExit={shopFrom === 'select' ? () => go(() => setScreen('select')) : toMenu}
         />
       </Stage>
@@ -492,6 +511,7 @@ function Screens() {
           go(() => {
             setMenuIntro(false);
             setShopFrom('menu');
+            setShopCosmetic(null);
             setScreen('shop');
           })
         }
