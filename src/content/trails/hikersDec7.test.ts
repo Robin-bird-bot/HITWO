@@ -1873,6 +1873,8 @@ describe('upgrade words follow what the hiker has learned (58, section 11)', () 
     expect(first('wywee')).toEqual([
       'Trooper II 1: Wywee pays no extra costs for special lines. At 10 or more Morale, a steep, muddy or rough line he crosses turns normal afterwards.',
       'Trooper III 1: Wywee pays no extra costs for special lines. At 10 or more Morale, a steep, muddy or rough line he crosses turns normal afterwards. Trooper covers the whole group on a Move All he’s in.',
+      'Hike and Seek II 1: Moving from a tile with other hikers to one with none costs Wywee no Appetite. Hikers moving onto a tile where Wywee is alone pay no Appetite.',
+      'Seeker II 1: Once a day, Wywee learns whether a connected tile has a challenge. It doesn’t use his turn. It checks every connected tile at once.',
     ]);
     expect(first('graduateMom')).toEqual([
       'Academic Weapon II 1: 1 Energy, and Graduate Mom is Inspired for 2 phases; again each time it runs out. / Nothing.',

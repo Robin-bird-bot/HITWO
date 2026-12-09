@@ -35,8 +35,6 @@ const benSmith = step('ben-smith');
 const cocoHardy = step('coco-hardy');
 const cocoSupport = step('coco-support');
 
-const top = (values: readonly number[]) => values.length;
-
 /** The steps whose learned level an upgrade's words read. */
 const PSYCH = 'madeline-academic-t1';
 const PSYCH_II = 'madeline-academic-t2';

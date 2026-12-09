@@ -20,20 +20,10 @@ const SOURCES = Object.fromEntries(
 const TREE_FILES = Object.keys(SOURCES);
 
 /**
- * Trees still written from a top level, because another branch of the Dec 9
- * update rewrites them (58, sections 6 to 9). Drop each one here when it's
- * rewritten; the list should end up empty.
+ * Trees still written from a top level. Empty: the Dec 9 tree changes
+ * (58, sections 6 to 9) rewrote the last of them.
  */
-const NOT_YET: Readonly<Record<string, readonly string[]>> = {
-  // Madeline's Therapist (58, section 6).
-  'madeline-support': ['THERAPY_TOP', 'SHORTEN_TOP'],
-  // Wyatt's Game Sight (section 7): written inline, no constant.
-  'wyatt-scout': [],
-  // Grandpa Wink's Packer: Prepper, Tinkerer, Prepper II (section 8).
-  'wink-packer': ['prepperTop'],
-  // Erin's Support: Chatter, Chatter II, Instructor (section 9): no constant.
-  'erin-support': [],
-};
+const NOT_YET: Readonly<Record<string, readonly string[]>> = {};
 
 /** A top-level constant's name: `THERAPY_TOP` or `prepperTop`. */
 const TOP_NAME = /\b(?:[A-Z][A-Z0-9_]*_TOP|[a-z][A-Za-z0-9]*Top)\b/g;
