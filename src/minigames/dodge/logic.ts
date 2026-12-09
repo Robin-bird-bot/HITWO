@@ -62,7 +62,7 @@ import {
 } from './animals';
 import { oneClawRow } from './attacks/bear';
 import { puddleShape, squeezed } from './attacks/claudesIdeas';
-import { between, clampToBox, coin, type Box } from './geometry';
+import { between, clampToBox, coin, edges, SPRITE_HALF, type Box } from './geometry';
 import { ATTACKS, rulesFor } from './library';
 import { onCellsAt, onSandAt, placeSand } from './sand';
 import { touches, type Point, type Shape } from './shapes';
@@ -161,7 +161,18 @@ export interface DodgeOptions {
    * day's in a run, or MORE SETTINGS' Weather. Clear changes nothing.
    */
   weather?: DodgeWeather;
+  /**
+   * The walls (56-custom-black-diamond-and-shop.md, section 10.3): on fire
+   * in the Nightmare Lands, or MORE SETTINGS' Walls. A touch burns a heart.
+   */
+  walls?: DodgeWalls;
 }
+
+/** Dodge's walls. */
+export const DODGE_WALLS = ['normal', 'fire'] as const;
+export type DodgeWalls = (typeof DODGE_WALLS)[number];
+export const isDodgeWalls = (v: unknown): v is DodgeWalls =>
+  typeof v === 'string' && (DODGE_WALLS as readonly string[]).includes(v);
 
 /** Dodge's floors. */
 export const DODGE_FLOORS = ['normal', 'ice', 'hot', 'sand'] as const;
@@ -319,6 +330,7 @@ export function newDodge(
     vel: { x: 0, y: 0 },
     ice,
     ...(ground.hot ? { hot: true as const } : {}),
+    ...(options.walls === 'fire' ? { fireWalls: true as const } : {}),
     ...(sand ? { sand } : {}),
     // The weather (53, section 9), from its own stream.
     ...(ground.weather ? startWeather(ground.weather, hudTier, ice, seed) : {}),
@@ -683,6 +695,55 @@ function hit(s: DodgeState, damage = 1): DodgeState {
   return next;
 }
 
+/** How close to a wall (px) counts as touching it: the sprite is held right against it. */
+const WALL_TOUCH = 0.5;
+
+/**
+ * The walls the sprite touches, as the way back in from each: none, one, or
+ * two in a corner.
+ */
+export function wallsTouched(s: Pick<DodgeState, 'pos'>, box: Box): Point {
+  const e = edges(box);
+  const p = s.pos;
+  const x =
+    p.x - SPRITE_HALF.w <= e.left + WALL_TOUCH
+      ? 1
+      : p.x + SPRITE_HALF.w >= e.right - WALL_TOUCH
+        ? -1
+        : 0;
+  const y =
+    p.y - SPRITE_HALF.h <= e.top + WALL_TOUCH
+      ? 1
+      : p.y + SPRITE_HALF.h >= e.bottom - WALL_TOUCH
+        ? -1
+        : 0;
+  return { x, y };
+}
+
+/** A touch of a fire wall: a heart (with the usual safe time), and a push back in. */
+function burnAtWalls(s: DodgeState): DodgeState {
+  const box = effectiveBox(s);
+  const F = D.fireWalls;
+  const touched = wallsTouched(s, box);
+  // A box squeezed too small to get clear of the fire doesn't burn on that side (Claude's call).
+  const way = {
+    x: box.w > 2 * (SPRITE_HALF.w + F.pushPx) ? touched.x : 0,
+    y: box.h > 2 * (SPRITE_HALF.h + F.pushPx) ? touched.y : 0,
+  };
+  if (!way.x && !way.y) return s;
+  const pushed = { x: s.pos.x + way.x * F.pushPx, y: s.pos.y + way.y * F.pushPx };
+  const burned = hit({ ...s, pos: keepOut(pushed, box, blocksNow(s)) }, F.hearts);
+  return {
+    ...burned,
+    // It stops: the speed into the wall is gone (ice or the hot floor's heading too).
+    vel: { x: 0, y: 0 },
+    ...(burned.heading
+      ? { heading: { x: way.x || burned.heading.x, y: way.y || burned.heading.y } }
+      : {}),
+    ...(burned.lastHit ? { lastHit: { ...burned.lastHit, burn: true as const } } : {}),
+  };
+}
+
 const worldOf = (s: DodgeState, dt: number, rng: RngState, ids: { next: number }): World => ({
   time: s.time,
   dt,
@@ -866,6 +927,8 @@ export function step(s0: DodgeState, dt: number, input: Point): DodgeState {
   }
   // The sprite is pushed back inside if the box moved under it (and out of any new hole).
   s = { ...s, pos: keepOut(s.pos, effectiveBox(s), blocksNow(s)) };
+  // Fire walls (56, section 10.3): touching one while not safe burns a heart, and pushes it back in.
+  if (s.fireWalls && s.safeFor <= 0 && !s.over) s = burnAtWalls(s);
 
   // Finished attacks go; once none holds up the next, it comes after the level's gap.
   const rounds = s.rounds.filter((r) => !roundOver(s, r));

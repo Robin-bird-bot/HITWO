@@ -630,7 +630,10 @@ export interface DodgeState {
   /** Each hiker's hearts at the start (Prepare's +1 HEART adds to one hiker's). */
   startLives: Record<string, number>;
   /** The last hit, for the screen ("FINN −1"), and the hearts it cost. */
-  lastHit?: { hikerId: string; at: number; damage: number };
+  /** `burn`: a fire wall did it (56, section 10.3): the hit line says BURNED. */
+  lastHit?: { hikerId: string; at: number; damage: number; burn?: true };
+  /** The walls are on fire (56-custom-black-diamond-and-shop.md, section 10.3). */
+  fireWalls?: true;
   over: boolean;
   rng: RngState;
 }

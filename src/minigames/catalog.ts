@@ -370,6 +370,18 @@ export const DODGE: MinigameInfo = {
       hint: 'In a run it follows the day’s weather',
     },
     {
+      // 56-custom-black-diamond-and-shop.md, section 10.3.
+      kind: 'pick',
+      id: 'walls',
+      label: 'Walls',
+      options: [
+        { id: 'normal', label: 'Normal' },
+        { id: 'fire', label: 'Fire' },
+      ],
+      default: 'normal',
+      hint: 'Fire: touching a wall burns a heart. In a run, fire in the Nightmare Lands',
+    },
+    {
       kind: 'pick',
       id: 'attack',
       label: 'Attack',

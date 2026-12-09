@@ -6049,6 +6049,22 @@ export const BALANCE = {
        */
       hot: { speed: 1, burst: 1.5, burstSec: 0.25, turnDeg: 30, pressDeg: 10 },
       /**
+       * Fire walls in the Nightmare Lands (56-custom-black-diamond-and-shop.md,
+       * section 10.3): touching a wall while not safe costs `hearts`, and the
+       * sprite is pushed `pushPx` back in; the bot keeps `botClearPx` clear.
+       * The look: flames up to `flameDepth` art pixels deep, redrawn every
+       * `flickerSec`, and a glow `glowDepth` art pixels into the box.
+       * TODO(wyatt): [1] heart, [12] px, [16] px, [7], [0.11] s and [9].
+       */
+      fireWalls: {
+        hearts: 1,
+        pushPx: 12,
+        botClearPx: 16,
+        flameDepth: 7,
+        flickerSec: 0.11,
+        glowDepth: 9,
+      },
+      /**
        * The sand floor in the Painted Hills and the High Desert
        * (52-gallery-dodge-biome-games-and-muffin.md, section 2). The box is a
        * `grid` × `grid` grid, kept as fractions of the box so the patches

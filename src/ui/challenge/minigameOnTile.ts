@@ -22,6 +22,7 @@ import {
   challengeHikers,
   validateAction,
   type Action,
+  type BiomeId,
   type GameState,
   type MinigameOutcome,
   type OpenChallenge,
@@ -105,6 +106,10 @@ export function popupFor(state: GameState, open: OpenChallenge): MinigameChallen
         : {}),
       // And the day's weather on top of it (53, section 9).
       ...(card.minigame.game === 'dodge' ? { weather: state.weather.today } : {}),
+      // Its walls on fire in the Nightmare Lands (56, section 10.3).
+      ...(card.minigame.game === 'dodge' && wallsFor(state.section.biome) === 'fire'
+        ? { walls: 'fire' }
+        : {}),
       // An opportunity's resource prizes come from this biome's resources (47, section 5.4).
       ...(opportunity ? { resources: biomeResourceIds(state).join(',') } : {}),
       // Citro Tub's extra picks are paid from the party purse (48, section 6.12).
@@ -140,6 +145,15 @@ export function floorFor(biome: string): 'ice' | 'hot' | 'sand' | undefined {
   if (biome === 'lavaLands') return 'hot';
   if (biome === 'paintedHills' || biome === 'highDesert') return 'sand';
   return undefined;
+}
+
+/**
+ * Dodge's walls in a biome (56-custom-black-diamond-and-shop.md, section
+ * 10.3): on fire in the Nightmare Lands (any area, Custom hikes and the
+ * Woods Monster's Dodge too), from the biome's effects.
+ */
+export function wallsFor(biome: string): 'normal' | 'fire' {
+  return BALANCE.biomes.effects[biome as BiomeId]?.dodgeWalls ?? 'normal';
 }
 
 /** The biome's resources (those it gives at all), for an opportunity's prizes. */
