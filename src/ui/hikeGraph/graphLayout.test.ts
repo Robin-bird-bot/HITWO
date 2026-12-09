@@ -167,6 +167,12 @@ describe('the day axis', () => {
 
   it('marks where each new biome began', () => {
     expect(biomeMarks(HISTORY, slots)).toEqual([{ col: 3, biome: 2 }]);
+    // Black Diamond's one long trail: AREA 2 and AREA 3 where each area began (56, section 11.3).
+    const areas = HISTORY.map((h, i) => ({ ...h, section: 0, stage: i < 1 ? 0 : i < 3 ? 1 : 2 }));
+    expect(biomeMarks(areas, slots).map((m) => [m.biome, m.area])).toEqual([
+      [2, true],
+      [3, true],
+    ]);
   });
 });
 

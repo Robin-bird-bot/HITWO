@@ -18,7 +18,8 @@ vi.mock('./generate', () => ({
 // Node has no Worker (so the land is made "on the main thread") and no frames.
 vi.stubGlobal('requestAnimationFrame', (f: () => void) => setTimeout(f, 0));
 
-const { failNextLand, landStatus, lastLandTimings, requestLand } = await import('./landService');
+const { failNextLand, giveUpSecondsFor, landStatus, lastLandTimings, requestLand } =
+  await import('./landService');
 
 const req = (key: string) => ({ key, input: {} as LandInput, scale: 1 });
 const settle = async (key: string) => {
@@ -38,7 +39,13 @@ describe('the land service', () => {
     requestLand(req('ok'));
     expect(landStatus('ok').status).toBe('drawing');
     expect((await settle('ok')).status).toBe('ready');
-    expect(lastLandTimings()).toEqual(timings);
+    // The parts, the whole wait, and the give-up time (56, section 11.5).
+    expect(lastLandTimings()).toEqual({
+      ...timings,
+      wall: expect.any(Number),
+      rows: 0,
+      giveUp: 6,
+    });
     expect(info).toHaveBeenCalledWith(expect.stringMatching(/^Illustrated map: \d+ ms \(land 800/));
   });
 
@@ -58,5 +65,13 @@ describe('the map style shown', () => {
     expect(shownMapStyle('illustrated', { status: 'drawing' })).toBe('illustrated');
     expect(shownMapStyle('illustrated', { status: 'ready' })).toBe('illustrated');
     expect(shownMapStyle('classic', { status: 'ready' })).toBe('classic');
+  });
+
+  it('waits longer for a longer trail (56, section 11.5)', () => {
+    const rows = (n: number) =>
+      ({ tiles: Array.from({ length: n + 2 }, (_, row) => ({ row })) }) as unknown as LandInput;
+    expect(giveUpSecondsFor(rows(7))).toBe(6);
+    expect(giveUpSecondsFor(rows(5))).toBe(6);
+    expect(giveUpSecondsFor(rows(21))).toBe(18);
   });
 });

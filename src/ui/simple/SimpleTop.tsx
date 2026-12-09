@@ -14,6 +14,9 @@ import { Popout } from '../panels/Popout';
 import { WEATHER_COLOR, WEATHER_ICON, weatherNote } from '../weather/weatherLook';
 import { WEATHERS } from '../../content/weather';
 import styles from './Simple.module.css';
+import { smogHere, smogIn } from '../../engine/smog';
+import { SmogBadge } from '../weather/SmogBadge';
+import smogStyles from '../weather/SmogBadge.module.css';
 
 const PHASE_ICON: Record<Phase, { icon: IconName; name: string }> = {
   morning: { icon: 'sunrise', name: 'Morning' },
@@ -38,12 +41,14 @@ export function DayPill({ state }: { state: GameState }) {
         {PHASES.map((p) => (
           <span
             key={p}
-            className={styles.phaseIcon}
+            className={`${styles.phaseIcon} ${smogStyles.host}`}
             data-current={p === state.phase}
-            title={PHASE_ICON[p].name}
+            title={smogIn(state, p) ? `${PHASE_ICON[p].name} · smog` : PHASE_ICON[p].name}
             aria-current={p === state.phase ? 'step' : undefined}
           >
             <Icon name={PHASE_ICON[p].icon} size={16} />
+            {/* Smog on the afternoon and night (56, section 14.1). */}
+            {smogIn(state, p) && <SmogBadge under />}
           </span>
         ))}
         <span className={styles.divider} />
@@ -91,6 +96,7 @@ export function DayPill({ state }: { state: GameState }) {
               <div key={i} className={styles.forecastDay} title={WEATHERS[w].title}>
                 <Icon name={WEATHER_ICON[w]} size={16} color={WEATHER_COLOR[w]} />
                 <span>D{state.day + i + 1}</span>
+                {smogHere(state) && <SmogBadge />}
               </div>
             ))}
           </div>

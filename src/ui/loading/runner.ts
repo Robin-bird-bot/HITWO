@@ -227,6 +227,18 @@ export const RUNNER_COLORS: Readonly<
     floor: '#6B8AAC',
     scan: '20, 35, 55',
   },
+  // The Nightmare Lands (56-custom-black-diamond-and-shop.md, section 11): ash and
+  // embers. Mine, from the Embers' palette; the floor as the others'.
+  nightmareLands: {
+    screen: '#CFC2B8',
+    ink: '#1E1412',
+    ink2: '#140C0A',
+    mid: '#5E2E20',
+    light: '#C4B2A4',
+    light2: '#A0786A',
+    floor: '#724436',
+    scan: '30, 12, 8',
+  },
 };
 
 export const INK = RUNNER_COLORS.meadow.ink;

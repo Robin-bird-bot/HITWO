@@ -1,0 +1,62 @@
+/**
+ * Black Diamond's areas on screen (56-custom-black-diamond-and-shop.md,
+ * sections 11.3 and 11.4): the palette bands, the lines and their signs, the
+ * corner box's line and the area reached. Only on the Nightmare Lands' one
+ * long trail (`hasAreaLooks`); an older three-biome try shows none.
+ */
+import { areaDef } from '../../content/areas';
+import { areaLines, areaTier, biomeStage, hasAreaLooks } from '../../engine/areas';
+import type { GameState } from '../../engine';
+import { ROMAN } from '../levels/howHard';
+import type { PaletteBand } from './illustrated/land/model';
+
+const roman = (n: number) => ROMAN[n] ?? String(n);
+
+/** The map's palette bands: the Ashes from the trailhead, then each area from its line. */
+export function paletteBandsFor(state: GameState): PaletteBand[] | undefined {
+  if (!hasAreaLooks(state)) return undefined;
+  return [
+    { fromRow: 0, palette: areaDef(0).palette },
+    ...areaLines(state).map((l) => ({ fromRow: l.row, palette: areaDef(l.area).palette })),
+  ];
+}
+
+/** An area's sign: `AREA 2 · THE EMBERS · TIER IV`. */
+export const areaSign = (state: GameState, area: number): string =>
+  `AREA ${area + 1} · ${areaDef(area).caps} · TIER ${roman(areaTier(state, area))}`;
+
+/** The lines to draw across the map, with their signs (the trailhead's row has the first area's). */
+export function areaMarks(state: GameState): { row: number; area: number; sign: string }[] {
+  if (!hasAreaLooks(state)) return [];
+  return [
+    { row: 0, area: 0, sign: areaSign(state, 0) },
+    ...areaLines(state).map((l) => ({ ...l, sign: areaSign(state, l.area) })),
+  ];
+}
+
+/** The area the party has reached (0 to 2), when the hike has area looks. */
+export const areaShown = (state: GameState): number | undefined =>
+  hasAreaLooks(state) ? biomeStage(state) : undefined;
+
+/** The banner when the first hiker reaches a new area. */
+export const areaBanner = (area: number, tier: number) => ({
+  title: `AREA ${area + 1} · ${areaDef(area).caps}`,
+  line: `Every challenge from here is Tier ${roman(tier)}. The storm catches up to this line at dawn.`,
+});
+
+/** The map's corner box under `NIGHTMARE LANDS`: the area reached, with its tier. */
+export function areaCorner(state: GameState): string | undefined {
+  const area = areaShown(state);
+  return area === undefined ? undefined : areaSign(state, area);
+}
+
+/** The latest `areaReached` this section (the banner's), if any. */
+export function lastAreaReached(
+  state: GameState,
+): { id: number; area: number; tier: number } | undefined {
+  for (let i = state.log.length - 1; i >= 0; i--) {
+    const e = state.log[i]!;
+    if (e.kind === 'areaReached') return { id: e.id, area: e.area, tier: e.tier };
+  }
+  return undefined;
+}

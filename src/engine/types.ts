@@ -1051,6 +1051,8 @@ export interface PhaseSnap {
   day: number;
   phase: Phase;
   section: number;
+  /** The area reached (56-custom-black-diamond-and-shop.md, section 11.3), where the hike has areas. */
+  stage?: number;
   caps: number; // the party's purse
   hikers: Record<
     HikerId,
@@ -1378,6 +1380,8 @@ export type Action =
   | { type: 'campRecap' }
   /** The storm's first-time notice was shown (54, section 6.4). Only a look. */
   | { type: 'stormNotice' }
+  /** The smog's first screen was shown (56-custom-black-diamond-and-shop.md, section 14.1). Only a look. */
+  | { type: 'smogNotice' }
   /** The level-up reel (44-phase-12g.md, section 14): the first waiting level's roll. */
   | { type: 'rollLevel' }
   /** A roll's free trinket goes to this hiker's bag. */
@@ -2335,6 +2339,8 @@ export interface GameState {
   storm?: StormState;
   /** The storm's first-time notice was shown (once a hike; 54, section 6.4). */
   stormNoticed?: true;
+  /** The smog's first screen was shown (once a hike; 56, section 14.1). */
+  smogNoticed?: true;
   /**
    * The area reached (56-custom-black-diamond-and-shop.md, section 18.2): on a
    * one-biome hike, the furthest area (third) any hiker has reached, 0 to 2.

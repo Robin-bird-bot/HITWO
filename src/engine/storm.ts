@@ -101,7 +101,6 @@ export function stormMorning(state: GameState): void {
     const rows = Math.min(catchUp.row, checkpointRow(state.section)) - storm.row;
     if (rows > 0) {
       storm.row += rows;
-      pushEvent(state, { kind: 'stormMoved', rows, row: storm.row });
       pushEvent(state, {
         kind: 'stormCaughtUp',
         area: areaOfRow(state, storm.row + 1),

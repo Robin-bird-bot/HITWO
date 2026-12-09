@@ -6,6 +6,7 @@
 import { BALANCE } from '../../config/balance';
 import {
   DIFFICULTY,
+  difficultyOf,
   sectionRowsFor,
   type DifficultyId,
   type HikeLength,
@@ -222,4 +223,15 @@ export function trackerOf(
   if (!best || record.blackDiamondTries <= 0) return NO_TRIES;
   const ends = record.blackDiamondEnds.filter((n) => n !== best.climbed);
   return { best, tries: record.blackDiamondTries, ends };
+}
+
+/**
+ * Black Diamond's start (56-custom-black-diamond-and-shop.md, section 12):
+ * the line over the Skill Trails window that opens on its own, when the
+ * hike's level starts the party above Level 0.
+ */
+export function startLevelNote(state: { difficulty?: DifficultyId }): string | undefined {
+  const d = difficultyOf(state);
+  if (d.startLevel <= 0 || d.startPoints <= 0) return undefined;
+  return `${d.name.toUpperCase()} STARTS AT PARTY LEVEL ${d.startLevel} · ${d.startPoints} POINTS TO SPEND`;
 }

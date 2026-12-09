@@ -13,6 +13,7 @@ import { CHECKPOINT_HEX, HEX, type Point } from './mapLayout';
 import type { DropProps } from '../drag/drag';
 import type { ShopIconLook } from '../trail/popupLook';
 import styles from './MapView.module.css';
+import smogStyles from './NightmareLayers.module.css';
 import { tipProps } from './tipProps';
 import {
   FEATURE_LOOK,
@@ -41,6 +42,11 @@ interface MapTileProps {
   reach?: 'ok' | 'blocked';
   /** Under the storm (54, section 6.4): its tip says what that does. */
   stormy?: boolean;
+  /**
+   * Covered by smog (56-custom-black-diamond-and-shop.md, section 14.2): only
+   * its dim hex outline shows, and its tooltip says so.
+   */
+  smog?: boolean;
   /** What clicking a reachable tile does ("Move here", "Use the Scanner here"). */
   reachLabel?: string;
   onClick?(): void;
@@ -106,6 +112,8 @@ export interface CheckpointInfo {
 
 /** A covered tile's tip line (54-game-text.md). */
 export const STORM_TIP = 'In the storm: Lost goes up and costs Energy each phase.';
+/** A tile under the smog (56-game-text.md, "Smog"). */
+export const SMOG_TIP = 'Covered by smog.';
 
 export function MapTile({
   tile,
@@ -115,6 +123,7 @@ export function MapTile({
   currentColor,
   reach,
   stormy = false,
+  smog = false,
   reachLabel = 'Move here',
   onClick,
   checkpointLabelOnHover,
@@ -147,6 +156,30 @@ export function MapTile({
         illustrated={illustrated}
         tileId={tile.id}
       />
+    );
+  }
+  if (smog) {
+    return (
+      <div
+        className={styles.tile}
+        data-tut={`tile-${tile.id}`}
+        data-smog=""
+        style={{
+          left: at.x - HEX.w / 2,
+          top: at.y - HEX.h / 2,
+          width: HEX.w,
+          height: HEX.h,
+          ...(scale !== 1 ? { transform: `scale(${scale})` } : {}),
+        }}
+        {...tipProps(SMOG_TIP, undefined, stormy ? STORM_TIP : undefined)}
+        data-tip-kind="tile"
+        data-reach={reach}
+        {...drop}
+        {...clickable(onClick, reach === 'ok' ? `${reachLabel}: ${SMOG_TIP}` : SMOG_TIP)}
+      >
+        {reach === 'ok' && <div className={`${styles.hex} ${styles.reachRing}`} />}
+        <div className={smogStyles.smogHex} />
+      </div>
     );
   }
   const pencil = !!illustrated && !illustrated.revealed;

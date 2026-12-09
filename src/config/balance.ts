@@ -8770,6 +8770,12 @@ export const BALANCE = {
        * section 7). TODO(wyatt): [0.6].
        */
       titleVolume: 0.6,
+      /**
+       * Black Diamond's areas (56-custom-black-diamond-and-shop.md, section
+       * 11.4): the Ashes' quieter Boreal Forest night bed, the Embers' Lava
+       * Lands beds, and the Blaze's louder. TODO(wyatt): the volumes are mine.
+       */
+      nightmareVolume: [0.6, 0.8, 1] as readonly number[],
       layerFadeSec: 3,
       dayEvery: {
         meadow: [6, 14] as [number, number],
@@ -9395,6 +9401,27 @@ export const BALANCE = {
      * TODO(wyatt): the banner [5] s and the pops [0.18] s.
      */
     trailSign: { bannerSec: 5, popStartSec: 0.45, popGapSec: 0.18, hopPx: 9, restSec: 1.2 },
+    /**
+     * The Nightmare Lands on the map (56-custom-black-diamond-and-shop.md,
+     * sections 11.4 and 14). TODO(wyatt): the flames redrawn every [0.15] s,
+     * the ground's glow [2] s, the smog rolling in and lifting over [2] s and
+     * drifting [30] s across. The rest are Claude's: the share of the Embers'
+     * stamps that smolder, the embers and ash a second, and the caps on both.
+     */
+    nightmare: {
+      flickerSec: 0.15,
+      glowSec: 2,
+      smogFadeSec: 2,
+      smogDriftSec: 30,
+      embersShare: 0.12,
+      blazeEmbersPerSec: 0.25,
+      embersPerSec: 0.08,
+      ashPerSec: 6,
+      maxSources: 260,
+      maxEmbers: 220,
+      /** The area banner stays this long, or until the map is clicked. */
+      bannerSec: 6,
+    },
     /**
      * Summit Reached and Hike Abandoned (43-phase-12f.md, sections 12 and 13),
      * in seconds from when the screen opens. TODO(wyatt): the climb's [3%]

@@ -51,7 +51,9 @@ describe('each new biome’s map (section 6)', () => {
       expect(LEAVES[name].length, name).toBeGreaterThan(0);
     }
     const palettes = BIOME_IDS.map((b) => paletteFor(b));
-    expect(new Set(palettes).size).toBe(11);
+    // Twelve biomes, each its own (the Nightmare Lands' areas add their bands; 56, section 11.4).
+    expect(new Set(palettes).size).toBe(12);
+    expect(paletteFor('nightmareLands')).toBe('nightmare-ember');
     expect(paletteFor('marshland')).toBe('marsh');
     expect(paletteFor('lavaLands')).toBe('lava');
   });

@@ -37,8 +37,24 @@ const listeners = new Set<() => void>();
 let currentKey: string | undefined;
 /** Debug: the next request fails on purpose (the fallback test). */
 let failNext = false;
-/** The last generation's time, for the debug panel. */
-let lastTimings: LandResult['timings'] | undefined;
+/**
+ * The last generation's time, for the debug panel: the parts, and the whole
+ * wait from asking to ready (`wall`), with the section's middle rows and its
+ * give-up time.
+ */
+export type LandTimingView = LandResult['timings'] & { wall: number; rows: number; giveUp: number };
+let lastTimings: LandTimingView | undefined;
+
+/** A section's middle rows, from its land input (the highest row less the checkpoint). */
+export const middleRowsOf = (input: LandInput): number =>
+  Math.max(1, ...(input.tiles ?? []).map((t) => t.row ?? 0)) - 1;
+
+/**
+ * How long to wait before using the classic map (56, section 11.5): the
+ * budget's seconds × max(1, middle rows ÷ 7).
+ */
+export const giveUpSecondsFor = (input: LandInput): number =>
+  MAP_STYLE.budget.giveUpSeconds * Math.max(1, middleRowsOf(input) / MAP_STYLE.budget.giveUpRows);
 
 function set(key: string, status: LandStatus) {
   statuses.set(key, status);
@@ -152,7 +168,8 @@ export function requestLand(req: LandRequest): void {
   set(req.key, { status: 'drawing', onMain: !w });
   const started = performance.now();
   const work = w ? viaWorker(w, req, fail) : onMain(req, fail);
-  const giveUp = MAP_STYLE.budget.giveUpSeconds * 1000;
+  const giveUpSeconds = giveUpSecondsFor(req.input);
+  const giveUp = giveUpSeconds * 1000;
   // The 6 s only count while the page is on screen: a background tab runs slowly on purpose.
   // Each tick counts at most TICK_MAX, so a late tick (a throttled tab, or the page busy for a
   // moment) can't add a long gap that the worker spent waiting, not working.
@@ -167,14 +184,19 @@ export function requestLand(req: LandRequest): void {
       last = now;
       if (spent < giveUp) return;
       clearInterval(timer);
-      reject(new Error(`Took over ${MAP_STYLE.budget.giveUpSeconds} s`));
+      reject(new Error(`Took over ${giveUpSeconds.toFixed(1)} s`));
       if (w) restartWorker('Too slow');
     }, 250);
   });
   Promise.race([work, timeout])
     .then((result) => {
-      lastTimings = result.timings;
       const ms = performance.now() - started;
+      lastTimings = {
+        ...result.timings,
+        wall: ms,
+        rows: middleRowsOf(req.input),
+        giveUp: giveUpSeconds,
+      };
       console.info(
         `Illustrated map: ${ms.toFixed(0)} ms (land ${result.timings.land.toFixed(0)}, features ${result.timings.features.toFixed(0)}, paint ${result.timings.paint.toFixed(0)})${w ? ' in a worker' : ' on the main thread'}.`,
       );
@@ -195,7 +217,7 @@ export function requestLand(req: LandRequest): void {
 }
 
 /** The last generation's time, followed as it changes (the debug panel). */
-export const useLandTimings = (): LandResult['timings'] | undefined =>
+export const useLandTimings = (): LandTimingView | undefined =>
   useSyncExternalStore(subscribe, lastLandTimings, lastLandTimings);
 
 /** Debug: draws the current section's land again (with `failNextLand`, the fallback test). */

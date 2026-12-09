@@ -56,6 +56,8 @@ import {
   wrapsPresents,
   stormTomorrow,
   stormRowsADay,
+  stormFast,
+  treesOf,
   type Action,
   type BiomeId,
   type GameState,
@@ -133,6 +135,19 @@ import { PresentFx } from '../presents/PresentFx';
 import { WrapWindow } from '../presents/WrapWindow';
 import { OPEN_WONDER_EVENT, WonderWindow } from '../wonder/WonderWindow';
 import { StormNotice } from '../weather/StormNotice';
+import {
+  areaCorner,
+  areaMarks,
+  areaShown,
+  lastAreaReached,
+  paletteBandsFor,
+} from '../map/areaLook';
+import { AreaBanner, AreaFire } from '../map/NightmareLayers';
+import type { PaletteBand } from '../map/illustrated/land/model';
+import { smogCovered, smogHere, smogNow } from '../../engine/smog';
+import { SmogNotice } from '../weather/SmogNotice';
+import { beforeFirstAction } from '../../engine/trails';
+import { startLevelNote } from '../levels/howHard';
 import { WeatherScreen } from '../weather/WeatherScreen';
 import { HikeEnd, PreviewEnd } from '../summit/HikeEnd';
 import { summitPreview, useSummitPreview } from '../summit/summitPreview';
@@ -386,15 +401,30 @@ export function GameScreen({
     [section, state.seed, state.sectionIndex],
   );
   // The illustrated land: made in a worker, only for the Illustrated style.
+  // Black Diamond's areas (56, section 11.4): one map in three palettes.
+  const bandsKey = JSON.stringify(paletteBandsFor(state) ?? []);
   const landReq = useMemo(() => {
     if (chosenStyle !== 'illustrated') return null;
+    const bands = JSON.parse(bandsKey) as PaletteBand[];
     const input = sectionLandInput(section, illustratedGeo, {
       runSeed: lookSeed,
       sectionIndex: state.sectionIndex,
       cellUnits: landCellUnits(),
+      ...(bands.length ? { paletteBands: bands } : {}),
     });
     return { key: landKey(input), input, scale: landScale() };
-  }, [chosenStyle, section, illustratedGeo, lookSeed, state.sectionIndex]);
+  }, [chosenStyle, section, illustratedGeo, lookSeed, state.sectionIndex, bandsKey]);
+  // The area lines and signs, and the smog (56, sections 11.3 and 14).
+  const areas = useMemo(() => areaMarks(state), [state]);
+  const smog = useMemo(() => {
+    if (!smogHere(state)) return undefined;
+    const covered = smogCovered(state);
+    return {
+      covered,
+      clear: Object.keys(state.section.tiles).filter((id) => !covered.has(id)),
+      on: smogNow(state),
+    };
+  }, [state]);
   const land = useLand(landReq);
   const reduceMotion = useReducedMotion();
   // If the land fails (or takes over 6 s), this section uses the classic map.
@@ -612,6 +642,7 @@ export function GameScreen({
       : {
           place: state.station ? 'station' : 'trail',
           biome: section.biome,
+          ...(areaShown(state) !== undefined ? { area: areaShown(state) } : {}),
           night: state.phase === 'night',
           weather: state.weather.today,
           river: !!selectedTile?.nodes.some((n) => n.type === 'river' && n.revealed),
@@ -1468,6 +1499,32 @@ export function GameScreen({
     !weatherShown &&
     !nightShown &&
     weatherCanShow({ pending: true, bigOk, camp: !!camp });
+  // The smog's first screen (56, section 14.1): at the first smog, after the weather and the storm.
+  const smogNoticeUp =
+    smogNow(state) &&
+    !state.smogNoticed &&
+    !stormNoticeUp &&
+    !weatherShown &&
+    !nightShown &&
+    weatherCanShow({ pending: true, bigOk, camp: !!camp });
+  // Black Diamond's start (56, section 12): Skill Trails opens on its own once the loading
+  // screen and the storm's notice are done, while the points can still be spent.
+  const [startTrailsShown, setStartTrailsShown] = useState(false);
+  const startTrails = startLevelNote(state);
+  if (
+    startTrails &&
+    !startTrailsShown &&
+    !trailsOpen &&
+    beforeFirstAction(state) &&
+    !stormNoticeUp &&
+    !weatherShown &&
+    !nightShown &&
+    bigOk
+  ) {
+    setStartTrailsShown(true);
+    const first = state.hikers.find((h) => h.status !== 'abandoned' && !!treesOf(h));
+    if (first) setTrailsOpen({ hikerId: first.id, full: false, note: startTrails });
+  }
   // Checking in: a level-up, a trait pick or points to spend play first, on the map.
   const checkInKey = target === 'station' && view === 'map' ? `in-${state.sectionIndex}` : null;
   const [checkInAsked, setCheckInAsked] = useState<string | null>(null);
@@ -1576,6 +1633,7 @@ export function GameScreen({
         : {
             place: 'trail',
             biome: section.biome,
+            ...(areaShown(state) !== undefined ? { area: areaShown(state) } : {}),
             night: state.phase === 'night',
             weather: state.weather.today,
           },
@@ -1811,6 +1869,7 @@ export function GameScreen({
                   biome={section.biome}
                   scrollY={scrollAbove(camera, bounds)}
                   faded={routes}
+                  area={areaShown(state)}
                 />
               )}
               <MapView
@@ -1836,6 +1895,8 @@ export function GameScreen({
                 {...(state.phase === 'night'
                   ? { lanterns: lanternHolders(state.hikers, state.log), nightLight }
                   : {})}
+                {...(areas.length ? { areas } : {})}
+                {...(smog ? { smog } : {})}
                 {...(state.storm
                   ? {
                       storm: {
@@ -1880,6 +1941,22 @@ export function GameScreen({
                             onDrawn={() => setLandDrawn(landReq?.key ?? null)}
                             debug={landDebugOf(dbg, wholeMap)}
                           />
+                          {/* The Nightmare Lands on fire, more by area (56, section 11.4). */}
+                          {areas.length > 0 && (
+                            <AreaFire
+                              section={section}
+                              marks={areas}
+                              land={{
+                                x0: landReady.x0,
+                                y0: landReady.y0,
+                                width: landReady.width,
+                                height: landReady.height,
+                                stamps: landReady.features.stamps,
+                              }}
+                              mask={reveal}
+                              reduced={reduceMotion}
+                            />
+                          )}
                           {(dbg.view === 'type' || dbg.view === 'height') && (
                             <FieldView result={landReady} view={dbg.view} />
                           )}
@@ -1902,6 +1979,7 @@ export function GameScreen({
                         biome={section.biome}
                         sectionIndex={state.sectionIndex}
                         tier={section.tier}
+                        sub={areaCorner(state)}
                       />
                     </>
                   ) : undefined
@@ -1995,6 +2073,8 @@ export function GameScreen({
                     Using the classic map for this section.
                   </div>
                 )}
+                {/* Going deeper (56, section 11.3): waits for the map to be seen. */}
+                <AreaBanner event={lastAreaReached(state)} hold={windowOpen || !bigOk} />
 
                 {simple ? (
                   <>
@@ -2402,9 +2482,12 @@ export function GameScreen({
               {stormNoticeUp && (
                 <StormNotice
                   fast={stormRowsADay(state) > 1}
+                  // Shown again as it speeds up in the last third (56, section 13.1).
+                  speedUp={stormFast(state) && state.day > 1}
                   onClose={() => dispatch({ type: 'stormNotice' })}
                 />
               )}
+              {smogNoticeUp && <SmogNotice onClose={() => dispatch({ type: 'smogNotice' })} />}
               {/* A level-up (or an Old Photo) waits for the night and the weather to be read. */}
               {state.traitPick && !nightShown && !weatherShown && !stormNoticeUp && bigOk && (
                 <LevelUpScreen
@@ -2428,6 +2511,7 @@ export function GameScreen({
                   state={state}
                   hikerId={trailsOpen.hikerId}
                   full={trailsOpen.full}
+                  note={trailsOpen.note}
                   onPickHiker={(id) => setTrailsOpen({ ...trailsOpen, hikerId: id })}
                   onAction={dispatch}
                   onClose={() => setTrailsOpen(null)}

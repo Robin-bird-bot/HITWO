@@ -41,6 +41,9 @@ import { useDeviceSetting } from '../app/deviceSetting';
 import { usePanelCollapsed } from './panelState';
 import panel from './Panel.module.css';
 import styles from './TopBar.module.css';
+import { smogHere, smogIn } from '../../engine/smog';
+import { SmogBadge } from '../weather/SmogBadge';
+import smogStyles from '../weather/SmogBadge.module.css';
 import { BIOMES } from '../../content/biomes';
 import { runBiomes } from '../../engine/run';
 import { PlantFlagsSetting } from '../cosmetics/PlantFlagsSetting';
@@ -99,12 +102,14 @@ export function DayBar({ state }: { state: GameState }) {
             {phases.map((p) => (
               <div
                 key={p}
-                className={styles.phase}
+                className={`${styles.phase} ${smogStyles.host}`}
                 data-current={p === state.phase}
                 aria-current={p === state.phase ? 'step' : undefined}
               >
                 <Icon name={PHASE_LOOK[p].icon} size={15} />
                 <span>{PHASE_LOOK[p].label}</span>
+                {/* Smog on the afternoon and night (56, section 14.1). */}
+                {smogIn(state, p) && <SmogBadge under />}
               </div>
             ))}
           </div>
@@ -133,6 +138,7 @@ export function DayBar({ state }: { state: GameState }) {
                   >
                     <Icon name={WEATHER_ICON[w]} size={15} color={WEATHER_COLOR[w]} />
                     <span>D{state.day + i + 1}</span>
+                    {smogHere(state) && <SmogBadge />}
                   </div>
                 ))}
               </div>

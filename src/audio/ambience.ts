@@ -38,6 +38,8 @@ export interface AmbienceScene {
   fire?: boolean;
   /** Someone sits by the fire on the selected hiker's tile (Phase 12c): by day too. */
   sitting?: boolean;
+  /** Black Diamond's area reached (56, section 11.4): the beds change with it. */
+  area?: number;
   /**
    * The menu (46-menu-and-trail-passes.md, section 7): the showing biome's
    * trail sounds, quieter (`titleVolume`), with the old title's woodpecker by
@@ -59,6 +61,8 @@ const BIOME_KEY = (id: BiomeId) => BASE_KEY[BIOMES[id].base];
 export function bedFor(scene: AmbienceScene): string | null {
   if (scene.place === 'title') return 'amb.title';
   if (scene.place !== 'trail' || !scene.biome) return null;
+  // The Ashes: low wind and creaking, the Boreal Forest's night bed (56, section 11.4).
+  if (scene.area === 0) return 'amb.rainforest.night';
   const key = BIOMES[scene.biome].beds ?? BIOME_KEY(scene.biome);
   return `amb.${key}.${scene.night ? 'night' : 'day'}`;
 }
@@ -136,7 +140,12 @@ export function describeScene(scene: AmbienceScene): string {
 const between = (min: number, max: number) => min + Math.random() * (max - min);
 
 /** The menu's biome sounds are quieter, as the title's were (46-menu-and-trail-passes.md, section 7). */
-export const bedVolume = (scene: AmbienceScene): number => (scene.title ? AMB.titleVolume : 1);
+export const bedVolume = (scene: AmbienceScene): number =>
+  scene.title
+    ? AMB.titleVolume
+    : scene.area !== undefined
+      ? (AMB.nightmareVolume[Math.min(scene.area, AMB.nightmareVolume.length - 1)] ?? 1)
+      : 1;
 
 class AmbienceDirector {
   private scene: AmbienceScene = { place: 'none' };
@@ -159,7 +168,7 @@ class AmbienceDirector {
       this.bed = bed
         ? { id: bed, handle: loop(bed, { fadeIn: fade, volume: bedVolume(scene) }) }
         : null;
-    } else if (this.bed && !!was.title !== !!scene.title) {
+    } else if (this.bed && bedVolume(was) !== bedVolume(scene)) {
       this.bed.handle.setVolume(bedVolume(scene), AMB.placeFadeSec);
     }
 

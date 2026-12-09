@@ -173,6 +173,7 @@ export function validateAction(state: GameState, action: Action): string | null 
   if (action.type === 'campRecap') return null;
   // The storm's notice only marks that it was shown.
   if (action.type === 'stormNotice') return null;
+  if (action.type === 'smogNotice') return null;
   // The level-up reel rolls for the party (at night, or checking in at a station).
   if (action.type === 'rollLevel') return rollReason(state) ?? null;
   if (action.type === 'giveRollTrinket')
@@ -450,6 +451,9 @@ export function applyAction(state: GameState, action: Action): GameState {
     }
     case 'stormNotice':
       draft.stormNoticed = true;
+      break;
+    case 'smogNotice':
+      draft.smogNoticed = true;
       break;
     case 'rollLevel':
       applyRollLevel(draft);

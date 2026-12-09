@@ -19,6 +19,10 @@ export const PALETTE_NAMES = [
   'alpine',
   'lava',
   'glacier',
+  // The Nightmare Lands' three areas (56-custom-black-diamond-and-shop.md, section 11.4).
+  'nightmare-ash',
+  'nightmare-ember',
+  'nightmare-blaze',
 ] as const;
 export type PaletteName = (typeof PALETTE_NAMES)[number];
 

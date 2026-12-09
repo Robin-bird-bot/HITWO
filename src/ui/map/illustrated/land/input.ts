@@ -8,7 +8,7 @@ import type { BiomeId, NodeKind, Section } from '../../../../engine';
 import { HEX } from '../../mapLayout';
 import type { MapGeometry } from '../geometry';
 import type { NameLists } from './features';
-import type { LandInput } from './model';
+import type { LandInput, PaletteBand } from './model';
 import { paletteFor } from './palette';
 
 type NameFile = NameLists & {
@@ -66,12 +66,19 @@ export function landInput(
     runSeed,
     sectionIndex,
     cellUnits,
-  }: { runSeed: number; sectionIndex: number; cellUnits: number },
+    paletteBands,
+  }: {
+    runSeed: number;
+    sectionIndex: number;
+    cellUnits: number;
+    paletteBands?: readonly PaletteBand[] | undefined;
+  },
 ): LandInput {
   const tiles = Object.values(section.tiles)
     .sort((a, b) => a.id.localeCompare(b.id))
     .map((t) => ({
       id: t.id,
+      row: t.row,
       x: geo.centers[t.id]?.x ?? 0,
       y: geo.centers[t.id]?.y ?? 0,
       scale: geo.scales[t.id] ?? 1,
@@ -88,6 +95,7 @@ export function landInput(
     paths,
     hexR: HEX.h / 2,
     cellUnits,
+    ...(paletteBands && paletteBands.length > 1 ? { paletteBands: [...paletteBands] } : {}),
   };
 }
 
@@ -101,9 +109,15 @@ const pinned = new Map<string, LandInput>();
 export function sectionLandInput(
   section: Section,
   geo: MapGeometry,
-  opts: { runSeed: number; sectionIndex: number; cellUnits: number },
+  opts: {
+    runSeed: number;
+    sectionIndex: number;
+    cellUnits: number;
+    paletteBands?: readonly PaletteBand[] | undefined;
+  },
 ): LandInput {
-  const id = `${opts.runSeed}:${opts.sectionIndex}:${opts.cellUnits}:${section.trailheadId}:${Object.keys(section.tiles).length}`;
+  const bands = (opts.paletteBands ?? []).map((b) => `${b.fromRow}${b.palette}`).join(',');
+  const id = `${opts.runSeed}:${opts.sectionIndex}:${opts.cellUnits}:${section.trailheadId}:${Object.keys(section.tiles).length}:${bands}`;
   const hit = pinned.get(id);
   if (hit) return hit;
   const input = landInput(section, geo, opts);
@@ -120,4 +134,5 @@ export const landKey = (input: LandInput): string =>
     input.palette,
     input.cellUnits,
     input.tiles.map((t) => [t.id, Math.round(t.x), Math.round(t.y), t.nodes.join('')]),
+    input.paletteBands ?? [],
   ]);

@@ -15,6 +15,7 @@ import {
   nextBarLine,
   parseMusicManifest,
   planMusic,
+  piecesFor,
   positionOf,
   SHARES_SONG,
   weatherEffects,
@@ -607,5 +608,28 @@ describe('47 section 4: It’s Showtime! and Spookwave', () => {
       at: 50.3,
       fade: 0,
     });
+  });
+});
+
+describe('the Nightmare Lands’ music (56-custom-black-diamond-and-shop.md, section 16)', () => {
+  it('plays the area reached’s piece, the Embers’ on a Custom hike, and falls back to the Boreal Forest’s', () => {
+    const trail = (area?: number) =>
+      piecesFor({
+        place: 'trail',
+        biome: 'nightmareLands',
+        ...(area !== undefined ? { area } : {}),
+      });
+    expect(trail(0)[0]).toBe('nightmareAshes');
+    expect(trail(1)[0]).toBe('nightmareEmbers');
+    expect(trail(2)[0]).toBe('nightmareBlaze');
+    // Custom's Nightmare Lands has no areas: the Embers' piece.
+    expect(trail()[0]).toBe('nightmareEmbers');
+    expect(trail(2)).toContain('borealForest');
+    // No files yet: the Boreal Forest's songs play.
+    expect(chooseMusic({ place: 'trail', biome: 'nightmareLands', area: 2 }, REAL)?.piece).toBe(
+      chooseMusic({ place: 'trail', biome: 'borealForest' }, REAL)?.piece,
+    );
+    // Other biomes are as they were.
+    expect(piecesFor({ place: 'trail', biome: 'meadow', area: 2 })).toEqual(biomePieces('meadow'));
   });
 });

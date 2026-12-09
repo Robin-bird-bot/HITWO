@@ -74,6 +74,7 @@ import {
   TAB_IDS,
   TAB_LABEL,
   biomeLabel,
+  areaLabel,
   dayLabel,
   graphKicker,
   phaseTitle,
@@ -341,7 +342,7 @@ export function HikeGraphWindow({
             className={styles.biome}
           />
           <text x={frame.x(m.col) + 5} y={frame.top + 10} className={styles.biomeText}>
-            {biomeLabel(m.biome)}
+            {m.area ? areaLabel(m.biome) : biomeLabel(m.biome)}
           </text>
         </g>
       ))}

@@ -35,6 +35,8 @@ import { safeLines } from '../night/nightLines';
 import { TRAITS } from '../../content/traits';
 import { SLOT_WORDS } from '../items/whatItDoes';
 import { biome } from '../../content/biomes';
+import { areaDef } from '../../content/areas';
+import { ROMAN } from '../levels/howHard';
 import { STATION_THEME_BY_ID } from '../../content/stations';
 
 export interface LogLine {
@@ -706,6 +708,21 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
         lines.push({
           id: e.id,
           text: e.rows > 1 ? 'The storm moves up two rows.' : 'The storm moves up a row.',
+          tone: 'phase',
+        });
+        break;
+      // Black Diamond's areas (56-game-text.md, "The areas").
+      case 'areaReached':
+        lines.push({
+          id: e.id,
+          text: `The party reached ${areaDef(e.area).the}. Every challenge from here is Tier ${ROMAN[e.tier] ?? e.tier}.`,
+          tone: 'phase',
+        });
+        break;
+      case 'stormCaughtUp':
+        lines.push({
+          id: e.id,
+          text: `The storm caught up to ${areaDef(e.area).the}’ edge. It will wait a day.`,
           tone: 'phase',
         });
         break;

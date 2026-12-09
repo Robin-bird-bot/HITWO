@@ -59,13 +59,33 @@ export interface BackdropProps {
   scrollY?: number;
   /** The route view (Phase 10.5): the land fades so walked paths stand out. */
   faded?: boolean;
+  /**
+   * Black Diamond's area (56-custom-black-diamond-and-shop.md, section 11.4):
+   * a grade that warms from the Ashes' cold grey to the Blaze's firelight.
+   */
+  area?: number | undefined;
 }
 
-export function Backdrop({ phase, biome, scrollY = 0, faded = false }: BackdropProps) {
+/** Each area's grade over the land and sky, and the glow it adds (56, section 11.4). */
+const AREA_GRADES: readonly { filter: string; glow?: string }[] = [
+  { filter: 'grayscale(.75) brightness(.55)' },
+  {
+    filter: 'grayscale(.5) sepia(.35) brightness(.6)',
+    glow: 'linear-gradient(to top, rgba(255,106,42,0.25) 0%, rgba(255,106,42,0) 30%)',
+  },
+  {
+    filter: 'sepia(.6) saturate(1.6) hue-rotate(-12deg) brightness(.7)',
+    glow: 'linear-gradient(to bottom, rgba(255,122,42,0.35) 0%, rgba(255,122,42,0) 45%), linear-gradient(to top, rgba(255,106,42,0.3) 0%, rgba(255,106,42,0) 35%)',
+  },
+];
+
+export function Backdrop({ phase, biome, scrollY = 0, faded = false, area }: BackdropProps) {
   const reduced = useReducedMotion();
   const stars = useMemo(() => makeStars(), []);
   const night = phase === 'night';
   const look = PHASE_LOOK[phase];
+  const grade =
+    area === undefined ? undefined : AREA_GRADES[Math.min(area, AREA_GRADES.length - 1)];
   const shift = (factor: number) => `translateY(${reduced ? 0 : scrollY * factor}px)`;
   const body = (b: PhaseLook['body']): CSSProperties => ({
     left: W * b.x,
@@ -75,7 +95,12 @@ export function Backdrop({ phase, biome, scrollY = 0, faded = false }: BackdropP
   });
 
   return (
-    <div className={styles.backdrop} aria-hidden="true" data-faded={faded || undefined}>
+    <div
+      className={styles.backdrop}
+      aria-hidden="true"
+      data-faded={faded || undefined}
+      style={grade && !faded ? { filter: grade.filter } : undefined}
+    >
       {PHASES.map((p) => (
         <div
           key={p}
@@ -136,6 +161,13 @@ export function Backdrop({ phase, biome, scrollY = 0, faded = false }: BackdropP
       <div className={styles.fade} style={{ backgroundColor: look.tint }} />
       <div className={styles.fade} style={{ background: WASH_DAY, opacity: night ? 0 : 1 }} />
       <div className={styles.fade} style={{ background: WASH_NIGHT, opacity: night ? 1 : 0 }} />
+      {grade?.glow && (
+        <div
+          className={styles.fade}
+          data-flicker={area !== undefined && area >= 2 && !reduced ? '' : undefined}
+          style={{ background: grade.glow }}
+        />
+      )}
       <div
         className={styles.texture}
         style={{ backgroundImage: `url(${ASSETS.textures.halftone})` }}

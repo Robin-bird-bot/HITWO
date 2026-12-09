@@ -59,6 +59,7 @@ export function snapPhase(state: GameState): void {
     day: state.day,
     phase: state.phase,
     section: state.sectionIndex,
+    ...(state.stage !== undefined ? { stage: state.stage } : {}),
     caps: state.caps,
     hikers: Object.fromEntries(
       state.hikers.map((h) => [

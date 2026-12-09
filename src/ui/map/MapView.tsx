@@ -42,6 +42,7 @@ import { DayFires } from './DayFires';
 import styles from './MapView.module.css';
 import { LineBadges, TrailLines } from './TrailLines';
 import { StormLayer, StormReach, type StormView } from './StormLayer';
+import { AreaLines, SmogLayer, type AreaMark } from './NightmareLayers';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { SignBanner, SignLines, type SignInUse } from './TrailSignLayer';
 import type { MapGeometry } from './illustrated/geometry';
@@ -161,6 +162,17 @@ interface MapViewProps {
    * the section: a new map starts with its own.
    */
   flags?: { key: number; tiles: readonly string[]; cloth: Cloth; hold: boolean };
+  /**
+   * Black Diamond's areas (56-custom-black-diamond-and-shop.md, section
+   * 11.3): a dashed line and sign at each new area, and the trailhead's sign.
+   */
+  areas?: readonly AreaMark[];
+  /**
+   * Smog (56, section 14): the covered tiles (only their outline shows), the
+   * clear ones (the haze thins around them), whether it's smog now (the haze
+   * rolls in or lifts), and the cooler grey outside burned land.
+   */
+  smog?: { covered: ReadonlySet<string>; clear: readonly string[]; on: boolean; cool?: boolean };
 }
 
 /** A scouting tool at work, for a few seconds: tiles to sweep, and counts to fade away. */
@@ -245,6 +257,8 @@ export function MapView({
   rideOf,
   storm,
   flags,
+  areas,
+  smog,
 }: MapViewProps) {
   const reduced = useReducedMotion();
   const fit = useStage();
@@ -395,6 +409,7 @@ export function MapView({
             {...(bridges ? { bridges } : {})}
           />
           {weather && <MapWeather {...weather} night={night} camera={camera} />}
+          {areas?.length ? <AreaLines section={section} bounds={bounds} marks={areas} /> : null}
           <SignLines signs={signs} section={section} place={place} />
           {tiles.map((t) => (
             <MapTile
@@ -406,6 +421,8 @@ export function MapView({
               currentColor={selected ? hikerColor(selected) : undefined}
               reach={reachOf(t.id)}
               stormy={covered(t)}
+              // A Trail Sign's tiles show while a hiker stands on it, smog or not.
+              smog={!!smog?.covered.has(t.id) && !signTurn.has(t.id)}
               reachLabel={reachLabel}
               checkpoint={checkpointInfo}
               mark={marks?.[t.id]}
@@ -452,6 +469,18 @@ export function MapView({
                 return t ? place.center(t) : undefined;
               }}
               scaleOf={(id) => place.scale(id)}
+            />
+          )}
+          {smog && (
+            <SmogLayer
+              bounds={bounds}
+              clear={smog.clear.flatMap((id) => {
+                const t = section.tiles[id];
+                return t ? [place.center(t)] : [];
+              })}
+              on={smog.on}
+              reduced={reduced}
+              {...(smog.cool ? { cool: true } : {})}
             />
           )}
           {storm && (

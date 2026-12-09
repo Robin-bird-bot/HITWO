@@ -53,9 +53,15 @@ export function SkillTrails({
   onAction,
   onClose,
   onBack,
+  note,
 }: {
   state: GameState;
   hikerId: string;
+  /**
+   * A line over the window: Black Diamond's start (56-custom-black-diamond-
+   * and-shop.md, section 12), `BLACK DIAMOND STARTS AT PARTY LEVEL 3 · 6 POINTS TO SPEND`.
+   */
+  note?: string | undefined;
   /** After a level-up: the same layout, filling the screen. */
   full?: boolean;
   onPickHiker(id: string): void;
@@ -79,6 +85,11 @@ export function SkillTrails({
 
   return (
     <div className={full ? styles.full : styles.backdrop} onClick={full ? undefined : onClose}>
+      {note && !full && (
+        <div className={styles.startNote} style={{ top: (1000 - height) / 2 - 44 }} role="note">
+          {note}
+        </div>
+      )}
       <div
         className={styles.window}
         data-tut="skill-trails"

@@ -204,13 +204,16 @@ function sketchWater(ctx: Ctx, land: LandModel) {
 // ── Trees ────────────────────────────────────────────────────────────────────
 
 function paintCrowns(ctx: Ctx, crowns: readonly Crown[], land: LandModel) {
-  const pal = PALETTES[land.input.palette];
-  const FT = pal.crown;
-  const shadow = rgba(pal.crownShadow, 0.55);
-  const conifers = pal.land?.conifers ?? MAP_STYLE.land.conifers;
-  const snowTones = pal.snow ?? ['#C9D3E3', '#DDE4EF', '#EEF2F8', '#FFFFFF'];
+  const main = PALETTES[land.input.palette];
+  const conifers = main.land?.conifers ?? MAP_STYLE.land.conifers;
+  const snowTones = main.snow ?? ['#C9D3E3', '#DDE4EF', '#EEF2F8', '#FFFFFF'];
   for (const c of crowns) {
     const { x, y, r } = c;
+    // A band's own crowns (56, section 11.4), or the land's.
+    const bands = land.bands;
+    const pal = bands ? PALETTES[bands.palettes[bands.at(x, y)]!] : main;
+    const FT = pal.crown;
+    const shadow = rgba(pal.crownShadow, 0.55);
     ctx.fillStyle = shadow;
     ctx.beginPath();
     ctx.arc(x + r * 0.38, y + r * 0.5, r, 0, Math.PI * 2);
@@ -219,8 +222,8 @@ function paintCrowns(ctx: Ctx, crowns: readonly Crown[], land: LandModel) {
     let base: string;
     let hi: string;
     let dk: string;
-    if (c.autumn >= 0 && !con) {
-      const a = pal.autumn[c.autumn]!;
+    if (c.autumn >= 0 && !con && pal.autumn.length) {
+      const a = pal.autumn[c.autumn % pal.autumn.length]!;
       dk = a[0]!;
       base = a[1]!;
       hi = a[2]!;
@@ -370,10 +373,20 @@ function paintDetails(ctx: Ctx, land: LandModel) {
   }
 }
 
-/** Stamps, back to front, each with a soft oval ground shadow. A missing image is skipped. */
-function paintStamps(ctx: Ctx, stamps: readonly Stamp[], images: StampImages) {
+/**
+ * Stamps, back to front, each with a soft oval ground shadow. A missing image
+ * is skipped. With palette bands, each stamp takes its band's picture.
+ */
+function paintStamps(
+  ctx: Ctx,
+  stamps: readonly Stamp[],
+  images: StampImages | readonly StampImages[],
+  land: LandModel,
+) {
+  const sets: readonly StampImages[] = Array.isArray(images) ? images : [images as StampImages];
   for (const s of [...stamps].sort((a, b) => a.y - b.y)) {
-    const img = images[s.kind];
+    const set = (land.bands ? sets[land.bands.at(s.x, s.y)] : undefined) ?? sets[0] ?? {};
+    const img = set[s.kind];
     if (!img) continue;
     const iw = 'naturalWidth' in img ? img.naturalWidth : img.width;
     const ih = 'naturalHeight' in img ? img.naturalHeight : img.height;
@@ -446,7 +459,7 @@ export interface Painted {
 export function paintLand(
   land: LandModel,
   features: LandFeatures,
-  images: StampImages,
+  images: StampImages | readonly StampImages[],
   scale: number,
 ): Painted {
   const t0 = performance.now();
@@ -478,7 +491,7 @@ export function paintLand(
   paintDetails(p, land);
   paintWater(p, land);
   paintCrowns(p, land.crowns, land);
-  paintStamps(p, features.stamps, images);
+  paintStamps(p, features.stamps, images, land);
   applyGrain(p, W, H, grainTile(land.input.runSeed + 2, 1));
   // Warm light from the top left, a cool shade toward the bottom right.
   p.setTransform(1, 0, 0, 1, 0, 0);

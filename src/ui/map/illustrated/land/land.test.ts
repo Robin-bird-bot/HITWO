@@ -308,3 +308,52 @@ describe('the Boreal Forest and the Alpine (41-phase-12d.md, section 5)', () => 
         expect(Math.hypot(c.x - t.x, c.y - t.y)).toBeGreaterThan(R * t.scale * 0.8);
   });
 });
+
+describe('palette bands (56-custom-black-diamond-and-shop.md, section 11.4)', () => {
+  it('one map in bands: the Ashes grey at the trailhead, the Blaze orange up top', () => {
+    const { input } = trail();
+    const banded: LandInput = {
+      ...input,
+      palette: 'nightmare-ash',
+      paletteBands: [
+        { fromRow: 0, palette: 'nightmare-ash' },
+        { fromRow: 3, palette: 'nightmare-blaze' },
+      ],
+    };
+    const land = buildLand(banded);
+    expect(land.bands?.palettes).toEqual(['nightmare-ash', 'nightmare-blaze']);
+    // How orange the ground is around a row's tiles (red less blue, on average).
+    const warmth = (row: number) => {
+      let sum = 0;
+      let n = 0;
+      for (const t of input.tiles.filter((t) => t.row === row)) {
+        const gx = Math.floor((t.x - land.x0) / land.cell);
+        const gy = Math.floor((t.y - land.y0) / land.cell);
+        const i = (gy * land.gw + gx) * 4;
+        sum += land.rgba[i]! - land.rgba[i + 2]!;
+        n++;
+      }
+      return sum / n;
+    };
+    const top = Math.max(...input.tiles.map((t) => t.row ?? 0)) - 1;
+    expect(warmth(0)).toBeLessThan(20);
+    expect(warmth(top)).toBeGreaterThan(warmth(0) + 20);
+    // The trailhead row is in the first band, the top in the last.
+    const first = input.tiles.find((t) => t.row === 0)!;
+    const last = input.tiles.find((t) => t.row === top)!;
+    expect(land.bands!.at(first.x, first.y)).toBe(0);
+    expect(land.bands!.at(last.x, last.y)).toBe(1);
+  });
+
+  it('one band (or none) paints as before', () => {
+    const { input } = trail();
+    const plain = buildLand(input);
+    const one = buildLand({
+      ...input,
+      paletteBands: [{ fromRow: 0, palette: input.palette }],
+    });
+    expect(one.bands).toBeUndefined();
+    expect(one.hash).toBe(plain.hash);
+    expect(Array.from(one.rgba.slice(0, 400))).toEqual(Array.from(plain.rgba.slice(0, 400)));
+  });
+});
