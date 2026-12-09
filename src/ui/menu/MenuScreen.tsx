@@ -56,6 +56,9 @@ import { ModesWindow } from './ModesWindow';
 import { SlotsWindow } from './SlotsWindow';
 import { TutorialsWindow } from '../tutorial/TutorialsWindow';
 import { welcomeLine } from '../summit/capsWords';
+import { UnlockMark } from '../shop/LockMarks';
+import { NOTICE_OK } from '../shop/shopWords';
+import { unlockNotice } from '../shop/unlockWords';
 import { coverBackground, coverOf } from '../cosmetics/coverLook';
 import styles from './MenuScreen.module.css';
 import { passShades } from '../../store/playerColors';
@@ -216,6 +219,14 @@ export function MenuScreen({
     const t = window.setTimeout(() => passStore.welcomed(), BALANCE.goldenCaps.welcomeSec * 1000);
     return () => window.clearTimeout(t);
   }, [welcomed]);
+  // Things unlocked in the shop (58-hikers-unlocks-and-crafters.md, section 13): small, under the
+  // chips, after the welcome gift; OK clears them (the Trading Post would show them too).
+  const unlocked =
+    introDone && !welcomed
+      ? (pass.notices ?? []).flatMap((n) =>
+          n.kind === 'unlock' ? [unlockNotice(n.id, n.level)] : [],
+        )
+      : [];
 
   const say = (text: string) => {
     setNote(text);
@@ -362,6 +373,19 @@ export function MenuScreen({
             <Cap kind="gold" size={26} />
             {welcomeLine(BALANCE.goldenCaps.welcome)}
           </p>
+        )}
+        {unlocked.length > 0 && (
+          <div className={styles.unlocked} role="status" data-unlock-notice="">
+            <UnlockMark size={22} />
+            <ul>
+              {unlocked.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            <button type="button" onClick={() => passStore.clearNotices(pass.id, 'unlock')}>
+              {NOTICE_OK}
+            </button>
+          </div>
         )}
       </div>
 

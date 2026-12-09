@@ -53,8 +53,13 @@ export function keyCost(id: string): number {
   return k.cost[id] ?? k.fallback;
 }
 
-/** A hiker's rarity: Common for 1 golden key up to Legendary for 4. */
+/**
+ * A hiker's rarity: Common for 1 golden key up to Legendary for 4. The ten
+ * open from the start are `BALANCE.unlocks.starterRarity` (Common), for
+ * their repeats in packs (58-hikers-unlocks-and-crafters.md, section 14).
+ */
 export function rarityOf(id: string): Rarity {
+  if (BALANCE.keys.openFromStart.includes(id)) return BALANCE.unlocks.starterRarity;
   const n = Math.min(RARITIES.length, Math.max(1, Math.round(keyCost(id))));
   return RARITIES[n - 1] ?? 'rare';
 }

@@ -133,9 +133,22 @@
   filter: grayscale(1) brightness(1.12) contrast(1.08);
 }
 
+/* Nightmare (58-hikers-unlocks-and-crafters.md, section 15; zzUnlocks.tsx's `.pn`): a dark red
+   window, the portrait in greys under the red wash. */
+.box[data-foil='nightmare'] .tone {
+  background: #5a0a0e;
+  mix-blend-mode: color;
+}
+
+.box[data-foil='nightmare'] .portrait,
+.box[data-foil='nightmare'] .fill {
+  filter: grayscale(1) brightness(1.05) contrast(1.2);
+}
+
 /* The rainbow laid over the portrait in `color` blend, masked to its own shape, drifting. */
 .tint,
-.shine {
+.shine,
+.nmTint {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -171,6 +184,12 @@
   }
 }
 
+/* Nightmare's red-to-crimson wash, still. */
+.nmTint {
+  mix-blend-mode: color;
+  background: linear-gradient(180deg, #ff3b2b, #c2121a 55%, #6a0008);
+}
+
 /* A soft white gleam passing over the portrait. */
 .shine {
   mix-blend-mode: soft-light;
@@ -198,6 +217,7 @@
 /* Golden's gleam sweeping across the whole picture. */
 .goldGleam,
 .sheen,
+.nmGlow,
 .edge {
   position: absolute;
   inset: 0;
@@ -238,6 +258,21 @@
   }
 }
 
+/* Nightmare's soft red glow from below, breathing as the card does. */
+.nmGlow {
+  background: radial-gradient(80% 60% at 50% 110%, rgba(255, 60, 20, 0.45), transparent 70%);
+  animation: nmGlow var(--nm-breathe, 3.4s) ease-in-out infinite alternate;
+}
+
+@keyframes nmGlow {
+  from {
+    opacity: 0.6;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* The foil's edge, inside the box (a token's player color ring stays outside it). */
 .box[data-foil='gold'] .edge {
   box-shadow:
@@ -252,21 +287,31 @@
     inset 0 0 8px rgba(201, 162, 255, 0.8);
 }
 
+.box[data-foil='nightmare'] .edge {
+  box-shadow:
+    inset 0 0 0 2px #2a0b0e,
+    inset 0 0 0 3px #d32020,
+    inset 0 0 8px rgba(255, 40, 20, 0.75);
+}
+
 /* Small views (under 40 px) and reduced motion: no gleam or sheen. */
 @container (max-width: 39.98px) {
   .goldGleam,
   .sheen,
-  .shine {
+  .shine,
+  .nmGlow {
     display: none;
   }
 }
 
 .box[data-small] .goldGleam,
 .box[data-small] .sheen,
-.box[data-small] .shine {
+.box[data-small] .shine,
+.box[data-small] .nmGlow {
   display: none;
 }
 
+/* Reduced motion: the gleams and sheen go; Nightmare's glow holds still. */
 @media (prefers-reduced-motion: reduce) {
   .goldGleam,
   .sheen,
@@ -274,7 +319,8 @@
     display: none;
   }
 
-  .tint {
+  .tint,
+  .nmGlow {
     animation: none;
   }
 }

@@ -3,8 +3,10 @@
  * to 13): who's in the pool, the types a pack can be, what's sold out, and
  * what buying an item gives. Pure; drawing and opening are in `packOpening`.
  *
- * - **The pool** (13.3): hikers who can be played, aren't open from the
- *   start, and haven't used up their repeats (13.4).
+ * - **The pool** (13.3): hikers who can be played and haven't used up their
+ *   repeats (13.4). The ten open from the start are in it too
+ *   (58-hikers-unlocks-and-crafters.md, section 14): owned, they always come
+ *   out as repeats, until their 3rd.
  * - **A type** is offered with at least `minType` hikers in the pool; fewer
  *   is `NONE YET`.
  * - **Sold out:** an item with no hikers left to give. The bundles sell out
@@ -34,14 +36,9 @@ type PassLike = Pick<TrailPass, 'record' | 'repeats'>;
 export const hasHiker = (pass: PassLike, id: string): boolean =>
   lockOf(id, pass.record.unlocked, false) === 'open';
 
-const starter = (h: RosterHiker) => BALANCE.keys.openFromStart.includes(h.id);
-
-/** Every hiker packs can ever hold: not open from the start (WIP too, for the pickers' rows). */
-const PACKABLE = ROSTER.filter((h) => !starter(h));
-
-/** The pool (13.3): playable, not open from the start, with repeats left. */
+/** The pool (13.3): playable, with repeats left (the starters too, 58 section 14). */
 export function packPool(pass: PassLike): RosterHiker[] {
-  return PACKABLE.filter((h) => !h.wip && (pass.repeats[h.id] ?? 0) < BALANCE.packs.repeats);
+  return ROSTER.filter((h) => !h.wip && (pass.repeats[h.id] ?? 0) < BALANCE.packs.repeats);
 }
 
 /** A pack's own pool: cut to its type, to variants, or (the Lucky Pack) to hikers the pass doesn't have. */
@@ -70,13 +67,12 @@ export interface TypeChoice {
 
 /**
  * A kind's types for a picker, in order. A type shows when any hiker packs
- * could ever hold has it (so Holiday shows, as `NONE YET`), and classes no
- * one outside the starters has are left out.
+ * could ever hold has it (WIP too, so Holiday shows, as `NONE YET`).
  */
 export function typeChoices(pass: PassLike, kind: TypeKind): TypeChoice[] {
   const pool = packPool(pass);
   return PACK_TYPES[kind]
-    .filter((type) => PACKABLE.some((h) => type.has(h)))
+    .filter((type) => ROSTER.some((h) => type.has(h)))
     .map((type) => {
       const members = pool.filter((h) => type.has(h));
       const fresh = members.filter((h) => !hasHiker(pass, h.id));

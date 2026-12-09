@@ -29,6 +29,8 @@ import { unlockWithKeys } from './packs';
 import { withSpotColor } from './playerColors';
 import type { PlayerColorId } from '../content/playerColors';
 import { showArt, spend, type Cost } from './shop';
+import { earnUnlocks, seeUnlocks } from './unlocks';
+import type { UnlockId } from '../content/unlocks';
 import {
   adoptWaiting,
   backfillPastHikes,
@@ -61,6 +63,7 @@ import {
   type PassResult,
   type SlotIndex,
   type Foil,
+  type PassNotice,
   type PassStyle,
   type TrailPass,
 } from './passes';
@@ -162,8 +165,13 @@ export interface PassStore {
    * had it takes this spot's old one.
    */
   setSpotColor(passId: string, spot: number, id: PlayerColorId): void;
-  /** The Trading Post has shown the pass's notes (56, section 19.2): they're cleared. */
-  clearNotices(passId: string): void;
+  /**
+   * The Trading Post has shown the pass's notes (56, section 19.2): they're
+   * cleared. The menu clears only what it shows: `kind` (58, section 13).
+   */
+  clearNotices(passId: string, kind?: PassNotice['kind']): void;
+  /** Unlocks looked at in the shop: no longer NEW (58, section 13). */
+  seeUnlocks(passId: string, ids: readonly UnlockId[]): void;
   /** Shows an owned golden or prismatic card for a hiker, or Standard (null) (55, section 15.4). */
   showArt(passId: string, hikerId: string, foil: Foil | null): void;
   /**
@@ -212,11 +220,16 @@ export function createPassStore({
     for (const l of listeners) l();
   };
   const passOf = (id: string) => list.passes.find((p) => p.id === id);
-  /** Changes one pass's record, saving only when something changed. */
+  /**
+   * Changes one pass's record, saving only when something changed. When what
+   * the unlocks read changed (a hike recorded, a repeat collected, a hiker
+   * unlocked, a game met), it earns what it now meets (58, section 13).
+   */
   const update = (id: string, change: (p: TrailPass) => TrailPass) => {
     const p = passOf(id);
     if (!p) return;
-    const next = change(p);
+    const changed = change(p);
+    const next = unlocksMayChange(p, changed) ? earnUnlocks(changed) : changed;
     if (next !== p) commit(putPass(list, next));
   };
 
@@ -399,13 +412,18 @@ export function createPassStore({
         return style === p.style ? p : { ...p, style };
       });
     },
-    clearNotices(passId) {
+    clearNotices(passId, kind) {
       update(passId, (p) => {
         if (!p.notices) return p;
+        const left = kind ? p.notices.filter((n) => n.kind !== kind) : [];
+        if (left.length === p.notices.length) return p;
         const rest = { ...p };
         delete rest.notices;
-        return rest;
+        return left.length ? { ...rest, notices: left } : rest;
       });
+    },
+    seeUnlocks(passId, ids) {
+      update(passId, (p) => seeUnlocks(p, ids));
     },
     showArt(passId, hikerId, foil) {
       update(passId, (p) => showArt(p, hikerId, foil));
@@ -449,4 +467,18 @@ export function createPassStore({
       },
     },
   };
+}
+
+/** Did a change touch what the unlocks read (by reference: the store's changes copy what they change)? */
+function unlocksMayChange(was: TrailPass, now: TrailPass): boolean {
+  const a = was.record;
+  const b = now.record;
+  return (
+    was.repeats !== now.repeats ||
+    a.pastHikes !== b.pastHikes ||
+    a.tierVWins !== b.tierVWins ||
+    a.unlocked !== b.unlocked ||
+    a.seenCards !== b.seenCards ||
+    a.metGames !== b.metGames
+  );
 }

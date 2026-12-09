@@ -142,6 +142,13 @@ export interface PastHike {
    * the base, Medium. Entries without it are Standard.
    */
   custom?: PastCustom;
+  /**
+   * Minigame challenges failed on it, one for each hiker who failed one
+   * (58-hikers-unlocks-and-crafters.md, section 17: the Golden TrailMate
+   * wants a summit with none). Counted from Dec 9: hikes that ended before
+   * have none, and don't count for it.
+   */
+  minigameFails?: number;
 }
 
 /** A Custom hike's mark in Past Hikes. */
@@ -258,6 +265,10 @@ export function pastHikeOf(
     ...(newBlackDiamondTrail(state) ? { trail: 2 as const } : {}),
     ...(state.history?.length ? { history: structuredClone(state.history) } : {}),
     ...(custom ? { custom } : {}),
+    // A hike that ended before the count began has none (58, section 23).
+    ...(state.counters.minigameFails !== undefined
+      ? { minigameFails: state.counters.minigameFails }
+      : {}),
   };
 }
 
@@ -402,6 +413,9 @@ function hikeFrom(v: unknown): PastHike | null {
     ...(v.trail === 2 ? { trail: 2 as const } : {}),
     ...earnedFrom(v.earned),
     ...(custom ? { custom } : {}),
+    ...(typeof v.minigameFails === 'number' && Number.isFinite(v.minigameFails)
+      ? { minigameFails: Math.max(0, Math.round(v.minigameFails)) }
+      : {}),
   };
 }
 

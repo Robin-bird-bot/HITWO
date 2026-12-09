@@ -1,18 +1,22 @@
 /**
  * The Card Art tab's model (55-medium-fixes-caps-and-the-shop.md, section
  * 15.4): the pass's hikers with what each owns, and each version's state.
+ * Each card is earned before it can be bought (58-hikers-unlocks-and-
+ * crafters.md, section 14); one already bought stays owned.
  */
 import { BALANCE } from '../../../config/balance';
 import { openHikerIds } from '../../../content/hikerLocks';
+import { CARD_FOILS, cardUnlockId } from '../../../content/unlocks';
 import { ROSTER_BY_ID } from '../../../content/roster';
 import type { Foil, TrailPass } from '../../../store/passes';
 import { ownArt, showArt, type Price } from '../../../store/shop';
+import { hasUnlock } from '../../../store/unlocks';
 import { ownsFoil, shownFoil } from '../../hikers/hikerLooks';
 
 export interface ArtHiker {
   id: string;
   name: string;
-  /** The golden and prismatic cards owned (the dots). */
+  /** The golden, prismatic and nightmare cards owned (the dots). */
   owned: Foil[];
   /** Repeats used, 0 to 3 (the pips). */
   repeats: number;
@@ -26,24 +30,28 @@ export function artHikers(pass: Pick<TrailPass, 'record' | 'art' | 'repeats'>): 
   return openHikerIds(pass.record.unlocked, false).map((id) => ({
     id,
     name: ROSTER_BY_ID.get(id)?.name ?? id,
-    owned: (['gold', 'prism'] as const).filter((f) => ownsFoil(pass, id, f)),
+    owned: CARD_FOILS.filter((f) => ownsFoil(pass, id, f)),
     repeats: Math.min(BALANCE.packs.repeats, pass.repeats[id] ?? 0),
   }));
 }
 
-/** A version under its card: `SHOWING`, `OWNED · SHOW THIS`, or its price. */
-export type VersionState = 'showing' | 'owned' | 'buy';
+/**
+ * A version under its card: `SHOWING`, `OWNED · SHOW THIS`, its price, or
+ * `LOCKED` and what earns it (58, section 14).
+ */
+export type VersionState = 'showing' | 'owned' | 'buy' | 'locked';
 
 export function versionState(
-  pass: Pick<TrailPass, 'art'>,
+  pass: Pick<TrailPass, 'art' | 'unlocks'>,
   hikerId: string,
   foil: Foil | null,
 ): VersionState {
   if (shownFoil(pass, hikerId) === foil) return 'showing';
-  return foil === null || ownsFoil(pass, hikerId, foil) ? 'owned' : 'buy';
+  if (foil === null || ownsFoil(pass, hikerId, foil)) return 'owned';
+  return hasUnlock(pass, cardUnlockId(foil, hikerId)) ? 'buy' : 'locked';
 }
 
-/** A version's price (golden in golden caps, prismatic in prismatic caps only). */
+/** A version's price (golden in golden caps, prismatic and nightmare in prismatic caps only). */
 export const artPrice = (foil: Foil): Price => BALANCE.cardArt.price[foil];
 
 /** Buying a card: it's owned, dated for the postmark, and shows at once. */

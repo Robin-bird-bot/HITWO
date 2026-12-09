@@ -81,6 +81,8 @@ describe('save and load', () => {
       crafted: {},
       daysSinceSleep: {},
       sheltersPlaced: {},
+      minigameFails: 0,
+      tierVWins: 0,
     });
   });
 
@@ -796,5 +798,48 @@ describe('Trail Gauntlet goes (save v55 → v56, 57-minigame-changes.md, section
     expect(loaded.state.saveVersion).toBe(SAVE_VERSION);
     expect({ ...loaded.state, saveVersion: 55 }).toEqual(raw);
     expect(run(loaded.state, END).phase).toBe('afternoon');
+  });
+});
+
+describe('the unlocks’ counts (save v63 → v64, 58-hikers-unlocks-and-crafters.md, section 23)', () => {
+  it('round-trips a hike’s minigame failures and Tier V wins', () => {
+    const game = fixtureGame();
+    game.counters.minigameFails = 3;
+    game.counters.tierVWins = 2;
+    const loaded = deserialize(serialize(game));
+    expect(loaded).toEqual({ ok: true, state: game });
+  });
+
+  it('a v63 save counts from here: both start at 0, and it keeps playing', () => {
+    const raw = JSON.parse(serialize(fixtureGame())) as Record<string, unknown>;
+    const counters = { ...(raw.counters as Record<string, unknown>) };
+    delete counters.minigameFails;
+    delete counters.tierVWins;
+    const loaded = deserialize(JSON.stringify({ ...raw, counters, saveVersion: 63 }));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.saveVersion).toBe(SAVE_VERSION);
+    expect(loaded.state.counters.minigameFails).toBe(0);
+    expect(loaded.state.counters.tierVWins).toBe(0);
+    expect(run(loaded.state, END).phase).toBe('afternoon');
+  });
+
+  it('a v63 hike that had already ended gets no counts (its Past Hike won’t count them)', () => {
+    const over = fixtureGame();
+    for (const h of over.hikers) h.status = 'abandoned';
+    const raw = JSON.parse(serialize(over)) as Record<string, unknown>;
+    const counters = { ...(raw.counters as Record<string, unknown>) };
+    delete counters.minigameFails;
+    delete counters.tierVWins;
+    const loaded = deserialize(JSON.stringify({ ...raw, counters, saveVersion: 63 }));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.counters.minigameFails).toBeUndefined();
+    expect(loaded.state.counters.tierVWins).toBeUndefined();
+  });
+
+  it('a v63 save that somehow has counts keeps them', () => {
+    const raw = JSON.parse(serialize(fixtureGame())) as Record<string, unknown>;
+    const counters = { ...(raw.counters as Record<string, unknown>), minigameFails: 2 };
+    const loaded = deserialize(JSON.stringify({ ...raw, counters, saveVersion: 63 }));
+    expect(loaded.ok && loaded.state.counters.minigameFails).toBe(2);
   });
 });

@@ -14,8 +14,8 @@
  * `useShop().buy(...)`, and BUY pays and hands it over in one change.
  *
  * A pass's one-time notices (56-custom-black-diamond-and-shop.md, section
- * 19.2: token rings paid back) show over the pane on the next visit, and are
- * cleared from the pass as it opens.
+ * 19.2: token rings paid back; 58, section 13: something unlocked) show over
+ * the pane on the next visit, and are cleared from the pass as it opens.
  */
 import {
   useCallback,
@@ -60,6 +60,8 @@ import {
   type ShopTab,
 } from './shopWords';
 import styles from './TradingPost.module.css';
+import { UnlockMark } from './LockMarks';
+import { unlockNotice } from './unlockWords';
 import { yourHikers } from './yourHikers';
 
 /** Each tab's pane, a file of its own. */
@@ -97,7 +99,11 @@ interface Flight {
 
 /** A notice's words. */
 const noticeLine = (n: PassNotice): string =>
-  n.kind === 'rings' ? ringRefundLine(n.gold, n.prism) : choicePacksLine(n.gold);
+  n.kind === 'rings'
+    ? ringRefundLine(n.gold, n.prism)
+    : n.kind === 'unlock'
+      ? unlockNotice(n.id, n.level)
+      : choicePacksLine(n.gold);
 
 export function TradingPost({
   pass,
@@ -307,7 +313,7 @@ export function TradingPost({
 
         {notice && (
           <div className={styles.notice} role="status" data-shop-notice={notice.kind}>
-            <Cap kind="gold" size={22} />
+            {notice.kind === 'unlock' ? <UnlockMark /> : <Cap kind="gold" size={22} />}
             <p>{noticeLine(notice)}</p>
             <button type="button" onClick={() => setSeen((n) => n + 1)}>
               {NOTICE_OK}
