@@ -5421,6 +5421,19 @@ export const BALANCE = {
       handoffSec: 1.2,
       afterSec: 1.2,
       botRight: 0.92,
+      /**
+       * Decoys (57-minigame-changes.md, section 10.3): extra chirps a song by
+       * tier, between its notes (at most one in a gap, halfway between two
+       * notes' crossings), with no note on screen. From `decoyNotesFrom` they
+       * sound like real notes (a color in play, not the next note's); before
+       * it, like other birds (`mg.birdDecoy`). The bird shows its singing
+       * frame this long on every chirp, real or not. The chirps themselves
+       * (the sound files, cut by make_chirps.py) are about [0.24] s each.
+       * TODO(wyatt): decoys [0, 0, 1, 2, 2]; singing frame [0.25] s.
+       */
+      decoys: { 1: 0, 2: 0, 3: 1, 4: 2, 5: 2 } as Readonly<Record<MgTier, number>>,
+      decoyNotesFrom: 5,
+      singSec: 0.25,
     },
 
     /**
@@ -7231,6 +7244,7 @@ export const BALANCE = {
           frayed: 0,
           periodSec: [2.2, 2.7],
           swingDeg: [38, 44],
+          red: 0,
         },
         2: {
           screens: 2.5,
@@ -7239,6 +7253,7 @@ export const BALANCE = {
           frayed: 0,
           periodSec: [2.1, 2.6],
           swingDeg: [38, 44],
+          red: 0,
         },
         3: {
           screens: 3,
@@ -7247,6 +7262,7 @@ export const BALANCE = {
           frayed: 0,
           periodSec: [2.0, 2.5],
           swingDeg: [38, 44],
+          red: 0.35,
         },
         4: {
           screens: 3.5,
@@ -7255,6 +7271,7 @@ export const BALANCE = {
           frayed: 1,
           periodSec: [1.9, 2.4],
           swingDeg: [38, 46],
+          red: 0.45,
         },
         5: {
           screens: 4,
@@ -7263,6 +7280,7 @@ export const BALANCE = {
           frayed: 2,
           periodSec: [1.8, 2.3],
           swingDeg: [40, 46],
+          red: 0.55,
         },
       } as Readonly<
         Record<
@@ -7275,12 +7293,30 @@ export const BALANCE = {
             frayed: number;
             periodSec: readonly [number, number];
             swingDeg: readonly [number, number];
+            /**
+             * The red top (57-minigame-changes.md, section 3.2): the share of
+             * every rope from its anchor down that's red and slips.
+             * TODO(wyatt): 0, 0, [0.35], [0.45], [0.55].
+             */
+            red: number;
           }
         >
       >,
       gravity: 300,
-      /** How close the hiker's hands must pass to a rope's end to grab it. */
+      /** How close the hiker's hands must pass to a rope's end (its knot) to grab it. */
       reach: 13,
+      /**
+       * Grabbing anywhere (57-minigame-changes.md, section 3.1): hands passing
+       * within `grabReach` of any point on a rope grab it, and a grab above
+       * the knot slides the hiker down to it at `slideSpeed` (units a
+       * second), with `rope.join` at `slideRate` as the zip. A red-top grab
+       * holds `slipSec`, then the hiker drops from there.
+       * TODO(wyatt): grab within [8]; slide [150]; zip rate [1.3]; slip [0.3] s.
+       */
+      grabReach: 8,
+      slideSpeed: 150,
+      slideRate: 1.3,
+      slipSec: 0.3,
       ropeLength: [60, 74] as const,
       anchorY: 26,
       /** The ledges' top, where the hiker stands; the start ledge ends at startEdge. */
@@ -8628,6 +8664,15 @@ export const BALANCE = {
       speed: 14,
       foxSpeed: 9,
       elkRadius: 2.5,
+      /**
+       * A fresh start after a catch (57-minigame-changes.md, section 5): the
+       * foxes go back to their corners and wait `grace` seconds; if a fox's
+       * corner is within `startAway` cells along the fence of the next
+       * hiker's start, they start at the bottom middle instead.
+       * TODO(wyatt): grace [2] s; a fox within [6] cells moves the start.
+       */
+      grace: 2,
+      startAway: 6,
     },
 
     /**
@@ -8645,22 +8690,6 @@ export const BALANCE = {
         4: { sec: 85, moves: [16, 22] },
         5: { sec: 95, moves: [22, 40] },
       } as Readonly<Record<MgTier, { sec: number; moves: readonly [number, number] }>>,
-    },
-
-    /** Trail Gauntlet (9.10): quick little games in a row. */
-    trailGauntlet: {
-      tiers: {
-        1: { games: 5, lives: 3, sec: 4 },
-        2: { games: 5, lives: 3, sec: 3.7 },
-        3: { games: 6, lives: 2, sec: 3.4 },
-        4: { games: 6, lives: 2, sec: 3.1 },
-        5: { games: 7, lives: 1, sec: 2.8 },
-      } as Readonly<Record<MgTier, { games: number; lives: number; sec: number }>>,
-      /** Each game is this much quicker than the last. */
-      quicker: 0.95,
-      promptSec: 0.7,
-      resultSec: 0.6,
-      mash: { 1: 10, 2: 11, 3: 12, 4: 13, 5: 14 } as Readonly<Record<MgTier, number>>,
     },
 
     /**

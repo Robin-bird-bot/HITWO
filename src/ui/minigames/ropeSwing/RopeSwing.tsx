@@ -12,6 +12,10 @@
  * the camera follows the hiker across it, a strip under the HUD shows the
  * ropes and the hiker's spot, and holding (Space, a click, or the button on a
  * phone) powers up a jump on the bar beside the hiker; letting go jumps.
+ *
+ * Grab anywhere, red tops (57-minigame-changes.md, section 3): a grab above
+ * the knot slides down to it with a zip; from Tier III the ropes' tops are
+ * red, and grabbing there jerks the rope and drops the hiker (SLIPPED!).
  */
 import { useEffect, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
@@ -27,6 +31,7 @@ import {
   newRopeSwing,
   power,
   press,
+  redShare,
   release,
   result,
   ropeEnd,
@@ -55,7 +60,9 @@ import {
   LEAF_COLORS,
   NEAR_CLIFF,
   POWER_BAR,
+  type BraidPx,
   powerFill,
+  RED_BRAID,
   ROPE_ART,
   STRIP,
   stripX,
@@ -65,13 +72,20 @@ import {
 
 const RW = BALANCE.minigames.ropeSwing;
 
-/** A braided rope's pixels: its shadow, then its light and dark turns. */
-function Braid({ dark, light, shade }: { dark: Px[]; light: Px[]; shade: Px[] }) {
+/** A braided rope's pixels: its shadow, then its light and dark turns; its red top in reds. */
+function Braid({ dark, light, shade, red }: BraidPx & { red: BraidPx }) {
   return (
     <g shapeRendering="crispEdges">
       <path d={pxPath(shade)} fill={BRAID.shade} />
       <path d={pxPath(light)} fill={BRAID.light} />
       <path d={pxPath(dark)} fill={BRAID.dark} />
+      {red.shade.length > 0 && (
+        <>
+          <path d={pxPath(red.shade)} fill={RED_BRAID.shade} />
+          <path d={pxPath(red.light)} fill={RED_BRAID.light} />
+          <path d={pxPath(red.dark)} fill={RED_BRAID.dark} />
+        </>
+      )}
     </g>
   );
 }
@@ -114,6 +128,8 @@ export function RopeSwing({ settings, hikers, seed, onDone, still = false }: Puz
   const stage = game.stage;
   useEffect(() => {
     if (!running) return;
+    // A grab above the knot zips down to it; a red top slips off.
+    if (stage === 'slide' || stage === 'slip') mgSfx('rope.slide', { rate: RW.slideRate });
     if (stage === 'hang') mgSfx('rope.join');
     if (stage === 'fell') mgSfx('crossing.splash');
     if (stage === 'landed') mgSfx('climb.grab');
@@ -153,14 +169,17 @@ export function RopeSwing({ settings, hikers, seed, onDone, still = false }: Puz
   const across = order.filter((id) => game.outcomes[id] === 'across' && id !== who);
   const waiting = order.slice(game.turns.at + 1);
   const leaves = game.wind !== 0 ? [0, 1, 2, 3, 4, 5] : [];
+  const slipping = game.stage === 'slip' || (game.slipped && game.stage === 'flight');
   const word =
     game.stage === 'landed'
       ? 'ACROSS!'
       : game.stage === 'fell'
         ? 'SPLASH!'
-        : game.snapped.length && game.stage === 'flight'
-          ? 'SNAP!'
-          : '';
+        : slipping
+          ? 'SLIPPED!'
+          : game.snapped.length && game.stage === 'flight'
+            ? 'SNAP!'
+            : '';
   // The camera, a whole unit at a time so the pixel art stays crisp.
   const cam = Math.round(game.camX);
   const course = game.course;
@@ -169,8 +188,11 @@ export function RopeSwing({ settings, hikers, seed, onDone, still = false }: Puz
   const farFirst = Math.floor(farCam / LAYER_W);
   const gorgeTiles = Array.from({ length: Math.ceil(course / LAYER_W) }, (_, k) => k * LAYER_W);
   // The one swinging: their raised hand on the logic's point, feet FEET below.
-  const swinger = chunkyByHand(game.x, game.y, SWINGER_SCALE);
-  const armUp = game.stage === 'flight' || game.stage === 'hang' || game.stage === 'fell';
+  // Grabbing a red top, the rope jerks them (still with Reduced Motion).
+  const jerk = game.stage === 'slip' && !reduced ? Math.round(Math.sin(game.stageTime * 70)) : 0;
+  const swinger = chunkyByHand(game.x + jerk, game.y, SWINGER_SCALE);
+  const armUp = game.stage !== 'ledge' && game.stage !== 'landed';
+  const red = redShare(tier);
   const held = game.stage === 'hang' ? game.ropes[game.rope] : undefined;
   const trail =
     held && !reduced
@@ -260,12 +282,18 @@ export function RopeSwing({ settings, hikers, seed, onDone, still = false }: Puz
           />
           {/* The ropes: braided, with a knot at the end (not the one in the hiker's hands). */}
           {game.ropes.map((r, k) => {
+            // The red top's share of the stub left by a snapped rope.
             if (game.snapped.includes(k))
-              return <Braid key={k} {...braid(r.x, RW.anchorY, r.x, RW.anchorY + 12, true)} />;
+              return (
+                <Braid
+                  key={k}
+                  {...braid(r.x, RW.anchorY, r.x, RW.anchorY + 12, true, (red * r.length) / 12)}
+                />
+              );
             const e = ropeEnd(r, game.time);
             return (
               <g key={k}>
-                <Braid {...braid(r.x, RW.anchorY, e.x, e.y, r.frayed)} />
+                <Braid {...braid(r.x, RW.anchorY, e.x, e.y, r.frayed, red)} />
                 {held !== r && (
                   <PixelSprite
                     art={KNOT}

@@ -80,10 +80,19 @@ export const KNOT_COLORS: PixelColors = { a: g(1), b: g(2) };
 export const LEAF: readonly string[] = ['.a.', 'aba', '.a.'];
 export const LEAF_COLORS: PixelColors = { a: g(3), b: g(4) };
 
+/** A braid's pixels: dark and light by turns, and their shadows. */
+export interface BraidPx {
+  dark: Px[];
+  light: Px[];
+  shade: Px[];
+}
+
 /**
  * A braided rope from its anchor to its end, as the mock-ups draw it: a pixel
  * every ~2 units, dark and light by turns, each with a shadow to its right.
- * A frayed rope is dashed (its rules say so).
+ * A frayed rope is dashed (its rules say so). The top `red` share of it, from
+ * the anchor (57-minigame-changes.md, section 3.2), goes in `red` instead,
+ * dashes and all.
  */
 export function braid(
   x0: number,
@@ -91,23 +100,27 @@ export function braid(
   x1: number,
   y1: number,
   frayed = false,
-): { dark: Px[]; light: Px[]; shade: Px[] } {
+  red = 0,
+): BraidPx & { red: BraidPx } {
   const steps = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / 1.9));
-  const dark: Px[] = [];
-  const light: Px[] = [];
-  const shade: Px[] = [];
+  const green: BraidPx = { dark: [], light: [], shade: [] };
+  const top: BraidPx = { dark: [], light: [], shade: [] };
   for (let k = 0; k <= steps; k++) {
     if (frayed && k % 6 >= 4) continue;
     const x = Math.round(x0 + ((x1 - x0) * k) / steps);
     const y = Math.round(y0 + ((y1 - y0) * k) / steps);
-    (k % 2 ? dark : light).push({ x, y });
-    shade.push({ x: x + 1, y });
+    const to = k / steps < red ? top : green;
+    (k % 2 ? to.dark : to.light).push({ x, y });
+    to.shade.push({ x: x + 1, y });
   }
-  return { dark, light, shade };
+  return { ...green, red: top };
 }
 
 /** The braid's colors. */
 export const BRAID = { dark: g(2), light: g(4), shade: g(3) } as const;
+
+/** The red top's colors: the minigames' mistake red, shaded (57, section 3.2). */
+export const RED_BRAID = { dark: '#a8302b', light: '#e05a4e', shade: '#7a1f1f' } as const;
 
 /**
  * The swing's trail (decorative): light dots along the rope's circle behind

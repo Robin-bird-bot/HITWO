@@ -69,13 +69,6 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M3 10h12v4H3zM17 4h4v10h-4zM7 17h12" />
     </>
   ),
-  // A stopwatch with a lightning bolt.
-  trailGauntlet: (
-    <>
-      <circle cx="12" cy="13" r="7" />
-      <path d="M10 2h4M12 9l-2 4h4l-2 4" />
-    </>
-  ),
 
   // A key (Creepy Ranger Station).
   creepyStation: (

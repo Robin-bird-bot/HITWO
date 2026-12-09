@@ -16,6 +16,13 @@
  * - **Turns:** hikers switch every song, in line order, skipping anyone
  *   out. The end: after the longest song, or when everyone's out. Hikers
  *   still in pass.
+ * - **Chirps** (57-minigame-changes.md, section 10): each note chirps as it
+ *   crosses the middle line (`crossed`: the notes past it in this play,
+ *   so a sound plays only when the count goes up; the Field Notebook's
+ *   second play counts again). From Tier III the bird also chirps
+ *   **decoys** between the notes ([1] at III, [2] at IV–V), with no note
+ *   on screen: other birds' calls, or at Tier V real notes (a color in
+ *   play, not the next note's). The second play has the same decoys.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat, seedRng } from '../../engine/rng';
@@ -40,6 +47,23 @@ export interface BirdsongOptions {
 
 export type BirdPhase = 'handoff' | 'listen' | 'answer' | 'after' | 'end';
 
+/**
+ * A decoy chirp: after the song's note `after` (halfway to the next), with
+ * a note's sound (`color`, Tier V) or another bird's (`null`).
+ */
+export interface Decoy {
+  after: number;
+  color: number | null;
+}
+
+/** A chirp in a play: when (seconds into the play), and a song note (`note`, its index) or a decoy. */
+export interface Chirp {
+  at: number;
+  note: number | null;
+  /** The sound: a color's note, or `null` for another bird. */
+  color: number | null;
+}
+
 export interface BirdsongState {
   tier: Tier;
   order: readonly string[];
@@ -47,6 +71,8 @@ export interface BirdsongState {
   mode: SongMode;
   /** This round's song (color indexes), and the longest it gets. */
   song: number[];
+  /** This song's decoys (57, section 10.3), in order. */
+  decoys: Decoy[];
   longest: number;
   /** Rounds played so far (the song's length is round + [2] − 1). */
   round: number;
@@ -72,6 +98,35 @@ export interface BirdsongState {
 const randomSong = (rng: RngState, colors: number, n: number) =>
   Array.from({ length: n }, () => Math.floor(nextFloat(rng) * colors));
 
+/** How many decoys a tier's songs have. */
+export const decoysAt = (tier: Tier): number => BS.decoys[tier];
+
+/**
+ * A song's decoys: the tier's count (at most one in each gap between notes),
+ * in gaps picked at random; from `decoyNotesFrom` each sounds like a color
+ * in play that isn't the next note's.
+ */
+export function makeDecoys(
+  rng: RngState,
+  tier: Tier,
+  song: readonly number[],
+  colors: number,
+): Decoy[] {
+  const gaps = Array.from({ length: Math.max(0, song.length - 1) }, (_, k) => k);
+  const n = Math.min(decoysAt(tier), gaps.length);
+  const picked: number[] = [];
+  for (let k = 0; k < n; k++)
+    picked.push(gaps.splice(Math.floor(nextFloat(rng) * gaps.length), 1)[0]!);
+  return picked
+    .sort((a, b) => a - b)
+    .map((after) => {
+      if (tier < BS.decoyNotesFrom || colors < 2) return { after, color: null };
+      const next = song[after + 1]!;
+      const c = Math.floor(nextFloat(rng) * (colors - 1));
+      return { after, color: c >= next ? c + 1 : c };
+    });
+}
+
 export function newBirdsong(
   options: BirdsongOptions,
   order: readonly string[],
@@ -90,12 +145,14 @@ export function newBirdsong(
         ? 'new'
         : 'grow';
   const slower = options.slower ?? 0;
+  const song = randomSong(rng, colors, BS.firstLength);
   return {
     tier: options.tier,
     order,
     colors,
     mode,
-    song: randomSong(rng, colors, BS.firstLength),
+    song,
+    decoys: makeDecoys(rng, options.tier, song, colors),
     longest: t.longest,
     round: 1,
     at: 0,
@@ -147,6 +204,57 @@ export function notesNow(
   });
 }
 
+/** Seconds into the current play while listening (the pause after a play counts on), or null. */
+export function playTime(s: BirdsongState): number | null {
+  if (s.phase !== 'listen') return null;
+  return (s.time - s.phaseAt) % (playSec(s) + BS.replayPauseSec);
+}
+
+/** When a note crosses the middle line, in seconds into the play. */
+const crossAt = (s: Pick<BirdsongState, 'gap' | 'speed'>, k: number): number =>
+  k * s.gap + (BS.screenW / 2 + BS.noteMargin) / s.speed;
+
+/** Every chirp in a play, in order: each note at the middle line, and each decoy halfway between two. */
+export function chirpsOf(s: BirdsongState): Chirp[] {
+  const notes: Chirp[] = s.song.map((color, k) => ({ at: crossAt(s, k), note: k, color }));
+  const decoys: Chirp[] = s.decoys.map((d) => ({
+    at: crossAt(s, d.after + 0.5),
+    note: null,
+    color: d.color,
+  }));
+  return [...notes, ...decoys].sort((a, b) => a.at - b.at);
+}
+
+/** The notes that have crossed the middle line in this play (0 when not listening). */
+export function crossed(s: BirdsongState): number {
+  const t = playTime(s);
+  if (t === null) return 0;
+  return s.song.filter((_, k) => crossAt(s, k) <= t).length;
+}
+
+/** The chirps so far in this play, notes and decoys (0 when not listening). */
+export function chirped(s: BirdsongState): number {
+  const t = playTime(s);
+  if (t === null) return 0;
+  return chirpsOf(s).filter((c) => c.at <= t).length;
+}
+
+/**
+ * The chirps to play now, given how many had chirped when last asked: the
+ * new ones when the count went up, none when it didn't (or a new play began).
+ */
+export function newChirps(s: BirdsongState, before: number): Chirp[] {
+  const now = chirped(s);
+  return now > before ? chirpsOf(s).slice(before, now) : [];
+}
+
+/** Whether the bird shows its singing frame: [0.25] s from every chirp, real or not. */
+export function singing(s: BirdsongState): boolean {
+  const t = playTime(s);
+  if (t === null) return false;
+  return chirpsOf(s).some((c) => t >= c.at && t - c.at < BS.singSec);
+}
+
 /** The next hiker still in, after `from` (wrapping round); undefined when everyone's out. */
 function nextIn(s: BirdsongState, from: number): number | undefined {
   for (let k = 1; k <= s.order.length; k++) {
@@ -171,6 +279,7 @@ function nextRound(s: BirdsongState): BirdsongState {
     ...s,
     rng,
     song,
+    decoys: makeDecoys(rng, s.tier, song, s.colors),
     round: s.round + 1,
     at: next,
     phase: 'handoff',

@@ -6,11 +6,15 @@
  * The look (50-gallery-mode-fixes-and-new-looks.md, section 10): a fenced
  * meadow in the pines, trampled grass for the roped-off ground, the rope
  * with its stakes, a proper elk and fox, and the mock-ups' chunky hiker.
+ *
+ * After a catch (57-minigame-changes.md, section 5): `READY…` over the next
+ * hiker while the foxes wait.
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { corralBot } from '../../../minigames/corral/bot';
 import {
+  COLS,
   hold,
   newCorral,
   result,
@@ -213,6 +217,22 @@ export function Corral({ settings, hikers, seed, onDone, still = false }: Puzzle
         ))}
         {who && playing(game.turns) && (
           <PixelHiker hiker={byId(who)} x={roperAt.x} y={roperAt.y} scale={ROPER_SCALE} />
+        )}
+        {who && playing(game.turns) && game.grace > 0 && (
+          <text
+            data-corral-ready
+            x={Math.max(X0 + 14, Math.min(X0 + COLS * CELL - 14, X0 + (roper.x + 0.5) * CELL))}
+            y={Math.max(Y0 - 2, roperAt.y - 2)}
+            fontSize={7}
+            textAnchor="middle"
+            fill={g(1)}
+            stroke={g(9)}
+            strokeWidth={2}
+            paintOrder="stroke"
+            fontFamily="var(--font-pixel)"
+          >
+            READY…
+          </text>
         )}
         {game.over && (
           <text

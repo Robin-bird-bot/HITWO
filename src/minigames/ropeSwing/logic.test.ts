@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { seedRng } from '../../engine/rng';
+import { POPUPS } from '../popups';
 import { ropeSwingBot, tryJump } from './bot';
 import {
   arc,
@@ -17,7 +18,9 @@ import {
   ropeCount,
   ropeEnd,
   ropeGap,
+  ropePoint,
   tick,
+  type Rope,
   type RopeSwingState,
 } from './logic';
 
@@ -300,5 +303,153 @@ describe('Rope Swing', () => {
     for (let seed = 1; seed <= 20; seed++)
       hard += result(playBot(newRopeSwing({ tier: 5 }, ['a'], seed), seed)).safe.length;
     expect(hard).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe('57 §3: grab anywhere, red tops', () => {
+  /** A rope hanging still, straight down from x. */
+  const still = (x: number, length = 70): Rope => ({
+    x,
+    length,
+    periodSec: 2,
+    swing: 0,
+    phase: 0,
+    frayed: false,
+  });
+  /** In flight with these ropes, the hands at a spot, moving so. */
+  function flying(
+    tier: 1 | 2 | 3 | 4 | 5,
+    ropes: Rope[],
+    at: { x: number; y: number },
+    v = { vx: 0, vy: 0 },
+  ): RopeSwingState {
+    const s = newRopeSwing({ tier }, ['a'], 1);
+    // Past the hand-off, no wind.
+    const go = tick(s, 2);
+    return { ...go, ropes, stage: 'flight', stageTime: 0, ...at, ...v, wind: 0, gustUntil: 99 };
+  }
+  const run = (s0: RopeSwingState, sec: number, until?: (s: RopeSwingState) => boolean) => {
+    let s = s0;
+    for (let k = 0; k < Math.round(sec * 60) && !(until?.(s) ?? false); k++) s = tick(s, 1 / 60);
+    return s;
+  };
+
+  it('at Tier I, hands passing 6 from a rope’s middle grab it, and the hiker slides down to the knot', () => {
+    const rope = still(200);
+    const mid = ropePoint(rope, 0, 0.5);
+    let s = flying(1, [rope], { x: mid.x - 6, y: mid.y - 10 }, { vx: 0, vy: 40 });
+    s = tick(s, 1 / 60);
+    expect(s.stage).toBe('slide');
+    expect(s.rope).toBe(0);
+    expect(s.grabT).toBeGreaterThan(0.3);
+    expect(s.grabT).toBeLessThan(0.7);
+    // Letting go does nothing while sliding.
+    expect(release(press(s)).stage).toBe('slide');
+    // Down to the knot at the slide's speed.
+    const left = ((1 - s.grabT) * rope.length) / RW.slideSpeed;
+    s = run(s, left + 0.1);
+    expect(s.stage).toBe('hang');
+    const e = ropeEnd(rope, s.time);
+    expect(Math.hypot(e.x - s.x, e.y - s.y)).toBeLessThan(0.01);
+  });
+
+  it('the knot still grabs from its own reach (13)', () => {
+    const rope = still(200);
+    const e = ropeEnd(rope, 0);
+    const s = tick(flying(1, [rope], { x: e.x + 12, y: e.y }), 1 / 60);
+    expect(s.stage).toBe('hang');
+    expect(s.grabT).toBe(1);
+  });
+
+  it('red tops from Tier III only: 0.35, 0.45, 0.55', () => {
+    expect([1, 2, 3, 4, 5].map((t) => RW.tiers[t as 1].red)).toEqual([0, 0, 0.35, 0.45, 0.55]);
+    // At Tier I, a grab near the top slides.
+    const rope = still(200);
+    const top = ropePoint(rope, 0, 0.2);
+    const s = tick(flying(1, [rope], { x: top.x - 6, y: top.y }), 1 / 60);
+    expect(s.stage).toBe('slide');
+  });
+
+  it('at Tier III, a grab at t 0.2 slips and the hiker falls; at t 0.6, slides', () => {
+    const rope = still(200);
+    const high = ropePoint(rope, 0, 0.2);
+    let s = tick(flying(3, [rope], { x: high.x - 5, y: high.y }), 1 / 60);
+    expect(s.stage).toBe('slip');
+    expect(s.grabT).toBeCloseTo(0.2, 1);
+    // It holds a moment, then drops from there with no push.
+    s = run(s, RW.slipSec + 0.02, (x) => x.stage !== 'slip');
+    expect(s.stage).toBe('flight');
+    expect(s.slipped).toBe(true);
+    expect(s.vx).toBe(0);
+    s = run(s, 3, (x) => x.stage === 'fell');
+    expect(s.stage).toBe('fell');
+    expect(s.outcomes).toEqual({ a: 'fell' });
+    const low = ropePoint(rope, 0, 0.6);
+    const ok = tick(flying(3, [rope], { x: low.x - 5, y: low.y }), 1 / 60);
+    expect(ok.stage).toBe('slide');
+  });
+
+  it('a slip that lands back on the start ledge can grab on the next jump', () => {
+    // Coming down onto the start ledge after a red-top slip (a gust pushed them back).
+    const rope = still(200);
+    const at = { x: RW.startEdge - 10, y: RW.ledgeY - FEET - 2 };
+    const s = tick({ ...flying(4, [rope], at, { vx: 0, vy: 120 }), slipped: true }, 1 / 60);
+    expect(s.stage).toBe('ledge');
+    expect(s.slipped).toBe(false);
+  });
+
+  it('a red-top grab can’t then grab another rope on the way down', () => {
+    // The second rope hangs 6 to the right of where the first one's red top drops the hiker.
+    const first = still(200);
+    const second = still(206);
+    const high = ropePoint(first, 0, 0.2);
+    let s = tick(flying(4, [first, second], { x: high.x - 5, y: high.y }), 1 / 60);
+    expect(s.stage).toBe('slip');
+    expect(s.rope).toBe(0);
+    s = run(s, 4, (x) => x.stage === 'fell');
+    expect(s.stage).toBe('fell');
+    expect(s.rope).toBe(0);
+  });
+
+  it('the bot aims below the red: its jumps never slip', () => {
+    for (const tier of [3, 5] as const)
+      for (let seed = 1; seed <= 6; seed++) {
+        let s = newRopeSwing({ tier }, ['a'], seed);
+        const mem = {};
+        const rng = seedRng(seed);
+        let slips = 0;
+        for (let k = 0; k < 60 * 60 && !s.over; k++) {
+          const move = ropeSwingBot(s, mem, rng);
+          if (move === 'down') s = press(s);
+          if (move === 'up') s = release(s);
+          const was = s.stage;
+          s = tick(s, 1 / 60);
+          if (s.stage === 'slip' && was !== 'slip') slips++;
+        }
+        expect(slips, `tier ${tier} seed ${seed}`).toBe(0);
+      }
+  });
+
+  it('the pop-up: grab anywhere at Tiers I–II; don’t grab the red from Tier III', () => {
+    const lines = (tier: number) =>
+      POPUPS.ropeSwing!.rules({ tier }).map((r) => [
+        r.text.map((p) => p.text).join(''),
+        r.when ?? '',
+      ]);
+    for (const tier of [1, 2])
+      expect(lines(tier)).toContainEqual([
+        'Grab a rope anywhere and you slide down to the knot.',
+        'TIERS I AND II',
+      ]);
+    for (const tier of [3, 4, 5]) {
+      expect(lines(tier)).toContainEqual([
+        'Don’t grab the red: you’ll slip and fall.',
+        'TIER III AND UP',
+      ]);
+      expect(lines(tier).some(([t]) => t!.includes('anywhere'))).toBe(false);
+    }
+    // The red part is the red phrase.
+    const red = POPUPS.ropeSwing!.rules({ tier: 3 })[0]!.text.find((p) => p.red);
+    expect(red?.text).toBe('Don’t grab the red:');
   });
 });

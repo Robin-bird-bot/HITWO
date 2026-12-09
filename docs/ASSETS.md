@@ -216,7 +216,7 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
   - `hailstorm/`: `background.png` (storm clouds, snowy pines, the snowfield and the hiker's shadow) and `hail-big.png`, `hail-medium.png` and `hail-small.png` (at the logic's radii).
   The moving pieces (ledges, ropes, the elk and fox, snowballs, the crosshair, sparks and streaks) are pixels in code, in each game's own folder.
 - **Trail Gauntlet's, Incoming Bike!'s and Coastal Cliff's new looks** (`50-gallery-mode-fixes-and-new-looks.md`, section 10), drawn by `tools/art/dec6/layers_games3.py` from the mock-ups' scenes (`layers.py` renders them too), at 1 pixel a scene unit in the greens:
-  - `trail-gauntlet/`: `forest` (320 × 240, the trail without its moving pieces), `banner` (the ribbon, 129 × 36), `log-0` to `-3` (the rolling log, 63 × 15), `panel-done`, `-now` and `-next` (the games' row, 20 × 14), and the other games' props: `compass` (71 × 71), `bush` (30 × 22), `rope` (60 × 100) and `branch` (52 × 12).
+  - `trail-gauntlet/`: removed with the game on Dec 8 (`57-minigame-changes.md`, section 11); `layers_games3.py` can still draw it.
   - `incoming-bike/`: `trail` (320 × 240, hills and the trail to the far point; the pines, bikers and hiker are drawn in code).
   - `coastal-cliff/`: `coast` (640 × 200, sky, sea and sea stacks, panned at half the camera's speed), `cliff` (916 × 89, the cliff top the world's width), `rock` (19 × 10) and `gauge` (the speed gauge's frame, 12 × 70; its 10 segments are drawn in code). The mock-up's far cliff is left out: the game has one cliff.
 
@@ -250,6 +250,13 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 ## Dec 8: the stations' pixel art
 
 - **The ranger stations' sprites** (`public/assets/minigames/station/`, `57-minigame-changes.md`, section 2): `station-sprites.png` (200 × 36, one sheet in the GPS greens, 1 pixel a scene unit, a cell 8 × 8) and `station-sprites.json` (each sprite's `x`, `y`, `w`, `h` on the sheet), drawn by `docs/mockups/dec8/tools/station_sprites.py` (`station-sprites-preview.png` shows them at 6×). The furniture in 3/4 view (`locker`, `barrel`, `crate`, `footlocker`, and the 2-cell `desk`, `shelf`, `cot`), each with a `.torn` version; the boards (`floor.a`, `floor.b`), `floor.grime`, `floor.dust` and `floor.hole`; the walls (`wall`, `wall.face`, `wall.claw`, `wall.window` and `.broken`, `wall.map` and `.crooked`); `rug` and `rug.torn` (3 × 2 cells), `runner` (2 × 1); and what lies about (`papers`, `paws`, `splinters`, `chair`, `chair.over`, `lantern`, `lantern.over`, `claws`, `cobweb`, `books`, `stuffing`). Both stations use them: Abandoned torn up by the bears, Bountiful dusty. `src/minigames/station/art.ts` places them and `src/ui/minigames/station/stationSprites.ts` bakes the floor layer; until the sheet loads, the stations draw their old flat look. A real heavy bear step on boards is still needed (`station.bearStep` plays `foot.pawHard`'s files lower and louder for now).
+
+## Dec 8: Birdsong's chirps
+
+- **The notes and decoys** (`public/assets/audio/sfx/`, `57-minigame-changes.md`, section 10.2), Wyatt's own recordings of birds:
+  - `mg-note1`…`8` (`.ogg`, `.mp3`): one clear whistle from his third recording (at 15.65 s), pitched to a G major pentatonic ladder, lowest to highest (orange, blue, yellow, purple, red, teal, pink, white), about 0.24 s each. They replace the made-in-code `mg-note1`–`6`; `mg.note7` and `mg.note8` are new.
+  - `mg-birdDecoy-1`…`5`: other birds' calls (warbles and buzzy calls) from his other two recordings, for `mg.birdDecoy`.
+  - Cut by `make_chirps.py` (with `find_chirps.py`, which finds single chirps in a recording), in the Dec 8 update's `mockups/tools/`. The recordings themselves aren't in the repo.
 
 ## Still missing
 

@@ -79,7 +79,6 @@ import {
   HIKER_DICE_POPUP,
   LOGJAM_POPUP,
   RACCOON_CARDS_POPUP,
-  TRAIL_GAUNTLET_POPUP,
 } from './dec5';
 import { LEAF_RAKER_POPUP, LEAF_SEARCH_POPUP, PILE_JUMP_POPUP } from './dec6evening';
 
@@ -95,7 +94,6 @@ export const POPUPS: Readonly<Record<string, GamePopup>> = {
   hailstorm: HAILSTORM_POPUP,
   corral: CORRAL_POPUP,
   logjam: LOGJAM_POPUP,
-  trailGauntlet: TRAIL_GAUNTLET_POPUP,
   hikerDice: HIKER_DICE_POPUP,
   leafSearch: LEAF_SEARCH_POPUP,
   pileJump: PILE_JUMP_POPUP,

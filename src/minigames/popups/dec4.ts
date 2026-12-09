@@ -372,7 +372,13 @@ export const ROPE_SWING_POPUP: GamePopup = {
     ),
   rules: (s) => {
     const t = RWS.tiers[tierIn(s)];
+    // 57-minigame-changes.md, section 3.3 (56-game-text.md, Part E): grab anywhere, red tops.
+    const red = TIERS.find((k) => RWS.tiers[k].red > 0);
+    const noRed = red === 3 ? 'TIERS I AND II' : red === 2 ? 'TIER I' : undefined;
     return rulesOf(
+      t.red > 0
+        ? line('**Don’t grab the red:** you’ll slip and fall.', fromTier(red ?? 3))
+        : line('Grab a rope anywhere and you slide down to the knot.', noRed),
       t.arc === 'all' && line('Dots show where you’ll fly if you jump now.', 'TIER I'),
       t.arc === 'first' && line('Dots show your first jump only.', 'TIER II'),
       t.wind > 0 && line('Wind gusts push you. Watch the leaves.', fromTier(3)),

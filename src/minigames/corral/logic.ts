@@ -12,6 +12,12 @@
  * - **From Tier III** a fox runs the fence; it catches a hiker on the fence.
  * - **Rope off [55–75%] of the meadow** and everyone not caught passes;
  *   everyone caught, everyone fails.
+ * - **A fresh start after a catch** (57-minigame-changes.md, section 5): the
+ *   foxes go back to their corners and wait [2] s (`grace`) while the next
+ *   hiker gets ready; the elk keeps going where it is. The next hiker starts
+ *   where the last one's rope began, unless a fox's corner is within [6]
+ *   cells of it along the fence: then at the bottom middle (or the fence
+ *   cell farthest from both foxes, if that's roped off).
  *
  * Pure and seeded.
  */
@@ -64,6 +70,8 @@ export interface CorralState {
   stepT: number;
   elk: { x: number; y: number; vx: number; vy: number };
   foxes: Fox[];
+  /** Seconds (of play) before the foxes move again, after a catch. */
+  grace: number;
   claimed: number;
   interior: number;
   caught: string[];
@@ -93,6 +101,86 @@ function countFence(cells: Uint8Array): number {
   return n;
 }
 
+/** Where each fox starts: the top corners, the first heading right, the second down. */
+export const FOX_STARTS: readonly Fox[] = [
+  { x: 0, y: 0, dir: 1, t: 0 },
+  { x: COLS - 1, y: 0, dir: 2, t: 0 },
+];
+
+/**
+ * Steps along the fence (its cells next to open meadow, four ways, as the
+ * hiker and foxes walk it) from a cell to every other; -1 where the fence
+ * doesn't reach.
+ */
+export function fenceSteps(cells: Uint8Array, from: { x: number; y: number }): Int32Array {
+  const dist = new Int32Array(COLS * ROWS).fill(-1);
+  if (!onEdge(cells, from.x, from.y)) return dist;
+  dist[at(from.x, from.y)] = 0;
+  const q = [at(from.x, from.y)];
+  for (let i = 0; i < q.length; i++) {
+    const k = q[i]!;
+    const x = k % COLS;
+    const y = Math.floor(k / COLS);
+    for (const [dx, dy] of DIRS) {
+      const nk = at(x + dx, y + dy);
+      if (onEdge(cells, x + dx, y + dy) && dist[nk] === -1) {
+        dist[nk] = dist[k]! + 1;
+        q.push(nk);
+      }
+    }
+  }
+  return dist;
+}
+
+/** A fox back at its corner (or the fence cell nearest it, if the corner is roped off). */
+function foxHome(cells: Uint8Array, k: number): Fox {
+  const home = FOX_STARTS[k % FOX_STARTS.length]!;
+  if (onEdge(cells, home.x, home.y)) return { ...home };
+  let best = { x: home.x, y: home.y };
+  let bestD = Infinity;
+  for (let y = 0; y < ROWS; y++)
+    for (let x = 0; x < COLS; x++) {
+      const d = Math.abs(x - home.x) + Math.abs(y - home.y);
+      if (d < bestD && onEdge(cells, x, y)) {
+        bestD = d;
+        best = { x, y };
+      }
+    }
+  return { ...home, ...best };
+}
+
+/**
+ * Where the next hiker starts: `spot`, unless a fox is within `startAway`
+ * steps of it along the fence; then the bottom middle, or the fence cell
+ * farthest from every fox if that's roped off.
+ */
+export function startAwayFrom(
+  cells: Uint8Array,
+  spot: { x: number; y: number },
+  foxes: readonly { x: number; y: number }[],
+): { x: number; y: number } {
+  if (!foxes.length) return spot;
+  const steps = foxes.map((f) => fenceSteps(cells, f));
+  const near = (x: number, y: number) =>
+    steps.some((d) => d[at(x, y)]! >= 0 && d[at(x, y)]! <= CR.startAway);
+  if (!near(spot.x, spot.y)) return spot;
+  const bottom = { x: Math.floor(COLS / 2), y: ROWS - 1 };
+  if (onEdge(cells, bottom.x, bottom.y) && !near(bottom.x, bottom.y)) return bottom;
+  let best = spot;
+  let bestD = -1;
+  for (let y = 0; y < ROWS; y++)
+    for (let x = 0; x < COLS; x++) {
+      if (!onEdge(cells, x, y)) continue;
+      // Unreachable along the fence counts as far.
+      const d = Math.min(...steps.map((s) => (s[at(x, y)]! < 0 ? COLS * ROWS : s[at(x, y)]!)));
+      if (d > bestD) {
+        bestD = d;
+        best = { x, y };
+      }
+    }
+  return best;
+}
+
 export function newCorral(
   options: { tier: Tier },
   order: readonly string[],
@@ -114,12 +202,8 @@ export function newCorral(
     held: null,
     stepT: 0,
     elk: { x: COLS / 2, y: ROWS / 2 - 4, vx: Math.cos(a) * t.elk, vy: Math.sin(a) * t.elk },
-    foxes: Array.from({ length: t.foxes }, (_, k) => ({
-      x: k ? COLS - 1 : 0,
-      y: 0,
-      dir: (k ? 2 : 1) as Dir,
-      t: 0,
-    })),
+    foxes: Array.from({ length: t.foxes }, (_, k) => ({ ...FOX_STARTS[k % FOX_STARTS.length]! })),
+    grace: 0,
     claimed: 0,
     interior: (COLS - 2) * (ROWS - 2),
     caught: [],
@@ -170,13 +254,18 @@ function caughtNow(s: CorralState): CorralState {
   const cells = new Uint8Array(s.cells);
   for (const k of s.rope) cells[k] = OPEN;
   const turns = endTurn(s.turns, false);
+  // A fresh start: the foxes back at their corners, waiting; the next hiker
+  // where the rope began, unless a fox is close along the fence.
+  const foxes = s.foxes.map((_, k) => foxHome(cells, k));
   const base = {
     ...s,
     cells,
     rope: [],
-    hiker: s.ropeFrom ?? s.hiker,
+    hiker: startAwayFrom(cells, s.ropeFrom ?? s.hiker, foxes),
     ropeFrom: null,
     held: null,
+    foxes,
+    grace: CR.grace,
     turns,
     caught: [...s.caught, id],
     snapAt: s.time,
@@ -255,7 +344,8 @@ export function tick(s0: CorralState, dt: number): CorralState {
       if (inside(cx, cy) && s.cells[at(cx, cy)] === ROPE && dx * dx + dy * dy <= r * r)
         return caughtNow(s);
     }
-  // Foxes run the fence.
+  // Foxes run the fence (not while the next hiker gets ready).
+  if (s.grace > 0) return { ...s, grace: Math.max(0, s.grace - dt) };
   const foxes = s.foxes.map((f0) => {
     let f = { ...f0, t: f0.t + dt };
     while (f.t >= 1 / CR.foxSpeed) {

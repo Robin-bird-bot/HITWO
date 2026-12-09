@@ -724,3 +724,77 @@ describe('Mindy’s, Wywee’s and Graduate Mom’s Skill Trails (save v54 → v
     expect(run(loaded.state, END).phase).toBe('afternoon');
   });
 });
+
+describe('Trail Gauntlet goes (save v55 → v56, 57-minigame-changes.md, section 12)', () => {
+  it('a save with it on a tile, open, in the pool and on the Infoboard loads without it', () => {
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(56);
+    const game = createGame({
+      seed: 4,
+      hikers: ['finn', 'mom'].map((id) => fixtureHiker(id)),
+      startingResources: false,
+    });
+    const tiles = Object.values(game.section.tiles).filter((t) => t.revealedCard);
+    expect(tiles.length).toBeGreaterThan(1);
+    const [gone, kept] = [tiles[0]!, tiles[1]!];
+    const keptCard = structuredClone(kept.revealedCard);
+    const raw = JSON.parse(serialize(game));
+    // As a v55 save from before it went.
+    raw.saveVersion = 55;
+    raw.section.tiles[gone.id].revealedCard = { cardId: 'trail-gauntlet', tier: 3, scale: 1 };
+    raw.section.tiles[gone.id].guess = ['trail-gauntlet', 'corral', 'logjam'];
+    raw.section.tiles[gone.id].scan = { has: true, kind: 'challenge', tier: 3, nose: true };
+    raw.section.tiles[kept.id].guess = [kept.revealedCard!.cardId, 'trail-gauntlet', 'corral'];
+    raw.section.pool = [...(raw.section.pool ?? []), 'trail-gauntlet'];
+    raw.section.infoboard = {
+      faceUp: ['trail-gauntlet', ...raw.section.pool.slice(0, 1)],
+      found: [],
+    };
+    raw.lastPool = ['trail-gauntlet', 'corral'];
+    raw.challenge = {
+      cardId: 'trail-gauntlet',
+      tileId: gone.id,
+      tier: 3,
+      scale: 1,
+      hikerIds: ['finn'],
+      rolls: {},
+    };
+    raw.log.push({
+      id: 999,
+      day: 1,
+      phase: 'morning',
+      kind: 'challengeChosen',
+      cardId: 'trail-gauntlet',
+      over: 'corral',
+    });
+    const loaded = deserialize(JSON.stringify(raw));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    const s = loaded.state;
+    expect(s.saveVersion).toBe(SAVE_VERSION);
+    // The tile draws again on landing; the others keep theirs.
+    expect(s.section.tiles[gone.id]!.revealedCard).toBeUndefined();
+    expect(s.section.tiles[kept.id]!.revealedCard).toEqual(keptCard);
+    // What Binoculars and scouting said of the gone card goes too; a safe mark stays.
+    expect(s.section.tiles[gone.id]!.guess).toBeUndefined();
+    expect(s.section.tiles[gone.id]!.scan).toEqual({ has: true, nose: true });
+    expect(s.section.tiles[kept.id]!.guess).toEqual([keptCard!.cardId, 'corral']);
+    expect(s.challenge).toBeUndefined();
+    expect(s.section.pool).not.toContain('trail-gauntlet');
+    expect(s.section.pool).toEqual(game.section.pool);
+    expect(s.section.infoboard?.faceUp).toEqual(game.section.pool?.slice(0, 1));
+    expect(s.lastPool).toEqual(['corral']);
+    // Words only in the log: its name stays there.
+    const { log, ...rest } = s;
+    expect(JSON.stringify(rest)).not.toContain('trail-gauntlet');
+    expect(log.at(-1)).toMatchObject({ cardId: 'trail-gauntlet' });
+    expect(run(s, END).phase).toBe('afternoon');
+  });
+
+  it('a v55 save without it loads unchanged, and keeps playing', () => {
+    const raw = { ...JSON.parse(serialize(fixtureGame())), saveVersion: 55 };
+    const loaded = deserialize(JSON.stringify(raw));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.saveVersion).toBe(SAVE_VERSION);
+    expect({ ...loaded.state, saveVersion: 55 }).toEqual(raw);
+    expect(run(loaded.state, END).phase).toBe('afternoon');
+  });
+});

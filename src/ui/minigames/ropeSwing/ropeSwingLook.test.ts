@@ -86,6 +86,18 @@ describe('Rope Swing’s new look (50, section 10)', () => {
     expect(frayed.shade.length).toBeLessThan(whole.shade.length * 0.75);
   });
 
+  it('a red top (57 §3.2): the top share in reds, the rest green; a frayed one’s dashes red there too', () => {
+    const b = braid(100, 26, 100, 96, false, 0.35);
+    const reds = [...b.red.dark, ...b.red.light];
+    expect(reds.length).toBeGreaterThan(5);
+    for (const p of reds) expect(p.y).toBeLessThanOrEqual(26 + 70 * 0.35 + 1);
+    for (const p of [...b.dark, ...b.light]) expect(p.y).toBeGreaterThanOrEqual(26 + 70 * 0.35 - 1);
+    expect(braid(100, 26, 100, 96).red.shade).toEqual([]);
+    const frayed = braid(100, 26, 100, 96, true, 0.35);
+    expect(frayed.red.shade.length).toBeGreaterThan(0);
+    expect(frayed.red.shade.length).toBeLessThan(b.red.shade.length);
+  });
+
   it('the swing’s trail follows the rope’s circle, behind the way it swings', () => {
     expect(swingTrail(100, 26, 60, 0.3, 0)).toEqual([]);
     const forward = swingTrail(100, 26, 60, 0.3, 50);

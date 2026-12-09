@@ -7,16 +7,25 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { seedRng } from '../../engine/rng';
+import { hookSound } from '../../ui/minigames/sound';
+import { POPUPS } from '../popups';
 import { birdsongBot } from './bot';
 import {
+  chirped,
+  chirpsOf,
+  crossed,
+  decoysAt,
   listenSec,
+  newChirps,
   newBirdsong,
   notesNow,
   pick,
   result,
   singer,
+  singing,
   tick,
   type BirdsongState,
+  type Chirp,
 } from './logic';
 
 const BS = BALANCE.minigames.birdsong;
@@ -148,5 +157,167 @@ describe('the demo bot', () => {
       }
     }
     expect(right / all).toBeGreaterThan(0.8);
+  });
+});
+
+describe('chirps, the extra-notes fix and decoys (57 §10)', () => {
+  /**
+   * Plays a whole game's sounds the way the screen does (a chirp only when
+   * the count goes up), singing every song back right; what sounded while
+   * listening, and while answering.
+   */
+  function sounds(s0: BirdsongState) {
+    let s = s0;
+    let heard = 0;
+    const listen: Chirp[][] = [];
+    let during: Chirp[] = [];
+    let answering = 0;
+    for (let k = 0; k < 60 * 600 && !s.over; k++) {
+      const was = s.phase;
+      s = tick(s, DT);
+      const fresh = newChirps(s, heard);
+      heard = chirped(s);
+      if (s.phase === 'listen') during.push(...fresh);
+      else answering += fresh.length;
+      if (was === 'listen' && s.phase !== 'listen') {
+        listen.push(during);
+        during = [];
+      }
+      if (s.phase === 'answer') for (const c of s.song) s = pick(s, c);
+    }
+    return { listen, answering };
+  }
+
+  it('a listen phase plays exactly the song’s notes (twice with the notebook), none after', () => {
+    for (const twice of [false, true])
+      for (const tier of [1, 3, 5] as const) {
+        const s = newBirdsong({ tier, twice }, ['a'], 4);
+        // Each listen: the notes in order, once (or twice), and the song's decoys each play.
+        let k = 0;
+        let game = s;
+        const { listen, answering } = sounds(s);
+        expect(answering).toBe(0);
+        expect(listen.length).toBeGreaterThan(1);
+        for (const heard of listen) {
+          // Re-run to the same round to compare with its song.
+          game = toAnswer(game);
+          const notes = heard.filter((c) => c.note !== null);
+          expect(notes.map((c) => c.color)).toEqual(
+            twice ? [...game.song, ...game.song] : game.song,
+          );
+          expect(heard.length - notes.length).toBe(game.decoys.length * (twice ? 2 : 1));
+          for (const c of game.song) game = pick(game, c);
+          for (let i = 0; i < 60 * 5 && game.phase === 'after'; i++) game = tick(game, DT);
+          k++;
+        }
+        expect(k).toBe(listen.length);
+      }
+  });
+
+  it('crossed counts the notes past the middle in this play, from 0 again on the second', () => {
+    let s = newBirdsong({ tier: 2, twice: true }, ['a'], 2);
+    for (let k = 0; k < 600 && s.phase !== 'listen'; k++) s = tick(s, DT);
+    const seen: number[] = [];
+    for (let k = 0; k < 60 * 30 && s.phase === 'listen'; k++) {
+      seen.push(crossed(s));
+      s = tick(s, DT);
+    }
+    // Up to the song's length, back to 0 for the second play, up again.
+    const n = s.song.length;
+    const drops = seen.filter((c, k) => k > 0 && c < seen[k - 1]!);
+    expect(drops).toEqual([0]);
+    expect(Math.max(...seen)).toBe(n);
+    expect(crossed(s)).toBe(0);
+  });
+
+  it('hookSound(note, 8) is mg.note8; 9 clamps to 8', () => {
+    expect(hookSound('note', 8)).toEqual({ id: 'mg.note8' });
+    expect(hookSound('note', 7)).toEqual({ id: 'mg.note7' });
+    expect(hookSound('note', 9)).toEqual({ id: 'mg.note8' });
+  });
+
+  it('decoys by tier: none at I–II, 1 at III, 2 at IV–V; never before the first note or after the last', () => {
+    expect([1, 2, 3, 4, 5].map((t) => decoysAt(t as 1))).toEqual([0, 0, 1, 2, 2]);
+    for (const tier of [1, 2, 3, 4, 5] as const)
+      for (let seed = 1; seed <= 30; seed++) {
+        let s = newBirdsong({ tier }, ['a', 'b'], seed);
+        for (let round = 0; round < 4 && !s.over; round++) {
+          const gaps = s.song.length - 1;
+          expect(s.decoys).toHaveLength(Math.min(decoysAt(tier), gaps));
+          // At most one in a gap, halfway between two notes.
+          const after = s.decoys.map((d) => d.after);
+          expect(new Set(after).size).toBe(after.length);
+          const chirps = chirpsOf(s);
+          expect(chirps[0]!.note).toBe(0);
+          expect(chirps.at(-1)!.note).toBe(s.song.length - 1);
+          for (const d of s.decoys) {
+            expect(d.after).toBeGreaterThanOrEqual(0);
+            expect(d.after).toBeLessThan(gaps);
+          }
+          s = singRight(s);
+        }
+      }
+  });
+
+  it('Tier III–IV decoys are other birds; Tier V’s sound like notes in play, not the next one', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      for (const tier of [3, 4] as const)
+        for (const d of newBirdsong({ tier }, ['a'], seed).decoys) expect(d.color).toBeNull();
+      let s = newBirdsong({ tier: 5 }, ['a'], seed);
+      for (let round = 0; round < 3 && !s.over; round++) {
+        for (const d of s.decoys) {
+          expect(d.color).not.toBeNull();
+          expect(d.color!).toBeGreaterThanOrEqual(0);
+          expect(d.color!).toBeLessThan(s.colors);
+          expect(d.color).not.toBe(s.song[d.after + 1]);
+        }
+        s = singRight(s);
+      }
+    }
+  });
+
+  it('the bird sings on every chirp, real or not, and only then', () => {
+    let s = newBirdsong({ tier: 4 }, ['a'], 6);
+    s = singRight(singRight(s));
+    expect(s.decoys.length).toBeGreaterThan(0);
+    for (let k = 0; k < 600 && s.phase !== 'listen'; k++) s = tick(s, DT);
+    const start = s.time;
+    const chirps = chirpsOf(s);
+    let sang = 0;
+    let quiet = 0;
+    for (let k = 0; k < 60 * 30 && s.phase === 'listen'; k++) {
+      const t = s.time - start;
+      const near = chirps.some((c) => t >= c.at && t - c.at < BS.singSec);
+      expect(singing(s)).toBe(near);
+      if (near) sang++;
+      else quiet++;
+      s = tick(s, DT);
+    }
+    expect(sang).toBeGreaterThan(0);
+    expect(quiet).toBeGreaterThan(0);
+    // Each decoy is halfway between two notes' crossings.
+    for (const c of chirps.filter((x) => x.note === null)) {
+      const i = chirps.indexOf(c);
+      expect(c.at).toBeCloseTo((chirps[i - 1]!.at + chirps[i + 1]!.at) / 2);
+    }
+  });
+
+  it('the pop-up: other birds at Tiers III–IV, extra notes at Tier V, none below', () => {
+    const lines = (tier: number) =>
+      POPUPS.birdsong!.rules({ tier }).map((r) => [
+        r.text.map((p) => p.text).join(''),
+        r.when ?? '',
+      ]);
+    for (const tier of [1, 2])
+      expect(lines(tier).some(([t]) => t!.includes('remember'))).toBe(false);
+    for (const tier of [3, 4])
+      expect(lines(tier)).toContainEqual([
+        'Other birds chirp too. Only remember the notes you see.',
+        'TIERS III AND IV',
+      ]);
+    expect(lines(5)).toContainEqual([
+      'The bird sings extra notes that don’t show. Only remember the notes you see.',
+      'TIER V AND UP',
+    ]);
   });
 });
