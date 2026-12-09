@@ -1,13 +1,14 @@
 /**
  * Berry Patch's demo bot (53-dec-7-fixes-games-and-dodge-weather.md,
- * section 13): it heads for the nearest berry by the shortest way that keeps
+ * section 13): it heads for the nearest berry of its own color (Dec 8,
+ * 57-minigame-changes.md, section 4.5) by the shortest way that keeps
  * clear of the bears, picks up honey pots near its way, drops one when a
  * bear comes close, and hides in tall grass when a bear's close and it has
  * no honey.
  */
-import { playing } from '../quick/turns';
+import { current, playing } from '../quick/turns';
 import { DIRS, distances, keyOf, step, type Maze } from './mazes';
-import { posOf, type BerryPatchState, type Dir } from './logic';
+import { hidden, posOf, type BerryPatchState, type Dir } from './logic';
 
 /** What the bot does: hold a way, let go (stop at the next tile), or drop the honey. */
 export type BerryMove = Dir | 'stop' | 'drop';
@@ -69,17 +70,20 @@ export function berryPatchBot(s: BerryPatchState): BerryMove | null {
   const steps = threats.map((t) => (dist[t]! < 0 ? Infinity : dist[t]!));
   const nearest = Math.min(Infinity, ...steps);
   const danger = new Set<number>();
-  for (const t of threats) {
-    const around = distances(m, t);
+  const fromBears = threats.map((t) => distances(m, t));
+  for (const around of fromBears) {
     around.forEach((d, k) => {
       if (d >= 0 && d <= KEEP_CLEAR) danger.add(k);
     });
   }
   // A bear close: drop the honey where it'll smell it.
   if (s.carrying >= 0 && nearest <= CLOSE) return 'drop';
-  // Hidden in the grass: wait while a bear's about, unless one is about to bump into us.
+  // In the grass: wait while a bear's about, unless one is about to bump into us before
+  // we're hidden. Hidden, a bear walks right past (57 section 4.3): stay put while it's on us.
   const inGrass = m.ground[from] === 'grass';
-  if (inGrass && nearest > 1 && nearest <= WAIT_NEAR && s.still < WAIT_MOST) return 'stop';
+  const hid = hidden(s);
+  if (hid && nearest <= 1) return 'stop';
+  if (inGrass && (hid || nearest > 1) && nearest <= WAIT_NEAR && s.still < WAIT_MOST) return 'stop';
   const avoid = (k: number) => danger.has(k) && k !== from;
   // A bear close and no honey: run for tall grass nearby.
   if (nearest <= CLOSE && s.carrying < 0) {
@@ -94,8 +98,21 @@ export function berryPatchBot(s: BerryPatchState): BerryMove | null {
   }
   const potNear = (k: number) =>
     s.carrying < 0 && s.honey.has(k) && dist[k]! >= 0 && dist[k]! <= POT_NEAR;
-  const wanted = (k: number) => potNear(k) || s.berries.has(k);
-  const way = firstStep(m, from, wanted, avoid) ?? firstStep(m, from, wanted, () => false);
+  const who = current(s.turns);
+  const wanted = (k: number) => potNear(k) || (s.berries.has(k) && s.owner.get(k) === who);
+  const safe = firstStep(m, from, wanted, avoid);
+  if (safe !== null) return safe === 'here' ? null : safe;
+  // No safe way with a bear close: run the way that's furthest from the bears.
+  if (nearest <= CLOSE) {
+    const away = (n: number) => Math.min(...fromBears.map((d) => (d[n]! < 0 ? Infinity : d[n]!)));
+    let best: Dir | null = null;
+    for (let d = 0; d < 4; d++) {
+      const n = step(m, from, d);
+      if (n >= 0 && (best === null || away(n) > away(step(m, from, best)))) best = d as Dir;
+    }
+    if (best !== null) return best;
+  }
+  const way = firstStep(m, from, wanted, () => false);
   if (way === null || way === 'here') return null;
   return way;
 }
