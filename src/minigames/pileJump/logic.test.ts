@@ -401,6 +401,53 @@ describe('Pile Jump and Cliff Dive, Dec 7 (53, section 14)', () => {
   });
 });
 
+describe('the same cliff, new birds (57 §7)', () => {
+  /** Each hiker's course as their jump starts. */
+  function coursesOf(s0: PileJumpState) {
+    let s = s0;
+    const seen = [s.course];
+    let at = s.turns.at;
+    // Let every hiker fall straight down; the birds and branches don't matter here.
+    for (let k = 0; k < 400 / DT && !s.over; k++) {
+      s = tick(s, DT);
+      if (s.turns.at !== at && !s.over) {
+        at = s.turns.at;
+        seen.push(s.course);
+      }
+    }
+    return seen;
+  }
+
+  it('each turn’s birds differ from the last turn’s (same seed), and every turn still leaves a way down', () => {
+    for (const tier of TIERS)
+      for (const skin of ['pile', 'cliffDive'] as const)
+        for (let seed = 1; seed <= 4; seed++) {
+          const courses = coursesOf(newPileJump({ tier, skin }, THREE, seed));
+          expect(courses).toHaveLength(THREE.length);
+          for (let k = 1; k < courses.length; k++) {
+            const [a, b] = [courses[k - 1]!, courses[k]!];
+            if (a.birds.length) expect(b.birds, `tier ${tier} seed ${seed}`).not.toEqual(a.birds);
+            // The same cliff: branches, target and gusts stay; the tier's kinds and count of birds
+            // (a bird with no place that leaves a way down isn't put in, as before).
+            expect(b.obstacles).toEqual(a.obstacles);
+            expect([b.targetX, b.target, b.gusts]).toEqual([a.targetX, a.target, a.gusts]);
+            expect(b.birdCount).toBe(a.birdCount);
+            expect(b.birds.length).toBeLessThanOrEqual(b.birdCount);
+            expect(b.birds.length).toBeGreaterThanOrEqual(Math.min(1, b.birdCount));
+            for (const x of b.birds) expect(birdKinds(tier)).toContain(x.kind);
+            const blocks = [...b.obstacles.map(branchBlock), ...b.birds.map(birdSweep)];
+            expect(wayDown(b, blocks), `tier ${tier} seed ${seed}`).toBe(true);
+          }
+        }
+  });
+
+  it('is seeded: the same seed, the same birds every turn', () => {
+    const a = coursesOf(newPileJump({ tier: 4 }, THREE, 5)).map((c) => c.birds);
+    const b = coursesOf(newPileJump({ tier: 4 }, THREE, 5)).map((c) => c.birds);
+    expect(a).toEqual(b);
+  });
+});
+
 describe('the camera (53, section 14, after the review)', () => {
   it('keeps the hiker lower in the view at faster falls, so more of what’s coming shows', () => {
     expect(cameraAbove(PJ.tiers[1].fall)).toBe(PJ.camera.above);

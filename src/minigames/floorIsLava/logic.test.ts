@@ -350,7 +350,7 @@ describe('Floor Is Lava, Dec 6 evening: rocks to throw, and things to throw them
     expect(s.foes).toHaveLength(0);
   });
 
-  it('bats by tier, with the tier’s health, at set heights up the climb, the same for every hiker', () => {
+  it('bats by tier, with the tier’s health, at set heights up the climb (the same for the next hiker after a fail)', () => {
     for (const tier of [2, 3, 4, 5] as const) {
       const s = newFloorIsLava({ tier }, ['a', 'b'], 7);
       expect(s.foes.filter((f) => f.kind === 'bat')).toHaveLength(FO.tiers[tier].bats);
@@ -537,5 +537,50 @@ describe('Floor Is Lava, after review (52, section 6)', () => {
     const s = climbing(2, 1);
     const t = throwToward(s, null);
     expect(t.aim.y).toBeCloseTo(handOf(s).y - TH.range * TH.noAim);
+  });
+});
+
+describe('Floor Is Lava: new ledges after a pass (57 §6)', () => {
+  /** On the rim (or caught), then the hand-off, until the next hiker climbs. */
+  function nextClimb(s0: FloorIsLavaState, how: 'rim' | 'caught'): FloorIsLavaState {
+    let s: FloorIsLavaState = {
+      ...s0,
+      stage: how,
+      stageTime: 0,
+      outcomes: { ...s0.outcomes, [s0.turns.order[s0.turns.at]!]: how },
+    };
+    const at = s.turns.at;
+    for (let k = 0; k < 120 * 10 && !(s.turns.at > at && playingNow(s)); k++) s = tick(s, 1 / 120);
+    return s;
+  }
+
+  it('after a pass the next hiker climbs new ledges, with new bats', () => {
+    for (const tier of [1, 3, 5] as const)
+      for (let seed = 1; seed <= 5; seed++) {
+        let s = newFloorIsLava({ tier }, ['a', 'b'], seed);
+        for (let k = 0; k < 600 && !playingNow(s); k++) s = tick(s, 1 / 120);
+        const next = nextClimb(s, 'rim');
+        expect(next.turns.at).toBe(1);
+        expect(next.ledges).not.toEqual(s.ledges);
+        if (tier > 1) expect(next.batsAt).not.toEqual(s.batsAt);
+        // Still from the base to the rim, each within a jump of the last.
+        expect(next.ledges[0]!.y).toBe(next.height);
+        expect(next.ledges.at(-1)!.y).toBe(0);
+        for (let k = 1; k < next.ledges.length; k++)
+          expect(next.ledges[k - 1]!.y - next.ledges[k]!.y).toBeLessThanOrEqual(
+            FL.ledge.gapY[1] + 1e-9,
+          );
+      }
+  });
+
+  it('after a fail the next hiker climbs the same ledges', () => {
+    for (const tier of [1, 3, 5] as const) {
+      let s = newFloorIsLava({ tier }, ['a', 'b'], 3);
+      for (let k = 0; k < 600 && !playingNow(s); k++) s = tick(s, 1 / 120);
+      const next = nextClimb(s, 'caught');
+      expect(next.turns.at).toBe(1);
+      expect(next.ledges).toEqual(s.ledges);
+      expect(next.batsAt).toEqual(s.batsAt);
+    }
   });
 });

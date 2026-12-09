@@ -20,9 +20,11 @@
  *   water between the rocks). Landing outside it, or losing every heart,
  *   fails: a Fall, and they stay on the tile (`fell`).
  *
- * Every hiker falls the same course (Claude's call: fair, and the next
- * hiker can learn from the last): the birds and the gusts start over at
- * each jump, so each hiker meets them the same way. Pure and seeded. World units: x as on screen, y
+ * Every hiker jumps the same cliff, new birds (57-minigame-changes.md,
+ * section 7): the branches, the target and the gusts stay, and at the start
+ * of each jump after the first the birds are placed again from the game's
+ * RNG (`rebird`), the same kinds and count for the tier, with the same check
+ * that leaves a way down. Pure and seeded. World units: x as on screen, y
  * down from the ledge's top (0) to the landing (`depth`).
  */
 import { BALANCE } from '../../config/balance';
@@ -90,6 +92,8 @@ export interface Course {
   target: number;
   obstacles: Obstacle[];
   birds: Bird[];
+  /** How many birds the tier puts in this course (each jump's are placed again: 57, section 7). */
+  birdCount: number;
   /** Gusts: seconds into the fall, and the way they push. */
   gusts: { at: number; dir: 1 | -1 }[];
 }
@@ -380,7 +384,18 @@ export function newCourse(
       t += G.everySec * between(rng, [1 - G.jitter, 1 + G.jitter]);
     }
   }
-  return { depth, fall, targetX, target, obstacles, birds, gusts };
+  return { depth, fall, targetX, target, obstacles, birds, birdCount: count, gusts };
+}
+
+/**
+ * New birds for the next jump (57-minigame-changes.md, section 7): the same
+ * kinds and count, placed again from the game's RNG with the same check that
+ * leaves a way down. The branches, the target and the gusts stay.
+ */
+export function rebird(s: PileJumpState): PileJumpState {
+  const rng: RngState = [...s.rng];
+  const birds = placeBirds(rng, s.tier, s.course, s.course.obstacles, s.course.birdCount);
+  return { ...s, rng, course: { ...s.course, birds } };
 }
 
 /**
@@ -567,7 +582,8 @@ export function tick(s: PileJumpState, dt: number): PileJumpState {
       if (t < PJ.landedSec) return { ...now, stageTime: t };
       const next = endTurn(turns, s.outcome === 'made');
       if (allDone(next)) return { ...now, turns: next, over: true };
-      return standing({ ...now, turns: next });
+      // The same cliff, new birds.
+      return standing(rebird({ ...now, turns: next }));
     }
   }
 }

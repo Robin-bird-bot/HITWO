@@ -3,8 +3,10 @@
  * section 8.7): a platformer up the inside of a cinder cone while the lava
  * rises. A passing challenge, Lava Lands only.
  *
- * - **One hiker at a time** climbs the same ledges; the lava starts below
- *   each one and rises at the tier's pace.
+ * - **One hiker at a time** climbs; the lava starts below each one and
+ *   rises at the tier's pace. After a hiker reaches the rim, the next climbs
+ *   new ledges, with new bats (57-minigame-changes.md, section 6); after the
+ *   lava catches one, the next climbs the same ledges, to learn from them.
  * - **Controls:** left and right, and jump. A jump pressed a moment early,
  *   or just after stepping off a ledge, still counts. Ledges are one-way:
  *   jump up through them, land on top.
@@ -434,7 +436,11 @@ export function tick(s0: FloorIsLavaState, dt: number): FloorIsLavaState {
     if (t < 1.4) return { ...s, stageTime: t };
     const turns = endTurn(s.turns, s.stage === 'rim');
     if (allDone(turns)) return { ...s, turns, over: true };
-    return startTurn({ ...s, turns });
+    if (s.stage === 'caught') return startTurn({ ...s, turns });
+    // Reached the rim: new ledges and bats for the next hiker, from the game's RNG.
+    const rng: RngState = [...s.rng];
+    const ledges = makeLedges(s.tier, s.height, rng);
+    return startTurn({ ...s, turns, rng, ledges, batsAt: makeBats(s.tier, s.height, rng) });
   }
   const tier = FL.tiers[s.tier];
   const turnTime = s.turnTime + dt;
