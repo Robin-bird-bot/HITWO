@@ -102,7 +102,8 @@ describe('43 test 1: the Trail Post front', () => {
   });
 
   it('a locked hiker: a flat grey stamp, no tabs, no morale and no postmark', () => {
-    const out = html({ hikerId: 'mitchell' });
+    // Lelf is still WIP (Mitchell has trees since Dec 9, 58).
+    const out = html({ hikerId: 'lelf' });
     expect(out).toContain('--sc:#55524C');
     expect(out).not.toContain('_tabs_');
     expect(out).not.toContain('_mor_');

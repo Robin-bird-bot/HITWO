@@ -90,7 +90,8 @@ describe('the front', () => {
   });
 
   it('a locked hiker shows nothing but “Locked”', () => {
-    const locked = card('mitchell');
+    // Lelf is still WIP (Mitchell has trees since Dec 9, 58).
+    const locked = card('lelf');
     expect(locked).toMatchObject({ name: 'Locked', locked: true, roles: [], badges: [], bag: '' });
     expect(locked.title).toBeUndefined();
   });
@@ -103,12 +104,12 @@ describe('the front', () => {
       return hikerCardData(rest);
     };
     expect(
-      unlocked('mitchell', { type: 'T/U', traitId: null }).badges.find((b) => b.shape === 'empty'),
+      unlocked('lelf', { type: 'T/U', traitId: null }).badges.find((b) => b.shape === 'empty'),
     ).toMatchObject({
       name: 'Open slot',
       kindWord: 'Trail or Utility slot',
     });
-    expect(unlocked('mitchell').rows.at(-1)?.name).toBeTruthy();
+    expect(unlocked('lelf').rows.at(-1)?.name).toBeTruthy();
   });
 
   it('titles use a plain apostrophe, for the pixel font', () => {
@@ -178,7 +179,8 @@ describe('the card', () => {
     // then Hershal, Sinjon, Erin, Anni and Catie, No. 13 to 17 (44-phase-12g.md, section 13),
     // then the Dec 5 hikers from No. 18 (48-hikers-games-and-gallery.md, section 4),
     // then Muffin (52-gallery-dodge-biome-games-and-muffin.md, section 8), then the Dec 7
-    // hikers in 55-medium-fixes-caps-and-the-shop.md's order, Pepper and Goldie last (section 26).
+    // hikers in 55-medium-fixes-caps-and-the-shop.md's order, Pepper and Goldie No. 32 and 33
+    // (section 26), then the Dec 9 hikers in 58's order, Prepared Wink last (sections 1 to 4).
     const numbers = DESIGNED.map((id) => card(id).collector?.no);
     expect(numbers).toEqual(DESIGNED.map((_, i) => i + 1));
     const of = DESIGNED.length;
@@ -190,11 +192,15 @@ describe('the card', () => {
     expect(card('kai').collector).toEqual({ no: 18, of });
     expect(card('bossGracie').collector).toEqual({ no: 19, of });
     expect(card('loki').collector).toEqual({ no: 20, of });
-    expect(card('mitchell').collector).toBeUndefined();
+    expect(card('lelf').collector).toBeUndefined();
     expect(card('coco').collector).toEqual({ no: 27, of });
     expect(card('muffin').collector).toEqual({ no: 28, of });
-    expect(card('pepper').collector).toEqual({ no: of - 1, of });
-    expect(card('goldie').collector).toEqual({ no: of, of });
+    expect(card('pepper').collector).toEqual({ no: 32, of });
+    expect(card('goldie').collector).toEqual({ no: 33, of });
+    expect(['nathan', 'mitchell', 'leah', 'preparedWink'].map((id) => card(id).collector)).toEqual(
+      [34, 35, 36, 37].map((no) => ({ no, of })),
+    );
+    expect(of).toBe(37);
   });
 
   it('in a spot, the path rows pick the starting trait; the picked one is marked', () => {
@@ -261,7 +267,7 @@ describe('the card', () => {
   });
 
   it('a locked hiker can be lifted and turned: the back says their paths come later', () => {
-    const out = html({ hikerId: 'mitchell', turn: 180, onPress: () => {} });
+    const out = html({ hikerId: 'lelf', turn: 180, onPress: () => {} });
     expect(out).toContain('Their paths come in a later update.');
     expect(out).toContain('role="button"');
   });
@@ -275,10 +281,11 @@ describe('the card', () => {
   });
 
   it('a WIP card: no button, no name, no back; its banner says WIP (49, section 3.2)', () => {
-    const out = html({ hikerId: 'mitchell' });
+    // Lelf is still WIP (Mitchell has trees since Dec 9, 58).
+    const out = html({ hikerId: 'lelf' });
     expect(out).toContain('>WIP<');
     expect(out).not.toContain('role="button"');
-    expect(out).not.toContain('MITCHELL');
+    expect(out).not.toContain('LELF');
     expect(out).not.toContain('STARTING BAG');
   });
 

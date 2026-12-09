@@ -374,12 +374,13 @@ describe('55 §11.2 and §13.4: sold out', () => {
     expect(BALANCE.keys.openFromStart).toHaveLength(10);
   });
 
-  it('holds the spec’s 23 with Part C: 7 Common, 9 Rare, 5 Epic and 2 Legendary (13.3)', () => {
+  it('holds the spec’s 23 with Part C, and the 4 of 58: 7 Common, 12 Rare, 6 Epic and 2 Legendary (13.3)', () => {
     const pool = packPool(newPass());
     const count = (r: string) => pool.filter((h) => rarityOf(h.id) === r).length;
-    expect(pool).toHaveLength(23);
+    // Dec 9 (58): Nathan, Mitchell and Leah Rare, Prepared Wink Epic, as 55 §12's table says.
+    expect(pool).toHaveLength(27);
     expect([count('common'), count('rare'), count('epic'), count('legendary')]).toEqual([
-      7, 9, 5, 2,
+      7, 12, 6, 2,
     ]);
   });
 });
@@ -388,8 +389,12 @@ describe('55 §12: keys', () => {
   it('takes each hiker’s cost from the table', () => {
     const TABLE: Record<number, string[]> = {
       1: ['duke', 'scarlet', 'hershal', 'sinjon', 'kai', 'coco', 'muffin'],
-      2: ['erin', 'jackson', 'anni', 'catie', 'madeline', 'melissa', 'loki', 'ben', 'mindy'],
-      3: ['bossGracie', 'agilityFinn', 'noseworkEllie', 'graduateMom', 'wywee'],
+      // Dec 9 (58): "when their trees come" (55 §12), Mitchell, Nathan and Leah 2, Prepared Wink 3.
+      2: [
+        ...['erin', 'jackson', 'anni', 'catie', 'madeline', 'melissa', 'loki', 'ben', 'mindy'],
+        ...['mitchell', 'nathan', 'leah'],
+      ],
+      3: ['bossGracie', 'agilityFinn', 'noseworkEllie', 'graduateMom', 'wywee', 'preparedWink'],
       4: ['pepper', 'goldie'],
     };
     for (const [n, ids] of Object.entries(TABLE))
