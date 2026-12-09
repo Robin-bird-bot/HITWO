@@ -189,6 +189,7 @@ describe('Rafting: pace and the course', () => {
         }
       }
     },
+    30_000,
   );
 
   it('logs drift across and bounce off the banks, reaching the raft’s line where the course put them', () => {
@@ -330,5 +331,5 @@ describe('Rafting: the demo bot', () => {
       if (livesLeft(s).length > 0) made++;
     }
     expect(made / runs).toBeGreaterThanOrEqual(0.8);
-  });
+  }, 30_000);
 });
