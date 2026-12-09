@@ -704,7 +704,7 @@ function remakeSection(state: GameState, biome: BiomeId): void {
   delete state.challenge;
   delete state.challengeQueue;
   delete state.scavenge;
-  state.abundance = freshAbundance();
+  state.abundance = freshAbundance(state.section.biome);
   state.usedCards = [];
   state.scavengedToday = [];
   placePool(state);

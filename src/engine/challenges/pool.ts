@@ -31,6 +31,7 @@
  */
 import { BALANCE } from '../../config/balance';
 import { CARDS, CHALLENGES } from '../../content/challenges';
+import { biomeStage } from '../areas';
 import { seedRng, shuffle } from '../rng';
 import type { GameState, RngState, Tile } from '../types';
 import { notPlayableYet, playable, spaceTier, TOP_TIER } from './pick';
@@ -140,8 +141,9 @@ export function pickVersion(
 
 /** Which biome of the run this is (0, 1 or 2), for the cost-card share. */
 function biomeIndex(state: GameState): number {
-  // The section's place in the run, whichever biome it is (43-phase-12f.md, section 4).
-  return Math.max(0, Math.min(2, state.sectionIndex));
+  // The section's place in the run, whichever biome it is (43-phase-12f.md,
+  // section 4); on a one-biome hike, the area reached (56, section 18.2).
+  return Math.max(0, Math.min(2, biomeStage(state)));
 }
 
 /**

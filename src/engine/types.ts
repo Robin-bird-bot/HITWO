@@ -43,7 +43,9 @@ export const LINE_KINDS: readonly LineKind[] = ['normal', 'paved', 'steep', 'mud
  * The biomes (43-phase-12f.md, section 4): each run picks one per slot.
  * Biome 1: the Meadow, the Oregon Coast, the High Desert or Lake Country;
  * Biome 2: the Boreal Forest, the Marshland, the Painted Hills or the Autumn
- * Hardwoods; Biome 3: the Alpine, Lava Lands or Glacier Fields.
+ * Hardwoods; Biome 3: the Alpine, Lava Lands or Glacier Fields. The
+ * Nightmare Lands (56-custom-black-diamond-and-shop.md, section 10) is in no
+ * run slot: Black Diamond's trail and Custom pick it by name.
  */
 export type BiomeId =
   | 'meadow'
@@ -56,7 +58,8 @@ export type BiomeId =
   | 'autumnHardwoods'
   | 'alpine'
   | 'lavaLands'
-  | 'glacierFields';
+  | 'glacierFields'
+  | 'nightmareLands';
 export type TileKind = 'trailhead' | 'normal' | 'checkpoint';
 export type SpecialSpace =
   | 'opportunity'
@@ -1795,6 +1798,14 @@ export type GameEventBody =
   | { kind: 'stormMoved'; rows: number; row: number }
   /** A hiker in the storm at the start of a phase: their Lost now (and that much Energy lost). */
   | { kind: 'stormCaught'; hikerId: HikerId; lost: number }
+  /**
+   * The first hiker reached a new area (56-custom-black-diamond-and-shop.md,
+   * section 11.3): its index (1 is Area 2) and the tier every challenge
+   * there plays at. The banner and the trail log read it.
+   */
+  | { kind: 'areaReached'; area: number; tier: number }
+  /** At dawn, the storm caught up to an area's line and waits a day (56, section 13.2). */
+  | { kind: 'stormCaughtUp'; area: number; row: number }
   | { kind: 'popupNew'; themeId: StationThemeId; tileId: TileId }
   /** New stock at the pop-up for caps: every card (`one` absent) or one card. */
   | { kind: 'popupRestock'; themeId: StationThemeId; tileId: TileId; price: number; one?: true }
@@ -2318,6 +2329,17 @@ export interface GameState {
   storm?: StormState;
   /** The storm's first-time notice was shown (once a hike; 54, section 6.4). */
   stormNoticed?: true;
+  /**
+   * The area reached (56-custom-black-diamond-and-shop.md, section 18.2): on a
+   * one-biome hike, the furthest area (third) any hiker has reached, 0 to 2.
+   * It stands in for the biome's place in the hike (`biomeStage`).
+   */
+  stage?: number;
+  /**
+   * The storm catches up at the next dawn to this row, the last before the
+   * new area, then waits a day (56, section 13.2).
+   */
+  stormCatchUp?: { row: number };
   /** A Present opened by a Choosy hiker: the items to pick 1 from. Everything else waits for it. */
   presentPick?: PresentPick;
   /** Reward crates after a passed challenge space (49, section 6). Everything else waits for them. */

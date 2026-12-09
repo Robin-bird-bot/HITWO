@@ -20,6 +20,7 @@
  *   needs the one before it, not a higher party level.
  */
 import { BALANCE } from '../config/balance';
+import { difficultyOf } from '../config/difficulty';
 import { TRAITS } from '../content/traits';
 import {
   hasStep,
@@ -127,9 +128,24 @@ export function levelCost(h: Hiker, stepId: string): number | undefined {
 export const unlockLevel = (step: TrailStep): number =>
   step.tier === 1 ? 0 : B.unlockLevel[step.tier];
 
-/** Points are spent only at night or at a ranger station. */
+/**
+ * Points are spent only at night or at a ranger station, and on a hike that
+ * starts with points (Black Diamond; 56-custom-black-diamond-and-shop.md,
+ * section 12), before anyone's first action.
+ */
 export const canSpendNow = (state: Readonly<GameState>): boolean =>
-  state.phase === 'night' || !!state.station;
+  state.phase === 'night' || !!state.station || beforeFirstAction(state);
+
+/** Day 1's morning, before any hiker has acted, on a hike that started with points. */
+export function beforeFirstAction(state: Readonly<GameState>): boolean {
+  return (
+    difficultyOf(state).startPoints > 0 &&
+    state.day === 1 &&
+    state.phase === 'morning' &&
+    state.sectionIndex === 0 &&
+    !state.hikers.some((h) => h.acted)
+  );
+}
 
 export const SPEND_WHEN = 'Learn at night or at a ranger station.';
 

@@ -5,14 +5,27 @@
  */
 import { BALANCE } from '../config/balance';
 import { pushEvent } from './log';
-import type { GameState } from './types';
+import type { BiomeId, GameState } from './types';
 
 const A = BALANCE.abundance;
 
-/** The bar at the start of each biome. */
-export function freshAbundance(): number {
-  return A.start;
+/**
+ * The bar at the start of each biome: a biome with an effect may start it
+ * elsewhere (the Nightmare Lands full; 56-custom-black-diamond-and-shop.md,
+ * section 10.2).
+ */
+export function freshAbundance(biome?: BiomeId): number {
+  const start = biome ? BALANCE.biomes.effects[biome]?.abundanceStart : undefined;
+  return clampAbundance(start ?? A.start);
 }
+
+/**
+ * What a scavenge's drain is multiplied by in this biome, before
+ * Eco-conscious, Delicate and the rest (56, section 10.2): ×2 in the
+ * Nightmare Lands, 1 elsewhere.
+ */
+export const abundanceDrainOf = (biome: BiomeId): number =>
+  BALANCE.biomes.effects[biome]?.abundanceDrain ?? 1;
 
 /** Keeps a level between 0 and the maximum. */
 export function clampAbundance(level: number): number {

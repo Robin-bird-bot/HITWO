@@ -54,6 +54,8 @@ const BIOME_NODE_WEIGHTS: Record<BiomeId, Record<NodeType, number>> = {
   alpine: { forest: 1, river: 1, wildlife: 1, mountain: 3 },
   lavaLands: { forest: 1, river: 0.5, wildlife: 1, mountain: 4 },
   glacierFields: { forest: 0.5, river: 1, wildlife: 1, mountain: 4 },
+  /** 56-custom-black-diamond-and-shop.md, section 10.1. TODO(wyatt): [3], [0.5], [0.5], [2]. */
+  nightmareLands: { forest: 3, river: 0.5, wildlife: 0.5, mountain: 2 },
 };
 
 /**
@@ -72,6 +74,8 @@ const BIOME_WEATHER_ODDS: Record<BiomeId, Record<WeatherId, number>> = {
   alpine: { clear: 30, rain: 10, wind: 25, heatwave: 0, snow: 35 },
   lavaLands: { clear: 30, rain: 5, wind: 30, heatwave: 25, snow: 10 },
   glacierFields: { clear: 25, rain: 5, wind: 30, heatwave: 0, snow: 40 },
+  /** 56, section 10.1 (The Blaze adds smog, which isn't a weather). TODO(wyatt): [35], [10], [30], [25], [0]. */
+  nightmareLands: { clear: 35, rain: 10, wind: 30, heatwave: 25, snow: 0 },
 };
 
 /**
@@ -89,6 +93,8 @@ const BIOME_RESOURCE_WEIGHTS: Partial<Record<BiomeId, Partial<Record<ResourceId,
   alpine: { metal: 1.5 },
   lavaLands: { flint: 2, stone: 1.5, metal: 1.5, fish: 0.5 },
   glacierFields: { metal: 1.5, wood: 0.5 },
+  /** 56, section 10.1: charred timber. TODO(wyatt): [2], [1.5], [1.5], [0.3], [0.3]. */
+  nightmareLands: { wood: 2, flint: 1.5, bones: 1.5, mushroom: 0.3, fish: 0.3 },
 };
 
 /**
@@ -104,6 +110,28 @@ const BIOME_LINE_KINDS: Partial<Record<BiomeId, Partial<Record<LineKind, number>
   alpine: { steep: 2 },
   lavaLands: { rough: 2 },
   glacierFields: { steep: 2, rough: 1.5 },
+  /** 56, section 10.1. TODO(wyatt): [2], [0.5]. */
+  nightmareLands: { rough: 2, muddy: 0.5 },
+};
+
+/**
+ * A biome's effect (56-custom-black-diamond-and-shop.md, section 10.2):
+ * config, not code, so another biome could get one later.
+ * - `abundanceDrain`: every scavenge's drain is multiplied by this, before
+ *   Eco-conscious, Delicate and the rest.
+ * - `abundanceStart`: the bar starts here (the most, on Black Diamond's long
+ *   trail; Claude's call).
+ * - `dodgeWalls`: Dodge's walls there (section 10.3).
+ */
+export interface BiomeEffect {
+  abundanceDrain?: number;
+  abundanceStart?: number;
+  dodgeWalls?: 'normal' | 'fire';
+}
+
+/** TODO(wyatt): drain ×[2], start [20]. */
+const BIOME_EFFECTS: Partial<Record<BiomeId, BiomeEffect>> = {
+  nightmareLands: { abundanceDrain: 2, abundanceStart: 20, dodgeWalls: 'fire' },
 };
 
 /**
@@ -2556,7 +2584,10 @@ export const BALANCE = {
   storm: {
     /** Rows it moves up each morning. TODO(wyatt): [1]. */
     rowsPerDay: 1,
-    /** Black Diamond's Biome 3 (`rules.stormFastLastBiome`). TODO(wyatt): [2]. */
+    /**
+     * Black Diamond's last third of the trail (`rules.stormFastLastThird`;
+     * 56, section 13.1). TODO(wyatt): [2].
+     */
     fastRowsPerDay: 2,
     /** Lost the first time a hiker is caught on this hike. TODO(wyatt): [3]. */
     lostFirst: 3,
@@ -2911,6 +2942,7 @@ export const BALANCE = {
     weatherOdds: BIOME_WEATHER_ODDS,
     resourceWeights: BIOME_RESOURCE_WEIGHTS,
     lineKinds: BIOME_LINE_KINDS,
+    effects: BIOME_EFFECTS,
   },
 
   /**
@@ -8800,6 +8832,7 @@ export const BALANCE = {
         alpine: 30,
         lavaLands: 62,
         glacierFields: 22,
+        nightmareLands: 70,
       } as Readonly<Record<string, number>>,
       fromHour: 23,
       spanMinutes: 300,

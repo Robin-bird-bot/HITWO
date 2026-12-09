@@ -10,6 +10,8 @@
  *
  * Numbers in [brackets] in the spec are first guesses: TODO(wyatt).
  */
+import type { BiomeId } from '../engine/types';
+
 export type DifficultyId = 'easy' | 'medium' | 'hard' | 'blackDiamond';
 
 export const DIFFICULTY_IDS: readonly DifficultyId[] = ['easy', 'medium', 'hard', 'blackDiamond'];
@@ -23,8 +25,12 @@ export type StormRule = 'off' | 'lastBiome' | 'everyBiome';
 /** The rules a hike carries from its level, read from the state after (section 6.1). */
 export interface HikeRules {
   storm: StormRule;
-  /** Black Diamond: the storm moves faster in the last biome. */
-  stormFastLastBiome?: true;
+  /**
+   * Black Diamond: the storm moves faster over the last third of the trail
+   * (56-custom-black-diamond-and-shop.md, section 13.1). A save from before
+   * calls it `stormFastLastBiome`; the load reads that as this.
+   */
+  stormFastLastThird?: true;
 }
 
 export interface DifficultySettings {
@@ -40,8 +46,20 @@ export interface DifficultySettings {
   sectionRows: number;
   /** Added to every tile's rolled challenge tier, then clamped to I–V. */
   challengeTierOffset: number;
-  /** Every challenge is this tier, whatever the table, extreme spaces and tier bonuses say (Black Diamond). */
-  alwaysTier: number | null;
+  /**
+   * Fixed tiers (56, section 18.1): the whole trail's rows cut into this many
+   * equal parts, each part's tier, whatever the table, extreme spaces and
+   * tier bonuses say. Black Diamond `[3, 4, 5]`; null: the tables decide.
+   */
+  fixedTiers: readonly number[] | null;
+  /**
+   * A fixed trail (56, section 18.1): these biomes, in order, each with this
+   * many middle rows, whatever the length and `sectionRows` say.
+   */
+  trail?: { biomes: readonly BiomeId[]; middleRows: number };
+  /** The party starts at this level (56, section 12), with `startPoints` to spend. */
+  startLevel: number;
+  startPoints: number;
   /** The packing machine: items added to the usual count, and the most it can be (null: no cap). */
   kitPicks: { add: number; max: number | null };
   /** Added to every hiker's Luck for scavenging and crafting. */
@@ -69,8 +87,18 @@ export interface DifficultySettings {
   injuryLimit: number;
   /** Where the Storm is (section 6.1). */
   storm: StormRule;
-  /** Black Diamond: 2 rows a day in the last biome. */
-  stormFastLastBiome: boolean;
+  /** Black Diamond: 2 rows a day over the last third of the trail (56, section 13.1). */
+  stormFastLastThird: boolean;
+  /**
+   * Black Diamond: when the first hiker reaches a new area, the storm catches
+   * up to its line at the next dawn, then waits a day (56, section 13.2).
+   */
+  stormCatchUp: boolean;
+  /**
+   * Black Diamond: the areas' looks (56, section 11.4): the three palettes,
+   * the backdrop grades, the music by area, and smog in the last.
+   */
+  areaLooks: boolean;
   /** The lengths How Hard? offers; the first is the default (section 3.1). */
   lengths: readonly HikeLength[];
 }
@@ -91,7 +119,9 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     opportunitiesPerSection: 0,
     sectionRows: 1,
     challengeTierOffset: -1,
-    alwaysTier: null,
+    fixedTiers: null,
+    startLevel: 0,
+    startPoints: 0,
     kitPicks: { add: 1, max: null },
     luckBonus: 1,
     rarityMultiplier: 1.2,
@@ -104,7 +134,9 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     merchantEachBiome: true,
     injuryLimit: 4,
     storm: 'off',
-    stormFastLastBiome: false,
+    stormFastLastThird: false,
+    stormCatchUp: false,
+    areaLooks: false,
     lengths: ['normal', 'full'],
   },
   /** TODO(wyatt): rows ×[1.3], challenges [50] % (as before). */
@@ -116,7 +148,9 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     opportunitiesPerSection: 0,
     sectionRows: 1.3,
     challengeTierOffset: 0,
-    alwaysTier: null,
+    fixedTiers: null,
+    startLevel: 0,
+    startPoints: 0,
     kitPicks: { add: 0, max: null },
     luckBonus: 0,
     rarityMultiplier: 1,
@@ -129,7 +163,9 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     merchantEachBiome: true,
     injuryLimit: 3,
     storm: 'off',
-    stormFastLastBiome: false,
+    stormFastLastThird: false,
+    stormCatchUp: false,
+    areaLooks: false,
     lengths: ['normal', 'full'],
   },
   /**
@@ -144,7 +180,9 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     opportunitiesPerSection: 0,
     sectionRows: 1.1,
     challengeTierOffset: 1,
-    alwaysTier: null,
+    fixedTiers: null,
+    startLevel: 0,
+    startPoints: 0,
     kitPicks: { add: 0, max: null },
     luckBonus: 0,
     rarityMultiplier: 0.9,
@@ -157,12 +195,19 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     merchantEachBiome: true,
     injuryLimit: 2,
     storm: 'lastBiome',
-    stormFastLastBiome: false,
+    stormFastLastThird: false,
+    stormCatchUp: false,
+    areaLooks: false,
     lengths: ['full'],
   },
   /**
-   * TODO(wyatt): rows ×[1.3], Luck −[1], rarity ×[0.8], prices ×[1.15],
-   * packing at most [3], Appetite [1] a phase.
+   * TODO(wyatt): Luck −[1], rarity ×[0.8], prices ×[1.15], packing at most
+   * [3], Appetite [1] a phase.
+   *
+   * The new Black Diamond (56, sections 11 to 13): one long Nightmare Lands
+   * trail of [21] middle rows, tiers [3, 4, 5] by thirds (The Ashes, The
+   * Embers, The Blaze), the party at Level [3] with [6] points, the storm
+   * faster in the last third and catching up at each area.
    */
   blackDiamond: {
     name: 'Black Diamond',
@@ -172,7 +217,10 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     opportunitiesPerSection: 0,
     sectionRows: 1.3,
     challengeTierOffset: 0,
-    alwaysTier: 5,
+    fixedTiers: [3, 4, 5],
+    trail: { biomes: ['nightmareLands'], middleRows: 21 },
+    startLevel: 3,
+    startPoints: 6,
     kitPicks: { add: 0, max: 3 },
     luckBonus: -1,
     rarityMultiplier: 0.8,
@@ -185,7 +233,9 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     merchantEachBiome: false,
     injuryLimit: 1,
     storm: 'everyBiome',
-    stormFastLastBiome: true,
+    stormFastLastThird: true,
+    stormCatchUp: true,
+    areaLooks: true,
     lengths: ['full'],
   },
 };
@@ -217,9 +267,15 @@ export function readDifficulty(v: unknown): DifficultyId {
   return DIFFICULTY_IDS.includes(v as DifficultyId) ? (v as DifficultyId) : DEFAULT_DIFFICULTY;
 }
 
-/** The middle rows a new hike at this level gets (Easy 5, Medium 7, Hard 6, Black Diamond 7). */
-export const sectionRowsFor = (difficulty: DifficultyId, base: number): number =>
-  Math.max(1, Math.round(base * DIFFICULTY[difficulty].sectionRows));
+/**
+ * The middle rows a new hike at this level gets (Easy 5, Medium 7, Hard 6;
+ * Black Diamond's fixed trail 21).
+ */
+export const sectionRowsFor = (difficulty: DifficultyId, base: number): number => {
+  const d = DIFFICULTY[difficulty];
+  if (d.trail) return Math.max(1, d.trail.middleRows);
+  return Math.max(1, Math.round(base * d.sectionRows));
+};
 
 /** The length a level allows: Hard and Black Diamond are always full. */
 export function lengthFor(difficulty: DifficultyId, asked?: HikeLength): HikeLength {
@@ -230,7 +286,7 @@ export function lengthFor(difficulty: DifficultyId, asked?: HikeLength): HikeLen
 /** The rules a new hike at this level carries. */
 export function rulesFor(difficulty: DifficultyId): HikeRules {
   const d = DIFFICULTY[difficulty];
-  return { storm: d.storm, ...(d.stormFastLastBiome ? { stormFastLastBiome: true as const } : {}) };
+  return { storm: d.storm, ...(d.stormFastLastThird ? { stormFastLastThird: true as const } : {}) };
 }
 
 /** The injury that passes a hiker out on this hike (section 4). */

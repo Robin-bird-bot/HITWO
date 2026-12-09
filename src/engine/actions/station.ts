@@ -264,7 +264,7 @@ export function applyRestAndGo(state: GameState): void {
   dropSectionBoosts(state);
   state.usedCards = [];
   state.scavengedToday = [];
-  state.abundance = freshAbundance();
+  state.abundance = freshAbundance(state.section.biome);
   delete state.trials;
   delete state.challengeQueue;
   delete state.station;

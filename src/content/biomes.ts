@@ -33,6 +33,11 @@ export interface BiomeDef {
    * section 11); without them it uses its slot's.
    */
   beds?: 'coast' | 'desert' | 'glacier' | 'lava';
+  /**
+   * Its line on the biome card, for a biome with an effect
+   * (56-custom-black-diamond-and-shop.md, section 10.2).
+   */
+  effectLine?: string;
   /** The shopkeeper's tip on What's ahead (section 3). Claude's call: placeholders. */
   tip: string;
   /** A Biome 3's peak, on Summit Reached (section 12). Claude's call. */
@@ -62,6 +67,7 @@ const PASS_COLOR: Record<BiomeId, string> = {
   alpine: '#BFD3E6',
   lavaLands: '#C1502E',
   glacierFields: '#8FC4D9',
+  nightmareLands: '#5A4A44',
 };
 
 const def = (
@@ -171,6 +177,24 @@ export const BIOMES: Readonly<Record<BiomeId, BiomeDef>> = {
     'glacier',
     'Ice the whole way up. Mind the blue cracks, they go down forever.',
     { the: 'the Glacier Fields', summitName: 'Mount Hood', beds: 'glacier' },
+  ),
+  // 56-custom-black-diamond-and-shop.md, section 10.1: in no run slot (Black
+  // Diamond's trail and Custom pick it); it ends on a summit, so it's a slot-2
+  // biome, with the Boreal Forest's backdrop until it has its own and the
+  // Lava Lands' ambience. Three Fingered Jack is Claude's call.
+  nightmareLands: def(
+    'nightmareLands',
+    'Nightmare Lands',
+    2,
+    'nightmare-ember',
+    'It all burned up there. What’s left goes fast, so only take what you need.',
+    {
+      the: 'the Nightmare Lands',
+      base: 'borealForest',
+      beds: 'lava',
+      summitName: 'Three Fingered Jack',
+      effectLine: 'BURNED · ABUNDANCE DROPS ×2',
+    },
   ),
 };
 

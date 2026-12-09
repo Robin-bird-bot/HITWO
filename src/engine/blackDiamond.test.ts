@@ -26,34 +26,38 @@ const visitRow = (s: GameState, row: number) => {
   t.visited = true;
 };
 
-describe('Black Diamond: rows climbed (7.1)', () => {
-  it('8 rows a biome, so a summit is 24', () => {
+describe('Black Diamond: rows climbed (7.1; 56, section 11.1)', () => {
+  it('one biome of 21 rows and the summit, so a summit is 22', () => {
     const s = blackDiamond();
-    expect(rowsPerBiome(s)).toBe(8);
-    expect(trailLength(s)).toBe(24);
+    expect(s.runBiomes).toEqual(['nightmareLands']);
+    expect(rowsPerBiome(s)).toBe(22);
+    expect(trailLength(s)).toBe(22);
     s.summit = true;
-    expect(blackDiamondScore(s).climbed).toBe(24);
+    expect(blackDiamondScore(s).climbed).toBe(22);
   });
 
-  it('the highest row reached in the biome it ended in, plus 8 for each finished biome', () => {
+  it('the highest row reached (visited, or where a hiker stands)', () => {
     const s = blackDiamond();
     expect(blackDiamondScore(s).climbed).toBe(0);
     visitRow(s, 3);
     visitRow(s, 1);
     expect(blackDiamondScore(s).climbed).toBe(3);
     // A hiker standing higher counts too.
-    s.hikers[0]!.tileId = Object.values(s.section.tiles).find((x) => x.row === 5)!.id;
-    expect(blackDiamondScore(s).climbed).toBe(5);
-    // In Biome 3, after two finished biomes.
-    s.sectionIndex = 2;
-    expect(blackDiamondScore(s).climbed).toBe(16 + 5);
+    s.hikers[0]!.tileId = Object.values(s.section.tiles).find((x) => x.row === 15)!.id;
+    expect(blackDiamondScore(s).climbed).toBe(15);
   });
 
-  it('a biome counts at most its own rows (the checkpoint is its 8th)', () => {
+  it('an older three-biome try counts 8 for each finished biome, as before', () => {
     const s = blackDiamond();
-    const top = Math.max(...Object.values(s.section.tiles).map((t) => t.row));
-    visitRow(s, top);
-    expect(blackDiamondScore(s).climbed).toBe(8);
+    s.runBiomes = ['meadow', 'borealForest', 'alpine'];
+    s.sectionRows = 7;
+    expect(trailLength(s)).toBe(24);
+    s.hikers[0]!.tileId = Object.values(s.section.tiles).find((x) => x.row === 5)!.id;
+    s.sectionIndex = 2;
+    expect(blackDiamondScore(s).climbed).toBe(16 + 5);
+    // A biome counts at most its own rows (the checkpoint is its 8th).
+    s.hikers[0]!.tileId = Object.values(s.section.tiles).find((x) => x.row === 12)!.id;
+    expect(blackDiamondScore(s).climbed).toBe(16 + 8);
   });
 });
 

@@ -1,0 +1,229 @@
+/**
+ * The new Black Diamond (56-custom-black-diamond-and-shop.md, Part B; tests
+ * in section 27): the Nightmare Lands' one long trail, its areas and fixed
+ * tiers, the party's start, the storm and smog, and the save.
+ */
+import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../config/balance';
+import { STARTING_PARTY } from '../content/characters';
+import { enterTile } from './actions/common';
+import { areaLines, biomeStage } from './areas';
+import { startNewDay } from './dayLoop';
+import { createGame } from './newGame';
+import { validateAction } from './applyAction';
+import { pickRunBiomes } from './run';
+import { deserialize, SAVE_VERSION, serialize } from './save';
+import { smogNow } from './smog';
+import { stormMorning, stormRowsADay } from './storm';
+import { run, trailHiker } from './test/fixtures';
+import type { GameState, Tile } from './types';
+
+const S = BALANCE.storm;
+
+const blackDiamond = (seed = 11): GameState =>
+  createGame({ seed, hikers: STARTING_PARTY, difficulty: 'blackDiamond' });
+
+const onRow = (s: GameState, row: number): Tile =>
+  Object.values(s.section.tiles).find((t) => t.row === row && t.kind === 'normal')!;
+
+/** The first hiker walks onto a tile of this row (as a move would enter it). */
+const reach = (s: GameState, row: number): void => {
+  const tile = onRow(s, row);
+  s.hikers[0]!.tileId = tile.id;
+  enterTile(s, tile.id);
+};
+
+describe('the Nightmare Lands’ trail (56, sections 10 and 11.1)', () => {
+  it('a new Black Diamond hike is one section of the Nightmare Lands with 21 middle rows', () => {
+    const s = blackDiamond();
+    expect(s.runBiomes).toEqual(['nightmareLands']);
+    expect(s.section.biome).toBe('nightmareLands');
+    expect(s.sectionRows).toBe(21);
+    const top = Math.max(...Object.values(s.section.tiles).map((t) => t.row));
+    expect(top).toBe(22);
+    expect(s.section.tiles[s.section.checkpointId]!.row).toBe(22);
+    expect(s.stage).toBe(0);
+  });
+
+  it('Random never picks the Nightmare Lands for any level', () => {
+    for (let seed = 1; seed <= 1000; seed++) {
+      for (const difficulty of ['easy', 'medium', 'hard'] as const) {
+        expect(pickRunBiomes(seed, difficulty, 'full')).not.toContain('nightmareLands');
+        expect(pickRunBiomes(seed, difficulty, 'normal')).not.toContain('nightmareLands');
+      }
+    }
+  });
+
+  it('the areas’ lines sit at rows 8 and 15', () => {
+    expect(areaLines(blackDiamond())).toEqual([
+      { row: 8, area: 1 },
+      { row: 15, area: 2 },
+    ]);
+  });
+});
+
+describe('the areas (56, sections 11.2, 11.3 and 18.2)', () => {
+  it('reaching row 8 sets stage 1, raises section.tier to 2 and logs the banner’s line; row 15 does the same', () => {
+    const s = blackDiamond();
+    expect(s.section.tier).toBe(1);
+    reach(s, 7);
+    expect(s.stage).toBe(0);
+    reach(s, 8);
+    expect(s.stage).toBe(1);
+    expect(biomeStage(s)).toBe(1);
+    expect(s.section.tier).toBe(2);
+    expect(s.log.at(-1)).toMatchObject({ kind: 'areaReached', area: 1, tier: 4 });
+    // Going back down doesn't lower it, and coming up again isn't news.
+    reach(s, 3);
+    reach(s, 9);
+    expect(s.stage).toBe(1);
+    expect(s.log.filter((e) => e.kind === 'areaReached')).toHaveLength(1);
+    reach(s, 15);
+    expect(s.stage).toBe(2);
+    expect(s.section.tier).toBe(3);
+    expect(s.log.at(-1)).toMatchObject({ kind: 'areaReached', area: 2, tier: 5 });
+  });
+
+  it('an older three-biome try has no area lines: its biomes are its areas', () => {
+    const s = blackDiamond();
+    s.runBiomes = ['meadow', 'borealForest', 'alpine'];
+    s.sectionRows = 7;
+    delete s.stage;
+    expect(areaLines(s)).toEqual([]);
+    expect(biomeStage({ ...s, sectionIndex: 2 })).toBe(2);
+  });
+});
+
+describe('the party starts at Level 3 (56, section 12)', () => {
+  const finn = (): GameState =>
+    createGame({ seed: 5, hikers: [trailHiker('finn')], difficulty: 'blackDiamond' });
+  const learn = { type: 'learnStep', hikerId: 'finn', stepId: 'finn-leader-t2' } as const;
+
+  it('Level 3 with 6 points and no rolls owed; the next level at 140 XP', () => {
+    const s = blackDiamond();
+    expect(s.party).toEqual({ xp: 90, level: 3, points: 6, rolls: [] });
+    expect(BALANCE.xp.levelAt[3]).toBe(140);
+    // Other levels start at 0.
+    const m = createGame({ seed: 11, hikers: STARTING_PARTY, difficulty: 'medium' });
+    expect(m.party).toEqual({ xp: 0, level: 0, points: 0 });
+  });
+
+  it('a Tier 2 step can be learned before anyone acts, and not after the first action until night', () => {
+    const s = finn();
+    expect(validateAction(s, learn)).toBeNull();
+    const learned = run(s, learn);
+    expect(learned.hikers[0]!.trails?.learned).toContain('finn-leader-t2');
+    // After the first action, it waits for the night.
+    const acted = finn();
+    acted.hikers[0]!.acted = true;
+    expect(validateAction(acted, learn)).toBe('Learn at night or at a ranger station.');
+    // Medium has no points to spend at the start.
+    const m = createGame({ seed: 5, hikers: [trailHiker('finn')], difficulty: 'medium' });
+    m.party = { xp: 90, level: 3, points: 6 };
+    expect(validateAction(m, learn)).toBe('Learn at night or at a ranger station.');
+  });
+});
+
+describe('the storm (56, section 13)', () => {
+  it('moves 1 row a morning, and 2 once its front reaches row 15', () => {
+    const s = blackDiamond();
+    expect(stormRowsADay(s)).toBe(S.rowsPerDay);
+    s.storm = { row: 14 };
+    expect(stormRowsADay(s)).toBe(S.rowsPerDay);
+    s.stormNoticed = true;
+    stormMorning(s);
+    expect(s.storm.row).toBe(15);
+    // It sped up: the notice shows again.
+    expect(s.stormNoticed).toBeUndefined();
+    expect(stormRowsADay(s)).toBe(S.fastRowsPerDay);
+    stormMorning(s);
+    expect(s.storm.row).toBe(17);
+  });
+
+  it('with the first hiker on row 8 and the storm at row 3: row 7 at the next dawn, then it waits a day', () => {
+    const s = blackDiamond();
+    s.storm = { row: 3 };
+    reach(s, 8);
+    expect(s.stormCatchUp).toEqual({ row: 7 });
+    stormMorning(s);
+    expect(s.storm.row).toBe(7);
+    expect(s.log.some((e) => e.kind === 'stormCaughtUp' && e.area === 1)).toBe(true);
+    stormMorning(s);
+    expect(s.storm.row).toBe(7);
+    stormMorning(s);
+    expect(s.storm.row).toBe(8);
+  });
+
+  it('with the storm already at row 9, it stays at 9 and still waits a day', () => {
+    const s = blackDiamond();
+    s.storm = { row: 9 };
+    reach(s, 8);
+    stormMorning(s);
+    expect(s.storm.row).toBe(9);
+    stormMorning(s);
+    expect(s.storm.row).toBe(9);
+    stormMorning(s);
+    expect(s.storm.row).toBe(10);
+  });
+
+  it('a save from before with stormFastLastBiome loads as stormFastLastThird', () => {
+    const s = blackDiamond();
+    const old = JSON.parse(serialize(s)) as Record<string, unknown>;
+    old.saveVersion = 55;
+    old.rules = { storm: 'everyBiome', stormFastLastBiome: true };
+    old.runBiomes = ['meadow', 'borealForest', 'alpine'];
+    old.sectionRows = 7;
+    delete old.stage;
+    const loaded = deserialize(JSON.stringify(old));
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.state.saveVersion).toBe(SAVE_VERSION);
+    expect(loaded.state.rules).toEqual({ storm: 'everyBiome', stormFastLastThird: true });
+    // Its Biome 3 is still fast, its first two aren't.
+    expect(stormRowsADay({ ...loaded.state, sectionIndex: 2 })).toBe(S.fastRowsPerDay);
+    expect(stormRowsADay({ ...loaded.state, sectionIndex: 1 })).toBe(S.rowsPerDay);
+  });
+});
+
+describe('burned: Abundance (56, section 10.2)', () => {
+  it('starts at 20 in the Nightmare Lands and 15 elsewhere', () => {
+    expect(blackDiamond().abundance).toBe(20);
+    expect(createGame({ seed: 11, hikers: STARTING_PARTY, difficulty: 'hard' }).abundance).toBe(15);
+  });
+});
+
+describe('smog (56, section 14)', () => {
+  it('in The Blaze: clear in the morning, smog in the afternoon and at night; not before', () => {
+    const s = blackDiamond();
+    for (const phase of ['morning', 'afternoon', 'night'] as const) {
+      expect(smogNow({ ...s, phase })).toBe(false);
+    }
+    reach(s, 15);
+    expect(smogNow({ ...s, phase: 'morning' })).toBe(false);
+    expect(smogNow({ ...s, phase: 'afternoon' })).toBe(true);
+    expect(smogNow({ ...s, phase: 'night' })).toBe(true);
+    // Medium never has it.
+    const m = createGame({ seed: 11, hikers: STARTING_PARTY, difficulty: 'medium' });
+    expect(smogNow({ ...m, phase: 'night', stage: 2 })).toBe(false);
+  });
+});
+
+describe('the save (56, section 25)', () => {
+  it('a Black Diamond hike in The Embers round-trips, with the storm catching up', () => {
+    const s = blackDiamond();
+    s.storm = { row: 3 };
+    reach(s, 8);
+    const loaded = deserialize(serialize(s));
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.state).toEqual(s);
+    expect(loaded.state.stage).toBe(1);
+    expect(loaded.state.stormCatchUp).toEqual({ row: 7 });
+  });
+
+  it('a day passes on the long trail', () => {
+    const s = blackDiamond();
+    startNewDay(s);
+    expect(s.storm?.row).toBe(0);
+  });
+});
