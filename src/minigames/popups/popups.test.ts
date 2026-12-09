@@ -65,10 +65,12 @@ const ROOM = 390;
 /**
  * Games whose words run past the room, so the left column scrolls: Cocoa
  * Counter's How to play with its added line (53-game-text.md,
- * `game:cocoaCounter:party`) and, from Tier IV, the chef's rule line.
+ * `game:cocoaCounter:party`) and, from Tier IV, the chef's rule line; and
+ * Abandoned Ranger Station's four rule lines at Tier III with the footsteps'
+ * line (57-minigame-changes.md, section 1.3), by a little.
  * TODO(wyatt): shorter words, or let it scroll.
  */
-const OVER: Readonly<Record<string, number>> = { cocoaCounter: 100 };
+const OVER: Readonly<Record<string, number>> = { cocoaCounter: 100, creepyStation: 12 };
 
 describe('every game’s pop-up content', () => {
   it('every playable game has it, and nothing else does', () => {

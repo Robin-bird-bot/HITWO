@@ -2120,6 +2120,16 @@
    "bus": "minigame",
    "status": "need"
   },
+  "station.bearStep": {
+   "files": [
+    "foot-pawHard-1",
+    "foot-pawHard-2",
+    "foot-pawHard-3"
+   ],
+   "bus": "minigame",
+   "status": "placeholder",
+   "volume": 1.4
+  },
   "leafSearch.wave": {
    "files": [],
    "bus": "minigame",

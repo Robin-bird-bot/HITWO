@@ -634,11 +634,14 @@ export const CREEPY_STATION_POPUP: GamePopup = {
       same.length > 1 && same.at(-1) === TIERS.at(-1)
         ? fromTier(first)
         : `TIER ${TIER_LABELS[first]}`;
+    // The footsteps' line (57-minigame-changes.md, section 1.3; 56-game-text.md, Part E).
+    // Four lines at most: at Tiers IV–V the resources' line gives way to the areas'.
     return rulesOf(
       line('A caught hiker fails; the next one starts at the door.'),
-      line('Walk over resources on the floor to pick them up. **A caught hiker loses them.**'),
+      line('Listen: a bear’s steps get louder as it comes closer.'),
       t.turnAround && line('Bears turn around now and then.', fromTier(3)),
       areas !== null && line(areas, from),
+      line('Walk over resources on the floor to pick them up. **A caught hiker loses them.**'),
     );
   },
   controls: [

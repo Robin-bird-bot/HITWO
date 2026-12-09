@@ -19,12 +19,18 @@
  * furniture, click it or press E to search it, or to hide in a locker or
  * barrel (E or a click again gets out); click a door or walk into it to go
  * through.
+ *
+ * Every bear's steps are heard (57-minigame-changes.md, section 1.1), louder
+ * as it comes closer along the way through the station and from its side;
+ * with the sound effects off, paw marks flash at the screen's edge instead.
+ * The station is drawn torn up by the bears (57, section 2).
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { creepyBot } from '../../../minigames/creepyStation/bot';
 import {
   areaOf,
+  bearFor,
   exitHeading,
   exitOpen,
   hide,
@@ -52,13 +58,15 @@ import { toScene } from '../sceneCoords';
 import { mgSfx, useMgLoop } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
-import { sx, sy, toCellAt } from '../station/coords';
+import { cameraShift, sx, sy, toCellAt } from '../station/coords';
 import { StationScene } from '../station/StationScene';
 import { useJumpScares } from '../../app/lookSettings';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { Jumpscare } from './Jumpscare';
 import { scareLength } from './scareTimeline';
 import { SniffMarks } from './SniffMarks';
+import { StepMarks } from './StepMarks';
+import { useStepsSilent } from './stepSense';
 
 const CS = BALANCE.minigames.creepyStation;
 const ST = BALANCE.minigames.station;
@@ -119,6 +127,24 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
     running && (close || sniffed) && game.stage === 'search',
     sniffed ? CS.heartbeat.sniff : CS.heartbeat.near,
   );
+  // The bears' steps (57, 1.1): each one heard as it lands, louder as the bear
+  // comes closer, from its side; paw marks instead while the sound is off.
+  const silent = useStepsSilent();
+  const heardTo = useRef(game.stepCount);
+  useEffect(() => {
+    const fresh = game.steps.filter((st) => st.n > heardTo.current);
+    heardTo.current = game.stepCount;
+    if (!running || silent) return;
+    for (const st of fresh)
+      if (st.heard)
+        mgSfx('station.bearStep', {
+          volume: st.heard.volume,
+          pan: st.heard.pan,
+          rate: st.heard.rate,
+        });
+    // Only when a new step comes in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game.stepCount]);
   const last = game.events.at(-1);
   useEffect(() => {
     if (!running || !last) return;
@@ -337,7 +363,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
               {game.bears.map((b, k) => {
                 if (!lit(game.plan, game.pos, game.facing, b.pos)) return null;
                 const half = (CS.bear.coneDeg * Math.PI) / 360;
-                const r = CS.bear.sight * ST.cell;
+                const r = bearFor(tier).sight * ST.cell;
                 const x = sx(b.pos.x);
                 const y = sy(b.pos.y);
                 return (
@@ -487,6 +513,9 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
             </>
           }
         />
+        {silent && running && (
+          <StepMarks game={game} shift={cameraShift(camera)} reduced={reduced} />
+        )}
         {fade > 0 && <rect width={320} height={240} fill="#000" opacity={fade} />}
       </Scene>
     </GameShell>

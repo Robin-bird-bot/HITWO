@@ -7514,6 +7514,7 @@ export const BALANCE = {
         faces: { claw: 0.11, window: 0.08, map: 0.05 },
         cobwebs: 0.7,
       },
+    },
 
     /**
      * Bountiful Ranger Station (was Abandoned; 47, section 6.6; 48, section
@@ -7649,6 +7650,9 @@ export const BALANCE = {
           turnAround: false,
           wanderers: 0,
           loose: 6,
+          walk: 1.9,
+          chase: 3.8,
+          sight: 7,
         },
         2: {
           areas: 1,
@@ -7659,6 +7663,9 @@ export const BALANCE = {
           turnAround: false,
           wanderers: 0,
           loose: 7,
+          walk: 2.2,
+          chase: 4.4,
+          sight: 8,
         },
         3: {
           areas: 1,
@@ -7669,6 +7676,9 @@ export const BALANCE = {
           turnAround: true,
           wanderers: 0,
           loose: 8,
+          walk: 2.2,
+          chase: 4.4,
+          sight: 9,
         },
         4: {
           areas: 2,
@@ -7679,6 +7689,9 @@ export const BALANCE = {
           turnAround: true,
           wanderers: 0,
           loose: 9,
+          walk: 2.2,
+          chase: 4.4,
+          sight: 9,
         },
         5: {
           areas: 3,
@@ -7689,6 +7702,9 @@ export const BALANCE = {
           turnAround: true,
           wanderers: 1,
           loose: 10,
+          walk: 2.2,
+          chase: 4.4,
+          sight: 9,
         },
       } as Readonly<
         Record<
@@ -7702,6 +7718,15 @@ export const BALANCE = {
             turnAround: boolean;
             wanderers: number;
             loose: number;
+            /**
+             * The bear's walk and charge (cells a second) and how far it sees
+             * (cells), over `bear`'s (57-minigame-changes.md, section 1.2: a
+             * little easier at Tiers I–II). TODO(wyatt): Tier I [1.9] / [3.8],
+             * sight [7]; Tier II [2.2] / [4.4], sight [8]; III–V as before.
+             */
+            walk: number;
+            chase: number;
+            sight: number;
           }
         >
       >,
@@ -7758,6 +7783,35 @@ export const BALANCE = {
       },
       /** A caught hiker's moment before the next one starts. */
       caughtSec: 1.2,
+      /**
+       * The bears' footsteps (57-minigame-changes.md, section 1.1): a step
+       * each `stepCells` a bear walks or charges (so at its own pace). Full
+       * at `fullCells` or nearer along the shortest way through the station,
+       * fading by the square to nothing at `silentCells`. Panned by
+       * `(bear.x − hiker.x) / panCells`, up to `panMost`. A bear in another
+       * area (Tiers IV–V), and the wanderer coming through a door for the
+       * `followSec` it takes, at `otherArea` of that, at `otherRate` of the
+       * pitch (muffled). The sound is `foot.pawHard`'s files for now, at
+       * `rate` (the manifest's `station.bearStep` has the volume). With the
+       * sound effects off, paw marks at the screen's edge instead, at most
+       * `marksMost` at once, each showing `markSec`.
+       * TODO(wyatt): a step every [1] cell; full at [3], silent at [16];
+       * pan ÷ [10] × [0.8]; another area × [0.35], rate [0.85];
+       * `foot.pawHard` at rate [0.7], volume [1.4]; marks at most [3]. The
+       * marks' time is Claude's.
+       */
+      steps: {
+        stepCells: 1,
+        fullCells: 3,
+        silentCells: 16,
+        panCells: 10,
+        panMost: 0.8,
+        otherArea: 0.35,
+        otherRate: 0.85,
+        rate: 0.7,
+        marksMost: 3,
+        markSec: 0.7,
+      },
     },
 
     /**
