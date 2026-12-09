@@ -58,6 +58,7 @@ import { TutorialsWindow } from '../tutorial/TutorialsWindow';
 import { welcomeLine } from '../summit/capsWords';
 import { coverBackground, coverOf } from '../cosmetics/coverLook';
 import styles from './MenuScreen.module.css';
+import { passShades } from '../../store/playerColors';
 
 const M = BALANCE.ui.menu;
 
@@ -150,6 +151,7 @@ export function MenuScreen({
   const [tag, setTag] = useState<MapTag>({ biome: MENU_STILLS[0]!, hikers: [] });
   useAmbience({ place: 'trail', biome: tag.biome as BiomeId, title: true });
   const pool = useMemo(() => passHikerIds(pass), [pass]);
+  const shades = useMemo(() => passShades(pass), [pass]);
 
   // ── The intro, on the song's clock ──
   const playIntro = intro && !reduced;
@@ -262,7 +264,13 @@ export function MenuScreen({
 
   return (
     <main className={styles.screen} aria-label="Hike in the Woods" onPointerDownCapture={skip}>
-      <MenuMap pool={pool} favorite={pass.favorite} reduced={reduced} onTag={setTag} />
+      <MenuMap
+        pool={pool}
+        favorite={pass.favorite}
+        colors={shades}
+        reduced={reduced}
+        onTag={setTag}
+      />
       <div ref={shadeRef} className={styles.shade} />
 
       <div className={styles.panel}>

@@ -1333,15 +1333,15 @@
 }
 
 /*
- * A token ring (55, section 16.1) is drawn round the token, so the token
- * doesn't clip it; the face and the Frozen mark stay round.
+ * An animated player color (56, section 19.5) is a ring drawn round the
+ * token, so the token doesn't clip it; the face and the Frozen mark stay round.
  */
-.token[data-ring] {
+.token[data-moving-color] {
   overflow: visible;
 }
 
-.token[data-ring] .tokenFace,
-.token[data-ring] .tokenFrozen {
+.token[data-moving-color] .tokenFace,
+.token[data-moving-color] .tokenFrozen {
   border-radius: 50%;
 }
 

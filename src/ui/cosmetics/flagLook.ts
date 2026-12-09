@@ -8,6 +8,10 @@
  * - **The map:** with the switch on and a flag other than Party Color
  *   equipped (a bought one), a flag stands on every tile of this section
  *   where a challenge was beaten (the score's `beatenSeen`).
+ * - **Moving flags** (56-custom-black-diamond-and-shop.md, sections 19.5 and
+ *   20): Fiery, Tie Dye and Icy, and Party Color in an animated player color,
+ *   move pixel by pixel (`clothAt`, drawn by `MovingFlag` and the summit's
+ *   canvas); `clothOf` is their still look.
  */
 import {
   DEFAULT_FLAG,
@@ -18,9 +22,11 @@ import {
   PASS_LETTER,
   type FlagId,
 } from '../../content/flags';
+import { playerColor, type PlayerColorId } from '../../content/playerColors';
 import type { GameState } from '../../engine';
 import { passColorHex, type PassColor } from '../../store/passes';
 import { equippedKey, type Styled } from './equip';
+import { FLAG_ANIM, partyPixel, shinePixel } from './flagMotion';
 
 /** A flag's cloth in colors: 8 rows of 12, top row first. */
 export type Cloth = readonly (readonly string[])[];
@@ -29,6 +35,14 @@ export type Cloth = readonly (readonly string[])[];
 export interface FlagColors {
   party: string;
   pass: string;
+  /** The leader's player color (56, section 19.5): an animated one moves on Party Color. */
+  partyId?: PlayerColorId | undefined;
+}
+
+/** A flag as it flies: its still cloth, and (a moving flag) its cloth at `t` seconds. */
+export interface FlagLook {
+  cloth: Cloth;
+  at?: ((t: number) => Cloth) | undefined;
 }
 
 /**
@@ -48,18 +62,55 @@ export const WAVE_FPS = 7;
 export const flagWave = (x: number, frame: number): number =>
   Math.round(Math.sin(x * 0.9 - frame * 2) * 0.8);
 
-/** A design's cloth, with the party's and the pass's colors filled in. */
-export function clothOf(id: FlagId, colors: FlagColors): Cloth {
+/** The cloth at `t`, or its still look (`t` null): each pixel from its letter. */
+function paint(id: FlagId, colors: FlagColors, t: number | null): Cloth {
   const def = FLAG_BY_ID[id] ?? FLAG_BY_ID[DEFAULT_FLAG];
-  return def.px.map((row) =>
-    [...row].map((ch) =>
-      ch === PARTY_LETTER
-        ? colors.party
-        : ch === PASS_LETTER
-          ? colors.pass
-          : (FLAG_PALETTE[ch] ?? colors.party),
-    ),
+  const party = colors.partyId ? playerColor(colors.partyId) : undefined;
+  const moving = party?.look ? party : undefined;
+  return def.px.map((row, y) =>
+    [...row].map((ch, x) => {
+      if (ch === PARTY_LETTER) {
+        if (!moving) return colors.party;
+        if (t !== null && moving.shine) {
+          const shine = shinePixel(x, y, t);
+          if (shine) return shine;
+        }
+        return partyPixel(moving, x, y, t ?? 0, t === null);
+      }
+      if (ch === PASS_LETTER) return colors.pass;
+      if (def.anim && t !== null) return FLAG_ANIM[def.anim](x, y, t, ch);
+      return FLAG_PALETTE[ch] ?? colors.party;
+    }),
   );
+}
+
+/** A design's cloth, with the party's and the pass's colors filled in: its still look. */
+export function clothOf(id: FlagId, colors: FlagColors): Cloth {
+  return paint(id, colors, null);
+}
+
+/**
+ * Does this flag move (56, sections 19.5 and 20)? Fiery, Tie Dye and Icy do,
+ * and a design with the party's color does in an animated player color.
+ */
+export function flagMoves(id: FlagId, colors: FlagColors): boolean {
+  const def = FLAG_BY_ID[id] ?? FLAG_BY_ID[DEFAULT_FLAG];
+  if (def.anim) return true;
+  const party = colors.partyId ? playerColor(colors.partyId) : undefined;
+  return !!party?.look && def.px.some((row) => row.includes(PARTY_LETTER));
+}
+
+/** A moving flag's cloth at `t` seconds (a still flag: its one look). */
+export function clothAt(id: FlagId, colors: FlagColors, t: number): Cloth {
+  return paint(id, colors, t);
+}
+
+/** A flag's look: still, and how it moves if it does. */
+export function flagLookOf(id: FlagId, colors: FlagColors): FlagLook {
+  return {
+    cloth: clothOf(id, colors),
+    ...(flagMoves(id, colors) ? { at: (t: number) => clothAt(id, colors, t) } : {}),
+  };
 }
 
 /** What a canvas needs to draw a cloth. */
@@ -104,19 +155,25 @@ export function beatenTiles(
     .filter((tileId) => !tileId.startsWith('?:'));
 }
 
-/** A pass's colors for its flag: the leader's color and the pass's own. */
+/** A pass's colors for its flag: the leader's color (and player color) and the pass's own. */
 export const flagColors = (
   pass: { color: PassColor } | null | undefined,
   leader: string,
-): FlagColors => ({ party: leader, pass: pass ? passColorHex(pass.color) : leader });
+  leaderId?: PlayerColorId,
+): FlagColors => ({
+  party: leader,
+  pass: pass ? passColorHex(pass.color) : leader,
+  ...(leaderId ? { partyId: leaderId } : {}),
+});
 
-/** The flags on this section's map: where they stand and their cloth, or none. */
+/** The flags on this section's map: where they stand and their look, or none. */
 export function mapFlags(
   state: Pick<GameState, 'score' | 'sectionIndex'>,
   pass: (Styled & { color: PassColor }) | null | undefined,
   leader: string,
-): { tiles: string[]; cloth: Cloth } | undefined {
+  leaderId?: PlayerColorId,
+): ({ tiles: string[] } & FlagLook) | undefined {
   if (!plantsFlags(pass)) return undefined;
   const tiles = beatenTiles(state.score?.beatenSeen, state.sectionIndex);
-  return { tiles, cloth: clothOf(equippedFlag(pass), flagColors(pass, leader)) };
+  return { tiles, ...flagLookOf(equippedFlag(pass), flagColors(pass, leader, leaderId)) };
 }

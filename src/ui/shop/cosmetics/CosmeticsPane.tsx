@@ -3,6 +3,9 @@
  * shop-hats.png, shop-flags.png, shop-tables.png): a row of category chips
  * and the picked category under it. Each category is its own file.
  *
+ * PLAYER COLORS took TOKEN RINGS' place (56-custom-black-diamond-and-shop.md,
+ * section 19.2).
+ *
  * Owned looks show `EQUIP`, or `EQUIPPED` on the one that's on, saved per
  * pass in `pass.style` (`passStore.setStyle`). Buying goes through
  * `useShop().buy` with `ownLook` (store/shop.ts).
@@ -14,15 +17,15 @@ import { DeviceColorsCategory } from './DeviceColorsCategory';
 import { FlagsCategory } from './FlagsCategory';
 import { HatsCategory } from './HatsCategory';
 import { PassCoversCategory } from './PassCoversCategory';
+import { PlayerColorsCategory } from './PlayerColorsCategory';
 import { TableSkinsCategory } from './TableSkinsCategory';
-import { TokenRingsCategory } from './TokenRingsCategory';
 import styles from './CosmeticsPane.module.css';
 
 const SHOWS: Record<CosmeticCategory, ComponentType> = {
   hats: HatsCategory,
   flags: FlagsCategory,
   tables: TableSkinsCategory,
-  rings: TokenRingsCategory,
+  colors: PlayerColorsCategory,
   devices: DeviceColorsCategory,
   covers: PassCoversCategory,
 };

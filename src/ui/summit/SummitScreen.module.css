@@ -397,6 +397,14 @@
   text-shadow: 2px 2px 0 #000000;
 }
 
+/* The circle and, in an animated player color, its moving ring (56, section 19.5). */
+.faceBox {
+  position: relative;
+  display: block;
+  width: 64px;
+  height: 64px;
+}
+
 .face {
   width: 64px;
   height: 64px;

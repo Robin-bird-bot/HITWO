@@ -1869,10 +1869,12 @@ export function GameScreen({
     !!trialOpen;
   // Flags on beaten challenges (55, section 18.2): a new one drops once the windows are gone.
   const leaderColor = hikerColor(hikers[0]);
+  // The leader's player color: an animated one moves on the Party Color flag (56, section 19.5).
+  const leaderColorId = hikers[0]?.colorId;
   const { score, sectionIndex } = state;
   const beatenFlags = useMemo(
-    () => mapFlags({ score, sectionIndex }, pass, leaderColor),
-    [score, sectionIndex, pass, leaderColor],
+    () => mapFlags({ score, sectionIndex }, pass, leaderColor, leaderColorId),
+    [score, sectionIndex, pass, leaderColor, leaderColorId],
   );
 
   return (

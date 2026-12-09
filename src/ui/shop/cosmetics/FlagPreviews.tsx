@@ -12,7 +12,6 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { ROSTER_BY_ID } from '../../../content/roster';
-import { PARTY_COLORS } from '../../../content/partyColors';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { MAP_FLAG, type Cloth } from '../../cosmetics/flagLook';
 import { PixelFlag } from '../../cosmetics/PixelFlag';
@@ -38,7 +37,14 @@ const STILL = {
 const FOOT = MAP_FLAG.foot;
 const MAP_POLE = MAP_FLAG.pole;
 
-export function FlagMapPreview({ cloth }: { cloth: Cloth | null }) {
+export function FlagMapPreview({
+  cloth,
+  at,
+}: {
+  cloth: Cloth | null;
+  /** A moving flag (56, section 20): its cloth at `t` seconds. */
+  at?: ((t: number) => Cloth) | undefined;
+}) {
   const k = BOX.w / STILL.crop.w;
   /** World pixels to the preview's. */
   const world = (STILL.tileWidth / HEX.w) * k;
@@ -66,6 +72,7 @@ export function FlagMapPreview({ cloth }: { cloth: Cloth | null }) {
               <span className={styles.shadow} style={{ '--px': `${px}px` } as CSSProperties} />
               <PixelFlag
                 cloth={cloth}
+                at={at}
                 px={px}
                 pole={MAP_POLE}
                 phase={i * 0.21}
@@ -81,7 +88,19 @@ export function FlagMapPreview({ cloth }: { cloth: Cloth | null }) {
 /** Art pixels shown per screen pixel, and where the summit sits once the view has slid. */
 const SUMMIT = { scale: 4, apex: { x: 84, y: 68 }, at: { x: 150, y: 150 } };
 
-export function FlagSummitPreview({ cloth, leaderId }: { cloth: Cloth; leaderId: string }) {
+export function FlagSummitPreview({
+  cloth,
+  at,
+  leaderId,
+  color,
+}: {
+  cloth: Cloth;
+  /** A moving flag (56, section 20): its cloth at `t` seconds. */
+  at?: ((t: number) => Cloth) | undefined;
+  leaderId: string;
+  /** The leader's color: the first spot's on the pass (56, section 19.5). */
+  color: string;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
   useEffect(() => {
@@ -92,7 +111,7 @@ export function FlagSummitPreview({ cloth, leaderId }: { cloth: Cloth; leaderId:
       id: leaderId,
       family: hiker?.family ?? 'human',
       // The leader's spot color.
-      color: PARTY_COLORS[0] ?? '#E2683C',
+      color,
       characterId: leaderId,
     });
     const TL = timelineFor(false, 0);
@@ -104,6 +123,7 @@ export function FlagSummitPreview({ cloth, leaderId }: { cloth: Cloth; leaderId:
         timeline: TL,
         fireworks: null,
         flag: cloth,
+        ...(at && !reduced ? { flagAt: at } : {}),
       });
     } catch {
       return;
@@ -122,7 +142,7 @@ export function FlagSummitPreview({ cloth, leaderId }: { cloth: Cloth; leaderId:
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [cloth, leaderId, reduced]);
+  }, [cloth, at, leaderId, color, reduced]);
   return (
     <div
       className={styles.summit}

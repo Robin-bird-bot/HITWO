@@ -30,6 +30,7 @@ export function DodgePage({
   creature,
   onCreature,
   hikerIds,
+  colors,
   dev,
   tier,
   onBack,
@@ -40,6 +41,8 @@ export function DodgePage({
   creature: string | null;
   onCreature(id: string): void;
   hikerIds: readonly string[];
+  /** Each spot's still shade (the pass's player colors). */
+  colors?: readonly string[];
   dev: boolean;
   /** The tier mode's: the page starts at it. */
   tier: Tier;
@@ -92,6 +95,7 @@ export function DodgePage({
       key={face.key}
       tile={face}
       hikerIds={hikerIds}
+      {...(colors ? { colors } : {})}
       dev={dev}
       tier={pageTier}
       picker={picker}

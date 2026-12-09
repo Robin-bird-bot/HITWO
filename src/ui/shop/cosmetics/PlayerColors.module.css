@@ -1,0 +1,179 @@
+/*
+ * The PLAYER COLORS category (56-custom-black-diamond-and-shop.md, section
+ * 19.4). The cards and the side column are Looks.module.css's; the token's
+ * paper is MoreLooks.module.css's.
+ */
+
+/*
+ * Four across, so every card clears the TRY IT column at 1600 × 1000 (five
+ * pushed the last one under it); the grid scrolls (30 colors).
+ */
+.grid[data-scroll] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 10px;
+}
+
+/* A card's picture: the token on map paper. */
+.pic {
+  position: relative;
+  width: 100%;
+  height: 96px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background:
+    radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.35), transparent 60%),
+    linear-gradient(160deg, #e9dcbc, #d6c59c);
+}
+
+.grid[data-scroll] .name {
+  font-size: 16px;
+}
+
+/* ANIMATED and SHINE, in the picture's top corner. */
+.tags {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  right: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.tags > span {
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: #1a1024;
+  color: #fff6e4;
+  font: 700 8px var(--font-lcd);
+  letter-spacing: 0.14em;
+}
+
+.tags > span[data-color-tag='shine'] {
+  background: #e9b44c;
+  color: #2b2520;
+}
+
+.side {
+  gap: 12px;
+}
+
+/* The party frame and the flag, side by side. */
+.row {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+}
+
+/* A party frame, small: as PartyFrames draws it. */
+.frame {
+  flex: 1;
+  padding: 0 10px 10px;
+  background: rgba(29, 34, 32, 0.92);
+  border: 3px solid #1a1024;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 25px;
+  margin: 0 -10px 8px -10px;
+  padding: 0 22px 0 12px;
+  background: var(--c);
+  color: #fff;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%);
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+}
+
+.frameBody {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.frameFace {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 8px;
+}
+
+.bars {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bars > i {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: #9cc3a8;
+}
+
+.bars > i:nth-child(2) {
+  background: #f2b950;
+}
+
+.bars > i:nth-child(3) {
+  background: #cda6ee;
+}
+
+/* The Party Color flag's sky. */
+.sky {
+  flex: none;
+  width: 150px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  border: 3px solid #1a1024;
+  border-radius: 8px;
+  background: linear-gradient(#a9d3ee, #e3f1f9);
+}
+
+.sky > svg,
+.sky > canvas {
+  margin-left: 22px;
+  margin-bottom: -6px;
+}
+
+/* TRY ON PLAYER 1–4. */
+.chips {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.chip {
+  height: 32px;
+  background: #fff6e4;
+  border: 3px solid #1a1024;
+  box-shadow: 0 3px 0 #1a1024;
+  font: 700 10px var(--font-lcd);
+  letter-spacing: 0.14em;
+  color: #2b2520;
+  cursor: pointer;
+}
+
+.chip:hover,
+.chip:focus-visible {
+  outline: none;
+  background: #f1e2bd;
+}
+
+.chip[data-on] {
+  background: #2e7d6b;
+  color: #fff6e4;
+}

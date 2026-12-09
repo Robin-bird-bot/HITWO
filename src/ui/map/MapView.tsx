@@ -161,7 +161,14 @@ interface MapViewProps {
    * flag, and whether a window is up (a new flag waits to drop). `key` is
    * the section: a new map starts with its own.
    */
-  flags?: { key: number; tiles: readonly string[]; cloth: Cloth; hold: boolean };
+  flags?: {
+    key: number;
+    tiles: readonly string[];
+    cloth: Cloth;
+    /** A moving flag (56, section 20): its cloth at `t` seconds. */
+    at?: ((t: number) => Cloth) | undefined;
+    hold: boolean;
+  };
   /**
    * Black Diamond's areas (56-custom-black-diamond-and-shop.md, section
    * 11.3): a dashed line and sign at each new area, and the trailhead's sign.
@@ -472,6 +479,7 @@ export function MapView({
               key={flags.key}
               tiles={flags.tiles}
               cloth={flags.cloth}
+              at={flags.at}
               hold={flags.hold}
               centerOf={(id) => {
                 const t = section.tiles[id];

@@ -21,14 +21,17 @@ export const SHOP_TABS: readonly { id: ShopTab; name: string; line: string; colo
   { id: 'cosmetics', name: COSMETICS, line: 'HATS, FLAGS, TABLES AND MORE', color: '#2E7D6B' },
 ];
 
-export type CosmeticCategory = 'hats' | 'flags' | 'tables' | 'rings' | 'devices' | 'covers';
+export type CosmeticCategory = 'hats' | 'flags' | 'tables' | 'colors' | 'devices' | 'covers';
 
-/** The Cosmetics tab's chips (55-game-text.md, "Cosmetics"). */
+/**
+ * The Cosmetics tab's chips (55-game-text.md, "Cosmetics"); `PLAYER COLORS`
+ * in place of `TOKEN RINGS` (56-game-text.md, "Player colors").
+ */
 export const COSMETIC_CATEGORIES: readonly { id: CosmeticCategory; label: string }[] = [
   { id: 'hats', label: 'HATS' },
   { id: 'flags', label: 'FLAGS' },
   { id: 'tables', label: 'TABLE SKINS' },
-  { id: 'rings', label: 'TOKEN RINGS' },
+  { id: 'colors', label: 'PLAYER COLORS' },
   { id: 'devices', label: 'DEVICE COLORS' },
   { id: 'covers', label: 'PASS COVERS' },
 ];
@@ -39,10 +42,31 @@ export const EQUIP = 'EQUIP';
 export const EQUIPPED = 'EQUIPPED';
 export const SHOWING = 'SHOWING';
 export const SHOW_THIS = 'OWNED · SHOW THIS';
+/** On a player color's or a flag's card (56-game-text.md, "Player colors"). */
+export const ANIMATED = 'ANIMATED';
+export const SHINE = 'SHINE';
 
 /** The Card Art tab's line (55-game-text.md, "Card Art"). */
 export const CARD_ART_LINE =
   'Golden and prismatic versions of a hiker’s card, for hikers you have. Pick which one shows in Hiker Select, the Paths window and the Gallery.';
+
+// ------------------------------------------------------------ notices
+
+/**
+ * Said once, on the Trading Post's next visit, when the pass's token rings
+ * were paid back (56-game-text.md, "Player colors"). Both kinds of caps when
+ * both came back (Claude's: "… +40 golden caps and +5 prismatic caps.").
+ */
+export function ringRefundLine(gold: number, prism: number): string {
+  const parts = [
+    ...(gold > 0 ? [`+${gold} ${capsWord('gold', gold)}`] : []),
+    ...(prism > 0 ? [`+${prism} ${capsWord('prism', prism)}`] : []),
+  ];
+  return `Token rings are gone, so their caps are back in your wallet: ${parts.join(' and ')}.`;
+}
+
+/** The notice's button. */
+export const NOTICE_OK = 'OK';
 
 // ------------------------------------------------------------ your hikers
 

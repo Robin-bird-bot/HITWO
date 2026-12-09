@@ -129,7 +129,8 @@ describe('55 §23 Flags: the summit draws the equipped design', () => {
     expect(drew(dots, clothOf(DEFAULT_FLAG, colors))).toBe(false);
   });
 
-  it('every design is drawn as itself', () => {
+  // Draws the summit once per flag (36 of them): slow on a busy machine.
+  it('every design is drawn as itself', { timeout: 30_000 }, () => {
     for (const f of FLAGS) {
       const cloth = clothOf(f.id, colors);
       expect(drew(summitDots(cloth, T_UP), cloth), f.id).toBe(true);

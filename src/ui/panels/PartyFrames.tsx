@@ -22,11 +22,13 @@
  * Shift- or Ctrl-click (or Select, on touch) picks hikers for a group
  * instead. Pack things dropped on a tag give, eat or feed, as before.
  */
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
 import { injuryLimit } from '../../config/difficulty';
 import { hikerColor } from '../../content/characters';
+import type { PlayerColorId } from '../../content/playerColors';
+import { colorBar } from '../cosmetics/playerColorBar';
 import { ITEMS } from '../../content';
 import { inStorm, moraleForecast, type GameState, type Hiker, type HikerId } from '../../engine';
 import { moraleLuck } from '../../engine/scavenge/rarity';
@@ -288,7 +290,8 @@ function Frame({
             {turn}
           </span>
         )}
-        <span className={styles.banner}>
+        {/* The header ribbon in the hiker's player color, moving if it's animated (56, section 19.5). */}
+        <PlayerBanner colorId={h.colorId}>
           <span className={styles.name}>{h.name.toUpperCase()}</span>
           {/* One diamond for each injury up to the level's limit (54, section 4; 55, section 3). */}
           <InjuryDiamonds
@@ -297,7 +300,7 @@ function Frame({
             limit={injuryLimit(state)}
             title={`Injuries: ${h.injuries} of ${injuryLimit(state)}`}
           />
-        </span>
+        </PlayerBanner>
         <span className={styles.bars}>
           {bars.map((b) => (
             <FrameBar
@@ -661,4 +664,21 @@ function useRefusedShake(key: number | undefined) {
     );
   }, [key, still]);
   return ref;
+}
+
+/** A frame's header ribbon in a player color: the moving fill, gleam and ink of an animated one. */
+function PlayerBanner({
+  colorId,
+  children,
+}: {
+  colorId: PlayerColorId | undefined;
+  children: ReactNode;
+}) {
+  if (!colorId) return <span className={styles.banner}>{children}</span>;
+  const bar = colorBar(colorId);
+  return (
+    <span {...bar} className={`${styles.banner} ${bar.className}`}>
+      {children}
+    </span>
+  );
 }

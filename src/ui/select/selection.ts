@@ -2,8 +2,8 @@
  * The hiker selection screen's party (Phase 10b): four spots, each empty or
  * holding a roster id. Pure, so the rules are easy to test.
  *
- * - Spot order is the run's hiker order, and each spot has its color
- *   (1 orange, 2 blue, 3 yellow, 4 purple).
+ * - Spot order is the run's hiker order, and each spot has its color (the
+ *   pass's; at first 1 orange, 2 blue, 3 yellow, 4 purple).
  * - Dropping on a filled spot swaps: the hiker who was there goes back to
  *   the list (or, from another spot, to that spot).
  * - No cloning: a variant can't join with its base hiker or another of
@@ -16,7 +16,7 @@
  *   and RANDOM take the pass's `isOpen`, so only open hikers go in. Without
  *   it, every hiker who isn't WIP can.
  */
-import { PARTY_COLORS } from '../../content/partyColors';
+import { DEFAULT_PLAYER_COLORS, playerColor, type PlayerColorId } from '../../content/playerColors';
 import { blockedBy, isPlayable, ROSTER, ROSTER_BY_ID } from '../../content/roster';
 import { TREES_BY_HIKER } from '../../content/trails/trees';
 import type { HikerSetup } from '../../engine/newGame';
@@ -152,12 +152,23 @@ export function fillRandom(party: Party, rand: () => number, isOpen: IsOpen = is
   return next;
 }
 
-/** The run's hikers, in spot order, each in their spot's color, with their starting trait. */
-export function startingParty(party: Party, starts: Starts = {}): HikerSetup[] {
+/**
+ * The run's hikers, in spot order, each in their spot's color, with their
+ * starting trait. The colors are the pass's (56, section 19.5): each hiker
+ * carries the still shade (`color`) and the color itself (`colorId`).
+ */
+export function startingParty(
+  party: Party,
+  starts: Starts = {},
+  colors: readonly PlayerColorId[] = DEFAULT_PLAYER_COLORS,
+): HikerSetup[] {
   return party.flatMap((id, spot) => {
     const hiker = id && isPlayable(id) ? ROSTER_BY_ID.get(id) : undefined;
     const start = id ? starts[id] : undefined;
-    return hiker ? [{ ...hiker, color: PARTY_COLORS[spot], ...(start ? { start } : {}) }] : [];
+    const colorId = colors[spot] ?? DEFAULT_PLAYER_COLORS[spot] ?? 'orange';
+    return hiker
+      ? [{ ...hiker, color: playerColor(colorId).shade, colorId, ...(start ? { start } : {}) }]
+      : [];
   });
 }
 

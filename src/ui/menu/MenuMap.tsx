@@ -39,6 +39,8 @@ interface MenuMapProps {
   /** The pass's hikers, and its favorite (in the first scene). */
   pool: readonly string[];
   favorite: string;
+  /** Each spot's token color: the pass's player colors' still shades (56, section 19.5). */
+  colors?: readonly string[];
   reduced: boolean;
   /** The biome tag's scene changed (at each fade's midpoint). */
   onTag(tag: MapTag): void;
@@ -49,7 +51,7 @@ const DEALT = 120;
 /** Frames longer than this (a hidden tab) count as this long. */
 const MAX_STEP = 0.1;
 
-export function MenuMap({ pool, favorite, reduced, onTag }: MenuMapProps) {
+export function MenuMap({ pool, favorite, colors = PARTY_COLORS, reduced, onTag }: MenuMapProps) {
   const [metas, setMetas] = useState<MapMeta[] | null>(null);
   useEffect(() => {
     let live = true;
@@ -177,7 +179,7 @@ export function MenuMap({ pool, favorite, reduced, onTag }: MenuMapProps) {
                 key={`${hiker}-${j}`}
                 data-tok=""
                 className={styles.tok}
-                style={{ '--c': PARTY_COLORS[j] } as CSSProperties}
+                style={{ '--c': colors[j] } as CSSProperties}
               >
                 <i className={styles.sh} />
                 <span className={styles.face}>

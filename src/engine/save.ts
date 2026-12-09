@@ -47,7 +47,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 58;
+export const SAVE_VERSION = 59;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -314,6 +314,10 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // of time (`outOfTime`). A save from before has none and plays as before;
   // rules from elsewhere are read leniently.
   57: (save) => readCustomSave(save),
+  // Dec 8 (56-custom-black-diamond-and-shop.md, section 19.5): each hiker's
+  // player color (`colorId`) is new and optional, so an older save has none
+  // and shows its plain colors.
+  58: (save) => save,
 };
 
 /** A save's Custom rules, read leniently (unknown keys dropped, numbers kept in range). */

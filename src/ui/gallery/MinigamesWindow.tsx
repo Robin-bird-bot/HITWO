@@ -21,6 +21,7 @@ import { galleryHikers, type GridPlace } from './gallery';
 import { GamePage } from './GamePage';
 import { MinigameGrid, TierMode } from './MinigameGrid';
 import styles from './Gallery.module.css';
+import { passShades } from '../../store/playerColors';
 
 /** Where the window sits on the stage: nearly all of it. */
 const BOX = { left: 30, top: 24, width: 1540, height: 952 } as const;
@@ -57,7 +58,9 @@ export function MinigamesWindow({
 }) {
   const [tile, setTile] = useState<GalleryTile | null>(null);
   const [playing, setPlaying] = useState<Playing | null>(null);
-  const stills = useMemo(() => galleryHikers(hikerIds), [hikerIds]);
+  // The pass's spot colors, as in a run (56, section 19.5: the still shades).
+  const colors = useMemo(() => passShades(pass), [pass]);
+  const stills = useMemo(() => galleryHikers(hikerIds, colors), [hikerIds, colors]);
   // The grid's scroll as it moves: kept when it's left (a page, or BACK).
   const scrollTop = useRef(place.scrollTop);
   const open = (t: GalleryTile) => {
@@ -70,6 +73,7 @@ export function MinigamesWindow({
   };
   const page = tile && {
     hikerIds,
+    colors,
     dev,
     tier: place.tier,
     onBack: () => setTile(null),

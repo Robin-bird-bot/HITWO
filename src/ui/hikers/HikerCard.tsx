@@ -101,6 +101,39 @@ const FOIL_VARS = {
   '--sheen-s': `${BALANCE.cardArt.sheenSec}s`,
 } as CSSProperties;
 
+const PRISM = BALANCE.cardArt.prism;
+/** The cooler Prismatic card's timings (56-custom-black-diamond-and-shop.md, section 21.1). */
+const PRISM_VARS = {
+  ...FOIL_VARS,
+  '--prism-paper': `${PRISM.paperSec}s`,
+  '--prism-panel': `${PRISM.panelSec}s`,
+  '--prism-window': `${PRISM.windowSec}s`,
+  '--prism-band': `${PRISM.bandSec}s`,
+  '--prism-glare': `${PRISM.glareSec}s`,
+  '--prism-spark': `${PRISM.sparkleSec}s`,
+  '--prism-medal': `${PRISM.medalSec}s`,
+  '--prism-tint': `${PRISM.tintSec}s`,
+  '--prism-gleam': `${PRISM.gleamSec}s`,
+} as CSSProperties;
+
+/**
+ * Where the Prismatic card's sparkles twinkle (px on the 300 × 420 card), in
+ * turn: the mock-up's five spots (Claude's), cycled for more.
+ */
+const SPARK_SPOTS: readonly (readonly [number, number])[] = [
+  [34, 60],
+  [250, 120],
+  [60, 330],
+  [230, 395],
+  [150, 30],
+];
+
+/** The portrait as a mask, for the layers laid over it. */
+const maskOf = (src: string): CSSProperties => {
+  const url = `url("${src}")`;
+  return { maskImage: url, WebkitMaskImage: url };
+};
+
 /** The PATHS button's glyph: a trail winding up. */
 const PATHS_GLYPH = 'M4 18c4-1 4-11 8-12s4 9 8 8M4 18h.01M12 6h.01M20 14h.01';
 
@@ -513,11 +546,23 @@ export function StepShapeBadge({
   );
 }
 
-/** The portrait, standing on the window's bottom edge (or a stand-in mark). */
-function Portrait({ data }: { data: HikerCardData }) {
+/**
+ * The portrait, standing on the window's bottom edge (or a stand-in mark).
+ * On a Prismatic card (56, section 21.1) a rainbow lies over it in `color`
+ * blend and a soft gleam passes, both masked to its own shape.
+ */
+function Portrait({ data, prism }: { data: HikerCardData; prism: boolean }) {
   const art = portraitArt(data.id);
   if (art.kind === 'portrait') {
-    return <img className={styles.cutout} src={art.src} alt="" draggable={false} />;
+    const img = <img className={styles.cutout} src={art.src} alt="" draggable={false} />;
+    if (!prism) return img;
+    return (
+      <>
+        {img}
+        <span className={styles.prismTint} style={maskOf(art.src)} data-prism-tint="" />
+        <span className={styles.prismGleam} style={maskOf(art.src)} aria-hidden="true" />
+      </>
+    );
   }
   if (art.kind === 'image') {
     return <img className={styles.fill} src={art.src} alt="" draggable={false} />;
@@ -594,7 +639,10 @@ function Front({
   const paper = (
     <div
       className={styles.paper}
-      style={{ ...stamped.vars, ...(look ? FOIL_VARS : {}) }}
+      style={{
+        ...stamped.vars,
+        ...(look ? (look.foil === 'prism' ? PRISM_VARS : FOIL_VARS) : {}),
+      }}
       data-locked={data.locked || undefined}
       data-foil={look?.foil}
       data-still={(look && still) || undefined}
@@ -616,7 +664,7 @@ function Front({
         >
           <span className={styles.wart} aria-hidden="true" />
           {!drift && <span className={styles.wfade} aria-hidden="true" />}
-          <Portrait data={data} />
+          <Portrait data={data} prism={look?.foil === 'prism'} />
         </div>
         <span className={styles.sp} title={data.family}>
           <FamilyMark icon={data.baseFamily} className={styles.spMark} />
@@ -671,6 +719,24 @@ function Front({
         <Glint />
       </div>
       {!data.locked && <Postmark data={data} look={look} />}
+      {look?.foil === 'prism' &&
+        !still &&
+        Array.from({ length: PRISM.sparkles }, (_, i) => {
+          const [x, y] = SPARK_SPOTS[i % SPARK_SPOTS.length]!;
+          return (
+            <span
+              key={i}
+              className={styles.spark}
+              data-spark=""
+              aria-hidden="true"
+              style={{
+                left: x,
+                top: y,
+                animationDelay: `${((i * PRISM.sparkleSec) / PRISM.sparkles).toFixed(2)}s`,
+              }}
+            />
+          );
+        })}
     </div>
   );
   const hats = worn && portraitArt(data.id).kind === 'portrait' && (
@@ -691,6 +757,7 @@ function Front({
             className={styles.medal}
             data-foil={look.foil}
             data-tier={look.tier}
+            data-still={still || undefined}
             aria-hidden="true"
           >
             {tierNumeral(look.tier)}

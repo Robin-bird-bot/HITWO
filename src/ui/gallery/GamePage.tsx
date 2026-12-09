@@ -84,6 +84,7 @@ function valueWords(s: Slider, v: number): string {
 export function GamePage({
   tile,
   hikerIds,
+  colors = PARTY_COLORS,
   dev,
   tier,
   picker,
@@ -94,6 +95,8 @@ export function GamePage({
   tile: GalleryTile;
   /** Who's Playing?'s picks, in spot order. */
   hikerIds: readonly string[];
+  /** Each spot's still shade: the pass's player colors (56, section 19.5). */
+  colors?: readonly string[];
   dev: boolean;
   /** The tier mode's: the page starts at it. */
   tier: Tier;
@@ -122,7 +125,7 @@ export function GamePage({
   const rows = sliders(info, settings);
   const ids = hikerIds.slice(0, 4);
   // The picked hikers play in their spots' colors, as in a run.
-  const hikers = testHikers(ids, packs, PARTY_COLORS);
+  const hikers = testHikers(ids, packs, colors);
   const poster = tilePoster(tile, tierOf(settings));
   const challenge = challengeFor(info, settings, {
     name: tile.name,

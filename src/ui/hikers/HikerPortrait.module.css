@@ -96,3 +96,185 @@
 .box[data-view='face'] .standIn {
   width: 55cqw;
 }
+
+/*
+ * ── Golden and Prismatic portraits (56-custom-black-diamond-and-shop.md, section 21.2) ──
+ *
+ * From the card's look (docs/mockups/dec8/tools/zzCards.tsx, `.pg` and `.pp`). The timings come
+ * from `BALANCE.cardArt.portrait` as CSS variables on the box.
+ */
+
+/* Over the window's backdrop, under the portrait: Golden's pale gold, Prismatic's greys. */
+.tone {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.box[data-foil='gold'] .tone {
+  background: linear-gradient(180deg, #f8eab8, #e2c26c);
+  mix-blend-mode: color;
+}
+
+.box[data-foil='prism'] .tone {
+  background: #8a8f9c;
+  mix-blend-mode: saturation;
+}
+
+/* Golden: the portrait in the card's gold tones (its same filter). */
+.box[data-foil='gold'] .portrait,
+.box[data-foil='gold'] .fill {
+  filter: sepia(1) saturate(2.3) hue-rotate(-8deg) brightness(1.08) contrast(1.1);
+}
+
+/* Prismatic: the portrait in greys, under the rainbow. */
+.box[data-foil='prism'] .portrait,
+.box[data-foil='prism'] .fill {
+  filter: grayscale(1) brightness(1.12) contrast(1.08);
+}
+
+/* The rainbow laid over the portrait in `color` blend, masked to its own shape, drifting. */
+.tint,
+.shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+}
+
+.tint {
+  mix-blend-mode: color;
+  background: linear-gradient(
+      125deg,
+      #ff6fbf,
+      #ffd24a 14%,
+      #6fe8a4 28%,
+      #4fc3ff 42%,
+      #a57bff 56%,
+      #ff6fbf 70%,
+      #ffd24a 84%,
+      #6fe8a4
+    )
+    0 0 / 125% 125%;
+  animation: tintSlide var(--prism-tint, 4s) ease-in-out infinite alternate;
+}
+
+@keyframes tintSlide {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 100% 100%;
+  }
+}
+
+/* A soft white gleam passing over the portrait. */
+.shine {
+  mix-blend-mode: soft-light;
+  opacity: 0.55;
+  background: linear-gradient(
+      110deg,
+      transparent 30%,
+      rgba(255, 255, 255, 0.95) 46%,
+      transparent 60%
+    )
+    0 0 / 300% 100%;
+  animation: gleam var(--prism-gleam, 3.6s) ease-in-out infinite;
+}
+
+@keyframes gleam {
+  0%,
+  55% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -60% 0;
+  }
+}
+
+/* Golden's gleam sweeping across the whole picture. */
+.goldGleam,
+.sheen,
+.edge {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.goldGleam {
+  background: linear-gradient(
+      110deg,
+      transparent 35%,
+      rgba(255, 248, 210, 0.65) 48%,
+      transparent 60%
+    )
+    0 0 / 300% 100%;
+  animation: gleam var(--gold-gleam, 3.2s) ease-in-out infinite;
+}
+
+/* Prismatic's soft rainbow sheen over the frame. */
+.sheen {
+  mix-blend-mode: overlay;
+  opacity: var(--prism-sheen, 0.35);
+  background: linear-gradient(
+      125deg,
+      rgba(255, 155, 210, 0.6),
+      rgba(255, 227, 138, 0.5) 25%,
+      rgba(155, 242, 192, 0.5) 50%,
+      rgba(143, 211, 255, 0.55) 75%,
+      rgba(198, 162, 255, 0.6)
+    )
+    0 0 / 250% 250%;
+  animation: sheenDrift var(--prism-tint, 4s) ease-in-out infinite alternate;
+}
+
+@keyframes sheenDrift {
+  to {
+    background-position: 100% 100%;
+  }
+}
+
+/* The foil's edge, inside the box (a token's player color ring stays outside it). */
+.box[data-foil='gold'] .edge {
+  box-shadow:
+    inset 0 0 0 2px #f3d98a,
+    inset 0 0 0 3px #9a7428;
+}
+
+.box[data-foil='prism'] .edge {
+  box-shadow:
+    inset 0 0 0 2px #ffffff,
+    inset 0 0 0 3px #c9a2ff,
+    inset 0 0 8px rgba(201, 162, 255, 0.8);
+}
+
+/* Small views (under 40 px) and reduced motion: no gleam or sheen. */
+@container (max-width: 39.98px) {
+  .goldGleam,
+  .sheen,
+  .shine {
+    display: none;
+  }
+}
+
+.box[data-small] .goldGleam,
+.box[data-small] .sheen,
+.box[data-small] .shine {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goldGleam,
+  .sheen,
+  .shine {
+    display: none;
+  }
+
+  .tint {
+    animation: none;
+  }
+}
