@@ -399,6 +399,8 @@ function fly(s: RopeSwingState, dt: number): RopeSwingState {
         ...standing,
         vx: 0,
         vy: 0,
+        // Back on the start ledge, the next jump can grab again.
+        slipped: false,
       };
   }
   if (y > RW.riverY || x < -10) return done(next, 'fell');

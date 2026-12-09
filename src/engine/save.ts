@@ -1131,8 +1131,17 @@ export function dropGoneCards(save: SaveData): SaveData {
   const known = (id: string | undefined) => !!id && !!CARDS[id];
   for (const tile of Object.values(state.section?.tiles ?? {})) {
     const card = tile.revealedCard;
-    if (card && !known(card.cardId)) delete tile.revealedCard;
-    else if (card?.alternative && !known(card.alternative)) delete card.alternative;
+    if (card && !known(card.cardId)) {
+      delete tile.revealedCard;
+      // What Binoculars and scouting said of it goes too: the tile draws anew.
+      delete tile.guess;
+      if (tile.scan) {
+        delete tile.scan.kind;
+        delete tile.scan.tier;
+      }
+    } else if (card?.alternative && !known(card.alternative)) delete card.alternative;
+    if (Array.isArray(tile.guess) && !tile.guess.every(known))
+      tile.guess = tile.guess.filter(known);
   }
   if (state.challenge && !known(state.challenge.cardId)) delete state.challenge;
   if (state.challenge?.alternative && !known(state.challenge.alternative.cardId))

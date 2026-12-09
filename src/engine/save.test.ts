@@ -741,6 +741,9 @@ describe('Trail Gauntlet goes (save v55 → v56, 57-minigame-changes.md, section
     // As a v55 save from before it went.
     raw.saveVersion = 55;
     raw.section.tiles[gone.id].revealedCard = { cardId: 'trail-gauntlet', tier: 3, scale: 1 };
+    raw.section.tiles[gone.id].guess = ['trail-gauntlet', 'corral', 'logjam'];
+    raw.section.tiles[gone.id].scan = { has: true, kind: 'challenge', tier: 3, nose: true };
+    raw.section.tiles[kept.id].guess = [kept.revealedCard!.cardId, 'trail-gauntlet', 'corral'];
     raw.section.pool = [...(raw.section.pool ?? []), 'trail-gauntlet'];
     raw.section.infoboard = {
       faceUp: ['trail-gauntlet', ...raw.section.pool.slice(0, 1)],
@@ -770,6 +773,10 @@ describe('Trail Gauntlet goes (save v55 → v56, 57-minigame-changes.md, section
     // The tile draws again on landing; the others keep theirs.
     expect(s.section.tiles[gone.id]!.revealedCard).toBeUndefined();
     expect(s.section.tiles[kept.id]!.revealedCard).toEqual(keptCard);
+    // What Binoculars and scouting said of the gone card goes too; a safe mark stays.
+    expect(s.section.tiles[gone.id]!.guess).toBeUndefined();
+    expect(s.section.tiles[gone.id]!.scan).toEqual({ has: true, nose: true });
+    expect(s.section.tiles[kept.id]!.guess).toEqual([keptCard!.cardId, 'corral']);
     expect(s.challenge).toBeUndefined();
     expect(s.section.pool).not.toContain('trail-gauntlet');
     expect(s.section.pool).toEqual(game.section.pool);

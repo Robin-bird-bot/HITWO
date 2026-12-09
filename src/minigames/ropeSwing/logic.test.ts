@@ -389,6 +389,15 @@ describe('57 §3: grab anywhere, red tops', () => {
     expect(ok.stage).toBe('slide');
   });
 
+  it('a slip that lands back on the start ledge can grab on the next jump', () => {
+    // Coming down onto the start ledge after a red-top slip (a gust pushed them back).
+    const rope = still(200);
+    const at = { x: RW.startEdge - 10, y: RW.ledgeY - FEET - 2 };
+    const s = tick({ ...flying(4, [rope], at, { vx: 0, vy: 120 }), slipped: true }, 1 / 60);
+    expect(s.stage).toBe('ledge');
+    expect(s.slipped).toBe(false);
+  });
+
   it('a red-top grab can’t then grab another rope on the way down', () => {
     // The second rope hangs 6 to the right of where the first one's red top drops the hiker.
     const first = still(200);
