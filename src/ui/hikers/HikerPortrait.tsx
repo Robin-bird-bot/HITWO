@@ -25,6 +25,11 @@
  * a soft rainbow sheen and a white and lilac edge. A small view (under [40]
  * px: `small`, or a container query) keeps the tones and edge but no gleam or
  * sheen; so does reduced motion. `foil` overrides the pass's (null: plain).
+ *
+ * **Nightmare** (58-hikers-unlocks-and-crafters.md, section 15): the portrait
+ * in grays under a red-to-crimson wash (`color` blend, masked to it), a dark
+ * red window, a red edge and a soft red glow from below that breathes. It
+ * never burns: the fire is only on the card.
  */
 import type { CSSProperties } from 'react';
 import { ASSETS } from '../../config/assets';
@@ -55,6 +60,7 @@ const FOIL_VARS = {
   '--prism-tint': `${P.prismTintSec}s`,
   '--prism-gleam': `${P.prismGleamSec}s`,
   '--prism-sheen': String(P.prismSheen),
+  '--nm-breathe': `${BALANCE.cardArt.nightmare.breatheSec}s`,
 } as CSSProperties;
 
 /** A layer masked to the portrait's own shape, as the image is drawn (the window's full size). */
@@ -84,7 +90,7 @@ export function HikerPortrait({
   hats?: boolean | HatsWorn | undefined;
   /** A small view (under [40] px, like a map token): no gleam or sheen. Else from `style`'s width. */
   small?: boolean | undefined;
-  /** Golden or Prismatic (21.2); left out: the card the pass shows; null: plain. */
+  /** Golden, Prismatic or Nightmare; left out: the card the pass shows; null: plain. */
   foil?: Foil | null | undefined;
 }) {
   const looks = useHikerLooks();
@@ -137,6 +143,9 @@ export function HikerPortrait({
             {!tiny && <span className={styles.shine} style={maskOf(art.src)} data-gleam="" />}
           </>
         )}
+        {shown === 'nightmare' && art.kind === 'portrait' && (
+          <span className={styles.nmTint} style={maskOf(art.src)} data-tint="" />
+        )}
       </span>
       {art.kind === 'icon' && <FamilyMark icon={art.icon} className={styles.standIn} />}
       {shown && <FoilOver foil={shown} tiny={tiny} />}
@@ -159,17 +168,21 @@ export function HikerPortrait({
 
 /**
  * Over the whole picture: Golden's gleam sweeping across, Prismatic's soft
- * rainbow sheen (not on a small view), and the foil's edge.
+ * rainbow sheen, Nightmare's red glow from below (none on a small view), and
+ * the foil's edge.
  */
 function FoilOver({ foil, tiny }: { foil: Foil; tiny: boolean }) {
   return (
     <>
-      {!tiny && (
-        <span
-          className={foil === 'gold' ? styles.goldGleam : styles.sheen}
-          {...(foil === 'gold' ? { 'data-gleam': '' } : { 'data-sheen': '' })}
-        />
-      )}
+      {!tiny &&
+        (foil === 'nightmare' ? (
+          <span className={styles.nmGlow} data-glow="" />
+        ) : (
+          <span
+            className={foil === 'gold' ? styles.goldGleam : styles.sheen}
+            {...(foil === 'gold' ? { 'data-gleam': '' } : { 'data-sheen': '' })}
+          />
+        ))}
       <span className={styles.edge} />
     </>
   );

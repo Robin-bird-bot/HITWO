@@ -1593,9 +1593,219 @@ button.tab:hover {
   }
 }
 
+/*
+ * Nightmare (58-hikers-unlocks-and-crafters.md, section 15; zzUnlocks.tsx's `.nm`): near-black and
+ * deep red paper crossed by thin red cracks, with red glows in two corners, breathing; a black-red
+ * panel with a red line; ember letters; fire in the window in place of the watercolor (fire.ts),
+ * and a fainter fire on the paper under the panels; the portrait in greys under a red wash with a
+ * red glow; a black-to-red name band; embers rising. The timings come from
+ * `BALANCE.cardArt.nightmare` as CSS variables on the paper.
+ */
+.paper[data-foil='nightmare'] {
+  background:
+    radial-gradient(55% 38% at 18% 12%, rgba(210, 24, 24, 0.45), transparent 70%),
+    radial-gradient(48% 34% at 86% 84%, rgba(255, 70, 20, 0.38), transparent 70%),
+    repeating-linear-gradient(
+      128deg,
+      transparent 0 11px,
+      rgba(190, 14, 14, 0.42) 11px 12px,
+      transparent 12px 23px
+    ),
+    repeating-linear-gradient(
+      52deg,
+      transparent 0 15px,
+      rgba(120, 0, 0, 0.38) 15px 16px,
+      transparent 16px 31px
+    ),
+    linear-gradient(160deg, #1c0a0c, #0b0506 45%, #26090c 75%, #0b0506);
+  animation: nmBreathe var(--nm-breathe, 3.4s) ease-in-out infinite alternate;
+}
+
+@keyframes nmBreathe {
+  from {
+    filter: brightness(0.92) saturate(1);
+  }
+  to {
+    filter: brightness(1.12) saturate(1.25);
+  }
+}
+
+/* The fires: small canvases scaled up crisp. The paper's is under the panels, in `screen`. */
+.paperFire,
+.winFire {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.paperFire {
+  z-index: 0;
+  mix-blend-mode: screen;
+}
+
+.winFire {
+  z-index: 1;
+}
+
+.paper[data-foil='nightmare'] .eng {
+  background:
+    radial-gradient(70% 50% at 50% 120%, rgba(200, 20, 20, 0.35), transparent 70%),
+    linear-gradient(165deg, #13070a, #2a0a0e 40%, #15070a 70%, #310b10);
+  box-shadow:
+    inset 0 0 0 2px #ff3b30,
+    inset 0 0 0 4px #3a080b,
+    inset 0 0 0 5px #b01e1e;
+}
+
+.paper[data-foil='nightmare'] .scene {
+  opacity: 0.1;
+}
+
+/* The header and footer: ember letters with a red glow. */
+.paper[data-foil='nightmare'] .hdr,
+.paper[data-foil='nightmare'] .ft {
+  background: linear-gradient(180deg, #ffb07a, #ff4b2b 45%, #b0101a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 4px rgba(255, 40, 20, 0.65));
+}
+
+/* The window: dark, the fire burning up from its bottom, no watercolor; a red line and glow. */
+.paper[data-foil='nightmare'] .win {
+  border-color: #ff3b30;
+  background: linear-gradient(180deg, #0b0304, #1a0406 45%, #3a0609);
+  box-shadow: 0 0 14px rgba(255, 30, 20, 0.55);
+}
+
+.paper[data-foil='nightmare'] .cutout {
+  filter: grayscale(1) brightness(1.08) contrast(1.2) drop-shadow(0 0 1px #000)
+    drop-shadow(0 0 7px rgba(255, 30, 20, 0.9));
+}
+
+/* Over the cutout, sized and placed like it: the red-to-crimson wash (`color` blend). */
+.nmTint {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: -4px;
+  height: 104%;
+  aspect-ratio: 750 / 620;
+  transform: translateX(-50%);
+  pointer-events: none;
+  mix-blend-mode: color;
+  background: linear-gradient(180deg, #ff3b2b, #c2121a 55%, #6a0008);
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+}
+
+/* The name band: black to deep red, red lines above and below, the name pale pink and glowing. */
+.paper[data-foil='nightmare'] .band {
+  background: linear-gradient(90deg, #0b0304, #3a0609 30%, #7a0d14 50%, #3a0609 70%, #0b0304);
+  box-shadow:
+    inset 0 2px 0 #ff3b30,
+    inset 0 -2px 0 #ff3b30;
+}
+
+.paper[data-foil='nightmare'] .bandName {
+  color: #ffd0c0;
+  text-shadow:
+    0 0 6px #ff2a1a,
+    0 1px 0 #000;
+}
+
+.paper[data-foil='nightmare'] .sub {
+  color: #ffd0c0;
+}
+
+.paper[data-foil='nightmare'] .mark {
+  border-color: rgba(255, 70, 50, 0.6);
+  color: rgba(255, 90, 70, 0.75);
+}
+
+.paper[data-foil='nightmare'] .sheen {
+  mix-blend-mode: screen;
+  background: radial-gradient(80% 40% at 50% 105%, rgba(255, 60, 20, 0.18), transparent 70%);
+}
+
+.paper[data-foil='nightmare'] .glare::before {
+  mix-blend-mode: screen;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 80, 40, 0.35) 35%,
+    rgba(255, 220, 200, 0.45) 50%,
+    rgba(255, 80, 40, 0.35) 65%,
+    transparent
+  );
+}
+
+/* Its sparkles burn ember red. */
+.paper[data-foil='nightmare'] .spark {
+  filter: drop-shadow(0 0 3px #ffb14a) drop-shadow(0 0 6px #ff3b2b) drop-shadow(0 0 10px #c4121a);
+}
+
+.paper[data-foil='nightmare'] .spark::before,
+.paper[data-foil='nightmare'] .spark::after {
+  background: #ffd0a0;
+}
+
+/* Embers rising from the bottom, in turn. */
+.ember {
+  position: absolute;
+  z-index: 9;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffb14a;
+  box-shadow: 0 0 6px 2px rgba(255, 80, 20, 0.85);
+  pointer-events: none;
+  opacity: 0;
+  animation: emberRise var(--nm-ember, 3.2s) linear infinite;
+}
+
+@keyframes emberRise {
+  0% {
+    transform: translateY(0) scale(1);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(-150px) translateX(10px) scale(0.3);
+    opacity: 0;
+  }
+}
+
+.ribbon[data-foil='nightmare'] {
+  background: linear-gradient(90deg, #3a0609, #c4121a);
+  color: #ffd0c0;
+}
+
+.medal[data-foil='nightmare'] {
+  background: radial-gradient(circle at 38% 32%, #ff8a5a, #c4121a 45%, #4a0606);
+  color: #ffd0c0;
+  text-shadow: 0 0 6px #ff2a1a;
+  box-shadow:
+    0 0 0 3px #2a0b0e,
+    0 0 0 5px #d32020,
+    0 0 12px rgba(255, 40, 20, 0.7),
+    0 4px 8px rgba(0, 0, 0, 0.4);
+}
+
 /* Reduced motion: no glare or sparkles, and everything else holds still. */
 .paper[data-still] .glare,
 .paper[data-still] .spark,
+.paper[data-still] .ember,
 .paper[data-still] .prismGleam {
   display: none;
 }
@@ -1605,6 +1815,7 @@ button.tab:hover {
 .paper[data-still][data-foil='prism'] .eng,
 .paper[data-still][data-foil='prism'] .win,
 .paper[data-still][data-foil='prism'] .band,
+.paper[data-still][data-foil='nightmare'],
 .paper[data-still] .prismTint,
 .medal[data-still]::before {
   animation: none;
@@ -1613,6 +1824,7 @@ button.tab:hover {
 @media (prefers-reduced-motion: reduce) {
   .glare,
   .spark,
+  .ember,
   .prismGleam {
     display: none;
   }
@@ -1622,6 +1834,7 @@ button.tab:hover {
   .paper[data-foil='prism'] .eng,
   .paper[data-foil='prism'] .win,
   .paper[data-foil='prism'] .band,
+  .paper[data-foil='nightmare'],
   .prismTint,
   .medal[data-foil='prism']::before {
     animation: none;

@@ -32,6 +32,12 @@
  * the sheen and the glare are elements of their own; the postmark gives the
  * month it was bought. No glare or sheen movement under reduced motion.
  *
+ * **Nightmare** (58-hikers-unlocks-and-crafters.md, section 15; the mock-up's
+ * `.nm` in zzUnlocks.tsx): near-black and red paper that breathes, a pixel
+ * fire in the window in place of the watercolor and a fainter one on the
+ * paper (fire.ts: only while the card is on screen, still under reduced
+ * motion), embers rising, and the portrait in greys under a red wash.
+ *
  * **Hats** (55, section 17): the hats the hiker has on (`hat`, or the pass's)
  * sit over the portrait, outside the window and the paper, so they're never
  * clipped. Never on a locked hiker.
@@ -81,6 +87,7 @@ import {
   type StepReadout,
 } from './cardData';
 import styles from './HikerCard.module.css';
+import { useFire, type FireSize } from './fire';
 import { useFit } from './fitText';
 import { foilFooter, FOIL_HEADER, FOIL_RIBBON, postmarkLines, tierNumeral } from './foilWords';
 import { useHikerLooks, type CardLook } from './hikerLooks';
@@ -116,9 +123,33 @@ const PRISM_VARS = {
   '--prism-gleam': `${PRISM.gleamSec}s`,
 } as CSSProperties;
 
+const NIGHTMARE = BALANCE.cardArt.nightmare;
+/** The Nightmare card's timings (58, section 15). */
+const NIGHTMARE_VARS = {
+  ...FOIL_VARS,
+  '--nm-breathe': `${NIGHTMARE.breatheSec}s`,
+  '--nm-ember': `${NIGHTMARE.emberSec}s`,
+} as CSSProperties;
+
+/**
+ * Where the Nightmare card's embers start (px on the 300 × 420 card), along
+ * its bottom: the mock-up's seven spots, raised to sit on the card (Claude's),
+ * cycled for more.
+ */
+const EMBER_SPOTS: readonly (readonly [number, number])[] = [
+  [40, 400],
+  [90, 412],
+  [150, 405],
+  [210, 414],
+  [260, 398],
+  [120, 380],
+  [240, 362],
+];
+
 /**
  * Where the Prismatic card's sparkles twinkle (px on the 300 × 420 card), in
- * turn: the mock-up's five spots (Claude's), cycled for more.
+ * turn: the mock-up's five spots (Claude's), cycled for more. The Nightmare
+ * card's are ember red.
  */
 const SPARK_SPOTS: readonly (readonly [number, number])[] = [
   [34, 60],
@@ -549,13 +580,21 @@ export function StepShapeBadge({
 /**
  * The portrait, standing on the window's bottom edge (or a stand-in mark).
  * On a Prismatic card (56, section 21.1) a rainbow lies over it in `color`
- * blend and a soft gleam passes, both masked to its own shape.
+ * blend and a soft gleam passes, both masked to its own shape; on a
+ * Nightmare card (58, section 15), a red-to-crimson wash.
  */
-function Portrait({ data, prism }: { data: HikerCardData; prism: boolean }) {
+function Portrait({ data, foil }: { data: HikerCardData; foil: Foil | undefined }) {
   const art = portraitArt(data.id);
   if (art.kind === 'portrait') {
     const img = <img className={styles.cutout} src={art.src} alt="" draggable={false} />;
-    if (!prism) return img;
+    if (foil === 'nightmare')
+      return (
+        <>
+          {img}
+          <span className={styles.nmTint} style={maskOf(art.src)} data-nightmare-tint="" />
+        </>
+      );
+    if (foil !== 'prism') return img;
     return (
       <>
         {img}
@@ -603,6 +642,23 @@ function Postmark({ data, look }: { data: HikerCardData; look: CardLook | null }
   );
 }
 
+/** A pixel fire on its own canvas (fire.ts), burning while it's mounted. */
+function Fire({
+  size,
+  still,
+  className,
+  name,
+}: {
+  size: FireSize;
+  still: boolean;
+  className: string | undefined;
+  name: string;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useFire(ref, size, still);
+  return <canvas ref={ref} className={className} data-fire={name} aria-hidden="true" />;
+}
+
 function Front({
   data,
   look,
@@ -641,12 +697,21 @@ function Front({
       className={styles.paper}
       style={{
         ...stamped.vars,
-        ...(look ? (look.foil === 'prism' ? PRISM_VARS : FOIL_VARS) : {}),
+        ...(look
+          ? look.foil === 'prism'
+            ? PRISM_VARS
+            : look.foil === 'nightmare'
+              ? NIGHTMARE_VARS
+              : FOIL_VARS
+          : {}),
       }}
       data-locked={data.locked || undefined}
       data-foil={look?.foil}
       data-still={(look && still) || undefined}
     >
+      {look?.foil === 'nightmare' && (
+        <Fire size={NIGHTMARE.paper} still={still} className={styles.paperFire} name="paper" />
+      )}
       {look && (
         <>
           <span className={styles.sheen} aria-hidden="true" />
@@ -662,9 +727,16 @@ function Front({
           data-drift={drift || undefined}
           data-locked={data.locked || undefined}
         >
-          <span className={styles.wart} aria-hidden="true" />
-          {!drift && <span className={styles.wfade} aria-hidden="true" />}
-          <Portrait data={data} prism={look?.foil === 'prism'} />
+          {look?.foil === 'nightmare' ? (
+            // Fire in place of the watercolor (58, section 15).
+            <Fire size={NIGHTMARE.window} still={still} className={styles.winFire} name="window" />
+          ) : (
+            <>
+              <span className={styles.wart} aria-hidden="true" />
+              {!drift && <span className={styles.wfade} aria-hidden="true" />}
+            </>
+          )}
+          <Portrait data={data} foil={look?.foil} />
         </div>
         <span className={styles.sp} title={data.family}>
           <FamilyMark icon={data.baseFamily} className={styles.spMark} />
@@ -719,7 +791,25 @@ function Front({
         <Glint />
       </div>
       {!data.locked && <Postmark data={data} look={look} />}
-      {look?.foil === 'prism' &&
+      {look?.foil === 'nightmare' &&
+        !still &&
+        Array.from({ length: NIGHTMARE.embers }, (_, i) => {
+          const [x, y] = EMBER_SPOTS[i % EMBER_SPOTS.length]!;
+          return (
+            <span
+              key={`e${i}`}
+              className={styles.ember}
+              data-ember=""
+              aria-hidden="true"
+              style={{
+                left: x,
+                top: y,
+                animationDelay: `${((i * NIGHTMARE.emberSec) / NIGHTMARE.embers).toFixed(2)}s`,
+              }}
+            />
+          );
+        })}
+      {(look?.foil === 'prism' || look?.foil === 'nightmare') &&
         !still &&
         Array.from({ length: PRISM.sparkles }, (_, i) => {
           const [x, y] = SPARK_SPOTS[i % SPARK_SPOTS.length]!;
