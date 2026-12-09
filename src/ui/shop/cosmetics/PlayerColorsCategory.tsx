@@ -5,7 +5,8 @@
  * - **Left:** a card for each of the 30 colors, in order: a token (the pass's
  *   favorite hiker, ringed in the color), the name, and its price or
  *   `OWNED`. The animated ones say `ANIMATED`; Gold, Holographic and
- *   Prismatic `SHINE`. The grid scrolls.
+ *   Prismatic `SHINE`. Four across (five hid the last column under TRY IT);
+ *   the grid scrolls.
  * - **Right, `TRY IT · {COLOR}`:** the four spots' tokens on a map tile with
  *   the picked color on the chosen spot, a party frame with its header in
  *   it, the Party Color flag waving in it, `TRY ON PLAYER 1`…`4` (which spot

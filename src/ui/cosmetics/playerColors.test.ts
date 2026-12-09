@@ -52,6 +52,8 @@ import { HikerLooksContext, looksOf } from '../hikers/hikerLooks';
 import { HikerTokens } from '../map/HikerTokens';
 import { HikerSelect } from '../select/HikerSelect';
 import { startingParty } from '../select/selection';
+import looksCss from '../shop/cosmetics/Looks.module.css?raw';
+import colorsShopCss from '../shop/cosmetics/PlayerColors.module.css?raw';
 import { PlayerColorsCategory } from '../shop/cosmetics/PlayerColorsCategory';
 import { ShopContext } from '../shop/shopContext';
 import { ringRefundLine } from '../shop/shopWords';
@@ -448,6 +450,11 @@ describe('56 §19.5 Where the colors show', () => {
     expect(cardOf('prismatic')).toContain('>8<');
     expect(cardOf('gold')).toContain('SHINE');
     expect(html).toContain('TRY IT · ORANGE');
+    // Four across, never wider than the grid, so no card hides under TRY IT.
+    expect(colorsShopCss).toMatch(
+      /\.grid\[data-scroll\] \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/,
+    );
+    expect(looksCss).toMatch(/\.grid \{[^}]*min-width: 0;/);
     for (const n of [1, 2, 3, 4]) expect(html).toContain(`TRY ON PLAYER ${n}`);
     expect(html).toContain('data-color-preview="map"');
     expect(html).toContain('data-color-preview="frame"');

@@ -11,6 +11,8 @@
 
 .grid {
   flex: 1;
+  /* Never wider than its share: a card's contents can't push it under the side column. */
+  min-width: 0;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 14px 12px;
@@ -23,7 +25,7 @@
 }
 
 .grid[data-cols='4'] {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 /*
