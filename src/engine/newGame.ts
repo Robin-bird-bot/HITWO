@@ -1,6 +1,6 @@
 import { freshScore, scoreCaps } from './score';
 import { makeItem, withDefaults } from './items/make';
-import { ITEMS, isOffered } from '../content/items';
+import { ITEMS, isOfferedOn } from '../content/items';
 import { PARTY_COLORS } from '../content/partyColors';
 import { fireBiomeStart, fireRunStart, wrapsPresents } from './effects';
 import { makePresent } from './items/presents';
@@ -14,7 +14,7 @@ import {
   CLASSIC_LENGTH,
   CLASSIC_RULES,
   CLASSIC_SECTION_ROWS,
-  DIFFICULTY,
+  difficultyOf,
   lengthFor,
   rulesFor,
   sectionRowsFor,
@@ -28,7 +28,8 @@ import { pick, seedRng, shuffle } from './rng';
 import { SAVE_VERSION } from './save';
 import { generateSection } from './trail/generate';
 import { firstAreaRows } from './areas';
-import { pickRunBiomes } from './run';
+import { customLength, pickCustomBiomes, pickRunBiomes } from './run';
+import { customHikeRules, type CustomRules } from './custom';
 import { freshWeather } from './weather';
 import type {
   BiomeId,
@@ -49,6 +50,7 @@ import type {
 import { startBiomePopup } from './station/popup';
 import { startStorm } from './storm';
 import { placePool } from './challenges/pool';
+import { revealWholeMap } from './challenges/reveal';
 import { pushEvent } from './log';
 
 /**
@@ -114,6 +116,14 @@ export interface NewGameOptions {
   difficulty?: DifficultyId;
   /** Easy and Medium: 2 biomes (normal) or 3 (full). Hard and Black Diamond are always full. */
   length?: HikeLength;
+  /**
+   * A Custom hike's rules (56-custom-black-diamond-and-shop.md, section 9.1).
+   * The hike is Medium underneath (`difficulty` is set to it), with these
+   * rules over it; the level and length asked for are ignored.
+   */
+  custom?: CustomRules;
+  /** The preset it was started from, if one was loaded and unchanged (Past Hikes). */
+  customPreset?: string;
 }
 
 /** One hiker's packing: item ids for the bag, and the resources their bundles opened into. */
@@ -133,19 +143,37 @@ export function createGame({
   tier = 1,
   startingResources = true,
   packed,
-  difficulty,
+  difficulty: askedLevel,
   length: asked,
+  custom: askedCustom,
+  customPreset,
 }: NewGameOptions): GameState {
   const rng = seedRng(seed);
+  // A Custom hike is Medium underneath, with its rules over it (56, section 9.1).
+  const custom = askedCustom ? structuredClone(askedCustom) : undefined;
+  const difficulty: DifficultyId | undefined = custom ? 'medium' : askedLevel;
   // The hike's shape, saved now and read from the state after (54, section 2).
-  const length = difficulty ? lengthFor(difficulty, asked) : (asked ?? CLASSIC_LENGTH);
-  const sectionRows = difficulty
-    ? sectionRowsFor(difficulty, BALANCE.trail.middleRows)
-    : CLASSIC_SECTION_ROWS;
-  const rules = difficulty ? rulesFor(difficulty) : { ...CLASSIC_RULES };
-  // Each run picks its biomes (43-phase-12f.md, section 4). A biome asked for
+  const length = custom
+    ? customLength(custom)
+    : difficulty
+      ? lengthFor(difficulty, asked)
+      : (asked ?? CLASSIC_LENGTH);
+  const sectionRows = custom
+    ? Math.max(1, custom.tilesPerBiome)
+    : difficulty
+      ? sectionRowsFor(difficulty, BALANCE.trail.middleRows)
+      : CLASSIC_SECTION_ROWS;
+  const rules = custom
+    ? customHikeRules(custom)
+    : difficulty
+      ? rulesFor(difficulty)
+      : { ...CLASSIC_RULES };
+  // Each run picks its biomes (43-phase-12f.md, section 4); a Custom hike's
+  // are its own, with its Randoms rolled (56, section 2.1). A biome asked for
   // (tests, the debug map) or a ready-made section takes the first slot.
-  const runBiomes = pickRunBiomes(seed, difficulty, length);
+  const runBiomes = custom
+    ? pickCustomBiomes(seed, custom)
+    : pickRunBiomes(seed, difficulty, length);
   const first = given?.biome ?? biome;
   if (first) runBiomes[0] = first;
   const section = structuredClone(
@@ -158,6 +186,7 @@ export function createGame({
         ...(runBiomes.length === 1 ? { firstRows: firstAreaRows(sectionRows) } : {}),
         rows: sectionRows,
         ...(difficulty ? { difficulty } : {}),
+        ...(custom ? { custom } : {}),
       }),
   );
   const trailhead = section.tiles[section.trailheadId];
@@ -170,12 +199,14 @@ export function createGame({
     length,
     sectionRows,
     rules,
+    ...(custom ? { custom } : {}),
+    ...(custom && customPreset ? { customPreset } : {}),
     rng,
     day: 1,
     phase: 'morning',
     sectionIndex: 0,
     section,
-    weather: freshWeather(seed, 1, section.biome),
+    weather: freshWeather(seed, 1, section.biome, custom?.weather),
     hikers: hikers.map((setup, i): Hiker => ({
       id: setup.id,
       name: setup.name,
@@ -227,7 +258,7 @@ export function createGame({
     counters: freshCounters(),
     score: freshScore(),
     history: [],
-    party: startingParty(difficulty),
+    party: startingParty(difficulty, custom),
     // A one-biome hike starts in its first area (56, section 18.2).
     ...(runBiomes.length === 1 ? { stage: 0 } : {}),
     nextEventId: 1,
@@ -247,6 +278,8 @@ export function createGame({
   // The biome's challenge pool goes on its tiles (25-challenges-on-the-map.md,
   // section 1). A ready-made section (tests) draws its cards on landing, as before.
   if (!given) placePool(state);
+  // Custom's Map Revealed: every tile shows from the start (56, section 9.7).
+  revealWholeMap(state);
   // The storm, if Biome 1 has one: behind the trailhead, first moving on Day 2
   // (54, section 6.2). Before the Merchant, which never pops up under it.
   startStorm(state, false);
@@ -268,8 +301,9 @@ export function createGame({
  * section 12): Black Diamond's at Level 3 with 6 points to spend, and no
  * level-up rolls owed for the levels it starts with; any other at 0.
  */
-export function startingParty(difficulty?: DifficultyId): PartyXp {
-  const d = difficulty ? DIFFICULTY[difficulty] : undefined;
+export function startingParty(difficulty?: DifficultyId, custom?: CustomRules): PartyXp {
+  // A Custom hike's starting level, with its points a level (56, section 2.3).
+  const d = difficulty || custom ? difficultyOf({ difficulty, custom }) : undefined;
   const level = Math.max(0, d?.startLevel ?? 0);
   const points = Math.max(0, d?.startPoints ?? 0);
   if (!level && !points) return { xp: 0, level: 0, points: 0 };
@@ -300,7 +334,7 @@ function giveStartingBag(state: GameState, h: Hiker, bag: StartingBag): void {
       (d) =>
         d.tier === want.tier &&
         !!d.recipe &&
-        isOffered(d) &&
+        isOfferedOn(state, d) &&
         (!want.type || d.type === want.type) &&
         !known.has(d.id),
     )

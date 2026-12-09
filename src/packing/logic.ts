@@ -172,6 +172,8 @@ export interface KitPicks {
   max: number | null;
   /** The level's name, for the plate's line ("EASY"). */
   level?: string;
+  /** A Custom hike's items switched off: the reels never land on them (56, section 9.6). */
+  itemsOff?: readonly string[];
 }
 
 /**
@@ -191,21 +193,41 @@ const roomOf = (seat: Seat): number => Math.max(0, seat.bagSlots - seat.start.le
 const pools = new Map<string, readonly ItemId[]>();
 
 /** The items a reel can land on: offered table items of the type and tier, never trait-only ones. */
-export function itemPool(type: PackType, tier: ReelTier): readonly ItemId[] {
+export function itemPool(
+  type: PackType,
+  tier: ReelTier,
+  off?: readonly string[],
+): readonly ItemId[] {
   const key = `${type}${tier}`;
   let pool = pools.get(key);
   if (!pool) {
     pool = findableItems(type, tier).map((d) => d.id);
     pools.set(key, pool);
   }
-  return pool;
+  return off?.length ? pool.filter((id) => !off.includes(id)) : pool;
 }
 
-/** A random item of a type at a tier, or the nearest lower tier that has one. */
-export function itemOf(rng: RngState, type: PackType, tier: ReelTier): ItemSymbol {
+/**
+ * A random item of a type at a tier, or the nearest lower tier that has one.
+ * With a Custom hike's items off, and none left of the type at or below the
+ * tier, the nearest higher tier; then (never, with 3 of a type kept on) any.
+ */
+export function itemOf(
+  rng: RngState,
+  type: PackType,
+  tier: ReelTier,
+  off?: readonly string[],
+): ItemSymbol {
   let t: ReelTier = tier;
-  while (t > 1 && !itemPool(type, t).length) t = (t - 1) as ReelTier;
-  return { kind: 'item', itemId: pick(rng, itemPool(type, t)), type, tier: t };
+  while (t > 1 && !itemPool(type, t, off).length) t = (t - 1) as ReelTier;
+  while (t < 3 && !itemPool(type, t, off).length) t = (t + 1) as ReelTier;
+  const pool = itemPool(type, t, off);
+  return {
+    kind: 'item',
+    itemId: pick(rng, pool.length ? pool : itemPool(type, tier)),
+    type,
+    tier: pool.length ? t : tier,
+  };
 }
 
 function rollType(rng: RngState): PackType {
@@ -216,9 +238,9 @@ function rollType(rng: RngState): PackType {
 }
 
 /** A reel's item: the type by its odds, then a rare Tier II. */
-export function rollItem(rng: RngState): ItemSymbol {
+export function rollItem(rng: RngState, off?: readonly string[]): ItemSymbol {
   const type = rollType(rng);
-  return itemOf(rng, type, roll(rng, P.tier2Chance) ? 2 : 1);
+  return itemOf(rng, type, roll(rng, P.tier2Chance) ? 2 : 1, off);
 }
 
 function bundleOf(rng: RngState, size: number): BundleSymbol {
@@ -282,7 +304,7 @@ export function newPacking({ seed, seats, kit }: NewPacking): PackingState {
       ),
       room,
     ),
-    ...(kit && (kit.add || kit.max != null) ? { kit } : {}),
+    ...(kit && (kit.add || kit.max != null || kit.itemsOff?.length) ? { kit } : {}),
     respins: P.itemRespins,
     freeSpin: true,
     jackpotOpen: false,
@@ -353,8 +375,11 @@ export function bestRow(reels: readonly Reel[]): number[] | null {
 export function upgrade(s: PackingState, reel: number, tier: ReelTier = 2): boolean {
   const r = s.reels[reel];
   const v = r?.value;
-  if (!r || v?.kind !== 'item' || v.tier >= tier || !itemPool(v.type, tier).length) return false;
-  r.value = itemOf(s.rng, v.type, tier);
+  const off = s.kit?.itemsOff;
+  if (!r || v?.kind !== 'item' || v.tier >= tier || !itemPool(v.type, tier, off).length) {
+    return false;
+  }
+  r.value = itemOf(s.rng, v.type, tier, off);
   return true;
 }
 
@@ -470,7 +495,7 @@ function applyForce(s: PackingState, force: ForceSpin): void {
   if (force === 'tier2') {
     const i = pick(s.rng, lit);
     const v = s.reels[i]?.value;
-    set(i, itemOf(s.rng, v?.kind === 'item' ? v.type : rollType(s.rng), 2));
+    set(i, itemOf(s.rng, v?.kind === 'item' ? v.type : rollType(s.rng), 2, s.kit?.itemsOff));
     return;
   }
   const n = ROW_FORCE[force];
@@ -480,11 +505,11 @@ function applyForce(s: PackingState, force: ForceSpin): void {
     const idx = Array.from({ length: n }, (_, j) => start + j);
     if (!idx.every((i) => s.reels[i]?.lit)) continue;
     const type = pick(s.rng, PACK_TYPES.slice(0, 3));
-    for (const i of idx) set(i, itemOf(s.rng, type, 1));
+    for (const i of idx) set(i, itemOf(s.rng, type, 1, s.kit?.itemsOff));
     // The neighbors break the row, so it's exactly n long.
     const others = PACK_TYPES.filter((t) => t !== type);
     for (const i of [start - 1, start + n]) {
-      if (s.reels[i]?.lit) set(i, itemOf(s.rng, pick(s.rng, others), 1));
+      if (s.reels[i]?.lit) set(i, itemOf(s.rng, pick(s.rng, others), 1, s.kit?.itemsOff));
     }
     return;
   }
@@ -504,7 +529,9 @@ export function spin(s0: PackingState, force?: ForceSpin): PackingState {
   s.jackpotOpen = false;
   for (const r of s.reels) {
     r.locked = false;
-    if (r.lit) r.value = s.step === 'items' ? rollItem(s.rng) : rollBundle(s.rng);
+    if (r.lit) {
+      r.value = s.step === 'items' ? rollItem(s.rng, s.kit?.itemsOff) : rollBundle(s.rng);
+    }
   }
   if (force) applyForce(s, force);
   const landed = s.reels.map((r) => (r.lit && r.value ? structuredClone(r.value) : null));

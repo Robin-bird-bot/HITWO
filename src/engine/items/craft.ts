@@ -13,7 +13,7 @@
  *   other active hikers on the tile.
  */
 import { BALANCE } from '../../config/balance';
-import { ITEMS, craftableItems, isOffered } from '../../content/items';
+import { ITEMS, craftableItems, isOfferedOn } from '../../content/items';
 import type { ItemDef } from '../effects';
 import { TRINKET_RESOURCES, generalRecipe } from '../../content/items/basicRecipes';
 import { RESOURCES } from '../../content/resources';
@@ -40,6 +40,7 @@ import type {
 } from '../types';
 import { hasQuality, type Quality } from './quality';
 import { rollQuality } from './make';
+import { customHelper } from '../custom';
 
 const C = BALANCE.items.craft;
 /** Keeps the first trinket set apart from the hike's own random numbers. */
@@ -87,8 +88,9 @@ export function craftTier(state: GameState, hiker: Hiker, type: ItemTypeName): n
  * station's free temporary blueprints while they're at its Workbench.
  */
 export const canUseBlueprint = (state: GameState, hiker: Hiker, itemId: ItemId): boolean =>
-  // A switched-off item's blueprint can't be crafted (Phase 10.6), even if it's known.
-  isOffered(ITEMS[itemId]) &&
+  // A switched-off item's blueprint can't be crafted (Phase 10.6), even if it's known;
+  // nor one a Custom hike switched off (56, section 9.6).
+  isOfferedOn(state, ITEMS[itemId]) &&
   (knowsBlueprint(hiker, itemId) ||
     (atWorkbench(state, hiker) && !!state.station?.tempBlueprints.includes(itemId)));
 
@@ -503,12 +505,16 @@ export function dealCraft(
 ): DealtCard[] {
   const out: DealtCard[] = [];
   const up = setup.tiers ?? 0;
+  // Custom's Better Crafting Luck (56-custom-black-diamond-and-shop.md, section 9.7).
+  const luck = customHelper(state, 'betterCraftingLuck')
+    ? BALANCE.custom.effects.betterCrafting
+    : undefined;
   for (let i = 0; i < cards; i++) {
     // A trinket card rolls its own tier (44-phase-12g.md, section 7.3).
-    const higher = Math.max(C.higher, setup.higher ?? 0);
+    const higher = Math.max(C.higher, setup.higher ?? 0, luck?.higher ?? 0);
     const plain =
       type === 'trinket'
-        ? trinketTier(state.rng)
+        ? trinketTier(state.rng, luck?.trinketTierOdds)
         : Math.min(C.maxTier, roll(state.rng, higher) ? tier + 1 : tier);
     const want = Math.min(C.maxTier, plain + up);
     const dealt = dealtCard(state, type, want, setup, out);
@@ -534,7 +540,7 @@ function dealtCard(
   out: readonly DealtCard[],
 ): { card: DealtCard; extra: number } | undefined {
   let all: ItemDef[] = [];
-  for (let t = want; t >= 1 && !all.length; t--) all = craftableItems(type, t);
+  for (let t = want; t >= 1 && !all.length; t--) all = craftableItems(type, t, state);
   if (!all.length) return undefined;
   const fresh = all.filter((d) => !out.some((o) => o.itemId === d.id));
   const from = fresh.length ? fresh : all;
@@ -579,7 +585,7 @@ function swappedCard(
   const wantDrink = swap.from === 'food';
   let all: ItemDef[] = [];
   for (let t = Math.min(C.maxTier, tier + swap.tiers); t >= 1 && !all.length; t--) {
-    all = craftableItems('food', t).filter((d) => !!d.drink === wantDrink);
+    all = craftableItems('food', t, state).filter((d) => !!d.drink === wantDrink);
   }
   if (!all.length) return undefined;
   const itemId = pick(state.rng, all).id;
@@ -588,11 +594,14 @@ function swappedCard(
   return { itemId, ...(quality ? { quality } : {}), changed: true };
 }
 
-/** A trinket card's tier, I to IV, by BALANCE.items.craft.trinketTierOdds. */
-export function trinketTier(rng: RngState): number {
+/**
+ * A trinket card's tier, I to IV, by BALANCE.items.craft.trinketTierOdds (or
+ * Better Crafting Luck's odds).
+ */
+export function trinketTier(rng: RngState, odds: readonly number[] = C.trinketTierOdds): number {
   return weightedPick(
     rng,
-    C.trinketTierOdds.map((weight, i) => ({ item: i + 1, weight })),
+    odds.map((weight, i) => ({ item: i + 1, weight })),
   );
 }
 
@@ -608,7 +617,7 @@ function otherTypeCard(
   const to = pick(state.rng, types);
   let all: ItemDef[] = [];
   for (let t = Math.min(C.maxTier, tier + other.tiers); t >= 1 && !all.length; t--) {
-    all = craftableItems(to, t);
+    all = craftableItems(to, t, state);
   }
   if (!all.length) return undefined;
   const itemId = pick(state.rng, all).id;

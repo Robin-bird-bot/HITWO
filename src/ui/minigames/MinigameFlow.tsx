@@ -50,6 +50,7 @@ import { PartyGps } from './PartyGps';
 import type { ChangesByHiker } from './EndScreen';
 import { PlayStage } from './PlayStage';
 import styles from './MinigameFlow.module.css';
+import { withCustomMods, type MinigameMods } from '../../minigames/customMods';
 
 const G = BALANCE.minigames.gps;
 
@@ -81,6 +82,7 @@ export function MinigameFlow({
   onStop,
   onFinish,
   changesFor,
+  mods,
 }: {
   challenge: MinigameChallenge;
   hikers: readonly MinigameHiker[];
@@ -99,6 +101,8 @@ export function MinigameFlow({
   onFinish?(result: MinigameResult, spent: readonly Spent[], skipped: boolean): void;
   /** A real challenge: what each hiker will lose, shown on the end screen (42-phase-12e.md, section 1). */
   changesFor?(result: MinigameResult, spent: readonly Spent[], skipped: boolean): ChangesByHiker;
+  /** A Custom hike's Extra Heart and Slower Minigames (56, section 9.7). */
+  mods?: MinigameMods;
 }) {
   const fit = useStage();
   const layout = gpsTurned(fit.scale < G.phoneBelowScale);
@@ -150,7 +154,16 @@ export function MinigameFlow({
       ),
     [hikers],
   );
-  const prepared = useMemo(() => applyPrepare(base, slots, fills), [base, slots, fills]);
+  const prepared = useMemo(
+    () =>
+      withCustomMods(
+        challenge.minigame,
+        applyPrepare(base, slots, fills),
+        hikers.map((h) => h.id),
+        mods,
+      ),
+    [base, slots, fills, challenge.minigame, hikers, mods],
+  );
   const skip = effects(slots, fills).skip;
 
   const start = () => {

@@ -140,7 +140,9 @@ export class PackingDirector {
   }
 
   private filler(): ReelSymbol {
-    return this.state.step === 'items' ? rollItem(this.fillerRng) : rollBundle(this.fillerRng);
+    return this.state.step === 'items'
+      ? rollItem(this.fillerRng, this.state.kit?.itemsOff)
+      : rollBundle(this.fillerRng);
   }
 
   /**

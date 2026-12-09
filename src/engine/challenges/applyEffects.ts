@@ -16,7 +16,7 @@ import { valueAt, type Quality } from '../items/quality';
 import { loseDurability, loseUses, removeItem } from '../items/wear';
 import { noteGone } from '../items/gone';
 import { setUpShelterOn, shelterDeployments, shelterOn } from '../items/shelters';
-import { ITEMS, TIER_3_ITEMS, findableItems } from '../../content';
+import { ITEMS, findableItems, tier3Items } from '../../content';
 import { craftableItems } from '../../content/items';
 import { BALANCE } from '../../config/balance';
 import { CONDITIONS, NEGATIVE_CONDITIONS } from '../../content/conditions';
@@ -882,14 +882,14 @@ function applyOnce(
       const options = e.itemId
         ? [ITEMS[e.itemId]].filter((i) => !!i)
         : e.tier3
-          ? TIER_3_ITEMS.flatMap((id) => (ITEMS[id] ? [ITEMS[id]] : []))
-          : types.flatMap((t) => findableItems(t, e.tier));
+          ? tier3Items(state).flatMap((id) => (ITEMS[id] ? [ITEMS[id]] : []))
+          : types.flatMap((t) => findableItems(t, e.tier, state));
       // Abandoned Ranger Station: now and then a blueprint instead of an item.
       if (e.orBlueprint && roll(state.rng, BALANCE.items.craft.blueprintFind)) {
         const learner = targets[0];
         const known = learner?.blueprints ?? [];
         const plans = types
-          .flatMap((t) => craftableItems(t, state.section.tier))
+          .flatMap((t) => craftableItems(t, state.section.tier, state))
           .filter((d) => d.recipe && !known.includes(d.id));
         if (learner && plans.length) {
           const plan = pick(state.rng, plans);
@@ -916,8 +916,8 @@ function applyOnce(
       // Ruins: a real random shelter, at the biome's tier, set up with nobody as its
       // owner (Phase 10.6). Only 1 can be up on a tile.
       if (!tile || shelterOn(state, tile.id)) return;
-      const shelters = findableItems('shelter', state.section.tier);
-      const pool = shelters.length ? shelters : findableItems('shelter');
+      const shelters = findableItems('shelter', state.section.tier, state);
+      const pool = shelters.length ? shelters : findableItems('shelter', 1, state);
       if (!pool.length) return;
       const id = pick(state.rng, pool).id;
       setUpShelterOn(state, tile.id, id, shelterDeployments(id));

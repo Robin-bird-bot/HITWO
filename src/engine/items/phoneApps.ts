@@ -9,7 +9,7 @@
  *   Quality are rolled by the app's Quality (BALANCE.items.phoneApps).
  */
 import { BALANCE } from '../../config/balance';
-import { OFFERED_ITEMS } from '../../content/items';
+import { offeredItems } from '../../content/items';
 import { CARDS } from '../../content/challenges';
 import type { ItemDef, ItemType, ItemUse } from '../effects';
 import { bagSlots } from '../inventory';
@@ -92,8 +92,8 @@ function rollTier(
 }
 
 /** The items a delivery can bring at a tier: found ones (never a Present). */
-const pool = (type: ItemType | undefined, tier: number): ItemDef[] =>
-  OFFERED_ITEMS.filter(
+const pool = (state: GameState, type: ItemType | undefined, tier: number): ItemDef[] =>
+  offeredItems(state).filter(
     (d) => !d.notFound && d.type !== 'present' && d.tier === tier && (!type || d.type === type),
   );
 
@@ -113,9 +113,14 @@ export function deliver(
   const minTier = delivery.minTier ?? 1;
   const minQuality = delivery.minQuality ?? 1;
   for (let k = 0; k < Math.min(n, room); k += 1) {
-    const tier = rollTier(state, appQuality, minTier, (t) => pool(delivery.type, t).length > 0);
+    const tier = rollTier(
+      state,
+      appQuality,
+      minTier,
+      (t) => pool(state, delivery.type, t).length > 0,
+    );
     if (tier === undefined) break;
-    const def = pick(state.rng, pool(delivery.type, tier));
+    const def = pick(state.rng, pool(state, delivery.type, tier));
     const rolled = rollQuality(state.rng, PA.qualityLuck[appQuality] ?? 0);
     const quality = Math.max(minQuality, rolled) as Quality;
     hiker.inventory.bag.push(makeItem(state, def.id, { quality, prefix: 'delivery' }));

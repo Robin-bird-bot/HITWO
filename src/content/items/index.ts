@@ -43,6 +43,34 @@ export const isOffered = (def: ItemDef | undefined): boolean => !!def && def.ena
 export const OFFERED_ITEMS: readonly ItemDef[] = TABLE_ITEMS.filter(isOffered);
 
 /**
+ * What an item pool reads from a hike (56-custom-black-diamond-and-shop.md,
+ * section 9.6): a Custom hike's items switched off. Pools called without one
+ * (tests, the Gallery) offer everything.
+ */
+export interface ItemsView {
+  custom?: { itemsOff: readonly string[] } | undefined;
+}
+
+const offCache = new WeakMap<readonly string[], readonly ItemDef[]>();
+
+/** The offered items on this hike: `OFFERED_ITEMS` less a Custom hike's items switched off. */
+export function offeredItems(state?: ItemsView): readonly ItemDef[] {
+  const off = state?.custom?.itemsOff;
+  if (!off?.length) return OFFERED_ITEMS;
+  let list = offCache.get(off);
+  if (!list) {
+    const set = new Set(off);
+    list = OFFERED_ITEMS.filter((d) => !set.has(d.id));
+    offCache.set(off, list);
+  }
+  return list;
+}
+
+/** Offered on this hike: not switched off for the game, nor on a Custom hike. */
+export const isOfferedOn = (state: ItemsView | undefined, def: ItemDef | undefined): boolean =>
+  isOffered(def) && !state?.custom?.itemsOff.includes(def!.id);
+
+/**
  * The Tier III items a Wonder's "pick 1 of 3" and Snake Slots' jackpot draw
  * from: every Tier III item in the tables (not event-only or switched-off ones).
  */
@@ -50,17 +78,24 @@ export const TIER_3_ITEMS: readonly string[] = OFFERED_ITEMS.filter(
   (i) => i.tier === 3 && !i.notFound,
 ).map((i) => i.id);
 
+/** `TIER_3_ITEMS` on this hike. */
+export const tier3Items = (state?: ItemsView): readonly string[] =>
+  state?.custom?.itemsOff.length
+    ? TIER_3_ITEMS.filter((id) => !state.custom!.itemsOff.includes(id))
+    : TIER_3_ITEMS;
+
 /**
  * Items scavenging can find, by type, at a tier (1 for the Meadow). Never the
- * ones only from events (Puked Nuggets) or still to place.
+ * ones only from events (Puked Nuggets) or still to place, nor (on this
+ * hike) the ones switched off.
  */
-export function findableItems(type: ItemType, tier: number = 1): ItemDef[] {
-  return OFFERED_ITEMS.filter((i) => i.type === type && !i.notFound && i.tier === tier);
+export function findableItems(type: ItemType, tier: number = 1, state?: ItemsView): ItemDef[] {
+  return offeredItems(state).filter((i) => i.type === type && !i.notFound && i.tier === tier);
 }
 
 /** Items a basic recipe can deal at exactly this tier: never "Not crafted" ones. */
-export function craftableItems(type: ItemType, tier: number): ItemDef[] {
-  return OFFERED_ITEMS.filter((i) => i.type === type && !i.notCrafted && i.tier === tier);
+export function craftableItems(type: ItemType, tier: number, state?: ItemsView): ItemDef[] {
+  return offeredItems(state).filter((i) => i.type === type && !i.notCrafted && i.tier === tier);
 }
 
 /**

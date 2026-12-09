@@ -20,6 +20,7 @@ import { runNightEvent } from './night/nightEvents';
 import { checkTrials } from './challenges/trials';
 import { BALANCE } from '../config/balance';
 import { difficultyOf } from '../config/difficulty';
+import { customTwist, speedHikeDays } from './custom';
 import { recoverOvernight } from './abundance';
 import { tickConditions } from './conditions';
 import {
@@ -82,6 +83,13 @@ export function endPhase(state: GameState): void {
   } else {
     campStep(state);
     snapPhase(state);
+    // Custom's Speed Hike (56, section 9.7): the night of the last day ends the hike.
+    const limit = speedHikeDays(state);
+    if (limit !== null && state.day >= limit && !state.summit) {
+      state.outOfTime = state.day;
+      pushEvent(state, { kind: 'outOfTime', day: state.day });
+      return;
+    }
     // Endless (56, section 15.2): after a night at the summit or a loop's end, a new loop.
     const loop = startLoop(state);
     // A new loop had no smog yet: what it showed at its start (Prepared) stays.
@@ -110,12 +118,21 @@ function phaseStartUnderSmog(state: GameState, wasSmog: boolean): void {
  */
 function levelAppetite(state: GameState): void {
   const d = difficultyOf(state);
-  if (d.appetitePerPhase <= 0) return;
+  // Custom's Energy Drain (56-custom-black-diamond-and-shop.md, section 9.7):
+  // Energy too, the same way (a Plush hiker loses Stuffing).
+  const step = customTwist(state, 'energyDrain');
+  const energy = step ? (BALANCE.custom.effects.energyDrain[step - 1] ?? 0) : 0;
+  if (d.appetitePerPhase <= 0 && energy <= 0) return;
   for (const h of state.hikers) {
+    if (!takesCampDrains(h)) continue;
     // The cause is the level's name: the log reads "Black Diamond: −1 Appetite."
-    if (takesCampDrains(h)) changeStat(state, h, 'appetite', -d.appetitePerPhase, d.name);
+    if (d.appetitePerPhase > 0) changeStat(state, h, 'appetite', -d.appetitePerPhase, d.name);
+    if (energy > 0) changeStat(state, h, 'energy', -energy, ENERGY_DRAIN_CAUSE);
   }
 }
+
+/** The cause on Energy Drain's loss: the log reads "Energy Drain: −1 Energy." */
+export const ENERGY_DRAIN_CAUSE = 'Energy Drain';
 
 function takesCampDrains(h: Hiker): boolean {
   return (

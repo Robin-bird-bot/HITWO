@@ -9,6 +9,7 @@
  * - When no hiker is active, the hike is over.
  */
 import { BALANCE } from '../config/balance';
+import { customTwist } from './custom';
 import { pushEvent } from './log';
 import { hikersOnTile } from './map';
 import type { GameState, Hiker } from './types';
@@ -34,6 +35,9 @@ export function passOut(state: GameState, hiker: Hiker): void {
   hiker.status = 'passedOut';
   hiker.countdown = BALANCE.passOut.countdownNights;
   pushEvent(state, { kind: 'passedOut', hikerId: hiker.id, countdown: hiker.countdown });
+  // Custom's One Life (56-custom-black-diamond-and-shop.md, section 9.7): left
+  // behind at once, as at a checkpoint.
+  if (customTwist(state, 'oneLife')) abandonHike(state, hiker, 'oneLife');
 }
 
 /**
@@ -52,7 +56,7 @@ export function wakeUp(state: GameState, hiker: Hiker, cause: string): void {
 export function abandonHike(
   state: GameState,
   hiker: Hiker,
-  why: 'countdown' | 'choice' | 'leftBehind',
+  why: 'countdown' | 'choice' | 'leftBehind' | 'oneLife',
 ): void {
   if (hiker.status === 'abandoned' || hiker.status === 'checkedIn') return;
   endCarry(state, hiker);
@@ -78,5 +82,7 @@ export function countdownAtCamp(state: GameState): void {
 export function isHikeOver(state: GameState): boolean {
   // Everyone checked in is a station visit, not a game over; the summit ends it.
   if (state.summit) return true;
+  // Custom's Speed Hike ran out (56, section 9.7).
+  if (state.outOfTime) return true;
   return !state.hikers.some((h) => h.status === 'active' || h.status === 'checkedIn');
 }

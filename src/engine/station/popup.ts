@@ -22,7 +22,7 @@
  * as it was and a reload gives the same rolls.
  */
 import { BALANCE } from '../../config/balance';
-import { DEFAULT_DIFFICULTY, DIFFICULTY } from '../../config/difficulty';
+import { difficultyOf } from '../../config/difficulty';
 import { RESOURCES } from '../../content/resources';
 import { STATION_THEME_BY_ID, STATION_THEMES } from '../../content/stations';
 import { pushEvent } from '../log';
@@ -58,8 +58,8 @@ import type { StationTheme } from './types';
 const P = BALANCE.station.popup;
 
 /** Every biome has a pop-up at this difficulty. */
-export const merchantEachBiome = (state: Pick<GameState, 'difficulty'>): boolean =>
-  DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY].merchantEachBiome;
+export const merchantEachBiome = (state: Pick<GameState, 'difficulty' | 'custom'>): boolean =>
+  difficultyOf(state).merchantEachBiome;
 
 /** The pop-up's ranger, if it has one. */
 export const popupTheme = (state: GameState): StationTheme | undefined => {
@@ -114,8 +114,8 @@ export function popupSpots(state: GameState, not?: TileId): Tile[] {
 }
 
 /** Where a ranger's pop-up picks its items: their focus (Rocco's Boutique: anything). */
-const poolFor = (theme: StationTheme) =>
-  poolOf(theme, 'usedOrLost' in theme.focus ? { any: true } : theme.focus);
+const poolFor = (state: GameState, theme: StationTheme) =>
+  poolOf(theme, 'usedOrLost' in theme.focus ? { any: true } : theme.focus, state);
 
 const extraKinds = () =>
   Object.entries(P.extraKinds).map(([item, weight]) => ({
@@ -151,7 +151,7 @@ function extraCard(
 export function rollPopup(state: GameState, theme: StationTheme, free = true): TrailShop {
   const boutique = 'usedOrLost' in theme.focus;
   const fixed = boutique ? fromUsedOrLost(state, P.items) : [];
-  const pool = poolFor(theme);
+  const pool = poolFor(state, theme);
   const taken = new Set<ItemId>(fixed);
   const items: ItemOffer[] = [];
   let above = 0;
@@ -405,7 +405,7 @@ export function applyRerollPopupCard(state: GameState, action: Reroll): void {
         const above = others.filter((o) => isAboveTier(state, o.item.itemId)).length;
         const itemId = pickFrom(
           state,
-          poolFor(theme),
+          poolFor(state, theme),
           theme.featured,
           taken,
           above < BALANCE.station.aboveTier.popup,

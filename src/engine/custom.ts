@@ -6,8 +6,10 @@
  * `BALANCE.custom`.
  */
 import { BALANCE } from '../config/balance';
-import { DIFFICULTY, sectionRowsFor, type StormRule } from '../config/difficulty';
-import type { BiomeId, ItemId, WeatherId } from './types';
+import { DIFFICULTY, sectionRowsFor, type HikeRules, type StormRule } from '../config/difficulty';
+import { BIOMES } from '../content/biomes';
+import { runBiomes } from './run';
+import type { BiomeId, GameState, ItemId, WeatherId } from './types';
 
 const C = BALANCE.custom;
 
@@ -126,7 +128,7 @@ export interface CustomRules {
 }
 
 /** The Nightmare Lands' id (Part B), compared as a string until every list has it. */
-export const NIGHTMARE_LANDS = 'nightmareLands';
+export const NIGHTMARE_LANDS: BiomeId = 'nightmareLands';
 
 /** Medium's dials (2.2 to 2.5): what every rule starts at. */
 function mediumDials(): CustomDials {
@@ -134,14 +136,14 @@ function mediumDials(): CustomDials {
   return {
     challengeShare: d.challengeShare,
     challengeTierOffset: d.challengeTierOffset,
-    fixedTiers: null,
+    fixedTiers: d.fixedTiers ? [...d.fixedTiers] : null,
     opportunitiesPerSection: d.opportunitiesPerSection,
     injuryLimit: d.injuryLimit,
     appetitePerPhase: d.appetitePerPhase,
     luckBonus: d.luckBonus,
     rarityMultiplier: d.rarityMultiplier,
     kitPicks: { add: d.kitPicks.add, max: d.kitPicks.max },
-    startLevel: 0,
+    startLevel: d.startLevel,
     shopPriceMultiplier: d.shopPriceMultiplier,
     merchantEachBiome: d.merchantEachBiome,
     nightEventChanceMultiplier: d.nightEventChanceMultiplier,
@@ -160,7 +162,7 @@ export function customReset(): CustomRules {
     tilesPerBiome: sectionRowsFor('medium', BALANCE.trail.middleRows),
     dials: mediumDials(),
     storm: DIFFICULTY.medium.storm,
-    stormFastLastThird: false,
+    stormFastLastThird: DIFFICULTY.medium.stormFastLastThird,
     weather: 'usual',
     gamesOff: [],
     itemsOff: [],
@@ -181,6 +183,34 @@ export const twistStep = (rules: Pick<CustomRules, 'twists'>, id: TwistId): 0 | 
 /** Is this helper on? */
 export const helperOn = (rules: Pick<CustomRules, 'helpers'>, id: HelperId): boolean =>
   rules.helpers.includes(id);
+
+/** A hike's twist step (56, section 9.7): 0 off, or a Standard hike. */
+export const customTwist = (state: { custom?: CustomRules }, id: TwistId): 0 | TwistStep =>
+  state.custom ? twistStep(state.custom, id) : 0;
+
+/** Is this helper on for a hike (never on a Standard hike)? */
+export const customHelper = (state: { custom?: CustomRules }, id: HelperId): boolean =>
+  !!state.custom && helperOn(state.custom, id);
+
+/**
+ * Speed Hike's last day (56, section 2.6): [1.5] × the trail's middle rows,
+ * rounded up (Medium's 14 rows: day 21). Null without the twist.
+ */
+export function speedHikeDays(
+  state: { custom?: CustomRules } & Pick<GameState, 'runBiomes' | 'sectionRows'>,
+): number | null {
+  if (!customTwist(state, 'speedHike')) return null;
+  const rows = runBiomes(state).length * Math.max(1, state.sectionRows);
+  return Math.ceil(C.effects.speedDaysPerRow * rows);
+}
+
+/** The rules a Custom hike carries (`state.rules`): its Storm (9.3). */
+export const customHikeRules = (
+  rules: Pick<CustomRules, 'storm' | 'stormFastLastThird'>,
+): HikeRules => ({
+  storm: rules.storm,
+  ...(rules.stormFastLastThird ? { stormFastLastThird: true as const } : {}),
+});
 
 /** The twists' own multiplier: every twist that's on, at its step. */
 export function twistsMultiplier(rules: Pick<CustomRules, 'twists'>): number {
@@ -274,7 +304,7 @@ export function customHardness(rules: CustomRules): number {
   const total = keys.reduce((s, k) => s + H.weights[k], 0);
   let h = keys.reduce((s, k) => s + H.weights[k] * pts[k], 0) / total;
   const d = rules.dials;
-  const nightmare = rules.biomes.filter((b) => (b as string) === NIGHTMARE_LANDS).length;
+  const nightmare = rules.biomes.filter((b) => b === NIGHTMARE_LANDS).length;
   h += H.changes.appetite * d.appetitePerPhase;
   h += d.merchantEachBiome ? 0 : H.changes.merchantNowAndThen;
   h += H.changes.opportunity * d.opportunitiesPerSection;
@@ -329,3 +359,136 @@ export function customAbandonedCaps(rules: CustomRules, share: number): number {
   const s = Math.max(0, Math.min(1, share));
   return Math.max(A.min, Math.round(customCapsBase(rules) * A.share * s * C.caps.share));
 }
+
+// ── Reading kept rules (saves, presets) ────────────────────────────────────
+
+const WEATHERS: readonly CustomWeather[] = [
+  'usual',
+  'clear',
+  'daily',
+  'rain',
+  'snow',
+  'wind',
+  'heatwave',
+];
+const STORMS: readonly StormRule[] = ['off', 'lastBiome', 'everyBiome'];
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+
+/** A kept number within [lo, hi], or the fallback. */
+const within = (v: unknown, lo: number, hi: number, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fallback;
+
+const wholeWithin = (v: unknown, lo: number, hi: number, fallback: number): number =>
+  Math.round(within(v, lo, hi, fallback));
+
+const uniqueStrings = (v: unknown): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : [];
+
+/** A kept place: a biome the game knows, or Random. */
+const isCustomBiome = (v: unknown): v is CustomBiome =>
+  v === 'random' || (typeof v === 'string' && Object.hasOwn(BIOMES, v));
+
+/**
+ * Rules from a save or a pass, read leniently (9.8): anything missing or
+ * out of range is Medium's, and nothing unknown is kept. Null when it isn't
+ * rules at all.
+ */
+export function readCustomRules(v: unknown): CustomRules | null {
+  if (!isObj(v)) return null;
+  const m = customReset();
+  const d = isObj(v.dials) ? v.dials : {};
+  const md = m.dials;
+  const kit = isObj(d.kitPicks) ? d.kitPicks : {};
+  const fixed = Array.isArray(d.fixedTiers)
+    ? d.fixedTiers.filter((t): t is number => typeof t === 'number' && t >= 1 && t <= 5)
+    : [];
+  const biomes = Array.isArray(v.biomes) ? v.biomes.filter(isCustomBiome).slice(0, 3) : [];
+  const twists: Partial<Record<TwistId, TwistStep>> = {};
+  if (isObj(v.twists)) {
+    for (const id of TWIST_IDS) {
+      const step = v.twists[id];
+      const steps = C.twists[id]?.length ?? 1;
+      if (step === 1 || (step === 2 && steps >= 2)) twists[id] = step;
+    }
+  }
+  return {
+    biomes: biomes.length ? biomes : m.biomes,
+    tilesPerBiome: wholeWithin(v.tilesPerBiome, 4, 9, m.tilesPerBiome),
+    dials: {
+      challengeShare: within(d.challengeShare, 0.1, 1, md.challengeShare),
+      challengeTierOffset: wholeWithin(d.challengeTierOffset, -2, 2, md.challengeTierOffset),
+      fixedTiers: fixed.length ? fixed : null,
+      opportunitiesPerSection: wholeWithin(
+        d.opportunitiesPerSection,
+        0,
+        3,
+        md.opportunitiesPerSection,
+      ),
+      injuryLimit: wholeWithin(d.injuryLimit, 1, 4, md.injuryLimit),
+      appetitePerPhase: wholeWithin(d.appetitePerPhase, 0, 2, md.appetitePerPhase),
+      luckBonus: wholeWithin(d.luckBonus, -2, 2, md.luckBonus),
+      rarityMultiplier: within(d.rarityMultiplier, 0.5, 2, md.rarityMultiplier),
+      kitPicks: {
+        add: wholeWithin(kit.add, 0, 2, md.kitPicks.add),
+        max: kit.max == null ? null : wholeWithin(kit.max, 1, 9, 3),
+      },
+      startLevel: wholeWithin(d.startLevel, 0, 5, md.startLevel),
+      shopPriceMultiplier: within(d.shopPriceMultiplier, 0.5, 2, md.shopPriceMultiplier),
+      merchantEachBiome:
+        typeof d.merchantEachBiome === 'boolean' ? d.merchantEachBiome : md.merchantEachBiome,
+      nightEventChanceMultiplier: within(
+        d.nightEventChanceMultiplier,
+        0,
+        3,
+        md.nightEventChanceMultiplier,
+      ),
+      nightEventsCertain:
+        typeof d.nightEventsCertain === 'boolean' ? d.nightEventsCertain : md.nightEventsCertain,
+    },
+    storm: STORMS.includes(v.storm as StormRule) ? (v.storm as StormRule) : m.storm,
+    stormFastLastThird: v.stormFastLastThird === true,
+    weather: WEATHERS.includes(v.weather as CustomWeather) ? (v.weather as CustomWeather) : 'usual',
+    gamesOff: uniqueStrings(v.gamesOff),
+    itemsOff: uniqueStrings(v.itemsOff),
+    twists,
+    helpers: HELPER_IDS.filter((id) => uniqueStrings(v.helpers).includes(id)),
+  };
+}
+
+/** A steady text for a set of rules: two setups that play the same have the same key. */
+export function customKey(rules: CustomRules): string {
+  const sorted = (xs: readonly string[]) => [...new Set(xs)].sort();
+  const d = rules.dials;
+  return JSON.stringify([
+    rules.biomes,
+    rules.tilesPerBiome,
+    [
+      d.challengeShare,
+      d.challengeTierOffset,
+      d.fixedTiers,
+      d.opportunitiesPerSection,
+      d.injuryLimit,
+      d.appetitePerPhase,
+      d.luckBonus,
+      d.rarityMultiplier,
+      d.kitPicks.add,
+      d.kitPicks.max,
+      d.startLevel,
+      d.shopPriceMultiplier,
+      d.merchantEachBiome,
+      d.nightEventChanceMultiplier,
+      d.nightEventsCertain,
+    ],
+    rules.storm,
+    rules.stormFastLastThird,
+    rules.weather,
+    sorted(rules.gamesOff),
+    sorted(rules.itemsOff),
+    TWIST_IDS.map((id) => rules.twists[id] ?? 0),
+    HELPER_IDS.map((id) => rules.helpers.includes(id)),
+  ]);
+}
+
+/** Do two setups play the same? */
+export const sameRules = (a: CustomRules, b: CustomRules): boolean => customKey(a) === customKey(b);

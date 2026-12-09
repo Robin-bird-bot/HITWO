@@ -31,34 +31,32 @@ const G = BALANCE.goldenCaps.grade;
 
 /**
  * A level's own numbers in Custom's terms (section 4, 27). Black Diamond is
- * the new one (Part B): III → IV → V, the party at Level 3, one Nightmare
- * Lands biome; its fixed tiers, fast storm and starting level mirror the
- * nightmare-lands branch's `DifficultySettings` until it lands.
+ * the new one (Part B): III → IV → V, the party at Level 3, its one
+ * Nightmare Lands biome.
  */
 function levelRules(id: DifficultyId): CustomRules {
   const d = DIFFICULTY[id];
-  const bd = id === 'blackDiamond';
   return {
     ...customReset(),
-    biomes: bd ? (['nightmareLands'] as unknown as CustomBiome[]) : ['random', 'random'],
+    biomes: d.trail ? [...d.trail.biomes] : ['random', 'random'],
     dials: {
       challengeShare: d.challengeShare,
       challengeTierOffset: d.challengeTierOffset,
-      fixedTiers: bd ? [3, 4, 5] : null,
+      fixedTiers: d.fixedTiers ? [...d.fixedTiers] : null,
       opportunitiesPerSection: d.opportunitiesPerSection,
       injuryLimit: d.injuryLimit,
       appetitePerPhase: d.appetitePerPhase,
       luckBonus: d.luckBonus,
       rarityMultiplier: d.rarityMultiplier,
       kitPicks: { ...d.kitPicks },
-      startLevel: bd ? 3 : 0,
+      startLevel: d.startLevel,
       shopPriceMultiplier: d.shopPriceMultiplier,
       merchantEachBiome: d.merchantEachBiome,
       nightEventChanceMultiplier: d.nightEventChanceMultiplier,
       nightEventsCertain: d.nightEventsCertain,
     },
     storm: d.storm,
-    stormFastLastThird: bd,
+    stormFastLastThird: d.stormFastLastThird,
   };
 }
 
@@ -185,7 +183,7 @@ describe('Custom: hardness (section 4)', () => {
 
   it('a Nightmare Lands biome adds to it; other biomes and tiles a biome do not', () => {
     const base = customReset();
-    const nightmare = { ...base, biomes: ['nightmareLands', 'random'] as unknown as CustomBiome[] };
+    const nightmare = { ...base, biomes: ['nightmareLands', 'random'] as CustomBiome[] };
     const others = {
       ...base,
       biomes: ['alpine', 'meadow', 'lavaLands'] as CustomBiome[],

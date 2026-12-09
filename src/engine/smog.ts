@@ -16,19 +16,25 @@
  */
 import { AREAS } from '../content/areas';
 import { biomeStage, hasAreaLooks } from './areas';
+import { customTwist } from './custom';
 import { PHASES, type GameState, type Phase, type Section, type Tile, type TileId } from './types';
 
 /** The phases smog comes in, where it comes (Custom's Perma Smog adds the morning). */
 export const SMOG_PHASES: readonly Phase[] = ['afternoon', 'night'];
 
-/** Whether this part of the trail has smog at all: Black Diamond's last area. */
+/**
+ * Whether this part of the trail has smog at all: Black Diamond's last area,
+ * or anywhere with Custom's Smog twist (56, section 9.7).
+ */
 export function smogHere(state: GameState): boolean {
+  if (customTwist(state, 'smog') > 0) return true;
   return hasAreaLooks(state) && biomeStage(state) >= AREAS.length - 1;
 }
 
 /** Whether a phase of a day here has smog (the forecast's `SMOG` badge). */
 export const smogIn = (state: GameState, phase: Phase): boolean =>
-  smogHere(state) && SMOG_PHASES.includes(phase);
+  // Custom's Perma Smog: every phase.
+  customTwist(state, 'smog') >= 2 || (smogHere(state) && SMOG_PHASES.includes(phase));
 
 /** Whether it's smog this phase. */
 export const smogNow = (state: GameState): boolean => smogIn(state, state.phase);

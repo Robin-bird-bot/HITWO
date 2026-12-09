@@ -188,6 +188,8 @@ export function scavengeSetup(state: GameState, hiker: Hiker): ScavengeSetup {
     abundance: state.abundance,
     itemTier: higherTiers(biomeTierWeights(state), itemTiers),
     ...(rarityMultiplier !== 1 ? { rarityMultiplier } : {}),
+    // A Custom hike's items switched off are never found (56, section 9.6).
+    ...(state.custom?.itemsOff.length ? { itemsOff: state.custom.itemsOff } : {}),
     ...(itemQualityPlus ? { itemQualityPlus } : {}),
     ...(findDraws ? { findDraws } : {}),
     ...(takeBonuses.length ? { takeBonuses } : {}),

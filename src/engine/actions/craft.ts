@@ -59,6 +59,7 @@ import {
   phaseActionReason,
   spendAction,
 } from './common';
+import { customHelper } from '../custom';
 
 type CraftAction = Extract<Action, { type: 'craft' }>;
 type TakeAction = Extract<Action, { type: 'craftTake' }>;
@@ -225,6 +226,10 @@ export function applyCraft(state: GameState, action: CraftAction): void {
     ...(action.itemType === 'trinket' ? {} : { tier }),
     energyCost: energy,
   };
+  // Custom's All Crafting Revealed (56, section 9.7): every card face up from the start.
+  if (customHelper(state, 'allCraftingRevealed')) {
+    state.crafting.flipped = state.crafting.options.map((_, i) => i);
+  }
   // Nothing at all could be dealt (no items of the type): the craft ends with nothing.
   if (!state.crafting.options.length) {
     delete state.crafting;

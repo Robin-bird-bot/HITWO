@@ -1,0 +1,108 @@
+/* The Perfection Tracker (56-custom-black-diamond-and-shop.md, section 2.7). */
+.row {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.row > :first-child {
+  position: relative;
+  left: auto;
+  top: auto;
+}
+
+.button {
+  height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Edit Undo', monospace;
+  font-size: 18px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  box-shadow: var(--paper-shadow);
+}
+
+.button:hover,
+.button:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.rows,
+.hikers {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+}
+
+.line {
+  display: grid;
+  grid-template-columns: 170px 1fr 110px;
+  grid-template-rows: auto 10px;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 4px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(43, 37, 32, 0.18);
+}
+
+.name {
+  font-family: 'Edit Undo', monospace;
+  font-size: 18px;
+}
+
+.words {
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 15px;
+}
+
+.state {
+  justify-self: end;
+  font-family: 'Edit Undo', monospace;
+  font-size: 15px;
+  color: #b5651d;
+}
+
+.state[data-on='true'] {
+  color: #2e7d4f;
+}
+
+.track {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(43, 37, 32, 0.15);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: #e9b44c;
+}
+
+.fill[data-on='true'] {
+  background: #7fc29b;
+}
+
+.days {
+  margin: 12px 0 0;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 16px;
+}
+
+.hikers li {
+  padding: 4px 0;
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 15px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fill {
+    transition: width 0.3s ease;
+  }
+}

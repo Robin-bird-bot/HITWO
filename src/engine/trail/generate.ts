@@ -9,11 +9,12 @@
  */
 import { BALANCE } from '../../config/balance';
 import {
-  DEFAULT_DIFFICULTY,
-  DIFFICULTY,
   MAX_CHALLENGES_IN_A_ROW,
+  difficultyOf,
   sectionRowsFor,
   type DifficultyId,
+  type DifficultySettings,
+  type LevelView,
 } from '../../config/difficulty';
 import { ENABLE_WONDERS, WONDERS } from '../../content/wonders';
 import { int, pick, roll, shuffle, weightedPick, type Weighted } from '../rng';
@@ -48,6 +49,8 @@ export interface SectionOptions {
   usedWonders?: readonly string[];
   /** The level: how many plain tiles hold a challenge, and the Merchant (54, section 2). */
   difficulty?: DifficultyId;
+  /** A Custom hike's rules: its dials stand in for the level's (56, section 9.1). */
+  custom?: LevelView['custom'];
   /**
    * The hike's middle rows (`state.sectionRows`, 54 section 2). Missing: the
    * level's, or 5 without a level (tests, the debug map).
@@ -287,8 +290,7 @@ function placeWonder(rng: RngState, middle: Tile[], used: readonly string[]): vo
  * `opportunitiesPerSection` of the rest get an opportunity, and every other
  * plain tile is quiet: only scavenging. Special spaces keep working as before.
  */
-function placeCards(rng: RngState, middle: Tile[], lines: Line[], difficulty: DifficultyId): void {
-  const d = DIFFICULTY[difficulty];
+function placeCards(rng: RngState, middle: Tile[], lines: Line[], d: DifficultySettings): void {
   const plain = middle.filter((t) => !t.special && !t.wonder);
   const share = Math.max(0, Math.min(1, d.challengeShare));
   const want = Math.round(share * plain.length);
@@ -368,6 +370,7 @@ export function generateSection(
     tier,
     usedWonders = [],
     difficulty,
+    custom,
     rows: middleRows,
     first = false,
     firstRows,
@@ -390,10 +393,11 @@ export function generateSection(
   const lines = makeLines(rng, rows, biome);
   const early = (tile: Tile) => first && (firstRows === undefined || tile.row <= firstRows);
   for (const tile of middle) decorate(rng, tile, biome, early(tile));
-  addSideFeatures(rng, middle, !DIFFICULTY[difficulty ?? DEFAULT_DIFFICULTY].merchantEachBiome);
+  const level = difficultyOf({ difficulty, custom });
+  addSideFeatures(rng, middle, !level.merchantEachBiome);
   // Wonders are switched off for now (Phase 10.6).
   if (ENABLE_WONDERS) placeWonder(rng, middle, usedWonders);
-  placeCards(rng, middle, lines, difficulty ?? DEFAULT_DIFFICULTY);
+  placeCards(rng, middle, lines, level);
 
   return {
     biome,

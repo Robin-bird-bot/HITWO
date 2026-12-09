@@ -5,6 +5,7 @@
  * came from and what is lost if the item comes off.
  */
 import { BALANCE } from '../config/balance';
+import { customHelper, customTwist } from './custom';
 import { effectSourcesFor, queryContext, type Modifier } from './effects';
 import type { GameState, Hiker } from './types';
 
@@ -45,8 +46,23 @@ export function bagSlots(state: GameState, hiker: Hiker): BagSlots {
     }
   }
 
-  base = Math.max(0, base);
+  // Custom's Heavy Packs and Bigger Packs (56, section 9.7): at least [1].
+  const custom = customBagSlots(state);
+  base = Math.max(custom ? BALANCE.custom.effects.bagMin : 0, base + custom);
   return { base, fromItems, total: base + fromItems.reduce((sum, i) => sum + i.count, 0) };
+}
+
+/**
+ * The slots a Custom hike adds to every bag (56-custom-black-diamond-and-shop.md,
+ * section 9.7): Bigger Packs +[2], Heavy Packs −[1] or −[2].
+ */
+export function customBagSlots(state: Pick<GameState, 'custom'>): number {
+  const E = BALANCE.custom.effects;
+  const heavy = customTwist(state, 'heavyPacks');
+  return (
+    (customHelper(state, 'biggerPacks') ? E.biggerSlots : 0) -
+    (heavy ? (E.heavySlots[heavy - 1] ?? 0) : 0)
+  );
 }
 
 /** How many resources a hiker can hold: the limit, plus what items add (a Fanny Pack). */

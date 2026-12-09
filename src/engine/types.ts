@@ -3,6 +3,7 @@
  * can be saved, loaded, replayed and compared in tests.
  */
 import type { DifficultyId, HikeLength, HikeRules } from '../config/difficulty';
+import type { CustomRules } from './custom';
 import type { StationThemeId } from './station/types';
 import type { WonderPick, WonderState } from './wonders/types';
 
@@ -1018,6 +1019,8 @@ export interface ScoreTally {
    * section 7.3), counted from the log as it grows.
    */
   by: Record<HikerId, HikerTotals>;
+  /** Each hiker's tries at challenges (the Perfection Tracker; 56, section 2.7). Older saves: none. */
+  triedBy?: Record<HikerId, number>;
   /** The next event id to count into `by` (events before it are counted). */
   counted: number;
   /** Counted only from when scoring arrived (an older save). */
@@ -1781,9 +1784,12 @@ export type GameEventBody =
   /** A passed-out hiker spent a night with no active hiker beside them. */
   | { kind: 'countdown'; hikerId: HikerId; left: number }
   /** A hiker left the party: their countdown ran out, or the player chose it. */
-  | { kind: 'abandoned'; hikerId: HikerId; why: 'countdown' | 'choice' | 'leftBehind' }
+  /** `oneLife`: Custom's One Life twist left them behind when they passed out (56, section 9.7). */
+  | { kind: 'abandoned'; hikerId: HikerId; why: 'countdown' | 'choice' | 'leftBehind' | 'oneLife' }
   /** No hiker can act any more. */
   | { kind: 'hikeOver'; day: number }
+  /** Custom's Speed Hike: the night of the last day came without the summit (56, section 9.7). */
+  | { kind: 'outOfTime'; day: number }
   /** Hikers checked in at the checkpoint (a carried one too), and the XP each gained. */
   | { kind: 'checkedIn'; hikerIds: HikerId[]; xp: number }
   /** Everyone is in: the ranger station at this checkpoint (1, 2…) opens. */
@@ -2327,6 +2333,11 @@ export interface GameState {
    * night there; the next loop starts in the morning.
    */
   endless?: EndlessState;
+  /**
+   * Custom's Speed Hike ran out (56-custom-black-diamond-and-shop.md, section
+   * 9.7): the night of this day ended the hike, short of the summit.
+   */
+  outOfTime?: number;
   /** Station themes already used this run (none repeats). */
   stationThemes?: StationThemeId[];
   /**
@@ -2378,6 +2389,15 @@ export interface GameState {
   sectionRows: number;
   /** The rules the hike carries from its level (54, section 6.1), saved when it's made. */
   rules: HikeRules;
+  /**
+   * A Custom hike's rules (56-custom-black-diamond-and-shop.md, section 9.1),
+   * saved when it's made. Its `difficulty` stays Medium, the base:
+   * `difficultyOf` reads the custom dials over Medium's. Missing: a Standard
+   * hike (every save from before Custom).
+   */
+  custom?: CustomRules;
+  /** The preset a Custom hike was started from, for Past Hikes (56, section 8). */
+  customPreset?: string;
   /** The Storm in this section, when the hike's rule gives it one (54, section 6.2). */
   storm?: StormState;
   /** The storm's first-time notice was shown (once a hike; 54, section 6.4). */

@@ -12,7 +12,7 @@
  *   types), never a Present. Its Quality rolls on the plain curve.
  */
 import { BALANCE } from '../../config/balance';
-import { ITEMS, OFFERED_ITEMS } from '../../content/items';
+import { ITEMS, offeredItems, type ItemsView } from '../../content/items';
 import { PRESENT_ID } from '../../content/items/presents';
 import { RESOURCES } from '../../content/resources';
 import { presentWeights, type ItemTier, type ItemType } from '../effects';
@@ -161,8 +161,8 @@ export function wrapSlots(
 // ── Opening ────────────────────────────────────────────────────────────────
 
 /** Items a Present can hold at a tier: any type but Presents, never event-only ones. */
-export function presentPool(tier: number) {
-  return OFFERED_ITEMS.filter((d) => d.tier === tier && !d.notFound && d.type !== 'present');
+export function presentPool(tier: number, state?: ItemsView) {
+  return offeredItems(state).filter((d) => d.tier === tier && !d.notFound && d.type !== 'present');
 }
 
 /**
@@ -190,8 +190,8 @@ export function rollPresentItem(
   const weights = presentWeights(state, opener);
   const tier = rollPresentTier(state, grade);
   // A tier with nothing in it (never, with today's items) falls back to the next one down.
-  let pool = presentPool(tier);
-  for (let t = tier - 1; !pool.length && t >= 1; t--) pool = presentPool(t);
+  let pool = presentPool(tier, state);
+  for (let t = tier - 1; !pool.length && t >= 1; t--) pool = presentPool(t, state);
   const itemId = weightedPick(
     state.rng,
     pool.map((d) => ({ item: d.id, weight: weights[d.type as ItemType] ?? 1 })),

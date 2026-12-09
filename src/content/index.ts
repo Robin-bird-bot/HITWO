@@ -11,7 +11,16 @@
  */
 export { TRAITS } from './traits';
 export { FAMILIES } from './families';
-export { ITEMS, OFFERED_ITEMS, TIER_3_ITEMS, findableItems, isOffered } from './items';
+export {
+  ITEMS,
+  OFFERED_ITEMS,
+  TIER_3_ITEMS,
+  findableItems,
+  isOffered,
+  isOfferedOn,
+  offeredItems,
+  tier3Items,
+} from './items';
 export { SCAVENGE_CARDS, SCAVENGE_CARD_ORDER, type ScavengeCardDef } from './scavengeCards';
 export { CARDS, CHALLENGES, OPPORTUNITIES, TRIALS } from './challenges';
 export { CONDITIONS, NEGATIVE_CONDITIONS, type ConditionDef } from './conditions';

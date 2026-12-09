@@ -14,7 +14,7 @@ import { BALANCE } from '../../config/balance';
 import { injuryLimit } from '../../config/difficulty';
 import { ITEMS } from '../../content/items';
 import { freshAbundance } from '../abundance';
-import { revealCardOn } from '../challenges/reveal';
+import { revealCardOn, revealWholeMap } from '../challenges/reveal';
 import { tickConditions } from '../conditions';
 import { countSleep } from '../counters';
 import { startNewDay } from '../dayLoop';
@@ -275,6 +275,8 @@ export function applyRestAndGo(state: GameState): void {
   });
   // The biome's challenge pool goes on its tiles (25-challenges-on-the-map.md, section 1).
   placePool(state);
+  // Custom's Map Revealed: every tile shows from the start (56, section 9.7).
+  revealWholeMap(state);
   // A Scout Report shows its cards now that the section is here.
   for (const id of station.scout ?? []) revealCardOn(state, id, 'the Scout Report');
   // A new biome: Prepared and Tactical show a tile ahead.

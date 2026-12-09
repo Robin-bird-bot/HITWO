@@ -9,7 +9,7 @@
  *   like selling, isn't "lost" for Rocco's Boutique.
  */
 import { BALANCE } from '../../config/balance';
-import { ITEMS, OFFERED_ITEMS } from '../../content/items';
+import { ITEMS, offeredItems } from '../../content/items';
 import type { ItemDef } from '../effects';
 import { bagSlots, resourceCount, resourceLimit } from '../inventory';
 import { knowsBlueprint } from '../items/craft';
@@ -61,7 +61,7 @@ function rollTrader(state: GameState): TrailShop {
       state.rng,
       OFFERS.filter((t) => t !== want),
     );
-    const ofType = OFFERED_ITEMS.filter((d) => sellable(d) && d.type === type);
+    const ofType = offeredItems(state).filter((d) => sellable(d) && d.type === type);
     const fresh = ofType.filter((d) => !taken.has(d.id));
     const atTier = fresh.filter((d) => d.tier === tier);
     const choices = atTier.length ? atTier : fresh.length ? fresh : ofType;

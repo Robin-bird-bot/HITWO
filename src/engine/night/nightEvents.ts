@@ -62,6 +62,7 @@ import type {
   NightHit,
   NightSafe,
 } from '../types';
+import { customHelper } from '../custom';
 
 const N = BALANCE.nightEvents;
 
@@ -295,7 +296,9 @@ function applyOutcome(
 
 /** Tonight's night event. Runs first in the camp step (or now, from the debug panel). */
 export function runNightEvent(state: GameState): void {
-  if (state.noNightEvents && !state.debugNight) return;
+  // Custom's No Night Events helper (56-custom-black-diamond-and-shop.md, section 9.7).
+  const off = state.noNightEvents || customHelper(state, 'noNightEvents');
+  if (off && !state.debugNight) return;
   const forced = state.debugNight;
   delete state.debugNight;
   const forcedCreature = forced?.creatureId ? NIGHT_CREATURE_BY_ID[forced.creatureId] : undefined;

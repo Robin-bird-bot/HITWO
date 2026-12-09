@@ -642,12 +642,21 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
               ? `${name(e.hikerId)} was left alone too long and abandoned the hike.`
               : e.why === 'leftBehind'
                 ? `${name(e.hikerId)} was left behind on the trail and abandoned the hike.`
-                : `${name(e.hikerId)} abandoned the hike.`,
+                : e.why === 'oneLife'
+                  ? `${name(e.hikerId)} passed out, and is out of the hike (One Life).`
+                  : `${name(e.hikerId)} abandoned the hike.`,
           tone: 'injury',
         });
         break;
       case 'hikeOver':
         lines.push({ id: e.id, text: `The hike is over (Day ${e.day}).`, tone: 'phase' });
+        break;
+      case 'outOfTime':
+        lines.push({
+          id: e.id,
+          text: `Out of time: the party didn't reach the summit by day ${e.day}.`,
+          tone: 'injury',
+        });
         break;
       case 'checkedIn': {
         const who = listNames(e.hikerIds.map(name));

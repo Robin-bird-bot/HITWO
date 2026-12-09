@@ -9,7 +9,7 @@
 import { lowerTileChallenge, PAVED } from './items/scout';
 import { BALANCE } from '../config/balance';
 import { FAMILIES, ITEMS, TRAITS } from '../content';
-import { isOffered } from '../content/items';
+import { isOfferedOn } from '../content/items';
 import { CONDITIONS } from '../content/conditions';
 import { WEATHERS } from '../content/weather';
 import { tagTeamSide } from '../content/traits/special';
@@ -2118,7 +2118,12 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
     learnBlueprints: (hiker, type, tier, count, cause) => {
       const known = new Set(hiker.blueprints ?? []);
       const pool = Object.values(ITEMS).filter(
-        (d) => d.type === type && d.tier === tier && !!d.recipe && isOffered(d) && !known.has(d.id),
+        (d) =>
+          d.type === type &&
+          d.tier === tier &&
+          !!d.recipe &&
+          isOfferedOn(state, d) &&
+          !known.has(d.id),
       );
       const learned: ItemId[] = [];
       for (let i = 0; i < count && pool.length; i++) {

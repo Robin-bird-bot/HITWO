@@ -71,7 +71,7 @@ export function rollCrate(state: GameState, tier: number, extreme: boolean): Cra
     // Items of the tier that take a Quality (none fixed below it); a lower tier if there are none.
     let options: ReturnType<typeof findableItems> = [];
     for (let t = crateItemTier(tier); t >= 1 && !options.length; t--) {
-      options = ITEM_TYPES.flatMap((type) => findableItems(type, t)).filter(
+      options = ITEM_TYPES.flatMap((type) => findableItems(type, t, state)).filter(
         (d) => hasQuality(d) && d.fixedQuality === undefined,
       );
     }
