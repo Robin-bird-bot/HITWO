@@ -85,8 +85,9 @@ describe('Prepare reaches the games', () => {
       things: [
         {
           kind: 'rock' as const,
-          lane: x.lane,
-          lanes: 1 as const,
+          x: x.x,
+          w: 18,
+          row: 0,
           at: x.traveled,
           size: 'm' as const,
         },

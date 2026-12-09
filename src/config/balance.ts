@@ -4128,37 +4128,89 @@ export const BALANCE = {
     },
 
     /**
-     * Rafting: the whole party in one raft, heading upriver to the dock. By
-     * tier: lanes, the distance (units), the starting pace (units a second),
-     * rocks per 100 units, and rapids per run.
+     * Rafting, overhauled (Dec 8, 57-minigame-changes.md, section 8): the
+     * whole party in one raft, steered freely upriver to the dock, faster,
+     * with logs, low branches, whirlpools and waterfall chutes. By tier: the
+     * course (units), the starting pace (units a second), things per 100
+     * units (rocks, logs, branches, whirlpools and chutes), and rapids per
+     * run. TODO(wyatt): pace [90, 100, 110, 120, 130]; course [2200, 2600,
+     * 3000, 3300, 3600]; things [1.4, 1.7, 2.0, 2.3, 2.6]; rapids kept.
      */
     rafting: {
       tiers: {
-        1: { lanes: 3, distance: 1200, pace: 60, rocksPer100: 1.0, rapids: 1 },
-        2: { lanes: 4, distance: 1400, pace: 66, rocksPer100: 1.3, rapids: 2 },
-        3: { lanes: 4, distance: 1600, pace: 72, rocksPer100: 1.6, rapids: 3 },
-        4: { lanes: 5, distance: 1800, pace: 78, rocksPer100: 1.9, rapids: 3 },
-        5: { lanes: 5, distance: 2000, pace: 84, rocksPer100: 2.2, rapids: 4 },
+        1: { distance: 2200, pace: 90, thingsPer100: 1.4, rapids: 1 },
+        2: { distance: 2600, pace: 100, thingsPer100: 1.7, rapids: 2 },
+        3: { distance: 3000, pace: 110, thingsPer100: 2.0, rapids: 3 },
+        4: { distance: 3300, pace: 120, thingsPer100: 2.3, rapids: 3 },
+        5: { distance: 3600, pace: 130, thingsPer100: 2.6, rapids: 4 },
       } as Readonly<
-        Record<
-          MgTier,
-          { lanes: number; distance: number; pace: number; rocksPer100: number; rapids: number }
-        >
+        Record<MgTier, { distance: number; pace: number; thingsPer100: number; rapids: number }>
       >,
-      /** A lane change slides this long. Rapids raise the pace by this share for the rest of the run. */
-      slideSec: 0.15,
+      /**
+       * Steering (8.1): held, the raft speeds up to `max` units a second at
+       * `accel` a second²; let go, it eases to a stop (`drag` a second). The
+       * current drifts it toward the middle (`current` a second²). Dragging a
+       * finger: the raft heads for it, wanting `aimGain` × the gap a second.
+       * TODO(wyatt): max [110], accel [420], drag [5], current [8];
+       * aimGain Claude's call.
+       */
+      steer: { max: 110, accel: 420, drag: 5, current: 8, aimGain: 6 },
+      /** The raft (from the mock-up), and its hit box, a little smaller. TODO(wyatt): [32] × [26], [28] × [20]. */
+      raft: { w: 32, h: 26, hitW: 28, hitH: 20 },
+      /** Rapids raise the pace by this share for the rest of the run, and steering is this much weaker in them. TODO(wyatt): [12%], [30%]. */
       rapidsBoost: 0.12,
-      /** After a rock hit, no more hits for this long. */
+      rapidsSteer: 0.3,
+      /** After a hit, no more hits for this long (blinking). */
       safeSec: 1,
-      /** Large rocks can cover two lanes from this tier, this often (my guess). */
-      twoLaneFrom: 5,
-      twoLaneChance: 0.3,
-      /** The river between the banks (scene x), and where the raft sits (its middle, scene y). */
-      river: [61, 259] as const,
-      raftY: 179,
-      /** The first rocks start this far ahead, and the course stops this far before the dock (my guesses). */
+      /**
+       * Rocks: their radius by size (from the mock-up), and from Tier IV big
+       * rocks are `bigWide` × as wide. A row has `perRow` rocks.
+       * TODO(wyatt): [2]× from Tier IV; the sizes and the count Claude's calls.
+       */
+      rocks: { r: { s: 7, m: 9, l: 12 }, bigFrom: 4, bigWide: 2, perRow: [1, 3] as const },
+      /** Drifting logs (Tier I and up): long, and drifting across this fast. TODO(wyatt): [40–52], [15–35] a second. */
+      logs: { from: 1, length: [40, 52] as const, speed: [15, 35] as const },
+      /** Low branches (Tier II and up) reach out over this share of the river. TODO(wyatt): [35–55%]. */
+      branches: { from: 2, reach: [0.35, 0.55] as const },
+      /**
+       * Whirlpools (Tier III and up): they pull the raft toward their middle
+       * (`pull` a second²) within `pullR` × their radius; the middle
+       * (`middle` × the radius) costs a life. The radius is Claude's call.
+       * TODO(wyatt): pull [170], within [2.2]× r, middle [0.4]× r.
+       */
+      whirlpools: { from: 3, r: [14, 18] as const, pull: 170, pullR: 2.2, middle: 0.4 },
+      /**
+       * Waterfall chutes (Tier IV and up): a shelf of rocks across the river
+       * with `gaps[tier]` gaps `gap` wide; nothing comes in the `clearAbove`
+       * units above one. TODO(wyatt): [2] gaps (one at Tier V), [40] wide, [140] clear.
+       */
+      chutes: {
+        from: 4,
+        gap: 40,
+        gaps: { 1: 2, 2: 2, 3: 2, 4: 2, 5: 1 } as Readonly<Record<MgTier, number>>,
+        clearAbove: 140,
+      },
+      /** Every row leaves a way through at least this wide (the raft and some room). TODO(wyatt): [44]. */
+      way: 44,
+      /**
+       * How often each kind of row comes, where the tier has it.
+       * TODO(wyatt): Claude's call.
+       */
+      mix: { rocks: 3, log: 2, branch: 2, whirlpool: 1.5, chute: 1 },
+      /** The river between the banks (scene x, from the mock-up), and where the raft sits (its middle, scene y). */
+      river: [44, 276] as const,
+      raftY: 182,
+      /** The first things start this far ahead, and the course stops this far before the dock (my guesses). */
       startClear: 140,
       endClear: 80,
+      /** The demo bot looks this far ahead for the widest way. TODO(wyatt): [1.2] s. */
+      botLookSec: 1.2,
+      /**
+       * The new sounds' stand-ins until they're made (8.5): a log's knock is
+       * `raft.bump` at `logRate`; a whirlpool's pull and a chute's splash are
+       * `scav.brush.river`, the pull at `whirlRate`. TODO(wyatt): [0.8], [0.7].
+       */
+      sounds: { logRate: 0.8, whirlRate: 0.7 },
     },
 
     /*

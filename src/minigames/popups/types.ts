@@ -36,6 +36,11 @@ export interface Bar {
   per?: number;
   /** How the value reads, when it isn't just the number ("5×5"). */
   display?(v: number): string;
+  /**
+   * A line instead of a bar: what it lists, in words, in place of the track
+   * and the value (Rafting's THINGS: "ROCKS · RAPIDS · LOGS").
+   */
+  list?: string;
 }
 
 /** A rule line under How to play (section 1.1): only lines that apply, with a tier tag when the tier is why. */

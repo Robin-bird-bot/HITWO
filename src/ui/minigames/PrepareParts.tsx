@@ -442,6 +442,13 @@ export function WhoPanel({
  * share of the most; Prepare's drop hatched green, its gain solid green.
  */
 export function BarRow({ bar }: { bar: Bar }) {
+  if (bar.list !== undefined)
+    return (
+      <div className={styles.bar}>
+        <span className={styles.barLabel}>{bar.label}</span>
+        <span className={styles.barList}>{bar.list}</span>
+      </div>
+    );
   const fmt =
     bar.display ??
     ((v: number) =>
