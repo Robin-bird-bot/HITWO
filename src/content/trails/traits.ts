@@ -26,7 +26,7 @@ const EFFECTS = {
   ...STEP_EFFECTS_DEC6,
   ...STEP_EFFECTS_DEC7,
 };
-import { STEPS } from './trees';
+import { atLevel, STEPS, type StepWords } from './trees';
 
 /**
  * Icon files reused from the old traits, by the step that starts each chain
@@ -60,8 +60,8 @@ export function stepIcon(stepId: string): string | undefined {
   return undefined;
 }
 
-/** "On: … Off: …" for a toggle, else its text. */
-export function stepText(step: { text?: string; on?: string; off?: string }): string {
+/** "On: … Off: …" for a toggle, else its text (words already read with a hiker's levels: `atLevel`). */
+export function stepText(step: StepWords): string {
   return step.on !== undefined
     ? `On: ${step.on} Off: ${step.off ?? 'Nothing.'}`
     : (step.text ?? '');
@@ -78,7 +78,8 @@ export const TREE_TRAITS: readonly TraitDef[] = [...STEPS.values()].map(
       name: step.name,
       type: area === 'movement' ? 'T' : 'U',
       tier: step.tier,
-      text: stepText(step),
+      // No hiker here: an upgrade reads the steps below at Level 1 (58, section 11).
+      text: stepText(atLevel(step, 1)),
       kind: 'unique',
       owners,
       area,

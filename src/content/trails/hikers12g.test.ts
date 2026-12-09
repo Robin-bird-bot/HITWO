@@ -108,7 +108,7 @@ describe('the five, playable', () => {
     const words = (hikerId: string, cls: string) =>
       HIKER_TREES.find((h) => h.hikerId === hikerId)!
         .trees.find((t) => t.cls === cls)!
-        .steps.map((s) => [s.name, s.text]);
+        .steps.map((s) => [s.name, atLevel(s, 1).text]);
     expect(words('anni', 'chef')).toEqual(
       words('gdog', 'chef').map(([n, t]) => [n, t?.replaceAll('Gdog', 'Anni')]),
     );

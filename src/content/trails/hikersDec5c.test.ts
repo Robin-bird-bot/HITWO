@@ -119,7 +119,7 @@ describe('Madeline, Ben and Coco, playable', () => {
     const words = (hikerId: string) =>
       HIKER_TREES.find((h) => h.hikerId === hikerId)!
         .trees.find((t) => t.cls === 'smith')!
-        .steps.map((s) => [s.name, s.text]);
+        .steps.map((s) => [s.name, atLevel(s, 1).text]);
     expect(words('ben')).toEqual(
       words('grandpaWink').map(([n, t]) => [n, t?.replaceAll('Wink', 'Ben')]),
     );

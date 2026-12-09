@@ -25,7 +25,7 @@ import {
   workingNow,
 } from '../../engine';
 import type { ForecastView } from './forecastView';
-import { atLevel, stepFor, stepLevelOf } from '../../content/trails/trees';
+import { atLevel, levelsOf, stepFor, stepLevelOf } from '../../content/trails/trees';
 import { stepText } from '../../content/trails/traits';
 import { shade, stepBadge } from '../trails/stepLook';
 
@@ -270,17 +270,14 @@ export function traitBadges(state: GameState, hiker: Hiker, view?: ForecastView)
  */
 function trailBase(state: GameState, hiker: Hiker, traitId: string, slot: number): BadgeInfo {
   // A step raised past level 1 says what it does now (26-fixes-and-wyatt-trees.md, section 5.1),
-  // in this hiker's own words (a shared path names whoever has it; 52, section 9).
+  // in this hiker's own words (a shared path names whoever has it; 52, section 9),
+  // read with the levels they've learned (58, section 11).
   const step = stepFor(hiker.characterId, traitId);
   const level = stepLevelOf(hiker, traitId);
-  const words = step ? atLevel(step, Math.max(1, level)) : undefined;
+  const words = step ? atLevel(step, Math.max(1, level), levelsOf(hiker)) : undefined;
   const changed = words?.changed?.map((c) => c.replace(/^(on|off): /, ''));
   const base = {
-    ...stepBadge(
-      traitId,
-      slot,
-      step ? { text: stepText({ ...step, ...atLevel(step, Math.max(1, level)) }) } : {},
-    ),
+    ...stepBadge(traitId, slot, words ? { text: stepText(words) } : {}),
     ...(changed?.length ? { changed } : {}),
   };
   if (base.shape !== 'square') return base;

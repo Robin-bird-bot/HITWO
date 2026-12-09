@@ -16,6 +16,21 @@ export type StepKind = 'passive' | 'usable' | 'toggle' | 'grant';
 /** A step's tier: 4 is the long path's last stop (48-hikers-games-and-gallery.md, section 2). */
 export type StepTier = 1 | 2 | 3 | 4;
 
+/**
+ * The levels a hiker has learned, by step id, as a step's words read them
+ * (58-hikers-unlocks-and-crafters.md, section 11): a step not learned counts
+ * as Level 1.
+ */
+export type LevelOf = (stepId: string) => number;
+
+/**
+ * A step's words (58, section 11): written out, or built from the levels the
+ * hiker has learned, so an upgrade never assumes the step below is at its top
+ * level. A function is called with the hiker's levels; with no hiker (a
+ * hiker's card before a hike, a generic list) every step counts as Level 1.
+ */
+export type Words = string | ((lv: LevelOf) => string);
+
 export interface TrailStep {
   id: string;
   tier: StepTier;
@@ -25,12 +40,15 @@ export interface TrailStep {
   /** An upgrade: the step whose trait it replaces. */
   upgrades?: string;
   /** What it does (every kind but toggles). */
-  text?: string;
+  text?: Words;
   /** A toggle: what it does when on, and when off. */
-  on?: string;
-  off?: string;
-  /** Parts of the text that changed from the tier before (exact substrings of text, on or off). */
-  changed?: readonly string[];
+  on?: Words;
+  off?: Words;
+  /**
+   * Parts of the text that changed from the tier before (exact substrings of
+   * text, on or off), read with the same levels as the words.
+   */
+  changed?: readonly Words[];
   /** A gift picked at the start of a run reads like this. */
   startText?: string;
   /** "1 per day", for a usable step. */
@@ -61,12 +79,12 @@ export interface TrailStep {
 
 /** A step's next level: what it does then, the words that changed, and its cost. */
 export interface StepLevel {
-  text?: string;
+  text?: Words;
   /** A toggle: what it does when on (and off, if that changes too). */
-  on?: string;
-  off?: string;
+  on?: Words;
+  off?: Words;
   /** Parts of this level's text that changed from the level before. */
-  changed?: readonly string[];
+  changed?: readonly Words[];
   /** Its own cost in points, when it isn't BALANCE.trails.cost.level. */
   cost?: number;
 }
@@ -84,18 +102,80 @@ export function stepLevelOf(
   return h.trails.levels?.[stepId] ?? 1;
 }
 
-/** A step's words at a level (1 is the step itself). */
+/** No hiker known (a hiker's card before a hike, a generic list): every step at Level 1. */
+export const LEVEL_ONE: LevelOf = () => 1;
+
+/** A hiker's learned levels, as their steps' words read them (a step not learned is Level 1). */
+export function levelsOf(h?: {
+  trails?: { learned: readonly string[]; levels?: Partial<Record<string, number>> };
+}): LevelOf {
+  return h ? (stepId) => Math.max(1, stepLevelOf(h, stepId)) : LEVEL_ONE;
+}
+
+/**
+ * Words that read another step's learned level (58, section 11), for a tree
+ * file: `fromLevel('madeline-academic-t1', (l) => psychXp(l))`.
+ */
+export const fromLevel =
+  (stepId: string, words: (level: number) => string) =>
+  (lv: LevelOf): string =>
+    words(lv(stepId));
+
+/** A step's words for one hiker at one level: plain strings, ready to show. */
+export interface StepWords {
+  text?: string;
+  on?: string;
+  off?: string;
+  /** What changed from the tier or level before, as exact substrings of the words. */
+  changed?: readonly string[];
+}
+
+/** One piece of words, read with a hiker's levels. */
+export const wordsOf = (w: Words | undefined, lv: LevelOf): string | undefined =>
+  typeof w === 'function' ? w(lv) : w;
+
+const changedOf = (c: readonly Words[] | undefined, lv: LevelOf): readonly string[] | undefined =>
+  c?.map((w) => wordsOf(w, lv) ?? '');
+
+/**
+ * A step's words at a level (1 is the step itself), read with the hiker's
+ * learned levels (58, section 11; Level 1 for every step when no hiker is
+ * known). Every screen that shows a step's words reads them through here.
+ */
 export function atLevel(
-  step: TrailStep,
+  step: Pick<TrailStep, 'text' | 'on' | 'off' | 'changed' | 'levels'>,
   level: number,
-): Pick<TrailStep, 'text' | 'on' | 'off' | 'changed'> {
+  lv: LevelOf = LEVEL_ONE,
+): StepWords {
   const extra = level > 1 ? step.levels?.[level - 2] : undefined;
-  if (!extra) return step;
+  const text = wordsOf(extra?.text ?? step.text, lv);
+  const on = wordsOf(extra?.on ?? step.on, lv);
+  const off = wordsOf(extra?.off ?? step.off, lv);
+  const changed = changedOf(extra ? extra.changed : step.changed, lv);
   return {
-    ...((extra.text ?? step.text) ? { text: extra.text ?? step.text } : {}),
-    ...((extra.on ?? step.on) ? { on: extra.on ?? step.on } : {}),
-    ...((extra.off ?? step.off) ? { off: extra.off ?? step.off } : {}),
-    ...(extra.changed ? { changed: extra.changed } : {}),
+    ...(text ? { text } : {}),
+    ...(on ? { on } : {}),
+    ...(off ? { off } : {}),
+    ...(changed ? { changed } : {}),
+  };
+}
+
+/** A step with its words resolved for a hiker and level, as a screen holds it. */
+export type WordedStep = Omit<TrailStep, keyof StepWords> & StepWords;
+
+/**
+ * A step with its words at a level for a hiker. A level with no highlights of
+ * its own keeps the step's (as the Skill Trails window always has).
+ */
+export function worded(step: TrailStep, level: number, lv: LevelOf = LEVEL_ONE): WordedStep {
+  const words = atLevel(step, level, lv);
+  const changed = words.changed ?? changedOf(step.changed, lv);
+  return {
+    ...step,
+    text: words.text,
+    on: words.on,
+    off: words.off,
+    changed,
   };
 }
 
@@ -134,12 +214,12 @@ export const step =
   });
 
 /** A level's words, with the part that changed highlighted. */
-export const lv = (text: string, changed?: string): StepLevel => ({
+export const lv = (text: Words, changed?: Words): StepLevel => ({
   text,
   ...(changed ? { changed: [changed] } : {}),
 });
 /** A toggle's level: its on and off words. */
-export const lvt = (on: string, off: string, changed?: string): StepLevel => ({
+export const lvt = (on: Words, off: Words, changed?: Words): StepLevel => ({
   on,
   off,
   ...(changed ? { changed: [changed] } : {}),
