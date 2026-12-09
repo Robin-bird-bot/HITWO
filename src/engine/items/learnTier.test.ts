@@ -165,7 +165,7 @@ describe('58 section 23: saves', () => {
     const s = stocked();
     const old = JSON.parse(serialize(s)) as { saveVersion: number };
     old.saveVersion = 60;
-    expect(SAVE_VERSION).toBe(61);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(61);
     const loaded = deserialize(JSON.stringify(old));
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;

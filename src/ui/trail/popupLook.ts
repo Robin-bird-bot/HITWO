@@ -106,9 +106,13 @@ export const POPUP_FOOT = 'Click a tag to buy. Anyone on this tile can shop here
 /** The Merchant's pop-up buying and selling new stock (53-game-text.md, "The Merchant's pop-up"). */
 export const POPUP_CRATE = 'DROP HERE TO SELL';
 export const popupSoldWords = (caps: number) => `SOLD FOR ${caps} CAP${caps === 1 ? '' : 'S'}`;
-export const popupRestockLabel = (caps: number) => `NEW STOCK · ${caps} CAPS`;
+// A free one (Knows a Guy; 58, section 2): FREE in place of the caps (Claude's words).
+export const popupRestockLabel = (caps: number) =>
+  caps > 0 ? `NEW STOCK · ${caps} CAPS` : 'NEW STOCK · FREE';
 export const popupRerollTip = (caps: number) =>
-  `Swap this one for something new: ${caps} cap${caps === 1 ? '' : 's'}.`;
+  caps > 0
+    ? `Swap this one for something new: ${caps} cap${caps === 1 ? '' : 's'}.`
+    : 'Swap this one for something new: free.';
 export const POPUP_POOR = 'Not enough caps.';
 
 const WANTS_WORD: Record<TraderTrade['wants'], string> = {

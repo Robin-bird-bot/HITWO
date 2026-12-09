@@ -22,7 +22,9 @@ import {
   spendableEnergy,
   takeCondition,
 } from './conditions';
-import { revealCardOn } from './challenges/reveal';
+import { peekTile, revealCardOn } from './challenges/reveal';
+import { biomeStage } from './areas';
+import { onLoop } from './endless';
 import { arriveAt, moveForThem, movedForReason } from './actions/move';
 import { moveCost } from './costs';
 import { switchChallenge, switchOptions } from './challenges/ruleChanger';
@@ -47,8 +49,9 @@ import { rollWishLists } from './items/wishLists';
 import { valueAt, type QualityValues } from './items/quality';
 import type { Recipe } from './items/recipe';
 import { knownInDemand, nextInDemand, showNextInDemand } from './station/stock';
-import { sellPrice } from './station/prices';
+import { freeItemFor, sellPrice } from './station/prices';
 import { atLastSection } from './station/checkIn';
+import { PHASES } from './types';
 import type {
   Action,
   ClassArea,
@@ -154,6 +157,12 @@ export interface AmountQuery<K extends string> {
   /** A sale of resources (sale.caps): which, and how many (Supply and Demand; 55, section 30). */
   resource?: ResourceId;
   count?: number;
+  /**
+   * A purchase (buy.caps): what's bought, and its price on the tag
+   * (Customer Service Voice; 58, section 2).
+   */
+  offer?: 'resource' | 'item' | 'blueprint';
+  listed?: number;
 }
 
 export type CostQuery = AmountQuery<CostKey>;
@@ -249,6 +258,8 @@ export interface ScavengeModifier {
   itemQualityPlus?: number;
   /** Dec 5 (Archeologist II): found items come this many tiers higher. */
   itemTiers?: number;
+  /** Points added to a found item's chance to be a tier higher (Strong Starter II; 58, section 1). */
+  findHigher?: number;
   /** Dec 5 (Survivalist II): each card dealt with this resource shows this many more cards. */
   findDraws?: { resource: ResourceId; draws: number };
   /**
@@ -262,6 +273,8 @@ export interface ScavengeModifier {
 export interface CraftQuery {
   type: ItemType;
   tileId: TileId;
+  /** Crafting this blueprint (Follows the Instructions; 58, section 4). */
+  blueprint?: ItemId;
 }
 
 /** How a source changes crafting. Each one shows in the Craft window. */
@@ -304,6 +317,18 @@ export interface CraftModifier {
   weights?: Partial<Record<ItemId, number>>;
   /** These items come out with this much more Quality, before any limit (Seen Some Things). */
   itemQuality?: Partial<Record<ItemId, number>>;
+  /**
+   * Points added to a card's chance to be a tier higher, on top of the best
+   * `higher` (Strong Starter II; 58, section 1). They add up.
+   */
+  higherPlus?: number;
+  /** A card a tier higher is two tiers higher this often, never above IV (Software Engineer III). */
+  twoUp?: number;
+  /**
+   * The chance one of the cards turned over is swapped, before it shows, for
+   * a random item a tier above the deal's (Software Engineer II; the best counts).
+   */
+  swapUp?: number;
 }
 
 export interface ActQuery {
@@ -365,6 +390,13 @@ export interface QueryContext {
    * shown so far, and how many there are. None when no station is ahead.
    */
   nextDemand(): { known: readonly ResourceId[]; total: number } | undefined;
+  /**
+   * Which biome of the hike this is, from 0 (58, section 1): Black Diamond's
+   * areas count as biomes, and Endless loops count as the third.
+   */
+  biomeIndex(): number;
+  /** How many blueprints of this tier (any type) the hiker could still learn (Follows the Instructions). */
+  unknownBlueprints(hiker: Hiker, tier: number): number;
 }
 
 /** What an event handler or ability can do. */
@@ -462,8 +494,23 @@ export interface EffectContext extends QueryContext {
    * when it's an option, else a random one (Rule Changer).
    */
   switchChallenge(tileId: TileId, to: string | undefined, cause: string): void;
-  /** Shows a tile's card on the map, as the Old Firewatch Tower does (Game Sight). */
-  showCard(tileId: TileId, cause: string): void;
+  /**
+   * Shows a tile's card on the map, as the Old Firewatch Tower does (Game
+   * Sight). `tierHidden`: without its tier (Always Prepared; 58, section 4).
+   */
+  showCard(tileId: TileId, cause: string, opts?: { tierHidden?: true }): void;
+  /**
+   * What a tile nobody has reached holds, as the scouting tools see it (its
+   * card is picked now if it wasn't, and stays hidden): Always Prepared.
+   */
+  peekCard(tileId: TileId): { has: boolean; kind?: 'challenge' | 'opportunity' | 'trial' };
+  /** Luck for a hiker's scavenging and crafting through the end of this phase (Singer III). */
+  addLuck(hiker: Hiker, amount: number, cause: string): void;
+  /**
+   * One random item at the merchant on this tile, not yet bought, becomes
+   * free, made free by this hiker (Knows a Guy). False if none could.
+   */
+  freeItemAt(tileId: TileId, cause: string): boolean;
   /** A challenge on a tile drops a tier, never below I (Prepper II; the Poo Bag's rule). */
   lowerChallenge(tileId: TileId, cause: string): void;
   /** Marks a tile safe: "Scouted: no challenge here." (Nose for Trouble). */
@@ -479,8 +526,17 @@ export interface EffectContext extends QueryContext {
   toggleOn(stepId: string): boolean;
   /** Switches one of this hiker's toggles off (Minigame Master, once it's used). */
   switchOff(traitId: string): void;
-  /** Learns up to `count` random blueprints of a type and tier the hiker doesn't know (Family Cookbook). */
-  learnBlueprints(hiker: Hiker, type: ItemType, tier: number, count: number, cause: string): void;
+  /**
+   * Learns up to `count` random blueprints of a type (or any type) and tier
+   * the hiker doesn't know (Family Cookbook; Follows the Instructions).
+   */
+  learnBlueprints(
+    hiker: Hiker,
+    type: ItemType | 'any',
+    tier: number,
+    count: number,
+    cause: string,
+  ): void;
   /** Uses up the hiker's action for this phase (Good Boy gives his away). */
   useAction(hiker: Hiker): void;
   /** Remembers a number for this hiker (read with `memo`). */
@@ -1078,6 +1134,63 @@ export interface Hooks {
   onDrop?(e: { item: ItemInstance }, ctx: EffectContext): void;
   /** Anyone else in the party did something, wherever they are (Dictator: its order is used up). */
   onPartyAction?(e: ActionHookEvent & { hikerId: HikerId }, ctx: EffectContext): void;
+
+  // ── Dec 9 (58-hikers-unlocks-and-crafters.md, sections 1 to 4) ──
+  /**
+   * Hikers beat a challenge (passed a minigame challenge, paid a cost card,
+   * met a Trial; not opportunities): everyone in the party hears of it,
+   * wherever they are (Soccer Player, Soccer President).
+   */
+  onChallengeBeaten?(e: ChallengeBeatenEvent, ctx: EffectContext): void;
+  /** Landing on a challenge, this hiker's chance to sit it out, rolled each landing (Tiny). */
+  sitOutChance?(ctx: QueryContext): number;
+  /** This hiker can be brought in a Move All after using their action (Short II). */
+  broughtActed?(ctx: QueryContext): boolean;
+  /**
+   * Something this hiker made is being eaten, by anyone: values in place of
+   * the food's own, and stats on each bite (Wine Tasting II).
+   */
+  eatMade?(q: { itemId: ItemId; eater: Hiker }, ctx: QueryContext): MadeEat | undefined;
+  /** Caps added when something this hiker made is sold, whoever sells it (Wine Tasting III). */
+  madeSells?(q: { itemId: ItemId }, ctx: QueryContext): number;
+  /** Crafts this blueprint whatever their craft tier (Wine Tasting: Mitchell's Wine). */
+  blueprintAnyTier?(itemId: ItemId, ctx: QueryContext): boolean;
+  /** A blueprint's recipe drops this many of its last spaces, never below 1 (Follows the Instructions II). */
+  blueprintDrops?(itemId: ItemId, ctx: QueryContext): number;
+  /** While this hiker is at a merchant: free NEW STOCK or ↻ there (Knows a Guy). */
+  freeShopRefreshes?(ctx: QueryContext): number;
+  /**
+   * A hiker failed a challenge this hiker led them onto by Move All (this
+   * hiker too): what the fail leaves out (No One Left Behind).
+   */
+  easesFail?(e: { hikerId: HikerId }, ctx: QueryContext): FailEase | undefined;
+}
+
+/** Hikers beat a challenge of this tier (I to V) on this tile (Soccer Player). */
+export interface ChallengeBeatenEvent {
+  hikerIds: readonly HikerId[];
+  tier: number;
+  tileId: TileId;
+}
+
+/** A maker's say in how what they made is eaten (Wine Tasting II). */
+export interface MadeEat {
+  source: string;
+  /** In place of the food's own values at its Quality ("good": its Lucky chance out of 100). */
+  values?: Readonly<Record<string, number>>;
+  /** Added on every bite. */
+  stats?: Partial<Record<StatName, number>>;
+}
+
+/** What a failed challenge leaves out (No One Left Behind). */
+export interface FailEase {
+  source: string;
+  /** Not sent back (the card's move). */
+  stays?: true;
+  /** Each of these losses is this much smaller, never below 0. */
+  less?: { energy?: number; appetite?: number; resources?: number };
+  /** This share of the pass's XP all the same (½, or 1). */
+  xpShare?: number;
 }
 
 /**
@@ -1483,6 +1596,8 @@ export interface ItemDef {
    * Weather App, learned through Rain Lover III: 37, section 3).
    */
   craftAnyTier?: true;
+  /** One its maker made stays in the bag it's in (Puked Nuggets, until Nugget Puker III). */
+  staysWithMaker?: true;
   /**
    * Rolls a node when it's made or found (the Resource Pack: 37, section 7),
    * and counts as this many entries in the deals and finds of its tier.
@@ -1658,11 +1773,50 @@ function heldHooks(hiker: Hiker, runs: TraitDef, setting: TraitSetting): Hooks {
   return traitHooks(runs, setting);
 }
 
+/** A hiker's Luck for a phase (Singer III), for their scavenging and crafting. */
+function luckBonusSource(b: NonNullable<Hiker['luckBonus']>): EffectSource {
+  const mod = () => ({
+    source: b.cause,
+    label: `${b.cause}: +${b.amount} Luck this phase`,
+    tone: 'luck' as const,
+    luck: b.amount,
+  });
+  return {
+    id: 'luck:phase',
+    kind: 'threshold',
+    name: b.cause,
+    hooks: { modifyScavenge: mod, modifyCraft: mod },
+  };
+}
+
+/**
+ * Knows a Guy (58, section 2): one random item at the merchant on this tile,
+ * not bought and not free already, becomes free. It stays marked FREE until
+ * someone takes it (or the biome ends and the merchant with it).
+ */
+function freeItemAt(state: GameState, by: Hiker, tileId: TileId, cause: string): boolean {
+  const shop = state.section.tiles[tileId]?.shop;
+  if (shop?.kind !== 'merchant') return false;
+  const offer = freeItemFor(state, shop.offers, by);
+  if (!offer) return false;
+  const name = offer.hidden ? 'One item' : `The ${ITEMS[offer.item.itemId]?.name ?? 'item'}`;
+  pushEvent(state, {
+    kind: 'trait',
+    hikerId: by.id,
+    trait: cause,
+    text: `${name} at the merchant is free.`,
+  });
+  return true;
+}
+
 /** Every source affecting a hiker right now, the weather included (its scavenging boost). */
 export function effectSourcesFor(state: GameState, hiker: Hiker): EffectSource[] {
   const sources = thresholdSources(hiker);
   const level = levelLuckSource(state);
   if (level) sources.push(level);
+  // Luck for a phase (Singer III; 58, section 1), until it runs out.
+  const luck = hiker.luckBonus;
+  if (luck && luck.until >= phaseNumber(state)) sources.push(luckBonusSource(luck));
   const weather = WEATHERS[state.weather?.today ?? 'clear'];
   if (weather?.hooks) {
     sources.push({
@@ -1878,7 +2032,38 @@ export function queryContext(state: GameState, self: Hiker): QueryContext {
       atLastSection(state)
         ? undefined
         : { known: knownInDemand(state), total: nextInDemand(state).length },
+    biomeIndex: () => biomeIndex(state),
+    unknownBlueprints: (hiker, tier) => unknownBlueprints(state, hiker, 'any', tier).length,
   };
+}
+
+/**
+ * Which biome of the hike this is, from 0 (58, section 1): Black Diamond's
+ * areas count as biomes (The Ashes, The Embers, The Blaze), and Endless
+ * loops count as the third.
+ */
+export const biomeIndex = (state: GameState): number => (onLoop(state) ? 2 : biomeStage(state));
+
+/** A count of phases since the hike began, as the Trials count them. */
+export const phaseNumber = (state: Pick<GameState, 'day' | 'phase'>): number =>
+  (state.day - 1) * PHASES.length + PHASES.indexOf(state.phase);
+
+/** Blueprints of a type (or any) and tier this hike offers that the hiker doesn't know. */
+function unknownBlueprints(
+  state: GameState,
+  hiker: Hiker,
+  type: ItemType | 'any',
+  tier: number,
+): ItemDef[] {
+  const known = new Set(hiker.blueprints ?? []);
+  return Object.values(ITEMS).filter(
+    (d) =>
+      (type === 'any' || d.type === type) &&
+      d.tier === tier &&
+      !!d.recipe &&
+      isOfferedOn(state, d) &&
+      !known.has(d.id),
+  );
 }
 
 /** Clothing items a hiker has equipped (Phase 8 adds the ways to put them on). */
@@ -2119,9 +2304,30 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
       }
     },
     switchChallenge: (tileId, to, cause) => switchChallenge(state, tileId, to, cause),
-    showCard: (tileId, cause) => {
-      revealCardOn(state, tileId, cause, self);
+    showCard: (tileId, cause, opts) => {
+      const shown = revealCardOn(state, tileId, cause, self);
+      const card = state.section.tiles[tileId]?.revealedCard;
+      if (shown && card && opts?.tierHidden) card.tierHidden = true;
+      else if (shown && card) delete card.tierHidden;
     },
+    peekCard: (tileId) => {
+      const { has, kind } = peekTile(state, tileId);
+      return kind ? { has, kind } : { has };
+    },
+    addLuck: (hiker, amount, cause) => {
+      const now = phaseNumber(state);
+      const was = hiker.luckBonus && hiker.luckBonus.until >= now ? hiker.luckBonus.amount : 0;
+      // The most one source gives, not a sum: two songs in a phase are one +2 (Claude's call).
+      if (amount <= was) return;
+      hiker.luckBonus = { amount, until: now, cause };
+      pushEvent(state, {
+        kind: 'trait',
+        hikerId: hiker.id,
+        trait: cause,
+        text: `${hiker.name} has +${amount} Luck this phase.`,
+      });
+    },
+    freeItemAt: (tileId, cause) => freeItemAt(state, self, tileId, cause),
     lowerChallenge: (tileId, cause) => lowerTileChallenge(state, tileId, cause),
     markSafe: (tileId) => {
       const tile = state.section.tiles[tileId];
@@ -2144,14 +2350,7 @@ export function effectContext(state: GameState, self: Hiker): EffectContext {
     },
     learnBlueprints: (hiker, type, tier, count, cause) => {
       const known = new Set(hiker.blueprints ?? []);
-      const pool = Object.values(ITEMS).filter(
-        (d) =>
-          d.type === type &&
-          d.tier === tier &&
-          !!d.recipe &&
-          isOfferedOn(state, d) &&
-          !known.has(d.id),
-      );
+      const pool = unknownBlueprints(state, hiker, type, tier);
       const learned: ItemId[] = [];
       for (let i = 0; i < count && pool.length; i++) {
         const at = int(state.rng, 0, pool.length - 1);
@@ -2468,7 +2667,13 @@ export function fireTileSleep(state: GameState, sleeper: Hiker): void {
 export function hikerHas(
   state: GameState,
   hiker: Hiker,
-  hook: 'bringsActed' | 'takesGroupHarm' | 'ignoresBadFood' | 'skipsRevealed' | 'extraToolUse',
+  hook:
+    | 'bringsActed'
+    | 'broughtActed'
+    | 'takesGroupHarm'
+    | 'ignoresBadFood'
+    | 'skipsRevealed'
+    | 'extraToolUse',
 ): boolean {
   const ctx = queryContext(state, hiker);
   return effectSourcesFor(state, hiker).some((s) => s.hooks[hook]?.(ctx));
@@ -3499,19 +3704,122 @@ export function fireMadeEaten(
   }
 }
 
-/** Why an item can't leave its bag: something a Nugget Puker made, until Nugget Puker III. */
+/**
+ * Why an item can't leave its bag: Puked Nuggets a Nugget Puker made, until
+ * Nugget Puker III. Only items of that kind stay (`staysWithMaker`): every
+ * crafted item remembers its maker now (58, section 2).
+ */
 export function boundItemReason(
   state: GameState,
   owner: Hiker,
   item: { itemId: ItemId; madeBy?: HikerId },
 ): string | undefined {
-  if (!item.madeBy) return undefined;
+  if (!item.madeBy || !ITEMS[item.itemId]?.staysWithMaker) return undefined;
   const maker = state.hikers.find((h) => h.id === item.madeBy);
   if (!maker) return undefined;
   const ctx = queryContext(state, maker);
   if (effectSourcesFor(state, maker).some((s) => s.hooks.freesMade?.(ctx))) return undefined;
   const name = ITEMS[item.itemId]?.name ?? 'That';
   return `${name} stays in ${owner.name}’s bag.`;
+}
+
+// ── Dec 9 (58-hikers-unlocks-and-crafters.md, sections 1 to 4) ─────────────
+
+/** The hiker who made an item, if they're in the party. */
+const makerOf = (state: GameState, item: { madeBy?: HikerId }): Hiker | undefined =>
+  item.madeBy ? state.hikers.find((h) => h.id === item.madeBy) : undefined;
+
+/** Hikers beat a challenge: everyone in the party hears of it, wherever they are (Soccer Player). */
+export function fireChallengeBeaten(state: GameState, e: ChallengeBeatenEvent): void {
+  if (!e.hikerIds.length) return;
+  for (const hiker of state.hikers) {
+    if (hiker.status !== 'active' && hiker.status !== 'checkedIn') continue;
+    const ctx = effectContext(state, hiker);
+    for (const source of effectSourcesFor(state, hiker)) source.hooks.onChallengeBeaten?.(e, ctx);
+  }
+}
+
+/** This hiker's chance to sit out a challenge they land on, and whose (Tiny): the best one. */
+export function sitOutChance(
+  state: GameState,
+  hiker: Hiker,
+): { chance: number; source: string } | undefined {
+  const ctx = queryContext(state, hiker);
+  let best: { chance: number; source: string } | undefined;
+  for (const source of effectSourcesFor(state, hiker)) {
+    const chance = source.hooks.sitOutChance?.(ctx) ?? 0;
+    if (chance > (best?.chance ?? 0)) best = { chance, source: source.name };
+  }
+  return best;
+}
+
+/** What the maker's steps change about eating something they made (Wine Tasting II). */
+export function madeEat(state: GameState, eater: Hiker, item: ItemInstance): MadeEat[] {
+  const maker = makerOf(state, item);
+  if (!maker) return [];
+  const ctx = queryContext(state, maker);
+  return effectSourcesFor(state, maker).flatMap(
+    (s) => s.hooks.eatMade?.({ itemId: item.itemId, eater }, ctx) ?? [],
+  );
+}
+
+/** Caps added to selling this item, from its maker's steps (Wine Tasting III). */
+export function madeSaleBonus(state: GameState, item: ItemInstance): number {
+  const maker = makerOf(state, item);
+  if (!maker) return 0;
+  const ctx = queryContext(state, maker);
+  return effectSourcesFor(state, maker).reduce(
+    (n, s) => n + (s.hooks.madeSells?.({ itemId: item.itemId }, ctx) ?? 0),
+    0,
+  );
+}
+
+/** Can this hiker craft this blueprint whatever their tier: the item's own rule, or a step's. */
+export function craftsAnyTier(state: GameState, hiker: Hiker, def: ItemDef): boolean {
+  if (def.craftAnyTier) return true;
+  const ctx = queryContext(state, hiker);
+  return effectSourcesFor(state, hiker).some((s) => s.hooks.blueprintAnyTier?.(def.id, ctx));
+}
+
+/** How many of a blueprint recipe's last spaces this crafter drops (Follows the Instructions II). */
+export function blueprintDrops(state: GameState, hiker: Hiker, itemId: ItemId): number {
+  const ctx = queryContext(state, hiker);
+  return Math.max(
+    0,
+    ...effectSourcesFor(state, hiker).map((s) => s.hooks.blueprintDrops?.(itemId, ctx) ?? 0),
+  );
+}
+
+/** Free NEW STOCK or ↻ at the merchant on this tile, from someone active there (Knows a Guy). */
+export function freeShopRefreshes(state: GameState, tileId: TileId): number {
+  let most = 0;
+  for (const h of hikersOnTile(state, tileId)) {
+    if (h.status !== 'active') continue;
+    const ctx = queryContext(state, h);
+    for (const s of effectSourcesFor(state, h)) {
+      most = Math.max(most, s.hooks.freeShopRefreshes?.(ctx) ?? 0);
+    }
+  }
+  return most;
+}
+
+/**
+ * What a fail leaves out for a hiker the leader brought onto the challenge
+ * by Move All, or the leader (No One Left Behind).
+ */
+export function failEase(
+  state: GameState,
+  leaderId: HikerId | undefined,
+  hikerId: HikerId,
+): FailEase | undefined {
+  const leader = leaderId ? state.hikers.find((h) => h.id === leaderId) : undefined;
+  if (!leader) return undefined;
+  const ctx = queryContext(state, leader);
+  for (const s of effectSourcesFor(state, leader)) {
+    const ease = s.hooks.easesFail?.({ hikerId }, ctx);
+    if (ease) return ease;
+  }
+  return undefined;
 }
 
 /** Arriving on a tile whose card would open: a step may make it wait (Traveller II). */

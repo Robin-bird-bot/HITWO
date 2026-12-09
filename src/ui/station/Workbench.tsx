@@ -24,6 +24,7 @@ import {
   canUseBlueprint,
   craftPool,
   craftRecipe,
+  craftsAnyTier,
   craftSetup,
   craftTier,
   knowsBlueprint,
@@ -472,7 +473,7 @@ function BlueprintSquare({
   const def = ITEMS[itemId];
   if (!def || def.type === 'present') return null;
   const tier = craftTier(state, crafter, def.type);
-  const locked = def.tier > tier;
+  const locked = def.tier > tier && !craftsAnyTier(state, crafter, def);
   const free = !knowsBlueprint(crafter, itemId) && canUseBlueprint(state, crafter, itemId);
   const missing = def.recipe ? autoPay(state, crafter, def.recipe).filter((s) => !s).length : 0;
   const status = locked

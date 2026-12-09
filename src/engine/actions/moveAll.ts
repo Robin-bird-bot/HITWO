@@ -59,7 +59,8 @@ export function validateMoveAll(state: GameState, action: MoveAllAction): string
       return `${b.name} isn’t on this tile.`;
     }
     // Tank Butt: the leader can bring hikers who've already acted.
-    if (b.acted && !hikerHas(state, mover, 'bringsActed')) {
+    // Short II (58, section 3): this hiker can come along after acting.
+    if (b.acted && !hikerHas(state, mover, 'bringsActed') && !hikerHas(state, b, 'broughtActed')) {
       return `${b.name} has already acted this ${state.phase}.`;
     }
     const blocked = canActReason(state, b, { action, role: 'brought', phase: state.phase });

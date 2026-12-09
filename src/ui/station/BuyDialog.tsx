@@ -9,7 +9,14 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { ITEMS } from '../../content';
-import { buyPrice, findOffer, validateAction, type Action, type GameState } from '../../engine';
+import {
+  buyPrice,
+  findOffer,
+  offerKind,
+  validateAction,
+  type Action,
+  type GameState,
+} from '../../engine';
 import { useFocusOnOpen } from '../app/useFocusOnOpen';
 import { Icon } from '../icons/Icon';
 import { ItemCard } from '../items/ItemCard';
@@ -58,7 +65,7 @@ export function BuyDialog({
   const pick = choices.find((c) => c.hiker.id === chosen && !c.reason);
   // Frugal: the buyer picked pays a little less.
   const buyer = state.hikers.find((h) => h.id === chosen);
-  const price = buyPrice(state, buyer, listed);
+  const price = buyPrice(state, buyer, listed, offer && offerKind(offer));
 
   // Focus goes to the dialog, then its first hiker; it comes back on close.
   const dialog = useFocusOnOpen<HTMLDivElement>();

@@ -16,6 +16,7 @@ import type {
 } from '../../engine';
 import { adjacentTileIds } from '../../engine';
 import type { IconName } from '../icons/paths';
+import { tierLabel } from '../../minigames/types';
 
 export interface LineLook {
   /** SVG stroke layers drawn in order. */
@@ -197,4 +198,16 @@ export function tileLook(section: Section, tile: Tile, currentTileId: TileId | n
   if (tile.nodes.some((n) => n.revealed)) return 'revealed';
   const nearVisited = adjacentTileIds(section, tile.id).some((id) => section.tiles[id]?.visited);
   return nearVisited ? 'revealed' : 'fog';
+}
+
+/**
+ * A known card's tier as the map and its card show it (58, section 4): "?"
+ * when it was shown without it (Always Prepared), and a small down arrow
+ * once lowered.
+ */
+export function shownTierWords(tile: Tile): string {
+  const c = tile.revealedCard;
+  if (!c) return '';
+  const tier = c.tierHidden ? '?' : tierLabel(c.shownTier ?? c.tier);
+  return tile.lowered ? `${tier} ↓` : tier;
 }

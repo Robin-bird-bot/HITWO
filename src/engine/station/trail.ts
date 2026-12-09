@@ -19,7 +19,7 @@ import { pick, shuffle } from '../rng';
 import type { Action, GameState, Hiker, ItemId, Tile, TrailShop, TraderTrade } from '../types';
 import { findHiker, mustFindHiker, notActiveReason } from '../actions/common';
 import { rollPopupHere } from './popup';
-import { buyPrice } from './prices';
+import { buyPrice, offerKind } from './prices';
 import { makeShopItem } from './stock';
 
 type MerchantBuy = Extract<Action, { type: 'merchantBuy' }>;
@@ -92,7 +92,7 @@ export function validateMerchantBuy(state: GameState, action: MerchantBuy): stri
   const offer = shop.offers.find((o) => o.id === action.offerId);
   if (!offer) return 'The Merchant doesn’t have that.';
   if (offer.sold) return 'That’s already sold.';
-  const price = buyPrice(state, hiker, offer.price);
+  const price = buyPrice(state, hiker, offer.price, offerKind(offer));
   if (state.caps < price) return `The party needs ${price} caps.`;
   const bagFull = hiker.inventory.bag.length >= bagSlots(state, hiker).total;
   if (offer.kind === 'item' && bagFull) return `${hiker.name}’s bag is full.`;
@@ -116,7 +116,7 @@ export function applyMerchantBuy(state: GameState, action: MerchantBuy): void {
   const offer = shopHere(state, hiker, 'merchant')?.offers.find((o) => o.id === action.offerId);
   if (!offer) return;
   // Frugal: the buyer pays a little less.
-  const price = buyPrice(state, hiker, offer.price);
+  const price = buyPrice(state, hiker, offer.price, offerKind(offer));
   state.caps -= price;
   offer.sold = true;
   // Face-down goods (Rocco's Random Pop-Up) turn over once bought, as at his station.

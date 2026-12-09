@@ -193,12 +193,12 @@ describe('saves', () => {
     const s = trailGame(['finn']);
     const old = JSON.parse(serialize(s));
     old.saveVersion = 20;
-    // Mitchell is still locked (Kai has trees since Dec 5).
+    // Lelf is still locked (Mitchell has trees since Dec 9).
     old.hikers.push({
       ...old.hikers[0],
-      id: 'mitchell',
-      name: 'Mitchell',
-      characterId: 'mitchell',
+      id: 'lelf',
+      name: 'Lelf',
+      characterId: 'lelf',
       slots: [{ type: 'T', traitId: 'alphaDog' }],
     });
     for (const h of old.hikers) delete h.trails;

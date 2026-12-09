@@ -16,8 +16,9 @@ import { STEP_EFFECTS_DEC5_B } from './effectsDec5b';
 import { STEP_EFFECTS_DEC5_C } from './effectsDec5c';
 import { STEP_EFFECTS_DEC6 } from './effectsDec6';
 import { STEP_EFFECTS_DEC7 } from './effectsDec7';
+import { STEP_EFFECTS_DEC9 } from './effectsDec9';
 
-/** Every step's effect, the Dec 5 hikers', Muffin's (Dec 6) and the Dec 7 hikers' included. */
+/** Every step's effect, the Dec 5 hikers', Muffin's (Dec 6), the Dec 7 and the Dec 9 hikers' included. */
 const EFFECTS = {
   ...STEP_EFFECTS,
   ...STEP_EFFECTS_DEC5_A,
@@ -25,6 +26,7 @@ const EFFECTS = {
   ...STEP_EFFECTS_DEC5_C,
   ...STEP_EFFECTS_DEC6,
   ...STEP_EFFECTS_DEC7,
+  ...STEP_EFFECTS_DEC9,
 };
 import { atLevel, STEPS, type StepWords } from './trees';
 

@@ -80,6 +80,8 @@ export interface DealInput {
   itemsOff?: readonly string[];
   /** Quality added to item cards' items, up to 5 (Archeologist II, Mother Nature). */
   itemQualityPlus?: number;
+  /** Points added to a found item's chance to be a tier higher (Strong Starter II). */
+  findHigher?: number;
   /** Each card's chance to come from a random node, any node; and what it then becomes (Lost). */
   lost?: { chance: number; becomes?: ScavengeCardType };
   /** Each Caps card rolls its caps twice and keeps the higher (MBA). */
@@ -125,6 +127,7 @@ export function dealCards(rng: RngState, input: DealInput): ScavengeCard[] {
       input.itemTier,
       input.resourceWeight,
       input.itemsOff,
+      input.findHigher,
     );
     cards.push(maybeEmpty(rng, card, input));
   }
@@ -247,6 +250,7 @@ function dealContents(rng: RngState, input: DealInput, forced?: ScavengeCardType
       input.itemTier,
       input.resourceWeight,
       input.itemsOff,
+      input.findHigher,
     );
   }
 
@@ -273,6 +277,7 @@ function dealContents(rng: RngState, input: DealInput, forced?: ScavengeCardType
       input.itemTier,
       input.resourceWeight,
       input.itemsOff,
+      input.findHigher,
     );
   }
 
@@ -294,6 +299,7 @@ function dealContents(rng: RngState, input: DealInput, forced?: ScavengeCardType
           input.itemTier,
           input.resourceWeight,
           input.itemsOff,
+          input.findHigher,
         ),
         input,
       );
@@ -324,6 +330,7 @@ function dealContents(rng: RngState, input: DealInput, forced?: ScavengeCardType
           input.itemTier,
           input.resourceWeight,
           input.itemsOff,
+          input.findHigher,
         ),
         input,
       );
@@ -356,6 +363,7 @@ function contents(
   itemTier: DealInput['itemTier'] = 1,
   resourceWeight: DealInput['resourceWeight'] = {},
   itemsOff?: DealInput['itemsOff'],
+  findHigher = 0,
 ): ScavengeCard {
   const card: ScavengeCard = {
     type: def.id,
@@ -439,7 +447,7 @@ function contents(
       const count = def.choiceItem ? BALANCE.scavenge.choiceItemOptions : 1;
       const items: string[] = [];
       for (let i = 0; i < count; i++) {
-        const options = findableAt(type, foundTier(rng, itemTier), itemsOff).filter(
+        const options = findableAt(type, foundTier(rng, itemTier, findHigher), itemsOff).filter(
           (o) => !items.includes(o.id),
         );
         // A Resource Pack counts as 2 entries (37-item-tiers.md, section 7).
@@ -484,6 +492,8 @@ function withItemQuality(card: ScavengeCard, input: DealInput): ScavengeCard {
 export function foundTier(
   rng: RngState,
   tier: number | Readonly<Record<number, number>> = 1,
+  /** Points on top of the usual chance (Strong Starter II; 58, section 1). */
+  plus = 0,
 ): number {
   const base =
     typeof tier === 'number'
@@ -493,7 +503,7 @@ export function foundTier(
           Object.entries(tier).map(([t, weight]) => ({ item: Number(t), weight })),
         );
   const top = BALANCE.items.maxFoundTier;
-  return Math.min(top, roll(rng, BALANCE.items.findHigher) ? base + 1 : base);
+  return Math.min(top, roll(rng, BALANCE.items.findHigher + plus) ? base + 1 : base);
 }
 
 /** Items of a type to find at a tier, or the nearest lower tier that has some. */

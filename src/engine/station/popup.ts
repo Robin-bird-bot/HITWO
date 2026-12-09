@@ -43,7 +43,14 @@ import type {
   TileId,
   TrailShop,
 } from '../types';
-import { blueprintPrice, freeItemAtShop, restockCost, shopPrice } from './prices';
+import {
+  blueprintPrice,
+  freeItemAtShop,
+  freeItemFor,
+  freeRefreshesLeft,
+  restockCostAt,
+  shopPrice,
+} from './prices';
 import {
   fromUsedOrLost,
   isAboveTier,
@@ -344,8 +351,19 @@ function openPopupOn(
 export function validateRestockPopup(state: GameState, action: Restock): string | undefined {
   const here = openPopupOn(state, action.tileId);
   if (typeof here === 'string') return here;
-  if (state.caps < restockCost(state).all) return 'Not enough caps.';
+  if (state.caps < restockCostAt(state, action.tileId).all) return 'Not enough caps.';
   return undefined;
+}
+
+/**
+ * What NEW STOCK or a ↻ costs now, paid: free while Knows a Guy has one
+ * left here (58, section 2), which uses it up.
+ */
+function payRestock(state: GameState, popup: PopupState, tileId: TileId, which: 'all' | 'one') {
+  const price = restockCostAt(state, tileId)[which];
+  if (freeRefreshesLeft(state, tileId) > 0) popup.freeRefreshes = (popup.freeRefreshes ?? 0) + 1;
+  state.caps -= price;
+  return price;
 }
 
 /**
@@ -357,11 +375,17 @@ export function applyRestockPopup(state: GameState, action: Restock): void {
   const here = openPopupOn(state, action.tileId);
   if (typeof here === 'string') return;
   const { popup, shop, theme, tile } = here;
-  const free = shop.offers.some((o) => o.kind === 'item' && o.free && !o.sold);
-  tile.shop = withRng(state, stockRng(state, popup), () => rollPopup(state, theme, free));
+  const free = shop.offers.some((o) => o.kind === 'item' && o.free && !o.freeBy && !o.sold);
+  // Knows a Guy's free item, not taken yet, stays free on the new stock (58, section 2).
+  const guy = shop.offers.find((o) => o.kind === 'item' && o.freeBy && !o.sold)?.freeBy;
+  const maker = state.hikers.find((h) => h.id === guy);
+  tile.shop = withRng(state, stockRng(state, popup), () => {
+    const stock = rollPopup(state, theme, free);
+    if (maker && stock.kind === 'merchant') freeItemFor(state, stock.offers, maker);
+    return stock;
+  });
   popup.rolls = (popup.rolls ?? 0) + 1;
-  const all = restockCost(state).all;
-  state.caps -= all;
+  const all = payRestock(state, popup, tile.id, 'all');
   pushEvent(state, {
     kind: 'popupRestock',
     themeId: theme.id,
@@ -375,7 +399,7 @@ export function validateRerollPopupCard(state: GameState, action: Reroll): strin
   if (typeof here === 'string') return here;
   if (!here.shop.offers.some((o) => o.id === action.offerId))
     return 'The Merchant doesn’t have that.';
-  if (state.caps < restockCost(state).one) return 'Not enough caps.';
+  if (state.caps < restockCostAt(state, action.tileId).one) return 'Not enough caps.';
   return undefined;
 }
 
@@ -413,6 +437,7 @@ export function applyRerollPopupCard(state: GameState, action: Reroll): void {
         if (!itemId) return undefined;
         const offer = stockItem(state, theme, itemId, old.id);
         if (old.free) Object.assign(offer, { price: 0, free: true });
+        if (old.freeBy) offer.freeBy = old.freeBy;
         return offer;
       }
       const blueprints = new Set(
@@ -424,8 +449,7 @@ export function applyRerollPopupCard(state: GameState, action: Reroll): void {
   if (!next) return;
   shop.offers[at] = next;
   popup.rolls = (popup.rolls ?? 0) + 1;
-  const one = restockCost(state).one;
-  state.caps -= one;
+  const one = payRestock(state, popup, tile.id, 'one');
   pushEvent(state, {
     kind: 'popupRestock',
     themeId: theme.id,

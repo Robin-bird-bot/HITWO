@@ -87,7 +87,7 @@ describe('every tree (38-hiker-trees.md)', () => {
       expect(isPlayable(id), id).toBe(true);
     // A hiker without Skill Trails can't be (Muffin got his on Dec 6, 52 section 8).
     expect(isPlayable('muffin')).toBe(true);
-    expect(isPlayable('mitchell')).toBe(false);
+    expect(isPlayable('lelf')).toBe(false);
   });
 
   it('Gdog: Chef, Crafter and (since Phase 12e) Tailor', () => {

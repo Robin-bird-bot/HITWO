@@ -29,6 +29,8 @@ import {
   stepRecipesFor,
   teachCost,
   validateAction,
+  craftRecipe,
+  craftsAnyTier,
   type Action,
   type GameState,
   type Hiker,
@@ -386,8 +388,10 @@ function Blueprint({
   const def = ITEMS[itemId];
   // Blueprints are for crafted items, never a Present.
   if (!def || def.type === 'present') return null;
-  const locked = !teach && def.tier > craftTier(state, hiker, def.type);
-  const recipe = def.recipe;
+  const locked =
+    !teach && def.tier > craftTier(state, hiker, def.type) && !craftsAnyTier(state, hiker, def);
+  // The recipe this crafter pays (Follows the Instructions drops its last spaces; 58, section 4).
+  const recipe = teach ? def.recipe : (craftRecipe(state, hiker, def.type, itemId) ?? def.recipe);
   const missing = recipe ? autoPay(state, hiker, recipe).filter((s) => !s).length : 0;
   const payable = recipe
     ? !paymentReason(state, hiker, recipe, autoPay(state, hiker, recipe))

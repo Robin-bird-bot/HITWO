@@ -44,7 +44,8 @@ const DESIGNED_ORDER = [
   'erin',
   'anni',
   'catie',
-  // Dec 5 (48-hikers-games-and-gallery.md, section 4), in the spec's order, then Muffin (Dec 6).
+  // Dec 5 (48-hikers-games-and-gallery.md, section 4), in the spec's order, then Muffin (Dec 6),
+  // the Dec 7 hikers and the Dec 9 hikers (58).
   ...DESIGNED.slice(17),
 ];
 const OPEN = DESIGNED_ORDER.length;
@@ -55,7 +56,7 @@ describe('the bar (42-phase-12e.md, section 18)', () => {
     expect(pickCount(ROSTER)).toBe(`${OPEN} to pick from, ${LOCKED} locked`);
   });
 
-  it('the collector’s number counts the designed hikers: Duke No. 11, Catie No. 17, Pepper and Goldie last', () => {
+  it('the collector’s number counts the designed hikers: Duke No. 11, Catie No. 17, Prepared Wink last', () => {
     const of = OPEN;
     expect(cardFor('duke')?.collector).toEqual({ no: 11, of });
     expect(cardFor('brutus')?.collector).toEqual({ no: 12, of });
@@ -66,8 +67,12 @@ describe('the bar (42-phase-12e.md, section 18)', () => {
     // Dec 6 (52-gallery-dodge-biome-games-and-muffin.md, section 8).
     expect(cardFor('muffin')?.collector).toEqual({ no: 28, of });
     // Dec 7, part 3 (55-medium-fixes-caps-and-the-shop.md, section 26).
-    expect(cardFor('pepper')?.collector).toEqual({ no: of - 1, of });
-    expect(cardFor('goldie')?.collector).toEqual({ no: of, of });
+    expect(cardFor('pepper')?.collector).toEqual({ no: 32, of });
+    expect(cardFor('goldie')?.collector).toEqual({ no: 33, of });
+    // Dec 9 (58-hikers-unlocks-and-crafters.md, sections 1 to 4), in its order.
+    expect(cardFor('nathan')?.collector).toEqual({ no: 34, of });
+    expect(cardFor('preparedWink')?.collector).toEqual({ no: of, of });
+    expect(of).toBe(37);
   });
 });
 

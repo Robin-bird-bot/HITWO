@@ -364,8 +364,8 @@ describe('46 section 3.4: HIKERS n / N', () => {
     expect(total).toBe(ROSTER.length);
     expect(n).toBe(10);
     expect(passHikers({ record: { unlocked: ['duke', 'scarlet'] } }).n).toBe(12);
-    // A WIP hiker in the list doesn't count.
-    expect(passHikers({ record: { unlocked: ['mitchell'] } }).n).toBe(10);
+    // A WIP hiker in the list doesn't count (Lelf; Mitchell has trees since Dec 9, 58).
+    expect(passHikers({ record: { unlocked: ['lelf'] } }).n).toBe(10);
   });
 });
 

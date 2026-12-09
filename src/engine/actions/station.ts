@@ -28,7 +28,14 @@ import { removeItem } from '../items/wear';
 import { pushEvent } from '../log';
 import { snapPhase } from '../history';
 import { changeStat } from '../stats';
-import { buyPrice, marketMult, resourceSellPrice, saleCaps, sellPrice } from '../station/prices';
+import {
+  buyPrice,
+  itemSaleCaps,
+  marketMult,
+  offerKind,
+  resourceSellPrice,
+  saleCaps,
+} from '../station/prices';
 import type { Action, GameState, Hiker, StationVisit } from '../types';
 import { findHiker, mustFindHiker } from './common';
 import { boundItemReason, fireBiomeStart } from '../effects';
@@ -65,7 +72,7 @@ export function validateBuy(state: GameState, action: BuyAction): string | undef
   if (!offer) return 'That isn’t for sale here.';
   if (offer.sold) return 'That’s already sold.';
   const hiker = findHiker(state, action.hikerId);
-  const price = buyPrice(state, hiker, offer.price);
+  const price = buyPrice(state, hiker, offer.price, offerKind(offer));
   if (state.caps < price) return `The party needs ${price} caps.`;
   if (offer.kind === 'special') return specialReason(station, offer.special, action.pick);
   const reason = shopperReason(state, hiker);
@@ -109,7 +116,7 @@ export function applyBuy(state: GameState, action: BuyAction): void {
   const offer = findOffer(station, action.offerId);
   if (!offer) return;
   // Frugal: the buyer pays a little less.
-  const price = buyPrice(state, findHiker(state, action.hikerId), offer.price);
+  const price = buyPrice(state, findHiker(state, action.hikerId), offer.price, offerKind(offer));
   state.caps -= price;
   offer.sold = true;
   const mystery = offer.hidden ? { mystery: true as const } : {};
@@ -200,7 +207,7 @@ export function applySell(state: GameState, action: SellAction): void {
   if (action.itemUid) {
     const item = removeItem(hiker, action.itemUid);
     if (!item) return;
-    const caps = saleCaps(state, hiker, sellPrice(item));
+    const caps = itemSaleCaps(state, hiker, item);
     state.caps += caps;
     pushEvent(state, { kind: 'sold', hikerId: hiker.id, caps, itemId: item.itemId });
     return;

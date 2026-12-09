@@ -416,6 +416,8 @@ export const FOOD: readonly ItemDef[] = [
     notCrafted: true,
     // Only from the Nugget Puker.
     notFound: true,
+    // The ones a Nugget Puker made stay in the bag (58, section 2: keyed off the kind).
+    staysWithMaker: true,
   }),
   food({
     id: 'adventCalendar',

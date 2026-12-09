@@ -150,6 +150,13 @@ export interface Tile {
     usedBy?: HikerId[];
     /** Hot Springs (47, section 7.8): soaks left, for anyone; gone at none. */
     soaks?: number;
+    /**
+     * A challenge nobody faced (58, section 3: Tiny sat Leah out, alone): it
+     * stays here, shown or not as it was, and opens when someone lands again.
+     */
+    waits?: true;
+    /** Shown without its tier (58, section 4: Always Prepared before II). */
+    tierHidden?: true;
   };
   /** No card here: a quiet tile (Phase 10.6 difficulty), or a Fire Flower burned it away. */
   quiet?: true;
@@ -173,6 +180,8 @@ export interface Tile {
   guess?: string[];
   /** Its challenge has had its one roll to drop a tier when Wink revealed it (Prepper II). */
   lowerRolled?: true;
+  /** Its challenge was lowered this many tiers (58, section 4: a small down arrow by its tier). */
+  lowered?: number;
   /** Shelters placed on this tile, by a hiker or Ruins. */
   shelters?: PlacedShelter[];
   /** Scavenging here gets extra Luck until a phase number (Hungry Animals). */
@@ -273,6 +282,8 @@ export interface PopupState {
    * far, which seeds the next one's stream. Missing is 0.
    */
   rolls?: number;
+  /** Free NEW STOCK or ↻ used at this opening (58, section 2: Knows a Guy). Missing is 0. */
+  freeRefreshes?: number;
 }
 
 // ── Night events ───────────────────────────────────────────────────────────
@@ -557,9 +568,10 @@ export interface ItemInstance {
   /** A Present: who wrapped it (Season of Giving). None for a starting bag's. */
   wrappedBy?: HikerId;
   /**
-   * Puked Nuggets a Nugget Puker made (44-phase-12g.md, section 13): who made
-   * them. They stay in that hiker's bag until Nugget Puker III, and anyone
-   * else who eats them hears of it through the maker's steps.
+   * Who crafted it (58, section 2; missing on items made before Dec 9): a
+   * maker's steps can change what it does (Mitchell's Wine). Puked Nuggets a
+   * Nugget Puker made (44-phase-12g.md, section 13) stay in that hiker's bag
+   * until Nugget Puker III, and anyone else who eats them hears of it.
    */
   madeBy?: HikerId;
   /** A Present: what's inside, set by the recipe it was wrapped with. */
@@ -681,6 +693,11 @@ export interface Hiker {
   fireMorale?: true;
   /** Stat changes waiting for the start of the next phase (LaCroix's −1 Energy). */
   later?: { stat: StatName; n: number; cause: string }[];
+  /**
+   * Luck for their scavenging and crafting until a phase number, counting it
+   * (58, section 1: Singer III's "+1 Luck for a phase").
+   */
+  luckBonus?: { amount: number; until: number; cause: string };
   /** Their morale type, checked at the end of every phase (Phase 10.7). */
   moraleType?: MoraleTypeId;
   /** Has used their action this phase. */
@@ -881,6 +898,11 @@ export interface PendingCraft {
    * An older save's deal has none: its Energy was paid already.
    */
   energyCost?: number;
+  /**
+   * Software Engineer II (58, section 1): the flip (0 for the first) whose
+   * card is swapped, as it's turned over, for this one a tier higher.
+   */
+  swapUp?: { flip: number; card: PendingCraft['options'][number] };
 }
 
 /** An open scavenge: dealt, waiting for the hiker to take a card. */
@@ -2211,6 +2233,8 @@ interface Offer {
   hidden?: true;
   /** Free for this party: Thrifty's 1 item at each shop (Phase 10a). */
   free?: true;
+  /** Free from Knows a Guy (58, section 2): who made it free. */
+  freeBy?: HikerId;
 }
 
 export interface ItemOffer extends Offer {

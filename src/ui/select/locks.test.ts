@@ -44,20 +44,23 @@ describe('who’s locked (3.1)', () => {
     );
   });
 
-  it('every other hiker with Skill Trails is Locked: the spec’s 18, then the five of 55 (section 26)', () => {
+  it('every other hiker with Skill Trails is Locked: the spec’s 18, the five of 55 (section 26), the four of 58', () => {
     expect(names(withLock('locked'))).toEqual(
       [
         ...['Duke', 'Scarlet', 'Hershal'],
         ...['Sinjon', 'Kai', 'Boss & Gracie', 'Loki', 'Coco', 'Catie', 'Melissa', 'Erin'],
         ...['Jackson', 'Anni', 'Ben', 'Madeline', 'Agility Finn', 'Nosework Ellie'],
         ...['Muffin', 'Mindy', 'Wywee', 'Graduate Mom', 'Pepper', 'Goldie'],
+        // Dec 9 (58-hikers-unlocks-and-crafters.md, sections 1 to 4).
+        ...['Nathan', 'Mitchell', 'Leah', 'Prepared Wink'],
       ].sort(),
     );
   });
 
   it('WIP is worked out from the trees: every hiker without Skill Trails', () => {
     const wip = withLock('wip');
-    expect(wip).toHaveLength(11);
+    // The seven variants still without trees (Nathan, Mitchell, Leah and Prepared Wink have them since Dec 9).
+    expect(wip).toHaveLength(7);
     expect(wip.every((id) => !TREES_BY_HIKER.has(id))).toBe(true);
     expect(ROSTER.filter((h) => !TREES_BY_HIKER.has(h.id)).map((h) => h.id)).toEqual(wip);
     expect(lockOf('no-such-hiker', [], true)).toBe('wip');
@@ -66,24 +69,27 @@ describe('who’s locked (3.1)', () => {
   it('dev mode opens every Locked hiker, but WIP stay WIP', () => {
     expect(withLock('locked', [], true)).toEqual([]);
     expect(withLock('wip', [], true)).toEqual(withLock('wip'));
-    expect(openHikerIds([], true)).toHaveLength(ROSTER.length - 11);
+    expect(openHikerIds([], true)).toHaveLength(ROSTER.length - 7);
   });
 
   it('a key only opens a Locked hiker', () => {
     expect(canUnlock('duke', [], false)).toBe(true);
     expect(canUnlock('mom', [], false)).toBe(false);
     expect(canUnlock('cody', [], false)).toBe(false);
-    expect(canUnlock('mitchell', [], false)).toBe(false);
+    // Lelf is still WIP; Mitchell is Locked since Dec 9 (58).
+    expect(canUnlock('lelf', [], false)).toBe(false);
+    expect(canUnlock('mitchell', [], false)).toBe(true);
     expect(canUnlock('duke', ['duke'], false)).toBe(false);
     // An unlocked WIP id does nothing.
-    expect(lockOf('mitchell', ['mitchell'], false)).toBe('wip');
+    expect(lockOf('lelf', ['lelf'], false)).toBe('wip');
     expect(lockOf('duke', ['duke'], false)).toBe('open');
   });
 
   it('a pass’s favorite can be any hiker who isn’t WIP', () => {
-    expect(readyHikerIds()).toHaveLength(ROSTER.length - 11);
+    expect(readyHikerIds()).toHaveLength(ROSTER.length - 7);
     expect(readyHikerIds()).toContain('cody');
-    expect(readyHikerIds()).not.toContain('mitchell');
+    expect(readyHikerIds()).toContain('mitchell');
+    expect(readyHikerIds()).not.toContain('lelf');
   });
 });
 
@@ -129,7 +135,7 @@ describe('picking (3.1)', () => {
 
   it('a Locked or WIP hiker can’t go in a spot; an unlocked one can', () => {
     expect(canPlace(EMPTY_PARTY, 'scarlet', 0, isOpen)).toBe(false);
-    expect(canPlace(EMPTY_PARTY, 'mitchell', 0, isOpen)).toBe(false);
+    expect(canPlace(EMPTY_PARTY, 'lelf', 0, isOpen)).toBe(false);
     expect(canPlace(EMPTY_PARTY, 'duke', 0, isOpen)).toBe(true);
     expect(canPlace(EMPTY_PARTY, 'mom', 0, isOpen)).toBe(true);
   });

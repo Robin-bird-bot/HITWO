@@ -176,9 +176,12 @@ export {
   blueprintPrice,
   buyPrice,
   itemPrice,
+  itemSaleCaps,
   leftShare,
   marketMult,
+  offerKind,
   resourceSellPrice,
+  restockCostAt,
   saleCaps,
   sellPrice,
 } from './station/prices';
@@ -234,7 +237,7 @@ export {
 export { weatherDaysLeft } from './weather';
 export { canHandOver, overBag, stackGiveCount } from './actions/give';
 export { tilesAhead } from './traits/reveal';
-export { bringReach } from './effects';
+export { bringReach, craftsAnyTier } from './effects';
 export { tileDistance } from './map';
 export {
   autoPay,
