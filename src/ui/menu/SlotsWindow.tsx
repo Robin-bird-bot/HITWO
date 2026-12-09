@@ -19,6 +19,7 @@ import { CUSTOM_GREY } from '../../content/customRules';
 import { ParchConfirm, ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
 import { Icon } from '../icons/Icon';
+import { LevelMark } from '../levels/LevelMark';
 import { portraitSrc } from '../who/passWords';
 import { possessive } from '../who/passActions';
 import { MENU_STILLS } from './menuMaps';
@@ -33,7 +34,9 @@ import {
   startSlot,
   type SlotMode,
   type SlotView,
+  customTag,
   levelTag,
+  slotHardness,
 } from './menuFlow';
 import type { MapMeta } from './menuPlan';
 import styles from './menuWindows.module.css';
@@ -235,6 +238,7 @@ function SlotTile({
   const card = slotCard(view);
   const s = view.state;
   const level = readDifficulty(view.info?.difficulty ?? s?.difficulty);
+  const hardness = slotHardness(view);
   const artStyle = {
     backgroundImage: `url('${asset(`menu/maps/${art}.webp`)}')`,
     backgroundPosition: artPosition(meta),
@@ -300,14 +304,27 @@ function SlotTile({
               </span>
             ) : (
               <span className={styles.chips}>
-                <span className={`${styles.pix} ${styles.chip}`}>STANDARD</span>
-                <span
-                  className={`${styles.pix} ${styles.chip}`}
-                  data-level={level}
-                  style={{ '--c': DIFFICULTY[level].color } as CSSProperties}
-                >
-                  {levelTag(level, view.info?.length ?? s?.length, !!s?.endless)}
-                </span>
+                {hardness !== null ? (
+                  // A Custom hike: its gear, grey, and its hardness (56, section 8).
+                  <span
+                    className={`${styles.pix} ${styles.chip}`}
+                    data-level="custom"
+                    style={{ '--c': CUSTOM_GREY } as CSSProperties}
+                  >
+                    <LevelMark level="custom" size={11} /> {customTag(hardness)}
+                  </span>
+                ) : (
+                  <>
+                    <span className={`${styles.pix} ${styles.chip}`}>STANDARD</span>
+                    <span
+                      className={`${styles.pix} ${styles.chip}`}
+                      data-level={level}
+                      style={{ '--c': DIFFICULTY[level].color } as CSSProperties}
+                    >
+                      {levelTag(level, view.info?.length ?? s?.length, !!s?.endless)}
+                    </span>
+                  </>
+                )}
               </span>
             )}
             {card.progress && (

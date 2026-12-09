@@ -14,6 +14,7 @@ import {
   type LoadFailure,
   type LoadResult,
 } from '../../engine';
+import { customHardness, shownHardness } from '../../engine/custom';
 import { runBiomes } from '../../engine/run';
 import { hikeScore } from '../../engine/score';
 import { SLOT_INDEXES, type SlotIndex, type SlotInfo, type TrailPass } from '../../store/passes';
@@ -389,6 +390,19 @@ export const GALLERY_CHOICES = [
     color: '#B5533C',
   },
 ] as const;
+
+/**
+ * A Custom hike's hardness as its slot shows it (56, section 8): from the
+ * slot's info, else from its game; null for a Standard hike.
+ */
+export function slotHardness(view: Pick<SlotView, 'info' | 'state'>): number | null {
+  if (view.info?.mode === 'custom' && view.info.hardness !== undefined) return view.info.hardness;
+  const rules = view.state?.custom;
+  return rules ? shownHardness(customHardness(rules)) : null;
+}
+
+/** A Custom hike's trail-slot tag (56-game-text.md, "During and after"): `CUSTOM · HARDNESS 1.4`. */
+export const customTag = (hardness: number): string => `CUSTOM · HARDNESS ${hardness.toFixed(1)}`;
 
 /**
  * A slot's level tag (54-game-text.md, "Pick a Trail Slot"): `EASY`,

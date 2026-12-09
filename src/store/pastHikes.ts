@@ -9,6 +9,7 @@
  */
 import { BALANCE } from '../config/balance';
 import {
+  CUSTOM_NAME,
   DEFAULT_DIFFICULTY,
   DIFFICULTY,
   DIFFICULTY_IDS,
@@ -19,6 +20,7 @@ import {
 import { BIOME_IDS, biome } from '../content/biomes';
 import { hikerColor } from '../content/characters';
 import { summitReached, type BiomeId, type GameState, type Hiker } from '../engine';
+import { customHardness, shownHardness } from '../engine/custom';
 import { runBiomes } from '../engine/run';
 import {
   blackDiamondScore,
@@ -128,6 +130,18 @@ export interface PastHike {
    * none: they show an `OLD TRAIL` chip and don't count for the record.
    */
   trail?: 2;
+  /**
+   * A Custom hike (56-custom-black-diamond-and-shop.md, section 8): its
+   * hardness as shown, and the preset's name if one was loaded. `level` stays
+   * the base, Medium. Entries without it are Standard.
+   */
+  custom?: PastCustom;
+}
+
+/** A Custom hike's mark in Past Hikes. */
+export interface PastCustom {
+  hardness: number;
+  preset?: string;
 }
 
 /** A Black Diamond hike on the new trail: the Nightmare Lands alone (56, section 25). */
@@ -200,10 +214,16 @@ export function pastHikeOf(
   const score = hikeScore(state);
   const blackDiamond =
     state.difficulty === 'blackDiamond' ? pastBlackDiamondOf(state, before) : null;
+  const custom = state.custom
+    ? {
+        hardness: shownHardness(customHardness(state.custom)),
+        ...(state.customPreset ? { preset: state.customPreset } : {}),
+      }
+    : null;
   return {
     seed: state.seed,
     ended,
-    difficulty: DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY].name,
+    difficulty: custom ? CUSTOM_NAME : DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY].name,
     level: state.difficulty ?? DEFAULT_DIFFICULTY,
     length: state.length,
     ...(fullLengthBonus(state) ? { fullLength: true as const } : {}),
@@ -231,6 +251,7 @@ export function pastHikeOf(
     ...(blackDiamond ? { blackDiamond } : {}),
     ...(newBlackDiamondTrail(state) ? { trail: 2 as const } : {}),
     ...(state.history?.length ? { history: structuredClone(state.history) } : {}),
+    ...(custom ? { custom } : {}),
   };
 }
 
@@ -342,11 +363,12 @@ function hikeFrom(v: unknown): PastHike | null {
   const biomes = Array.isArray(v.biomes) ? v.biomes.filter(isBiome) : [];
   const level = readDifficulty(v.level ?? levelNamed(str(v.difficulty)));
   const blackDiamond = level === 'blackDiamond' ? blackDiamondFrom(v.blackDiamond) : null;
+  const custom = customFrom(v.custom);
   return {
     seed: v.seed,
     ended: str(v.ended, new Date(0).toISOString()),
     // 'Nightmare' reads as Black Diamond now.
-    difficulty: DIFFICULTY[level].name,
+    difficulty: custom ? CUSTOM_NAME : DIFFICULTY[level].name,
     level,
     length: v.length === 'normal' ? 'normal' : 'full',
     ...(v.fullLength === true ? { fullLength: true as const } : {}),
@@ -371,7 +393,15 @@ function hikeFrom(v: unknown): PastHike | null {
     ...(v.older === true ? { older: true as const } : {}),
     ...(v.trail === 2 ? { trail: 2 as const } : {}),
     ...earnedFrom(v.earned),
+    ...(custom ? { custom } : {}),
   };
+}
+
+/** A kept Custom mark, read leniently: none when it has no hardness. */
+function customFrom(v: unknown): PastCustom | null {
+  if (!isRecord(v) || typeof v.hardness !== 'number' || !Number.isFinite(v.hardness)) return null;
+  const preset = str(v.preset).trim().slice(0, BALANCE.custom.presetNameMax);
+  return { hardness: Math.max(0, v.hardness), ...(preset ? { preset } : {}) };
 }
 
 /** A level from its name ("Medium", "Nightmare"), for a record from before levels were kept. */

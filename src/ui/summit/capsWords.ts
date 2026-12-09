@@ -24,6 +24,7 @@ const times = (n: number): string => String(Math.round(n * 100) / 100);
  * `+3 FOR THE SUMMIT` and `+1 NEW BEST`.
  */
 export function howLine(how: EarnHow): string[] {
+  if (how.kind === 'custom') return [customCapsLine(how)];
   if (how.kind === 'summit') {
     return [
       `${DIFFICULTY[how.level].name.toUpperCase()} ${how.base} × ${how.grade} ${times(how.times)}`,
@@ -38,6 +39,20 @@ export function howLine(how: EarnHow): string[] {
     ...(how.newBest ? [`+${B.newBest} NEW BEST`] : []),
   ];
 }
+
+/**
+ * A Custom hike's strip (56-game-text.md, "During and after"):
+ * `CUSTOM · HARDNESS 1.4 · HALF CAPS` with `· ×1.18` when the twists and
+ * helpers change it, or `CUSTOM · NO GOLDEN CAPS (MINIGAMES OR ITEMS WERE OFF)`.
+ */
+export function customCapsLine(how: Extract<EarnHow, { kind: 'custom' }>): string {
+  if (how.off) return 'CUSTOM · NO GOLDEN CAPS (MINIGAMES OR ITEMS WERE OFF)';
+  const line = `CUSTOM · HARDNESS ${how.hardness.toFixed(1)} · HALF CAPS`;
+  return how.times !== 1 ? `${line} · ×${times(how.times)}` : line;
+}
+
+/** A Custom hike with a minigame or an item off: the strip shows only why (no amount). */
+export const noCaps = (how: EarnHow): boolean => how.kind === 'custom' && how.off;
 
 /** Past Hikes' row: `+50` beside a golden cap. */
 export const pastEarned = (n: number): string => `+${n}`;

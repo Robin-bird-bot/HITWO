@@ -465,7 +465,8 @@ export function MenuScreen({
             remove: (i) => passStore.deleteCustomPreset(pass.id, i),
           }}
           onStart={(rules, preset) => {
-            // TODO(custom-rules): the hike is made with these rules once createGame takes them.
+            // The window opens on this setup next time (section 6).
+            passStore.setLastCustom(pass.id, rules);
             onNewHike(hardSlot, {
               difficulty: 'medium',
               length: 'normal',

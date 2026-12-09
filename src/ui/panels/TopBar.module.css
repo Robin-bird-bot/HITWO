@@ -447,3 +447,13 @@
   letter-spacing: 1px;
   color: #e8743b;
 }
+
+/* A Custom hike's RULES in the game menu (56, section 8). */
+.rulesList {
+  margin: 4px 0 10px;
+  padding: 0 0 0 16px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--text);
+}

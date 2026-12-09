@@ -7,7 +7,7 @@
  * signs.md, section 1.3): what it shows, built from a hike's state or from
  * its Past Hikes record, so a past hike's end can play again.
  */
-import { DEFAULT_DIFFICULTY, DIFFICULTY } from '../../config/difficulty';
+import { difficultyOf } from '../../config/difficulty';
 import { AREAS } from '../../content/areas';
 import { biome } from '../../content/biomes';
 import { hikerColor } from '../../content/characters';
@@ -137,7 +137,8 @@ export function summitViewOf(
   return {
     look: summitLookFor(state),
     peak: peakOf(state),
-    difficulty: DIFFICULTY[state.difficulty ?? DEFAULT_DIFFICULTY].name,
+    // A Custom hike says Custom (56, section 8).
+    difficulty: difficultyOf(state).name,
     ...(fullLengthBonus(state) ? { fullLength: true } : {}),
     day,
     party: state.hikers.map(pastHikerOf),

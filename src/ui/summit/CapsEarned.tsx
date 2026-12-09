@@ -16,7 +16,7 @@ import type { CSSProperties, RefObject } from 'react';
 import { BALANCE } from '../../config/balance';
 import type { CapsAmount, Earned } from '../../store/goldenCaps';
 import { Cap } from '../parchment/Cap';
-import { goldLine, howLine, prismLine, walletLabel } from './capsWords';
+import { goldLine, howLine, noCaps, prismLine, walletLabel } from './capsWords';
 import styles from './CapsEarned.module.css';
 
 const F = BALANCE.goldenCaps.flight;
@@ -48,12 +48,14 @@ export function CapsStrip({
       data-still={still ? '' : undefined}
       role="status"
     >
-      <span className={styles.amount}>
-        <span className={styles.icon} data-from="gold">
-          <Cap kind="gold" size={34} />
+      {!noCaps(earned.how) && (
+        <span className={styles.amount}>
+          <span className={styles.icon} data-from="gold">
+            <Cap kind="gold" size={34} />
+          </span>
+          {goldLine(earned.gold)}
         </span>
-        {goldLine(earned.gold)}
-      </span>
+      )}
       {earned.prism > 0 && (
         <span className={styles.amount} data-prism="">
           <span className={styles.icon} data-from="prism">

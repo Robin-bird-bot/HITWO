@@ -184,6 +184,13 @@ function Screens() {
         hikers,
         ...(packed ? { packed } : {}),
         ...(picked ? { difficulty: picked.difficulty, length: picked.length } : {}),
+        // A Custom hike (56, section 9.1): its rules, and the preset's name when one was loaded.
+        ...(picked?.custom
+          ? {
+              custom: picked.custom.rules,
+              ...(picked.custom.preset ? { customPreset: picked.custom.preset } : {}),
+            }
+          : {}),
       }),
     );
     sfx('hike.start');
@@ -202,7 +209,7 @@ function Screens() {
   const pack = (hikers: readonly HikerSetup[]) => {
     const seed = randomSeed();
     if (skipPacking) {
-      const kit = level ? { kit: kitPicksFor(level.difficulty) } : {};
+      const kit = level ? { kit: kitPicksFor(level.difficulty, level.custom?.rules) } : {};
       startNew(seed, hikers, autoPack({ seed, seats: seatsFor(seed, hikers), ...kit }), level);
     } else {
       go(() => {
@@ -242,7 +249,18 @@ function Screens() {
    * starts (43, section 13), on the same level and length (Claude's call).
    */
   const tryAgain = () => {
-    setLevel(game ? { difficulty: game.difficulty ?? 'medium', length: game.length } : null);
+    // A Custom hike tries again with the same rules (Claude's call).
+    setLevel(
+      game
+        ? {
+            difficulty: game.difficulty ?? 'medium',
+            length: game.length,
+            ...(game.custom
+              ? { custom: { rules: game.custom, preset: game.customPreset ?? null } }
+              : {}),
+          }
+        : null,
+    );
     toSelect(gameStore.where()?.slot ?? null, game ? selectionOf(game.hikers) : null);
   };
   /** Back to the menu from a hike, hiker select, packing or the Minigame Gallery: already settled. */
@@ -405,7 +423,9 @@ function Screens() {
             setSelection(null);
             toMenu();
           }}
-          {...(packing.level ? { levelKit: kitPicksFor(packing.level.difficulty) } : {})}
+          {...(packing.level
+            ? { levelKit: kitPicksFor(packing.level.difficulty, packing.level.custom?.rules) }
+            : {})}
           onDone={(packed) => startNew(packing.seed, packing.hikers, packed, packing.level)}
         />
       </Stage>

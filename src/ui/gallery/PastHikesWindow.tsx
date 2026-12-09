@@ -43,10 +43,12 @@ import {
   cardOf,
   pastDate,
   pastLine,
+  pastCustom,
   pastResult,
   pastSub,
   watchLabel,
 } from './pastHikesWords';
+import { LevelMark } from '../levels/LevelMark';
 import styles from './PastHikes.module.css';
 
 const BOX = { left: 100, top: 60, width: 1400, height: 880 } as const;
@@ -104,6 +106,7 @@ export function PastHikesWindow({
 
   const row = (h: PastHike, i: number) => {
     const { month, day } = pastDate(h);
+    const custom = pastCustom(h);
     return (
       <button
         key={h.seed}
@@ -122,7 +125,18 @@ export function PastHikesWindow({
           <span className={styles.res} data-k={h.summit ? 'summit' : 'over'}>
             {pastResult(h)}
           </span>
-          <span className={styles.line}>{pastLine(h)}</span>
+          {custom ? (
+            <span className={styles.customRow}>
+              <span className={styles.customChip} data-past-custom={custom.chip}>
+                <LevelMark level="custom" size={11} />
+                {custom.chip}
+              </span>
+              {custom.preset && <span className={styles.preset}>{custom.preset}</span>}
+              <span className={styles.line}>{pastLine(h)}</span>
+            </span>
+          ) : (
+            <span className={styles.line}>{pastLine(h)}</span>
+          )}
           {h.party.length > 0 && (
             <span className={styles.party}>
               {h.party.map((p) => (

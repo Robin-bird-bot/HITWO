@@ -30,7 +30,7 @@ import {
   type LoadResult,
   summitReached,
 } from '../engine';
-import { readCustomRules, type CustomRules } from '../engine/custom';
+import { customHardness, readCustomRules, shownHardness, type CustomRules } from '../engine/custom';
 import { runBiomes } from '../engine/run';
 import { CLASS_IDS, type ClassId } from '../engine/types';
 import {
@@ -77,8 +77,10 @@ export const SLOT_INDEXES: readonly SlotIndex[] = [0, 1, 2];
 export type { PatchId };
 
 export interface SlotInfo {
-  /** More modes later. */
-  mode: 'standard';
+  /** Standard, or a Custom hike (56-custom-black-diamond-and-shop.md, section 8). */
+  mode: 'standard' | 'custom';
+  /** A Custom hike's hardness as shown (one decimal): the slot's `CUSTOM · HARDNESS 1.4`. */
+  hardness?: number;
   /** The hike's level (54, section 5.5). */
   difficulty: DifficultyId;
   /** 2 biomes or 3 (missing on older slots: full). */
@@ -355,8 +357,10 @@ const PATCH_IDS = PATCHES.map((p) => p.id) as readonly string[];
 
 function slotInfoFrom(v: unknown): SlotInfo | null {
   if (!isRecord(v)) return null;
+  const custom = v.mode === 'custom';
   return {
-    mode: 'standard',
+    mode: custom ? 'custom' : 'standard',
+    ...(custom ? { hardness: Math.max(0, num(v.hardness)) } : {}),
     difficulty: readDifficulty(v.difficulty),
     ...(v.length === 'normal' || v.length === 'full' ? { length: v.length } : {}),
     started: str(v.started) ?? new Date(0).toISOString(),
@@ -402,7 +406,8 @@ export function betterBest(best: Best | null | undefined, average: number, lette
 export function bestByOf(hikes: readonly PastHike[]): BestBy {
   const out: BestBy = {};
   for (const h of hikes) {
-    if (h.blackDiamond) continue;
+    // Black Diamond keeps its own record, and Custom hikes aren't Standard's bests (56, section 8).
+    if (h.blackDiamond || h.custom) continue;
     const by = out[h.level] ?? {};
     by[h.length] = betterBest(by[h.length], h.card.average, h.card.overall);
     out[h.level] = by;
@@ -413,7 +418,7 @@ export function bestByOf(hikes: readonly PastHike[]): BestBy {
 /** Summits by level, from Past Hikes (a pass from before levels). */
 export function summitsByOf(hikes: readonly PastHike[]): Partial<Record<DifficultyId, number>> {
   const out: Partial<Record<DifficultyId, number>> = {};
-  for (const h of hikes) if (h.summit) out[h.level] = (out[h.level] ?? 0) + 1;
+  for (const h of hikes) if (h.summit && !h.custom) out[h.level] = (out[h.level] ?? 0) + 1;
   return out;
 }
 
@@ -953,7 +958,8 @@ export function writeSlotText(
 
 /** A new hike's slot info. */
 export const slotInfoFor = (state: GameState, started: string): SlotInfo => ({
-  mode: 'standard',
+  mode: state.custom ? 'custom' : 'standard',
+  ...(state.custom ? { hardness: shownHardness(customHardness(state.custom)) } : {}),
   difficulty: state.difficulty ?? 'medium',
   length: state.length,
   started,
@@ -1023,19 +1029,24 @@ export function recordEnd(
   const r = pass.record;
   // Black Diamond keeps its own record and leaves the letter bests alone (54, section 7.4).
   const bd = level === 'blackDiamond' ? blackDiamondScore(state) : null;
+  // A Custom hike counts as a hike, a finish and a summit, and in biomes and
+  // met games, but the bests and summits by level are Standard's, and only
+  // Standard hikes open levels (56, section 8).
+  const custom = !!state.custom;
   const score = hikeScore(state);
-  const best = bd ? r.best : betterBest(r.best, score.average, score.overall);
+  const best = bd || custom ? r.best : betterBest(r.best, score.average, score.overall);
   // By level and length too (54, section 3.2).
   const by = r.bestBy[level] ?? {};
-  const bestBy: BestBy = bd
-    ? r.bestBy
-    : {
-        ...r.bestBy,
-        [level]: {
-          ...by,
-          [state.length]: betterBest(by[state.length], score.average, score.overall),
-        },
-      };
+  const bestBy: BestBy =
+    bd || custom
+      ? r.bestBy
+      : {
+          ...r.bestBy,
+          [level]: {
+            ...by,
+            [state.length]: betterBest(by[state.length], score.average, score.overall),
+          },
+        };
   // Only the new trail's tries count for the record (56, section 17.2); an older try still ends.
   const blackDiamond =
     bd && newBlackDiamondTrail(state)
@@ -1047,9 +1058,10 @@ export function recordEnd(
       : {};
   // Endless reached the summit before it went on (56, section 15.1).
   const summit = summitReached(state);
-  const summitsBy = summit
-    ? { ...pass.record.summitsBy, [level]: (pass.record.summitsBy[level] ?? 0) + 1 }
-    : pass.record.summitsBy;
+  const summitsBy =
+    summit && !custom
+      ? { ...pass.record.summitsBy, [level]: (pass.record.summitsBy[level] ?? 0) + 1 }
+      : pass.record.summitsBy;
   const biomes = [...pass.record.biomes];
   for (const b of biomesReached(state)) if (!biomes.includes(b)) biomes.push(b);
   const hike = pastHikeOf(state, now, r.bestBlackDiamond);

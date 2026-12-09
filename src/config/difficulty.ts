@@ -261,6 +261,7 @@ export const CLASSIC_RULES: HikeRules = { storm: 'off' };
 export const MAX_CHALLENGES_IN_A_ROW = 3;
 
 /** Custom's grey and its trail-sign mark, a gear (56-custom-black-diamond-and-shop.md, section 8). */
+export const CUSTOM_NAME = 'Custom';
 export const CUSTOM_COLOR = '#53636F';
 export const CUSTOM_MARK = 'custom';
 
@@ -292,7 +293,7 @@ export function customDifficulty(custom: NonNullable<LevelView['custom']>): Diff
     fixedTiers: fixed,
     challengeTierOffset: random ? 0 : d.challengeTierOffset,
     startPoints: Math.max(0, d.startLevel) * BALANCE.custom.pointsPerLevel,
-    name: 'Custom',
+    name: CUSTOM_NAME,
     color: CUSTOM_COLOR,
     mark: CUSTOM_MARK,
     storm: custom.storm,
