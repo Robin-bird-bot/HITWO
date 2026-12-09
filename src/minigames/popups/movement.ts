@@ -15,6 +15,7 @@ import {
   levelFor,
 } from '../dodge/animals';
 import { autoLength, groundFor } from '../dodge/logic';
+import { ROW_KINDS, type RowKind } from '../rafting/logic';
 import type { AnimalId, DodgeWeatherOn, EagleVersion } from '../dodge/types';
 import { category, item, prepNumber, res } from '../prepare';
 import { TRAIL_TYPES } from '../trails/course';
@@ -570,25 +571,68 @@ export const TRAIN_POPUP: GamePopup = {
   ],
 };
 
+const RF = MG.rafting;
+/** A tier from a balance number (the first tier at or above it). */
+const tierAt = (n: number): Tier => TIERS.find((t) => t >= n) ?? 5;
+
+/** What's on the river (57 §8.3), each from its tier, for the THINGS line. */
+const RIVER_THINGS: readonly (readonly [string, Tier, RowKind | null])[] = [
+  ['ROCKS', 1, 'rocks'],
+  ['RAPIDS', 1, null],
+  ['LOGS', tierAt(RF.logs.from), 'log'],
+  ['BRANCHES', tierAt(RF.branches.from), 'branch'],
+  ['WHIRLPOOLS', tierAt(RF.whirlpools.from), 'whirlpool'],
+  ['CHUTES', tierAt(RF.chutes.from), 'chute'],
+];
+
+/** The things on the river at this tier (or the testing tab's one kind, with the rapids). */
+const riverThings = (s: MinigameSettings): string[] => {
+  const only = ROW_KINDS.find((k) => k === s.only);
+  return RIVER_THINGS.filter(([, from, kind]) =>
+    only ? kind === only || kind === null : tierIn(s) >= from,
+  ).map(([word]) => word);
+};
+
 export const RAFTING_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
-      'Steer the raft upriver to the dock. **Hitting a rock costs a life.** Reach the dock with any life left and everyone passes.',
+      'Steer the raft upriver to the dock. **Anything you hit costs a life.** Reach the dock with any life left and everyone passes.',
     ),
-  rules: (s) =>
-    rulesOf(
-      line('Rapids don’t hurt, but they speed everything up for the rest of the run.'),
-      tierIn(s) >= MG.rafting.twoLaneFrom && line('Big rocks can cover two lanes.', 'TIER V'),
-    ),
+  rules: (s) => {
+    const t = tierIn(s);
+    return rulesOf(
+      line('Rapids don’t hurt, but they speed everything up and make the raft harder to steer.'),
+      // Logs come from Tier I; their line shows only until the others take its place (the four-line limit).
+      t < RF.branches.from && line('Logs drift across the river.'),
+      t >= RF.branches.from &&
+        line('Branches hang out over the water.', fromTier(tierAt(RF.branches.from))),
+      t >= RF.whirlpools.from &&
+        line(
+          'Whirlpools pull you in. Steer hard to get out.',
+          fromTier(tierAt(RF.whirlpools.from)),
+        ),
+      t >= RF.chutes.from &&
+        line('Waterfall chutes: go through a gap.', fromTier(tierAt(RF.chutes.from))),
+    );
+  },
   controls: [
     {
       action: 'STEER',
-      inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, finger('Swipe'), OR, mouse('Click')],
+      inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, finger('Hold a side of the screen')],
     },
   ],
   chips: () => ['WHOLE PARTY'],
   ifFail: [{ who: 'everyone', label: 'Nobody reaches the dock:', value: 'everyone fails' }],
-  bars: (s) => [levelBar('speed', 'RIVER SPEED', s, -prepNumber(s, P_('slower')))],
+  bars: (s) => {
+    const things = riverThings(s);
+    return [
+      levelBar('speed', 'RIVER SPEED', s, -prepNumber(s, P_('slower'))),
+      {
+        ...countBar('things', 'THINGS', things.length, things.length, RIVER_THINGS.length),
+        list: things.join(' · '),
+      },
+    ];
+  },
   perHiker: () => ({ label: 'LIVES', kind: 'hearts', base: 1, param: P_('lives'), step: 1 }),
   options: () => [
     bandages('LIFE', '♥'),

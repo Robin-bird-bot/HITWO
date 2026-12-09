@@ -270,7 +270,7 @@ describe('the minigame list', () => {
     const ids = (info: (typeof MINIGAMES)[number]) => info.settings.map((x) => x.id);
     expect(ids(CROSSING)).toEqual(['version', 'tier', 'hikers', 'lives', 'time']);
     expect(ids(TRAIN)).toEqual(['tier', 'hikers', 'lives', 'time', 'grabs', 'fog']);
-    expect(ids(RAFTING)).toEqual(['tier', 'hikers', 'distance']);
+    expect(ids(RAFTING)).toEqual(['tier', 'hikers', 'distance', 'only']);
     const version = CROSSING.settings[0];
     if (version?.kind !== 'pick') throw new Error('Version is a pick');
     expect(version.options.map((o) => o.label)).toEqual([
@@ -288,6 +288,10 @@ describe('the minigame list', () => {
       },
     );
     expect(cleanSettings(RAFTING, { distance: 2550 }, TEST_HIKERS).distance).toBe(2600);
+    // 57 §8: courses up to [3600] at Tier V; the testing tab's "On the river" (dev).
+    expect(cleanSettings(RAFTING, { distance: 3600 }, TEST_HIKERS).distance).toBe(3600);
+    expect(cleanSettings(RAFTING, { only: 'chute' }, TEST_HIKERS).only).toBe('chute');
+    expect(cleanSettings(RAFTING, { only: 'lanes' }, TEST_HIKERS).only).toBe('auto');
   });
 
   it('the quick games’ settings, including the tuning helpers (Show % live, Show answer, Show the empty bins)', () => {

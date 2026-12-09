@@ -5,7 +5,7 @@
  * - A tap or click: toward where it landed from the hiker (above, below,
  *   left or right, by whichever is farther).
  * - On a phone, a swipe in that direction, like Crossy Road.
- * `axes` limits it to up and down (Train!) or left and right (Rafting).
+ * `axes` limits it to up and down (Train!) or left and right.
  */
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { useDemoMode } from '../demo';

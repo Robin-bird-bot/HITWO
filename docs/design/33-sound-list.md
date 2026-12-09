@@ -368,8 +368,11 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `crossing.horn` | **Crossing:** a car honks at a slow hiker. | A short car horn. | Made |
 | `crossing.hop` | **Crossing:** each hop forward. | A small hop. | Made |
 | `crossing.splash` | **Crossing:** falling in the river. Also **Cliff Dive:** landing in the deep water. | A splash. | Made |
-| `raft.paddle` (2 versions) | **Rafting:** each paddle stroke. | A paddle dipping into water. | Made |
-| `raft.bump` | **Rafting:** the raft hits a rock. | A rubbery thud and a splash. | Made |
+| `raft.paddle` (2 versions) | **Rafting:** steering starts (a key or a finger down). | A paddle dipping into water. | Made |
+| `raft.bump` | **Rafting:** the raft hits a rock, a branch, a chute's rocks or a whirlpool's middle. | A rubbery thud and a splash. | Made |
+| `raft.log` | **Rafting:** the raft hits a drifting log (57, section 8.5). | A hollow knock on wood. For now `raft.bump` at rate 0.8. | **Needs a recording** |
+| `raft.whirl` | **Rafting:** a whirlpool starts pulling the raft in (once each). | A swirling gurgle. For now `scav.brush.river` at rate 0.7. | **Needs a recording** |
+| `raft.splash` | **Rafting:** the raft goes through a waterfall chute's gap. | A splash as the raft drops a little. For now `scav.brush.river`. | **Needs a recording** |
 | `bear.snore` | **Sleeping Bear:** the bear sleeps (a loop). | Slow, rumbly snoring. | Made |
 | `bear.tiptoe` (2 versions) | **Sleeping Bear:** a careful step near the bear. | A tiny, careful step. | Made |
 | `bear.roar` | **Sleeping Bear:** the bear wakes up. | A bear growl. From Pixabay (universfield), Pixabay Content License. | Made |

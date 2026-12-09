@@ -2082,6 +2082,31 @@
    "bus": "minigame",
    "status": "made"
   },
+  "raft.log": {
+   "files": [
+    "raft-bump"
+   ],
+   "bus": "minigame",
+   "status": "placeholder"
+  },
+  "raft.whirl": {
+   "files": [
+    "scav-brush-river-1",
+    "scav-brush-river-2",
+    "scav-brush-river-3"
+   ],
+   "bus": "minigame",
+   "status": "placeholder"
+  },
+  "raft.splash": {
+   "files": [
+    "scav-brush-river-1",
+    "scav-brush-river-2",
+    "scav-brush-river-3"
+   ],
+   "bus": "minigame",
+   "status": "placeholder"
+  },
   "bear.snore": {
    "files": [
     "bear-snore"

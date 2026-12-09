@@ -213,7 +213,9 @@ function follows(info: MinigameInfo, settings: MinigameSettings, s: NumberSettin
 export function sliders(info: MinigameInfo, settings: MinigameSettings): Slider[] {
   const popup = POPUPS[info.id];
   if (!popup) return [];
-  return popup.bars(settings).map((bar) => {
+  // A line that lists (Rafting's THINGS) isn't a slider.
+  const bars = popup.bars(settings).filter((bar) => bar.list === undefined);
+  return bars.map((bar) => {
     const setting = numberSetting(info, bar.id);
     const still: Slider = {
       id: bar.id,
