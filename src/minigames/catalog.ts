@@ -936,7 +936,8 @@ export const RAFTING: MinigameInfo = {
   name: 'Rafting',
   baseGame: 'Dodging',
   category: 'move',
-  description: 'Steer the party’s raft upriver to the dock. Miss the rocks; rapids speed you up.',
+  description:
+    'Steer the party’s raft upriver to the dock. Miss the rocks, logs, branches, whirlpools and chutes; rapids speed you up.',
   status: 'ready',
   lineUp: true,
   settings: [
@@ -946,12 +947,28 @@ export const RAFTING: MinigameInfo = {
       'distance',
       'Distance',
       600,
-      3000,
+      4000,
       RF.tiers[1].distance,
       '',
       100,
       byTier((t) => RF.tiers[t].distance),
     ),
+    {
+      kind: 'pick',
+      id: 'only',
+      dev: true,
+      label: 'On the river',
+      options: [
+        { id: 'auto', label: 'Auto' },
+        { id: 'rocks', label: 'Rocks' },
+        { id: 'log', label: 'Logs' },
+        { id: 'branch', label: 'Branches' },
+        { id: 'whirlpool', label: 'Whirlpools' },
+        { id: 'chute', label: 'Chutes' },
+      ],
+      default: 'auto',
+      hint: 'Auto: the tier’s mix. One kind: only those rows (and the rapids), at any tier',
+    },
   ],
 };
 
