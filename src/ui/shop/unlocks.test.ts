@@ -3,8 +3,8 @@
  * sections 13 to 17, tests in section 25): locked things show what earns them
  * and their progress, then their price and NEW; bought things stay owned; the
  * notice's words; the Nightmare card (fire in its window, not the watercolor;
- * the fire runs only while it's on screen), its red portrait, the new flags'
- * motion and the TrailMates' looks.
+ * the fire runs only while it's on screen, one card at a time), its red
+ * portrait, the new flags' motion and the TrailMates' looks.
  */
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -18,7 +18,15 @@ import { ownArt, ownLook } from '../../store/shop';
 import { deviceVars } from '../cosmetics/deviceLook';
 import swatchCss from '../cosmetics/DeviceSwatch.module.css?raw';
 import { clothAt, clothOf, flagColors, flagMoves } from '../cosmetics/flagLook';
-import { fireStep, freshHeat, paintFire, startFire, type FireCanvas } from '../hikers/fire';
+import {
+  burnCard,
+  FIRE_TURNS,
+  fireStep,
+  fireTurns,
+  freshHeat,
+  paintFire,
+  type FireCanvas,
+} from '../hikers/fire';
 import { HikerCard } from '../hikers/HikerCard';
 import cardCss from '../hikers/HikerCard.module.css?raw';
 import { HikerPortrait } from '../hikers/HikerPortrait';
@@ -312,31 +320,96 @@ describe('58 §15: the fire', () => {
   };
   const W = BALANCE.cardArt.nightmare.window;
 
+  const F = BALANCE.cardArt.nightmare.frameMs;
+
   it('runs every frameMs while it’s on screen, and stops when it’s gone', () => {
     const { c, drawn } = canvas();
     const k = clock();
-    const stop = startFire(c, W, false, k);
+    const turns = fireTurns();
+    const stop = burnCard(turns, [[c, W]], false, k);
     expect([c.width, c.height]).toEqual([W.w, W.h]);
-    k.tick(BALANCE.cardArt.nightmare.frameMs);
+    // Lit with its still frame, then a frame every frameMs.
+    expect(drawn).toHaveLength(1);
+    k.tick(F);
     k.tick(10); // too soon: no new frame
-    k.tick(BALANCE.cardArt.nightmare.frameMs);
-    expect(drawn).toHaveLength(2);
+    k.tick(F);
+    expect(drawn).toHaveLength(3);
     expect(k.waiting).toBe(1);
     stop();
     expect(k.waiting).toBe(0);
+    expect(turns.runner()).toBeNull();
     k.tick(1000);
-    expect(drawn).toHaveLength(2);
+    expect(drawn).toHaveLength(3);
   });
 
   it('under reduced motion: drawn once, flames risen, and nothing keeps running', () => {
     const { c, drawn } = canvas();
     const k = clock();
-    startFire(c, W, true, k);
+    const turns = fireTurns();
+    burnCard(turns, [[c, W]], true, k);
     expect(drawn).toHaveLength(1);
     expect(k.waiting).toBe(0);
+    expect(turns.runner()).toBeNull();
     // Some flame above the bottom row.
     const above = drawn[0]!.slice(0, (W.h - 1) * W.w * 4);
     expect(above.some((v, i) => i % 4 === 3 && v > 0)).toBe(true);
+  });
+
+  it('one at a time: two cards on screen, only the latest burns; when it goes, the other does', () => {
+    const k = clock();
+    const turns = fireTurns();
+    const P = BALANCE.cardArt.nightmare.paper;
+    // Each card has its window's fire and its paper's.
+    const a = [canvas(), canvas()];
+    const b = [canvas(), canvas()];
+    const mount = (x: typeof a) =>
+      burnCard(
+        turns,
+        [
+          [x[0]!.c, W],
+          [x[1]!.c, P],
+        ],
+        false,
+        k,
+      );
+    const stopA = mount(a);
+    const stopB = mount(b);
+    // B came last: its two fires run; A holds its one still frame.
+    expect(k.waiting).toBe(2);
+    k.tick(F);
+    k.tick(F);
+    for (const x of a) expect(x.drawn).toHaveLength(1);
+    for (const x of b) expect(x.drawn).toHaveLength(3);
+    // B goes: A takes over, from where it stood.
+    stopB();
+    expect(k.waiting).toBe(2);
+    k.tick(F);
+    for (const x of a) expect(x.drawn).toHaveLength(2);
+    for (const x of b) expect(x.drawn).toHaveLength(3);
+    stopA();
+    expect(k.waiting).toBe(0);
+    expect(turns.runner()).toBeNull();
+  });
+
+  it('the turns: the latest card on screen runs; the app keeps one registry', () => {
+    const turns = fireTurns();
+    const [x, y, z] = [{}, {}, {}];
+    let told = 0;
+    const off = turns.subscribe(() => told++);
+    turns.join(x);
+    turns.join(y);
+    turns.join(z);
+    expect(turns.runner()).toBe(z);
+    turns.leave(y);
+    expect(turns.runner()).toBe(z);
+    turns.leave(z);
+    expect(turns.runner()).toBe(x);
+    expect(told).toBe(5);
+    off();
+    turns.leave(x);
+    expect(told).toBe(5);
+    // Server-rendered cards never mount, so none took a turn.
+    expect(FIRE_TURNS.runner()).toBeNull();
   });
 
   it('the bottom row stays hot, heat only falls as it rises, and alpha sets how strong', () => {

@@ -35,8 +35,9 @@
  * **Nightmare** (58-hikers-unlocks-and-crafters.md, section 15; the mock-up's
  * `.nm` in zzUnlocks.tsx): near-black and red paper that breathes, a pixel
  * fire in the window in place of the watercolor and a fainter one on the
- * paper (fire.ts: only while the card is on screen, still under reduced
- * motion), embers rising, and the portrait in greys under a red wash.
+ * paper (fire.ts: only while the card is on screen, one card at a time, still
+ * under reduced motion), embers rising, and the portrait in greys under a red
+ * wash.
  *
  * **Hats** (55, section 17): the hats the hiker has on (`hat`, or the pass's)
  * sit over the portrait, outside the window and the paper, so they're never
@@ -87,7 +88,7 @@ import {
   type StepReadout,
 } from './cardData';
 import styles from './HikerCard.module.css';
-import { useFire, type FireSize } from './fire';
+import { useCardFire } from './fire';
 import { useFit } from './fitText';
 import { foilFooter, FOIL_HEADER, FOIL_RIBBON, postmarkLines, tierNumeral } from './foilWords';
 import { useHikerLooks, type CardLook } from './hikerLooks';
@@ -642,23 +643,6 @@ function Postmark({ data, look }: { data: HikerCardData; look: CardLook | null }
   );
 }
 
-/** A pixel fire on its own canvas (fire.ts), burning while it's mounted. */
-function Fire({
-  size,
-  still,
-  className,
-  name,
-}: {
-  size: FireSize;
-  still: boolean;
-  className: string | undefined;
-  name: string;
-}) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useFire(ref, size, still);
-  return <canvas ref={ref} className={className} data-fire={name} aria-hidden="true" />;
-}
-
 function Front({
   data,
   look,
@@ -689,6 +673,10 @@ function Front({
   onPick?: (tree: string) => void;
   onPaths?: () => void;
 }) {
+  // The Nightmare card's fires (fire.ts): one card's burn at a time, the rest hold still.
+  const paperFire = useRef<HTMLCanvasElement>(null);
+  const winFire = useRef<HTMLCanvasElement>(null);
+  useCardFire(look?.foil === 'nightmare', paperFire, winFire, still);
   const stamped = stampVars(data, stamp);
   // A golden or prismatic card has its own colors: no drift through the paths'.
   const drift = stamped.drift && !look;
@@ -710,7 +698,7 @@ function Front({
       data-still={(look && still) || undefined}
     >
       {look?.foil === 'nightmare' && (
-        <Fire size={NIGHTMARE.paper} still={still} className={styles.paperFire} name="paper" />
+        <canvas ref={paperFire} className={styles.paperFire} data-fire="paper" aria-hidden="true" />
       )}
       {look && (
         <>
@@ -729,7 +717,12 @@ function Front({
         >
           {look?.foil === 'nightmare' ? (
             // Fire in place of the watercolor (58, section 15).
-            <Fire size={NIGHTMARE.window} still={still} className={styles.winFire} name="window" />
+            <canvas
+              ref={winFire}
+              className={styles.winFire}
+              data-fire="window"
+              aria-hidden="true"
+            />
           ) : (
             <>
               <span className={styles.wart} aria-hidden="true" />
