@@ -3,6 +3,7 @@
  * section's index and biome, and its tiles, nodes and paths. Nothing else, so
  * the same run always gets the same land and nothing needs saving.
  */
+import { AREAS } from '../../../../content/areas';
 import { BIOME_IDS, BIOMES } from '../../../../content/biomes';
 import type { BiomeId, NodeKind, Section } from '../../../../engine';
 import { HEX } from '../../mapLayout';
@@ -55,9 +56,14 @@ export function namesFor(biome: BiomeId | undefined): NameLists & { ocean?: stri
   return { ...out, ...(own.ocean?.[0] ? { ocean: own.ocean[0] } : {}) };
 }
 
-/** The biome a palette belongs to (each new biome has its own palette). */
+/**
+ * The biome a palette belongs to (each new biome has its own palette; the
+ * Nightmare Lands' three areas each have one, so a loop painted all in The
+ * Blaze's still gets the Nightmare Lands' names).
+ */
 export const biomeOfPalette = (palette: string): BiomeId | undefined =>
-  BIOME_IDS.find((b) => BIOMES[b].palette === palette);
+  BIOME_IDS.find((b) => BIOMES[b].palette === palette) ??
+  (AREAS.some((a) => a.palette === palette) ? 'nightmareLands' : undefined);
 
 export function landInput(
   section: Section,
@@ -90,7 +96,8 @@ export function landInput(
   return {
     runSeed,
     sectionIndex,
-    palette: paletteFor(section.biome),
+    // One band is the whole land's palette (Endless's loops: all The Blaze; 56, section 15.2).
+    palette: paletteBands?.length === 1 ? paletteBands[0]!.palette : paletteFor(section.biome),
     tiles,
     paths,
     hexR: HEX.h / 2,

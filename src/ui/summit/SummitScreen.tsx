@@ -438,7 +438,12 @@ export function SummitScreen({
         ) : null}
         {bd ? (
           // No grades: where the overall sits, the level (54, section 7.2).
-          <div ref={overallRef} className={`${styles.overall} ${styles.bdOn}`}>
+          <div
+            ref={overallRef}
+            className={`${styles.overall} ${styles.bdOn}`}
+            // Endless's longer line, a size smaller so it stays on one line.
+            data-long={bd.loop ? true : undefined}
+          >
             {blackDiamondOn(bd)}
           </div>
         ) : (

@@ -25,6 +25,8 @@ import {
 } from '../map/areaLook';
 import { levelTag, slotCard } from '../menu/menuFlow';
 import { blackDiamondOn, summitViewOf } from '../summit/summitParty';
+import { mapGeometry } from '../map/illustrated/geometry';
+import { biomeOfPalette, landInput, namesFor } from '../map/illustrated/land/input';
 import { EndlessRows, TrailGoesOn } from './Endless';
 
 const NOW = '2026-12-08T21:30:00.000Z';
@@ -67,6 +69,24 @@ describe('56 §15.4: Endless on screen', () => {
     const s = onLoop1();
     expect(areaMarks(s)).toEqual([]);
     expect(paletteBandsFor(s)).toEqual([{ fromRow: 0, palette: 'nightmare-blaze' }]);
+    // The one band is the land's palette, so the loop is painted as The Blaze.
+    const geo = mapGeometry(s.section, {
+      style: 'illustrated',
+      runSeed: s.seed,
+      sectionIndex: s.sectionIndex,
+    });
+    const land = landInput(s.section, geo, {
+      runSeed: s.seed,
+      sectionIndex: s.sectionIndex,
+      cellUnits: 4,
+      paletteBands: paletteBandsFor(s),
+    });
+    expect(land.palette).toBe('nightmare-blaze');
+    expect(land.paletteBands).toBeUndefined();
+    // And the Nightmare Lands' place names, not the default ones.
+    expect(biomeOfPalette(land.palette)).toBe('nightmareLands');
+    expect(namesFor(biomeOfPalette(land.palette))).toEqual(namesFor('nightmareLands'));
+    expect(namesFor('nightmareLands')).not.toEqual(namesFor(undefined));
     expect(areaShown(s)).toBe(2);
     expect(piecesFor({ place: 'trail', biome: 'nightmareLands', area: areaShown(s)! })[0]).toBe(
       'nightmareBlaze',
