@@ -3,7 +3,8 @@
  * level waits in `party.rolls` until the night recap's reel rolls it:
  *
  * - **Points** by the level just reached (the bands in
- *   BALANCE.trails.levelRoll), with Wise III's on top. That level's roll is done.
+ *   BALANCE.trails.levelRoll), at least the level reached up to 5 (58, section
+ *   12.1), with Wise III's on top. That level's roll is done.
  * - **Bonus XP + roll again:** a share of what the next level needs goes on
  *   the bar (another level it reaches waits after this one).
  * - **Free trinket + roll again:** a random trinket, its tier by the
@@ -57,6 +58,13 @@ export function rollOutcomes(level: number): RollOutcome[] {
     { kind: 'trinket', chance: R.trinket },
   ];
 }
+
+/**
+ * The least a points roll gives at this level (58-hikers-unlocks-and-crafters.md,
+ * section 12.1): the level reached, up to 5. A roll that lands lower gives this.
+ */
+export const leastPoints = (level: number): number =>
+  Math.max(0, Math.min(level * R.least.perLevel, R.least.upTo));
 
 /** Bonus XP at this level: the share of what the next level needs. */
 export const bonusXpFor = (level: number): number =>
@@ -138,7 +146,9 @@ export function applyRollLevel(state: GameState): void {
   const outcome = force !== undefined ? forced(list, force) : drawn;
 
   if (outcome.kind === 'points') {
-    const points = outcome.points ?? 1;
+    const landed = outcome.points ?? 1;
+    // A roll below the level's least gives the least (the reel shows 2 → 4).
+    const points = Math.max(landed, leastPoints(level));
     const wise = levelRollBonus(state);
     party.points += points + wise;
     party.rolls = party.rolls?.slice(1);
@@ -148,6 +158,7 @@ export function applyRollLevel(state: GameState): void {
       level,
       outcome: 'points',
       points,
+      ...(points > landed ? { landed } : {}),
       ...(wise ? { wise } : {}),
     });
     return;

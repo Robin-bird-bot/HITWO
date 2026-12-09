@@ -1975,8 +1975,13 @@ export type GameEventBody =
       kind: 'levelRoll';
       level: number;
       outcome: LevelRollKind;
-      /** Points: the roll's, and Wise III's on top. */
+      /** Points: the roll's (raised to the level's least), and Wise III's on top. */
       points?: number;
+      /**
+       * The number the reel landed on, when it was below the level's least and
+       * `points` was raised to it (58-hikers-unlocks-and-crafters.md, section 12.1).
+       */
+      landed?: number;
       wise?: number;
       /** Bonus XP. */
       xp?: number;

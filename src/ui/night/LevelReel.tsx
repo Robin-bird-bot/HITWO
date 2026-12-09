@@ -6,6 +6,8 @@
  * rolled, settles onto the tile's middle, and the result stamps under it.
  *
  * - Points: the line under the stamp says what there is to spend; CONTINUE.
+ *   A roll below the level's least (58, section 12.1) shows the landed number
+ *   crossed out and the new one, `2 → 4`, with "Level 4 gives at least 4 points."
  * - Bonus XP: the bar fills by that much and the reel spins again.
  * - Free trinket: WHO CARRIES IT? (full bags greyed), then it spins again;
  *   with every bag full it's caps instead, and it spins again.
@@ -311,7 +313,12 @@ export function LevelReel({
       >
         <div className={styles.strip} ref={stripEl}>
           {strip.map((t, i) => (
-            <Tile key={`${round}-${i}`} tile={t} win={won && landed?.k === i} />
+            <Tile
+              key={`${round}-${i}`}
+              tile={t}
+              win={won && landed?.k === i}
+              crossed={won && landed?.k === i && !!words?.raised}
+            />
           ))}
         </div>
         <div className={styles.marker} aria-hidden="true" />
@@ -350,9 +357,18 @@ export function LevelReel({
         words && (
           <div className={styles.result} role="status">
             <b data-tone={words.tone}>
-              {words.stamp}
+              {words.raised ? (
+                // The landed number crossed out, then the new one: +2 → 4 SKILL POINTS!
+                <span aria-label={words.stamp}>
+                  +<s className={styles.landed}>{words.raised.from}</s> → {words.raised.to} SKILL{' '}
+                  {words.raised.to === 1 ? 'POINT' : 'POINTS'}!
+                </span>
+              ) : (
+                words.stamp
+              )}
               {words.wise && <small>{words.wise}</small>}
             </b>
+            {words.least && <p className={styles.least}>{words.least}</p>}
             <p>{words.line}</p>
             {!reduced && (
               <Burst color={landed ? (strip[landed.k]?.color ?? '#E9B44C') : '#E9B44C'} />
@@ -412,7 +428,7 @@ export function LevelReel({
 const STAR =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.9 6.9L22 9.6l-5.5 4.8L18.2 22 12 18.1 5.8 22l1.7-7.6L2 9.6l7.1-.7z'/%3E%3C/svg%3E\")";
 
-function Tile({ tile, win }: { tile: ReelTile; win: boolean }) {
+function Tile({ tile, win, crossed }: { tile: ReelTile; win: boolean; crossed?: boolean }) {
   return (
     <div
       className={styles.tile}
@@ -423,7 +439,9 @@ function Tile({ tile, win }: { tile: ReelTile; win: boolean }) {
       {tile.kind === 'points' && (
         <>
           <span className={styles.star} />
-          <span className={styles.n}>+{tile.points}</span>
+          <span className={styles.n} data-crossed={crossed || undefined}>
+            +{tile.points}
+          </span>
           <span className={styles.w}>{tile.points === 1 ? 'POINT' : 'POINTS'}</span>
         </>
       )}

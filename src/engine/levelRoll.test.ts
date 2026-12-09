@@ -8,7 +8,7 @@ import { validateAction } from './applyAction';
 import { gainXp } from './xp';
 import { bagSlots } from './inventory';
 import { makeItem } from './items/make';
-import { bonusXpFor, peekLevelRoll, rollOutcomes } from './levelRoll';
+import { bonusXpFor, leastPoints, peekLevelRoll, rollOutcomes } from './levelRoll';
 import { deserialize, serialize } from './save';
 import { fixtureGame, hiker, run, trailGame } from './test/fixtures';
 import { learnStep } from './trails';
@@ -80,8 +80,10 @@ describe('44 test 15: a level gives a roll', () => {
     const s = run(leveled(2), force(3), ROLL);
     expect(s.party).toMatchObject({ points: 3, rolls: [2] });
     expect(lastRoll(s)).toMatchObject({ level: 1, outcome: 'points', points: 3 });
+    // Level 2's roll of 1 gives Level 2's least, 2 (58, section 12.1).
     const both = run(s, force(1), ROLL);
-    expect(both.party?.points).toBe(4);
+    expect(both.party?.points).toBe(5);
+    expect(lastRoll(both)).toMatchObject({ level: 2, points: 2, landed: 1 });
     expect(both.party?.rolls).toBeUndefined();
     expect(validateAction(both, ROLL)).toMatch(/No level/);
   });
@@ -185,5 +187,74 @@ describe('44 test 15: a level gives a roll', () => {
     expect(loaded.state.party).toMatchObject({ level: 2, points: 2 });
     expect(loaded.state.party?.rolls).toBeUndefined();
     expect(validateAction(loaded.state, ROLL)).toMatch(/No level/);
+  });
+});
+
+describe('more skill points: a level-up gives at least the level reached, up to 5 (58, section 12.1)', () => {
+  /** The fixture party at this level, with only this level's roll waiting. */
+  function at(level: number): GameState {
+    const s = leveled(level);
+    s.party!.rolls = [level];
+    return s;
+  }
+
+  it('the least: the level reached, up to 5', () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 20].map(leastPoints)).toEqual([1, 2, 3, 4, 5, 5, 5, 5, 5]);
+    expect(R.least).toEqual({ perLevel: 1, upTo: 5 });
+  });
+
+  it('reaching Level 3, a roll of 1 gives 3', () => {
+    const s = run(at(3), force(1), ROLL);
+    expect(s.party?.points).toBe(3);
+    expect(lastRoll(s)).toMatchObject({ level: 3, outcome: 'points', points: 3, landed: 1 });
+  });
+
+  it('Level 8: a roll of 3 gives 5, and a roll of 5 stays 5', () => {
+    const three = run(at(8), force(3), ROLL);
+    expect(three.party?.points).toBe(5);
+    expect(lastRoll(three)).toMatchObject({ level: 8, points: 5, landed: 3 });
+    const five = run(at(8), force(5), ROLL);
+    expect(five.party?.points).toBe(5);
+    expect(lastRoll(five)).toMatchObject({ level: 8, points: 5 });
+    expect(lastRoll(five)).not.toHaveProperty('landed');
+  });
+
+  it('a roll at or above the least is as it lands; Wise III still adds on top', () => {
+    const four = run(at(3), force(4), ROLL);
+    expect(four.party?.points).toBe(4);
+    expect(lastRoll(four)).not.toHaveProperty('landed');
+    const s = trailGame([['hershal', 'hershal-support']]);
+    for (const id of ['hershal-support-t2', 'hershal-support-t3']) {
+      learnStep(s, hiker(s, 'hershal'), id);
+    }
+    s.party = { xp: xpForLevel(4), level: 4, points: 0, rolls: [4] };
+    const wise = BALANCE.trails.wiseIII.points[0]!;
+    const after = run(s, force(1), ROLL);
+    expect(after.party?.points).toBe(4 + wise);
+    expect(lastRoll(after)).toMatchObject({ points: 4, landed: 1, wise });
+  });
+
+  it('Bonus XP and the free trinket still roll again', () => {
+    const xp = run(at(5), force('xp'), ROLL);
+    expect(xp.party?.points).toBe(0);
+    expect(xp.party?.rolls?.[0]).toBe(5);
+    const trinket = run(at(5), force('trinket'), ROLL);
+    expect(trinket.party?.points).toBe(0);
+    expect(trinket.party?.rolls).toEqual([5]);
+  });
+
+  it('expected points by level match the spec’s table (no Wise, no rerolls)', () => {
+    const expected = (level: number) => {
+      const list = rollOutcomes(level).filter((o) => o.kind === 'points');
+      const total = list.reduce((a, o) => a + o.chance, 0);
+      return list.reduce(
+        (a, o) => a + (Math.max(o.points ?? 0, leastPoints(level)) * o.chance) / total,
+        0,
+      );
+    };
+    expect(expected(2)).toBeCloseTo(2.1, 1);
+    expect(expected(3)).toBeCloseTo(3.0, 1);
+    for (const level of [4, 5, 6, 7, 10])
+      expect(expected(level)).toBeCloseTo(Math.min(level, 5), 1);
   });
 });

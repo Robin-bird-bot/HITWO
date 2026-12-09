@@ -402,6 +402,27 @@
   color: #f3e3b3;
 }
 
+/* A roll below the level's least (58, section 12.1): the landed number crossed out. */
+.result s.landed {
+  text-decoration: line-through;
+  text-decoration-thickness: 4px;
+  text-decoration-color: #2b1a10;
+  opacity: 0.75;
+}
+
+/* "Level 4 gives at least 4 points.", just under the stamp. */
+.result p.least {
+  margin-top: 16px;
+  color: #e9b44c;
+}
+
+/* The landed tile's number, crossed out when the roll was raised. */
+.n[data-crossed] {
+  text-decoration: line-through;
+  text-decoration-thickness: 5px;
+  text-decoration-color: #cf5a2c;
+}
+
 /* Confetti in the landed tile's color. */
 .burst {
   position: absolute;

@@ -45,6 +45,7 @@ export { levelForXp, levelReached, onXpRow, partyOf, xpForLevel } from './xp';
 export {
   bonusXpFor,
   hasBagRoom,
+  leastPoints,
   peekLevelRoll,
   rollOutcomes,
   rollReason,
