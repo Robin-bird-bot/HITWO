@@ -15,9 +15,21 @@
  * the hiker wears the pass's hats (or the ones given) over the picture. The
  * box then clips only the picture, through an inner layer with the box's
  * corners, so a hat sticks out over the frame's ring.
+ *
+ * **Golden and Prismatic** (56-custom-black-diamond-and-shop.md, section
+ * 21.2): when the pass shows a hiker's Golden or Prismatic card
+ * (`useHikerLooks()`), the portrait takes the card's look wherever it's
+ * drawn. Golden: the portrait in the card's gold tones, a pale gold window, a
+ * gold edge and a gleam sweeping across. Prismatic: the portrait in grays
+ * under a drifting rainbow (`color` blend, masked to the portrait), a gleam,
+ * a soft rainbow sheen and a white and lilac edge. A small view (under [40]
+ * px: `small`, or a container query) keeps the tones and edge but no gleam or
+ * sheen; so does reduced motion. `foil` overrides the pass's (null: plain).
  */
 import type { CSSProperties } from 'react';
 import { ASSETS } from '../../config/assets';
+import { BALANCE } from '../../config/balance';
+import type { Foil } from '../../store/passes';
 import { canWearHats, type HatsWorn } from '../../content/hats';
 import { HatLayer } from '../hats/HatLayer';
 import { useHikerLooks } from './hikerLooks';
@@ -36,6 +48,21 @@ const FACE_ZOOM = 1.6;
 const WINDOW_BG = { backgroundImage: `url(${ASSETS.cards.forest})` };
 const PATTERN_BG = { backgroundImage: `url(${ASSETS.cards.pattern})` };
 
+const P = BALANCE.cardArt.portrait;
+/** The gleam's and the rainbow's timings, and the sheen's strength. */
+const FOIL_VARS = {
+  '--gold-gleam': `${P.goldGleamSec}s`,
+  '--prism-tint': `${P.prismTintSec}s`,
+  '--prism-gleam': `${P.prismGleamSec}s`,
+  '--prism-sheen': String(P.prismSheen),
+} as CSSProperties;
+
+/** A layer masked to the portrait's own shape, as the image is drawn (the window's full size). */
+const maskOf = (src: string): CSSProperties => {
+  const url = `url("${src}")`;
+  return { maskImage: url, WebkitMaskImage: url };
+};
+
 export function HikerPortrait({
   hikerId,
   view = 'face',
@@ -43,6 +70,8 @@ export function HikerPortrait({
   className,
   style,
   hats,
+  small,
+  foil,
 }: {
   /** A hiker in the run, or a roster id on the selection screen. */
   hikerId: string;
@@ -53,8 +82,21 @@ export function HikerPortrait({
   style?: CSSProperties | undefined;
   /** Wear hats: the pass's (`true`), or these (the shop's try-on). */
   hats?: boolean | HatsWorn | undefined;
+  /** A small view (under [40] px, like a map token): no gleam or sheen. Else from `style`'s width. */
+  small?: boolean | undefined;
+  /** Golden or Prismatic (21.2); left out: the card the pass shows; null: plain. */
+  foil?: Foil | null | undefined;
 }) {
   const looks = useHikerLooks();
+  const shown = foil === undefined ? (looks?.card(hikerId)?.foil ?? null) : foil;
+  const tiny = small ?? (typeof style?.width === 'number' && style.width < P.minPx);
+  const foiled = shown
+    ? {
+        'data-foil': shown,
+        ...(tiny ? { 'data-small': '' } : {}),
+        style: { ...FOIL_VARS, ...style },
+      }
+    : { style };
   const art = portraitArt(hikerId);
   const cls = className ? `${styles.box} ${className}` : styles.box;
   const worn =
@@ -65,8 +107,9 @@ export function HikerPortrait({
       : null;
   if (art.kind === 'image') {
     return (
-      <span className={cls} style={style} aria-hidden="true">
+      <span className={cls} {...foiled} aria-hidden="true">
         <img className={styles.fill} src={art.src} alt="" draggable={false} />
+        {shown && <FoilOver foil={shown} tiny={tiny} />}
       </span>
     );
   }
@@ -84,25 +127,51 @@ export function HikerPortrait({
     <>
       <span className={styles.window} style={{ ...WINDOW_BG, ...place }}>
         <span className={styles.pattern} style={PATTERN_BG} />
+        {shown && <span className={styles.tone} aria-hidden="true" />}
         {art.kind === 'portrait' && (
           <img className={styles.portrait} src={art.src} alt="" draggable={false} />
         )}
+        {shown === 'prism' && art.kind === 'portrait' && (
+          <>
+            <span className={styles.tint} style={maskOf(art.src)} data-tint="" />
+            {!tiny && <span className={styles.shine} style={maskOf(art.src)} data-gleam="" />}
+          </>
+        )}
       </span>
       {art.kind === 'icon' && <FamilyMark icon={art.icon} className={styles.standIn} />}
+      {shown && <FoilOver foil={shown} tiny={tiny} />}
     </>
   );
   if (worn && (worn.head || worn.face)) {
     return (
-      <span className={cls} style={style} data-view={view} data-hats="" aria-hidden="true">
+      <span className={cls} {...foiled} data-view={view} data-hats="" aria-hidden="true">
         <span className={styles.clip}>{picture}</span>
         <HatLayer hikerId={hikerId} worn={worn} style={place} />
       </span>
     );
   }
   return (
-    <span className={cls} style={style} data-view={view} aria-hidden="true">
+    <span className={cls} {...foiled} data-view={view} aria-hidden="true">
       {picture}
     </span>
+  );
+}
+
+/**
+ * Over the whole picture: Golden's gleam sweeping across, Prismatic's soft
+ * rainbow sheen (not on a small view), and the foil's edge.
+ */
+function FoilOver({ foil, tiny }: { foil: Foil; tiny: boolean }) {
+  return (
+    <>
+      {!tiny && (
+        <span
+          className={foil === 'gold' ? styles.goldGleam : styles.sheen}
+          {...(foil === 'gold' ? { 'data-gleam': '' } : { 'data-sheen': '' })}
+        />
+      )}
+      <span className={styles.edge} />
+    </>
   );
 }
 

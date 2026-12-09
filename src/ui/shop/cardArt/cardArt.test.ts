@@ -103,10 +103,13 @@ describe('55 §15: the golden and prismatic cards', () => {
       ".paper[data-foil='prism'] .band",
       ".ribbon[data-foil='gold']",
       ".medal[data-foil='prism']",
-      '.paper[data-still] .glare',
     ]) {
       expect(css).toContain(`${sel} {`);
     }
+    // Held still: no glare or sparkles (56, section 21.1).
+    expect(css).toMatch(
+      /\.paper\[data-still\] \.glare,\s*\.paper\[data-still\] \.spark,[^{]*\{\s*display: none;/,
+    );
     expect(css).toContain('#4a3418'); // the golden panel
     expect(css).toContain('#f3d98a'); // its pale gold
     expect(css).toContain('#8fd0c4'); // the band's teal lines
