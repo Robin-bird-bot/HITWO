@@ -7568,16 +7568,19 @@ export const BALANCE = {
      *   and `min`, pairs with a MAX or MIN length tag; and `fill`, every
      *   cell needs a rope. Each is placed from the answer, so the answer
      *   always meets them.
+     * - Dec 9 (58-hikers-unlocks-and-crafters.md, section 21): every cell
+     *   needs a rope from Tier III, so the rings go from Tier III (filling
+     *   every cell covers them).
      * TODO(wyatt): [5×5–8×8], [4–8] pairs, [3] cells, [+8 s], [1.5 s].
-     * TODO(wyatt): clocks [40, 50, 60, 70, 80] s (were 35–55); rings [2, 2, 2, 2, –];
-     * diamonds [–, 2, 2, 2, 2]; MAX [–, –, 1, 1, 1]; MIN [–, –, –, 1, 1]; fill at Tier V.
+     * TODO(wyatt): clocks [40, 50, 60, 70, 80] s (were 35–55); rings [2, 2, –, –, –];
+     * diamonds [–, 2, 2, 2, 2]; MAX [–, –, 1, 1, 1]; MIN [–, –, –, 1, 1]; fill from Tier III.
      */
     snaggedPack: {
       tiers: {
         1: { size: 5, pairs: 4, clockSec: 40, rings: 2, diamonds: 0, max: 0, min: 0, fill: false },
         2: { size: 6, pairs: 5, clockSec: 50, rings: 2, diamonds: 2, max: 0, min: 0, fill: false },
-        3: { size: 7, pairs: 6, clockSec: 60, rings: 2, diamonds: 2, max: 1, min: 0, fill: false },
-        4: { size: 7, pairs: 7, clockSec: 70, rings: 2, diamonds: 2, max: 1, min: 1, fill: false },
+        3: { size: 7, pairs: 6, clockSec: 60, rings: 0, diamonds: 2, max: 1, min: 0, fill: true },
+        4: { size: 7, pairs: 7, clockSec: 70, rings: 0, diamonds: 2, max: 1, min: 1, fill: true },
         5: { size: 8, pairs: 8, clockSec: 80, rings: 0, diamonds: 2, max: 1, min: 1, fill: true },
       } as Readonly<
         Record<
@@ -7599,6 +7602,13 @@ export const BALANCE = {
       foodSec: 8,
       hintSec: 1.5,
       bot: { thinkSec: [1.2, 2.6] as const, cellSec: 0.22, wrongChance: 0.2 },
+      /**
+       * The answer after a fail (58, section 21): the hiker's ropes fade and
+       * the board's own answer draws in, a pair's rope sliding along its path
+       * in `ropeSec`, one after another; it stays `holdSec` more, then the
+       * next hiker's board. TODO(wyatt): [0.25] s a rope, then [2] s.
+       */
+      answer: { ropeSec: 0.25, holdSec: 2 },
     },
 
     // ── The December 4 games (47-opportunities-and-new-challenges.md) ──────

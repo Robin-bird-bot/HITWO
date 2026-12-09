@@ -18,9 +18,15 @@
  * - Harder rules (Dec 8, 57-minigame-changes.md, section 9): rings (some
  *   rope through each), diamonds (that color's rope through each), MAX and
  *   MIN tags on a pair (a MAX rope stops growing at its number; a MIN rope
- *   joined shorter doesn't count) and, at Tier V, every cell filled. A
- *   hiker's pack is done when every pair is joined and every rule is met;
- *   until then, once every pair is joined, `problem` says what's wrong.
+ *   joined shorter doesn't count) and, from Tier III (Dec 9,
+ *   58-hikers-unlocks-and-crafters.md, section 21; rings only at I and II),
+ *   every cell filled. A hiker's pack is done when every pair is joined and
+ *   every rule is met; until then, once every pair is joined, `problem` says
+ *   what's wrong.
+ * - The answer after a fail (58, section 21): a hiker out of time sees how
+ *   it goes. Their ropes fade and the board's own answer draws in, rope by
+ *   rope ([0.25] s each), and stays [2] s; then the next hiker's board.
+ *   Not after a pass. The bot's fails show it too.
  *
  * Pure and seeded. Cells are numbered row by row (`boards.ts`).
  */
@@ -73,6 +79,12 @@ export interface SnaggedState {
   hintsLeft: number;
   /** A rope's path showing (a hint), until then. */
   hint: { color: number; until: number } | null;
+  /**
+   * After a fail (58, section 21): the board's answer drawing in since
+   * `since`, until `until`; then the next hiker's board. Nothing can be
+   * played meanwhile.
+   */
+  answer: { since: number; until: number } | null;
   lastJoin?: { at: number; color: number };
   /** Each hiker's pairs joined, once done. */
   record: Readonly<Record<string, number>>;
@@ -138,7 +150,7 @@ export function covered(s: SnaggedState, spot: Spot): boolean {
   return ropeAt(s, spot.cell) !== null;
 }
 
-/** Cells with no rope and no socket in them (Tier V: every cell needs a rope). */
+/** Cells with no rope and no socket in them (from Tier III every cell needs a rope). */
 export function emptyCells(s: SnaggedState): number {
   let n = 0;
   for (let c = 0; c < s.size * s.size; c++) if (ropeAt(s, c) === null && !socketAt(s, c)) n++;
@@ -191,6 +203,7 @@ function startTurn(s: SnaggedState): SnaggedState {
     timeLeft: s.clockSec,
     hintsLeft: s.hints,
     hint: null,
+    answer: null,
     lastJoin: undefined,
     rng,
   };
@@ -228,6 +241,7 @@ export function newSnaggedPack(
     timeLeft: clockSec,
     hintsLeft: 0,
     hint: null,
+    answer: null,
     record: {},
     time: 0,
     over: order.length === 0,
@@ -245,7 +259,26 @@ function finish(s: SnaggedState, passed: boolean): SnaggedState {
   return startTurn(next);
 }
 
-const canPlay = (s: SnaggedState) => !s.over && playing(s.turns);
+/** How long the answer shows after a fail: every pair's rope drawing in, then the hold. */
+export const answerSec = (s: SnaggedState): number =>
+  s.board.pairs.length * SP.answer.ropeSec + SP.answer.holdSec;
+
+/**
+ * How far each pair's answer has drawn in (0–1, by color), `sec` after it
+ * started: one rope after another, [0.25] s each, in the board's order.
+ */
+export function answerDrawn(s: SnaggedState, sec: number): Readonly<Record<number, number>> {
+  return Object.fromEntries(
+    s.board.pairs.map((p, i) => [p.color, Math.max(0, Math.min(1, sec / SP.answer.ropeSec - i))]),
+  );
+}
+
+/** A hiker out of time: their board's answer shows (their turn ends when it's done). */
+function showAnswer(s: SnaggedState): SnaggedState {
+  return { ...s, drag: null, hint: null, answer: { since: s.time, until: s.time + answerSec(s) } };
+}
+
+const canPlay = (s: SnaggedState) => !s.over && playing(s.turns) && !s.answer;
 
 /**
  * Pointer down on a cell. On a socket: its rope starts there (or, with a hint
@@ -347,10 +380,12 @@ export function showHint(s: SnaggedState, color: number): SnaggedState {
 export function tick(s0: SnaggedState, dt: number): SnaggedState {
   if (s0.over) return s0;
   const s: SnaggedState = { ...s0, time: s0.time + dt, turns: tickTurns(s0.turns, dt) };
+  // The answer showing after a fail: when it's done, the hiker's turn ends.
+  if (s.answer) return s.time >= s.answer.until ? finish({ ...s, answer: null }, false) : s;
   const hint = s.hint && s.time < s.hint.until ? s.hint : null;
   if (!playing(s.turns)) return { ...s, hint };
   const timeLeft = s.timeLeft - dt;
-  if (timeLeft <= 0) return finish({ ...s, hint, timeLeft: 0 }, false);
+  if (timeLeft <= 0) return showAnswer({ ...s, hint, timeLeft: 0 });
   return { ...s, hint, timeLeft };
 }
 
