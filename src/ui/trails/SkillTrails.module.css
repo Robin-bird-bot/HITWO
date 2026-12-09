@@ -91,6 +91,14 @@
   font-size: 16px;
 }
 
+/* A plush at Very low Stuffing: its traits are off (56, section 24). */
+.traitsOff {
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: #e5624a;
+}
+
 .party {
   display: flex;
   gap: 12px;

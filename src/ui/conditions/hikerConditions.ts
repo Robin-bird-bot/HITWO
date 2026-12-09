@@ -46,7 +46,8 @@ const THRESHOLD_LOOKS: Record<string, Omit<ConditionLook, 'tone'>> = {
   veryLowStuffing: {
     key: 'veryLowStuffing',
     name: 'Very low Stuffing',
-    text: `Can only sleep (Stuffing ${BALANCE.plush.veryLow} or less).`,
+    // 56-game-text.md, Part D: its traits are off too (56, section 24).
+    text: `Very low Stuffing (${BALANCE.plush.veryLow} or less): can only sleep, and its traits are off.`,
     icon: 'package',
   },
   lowStuffing: {

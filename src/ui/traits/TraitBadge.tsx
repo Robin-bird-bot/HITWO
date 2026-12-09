@@ -88,7 +88,10 @@ export function TraitBadge({
   onToggle?(traitId: string): void;
 }) {
   const colors = badgeColors(badge);
-  const usable = badge.shape === 'circle' || (badge.shape === 'square' && !!badge.abilityId);
+  // Traits off (a plush at Very low Stuffing): a click opens its window, which says why.
+  const usable =
+    !badge.traitsOff &&
+    (badge.shape === 'circle' || (badge.shape === 'square' && !!badge.abilityId));
   const switches = !!badge.toggle && !!onToggle && badge.toggle.canSwitch;
   // Always-on badges open their window on a click too; usable ones open the Abilities panel,
   // and a toggle switches.
@@ -122,6 +125,7 @@ export function TraitBadge({
         data-state={badge.state}
         data-idle={badge.working === false || undefined}
         data-off={badge.toggle?.on === false || undefined}
+        data-traits-off={badge.traitsOff || undefined}
       >
         {badge.shape === 'empty' && size === 'card' ? (
           <span className={styles.open} />
@@ -132,6 +136,8 @@ export function TraitBadge({
             <BadgeIcon badge={badge} />
           </span>
         )}
+        {/* A plush's traits off at Very low Stuffing: a small slash across (56, section 24). */}
+        {badge.traitsOff && <span className={styles.slash} aria-hidden="true" />}
         {badge.tag && <span className={styles.tierTag}>{badge.tag}</span>}
         {badge.morale && (
           <span className={styles.bubble} data-tone={badge.morale.delta > 0 ? 'gain' : 'loss'}>

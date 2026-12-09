@@ -10,7 +10,14 @@
  * Phase 12d (41-phase-12d.md, section 3): items are used from the pack.
  */
 import { BALANCE } from '../../config/balance';
-import { abilitiesFor, type GameState, type Hiker, type HikerId } from '../../engine';
+import {
+  abilitiesFor,
+  offTraitHas,
+  traitsOffReason,
+  type GameState,
+  type Hiker,
+  type HikerId,
+} from '../../engine';
 import { ITEMS } from '../../content/items';
 import { traitFreeMoves } from '../../engine/effects';
 import { freeMoveFor } from '../../engine/items/freeMoves';
@@ -170,6 +177,8 @@ export function wheelActions(
   const states = groupActionStates(state, hiker, group);
   const night = state.phase === 'night';
   const usable = abilitiesFor(state, hiker).filter((a) => a.usesLeft > 0).length;
+  // A plush at Very low Stuffing: its traits' abilities are off (56, section 24).
+  const off = !usable && offTraitHas(state, hiker, (s) => !!s.ability);
   const acted = hiker.acted && hiker.status === 'active';
   const alone = !group || group.length <= 1;
   return (night ? NIGHT_RING : DAY_RING).flatMap((id): WheelAction[] => {
@@ -184,9 +193,11 @@ export function wheelActions(
           ready: usable > 0,
           text: usable
             ? DOES.abilities
-            : acted || abilitiesFor(state, hiker).length
-              ? 'No abilities ready right now.'
-              : 'This hiker has no abilities.',
+            : off
+              ? traitsOffReason(hiker)
+              : acted || abilitiesFor(state, hiker).length
+                ? 'No abilities ready right now.'
+                : 'This hiker has no abilities.',
           size,
         },
       ];

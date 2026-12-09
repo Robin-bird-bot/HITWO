@@ -3,7 +3,7 @@ import { ENABLE_WONDERS } from '../../content/wonders';
 import { BALANCE } from '../../config/balance';
 import { STARTING_PARTY } from '../../content/characters';
 import { applyAction, createGame, type Action, type GameState } from '../../engine';
-import { fixtureGame, place, run, toNight } from '../../engine/test/fixtures';
+import { fixtureGame, fixtureHiker, place, run, toNight } from '../../engine/test/fixtures';
 import { gainResources } from '../../engine/effects';
 import { enterTile } from '../../engine/actions/common';
 import { stormMorning } from '../../engine/storm';
@@ -320,5 +320,24 @@ describe('night events in the log', () => {
   it('says who kept watch', () => {
     const s = run(toNight(fixtureGame()), { type: 'keepWatch', hikerId: 'ash' });
     expect(texts(s).at(-1)).toBe('Ash kept watch.');
+  });
+});
+
+describe('a plush’s traits off and on (56-game-text.md, Part D)', () => {
+  it('went floppy, then perked back up', () => {
+    let s = fixtureGame({
+      hikers: [{ ...fixtureHiker('ash', ['stoic']), family: 'plush' }, fixtureHiker('birch')],
+    });
+    const set = (n: number): Action => ({
+      type: 'debug',
+      op: { kind: 'setStats', hikerId: 'ash', stats: { energy: n, appetite: n } },
+    });
+    s = run(s, set(BALANCE.plush.veryLow), set(BALANCE.plush.veryLow + 1));
+    expect(texts(s)).toEqual(
+      expect.arrayContaining([
+        'Ash went floppy: their traits are off until their Stuffing is above 5.',
+        'Ash perked back up: their traits are on again.',
+      ]),
+    );
   });
 });
