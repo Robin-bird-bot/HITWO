@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { CARDS } from '../content/challenges';
 import { POSTER_KEYS } from '../content/posters';
 import type { ChallengeDef } from '../engine/challenges/types';
+import { BALANCE } from '../config/balance';
 import { defaultSettings, MINIGAMES } from './catalog';
+import { POPUPS } from './popups';
 import { PORTRAITS } from './dodge/animals';
 import {
   CARD_TILE_KEYS,
@@ -247,5 +249,17 @@ describe('52 §1.3: Dodge in the Gallery', () => {
     expect(openOnes.map((c) => c.id)).toEqual(['snowgirl', 'monster']);
     expect(firstCreature(record, false).id).toBe('snowgirl');
     expect(firstCreature({ seenCards: [], metGames: [] }, true).id).toBe('bees');
+  });
+});
+
+describe('Trail Gauntlet is gone (57-minigame-changes.md, section 11)', () => {
+  it('no card, catalog entry, pop-up, numbers or Gallery tile names it', () => {
+    const named = (x: { name?: string; id?: string }) =>
+      /gauntlet/i.test(`${x.name ?? ''} ${x.id ?? ''}`);
+    expect(Object.values(CARDS).filter(named)).toEqual([]);
+    expect(MINIGAMES.filter(named)).toEqual([]);
+    expect(GALLERY_TILES.filter((t) => named(t) || /gauntlet/i.test(t.key + t.game))).toEqual([]);
+    expect(Object.keys(POPUPS).filter((k) => /gauntlet/i.test(k))).toEqual([]);
+    expect(Object.keys(BALANCE.minigames).filter((k) => /gauntlet/i.test(k))).toEqual([]);
   });
 });

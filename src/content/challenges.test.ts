@@ -102,12 +102,13 @@ describe('the challenge list matches docs/design/24-challenges-reset.md (Nov 26 
       'mosquito-swatter',
       'fossil-dig',
     ];
-    // December 5 (48-hikers-games-and-gallery.md, section 9; 48-game-text.md).
-    const dec5 = ['berry-patch', 'ember-watch', 'hailstorm', 'corral', 'logjam', 'trail-gauntlet'];
+    // December 5 (48-hikers-games-and-gallery.md, section 9; 48-game-text.md). Trail Gauntlet went
+    // (57-minigame-changes.md, section 11).
+    const dec5 = ['berry-patch', 'ember-watch', 'hailstorm', 'corral', 'logjam'];
     // December 6, evening (52-gallery-dodge-biome-games-and-muffin.md, section 4; 52-game-text.md).
     const dec6evening = ['leaf-search', 'beach-glass', 'pile-jump', 'cliff-dive', 'leaf-raker'];
-    expect(CHALLENGES).toHaveLength(87);
-    expect(MINIGAME_CHALLENGES).toHaveLength(69);
+    expect(CHALLENGES).toHaveLength(86);
+    expect(MINIGAME_CHALLENGES).toHaveLength(68);
     expect(CHALLENGES.map((c) => c.id).sort()).toEqual(
       [...kept.map((r) => slug(r.name)), ...dec4, ...dec5, ...dec6evening].sort(),
     );

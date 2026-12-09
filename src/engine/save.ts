@@ -47,7 +47,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 59;
+export const SAVE_VERSION = 60;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -318,6 +318,11 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // player color (`colorId`) is new and optional, so an older save has none
   // and shows its plain colors.
   58: (save) => save,
+  // Dec 8 (57-minigame-changes.md, sections 11 and 12): Trail Gauntlet went.
+  // The challenge reset's clean-up runs again: a card that no longer exists
+  // leaves the tiles (the tile draws again on landing), the open challenge,
+  // the sections' pools and the Infoboard's posters. The log keeps its name.
+  59: (save) => dropGoneCards(save),
 };
 
 /** A save's Custom rules, read leniently (unknown keys dropped, numbers kept in range). */
@@ -1111,6 +1116,17 @@ function addWonder(save: SaveData): SaveData {
  * unvisited challenge tiles get the new pool.
  */
 function challengeReset(save: SaveData): SaveData {
+  const state = dropGoneCards(save) as unknown as GameState;
+  if (state.section && !state.section.pool) placePool(state);
+  return save;
+}
+
+/**
+ * Cards that no longer exist leave the tiles (a tile drops back to drawing
+ * on landing), the open challenge, the sections' pools (this one's, the
+ * next's and the last biome's) and the Infoboard's posters.
+ */
+export function dropGoneCards(save: SaveData): SaveData {
   const state = save as unknown as GameState;
   const known = (id: string | undefined) => !!id && !!CARDS[id];
   for (const tile of Object.values(state.section?.tiles ?? {})) {
@@ -1121,7 +1137,16 @@ function challengeReset(save: SaveData): SaveData {
   if (state.challenge && !known(state.challenge.cardId)) delete state.challenge;
   if (state.challenge?.alternative && !known(state.challenge.alternative.cardId))
     delete state.challenge.alternative;
-  if (state.section && !state.section.pool) placePool(state);
+  for (const section of [state.section, state.station?.next]) {
+    if (!isRecord(section)) continue;
+    if (Array.isArray(section.pool) && !section.pool.every(known))
+      section.pool = section.pool.filter(known);
+    const board = section.infoboard;
+    if (board && Array.isArray(board.faceUp) && !board.faceUp.every(known))
+      board.faceUp = board.faceUp.filter(known);
+  }
+  if (Array.isArray(state.lastPool) && !state.lastPool.every(known))
+    state.lastPool = state.lastPool.filter(known);
   return save;
 }
 

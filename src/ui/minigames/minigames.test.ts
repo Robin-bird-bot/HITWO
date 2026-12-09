@@ -233,7 +233,6 @@ describe('the minigame list', () => {
           ['Coastal Cliff', 'ready'],
           ['Honey Beekout', 'ready'],
           ['Ember Watch', 'ready'],
-          ['Trail Gauntlet', 'ready'],
         ],
       ],
       ['Rhythm', [['Fallen Branch', 'ready']]],

@@ -867,14 +867,6 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
     penalty: [P.energy],
     penaltyText: 'If failed: lose {x} Energy.',
   }),
-  mg({
-    name: 'Trail Gauntlet',
-    from: 3,
-    nodes: 'any',
-    game: { game: 'trailGauntlet' },
-    penalty: [P.energy],
-    penaltyText: 'If failed: lose {x} Energy.',
-  }),
 
   // ── December 6, evening (52-gallery-dodge-biome-games-and-muffin.md, section 4;
   // the words are 52-game-text.md's). Each only in its biome. No poster yet.

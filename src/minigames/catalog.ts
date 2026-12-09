@@ -2359,18 +2359,6 @@ export const LOGJAM: MinigameInfo = {
   settings: [TIER, HIKERS],
 };
 
-/** TrailGauntlet (48-hikers-games-and-gallery.md, section 9). */
-export const TRAIL_GAUNTLET: MinigameInfo = {
-  id: 'trailGauntlet',
-  name: 'Trail Gauntlet',
-  baseGame: 'Micro games',
-  category: 'reaction',
-  description: 'Quick little games in a row. Miss one and lose a life.',
-  status: 'ready',
-  lineUp: true,
-  settings: [TIER, HIKERS],
-};
-
 const HDK = B.hikerDice;
 
 /**
@@ -2621,7 +2609,6 @@ export const MINIGAMES: readonly MinigameInfo[] = [
   HAILSTORM,
   CORRAL,
   LOGJAM,
-  TRAIL_GAUNTLET,
   LEAF_SEARCH,
   PILE_JUMP,
   LEAF_RAKER,

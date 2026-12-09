@@ -412,37 +412,6 @@ export const LOGJAM_POPUP: GamePopup = {
   options: () => [],
 };
 
-// ── Trail Gauntlet ─────────────────────────────────────────────────────────
-
-const TG = MG.trailGauntlet;
-
-export const TRAIL_GAUNTLET_POPUP: GamePopup = {
-  howToPlay: (s) =>
-    phrases(
-      `${TG.tiers[tierIn(s)].games} quick little games in a row: swat, catch, jump, duck, stop, mash, pick and dodge. A big word says what to do. **Miss one and you lose a life.** Finish with a life left. One hiker at a time.`,
-    ),
-  rules: () => rulesOf(line('Each game is a little quicker than the last.')),
-  controls: [{ action: 'PLAY', inputs: [...ARROWS, OR, ...key('SPACE'), OR, finger('Tap')] }],
-  chips: (s) => [
-    'ONE AT A TIME',
-    `${TG.tiers[tierIn(s)].lives} LI${TG.tiers[tierIn(s)].lives === 1 ? 'FE' : 'VES'}`,
-  ],
-  ifFail: [{ who: 'each', label: 'Out of lives:', value: 'fails' }],
-  bars: (s) => {
-    const sec = TG.tiers[tierIn(s)].sec;
-    return [
-      timeBar(
-        'sec',
-        'EACH GAME',
-        sec,
-        sec,
-        mostOver((t) => TG.tiers[t].sec),
-      ),
-    ];
-  },
-  options: () => [],
-};
-
 // ── Hiker Dice (49, section 5) ─────────────────────────────────────────────
 
 const HD = MG.hikerDice;

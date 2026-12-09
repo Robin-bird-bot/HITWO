@@ -66,14 +66,14 @@ describe('the four opportunities', () => {
   });
 });
 
-describe('the six challenges', () => {
+// Trail Gauntlet went (57-minigame-changes.md, section 11): five are left.
+describe('the five challenges', () => {
   const rows: [string, string, number, ChallengeDef['nodes'], BiomeId[] | undefined][] = [
     ['berry-patch', 'berryPatch', 1, ['forest', 'wildlife'], undefined],
     ['ember-watch', 'emberWatch', 2, ['mountain', 'forest'], ['lavaLands']],
     ['hailstorm', 'hailstorm', 1, ['mountain'], ['alpine', 'glacierFields']],
     ['corral', 'corral', 2, ['wildlife'], undefined],
     ['logjam', 'logjam', 1, ['river'], undefined],
-    ['trail-gauntlet', 'trailGauntlet', 3, 'any', undefined],
   ];
 
   it.each(rows)('%s: its game, From tier, nodes and biomes', (id, game, from, nodes, biomes) => {
@@ -94,7 +94,6 @@ describe('the six challenges', () => {
     expect(text('hailstorm')).toBe('If failed: lose 1–2 Energy.');
     expect(text('corral')).toBe('If the rope snaps: lose 1–2 Energy.');
     expect(text('logjam')).toBe('If failed: lose 1–2 Energy.');
-    expect(text('trail-gauntlet')).toMatch(/^If failed: lose \d(–\d)? Energy\.$/);
   });
 
   it('a hiker who fails Logjam loses Energy; one who passes doesn’t', () => {

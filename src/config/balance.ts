@@ -8692,22 +8692,6 @@ export const BALANCE = {
       } as Readonly<Record<MgTier, { sec: number; moves: readonly [number, number] }>>,
     },
 
-    /** Trail Gauntlet (9.10): quick little games in a row. */
-    trailGauntlet: {
-      tiers: {
-        1: { games: 5, lives: 3, sec: 4 },
-        2: { games: 5, lives: 3, sec: 3.7 },
-        3: { games: 6, lives: 2, sec: 3.4 },
-        4: { games: 6, lives: 2, sec: 3.1 },
-        5: { games: 7, lives: 1, sec: 2.8 },
-      } as Readonly<Record<MgTier, { games: number; lives: number; sec: number }>>,
-      /** Each game is this much quicker than the last. */
-      quicker: 0.95,
-      promptSec: 0.7,
-      resultSec: 0.6,
-      mash: { 1: 10, 2: 11, 3: 12, 4: 13, 5: 14 } as Readonly<Record<MgTier, number>>,
-    },
-
     /**
      * Hiker Dice (49-tutorial-gallery-and-rewards.md, section 5): Pig Dice for
      * prizes, an opportunity.

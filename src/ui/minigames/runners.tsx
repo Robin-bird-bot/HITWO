@@ -74,7 +74,6 @@ import { EmberWatch } from './emberWatch/EmberWatch';
 import { Hailstorm } from './hailstorm/Hailstorm';
 import { Corral } from './corral/Corral';
 import { Logjam } from './logjam/Logjam';
-import { TrailGauntlet } from './trailGauntlet/TrailGauntlet';
 import type { PuzzleRunProps } from './puzzleProps';
 import { RememberPath } from './rememberPath/RememberPath';
 import { Traildle } from './traildle/Traildle';
@@ -136,7 +135,6 @@ export const PUZZLES: Readonly<Record<string, ComponentType<PuzzleRunProps>>> = 
   hailstorm: Hailstorm,
   corral: Corral,
   logjam: Logjam,
-  trailGauntlet: TrailGauntlet,
   leafSearch: LeafSearch,
   pileJump: PileJump,
   leafRaker: LeafRaker,
@@ -386,10 +384,6 @@ function LogjamStill({ settings, hikers }: MinigamePreviewProps) {
   return <Logjam settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
 }
 
-function TrailGauntletStill({ settings, hikers }: MinigamePreviewProps) {
-  return <TrailGauntlet settings={settings} hikers={hikers} seed={1} onDone={noop} still />;
-}
-
 export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProps>>> = {
   traildle: TraildleStill,
   findObject: FindObjectStill,
@@ -441,7 +435,6 @@ export const PREVIEWS: Readonly<Record<string, ComponentType<MinigamePreviewProp
   hailstorm: HailstormStill,
   corral: CorralStill,
   logjam: LogjamStill,
-  trailGauntlet: TrailGauntletStill,
   leafSearch: LeafSearchStill,
   pileJump: PileJumpStill,
   leafRaker: LeafRakerStill,
