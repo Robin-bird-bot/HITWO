@@ -49,3 +49,48 @@
   font-size: 3.6px;
   pointer-events: none;
 }
+
+/* Tier V: the line under the board goes a little lower, under EMPTY CELLS. */
+.note[data-low] {
+  top: 188.5px;
+}
+
+/* What’s still wrong once every pair is joined (57, section 9.3), in the dark mistake red. */
+.wrong {
+  color: #7e2420;
+}
+
+/* Tier V: "EMPTY CELLS: 12", right under the board. */
+.empty {
+  position: absolute;
+  left: 160px;
+  top: 182px;
+  transform: translateX(-50%);
+  font-size: 3.6px;
+  pointer-events: none;
+}
+
+/* MAX and MIN tags' words. */
+.tag {
+  font-family: var(--font-pixel);
+  letter-spacing: 0.02em;
+}
+
+/* A ring or diamond a joined rope missed: it pulses (with a red edge that stays). */
+.pulse {
+  animation: pulse 0.9s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}

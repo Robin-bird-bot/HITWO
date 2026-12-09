@@ -1,15 +1,16 @@
 /**
- * Snagged Pack's demo bot (docs/design/30-quick-minigames.md, section 4): it
- * joins pairs with a simple solver (the shortest free path, the pair with the
- * fewest ways out first), slowly, and starts the wrong way now and then.
- * When no pair has a free path, it clears a rope and tries again.
+ * Snagged Pack's demo bot (docs/design/30-quick-minigames.md, section 4;
+ * Dec 8, 57-minigame-changes.md, section 9.4): it draws each pair's answer
+ * (so it meets the rings, diamonds, tags and filling every cell), the pair
+ * with the fewest ways out first, slowly, and starts the wrong way now and
+ * then. A rope in the way of an answer is cleared first.
  */
 import { BALANCE } from '../../config/balance';
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import { playing } from '../quick/turns';
-import { neighbors } from './boards';
-import { joined, ropeAt, socketAt, type SnaggedState } from './logic';
+import { neighbors, type Pair } from './boards';
+import { ropeAt, socketAt, type SnaggedState } from './logic';
 
 const BOT = BALANCE.minigames.snaggedPack.bot;
 
@@ -27,25 +28,13 @@ function open(s: SnaggedState, color: number, cell: number): boolean {
   return rope === null || rope === color;
 }
 
-/** The shortest free path from one socket of a color to the other, or null. */
-export function freePath(s: SnaggedState, color: number): number[] | null {
-  const p = s.board.pairs.find((x) => x.color === color);
-  if (!p) return null;
-  const from = new Map<number, number>([[p.a, -1]]);
-  const queue = [p.a];
-  while (queue.length) {
-    const c = queue.shift()!;
-    if (c === p.b) break;
-    for (const n of neighbors(s.size, c)) {
-      if (from.has(n) || !open(s, color, n)) continue;
-      from.set(n, c);
-      queue.push(n);
-    }
-  }
-  if (!from.has(p.b)) return null;
-  const path = [p.b];
-  while (path[0] !== p.a) path.unshift(from.get(path[0]!)!);
-  return path;
+/** Whether a color's rope is its answer already. */
+function onAnswer(s: SnaggedState, p: Pair): boolean {
+  const r = s.ropes[p.color];
+  if (!r || r.length !== p.path.length) return false;
+  return (
+    r.every((c, k) => c === p.path[k]) || r.every((c, k) => c === p.path[p.path.length - 1 - k])
+  );
 }
 
 export function snaggedPackBot(
@@ -73,26 +62,25 @@ export function snaggedPackBot(
     mem.next = time + BOT.thinkSec[0] + nextFloat(rng) * (BOT.thinkSec[1] - BOT.thinkSec[0]);
     return { kind: 'release' };
   }
-  // The next rope: the pair with the fewest ways out that has a free path.
-  const todo = s.board.pairs
-    .filter((p) => !joined(s, p.color))
+  // The next rope: a pair not yet on its answer, the one with the fewest ways out first.
+  const next = s.board.pairs
+    .filter((p) => !onAnswer(s, p))
     .map((p) => ({
       p,
-      path: freePath(s, p.color),
       ways: [p.a, p.b].flatMap((c) => neighbors(s.size, c)).filter((c) => open(s, p.color, c))
         .length,
     }))
-    .filter((x) => x.path)
-    .sort((x, y) => x.ways - y.ways || x.path!.length - y.path!.length);
-  const next = todo[0];
-  if (!next) {
-    // Stuck: clear a rope and think again.
-    const ropes = s.board.pairs.filter((p) => s.ropes[p.color]);
+    .sort((x, y) => x.ways - y.ways || x.p.path.length - y.p.path.length)[0];
+  if (!next) return null;
+  // Another rope in the way of its answer: clear it and think again.
+  const blocking = next.p.path
+    .map((c) => ropeAt(s, c))
+    .find((c) => c !== null && c !== next.p.color);
+  if (blocking !== undefined && blocking !== null) {
     mem.next = time + BOT.thinkSec[0];
-    const pick = ropes[Math.floor(nextFloat(rng) * ropes.length)];
-    return pick ? { kind: 'clear', color: pick.color } : null;
+    return { kind: 'clear', color: blocking };
   }
-  const cells = [...next.path!];
+  const cells = [...next.p.path];
   // Now and then it starts the wrong way, and backs up.
   const wrong = neighbors(s.size, cells[0]!).find(
     (c) => c !== cells[1] && open(s, next.p.color, c) && !socketAt(s, c),

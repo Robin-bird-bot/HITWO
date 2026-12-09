@@ -1784,7 +1784,7 @@ export const SNAGGED_PACK: MinigameInfo = {
   baseGame: 'Flow',
   category: 'puzzle',
   description:
-    'Drag each rope to the socket of its color. Ropes can’t cross. Each hiker untangles their own pack.',
+    'Drag each rope to the socket of its color. Ropes can’t cross. Each hiker untangles their own pack. Rings, diamonds and MAX and MIN tags from the tiers; at Tier V every cell needs a rope.',
   status: 'ready',
   lineUp: true,
   settings: [

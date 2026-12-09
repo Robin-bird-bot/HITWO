@@ -4,26 +4,40 @@
  * in the middle (square cells on a dark panel), pairs of colored sockets,
  * and the ropes drawn thick in their colors. PAIRS on the right ("PAIRS
  * 2/5"); the hiker's clock in the top bar.
+ *
+ * The harder rules (Dec 8, 57-minigame-changes.md, section 9; mock-up
+ * snagged-pack-rules.png): cream rings and colored diamonds on cells, MAX
+ * and MIN tags on both of a pair's sockets, and at Tier V the empty cells a
+ * shade darker with `EMPTY CELLS: n` under the board. A missed spot pulses
+ * and a MIN rope joined too short has a red tag; once every pair is joined,
+ * the line under the board says what's still wrong.
  */
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { g } from '../../../minigames/greens';
+import { MISTAKE_RED } from '../../../minigames/palette';
 import { prepNumber } from '../../../minigames/prepare';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { snaggedPackBot, type SnaggedMove } from '../../../minigames/snaggedPack/bot';
-import { xy } from '../../../minigames/snaggedPack/boards';
+import { xy, type Pair, type Spot } from '../../../minigames/snaggedPack/boards';
 import {
+  atMax,
   clearRope,
   dragTo,
+  emptyCells,
   grab,
   joinedCount,
   newSnaggedPack,
   pairOf,
+  problem,
+  pulsing,
   release,
   result,
   ropeAt,
   showHint,
   socketAt,
+  tagWrong,
   tick,
+  type SnagProblem,
   type SnaggedState,
 } from '../../../minigames/snaggedPack/logic';
 import { TIER_LABELS } from '../../../minigames/types';
@@ -53,6 +67,31 @@ const ROPES: readonly { color: string; name: string }[] = [
 ];
 const rope = (c: number) => ROPES[c % ROPES.length]!;
 
+/** The rings' and diamonds' cream, and the tags' (the mock-up's). */
+const CREAM = '#FFF4DC';
+/** A MAX rope that can't grow: its tag goes gold. */
+const GOLD = '#E9B44C';
+
+/** Player-facing words (56-game-text.md, Part E). */
+const WORDS = {
+  max: (n: number) => `MAX ${n}`,
+  min: (n: number) => `MIN ${n}`,
+  emptyCells: (n: number) => `EMPTY CELLS: ${n}`,
+  problem(p: SnagProblem): string {
+    switch (p.kind) {
+      case 'ring':
+        return 'A RING NEEDS A ROPE';
+      case 'diamond':
+        return `THE ${rope(p.color).name} ROPE MUST GO THROUGH ITS DIAMOND`;
+      case 'short':
+        return `THE ${rope(p.color).name} ROPE IS TOO SHORT`;
+      case 'empty':
+        // Claude's call: one cell reads as one.
+        return p.cells === 1 ? '1 CELL IS EMPTY' : `${p.cells} CELLS ARE EMPTY`;
+    }
+  },
+};
+
 /** The board: its panel, and the grid inside it. */
 const BOARD = { left: 84, top: 28, size: 152, pad: 4 };
 
@@ -79,6 +118,81 @@ function cellAt(s: SnaggedState, p: { x: number; y: number }): number | null {
 
 const line = (s: SnaggedState, cells: readonly number[]) =>
   cells.map((c) => `${cellBox(s, c).cx},${cellBox(s, c).cy}`).join(' ');
+
+/** A ring (a cream circle) or a diamond (its color, a cream heart); pulsing, a red edge too. */
+function SpotMark({ s, spot }: { s: SnaggedState; spot: Spot }) {
+  const b = cellBox(s, spot.cell);
+  const miss = pulsing(s, spot);
+  const cls = miss ? styles.pulse : undefined;
+  if (spot.color === null) {
+    const r = b.pitch * 0.17;
+    return (
+      <g className={cls} data-spot="ring" data-miss={miss || undefined}>
+        {miss && (
+          <circle
+            cx={b.cx}
+            cy={b.cy}
+            r={r * 1.6}
+            fill="none"
+            stroke={MISTAKE_RED}
+            strokeWidth={0.8}
+          />
+        )}
+        <circle cx={b.cx} cy={b.cy} r={r} fill="none" stroke={CREAM} strokeWidth={b.pitch * 0.07} />
+      </g>
+    );
+  }
+  const r = b.pitch * 0.24;
+  const diamond = (k: number) =>
+    `${b.cx},${b.cy - k} ${b.cx + k},${b.cy} ${b.cx},${b.cy + k} ${b.cx - k},${b.cy}`;
+  return (
+    <g className={cls} data-spot="diamond" data-miss={miss || undefined}>
+      <polygon points={diamond(r + b.pitch * 0.05)} fill={miss ? MISTAKE_RED : g(0)} />
+      <polygon points={diamond(r)} fill={rope(spot.color).color} />
+      <polygon points={diamond(r * 0.4)} fill={CREAM} />
+    </g>
+  );
+}
+
+/** A MAX or MIN tag by a socket: up and to the right (to the left on the right half). */
+function Tag({ s, pair, cell }: { s: SnaggedState; pair: Pair; cell: number }) {
+  const n = pair.max ?? pair.min;
+  if (n === undefined) return null;
+  const b = cellBox(s, cell);
+  const text = pair.max !== undefined ? WORDS.max(n) : WORDS.min(n);
+  const font = b.pitch * 0.24;
+  const w = (text.length * 0.62 + 0.9) * font;
+  const h = font * 1.45;
+  const right = xy(s.size, cell).x < s.size / 2;
+  const x = right ? b.cx + b.pitch * 0.12 : b.cx - b.pitch * 0.12 - w;
+  const y = b.cy - b.pitch * 0.5;
+  const wrong = tagWrong(s, pair.color);
+  const full = !wrong && pair.max !== undefined && s.drag === pair.color && atMax(s, pair.color);
+  return (
+    <g data-tag={pair.max !== undefined ? 'max' : 'min'} data-wrong={wrong || undefined}>
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={h * 0.25}
+        fill={wrong ? MISTAKE_RED : full ? GOLD : CREAM}
+        stroke={g(0)}
+        strokeWidth={0.6}
+      />
+      <text
+        x={x + w / 2}
+        y={y + h * 0.74}
+        className={styles.tag}
+        fontSize={font}
+        textAnchor="middle"
+        fill={wrong ? CREAM : g(1)}
+      >
+        {text}
+      </text>
+    </g>
+  );
+}
 
 export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
@@ -171,6 +285,10 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
   const cells = Array.from({ length: game.size * game.size }, (_, k) => k);
   const hint = game.hint ? pairOf(game, game.hint.color) : undefined;
   const thick = cellBox(game, 0).pitch * 0.32;
+  // Tier V: the empty cells a shade darker, and how many under the board.
+  const empty = (c: number) =>
+    game.fill && onTurn && ropeAt(game, c) === null && !socketAt(game, c);
+  const wrong = onTurn && !dragging ? problem(game) : null;
 
   return (
     <PixelScreen ref={sceneRef} measure={!still}>
@@ -203,7 +321,7 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
                 width={b.pitch - 2}
                 height={b.pitch - 2}
                 rx={1.5}
-                fill={g(7)}
+                fill={empty(c) ? g(6) : g(7)}
               />
             );
           })}
@@ -226,6 +344,9 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
                   strokeWidth={thick * 0.5}
                 />
               )}
+              {game.board.spots.map((spot) => (
+                <SpotMark key={spot.cell} s={game} spot={spot} />
+              ))}
               {game.board.pairs.flatMap((p) =>
                 [p.a, p.b].map((cell) => {
                   const b = cellBox(game, cell);
@@ -243,6 +364,9 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
                     </g>
                   );
                 }),
+              )}
+              {game.board.pairs.flatMap((p) =>
+                [p.a, p.b].map((cell) => <Tag key={cell} s={game} pair={p} cell={cell} />),
               )}
             </>
           )}
@@ -263,9 +387,21 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
           </button>
         )}
 
+        {game.fill && onTurn && (
+          <span className={`${ui.text} ${styles.empty}`}>{WORDS.emptyCells(emptyCells(game))}</span>
+        )}
         {dragging && (
-          <span className={`${ui.text} ${styles.note}`}>
+          <span className={`${ui.text} ${styles.note}`} data-low={game.fill || undefined}>
             DRAGGING {dragging.name}: NO CROSSING OTHER ROPES
+          </span>
+        )}
+        {wrong && (
+          <span
+            className={`${ui.text} ${styles.note} ${styles.wrong}`}
+            data-low={game.fill || undefined}
+            role="status"
+          >
+            {WORDS.problem(wrong)}
           </span>
         )}
         {!onTurn && !game.over && who && (

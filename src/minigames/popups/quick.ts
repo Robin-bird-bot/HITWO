@@ -7,7 +7,7 @@
 import { BALANCE } from '../../config/balance';
 import { category, FOOD, item, prepNumber } from '../prepare';
 import { signsFor } from '../incomingBike/logic';
-import type { MinigameSettings } from '../types';
+import { TIER_LABELS, TIERS, type MinigameSettings, type Tier } from '../types';
 import {
   bandages,
   countBar,
@@ -325,13 +325,48 @@ export const FALLEN_BRANCH_POPUP: GamePopup = {
 // ── Snagged Pack ───────────────────────────────────────────────────────────
 
 const SNP = MG.snaggedPack;
+type SnaggedTier = (typeof SNP.tiers)[Tier];
+
+/** A rule's tag: from the first tier that has it ("TIER II AND UP"), or the one tier ("TIER V"). */
+const snagTag = (has: (t: SnaggedTier) => boolean): string | undefined => {
+  const at = TIERS.filter((t) => has(SNP.tiers[t]));
+  const first = at[0];
+  if (first === undefined || first === 1) return undefined;
+  return at.length === 1 && first === 5 ? `TIER ${TIER_LABELS[first]}` : fromTier(first);
+};
 
 export const SNAGGED_PACK_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
       'Your pack is snagged! Drag each rope to the socket of the same color. **Ropes can’t cross.** Each hiker untangles their own pack.',
     ),
-  rules: () => [],
+  // The harder rules (57-minigame-changes.md, section 9), each while the tier has it.
+  rules: (s) => {
+    const t = SNP.tiers[tierIn(s)];
+    return rulesOf(
+      t.rings > 0 && line('A ring needs a rope through it, any color.'),
+      t.diamonds > 0 &&
+        line(
+          'A diamond needs its own color’s rope through it.',
+          snagTag((x) => x.diamonds > 0),
+        ),
+      t.max > 0 &&
+        line(
+          'MAX: that rope can’t be longer than that.',
+          snagTag((x) => x.max > 0),
+        ),
+      t.min > 0 &&
+        line(
+          'MIN: that rope must be at least that long.',
+          snagTag((x) => x.min > 0),
+        ),
+      t.fill &&
+        line(
+          'Every cell needs a rope.',
+          snagTag((x) => x.fill),
+        ),
+    );
+  },
   controls: [
     { action: 'DRAG', inputs: [mouse('Drag'), OR, finger('Drag')] },
     { action: 'CLEAR', inputs: [mouse('Click a rope'), OR, finger('Tap a rope')] },

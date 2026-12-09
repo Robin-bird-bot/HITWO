@@ -7235,16 +7235,38 @@ export const BALANCE = {
      *   CHARM's hint shows a rope's path this long.
      * - The demo bot thinks this long before each rope (from–to), draws a
      *   cell this fast, and starts the wrong way this often.
-     * TODO(wyatt): [5×5–8×8], [4–8] pairs, [35–55 s], [3] cells, [+8 s], [1.5 s].
+     * - Harder rules (Dec 8, 57-minigame-changes.md, section 9), by tier:
+     *   `rings`, marked spots (some rope, any color, through each);
+     *   `diamonds`, colored spots (that color's rope through each); `max`
+     *   and `min`, pairs with a MAX or MIN length tag; and `fill`, every
+     *   cell needs a rope. Each is placed from the answer, so the answer
+     *   always meets them.
+     * TODO(wyatt): [5×5–8×8], [4–8] pairs, [3] cells, [+8 s], [1.5 s].
+     * TODO(wyatt): clocks [40, 50, 60, 70, 80] s (were 35–55); rings [2, 2, 2, 2, –];
+     * diamonds [–, 2, 2, 2, 2]; MAX [–, –, 1, 1, 1]; MIN [–, –, –, 1, 1]; fill at Tier V.
      */
     snaggedPack: {
       tiers: {
-        1: { size: 5, pairs: 4, clockSec: 35 },
-        2: { size: 6, pairs: 5, clockSec: 40 },
-        3: { size: 7, pairs: 6, clockSec: 45 },
-        4: { size: 7, pairs: 7, clockSec: 50 },
-        5: { size: 8, pairs: 8, clockSec: 55 },
-      } as Readonly<Record<MgTier, { size: number; pairs: number; clockSec: number }>>,
+        1: { size: 5, pairs: 4, clockSec: 40, rings: 2, diamonds: 0, max: 0, min: 0, fill: false },
+        2: { size: 6, pairs: 5, clockSec: 50, rings: 2, diamonds: 2, max: 0, min: 0, fill: false },
+        3: { size: 7, pairs: 6, clockSec: 60, rings: 2, diamonds: 2, max: 1, min: 0, fill: false },
+        4: { size: 7, pairs: 7, clockSec: 70, rings: 2, diamonds: 2, max: 1, min: 1, fill: false },
+        5: { size: 8, pairs: 8, clockSec: 80, rings: 0, diamonds: 2, max: 1, min: 1, fill: true },
+      } as Readonly<
+        Record<
+          MgTier,
+          {
+            size: number;
+            pairs: number;
+            clockSec: number;
+            rings: number;
+            diamonds: number;
+            max: number;
+            min: number;
+            fill: boolean;
+          }
+        >
+      >,
       shortest: 3,
       reshapes: 12,
       foodSec: 8,
