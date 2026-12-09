@@ -264,20 +264,22 @@ export function crafts(
 ): [TrailStep, TrailStep, TrailStep] {
   const QL = B.qualityLimit;
   const limit = (q: number) => (q >= 5 ? 'any Quality' : `Quality ${q} or less`);
-  // An upgrade is written out (42-phase-12e.md, section 11): the tier below at its top level, then the new one.
+  // An upgrade is written out (42-phase-12e.md, section 11): the tier below at the level the
+  // hiker has learned it (58, section 11), then the new one.
   const one = (tier: number, roman: string, name: string, upgrades?: string): TrailStep => {
-    const below =
-      tier > 1 ? `${who} can craft Tier ${ROMAN[tier]} ${what} at any Quality, and ` : '';
-    const words = (q: number) =>
-      below
-        ? `${below}Tier ${roman} ${what} at ${limit(q)}.`
+    const words = (q: number): Words =>
+      upgrades
+        ? (lv) =>
+            `${who} can craft Tier ${ROMAN[tier]} ${what} at ${limit(at(QL, lv(upgrades)))}, and Tier ${roman} ${what} at ${limit(q)}.`
         : `${who} can craft Tier ${roman} ${what} at ${limit(q)}.`;
+    // The new tier's part, so a highlight never lands on the tier below's same words.
+    const mark = (q: number) => (upgrades ? `Tier ${roman} ${what} at ${limit(q)}` : limit(q));
     return at3(tier as 1 | 2 | 3, name, {
       step: upgrades ? 'upgrade' : 'new',
       kind: 'passive',
-      ...(upgrades ? { upgrades, changed: [`Tier ${roman} ${what} at ${limit(QL[0]!)}`] } : {}),
+      ...(upgrades ? { upgrades, changed: [mark(QL[0]!)] } : {}),
       text: words(QL[0]!),
-      levels: [lv(words(QL[1]!), limit(QL[1]!)), lv(words(QL[2]!), limit(QL[2]!))],
+      levels: [lv(words(QL[1]!), mark(QL[1]!)), lv(words(QL[2]!), mark(QL[2]!))],
     });
   };
   const a = one(1, 'II', names[0]);

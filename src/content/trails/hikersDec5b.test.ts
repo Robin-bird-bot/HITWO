@@ -30,7 +30,16 @@ import TEXT from '../../../docs/design/48-game-text.md?raw';
 import { CARDS, CHALLENGES } from '../challenges';
 import { ROSTER_BY_ID } from '../roster';
 import { NOSE_FOR_TROUBLE, noseForTrouble } from './noseForTrouble';
-import { atLevel, HIKER_TREES, levelCount, stepLevelOf, STEPS } from './trees';
+import {
+  atLevel,
+  HIKER_TREES,
+  LEVEL_ONE,
+  levelCount,
+  stepLevelOf,
+  STEPS,
+  type LevelOf,
+  type Tree,
+} from './trees';
 
 const B = BALANCE.trails;
 const GROUP = ['melissa', 'jackson', 'noseworkEllie', 'agilityFinn'] as const;
@@ -86,6 +95,25 @@ function played(s: GameState, tileId: string, shownTier: number, kind = 'challen
   } as OpenChallenge;
 }
 
+/**
+ * A path's steps with their words read at every level (58, section 11: words
+ * built from the learned levels are functions, so two copies compare by what
+ * they say), with every other step at Level 1 and then at its top.
+ */
+const TOP: LevelOf = (id) => levelCount(STEPS.get(id)!.step);
+const read = (t: Tree) =>
+  t.steps.map((x) => ({
+    id: x.id,
+    name: x.name,
+    tier: x.tier,
+    step: x.step,
+    kind: x.kind,
+    upgrades: x.upgrades,
+    words: [LEVEL_ONE, TOP].map((lvOf) =>
+      Array.from({ length: levelCount(x) }, (_, i) => atLevel(x, i + 1, lvOf)),
+    ),
+  }));
+
 // ── The paths ───────────────────────────────────────────────────────────────
 
 describe('group B: the paths', () => {
@@ -106,7 +134,9 @@ describe('group B: the paths', () => {
       if (id === 'noseworkEllie-scout-t1') {
         // Duke's path and steps, its words naming her (52, section 9).
         const path = trees.trees[2]!;
-        expect(path).toEqual(noseForTrouble('Ellie'));
+        const own = noseForTrouble('Ellie');
+        expect([path.id, path.cls, path.name]).toEqual([own.id, own.cls, own.name]);
+        expect(read(path)).toEqual(read(own));
         expect([path.id, path.cls, path.name]).toEqual([
           NOSE_FOR_TROUBLE.id,
           NOSE_FOR_TROUBLE.cls,

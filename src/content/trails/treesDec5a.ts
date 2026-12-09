@@ -4,10 +4,23 @@
  * Their steps' effects are in effectsDec5a.ts, their numbers in BALANCE.trails.
  *
  * As in trees.ts, an upgrade's text starts with the words of the step it
- * upgrades (at that step's last level) and adds its own, so the trait the
- * hiker holds says everything it does.
+ * upgrades (at the level the hiker has learned it: 58-hikers-unlocks-and-
+ * crafters.md, section 11) and adds its own, so the trait the hiker holds
+ * says everything it does.
  */
-import { at, B, lv, lvt, pct, step, tree, type HikerTrees, type TrailStep } from './treeKit';
+import {
+  at,
+  B,
+  fromLevel,
+  lv,
+  lvt,
+  pct,
+  step,
+  tree,
+  type HikerTrees,
+  type LevelOf,
+  type TrailStep,
+} from './treeKit';
 
 const s = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -18,17 +31,26 @@ const kaiSupport = step('kai-support');
 const kaiPacker = step('kai-packer');
 const kaiController = step('kai-controller');
 
+// The steps an upgrade's words read the learned level of (58, section 11).
+const HYPER = 'kai-support-t1';
+const HYPER_II = 'kai-support-t2';
+const CARRIER = 'kai-packer-t1';
+const CARRIER_II = 'kai-packer-t2';
+const COMMANDER = 'kai-controller-t1';
+const COMMANDER_II = 'kai-controller-t2';
+
 const hyperText = (l: number) =>
   `Once a phase, for ${at(K.hyper.appetite, l)} Appetite, a hiker on Kai’s tile is Energized for a day.`;
-const HYPER_TOP = hyperText(K.hyper.appetite.length);
 const hyperII = (l: number) => `They get ${at(K.hyper.stacksII, l)} stacks of Energized.`;
-const HYPER_II_TOP = `${HYPER_TOP} ${hyperII(K.hyper.stacksII.length)}`;
+/** Hyper II at its level l, with Hyper at the hiker's level. */
+const hyperIIText = (l: number) => (lv: LevelOf) => `${hyperText(lv(HYPER))} ${hyperII(l)}`;
 
 const carrierText = (l: number) =>
   `Kai can carry ${s(at(K.carrierDog.resources, l), 'more resource')}.`;
-const carrierII = (l: number) =>
-  `Kai can carry ${s(at(K.carrierDog.resources, K.carrierDog.resources.length), 'more resource')} and ${s(at(K.carrierDog.itemsII, l), 'more item')}.`;
-const CARRIER_II_TOP = carrierII(K.carrierDog.itemsII.length);
+/** Carrier Dog II at its level l, with Carrier Dog at level `r`. */
+const carrierII = (r: number, l: number) =>
+  `Kai can carry ${s(at(K.carrierDog.resources, r), 'more resource')} and ${s(at(K.carrierDog.itemsII, l), 'more item')}.`;
+const carrierIIText = (l: number) => fromLevel(CARRIER, (r) => carrierII(r, l));
 const CARRIER_III = [
   '',
   'Challenges and night events can’t take Kai’s items or resources (he can still spend them).',
@@ -44,8 +66,7 @@ const commanderCost = (l: number) =>
       : 'the same';
 const commanderCore = (l: number) =>
   `Kai moves Grandpa Sherman or Pearl. It costs Kai ${commanderCost(l)}, and they pay their usual cost too. It doesn’t use their turn.`;
-const COMMANDER_TOP = commanderCore(K.commander.freeAt);
-const COMMANDER_II = [
+const COMMANDER_II_WORDS = [
   '',
   'Commander costs them nothing.',
   'Commander costs them nothing and works on every hiker.',
@@ -55,6 +76,14 @@ const commanderIII = (l: number) =>
   at(K.commander.everyPhasesIII, l) > 1
     ? `Commander can be used once every ${at(K.commander.everyPhasesIII, l)} phases.`
     : 'Commander can be used once a phase.';
+/** Commander II's own part at a level. */
+const commanderTwo = (l: number) => COMMANDER_II_WORDS[Math.min(l, COMMANDER_II_WORDS.length - 1)]!;
+/** Commander II at its level l, with Commander at the hiker's level. */
+const commanderII = (l: number) =>
+  fromLevel(COMMANDER, (c) => `Once a day, ${commanderCore(c)} ${commanderTwo(l)}`);
+/** Commander III at its level l, with Commander and Commander II at the hiker's levels. */
+const commanderIIIText = (l: number) => (lv: LevelOf) =>
+  `${commanderCore(lv(COMMANDER))} ${commanderTwo(lv(COMMANDER_II))} ${commanderIII(l)}`;
 
 const KAI: HikerTrees = {
   hikerId: 'kai',
@@ -74,16 +103,16 @@ const KAI: HikerTrees = {
         kind: 'usable',
         upgrades: 'kai-support-t1',
         uses: '1 per phase',
-        text: `${HYPER_TOP} ${hyperII(1)}`,
+        text: hyperIIText(1),
         changed: [`${at(K.hyper.stacksII, 1)} stacks`],
-        levels: [lv(`${HYPER_TOP} ${hyperII(2)}`, `${at(K.hyper.stacksII, 2)} stacks`)],
+        levels: [lv(hyperIIText(2), `${at(K.hyper.stacksII, 2)} stacks`)],
       }),
       kaiSupport(3, 'Hyper III', {
         step: 'upgrade',
         kind: 'usable',
         upgrades: 'kai-support-t2',
         uses: '1 per phase',
-        text: `${HYPER_II_TOP} They get another turn as well.`,
+        text: (lv) => `${hyperIIText(lv(HYPER_II))(lv)} They get another turn as well.`,
         changed: ['another turn'],
       }),
     ]),
@@ -98,17 +127,22 @@ const KAI: HikerTrees = {
         step: 'upgrade',
         kind: 'passive',
         upgrades: 'kai-packer-t1',
-        text: carrierII(1),
+        text: carrierIIText(1),
         changed: [s(at(K.carrierDog.itemsII, 1), 'more item')],
-        levels: [lv(carrierII(2), s(at(K.carrierDog.itemsII, 2), 'more item'))],
+        levels: [lv(carrierIIText(2), s(at(K.carrierDog.itemsII, 2), 'more item'))],
       }),
       kaiPacker(3, 'Carrier Dog III', {
         step: 'upgrade',
         kind: 'passive',
         upgrades: 'kai-packer-t2',
-        text: `${CARRIER_II_TOP} ${CARRIER_III[1]!}`,
+        text: (lv) => `${carrierIIText(lv(CARRIER_II))(lv)} ${CARRIER_III[1]!}`,
         changed: ['can’t take Kai’s items or resources'],
-        levels: [lv(`${CARRIER_II_TOP} ${CARRIER_III[2]!}`, 'bites or durability')],
+        levels: [
+          lv(
+            (lv) => `${carrierIIText(lv(CARRIER_II))(lv)} ${CARRIER_III[2]!}`,
+            'bites or durability',
+          ),
+        ],
       }),
     ]),
     tree('kai-controller', 'controller', [
@@ -124,20 +158,17 @@ const KAI: HikerTrees = {
         kind: 'usable',
         upgrades: 'kai-controller-t1',
         uses: '1 per day',
-        text: `Once a day, ${COMMANDER_TOP} ${COMMANDER_II[1]!}`,
+        text: commanderII(1),
         changed: ['costs them nothing'],
-        levels: [
-          lv(`Once a day, ${COMMANDER_TOP} ${COMMANDER_II[2]!}`, 'works on every hiker'),
-          lv(`Once a day, ${COMMANDER_TOP} ${COMMANDER_II[3]!}`, 'Motivated'),
-        ],
+        levels: [lv(commanderII(2), 'works on every hiker'), lv(commanderII(3), 'Motivated')],
       }),
       kaiController(3, 'Commander III', {
         step: 'upgrade',
         kind: 'usable',
         upgrades: 'kai-controller-t2',
-        text: `${COMMANDER_TOP} ${COMMANDER_II[3]!} ${commanderIII(1)}`,
+        text: commanderIIIText(1),
         changed: [`once every ${at(K.commander.everyPhasesIII, 1)} phases`],
-        levels: [lv(`${COMMANDER_TOP} ${COMMANDER_II[3]!} ${commanderIII(2)}`, 'once a phase')],
+        levels: [lv(commanderIIIText(2), 'once a phase')],
       }),
     ]),
   ],
@@ -149,15 +180,19 @@ const G = B.bossGracie;
 const bossStep = step('bossgracie-boss');
 const gracieStep = step('bossgracie-gracie');
 
+const BOSS = 'bossgracie-boss-t1';
+const BOSS_II = 'bossgracie-boss-t2';
+const GRACIE = 'bossgracie-gracie-t1';
+const GRACIE_II = 'bossgracie-gracie-t2';
+
 const bossOn = (energy: number, l: number) =>
   energy
     ? `Scavenging costs ${energy} more Energy and shows ${s(at(G.bossMode.cards, l), 'more card')}.`
     : `Scavenging shows ${s(at(G.bossMode.cards, l), 'more card')}.`;
-const BOSS_CARDS_TOP = G.bossMode.cards.length;
 const bossOff = (l: number) =>
   `A ${pct(at(G.bossModeII.freeChance, l))} chance scavenging costs no Energy.`;
-const BOSS_II_TOP = G.bossModeII.energy.length;
-const bossOnII = (l: number) => bossOn(at(G.bossModeII.energy, l), BOSS_CARDS_TOP);
+/** Boss Mode II, on, at its level l, with Boss Mode's cards at the hiker's level. */
+const bossOnII = (l: number) => fromLevel(BOSS, (b) => bossOn(at(G.bossModeII.energy, l), b));
 const bossFlips = (l: number) => `${s(at(G.bossModeIII.flips, l), 'more flip')} when crafting.`;
 
 const gracieOn = (l: number) => {
@@ -166,7 +201,8 @@ const gracieOn = (l: number) => {
   const chance = cheaper ? ` (a ${pct(cheaper)} chance it costs ${cost - 1})` : '';
   return `Scavenging costs ${cost} Appetite${chance} and you keep ${s(G.gracieMode.keep, 'more card')}.`;
 };
-const GRACIE_TOP = gracieOn(G.gracieMode.appetite.length);
+/** Gracie Mode, on, at the hiker's level of it. */
+const gracieOnNow = fromLevel(GRACIE, gracieOn);
 const GRACIE_OFF_II = [
   '',
   'Wild cards are likelier.',
@@ -174,6 +210,11 @@ const GRACIE_OFF_II = [
   'Wild cards are even likelier, and Choice cards are likelier.',
   'Wild cards and Choice cards are even likelier.',
 ];
+/** Gracie Mode II, off, at the hiker's level of it. */
+const gracieOffNow = fromLevel(
+  GRACIE_II,
+  (l) => GRACIE_OFF_II[Math.min(l, GRACIE_OFF_II.length - 1)]!,
+);
 const GRACIE_ON_III = [
   '',
   'Item cards are likelier.',
@@ -222,13 +263,13 @@ const BOSS_GRACIE: HikerTrees = {
         step: 'upgrade',
         kind: 'toggle',
         upgrades: 'bossgracie-boss-t2',
-        on: `${bossOnII(BOSS_II_TOP)} ${bossFlips(1)}`,
-        off: bossOff(BOSS_II_TOP),
+        on: (lv) => `${bossOnII(lv(BOSS_II))(lv)} ${bossFlips(1)}`,
+        off: fromLevel(BOSS_II, bossOff),
         changed: [bossFlips(1)],
         levels: [2, 3].map((l) =>
           lvt(
-            `${bossOnII(BOSS_II_TOP)} ${bossFlips(l)}`,
-            bossOff(BOSS_II_TOP),
+            (lv) => `${bossOnII(lv(BOSS_II))(lv)} ${bossFlips(l)}`,
+            fromLevel(BOSS_II, bossOff),
             s(at(G.bossModeIII.flips, l), 'more flip'),
           ),
         ),
@@ -256,25 +297,30 @@ const BOSS_GRACIE: HikerTrees = {
         step: 'upgrade',
         kind: 'toggle',
         upgrades: 'bossgracie-gracie-t1',
-        on: GRACIE_TOP,
+        on: gracieOnNow,
         off: GRACIE_OFF_II[1]!,
         changed: [GRACIE_OFF_II[1]!],
         levels: [
-          lvt(GRACIE_TOP, GRACIE_OFF_II[2]!, 'even likelier'),
-          lvt(GRACIE_TOP, GRACIE_OFF_II[3]!, 'Choice cards are likelier'),
-          lvt(GRACIE_TOP, GRACIE_OFF_II[4]!, 'Choice cards are even likelier'),
+          lvt(gracieOnNow, GRACIE_OFF_II[2]!, 'even likelier'),
+          lvt(gracieOnNow, GRACIE_OFF_II[3]!, 'Choice cards are likelier'),
+          lvt(gracieOnNow, GRACIE_OFF_II[4]!, 'Choice cards are even likelier'),
         ],
       }),
       gracieStep(3, 'Gracie Mode III', {
         step: 'upgrade',
         kind: 'toggle',
         upgrades: 'bossgracie-gracie-t2',
-        on: `${GRACIE_TOP} ${GRACIE_ON_III[1]!}`,
-        off: GRACIE_OFF_II[4]!,
+        on: (lv) => `${gracieOnNow(lv)} ${GRACIE_ON_III[1]!}`,
+        off: gracieOffNow,
         changed: [GRACIE_ON_III[1]!],
         levels: [
-          lvt(`${GRACIE_TOP} ${GRACIE_ON_III[2]!}`, GRACIE_OFF_II[4]!, 'Choice item cards'),
-          lvt(`${GRACIE_TOP} ${GRACIE_ON_III[3]!}`, GRACIE_OFF_II[4]!, 'even likelier'),
+          lvt((lv) => `${gracieOnNow(lv)} ${GRACIE_ON_III[2]!}`, gracieOffNow, 'Choice item cards'),
+          // Its own part: Gracie Mode II's off words can say "even likelier" too.
+          lvt(
+            (lv) => `${gracieOnNow(lv)} ${GRACIE_ON_III[3]!}`,
+            gracieOffNow,
+            'Choice item cards even likelier',
+          ),
         ],
       }),
     ]),
@@ -294,16 +340,22 @@ const bossCatText = (l: number) => {
     more ? `, with a ${pct(more)} chance of 1 more` : ''
   }.`;
 };
-const BOSS_CAT_TOP = bossCatText(L.bossCat.energy.length);
-const BOSS_CAT_II = `${BOSS_CAT_TOP} The hikers she brings gain it too.`;
+const BOSS_CAT = 'loki-leader-t1';
+/** Boss Cat II, with Boss Cat at the hiker's level. */
+const bossCatII = fromLevel(
+  BOSS_CAT,
+  (l) => `${bossCatText(l)} The hikers she brings gain it too.`,
+);
 
 const WEATHER_WORDS = [
   'Energized in Rain.',
   'Energized in Rain, and in Snow too.',
   'Energized in any weather.',
 ];
-const THUNDER_TOP = WEATHER_WORDS[WEATHER_WORDS.length - 1]!;
-const thunderII = (l: number) => {
+const THUNDER = 'loki-naturalist-t1';
+const THUNDER_II = 'loki-naturalist-t2';
+/** Thunder God II at its level l, with Thunder God's weather at level `w`. */
+const thunderII = (l: number, w: number) => {
   const luck = at(L.thunderGod.luckII, l);
   const parts = [
     `${L.thunderGod.stacksII} stacks`,
@@ -312,9 +364,12 @@ const thunderII = (l: number) => {
   ];
   const list =
     parts.length > 1 ? `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)!}` : parts[0]!;
-  return `${THUNDER_TOP.slice(0, -1)}: ${list}.`;
+  const weather = WEATHER_WORDS[Math.min(w, WEATHER_WORDS.length) - 1]!;
+  return `${weather.slice(0, -1)}: ${list}.`;
 };
-const THUNDER_II_TOP = thunderII(L.thunderGod.luckII.length);
+const thunderIIText = (l: number) => fromLevel(THUNDER, (w) => thunderII(l, w));
+/** Thunder God III's words before its own part: Thunder God II at the hiker's levels. */
+const thunderIIBelow = (lv: LevelOf) => thunderII(lv(THUNDER_II), lv(THUNDER));
 const THUNDER_III = [
   '',
   'Every hiker on her tile gets it.',
@@ -324,13 +379,19 @@ const THUNDER_III = [
 
 const garfieldText = (l: number) =>
   `A ${pct(at(L.garfield.chance, l))} chance of +${L.garfield.appetite} Appetite from food.`;
-const GARFIELD_TOP = garfieldText(L.garfield.chance.length);
-const GARFIELD_II = [
+const GARFIELD = 'loki-hardy-t1';
+const GARFIELD_II = 'loki-hardy-t2';
+const GARFIELD_II_WORDS = [
   '',
   `+${L.garfield.moraleII} Morale from food.`,
   `+${L.garfield.moraleII} Morale from food, and +${L.garfield.luckII} Luck while at max Morale.`,
 ];
-const GARFIELD_II_TOP = `${GARFIELD_TOP} ${GARFIELD_II[2]!}`;
+/** Garfield II at its level l, with Garfield at the hiker's level. */
+const garfieldII = (l: number) =>
+  fromLevel(GARFIELD, (g) => `${garfieldText(g)} ${GARFIELD_II_WORDS[l]!}`);
+/** Garfield III's words before its own part: Garfield II at the hiker's levels. */
+const garfieldIIBelow = (lv: LevelOf) =>
+  garfieldII(Math.min(lv(GARFIELD_II), GARFIELD_II_WORDS.length - 1))(lv);
 const garfieldIII = (l: number) =>
   `A food’s last bite gives ${at(L.garfield.lastBiteIII, l)} more Appetite.`;
 
@@ -357,15 +418,15 @@ const LOKI: HikerTrees = {
         step: 'upgrade',
         kind: 'passive',
         upgrades: 'loki-leader-t1',
-        text: BOSS_CAT_II,
+        text: bossCatII,
         changed: ['The hikers she brings gain it too.'],
       }),
       lokiLeader(3, 'Boss Cat III', {
         step: 'upgrade',
         kind: 'toggle',
         upgrades: 'loki-leader-t2',
-        on: BOSS_CAT_II,
-        off: `${BOSS_CAT_II} Boss Cat’s Energy is Appetite instead.`,
+        on: bossCatII,
+        off: (lv) => `${bossCatII(lv)} Boss Cat’s Energy is Appetite instead.`,
         changed: ['Boss Cat’s Energy is Appetite instead.'],
       }),
     ]),
@@ -380,23 +441,23 @@ const LOKI: HikerTrees = {
         step: 'upgrade',
         kind: 'passive',
         upgrades: 'loki-naturalist-t1',
-        text: thunderII(1),
+        text: thunderIIText(1),
         changed: [`${L.thunderGod.stacksII} stacks`],
         levels: [
-          lv(thunderII(2), `+${at(L.thunderGod.luckII, 2)} Luck`),
-          lv(thunderII(3), 'Motivated the first day'),
-          lv(thunderII(4), `+${at(L.thunderGod.luckII, 4)} Luck`),
+          lv(thunderIIText(2), `+${at(L.thunderGod.luckII, 2)} Luck`),
+          lv(thunderIIText(3), 'Motivated the first day'),
+          lv(thunderIIText(4), `+${at(L.thunderGod.luckII, 4)} Luck`),
         ],
       }),
       lokiNaturalist(3, 'Thunder God III', {
         step: 'upgrade',
         kind: 'passive',
         upgrades: 'loki-naturalist-t2',
-        text: `${THUNDER_II_TOP} ${THUNDER_III[1]!}`,
+        text: (lv) => `${thunderIIBelow(lv)} ${THUNDER_III[1]!}`,
         changed: ['on her tile'],
         levels: [
-          lv(`${THUNDER_II_TOP} ${THUNDER_III[2]!}`, 'within 1 tile'),
-          lv(`${THUNDER_II_TOP} ${THUNDER_III[3]!}`, 'everywhere'),
+          lv((lv) => `${thunderIIBelow(lv)} ${THUNDER_III[2]!}`, 'within 1 tile'),
+          lv((lv) => `${thunderIIBelow(lv)} ${THUNDER_III[3]!}`, 'everywhere'),
         ],
       }),
     ]),
@@ -411,19 +472,19 @@ const LOKI: HikerTrees = {
         step: 'upgrade',
         kind: 'passive',
         upgrades: 'loki-hardy-t1',
-        text: `${GARFIELD_TOP} ${GARFIELD_II[1]!}`,
+        text: garfieldII(1),
         changed: [`+${L.garfield.moraleII} Morale`],
-        levels: [lv(GARFIELD_II_TOP, `+${L.garfield.luckII} Luck while at max Morale`)],
+        levels: [lv(garfieldII(2), `+${L.garfield.luckII} Luck while at max Morale`)],
       }),
       lokiHardy(3, 'Garfield III', {
         step: 'upgrade',
         kind: 'passive',
         upgrades: 'loki-hardy-t2',
-        text: `${GARFIELD_II_TOP} ${garfieldIII(1)}`,
+        text: (lv) => `${garfieldIIBelow(lv)} ${garfieldIII(1)}`,
         changed: [`${at(L.garfield.lastBiteIII, 1)} more Appetite`],
         levels: [
           lv(
-            `${GARFIELD_II_TOP} ${garfieldIII(2)}`,
+            (lv) => `${garfieldIIBelow(lv)} ${garfieldIII(2)}`,
             `${at(L.garfield.lastBiteIII, 2)} more Appetite`,
           ),
         ],

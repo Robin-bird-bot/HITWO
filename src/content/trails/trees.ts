@@ -15,6 +15,7 @@ import {
   at,
   B,
   crafts,
+  fromLevel,
   lv,
   lvt,
   pct,
@@ -22,6 +23,7 @@ import {
   step,
   tree,
   type HikerTrees,
+  type LevelOf,
   type TrailStep,
   type Tree,
 } from './treeKit';
@@ -86,6 +88,54 @@ const catieHardy = step('catie-hardy');
 const catieCrafter = step('catie-crafter');
 const catieEntertainer = step('catie-entertainer');
 
+/**
+ * The steps whose learned level an upgrade's words read (58-hikers-unlocks-and-crafters.md,
+ * section 11): an upgrade says what the hiker has, not the step below at its top level.
+ */
+const LEASH = 'finn-leader-t1';
+const LEASH_II = 'finn-leader-t2';
+const WHATCHA = 'finn-follower-t1';
+const GARBAGE = 'ellie-chef-t1';
+const GARBAGE_II = 'ellie-chef-t2';
+const FURRAGER = 'ellie-scavenger-t1';
+const SINGER = 'ellie-entertainer-t1';
+const MBA = 'mom-merchant-t1';
+const MBA_II = 'mom-merchant-t2';
+const PLAN = 'mom-packer-t1';
+const PLAN_II = 'mom-packer-t2';
+const EFFICIENT = 'gdog-crafter-t1';
+const EFFICIENT_II = 'gdog-crafter-t2';
+const LEAD = 'wink-leader-t1';
+const RAIN = 'wyatt-naturalist-t1';
+const RAIN_II = 'wyatt-naturalist-t2';
+const RULE_CHANGER = 'wyatt-daredevil-t1';
+const ALPHA = 'cody-leader-t1';
+const ALPHA_II = 'cody-leader-t2';
+const WATER = 'cody-naturalist-t1';
+const TANK = 'sherman-leader-t1';
+const TRESPASS = 'sherman-trekker-t1';
+const TRESPASS_II = 'sherman-trekker-t2';
+const NAPPER = 'sherman-hardy-t1';
+const NAPPER_II = 'sherman-hardy-t2';
+const WANDERER = 'pearl-trekker-t1';
+const PIRATE = 'pearl-scavenger-t1';
+const PHARAOH = 'pearl-entertainer-t1';
+const BEGGAR = 'scarlet-hardy-t1';
+const RED_PACK = 'scarlet-follower-t1';
+const RED_PACK_II = 'scarlet-follower-t2';
+const DELICATE = 'duke-naturalist-t1';
+const DELICATE_II = 'duke-naturalist-t2';
+const MIDDLE_RED = 'duke-packer-t1';
+const MIDDLE_RED_II = 'duke-packer-t2';
+const CHAOS = 'brutus-crafter-t1';
+const CHAOS_II = 'brutus-crafter-t2';
+const LOST = 'brutus-scavenger-t1';
+const LOST_II = 'brutus-scavenger-t2';
+const CONFUSED = 'brutus-jack-t1';
+const CONFUSED_II = 'brutus-jack-t2';
+const FLUFF_ID = 'sinjon-hardy-t1';
+const WINE = 'anni-crafter-t1';
+
 const LP = B.leashPuller;
 const copyBase =
   'Finn gets 1 more of the resource he keeps for each hiker who scavenged his tile earlier this phase.';
@@ -102,6 +152,41 @@ const GB = B.garbage;
 const SG = B.singer;
 const RL = B.rainLover;
 
+/** Whatcha Up To? at a level: from Level 2, a chance the mover is Sated. */
+const whatchaText = (l: number) =>
+  at(B.whatchaUpTo.sated, l)
+    ? `Bringing Finn along costs the mover no extra Appetite for him, and a ${pct(at(B.whatchaUpTo.sated, l))} chance the mover becomes Sated for ${B.whatchaUpTo.phases} phases.`
+    : 'Bringing Finn along costs the mover no extra Appetite for him.';
+/** Ellie's Garbage recipe at Garbage Connoisseur's level, as its upgrades say it. */
+const garbageRecipe = (l: number) => {
+  const q = at(GB.quality, l);
+  const how =
+    q < 0 ? `is ${-q} Quality lower` : q > 0 ? `is ${q} Quality higher` : 'loses no Quality';
+  return `Ellie’s Garbage recipe: food made with Metal, Stone or Flint ${how}.`;
+};
+const foodFlips = (n: number) => `Crafting food gets ${n} more flip${n === 1 ? '' : 's'}.`;
+const furText = (l: number) =>
+  `Fur is ×${at(B.furrager.weight, l)} as likely when Ellie scavenges.`;
+const singerText = (l: number) =>
+  at(SG.energy, l)
+    ? `For ${at(SG.energy, l)} Energy, every hiker on Ellie’s tile gains ${at(SG.morale, l)} Morale.`
+    : `Every hiker on Ellie’s tile gains ${at(SG.morale, l)} Morale, for no Energy.`;
+/** Efficient Crafter's free crafting at its level, as its upgrades start. */
+const efficientFree = (l: number) =>
+  at(EC.free, l) >= 1
+    ? 'Crafting never costs Gdog Energy'
+    : `Crafting has a ${pct(at(EC.free, l))} chance to cost Gdog no Energy`;
+const efficientFlips = (n: number) => `gets ${n} more flip${n === 1 ? '' : 's'}`;
+const leadText = (l: number) =>
+  `Wink’s Move All costs ${at(B.leadTheWay.discount, l)} less Appetite in total`;
+const rainText = (l: number) => {
+  const cards = at(RL.cards, l);
+  return `In any weather but Clear: +${at(RL.luck, l)} Luck and ${cards} more card${cards === 1 ? '' : 's'} when scavenging.`;
+};
+/** Rain Lover II's XP at its level: Wyatt's, then from Level 3 the whole party's. */
+const rainXp = (l: number) =>
+  `In weather, all XP ${l >= 3 ? 'the whole party' : 'Wyatt'} earns is ×${1 + at(RL.xpPercent, l) / 100}.`;
+
 const RC = B.ruleChanger;
 const MM = B.minigameMaster;
 const GS = B.gameSight;
@@ -110,6 +195,11 @@ const masterOn = (energy: number, uses: string) =>
   `The next minigame challenge Wyatt lands on is passed without playing, for ${energy} Energy from Wyatt. Then this turns off. ${uses} per section.`;
 const sight = (chance: string) =>
   `At the start of each phase, each minigame challenge next to Wyatt has ${chance} to be revealed.`;
+/** Rule Changer at a level: a random switch, then pick 1 of 2, then 1 of 4. */
+const switchText = (l: number) =>
+  at(RC.picks, l) > 1
+    ? `${SWITCH}: pick 1 of ${at(RC.picks, l)} of the same tier.`
+    : `${SWITCH} for a random one of the same tier.`;
 
 // ── Mom, Duke and Brutus (42-phase-12e.md, section 20) ──
 
@@ -121,8 +211,13 @@ const agilityText = (l: number) =>
     : 'A Dog on Mom’s tile gets another action this phase. No Energy.';
 const agilityLuck = (l: number) =>
   `Mom has +${at(B.agilityClassII.luck, l)} Luck while a Dog is on her tile.`;
-const mbaTop =
-  'Caps are even more likely when Mom scavenges, and her Caps cards lean toward more Caps.';
+const MBA_TEXT = [
+  '',
+  'Caps are more likely when Mom scavenges.',
+  'Caps are even more likely when Mom scavenges.',
+  'Caps are even more likely when Mom scavenges, and her Caps cards lean toward more Caps.',
+];
+const mbaText = (l: number) => MBA_TEXT[Math.min(l, MBA_TEXT.length - 1)]!;
 const mbaMore = (l: number) => `Caps cards she finds give ${at(B.mbaII.capsBonus, l)} more Caps.`;
 const planText = (l: number) =>
   `When the party enters a new biome, Mom gains ${at(B.travelPlanner.resources, l)} random resources.`;
@@ -139,8 +234,9 @@ const planTile = (l: number) =>
 
 const delicateText = (l: number) =>
   `When Duke scavenges, a ${pct(at(B.delicate.keep, l))} chance Abundance doesn’t drop.`;
-const delicateUp = (l: number) =>
-  `When Duke scavenges, a ${pct(at(B.delicate.keep, 3))} chance Abundance goes up by ${at(B.delicateII.rise, l)} instead of dropping.`;
+/** Delicate II at its level, with Delicate's chance at Delicate's level. */
+const delicateUp = (l: number, keep: number) =>
+  `When Duke scavenges, a ${pct(at(B.delicate.keep, keep))} chance Abundance goes up by ${at(B.delicateII.rise, l)} instead of dropping.`;
 const delicateLuck = (l: number) =>
   `While Abundance is above ${pct(at(B.delicateIII.above, l))}, Duke has +${at(B.delicateIII.luck, l)} Luck.`;
 /** Middle Red's condition, widening by level: Cody or Scarlet here, then here or next door, then anyone. */
@@ -153,8 +249,13 @@ const RED_WHEN = [
 const redSlots = (n: number, when: number) =>
   `+${n} item slot${n === 1 ? '' : 's'} ${RED_WHEN[when]}.`;
 const redRoom = (n: number, when: number) => `Room for ${n} more resources ${RED_WHEN[when]}.`;
-const redTopI = redSlots(at(B.middleRed.slots, 4), 3);
-const redTopII = `${redTopI} ${redRoom(at(B.middleRedII.resources, 4), 3)}`;
+/** Which of RED_WHEN a Middle Red step reaches at its level (its levels 1 and 2 share one). */
+const redWhen = (l: number) => [1, 1, 2, 3][Math.min(l, 4) - 1]!;
+const redSlotsAt = (l: number) => redSlots(at(B.middleRed.slots, l), redWhen(l));
+const redRoomAt = (l: number) => redRoom(at(B.middleRedII.resources, l), redWhen(l));
+/** Middle Red III at a level, after Middle Red and II at the levels the hiker has. */
+const redIII = (lvOf: LevelOf, l: number) =>
+  `${redSlotsAt(lvOf(MIDDLE_RED))} ${redRoomAt(lvOf(MIDDLE_RED_II))} ${redScavenge(l)}`;
 const redScavenge = (l: number) => {
   const n = at(B.middleRedIII.cards, l);
   const who = l >= 4 ? 'any hiker' : 'Cody or Scarlet';
@@ -164,7 +265,9 @@ const redScavenge = (l: number) => {
 
 const chaosText = (lower: number, chance: number) =>
   `${lower ? `Items Brutus crafts are ${lower} Quality lower, but each` : 'Items Brutus crafts lose no Quality, and each'} card in his crafting deal has a ${pct(chance)} chance to be a random item of another type.`;
-const chaosTopII = chaosText(0, at(B.chaoticCrafterII.chance, 4));
+/** Chaotic Crafter's Quality (its level) and Chaotic Crafter II's chance (its level). */
+const chaosAt = (l: number, lII: number) =>
+  chaosText(at(B.chaoticCrafter.quality, l), at(B.chaoticCrafterII.chance, lII));
 const chaosBonus = (l: number) => {
   const q = at(B.chaoticCrafterIII.quality, l);
   const t = at(B.chaoticCrafterIII.tiers, l);
@@ -181,8 +284,8 @@ const LOST_CARD = [
   'a Pair of the Wild',
   'a Bundle of the Wild',
 ];
-const lostBecomes = (l: number) =>
-  `Each card in Brutus’s scavenge has a ${pct(at(B.lost.chance, 4))} chance to come from a random node instead, and then becomes ${LOST_CARD[l]}. ${lostCards(2)}`;
+const lostBecomes = (l: number, lvOf: LevelOf) =>
+  `Each card in Brutus’s scavenge has a ${pct(at(B.lost.chance, lvOf(LOST)))} chance to come from a random node instead, and then becomes ${LOST_CARD[l]}. ${lostCards(lvOf(LOST_II))}`;
 const confusedText = (when: string, chance: number, n: number, share = '') =>
   `At the start of each ${when}, a ${pct(chance)} chance Brutus gains ${n} Energy, Appetite or Morale${share}.`;
 const CONFUSED_SHARE = [
@@ -191,39 +294,99 @@ const CONFUSED_SHARE = [
   ', and every hiker on his tile gets the same',
   ', and every hiker on his tile or the tiles next to it gets the same',
 ];
+/** Confused III at a level, with Confused's chance and Confused II's amount at the hiker's levels. */
+const confusedIII = (lvOf: LevelOf, l: number) =>
+  confusedText(
+    'phase',
+    at(B.confused.chance, lvOf(CONFUSED)),
+    at(B.confusedII.amount, lvOf(CONFUSED_II)),
+    CONFUSED_SHARE[l],
+  );
 
 /**
  * The top levels upgrades build on (42-phase-12e.md, section 11): an upgrade's
  * words are the step it upgrades, written out at its top level, then what's new.
  */
-const whatchaTop = `Bringing Finn along costs the mover no extra Appetite for him, and a ${pct(at(B.whatchaUpTo.sated, 5))} chance the mover becomes Sated for ${B.whatchaUpTo.phases} phases.`;
-const garbageTop = `Ellie’s Garbage recipe: food made with Metal, Stone or Flint is ${at(GB.quality, 4)} Quality higher.`;
-const furTop = `Fur is ×${at(B.furrager.weight, 3)} as likely when Ellie scavenges.`;
-const singerTop = `Every hiker on Ellie’s tile gains ${at(SG.morale, 4)} Morale, for no Energy.`;
 /** Just Around the Next Corner (53-dec-7, section 19): each level adds a sentence. */
 const JA = B.justAroundTheNextCorner;
 const justAround = `+${JA.morale} Morale when Grandpa Wink moves onto a tile ${JA.steps} or fewer steps from the checkpoint.`;
 const justAroundAll = `Every hiker who moves onto one gains +${JA.morale} Morale too.`;
 const justAroundLuck = `+${JA.luck} Luck while he’s on one.`;
 const prepperTop = `At the start of each biome, ${at(B.prepper.challenges, 3)} random challenges and ${at(B.prepper.opportunities, 3)} opportunity in it are revealed.`;
-const rainTop = `In any weather but Clear: +${at(RL.luck, 3)} Luck and ${at(RL.cards, 3)} more cards when scavenging.`;
-const alphaTop = `Cody’s Move All onto a tile with a challenge costs ${at(B.alphaDog.discount, 3)} less Appetite. The saving shows after the move.`;
+const alphaText = (l: number) =>
+  `Cody’s Move All onto a tile with a challenge costs ${at(B.alphaDog.discount, l)} less Appetite. The saving shows after the move.`;
 const alphaSkip = (l: number) =>
   `Each hiker he brings onto a challenge has a ${pct(at(B.alphaDogII.skip, l))} chance not to face it.`;
 const alphaAlone = `Cody faces a challenge he leads onto alone, for ${B.alphaDogII.aloneEnergy} Energy. The others skip it.`;
-const waterTop = `+${B.waterDog.luck} Luck and ${B.waterDog.cards} more card when scavenging a tile with a River node, and his scavenges there don’t lower Abundance.`;
+/** Alpha Dog II, switched on, at its level: the skip chance, then (Level 4) facing it alone. */
+const alphaIIOn = (l: number) => (l > B.alphaDogII.skip.length ? alphaAlone : alphaSkip(l));
+const WATER_TEXT = [
+  '',
+  `+${B.waterDog.luck} Luck when scavenging a tile with a River node.`,
+  `+${B.waterDog.luck} Luck and ${B.waterDog.cards} more card when scavenging a tile with a River node.`,
+  `+${B.waterDog.luck} Luck and ${B.waterDog.cards} more card when scavenging a tile with a River node, and his scavenges there don’t lower Abundance.`,
+];
+const waterText = (l: number) => WATER_TEXT[Math.min(l, WATER_TEXT.length - 1)]!;
 const waterMove = 'Moving onto a tile with a River node costs Cody no Appetite for himself.';
-const tankTop =
-  'Sherman’s Move All can bring hikers who already acted, for free, and bringing hikers who haven’t acted costs no extra Appetite.';
-const trespassTop =
-  'Moving alone, Sherman can cross to a tile next to him with no line, for no extra Appetite.';
-const napTop = `Sherman can Sleep in the Morning, for +${at(B.dayNapper.energy, 2)} Energy.`;
-const napII = `He can Sleep in the Afternoon too, for +${at(B.dayNapper.afternoonExtra, 2)} more.`;
+/** Tank Butt at its level, without the full stop, so Tank Butt II can go on from it. */
+const tankClause = (l: number) => {
+  const free = at(B.tankButt.free, l);
+  const base = 'Sherman’s Move All can bring hikers who already acted';
+  if (free >= 1) return `${base}, for free`;
+  const each = `${base}, for ${B.tankButt.appetite} extra Appetite each`;
+  return free > 0 ? `${each}, with a ${pct(free)} chance each that it’s free` : each;
+};
+const tankII = (l: number) =>
+  `${tankClause(l)}, and bringing hikers who haven’t acted costs no extra Appetite.`;
+const trespassText = (l: number) =>
+  at(B.trespasser.appetite, l)
+    ? `Moving alone, Sherman can cross to a tile next to him with no line, for ${at(B.trespasser.appetite, l)} extra Appetite.`
+    : 'Moving alone, Sherman can cross to a tile next to him with no line, for no extra Appetite.';
+const trespassSkip = (l: number) =>
+  `Moving alone, he has a ${pct(at(B.trespasserII.skip, l))} chance not to set off the challenge where he lands.`;
+const napText = (l: number) =>
+  `Sherman can Sleep in the Morning, for +${at(B.dayNapper.energy, l)} Energy.`;
+const napAfternoon = (l: number) =>
+  at(B.dayNapper.afternoonExtra, l)
+    ? `He can Sleep in the Afternoon too, for +${at(B.dayNapper.afternoonExtra, l)} more.`
+    : 'He can Sleep in the Afternoon too, for the same Energy.';
+const wandererText = (l: number) =>
+  at(B.wanderer.shield, l) >= 100
+    ? 'While Pearl is alone on her tile, night events never hit her.'
+    : `While Pearl is alone on her tile, night events are ${at(B.wanderer.shield, l)}% less likely to hit her.`;
 const wandererMove = `Leaving a tile she shares for a tile with nobody on it costs ${B.wanderer.discount} less Appetite.`;
-const pirateAny = `On a tile with any node, Item finds are likelier when Pearl scavenges (+${at(B.pirate.points, 3)} points).`;
-const redTop = `Being brought along by Cody’s or Duke’s Move All costs ${B.redPack.discount} less Appetite for Scarlet, the mover gains 1 Morale and is Sated for a phase.`;
-const begTop = `When another hiker on Scarlet’s tile eats, she gains +${at(B.beggar.gain, 4)} Appetite.`;
-const begEnergy = `When another hiker on Scarlet’s tile eats, she gains +${at(B.beggar.gain, 4)} Energy.`;
+const pirateAny = (l: number) =>
+  `On a tile with any node, Item finds are likelier when Pearl scavenges (+${at(B.pirate.points, l)} points).`;
+/** Pharaoh's Luck at its level, without the full stop, so its upgrades can go on from it. */
+const pharaohClause = (l: number) => {
+  const n = at(B.pharaoh.others, l);
+  if (!n) return `+${B.pharaoh.luck} Luck, always`;
+  return `+${B.pharaoh.luck} Luck while at least ${n} other hiker${n === 1 ? ' is' : 's are'} on Pearl’s tile`;
+};
+const pharaohCards = (l: number) =>
+  `${pharaohClause(l)}, and ${B.pharaoh.cards} more card when Pearl scavenges.`;
+/** Red Pack at its level: whose Move All, then the mover's Morale and Sated. */
+const redPackText = (l: number, whose = 'Cody’s or Duke’s') => {
+  const base = `Being brought along by ${whose} Move All costs ${B.redPack.discount} less Appetite for Scarlet`;
+  if (l >= 3) return `${base}, the mover gains 1 Morale and is Sated for a phase.`;
+  return l >= 2 ? `${base}, and the mover gains 1 Morale.` : `${base}.`;
+};
+const RED_PACK_II_TEXT = [
+  '',
+  'It doesn’t use her action.',
+  'It doesn’t use her action, and she’s Energized for a phase.',
+  'It doesn’t use her action, and she’s Refreshed for a phase.',
+  'It doesn’t use her action, and she’s Refreshed for a phase and Motivated for a day.',
+];
+const redPackII = (l: number) => RED_PACK_II_TEXT[Math.min(l, RED_PACK_II_TEXT.length - 1)]!;
+/** Beggar at its level, for Appetite (on) or Energy (Beggar II off). */
+const begText = (l: number, stat: 'Appetite' | 'Energy') => {
+  const chance = at(B.beggar.chance, l);
+  const gain = `she gains +${at(B.beggar.gain, l)} ${stat}`;
+  return chance < 1
+    ? `When another hiker on Scarlet’s tile eats, a ${pct(chance)} chance ${gain}.`
+    : `When another hiker on Scarlet’s tile eats, ${gain}.`;
+};
 const begShare = 'Whatever she gains by begging, Cody and Duke on her tile gain too.';
 
 // ── Phase 12g: Hershal, Sinjon, Erin, Anni and Catie (44-phase-12g.md, section 13) ──
@@ -234,11 +397,15 @@ const guardText = (appetite: number | null, share: number) =>
   appetite === null
     ? `Always on, for nothing: every hiker on Hershal’s tile is ${pct(share)} less likely to be hit by tonight’s night event.`
     : `For ${appetite} Appetite, every hiker on Hershal’s tile is ${pct(share)} less likely to be hit by tonight’s night event.`;
-const GD_TOP = at(GD.shield, 4);
+/**
+ * Guard Dog II and III shield at Guard Dog's last level whatever level it was
+ * learned at (effects.ts, guardII and guardIII), so their words do too.
+ */
+const GD_FULL = at(GD.shield, GD.shield.length);
 const guardIII = (l: number) =>
   l >= 3
-    ? `Always on: every hiker in the party is ${pct(GD_TOP)} less likely to be hit by a night event.`
-    : `Always on: hikers on Hershal’s tile and ${at(B.guardDogIII.tiles, l)} tile${at(B.guardDogIII.tiles, l) === 1 ? '' : 's'} next to it are ${pct(GD_TOP)} less likely to be hit by a night event.`;
+    ? `Always on: every hiker in the party is ${pct(GD_FULL)} less likely to be hit by a night event.`
+    : `Always on: hikers on Hershal’s tile and ${at(B.guardDogIII.tiles, l)} tile${at(B.guardDogIII.tiles, l) === 1 ? '' : 's'} next to it are ${pct(GD_FULL)} less likely to be hit by a night event.`;
 const wiseText = (l: number) =>
   l >= 4
     ? `Each time Hershal earns XP, he earns ${at(B.wise.xp, 4)} more, and then it’s doubled.`
@@ -266,6 +433,7 @@ const FLUFF = [
   'The first challenge Sinjon fails takes nothing from any hiker on his tile. Then it’s off until the next biome.',
   'The first challenge Sinjon fails takes nothing from any hiker on or next to his tile. Then it’s off until the next biome.',
 ];
+const fluffAt = (l: number) => FLUFF[Math.min(l, FLUFF.length - 1)]!;
 const fluffII = (l: number) =>
   `Fluff Armor can come back on ${at(B.fluffArmorII.days, l)} days after it’s used, or at the next biome.`;
 const FLUFF_III = [
@@ -283,7 +451,8 @@ const DOG_II = [
 const DOG_III = `Every hiker on a tile with a shelter has +${B.doghouseII.luck} Luck. The first phase a shelter is put down on Sinjon’s tile, he’s Motivated.`;
 const pillowText = (chance: number, energy: number) =>
   `Each hiker who sleeps on Sinjon’s tile has a ${pct(chance)} chance to gain ${energy} Energy.`;
-const PILLOW_TOP = at(B.pillow.chance, 4);
+/** Pillow II rolls at Pillow's last chance whatever its level (effects.ts, pillowFor). */
+const PILLOW_FULL = at(B.pillow.chance, B.pillow.chance.length);
 const PILLOW_III = [
   '',
   'Pillow also makes them Energized for a phase.',
@@ -338,7 +507,6 @@ const instructorText = (l: number) =>
 
 const wineText = (l: number) =>
   `Each food card in Anni’s crafting deal has a ${pct(at(B.wineExpert.chance, l))} chance to be a drink of the same tier.`;
-const WINE_TOP = wineText(3);
 const wineFlips = (l: number) =>
   l >= 2
     ? ` Crafting food gets ${at(B.wineExpertII.flips, l)} more flip${at(B.wineExpertII.flips, l) === 1 ? '' : 's'}.`
@@ -393,26 +561,29 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'toggle',
           upgrades: 'finn-leader-t1',
-          on: leashOn(3),
+          on: fromLevel(LEASH, leashOn),
           off: leashOff(at(LP.offChance, 1)),
           changed: [leashOff(at(LP.offChance, 1))],
           levels: [2, 3, 4].map((l) =>
-            lvt(leashOn(3), leashOff(at(LP.offChance, l)), pct(at(LP.offChance, l))),
+            lvt(fromLevel(LEASH, leashOn), leashOff(at(LP.offChance, l)), pct(at(LP.offChance, l))),
           ),
         }),
         finnLeader(3, 'Leash Puller III', {
           step: 'upgrade',
           kind: 'toggle',
           upgrades: 'finn-leader-t2',
-          on: `${leashOn(3)} Finn can also bring hikers who already acted.`,
-          off: `${leashOff(at(LP.offChance, 4))} Finn can also bring hikers who already acted.`,
+          on: (lvOf) => `${leashOn(lvOf(LEASH))} Finn can also bring hikers who already acted.`,
+          off: (lvOf) =>
+            `${leashOff(at(LP.offChance, lvOf(LEASH_II)))} Finn can also bring hikers who already acted.`,
           changed: ['Finn can also bring hikers who already acted.'],
           levels: [2, 3].map((l) => {
-            const more = `Finn can also bring hikers who already acted, and each has a ${pct(at(LP.actionBack, l))} chance to get their action back.`;
+            const back = `${pct(at(LP.actionBack, l))} chance to get their action back`;
+            const more = `Finn can also bring hikers who already acted, and each has a ${back}.`;
             return lvt(
-              `${leashOn(3)} ${more}`,
-              `${leashOff(at(LP.offChance, 4))} ${more}`,
-              pct(at(LP.actionBack, l)),
+              (lvOf) => `${leashOn(lvOf(LEASH))} ${more}`,
+              (lvOf) => `${leashOff(at(LP.offChance, lvOf(LEASH_II)))} ${more}`,
+              // The new part, so it never lands on Leash Puller II's own chance.
+              back,
             );
           }),
         }),
@@ -421,19 +592,17 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         finnFollower(1, 'Whatcha Up To?', {
           step: 'new',
           kind: 'passive',
-          text: 'Bringing Finn along costs the mover no extra Appetite for him.',
-          levels: [2, 3, 4, 5].map((l) =>
-            lv(
-              `Bringing Finn along costs the mover no extra Appetite for him, and a ${pct(at(B.whatchaUpTo.sated, l))} chance the mover becomes Sated for ${B.whatchaUpTo.phases} phases.`,
-              pct(at(B.whatchaUpTo.sated, l)),
-            ),
-          ),
+          text: whatchaText(1),
+          levels: [2, 3, 4, 5].map((l) => lv(whatchaText(l), pct(at(B.whatchaUpTo.sated, l)))),
         }),
         finnFollower(2, 'Whatcha Up To? II', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'finn-follower-t1',
-          text: `${whatchaTop} Being brought along doesn’t use Finn’s action.`,
+          text: fromLevel(
+            WHATCHA,
+            (l) => `${whatchaText(l)} Being brought along doesn’t use Finn’s action.`,
+          ),
           changed: ['Being brought along doesn’t use Finn’s action.'],
         }),
         finnFollower(3, 'Never Alone', {
@@ -484,29 +653,20 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           kind: 'passive',
           text: `Ellie learns her Garbage recipe: food with Metal, Stone or Flint in place of Meat, Fish or Mushroom. Food made with them is ${-at(GB.quality, 1)} Quality lower.`,
           levels: [
-            lv(
-              `Ellie’s Garbage recipe: food made with Metal, Stone or Flint is ${-at(GB.quality, 2)} Quality lower.`,
-              `${-at(GB.quality, 2)} Quality lower`,
-            ),
-            lv(
-              'Ellie’s Garbage recipe: food made with Metal, Stone or Flint loses no Quality.',
-              'loses no Quality',
-            ),
-            lv(
-              `Ellie’s Garbage recipe: food made with Metal, Stone or Flint is ${at(GB.quality, 4)} Quality higher.`,
-              `${at(GB.quality, 4)} Quality higher`,
-            ),
+            lv(garbageRecipe(2), `${-at(GB.quality, 2)} Quality lower`),
+            lv(garbageRecipe(3), 'loses no Quality'),
+            lv(garbageRecipe(4), `${at(GB.quality, 4)} Quality higher`),
           ],
         }),
         ellieChef(2, 'Garbage Connoisseur II', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'ellie-chef-t1',
-          text: `${garbageTop} Crafting food gets ${at(GB.flips, 1)} more flip.`,
-          changed: [`Crafting food gets ${at(GB.flips, 1)} more flip.`],
+          text: fromLevel(GARBAGE, (l) => `${garbageRecipe(l)} ${foodFlips(at(GB.flips, 1))}`),
+          changed: [foodFlips(at(GB.flips, 1))],
           levels: [
             lv(
-              `${garbageTop} Crafting food gets ${at(GB.flips, 2)} more flips.`,
+              fromLevel(GARBAGE, (l) => `${garbageRecipe(l)} ${foodFlips(at(GB.flips, 2))}`),
               `${at(GB.flips, 2)} more flips`,
             ),
           ],
@@ -515,11 +675,13 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'ellie-chef-t2',
-          text: `${garbageTop} Crafting food gets ${at(GB.flips, 2)} more flips. Ellie can make Tier II food.`,
+          text: (lvOf) =>
+            `${garbageRecipe(lvOf(GARBAGE))} ${foodFlips(at(GB.flips, lvOf(GARBAGE_II)))} Ellie can make Tier II food.`,
           changed: ['Ellie can make Tier II food.'],
           levels: [
             lv(
-              `${garbageTop} Crafting food gets ${at(GB.flips, 2)} more flips. Ellie can make Tier III food.`,
+              (lvOf) =>
+                `${garbageRecipe(lvOf(GARBAGE))} ${foodFlips(at(GB.flips, lvOf(GARBAGE_II)))} Ellie can make Tier III food.`,
               'Tier III',
             ),
           ],
@@ -529,13 +691,8 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         ellieScavenger(1, 'Furrager', {
           step: 'new',
           kind: 'passive',
-          text: `Fur is ×${at(B.furrager.weight, 1)} as likely when Ellie scavenges.`,
-          levels: [2, 3].map((l) =>
-            lv(
-              `Fur is ×${at(B.furrager.weight, l)} as likely when Ellie scavenges.`,
-              `×${at(B.furrager.weight, l)}`,
-            ),
-          ),
+          text: furText(1),
+          levels: [2, 3].map((l) => lv(furText(l), `×${at(B.furrager.weight, l)}`)),
         }),
         ellieScavenger(2, 'Fur Trade', {
           step: 'new',
@@ -553,11 +710,18 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'ellie-scavenger-t1',
-          text: `${furTop} Every Fur Ellie gets from scavenging comes with 1 more.`,
+          text: fromLevel(
+            FURRAGER,
+            (f) => `${furText(f)} Every Fur Ellie gets from scavenging comes with 1 more.`,
+          ),
           changed: ['Every Fur Ellie gets from scavenging comes with 1 more.'],
           levels: [2, 3].map((l) =>
             lv(
-              `${furTop} Every Fur Ellie gets from scavenging comes with 1 more, and a ${pct(at(B.furragerII.extra, l))} chance of 1 more on top.`,
+              fromLevel(
+                FURRAGER,
+                (f) =>
+                  `${furText(f)} Every Fur Ellie gets from scavenging comes with 1 more, and a ${pct(at(B.furragerII.extra, l))} chance of 1 more on top.`,
+              ),
               pct(at(B.furragerII.extra, l)),
             ),
           ),
@@ -568,20 +732,11 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'new',
           kind: 'usable',
           uses: '1 per day',
-          text: `For ${at(SG.energy, 1)} Energy, every hiker on Ellie’s tile gains ${at(SG.morale, 1)} Morale.`,
+          text: singerText(1),
           levels: [
-            lv(
-              `For ${at(SG.energy, 2)} Energy, every hiker on Ellie’s tile gains ${at(SG.morale, 2)} Morale.`,
-              `${at(SG.morale, 2)} Morale`,
-            ),
-            lv(
-              `For ${at(SG.energy, 3)} Energy, every hiker on Ellie’s tile gains ${at(SG.morale, 3)} Morale.`,
-              `${at(SG.energy, 3)} Energy`,
-            ),
-            lv(
-              `Every hiker on Ellie’s tile gains ${at(SG.morale, 4)} Morale, for no Energy.`,
-              'for no Energy',
-            ),
+            lv(singerText(2), `${at(SG.morale, 2)} Morale`),
+            lv(singerText(3), `${at(SG.energy, 3)} Energy`),
+            lv(singerText(4), 'for no Energy'),
           ],
         }),
         ellieEntertainer(2, 'Loud', {
@@ -594,11 +749,18 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           kind: 'usable',
           upgrades: 'ellie-entertainer-t1',
           uses: '1 per day',
-          text: `${singerTop} It reaches every hiker on the tiles next to Ellie too.`,
+          text: fromLevel(
+            SINGER,
+            (l) => `${singerText(l)} It reaches every hiker on the tiles next to Ellie too.`,
+          ),
           changed: ['It reaches every hiker on the tiles next to Ellie too.'],
           levels: [
             lv(
-              `${singerTop} It reaches every hiker on the tiles next to Ellie too, and everyone it reaches gets +${SG.luck} Luck for a phase.`,
+              fromLevel(
+                SINGER,
+                (l) =>
+                  `${singerText(l)} It reaches every hiker on the tiles next to Ellie too, and everyone it reaches gets +${SG.luck} Luck for a phase.`,
+              ),
               `+${SG.luck} Luck for a phase`,
             ),
           ],
@@ -649,33 +811,38 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         momMerchant(1, 'MBA', {
           step: 'new',
           kind: 'passive',
-          text: 'Caps are more likely when Mom scavenges.',
+          text: mbaText(1),
           levels: [
-            lv('Caps are even more likely when Mom scavenges.', 'even more likely'),
-            lv(mbaTop, 'her Caps cards lean toward more Caps'),
+            lv(mbaText(2), 'even more likely'),
+            lv(mbaText(3), 'her Caps cards lean toward more Caps'),
           ],
         }),
         momMerchant(2, 'MBA II', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'mom-merchant-t1',
-          text: `${mbaTop} ${mbaMore(1)}`,
+          text: fromLevel(MBA, (m) => `${mbaText(m)} ${mbaMore(1)}`),
           changed: [mbaMore(1)],
           levels: [2, 3].map((l) =>
-            lv(`${mbaTop} ${mbaMore(l)}`, `${at(B.mbaII.capsBonus, l)} more`),
+            lv(
+              fromLevel(MBA, (m) => `${mbaText(m)} ${mbaMore(l)}`),
+              `${at(B.mbaII.capsBonus, l)} more`,
+            ),
           ),
         }),
         momMerchant(3, 'MBA III', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'mom-merchant-t2',
-          text: `${mbaTop} ${mbaMore(3)} Caps cards in her scavenge are kept automatically, and she still picks another card.`,
+          text: (lvOf) =>
+            `${mbaText(lvOf(MBA))} ${mbaMore(lvOf(MBA_II))} Caps cards in her scavenge are kept automatically, and she still picks another card.`,
           changed: [
             'Caps cards in her scavenge are kept automatically, and she still picks another card.',
           ],
           levels: [
             lv(
-              `${mbaTop} ${mbaMore(3)} Caps cards in her scavenge are kept automatically, she still picks another card, and each one kept draws ${at(B.mbaIII.draws, 2)} more card.`,
+              (lvOf) =>
+                `${mbaText(lvOf(MBA))} ${mbaMore(lvOf(MBA_II))} Caps cards in her scavenge are kept automatically, she still picks another card, and each one kept draws ${at(B.mbaIII.draws, 2)} more card.`,
               `each one kept draws ${at(B.mbaIII.draws, 2)} more card`,
             ),
           ],
@@ -692,24 +859,34 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'mom-packer-t1',
-          text: `${planText(3)} ${planItem(1)}`,
+          text: fromLevel(PLAN, (p) => `${planText(p)} ${planItem(1)}`),
           changed: [planItem(1)],
           levels: [
-            lv(`${planText(3)} ${planItem(2)}`, 'She also gains a random item.'),
-            lv(`${planText(3)} ${planItem(3)}`, 'Tier II or higher'),
-            lv(`${planText(3)} ${planItem(4)}`, 'Tier III or higher'),
+            lv(
+              fromLevel(PLAN, (p) => `${planText(p)} ${planItem(2)}`),
+              'She also gains a random item.',
+            ),
+            lv(
+              fromLevel(PLAN, (p) => `${planText(p)} ${planItem(3)}`),
+              'Tier II or higher',
+            ),
+            lv(
+              fromLevel(PLAN, (p) => `${planText(p)} ${planItem(4)}`),
+              'Tier III or higher',
+            ),
           ],
         }),
         momPacker(3, 'Travel Planner III', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'mom-packer-t2',
-          text: `${planText(3)} ${planItem(4)} ${planTile(1)}`,
+          text: (lvOf) => `${planText(lvOf(PLAN))} ${planItem(lvOf(PLAN_II))} ${planTile(1)}`,
           changed: [planTile(1)],
           levels: [2, 3].map((l) =>
             lv(
-              `${planText(3)} ${planItem(4)} ${planTile(l)}`,
-              pct(at(B.travelPlannerIII.tileChance, l)),
+              (lvOf) => `${planText(lvOf(PLAN))} ${planItem(lvOf(PLAN_II))} ${planTile(l)}`,
+              // With the words after it, so it never lands on Travel Planner II's own chance.
+              `${pct(at(B.travelPlannerIII.tileChance, l))} chance to happen`,
             ),
           ),
         }),
@@ -744,11 +921,17 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'gdog-crafter-t1',
-          text: `Crafting never costs Gdog Energy, and gets ${at(EC.flips, 1)} more flip.`,
-          changed: [`and gets ${at(EC.flips, 1)} more flip`],
+          text: fromLevel(
+            EFFICIENT,
+            (e) => `${efficientFree(e)}, and ${efficientFlips(at(EC.flips, 1))}.`,
+          ),
+          changed: [`and ${efficientFlips(at(EC.flips, 1))}`],
           levels: [
             lv(
-              `Crafting never costs Gdog Energy, and gets ${at(EC.flips, 2)} more flips.`,
+              fromLevel(
+                EFFICIENT,
+                (e) => `${efficientFree(e)}, and ${efficientFlips(at(EC.flips, 2))}.`,
+              ),
               `${at(EC.flips, 2)} more flips`,
             ),
           ],
@@ -757,11 +940,13 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'gdog-crafter-t2',
-          text: `Crafting never costs Gdog Energy, and gets ${at(EC.flips, 2)} more flips. Items she crafts get +${at(EC.quality, 1)} Quality (at most 5).`,
+          text: (lvOf) =>
+            `${efficientFree(lvOf(EFFICIENT))}, and ${efficientFlips(at(EC.flips, lvOf(EFFICIENT_II)))}. Items she crafts get +${at(EC.quality, 1)} Quality (at most 5).`,
           changed: [`Items she crafts get +${at(EC.quality, 1)} Quality (at most 5).`],
           levels: [
             lv(
-              `Crafting never costs Gdog Energy, and gets ${at(EC.flips, 2)} more flips. Items she crafts get +${at(EC.quality, 2)} Quality (at most 5).`,
+              (lvOf) =>
+                `${efficientFree(lvOf(EFFICIENT))}, and ${efficientFlips(at(EC.flips, lvOf(EFFICIENT_II)))}. Items she crafts get +${at(EC.quality, 2)} Quality (at most 5).`,
               `+${at(EC.quality, 2)} Quality`,
             ),
           ],
@@ -786,19 +971,17 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         winkLeader(1, 'Lead the Way', {
           step: 'new',
           kind: 'passive',
-          text: `Wink’s Move All costs ${at(B.leadTheWay.discount, 1)} less Appetite in total.`,
-          levels: [
-            lv(
-              `Wink’s Move All costs ${at(B.leadTheWay.discount, 2)} less Appetite in total.`,
-              `${at(B.leadTheWay.discount, 2)} less`,
-            ),
-          ],
+          text: `${leadText(1)}.`,
+          levels: [lv(`${leadText(2)}.`, `${at(B.leadTheWay.discount, 2)} less`)],
         }),
         winkLeader(2, 'Lead the Way II', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'wink-leader-t1',
-          text: `Wink’s Move All costs ${at(B.leadTheWay.discount, 2)} less Appetite in total, and the hikers he brings along don’t use their action.`,
+          text: fromLevel(
+            LEAD,
+            (l) => `${leadText(l)}, and the hikers he brings along don’t use their action.`,
+          ),
           changed: ['and the hikers he brings along don’t use their action'],
         }),
         winkLeader(3, 'Just Around the Next Corner', {
@@ -866,31 +1049,25 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         wyattNaturalist(1, 'Rain Lover', {
           step: 'new',
           kind: 'passive',
-          text: `In any weather but Clear: +${at(RL.luck, 1)} Luck and ${at(RL.cards, 1)} more card when scavenging.`,
+          text: rainText(1),
           levels: [
-            lv(
-              `In any weather but Clear: +${at(RL.luck, 2)} Luck and ${at(RL.cards, 2)} more card when scavenging.`,
-              `+${at(RL.luck, 2)} Luck`,
-            ),
-            lv(
-              `In any weather but Clear: +${at(RL.luck, 3)} Luck and ${at(RL.cards, 3)} more cards when scavenging.`,
-              `${at(RL.cards, 3)} more cards`,
-            ),
+            lv(rainText(2), `+${at(RL.luck, 2)} Luck`),
+            lv(rainText(3), `${at(RL.cards, 3)} more cards`),
           ],
         }),
         wyattNaturalist(2, 'Rain Lover II', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'wyatt-naturalist-t1',
-          text: `${rainTop} In weather, all XP Wyatt earns is ×${1 + at(RL.xpPercent, 1) / 100}.`,
-          changed: [`In weather, all XP Wyatt earns is ×${1 + at(RL.xpPercent, 1) / 100}.`],
+          text: fromLevel(RAIN, (r) => `${rainText(r)} ${rainXp(1)}`),
+          changed: [rainXp(1)],
           levels: [
             lv(
-              `${rainTop} In weather, all XP Wyatt earns is ×${1 + at(RL.xpPercent, 2) / 100}.`,
+              fromLevel(RAIN, (r) => `${rainText(r)} ${rainXp(2)}`),
               `×${1 + at(RL.xpPercent, 2) / 100}`,
             ),
             lv(
-              `${rainTop} In weather, all XP the whole party earns is ×${1 + at(RL.xpPercent, 3) / 100}.`,
+              fromLevel(RAIN, (r) => `${rainText(r)} ${rainXp(3)}`),
               'the whole party',
             ),
           ],
@@ -899,7 +1076,8 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'grant',
           upgrades: 'wyatt-naturalist-t2',
-          text: `${rainTop} In weather, all XP the whole party earns is ×${1 + at(RL.xpPercent, 3) / 100}. Wyatt learns the Weather App blueprint, and can craft it whatever his craft tier.`,
+          text: (lvOf) =>
+            `${rainText(lvOf(RAIN))} ${rainXp(lvOf(RAIN_II))} Wyatt learns the Weather App blueprint, and can craft it whatever his craft tier.`,
           changed: [
             'Wyatt learns the Weather App blueprint, and can craft it whatever his craft tier.',
           ],
@@ -910,16 +1088,10 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'new',
           kind: 'usable',
           uses: `${RC.uses} per section`,
-          text: `${SWITCH} for a random one of the same tier.`,
+          text: switchText(1),
           levels: [
-            {
-              text: `${SWITCH}: pick 1 of ${RC.picks[1]} of the same tier.`,
-              changed: [`pick 1 of ${RC.picks[1]}`],
-            },
-            {
-              text: `${SWITCH}: pick 1 of ${RC.picks[2]} of the same tier.`,
-              changed: [`pick 1 of ${RC.picks[2]}`],
-            },
+            { text: switchText(2), changed: [`pick 1 of ${RC.picks[1]}`] },
+            { text: switchText(3), changed: [`pick 1 of ${RC.picks[2]}`] },
           ],
         }),
         wyattDaredevil(2, 'Rule Changer II', {
@@ -927,11 +1099,19 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           kind: 'usable',
           upgrades: 'wyatt-daredevil-t1',
           uses: `${RC.uses} per section`,
-          text: `${SWITCH}: pick 1 of ${RC.picks[2]} of the same tier. When Wyatt lands on a minigame challenge, the first Prepare slot is free.`,
+          text: fromLevel(
+            RULE_CHANGER,
+            (r) =>
+              `${switchText(r)} When Wyatt lands on a minigame challenge, the first Prepare slot is free.`,
+          ),
           changed: ['When Wyatt lands on a minigame challenge, the first Prepare slot is free.'],
           levels: [
             {
-              text: `${SWITCH}: pick 1 of ${RC.picks[2]} of the same tier. When Wyatt lands on a minigame challenge, the first two Prepare slots are free.`,
+              text: fromLevel(
+                RULE_CHANGER,
+                (r) =>
+                  `${switchText(r)} When Wyatt lands on a minigame challenge, the first two Prepare slots are free.`,
+              ),
               changed: ['the first two Prepare slots are free'],
             },
           ],
@@ -1008,34 +1188,38 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         codyLeader(1, 'Alpha Dog', {
           step: 'new',
           kind: 'passive',
-          text: `Cody’s Move All onto a tile with a challenge costs ${at(B.alphaDog.discount, 1)} less Appetite. The saving shows after the move.`,
-          levels: [2, 3].map((l) =>
-            lv(
-              `Cody’s Move All onto a tile with a challenge costs ${at(B.alphaDog.discount, l)} less Appetite. The saving shows after the move.`,
-              `${at(B.alphaDog.discount, l)} less`,
-            ),
-          ),
+          text: alphaText(1),
+          levels: [2, 3].map((l) => lv(alphaText(l), `${at(B.alphaDog.discount, l)} less`)),
         }),
         codyLeader(2, 'Alpha Dog II', {
           step: 'upgrade',
           kind: 'toggle',
           upgrades: 'cody-leader-t1',
-          on: `${alphaTop} ${alphaSkip(1)}`,
-          off: alphaTop,
+          on: fromLevel(ALPHA, (a) => `${alphaText(a)} ${alphaSkip(1)}`),
+          off: fromLevel(ALPHA, alphaText),
           changed: [alphaSkip(1)],
           levels: [
             ...[2, 3].map((l) =>
-              lvt(`${alphaTop} ${alphaSkip(l)}`, alphaTop, pct(at(B.alphaDogII.skip, l))),
+              lvt(
+                fromLevel(ALPHA, (a) => `${alphaText(a)} ${alphaSkip(l)}`),
+                fromLevel(ALPHA, alphaText),
+                pct(at(B.alphaDogII.skip, l)),
+              ),
             ),
-            lvt(`${alphaTop} ${alphaAlone}`, alphaTop, alphaAlone),
+            lvt(
+              fromLevel(ALPHA, (a) => `${alphaText(a)} ${alphaAlone}`),
+              fromLevel(ALPHA, alphaText),
+              alphaAlone,
+            ),
           ],
         }),
         codyLeader(3, 'Alpha Dog III', {
           step: 'upgrade',
           kind: 'toggle',
           upgrades: 'cody-leader-t2',
-          on: `${alphaTop} ${alphaAlone} When hikers on Cody’s tile would get injuries or Bleeding, Cody takes 1 injury instead.`,
-          off: alphaTop,
+          on: (lvOf) =>
+            `${alphaText(lvOf(ALPHA))} ${alphaIIOn(lvOf(ALPHA_II))} When hikers on Cody’s tile would get injuries or Bleeding, Cody takes 1 injury instead.`,
+          off: fromLevel(ALPHA, alphaText),
           changed: [
             'When hikers on Cody’s tile would get injuries or Bleeding, Cody takes 1 injury instead.',
           ],
@@ -1077,34 +1261,36 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         codyNaturalist(1, 'Water Dog', {
           step: 'new',
           kind: 'passive',
-          text: `+${B.waterDog.luck} Luck when scavenging a tile with a River node.`,
+          text: waterText(1),
           levels: [
-            lv(
-              `+${B.waterDog.luck} Luck and ${B.waterDog.cards} more card when scavenging a tile with a River node.`,
-              `${B.waterDog.cards} more card`,
-            ),
-            lv(
-              `+${B.waterDog.luck} Luck and ${B.waterDog.cards} more card when scavenging a tile with a River node, and his scavenges there don’t lower Abundance.`,
-              'don’t lower Abundance',
-            ),
+            lv(waterText(2), `${B.waterDog.cards} more card`),
+            lv(waterText(3), 'don’t lower Abundance'),
           ],
         }),
         codyNaturalist(2, 'Water Dog II', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'cody-naturalist-t1',
-          text: `${waterTop} ${waterMove}`,
+          text: fromLevel(WATER, (w) => `${waterText(w)} ${waterMove}`),
           changed: [waterMove],
         }),
         codyNaturalist(3, 'Water Dog III', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'cody-naturalist-t2',
-          text: `${waterTop} ${waterMove} Scavenging a tile with a River node costs Cody no Energy.`,
+          text: fromLevel(
+            WATER,
+            (w) =>
+              `${waterText(w)} ${waterMove} Scavenging a tile with a River node costs Cody no Energy.`,
+          ),
           changed: ['Scavenging a tile with a River node costs Cody no Energy.'],
           levels: [
             lv(
-              `${waterTop} ${waterMove} Scavenging a tile with a River node costs Cody no Energy, and his first River scavenge each day doesn’t use his action.`,
+              fromLevel(
+                WATER,
+                (w) =>
+                  `${waterText(w)} ${waterMove} Scavenging a tile with a River node costs Cody no Energy, and his first River scavenge each day doesn’t use his action.`,
+              ),
               'his first River scavenge each day doesn’t use his action',
             ),
           ],
@@ -1120,36 +1306,40 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         shermanLeader(1, 'Tank Butt', {
           step: 'new',
           kind: 'passive',
-          text: `Sherman’s Move All can bring hikers who already acted, for ${B.tankButt.appetite} extra Appetite each.`,
+          text: `${tankClause(1)}.`,
           levels: [
-            ...[2, 3, 4].map((l) =>
-              lv(
-                `Sherman’s Move All can bring hikers who already acted, for ${B.tankButt.appetite} extra Appetite each, with a ${pct(at(B.tankButt.free, l))} chance each that it’s free.`,
-                pct(at(B.tankButt.free, l)),
-              ),
-            ),
-            lv('Sherman’s Move All can bring hikers who already acted, for free.', 'for free'),
+            ...[2, 3, 4].map((l) => lv(`${tankClause(l)}.`, pct(at(B.tankButt.free, l)))),
+            lv(`${tankClause(5)}.`, 'for free'),
           ],
         }),
         shermanLeader(2, 'Tank Butt II', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'sherman-leader-t1',
-          text: 'Sherman’s Move All can bring hikers who already acted, for free, and bringing hikers who haven’t acted costs no extra Appetite.',
+          text: fromLevel(TANK, tankII),
           changed: ['bringing hikers who haven’t acted costs no extra Appetite'],
         }),
         shermanLeader(3, 'Tank Butt III', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'sherman-leader-t2',
-          text: `${tankTop} Each hiker he brings who already acted has a ${pct(at(B.tankButtIII.action, 1))} chance to get another action.`,
+          text: fromLevel(
+            TANK,
+            (t) =>
+              `${tankII(t)} Each hiker he brings who already acted has a ${pct(at(B.tankButtIII.action, 1))} chance to get another action.`,
+          ),
           changed: [
             `Each hiker he brings who already acted has a ${pct(at(B.tankButtIII.action, 1))} chance to get another action.`,
           ],
           levels: [2, 3].map((l) =>
             lv(
-              `${tankTop} Each hiker he brings who already acted has a ${pct(at(B.tankButtIII.action, l))} chance to get another action.`,
-              pct(at(B.tankButtIII.action, l)),
+              fromLevel(
+                TANK,
+                (t) =>
+                  `${tankII(t)} Each hiker he brings who already acted has a ${pct(at(B.tankButtIII.action, l))} chance to get another action.`,
+              ),
+              // With the words after it, so it never lands on Tank Butt's own chance.
+              `${pct(at(B.tankButtIII.action, l))} chance to get another action`,
             ),
           ),
         }),
@@ -1158,31 +1348,21 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         shermanTrekker(1, 'Trespasser', {
           step: 'new',
           kind: 'passive',
-          text: `Moving alone, Sherman can cross to a tile next to him with no line, for ${at(B.trespasser.appetite, 1)} extra Appetite.`,
+          text: trespassText(1),
           levels: [
-            ...[2, 3].map((l) =>
-              lv(
-                `Moving alone, Sherman can cross to a tile next to him with no line, for ${at(B.trespasser.appetite, l)} extra Appetite.`,
-                `${at(B.trespasser.appetite, l)} extra`,
-              ),
-            ),
-            lv(
-              'Moving alone, Sherman can cross to a tile next to him with no line, for no extra Appetite.',
-              'no extra',
-            ),
+            ...[2, 3].map((l) => lv(trespassText(l), `${at(B.trespasser.appetite, l)} extra`)),
+            lv(trespassText(4), 'no extra'),
           ],
         }),
         shermanTrekker(2, 'Trespasser II', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'sherman-trekker-t1',
-          text: `${trespassTop} Moving alone, he has a ${pct(at(B.trespasserII.skip, 1))} chance not to set off the challenge where he lands.`,
-          changed: [
-            `Moving alone, he has a ${pct(at(B.trespasserII.skip, 1))} chance not to set off the challenge where he lands.`,
-          ],
+          text: fromLevel(TRESPASS, (t) => `${trespassText(t)} ${trespassSkip(1)}`),
+          changed: [trespassSkip(1)],
           levels: [2, 3].map((l) =>
             lv(
-              `${trespassTop} Moving alone, he has a ${pct(at(B.trespasserII.skip, l))} chance not to set off the challenge where he lands.`,
+              fromLevel(TRESPASS, (t) => `${trespassText(t)} ${trespassSkip(l)}`),
               pct(at(B.trespasserII.skip, l)),
             ),
           ),
@@ -1191,7 +1371,8 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'sherman-trekker-t2',
-          text: `${trespassTop} Moving alone, he has a ${pct(at(B.trespasserII.skip, 3))} chance not to set off the challenge where he lands. His Move All can cross where there’s no line too, bringing the others.`,
+          text: (lvOf) =>
+            `${trespassText(lvOf(TRESPASS))} ${trespassSkip(lvOf(TRESPASS_II))} His Move All can cross where there’s no line too, bringing the others.`,
           changed: ['His Move All can cross where there’s no line too, bringing the others.'],
         }),
       ]),
@@ -1199,23 +1380,18 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         shermanHardy(1, 'Day Napper', {
           step: 'new',
           kind: 'passive',
-          text: `Sherman can Sleep in the Morning, for +${at(B.dayNapper.energy, 1)} Energy.`,
-          levels: [
-            lv(
-              `Sherman can Sleep in the Morning, for +${at(B.dayNapper.energy, 2)} Energy.`,
-              `+${at(B.dayNapper.energy, 2)}`,
-            ),
-          ],
+          text: napText(1),
+          levels: [lv(napText(2), `+${at(B.dayNapper.energy, 2)}`)],
         }),
         shermanHardy(2, 'Day Napper II', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'sherman-hardy-t1',
-          text: `${napTop} He can Sleep in the Afternoon too, for the same Energy.`,
-          changed: ['He can Sleep in the Afternoon too, for the same Energy.'],
+          text: fromLevel(NAPPER, (n) => `${napText(n)} ${napAfternoon(1)}`),
+          changed: [napAfternoon(1)],
           levels: [
             lv(
-              `${napTop} He can Sleep in the Afternoon too, for +${at(B.dayNapper.afternoonExtra, 2)} more.`,
+              fromLevel(NAPPER, (n) => `${napText(n)} ${napAfternoon(2)}`),
               `+${at(B.dayNapper.afternoonExtra, 2)} more`,
             ),
           ],
@@ -1224,13 +1400,15 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'sherman-hardy-t2',
-          text: `${napTop} ${napII} After sleeping in the day he’s Refreshed for ${at(B.dayNapperIII.phases, 1)} phase.`,
+          text: (lvOf) =>
+            `${napText(lvOf(NAPPER))} ${napAfternoon(lvOf(NAPPER_II))} After sleeping in the day he’s Refreshed for ${at(B.dayNapperIII.phases, 1)} phase.`,
           changed: [
             `After sleeping in the day he’s Refreshed for ${at(B.dayNapperIII.phases, 1)} phase.`,
           ],
           levels: [
             lv(
-              `${napTop} ${napII} After sleeping in the day he’s Refreshed for ${at(B.dayNapperIII.phases, 2)} phases.`,
+              (lvOf) =>
+                `${napText(lvOf(NAPPER))} ${napAfternoon(lvOf(NAPPER_II))} After sleeping in the day he’s Refreshed for ${at(B.dayNapperIII.phases, 2)} phases.`,
               `${at(B.dayNapperIII.phases, 2)} phases`,
             ),
           ],
@@ -1246,27 +1424,28 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         pearlTrekker(1, 'Wanderer', {
           step: 'new',
           kind: 'passive',
-          text: `While Pearl is alone on her tile, night events are ${at(B.wanderer.shield, 1)}% less likely to hit her.`,
+          text: wandererText(1),
           levels: [
-            lv(
-              `While Pearl is alone on her tile, night events are ${at(B.wanderer.shield, 2)}% less likely to hit her.`,
-              `${at(B.wanderer.shield, 2)}%`,
-            ),
-            lv('While Pearl is alone on her tile, night events never hit her.', 'never'),
+            lv(wandererText(2), `${at(B.wanderer.shield, 2)}%`),
+            lv(wandererText(3), 'never'),
           ],
         }),
         pearlTrekker(2, 'Wanderer II', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'pearl-trekker-t1',
-          text: `While Pearl is alone on her tile, night events never hit her. ${wandererMove}`,
+          text: fromLevel(WANDERER, (w) => `${wandererText(w)} ${wandererMove}`),
           changed: [wandererMove],
         }),
         pearlTrekker(3, 'Wanderer III', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'pearl-trekker-t2',
-          text: `While Pearl is alone on her tile, night events never hit her. ${wandererMove} That move doesn’t use her action (once a phase).`,
+          text: fromLevel(
+            WANDERER,
+            (w) =>
+              `${wandererText(w)} ${wandererMove} That move doesn’t use her action (once a phase).`,
+          ),
           changed: ['That move doesn’t use her action (once a phase).'],
         }),
       ]),
@@ -1286,20 +1465,28 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'pearl-scavenger-t1',
-          text: pirateAny,
+          text: fromLevel(PIRATE, pirateAny),
           changed: ['On a tile with any node'],
         }),
         pearlScavenger(3, 'Pirate III', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'pearl-scavenger-t2',
-          text: `${pirateAny} Items Pearl finds by scavenging are always Quality ${at(B.pirateIII.quality, 1)}.`,
+          text: fromLevel(
+            PIRATE,
+            (p) =>
+              `${pirateAny(p)} Items Pearl finds by scavenging are always Quality ${at(B.pirateIII.quality, 1)}.`,
+          ),
           changed: [
             `Items Pearl finds by scavenging are always Quality ${at(B.pirateIII.quality, 1)}.`,
           ],
           levels: [
             lv(
-              `${pirateAny} Items Pearl finds by scavenging are always Quality ${at(B.pirateIII.quality, 2)}.`,
+              fromLevel(
+                PIRATE,
+                (p) =>
+                  `${pirateAny(p)} Items Pearl finds by scavenging are always Quality ${at(B.pirateIII.quality, 2)}.`,
+              ),
               `Quality ${at(B.pirateIII.quality, 2)}`,
             ),
           ],
@@ -1324,18 +1511,25 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'pearl-entertainer-t1',
-          text: `+${B.pharaoh.luck} Luck, always, and ${B.pharaoh.cards} more card when Pearl scavenges.`,
+          text: fromLevel(PHARAOH, pharaohCards),
           changed: [`and ${B.pharaoh.cards} more card when Pearl scavenges`],
         }),
         pearlEntertainer(3, 'Pharaoh III', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'pearl-entertainer-t2',
-          text: `+${B.pharaoh.luck} Luck, always, and ${B.pharaoh.cards} more card when Pearl scavenges. Every hiker on her tile gets +${B.pharaoh.luck} Luck too.`,
+          text: fromLevel(
+            PHARAOH,
+            (p) => `${pharaohCards(p)} Every hiker on her tile gets +${B.pharaoh.luck} Luck too.`,
+          ),
           changed: [`Every hiker on her tile gets +${B.pharaoh.luck} Luck too.`],
           levels: [
             lv(
-              `+${B.pharaoh.luck} Luck, always, and ${B.pharaoh.cards} more card when Pearl scavenges. Every hiker on her tile gets +${B.pharaoh.luck} Luck too, and Pearl gets +${B.pharaoh.luckII}.`,
+              fromLevel(
+                PHARAOH,
+                (p) =>
+                  `${pharaohCards(p)} Every hiker on her tile gets +${B.pharaoh.luck} Luck too, and Pearl gets +${B.pharaoh.luckII}.`,
+              ),
               `Pearl gets +${B.pharaoh.luckII}`,
             ),
           ],
@@ -1390,36 +1584,27 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         scarletHardy(1, 'Beggar', {
           step: 'new',
           kind: 'passive',
-          text: `When another hiker on Scarlet’s tile eats, a ${pct(at(B.beggar.chance, 1))} chance she gains +${at(B.beggar.gain, 1)} Appetite.`,
+          text: begText(1, 'Appetite'),
           levels: [
-            lv(
-              `When another hiker on Scarlet’s tile eats, a ${pct(at(B.beggar.chance, 2))} chance she gains +${at(B.beggar.gain, 2)} Appetite.`,
-              pct(at(B.beggar.chance, 2)),
-            ),
-            lv(
-              `When another hiker on Scarlet’s tile eats, she gains +${at(B.beggar.gain, 3)} Appetite.`,
-              'she gains',
-            ),
-            lv(
-              `When another hiker on Scarlet’s tile eats, she gains +${at(B.beggar.gain, 4)} Appetite.`,
-              `+${at(B.beggar.gain, 4)}`,
-            ),
+            lv(begText(2, 'Appetite'), pct(at(B.beggar.chance, 2))),
+            lv(begText(3, 'Appetite'), 'she gains'),
+            lv(begText(4, 'Appetite'), `+${at(B.beggar.gain, 4)}`),
           ],
         }),
         scarletHardy(2, 'Beggar II', {
           step: 'upgrade',
           kind: 'toggle',
           upgrades: 'scarlet-hardy-t1',
-          on: begTop,
-          off: begEnergy,
-          changed: [`+${at(B.beggar.gain, 4)} Energy`],
+          on: fromLevel(BEGGAR, (b) => begText(b, 'Appetite')),
+          off: fromLevel(BEGGAR, (b) => begText(b, 'Energy')),
+          changed: [fromLevel(BEGGAR, (b) => `+${at(B.beggar.gain, b)} Energy`)],
         }),
         scarletHardy(3, 'Beggar III', {
           step: 'upgrade',
           kind: 'toggle',
           upgrades: 'scarlet-hardy-t2',
-          on: `${begTop} ${begShare}`,
-          off: `${begEnergy} ${begShare}`,
+          on: fromLevel(BEGGAR, (b) => `${begText(b, 'Appetite')} ${begShare}`),
+          off: fromLevel(BEGGAR, (b) => `${begText(b, 'Energy')} ${begShare}`),
           changed: [begShare],
         }),
       ]),
@@ -1427,35 +1612,29 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         scarletFollower(1, 'Red Pack', {
           step: 'new',
           kind: 'passive',
-          text: `Being brought along by Cody’s or Duke’s Move All costs ${B.redPack.discount} less Appetite for Scarlet.`,
+          text: redPackText(1),
           levels: [
-            lv(
-              `Being brought along by Cody’s or Duke’s Move All costs ${B.redPack.discount} less Appetite for Scarlet, and the mover gains 1 Morale.`,
-              'the mover gains 1 Morale',
-            ),
-            lv(
-              `Being brought along by Cody’s or Duke’s Move All costs ${B.redPack.discount} less Appetite for Scarlet, the mover gains 1 Morale and is Sated for a phase.`,
-              'Sated for a phase',
-            ),
+            lv(redPackText(2), 'the mover gains 1 Morale'),
+            lv(redPackText(3), 'Sated for a phase'),
           ],
         }),
         scarletFollower(2, 'Red Pack II', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'scarlet-follower-t1',
-          text: `${redTop} It doesn’t use her action.`,
-          changed: ['It doesn’t use her action.'],
+          text: fromLevel(RED_PACK, (r) => `${redPackText(r)} ${redPackII(1)}`),
+          changed: [redPackII(1)],
           levels: [
             lv(
-              `${redTop} It doesn’t use her action, and she’s Energized for a phase.`,
+              fromLevel(RED_PACK, (r) => `${redPackText(r)} ${redPackII(2)}`),
               'Energized for a phase',
             ),
             lv(
-              `${redTop} It doesn’t use her action, and she’s Refreshed for a phase.`,
+              fromLevel(RED_PACK, (r) => `${redPackText(r)} ${redPackII(3)}`),
               'Refreshed for a phase',
             ),
             lv(
-              `${redTop} It doesn’t use her action, and she’s Refreshed for a phase and Motivated for a day.`,
+              fromLevel(RED_PACK, (r) => `${redPackText(r)} ${redPackII(4)}`),
               'Motivated for a day',
             ),
           ],
@@ -1464,7 +1643,8 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'scarlet-follower-t2',
-          text: `Being brought along by anyone’s Move All costs ${B.redPack.discount} less Appetite for Scarlet, the mover gains 1 Morale and is Sated for a phase. It doesn’t use her action, and she’s Refreshed for a phase and Motivated for a day.`,
+          text: (lvOf) =>
+            `${redPackText(lvOf(RED_PACK), 'anyone’s')} ${redPackII(lvOf(RED_PACK_II))}`,
           changed: ['anyone’s Move All'],
         }),
       ]),
@@ -1485,19 +1665,30 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'duke-naturalist-t1',
-          text: delicateUp(1),
+          text: fromLevel(DELICATE, (d) => delicateUp(1, d)),
           changed: [`goes up by ${at(B.delicateII.rise, 1)} instead of dropping`],
-          levels: [2, 3].map((l) => lv(delicateUp(l), `goes up by ${at(B.delicateII.rise, l)}`)),
+          levels: [2, 3].map((l) =>
+            lv(
+              fromLevel(DELICATE, (d) => delicateUp(l, d)),
+              `goes up by ${at(B.delicateII.rise, l)}`,
+            ),
+          ),
         }),
         dukeNaturalist(3, 'Delicate III', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'duke-naturalist-t2',
-          text: `${delicateUp(3)} ${delicateLuck(1)}`,
+          text: (lvOf) => `${delicateUp(lvOf(DELICATE_II), lvOf(DELICATE))} ${delicateLuck(1)}`,
           changed: [delicateLuck(1)],
           levels: [
-            lv(`${delicateUp(3)} ${delicateLuck(2)}`, `above ${pct(at(B.delicateIII.above, 2))}`),
-            lv(`${delicateUp(3)} ${delicateLuck(3)}`, `+${at(B.delicateIII.luck, 3)} Luck`),
+            lv(
+              (lvOf) => `${delicateUp(lvOf(DELICATE_II), lvOf(DELICATE))} ${delicateLuck(2)}`,
+              `above ${pct(at(B.delicateIII.above, 2))}`,
+            ),
+            lv(
+              (lvOf) => `${delicateUp(lvOf(DELICATE_II), lvOf(DELICATE))} ${delicateLuck(3)}`,
+              `+${at(B.delicateIII.luck, 3)} Luck`,
+            ),
           ],
         }),
       ]),
@@ -1506,31 +1697,32 @@ export const HIKER_TREES: readonly HikerTrees[] = [
         dukePacker(1, 'Middle Red', {
           step: 'new',
           kind: 'passive',
-          text: redSlots(at(B.middleRed.slots, 1), 1),
+          text: redSlotsAt(1),
           levels: [
-            lv(redSlots(at(B.middleRed.slots, 2), 1), `+${at(B.middleRed.slots, 2)} item slots`),
-            lv(redSlots(at(B.middleRed.slots, 3), 2), 'on Duke’s tile or one next to it'),
-            lv(redSlots(at(B.middleRed.slots, 4), 3), 'any hiker'),
+            lv(redSlotsAt(2), `+${at(B.middleRed.slots, 2)} item slots`),
+            lv(redSlotsAt(3), 'on Duke’s tile or one next to it'),
+            lv(redSlotsAt(4), 'any hiker'),
           ],
         }),
         dukePacker(2, 'Middle Red II', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'duke-packer-t1',
-          text: `${redTopI} ${redRoom(at(B.middleRedII.resources, 1), 1)}`,
-          changed: [redRoom(at(B.middleRedII.resources, 1), 1)],
+          text: fromLevel(MIDDLE_RED, (r) => `${redSlotsAt(r)} ${redRoomAt(1)}`),
+          changed: [redRoomAt(1)],
           levels: [
             lv(
-              `${redTopI} ${redRoom(at(B.middleRedII.resources, 2), 1)}`,
+              fromLevel(MIDDLE_RED, (r) => `${redSlotsAt(r)} ${redRoomAt(2)}`),
               `Room for ${at(B.middleRedII.resources, 2)} more`,
             ),
             lv(
-              `${redTopI} ${redRoom(at(B.middleRedII.resources, 3), 2)}`,
-              'Cody or Scarlet is on Duke’s tile or one next to it',
+              fromLevel(MIDDLE_RED, (r) => `${redSlotsAt(r)} ${redRoomAt(3)}`),
+              // With "resources", so it never lands on Middle Red's own (same) words.
+              `resources ${RED_WHEN[2]}`,
             ),
             lv(
-              `${redTopI} ${redRoom(at(B.middleRedII.resources, 4), 3)}`,
-              'Room for 5 more resources while any hiker',
+              fromLevel(MIDDLE_RED, (r) => `${redSlotsAt(r)} ${redRoomAt(4)}`),
+              `Room for ${at(B.middleRedII.resources, 4)} more resources while any hiker`,
             ),
           ],
         }),
@@ -1538,15 +1730,12 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'duke-packer-t2',
-          text: `${redTopII} ${redScavenge(1)}`,
+          text: (lvOf) => redIII(lvOf, 1),
           changed: [redScavenge(1)],
           levels: [
-            lv(
-              `${redTopII} ${redScavenge(2)}`,
-              `he sees ${at(B.middleRedIII.cards, 2)} more cards`,
-            ),
-            lv(`${redTopII} ${redScavenge(3)}`, 'it costs him no Energy'),
-            lv(`${redTopII} ${redScavenge(4)}`, 'When Duke scavenges with any hiker'),
+            lv((lvOf) => redIII(lvOf, 2), `he sees ${at(B.middleRedIII.cards, 2)} more cards`),
+            lv((lvOf) => redIII(lvOf, 3), 'it costs him no Energy'),
+            lv((lvOf) => redIII(lvOf, 4), 'When Duke scavenges with any hiker'),
           ],
         }),
       ]),
@@ -1573,11 +1762,11 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'brutus-crafter-t1',
-          text: chaosText(0, at(B.chaoticCrafterII.chance, 1)),
+          text: fromLevel(CHAOS, (c) => chaosAt(c, 1)),
           changed: [pct(at(B.chaoticCrafterII.chance, 1))],
           levels: [2, 3, 4].map((l) =>
             lv(
-              chaosText(0, at(B.chaoticCrafterII.chance, l)),
+              fromLevel(CHAOS, (c) => chaosAt(c, l)),
               pct(at(B.chaoticCrafterII.chance, l)),
             ),
           ),
@@ -1586,12 +1775,21 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'brutus-crafter-t2',
-          text: `${chaosTopII} ${chaosBonus(1)}`,
+          text: (lvOf) => `${chaosAt(lvOf(CHAOS), lvOf(CHAOS_II))} ${chaosBonus(1)}`,
           changed: [chaosBonus(1)],
           levels: [
-            lv(`${chaosTopII} ${chaosBonus(2)}`, `+${at(B.chaoticCrafterIII.tiers, 2)} tier`),
-            lv(`${chaosTopII} ${chaosBonus(3)}`, `+${at(B.chaoticCrafterIII.quality, 3)} Quality`),
-            lv(`${chaosTopII} ${chaosBonus(4)}`, `+${at(B.chaoticCrafterIII.tiers, 4)} tiers`),
+            lv(
+              (lvOf) => `${chaosAt(lvOf(CHAOS), lvOf(CHAOS_II))} ${chaosBonus(2)}`,
+              `+${at(B.chaoticCrafterIII.tiers, 2)} tier`,
+            ),
+            lv(
+              (lvOf) => `${chaosAt(lvOf(CHAOS), lvOf(CHAOS_II))} ${chaosBonus(3)}`,
+              `+${at(B.chaoticCrafterIII.quality, 3)} Quality`,
+            ),
+            lv(
+              (lvOf) => `${chaosAt(lvOf(CHAOS), lvOf(CHAOS_II))} ${chaosBonus(4)}`,
+              `+${at(B.chaoticCrafterIII.tiers, 4)} tiers`,
+            ),
           ],
         }),
       ]),
@@ -1606,17 +1804,24 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'brutus-scavenger-t1',
-          text: `${lostText(4)} ${lostCards(1)}`,
+          text: fromLevel(LOST, (l) => `${lostText(l)} ${lostCards(1)}`),
           changed: [lostCards(1)],
-          levels: [lv(`${lostText(4)} ${lostCards(2)}`, `${at(B.lostII.cards, 2)} more cards`)],
+          levels: [
+            lv(
+              fromLevel(LOST, (l) => `${lostText(l)} ${lostCards(2)}`),
+              `${at(B.lostII.cards, 2)} more cards`,
+            ),
+          ],
         }),
         brutusScavenger(3, 'Lost III', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'brutus-scavenger-t2',
-          text: lostBecomes(1),
+          text: (lvOf) => lostBecomes(1, lvOf),
           changed: [`and then becomes ${LOST_CARD[1]}`],
-          levels: [2, 3, 4].map((l) => lv(lostBecomes(l), LOST_CARD[l]!.replace(/^a /, ''))),
+          levels: [2, 3, 4].map((l) =>
+            lv((lvOf) => lostBecomes(l, lvOf), LOST_CARD[l]!.replace(/^a /, '')),
+          ),
         }),
       ]),
       tree('brutus-jack', 'jack', [
@@ -1632,11 +1837,15 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'brutus-jack-t1',
-          text: confusedText('phase', at(B.confused.chance, 4), at(B.confusedII.amount, 1)),
+          text: fromLevel(CONFUSED, (c) =>
+            confusedText('phase', at(B.confused.chance, c), at(B.confusedII.amount, 1)),
+          ),
           changed: ['each phase'],
           levels: [
             lv(
-              confusedText('phase', at(B.confused.chance, 4), at(B.confusedII.amount, 2)),
+              fromLevel(CONFUSED, (c) =>
+                confusedText('phase', at(B.confused.chance, c), at(B.confusedII.amount, 2)),
+              ),
               `gains ${at(B.confusedII.amount, 2)}`,
             ),
           ],
@@ -1645,32 +1854,11 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'brutus-jack-t2',
-          text: confusedText(
-            'phase',
-            at(B.confused.chance, 4),
-            at(B.confusedII.amount, 2),
-            CONFUSED_SHARE[1],
-          ),
+          text: (lvOf) => confusedIII(lvOf, 1),
           changed: ['and a random hiker on his tile gets the same'],
           levels: [
-            lv(
-              confusedText(
-                'phase',
-                at(B.confused.chance, 4),
-                at(B.confusedII.amount, 2),
-                CONFUSED_SHARE[2],
-              ),
-              'every hiker on his tile',
-            ),
-            lv(
-              confusedText(
-                'phase',
-                at(B.confused.chance, 4),
-                at(B.confusedII.amount, 2),
-                CONFUSED_SHARE[3],
-              ),
-              'or the tiles next to it',
-            ),
+            lv((lvOf) => confusedIII(lvOf, 2), 'every hiker on his tile'),
+            lv((lvOf) => confusedIII(lvOf, 3), 'or the tiles next to it'),
           ],
         }),
       ]),
@@ -1697,14 +1885,14 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           kind: 'usable',
           uses: 'At night',
           upgrades: 'hershal-watcher-t1',
-          text: guardText(at(B.guardDogII.appetite, 1), GD_TOP),
+          text: guardText(at(B.guardDogII.appetite, 1), GD_FULL),
           changed: [`${at(B.guardDogII.appetite, 1)} Appetite`],
           levels: [
             lv(
-              guardText(at(B.guardDogII.appetite, 2), GD_TOP),
+              guardText(at(B.guardDogII.appetite, 2), GD_FULL),
               `${at(B.guardDogII.appetite, 2)} Appetite`,
             ),
-            lv(guardText(null, GD_TOP), 'Always on, for nothing'),
+            lv(guardText(null, GD_FULL), 'Always on, for nothing'),
           ],
         }),
         hershalWatcher(3, 'Guard Dog III', {
@@ -1794,11 +1982,15 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'toggle',
           upgrades: 'sinjon-hardy-t1',
-          on: `${FLUFF[4]!} ${fluffII(1)}`,
+          on: fromLevel(FLUFF_ID, (f) => `${fluffAt(f)} ${fluffII(1)}`),
           off: 'Nothing.',
           changed: [`${at(B.fluffArmorII.days, 1)} days`],
           levels: [
-            lvt(`${FLUFF[4]!} ${fluffII(2)}`, 'Nothing.', `${at(B.fluffArmorII.days, 2)} days`),
+            lvt(
+              fromLevel(FLUFF_ID, (f) => `${fluffAt(f)} ${fluffII(2)}`),
+              'Nothing.',
+              `${at(B.fluffArmorII.days, 2)} days`,
+            ),
           ],
         }),
         sinjonHardy(3, 'Fluff Armor III', {
@@ -1844,11 +2036,11 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'sinjon-support-t1',
-          text: pillowText(PILLOW_TOP, at(B.pillowII.energy, 1)),
+          text: pillowText(PILLOW_FULL, at(B.pillowII.energy, 1)),
           changed: [`${at(B.pillowII.energy, 1)} Energy`],
           levels: [
             lv(
-              pillowText(PILLOW_TOP, at(B.pillowII.energy, 2)),
+              pillowText(PILLOW_FULL, at(B.pillowII.energy, 2)),
               `${at(B.pillowII.energy, 2)} Energy`,
             ),
           ],
@@ -1929,12 +2121,12 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'toggle',
           upgrades: 'anni-crafter-t1',
-          on: WINE_TOP,
+          on: fromLevel(WINE, wineText),
           off: wineOff(1),
           changed: [wineOff(1)],
           levels: [2, 3].map((l) =>
             lvt(
-              `${WINE_TOP}${wineFlips(l)}`,
+              fromLevel(WINE, (w) => `${wineText(w)}${wineFlips(l)}`),
               wineOff(l),
               `${at(B.wineExpertII.flips, l)} more flip${at(B.wineExpertII.flips, l) === 1 ? '' : 's'}`,
             ),

@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../config/balance';
-import { HIKER_TREES, STEPS } from '../content/trails/trees';
+import { atLevel, HIKER_TREES, STEPS } from '../content/trails/trees';
 import { TRAITS } from '../content/traits';
 import { validateAction } from './applyAction';
 import { deserialize, serialize } from './save';
@@ -31,9 +31,10 @@ describe('the trees', () => {
         expect(up?.tree, step.id).toBe(STEPS.get(step.id)?.tree);
         expect(up!.step.tier, step.id).toBeLessThan(step.tier);
       }
-      // Every changed part is in the text, so it can be shown in yellow.
-      const text = `${step.text ?? ''} ${step.on ?? ''} ${step.off ?? ''}`;
-      for (const part of step.changed ?? []) expect(text, step.id).toContain(part);
+      // Every changed part is in the text, so it can be shown in yellow (Level 1's words, 58 §11).
+      const words = atLevel(step, 1);
+      const text = `${words.text ?? ''} ${words.on ?? ''} ${words.off ?? ''}`;
+      for (const part of words.changed ?? []) expect(text, step.id).toContain(part);
       // No [brackets] or code words in player text.
       expect(text, step.id).not.toMatch(/[[\]]/);
     }

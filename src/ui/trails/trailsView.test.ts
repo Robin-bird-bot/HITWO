@@ -227,3 +227,27 @@ describe('Black Diamond’s start on the Party LV pill (56, section 12)', () => 
     expect(shownProgress(s)).toMatchObject({ level: 3, points: 6, fill: 0, rolls: 0 });
   });
 });
+
+describe('upgrade words follow what the hiker has learned (58, section 11)', () => {
+  const M = BALANCE.trails.madeline;
+  const xp = (n: number | undefined) => `, ${n} XP for each hiker on her tile`;
+
+  it('Psychologist II reads Psychologist’s level: Level 1’s XP, then Level 3’s', () => {
+    const s = trailGame([['madeline', 'madeline-academic']]);
+    const madeline = () => hiker(s, 'madeline');
+    learnStep(s, madeline(), 'madeline-academic-t2');
+    const psychII = () => trailsView(s, madeline())[1]!.steps[1]!;
+    expect(psychII().step.text).toContain(xp(M.psychologist.xp[0]));
+    expect(psychII().next?.step.text).toContain(xp(M.psychologist.xp[0]));
+    // Raised twice, to Level 3: the window, the next level and every level card follow.
+    learnStep(s, madeline(), 'madeline-academic-t1');
+    learnStep(s, madeline(), 'madeline-academic-t1');
+    expect(psychII().step.text).toContain(xp(M.psychologist.xp[2]));
+    expect(psychII().next?.step.text).toContain(xp(M.psychologist.xp[2]));
+    for (const card of levelCards(psychII())) {
+      expect(card.words.text, `level ${card.n}`).toContain(xp(M.psychologist.xp[2]));
+    }
+    // The look-only Paths window knows no hiker: Level 1's.
+    expect(previewView('madeline')[1]!.steps[1]!.step.text).toContain(xp(M.psychologist.xp[0]));
+  });
+});

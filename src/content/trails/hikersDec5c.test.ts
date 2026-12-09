@@ -16,7 +16,7 @@ import { learnStep } from '../../engine/trails';
 import type { Action, GameState } from '../../engine/types';
 import { NIGHT_OUTCOMES } from '../nightEvents';
 import { ROSTER_BY_ID } from '../roster';
-import { atLevel, HIKER_TREES, levelCount, stepLevelOf } from './trees';
+import { atLevel, HIKER_TREES, levelCount, levelsOf, stepLevelOf, STEPS } from './trees';
 
 const T = BALANCE.trails;
 const M = T.madeline;
@@ -223,6 +223,29 @@ describe('Madeline', () => {
     expect(validateAction(busy, use('madeline', 'psychologist'))).toMatch(/already acted/);
     toLevel(busy, 'madeline', 'madeline-academic-t2', 3);
     expect(validateAction(busy, use('madeline', 'psychologist'))).toBeFalsy();
+  });
+
+  it('Psychologist II’s words follow Psychologist’s learned level (58, section 11)', () => {
+    const two = STEPS.get('madeline-academic-t2')!.step;
+    const s = office('madeline-academic', ['madeline-academic-t2']);
+    const words = (st: GameState, level = 1) =>
+      atLevel(two, level, levelsOf(hiker(st, 'madeline'))).text;
+    // Psychologist at Level 1: Level 1's XP.
+    expect(words(s)).toBe(
+      `Once a day, for ${M.psychologistII.energy[0]} Energy and her turn, ${M.psychologist.xp[0]} XP for each hiker on her tile.`,
+    );
+    // At Level 3: Level 3's, at every level of Psychologist II.
+    toLevel(s, 'madeline', 'madeline-academic-t1', 3);
+    expect(words(s)).toContain(`, ${M.psychologist.xp[2]} XP for each hiker`);
+    expect(words(s, 3)).toBe(
+      `Once a day, for ${M.psychologistII.energy[2]} Energy, ${M.psychologist.xp[2]} XP for each hiker on her tile. It doesn’t use her turn.`,
+    );
+    // With no hiker known, the step below reads at Level 1.
+    expect(atLevel(two, 1).text).toContain(`, ${M.psychologist.xp[0]} XP for each hiker`);
+    // And the game gives what the words say.
+    const xp = (st: GameState) => hiker(st, 'gdog').xp;
+    const before = xp(s);
+    expect(xp(run(s, use('madeline', 'psychologist'))) - before).toBe(M.psychologist.xp[2]);
   });
 
   it('Psychologist III: everyone on her tile Inspired for 1 phase, 2 phases, then a day', () => {
