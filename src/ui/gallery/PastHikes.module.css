@@ -238,6 +238,16 @@
   letter-spacing: 1.5px;
   color: #c9c2b2;
 }
+/* An older Black Diamond try (56, section 17.2). */
+.oldTrail {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #5e5648;
+  color: #f1eadb;
+  font: 400 8px var(--font-pixel);
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
 
 @keyframes holo {
   to {

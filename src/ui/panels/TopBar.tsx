@@ -45,6 +45,8 @@ import { smogHere, smogIn } from '../../engine/smog';
 import { SmogBadge } from '../weather/SmogBadge';
 import smogStyles from '../weather/SmogBadge.module.css';
 import { BIOMES } from '../../content/biomes';
+import { areaCorner } from '../map/areaLook';
+import { burnedHere } from './abundanceLook';
 import { runBiomes } from '../../engine/run';
 import { PlantFlagsSetting } from '../cosmetics/PlantFlagsSetting';
 
@@ -72,8 +74,15 @@ export function BiomeCard({ state }: { state: GameState }) {
         </div>
       </div>
       <span className={styles.small}>
-        Section {state.sectionIndex + 1} of {sections} · Tier {ROMAN[tier - 1] ?? tier}
+        {/* Black Diamond's one trail: the area reached (56, section 11.3). */}
+        {areaCorner(state) ??
+          `Section ${state.sectionIndex + 1} of ${sections} · Tier ${ROMAN[tier - 1] ?? tier}`}
       </span>
+      {BIOMES[biome].effectLine && (
+        <span className={styles.small} data-effect="">
+          {BIOMES[biome].effectLine}
+        </span>
+      )}
     </Panel>
   );
 }
@@ -186,7 +195,7 @@ export function AbundanceCard({ state }: { state: GameState }) {
       }
     >
       <div className={styles.meters}>
-        <AbundanceBar level={state.abundance} showNumber />
+        <AbundanceBar level={state.abundance} showNumber burned={burnedHere(state)} />
       </div>
     </Panel>
   );

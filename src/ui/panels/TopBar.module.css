@@ -439,3 +439,11 @@
 .small[data-ok] {
   color: #7fc29b;
 }
+/* A biome's own effect (the Nightmare Lands' BURNED · ABUNDANCE DROPS ×2). */
+.small[data-effect] {
+  display: block;
+  margin-top: 2px;
+  font: 400 12px var(--font-pixel);
+  letter-spacing: 1px;
+  color: #e8743b;
+}

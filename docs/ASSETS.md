@@ -241,6 +241,12 @@ The sky is a CSS gradient that changes with the phase (see "UI patterns" in the 
 
 - **The hats** (`public/assets/hats/`, `55-medium-fixes-caps-and-the-shop.md`, section 17), Wyatt's pictures from `art/hats/`, trimmed to their edges: `pirate-hat.png` (600 × 562), `sunglasses.png` (656 × 227) and `crown.png` (594 × 436). Where each sits on a portrait is in `public/assets/portraits/portraits.json` as `hat` (`head`: a list of `[x, y, width, tilt]`, `eyes`: one), for the 32 portraits that can wear hats; the variants have none. The seed values came from `art/hats/hat-anchors.json`; the hat sheet kit (`docs/art/hat-sheet-kit/`) and the Hat Fitter (`#debug-hats`) fix them. `src/ui/hats/HatLayer.tsx` draws them.
 
+## Dec 8: the Nightmare Lands' map
+
+- **The three areas' map colors** (`public/assets/map/palettes.json` as `nightmare-ash`, `nightmare-ember` and `nightmare-blaze`, `56-custom-black-diamond-and-shop.md`, section 11.4), Wyatt's from `art/map/nightmare-palettes.json`: cold greys and black crowns, then charred browns with ember specks, then crowns on fire over a glowing floor. They share their land rules, so one map blends them by row.
+- **Their stamps** (`public/assets/map/stamps/nightmare-ash/`, `nightmare-ember/` and `nightmare-blaze/`, six each: conifer, leafy-tree, autumn-tree, bush, rock and peak), Wyatt's, made by `docs/mockups/dec8/tools/nightmare_stamps.py`: bare snags and a cold stump, then smoldering ones, then on fire. The Blaze's flames, the embers and the Ashes' falling ash are drawn over them in code (`src/ui/map/NightmareLayers.tsx`).
+- **Its place names** (`public/assets/map/oregon-names.json` as `biomes.nightmareLands`), from `art/map/nightmare-names.json`.
+
 ## Still missing
 
 - **Bigger icon:** a hi-res mushroom.

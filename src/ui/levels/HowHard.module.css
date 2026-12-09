@@ -206,6 +206,15 @@
   color: #6e5a44;
 }
 
+/* Black Diamond's start (56, section 17.1): in green, under the facts. */
+.startLine {
+  margin: 12px 0 0;
+  font: 400 14px var(--font-pixel);
+  letter-spacing: 1.5px;
+  color: #3f8a5c;
+  text-align: center;
+}
+
 .added {
   margin-top: 14px;
   padding: 10px 14px 12px;

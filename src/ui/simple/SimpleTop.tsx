@@ -9,6 +9,7 @@ import { PHASES, type GameState, type Phase } from '../../engine';
 import { Icon } from '../icons/Icon';
 import { StormChip } from '../storm/StormChip';
 import { AbundanceBar } from '../panels/AbundanceBar';
+import { burnedHere } from '../panels/abundanceLook';
 import type { IconName } from '../icons/paths';
 import { Popout } from '../panels/Popout';
 import { WEATHER_COLOR, WEATHER_ICON, weatherNote } from '../weather/weatherLook';
@@ -153,7 +154,12 @@ export function GoalPill() {
 export function CapsPill({ state }: { state: GameState }) {
   return (
     <div className={styles.pill} data-tut="caps-pill" style={{ right: 80, top: 16 }}>
-      <AbundanceBar level={state.abundance} showNumber={false} width={110} />
+      <AbundanceBar
+        level={state.abundance}
+        showNumber={false}
+        width={110}
+        burned={burnedHere(state)}
+      />
       <span className={styles.capsPart} title="Acorn caps: the party purse">
         <Icon name="acorn" size={18} color="#D9A86A" />
         <span className={styles.capsCount}>{state.caps}</span>

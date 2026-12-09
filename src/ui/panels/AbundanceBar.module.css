@@ -44,3 +44,10 @@
     transition: none;
   }
 }
+
+/* A burned biome (56, section 10): an ember edge on the track. */
+.bar[data-burned] .track {
+  box-shadow:
+    0 0 0 1px #e8743b,
+    0 0 6px rgba(255, 106, 42, 0.6);
+}

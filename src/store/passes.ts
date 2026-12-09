@@ -39,7 +39,14 @@ import {
 } from '../engine/score';
 import { AUTOSAVE_KEY, loadAutosave, type StorageLike } from './autosave';
 import { capsEarned, earnCaps, earnInputOf, readCaps } from './goldenCaps';
-import { addPastHike, keepHistories, pastHikeOf, readPastHikes, type PastHike } from './pastHikes';
+import {
+  addPastHike,
+  keepHistories,
+  newBlackDiamondTrail,
+  pastHikeOf,
+  readPastHikes,
+  type PastHike,
+} from './pastHikes';
 
 const W = BALANCE.ui.who;
 const S = BALANCE.score;
@@ -47,11 +54,14 @@ const S = BALANCE.score;
 /**
  * The pass list's version. 2 (55-medium-fixes-caps-and-the-shop.md, section
  * 21): the Trading Post's keys, card art, cosmetics, looks, unopened packs,
- * repeats and best tiers. A version 1 list is read and filled in.
+ * repeats and best tiers. A version 1 list is read and filled in. 3
+ * (56-custom-black-diamond-and-shop.md, section 17.2): Black Diamond's new
+ * trail starts fresh, so an older pass's record is rebuilt from its new-trail
+ * tries (none yet).
  */
-export const PASS_VERSION = 2;
+export const PASS_VERSION = 3;
 /** The versions `readPasses` can read: older ones are filled in. */
-const READABLE_VERSIONS: readonly number[] = [1, 2];
+const READABLE_VERSIONS: readonly number[] = [1, 2, 3];
 export const PASSES_KEY = 'hike-in-the-woods/passes';
 
 export type PassColor = keyof typeof W.passColors;
@@ -399,12 +409,16 @@ export function betterBlackDiamond(
   return !best || compareBlackDiamond(next, best) > 0 ? next : best;
 }
 
-/** Black Diamond's record from Past Hikes (a pass from before it kept one). */
+/**
+ * Black Diamond's record from Past Hikes (a pass from before it kept one,
+ * or from before the new trail): only the new trail's tries (`trail: 2`;
+ * 56, section 17.2), since its rows can't be compared with the old ones.
+ */
 export function blackDiamondOf(
   hikes: readonly PastHike[],
 ): Pick<PassRecord, 'bestBlackDiamond' | 'blackDiamondTries' | 'blackDiamondEnds'> {
   let best: BlackDiamondBest | null = null;
-  const tries = hikes.filter((h) => h.blackDiamond);
+  const tries = hikes.filter((h) => h.blackDiamond && h.trail === 2);
   for (const h of tries) {
     const bd = h.blackDiamond!;
     best = betterBlackDiamond(best, {
@@ -595,7 +609,12 @@ const freshShop = (): Pick<
  * (so a later version's extra fields never break it). Null when it has no
  * id or name.
  */
-export function normalizePass(v: unknown): TrailPass | null {
+/**
+ * A stored pass, read leniently and filled in. `from` is the version it was
+ * stored at: a pass from before version 3 has its Black Diamond record
+ * rebuilt from the new trail's tries (56, section 17.2).
+ */
+export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPass | null {
   if (!isRecord(v)) return null;
   const id = str(v.id);
   const name = str(v.name);
@@ -654,8 +673,8 @@ export function normalizePass(v: unknown): TrailPass | null {
       // Passes from before How Hard? open on Medium.
       lastDifficulty: r.lastDifficulty == null ? null : readDifficulty(r.lastDifficulty),
       lastLength: r.lastLength === 'normal' || r.lastLength === 'full' ? r.lastLength : null,
-      // Passes from before Black Diamond's record: their Past Hikes say.
-      ...(typeof r.blackDiamondTries === 'number'
+      // Passes from before Black Diamond's record, or its new trail: their Past Hikes say.
+      ...(typeof r.blackDiamondTries === 'number' && from >= 3
         ? {
             bestBlackDiamond: readBlackDiamondBest(r.bestBlackDiamond),
             blackDiamondTries: Math.max(0, Math.round(num(r.blackDiamondTries))),
@@ -706,7 +725,8 @@ export function readPasses(storage: StorageLike | undefined, now: string): Passe
     ) {
       throw new Error('not a pass list');
     }
-    const passes = v.passes.map(normalizePass).filter((p): p is TrailPass => !!p);
+    const from = v.passVersion as number;
+    const passes = v.passes.map((p) => normalizePass(p, from)).filter((p): p is TrailPass => !!p);
     const last = str(v.last);
     return {
       list: {
@@ -995,13 +1015,15 @@ export function recordEnd(
           [state.length]: betterBest(by[state.length], score.average, score.overall),
         },
       };
-  const blackDiamond = bd
-    ? {
-        bestBlackDiamond: betterBlackDiamond(r.bestBlackDiamond, { ...bd, days: state.day }),
-        blackDiamondTries: r.blackDiamondTries + 1,
-        blackDiamondEnds: [bd.climbed, ...r.blackDiamondEnds].slice(0, S.blackDiamondEnds),
-      }
-    : {};
+  // Only the new trail's tries count for the record (56, section 17.2); an older try still ends.
+  const blackDiamond =
+    bd && newBlackDiamondTrail(state)
+      ? {
+          bestBlackDiamond: betterBlackDiamond(r.bestBlackDiamond, { ...bd, days: state.day }),
+          blackDiamondTries: r.blackDiamondTries + 1,
+          blackDiamondEnds: [bd.climbed, ...r.blackDiamondEnds].slice(0, S.blackDiamondEnds),
+        }
+      : {};
   const summitsBy = state.summit
     ? { ...pass.record.summitsBy, [level]: (pass.record.summitsBy[level] ?? 0) + 1 }
     : pass.record.summitsBy;

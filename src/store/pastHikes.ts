@@ -122,7 +122,19 @@ export interface PastHike {
    * they were worked out. Hikes from before the Trading Post have none.
    */
   earned?: Earned;
+  /**
+   * A Black Diamond try on the new trail, the Nightmare Lands
+   * (56-custom-black-diamond-and-shop.md, section 17.2). Older tries have
+   * none: they show an `OLD TRAIL` chip and don't count for the record.
+   */
+  trail?: 2;
 }
+
+/** A Black Diamond hike on the new trail: the Nightmare Lands alone (56, section 25). */
+export const newBlackDiamondTrail = (state: GameState): boolean =>
+  state.difficulty === 'blackDiamond' &&
+  runBiomes(state).length === 1 &&
+  runBiomes(state)[0] === 'nightmareLands';
 
 /** A Black Diamond hike's board, as Past Hikes keeps it. */
 export interface PastBlackDiamond extends BlackDiamondScore {
@@ -137,7 +149,12 @@ export interface PastBlackDiamond extends BlackDiamondScore {
 /** The summit's look by the run's Biome 3. */
 export function summitLookFor(state: GameState): SummitLookId {
   const last = runBiomes(state).at(-1);
-  return last === 'lavaLands' ? 'lava' : last === 'glacierFields' ? 'glacier' : 'alpine';
+  // The Nightmare Lands' burned peak takes the Lava Lands' look (Claude's call).
+  return last === 'lavaLands' || last === 'nightmareLands'
+    ? 'lava'
+    : last === 'glacierFields'
+      ? 'glacier'
+      : 'alpine';
 }
 
 /** The run's peak, by its Biome 3. */
@@ -205,6 +222,7 @@ export function pastHikeOf(
     },
     party: state.hikers.map(pastHikerOf),
     ...(blackDiamond ? { blackDiamond } : {}),
+    ...(newBlackDiamondTrail(state) ? { trail: 2 as const } : {}),
     ...(state.history?.length ? { history: structuredClone(state.history) } : {}),
   };
 }
@@ -343,6 +361,7 @@ function hikeFrom(v: unknown): PastHike | null {
     ...(blackDiamond ? { blackDiamond } : {}),
     ...historyField(v.history),
     ...(v.older === true ? { older: true as const } : {}),
+    ...(v.trail === 2 ? { trail: 2 as const } : {}),
     ...earnedFrom(v.earned),
   };
 }

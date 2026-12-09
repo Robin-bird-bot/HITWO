@@ -29,6 +29,7 @@ import {
   levelFacts,
   levelOpen,
   startingPick,
+  tilesWords,
   type BlackDiamondTracker,
 } from './howHard';
 import { LevelMark } from './LevelMark';
@@ -132,8 +133,13 @@ export function HowHardWindow({
           <p className={styles.line}>{LEVEL_LINES[level]}</p>
 
           <div className={styles.lengthRow}>
-            <span className={styles.label}>LENGTH</span>
-            {facts.choosesLength ? (
+            {facts.areas ? (
+              // Black Diamond's one trail in areas (56, section 17.1): no length to pick.
+              <span className={styles.chip}>{facts.areas.names}</span>
+            ) : (
+              <span className={styles.label}>LENGTH</span>
+            )}
+            {facts.areas ? null : facts.choosesLength ? (
               <span className={styles.seg} role="radiogroup" aria-label="Length">
                 {(['normal', 'full'] as const).map((l) => (
                   <button
@@ -152,8 +158,12 @@ export function HowHardWindow({
               <span className={styles.chip}>3 BIOMES</span>
             )}
             <span className={styles.tiles}>
-              <TileRow n={facts.tiles} color={d.color} />
-              <b>{facts.tiles} TILES A BIOME</b>
+              {facts.areas ? (
+                <AreaTiles n={facts.tiles} parts={facts.areas.count} />
+              ) : (
+                <TileRow n={facts.tiles} color={d.color} />
+              )}
+              <b>{tilesWords(facts)}</b>
             </span>
           </div>
 
@@ -185,6 +195,8 @@ export function HowHardWindow({
               </span>
             </div>
           </div>
+
+          {facts.startLine && <p className={styles.startLine}>{facts.startLine}</p>}
 
           {added.length > 0 && (
             <div className={styles.added}>
@@ -316,6 +328,40 @@ function Lock({ big = false }: { big?: boolean }) {
 }
 
 /** A row of small hexes in the level's color: one for each middle row of a biome. */
+/** Black Diamond's tiles in areas: small hexes in a group an area, cold grey to fire. */
+const AREA_COLORS = ['#6E6866', '#B0502A', '#F08A2E'];
+function AreaTiles({ n, parts }: { n: number; parts: number }) {
+  const per = Math.max(1, Math.round(n / parts));
+  const hex = [
+    [4.5, 0.5],
+    [8.5, 3],
+    [8.5, 8],
+    [4.5, 10.5],
+    [0.5, 8],
+    [0.5, 3],
+  ];
+  const step = 9;
+  const gap = 6;
+  const width = n * step + (parts - 1) * gap + 2;
+  return (
+    <svg width={width} height={12} aria-hidden="true">
+      {Array.from({ length: n }, (_, i) => {
+        const part = Math.min(parts - 1, Math.floor(i / per));
+        const x = i * step + part * gap + 1;
+        return (
+          <polygon
+            key={i}
+            points={hex.map(([hx, hy]) => `${hx! + x},${hy! + 0.5}`).join(' ')}
+            fill={AREA_COLORS[part % AREA_COLORS.length]}
+            stroke="#2b2520"
+            strokeWidth={1}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
 function TileRow({ n, color }: { n: number; color: string }) {
   const hex = [
     [7, 1],
