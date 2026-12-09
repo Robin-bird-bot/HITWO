@@ -24,6 +24,7 @@ import {
   type Bird,
   type PileJumpState,
 } from './logic';
+import { samples } from '../../test/slow';
 import { wayDown } from './ways';
 
 const PJ = BALANCE.minigames.pileJump;
@@ -386,16 +387,20 @@ describe('Pile Jump and Cliff Dive, Dec 7 (53, section 14)', () => {
   });
 
   it('the bot still lands at every tier, both looks', { timeout: 60000 }, () => {
+    // Seeds 1 to 6 with SLOW_TESTS; 3 of them by default.
+    const seeds = samples([1, 2, 3, 4, 5, 6], 3);
     for (const tier of TIERS) {
       for (const skin of ['pile', 'cliffDive'] as const) {
         let passed = 0;
-        for (let seed = 1; seed <= 6; seed++) {
+        for (const seed of seeds) {
           const s = play(newPileJump({ tier, skin }, THREE, seed), seed);
           expect(s.over).toBe(true);
           passed += result(s).safe.length;
         }
-        // Most jumps land (a person misses now and then too).
-        expect(passed, `tier ${tier} ${skin}`).toBeGreaterThanOrEqual(15);
+        // Most jumps land (a person misses now and then too): at most 3 misses,
+        // as over all six seeds. Seed 4 at Tier III misses all three, so it stays in.
+        const jumps = seeds.length * THREE.length;
+        expect(passed, `tier ${tier} ${skin}`).toBeGreaterThanOrEqual(jumps - 3);
       }
     }
   });
