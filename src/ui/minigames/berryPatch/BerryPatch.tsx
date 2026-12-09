@@ -10,6 +10,12 @@
  * color, the party's clock on top (`TIME 1:24`, its bar emptying), and each
  * hiker's count in their row (`NOW · 9 OF 14`).
  *
+ * Dec 9 (58-hikers-unlocks-and-crafters.md, section 22; 58-game-text.md,
+ * "Berry Patch"): any berry counts for the hiker of its color. A hiker
+ * filled by someone else's picking gets `PASSED!` over their row (and the
+ * pass chime); berries whose hiker left the pool blink into their new
+ * colors.
+ *
  * Arrows or WASD walk (held); E or Space drops the honey. On a phone: the
  * pad and an E button.
  */
@@ -41,6 +47,7 @@ import { groundAt, xOf, yOf, type Maze } from '../../../minigames/berryPatch/maz
 import { g } from '../../../minigames/greens';
 import { current, playing } from '../../../minigames/quick/turns';
 import { useReducedMotion } from '../../app/useReducedMotion';
+import styles from './BerryPatch.module.css';
 import { useDemoBot, useDemoMode } from '../demo';
 import type { PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
@@ -60,11 +67,12 @@ const Y0 = 30;
  */
 const PHONE_FIT = 'translate(61.8 5.4) scale(0.82)';
 
-/** 53-game-text.md, "Berry Patch"; Dec 8: 56-game-text.md, Part E. */
+/** 53-game-text.md, "Berry Patch"; Dec 8: 56-game-text.md, Part E; Dec 9: 58-game-text.md. */
 const WORDS = {
   name: 'BERRY PATCH',
   time: (sec: number) => `TIME ${clockText(sec)}`,
-  hint: 'ARROWS OR WASD · PICK YOUR COLOR · E DROPS THE HONEY · STAND STILL IN TALL GRASS',
+  hint: 'ARROWS OR WASD · ANY BERRY COUNTS FOR ITS COLOR · E DROPS THE HONEY · STAND STILL IN TALL GRASS',
+  passedPop: 'PASSED!',
   nom: 'NOM',
   full: 'BASKET FULL!',
   caught: 'CAUGHT!',
@@ -74,7 +82,7 @@ const WORDS = {
   lost: 'THE BEARS GOT EVERYONE',
 };
 
-/** Each hiker's row: how their part stands, and their count. */
+/** Each hiker's row: how their part stands (and their count, while they're in the pool). */
 const ROW: Readonly<Record<BerryRow, string>> = {
   now: 'NOW',
   waiting: 'WAITING',
@@ -87,6 +95,7 @@ const ROW: Readonly<Record<BerryRow, string>> = {
 const BANNER_SEC = 1.2;
 
 const BP = BALANCE.minigames.berryPatch;
+const RC = BP.recolor;
 
 const KEY_DIR: Readonly<Record<string, Dir>> = {
   ArrowUp: 0,
@@ -165,10 +174,8 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   useEffect(() => {
     if (pickedNow > 0) mgSfx('mg.point', { volume: 0.35 });
   }, [pickedNow]);
+  // A pass (theirs, or from someone else's picking) chimes in the bottom bar as the row turns PASSED.
   const passedCount = game.passed.length;
-  useEffect(() => {
-    if (passedCount > 0) mgSfx('mg.hikerPassed');
-  }, [passedCount]);
   const outOfTime = timeUp(game);
   useEffect(() => {
     if (outOfTime) mgSfx('mg.timeUp');
@@ -212,8 +219,27 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   const colorNow = useMinigameColors(hikers);
   const colorOf = (id: string | undefined) => (id !== undefined ? colorNow[id] : undefined) ?? g(9);
   const startClock = clockFor(game.tier, game.turns.order.length);
-  const word = (id: string) =>
-    `${ROW[rowOf(game, id)]} · ${Math.min(pickedBy(game, id), goal(game, id))} OF ${goal(game, id)}`;
+  const word = (id: string) => {
+    const row = rowOf(game, id);
+    if (row !== 'now' && row !== 'waiting') return ROW[row];
+    return `${ROW[row]} · ${Math.min(pickedBy(game, id), goal(game, id))} OF ${goal(game, id)}`;
+  };
+  // PASSED! over the row of a hiker someone else's picking filled, for a moment.
+  const popped = (id: string) =>
+    game.filled.some((f) => f.id === id && game.time - f.at < RC.passedPopSec) ? (
+      <span className={styles.popAnchor}>
+        <span className={styles.passedPop}>{WORDS.passedPop}</span>
+      </span>
+    ) : null;
+  // Berries changing color as their hiker left the pool: they blink from the old color.
+  const blinking = new Map<number, { from: string; at: number }>();
+  for (const r of game.recolors)
+    if (game.time - r.at < RC.blinkSec) for (const t of r.tiles) blinking.set(t, r);
+  const berryColor = (k: number) => {
+    const b = blinking.get(k);
+    const old = b && !reduced && Math.floor((game.time - b.at) / RC.blinkFlipSec) % 2 === 0;
+    return colorOf(old ? b.from : game.owner.get(k));
+  };
   // A go that just ended (CAUGHT!, BASKET FULL!), then the hand-off; at the end, how it went.
   const recent = (at: number) => game.time - at < BANNER_SEC;
   const justEnded = recent(game.caughtAt)
@@ -255,6 +281,7 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
       hikers={hikers}
       word={word}
       active={game.over ? undefined : who}
+      extra={popped}
       overlay={
         phone && running && !demo ? (
           <>
@@ -278,7 +305,7 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
               cx={X0 + (xOf(m, k) + 0.5) * CELL}
               cy={Y0 + (yOf(m, k) + 0.5) * CELL}
               r={BP.berryR}
-              fill={colorOf(game.owner.get(k))}
+              fill={berryColor(k)}
               stroke={g(1)}
               strokeWidth={0.6}
             />

@@ -8970,7 +8970,9 @@ export const BALANCE = {
      * 13): hand-made hedge mazes, four bears with their own ways, tall grass
      * to hide in and honey pots to lure the bears with. Dec 8
      * (57-minigame-changes.md, section 4): each hiker picks their own color,
-     * one clock for the party, and tall grass hides for real.
+     * one clock for the party, and tall grass hides for real. Dec 9
+     * (58-hikers-unlocks-and-crafters.md, section 22): anyone picks any berry,
+     * and it counts for the hiker of its color.
      */
     berryPatch: {
       /** How many of the hand-made mazes are in the draw (berryPatch/mazes.ts, the first ones). TODO(wyatt): [6]. */
@@ -9006,6 +9008,16 @@ export const BALANCE = {
       spare: 2,
       /** A berry's radius in the scene, drawn in its hiker's color (57 section 4.1). TODO(wyatt): [2.1]. */
       berryR: 2.1,
+      /**
+       * Dec 9 (58-hikers-unlocks-and-crafters.md, section 22): when a hiker
+       * leaves the pool (caught, or passed), their berries on the ground
+       * change to hikers still in it, each blinking from the old color to the
+       * new for `blinkSec`, swapping every `blinkFlipSec` (as Rock Climb's
+       * holds). A hiker filled by someone else's picking gets `PASSED!` over
+       * their row for `passedPopSec`.
+       * TODO(wyatt): blink [0.6] s; the [0.1] s flip and the [1.2] s pop are Claude's calls.
+       */
+      recolor: { blinkSec: 0.6, blinkFlipSec: 0.1, passedPopSec: 1.2 },
       /** The hiker's speed, tiles a second. */
       speed: 5,
       /** Each bear chases this long, then wanders this long. */
