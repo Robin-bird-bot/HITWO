@@ -298,7 +298,7 @@ function SlotTile({
                   data-level={level}
                   style={{ '--c': DIFFICULTY[level].color } as CSSProperties}
                 >
-                  {levelTag(level, view.info?.length ?? s?.length)}
+                  {levelTag(level, view.info?.length ?? s?.length, !!s?.endless)}
                 </span>
               </span>
             )}

@@ -172,3 +172,36 @@ export function givePoints(state: GameState, level: number, points: number): Gam
   state.party = { xp: 0, level, points };
   return state;
 }
+
+/** Everyone still hiking stands one line below this section's end tile, well fed and rested. */
+export function beforeTheEnd(s: GameState): void {
+  const end = s.section.checkpointId;
+  const line = s.section.lines.find((l) => l.a === end || l.b === end)!;
+  const below = line.a === end ? line.b : line.a;
+  for (const h of s.hikers) {
+    if (h.status !== 'active') continue;
+    h.tileId = below;
+    h.acted = false;
+    Object.assign(h.stats, { energy: 10, appetite: 10, morale: 10 });
+    s.section.tiles[below]!.visited = true;
+  }
+}
+
+/** Everyone still hiking moves onto this section's end tile together (the summit, or a checkpoint). */
+export function reachTheEnd(s: GameState): GameState {
+  beforeTheEnd(s);
+  const [first, ...rest] = s.hikers.filter((h) => h.status === 'active').map((h) => h.id);
+  return run(s, {
+    type: 'moveAll',
+    hikerId: first!,
+    toTileId: s.section.checkpointId,
+    bring: rest,
+  });
+}
+
+/** Ends phases until the next morning. */
+export function nextMorning(s: GameState): GameState {
+  const day = s.day;
+  while (s.day === day) s = run(s, END);
+  return s;
+}

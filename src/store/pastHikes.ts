@@ -18,7 +18,7 @@ import {
 } from '../config/difficulty';
 import { BIOME_IDS, biome } from '../content/biomes';
 import { hikerColor } from '../content/characters';
-import type { BiomeId, GameState, Hiker } from '../engine';
+import { summitReached, type BiomeId, type GameState, type Hiker } from '../engine';
 import { runBiomes } from '../engine/run';
 import {
   blackDiamondScore,
@@ -144,6 +144,8 @@ export interface PastBlackDiamond extends BlackDiamondScore {
   best?: number;
   /** It beat the pass's best (or was the first try). */
   newBest?: true;
+  /** It kept going past the summit: the Endless loop it ended on (56, section 15.4). */
+  loop?: number;
 }
 
 /** The summit's look by the run's Biome 3. */
@@ -179,6 +181,7 @@ export function pastBlackDiamondOf(
   return {
     ...bd,
     of: trailLength(state),
+    ...(state.endless ? { loop: state.endless.loop } : {}),
     ...(before ? { best: before.climbed } : {}),
     ...(best ? { newBest: true as const } : {}),
   };
@@ -207,7 +210,8 @@ export function pastHikeOf(
     biomes: [...runBiomes(state)],
     reached: Math.min(runBiomes(state).length, state.sectionIndex + 1),
     day: state.day,
-    summit: !!state.summit,
+    // Endless went on past the summit: it was reached (56, section 15.1).
+    summit: summitReached(state),
     peak: peakOf(state),
     look: summitLookFor(state),
     card: {
@@ -327,6 +331,7 @@ function blackDiamondFrom(v: unknown): PastBlackDiamond | null {
     of: Math.max(1, whole(v.of) || 24),
     ...(typeof v.best === 'number' ? { best: whole(v.best) } : {}),
     ...(v.newBest === true ? { newBest: true as const } : {}),
+    ...(typeof v.loop === 'number' && v.loop >= 1 ? { loop: whole(v.loop) } : {}),
   };
 }
 

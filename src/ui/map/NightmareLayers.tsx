@@ -14,7 +14,7 @@
  *   clear around the clear tiles. It rolls in and lifts over [2] s.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { areaBanner } from './areaLook';
+import type { BannerWords } from './areaLook';
 import { asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import type { Section } from '../../engine';
@@ -439,7 +439,8 @@ export function AreaBanner({
   event,
   hold,
 }: {
-  event: { id: number; area: number; tier: number } | undefined;
+  /** A new area's or Endless's next loop's words (`lastBanner`). */
+  event: BannerWords | undefined;
   hold: boolean;
 }) {
   const [seen, setSeen] = useState(() => event?.id ?? 0);
@@ -450,11 +451,10 @@ export function AreaBanner({
     return () => window.clearTimeout(timer);
   }, [fresh, hold, event]);
   if (!fresh || hold || !event) return null;
-  const words = areaBanner(event.area, event.tier);
   return (
     <div className={styles.banner} role="status">
-      <div className={styles.bannerTitle}>{words.title}</div>
-      <div className={styles.bannerLine}>{words.line}</div>
+      <div className={styles.bannerTitle}>{event.title}</div>
+      <div className={styles.bannerLine}>{event.line}</div>
     </div>
   );
 }

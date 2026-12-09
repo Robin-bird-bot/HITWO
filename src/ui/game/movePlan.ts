@@ -83,7 +83,7 @@ export interface MovePreview {
   /** Passed-out hikers carried along, by name (their carriers pay extra Appetite). */
   carrying: string[];
   /** Moving onto the checkpoint checks in: whether it's the last, the summit, and who'd be left behind. */
-  checkIn?: { last: boolean; summit: boolean; leftBehind: string[] };
+  checkIn?: { last: boolean; summit: boolean; leftBehind: string[]; then?: 'choice' | 'loop' };
   /** Why it can't happen, if it can't. */
   reason: string | null;
 }
@@ -157,7 +157,12 @@ export function movePreview(
 function checkInWords(state: GameState, hiker: Hiker, mode: MoveMode) {
   const ids = mode.kind === 'moveAll' ? [hiker.id, ...mode.bring] : [hiker.id];
   const p = checkInPreview(state, ids);
-  return { last: p.last, summit: p.summit, leftBehind: p.leftBehind.map((h) => h.name) };
+  return {
+    last: p.last,
+    summit: p.summit,
+    leftBehind: p.leftBehind.map((h) => h.name),
+    ...(p.then ? { then: p.then } : {}),
+  };
 }
 
 export interface BringOption {

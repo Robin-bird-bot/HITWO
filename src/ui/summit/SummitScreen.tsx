@@ -41,6 +41,7 @@ import { recordCrash } from './crashRecord';
 import { SafeBoard } from './SafeBoard';
 import { summitClock, guardFrames } from './summitFrame';
 import {
+  blackDiamondOn,
   blackDiamondRows,
   blackDiamondStamp,
   countUp,
@@ -438,7 +439,7 @@ export function SummitScreen({
         {bd ? (
           // No grades: where the overall sits, the level (54, section 7.2).
           <div ref={overallRef} className={`${styles.overall} ${styles.bdOn}`}>
-            ◆ ON BLACK DIAMOND
+            {blackDiamondOn(bd)}
           </div>
         ) : (
           <div ref={overallRef} className={styles.overall}>

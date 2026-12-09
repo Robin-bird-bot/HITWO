@@ -15,6 +15,7 @@ import { menuStep } from '../menu/menuFlow';
 import {
   addedChallenges,
   blackDiamondRows,
+  endlessLine,
   lengthOn,
   levelFacts,
   levelOpen,
@@ -123,6 +124,9 @@ describe('the pane’s facts, from each level’s settings (section 5.2)', () =>
     expect(f.startLine).toBe('THE PARTY STARTS AT LEVEL 3 · 6 POINTS TO SPEND');
     expect(tilesWords(levelFacts('medium'))).toBe('7 TILES A BIOME');
     expect(levelFacts('hard').startLine).toBeUndefined();
+    // Under the list (56, section 15).
+    expect(endlessLine('blackDiamond')).toBe('At the summit, you can keep going: Endless.');
+    expect(endlessLine('hard')).toBeUndefined();
   });
 });
 

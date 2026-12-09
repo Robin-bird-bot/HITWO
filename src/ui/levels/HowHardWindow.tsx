@@ -25,6 +25,7 @@ import {
   LEVEL_LINES,
   ROMAN,
   addedChallenges,
+  endlessLine,
   blackDiamondRows,
   lengthOn,
   levelFacts,
@@ -207,6 +208,7 @@ export function HowHardWindow({
                   <li key={t}>{t}</li>
                 ))}
               </ul>
+              {endlessLine(level) && <p className={styles.endless}>{endlessLine(level)}</p>}
             </div>
           )}
 

@@ -2,6 +2,7 @@
  * The one way the game changes (CLAUDE.md rule 1): applyAction(state, action)
  * returns a new state and never touches the one passed in.
  */
+import { applyEndHike, applyKeepGoing, validateEndHike, validateKeepGoing } from './endless';
 import { smogAfterAction } from './smog';
 import { scoreCaps } from './score';
 import { countAction } from './totals';
@@ -180,6 +181,16 @@ export function validateAction(state: GameState, action: Action): string | null 
     return giveRollTrinketReason(state, action.hikerId) ?? null;
   // Nobody can act any more (the debug panel still works).
   if (action.type !== 'debug' && isHikeOver(state)) return 'The hike is over.';
+  // Black Diamond's summit waits for its choice (56, section 15.1).
+  if (
+    state.summitChoice &&
+    action.type !== 'keepGoing' &&
+    action.type !== 'endHike' &&
+    action.type !== 'pickTrait' &&
+    action.type !== 'debug'
+  ) {
+    return 'Keep going, or end the hike, first.';
+  }
   // An open scavenge waits for a card before anything else happens.
   if (state.scavenge && !SCAVENGE_STEPS.has(action.type)) return 'Finish scavenging first.';
   // At a ranger station: shopping, the Workbench, and Rest & Go to leave.
@@ -339,6 +350,10 @@ export function validateAction(state: GameState, action: Action): string | null 
       return validatePickCrate(state, action) ?? null;
     case 'claimCrates':
       return validateClaimCrates(state) ?? null;
+    case 'keepGoing':
+      return validateKeepGoing(state) ?? null;
+    case 'endHike':
+      return validateEndHike(state) ?? null;
     case 'endPhase':
     case 'debug':
       return null;
@@ -454,6 +469,12 @@ export function applyAction(state: GameState, action: Action): GameState {
       break;
     case 'smogNotice':
       draft.smogNoticed = true;
+      break;
+    case 'keepGoing':
+      applyKeepGoing(draft);
+      break;
+    case 'endHike':
+      applyEndHike(draft);
       break;
     case 'rollLevel':
       applyRollLevel(draft);

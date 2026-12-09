@@ -95,6 +95,8 @@ export function moraleCostReason(hiker: Hiker, moraleCost: number): string | und
 export function tileEntryReason(state: GameState, tileId: TileId): string | undefined {
   const tile = state.section.tiles[tileId];
   if (!tile) return 'That tile isn’t on the map.';
+  // Endless (56, section 15.2): the party spends the night at the end tile.
+  if (state.endless?.waiting) return 'The next loop starts in the morning.';
   return undefined;
 }
 

@@ -227,7 +227,9 @@ export function cuesFor(
       case 'checkedIn':
         addOnce('map.checkpoint', walkSec);
         break;
+      // Endless's end has the summit's sound too (56, section 15.3).
       case 'summit':
+      case 'endlessEnded':
         addOnce('hike.summit', walkSec);
         break;
       case 'hikeOver':

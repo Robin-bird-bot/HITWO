@@ -1,0 +1,38 @@
+/* Endless (56-custom-black-diamond-and-shop.md, section 15). */
+
+/* THE TRAIL GOES ON's two buttons, side by side. */
+.choice {
+  display: flex;
+  gap: 20px;
+}
+
+/* END THE HIKE: the quieter of the two. */
+.end {
+  background: transparent;
+  color: #f1eadb;
+  border: 2px solid #f1eadb;
+  box-shadow: none;
+}
+
+/* {rows} ROWS · BEST {best}, by the day bar. */
+.rows {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 5px;
+  background: rgba(29, 34, 32, 0.9);
+  border: 2px solid #e8743b;
+  color: #f1eadb;
+  font: 400 16px var(--font-pixel);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.rows i {
+  font-style: normal;
+  color: #e8743b;
+}

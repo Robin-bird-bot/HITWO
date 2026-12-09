@@ -101,6 +101,7 @@ export {
   stormRowsADay,
   stormTomorrow,
 } from './storm';
+export { endlessOpen, loopRows, onLoop, summitReached } from './endless';
 export { generateSection, type SectionOptions } from './trail/generate';
 export { checkSection } from './trail/check';
 export { seedRng, nextFloat, shuffle } from './rng';

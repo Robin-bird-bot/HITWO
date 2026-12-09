@@ -15,7 +15,9 @@
  *   challenge pool and tier tables, the music, the backdrop and smog.
  */
 import { AREAS } from '../content/areas';
+import { BALANCE } from '../config/balance';
 import { difficultyOf } from '../config/difficulty';
+import { onLoop } from './endless';
 import { pushEvent } from './log';
 import { runBiomes } from './run';
 import type { GameState, Tile } from './types';
@@ -55,7 +57,8 @@ export function partOfRow(
 
 /** The hike's fixed tiers, if it has them. */
 export const fixedTiersOf = (state: GameState): readonly number[] | null => {
-  const tiers = difficultyOf(state).fixedTiers;
+  // Endless's loops: every challenge Tier V (56, section 15.5).
+  const tiers = onLoop(state) ? BALANCE.endless.tiers : difficultyOf(state).fixedTiers;
   return tiers?.length ? tiers : null;
 };
 
@@ -79,6 +82,8 @@ export const oneBiome = (state: Pick<GameState, 'runBiomes'>): boolean =>
  * hike with fixed tiers, one a part; otherwise none (1).
  */
 export function areaParts(state: GameState): number {
+  // Endless's loops are all The Blaze: no lines (56, section 15.2).
+  if (onLoop(state)) return 1;
   if (oneBiome(state)) return AREAS.length;
   const tiers = fixedTiersOf(state);
   return tiers && tiers.length > 1 ? tiers.length : 1;
@@ -150,6 +155,8 @@ export function areaTier(state: GameState, area: number): number {
  * has one and the level says so, catches up to the line at the next dawn.
  */
 export function reachArea(state: GameState, tile: Pick<Tile, 'row'>): void {
+  // Endless stays in The Blaze.
+  if (state.endless) return;
   const parts = areaParts(state);
   if (parts <= 1) return;
   const area = partOfRow(state, tile.row, parts);

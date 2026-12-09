@@ -222,6 +222,12 @@
   border-radius: 6px;
   background: #fff8ec;
 }
+/* Under Black Diamond's list: Endless (56, section 17.1). */
+.added .endless {
+  margin: 8px 0 0;
+  font: 600 14px/1.35 var(--font-body);
+  color: var(--c);
+}
 .added h4 {
   margin: 0 0 6px;
   font: 400 13px var(--font-pixel);

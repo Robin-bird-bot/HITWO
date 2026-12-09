@@ -421,3 +421,16 @@
     animation: none;
   }
 }
+
+/* An Endless try's loop (56, section 15.4). */
+.endlessChip {
+  flex: none;
+  align-self: center;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: #1f1f24;
+  color: #e8743b;
+  font: 400 10px var(--font-pixel);
+  letter-spacing: 1px;
+  white-space: nowrap;
+}

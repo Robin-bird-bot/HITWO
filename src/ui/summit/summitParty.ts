@@ -128,7 +128,11 @@ export function summitViewOf(
 ): SummitView {
   const bd =
     state.difficulty === 'blackDiamond'
-      ? (record ?? { ...blackDiamondScore(state), of: trailLength(state) })
+      ? (record ?? {
+          ...blackDiamondScore(state),
+          of: trailLength(state),
+          ...(state.endless ? { loop: state.endless.loop } : {}),
+        })
       : null;
   return {
     look: summitLookFor(state),
@@ -187,6 +191,16 @@ export interface PlainRow {
   letter: null;
   penalty?: never;
 }
+
+/**
+ * The words where the overall sits on Black Diamond's board: `◆ ON BLACK
+ * DIAMOND`, or past the summit `◆ BLACK DIAMOND · ENDLESS · LOOP {n} · {rows}
+ * ROWS` (56-game-text.md, "Endless").
+ */
+export const blackDiamondOn = (bd: Pick<BlackDiamondView, 'loop' | 'climbed'>): string =>
+  bd.loop
+    ? `◆ BLACK DIAMOND · ENDLESS · LOOP ${bd.loop} · ${bd.climbed} ROWS`
+    : '◆ ON BLACK DIAMOND';
 
 /** Black Diamond's two plain rows (54-game-text.md, "Black Diamond's board"). */
 export const blackDiamondRows = (bd: BlackDiamondView): PlainRow[] => [

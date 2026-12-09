@@ -7,7 +7,13 @@ import { DIFFICULTY, type DifficultyId, type HikeLength } from '../../config/dif
 import { AREAS } from '../../content/areas';
 import { BIOMES, biome } from '../../content/biomes';
 import { biomeStage, hasAreaLooks } from '../../engine/areas';
-import { isHikeOver, type GameState, type LoadFailure, type LoadResult } from '../../engine';
+import {
+  isHikeOver,
+  summitReached,
+  type GameState,
+  type LoadFailure,
+  type LoadResult,
+} from '../../engine';
 import { runBiomes } from '../../engine/run';
 import { hikeScore } from '../../engine/score';
 import { SLOT_INDEXES, type SlotIndex, type SlotInfo, type TrailPass } from '../../store/passes';
@@ -308,16 +314,19 @@ export function slotCard(view: SlotView): SlotCard {
     const letter = hikeScore(s).overall;
     return {
       title: slotBiomeName(s.section.biome),
-      line: `${s.summit ? 'SUMMIT REACHED' : 'HIKE OVER'} · SCORE ${letter}`,
+      line: `${summitReached(s) ? 'SUMMIT REACHED' : 'HIKE OVER'} · SCORE ${letter}`,
       progress: null,
     };
   }
   return {
     title: slotBiomeName(s.section.biome),
     line: `DAY ${s.day} · ${PHASE[s.phase]}${score ? ` · SCORE ${score}` : ''}`,
-    progress: hasAreaLooks(s)
-      ? { done: biomeStage(s), of: AREAS.length, word: 'AREA' }
-      : { done: s.sectionIndex, of: runBiomes(s).length },
+    // Endless goes on past the trail's end: no count (56, section 15).
+    progress: s.endless
+      ? null
+      : hasAreaLooks(s)
+        ? { done: biomeStage(s), of: AREAS.length, word: 'AREA' }
+        : { done: s.sectionIndex, of: runBiomes(s).length },
   };
 }
 
@@ -375,12 +384,17 @@ export const GALLERY_CHOICES = [
 
 /**
  * A slot's level tag (54-game-text.md, "Pick a Trail Slot"): `EASY`,
- * `MEDIUM · FULL`, `HARD`, `◆ BLACK DIAMOND`. A slot from before levels is
- * Medium at full length.
+ * `MEDIUM · FULL`, `HARD`, `◆ BLACK DIAMOND`, and past the summit
+ * `◆ BLACK DIAMOND · ENDLESS` (56-game-text.md, "Endless"). A slot from
+ * before levels is Medium at full length.
  */
-export function levelTag(difficulty: DifficultyId, length: HikeLength = 'full'): string {
+export function levelTag(
+  difficulty: DifficultyId,
+  length: HikeLength = 'full',
+  endless = false,
+): string {
   const d = DIFFICULTY[difficulty];
   const name = d.name.toUpperCase();
-  if (difficulty === 'blackDiamond') return `${d.mark} ${name}`;
+  if (difficulty === 'blackDiamond') return `${d.mark} ${name}${endless ? ' · ENDLESS' : ''}`;
   return d.lengths.includes('normal') && length === 'full' ? `${name} · FULL` : name;
 }

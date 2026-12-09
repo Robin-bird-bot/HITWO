@@ -20,6 +20,7 @@ import { openStation } from './stock';
 import type { GameState, Hiker, HikerId, TileId } from '../types';
 import { freeItemAtShop } from './prices';
 import { lastSectionIndex } from '../run';
+import { endlessOpen, finishLoop } from '../endless';
 
 export const isCheckpoint = (state: GameState, tileId: TileId): boolean =>
   state.section.tiles[tileId]?.kind === 'checkpoint';
@@ -64,6 +65,7 @@ export function readyToLeave(state: GameState): boolean {
   return (
     !state.station &&
     !state.summit &&
+    !state.summitChoice &&
     !state.hikers.some((h) => h.status === 'active') &&
     state.hikers.some((h) => h.status === 'checkedIn')
   );
@@ -72,7 +74,17 @@ export function readyToLeave(state: GameState): boolean {
 /** Everyone is in: whoever is still out passed out is left behind; the station opens, or the summit. */
 export function finishSection(state: GameState): void {
   for (const h of state.hikers) if (h.status === 'passedOut') abandonHike(state, h, 'leftBehind');
+  // Endless (56, section 15.2): a loop's end, and another loop in the morning.
+  if (state.endless) {
+    finishLoop(state);
+    return;
+  }
   if (atLastSection(state)) {
+    // Black Diamond's summit: keep going, or end the hike (56, section 15.1).
+    if (endlessOpen(state)) {
+      state.summitChoice = true;
+      return;
+    }
     state.summit = true;
     pushEvent(state, { kind: 'summit' });
     return;
@@ -90,6 +102,11 @@ export interface CheckInPreview {
   summit: boolean;
   /** Passed-out hikers on the trail who'd be left behind. */
   leftBehind: Hiker[];
+  /**
+   * What everyone in starts past the usual (56, section 15): `choice`, Black
+   * Diamond's summit asks whether to keep going; `loop`, Endless's next loop.
+   */
+  then?: 'choice' | 'loop';
 }
 
 /** What checking these hikers in would do (for the move confirm). Carried hikers come along. */
@@ -102,9 +119,15 @@ export function checkInPreview(state: GameState, arrivingIds: readonly HikerId[]
   const last = !state.hikers.some((h) => h.status === 'active' && !arriving.has(h.id));
   return {
     last,
-    summit: atLastSection(state),
+    // An Endless loop's end isn't the summit (56, section 15).
+    summit: atLastSection(state) && !state.endless,
     leftBehind: last
       ? state.hikers.filter((h) => h.status === 'passedOut' && !arriving.has(h.id))
       : [],
+    ...(state.endless
+      ? { then: 'loop' as const }
+      : atLastSection(state) && endlessOpen(state)
+        ? { then: 'choice' as const }
+        : {}),
   };
 }

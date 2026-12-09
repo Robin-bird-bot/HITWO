@@ -368,19 +368,28 @@ export function blackDiamondScore(state: GameState): BlackDiamondScore {
   const t = state.score ?? freshScore();
   const per = rowsPerBiome(state);
   let climbed: number;
-  if (state.summit) {
+  const endless = state.endless;
+  if (endless) {
+    // Endless (56, section 15.3): the rows before this loop, and the highest row reached in it.
+    climbed =
+      endless.rowsBefore +
+      (endless.waiting || state.sectionIndex === 0
+        ? 0
+        : Math.min(BALANCE.endless.loopRows + 1, highestRow(state)));
+  } else if (state.summit) {
     climbed = trailLength(state);
   } else {
-    const visited = Object.values(state.section.tiles)
-      .filter((tile) => tile.visited)
-      .reduce((most, tile) => Math.max(most, tile.row), 0);
-    const here = Math.max(
-      visited,
-      ...state.hikers.map((h) => state.section.tiles[h.tileId]?.row ?? 0),
-    );
-    climbed = per * state.sectionIndex + Math.min(per, here);
+    climbed = per * state.sectionIndex + Math.min(per, highestRow(state));
   }
   return { climbed, beaten: t.beaten ?? 0, crafted: t.crafted };
+}
+
+/** The highest row of this section any hiker reached: visited tiles, or where they stand. */
+function highestRow(state: GameState): number {
+  const visited = Object.values(state.section.tiles)
+    .filter((tile) => tile.visited)
+    .reduce((most, tile) => Math.max(most, tile.row), 0);
+  return Math.max(visited, ...state.hikers.map((h) => state.section.tiles[h.tileId]?.row ?? 0));
 }
 
 /**

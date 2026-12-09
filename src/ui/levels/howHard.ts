@@ -103,6 +103,10 @@ export const tilesWords = (facts: LevelFacts): string =>
  * Medium, in plain words, in the order the words file lists them. Empty for
  * a level that adds none.
  */
+/** Under Black Diamond's added challenges (56-game-text.md, "How Hard?"): Endless. */
+export const endlessLine = (id: DifficultyId): string | undefined =>
+  id === 'blackDiamond' ? 'At the summit, you can keep going: Endless.' : undefined;
+
 export function addedChallenges(id: DifficultyId): string[] {
   const d = DIFFICULTY[id];
   const base = DIFFICULTY.medium;

@@ -618,6 +618,7 @@ export function MenuButton({
   moreTesting,
   note = 'Your hike is saved after every action.',
   list = 'hike',
+  onEndHike,
 }: {
   onTitle(): void;
   /** Which settings it lists: a hike's shorter list, or all (the packing screen, before the hike). */
@@ -628,6 +629,8 @@ export function MenuButton({
   moreTesting?: ReactNode;
   /** The line under the buttons. */
   note?: string;
+  /** Endless (56, section 15.3): END THE HIKE, in place of a hiker's Abandon. */
+  onEndHike?(): void;
 }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -659,6 +662,18 @@ export function MenuButton({
           <button type="button" className={styles.menuItem} onClick={resetWindowLayout}>
             Reset window layout
           </button>
+          {onEndHike && (
+            <button
+              type="button"
+              className={styles.menuItem}
+              onClick={() => {
+                setOpen(false);
+                onEndHike();
+              }}
+            >
+              END THE HIKE
+            </button>
+          )}
           <button type="button" className={styles.menuItem} onClick={onTitle}>
             Main menu
           </button>
