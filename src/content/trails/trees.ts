@@ -1492,7 +1492,8 @@ export const HIKER_TREES: readonly HikerTrees[] = [
           ],
         }),
       ]),
-      tree('pearl-entertainer', 'entertainer', [
+      // Pharaoh is about Luck, not Morale, so it's a Support Path (58, section 10); its ids stay.
+      tree('pearl-entertainer', 'support', [
         pearlEntertainer(1, 'Pharaoh', {
           step: 'new',
           kind: 'passive',
