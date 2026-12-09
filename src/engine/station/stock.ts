@@ -25,6 +25,7 @@ import { makeItem, qualityOf } from '../items/make';
 import { hasQuality, type Quality } from '../items/quality';
 import { hashText, pick, roll, seedRng, shuffle, weightedPick } from '../rng';
 import { generateSection } from '../trail/generate';
+import { biomeStage } from '../areas';
 import type {
   BlueprintOffer,
   BundleOffer,
@@ -88,18 +89,28 @@ export function poolOf(theme: StationTheme, focus: StationFocus): ItemDef[] {
 }
 
 /**
- * The biome's tier weights for this section (the one a station ends): its
- * shops' and its finds' (37-item-tiers.md, section 2).
+ * What the biome's place in the hike is read from: the section, or the area
+ * reached on a one-biome trail (without a run's biomes, the classic three).
  */
-export const biomeTierWeights = (state: Pick<GameState, 'sectionIndex'>) =>
-  S.tierWeights[Math.min(state.sectionIndex, S.tierWeights.length - 1)] ?? { 1: 1 };
+type StageView = Pick<GameState, 'sectionIndex'> & Partial<Pick<GameState, 'runBiomes' | 'stage'>>;
+const stageOf = (state: StageView): number =>
+  state.runBiomes ? biomeStage({ ...state, runBiomes: state.runBiomes }) : state.sectionIndex;
+
+/**
+ * The biome's tier weights for this section (the one a station ends): its
+ * shops' and its finds' (37-item-tiers.md, section 2). On a one-biome trail
+ * the area reached stands in for the biome (`biomeStage`; 56, section 18.2),
+ * so Black Diamond's The Blaze rolls as a third biome did.
+ */
+export const biomeTierWeights = (state: StageView) =>
+  S.tierWeights[Math.min(stageOf(state), S.tierWeights.length - 1)] ?? { 1: 1 };
 const tierWeights = biomeTierWeights;
 
 /**
  * The biome's main tier, its heaviest in the tier weights: Biome 1 is Tier
  * I, Biome 2 Tier II, Biome 3 Tier III.
  */
-export function biomeTier(state: Pick<GameState, 'sectionIndex'>): number {
+export function biomeTier(state: StageView): number {
   const [main] = Object.entries(tierWeights(state)).reduce((a, b) => (b[1] > a[1] ? b : a));
   return Number(main);
 }
@@ -108,7 +119,7 @@ export function biomeTier(state: Pick<GameState, 'sectionIndex'>): number {
  * One tier over the biome's main tier, never past the highest tier shops
  * sell (51-past-hikes-pop-up-shops-and-trail-signs.md, section 5).
  */
-export const aboveTier = (state: Pick<GameState, 'sectionIndex'>): number =>
+export const aboveTier = (state: StageView): number =>
   Math.min(BALANCE.items.craft.maxTier, biomeTier(state) + 1);
 
 /** Weighted by featured or favored, as every shop pick is. */
@@ -230,7 +241,7 @@ function rollItems(state: GameState, theme: StationTheme, checkpoint: number): I
 }
 
 /** An item over the biome's main tier: its tag gets the gold TIER {n} ↑. */
-export const isAboveTier = (state: Pick<GameState, 'sectionIndex'>, itemId: ItemId): boolean =>
+export const isAboveTier = (state: StageView, itemId: ItemId): boolean =>
   (ITEMS[itemId]?.tier ?? 0) > biomeTier(state);
 
 export function rollBlueprints(

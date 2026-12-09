@@ -84,6 +84,14 @@ export function areaParts(state: GameState): number {
   return tiers && tiers.length > 1 ? tiers.length : 1;
 }
 
+/**
+ * A one-biome trail's first area, in middle rows (Black Diamond's The Ashes,
+ * rows 1 to 7): what the first biome keeps out (extreme spaces) stays out of
+ * these rows only (56, section 11).
+ */
+export const firstAreaRows = (middleRows: number): number =>
+  Math.ceil(Math.max(1, middleRows) / AREAS.length);
+
 /** The area a row of this section is in, from 0. */
 export const areaOfRow = (state: GameState, row: number): number =>
   partOfRow(state, row, areaParts(state));

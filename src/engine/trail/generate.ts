@@ -58,6 +58,13 @@ export interface SectionOptions {
    * (49-tutorial-gallery-and-rewards.md, section 7).
    */
   first?: boolean;
+  /**
+   * With `first`, on a one-biome trail (Black Diamond's Nightmare Lands):
+   * only these first middle rows, its first area, have no extreme spaces;
+   * the areas after it stand in for later biomes, which have them (56,
+   * section 11). Missing: the whole section.
+   */
+  firstRows?: number;
 }
 
 /**
@@ -356,7 +363,15 @@ export function longestRun(
 
 export function generateSection(
   rng: RngState,
-  { biome, tier, usedWonders = [], difficulty, rows: middleRows, first = false }: SectionOptions,
+  {
+    biome,
+    tier,
+    usedWonders = [],
+    difficulty,
+    rows: middleRows,
+    first = false,
+    firstRows,
+  }: SectionOptions,
 ): Section {
   const rows = layoutRows(rng, Math.max(1, middleRows ?? middleRowsFor(difficulty)));
   const lastRow = rows.length - 1;
@@ -373,7 +388,8 @@ export function generateSection(
   });
 
   const lines = makeLines(rng, rows, biome);
-  for (const tile of middle) decorate(rng, tile, biome, first);
+  const early = (tile: Tile) => first && (firstRows === undefined || tile.row <= firstRows);
+  for (const tile of middle) decorate(rng, tile, biome, early(tile));
   addSideFeatures(rng, middle, !DIFFICULTY[difficulty ?? DEFAULT_DIFFICULTY].merchantEachBiome);
   // Wonders are switched off for now (Phase 10.6).
   if (ENABLE_WONDERS) placeWonder(rng, middle, usedWonders);

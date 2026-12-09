@@ -16,6 +16,11 @@ import { deserialize, SAVE_VERSION, serialize } from './save';
 import { smogCovered, smogNow, visibleTile } from './smog';
 import { adjacentTileIds } from './map';
 import { stormMorning, stormRowsADay } from './storm';
+import { aboveTier, biomeTier, biomeTierWeights } from './station/stock';
+import { pickTier } from './night/nightEvents';
+import { seedRng } from './rng';
+import { scavengeSetup } from './scavenge/setup';
+import { extremeTier } from './challenges/pick';
 import { END, run, trailHiker } from './test/fixtures';
 import type { GameState, Tile } from './types';
 
@@ -314,5 +319,78 @@ describe('the save (56, section 25)', () => {
     const s = blackDiamond();
     startNewDay(s);
     expect(s.storm?.row).toBe(0);
+  });
+});
+
+describe('fixes after review: what rises with the area (56, sections 11.2 and 18.2)', () => {
+  const T = BALANCE.station.tierWeights;
+  /** How often tonight's event is Tier 3, over many seeded picks. */
+  const tier3Share = (s: GameState): number => {
+    const at = { ...s, rng: seedRng(7) };
+    let n = 0;
+    for (let i = 0; i < 600; i++) if (pickTier(at) === 3) n++;
+    return n / 600;
+  };
+
+  it('finds, shop stock and night events: The Ashes as Biome 1, The Embers as 2, The Blaze as 3', () => {
+    const s = blackDiamond();
+    expect(biomeTierWeights(s)).toEqual(T[0]);
+    expect(biomeTier(s)).toBe(1);
+    const ashes = tier3Share(s);
+    reach(s, 8);
+    expect(biomeTierWeights(s)).toEqual(T[1]);
+    expect(biomeTier(s)).toBe(2);
+    reach(s, 15);
+    expect(biomeTierWeights(s)).toEqual(T[2]);
+    expect(biomeTier(s)).toBe(3);
+    expect(aboveTier(s)).toBe(4);
+    // A scavenge in The Blaze rolls a third biome's item tiers.
+    const h = s.hikers.find((x) => !x.trails?.learned.length)!;
+    expect(scavengeSetup(s, h).itemTier).toEqual(T[2]);
+    // Its nights: a third biome's odds (Tier 3 [30%], against [5%] in Biome 1).
+    const N = BALANCE.nightEvents.tierOdds;
+    expect(ashes).toBeLessThan(N[0]![2] + 0.05);
+    expect(tier3Share(s)).toBeGreaterThan(N[2]![2] - 0.07);
+  });
+
+  it('every other hike reads its section, whatever the stage says', () => {
+    const m = createGame({ seed: 11, hikers: STARTING_PARTY, difficulty: 'medium' });
+    for (const sectionIndex of [0, 1]) {
+      const at = { ...m, sectionIndex, stage: 2 as const };
+      expect(biomeTierWeights(at)).toEqual(T[sectionIndex]);
+    }
+    const N = BALANCE.nightEvents.tierOdds;
+    expect(tier3Share({ ...m, stage: 2 })).toBeLessThan(N[0]![2] + 0.05);
+    // An older three-biome Black Diamond try reads its biome too.
+    const old = blackDiamond();
+    old.runBiomes = ['meadow', 'borealForest', 'alpine'];
+    old.sectionRows = 7;
+    old.stage = 0;
+    expect(biomeTierWeights({ ...old, sectionIndex: 2 })).toEqual(T[2]);
+  });
+});
+
+describe('fixes after review: extreme spaces on the long trail (56, sections 11 and 27)', () => {
+  it('none in The Ashes; The Embers and The Blaze have them, at Tiers IV and V', () => {
+    let later = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const s = blackDiamond(seed);
+      for (const t of Object.values(s.section.tiles)) {
+        if (t.special !== 'extreme') continue;
+        expect(t.row).toBeGreaterThan(7);
+        expect(extremeTier(s, t).tier).toBe(t.row <= 14 ? 4 : 5);
+        later++;
+      }
+    }
+    expect(later).toBeGreaterThan(0);
+  });
+
+  it('other levels still keep them out of the whole first biome', () => {
+    for (let seed = 1; seed <= 24; seed++) {
+      for (const difficulty of ['easy', 'medium', 'hard'] as const) {
+        const s = createGame({ seed, hikers: STARTING_PARTY, difficulty });
+        expect(Object.values(s.section.tiles).some((t) => t.special === 'extreme')).toBe(false);
+      }
+    }
   });
 });

@@ -38,6 +38,7 @@ import { canAddSlot } from '../traits/slots';
 import { setDaily } from '../traits/daily';
 import { biomeOfSection, lastSectionIndex, sectionShape } from '../run';
 import { freshAbundance } from '../abundance';
+import { firstAreaRows, oneBiome } from '../areas';
 import { generateSection } from '../trail/generate';
 import { redrawForecast } from '../weather';
 import { checkpointRow, startStorm, stormInSection } from '../storm';
@@ -693,6 +694,9 @@ function remakeSection(state: GameState, biome: BiomeId): void {
     usedWonders: state.usedWonders ?? [],
     ...sectionShape(state),
     ...(state.sectionIndex === 0 ? { first: true } : {}),
+    ...(state.sectionIndex === 0 && oneBiome(state)
+      ? { firstRows: firstAreaRows(state.sectionRows) }
+      : {}),
   });
   const trailhead = section.tiles[section.trailheadId];
   if (trailhead) trailhead.visited = true;

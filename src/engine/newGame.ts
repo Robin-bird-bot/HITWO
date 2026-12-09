@@ -27,6 +27,7 @@ import { resourceCount, resourceLimit } from './inventory';
 import { pick, seedRng, shuffle } from './rng';
 import { SAVE_VERSION } from './save';
 import { generateSection } from './trail/generate';
+import { firstAreaRows } from './areas';
 import { pickRunBiomes } from './run';
 import { freshWeather } from './weather';
 import type {
@@ -153,6 +154,8 @@ export function createGame({
         biome: runBiomes[0] ?? 'meadow',
         tier,
         first: true,
+        // A one-biome trail's later areas stand in for later biomes (56, section 11).
+        ...(runBiomes.length === 1 ? { firstRows: firstAreaRows(sectionRows) } : {}),
         rows: sectionRows,
         ...(difficulty ? { difficulty } : {}),
       }),

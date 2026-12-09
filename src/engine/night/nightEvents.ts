@@ -27,6 +27,7 @@ import {
   type NightTier,
 } from '../../content/nightEvents';
 import { watcherFor } from '../actions/watch';
+import { biomeStage } from '../areas';
 import {
   applyEffects,
   behindTiles,
@@ -70,8 +71,17 @@ export function tierOdds(sectionIndex: number): readonly [number, number, number
   return odds[Math.min(Math.max(0, sectionIndex), odds.length - 1)] ?? [1, 0, 0];
 }
 
+/**
+ * Tonight's odds: the biome's, or on a one-biome trail the area reached's
+ * (`biomeStage`; 56, section 18.2), so Black Diamond's The Blaze has a third
+ * biome's nights.
+ */
+export const nightTierOdds = (
+  state: Pick<GameState, 'runBiomes' | 'stage' | 'sectionIndex'>,
+): readonly [number, number, number] => tierOdds(biomeStage(state));
+
 export function pickTier(state: GameState): NightTier {
-  const [t1, t2] = tierOdds(state.sectionIndex);
+  const [t1, t2] = nightTierOdds(state);
   const u = nextFloat(state.rng);
   if (u < t1) return 1;
   if (u < t1 + t2) return 2;

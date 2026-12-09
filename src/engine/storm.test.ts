@@ -107,6 +107,8 @@ describe('the storm: which biomes (6.1)', () => {
 describe('the storm: how it moves (6.2)', () => {
   it('starts behind the trailhead: Day 1 nothing, Day 2 the trailhead’s row, Day 3 row 1', () => {
     let s = hike('blackDiamond');
+    // No night event chases a hiker over an area's line, which would make the storm catch up.
+    s.noNightEvents = true;
     expect(Object.values(s.section.tiles).some((t) => stormCovers(s, t))).toBe(false);
     const from = s.nextEventId;
     s = toMorning(s);
