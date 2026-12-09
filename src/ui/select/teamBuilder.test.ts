@@ -96,12 +96,15 @@ describe('picking a team (section 4.3)', () => {
   });
 
   it('a spot nobody can fill stays empty and says so', () => {
-    const pick = pickTeam(['architect', 'leader', null, 'smith'], starter, seeded(3));
+    // Dec 9 (58, section 8): Grandpa Wink is an Architect now, so Academic is the
+    // one class no starter has.
+    const pick = pickTeam(['academic', 'leader', null, 'smith'], starter, seeded(3));
     expect(pick.party[0]).toBeNull();
-    expect(pick.missing).toEqual([{ spot: 0, cls: 'architect' }]);
+    expect(pick.missing).toEqual([{ spot: 0, cls: 'academic' }]);
     expect(classesOf(pick.party[1]!)).toContain('leader');
     expect(pick.party[3]).toBe('grandpaWink');
     expect(pick.party[2]).not.toBeNull();
+    expect(noneFit('academic')).toBe('No open hiker is an Academic yet.');
     expect(noneFit('architect')).toBe('No open hiker is an Architect yet.');
     expect(noneFit('smith')).toBe('No open hiker is a Smith yet.');
     // Two Smiths and only one open: the second stays empty.
@@ -109,12 +112,12 @@ describe('picking a team (section 4.3)', () => {
     expect(two.missing).toEqual([{ spot: 1, cls: 'smith' }]);
   });
 
-  it('only open hikers: a Locked Architect joins once a key opens them', () => {
-    expect(pickTeam(['architect', null, null, null], starter, seeded(1)).missing).toHaveLength(1);
-    const withErin = (id: string) => starter(id) || id === 'erin';
-    const pick = pickTeam(['architect', null, null, null], withErin, seeded(1));
-    expect(pick.party[0]).toBe('erin');
-    expect(pick.starts.erin).toBe(pathOf('erin', 'architect'));
+  it('only open hikers: a Locked Academic joins once a key opens them', () => {
+    expect(pickTeam(['academic', null, null, null], starter, seeded(1)).missing).toHaveLength(1);
+    const withMadeline = (id: string) => starter(id) || id === 'madeline';
+    const pick = pickTeam(['academic', null, null, null], withMadeline, seeded(1));
+    expect(pick.party[0]).toBe('madeline');
+    expect(pick.starts.madeline).toBe(pathOf('madeline', 'academic'));
   });
 
   it('no cloning: never a hiker with their variant', () => {
