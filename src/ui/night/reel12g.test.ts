@@ -10,6 +10,7 @@ import { PartyLevel } from '../trails/PartyLevel';
 import { LevelReel } from './LevelReel';
 import {
   bandWords,
+  landedOutcome,
   landingSound,
   oddsChips,
   outcomeColor,
@@ -33,10 +34,11 @@ const ev = (e: Partial<LevelRollEvent>): LevelRollEvent =>
   }) as LevelRollEvent;
 
 describe('the reel’s words and colors', () => {
-  it('the heading: the level and its points', () => {
-    expect(bandWords(3)).toBe('LEVEL 3 · 1 TO 4 POINTS');
+  it('the heading: the level and what its points roll gives (at least the level, up to 5)', () => {
+    expect(bandWords(3)).toBe('LEVEL 3 · 3 TO 4 POINTS');
     expect(bandWords(1)).toBe('LEVEL 1 · 1 TO 3 POINTS');
-    expect(bandWords(9)).toBe('LEVEL 9 · 3 TO 5 POINTS');
+    expect(bandWords(2)).toBe('LEVEL 2 · 2 TO 3 POINTS');
+    expect(bandWords(9)).toBe('LEVEL 9 · 5 POINTS');
   });
 
   it('a chip for each outcome, with its chance', () => {
@@ -87,6 +89,22 @@ describe('the reel’s words and colors', () => {
     );
   });
 
+  it('a roll below the level’s least: 2 → 4, and the rule under it (58, section 12.1)', () => {
+    const raised = ev({ level: 4, points: 4, landed: 2 });
+    expect(resultWords(raised)).toMatchObject({
+      stamp: '+4 SKILL POINTS!',
+      raised: { from: 2, to: 4 },
+      least: 'Level 4 gives at least 4 points.',
+      line: '4 points to spend in the Skill Trails',
+    });
+    // The reel lands on the tile it rolled (2), and sounds like it.
+    expect(landedOutcome(raised)).toMatchObject({ kind: 'points', points: 2 });
+    expect(landingSound(raised)).toBe(landingSound(ev({ level: 4, points: 2 })));
+    // A roll as it landed has neither.
+    expect(resultWords(ev({ points: 3 }))).not.toHaveProperty('raised');
+    expect(resultWords(ev({ points: 3 }))).not.toHaveProperty('least');
+  });
+
   it('landing sounds: card.rare, then the reveals for rarer points and the specials', () => {
     expect(landingSound(ev({ points: 2 }))).toBe('card.rare');
     expect(landingSound(ev({ points: 3 }))).toBe('card.reveal.rare');
@@ -134,7 +152,7 @@ describe('the reel in the recap', () => {
       }),
     );
     expect(html).toContain('ROLL FOR SKILL POINTS');
-    expect(html).toContain('LEVEL 3 · 1 TO 4 POINTS');
+    expect(html).toContain('LEVEL 3 · 3 TO 4 POINTS');
     expect(html).toContain('STOP!');
     expect(html).toContain('CLICK THE REEL, PRESS SPACE, OR PRESS STOP');
     expect(html).toContain('FREE TRINKET + ROLL AGAIN');

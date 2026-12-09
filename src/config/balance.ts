@@ -960,6 +960,13 @@ export const BALANCE = {
       /** Each card is a tier higher this often (never a V). TODO(wyatt): [10%]. */
       higher: 0.1,
       /**
+       * Learning the next tier by crafting (58-hikers-unlocks-and-crafters.md,
+       * section 12.2): this many items of a type crafted at a tier on this hike
+       * teach the hiker that type a tier higher, never above `maxTier`.
+       * TODO(wyatt): [5].
+       */
+      learnAfter: 5,
+      /**
        * Trinkets (44-phase-12g.md, section 7.3): one recipe, and each card in
        * the deal rolls its own tier, I to IV, whatever the crafter's tier.
        * TODO(wyatt): [55%], [30%], [12%], [3%].
@@ -2009,6 +2016,13 @@ export const BALANCE = {
         { upTo: 6, points: { 2: 35, 3: 42, 4: 18, 5: 5 } },
         { upTo: 999, points: { 3: 45, 4: 38, 5: 17 } },
       ] as readonly { upTo: number; points: Readonly<Record<number, number>> }[],
+      /**
+       * The least a level-up's points roll gives (58-hikers-unlocks-and-crafters.md,
+       * section 12.1): `perLevel` for each level reached, up to `upTo` ("At level 5
+       * and onward, cap the minimum at 5"). A roll that lands lower gives this instead.
+       * TODO(wyatt): 1 a level, up to 5 (Wyatt's numbers).
+       */
+      least: { perLevel: 1, upTo: 5 },
       /** Bonus XP + roll again, at every level. */
       bonusXp: 0.06,
       /** Free trinket + roll again, at every level. */

@@ -162,7 +162,7 @@ const ENTRIES: RosterHiker[] = [
     portrait: 'sherman',
     startingBag: NO_KIT,
   }),
-  hiker('pearl', 'Pearl', 'dog', ['trekker', 'scavenger', 'entertainer'], {
+  hiker('pearl', 'Pearl', 'dog', ['trekker', 'scavenger', 'support'], {
     title: 'The Pirate',
     starter: true,
     slots: [],

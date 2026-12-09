@@ -37,6 +37,7 @@ import {
   TREES_BY_HIKER,
   type HikerTrees,
   type StepKind,
+  type StepWords,
   type TrailStep,
 } from '../../content/trails/trees';
 import { stepText } from '../../content/trails/traits';
@@ -318,7 +319,7 @@ function trailCard(hiker: RosterHiker, trees: HikerTrees): HikerCardData {
     mainColor: roles[0]?.color ?? CLASS_COLORS.jack,
     // In this hiker's own words (a shared path names whoever has it; 52, section 9).
     badges: trees.trees.map((t, i) =>
-      stepBadge(t.steps[0]!.id, i, { text: stepText(t.steps[0]!) }),
+      stepBadge(t.steps[0]!.id, i, { text: stepText(atLevel(t.steps[0]!, 1)) }),
     ),
     rows: [],
     bag: bagWords(hiker.startingBag),
@@ -355,7 +356,8 @@ function trailCard(hiker: RosterHiker, trees: HikerTrees): HikerCardData {
       steps: t.steps.map((step) => ({
         stepId: step.id,
         name: step.name,
-        text: stepText(step),
+        // A card is before any hike: every step reads the ones below at Level 1 (58, section 11).
+        text: stepText(atLevel(step, 1)),
         upgrade: step.step === 'upgrade',
         kind: step.kind,
         levels: levelCount(step),
@@ -462,7 +464,7 @@ export interface StepReadout {
   /** "Packer Path · Tier II · Always on · 4 levels". */
   meta: string;
   /** Every level's words, with what's new marked (section 11). */
-  levels: { n: number; words: Pick<TrailStep, 'kind' | 'text' | 'on' | 'off' | 'changed'> }[];
+  levels: { n: number; words: StepWords & Pick<TrailStep, 'kind'> }[];
 }
 
 const TIER = ['I', 'II', 'III'] as const;

@@ -32,7 +32,16 @@ import { FAMILIES } from '../families';
 import { MEDICAL_TOOLS } from '../items/tools';
 import { ITEMS } from '../items';
 import { ROSTER_BY_ID } from '../roster';
-import { atLevel, DESIGNED_HIKERS, HIKER_TREES, levelCount, stepLevelOf, STEPS } from './trees';
+import {
+  atLevel,
+  DESIGNED_HIKERS,
+  HIKER_TREES,
+  LEVEL_ONE,
+  levelCount,
+  stepLevelOf,
+  STEPS,
+  type LevelOf,
+} from './trees';
 
 // The challenge mechanics are tested on the cards they were written for (Steep Trail).
 withRetiredCards();
@@ -84,20 +93,41 @@ const moveAll = (hikerId: string, toTileId: string, bring: string[]): Action => 
 });
 const trees = (id: string) => HIKER_TREES.find((h) => h.hikerId === id)!;
 
-/** Every step's words at every level, as one line each: "Shifty 2: …". */
-function wordsOf(id: string): string[] {
+/** Every step learned at its last level: an upgrade reads the steps below at their top. */
+const TOP: LevelOf = (id) => levelCount(STEPS.get(id)!.step);
+
+/**
+ * Every step's words at every level, as one line each: "Shifty 2: …", read
+ * with these learned levels (58, section 11; the steps below at their top
+ * unless said).
+ */
+function wordsOf(id: string, lvOf: LevelOf = TOP): string[] {
   return trees(id).trees.flatMap((t) =>
     t.steps.flatMap((step) =>
       Array.from({ length: levelCount(step) }, (_, i) => {
-        const w = atLevel(step, i + 1);
+        const w = atLevel(step, i + 1, lvOf);
         const all = [w.text, w.on, w.off].filter(Boolean).join(' / ');
         expect(all, `${step.id} ${i + 1}`).not.toMatch(/[[\]]|^As /);
-        for (const c of w.changed ?? []) expect(all, `${step.id} ${i + 1}`).toContain(c);
+        // Each highlight is in the words, once (it marks the first it finds).
+        for (const c of w.changed ?? []) {
+          expect(all.split(c).length - 1, `${step.id} ${i + 1}: ${c}`).toBe(1);
+        }
         return `${step.name} ${i + 1}: ${all}`;
       }),
     ),
   );
 }
+
+/** The upgrade steps' lines only. */
+const upgradeLines = (id: string, lvOf: LevelOf) => {
+  const names = new Set(
+    trees(id)
+      .trees.flatMap((t) => t.steps)
+      .filter((s) => s.step === 'upgrade')
+      .map((s) => s.name),
+  );
+  return wordsOf(id, lvOf).filter((w) => names.has(w.replace(/ \d+: .*$/, '')));
+};
 
 /** The Game Text doc's rows for a hiker: [name, "Tier N"], in its order. */
 function docRows(heading: string, prefix: string): string[][] {
@@ -1819,5 +1849,55 @@ describe('saves', () => {
     const s = trailGame([['goldie', 'goldie-crafter']]);
     learnStep(s, hiker(s, 'goldie'), 'goldie-crafter-t1');
     expect(deserialize(serialize(s))).toEqual({ ok: true, state: s });
+  });
+});
+
+describe('upgrade words follow what the hiker has learned (58, section 11)', () => {
+  it('with no hiker, each upgrade reads the steps below at Level 1', () => {
+    const first = (id: string) => upgradeLines(id, LEVEL_ONE).filter((w) => / 1: /.test(w));
+    expect(first('mindy')).toEqual([
+      'Best Friend II 1: When Mindy moves the group with only 1 other hiker, it costs 1 less Appetite. A Best Friend move doesn’t use the other hiker’s turn.',
+      'Best Friend III 1: When Mindy moves the group with up to 2 other hikers, it costs 1 less Appetite. A Best Friend move doesn’t use the other hikers’ turns.',
+      'Live Laugh Love II 1: At the start of each phase, each hiker on Mindy’s tile has a 10% chance to gain 1 Morale, Appetite or Energy.',
+      'Live Laugh Love III 1: At the start of each phase, each hiker on Mindy’s tile has a 10% chance to gain 2 Morale, Appetite or Energy.',
+    ]);
+    expect(first('wywee')).toEqual([
+      'Trooper II 1: Wywee pays no extra costs for special lines. At 10 or more Morale, a steep, muddy or rough line he crosses turns normal afterwards.',
+      'Trooper III 1: Wywee pays no extra costs for special lines. At 10 or more Morale, a steep, muddy or rough line he crosses turns normal afterwards. Trooper covers the whole group on a Move All he’s in.',
+    ]);
+    expect(first('graduateMom')).toEqual([
+      'Academic Weapon II 1: 1 Energy, and Graduate Mom is Inspired for 2 phases; again each time it runs out. / Nothing.',
+      'Academic Weapon III 1: Academic Weapon costs no Energy and is always on: Graduate Mom is Inspired for 2 phases, again each time it runs out.',
+      'Supply and Demand II 1: Resources in demand at a ranger station pay Graduate Mom 1 more cap each. Each ranger station has 1 more resource in demand.',
+      'Surplus Seller II 1: When resources Graduate Mom gains don’t fit, she gets 2 caps for each one over, up to 3 each time.',
+    ]);
+    expect(first('pepper')).toEqual([
+      'Shifty II 1: When no one else is on his tile, Pepper can move to a tile up to 2 lines away. A challenge he triggers or beats alone stays on its tile. He can’t check in by himself.',
+      'Troublemaker II 1: Alone, Pepper is 50% less likely to have a night event, but hikers on tiles next to his are 10% more likely. Everyone on Pepper’s tile is 25% less likely to have a night event.',
+      'Always Awake II 1: Pepper gets another turn at Night. Every hiker on Pepper’s tile gets another turn at Night.',
+    ]);
+    expect(first('goldie')).toEqual([
+      'Golden Child II 1: +1 Luck for every hiker on Goldie’s tile. Items crafted on Goldie’s tile get +1 Quality.',
+      'Golden Hand II 1: Goldie’s crafts reveal 1 more card. Every hiker on Goldie’s tile has Golden Hand.',
+      'Golden Crafter II 1: Goldie crafts his Golden Crafter types at Tier II, at Quality 3 or less.',
+      'Super Golden Crafter II 1: Goldie crafts his Super Golden Crafter types at Tier III, at Quality 3 or less.',
+    ]);
+  });
+
+  it('a hiker’s own levels, step by step: Wywee’s Trooper III and Graduate Mom’s Academic Weapon III', () => {
+    const at =
+      (levels: Record<string, number>): LevelOf =>
+      (id) =>
+        levels[id] ?? 1;
+    const trooperIII = STEPS.get('wywee-trekker-t3')!.step;
+    expect(atLevel(trooperIII, 1, at({ 'wywee-trekker-t1': 2, 'wywee-trekker-t2': 3 })).text).toBe(
+      'Wywee pays no extra costs for special lines, and gets +1 Morale each time he crosses one (paved too). At 8 or more Morale, a steep, muddy or rough line he crosses turns normal afterwards, and a normal line turns paved. Trooper covers the whole group on a Move All he’s in.',
+    );
+    const awIII = STEPS.get('graduateMom-academic-t3')!.step;
+    expect(
+      atLevel(awIII, 1, at({ 'graduateMom-academic-t1': 3, 'graduateMom-academic-t2': 2 })).text,
+    ).toBe(
+      'Academic Weapon costs no Energy and is always on: every hiker on Graduate Mom’s tile is Inspired for 1 day, again each time it runs out.',
+    );
   });
 });

@@ -2131,6 +2131,22 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Su
 **After this, Wyatt's order:** a cleanup phase (the art, bug fixes and text still needed), the phone version, then multiplayer.
 
 **Tests:** `56`, section 27, and `57`, section 14.
+
+### New hikers' trees, tree changes, unlocks, gem colors and crafters (Dec 9)
+
+(New in the Dec 9 update: `docs/UPDATE-2026-12-09-hikers-and-unlocks.md`. The spec is `docs/design/58-hikers-unlocks-and-crafters.md`, and every new word is in `docs/design/58-game-text.md` (a copy of the Game Text doc's New: Dec 9, Hikers and unlocks tab). Mock-ups and their tools in `docs/mockups/dec9/`.)
+
+**Build,** in 6 branches, in order:
+1. **`tree-rules`:** Entertainer only for Morale (Pearl's Pharaoh becomes Support), upgrade words that follow the levels learned, at least min(level, 5) skill points a level-up, and crafters learning the next tier after 5 crafts of a tier (58, sections 10 to 12).
+2. **`new-hikers`:** trees for Nathan, Mitchell, Leah and Prepared Wink (58, sections 1 to 4).
+3. **`tree-changes`:** Wywee's third tree, Madeline's Therapist, Wyatt's Game Sight, Grandpa Wink's Architect tree in place of Packer, and Erin's Recycler (58, sections 5 to 9).
+4. **`unlocks`:** Golden, Prismatic and the new Nightmare card, four flags and three TrailMate colors you unlock, and starters in the packs (58, sections 13 to 17).
+5. **`gems-and-minigame-colors`:** eight gem colors, and hikers in their party colors in minigames (58, sections 18 and 19).
+6. **`minigame-follow-ups`:** Rafting's paddle strokes, Snagged Pack's fill from Tier III and the answer after a fail, and Berry Patch's open berries (58, sections 20 to 22).
+
+**Not in this update:** Showqueen Gdog's trees, and other unlockable cosmetics.
+
+**Tests:** `58`, section 25.
 ---
 
 ## Phase 13: Objectives and scoring

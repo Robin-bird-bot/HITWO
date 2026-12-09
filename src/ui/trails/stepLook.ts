@@ -5,7 +5,7 @@
  * class glyph when it has no icon file yet. Pure, so it's easy to test.
  */
 import { CLASS_COLORS } from '../../content/classes';
-import { STEPS, type TrailStep, type Tree } from '../../content/trails/trees';
+import { atLevel, STEPS, type TrailStep, type Tree } from '../../content/trails/trees';
 import { stepText } from '../../content/trails/traits';
 import type { ClassId } from '../../engine';
 import type { BadgeInfo } from '../traits/badges';
@@ -80,7 +80,8 @@ export function stepBadge(stepId: string, slot = 0, more: Partial<BadgeInfo> = {
     traitId: stepId,
     name: step?.name ?? stepId,
     kindWord: look ? look.tree.name : 'Skill Trails',
-    text: step ? stepText(step) : '',
+    // Level 1's words, with no hiker; a hiker's badge passes their own (badges.ts).
+    text: step ? stepText(atLevel(step, 1)) : '',
     shape: look?.shape ?? 'diamond',
     state: 'on',
     initials: '',

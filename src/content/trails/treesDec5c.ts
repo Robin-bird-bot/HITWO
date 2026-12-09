@@ -4,9 +4,12 @@
  * Their steps' effects are in effectsDec5c.ts, their numbers in BALANCE.trails.
  *
  * An upgrade is written out (42-phase-12e.md, section 11): the step it builds
- * on at its top level, then what's new, with the new part in `changed`.
+ * on at the level the hiker has learned it (58-hikers-unlocks-and-crafters.md,
+ * section 11; Level 1 with no hiker), then what's new, with the new part in
+ * `changed`. Madeline's Therapist steps still read Therapist's top level until
+ * they're reworked (58, section 6).
  */
-import { at, B, crafts, lv, pct, step, tree, type HikerTrees } from './treeKit';
+import { at, B, crafts, lv, pct, step, tree, type HikerTrees, type LevelOf } from './treeKit';
 
 const M = B.madeline;
 const BEN = B.ben;
@@ -22,6 +25,20 @@ const cocoHardy = step('coco-hardy');
 const cocoSupport = step('coco-support');
 
 const top = (values: readonly number[]) => values.length;
+
+/** The steps whose learned level an upgrade's words read. */
+const PSYCH = 'madeline-academic-t1';
+const PSYCH_II = 'madeline-academic-t2';
+const TRIP = 'madeline-follower-t1';
+const TRIP_II = 'madeline-follower-t2';
+const DD = 'ben-challenger-t1';
+const DD_II = 'ben-challenger-t2';
+const BRAT = 'ben-hardy-t1';
+const WILL = 'ben-hardy-t2';
+const NOCTURNAL = 'coco-hardy-t1';
+const NOCTURNAL_II = 'coco-hardy-t2';
+const MOUSER = 'coco-support-t1';
+const MOUSER_II = 'coco-support-t2';
 
 // ── Madeline ────────────────────────────────────────────────────────────────
 
@@ -43,21 +60,31 @@ const therapyIII = (happy: boolean) =>
   }. ${SHORTEN_TOP}`;
 
 const psychXp = (l: number) => `${at(M.psychologist.xp, l)} XP for each hiker on her tile`;
-const PSYCH_XP_TOP = psychXp(top(M.psychologist.xp));
 const psychText = (l: number) =>
   `Once a day, for ${M.psychologist.energy} Energy and her turn, ${psychXp(l)}.`;
-const psychII = (l: number) =>
-  l >= M.psychologistII.freeFrom
-    ? `Once a day, for ${at(M.psychologistII.energy, l)} Energy, ${PSYCH_XP_TOP}. It doesn’t use her turn.`
-    : `Once a day, for ${at(M.psychologistII.energy, l)} Energy and her turn, ${PSYCH_XP_TOP}.`;
+/** Psychologist II's words at a level, Psychologist II's own `free` level deciding her turn. */
+const psychFor = (energy: number, free: boolean, rest: string) =>
+  free
+    ? `Once a day, for ${energy} Energy, ${rest}. It doesn’t use her turn.`
+    : `Once a day, for ${energy} Energy and her turn, ${rest}.`;
+/** Psychologist II, with Psychologist's XP at its learned level. */
+const psychII = (l: number) => (lvOf: LevelOf) =>
+  psychFor(at(M.psychologistII.energy, l), l >= M.psychologistII.freeFrom, psychXp(lvOf(PSYCH)));
 const inspiredFor = (l: number) => {
   const t = M.psychologistIII.inspired[Math.min(l, M.psychologistIII.inspired.length) - 1];
   if (!t) return '';
   if (t.unit === 'days') return t.n === 1 ? 'a day' : `${t.n} days`;
   return t.n === 1 ? '1 phase' : `${t.n} phases`;
 };
-const psychIII = (l: number) =>
-  `Once a day, for ${at(M.psychologistII.energy, top(M.psychologistII.energy))} Energy, ${PSYCH_XP_TOP}, and they’re Inspired for ${inspiredFor(l)}. It doesn’t use her turn.`;
+/** Psychologist III, with Psychologist's XP and Psychologist II's Energy and turn at their learned levels. */
+const psychIII = (l: number) => (lvOf: LevelOf) => {
+  const two = lvOf(PSYCH_II);
+  return psychFor(
+    at(M.psychologistII.energy, two),
+    two >= M.psychologistII.freeFrom,
+    `${psychXp(lvOf(PSYCH))}, and they’re Inspired for ${inspiredFor(l)}`,
+  );
+};
 
 const tripWith = (l: number) => {
   const n = at(M.familyTrip.others, l);
@@ -70,11 +97,11 @@ const tripGain = (l: number) => {
   const base = `the others brought along gain ${M.familyTripII.appetite} Appetite`;
   return more > 0 ? `${base}, with a ${pct(more)} chance of 1 more` : base;
 };
-const tripII = (l: number) =>
-  `Bringing Madeline in a Move All ${tripWith(top(M.familyTrip.others))} costs the mover ${M.familyTrip.discount} less Appetite, and ${tripGain(l)}.`;
-const TRIP_II_TOP = tripII(top(M.familyTripII.more));
-const tripIII = (l: number) =>
-  `${TRIP_II_TOP} ${l >= M.familyTripIII.perPhaseFrom ? 'Once a phase' : 'Once a day'}, that Move All doesn’t use the leader’s turn.`;
+/** Family Trip II, with Family Trip's group size at its learned level. */
+const tripII = (l: number) => (lvOf: LevelOf) =>
+  `Bringing Madeline in a Move All ${tripWith(lvOf(TRIP))} costs the mover ${M.familyTrip.discount} less Appetite, and ${tripGain(l)}.`;
+const tripIII = (l: number) => (lvOf: LevelOf) =>
+  `${tripII(lvOf(TRIP_II))(lvOf)} ${l >= M.familyTripIII.perPhaseFrom ? 'Once a phase' : 'Once a day'}, that Move All doesn’t use the leader’s turn.`;
 
 // ── Ben ─────────────────────────────────────────────────────────────────────
 
@@ -85,20 +112,24 @@ const daredevilWho = (l: number) => {
 const OFTEN = { day: 'once a day', 1: 'once a phase', 2: 'twice a phase' } as const;
 const daredevilText = (l: number) =>
   `After beating a Tier III or higher challenge, ${daredevilWho(l)} for a day (once a day).`;
-const DD_WHO_TOP = daredevilWho(top(BEN.dareDevil.chance));
 const turnWho = (everyone: boolean) =>
   everyone ? 'and he and everyone who passed with him get' : 'and he gets';
-const daredevilII = (everyone: boolean, often: string) =>
-  `After beating a Tier III or higher challenge, ${DD_WHO_TOP} for a day, ${turnWho(everyone)} another turn (${often}).`;
+/** Dare Devil II, with Dare Devil's chance at its learned level. */
+const daredevilII = (everyone: boolean, often: string) => (lvOf: LevelOf) =>
+  `After beating a Tier III or higher challenge, ${daredevilWho(lvOf(DD))} for a day, ${turnWho(everyone)} another turn (${often}).`;
 const FREE_SLOT = 'Tier III or higher challenges give him a free Prepare slot.';
-const daredevilIII = `${daredevilII(true, OFTEN.day)} ${FREE_SLOT}`;
-const daredevilIV = (l: number) =>
-  `${daredevilII(true, at(BEN.dareDevilIV.perPhase, l) >= 2 ? OFTEN[2] : OFTEN[1])} ${FREE_SLOT}`;
+/** Dare Devil III and IV: everyone who passed gets the turn from Dare Devil II's level 2. */
+const everyoneTurns = (lvOf: LevelOf) => lvOf(DD_II) >= 2;
+const daredevilIII = (lvOf: LevelOf) =>
+  `${daredevilII(everyoneTurns(lvOf), OFTEN.day)(lvOf)} ${FREE_SLOT}`;
+const daredevilIV = (l: number) => (lvOf: LevelOf) =>
+  `${daredevilII(everyoneTurns(lvOf), at(BEN.dareDevilIV.perPhase, l) >= 2 ? OFTEN[2] : OFTEN[1])(lvOf)} ${FREE_SLOT}`;
 
 const bratWith = (others: number) => (others === 1 ? 'with 1 other' : `with ${others} others`);
 const bratText = (l: number, others: number = BEN.brat.others) =>
   `At the start of each phase, if Ben is on a tile ${bratWith(others)}, their Morale −${at(BEN.brat.loss, l)} and his +${at(BEN.brat.gain, l)}.`;
-const BRAT_TOP = top(BEN.brat.loss);
+/** Brat II, with Brat's Morale at its learned level. */
+const bratII = (others: number) => (lvOf: LevelOf) => bratText(lvOf(BRAT), others);
 
 const willTrade = (l: number) => {
   const W = BEN.willpower;
@@ -107,8 +138,8 @@ const willTrade = (l: number) => {
 };
 const willText = (l: number) =>
   `Once a phase, Ben trades ${willTrade(l)}. It doesn’t use his turn.`;
-const WILL_TOP = willText(top(BEN.willpower.morale));
-const willII = (l: number) => {
+/** Willpower II, with Willpower's trade at its learned level. */
+const willII = (l: number) => (lvOf: LevelOf) => {
   const W = BEN.willpowerII;
   const luck = `+${at(W.luck, l)} Luck while at ${W.atMorale} Morale`;
   const who = l >= W.everyoneFrom ? 'everyone on his tile is' : 'he’s';
@@ -116,21 +147,24 @@ const willII = (l: number) => {
     l >= W.motivatedFrom
       ? ` After Willpower, ${who} Motivated for ${W.motivatedPhases === 1 ? 'a phase' : `${W.motivatedPhases} phases`}.`
       : '';
-  return `${WILL_TOP} ${luck}.${motivated}`;
+  return `${willText(lvOf(WILL))} ${luck}.${motivated}`;
 };
 
 // ── Coco ────────────────────────────────────────────────────────────────────
 
 const nightLuck = (l: number) => `Coco has +${at(C.nocturnal.luck, l)} Luck at night`;
-const NIGHT_LUCK_TOP = nightLuck(top(C.nocturnal.luck));
 const noSleep = (l: number) => {
   const chance = at(C.nocturnalII.chance, l);
   return chance < 1
     ? `a ${pct(chance)} chance a night without sleep costs her no Energy`
     : 'a night without sleep costs her no Energy';
 };
-const NOCTURNAL_II_TOP = `${NIGHT_LUCK_TOP}, and ${noSleep(top(C.nocturnalII.chance))}.`;
-const NOCTURNAL_III = `${NOCTURNAL_II_TOP} She’s Motivated at night.`;
+/** Nocturnal II, with Nocturnal's Luck at its learned level. */
+const nocturnalII = (l: number) => (lvOf: LevelOf) =>
+  `${nightLuck(lvOf(NOCTURNAL))}, and ${noSleep(l)}.`;
+/** Nocturnal III, with Nocturnal and Nocturnal II at their learned levels. */
+const nocturnalIII = (lvOf: LevelOf) =>
+  `${nocturnalII(lvOf(NOCTURNAL_II))(lvOf)} She’s Motivated at night.`;
 
 const mouserText = (items: boolean, injuries: boolean, conditions: boolean, near: boolean) => {
   const take = items ? 'resources or items' : 'resources';
@@ -140,13 +174,18 @@ const mouserText = (items: boolean, injuries: boolean, conditions: boolean, near
     ? `Night events can’t take ${take} on ${where}, or give ${give} there.`
     : `Night events can’t take ${take} on ${where}.`;
 };
-const MOUSER_III = mouserText(true, true, true, true);
-const mouserIV = (l: number) => {
+/** Mouser II: items from Mouser's level 2. */
+const mouserII = (conditions: boolean) => (lvOf: LevelOf) =>
+  mouserText(lvOf(MOUSER) >= 2, true, conditions, false);
+/** Mouser III: items from Mouser's level 2, conditions from Mouser II's. */
+const mouserIII = (lvOf: LevelOf) =>
+  mouserText(lvOf(MOUSER) >= 2, true, lvOf(MOUSER_II) >= 2, true);
+const mouserIV = (l: number) => (lvOf: LevelOf) => {
   const energy = at(C.mouserIV.energy, l);
   const saved = at(C.mouserIV.saved, l);
   return saved > 0
-    ? `${MOUSER_III} When Mouser stops one, Coco and the hiker it saved gain ${energy} Energy each.`
-    : `${MOUSER_III} When Mouser stops one, Coco gains ${energy} Energy.`;
+    ? `${mouserIII(lvOf)} When Mouser stops one, Coco and the hiker it saved gain ${energy} Energy each.`
+    : `${mouserIII(lvOf)} When Mouser stops one, Coco gains ${energy} Energy.`;
 };
 
 export const TREES_DEC5_C: readonly HikerTrees[] = [
@@ -329,11 +368,9 @@ export const TREES_DEC5_C: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'ben-hardy-t1',
-          text: bratText(BRAT_TOP, at(BEN.bratII.others, 1)),
+          text: bratII(at(BEN.bratII.others, 1)),
           changed: [bratWith(at(BEN.bratII.others, 1))],
-          levels: [
-            lv(bratText(BRAT_TOP, at(BEN.bratII.others, 2)), bratWith(at(BEN.bratII.others, 2))),
-          ],
+          levels: [lv(bratII(at(BEN.bratII.others, 2)), bratWith(at(BEN.bratII.others, 2)))],
         }),
       ]),
       tree(
@@ -359,11 +396,11 @@ export const TREES_DEC5_C: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'coco-hardy-t1',
-          text: `${NIGHT_LUCK_TOP}, and ${noSleep(1)}.`,
+          text: nocturnalII(1),
           changed: [noSleep(1)],
           levels: [2, 3, 4].map((l) =>
             lv(
-              `${NIGHT_LUCK_TOP}, and ${noSleep(l)}.`,
+              nocturnalII(l),
               at(C.nocturnalII.chance, l) < 1 ? pct(at(C.nocturnalII.chance, l)) : noSleep(l),
             ),
           ),
@@ -372,14 +409,14 @@ export const TREES_DEC5_C: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'coco-hardy-t2',
-          text: NOCTURNAL_III,
+          text: nocturnalIII,
           changed: ['She’s Motivated at night.'],
         }),
         cocoHardy(4, 'Nocturnal IV', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'coco-hardy-t3',
-          text: `${NOCTURNAL_III} She gets another turn at night.`,
+          text: (lvOf) => `${nocturnalIII(lvOf)} She gets another turn at night.`,
           changed: ['She gets another turn at night.'],
         }),
       ]),
@@ -394,15 +431,15 @@ export const TREES_DEC5_C: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'coco-support-t1',
-          text: mouserText(true, true, false, false),
+          text: mouserII(false),
           changed: ['or give injuries there'],
-          levels: [lv(mouserText(true, true, true, false), 'or conditions')],
+          levels: [lv(mouserII(true), 'or conditions')],
         }),
         cocoSupport(3, 'Mouser III', {
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'coco-support-t2',
-          text: MOUSER_III,
+          text: mouserIII,
           changed: ['or the tiles next to it'],
         }),
         cocoSupport(4, 'Mouser IV', {

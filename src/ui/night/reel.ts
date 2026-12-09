@@ -5,6 +5,7 @@
 import { BALANCE } from '../../config/balance';
 import {
   bonusXpFor,
+  leastPoints,
   partyOf,
   peekLevelRoll,
   rollOutcomes,
@@ -43,10 +44,21 @@ export function outcomeColor(o: Pick<RollOutcome, 'kind' | 'chance'>): string {
 
 const pointWord = (n: number) => (n === 1 ? 'POINT' : 'POINTS');
 
-/** The heading's right side: "LEVEL 3 · 1 TO 4 POINTS". */
+/**
+ * The heading's right side: what the level's points roll gives, "LEVEL 3 · 3 TO 4
+ * POINTS" (a roll below the least gives the least: 58, section 12.1), or "LEVEL 8 ·
+ * 5 POINTS" when every roll gives the same.
+ */
 export function bandWords(level: number): string {
-  const points = rollOutcomes(level).flatMap((o) => (o.kind === 'points' ? [o.points ?? 0] : []));
-  return `LEVEL ${level} · ${Math.min(...points)} TO ${Math.max(...points)} POINTS`;
+  const least = leastPoints(level);
+  const points = rollOutcomes(level).flatMap((o) =>
+    o.kind === 'points' ? [Math.max(o.points ?? 0, least)] : [],
+  );
+  const low = Math.min(...points);
+  const high = Math.max(...points);
+  return low === high
+    ? `LEVEL ${level} · ${low} ${pointWord(low)}`
+    : `LEVEL ${level} · ${low} TO ${high} POINTS`;
 }
 
 /** A chance as the chips show it: whole percents, one decimal under 10%. */
@@ -112,13 +124,14 @@ export function reelStrip(
   });
 }
 
-/** The outcome a roll landed on, in the list's terms. */
+/** The outcome a roll landed on, in the list's terms (the number on the reel, before any raise). */
 export function landedOutcome(e: LevelRollEvent): RollOutcome {
   const list = rollOutcomes(e.level);
+  const shown = e.landed ?? e.points;
   return (
     list.find((o) =>
-      e.outcome === 'points' ? o.kind === 'points' && o.points === e.points : o.kind === e.outcome,
-    ) ?? { kind: e.outcome, chance: 0, ...(e.points ? { points: e.points } : {}) }
+      e.outcome === 'points' ? o.kind === 'points' && o.points === shown : o.kind === e.outcome,
+    ) ?? { kind: e.outcome, chance: 0, ...(shown ? { points: shown } : {}) }
   );
 }
 
@@ -136,14 +149,33 @@ export function landingSound(e: LevelRollEvent): string {
 export function resultWords(
   e: LevelRollEvent,
   names: { item?: string } = {},
-): { stamp: string; line: string; tone: 'points' | 'xp' | 'trinket'; wise?: string } {
+): {
+  stamp: string;
+  line: string;
+  tone: 'points' | 'xp' | 'trinket';
+  wise?: string;
+  /** A roll below the level's least: the landed number crossed out, then the new one (`2 → 4`). */
+  raised?: { from: number; to: number };
+  /** Under it: "Level 3 gives at least 3 points." (58-game-text.md, Skill points). */
+  least?: string;
+} {
   if (e.outcome === 'points') {
     const n = (e.points ?? 0) + (e.wise ?? 0);
+    const raised =
+      e.landed !== undefined && e.landed < (e.points ?? 0)
+        ? { from: e.landed, to: e.points ?? 0 }
+        : undefined;
     return {
       stamp: `+${e.points} SKILL ${pointWord(e.points ?? 0)}!`,
       line: `${n} ${n === 1 ? 'point' : 'points'} to spend in the Skill Trails`,
       tone: 'points',
       ...(e.wise ? { wise: `+${e.wise} WISE` } : {}),
+      ...(raised
+        ? {
+            raised,
+            least: `Level ${e.level} gives at least ${raised.to} ${raised.to === 1 ? 'point' : 'points'}.`,
+          }
+        : {}),
     };
   }
   if (e.outcome === 'xp') {

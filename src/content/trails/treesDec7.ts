@@ -6,9 +6,22 @@
  * pepper and goldie).
  *
  * An upgrade is written out (42-phase-12e.md, section 11): the step it builds
- * on at its top level, then what's new, with the new part in `changed`.
+ * on at the level the hiker has learned it (58-hikers-unlocks-and-crafters.md,
+ * section 11; Level 1 with no hiker), then what's new, with the new part in
+ * `changed`.
  */
-import { at, B, lv, lvt, pct, step, tree, type HikerTrees, type StepLevel } from './treeKit';
+import {
+  at,
+  B,
+  lv,
+  lvt,
+  pct,
+  step,
+  tree,
+  type HikerTrees,
+  type LevelOf,
+  type StepLevel,
+} from './treeKit';
 
 const MI = B.mindy;
 const WY = B.wywee;
@@ -28,6 +41,22 @@ const pepperTrekker = step('pepper-trekker');
 const pepperHardy = step('pepper-hardy');
 const goldieSupport = step('goldie-support');
 const goldieCrafter = step('goldie-crafter');
+
+/** The steps whose learned level an upgrade's words read. */
+const BF_I = 'mindy-leader-t1';
+const BF_II = 'mindy-leader-t2';
+const LLL_I = 'mindy-support-t1';
+const TROOPER_I = 'wywee-trekker-t1';
+const TROOPER_II = 'wywee-trekker-t2';
+const AW_I = 'graduateMom-academic-t1';
+const AW_II = 'graduateMom-academic-t2';
+const SD_I = 'graduateMom-moneymaker-t1';
+const SS_I = 'graduateMom-packer-t1';
+const SHIFTY = 'pepper-trekker-t1';
+const TROUBLE = 'pepper-hardy-t1';
+const AWAKE_I = 'pepper-hardy-t3';
+const CHILD = 'goldie-support-t1';
+const HAND = 'goldie-support-t2';
 
 const top = (values: readonly unknown[]) => values.length;
 
@@ -50,11 +79,16 @@ const keepsTurns = (n: number) =>
     : 'A Best Friend move doesn’t use the other hikers’ turns';
 const NO_EXTRAS_BF = 'it pays no extra costs for special lines';
 const AGAIN = 'Mindy gets another turn after it, but can’t move again this phase.';
-const bestFriendII = (l: number, n = 1) => {
-  const keeps = l >= 2 ? `${keepsTurns(n)}, and ${NO_EXTRAS_BF}.` : `${keepsTurns(n)}.`;
-  return `${bestFriend(4, n)} ${keeps}${l >= 3 ? ` ${AGAIN}` : ''}`;
-};
-const bestFriendIII = (l: number) => bestFriendII(3, at(BF.maxBrought.slice(1), l));
+/** Best Friend II, with Best Friend at its learned level. */
+const bestFriendII =
+  (l: number, n = 1) =>
+  (lvOf: LevelOf): string => {
+    const keeps = l >= 2 ? `${keepsTurns(n)}, and ${NO_EXTRAS_BF}.` : `${keepsTurns(n)}.`;
+    return `${bestFriend(lvOf(BF_I), n)} ${keeps}${l >= 3 ? ` ${AGAIN}` : ''}`;
+  };
+/** Best Friend III, with Best Friend and Best Friend II at their learned levels. */
+const bestFriendIII = (l: number) => (lvOf: LevelOf) =>
+  bestFriendII(lvOf(BF_II), at(BF.maxBrought.slice(1), l))(lvOf);
 
 // ── Mindy: Smith (First Aid, Seen Some Things, Field Medic) ─────────────────
 
@@ -109,15 +143,15 @@ const liveLaughLove = (l: number) =>
   `At the start of each phase, a ${pct(at(LLL.chance, l))} chance a random hiker on Mindy’s tile gains ${LLL.amount[0]} ${STATS}.`;
 const EACH = 'each hiker on Mindy’s tile';
 const gains = (n: number) => `gain ${n} ${STATS}`;
-const eachRolls = (n: number) =>
-  `At the start of each phase, ${EACH} has a ${pct(at(LLL.chance, top(LLL.chance)))} chance to ${gains(n)}.`;
+/** Live Laugh Love II and III, with Live Laugh Love's chance at its learned level. */
+const eachRolls = (n: number) => (lvOf: LevelOf) =>
+  `At the start of each phase, ${EACH} has a ${pct(at(LLL.chance, lvOf(LLL_I)))} chance to ${gains(n)}.`;
 
 // ── Wywee: Trekker (Trooper, Super Trooper) ─────────────────────────────────
 
 const TROOPER = 'Wywee pays no extra costs for special lines';
 const TROOPER_MORALE = `+${WY.trooper.morale} Morale each time he crosses one (paved too)`;
 const trooper = (l: number) => (l >= 2 ? `${TROOPER}, and gets ${TROOPER_MORALE}.` : `${TROOPER}.`);
-const TROOPER_TOP = trooper(2);
 const BAD_TO_NORMAL = 'a steep, muddy or rough line he crosses turns normal afterwards';
 const NORMAL_TO_PAVED = 'a normal line turns paved';
 const EVERY_PAVED = 'every line he crosses turns paved afterwards';
@@ -129,9 +163,12 @@ const lineTurns = (l: number, anyMorale = false) => {
   if (l >= 3) return `${when}, ${BAD_TO_NORMAL}, and ${NORMAL_TO_PAVED}.`;
   return `${when}, ${BAD_TO_NORMAL}.`;
 };
-const trooperII = (l: number) => `${TROOPER_TOP} ${lineTurns(l)}`;
+/** Trooper II, with Trooper at its learned level. */
+const trooperII = (l: number) => (lvOf: LevelOf) => `${trooper(lvOf(TROOPER_I))} ${lineTurns(l)}`;
 const GROUP = 'Trooper covers the whole group on a Move All he’s in.';
-const trooperIII = (l: number) => `${TROOPER_TOP} ${lineTurns(4, l >= 2)} ${GROUP}`;
+/** Trooper III, with Trooper and Trooper II at their learned levels. */
+const trooperIII = (l: number) => (lvOf: LevelOf) =>
+  `${trooper(lvOf(TROOPER_I))} ${lineTurns(lvOf(TROOPER_II), l >= 2)} ${GROUP}`;
 
 const ST = WY.superTrooper.perPhase;
 const PAVED_TURN = 'Crossing a paved line doesn’t use Wywee’s turn';
@@ -164,25 +201,33 @@ const TWICE = `Dictator and LAH! can each be used ${times(top(DI.uses) > 1 ? DI.
 // ── Graduate Mom: Academic (Academic Weapon) ────────────────────────────────
 
 const AW = GM.academicWeapon;
+/** Who Academic Weapon inspires, by its level. */
 const AW_WHO = [
-  'Graduate Mom is Inspired that phase',
-  'Graduate Mom and 1 other random hiker on her tile are Inspired that phase',
-  'every hiker on Graduate Mom’s tile is Inspired that phase',
-  'every hiker is Inspired that phase',
+  'Graduate Mom is Inspired',
+  'Graduate Mom and 1 other random hiker on her tile are Inspired',
+  'every hiker on Graduate Mom’s tile is Inspired',
+  'every hiker is Inspired',
 ];
 const AW_CHANGED = [
   '1 other random hiker on her tile',
   'every hiker on Graduate Mom’s tile',
   'every hiker is Inspired',
 ];
-const academicWeapon = (l: number) => `${AW.energy} Energy each phase, and ${AW_WHO[l - 1]}.`;
+const academicWeapon = (l: number) =>
+  `${AW.energy} Energy each phase, and ${AW_WHO[l - 1]} that phase.`;
 const lasting = (t: { n: number; unit: string }) =>
   `${t.n} ${t.n === 1 ? t.unit.replace(/s$/, '') : t.unit}`;
 const AW_AGAIN = 'again each time it runs out';
-const awII = (l: number) =>
-  `${AW.energy} Energy, and every hiker is Inspired for ${lasting(AW.lasts[l]!)}; ${AW_AGAIN}.`;
+/** Who Academic Weapon inspires at its learned level, and for how long (II's level). */
+const awWho = (lvOf: LevelOf, l: number) =>
+  `${AW_WHO[Math.min(lvOf(AW_I), AW_WHO.length) - 1]} for ${lasting(AW.lasts[Math.min(l, AW.lasts.length - 1)]!)}`;
+/** Academic Weapon II, with Academic Weapon at its learned level. */
+const awII = (l: number) => (lvOf: LevelOf) =>
+  `${AW.energy} Energy, and ${awWho(lvOf, l)}; ${AW_AGAIN}.`;
 const AW_ALWAYS = 'costs no Energy and is always on';
-const AW_III = `Academic Weapon ${AW_ALWAYS}: every hiker is Inspired for ${lasting(AW.lasts[AW.lasts.length - 1]!)}, ${AW_AGAIN}.`;
+/** Academic Weapon III, with Academic Weapon and Academic Weapon II at their learned levels. */
+const awIII = (lvOf: LevelOf) =>
+  `Academic Weapon ${AW_ALWAYS}: ${awWho(lvOf, lvOf(AW_II))}, ${AW_AGAIN}.`;
 
 // ── Graduate Mom: Moneymaker (Supply and Demand, Insider Trading) ───────────
 
@@ -190,10 +235,10 @@ const SD = GM.supplyAndDemand;
 const capsMore = (n: number) => `${n} more cap${n === 1 ? '' : 's'}`;
 const supplyAndDemand = (l: number) =>
   `Resources in demand at a ranger station pay Graduate Mom ${capsMore(at(SD.caps, l))} each.`;
-const SD_TOP = supplyAndDemand(top(SD.caps));
 const moreInDemand = (n: number) => `${n} more resource${n === 1 ? '' : 's'} in demand`;
-const supplyAndDemandII = (l: number) =>
-  `${SD_TOP} Each ranger station has ${moreInDemand(at(SD.moreInDemand, l))}.`;
+/** Supply and Demand II, with Supply and Demand at its learned level. */
+const supplyAndDemandII = (l: number) => (lvOf: LevelOf) =>
+  `${supplyAndDemand(lvOf(SD_I))} Each ranger station has ${moreInDemand(at(SD.moreInDemand, l))}.`;
 const insider = (l: number) =>
   `For ${at(GM.insiderTrading.energy, l)} Energy, see 1 resource that will be in demand at the next ranger station.`;
 
@@ -203,11 +248,11 @@ const SS = GM.surplusSeller;
 const capsWord = (n: number) => `${n} cap${n === 1 ? '' : 's'}`;
 const surplus = (caps: number, max: number) =>
   `When resources Graduate Mom gains don’t fit, she gets ${capsWord(caps)} for each one over, up to ${max} each time.`;
-const SS_MAX = at(SS.max, top(SS.max));
 const threeChance = (l: number) =>
   `Each has a ${pct(at(SS.threeChance, l))} chance to be ${capsWord(SS.three)}.`;
-const surplusII = (l: number) => {
-  const words = surplus(at(SS.caps, 2), SS_MAX);
+/** Surplus Seller II, with Surplus Seller's most at once at its learned level. */
+const surplusII = (l: number) => (lvOf: LevelOf) => {
+  const words = surplus(at(SS.caps, 2), at(SS.max, lvOf(SS_I)));
   return l >= 2 ? `${words} ${threeChance(l)}` : words;
 };
 const LOGISTICS = 'When Graduate Mom drops an item, the party gets';
@@ -228,8 +273,9 @@ const reach = (lines: number) =>
   lines <= 1 ? 'a tile next to his' : `a tile up to ${lines} lines away`;
 const shifty = (lines: number, extras: boolean) =>
   `${SNEAK} ${reach(lines)}. ${SHIFTY_REST}${extras ? ` ${NO_EXTRAS}` : ''}`;
-/** Shifty II at its level: how far, with Shifty's top level. */
-const shiftyII = (l: number) => shifty(at(PE.shifty.range.slice(1), l), true);
+/** Shifty II at its level: how far, with Shifty at its learned level (level 2: no extras). */
+const shiftyII = (l: number) => (lvOf: LevelOf) =>
+  shifty(at(PE.shifty.range.slice(1), l), lvOf(SHIFTY) >= 2);
 
 const HIDDEN_ON =
   'Pepper doesn’t trigger challenges, and sits out a challenge the group brings him into.';
@@ -251,10 +297,11 @@ const troublemaker = (l: number) =>
   l >= 2
     ? `Alone, night events can’t happen to Pepper, but ${NEXT_TO} to have one.`
     : `Alone, Pepper is ${pct(1 - T.alone)} less likely to have a night event, but ${NEXT_TO}.`;
-const TROUBLE_TOP = troublemaker(2);
 const tileLess = (l: number) =>
   `Everyone on Pepper’s tile is ${pct(1 - at(T.tile, l))} less likely to have a night event.`;
-const troublemakerII = (l: number) => `${TROUBLE_TOP} ${tileLess(l)}`;
+/** Troublemaker II, with Troublemaker at its learned level. */
+const troublemakerII = (l: number) => (lvOf: LevelOf) =>
+  `${troublemaker(lvOf(TROUBLE))} ${tileLess(l)}`;
 
 const AWAKE = 'Pepper gets another turn at Night';
 const NIGHT_LUCK = `+${PE.alwaysAwake.luck} Luck at Night`;
@@ -269,7 +316,8 @@ const goldenChild = (l: number) => {
   if (l < 2) return `${base}.`;
   return `${base}, +${at(GC.luck, l)} while Goldie has ${at(GC.atMorale, l)} or more Morale.`;
 };
-const CHILD_TOP = goldenChild(top(GC.luck));
+/** Golden Child II, with Golden Child at its learned level. */
+const childII = (l: number) => (lvOf: LevelOf) => `${goldenChild(lvOf(CHILD))} ${craftedHere(l)}`;
 const craftedHere = (l: number) =>
   `Items crafted on Goldie’s tile get +${at(GC.quality, l)} Quality.`;
 
@@ -280,13 +328,13 @@ const goldenHand = (l: number) => {
   const draws = at(GH.cards, l);
   return draws > 0 ? `${crafts}, and his scavenges draw ${cards(draws)}.` : `${crafts}.`;
 };
-const HAND_TOP = goldenHand(top(GH.flips));
 const SHARED = [
   'Every hiker on Goldie’s tile has Golden Hand.',
   'Every hiker on Goldie’s tile, and on the tiles next to Goldie’s, has Golden Hand.',
   'Every hiker, everywhere, has Golden Hand.',
 ];
-const handII = (l: number) => `${HAND_TOP} ${SHARED[l - 1]}`;
+/** Golden Hand II, with Golden Hand at its learned level. */
+const handII = (l: number) => (lvOf: LevelOf) => `${goldenHand(lvOf(HAND))} ${SHARED[l - 1]}`;
 
 // ── Goldie: Crafter (Golden Crafter, Super Golden Crafter) ──────────────────
 
@@ -491,7 +539,7 @@ export const TREES_DEC7: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'graduateMom-academic-t2',
-          text: AW_III,
+          text: awIII,
           changed: [AW_ALWAYS],
         }),
       ]),
@@ -596,7 +644,10 @@ export const TREES_DEC7: readonly HikerTrees[] = [
           upgrades: 'pepper-hardy-t1',
           text: troublemakerII(1),
           changed: [tileLess(1)],
-          levels: [2, 3].map((l) => lv(troublemakerII(l), pct(1 - at(T.tile, l)))),
+          // The number with its words: Troublemaker's level 1 has a "50% less likely" of its own.
+          levels: [2, 3].map((l) =>
+            lv(troublemakerII(l), `${pct(1 - at(T.tile, l))} less likely to have a night event.`),
+          ),
         }),
         pepperHardy(3, 'Always Awake', {
           step: 'new',
@@ -608,7 +659,7 @@ export const TREES_DEC7: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'pepper-hardy-t3',
-          text: `${alwaysAwake(2)} ${EVERY_TURN}`,
+          text: (lvOf) => `${alwaysAwake(lvOf(AWAKE_I))} ${EVERY_TURN}`,
           changed: [EVERY_TURN],
         }),
       ]),
@@ -645,9 +696,9 @@ export const TREES_DEC7: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'goldie-support-t1',
-          text: `${CHILD_TOP} ${craftedHere(1)}`,
+          text: childII(1),
           changed: [craftedHere(1)],
-          levels: [lv(`${CHILD_TOP} ${craftedHere(2)}`, `+${at(GC.quality, 2)} Quality`)],
+          levels: [lv(childII(2), `+${at(GC.quality, 2)} Quality`)],
         }),
         goldieSupport(4, 'Golden Hand II', {
           step: 'upgrade',

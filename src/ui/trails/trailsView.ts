@@ -16,11 +16,17 @@ import { CLASS_COLORS } from '../../content/classes';
 import { rolledNote } from '../../content/trails/treeKit';
 import {
   atLevel,
+  LEVEL_ONE,
   levelCount,
+  levelsOf,
   stepLevelOf,
   TREES_BY_HIKER,
+  worded,
+  type LevelOf,
+  type StepWords,
   type TrailStep,
   type Tree,
+  type WordedStep,
 } from '../../content/trails/trees';
 import {
   hasLearned,
@@ -38,10 +44,12 @@ import { stepLook, type StepLook } from './stepLook';
 export type StepState = 'learned' | 'open' | 'notYet';
 
 export interface StepView {
-  /** The step with its words at the hiker's level. */
-  step: TrailStep;
+  /** The step with its words at the hiker's level, read with their learned levels (58, section 11). */
+  step: WordedStep;
   /** The step as written (its words at level 1, and every level after). */
   base: TrailStep;
+  /** The hiker's learned levels, as the step's words read them (Level 1 for all, with no hiker). */
+  lvOf: LevelOf;
   look: StepLook;
   state: StepState;
   cost: number;
@@ -53,7 +61,7 @@ export interface StepView {
   level: number;
   levels: number;
   /** A learned step's next level: its words and its cost. */
-  next?: { step: TrailStep; cost: number };
+  next?: { step: WordedStep; cost: number };
   /** What a rolling step rolled for the hiker (Golden Crafter): "Tier II: Food, Tools". */
   note?: string;
 }
@@ -68,6 +76,7 @@ export function trailsView(state: GameState, hiker: Hiker): TreeView[] {
   const trees = treesOf(hiker);
   if (!trees) return [];
   const party = partyOf(state);
+  const lvOf = levelsOf(hiker);
   return trees.trees.map((tree) => ({
     tree,
     color: CLASS_COLORS[tree.cls],
@@ -75,7 +84,7 @@ export function trailsView(state: GameState, hiker: Hiker): TreeView[] {
       const look = stepLook(base.id)!;
       const levels = levelCount(base);
       const level = stepLevelOf(hiker, base.id);
-      const step = { ...base, ...atLevel(base, Math.max(1, level)) };
+      const step = worded(base, Math.max(1, level), lvOf);
       const note = rolledNote(hiker, base);
       if (hasLearned(hiker, base.id)) {
         const nextCost = levelCost(hiker, base.id);
@@ -83,13 +92,14 @@ export function trailsView(state: GameState, hiker: Hiker): TreeView[] {
         return {
           step,
           base,
+          lvOf,
           look,
           state: 'learned',
           cost: stepCost(base),
           level,
           levels,
           ...(nextCost !== undefined
-            ? { next: { step: { ...base, ...atLevel(base, level + 1) }, cost: nextCost } }
+            ? { next: { step: worded(base, level + 1, lvOf), cost: nextCost } }
             : {}),
           ...(reason ? { reason } : {}),
           ...(note ? { note } : {}),
@@ -103,6 +113,7 @@ export function trailsView(state: GameState, hiker: Hiker): TreeView[] {
       return {
         step,
         base,
+        lvOf,
         look,
         state: open ? 'open' : 'notYet',
         cost,
@@ -128,11 +139,12 @@ export function previewView(hikerId: string): TreeView[] {
     tree,
     color: CLASS_COLORS[tree.cls],
     steps: tree.steps.map((base, i): StepView => {
-      const step = { ...base, ...atLevel(base, 1) };
+      const step = worded(base, 1);
       const need = unlockLevel(step);
       return {
         step,
         base,
+        lvOf: LEVEL_ONE,
         look: stepLook(base.id)!,
         state: i === 0 ? 'open' : 'notYet',
         cost: stepCost(base),
@@ -178,7 +190,7 @@ export type LevelState = 'learned' | 'next' | 'later';
 export interface LevelCard {
   n: number;
   /** Its words at this level, with what's new marked. */
-  words: Pick<TrailStep, 'text' | 'on' | 'off' | 'changed' | 'kind'>;
+  words: StepWords & Pick<TrailStep, 'kind'>;
   /** ✓ LEARNED, NEXT · 1 POINT, or just its cost ("1 POINT"); none on the look-only window. */
   chip?: string;
   /**
@@ -206,7 +218,7 @@ export function levelCards(view: StepView, lookOnly = false): LevelCard[] {
           : points(cost);
     return {
       n,
-      words: { kind: base.kind, ...atLevel(base, n) },
+      words: { kind: base.kind, ...atLevel(base, n, view.lvOf) },
       ...(chip ? { chip } : {}),
       state,
     };

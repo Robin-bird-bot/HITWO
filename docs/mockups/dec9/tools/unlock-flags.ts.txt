@@ -1,0 +1,40 @@
+// Spec 58, section 16: the four flags you unlock.
+// New letters for FLAG_PALETTE:
+  A: '#E9B84A', // gold
+  E: '#B9851F', // gold shade
+  F: '#FFF1B0', // gold light
+  H: '#BFE6FF', // ice blue
+
+// New entries for FLAGS (and their ids in FlagId), with `unlock`:
+  {
+    id: 'goldenFlag',
+    name: 'Golden',
+    unlock: 'goldenFlag', // a P on Medium or harder
+    anim: 'goldFlag', // a gleam sweeps across: see the preview's FLAG_ANIM
+    px: ['AAAAAAAAAAAA', 'AAAAAFFAAAAA', 'AAAAAFFAAAAA', 'AAFFFFFFFFAA', 'AAAFFFFFFAAA', 'AAAAFFFFAAAA', 'AAAFFAAFFAAA', 'EEEEEEEEEEEE'],
+  },
+  {
+    id: 'diamondFlag',
+    name: 'Diamond',
+    unlock: 'diamondFlag', // a P on Hard or harder
+    anim: 'diamondFlag', // the gem twinkles, a glint passes
+    px: ['HHHHHHHHHHHH', 'HHHHBWWBHHHH', 'HHHBWWWWBHHH', 'HHBWWWWWWBHH', 'HHHBWWWWBHHH', 'HHHHBWWBHHHH', 'HHHHHBBHHHHH', 'HHHHHHHHHHHH'],
+  },
+  {
+    id: 'blackDiamondFlag',
+    name: 'Black Diamond',
+    unlock: 'blackDiamondFlag', // summit Black Diamond
+    px: ['WWWWWWWWWWWW', 'WWWWWKKWWWWW', 'WWWWKKKKWWWW', 'WWWKKKKKKWWW', 'WWWKKKKKKWWW', 'WWWWKKKKWWWW', 'WWWWWKKWWWWW', 'WWWWWWWWWWWW'],
+  },
+  {
+    id: 'prismaticFlag',
+    name: 'Prismatic',
+    unlock: 'prismaticFlag', // every hiker unlocked
+    anim: 'prismFlag', // the rainbow flows
+    px: ['hhiijjkkllmm', 'hiijjkkllmmh', 'iijjkkllmmhh', 'ijjkkllmmhhi', 'jjkkllmmhhii', 'jkkllmmhhiij', 'kkllmmhhiijj', 'kllmmhhiijjk'],
+  },
+
+// The preview's motion (index.html), to port:
+//   goldFlag(x, y, t, ch): a white diagonal band moving at 6 px a second (x − 0.6y), a lighter edge either side.
+//   diamondFlag(x, y, t, ch): white pixels twinkle (sin(t·5 + x·2.1 + y·3.3) > 0.8); a glint band passes at 5 px a second.
+//   prismFlag(x, y, t): hsl((x·24 + y·24 − t·140) mod 360, 90%, 62%).

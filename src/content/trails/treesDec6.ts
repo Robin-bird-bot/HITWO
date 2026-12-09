@@ -4,16 +4,23 @@
  * His steps' effects are in effectsDec6.ts, his numbers in BALANCE.trails.muffin.
  *
  * An upgrade is written out (42-phase-12e.md, section 11): the step it builds
- * on at its top level, then what's new, with the new part in `changed`.
+ * on at the level the hiker has learned it (58-hikers-unlocks-and-crafters.md,
+ * section 11; Level 1 with no hiker), then what's new, with the new part in
+ * `changed`.
  */
-import { at, B, lv, step, tree, type HikerTrees } from './treeKit';
+import { at, B, lv, step, tree, type HikerTrees, type LevelOf } from './treeKit';
 
 const MU = B.muffin;
 
 const muffinScavenger = step('muffin-scavenger');
 const muffinHardy = step('muffin-hardy');
 
-const top = (values: readonly number[]) => values.length;
+/** The steps whose learned level an upgrade's words read. */
+const EARLY = 'muffin-scavenger-t1';
+const EARLY_II = 'muffin-scavenger-t2';
+const EARLY_III = 'muffin-scavenger-t3';
+const RESTLESS = 'muffin-hardy-t3';
+
 const cards = (n: number) => `${n} more card${n === 1 ? '' : 's'}`;
 
 // ── Scavenger: Early Cat Gets the Bird ──────────────────────────────────────
@@ -28,19 +35,19 @@ const earlyCat = (l: number, luck: number = MU.earlyCat.luck) => {
   const morale = morningMorale(l);
   return morale ? `${morningLuck(luck)}, and ${morale}.` : `${morningLuck(luck)}.`;
 };
-const EARLY_TOP = earlyCat(top(MU.earlyCat.morale));
 
 const morningCards = (l: number) => {
   const keep = at(MU.earlyCatII.keep, l);
   const shows = `Scavenging in the Morning shows ${cards(at(MU.earlyCatII.cards, l))}`;
   return keep ? `${shows}, and keep ${keep} more.` : `${shows}.`;
 };
-const earlyCatII = (l: number) => `${EARLY_TOP} ${morningCards(l)}`;
-const CARDS_TOP = morningCards(top(MU.earlyCatII.cards));
+/** Early Cat Gets the Bird II, with Early Cat Gets the Bird at its learned level. */
+const earlyCatII = (l: number) => (lvOf: LevelOf) => `${earlyCat(lvOf(EARLY))} ${morningCards(l)}`;
 
 const ITEMS_LINE = 'Items are likelier when Muffin scavenges in the Morning.';
-const earlyCatIII = (l: number) =>
-  `${earlyCat(top(MU.earlyCat.morale), l >= 2 ? MU.earlyCatIII.luck : MU.earlyCat.luck)} ${CARDS_TOP} ${ITEMS_LINE}`;
+/** III at a level (its level 2 raises the Luck), with I and II at their learned levels. */
+const earlyCatIII = (l: number) => (lvOf: LevelOf) =>
+  `${earlyCat(lvOf(EARLY), l >= 2 ? MU.earlyCatIII.luck : MU.earlyCat.luck)} ${morningCards(lvOf(EARLY_II))} ${ITEMS_LINE}`;
 const TURN_LINE = 'Muffin gets another turn in the Morning.';
 
 // ── Hardy: Food Finished, Catsumer, Restless ────────────────────────────────
@@ -62,7 +69,6 @@ const restlessAt = (l: number) =>
   l <= 1 ? 'full' : `at ${at(MU.restless.atLeast, l - 1)} or more`;
 const restless = (l: number) =>
   `Night events can’t happen to Muffin while his Energy is ${restlessAt(l)}.`;
-const RESTLESS_TOP = restless(1 + top(MU.restless.atLeast));
 const TURN_FULL = 'When a phase starts with Muffin’s Energy full, he gets another turn that phase.';
 
 export const TREES_DEC6: readonly HikerTrees[] = [
@@ -104,7 +110,7 @@ export const TREES_DEC6: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'muffin-scavenger-t3',
-          text: `${earlyCatIII(2)} ${TURN_LINE}`,
+          text: (lvOf) => `${earlyCatIII(lvOf(EARLY_III))(lvOf)} ${TURN_LINE}`,
           changed: [TURN_LINE],
         }),
       ]),
@@ -132,7 +138,7 @@ export const TREES_DEC6: readonly HikerTrees[] = [
           step: 'upgrade',
           kind: 'passive',
           upgrades: 'muffin-hardy-t3',
-          text: `${RESTLESS_TOP} ${TURN_FULL}`,
+          text: (lvOf) => `${restless(lvOf(RESTLESS))} ${TURN_FULL}`,
           changed: [TURN_FULL],
         }),
       ]),

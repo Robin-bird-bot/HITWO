@@ -45,6 +45,7 @@ export { levelForXp, levelReached, onXpRow, partyOf, xpForLevel } from './xp';
 export {
   bonusXpFor,
   hasBagRoom,
+  leastPoints,
   peekLevelRoll,
   rollOutcomes,
   rollReason,
@@ -244,6 +245,7 @@ export {
   craftRecipe,
   craftSetup,
   atWorkbench,
+  baseCraftTier,
   canUseBlueprint,
   craftTier,
   fitsPart,
@@ -256,6 +258,7 @@ export {
   type CraftSetup,
 } from './items/craft';
 export { craftCost, craftOpenReason, teachCost } from './actions/craft';
+export { craftedAt, learnedCraftTier, TIER_TYPES } from './items/learnTier';
 export { keepsItemsReason, wrapsPresents } from './effects';
 // Dec 5 (Truffle Food, Speed Racer).
 export {

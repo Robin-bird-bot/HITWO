@@ -640,6 +640,12 @@ export interface Hiker {
   blueprints?: ItemId[];
   /** The tier they craft each type at, when above BALANCE.items.craft.startTier (a workbench). */
   craftTier?: Partial<Record<ItemTypeName, number>>;
+  /**
+   * What they crafted on this hike, by type and then tier (58-hikers-unlocks-
+   * and-crafters.md, section 12.2): enough of a tier teach the next
+   * (items/learnTier.ts). Save v61; a hike from before counts from the update.
+   */
+  crafted?: Partial<Record<ItemTypeName, Partial<Record<number, number>>>>;
   /** Strikes toward passing out. */
   injuries: number;
   /**
@@ -1724,6 +1730,18 @@ export type GameEventBody =
       paid: PaidSlot[];
     }
   /**
+   * A hiker crafted enough of a type at a tier to craft it a tier higher
+   * (58-hikers-unlocks-and-crafters.md, section 12.2): `crafted` items at
+   * `tier − 1`, and now `tier`.
+   */
+  | {
+      kind: 'craftTierLearned';
+      hikerId: HikerId;
+      itemType: ItemTypeName;
+      tier: number;
+      crafted: number;
+    }
+  /**
    * A scouting tool counted the cards on tiles (Minesweeper around the hiker,
    * Linescan along a row), or swept tiles (Scanner, Radar Scanner).
    */
@@ -1975,8 +1993,13 @@ export type GameEventBody =
       kind: 'levelRoll';
       level: number;
       outcome: LevelRollKind;
-      /** Points: the roll's, and Wise III's on top. */
+      /** Points: the roll's (raised to the level's least), and Wise III's on top. */
       points?: number;
+      /**
+       * The number the reel landed on, when it was below the level's least and
+       * `points` was raised to it (58-hikers-unlocks-and-crafters.md, section 12.1).
+       */
+      landed?: number;
       wise?: number;
       /** Bonus XP. */
       xp?: number;

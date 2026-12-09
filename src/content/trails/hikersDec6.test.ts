@@ -17,7 +17,16 @@ import { learnStep, toggleOn } from '../../engine/trails';
 import type { GameState } from '../../engine/types';
 import TEXT from '../../../docs/design/52-game-text.md?raw';
 import { ROSTER_BY_ID } from '../roster';
-import { atLevel, HIKER_TREES, levelCount, stepFor, stepLevelOf, STEPS } from './trees';
+import {
+  atLevel,
+  HIKER_TREES,
+  LEVEL_ONE,
+  levelCount,
+  stepFor,
+  stepLevelOf,
+  STEPS,
+  type LevelOf,
+} from './trees';
 
 const MU = BALANCE.trails.muffin;
 const SCAVENGER = ['muffin-scavenger-t1', 'muffin-scavenger-t2', 'muffin-scavenger-t3'];
@@ -43,6 +52,26 @@ function tend(s: GameState, hikerId: string): GameState {
 }
 
 const trees = () => HIKER_TREES.find((h) => h.hikerId === 'muffin')!;
+
+/** Every step learned at its last level: an upgrade reads the steps below at their top. */
+const TOP: LevelOf = (id) => levelCount(STEPS.get(id)!.step);
+
+/** Every step's words at every level, read with these learned levels: "Restless 2: …". */
+const wordsAt = (lvOf: LevelOf) =>
+  trees().trees.flatMap((t) =>
+    t.steps.flatMap((step) =>
+      Array.from({ length: levelCount(step) }, (_, i) => {
+        const w = atLevel(step, i + 1, lvOf);
+        const all = [w.text, w.on, w.off].filter(Boolean).join(' / ');
+        expect(all, `${step.id} ${i + 1}`).not.toMatch(/[[\]]|^As /);
+        // Each highlight is in the words, once (it marks the first it finds).
+        for (const c of w.changed ?? []) {
+          expect(all.split(c).length - 1, `${step.id} ${i + 1}: ${c}`).toBe(1);
+        }
+        return `${step.name} ${i + 1}: ${all}`;
+      }),
+    ),
+  );
 
 describe('Muffin, playable', () => {
   it('two paths, Scavenger and Hardy; no slots, no kit, Energetic, difficulty 3', () => {
@@ -98,18 +127,8 @@ describe('Muffin, playable', () => {
     for (const s of steps) expect(STEPS.get(s.id)?.owners).toEqual(['muffin']);
   });
 
-  it('every step’s words at every level, written out', () => {
-    const words = trees().trees.flatMap((t) =>
-      t.steps.flatMap((step) =>
-        Array.from({ length: levelCount(step) }, (_, i) => {
-          const w = atLevel(step, i + 1);
-          const all = [w.text, w.on, w.off].filter(Boolean).join(' / ');
-          expect(all, `${step.id} ${i + 1}`).not.toMatch(/[[\]]|^As /);
-          for (const c of w.changed ?? []) expect(all, `${step.id} ${i + 1}`).toContain(c);
-          return `${step.name} ${i + 1}: ${all}`;
-        }),
-      ),
-    );
+  it('every step’s words at every level, written out (the steps below at their top)', () => {
+    const words = wordsAt(TOP);
     const IV = 'Early Cat Gets the Bird';
     const ALL_CARDS =
       'Scavenging in the Morning shows 2 more cards, and keep 1 more. Items are likelier when Muffin scavenges in the Morning.';
@@ -135,6 +154,26 @@ describe('Muffin, playable', () => {
       'Restless 4: Night events can’t happen to Muffin while his Energy is at 7 or more.',
       'Restless II 1: Night events can’t happen to Muffin while his Energy is at 7 or more. When a phase starts with Muffin’s Energy full, he gets another turn that phase.',
     ]);
+  });
+
+  it('an upgrade’s words read the steps below at the hiker’s learned level (58, section 11)', () => {
+    const IV = 'Early Cat Gets the Bird';
+    const upgrades = wordsAt(LEVEL_ONE).filter((w) => / II+V? \d|IV \d/.test(w));
+    expect(upgrades).toEqual([
+      `${IV} II 1: +1 Luck in the Morning. Scavenging in the Morning shows 1 more card.`,
+      `${IV} II 2: +1 Luck in the Morning. Scavenging in the Morning shows 2 more cards.`,
+      `${IV} II 3: +1 Luck in the Morning. Scavenging in the Morning shows 2 more cards, and keep 1 more.`,
+      `${IV} III 1: +1 Luck in the Morning. Scavenging in the Morning shows 1 more card. Items are likelier when Muffin scavenges in the Morning.`,
+      `${IV} III 2: +2 Luck in the Morning. Scavenging in the Morning shows 1 more card. Items are likelier when Muffin scavenges in the Morning.`,
+      `${IV} IV 1: +1 Luck in the Morning. Scavenging in the Morning shows 1 more card. Items are likelier when Muffin scavenges in the Morning. Muffin gets another turn in the Morning.`,
+      'Restless II 1: Night events can’t happen to Muffin while his Energy is full. When a phase starts with Muffin’s Energy full, he gets another turn that phase.',
+    ]);
+    // A hiker's own levels: Early Cat at Level 2, II at Level 1.
+    const step = STEPS.get('muffin-scavenger-t3')!.step;
+    const lvOf: LevelOf = (id) => ({ 'muffin-scavenger-t1': 2 })[id] ?? 1;
+    expect(atLevel(step, 1, lvOf).text).toBe(
+      '+1 Luck in the Morning, and +1 Morale at the start of each Morning. Scavenging in the Morning shows 1 more card. Items are likelier when Muffin scavenges in the Morning.',
+    );
   });
 });
 
