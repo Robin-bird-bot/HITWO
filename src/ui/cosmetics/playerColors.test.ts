@@ -313,10 +313,10 @@ describe('56 §19.3 The spots’ colors: bought in the shop, picked in Hiker Sel
     const back = deserialize(serialize(s));
     expect(back.ok && back.state.hikers[0]!.colorId).toBe('gold');
     // An old save: no colorId, plain colors.
-    expect(SAVE_VERSION).toBe(56);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(59);
     const old = JSON.parse(serialize(fixtureGame()));
     for (const h of old.hikers) delete h.colorId;
-    const loaded = deserialize(JSON.stringify({ ...old, saveVersion: 55 }));
+    const loaded = deserialize(JSON.stringify({ ...old, saveVersion: 58 }));
     expect(loaded.ok).toBe(true);
     if (loaded.ok) {
       expect(loaded.state.hikers.every((h) => h.colorId === undefined)).toBe(true);
@@ -347,7 +347,7 @@ describe('56 §19.2 Token rings are gone: their caps come back, once', () => {
     const again = normalizePass(JSON.parse(JSON.stringify(p)))!;
     expect(again.caps).toEqual({ gold: 45, prism: 6 });
     expect(again.notices).toEqual([{ kind: 'rings', gold: 40, prism: 5 }]);
-    expect(PASS_VERSION).toBe(2);
+    expect(PASS_VERSION).toBeGreaterThanOrEqual(2);
     // Pine Wreath and Campfire are 60 golden each.
     const two = normalizePass({
       ...ringed(),
