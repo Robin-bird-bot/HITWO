@@ -41,7 +41,12 @@ import { useDeviceSetting } from '../app/deviceSetting';
 import { usePanelCollapsed } from './panelState';
 import panel from './Panel.module.css';
 import styles from './TopBar.module.css';
+import { smogHere, smogIn } from '../../engine/smog';
+import { SmogBadge } from '../weather/SmogBadge';
+import smogStyles from '../weather/SmogBadge.module.css';
 import { BIOMES } from '../../content/biomes';
+import { areaCorner } from '../map/areaLook';
+import { burnedHere } from './abundanceLook';
 import { runBiomes } from '../../engine/run';
 import { PlantFlagsSetting } from '../cosmetics/PlantFlagsSetting';
 
@@ -69,8 +74,15 @@ export function BiomeCard({ state }: { state: GameState }) {
         </div>
       </div>
       <span className={styles.small}>
-        Section {state.sectionIndex + 1} of {sections} · Tier {ROMAN[tier - 1] ?? tier}
+        {/* Black Diamond's one trail: the area reached (56, section 11.3). */}
+        {areaCorner(state) ??
+          `Section ${state.sectionIndex + 1} of ${sections} · Tier ${ROMAN[tier - 1] ?? tier}`}
       </span>
+      {BIOMES[biome].effectLine && (
+        <span className={styles.small} data-effect="">
+          {BIOMES[biome].effectLine}
+        </span>
+      )}
     </Panel>
   );
 }
@@ -99,12 +111,14 @@ export function DayBar({ state }: { state: GameState }) {
             {phases.map((p) => (
               <div
                 key={p}
-                className={styles.phase}
+                className={`${styles.phase} ${smogStyles.host}`}
                 data-current={p === state.phase}
                 aria-current={p === state.phase ? 'step' : undefined}
               >
                 <Icon name={PHASE_LOOK[p].icon} size={15} />
                 <span>{PHASE_LOOK[p].label}</span>
+                {/* Smog on the afternoon and night (56, section 14.1). */}
+                {smogIn(state, p) && <SmogBadge under />}
               </div>
             ))}
           </div>
@@ -133,6 +147,7 @@ export function DayBar({ state }: { state: GameState }) {
                   >
                     <Icon name={WEATHER_ICON[w]} size={15} color={WEATHER_COLOR[w]} />
                     <span>D{state.day + i + 1}</span>
+                    {smogHere(state) && <SmogBadge />}
                   </div>
                 ))}
               </div>
@@ -180,7 +195,7 @@ export function AbundanceCard({ state }: { state: GameState }) {
       }
     >
       <div className={styles.meters}>
-        <AbundanceBar level={state.abundance} showNumber />
+        <AbundanceBar level={state.abundance} showNumber burned={burnedHere(state)} />
       </div>
     </Panel>
   );

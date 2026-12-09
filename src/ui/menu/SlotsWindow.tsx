@@ -311,7 +311,7 @@ function SlotTile({
                     data-here={i === card.progress!.done || undefined}
                   />
                 ))}
-                BIOME {card.progress.done + 1} OF {card.progress.of}
+                {card.progress.word ?? 'BIOME'} {card.progress.done + 1} OF {card.progress.of}
               </span>
             )}
           </span>

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
-import { givePoints, hiker, toNight, trailGame } from '../../engine/test/fixtures';
+import { givePoints, hiker, toNight, trailGame, trailHiker } from '../../engine/test/fixtures';
+import { createGame } from '../../engine/newGame';
+import { shownProgress } from './partyProgress';
 import { trailMap } from './trailMap';
 import { TREES_BY_HIKER } from '../../content/trails/trees';
 import { unlockLevel } from '../../engine';
@@ -216,5 +218,12 @@ describe('47 section 15.2: the level boxes’ three looks', () => {
 
   it('every level learned: nothing next', () => {
     expect(levelCards(furrager(3)).map((c) => c.state)).toEqual(['learned', 'learned', 'learned']);
+  });
+});
+
+describe('Black Diamond’s start on the Party LV pill (56, section 12)', () => {
+  it('shows Level 3 and 6 points from the first turn, not Level 0 until the first night', () => {
+    const s = createGame({ seed: 5, hikers: [trailHiker('finn')], difficulty: 'blackDiamond' });
+    expect(shownProgress(s)).toMatchObject({ level: 3, points: 6, fill: 0, rolls: 0 });
   });
 });

@@ -147,7 +147,7 @@ export function PastHikesWindow({
           </span>
         )}
         {h.blackDiamond ? (
-          <BlackDiamondBadge climbed={h.blackDiamond.climbed} />
+          <BlackDiamondBadge climbed={h.blackDiamond.climbed} old={h.trail !== 2} />
         ) : (
           <Grade letter={h.card.overall} abandoned={!h.summit} />
         )}
@@ -226,18 +226,20 @@ function Grade({
 }
 
 /** A Black Diamond hike's badge in place of a letter (54-game-text.md, "Past Hikes"). */
-function BlackDiamondBadge({ climbed }: { climbed: number }) {
+function BlackDiamondBadge({ climbed, old = false }: { climbed: number; old?: boolean }) {
   return (
     <span
       className={styles.bdBadge}
-      title={`Rows climbed: ${climbed}`}
-      aria-label={`Rows climbed: ${climbed}`}
+      title={`Rows climbed: ${climbed}${old ? ' (the old trail)' : ''}`}
+      aria-label={`Rows climbed: ${climbed}${old ? ', on the old trail' : ''}`}
     >
       <b>
         <i aria-hidden="true">◆</i>
         {climbed}
       </b>
       <small>ROWS</small>
+      {/* A try from before the Nightmare Lands (56, section 17.2). */}
+      {old && <span className={styles.oldTrail}>OLD TRAIL</span>}
     </span>
   );
 }

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../config/balance';
 import gitignore from '../../.gitignore?raw';
 import { recordLabel, stationPiece } from '../ui/station/stationDevices';
-import { bedFor, oneShotsFor, type AmbienceScene } from './ambience';
+import { bedFor, bedVolume, oneShotsFor, type AmbienceScene } from './ambience';
 import { piecesFor } from './music';
 
 const MANIFEST = Object.values(
@@ -108,5 +108,24 @@ describe('44 test 12: the Andante goes in the repo', () => {
     expect(recordLabel(piece, true)).toBe('ANDANTE');
     expect(recordLabel(piece, undefined)).toBe('ANDANTE');
     expect(recordLabel(piece, false)).toBe('NO RECORD');
+  });
+});
+
+describe('the Nightmare Lands’ ambience (56-custom-black-diamond-and-shop.md, section 11.4)', () => {
+  it('the Ashes are the Boreal Forest’s night bed, quieter; the Embers and Blaze the Lava Lands’, louder', () => {
+    const at = (area?: number, night = false) => ({
+      place: 'trail' as const,
+      biome: 'nightmareLands' as const,
+      night,
+      ...(area !== undefined ? { area } : {}),
+    });
+    expect(bedFor(at(0))).toBe('amb.rainforest.night');
+    expect(bedFor(at(1))).toBe('amb.lava.day');
+    expect(bedFor(at(2, true))).toBe('amb.lava.night');
+    expect(bedVolume(at(0))).toBeLessThan(bedVolume(at(1)));
+    expect(bedVolume(at(1))).toBeLessThan(bedVolume(at(2)));
+    // Custom's Nightmare Lands: the Lava Lands' beds, at full volume.
+    expect(bedFor(at())).toBe('amb.lava.day');
+    expect(bedVolume(at())).toBe(1);
   });
 });

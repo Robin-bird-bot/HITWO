@@ -6,7 +6,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { serialize, type GameState, type LoadResult } from '../../engine';
+import { STARTING_PARTY } from '../../content/characters';
+import { createGame, serialize, type GameState, type LoadResult } from '../../engine';
 import { fixtureGame } from '../../engine/test/fixtures';
 import {
   emptyPassList,
@@ -233,5 +234,10 @@ describe('46 test 19: Continue → Pick a Trail Slot (continue)', () => {
     });
     // A save read back from text is the same view.
     expect(serialize(views[0]!.state!)).toBeTruthy();
+    // Black Diamond's one long trail counts its areas (56, section 11.3).
+    const bd = createGame({ seed: 4, hikers: STARTING_PARTY, difficulty: 'blackDiamond' });
+    bd.stage = 1;
+    const { views: bdViews } = withSlots([bd, null, null], 0);
+    expect(slotCard(bdViews[0] as SlotView).progress).toEqual({ done: 1, of: 3, word: 'AREA' });
   });
 });

@@ -14,7 +14,7 @@
 import { BALANCE } from '../../config/balance';
 import { nextFloat } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
-import { edges } from './geometry';
+import { edges, SPRITE_HALF } from './geometry';
 import { blocksNow, effectiveBox, hitShapes, step, type DodgeState } from './logic';
 import { onSandAt, sandWaypoint } from './sand';
 import { touches, type Point, type Shape } from './shapes';
@@ -88,6 +88,17 @@ export function dodgeBot(
           y: e.top + 8 + ((box.h - 16) * j) / 6,
         };
         if (blocks.some((b) => Math.hypot(p.x - b.x, p.y - b.y) < b.r + 6)) continue;
+        // Fire walls (56, section 10.3): it keeps [16] px clear of them.
+        if (
+          s.fireWalls &&
+          Math.min(
+            p.x - SPRITE_HALF.w - e.left,
+            e.right - p.x - SPRITE_HALF.w,
+            p.y - SPRITE_HALF.h - e.top,
+            e.bottom - p.y - SPRITE_HALF.h,
+          ) < D.fireWalls.botClearPx
+        )
+          continue;
         // Danger first; then not too far, and not hugging the walls.
         const far = Math.hypot(p.x - s.pos.x, p.y - s.pos.y) / 200;
         const edge =
@@ -103,7 +114,8 @@ export function dodgeBot(
         }
       }
     }
-    mem.target = best;
+    // Nowhere far enough from the fire (a squeezed box): its middle.
+    mem.target = bestScore === Infinity && s.fireWalls ? { x: box.cx, y: box.cy } : best;
   }
   // Around the sand (or snow), when it can; leaning into the wind.
   const goal = mem.target ?? s.pos;

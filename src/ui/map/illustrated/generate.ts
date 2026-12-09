@@ -82,7 +82,12 @@ export async function generate(key: string, input: LandInput, scale: number): Pr
   const t1 = performance.now();
   const features = buildFeatures(land, namesFor(biomeOfPalette(land.input.palette)));
   const t2 = performance.now();
-  const images = await loadStamps(input.palette);
+  // Each palette band's own stamps (56, section 11.4), or the land's.
+  const bands = input.paletteBands ?? [];
+  const images =
+    bands.length > 1
+      ? await Promise.all(bands.map((b) => loadStamps(b.palette)))
+      : await loadStamps(input.palette);
   const t3 = performance.now();
   const p = paintLand(land, features, images, scale);
   const sea = seaMask({ ...land, stamps: features.stamps });

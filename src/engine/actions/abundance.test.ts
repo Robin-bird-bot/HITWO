@@ -72,6 +72,20 @@ describe('one Abundance bar for the biome', () => {
     expect(takeForced(s, 'resource').abundance).toBe(10 - 1 - A.bountyExtraDrain);
   });
 
+  it('56 §10.2: in the burned Nightmare Lands the same scavenge drains twice what it does in the Meadow', () => {
+    for (const type of ['resource', 'x2', 'pair'] as const) {
+      const meadow = onForest();
+      meadow.section.biome = 'meadow';
+      meadow.abundance = 10;
+      const burned = onForest();
+      burned.section.biome = 'nightmareLands';
+      burned.abundance = 10;
+      const drained = 10 - takeForced(meadow, type).abundance;
+      expect(drained).toBeGreaterThan(0);
+      expect(10 - takeForced(burned, type).abundance).toBe(drained * 2);
+    }
+  });
+
   it('never drops below 0', () => {
     const s = onForest();
     s.abundance = 1;

@@ -44,6 +44,10 @@ export const LEAVES: Readonly<Record<WeatherPalette, readonly string[]>> = {
   alpine: ALPINE_LEAVES,
   lava: ['#3A3438', '#6A5E54', '#9A8C7C', '#2F4A36'],
   glacier: ALPINE_LEAVES,
+  // The Nightmare Lands (56, section 11.4): ash, then ash with embers, then embers.
+  'nightmare-ash': ['#6A6664', '#8C8784', '#B5B0AC', '#3E3A38'],
+  'nightmare-ember': ['#6A6664', '#8C8784', '#FF7A2A', '#3E3A38'],
+  'nightmare-blaze': ['#FF8A2A', '#FFB347', '#E0461C', '#8C8784'],
 };
 
 export type PartKind = 'rain' | 'ring' | 'snow' | 'swirl' | 'leaf' | 'heatline';

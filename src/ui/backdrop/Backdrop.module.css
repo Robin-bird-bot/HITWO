@@ -88,3 +88,21 @@
     transition: none;
   }
 }
+
+/* The Blaze's firelight flickers (56, section 11.4). */
+.fade[data-flicker] {
+  animation: firelight 0.9s ease-in-out infinite alternate;
+}
+@keyframes firelight {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fade[data-flicker] {
+    animation: none;
+  }
+}

@@ -68,12 +68,16 @@ export function MapCorners({
   biome,
   sectionIndex,
   tier,
+  sub,
 }: {
   land: { x0: number; y0: number; width: number; height: number };
   biome: BiomeId;
   sectionIndex: number;
   tier: number;
+  /** In place of the section and tier: Black Diamond's area (`AREA 2 · THE EMBERS · TIER IV`). */
+  sub?: string | undefined;
 }) {
+  const subLine = sub ?? `SECTION ${roman(sectionIndex + 1)} · TIER ${roman(tier)}`;
   const { section, compass } = cornerBoxes(land);
   const k = u(1);
   const bw = section.x1 - section.x0;
@@ -101,7 +105,7 @@ export function MapCorners({
         className={styles.corner}
         style={{ left: section.x0, top: section.y0, width: bw, height: bh }}
         viewBox={`0 0 ${bw} ${bh}`}
-        aria-label={`${BIOMES[biome].caps}, section ${roman(sectionIndex + 1)}, tier ${roman(tier)}`}
+        aria-label={`${BIOMES[biome].caps}, ${subLine.toLowerCase().replaceAll(' · ', ', ')}`}
         role="img"
       >
         <rect
@@ -138,10 +142,11 @@ export function MapCorners({
           y={bh * 0.6}
           textAnchor="middle"
           className={styles.cornerSub}
-          style={{ fontSize: 9 * k }}
+          // A longer line (an area's sign) shrinks to fit: up to 24 letters at full size.
+          style={{ fontSize: 9 * k * Math.min(1, 24 / subLine.length) }}
           fill="#5E5648"
         >
-          SECTION {roman(sectionIndex + 1)} · TIER {roman(tier)}
+          {subLine}
         </text>
         {[0, 1, 2].map((i) => (
           <rect

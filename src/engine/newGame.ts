@@ -6,7 +6,7 @@ import { fireBiomeStart, fireRunStart, wrapsPresents } from './effects';
 import { makePresent } from './items/presents';
 import { scoutAround } from './traits/reveal';
 import { rollDailyTraits } from './traits/daily';
-import { noteXpRows } from './xp';
+import { noteXpRows, xpForLevel } from './xp';
 import { startTrails, treesOf } from './trails';
 import { freshCounters } from './counters';
 import { BALANCE } from '../config/balance';
@@ -14,6 +14,7 @@ import {
   CLASSIC_LENGTH,
   CLASSIC_RULES,
   CLASSIC_SECTION_ROWS,
+  DIFFICULTY,
   lengthFor,
   rulesFor,
   sectionRowsFor,
@@ -26,6 +27,7 @@ import { resourceCount, resourceLimit } from './inventory';
 import { pick, seedRng, shuffle } from './rng';
 import { SAVE_VERSION } from './save';
 import { generateSection } from './trail/generate';
+import { firstAreaRows } from './areas';
 import { pickRunBiomes } from './run';
 import { freshWeather } from './weather';
 import type {
@@ -37,6 +39,7 @@ import type {
   HikerId,
   Inventory,
   ItemId,
+  PartyXp,
   ItemTypeName,
   ResourceId,
   Section,
@@ -151,6 +154,8 @@ export function createGame({
         biome: runBiomes[0] ?? 'meadow',
         tier,
         first: true,
+        // A one-biome trail's later areas stand in for later biomes (56, section 11).
+        ...(runBiomes.length === 1 ? { firstRows: firstAreaRows(sectionRows) } : {}),
         rows: sectionRows,
         ...(difficulty ? { difficulty } : {}),
       }),
@@ -216,13 +221,15 @@ export function createGame({
       level: 0,
     })),
     caps: 0,
-    abundance: freshAbundance(),
+    abundance: freshAbundance(section.biome),
     scavengedToday: [],
     usedCards: [],
     counters: freshCounters(),
     score: freshScore(),
     history: [],
-    party: { xp: 0, level: 0, points: 0 },
+    party: startingParty(difficulty),
+    // A one-biome hike starts in its first area (56, section 18.2).
+    ...(runBiomes.length === 1 ? { stage: 0 } : {}),
     nextEventId: 1,
     log: [],
   };
@@ -254,6 +261,22 @@ export function createGame({
   // Day 1 on the trailhead's row is their first: action XP counts there today.
   noteXpRows(state);
   return state;
+}
+
+/**
+ * The party bar a new hike starts with (56-custom-black-diamond-and-shop.md,
+ * section 12): Black Diamond's at Level 3 with 6 points to spend, and no
+ * level-up rolls owed for the levels it starts with; any other at 0.
+ */
+export function startingParty(difficulty?: DifficultyId): PartyXp {
+  const d = difficulty ? DIFFICULTY[difficulty] : undefined;
+  const level = Math.max(0, d?.startLevel ?? 0);
+  const points = Math.max(0, d?.startPoints ?? 0);
+  if (!level && !points) return { xp: 0, level: 0, points: 0 };
+  const xp = xpForLevel(level);
+  // The Party LV pill shows the bar as of the last recap: the hike starts
+  // with that at the starting level, so it reads Level 3 from the first turn.
+  return { xp, level, points, rolls: [], recap: { xp, level, eventId: 0 } };
 }
 
 /**

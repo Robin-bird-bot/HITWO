@@ -42,7 +42,7 @@ export function footerWords(pass: TrailPass, now: Date): { left: string; right: 
   };
 }
 
-/** The 11 biome hexes, in slot order: each one's color once visited. */
+/** The biome hexes (12, the Nightmare Lands last), in slot order: each one's color once visited. */
 export function biomeHexes(pass: TrailPass): { id: string; color: string | null }[] {
   return BIOME_IDS.map((id) => ({
     id,

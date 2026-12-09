@@ -167,6 +167,18 @@ describe('the day axis', () => {
 
   it('marks where each new biome began', () => {
     expect(biomeMarks(HISTORY, slots)).toEqual([{ col: 3, biome: 2 }]);
+    // Black Diamond's one long trail: AREA 2 and AREA 3 where each area began (56, section 11.3).
+    const areas = HISTORY.map((h, i) => ({ ...h, section: 0, stage: i < 1 ? 0 : i < 3 ? 1 : 2 }));
+    expect(biomeMarks(areas, slots).map((m) => [m.biome, m.area])).toEqual([
+      [2, true],
+      [3, true],
+    ]);
+  });
+
+  it('no AREA mark where an older three-biome Black Diamond save first gets its stage', () => {
+    // Saved in Biome 2 before the update (no stage); played on, its stage follows the section.
+    const old = HISTORY.map((h, i) => ({ ...h, section: 1, ...(i < 2 ? {} : { stage: 1 }) }));
+    expect(biomeMarks(old, slots)).toEqual([]);
   });
 });
 

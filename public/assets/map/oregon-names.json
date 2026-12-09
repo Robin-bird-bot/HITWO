@@ -771,6 +771,68 @@
         "Yocum Falls",
         "Mirror Falls"
       ]
+    },
+    "nightmareLands": {
+      "river": [
+        "North Santiam River",
+        "Metolius River",
+        "Breitenbush River",
+        "Little North Santiam"
+      ],
+      "creek": [
+        "Ash Creek",
+        "Smoke Creek",
+        "Cinder Creek",
+        "Charcoal Creek",
+        "Ember Creek",
+        "Soot Creek"
+      ],
+      "pond": [
+        "Suttle Lake",
+        "Lost Lake",
+        "Round Lake",
+        "Cache Lake",
+        "Scout Lake",
+        "Blue Lake"
+      ],
+      "lookout": [
+        "Ember Ridge",
+        "Hogg Rock",
+        "Coffin Mountain Lookout",
+        "Smoke Point",
+        "Cinder Lookout",
+        "Ashfall Point"
+      ],
+      "woods": [
+        "Charred Pines",
+        "Blackened Woods",
+        "Smoke Hollow",
+        "Ghost Pines",
+        "Cinder Woods",
+        "Burnt Timber"
+      ],
+      "meadow": [
+        "Ashfall Flats",
+        "Cinder Flat",
+        "Smoke Meadow",
+        "Gray Flats",
+        "Soot Meadow",
+        "Ember Flats"
+      ],
+      "peak": [
+        "Three Fingered Jack",
+        "Hayrick Butte",
+        "Hoodoo Butte",
+        "Black Butte",
+        "Cache Mountain",
+        "Bald Peter"
+      ],
+      "falls": [
+        "Ash Falls",
+        "Smoke Falls",
+        "Cinder Falls",
+        "Gray Falls"
+      ]
     }
   }
 }

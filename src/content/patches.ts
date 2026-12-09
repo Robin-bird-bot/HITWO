@@ -3,7 +3,7 @@
  * 3.7). Placeholders: TODO(wyatt): what patches should be, and what earns
  * them.
  */
-import { BIOME_IDS } from './biomes';
+import { BALANCE } from '../config/balance';
 
 export type PatchId = 'firstHike' | 'firstSummit' | 'fiveBiomes' | 'allBiomes';
 
@@ -61,7 +61,8 @@ export const PATCHES: readonly PatchDef[] = [
     color: '#D99A2B',
     icon: 'map',
     how: 'Visit every biome.',
-    earned: (r) => BIOME_IDS.every((b) => r.biomes.includes(b)),
+    // The run's biomes: the Nightmare Lands (Black Diamond's only) isn't needed (Claude's call).
+    earned: (r) => BALANCE.run.slots.flat().every((b) => r.biomes.includes(b)),
     placeholder: true,
   },
 ];

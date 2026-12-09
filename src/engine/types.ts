@@ -43,7 +43,9 @@ export const LINE_KINDS: readonly LineKind[] = ['normal', 'paved', 'steep', 'mud
  * The biomes (43-phase-12f.md, section 4): each run picks one per slot.
  * Biome 1: the Meadow, the Oregon Coast, the High Desert or Lake Country;
  * Biome 2: the Boreal Forest, the Marshland, the Painted Hills or the Autumn
- * Hardwoods; Biome 3: the Alpine, Lava Lands or Glacier Fields.
+ * Hardwoods; Biome 3: the Alpine, Lava Lands or Glacier Fields. The
+ * Nightmare Lands (56-custom-black-diamond-and-shop.md, section 10) is in no
+ * run slot: Black Diamond's trail and Custom pick it by name.
  */
 export type BiomeId =
   | 'meadow'
@@ -56,7 +58,8 @@ export type BiomeId =
   | 'autumnHardwoods'
   | 'alpine'
   | 'lavaLands'
-  | 'glacierFields';
+  | 'glacierFields'
+  | 'nightmareLands';
 export type TileKind = 'trailhead' | 'normal' | 'checkpoint';
 export type SpecialSpace =
   | 'opportunity'
@@ -158,6 +161,12 @@ export interface Tile {
     /** Marked safe by Nose for Trouble (42-phase-12e.md, section 20): moving here can cost less. */
     nose?: true;
   };
+  /**
+   * Marked safe by Nose for Trouble, kept when the smog forgot the scan that
+   * showed it (56-custom-black-diamond-and-shop.md, section 14.4): not shown
+   * on the map, but moving here still costs less (Nose for Trouble III).
+   */
+  noseSafe?: true;
   /** Binoculars (Phase 12c): the challenges it could be, one of them right, shuffled. */
   guess?: string[];
   /** Its challenge has had its one roll to drop a tier when Wink revealed it (Prepper II). */
@@ -180,6 +189,12 @@ export interface Tile {
   overlooked?: true;
   /** A Camping Lamp keeps watch here tonight. */
   lampTonight?: true;
+  /**
+   * Forgotten in the smog (56-custom-black-diamond-and-shop.md, section 14.3):
+   * what was revealed here was put back (nodes to `?`, a scouted card face
+   * down) when the smog rolled in. Revealing it again clears it.
+   */
+  fogged?: true;
   nodes: TileNode[];
 }
 
@@ -1042,6 +1057,8 @@ export interface PhaseSnap {
   day: number;
   phase: Phase;
   section: number;
+  /** The area reached (56-custom-black-diamond-and-shop.md, section 11.3), where the hike has areas. */
+  stage?: number;
   caps: number; // the party's purse
   hikers: Record<
     HikerId,
@@ -1369,6 +1386,8 @@ export type Action =
   | { type: 'campRecap' }
   /** The storm's first-time notice was shown (54, section 6.4). Only a look. */
   | { type: 'stormNotice' }
+  /** The smog's first screen was shown (56-custom-black-diamond-and-shop.md, section 14.1). Only a look. */
+  | { type: 'smogNotice' }
   /** The level-up reel (44-phase-12g.md, section 14): the first waiting level's roll. */
   | { type: 'rollLevel' }
   /** A roll's free trinket goes to this hiker's bag. */
@@ -1795,6 +1814,14 @@ export type GameEventBody =
   | { kind: 'stormMoved'; rows: number; row: number }
   /** A hiker in the storm at the start of a phase: their Lost now (and that much Energy lost). */
   | { kind: 'stormCaught'; hikerId: HikerId; lost: number }
+  /**
+   * The first hiker reached a new area (56-custom-black-diamond-and-shop.md,
+   * section 11.3): its index (1 is Area 2) and the tier every challenge
+   * there plays at. The banner and the trail log read it.
+   */
+  | { kind: 'areaReached'; area: number; tier: number }
+  /** At dawn, the storm caught up to an area's line and waits a day (56, section 13.2). */
+  | { kind: 'stormCaughtUp'; area: number; row: number }
   | { kind: 'popupNew'; themeId: StationThemeId; tileId: TileId }
   /** New stock at the pop-up for caps: every card (`one` absent) or one card. */
   | { kind: 'popupRestock'; themeId: StationThemeId; tileId: TileId; price: number; one?: true }
@@ -2219,8 +2246,12 @@ export interface PartyXp {
  */
 export interface StormState {
   row: number;
-  /** A new biome's first morning (after the station's free night) doesn't move it. */
-  fresh?: true;
+  /**
+   * Mornings it doesn't move: a new biome's first (after the station's free
+   * night) is `true`, one; after it catches up to an area's line,
+   * `BALANCE.storm.catchUpWaitDays` (56, section 13.2).
+   */
+  fresh?: true | number;
 }
 
 export interface GameState {
@@ -2318,6 +2349,24 @@ export interface GameState {
   storm?: StormState;
   /** The storm's first-time notice was shown (once a hike; 54, section 6.4). */
   stormNoticed?: true;
+  /** The smog's first screen was shown (once a hike; 56, section 14.1). */
+  smogNoticed?: true;
+  /**
+   * The area reached (56-custom-black-diamond-and-shop.md, section 18.2): on a
+   * one-biome hike, the furthest area (third) any hiker has reached, 0 to 2.
+   * It stands in for the biome's place in the hike (`biomeStage`).
+   */
+  stage?: number;
+  /**
+   * The storm catches up at the next dawn to this row, the last before the
+   * new area, then waits a day (56, section 13.2).
+   */
+  stormCatchUp?: { row: number };
+  /**
+   * Tiles revealed while the smog covered them (56, section 14.3): each shows
+   * until the end of the phase `until` (a phase number), then it's forgotten.
+   */
+  smogSeen?: { tileId: TileId; until: number }[];
   /** A Present opened by a Choosy hiker: the items to pick 1 from. Everything else waits for it. */
   presentPick?: PresentPick;
   /** Reward crates after a passed challenge space (49, section 6). Everything else waits for them. */

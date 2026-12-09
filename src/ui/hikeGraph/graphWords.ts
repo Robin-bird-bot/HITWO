@@ -133,6 +133,8 @@ export const phaseTitle = (day: number, phase: Phase): string =>
 
 export const dayLabel = (day: number): string => `DAY ${day}`;
 export const biomeLabel = (n: number): string => `BIOME ${n}`;
+/** Black Diamond's areas on one long trail (56-game-text.md, "The areas"). */
+export const areaLabel = (n: number): string => `AREA ${n}`;
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 

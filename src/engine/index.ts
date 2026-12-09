@@ -97,6 +97,7 @@ export {
   inStorm,
   stormCovers,
   stormInSection,
+  stormFast,
   stormRowsADay,
   stormTomorrow,
 } from './storm';

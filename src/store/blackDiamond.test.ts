@@ -10,6 +10,7 @@ import { createGame, type GameState } from '../engine';
 import { freshScore } from '../engine/score';
 import { readPastHikes } from './pastHikes';
 import {
+  blackDiamondOf,
   emptyPassList,
   makePass,
   normalizePass,
@@ -30,13 +31,14 @@ function freshPass(): TrailPass {
   return made.pass;
 }
 
-/** A Black Diamond hike abandoned at `climbed` rows (in Biome 1 or 2), with its counters. */
+/**
+ * A Black Diamond hike on the Nightmare Lands' one trail (56, section 11),
+ * abandoned at `climbed` rows, with its counters.
+ */
 function triedTo(seed: number, climbed: number, beaten = 0, crafted = 0, day = 9): GameState {
   const s = createGame({ seed, hikers: STARTING_PARTY, difficulty: 'blackDiamond' });
-  s.sectionIndex = Math.floor(climbed / 8);
-  const row = climbed % 8;
   for (const t of Object.values(s.section.tiles)) {
-    if (t.row <= row) t.visited = true;
+    if (t.row <= climbed) t.visited = true;
     else delete t.visited;
   }
   for (const h of s.hikers) {
@@ -45,6 +47,14 @@ function triedTo(seed: number, climbed: number, beaten = 0, crafted = 0, day = 9
   }
   s.score = { ...freshScore(), beaten, crafted };
   s.day = day;
+  return s;
+}
+
+/** An older try, on the three-biome trail from before the Nightmare Lands (7 rows each). */
+function oldTriedTo(seed: number, climbed: number, beaten = 0): GameState {
+  const s = triedTo(seed, climbed, beaten);
+  s.runBiomes = ['meadow', 'borealForest', 'alpine'];
+  s.sectionRows = 7;
   return s;
 }
 
@@ -94,7 +104,8 @@ describe('54 §7.4: Black Diamond on the pass', () => {
     expect(pass.record.pastHikes[0]).toMatchObject({
       level: 'blackDiamond',
       card: { rows: [] },
-      blackDiamond: { climbed: 15, beaten: 0, crafted: 0, of: 24, newBest: true },
+      blackDiamond: { climbed: 15, beaten: 0, crafted: 0, of: 22, newBest: true },
+      trail: 2,
     });
     expect(pass.record.pastHikes[0]!.blackDiamond).not.toHaveProperty('best');
     pass = play(pass, triedTo(2, 17));
@@ -124,5 +135,58 @@ describe('54 §7.4: Black Diamond on the pass', () => {
     // A kept board reads leniently, and only on a Black Diamond hike.
     const [bd] = readPastHikes([{ ...pass.record.pastHikes[0], blackDiamond: { climbed: '?' } }]);
     expect(bd?.blackDiamond).toBeUndefined();
+  });
+
+  it('56 §17.2: a fresh start on the new trail; older tries show OLD TRAIL and don’t count', () => {
+    // An older three-biome try ends as it did, but isn't a new-trail try.
+    let pass = play(freshPass(), oldTriedTo(1, 6, 9));
+    expect(pass.record.pastHikes[0]?.trail).toBeUndefined();
+    expect(pass.record.bestBlackDiamond).toBeNull();
+    expect(pass.record.blackDiamondTries).toBe(0);
+    pass = play(pass, triedTo(2, 4));
+    expect(pass.record.pastHikes[0]?.trail).toBe(2);
+    expect(pass.record.bestBlackDiamond).toMatchObject({ climbed: 4 });
+    expect(pass.record.blackDiamondTries).toBe(1);
+    // blackDiamondOf ignores entries without trail: 2.
+    expect(blackDiamondOf(pass.record.pastHikes).blackDiamondTries).toBe(1);
+    // A pass stored before version 3: its record is rebuilt from the new trail's tries only.
+    const stored = JSON.parse(JSON.stringify(pass)) as Record<string, unknown> & {
+      record: Record<string, unknown> & { pastHikes: Record<string, unknown>[] };
+    };
+    stored.record.bestBlackDiamond = { climbed: 20, beaten: 9, crafted: 0, days: 4 };
+    stored.record.blackDiamondTries = 7;
+    expect(normalizePass(stored, 2)?.record.bestBlackDiamond).toMatchObject({ climbed: 4 });
+    expect(normalizePass(stored, 2)?.record.blackDiamondTries).toBe(1);
+    // From version 3 on, the kept record stands.
+    expect(normalizePass(stored, 3)?.record.blackDiamondTries).toBe(7);
+    // The marker reads back; anything else is dropped.
+    const [kept, junk] = readPastHikes([
+      stored.record.pastHikes[0],
+      { ...stored.record.pastHikes[1], seed: 99, trail: 3 },
+    ]);
+    expect(kept?.trail).toBe(2);
+    expect(junk?.trail).toBeUndefined();
+  });
+
+  it('56 §17.2: an older try is never a NEW BEST, and pays no NEW BEST cap', () => {
+    // The first try on a fresh pass, an older one: no best to beat, still no NEW BEST.
+    let pass = play(freshPass(), oldTriedTo(1, 6, 9));
+    let hike = pass.record.pastHikes[0]!;
+    expect(hike.blackDiamond).not.toHaveProperty('newBest');
+    expect(hike.earned?.how).toMatchObject({ kind: 'blackDiamond', newBest: false });
+    expect(hike.earned?.prism).toBe(
+      Math.floor(6 / BALANCE.goldenCaps.blackDiamond.prismEvery) *
+        BALANCE.goldenCaps.blackDiamond.prismEach,
+    );
+    // One that climbs past the new trail's best isn't either.
+    pass = play(pass, triedTo(2, 4));
+    pass = play(pass, oldTriedTo(3, 7, 9));
+    hike = pass.record.pastHikes[0]!;
+    expect(hike.blackDiamond).toMatchObject({ climbed: 7, best: 4 });
+    expect(hike.blackDiamond).not.toHaveProperty('newBest');
+    expect(hike.earned?.how).toMatchObject({ newBest: false });
+    // A new-trail try still is.
+    pass = play(pass, triedTo(4, 9));
+    expect(pass.record.pastHikes[0]!.blackDiamond).toMatchObject({ climbed: 9, newBest: true });
   });
 });

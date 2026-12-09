@@ -11,6 +11,8 @@ import { treesOf, type GameState } from '../../engine';
 export interface TrailsOpen {
   hikerId: string;
   full: boolean;
+  /** A line over the window (Black Diamond's start). */
+  note?: string;
 }
 
 /** Opens Skill Trails from outside the game screen (the debug panel's edge test). */

@@ -31,8 +31,9 @@ describe('54 §7.2: Black Diamond’s board', () => {
     const s = createGame({ seed: 3, hikers: STARTING_PARTY, difficulty: 'blackDiamond' });
     s.score = { ...freshScore(), beaten: 6, crafted: 2 };
     const bd = summitViewOf(s).blackDiamond;
-    expect(bd).toMatchObject({ climbed: 0, beaten: 6, crafted: 2, of: 24 });
-    expect(bd?.labels).toHaveLength(3);
+    // The Nightmare Lands' one trail of 22 rows, its areas under the line (56, section 11).
+    expect(bd).toMatchObject({ climbed: 0, beaten: 6, crafted: 2, of: 22 });
+    expect(bd?.labels).toEqual(['THE ASHES', 'THE EMBERS', 'THE BLAZE']);
     expect(bd).not.toHaveProperty('newBest');
     // Other levels keep their letters.
     expect(

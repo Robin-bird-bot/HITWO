@@ -19,7 +19,9 @@ import {
   levelFacts,
   levelOpen,
   opensBlackDiamond,
+  ROMAN,
   startingPick,
+  tilesWords,
   trackerOf,
 } from './howHard';
 import { pathOf, roundedPath, smoothPath, startIndex, trailMapImage } from './trailPaths';
@@ -50,7 +52,7 @@ describe('How Hard? opens for a new hike only (54, section 5.1)', () => {
 describe('the pane’s facts, from each level’s settings (section 5.2)', () => {
   it('tiles a biome, injuries allowed, challenges and the starting tier', () => {
     const f = Object.fromEntries(DIFFICULTY_IDS.map((id) => [id, levelFacts(id)]));
-    expect(DIFFICULTY_IDS.map((id) => f[id]!.tiles)).toEqual([5, 7, 6, 7]);
+    expect(DIFFICULTY_IDS.map((id) => f[id]!.tiles)).toEqual([5, 7, 6, 21]);
     expect(DIFFICULTY_IDS.map((id) => f[id]!.injuries)).toEqual([3, 2, 1, 0]);
     expect(DIFFICULTY_IDS.map((id) => f[id]!.injuryLine)).toEqual([
       'The 4th passes them out',
@@ -65,8 +67,8 @@ describe('the pane’s facts, from each level’s settings (section 5.2)', () =>
       'Every tile',
     ]);
     expect(DIFFICULTY_IDS.map((id) => f[id]!.challengesOf10)).toEqual([4, 5, 7, 10]);
-    // Biome 1's usual tier after the offset: Easy I, Medium I, Hard II, Black Diamond V.
-    expect(DIFFICULTY_IDS.map((id) => f[id]!.tier)).toEqual([1, 1, 2, 5]);
+    // Biome 1's usual tier after the offset: Easy I, Medium I, Hard II, Black Diamond III (then IV, V).
+    expect(DIFFICULTY_IDS.map((id) => f[id]!.tier)).toEqual([1, 1, 2, 3]);
     expect(DIFFICULTY_IDS.map((id) => f[id]!.choosesLength)).toEqual([true, true, false, false]);
   });
 
@@ -80,7 +82,10 @@ describe('the pane’s facts, from each level’s settings (section 5.2)', () =>
       'Rare finds are a little rarer',
     ]);
     expect(addedChallenges('blackDiamond')).toEqual([
-      'A storm in every biome (2 rows a day in Biome 3)',
+      'A storm the whole way, catching up at each area (2 rows a day in the last)',
+      'Scavenging drains Abundance twice as fast',
+      'No ranger station until the summit',
+      'Smog every afternoon and night in the last area: you only see the tiles next to you',
       'At most 3 items to start',
       '−1 Luck for every hiker',
       'A night event every night without a watch',
@@ -106,8 +111,18 @@ describe('the pane’s facts, from each level’s settings (section 5.2)', () =>
     expect(addedChallenges('hard')).not.toContain('Shop prices are higher');
   });
 
-  it('Black Diamond’s whole trail: three biomes of 7 rows and a checkpoint', () => {
-    expect(blackDiamondRows()).toBe(24);
+  it('Black Diamond’s whole trail: the Nightmare Lands’ 21 rows and the summit', () => {
+    expect(blackDiamondRows()).toBe(22);
+  });
+
+  it('Black Diamond’s pane: 21 tiles in 3 areas, Tier III, and the party’s start (56, section 17.1)', () => {
+    const f = levelFacts('blackDiamond');
+    expect(tilesWords(f)).toBe('21 TILES · 3 AREAS');
+    expect(f.areas?.names).toBe('THE ASHES · THE EMBERS · THE BLAZE');
+    expect([ROMAN[f.tier], f.tierLine]).toEqual(['III', 'then IV, then V, an area each']);
+    expect(f.startLine).toBe('THE PARTY STARTS AT LEVEL 3 · 6 POINTS TO SPEND');
+    expect(tilesWords(levelFacts('medium'))).toBe('7 TILES A BIOME');
+    expect(levelFacts('hard').startLine).toBeUndefined();
   });
 });
 

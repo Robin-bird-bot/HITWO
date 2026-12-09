@@ -934,5 +934,234 @@
       "stripeK": 18,
       "stripeRock": false
     }
+  },
+  "nightmare-ash": {
+    "meadowA": [
+      "#3C3A39",
+      "#4A4746",
+      "#595655",
+      "#696564"
+    ],
+    "meadowB": [
+      "#2E2B2A",
+      "#393533",
+      "#45403D",
+      "#524C48"
+    ],
+    "forestFloor": [
+      "#161515",
+      "#1E1C1B",
+      "#262322",
+      "#2F2B29"
+    ],
+    "rock": [
+      "#2A272B",
+      "#38343A",
+      "#4A454C",
+      "#5E5860"
+    ],
+    "bank": [
+      "#5E5A57",
+      "#6E6966",
+      "#7F7975",
+      "#908A85"
+    ],
+    "crown": [
+      "#1A1817",
+      "#232020",
+      "#2E2A28",
+      "#3A3532"
+    ],
+    "crownShadow": "#080707",
+    "autumn": [],
+    "autumnShare": 0,
+    "snowAbove": 0.9,
+    "snow": [
+      "#8C8884",
+      "#A19D99",
+      "#B6B2AE",
+      "#CBC8C4"
+    ],
+    "water": {
+      "sand": "#56504B",
+      "shallows": "#5C6664",
+      "water": "#323B3A",
+      "deep": "#222A29",
+      "ripple": "#8A9492"
+    },
+    "contour": "#9A948E",
+    "haze": "#5E5A57",
+    "flowers": [
+      "#2A2725",
+      "#34302E",
+      "#4A4542"
+    ],
+    "land": {
+      "conifers": 0.9,
+      "forestAt": 0.44,
+      "rockAt": 0.2,
+      "crownScale": 0.7,
+      "crownStep": 13
+    }
+  },
+  "nightmare-ember": {
+    "meadowA": [
+      "#4A433E",
+      "#5A524C",
+      "#6B625B",
+      "#7D736B"
+    ],
+    "meadowB": [
+      "#3A302B",
+      "#463A34",
+      "#54463E",
+      "#635349"
+    ],
+    "forestFloor": [
+      "#1C1817",
+      "#241F1D",
+      "#2D2724",
+      "#38302C"
+    ],
+    "rock": [
+      "#2A272B",
+      "#38343A",
+      "#4A454C",
+      "#5E5860"
+    ],
+    "bank": [
+      "#6A615A",
+      "#7B7169",
+      "#8D837A",
+      "#9F958B"
+    ],
+    "crown": [
+      "#1D1716",
+      "#29201D",
+      "#362A25",
+      "#45352E"
+    ],
+    "crownShadow": "#0B0909",
+    "autumn": [
+      [
+        "#5A2414",
+        "#8E3A1A",
+        "#C9582A"
+      ],
+      [
+        "#4A2014",
+        "#7A2E16",
+        "#B04A22"
+      ]
+    ],
+    "autumnShare": 0.07,
+    "snowAbove": 0.9,
+    "snow": [
+      "#8C857F",
+      "#A19A94",
+      "#B6B0AA",
+      "#CBC6C0"
+    ],
+    "water": {
+      "sand": "#5B524B",
+      "shallows": "#5F6D68",
+      "water": "#34423F",
+      "deep": "#242E2C",
+      "ripple": "#8C9893"
+    },
+    "contour": "#A39789",
+    "haze": "#6E625B",
+    "flowers": [
+      "#FF7A2A",
+      "#FFB347",
+      "#C43A1A"
+    ],
+    "land": {
+      "conifers": 0.9,
+      "forestAt": 0.44,
+      "rockAt": 0.2,
+      "crownScale": 0.7,
+      "crownStep": 13
+    }
+  },
+  "nightmare-blaze": {
+    "meadowA": [
+      "#3E302A",
+      "#4E3B32",
+      "#5E463A",
+      "#6E5244"
+    ],
+    "meadowB": [
+      "#3A221A",
+      "#4A2A1E",
+      "#5A3424",
+      "#6C3E2A"
+    ],
+    "forestFloor": [
+      "#2A120C",
+      "#3A1810",
+      "#4A2014",
+      "#5A2818"
+    ],
+    "rock": [
+      "#2A2224",
+      "#3A2E30",
+      "#4C3C3C",
+      "#5E4A48"
+    ],
+    "bank": [
+      "#6A4E40",
+      "#7C5C4A",
+      "#8E6A56",
+      "#A07A62"
+    ],
+    "crown": [
+      "#4A1A10",
+      "#7A2812",
+      "#B0401A",
+      "#E06A24"
+    ],
+    "crownShadow": "#1A0806",
+    "autumn": [
+      [
+        "#FF8A2A",
+        "#FFB347",
+        "#FFE08A"
+      ],
+      [
+        "#E0461C",
+        "#FF7A26",
+        "#FFC04A"
+      ]
+    ],
+    "autumnShare": 0.35,
+    "snowAbove": 0.9,
+    "snow": [
+      "#6E5E56",
+      "#806E64",
+      "#948276",
+      "#A8968A"
+    ],
+    "water": {
+      "sand": "#5A4034",
+      "shallows": "#7A5A48",
+      "water": "#4A3028",
+      "deep": "#2E1C16",
+      "ripple": "#FFB070"
+    },
+    "contour": "#C08A60",
+    "haze": "#8A4A30",
+    "flowers": [
+      "#FFD27A",
+      "#FF8A2A",
+      "#FFF1B0"
+    ],
+    "land": {
+      "conifers": 0.9,
+      "forestAt": 0.44,
+      "rockAt": 0.2,
+      "crownScale": 0.7,
+      "crownStep": 13
+    }
   }
 }

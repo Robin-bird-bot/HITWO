@@ -3,7 +3,8 @@
  * gold, to red when empty, and a tooltip with the Empty-card chance.
  */
 import { BALANCE } from '../../config/balance';
-import { emptyChance } from '../../engine';
+import { emptyChance, type GameState } from '../../engine';
+import { abundanceDrainOf } from '../../engine/abundance';
 
 /** The bar's colors: empty, half and full (the condition-ring red, accent gold and green). */
 const STOPS = ['#E5624A', '#E9B44C', '#7FC29B'] as const;
@@ -30,3 +31,7 @@ export const emptyPercent = (level: number) => Math.round(emptyChance(level) * 1
 export function abundanceTip(level: number): string {
   return `Abundance ${level} of ${BALANCE.abundance.max}. Each resource card has a ${emptyPercent(level)}% chance to be Empty. Luck lowers it.`;
 }
+
+/** Scavenging drains more than usual here (the Nightmare Lands' burned woods; 56, section 10). */
+export const burnedHere = (state: Pick<GameState, 'section'>): boolean =>
+  abundanceDrainOf(state.section.biome) > 1;

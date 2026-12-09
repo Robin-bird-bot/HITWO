@@ -31,3 +31,10 @@
 .body b {
   color: #fff;
 }
+
+/* The smog's first screen (56, section 14.1): a smoky brown circle. */
+.cloud[data-smog] {
+  background: #5c4a3e;
+  border-color: #2a1f19;
+  color: #e8ddd2;
+}

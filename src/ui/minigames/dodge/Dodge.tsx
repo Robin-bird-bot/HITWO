@@ -30,6 +30,7 @@ import {
   effectiveBox,
   hitShapes,
   isDodgeFloor,
+  isDodgeWalls,
   isDodgeWeather,
   joystickVector,
   keysToVector,
@@ -70,6 +71,7 @@ import { floatOffset } from './portraitMotion';
 import { useTinted } from './tint';
 import { useDemoBot, useDemoMode } from '../demo';
 import styles from './Dodge.module.css';
+import { FireWalls } from './FireWalls';
 import { stripOrder } from '../quick/strip';
 import { HOT_FLOOR_PX, HOT_FLOOR_TILE } from '../shell/magma';
 
@@ -78,6 +80,9 @@ const floorOf = (v: string) => (isDodgeFloor(v) ? { floor: v } : {});
 
 /** The Weather pick (53, section 9): the day's in a run, MORE SETTINGS' in the Gallery. */
 const weatherOf = (v: string) => (isDodgeWeather(v) ? { weather: v } : {});
+
+/** The Walls pick (56, section 10.3): fire in the Nightmare Lands, MORE SETTINGS' in the Gallery. */
+const wallsOf = (v: string) => (isDodgeWalls(v) ? { walls: v } : {});
 
 const D = BALANCE.minigames.dodge;
 const FIXED = 1 / 120;
@@ -140,6 +145,8 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
         ...floorOf(pickOf(settings, 'floor')),
         // The weather on top of it (53, section 9).
         ...weatherOf(pickOf(settings, 'weather')),
+        // The walls (56, section 10.3).
+        ...wallsOf(pickOf(settings, 'walls')),
         // The testing tab's Version (the Eagle only): Auto follows the level.
         eagleVersion: (EAGLE_VERSIONS as readonly string[]).includes(
           pickOf(settings, 'eagleVersion'),
@@ -348,6 +355,7 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
           className={styles.box}
           data-ice={game.ice || undefined}
           data-hot={game.hot || undefined}
+          data-fire={game.fireWalls || undefined}
           style={{
             left: boxLeft,
             top: boxTop,
@@ -362,6 +370,15 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
           }}
         >
           <div className={styles.inside} style={{ left: -boxLeft, top: -boxTop }}>
+            {/* Fire walls (56, section 10.3), along the inside of the box where it is now. */}
+            {game.fireWalls && (
+              <div
+                className={styles.fireWallsAt}
+                style={{ left: boxLeft, top: boxTop, width: box.w, height: box.h }}
+              >
+                <FireWalls w={box.w} h={box.h} reduced={reduced} />
+              </div>
+            )}
             {/* The sand, where the box is now: one smooth shape that stretches with it. */}
             <Floor game={game} box={box} seed={seed} reduced={reduced} />
             <svg className={styles.svg} viewBox="0 0 320 240" aria-hidden="true">
@@ -501,6 +518,7 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
             role="status"
           >
             {byId(recentHit.hikerId).name.toUpperCase()} −{recentHit.damage}
+            {recentHit.burn ? ' · BURNED' : ''}
           </span>
         )}
         {slowed(game) && !recentHit && (
@@ -618,6 +636,8 @@ function useDodgeSounds(game: DodgeState, running: boolean, hikers: readonly Min
     }
     if (b.lastHit && b.lastHit !== a.lastHit) {
       out.push('dodge.hurt');
+      // A fire wall sizzles too (56, section 10.3); the hit sound alone until it's made.
+      if (b.lastHit.burn) out.push('dodge.burn');
       // And the hiker's "oof" (36-phase-12b.md, section 10).
       mgVoice(hikers.find((h) => h.id === b.lastHit?.hikerId)?.voice, 'oof');
     }

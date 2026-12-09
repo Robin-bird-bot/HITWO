@@ -16,6 +16,7 @@ import {
   newPassId,
   nextNo,
   normalizePass,
+  PASS_VERSION,
   SLOT_INDEXES,
   writeSlotText,
   type PassList,
@@ -30,6 +31,12 @@ type SlotTexts = [string | null, string | null, string | null];
 interface CodeBody {
   kind: 'hitw-pass';
   v: number;
+  /**
+   * The pass's version (56-custom-black-diamond-and-shop.md, section 25): a
+   * code without one holds a pass from before version 3, whose Black Diamond
+   * record is rebuilt from the new trail's tries.
+   */
+  pv?: number;
   pass: TrailPass;
   slots: SlotTexts;
 }
@@ -86,7 +93,7 @@ export const codeLabel = (name: string): string =>
 
 /** A pass and its slots' save texts (as stored) as a save code. */
 export function encodeSaveCode(pass: TrailPass, slots: SlotTexts): string {
-  const body: CodeBody = { kind: 'hitw-pass', v: CODE_VERSION, pass, slots };
+  const body: CodeBody = { kind: 'hitw-pass', v: CODE_VERSION, pv: PASS_VERSION, pass, slots };
   const data = toBase64Url(deflateSync(strToU8(JSON.stringify(body)), { level: 9 }));
   return `${CODE_PREFIX}.${codeLabel(pass.name)}.${data}.${crc32(data)}`;
 }
@@ -132,10 +139,10 @@ export function readSaveCode(text: string): CodeRead {
   if (typeof body !== 'object' || body === null || (body as CodeBody).kind !== 'hitw-pass') {
     return bad;
   }
-  const { v, pass: rawPass, slots: rawSlots } = body as Partial<CodeBody>;
+  const { v, pv, pass: rawPass, slots: rawSlots } = body as Partial<CodeBody>;
   if (typeof v !== 'number') return bad;
   if (v > CODE_VERSION) return { ok: false, error: 'newer' };
-  const pass = normalizePass(rawPass);
+  const pass = normalizePass(rawPass, typeof pv === 'number' ? pv : 2);
   if (!pass) return bad;
   const notes: string[] = [];
   const slots: SlotTexts = [null, null, null];

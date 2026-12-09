@@ -5,7 +5,7 @@
  * "is this the last section" reads it here.
  */
 import { BALANCE } from '../config/balance';
-import { lengthFor, type DifficultyId, type HikeLength } from '../config/difficulty';
+import { DIFFICULTY, lengthFor, type DifficultyId, type HikeLength } from '../config/difficulty';
 import { seedRng, weightedPick } from './rng';
 import type { BiomeId, GameState } from './types';
 
@@ -29,12 +29,16 @@ function hash(text: string): number {
  *   biome per slot.
  * - **Normal length** (Easy or Medium): Biome 1 from slots 1 and 2 together,
  *   and Biome 2 from the last slot, so the hike still ends on a peak.
+ * - **A fixed trail** (Black Diamond): the level's own biomes.
  */
 export function pickRunBiomes(
   seed: number,
   difficulty?: DifficultyId,
   length?: HikeLength,
 ): BiomeId[] {
+  // A fixed trail (Black Diamond's Nightmare Lands; 56, section 11.1).
+  const fixed = difficulty ? DIFFICULTY[difficulty].trail : undefined;
+  if (fixed) return [...fixed.biomes];
   const rng = seedRng(hash(`${seed}|run:biomes`));
   const weighed = (slot: readonly BiomeId[]) =>
     weightedPick(

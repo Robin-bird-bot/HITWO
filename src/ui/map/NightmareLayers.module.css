@@ -1,0 +1,164 @@
+/* The Nightmare Lands on the map (56-custom-black-diamond-and-shop.md, sections 11.3, 11.4 and 14). */
+
+/* Area lines: above the land, under the tiles. */
+.areas {
+  position: absolute;
+  top: 0;
+  height: 0;
+  pointer-events: none;
+}
+.areaLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 4px dashed #e8743b;
+  filter: drop-shadow(0 0 0 #2a1a14) drop-shadow(0 1px 0 #2a1a14) drop-shadow(0 -1px 0 #2a1a14);
+}
+/* The trailhead's row: only the sign, no line. */
+.areaLine[data-first] {
+  border-top-color: transparent;
+  filter: none;
+}
+/* The signs' layer: over the Illustrated map's place names (z-index 1) and the storm. */
+.areaSigns {
+  z-index: 2;
+}
+/* A sign's row: where its line is, with nothing drawn but the sign. */
+.areaSignRow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+}
+.areaSign {
+  position: absolute;
+  top: -15px;
+  transform: translateX(-100%);
+  padding: 4px 10px 5px;
+  background: rgba(42, 26, 20, 0.92);
+  border: 2px solid #e8743b;
+  color: #ffd9b8;
+  border-radius: 3px;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+
+/* Fire over the painted land. */
+.fire {
+  position: absolute;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+/* Smog: a warm grey-brown haze, with holes around the clear tiles. */
+.smog {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  background: rgba(78, 64, 54, 0.82);
+  transition-property: opacity;
+  transition-timing-function: ease-in-out;
+  overflow: hidden;
+}
+.smog[data-on] {
+  opacity: 1;
+}
+.smog[data-cool] {
+  background: rgba(96, 100, 106, 0.8);
+}
+/* The storm's cloud field drawn three times larger and fainter, so it reads
+   as a soft haze rather than the storm's puffs (nightmare-smog.png). */
+.smogDrift {
+  position: absolute;
+  inset: 0 -1536px 0 0;
+  background-size: 1536px 1536px;
+  filter: sepia(0.7) brightness(0.8);
+  opacity: 0.35;
+  animation:
+    smogDrift linear infinite,
+    smogBreath 11s ease-in-out infinite alternate;
+}
+.smog[data-cool] .smogDrift {
+  filter: grayscale(1) brightness(0.9);
+}
+@keyframes smogDrift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-1536px);
+  }
+}
+@keyframes smogBreath {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.4;
+  }
+}
+.smog[data-still] .smogDrift {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .smogDrift {
+    animation: none;
+  }
+}
+
+/* The area banner (going deeper). */
+.banner {
+  position: absolute;
+  left: 50%;
+  top: 92px;
+  transform: translateX(-50%);
+  z-index: 30;
+  min-width: 460px;
+  max-width: 680px;
+  padding: 14px 26px 16px;
+  background: rgba(42, 26, 20, 0.94);
+  border: 2px solid #e8743b;
+  border-radius: 6px;
+  box-shadow: 0 0 24px rgba(255, 106, 42, 0.35);
+  text-align: center;
+  pointer-events: none;
+  animation: bannerIn 0.4s ease-out;
+}
+.bannerTitle {
+  font: 400 26px var(--font-pixel);
+  letter-spacing: 3px;
+  color: #ffb07a;
+}
+.bannerLine {
+  margin-top: 6px;
+  font: 400 17px var(--font-body);
+  color: #f1eadb;
+}
+@keyframes bannerIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .banner {
+    animation: none;
+  }
+}
+
+/* A covered tile: its dim hex outline only. */
+.smogHex {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: rgba(241, 234, 219, 0.16);
+}
+.smogHex::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  clip-path: inherit;
+  background: rgba(40, 32, 28, 0.55);
+}

@@ -38,6 +38,7 @@ import { canAddSlot } from '../traits/slots';
 import { setDaily } from '../traits/daily';
 import { biomeOfSection, lastSectionIndex, sectionShape } from '../run';
 import { freshAbundance } from '../abundance';
+import { firstAreaRows, oneBiome } from '../areas';
 import { generateSection } from '../trail/generate';
 import { redrawForecast } from '../weather';
 import { checkpointRow, startStorm, stormInSection } from '../storm';
@@ -489,6 +490,7 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       delete tile.revealedCard;
       delete tile.guess;
       delete tile.scan;
+      delete tile.noseSafe;
       if (wasShown) revealCardOn(state, tile.id, 'the debug panel');
       pushEvent(state, {
         kind: 'debug',
@@ -693,6 +695,9 @@ function remakeSection(state: GameState, biome: BiomeId): void {
     usedWonders: state.usedWonders ?? [],
     ...sectionShape(state),
     ...(state.sectionIndex === 0 ? { first: true } : {}),
+    ...(state.sectionIndex === 0 && oneBiome(state)
+      ? { firstRows: firstAreaRows(state.sectionRows) }
+      : {}),
   });
   const trailhead = section.tiles[section.trailheadId];
   if (trailhead) trailhead.visited = true;
@@ -704,7 +709,7 @@ function remakeSection(state: GameState, biome: BiomeId): void {
   delete state.challenge;
   delete state.challengeQueue;
   delete state.scavenge;
-  state.abundance = freshAbundance();
+  state.abundance = freshAbundance(state.section.biome);
   state.usedCards = [];
   state.scavengedToday = [];
   placePool(state);

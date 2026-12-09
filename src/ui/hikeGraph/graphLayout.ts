@@ -207,16 +207,24 @@ export function daysOf(
 export const nightColumns = (columns: number): number[] =>
   Array.from({ length: columns }, (_, c) => c).filter((c) => c % 3 === 2);
 
-/** Where each new biome began: the first row in a later section (`BIOME {n}`). */
+/**
+ * Where each new biome began: the first row in a later section (`BIOME {n}`).
+ * Inside a section, where a new area began (`AREA {n}`: Black Diamond's
+ * Embers and Blaze; 56-custom-black-diamond-and-shop.md, section 11.3). Only
+ * after a row that had an area: an older three-biome try saved before areas
+ * gets its stage when it's played on, and that isn't a new area.
+ */
 export function biomeMarks(
   history: readonly PhaseSnap[],
   slots: readonly number[],
-): { col: number; biome: number }[] {
-  const out: { col: number; biome: number }[] = [];
+): { col: number; biome: number; area?: true }[] {
+  const out: { col: number; biome: number; area?: true }[] = [];
   history.forEach((s, i) => {
     const before = history[i - 1];
-    if (before && s.section > before.section)
-      out.push({ col: slots[i] ?? 0, biome: s.section + 1 });
+    if (!before) return;
+    if (s.section > before.section) out.push({ col: slots[i] ?? 0, biome: s.section + 1 });
+    else if (s.stage !== undefined && before.stage !== undefined && s.stage > before.stage)
+      out.push({ col: slots[i] ?? 0, biome: s.stage + 1, area: true });
   });
   return out;
 }

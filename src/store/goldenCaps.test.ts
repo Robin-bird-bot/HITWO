@@ -244,7 +244,8 @@ describe('55 §21: the pass’s version 2', () => {
     const read = readPasses(storage, NOW);
     expect(read.broken).toBe(false);
     expect(read.list.passVersion).toBe(PASS_VERSION);
-    expect(PASS_VERSION).toBe(2);
+    // 3 since Black Diamond's new trail (56, section 17.2).
+    expect(PASS_VERSION).toBe(3);
     const p = read.list.passes[0]!;
     expect(p.caps).toEqual({ gold: 0, prism: 0 });
     expect(p).toMatchObject({

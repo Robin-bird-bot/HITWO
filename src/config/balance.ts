@@ -54,6 +54,8 @@ const BIOME_NODE_WEIGHTS: Record<BiomeId, Record<NodeType, number>> = {
   alpine: { forest: 1, river: 1, wildlife: 1, mountain: 3 },
   lavaLands: { forest: 1, river: 0.5, wildlife: 1, mountain: 4 },
   glacierFields: { forest: 0.5, river: 1, wildlife: 1, mountain: 4 },
+  /** 56-custom-black-diamond-and-shop.md, section 10.1. TODO(wyatt): [3], [0.5], [0.5], [2]. */
+  nightmareLands: { forest: 3, river: 0.5, wildlife: 0.5, mountain: 2 },
 };
 
 /**
@@ -72,6 +74,8 @@ const BIOME_WEATHER_ODDS: Record<BiomeId, Record<WeatherId, number>> = {
   alpine: { clear: 30, rain: 10, wind: 25, heatwave: 0, snow: 35 },
   lavaLands: { clear: 30, rain: 5, wind: 30, heatwave: 25, snow: 10 },
   glacierFields: { clear: 25, rain: 5, wind: 30, heatwave: 0, snow: 40 },
+  /** 56, section 10.1 (The Blaze adds smog, which isn't a weather). TODO(wyatt): [35], [10], [30], [25], [0]. */
+  nightmareLands: { clear: 35, rain: 10, wind: 30, heatwave: 25, snow: 0 },
 };
 
 /**
@@ -89,6 +93,8 @@ const BIOME_RESOURCE_WEIGHTS: Partial<Record<BiomeId, Partial<Record<ResourceId,
   alpine: { metal: 1.5 },
   lavaLands: { flint: 2, stone: 1.5, metal: 1.5, fish: 0.5 },
   glacierFields: { metal: 1.5, wood: 0.5 },
+  /** 56, section 10.1: charred timber. TODO(wyatt): [2], [1.5], [1.5], [0.3], [0.3]. */
+  nightmareLands: { wood: 2, flint: 1.5, bones: 1.5, mushroom: 0.3, fish: 0.3 },
 };
 
 /**
@@ -104,6 +110,28 @@ const BIOME_LINE_KINDS: Partial<Record<BiomeId, Partial<Record<LineKind, number>
   alpine: { steep: 2 },
   lavaLands: { rough: 2 },
   glacierFields: { steep: 2, rough: 1.5 },
+  /** 56, section 10.1. TODO(wyatt): [2], [0.5]. */
+  nightmareLands: { rough: 2, muddy: 0.5 },
+};
+
+/**
+ * A biome's effect (56-custom-black-diamond-and-shop.md, section 10.2):
+ * config, not code, so another biome could get one later.
+ * - `abundanceDrain`: every scavenge's drain is multiplied by this, before
+ *   Eco-conscious, Delicate and the rest.
+ * - `abundanceStart`: the bar starts here (the most, on Black Diamond's long
+ *   trail; Claude's call).
+ * - `dodgeWalls`: Dodge's walls there (section 10.3).
+ */
+export interface BiomeEffect {
+  abundanceDrain?: number;
+  abundanceStart?: number;
+  dodgeWalls?: 'normal' | 'fire';
+}
+
+/** TODO(wyatt): drain ×[2], start [20]. */
+const BIOME_EFFECTS: Partial<Record<BiomeId, BiomeEffect>> = {
+  nightmareLands: { abundanceDrain: 2, abundanceStart: 20, dodgeWalls: 'fire' },
 };
 
 /**
@@ -2556,8 +2584,16 @@ export const BALANCE = {
   storm: {
     /** Rows it moves up each morning. TODO(wyatt): [1]. */
     rowsPerDay: 1,
-    /** Black Diamond's Biome 3 (`rules.stormFastLastBiome`). TODO(wyatt): [2]. */
+    /**
+     * Black Diamond's last third of the trail (`rules.stormFastLastThird`;
+     * 56, section 13.1). TODO(wyatt): [2].
+     */
     fastRowsPerDay: 2,
+    /**
+     * After it catches up to a new area's line (Black Diamond; 56, section
+     * 13.2), the mornings it waits before it moves again. TODO(wyatt): [1].
+     */
+    catchUpWaitDays: 1,
     /** Lost the first time a hiker is caught on this hike. TODO(wyatt): [3]. */
     lostFirst: 3,
     /** Lost added each phase after that, in the storm. TODO(wyatt): [1]. */
@@ -2911,6 +2947,7 @@ export const BALANCE = {
     weatherOdds: BIOME_WEATHER_ODDS,
     resourceWeights: BIOME_RESOURCE_WEIGHTS,
     lineKinds: BIOME_LINE_KINDS,
+    effects: BIOME_EFFECTS,
   },
 
   /**
@@ -6017,6 +6054,22 @@ export const BALANCE = {
        */
       hot: { speed: 1, burst: 1.5, burstSec: 0.25, turnDeg: 30, pressDeg: 10 },
       /**
+       * Fire walls in the Nightmare Lands (56-custom-black-diamond-and-shop.md,
+       * section 10.3): touching a wall while not safe costs `hearts`, and the
+       * sprite is pushed `pushPx` back in; the bot keeps `botClearPx` clear.
+       * The look: flames up to `flameDepth` art pixels deep, redrawn every
+       * `flickerSec`, and a glow `glowDepth` art pixels into the box.
+       * TODO(wyatt): [1] heart, [12] px, [16] px, [7], [0.11] s and [9].
+       */
+      fireWalls: {
+        hearts: 1,
+        pushPx: 12,
+        botClearPx: 16,
+        flameDepth: 7,
+        flickerSec: 0.11,
+        glowDepth: 9,
+      },
+      /**
        * The sand floor in the Painted Hills and the High Desert
        * (52-gallery-dodge-biome-games-and-muffin.md, section 2). The box is a
        * `grid` × `grid` grid, kept as fractions of the box so the patches
@@ -8738,6 +8791,12 @@ export const BALANCE = {
        * section 7). TODO(wyatt): [0.6].
        */
       titleVolume: 0.6,
+      /**
+       * Black Diamond's areas (56-custom-black-diamond-and-shop.md, section
+       * 11.4): the Ashes' quieter Boreal Forest night bed, the Embers' Lava
+       * Lands beds, and the Blaze's louder. TODO(wyatt): the volumes are mine.
+       */
+      nightmareVolume: [0.6, 0.8, 1] as readonly number[],
       layerFadeSec: 3,
       dayEvery: {
         meadow: [6, 14] as [number, number],
@@ -8800,6 +8859,7 @@ export const BALANCE = {
         alpine: 30,
         lavaLands: 62,
         glacierFields: 22,
+        nightmareLands: 70,
       } as Readonly<Record<string, number>>,
       fromHour: 23,
       spanMinutes: 300,
@@ -9362,6 +9422,43 @@ export const BALANCE = {
      * TODO(wyatt): the banner [5] s and the pops [0.18] s.
      */
     trailSign: { bannerSec: 5, popStartSec: 0.45, popGapSec: 0.18, hopPx: 9, restSec: 1.2 },
+    /**
+     * The Nightmare Lands on the map (56-custom-black-diamond-and-shop.md,
+     * sections 11.4 and 14). TODO(wyatt): the flames redrawn every [0.15] s,
+     * the ground's glow [2] s, the smog rolling in and lifting over [2] s and
+     * drifting [30] s across. The rest are Claude's: the share of the Embers'
+     * stamps that smolder, the embers and ash a second, and the caps on both.
+     */
+    nightmare: {
+      flickerSec: 0.15,
+      glowSec: 2,
+      smogFadeSec: 2,
+      smogDriftSec: 30,
+      embersShare: 0.12,
+      blazeEmbersPerSec: 0.25,
+      embersPerSec: 0.08,
+      ashPerSec: 6,
+      maxSources: 260,
+      maxEmbers: 220,
+      /** The area banner stays this long, or until the map is clicked. */
+      bannerSec: 6,
+      /**
+       * The backdrop's grade by area (56, section 11.4): The Ashes, The
+       * Embers and The Blaze, with The Embers' ember glow along the bottom.
+       * TODO(wyatt): the ember glow [0.25]. The Blaze's orange glow in the
+       * sky and along the bottom (0.35 and 0.3) are Claude's.
+       */
+      backdrop: {
+        grades: [
+          'grayscale(.75) brightness(.55)',
+          'grayscale(.5) sepia(.35) brightness(.6)',
+          'sepia(.6) saturate(1.6) hue-rotate(-12deg) brightness(.7)',
+        ] as readonly string[],
+        emberGlow: 0.25,
+        blazeSkyGlow: 0.35,
+        blazeGroundGlow: 0.3,
+      },
+    },
     /**
      * Summit Reached and Hike Abandoned (43-phase-12f.md, sections 12 and 13),
      * in seconds from when the screen opens. TODO(wyatt): the climb's [3%]

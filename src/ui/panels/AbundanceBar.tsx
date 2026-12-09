@@ -7,21 +7,28 @@ import { BALANCE } from '../../config/balance';
 import { abundanceColor, abundanceTip } from './abundanceLook';
 import styles from './AbundanceBar.module.css';
 
+/** A burned biome's hover line (56-game-text.md, "The Nightmare Lands"). */
+const BURNED_TIP = 'BURNED · Scavenging here drains twice as much.';
+
 export function AbundanceBar({
   level,
   showNumber,
   width,
+  burned = false,
 }: {
   level: number;
   showNumber: boolean;
   /** The bar's width in stage pixels (it fills its space without one). */
   width?: number;
+  /** Scavenging drains more here (the Nightmare Lands): an ember edge, and the tip says so. */
+  burned?: boolean;
 }) {
-  const tip = abundanceTip(level);
+  const tip = burned ? `${abundanceTip(level)} ${BURNED_TIP}` : abundanceTip(level);
   const color = abundanceColor(level);
   return (
     <span
       className={styles.bar}
+      data-burned={burned || undefined}
       data-tut="abundance"
       role="meter"
       tabIndex={0}

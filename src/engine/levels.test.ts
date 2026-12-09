@@ -40,8 +40,8 @@ const hike = (difficulty: DifficultyId, length?: HikeLength, seed = 4): GameStat
   createGame({ seed, hikers: STARTING_PARTY, difficulty, ...(length ? { length } : {}) });
 
 describe('levels: the hike’s saved shape (54, sections 2 and 3)', () => {
-  it('middle rows: Easy 5, Medium 7, Hard 6, Black Diamond 7', () => {
-    expect(DIFFICULTY_IDS.map((id) => hike(id).sectionRows)).toEqual([5, 7, 6, 7]);
+  it('middle rows: Easy 5, Medium 7, Hard 6, Black Diamond’s long trail 21', () => {
+    expect(DIFFICULTY_IDS.map((id) => hike(id).sectionRows)).toEqual([5, 7, 6, 21]);
     for (const id of DIFFICULTY_IDS) {
       const s = hike(id);
       const lastRow = Math.max(...Object.values(s.section.tiles).map((t) => t.row));
@@ -57,7 +57,7 @@ describe('levels: the hike’s saved shape (54, sections 2 and 3)', () => {
     expect(injuryLimit(s)).toBe(3);
   });
 
-  it('biome counts: Easy and Medium 2 at normal, 3 at full; Hard and Black Diamond always 3', () => {
+  it('biome counts: Easy and Medium 2 at normal, 3 at full; Hard always 3; Black Diamond 1', () => {
     expect(hike('easy', 'normal').runBiomes).toHaveLength(2);
     expect(hike('medium', 'normal').runBiomes).toHaveLength(2);
     expect(hike('easy', 'full').runBiomes).toHaveLength(3);
@@ -65,7 +65,7 @@ describe('levels: the hike’s saved shape (54, sections 2 and 3)', () => {
     // Easy and Medium default to normal; Hard and Black Diamond can't be normal.
     expect(hike('medium').length).toBe('normal');
     expect(hike('hard', 'normal')).toMatchObject({ length: 'full' });
-    expect(hike('blackDiamond', 'normal').runBiomes).toHaveLength(3);
+    expect(hike('blackDiamond', 'normal').runBiomes).toEqual(['nightmareLands']);
     expect(lastSectionIndex(hike('easy', 'normal'))).toBe(1);
   });
 
@@ -92,7 +92,7 @@ describe('levels: the hike’s saved shape (54, sections 2 and 3)', () => {
     expect(hike('easy').rules).toEqual({ storm: 'off' });
     expect(hike('medium').rules).toEqual({ storm: 'off' });
     expect(hike('hard').rules).toEqual({ storm: 'lastBiome' });
-    expect(hike('blackDiamond').rules).toEqual({ storm: 'everyBiome', stormFastLastBiome: true });
+    expect(hike('blackDiamond').rules).toEqual({ storm: 'everyBiome', stormFastLastThird: true });
   });
 
   it('the next biome is made with the saved rows, and a 2-biome hike’s Biome 2 is tier 2', () => {
@@ -134,14 +134,23 @@ describe('levels: challenge tiers (54, section 2)', () => {
     }
   });
 
-  it('Black Diamond is always Tier V: tier bonuses, challenge spaces and extreme spaces too', () => {
+  it('Black Diamond’s tiers are fixed by area: tier bonuses, challenge spaces and extreme spaces too', () => {
     const s = hike('blackDiamond');
-    for (const t of tiles(s)) {
-      expect(tileTier(s, t)).toBe(5);
-      expect(tileTier(s, { ...t, tierBonus: -2 })).toBe(5);
-      expect(spaceTier(s, { ...t, special: 'challenge' })).toBe(5);
-      expect(spaceTier(s, { ...t, special: 'extreme' })).toBe(5);
-      expect(extremeTier(s, { ...t, special: 'extreme' })).toEqual({ tier: 5, added: 0 });
+    for (const [row, tier] of [
+      [1, 3],
+      [7, 3],
+      [8, 4],
+      [14, 4],
+      [15, 5],
+      [21, 5],
+    ] as const) {
+      for (const t of tiles(s).map((x) => ({ ...x, row }))) {
+        expect(tileTier(s, t)).toBe(tier);
+        expect(tileTier(s, { ...t, tierBonus: -2 })).toBe(tier);
+        expect(spaceTier(s, { ...t, special: 'challenge' })).toBe(tier);
+        expect(spaceTier(s, { ...t, special: 'extreme' })).toBe(tier);
+        expect(extremeTier(s, { ...t, special: 'extreme' })).toEqual({ tier, added: 0 });
+      }
     }
   });
 

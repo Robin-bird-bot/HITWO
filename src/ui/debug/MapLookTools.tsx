@@ -59,7 +59,7 @@ export function MapLookTools({ state }: { state: GameState }) {
         ))}
         <span className={styles.note}>
           {timings
-            ? `Drawn in ${Math.round(timings.land + timings.features + timings.paint)} ms (land ${Math.round(timings.land)}, features ${Math.round(timings.features)}, paint ${Math.round(timings.paint)})`
+            ? `Drawn in ${Math.round(timings.land + timings.features + timings.paint)} ms (land ${Math.round(timings.land)}, features ${Math.round(timings.features)}, paint ${Math.round(timings.paint)}) · ${(timings.wall / 1000).toFixed(1)} s from asking to ready · ${timings.rows} rows · gives up after ${timings.giveUp.toFixed(1)} s`
             : 'Not drawn yet'}
         </span>
       </div>

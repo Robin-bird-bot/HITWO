@@ -122,7 +122,19 @@ export interface PastHike {
    * they were worked out. Hikes from before the Trading Post have none.
    */
   earned?: Earned;
+  /**
+   * A Black Diamond try on the new trail, the Nightmare Lands
+   * (56-custom-black-diamond-and-shop.md, section 17.2). Older tries have
+   * none: they show an `OLD TRAIL` chip and don't count for the record.
+   */
+  trail?: 2;
 }
+
+/** A Black Diamond hike on the new trail: the Nightmare Lands alone (56, section 25). */
+export const newBlackDiamondTrail = (state: GameState): boolean =>
+  state.difficulty === 'blackDiamond' &&
+  runBiomes(state).length === 1 &&
+  runBiomes(state)[0] === 'nightmareLands';
 
 /** A Black Diamond hike's board, as Past Hikes keeps it. */
 export interface PastBlackDiamond extends BlackDiamondScore {
@@ -137,7 +149,12 @@ export interface PastBlackDiamond extends BlackDiamondScore {
 /** The summit's look by the run's Biome 3. */
 export function summitLookFor(state: GameState): SummitLookId {
   const last = runBiomes(state).at(-1);
-  return last === 'lavaLands' ? 'lava' : last === 'glacierFields' ? 'glacier' : 'alpine';
+  // The Nightmare Lands' burned peak takes the Lava Lands' look (Claude's call).
+  return last === 'lavaLands' || last === 'nightmareLands'
+    ? 'lava'
+    : last === 'glacierFields'
+      ? 'glacier'
+      : 'alpine';
 }
 
 /** The run's peak, by its Biome 3. */
@@ -149,18 +166,21 @@ export function peakOf(state: GameState): string {
 /**
  * A Black Diamond hike's board (54, section 7): its counters, the trail's
  * length, and how it stands against the pass's best before it. A first try
- * is a new best (Claude's call).
+ * is a new best (Claude's call). Only a try on the new trail can be one: the
+ * pass's best is the new trail's, and an older try doesn't count for it (56,
+ * section 17.2).
  */
 export function pastBlackDiamondOf(
   state: GameState,
   before: BlackDiamondScore | null,
 ): PastBlackDiamond {
   const bd = blackDiamondScore(state);
+  const best = newBlackDiamondTrail(state) && (!before || compareBlackDiamond(bd, before) > 0);
   return {
     ...bd,
     of: trailLength(state),
     ...(before ? { best: before.climbed } : {}),
-    ...(!before || compareBlackDiamond(bd, before) > 0 ? { newBest: true as const } : {}),
+    ...(best ? { newBest: true as const } : {}),
   };
 }
 
@@ -205,6 +225,7 @@ export function pastHikeOf(
     },
     party: state.hikers.map(pastHikerOf),
     ...(blackDiamond ? { blackDiamond } : {}),
+    ...(newBlackDiamondTrail(state) ? { trail: 2 as const } : {}),
     ...(state.history?.length ? { history: structuredClone(state.history) } : {}),
   };
 }
@@ -343,6 +364,7 @@ function hikeFrom(v: unknown): PastHike | null {
     ...(blackDiamond ? { blackDiamond } : {}),
     ...historyField(v.history),
     ...(v.older === true ? { older: true as const } : {}),
+    ...(v.trail === 2 ? { trail: 2 as const } : {}),
     ...earnedFrom(v.earned),
   };
 }

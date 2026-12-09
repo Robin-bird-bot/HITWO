@@ -21,7 +21,7 @@ import { noteScavenged } from '../challenges/trials';
 import { BALANCE } from '../../config/balance';
 import { SCAVENGE_CARDS } from '../../content';
 import { RESOURCES } from '../../content/resources';
-import { changeAbundance } from '../abundance';
+import { abundanceDrainOf, changeAbundance } from '../abundance';
 import { bagSlots, resourceCount, resourceLimit } from '../inventory';
 import { pushEvent } from '../log';
 import { roll, shuffle } from '../rng';
@@ -374,7 +374,10 @@ export function applyTake(state: GameState, action: TakeAction): void {
   if (card.node) {
     // One bar: the card's drain, a Bounty's extra, and bonus resources a hiker
     // chooses to take. A Mixed card drains once. TODO(wyatt): first guess.
-    const base = def.drain + (card.bounty ? BALANCE.abundance.bountyExtraDrain : 0) + bonusKept;
+    // Burned (the Nightmare Lands; 56, section 10.2): that much again, before the rest.
+    const base =
+      (def.drain + (card.bounty ? BALANCE.abundance.bountyExtraDrain : 0) + bonusKept) *
+      abundanceDrainOf(state.section.biome);
     // Eco-conscious: the first scavenge each day drains less.
     const drain = computeCost(
       state,

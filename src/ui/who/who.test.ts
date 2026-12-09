@@ -64,13 +64,14 @@ describe('46 section 2.3: a trail pass’s words', () => {
     expect(footerWords(boreal, NOW).left).toBe('LAST HIKED · BOREAL FOREST');
   });
 
-  it('11 hexes in slot order, colored once visited', () => {
+  it('12 hexes in slot order (the Nightmare Lands last), colored once visited', () => {
     const p = pass({ record: { ...pass().record, biomes: ['alpine', 'meadow'] } });
     const hexes = biomeHexes(p);
     expect(hexes.map((h) => h.id)).toEqual(BIOME_IDS);
     expect(hexes[0]).toEqual({ id: 'meadow', color: '#7FA66A' });
     expect(hexes[8]).toEqual({ id: 'alpine', color: '#BFD3E6' });
     expect(hexes.filter((h) => h.color)).toHaveLength(2);
+    expect(hexes.at(-1)?.id).toBe('nightmareLands');
     expect(Object.values(BIOMES).every((b) => /^#[0-9A-F]{6}$/.test(b.passColor))).toBe(true);
   });
 
@@ -89,7 +90,7 @@ describe('46 section 2.3: a trail pass’s words', () => {
       'NO. 001',
       'HIKERS',
       'BEST SCORE',
-      'BIOMES VISITED · 0 OF 11',
+      'BIOMES VISITED · 0 OF 12',
     ]) {
       expect(html).toContain(words);
     }

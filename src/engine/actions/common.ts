@@ -1,3 +1,4 @@
+import { reachArea } from '../areas';
 import { rollTrailShop } from '../station/trail';
 import { CONDITIONS } from '../../content/conditions';
 import { payEnergy, removeCondition } from '../conditions';
@@ -102,6 +103,8 @@ export function enterTile(state: GameState, tileId: TileId): NodeKind[] {
   const tile = state.section.tiles[tileId];
   if (!tile) return [];
   tile.visited = true;
+  // Past an area's line, the area reached goes up (56, section 11.3).
+  reachArea(state, tile);
   // A Merchant's or Trader's wares are rolled the first time someone stands here.
   rollTrailShop(state, tile);
   const revealed: NodeKind[] = [];

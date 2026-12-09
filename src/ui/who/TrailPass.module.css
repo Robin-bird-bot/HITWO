@@ -177,15 +177,16 @@
   color: #6b5b49;
 }
 
+/* 12 biomes with the Nightmare Lands (56, section 11.5): a little narrower to fit. */
 .hexes {
   display: flex;
-  gap: 4px;
+  gap: 3px;
   margin-top: 7px;
 }
 
 .hexes i {
-  width: 26px;
-  height: 30px;
+  width: 25px;
+  height: 29px;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
   background: #e6dac0;
 }

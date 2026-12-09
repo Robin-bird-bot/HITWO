@@ -43,6 +43,8 @@ const L = MAP_STYLE.land;
 
 export interface LandTile {
   id: string;
+  /** Its row on the trail (0 is the trailhead): where the palette bands start. */
+  row?: number;
   x: number;
   y: number;
   scale: number;
@@ -67,6 +69,33 @@ export interface LandInput {
   hexR: number;
   /** Prototype units per field cell: 1 on a laptop, 2 on phones. */
   cellUnits: number;
+  /**
+   * One map in bands of palettes (56-custom-black-diamond-and-shop.md,
+   * section 11.4): each band from a row of tiles on, its own colors and
+   * stamps, blending over about half a row at each edge with the land's
+   * noise. The palettes share their land rules (`palette`'s). Left out, or
+   * one band: one palette, as before.
+   */
+  paletteBands?: readonly PaletteBand[];
+}
+
+/** A band of the land in its own palette, from a row of tiles on. */
+export interface PaletteBand {
+  fromRow: number;
+  palette: PaletteName;
+}
+
+/**
+ * The land's palette bands, ready to look up: the palettes in order, and
+ * each band's share at a point (0 before its edge, 1 past it), wobbled by
+ * the land's noise so there's no straight seam.
+ */
+export interface LandBands {
+  palettes: PaletteName[];
+  /** Band `k`'s share at a world point (k ≥ 1; band 0 is the rest). */
+  share(k: number, x: number, y: number): number;
+  /** The band a world point is in (the most-covering one). */
+  at(x: number, y: number): number;
 }
 
 /** Land types, for colors and the debug view. */
@@ -134,8 +163,54 @@ export interface LandModel {
   flowers: { x: number; y: number; r: number; color: string }[];
   grass: { x: number; y: number; dx: number; dy: number }[];
   cracks: { x: number; y: number; dx: number; dy: number; dark: boolean }[];
+  /** Palette bands (Black Diamond's areas), when the input has more than one. */
+  bands?: LandBands;
   hash: string;
 }
+
+/**
+ * The bands' edges in world pixels: between the last row before each band
+ * and its first, with the land's noise (a grid field) to break them up.
+ */
+function landBands(
+  input: LandInput,
+  noise: { a: Float32Array; w: number; h: number },
+  toCell: (x: number, y: number) => number,
+): LandBands | undefined {
+  const list = input.paletteBands ?? [];
+  if (list.length < 2) return undefined;
+  const rowY = (r: number): number | undefined => {
+    const ys = input.tiles.filter((t) => t.row === r).map((t) => t.y);
+    return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : undefined;
+  };
+  const edges = list.slice(1).map((b) => {
+    const before = rowY(b.fromRow - 1);
+    const first = rowY(b.fromRow);
+    if (before === undefined || first === undefined) return { y: 0, dir: 1, half: 1, none: true };
+    const gap = first - before;
+    // About half a row to blend over, its middle between the two rows.
+    return { y: (before + first) / 2, dir: Math.sign(gap) || 1, half: Math.abs(gap) / 4 || 1 };
+  });
+  const share = (k: number, x: number, y: number): number => {
+    const e = edges[k - 1];
+    if (!e || ('none' in e && e.none)) return 0;
+    const wobble = (noise.a[toCell(x, y)] ?? 0) * e.half * BAND_WOBBLE;
+    const d = e.dir * (y - e.y) + wobble;
+    return Math.max(0, Math.min(1, 0.5 + d / (2 * e.half)));
+  };
+  return {
+    palettes: list.map((b) => b.palette),
+    share,
+    at: (x, y) => {
+      let band = 0;
+      for (let k = 1; k < list.length; k++) if (share(k, x, y) >= 0.5) band = k;
+      return band;
+    },
+  };
+}
+
+/** How far the land's noise pushes a band's edge, in its blend's half-widths. */
+const BAND_WOBBLE = 1.6;
 
 const count = (t: LandTile, k: NodeKind) => t.nodes.filter((n) => n === k).length;
 
@@ -554,21 +629,33 @@ export function buildLand(input: LandInput): LandModel {
   const heightN = new Float32Array(N);
   for (let i = 0; i < N; i++) heightN[i] = (Hs.a[i]! - hMin) / (hMax - hMin || 1);
   const tones = (list: string[]) => list.map(rgbOf);
-  const T = {
-    [LAND.meadowA]: tones(pal.meadowA),
-    [LAND.meadowB]: tones(pal.meadowB),
-    [LAND.forest]: tones(pal.forestFloor),
-    [LAND.rock]: tones(pal.rock),
-    [LAND.bank]: tones(pal.bank),
-    [LAND.water]: tones(pal.bank),
-  } as Record<number, [number, number, number][]>;
-  const haze = rgbOf(pal.haze);
-  const snowAbove = pal.snowAbove;
+  // Each palette's colors: the main one, or each band's (56, section 11.4).
+  const bands = landBands(input, { a: n3.a, w: gw, h: gh }, (x, y) => {
+    const gx = Math.min(gw - 1, Math.max(0, Math.floor((x - x0) / cell)));
+    const gy = Math.min(gh - 1, Math.max(0, Math.floor((y - y0) / cell)));
+    return gy * gw + gx;
+  });
+  const looks = (bands?.palettes ?? [input.palette]).map((name) => {
+    const P = PALETTES[name];
+    return {
+      P,
+      T: {
+        [LAND.meadowA]: tones(P.meadowA),
+        [LAND.meadowB]: tones(P.meadowB),
+        [LAND.forest]: tones(P.forestFloor),
+        [LAND.rock]: tones(P.rock),
+        [LAND.bank]: tones(P.bank),
+        [LAND.water]: tones(P.bank),
+      } as Record<number, [number, number, number][]>,
+      haze: rgbOf(P.haze),
+      // The Painted Hills (and Glacier Fields' ice): open ground in bands of color by height, with a wobble.
+      stripes: P.stripes?.map(tones),
+    };
+  });
   const rgba = new Uint8ClampedArray(N * 4);
-  // The Painted Hills (and Glacier Fields' ice): open ground in bands of color by height, with a wobble.
-  const stripes = pal.stripes?.map(tones);
   const stripeK = LK.stripeK ?? 8;
-  for (let i = 0; i < N; i++) {
+  const colorUnder = (look: (typeof looks)[number], i: number): [number, number, number] => {
+    const { P, T, haze, stripes } = look;
     const t = type[i]!;
     let col = T[t]![tone[i]!]!;
     if (
@@ -584,24 +671,42 @@ export function buildLand(input: LandInput): LandModel {
     let b = col[2] * (1 - e) + haze[2] * e;
     // Alpine: open ground turns to snow up high, with a ragged edge.
     const open = t === LAND.rock || t === LAND.meadowA || t === LAND.meadowB;
-    const under = !!pal.land?.snowForest && t === LAND.forest;
+    const under = !!P.land?.snowForest && t === LAND.forest;
     if (
-      snowAbove !== undefined &&
+      P.snowAbove !== undefined &&
       (open || under) &&
-      heightN[i]! + L.snowEdge * n3.a[i]! > snowAbove
+      heightN[i]! + L.snowEdge * n3.a[i]! > P.snowAbove
     ) {
       // Snow under the trees sits a tone darker, in their shade.
       const k = under ? Math.max(0, tone[i]! - 1) : tone[i]!;
-      const sn = pal.snow ? rgbOf(pal.snow[k]!) : [246, 245, 242];
+      const sn = P.snow ? rgbOf(P.snow[k]!) : [246, 245, 242];
       r = sn[0]!;
       g = sn[1]!;
       b = sn[2]!;
+    }
+    return [r, g, b];
+  };
+  for (let i = 0; i < N; i++) {
+    let [r, g, b] = colorUnder(looks[0]!, i);
+    if (bands) {
+      const x = x0 + ((i % gw) + 0.5) * cell;
+      const y = y0 + (Math.floor(i / gw) + 0.5) * cell;
+      for (let k = 1; k < looks.length; k++) {
+        const s = bands.share(k, x, y);
+        if (s <= 0) continue;
+        const [r2, g2, b2] = colorUnder(looks[k]!, i);
+        r += (r2 - r) * s;
+        g += (g2 - g) * s;
+        b += (b2 - b) * s;
+      }
     }
     rgba[i * 4] = r;
     rgba[i * 4 + 1] = g;
     rgba[i * 4 + 2] = b;
     rgba[i * 4 + 3] = 255;
   }
+  /** The palette at a world point: its band's, or the main one. */
+  const palAt = (x: number, y: number) => (bands ? looks[bands.at(x, y)]!.P : pal);
   const hatch = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
     hatch[i] = tone[i] === 0 || (tone[i] === 1 && type[i] === LAND.rock) ? 1 : 0;
@@ -630,10 +735,11 @@ export function buildLand(input: LandInput): LandModel {
     if (!meadowish(i) || waterDist[i]! < 8 || inClearing(gx, gy)) continue;
     const w = toW({ x: gx, y: gy });
     if (flowerN.a[i]! > 0.18) {
+      const fl = palAt(w.x, w.y).flowers;
       flowers.push({
         ...w,
         r: u(uniform(det, 0.9, 1.5)),
-        color: pal.flowers[Math.floor(nextFloat(det) * pal.flowers.length)]!,
+        color: fl[Math.floor(nextFloat(det) * fl.length)]!,
       });
     } else if (nextFloat(det) < 0.35) {
       grass.push({ ...w, dx: u(uniform(det, -1.5, 1.5)), dy: -u(uniform(det, 2.5, 4.5)) });
@@ -676,9 +782,11 @@ export function buildLand(input: LandInput): LandModel {
       // No trees in the water (Lake Country's lakes reach into the woods).
       if (!forestMask[i] || type[i] === LAND.water) continue;
       const conifer = uu < LK.conifers;
+      // A band's own autumn (the Nightmare Lands' smoldering and burning crowns).
+      const cp = palAt(x0 + x * cell, y0 + y * cell);
       const autumn =
-        !conifer && pal.autumn.length && v < pal.autumnShare
-          ? Math.floor(v * 100) % pal.autumn.length
+        !conifer && cp.autumn.length && v < cp.autumnShare
+          ? Math.floor(v * 100) % cp.autumn.length
           : -1;
       const snowTrees = pal.land?.snowTrees;
       const snow =
@@ -738,6 +846,7 @@ export function buildLand(input: LandInput): LandModel {
     flowers,
     grass,
     cracks,
+    ...(bands ? { bands } : {}),
     hash: '',
   };
   model.hash = hashArrays(tone, type, Hs.a, peak.a);

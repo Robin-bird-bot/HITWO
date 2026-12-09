@@ -9,6 +9,7 @@ import { ASSETS } from '../../config/assets';
 import { PHASES, type BiomeId, type Phase } from '../../engine';
 import { useReducedMotion } from '../app/useReducedMotion';
 import styles from './Backdrop.module.css';
+import { areaGrade } from './areaGrades';
 import { BIOME_LAND } from './land';
 import { makeStars } from './stars';
 
@@ -59,13 +60,19 @@ export interface BackdropProps {
   scrollY?: number;
   /** The route view (Phase 10.5): the land fades so walked paths stand out. */
   faded?: boolean;
+  /**
+   * Black Diamond's area (56-custom-black-diamond-and-shop.md, section 11.4):
+   * a grade that warms from the Ashes' cold grey to the Blaze's firelight.
+   */
+  area?: number | undefined;
 }
 
-export function Backdrop({ phase, biome, scrollY = 0, faded = false }: BackdropProps) {
+export function Backdrop({ phase, biome, scrollY = 0, faded = false, area }: BackdropProps) {
   const reduced = useReducedMotion();
   const stars = useMemo(() => makeStars(), []);
   const night = phase === 'night';
   const look = PHASE_LOOK[phase];
+  const grade = area === undefined ? undefined : areaGrade(area);
   const shift = (factor: number) => `translateY(${reduced ? 0 : scrollY * factor}px)`;
   const body = (b: PhaseLook['body']): CSSProperties => ({
     left: W * b.x,
@@ -75,7 +82,12 @@ export function Backdrop({ phase, biome, scrollY = 0, faded = false }: BackdropP
   });
 
   return (
-    <div className={styles.backdrop} aria-hidden="true" data-faded={faded || undefined}>
+    <div
+      className={styles.backdrop}
+      aria-hidden="true"
+      data-faded={faded || undefined}
+      style={grade && !faded ? { filter: grade.filter } : undefined}
+    >
       {PHASES.map((p) => (
         <div
           key={p}
@@ -136,6 +148,13 @@ export function Backdrop({ phase, biome, scrollY = 0, faded = false }: BackdropP
       <div className={styles.fade} style={{ backgroundColor: look.tint }} />
       <div className={styles.fade} style={{ background: WASH_DAY, opacity: night ? 0 : 1 }} />
       <div className={styles.fade} style={{ background: WASH_NIGHT, opacity: night ? 1 : 0 }} />
+      {grade?.glow && (
+        <div
+          className={styles.fade}
+          data-flicker={area !== undefined && area >= 2 && !reduced ? '' : undefined}
+          style={{ background: grade.glow }}
+        />
+      )}
       <div
         className={styles.texture}
         style={{ backgroundImage: `url(${ASSETS.textures.halftone})` }}

@@ -220,8 +220,13 @@ export const MAP_STYLE = {
     oceanSize: 22,
   },
 
-  /** Generation time. TODO(wyatt): under [1.5 s] on a laptop; Classic after [6 s]. */
-  budget: { seconds: 1.5, giveUpSeconds: 6 },
+  /**
+   * Generation time. TODO(wyatt): under [1.5 s] on a laptop; Classic after [6 s].
+   * A longer section waits longer (56-custom-black-diamond-and-shop.md,
+   * section 11.5): the give-up is × max(1, middle rows ÷ `giveUpRows` [7]),
+   * so Black Diamond's 21-row trail gets 3 times as long.
+   */
+  budget: { seconds: 1.5, giveUpSeconds: 6, giveUpRows: 7 },
 
   /** Night and weather grades on the land (section 9). TODO(wyatt): the bracketed numbers. */
   grade: {

@@ -79,7 +79,9 @@ describe('each run picks its biomes (section 4)', () => {
   });
 
   it('one table names every biome; each Biome 3 has its summit', () => {
-    expect(BIOME_IDS).toHaveLength(11);
+    // Eleven in the run's slots, and the Nightmare Lands in none (56, section 10.1).
+    expect(BIOME_IDS).toHaveLength(12);
+    expect(BALANCE.run.slots.flat()).not.toContain('nightmareLands');
     expect(BIOMES.oregonCoast).toMatchObject({ name: 'Oregon Coast', the: 'the Oregon Coast' });
     expect(BIOMES.lakeCountry.the).toBe('Lake Country');
     for (const slot of BALANCE.run.slots) {
@@ -88,7 +90,9 @@ describe('each run picks its biomes (section 4)', () => {
     expect(BIOMES.alpine.summitName).toBe('Mount Jefferson');
     expect(BIOMES.lavaLands.summitName).toBe('Newberry Crater Rim');
     expect(BIOMES.glacierFields.summitName).toBe('Mount Hood');
+    expect(BIOMES.nightmareLands.summitName).toBe('Three Fingered Jack');
     expect(BIOMES.marshland.base).toBe('borealForest');
+    expect(BIOMES.nightmareLands.base).toBe('borealForest');
   });
 });
 

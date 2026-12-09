@@ -16,6 +16,7 @@
  */
 import { BALANCE } from '../../config/balance';
 import { difficultyOf } from '../../config/difficulty';
+import { biomeStage, fixedTierAt } from '../areas';
 import { CHALLENGES, OPPORTUNITIES, TRIALS } from '../../content/challenges';
 import { int, nextFloat, seedRng, weightedPick } from '../rng';
 import type { GameState, Hiker, RngState, Tile } from '../types';
@@ -156,8 +157,9 @@ function hash(text: string): number {
 
 /** Which biome of the run a section is (0, 1 or 2), for the tier tables. */
 function biomeIndex(state: GameState): number {
-  // The section's place in the run, whichever biome it is (43-phase-12f.md, section 4).
-  return Math.max(0, Math.min(2, state.sectionIndex));
+  // The section's place in the run, whichever biome it is (43-phase-12f.md,
+  // section 4); on a one-biome hike, the area reached (56, section 18.2).
+  return Math.max(0, Math.min(2, biomeStage(state)));
 }
 
 /**
@@ -179,11 +181,13 @@ export function rolledTier(state: GameState, tile: Pick<Tile, 'id'>): number {
 /**
  * The tier a tile's card plays at, before Challenge spaces (54, section 2):
  * the rolled tier plus the level's offset, kept within I to V, then the
- * tile's own bonus. Black Diamond: always its tier (V).
+ * tile's own bonus. Fixed tiers (Black Diamond): the tier of the tile's part
+ * of the whole trail (56, section 18.1).
  */
 export function tileTier(state: GameState, tile: Tile): number {
   const d = difficultyOf(state);
-  if (d.alwaysTier) return d.alwaysTier;
+  const fixed = fixedTierAt(state, tile.row);
+  if (fixed) return fixed;
   const base = Math.max(1, Math.min(TOP_TIER, rolledTier(state, tile) + d.challengeTierOffset));
   return base + (tile.tierBonus ?? 0);
 }
@@ -211,9 +215,9 @@ export function extremeRoll(state: GameState, tile: Pick<Tile, 'id'>): number {
  * the biome's after the cap (the card's EXTREME · +n TIERS).
  */
 export function extremeTier(state: GameState, tile: Tile): { tier: number; added: number } {
-  // Black Diamond: Tier V whatever an extreme space says.
-  const always = difficultyOf(state).alwaysTier;
-  if (always) return { tier: always, added: 0 };
+  // Fixed tiers (Black Diamond): its part's tier whatever an extreme space says.
+  const fixed = fixedTierAt(state, tile.row);
+  if (fixed) return { tier: fixed, added: 0 };
   const cap = Math.min(TOP_TIER, BALANCE.extreme.cap);
   const base = Math.max(1, Math.min(cap, tileTier(state, tile)));
   const tier = Math.min(cap, base + extremeRoll(state, tile));
@@ -225,8 +229,8 @@ export function extremeTier(state: GameState, tile: Tile): { tier: number; added
  * challenge space one higher, an extreme space 2 or more higher.
  */
 export function spaceTier(state: GameState, tile: Tile): number {
-  const always = difficultyOf(state).alwaysTier;
-  if (always) return always;
+  const fixed = fixedTierAt(state, tile.row);
+  if (fixed) return fixed;
   if (tile.special === 'extreme') return extremeTier(state, tile).tier;
   return tileTier(state, tile) + (tile.special === 'challenge' ? 1 : 0);
 }

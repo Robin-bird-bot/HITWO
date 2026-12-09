@@ -9,7 +9,16 @@ import { Icon } from '../icons/Icon';
 import screen from './WeatherScreen.module.css';
 import styles from './StormNotice.module.css';
 
-export function StormNotice({ fast, onClose }: { fast: boolean; onClose(): void }) {
+export function StormNotice({
+  fast,
+  speedUp = false,
+  onClose,
+}: {
+  fast: boolean;
+  /** Shown again as it speeds up (Black Diamond's last third). */
+  speedUp?: boolean;
+  onClose(): void;
+}) {
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => button.current?.focus(), []);
   return (
@@ -28,15 +37,22 @@ export function StormNotice({ fast, onClose }: { fast: boolean; onClose(): void 
           <Icon name="rain" size={96} strokeWidth={1.6} />
         </span>
         <h2 className={styles.title}>The storm is coming</h2>
-        <p className={styles.body}>
-          A storm is rolling in behind the trailhead. Each morning it moves up one row. Hikers
-          caught in it get <b>Lost</b>: they lose Energy every phase they’re in it, and more each
-          time.
-        </p>
-        {fast && (
-          <p className={styles.body}>
-            Here it moves <b>two rows</b> a morning.
-          </p>
+        {speedUp ? (
+          // It speeds up in the last third (56-custom-black-diamond-and-shop.md, section 13.1).
+          <p className={styles.body}>The storm is speeding up: two rows a morning from here.</p>
+        ) : (
+          <>
+            <p className={styles.body}>
+              A storm is rolling in behind the trailhead. Each morning it moves up one row. Hikers
+              caught in it get <b>Lost</b>: they lose Energy every phase they’re in it, and more
+              each time.
+            </p>
+            {fast && (
+              <p className={styles.body}>
+                Here it moves <b>two rows</b> a morning.
+              </p>
+            )}
+          </>
         )}
         <button ref={button} type="button" className={screen.ready} onClick={onClose}>
           KEEP MOVING

@@ -2333,6 +2333,11 @@
    "bus": "minigame",
    "status": "made"
   },
+  "dodge.burn": {
+   "files": [],
+   "bus": "minigame",
+   "status": "need"
+  },
   "dodge.eagle": {
    "files": [
     "dodge-eagle"

@@ -5,6 +5,8 @@ import { STARTING_PARTY } from '../../content/characters';
 import { applyAction, createGame, type Action, type GameState } from '../../engine';
 import { fixtureGame, place, run, toNight } from '../../engine/test/fixtures';
 import { gainResources } from '../../engine/effects';
+import { enterTile } from '../../engine/actions/common';
+import { stormMorning } from '../../engine/storm';
 import { describeLog, signed } from './describeLog';
 import { withRetiredCards } from '../../engine/test/retiredChallenges';
 
@@ -294,6 +296,25 @@ describe('night events in the log', () => {
       return;
     }
     throw new Error('No seed stole resources');
+  });
+
+  it('56: say the storm caught up to the Embers’ edge, then the Blaze’s', () => {
+    const s = createGame({ seed: 11, hikers: STARTING_PARTY, difficulty: 'blackDiamond' });
+    const reach = (row: number) => {
+      const tile = Object.values(s.section.tiles).find(
+        (t) => t.row === row && t.kind === 'normal',
+      )!;
+      s.hikers[0]!.tileId = tile.id;
+      enterTile(s, tile.id);
+    };
+    s.storm = { row: 3 };
+    reach(8);
+    stormMorning(s);
+    expect(texts(s)).toContain('The storm caught up to the Embers’ edge. It will wait a day.');
+    s.storm = { row: 10 };
+    reach(15);
+    stormMorning(s);
+    expect(texts(s)).toContain('The storm caught up to the Blaze’s edge. It will wait a day.');
   });
 
   it('says who kept watch', () => {

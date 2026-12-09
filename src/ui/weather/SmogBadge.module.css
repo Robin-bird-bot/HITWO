@@ -1,0 +1,23 @@
+/* The forecast's SMOG badge (56-custom-black-diamond-and-shop.md, section 14.1). */
+.badge {
+  display: inline-block;
+  padding: 1px 4px 2px;
+  border-radius: 3px;
+  background: #5c4a3e;
+  color: #f1eadb;
+  font: 400 9px var(--font-pixel);
+  letter-spacing: 1px;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* On a phase icon: a little tag under it. */
+.under {
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  transform: translateX(-50%);
+}
+.host {
+  position: relative;
+}

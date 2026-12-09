@@ -4,7 +4,9 @@
  * Trail Slot. Pure, so it can be tested without a page.
  */
 import { DIFFICULTY, type DifficultyId, type HikeLength } from '../../config/difficulty';
+import { AREAS } from '../../content/areas';
 import { BIOMES, biome } from '../../content/biomes';
+import { biomeStage, hasAreaLooks } from '../../engine/areas';
 import { isHikeOver, type GameState, type LoadFailure, type LoadResult } from '../../engine';
 import { runBiomes } from '../../engine/run';
 import { hikeScore } from '../../engine/score';
@@ -288,8 +290,11 @@ export const slotBiomeName = (id: string): string => {
 export interface SlotCard {
   title: string;
   line: string;
-  /** BIOME 2 OF 3: done ones, then the current one. */
-  progress: { done: number; of: number } | null;
+  /**
+   * BIOME 2 OF 3: done ones, then the current one. On the Nightmare Lands'
+   * one long trail, its areas: AREA 2 OF 3 (56, section 11.3).
+   */
+  progress: { done: number; of: number; word?: 'AREA' } | null;
 }
 
 /** The words on a slot's card (section 5.2). */
@@ -310,7 +315,9 @@ export function slotCard(view: SlotView): SlotCard {
   return {
     title: slotBiomeName(s.section.biome),
     line: `DAY ${s.day} · ${PHASE[s.phase]}${score ? ` · SCORE ${score}` : ''}`,
-    progress: { done: s.sectionIndex, of: runBiomes(s).length },
+    progress: hasAreaLooks(s)
+      ? { done: biomeStage(s), of: AREAS.length, word: 'AREA' }
+      : { done: s.sectionIndex, of: runBiomes(s).length },
   };
 }
 

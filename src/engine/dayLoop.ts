@@ -8,6 +8,7 @@
  * Phases 7 and 9.
  */
 import { popupMorning, popupUnderStorm } from './station/popup';
+import { smogNoteReveals, smogNow, smogPhaseStart, smogWatch } from './smog';
 import { stormCatch, stormMorning } from './storm';
 import { openWaiting } from './actions/move';
 import { countSleep } from './counters';
@@ -43,6 +44,8 @@ export function hikersWhoHaventActed(state: GameState): Hiker[] {
 }
 
 export function endPhase(state: GameState): void {
+  // Smog in the phase that's ending (56, section 14): what it covered is forgotten after.
+  const wasSmog = smogNow(state);
   // A card that waited for a Traveller who stayed opens now (44-phase-12g.md, section 13).
   openWaiting(state);
   // Trials are judged first: Jogger needs to know who acted this phase.
@@ -68,18 +71,30 @@ export function endPhase(state: GameState): void {
   if (state.phase === 'morning') {
     state.phase = 'afternoon';
     pushEvent(state, { kind: 'phase', day: state.day, phase: state.phase });
-    firePhaseStart(state);
+    phaseStartUnderSmog(state, wasSmog);
     stormCatch(state);
   } else if (state.phase === 'afternoon') {
     state.phase = 'night';
     pushEvent(state, { kind: 'phase', day: state.day, phase: state.phase });
-    firePhaseStart(state);
+    phaseStartUnderSmog(state, wasSmog);
     stormCatch(state);
   } else {
     campStep(state);
     snapPhase(state);
-    startNewDay(state);
+    startNewDay(state, wasSmog);
   }
+}
+
+/**
+ * An afternoon or a night starts: the smog rolls in or stays (forgetting what
+ * it covers), then the phase's traits. A tile they reveal under the smog
+ * shows until the phase ends (56, section 14.3: Game Sight, Nose for Trouble).
+ */
+function phaseStartUnderSmog(state: GameState, wasSmog: boolean): void {
+  smogPhaseStart(state, wasSmog);
+  const counts = smogWatch(state);
+  firePhaseStart(state);
+  smogNoteReveals(state, counts);
 }
 
 /**
@@ -145,8 +160,11 @@ function campStep(state: GameState): void {
   countdownAtCamp(state);
 }
 
-/** Morning of a new day (after camp, or the station's free night). */
-export function startNewDay(state: GameState): void {
+/**
+ * Morning of a new day (after camp, or the station's free night). `wasSmog`:
+ * the night had smog, so what it covered stays forgotten (56, section 14.3).
+ */
+export function startNewDay(state: GameState, wasSmog = false): void {
   state.day += 1;
   state.phase = 'morning';
   for (const h of state.hikers) {
@@ -155,6 +173,9 @@ export function startNewDay(state: GameState): void {
   }
   state.scavengedToday = [];
   pushEvent(state, { kind: 'phase', day: state.day, phase: state.phase });
+  smogPhaseStart(state, wasSmog);
+  // What the morning's traits reveal is known again (56, section 14.3).
+  const counts = smogWatch(state);
   // The storm moves up (not on a biome's first morning; 54, section 6.2).
   // It goes before the Merchant, so the Merchant never pops up on a tile the
   // storm covers this morning; if it's under the storm now, it packs up.
@@ -171,4 +192,5 @@ export function startNewDay(state: GameState): void {
   firePhaseStart(state);
   // A hiker chased onto a new tile in the night: its challenge opens now.
   openNext(state);
+  smogNoteReveals(state, counts);
 }

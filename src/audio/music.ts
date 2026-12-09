@@ -20,6 +20,7 @@ import type { BiomeId, WeatherId } from '../engine';
 import { MINIGAMES } from '../minigames/catalog';
 import type { MinigameCategory, Tier } from '../minigames/types';
 import { BIOMES, type BaseBiome } from '../content/biomes';
+import { areaDef } from '../content/areas';
 
 const M = BALANCE.audio.music;
 
@@ -136,6 +137,8 @@ export type MusicPlace =
 export interface MusicScene {
   place: MusicPlace;
   biome?: BiomeId;
+  /** Black Diamond's area reached (56-custom-black-diamond-and-shop.md, section 16). */
+  area?: number;
   night?: boolean;
   weather?: WeatherId;
   /** Packing: the machine's look. */
@@ -182,6 +185,17 @@ export const biomePieces = (id: BiomeId): string[] => {
   const base = BASE_PIECE[BIOMES[id].base];
   return own === base ? [own] : [own, base];
 };
+
+/**
+ * The Nightmare Lands' pieces (56, section 16): on Black Diamond, the area
+ * reached's; on a Custom hike's Nightmare Lands, the Embers'. They win over
+ * the weather's songs (Claude's call: the three grow more epic by area).
+ * With no files yet, the Boreal Forest's songs play (its base).
+ */
+export function areaPieces(biome: BiomeId, area: number | undefined): string[] {
+  if (biome !== 'nightmareLands') return [];
+  return [areaDef(area ?? 1).music];
+}
 
 const NIGHT_PIECE = { nuisance: 'nightNuisance', danger: 'nightDanger', eerie: 'nightEerie' };
 
@@ -306,7 +320,11 @@ export function piecesFor(scene: MusicScene): string[] {
       return [];
     case 'trail':
       return scene.biome
-        ? [...weatherPieces(scene.biome, scene.weather), ...biomePieces(scene.biome)]
+        ? [
+            ...areaPieces(scene.biome, scene.area),
+            ...weatherPieces(scene.biome, scene.weather),
+            ...biomePieces(scene.biome),
+          ]
         : [];
     // The wacky places play Wyatt's Andante until they have a song of their own (section 12).
     case 'packing':

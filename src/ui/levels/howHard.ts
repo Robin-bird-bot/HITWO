@@ -6,10 +6,12 @@
 import { BALANCE } from '../../config/balance';
 import {
   DIFFICULTY,
+  difficultyOf,
   sectionRowsFor,
   type DifficultyId,
   type HikeLength,
 } from '../../config/difficulty';
+import { AREAS } from '../../content/areas';
 import type { PassRecord } from '../../store/passes';
 import { nth } from '../app/ordinal';
 
@@ -32,7 +34,7 @@ const TIER_LINES: Readonly<Record<DifficultyId, string>> = {
   easy: 'and gentle after that',
   medium: 'rising each biome',
   hard: 'a tier above Medium',
-  blackDiamond: 'and Tier V all the way',
+  blackDiamond: 'then IV, then V, an area each',
 };
 
 export const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'] as const;
@@ -56,12 +58,20 @@ export interface LevelFacts {
   tierLine: string;
   /** Whether a normal length (2 biomes) can be picked. */
   choosesLength: boolean;
+  /**
+   * A trail in areas (Black Diamond; 56-custom-black-diamond-and-shop.md,
+   * section 17.1): `21 TILES · 3 AREAS`, and the areas' names in place of
+   * the length row.
+   */
+  areas?: { count: number; names: string };
+  /** The green line under the facts: `THE PARTY STARTS AT LEVEL 3 · 6 POINTS TO SPEND`. */
+  startLine?: string;
 }
 
 export function levelFacts(id: DifficultyId): LevelFacts {
   const d = DIFFICULTY[id];
   const of10 = Math.round(d.challengeShare * 10);
-  const tier = d.alwaysTier ?? Math.min(5, Math.max(1, 1 + d.challengeTierOffset));
+  const tier = d.fixedTiers?.[0] ?? Math.min(5, Math.max(1, 1 + d.challengeTierOffset));
   return {
     tiles: sectionRowsFor(id, BALANCE.trail.middleRows),
     injuries: d.injuryLimit - 1,
@@ -71,8 +81,22 @@ export function levelFacts(id: DifficultyId): LevelFacts {
     tier,
     tierLine: TIER_LINES[id],
     choosesLength: d.lengths.includes('normal'),
+    ...(d.areaLooks
+      ? { areas: { count: AREAS.length, names: AREAS.map((a) => a.caps).join(' · ') } }
+      : {}),
+    ...(d.startLevel > 0
+      ? {
+          startLine: `THE PARTY STARTS AT LEVEL ${d.startLevel} · ${d.startPoints} POINTS TO SPEND`,
+        }
+      : {}),
   };
 }
+
+/** The tiles fact: `7 TILES A BIOME`, or Black Diamond's `21 TILES · 3 AREAS`. */
+export const tilesWords = (facts: LevelFacts): string =>
+  facts.areas
+    ? `${facts.tiles} TILES · ${facts.areas.count} AREAS`
+    : `${facts.tiles} TILES A BIOME`;
 
 /**
  * Added challenges (Hard and Black Diamond): what the level makes harder than
@@ -86,10 +110,18 @@ export function addedChallenges(id: DifficultyId): string[] {
   if (d.storm === 'lastBiome') out.push(`A storm in Biome 3, up a row each morning`);
   if (d.storm === 'everyBiome') {
     out.push(
-      d.stormFastLastBiome
-        ? `A storm in every biome (${STORM_ROWS.fast} rows a day in Biome 3)`
+      d.stormFastLastThird
+        ? `A storm the whole way, catching up at each area (${STORM_ROWS.fast} rows a day in the last)`
         : 'A storm in every biome, up a row each morning',
     );
+  }
+  // The Nightmare Lands' long trail (56, section 17.1).
+  if (d.trail?.biomes.some((b) => (BALANCE.biomes.effects[b]?.abundanceDrain ?? 1) > 1)) {
+    out.push('Scavenging drains Abundance twice as fast');
+  }
+  if (d.trail?.biomes.length === 1) out.push('No ranger station until the summit');
+  if (d.areaLooks) {
+    out.push('Smog every afternoon and night in the last area: you only see the tiles next to you');
   }
   if (d.kitPicks.max !== null) out.push(`At most ${d.kitPicks.max} items to start`);
   if (d.luckBonus < 0) out.push(`−${-d.luckBonus} Luck for every hiker`);
@@ -169,8 +201,12 @@ export interface BlackDiamondTracker {
   ends: readonly number[];
 }
 
-/** The whole Black Diamond trail in rows: three biomes, each its middle rows and checkpoint. */
-export const blackDiamondRows = (): number => 3 * (levelFacts('blackDiamond').tiles + 1);
+/**
+ * The whole Black Diamond trail in rows: each biome's middle rows and its
+ * checkpoint (the Nightmare Lands' 21 and the summit: 22).
+ */
+export const blackDiamondRows = (): number =>
+  (DIFFICULTY.blackDiamond.trail?.biomes.length ?? 3) * (levelFacts('blackDiamond').tiles + 1);
 
 /** No tries yet: the tracker reads "—". */
 export const NO_TRIES: BlackDiamondTracker = { best: null, tries: 0, ends: [] };
@@ -187,4 +223,15 @@ export function trackerOf(
   if (!best || record.blackDiamondTries <= 0) return NO_TRIES;
   const ends = record.blackDiamondEnds.filter((n) => n !== best.climbed);
   return { best, tries: record.blackDiamondTries, ends };
+}
+
+/**
+ * Black Diamond's start (56-custom-black-diamond-and-shop.md, section 12):
+ * the line over the Skill Trails window that opens on its own, when the
+ * hike's level starts the party above Level 0.
+ */
+export function startLevelNote(state: { difficulty?: DifficultyId }): string | undefined {
+  const d = difficultyOf(state);
+  if (d.startLevel <= 0 || d.startPoints <= 0) return undefined;
+  return `${d.name.toUpperCase()} STARTS AT PARTY LEVEL ${d.startLevel} · ${d.startPoints} POINTS TO SPEND`;
 }

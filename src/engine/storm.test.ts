@@ -28,6 +28,18 @@ const S = BALANCE.storm;
 const hike = (difficulty: DifficultyId, seed = 4): GameState =>
   createGame({ seed, hikers: STARTING_PARTY, difficulty });
 
+/**
+ * A Black Diamond try from before Dec 8: three biomes of 7 rows, which its
+ * save keeps (56-custom-black-diamond-and-shop.md, section 25).
+ */
+const oldBlackDiamond = (seed = 4): GameState => {
+  const s = hike('blackDiamond', seed);
+  s.runBiomes = ['meadow', 'borealForest', 'alpine'];
+  s.sectionRows = 7;
+  delete s.stage;
+  return s;
+};
+
 const rowTiles = (s: GameState, row: number): Tile[] =>
   Object.values(s.section.tiles).filter((t) => t.row === row && t.kind === 'normal');
 
@@ -83,8 +95,8 @@ describe('the storm: which biomes (6.1)', () => {
     expect(s.storm).toBeUndefined();
   });
 
-  it('moves 1 row a morning, and 2 in Black Diamond’s Biome 3 only', () => {
-    const bd = hike('blackDiamond');
+  it('moves 1 row a morning, and 2 in an older Black Diamond’s Biome 3 only', () => {
+    const bd = oldBlackDiamond();
     expect(stormRowsADay(bd)).toBe(S.rowsPerDay);
     expect(stormRowsADay({ ...bd, sectionIndex: 2 })).toBe(S.fastRowsPerDay);
     expect(stormRowsADay({ ...hike('hard'), sectionIndex: 2 })).toBe(S.rowsPerDay);
@@ -95,6 +107,8 @@ describe('the storm: which biomes (6.1)', () => {
 describe('the storm: how it moves (6.2)', () => {
   it('starts behind the trailhead: Day 1 nothing, Day 2 the trailhead’s row, Day 3 row 1', () => {
     let s = hike('blackDiamond');
+    // No night event chases a hiker over an area's line, which would make the storm catch up.
+    s.noNightEvents = true;
     expect(Object.values(s.section.tiles).some((t) => stormCovers(s, t))).toBe(false);
     const from = s.nextEventId;
     s = toMorning(s);
@@ -120,8 +134,8 @@ describe('the storm: how it moves (6.2)', () => {
     expect(eventsSince(s, from).some((e) => e.kind === 'stormMoved')).toBe(false);
   });
 
-  it('a new biome’s first morning doesn’t move it; Black Diamond’s Biome 3 then moves 2', () => {
-    const s = hike('blackDiamond');
+  it('a new biome’s first morning doesn’t move it; an older Black Diamond’s Biome 3 then moves 2', () => {
+    const s = oldBlackDiamond();
     s.sectionIndex = 2;
     startStorm(s, true);
     expect(s.storm).toEqual({ row: -1, fresh: true });
@@ -142,8 +156,8 @@ describe('the storm: how it moves (6.2)', () => {
     expect(s.storm?.row).toBe(0);
   });
 
-  it('the notice shows once a hike, and again in Black Diamond’s Biome 3, where it gets faster', () => {
-    let s = hike('blackDiamond');
+  it('the notice shows once a hike, and again in an older Black Diamond’s Biome 3, where it gets faster', () => {
+    let s = oldBlackDiamond();
     s = run(s, { type: 'stormNotice' });
     expect(s.stormNoticed).toBe(true);
     s = run(s, { type: 'debug', op: { kind: 'openStation', themeId: 'finn' } });

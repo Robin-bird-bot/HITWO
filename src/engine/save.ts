@@ -46,7 +46,7 @@ import {
   readDifficulty,
 } from '../config/difficulty';
 
-export const SAVE_VERSION = 55;
+export const SAVE_VERSION = 56;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -297,7 +297,22 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // has none and needs no change. A Mindy, Wywee or Graduate Mom from an
   // older hike keeps their old slots, as Muffin did.
   54: (save) => save,
+  // Dec 8 (56-custom-black-diamond-and-shop.md, section 25): the storm's
+  // speed-up is over the last third (`stormFastLastThird`, read from the old
+  // `stormFastLastBiome`: with three biomes of the same length, the last third
+  // is the last biome, so an older try plays as it did). The area reached
+  // (`stage`), the storm catching up and smog are new and optional. A Black
+  // Diamond hike saved before keeps its three biomes.
+  55: (save) => renameStormRule(save),
 };
+
+/** `rules.stormFastLastBiome` is `rules.stormFastLastThird` now (56, section 13.1). */
+export function renameStormRule(save: SaveData): SaveData {
+  const rules = save.rules;
+  if (!isRecord(rules) || !('stormFastLastBiome' in rules)) return save;
+  const { stormFastLastBiome: fast, ...rest } = rules;
+  return { ...save, rules: { ...rest, ...(fast ? { stormFastLastThird: true } : {}) } };
+}
 
 /** The results table's totals on an older save: empty, counting from the next event. */
 export function addTotals(save: SaveData): SaveData {
