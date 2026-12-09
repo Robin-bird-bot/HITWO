@@ -5,14 +5,19 @@ import { bearGoal, chasing, lureNear } from './bears';
 import { berryPatchBot } from './bot';
 import {
   bearsIn,
+  clockFor,
+  clockText,
   dropHoney,
   goal,
   hidden,
   newBerryPatch,
   optionsFrom,
+  posOf,
   result,
+  rowOf,
   steer,
   tick,
+  timeUp,
   type Bear,
   type BearKind,
   type BerryPatchOptions,
@@ -146,17 +151,17 @@ describe('Berry Patch: each bear’s way', () => {
     }
   });
 
-  it('the black bear heads for the berries nearest the hiker', () => {
+  it('the black bear heads for the spare berries nearest the hiker', () => {
     let s = withBear(standAt(game(), 1, 9), 'black', 20, 5);
-    // Only two berries left: one by the hiker, one by the bear.
-    s = { ...s, berries: new Set([k(s, 3, 9), k(s, 19, 5)]) };
+    // Only two berries left: one by the hiker, one by the bear; the hiker can spare them.
+    s = { ...s, berries: new Set([k(s, 3, 9), k(s, 19, 5)]), picked: { a: 10 }, need: { a: 5 } };
     expect(bearGoal(s, s.bears[0]!)).toEqual({ mode: 'berries', to: k(s, 3, 9) });
   });
 
-  it('the black bear stops to eat every bunch it reaches, [1] s, and the basket’s goal shrinks', () => {
+  it('the black bear stops to eat every bunch it reaches, [1] s; the hiker’s goal stays', () => {
     let s = withBear(standAt(game(), 21, 11), 'black', 1, 5);
     const total = s.total;
-    expect(goal(s)).toBe(Math.ceil(BP.tiers[1].need * total));
+    expect(goal(s, 'a')).toBe(Math.ceil(BP.tiers[1].need * total));
     s = { ...s, bears: [{ ...s.bears[0]!, dir: 1 }] };
     expect(s.berries.has(k(s, 2, 5))).toBe(true);
     s = run(s, 0.35);
@@ -166,7 +171,7 @@ describe('Berry Patch: each bear’s way', () => {
     expect(s.berries.has(k(s, 2, 5))).toBe(false);
     expect(s.bearAte).toBe(1);
     expect(s.noms).toBe(1);
-    expect(goal(s)).toBe(Math.ceil(BP.tiers[1].need * (total - 1)));
+    expect(goal(s, 'a')).toBe(Math.ceil(BP.tiers[1].need * total));
     // It stays put while it eats...
     s = run(s, BP.blackEatSec - 0.3);
     expect([s.bears[0]!.x, s.bears[0]!.y, s.bears[0]!.dir]).toEqual([2, 5, null]);
@@ -188,7 +193,7 @@ describe('Berry Patch: each bear’s way', () => {
 
 describe('Berry Patch: hiding in tall grass', () => {
   // Hedgerows has tall grass at (3, 3) and (4, 3).
-  it('standing still in it for [1] s hides the hiker; moving or plain path doesn’t', () => {
+  it('standing still in it for [0.5] s hides the hiker; moving or plain path doesn’t', () => {
     let s = standAt(game(), 3, 3);
     expect(s.maze.ground[k(s, 3, 3)]).toBe('grass');
     s = run(s, BP.grassSec - 0.1);
@@ -274,8 +279,8 @@ describe('Berry Patch: passing', () => {
   it('walking picks berries into the basket', () => {
     let s: BerryPatchState = { ...game(), bears: [] };
     s = run(standAt(s, 1, 5), 1, 1);
-    expect(s.picked).toBeGreaterThan(2);
-    expect(s.picked).toBe(s.total - s.berries.size);
+    expect(s.picked.a).toBeGreaterThan(2);
+    expect(s.picked.a).toBe(s.total - s.berries.size);
   });
 
   it('a caught hiker fails and the next starts at the start, the bears back in the den; all caught, all fail', () => {
@@ -292,12 +297,21 @@ describe('Berry Patch: passing', () => {
     expect(result(s).safe).toEqual([]);
   });
 
-  it('a full basket passes everyone not caught', () => {
+  it('a full basket passes that hiker; the others play their own go', () => {
     let s = game({}, ['a', 'b', 'c']);
     s = { ...s, caught: ['a'], turns: { ...s.turns, at: 1, done: { a: false } } };
-    s = { ...s, picked: goal(s) - 1, bears: [] };
+    // b is one berry short; their next berry along row 5 fills the basket.
+    s = { ...s, picked: { ...s.picked, b: goal(s, 'b') - 1 }, bears: [] };
+    const next = [2, 3, 4, 5, 6].map((x) => k(s, x, 5));
+    s = { ...s, owner: new Map([...s.owner, ...next.map((t) => [t, 'b'] as const)]) };
     s = run(standAt(s, 1, 5), 0.5, 1);
-    expect(s.won).toBe(true);
+    expect(s.passed).toEqual(['b']);
+    expect(s.over).toBe(false);
+    expect(s.won).toBe(false);
+    // c's go: everyone passes or fails on their own.
+    s = { ...s, picked: { ...s.picked, c: goal(s, 'c') }, turns: { ...s.turns, handoff: 0 } };
+    s = tick(s, DT);
+    expect(s.over).toBe(true);
     expect(result(s).safe).toEqual(['b', 'c']);
   });
 });
@@ -327,21 +341,38 @@ describe('Berry Patch: the testing tab’s ready-made scenes', () => {
   });
 });
 
+/** The bot plays a game to its end. */
+function botPlays(
+  s0: BerryPatchState,
+  onTick?: (before: BerryPatchState, after: BerryPatchState) => void,
+) {
+  let s = s0;
+  for (let i = 0; i < 60 * 400 && !s.over; i++) {
+    const a = berryPatchBot(s);
+    if (a === 'drop') s = dropHoney(s);
+    else if (a === 'stop') s = steer(s, null);
+    else if (a !== null) s = steer(s, a);
+    const before = s;
+    s = tick(s, DT);
+    onTick?.(before, s);
+  }
+  return s;
+}
+
 describe('Berry Patch: the demo bot', () => {
-  it('clears the patch at Tier I', () => {
-    let wins = 0;
+  it('picks only its own color, and most hikers fill their basket at Tier I', () => {
+    let passed = 0;
     for (let seed = 1; seed <= 6; seed++) {
-      let s = newBerryPatch({ tier: 1 }, ['a', 'b', 'c'], seed);
-      for (let i = 0; i < 60 * 300 && !s.over; i++) {
-        const a = berryPatchBot(s);
-        if (a === 'drop') s = dropHoney(s);
-        else if (a === 'stop') s = steer(s, null);
-        else if (a !== null) s = steer(s, a);
-        s = tick(s, DT);
+      const s = botPlays(newBerryPatch({ tier: 1 }, ['a', 'b', 'c'], seed));
+      expect(s.over).toBe(true);
+      passed += s.passed.length;
+      // Every berry gone was its own hiker's or the black bear's (none at Tier I).
+      for (const id of s.turns.order) {
+        const gone = [...s.owner].filter(([t, o]) => o === id && !s.berries.has(t)).length;
+        expect(gone).toBe(s.picked[id]);
       }
-      if (s.won) wins++;
     }
-    expect(wins).toBeGreaterThanOrEqual(5);
+    expect(passed).toBeGreaterThanOrEqual(12);
   });
 });
 
@@ -357,5 +388,169 @@ describe('53 §13 after the review: bears keep their whole step', () => {
     expect(after.x).toBe(3);
     expect(after.dir).toBe(1);
     expect(after.k).toBeCloseTo(0.15, 5);
+  });
+});
+
+describe('57 §4: each hiker’s own berries, one clock, tall grass', () => {
+  it('the berries split evenly (±1) between hikers, the same for the same seed', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      for (const order of [['a'], ['a', 'b'], ['a', 'b', 'c'], ['a', 'b', 'c', 'd']]) {
+        const s = newBerryPatch({ tier: 3 }, order, seed);
+        const counts = order.map((id) => [...s.owner.values()].filter((o) => o === id).length);
+        expect(counts.reduce((a, b) => a + b, 0)).toBe(s.total);
+        expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+        // Each goal is the tier's share of their own.
+        order.forEach((id, i) =>
+          expect(goal(s, id)).toBe(Math.ceil(BP.tiers[3].need * counts[i]! - 1e-9)),
+        );
+        expect([...newBerryPatch({ tier: 3 }, order, seed).owner]).toEqual([...s.owner]);
+      }
+    }
+  });
+
+  it('a hiker walks over another’s berry and it stays', () => {
+    let s: BerryPatchState = { ...game({}, ['a', 'b']), bears: [] };
+    const row = [2, 3, 4, 5, 6].map((x) => k(s, x, 5));
+    s = { ...s, owner: new Map([...s.owner, ...row.map((t) => [t, 'b'] as const)]) };
+    s = run(standAt(s, 1, 5), 0.9, 1);
+    expect(s.hiker.x).toBeGreaterThanOrEqual(5);
+    for (const t of row.slice(0, 3)) expect(s.berries.has(t)).toBe(true);
+    expect(s.picked).toEqual({ a: 0, b: 0 });
+  });
+
+  it('a hiker reaching their goal passes, and the next starts at the start with the bears in the den', () => {
+    let s = withBear(game({ tier: 2 }, ['a', 'b']), 'big', 23, 11);
+    s = { ...s, bears: s.bears.map((b) => ({ ...b, out: true })) };
+    s = { ...s, picked: { ...s.picked, a: goal(s, 'a') - 1 } };
+    s = { ...s, owner: new Map([...s.owner, [k(s, 2, 5), 'a']]) };
+    s = run(standAt(s, 1, 5), 0.3, 1);
+    expect(s.passed).toEqual(['a']);
+    expect(rowOf(s, 'a')).toBe('passed');
+    expect(rowOf(s, 'b')).toBe('now');
+    expect(s.passedAt).toBeGreaterThan(0);
+    expect([s.hiker.x, s.hiker.y]).toEqual([xOf(s.maze, s.maze.start), yOf(s.maze, s.maze.start)]);
+    expect(s.bears.every((b) => !b.out && b.mode === 'den')).toBe(true);
+    expect(s.turns.handoff).toBeGreaterThan(0);
+    expect(s.over).toBe(false);
+  });
+
+  it('the black bear never eats a berry that would leave its hiker short of goal + [2] (1000 seeded runs)', () => {
+    let eaten = 0;
+    let finishedEaten = 0;
+    for (let seed = 1; seed <= 1000; seed++) {
+      const tier = TIERS[seed % 5]!;
+      const order = ['a', 'b', 'c'].slice(0, 1 + (seed % 3));
+      let s = newBerryPatch({ tier, only: 'black' }, order, seed);
+      // Each hiker has picked some of their berries already; the first one's go may be over.
+      const berries = new Set(s.berries);
+      const picked: Record<string, number> = {};
+      order.forEach((id, i) => {
+        const share = ((seed * 7 + i * 3) % 10) / 10;
+        const mine = [...berries].filter((t) => s.owner.get(t) === id);
+        const n = Math.min(goal(s, id) - 1, Math.floor(mine.length * share));
+        mine.slice(0, Math.max(0, n)).forEach((t) => berries.delete(t));
+        picked[id] = Math.max(0, n);
+      });
+      const firstDone = order.length > 1 && seed % 2 === 0;
+      s = {
+        ...s,
+        berries,
+        picked,
+        caught: firstDone ? ['a'] : [],
+        turns: firstDone ? { ...s.turns, at: 1, done: { a: false } } : s.turns,
+        // Out of the den at once.
+        bears: s.bears.map((b) => ({ ...b, leaveAt: 0 })),
+      };
+      for (let i = 0; i < 30 * 8 && !s.over; i++) {
+        const before = s;
+        s = tick(s, 1 / 30);
+        if (s.bearAte === before.bearAte) continue;
+        eaten++;
+        // The bear stands on the bunch it's eating.
+        const b = s.bears[0]!;
+        const tile = k(s, b.x, b.y);
+        const id = s.owner.get(tile)!;
+        expect(before.berries.has(tile)).toBe(true);
+        if (id in before.turns.done) {
+          finishedEaten++;
+          continue;
+        }
+        const left = [...s.berries].filter((t) => s.owner.get(t) === id).length;
+        expect(s.picked[id]! + left, `seed ${seed}`).toBeGreaterThanOrEqual(goal(s, id) + BP.spare);
+      }
+    }
+    // It did eat: finished hikers' berries, and spare ones at the low tiers.
+    expect(eaten).toBeGreaterThan(200);
+    expect(finishedEaten).toBeGreaterThan(20);
+  });
+
+  it('a hidden hiker isn’t caught by a bear walking through their tile; stepping out with it there is', () => {
+    // Hedgerows has tall grass at (3, 3) and (4, 3).
+    let s = run(standAt(game(), 3, 3), BP.grassSec + 0.05);
+    expect(hidden(s)).toBe(true);
+    s = withBear(s, 'big', 5, 3);
+    s = { ...s, bears: [{ ...s.bears[0]!, dir: 3 }] };
+    let through = false;
+    for (let i = 0; i < 60 && !s.over; i++) {
+      s = tick(s, DT);
+      const b = posOf(s.bears[0]!);
+      if (Math.hypot(b.x - 3, b.y - 3) < BP.catchTiles) through = true;
+    }
+    expect(through).toBe(true);
+    expect(s.caught).toEqual([]);
+    // A bear on the tile when they step out catches them.
+    s = withBear(s, 'big', 3, 3);
+    s = { ...s, bears: [{ ...s.bears[0]!, eating: 'berries', eatUntil: s.play + 5 }] };
+    s = run(steer(s, 2), 0.05);
+    expect(s.caught).toEqual(['a']);
+  });
+
+  it('the clock runs out: the playing and waiting hikers fail, the passed ones pass', () => {
+    let s: BerryPatchState = { ...game({}, ['a', 'b', 'c']), bears: [] };
+    s = {
+      ...s,
+      passed: ['a'],
+      turns: { ...s.turns, at: 1, done: { a: true } },
+      clock: 0.5,
+    };
+    s = run(s, 1);
+    expect(s.over).toBe(true);
+    expect(timeUp(s)).toBe(true);
+    expect(s.won).toBe(false);
+    expect(['a', 'b', 'c'].map((id) => rowOf(s, id))).toEqual(['passed', 'outOfTime', 'outOfTime']);
+    expect(result(s).safe).toEqual(['a']);
+    expect(Object.keys(result(s).pays ?? {}).sort()).toEqual(['b', 'c']);
+  });
+
+  it('the clock runs only while someone plays, not in the hand-offs', () => {
+    let s: BerryPatchState = { ...game({}, ['a', 'b']), bears: [] };
+    s = { ...s, turns: { ...s.turns, handoff: 1 } };
+    const start = s.clock;
+    s = run(s, 0.5);
+    expect(s.clock).toBe(start);
+    s = run(s, 1);
+    expect(s.clock).toBeCloseTo(start - 0.5, 1);
+  });
+
+  it('the clock is [45] × hikers at Tier I', () => {
+    expect(BP.tiers[1].clockSec).toBe(45);
+    for (const n of [1, 2, 3, 4]) {
+      const order = ['a', 'b', 'c', 'd'].slice(0, n);
+      expect(newBerryPatch({ tier: 1 }, order, 1).clock).toBe(45 * n);
+      expect(clockFor(1, n)).toBe(45 * n);
+    }
+    expect(TIERS.map((t) => BP.tiers[t].clockSec)).toEqual([45, 45, 50, 50, 55]);
+    expect(clockText(84)).toBe('1:24');
+    expect(clockText(0.2)).toBe('0:01');
+  });
+
+  it('everyone passing picks the patch', () => {
+    let s: BerryPatchState = { ...game({}, ['a', 'b']), bears: [] };
+    s = { ...s, passed: ['a'], turns: { ...s.turns, at: 1, done: { a: true } } };
+    s = { ...s, picked: { ...s.picked, b: goal(s, 'b') } };
+    s = tick(s, DT);
+    expect(s.over).toBe(true);
+    expect(s.won).toBe(true);
+    expect(result(s).safe).toEqual(['a', 'b']);
   });
 });

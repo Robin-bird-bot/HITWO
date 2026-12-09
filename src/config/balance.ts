@@ -8557,7 +8557,9 @@ export const BALANCE = {
     /**
      * Berry Patch, rebuilt (53-dec-7-fixes-games-and-dodge-weather.md, section
      * 13): hand-made hedge mazes, four bears with their own ways, tall grass
-     * to hide in and honey pots to lure the bears with.
+     * to hide in and honey pots to lure the bears with. Dec 8
+     * (57-minigame-changes.md, section 4): each hiker picks their own color,
+     * one clock for the party, and tall grass hides for real.
      */
     berryPatch: {
       /** How many of the hand-made mazes are in the draw (berryPatch/mazes.ts, the first ones). TODO(wyatt): [6]. */
@@ -8566,19 +8568,33 @@ export const BALANCE = {
       mirrorChance: 0.5,
       /**
        * By tier: the bears (the first of big, cub, grizzly, black: [1, 2, 3, 4, 4]),
-       * the basket's share of the berries, the bears' speed (a share of the
-       * hiker's) and how often a chasing bear takes a wrong turn.
-       * TODO(wyatt): bears [1, 2, 3, 4, 4]; the rest kept from Dec 5.
+       * each hiker's goal as a share of their own berries (Dec 8, 57 section
+       * 4.1), the party clock's seconds a hiker (section 4.2: times the
+       * hikers), the bears' speed (a share of the hiker's) and how often a
+       * chasing bear takes a wrong turn.
+       * TODO(wyatt): bears [1, 2, 3, 4, 4]; share [0.6, 0.7, 0.8, 0.9, 0.95];
+       * clock [45, 45, 50, 50, 55] s a hiker; the rest kept from Dec 5.
        */
       tiers: {
-        1: { bears: 1, need: 0.6, bearSpeed: 0.72, wobble: 0.29 },
-        2: { bears: 2, need: 0.7, bearSpeed: 0.76, wobble: 0.23 },
-        3: { bears: 3, need: 0.8, bearSpeed: 0.82, wobble: 0.17 },
-        4: { bears: 4, need: 0.9, bearSpeed: 0.88, wobble: 0.11 },
-        5: { bears: 4, need: 1, bearSpeed: 0.92, wobble: 0.05 },
+        1: { bears: 1, need: 0.6, clockSec: 45, bearSpeed: 0.72, wobble: 0.29 },
+        2: { bears: 2, need: 0.7, clockSec: 45, bearSpeed: 0.76, wobble: 0.23 },
+        3: { bears: 3, need: 0.8, clockSec: 50, bearSpeed: 0.82, wobble: 0.17 },
+        4: { bears: 4, need: 0.9, clockSec: 50, bearSpeed: 0.88, wobble: 0.11 },
+        5: { bears: 4, need: 0.95, clockSec: 55, bearSpeed: 0.92, wobble: 0.05 },
       } as Readonly<
-        Record<MgTier, { bears: number; need: number; bearSpeed: number; wobble: number }>
+        Record<
+          MgTier,
+          { bears: number; need: number; clockSec: number; bearSpeed: number; wobble: number }
+        >
       >,
+      /**
+       * The black bear eats a hiker's berry only if, after it, they can still
+       * reach their goal with this many left over (57 section 4.1).
+       * TODO(wyatt): [2].
+       */
+      spare: 2,
+      /** A berry's radius in the scene, drawn in its hiker's color (57 section 4.1). TODO(wyatt): [2.1]. */
+      berryR: 2.1,
       /** The hiker's speed, tiles a second. */
       speed: 5,
       /** Each bear chases this long, then wanders this long. */
@@ -8595,8 +8611,12 @@ export const BALANCE = {
       grizzlyCharge: 1.2,
       /** The black bear stops this long to eat a bunch of berries. TODO(wyatt): [1] s. */
       blackEatSec: 1,
-      /** Standing still in tall grass this long hides the hiker. TODO(wyatt): [1] s. */
-      grassSec: 1,
+      /**
+       * Standing still in tall grass this long hides the hiker, and a hidden
+       * hiker can't be caught (Dec 8, 57 section 4.3: was 1 s).
+       * TODO(wyatt): [0.5] s.
+       */
+      grassSec: 0.5,
       /** A dropped honey pot draws the bears within this many tiles; they eat it this long. TODO(wyatt): [6], [5] s. */
       lureTiles: 6,
       lureSec: 5,

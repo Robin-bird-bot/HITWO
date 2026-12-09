@@ -6,11 +6,14 @@
  * - **The cub:** aims [4] tiles ahead of where the hiker is going.
  * - **The grizzly:** guards his quarter of the patch, and charges (a little
  *   faster) when the hiker is within [5] tiles.
- * - **The black bear:** heads for the berries nearest the hiker, and stops
- *   [1] s to eat every bunch it reaches.
+ * - **The black bear:** heads for the spare berries nearest the hiker, and
+ *   stops [1] s to eat every spare bunch it reaches (Dec 8,
+ *   57-minigame-changes.md, section 4.1: a berry is spare when its hiker
+ *   has finished, or can lose it and still reach their goal with [2] over).
+ *   When none is spare, he chases like the big bear.
  *
  * All of them: [8] s of chasing, then [4] s of wandering; a hidden hiker
- * can't be seen, so they wander (the grizzly keeps guarding). A honey lure
+ * can't be seen (or caught), so they wander (the grizzly keeps guarding). A honey lure
  * within [6] tiles beats everything: they go to it and eat for [5] s.
  * Like Pac-Man's ghosts they never turn straight back, and at each tile they
  * take the way that's shortest to where they're headed (a wrong turn now and
@@ -20,6 +23,7 @@ import { BALANCE } from '../../config/balance';
 import { pick, roll } from '../../engine/rng';
 import type { RngState } from '../../engine/types';
 import type { Bear, BearMode, BerryPatchState, Dir, Lure } from './logic';
+import { isSpare, spareOwners } from './spare';
 import {
   DIRS,
   cornerOf,
@@ -41,7 +45,7 @@ export function chasing(s: BerryPatchState): boolean {
   return t % (BP.chaseSec + BP.wanderSec) < BP.chaseSec;
 }
 
-/** Hidden: standing still in tall grass for [1] s. */
+/** Hidden: standing still in tall grass for [0.5] s. */
 export const isHidden = (s: BerryPatchState): boolean =>
   s.hiker.dir === null &&
   s.still >= BP.grassSec &&
@@ -99,10 +103,13 @@ export function bearGoal(s: BerryPatchState, b: Bear): { mode: BearMode; to: num
     return { mode: 'cut', to: to === here ? h : to };
   }
   if (b.kind === 'black') {
+    const owners = spareOwners(s);
     let best = -1;
     for (const k of s.berries)
-      if (best < 0 || tileDist(m, k, h) < tileDist(m, best, h) - 1e-9) best = k;
-    return { mode: 'berries', to: best >= 0 ? best : h };
+      if (isSpare(s, k, owners) && (best < 0 || tileDist(m, k, h) < tileDist(m, best, h) - 1e-9))
+        best = k;
+    // Nothing spare: he chases like the big bear.
+    return best >= 0 ? { mode: 'berries', to: best } : { mode: 'chase', to: h };
   }
   return { mode: 'chase', to: h };
 }
@@ -175,8 +182,13 @@ export function bearStep(world: BerryPatchState, b0: Bear, dt: number, rng: RngS
       world.noms++;
       return { ...b, dir: null, k: 0, eating: 'lure', eatUntil: lure.until, mode: 'eat' };
     }
-    // The black bear stops for every bunch of berries it reaches (not on its way to a lure).
-    if (b.kind === 'black' && b.mode !== 'lure' && world.berries.delete(here)) {
+    // The black bear stops for every spare bunch of berries it reaches (not on its way to a lure).
+    if (
+      b.kind === 'black' &&
+      b.mode !== 'lure' &&
+      isSpare(world, here) &&
+      world.berries.delete(here)
+    ) {
       world.bearAte++;
       world.noms++;
       return {
