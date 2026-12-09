@@ -346,23 +346,38 @@
 
 /*
  * A pack opening over the Trading Post (55, section 14): its own things step
- * aside, and the wallet comes back for the end, when a repeat's reward flies
- * to it.
+ * aside, and the wallet comes back once the cards can be turned (a repeat's
+ * reward flies to it as it turns, 56 section 23), and for the end.
  */
 .screen[data-opening] > .head,
 .screen[data-opening] > .tabs,
 .screen[data-opening] > .hikers,
-.screen[data-opening] > .pane,
-.screen[data-opening] .exit {
+.screen[data-opening] > .pane {
   visibility: hidden;
 }
 
+.screen[data-opening] .exit {
+  display: none;
+}
+
+/*
+ * During the reveal the wallet stands in a column at the right edge, clear of
+ * the centered title and its line (a row reached into "Choose 1 New Hiker"),
+ * and right of the widest row of cards (the Mega Pack's ends at x 1378).
+ */
 .screen[data-opening] > .topRight {
   z-index: 26;
   opacity: 0;
   transition: opacity 0.35s;
 }
 
+.screen[data-opening] .wallet {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.screen[data-opening='turn'] > .topRight,
 .screen[data-opening='end'] > .topRight {
   opacity: 1;
 }

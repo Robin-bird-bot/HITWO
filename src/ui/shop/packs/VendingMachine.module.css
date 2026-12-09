@@ -213,7 +213,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 154px;
+  /* Its width (190 px, four columns) is set inline from balance.ts. */
   padding: 0;
   border: none;
   background: none;
@@ -564,7 +564,7 @@
 
 .pad {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(var(--cols, 4), 1fr);
   gap: 6px;
   margin-top: 20px;
   padding: 10px;

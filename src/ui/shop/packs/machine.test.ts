@@ -1,9 +1,10 @@
 /**
  * The vending machine and keys (55-medium-fixes-caps-and-the-shop.md,
- * sections 11, 12 and 23): each slot's item and price, picking by click,
- * keypad and arrows, a picked-type pack waiting for its type, the confirm,
- * buying through the pass store, the tray kept across a reload, and what each
- * Locked hiker takes in keys.
+ * sections 11, 12 and 23; 56-custom-black-diamond-and-shop.md, sections 22
+ * and 27): each slot's item and price (12 in 4 columns, no Choice packs),
+ * picking by click, keypad and arrows, the confirm, buying through the pass
+ * store, the tray kept across a reload, and what each Locked hiker takes in
+ * keys.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -31,6 +32,7 @@ import {
   typeChoices,
   unlockWithKeys,
 } from '../../../store/packs';
+import { BUY } from './machineWords';
 import { emptyPassList, makePass, type TrailPass } from '../../../store/passes';
 import { createPassStore } from '../../../store/passStore';
 import { costsOf } from '../../../store/shop';
@@ -65,23 +67,20 @@ const inShop = (pass: TrailPass, node: ReturnType<typeof createElement>, asking?
 const allRepeated = (): Record<string, number> =>
   Object.fromEntries(ROSTER.map((h) => [h.id, BALANCE.packs.repeats]));
 
-describe('55 §11.2: what’s in the machine', () => {
+describe('56 §22.1: what’s in the machine', () => {
   const TABLE: [string, ItemId, number | null, number | null][] = [
     ['A1', 'randomHiker', 30, null],
     ['A2', 'randomClass', 30, null],
     ['A3', 'randomFamily', 30, null],
     ['A4', 'randomDifficulty', 30, null],
-    ['A5', 'variant', 75, 6],
-    ['B1', 'choiceClass', 45, null],
-    ['B2', 'choiceFamily', 45, null],
-    ['B3', 'choiceDifficulty', 45, null],
-    ['B4', 'mega', 40, null],
-    ['B5', 'mini', 45, null],
-    ['C1', 'lucky', 45, null],
-    ['C2', 'boosterSet', 55, null],
-    ['C3', 'boosterBox', 80, 6],
-    ['C4', 'goldKey', 50, null],
-    ['C5', 'prismKey', null, 8],
+    ['B1', 'variant', 75, 6],
+    ['B2', 'mega', 40, null],
+    ['B3', 'mini', 45, null],
+    ['B4', 'lucky', 45, null],
+    ['C1', 'boosterSet', 55, null],
+    ['C2', 'boosterBox', 80, 6],
+    ['C3', 'goldKey', 50, null],
+    ['C4', 'prismKey', null, 8],
   ];
 
   it('has each slot’s item and price', () => {
@@ -94,7 +93,17 @@ describe('55 §11.2: what’s in the machine', () => {
       expect(costs.find((c) => c.kind === 'gold')?.n ?? null).toBe(gold);
       expect(costs.find((c) => c.kind === 'prism')?.n ?? null).toBe(prism);
     }
-    expect(MACHINE.flat()).toHaveLength(15);
+    expect(MACHINE.flat()).toHaveLength(12);
+    expect(MACHINE.map((row) => row.length)).toEqual([4, 4, 4]);
+  });
+
+  it('has no Choice packs any more (56 §22)', () => {
+    for (const id of ['choiceClass', 'choiceFamily', 'choiceDifficulty']) {
+      expect(id in PACKS).toBe(false);
+      expect(id in BALANCE.packs.price).toBe(false);
+      expect(MACHINE.flat()).not.toContain(id);
+    }
+    expect(Object.keys(PACKS)).toHaveLength(10);
   });
 
   it('shows every slot with its code and price tag, and the tray says PUSH', () => {
@@ -103,7 +112,16 @@ describe('55 §11.2: what’s in the machine', () => {
       expect(html).toContain(`data-slot="${code}"`);
       expect(html).toContain(`data-item="${item}"`);
     }
-    expect(html.match(/data-slot=/g)).toHaveLength(15);
+    expect(html.match(/data-slot=/g)).toHaveLength(12);
+    // Four columns of 190 px slots, 2 px apart (vending-v3.html).
+    expect(BALANCE.ui.shop.machine.slotPx).toBe(190);
+    expect(html).toMatch(/left:4px;width:190px[^"]*"[^>]*data-slot="A1"/);
+    expect(html).toMatch(/left:580px;width:190px[^"]*"[^>]*data-slot="A4"/);
+    // The keypad: A B C ◀ over 1 2 3 4.
+    const keys = [...html.matchAll(/data-pad="([^"]+)"/g)].map((m) => m[1]);
+    expect(keys).toEqual(['A', 'B', 'C', 'clear', '1', '2', '3', '4']);
+    expect(html).toContain('--cols:4');
+    expect(html).not.toContain('PICK A');
     expect(html).toContain('TRADING POST');
     expect(html).toContain('HOW IT WORKS');
     expect(html).toContain('PUSH');
@@ -116,9 +134,9 @@ describe('55 §11.2: what’s in the machine', () => {
 
   it('says what each item is on the screen', () => {
     expect(kindLine('A1', 'randomHiker')).toBe('A1 · PACK');
-    expect(kindLine('C2', 'boosterSet')).toBe('C2 · SET');
-    expect(kindLine('C3', 'boosterBox')).toBe('C3 · BOX');
-    expect(kindLine('C4', 'goldKey')).toBe('C4 · KEY');
+    expect(kindLine('C1', 'boosterSet')).toBe('C1 · SET');
+    expect(kindLine('C2', 'boosterBox')).toBe('C2 · BOX');
+    expect(kindLine('C3', 'goldKey')).toBe('C3 · KEY');
     expect(drawLine('randomHiker')).toBe('DRAW 3 · CHOOSE 1');
     expect(drawLine('mega')).toBe('DRAW 5 · CHOOSE 1');
     expect(drawLine('mini')).toBe('DRAW 2 · CHOOSE 2');
@@ -130,16 +148,7 @@ describe('55 §11.2: what’s in the machine', () => {
   it('shows a pack’s odds, the Lucky Pack’s luckier ones, a bundle’s four packs and a key’s count', () => {
     const pass = newPass({ keys: { gold: 2, prism: 0 } });
     const screen = (item: ItemId) =>
-      inShop(
-        pass,
-        createElement(MachineScreen, {
-          item,
-          code: 'X1',
-          isSoldOut: false,
-          type: null,
-          onType: () => undefined,
-        }),
-      );
+      inShop(pass, createElement(MachineScreen, { item, code: 'X1', isSoldOut: false }));
     const random = screen('randomHiker');
     expect(random).toMatch(/data-odds="legendary"[^]*?3%/);
     expect(random).not.toContain('LUCKIER');
@@ -150,6 +159,12 @@ describe('55 §11.2: what’s in the machine', () => {
     expect(box).toContain('EACH ONE IS A');
     for (const p of RANDOM_PACKS) expect(box).toContain(`data-pack-art="${p}"`);
     expect(screen('goldKey')).toContain('You have 2.');
+    // The Mega Pack is the pack for finishing hikers (56 §23.1).
+    expect(screen('mega')).toContain('Draw 5. Every repeat pays. Choose 1 new hiker.');
+    // A Random typed pack shows its odds, never a type picker.
+    const family = screen('randomFamily');
+    expect(family).toContain('data-odds');
+    expect(family).not.toContain('radiogroup');
   });
 });
 
@@ -160,8 +175,8 @@ describe('55 §11.3: picking', () => {
     expect(arrow(MACHINE, { row: 0, col: 0 }, 'ArrowRight')).toEqual({ row: 0, col: 1 });
     expect(arrow(MACHINE, { row: 0, col: 0 }, 'ArrowDown')).toEqual({ row: 1, col: 0 });
     expect(arrow(MACHINE, { row: 0, col: 0 }, 'ArrowUp')).toEqual({ row: 0, col: 0 });
-    expect(arrow(MACHINE, { row: 2, col: 4 }, 'ArrowRight')).toEqual({ row: 2, col: 4 });
-    expect(arrow(MACHINE, { row: 2, col: 4 }, 'ArrowDown')).toEqual({ row: 2, col: 4 });
+    expect(arrow(MACHINE, { row: 2, col: 3 }, 'ArrowRight')).toEqual({ row: 2, col: 3 });
+    expect(arrow(MACHINE, { row: 2, col: 3 }, 'ArrowDown')).toEqual({ row: 2, col: 3 });
     expect(arrow(MACHINE, { row: 1, col: 2 }, 'x')).toEqual({ row: 1, col: 2 });
   });
 
@@ -174,52 +189,26 @@ describe('55 §11.3: picking', () => {
     expect(press(MACHINE, press(MACHINE, at(0, 0), 'b'), '4')).toEqual(at(1, 3));
     expect(press(MACHINE, c, 'Backspace').letter).toBeNull();
     // A number alone picks in the picked row; nothing past the row or the machine.
-    expect(press(MACHINE, at(1, 0), '5')).toEqual(at(1, 4));
-    expect(press(MACHINE, at(1, 0), '6')).toEqual(at(1, 0));
+    expect(press(MACHINE, at(1, 0), '4')).toEqual(at(1, 3));
+    expect(press(MACHINE, at(1, 0), '5')).toEqual(at(1, 0));
     expect(press(MACHINE, at(1, 0), 'D')).toEqual(at(1, 0));
   });
 
-  it('keeps BUY grey for a picked-type pack until a type is picked, and for a sold-out item', () => {
-    expect(buyBlock('choiceFamily', false, null)).toBe('pickType');
-    expect(buyBlock('choiceFamily', false, 'family:leichty')).toBeNull();
-    expect(buyBlock('randomFamily', false, null)).toBeNull();
-    expect(buyBlock('mega', true, null)).toBe('soldOut');
-    expect(buyBlock('goldKey', false, null)).toBeNull();
+  it('keeps BUY grey only for a sold-out item (no type to pick any more)', () => {
+    expect(buyBlock(false)).toBeNull();
+    expect(buyBlock(true)).toBe('soldOut');
     const html = inShop(newPass(), createElement(VendingMachine));
     expect(html).not.toMatch(/disabled=""[^>]*data-machine-buy/);
-  });
-
-  it('shows a picked-type pack’s types with their faces, NEW OF and NONE YET', () => {
-    const pass = newPass();
-    const html = inShop(
-      pass,
-      createElement(MachineScreen, {
-        item: 'choiceFamily',
-        code: 'B2',
-        isSoldOut: false,
-        type: 'family:leichty',
-        onType: () => undefined,
-      }),
-    );
-    expect(html).toContain('role="radiogroup"');
-    expect(html).toContain('PICK A FAMILY');
-    expect(html).toMatch(/aria-checked="true"[^>]*data-on="true"[^>]*data-type="family:leichty"/);
-    expect(html).toContain('4 NEW OF 4');
-    // Holiday hikers are all still coming: greyed, NONE YET.
-    expect(html).toMatch(/disabled=""[^>]*data-type="family:holiday"/);
-    expect(html).toContain('NONE YET');
-    // Picking a type shows no odds yet: the screen is for the picker.
-    expect(html).not.toContain('data-odds');
+    expect(html).toContain(`>${BUY}<`);
   });
 });
 
 describe('55 §10.4 and §11.3: the confirm', () => {
-  it('names the thing, with the type for a picked-type pack', () => {
+  it('names the thing', () => {
     expect(thingName('randomHiker')).toBe('a Random Hiker pack');
+    expect(thingName('randomFamily')).toBe('a Random Family pack');
     expect(thingName('variant')).toBe('a Variant Pack');
     expect(thingName('mega')).toBe('a Mega Pack');
-    expect(thingName('choiceFamily', 'family:leichty')).toBe('a Choice Family pack (Leichty)');
-    expect(thingName('choiceClass', 'class:hardy')).toBe('a Choice Class pack (Hardy)');
     expect(thingName('boosterSet')).toBe('a Booster Set');
     expect(thingName('boosterBox')).toBe('a Booster Box');
     expect(thingName('goldKey')).toBe('a Golden Key');
@@ -259,13 +248,7 @@ describe('55 §10.4 and §11.3: the confirm', () => {
     };
     const html = inShop(
       newPass(),
-      createElement(MachineScreen, {
-        item: 'goldKey',
-        code: 'C4',
-        isSoldOut: false,
-        type: null,
-        onType: () => undefined,
-      }),
+      createElement(MachineScreen, { item: 'goldKey', code: 'C3', isSoldOut: false }),
       asking,
     );
     expect(html).toMatch(/data-machine-screen[^]*data-buy-confirm/);
@@ -288,11 +271,9 @@ describe('55 §11.3: buying', () => {
 
   it('spends the right caps and puts the pack in the tray', () => {
     const { s, id, pass } = store();
-    expect(
-      s.spend(id, { kind: 'gold', n: 45 }, (p) => addUnopened(p, 'choiceFamily', 'family:leichty')),
-    ).toBe(true);
+    expect(s.spend(id, { kind: 'gold', n: 45 }, (p) => addUnopened(p, 'lucky'))).toBe(true);
     expect(pass().caps).toEqual({ gold: 55, prism: 5 });
-    expect(pass().unopened).toEqual([{ pack: 'choiceFamily', type: 'family:leichty' }]);
+    expect(pass().unopened).toEqual([{ pack: 'lucky' }]);
   });
 
   it('refuses without enough, and nothing changes', () => {
@@ -340,7 +321,7 @@ describe('55 §11.2 and §13.4: sold out', () => {
     const done = newPass({ repeats: allRepeated() });
     for (const item of MACHINE.flat()) expect(soldOut(done, item)).toBe(!keyOf(item));
     const html = inShop(done, createElement(VendingMachine));
-    expect(html.match(/data-sold-out="true"/g)).toHaveLength(13);
+    expect(html.match(/data-sold-out="true"/g)).toHaveLength(10);
     expect(html).toContain('SOLD OUT');
   });
 
@@ -368,11 +349,11 @@ describe('55 §11.2 and §13.4: sold out', () => {
     expect(holiday.total).toBe(0);
     expect(holiday.offered).toBe(false);
     // Leave two Leichtys in the pool: the pack draws those two.
-    const leichtys = poolFor(pass, 'choiceFamily', 'family:leichty').map((h) => h.id);
+    const leichtys = poolFor(pass, 'randomFamily', 'family:leichty').map((h) => h.id);
     const used = Object.fromEntries(leichtys.slice(2).map((id) => [id, BALANCE.packs.repeats]));
     const small = newPass({ repeats: used });
-    expect(holdsAll(small, 'choiceFamily', 'family:leichty')).toBe(2);
-    expect(holdsAll(pass, 'choiceFamily', 'family:leichty')).toBeNull();
+    expect(holdsAll(small, 'randomFamily', 'family:leichty')).toBe(2);
+    expect(holdsAll(pass, 'randomFamily', 'family:leichty')).toBeNull();
   });
 
   it('counts a type’s new hikers apart from the ones the pass has', () => {
@@ -481,5 +462,14 @@ describe('55 §11.4–11.5: the pack art', () => {
     expect(html).not.toContain('data-stand-in');
     expect(html).toContain('GOLDEN KEY');
     expect(html).toContain('PRISMATIC KEY');
+  });
+
+  it('keeps every pack’s art in public/, and the Choice packs’ pictures are gone (56 §22.1)', () => {
+    const files = Object.keys(import.meta.glob('/public/assets/shop/packs/art/*.png')).map((f) =>
+      f.replace('/public/assets/shop/packs/art/', ''),
+    );
+    for (const p of Object.values(PACKS)) expect(files).toContain(`${p.art}.png`);
+    for (const gone of ['class.png', 'family.png', 'difficulty.png'])
+      expect(files).not.toContain(gone);
   });
 });

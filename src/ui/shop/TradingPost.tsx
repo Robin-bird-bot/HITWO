@@ -45,6 +45,7 @@ import { PacksPane } from './packs/PacksPane';
 import { ShopContext, type Purchase, type ShopApi, type WalletChip } from './shopContext';
 import {
   capsEarnedLine,
+  choicePacksLine,
   completeLine,
   hikersOf,
   NOTICE_OK,
@@ -95,7 +96,8 @@ interface Flight {
 }
 
 /** A notice's words. */
-const noticeLine = (n: PassNotice): string => ringRefundLine(n.gold, n.prism);
+const noticeLine = (n: PassNotice): string =>
+  n.kind === 'rings' ? ringRefundLine(n.gold, n.prism) : choicePacksLine(n.gold);
 
 export function TradingPost({
   pass,

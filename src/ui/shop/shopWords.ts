@@ -65,6 +65,13 @@ export function ringRefundLine(gold: number, prism: number): string {
   return `Token rings are gone, so their caps are back in your wallet: ${parts.join(' and ')}.`;
 }
 
+/**
+ * Said once, on the Trading Post's next visit, when the pass's unopened
+ * Choice packs were paid back (56-game-text.md, "The vending machine").
+ */
+export const choicePacksLine = (gold: number): string =>
+  `Choice packs are gone, so your unopened ones were paid back: +${gold} golden caps.`;
+
 /** The notice's button. */
 export const NOTICE_OK = 'OK';
 

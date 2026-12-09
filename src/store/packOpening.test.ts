@@ -1,6 +1,8 @@
 /**
  * Opening hiker packs (55-medium-fixes-caps-and-the-shop.md, sections 13,
- * 14 and 23's Packs list), with a fixed seed.
+ * 14 and 23's Packs list; 56-custom-black-diamond-and-shop.md, sections 22,
+ * 23 and 27: no Choice packs, and repeats paying as they turn), with a fixed
+ * seed.
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../config/balance';
@@ -10,9 +12,12 @@ import { nextFloat, seedRng } from '../engine/rng';
 import {
   bestRarity,
   cardOf,
+  collectRepeat,
   drawHikers,
+  drawnCards,
   drawPack,
   keepHikers,
+  newCards,
   openBundle,
   pickBundle,
   pickByRarity,
@@ -120,7 +125,7 @@ describe('55 §13.2: odds', () => {
 
 describe('55 §13.3: the rules', () => {
   it('every card in a typed pack shares the type', () => {
-    for (const pack of PACK_IDS.filter((p) => PACKS[p].type && !PACKS[p].choice)) {
+    for (const pack of PACK_IDS.filter((p) => PACKS[p].type)) {
       for (const seed of SEEDS) {
         const draw = drawPack(newPass(), pack, undefined, seeded(seed))!;
         const type = packType(draw.type)!;
@@ -130,10 +135,10 @@ describe('55 §13.3: the rules', () => {
     }
   });
 
-  it('a Choice pack draws from the type picked when it was bought', () => {
+  it('a typed pack given its type (a retired Choice pack’s saved one) draws from it', () => {
     const offered = typeChoices(newPass(), 'class').find((c) => c.offered && c.total >= 3)!;
     for (const seed of SEEDS.slice(0, 20)) {
-      const draw = drawPack(newPass(), 'choiceClass', offered.type.id, seeded(seed))!;
+      const draw = drawPack(newPass(), 'randomClass', offered.type.id, seeded(seed))!;
       expect(draw.type).toBe(offered.type.id);
       expect(draw.cards.every((id) => offered.type.has(pool.find((h) => h.id === id)!))).toBe(true);
     }
@@ -178,7 +183,7 @@ describe('55 §13.3: the rules', () => {
     const members = pool.filter((h) => big.type.has(h)).map((h) => h.id);
     const cut = complete(pass, members.slice(2));
     for (const seed of SEEDS.slice(0, 10)) {
-      const draw = drawPack(cut, 'choiceFamily', big.type.id, seeded(seed))!;
+      const draw = drawPack(cut, 'randomFamily', big.type.id, seeded(seed))!;
       expect([...draw.cards].sort()).toEqual(members.slice(0, 2).sort());
     }
   });
@@ -186,7 +191,7 @@ describe('55 §13.3: the rules', () => {
   it('no hiker twice in a pack', () => {
     for (const pack of PACK_IDS.filter((p) => PACKS[p].draws > 0))
       for (const seed of SEEDS) {
-        const draw = drawPack(newPass(), pack, typeFor(pack), seeded(seed));
+        const draw = drawPack(newPass(), pack, undefined, seeded(seed));
         if (!draw) continue;
         expect(new Set(draw.cards).size).toBe(draw.cards.length);
         expect(draw.cards.length).toBeLessThanOrEqual(PACKS[pack].draws);
@@ -260,14 +265,6 @@ describe('55 §13.3: the rules', () => {
   });
 });
 
-/** A Choice pack's type for these tests: the first offered one. */
-const typeFor = (pack: PackId): string | undefined => {
-  const kind = PACKS[pack].type;
-  return kind && PACKS[pack].choice
-    ? typeChoices(newPass(), kind).find((c) => c.offered)?.type.id
-    : undefined;
-};
-
 describe('55 §13.1: bundles', () => {
   it('open into 2 or 3 of the four Random packs', () => {
     for (const seed of SEEDS) {
@@ -296,35 +293,41 @@ describe('55 §13.1: bundles', () => {
   });
 });
 
-describe('55 §13.4: repeats', () => {
+describe('55 §13.4 and 56 §23: repeats pay as they turn', () => {
+  /** A pass with a ripped pack (Random Hiker unless named) holding these hikers. */
+  const rippedWith = (pass: TrailPass, ids: string[], pack: PackId = 'randomHiker'): TrailPass => ({
+    ...pass,
+    unopened: [{ pack, draw: { cards: ids } }],
+  });
   /** A pass with a ripped Random Hiker pack holding `id` (and two others). */
-  const ripped = (pass: TrailPass, id: string): TrailPass => {
-    const others = pool
-      .filter((h) => h.id !== id)
-      .slice(0, 2)
-      .map((h) => h.id);
-    return { ...pass, unopened: [{ pack: 'randomHiker', draw: { cards: [id, ...others] } }] };
-  };
+  const ripped = (pass: TrailPass, id: string): TrailPass =>
+    rippedWith(pass, [
+      id,
+      ...pool
+        .filter((h) => h.id !== id)
+        .slice(0, 2)
+        .map((h) => h.id),
+    ]);
 
-  it('a chosen repeat counts once and pays its step’s reward (each rarity, each step)', () => {
+  it('turning a repeat counts it and pays its step’s reward at once (each rarity, each step)', () => {
     for (const rarity of RARITIES) {
       const hiker = ofRarity(rarity)[0];
       if (!hiker) continue;
       for (let step = 1; step <= 3; step++) {
-        const pass = owning(newPass({ repeats: step > 1 ? { [hiker.id]: step - 1 } : {} }), [
+        const before = owning(newPass({ repeats: step > 1 ? { [hiker.id]: step - 1 } : {} }), [
           hiker.id,
         ]);
-        const before = pass;
-        const out = keepHikers(ripped(pass, hiker.id), 0, [hiker.id])!;
+        const out = collectRepeat(ripped(before, hiker.id), 0, hiker.id)!;
         const r = rewardFor(rarity, step);
         expect(out.pass.repeats[hiker.id]).toBe(step);
         expect(out.pass.caps.gold - before.caps.gold).toBe(r.gold ?? 0);
         expect(out.pass.caps.prism - before.caps.prism).toBe(r.prism ?? 0);
         expect(out.pass.keys.gold - before.keys.gold).toBe(r.keys ?? 0);
         expect(out.pass.capsEarned.gold - before.capsEarned.gold).toBe(r.gold ?? 0);
-        expect(out.kept[0]).toMatchObject({ step, last: step === 3 });
-        expect(out.pass.packsOpened).toBe(before.packsOpened + 1);
-        expect(out.pass.unopened).toEqual([]);
+        expect(out.card).toMatchObject({ step, reward: r, last: step === 3 });
+        expect(out.pass.unopened[0]?.draw?.counted).toEqual([hiker.id]);
+        // The pack is still open: turning isn't keeping.
+        expect(out.pass.packsOpened).toBe(before.packsOpened);
       }
     }
   });
@@ -337,13 +340,105 @@ describe('55 §13.4: repeats', () => {
     expect(rewardFor('legendary', 3)).toEqual({ keys: 2, prism: 1 });
   });
 
-  it('a repeat drawn but not chosen doesn’t count', () => {
+  it('turning it again (closing and reopening the pack) doesn’t pay again', () => {
+    const id = ofRarity('common')[0]!.id;
+    const pass = ripped(owning(newPass(), [id]), id);
+    const once = collectRepeat(pass, 0, id)!;
+    expect(collectRepeat(once.pass, 0, id)).toBeNull();
+    // Closed and reloaded: the draw keeps what was paid, and ripping gives it back.
+    const back = normalizePass(JSON.parse(JSON.stringify(once.pass)))!;
+    expect(back.unopened[0]?.draw?.counted).toEqual([id]);
+    expect(collectRepeat(back, 0, id)).toBeNull();
+    const again = ripPack(back, 0, seeded(3))!;
+    if (!('draw' in again)) throw new Error('no draw');
+    expect(again.pass).toBe(back);
+    // It comes back turned and paid, showing the step it paid.
+    const [card] = drawnCards(back, again.draw);
+    expect(card).toMatchObject({ id, have: true, step: 1, counted: 0, paid: true });
+    expect(drawnCards(back, again.draw)[1]?.paid).toBeUndefined();
+    expect(back.caps.gold - pass.caps.gold).toBe(rewardFor('common', 1).gold);
+  });
+
+  it('two ripped packs with the same repeat each show the step they paid', () => {
+    const id = ofRarity('common')[0]!.id;
+    const others = pool.filter((h) => h.id !== id).map((h) => h.id);
+    const base = owning(newPass(), [id]);
+    const pass: TrailPass = {
+      ...base,
+      unopened: [
+        { pack: 'randomHiker', draw: { cards: [id, others[0]!, others[1]!] } },
+        { pack: 'randomHiker', draw: { cards: [id, others[2]!, others[3]!] } },
+      ],
+    };
+    const a = collectRepeat(pass, 0, id)!;
+    const b = collectRepeat(a.pass, 1, id)!;
+    expect(b.pass.repeats[id]).toBe(2);
+    const back = normalizePass(JSON.parse(JSON.stringify(b.pass)))!;
+    const [inA] = drawnCards(back, back.unopened[0]!.draw!);
+    const [inB] = drawnCards(back, back.unopened[1]!.draw!);
+    expect(inA).toMatchObject({ step: 1, counted: 0, paid: true, last: false });
+    expect(inB).toMatchObject({ step: 2, counted: 1, paid: true });
+  });
+
+  it('pays nothing for a new hiker, or a hiker not in the pack', () => {
     const [a, b] = pool;
-    const pass = owning(newPass({ repeats: { [a!.id]: 1 } }), [a!.id]);
-    const out = keepHikers(ripped(pass, a!.id), 0, [b!.id])!;
-    expect(out.pass.repeats[a!.id]).toBe(1);
-    expect(hasHiker(out.pass, b!.id)).toBe(true);
+    const pass = ripped(newPass(), a!.id);
+    expect(collectRepeat(pass, 0, a!.id)).toBeNull();
+    const stranger = pool.find((h) => !pass.unopened[0]!.draw!.cards.includes(h.id))!;
+    expect(collectRepeat(owning(pass, [stranger.id]), 0, stranger.id)).toBeNull();
+    expect(collectRepeat(pass, 3, b!.id)).toBeNull();
+  });
+
+  it('a pack of 3 repeats ends with COLLECT and pays all three', () => {
+    const three = pool.slice(0, 3).map((h) => h.id);
+    const start = rippedWith(owning(newPass(), three), three);
+    let p = start;
+    for (const id of three) p = collectRepeat(p, 0, id)!.pass;
+    const paid = three.reduce((n, id) => n + (rewardFor(rarityOf(id), 1).gold ?? 0), 0);
+    const keys = three.reduce((n, id) => n + (rewardFor(rarityOf(id), 1).keys ?? 0), 0);
+    expect(p.caps.gold - start.caps.gold).toBe(paid);
+    expect(p.keys.gold - start.keys.gold).toBe(keys);
+    for (const id of three) expect(p.repeats[id]).toBe(1);
+    // COLLECT (its words are in opening.test.ts): no hiker to choose; the pack goes, and keeping pays nothing more.
+    const out = keepHikers(p, 0, [])!;
+    expect(out.kept).toEqual([]);
+    expect(out.pass.unopened).toEqual([]);
+    expect(out.pass.packsOpened).toBe(start.packsOpened + 1);
+    expect(out.pass.caps).toEqual(p.caps);
+    expect(out.pass.repeats).toEqual(p.repeats);
+  });
+
+  it('a repeat can’t be chosen, and keepHikers doesn’t pay repeats', () => {
+    const [a, b] = pool;
+    const pass = rippedWith(owning(newPass({ repeats: { [a!.id]: 1 } }), [a!.id]), [a!.id, b!.id]);
+    expect(newCards(pass, pass.unopened[0]!.draw!)).toEqual([b!.id]);
+    expect(keepHikers(pass, 0, [a!.id])).toBeNull();
+    expect(keepHikers(pass, 0, [])).toBeNull();
+    const out = keepHikers(pass, 0, [a!.id, b!.id])!;
     expect(out.kept.map((c) => c.id)).toEqual([b!.id]);
+    expect(out.pass.repeats[a!.id]).toBe(1);
+    expect(out.pass.caps).toEqual(pass.caps);
+    expect(out.pass.keys).toEqual(pass.keys);
+    expect(hasHiker(out.pass, b!.id)).toBe(true);
+  });
+
+  it('a repeat at 2 of 3 turns to 3 of 3, pays the last reward and leaves the pool', () => {
+    const hiker = ofRarity('epic')[0]!;
+    const pass = ripped(owning(newPass({ repeats: { [hiker.id]: 2 } }), [hiker.id]), hiker.id);
+    expect(packPool(pass).some((h) => h.id === hiker.id)).toBe(true);
+    const out = collectRepeat(pass, 0, hiker.id)!;
+    const r = rewardFor('epic', 3);
+    expect(out.card).toMatchObject({ counted: 2, step: 3, last: true, reward: r });
+    expect(out.pass.repeats[hiker.id]).toBe(3);
+    expect(out.pass.keys.gold - pass.keys.gold).toBe(r.keys ?? 0);
+    expect(out.pass.caps.prism - pass.caps.prism).toBe(r.prism ?? 0);
+    expect(packPool(out.pass).some((h) => h.id === hiker.id)).toBe(false);
+    // Shown again (reopened), it's the last repeat, paid.
+    expect(drawnCards(out.pass, out.pass.unopened[0]!.draw!)[0]).toMatchObject({
+      step: 3,
+      last: true,
+      paid: true,
+    });
   });
 
   it('a new hiker is unlocked, once', () => {
@@ -354,26 +449,75 @@ describe('55 §13.4: repeats', () => {
     expect(out.pass.caps).toEqual(newPass().caps);
   });
 
-  it('the Mini Pack keeps both, and its repeat counts and pays', () => {
-    const [a, b] = pool;
-    const pass = owning(newPass(), [a!.id]);
-    const withMini: TrailPass = {
-      ...pass,
-      unopened: [{ pack: 'mini', draw: { cards: [a!.id, b!.id] } }],
-    };
-    const out = keepHikers(withMini, 0, [])!;
-    expect(out.kept.map((c) => c.id)).toEqual([a!.id, b!.id]);
+  it('the Mini Pack keeps every new one; its repeat paid as it turned, and two repeats are DONE', () => {
+    const [a, b, c] = pool;
+    const pass = rippedWith(owning(newPass(), [a!.id]), [a!.id, b!.id], 'mini');
+    const turned = collectRepeat(pass, 0, a!.id)!.pass;
+    const out = keepHikers(turned, 0, [])!;
+    expect(out.kept.map((k) => k.id)).toEqual([b!.id]);
     expect(out.pass.repeats[a!.id]).toBe(1);
+    expect(out.pass.caps).toEqual(turned.caps);
     expect(hasHiker(out.pass, b!.id)).toBe(true);
+    // Two repeats: nothing to keep (DONE).
+    const two = rippedWith(owning(newPass(), [a!.id, c!.id]), [a!.id, c!.id], 'mini');
+    const done = keepHikers(two, 0, [])!;
+    expect(done.kept).toEqual([]);
+    expect(done.pass.unopened).toEqual([]);
   });
 
-  it('cards say what choosing them does', () => {
+  it('cards say what turning them does', () => {
     const id = pool[0]!.id;
     expect(cardOf(newPass(), id)).toMatchObject({ have: false, step: 0, last: false });
     const two = owning(newPass({ repeats: { [id]: 2 } }), [id]);
     expect(cardOf(two, id)).toMatchObject({ have: true, counted: 2, step: 3, last: true });
     const done = complete(newPass(), [id]);
     expect(cardOf(done, id)).toMatchObject({ have: true, step: 0, reward: null });
+  });
+});
+
+describe('56 §22.2: Choice packs a pass already has', () => {
+  const withTray = (unopened: unknown[]): unknown => ({
+    ...JSON.parse(JSON.stringify(newPass())),
+    unopened,
+  });
+
+  it('pays back an unopened Choice Class [45] golden caps, once, with a note', () => {
+    const before = newPass();
+    const back = normalizePass(
+      withTray([{ pack: 'choiceClass', type: 'class:hardy' }, { pack: 'mega' }]),
+    )!;
+    expect(BALANCE.packs.choiceRefund).toBe(45);
+    expect(back.caps.gold - before.caps.gold).toBe(45);
+    expect(back.unopened).toEqual([{ pack: 'mega' }]);
+    expect(back.notices).toEqual([{ kind: 'choicePacks', gold: 45 }]);
+    // Read again (a reload): nothing more, and the note waits until it's shown.
+    const again = normalizePass(JSON.parse(JSON.stringify(back)))!;
+    expect(again.caps).toEqual(back.caps);
+    expect(again.notices).toEqual(back.notices);
+    // Two of them: 90.
+    const two = normalizePass(withTray([{ pack: 'choiceFamily' }, { pack: 'choiceDifficulty' }]))!;
+    expect(two.caps.gold - before.caps.gold).toBe(90);
+    expect(two.notices).toEqual([{ kind: 'choicePacks', gold: 90 }]);
+  });
+
+  it('keeps a ripped one, its cards and type drawn, and it can still be finished', () => {
+    const cls = typeChoices(newPass(), 'class').find((c) => c.offered && c.total >= 3)!;
+    const cards = pool
+      .filter((h) => cls.type.has(h))
+      .slice(0, 3)
+      .map((h) => h.id);
+    const back = normalizePass(
+      withTray([{ pack: 'choiceClass', type: cls.type.id, draw: { type: cls.type.id, cards } }]),
+    )!;
+    expect(back.caps).toEqual(newPass().caps);
+    expect(back.notices).toBeUndefined();
+    expect(back.unopened).toEqual([{ pack: 'randomClass', draw: { type: cls.type.id, cards } }]);
+    const r = ripPack(back, 0, seeded(4))!;
+    if (!('draw' in r)) throw new Error('no draw');
+    expect(r.draw.cards).toEqual(cards);
+    const out = keepHikers(r.pass, 0, [cards[1]!])!;
+    expect(hasHiker(out.pass, cards[1]!)).toBe(true);
+    expect(out.pass.unopened).toEqual([]);
   });
 });
 

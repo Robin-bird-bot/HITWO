@@ -13,7 +13,10 @@
  * 3. **The climax:** the core flares, the shake peaks, the sparkle (Rare and
  *    up), Epic's wash or Legendary's flash; the cards fly up out of the pack
  *    [0.14] s apart, the camera rises to them, and the pack sinks away.
- * 4. **The cards** bob until turned (a flip, chimes, sparks) and chosen.
+ * 4. **The cards** bob until turned (a flip, chimes, sparks) and chosen. A
+ *    repeat pays as it turns (`turned`, 56-custom-black-diamond-and-shop.md,
+ *    section 23); one paid before the pack was closed comes back already
+ *    turned.
  * 5. **Taking:** the kept cards come to the middle, bigger; the rest fall.
  *
  * Under reduced motion nothing bobs, flies or tears: the cards fade in face
@@ -101,9 +104,10 @@ export interface CardEls {
   glow: HTMLElement | null;
 }
 
-/** What the rip drew: each card's rarity, in its place. */
+/** What the rip drew: each card's rarity, in its place, and which are already turned (paid repeats). */
 export interface RipInfo {
   rarities: Rarity[];
+  turned?: readonly boolean[];
 }
 
 export interface SceneHooks {
@@ -112,6 +116,8 @@ export interface SceneHooks {
   phase(p: ScenePhase): void;
   /** A card's elements, once React has drawn them. */
   card(i: number): CardEls | null;
+  /** A card turned over (a click or REVEAL ALL): a repeat pays now (56, section 23). */
+  turned?(i: number): void;
 }
 
 interface Card {
@@ -122,6 +128,8 @@ interface Card {
   spin: number;
   wobble: number;
   flipT: number | null;
+  /** Turned before the pack was closed: it comes back face up. */
+  pre?: true;
   pos: { x: number; y: number };
   from?: { x: number; y: number };
   to?: { x: number; y: number; s: number };
@@ -299,16 +307,19 @@ export class Scene {
     }
     const now = clock();
     this.best = info.rarities.reduce<Rarity>((m, r) => (rank(r) > rank(m) ? r : m), 'common');
-    this.cards = info.rarities.map((rarity) => ({
+    this.cards = info.rarities.map((rarity, i) => ({
       rarity,
       L: { x: 0, y: 0, w: 0, h: 0 },
       start: { x: 0, y: 0 },
       launch: 0,
       spin: 0,
       wobble: Math.random() * Math.PI * 2,
-      flipT: null,
+      // A card turned before comes back face up (turned long ago).
+      flipT: info.turned?.[i] ? now - 60 : null,
+      ...(info.turned?.[i] ? { pre: true as const } : {}),
       pos: { x: 0, y: 0 },
     }));
+    this.turned = this.cards.filter((c) => c.pre).length;
     this.ripAt = now;
     const { line, dot, prog } = this.els;
     line.style.opacity = '0';
@@ -391,6 +402,7 @@ export class Scene {
     setTimeout(() => {
       if (els) els.box.dataset.done = '';
     }, 260);
+    this.hooks.turned?.(i);
     this.turned++;
     if (this.turned === this.cards.length)
       setTimeout(() => {
@@ -553,6 +565,10 @@ export class Scene {
         home = false;
         return;
       }
+      if (c.pre && els.box.dataset.done === undefined) {
+        els.box.dataset.done = '';
+        els.box.dataset.turned = '';
+      }
       const k = (T - c.launch) / O.flySec;
       let x = c.L.x;
       let y = c.L.y;
@@ -622,8 +638,14 @@ export class Scene {
         els.glow.style.opacity = String((g.a + pulse) * seen * arrive);
       }
     });
-    if (this.phase === 'fly' && home && (this.reduced || T - this.camAt > 1.2))
+    if (this.phase === 'fly' && home && (this.reduced || T - this.camAt > 1.2)) {
       this.setPhase('turn');
+      // Every card came back turned: straight on to choosing.
+      if (this.turned === this.cards.length)
+        setTimeout(() => {
+          if (!this.stopped) this.setPhase('choose');
+        }, 700);
+    }
     if (this.phase === 'take' && !this.burstDone && T - this.takeAt > 0.65) {
       this.burstDone = true;
       if (!this.reduced)

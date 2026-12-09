@@ -11,6 +11,10 @@
  *   families counts in both.
  * - **Difficulty:** the four bands of the hidden 1–10 rating.
  * - **Variants:** every variant, Holiday hikers included (the Variant Pack).
+ *
+ * The Choice packs (a type picked before buying) are gone
+ * (56-custom-black-diamond-and-shop.md, section 22): a typed pack's type is
+ * always a surprise.
  */
 import type { ClassId } from '../engine/types';
 import { CLASS_NAMES } from './classes';
@@ -24,9 +28,6 @@ export type PackId =
   | 'randomClass'
   | 'randomFamily'
   | 'randomDifficulty'
-  | 'choiceClass'
-  | 'choiceFamily'
-  | 'choiceDifficulty'
   | 'variant'
   | 'mega'
   | 'mini'
@@ -56,10 +57,8 @@ export interface PackDef {
   draws: number;
   /** You keep every card (the Mini Pack), not 1. */
   keepAll?: true;
-  /** Its cards share a type of this kind... */
+  /** Its cards share a type of this kind, picked at random when it's ripped. */
   type?: TypeKind;
-  /** ...which you pick before buying (else it's picked at random). */
-  choice?: true;
   /** Only variants. */
   variants?: true;
   /** Only hikers the pass doesn't have, with luckier odds. */
@@ -108,36 +107,6 @@ export const PACKS: Readonly<Record<PackId, PackDef>> = {
     type: 'difficulty',
     art: 'random-difficulty',
     foil: 'random-difficulty',
-    color: '#F2A03C',
-  },
-  choiceClass: {
-    id: 'choiceClass',
-    name: 'Choice Class',
-    draws: 3,
-    type: 'class',
-    choice: true,
-    art: 'class',
-    foil: 'class',
-    color: '#4A7FE0',
-  },
-  choiceFamily: {
-    id: 'choiceFamily',
-    name: 'Choice Family',
-    draws: 3,
-    type: 'family',
-    choice: true,
-    art: 'family',
-    foil: 'family',
-    color: '#E0508A',
-  },
-  choiceDifficulty: {
-    id: 'choiceDifficulty',
-    name: 'Choice Difficulty',
-    draws: 3,
-    type: 'difficulty',
-    choice: true,
-    art: 'difficulty',
-    foil: 'difficulty',
     color: '#F2A03C',
   },
   variant: {
@@ -214,12 +183,27 @@ export const itemName = (item: ItemId): string => {
   return key ? KEY_NAMES[key] : PACKS[item as PackId].name;
 };
 
-/** The machine's slots, row by row: A, B, C, each 1 to 5 (11.2). */
+/**
+ * The machine's slots, row by row: A, B, C, each 1 to 4
+ * (56-custom-black-diamond-and-shop.md, section 22.1: the Choice packs are
+ * gone).
+ */
 export const MACHINE: readonly (readonly ItemId[])[] = [
-  ['randomHiker', 'randomClass', 'randomFamily', 'randomDifficulty', 'variant'],
-  ['choiceClass', 'choiceFamily', 'choiceDifficulty', 'mega', 'mini'],
-  ['lucky', 'boosterSet', 'boosterBox', 'goldKey', 'prismKey'],
+  ['randomHiker', 'randomClass', 'randomFamily', 'randomDifficulty'],
+  ['variant', 'mega', 'mini', 'lucky'],
+  ['boosterSet', 'boosterBox', 'goldKey', 'prismKey'],
 ];
+
+/**
+ * The Choice packs a pass may still have (56, section 22.2): unopened ones
+ * are paid back; a ripped one finishes as its Random pack (its cards and
+ * type are already drawn).
+ */
+export const RETIRED_CHOICE_PACKS: Readonly<Record<string, PackId>> = {
+  choiceClass: 'randomClass',
+  choiceFamily: 'randomFamily',
+  choiceDifficulty: 'randomDifficulty',
+};
 
 export const ROW_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
 

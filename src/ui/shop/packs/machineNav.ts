@@ -4,7 +4,7 @@
  * letter, then its number; ◀ clears the letter), or with the arrow keys.
  * And whether BUY can go yet.
  */
-import { PACKS, ROW_LETTERS, keyOf, type ItemId, type PackId } from '../../../content/packs';
+import { ROW_LETTERS, type ItemId } from '../../../content/packs';
 
 export interface Spot {
   row: number;
@@ -58,13 +58,5 @@ export function press(grid: Grid, pad: Keypad, key: string): Keypad {
   return pad;
 }
 
-/** Why BUY can't go yet: sold out, or a Choice pack without its type picked. Null when it can. */
-export function buyBlock(
-  item: ItemId,
-  isSoldOut: boolean,
-  type: string | null,
-): 'soldOut' | 'pickType' | null {
-  if (isSoldOut) return 'soldOut';
-  if (!keyOf(item) && PACKS[item as PackId].choice && !type) return 'pickType';
-  return null;
-}
+/** Why BUY can't go yet: sold out. Null when it can (the Choice packs and their pick are gone, 56 §22). */
+export const buyBlock = (isSoldOut: boolean): 'soldOut' | null => (isSoldOut ? 'soldOut' : null);

@@ -286,7 +286,10 @@ describe('55 §21: the pass’s version 2', () => {
       },
       unopened: [
         { pack: 'randomHiker' },
-        { pack: 'choiceFamily', type: 'family:leichty' },
+        {
+          pack: 'randomFamily',
+          draw: { type: 'family:leichty', cards: ['mom'], counted: ['mom'] },
+        },
         { pack: 'boosterBox', inside: ['randomClass', 'randomClass', 'randomFamily'] },
       ],
       repeats: { mom: 2, finn: 1 },

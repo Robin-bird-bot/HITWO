@@ -2,29 +2,50 @@
  * Opening a pack (55-medium-fixes-caps-and-the-shop.md, sections 14 and 23):
  * the words, the rays' color turning from the pack's to the rarity's, where the
  * cards float, the face-down card, a pack waiting to be ripped and a Booster
- * Box's own view (its packs, the ones opened and who was kept).
+ * Box's own view (its packs, the ones opened and who was kept). And 56
+ * (sections 22, 23 and 27): choosing among the new hikers, COLLECT and DONE,
+ * a repeat's face once it has paid, and the Choice packs' note.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../config/balance';
+import { rarityOf } from '../../../content/hikerLocks';
 import { PACK_TYPES, PACKS, RARITY_COLORS } from '../../../content/packs';
-import { emptyPassList, makePass, type TrailPass, type UnopenedPack } from '../../../store/passes';
+import { packPool } from '../../../store/packs';
+import { cardOf, collectRepeat, rewardFor } from '../../../store/packOpening';
+import {
+  emptyPassList,
+  makePass,
+  normalizePass,
+  type TrailPass,
+  type UnopenedPack,
+} from '../../../store/passes';
+import { choicePacksLine } from '../shopWords';
 import { ShopContext } from '../shopContext';
+import { TradingPost } from '../TradingPost';
 import { shopApiFor } from '../test/shopApi';
 import { CardBack } from './CardBack';
 import {
   BACK_TO_SHOP,
   bundleLine,
+  completeLine,
+  FOOT,
+  hikerName,
   LEAVE,
   OPEN,
   OPENED,
   packLine,
+  revealWords,
   RIP_LINE,
+  TURN_LINE,
   typeBanner,
   youKept,
 } from './openingWords';
 import { PackOpening } from './PackOpening';
+import openingCss from './PackOpening.module.css?raw';
+import { RepeatFace } from './PackRip';
+import shopCss from '../TradingPost.module.css?raw';
 import { hexRgb, rarityRgb, rayColor, rayMix, sizeOf } from './rays';
 import { CAM_END, cardLayout, STAGE } from './scene';
 
@@ -77,6 +98,119 @@ describe('the opening words', () => {
     const cls = PACK_TYPES.class[0]!;
     expect(packLine('randomClass', cls.id)).toBe(`RANDOM CLASS · ${cls.banner}`);
     expect(packLine('mega', undefined)).toBe('MEGA PACK');
+  });
+});
+
+describe('56 §23.1: choosing among the new hikers', () => {
+  const words = (o: Partial<Parameters<typeof revealWords>[0]>) =>
+    revealWords({ phase: 'choose', mini: false, fresh: 1, chosen: null, ...o });
+
+  it('says to turn them over, that repeats pay as they turn, then to choose a new hiker', () => {
+    expect(words({ phase: 'turn' })).toEqual({
+      title: 'Choose 1 New Hiker',
+      sub: 'TURN THEM OVER · REPEATS PAY AS THEY TURN · THEN CHOOSE 1 NEW HIKER',
+      button: null,
+    });
+    expect(TURN_LINE).toBe('TURN THEM OVER · REPEATS PAY AS THEY TURN · THEN CHOOSE 1 NEW HIKER');
+    expect(FOOT).toBe('REPEATS PAY WHEN THEY TURN OVER · EACH HIKER CAN REPEAT 3 TIMES');
+  });
+
+  it('takes the chosen new hiker; with one new card it still waits for the click', () => {
+    expect(words({}).title).toBe('Choose 1 New Hiker');
+    expect(words({}).button).toBeNull();
+    expect(words({ chosen: 'Kai' }).button).toBe('TAKE KAI ▶');
+  });
+
+  it('with no new card: All Repeats and COLLECT; the Mini Pack keeps both, or is DONE', () => {
+    expect(words({ fresh: 0 })).toEqual({ title: 'All Repeats', sub: '', button: 'COLLECT ▶' });
+    expect(words({ mini: true, fresh: 1 })).toMatchObject({
+      title: 'You Get Both',
+      button: 'TAKE BOTH ▶',
+    });
+    expect(words({ mini: true, fresh: 0 })).toMatchObject({
+      title: 'All Repeats',
+      button: 'DONE ▶',
+    });
+    // The Mini Pack says nothing while its cards turn, as before.
+    expect(words({ phase: 'turn', mini: true })).toEqual({ title: '', sub: '', button: null });
+  });
+});
+
+/** Markup's text, tags taken out. */
+const textOf = (html: string): string => html.replace(/<[^>]+>/g, '');
+
+describe('56 §23.1: a repeat once it has turned', () => {
+  const pool = packPool(newPass([]));
+  const own = (repeats: Record<string, number>, ids: string[]): TrailPass => {
+    const p = newPass([{ pack: 'randomHiker', draw: { cards: ids } }]);
+    return { ...p, repeats, record: { ...p.record, unlocked: ids } };
+  };
+
+  it('shows COLLECTED · REPEAT n OF 3, its filled pip and what it paid', () => {
+    const id = pool.find((h) => rarityOf(h.id) === 'common')!.id;
+    const out = collectRepeat(own({ [id]: 1 }, [id]), 0, id)!;
+    const html = renderToStaticMarkup(
+      createElement(RepeatFace, { card: { ...out.card, paid: true } }),
+    );
+    expect(textOf(html)).toContain('COLLECTED · REPEAT 2 OF 3');
+    // Two set lines, each kept whole: on one, "3" was left alone on the next line.
+    expect(html).toMatch(
+      /data-collected=""><span class="[^"]*repLine[^"]*">COLLECTED<\/span><span class="[^"]*sep[^"]*"> · <\/span><span class="[^"]*repLine[^"]*">REPEAT 2 OF 3<\/span>/,
+    );
+    expect(openingCss).toMatch(/\.repLine \{\s*white-space: nowrap;/);
+    expect(openingCss).toMatch(/\.repStep\[data-collected\] \{[^}]*flex-direction: column;/);
+    expect(html).toContain('data-paid="true"');
+    expect(html.match(/data-on="true"/g)).toHaveLength(2);
+    expect(html.match(/data-new="true"/g)).toHaveLength(1);
+    expect(html).not.toContain('data-next');
+    expect(html).toContain(`+${rewardFor('common', 2).gold}`);
+    expect(html).not.toContain('LAST REPEAT');
+    expect(html).not.toContain('is complete!');
+  });
+
+  it('a last repeat: the gold edge, LAST REPEAT, and the hiker is complete', () => {
+    const id = pool.find((h) => rarityOf(h.id) === 'rare')!.id;
+    const out = collectRepeat(own({ [id]: 2 }, [id]), 0, id)!;
+    const html = renderToStaticMarkup(
+      createElement(RepeatFace, { card: { ...out.card, paid: true } }),
+    );
+    expect(cardOf(out.pass, id)).toMatchObject({ step: 0, counted: 3 });
+    expect(html).toMatch(/data-last="true"/);
+    expect(html).toContain('LAST REPEAT');
+    expect(textOf(html)).toContain('COLLECTED · REPEAT 3 OF 3');
+    expect(html).toContain(
+      renderToStaticMarkup(createElement('i', null, completeLine(hikerName(id)))).slice(3, -4),
+    );
+    expect(completeLine('Kai')).toBe("Kai is complete! They won't be in packs any more.");
+    expect(html.match(/data-on="true"/g)).toHaveLength(3);
+  });
+});
+
+describe('56 §23: the wallet during the reveal', () => {
+  it('stands in a column at the right edge, clear of the centered title (no EXIT taking room)', () => {
+    expect(shopCss).toMatch(/\.screen\[data-opening\] \.exit \{\s*display: none;/);
+    expect(shopCss).toMatch(/\.screen\[data-opening\] \.wallet \{[^}]*flex-direction: column;/);
+    expect(shopCss).toMatch(/\.screen\[data-opening='turn'\] > \.topRight/);
+    // Right of the widest row of cards: the Mega Pack's last card ends by x 1378.
+    const mega = cardLayout(5);
+    expect(mega[4]!.x + mega[4]!.w).toBeLessThan(1400);
+  });
+});
+
+describe('56 §22.2: the Choice packs’ note', () => {
+  it('says the unopened ones were paid back, on the Trading Post’s next visit', () => {
+    expect(choicePacksLine(45)).toBe(
+      'Choice packs are gone, so your unopened ones were paid back: +45 golden caps.',
+    );
+    const pass = normalizePass({
+      ...JSON.parse(JSON.stringify(newPass([]))),
+      unopened: [{ pack: 'choiceClass', type: 'class:hardy' }],
+    })!;
+    const html = renderToStaticMarkup(
+      createElement(TradingPost, { pass, onExit: () => undefined }),
+    );
+    expect(html).toContain('data-shop-notice="choicePacks"');
+    expect(html).toContain(choicePacksLine(45));
   });
 });
 
@@ -182,6 +316,20 @@ describe('a Booster Box, open', () => {
     // The ripped pack can be opened; the other waits until it's done.
     expect(html).toMatch(/data-bundle-open="ripped"(?![^>]*disabled)/);
     expect(html).toMatch(/data-bundle-open="0"[^>]*disabled/);
+  });
+
+  it('an all-repeats pack in it is just OPENED: no one was kept', () => {
+    const html = opening(
+      newPass([
+        {
+          pack: 'boosterSet',
+          inside: ['randomFamily'],
+          done: [{ pack: 'randomHiker', kept: [] }],
+        },
+      ]),
+    );
+    expect(html).toContain(OPENED);
+    expect(html).not.toContain('YOU KEPT');
   });
 
   it('offers BACK TO THE SHOP once every pack is opened', () => {

@@ -16,7 +16,15 @@ import type { GameStoreHooks, SlotRef } from './gameStore';
 import { applyCode } from './codes';
 import type { CapsAmount } from './goldenCaps';
 import { openSeen, playedGame, revealedKeys, type OpenSeen } from './metGames';
-import { keepHikers, openBundle, ripPack, type KeptPack, type Ripped } from './packOpening';
+import {
+  collectRepeat,
+  keepHikers,
+  openBundle,
+  ripPack,
+  type Collected,
+  type KeptPack,
+  type Ripped,
+} from './packOpening';
 import { unlockWithKeys } from './packs';
 import { withSpotColor } from './playerColors';
 import type { PlayerColorId } from '../content/playerColors';
@@ -137,7 +145,15 @@ export interface PassStore {
    * there's no such pack.
    */
   ripPack(passId: string, index: number, inner?: number): Ripped | null;
-  /** Keeps the chosen hiker from a ripped pack (the Mini Pack: both) (55, section 13.4). */
+  /**
+   * A repeat turned over in a ripped pack: counted and paid at once, never
+   * twice (56, section 23). Null when there's nothing to pay.
+   */
+  collectRepeat(passId: string, index: number, id: string): Collected | null;
+  /**
+   * Keeps the chosen new hiker from a ripped pack (the Mini Pack: every new
+   * one), or collects a pack of repeats (55, section 13.4; 56, section 23).
+   */
   keepHikers(passId: string, index: number, chosen: readonly string[]): KeptPack | null;
   /** Changes the looks a pass has on (55, sections 16 to 19): hats, flag, table, device, cover. */
   setStyle(passId: string, change: (style: PassStyle) => PassStyle): void;
@@ -351,6 +367,14 @@ export function createPassStore({
       let out: Ripped | null = null;
       update(passId, (p) => {
         out = ripPack(p, index, rand, inner);
+        return out?.pass ?? p;
+      });
+      return out;
+    },
+    collectRepeat(passId, index, id) {
+      let out: Collected | null = null;
+      update(passId, (p) => {
+        out = collectRepeat(p, index, id);
         return out?.pass ?? p;
       });
       return out;

@@ -19,7 +19,7 @@ import { BIOME_IDS } from '../content/biomes';
 import { PATCHES, type PatchId } from '../content/patches';
 import { DEFAULT_PLAYER_COLORS, type PlayerColorId } from '../content/playerColors';
 import { openHikerIds } from '../content/hikerLocks';
-import { isPackId, type PackId } from '../content/packs';
+import { isPackId, RETIRED_CHOICE_PACKS, type PackId } from '../content/packs';
 import { ROSTER } from '../content/roster';
 import {
   deserialize,
@@ -240,7 +240,10 @@ export interface PassStyle {
  * A one-time note for the Trading Post's next visit, which shows it and then
  * clears it (56, section 19.2): token rings paid back.
  */
-export type PassNotice = { kind: 'rings'; gold: number; prism: number };
+export type PassNotice =
+  | { kind: 'rings'; gold: number; prism: number }
+  /** The Choice packs left in the tray, paid back (56, section 22.2). */
+  | { kind: 'choicePacks'; gold: number };
 
 /**
  * A pack's cards, drawn when it's ripped and kept on it until a hiker is
@@ -253,6 +256,16 @@ export interface SavedDraw {
   type?: string;
   /** The hikers, in their places. */
   cards: string[];
+  /**
+   * The repeats already paid, as each was turned over (56, section 23.2):
+   * coming back to the pack shows them paid, and never pays twice.
+   */
+  counted?: string[];
+  /**
+   * The step each of those paid (1 to 3), so a pack reopened after another
+   * counted the same hiker still shows its own.
+   */
+  paidSteps?: Record<string, number>;
 }
 
 /**
@@ -261,7 +274,6 @@ export interface SavedDraw {
  */
 export interface UnopenedPack {
   pack: PackId;
-  type?: string;
   inside?: PackId[];
   /** Ripped, with its cards drawn, and no hiker chosen yet. */
   draw?: SavedDraw;
@@ -556,7 +568,6 @@ function readUnopened(v: unknown): UnopenedPack[] {
   if (!Array.isArray(v)) return [];
   return v.flatMap((u): UnopenedPack[] => {
     if (!isRecord(u) || !isPackId(u.pack)) return [];
-    const type = str(u.type);
     // A bundle's packs, repeats kept (a Booster Box can hold two of one).
     const inside = Array.isArray(u.inside) ? u.inside.filter(isPackId) : null;
     const draw = readDraw(u.draw);
@@ -568,7 +579,6 @@ function readUnopened(v: unknown): UnopenedPack[] {
     return [
       {
         pack: u.pack,
-        ...(type ? { type } : {}),
         ...(inside ? { inside } : {}),
         ...(draw ? { draw } : {}),
         ...(done?.length ? { done } : {}),
@@ -586,11 +596,42 @@ function readDraw(v: unknown): SavedDraw | null {
   const cards = strings(v.cards);
   if (!cards.length) return null;
   const type = str(v.type);
+  // The repeats already paid: drawn in this pack, each once.
+  const counted = [...new Set(strings(v.counted).filter((id) => cards.includes(id)))];
+  const steps = isRecord(v.paidSteps) ? v.paidSteps : {};
+  const paidSteps: Record<string, number> = {};
+  for (const id of counted) {
+    const n = steps[id];
+    if (typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= BALANCE.packs.repeats) {
+      paidSteps[id] = n;
+    }
+  }
   return {
     ...(isPackId(v.pack) ? { pack: v.pack } : {}),
     ...(type ? { type } : {}),
     cards,
+    ...(counted.length ? { counted } : {}),
+    ...(Object.keys(paidSteps).length ? { paidSteps } : {}),
   };
+}
+
+/**
+ * The Choice packs are gone (56-custom-black-diamond-and-shop.md, section
+ * 22.2): an unopened one leaves the tray and its golden caps come back; a
+ * ripped one (its cards already drawn) finishes as its Random pack.
+ * Idempotent: none are left once done.
+ */
+export function retireChoicePacks(v: unknown): { unopened: unknown[]; gold: number } {
+  if (!Array.isArray(v)) return { unopened: [], gold: 0 };
+  let gold = 0;
+  const unopened = v.flatMap((u): unknown[] => {
+    const as = isRecord(u) && typeof u.pack === 'string' ? RETIRED_CHOICE_PACKS[u.pack] : undefined;
+    if (!isRecord(u) || !as) return [u];
+    if (readDraw(u.draw)) return [{ ...u, pack: as }];
+    gold += BALANCE.packs.choiceRefund;
+    return [];
+  });
+  return { unopened, gold };
 }
 
 /** A count for each hiker, read leniently: whole, and only the ones above 0. */
@@ -661,9 +702,13 @@ const isWhole = (v: unknown): v is number => typeof v === 'number' && Number.isF
 function readNotices(v: unknown): PassNotice[] {
   if (!Array.isArray(v)) return [];
   return v.flatMap((n): PassNotice[] =>
-    isRecord(n) && n.kind === 'rings' && isWhole(n.gold) && isWhole(n.prism)
-      ? [{ kind: 'rings', gold: Math.round(n.gold), prism: Math.round(n.prism) }]
-      : [],
+    !isRecord(n)
+      ? []
+      : n.kind === 'rings' && isWhole(n.gold) && isWhole(n.prism)
+        ? [{ kind: 'rings', gold: Math.round(n.gold), prism: Math.round(n.prism) }]
+        : n.kind === 'choicePacks' && isWhole(n.gold)
+          ? [{ kind: 'choicePacks', gold: Math.round(n.gold) }]
+          : [],
   );
 }
 
@@ -693,9 +738,9 @@ export function refundRings(cosmetics: readonly string[]): {
  * (so a later version's extra fields never break it). Null when it has no
  * id or name.
  *
- * Token rings bought before they went (56, section 19.2) are taken off and
- * paid back here, with a note for the Trading Post: idempotent, since the
- * rings are gone once paid.
+ * Token rings bought before they went (56, section 19.2), and Choice packs
+ * still in the tray (22.2), are taken off and paid back here, with a note
+ * for the Trading Post: idempotent, since they're gone once paid.
  *
  * `from` is the version it was stored at: a pass from before version 3 has
  * its Black Diamond record rebuilt from the new trail's tries (56, section 17.2).
@@ -710,12 +755,14 @@ export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPas
   const slots = Array.isArray(v.slots) ? v.slots : [];
   const pastHikes = readPastHikes(r.pastHikes);
   const rings = refundRings(strs(v.cosmetics));
+  const choice = retireChoicePacks(v.unopened);
   const caps = readCaps(v.caps);
   const notices = [
     ...readNotices(v.notices),
     ...(rings.gold || rings.prism
       ? [{ kind: 'rings' as const, gold: rings.gold, prism: rings.prism }]
       : []),
+    ...(choice.gold ? [{ kind: 'choicePacks' as const, gold: choice.gold }] : []),
   ];
   return {
     id,
@@ -784,7 +831,7 @@ export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPas
       customPresets: readCustomPresets(r.customPresets),
       lastCustom: readLastCustom(r.lastCustom),
     },
-    caps: { gold: caps.gold + rings.gold, prism: caps.prism + rings.prism },
+    caps: { gold: caps.gold + rings.gold + choice.gold, prism: caps.prism + rings.prism },
     patches: Array.isArray(v.patches)
       ? (v.patches.filter((p) => typeof p === 'string' && PATCH_IDS.includes(p)) as PatchId[])
       : [],
@@ -795,7 +842,7 @@ export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPas
     cosmetics: rings.cosmetics,
     style: readStyle(v.style, rings.cosmetics),
     ...(notices.length ? { notices } : {}),
-    unopened: readUnopened(v.unopened),
+    unopened: readUnopened(choice.unopened),
     repeats: readCounts(v.repeats),
     packsOpened: Math.max(0, Math.round(num(v.packsOpened))),
   };

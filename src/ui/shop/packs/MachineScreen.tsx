@@ -7,8 +7,7 @@
  * - What it draws and its description.
  * - A pack's odds by rarity (the Lucky Pack's lean rarer, with its note);
  *   a bundle's four Random packs; a key's count.
- * - A Choice pack's type picker: each type's faces, name and `n NEW OF total`,
- *   or `NONE YET`.
+ * - (The Choice packs' type picker is gone with them: 56, section 22.)
  * - Its price, and the confirm, which asks here (10.4).
  */
 import type { CSSProperties } from 'react';
@@ -23,9 +22,8 @@ import {
   type ItemId,
   type PackId,
 } from '../../../content/packs';
-import { holdsAll, machinePrice, typeChoices } from '../../../store/packs';
+import { holdsAll, machinePrice } from '../../../store/packs';
 import { costsOf } from '../../../store/shop';
-import { HikerPortrait } from '../../hikers/HikerPortrait';
 import { Cap } from '../../parchment/Cap';
 import { BuyConfirm } from '../BuyConfirm';
 import { useShop } from '../shopContext';
@@ -36,10 +34,8 @@ import {
   GOLDEN_CAPS,
   kindLine,
   LUCKIER,
-  newOf,
   onlyN,
   OR,
-  pickA,
   PRISMATIC_CAPS,
   RARITY_WORDS,
   SOLD_OUT_LINE,
@@ -52,34 +48,27 @@ export function MachineScreen({
   item,
   code,
   isSoldOut,
-  type,
-  onType,
 }: {
   item: ItemId;
   code: string;
   isSoldOut: boolean;
-  /** A Choice pack's picked type. */
-  type: string | null;
-  onType(id: string): void;
 }) {
   const { pass, asking, answer } = useShop();
   const key = keyOf(item);
   const pack = key ? null : PACKS[item as PackId];
-  const picking = !!pack?.choice && !isSoldOut;
   const draws = drawLine(item);
-  const small =
-    pack && !pack.bundle && !isSoldOut ? holdsAll(pass, pack.id, type ?? undefined) : null;
+  const small = pack && !pack.bundle && !isSoldOut ? holdsAll(pass, pack.id) : null;
   const odds = pack?.lucky ? BALANCE.packs.luckyOdds : BALANCE.packs.odds;
   const costs = costsOf(machinePrice(item));
   return (
-    <div className={styles.screen} data-machine-screen={item} data-picking={picking || undefined}>
+    <div className={styles.screen} data-machine-screen={item}>
       <div className={styles.disp}>
         <p className={styles.kind}>{kindLine(code, item)}</p>
         <h2 className={styles.title}>{itemName(item)}</h2>
 
         <div className={styles.about}>
           <span className={styles.art}>
-            <ItemArt item={item} height={picking ? 84 : item === 'boosterBox' ? 84 : 112} />
+            <ItemArt item={item} height={item === 'boosterBox' ? 84 : 112} />
           </span>
           <div className={styles.words}>
             {draws && <span className={styles.chip}>{draws}</span>}
@@ -89,38 +78,7 @@ export function MachineScreen({
           </div>
         </div>
 
-        {picking && pack?.type && (
-          <div className={styles.pick} role="radiogroup" aria-label={pickA(pack.type)}>
-            <b>{pickA(pack.type)}</b>
-            <div className={styles.types}>
-              {typeChoices(pass, pack.type).map((c) => (
-                <button
-                  key={c.type.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={c.type.id === type}
-                  disabled={!c.offered}
-                  data-on={c.type.id === type || undefined}
-                  data-type={c.type.id}
-                  className={styles.type}
-                  onClick={() => onType(c.type.id)}
-                >
-                  <span className={styles.faces}>
-                    {c.faces.map((id) => (
-                      <HikerPortrait key={id} hikerId={id} className={styles.face} />
-                    ))}
-                  </span>
-                  <i>
-                    {c.type.name}
-                    <em>{newOf(c.fresh, c.total, c.offered)}</em>
-                  </i>
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {pack && !pack.bundle && !picking && !isSoldOut && (
+        {pack && !pack.bundle && !isSoldOut && (
           <>
             <div className={styles.odds}>
               {RARITIES.map((r) => (
