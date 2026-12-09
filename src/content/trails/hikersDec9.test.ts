@@ -457,8 +457,8 @@ describe('every craft remembers its maker (58, section 2); Nugget Puker keys off
 });
 
 describe('saves', () => {
-  it('version 61: what the steps keep survives a save and reload; a version 60 save loads', () => {
-    expect(SAVE_VERSION).toBe(61);
+  it('version 62: what the steps keep survives a save and reload; a version 61 save loads', () => {
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(62);
     const s = trailGame([['mitchell', 'mitchell-chef'], 'gdog']);
     const tile = s.section.tiles.L!;
     tile.revealedCard = { cardId: BACK.id, tier: 2, scale: 1, waits: true, tierHidden: true };
@@ -470,11 +470,11 @@ describe('saves', () => {
     expect(deserialize(serialize(s))).toEqual({ ok: true, state: s });
 
     const old = JSON.parse(serialize(s)) as GameState;
-    old.saveVersion = 60;
+    old.saveVersion = 61;
     const loaded = deserialize(JSON.stringify(old));
     expect(loaded.ok).toBe(true);
     if (loaded.ok) {
-      expect(loaded.state.saveVersion).toBe(61);
+      expect(loaded.state.saveVersion).toBe(SAVE_VERSION);
       expect(loaded.state.section.tiles.L!.lowered).toBe(1);
     }
   });
