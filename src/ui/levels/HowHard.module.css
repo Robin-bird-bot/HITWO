@@ -233,21 +233,22 @@
   padding: 0;
   list-style: none;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 4px 22px;
 }
+/* A long line (Black Diamond's smog) wraps inside its column, never past the box. */
 .added li {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   font: 500 14px/1.3 var(--font-body);
   color: #2b2520;
-  white-space: nowrap;
 }
 .added li::before {
   content: '';
   width: 7px;
   height: 7px;
+  margin-top: 6px;
   flex: none;
   background: var(--c);
   rotate: 45deg;
@@ -290,7 +291,8 @@
 
 .tracker {
   position: relative;
-  height: 270px;
+  /* Shorter since Black Diamond's added list grew (56, section 17.1), so the foot stays in the pane. */
+  height: 178px;
   padding: 14px 18px;
   border: 3px solid #2b2520;
   border-radius: 6px;
@@ -344,7 +346,7 @@
   position: absolute;
   left: 14px;
   right: 14px;
-  top: 128px;
+  top: 52px;
 }
 
 .locked {

@@ -409,7 +409,9 @@ export function MapView({
             {...(bridges ? { bridges } : {})}
           />
           {weather && <MapWeather {...weather} night={night} camera={camera} />}
-          {areas?.length ? <AreaLines section={section} bounds={bounds} marks={areas} /> : null}
+          {areas?.length ? (
+            <AreaLines section={section} bounds={bounds} marks={areas} part="lines" />
+          ) : null}
           <SignLines signs={signs} section={section} place={place} />
           {tiles.map((t) => (
             <MapTile
@@ -499,6 +501,9 @@ export function MapView({
               center={place.center}
             />
           )}
+          {areas?.length ? (
+            <AreaLines section={section} bounds={bounds} marks={areas} part="signs" />
+          ) : null}
           {!night && (
             <DayFires
               hikers={hikers}

@@ -102,7 +102,13 @@ describe('the party starts at Level 3 (56, section 12)', () => {
 
   it('Level 3 with 6 points and no rolls owed; the next level at 140 XP', () => {
     const s = blackDiamond();
-    expect(s.party).toEqual({ xp: 90, level: 3, points: 6, rolls: [] });
+    expect(s.party).toEqual({
+      xp: 90,
+      level: 3,
+      points: 6,
+      rolls: [],
+      recap: { xp: 90, level: 3, eventId: 0 },
+    });
     expect(BALANCE.xp.levelAt[3]).toBe(140);
     // Other levels start at 0.
     const m = createGame({ seed: 11, hikers: STARTING_PARTY, difficulty: 'medium' });

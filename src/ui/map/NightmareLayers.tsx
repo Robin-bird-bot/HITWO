@@ -59,33 +59,43 @@ export interface AreaMark {
   sign: string;
 }
 
-/** The dashed ember lines at each new area, and their signs. */
+/**
+ * The dashed ember lines at each new area (`part="lines"`, under the tiles),
+ * or their signs (`part="signs"`, drawn after the storm so its TOMORROW line
+ * never runs through a sign's words).
+ */
 export function AreaLines({
   section,
   bounds,
   marks,
+  part,
 }: {
   section: Section;
   bounds: Bounds;
   marks: readonly AreaMark[];
+  part: 'lines' | 'signs';
 }) {
   const { below, minX } = useRowEdges(section);
   const left = bounds.minX - MARGIN;
   const width = bounds.maxX - bounds.minX + MARGIN * 2;
   return (
     <div className={styles.areas} style={{ left, width }} aria-hidden="true">
-      {marks.map((m) => (
-        <div
-          key={m.row}
-          className={styles.areaLine}
-          data-first={m.row === 0 || undefined}
-          style={{ top: below(m.row) }}
-        >
-          <span className={styles.areaSign} style={{ left: minX - left - HEX.w / 2 }}>
-            {m.sign}
-          </span>
-        </div>
-      ))}
+      {marks.map((m) =>
+        part === 'lines' ? (
+          <div
+            key={m.row}
+            className={styles.areaLine}
+            data-first={m.row === 0 || undefined}
+            style={{ top: below(m.row) }}
+          />
+        ) : (
+          <div key={m.row} className={styles.areaSignRow} style={{ top: below(m.row) }}>
+            <span className={styles.areaSign} style={{ left: minX - left - HEX.w / 2 }}>
+              {m.sign}
+            </span>
+          </div>
+        ),
+      )}
     </div>
   );
 }

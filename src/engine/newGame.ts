@@ -270,7 +270,10 @@ export function startingParty(difficulty?: DifficultyId): PartyXp {
   const level = Math.max(0, d?.startLevel ?? 0);
   const points = Math.max(0, d?.startPoints ?? 0);
   if (!level && !points) return { xp: 0, level: 0, points: 0 };
-  return { xp: xpForLevel(level), level, points, rolls: [] };
+  const xp = xpForLevel(level);
+  // The Party LV pill shows the bar as of the last recap: the hike starts
+  // with that at the starting level, so it reads Level 3 from the first turn.
+  return { xp, level, points, rolls: [], recap: { xp, level, eventId: 0 } };
 }
 
 /**

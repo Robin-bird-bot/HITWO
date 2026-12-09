@@ -20,6 +20,13 @@
   border-top-color: transparent;
   filter: none;
 }
+/* A sign's row: where its line is, with nothing drawn but the sign. */
+.areaSignRow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+}
 .areaSign {
   position: absolute;
   top: -15px;

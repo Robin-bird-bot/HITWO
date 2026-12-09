@@ -12,6 +12,7 @@ import {
   type DifficultyId,
   type HikeLength,
 } from '../../config/difficulty';
+import { AREAS } from '../../content/areas';
 import type { MapTrailId } from '../../content/howHardTrails';
 import type { PassRecord } from '../../store/passes';
 import { useTrailMapLook } from '../app/lookSettings';
@@ -290,7 +291,7 @@ function Tracker({ tracker }: { tracker: BlackDiamondTracker }) {
           climbed={best?.climbed}
           of={blackDiamondRows()}
           tries={tracker.ends}
-          labels={['BIOME 1', 'BIOME 2', 'BIOME 3']}
+          labels={AREAS.map((a) => a.caps)}
         />
       </div>
     </div>
