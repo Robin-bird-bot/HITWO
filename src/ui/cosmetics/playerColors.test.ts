@@ -2,7 +2,7 @@
  * Player colors, the new flags and the card art's portraits
  * (56-custom-black-diamond-and-shop.md, sections 19–21 and 27, "Shop"):
  *
- * - the 30 colors in order, with their prices, looks and shine;
+ * - the 38 colors in order (with 58's gems), their prices, looks and shine;
  * - buying one, picking it for a spot in Hiker Select, and swapping;
  * - a new hike's hikers carry the shade and the `colorId`, and an old save
  *   without one loads;
@@ -65,6 +65,9 @@ import colorCss from './PlayerColor.module.css?raw';
 import { colorBar } from './playerColorBar';
 import { PlayerRing } from './playerColorLook';
 
+/** The eight gems (58, section 18), in the shop's order. */
+const GEMS = ['diamond', 'emerald', 'ruby', 'sapphire', 'amethyst', 'topaz', 'opal', 'onyx'];
+
 const NOW = '2026-12-08T15:00:00.000Z';
 const DEC = '2026-12-07T10:00:00.000Z';
 const noop = () => undefined;
@@ -91,7 +94,7 @@ function storeWith(pass: TrailPass) {
 
 // ── The colors ──────────────────────────────────────────────────────────────
 
-describe('56 §19.1 The 30 player colors', () => {
+describe('56 §19.1 The 38 player colors', () => {
   it('in order, the four defaults first and free, the solids at 40 golden', () => {
     expect(PLAYER_COLORS.map((c) => c.name)).toEqual([
       'Orange',
@@ -121,6 +124,14 @@ describe('56 §19.1 The 30 player colors', () => {
       'Ocean',
       'Aurora',
       'Trippy',
+      'Diamond',
+      'Emerald',
+      'Ruby',
+      'Sapphire',
+      'Amethyst',
+      'Topaz',
+      'Opal',
+      'Onyx',
       'Gold',
       'Holographic',
       'Prismatic',
@@ -138,19 +149,20 @@ describe('56 §19.1 The 30 player colors', () => {
     ]);
   });
 
-  it('every animated color is priced in prismatic caps; Gold, Holographic and Prismatic are last, the only ones that shine', () => {
+  it('every animated color is priced in prismatic caps; Gold, Holographic and Prismatic are last; they and the gems shine', () => {
     const price = BALANCE.cosmetics.colors.price as Record<
       string,
       { gold?: number; prism?: number }
     >;
     const animated = PLAYER_COLORS.filter((c) => c.look);
-    expect(animated).toHaveLength(13);
+    expect(animated).toHaveLength(21);
     for (const c of animated) {
       expect(price[c.id]?.prism).toBeGreaterThan(0);
       expect(price[c.id]?.gold).toBeUndefined();
     }
     expect(PLAYER_COLORS.slice(-3).map((c) => c.id)).toEqual(['gold', 'holo', 'prismatic']);
     expect(PLAYER_COLORS.filter((c) => c.shine).map((c) => c.id)).toEqual([
+      ...GEMS,
       'gold',
       'holo',
       'prismatic',
@@ -171,7 +183,18 @@ describe('56 §19.1 The 30 player colors', () => {
       PLAYER_COLORS.filter((c) => c.light)
         .map((c) => c.name)
         .sort(),
-    ).toEqual(['Frost', 'Holographic', 'Light Blue', 'Lime', 'Mint', 'White', 'Yellow']);
+    ).toEqual([
+      'Diamond',
+      'Frost',
+      'Holographic',
+      'Light Blue',
+      'Lime',
+      'Mint',
+      'Opal',
+      'Topaz',
+      'White',
+      'Yellow',
+    ]);
     expect(colorBar('white')['data-ink']).toBe('dark');
     expect(colorBar('navy')['data-ink']).toBeUndefined();
     // A bar in a moving color: its look and loop; the three with a shine, their gleam.
@@ -425,7 +448,7 @@ describe('56 §19.5 Where the colors show', () => {
     expect(plain).not.toContain('data-moving-color');
   });
 
-  it('the shop’s PLAYER COLORS: 30 cards, ANIMATED and SHINE tags, OWNED or a price, and TRY IT', () => {
+  it('the shop’s PLAYER COLORS: 38 cards, ANIMATED and SHINE tags, OWNED or a price, and TRY IT', () => {
     const shop = (pass: TrailPass) =>
       renderToStaticMarkup(
         createElement(
@@ -437,9 +460,9 @@ describe('56 §19.5 Where the colors show', () => {
     const html = shop(newPass({ caps: { gold: 500, prism: 20 } }));
     expect(html).toContain('data-category="colors"');
     const cards = html.match(/data-look="color:\w+"/g) ?? [];
-    expect(cards).toHaveLength(30);
-    expect(html.match(/data-color-tag="animated"/g)).toHaveLength(13);
-    expect(html.match(/data-color-tag="shine"/g)).toHaveLength(3);
+    expect(cards).toHaveLength(38);
+    expect(html.match(/data-color-tag="animated"/g)).toHaveLength(21);
+    expect(html.match(/data-color-tag="shine"/g)).toHaveLength(11);
     const cardOf = (id: string) => {
       const at = html.indexOf(`data-look="color:${id}"`);
       const next = html.indexOf('data-look="color:', at + 1);

@@ -4,7 +4,8 @@
  *
  * - **a bar or tag** (party frames' header ribbons, Hiker Select's tags):
  *   `colorBar(id)` (playerColorBar.ts), spread onto the host, gives it the
- *   moving fill, the gleam for Gold, Holographic and Prismatic, and its ink;
+ *   moving fill, the gleam for the shine colors (the gems, Gold, Holographic
+ *   and Prismatic), and its ink;
  * - **a round token** (the map, Hiker Select's swatches, the summit's
  *   circles, the shop): `PlayerRing`, the color as a ring round it, with a
  *   glint and sparkles for the three with a shine;
@@ -24,8 +25,9 @@ const C = BALANCE.cosmetics.colors;
 /**
  * A player color as a ring round a round token, `width` px wide and `gap` px
  * out from its edge. It sits inside the token, so it walks with it, and never
- * takes a click. Gold, Holographic and Prismatic add a glint running round
- * it and four-point sparkles, but not round a token under [40] px (`small`).
+ * takes a click. The shine colors (the gems, Gold, Holographic and
+ * Prismatic) add a glint running round it and four-point sparkles, but not
+ * round a token under [40] px (`small`).
  */
 export function PlayerRing({
   colorId,

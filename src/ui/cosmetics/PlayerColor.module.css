@@ -396,6 +396,65 @@
   }
 }
 
+/*
+ * The gems (58-hikers-unlocks-and-crafters.md, section 18), from the preview's `.fill.gem`: cut
+ * facets (a conic gradient of the five, `--g1` light to `--g5` dark) with a white gleam sweeping
+ * across every `--loop`. Opal is milky white with pink, blue, green and gold flecks, its hues
+ * turning every `--loop2`. Still (reduced motion), the facets hold and the gleam waits off the edge.
+ */
+.fill[data-look='gem'] {
+  background:
+    linear-gradient(115deg, transparent 36%, rgba(255, 255, 255, 0.85) 48%, transparent 60%) 120%
+      0 / 320% 100%,
+    conic-gradient(
+      from 18deg at 38% 40%,
+      var(--g1),
+      var(--g3) 12%,
+      var(--g2) 24%,
+      var(--g4) 38%,
+      var(--g2) 50%,
+      var(--g5) 64%,
+      var(--g3) 78%,
+      var(--g1) 90%,
+      var(--g2)
+    );
+  animation: gemGleam var(--loop, 2.8s) ease-in-out infinite;
+}
+
+.fill[data-look='opal'] {
+  background:
+    linear-gradient(115deg, transparent 36%, rgba(255, 255, 255, 0.9) 48%, transparent 60%) 120% 0 /
+      320% 100%,
+    radial-gradient(circle at 25% 30%, #ffb3dd 0 14%, transparent 15%),
+    radial-gradient(circle at 70% 65%, #9be8ff 0 12%, transparent 13%),
+    radial-gradient(circle at 60% 25%, #b9ffb0 0 10%, transparent 11%),
+    radial-gradient(circle at 30% 75%, #ffe7a3 0 11%, transparent 12%),
+    linear-gradient(135deg, #fdfcff, #eef3fb);
+  animation:
+    gemGleam var(--loop, 2.8s) ease-in-out infinite,
+    opalHues var(--loop2, 5s) linear infinite;
+}
+
+@keyframes gemGleam {
+  0% {
+    background-position:
+      120% 0,
+      0 0;
+  }
+  60%,
+  100% {
+    background-position:
+      -20% 0,
+      0 0;
+  }
+}
+
+@keyframes opalHues {
+  to {
+    filter: hue-rotate(360deg);
+  }
+}
+
 /* ── Words on a light color are dark ink; the rest keep the host's light ink ── */
 
 /* Doubled, so it wins over a host's own ink. */

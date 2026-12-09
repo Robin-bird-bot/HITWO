@@ -2,7 +2,8 @@
  * A hiker's map token as a shop's picture (56-custom-black-diamond-and-shop.md,
  * section 19.4): the portrait ringed in a player color, `edge` px wide, as
  * the map draws it at `size` px. An animated color moves round it (with the
- * shine on Gold, Holographic and Prismatic); a solid one is a plain ring.
+ * shine on the gems, Gold, Holographic and Prismatic); a solid one is a
+ * plain ring.
  */
 import type { CSSProperties } from 'react';
 import { BALANCE } from '../../config/balance';

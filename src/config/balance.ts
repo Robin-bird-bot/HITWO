@@ -496,7 +496,8 @@ export const BALANCE = {
      * solids in golden caps, every animated one in prismatic caps. The four
      * spots' own colors (orange, blue, yellow, purple) are owned.
      * TODO(wyatt): solids [40] golden; animated [4] prismatic, Trippy [5],
-     * Gold [6], Holographic [7], Prismatic [8].
+     * Gold [6], Holographic [7], Prismatic [8]. The eight gems (58, section
+     * 18): [6] prismatic each (Claude's call, like Gold).
      */
     colors: {
       price: {
@@ -523,6 +524,14 @@ export const BALANCE = {
         ocean: { prism: 4 },
         aurora: { prism: 4 },
         trippy: { prism: 5 },
+        diamond: { prism: 6 },
+        emerald: { prism: 6 },
+        ruby: { prism: 6 },
+        sapphire: { prism: 6 },
+        amethyst: { prism: 6 },
+        topaz: { prism: 6 },
+        opal: { prism: 6 },
+        onyx: { prism: 6 },
         gold: { prism: 6 },
         holo: { prism: 7 },
         prismatic: { prism: 8 },
@@ -532,7 +541,9 @@ export const BALANCE = {
        * `hues`. TODO(wyatt): Fiery [0.7], Frost [2.8], Toxic [1.8], Lava Lamp
        * [5], Neon [2.2], Ocean [1.6], Aurora [5], Trippy [1.6] and [2.4], Gold
        * [2.6], Holographic [3], Prismatic [3]. Galaxy's and Electric's aren't
-       * given: Claude's [6] and [0.5], as the preview's.
+       * given: Claude's [6] and [0.5], as the preview's. The gems (58, section
+       * 18): a gleam every [2.8] s (`gem`, and Opal's `opal`); Opal's hues
+       * turn every [5] s (`opalHues`).
        */
       loopSec: {
         fiery: 0.7,
@@ -546,14 +557,18 @@ export const BALANCE = {
         aurora: 5,
         trippy: 1.6,
         trippyHues: 2.4,
+        gem: 2.8,
+        opal: 2.8,
+        opalHues: 5,
         gold: 2.6,
         holo: 3,
         prism: 3,
       },
       /**
-       * The shine on Gold, Holographic and Prismatic (19.1): a glint round a
-       * ring, `sparkles` four-point stars twinkling round it, a gleam across a
-       * bar or tag; no sparkles on a token under `minPx`.
+       * The shine on the gems, Gold, Holographic and Prismatic (19.1; 58,
+       * section 18): a glint round a ring, `sparkles` four-point stars
+       * twinkling round it, a gleam across a bar or tag; no sparkles on a
+       * token under `minPx`.
        * TODO(wyatt): glint [2.4] s a lap, [4] sparkles at [2.2] s, gleam every
        * [2.6] s, none under [40] px.
        */
@@ -3986,6 +4001,15 @@ export const BALANCE = {
 
     /** Tinted art (Sleeping Bear's hikers, raccoon masks): the gray parts become the hiker's color at this brightness. TODO(wyatt): [70%]. */
     tintShade: 0.7,
+
+    /**
+     * Hikers in their party colors (58-hikers-unlocks-and-crafters.md, section
+     * 19): an animated color steps through its keyframes `keysPerSec` times a
+     * second; a shine color flashes its light facet every `flashEverySec`,
+     * for `flashFrames` keyframes (Claude's call: about a third of a second).
+     * TODO(wyatt): [6] a second; a flash every [2.6] s, [2] frames long.
+     */
+    hikerColors: { keysPerSec: 6, flashEverySec: 2.6, flashFrames: 2 },
 
     /**
      * The end screen every minigame shares (16-challenge-end-screen.md).
