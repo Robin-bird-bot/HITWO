@@ -2,11 +2,20 @@
  * Run counters (Nov 6 update, 3c): things Wonder goals ask about that the game
  * doesn't otherwise remember.
  */
+import { BALANCE } from '../config/balance';
 import { scoreCrafted, scoreTry } from './score';
 import type { GameState, HikerId, RunCounters } from './types';
 
 export function freshCounters(): RunCounters {
-  return { passed: {}, failed: {}, crafted: {}, daysSinceSleep: {}, sheltersPlaced: {} };
+  return {
+    passed: {},
+    failed: {},
+    crafted: {},
+    daysSinceSleep: {},
+    sheltersPlaced: {},
+    minigameFails: 0,
+    tierVWins: 0,
+  };
 }
 
 export function countChallenge(state: GameState, hikerId: HikerId, passed: boolean): void {
@@ -43,4 +52,24 @@ export function countCrafted(state: GameState, hikerId: HikerId, type: string): 
   const mine = (state.counters.crafted[hikerId] ??= {});
   mine[type] = (mine[type] ?? 0) + 1;
   scoreCrafted(state, hikerId);
+}
+
+/**
+ * A minigame challenge resolved (58-hikers-unlocks-and-crafters.md, section
+ * 17): each hiker who failed it is a minigame failure, and a Tier V one that
+ * anyone passed is a Tier V win. SKIP IT counts neither (nobody played).
+ */
+export function countMinigame(
+  state: GameState,
+  {
+    tier,
+    failed,
+    anyPassed,
+    skipped,
+  }: { tier: number; failed: number; anyPassed: boolean; skipped: boolean },
+): void {
+  if (skipped) return;
+  const c = state.counters;
+  c.minigameFails = (c.minigameFails ?? 0) + failed;
+  if (anyPassed && tier === BALANCE.unlocks.tierVWins.tier) c.tierVWins = (c.tierVWins ?? 0) + 1;
 }

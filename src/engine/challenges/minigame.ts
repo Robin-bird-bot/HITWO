@@ -25,7 +25,7 @@
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content';
 import { RESOURCES } from '../../content/resources';
-import { countChallenge } from '../counters';
+import { countChallenge, countMinigame } from '../counters';
 import {
   failEase,
   fireChallengeBeaten,
@@ -391,6 +391,13 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
     entered.push(...applyEffects(state, run, effects).entered);
   }
   const anyPassed = here.some(passed);
+  // The pass's unlocks count these (58, section 17): failures, and Tier V wins by the tier shown.
+  countMinigame(state, {
+    tier,
+    failed: here.filter((h) => !passed(h)).length,
+    anyPassed,
+    skipped: !!action.outcome.skipped,
+  });
   fireChallengeResult(state, open.tileId, {
     passed: anyPassed,
     hikerIds: here.map((h) => h.id),

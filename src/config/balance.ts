@@ -308,11 +308,13 @@ export const BALANCE = {
 
   /**
    * Card art (55-medium-fixes-caps-and-the-shop.md, section 15.3): a hiker's
-   * golden card for golden caps, the prismatic one for prismatic caps only.
-   * TODO(wyatt): [120], [10].
+   * golden card for golden caps, the prismatic one for prismatic caps only,
+   * and the Nightmare card (58-hikers-unlocks-and-crafters.md, section 14) for
+   * prismatic caps. Each is bought once the pass has earned it (`unlocks`).
+   * TODO(wyatt): [120], [10]; the Nightmare card [12].
    */
   cardArt: {
-    price: { gold: { gold: 120 }, prism: { prism: 10 } },
+    price: { gold: { gold: 120 }, prism: { prism: 10 }, nightmare: { prism: 12 } },
     /**
      * The glare sweeps across once every this many seconds (15.1, "now and
      * then"), and the prismatic sheen drifts back and forth over this many.
@@ -354,6 +356,70 @@ export const BALANCE = {
       prismSheen: 0.35,
       minPx: 40,
     },
+    /**
+     * The Nightmare card (58-hikers-unlocks-and-crafters.md, section 15): the
+     * paper breathes over `breatheSec`; `embers` sparks rise over `emberSec`,
+     * staggered; the pixel fire picks one of its reds by heat (`reds`, clear
+     * first), a frame every `frameMs`, its bottom row kept at `heat` of the
+     * reds' top. The window's fire is `window` cells and `alpha` strong; the
+     * paper's, fainter. Each frame the bottom row cools by `flicker` on
+     * `flickerChance` of its cells (the mock-up's). In the game the portrait's
+     * glow breathes as the paper does.
+     * TODO(wyatt): [3.4] s, [7] embers at [3.2] s, [17] reds, every [55] ms;
+     * the window [64 × 44] at heat [10], [90%]; the paper [60 × 90] at heat
+     * [14], [50%]. Claude's: the flicker [0.15] and [3] (the mock-up's).
+     */
+    nightmare: {
+      breatheSec: 3.4,
+      embers: 7,
+      emberSec: 3.2,
+      frameMs: 55,
+      reds: [
+        'rgba(0,0,0,0)',
+        '#1a0406',
+        '#2a0508',
+        '#3c070a',
+        '#52090c',
+        '#6a0b0e',
+        '#820e10',
+        '#9a1212',
+        '#b11714',
+        '#c41d15',
+        '#d42816',
+        '#e03617',
+        '#ea4718',
+        '#f25a1a',
+        '#f76f1f',
+        '#fb8526',
+        '#fd9a30',
+      ] as readonly string[],
+      window: { w: 64, h: 44, heat: 10, alpha: 0.9 },
+      paper: { w: 60, h: 90, heat: 14, alpha: 0.5 },
+      flickerChance: 0.15,
+      flicker: 3,
+    },
+  },
+
+  /**
+   * Unlocks (58-hikers-unlocks-and-crafters.md, sections 13 to 17): things in
+   * the Trading Post a pass earns before it can buy them (`content/unlocks.ts`
+   * says what earns each). Their prices are with the rest (`cardArt.price`,
+   * `cosmetics.flags.price`, `cosmetics.devices.price`).
+   *
+   * - **Tier V wins:** the Nightmare TrailMate takes `tierVWins.goal` Tier
+   *   `tierVWins.tier` minigame challenges beaten, across hikes.
+   * - **The Nightmare card's fallback** (Wyatt's, 14): off (`null`). A number
+   *   here, and climbing that many rows of Black Diamond with a hiker also
+   *   earns their Nightmare card.
+   * - **Starters in packs** (14): the ten open from the start come out of
+   *   packs as this rarity (always repeats).
+   * TODO(wyatt): 20 Tier V wins (Wyatt's); the rows fallback `null` (Wyatt's);
+   * starters [Common].
+   */
+  unlocks: {
+    tierVWins: { tier: 5, goal: 20 },
+    nightmareCard: { rows: null as number | null },
+    starterRarity: 'common' as 'common' | 'rare' | 'epic' | 'legendary',
   },
 
   /**
@@ -408,6 +474,12 @@ export const BALANCE = {
         fiery: { prism: 4 },
         tieDye: { prism: 4 },
         icy: { prism: 4 },
+        // The flags you unlock (58-hikers-unlocks-and-crafters.md, section 16).
+        // TODO(wyatt): Golden [150] golden; Diamond [6], Black Diamond [8] and Prismatic [10] prismatic.
+        goldenFlag: { gold: 150 },
+        diamondFlag: { prism: 6 },
+        blackDiamondFlag: { prism: 8 },
+        prismaticFlag: { prism: 10 },
       },
       /** TODO(wyatt): [0.3] s. */
       dropSec: 0.3,
@@ -500,14 +572,25 @@ export const BALANCE = {
       aurora: { prism: 5 },
     } as Readonly<Record<string, { gold?: number; prism?: number }>>,
 
-    /** Device colors (16.1); Trail Green is owned. */
+    /**
+     * Device colors (16.1); Trail Green is owned. Prismatic, Golden and
+     * Nightmare are unlocked first (58-hikers-unlocks-and-crafters.md,
+     * section 17): Golden's gleam sweeps across every `goldenGleamSec`, and
+     * Nightmare's red glow breathes over `nightmareBreatheSec`.
+     * TODO(wyatt): Golden [150] golden, Nightmare [10] prismatic; the gleam
+     * [2.6] s and the breath [3.4] s.
+     */
     devices: {
       price: {
         safetyOrange: { gold: 60 },
         glacier: { gold: 60 },
         midnight: { gold: 60 },
         prismatic: { prism: 6 },
+        golden: { gold: 150 },
+        nightmare: { prism: 10 },
       },
+      goldenGleamSec: 2.6,
+      nightmareBreatheSec: 3.4,
     },
 
     /** Pass covers (16.1); today's is the default. */

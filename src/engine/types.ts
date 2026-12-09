@@ -1144,6 +1144,18 @@ export interface RunCounters {
    * debug panel's stats (Phase 10.6 tuning). Missing in older saves.
    */
   foodCrafted?: { count: number; appetite: number };
+  /**
+   * Minigame challenges failed, one for each hiker who failed one (58-hikers-
+   * unlocks-and-crafters.md, section 17: the Golden TrailMate wants none).
+   * A hike from before counts from when it was loaded.
+   */
+  minigameFails?: number;
+  /**
+   * Tier V minigame challenges beaten: one a challenge, when at least one
+   * hiker passed it (section 17: the Nightmare TrailMate). SKIP IT isn't a
+   * win. A hike from before counts from when it was loaded.
+   */
+  tierVWins?: number;
 }
 
 /** A tile a hiker landed on while a challenge was open: it opens next. */

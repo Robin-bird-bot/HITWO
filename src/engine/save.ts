@@ -47,7 +47,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 63;
+export const SAVE_VERSION = 64;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -342,7 +342,24 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // follow the trees (Wywee's Scout, Wink's Architect). Seeker's marks
   // (`scan.seeker`) are new and optional.
   62: (save) => dec9Trees(save),
+  // Dec 9 (58-hikers-unlocks-and-crafters.md, sections 17 and 23): the hike
+  // counts its minigame failures and Tier V wins for the pass's unlocks. A
+  // hike in progress counts from here: both start at 0.
+  63: (save) => countFromHere(save),
 };
+
+/** The unlocks' counts (58, section 23): a hike in progress starts them at 0. */
+function countFromHere(save: SaveData): SaveData {
+  if (!isRecord(save.counters)) return save;
+  return {
+    ...save,
+    counters: {
+      ...save.counters,
+      minigameFails: isNumber(save.counters.minigameFails) ? save.counters.minigameFails : 0,
+      tierVWins: isNumber(save.counters.tierVWins) ? save.counters.tierVWins : 0,
+    },
+  };
+}
 
 /** A save's Custom rules, read leniently (unknown keys dropped, numbers kept in range). */
 export function readCustomSave(save: SaveData): SaveData {
