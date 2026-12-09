@@ -29,6 +29,7 @@ import { switchChallenge, switchOptions } from './challenges/ruleChanger';
 import { makeItem } from './items/make';
 import { bagSlots } from './inventory';
 import { pushEvent } from './log';
+import { visibleTile } from './smog';
 import { hikersOnTile, isAlone, isSheltered, lineBetween, tileDistance } from './map';
 import { int, pick, roll } from './rng';
 import { changeStat, cureInjuries, shiftStat, statMax } from './stats';
@@ -330,6 +331,12 @@ export interface QueryContext {
   used(hiker: Hiker, key: string, per: 'phase' | 'day' | 'biome'): number;
   /** How many lines apart two tiles are (Infinity if they don't connect). */
   distance(a: TileId, b: TileId): number;
+  /**
+   * Whether a tile shows now: smog can cover it or have made it forget
+   * (`visibleTile`; 56-custom-black-diamond-and-shop.md, section 14.3).
+   * A list that names a tile's card asks this first.
+   */
+  visibleTile(tileId: TileId): boolean;
   /** What this hiker's sources add to one of their abilities (Tag Team: Fetch reaches farther). */
   boost(abilityId: string): { reach: number; items: boolean };
   /** Can this hiker move by themselves right now (a Plush with Shifty, alone)? */
@@ -1807,6 +1814,10 @@ export function queryContext(state: GameState, self: Hiker): QueryContext {
     spendable: (hiker) => spendableEnergy(hiker),
     used: (hiker, key, per) => readTally(state, hiker, key, per),
     distance: (a, b) => tileDistance(state.section, a, b),
+    visibleTile: (tileId) => {
+      const tile = state.section.tiles[tileId];
+      return !!tile && visibleTile(state, tile);
+    },
     boost: (abilityId) => {
       const out = { reach: 0, items: false };
       const ctx = queryContext(state, self);

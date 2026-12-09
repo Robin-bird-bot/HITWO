@@ -14,15 +14,23 @@ import { validateAction } from './applyAction';
 import { pickRunBiomes } from './run';
 import { deserialize, SAVE_VERSION, serialize } from './save';
 import { smogCovered, smogNow, visibleTile } from './smog';
-import { adjacentTileIds } from './map';
+import { adjacentTileIds, tileDistance } from './map';
 import { stormMorning, stormRowsADay } from './storm';
 import { aboveTier, biomeTier, biomeTierWeights } from './station/stock';
 import { pickTier } from './night/nightEvents';
 import { seedRng } from './rng';
 import { scavengeSetup } from './scavenge/setup';
 import { extremeTier } from './challenges/pick';
+import { CHALLENGES } from '../content/challenges';
+import { tileLabel } from '../content/trails/effects';
+import { moveCost } from './costs';
+import { queryContext } from './effects';
+import { makeItem } from './items/make';
+import { gogglesOn } from './items/phoneApps';
+import { learnStep } from './trails';
+import type { HikerSetup } from './newGame';
 import { END, run, trailHiker } from './test/fixtures';
-import type { GameState, Tile } from './types';
+import type { Action, GameState, Tile } from './types';
 
 const S = BALANCE.storm;
 
@@ -392,5 +400,142 @@ describe('fixes after review: extreme spaces on the long trail (56, sections 11 
         expect(Object.values(s.section.tiles).some((t) => t.special === 'extreme')).toBe(false);
       }
     }
+  });
+});
+
+describe('fixes after review: smog (56, sections 14.3 and 14.4)', () => {
+  /** A Black Diamond hike already in The Blaze, its hikers on one row-15 tile, in the morning. */
+  function blaze(...hikers: HikerSetup[]) {
+    const s = createGame({
+      seed: 11,
+      hikers: hikers.length ? hikers : STARTING_PARTY,
+      difficulty: 'blackDiamond',
+    });
+    s.noNightEvents = true;
+    s.weather.hold = true;
+    s.stage = 2;
+    s.section.tier = 3;
+    const here = onRow(s, 15);
+    here.visited = true;
+    for (const h of s.hikers) {
+      h.tileId = here.id;
+      h.stats.appetite = 10;
+      h.stats.energy = 10;
+    }
+    return { s, here };
+  }
+  /** A plain tile this many lines from `from`, nobody's been to. */
+  const linesAway = (s: GameState, from: string, n: number): Tile =>
+    Object.values(s.section.tiles).find(
+      (t) =>
+        t.kind === 'normal' &&
+        !t.visited &&
+        t.special === null &&
+        !t.feature &&
+        tileDistance(s.section, from, t.id) === n,
+    )!;
+  const minigame = CHALLENGES.find((c) => !!c.minigame && c.nodes === 'any' && c.tier === 1)!;
+
+  it('a covered tile Game Sight reveals as the afternoon starts shows until the phase ends', () => {
+    const { s, here } = blaze(trailHiker('wyatt', 'wyatt-scout'));
+    const wyatt = s.hikers[0]!;
+    learnStep(s, wyatt, 'wyatt-scout-t2');
+    wyatt.trails!.levels = { 'wyatt-scout-t1': 4 };
+    const far = linesAway(s, here.id, 2);
+    far.revealedCard = { cardId: minigame.id, tier: 1, scale: 1, hidden: true };
+    const after = run(s, END);
+    expect(after.phase).toBe('afternoon');
+    expect(smogNow(after)).toBe(true);
+    const tile = after.section.tiles[far.id]!;
+    expect(tile.revealedCard?.hidden).toBeUndefined();
+    expect(after.smogSeen ?? []).toContainEqual({ tileId: far.id, until: 1 });
+    expect(visibleTile(after, tile)).toBe(true);
+    expect(smogCovered(after).has(far.id)).toBe(false);
+  });
+
+  it('a Nose for Trouble mark the smog forgets is hidden but still makes the move cheaper', () => {
+    const { s, here } = blaze(trailHiker('duke', 'duke-scout'));
+    const duke = s.hikers[0]!;
+    learnStep(s, duke, 'duke-scout-t3');
+    const far = linesAway(s, here.id, 2);
+    far.quiet = true;
+    far.scan = { has: false, nose: true };
+    const after = run(s, END);
+    const lost = after.section.tiles[far.id]!;
+    expect(lost.fogged).toBe(true);
+    // The map shows nothing scouted there…
+    expect(lost.scan).toBeUndefined();
+    // …but stepping onto it still costs Duke less.
+    const next = adjacentTileIds(after.section, far.id).find(
+      (id) => after.section.tiles[id]!.row < far.row,
+    )!;
+    after.hikers[0]!.tileId = next;
+    const marked = moveCost(after, 'duke', far.id)!.appetite;
+    const plain = structuredClone(after);
+    delete plain.section.tiles[far.id]!.noseSafe;
+    expect(marked).toBe(
+      Math.max(
+        0,
+        moveCost(plain, 'duke', far.id)!.appetite - BALANCE.trails.noseForTroubleIII.discount,
+      ),
+    );
+    expect(marked).toBeLessThan(moveCost(plain, 'duke', far.id)!.appetite);
+  });
+
+  it('ability lists don’t name the card on a covered tile', () => {
+    const { s, here } = blaze();
+    const after = run(s, END);
+    const far = linesAway(after, here.id, 3);
+    // An opportunity left face up on a tile someone visited isn't forgotten, but it's covered.
+    far.visited = true;
+    far.revealedCard = { cardId: minigame.id, tier: 1, scale: 1 };
+    const ctx = queryContext(after, after.hikers[0]!);
+    expect(smogCovered(after).has(far.id)).toBe(true);
+    expect(tileLabel(ctx, far)).not.toContain(minigame.name);
+    expect(tileLabel(ctx, far)).toMatch(new RegExp(`^Row ${far.row + 1}`));
+    // A clear tile's shown card is still named.
+    const near = linesAway(after, here.id, 1);
+    near.revealedCard = { cardId: minigame.id, tier: 1, scale: 1 };
+    expect(tileLabel(ctx, near)).toBe(`Row ${near.row + 1}: ${minigame.name}`);
+  });
+
+  /** Goggle Maps in the first hiker's bag. */
+  const goggles = (s: GameState): Action => {
+    const h = s.hikers[0]!;
+    const item = makeItem(s, 'goggleMaps', { quality: 3 });
+    h.inventory.bag.push(item);
+    return { type: 'useItem', hikerId: h.id, itemUid: item.uid, targetId: h.id };
+  };
+
+  it('Goggle Maps stops showing the cards when the smog rolls in', () => {
+    const s = blackDiamond();
+    s.noNightEvents = true;
+    s.weather.hold = true;
+    s.phase = 'afternoon';
+    s.stage = 1;
+    s.section.tier = 2;
+    const here = onRow(s, 14);
+    here.visited = true;
+    for (const h of s.hikers) h.tileId = here.id;
+    let after = run(s, goggles(s));
+    expect(gogglesOn(after)).toBe(true);
+    // The first hiker into The Blaze, the same afternoon.
+    after = run(after, { type: 'debug', op: { kind: 'gatherAt', tileId: onRow(after, 15).id } });
+    expect(smogNow(after)).toBe(true);
+    expect(gogglesOn(after)).toBe(false);
+  });
+
+  it('Goggle Maps under the smog shows the covered cards until the phase ends', () => {
+    const { s, here } = blaze();
+    let after = run(s, END);
+    after = run(after, goggles(after));
+    expect(gogglesOn(after)).toBe(true);
+    const far = Object.values(after.section.tiles).find(
+      (t) => t.revealedCard && !t.visited && tileDistance(after.section, here.id, t.id) >= 2,
+    )!;
+    expect(visibleTile(after, far)).toBe(true);
+    expect(smogCovered(after).has(far.id)).toBe(false);
+    after = run(after, END);
+    expect(visibleTile(after, after.section.tiles[far.id]!)).toBe(false);
   });
 });

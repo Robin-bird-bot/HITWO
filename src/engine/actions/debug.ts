@@ -490,6 +490,7 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       delete tile.revealedCard;
       delete tile.guess;
       delete tile.scan;
+      delete tile.noseSafe;
       if (wasShown) revealCardOn(state, tile.id, 'the debug panel');
       pushEvent(state, {
         kind: 'debug',

@@ -87,6 +87,8 @@ function revealedOf(tile: Tile): number {
 /**
  * A tile forgets what was revealed about it. A face-up card left on a
  * visited tile (an opportunity still to be used) isn't scouting, so it stays.
+ * A Nose for Trouble mark stops showing but still counts (`noseSafe`): smog
+ * changes nothing else, so moving there still costs less (56, section 14.4).
  */
 function forget(tile: Tile): void {
   if (!revealedOf(tile)) return;
@@ -94,6 +96,7 @@ function forget(tile: Tile): void {
   if (tile.revealedCard && !tile.revealedCard.hidden && !tile.visited) {
     tile.revealedCard.hidden = true;
   }
+  if (tile.scan?.nose) tile.noseSafe = true;
   delete tile.scan;
   delete tile.guess;
   tile.fogged = true;
@@ -122,6 +125,55 @@ function forgetCovered(state: GameState): void {
   }
 }
 
+/** Goggle Maps is showing the biome's cards this phase (`gogglesOn`, without its imports). */
+const gogglesShowing = (state: GameState): boolean =>
+  (state.section.goggles?.until ?? -1) >= phaseNumber(state);
+
+/** A covered tile shows until this phase ends. */
+function seeThisPhase(state: GameState, tileId: TileId): void {
+  if (seenThisPhase(state, tileId)) return;
+  state.smogSeen = [...(state.smogSeen ?? []), { tileId, until: phaseNumber(state) }];
+}
+
+/** How much is revealed about each tile, to tell later which ones something revealed. */
+export type RevealCounts = ReadonlyMap<TileId, number>;
+
+const countsOf = (section: Section): RevealCounts =>
+  new Map(Object.values(section.tiles).map((t) => [t.id, revealedOf(t)]));
+
+/**
+ * Tiles revealed since `counts` were taken: they aren't forgotten any more,
+ * and while it's smog, a covered one shows until the phase ends.
+ */
+function noteReveals(state: GameState, counts: RevealCounts): void {
+  const smog = smogNow(state);
+  const clear = clearTiles(state);
+  for (const tile of Object.values(state.section.tiles)) {
+    const was = counts.get(tile.id);
+    if (was === undefined || revealedOf(tile) <= was) continue;
+    delete tile.fogged;
+    if (smog && !clear.has(tile.id)) seeThisPhase(state, tile.id);
+  }
+}
+
+/**
+ * Before the start of a phase's reveals (its traits: Game Sight, Nose for
+ * Trouble): what's revealed now, or nothing where smog plays no part.
+ */
+export function smogWatch(state: GameState): RevealCounts | undefined {
+  if (!smogHere(state) && !anyFogged(state.section)) return undefined;
+  return countsOf(state.section);
+}
+
+/**
+ * After them: what they revealed is known again, and a covered tile they
+ * revealed shows until the phase ends, as any reveal during smog does (56,
+ * section 14.3).
+ */
+export function smogNoteReveals(state: GameState, counts: RevealCounts | undefined): void {
+  if (counts) noteReveals(state, counts);
+}
+
 /**
  * After an action (`before` is the state it started from): a tile revealed
  * again isn't forgotten any more, nor is a clear one; and while it's smog, a
@@ -134,18 +186,21 @@ export function smogAfterAction(state: GameState, before: GameState): void {
   if (before.sectionIndex !== state.sectionIndex) return;
   if (before.phase !== state.phase || before.day !== state.day) return;
   const smog = smogNow(state);
-  // The first hiker into The Blaze in an afternoon or a night: it rolls in now.
+  // The first hiker into The Blaze in an afternoon or a night: it rolls in now,
+  // and takes away what Goggle Maps was showing (56, section 14.3).
   if (smog && !smogNow(before)) {
     forgetCovered(state);
+    if (state.section.goggles && gogglesShowing(state)) {
+      state.section.goggles = { ...state.section.goggles, until: phaseNumber(state) - 1 };
+    }
     return;
   }
-  const clear = clearTiles(state);
-  for (const tile of Object.values(state.section.tiles)) {
-    const was = before.section.tiles[tile.id];
-    if (!was || revealedOf(tile) <= revealedOf(was)) continue;
-    delete tile.fogged;
-    if (smog && !clear.has(tile.id) && !seenThisPhase(state, tile.id)) {
-      state.smogSeen = [...(state.smogSeen ?? []), { tileId: tile.id, until: phaseNumber(state) }];
+  noteReveals(state, countsOf(before.section));
+  // Goggle Maps during smog: the covered cards it shows show until the phase ends.
+  if (smog && gogglesShowing(state) && !gogglesShowing(before)) {
+    const clear = clearTiles(state);
+    for (const tile of Object.values(state.section.tiles)) {
+      if (tile.revealedCard && !tile.visited && !clear.has(tile.id)) seeThisPhase(state, tile.id);
     }
   }
 }

@@ -616,10 +616,15 @@ const tinkerer: Hooks = {
 
 // ── Rule Changer ───────────────────────────────────────────────────────────
 
-/** "Row 3: Bear Encounter", or "Row 3, 2nd from the left" for a tile with nothing shown. */
+/**
+ * "Row 3: Bear Encounter", or "Row 3, 2nd from the left" for a tile with
+ * nothing shown (or covered by smog: 56, section 14.3).
+ */
 export function tileLabel(ctx: QueryContext, tile: Tile): string {
   const shown =
-    tile.revealedCard && !tile.revealedCard.hidden ? CARDS[tile.revealedCard.cardId] : undefined;
+    tile.revealedCard && !tile.revealedCard.hidden && ctx.visibleTile(tile.id)
+      ? CARDS[tile.revealedCard.cardId]
+      : undefined;
   if (shown) return `Row ${tile.row + 1}: ${shown.name}`;
   const row = Object.values(ctx.state.section.tiles)
     .filter((t) => t.row === tile.row)
@@ -1124,7 +1129,9 @@ const nose = (far: boolean): Hooks => ({
 const noseIII: Hooks = {
   modifyPartyCost: (q, ctx) => {
     if (q.key !== 'move.appetite' || !q.toTileId) return undefined;
-    if (!ctx.state.section.tiles[q.toTileId]?.scan?.nose) return undefined;
+    const to = ctx.state.section.tiles[q.toTileId];
+    // A mark the smog hid still counts (56, section 14.4).
+    if (!to?.scan?.nose && !to?.noseSafe) return undefined;
     const who = ctx.state.hikers.find((h) => h.id === q.subjectId);
     const lvl = stepLevelOf(ctx.self, NOSE_III);
     const ok =

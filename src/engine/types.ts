@@ -161,6 +161,12 @@ export interface Tile {
     /** Marked safe by Nose for Trouble (42-phase-12e.md, section 20): moving here can cost less. */
     nose?: true;
   };
+  /**
+   * Marked safe by Nose for Trouble, kept when the smog forgot the scan that
+   * showed it (56-custom-black-diamond-and-shop.md, section 14.4): not shown
+   * on the map, but moving here still costs less (Nose for Trouble III).
+   */
+  noseSafe?: true;
   /** Binoculars (Phase 12c): the challenges it could be, one of them right, shuffled. */
   guess?: string[];
   /** Its challenge has had its one roll to drop a tier when Wink revealed it (Prepper II). */
