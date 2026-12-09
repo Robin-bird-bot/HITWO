@@ -28,24 +28,17 @@ import {
 } from '../../engine/custom';
 import type { ItemDef } from '../../engine/effects';
 import type { ItemTypeName } from '../../engine/types';
-import { GALLERY_TILES, type GalleryTile } from '../../minigames/galleryTiles';
+import type { GalleryTile } from '../../minigames/galleryTiles';
 import { CATEGORIES, type MinigameCategory } from '../../minigames/types';
+import { CUSTOM_GAME_TILES, keptRules } from '../../store/customKept';
 
 const C = BALANCE.custom;
 const GRADE = BALANCE.goldenCaps.grade;
 
 // ── Minigames (3.1) ──
 
-/**
- * The tiles a card uses (3.1): every Gallery tile with a card, challenges and
- * opportunities. A `game:` tile (a game no card plays, Dodge's own, the
- * Woods Monster's) can't come up on the trail, so it isn't listed.
- */
-export const CUSTOM_GAME_TILES: readonly GalleryTile[] = GALLERY_TILES.filter(
-  (t) => !!t.cardId && t.kind !== 'game',
-);
-
-const TILE_KEYS: ReadonlySet<string> = new Set(CUSTOM_GAME_TILES.map((t) => t.key));
+/** The tiles a card uses (3.1), from `store/customKept.ts`. */
+export { CUSTOM_GAME_TILES };
 
 /** The challenge tiles: the ones the minimum counts (opportunities don't). */
 export const CHALLENGE_TILES: readonly GalleryTile[] = CUSTOM_GAME_TILES.filter(
@@ -140,14 +133,9 @@ export function setItems(rules: CustomRules, ids: readonly string[], on: boolean
 /**
  * Rules as the window keeps them: games and items it doesn't list (a key
  * from an older version) dropped, so they never turn the caps off unseen.
+ * The pass reads presets and the last setup this way too (`keptRules`).
  */
-export function cleanRules(rules: CustomRules): CustomRules {
-  return {
-    ...rules,
-    gamesOff: rules.gamesOff.filter((k) => TILE_KEYS.has(k)),
-    itemsOff: rules.itemsOff.filter((id) => ITEM_IDS.has(id)),
-  };
-}
+export const cleanRules = keptRules;
 
 // ── The minimums and START (3) ──
 

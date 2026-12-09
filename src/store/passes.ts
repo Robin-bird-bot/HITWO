@@ -40,6 +40,7 @@ import {
   type BlackDiamondScore,
 } from '../engine/score';
 import { AUTOSAVE_KEY, loadAutosave, type StorageLike } from './autosave';
+import { keptRules } from './customKept';
 import { capsEarned, earnCaps, earnInputOf, readCaps } from './goldenCaps';
 import {
   addPastHike,
@@ -709,7 +710,7 @@ export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPas
         : blackDiamondOf(pastHikes)),
       // Passes from before Custom have no presets and no last setup (56, section 25).
       customPresets: readCustomPresets(r.customPresets),
-      lastCustom: readCustomRules(r.lastCustom),
+      lastCustom: readLastCustom(r.lastCustom),
     },
     caps: readCaps(v.caps),
     patches: Array.isArray(v.patches)
@@ -1210,7 +1211,16 @@ const CU = BALANCE.custom;
 /** A preset's name as it's kept: trimmed, inner runs of spaces made one, at most `presetNameMax`. */
 export const presetName = (name: string): string => cleanName(name).slice(0, CU.presetNameMax);
 
-/** Kept presets, read leniently: each with a name and rules, up to the most. */
+/** The last setup started, read leniently; games and items the game no longer has dropped. */
+export function readLastCustom(v: unknown): CustomRules | null {
+  const rules = readCustomRules(v);
+  return rules && keptRules(rules);
+}
+
+/**
+ * Kept presets, read leniently: each with a name and rules, up to the most;
+ * games and items the game no longer has dropped from them.
+ */
 export function readCustomPresets(v: unknown): CustomPreset[] {
   if (!Array.isArray(v)) return [];
   return v
@@ -1218,7 +1228,7 @@ export function readCustomPresets(v: unknown): CustomPreset[] {
       if (!isRecord(p)) return [];
       const name = typeof p.name === 'string' ? presetName(p.name) : '';
       const rules = readCustomRules(p.rules);
-      return name && rules ? [{ name, rules }] : [];
+      return name && rules ? [{ name, rules: keptRules(rules) }] : [];
     })
     .slice(0, CU.presetsMax);
 }

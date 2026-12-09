@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../config/balance';
 import { CUSTOM_RULE_BY_ID } from '../content/customRules';
+import { OFFERED_ITEMS } from '../content/items';
 import { customReset, readCustomRules, sameRules, type CustomRules } from '../engine/custom';
+import { CUSTOM_GAME_TILES, keptRules } from './customKept';
 import {
   addCustomPreset,
   deleteCustomPreset,
@@ -105,5 +107,33 @@ describe('Custom presets on the pass (56, sections 6 and 25)', () => {
     expect(r.helpers).toEqual(['extraHeart']);
     expect(readCustomRules('nonsense')).toBeNull();
     expect(sameRules(readCustomRules({})!, customReset())).toBe(true);
+  });
+
+  it('drops games and items the game no longer has from presets and the last setup', () => {
+    const game = CUSTOM_GAME_TILES[0]!.key;
+    const item = OFFERED_ITEMS[0]!.id;
+    // A game or item taken out since the setup was saved (Trail Gauntlet, say).
+    const saved = {
+      ...storm(),
+      gamesOff: [game, 'trail-gauntlet-retired'],
+      itemsOff: [item, 'retiredItem'],
+    } as CustomRules;
+    const p = setLastCustom(addCustomPreset(fresh(), 'Old', saved), saved);
+    const back = normalizePass(JSON.parse(JSON.stringify(p)))!;
+    for (const rules of [back.record.customPresets[0]!.rules, back.record.lastCustom!]) {
+      expect(rules.gamesOff).toEqual([game]);
+      expect(rules.itemsOff).toEqual([item]);
+    }
+    // So the preset still matches the last setup: it opens loaded, not changed.
+    expect(sameRules(back.record.customPresets[0]!.rules, back.record.lastCustom!)).toBe(true);
+  });
+
+  it('keeps every game and item the window lists', () => {
+    const all = {
+      ...customReset(),
+      gamesOff: CUSTOM_GAME_TILES.map((t) => t.key),
+      itemsOff: OFFERED_ITEMS.map((d) => d.id),
+    };
+    expect(keptRules(all)).toBe(all);
   });
 });
