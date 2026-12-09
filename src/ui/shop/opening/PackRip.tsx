@@ -33,7 +33,7 @@ import { CardBack } from './CardBack';
 import {
   BACK_TO_PACKS,
   BACK_TO_SHOP,
-  collected,
+  COLLECTED,
   completeLine,
   FOOT,
   hikerName,
@@ -579,11 +579,17 @@ export function RepeatFace({ card }: { card: PackCard }) {
         ))}
       </span>
       {card.step > 0 && card.last && <span className={styles.repStep}>{LAST_REPEAT}</span>}
-      {card.step > 0 && (
-        <span className={styles.repStep} data-collected={paid || undefined}>
-          {paid ? collected(card.step) : repeatOf(card.step)}
-        </span>
-      )}
+      {card.step > 0 &&
+        (paid ? (
+          // `COLLECTED · REPEAT n OF 3` on two set lines: on one it wrapped and left "3" alone.
+          <span className={styles.repStep} data-collected="">
+            <span className={styles.repLine}>{COLLECTED}</span>
+            <span className={styles.sep}> · </span>
+            <span className={styles.repLine}>{repeatOf(card.step)}</span>
+          </span>
+        ) : (
+          <span className={styles.repStep}>{repeatOf(card.step)}</span>
+        ))}
       <RewardLine card={card} />
       {card.last && paid && <span className={styles.completeCard}>{completeLine(name)}</span>}
     </div>

@@ -43,7 +43,9 @@ import {
   youKept,
 } from './openingWords';
 import { PackOpening } from './PackOpening';
+import openingCss from './PackOpening.module.css?raw';
 import { RepeatFace } from './PackRip';
+import shopCss from '../TradingPost.module.css?raw';
 import { hexRgb, rarityRgb, rayColor, rayMix, sizeOf } from './rays';
 import { CAM_END, cardLayout, STAGE } from './scene';
 
@@ -134,6 +136,9 @@ describe('56 §23.1: choosing among the new hikers', () => {
   });
 });
 
+/** Markup's text, tags taken out. */
+const textOf = (html: string): string => html.replace(/<[^>]+>/g, '');
+
 describe('56 §23.1: a repeat once it has turned', () => {
   const pool = packPool(newPass([]));
   const own = (repeats: Record<string, number>, ids: string[]): TrailPass => {
@@ -147,7 +152,13 @@ describe('56 §23.1: a repeat once it has turned', () => {
     const html = renderToStaticMarkup(
       createElement(RepeatFace, { card: { ...out.card, paid: true } }),
     );
-    expect(html).toContain('COLLECTED · REPEAT 2 OF 3');
+    expect(textOf(html)).toContain('COLLECTED · REPEAT 2 OF 3');
+    // Two set lines, each kept whole: on one, "3" was left alone on the next line.
+    expect(html).toMatch(
+      /data-collected=""><span class="[^"]*repLine[^"]*">COLLECTED<\/span><span class="[^"]*sep[^"]*"> · <\/span><span class="[^"]*repLine[^"]*">REPEAT 2 OF 3<\/span>/,
+    );
+    expect(openingCss).toMatch(/\.repLine \{\s*white-space: nowrap;/);
+    expect(openingCss).toMatch(/\.repStep\[data-collected\] \{[^}]*flex-direction: column;/);
     expect(html).toContain('data-paid="true"');
     expect(html.match(/data-on="true"/g)).toHaveLength(2);
     expect(html.match(/data-new="true"/g)).toHaveLength(1);
@@ -166,12 +177,23 @@ describe('56 §23.1: a repeat once it has turned', () => {
     expect(cardOf(out.pass, id)).toMatchObject({ step: 0, counted: 3 });
     expect(html).toMatch(/data-last="true"/);
     expect(html).toContain('LAST REPEAT');
-    expect(html).toContain('COLLECTED · REPEAT 3 OF 3');
+    expect(textOf(html)).toContain('COLLECTED · REPEAT 3 OF 3');
     expect(html).toContain(
       renderToStaticMarkup(createElement('i', null, completeLine(hikerName(id)))).slice(3, -4),
     );
     expect(completeLine('Kai')).toBe("Kai is complete! They won't be in packs any more.");
     expect(html.match(/data-on="true"/g)).toHaveLength(3);
+  });
+});
+
+describe('56 §23: the wallet during the reveal', () => {
+  it('stands in a column at the right edge, clear of the centered title (no EXIT taking room)', () => {
+    expect(shopCss).toMatch(/\.screen\[data-opening\] \.exit \{\s*display: none;/);
+    expect(shopCss).toMatch(/\.screen\[data-opening\] \.wallet \{[^}]*flex-direction: column;/);
+    expect(shopCss).toMatch(/\.screen\[data-opening='turn'\] > \.topRight/);
+    // Right of the widest row of cards: the Mega Pack's last card ends by x 1378.
+    const mega = cardLayout(5);
+    expect(mega[4]!.x + mega[4]!.w).toBeLessThan(1400);
   });
 });
 

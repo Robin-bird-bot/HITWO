@@ -67,7 +67,8 @@ export const NEW = 'NEW';
 export const youHave = (name: string): string => `YOU HAVE ${name.toUpperCase()}`;
 export const repeatOf = (n: number): string => `REPEAT ${n} OF 3`;
 /** A repeat once turned: counted and paid (56, section 23.1). */
-export const collected = (n: number): string => `COLLECTED · ${repeatOf(n)}`;
+export const COLLECTED = 'COLLECTED';
+export const collected = (n: number): string => `${COLLECTED} · ${repeatOf(n)}`;
 export const LAST_REPEAT = 'LAST REPEAT';
 
 export const SOLD_OUT = 'SOLD OUT';
