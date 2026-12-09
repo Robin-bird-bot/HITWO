@@ -222,6 +222,7 @@ export function AbandonedStation({
         <rect width={320} height={240} fill="#0b1209" />
         <StationScene
           plan={game.plan}
+          look="dusty"
           pos={game.pos}
           facing={game.facing}
           hiker={who ? byId(who) : undefined}

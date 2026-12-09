@@ -7491,7 +7491,29 @@ export const BALANCE = {
       searchSec: 0.5,
       /** How close (cells) the hiker must be to search or hide. */
       reachCells: 1.6,
-    },
+      /**
+       * The stations' pixel art (57-minigame-changes.md, section 2): the
+       * share of Abandoned's furniture that's torn up, the share of free
+       * floor with something lying about (torn, dusty), the share of floor
+       * with grime (torn) or dust (dusty), and a searched piece's opacity.
+       * TODO(wyatt): [0.65] torn; decals [0.075] torn, [0.04] dusty; grime
+       * [0.13], dust [0.26]; searched [0.55].
+       * Claude's (from the mock-up): the rooms with a rug (`rugRooms`) and
+       * how many of those are runners (`runners`); the wall faces with claw
+       * marks (dusty: plain), a window or a map (`faces`); and the rooms'
+       * top-left corners with a cobweb (dusty).
+       */
+      art: {
+        torn: 0.65,
+        decals: { torn: 0.075, dusty: 0.04 },
+        grime: 0.13,
+        dust: 0.26,
+        searched: 0.55,
+        rugRooms: 0.7,
+        runners: 0.3,
+        faces: { claw: 0.11, window: 0.08, map: 0.05 },
+        cobwebs: 0.7,
+      },
 
     /**
      * Bountiful Ranger Station (was Abandoned; 47, section 6.6; 48, section

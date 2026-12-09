@@ -272,6 +272,7 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
         <rect width={320} height={240} fill="#0b1209" />
         <StationScene
           plan={game.plan}
+          look="torn"
           pos={hiding ? { x: hiding.x + hiding.w / 2, y: hiding.y + 0.5 } : game.pos}
           facing={game.facing}
           hiker={who ? byId(who) : undefined}
