@@ -490,7 +490,8 @@ const NEW_FLAGS = [
 
 describe('56 §20 New flags', () => {
   it('18 after Rainbow, each 8 rows of 12 known letters, with a price', () => {
-    const ids = FLAGS.map((f) => f.id);
+    // The flags you unlock come after them (58, section 16).
+    const ids = FLAGS.filter((f) => !f.unlock).map((f) => f.id);
     expect(ids.slice(ids.indexOf('rainbow') + 1)).toEqual([...NEW_FLAGS]);
     const price = BALANCE.cosmetics.flags.price as Record<
       string,
@@ -515,7 +516,7 @@ describe('56 §20 New flags', () => {
       string,
       { gold?: number; prism?: number }
     >;
-    expect(FLAGS.filter((f) => f.anim).map((f) => [f.id, f.anim])).toEqual([
+    expect(FLAGS.filter((f) => f.anim && !f.unlock).map((f) => [f.id, f.anim])).toEqual([
       ['fiery', 'fiery'],
       ['tieDye', 'tieDye'],
       ['icy', 'icy'],

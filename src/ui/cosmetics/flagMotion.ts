@@ -4,6 +4,10 @@
  * (docs/mockups/dec8/tools/player-colors-preview/index.html):
  *
  * - **Fiery, Tie Dye and Icy:** each pixel's color by time.
+ * - **Golden, Diamond and Prismatic** (58-hikers-unlocks-and-crafters.md,
+ *   section 16; the preview's `goldFlag`, `diamondFlag`, `prismFlag`): a
+ *   gleam sweeping across the gold, the gem twinkling with a glint passing,
+ *   and the rainbow flowing.
  * - **The Party Color flag** in an animated player color: its `r` pixels take
  *   the color's look (flames rising, the rainbow turning, gold's gleam…), and
  *   Gold, Holographic and Prismatic add a white glint passing over the cloth
@@ -12,7 +16,7 @@
  * Each has a still look for reduced motion (and the shop's small cards). Pure:
  * `t` is in seconds; the canvas that draws them is `MovingFlag`.
  */
-import type { FlagAnim } from '../../content/flags';
+import { FLAG_PALETTE, type FlagAnim } from '../../content/flags';
 import type { PlayerColor } from '../../content/playerColors';
 
 const hsl = (h: number, s: number, l: number) =>
@@ -24,8 +28,10 @@ const clampInt = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi
 const FIRE = ['#7a1a0e', '#c2341a', '#ee6324', '#ffa53a', '#ffd86a', '#fff2b0', '#ffa53a'];
 const TIE_DYE = ['#E40303', '#FF8C00', '#FFED00', '#008026', '#004DFF', '#750787'];
 const NIGHT = '#1E2A5A';
+/** A letter's own color in the still design. */
+const own = (ch: string): string => FLAG_PALETTE[ch] ?? '#ffffff';
 
-/** The three animated flags: a pixel's color at `t`, from its letter in the still design. */
+/** The animated flags: a pixel's color at `t`, from its letter in the still design. */
 export const FLAG_ANIM: Readonly<
   Record<FlagAnim, (x: number, y: number, t: number, ch: string) => string>
 > = {
@@ -49,6 +55,24 @@ export const FLAG_ANIM: Readonly<
     if (ch === 'W') return Math.sin(t * 4 + x + y) > 0.2 ? '#ffffff' : '#d8f3ff';
     const v = Math.sin(t * 2 + x * 0.8 - y * 0.6);
     return v > 0.6 ? '#bfeaff' : ch === 'B' ? '#7ac8ff' : '#8ec9f0';
+  },
+  /** Golden: a white diagonal gleam at 6 px a second, a lighter edge either side. */
+  goldFlag(x, y, t, ch) {
+    const band = ((t * 6) % 22) - 5;
+    const d = Math.abs(x - y * 0.6 - band);
+    if (d < 0.7) return '#ffffff';
+    if (d < 1.6) return ch === 'F' ? '#ffffff' : '#ffe89a';
+    return own(ch);
+  },
+  /** Diamond: the gem's white pixels twinkle, and a glint passes at 5 px a second. */
+  diamondFlag(x, y, t, ch) {
+    if (ch === 'W') return Math.sin(t * 5 + x * 2.1 + y * 3.3) > 0.8 ? '#ffffff' : '#eaf8ff';
+    const band = ((t * 5) % 20) - 4;
+    return Math.abs(x + y * 0.5 - band) < 0.6 ? '#ffffff' : own(ch);
+  },
+  /** Prismatic: the rainbow flowing along the diagonal. */
+  prismFlag(x, y, t) {
+    return hsl(x * 24 + y * 24 - t * 140, 90, 62);
   },
 };
 

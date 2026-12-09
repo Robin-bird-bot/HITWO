@@ -10,6 +10,7 @@ import { openStation } from './station/stock';
 import { BALANCE } from '../config/balance';
 import { clampAbundance, freshAbundance } from './abundance';
 import { freshCounters } from './counters';
+import { isHikeOver } from './health';
 import { WONDERS } from '../content/wonders';
 import { STARTING_PARTY } from '../content/characters';
 import { PARTY_COLORS } from '../content/partyColors';
@@ -348,9 +349,14 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   63: (save) => countFromHere(save),
 };
 
-/** The unlocks' counts (58, section 23): a hike in progress starts them at 0. */
+/**
+ * The unlocks' counts (58, section 23): a hike in progress starts them at 0.
+ * A hike that had already ended has none, so its Past Hike doesn't count
+ * them (Claude's reading of 58, sections 13 and 27).
+ */
 function countFromHere(save: SaveData): SaveData {
-  if (!isRecord(save.counters)) return save;
+  if (!isRecord(save.counters) || !Array.isArray(save.hikers)) return save;
+  if (isHikeOver(save as unknown as GameState)) return save;
   return {
     ...save,
     counters: {

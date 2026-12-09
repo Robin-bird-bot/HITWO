@@ -21,6 +21,7 @@ import { DEFAULT_PLAYER_COLORS, type PlayerColorId } from '../content/playerColo
 import { openHikerIds } from '../content/hikerLocks';
 import { isPackId, RETIRED_CHOICE_PACKS, type PackId } from '../content/packs';
 import { ROSTER } from '../content/roster';
+import { isUnlockId, type CardFoil, type UnlockId } from '../content/unlocks';
 import {
   deserialize,
   isHikeOver,
@@ -52,6 +53,7 @@ import {
   type PastHike,
 } from './pastHikes';
 import { ownsColor, readColors } from './playerColors';
+import { earnUnlocks } from './unlocks';
 
 const W = BALANCE.ui.who;
 const S = BALANCE.score;
@@ -62,11 +64,13 @@ const S = BALANCE.score;
  * repeats and best tiers. A version 1 list is read and filled in. 3
  * (56-custom-black-diamond-and-shop.md, section 17.2): Black Diamond's new
  * trail starts fresh, so an older pass's record is rebuilt from its new-trail
- * tries (none yet).
+ * tries (none yet). 4 (58-hikers-unlocks-and-crafters.md, section 23): unlocks
+ * (`unlocks`, `unlocksNew`) and Tier V wins (`record.tierVWins`), from none;
+ * a pass then earns what its Past Hikes already meet as it loads.
  */
-export const PASS_VERSION = 3;
+export const PASS_VERSION = 4;
 /** The versions `readPasses` can read: older ones are filled in. */
-const READABLE_VERSIONS: readonly number[] = [1, 2, 3];
+const READABLE_VERSIONS: readonly number[] = [1, 2, 3, 4];
 export const PASSES_KEY = 'hike-in-the-woods/passes';
 
 export type PassColor = keyof typeof W.passColors;
@@ -194,6 +198,12 @@ export interface PassRecord {
   customPresets: CustomPreset[];
   /** The last Custom setup started: the Custom Hike window opens on it (section 6). */
   lastCustom: CustomRules | null;
+  /**
+   * Tier V minigame challenges beaten, across hikes (58-hikers-unlocks-and-
+   * crafters.md, section 17: the Nightmare TrailMate). Custom hikes don't
+   * count. Passes from before it start at 0.
+   */
+  tierVWins: number;
 }
 
 /** A named Custom setup (56, section 6). */
@@ -204,8 +214,8 @@ export interface CustomPreset {
 
 export type Slots = [SlotInfo | null, SlotInfo | null, SlotInfo | null];
 
-/** A golden or prismatic card (55, section 15). */
-export type Foil = 'gold' | 'prism';
+/** A golden or prismatic card (55, section 15), or a Nightmare one (58, section 14). */
+export type Foil = CardFoil;
 
 /** A pack in the Trading Post's machine (55, section 13.1). */
 export type { PackId };
@@ -216,7 +226,7 @@ export interface PassArt {
   /** The version showing for a hiker; Standard when they're not here. */
   shown: Record<string, Foil>;
   /** When each was bought (ISO dates, for the postmark). */
-  bought: Record<string, { gold?: string; prism?: string }>;
+  bought: Record<string, Partial<Record<Foil, string>>>;
 }
 
 /** The looks a pass has on (55, sections 16 to 19). */
@@ -243,7 +253,12 @@ export interface PassStyle {
 export type PassNotice =
   | { kind: 'rings'; gold: number; prism: number }
   /** The Choice packs left in the tray, paid back (56, section 22.2). */
-  | { kind: 'choicePacks'; gold: number };
+  | { kind: 'choicePacks'; gold: number }
+  /**
+   * Something the pass unlocked in the shop (58, section 13), and the level
+   * that did it where one did. The menu shows these too.
+   */
+  | { kind: 'unlock'; id: UnlockId; level?: DifficultyId };
 
 /**
  * A pack's cards, drawn when it's ripped and kept on it until a hiker is
@@ -313,6 +328,14 @@ export interface TrailPass {
   style: PassStyle;
   /** Notes the Trading Post shows once and clears (none: nothing to say). */
   notices?: PassNotice[];
+  /**
+   * What the pass has unlocked in the shop (58-hikers-unlocks-and-crafters.md,
+   * section 13), earned once and kept. Passes from before earn theirs as they
+   * load.
+   */
+  unlocks: UnlockId[];
+  /** Of those, the ones not looked at in the shop yet: their `NEW` tag. */
+  unlocksNew: UnlockId[];
   unopened: UnopenedPack[];
   /** Each hiker's repeats from packs, 0 to 3 (55, section 13.4). */
   repeats: Record<string, number>;
@@ -506,7 +529,7 @@ function readBlackDiamondBest(v: unknown): BlackDiamondBest | null {
 
 const strs = (v: unknown): string[] =>
   Array.isArray(v) ? [...new Set(v.filter((g): g is string => typeof g === 'string'))] : [];
-const isFoil = (v: unknown): v is Foil => v === 'gold' || v === 'prism';
+const isFoil = (v: unknown): v is Foil => v === 'gold' || v === 'prism' || v === 'nightmare';
 
 /** The pass's card art, read leniently: a version shows only if it's owned. */
 function readArt(v: unknown): PassArt {
@@ -527,9 +550,12 @@ function readArt(v: unknown): PassArt {
   if (isRecord(o.bought)) {
     for (const [id, b] of Object.entries(o.bought)) {
       if (!isRecord(b)) continue;
-      const gold = str(b.gold);
-      const prism = str(b.prism);
-      if (gold || prism) bought[id] = { ...(gold ? { gold } : {}), ...(prism ? { prism } : {}) };
+      const dates: Partial<Record<Foil, string>> = {};
+      for (const f of ['gold', 'prism', 'nightmare'] as const) {
+        const date = str(b[f]);
+        if (date) dates[f] = date;
+      }
+      if (Object.keys(dates).length) bought[id] = dates;
     }
   }
   return { owned, shown, bought };
@@ -684,7 +710,16 @@ export const bestTierOf = (pass: { record: Pick<PassRecord, 'bestTier'> }, hiker
 /** A new pass's Trading Post things: nothing yet, and flags planted (55, section 21). */
 const freshShop = (): Pick<
   TrailPass,
-  'capsEarned' | 'keys' | 'art' | 'cosmetics' | 'style' | 'unopened' | 'repeats' | 'packsOpened'
+  | 'capsEarned'
+  | 'keys'
+  | 'art'
+  | 'cosmetics'
+  | 'style'
+  | 'unopened'
+  | 'repeats'
+  | 'packsOpened'
+  | 'unlocks'
+  | 'unlocksNew'
 > => ({
   capsEarned: { gold: 0, prism: 0 },
   keys: { gold: 0, prism: 0 },
@@ -694,6 +729,8 @@ const freshShop = (): Pick<
   unopened: [],
   repeats: {},
   packsOpened: 0,
+  unlocks: [],
+  unlocksNew: [],
 });
 
 const isWhole = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
@@ -708,9 +745,24 @@ function readNotices(v: unknown): PassNotice[] {
         ? [{ kind: 'rings', gold: Math.round(n.gold), prism: Math.round(n.prism) }]
         : n.kind === 'choicePacks' && isWhole(n.gold)
           ? [{ kind: 'choicePacks', gold: Math.round(n.gold) }]
-          : [],
+          : n.kind === 'unlock' && isUnlockId(n.id)
+            ? [
+                {
+                  kind: 'unlock',
+                  id: n.id,
+                  ...(typeof n.level === 'string' &&
+                  (DIFFICULTY_IDS as readonly string[]).includes(n.level)
+                    ? { level: n.level as DifficultyId }
+                    : {}),
+                },
+              ]
+            : [],
   );
 }
+
+/** Stored unlocks, read leniently: known ids, each once. */
+const readUnlocks = (v: unknown): UnlockId[] =>
+  Array.isArray(v) ? [...new Set(v.filter(isUnlockId))] : [];
 
 /**
  * Token rings are gone (56, section 19.2): every ring id leaves the
@@ -744,8 +796,17 @@ export function refundRings(cosmetics: readonly string[]): {
  *
  * `from` is the version it was stored at: a pass from before version 3 has
  * its Black Diamond record rebuilt from the new trail's tries (56, section 17.2).
+ *
+ * Then it earns any unlock it now meets (58, section 13): a pass with a P on
+ * Hard earns the Diamond flag the first time it loads. Idempotent: what it
+ * has earned is kept, and only the new ones get a notice.
  */
 export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPass | null {
+  const pass = readPass(v, from);
+  return pass && earnUnlocks(pass);
+}
+
+function readPass(v: unknown, from: number): TrailPass | null {
   if (!isRecord(v)) return null;
   const id = str(v.id);
   const name = str(v.name);
@@ -830,6 +891,8 @@ export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPas
       // Passes from before Custom have no presets and no last setup (56, section 25).
       customPresets: readCustomPresets(r.customPresets),
       lastCustom: readLastCustom(r.lastCustom),
+      // Passes from before the unlocks have won none: the count starts now (58, section 13).
+      tierVWins: from >= 4 ? Math.max(0, Math.round(num(r.tierVWins))) : 0,
     },
     caps: { gold: caps.gold + rings.gold + choice.gold, prism: caps.prism + rings.prism },
     patches: Array.isArray(v.patches)
@@ -845,7 +908,15 @@ export function normalizePass(v: unknown, from: number = PASS_VERSION): TrailPas
     unopened: readUnopened(choice.unopened),
     repeats: readCounts(v.repeats),
     packsOpened: Math.max(0, Math.round(num(v.packsOpened))),
+    // Passes from before the unlocks have none yet: they earn theirs below.
+    ...readUnlockLists(v),
   };
+}
+
+/** The unlocks kept, and which are still NEW (only ones kept). */
+function readUnlockLists(v: Record<string, unknown>): Pick<TrailPass, 'unlocks' | 'unlocksNew'> {
+  const unlocks = readUnlocks(v.unlocks);
+  return { unlocks, unlocksNew: readUnlocks(v.unlocksNew).filter((id) => unlocks.includes(id)) };
 }
 
 export interface PassesRead {
@@ -946,6 +1017,7 @@ const freshRecord = (): PassRecord => ({
   blackDiamondEnds: [],
   customPresets: [],
   lastCustom: null,
+  tierVWins: 0,
 });
 
 export type PassResult =
@@ -1136,7 +1208,9 @@ export const biomesReached = (state: GameState): BiomeId[] => [
  * same pass when there's nothing to record. The hike goes in Past Hikes now,
  * before any end screen draws (51, section 1.2), with the golden and
  * prismatic caps it paid (55, section 9), and its hikers' tiers go in the
- * best tiers (55, section 15.3).
+ * best tiers (55, section 15.3). Its Tier V wins go in the record, and the
+ * pass earns any unlock it now meets (58-hikers-unlocks-and-crafters.md,
+ * section 13).
  */
 export function recordEnd(
   pass: TrailPass,
@@ -1188,7 +1262,10 @@ export function recordEnd(
   const hike = pastHikeOf(state, now, r.bestBlackDiamond);
   const earned = capsEarned(earnInputOf(state, hike));
   const paid = earnCaps(pass, earned, 'hike');
-  return earnPatches({
+  // Tier V wins (58, section 17): never from a Custom hike.
+  const tierVWins = r.tierVWins + (custom ? 0 : (state.counters.tierVWins ?? 0));
+  // Its unlocks (58, section 13), then its patches.
+  const recorded = earnUnlocks({
     ...paid,
     slots: withSlot(pass, slot, { ...info, over: true, recorded: true }),
     record: {
@@ -1202,9 +1279,11 @@ export function recordEnd(
       lastBiome: state.section.biome,
       pastHikes: addPastHike(r.pastHikes, { ...hike, earned }),
       bestTier: bestTierWith(r.bestTier, hike.party),
+      tierVWins,
       ...blackDiamond,
     },
   });
+  return earnPatches(recorded);
 }
 
 /**

@@ -3,15 +3,17 @@
  * flags of 12 × 8 art pixels, from the mock's `FLAGS`
  * (docs/mockups/dec7c/tools/zzMock.tsx), and eighteen more after Rainbow
  * (56-custom-black-diamond-and-shop.md, section 20; new-flags.ts.txt), three
- * of them animated. The leader plants the equipped one
- * at the summit, and the group on every tile where they beat a challenge
- * (18.2). Prices are in `BALANCE.cosmetics.flags.price`.
+ * of them animated, and four you unlock (58-hikers-unlocks-and-crafters.md,
+ * section 16; unlock-flags.ts.txt), three of them animated. The leader
+ * plants the equipped one at the summit, and the group on every tile where
+ * they beat a challenge (18.2). Prices are in `BALANCE.cosmetics.flags.price`.
  *
  * Each design is 8 rows of 12 letters, top row first; a letter is a color in
  * `FLAG_PALETTE`, except two that are filled in when the flag is drawn:
  * - `r`: the party's color (the leader's player color, moving if it's animated);
  * - `b`: the pass's color.
  */
+import type { ShopUnlockId } from './unlocks';
 
 export type FlagId =
   | 'partyColor'
@@ -40,7 +42,11 @@ export type FlagId =
   | 'mexican'
   | 'fiery'
   | 'tieDye'
-  | 'icy';
+  | 'icy'
+  | 'goldenFlag'
+  | 'diamondFlag'
+  | 'blackDiamondFlag'
+  | 'prismaticFlag';
 
 /**
  * An animated flag (56-custom-black-diamond-and-shop.md, section 20): each
@@ -48,7 +54,7 @@ export type FlagId =
  * and on beaten tiles (and in the shop). Its `px` is its still look, under
  * reduced motion.
  */
-export type FlagAnim = 'fiery' | 'tieDye' | 'icy';
+export type FlagAnim = 'fiery' | 'tieDye' | 'icy' | 'goldFlag' | 'diamondFlag' | 'prismFlag';
 
 export interface FlagDef {
   id: FlagId;
@@ -57,6 +63,8 @@ export interface FlagDef {
   px: readonly string[];
   /** How it moves; none: still. */
   anim?: FlagAnim;
+  /** Earned before it can be bought (58, section 16): what the pass must unlock. */
+  unlock?: ShopUnlockId;
 }
 
 /** A flag's cloth: 12 × 8 art pixels. */
@@ -114,6 +122,11 @@ export const FLAG_PALETTE: Readonly<Record<string, string>> = {
   y: '#FF9EBB',
   z: '#2E8B48',
   w: '#2B5D8C',
+  // The flags you unlock (58, section 16; unlock-flags.ts.txt).
+  A: '#E9B84A',
+  E: '#B9851F',
+  F: '#FFF1B0',
+  H: '#BFE6FF',
 };
 
 export const FLAGS: readonly FlagDef[] = [
@@ -499,6 +512,70 @@ export const FLAGS: readonly FlagDef[] = [
       'ssssWsssssss',
     ],
   },
+  // The four you unlock (58-hikers-unlocks-and-crafters.md, section 16).
+  {
+    id: 'goldenFlag',
+    name: 'Golden',
+    unlock: 'goldenFlag',
+    anim: 'goldFlag',
+    px: [
+      'AAAAAAAAAAAA',
+      'AAAAAFFAAAAA',
+      'AAAAAFFAAAAA',
+      'AAFFFFFFFFAA',
+      'AAAFFFFFFAAA',
+      'AAAAFFFFAAAA',
+      'AAAFFAAFFAAA',
+      'EEEEEEEEEEEE',
+    ],
+  },
+  {
+    id: 'diamondFlag',
+    name: 'Diamond',
+    unlock: 'diamondFlag',
+    anim: 'diamondFlag',
+    px: [
+      'HHHHHHHHHHHH',
+      'HHHHBWWBHHHH',
+      'HHHBWWWWBHHH',
+      'HHBWWWWWWBHH',
+      'HHHBWWWWBHHH',
+      'HHHHBWWBHHHH',
+      'HHHHHBBHHHHH',
+      'HHHHHHHHHHHH',
+    ],
+  },
+  {
+    id: 'blackDiamondFlag',
+    name: 'Black Diamond',
+    unlock: 'blackDiamondFlag',
+    px: [
+      'WWWWWWWWWWWW',
+      'WWWWWKKWWWWW',
+      'WWWWKKKKWWWW',
+      'WWWKKKKKKWWW',
+      'WWWKKKKKKWWW',
+      'WWWWKKKKWWWW',
+      'WWWWWKKWWWWW',
+      'WWWWWWWWWWWW',
+    ],
+  },
+  {
+    id: 'prismaticFlag',
+    name: 'Prismatic',
+    unlock: 'prismaticFlag',
+    anim: 'prismFlag',
+    px: [
+      'hhiijjkkllmm',
+      'hiijjkkllmmh',
+      'iijjkkllmmhh',
+      'ijjkkllmmhhi',
+      'jjkkllmmhhii',
+      'jkkllmmhhiij',
+      'kkllmmhhiijj',
+      'kllmmhhiijjk',
+    ],
+  },
 ];
 
 export const FLAG_BY_ID: Readonly<Record<FlagId, FlagDef>> = Object.fromEntries(
@@ -506,3 +583,6 @@ export const FLAG_BY_ID: Readonly<Record<FlagId, FlagDef>> = Object.fromEntries(
 ) as Record<FlagId, FlagDef>;
 
 export const isFlagId = (id: string): id is FlagId => id in FLAG_BY_ID;
+
+/** The flag a shop unlock opens, if it's a flag. */
+export const flagOfUnlock = (id: string): FlagDef | undefined => FLAGS.find((f) => f.unlock === id);

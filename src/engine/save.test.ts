@@ -823,6 +823,19 @@ describe('the unlocks’ counts (save v60 → v61, 58-hikers-unlocks-and-crafter
     expect(run(loaded.state, END).phase).toBe('afternoon');
   });
 
+  it('a v60 hike that had already ended gets no counts (its Past Hike won’t count them)', () => {
+    const over = fixtureGame();
+    for (const h of over.hikers) h.status = 'abandoned';
+    const raw = JSON.parse(serialize(over)) as Record<string, unknown>;
+    const counters = { ...(raw.counters as Record<string, unknown>) };
+    delete counters.minigameFails;
+    delete counters.tierVWins;
+    const loaded = deserialize(JSON.stringify({ ...raw, counters, saveVersion: 60 }));
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.state.counters.minigameFails).toBeUndefined();
+    expect(loaded.state.counters.tierVWins).toBeUndefined();
+  });
+
   it('a v60 save that somehow has counts keeps them', () => {
     const raw = JSON.parse(serialize(fixtureGame())) as Record<string, unknown>;
     const counters = { ...(raw.counters as Record<string, unknown>), minigameFails: 2 };

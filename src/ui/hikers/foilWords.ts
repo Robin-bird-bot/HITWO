@@ -1,6 +1,7 @@
 /**
- * The words on a golden or prismatic card (55-game-text.md, "Card Art"):
- * the header, the ribbon, the footer's last word and the postmark.
+ * The words on a golden or prismatic card (55-game-text.md, "Card Art"), and
+ * the Nightmare card (58-game-text.md, "The Nightmare card"): the header, the
+ * ribbon, the footer's last word and the postmark.
  */
 import type { Foil } from '../../store/passes';
 
@@ -8,18 +9,21 @@ import type { Foil } from '../../store/passes';
 export const FOIL_HEADER: Readonly<Record<Foil, string>> = {
   gold: '★ HIKE IN THE WOODS ★',
   prism: '◆ HIKE IN THE WOODS ◆',
+  nightmare: '◆ HIKE IN THE WOODS ◆',
 };
 
 /** The ribbon on the left edge. */
 export const FOIL_RIBBON: Readonly<Record<Foil, string>> = {
   gold: 'GOLDEN',
   prism: 'PRISMATIC',
+  nightmare: 'NIGHTMARE',
 };
 
-/** The footer's last word: `TRAIL POST · NO. 04 · GOLD`. */
+/** The footer's last word: `TRAIL POST · NO. 04 · GOLD`, `… · NIGHTMARE`. */
 export const FOIL_FOOTER: Readonly<Record<Foil, string>> = {
   gold: 'GOLD',
   prism: 'PRISM',
+  nightmare: 'NIGHTMARE',
 };
 
 /** The footer: `TRAIL POST · NO. {nn} · GOLD`, or without the number for a hiker who has none. */

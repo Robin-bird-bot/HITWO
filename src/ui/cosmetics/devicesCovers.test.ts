@@ -90,20 +90,29 @@ describe('55 §16.1 Device colors: the minigame GPS’s shell and buttons', () =
       }),
     );
 
-  it('Trail Green (owned) and four to buy, with their prices', () => {
+  it('Trail Green (owned) and six to buy, with their prices; three are unlocked first (58, §17)', () => {
     expect(DEVICE_COLORS.map((d) => d.name)).toEqual([
       'Trail Green',
       'Safety Orange',
       'Glacier',
       'Midnight',
       'Prismatic',
+      'Golden',
+      'Nightmare',
     ]);
     expect(BALANCE.cosmetics.devices.price).toEqual({
       safetyOrange: { gold: 60 },
       glacier: { gold: 60 },
       midnight: { gold: 60 },
       prismatic: { prism: 6 },
+      golden: { gold: 150 },
+      nightmare: { prism: 10 },
     });
+    expect(DEVICE_COLORS.filter((d) => d.unlock).map((d) => [d.id, d.unlock])).toEqual([
+      ['prismatic', 'prismaticDevice'],
+      ['golden', 'goldenDevice'],
+      ['nightmare', 'nightmareDevice'],
+    ]);
   });
 
   it('default: Trail Green, today’s TrailMate (the CSS’s own colors)', () => {
