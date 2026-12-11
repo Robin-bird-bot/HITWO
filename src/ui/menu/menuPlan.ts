@@ -84,6 +84,54 @@ export function prepScene(meta: MapMeta, { reduced = false }: { reduced?: boolea
   };
 }
 
+/**
+ * How the map sits on a wide window (63-phone-patch.md, section 7; Wyatt's
+ * answer, Dec 11): stage px = `x + z × p` across and `y + z × p` down for a
+ * point `p` of the scene as `prepScene` placed it.
+ */
+export interface MapView {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export const SAME_VIEW: MapView = { x: 0, y: 0, z: 1 };
+
+/**
+ * The map edge to edge (63-phone-patch.md, section 7). On a window wider
+ * than the stage's shape, the map fills it: it slides so its left edge meets
+ * the window's left edge (filling the left bar), then grows from there only
+ * as much as it needs to reach the window's right edge too, never more
+ * (about 3% on an iPhone 15). It grows about the stage's middle, so it still
+ * covers the top and bottom. A window at or narrower than the stage's shape
+ * keeps today's view.
+ *
+ * `win` is the window on the stage (`windowOnStage`), `map` the still's
+ * left edge and width on the stage (the scene's `tx` and `s × width`).
+ */
+export function mapView(
+  win: { left: number; right: number },
+  map: { left: number; width: number },
+): MapView {
+  if (win.left >= 0 && win.right <= STAGE.w) return SAME_VIEW;
+  // Where its left edge goes: the window's, unless it already reaches past it.
+  const edge = Math.min(map.left, win.left);
+  const z = Math.max(1, (win.right - edge) / map.width);
+  return { x: edge - z * map.left, y: (STAGE.h / 2) * (1 - z), z };
+}
+
+/** A scene's still on the stage: its left edge and width. */
+export const stillOnStage = (scene: Scene): { left: number; width: number } => ({
+  left: scene.tx,
+  width: scene.s * scene.meta.width,
+});
+
+/** A point of the scene where it shows on the stage, through the view. */
+export const throughView = (v: MapView, p: { x: number; y: number }): { x: number; y: number } => ({
+  x: v.x + v.z * p.x,
+  y: v.y + v.z * p.y,
+});
+
 /** The camera's top at scene time `u`: a steady climb, then still. */
 export const camY = (scene: Scene, u: number): number =>
   scene.climb <= 0
@@ -120,9 +168,11 @@ export interface Hop {
  * each decision every neighbor is scored (lowest wins): its distance on
  * screen from the hiker's target height 0.55 s from now, a random 0–170, +90
  * for the tile just left, +45 for a tile another hiker is on, and +400 under
- * the panel. Near its target, a hiker stays put now and then.
+ * the panel. Near its target, a hiker stays put now and then. On a wide
+ * window, "on screen" is through the map's `view` (63, section 7), so the
+ * panel still covers the tiles it really covers.
  */
-export function planHops(scene: Scene, seed: number): Hop[][] {
+export function planHops(scene: Scene, seed: number, view: MapView = SAME_VIEW): Hop[][] {
   const n = M.hikersPerScene;
   const hops: Hop[][] = Array.from({ length: n }, () => []);
   if (scene.reduced) return hops;
@@ -130,8 +180,8 @@ export function planHops(scene: Scene, seed: number): Hop[][] {
   const at = Array.from({ length: n }, () => scene.start);
   const prev = Array.from({ length: n }, () => -1);
   const next: number[] = M.firstHops.slice(0, n);
-  const screenY = (k: number, t: number) => tileOnStage(scene, k, t).y;
-  const underPanel = (k: number) => tileOnStage(scene, k, 0).x < M.panelX;
+  const screenY = (k: number, t: number) => throughView(view, tileOnStage(scene, k, t)).y;
+  const underPanel = (k: number) => throughView(view, tileOnStage(scene, k, 0)).x < M.panelX;
   for (let t = 0; t < scene.dur + 4; t += 0.05) {
     for (let j = 0; j < n; j++) {
       if (t < next[j]!) continue;

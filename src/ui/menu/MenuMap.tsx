@@ -7,22 +7,33 @@
  *
  * The map's clock adds up the frames' time, so it pauses while the tab is
  * hidden and picks up where it was. Nothing here takes the pointer.
+ *
+ * On a window wider than the stage's shape it fills the window, edge to edge
+ * (63-phone-patch.md, section 7): `MenuScreen` draws it behind the stage
+ * (`StageBleed`), and each scene sits through `mapView`, its hikers on it.
+ * It fades in as it opens, with the loading mark if its first still isn't
+ * there yet (section 8).
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { PARTY_COLORS } from '../../content/partyColors';
 import { asset } from '../../config/assets';
+import { FadeIn } from '../loading/FadeIn';
+import { useWindowBox } from '../stage/StageContext';
+import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
 import { clock } from '../who/clock';
 import { portraitSrc } from '../who/passWords';
-import { keepPictures, loadAllMetas, loadPicture, MENU_STILLS } from './menuMaps';
+import { keepPictures, loadAllMetas, loadPicture, MENU_STILLS, pictureReady } from './menuMaps';
 import {
   camY,
   dealHikers,
   faceScale,
   hikerAt,
+  mapView,
   planHops,
   prepScene,
   sceneAt,
   seededRandom,
+  stillOnStage,
   type Hop,
   type MapMeta,
   type Scene,
@@ -53,13 +64,26 @@ const MAX_STEP = 0.1;
 
 export function MenuMap({ pool, favorite, colors = PARTY_COLORS, reduced, onTag }: MenuMapProps) {
   const [metas, setMetas] = useState<MapMeta[] | null>(null);
+  // The first still decoded (the map is ready to show: section 8's mark until then).
+  const [firstIn, setFirstIn] = useState(() => !!MENU_STILLS[0] && pictureReady(MENU_STILLS[0]));
   useEffect(() => {
     let live = true;
     void loadAllMetas().then((m) => live && setMetas(m));
+    const first = MENU_STILLS[0];
+    if (first) void loadPicture(first).then(() => live && setFirstIn(true));
     return () => {
       live = false;
     };
   }, []);
+
+  // The window on the stage, sideways only: a wide window's sides show the
+  // map; a tall window's bars stay as they are (63, section 7).
+  const box = useWindowBox();
+  const side = { left: Math.min(0, box.left), right: Math.max(STAGE_WIDTH, box.right) };
+  const sideRef = useRef(side);
+  useEffect(() => {
+    sideRef.current = side;
+  });
 
   // A seed per menu visit: the hikers and their hops differ each time.
   const [seed] = useState(() => Math.floor(Math.random() * 2 ** 31));
@@ -90,7 +114,9 @@ export function MenuMap({ pool, favorite, colors = PARTY_COLORS, reduced, onTag 
     const hops = (k: number) => {
       let h = hopsOf.current.get(k);
       if (!h) {
-        h = planHops(sceneOf(k), seed + k * 7919);
+        // Planned on the map as it shows now (a wide window's view), so the panel's tiles hold.
+        const scene = sceneOf(k);
+        h = planHops(scene, seed + k * 7919, mapView(sideRef.current, stillOnStage(scene)));
         hopsOf.current.set(k, h);
       }
       return h;
@@ -99,7 +125,8 @@ export function MenuMap({ pool, favorite, colors = PARTY_COLORS, reduced, onTag 
     let last: number | null = null;
     let v = 0;
     let tagK = -1;
-    let showing = '0';
+    // Nothing yet, so the first frame loads the first still and the next one.
+    let showing = '';
     const tick = () => {
       const ms = clock();
       v += last === null ? 0 : Math.min(MAX_STEP, Math.max(0, (ms - last) / 1000));
@@ -153,18 +180,32 @@ export function MenuMap({ pool, favorite, colors = PARTY_COLORS, reduced, onTag 
     return () => cancelAnimationFrame(frame);
   }, [scenes, reduced, seed]);
 
-  if (!scenes.length) return <div className={styles.map} aria-hidden="true" data-menu-map />;
+  // The map's box: the stage, or the window's width on a wide one.
+  const mapBox = {
+    left: side.left,
+    top: 0,
+    width: side.right - side.left,
+    height: STAGE_HEIGHT,
+  };
+  const ready = scenes.length > 0 && firstIn;
   return (
-    <div className={styles.map} aria-hidden="true" data-menu-map>
+    <FadeIn className={styles.map} ready={ready} aria-hidden="true" data-menu-map="" style={mapBox}>
       {shown.map((k) => {
+        if (!scenes.length) return null;
         const scene = scenes[k % scenes.length]!;
         const id = MENU_STILLS[k % scenes.length]!;
+        const view = mapView(side, stillOnStage(scene));
         return (
           <div
             key={k}
             ref={(el) => void (el ? layerRefs.current.set(k, el) : layerRefs.current.delete(k))}
             className={styles.scene}
-            style={{ opacity: k === shown[0] ? 1 : 0 }}
+            style={{
+              opacity: k === shown[0] ? 1 : 0,
+              // The stage's own corner, then the map's view on a wide window.
+              left: -side.left,
+              transform: `translate(${view.x.toFixed(2)}px, ${view.y.toFixed(2)}px) scale(${view.z.toFixed(5)})`,
+            }}
           >
             <img
               className={styles.still}
@@ -190,6 +231,6 @@ export function MenuMap({ pool, favorite, colors = PARTY_COLORS, reduced, onTag 
           </div>
         );
       })}
-    </div>
+    </FadeIn>
   );
 }

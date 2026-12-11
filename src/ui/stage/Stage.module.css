@@ -13,6 +13,22 @@
   transform-origin: 0 0;
 }
 
+/* Behind the stage, the whole window (63-phone-patch.md, section 7): the menu's map. */
+.bleed {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The stage's box on that layer: stage pixels, nothing cut off at its edges. */
+.bleedStage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
 /* Tooltips and hover windows (Phase 10.6): above every window, never clipped by one. */
 .topLayer {
   position: absolute;

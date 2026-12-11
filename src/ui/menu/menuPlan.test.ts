@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
+import { fitStage, windowOnStage } from '../stage/fitStage';
 import {
   beatAt,
   camY,
@@ -12,10 +13,14 @@ import {
   faceScale,
   introAt,
   introEnd,
+  mapView,
   planHops,
   prepScene,
+  SAME_VIEW,
   sceneAt,
   seededRandom,
+  stillOnStage,
+  throughView,
   tileOnStage,
   type MapMeta,
 } from './menuPlan';
@@ -128,6 +133,112 @@ describe('46 test 14: the hops', () => {
     expect(scenes.every((s) => s.length === 3 && new Set(s).size === 3)).toBe(true);
     // The first 7 dealt are all different.
     expect(new Set(scenes.flat().slice(0, 7)).size).toBe(7);
+  });
+});
+
+describe('63 section 7: the map edge to edge', () => {
+  /** The window on the stage, sideways (as MenuMap takes it). */
+  const sides = (w: number, h: number) => {
+    const box = windowOnStage(w, h, fitStage(w, h));
+    return { left: Math.min(0, box.left), right: Math.max(1600, box.right), box };
+  };
+  const WINDOWS = {
+    iPhone15: [852, 393],
+    stage: [1600, 1000],
+    hd: [1920, 1080],
+    narrow43: [1024, 768],
+    ultrawide: [3440, 1440],
+  } as const;
+
+  it('keeps today’s view where the window is the stage’s shape or narrower', () => {
+    for (const [w, h] of [WINDOWS.stage, WINDOWS.narrow43, [1600, 1200], [390, 844]] as const) {
+      for (const meta of STILLS) {
+        expect(mapView(sides(w, h), stillOnStage(prepScene(meta)))).toEqual(SAME_VIEW);
+      }
+    }
+  });
+
+  it('on a wide window: the left edge meets the window’s, it grows just enough to reach the right, and covers top to bottom', () => {
+    for (const [w, h] of [WINDOWS.iPhone15, WINDOWS.hd, WINDOWS.ultrawide, [2000, 1000]] as const) {
+      const win = sides(w, h);
+      for (const meta of STILLS) {
+        const scene = prepScene(meta);
+        const still = stillOnStage(scene);
+        const v = mapView(win, still);
+        const left = v.x + v.z * still.left;
+        const right = v.x + v.z * (still.left + still.width);
+        // Today every still sits on the stage's left edge: it slides left to the window's.
+        expect(still.left, meta.biome).toBe(0);
+        expect(left, meta.biome).toBeCloseTo(win.left, 6);
+        expect(right, meta.biome).toBeGreaterThanOrEqual(win.right - 1e-6);
+        // Never more than it needs: no growing if it reaches already, else exactly to the edge.
+        if (v.z > 1) expect(right, meta.biome).toBeCloseTo(win.right, 6);
+        else expect(still.width - (win.right - win.left), meta.biome).toBeGreaterThanOrEqual(0);
+        // Top to bottom, at every moment of the climb.
+        for (let u = 0; u <= scene.dur + 0.01; u += 0.5) {
+          const y = camY(scene, u);
+          expect(v.y + v.z * y, meta.biome).toBeLessThanOrEqual(win.box.top + 1e-6);
+          expect(v.y + v.z * (y + scene.s * meta.height), meta.biome).toBeGreaterThanOrEqual(
+            win.box.bottom - 1e-6,
+          );
+        }
+      }
+    }
+  });
+
+  it('grows about 3% on an iPhone 15 (852 × 393), and not at all on a 1920 × 1080 screen', () => {
+    for (const meta of STILLS) {
+      const still = stillOnStage(prepScene(meta));
+      // Every still is 2100 stage px wide; the window is 852 / 0.393 ≈ 2168 of them.
+      expect(still.width).toBeCloseTo(2100);
+      const phone = mapView(sides(...WINDOWS.iPhone15), still);
+      expect(phone.z).toBeGreaterThan(1.02);
+      expect(phone.z).toBeLessThan(1.04);
+      expect(phone.x).toBeCloseTo(sides(...WINDOWS.iPhone15).left, 6);
+      // 1920 × 1080: a 96 px bar each side (89 stage px), and 2100 is wide enough.
+      const hd = mapView(sides(...WINDOWS.hd), still);
+      expect(hd.z).toBe(1);
+      expect(hd.x).toBeCloseTo(-96 / 1.08, 6);
+      expect(hd.y).toBe(0);
+    }
+  });
+
+  it('the hikers plan their hops through the view, so they keep out from under the panel and on the window', () => {
+    const win = sides(...WINDOWS.iPhone15);
+    // Hops onto a tile the panel really covers, though another neighbor was free.
+    let withView = 0;
+    let withoutView = 0;
+    for (const meta of STILLS) {
+      const scene = prepScene(meta);
+      const v = mapView(win, stillOnStage(scene));
+      const under = (k: number) => throughView(v, tileOnStage(scene, k, 0)).x < M.panelX;
+      const avoidable = (h: { from: number; to: number }) =>
+        under(h.to) && !scene.neighbors[h.from]!.every(under);
+      for (const seed of [1, 7, 42]) {
+        const hops = planHops(scene, seed, v);
+        const all = hops.flat();
+        const bad = all.filter(avoidable).length;
+        // The panel's cost is a cost, not a wall: at most a few hops (Glacier Fields has some).
+        expect(bad / all.length, meta.biome).toBeLessThanOrEqual(0.06);
+        withView += bad;
+        withoutView += planHops(scene, seed).flat().filter(avoidable).length;
+        // And they stay on the window.
+        for (let j = 0; j < 3; j++) {
+          let on = 0;
+          let all = 0;
+          for (let u = 0; u <= scene.dur; u += 0.1) {
+            const p = hikerAt(scene, hops, j, u);
+            const at = throughView(v, { x: p.x, y: p.y - p.lift });
+            all++;
+            if (at.x >= win.left && at.x <= win.right && at.y >= 0 && at.y <= 1000) on++;
+          }
+          // Nearly always all of it; the rare worst (Glacier Fields, seed 7) is about 91%.
+          expect(on / all, `${meta.biome} hiker ${j}`).toBeGreaterThanOrEqual(0.9);
+        }
+      }
+    }
+    // Planned as if the map hadn't moved, many more would land under it.
+    expect(withView * 5).toBeLessThan(withoutView);
   });
 });
 

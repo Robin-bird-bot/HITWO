@@ -17,13 +17,36 @@
   text-transform: uppercase;
 }
 
-/* Across the left, so the panel reads. */
+/*
+ * Across the left, so the panel reads: from the stage's left edge to 45% of
+ * it (720 px). Behind the stage with the map, so on a wide window it also
+ * covers the map at the window's left side (--bleed-l), all dark there
+ * (63-phone-patch.md, section 7).
+ */
 .shade {
   position: absolute;
-  inset: 0;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--bleed-l, 0px));
+  right: calc(-1 * var(--bleed-r, 0px));
   z-index: 2;
-  background: linear-gradient(90deg, rgba(20, 16, 12, 0.55), rgba(20, 16, 12, 0) 45%);
+  background: linear-gradient(
+    90deg,
+    rgba(20, 16, 12, 0.55) var(--bleed-l, 0px),
+    rgba(20, 16, 12, 0) calc(var(--bleed-l, 0px) + 720px)
+  );
   pointer-events: none;
+}
+
+/* A window's dim (the parchment's), on the map at a wide window's sides. */
+.sideDim {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  background: rgba(10, 8, 6, 0.55);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
 }
 
 .panel {

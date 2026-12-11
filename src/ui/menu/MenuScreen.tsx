@@ -50,6 +50,9 @@ import {
   type MenuEvent,
   type MenuWindow,
 } from './menuFlow';
+import { StageBleed } from '../stage/Stage';
+import { useWindowBox } from '../stage/StageContext';
+import { STAGE_WIDTH } from '../stage/fitStage';
 import { MenuIcon } from './menuIcons';
 import { MenuMap, type MapTag } from './MenuMap';
 import { loadAllMetas, MENU_STILLS } from './menuMaps';
@@ -276,17 +279,43 @@ export function MenuScreen({
   }, []);
 
   const tagBiome = BIOMES[tag.biome as BiomeId] ?? BIOMES.meadow;
+  // The window on the stage, sideways (the map's and the shade's reach, section 7).
+  const box = useWindowBox();
+  const side = { left: Math.min(0, box.left), right: Math.max(STAGE_WIDTH, box.right) };
 
   return (
     <main className={styles.screen} aria-label="Hike in the Woods" onPointerDownCapture={skip}>
-      <MenuMap
-        pool={pool}
-        favorite={pass.favorite}
-        colors={shades}
-        reduced={reduced}
-        onTag={setTag}
-      />
-      <div ref={shadeRef} className={styles.shade} />
+      {/* The map and its shade behind the stage, so a wide window shows the map edge to
+          edge (63-phone-patch.md, section 7); the rest stays on the stage. */}
+      <StageBleed>
+        <MenuMap
+          pool={pool}
+          favorite={pass.favorite}
+          colors={shades}
+          reduced={reduced}
+          onTag={setTag}
+        />
+        <div
+          ref={shadeRef}
+          className={styles.shade}
+          style={
+            {
+              '--bleed-l': `${-side.left}px`,
+              '--bleed-r': `${side.right - STAGE_WIDTH}px`,
+            } as CSSProperties
+          }
+        />
+        {/* A window dims the stage; the map at the window's sides dims with it. */}
+        {win !== null && win !== 'settings' && side.left < 0 && (
+          <>
+            <div className={styles.sideDim} style={{ left: side.left, width: -side.left }} />
+            <div
+              className={styles.sideDim}
+              style={{ left: STAGE_WIDTH, width: side.right - STAGE_WIDTH }}
+            />
+          </>
+        )}
+      </StageBleed>
 
       <div className={styles.panel}>
         <div ref={titleRef} className={`${parch.parch} ${styles.title}`}>

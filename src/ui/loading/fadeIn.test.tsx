@@ -92,11 +92,12 @@ describe('where it’s used (63, section 8)', () => {
       '../shop/TradingPost.tsx',
       '../shop/opening/PackOpening.tsx',
       '../gallery/MinigameGrid.tsx',
+      '../menu/MenuMap.tsx',
     ],
     { eager: true, query: '?raw', import: 'default' },
   );
-  it('the phone layer, the card reveal, packing, the Trading Post, a pack opening and the Gallery', () => {
-    expect(Object.keys(sources)).toHaveLength(6);
+  it('the phone layer, the card reveal, packing, the Trading Post, a pack opening, the Gallery and the menu’s map', () => {
+    expect(Object.keys(sources)).toHaveLength(7);
     for (const [file, source] of Object.entries(sources)) {
       expect(source, file).toMatch(/from '\.\.\/(\.\.\/)?loading\/(FadeIn|fade)'/);
       expect(source, file).toMatch(/<FadeIn\b|FADE_IN/);
