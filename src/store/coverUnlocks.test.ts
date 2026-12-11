@@ -248,3 +248,61 @@ describe('62 §4.3 Earned once, kept, with a notice and NEW', () => {
     expect(hasUnlock(not, 'goldenCover')).toBe(false);
   });
 });
+
+describe('62 §6 Saving: the readers already drop or ignore unknown ids, so no version bump', () => {
+  const roundTrip = (p: unknown): TrailPass => {
+    const storage = memoryStorage({
+      [PASSES_KEY]: JSON.stringify({ passVersion: PASS_VERSION, passes: [p] }),
+    });
+    return readPasses(storage, NOW).list.passes[0]!;
+  };
+
+  it('the pass list is still version 5', () => {
+    expect(PASS_VERSION).toBe(5);
+  });
+
+  it('a new cover, Thunderstorm and the cover unlocks come back as they were saved', () => {
+    const p = newPass();
+    const saved = {
+      ...p,
+      cosmetics: ['cover:aurora', 'cover:golden', 'color:thunderstorm'],
+      style: {
+        ...p.style,
+        cover: 'cover:golden',
+        colors: ['thunderstorm', 'blue', 'yellow', 'purple'],
+      },
+      unlocks: ['goldenCover'],
+      unlocksNew: ['goldenCover'],
+      // Kept: once earned, the hikes that earned it can leave Past Hikes.
+      record: { ...p.record, pastHikes: [] },
+    };
+    const back = roundTrip(JSON.parse(JSON.stringify(saved)));
+    expect(back.cosmetics).toEqual(saved.cosmetics);
+    expect(back.style.cover).toBe('cover:golden');
+    expect(back.style.colors).toEqual(['thunderstorm', 'blue', 'yellow', 'purple']);
+    expect(back.unlocks).toEqual(['goldenCover']);
+    expect(back.unlocksNew).toEqual(['goldenCover']);
+  });
+
+  it('a newer save’s unknown ones: the unlock and its notice dropped, the color falls back, the cover ignored', () => {
+    const p = newPass();
+    const back = roundTrip({
+      ...JSON.parse(JSON.stringify(p)),
+      cosmetics: ['cover:sparkle', 'color:sparkle'],
+      style: {
+        ...p.style,
+        cover: 'cover:sparkle',
+        colors: ['sparkle', 'blue', 'yellow', 'purple'],
+      },
+      unlocks: ['sparkleCover', 'goldenFlag'],
+      unlocksNew: ['sparkleCover'],
+      notices: [{ kind: 'unlock', id: 'sparkleCover' }],
+    });
+    expect(back.unlocks).toEqual(['goldenFlag']);
+    expect(back.unlocksNew).toEqual([]);
+    expect(back.notices ?? []).toEqual([]);
+    expect(back.style.colors).toEqual(['orange', 'blue', 'yellow', 'purple']);
+    // Kept as written, and shown as today's cover (`isPassCoverId`; animatedCovers.test.ts).
+    expect(back.style.cover).toBe('cover:sparkle');
+  });
+});
