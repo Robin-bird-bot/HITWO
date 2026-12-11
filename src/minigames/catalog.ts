@@ -2514,12 +2514,13 @@ export const LEAF_SEARCH: MinigameInfo = {
 const PJ = B.pileJump;
 
 /**
- * Pile Jump, with its Cliff Dive skin (`skin: 'cliffDive'`, from the card;
- * the testing tab's `#…&skin=cliffDive`). One hiker at a time.
+ * Pile Dive (Pile Jump until Dec 11; its id stays `pileJump`: 62, section 2),
+ * with its Cliff Dive skin (`skin: 'cliffDive'`, from the card; the testing
+ * tab's `#…&skin=cliffDive`). One hiker at a time.
  */
 export const PILE_JUMP: MinigameInfo = {
   id: 'pileJump',
-  name: 'Pile Jump',
+  name: 'Pile Dive',
   baseGame: 'Falling',
   category: 'move',
   // One line for both looks (Claude's call; the cards carry 52-game-text.md's card text).

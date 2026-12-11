@@ -58,7 +58,9 @@ The words for `52-gallery-dodge-biome-games-and-muffin.md`. These are Claude's f
 | Meter | LEAVES {n}/{goal} | `game:leafRaker:meter` |
 | Penalty | If failed: lose {x} Energy. | `card:leaf-raker:penalty` |
 
-## Pile Jump (Autumn Hardwoods)
+## Pile Dive (Autumn Hardwoods)
+
+Called Pile Jump until Dec 11 (62-posters-covers-and-colors.md, section 2); its ids (`pile-jump`, `pileJump`) stay.
 
 | Where | Text | ID |
 | --- | --- | --- |

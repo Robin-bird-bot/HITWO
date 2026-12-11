@@ -3264,6 +3264,31 @@ export const BALANCE = {
    * otherwise.
    */
   phone: {
+    /**
+     * How are you playing? (§1) in the split look (62-posters-covers-and-colors.md,
+     * section 3; prototype docs/mockups/dec11/tools/zzPick.tsx). Shares of
+     * the window, as the screen sizes to the window, not the stage.
+     */
+    pick: {
+      /**
+       * The dashed line between the halves runs from this share of the height
+       * to this one (held upright, of the width). TODO(wyatt): [16%] and [84%], Wyatt's.
+       */
+      lineFrom: 0.16,
+      lineTo: 0.84,
+      /** While one half is lit (hovered, or reached with the arrow keys), the other dims to this. TODO(wyatt): [50%], Wyatt's. */
+      dim: 0.5,
+      /** The lit half's icon grows this much and lifts this share of the height. TODO(wyatt): 1.07 and 1%, the prototype's. */
+      grow: 1.07,
+      lift: 0.01,
+      /**
+       * Held upright, sized by the width as well (Claude's call): the icon at
+       * most this share of the height or of the width tall, the name at most
+       * this share of the width, and this share of the height kept free
+       * under the halves for the bottom line. TODO(wyatt): 0.16, 0.34, 0.11 and 0.09, Claude's call.
+       */
+      upright: { iconHeight: 0.16, iconWidth: 0.34, name: 0.11, footRoom: 0.09 },
+    },
     /** Settings → Controls' Stick size: Big draws the sticks this much bigger (§2). TODO(wyatt): [1.25], Claude's call. */
     bigStick: 1.25,
     /** Turn your phone sideways: the phone outline turns once per this long (s, §3). TODO(wyatt): 2.4, Wyatt's. */

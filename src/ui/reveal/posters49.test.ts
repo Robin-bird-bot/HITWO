@@ -33,13 +33,13 @@ describe('49 section 8.1: a real poster always wins', () => {
     )!;
     expect(posterFor(artOnly)).toBe(cardArt(artOnly));
     // No poster, no art: its own path, which falls back to the placeholder.
-    expect(card('hailstorm').art).toBe(false);
-    expect(posterFor(card('hailstorm'))).toBe(ownPoster('hailstorm'));
+    expect(card('ember-watch').art).toBe(false);
+    expect(posterFor(card('ember-watch'))).toBe(ownPoster('ember-watch'));
   });
 
   it('shows posters in the wide frames too, before old art', () => {
     expect(cardPicture(card('bear-attack'))).toMatch(/posters\/bear-attack\.webp$/);
-    expect(cardPicture(card('hailstorm'))).toBeUndefined();
+    expect(cardPicture(card('ember-watch'))).toBeUndefined();
   });
 
   it('gives Gun Bear Attack! its rifle poster instead of Bear Country', () => {

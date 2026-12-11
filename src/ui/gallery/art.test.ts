@@ -28,7 +28,7 @@ function pass(seenCards: string[] = []): TrailPass {
 describe('the posters on the wall', () => {
   it('one for each real poster, no more', () => {
     expect(ART_POSTERS.map((p) => p.key).sort()).toEqual([...POSTER_KEYS].sort());
-    expect(ART_POSTERS).toHaveLength(70);
+    expect(ART_POSTERS).toHaveLength(80);
   });
 
   it('a version poster has its version’s name', () => {
@@ -69,7 +69,7 @@ describe('the wall', () => {
       'crossing--road',
     ]);
     expect(wall.seen).toBe(2);
-    expect(wall.total).toBe(70);
+    expect(wall.total).toBe(80);
     // The chips narrow the wall, not the count.
     const opp = artWall('opportunity', ['bee-attack'], false);
     expect(opp.posters.every((p) => p.kind === 'opportunity')).toBe(true);
@@ -80,7 +80,7 @@ describe('the wall', () => {
 
   it('dev mode sees every poster', () => {
     const wall = artWall('all', [], true);
-    expect(wall.seen).toBe(70);
+    expect(wall.seen).toBe(80);
     expect(wall.posters.every((p) => p.seen)).toBe(true);
   });
 });
@@ -91,12 +91,12 @@ describe('the Art tab, drawn', () => {
 
   it('the chips, SEEN n / total, seen posters and blacked-out ones', () => {
     const html = tab(pass(['bee-attack', 'crossing--road']));
-    expect(html).toMatch(/aria-pressed="true"[^>]*>ALL<b>70<\/b>/);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>ALL<b>80<\/b>/);
     expect(html).toContain('CHALLENGES');
     expect(html).toContain('OPPORTUNITIES');
-    expect(html).toContain('SEEN 2 / 70');
-    expect(count(html, 'data-locked="true"')).toBe(68);
-    expect(count(html, 'title="Find this card on the trail to see its poster."')).toBe(68);
+    expect(html).toContain('SEEN 2 / 80');
+    expect(count(html, 'data-locked="true"')).toBe(78);
+    expect(count(html, 'title="Find this card on the trail to see its poster."')).toBe(78);
     expect(html).toContain('aria-label="Traffic Crossing"');
     expect(html).toContain('>Traffic Crossing</span>');
     expect(html).not.toContain('DEV MODE');
@@ -105,7 +105,7 @@ describe('the Art tab, drawn', () => {
   it('dev mode: every poster is seen', () => {
     const html = tab(pass(), true);
     expect(html).not.toContain('data-locked');
-    expect(html).toContain('SEEN 70 / 70');
+    expect(html).toContain('SEEN 80 / 80');
     expect(html).toContain('DEV MODE: EVERY POSTER IS SEEN');
   });
 

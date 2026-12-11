@@ -1,5 +1,6 @@
 /**
- * Pile Jump and Cliff Dive on screen, in the pop-up and on their cards
+ * Pile Dive (Pile Jump until Dec 11: 62-posters-covers-and-colors.md, section
+ * 2) and Cliff Dive on screen, in the pop-up and on their cards
  * (52-gallery-dodge-biome-games-and-muffin.md, section 4.3; the words are
  * 52-game-text.md's).
  */
@@ -29,10 +30,11 @@ const render = (settings: MinigameSettings) =>
   );
 const text = (p: readonly { text: string }[]) => p.map((x) => x.text).join('');
 
-describe('Pile Jump on screen', () => {
-  it('Pile Jump: its name, the words doc’s hint and the DOWN meter', () => {
+describe('Pile Dive on screen', () => {
+  it('Pile Dive: its name, the words doc’s hint and the DOWN meter', () => {
     const html = render(at(1));
-    expect(html).toContain('PILE JUMP');
+    expect(html).toContain('PILE DIVE');
+    expect(html).not.toContain('PILE JUMP');
     expect(html).toContain('A D OR ← → TO STEER · LAND IN THE PILE');
     expect(html).toContain('DOWN');
   });
@@ -41,11 +43,11 @@ describe('Pile Jump on screen', () => {
     const html = render(at(4, { skin: 'cliffDive' }));
     expect(html).toContain('CLIFF DIVE');
     expect(html).toContain('A D OR ← → TO STEER · LAND IN THE DEEP WATER');
-    expect(html).not.toContain('PILE JUMP');
+    expect(html).not.toContain('PILE DIVE');
   });
 });
 
-describe('Pile Jump’s pop-up', () => {
+describe('Pile Dive’s pop-up', () => {
   it('How to play, for each look', () => {
     expect(text(PILE_JUMP_POPUP.howToPlay(at(1)))).toBe(
       'Jump and steer as you fall. Miss the branches and birds, and land in the leaf pile. Each hit costs a heart.',
@@ -121,7 +123,20 @@ describe('Pile Jump’s pop-up', () => {
 describe('the cards (52, section 4.3)', () => {
   const card = (id: string) => CARDS[id] as ChallengeDef;
 
-  it('Pile Jump: Tier I, Forest and Mountain nodes, Autumn Hardwoods only; a Fall', () => {
+  it('Pile Dive keeps the ids pile-jump (card) and pileJump (game), and Cliff Dive its name (62, section 2)', () => {
+    const c = card('pile-jump');
+    expect(c.id).toBe('pile-jump');
+    expect(c.name).toBe('Pile Dive');
+    expect(c.minigame?.game).toBe('pileJump');
+    expect(PILE_JUMP).toMatchObject({ id: 'pileJump', name: 'Pile Dive' });
+    expect(card('cliff-dive').name).toBe('Cliff Dive');
+    // Nothing the player reads says Pile Jump.
+    for (const words of [c.name, PILE_JUMP.name, c.description ?? '', ...c.penaltyText]) {
+      expect(words).not.toMatch(/pile jump/i);
+    }
+  });
+
+  it('Pile Dive: Tier I, Forest and Mountain nodes, Autumn Hardwoods only; a Fall', () => {
     const c = card('pile-jump');
     expect(c.tier).toBe(1);
     expect(c.nodes).toEqual(['forest', 'mountain']);
@@ -149,7 +164,7 @@ describe('the cards (52, section 4.3)', () => {
   });
 
   it('the end screen names the look', () => {
-    expect(endInfo(PILE_JUMP, { tier: 2 }).subtitle).toBe('PILE JUMP · TIER II');
+    expect(endInfo(PILE_JUMP, { tier: 2 }).subtitle).toBe('PILE DIVE · TIER II');
     expect(endInfo(PILE_JUMP, { tier: 1, skin: 'cliffDive' }).subtitle).toBe('CLIFF DIVE · TIER I');
   });
 });
