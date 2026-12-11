@@ -24,6 +24,7 @@ export function TurnBar({
   lead,
   extra,
   max,
+  outcome,
 }: {
   /** In line order. */
   hikers: readonly MinigameHiker[];
@@ -37,16 +38,21 @@ export function TurnBar({
   extra?(id: string): ReactNode;
   /** Show only this many: the one playing and those next (where the strip clips). */
   max?: number;
+  /**
+   * How each hiker's part ended, when the words don't say PASSED or FAILED
+   * (Fallen Branch's CUT and NOT CUT): its sound, and a fail's look.
+   */
+  outcome?(id: string): 'passed' | 'failed' | null;
 }) {
+  const ended = (id: string) => {
+    if (outcome) return outcome(id);
+    const w = word(id);
+    return w === 'PASSED' ? 'passed' : w === 'FAILED' ? 'failed' : null;
+  };
   // The next hiker's turn, and each hiker's part passing or failing.
   useTurnSound(active);
   useHikerResults(
-    Object.fromEntries(
-      hikers.map((h) => {
-        const w = word(h.id);
-        return [h.id, w === 'PASSED' ? 'passed' : w === 'FAILED' ? 'failed' : null];
-      }),
-    ),
+    Object.fromEntries(hikers.map((h) => [h.id, ended(h.id)])),
     Object.fromEntries(hikers.map((h) => [h.id, h.voice])),
   );
   // The current hiker leads (Dec 6, 50 section 2), and between turns the
@@ -59,17 +65,18 @@ export function TurnBar({
       <span className={styles.slots}>
         {shown.map((h) => {
           const w = word(h.id);
+          const failed = ended(h.id) === 'failed';
           return (
             <span
               key={h.id}
               className={styles.slot}
               data-active={h.id === active || undefined}
-              data-failed={w === 'FAILED' || undefined}
+              data-failed={failed || undefined}
             >
               {lead ? (
                 lead(h.id)
               ) : (
-                <HikerToken hiker={h} size={10} state={w === 'FAILED' ? 'out' : undefined} />
+                <HikerToken hiker={h} size={10} state={failed ? 'out' : undefined} />
               )}
               <span className={styles.slotWords}>
                 <span className={styles.slotName}>{h.name.toUpperCase()}</span>

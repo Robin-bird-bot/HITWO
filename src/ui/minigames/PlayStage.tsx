@@ -8,10 +8,15 @@
  * In a game hikers can sit out of (Hiker Dice, 49-tutorial-gallery-and-rewards.md,
  * section 5.4), only the players play: the game, its result's order and
  * wins, and the end screen are theirs.
+ *
+ * The timed games count in after Line up (59-injuries-slots-and-black-diamond.md,
+ * section 4): the game comes up and sits still (its clock at speed 0, its
+ * keys off, a layer over it taking the pointer) while 3, 2, 1 and GO! show
+ * with their sounds. The rest play only `mg.go` as they start.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { BALANCE } from '../../config/balance';
 import { endInfo } from '../../minigames/catalog';
+import { countsIn } from '../../minigames/countIn';
 import { needsLineUp, playersOf } from '../../minigames/lineup';
 import {
   isOpportunityGame,
@@ -21,8 +26,9 @@ import {
   type MinigameSettings,
 } from '../../minigames/types';
 import { speedOf } from '../../minigames/customMods';
+import { CountIn } from './CountIn';
 import { EndScreen, type ChangesByHiker } from './EndScreen';
-import { GameSpeed } from './gameClock';
+import { CountingIn, GameSpeed } from './gameClock';
 import { LineUp } from './LineUp';
 import { PUZZLES } from './runners';
 import { mgSfx } from './sound';
@@ -49,6 +55,10 @@ export function PlayStage({
   // Who sits out (only where the game allows it).
   const [sitting, setSitting] = useState<string[]>([]);
   const [result, setResult] = useState<MinigameResult | null>(null);
+  // The count-in, once the game is up (only the games with `countIn`).
+  const countIn = countsIn(info);
+  const [counted, setCounted] = useState(false);
+  const counting = step === 'game' && countIn && !counted;
   const end = endInfo(info, settings);
   // Worked out once the game ends (the engine previews the resolve).
   const changes = useMemo(
@@ -56,13 +66,11 @@ export function PlayStage({
     [result, changesFor],
   );
 
-  // The game counts itself in as it comes up (after Line up): 3, 2, 1, GO.
+  // A game without the count-in plays GO as it comes up (after Line up); the
+  // count-in plays its own beeps with its numbers.
   useEffect(() => {
-    if (step !== 'game') return;
-    const gap = BALANCE.audio.countGapSec;
-    for (let k = 0; k < 3; k++) mgSfx('mg.count', k ? { delay: k * gap } : {});
-    mgSfx('mg.go', { delay: 3 * gap });
-  }, [step]);
+    if (step === 'game' && !countIn) mgSfx('mg.go');
+  }, [step, countIn]);
 
   const Game = PUZZLES[info.id];
   if (!Game) return null;
@@ -86,15 +94,19 @@ export function PlayStage({
   }
   return (
     <>
-      {/* The runner's clock: a Custom hike's Slower Minigames slows every game (56, section 9.7). */}
-      <GameSpeed.Provider value={speedOf(settings)}>
-        <Game
-          settings={settings}
-          hikers={ordered}
-          seed={seed}
-          onDone={(r) => setResult({ ...r, order: players })}
-        />
+      {/* The runner's clock: a Custom hike's Slower Minigames slows every game (56, section 9.7);
+          stopped while it counts in (59, section 4). */}
+      <GameSpeed.Provider value={counting ? 0 : speedOf(settings)}>
+        <CountingIn.Provider value={counting}>
+          <Game
+            settings={settings}
+            hikers={ordered}
+            seed={seed}
+            onDone={(r) => setResult({ ...r, order: players })}
+          />
+        </CountingIn.Provider>
       </GameSpeed.Provider>
+      {counting && <CountIn info={info} players={ordered} onDone={() => setCounted(true)} />}
       {result && (
         <EndScreen
           result={result}

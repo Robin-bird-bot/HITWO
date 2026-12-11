@@ -2,16 +2,23 @@
  * One minigame on its own, full screen, for checking a game quickly
  * (dev only): `#debug-minigame?game=ropeSwing&tier=2&hikers=3&seed=4`.
  * The hikers are the testing tab's, in the four default colors, with made-up
- * packs. `&demo=1`: the game's bot plays it (for stills).
+ * packs. `&demo=1`: the game's bot plays it (for stills). `&countin=1`: it
+ * counts in first, as in play (59, section 4); `&countin=3` (or 2, 1, go)
+ * stays on that step, for stills.
  */
 import { useState } from 'react';
 import { defaultSettings, MINIGAME_BY_ID } from '../../minigames/catalog';
 import { spotHiker, testPack } from '../../minigames/hikers';
 import type { MinigameResult } from '../../minigames/types';
 import { hashParams } from '../app/useHash';
+import { CountIn } from '../minigames/CountIn';
 import { DemoContext } from '../minigames/demo';
+import { CountingIn, GameSpeed } from '../minigames/gameClock';
 import { PUZZLES } from '../minigames/runners';
 import { TEST_HIKERS } from '../minigames/testingSettings';
+
+/** `&countin=3`, `2`, `1` or `go`: the step to stay on. */
+const HOLD: Readonly<Record<string, number>> = { '3': 0, '2': 1, '1': 2, go: 3 };
 
 export function DebugMinigame({ hash }: { hash: string }) {
   const p = hashParams(hash);
@@ -19,6 +26,10 @@ export function DebugMinigame({ hash }: { hash: string }) {
   const info = MINIGAME_BY_ID.get(id);
   const Game = PUZZLES[id];
   const [done, setDone] = useState<MinigameResult | null>(null);
+  const countParam = p.get('countin');
+  const [counted, setCounted] = useState(false);
+  const counting = countParam !== null && !counted;
+  const hold = HOLD[countParam ?? ''];
   if (!info || !Game) return <p style={{ color: '#fff' }}>No game “{id}”.</p>;
   const count = Number(p.get('hikers') ?? 3);
   const ids = TEST_HIKERS.slice(0, Math.max(1, Math.min(6, count)));
@@ -27,7 +38,9 @@ export function DebugMinigame({ hash }: { hash: string }) {
   const hikers = ids.map((h, i) => ({ ...spotHiker(h, i), pack: testPack(seed, h) }));
   // Anything else in the hash is a setting: &skin=rattlesnake, &floor=hot, &animal=bear.
   const extra = Object.fromEntries(
-    [...p.entries()].filter(([k]) => !['game', 'tier', 'hikers', 'seed', 'demo'].includes(k)),
+    [...p.entries()].filter(
+      ([k]) => !['game', 'tier', 'hikers', 'seed', 'demo', 'countin'].includes(k),
+    ),
   );
   const settings = {
     ...defaultSettings(info),
@@ -39,8 +52,20 @@ export function DebugMinigame({ hash }: { hash: string }) {
     <div style={{ position: 'fixed', inset: 0, background: '#111a10' }}>
       <div style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 960 }}>
         <DemoContext.Provider value={p.get('demo') === '1'}>
-          <Game settings={settings} hikers={hikers} seed={seed} onDone={setDone} />
+          <GameSpeed.Provider value={counting ? 0 : 1}>
+            <CountingIn.Provider value={counting}>
+              <Game settings={settings} hikers={hikers} seed={seed} onDone={setDone} />
+            </CountingIn.Provider>
+          </GameSpeed.Provider>
         </DemoContext.Provider>
+        {counting && (
+          <CountIn
+            info={info}
+            players={hikers}
+            {...(hold !== undefined ? { hold } : {})}
+            onDone={() => setCounted(true)}
+          />
+        )}
       </div>
       {done && (
         <pre

@@ -81,6 +81,8 @@ describe('each game’s bar', () => {
     ['memory'],
     ['wrongTurn'],
     ['snaggedPack'],
+    // One clock for the party now (59, section 6).
+    ['fallenBranch'],
   ])('%s: live', (id) => {
     expect(hudBar(id)).toContain('data-live="true"');
   });
@@ -95,7 +97,6 @@ describe('each game’s bar', () => {
     ['birdsong'],
     ['trailBlocks'],
     ['incomingBike'],
-    ['fallenBranch'],
   ])('%s: eased', (id) => {
     expect(hudBar(id)).not.toContain('data-live');
   });

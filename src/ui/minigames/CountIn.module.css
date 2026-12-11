@@ -1,0 +1,78 @@
+/* The count-in (59 section 4; countdown.png), in scene units (320 × 240). */
+
+/* Over the game, under the end screen (20). */
+.overlay {
+  z-index: 15;
+}
+
+/* Takes every press while it counts: nothing reaches the game. */
+.block {
+  position: absolute;
+  inset: 0;
+  cursor: default;
+}
+
+/* 3, 2, 1, GO!: light green with a thick dark outline and a drop. */
+.word {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 120px;
+  font-family: var(--font-pixel);
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  color: #d3dfaf;
+  text-shadow:
+    -2px -2px 0 #111a10,
+    0 -2px 0 #111a10,
+    2px -2px 0 #111a10,
+    -2px 0 0 #111a10,
+    2px 0 0 #111a10,
+    -2px 2px 0 #111a10,
+    0 2px 0 #111a10,
+    2px 2px 0 #111a10,
+    4px 4px 0 #111a10;
+  transform: translateY(-50%);
+  transform-origin: 50% 50%;
+  animation: pop var(--pop-sec) ease-out both;
+  pointer-events: none;
+}
+
+@keyframes pop {
+  from {
+    transform: translateY(-50%) scale(var(--pop-from));
+  }
+
+  to {
+    transform: translateY(-50%) scale(1);
+  }
+}
+
+/* {NAME} GOES FIRST or EVERYONE AT ONCE, under the number. */
+.line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 168px;
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-align: center;
+  white-space: nowrap;
+  color: #d3dfaf;
+  text-shadow:
+    -1px -1px 0 #111a10,
+    1px -1px 0 #111a10,
+    -1px 1px 0 #111a10,
+    1px 1px 0 #111a10,
+    1.5px 1.5px 0 #111a10;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .word {
+    animation: none;
+  }
+}

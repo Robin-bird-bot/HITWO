@@ -16,7 +16,9 @@
  *   Lands) uses them; the rest keep their slot's. The Coast's day one-shots
  *   are gulls and birds.
  *
- * Minigames duck it; windows over the map leave it alone.
+ * Minigames duck it; windows over the map leave it alone. The Minigame
+ * Gallery has none, and a gate keeps the night, ambience and weather sounds
+ * out while it's up (59-injuries-slots-and-black-diamond.md, section 5).
  */
 import { BALANCE } from '../config/balance';
 import type { BiomeId, WeatherId } from '../engine';
@@ -153,6 +155,11 @@ class AmbienceDirector {
   private layers = new Map<string, LoopHandle>();
   private timers = new Map<string, number>();
 
+  /** The one-shots waiting for their time (the debug panel, and tests). */
+  get pending(): number {
+    return this.timers.size;
+  }
+
   set(scene: AmbienceScene): void {
     const was = this.scene;
     this.scene = scene;
@@ -217,3 +224,17 @@ class AmbienceDirector {
 
 /** The game's one ambience. Screens tell it where the party is. */
 export const ambience = new AmbienceDirector();
+
+/** What the Minigame Gallery keeps out (59, section 5). */
+export const GALLERY_GATE: readonly string[] = ['night.*', 'amb.*', 'weather.*'];
+
+/**
+ * The Minigame Gallery is up: no ambience (its loops fade and its timers
+ * stop), and the engine refuses the night, ambience and weather sounds until
+ * the returned function lifts the gate (as the Gallery closes).
+ */
+export function quietForGallery(): () => void {
+  ambience.set({ place: 'none' });
+  audio.setGate('gallery', GALLERY_GATE);
+  return () => audio.clearGate('gallery');
+}

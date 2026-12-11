@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { useDemoMode } from '../demo';
+import { useCountingIn } from '../gameClock';
 import { toScene } from '../sceneCoords';
 
 export type LaneDir = 'up' | 'down' | 'left' | 'right';
@@ -47,7 +48,9 @@ export function useLaneInput({
 }) {
   // In the pop-up's demo the bot plays: the player's input does nothing.
   const demo = useDemoMode();
-  const live = enabled && !demo;
+  // Nothing while the game counts in (59-injuries-slots-and-black-diamond.md, section 4).
+  const counting = useCountingIn();
+  const live = enabled && !demo && !counting;
   const fire = useRef(onDir);
   useEffect(() => {
     fire.current = onDir;

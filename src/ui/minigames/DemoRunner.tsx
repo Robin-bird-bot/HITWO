@@ -10,7 +10,7 @@
  * - Each round has its own seed (never the real run's): the version (night,
  *   fog) is pinned in the settings, so the demo shows the same one.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BALANCE } from '../../config/balance';
 import type { MinigameHiker, MinigameSettings } from '../../minigames/types';
 import { useReducedMotion } from '../app/useReducedMotion';
@@ -39,8 +39,10 @@ export function DemoRunner({
   const next = useRef<number | null>(null);
   const frozen = reduced || still;
 
-  // No sound while the demo is up.
-  useEffect(() => muteSounds(), []);
+  // No sound while the demo is up. A layout effect, so it runs before any of
+  // the game's own effects: a loop that's on from the game's first frame
+  // (Dodge's bees, Sleeping Bear's snore) starts muted (59, section 5).
+  useLayoutEffect(() => muteSounds(), []);
   // Long games are cut: a new round after [30 s].
   useEffect(() => {
     if (frozen) return;

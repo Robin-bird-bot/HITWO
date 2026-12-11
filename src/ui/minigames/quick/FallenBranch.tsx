@@ -1,10 +1,17 @@
 /**
- * Fallen Branch on the GPS (docs/design/30-quick-minigames.md, section 3;
- * mockup 62-fallen-branch-saw.png), in scene units (320 × 240): the branch
- * seen end-on (rings, bark, its knots), the saw across it with a handle at
- * each end, and the cut growing down from the top. TEMPO above it runs from
- * TOO SLOW to TOO FAST, with the right tempo lit and a marker for the
- * rhythm now. A and D either side; the one to press next is lit.
+ * Fallen Branch on the GPS (docs/design/30-quick-minigames.md, section 3; as
+ * a team since 59-injuries-slots-and-black-diamond.md, section 6; mock-up
+ * docs/mockups/dec10/fallen-branch-team.png), in scene units (320 × 240):
+ *
+ * - The log being sawn, end-on in the middle: rings, its knots, the bark
+ *   ringed in its hiker's color under a `{NAME}'S LOG` tag; the saw across it
+ *   and the cut growing down from the top. The next log waits on the right
+ *   (`NEXT: {NAME}`); a cut log rolls off to the left as the next rolls in.
+ * - TEMPO above runs from TOO SLOW to TOO FAST, the right tempo lit, and the
+ *   needle gliding to the rhythm with a short trail. Past the fast end, a
+ *   hatched red cap where the saw BINDS.
+ * - A and D either side; the one to press next is lit. The time bar on top
+ *   is the party's one clock.
  */
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
@@ -12,10 +19,11 @@ import { fallenBranchBot } from '../../../minigames/fallenBranch/bot';
 import {
   knotNow,
   newFallenBranch,
+  nextUp,
   result,
   sawyer,
-  shownTempo,
   stroke,
+  tempoTarget,
   tick,
   zoneNow,
   type SawKey,
@@ -23,25 +31,38 @@ import {
 import { g } from '../../../minigames/greens';
 import { prepNumber } from '../../../minigames/prepare';
 import { TIER_LABELS } from '../../../minigames/types';
+import { useReducedMotion } from '../../app/useReducedMotion';
 import { Bar } from '../Bar';
 import { useDemoBot, useDemoMode } from '../demo';
 import { PixelScreen } from '../PixelScreen';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
 import { useClockTicks, useFrameSounds, type FrameSound } from '../sound';
+import { useMinigameColors } from '../useMinigameColor';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
 import styles from './FallenBranch.module.css';
 import q from './Quick.module.css';
-import { Squares, TurnBar } from './TurnBar';
+import { TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
 
 const FB = BALANCE.minigames.fallenBranch;
-const LOG = { x: 160, y: 128, r: 55 };
-const TOP = LOG.y - LOG.r + 3;
-const DEPTH = LOG.r * 2 - 6;
+
+/** Where the logs sit: the one being sawn, the next one, and the last one cut. */
+const NOW = { x: 146, y: 142, r: 44 };
+const NEXT = { x: 276, y: 150, r: 20 };
+const GONE = { x: 34, y: 168, r: 17 };
+/** Off the screen: where the next-but-one rolls in from, and an old cut log rolls off to. */
+const IN = { x: 350, y: 150, r: 20 };
+const OUT = { x: -30, y: 168, r: 17 };
+const TOP = NOW.y - NOW.r + 3;
+const DEPTH = NOW.r * 2 - 6;
+/** The saw: a handle each side of the log, this far out from its middle. */
+const SAW = { left: 82, right: 84 };
 /** A swipe this far one way, then back, is a stroke (scene units). */
 const SWIPE = 10;
+/** The needle's trail: marks where it was this long ago, each no farther than `step` × its place. */
+const TRAIL = { agoSec: [0.015, 0.03, 0.045], step: 0.025 } as const;
 
 /** Where a tempo sits on the TEMPO bar: 0 at TOO SLOW, 1 at TOO FAST. */
 const along = (sec: number) =>
@@ -50,6 +71,61 @@ const along = (sec: number) =>
     Math.min(1, (FB.tempoBar.slowest - sec) / (FB.tempoBar.slowest - FB.tempoBar.fastest)),
   );
 
+/** The needle's recent places, behind it as it glides (none while it's still). */
+function trailOf(needle: number, target: number): number[] {
+  const gap = needle - target;
+  if (Math.abs(gap) < 0.002) return [];
+  const rate = target < needle ? FB.glide.toFast : FB.glide.toSlow;
+  return TRAIL.agoSec.map((ago, k) => {
+    const back = Math.min(Math.abs(gap) * rate * ago, TRAIL.step * (k + 1));
+    return needle + Math.sign(gap) * back;
+  });
+}
+
+interface Spot {
+  x: number;
+  y: number;
+  r: number;
+}
+
+const ease = (t: number) => 1 - (1 - t) * (1 - t);
+const between = (a: Spot, b: Spot, t: number): Spot => ({
+  x: a.x + (b.x - a.x) * t,
+  y: a.y + (b.y - a.y) * t,
+  r: a.r + (b.r - a.r) * t,
+});
+
+/** A log end-on: bark ringed in its hiker's color, its rings, and a cut right through once it's done. */
+function Log({ at, color, through }: { at: Spot; color: string; through?: boolean }) {
+  const { x, y, r } = at;
+  return (
+    <g>
+      <circle cx={x} cy={y} r={r + 4 * (r / NOW.r)} fill={g(1)} />
+      <circle
+        cx={x}
+        cy={y}
+        r={r + 3 * (r / NOW.r)}
+        fill="none"
+        stroke={color}
+        strokeWidth={Math.max(1.2, 2.4 * (r / NOW.r))}
+      />
+      <circle cx={x} cy={y} r={r} fill={g(6)} />
+      {[0.82, 0.61, 0.43, 0.25, 0.11].map((k) => (
+        <circle key={k} cx={x} cy={y} r={r * k} fill="none" stroke={g(4)} strokeWidth={0.5} />
+      ))}
+      {through && (
+        <rect
+          x={x - (2 * r) / NOW.r}
+          y={y - r}
+          width={(4 * r) / NOW.r}
+          height={2 * r}
+          fill={g(8)}
+        />
+      )}
+    </g>
+  );
+}
+
 export function FallenBranch({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
@@ -57,7 +133,6 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
       {
         tier,
         clockSec: typeof settings.clock === 'number' ? settings.clock : 'auto',
-        shiftSec: typeof settings.shift === 'number' ? settings.shift : 'auto',
         extraSec: prepNumber(settings, 'prep.extraSec'),
         sharpen: prepNumber(settings, 'prep.sharpen'),
         wax: prepNumber(settings, 'prep.wax'),
@@ -68,7 +143,9 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
     ),
   );
   const sceneRef = useRef<HTMLDivElement>(null);
-  const byId = (id: string) => hikers.find((h) => h.id === id)!;
+  const colors = useMinigameColors(hikers);
+  const reduced = useReducedMotion();
+  const colorOf = (id: string | undefined) => (id ? (colors[id] ?? g(4)) : g(4));
   const running = !still && !game.over;
   const demo = useDemoMode();
   useFixedLoop(running, setGame, tick);
@@ -84,18 +161,20 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
   useDemoBot(demo && running, game, fallenBranchBot, (k) => saw(k));
 
   // A rasp for each stroke (A pushes, D pulls), a clunk when it binds, a creak at a
-  // knot, and a crack and a thud when the branch falls.
+  // knot, and a crack and a thud as each log falls.
   useFrameSounds(game, (a, b) => {
     const out: FrameSound[] = [];
     if (b.lastStroke && b.lastStroke !== a.lastStroke) {
       const k = b.lastStroke.kind;
       if (k === 'bind') out.push('saw.bind');
-      else if (k === 'cut' || k === 'slow') {
+      else if (k !== 'start' && k !== 'slip') {
         out.push(['saw.stroke', { version: b.lastKey === 'd' ? 1 : 0 }]);
       }
     }
-    if (b.knots.some((k) => a.cut < k.at && b.cut >= k.at)) out.push('saw.knot');
-    if (b.over && !a.over && b.passed) out.push('saw.through');
+    if (a.log === b.log && (b.knots[b.log] ?? []).some((k) => a.cut < k.at && b.cut >= k.at)) {
+      out.push('saw.knot');
+    }
+    if (b.log > a.log) out.push('saw.through');
     return out;
   });
   useClockTicks(game.timeLeft, running);
@@ -137,22 +216,39 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
   };
 
   const who = sawyer(game);
+  const after = nextUp(game);
+  const done = game.log > 0 ? game.order[game.log - 1] : undefined;
+  const before = game.log > 1 ? game.order[game.log - 2] : undefined;
   const [lo, hi] = zoneNow(game);
-  const beat = shownTempo(game);
   const next: SawKey = game.lastKey === 'a' ? 'd' : 'a';
   const bound = game.time < game.boundUntil;
   const recent = game.lastStroke && game.time - game.lastStroke.at < 0.6 ? game.lastStroke : null;
-  const swapped = game.shift > 0 && game.time - game.shiftAt < 0.8;
-  const cutY = TOP + game.cut * DEPTH;
+  const cutY = TOP + (who ? game.cut : 0) * DEPTH;
   const sawX = game.lastKey === 'a' ? -10 : game.lastKey === 'd' ? 10 : 0;
-  const cutBy = (id: string) => (game.cutBy[id] ?? 0) > 0;
+  // The roll: the cut log goes left as the next comes to the middle (none with reduced motion).
+  const rolling = !reduced && !game.over && game.time < game.rollUntil;
+  const roll = rolling ? ease(1 - (game.rollUntil - game.time) / FB.rollSec) : 1;
+  // Every log cut: the last one stays in the middle, cut through.
+  const finished = game.over && game.passed;
+  const nowAt = rolling ? between(NEXT, NOW, roll) : NOW;
+  const nextAt = rolling ? between(IN, NEXT, roll) : NEXT;
+  const doneAt = finished ? NOW : rolling ? between(NOW, GONE, roll) : GONE;
+  const beforeAt = finished ? GONE : rolling ? between(GONE, OUT, roll) : null;
+  const knots = who ? (game.knots[game.log] ?? []) : [];
+  const trail = reduced ? [] : trailOf(game.needle, tempoTarget(game));
+
   const word = (id: string) => {
-    if (game.over) return game.passed ? 'PASSED' : 'FAILED';
-    if (id === who) return 'SAWING';
-    return cutBy(id) ? 'CUT' : 'WAITING';
+    const k = game.order.indexOf(id);
+    if (k < game.log) return 'CUT';
+    if (game.over) return 'NOT CUT';
+    if (k === game.log) return `SAWING ${Math.floor(game.cut * 100 + 1e-9)}%`;
+    return 'NEXT';
   };
+  const outcome = (id: string) =>
+    game.order.indexOf(id) < game.log ? 'passed' : game.over ? 'failed' : null;
   // Sawdust from the last few cuts.
-  const dust = recent?.kind === 'cut' ? game.time - recent.at : null;
+  const dust = recent?.kind === 'cut' && !rolling ? game.time - recent.at : null;
+  const name = (id: string) => hikers.find((h) => h.id === id)?.name.toUpperCase() ?? '';
 
   return (
     <PixelScreen ref={sceneRef} measure={!still}>
@@ -165,39 +261,36 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
         onContextMenu={(e) => e.preventDefault()}
       >
         <svg className={styles.scene} viewBox="0 0 320 240" aria-hidden="true">
-          {/* The branch, end-on: bark, rings, its knots. */}
-          <circle cx={LOG.x} cy={LOG.y} r={LOG.r} fill={g(3)} stroke={g(1)} strokeWidth={1.2} />
-          <circle cx={LOG.x} cy={LOG.y} r={LOG.r - 5} fill={g(6)} />
-          {[0.78, 0.6, 0.42, 0.25, 0.1].map((k) => (
-            <circle
-              key={k}
-              cx={LOG.x}
-              cy={LOG.y + 2}
-              r={(LOG.r - 5) * k}
-              fill="none"
-              stroke={g(4)}
-              strokeWidth={0.5}
-            />
-          ))}
-          {game.knots.map((k) => (
-            <ellipse
-              key={k.at}
-              cx={LOG.x + 4}
-              cy={TOP + (k.at + k.span / 2) * DEPTH}
-              rx={8}
-              ry={(k.span * DEPTH) / 2}
-              fill={g(3)}
-              stroke={g(2)}
-              strokeWidth={0.6}
-            />
-          ))}
-          {/* The cut, down from the top. */}
-          <rect x={LOG.x - 2} y={TOP - 2} width={4} height={cutY - TOP + 2} fill={g(8)} />
+          {before && beforeAt && <Log at={beforeAt} color={colorOf(before)} through />}
+          {done && <Log at={doneAt} color={colorOf(done)} through />}
+          {after && <Log at={nextAt} color={colorOf(after)} />}
+          {who && (
+            <>
+              <Log at={nowAt} color={colorOf(who)} />
+              {!rolling &&
+                knots.map((k) => (
+                  <ellipse
+                    key={k.at}
+                    cx={NOW.x - 2}
+                    cy={TOP + (k.at + k.span / 2) * DEPTH}
+                    rx={8}
+                    ry={(k.span * DEPTH) / 2}
+                    fill={g(3)}
+                    stroke={g(2)}
+                    strokeWidth={0.6}
+                  />
+                ))}
+              {/* The cut, down from the top. */}
+              {!rolling && (
+                <rect x={NOW.x - 2} y={TOP - 2} width={4} height={cutY - TOP + 2} fill={g(8)} />
+              )}
+            </>
+          )}
           {dust !== null &&
             [-14, -6, 4, 12].map((dx, k) => (
               <rect
                 key={dx}
-                x={LOG.x + dx + Math.sin(k * 7) * 2}
+                x={NOW.x + dx + Math.sin(k * 7) * 2}
                 y={cutY + 6 + dust * (30 + k * 8)}
                 width={2}
                 height={2}
@@ -206,19 +299,38 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
             ))}
         </svg>
 
-        {/* The saw across the branch, a handle at each end; it shakes when it binds. */}
-        <span
-          className={styles.saw}
-          data-bound={bound || undefined}
-          style={{ top: cutY - 6, transform: `translateX(${sawX}px)` }}
-        >
-          <span className={styles.handle} />
-          <span className={styles.blade} />
-          <span className={styles.handle} />
-        </span>
+        {/* The saw across the log, a handle at each end; it shakes when it binds. */}
+        {who && (
+          <span
+            className={styles.saw}
+            data-bound={bound || undefined}
+            style={{
+              left: NOW.x - SAW.left,
+              width: SAW.left + SAW.right,
+              top: cutY - 6,
+              transform: `translateX(${sawX}px)`,
+            }}
+          >
+            <span className={styles.handle} />
+            <span className={styles.blade} />
+            <span className={styles.handle} />
+          </span>
+        )}
 
-        {/* TEMPO: too slow on the left, too fast on the right, the right tempo lit. */}
-        <div className={`${ui.box} ${styles.tempo}`}>
+        {who && (
+          <span
+            className={styles.tag}
+            style={{ left: NOW.x, background: colorOf(who) }}
+          >{`${name(who)}'S LOG`}</span>
+        )}
+        {after && !rolling && (
+          <span className={styles.next} style={{ left: NEXT.x }}>
+            {`NEXT: ${name(after)}`}
+          </span>
+        )}
+
+        {/* TEMPO: too slow on the left, too fast on the right, the right tempo lit, BINDS past the end. */}
+        <div className={`${ui.box} ${styles.tempo}`} data-bound={bound || undefined}>
           <span className={styles.title}>TEMPO</span>
           <span className={styles.track}>
             <span
@@ -228,14 +340,19 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
                 width: `${(along(lo) - along(hi)) * 100}%`,
               }}
             />
-            {beat !== null && (
-              <span className={styles.marker} style={{ left: `${along(beat) * 100}%` }} />
-            )}
+            {trail.map((t, k) => (
+              <span
+                key={k}
+                className={styles.ghost}
+                style={{ left: `${along(t) * 100}%`, opacity: 0.5 - k * 0.15 }}
+              />
+            ))}
+            <span className={styles.marker} style={{ left: `${along(game.needle) * 100}%` }} />
           </span>
-          <span className={styles.ends}>
-            <span>TOO SLOW</span>
-            <span>TOO FAST</span>
-          </span>
+          <span className={styles.cap} />
+          <span className={styles.slow}>TOO SLOW</span>
+          <span className={styles.fast}>TOO FAST</span>
+          <span className={styles.binds}>BINDS</span>
         </div>
 
         <span className={styles.keyA} data-next={(running && next === 'a') || undefined}>
@@ -248,41 +365,38 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
         {knotNow(game) && !game.over && (
           <span className={`${ui.text} ${styles.note}`}>A KNOT AHEAD: SLOW DOWN</span>
         )}
-        {recent && recent.kind !== 'cut' && recent.kind !== 'start' && (
-          <span className={q.word} style={{ left: LOG.x, top: LOG.y - LOG.r - 6 }}>
-            {recent.kind === 'bind' ? 'BINDS!' : recent.kind === 'slow' ? 'TOO SLOW' : 'SLIP'}
-          </span>
-        )}
-        {swapped && who && (
-          <span className={styles.swap} style={{ color: byId(who).color }}>
-            SWAP! {byId(who).name.toUpperCase()}
-          </span>
-        )}
+        {recent &&
+          (recent.kind === 'bind' ||
+            recent.kind === 'slow' ||
+            recent.kind === 'fast' ||
+            recent.kind === 'slip') && (
+            <span className={q.word} style={{ left: NOW.x, top: NOW.y - NOW.r - 10 }}>
+              {recent.kind === 'bind'
+                ? 'BINDS'
+                : recent.kind === 'slow'
+                  ? 'TOO SLOW'
+                  : recent.kind === 'fast'
+                    ? 'TOO FAST'
+                    : 'SLIP'}
+            </span>
+          )}
 
         <p className={`${ui.muted} ${q.hint}`}>
-          ALTERNATE A AND D (OR SWIPE BACK AND FORTH) IN TIME. TOO FAST AND THE SAW BINDS; TOO SLOW,
-          NO CUT.
+          ALTERNATE A AND D IN TIME. ONE CLOCK: CUT EVERYONE&apos;S LOG.
         </p>
 
         <div className={`${ui.box} ${hud.name}`}>FALLEN BRANCH</div>
         <div className={`${ui.box} ${hud.meter}`}>
-          <span>{game.over ? 'CUT' : `CUT ${Math.ceil(game.timeLeft)}S`}</span>
-          <Bar value={game.cut} />
+          <span>{`TIME ${Math.ceil(game.timeLeft)}S`}</span>
+          <Bar value={game.timeLeft / Math.max(0.001, game.clockSec)} live />
         </div>
         <div className={`${ui.box} ${hud.tier}`}>TIER {TIER_LABELS[tier]}</div>
 
         <TurnBar
           hikers={hikers}
           word={word}
+          outcome={outcome}
           active={game.over ? undefined : who}
-          extra={(id) => (
-            <Squares
-              total={1}
-              lit={cutBy(id) ? 1 : 0}
-              label={cutBy(id) ? 'has cut' : 'not cut yet'}
-              color={byId(id).color}
-            />
-          )}
         />
       </div>
     </PixelScreen>

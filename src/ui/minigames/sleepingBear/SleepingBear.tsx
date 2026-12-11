@@ -30,7 +30,7 @@ import { slowerShare } from '../../../minigames/popups/common';
 import { prepNumber } from '../../../minigames/prepare';
 import { sleepingBearBot } from '../../../minigames/sleepingBear/bot';
 import { useDemoBot, useDemoMode } from '../demo';
-import { frameSec, useGameSpeedRef } from '../gameClock';
+import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
 
 const SB = BALANCE.minigames.sleepingBear;
 const FIXED = 1 / 120;
@@ -130,9 +130,11 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
     return () => window.clearTimeout(id);
   }, [game, still, onDone]);
 
-  // Hold Space (or a pointer anywhere) to walk (never in the demo).
+  // Hold Space (or a pointer anywhere) to walk (never in the demo, nor while
+  // it counts in: 59, section 4).
+  const counting = useCountingIn();
   useEffect(() => {
-    if (still || demo) return;
+    if (still || demo || counting) return;
     const onDown = (e: KeyboardEvent) => {
       if (e.key !== ' ') return;
       e.preventDefault();
@@ -151,7 +153,7 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
       window.removeEventListener('keyup', onUp);
       window.removeEventListener('blur', blur);
     };
-  }, [still, demo]);
+  }, [still, demo, counting]);
   const onDown = (e: ReactPointerEvent) => {
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
