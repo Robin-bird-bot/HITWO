@@ -2182,6 +2182,25 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Su
 **New package:** `peerjs` (MIT), the only new dependency.
 
 **Tests:** `61`, section 10, and `62`, section 7 (Vitest, and `memoryPair()` for the Play Together flow; no browser tool).
+
+### The phone patch: lighter effects, no emojis, phone screens and controls, fair bears, touch reworks (Dec 11)
+
+(New in the Dec 11 phone patch: `docs/UPDATE-2026-12-11-phone-patch.md`. The specs are `docs/design/63-phone-patch.md` and `docs/design/64-touch-reworks.md`, and every new word is in `docs/design/63-game-text.md` and `docs/design/64-game-text.md`. Mock-ups in `docs/mockups/dec11b/` and `docs/mockups/dec11c/`; the covers' v2 files in `docs/mockups/dec11/tools/`.)
+
+**Build,** in 9 branches, in order, each merged before the next:
+1. **`phone-lighter`:** Lighter effects (AUTO in Phone mode), the swirl drawn at its chunky size, and lighter pack openings (63, sections 1 to 4).
+2. **`phone-no-emoji`:** every emoji out, the game's own triangle, and a test that keeps them out (63, section 5).
+3. **`phone-screens`:** Prepare one card per row on a phone, the menu's map edge to edge, and no blank moments (63, sections 6 to 8).
+4. **`phone-controls-2`:** a smoother stick, floating sticks, AIM and STEER switches, bigger buttons, and a flashlight a tap doesn't move (63, sections 9 to 14).
+5. **`station-fair-bears`:** two ways out of the start room and bears that wander (64, sections 1 and 2; computer and phone).
+6. **`phone-touch-1`:** the per-game switches, `screen`, TAP for the stations and Cocoa Counter, SWIPE for Berry Patch and Corral, and DRAG for Leaf Raker (64, sections 3 to 8).
+7. **`phone-touch-2`:** Floor Is Lava's TOUCH, Trails' and Falling Rocks' buttons, bigger lifted pieces, Pack It Up's second-finger turn, and the demo (64, sections 9 to 13).
+8. **`nightmare-cover`:** the more epic Nightmare pass cover (63, section 17).
+9. **`phone-fullscreen`:** Android full screen and PLAY SIDEWAYS ANYWAY, with `fromScreen` for every touch (63, sections 15 and 16). Last, so it can be dropped if it misbehaves.
+
+**Not in this update:** the new touch games (phone-only, later; 64, section 17). Nothing goes on a pass or in a save: the new settings are this browser's.
+
+**Tests:** `63`, section 19, and `64`, section 15 (Vitest; 64's fairness test run on `main` first, before and after in the PR).
 ---
 
 ## Phase 13: Objectives and scoring
