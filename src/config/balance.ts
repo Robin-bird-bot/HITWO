@@ -562,6 +562,8 @@ export const BALANCE = {
         aurora: { prism: 4 },
         // The weather colors (59, section 14). TODO(wyatt): [4] prismatic each.
         rain: { prism: 4 },
+        // 62-posters-covers-and-colors.md, section 5.2. TODO(wyatt): [4] prismatic.
+        thunderstorm: { prism: 4 },
         heatWave: { prism: 4 },
         snow: { prism: 4 },
         wind: { prism: 4 },
@@ -586,9 +588,13 @@ export const BALANCE = {
        * given: Claude's [6] and [0.5], as the preview's. The gems (58, section
        * 18): a gleam every [2.8] s (`gem`, and Opal's `opal`); Opal's hues
        * turn every [5] s (`opalHues`). The weather colors (59-injuries-slots-
-       * and-black-diamond.md, section 14), as the preview's. TODO(wyatt): Rain
-       * [0.45], Heat Wave [1.1] and its haze [0.9] (`heatwaveHaze`), Snow
-       * [2.4], Wind [0.9].
+       * and-black-diamond.md, section 14), as the preview's. TODO(wyatt): Snow
+       * [2.4], Wind [0.9]. Dec 11's (62-posters-covers-and-colors.md, section
+       * 5.4): Rain [0.62] and its clouds [9] (`rainClouds`); Thunderstorm
+       * [0.5], its clouds [12] (`thunderClouds`) and a bolt every [5.5]
+       * (`thunderBolt`); Heat Wave [1.6], its haze [1.3] (`heatwaveHaze`) and
+       * its glare [7] (`heatwaveGlare`). On the Party Color flag, the bolt
+       * brightens every pixel for `flagBoltFrames` frames. TODO(wyatt): [2].
        */
       loopSec: {
         fiery: 0.7,
@@ -600,9 +606,14 @@ export const BALANCE = {
         neon: 2.2,
         ocean: 1.6,
         aurora: 5,
-        rain: 0.45,
-        heatwave: 1.1,
-        heatwaveHaze: 0.9,
+        rain: 0.62,
+        rainClouds: 9,
+        thunderstorm: 0.5,
+        thunderClouds: 12,
+        thunderBolt: 5.5,
+        heatwave: 1.6,
+        heatwaveHaze: 1.3,
+        heatwaveGlare: 7,
         snow: 2.4,
         wind: 0.9,
         trippy: 1.6,
@@ -614,6 +625,7 @@ export const BALANCE = {
         holo: 3,
         prism: 3,
       },
+      flagBoltFrames: 2,
       /**
        * The shine on the gems, Gold, Holographic and Prismatic (19.1; 58,
        * section 18): a glint round a ring, `sparkles` four-point stars

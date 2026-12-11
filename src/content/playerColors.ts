@@ -6,8 +6,9 @@
  *
  * In order: the four everyone owns (today's spot colors), the solids (eight
  * brighter ones after Charcoal, 59-injuries-slots-and-black-diamond.md,
- * section 14), the animated ones (the four weather colors after Aurora, 59
- * section 14), the eight gems (58-hikers-unlocks-and-crafters.md, section
+ * section 14), the animated ones (the weather colors after Aurora, 59
+ * section 14, with Thunderstorm after Rain, 62-posters-covers-and-colors.md,
+ * section 5.2), the eight gems (58-hikers-unlocks-and-crafters.md, section
  * 18), then Gold, Holographic and Prismatic. The gems and the last three have
  * a shine. Every color has a still shade, used wherever a color is drawn
  * small or as a line (graphs, map paths, tables, logs). The animated ones
@@ -57,6 +58,7 @@ export type PlayerColorId =
   | 'ocean'
   | 'aurora'
   | 'rain'
+  | 'thunderstorm'
   | 'heatWave'
   | 'snow'
   | 'wind'
@@ -85,6 +87,7 @@ export type ColorLook =
   | 'ocean'
   | 'aurora'
   | 'rain'
+  | 'thunderstorm'
   | 'heatwave'
   | 'snow'
   | 'wind'
@@ -226,12 +229,20 @@ export const PLAYER_COLORS: readonly PlayerColor[] = [
     keys: ['#19c48a', '#2be0c8', '#6a5cff', '#d16bff', '#6a5cff', '#2be0c8'],
   },
   // The weather colors (59 §14): `keys` are what a hiker in the color steps through in a minigame.
+  // Rain is Downpour and Thunderstorm is new (62 §5.1–5.2): its white step is the lightning.
   {
     id: 'rain',
     name: 'Rain',
     shade: '#4E6E91',
     look: 'rain',
-    keys: ['#2f4a6a', '#4E6E91', '#cfe4ff', '#5b7fa6'],
+    keys: ['#24384f', '#3c5a7c', '#e4f0ff', '#587da3'],
+  },
+  {
+    id: 'thunderstorm',
+    name: 'Thunderstorm',
+    shade: '#31506F',
+    look: 'thunderstorm',
+    keys: ['#1b2a3c', '#31506f', '#e4f0ff', '#4c7096', '#ffffff'],
   },
   {
     id: 'heatWave',
