@@ -3413,6 +3413,62 @@ export const BALANCE = {
     },
   },
   /**
+   * Play Together, the multiplayer test (61-play-together-test.md). Nothing
+   * here is saved; `src/net/` reads it.
+   */
+  together: {
+    /**
+     * Room codes (§3): a word from the list (`ROOM_WORDS` in
+     * net/roomCode.ts, this many) and a number from `min` to `max`.
+     * TODO(wyatt): [48] words, [10] to [99].
+     */
+    code: { words: 48, min: 10, max: 99 },
+    /** A join asks for a window on this computer this long before trying PeerJS (s, §1, §4). TODO(wyatt): [0.4]. */
+    localWaitSec: 0.4,
+    /** Joining gives up after this long (s, §6.4): "Couldn't reach the room". TODO(wyatt): [10]. */
+    joinGiveUpSec: 10,
+    /** No message at all for this long is a lost connection (s, §4). TODO(wyatt): [5]. */
+    lostAfterSec: 5,
+    /** Each side pings this often (s), and the chip averages the last `pingKeep` (§4). TODO(wyatt): [1] and [5]. */
+    pingEverySec: 1,
+    pingKeep: 5,
+    /**
+     * Signal bars (§4): 4 under the first round trip (ms), 3 under the
+     * second, 2 under the third, else 1. TODO(wyatt): [40], [80], [150].
+     */
+    barsUnderMs: [40, 80, 150] as const,
+    /** The link's kind is read from the connection's stats again this often (s, §4). TODO(wyatt): [5]. */
+    kindEverySec: 5,
+    /** The test (§8): each computer sends its hiker's place this many times a second while it moves, and while it stands still. TODO(wyatt): [30] and [4]. */
+    sendMovingPerSec: 30,
+    sendStillPerSec: 4,
+    /** Smoothing (§8): the other hiker's last [10] places, drawn [100] ms behind. TODO(wyatt): [10], [100]. */
+    smoothKeep: 10,
+    smoothBehindMs: 100,
+    /** The other hiker is drawn at this opacity (§8). TODO(wyatt): [55%]. */
+    otherOpacity: 0.55,
+    /**
+     * The test's box (§8): "Dodge's box at Tier I's size". Dodge's boxes go
+     * by animal, not tier, so it's the prototype's (zzConnect.tsx: 640 × 560
+     * at its 4× scale), in scene units, in the middle of the space between
+     * the HUDs, as there's no portrait over it. TODO(wyatt): 160 × 140, the
+     * prototype's.
+     */
+    box: [160, 140] as const,
+    /** The pretend player (§9). */
+    pretend: {
+      /** Its messages arrive this late (ms), give or take `wobbleMs`. TODO(wyatt): [60] and [±20]. */
+      lagMs: 60,
+      wobbleMs: 20,
+      /** This share of its `pos` messages never arrives. TODO(wyatt): [5%]. */
+      dropPos: 0.05,
+      /** It walks its loop this fast (scene units a second; Dodge's own speed is 80). TODO(wyatt): 30, Claude's call. */
+      walkSpeed: 30,
+      /** Its loop keeps this far inside the box's walls (scene units). TODO(wyatt): 22, Claude's call. */
+      loopInset: 22,
+    },
+  },
+  /**
    * Morale types (09-hikers.md; Phase 10.7): checked at the end of every
    * phase for +1, −1 or nothing. Counts include the hiker. TODO(wyatt).
    */

@@ -1,0 +1,493 @@
+/**
+ * Play Together end to end on `memoryPair()` (61-play-together-test.md,
+ * section 10), with fake timers: host and join reach the lobby with the
+ * right cards; a clashing color moves; `start` opens the test on both and
+ * `pos` arrives; `back` returns both; a third joiner gets `full`; another
+ * version gets `version`; 5 s of silence is lost; the host's `bye` is "The
+ * host left"; the joiner leaving empties their spot; joining fails or gives
+ * up; and the pretend player.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BALANCE } from '../config/balance';
+import { helloOf, PROTOCOL_VERSION, type Msg, type PlayerCard } from './protocol';
+import { PRETEND_NAME, PRETEND_PORTRAIT, startPretend } from './pretend';
+import { formatRoomCode, type RoomCode } from './roomCode';
+import { createSession, initialSession, posDue, reduce, type Links, type Session } from './session';
+import { testBox } from './testBox';
+import { JoinFailure, memoryPair, type Transport } from './transport';
+
+const T = BALANCE.together;
+
+const WYATT: PlayerCard = { name: 'Wyatt', portrait: 'gdog', colorId: 'orange' };
+const MOM: PlayerCard = { name: 'Mom', portrait: 'coco', colorId: 'blue' };
+const SPOTS = ['orange', 'blue', 'yellow', 'purple'];
+
+/** A seeded stream of numbers in [0, 1). */
+function seeded(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+}
+
+/**
+ * Rooms in memory: a host registers its code; a join finds it after a
+ * moment and gets one end of a new memory pair (the host the other), or
+ * fails with no room.
+ */
+function memoryNet(opts: { hang?: boolean } = {}) {
+  const rooms = new Map<string, (t: Transport) => void>();
+  const links: Links = {
+    host(code, on) {
+      const key = formatRoomCode(code);
+      rooms.set(key, on.join);
+      let open = true;
+      return {
+        close() {
+          open = false;
+          if (rooms.get(key) === on.join) rooms.delete(key);
+        },
+        alive: () => open,
+      };
+    },
+    join(code) {
+      const result = new Promise<Transport>((resolve, reject) => {
+        if (opts.hang) return;
+        setTimeout(() => {
+          const host = rooms.get(formatRoomCode(code));
+          if (!host) {
+            reject(new JoinFailure('noRoom'));
+            return;
+          }
+          const [a, b] = memoryPair();
+          host(a);
+          resolve(b);
+        }, 20);
+      });
+      return { result, cancel() {} };
+    },
+  };
+  /** A raw end in the room, for a joiner the test drives by hand. */
+  const raw = (code: RoomCode): Transport => {
+    const [a, b] = memoryPair();
+    rooms.get(formatRoomCode(code))!(a);
+    return b;
+  };
+  return { links, raw };
+}
+
+const sessions: Session[] = [];
+function make(card: PlayerCard, links: Links, extra: { pretend?: () => Transport } = {}) {
+  const s = createSession({
+    card,
+    colors: SPOTS,
+    links,
+    random: seeded(sessions.length + 3),
+    ...extra,
+  });
+  s.run();
+  sessions.push(s);
+  return s;
+}
+
+/** Lets timers and promises run. */
+const wait = (ms = 100) => vi.advanceTimersByTimeAsync(ms);
+
+/** A host with a room, and a joiner in its lobby. */
+async function linkedPair(joinerCard: PlayerCard = MOM) {
+  const net = memoryNet();
+  const host = make(WYATT, net.links);
+  host.act('host');
+  const code = host.get().code!;
+  const joiner = make(joinerCard, net.links);
+  joiner.act('join');
+  joiner.type(formatRoomCode(code).toLowerCase());
+  joiner.act('submit');
+  await wait();
+  return { net, host, joiner, code };
+}
+
+/** Everything a raw end receives. */
+function inbox(t: Transport): Msg[] {
+  const got: Msg[] = [];
+  t.onMessage((m) => got.push(m));
+  return got;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  for (const s of sessions.splice(0)) s.stop();
+  vi.useRealTimers();
+});
+
+describe('hosting and joining', () => {
+  it('both reach the lobby with the right cards', async () => {
+    const { host, joiner, code } = await linkedPair();
+    expect(host.get()).toMatchObject({
+      screen: 'lobby',
+      role: 'host',
+      code,
+      me: WYATT,
+      other: MOM,
+    });
+    expect(joiner.get()).toMatchObject({
+      screen: 'lobby',
+      role: 'joiner',
+      code,
+      me: MOM,
+      other: WYATT,
+    });
+    expect(host.get().kind).toBe('local');
+    expect(joiner.get().kind).toBe('local');
+  });
+
+  it("the joiner's color moves to their second spot's when it's the host's", async () => {
+    const { host, joiner } = await linkedPair({ ...MOM, colorId: 'orange' });
+    // Their spots are orange, blue, …: the second is blue.
+    expect(joiner.get().me.colorId).toBe('blue');
+    expect(host.get().other?.colorId).toBe('blue');
+    expect(host.get().me.colorId).toBe('orange');
+  });
+
+  it('JOIN does nothing until the box reads as a code', () => {
+    const net = memoryNet();
+    const joiner = make(MOM, net.links);
+    joiner.act('join');
+    joiner.type('MAPLE 4');
+    joiner.act('submit');
+    expect(joiner.get().screen).toBe('joining');
+    joiner.type('MAPLE-42');
+    joiner.act('submit');
+    expect(joiner.get()).toMatchObject({ screen: 'connecting', code: { word: 'MAPLE', n: 42 } });
+  });
+
+  it('pings give a round trip on both sides', async () => {
+    const { host, joiner } = await linkedPair();
+    await wait(3000);
+    expect(host.get().pings.length).toBeGreaterThan(0);
+    expect(joiner.get().pings.length).toBeGreaterThan(0);
+    expect(host.numbers().pingAvg).not.toBeNull();
+    expect(host.numbers().lastAgoMs).toBeLessThan(T.lostAfterSec * 1000);
+  });
+});
+
+describe('the test', () => {
+  it('start opens it on both; pos arrives; back returns both to the lobby', async () => {
+    const { host, joiner } = await linkedPair();
+    host.act('start');
+    expect(host.get().screen).toBe('test');
+    await wait();
+    expect(joiner.get().screen).toBe('test');
+
+    const seen: { x: number; y: number }[] = [];
+    joiner.onPos((p) => seen.push({ x: p.x, y: p.y }));
+    host.sendPos(150, 100, true);
+    host.sendPos(152, 101, true);
+    await wait();
+    expect(seen).toEqual([
+      { x: 150, y: 100 },
+      { x: 152, y: 101 },
+    ]);
+    const back: number[] = [];
+    host.onPos((p) => back.push(p.seq));
+    joiner.sendPos(1, 2, false);
+    await wait();
+    expect(back).toEqual([1]);
+
+    // The host's LEAVE (or Esc) ends it for both.
+    host.act('leave');
+    expect(host.get().screen).toBe('lobby');
+    await wait();
+    expect(joiner.get().screen).toBe('lobby');
+  });
+
+  it('pos is only sent in the test, and only the joiner can be told to start', async () => {
+    const { host, joiner } = await linkedPair();
+    const seen: unknown[] = [];
+    joiner.onPos((p) => seen.push(p));
+    host.sendPos(1, 1, true);
+    joiner.act('start');
+    await wait();
+    expect(seen).toEqual([]);
+    expect(host.get().screen).toBe('lobby');
+    expect(joiner.get().screen).toBe('lobby');
+  });
+
+  it("the joiner's LEAVE leaves the room: the host's lobby shows the spot empty", async () => {
+    const { host, joiner } = await linkedPair();
+    host.act('start');
+    await wait();
+    joiner.act('leave');
+    expect(joiner.get().screen).toBe('pick');
+    await wait();
+    expect(host.get()).toMatchObject({ screen: 'lobby', other: null, conn: null });
+  });
+});
+
+describe('a full room, and another version', () => {
+  it('a third joiner gets full', async () => {
+    const { net, host, joiner, code } = await linkedPair();
+    const third = make({ ...MOM, name: 'Ellie' }, net.links);
+    third.act('join');
+    third.type(formatRoomCode(code));
+    third.act('submit');
+    await wait();
+    expect(third.get()).toMatchObject({ screen: 'joining', joinError: 'full', conn: null });
+    expect(host.get().other).toEqual(MOM);
+    expect(joiner.get().screen).toBe('lobby');
+  });
+
+  it('another version gets the version message, and stays out', async () => {
+    const net = memoryNet();
+    const host = make(WYATT, net.links);
+    host.act('host');
+    const end = net.raw(host.get().code!);
+    const got = inbox(end);
+    end.send({ t: 'hello', v: PROTOCOL_VERSION + 1, card: null, colors: [] });
+    await wait();
+    expect(got).toEqual([{ t: 'version', v: PROTOCOL_VERSION }]);
+    expect(host.get()).toMatchObject({ screen: 'hosting', other: null });
+  });
+
+  it('the joiner shows the version error with the code kept', () => {
+    let s = initialSession(MOM, SPOTS);
+    s = reduce(s, { type: 'join' }).state;
+    s = reduce(s, { type: 'type', text: 'maple 42' }).state;
+    s = reduce(s, { type: 'submit', now: 0 }).state;
+    s = reduce(s, { type: 'connected', conn: 1 }).state;
+    const step = reduce(s, { type: 'msg', conn: 1, msg: { t: 'version', v: 9 }, now: 10 });
+    expect(step.state).toMatchObject({
+      screen: 'joining',
+      joinError: 'version',
+      typed: 'maple 42',
+    });
+    expect(step.effects).toEqual([{ do: 'close', conn: 1 }]);
+    // Typing again clears it.
+    expect(reduce(step.state, { type: 'type', text: 'maple 4' }).state.joinError).toBeNull();
+  });
+});
+
+describe('lost, and leaving', () => {
+  it('5 s of silence is lost, over whatever was showing', async () => {
+    const net = memoryNet();
+    const host = make(WYATT, net.links);
+    host.act('host');
+    const end = net.raw(host.get().code!);
+    end.send(helloOf(MOM, SPOTS));
+    await wait();
+    expect(host.get().screen).toBe('lobby');
+    // The other end never answers again.
+    await wait(T.lostAfterSec * 1000 - 1500);
+    expect(host.get().screen).toBe('lobby');
+    await wait(2000);
+    expect(host.get()).toMatchObject({ screen: 'lost', lostOver: 'lobby', conn: null, other: MOM });
+
+    // TRY AGAIN: the host waits again with the same code.
+    const code = host.get().code;
+    host.act('retry');
+    expect(host.get()).toMatchObject({ screen: 'hosting', code, other: null });
+  });
+
+  it('the joiner loses a silent host in the test, and TRY AGAIN joins the same code', async () => {
+    const net = memoryNet();
+    const code: RoomCode = { word: 'MAPLE', n: 42 };
+    // A host the test drives by hand.
+    const ends: Transport[] = [];
+    net.links.host(code, { join: (t) => ends.push(t), taken: () => {} });
+    const joiner = make(MOM, net.links);
+    joiner.act('join');
+    joiner.type('MAPLE 42');
+    joiner.act('submit');
+    await wait();
+    const hello = inbox(ends[0]!);
+    await wait(0);
+    ends[0]!.send({ t: 'welcome', host: WYATT, joiner: MOM });
+    ends[0]!.send({ t: 'start' });
+    await wait();
+    expect(joiner.get()).toMatchObject({ screen: 'test', other: WYATT });
+    // Then nothing: the host's computer went to sleep.
+    await wait(T.lostAfterSec * 1000 + 1000);
+    expect(joiner.get()).toMatchObject({ screen: 'lost', lostOver: 'test', other: WYATT });
+    // Its pings went out unanswered.
+    expect(hello.some((m) => m.t === 'ping')).toBe(true);
+
+    joiner.act('retry');
+    expect(joiner.get()).toMatchObject({ screen: 'connecting', code });
+    await wait();
+    expect(ends).toHaveLength(2);
+  });
+
+  it('a link that closes is lost too', async () => {
+    const net = memoryNet();
+    const host = make(WYATT, net.links);
+    host.act('host');
+    const end = net.raw(host.get().code!);
+    end.send(helloOf(MOM, SPOTS));
+    await wait();
+    host.act('start');
+    const kind = host.get().kind;
+    end.close();
+    await wait();
+    expect(host.get()).toMatchObject({ screen: 'lost', lostOver: 'test' });
+    // The frozen test under Lost keeps showing the link's last kind.
+    expect(kind).not.toBeNull();
+    expect(host.get().kind).toBe(kind);
+  });
+
+  it("the host's bye is The host left, and OK goes back to HOST or JOIN", async () => {
+    const { host, joiner } = await linkedPair();
+    host.act('leave');
+    expect(host.get().screen).toBe('pick');
+    await wait();
+    expect(joiner.get()).toMatchObject({ screen: 'hostLeft', other: WYATT });
+    joiner.act('leave');
+    expect(joiner.get()).toMatchObject({ screen: 'pick', me: MOM, other: null });
+  });
+
+  it('the joiner leaving the lobby empties their spot, and a new joiner can take it', async () => {
+    const { net, host, joiner, code } = await linkedPair();
+    joiner.act('leave');
+    await wait();
+    expect(host.get()).toMatchObject({ screen: 'lobby', other: null });
+    const next = make({ ...MOM, name: 'Ellie' }, net.links);
+    next.act('join');
+    next.type(formatRoomCode(code));
+    next.act('submit');
+    await wait();
+    expect(host.get().other?.name).toBe('Ellie');
+    expect(next.get().screen).toBe('lobby');
+  });
+
+  it('CANCEL while hosting closes the room', async () => {
+    const net = memoryNet();
+    const host = make(WYATT, net.links);
+    host.act('host');
+    const code = host.get().code!;
+    host.act('leave');
+    expect(host.get().screen).toBe('pick');
+    const joiner = make(MOM, net.links);
+    joiner.act('join');
+    joiner.type(formatRoomCode(code));
+    joiner.act('submit');
+    await wait();
+    expect(joiner.get().joinError).toBe('noRoom');
+  });
+});
+
+describe('joining fails', () => {
+  it('with no room by that code', async () => {
+    const net = memoryNet();
+    const joiner = make(MOM, net.links);
+    joiner.act('join');
+    joiner.type('MAPLE 24');
+    joiner.act('submit');
+    expect(joiner.get().screen).toBe('connecting');
+    await wait();
+    expect(joiner.get()).toMatchObject({
+      screen: 'joining',
+      joinError: 'noRoom',
+      typed: 'MAPLE 24',
+    });
+  });
+
+  it('gives up after 10 s', async () => {
+    const net = memoryNet({ hang: true });
+    const joiner = make(MOM, net.links);
+    joiner.act('join');
+    joiner.type('MAPLE 24');
+    joiner.act('submit');
+    await wait(T.joinGiveUpSec * 1000 - 1500);
+    expect(joiner.get().screen).toBe('connecting');
+    await wait(2000);
+    expect(joiner.get()).toMatchObject({ screen: 'joining', joinError: 'unreachable' });
+  });
+
+  it('CANCEL while joining goes back to HOST or JOIN', async () => {
+    const net = memoryNet({ hang: true });
+    const joiner = make(MOM, net.links);
+    joiner.act('join');
+    joiner.type('MAPLE 24');
+    joiner.act('submit');
+    joiner.act('leave');
+    expect(joiner.get().screen).toBe('pick');
+    await wait(T.joinGiveUpSec * 1000 + 1000);
+    expect(joiner.get().screen).toBe('pick');
+  });
+});
+
+describe('the pretend player', () => {
+  it('joins as Pretend with Finn and the next free color, straight to the lobby', async () => {
+    const host = make(WYATT, memoryNet().links, {
+      pretend: () => startPretend({ colors: ['blue', 'yellow', 'purple', 'orange'] }).transport,
+    });
+    host.act('pretend');
+    await wait(200);
+    expect(host.get()).toMatchObject({
+      screen: 'lobby',
+      pretend: true,
+      other: { name: PRETEND_NAME, portrait: PRETEND_PORTRAIT, colorId: 'blue' },
+    });
+  });
+
+  it('takes the next color when the first is the host’s', async () => {
+    const host = make({ ...WYATT, colorId: 'blue' }, memoryNet().links, {
+      pretend: () => startPretend({ colors: ['blue', 'yellow', 'purple', 'orange'] }).transport,
+    });
+    host.act('pretend');
+    await wait(200);
+    expect(host.get().other?.colorId).toBe('yellow');
+  });
+
+  it('walks loops inside the box in the test, late and with a few dropped', async () => {
+    const host = make(WYATT, memoryNet().links, {
+      pretend: () => startPretend({ colors: ['blue'], random: seeded(11) }).transport,
+    });
+    host.act('pretend');
+    await wait(200);
+    const seen: { seq: number; x: number; y: number }[] = [];
+    host.onPos((p) => seen.push(p));
+    host.act('start');
+    await wait(4000);
+    const box = testBox();
+    const sent = Math.max(...seen.map((p) => p.seq));
+    // About 30 a second for 4 s, less the 5% dropped.
+    expect(sent).toBeGreaterThan(100);
+    expect(seen.length).toBeLessThan(sent);
+    expect(seen.length).toBeGreaterThan(sent * 0.85);
+    for (const p of seen) {
+      expect(Math.abs(p.x - box.cx)).toBeLessThanOrEqual(box.w / 2);
+      expect(Math.abs(p.y - box.cy)).toBeLessThanOrEqual(box.h / 2);
+    }
+    // It moves.
+    expect(new Set(seen.map((p) => Math.round(p.x))).size).toBeGreaterThan(5);
+    // And answers pings: the link stays up.
+    expect(host.get().screen).toBe('test');
+  });
+
+  it('can go quiet, and then it is lost', async () => {
+    const host = make(WYATT, memoryNet().links, {
+      pretend: () => startPretend({ colors: ['blue'], quietAfterSec: 1 }).transport,
+    });
+    host.act('pretend');
+    await wait(200);
+    host.act('start');
+    await wait(1000 + T.lostAfterSec * 1000 + 1500);
+    expect(host.get()).toMatchObject({ screen: 'lost', lostOver: 'test' });
+    // TRY AGAIN brings a new pretend player.
+    host.act('retry');
+    await wait(300);
+    expect(host.get().screen).toBe('lobby');
+  });
+});
+
+describe('sending pos', () => {
+  it('is due 30 times a second moving and 4 standing still', () => {
+    expect(posDue(0, 1000 / 30 - 1, true)).toBe(false);
+    expect(posDue(0, 1000 / 30, true)).toBe(true);
+    expect(posDue(0, 200, false)).toBe(false);
+    expect(posDue(0, 250, false)).toBe(true);
+  });
+});
