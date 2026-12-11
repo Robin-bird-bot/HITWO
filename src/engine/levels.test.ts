@@ -273,7 +273,8 @@ describe('levels: Black Diamond’s Appetite once a day (54, section 2; 59, sect
     // …and with them full, it reaches the hiker.
     s.partyInjuries = { filled: BALANCE.injuries.party.slots };
     hiker(s, 'ash').stats.appetite = 1;
-    s = run(s, END);
+    // The next dawn (the drain is once a day, 59 section 18).
+    s = run(s, END, END, END);
     expect(hiker(s, 'ash').injuries).toBe(1);
   });
 

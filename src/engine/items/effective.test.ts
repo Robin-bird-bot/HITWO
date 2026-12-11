@@ -65,6 +65,7 @@ describe('59 §16: item cards show changed numbers', () => {
       s,
       {
         card: { name: 'Flies' },
+        source: { kind: 'card', id: 'flies' },
         tileId: 'T',
         targets: [hiker(s, 'ash')],
         onTile: [hiker(s, 'ash')],
@@ -205,6 +206,7 @@ describe('59 §16: item cards show changed numbers', () => {
       s,
       {
         card: { name: 'Raccoons' },
+        source: { kind: 'night', id: 'raccoons' },
         tileId: 'T',
         targets: [hiker(s, 'ash')],
         onTile: [hiker(s, 'ash')],

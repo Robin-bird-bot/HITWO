@@ -11,7 +11,7 @@ import { learnStep } from '../trails';
 import { makeItem } from '../items/make';
 import { seedRng } from '../rng';
 import { fixtureGame, hiker, place, run, trailGame } from '../test/fixtures';
-import type { Action, GameState, LogEvent } from '../types';
+import type { Action, GameEvent, GameState } from '../types';
 import { playable, spaceTier } from './pick';
 import { burnedTier } from './removedXp';
 
@@ -22,7 +22,7 @@ const gained = (before: GameState, after: GameState) => {
   return Object.fromEntries(after.hikers.map((h) => [h.id, (h.xp ?? 0) - (was[h.id] ?? 0)]));
 };
 const partyLines = (s: GameState) =>
-  s.log.filter((e): e is Extract<LogEvent, { kind: 'partyXp' }> => e.kind === 'partyXp');
+  s.log.filter((e): e is Extract<GameEvent, { kind: 'partyXp' }> => e.kind === 'partyXp');
 const each = (s: GameState, n: number) => Object.fromEntries(s.hikers.map((h) => [h.id, n]));
 
 /** A plain challenge card (no minigame) at a tier, face down on a tile. */
