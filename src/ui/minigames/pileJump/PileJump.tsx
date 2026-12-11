@@ -75,7 +75,8 @@ const WORDS: Readonly<
   Record<PileSkin, { name: string; hint: string; phone: string; missed: string }>
 > = {
   pile: {
-    name: 'PILE JUMP',
+    // Pile Jump until Dec 11 (62, section 2).
+    name: 'PILE DIVE',
     hint: 'A D OR ← → TO STEER · LAND IN THE PILE',
     phone: 'STICK STEERS · LAND IN THE PILE',
     missed: 'MISSED THE PILE!',

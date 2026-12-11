@@ -71,7 +71,11 @@ function listRows() {
 /** Rows of 24 that left the challenge lists: Firefly Catch is an opportunity now (48, section 6.13). */
 const NOW_OPPORTUNITIES = ['Firefly Catch'];
 
-/** The cards renamed to their posters' titles, by their kept ids (49-tutorial-gallery-and-rewards.md, section 8.2). */
+/**
+ * The cards renamed to their posters' titles, by their kept ids
+ * (49-tutorial-gallery-and-rewards.md, section 8.2; Pile Dive from
+ * 62-posters-covers-and-colors.md, section 2).
+ */
 const RENAMED_49: Readonly<Record<string, string>> = {
   'line-off': 'Ants Line-Off',
   whackoon: 'Whaccoon!',
@@ -79,6 +83,7 @@ const RENAMED_49: Readonly<Record<string, string>> = {
   'broken-trail-signs': 'Broken Trail Sign',
   'hot-springs': 'Hotsprings',
   'snowgirl-attack': 'Abominable Snowgirl Attack!',
+  'pile-jump': 'Pile Dive',
 };
 
 describe('the challenge list matches docs/design/24-challenges-reset.md (Nov 26 evening)', () => {
@@ -142,6 +147,13 @@ describe('the challenge list matches docs/design/24-challenges-reset.md (Nov 26 
     expect(card.backup).toBe(true);
     if (card.minigame)
       expect(MINIGAME_BY_ID.get(card.minigame.game), card.minigame.game).toBeDefined();
+  });
+
+  it('every card renamed to its poster’s title keeps its id (49 section 8.2, 62 section 2)', () => {
+    for (const [id, name] of Object.entries(RENAMED_49)) {
+      expect(CARDS[id]?.name, id).toBe(name);
+      expect(CARDS[slug(name)], name).toBeUndefined();
+    }
   });
 
   it('has the picture for every card with art (old pictures stay for later)', () => {

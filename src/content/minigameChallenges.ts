@@ -893,7 +893,10 @@ export const MINIGAME_CHALLENGES: readonly ChallengeDef[] = [
   }),
   // A Fall, like Coastal Cliff's "over the edge", and they stay (section 4.3).
   mg({
-    name: 'Pile Jump',
+    // Pile Jump until Dec 11, renamed to its poster's title; the id stays
+    // (62-posters-covers-and-colors.md, section 2, as 49 section 8.2).
+    name: 'Pile Dive',
+    id: 'pile-jump',
     from: 1,
     nodes: [F, M],
     biomes: ['autumnHardwoods'],
