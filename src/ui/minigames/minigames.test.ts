@@ -709,7 +709,8 @@ describe('the minigame list', () => {
     expect(SNAGGED_PACK.category).toBe('puzzle');
     expect(ids(INCOMING_BIKE)).toEqual(['tier', 'hikers', 'input', 'hearts']);
     expect(ids(WRONG_TURN)).toEqual(['tier', 'hikers', 'clock']);
-    expect(ids(FALLEN_BRANCH)).toEqual(['tier', 'hikers', 'clock', 'shift']);
+    // No shifts since the logs (59, section 6).
+    expect(ids(FALLEN_BRANCH)).toEqual(['tier', 'hikers', 'clock']);
     expect(ids(SNAGGED_PACK)).toEqual(['tier', 'hikers', 'clock']);
     const input = INCOMING_BIKE.settings.find((x) => x.id === 'input');
     if (input?.kind !== 'pick') throw new Error('Keys or swipes is a pick');

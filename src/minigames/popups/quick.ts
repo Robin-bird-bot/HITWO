@@ -228,32 +228,45 @@ export const WRONG_TURN_POPUP: GamePopup = {
 const FB = MG.fallenBranch;
 const strokesFor = (cut: number, start: number) => Math.ceil((1 - start) / cut - 1e-9);
 
+/** The clock: the setting, or a start plus a log's time for each hiker (59, section 6). */
+const fallenBranchClock = (s: MinigameSettings): number =>
+  numOr(s, 'clock', FB.startSec + FB.tiers[tierIn(s)].logSec * hikerCount(s));
+
+// The words are 59-60-game-text.md's (Fallen Branch, 59 section 6); the phone's come with 60.
 export const FALLEN_BRANCH_POPUP: GamePopup = {
   howToPlay: () =>
     phrases(
-      'Saw through the branch together. Press A and D in turn (or swipe back and forth) and keep the tempo in the zone. **Too fast and the saw binds; too slow and it won’t cut.**',
+      'Saw through everyone’s logs before the clock runs out. Keep a steady rhythm: **each hiker passes if their log is cut in time.**',
     ),
   rules(s) {
     const t = FB.tiers[tierIn(s)];
-    return rulesOf(
-      t.knots[1] > 0 && line('Knots need a slower tempo.', fromTier(2)),
+    const tiers = [
+      t.knots[1] > 0 && line('Knots slow the right tempo.', fromTier(2)),
       t.driftSec > 0 && line('The right tempo drifts.', fromTier(3)),
+    ].filter((l) => !!l);
+    const saw = [
+      line('In the green, each stroke cuts. Too slow or too fast cuts nothing.'),
+      line('Way too fast, off the end of the bar, and the saw binds.'),
+    ];
+    // Only [4] fit: the tier's lines and the saw's come first, then the logs and the
+    // clock (How to play says both). Claude's call.
+    const room = Math.max(0, MG.prepare.ruleLines - tiers.length - saw.length);
+    return rulesOf(
+      ...[
+        line('Each hiker has their own log. Cut one, and the next rolls in.'),
+        line('One clock for the whole party.'),
+      ].slice(0, room),
+      ...saw,
+      ...tiers,
     );
   },
-  controls: [
-    {
-      action: 'SAW',
-      inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, finger('Swipe back and forth')],
-    },
-  ],
-  chips: (s) => [
-    seconds(numOr(s, 'clock', FB.tiers[tierIn(s)].clockSec)),
-    'WHOLE PARTY, IN SHIFTS',
-  ],
+  controls: [{ action: 'SAW', inputs: [...key('A', 'D'), OR, ...key('←', '→')] }],
+  chips: (s) => [seconds(fallenBranchClock(s)), 'WHOLE PARTY'],
   ifFail: FAIL_PASSING,
   bars(s) {
     const t = FB.tiers[tierIn(s)];
     const sharp = t.cut * (1 + FB.sharpen * prepNumber(s, P_('sharpen')));
+    // A log's strokes: the knife starts the first log through.
     const start = prepNumber(s, P_('knife')) > 0 ? FB.knifeStart : 0;
     const zone = (x: typeof t) => Math.round((x.zone[1] - x.zone[0]) * 100);
     const [lo, hi] = t.knots;
@@ -315,7 +328,7 @@ export const FALLEN_BRANCH_POPUP: GamePopup = {
       item('swissArmyKnife'),
       'SWISS ARMY KNIFE',
       'KNIFE',
-      `the cut starts ${pct(FB.knifeStart)}% through`,
+      `the first log starts ${pct(FB.knifeStart)}% through`,
       { param: P_('knife'), step: 1 },
       { title: 'SWISS ARMY KNIFE' },
     ),

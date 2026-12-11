@@ -7527,53 +7527,63 @@ export const BALANCE = {
     },
 
     /**
-     * Fallen Branch (30-quick-minigames.md, section 3): saw through a branch
-     * in shifts, keeping the tempo in the zone.
+     * Fallen Branch (30-quick-minigames.md, section 3; as a team since
+     * 59-injuries-slots-and-black-diamond.md, section 6): each hiker saws
+     * their own log, one after another in line order, on one clock.
      * - By tier: the right tempo (seconds between strokes, from–to), the cut
-     *   a good stroke makes (a share of the branch), knots (from–to), the
-     *   zone's drift (± seconds, and how fast: my guesses), and the clock.
-     * - Each hiker saws this long a shift. The tempo is smoothed over this
-     *   many strokes; a pause longer than this starts the rhythm again (my
-     *   guess). Binding stops the saw this long.
+     *   a good stroke makes (a share of a log), each log's time on the
+     *   clock, each log's knots (from–to), and the zone's drift (± seconds,
+     *   and how fast: my guesses).
+     * - The clock: `startSec` plus `logSec` for each hiker. A cut log rolls
+     *   off and the next rolls in over `rollSec` (strokes then don't cut).
+     * - The tempo is smoothed over this many strokes; a pause longer than
+     *   `restartSec` starts the rhythm again (my guess). The TEMPO needle
+     *   glides toward the tempo at these rates a second (each frame it
+     *   closes 1 − e^(−rate × dt) of the gap): faster toward fast.
+     * - Binding (only faster than `tempoBar.fastest`, off the bar's fast
+     *   end) stops the saw this long.
      * - A knot moves the zone this much slower while the cut is in it (this
-     *   share of the branch); knots sit between these shares (my guesses).
+     *   share of a log); knots sit between these shares (my guesses).
      * - The TEMPO bar runs from this slow to this fast (seconds).
      * - Prepare: FOOD adds this many seconds; SHARPEN THE SAW cuts this
      *   share more; WAX THE BLADE binds for this share of the time; a SWISS
-     *   ARMY KNIFE starts the cut this far through.
+     *   ARMY KNIFE starts the first log this far through.
      * - The demo bot strokes at the zone's middle, give or take this share,
      *   slips (the same key twice) this often (my guess), and slows for a
      *   knot this late.
-     * TODO(wyatt): the zones, [3–1.8%] a stroke, [0–3] knots, [25–28 s] clock, [5 s] shifts, [3] strokes,
-     * [0.6 s] bind, [+4 s], [25%], half, [20%], the bot's [±15%] and [0.5 s].
+     * TODO(wyatt): the zones, [0–3] knots a log and the drift (as before).
+     * TODO(wyatt): a stroke cuts [0.11, 0.10, 0.09, 0.083, 0.077] of a log; [3] s plus
+     * [7.5, 7, 6.5, 6.5, 6] s a log; the roll [0.5 s]; smoothed over [3]; the glide [10]/s
+     * toward fast and [4]/s toward slow; binds past [0.15 s] for [0.6 s]; [+4 s], [25%],
+     * half, [20%]; the bot's [±15%] and [0.5 s].
      */
     fallenBranch: {
       tiers: {
-        1: { zone: [0.3, 0.45], cut: 0.03, knots: [0, 0], driftSec: 0, driftHz: 0, clockSec: 25 },
-        2: { zone: [0.3, 0.42], cut: 0.025, knots: [1, 1], driftSec: 0, driftHz: 0, clockSec: 25 },
+        1: { zone: [0.3, 0.45], cut: 0.11, logSec: 7.5, knots: [0, 0], driftSec: 0, driftHz: 0 },
+        2: { zone: [0.3, 0.42], cut: 0.1, logSec: 7, knots: [1, 1], driftSec: 0, driftHz: 0 },
         3: {
           zone: [0.3, 0.4],
-          cut: 0.022,
+          cut: 0.09,
+          logSec: 6.5,
           knots: [1, 2],
           driftSec: 0.025,
           driftHz: 0.08,
-          clockSec: 26,
         },
         4: {
           zone: [0.31, 0.39],
-          cut: 0.02,
+          cut: 0.083,
+          logSec: 6.5,
           knots: [2, 2],
           driftSec: 0.03,
           driftHz: 0.12,
-          clockSec: 27,
         },
         5: {
           zone: [0.32, 0.38],
-          cut: 0.018,
+          cut: 0.077,
+          logSec: 6,
           knots: [2, 3],
           driftSec: 0.03,
           driftHz: 0.2,
-          clockSec: 28,
         },
       } as Readonly<
         Record<
@@ -7581,15 +7591,17 @@ export const BALANCE = {
           {
             zone: readonly [number, number];
             cut: number;
+            logSec: number;
             knots: readonly [number, number];
             driftSec: number;
             driftHz: number;
-            clockSec: number;
           }
         >
       >,
-      shiftSec: 5,
+      startSec: 3,
+      rollSec: 0.5,
       smoothOver: 3,
+      glide: { toFast: 10, toSlow: 4 },
       restartSec: 0.9,
       bindSec: 0.6,
       knot: { slowerSec: 0.08, span: 0.08, between: [0.25, 0.85] as const },

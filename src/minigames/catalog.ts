@@ -1784,24 +1784,24 @@ export const FALLEN_BRANCH: MinigameInfo = {
   baseGame: 'Saw it',
   category: 'rhythm',
   description:
-    'Saw through the branch in shifts. Press A and D in turn, keeping the tempo in the zone.',
+    'Saw through everyone’s logs, one after another, before the clock runs out. Press A and D in turn, keeping the tempo in the zone. Each hiker passes if their log is cut.',
   status: 'ready',
   countIn: true,
   lineUp: true,
   settings: [
     TIER,
     HIKERS,
+    // One clock for the party (59, section 6): a start, plus a log's time for each hiker.
     autoRange(
       'clock',
       'Clock',
       10,
-      60,
-      FB.tiers[1].clockSec,
+      90,
+      FB.startSec + FB.tiers[1].logSec * 3,
       ' s',
       1,
-      `${byTier((t) => FB.tiers[t].clockSec)} s`,
+      `${FB.startSec} s plus ${byTier((t) => FB.tiers[t].logSec)} s a log`,
     ),
-    autoRange('shift', 'Shift length', 2, 10, FB.shiftSec, ' s'),
   ],
 };
 
