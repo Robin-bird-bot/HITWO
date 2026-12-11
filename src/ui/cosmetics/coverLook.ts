@@ -2,9 +2,12 @@
  * Pass covers as they're drawn (55-medium-fixes-caps-and-the-shop.md,
  * section 16.1): which cover a pass has on, and each cover as a CSS
  * background for the top of the trail pass and the menu's pass chip. They
- * use `--c`, the pass's own color, where the cover keeps it.
+ * use `--c`, the pass's own color, where the cover keeps it. The ones that
+ * move (62-posters-covers-and-colors.md, section 4.2) are a plain dark fill
+ * here: their box of layers (`CoverArt`) covers it.
  */
 import {
+  isAnimatedCover,
   isPassCoverId,
   PASS_COVER_BY_ID,
   type PassCover,
@@ -44,6 +47,9 @@ const svgUrl = (body: string, align = 'xMidYMid') =>
   `url("data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="${align} slice">${body}</svg>`,
   )}")`;
+
+/** Under an animated cover's box, so nothing bright shows before it paints. */
+const ANIMATED_FILL = '#15121a';
 
 /** The pass's own color as a strip along the bottom. */
 const PASS_STRIP = 'linear-gradient(to top, var(--c) 0 7px, transparent 7px)';
@@ -104,8 +110,9 @@ function sunsetBody(c: Extract<PassCover, { id: 'sunset' }>['colors']): string {
   );
 }
 
-/** A cover as a CSS background (layers, top first). */
+/** A cover as a CSS background (layers, top first); an animated one's plain fill. */
 export function coverBackground(cover: PassCover): string {
+  if (isAnimatedCover(cover)) return ANIMATED_FILL;
   switch (cover.id) {
     case 'rangerStripes': {
       const c = cover.colors;

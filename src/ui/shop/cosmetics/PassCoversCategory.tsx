@@ -42,7 +42,8 @@ export function PassCoversCategory() {
   const big = 0.8;
   return (
     <div className={looks.layout} data-category="covers">
-      <div className={looks.grid}>
+      {/* Thirteen covers with the ones that move (62, section 4.1): the grid scrolls. */}
+      <div className={looks.grid} data-scroll="">
         {OPTIONS.map((o) => {
           const id = lookId('cover', o.id);
           return (

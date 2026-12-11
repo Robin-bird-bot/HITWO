@@ -18,6 +18,8 @@ import {
 import { Cap } from '../parchment/Cap';
 import parch from '../parchment/parchment.module.css';
 import { MenuIcon } from '../menu/menuIcons';
+import { isAnimatedCover } from '../../content/passCovers';
+import { CoverArt } from '../cosmetics/CoverArt';
 import { coverBackground, coverOf } from '../cosmetics/coverLook';
 import {
   biomeHexes,
@@ -49,7 +51,7 @@ export function TrailPassCard({
 }) {
   const s = passStats(pass);
   const foot = footerWords(pass, now);
-  // The pass's cover (55, section 16.1): its top.
+  // The pass's cover (55, section 16.1): its top. One that moves is a box behind the words (62, 4.2).
   const cover = coverOf(pass);
   return (
     <div className={styles.pass} style={vars({ '--c': passHex(pass) })}>
@@ -58,6 +60,7 @@ export function TrailPassCard({
         data-cover={cover?.id}
         style={cover ? { background: coverBackground(cover) } : undefined}
       >
+        {cover && isAnimatedCover(cover) && <CoverArt id={cover.id} />}
         <div className={`${styles.pix} ${styles.k}`}>TRAIL PASS</div>
         <b>{pass.name}</b>
         <span className={`${styles.pix} ${styles.no}`}>{passNumber(pass.no)}</span>

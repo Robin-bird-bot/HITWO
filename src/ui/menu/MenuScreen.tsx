@@ -61,6 +61,8 @@ import { welcomeLine } from '../summit/capsWords';
 import { UnlockMark } from '../shop/LockMarks';
 import { NOTICE_OK } from '../shop/shopWords';
 import { unlockNotice } from '../shop/unlockWords';
+import { isAnimatedCover } from '../../content/passCovers';
+import { CoverArt } from '../cosmetics/CoverArt';
 import { coverBackground, coverOf } from '../cosmetics/coverLook';
 import styles from './MenuScreen.module.css';
 import { passShades } from '../../store/playerColors';
@@ -362,6 +364,7 @@ export function MenuScreen({
           onClick={onSwitchPass}
           aria-label={`${pass.name}: switch pass`}
         >
+          {cover && isAnimatedCover(cover) && <CoverArt id={cover.id} />}
           <span className={styles.pav}>
             <img src={portraitSrc(pass.favorite)} alt="" draggable={false} />
           </span>

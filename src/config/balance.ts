@@ -653,13 +653,28 @@ export const BALANCE = {
       nightmareBreatheSec: 3.4,
     },
 
-    /** Pass covers (16.1); today's is the default. */
+    /**
+     * Pass covers (16.1); today's is the default. The nine that move
+     * (62-posters-covers-and-colors.md, section 4.1) come after Sunset;
+     * Golden, Prismatic and Nightmare are earned first (4.3).
+     * TODO(wyatt): the six [4] prismatic each; Golden [150] golden,
+     * Prismatic [10] and Nightmare [12] prismatic.
+     */
     covers: {
       price: {
         rangerStripes: { gold: 80 },
         topoMap: { gold: 80 },
         nightSky: { gold: 100 },
         sunset: { prism: 5 },
+        aurora: { prism: 4 },
+        galaxy: { prism: 4 },
+        ocean: { prism: 4 },
+        campfire: { prism: 4 },
+        snowfall: { prism: 4 },
+        lavaLamp: { prism: 4 },
+        golden: { gold: 150 },
+        prismatic: { prism: 10 },
+        nightmare: { prism: 12 },
       },
     },
   },
