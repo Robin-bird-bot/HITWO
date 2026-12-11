@@ -1,0 +1,63 @@
+/**
+ * Where the kit is used (60-phone-controls.md, sections 5 and 7): in Phone
+ * mode the game plays on the phone layer (no GPS), the pop-up is the
+ * phone's sheet with the phone's Controls rows, the pixel art fills the
+ * scene at any zoom, and a GameShell game's hint moves to the left strip.
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { TouchInputPic } from '../PhoneSheet';
+import flowSource from '../MinigameFlow.tsx?raw';
+import popupSource from '../ChallengePopup.tsx?raw';
+import sheetSource from '../PhoneSheet.tsx?raw';
+import frameSource from '../usePixelFrame.ts?raw';
+import shellSource from '../shell/GameShell.tsx?raw';
+import indexSource from './index.ts?raw';
+
+describe('the kit in the minigame flow', () => {
+  it('Phone mode plays on the phone layer, with the Gallery’s STOP, and draws no GPS', () => {
+    expect(flowSource).toMatch(
+      /phone && turned && \(\s*<PhoneGameLayer \{\.\.\.stopFor\(testMode, stage, onStop\)\}>\{playStage\}<\/PhoneGameLayer>/,
+    );
+    expect(flowSource).toContain('{!phone && slot && (');
+  });
+
+  it('the pop-up is the phone’s sheet in Phone mode, with the demo in its own screen', () => {
+    expect(popupSource).toMatch(/if \(phone\) \{\s*return \(\s*<PhoneSheet/);
+    expect(flowSource).toContain("{...(phone ? { demo: stage === 'popup' ? demo : null } : {})}");
+    // Only the phone's rows (the computer's until a game has them), never both.
+    expect(sheetSource).toContain('popup?.phoneControls');
+    for (const tab of ['HOW TO PLAY', 'CONTROLS', 'PREPARE']) expect(sheetSource).toContain(tab);
+    expect(sheetSource).toContain('PLAY ▶');
+    expect(sheetSource).toContain('`PREPARE · ${filled}`');
+  });
+
+  it('the phone’s Controls rows draw a stick, a button or a finger before their words', () => {
+    const html = (input: Parameters<typeof TouchInputPic>[0]['input']) =>
+      renderToStaticMarkup(createElement(TouchInputPic, { input }));
+    expect(html({ stick: 'LEFT' })).toContain('Left stick');
+    expect(html({ stick: 'LEFT' })).toContain('<circle');
+    expect(html({ finger: 'Drag anywhere' })).toContain('Drag anywhere');
+    expect(html({ swipe: '↑' })).toContain('Swipe ↑');
+    expect(html({ gesture: 'Double tap' })).toContain('Double tap');
+    expect(html({ button: 'JUMP' })).toContain('JUMP');
+    expect(html({ button: 'JUMP' })).not.toContain('<svg');
+  });
+
+  it('the pixel art fills the scene at any zoom in Phone mode', () => {
+    expect(frameSource).toContain('const whole = measure && !phone;');
+    expect(frameSource).toContain('return whole ? frame : FILL;');
+  });
+
+  it('a GameShell game’s hint moves to the left strip', () => {
+    expect(shellSource).toContain('const hintInStrip = usePhoneHint(hint);');
+    expect(shellSource).toContain('{hint && !hintInStrip &&');
+  });
+
+  it('the kit says how a game adds its scheme', () => {
+    expect(indexSource).toContain('How a game adds its scheme');
+    for (const name of ['usePhoneInput', 'useGameGestures', 'usePhoneChoice', 'PhoneScheme'])
+      expect(indexSource).toContain(name);
+  });
+});

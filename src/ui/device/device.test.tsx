@@ -110,6 +110,10 @@ describe('iPhone and Safari (section 4)', () => {
     expect(isIosSafari(MAC, 'MacIntel', 0)).toBe(false);
     // An iPad says it's a Mac, but has touch points.
     expect(isIosSafari(MAC, 'MacIntel', 5)).toBe(true);
+    // Chrome on a Mac with touch (or touch emulation) is not an iPad.
+    const MAC_CHROME =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+    expect(isIosSafari(MAC_CHROME, 'MacIntel', 5)).toBe(false);
     const at = { phone: true, iosSafari: true, standalone: false, never: false };
     expect(showsHomeTip(at)).toBe(true);
     expect(showsHomeTip({ ...at, phone: false })).toBe(false);

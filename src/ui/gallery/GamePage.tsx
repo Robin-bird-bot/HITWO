@@ -23,7 +23,10 @@ import {
   type MinigameSettings,
   type Tier,
 } from '../../minigames/types';
+import { useIsPhone } from '../app/device';
 import { InputPic } from '../minigames/ChallengePopup';
+import { usePhoneChoice } from '../minigames/phone';
+import { TouchInputPic } from '../minigames/PhoneSheet';
 import { Setting, StyleChoice } from '../minigames/MinigameTesting';
 import testing from '../minigames/MinigameTesting.module.css';
 import { tierOf } from '../minigames/puzzleProps';
@@ -122,6 +125,13 @@ export function GamePage({
   };
   const [packs, setPacks] = useState<TestPacks>(readPacks);
   const popup = POPUPS[info.id];
+  // In Phone mode the touch rows for the picked scheme (60-phone-controls.md, section 6).
+  const phone = useIsPhone();
+  const [choice] = usePhoneChoice(info.id);
+  const touchRows =
+    phone && popup?.phoneControls
+      ? popup.phoneControls.filter((r) => !r.when || r.when === choice)
+      : null;
   const rows = sliders(info, settings);
   const ids = hikerIds.slice(0, 4);
   // The picked hikers play in their spots' colors, as in a run.
@@ -196,16 +206,27 @@ export function GamePage({
           <>
             <h4 className={`${styles.pix} ${styles.h}`}>CONTROLS</h4>
             <div className={styles.controls}>
-              {popup.controls.map((c) => (
-                <div key={c.action} className={styles.ctl}>
-                  <span className={`${styles.pix} ${styles.what}`}>{c.action}</span>
-                  <span className={styles.how}>
-                    {c.inputs.map((input, i) => (
-                      <InputPic key={i} input={input} />
-                    ))}
-                  </span>
-                </div>
-              ))}
+              {touchRows
+                ? touchRows.map((c, k) => (
+                    <div key={`${c.action}${k}`} className={styles.ctl}>
+                      <span className={`${styles.pix} ${styles.what}`}>{c.action}</span>
+                      <span className={styles.how}>
+                        {c.inputs.map((input, i) => (
+                          <TouchInputPic key={i} input={input} />
+                        ))}
+                      </span>
+                    </div>
+                  ))
+                : popup.controls.map((c) => (
+                    <div key={c.action} className={styles.ctl}>
+                      <span className={`${styles.pix} ${styles.what}`}>{c.action}</span>
+                      <span className={styles.how}>
+                        {c.inputs.map((input, i) => (
+                          <InputPic key={i} input={input} />
+                        ))}
+                      </span>
+                    </div>
+                  ))}
             </div>
           </>
         )}

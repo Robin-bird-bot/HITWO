@@ -232,9 +232,20 @@ export const DODGE_POPUP: GamePopup = {
       ...animalLines(s),
     );
   },
-  controls: [
-    { action: 'MOVE', inputs: [mouse('Drag'), OR, finger('Drag'), OR, ...WASD, OR, ...ARROWS] },
+  // A computer's rows only: Phone mode has its own (60-phone-controls.md, section 7).
+  controls: [{ action: 'MOVE', inputs: [mouse('Drag'), OR, ...WASD, OR, ...ARROWS] }],
+  // Phone mode (60, section 8.3; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'MOVE', inputs: [{ stick: 'LEFT' }], when: 'stick' },
+    { action: 'MOVE', inputs: [{ finger: 'Drag anywhere' }], when: 'drag' },
   ],
+  phoneSwitch: {
+    action: 'MOVE',
+    picks: [
+      { id: 'stick', word: 'STICK', line: 'The left stick moves your heart.' },
+      { id: 'drag', word: 'DRAG', line: 'Drag anywhere: your heart moves with your finger.' },
+    ],
+  },
   chips: (s) => [
     seconds(dodgeLength(s).value),
     'TAKE TURNS',

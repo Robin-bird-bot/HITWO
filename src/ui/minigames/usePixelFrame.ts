@@ -3,16 +3,23 @@
  * the game screen is drawn (in device pixels) decides it. Measured after it
  * mounts, again a few times while the GPS may still be turning, and
  * whenever the stage is rescaled.
+ *
+ * In Phone mode the scene fills its screen at any zoom, without the
+ * whole-number floor (60-phone-controls.md, section 5): on a 3× phone each
+ * scene pixel is about 4.6 phone pixels, crisp enough.
  */
 import { useEffect, useState, type RefObject } from 'react';
 import { FILL, pixelFrame, type Frame } from '../../minigames/screen';
+import { useIsPhone } from '../app/device';
 import { useStage } from '../stage/StageContext';
 
 export function usePixelFrame(ref: RefObject<HTMLElement | null>, measure = true): Frame {
   const { scale } = useStage();
+  const phone = useIsPhone();
+  const whole = measure && !phone;
   const [frame, setFrame] = useState<Frame>(FILL);
   useEffect(() => {
-    if (!measure) return;
+    if (!whole) return;
     const update = () => {
       const el = ref.current;
       if (!el) return;
@@ -32,6 +39,6 @@ export function usePixelFrame(ref: RefObject<HTMLElement | null>, measure = true
       window.removeEventListener('transitionend', update, true);
       window.removeEventListener('animationend', update, true);
     };
-  }, [ref, scale, measure]);
-  return measure ? frame : FILL;
+  }, [ref, scale, whole]);
+  return whole ? frame : FILL;
 }

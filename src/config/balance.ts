@@ -3270,6 +3270,70 @@ export const BALANCE = {
     turnLoopSec: 2.4,
     /** Typing: the focused field scrolls into view once the keyboard is up, this long after (ms, §4). TODO(wyatt): [300], Claude's guess. */
     keyboardWaitMs: 300,
+    /**
+     * The phone layer (§5): the scene as tall as the screen allows, a strip
+     * each side for the thumbs. A strip is never under this many px usable:
+     * the scene shrinks first (an iPhone SE). TODO(wyatt): [112], Wyatt's.
+     */
+    minStripPx: 112,
+    /** The scene's hint, at the top of the left strip (CSS px, §5). TODO(wyatt): [11], Wyatt's. */
+    hintPx: 11,
+    /** The stick (§6). TODO(wyatt): every number here is in brackets in spec 60. */
+    stick: {
+      /** The ring and the knob across (px, before Stick size). */
+      ringPx: 104,
+      knobPx: 46,
+      /** Fixed: this far up from the bottom of its strip (px). */
+      upPx: 18,
+      /** The middle that does nothing, and the push that counts as all the way (share of the reach). */
+      deadZone: 0.12,
+      allTheWay: 0.9,
+      /** Let go: the knob springs back this fast (s). */
+      springSec: 0.08,
+      /** A game built on keys: an axis past this push holds its key. */
+      keyAxis: 0.4,
+    },
+    /** The buttons across (px, §6). TODO(wyatt): every number here is in brackets in spec 60. */
+    button: {
+      roundPx: 66,
+      jumpPx: 78,
+      catchPx: 82,
+      /** Rafting's paddles: wide and tall. */
+      tallPx: [96, 150] as const,
+    },
+    /** What a finger on the game did (§6). TODO(wyatt): every number here is in brackets in spec 60. */
+    gesture: {
+      /** A tap: less movement than this (px), shorter than this (ms). */
+      tapPx: 10,
+      tapMs: 250,
+      /** A swipe: at least this far (px) within this long (ms). */
+      swipePx: 24,
+      swipeMs: 300,
+      /** A double tap: two taps this close in time (ms) and place (px). */
+      doubleMs: 320,
+      doublePx: 30,
+      /** A hold: pressed past this long (ms). */
+      holdMs: 150,
+    },
+    /** The challenge pop-up on a phone (§7). TODO(wyatt): every number here is in brackets in spec 60. */
+    popup: {
+      /** Body text and labels (CSS px). */
+      textPx: 15,
+      labelPx: 12,
+      /** Buttons at least this tall (CSS px). */
+      buttonPx: 44,
+      /** The demo's screen: this share of the sheet's height (4:3). Spec 60 gives 60%. */
+      demoShare: 0.6,
+      /** The demo's controls under it, drawn this much smaller (Claude's call). */
+      demoControls: 0.45,
+    },
+    /** Dodge on a phone (§8.3). */
+    dodge: {
+      /** DRAG: the heart moves this much more than the finger (like a trackpad). TODO(wyatt): [1.2], Claude's call. */
+      dragGain: 1.2,
+      /** DRAG: at most this many seconds of movement wait to catch up with a quick finger. TODO(wyatt): 0.25, Claude's guess. */
+      dragCatchUpSec: 0.25,
+    },
   },
   /**
    * Morale types (09-hikers.md; Phase 10.7): checked at the end of every

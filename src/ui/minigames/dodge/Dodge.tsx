@@ -18,7 +18,10 @@
  * - **Show hitboxes** (testing): every hit shape outlined.
  *
  * Controls: WASD or the arrow keys; a floating joystick where a finger (or
- * the mouse) goes down.
+ * the mouse) goes down. In Phone mode (60-phone-controls.md, section 8.3):
+ * the left strip's MOVE stick, or DRAG anywhere like a trackpad, as picked
+ * on the pop-up (phoneDodge.ts); in the pop-up's demo the bot moves the
+ * stick's knob.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { mgVoice, useFrameSounds, useMgLoop, type FrameSound } from '../sound';
@@ -75,6 +78,8 @@ import { FireWalls } from './FireWalls';
 import { stripOrder } from '../quick/strip';
 import { HOT_FLOOR_PX, HOT_FLOOR_TILE } from '../shell/magma';
 import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
+import { useGameGestures, usePhoneInput } from '../phone';
+import { addDrag, dragInput, PHONE } from './phoneDodge';
 
 /** The Floor pick, when it names a floor ('auto' leaves it to the animal). */
 const floorOf = (v: string) => (isDodgeFloor(v) ? { floor: v } : {});
@@ -168,9 +173,36 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
   const tints = useTinted(hikers.map((h) => h.color));
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
+  const counting = useCountingIn();
+  // Phone mode (60, section 8.3): the MOVE stick, or DRAG on the game.
+  const phone = usePhoneInput(PHONE, { active: byId(game.active) });
+  const phoneRef = useRef(phone);
+  useEffect(() => {
+    phoneRef.current = phone;
+  });
+  const dragging = phone.on && !demo && !still && phone.choice === 'drag';
+  /** DRAG: how far the finger has moved that the heart hasn't walked yet (scene units). */
+  const pending = useRef<Point>({ x: 0, y: 0 });
+  const drag = useGameGestures(
+    sceneRef,
+    {
+      onDrag: (by) => {
+        pending.current = addDrag(
+          pending.current,
+          by,
+          D.moveSpeed * BALANCE.phone.dodge.dragCatchUpSec,
+        );
+      },
+      // Lifting leaves the heart where it is.
+      onUp: () => {
+        pending.current = { x: 0, y: 0 };
+      },
+    },
+    { on: dragging && !counting },
+  );
+
   // The keyboard: WASD and the arrow keys, held down (never in the demo, nor
   // while it counts in: 59, section 4).
-  const counting = useCountingIn();
   useEffect(() => {
     if (still || demo || counting) return;
     const watched = new Set([
@@ -217,14 +249,24 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
       spare = Math.min(0.25, spare + frameSec(now - last, speed.current));
       last = now;
       const s = stick.current;
-      const input = demo
-        ? botMove.current
-        : s
-          ? joystickVector(s.start, s.now).move
-          : keysToVector(keys.current);
       // How many fixed steps are due, worked out here so the state update itself stays pure.
       const steps = Math.floor(spare / FIXED);
       spare -= steps * FIXED;
+      const ph = phoneRef.current;
+      let input: Point;
+      if (demo) {
+        input = botMove.current;
+        // The pop-up's demo on a phone: the bot moves the MOVE stick's knob.
+        ph.mirror('move', input);
+      } else if (ph.on && ph.choice === 'drag') {
+        const walked = dragInput(pending.current, steps * FIXED, D.moveSpeed);
+        pending.current = walked.rest;
+        input = walked.input;
+      } else if (ph.on && ph.stick('move').push > 0) {
+        input = ph.stick('move');
+      } else {
+        input = s ? joystickVector(s.start, s.now).move : keysToVector(keys.current);
+      }
       if (steps > 0) {
         setGame((g) => {
           let out = g;
@@ -328,10 +370,15 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
     <PixelScreen ref={sceneRef} measure={!still}>
       <div
         className={styles.play}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
+        // On a phone the strip's stick or DRAG moves the heart; elsewhere the floating joystick.
+        {...(phone.on
+          ? drag
+          : {
+              onPointerDown: onDown,
+              onPointerMove: onMove,
+              onPointerUp: onUp,
+              onPointerCancel: onUp,
+            })}
       >
         {/* The top HUD. */}
         <div className={`${ui.box} ${styles.name}`}>

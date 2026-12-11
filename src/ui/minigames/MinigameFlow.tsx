@@ -14,6 +14,11 @@
  *   engine spends it, all or nothing (25-challenges-on-the-map.md, section
  *   3). A filled SKIP IT passes everyone without playing.
  *
+ * In Phone mode (60-phone-controls.md, sections 5 and 7) there's no GPS:
+ * the pop-up is the phone's sheet, with the demo in its own screen, and the
+ * game plays on the phone layer at the screen's size, with its controls in
+ * the strips.
+ *
  * In test mode (the Minigame testing tab) the pop-up then offers Back to
  * testing and Play again, and nothing is saved anywhere but the tab's own
  * settings: the flow never touches the game store.
@@ -49,6 +54,8 @@ import { stopFor, type FlowStage } from './gpsStop';
 import { PartyGps } from './PartyGps';
 import type { ChangesByHiker } from './EndScreen';
 import { PlayStage } from './PlayStage';
+import { PhoneGameLayer } from './phone';
+import { useIsPhone } from '../app/device';
 import styles from './MinigameFlow.module.css';
 import { withCustomMods, type MinigameMods } from '../../minigames/customMods';
 
@@ -105,6 +112,7 @@ export function MinigameFlow({
   mods?: MinigameMods;
 }) {
   const fit = useStage();
+  const phone = useIsPhone();
   const layout = gpsTurned(fit.scale < G.phoneBelowScale);
   const [stage, setStage] = useState<Stage>('popup');
   const [moved, setMoved] = useState(false);
@@ -208,6 +216,23 @@ export function MinigameFlow({
   }, [stage]);
 
   const turned = stage === 'turning' || stage === 'playing';
+  const playStage =
+    stage === 'playing' && info ? (
+      <PlayStage
+        key={seed}
+        info={info}
+        settings={prepared}
+        hikers={hikers}
+        seed={seed}
+        {...(changesFor
+          ? { changesFor: (r: MinigameResult) => changesFor(r, spentRef.current, skip) }
+          : {})}
+        onDone={done}
+      />
+    ) : null;
+  const demo = (
+    <DemoRunner gameId={challenge.minigame} settings={prepared} hikers={hikers} still={skip} />
+  );
   // The pop-up's minigame preview is a TrailMate screen: it hums (36-phase-12b.md, section 3).
   useTmHum(stage === 'popup');
   // The music (32-audio-system.md, section 5): the game's piece under the
@@ -264,8 +289,13 @@ export function MinigameFlow({
         {...(backLabel ? { backLabel } : {})}
         onPlayAgain={playAgain}
         onContinue={() => result && onFinish?.(result, spentRef.current, skip)}
+        {...(phone ? { demo: stage === 'popup' ? demo : null } : {})}
       />
-      {slot && (
+      {/* Phone mode: the game on the phone layer, no GPS (60, section 5). */}
+      {phone && turned && (
+        <PhoneGameLayer {...stopFor(testMode, stage, onStop)}>{playStage}</PhoneGameLayer>
+      )}
+      {!phone && slot && (
         <PartyGps
           turned={turned}
           slot={slot}
@@ -276,28 +306,7 @@ export function MinigameFlow({
           playing={stage === 'playing'}
           skipped={skip}
           {...stopFor(testMode, stage, onStop)}
-          content={
-            stage === 'playing' && info ? (
-              <PlayStage
-                key={seed}
-                info={info}
-                settings={prepared}
-                hikers={hikers}
-                seed={seed}
-                {...(changesFor
-                  ? { changesFor: (r: MinigameResult) => changesFor(r, spentRef.current, skip) }
-                  : {})}
-                onDone={done}
-              />
-            ) : (
-              <DemoRunner
-                gameId={challenge.minigame}
-                settings={prepared}
-                hikers={hikers}
-                still={skip}
-              />
-            )
-          }
+          content={playStage ?? demo}
         />
       )}
     </div>

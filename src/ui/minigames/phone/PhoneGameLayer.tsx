@@ -1,0 +1,128 @@
+/**
+ * The phone layer (60-phone-controls.md, section 5; mock-ups phone-lava.png,
+ * phone-station.png): in Phone mode a minigame plays here, at the screen's
+ * own size, in a portal over the 1600 × 1000 stage. The 320 × 240 scene is
+ * as tall as the screen allows above the home bar, centered, with no GPS
+ * frame; a strip each side holds the controls the game's scheme asks for,
+ * so thumbs never cover the game. The notch's safe areas are shaded with
+ * faint diagonal lines, and the game's hint shows at the top of the left
+ * strip.
+ */
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { BALANCE } from '../../../config/balance';
+import { GAME } from '../../../minigames/screen';
+import { useJoysticks, useStickSize, stickScale } from '../../app/device';
+import { usePhoneChoice } from './choice';
+import { phoneLayout, type Strip } from './layout';
+import { PhoneButton } from './PhoneButton';
+import { PhoneToggle } from './PhoneToggle';
+import { controlsFor, type PhoneControl } from './scheme';
+import { usePhoneScreen } from './screen';
+import { Stick } from './Stick';
+import { createPhoneStore, PhoneStoreContext, useStoreVersion } from './store';
+import styles from './phone.module.css';
+
+/** One strip's controls, top to bottom (in the layer, or small under the pop-up's demo). */
+export function PhoneControls({
+  controls,
+  float = false,
+  scale = 1,
+}: {
+  controls: readonly PhoneControl[];
+  float?: boolean;
+  scale?: number;
+}) {
+  return (
+    <>
+      {controls.map((c) =>
+        c.kind === 'stick' ? (
+          <Stick key={c.id} control={c} float={float} scale={scale} />
+        ) : c.kind === 'button' ? (
+          <PhoneButton key={c.id} control={c} scale={scale} />
+        ) : c.kind === 'toggle' ? (
+          <PhoneToggle key={c.id} control={c} scale={scale} />
+        ) : (
+          <p key={c.text} className={styles.note}>
+            {c.text}
+          </p>
+        ),
+      )}
+    </>
+  );
+}
+
+export function PhoneGameLayer({
+  children,
+  onStop,
+}: {
+  /** The game screen, laid out at 1280 × 960. */
+  children: ReactNode;
+  /** The Gallery: a STOP at the top of the right strip (the GPS's side buttons on a computer). */
+  onStop?: (() => void) | undefined;
+}) {
+  const [store] = useState(createPhoneStore);
+  useStoreVersion(store);
+  const screen = usePhoneScreen();
+  const L = phoneLayout(screen.width, screen.height, screen.safe);
+  const scheme = store.scheme();
+  const [choice] = usePhoneChoice(scheme?.game ?? '');
+  const float = useJoysticks() === 'float';
+  const scale = stickScale(useStickSize());
+  const hint = scheme?.hint ?? store.hint();
+
+  const strip = (side: 'left' | 'right', s: Strip) => (
+    <div
+      className={styles.strip}
+      data-side={side}
+      style={{ left: s.usable.x, top: s.usable.y, width: s.usable.w, height: s.usable.h }}
+    >
+      {side === 'left' && hint && (
+        <p className={styles.hint} style={{ fontSize: BALANCE.phone.hintPx }}>
+          {hint}
+        </p>
+      )}
+      {side === 'right' && onStop && (
+        <button type="button" className={styles.stop} data-sound="ui.cancel" onClick={onStop}>
+          STOP
+        </button>
+      )}
+      <div className={styles.controls}>
+        <PhoneControls
+          controls={controlsFor(side === 'left' ? scheme?.left : scheme?.right, choice)}
+          float={float}
+          scale={scale}
+        />
+      </div>
+    </div>
+  );
+
+  return createPortal(
+    <PhoneStoreContext.Provider value={store}>
+      <div className={styles.layer} data-phone-layer="">
+        <span className={styles.safe} style={{ left: 0, width: screen.safe.left }} />
+        <span className={styles.safe} style={{ right: 0, width: screen.safe.right }} />
+        <div
+          className={styles.scene}
+          style={{ left: L.scene.x, top: L.scene.y, width: L.scene.w, height: L.scene.h }}
+        >
+          <div
+            className={styles.game}
+            style={
+              {
+                width: GAME.width,
+                height: GAME.height,
+                transform: `scale(${L.scale})`,
+              } as CSSProperties
+            }
+          >
+            {children}
+          </div>
+        </div>
+        {strip('left', L.left)}
+        {strip('right', L.right)}
+      </div>
+    </PhoneStoreContext.Provider>,
+    document.body,
+  );
+}

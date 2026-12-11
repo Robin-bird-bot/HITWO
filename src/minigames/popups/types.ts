@@ -21,6 +21,38 @@ export interface ControlRow {
   inputs: readonly Input[];
 }
 
+/**
+ * One input in a Controls row in Phone mode (60-phone-controls.md, section
+ * 7): a stick, a button, a swipe or a gesture (each drawn with its icon), a
+ * finger with its words, or "or".
+ */
+export type TouchInput =
+  | { stick: 'LEFT' | 'RIGHT' }
+  | { button: string }
+  | { swipe: string }
+  | { gesture: string }
+  | { finger: string }
+  | 'or';
+
+/** A Controls row in Phone mode: shown instead of the computer's rows, never with them. */
+export interface PhoneRow {
+  action: string;
+  inputs: readonly TouchInput[];
+  /** Only with this pick of the pop-up's switch. */
+  when?: string;
+}
+
+/**
+ * The pop-up's switch in Phone mode (section 7): a pill on its Controls row
+ * (STICK / DRAG), with a line saying what the lit pick does. The first pick
+ * is the default; the pick is remembered per game (`hitwo.controls.<id>`).
+ */
+export interface PhoneSwitch {
+  /** The row it sits on: MOVE, LIGHT. */
+  action: string;
+  picks: readonly { id: string; word: string; line: string }[];
+}
+
 export type BarKind = 'level' | 'count' | 'time';
 
 /** A bar (section 3): the value from the tier and settings, and after Prepare. */
@@ -76,6 +108,10 @@ export interface GamePopup {
   /** The rule lines that apply to this run, at most [4]. */
   rules(settings: MinigameSettings): RuleLine[];
   controls: readonly ControlRow[];
+  /** Phone mode's Controls rows (60, section 7); the computer's show until a game has them. */
+  phoneControls?: readonly PhoneRow[];
+  /** Phone mode's switch (the flashlight games and Dodge). */
+  phoneSwitch?: PhoneSwitch;
   /** After the game's own chip and its category: how long, how hikers take part, the version. */
   chips(settings: MinigameSettings): string[];
   ifFail: readonly IfFail[];

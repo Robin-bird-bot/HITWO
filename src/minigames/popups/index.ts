@@ -82,7 +82,18 @@ import {
 } from './dec5';
 import { LEAF_RAKER_POPUP, LEAF_SEARCH_POPUP, PILE_JUMP_POPUP } from './dec6evening';
 
-export type { Bar, ControlRow, GamePopup, IfFail, Input, PerHiker, Phrase } from './types';
+export type {
+  Bar,
+  ControlRow,
+  GamePopup,
+  IfFail,
+  Input,
+  PerHiker,
+  PhoneRow,
+  PhoneSwitch,
+  Phrase,
+  TouchInput,
+} from './types';
 
 export const POPUPS: Readonly<Record<string, GamePopup>> = {
   cairnStacker: CAIRN_STACKER_POPUP,

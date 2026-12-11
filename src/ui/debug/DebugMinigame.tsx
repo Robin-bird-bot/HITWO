@@ -4,7 +4,8 @@
  * The hikers are the testing tab's, in the four default colors, with made-up
  * packs. `&demo=1`: the game's bot plays it (for stills). `&countin=1`: it
  * counts in first, as in play (59, section 4); `&countin=3` (or 2, 1, go)
- * stays on that step, for stills.
+ * stays on that step, for stills. In Phone mode (`?device=phone`) it plays
+ * on the phone layer, with its strips (60-phone-controls.md, section 5).
  */
 import { useState } from 'react';
 import { defaultSettings, MINIGAME_BY_ID } from '../../minigames/catalog';
@@ -16,6 +17,8 @@ import { DemoContext } from '../minigames/demo';
 import { CountingIn, GameSpeed } from '../minigames/gameClock';
 import { PUZZLES } from '../minigames/runners';
 import { TEST_HIKERS } from '../minigames/testingSettings';
+import { useIsPhone } from '../app/device';
+import { PhoneGameLayer } from '../minigames/phone';
 
 /** `&countin=3`, `2`, `1` or `go`: the step to stay on. */
 const HOLD: Readonly<Record<string, number>> = { '3': 0, '2': 1, '1': 2, go: 3 };
@@ -30,6 +33,7 @@ export function DebugMinigame({ hash }: { hash: string }) {
   const [counted, setCounted] = useState(false);
   const counting = countParam !== null && !counted;
   const hold = HOLD[countParam ?? ''];
+  const phone = useIsPhone();
   if (!info || !Game) return <p style={{ color: '#fff' }}>No game “{id}”.</p>;
   const count = Number(p.get('hikers') ?? 3);
   const ids = TEST_HIKERS.slice(0, Math.max(1, Math.min(6, count)));
@@ -48,24 +52,36 @@ export function DebugMinigame({ hash }: { hash: string }) {
     tier: Number(p.get('tier') ?? 1),
     hikers: ids,
   };
+  const game = (
+    <DemoContext.Provider value={p.get('demo') === '1'}>
+      <GameSpeed.Provider value={counting ? 0 : 1}>
+        <CountingIn.Provider value={counting}>
+          {/* A new hash is a new game (old state could name a hiker who isn't playing). */}
+          <Game key={hash} settings={settings} hikers={hikers} seed={seed} onDone={setDone} />
+        </CountingIn.Provider>
+      </GameSpeed.Provider>
+    </DemoContext.Provider>
+  );
+  const countIn = counting && (
+    <CountIn
+      info={info}
+      players={hikers}
+      {...(hold !== undefined ? { hold } : {})}
+      onDone={() => setCounted(true)}
+    />
+  );
+  if (phone)
+    return (
+      <PhoneGameLayer>
+        {game}
+        {countIn}
+      </PhoneGameLayer>
+    );
   return (
     <div style={{ position: 'fixed', inset: 0, background: '#111a10' }}>
       <div style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 960 }}>
-        <DemoContext.Provider value={p.get('demo') === '1'}>
-          <GameSpeed.Provider value={counting ? 0 : 1}>
-            <CountingIn.Provider value={counting}>
-              <Game settings={settings} hikers={hikers} seed={seed} onDone={setDone} />
-            </CountingIn.Provider>
-          </GameSpeed.Provider>
-        </DemoContext.Provider>
-        {counting && (
-          <CountIn
-            info={info}
-            players={hikers}
-            {...(hold !== undefined ? { hold } : {})}
-            onDone={() => setCounted(true)}
-          />
-        )}
+        {game}
+        {countIn}
       </div>
       {done && (
         <pre
