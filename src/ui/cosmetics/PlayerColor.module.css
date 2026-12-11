@@ -429,6 +429,16 @@
     rainClouds var(--loop2, 9s) linear infinite;
 }
 @keyframes rain {
+  /* Claude's fix to the pasted CSS: the cloud layer starts at var(--cx) too, so it drifts
+     with rainClouds instead of sliding out and snapping back every rain loop. */
+  from {
+    background-position:
+      0 0,
+      0 0,
+      0 0,
+      var(--cx, 0) 0,
+      0 0;
+  }
   to {
     background-position:
       -29px 131px,
@@ -456,6 +466,15 @@
     bolt var(--loop3, 5.5s) linear infinite;
 }
 @keyframes thunder {
+  /* Claude's fix to the pasted CSS: the cloud layer starts at var(--cx) too, so it drifts
+     with rainClouds instead of sliding out and snapping back every rain loop. */
+  from {
+    background-position:
+      0 0,
+      0 0,
+      var(--cx, 0) 0,
+      0 0;
+  }
   to {
     background-position:
       -47px 113px,
