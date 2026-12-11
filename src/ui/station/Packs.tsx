@@ -33,8 +33,10 @@ import { Icon } from '../icons/Icon';
 import { ItemCard } from '../items/ItemCard';
 import { Popout } from '../panels/Popout';
 import { usePreview } from '../preview/preview';
+import { useIsPhone } from '../app/device';
 import { mergeHandlers } from '../app/mergeHandlers';
-import { DRAG_HINT, useDrag, useDrop, type DropTarget } from '../drag/drag';
+import { dragHint, useDrag, useDrop, type DropTarget } from '../drag/drag';
+import { StackHandle } from '../touch/StackHandle';
 import { NO_DROP } from '../drag/itemDrops';
 import { resourceName } from '../scavenge/cardLook';
 import styles from './Counter.module.css';
@@ -396,6 +398,7 @@ function PackResource({
   open: boolean;
   children: ReactNode;
 } & ComponentProps<'button'>) {
+  const phone = useIsPhone();
   const drag = useDrag(
     { kind: 'resource', hikerId, resource, stack },
     <img src={ASSETS.resources[resource]} alt="" width={46} height={46} />,
@@ -405,10 +408,12 @@ function PackResource({
       type="button"
       className={look.resource}
       data-open={open || undefined}
-      {...(stack > 1 ? { title: DRAG_HINT } : {})}
+      {...(stack > 1 ? { title: dragHint(phone) } : {})}
       {...mergeHandlers(rest, drag)}
     >
       {children}
+      {/* Phone mode: drag from here for the whole stack (60, section 11). */}
+      <StackHandle stack={stack} />
     </button>
   );
 }

@@ -5,6 +5,10 @@
  * inside the game screen with a margin (placePopup).
  *
  * Outside a Stage (mockup pages) it renders in place, as before.
+ *
+ * In Phone mode (60-phone-controls.md, section 9) nothing needs hover: a
+ * long-press opens it, and a tap too where a tap does nothing else (`tap`).
+ * A tap anywhere else closes it.
  */
 import {
   useLayoutEffect,
@@ -15,16 +19,22 @@ import {
   type RefCallback,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useIsPhone } from '../app/device';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
 import { useStage, useTopLayer } from '../stage/StageContext';
+import { useLongPress, useTapAway, type LongPressHandlers } from '../touch/useLongPress';
 import { placePopup, type Side } from './placePopup';
 
-export interface TooltipAnchor {
+export interface TooltipAnchor extends Partial<LongPressHandlers> {
   ref: RefCallback<HTMLElement>;
   onPointerEnter(): void;
   onPointerLeave(): void;
   onFocus(): void;
   onBlur(): void;
+  /** Phone mode, where a tap does nothing else: a tap opens it (or closes it). */
+  onClick?(): void;
+  /** Phone mode: its own long-press, so a `title` around it doesn't show too (TitleTips). */
+  'data-own-press'?: '';
 }
 
 /**
@@ -38,9 +48,17 @@ export function useTooltip(
     prefer = 'above',
     className,
     style,
-  }: { prefer?: Side; className?: string; style?: CSSProperties } = {},
+    tap = false,
+  }: {
+    prefer?: Side;
+    className?: string;
+    style?: CSSProperties;
+    /** Phone mode: a tap opens it too (only where a tap on the anchor does nothing else). */
+    tap?: boolean;
+  } = {},
 ): { anchor: TooltipAnchor; tip: ReactNode; inline: boolean } {
   const layer = useTopLayer();
+  const phone = useIsPhone();
   const fit = useStage();
   const [el, setEl] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -64,13 +82,31 @@ export function useTooltip(
     setPlace({ left: p.left, top: p.top });
   }, [open, el, fit, prefer]);
 
-  const anchor: TooltipAnchor = {
-    ref: setEl,
-    onPointerEnter: () => setOpen(true),
-    onPointerLeave: () => setOpen(false),
-    onFocus: () => setOpen(true),
-    onBlur: () => setOpen(false),
-  };
+  const longPress = useLongPress(() => setOpen(true), { on: phone });
+  useTapAway(
+    open && phone,
+    () => setOpen(false),
+    () => el,
+  );
+  const noop = () => {};
+  const anchor: TooltipAnchor = phone
+    ? {
+        ref: setEl,
+        onPointerEnter: noop,
+        onPointerLeave: noop,
+        onFocus: noop,
+        onBlur: noop,
+        ...longPress,
+        ...(tap ? { onClick: () => setOpen((o) => !o) } : {}),
+        'data-own-press': '',
+      }
+    : {
+        ref: setEl,
+        onPointerEnter: () => setOpen(true),
+        onPointerLeave: () => setOpen(false),
+        onFocus: () => setOpen(true),
+        onBlur: () => setOpen(false),
+      };
   if (!layer) return { anchor, tip: null, inline: true };
   const tip =
     open &&

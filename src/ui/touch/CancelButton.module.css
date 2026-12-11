@@ -1,0 +1,27 @@
+/* ✕ CANCEL (60-phone-controls.md, section 10): a paper button in the mode's toast. Stage px. */
+.cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-left: 14px;
+  padding: 0 16px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font-family: var(--font-pixel);
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cancel:only-child {
+  margin-left: 0;
+}
+
+.cancel:active {
+  background: var(--paper-3);
+}

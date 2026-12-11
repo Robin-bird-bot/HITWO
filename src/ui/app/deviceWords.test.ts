@@ -17,6 +17,7 @@ import { GRAPH_WORDS } from '../hikeGraph/graphWords';
 import { CHOOSE_LINE, RIP_OR } from '../shop/opening/openingWords';
 import { CLICK_TO_OPEN, STICKER } from '../shop/packs/machineWords';
 import { POPUP_FOOT } from '../trail/popupLook';
+import { DRAG_HINT, dragHint } from '../drag/drag';
 import { computerWords, deviceLine, tapWords } from './device';
 
 const SOURCES = import.meta.glob<string>('/src/ui/**/*.{ts,tsx}', {
@@ -36,27 +37,11 @@ const SWEPT = Object.keys(SOURCES).filter(
 );
 
 /**
- * Lines that keep their computer words for now, and why. The ✕ CANCEL button
- * and the stack handle come with the phone-trail branch (60, sections 10–11):
- * their lines change there (`Tap ✕ to cancel`, `Tap ✕ to stop`).
+ * Lines that keep their computer words for now, and why. None now: the ✕
+ * CANCEL button and the stack handle (60, sections 10–11) gave the last
+ * three their phone words.
  */
-const WAITING: readonly { file: string; text: string; why: string }[] = [
-  {
-    file: '/src/ui/game/GameScreen.tsx',
-    text: 'Click a glowing tile to walk there. Esc cancels.',
-    why: 'Tap ✕ to cancel: the ✕ CANCEL button (phone-trail, section 10)',
-  },
-  {
-    file: '/src/ui/game/GameScreen.tsx',
-    text: 'Click a tile with a gold ring to use the',
-    why: 'Tap ✕ to stop: the ✕ CANCEL button (phone-trail, section 10)',
-  },
-  {
-    file: '/src/ui/drag/drag.ts',
-    text: 'Drag to move 1. Hold Shift to move them all.',
-    why: 'the stack handle (phone-trail, section 11)',
-  },
-];
+const WAITING: readonly { file: string; text: string; why: string }[] = [];
 
 /** Lines for both devices: How are you playing? names how each one plays. */
 const BOTH: readonly { file: string; text: string }[] = [
@@ -124,6 +109,12 @@ const WRAPPED: readonly { file: string; text: string; shown: string; use: RegExp
     text: 'Click a hiker or your bag for details.',
     shown: '/src/ui/panels/TopBar.tsx',
     use: /deviceLine\(MODES\.find\(\(m\) => m\.id === mode\)\?\.text \?\? '', phone\)/,
+  },
+  {
+    file: '/src/ui/drag/drag.ts',
+    text: 'Hold Shift to move them all.',
+    shown: '/src/ui/drag/drag.ts',
+    use: /deviceLine\(DRAG_HINT, phone,/,
   },
   {
     file: '/src/ui/traits/badges.ts',
@@ -227,8 +218,46 @@ describe('no computer words in Phone mode (60-phone-controls.md, section 12)', (
     expect(SOURCES[w.shown], w.shown).toMatch(w.use);
   });
 
-  it('the lines that wait for the ✕ button and the stack handle are still where they were', () => {
+  it('the lines that wait for their phone words are still where they were', () => {
     for (const w of WAITING) expect(SOURCES[w.file], w.why).toContain(w.text);
+  });
+
+  it('the trail’s modes say Tap ✕, and the bag’s stacks the corner tab (60, sections 10–11)', () => {
+    const game = SOURCES['/src/ui/game/GameScreen.tsx']!;
+    const walk = 'Tap a glowing tile to walk there. Tap ✕ to cancel.';
+    const tool = "Tap a tile with a gold ring to use the ${name ?? 'tool'}. Tap ✕ to stop.";
+    expect(game).toContain(walk);
+    expect(game).toContain(tool);
+    expect(game).toContain('<CancelButton');
+    expect(computerWords(walk)).toEqual([]);
+    expect(computerWords(tool)).toEqual([]);
+    expect(dragHint(false)).toBe(DRAG_HINT);
+    expect(dragHint(true)).toBe('Drag to move 1. Drag the corner tab to move them all.');
+    expect(computerWords(dragHint(true))).toEqual([]);
+    // The bag and the station show it switched, never the computer's line alone.
+    for (const file of ['/src/ui/panels/TurnPanel.tsx', '/src/ui/station/Packs.tsx']) {
+      expect(SOURCES[file], file).toMatch(/dragHint\(phone\)/);
+      expect(SOURCES[file], file).not.toMatch(/\bDRAG_HINT\b/);
+    }
+  });
+
+  it('the passes are on this phone in Phone mode (Who’s Hiking?, Manage passes)', () => {
+    for (const file of ['/src/ui/who/WhosHiking.tsx', '/src/ui/who/ManagePasses.tsx']) {
+      expect(SOURCES[file], file).toMatch(
+        /deviceLine\('ON THIS COMPUTER', phone, 'ON THIS PHONE'\)/,
+      );
+    }
+    const unswitched: string[] = [];
+    for (const path of SWEPT.filter((p) => p.startsWith('/src/ui/who/'))) {
+      const lines = SOURCES[path]!.split('\n');
+      lines.forEach((line, i) => {
+        if (COMMENT.test(line)) return;
+        if (!playerText(line).some((t) => /this computer/i.test(t))) return;
+        const near = lines.slice(Math.max(0, i - 4), i + 1).join('\n');
+        if (!SWITCHED.test(near)) unswitched.push(`${path}:${i + 1}`);
+      });
+    }
+    expect(unswitched).toEqual([]);
   });
 
   it('tapWords() leaves no click behind in the lines it turns', () => {

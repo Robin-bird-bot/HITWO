@@ -589,7 +589,9 @@ function CashInBtn({ onClick }: { onClick(): void }) {
         className={styles.btn}
         data-opening-button="cash-in"
         {...(t.inline ? { title: CASH_IN_TIP } : t.anchor)}
+        // The tooltip's own handlers run too (its long-press in Phone mode: 60, section 9).
         onPointerDown={(e) => {
+          if (!t.inline) t.anchor.onPointerDown?.(e);
           e.stopPropagation();
           stop();
           long.current = false;
@@ -598,8 +600,14 @@ function CashInBtn({ onClick }: { onClick(): void }) {
             long.current = true;
           }, BALANCE.ui.longPressMs);
         }}
-        onPointerUp={stop}
-        onPointerCancel={stop}
+        onPointerUp={() => {
+          if (!t.inline) t.anchor.onPointerUp?.();
+          stop();
+        }}
+        onPointerCancel={() => {
+          if (!t.inline) t.anchor.onPointerCancel?.();
+          stop();
+        }}
         onClick={() => {
           const wasLong = long.current;
           long.current = false;
