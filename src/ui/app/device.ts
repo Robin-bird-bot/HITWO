@@ -101,6 +101,32 @@ export const useStickSize = (): StickSize => useDeviceSetting(STICK_SIZE_SETTING
 export const stickScale = (size: StickSize): number =>
   size === 'big' ? BALANCE.phone.bigStick : 1;
 
+/**
+ * Lighter effects (63-phone-patch.md, section 1): AUTO (the default) is on in
+ * Phone mode and off on a computer; ON and OFF hold whatever the device. On,
+ * the swirl and the Trading Post's rays draw at [30] frames a second and
+ * opening a pack draws less (section 3).
+ */
+export type Lighter = 'auto' | 'on' | 'off';
+export const LIGHTER_SETTING = deviceSetting<Lighter>(
+  'hitwo.lighter',
+  ['auto', 'on', 'off'],
+  'auto',
+);
+
+/** Is Lighter effects on, for this setting on this device? */
+export const lighterOn = (setting: Lighter, device: Device): boolean =>
+  setting === 'on' || (setting === 'auto' && device === 'phone');
+
+/** Is Lighter effects on now? (For code outside React's renders; components use `useLighter`.) */
+export const lighter = (): boolean => lighterOn(LIGHTER_SETTING.get(), currentDevice());
+
+/** Is Lighter effects on? Re-renders when the setting or the device changes. */
+export function useLighter(): boolean {
+  const setting = useDeviceSetting(LIGHTER_SETTING);
+  return lighterOn(setting, useDevice());
+}
+
 /** The Safari tip's DON'T SHOW AGAIN (section 4). */
 export const HOME_TIP_SETTING = deviceSetting<'show' | 'never'>(
   'hitwo.homeTip',

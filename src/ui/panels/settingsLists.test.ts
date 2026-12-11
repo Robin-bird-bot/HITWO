@@ -97,4 +97,17 @@ describe('Settings → Controls (60-phone-controls.md, section 2)', () => {
       expect(html).toMatch(/aria-label="Stick size".*>Normal<\/button>.*>Big<\/button>/s);
     },
   );
+
+  it.each(['hike', 'all'] as const)(
+    'the %s list has Lighter effects: AUTO, ON, OFF and its line (63 §1)',
+    (list) => {
+      const html = render(list);
+      expect(html).toContain('>Lighter effects<');
+      expect(html).toMatch(
+        /aria-label="Lighter effects".*>AUTO<\/button>.*>ON<\/button>.*>OFF<\/button>.*· Smoother on phones\. AUTO turns it on in Phone mode\./s,
+      );
+      // AUTO is lit by default.
+      expect(html).toMatch(/aria-checked="true"[^>]*>AUTO</);
+    },
+  );
 });
