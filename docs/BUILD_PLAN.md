@@ -2147,6 +2147,25 @@ Wyatt picked 15 songs from the UNDERTALE soundtrack as placeholders until the Su
 **Not in this update:** Showqueen Gdog's trees, and other unlockable cosmetics.
 
 **Tests:** `58`, section 25.
+
+### Injuries, packing slots, the shop and phone controls (Dec 10)
+
+(New in the Dec 10 update: `docs/UPDATE-2026-12-10-injuries-and-phone-controls.md`. The specs are `docs/design/59-injuries-slots-and-black-diamond.md` and `docs/design/60-phone-controls.md`, and every new word is in `docs/design/59-60-game-text.md`. Mock-ups and their tools in `docs/mockups/dec10/`.)
+
+**Build,** in 9 branches, in order:
+1. **`injuries`:** the injury flash with Wyatt's hurt sounds, and Black Diamond's 3 party injuries (59, sections 1 to 3).
+2. **`minigame-fixes`:** the 3-2-1 count-in, the Gallery's night sounds, and Fallen Branch as a team (59, sections 4 to 6).
+3. **`packing-slots`:** the pre-made greens sheet for the first spin's lag, click to claim, and at least as many reels as items owed (59, sections 7 to 9).
+4. **`shop-and-unlocks`:** prices without NEED, repeats that pay or cash in, the Nightmare card by area, three Black Diamond flags, and twelve new player colors (59, sections 10 to 14).
+5. **`balance-and-items`:** the Fire Flower's pixel look, item numbers in color, tan empty slots, Black Diamond's Appetite a day, P at 3/5, and XP for removed challenges (59, sections 15 to 20).
+6. **`phone-mode`:** How are you playing?, Phone mode, turn sideways, the iPhone Home Screen, and Click or Tap (60, sections 1 to 4 and 12).
+7. **`phone-controls-kit`:** the phone layer, sticks, buttons, toggles and gestures, and the pop-up's phone layout (60, sections 5 to 7).
+8. **`phone-games`:** every game's touch controls (60, section 8), split by its tables if it's big.
+9. **`phone-trail`:** touch ways for the trail and menus, and the stack handle (60, sections 9 to 11).
+
+**Not in this update:** the phone layouts for the trail screen and the menus (60, Part D).
+
+**Tests:** `59`, section 23, and `60`, section 14 (Vitest on plain functions; no Playwright).
 ---
 
 ## Phase 13: Objectives and scoring
