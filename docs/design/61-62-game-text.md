@@ -93,7 +93,7 @@ Every new word the player sees in this update. `{name}` and the like fill in. Ed
 | Over theirs | `{NAME}` |
 | Bottom | `MOVE WITH WASD OR THE ARROWS · ESC TO LEAVE` |
 | On a phone, bottom | `MOVE WITH THE STICK` |
-| The `D` box's lines | `SENT {n}/S` · `GOT {n}/S` · `LAST {n} MS AGO` · `PING {low}–{high} MS, {avg} AVERAGE` · the kind |
+| The `N` box's lines | `SENT {n}/S` · `GOT {n}/S` · `LAST {n} MS AGO` · `PING {low}–{high} MS, {avg} AVERAGE` · the kind |
 | The pretend player's name | `Pretend` |
 
 ### Lost the connection

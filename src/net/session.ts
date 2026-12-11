@@ -374,7 +374,7 @@ export interface SessionDeps {
   random?: () => number;
 }
 
-/** The `D` box's numbers (§8). */
+/** The `N` box's numbers (§8). */
 export interface NetNumbers {
   sentPerSec: number;
   gotPerSec: number;

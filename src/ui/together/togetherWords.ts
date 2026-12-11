@@ -139,7 +139,7 @@ export const lostWhy = (name: string): string =>
 /** The host left (DM Sans). */
 export const hostLeftWhy = (name: string): string => `${name} closed the room.`;
 
-/** The `D` box's lines. */
+/** The `N` box's lines. */
 export function numbersLines(n: {
   sentPerSec: number;
   gotPerSec: number;
