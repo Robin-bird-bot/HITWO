@@ -10,10 +10,14 @@
  * - TEMPO above runs from TOO SLOW to TOO FAST, the right tempo lit, and the
  *   needle gliding to the rhythm with a short trail. Past the fast end, a
  *   hatched red cap where the saw BINDS.
- * - A and D either side; the one to press next is lit. The time bar on top
+ * - A and D either side (◀ and ▶ on a phone); the one to press next is lit. The time bar on top
  *   is the party's one clock.
+ *
+ * On a phone (60-phone-controls.md, section 8.8): ◀ SAW and SAW ▶ in the
+ * strips (they press A and D), or a swipe back and forth anywhere: each
+ * change of direction is a stroke (`sawSwipe`).
  */
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { fallenBranchBot } from '../../../minigames/fallenBranch/bot';
 import {
@@ -34,6 +38,9 @@ import { TIER_LABELS } from '../../../minigames/types';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { Bar } from '../Bar';
 import { useDemoBot, useDemoMode } from '../demo';
+import { useCountingIn } from '../gameClock';
+import { usePhoneInput } from '../phone';
+import { usePhoneHintLine } from '../phone/playTouch';
 import { PixelScreen } from '../PixelScreen';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
@@ -42,6 +49,7 @@ import { useMinigameColors } from '../useMinigameColor';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
 import styles from './FallenBranch.module.css';
+import { FALLEN_BRANCH_PHONE, sawSwipe, sawSwipeAt, type SawSwipe } from './phoneQuick';
 import q from './Quick.module.css';
 import { TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
@@ -58,10 +66,10 @@ const OUT = { x: -30, y: 168, r: 17 };
 const TOP = NOW.y - NOW.r + 3;
 const DEPTH = NOW.r * 2 - 6;
 /** The saw: a handle each side of the log, this far out from its middle. */
-const SAW = { left: 82, right: 84 };
-/** A swipe this far one way, then back, is a stroke (scene units). */
-const SWIPE = 10;
-/** The needle's trail: marks where it was this long ago, each no farther than `step` × its place. */
+const SAW = {
+  left: 82,
+  right: 84,
+}; /** The needle's trail: marks where it was this long ago, each no farther than `step` × its place. */
 const TRAIL = { agoSec: [0.015, 0.03, 0.045], step: 0.025 } as const;
 
 /** Where a tempo sits on the TEMPO bar: 0 at TOO SLOW, 1 at TOO FAST. */
@@ -179,41 +187,45 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
   });
   useClockTicks(game.timeLeft, running);
 
-  // Swiping back and forth (or tapping a half) on a phone.
-  const swipe = useRef<{ anchor: number; dir: SawKey | null; moved: boolean; x: number } | null>(
-    null,
-  );
+  // Swiping back and forth (or tapping a half): each change of direction is a stroke.
+  const counting = useCountingIn();
+  const swipe = useRef<(SawSwipe & { x: number }) | null>(null);
   const onDown = (e: ReactPointerEvent) => {
-    if (!running || demo) return;
+    if (!running || demo || counting) return;
     e.preventDefault();
     (e.target as Element).setPointerCapture?.(e.pointerId);
     const { x } = toScene(sceneRef.current, e.clientX, e.clientY);
-    swipe.current = { anchor: x, dir: null, moved: false, x };
+    swipe.current = { ...sawSwipeAt(x), x };
   };
   const onMove = (e: ReactPointerEvent) => {
     const sw = swipe.current;
     if (!sw) return;
     const { x } = toScene(sceneRef.current, e.clientX, e.clientY);
-    const go = (key: SawKey) => {
-      saw(key);
-      sw.dir = key;
-      sw.anchor = x;
-      sw.moved = true;
-    };
-    if (sw.dir === 'd') {
-      if (x > sw.anchor) sw.anchor = x;
-      else if (sw.anchor - x >= SWIPE) go('a');
-    } else if (sw.dir === 'a') {
-      if (x < sw.anchor) sw.anchor = x;
-      else if (x - sw.anchor >= SWIPE) go('d');
-    } else if (x - sw.anchor >= SWIPE) go('d');
-    else if (sw.anchor - x >= SWIPE) go('a');
+    const out = sawSwipe(sw, x);
+    swipe.current = { ...out.swipe, x: sw.x };
+    if (out.stroke) saw(out.stroke);
   };
   const onUp = () => {
     const sw = swipe.current;
     swipe.current = null;
     if (sw && !sw.moved && running && !demo) saw(sw.x < 160 ? 'a' : 'd');
   };
+
+  // A phone: the strips' buttons press A and D; the demo's bot lights the one it pressed.
+  const phone = usePhoneInput(FALLEN_BRANCH_PHONE);
+  const hint = usePhoneHintLine(
+    phone,
+    "ALTERNATE A AND D IN TIME. ONE CLOCK: CUT EVERYONE'S LOG.",
+    FALLEN_BRANCH_PHONE.hint!,
+  );
+  const botKey =
+    demo && game.lastStroke && game.time - game.lastStroke.at < BALANCE.phone.reaction.mirrorSec
+      ? game.lastKey
+      : null;
+  useEffect(() => {
+    phone.mirror('left', botKey === 'a');
+    phone.mirror('right', botKey === 'd');
+  }, [phone, botKey]);
 
   const who = sawyer(game);
   const after = nextUp(game);
@@ -356,10 +368,10 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
         </div>
 
         <span className={styles.keyA} data-next={(running && next === 'a') || undefined}>
-          A
+          {phone.on ? '◀' : 'A'}
         </span>
         <span className={styles.keyD} data-next={(running && next === 'd') || undefined}>
-          D
+          {phone.on ? '▶' : 'D'}
         </span>
 
         {knotNow(game) && !game.over && (
@@ -381,9 +393,7 @@ export function FallenBranch({ settings, hikers, seed, onDone, still = false }: 
             </span>
           )}
 
-        <p className={`${ui.muted} ${q.hint}`}>
-          ALTERNATE A AND D IN TIME. ONE CLOCK: CUT EVERYONE&apos;S LOG.
-        </p>
+        {hint.inScene && <p className={`${ui.muted} ${q.hint}`}>{hint.text}</p>}
 
         <div className={`${ui.box} ${hud.name}`}>FALLEN BRANCH</div>
         <div className={`${ui.box} ${hud.meter}`}>

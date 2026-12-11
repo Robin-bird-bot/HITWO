@@ -10,6 +10,7 @@
  *   mallet rests for a moment.
  * - Skunks are decoys: a whacked skunk sprays a fog over the cans and takes
  *   time off the clock.
+ * - On a phone (60-phone-controls.md, section 8), a tap whacks.
  */
 import { TIER_LABELS } from '../../../minigames/types';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
@@ -18,6 +19,7 @@ import { BALANCE } from '../../../config/balance';
 import { isDone, newWhackoon, result, tick, whack } from '../../../minigames/whackoon/logic';
 import { HikerToken } from '../HikerToken';
 import { Bar } from '../Bar';
+import { usePhoneInput } from '../phone';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
@@ -25,6 +27,7 @@ import { mgSfx, playSound, useClockTicks, useFrameSounds, type FrameSound } from
 import { tintKey, useTintedArt } from '../tintArt';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
+import { WHACKOON_PHONE } from './phoneWhackoon';
 import styles from './Whackoon.module.css';
 import { slowerShare } from '../../../minigames/popups/common';
 import { prepNumber } from '../../../minigames/prepare';
@@ -143,6 +146,8 @@ export function Whackoon({ settings, hikers, seed, onDone, still = false }: Puzz
     const p = toScene(sceneRef.current, e.clientX, e.clientY);
     setMallet((old) => ({ x: p.x, y: p.y, at: old?.at ?? -9 }));
   };
+
+  usePhoneInput(WHACKOON_PHONE);
 
   const fogged = game.time < game.fogUntil;
   const swinging = mallet && game.time - mallet.at < W.mallet.swingSec;

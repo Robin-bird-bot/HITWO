@@ -7,6 +7,9 @@
  * stop. The bear breathes with Zzz floating up, stirs with a "?", wakes with
  * a "!", and roars when he catches someone. Each hiker is drawn in their
  * color; the bottom bar shows WAITING, SNEAKING, ACROSS or CAUGHT.
+ *
+ * On a phone (60-phone-controls.md, section 8.9): SNEAK in the right strip,
+ * or a finger held anywhere on the game, is the same hold.
  */
 import { TIER_LABELS } from '../../../minigames/types';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
@@ -19,12 +22,15 @@ import {
   type HikerStatus,
 } from '../../../minigames/sleepingBear/logic';
 import { Bar } from '../Bar';
+import { usePhoneInput } from '../phone';
+import { useHoldAnywhere } from '../phone/playTouch';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx, useFrameSounds, useMgLoop } from '../sound';
 import { tintKey, useTintedArt } from '../tintArt';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
+import { SLEEPING_BEAR_PHONE, SLEEPING_BEAR_PHONE_HINT } from './phoneSleepingBear';
 import styles from './SleepingBear.module.css';
 import { slowerShare } from '../../../minigames/popups/common';
 import { prepNumber } from '../../../minigames/prepare';
@@ -162,6 +168,15 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
   const onUp = () => {
     holding.current = false;
   };
+  // A phone: the SNEAK button or a finger anywhere is one hold (section 8.9).
+  const phone = usePhoneInput(SLEEPING_BEAR_PHONE);
+  const holdAnywhere = useHoldAnywhere(phone, 'sneak', running, (held) => {
+    holding.current = held;
+  });
+  // The pop-up's demo: SNEAK lights while the bot holds.
+  useEffect(() => {
+    phone.mirror('sneak', demo && running && holding.current);
+  });
 
   const breath =
     Math.floor(game.time / 1.2) % 2 === 0 ? `${who}-sleep-1.png` : `${who}-sleep-2.png`;
@@ -183,7 +198,9 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
       : 'NOBODY GOT PAST'
     : game.bear === 'awake' || game.bear === 'roar'
       ? 'FREEZE!'
-      : 'HOLD SPACE OR PRESS TO SNEAK';
+      : phone.on
+        ? SLEEPING_BEAR_PHONE_HINT
+        : 'HOLD SPACE OR PRESS TO SNEAK';
 
   // The pop-up's demo: the bot holds and lets go.
   useDemoBot(demo && running, game, sleepingBearBot, (h) => {
@@ -193,11 +210,15 @@ export function SleepingBear({ settings, hikers, seed, onDone, still = false }: 
     <PixelScreen measure={!still}>
       <div
         className={styles.play}
-        onPointerDown={onDown}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-        onPointerLeave={onUp}
-        onContextMenu={(e) => e.preventDefault()}
+        {...(phone.on
+          ? holdAnywhere
+          : {
+              onPointerDown: onDown,
+              onPointerUp: onUp,
+              onPointerCancel: onUp,
+              onPointerLeave: onUp,
+              onContextMenu: (e: { preventDefault(): void }) => e.preventDefault(),
+            })}
       >
         <img className={`${ui.sprite} ${styles.bg}`} src={art('bg.png')} alt="" draggable={false} />
 

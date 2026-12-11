@@ -54,8 +54,25 @@ export const INCOMING_BIKE_POPUP: GamePopup = {
       t >= 5 && line('Don’t press a crossed-out key.', 'TIER V'),
     );
   },
-  controls: [
-    { action: 'HOP ASIDE', inputs: [...key('THE KEY ON THE BIKE'), OR, finger('Draw its shape')] },
+  controls: [{ action: 'HOP ASIDE', inputs: key('THE KEY ON THE BIKE') }],
+  // A phone (60, section 8.4): the bubble shows a gesture instead of a key.
+  phoneHowToPlay: () =>
+    phrases(
+      'Bikers ride down the trail at you. Before each one’s ring closes, do what its bubble shows: a swipe, a double tap, or a few swipes in a row. Get it wrong and you stumble.',
+    ),
+  phoneRules(s) {
+    const t = tierIn(s);
+    return rulesOf(
+      t >= 3 && line('Two swipes in a row.', fromTier(3)),
+      t >= 4 && line('Three swipes in a row.', fromTier(4)),
+      t >= 5 && line('A crossed-out bubble: do nothing.', 'TIER V'),
+    );
+  },
+  phoneControls: [
+    {
+      action: 'HOP ASIDE',
+      inputs: [{ finger: 'Do what the bubble shows: a swipe, a double tap, or swipes in a row' }],
+    },
   ],
   chips: (s) => [`${IB.tiers[tierIn(s)].bikes} BIKES EACH`, 'ONE AT A TIME'],
   ifFail: FAIL_ENERGY,
@@ -146,12 +163,13 @@ export const WRONG_TURN_POPUP: GamePopup = {
       !map && t.hideSec !== null && line('The notch hides after a moment.', fromTier(4)),
     );
   },
-  controls: [
-    {
-      action: 'TURN',
-      inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, finger('Tap a side')],
-    },
-  ],
+  controls: [{ action: 'TURN', inputs: [...key('A', 'D'), OR, ...key('←', '→')] }],
+  // Claude's call: How to play in a phone's words (the game text has only the row and hint).
+  phoneHowToPlay: () =>
+    phrases(
+      'Find the trail again. Turn the needle with ◀ TURN and TURN ▶, and hold it in the notch until it locks. **Each hiker locks one bearing before time runs out.**',
+    ),
+  phoneControls: [{ action: 'TURN', inputs: [{ button: '◀ TURN' }, 'or', { button: 'TURN ▶' }] }],
   chips: (s) => [seconds(wrongTurnClock(s)), 'WHOLE PARTY'],
   ifFail: FAIL_PASSING,
   bars(s) {
@@ -261,6 +279,12 @@ export const FALLEN_BRANCH_POPUP: GamePopup = {
     );
   },
   controls: [{ action: 'SAW', inputs: [...key('A', 'D'), OR, ...key('←', '→')] }],
+  phoneControls: [
+    {
+      action: 'SAW',
+      inputs: [{ gesture: 'Swipe back and forth' }, 'or', { finger: '◀ SAW and SAW ▶ in turn' }],
+    },
+  ],
   chips: (s) => [seconds(fallenBranchClock(s)), 'WHOLE PARTY'],
   ifFail: FAIL_PASSING,
   bars(s) {

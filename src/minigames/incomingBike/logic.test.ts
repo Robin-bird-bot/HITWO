@@ -33,14 +33,14 @@ const shows = (s: BikeState) => onTrail(s).length > 0;
 const game = (o: Partial<BikeOptions> = {}, order = ['finn', 'mom'], seed = 1) =>
   newIncomingBike({ tier: 1, ...o }, order, seed);
 
-describe('the keys and shapes by tier', () => {
+describe('the keys and gestures by tier', () => {
   it('the arrows, then A S D F at Tier II, then J K L at III (and IV and V)', () => {
     expect(signsFor(1, 'keys')).toEqual(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
     expect(signsFor(2, 'keys')).toHaveLength(8);
     for (const t of [3, 4, 5] as Tier[]) expect(signsFor(t, 'keys')).toHaveLength(11);
     expect(signsFor(1, 'swipe')).toEqual(['up', 'down', 'left', 'right']);
-    expect(signsFor(2, 'swipe')).toEqual(['up', 'down', 'left', 'right', 'v', 'caret']);
-    expect(signsFor(3, 'swipe')).toContain('loop');
+    expect(signsFor(2, 'swipe')).toEqual(['up', 'down', 'left', 'right', 'double']);
+    for (const t of [3, 4, 5] as Tier[]) expect(signsFor(t, 'swipe')).toContain('double');
   });
 
   it('bikes only show the keys in play', () => {

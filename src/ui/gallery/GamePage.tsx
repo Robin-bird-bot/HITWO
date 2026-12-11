@@ -143,8 +143,9 @@ export function GamePage({
     opportunity: tile.kind === 'opportunity',
   });
   const Still = PREVIEWS[info.id];
-  const how = popup?.howToPlay(settings) ?? [{ text: info.description }];
-  const rules = popup?.rules(settings) ?? [];
+  const how = (phone ? popup?.phoneHowToPlay?.(settings) : undefined) ??
+    popup?.howToPlay(settings) ?? [{ text: info.description }];
+  const rules = (phone ? popup?.phoneRules?.(settings) : undefined) ?? popup?.rules(settings) ?? [];
   const more = moreSettings(tile, dev);
 
   return (

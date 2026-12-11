@@ -9,7 +9,8 @@
  * - **The gallery:** trees with branches and three rows of cover. Squirrels
  *   (and from Tier III, bears) pop up; from Tier II some run along a
  *   branch. Tap or click a spot to throw a nut there from the hand at the
- *   bottom; it lands a moment later.
+ *   bottom; it lands a moment later. On a phone (60-phone-controls.md,
+ *   section 8), a tap throws.
  */
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
@@ -32,6 +33,8 @@ import {
 import { TIER_LABELS } from '../../../minigames/types';
 import { useDemoBot, useDemoMode } from '../demo';
 import { Bar } from '../Bar';
+import { usePhoneInput } from '../phone';
+import { usePhoneHintLine } from '../phone/playTouch';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
@@ -41,6 +44,7 @@ import hud from '../hud.module.css';
 import q from '../quick/Quick.module.css';
 import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useReportOnce } from '../quick/useQuick';
+import { SQUIRREL_THEFT_PHONE } from './phoneSquirrelTheft';
 import styles from './SquirrelTheft.module.css';
 
 const ST = BALANCE.minigames.squirrelTheft;
@@ -103,6 +107,13 @@ export function SquirrelTheft({ settings, hikers, seed, onDone, still = false }:
     if (p.y < 24 || p.y > 194) return;
     act({ kind: 'throw', to: p });
   };
+
+  const phone = usePhoneInput(SQUIRREL_THEFT_PHONE);
+  const hintText =
+    game.phase === 'intro'
+      ? 'THROW NUTS TO MAKE THE SQUIRRELS HAPPY, AND THEY’LL GIVE IT BACK.'
+      : 'TAP A SQUIRREL TO THROW. NUTS TAKE A MOMENT TO LAND: AIM WHERE THEY’LL BE.';
+  const hint = usePhoneHintLine(phone, hintText, hintText);
 
   const last = game.last && game.time - game.last.at < 0.7 ? game.last : null;
   const lineShare = Math.min(1, game.line / Math.max(1, game.nutsAll));
@@ -217,11 +228,7 @@ export function SquirrelTheft({ settings, hikers, seed, onDone, still = false }:
           </>
         )}
 
-        <p className={`${ui.muted} ${q.hint}`}>
-          {game.phase === 'intro'
-            ? 'THROW NUTS TO MAKE THE SQUIRRELS HAPPY, AND THEY’LL GIVE IT BACK.'
-            : 'TAP A SQUIRREL TO THROW. NUTS TAKE A MOMENT TO LAND: AIM WHERE THEY’LL BE.'}
-        </p>
+        {hint.inScene && <p className={`${ui.muted} ${q.hint}`}>{hint.text}</p>}
 
         {/* The top HUD: the HAPPY bar and its line. */}
         <div className={`${ui.box} ${hud.name}`}>SQUIRREL THEFT</div>

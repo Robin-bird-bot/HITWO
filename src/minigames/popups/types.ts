@@ -112,6 +112,12 @@ export interface GamePopup {
   phoneControls?: readonly PhoneRow[];
   /** Phone mode's switch (the flashlight games and Dodge). */
   phoneSwitch?: PhoneSwitch;
+  /**
+   * Phone mode's How to play and rule lines, for a game whose own name keys
+   * (60, sections 8.4 and 8.5); the computer's show when left out.
+   */
+  phoneHowToPlay?(settings: MinigameSettings): Phrase[];
+  phoneRules?(settings: MinigameSettings): RuleLine[];
   /** After the game's own chip and its category: how long, how hikers take part, the version. */
   chips(settings: MinigameSettings): string[];
   ifFail: readonly IfFail[];

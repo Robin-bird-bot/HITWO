@@ -156,7 +156,10 @@ describe('no touch guesses (section 14)', () => {
         /useState\(isPhone\)|usePhoneInput\(/,
       );
     }
-    expect(SOURCES['/src/ui/minigames/quick/IncomingBike.tsx']).toMatch(/isPhone\(\) \? 'swipe'/);
+    // Incoming Bike!'s Auto: swipes on the phone layer (usePhoneInput's on).
+    expect(SOURCES['/src/ui/minigames/quick/IncomingBike.tsx']).toMatch(
+      /phone \? 'swipe' : 'keys'/,
+    );
     expect(SOURCES['/src/ui/reveal/CardReveal.tsx']).toMatch(/useState\(isPhone\)/);
     // The map's low-power check: Phone mode on a small screen.
     expect(SOURCES['/src/ui/map/illustrated/device.ts']).toMatch(/phoneMode\(\) && Math\.min/);

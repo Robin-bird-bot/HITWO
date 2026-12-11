@@ -4,6 +4,8 @@
  * honey dipper at the bottom in the playing hiker's color, and a bee for the
  * ball. Move with the pointer (or ← →); click, tap or Space launches a bee
  * waiting on the dipper. Catch the honey jars before the clock runs out.
+ * On a phone (60-phone-controls.md, section 8): drag anywhere and the
+ * dipper follows your finger; LAUNCH in the right strip, or a tap.
  *
  * - The bottom bar shows each hiker's chances left; a drop costs one.
  * - Bricks darken the tougher they are; swap bricks have arrows, bee bricks
@@ -33,7 +35,10 @@ import { toScene } from '../sceneCoords';
 import { mgSfx, useClockTicks } from '../sound';
 import { Squares } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
+import { usePhoneInput } from '../phone';
+import { usePlayerTouch } from '../phone/playTouch';
 import { GameShell, Scene } from '../shell/GameShell';
+import { BEEKOUT_PHONE } from './phoneBeekout';
 
 const BK = BALANCE.minigames.beekout;
 
@@ -126,12 +131,31 @@ export function Beekout({ settings, hikers, seed, onDone, still = false }: Puzzl
       update();
     },
   );
+  // A phone: the dipper follows a finger anywhere; a tap launches (so does LAUNCH, as Space).
+  const phone = usePhoneInput(BEEKOUT_PHONE);
+  const touch = usePlayerTouch(sceneRef, phone, running, {
+    onDown: (at) => setGame((s) => aim(s, at.x)),
+    onDrag: (_by, at) => setGame((s) => aim(s, at.x)),
+    onTap: () => setGame((s) => launch(s)),
+  });
+  // The demo's bot lights LAUNCH as it launches (a phone's pop-up).
+  const [botLaunch, setBotLaunch] = useState<number | null>(null);
   useDemoBot(
     demo && running,
     game,
     (s, mem, rng) => beekoutBot(s, mem, rng),
-    (a) => (a === 'launch' ? setGame((s) => launch(s)) : setGame((s) => aim(s, a.x))),
+    (a) => {
+      if (a === 'launch') {
+        setBotLaunch(game.time);
+        setGame((s) => launch(s));
+      } else setGame((s) => aim(s, a.x));
+    },
   );
+  const launchLit =
+    demo && botLaunch !== null && game.time - botLaunch < BALANCE.phone.reaction.mirrorSec;
+  useEffect(() => {
+    phone.mirror('launch', launchLit);
+  }, [phone, launchLit]);
 
   const color = who ? byId(who).color : g(3);
   const name = who ? byId(who).name.toUpperCase() : '';
@@ -163,7 +187,11 @@ export function Beekout({ settings, hikers, seed, onDone, still = false }: Puzzl
         label: `HONEY ${game.caught}/${game.need} · ${Math.floor(clock / 60)}:${String(clock % 60).padStart(2, '0')}`,
         value: game.caught / game.need,
       }}
-      hint="BOUNCE THE BEE TO BREAK THE COMB. CATCH THE HONEY JARS BEFORE TIME RUNS OUT. EACH BEE YOU DROP COSTS A CHANCE."
+      hint={
+        phone.on
+          ? BEEKOUT_PHONE.hint
+          : 'BOUNCE THE BEE TO BREAK THE COMB. CATCH THE HONEY JARS BEFORE TIME RUNS OUT. EACH BEE YOU DROP COSTS A CHANCE.'
+      }
       banner={banner}
       hikers={hikers}
       word={(id) => beekoutWord(game, id)}
@@ -176,8 +204,7 @@ export function Beekout({ settings, hikers, seed, onDone, still = false }: Puzzl
         />
       )}
       active={game.over ? undefined : who}
-      onPointerDown={onDown}
-      onPointerMove={onMove}
+      {...(phone.on ? touch : { onPointerDown: onDown, onPointerMove: onMove })}
     >
       <Scene>
         <rect width={320} height={240} fill={g(8)} />

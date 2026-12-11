@@ -13,23 +13,6 @@
   pointer-events: none;
 }
 
-/* The stroke being drawn (swipes), in the hiker's color. */
-.stroke {
-  position: absolute;
-  inset: 0;
-  width: 320px;
-  height: 240px;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.stroke polyline {
-  fill: none;
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* The hiker up now's pixel hearts, top right (drawn in scene units over the scene). */
 .hearts {
   position: absolute;

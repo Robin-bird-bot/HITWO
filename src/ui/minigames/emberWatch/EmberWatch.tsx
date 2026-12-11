@@ -2,6 +2,8 @@
  * Ember Watch on the GPS (48-hikers-games-and-gallery.md, section 9.6): a
  * camp below a smoking cone at night. Embers streak down at the tents;
  * the hiker throws water from the bucket, and each splash rings out.
+ * On a phone (60-phone-controls.md, section 8.7), a tap aims and throws
+ * there at once.
  */
 import { useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
@@ -21,11 +23,13 @@ import { g, RED } from '../../../minigames/greens';
 import { prepNumber } from '../../../minigames/prepare';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { useDemoBot, useDemoMode } from '../demo';
+import { usePhoneInput } from '../phone';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
+import { EMBER_WATCH_PHONE, emberWatchPhoneHint } from './phoneEmberWatch';
 import { HikerFigure } from '../shell/HikerFigure';
 
 const EW = BALANCE.minigames.emberWatch;
@@ -53,11 +57,13 @@ export function EmberWatch({ settings, hikers, seed, onDone, still = false }: Pu
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
-  const fire = (p: { x: number; y: number }) => {
+  const phone = usePhoneInput(EMBER_WATCH_PHONE);
+  /** A throw at `p`; a phone's tap aims there too (no pointer moved it). */
+  const fire = (p: { x: number; y: number }, aimThere = false) => {
     const out = throwAt(game, p.x, p.y);
     if (out === game) return;
     mgSfx('crossing.splash', { volume: 0.6 });
-    setGame(out);
+    setGame(aimThere ? { ...out, aim: p } : out);
   };
   useKeys(
     running,
@@ -101,7 +107,11 @@ export function EmberWatch({ settings, hikers, seed, onDone, still = false }: Pu
         label: `TENTS ${game.standing.filter(Boolean).length}/${EW.tents.length}`,
         value: game.standing.filter(Boolean).length / EW.tents.length,
       }}
-      hint={`CLICK TO THROW WATER. LOSE NO MORE THAN ${allowed} TENT${allowed === 1 ? '' : 'S'}.`}
+      hint={
+        phone.on
+          ? emberWatchPhoneHint(allowed)
+          : `CLICK TO THROW WATER. LOSE NO MORE THAN ${allowed} TENT${allowed === 1 ? '' : 'S'}.`
+      }
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR WATCH` : null}
       hikers={hikers}
       word={(id) => turnWord(game.turns, id)}
@@ -114,7 +124,7 @@ export function EmberWatch({ settings, hikers, seed, onDone, still = false }: Pu
       onPointerDown={(e) => {
         if (!running || demo) return;
         e.preventDefault();
-        fire(toScene(sceneRef.current, e.clientX, e.clientY));
+        fire(toScene(sceneRef.current, e.clientX, e.clientY), phone.on);
       }}
     >
       <Scene>

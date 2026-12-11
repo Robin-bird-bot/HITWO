@@ -40,14 +40,10 @@ describe('Coastal Cliff’s controls (50, section 8)', () => {
     expect(render(false)).not.toContain('<button');
   });
 
-  it('in Phone mode: ◀ ▶ to run and JUMP, with the phone’s hint', () => {
-    // Phone mode, not a touch guess (60-phone-controls.md, section 2).
+  it('in Phone mode: no buttons in the scene any more (◀ RUN, RUN ▶ and JUMP are in the strips)', () => {
+    // The strips are the phone layer's (60-phone-controls.md, section 8; reactionGames.test.ts).
     setDevice('phone');
-    const html = render(false);
-    expect(
-      html.match(/<button[^>]*>([^<]*)<\/button>/g)?.map((b) => b.replace(/<[^>]+>/g, '')),
-    ).toEqual(['◀', '▶', 'JUMP']);
-    expect(html).toContain('TAP ◀ ▶ IN TURN TO RUN. TAP JUMP TO JUMP.');
+    expect(render(false)).not.toContain('<button');
   });
 
   it('the pop-up: how to play, RUN with A D and ← →, JUMP with W, SPACE, ↑ and a click', () => {
@@ -60,15 +56,9 @@ describe('Coastal Cliff’s controls (50, section 8)', () => {
     );
     const [run, jump] = COASTAL_CLIFF_POPUP.controls;
     expect(run!.action).toBe('RUN');
-    expect(words(run!.inputs)).toEqual(['A', 'D', 'or', '←', '→', 'or', 'Tap ◀ ▶']);
+    expect(words(run!.inputs)).toEqual(['A', 'D', 'or', '←', '→']);
     expect(jump!.action).toBe('JUMP');
-    expect(words(jump!.inputs).filter((w) => w !== 'or')).toEqual([
-      'W',
-      'SPACE',
-      '↑',
-      'Click',
-      'Tap JUMP',
-    ]);
+    expect(words(jump!.inputs).filter((w) => w !== 'or')).toEqual(['W', 'SPACE', '↑', 'Click']);
     // Space jumps now; it doesn't run.
     expect(words(run!.inputs)).not.toContain('SPACE');
   });

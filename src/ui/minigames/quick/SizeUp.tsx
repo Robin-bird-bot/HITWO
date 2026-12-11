@@ -4,7 +4,8 @@
  * FIELD GUIDE on the left (the sketch at its actual size) and ON THE TRAIL
  * on the right (the find, the wrong size and turned). Tap or hold the top
  * half to grow it and the bottom half to shrink it; lock in with Space,
- * Enter or LOCK IN.
+ * Enter or LOCK IN. On a phone (60-phone-controls.md, section 8), its own
+ * + and − halves and LOCK IN, as now.
  *
  * The finds are drawn at fractional sizes with pixelated rendering, not
  * snapped to scene units, so small steps still show.
@@ -25,6 +26,8 @@ import {
 } from '../../../minigames/sizeUp/logic';
 import { TIER_LABELS } from '../../../minigames/types';
 import { Bar } from '../Bar';
+import { usePhoneInput } from '../phone';
+import { usePhoneHintLine } from '../phone/playTouch';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
@@ -32,6 +35,7 @@ import { mgSfx, playSound, useClockTicks } from '../sound';
 import { outlineKey, useOutlinedArt } from '../tintArt';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
+import { SIZE_UP_PHONE } from './phoneQuick';
 import q from './Quick.module.css';
 import styles from './SizeUp.module.css';
 import { Squares, TurnBar } from './TurnBar';
@@ -118,6 +122,12 @@ export function SizeUp({ settings, hikers, seed, onDone, still = false }: Puzzle
     grow(p.y < PANEL_Y + PANEL_H / 2 ? 'grow' : 'shrink');
   };
   const onUp = () => setGame(release);
+  const phone = usePhoneInput(SIZE_UP_PHONE);
+  const hint = usePhoneHintLine(
+    phone,
+    'MAKE THEM THE SAME SIZE BEFORE TIME RUNS OUT',
+    'MAKE THEM THE SAME SIZE BEFORE TIME RUNS OUT',
+  );
 
   const find = FINDS.find((f) => f.id === game.find)!;
   const sketch = ART * game.sketchScale;
@@ -259,7 +269,7 @@ export function SizeUp({ settings, hikers, seed, onDone, still = false }: Puzzle
             {byId(who).name.toUpperCase()}, YOUR TURN
           </span>
         )}
-        <p className={`${ui.muted} ${q.hint}`}>MAKE THEM THE SAME SIZE BEFORE TIME RUNS OUT</p>
+        {hint.inScene && <p className={`${ui.muted} ${q.hint}`}>{hint.text}</p>}
 
         {/* The top HUD: this hiker's time. */}
         <div className={`${ui.box} ${hud.name}`}>SIZE UP</div>

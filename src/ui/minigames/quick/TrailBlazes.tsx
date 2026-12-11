@@ -3,9 +3,11 @@
  * mockup 1-trail-blazes.png), in scene units (320 × 240): two trunks in the
  * deep woods, the left one scrolling up and the right one down, with an UP
  * and a DOWN sign beside them. The lit pair has a frame in the hiker's
- * color. Tap, click or press Space when they're level.
+ * color. Tap, click or press Space when they're level. On a phone
+ * (60-phone-controls.md, section 8): TAP in the right strip (it's Space), or
+ * tap anywhere.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
@@ -19,11 +21,14 @@ import {
 } from '../../../minigames/trailBlazes/logic';
 import { TIER_LABELS } from '../../../minigames/types';
 import { Bar } from '../Bar';
+import { usePhoneInput } from '../phone';
+import { usePhoneHintLine } from '../phone/playTouch';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { playSound, useClockTicks } from '../sound';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
+import { TRAIL_BLAZES_PHONE } from './phoneQuick';
 import q from './Quick.module.css';
 import styles from './TrailBlazes.module.css';
 import { Squares, TurnBar } from './TurnBar';
@@ -163,9 +168,20 @@ export function TrailBlazes({ settings, hikers, seed, onDone, still = false }: P
       : null;
 
   const clock = game.mode === 'clock';
-  const hint = clock
+  const hintText = clock
     ? `TAP WHEN THE TWO LIT BLAZES ARE LEVEL. A MISS COSTS ${TB.missCostSec} S.`
     : 'TAP WHEN THE TWO LIT BLAZES ARE LEVEL. SQUARES ARE TRIES LEFT.';
+  // A phone: TAP in the strip, or tap anywhere; the demo's bot lights TAP as it taps.
+  const phone = usePhoneInput(TRAIL_BLAZES_PHONE);
+  const hint = usePhoneHintLine(phone, hintText, hintText);
+  const tappedAt = Math.max(
+    game.lastMatch?.at ?? -Infinity,
+    game.lastMiss && game.lastMiss.why === 'early' ? game.lastMiss.at : -Infinity,
+  );
+  const botTap = demo && game.time - tappedAt < BALANCE.phone.reaction.mirrorSec;
+  useEffect(() => {
+    phone.mirror('tap', botTap);
+  }, [phone, botTap]);
 
   // The pop-up's demo: the bot taps through the same handler.
   useDemoBot(demo && running, game, trailBlazesBot, () => press());
@@ -213,7 +229,7 @@ export function TrailBlazes({ settings, hikers, seed, onDone, still = false }: P
             {byId(who).name.toUpperCase()}, YOUR TURN
           </span>
         )}
-        <p className={`${ui.muted} ${q.hint}`}>{hint}</p>
+        {hint.inScene && <p className={`${ui.muted} ${q.hint}`}>{hint.text}</p>}
 
         {/* The top HUD. */}
         <div className={`${ui.box} ${hud.name}`}>TRAIL BLAZES</div>
