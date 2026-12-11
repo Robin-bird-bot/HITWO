@@ -3350,6 +3350,33 @@ export const BALANCE = {
        */
       leafRaker: { rakeFar: 60 },
     },
+    /** The Reaction and rhythm games on a phone (60-phone-controls.md, section 8). */
+    reaction: {
+      incomingBike: {
+        /**
+         * The share of bikes whose bubble asks for a double tap, Tiers I to V
+         * (§8.4). `two` and `twoKeys` are the shares of two and three swipes
+         * in a row on a phone. TODO(wyatt): [0, 0.3, 0.25, 0.2, 0.2], Wyatt's.
+         */
+        doubleTap: [0, 0.3, 0.25, 0.2, 0.2] as const,
+        /**
+         * Each swipe of a combo comes within this of the last (s, §8.4); later,
+         * the combo starts over. TODO(wyatt): [0.6], Wyatt's; starting over is Claude's call.
+         */
+        comboGapSec: 0.6,
+        /** The demo bot's next swipe of a combo comes this soon after its last (s). TODO(wyatt): [0.15, 0.35], Claude's call. */
+        botComboSec: [0.15, 0.35] as const,
+      },
+      /**
+       * Fallen Branch: a back-and-forth swipe is a stroke at each change of
+       * direction, once the finger has come back this far (scene units) from
+       * the farthest it went, so a shake isn't a stroke (§8.8). TODO(wyatt):
+       * [10], the swipe's number until now (it was in the component).
+       */
+      fallenBranch: { strokeTravel: 10 },
+      /** In the pop-up's demo, the strip's button the bot just pressed stays lit this long (s). TODO(wyatt): [0.15], Claude's call. */
+      mirrorSec: 0.15,
+    },
   },
   /**
    * Morale types (09-hikers.md; Phase 10.7): checked at the end of every

@@ -5,10 +5,14 @@
  * `docs/mockups/dec6/incoming-bike/dodging.png`): a forest trail toward a
  * far point, pines coming nearer and growing as they near, bikers riding
  * down it at the hiker (seen from behind, in their color), each with its key
- * (or, on a phone, a shape) in a bubble above it and a ring closing in, dust
- * off their wheels, and pixel hearts. The art is in `../incomingBike/`.
+ * (or, on a phone, a gesture: 60-phone-controls.md, section 8.4) in a
+ * bubble above it and a ring closing in, dust off their wheels, and pixel
+ * hearts. The art is in `../incomingBike/`.
+ *
+ * On a phone: a swipe anywhere on the game, a double tap, or swipes in a
+ * row, as the bubble shows (`gestures.ts`).
  */
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { incomingBikeBot } from '../../../minigames/incomingBike/bot';
 import {
@@ -23,15 +27,15 @@ import {
   type BikeInput,
   type BikeState,
 } from '../../../minigames/incomingBike/logic';
-import { matchShape, type Point, type ShapeId } from '../../../minigames/incomingBike/shapes';
+import { DOUBLE_TAP, gestureSign } from '../../../minigames/incomingBike/gestures';
 import { g, RED } from '../../../minigames/greens';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { TIER_LABELS } from '../../../minigames/types';
-import { isPhone } from '../../app/device';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { Bar } from '../Bar';
 import { useDemoBot, useDemoMode } from '../demo';
+import { useCountingIn } from '../gameClock';
 import {
   bikePlace,
   bubbleAt,
@@ -42,26 +46,34 @@ import {
 import { BackHiker, Biker, Hearts, KeyBubble, Pines } from '../incomingBike/BikeSprites';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
-import { toScene } from '../sceneCoords';
+import { usePhoneHint, usePhoneInput } from '../phone';
+import { useGameGestures } from '../phone/useGameGestures';
 import { useFrameSounds, type FrameSound } from '../sound';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
 import styles from './IncomingBike.module.css';
 import q from './Quick.module.css';
+import { INCOMING_BIKE_PHONE } from './phoneQuick';
 import { Squares, TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
 
 const IB = BALANCE.minigames.incomingBike;
 
-/** Keys or swipes: the setting, or (Auto) swipes in Phone mode. */
-function inputFor(setting: string): BikeInput {
+/** Keys or swipes: the setting, or (Auto) swipes on the phone layer and in its pop-up's demo. */
+function inputFor(setting: string, phone: boolean): BikeInput {
   if (setting === 'keys' || setting === 'swipe') return setting;
-  return isPhone() ? 'swipe' : 'keys';
+  return phone ? 'swipe' : 'keys';
 }
+
+const HINT = {
+  keys: 'PRESS THE KEY ON A BIKE BEFORE ITS RING CLOSES, AND YOU HOP ASIDE. WRONG OR LATE: −1 HEART.',
+  swipe: INCOMING_BIKE_PHONE.hint!,
+};
 
 export function IncomingBike({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [input] = useState(() => inputFor(pickOf(settings, 'input')));
+  const phone = usePhoneInput(INCOMING_BIKE_PHONE);
+  const [input] = useState(() => inputFor(pickOf(settings, 'input'), phone.on));
   const [game, setGame] = useState(() =>
     newIncomingBike(
       {
@@ -110,29 +122,20 @@ export function IncomingBike({ settings, hikers, seed, onDone, still = false }: 
   });
   useDemoBot(demo && running, game, incomingBikeBot, (sign) => send(sign));
 
-  // Drawing a shape (swipes): the stroke in the hiker's color while it's drawn.
-  const [stroke, setStroke] = useState<Point[] | null>(null);
-  const draw = useRef<Point[] | null>(null);
-  const onDown = (e: ReactPointerEvent) => {
-    if (!running || demo || input !== 'swipe') return;
-    e.preventDefault();
-    (e.target as Element).setPointerCapture?.(e.pointerId);
-    draw.current = [toScene(sceneRef.current, e.clientX, e.clientY)];
-    setStroke(draw.current);
-  };
-  const onMove = (e: ReactPointerEvent) => {
-    if (!draw.current) return;
-    draw.current = [...draw.current, toScene(sceneRef.current, e.clientX, e.clientY)];
-    setStroke(draw.current);
-  };
-  const onUp = () => {
-    const pts = draw.current;
-    draw.current = null;
-    setStroke(null);
-    if (!pts) return;
-    const shape = matchShape(pts, game.signs as ShapeId[]);
-    if (shape) send(shape);
-  };
+  // Gestures (a phone, or the Swipe setting): a swipe, a double tap, swipes in a row.
+  const counting = useCountingIn();
+  const touch = useGameGestures(
+    sceneRef,
+    {
+      onSwipe: (way) => {
+        const sign = gestureSign({ kind: 'swipe', way });
+        if (sign) send(sign);
+      },
+      onDoubleTap: () => send(DOUBLE_TAP),
+    },
+    { on: input === 'swipe' && running && !demo && !counting },
+  );
+  const hintMoved = usePhoneHint(phone.on ? HINT[input] : null);
 
   // The hiker: a hop aside after a dodge, a wobble after a hit.
   const reduced = useReducedMotion();
@@ -181,14 +184,7 @@ export function IncomingBike({ settings, hikers, seed, onDone, still = false }: 
 
   return (
     <PixelScreen ref={sceneRef} measure={!still}>
-      <div
-        className={q.play}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-        onContextMenu={(e) => e.preventDefault()}
-      >
+      <div className={q.play} {...touch} onContextMenu={(e) => e.preventDefault()}>
         <svg className={styles.scene} viewBox="0 0 320 240" aria-hidden="true">
           <image
             href={TRAIL_LAYER}
@@ -251,22 +247,12 @@ export function IncomingBike({ settings, hikers, seed, onDone, still = false }: 
           </span>
         )}
 
-        {stroke && stroke.length > 1 && (
-          <svg className={styles.stroke} viewBox="0 0 320 240" aria-hidden="true">
-            <polyline points={stroke.map((p) => `${p.x},${p.y}`).join(' ')} stroke={color} />
-          </svg>
-        )}
-
         {!onTurn && !game.over && who && (
           <span className={`${ui.box} ${q.handoff}`}>
             {byId(who).name.toUpperCase()}, YOUR TURN
           </span>
         )}
-        <p className={`${ui.muted} ${q.hint}`}>
-          {input === 'swipe'
-            ? 'DRAW THE SHAPE ON A BIKE BEFORE ITS RING CLOSES, AND YOU HOP ASIDE. WRONG OR LATE: −1 HEART.'
-            : 'PRESS THE KEY ON A BIKE BEFORE ITS RING CLOSES, AND YOU HOP ASIDE. WRONG OR LATE: −1 HEART.'}
-        </p>
+        {!hintMoved && <p className={`${ui.muted} ${q.hint}`}>{HINT[input]}</p>}
 
         {/* The hearts of the hiker up now, top right. */}
         {who && !game.over && (

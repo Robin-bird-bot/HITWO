@@ -11,8 +11,10 @@
  *   and L (Tier III). From Tier III two bikes can come at once; from IV some
  *   show two keys, pressed in order; at V some show a crossed-out key: don't
  *   press it, and the hiker ducks as it passes.
- * - On a phone a bike shows a shape to draw instead (`shapes.ts`); the game
- *   is the same with shapes for keys.
+ * - On a phone a bike shows a gesture instead (`gestures.ts`, 60 §8.4): a
+ *   swipe, a double tap from Tier II, or swipes in a row (two from Tier III,
+ *   three from IV) in place of two bikes at once and two keys. Each swipe of
+ *   a combo comes within [0.6 s] of the last, or the combo starts over.
  * - Prepare: FOOD slows the rings, BANDAGES give a hiker a heart, the BIKE
  *   BELL makes each hiker's first mistake free (the biker rings and
  *   swerves), and BINOCULARS show each key a moment before its ring starts.
@@ -33,7 +35,7 @@ import {
   type Turns,
 } from '../quick/turns';
 import type { MinigameResult, Tier } from '../types';
-import { SHAPE_SETS } from './shapes';
+import { comboCold, gestureSigns, phoneSigns } from './gestures';
 
 const B = BALANCE.minigames.incomingBike;
 
@@ -46,9 +48,9 @@ export const KEY_SETS: readonly (readonly string[])[] = [
   ['j', 'k', 'l'],
 ];
 
-/** What a bike can show at this tier: keys, or shapes on a phone. */
+/** What a bike can show at this tier: keys, or gestures on a phone. */
 export const signsFor = (tier: Tier, input: BikeInput): string[] =>
-  (input === 'swipe' ? SHAPE_SETS : KEY_SETS).slice(0, Math.min(3, tier)).flat();
+  input === 'swipe' ? gestureSigns(tier) : KEY_SETS.slice(0, Math.min(3, tier)).flat();
 
 export interface BikeOptions {
   tier: Tier;
@@ -64,10 +66,11 @@ export interface BikeOptions {
 
 export interface Bike {
   id: number;
-  /** What to press (keys, or shapes), in order. */
+  /** What to press (keys, or gestures), in order. */
   signs: readonly string[];
-  /** How many of them are pressed. */
+  /** How many of them are pressed, and when the last one was (a phone's combo). */
   done: number;
+  doneAt?: number;
   /** Crossed out: don't press it (Tier V). */
   crossed: boolean;
   /** When it shows, when its ring starts closing, and when the ring has closed. */
@@ -198,6 +201,12 @@ export function newIncomingBike(
 function spawn(s: BikeState, rng: RngState, lane: -1 | 0 | 1): BikeState {
   const t = B.tiers[s.tier];
   const taken = new Set(onTrail(s).flatMap((b) => b.signs));
+  if (s.input === 'swipe') {
+    // A phone: a gesture, a double tap or a combo; a single swipe now and then crossed out.
+    const signs = phoneSigns(rng, s.tier, taken);
+    const crossed = signs.length === 1 && signs[0] !== 'double' && nextFloat(rng) < t.dontPress;
+    return addBike(s, signs, crossed, lane);
+  }
   const free = s.signs.filter((k) => !taken.has(k));
   const pool = free.length ? free : s.signs;
   const first = pickOf(rng, pool);
@@ -207,6 +216,15 @@ function spawn(s: BikeState, rng: RngState, lane: -1 | 0 | 1): BikeState {
     const rest = pool.filter((k) => k !== first);
     if (rest.length) signs = [first, pickOf(rng, rest)];
   } else if (nextFloat(rng) < t.dontPress) crossed = true;
+  return addBike(s, signs, crossed, lane);
+}
+
+function addBike(
+  s: BikeState,
+  signs: readonly string[],
+  crossed: boolean,
+  lane: -1 | 0 | 1,
+): BikeState {
   const bike: Bike = {
     id: s.nextId,
     signs,
@@ -261,7 +279,7 @@ function hit(s: BikeState, bike: Bike, rng: RngState): BikeState {
 }
 
 /**
- * A key (or a drawn shape). The bike waiting for it goes on (dodged once its
+ * A key (or a gesture on a phone). The bike waiting for it goes on (dodged once its
  * keys are all pressed). A crossed-out bike's key, or a key no bike wants,
  * is a hit from the bike closest to the hiker. Nothing happens with no bike
  * on the trail, or while the hiker stumbles.
@@ -275,7 +293,10 @@ export function press(s: BikeState, sign: string): BikeState {
   if (wanted) {
     const done = wanted.done + 1;
     if (done < wanted.signs.length) {
-      return { ...s, bikes: s.bikes.map((b) => (b.id === wanted.id ? { ...b, done } : b)) };
+      return {
+        ...s,
+        bikes: s.bikes.map((b) => (b.id === wanted.id ? { ...b, done, doneAt: s.turnTime } : b)),
+      };
     }
     const dodged: Bike = { ...wanted, done, outcome: 'dodged', how: 'hop', endAt: s.turnTime };
     return {
@@ -300,6 +321,20 @@ export function tick(s0: BikeState, dt: number): BikeState {
     bikes: s.bikes.filter((b) => b.endAt === undefined || turnTime - b.endAt < B.pastSec),
   };
 
+  // A phone's combo gone cold starts over.
+  if (
+    s.input === 'swipe' &&
+    s.bikes.some((b) => !b.outcome && comboCold(b.done, b.doneAt, turnTime))
+  )
+    s = {
+      ...s,
+      bikes: s.bikes.map((b) =>
+        !b.outcome && comboCold(b.done, b.doneAt, turnTime)
+          ? { ...b, done: 0, doneAt: undefined }
+          : b,
+      ),
+    };
+
   // Rings that close: a crossed-out bike passes (the hiker ducks); any other clips the hiker.
   for (const b of onTrail(s).sort((x, y) => x.closeAt - y.closeAt)) {
     if (turnTime < b.closeAt) break;
@@ -315,7 +350,9 @@ export function tick(s0: BikeState, dt: number): BikeState {
     if (s.pairAt !== null && turnTime >= s.pairAt) {
       s = { ...spawn(s, rng, 1), pairAt: null };
     } else if (s.pairAt === null && onTrail(s).length === 0 && turnTime >= s.nextAt) {
-      const pair = s.spawned + 1 < s.bikesPer && nextFloat(rng) < B.tiers[s.tier].two;
+      // Two at once on a computer; on a phone `two` is the share of combos instead.
+      const pair =
+        s.input === 'keys' && s.spawned + 1 < s.bikesPer && nextFloat(rng) < B.tiers[s.tier].two;
       s = spawn(s, rng, pair ? -1 : 0);
       s = { ...s, nextAt: Infinity, pairAt: pair ? turnTime + B.pairSec : null };
     }

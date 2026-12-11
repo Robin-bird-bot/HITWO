@@ -9,7 +9,8 @@
  *   ring closes and the stone skips on; the next ring is a little quicker.
  *   The wrong key, or too late, and the stone sinks.
  * - **The keys:** the arrows; from Tier III, A, S, D and F too. One key at a
- *   time. On a phone any tap counts (the screen decides).
+ *   time. On a phone (60-phone-controls.md, section 8.5) each ring shows an
+ *   arrow, and a swipe that way skips: the arrows only, at every tier.
  * - **The party's skips** count toward the target ([4–8] per hiker by tier).
  *   Reaching it ends the game: everyone passes. Falling short when every
  *   stone is down: everyone fails.
@@ -49,8 +50,6 @@ export interface RockSkippingState {
   stageTime: number;
   ringSec: number;
   key: string;
-  /** Any press counts (a phone): set by the screen. */
-  anyKey: boolean;
   /** What happened at each skip, for the screen: where, and when. */
   splashes: { at: number; skip: number; sunk?: true }[];
   time: number;
@@ -59,7 +58,12 @@ export interface RockSkippingState {
 }
 
 export function newRockSkipping(
-  options: { tier: Tier; perHiker?: number; anyKey?: boolean },
+  options: {
+    tier: Tier;
+    perHiker?: number;
+    /** A phone: swipes, so the four arrows only (set by the screen). */
+    swipes?: boolean;
+  },
   order: readonly string[],
   seed: number,
 ): RockSkippingState {
@@ -67,7 +71,7 @@ export function newRockSkipping(
   return {
     tier: options.tier,
     turns: newTurns(order),
-    keys: t.letters ? [...ARROW_KEYS, ...LETTER_KEYS] : [...ARROW_KEYS],
+    keys: t.letters && !options.swipes ? [...ARROW_KEYS, ...LETTER_KEYS] : [...ARROW_KEYS],
     target: (options.perHiker ?? t.perHiker) * order.length,
     total: 0,
     skips: 0,
@@ -75,7 +79,6 @@ export function newRockSkipping(
     stageTime: 0,
     ringSec: t.ringSec,
     key: ARROW_KEYS[0],
-    anyKey: options.anyKey ?? false,
     splashes: [],
     time: 0,
     over: order.length === 0,
@@ -108,10 +111,10 @@ function sink(s: RockSkippingState): RockSkippingState {
   };
 }
 
-/** A key press (lower case for letters). */
+/** A key press (lower case for letters), or a phone's swipe as its arrow. */
 export function press(s: RockSkippingState, key: string): RockSkippingState {
   if (s.over || !playing(s.turns) || s.stage !== 'ring') return s;
-  if (!s.anyKey && key !== s.key) return sink(s);
+  if (key !== s.key) return sink(s);
   const skips = s.skips + 1;
   const total = s.total + 1;
   const out: RockSkippingState = {

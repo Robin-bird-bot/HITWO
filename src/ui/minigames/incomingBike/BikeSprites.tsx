@@ -4,7 +4,11 @@
  * and its dust, the key bubble with its rings, the hiker from behind, and the
  * hearts. Positions come from `art.ts`.
  */
-import { SHAPES, type ShapeId } from '../../../minigames/incomingBike/shapes';
+import {
+  DOUBLE_TAP,
+  isGestureSign,
+  type GestureSign,
+} from '../../../minigames/incomingBike/gestures';
 import { LCD_GREENS, MISTAKE_RED } from '../../../minigames/palette';
 import { PixelSprite } from '../shell/PixelSprite';
 import { ellipseRows, lineCells, ringRows, rrectRows } from '../shell/pixelShapes';
@@ -62,32 +66,27 @@ export function Biker({ place, dust }: { place: BikePlace; dust: number }) {
   );
 }
 
-/** A shape to draw (on a phone), in a 12 × 12 box (a loop as a circle). */
-function ShapeIcon({ id }: { id: ShapeId }) {
-  if (id === 'loop') return <circle cx={6} cy={6} r={4} />;
-  const step: Record<number, [number, number]> = {
-    0: [1, 0],
-    1: [1, 1],
-    2: [0, 1],
-    3: [-1, 1],
-    4: [-1, 0],
-    6: [0, -1],
-    7: [1, -1],
-  };
-  const pts: [number, number][] = [[0, 0]];
-  for (const d of SHAPES[id]) {
-    const [x, y] = pts.at(-1)!;
-    const [dx, dy] = step[d]!;
-    pts.push([x + dx, y + dy]);
-  }
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
-  const w = Math.max(1, Math.max(...xs) - Math.min(...xs));
-  const h = Math.max(1, Math.max(...ys) - Math.min(...ys));
-  const k = 8 / Math.max(w, h);
-  const ox = 6 - ((Math.max(...xs) + Math.min(...xs)) / 2) * k;
-  const oy = 6 - ((Math.max(...ys) + Math.min(...ys)) / 2) * k;
-  return <polyline points={pts.map(([x, y]) => `${ox + x * k},${oy + y * k}`).join(' ')} />;
+/**
+ * A phone's gesture in a 12 × 12 box (60 §8.4, the mock-up
+ * `biker-phone-bubbles.png`): a swipe's arrow with two motion lines behind
+ * its tail, or the double tap's target.
+ */
+function GestureIcon({ sign, ink }: { sign: GestureSign; ink: string }) {
+  if (sign === DOUBLE_TAP)
+    return (
+      <g>
+        <circle cx={6} cy={6} r={4.6} fill="none" stroke={ink} strokeWidth={1.3} />
+        <circle cx={6} cy={6} r={2.4} fill={ink} />
+      </g>
+    );
+  const turn = { up: 0, right: 90, down: 180, left: 270 }[sign];
+  return (
+    <g transform={`rotate(${turn} 6 6)`} fill={ink} shapeRendering="crispEdges">
+      <path d="M6 0.5 10.5 5H7.5V8.5H4.5V5H1.5Z" />
+      <rect x={4.5} y={9.5} width={3} height={0.9} />
+      <rect x={4.5} y={11} width={3} height={0.9} />
+    </g>
+  );
 }
 
 /** What a keycap says. */
@@ -103,7 +102,8 @@ const dotted = (rows: readonly string[]) =>
   rows.map((row, j) => [...row].map((ch, i) => ((i + j) % 2 ? '.' : ch)).join(''));
 
 /**
- * The key bubble over a biker (the mock-up's): its keys (or shapes) in a
+ * The key bubble over a biker (the mock-up's): its keys (or a phone's
+ * gestures: swipes, a double tap, swipes in a row numbered under them) in a
  * light bubble, a fixed ring round it, and the closing ring outside that, in
  * the hiker's color, `left` of the way out (1 as it starts, 0 closed).
  * Before it starts (Binoculars) the ring is dotted. Pressed keys dim; a
@@ -128,7 +128,9 @@ export function KeyBubble({
   waiting: boolean;
   color: string;
 }) {
-  const n = signs.length;
+  // The double tap's target takes two places (its 2X beside it).
+  const double = signs.length === 1 && signs[0] === DOUBLE_TAP;
+  const n = double ? 2 : signs.length;
   const w = bubbleWidth(n);
   const x0 = cx - Math.floor(w / 2);
   const y0 = cy - BUBBLE_H / 2;
@@ -149,17 +151,9 @@ export function KeyBubble({
       {signs.map((sign, k) => {
         const kx = cx - 6 * (n - 1) + 12 * k;
         const ink = k < done ? G[6]! : G[1]!;
-        return sign in SHAPES || sign === 'loop' ? (
-          <g
-            key={k}
-            transform={`translate(${kx - 6} ${cy - 6})`}
-            fill="none"
-            stroke={ink}
-            strokeWidth={1.4}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <ShapeIcon id={sign as ShapeId} />
+        return isGestureSign(sign) ? (
+          <g key={k} transform={`translate(${kx - 6} ${cy - 6})`} data-gesture={sign}>
+            <GestureIcon sign={sign} ink={ink} />
           </g>
         ) : (
           <text
@@ -175,6 +169,34 @@ export function KeyBubble({
           </text>
         );
       })}
+      {double && (
+        <text
+          x={cx + 6}
+          y={cy + 3}
+          fontSize={7}
+          textAnchor="middle"
+          fill={G[1]}
+          fontFamily="var(--font-pixel)"
+        >
+          2X
+        </text>
+      )}
+      {/* Swipes in a row: numbered 1 2 (3) under them, in order. */}
+      {signs.length > 1 &&
+        signs.map((_, k) => (
+          <text
+            key={`n${k}`}
+            x={cx - 6 * (n - 1) + 12 * k}
+            y={cy + BUBBLE_H / 2 + 7}
+            fontSize={6}
+            textAnchor="middle"
+            fill={k < done ? G[6] : G[1]}
+            fontFamily="var(--font-pixel)"
+            data-order={k + 1}
+          >
+            {k + 1}
+          </text>
+        ))}
       {crossed && (
         <g shapeRendering="crispEdges" data-crossed="true">
           {lineCells(x0 + 3, y0 + 3, x0 + w - 5, y0 + BUBBLE_H - 4).map(([x, y]) => (

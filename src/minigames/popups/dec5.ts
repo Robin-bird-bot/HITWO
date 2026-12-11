@@ -293,6 +293,14 @@ export const EMBER_WATCH_POPUP: GamePopup = {
     tapRow('THROW WATER'),
     { action: 'AIM (KEYS)', inputs: [...ARROWS, OR, ...WASD, OR, ...key('SPACE')] },
   ],
+  // Claude's call: How to play in a phone's words (a tap, not a click).
+  phoneHowToPlay: (s) => {
+    const lose = EW.tiers[tierIn(s)].lose + extraLivesOf(s);
+    return phrases(
+      `Embers rain down on the camp. Tap where to throw water: it splashes a moment later and puts out every ember it touches. **${lose ? `Lose more than ${lose} tent` : 'Lose a tent'} and you fail.** One wave each.`,
+    );
+  },
+  phoneControls: [{ action: 'THROW WATER', inputs: [{ gesture: 'Tap where' }] }],
   chips: () => ['ONE AT A TIME'],
   ifFail: [{ who: 'each', label: 'Tents burned:', value: 'fails' }],
   bars: (s) => {

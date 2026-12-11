@@ -211,6 +211,7 @@ export const TRAIL_BLOCKS_POPUP: GamePopup = {
       line('If everyone runs out first, nobody gets past.'),
     ),
   controls: [tapRow('TAP', 'SPACE')],
+  phoneControls: [{ action: 'TAP', inputs: [{ gesture: 'Tap anywhere' }] }],
   chips: (s) => ['TAKE TURNS', blockVersion(s).name.toUpperCase()],
   ifFail: FAIL_PASSING,
   bars(s) {
@@ -303,8 +304,12 @@ export const SLEEPING_BEAR_POPUP: GamePopup = {
         ),
     ),
   controls: [
-    { action: 'SNEAK', inputs: [mouse('Hold'), OR, finger('Hold'), OR, ...key('SPACE')] },
-    { action: 'FREEZE', inputs: [mouse('Let go'), OR, finger('Let go')] },
+    { action: 'SNEAK', inputs: [mouse('Hold'), OR, ...key('SPACE')] },
+    { action: 'FREEZE', inputs: [mouse('Let go')] },
+  ],
+  phoneControls: [
+    { action: 'SNEAK', inputs: [{ gesture: 'Hold' }] },
+    { action: 'FREEZE', inputs: [{ gesture: 'Let go' }] },
   ],
   chips: (s) => [
     seconds(SB.tiers[tierIn(s)].secPerHiker * hikerCount(s) + prepNumber(s, P_('extraSec'))),
@@ -369,6 +374,7 @@ export const WHACKOON_POPUP: GamePopup = {
       line('Short of your whacks when time runs out: you fail and lose energy.'),
     ),
   controls: [tapRow('WHACK')],
+  phoneControls: [{ action: 'WHACK', inputs: [{ gesture: 'Tap' }] }],
   chips: (s) => [seconds(WH.secPerHiker * hikerCount(s)), 'ALL TOGETHER'],
   ifFail: FAIL_ENERGY,
   bars(s) {
@@ -439,6 +445,7 @@ export const TRAIL_BLAZES_POPUP: GamePopup = {
     );
   },
   controls: [tapRow('TAP', 'SPACE')],
+  phoneControls: [{ action: 'TAP', inputs: [{ gesture: 'Tap anywhere' }] }],
   chips: () => ['ONE AT A TIME'],
   ifFail: FAIL_ENERGY,
   bars(s) {
@@ -554,13 +561,15 @@ export const SIZE_UP_POPUP: GamePopup = {
   controls: [
     {
       action: 'GROW',
-      inputs: [...key('W'), OR, ...key('↑'), OR, mouse('Click +'), OR, finger('Tap +')],
+      inputs: [...key('W'), OR, ...key('↑'), OR, mouse('Click +')],
     },
-    {
-      action: 'SHRINK',
-      inputs: [...key('S'), OR, ...key('↓'), OR, mouse('Click −'), OR, finger('Tap −')],
-    },
-    { action: 'LOCK IN', inputs: [...key('SPACE'), OR, mouse('Click'), OR, finger('Tap')] },
+    { action: 'SHRINK', inputs: [...key('S'), OR, ...key('↓'), OR, mouse('Click −')] },
+    { action: 'LOCK IN', inputs: [...key('SPACE'), OR, mouse('Click')] },
+  ],
+  phoneControls: [
+    { action: 'GROW', inputs: [{ gesture: 'Tap +' }] },
+    { action: 'SHRINK', inputs: [{ gesture: 'Tap −' }] },
+    { action: 'LOCK IN', inputs: [{ gesture: 'Tap LOCK IN' }] },
   ],
   chips: (s) => [seconds(numOr(s, 'time', SZ.tiers[tierIn(s)].timeSec)), 'ONE AT A TIME'],
   ifFail: FAIL_ENERGY,
@@ -630,6 +639,7 @@ export const FLY_SWATTER_POPUP: GamePopup = {
     );
   },
   controls: [tapRow('SWAT', 'SPACE')],
+  phoneControls: [{ action: 'SWAT', inputs: [{ gesture: 'Tap' }] }],
   chips: () => ['ONE AT A TIME'],
   ifFail: FAIL_ENERGY,
   bars(s) {
@@ -708,16 +718,11 @@ export const FLY_BLOCK_POPUP: GamePopup = {
   controls: [
     {
       action: 'MOVE',
-      inputs: [
-        ...key('A', 'D'),
-        OR,
-        ...key('←', '→'),
-        OR,
-        finger('Swipe'),
-        OR,
-        finger('Tap a side'),
-      ],
+      inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, mouse('Click a side')],
     },
+  ],
+  phoneControls: [
+    { action: 'MOVE', inputs: [{ finger: 'Hold ◀ or ▶' }, 'or', { gesture: 'swipe' }] },
   ],
   chips: () => ['ONE AT A TIME'],
   ifFail: FAIL_ENERGY,
@@ -791,7 +796,8 @@ export const SQUIRREL_THEFT_POPUP: GamePopup = {
           tierIn(s) >= SQT.bear.from ? fromTier(3) : undefined,
         ),
     ),
-  controls: [{ action: 'THROW', inputs: [mouse('Click'), OR, finger('Tap')] }],
+  controls: [{ action: 'THROW', inputs: [mouse('Click')] }],
+  phoneControls: [{ action: 'THROW', inputs: [{ gesture: 'Tap' }] }],
   chips: () => ['TAKE TURNS'],
   ifFail: [{ who: 'everyone', label: 'Below the line:', value: 'what they took is lost' }],
   bars(s) {

@@ -3,7 +3,8 @@
  * 8.5): a lake from the side, the hiker on the near shore. The stone
  * skips across; at each skip a key shows in a ring that closes in. Press
  * it in time to skip on. The party's skips fill the meter toward the
- * target. On a phone, one big SKIP button.
+ * target. On a phone (60-phone-controls.md, section 8.5) each ring shows its
+ * arrow, and a swipe that way, anywhere, skips.
  */
 import { useRef, useState } from 'react';
 import { BALANCE } from '../../../config/balance';
@@ -11,14 +12,15 @@ import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { rockSkippingBot } from '../../../minigames/rockSkipping/bot';
 import { newRockSkipping, press, result, tick } from '../../../minigames/rockSkipping/logic';
-import { isPhone } from '../../app/device';
 import { useDemoBot, useDemoMode } from '../demo';
-import ui from '../gpsUi.module.css';
+import { usePhoneInput } from '../phone';
+import { usePlayerTouch } from '../phone/playTouch';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
+import { ROCK_SKIPPING_PHONE, swipeKey } from './phoneRockSkipping';
 
 const RK = BALANCE.minigames.rockSkipping;
 const WATER_Y = 132;
@@ -35,12 +37,12 @@ const KEY_LABEL: Readonly<Record<string, string>> = {
 
 export function RockSkipping({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [phone] = useState(isPhone);
+  const phone = usePhoneInput(ROCK_SKIPPING_PHONE);
   const [game, setGame] = useState(() =>
     newRockSkipping(
       {
         tier,
-        anyKey: phone,
+        swipes: phone.on,
         ...(typeof settings.perHiker === 'number' ? { perHiker: settings.perHiker } : {}),
       },
       hikers.map((h) => h.id),
@@ -63,11 +65,18 @@ export function RockSkipping({ settings, hikers, seed, onDone, still = false }: 
   };
   useKeys(running, (k) => {
     if (game.stage !== 'ring') return false;
-    if (!game.keys.includes(k) && !phone) return false;
+    if (!game.keys.includes(k)) return false;
     hit(k);
     return true;
   });
   useDemoBot(demo && running, game, (s, mem, rng) => rockSkippingBot(s, mem, rng), hit);
+  // A phone: a swipe that way, anywhere (a wrong way sinks it, as a wrong key does).
+  const touch = usePlayerTouch(sceneRef, phone, running, {
+    onSwipe: (way) => {
+      const key = swipeKey(way);
+      if (key && game.stage === 'ring') hit(key);
+    },
+  });
 
   // Where the stone is: flying from the shore, hopping between skips, or sinking.
   const st = game.stageTime;
@@ -94,35 +103,12 @@ export function RockSkipping({ settings, hikers, seed, onDone, still = false }: 
       name="ROCK SKIPPING"
       tier={tier}
       meter={{ label: `SKIPS ${game.total} / ${game.target}`, value: game.total / game.target }}
-      hint={
-        phone ? 'TAP SKIP BEFORE EACH RING CLOSES.' : 'PRESS THE KEY IN EACH RING BEFORE IT CLOSES.'
-      }
+      hint={phone.on ? ROCK_SKIPPING_PHONE.hint : 'PRESS THE KEY IN EACH RING BEFORE IT CLOSES.'}
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
       hikers={hikers}
       word={(id) => turnWord(game.turns, id)}
       active={game.over ? undefined : who}
-      onPointerDown={(e) => {
-        if (!running || demo || !phone) return;
-        e.preventDefault();
-        hit('tap');
-      }}
-      overlay={
-        phone && running ? (
-          <span
-            className={ui.box}
-            style={{
-              position: 'absolute',
-              left: 130,
-              top: 172,
-              width: 60,
-              height: 18,
-              fontSize: 7,
-            }}
-          >
-            SKIP!
-          </span>
-        ) : null
-      }
+      {...touch}
     >
       <Scene>
         <rect width={320} height={240} fill={g(8)} />
@@ -194,7 +180,7 @@ export function RockSkipping({ settings, hikers, seed, onDone, still = false }: 
               fill={g(0)}
               fontFamily="var(--font-pixel)"
             >
-              {phone ? '!' : (KEY_LABEL[game.key] ?? game.key.toUpperCase())}
+              {KEY_LABEL[game.key] ?? game.key.toUpperCase()}
             </text>
           </g>
         )}

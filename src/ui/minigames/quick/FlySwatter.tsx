@@ -4,7 +4,7 @@
  * circles in the active hiker's color shrink where flies will land, each fly
  * coming in on a dotted trail. Bee circles have a dashed light outline. The
  * cursor is a fly swatter. Tap, click or press Space with the pointer over a
- * circle.
+ * circle. On a phone (60-phone-controls.md, section 8), a tap swats.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
@@ -21,6 +21,8 @@ import { extraLivesOf } from '../../../minigames/customMods';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { TIER_LABELS } from '../../../minigames/types';
 import { Bar } from '../Bar';
+import { usePhoneInput } from '../phone';
+import { usePhoneHintLine } from '../phone/playTouch';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
@@ -28,6 +30,7 @@ import { mgSfx, playSound, useMgLoop } from '../sound';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
 import styles from './FlySwatter.module.css';
+import { FLY_SWATTER_PHONE } from './phoneQuick';
 import q from './Quick.module.css';
 import { Squares, TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
@@ -130,10 +133,13 @@ export function FlySwatter({ settings, hikers, seed, onDone, still = false }: Pu
   const landedFlash = fresh(0.4).some((e) => e.kind === 'land');
   // Strikes come only from bees and empty taps (Tier III and up).
   const strikesShown = game.stray || game.beeShare > 0;
-  const hint =
+  const hintText =
     game.beeShare > 0
       ? 'TAP EACH CIRCLE BEFORE THE FLY LANDS. LEAVE THE BEES ALONE.'
       : 'TAP EACH CIRCLE BEFORE THE FLY LANDS.';
+  // A phone: a tap swats; the hint goes to the left strip.
+  const phone = usePhoneInput(FLY_SWATTER_PHONE);
+  const hint = usePhoneHintLine(phone, hintText, hintText);
 
   // The pop-up's demo: the bot swats through the same handler.
   useDemoBot(demo && running, game, flySwatterBot, (p) => swat(p.x, p.y));
@@ -250,7 +256,7 @@ export function FlySwatter({ settings, hikers, seed, onDone, still = false }: Pu
             {byId(who).name.toUpperCase()}, YOUR TURN
           </span>
         )}
-        <p className={`${ui.muted} ${q.hint}`}>{hint}</p>
+        {hint.inScene && <p className={`${ui.muted} ${q.hint}`}>{hint.text}</p>}
 
         {/* The swatter (the cursor). */}
         {pointer && running && (

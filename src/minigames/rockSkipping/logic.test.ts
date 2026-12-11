@@ -27,11 +27,23 @@ describe('Rock Skipping', () => {
     expect(s.stage).toBe('sunk');
   });
 
-  it('too late sinks it; any tap counts on a phone', () => {
+  it('too late sinks it', () => {
     const s = toRing(newRockSkipping({ tier: 1 }, ['a'], 3));
     expect(tick(s, s.ringSec + 0.01).stage).toBe('sunk');
-    const phone = toRing(newRockSkipping({ tier: 1, anyKey: true }, ['a'], 3));
-    expect(press(phone, 'x').skips).toBe(1);
+  });
+
+  it('on a phone (60 §8.5): the arrows only, even from Tier III; the wrong way sinks it', () => {
+    expect(newRockSkipping({ tier: 3 }, ['a'], 3).keys).toHaveLength(8);
+    const phone = toRing(newRockSkipping({ tier: 3, swipes: true }, ['a'], 3));
+    expect(phone.keys).toEqual(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+    expect(phone.keys).toContain(phone.key);
+    expect(press(phone, phone.key).skips).toBe(1);
+    expect(
+      press(
+        phone,
+        phone.keys.find((k) => k !== phone.key)!,
+      ).stage,
+    ).toBe('sunk');
   });
 
   it('reaching the target ends it with everyone passing; falling short fails everyone', () => {

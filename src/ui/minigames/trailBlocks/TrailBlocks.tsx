@@ -16,6 +16,8 @@
  *   whiff just shakes.
  * - After a swing, the marker (or the power, or the circle) holds where it
  *   stopped for a moment in a light frame.
+ * - On a phone (60-phone-controls.md, section 8): TAP in the right strip
+ *   (it holds Space), or a tap anywhere.
  */
 import { TIER_LABELS } from '../../../minigames/types';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
@@ -44,12 +46,14 @@ import {
   type Version,
 } from '../../../minigames/trailBlocks/logic';
 import { Bar } from '../Bar';
+import { usePhoneInput } from '../phone';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx, playSound, useFrameSounds } from '../sound';
 import { useWashedArt, washKey } from '../tintArt';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
+import { TRAIL_BLOCKS_PHONE } from './phoneTrailBlocks';
 import styles from './TrailBlocks.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
@@ -205,6 +209,7 @@ export function TrailBlocks({ settings, hikers, seed, onDone, still = false }: P
     };
   });
 
+  usePhoneInput(TRAIL_BLOCKS_PHONE);
   const onPointerDown = (e: ReactPointerEvent) => {
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);

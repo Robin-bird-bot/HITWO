@@ -271,8 +271,10 @@ export function ChallengePopup({
   const opportunity = challenge.kind === 'opportunity' || (!!info && isOpportunityGame(info));
   const ifFail = challenge.ifHit.length ? challenge.ifHit : (popup?.ifFail ?? []);
   const bars = popup?.bars(settings) ?? [];
-  const how = popup?.howToPlay(settings) ?? [{ text: challenge.game.line }];
-  const rules = popup?.rules(settings) ?? [];
+  // A phone's own words where the game has them (60, sections 8.4 and 8.5).
+  const how = (phone ? popup?.phoneHowToPlay?.(settings) : undefined) ??
+    popup?.howToPlay(settings) ?? [{ text: challenge.game.line }];
+  const rules = (phone ? popup?.phoneRules?.(settings) : undefined) ?? popup?.rules(settings) ?? [];
   const chips = [
     challenge.game.name.toUpperCase(),
     ...(info ? [CATEGORY[info.category] ?? ''] : []),

@@ -7,7 +7,8 @@
  *
  * Move one panel per press of A/D or ←/→ (holding repeats), a swipe, or a
  * tap on the left or right half of the screen. D, → and a swipe right go
- * clockwise.
+ * clockwise. On a phone (60-phone-controls.md, section 8): ◀ and ▶ in the
+ * strips (held, they repeat), or a swipe on the game.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
@@ -29,6 +30,8 @@ import { turnWord } from '../../../minigames/quick/turns';
 import { TIER_LABELS } from '../../../minigames/types';
 import { useDemoBot, useDemoMode } from '../demo';
 import { Bar } from '../Bar';
+import { usePhoneInput } from '../phone';
+import { usePhoneHintLine, usePlayerTouch } from '../phone/playTouch';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
@@ -38,6 +41,7 @@ import hud from '../hud.module.css';
 import q from '../quick/Quick.module.css';
 import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
+import { FLY_BLOCK_PHONE, swipeStep } from './phoneFlyBlock';
 import styles from './FlyBlock.module.css';
 
 const FB = BALANCE.minigames.flyBlock;
@@ -108,7 +112,26 @@ export function FlyBlock({ settings, hikers, seed, onDone, still = false }: Puzz
       if (['d', 'a', 'ArrowRight', 'ArrowLeft'].includes(key)) stop();
     },
   );
-  useDemoBot(demo && running, game, flyBlockBot, (d) => setGame((s) => move(s, d)));
+  // The demo's bot lights the strip's button for the way it moved (a phone's pop-up).
+  const [botMove, setBotMove] = useState<{ dir: 1 | -1; at: number } | null>(null);
+  useDemoBot(demo && running, game, flyBlockBot, (d) => {
+    setBotMove({ dir: d, at: game.time });
+    setGame((s) => move(s, d));
+  });
+  const phone = usePhoneInput(FLY_BLOCK_PHONE);
+  const botDir =
+    demo && botMove && game.time - botMove.at < BALANCE.phone.reaction.mirrorSec ? botMove.dir : 0;
+  useEffect(() => {
+    phone.mirror('left', botDir === -1);
+    phone.mirror('right', botDir === 1);
+  }, [phone, botDir]);
+  // A phone: a swipe left or right on the game moves one panel.
+  const touch = usePlayerTouch(sceneRef, phone, running, {
+    onSwipe: (way) => {
+      const d = swipeStep(way);
+      if (d) step(d);
+    },
+  });
 
   // A press: a tap moves toward its half; a drag sideways is a swipe; a long press repeats.
   const press = useRef<{ x: number; swiped: boolean; timer: number; dir: 1 | -1 } | null>(null);
@@ -155,6 +178,12 @@ export function FlyBlock({ settings, hikers, seed, onDone, still = false }: Puzz
     else if (lastKind === 'bite' || lastKind === 'sting') playSound('miss');
   }, [lastAt, lastKind, still]);
 
+  const hint = usePhoneHintLine(
+    phone,
+    `A/D OR TAP A SIDE: MOVE ONE PANEL. BLOCK THE FLIES${game.bees ? '; LET THE BEES BY' : ''}.`,
+    FLY_BLOCK_PHONE.hint!,
+  );
+
   const n = game.panels;
   const half = Math.PI / n;
   const arc = (r: number, a0: number, a1: number) =>
@@ -199,11 +228,15 @@ export function FlyBlock({ settings, hikers, seed, onDone, still = false }: Puzz
     <PixelScreen ref={sceneRef} measure={!still}>
       <div
         className={q.play}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-        onPointerLeave={onUp}
+        {...(phone.on
+          ? touch
+          : {
+              onPointerDown: onDown,
+              onPointerMove: onMove,
+              onPointerUp: onUp,
+              onPointerCancel: onUp,
+              onPointerLeave: onUp,
+            })}
         onContextMenu={(e) => e.preventDefault()}
       >
         {/* The lanes and the ring of panels (the swatter's lit in the hiker's color). */}
@@ -286,9 +319,7 @@ export function FlyBlock({ settings, hikers, seed, onDone, still = false }: Puzz
           </span>
         )}
 
-        <p className={`${ui.muted} ${q.hint}`}>
-          A/D OR TAP A SIDE: MOVE ONE PANEL. BLOCK THE FLIES{game.bees ? '; LET THE BEES BY' : ''}.
-        </p>
+        {hint.inScene && <p className={`${ui.muted} ${q.hint}`}>{hint.text}</p>}
 
         {/* The top HUD. */}
         <div className={`${ui.box} ${hud.name}`}>FLY BLOCK</div>

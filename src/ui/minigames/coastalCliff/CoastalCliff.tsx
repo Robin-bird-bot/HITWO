@@ -5,12 +5,13 @@
  * the goal zone, then pans back to the hikers.
  *
  * - **Run** (50-gallery-mode-fixes-and-new-looks.md, section 8): press left
- *   and right in turn (A and D, ← and →, or the ◀ ▶ buttons on a phone) to
+ *   and right in turn (A and D, ← and →, or ◀ RUN and RUN ▶ on a phone) to
  *   fill the speed bar. The same side twice slows you down and says SLOW
  *   DOWN! TAKE TURNS. The camera follows the runner.
  * - **Jump:** near the rock the game slows down and the ↑ prompt shows, its
- *   ring closing on the rock. Press W, Space or ↑, or click (JUMP on a
- *   phone) to jump; later is farther. Reach the rock without jumping and you
+ *   ring closing on the rock. Press W, Space or ↑, or click (JUMP in the
+ *   right strip on a phone: 60-phone-controls.md, section 8) to jump; later
+ *   is farther. Reach the rock without jumping and you
  *   trip.
  * - **Land:** short (or tripped) goes back; past the zone goes over the edge.
  *
@@ -42,9 +43,9 @@ import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
-import { isPhone } from '../../app/device';
+import { usePhoneInput } from '../phone';
 import { GameShell, Scene } from '../shell/GameShell';
-import { Pad } from '../shell/Pad';
+import { COASTAL_CLIFF_PHONE } from './phoneCoastalCliff';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import { ellipseRows, ringRows, rrectRows } from '../shell/pixelShapes';
 import {
@@ -78,11 +79,9 @@ const RUN_KEYS: Readonly<Record<string, RunSide>> = {
 /** Jump keys (Enter too, as before). */
 const JUMP_KEYS = new Set(['w', ' ', 'ArrowUp', 'Enter']);
 
-/** The hint (`game:coastal:hint`), and a phone's. */
+/** The hint (`game:coastal:hint`); a phone's is the scheme's. */
 const HINT =
   'PRESS ← → (OR A D) IN TURN TO RUN. W, SPACE OR ↑ TO JUMP. LATER GOES FARTHER, BUT DON’T TRIP ON THE ROCK.';
-const HINT_PHONE =
-  'TAP ◀ ▶ IN TURN TO RUN. TAP JUMP TO JUMP. LATER GOES FARTHER, BUT DON’T TRIP ON THE ROCK.';
 /** The same side twice (`game:coastal:same`). */
 const SAME_SIDE_WORD = 'SLOW DOWN! TAKE TURNS.';
 
@@ -96,7 +95,7 @@ const LANDED: Readonly<Record<string, string>> = {
 
 export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [phone] = useState(isPhone);
+  const phone = usePhoneInput(COASTAL_CLIFF_PHONE);
   const [game, setGame] = useState(() =>
     newCoastalCliff(
       { tier, ...(typeof settings.zone === 'number' ? { zone: settings.zone } : {}) },
@@ -140,7 +139,22 @@ export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: 
     }
     return false;
   });
-  useDemoBot(demo && running, game, coastalCliffBot, (m) => (m === 'jump' ? leap() : press(m)));
+  // The demo's bot lights the strip's button it pressed (a phone's pop-up).
+  const [botPress, setBotPress] = useState<{ m: RunSide | 'jump'; at: number } | null>(null);
+  useDemoBot(demo && running, game, coastalCliffBot, (m) => {
+    setBotPress({ m, at: game.time });
+    if (m === 'jump') leap();
+    else press(m);
+  });
+  const botLit =
+    demo && botPress && game.time - botPress.at < BALANCE.phone.reaction.mirrorSec
+      ? botPress.m
+      : null;
+  useEffect(() => {
+    phone.mirror('left', botLit === 'left');
+    phone.mirror('right', botLit === 'right');
+    phone.mirror('jump', botLit === 'jump');
+  }, [phone, botLit]);
 
   const st = game.stageTime;
   const g0 = CC.groundY;
@@ -218,7 +232,7 @@ export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: 
       name="COASTAL CLIFF"
       tier={tier}
       meter={{ label: 'SPEED', value: game.speed, live: game.stage === 'run' }}
-      hint={phone ? HINT_PHONE : HINT}
+      hint={phone.on ? COASTAL_CLIFF_PHONE.hint : HINT}
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
       hikers={hikers}
       word={(id) =>
@@ -226,19 +240,11 @@ export function CoastalCliff({ settings, hikers, seed, onDone, still = false }: 
       }
       active={game.over ? undefined : who}
       onPointerDown={(e) => {
-        if (!running || demo) return;
+        // A click jumps; on a phone the strips' buttons do it all.
+        if (!running || demo || phone.on) return;
         e.preventDefault();
         leap();
       }}
-      overlay={
-        phone && running && !demo ? (
-          <>
-            <Pad label="◀" x={8} onDown={() => press('left')} />
-            <Pad label="▶" x={46} onDown={() => press('right')} />
-            <Pad label="JUMP" x={278} onDown={leap} />
-          </>
-        ) : null
-      }
     >
       <Scene>
         {/* The coast, panning at half the camera's speed. */}

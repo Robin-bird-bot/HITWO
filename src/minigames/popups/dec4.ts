@@ -292,7 +292,15 @@ export const ROCK_SKIPPING_POPUP: GamePopup = {
       RK.tiers[tierIn(s)].letters && line('A, S, D and F join the arrows.', fromTier(3)),
       line('Each ring is a little quicker than the last.'),
     ),
-  controls: [{ action: 'SKIP', inputs: [...ARROWS, OR, finger('Tap')] }],
+  controls: [{ action: 'SKIP', inputs: ARROWS }],
+  // A phone (60, section 8.5): “key” becomes “arrow” and “press” becomes “swipe”;
+  // the letters never come (a swipe has four ways).
+  phoneHowToPlay: (s) =>
+    phrases(
+      `Each hiker throws one stone. Swipe the arrow’s way in each ring before it closes. **The wrong arrow or a late one and it sinks.** The party needs ${numOr(s, 'perHiker', RK.tiers[tierIn(s)].perHiker) * hikerCount(s)} skips in all.`,
+    ),
+  phoneRules: () => rulesOf(line('Each ring is a little quicker than the last.')),
+  phoneControls: [{ action: 'SKIP', inputs: [{ swipe: 'the arrow’s way' }] }],
   chips: (s) => [
     'ONE STONE EACH',
     `${numOr(s, 'perHiker', RK.tiers[tierIn(s)].perHiker) * hikerCount(s)} SKIPS TO WIN`,
@@ -322,24 +330,15 @@ export const COASTAL_CLIFF_POPUP: GamePopup = {
         line('The tide slides the goal zone back and forth.', fromTier(5)),
     ),
   controls: [
-    {
-      action: 'RUN',
-      inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, finger('Tap ◀ ▶')],
-    },
+    { action: 'RUN', inputs: [...key('A', 'D'), OR, ...key('←', '→')] },
     {
       action: 'JUMP',
-      inputs: [
-        ...key('W'),
-        OR,
-        ...key('SPACE'),
-        OR,
-        ...key('↑'),
-        OR,
-        mouse('Click'),
-        OR,
-        finger('Tap JUMP'),
-      ],
+      inputs: [...key('W'), OR, ...key('SPACE'), OR, ...key('↑'), OR, mouse('Click')],
     },
+  ],
+  phoneControls: [
+    { action: 'RUN', inputs: [{ finger: '◀ RUN and RUN ▶ in turn' }] },
+    { action: 'JUMP', inputs: [{ button: 'JUMP' }] },
   ],
   chips: () => ['ONE AT A TIME', 'PASSING'],
   ifFail: [
@@ -499,8 +498,12 @@ export const BEEKOUT_POPUP: GamePopup = {
     );
   },
   controls: [
-    { action: 'MOVE', inputs: [mouse('Move'), OR, finger('Drag'), OR, ...key('←', '→')] },
+    { action: 'MOVE', inputs: [mouse('Move'), OR, ...key('←', '→')] },
     tapRow('LAUNCH', 'SPACE'),
+  ],
+  phoneControls: [
+    { action: 'MOVE', inputs: [{ gesture: 'Drag' }] },
+    { action: 'LAUNCH', inputs: [{ button: 'LAUNCH' }, 'or', { gesture: 'tap' }] },
   ],
   chips: (s) => [
     'ONE BOARD',

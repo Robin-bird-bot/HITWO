@@ -5,8 +5,11 @@
  * wedge at the bearing, as wide as counts), and the needle (red tip). The
  * BEARINGS list and HOLD TO LOCK on the right; A on the left and D on the
  * right, which are also the halves of the screen to tap.
+ *
+ * On a phone (60-phone-controls.md, section 8): ◀ TURN and TURN ▶ in the
+ * strips (they hold A and D); a finger on the left or right half turns too.
  */
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { g, RED } from '../../../minigames/greens';
 import { prepNumber } from '../../../minigames/prepare';
@@ -27,11 +30,14 @@ import { Bar } from '../Bar';
 import { useDemoBot, useDemoMode } from '../demo';
 import { PixelScreen } from '../PixelScreen';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
+import { usePhoneInput } from '../phone';
+import { usePhoneHintLine } from '../phone/playTouch';
 import { toScene } from '../sceneCoords';
 import { useClockTicks, useFrameSounds, type FrameSound } from '../sound';
 import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
 import q from './Quick.module.css';
+import { WRONG_TURN_PHONE } from './phoneQuick';
 import { Squares, TurnBar } from './TurnBar';
 import styles from './WrongTurn.module.css';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
@@ -159,6 +165,19 @@ export function WrongTurn({ settings, hikers, seed, onDone, still = false }: Puz
   );
   useDemoBot(demo && running, game, wrongTurnBot, (t) => turn(t));
 
+  // A phone: the strips' buttons hold A and D; the demo's bot lights the one it holds.
+  const phone = usePhoneInput(WRONG_TURN_PHONE);
+  const hint = usePhoneHintLine(
+    phone,
+    'A / D (OR TAP A SIDE) TURNS THE NEEDLE; IT SWINGS AND SETTLES. EACH HIKER LOCKS ONE BEARING IN TURN.',
+    WRONG_TURN_PHONE.hint!,
+  );
+  const botTurn = demo && running ? game.turn : 0;
+  useEffect(() => {
+    phone.mirror('left', botTurn === -1);
+    phone.mirror('right', botTurn === 1);
+  }, [phone, botTurn]);
+
   const onDown = (e: ReactPointerEvent) => {
     if (!running || demo) return;
     e.preventDefault();
@@ -199,13 +218,13 @@ export function WrongTurn({ settings, hikers, seed, onDone, still = false }: Puz
         {/* The keys, which are also the halves to tap. */}
         <span className={styles.keyA}>
           <span className={styles.cap} data-on={game.turn === -1 || undefined}>
-            A
+            {phone.on ? '◀' : 'A'}
           </span>
           <span className={`${ui.muted} ${styles.or}`}>OR TAP LEFT</span>
         </span>
         <span className={styles.keyD}>
           <span className={styles.cap} data-on={game.turn === 1 || undefined}>
-            D
+            {phone.on ? '▶' : 'D'}
           </span>
           <span className={`${ui.muted} ${styles.or}`}>OR TAP RIGHT</span>
         </span>
@@ -225,10 +244,7 @@ export function WrongTurn({ settings, hikers, seed, onDone, still = false }: Puz
           <Bar value={game.hold / game.holdSec} live className={styles.lockBar} />
         </div>
 
-        <p className={`${ui.muted} ${q.hint}`}>
-          A / D (OR TAP A SIDE) TURNS THE NEEDLE; IT SWINGS AND SETTLES. EACH HIKER LOCKS ONE
-          BEARING IN TURN.
-        </p>
+        {hint.inScene && <p className={`${ui.muted} ${q.hint}`}>{hint.text}</p>}
 
         <div className={`${ui.box} ${hud.name}`}>WRONG TURN</div>
         <div className={`${ui.box} ${hud.meter}`}>
