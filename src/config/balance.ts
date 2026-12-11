@@ -10677,6 +10677,12 @@ export const BALANCE = {
     /** A hiker card turns over in this long (ms). TODO(wyatt): [0.35 s]. */
     cardFlipMs: 350,
     /**
+     * A hiker card this far outside the window (px) counts as out of view, and
+     * its moving colors and shine hold still (awayCards.ts; 63's Hiker Select
+     * measuring). TODO(wyatt): 100, Claude's call.
+     */
+    cardAwayMarginPx: 100,
+    /**
      * The trading card's hover (41-phase-12d.md, section 1): it tilts toward
      * the pointer, `tiltUpDown` degrees up and down and `tiltSideways` side
      * to side, and rises `liftPx` (card pixels), with a holo shine.
