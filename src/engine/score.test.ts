@@ -202,7 +202,7 @@ describe('43 test 11: the score', () => {
     expect(s.score?.faced).toBe(2);
     countCrafted(s, h.id, 'tool');
     expect(s.score?.crafted).toBe(1);
-    addInjury(s, h, 'test', { chosen: true });
+    addInjury(s, h, 'test', { chosen: true, source: { kind: 'choice' } });
     expect(s.score?.injuries).toBe(1);
   });
 

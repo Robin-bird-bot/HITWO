@@ -157,7 +157,7 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
     const cause = NIGHT_CREATURE_BY_ID[e.creatureId]?.name;
     for (const d of events) {
       if (d.id < e.from || d.id >= e.id || d.kind === 'passedOut') continue;
-      if (d.kind === 'injury' && d.cause !== cause) continue;
+      if ((d.kind === 'injury' || d.kind === 'partyInjury') && d.cause !== cause) continue;
       folded.add(d.id);
     }
   }
@@ -326,6 +326,21 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
           id: e.id,
           text: `${name(e.hikerId)} took an injury (${e.cause}): ${e.injuries} of ${injuryLimit(state)}. Stats below 5 rise to 5.`,
           tone: 'injury',
+        });
+        break;
+      // Black Diamond's party injuries (59-60-game-text.md, "Party injuries").
+      case 'partyInjury':
+        lines.push({
+          id: e.id,
+          text: `${name(e.hikerId)} was hurt: a party injury (${e.filled} of ${e.slots}).`,
+          tone: 'injury',
+        });
+        break;
+      case 'partyInjuryHealed':
+        lines.push({
+          id: e.id,
+          text: `A new area: the party heals an injury (${e.filled} of ${e.slots}).`,
+          tone: 'rest',
         });
         break;
       case 'weatherChanged': {

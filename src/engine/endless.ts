@@ -26,6 +26,7 @@ import { customTwist } from './custom';
 import { fireBiomeStart } from './effects';
 import { abandonHike } from './health';
 import { dropSectionBoosts } from './items/boosts';
+import { healPartyInjury } from './injuries';
 import { pushEvent } from './log';
 import { runBiomes } from './run';
 import { blackDiamondScore, trailLength } from './score';
@@ -71,6 +72,8 @@ function waitHere(state: GameState, loop: number, rowsBefore: number): void {
   delete state.stormCatchUp;
   state.endless = { loop, rowsBefore, waiting: true };
   pushEvent(state, { kind: 'loopReached', loop });
+  // Each new loop counts as a new area for the party's injuries (59, section 3; Claude's call).
+  healPartyInjury(state);
 }
 
 export function validateKeepGoing(state: GameState): string | undefined {

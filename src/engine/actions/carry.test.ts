@@ -18,7 +18,7 @@ const pickUp = (carrierId: string, hikerId: string): Action => ({
 const move = (hikerId: string, toTileId: string): Action => ({ type: 'move', hikerId, toTileId });
 
 function knockOut(s: GameState, id: string) {
-  for (let i = 0; i < 3; i++) addInjury(s, hiker(s, id), 'test');
+  for (let i = 0; i < 3; i++) addInjury(s, hiker(s, id), 'test', { source: { kind: 'other' } });
 }
 
 /** Ash carrying Birch on the trailhead; Cedar and Dot off on L. */
@@ -140,6 +140,7 @@ describe('a carry ends', () => {
       s,
       {
         card: { name: 'Test' },
+        source: { kind: 'other' },
         tileId: 'T',
         targets: [ash],
         onTile: [ash],

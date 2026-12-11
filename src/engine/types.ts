@@ -1529,6 +1529,14 @@ export type DebugOp =
   | { kind: 'giveResources'; hikerId: HikerId; resources: Partial<Record<ResourceId, number>> }
   /** Sets a hiker's stats and injuries directly, without the usual injury rules. */
   | { kind: 'setStats'; hikerId: HikerId; stats: Partial<Stats>; injuries?: number }
+  /**
+   * Gives a hiker an injury through the usual rule (blocks, Black Diamond's
+   * party slots, passing out), from this cause and source: the injury flash's
+   * test button (59, section 1).
+   */
+  | { kind: 'hurt'; hikerId: HikerId; cause: string; source: InjurySource }
+  /** Every hiker on the trail at once, as one action (the flash stacks their strips). */
+  | { kind: 'hurtAll'; cause: string; source: InjurySource }
   /** Sets the Abundance bar directly. */
   | { kind: 'setAbundance'; abundance: number }
   /** Puts a trait (or nothing) in one of a hiker's slots, whatever the slot type, with its setting. */
@@ -1671,6 +1679,24 @@ export type ActionType = Action['type'];
 
 // ── Trail log ──────────────────────────────────────────────────────────────
 
+/**
+ * Where an injury came from (59-injuries-slots-and-black-diamond.md, section
+ * 1), as data: the injury flash picks its icon and words from it. The cause's
+ * words stay as they are for the log.
+ *
+ * - `minigame`: a minigame challenge; `id` is the game (its `MinigameIcon`).
+ * - `card`: a challenge, Trial or opportunity with no minigame; `id` is the card.
+ * - `night`: a night event; `id` is the creature.
+ * - `stat`: Energy or Appetite hit 0; `id` is the stat.
+ * - `condition`: a condition's stacks, or one running out; `id` is the condition.
+ * - `choice`: Submit to injury.
+ * - `other`: anything else (the debug panel).
+ */
+export interface InjurySource {
+  kind: 'minigame' | 'card' | 'night' | 'stat' | 'condition' | 'choice' | 'other';
+  id?: string;
+}
+
 export type GameEventBody =
   | {
       kind: 'move';
@@ -1693,11 +1719,41 @@ export type GameEventBody =
       /** Why, in a few words, when a trait says ("alone right now"). */
       why?: string;
     }
-  | { kind: 'injury'; hikerId: HikerId; injuries: number; cause: string }
+  /**
+   * An injury, with where it came from (`source`, for the injury flash; 59,
+   * section 1). `partyFull`: Black Diamond's party injuries were all filled,
+   * so the hiker took it (and is knocked out; 59, section 3).
+   */
+  | {
+      kind: 'injury';
+      hikerId: HikerId;
+      injuries: number;
+      cause: string;
+      source: InjurySource;
+      partyFull?: true;
+    }
+  /**
+   * Black Diamond (59-injuries-slots-and-black-diamond.md, section 3): a
+   * hiker's injury filled one of the party's slots instead. `filled` of
+   * `slots` are filled now.
+   */
+  | {
+      kind: 'partyInjury';
+      hikerId: HikerId;
+      filled: number;
+      slots: number;
+      cause: string;
+      source: InjurySource;
+    }
+  /** A new area (or Endless's next loop) emptied a party injury slot: `filled` of `slots` now. */
+  | { kind: 'partyInjuryHealed'; filled: number; slots: number }
   /** Injuries a card cured (Airlift): how many, and how many are left. */
   | { kind: 'healed'; hikerId: HikerId; healed: number; injuries: number; cause: string }
-  /** The 3rd injury: the hiker passed out, with this many nights before they abandon if left alone. */
-  | { kind: 'passedOut'; hikerId: HikerId; countdown: number }
+  /**
+   * The 3rd injury: the hiker passed out, with this many nights before they
+   * abandon if left alone, and the injury that did it (`cause`, `source`).
+   */
+  | { kind: 'passedOut'; hikerId: HikerId; countdown: number; cause: string; source: InjurySource }
   /**
    * A punishment couldn't take all it asked, so the hiker also got the tier's
    * penalty (47-opportunities-and-new-challenges.md, section 1.2): "Gdog
@@ -2484,6 +2540,12 @@ export interface GameState {
    * It stands in for the biome's place in the hike (`biomeStage`).
    */
   stage?: number;
+  /**
+   * Black Diamond's party injuries (59-injuries-slots-and-black-diamond.md,
+   * section 3): how many of the party's slots are filled. Made at the start
+   * of a hike whose level has them (`partyInjuries` in its settings).
+   */
+  partyInjuries?: { filled: number };
   /**
    * The storm catches up at the next dawn to this row, the last before the
    * new area, then waits a day (56, section 13.2).

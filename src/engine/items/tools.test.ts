@@ -225,7 +225,7 @@ describe('using tools', () => {
     s = run(s, use('ash', tool(s, 'ash', 'star')));
     const a = hiker(s, 'ash');
     addCondition(s, a, 'sleepy', 1, 'days', 'test');
-    addInjury(s, a, 'test');
+    addInjury(s, a, 'test', { source: { kind: 'other' } });
     changeStat(s, a, 'morale', -4, 'test');
     expect(a).toMatchObject({ injuries: 0, stats: { morale: 10, energy: 10 } });
     expect(hasCondition(a, 'sleepy')).toBe(false);

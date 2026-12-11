@@ -87,6 +87,13 @@ export interface DifficultySettings {
   merchantEachBiome: boolean;
   /** The injury that passes a hiker out (section 4): the 4th, 3rd, 2nd or 1st. */
   injuryLimit: number;
+  /**
+   * Black Diamond's party injuries (59-injuries-slots-and-black-diamond.md,
+   * section 3): the party shares `slots` injuries before a hiker takes one,
+   * and each new area empties `backEachArea`. Null: none (every other level,
+   * and Custom).
+   */
+  partyInjuries: { slots: number; backEachArea: number } | null;
   /** Where the Storm is (section 6.1). */
   storm: StormRule;
   /** Black Diamond: 2 rows a day over the last third of the trail (56, section 13.1). */
@@ -135,6 +142,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     shopPriceMultiplier: 0.9,
     merchantEachBiome: true,
     injuryLimit: 4,
+    partyInjuries: null,
     storm: 'off',
     stormFastLastThird: false,
     stormCatchUp: false,
@@ -164,6 +172,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     shopPriceMultiplier: 1,
     merchantEachBiome: true,
     injuryLimit: 3,
+    partyInjuries: null,
     storm: 'off',
     stormFastLastThird: false,
     stormCatchUp: false,
@@ -196,6 +205,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     shopPriceMultiplier: 1,
     merchantEachBiome: true,
     injuryLimit: 2,
+    partyInjuries: null,
     storm: 'lastBiome',
     stormFastLastThird: false,
     stormCatchUp: false,
@@ -234,6 +244,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     shopPriceMultiplier: 1.15,
     merchantEachBiome: false,
     injuryLimit: 1,
+    partyInjuries: BALANCE.injuries.party,
     storm: 'everyBiome',
     stormFastLastThird: true,
     stormCatchUp: true,
@@ -301,6 +312,8 @@ export function customDifficulty(custom: NonNullable<LevelView['custom']>): Diff
     // At each area's line (a one-biome trail's thirds, or III → IV → V's parts).
     stormCatchUp: true,
     areaLooks: false,
+    // Black Diamond's party injuries stay off in Custom (59, section 3).
+    partyInjuries: null,
     lengths: ['normal'],
   };
   customCache.set(custom, settings);

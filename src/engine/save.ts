@@ -43,12 +43,13 @@ import {
   CLASSIC_LENGTH,
   CLASSIC_RULES,
   CLASSIC_SECTION_ROWS,
+  DIFFICULTY,
   injuryLimit,
   readDifficulty,
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 64;
+export const SAVE_VERSION = 65;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -347,7 +348,41 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // counts its minigame failures and Tier V wins for the pass's unlocks. A
   // hike in progress counts from here: both start at 0.
   63: (save) => countFromHere(save),
+  // Dec 10 (59-injuries-slots-and-black-diamond.md, sections 1, 3 and 21): a
+  // Black Diamond hike from before gets the party's injuries at 0 filled, and
+  // older injury and passing-out lines get a source (`other`).
+  64: (save) => partyInjuriesFrom(save),
 };
+
+/**
+ * The party's injuries (59, section 3) on a save from before: a Black
+ * Diamond hike (not Custom) starts at 0 filled. Older `injury` and
+ * `passedOut` events get a source, and a passing out a cause.
+ */
+export function partyInjuriesFrom(save: SaveData): SaveData {
+  const out: SaveData = { ...save };
+  const level = save.difficulty === undefined ? undefined : readDifficulty(save.difficulty);
+  if (
+    level &&
+    save.custom === undefined &&
+    DIFFICULTY[level].partyInjuries &&
+    !isRecord(save.partyInjuries)
+  ) {
+    out.partyInjuries = { filled: 0 };
+  }
+  if (Array.isArray(save.log)) {
+    out.log = save.log.map((e: unknown) =>
+      isRecord(e) && (e.kind === 'injury' || e.kind === 'passedOut') && !isRecord(e.source)
+        ? {
+            ...e,
+            source: { kind: 'other' },
+            ...(e.kind === 'passedOut' && !isString(e.cause) ? { cause: '' } : {}),
+          }
+        : e,
+    );
+  }
+  return out;
+}
 
 /**
  * The unlocks' counts (58, section 23): a hike in progress starts them at 0.

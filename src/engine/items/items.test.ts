@@ -133,7 +133,8 @@ describe('putting clothes on and taking them off', () => {
       'Scanner isn’t something to wear.',
     );
     const sweater = give(s, 'birch', 'cozySweater');
-    for (let i = 0; i < 3; i++) addInjury(s, hiker(s, 'birch'), 'test');
+    for (let i = 0; i < 3; i++)
+      addInjury(s, hiker(s, 'birch'), 'test', { source: { kind: 'other' } });
     expect(validateAction(s, { type: 'putOn', hikerId: 'birch', itemUid: sweater.uid })).toBe(
       'Birch has passed out.',
     );
@@ -155,7 +156,8 @@ describe('putting clothes on and taking them off', () => {
   it('a passed-out hiker’s clothes can be taken off by someone on their tile', () => {
     let s = fixtureGame();
     wear(s, 'birch', 'cozySweater');
-    for (let i = 0; i < 3; i++) addInjury(s, hiker(s, 'birch'), 'test');
+    for (let i = 0; i < 3; i++)
+      addInjury(s, hiker(s, 'birch'), 'test', { source: { kind: 'other' } });
     expect(validateAction(s, { type: 'takeOff', hikerId: 'birch', slot: 'body' })).toBe(
       'Pick who takes them.',
     );

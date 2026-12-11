@@ -21,7 +21,14 @@ function run(s: GameState, effects: Effect[], targets = ['ash'], tileId = 'L', r
   if (!card) throw new Error('no card');
   return applyEffects(
     s,
-    { card, tileId, targets: targets.map((id) => hiker(s, id)), onTile: s.hikers, rolls },
+    {
+      card,
+      source: { kind: 'card', id: card.id },
+      tileId,
+      targets: targets.map((id) => hiker(s, id)),
+      onTile: s.hikers,
+      rolls,
+    },
     effects,
   );
 }

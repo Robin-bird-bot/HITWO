@@ -18,6 +18,7 @@ import { AREAS } from '../content/areas';
 import { BALANCE } from '../config/balance';
 import { difficultyOf } from '../config/difficulty';
 import { onLoop } from './endless';
+import { healPartyInjury } from './injuries';
 import { pushEvent } from './log';
 import { runBiomes } from './run';
 import type { GameState, Tile } from './types';
@@ -170,6 +171,8 @@ export function reachArea(state: GameState, tile: Pick<Tile, 'row'>): void {
   state.stage = area;
   if (oneBiome(state)) state.section.tier = Math.max(state.section.tier, area + 1);
   pushEvent(state, { kind: 'areaReached', area, tier: areaTier(state, area) });
+  // Black Diamond's party injuries: a new area heals one (59, section 3).
+  healPartyInjury(state);
   const line = areaLines(state).find((l) => l.area === area);
   if (line && state.storm && difficultyOf(state).stormCatchUp) {
     state.stormCatchUp = { row: line.row - 1 };

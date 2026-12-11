@@ -282,12 +282,12 @@ describe('Hardy', () => {
 describe('Shrug Off', () => {
   it('the first injury each biome is prevented', () => {
     const s = party({ ash: ['shrugOff'] });
-    addInjury(s, hiker(s, 'ash'), 'a fall');
+    addInjury(s, hiker(s, 'ash'), 'a fall', { source: { kind: 'other' } });
     expect(hiker(s, 'ash').injuries).toBe(0);
-    addInjury(s, hiker(s, 'ash'), 'a fall');
+    addInjury(s, hiker(s, 'ash'), 'a fall', { source: { kind: 'other' } });
     expect(hiker(s, 'ash').injuries).toBe(1);
     s.sectionIndex += 1;
-    addInjury(s, hiker(s, 'ash'), 'a fall');
+    addInjury(s, hiker(s, 'ash'), 'a fall', { source: { kind: 'other' } });
     expect(hiker(s, 'ash').injuries).toBe(1);
   });
 });

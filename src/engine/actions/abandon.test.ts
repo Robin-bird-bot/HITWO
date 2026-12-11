@@ -6,7 +6,7 @@ import { fixtureGame, hiker, place, run } from '../test/fixtures';
 import type { GameState } from '../types';
 
 function knockOut(s: GameState, id: string) {
-  for (let i = 0; i < 3; i++) addInjury(s, hiker(s, id), 'test');
+  for (let i = 0; i < 3; i++) addInjury(s, hiker(s, id), 'test', { source: { kind: 'other' } });
 }
 
 describe('taking things from a passed-out hiker', () => {

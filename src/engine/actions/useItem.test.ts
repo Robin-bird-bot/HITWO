@@ -21,7 +21,7 @@ const use = (hikerId: string, itemUid: string, targetId: string, conditionId?: s
 });
 
 function knockOut(s: GameState, id: string) {
-  for (let i = 0; i < 3; i++) addInjury(s, hiker(s, id), 'test');
+  for (let i = 0; i < 3; i++) addInjury(s, hiker(s, id), 'test', { source: { kind: 'other' } });
 }
 
 describe('Bandages', () => {
@@ -56,8 +56,8 @@ describe('Bandages', () => {
 describe('Crutches', () => {
   it('holds off an injury for 3 days, then it comes back', () => {
     let s = fixtureGame();
-    addInjury(s, hiker(s, 'ash'), 'test');
-    addInjury(s, hiker(s, 'ash'), 'test');
+    addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });
+    addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });
     s = run(s, use('birch', give(s, 'birch', 'crutches'), 'ash'));
     expect(hiker(s, 'ash').injuries).toBe(1);
     expect(hiker(s, 'ash').conditions.find((c) => c.id === 'splinted')).toMatchObject({
@@ -71,8 +71,8 @@ describe('Crutches', () => {
 
   it('only one at a time', () => {
     let s = fixtureGame();
-    addInjury(s, hiker(s, 'ash'), 'test');
-    addInjury(s, hiker(s, 'ash'), 'test');
+    addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });
+    addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });
     s = run(s, use('ash', give(s, 'ash', 'crutches'), 'ash'));
     expect(validateAction(s, use('ash', give(s, 'ash', 'crutches'), 'ash'))).toBe(
       'Ash is already On Crutches.',
@@ -83,7 +83,7 @@ describe('Crutches', () => {
 describe('Medkit and Bandaid', () => {
   it('a Medkit cures the one condition there is, and an injury', () => {
     let s = fixtureGame();
-    addInjury(s, hiker(s, 'ash'), 'test');
+    addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });
     addCondition(s, hiker(s, 'ash'), 'sluggish', 2, 'days', 'test');
     s = run(s, use('ash', give(s, 'ash', 'medkit'), 'ash'));
     expect(hiker(s, 'ash').injuries).toBe(0);
@@ -125,7 +125,7 @@ describe('Medkit and Bandaid', () => {
 describe('who can use what', () => {
   it('only on hikers on the same tile', () => {
     const s = fixtureGame();
-    addInjury(s, hiker(s, 'birch'), 'test');
+    addInjury(s, hiker(s, 'birch'), 'test', { source: { kind: 'other' } });
     place(s, 'birch', 'L');
     expect(validateAction(s, use('ash', give(s, 'ash', 'bandages'), 'birch'))).toBe(
       'Birch isn’t on this tile.',
