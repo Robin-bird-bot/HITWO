@@ -341,3 +341,21 @@ describe('a plush’s traits off and on (56-game-text.md, Part D)', () => {
     );
   });
 });
+
+describe('59 §20: XP for a challenge that went unplayed', () => {
+  it('one line for the party, in the game’s words', async () => {
+    const { pushEvent } = await import('../../engine/log');
+    const s = fixtureGame();
+    const ash = s.hikers.find((h) => h.id === 'ash')!;
+    pushEvent(s, { kind: 'partyXp', how: 'burned', xp: 4, hikerId: 'ash' });
+    pushEvent(s, { kind: 'partyXp', how: 'skipped', xp: 4 });
+    pushEvent(s, { kind: 'partyXp', how: 'mastered', xp: 4 });
+    expect(texts(s)).toEqual(
+      expect.arrayContaining([
+        `${ash.name} burned away the challenge: everyone gains 4 XP.`,
+        'Skipped it: everyone gains 4 XP.',
+        'Minigame Master: everyone gains 4 XP.',
+      ]),
+    );
+  });
+});

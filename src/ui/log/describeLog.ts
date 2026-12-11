@@ -383,6 +383,20 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
           tone: e.none ? 'drain' : 'rest',
         });
         break;
+      // A challenge gone without being played: the whole party's XP (59, section 20).
+      case 'partyXp':
+        lines.push({
+          id: e.id,
+          text: `${
+            e.how === 'burned'
+              ? `${e.hikerId ? name(e.hikerId) : 'Someone'} burned away the challenge`
+              : e.how === 'skipped'
+                ? 'Skipped it'
+                : 'Minigame Master'
+          }: everyone gains ${e.xp} XP.`,
+          tone: 'rest',
+        });
+        break;
       case 'levelReached':
         lines.push({
           id: e.id,

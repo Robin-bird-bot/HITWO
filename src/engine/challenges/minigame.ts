@@ -9,6 +9,8 @@
  * 2. applies the game's own costs when the card keeps them (Rock Climb's
  *    Energy for each fall, what Raccoon Shuffle and Squirrel Theft stole);
  * 3. gives each hiker who passed XP (passXpPerTier × the card's tier, as cards do);
+ *    not played (SKIP IT, Minigame Master), every active hiker in the party
+ *    gains it instead (59-injuries-slots-and-black-diamond.md, section 20);
  * 4. gives each hiker who failed the challenge's punishment, with the
  *    shortfall penalty (passing challenges send them back first: their
  *    punishment starts with going back). The hiker the game hurt (Sketchy
@@ -47,6 +49,7 @@ import { offerCrates } from './crates';
 import { challengeHikers, keepIfItStays, shortfallFor } from './resolve';
 import { openNext, revealTile } from './reveal';
 import { openCardOf } from './woodsMonster';
+import { everyonePassXp } from './removedXp';
 import type { ChallengeDef, MinigameVersion } from './types';
 
 /** What a game's own result says (src/minigames/types.ts, MinigameResult), as the engine needs it. */
@@ -298,7 +301,11 @@ function payGameCosts(
     });
 }
 
-export function applyResolveMinigame(state: GameState, action: ResolveMinigameAction): void {
+export function applyResolveMinigame(
+  state: GameState,
+  action: ResolveMinigameAction,
+  { mastered = false }: { mastered?: boolean } = {},
+): void {
   const open = state.challenge;
   const card = openMinigameChallenge(open);
   if (!open || !card) throw new Error('applyResolveMinigame: no minigame challenge open');
@@ -306,6 +313,9 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
   const game = card.minigame!;
   const passed = (h: Hiker) => action.outcome.skipped || action.outcome.passed.includes(h.id);
   const xp = BALANCE.challenges.passXpPerTier * open.tier;
+  // Not played (59, section 20): SKIP IT and Minigame Master give the whole
+  // party the pass XP, once each, in place of the hikers here.
+  const everyone = action.outcome.skipped ? 'skipped' : mastered ? 'mastered' : undefined;
   const shortfall = shortfallFor(card, open);
   const tier = open.shownTier ?? open.tier;
   const pays = action.outcome.pays ?? {};
@@ -374,7 +384,7 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
     h.lastChallengeDay = state.day;
     countChallenge(state, h.id, passed(h));
     if (passed(h)) {
-      gainXp(state, h, xp, 'challenge', name);
+      if (!everyone) gainXp(state, h, xp, 'challenge', name);
       earnFreeMove(state, h, 'afterChallenge');
       continue;
     }
@@ -392,6 +402,7 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
     const run = ease?.less ? { ...runFor(h), less: ease.less } : runFor(h);
     entered.push(...applyEffects(state, run, effects).entered);
   }
+  if (everyone) everyonePassXp(state, open.tier, everyone, name);
   const anyPassed = here.some(passed);
   // The pass's unlocks count these (58, section 17): failures, and Tier V wins by the tier shown.
   countMinigame(state, {
@@ -458,10 +469,14 @@ export function passIfMastered(state: GameState): void {
     open.looked = true;
     const here = challengeHikers(state, open);
     if (!fireMinigameOpen(state, here, open.tileId)) return;
-    applyResolveMinigame(state, {
-      type: 'resolveMinigameChallenge',
-      outcome: { passed: here.map((h) => h.id) },
-      spent: [],
-    });
+    applyResolveMinigame(
+      state,
+      {
+        type: 'resolveMinigameChallenge',
+        outcome: { passed: here.map((h) => h.id) },
+        spent: [],
+      },
+      { mastered: true },
+    );
   }
 }
