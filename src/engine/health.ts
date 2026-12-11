@@ -66,7 +66,10 @@ export function wakeUp(state: GameState, hiker: Hiker, cause: string): void {
   pushEvent(state, { kind: 'woke', hikerId: hiker.id, cause });
 }
 
-/** The hiker leaves the party for good. What they carry leaves with them. */
+/**
+ * The hiker leaves the party for good. What they carry leaves with them. On a
+ * hike with areas, the area reached is kept (`leftAtStage`, 59 section 12).
+ */
 export function abandonHike(
   state: GameState,
   hiker: Hiker,
@@ -75,6 +78,7 @@ export function abandonHike(
   if (hiker.status === 'abandoned' || hiker.status === 'checkedIn') return;
   endCarry(state, hiker);
   hiker.status = 'abandoned';
+  if (state.stage !== undefined) hiker.leftAtStage = state.stage;
   delete hiker.countdown;
   delete hiker.watching;
   pushEvent(state, { kind: 'abandoned', hikerId: hiker.id, why });

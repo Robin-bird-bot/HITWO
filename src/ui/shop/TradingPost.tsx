@@ -102,7 +102,7 @@ const noticeLine = (n: PassNotice): string =>
   n.kind === 'rings'
     ? ringRefundLine(n.gold, n.prism)
     : n.kind === 'unlock'
-      ? unlockNotice(n.id, n.level)
+      ? unlockNotice(n.id, n.level, n.step)
       : choicePacksLine(n.gold);
 
 export function TradingPost({

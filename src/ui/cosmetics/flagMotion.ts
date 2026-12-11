@@ -8,6 +8,9 @@
  *   section 16; the preview's `goldFlag`, `diamondFlag`, `prismFlag`): a
  *   gleam sweeping across the gold, the gem twinkling with a glint passing,
  *   and the rainbow flowing.
+ * - **Nightmare Conqueror** (59-injuries-slots-and-black-diamond.md, section
+ *   13; docs/mockups/dec10/tools/player-colors-preview): fire along the
+ *   bottom, embers rising through the black, the peak glowing white to red.
  * - **The Party Color flag** in an animated player color: its `r` pixels take
  *   the color's look (flames rising, the rainbow turning, gold's gleam, a
  *   gem's facets by pixel, Opal's hues turning…), and the shine colors (the
@@ -75,6 +78,27 @@ export const FLAG_ANIM: Readonly<
   /** Prismatic: the rainbow flowing along the diagonal. */
   prismFlag(x, y, t) {
     return hsl(x * 24 + y * 24 - t * 140, 90, 62);
+  },
+  /**
+   * Nightmare Conqueror (59 §13): fiery's flicker held low along the bottom,
+   * embers rising through the black, the peak's edge glowing white to red, and
+   * its red inside flickering.
+   */
+  nightmareFlag(x, y, t, ch) {
+    const f = Math.sin(x * 1.7 + t * 9) * 0.9 + Math.sin(x * 0.6 - t * 5.3) * 0.6;
+    const h = 7 - y + f;
+    if (h < 2.4) {
+      return ['#fff0a8', '#ffb23a', '#ff6a1f', '#d8283c', '#8e1626'][clampInt(h * 1.7, 0, 4)]!;
+    }
+    if (ch === 'K' && y < 6 && (((x * 5 + Math.floor(y + t * 4) * 3) % 23) + 23) % 23 === 0) {
+      return '#ff6a1f';
+    }
+    if (ch === 'W') {
+      const g = (Math.sin(t * 2.2 + x * 0.6) + 1) / 2;
+      return g > 0.6 ? '#ffffff' : g > 0.3 ? '#ffd0c0' : '#ff8a6a';
+    }
+    if (ch === 'a') return Math.sin(t * 3 + x + y) > 0.5 ? '#ff4a3a' : '#c21f2e';
+    return own(ch);
   },
 };
 

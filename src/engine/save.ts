@@ -49,7 +49,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 65;
+export const SAVE_VERSION = 66;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -352,7 +352,26 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // Black Diamond hike from before gets the party's injuries at 0 filled, and
   // older injury and passing-out lines get a source (`other`).
   64: (save) => partyInjuriesFrom(save),
+  // Dec 10 (59-injuries-slots-and-black-diamond.md, sections 12 and 21): a
+  // hiker who leaves keeps the area reached (`leftAtStage`). One who left
+  // before has none: on a hike with areas, they're given the area reached
+  // now, the most they could have seen (Claude's call).
+  65: (save) => leftAtStageFromHere(save),
 };
+
+/** Hikers who already left, on a hike with areas: the area reached now (59, section 21). */
+function leftAtStageFromHere(save: SaveData): SaveData {
+  if (!isNumber(save.stage) || !Array.isArray(save.hikers)) return save;
+  const stage = save.stage;
+  return {
+    ...save,
+    hikers: save.hikers.map((h: unknown) =>
+      isRecord(h) && h.status === 'abandoned' && !isNumber(h.leftAtStage)
+        ? { ...h, leftAtStage: stage }
+        : h,
+    ),
+  };
+}
 
 /**
  * The party's injuries (59, section 3) on a save from before: a Black

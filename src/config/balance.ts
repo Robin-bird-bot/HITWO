@@ -325,10 +325,14 @@ export const BALANCE = {
    * golden card for golden caps, the prismatic one for prismatic caps only,
    * and the Nightmare card (58-hikers-unlocks-and-crafters.md, section 14) for
    * prismatic caps. Each is bought once the pass has earned it (`unlocks`).
-   * TODO(wyatt): [120], [10]; the Nightmare card [12].
+   * The Nightmare card's price is by the furthest step a hike with the hiker
+   * earned (59-injuries-slots-and-black-diamond.md, section 12): reaching The
+   * Embers, then The Blaze; a summit gives it free. TODO(wyatt): [120], [10];
+   * the Nightmare card 20 at The Embers, 10 at The Blaze (Wyatt's).
    */
   cardArt: {
-    price: { gold: { gold: 120 }, prism: { prism: 10 }, nightmare: { prism: 12 } },
+    price: { gold: { gold: 120 }, prism: { prism: 10 } },
+    nightmarePrice: { embers: { prism: 20 }, blaze: { prism: 10 } },
     /**
      * The glare sweeps across once every this many seconds (15.1, "now and
      * then"), and the prismatic sheen drifts back and forth over this many.
@@ -422,17 +426,18 @@ export const BALANCE = {
    *
    * - **Tier V wins:** the Nightmare TrailMate takes `tierVWins.goal` Tier
    *   `tierVWins.tier` minigame challenges beaten, across hikes.
-   * - **The Nightmare card's fallback** (Wyatt's, 14): off (`null`). A number
-   *   here, and climbing that many rows of Black Diamond with a hiker also
-   *   earns their Nightmare card.
+   * - **Black Diamond's areas in an older record** (59-injuries-slots-and-
+   *   black-diamond.md, section 12): a Past Hike from before areas were kept
+   *   works its area out from rows climbed, The Embers from `areaRows[0]`
+   *   and The Blaze from `areaRows[1]`.
    * - **Starters in packs** (14): the ten open from the start come out of
    *   packs as this rarity (always repeats).
-   * TODO(wyatt): 20 Tier V wins (Wyatt's); the rows fallback `null` (Wyatt's);
+   * TODO(wyatt): 20 Tier V wins (Wyatt's); areas from rows [8] and [15];
    * starters [Common].
    */
   unlocks: {
     tierVWins: { tier: 5, goal: 20 },
-    nightmareCard: { rows: null as number | null },
+    areaRows: [8, 15] as readonly number[],
     starterRarity: 'common' as 'common' | 'rare' | 'epic' | 'legendary',
   },
 
@@ -493,6 +498,10 @@ export const BALANCE = {
         goldenFlag: { gold: 150 },
         diamondFlag: { prism: 6 },
         blackDiamondFlag: { prism: 8 },
+        // 59-injuries-slots-and-black-diamond.md, section 13.
+        // TODO(wyatt): Double Black Diamond [10], Nightmare Conqueror [12] prismatic.
+        doubleBlackDiamondFlag: { prism: 10 },
+        nightmareConquerorFlag: { prism: 12 },
         prismaticFlag: { prism: 10 },
       },
       /** TODO(wyatt): [0.3] s. */

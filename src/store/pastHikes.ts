@@ -17,9 +17,11 @@ import {
   type DifficultyId,
   type HikeLength,
 } from '../config/difficulty';
+import { AREAS } from '../content/areas';
 import { BIOME_IDS, biome } from '../content/biomes';
 import { hikerColor } from '../content/characters';
 import { isPlayerColorId, type PlayerColorId } from '../content/playerColors';
+import { areaFromRows } from '../content/unlocks';
 import { summitReached, type BiomeId, type GameState, type Hiker } from '../engine';
 import { customHardness, shownHardness } from '../engine/custom';
 import { runBiomes } from '../engine/run';
@@ -73,6 +75,12 @@ export interface PastHiker {
   /** They left the hike (LEFT THE HIKE under their portrait). */
   left?: true;
   /**
+   * On Black Diamond, the highest area they reached with the hike, 0 to 2
+   * (59-injuries-slots-and-black-diamond.md, section 12): for one who left,
+   * the area when they left. An older record: the hike's.
+   */
+  area?: number;
+  /**
    * The highest Skill Trail tier they reached on it (55-medium-fixes-caps-
    * and-the-shop.md, section 15.3: the card's medallion). Older records have none.
    */
@@ -95,6 +103,12 @@ export interface PastHike {
   biomes: BiomeId[];
   /** How many of them the party reached. */
   reached: number;
+  /**
+   * On Black Diamond, the highest area reached, 0 (The Ashes) to 2 (The
+   * Blaze) (59-injuries-slots-and-black-diamond.md, section 12). An older
+   * record works it out from rows climbed.
+   */
+  area?: number;
   day: number;
   /** Summit Reached, or Hike Abandoned. */
   summit: boolean;
@@ -227,6 +241,7 @@ export function pastHikeOf(
   const score = hikeScore(state);
   const blackDiamond =
     state.difficulty === 'blackDiamond' ? pastBlackDiamondOf(state, before) : null;
+  const area = blackDiamond ? hikeAreaOf(state) : undefined;
   const custom = state.custom
     ? {
         hardness: shownHardness(customHardness(state.custom)),
@@ -242,6 +257,7 @@ export function pastHikeOf(
     ...(fullLengthBonus(state) ? { fullLength: true as const } : {}),
     biomes: [...runBiomes(state)],
     reached: Math.min(runBiomes(state).length, state.sectionIndex + 1),
+    ...(area !== undefined ? { area } : {}),
     day: state.day,
     // Endless went on past the summit: it was reached (56, section 15.1).
     summit: summitReached(state),
@@ -260,7 +276,7 @@ export function pastHikeOf(
       partial: score.partial,
       ...(score.bonus ? { bonus: score.bonus } : {}),
     },
-    party: state.hikers.map(pastHikerOf),
+    party: state.hikers.map((h) => pastHikerOf(h, area)),
     ...(blackDiamond ? { blackDiamond } : {}),
     ...(newBlackDiamondTrail(state) ? { trail: 2 as const } : {}),
     ...(state.history?.length ? { history: structuredClone(state.history) } : {}),
@@ -272,8 +288,29 @@ export function pastHikeOf(
   };
 }
 
-/** A hiker as Past Hikes keeps them: enough for the title's sprites and their portrait. */
-export function pastHikerOf(h: Hiker): PastHiker {
+/** The last area (The Blaze). */
+const LAST_AREA = AREAS.length - 1;
+const clampArea = (n: number): number => Math.max(0, Math.min(LAST_AREA, Math.round(n)));
+
+/**
+ * A Black Diamond hike's highest area (59, section 12): the area reached
+ * (`state.stage`); a summit reached them all.
+ */
+export const hikeAreaOf = (state: GameState): number =>
+  summitReached(state) ? LAST_AREA : clampArea(state.stage ?? 0);
+
+/**
+ * A hiker as Past Hikes keeps them: enough for the title's sprites and their
+ * portrait. With the hike's `area` (Black Diamond), theirs: one who left
+ * counts only to where they left (`leftAtStage`, 59 section 12).
+ */
+export function pastHikerOf(h: Hiker, area?: number): PastHiker {
+  const own =
+    area === undefined
+      ? undefined
+      : h.status === 'abandoned' && h.leftAtStage !== undefined
+        ? Math.min(area, clampArea(h.leftAtStage))
+        : area;
   return {
     id: h.id,
     name: h.name,
@@ -282,6 +319,7 @@ export function pastHikerOf(h: Hiker): PastHiker {
     ...(h.colorId ? { colorId: h.colorId } : {}),
     ...(h.characterId ? { characterId: h.characterId } : {}),
     ...(h.status === 'abandoned' ? { left: true as const } : {}),
+    ...(own !== undefined ? { area: own } : {}),
     tier: tierReached(h),
   };
 }
@@ -337,8 +375,14 @@ function rowFrom(v: unknown, summit: boolean): PastHikeRow | null {
   };
 }
 
-function hikerFrom(v: unknown): PastHiker | null {
+/** A kept area, read leniently: a whole 0 to 2, else none. */
+const areaFrom = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) ? clampArea(v) : undefined;
+
+/** A kept hiker; `area`: the hike's (Black Diamond), theirs when the record has none. */
+function hikerFrom(v: unknown, area?: number): PastHiker | null {
   if (!isRecord(v) || typeof v.id !== 'string') return null;
+  const own = area === undefined ? undefined : Math.min(area, areaFrom(v.area) ?? area);
   return {
     id: v.id,
     name: str(v.name, v.id),
@@ -347,6 +391,7 @@ function hikerFrom(v: unknown): PastHiker | null {
     ...(isPlayerColorId(v.colorId) ? { colorId: v.colorId } : {}),
     ...(typeof v.characterId === 'string' ? { characterId: v.characterId } : {}),
     ...(v.left === true ? { left: true as const } : {}),
+    ...(own !== undefined ? { area: own } : {}),
     ...(typeof v.tier === 'number' && Number.isFinite(v.tier)
       ? { tier: Math.max(1, Math.min(4, Math.round(v.tier))) }
       : {}),
@@ -382,6 +427,13 @@ function hikeFrom(v: unknown): PastHike | null {
   const biomes = Array.isArray(v.biomes) ? v.biomes.filter(isBiome) : [];
   const level = readDifficulty(v.level ?? levelNamed(str(v.difficulty)));
   const blackDiamond = level === 'blackDiamond' ? blackDiamondFrom(v.blackDiamond) : null;
+  // Black Diamond's area (59, section 12): kept, or from rows climbed; a summit reached them all.
+  const area =
+    level !== 'blackDiamond'
+      ? undefined
+      : summit
+        ? LAST_AREA
+        : (areaFrom(v.area) ?? clampArea(areaFromRows(blackDiamond?.climbed ?? 0)));
   const custom = customFrom(v.custom);
   return {
     seed: v.seed,
@@ -393,6 +445,7 @@ function hikeFrom(v: unknown): PastHike | null {
     ...(v.fullLength === true ? { fullLength: true as const } : {}),
     biomes,
     reached: Math.max(0, Math.min(biomes.length, Math.round(num(v.reached, biomes.length)))),
+    ...(area !== undefined ? { area } : {}),
     day: Math.max(0, Math.round(num(v.day))),
     summit,
     peak: str(v.peak, 'The Summit'),
@@ -406,7 +459,9 @@ function hikeFrom(v: unknown): PastHike | null {
       partial: card.partial === true,
       ...(num(card.bonus) > 0 ? { bonus: num(card.bonus) } : {}),
     },
-    party: Array.isArray(v.party) ? v.party.map(hikerFrom).filter((h): h is PastHiker => !!h) : [],
+    party: Array.isArray(v.party)
+      ? v.party.map((p) => hikerFrom(p, area)).filter((h): h is PastHiker => !!h)
+      : [],
     ...(blackDiamond ? { blackDiamond } : {}),
     ...historyField(v.history),
     ...(v.older === true ? { older: true as const } : {}),

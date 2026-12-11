@@ -186,6 +186,19 @@
   font: 400 24px/1.1 var(--font-slab);
 }
 
+/*
+ * The Nightmare card's steps (59, section 12): under its price, the next
+ * ones (REACH THE BLAZE: 10 · SUMMIT: FREE); under a given one, FREE: …
+ * Small pixel words, wrapped to the card's width.
+ */
+.step {
+  max-width: calc(300px * var(--cs, 0.68));
+  color: #8e1626;
+  font: 700 10px/1.45 var(--font-lcd);
+  letter-spacing: 0.14em;
+  text-align: center;
+}
+
 .under {
   max-width: 880px;
   margin: 4px 0 0;

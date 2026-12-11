@@ -718,6 +718,12 @@ export interface Hiker {
    * camp step where no active hiker shares their tile.
    */
   countdown?: number;
+  /**
+   * The area reached (`state.stage`, 0 to 2) when they left the hike
+   * (59-injuries-slots-and-black-diamond.md, section 12): their Nightmare
+   * card counts only to there. Kept on hikes with areas.
+   */
+  leftAtStage?: number;
   /** The passed-out hiker this hiker is carrying: they travel along on every move. */
   carrying?: HikerId;
   /** Items used for an effect that lasts a while (a Shovel this phase, Bear Spray for nights). */

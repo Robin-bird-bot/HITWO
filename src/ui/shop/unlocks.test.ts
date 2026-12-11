@@ -4,7 +4,9 @@
  * and their progress, then their price and NEW; bought things stay owned; the
  * notice's words; the Nightmare card (fire in its window, not the watercolor;
  * the fire runs only while it's on screen, one card at a time), its red
- * portrait, the new flags' motion and the TrailMates' looks.
+ * portrait, the new flags' motion and the TrailMates' looks. And
+ * 59-injuries-slots-and-black-diamond.md, sections 12 and 13: the Nightmare
+ * card's steps in Card Art and the Black Diamond flags' words and looks.
  */
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -83,7 +85,9 @@ describe('58 §13: the words', () => {
     expect(SHOP_UNLOCK_HOW).toEqual({
       goldenFlag: 'A P on Medium or harder',
       diamondFlag: 'A P on Hard or harder',
-      blackDiamondFlag: 'Summit Black Diamond',
+      blackDiamondFlag: 'A hiker reaches The Embers on Black Diamond.',
+      doubleBlackDiamondFlag: 'A hiker reaches The Blaze on Black Diamond.',
+      nightmareConquerorFlag: 'Summit Black Diamond.',
       prismaticFlag: 'Unlock every hiker',
       prismaticDevice: 'See every minigame',
       goldenDevice: 'Summit Medium or harder without failing a minigame',
@@ -110,6 +114,22 @@ describe('58 §13: the words', () => {
     );
     expect(unlockNotice(cardUnlockId('nightmare', 'finn'), 'blackDiamond')).toBe(
       'Unlocked in the shop: Finn’s Nightmare card. You earned it: a Black Diamond summit with Finn.',
+    );
+    // By its step (59 §12), and the Black Diamond flags by area (59 §13).
+    expect(unlockNotice(cardUnlockId('nightmare', 'finn'), 'blackDiamond', 'embers')).toBe(
+      'Unlocked in the shop: Finn’s Nightmare card. You earned it: reaching The Embers on Black Diamond with Finn.',
+    );
+    expect(unlockNotice(cardUnlockId('nightmare', 'finn'), 'blackDiamond', 'blaze')).toContain(
+      'reaching The Blaze on Black Diamond with Finn',
+    );
+    expect(unlockNotice('blackDiamondFlag', 'blackDiamond')).toBe(
+      'Unlocked in the shop: the Black Diamond flag. You earned it: a hiker reaching The Embers on Black Diamond.',
+    );
+    expect(unlockNotice('doubleBlackDiamondFlag', 'blackDiamond')).toBe(
+      'Unlocked in the shop: the Double Black Diamond flag. You earned it: a hiker reaching The Blaze on Black Diamond.',
+    );
+    expect(unlockNotice('nightmareConquerorFlag', 'blackDiamond')).toBe(
+      'Unlocked in the shop: the Nightmare Conqueror flag. You earned it: a Black Diamond summit.',
     );
   });
 });
@@ -144,15 +164,60 @@ describe('58 §16: the flags in the shop', () => {
     expect(cardOf(html, 'flag:goldenFlag')).not.toContain(LOCKED);
   });
 
-  it('Golden, Diamond and Prismatic move; Black Diamond is still', () => {
+  it('Golden, Diamond, Prismatic and Nightmare Conqueror move; the Black Diamonds are still', () => {
     const colors = flagColors(null, '#E2683C');
-    for (const id of ['goldenFlag', 'diamondFlag', 'prismaticFlag'] as const) {
+    for (const id of [
+      'goldenFlag',
+      'diamondFlag',
+      'prismaticFlag',
+      'nightmareConquerorFlag',
+    ] as const) {
       expect(flagMoves(id, colors)).toBe(true);
       expect(clothAt(id, colors, 0.2)).not.toEqual(clothAt(id, colors, 1.7));
     }
     expect(flagMoves('blackDiamondFlag', colors)).toBe(false);
+    expect(flagMoves('doubleBlackDiamondFlag', colors)).toBe(false);
     expect(FLAG_BY_ID.goldenFlag.unlock).toBe('goldenFlag');
     expect(clothOf('blackDiamondFlag', colors)).toHaveLength(8);
+  });
+
+  it('59 §13: the two new flags, their prices, and their locks', () => {
+    expect(FLAG_BY_ID.doubleBlackDiamondFlag).toMatchObject({
+      name: 'Double Black Diamond',
+      unlock: 'doubleBlackDiamondFlag',
+    });
+    expect(FLAG_BY_ID.nightmareConquerorFlag).toMatchObject({
+      name: 'Nightmare Conqueror',
+      unlock: 'nightmareConquerorFlag',
+      anim: 'nightmareFlag',
+    });
+    // Two diamonds, side by side; the Conqueror's still look: black, a white peak, fire below.
+    const colors = flagColors(null, '#E2683C');
+    const two = clothOf('doubleBlackDiamondFlag', colors);
+    expect(two[4]).toEqual([...'KKKKKWWKKKKK'].map((c) => (c === 'K' ? '#1d1a22' : '#fff6e4')));
+    const still = clothOf('nightmareConquerorFlag', colors);
+    expect(still[0]?.every((c) => c === '#1d1a22')).toBe(true);
+    expect(still[1]?.[5]).toBe('#fff6e4');
+    expect(still[7]?.[0]).toBe('#8E1626');
+    // Moving: fire along the bottom.
+    expect(clothAt('nightmareConquerorFlag', colors, 0.5)[7]).not.toEqual(still[7]);
+    const flags = BALANCE.cosmetics.flags.price as Record<string, unknown>;
+    expect(flags.doubleBlackDiamondFlag).toEqual({ prism: 10 });
+    expect(flags.nightmareConquerorFlag).toEqual({ prism: 12 });
+    const html = shop(newPass(), createElement(FlagsCategory));
+    expect(cardOf(html, 'flag:blackDiamondFlag')).toContain(
+      'A hiker reaches The Embers on Black Diamond.',
+    );
+    expect(cardOf(html, 'flag:doubleBlackDiamondFlag')).toContain(LOCKED);
+    expect(cardOf(html, 'flag:doubleBlackDiamondFlag')).toContain(
+      'A hiker reaches The Blaze on Black Diamond.',
+    );
+    expect(cardOf(html, 'flag:nightmareConquerorFlag')).toContain('Summit Black Diamond.');
+    const earnedHtml = shop(
+      newPass(earned(['nightmareConquerorFlag'], true)),
+      createElement(FlagsCategory),
+    );
+    expect(cardOf(earnedHtml, 'flag:nightmareConquerorFlag')).toContain('>12<');
   });
 });
 
@@ -207,19 +272,56 @@ describe('58 §14: the Card Art tab', () => {
     expect(versionOf(html, 'gold')).toContain('A P with Finn in the party');
     expect(versionOf(html, 'prism')).toContain('All 3 of Finn’s repeats');
     expect(versionOf(html, 'prism')).toContain('REPEATS 2 OF 3');
-    expect(versionOf(html, 'nightmare')).toContain('Summit Black Diamond with Finn in the party');
+    expect(versionOf(html, 'nightmare')).toContain('REACH THE EMBERS WITH FINN');
     expect(html).toContain(DONT_COUNT);
   });
 
-  it('earned: the price (Nightmare 12 prismatic caps) and NEW, on the face too', () => {
+  it('59 §12: earned at The Embers: 20 and the next steps, NEW, on the face too', () => {
     const id = cardUnlockId('nightmare', 'finn');
-    expect(BALANCE.cardArt.price.nightmare).toEqual({ prism: 12 });
-    const html = shop(newPass(earned([id], true)), createElement(CardArtPane));
+    expect(BALANCE.cardArt.nightmarePrice).toEqual({ embers: { prism: 20 }, blaze: { prism: 10 } });
+    const html = shop(
+      newPass({ ...earned([id], true), nightmareSteps: { finn: 'embers' } }),
+      createElement(CardArtPane),
+    );
     const nm = versionOf(html, 'nightmare');
     expect(nm).toContain('data-state="buy"');
-    expect(nm).toContain('>12<');
+    expect(nm).toContain('>20<');
+    expect(nm).toContain('REACH THE BLAZE: 10 · SUMMIT: FREE');
     expect(nm).toContain(`>${NEW_TAG}<`);
     expect(html).toMatch(/data-art-hiker="finn"[^>]*>(?:(?!<\/button>).)*>NEW</s);
+  });
+
+  it('59 §12: earned at The Blaze: 10, and SUMMIT WITH FINN: FREE', () => {
+    const id = cardUnlockId('nightmare', 'finn');
+    const html = shop(
+      newPass({ ...earned([id]), nightmareSteps: { finn: 'blaze' } }),
+      createElement(CardArtPane),
+    );
+    const nm = versionOf(html, 'nightmare');
+    expect(nm).toContain('>10<');
+    expect(nm).not.toContain('>20<');
+    expect(nm).toContain('SUMMIT WITH FINN: FREE');
+    expect(nm).not.toContain('REACH THE BLAZE');
+  });
+
+  it('59 §12: given by a summit: owned, FREE: FINN SUMMITED BLACK DIAMOND, and NEW', () => {
+    const id = cardUnlockId('nightmare', 'finn');
+    const pass = ownArt(
+      newPass({ ...earned([id], true), nightmareSteps: { finn: 'summit' } }),
+      'finn',
+      'nightmare',
+      NOW,
+    );
+    const html = shop(pass, createElement(CardArtPane));
+    const nm = versionOf(html, 'nightmare');
+    expect(nm).not.toContain('data-state="buy"');
+    expect(nm).toContain('FREE: FINN SUMMITED BLACK DIAMOND');
+    expect(nm).toContain(`>${NEW_TAG}<`);
+    expect(nm).not.toContain('SUMMIT WITH FINN');
+    expect(html).toMatch(/data-art-hiker="finn"[^>]*>(?:(?!<\/button>).)*>NEW</s);
+    // Bought before steps (no step kept): no FREE line.
+    const bought = ownArt(newPass(earned([id])), 'finn', 'nightmare', NOW);
+    expect(versionOf(shop(bought, createElement(CardArtPane)), 'nightmare')).not.toContain('FREE:');
   });
 
   it('anything already bought stays owned', () => {

@@ -4,7 +4,10 @@
  * (docs/mockups/dec7c/tools/zzMock.tsx), and eighteen more after Rainbow
  * (56-custom-black-diamond-and-shop.md, section 20; new-flags.ts.txt), three
  * of them animated, and four you unlock (58-hikers-unlocks-and-crafters.md,
- * section 16; unlock-flags.ts.txt), three of them animated. The leader
+ * section 16; unlock-flags.ts.txt), three of them animated, and two more
+ * from Black Diamond (59-injuries-slots-and-black-diamond.md, section 13;
+ * dec10-colors-and-flags.ts.txt): the Double Black Diamond and the animated
+ * Nightmare Conqueror. The leader
  * plants the equipped one at the summit, and the group on every tile where
  * they beat a challenge (18.2). Prices are in `BALANCE.cosmetics.flags.price`.
  *
@@ -46,6 +49,8 @@ export type FlagId =
   | 'goldenFlag'
   | 'diamondFlag'
   | 'blackDiamondFlag'
+  | 'doubleBlackDiamondFlag'
+  | 'nightmareConquerorFlag'
   | 'prismaticFlag';
 
 /**
@@ -54,7 +59,8 @@ export type FlagId =
  * and on beaten tiles (and in the shop). Its `px` is its still look, under
  * reduced motion.
  */
-export type FlagAnim = 'fiery' | 'tieDye' | 'icy' | 'goldFlag' | 'diamondFlag' | 'prismFlag';
+export type FlagAnim =
+  'fiery' | 'tieDye' | 'icy' | 'goldFlag' | 'diamondFlag' | 'prismFlag' | 'nightmareFlag';
 
 export interface FlagDef {
   id: FlagId;
@@ -558,6 +564,39 @@ export const FLAGS: readonly FlagDef[] = [
       'WWWWKKKKWWWW',
       'WWWWWKKWWWWW',
       'WWWWWWWWWWWW',
+    ],
+  },
+  // Two more from Black Diamond (59-injuries-slots-and-black-diamond.md, section 13).
+  {
+    id: 'doubleBlackDiamondFlag',
+    name: 'Double Black Diamond',
+    unlock: 'doubleBlackDiamondFlag',
+    px: [
+      'WWWWWWWWWWWW',
+      'WWWWWWWWWWWW',
+      'WWKWWWWWWKWW',
+      'WKKKWWWWKKKW',
+      'KKKKKWWKKKKK',
+      'WKKKWWWWKKKW',
+      'WWKWWWWWWKWW',
+      'WWWWWWWWWWWW',
+    ],
+  },
+  {
+    id: 'nightmareConquerorFlag',
+    name: 'Nightmare Conqueror',
+    unlock: 'nightmareConquerorFlag',
+    anim: 'nightmareFlag',
+    // The still look: a black cloth, a white peak with a red inside, fire along the bottom.
+    px: [
+      'KKKKKKKKKKKK',
+      'KKKKKWKKKKKK',
+      'KKKKWaWKKKKK',
+      'KKKWaaaWKKKK',
+      'KKWaaaaaWKKK',
+      'KWaaaaaaaWKK',
+      'auttauttautt',
+      'ccaacccaacca',
     ],
   },
   {

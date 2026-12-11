@@ -141,7 +141,7 @@ export function summitViewOf(
     difficulty: difficultyOf(state).name,
     ...(fullLengthBonus(state) ? { fullLength: true } : {}),
     day,
-    party: state.hikers.map(pastHikerOf),
+    party: state.hikers.map((h) => pastHikerOf(h)),
     ...(bd ? { blackDiamond: { ...bd, labels: biomeLabels(runBiomes(state)) } } : {}),
   };
 }

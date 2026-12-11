@@ -21,7 +21,13 @@ import { DEFAULT_PLAYER_COLORS, type PlayerColorId } from '../content/playerColo
 import { openHikerIds } from '../content/hikerLocks';
 import { isPackId, RETIRED_CHOICE_PACKS, type PackId } from '../content/packs';
 import { ROSTER } from '../content/roster';
-import { isUnlockId, type CardFoil, type UnlockId } from '../content/unlocks';
+import {
+  isNightmareStep,
+  isUnlockId,
+  type CardFoil,
+  type NightmareStep,
+  type UnlockId,
+} from '../content/unlocks';
 import {
   deserialize,
   isHikeOver,
@@ -261,9 +267,10 @@ export type PassNotice =
   | { kind: 'choicePacks'; gold: number }
   /**
    * Something the pass unlocked in the shop (58, section 13), and the level
-   * that did it where one did. The menu shows these too.
+   * that did it where one did; a Nightmare card's step (59, section 12). The
+   * menu shows these too.
    */
-  | { kind: 'unlock'; id: UnlockId; level?: DifficultyId };
+  | { kind: 'unlock'; id: UnlockId; level?: DifficultyId; step?: NightmareStep };
 
 /**
  * A pack's cards, drawn when it's ripped and kept on it until a hiker is
@@ -348,6 +355,13 @@ export interface TrailPass {
   unlocks: UnlockId[];
   /** Of those, the ones not looked at in the shop yet: their `NEW` tag. */
   unlocksNew: UnlockId[];
+  /**
+   * Each hiker's Nightmare card step (59-injuries-slots-and-black-diamond.md,
+   * section 12), by roster id: the furthest a Black Diamond hike with them
+   * went (The Embers, The Blaze, the summit), kept once earned. It sets the
+   * card's price; the summit gives it.
+   */
+  nightmareSteps: Record<string, NightmareStep>;
   unopened: UnopenedPack[];
   /** Each hiker's repeats from packs, 0 to 3 (55, section 13.4). */
   repeats: Record<string, number>;
@@ -738,6 +752,7 @@ const freshShop = (): Pick<
   | 'packsOpened'
   | 'unlocks'
   | 'unlocksNew'
+  | 'nightmareSteps'
 > => ({
   capsEarned: { gold: 0, prism: 0 },
   keys: { gold: 0, prism: 0 },
@@ -749,6 +764,7 @@ const freshShop = (): Pick<
   packsOpened: 0,
   unlocks: [],
   unlocksNew: [],
+  nightmareSteps: {},
 });
 
 const isWhole = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
@@ -772,6 +788,7 @@ function readNotices(v: unknown): PassNotice[] {
                   (DIFFICULTY_IDS as readonly string[]).includes(n.level)
                     ? { level: n.level as DifficultyId }
                     : {}),
+                  ...(isNightmareStep(n.step) ? { step: n.step } : {}),
                 },
               ]
             : [],
@@ -931,10 +948,24 @@ function readPass(v: unknown, from: number): TrailPass | null {
   };
 }
 
-/** The unlocks kept, and which are still NEW (only ones kept). */
-function readUnlockLists(v: Record<string, unknown>): Pick<TrailPass, 'unlocks' | 'unlocksNew'> {
+/**
+ * The unlocks kept, which are still NEW (only ones kept), and the Nightmare
+ * cards' steps (59, section 12). A pass from before steps has none: its kept
+ * Nightmare cards came from summits, and `earnUnlocks` gives them as it loads.
+ */
+function readUnlockLists(
+  v: Record<string, unknown>,
+): Pick<TrailPass, 'unlocks' | 'unlocksNew' | 'nightmareSteps'> {
   const unlocks = readUnlocks(v.unlocks);
-  return { unlocks, unlocksNew: readUnlocks(v.unlocksNew).filter((id) => unlocks.includes(id)) };
+  const steps = isRecord(v.nightmareSteps) ? v.nightmareSteps : {};
+  const nightmareSteps: Record<string, NightmareStep> = {};
+  for (const [id, step] of Object.entries(steps))
+    if (isNightmareStep(step)) nightmareSteps[id] = step;
+  return {
+    unlocks,
+    unlocksNew: readUnlocks(v.unlocksNew).filter((id) => unlocks.includes(id)),
+    nightmareSteps,
+  };
 }
 
 export interface PassesRead {
