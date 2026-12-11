@@ -58,17 +58,18 @@ const text: SkinText = {
   help: {
     items: (
       <>
-        <b>Press SCAN</b> (or pull the antenna) to spin. <b>Drag an item onto a hiker</b>, or click
-        it and then the hiker, to pack it: its screen goes offline. A rescan spins{' '}
-        <b>every screen still on</b>, so anything you leave is gone. Each rescan uses a battery
-        cell.
+        <b>Press SCAN</b> (or pull the antenna) to spin. <b>Drag an item onto a hiker</b>, click it
+        and then the hiker, or click a hiker and then the item, to pack it: its screen goes offline
+        until the next scan. A rescan spins <b>every screen still on</b>, so anything you leave is
+        gone. Each rescan uses a battery cell. There are always at least as many screens on as items
+        still to pack.
       </>
     ),
     resources: (
       <>
-        <b>Each hiker takes {P.bundlesEach} bundles.</b> A bundle holds 1 to 3 random resources
-        (rarely 5). Hover one to see what’s inside. Bundles open into resources when the hike
-        starts.
+        <b>Each hiker takes {P.bundlesEach} bundles.</b> Click a bundle to take it for the hiker
+        whose turn it is. A bundle holds 1 to 3 random resources (rarely 5). Hover one to see what’s
+        inside. Bundles open into resources when the hike starts.
       </>
     ),
     done: (

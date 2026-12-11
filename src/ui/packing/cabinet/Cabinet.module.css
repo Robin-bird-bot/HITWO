@@ -181,7 +181,8 @@
   color: #3a2410;
   font-size: 14px;
 }
-.chip img {
+.chip img,
+.chip .thumb {
   width: 30px;
   height: 30px;
   object-fit: contain;
@@ -675,6 +676,11 @@
   text-align: center;
 }
 
+/* A cell of the thumbnails sheet (59, section 7), sized like the picture it stands for. */
+.thumb {
+  display: inline-block;
+}
+
 /* symbols: plaques in the item type's colors */
 .sym {
   position: relative;
@@ -689,7 +695,8 @@
     inset 0 -5px 0 rgba(0, 0, 0, 0.18),
     0 3px 0 rgba(40, 20, 10, 0.5);
 }
-.sym img {
+.sym img,
+.sym .thumb {
   width: 82px;
   height: 82px;
   object-fit: contain;
@@ -1137,7 +1144,8 @@
   place-items: center;
   position: relative;
 }
-.slot img {
+.slot img,
+.slot .thumb {
   width: 40px;
   height: 40px;
   object-fit: contain;
@@ -1163,6 +1171,7 @@
   opacity: 0.25;
 }
 .slotPop img,
+.slotPop .thumb,
 .slotPop .sk {
   animation: plop 0.45s cubic-bezier(0.3, 1.8, 0.5, 1);
 }
@@ -1239,6 +1248,15 @@
   transform: translateY(-8px) scale(1.03);
   border-color: #fff2b0;
   box-shadow: 0 0 22px 4px rgba(255, 214, 110, 0.6);
+}
+/* The hiker picked first (59, section 8): a gold ring until an item goes to them. */
+.hk.hkPicked {
+  border-color: #e9b44c;
+  transform: translateY(-6px);
+  box-shadow:
+    0 0 0 3px #e9b44c,
+    0 0 22px 4px rgba(233, 180, 76, 0.55);
+  cursor: pointer;
 }
 .hk.hkDim {
   opacity: 0.45;

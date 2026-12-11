@@ -5,6 +5,10 @@
  * contrast stretched, mapped to 4 greens (G1, G3, G5, G7) with a G0
  * outline, and drawn at 2× with crisp pixels in CSS. Made once per picture
  * in a canvas and kept.
+ *
+ * The packing machine draws findable items from a sheet made with this same
+ * code ahead of time (`sheets.ts`, 59-injuries-slots-and-black-diamond.md,
+ * section 7); this is the fallback for anything not on it.
  */
 import { useEffect, useState } from 'react';
 import { LCD_GREENS } from '../../minigames/palette';
@@ -29,7 +33,7 @@ function percentile(sorted: readonly number[], share: number): number {
 }
 
 /** Draws the picture smaller in halving steps, so a big painting shrinks smoothly. */
-function shrink(img: HTMLImageElement, w: number, h: number): CanvasImageSource {
+export function shrink(img: HTMLImageElement, w: number, h: number): CanvasImageSource {
   let src: CanvasImageSource = img;
   let sw = img.naturalWidth;
   let sh = img.naturalHeight;
@@ -50,11 +54,19 @@ function shrink(img: HTMLImageElement, w: number, h: number): CanvasImageSource 
 
 /** The greens version of a loaded picture, as a data URL. */
 export function greenify(img: HTMLImageElement, px = GREEN_PX): string {
+  return greenCanvas(img, px)?.toDataURL() ?? '';
+}
+
+/**
+ * The greens version of a loaded picture on a canvas of its own (null when
+ * it can't be drawn). The greens sheet (#debug-green-sheet) packs these.
+ */
+export function greenCanvas(img: HTMLImageElement, px = GREEN_PX): HTMLCanvasElement | null {
   const canvas = document.createElement('canvas');
   canvas.width = px;
   canvas.height = px;
   const g = canvas.getContext('2d', { willReadFrequently: true });
-  if (!g || !img.naturalWidth || !img.naturalHeight) return '';
+  if (!g || !img.naturalWidth || !img.naturalHeight) return null;
   const fit = Math.min((px - 4) / img.naturalWidth, (px - 4) / img.naturalHeight, 1);
   const w = Math.max(1, Math.round(img.naturalWidth * fit));
   const h = Math.max(1, Math.round(img.naturalHeight * fit));
@@ -98,7 +110,25 @@ export function greenify(img: HTMLImageElement, px = GREEN_PX): string {
     else d[i * 4 + 3] = 0;
   }
   g.putImageData(data, 0, 0);
-  return canvas.toDataURL();
+  return canvas;
+}
+
+/**
+ * A loaded picture in full color, fit into a `px` square with the same
+ * halving shrink (the cabinet's thumbnails sheet, 59 section 7).
+ */
+export function thumbCanvas(img: HTMLImageElement, px: number): HTMLCanvasElement | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = px;
+  canvas.height = px;
+  const g = canvas.getContext('2d');
+  if (!g || !img.naturalWidth || !img.naturalHeight) return null;
+  const fit = Math.min(px / img.naturalWidth, px / img.naturalHeight, 1);
+  const w = Math.max(1, Math.round(img.naturalWidth * fit));
+  const h = Math.max(1, Math.round(img.naturalHeight * fit));
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(shrink(img, w, h), Math.floor((px - w) / 2), Math.floor((px - h) / 2), w, h);
+  return canvas;
 }
 
 const made = new Map<string, Promise<string>>();

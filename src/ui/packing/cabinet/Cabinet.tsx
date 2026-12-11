@@ -5,6 +5,7 @@
  * acorn-cap tray of respins, a brass plate and a hiking pole for a lever.
  */
 import {
+  memo,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -21,6 +22,7 @@ import { Icon } from '../../icons/Icon';
 import { TYPE_ICON } from '../../items/itemLook';
 import type { Kit, ReelView, SkinFx, SkinProps, StampView } from '../machine';
 import { ReelStrip } from '../parts';
+import { sheetCell } from '../sheets';
 import { wait } from '../useDirector';
 import { owedWords, TIER_SUFFIX, TYPE_LABEL } from '../words';
 import { CAB_TYPE, LEAVES } from './colors';
@@ -43,16 +45,30 @@ const OVERSHOOT = [26, 9] as const;
 const MOUTH = { x: 680 + 46 + 100 * 1.35, y: -16 + 115 + 40 * 1.35 };
 const SPARKS = ['#fff2b0', '#e8c55a', '#ffffff'];
 
+/**
+ * An item's picture: its cell on the thumbnails sheet (59, section 7), or the
+ * painting when it isn't on the sheet. Nothing when it has no art.
+ */
+export function ThumbArt({ itemId }: { itemId: string }) {
+  const def = ITEMS[itemId];
+  const cell = sheetCell('thumb', itemId);
+  if (cell) return <span className={styles.thumb} style={cell} />;
+  return def?.art ? <img src={ASSETS.itemArt(def.art)} alt="" draggable={false} /> : null;
+}
+
 /** An item's art, or its type's icon when it has no art yet. */
 export function ItemArt({ itemId }: { itemId: string }) {
   const def = ITEMS[itemId];
-  const src = def?.art ? ASSETS.itemArt(def.art) : undefined;
-  if (src) return <img src={src} alt="" />;
+  if (def?.art) return <ThumbArt itemId={itemId} />;
   return def ? <Icon name={TYPE_ICON[def.type]} size={26} color="#e4c9a0" /> : null;
 }
 
-/** A reel's symbol: the item on a plaque in its type's colors, or a bundle's resource icons. */
-export function CabinetSymbol({ value }: { value: ReelSymbol }) {
+/**
+ * A reel's symbol: the item on a plaque in its type's colors, or a bundle's resource icons.
+ * Kept between renders: a spinning strip re-renders at every stop, its symbols never
+ * change (59, section 7).
+ */
+export const CabinetSymbol = memo(function CabinetSymbol({ value }: { value: ReelSymbol }) {
   if (value.kind === 'bundle') {
     const parts = bundleParts(value);
     const n = parts.length;
@@ -82,10 +98,10 @@ export function CabinetSymbol({ value }: { value: ReelSymbol }) {
       className={join(styles.sym, value.tier === 2 && styles.t2, value.tier === 3 && styles.t3)}
       style={{ '--c1': light, '--c2': mid } as CSSProperties}
     >
-      {def?.art && <img src={ASSETS.itemArt(def.art)} alt="" draggable={false} />}
+      {def?.art && <ThumbArt itemId={value.itemId} />}
     </div>
   );
-}
+});
 
 /** The sign's marquee bulbs, chasing slowly, and fast after a win. */
 function Bulbs({ fast }: { fast: boolean }) {
@@ -283,6 +299,7 @@ export function CabinetMachine({
   state,
   view,
   selected,
+  plate,
   leverOff,
   onPull,
   reel,
@@ -646,7 +663,7 @@ export function CabinetMachine({
   });
 
   const G = geom(view.reels.length);
-  const words = owedWords(state);
+  const words = owedWords(state, plate, 'REEL');
   const need = owed(state) && state.step !== 'done';
   const sockets = Math.max(state.step === 'items' ? P.itemRespins : P.bundleRespins, view.respins);
   const locked = view.reels.some((r) => r.lit && r.locked);

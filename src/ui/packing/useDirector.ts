@@ -204,23 +204,33 @@ export class PackingDirector {
     this.render();
   }
 
-  /** Lights every reel, one after another (or all at once), empty. */
+  /**
+   * Lights the reels the rules have lit, one after another (or all at once),
+   * empty: every reel at the start of a step or turn; Second Wind's only as
+   * many as items are still owed (59, section 9).
+   */
   private async lightUp(): Promise<void> {
     const f = this.fx();
     if (!f) return;
     for (const [i, r] of this.view.reels.entries()) {
-      r.lit = true;
-      r.locked = false;
-      r.takenBy = null;
-      r.quiet = false;
-      r.shown = null;
-      r.above = null;
-      r.below = null;
-      r.onId = this.id();
-      f.reelOn(i);
-      this.render();
+      if (!this.state.reels[i]?.lit) continue;
+      this.lightReel(r, i, f);
       if (f.lightGapMs) await wait(f.lightGapMs);
     }
+  }
+
+  /** One reel comes on, empty: its shutter lifts. */
+  private lightReel(r: ReelView, i: number, f: SkinFx): void {
+    r.lit = true;
+    r.locked = false;
+    r.takenBy = null;
+    r.quiet = false;
+    r.shown = null;
+    r.above = null;
+    r.below = null;
+    r.onId = this.id();
+    f.reelOn(i);
+    this.render();
   }
 
   /** Pays the row a spin made: the glow, the stamp, the upgrades, the respin. */
@@ -298,6 +308,13 @@ export class PackingDirector {
       await f.spendRespin(v.respins);
     }
     for (const r of v.reels) r.locked = false;
+    // Dark reels come back first, until as many are lit as items owed (59, section 9).
+    const relit = next.last?.relit ?? [];
+    for (const i of relit) {
+      const rv = v.reels[i];
+      if (rv) this.lightReel(rv, i, f);
+    }
+    if (relit.length) await wait(BALANCE.packing.claim.relightMs);
     f.spinStart();
     const ticks = setInterval(() => f.sounds.tick(), f.tickMs);
     const landed = next.last?.landed ?? [];

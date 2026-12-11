@@ -221,6 +221,7 @@ export function PartyRow({
   view,
   glowing,
   over,
+  picked,
   onHiker,
   onSlotEnter,
   onSlotLeave,
@@ -231,6 +232,8 @@ export function PartyRow({
   /** Hikers who can take what's dragged or picked. */
   glowing: readonly number[];
   over: number | null;
+  /** The hiker picked first, waiting for an item: a gold ring (59, section 8). */
+  picked: number | null;
   onHiker(hiker: number): void;
   onSlotEnter(el: HTMLElement, itemId: string): void;
   onSlotLeave(): void;
@@ -260,6 +263,7 @@ export function PartyRow({
               cx.hk,
               glowing.includes(i) && cx.hkCan,
               over === i && cx.hkOver,
+              picked === i && cx.hkPicked,
               resourceStep && (i === state.turn ? cx.hkTurn : cx.hkDim),
               bounce > 0 && cx.hkBounce,
             )}

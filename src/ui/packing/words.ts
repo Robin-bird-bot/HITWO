@@ -30,21 +30,46 @@ export function picksLine(n: number, kit?: KitPicks): string {
   return `${sum} = ${total} ITEMS`;
 }
 
-/** The plate's words: what's still owed. */
-export function owedWords(state: PackingState): { big: string; small: string } {
+/**
+ * What the plate says about clicking (59-injuries-slots-and-black-diamond.md,
+ * section 8): the hiker picked first, and a hiker whose bag is full (by seat).
+ */
+export interface PlateNote {
+  picked: number | null;
+  full: number | null;
+}
+
+/** What a look calls its reels on the plate: TrailMate's screens, the cabinet's reels. */
+export type ReelWord = 'SCREEN' | 'REEL';
+
+/** The plate's words: what's still owed, and what a click does now. */
+export function owedWords(
+  state: PackingState,
+  note: PlateNote = { picked: null, full: null },
+  reelWord: ReelWord = 'SCREEN',
+): { big: string; small: string } {
   const n = state.seats.length;
+  const name = (i: number | null) => (i === null ? '' : (state.seats[i]?.name.toUpperCase() ?? ''));
   if (state.step === 'items') {
+    const full = name(note.full);
+    const picked = name(note.picked);
     return {
       big: state.picksLeft > 0 ? `TAKE ${state.picksLeft} MORE` : 'ALL PACKED',
-      small: picksLine(n, state.kit),
+      small:
+        state.picksLeft > 0 && full
+          ? `${full}'S BAG IS FULL`
+          : state.picksLeft > 0 && picked
+            ? `PICK AN ITEM FOR ${picked}`
+            : picksLine(n, state.kit),
     };
   }
   if (state.step === 'resources') {
     const all = state.packs.every((p) => p.bundles.length >= P.bundlesEach);
     const left = P.bundlesEach - (state.packs[state.turn]?.bundles.length ?? 0);
+    const who = name(state.turn);
     return {
       big: all ? 'ALL SET' : `TAKE ${Math.max(0, left)} MORE`,
-      small: `${state.seats[state.turn]?.name.toUpperCase() ?? ''} · BUNDLES GO HERE`,
+      small: all ? `${who} · BUNDLES GO HERE` : `TAP A ${reelWord} TO TAKE IT FOR ${who}`,
     };
   }
   return { big: 'READY', small: 'HAPPY TRAILS' };

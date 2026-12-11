@@ -5,6 +5,13 @@
  */
 const BASE = import.meta.env.BASE_URL;
 
+/**
+ * Item art with its own version for the greens, by `art` name: the files in
+ * public/assets/items/pixel/ (59, section 15). Kept by hand, so nothing is
+ * looked up at run time; a test checks it matches the folder.
+ */
+export const PIXEL_ART: readonly string[] = ['fire-flower'];
+
 export function asset(path: string): string {
   return `${BASE}assets/${path}`;
 }
@@ -108,6 +115,13 @@ export const ASSETS = {
   },
   /** Item art (Nov 7), 384 px copies of assets/items, by the item's `art` name. */
   itemArt: (art: string) => asset(`items/${art}.png`),
+  /**
+   * The art the greens are made from (59-injuries-slots-and-black-diamond.md,
+   * section 15): its pixel version in items/pixel/ when it has one (`PIXEL_ART`),
+   * else the painting. The full-color card art keeps the painting.
+   */
+  itemPixelSource: (art: string) =>
+    asset(PIXEL_ART.includes(art) ? `items/pixel/${art}.png` : `items/${art}.png`),
   /**
    * The same art cropped to its drawing with a small margin (44-phase-12g.md,
    * section 9.1; tools/art/trim_icons.py), so a fixed box shows every item at
