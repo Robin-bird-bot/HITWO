@@ -6,6 +6,9 @@
  * counts in first, as in play (59, section 4); `&countin=3` (or 2, 1, go)
  * stays on that step, for stills. In Phone mode (`?device=phone`) it plays
  * on the phone layer, with its strips (60-phone-controls.md, section 5).
+ * `&popup=1`: its challenge pop-up first, on the stage, as the Gallery opens
+ * it (PLAY, Prepare with made-up packs; the phone's sheet in Phone mode), for
+ * stills of the pop-up and of PLAY (63-phone-patch.md, sections 6 and 8).
  */
 import { useState } from 'react';
 import { defaultSettings, MINIGAME_BY_ID } from '../../minigames/catalog';
@@ -19,6 +22,9 @@ import { PUZZLES } from '../minigames/runners';
 import { TEST_HIKERS } from '../minigames/testingSettings';
 import { useIsPhone } from '../app/device';
 import { PhoneGameLayer } from '../minigames/phone';
+import { MinigameFlow } from '../minigames/MinigameFlow';
+import { challengeFor, testHikers } from '../minigames/testPlay';
+import { Stage } from '../stage/Stage';
 
 /** `&countin=3`, `2`, `1` or `go`: the step to stay on. */
 const HOLD: Readonly<Record<string, number>> = { '3': 0, '2': 1, '1': 2, go: 3 };
@@ -43,7 +49,7 @@ export function DebugMinigame({ hash }: { hash: string }) {
   // Anything else in the hash is a setting: &skin=rattlesnake, &floor=hot, &animal=bear.
   const extra = Object.fromEntries(
     [...p.entries()].filter(
-      ([k]) => !['game', 'tier', 'hikers', 'seed', 'demo', 'countin'].includes(k),
+      ([k]) => !['game', 'tier', 'hikers', 'seed', 'demo', 'countin', 'popup'].includes(k),
     ),
   );
   const settings = {
@@ -52,6 +58,24 @@ export function DebugMinigame({ hash }: { hash: string }) {
     tier: Number(p.get('tier') ?? 1),
     hikers: ids,
   };
+  if (p.get('popup') === '1') {
+    const challenge = challengeFor(info, settings);
+    if (!challenge) return <p style={{ color: '#fff' }}>No pop-up for “{id}”.</p>;
+    return (
+      <Stage>
+        <MinigameFlow
+          key={hash}
+          challenge={challenge}
+          hikers={testHikers(ids, 'madeUp')}
+          settings={settings}
+          testMode
+          onBack={() => {
+            window.location.hash = '';
+          }}
+        />
+      </Stage>
+    );
+  }
   const game = (
     <DemoContext.Provider value={p.get('demo') === '1'}>
       <GameSpeed.Provider value={counting ? 0 : 1}>
