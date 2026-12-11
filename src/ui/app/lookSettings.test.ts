@@ -3,6 +3,7 @@ import type { StorageLike } from '../../store/autosave';
 import {
   ACTIONS_SETTING,
   CRAFTING_LOOK_SETTING,
+  INJURY_FLASH_SETTING,
   LOADING_LOOK_SETTING,
   LOOK_SETTINGS,
   NIGHT_LIGHT_SETTING,
@@ -30,6 +31,7 @@ describe('the four look settings (35-ui-overhaul.md, section 1)', () => {
     expect(LOADING_LOOK_SETTING.read(empty)).toBe('runner');
     expect(NIGHT_LIGHT_SETTING.read(empty)).toBe('lanterns');
     expect(TRAIL_MAP_LOOK_SETTING.read(empty)).toBe('painted');
+    expect(INJURY_FLASH_SETTING.read(empty)).toBe('on');
   });
 
   it('read what was stored, and fall back on a bad value', () => {
@@ -53,7 +55,8 @@ describe('the four look settings (35-ui-overhaul.md, section 1)', () => {
     expect(new Set(LOOK_SETTINGS.map((l) => l.setting.key)).size).toBe(LOOK_SETTINGS.length);
     // Weather effects joined in Phase 12d (41-phase-12d.md, section 6), and the
     // Trail map look with How Hard? (54-difficulty-storm-and-food.md, section 5.3).
-    expect(LOOK_SETTINGS).toHaveLength(7);
+    // The Injury flash joined on Dec 10 (59-injuries-slots-and-black-diamond.md, section 1).
+    expect(LOOK_SETTINGS).toHaveLength(8);
     for (const l of LOOK_SETTINGS) {
       const three =
         l.setting === NIGHT_LIGHT_SETTING ||

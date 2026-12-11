@@ -110,7 +110,7 @@ describe('the game’s sounds from its log (32-audio-system.md, section 6)', () 
         to,
         days: 1,
       })),
-      { kind: 'injury', hikerId: 'ash', injuries: 1, cause: 'x' },
+      { kind: 'injury', hikerId: 'ash', injuries: 1, cause: 'x', source: { kind: 'other' } },
       { kind: 'learned', hikerId: 'ash', stepId: 'x', cost: 1, level: 4 },
       { kind: 'checkedIn', hikerIds: ['ash'], xp: 1 },
       { kind: 'summit' },

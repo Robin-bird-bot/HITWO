@@ -22,7 +22,8 @@ import { categoriesOf } from '../content/resources';
 import type { GameEvent, GameState, Hiker, ResourceId } from '../engine';
 import { thresholdStates } from '../engine/thresholds';
 import { BAR_LEVELS } from '../ui/panels/hikerInfo';
-import { voiceFor, type VoiceMoment } from './hikerVoices';
+import { voiceOf } from '../content/roster';
+import { voiceFor, voiceId, type VoiceMoment } from './hikerVoices';
 
 const A = BALANCE.audio;
 
@@ -87,6 +88,28 @@ const SPACE_SOUND: Readonly<Record<string, string>> = {
   opportunity: 'space.opportunity',
 };
 
+const HURT = BALANCE.injuries.sounds;
+
+/**
+ * A hiker hurt (`out`: passing out, or knocked out) as sounds
+ * (59-injuries-slots-and-black-diamond.md, sections 1 and 2), from `at`
+ * seconds: the bone crack, then a voice a moment later. People grunt (or
+ * groan, passing out); dogs, cats and plush keep their oof. Passing out
+ * plays the old sting after the voice.
+ */
+export function hurtCues(state: GameState, hikerId: string, out: boolean, at = 0): Cue[] {
+  const h = state.hikers.find((x) => x.id === hikerId);
+  const kind = h ? voiceOf(h) : null;
+  const person = kind === 'man' || kind === 'woman';
+  const voice = person ? (out ? 'hurt.groan' : 'hurt.grunt') : kind ? voiceId(kind, 'oof') : null;
+  const said = at + HURT.voiceDelaySec;
+  return [
+    { id: 'hurt.crack', ...(at ? { delay: at } : {}) },
+    ...(voice ? [{ id: voice, delay: said, voice: true as const }] : []),
+    ...(out ? [{ id: 'passedOut', delay: said + HURT.stingDelaySec }] : []),
+  ];
+}
+
 /** The resource sounds for these resources: one per resource, at most a few, a moment apart. */
 export function resourceCues(resources: readonly ResourceId[], start = 0): Cue[] {
   return resources.slice(0, A.resources.max).map((r, i) => ({
@@ -126,6 +149,15 @@ export function cuesFor(
   before: GameState | null,
   after: GameState,
   walkSec = 0,
+  {
+    injuryFlash = false,
+  }: {
+    /**
+     * The injury flash is on (59, section 1): it plays the hurt sounds as its
+     * strips show, so they don't play here too.
+     */
+    injuryFlash?: boolean;
+  } = {},
 ): Cue[] {
   const cues: Cue[] = [];
   const once = new Set<string>();
@@ -144,6 +176,20 @@ export function cuesFor(
     if (!id) return;
     voiced = true;
     add(id, delay, { voice: true });
+  };
+  // Hurt (59, sections 1 and 2): one crack an action, and the first voice. A
+  // hiker who passes out (or is knocked out) in it groans instead of grunting.
+  const outNow = new Set(events.flatMap((e) => (e.kind === 'passedOut' ? [e.hikerId] : [])));
+  const hurt = (hikerId: string, out: boolean) => {
+    if (injuryFlash) return;
+    for (const c of hurtCues(after, hikerId, out)) {
+      if (c.voice) {
+        if (voiced) continue;
+        voiced = true;
+      } else if (once.has(c.id)) continue;
+      once.add(c.id);
+      cues.push(c);
+    }
   };
   // A level up's cheer: whoever's XP did it.
   const lastXp = events.findLast((e) => e.kind === 'xp' && e.xp > 0);
@@ -177,17 +223,17 @@ export function cuesFor(
       case 'conditionEnded':
         if (CONDITIONS[e.condition]?.kind === 'negative') addOnce('cond.cured');
         break;
+      // The old `injury` sound gave way to the crack and a voice (59, section 1).
       case 'injury':
-        addOnce('injury');
-        say(e.hikerId, 'oof');
+      case 'partyInjury':
+        if (!outNow.has(e.hikerId)) hurt(e.hikerId, false);
         break;
       case 'healed':
       case 'woke':
         addOnce('healed');
         break;
       case 'passedOut':
-        addOnce('passedOut');
-        say(e.hikerId, 'oof');
+        hurt(e.hikerId, true);
         break;
       case 'partyLevel':
         say(lastXp?.kind === 'xp' ? lastXp.hikerId : after.hikers[0]?.id, 'cheer');

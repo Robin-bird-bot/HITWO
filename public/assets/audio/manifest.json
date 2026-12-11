@@ -782,6 +782,58 @@
    "bus": "sfx",
    "status": "made"
   },
+  "hurt.crack": {
+   "files": [
+    "hurt-crack"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "hurt.grunt": {
+   "files": [
+    "hurt-grunt-1",
+    "hurt-grunt-2",
+    "hurt-grunt-3",
+    "hurt-grunt-4",
+    "hurt-grunt-5",
+    "hurt-grunt-6",
+    "hurt-grunt-7",
+    "hurt-grunt-8",
+    "hurt-grunt-9",
+    "hurt-grunt-10",
+    "hurt-grunt-11",
+    "hurt-grunt-12",
+    "hurt-grunt-13",
+    "hurt-grunt-14",
+    "hurt-grunt-15",
+    "hurt-grunt-16",
+    "hurt-grunt-17",
+    "hurt-grunt-18",
+    "hurt-grunt-19",
+    "hurt-grunt-20",
+    "hurt-grunt-21",
+    "hurt-grunt-22",
+    "hurt-grunt-23",
+    "hurt-grunt-24",
+    "hurt-grunt-25",
+    "hurt-grunt-26",
+    "hurt-grunt-27",
+    "hurt-grunt-28",
+    "hurt-grunt-29"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
+  "hurt.groan": {
+   "files": [
+    "hurt-groan-1",
+    "hurt-groan-2",
+    "hurt-groan-3",
+    "hurt-groan-4"
+   ],
+   "bus": "sfx",
+   "status": "made"
+  },
   "xp.gain": {
    "files": [
     "xp-gain"
