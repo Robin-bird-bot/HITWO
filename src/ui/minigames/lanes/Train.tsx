@@ -42,7 +42,7 @@ import { trainBot } from '../../../minigames/train/bot';
 import { useDemoBot, useDemoMode } from '../demo';
 import { stripIds } from '../quick/strip';
 import { useKeys } from '../quick/useQuick';
-import { coarsePointer } from '../shell/coarse';
+import { isPhone } from '../../app/device';
 import { Pad } from '../shell/Pad';
 import { frameSec, useGameSpeedRef } from '../gameClock';
 
@@ -167,7 +167,7 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
 
   const running = !still && !game.over;
   const demo = useDemoMode();
-  const [phone] = useState(coarsePointer);
+  const [phone] = useState(isPhone);
   // The game's clock: Slower Minigames slows it (56, section 9.7).
   const speed = useGameSpeedRef();
   useEffect(() => {

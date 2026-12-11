@@ -21,6 +21,7 @@ import { NIGHT_CREATURE_BY_ID } from '../../content/nightEvents';
 import type { GameEvent, GameState, ResourceId } from '../../engine';
 import { RESOURCE_BY_ID } from '../../content/resources';
 import { useDraggable } from '../windows/useDraggable';
+import { useIsPhone } from '../app/device';
 import { safeLines, swapsOf } from './nightLines';
 import { trailcamStamp } from './trailcamStamp';
 import styles from './NightEventWindow.module.css';
@@ -37,6 +38,7 @@ export function NightEventWindow({
   event: NightEventShown;
   onClose(): void;
 }) {
+  const phone = useIsPhone();
   // Something was lost or hurt (the window only opens when the event hit someone).
   useOpenSound(null, 'night.bad');
   const [small, setSmall] = useState(false);
@@ -68,7 +70,8 @@ export function NightEventWindow({
       <header
         className={styles.top}
         data-drag-handle=""
-        title="Drag to move. Double-click to put it back."
+        // Not on a phone: windows don't move there (60, section 10).
+        title={phone ? undefined : 'Drag to move. Double-click to put it back.'}
       >
         <span className={styles.rec}>
           <i aria-hidden="true" />

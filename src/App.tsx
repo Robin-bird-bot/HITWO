@@ -56,6 +56,12 @@ import type { CosmeticCategory } from './ui/shop/shopWords';
 import { ownedColors, passColors } from './store/playerColors';
 import { Spotlight } from './ui/transition/Spotlight';
 import { spotlight } from './ui/transition/transition';
+import { deviceFromThisUrl, isPhone } from './ui/app/device';
+import { DevicePick } from './ui/device/DevicePick';
+import { HomeScreenTip } from './ui/device/HomeScreenTip';
+import { homeTipDue } from './ui/device/homeTip';
+import { TurnSideways } from './ui/device/TurnSideways';
+import { usePhonePage } from './ui/device/usePhonePage';
 
 const randomSeed = () => Math.floor(Math.random() * 2 ** 31);
 const noSubscribe = () => () => undefined;
@@ -69,16 +75,37 @@ const go = (change: () => void) => {
 };
 
 export function App() {
+  usePhonePage();
+  // How are you playing? (60-phone-controls.md, section 1): asked every launch,
+  // unless the URL already says (`?device=phone`, for testing).
+  const [picked, setPicked] = useState(() => deviceFromThisUrl() !== null);
+  // The Safari tip (section 4), as Phone mode starts: once a launch at most.
+  const [tip, setTip] = useState(() => picked && homeTipDue(isPhone()));
   return (
     <>
-      <Screens />
+      <Screens
+        devicePicked={picked}
+        onDevicePicked={() => {
+          setPicked(true);
+          setTip(homeTipDue(isPhone()));
+        }}
+      />
       <Spotlight />
       <WhiteFlash />
+      {tip && <HomeScreenTip onClose={() => setTip(false)} />}
+      {/* Phone mode held upright: turn sideways (section 3). Not over the pick itself. */}
+      {picked && <TurnSideways />}
     </>
   );
 }
 
-function Screens() {
+function Screens({
+  devicePicked,
+  onDevicePicked,
+}: {
+  devicePicked: boolean;
+  onDevicePicked(): void;
+}) {
   const hash = useHash();
   const game = useGame();
   const { active } = usePasses();
@@ -173,6 +200,9 @@ function Screens() {
   if (hash.startsWith('#mockup-crafting') && debugEnabled()) return <CraftingMockup />;
   if (hash.startsWith('#mockup-station-extras') && debugEnabled()) return <StationExtrasMockup />;
   if (hash.startsWith('#mockup-hiker-cards') && debugEnabled()) return <HikerCardsMockup />;
+
+  // How are you playing? (60, section 1): first, every launch, before Who's Hiking and its deal.
+  if (!devicePicked) return <DevicePick onPicked={onDevicePicked} />;
 
   /**
    * A new hike starts in its slot (section 3.2): the chosen one, else the open

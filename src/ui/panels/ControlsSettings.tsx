@@ -1,0 +1,91 @@
+/**
+ * Settings → Controls (60-phone-controls.md, section 2), in the main menu's
+ * Settings and the ☰ menu in a hike: Playing on (switches at once), the
+ * joysticks fixed in the corners or floating where the thumb lands, and the
+ * stick size (Claude's call). All three belong to this browser, not a pass.
+ */
+import {
+  JOYSTICKS_SETTING,
+  STICK_SIZE_SETTING,
+  setDevice,
+  useDevice,
+  useJoysticks,
+  useStickSize,
+} from '../app/device';
+import styles from './ControlsSettings.module.css';
+import top from './TopBar.module.css';
+
+function Row<T extends string>({
+  name,
+  value,
+  choices,
+  line,
+  onPick,
+}: {
+  name: string;
+  value: T;
+  choices: readonly { id: T; label: string }[];
+  line?: string;
+  onPick(id: T): void;
+}) {
+  return (
+    <div className={styles.row}>
+      <span className={styles.name}>{name}</span>
+      <div className={top.segmented} role="radiogroup" aria-label={name}>
+        {choices.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            role="radio"
+            aria-checked={value === c.id}
+            className={top.segment}
+            onClick={() => onPick(c.id)}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+      {line && <span className={top.small}>{line}</span>}
+    </div>
+  );
+}
+
+export function ControlsSettings() {
+  const device = useDevice();
+  const joysticks = useJoysticks();
+  const stickSize = useStickSize();
+  return (
+    <div className={top.setting}>
+      <span className={top.settingName}>Controls</span>
+      <Row
+        name="Playing on"
+        value={device}
+        choices={[
+          { id: 'computer', label: 'Computer' },
+          { id: 'phone', label: 'Phone' },
+        ]}
+        line="Phone: touch controls, held sideways."
+        onPick={setDevice}
+      />
+      <Row
+        name="Joysticks"
+        value={joysticks}
+        choices={[
+          { id: 'fixed', label: 'Fixed' },
+          { id: 'float', label: 'Float' },
+        ]}
+        line="Fixed: always in the corners. Float: where your thumb lands."
+        onPick={(id) => JOYSTICKS_SETTING.set(id)}
+      />
+      <Row
+        name="Stick size"
+        value={stickSize}
+        choices={[
+          { id: 'normal', label: 'Normal' },
+          { id: 'big', label: 'Big' },
+        ]}
+        onPick={(id) => STICK_SIZE_SETTING.set(id)}
+      />
+    </div>
+  );
+}

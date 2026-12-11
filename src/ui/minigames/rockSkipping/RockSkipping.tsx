@@ -11,6 +11,7 @@ import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { rockSkippingBot } from '../../../minigames/rockSkipping/bot';
 import { newRockSkipping, press, result, tick } from '../../../minigames/rockSkipping/logic';
+import { isPhone } from '../../app/device';
 import { useDemoBot, useDemoMode } from '../demo';
 import ui from '../gpsUi.module.css';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
@@ -32,12 +33,9 @@ const KEY_LABEL: Readonly<Record<string, string>> = {
   ArrowRight: '→',
 };
 
-const coarse = () =>
-  typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
-
 export function RockSkipping({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [phone] = useState(coarse);
+  const [phone] = useState(isPhone);
   const [game, setGame] = useState(() =>
     newRockSkipping(
       {

@@ -5,6 +5,7 @@
 import { useState, type CSSProperties, type Ref } from 'react';
 import { PATCH_BY_ID } from '../../content/patches';
 import { BALANCE } from '../../config/balance';
+import { press, useIsPhone } from '../app/device';
 import { readyHikerIds } from '../../content/hikerLocks';
 import {
   nameOk,
@@ -144,6 +145,7 @@ export function TrailPassCard({
 
 /** The blank card at the end of the row: a click fills it out. */
 export function NewPassCard({ no }: { no: number }) {
+  const phone = useIsPhone();
   return (
     <div className={`${styles.pass} ${styles.new}`}>
       <div className={styles.hd}>
@@ -169,7 +171,9 @@ export function NewPassCard({ no }: { no: number }) {
         <br />
         and 3 hike slots
       </div>
-      <div className={`${styles.pix} ${styles.last} ${styles.cta}`}>CLICK TO FILL IT OUT</div>
+      <div className={`${styles.pix} ${styles.last} ${styles.cta}`}>
+        {press(false, phone).toUpperCase()} TO FILL IT OUT
+      </div>
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { ASSETS, asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
+import { useIsPhone } from '../../app/device';
 import { ITEMS } from '../../../content/items';
 import { bundleParts, bundleSize, owed, type ReelSymbol } from '../../../packing/logic';
 import { portraitArt } from '../../hikers/portraitArt';
@@ -304,6 +305,8 @@ export function CabinetMachine({
   onPull,
   reel,
 }: SkinProps) {
+  // Phone mode has no Space bar (60, section 12).
+  const phone = useIsPhone();
   const [mood, setMood] = useState<SquirrelMood>('sit');
   const [frame, setFrame] = useState(false);
   const [peek, setPeek] = useState(false);
@@ -707,7 +710,7 @@ export function CabinetMachine({
           {/* Wyatt: the slots wait for the player to press before each free spin. */}
           {state.freeSpin && need && !view.busy && (
             <div className={styles.pressme}>
-              PULL THE POLE<small>FREE SPIN · OR PRESS SPACE</small>
+              PULL THE POLE<small>{phone ? 'FREE SPIN' : 'FREE SPIN · OR PRESS SPACE'}</small>
             </div>
           )}
           <div className={styles.reels}>
@@ -809,8 +812,12 @@ export function CabinetMachine({
               FREE SPIN!
               <br />
               PULL THE POLE
-              <br />
-              OR PRESS SPACE
+              {!phone && (
+                <>
+                  <br />
+                  OR PRESS SPACE
+                </>
+              )}
             </>
           ) : leverOff ? (
             <>
@@ -821,8 +828,12 @@ export function CabinetMachine({
           ) : (
             <>
               PULL THE POLE
-              <br />
-              OR PRESS SPACE
+              {!phone && (
+                <>
+                  <br />
+                  OR PRESS SPACE
+                </>
+              )}
             </>
           )}
         </p>

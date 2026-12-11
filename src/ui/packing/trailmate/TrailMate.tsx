@@ -16,6 +16,7 @@ import {
   type CSSProperties,
 } from 'react';
 import { BALANCE } from '../../../config/balance';
+import { useIsPhone } from '../../app/device';
 import { asset, ASSETS } from '../../../config/assets';
 import { ITEMS } from '../../../content/items';
 import { bundleParts, bundleSize, owed, type ReelSymbol } from '../../../packing/logic';
@@ -379,6 +380,8 @@ export function TrailMateMachine({
   onPull,
   reel,
 }: SkinProps) {
+  // Phone mode has no Space bar (60, section 12).
+  const phone = useIsPhone();
   const [statusOn, setStatusOn] = useState(false);
   const [stat, setStat] = useState({ text: '', cursor: false });
   const [ticker, setTicker] = useState(TICKER);
@@ -989,11 +992,15 @@ export function TrailMateMachine({
             <>
               FREE SCAN!
               <br />
-              PRESS SCAN, PULL
+              {phone ? 'PRESS SCAN OR PULL' : 'PRESS SCAN, PULL'}
               <br />
-              THE ANTENNA,
-              <br />
-              OR PRESS SPACE
+              {phone ? 'THE ANTENNA' : 'THE ANTENNA,'}
+              {!phone && (
+                <>
+                  <br />
+                  OR PRESS SPACE
+                </>
+              )}
             </>
           ) : leverOff ? (
             <>
@@ -1003,11 +1010,15 @@ export function TrailMateMachine({
             </>
           ) : (
             <>
-              PULL THE ANTENNA,
+              {phone ? 'PULL THE ANTENNA' : 'PULL THE ANTENNA,'}
               <br />
-              PRESS SCAN,
-              <br />
-              OR PRESS SPACE
+              {phone ? 'OR PRESS SCAN' : 'PRESS SCAN,'}
+              {!phone && (
+                <>
+                  <br />
+                  OR PRESS SPACE
+                </>
+              )}
             </>
           )}
         </p>

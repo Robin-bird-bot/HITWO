@@ -27,6 +27,7 @@ import {
 } from '../../minigames/types';
 import { speedOf } from '../../minigames/customMods';
 import { CountIn } from './CountIn';
+import { useHeldUpright } from '../device/heldUpright';
 import { EndScreen, type ChangesByHiker } from './EndScreen';
 import { CountingIn, GameSpeed } from './gameClock';
 import { LineUp } from './LineUp';
@@ -60,6 +61,7 @@ export function PlayStage({
   const [counted, setCounted] = useState(false);
   const counting = step === 'game' && countIn && !counted;
   const end = endInfo(info, settings);
+  const upright = useHeldUpright();
   // Worked out once the game ends (the engine previews the resolve).
   const changes = useMemo(
     () => (result && changesFor ? changesFor(result) : undefined),
@@ -95,8 +97,8 @@ export function PlayStage({
   return (
     <>
       {/* The runner's clock: a Custom hike's Slower Minigames slows every game (56, section 9.7);
-          stopped while it counts in (59, section 4). */}
-      <GameSpeed.Provider value={counting ? 0 : speedOf(settings)}>
+          stopped while it counts in (59, section 4) and while a phone is held upright (60, section 3). */}
+      <GameSpeed.Provider value={counting || upright ? 0 : speedOf(settings)}>
         <CountingIn.Provider value={counting}>
           <Game
             settings={settings}

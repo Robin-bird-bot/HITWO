@@ -40,7 +40,7 @@ import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { Squares } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
-import { coarsePointer } from '../shell/coarse';
+import { isPhone } from '../../app/device';
 import { GameShell, Scene } from '../shell/GameShell';
 import { Pad } from '../shell/Pad';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
@@ -225,7 +225,7 @@ function Bottom({ game, sy, seed }: { game: PileJumpState; sy: number; seed: num
 
 export function PileJump({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [phone] = useState(coarsePointer);
+  const [phone] = useState(isPhone);
   const [game, setGame] = useState(() => {
     const s = newPileJump(
       pileJumpOptions(settings),

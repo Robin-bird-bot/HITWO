@@ -154,10 +154,12 @@ describe('the game clock (56, section 9.7)', () => {
     expect(frameSec(1000, 1)).toBe(1);
     expect(frameSec(1000, 0.8)).toBeCloseTo(0.8);
     expect(gameMs(800, 0.8)).toBeCloseTo(1000);
-    // A broken speed is the real clock.
+    // A missing or broken speed is the real clock.
     expect(frameSec(500, -1)).toBe(0.5);
     expect(frameSec(500, Number.NaN)).toBe(0.5);
     expect(gameMs(500, -1)).toBe(500);
+    // 0 stops it: a phone held upright (60-phone-controls.md, section 3).
+    expect(frameSec(500, 0)).toBe(0);
   });
 
   it('stops while the game counts in (speed 0, 59 section 4): no frame time, no wait ends', () => {
@@ -179,7 +181,9 @@ describe('the game clock (56, section 9.7)', () => {
 
   it('the play stage gives every game the clock', () => {
     const stage = sourceOf('./PlayStage.tsx');
-    expect(stage).toMatch(/<GameSpeed\.Provider value=\{counting \? 0 : speedOf\(settings\)\}>/);
+    expect(stage).toMatch(
+      /<GameSpeed\.Provider value=\{counting \|\| upright \? 0 : speedOf\(settings\)\}>/,
+    );
     // The shared loops take it.
     expect(sourceOf('./quick/useQuick.ts')).toMatch(/frameSec\(now - last, speed\.current\)/);
     expect(sourceOf('./useCountdown.ts')).toMatch(/frameSec\(now - last, speed\.current\)/);

@@ -15,6 +15,7 @@
  */
 import { Fragment, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useOpenSound } from '../../audio/uiSounds';
+import { deviceLine, useIsPhone } from '../app/device';
 import { ASSETS } from '../../config/assets';
 import { restockCostAt } from '../../engine/station/prices';
 import { ITEMS } from '../../content';
@@ -214,6 +215,7 @@ function PopupStall({
   /** True when the action went through. */
   onDispatch(action: Action): boolean;
 }) {
+  const phone = useIsPhone();
   const [tab, setTab] = useState<PopupTab>('all');
   /** The ranger's line: the greeting, then their new-stock line (keyed so it types again). */
   const [said, setSaid] = useState({ line: theme.popup.greet, n: 0 });
@@ -360,7 +362,7 @@ function PopupStall({
           ))}
         </div>
         <span className={styles.footLine} data-poor={poor || undefined} aria-live="polite">
-          {poor ? POPUP_POOR : POPUP_FOOT}
+          {poor ? POPUP_POOR : deviceLine(POPUP_FOOT, phone)}
         </span>
         <button
           type="button"

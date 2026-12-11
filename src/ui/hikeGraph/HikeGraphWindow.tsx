@@ -35,6 +35,7 @@ import {
   type ReactNode,
 } from 'react';
 import { BALANCE } from '../../config/balance';
+import { deviceLine, useIsPhone } from '../app/device';
 import { PHASES, type PhaseSnap } from '../../engine/types';
 import type { PastHiker } from '../../store/pastHikes';
 import { HikerPortrait } from '../hikers/HikerPortrait';
@@ -154,6 +155,7 @@ export function HikeGraphWindow({
   ended: string;
   onClose(): void;
 }) {
+  const phone = useIsPhone();
   const [open, setOpen] = useState<OpenTab[]>(() => [...FIRST_TABS]);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
   const [at, setAt] = useState<number | null>(null);
@@ -470,7 +472,7 @@ export function HikeGraphWindow({
             </button>
           );
         })}
-        <span className={styles.hint}>{GRAPH_WORDS.hint}</span>
+        <span className={styles.hint}>{deviceLine(GRAPH_WORDS.hint, phone)}</span>
       </div>
       <div className={styles.legend}>
         <Tick

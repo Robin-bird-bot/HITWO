@@ -21,6 +21,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { sfx } from '../../audio/engine';
+import { useIsPhone } from '../app/device';
 import { ASSETS } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import { ITEMS } from '../../content/items';
@@ -108,6 +109,7 @@ export function LevelReel({
   /** Points landed and CONTINUE was pressed. */
   onContinue(): void;
 }) {
+  const phone = useIsPhone();
   const [round, setRound] = useState(0);
   const [strip, setStrip] = useState(() => newStrip(level));
   // A trinket already waiting for its carrier asks who carries it straight away.
@@ -350,7 +352,7 @@ export function LevelReel({
             </button>
           </div>
           <p className={styles.hint} data-bright={hint || undefined}>
-            CLICK THE REEL, PRESS SPACE, OR PRESS STOP
+            {phone ? 'TAP THE REEL OR PRESS STOP' : 'CLICK THE REEL, PRESS SPACE, OR PRESS STOP'}
           </p>
         </>
       ) : (

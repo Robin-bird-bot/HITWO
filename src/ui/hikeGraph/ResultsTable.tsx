@@ -16,6 +16,7 @@
  */
 import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { asset } from '../../config/assets';
+import { deviceLine, useIsPhone } from '../app/device';
 import type { PhaseSnap } from '../../engine/types';
 import { InjuryDiamonds } from '../hikers/InjuryDiamonds';
 import { HikerPortrait } from '../hikers/HikerPortrait';
@@ -92,6 +93,7 @@ export function ResultsTable({
   onOpen(stat: StatId, hikerId: string): void;
 }) {
   const stats = more ? MORE_STATS : MAIN_STATS;
+  const phone = useIsPhone();
   const ids = useMemo(() => hikers.map((h) => h.id), [hikers]);
   const values = useMemo(() => resultsOf(history, ids, stats), [history, ids, stats]);
   return (
@@ -149,7 +151,7 @@ export function ResultsTable({
           ▶
         </button>
       )}
-      <p className={styles.under}>{GRAPH_WORDS.crownNote}</p>
+      <p className={styles.under}>{deviceLine(GRAPH_WORDS.crownNote, phone)}</p>
     </div>
   );
 }

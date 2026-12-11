@@ -42,7 +42,7 @@ import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { useReducedMotion } from '../../app/useReducedMotion';
-import { coarsePointer } from '../shell/coarse';
+import { isPhone } from '../../app/device';
 import { GameShell, Scene } from '../shell/GameShell';
 import { Pad } from '../shell/Pad';
 import { PixelLayer } from '../shell/PixelLayer';
@@ -112,7 +112,7 @@ function PowerBar({ x, y, value }: { x: number; y: number; value: number }) {
 
 export function RopeSwing({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [phone] = useState(coarsePointer);
+  const [phone] = useState(isPhone);
   const [game, setGame] = useState(() =>
     newRopeSwing(
       { tier, ...(typeof settings.ropes === 'number' ? { ropes: settings.ropes } : {}) },

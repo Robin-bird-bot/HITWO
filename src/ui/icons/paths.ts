@@ -93,6 +93,14 @@ export const ICON_PATHS = {
   /** ↻: the pop-up's new stock (53-dec-7, section 7). */
   refresh: 'M21 12a9 9 0 1 1-2.64-6.36L21 8 M21 3v5h-5',
   swap: 'M8 4 L4 8 L8 12 M4 8 H17 M16 12 L20 16 L16 20 M20 16 H7',
+  /** Added Dec 10 for How are you playing? (60, section 1): a laptop (lucide). */
+  laptop:
+    'M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16',
+  /** A phone held sideways: the round button on the left, the camera on the right. */
+  phone:
+    'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z M18 12h.01 M7 9.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z',
+  /** Safari's Share (the Safari tip, 60 section 4): a box with an arrow up out of it. */
+  share: 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8 M16 6l-4-4-4 4 M12 2v13',
 } as const;
 
 export type IconName = keyof typeof ICON_PATHS;

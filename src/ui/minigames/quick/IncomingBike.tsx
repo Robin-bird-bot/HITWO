@@ -28,6 +28,7 @@ import { g, RED } from '../../../minigames/greens';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { TIER_LABELS } from '../../../minigames/types';
+import { isPhone } from '../../app/device';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { Bar } from '../Bar';
 import { useDemoBot, useDemoMode } from '../demo';
@@ -52,12 +53,10 @@ import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
 
 const IB = BALANCE.minigames.incomingBike;
 
-/** Keys or swipes: the setting, or (Auto) swipes on a touch screen. */
+/** Keys or swipes: the setting, or (Auto) swipes in Phone mode. */
 function inputFor(setting: string): BikeInput {
   if (setting === 'keys' || setting === 'swipe') return setting;
-  const touch =
-    typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
-  return touch ? 'swipe' : 'keys';
+  return isPhone() ? 'swipe' : 'keys';
 }
 
 export function IncomingBike({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {

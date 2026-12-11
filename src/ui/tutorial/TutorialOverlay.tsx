@@ -20,6 +20,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { TutBox, TutLesson } from '../../content/tutorial/types';
 import { fillNumbers } from '../../tutorial/numbers';
+import { deviceLine, useIsPhone } from '../app/device';
 import { boxAt, canBack, dotsOf, subAt, waitsForNext, type TutRun } from '../../tutorial/run';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { Icon } from '../icons/Icon';
@@ -153,6 +154,7 @@ export function TutorialOverlay(props: OverlayProps) {
   const { lessons, run } = props;
   const fit = useFit();
   const reduced = useReducedMotion();
+  const phone = useIsPhone();
   const playing = usePlaying();
   const box: TutBox | null = run.end || playing ? null : boxAt(lessons, run);
   const targets = playing ? [] : props.targets;
@@ -301,7 +303,8 @@ export function TutorialOverlay(props: OverlayProps) {
               <span className={styles.where}>
                 {sub.id} · {sub.title}
               </span>
-              <p className={styles.text}>{fillNumbers(box.text)}</p>
+              {/* Ranger Finn says Tap on a phone (60, section 12). */}
+              <p className={styles.text}>{deviceLine(fillNumbers(box.text), phone)}</p>
               <div className={styles.boxFoot}>
                 <button
                   type="button"

@@ -23,6 +23,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { sfx } from '../../audio/engine';
+import { press, useIsPhone } from '../app/device';
 import { useMusic } from '../../audio/useMusic';
 import { BALANCE } from '../../config/balance';
 import type { ScoreCard } from '../../engine/score';
@@ -99,6 +100,7 @@ export function SummitScreen({
    */
   caps?: CapsOnBoard | undefined;
 }) {
+  const phone = useIsPhone();
   const reduced = useReducedMotion();
   const [graphOpen, setGraphOpen] = useState(false);
   const look: SummitLook = abandoned ? 'abandoned' : view.look;
@@ -528,7 +530,7 @@ export function SummitScreen({
         )}
       </div>
       <div ref={skipRef} className={styles.skip} aria-hidden="true">
-        CLICK TO SKIP
+        {press(false, phone).toUpperCase()} TO SKIP
       </div>
       {graphOpen && graph && (
         <HikeGraphWindow

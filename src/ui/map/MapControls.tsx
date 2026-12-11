@@ -24,6 +24,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useDeviceSetting } from '../app/deviceSetting';
+import { useIsPhone } from '../app/device';
 import { Icon } from '../icons/Icon';
 import { usePanelCollapsed } from '../panels/panelState';
 import { useStage } from '../stage/StageContext';
@@ -100,6 +101,7 @@ export function MapControls({
   routeLegend,
 }: MapToolsProps) {
   const [foldedPref, toggleFolded] = usePanelCollapsed('mapTools');
+  const phone = useIsPhone();
   const [legendOn, setLegendOn] = useState(false);
   const [menu, setMenu] = useState(false);
   const stored = useDeviceSetting(MAP_TOOLS_LAYOUT);
@@ -239,7 +241,11 @@ export function MapControls({
                   data-tool="routes"
                   aria-pressed={routes}
                   data-on={routes || undefined}
-                  title="Routes: show who walked where (or hold Tab)"
+                  title={
+                    phone
+                      ? 'Routes: show who walked where'
+                      : 'Routes: show who walked where (or hold Tab)'
+                  }
                   onClick={onRoutes}
                 >
                   <Icon name="road" size={16} strokeWidth={2.4} /> ROUTES

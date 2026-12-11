@@ -68,6 +68,7 @@ import type { HatsWorn } from '../../content/hats';
 import type { Foil } from '../../store/passes';
 import { mergeHandlers } from '../app/mergeHandlers';
 import { HatLayer } from '../hats/HatLayer';
+import { deviceLine, useIsPhone } from '../app/device';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { placePopup } from '../layout/placePopup';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
@@ -250,6 +251,7 @@ export function HikerCard({
   const flipped = side ? side === 'back' : (turned ?? (!noFlip && (flippedProp ?? own)));
   const data = silhouette ? silhouetteFor(hikerId) : cardFor(hikerId);
   const reduced = useReducedMotion();
+  const phone = useIsPhone();
   const paths = usePaths();
   const looks = useHikerLooks();
   if (!data) return null;
@@ -381,10 +383,10 @@ export function HikerCard({
   const label = turning
     ? `${data.label} ${flipped ? 'Showing the back.' : 'Showing the front.'}`
     : onPress
-      ? `${data.label} Click to lift it up and read it.`
+      ? `${data.label} ${deviceLine('Click to lift it up and read it.', phone)}`
       : noFlip
         ? data.label
-        : `${data.label} ${flipped ? 'Showing the back.' : 'Click to turn it over.'}`;
+        : `${data.label} ${flipped ? 'Showing the back.' : deviceLine('Click to turn it over.', phone)}`;
   return (
     <div
       role={noFlip && !onPress ? 'group' : 'button'}
@@ -972,6 +974,7 @@ function PathTip({
 }) {
   const layer = useTopLayer();
   const fit = useStage();
+  const phone = useIsPhone();
   const ref = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<{ left: number; top: number; ax: number } | null>(null);
   const tip = pathTipFor(hikerId, path, picked);
@@ -1008,7 +1011,7 @@ function PathTip({
       <em>{tip.caps}</em>
       <b>{tip.name}</b>
       <LevelWords words={tip.words} />
-      <span className={styles.pathTipHow}>{tip.how}</span>
+      <span className={styles.pathTipHow}>{deviceLine(tip.how, phone)}</span>
     </div>,
     layer,
   );
@@ -1137,6 +1140,7 @@ function Sheet({
 }
 
 function Back({ data }: { data: HikerCardData }) {
+  const phone = useIsPhone();
   const [reading, setReading] = useState<string | null>(null);
   const readTree = data.trees?.find((t) => t.steps.some((s) => s.stepId === reading));
   return (
@@ -1176,7 +1180,7 @@ function Back({ data }: { data: HikerCardData }) {
           <Reading
             readout={reading ? stepReadout(data.id, reading) : undefined}
             color={readTree?.color}
-            empty="Hover or tap a stamp to read it."
+            empty={phone ? 'Tap a stamp to read it.' : 'Hover or tap a stamp to read it.'}
           />
         </>
       )}

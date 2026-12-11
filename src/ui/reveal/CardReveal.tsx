@@ -32,6 +32,7 @@ import { asset } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
 import { tierLabel } from '../../minigames/types';
 import { WOODS_MONSTER_REVEAL } from '../../content/minigameChallenges';
+import { isPhone } from '../app/device';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { useStage } from '../stage/StageContext';
 import { Poster } from './Poster';
@@ -103,10 +104,6 @@ interface Box extends Point {
   w: number;
   h: number;
 }
-
-/** Is this a touch screen (TAP TO OPEN)? */
-const coarse = () =>
-  typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
 
 /** The "!" or the opportunity's white star. */
 function Bang({ kind, tier }: { kind: RevealKind; tier: number }) {
@@ -233,7 +230,7 @@ export function CardReveal({
   const [chosen, setChosen] = useState(0);
   const [picked, setPicked] = useState<number | null>(null);
   const [lift, setLift] = useState<{ p: number; target: Box | null } | null>(null);
-  const [touch] = useState(coarse);
+  const [touch] = useState(isPhone);
   useMusic(music, MUSIC_LAYER.window);
 
   // The clock and cues live in refs, run by requestAnimationFrame.
