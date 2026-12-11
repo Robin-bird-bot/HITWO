@@ -253,7 +253,10 @@
   height: 66px;
   object-fit: contain;
   filter: drop-shadow(0 6px 4px rgba(10, 5, 0, 0.45));
-  transition: transform 0.15s;
+  /* The opacity: one still loading fades in (fade.ts, ART_FADE; 63-phone-patch.md, section 8). */
+  transition:
+    transform 0.15s,
+    opacity var(--fade-sec, 0.2s) ease-out;
 }
 
 .goodButton:not(:disabled):hover .art img,

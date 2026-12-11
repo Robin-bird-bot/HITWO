@@ -14,6 +14,8 @@
  * - **Lighter effects** (63-phone-patch.md, section 3): a bundle's packs
  *   float without filters (a gradient glow and an ellipse shadow), and an
  *   opened one holds still.
+ * - **No blank moments** (63, section 8): it fades in, and a pack shows the
+ *   loading mark if the cards' art is still loading [0.4 s] after the rip.
  */
 import { useEffect, useState, type CSSProperties } from 'react';
 import { PACKS, type PackId } from '../../../content/packs';
@@ -22,6 +24,7 @@ import type { TrailPass, UnopenedPack } from '../../../store/passes';
 import { lighter } from '../../app/device';
 import { passStore } from '../../app/gameStore';
 import { useReducedMotion } from '../../app/useReducedMotion';
+import { FADE_IN, fadeStyle } from '../../loading/fade';
 import { useCoverBackground } from '../../select/background/cover';
 import { PackFront } from '../packs/PackArt';
 import { BACK_TO_SHOP, bundleLine, hikerName, LEAVE, OPEN, OPENED, youKept } from './openingWords';
@@ -132,7 +135,8 @@ function BundleView({
   ];
   return (
     <div
-      className={styles.room}
+      className={`${styles.room} ${FADE_IN}`}
+      style={fadeStyle()}
       data-bundle={entry.pack}
       data-still={reduced || undefined}
       data-lighter={light || undefined}

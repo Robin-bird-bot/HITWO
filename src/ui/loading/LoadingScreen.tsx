@@ -13,7 +13,7 @@
  * - **The Node wheel** (the setting): the four node badges circle each other
  *   over a topo map while trail photos fade through on either side.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { audio, sfx } from '../../audio/engine';
 import { useTmHum } from '../../audio/useTmHum';
 import { BALANCE } from '../../config/balance';
@@ -23,6 +23,7 @@ import type { BiomeId } from '../../engine';
 import { useLoadingLook } from '../app/lookSettings';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { BIOMES } from '../../content/biomes';
+import { loadingShown } from './loadingShown';
 import { loadingView, preloadBiome } from './preload';
 import {
   drawSprite,
@@ -62,6 +63,9 @@ export function LoadingScreen({
   useEffect(() => {
     doneRef.current = onDone;
   });
+
+  // Up before the first paint, so nothing over it (the tutorial's layer) shows a frame.
+  useLayoutEffect(() => loadingShown.enter(), []);
 
   // Load, and the least time.
   useEffect(() => {

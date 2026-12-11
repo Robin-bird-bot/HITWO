@@ -1,0 +1,72 @@
+/*
+ * No blank moments (63-phone-patch.md, section 8): the fade-in and the
+ * loading mark. The numbers come from BALANCE.phone.screens (as variables).
+ */
+
+/* FadeIn without a class of its own: a box over its parent. */
+.box {
+  position: absolute;
+  inset: 0;
+}
+
+/*
+ * Fades in as it mounts. `backwards` only: once done, nothing of the
+ * animation is left, so no stacking or filter is kept past it.
+ */
+.fade {
+  animation: fadeIn var(--fade-sec, 0.2s) ease-out backwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * Art that would pop in (fade.ts, ART_FADE): hidden while its picture loads,
+ * then one opacity transition to its own opacity. A transition, not an
+ * animation, so a card's out-of-view pause (awayCards.ts) never holds it.
+ */
+.art {
+  transition: opacity var(--fade-sec, 0.2s) ease-out;
+}
+
+.art[data-art-wait] {
+  opacity: 0 !important;
+}
+
+/* Three pixel dots in the middle, lit in turn; each has a dark edge so it reads on the map too. */
+.mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 1000;
+  display: flex;
+  gap: var(--gap);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.mark i {
+  display: block;
+  width: var(--dot);
+  height: var(--dot);
+  background: var(--lit);
+  box-shadow: 0 0 0 calc(var(--dot) / 3.5) var(--edge);
+  /* Lit unless the blink says otherwise: with reduced motion they stay lit. */
+  animation: dot calc(var(--dot-sec) * 3) steps(1, end) infinite;
+  animation-delay: calc(var(--dot-sec) * (var(--i) - 3));
+}
+
+@keyframes dot {
+  0% {
+    opacity: 1;
+  }
+  33.333% {
+    opacity: 0.25;
+  }
+  100% {
+    opacity: 0.25;
+  }
+}

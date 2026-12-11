@@ -158,6 +158,7 @@ import { summitPreview, useSummitPreview } from '../summit/summitPreview';
 import { useRunClock } from '../runClock/useRunClock';
 import { emitTut } from '../tutorial/bus';
 import { StationScreen } from '../station/StationScreen';
+import { stationArt } from '../station/stationArt';
 import { ScavengeWindow } from '../scavenge/ScavengeWindow';
 import { TakeFly, type Fly } from '../scavenge/TakeFly';
 import { tookLabel } from '../scavenge/tookWords';
@@ -221,6 +222,7 @@ import {
 } from './groupTurn';
 import { NightEventWindow, type NightEventShown } from '../night/NightEventWindow';
 import { NightCamp } from '../night/NightCamp';
+import { loadImages } from '../loading/decode';
 import { LoadingScreen } from '../loading/LoadingScreen';
 import { spotlight, spotlightView, stageToClient, type Point } from '../transition/transition';
 import {
@@ -1654,6 +1656,9 @@ export function GameScreen({
       }).finally(done);
     } else if (change === 'station') {
       const theme = state.station ? STATION_THEME_BY_ID[state.station.themeId] : undefined;
+      // Its ranger and shelf start loading as the check-in closes, over three seconds
+      // before the wipe; nothing waits for them (63-phone-patch.md, section 8).
+      if (theme && state.station) void loadImages(stationArt(theme, state.station));
       spotlight({
         from: partyPoint.current(),
         change: () => setView('station'),

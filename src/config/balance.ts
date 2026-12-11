@@ -3422,6 +3422,26 @@ export const BALANCE = {
       /** The demo's controls under it, drawn this much smaller (Claude's call). */
       demoControls: 0.45,
     },
+    /** Screens on a phone, and no blank moments (63-phone-patch.md, sections 6–8). */
+    screens: {
+      /**
+       * Prepare (§6): the list of cards fades out over this much at the bottom
+       * while there's more below (CSS px). TODO(wyatt): 28, Claude's call.
+       */
+      prepareFadePx: 28,
+      /** PLAY on a phone (§8): the phone layer fades in over this long (s). TODO(wyatt): [0.18]. */
+      layerFadeSec: 0.18,
+      /** Anything that can take a moment to show fades in over this long (s, §8). TODO(wyatt): [0.2]. */
+      fadeSec: 0.2,
+      /** Still not ready this long after it opens, it shows the loading mark (s, §8). TODO(wyatt): [0.4]. */
+      markAfterSec: 0.4,
+      /**
+       * The loading mark (§8): three pixel dots, each lit in turn for this long
+       * (s), this big and this far apart (CSS px, whatever the stage's scale).
+       * With reduced motion they stay lit. TODO(wyatt): 0.3, 7 and 5, Claude's call.
+       */
+      mark: { dotSec: 0.3, dotPx: 7, gapPx: 5 },
+    },
     /** The Search and Puzzle games on a phone (§8, §8.1, §8.2, §8.6). */
     search: {
       /** The flashlight games (§8.1): Spooky Ghost!, Find the Object, Resource Memory, Safari. */

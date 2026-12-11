@@ -24,3 +24,26 @@ export function fitStage(viewWidth: number, viewHeight: number): StageFit {
     top: Math.round((viewHeight - STAGE_HEIGHT * scale) / 2),
   };
 }
+
+/** A box in stage pixels. */
+export interface StageBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * The whole window in stage pixels (letterbox included): the stage is
+ * 0–1600 × 0–1000, so a wide window reaches past 0 on the left and past
+ * 1600 on the right.
+ */
+export function windowOnStage(viewWidth: number, viewHeight: number, fit: StageFit): StageBox {
+  const k = fit.scale > 0 ? fit.scale : 1;
+  return {
+    left: (0 - fit.left) / k,
+    top: (0 - fit.top) / k,
+    right: (viewWidth - fit.left) / k,
+    bottom: (viewHeight - fit.top) / k,
+  };
+}

@@ -2,9 +2,12 @@
  * A card's poster, or its placeholder (47-opportunities-and-new-challenges.md,
  * section 10): for a card with no poster yet, the card back's color with its
  * topo lines faint, the name big in the poster font, and POSTER COMING SOON
- * small. The card reveal and the challenge pop-up both draw it.
+ * small. The card reveal, the challenge pop-up and the Gallery's tiles draw
+ * it. A poster not in yet when it shows fades in once it is, rather than
+ * popping (fade.ts, ART_FADE; 63-phone-patch.md, section 8).
  */
 import { useState } from 'react';
+import { ART_FADE, imgFadeRef } from '../loading/fade';
 import { backColors, type RevealKind } from './revealTimeline';
 import { topoPaths } from './posterPath';
 import styles from './Poster.module.css';
@@ -35,7 +38,8 @@ export function Poster({
   if (src && failed !== src) {
     return (
       <img
-        className={styles.img}
+        ref={imgFadeRef}
+        className={`${styles.img} ${ART_FADE}`}
         src={src}
         alt=""
         draggable={false}

@@ -7,7 +7,10 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { BALANCE } from '../../../config/balance';
+import { flowSteps } from '../gpsStop';
 import { TouchInputPic } from '../PhoneSheet';
+import layerSource from './PhoneGameLayer.tsx?raw';
 import flowSource from '../MinigameFlow.tsx?raw';
 import popupSource from '../ChallengePopup.tsx?raw';
 import sheetSource from '../PhoneSheet.tsx?raw';
@@ -21,6 +24,39 @@ describe('the kit in the minigame flow', () => {
       /phone && turned && \(\s*<PhoneGameLayer \{\.\.\.stopFor\(testMode, stage, onStop\)\}>\{playStage\}<\/PhoneGameLayer>/,
     );
     expect(flowSource).toContain('{!phone && slot && (');
+  });
+
+  it('PLAY on a phone goes straight to playing, so the layer opens with the game in it (63, section 8)', () => {
+    // A phone: no TrailMate to turn, no wait either way.
+    expect(flowSteps(true)).toEqual({
+      play: 'playing',
+      playingAfterMs: 0,
+      end: 'popup',
+      popupAfterMs: 0,
+    });
+    // A computer keeps the TrailMate's turn, there and back.
+    expect(flowSteps(false)).toEqual({
+      play: 'turning',
+      playingAfterMs: BALANCE.minigames.gps.turnMs,
+      end: 'returning',
+      popupAfterMs: BALANCE.minigames.gps.returnMs,
+    });
+    expect(BALANCE.minigames.gps.turnMs).toBe(700);
+    // PLAY and the end go by those steps.
+    expect(flowSource).toContain('const steps = flowSteps(phone);');
+    expect(flowSource).toContain('setStage(steps.play);');
+    expect(flowSource).toMatch(/if \(steps\.playingAfterMs > 0\) later\(steps\.playingAfterMs/);
+    expect(flowSource).toMatch(
+      /if \(steps\.popupAfterMs > 0\) \{[^}]*later\(steps\.popupAfterMs, back\);\s*\} else back\(\);/,
+    );
+    // The layer shows while turned, and its game is made while playing: on a phone those are the same.
+    expect(flowSource).toContain("const turned = stage === 'turning' || stage === 'playing';");
+    expect(flowSource).toMatch(/const playStage =\s*stage === 'playing' && info \?/);
+    // It fades in over [0.18 s], with the loading mark if the game isn't there.
+    expect(layerSource).toMatch(
+      /<FadeIn\s+className=\{styles\.layer\}\s+data-phone-layer=""\s+sec=\{BALANCE\.phone\.screens\.layerFadeSec\}\s+scale=\{1\}\s+ready=\{children != null && children !== false\}/,
+    );
+    expect(BALANCE.phone.screens.layerFadeSec).toBe(0.18);
   });
 
   it('the pop-up is the phone’s sheet in Phone mode, with the demo in its own screen', () => {

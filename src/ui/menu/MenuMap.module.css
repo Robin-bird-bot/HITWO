@@ -1,19 +1,29 @@
 /*
  * The menu's trail map (46-menu-and-trail-passes.md, sections 4.1–4.5;
  * docs/mockups/menu/prototype/mapmenu2.html): two scenes, the showing one
- * and the next fading in on top. Stage pixels.
+ * and the next fading in on top. Stage pixels; behind the stage, so a wide
+ * window's sides show the map too.
  */
+/* The stage's box, or on a wide window the window's width (63-phone-patch.md, section 7). */
 .map {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  width: 1600px;
+  height: 1000px;
   overflow: hidden;
   background: #2b2520;
   pointer-events: none;
 }
 
+/* A scene on the stage's corner, through the map's view (MenuMap sets both). */
 .scene {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  width: 1600px;
+  height: 1000px;
+  transform-origin: 0 0;
 }
 
 .still {

@@ -8,8 +8,11 @@
  *   the new hike starts.
  * - **Delete** (47-opportunities-and-new-challenges.md, section 15.3): a
  *   filled slot's DELETE, in both modes, asks first; the pass's record stays.
+ *
+ * Each slot's map loads and decodes as the window opens; one that wasn't in
+ * yet fades in when it is, rather than popping (63-phone-patch.md, section 8).
  */
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { asset } from '../../config/assets';
 import { DIFFICULTY, readDifficulty } from '../../config/difficulty';
 import { hikerColor } from '../../content/characters';
@@ -23,7 +26,8 @@ import { Icon } from '../icons/Icon';
 import { LevelMark } from '../levels/LevelMark';
 import { portraitSrc } from '../who/passWords';
 import { possessive } from '../who/passActions';
-import { MENU_STILLS } from './menuMaps';
+import { FADE_IN, fadeStyle } from '../loading/fade';
+import { loadPicture, MENU_STILLS, pictureReady } from './menuMaps';
 import {
   canPick,
   LOAD_NOTICES,
@@ -237,9 +241,21 @@ function SlotTile({
   const s = view.state;
   const level = readDifficulty(view.info?.difficulty ?? s?.difficulty);
   const hardness = slotHardness(view);
+  // The map, once decoded; one that comes later fades in (63, section 8).
+  const [artIn, setArtIn] = useState(() => pictureReady(art));
+  const [late] = useState(() => !pictureReady(art));
+  useEffect(() => {
+    if (artIn) return;
+    let live = true;
+    void loadPicture(art).then(() => live && setArtIn(true));
+    return () => {
+      live = false;
+    };
+  }, [art, artIn]);
   const artStyle = {
     backgroundImage: `url('${asset(`menu/maps/${art}.webp`)}')`,
     backgroundPosition: artPosition(meta),
+    ...(late ? fadeStyle() : {}),
   };
   const label = `Slot ${view.slot + 1}: ${view.kind === 'empty' ? 'empty' : card.title}`;
   return (
@@ -256,7 +272,9 @@ function SlotTile({
       onClick={onPick}
       onDoubleClick={onGo}
     >
-      <span className={styles.art} style={artStyle} />
+      {artIn && (
+        <span className={late ? `${styles.art} ${FADE_IN}` : styles.art} style={artStyle} />
+      )}
       {view.kind === 'empty' ? (
         <>
           <span className={`${styles.pix} ${styles.no}`}>SLOT {view.slot + 1}</span>

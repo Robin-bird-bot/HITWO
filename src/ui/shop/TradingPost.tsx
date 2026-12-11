@@ -59,6 +59,7 @@ import {
   type CosmeticCategory,
   type ShopTab,
 } from './shopWords';
+import { FADE_IN, fadeStyle } from '../loading/fade';
 import styles from './TradingPost.module.css';
 import { UnlockMark } from './LockMarks';
 import { unlockNotice } from './unlockWords';
@@ -261,9 +262,11 @@ export function TradingPost({
   const Pane = PANES[tab];
   return (
     <ShopContext.Provider value={api}>
+      {/* It fades in as it opens (63-phone-patch.md, section 8). */}
       <div
         ref={rootRef}
-        className={styles.screen}
+        className={`${styles.screen} ${FADE_IN}`}
+        style={fadeStyle()}
         data-trading-post=""
         data-tab={tab}
         data-opening={opening !== null ? phase : undefined}

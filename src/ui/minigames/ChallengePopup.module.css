@@ -1359,19 +1359,65 @@
   color: #fbf4e2;
 }
 
-/* Prepare: the cost cards in a row that scrolls sideways. */
+/*
+ * Prepare (63-phone-patch.md, section 6): one card per row across the panel,
+ * the list scrolling up and down and fading out at the bottom while there's
+ * more below. The panel doesn't scroll itself here: the list does.
+ */
+.phonePanel[data-tab='prepare'] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
 .phoneCards {
   display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  touch-action: pan-x;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 8px 12px;
+  touch-action: pan-y;
   overscroll-behavior: contain;
 }
 
+.phoneCards[data-more] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent);
+}
+
+/* A card: the words on the left (they give way first), the slots on the right at their size. */
 .phoneCards .card {
   flex: none;
-  width: 210px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 12px;
+}
+
+.phoneCards .card > div:first-child {
+  min-width: 0;
+}
+
+/* The name, the cost and what it does: a line each, shortened with … only if they must. */
+.phoneCards .cardTitle,
+.phoneCards .cost,
+.phoneCards .does {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.phoneCards .cost,
+.phoneCards .does {
+  margin-top: 3px;
+}
+
+.phoneCards .slots {
+  flex: none;
 }
 
 .phonePlay {
