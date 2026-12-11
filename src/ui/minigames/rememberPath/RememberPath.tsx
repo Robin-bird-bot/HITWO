@@ -46,6 +46,8 @@ import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
 import { gameMs, useGameSpeed } from '../gameClock';
 import { extraLivesOf } from '../../../minigames/customMods';
+import { PHONE } from './phoneRememberPath';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const R = BALANCE.minigames.rememberPath;
 const TILE = 32;
@@ -85,6 +87,7 @@ function rangerRoute(path: readonly Tile[], cols: number, rows: number): Tile[] 
 
 export function RememberPath({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const demo = useDemoMode();
+  usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const sceneRef = useRef<HTMLDivElement>(null);
   const [game, setGame] = useState(() =>

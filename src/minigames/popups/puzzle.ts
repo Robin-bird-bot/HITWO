@@ -13,7 +13,6 @@ import { TIER_LABELS, TIERS, type MinigameSettings, type Tier } from '../types';
 import {
   countBar,
   FAIL_ENERGY,
-  finger,
   fromTier,
   hikerCount,
   key,
@@ -50,6 +49,18 @@ const TD = MG.traildle;
 const traildleTimer = (s: MinigameSettings): number | null => {
   const t = TD.tiers[tierIn(s)];
   return s.timer === 'off' ? null : s.timer === 'on' ? (t.timerSec ?? TD.timerOnSec) : t.timerSec;
+};
+
+/**
+ * The flashlights' switch on a phone (60-phone-controls.md, sections 7 and
+ * 8.1; words from 59-60-game-text.md): FINGER first (Claude's call).
+ */
+export const LIGHT_SWITCH: PhoneSwitch = {
+  action: 'LIGHT',
+  picks: [
+    { id: 'finger', word: 'FINGER', line: 'Drag: the light sits just above your finger.' },
+    { id: 'stick', word: 'STICK', line: 'The right stick moves the light.' },
+  ],
 };
 
 export const TRAILDLE_POPUP: GamePopup = {
@@ -679,7 +690,9 @@ export const REMEMBER_PATH_POPUP: GamePopup = {
     ),
   rules: () =>
     rulesOf(line('Paths can go up, down, left or right, but never back over themselves.')),
-  controls: [{ action: 'STEP', inputs: [mouse('Click a tile'), OR, finger('Tap a tile')] }],
+  controls: [{ action: 'STEP', inputs: [mouse('Click a tile')] }],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'STEP', inputs: [{ finger: 'Tap a tile' }] }],
   chips: () => ['ONE AT A TIME'],
   ifFail: [],
   bars(s) {
@@ -741,7 +754,9 @@ export const MEMORY_POPUP: GamePopup = {
       threes(s) && line('Some snacks come in threes.'),
     );
   },
-  controls: [{ action: 'FLIP', inputs: [mouse('Click a card'), OR, finger('Tap a card')] }],
+  controls: [{ action: 'FLIP', inputs: [mouse('Click a card')] }],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'FLIP', inputs: [{ finger: 'Tap a card' }] }],
   chips: () => ['ALL TOGETHER'],
   ifFail: [],
   bars(s) {
@@ -802,8 +817,16 @@ export const SAFARI_POPUP: GamePopup = {
     ),
   controls: [
     { action: 'LIGHT', inputs: [mouse('Point'), OR, ...key('A', 'D'), OR, ...key('←', '→')] },
-    { action: 'ANSWER', inputs: [mouse('Click a sign'), OR, finger('Tap a sign')] },
+    { action: 'ANSWER', inputs: [mouse('Click a sign')] },
   ],
+  // Phone mode (60-phone-controls.md, sections 8 and 8.1; words from 59-60-game-text.md):
+  // at night the flashlight is the switch's FINGER or STICK (left and right).
+  phoneControls: [
+    { action: 'LIGHT', inputs: [{ finger: 'Drag' }], when: 'finger', onlyIf: safariNight },
+    { action: 'LIGHT', inputs: [{ stick: 'RIGHT' }], when: 'stick', onlyIf: safariNight },
+    { action: 'ANSWER', inputs: [{ finger: 'Tap a sign' }] },
+  ],
+  phoneSwitch: LIGHT_SWITCH,
   chips: (s) => [
     'ALL TOGETHER',
     ...(s.version === 'night' ? ['NIGHT'] : s.version === 'fog' ? ['FOG'] : []),
@@ -871,7 +894,9 @@ export const CROSSROADS_POPUP: GamePopup = {
       s.newArrows === 'on' && line('Each hiker gets new arrows.'),
       typeof s.turn === 'number' && line(`You have ${s.turn} seconds for each turn.`),
     ),
-  controls: [{ action: 'WALK', inputs: [mouse('Click a way'), OR, finger('Tap a way')] }],
+  controls: [{ action: 'WALK', inputs: [mouse('Click a way')] }],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'WALK', inputs: [{ finger: 'Tap a way' }] }],
   chips: () => ['ONE AT A TIME'],
   ifFail: [],
   bars(s) {
@@ -931,18 +956,6 @@ const findMode = (s: MinigameSettings): Mode => {
 
 /** "snack", or Fossil Dig's "fossil" (47, section 9.1). */
 const findWord = (s: MinigameSettings) => (s.skin === 'fossils' ? 'fossil' : 'snack');
-
-/**
- * The flashlights' switch on a phone (60-phone-controls.md, sections 7 and
- * 8.1; words from 59-60-game-text.md): FINGER first (Claude's call).
- */
-export const LIGHT_SWITCH: PhoneSwitch = {
-  action: 'LIGHT',
-  picks: [
-    { id: 'finger', word: 'FINGER', line: 'Drag: the light sits just above your finger.' },
-    { id: 'stick', word: 'STICK', line: 'The right stick moves the light.' },
-  ],
-};
 
 export const FIND_OBJECT_POPUP: GamePopup = {
   howToPlay: (s) =>
@@ -1166,9 +1179,11 @@ export const BIRDSONG_POPUP: GamePopup = {
   controls: [
     {
       action: 'PICK',
-      inputs: [mouse('Click a color'), OR, finger('Tap'), OR, ...key('1–8')],
+      inputs: [mouse('Click a color'), OR, ...key('1–8')],
     },
   ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'PICK', inputs: [{ finger: 'Tap a color' }] }],
   chips: () => ['TAKE TURNS'],
   ifFail: [{ who: 'each', label: 'Each hiker out of strikes:', value: '−1 Energy' }],
   bars(s) {

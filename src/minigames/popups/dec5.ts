@@ -22,7 +22,6 @@ import {
 import { category, prepNumber, res } from '../prepare';
 import {
   countBar,
-  finger,
   fromTier,
   hikerCount,
   key,
@@ -66,8 +65,13 @@ export const CAIRN_STACKER_POPUP: GamePopup = {
       CS.topItem[tierIn(s)] > 0 && line('The top can hold an item too.', fromTier(3)),
     ),
   controls: [
-    tapRow('DROP', 'SPACE'),
-    { action: 'TAKE IT', inputs: [...key('T'), OR, mouse('Click'), OR, finger('Tap')] },
+    { action: 'DROP', inputs: [mouse('Click'), OR, ...key('SPACE')] },
+    { action: 'TAKE IT', inputs: [...key('T'), OR, mouse('Click')] },
+  ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'DROP', inputs: [{ button: 'DROP' }, 'or', { finger: 'tap' }] },
+    { action: 'TAKE IT', inputs: [{ finger: 'Tap TAKE IT' }] },
   ],
   chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN', 'DOUBLE OR NOTHING'],
   ifFail: KEEP_WINNINGS,
@@ -107,6 +111,8 @@ export const RACCOON_CARDS_POPUP: GamePopup = {
     // The new look's button (50-game-text.md, game:raccoonCards:buttons).
     { action: 'TAKE THE POT', inputs: [...key('T'), OR, mouse('Click')] },
   ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'HIGHER, LOWER, TAKE THE POT', inputs: [{ finger: 'Tap them' }] }],
   chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN', 'DOUBLE OR NOTHING'],
   ifFail: KEEP_WINNINGS,
   bars: () => [countBar('steps', 'RIGHT GUESSES TO THE MOST', RC.steps, RC.steps, RC.steps)],
@@ -151,10 +157,15 @@ export const COCOA_COUNTER_POPUP: GamePopup = {
         line('A chef walks the kitchen. Go around them.', fromTier(CC.chef.fromTier)),
     ),
   controls: [
-    { action: 'WALK', inputs: [...WASD, OR, ...ARROWS, OR, finger('Drag')] },
+    { action: 'WALK', inputs: [...WASD, OR, ...ARROWS] },
     // The words doc's second part: E takes a mug, brews faster held, or slides your next mug.
     // One short label (the column is 66 wide), so the pop-up's left column fits.
-    { action: 'MUG', inputs: [...key('E'), OR, finger('The E button')] },
+    { action: 'MUG', inputs: [...key('E')] },
+  ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
+    { action: 'MUG', inputs: [{ button: 'MUG' }] },
   ],
   chips: (s) => [seconds(shiftTime(s)), 'ALL TOGETHER', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,
@@ -189,11 +200,10 @@ export const CAMPFIRE_SING_ALONG_POPUP: GamePopup = {
       CF.tiers[tierIn(s)].eighths > 0 && line('Quick notes between the beats.', fromTier(2)),
       CF.tiers[tierIn(s)].doubles > 0 && line('Two lanes at once.', fromTier(3)),
     ),
-  controls: [
-    {
-      action: 'SING',
-      inputs: [...key('←', '↓', '→'), OR, ...key('A', 'S', 'D'), OR, finger('Tap')],
-    },
+  controls: [{ action: 'SING', inputs: [...key('←', '↓', '→'), OR, ...key('A', 'S', 'D')] }],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'SING', inputs: [{ finger: 'Tap the lane as the note reaches the fire' }] },
   ],
   chips: () => ['ONE VERSE EACH', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,
@@ -456,6 +466,11 @@ export const HIKER_DICE_POPUP: GamePopup = {
   controls: [
     { action: 'ROLL', inputs: [...key('SPACE'), OR, mouse('Click')] },
     { action: 'STOP', inputs: [...key('ENTER')] },
+  ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'ROLL', inputs: [{ finger: 'Tap ROLL' }] },
+    { action: 'STOP', inputs: [{ finger: 'Tap STOP' }] },
   ],
   chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,

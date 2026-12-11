@@ -33,6 +33,8 @@ import { Squares } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
+import { PHONE } from './phoneGoneFishin';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const GF = BALANCE.minigames.goneFishin;
 const RAIL_Y = 32;
@@ -78,6 +80,7 @@ function Chest({ x, y }: { x: number; y: number }) {
 }
 
 export function GoneFishin({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newGoneFishin(

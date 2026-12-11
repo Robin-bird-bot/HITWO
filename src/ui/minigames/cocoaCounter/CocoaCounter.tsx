@@ -8,8 +8,9 @@
  * corners, the tray over their head. From Tier IV a chef walks the kitchen.
  *
  * WASD or the arrows walk; E takes a mug at a brewer with cocoa, brews
- * faster held at a dry one, and slides the next mug at a counter's end. On a
- * phone: drag to walk, and the E button. When the shift ends, everyone's
+ * faster held at a dry one, and slides the next mug at a counter's end. In
+ * Phone mode (60-phone-controls.md, section 8) the WALK stick walks and MUG
+ * is E, lit when it would do something. When the shift ends, everyone's
  * results stay up: {NAME} SERVED {n}, with the prize steps they reached.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
@@ -52,9 +53,7 @@ import { toScene } from '../sceneCoords';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { Squares } from '../quick/TurnBar';
-import { isPhone } from '../../app/device';
 import { GameShell, Scene } from '../shell/GameShell';
-import { Pad } from '../shell/Pad';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import {
   ANY_ROWS,
@@ -99,6 +98,8 @@ import {
   SLASH_ROWS,
   stillGame,
 } from './art';
+import { PHONE } from './phoneCocoaCounter';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const PIXEL = { imageRendering: 'pixelated' } as const;
 const FONT = 'var(--font-pixel)';
@@ -478,7 +479,8 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   const running = !still && !game.over;
   const demo = useDemoMode();
   const reduced = useReducedMotion();
-  const [phone] = useState(isPhone);
+  // Phone mode (60, section 8): the WALK stick holds the arrows, MUG holds E.
+  const phone = usePhoneInput(PHONE, { active: hikers.find((h) => h.id === game.server) });
   useFixedLoop(running, setGame, tick);
   useReportOnce(game, still, onDone, result);
   const colorOf = (id: string) => hikers.find((h) => h.id === id)?.color ?? g(5);
@@ -535,14 +537,15 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
     return () => window.removeEventListener('blur', clear);
   }, []);
 
-  // A phone: a finger on the floor walks the hiker there (a drag keeps them following it).
+  // A touch screen on a computer: a finger on the floor walks the hiker there (a drag keeps
+  // them following it). On a phone the WALK stick walks.
   const finger = useRef<number | null>(null);
   const follow = (e: ReactPointerEvent) => {
     const p = toScene(sceneRef.current, e.clientX, e.clientY);
     setGame((s) => walkTo(s, p.x, p.y));
   };
   const onPointerDown = (e: ReactPointerEvent) => {
-    if (!running || demo || e.pointerType === 'mouse') return;
+    if (!running || demo || phone.on || e.pointerType === 'mouse') return;
     e.preventDefault();
     finger.current = e.pointerId;
     follow(e);
@@ -594,6 +597,21 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   const phase = reduced ? 0 : Math.floor(game.time * 3) % 2;
   const shown = !!server;
   const does = eDoes(game);
+  // On a phone MUG lights where E would do something (in place of the E cap).
+  const mugLit = running && !!does;
+  useEffect(() => {
+    phone.show('mug', { lit: mugLit });
+  }, [phone, mugLit]);
+  // The pop-up's demo on a phone: the WALK knob leans the way the bot walks.
+  const shownAt = useRef({ x: game.x, y: game.y });
+  useEffect(() => {
+    if (!demo || !phone.on) return;
+    const dx = game.x - shownAt.current.x;
+    const dy = game.y - shownAt.current.y;
+    shownAt.current = { x: game.x, y: game.y };
+    const len = Math.hypot(dx, dy);
+    phone.mirror('walk', len > 1e-3 ? { x: dx / len, y: dy / len } : { x: 0, y: 0 });
+  }, [demo, phone, game.x, game.y]);
   // The brewers, the chef and the hiker, back to front by where their feet are.
   const standing = [
     ...game.brewers.map((b) => ({
@@ -632,7 +650,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
         value: game.shiftSec > 0 ? Math.max(0, game.clock) / game.shiftSec : 0,
         live: running && !game.shiftOver,
       }}
-      hint="WASD MOVES · E: TAKE A MUG, HOLD TO BREW, SLIDE A MUG"
+      hint={phone.on ? PHONE.hint : 'WASD MOVES · E: TAKE A MUG, HOLD TO BREW, SLIDE A MUG'}
       hikers={hikers}
       word={(id) => `SERVED ${game.served[id] ?? 0}`}
       extra={(id) => (
@@ -647,9 +665,6 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      overlay={
-        phone && running && !demo ? <Pad label="E" x={6} onDown={pressDown} onUp={letGo} /> : null
-      }
     >
       <Scene>
         <image href={art('room.png')} width={320} height={240} style={PIXEL} />
@@ -729,7 +744,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
           <BrewRing key={b.kind} b={b} boosted={b.kind === boosted} />
         ))}
         {shown && <OverheadTray game={game} bob={hikerBob} />}
-        {shown && does && <KeyCap game={game} />}
+        {shown && does && !phone.on && <KeyCap game={game} />}
         {game.shiftOver && <Results game={game} hikers={hikers} />}
       </Scene>
     </GameShell>

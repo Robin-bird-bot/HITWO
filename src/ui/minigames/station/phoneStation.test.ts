@@ -1,6 +1,7 @@
 /**
  * Abandoned Ranger Station on a phone (60-phone-controls.md, section 8.2):
- * the sticks walk, run and look, and SEARCH's word is what E does there.
+ * the sticks walk, run and look, and SEARCH's word is what E does there;
+ * Bountiful Ranger Station's sticks and SEARCH as well.
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../config/balance';
@@ -11,7 +12,21 @@ import {
   walkTo,
   type CreepyState,
 } from '../../../minigames/creepyStation/logic';
-import { creepyButton, creepyPress, creepySticks, lookAngle } from './phoneStation';
+import {
+  newAbandoned,
+  tick as abandonedTick,
+  type AbandonedState,
+} from '../../../minigames/abandonedStation/logic';
+import {
+  BOUNTIFUL_HINT,
+  bountifulButton,
+  bountifulSticks,
+  creepyButton,
+  creepyPress,
+  creepySticks,
+  lookAngle,
+  PHONE_BOUNTIFUL,
+} from './phoneStation';
 
 const ST = BALANCE.minigames.station;
 const STILL = { x: 0, y: 0, full: false };
@@ -112,5 +127,62 @@ describe('the station’s sticks (section 8.2)', () => {
     const spot = base.plan.furniture.find((f) => f.kind === 'locker' || f.kind === 'barrel')!;
     const s = { ...station(() => [spot]), pos: beside(base, spot) };
     expect(creepyPress(s)).toEqual(hide(s, spot.id));
+  });
+});
+
+describe('Bountiful Ranger Station on a phone (section 8.2, as Abandoned)', () => {
+  /** A fresh Bountiful with no rangers or ghosts, and only these pieces of furniture. */
+  function bountiful(only?: (s: AbandonedState) => AbandonedState['plan']['furniture']) {
+    const s = newAbandoned({ tier: 3, pool: ['wood'] }, ['a'], 5);
+    return {
+      ...s,
+      rangers: [],
+      ghosts: [],
+      plan: only ? { ...s.plan, furniture: only(s) } : s.plan,
+    };
+  }
+
+  it('SEARCH lights beside a piece not searched yet (what E searches), dark once searched', () => {
+    const base = bountiful();
+    const piece = base.plan.furniture[0]!;
+    let s = bountiful(() => [piece]);
+    s = { ...s, pos: beside(s as unknown as CreepyState, piece) };
+    expect(bountifulButton(s)).toEqual({ word: 'SEARCH', lit: true });
+    expect(bountifulButton({ ...s, searched: [piece.id] })).toEqual({
+      word: 'SEARCH',
+      lit: false,
+    });
+    // Far from it: dark.
+    expect(bountifulButton({ ...s, pos: { x: s.pos.x + 6, y: s.pos.y + 6 } }).lit).toBe(false);
+  });
+
+  it('the WALK stick walks (it never runs); the LOOK stick points the lamp, which stays', () => {
+    const s = bountiful();
+    const walking = bountifulSticks(s, { x: 1, y: 0, full: true }, STILL);
+    expect(walking.move).toEqual({ x: 1, y: 0 });
+    // All the way or halfway, the same walk; the lamp follows it until LOOK is used.
+    const half = bountifulSticks(s, { x: 0.5, y: 0, full: false }, STILL);
+    expect(abandonedTick(half, 0.1).pos).toEqual(abandonedTick(walking, 0.1).pos);
+    expect(abandonedTick(walking, 0.1).facing).toBeCloseTo(0);
+    const looked = bountifulSticks(walking, STILL, { x: 0, y: 1 });
+    expect(looked.move).toEqual({ x: 0, y: 0 });
+    expect(looked.facing).toBeCloseTo(Math.PI / 2);
+    expect(looked.aimed).toBe(true);
+    // Let go of LOOK: the lamp stays where it was left, even walking.
+    const on = abandonedTick(bountifulSticks(looked, { x: -1, y: 0, full: false }, STILL), 0.2);
+    expect(on.facing).toBeCloseTo(Math.PI / 2);
+  });
+
+  it('the scheme: WALK left; SEARCH (E) above LOOK right; the phone hint', () => {
+    expect(PHONE_BOUNTIFUL.game).toBe('abandonedStation');
+    expect(PHONE_BOUNTIFUL.left).toEqual([{ kind: 'stick', id: 'walk', label: 'WALK' }]);
+    expect(PHONE_BOUNTIFUL.right!.map((c) => ('label' in c ? c.label : ''))).toEqual([
+      'SEARCH',
+      'LOOK',
+    ]);
+    expect(PHONE_BOUNTIFUL.right![0]).toMatchObject({ key: 'e' });
+    expect(BOUNTIFUL_HINT).toBe(
+      'LOOK WITH THE RIGHT STICK · SEARCH EVERYTHING BEFORE TIME RUNS OUT',
+    );
   });
 });

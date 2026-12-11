@@ -25,6 +25,8 @@ import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
+import { PHONE } from './phoneCairnStacker';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const CS = BALANCE.minigames.cairnStacker;
 const CELL_W = 14;
@@ -62,6 +64,7 @@ function Stone({ x, y, w, fill }: { x: number; y: number; w: number; fill: strin
 }
 
 export function CairnStacker({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  const phone = usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newCairnStacker(
@@ -97,7 +100,9 @@ export function CairnStacker({ settings, hikers, seed, onDone, still = false }: 
   };
   useKeys(running, (k) => {
     if (k === ' ' || k === 'Enter') {
-      act(game.phase === 'offer' ? 'keep' : 'drop');
+      // On a phone Space is the strip's DROP: it only drops (the offer has its own buttons).
+      if (game.phase !== 'offer') act('drop');
+      else if (!phone.on) act('keep');
       return true;
     }
     if (k === 't' && game.phase === 'offer') {
@@ -159,8 +164,8 @@ export function CairnStacker({ settings, hikers, seed, onDone, still = false }: 
       overlay={
         game.phase === 'offer' && playing(game.turns) ? (
           <>
-            {btn('TAKE IT (T)', 70, 80, 'take')}
-            {btn('KEEP STACKING (SPACE)', 160, 100, 'keep')}
+            {btn(phone.on ? 'TAKE IT' : 'TAKE IT (T)', 70, 80, 'take')}
+            {btn(phone.on ? 'KEEP STACKING' : 'KEEP STACKING (SPACE)', 160, 100, 'keep')}
           </>
         ) : null
       }

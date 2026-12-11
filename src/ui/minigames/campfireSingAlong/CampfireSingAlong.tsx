@@ -26,6 +26,8 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
 import quick from '../quick/Quick.module.css';
+import { PHONE } from './phoneCampfireSingAlong';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const CF = BALANCE.minigames.campfireSingAlong;
 const LANE_X = [124, 160, 196];
@@ -49,6 +51,7 @@ export function CampfireSingAlong({
   onDone,
   still = false,
 }: PuzzleRunProps) {
+  const phone = usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newSingAlong(
@@ -91,7 +94,7 @@ export function CampfireSingAlong({
       name="CAMPFIRE SING-ALONG"
       tier={tier}
       meter={{ label: `IN TUNE ${Math.round(acc * 100)}%`, value: acc }}
-      hint="PRESS ← ↓ → (OR A S D) AS EACH NOTE REACHES THE LINE."
+      hint={phone.on ? PHONE.hint : 'PRESS ← ↓ → (OR A S D) AS EACH NOTE REACHES THE LINE.'}
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR VERSE` : null}
       hikers={hikers}
       word={(id) => turnWord(game.turns, id)}

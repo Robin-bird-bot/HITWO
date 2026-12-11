@@ -42,6 +42,8 @@ import { mgSfx, soundsMuted } from '../sound';
 import { Squares } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
+import { PHONE } from './phoneSnakeSlots';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const SS = BALANCE.minigames.snakeSlots;
 
@@ -235,6 +237,7 @@ const arch = (u: number, lift = 0) => {
 const resName = (id: string) => (RESOURCE_BY_ID.get(id as ResourceId)?.name ?? id).toUpperCase();
 
 export function SnakeSlots({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newSnakeSlots(

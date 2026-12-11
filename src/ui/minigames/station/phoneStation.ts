@@ -23,6 +23,12 @@ import {
   type CreepyState,
 } from '../../../minigames/creepyStation/logic';
 import { areaOf } from '../../../minigames/creepyStation/areas';
+import {
+  look as bountifulLook,
+  nearest,
+  steer as bountifulSteer,
+  type AbandonedState,
+} from '../../../minigames/abandonedStation/logic';
 import { playing } from '../../../minigames/quick/turns';
 import { distTo } from '../../../minigames/station/plan';
 import type { PhoneScheme } from '../phone/scheme';
@@ -39,6 +45,25 @@ export const PHONE_CREEPY: PhoneScheme = {
     { kind: 'stick', id: 'look', label: 'LOOK' },
   ],
   onGame: [{ gesture: 'tap', does: 'use the furniture or door there' }],
+};
+
+/** Bountiful's hint on a phone (59-60-game-text.md, Phone hints). */
+export const BOUNTIFUL_HINT = 'LOOK WITH THE RIGHT STICK · SEARCH EVERYTHING BEFORE TIME RUNS OUT';
+
+/**
+ * Bountiful Ranger Station on a phone (words from 59-60-game-text.md): as
+ * Abandoned, without running (it has none).
+ */
+export const PHONE_BOUNTIFUL: PhoneScheme = {
+  game: 'abandonedStation',
+  left: [{ kind: 'stick', id: 'walk', label: 'WALK' }],
+  // E searches the nearest piece in reach.
+  right: [
+    { kind: 'button', id: 'search', label: 'SEARCH', key: 'e' },
+    { kind: 'stick', id: 'look', label: 'LOOK' },
+  ],
+  onGame: [{ gesture: 'tap', does: 'walk there, or search the furniture there' }],
+  hint: BOUNTIFUL_HINT,
 };
 
 /** A stick now (x and y from −1 to 1, `full` all the way). */
@@ -127,4 +152,21 @@ export function creepyPress(s: CreepyState): CreepyState {
     return walkTo(s, { x: d.x, y: d.y });
   }
   return pressE(s);
+}
+
+/** Bountiful Ranger Station's sticks this step (it walks; it doesn't run). */
+export const bountifulSticks = (
+  s: AbandonedState,
+  walk: StickNow,
+  lookStick: { x: number; y: number },
+) =>
+  sticksOn(s, walk, lookStick, {
+    steer: (st, x, y) => bountifulSteer(st, x, y),
+    look: bountifulLook,
+  });
+
+/** Bountiful Ranger Station's button now: SEARCH, lit next to a piece not searched yet (what E searches). */
+export function bountifulButton(s: AbandonedState): StationButton {
+  if (s.over || !playing(s.turns) || s.searching || s.kicked !== null) return IDLE;
+  return nearest(s) ? { word: 'SEARCH', lit: true } : IDLE;
 }

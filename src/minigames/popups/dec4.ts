@@ -8,7 +8,6 @@ import { BALANCE } from '../../config/balance';
 import { extraLivesOf } from '../customMods';
 import {
   countBar,
-  finger,
   hikerCount,
   key,
   line,
@@ -28,6 +27,7 @@ import {
 } from './common';
 import { ropeCount } from '../ropeSwing/logic';
 import { TIER_LABELS, TIERS } from '../types';
+import { LIGHT_SWITCH } from './puzzle';
 import type { GamePopup, IfFail } from './types';
 
 const MG = BALANCE.minigames;
@@ -68,7 +68,18 @@ export const RESOURCE_MEMORY_POPUP: GamePopup = {
         ),
     );
   },
-  controls: [tapRow('FLIP'), { action: 'FLASHLIGHT', inputs: [mouse('Point'), OR, finger('Tap')] }],
+  controls: [
+    { action: 'FLIP', inputs: [mouse('Click')] },
+    { action: 'FLASHLIGHT', inputs: [mouse('Point')] },
+  ],
+  // Phone mode (60-phone-controls.md, sections 8 and 8.1; words from 59-60-game-text.md):
+  // in the dark, the flashlight is the switch's FINGER or STICK.
+  phoneControls: [
+    { action: 'FLIP', inputs: [{ finger: 'Tap' }] },
+    { action: 'FLASHLIGHT', inputs: [{ finger: 'Drag' }], when: 'finger', onlyIf: memoryDark },
+    { action: 'FLASHLIGHT', inputs: [{ stick: 'RIGHT' }], when: 'stick', onlyIf: memoryDark },
+  ],
+  phoneSwitch: { ...LIGHT_SWITCH, action: 'FLASHLIGHT' },
   chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,
   bars: (s) => {
@@ -110,7 +121,12 @@ export const SNAKE_SLOTS_POPUP: GamePopup = {
       `Pull the lever up to ${numOr(s, 'spins', SS.spins)} times. The first spin is free; each one after costs a random resource from your pack, shown before you spin. **Cash out to keep your tray: three snakes steal a prize back.** One hiker at a time.`,
     ),
   rules: () => rulesOf(line('Three 7s win a Tier III item.')),
-  controls: [tapRow('SPIN', 'SPACE'), tapRow('CASH OUT', 'C')],
+  controls: [
+    { action: 'SPIN', inputs: [mouse('Click'), OR, ...key('SPACE')] },
+    { action: 'CASH OUT', inputs: [mouse('Click'), OR, ...key('C')] },
+  ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'SPIN, CASH OUT', inputs: [{ finger: 'Tap them' }] }],
   chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,
   bars: (s) => {
@@ -146,12 +162,9 @@ export const ROCCO_SHELL_GAME_POPUP: GamePopup = {
       s.night === 'on' && line('It’s dark: only the circle around your pointer is lit.'),
     );
   },
-  controls: [
-    {
-      action: 'PICK',
-      inputs: [mouse('Click a bin'), OR, finger('Tap a bin'), OR, ...key('←', '→', 'SPACE')],
-    },
-  ],
+  controls: [{ action: 'PICK', inputs: [mouse('Click a bin'), OR, ...key('←', '→', 'SPACE')] }],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'PICK', inputs: [{ finger: 'Tap a bin' }] }],
   chips: (s) => ['ONE AT A TIME', 'KEEP WHAT YOU WIN', ...(s.night === 'on' ? ['NIGHT'] : [])],
   ifFail: KEEP_WINNINGS,
   bars: (s) => {
@@ -194,9 +207,11 @@ export const PINECONE_PLINKO_POPUP: GamePopup = {
         line('A bumper slides along the middle and knocks cones outward.', fromTier(4)),
     ),
   controls: [
-    { action: 'AIM', inputs: [mouse('Move'), OR, finger('Drag'), OR, ...key('←', '→')] },
-    tapRow('DROP', 'SPACE'),
+    { action: 'AIM', inputs: [mouse('Move'), OR, ...key('←', '→')] },
+    { action: 'DROP', inputs: [mouse('Click'), OR, ...key('SPACE')] },
   ],
+  // Phone mode (60-phone-controls.md, sections 8 and 8.7; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'DROP', inputs: [{ finger: 'Tap where' }] }],
   chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,
   bars: (s) => {
@@ -229,15 +244,15 @@ export const GONE_FISHIN_POPUP: GamePopup = {
       line('Hold too long and the line snaps; let go too long and it slips off.'),
     ),
   controls: [
-    {
-      action: 'SLIDE THE HOOK',
-      inputs: [mouse('Point'), OR, finger('Drag'), OR, ...key('←', '→')],
-    },
-    {
-      action: 'DROP, REEL',
-      inputs: [mouse('Hold'), OR, finger('Hold'), OR, ...key('SPACE')],
-    },
-    { action: 'EASE OFF', inputs: [mouse('Let go'), OR, finger('Let go')] },
+    { action: 'SLIDE THE HOOK', inputs: [mouse('Point'), OR, ...key('←', '→')] },
+    { action: 'DROP, REEL', inputs: [mouse('Hold'), OR, ...key('SPACE')] },
+    { action: 'EASE OFF', inputs: [mouse('Let go')] },
+  ],
+  // Phone mode (60-phone-controls.md, sections 8 and 8.9; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'SLIDE THE HOOK', inputs: [{ finger: 'Drag' }] },
+    { action: 'DROP, REEL', inputs: [{ finger: 'Hold' }] },
+    { action: 'EASE OFF', inputs: [{ finger: 'Let go' }] },
   ],
   chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,
@@ -267,10 +282,15 @@ export const CITRO_TUB_POPUP: GamePopup = {
     ),
   rules: () => rulesOf(line('Each hiker gets a full tub. It’s all luck.')),
   controls: [
-    tapRow('PICK A BOTTLE', 'SPACE'),
+    { action: 'PICK A BOTTLE', inputs: [mouse('Click'), OR, ...key('SPACE')] },
     { action: 'LOOK ALONG', inputs: [...key('←', '→')] },
-    { action: 'ANOTHER PICK', inputs: [mouse('Click'), OR, finger('Tap'), OR, ...key('B')] },
-    { action: 'DONE', inputs: [mouse('Click'), OR, finger('Tap'), OR, ...key('ENTER')] },
+    { action: 'ANOTHER PICK', inputs: [mouse('Click'), OR, ...key('B')] },
+    { action: 'DONE', inputs: [mouse('Click'), OR, ...key('ENTER')] },
+  ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'PICK A BOTTLE', inputs: [{ finger: 'Tap it' }] },
+    { action: 'ANOTHER PICK, DONE', inputs: [{ finger: 'Tap them' }] },
   ],
   chips: () => ['ONE AT A TIME', 'KEEP WHAT YOU WIN'],
   ifFail: KEEP_WINNINGS,
@@ -586,9 +606,15 @@ export const ABANDONED_STATION_POPUP: GamePopup = {
     );
   },
   controls: [
-    { action: 'WALK', inputs: [mouse('Click'), OR, finger('Tap'), OR, ...WASD] },
+    { action: 'WALK', inputs: [mouse('Click'), OR, ...WASD] },
     { action: 'LOOK', inputs: [mouse('Point')] },
-    tapRow('SEARCH', 'E'),
+    { action: 'SEARCH', inputs: [mouse('Click'), OR, ...key('E')] },
+  ],
+  // Phone mode (60-phone-controls.md, sections 8 and 8.2; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
+    { action: 'LOOK', inputs: [{ stick: 'RIGHT' }] },
+    { action: 'SEARCH', inputs: [{ button: 'SEARCH' }, 'or', { finger: 'tap it' }] },
   ],
   chips: (s) => ['ONE AT A TIME', seconds(numOr(s, 'sec', ABS.tiers[tierIn(s)].sec))],
   ifFail: KEEP_WINNINGS,

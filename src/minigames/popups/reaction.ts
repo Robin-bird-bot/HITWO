@@ -14,7 +14,6 @@ import {
   countBar,
   FAIL_ENERGY,
   FAIL_PASSING,
-  finger,
   fromTier,
   hikerCount,
   key,
@@ -84,12 +83,9 @@ export const RACCOON_SHUFFLE_POPUP: GamePopup = {
       s.night === 'on' && line('It’s dark: only the circle around your pointer is lit.'),
     );
   },
-  controls: [
-    {
-      action: 'PICK',
-      inputs: [mouse('Click a bin'), OR, finger('Tap a bin'), OR, ...key('←', '→', 'SPACE')],
-    },
-  ],
+  controls: [{ action: 'PICK', inputs: [mouse('Click a bin'), OR, ...key('←', '→', 'SPACE')] }],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'PICK', inputs: [{ finger: 'Tap a bin' }] }],
   chips: (s) => ['ONE AT A TIME', ...(s.night === 'on' ? ['NIGHT'] : [])],
   ifFail: [
     {
@@ -519,7 +515,12 @@ export const FIREFLY_CATCH_POPUP: GamePopup = {
   },
   controls: [
     { action: 'MOVE THE RING', inputs: [mouse('Point'), OR, ...key('←', '↑', '→', '↓')] },
-    tapRow('CATCH', 'SPACE'),
+    { action: 'CATCH', inputs: [mouse('Click'), OR, ...key('SPACE')] },
+  ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'MOVE THE RING', inputs: [{ stick: 'LEFT' }] },
+    { action: 'CATCH', inputs: [{ button: 'CATCH' }] },
   ],
   chips: (s) => [seconds(numOr(s, 'time', FC.tiers[tierIn(s)].timeSec)), 'KEEP WHAT YOU WIN'],
   ifFail: [{ who: 'each', label: 'Each hiker keeps:', value: 'what they catch' }],
