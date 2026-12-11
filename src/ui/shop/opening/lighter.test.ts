@@ -132,12 +132,17 @@ describe('63 §3: the canvases at half size', () => {
     expect(html).not.toContain('data-pack-light');
   });
 
-  it('the scene scales the canvases once, so the drawing is in stage px either way', () => {
+  it("the scene sets the canvases' scale, so the drawing is in stage px either way", () => {
     vi.stubGlobal('requestAnimationFrame', () => 1);
     vi.stubGlobal('cancelAnimationFrame', () => undefined);
-    const scene = (lighter: boolean) => {
-      const scaled: [number, number][] = [];
-      const ctx = { scale: (x: number, y: number) => scaled.push([x, y]) };
+    // The canvas keeps its transform between scenes, as a real one does: React's StrictMode
+    // builds a second Scene on the same canvas in dev, which must not halve it again.
+    const scene = (lighter: boolean, times = 1) => {
+      let m = [1, 0, 0, 1, 0, 0];
+      const ctx = {
+        scale: (x: number, y: number) => (m = [m[0]! * x, 0, 0, m[3]! * y, 0, 0]),
+        setTransform: (...v: number[]) => (m = v),
+      };
       const canvas = { getContext: () => ctx };
       const el = { addEventListener() {}, removeEventListener() {}, style: {} };
       const els = {
@@ -153,19 +158,19 @@ describe('63 §3: the canvases at half size', () => {
         prog: el,
         dot: el,
       } as unknown as SceneEls;
-      const s = new Scene(
-        els,
-        { rip: () => null, phase: () => undefined, card: () => null },
-        { packColor: [1, 2, 3], reduced: false, lighter },
-      );
-      s.stop();
-      return scaled;
+      for (let i = 0; i < times; i++) {
+        const s = new Scene(
+          els,
+          { rip: () => null, phase: () => undefined, card: () => null },
+          { packColor: [1, 2, 3], reduced: false, lighter },
+        );
+        s.stop();
+      }
+      return m;
     };
-    expect(scene(true)).toEqual([
-      [0.5, 0.5],
-      [0.5, 0.5],
-    ]);
-    expect(scene(false)).toEqual([]);
+    expect(scene(true)).toEqual([0.5, 0, 0, 0.5, 0, 0]);
+    expect(scene(true, 2)).toEqual([0.5, 0, 0, 0.5, 0, 0]);
+    expect(scene(false)).toEqual([1, 0, 0, 1, 0, 0]);
   });
 });
 

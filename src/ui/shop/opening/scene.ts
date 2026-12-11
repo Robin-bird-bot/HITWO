@@ -231,11 +231,11 @@ export class Scene {
     this.fx = els.fx.getContext('2d');
     this.dust = els.dust.getContext('2d');
     // Lighter: the canvases are smaller (PackRip sizes them); everything is still drawn in stage px.
+    // Set, not multiplied: a second Scene on the same canvas (React's StrictMode builds it twice
+    // in dev) must not scale it again.
     const k = canvasScale(lighter);
-    if (k !== 1) {
-      this.fx?.scale(k, k);
-      this.dust?.scale(k, k);
-    }
+    this.fx?.setTransform(k, 0, 0, k, 0, 0);
+    this.dust?.setTransform(k, 0, 0, k, 0, 0);
     els.room.addEventListener('pointerdown', this.down);
     els.room.addEventListener('pointermove', this.move);
     els.room.addEventListener('pointerup', this.up);
