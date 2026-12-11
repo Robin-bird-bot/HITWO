@@ -24,6 +24,7 @@ export function colorVars(c: PlayerColor): CSSProperties {
     '--loop': `${LOOP[c.look]}s`,
     ...(c.look === 'trippy' ? { '--loop2': `${C.loopSec.trippyHues}s` } : {}),
     ...(c.look === 'opal' ? { '--loop2': `${C.loopSec.opalHues}s` } : {}),
+    ...(c.look === 'heatwave' ? { '--loop2': `${C.loopSec.heatwaveHaze}s` } : {}),
     ...(c.facets ? Object.fromEntries(c.facets.map((f, i) => [`--g${i + 1}`, f])) : {}),
     ...(c.shine
       ? {

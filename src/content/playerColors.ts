@@ -4,8 +4,10 @@
  * picked on each spot's tag in Hiker Select. They took the place of token
  * rings.
  *
- * In order: the four everyone owns (today's spot colors), the solids, the
- * animated ones, the eight gems (58-hikers-unlocks-and-crafters.md, section
+ * In order: the four everyone owns (today's spot colors), the solids (eight
+ * brighter ones after Charcoal, 59-injuries-slots-and-black-diamond.md,
+ * section 14), the animated ones (the four weather colors after Aurora, 59
+ * section 14), the eight gems (58-hikers-unlocks-and-crafters.md, section
  * 18), then Gold, Holographic and Prismatic. The gems and the last three have
  * a shine. Every color has a still shade, used wherever a color is drawn
  * small or as a line (graphs, map paths, tables, logs). The animated ones
@@ -37,6 +39,14 @@ export type PlayerColorId =
   | 'brown'
   | 'white'
   | 'charcoal'
+  | 'cherry'
+  | 'cobalt'
+  | 'kelly'
+  | 'hotPink'
+  | 'tangerine'
+  | 'sunflower'
+  | 'violet'
+  | 'aqua'
   | 'fiery'
   | 'frost'
   | 'galaxy'
@@ -46,6 +56,10 @@ export type PlayerColorId =
   | 'neon'
   | 'ocean'
   | 'aurora'
+  | 'rain'
+  | 'heatWave'
+  | 'snow'
+  | 'wind'
   | 'trippy'
   | 'diamond'
   | 'emerald'
@@ -70,6 +84,10 @@ export type ColorLook =
   | 'neon'
   | 'ocean'
   | 'aurora'
+  | 'rain'
+  | 'heatwave'
+  | 'snow'
+  | 'wind'
   | 'trippy'
   | 'gem'
   | 'opal'
@@ -134,6 +152,15 @@ export const PLAYER_COLORS: readonly PlayerColor[] = [
   { id: 'brown', name: 'Brown', shade: '#8A5A3A' },
   { id: 'white', name: 'White', shade: '#F4F1EA', light: true },
   { id: 'charcoal', name: 'Charcoal', shade: '#3A3A42' },
+  // Brighter solids (59 §14).
+  { id: 'cherry', name: 'Cherry', shade: '#E3192E' },
+  { id: 'cobalt', name: 'Cobalt', shade: '#1E5BFF' },
+  { id: 'kelly', name: 'Kelly Green', shade: '#14A83A' },
+  { id: 'hotPink', name: 'Hot Pink', shade: '#FF2E93' },
+  { id: 'tangerine', name: 'Tangerine', shade: '#FF7A00' },
+  { id: 'sunflower', name: 'Sunflower', shade: '#FFC400', light: true },
+  { id: 'violet', name: 'Violet', shade: '#8A3CFF' },
+  { id: 'aqua', name: 'Aqua', shade: '#00C2DC' },
   {
     id: 'fiery',
     name: 'Fiery',
@@ -197,6 +224,36 @@ export const PLAYER_COLORS: readonly PlayerColor[] = [
     shade: '#2BC4A0',
     look: 'aurora',
     keys: ['#19c48a', '#2be0c8', '#6a5cff', '#d16bff', '#6a5cff', '#2be0c8'],
+  },
+  // The weather colors (59 §14): `keys` are what a hiker in the color steps through in a minigame.
+  {
+    id: 'rain',
+    name: 'Rain',
+    shade: '#4E6E91',
+    look: 'rain',
+    keys: ['#2f4a6a', '#4E6E91', '#cfe4ff', '#5b7fa6'],
+  },
+  {
+    id: 'heatWave',
+    name: 'Heat Wave',
+    shade: '#F0642A',
+    look: 'heatwave',
+    keys: ['#b8301a', '#f0642a', '#ffb347', '#ffd27a', '#f0642a'],
+  },
+  {
+    id: 'snow',
+    name: 'Snow',
+    shade: '#BBD9EF',
+    look: 'snow',
+    light: true,
+    keys: ['#8fbadc', '#d9ecf8', '#ffffff', '#bbd9ef'],
+  },
+  {
+    id: 'wind',
+    name: 'Wind',
+    shade: '#5FA6A0',
+    look: 'wind',
+    keys: ['#3f8580', '#69b3aa', '#eefaf6', '#5fa6a0'],
   },
   {
     id: 'trippy',

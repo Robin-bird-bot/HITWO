@@ -537,6 +537,15 @@ export const BALANCE = {
         brown: { gold: 40 },
         white: { gold: 40 },
         charcoal: { gold: 40 },
+        // 59-injuries-slots-and-black-diamond.md, section 14. TODO(wyatt): [40] golden each.
+        cherry: { gold: 40 },
+        cobalt: { gold: 40 },
+        kelly: { gold: 40 },
+        hotPink: { gold: 40 },
+        tangerine: { gold: 40 },
+        sunflower: { gold: 40 },
+        violet: { gold: 40 },
+        aqua: { gold: 40 },
         fiery: { prism: 4 },
         frost: { prism: 4 },
         galaxy: { prism: 4 },
@@ -546,6 +555,11 @@ export const BALANCE = {
         neon: { prism: 4 },
         ocean: { prism: 4 },
         aurora: { prism: 4 },
+        // The weather colors (59, section 14). TODO(wyatt): [4] prismatic each.
+        rain: { prism: 4 },
+        heatWave: { prism: 4 },
+        snow: { prism: 4 },
+        wind: { prism: 4 },
         trippy: { prism: 5 },
         diamond: { prism: 6 },
         emerald: { prism: 6 },
@@ -566,7 +580,10 @@ export const BALANCE = {
        * [2.6], Holographic [3], Prismatic [3]. Galaxy's and Electric's aren't
        * given: Claude's [6] and [0.5], as the preview's. The gems (58, section
        * 18): a gleam every [2.8] s (`gem`, and Opal's `opal`); Opal's hues
-       * turn every [5] s (`opalHues`).
+       * turn every [5] s (`opalHues`). The weather colors (59-injuries-slots-
+       * and-black-diamond.md, section 14), as the preview's. TODO(wyatt): Rain
+       * [0.45], Heat Wave [1.1] and its haze [0.9] (`heatwaveHaze`), Snow
+       * [2.4], Wind [0.9].
        */
       loopSec: {
         fiery: 0.7,
@@ -578,6 +595,11 @@ export const BALANCE = {
         neon: 2.2,
         ocean: 1.6,
         aurora: 5,
+        rain: 0.45,
+        heatwave: 1.1,
+        heatwaveHaze: 0.9,
+        snow: 2.4,
+        wind: 0.9,
         trippy: 1.6,
         trippyHues: 2.4,
         gem: 2.8,
