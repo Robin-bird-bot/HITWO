@@ -1,7 +1,7 @@
 /**
  * Berry Patch after the Dec 7 review (53-dec-7-fixes-games-and-dodge-weather.md,
  * section 13): keys forgotten when the window loses focus, a held way kept
- * after a catch, the phone's Pad beside the maze (not on it), still creek
+ * after a catch, the maze drawn whole on a phone (60, section 8), still creek
  * and walk under reduced motion, and the pop-up's BEARS bar from the tier.
  * Dec 9 (58-hikers-unlocks-and-crafters.md, section 22; 58-game-text.md,
  * "Berry Patch"): any berry counts for its color, the rows' words, PASSED!
@@ -20,24 +20,10 @@ describe('53 §13: Berry Patch after the review', () => {
     expect(source).toContain('if (goes > 0 && way !== undefined) setGame((s) => steer(s, way));');
   });
 
-  it('on a phone, the maze shrinks to the right and the Pad sits beside it', () => {
-    const fit = /translate\(([\d.]+) ([\d.]+)\) scale\(([\d.]+)\)/.exec(source)!;
-    const [tx, ty, k] = [Number(fit[1]), Number(fit[2]), Number(fit[3])];
-    // The maze: 25 × 13 tiles of 12, from x 10 and y 30.
-    const left = 10 * k + tx;
-    const bottom = (30 + 13 * 12) * k + ty;
-    const right = (10 + 25 * 12) * k + tx;
-    expect(right).toBeLessThanOrEqual(320);
-    const pads = [...source.matchAll(/pad\('.', \d, (\d+), (\d+)\)/g)].map((m) => ({
-      x: Number(m[1]),
-      y: Number(m[2]),
-    }));
-    expect(pads).toHaveLength(4);
-    // The D-pad's buttons are 18 wide: all left of the maze.
-    for (const p of pads) expect(p.x + 18).toBeLessThanOrEqual(left);
-    // E sits under the maze.
-    const e = /<Pad label="E" x=\{(\d+)\} y=\{(\d+)\}/.exec(source)!;
-    expect(Number(e[2])).toBeGreaterThanOrEqual(bottom);
+  it('on a phone, the maze is drawn whole: WALK and HONEY are in the strips (60, section 8)', () => {
+    expect(source).not.toContain('<Pad');
+    expect(source).not.toContain('PHONE_FIT');
+    expect(source).toContain('usePhoneInput(BERRY_PATCH_PHONE');
   });
 
   it('the creek and the walk hold still under reduced motion', () => {

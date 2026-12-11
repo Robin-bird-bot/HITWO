@@ -7,7 +7,9 @@
  * with a flag whose cloth is in the hiker's color.
  *
  * Steering: Left and Right (or A and D), or the mouse (or a finger, while
- * it's down): the icon heads toward the pointer's x.
+ * it's down): the icon heads toward the pointer's x. On a phone
+ * (60-phone-controls.md, section 8) the STEER stick holds Left and Right,
+ * and the game itself takes no finger.
  */
 import { useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useFrameSounds, useMgLoop, type FrameSound } from '../sound';
@@ -42,6 +44,9 @@ import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { trailsBot } from '../../../minigames/trails/bot';
 import { useDemoBot, useDemoMode } from '../demo';
+import { usePhoneInput } from '../phone';
+import { usePhoneHintLine } from '../phone/playTouch';
+import { TRAILS_PHONE, TRAILS_PHONE_HINT } from './phoneTrailsClimb';
 
 const T = BALANCE.minigames.trails;
 const file = (f: string) => `minigames/trails/${f}`;
@@ -202,14 +207,28 @@ export function Trails({ settings, hikers, seed, onDone, still = false }: Puzzle
 
   // The pop-up's demo: the bot aims, as the pointer would.
   useDemoBot(demo && running, game, trailsBot, (x) => setGame((s) => aim(s, x)));
+  // Phone mode: the STEER stick's keys steer; the hint moves to the left strip.
+  const phone = usePhoneInput(TRAILS_PHONE, who ? { active: byId(who) } : {});
+  const comeback = `${who ? byId(who).name.toUpperCase() : ''} IS BACK TO FINISH THE TRAIL.`;
+  const hint = usePhoneHintLine(
+    phone,
+    game.comeback ? comeback : 'MOVE LEFT AND RIGHT TO STAY ON THE TRAIL. REACH YOUR CHECKPOINT.',
+    game.comeback ? comeback : TRAILS_PHONE_HINT,
+  );
   return (
     <PixelScreen ref={sceneRef} measure={!still}>
       <div
         className={q.play}
-        onPointerDown={(e) => running && pointAt(e)}
-        onPointerMove={(e) => (e.pointerType === 'mouse' || e.buttons) && running && pointAt(e)}
-        onPointerUp={(e) => e.pointerType !== 'mouse' && setGame((s) => aim(s, null))}
-        onPointerLeave={() => setGame((s) => aim(s, null))}
+        {...(phone.on
+          ? {}
+          : {
+              onPointerDown: (e: ReactPointerEvent) => running && pointAt(e),
+              onPointerMove: (e: ReactPointerEvent) =>
+                (e.pointerType === 'mouse' || e.buttons) && running && pointAt(e),
+              onPointerUp: (e: ReactPointerEvent) =>
+                e.pointerType !== 'mouse' && setGame((s) => aim(s, null)),
+              onPointerLeave: () => setGame((s) => aim(s, null)),
+            })}
         onContextMenu={(e) => e.preventDefault()}
       >
         {/* The ground, the river and the trail, scrolling down. */}
@@ -395,11 +414,7 @@ export function Trails({ settings, hikers, seed, onDone, still = false }: Puzzle
           </span>
         )}
 
-        <p className={`${ui.muted} ${q.hint}`}>
-          {game.comeback
-            ? `${who ? byId(who).name.toUpperCase() : ''} IS BACK TO FINISH THE TRAIL.`
-            : 'MOVE LEFT AND RIGHT TO STAY ON THE TRAIL. REACH YOUR CHECKPOINT.'}
-        </p>
+        {hint.inScene && <p className={`${ui.muted} ${q.hint}`}>{hint.text}</p>}
 
         {/* The top HUD. */}
         <div className={`${ui.box} ${hud.name}`}>TRAILS · {info.name.toUpperCase()}</div>

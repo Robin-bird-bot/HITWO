@@ -4,9 +4,10 @@
  * section 15; mock-up `docs/mockups/dec6-evening/leaf-raker.png`): a lawn
  * from above with leaves scattered on it and a tarp in the top-right corner.
  * Each hiker's leaves are in their color, the plain ones in the greens. The
- * first hiker in line walks with WASD or the arrows (the Pad on a phone);
- * the rake points the way the mouse is from the screen's middle (a faint
- * ring; a drag on a phone), and leaves its head touches move with it. Each
+ * first hiker in line walks with WASD or the arrows; the rake points the way
+ * the mouse is from the screen's middle (a faint ring), and leaves its head
+ * touches move with it. On a phone (60-phone-controls.md, section 8): the
+ * WALK stick, and the RAKE stick or a drag on the game points the rake. Each
  * hiker's count shows in the strip; the LEAVES meter counts the party's
  * leaves that count; the clock box at the top left counts down.
  *
@@ -46,9 +47,9 @@ import { leafPaths } from '../leafSearch/art';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { toScene } from '../sceneCoords';
-import { isPhone } from '../../app/device';
+import { usePhoneInput } from '../phone';
+import { LEAF_RAKER_PHONE, rakePointer } from './phoneLeafRaker';
 import { GameShell, Scene } from '../shell/GameShell';
-import { Pad } from '../shell/Pad';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import { chunkyByFeet } from '../shell/pixelPlacement';
 import { pixelDigits, pixelDigitsWidth, rrectRows } from '../shell/pixelShapes';
@@ -58,10 +59,9 @@ import { CROSS, edgeDots, lawnSpecks, MIDDLE_RING, rakePaths, tarpPaths, windArr
 const LR = BALANCE.minigames.leafRaker;
 const T = LR.tarp;
 
-/** The words (53-game-text.md; the phone's hint and the words at the end are Claude's). */
+/** The words (53-game-text.md; the words at the end are Claude's; the phone's hint is 59-60-game-text.md's). */
 const WORDS = {
   hint: 'WASD MOVES · THE RAKE POINTS TOWARD THE MOUSE',
-  phone: 'THE PAD WALKS · DRAG TO AIM THE RAKE',
   made: 'ENOUGH LEAVES!',
   short: 'TIME’S UP!',
 } as const;
@@ -76,13 +76,6 @@ const KEY_WAY: Readonly<Record<string, Way>> = {
   a: 'left',
   ArrowRight: 'right',
   d: 'right',
-};
-
-const PAD_WAY: Readonly<Record<string, Way>> = {
-  'pad:up': 'up',
-  'pad:down': 'down',
-  'pad:left': 'left',
-  'pad:right': 'right',
 };
 
 /** The chunky hiker's sleeve ends this far above their feet (the rake's hand). */
@@ -190,7 +183,6 @@ function Rake({ game, hand }: { game: LeafRakerState; hand: { x: number; y: numb
 
 export function LeafRaker({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [phone] = useState(isPhone);
   const [game, setGame] = useState(() => {
     const s = newLeafRaker(
       leafRakerOptions(settings),
@@ -201,24 +193,37 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
     return still ? playFor(s, LR.stillSec, seed) : s;
   });
   const sceneRef = useRef<HTMLDivElement>(null);
-  // Each key (or Pad button, as "pad:up") held down now; a way walks while any of its keys is held.
+  // Each key held down now (the WALK stick's too, on a phone); a way walks while any of its keys is held.
   const held = useRef(new Set<string>());
-  // The finger aiming the rake on a phone (not the one on the Pad).
+  // The finger aiming the rake on a touch screen.
   const aiming = useRef<number | null>(null);
   const running = !still && !game.over;
   const demo = useDemoMode();
   const reduced = useReducedMotion();
+  // Phone mode: the WALK stick holds the arrows; the RAKE stick points the rake (and leaves it).
+  const rakerNow = raker(game);
+  const phone = usePhoneInput(
+    LEAF_RAKER_PHONE,
+    rakerNow ? { active: hikers.find((h) => h.id === rakerNow) } : {},
+  );
+  const phoneRef = useRef(phone);
+  useEffect(() => {
+    phoneRef.current = phone;
+  });
 
-  // The held keys (or Pad buttons) walk the hiker, every step.
+  // The held keys walk the hiker, every step; the RAKE stick aims.
   useFixedLoop(running, setGame, (s, dt) => {
     if (demo) return tick(s, dt);
     const on = new Set<Way>();
     for (const k of held.current) {
-      const w = KEY_WAY[k] ?? PAD_WAY[k];
+      const w = KEY_WAY[k];
       if (w) on.add(w);
     }
     const n = (w: Way) => (on.has(w) ? 1 : 0);
-    return tick(walk(s, n('right') - n('left'), n('down') - n('up')), dt);
+    const ph = phoneRef.current;
+    const p = ph.on ? rakePointer(ph.stick('rake')) : null;
+    const aimed = p ? aimAt(s, p.x, p.y) : s;
+    return tick(walk(aimed, n('right') - n('left'), n('down') - n('up')), dt);
   });
   useReportOnce(game, still, onDone, result);
   useClockTicks(game.timeLeft, running);
@@ -288,20 +293,6 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
   );
   const doneWord =
     game.stage === 'done' && game.outcome ? WORDS[game.outcome === 'made' ? 'made' : 'short'] : '';
-  const pad = (label: string, w: Way, x: number, y: number) => (
-    <Pad
-      label={label}
-      x={x}
-      y={y}
-      width={18}
-      onDown={() => {
-        held.current.add(`pad:${w}`);
-      }}
-      onUp={() => {
-        held.current.delete(`pad:${w}`);
-      }}
-    />
-  );
 
   return (
     <GameShell
@@ -314,7 +305,7 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
         value: count / Math.max(1, goalAll),
         live: running && game.stage === 'play',
       }}
-      hint={phone ? WORDS.phone : WORDS.hint}
+      hint={phone.on ? LEAF_RAKER_PHONE.hint : WORDS.hint}
       hikers={hikers}
       word={(id) => {
         // Each hiker's leaves on the tarp (Claude's: like Camp Cleanup's strip).
@@ -341,16 +332,6 @@ export function LeafRaker({ settings, hikers, seed, onDone, still = false }: Puz
       onPointerUp={(e) => {
         if (e.pointerId === aiming.current) aiming.current = null;
       }}
-      overlay={
-        phone && running && !demo ? (
-          <>
-            {pad('↑', 'up', 28, 136)}
-            {pad('←', 'left', 8, 156)}
-            {pad('→', 'right', 48, 156)}
-            {pad('↓', 'down', 28, 176)}
-          </>
-        ) : null
-      }
     >
       <Scene>
         <g shapeRendering="crispEdges">

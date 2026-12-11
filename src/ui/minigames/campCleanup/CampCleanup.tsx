@@ -6,6 +6,7 @@
  * hiker's bags out of the quota.
  *
  * Turning: the arrow keys or WASD, a swipe, or a tap on a side of the head.
+ * On a phone (60-phone-controls.md, section 8): a swipe on the game.
  */
 import { useRef, useState } from 'react';
 import { asset } from '../../../config/assets';
@@ -24,6 +25,9 @@ import {
 import { TIER_LABELS, type MinigameSettings } from '../../../minigames/types';
 import { useTinted } from '../dodge/tint';
 import { useLaneInput } from '../lanes/useLaneInput';
+import { usePhoneInput } from '../phone';
+import { usePhoneHintLine, usePlayerTouch, way4 } from '../phone/playTouch';
+import { CAMP_CLEANUP_PHONE } from './phoneCampCleanup';
 import { Bar } from '../Bar';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
@@ -125,6 +129,15 @@ export function CampCleanup({ settings, hikers, seed, onDone, still = false }: P
     onDir: (d) => setGame((s) => turn(s, d)),
   });
 
+  // Phone mode: a swipe on the game turns the line.
+  const phone = usePhoneInput(CAMP_CLEANUP_PHONE);
+  const touch = usePlayerTouch(sceneRef, phone, running, {
+    onSwipe: (way) => {
+      const d = way4(way);
+      if (d) setGame((s) => turn(s, d));
+    },
+  });
+
   const litArt = (f: string, color: string) => lit[litKey(file(f), color)] ?? asset(file(f));
   const colorOf = (id: string) => byId(id)?.color ?? '#d3dfaf';
   const done = (id: string) => bagsOf(game, id) >= game.quota;
@@ -151,6 +164,15 @@ export function CampCleanup({ settings, hikers, seed, onDone, still = false }: P
   const pickFresh =
     game.lastPickup && game.time - game.lastPickup.at < 0.6 ? game.lastPickup : null;
 
+  // The hint names no key: the same words on a phone, in the left strip.
+  const hintText =
+    game.phase === 'crash' || game.phase === 'wait'
+      ? 'CRASH! BAGS FELL OFF THE END. PICK A WAY.'
+      : game.countdown !== null
+        ? 'EVERYONE HAS ENOUGH. KEEP IT UP UNTIL THE COUNTDOWN ENDS.'
+        : 'STEER THE LINE. GRAB TRASH IN YOUR COLOR: EACH ONE ADDS A BAG BEHIND.';
+  const hint = usePhoneHintLine(phone, hintText, hintText);
+
   // The pop-up's demo: the bot turns through the same handler.
   useDemoBot(demo && running, game, campCleanupBot, (d) => setGame((s) => turn(s, d)));
   return (
@@ -158,8 +180,9 @@ export function CampCleanup({ settings, hikers, seed, onDone, still = false }: P
       <div
         ref={sceneRef}
         className={`${q.play} ${styles.play}`}
-        onPointerDown={input.onPointerDown}
-        onPointerUp={input.onPointerUp}
+        {...(phone.on
+          ? touch
+          : { onPointerDown: input.onPointerDown, onPointerUp: input.onPointerUp })}
         onContextMenu={(e) => e.preventDefault()}
       >
         <img
@@ -324,13 +347,7 @@ export function CampCleanup({ settings, hikers, seed, onDone, still = false }: P
           </div>
         )}
 
-        <p className={`${ui.muted} ${q.hint} ${styles.hint}`}>
-          {game.phase === 'crash' || game.phase === 'wait'
-            ? 'CRASH! BAGS FELL OFF THE END. PICK A WAY.'
-            : game.countdown !== null
-              ? 'EVERYONE HAS ENOUGH. KEEP IT UP UNTIL THE COUNTDOWN ENDS.'
-              : 'STEER THE LINE. GRAB TRASH IN YOUR COLOR: EACH ONE ADDS A BAG BEHIND.'}
-        </p>
+        {hint.inScene && <p className={`${ui.muted} ${q.hint} ${styles.hint}`}>{hint.text}</p>}
 
         {/* The top HUD: the time left. */}
         <div className={`${ui.box} ${hud.name}`}>CAMP CLEANUP</div>

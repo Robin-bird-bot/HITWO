@@ -387,11 +387,13 @@ export const ROPE_SWING_POPUP: GamePopup = {
   },
   // 52-game-text.md: "POWER UP: hold SPACE, a click, or the button · JUMP: let go".
   controls: [
-    {
-      action: 'POWER UP',
-      inputs: [...key('SPACE'), OR, mouse('Hold a click'), OR, finger('Hold the button')],
-    },
-    { action: 'JUMP', inputs: [mouse('Let go'), OR, finger('Let go')] },
+    { action: 'POWER UP', inputs: [...key('SPACE'), OR, mouse('Hold a click')] },
+    { action: 'JUMP', inputs: [mouse('Let go')] },
+  ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'POWER UP', inputs: [{ gesture: 'Hold' }] },
+    { action: 'JUMP', inputs: [{ gesture: 'Let go' }] },
   ],
   chips: () => ['ONE AT A TIME', 'PASSING'],
   ifFail: [{ who: 'each', label: 'Each hiker who falls:', value: 'go back, a Fall' }],
@@ -442,12 +444,15 @@ export const FLOOR_IS_LAVA_POPUP: GamePopup = {
   },
   controls: [
     { action: 'RUN', inputs: [...key('←', '→'), OR, ...key('A', 'D')] },
-    { action: 'JUMP', inputs: [...key('SPACE'), OR, finger('Tap JUMP')] },
-    // 52-game-text.md: "THROW A ROCK: E (aim with the mouse) · on a phone: tap where to throw".
-    {
-      action: 'THROW A ROCK',
-      inputs: [...key('E'), mouse('Aim with the mouse'), OR, finger('Tap where to throw')],
-    },
+    { action: 'JUMP', inputs: [...key('SPACE')] },
+    // 52-game-text.md: "THROW A ROCK: E (aim with the mouse)".
+    { action: 'THROW A ROCK', inputs: [...key('E'), mouse('Aim with the mouse')] },
+  ],
+  // Phone mode (60, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'RUN', inputs: [{ stick: 'LEFT' }] },
+    { action: 'JUMP', inputs: [{ button: 'JUMP' }] },
+    { action: 'THROW A ROCK', inputs: [{ gesture: 'Tap where' }] },
   ],
   chips: () => ['ONE AT A TIME', 'PASSING'],
   ifFail: [{ who: 'each', label: 'Each hiker caught:', value: 'go back, Burning' }],
@@ -540,7 +545,9 @@ export const LINE_OFF_POPUP: GamePopup = {
       t.brain === 'encircle' && line('The ants try to box you in.', 'TIER V'),
     );
   },
-  controls: [{ action: 'STEER', inputs: [...ARROWS, OR, ...WASD, OR, finger('Tap')] }],
+  controls: [{ action: 'STEER', inputs: [...ARROWS, OR, ...WASD, OR, mouse('Click')] }],
+  // Phone mode (60, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'STEER', inputs: [{ gesture: 'Swipe' }] }],
   chips: (s) => ['WHOLE PARTY', seconds(numOr(s, 'clock', LOF.clockSec))],
   ifFail: [{ who: 'everyone', label: 'The ants win:', value: 'everyone loses Food' }],
   bars: (s) => {

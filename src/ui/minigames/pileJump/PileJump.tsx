@@ -4,7 +4,8 @@
  * `cliff-dive.png`): one hiker at a time jumps off the ledge and falls down
  * the shaft between the cliff and the trees. The camera follows them down;
  * the DOWN meter and the gauge on the right edge show how far is left. A D
- * or ← → (◀ ▶ on a phone) steer, with a little drift. Branches and birds
+ * or ← → (the STEER stick on a phone: 60-phone-controls.md, section 8)
+ * steer, with a little drift. Branches and birds
  * cost a heart; land in the leaf pile, marked by an arrow as it comes into
  * view. The birds stay in the shaft, each flying its pattern at its own
  * depth (53-dec-7-fixes-games-and-dodge-weather.md, section 14).
@@ -40,9 +41,9 @@ import { useDemoBot, useDemoMode } from '../demo';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { Squares } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
-import { isPhone } from '../../app/device';
+import { usePhoneInput } from '../phone';
+import { PILE_JUMP_PHONE } from './phonePileJump';
 import { GameShell, Scene } from '../shell/GameShell';
-import { Pad } from '../shell/Pad';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import { chunkyByFeet } from '../shell/pixelPlacement';
 import { ellipseRows, rrectRows } from '../shell/pixelShapes';
@@ -69,20 +70,20 @@ const TRUNKS = [
 ] as const;
 const LEAF_KINDS: readonly LeafKind[] = ['maple', 'oak', 'long'];
 
-/** The words (52-game-text.md; the phone's hint and the landing words are Claude's). */
+/** The words (52-game-text.md; the landing words are Claude's; the phone's hint is 59-60-game-text.md's). */
 const WORDS: Readonly<
   Record<PileSkin, { name: string; hint: string; phone: string; missed: string }>
 > = {
   pile: {
     name: 'PILE JUMP',
     hint: 'A D OR ← → TO STEER · LAND IN THE PILE',
-    phone: 'TAP ◀ ▶ TO STEER · LAND IN THE PILE',
+    phone: 'STICK STEERS · LAND IN THE PILE',
     missed: 'MISSED THE PILE!',
   },
   cliffDive: {
     name: 'CLIFF DIVE',
     hint: 'A D OR ← → TO STEER · LAND IN THE DEEP WATER',
-    phone: 'TAP ◀ ▶ TO STEER · LAND IN THE DEEP WATER',
+    phone: 'STICK STEERS · LAND IN THE DEEP WATER',
     missed: 'MISSED THE DEEP WATER!',
   },
 };
@@ -225,7 +226,6 @@ function Bottom({ game, sy, seed }: { game: PileJumpState; sy: number; seed: num
 
 export function PileJump({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [phone] = useState(isPhone);
   const [game, setGame] = useState(() => {
     const s = newPileJump(
       pileJumpOptions(settings),
@@ -247,10 +247,6 @@ export function PileJump({ settings, hikers, seed, onDone, still = false }: Puzz
 
   const update = () =>
     setGame((s) => steer(s, (held.current.right ? 1 : 0) - (held.current.left ? 1 : 0)));
-  function hold(side: 'left' | 'right', on: boolean) {
-    held.current[side] = on;
-    update();
-  }
   useKeys(
     running,
     (k) => {
@@ -278,7 +274,16 @@ export function PileJump({ settings, hikers, seed, onDone, still = false }: Puzz
     window.addEventListener('blur', clear);
     return () => window.removeEventListener('blur', clear);
   }, [running]);
-  useDemoBot(demo && running, game, pileJumpBot, (d) => setGame((s) => steer(s, d)));
+  // Phone mode (60, section 8): the STEER stick holds ← and →; the demo moves its knob.
+  const stepping = current(game.turns);
+  const phone = usePhoneInput(
+    PILE_JUMP_PHONE,
+    stepping ? { active: hikers.find((h) => h.id === stepping) } : {},
+  );
+  useDemoBot(demo && running, game, pileJumpBot, (d) => {
+    phone.mirror('steer', { x: d, y: 0 });
+    setGame((s) => steer(s, d));
+  });
   // The jump's whoosh, a hit, a gust, and the landing.
   useFrameSounds(game, (a, b) => {
     if (still) return [];
@@ -397,7 +402,7 @@ export function PileJump({ settings, hikers, seed, onDone, still = false }: Puzz
       name={words.name}
       tier={tier}
       meter={{ label: 'DOWN', value: progress, live: game.stage === 'fall' }}
-      hint={phone ? words.phone : words.hint}
+      hint={phone.on ? words.phone : words.hint}
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
       hikers={hikers}
       word={(id) => turnWord(game.turns, id)}
@@ -405,24 +410,6 @@ export function PileJump({ settings, hikers, seed, onDone, still = false }: Puzz
       extra={(id) =>
         id === who && !game.over ? (
           <Squares total={game.hearts} lit={game.heartsLeft} label="Hearts" />
-        ) : null
-      }
-      overlay={
-        phone && running && !demo ? (
-          <>
-            <Pad
-              label="◀"
-              x={8}
-              onDown={() => hold('left', true)}
-              onUp={() => hold('left', false)}
-            />
-            <Pad
-              label="▶"
-              x={46}
-              onDown={() => hold('right', true)}
-              onUp={() => hold('right', false)}
-            />
-          </>
         ) : null
       }
     >

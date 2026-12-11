@@ -4,7 +4,8 @@
  * the bags of what they've eaten) against a line of ants (a red one leading
  * black ones), on a bigger board than Camp Cleanup's, with crumbs, a sugar
  * cube, and rocks and a stick from Tier III. Arrows or WASD steer; a tap
- * steers toward where you tapped. The meter weighs the two lines; the
+ * steers toward where you tapped. On a phone (60-phone-controls.md, section
+ * 8) a swipe steers. The meter weighs the two lines; the
  * clock is in it. The sprites are placeholders (tools/art/lineoff_placeholders.py).
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
@@ -27,6 +28,9 @@ import { toScene } from '../sceneCoords';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
+import { usePhoneInput } from '../phone';
+import { usePlayerTouch, way4 } from '../phone/playTouch';
+import { LINE_OFF_PHONE } from './phoneLineOff';
 
 const LO = BALANCE.minigames.lineOff;
 const KEYS: Readonly<Record<string, Dir>> = {
@@ -106,6 +110,14 @@ export function LineOff({ settings, hikers, seed, onDone, still = false }: Puzzl
     setGame((s) => turn(s, d));
   };
   useDemoBot(demo && running, game, lineOffBot, (d) => setGame((s) => turn(s, d)));
+  // Phone mode: a swipe on the game steers.
+  const phone = usePhoneInput(LINE_OFF_PHONE);
+  const touch = usePlayerTouch(sceneRef, phone, running, {
+    onSwipe: (way) => {
+      const d = way4(way);
+      if (d) setGame((s) => turn(s, d));
+    },
+  });
 
   const p = game.party.cells.length;
   const a = game.ants.cells.length;
@@ -126,7 +138,7 @@ export function LineOff({ settings, hikers, seed, onDone, still = false }: Puzzl
       banner={game.over ? (game.won ? 'LONGER THAN THE ANTS!' : 'THE ANTS WIN') : null}
       hikers={hikers}
       word={() => (game.over ? (game.won ? 'PASSED' : 'FAILED') : 'IN LINE')}
-      onPointerDown={onDown}
+      {...(phone.on ? touch : { onPointerDown: onDown })}
     >
       <Scene>
         <rect width={320} height={240} fill={g(8)} />

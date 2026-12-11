@@ -6,8 +6,11 @@
  * The look (50-gallery-mode-fixes-and-new-looks.md, section 10): storm
  * clouds, snowy pines, ice hail in three sizes with streaks, the aim line and
  * the crosshair, and the mock-ups' chunky hiker.
+ *
+ * On a phone (60-phone-controls.md, section 8.7) a tap aims and throws at
+ * once: the hiker turns to it and the aim line flashes there.
  */
-import { useRef, useState } from 'react';
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { extraLivesOf } from '../../../minigames/customMods';
 import { g, RED } from '../../../minigames/greens';
@@ -31,6 +34,8 @@ import { Squares } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { GameShell, Scene } from '../shell/GameShell';
+import { usePhoneInput } from '../phone';
+import { aimFlashing, HAILSTORM_PHONE } from './phoneHailstorm';
 import { PixelLayer } from '../shell/PixelLayer';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import { CHUNKY, chunkyByFeet, pxPath } from '../shell/pixelPlacement';
@@ -89,6 +94,18 @@ export function Hailstorm({ settings, hikers, seed, onDone, still = false }: Puz
     true,
   );
   useDemoBot(demo && running, game, hailstormBot, act);
+  // Phone mode: a tap turns the hiker, flashes the aim line there, and throws.
+  const phone = usePhoneInput(HAILSTORM_PHONE);
+  const [flashAt, setFlashAt] = useState<number | null>(null);
+  const throwAt = (e: ReactPointerEvent) => {
+    if (!running || demo) return;
+    e.preventDefault();
+    const p = toScene(sceneRef.current, e.clientX, e.clientY);
+    const out = throwBall(aimAt(game, p.x, p.y));
+    if (out.balls.length > game.balls.length) mgSfx('dodge.throw', { volume: 0.6 });
+    if (phone.on) setFlashAt(game.time);
+    setGame(out);
+  };
 
   const name = who ? byId(who).name.toUpperCase() : '';
   const reduced = useReducedMotion();
@@ -117,7 +134,11 @@ export function Hailstorm({ settings, hikers, seed, onDone, still = false }: Puz
         label: `STORM ${Math.max(0, Math.ceil(game.clock))}S · HAIL ${game.stones.length}`,
         value: Math.max(0, game.clock) / HS.tiers[tier].clockSec,
       }}
-      hint="AIM WITH THE POINTER (OR ← →) AND THROW. BIG HAIL BREAKS INTO SMALLER HAIL."
+      hint={
+        phone.on
+          ? HAILSTORM_PHONE.hint
+          : 'AIM WITH THE POINTER (OR ← →) AND THROW. BIG HAIL BREAKS INTO SMALLER HAIL.'
+      }
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
       hikers={hikers}
       word={(id) => turnWord(game.turns, id)}
@@ -127,19 +148,16 @@ export function Hailstorm({ settings, hikers, seed, onDone, still = false }: Puz
           <Squares total={heartsOf(game)} lit={game.hearts} label="Hearts" />
         ) : null
       }
-      onPointerMove={(e) => {
-        if (!running || demo) return;
-        const p = toScene(sceneRef.current, e.clientX, e.clientY);
-        setGame((s) => aimAt(s, p.x, p.y));
-      }}
-      onPointerDown={(e) => {
-        if (!running || demo) return;
-        e.preventDefault();
-        const p = toScene(sceneRef.current, e.clientX, e.clientY);
-        const out = throwBall(aimAt(game, p.x, p.y));
-        if (out.balls.length > game.balls.length) mgSfx('dodge.throw', { volume: 0.6 });
-        setGame(out);
-      }}
+      {...(phone.on
+        ? {}
+        : {
+            onPointerMove: (e: ReactPointerEvent) => {
+              if (!running || demo) return;
+              const p = toScene(sceneRef.current, e.clientX, e.clientY);
+              setGame((s) => aimAt(s, p.x, p.y));
+            },
+          })}
+      onPointerDown={throwAt}
     >
       <Scene>
         {/* The storm, the snowy pines and the snowfield. */}
@@ -149,7 +167,7 @@ export function Hailstorm({ settings, hikers, seed, onDone, still = false }: Puz
           <>
             <path
               d={pxPath(aimDashes(HERO.x, HERO.y, game.aim))}
-              fill={g(4)}
+              fill={aimFlashing(flashAt, game.time) ? g(0) : g(4)}
               shapeRendering="crispEdges"
             />
             <PixelSprite art={CROSSHAIR} colors={CROSSHAIR_COLORS} x={cross.x} y={cross.y} />

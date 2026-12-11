@@ -151,7 +151,10 @@ describe('no touch guesses (section 14)', () => {
       'rockSkipping/RockSkipping',
       'corral/Corral',
     ]) {
-      expect(SOURCES[`/src/ui/minigames/${game}.tsx`], game).toMatch(/useState\(isPhone\)/);
+      // Phone mode read once, or the phone layer's controls (60, section 8: usePhoneInput).
+      expect(SOURCES[`/src/ui/minigames/${game}.tsx`], game).toMatch(
+        /useState\(isPhone\)|usePhoneInput\(/,
+      );
     }
     expect(SOURCES['/src/ui/minigames/quick/IncomingBike.tsx']).toMatch(/isPhone\(\) \? 'swipe'/);
     expect(SOURCES['/src/ui/reveal/CardReveal.tsx']).toMatch(/useState\(isPhone\)/);

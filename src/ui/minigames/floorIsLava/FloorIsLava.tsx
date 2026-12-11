@@ -3,7 +3,8 @@
  * 8.7; 48, section 6.1): inside a cinder cone, ledges up to the rim, lava
  * rising from below, spiked ledges and erupting rocks higher up.
  * The camera follows the climber. ← → (or A, D) to run, Space, W or ↑ to
- * jump; on a phone, the buttons at the bottom.
+ * jump; on a phone (60-phone-controls.md, section 8), the RUN stick and JUMP
+ * in the strips.
  *
  * The look (50-gallery-mode-fixes-and-new-looks.md, section 10): a rock
  * shaft, rock ledges with their marks, the rim and the sky, Wyatt's magma
@@ -35,14 +36,15 @@ import { g, RED } from '../../../minigames/greens';
 import { MAGMA } from '../../../minigames/palette';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
 import { useDemoBot, useDemoMode } from '../demo';
+import { useCountingIn } from '../gameClock';
 import { toScene } from '../sceneCoords';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
-import { isPhone } from '../../app/device';
+import { usePhoneInput } from '../phone';
+import { FLOOR_IS_LAVA_HINT, FLOOR_IS_LAVA_PHONE } from './phoneFloorIsLava';
 import { GameShell, Scene } from '../shell/GameShell';
 import { MagmaPattern } from '../shell/MagmaPattern';
-import { Pad } from '../shell/Pad';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import { PixelLayer } from '../shell/PixelLayer';
 import { chunkyByFeet, pxPath } from '../shell/pixelPlacement';
@@ -178,7 +180,6 @@ function onScenePicture(target: EventTarget): boolean {
 
 export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [phone] = useState(isPhone);
   const [game, setGame] = useState(() =>
     newFloorIsLava(
       { tier, ...(typeof settings.height === 'number' ? { height: settings.height } : {}) },
@@ -196,13 +197,12 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
   useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
+  // Phone mode: the RUN stick and JUMP hold this game's keys; a tap throws.
+  const phone = usePhoneInput(FLOOR_IS_LAVA_PHONE, who ? { active: byId(who) } : {});
+  const counting = useCountingIn();
 
   const update = () =>
     setGame((s) => steer(s, (held.current.right ? 1 : 0) - (held.current.left ? 1 : 0)));
-  function hold(side: 'left' | 'right', on: boolean) {
-    held.current[side] = on;
-    update();
-  }
   const hop = () => {
     if (game.stage !== 'climb') return;
     if (game.on >= 0) mgSfx('crossing.hop', { volume: 0.6 });
@@ -264,7 +264,11 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
       else if ('throw' in a) {
         setGame((s) => throwRock(s, a.throw));
         mgSfx('dodge.throw', { volume: 0.6 });
-      } else setGame((s) => steer(s, a.dir));
+      } else {
+        // On a phone the demo moves the RUN stick's knob as the bot runs.
+        phone.mirror('run', { x: a.dir, y: 0 });
+        setGame((s) => steer(s, a.dir));
+      }
     },
   );
 
@@ -301,6 +305,11 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
   const armUp = inAir || game.stage === 'rim';
   const trail = climbing && inAir && !reduced ? jumpTrail(game.x, feetY - 8, game.vx, game.vy) : [];
   const spark = sparks(still ? 0 : game.time, lavaY, FL.left, FL.width);
+  // The demo lights JUMP while the bot is in the air.
+  const botJumping = demo && inAir;
+  useEffect(() => {
+    phone.mirror('jump', botJumping);
+  }, [phone, botJumping]);
 
   return (
     <GameShell
@@ -310,8 +319,8 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
       tier={tier}
       meter={{ label: 'TO THE RIM', value: climbed, live: true }}
       hint={
-        phone
-          ? 'RUN AND JUMP UP TO THE RIM BEFORE THE LAVA CATCHES YOU.'
+        phone.on
+          ? FLOOR_IS_LAVA_HINT[throwsAt(tier) ? 'rocks' : 'noRocks']
           : throwsAt(tier)
             ? '← → OR A D RUN · SPACE JUMPS · E THROWS A ROCK AT THE POINTER'
             : '← → TO RUN, SPACE TO JUMP. REACH THE RIM BEFORE THE LAVA CATCHES YOU.'
@@ -324,32 +333,15 @@ export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: P
         pointer.current = toScene(sceneRef.current, e.clientX, e.clientY);
       }}
       onPointerDown={(e) => {
-        // On a phone, a tap on the scene throws at that spot (not a tap on the boxes over it).
-        if (!running || demo || e.pointerType === 'mouse' || !throwsAt(tier)) return;
+        // On a phone (or a touch screen), a tap on the scene throws at that spot at
+        // once (60, section 8.7), not a tap on the boxes over it.
+        if (!running || demo || counting || !throwsAt(tier)) return;
+        if (e.pointerType === 'mouse' && !phone.on) return;
         if (!onScenePicture(e.target)) return;
         const at = toScene(sceneRef.current, e.clientX, e.clientY);
         pointer.current = at;
         fling(at);
       }}
-      overlay={
-        phone && running ? (
-          <>
-            <Pad
-              label="◀"
-              x={8}
-              onDown={() => hold('left', true)}
-              onUp={() => hold('left', false)}
-            />
-            <Pad
-              label="▶"
-              x={46}
-              onDown={() => hold('right', true)}
-              onUp={() => hold('right', false)}
-            />
-            <Pad label="JUMP" x={278} onDown={hop} />
-          </>
-        ) : null
-      }
     >
       <Scene>
         <defs>

@@ -5,7 +5,6 @@
  * sight kept while they stand still, and the phone Pad clear of the tracks.
  */
 import { describe, expect, it } from 'vitest';
-import { BALANCE } from '../../../config/balance';
 import { newAbandoned } from '../../../minigames/abandonedStation/logic';
 import { POPUPS } from '../../../minigames/popups';
 import { inPolygon, sightPolygon } from '../../../minigames/station/sight';
@@ -61,16 +60,11 @@ describe('53 §10: the rangers and their beams', () => {
   });
 });
 
-describe('53 §12: Train!’s Pad on a phone', () => {
-  it('sits below the bottom track’s trains at five tracks, where the keys’ hint was', () => {
-    const T = BALANCE.minigames.train;
-    const most = Math.max(...Object.values(T.tiers).map((t) => t.tracks));
-    const bottom = 112 + ((most - 1) * T.trackGap) / 2;
-    // A train's cars reach 6 units under the rails' line (top − 22, 28 tall).
-    const y = Number(/const PAD_Y = (\d+);/.exec(trainSource)?.[1]);
-    expect(y).toBeGreaterThanOrEqual(bottom + 6);
-    expect(trainSource.match(/<Pad\b/g)).toHaveLength(4);
-    expect(trainSource.match(/y=\{PAD_Y\}/g)).toHaveLength(4);
-    expect(trainSource).toContain('hidden={phone || undefined}');
+describe('53 §12: Train! on a phone', () => {
+  it('has no Pad over the tracks: the RUN stick is in the strip (60, section 8)', () => {
+    // The phone's controls are off the scene now, so they hide no trains.
+    expect(trainSource).not.toContain('<Pad');
+    expect(trainSource).toContain('usePhoneInput(TRAIN_PHONE');
+    expect(trainSource).toContain("stickHop(hopArmed.current, ph.stick('run').y)");
   });
 });
