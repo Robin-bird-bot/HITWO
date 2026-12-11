@@ -155,7 +155,8 @@ export interface PassStore {
   collectRepeat(passId: string, index: number, id: string): Collected | null;
   /**
    * Keeps the chosen new hiker from a ripped pack (the Mini Pack: every new
-   * one), or collects a pack of repeats (55, section 13.4; 56, section 23).
+   * one), or cashes in the chosen repeat (55, section 13.4; 56, section 23;
+   * 59, section 11).
    */
   keepHikers(passId: string, index: number, chosen: readonly string[]): KeptPack | null;
   /** Changes the looks a pass has on (55, sections 16 to 19): hats, flag, table, device, cover. */

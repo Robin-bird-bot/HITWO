@@ -288,10 +288,24 @@ export const BALANCE = {
      */
     choiceRefund: 45,
     /**
-     * What choosing a repeat pays (13.4), by the hiker's rarity, for their
-     * 1st, 2nd and 3rd (last) repeat: golden caps (`gold`), golden keys
-     * (`keys`) and prismatic caps (`prism`). Paid like a hike's caps.
-     * TODO(wyatt): every number in the table.
+     * What a repeat pays as it turns (59-injuries-slots-and-black-diamond.md,
+     * section 11), in golden caps, by the hiker's rarity and the repeat (1st,
+     * 2nd, 3rd). Cashing it in pays the rest of its full reward (`rewards`).
+     * TODO(wyatt): Common [3, 5, 8], Rare [5, 7, 10], Epic [7, 10, 12],
+     * Legendary [8, 12, 15].
+     */
+    turnPay: {
+      common: [3, 5, 8],
+      rare: [5, 7, 10],
+      epic: [7, 10, 12],
+      legendary: [8, 12, 15],
+    } as Readonly<Record<'common' | 'rare' | 'epic' | 'legendary', readonly number[]>>,
+    /**
+     * A repeat's full reward (13.4; 59, section 11), by the hiker's rarity,
+     * for their 1st, 2nd and 3rd (last) repeat: golden caps (`gold`), golden
+     * keys (`keys`) and prismatic caps (`prism`). Cashing a repeat in (or the
+     * Mini Pack's, as they turn) comes to this, its turn pay counted. Paid like
+     * a hike's caps. TODO(wyatt): every number in the table.
      */
     rewards: {
       common: [{ gold: 10 }, { gold: 15 }, { gold: 25 }],

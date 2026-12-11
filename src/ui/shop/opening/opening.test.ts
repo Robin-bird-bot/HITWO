@@ -3,8 +3,10 @@
  * the words, the rays' color turning from the pack's to the rarity's, where the
  * cards float, the face-down card, a pack waiting to be ripped and a Booster
  * Box's own view (its packs, the ones opened and who was kept). And 56
- * (sections 22, 23 and 27): choosing among the new hikers, COLLECT and DONE,
- * a repeat's face once it has paid, and the Choice packs' note.
+ * (sections 22, 23 and 27): choosing, COLLECT and DONE, a repeat's face once
+ * it has paid, and the Choice packs' note. And 59 (section 11): repeats pay a
+ * little as they turn, or are cashed in (CASH IN), the Mini Pack cashing in
+ * both.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -13,7 +15,13 @@ import { BALANCE } from '../../../config/balance';
 import { rarityOf } from '../../../content/hikerLocks';
 import { PACK_TYPES, PACKS, RARITY_COLORS } from '../../../content/packs';
 import { packPool } from '../../../store/packs';
-import { cardOf, collectRepeat, rewardFor } from '../../../store/packOpening';
+import {
+  cardOf,
+  collectRepeat,
+  keepHikers,
+  rewardFor,
+  turnPayFor,
+} from '../../../store/packOpening';
 import {
   emptyPassList,
   makePass,
@@ -29,6 +37,7 @@ import { CardBack } from './CardBack';
 import {
   BACK_TO_SHOP,
   bundleLine,
+  CASH_IN_TIP,
   completeLine,
   FOOT,
   hikerName,
@@ -44,6 +53,7 @@ import {
 } from './openingWords';
 import { PackOpening } from './PackOpening';
 import openingCss from './PackOpening.module.css?raw';
+import packRipSource from './PackRip.tsx?raw';
 import { RepeatFace } from './PackRip';
 import shopCss from '../TradingPost.module.css?raw';
 import { hexRgb, rarityRgb, rayColor, rayMix, sizeOf } from './rays';
@@ -101,27 +111,46 @@ describe('the opening words', () => {
   });
 });
 
-describe('56 §23.1: choosing among the new hikers', () => {
+describe('56 §23.1 and 59 §11: choosing a new hiker, or a repeat to cash in', () => {
   const words = (o: Partial<Parameters<typeof revealWords>[0]>) =>
-    revealWords({ phase: 'choose', mini: false, fresh: 1, chosen: null, ...o });
+    revealWords({ phase: 'choose', mini: false, fresh: 1, cashable: 0, chosen: null, ...o });
 
-  it('says to turn them over, that repeats pay as they turn, then to choose a new hiker', () => {
+  it('says to turn them over, that repeats pay a little, then to choose a new hiker or cash in', () => {
+    const line =
+      'TURN THEM OVER · REPEATS PAY A LITTLE AS THEY TURN · THEN CHOOSE 1: A NEW HIKER, OR CASH IN A REPEAT';
     expect(words({ phase: 'turn' })).toEqual({
       title: 'Choose 1 New Hiker',
-      sub: 'TURN THEM OVER · REPEATS PAY AS THEY TURN · THEN CHOOSE 1 NEW HIKER',
+      sub: line,
       button: null,
     });
-    expect(TURN_LINE).toBe('TURN THEM OVER · REPEATS PAY AS THEY TURN · THEN CHOOSE 1 NEW HIKER');
-    expect(FOOT).toBe('REPEATS PAY WHEN THEY TURN OVER · EACH HIKER CAN REPEAT 3 TIMES');
+    expect(TURN_LINE).toBe(line);
+    expect(FOOT).toBe(
+      'REPEATS PAY A LITTLE AS THEY TURN, OR CASH ONE IN FOR MORE · EACH HIKER CAN REPEAT 3 TIMES',
+    );
+    expect(CASH_IN_TIP).toBe(
+      'Take this repeat’s full pay instead of a new hiker. It counts toward their Prismatic card either way.',
+    );
   });
 
-  it('takes the chosen new hiker; with one new card it still waits for the click', () => {
+  it('takes the chosen new hiker, or cashes in the chosen repeat; it waits for the click', () => {
     expect(words({}).title).toBe('Choose 1 New Hiker');
     expect(words({}).button).toBeNull();
     expect(words({ chosen: 'Kai' }).button).toBe('TAKE KAI ▶');
+    expect(words({ cashable: 1, chosen: 'Duke', chosenRepeat: true }).button).toBe('CASH IN ▶');
   });
 
-  it('with no new card: All Repeats and COLLECT; the Mini Pack keeps both, or is DONE', () => {
+  it('a pack of only repeats: All Repeats, pick 1 to cash in', () => {
+    expect(words({ fresh: 0, cashable: 2 })).toEqual({
+      title: 'All Repeats',
+      sub: 'PICK 1 REPEAT TO CASH IN',
+      button: null,
+    });
+    expect(words({ fresh: 0, cashable: 2, chosen: 'Duke', chosenRepeat: true }).button).toBe(
+      'CASH IN ▶',
+    );
+  });
+
+  it('with nothing to choose: All Repeats and COLLECT; the Mini Pack keeps both, or is DONE', () => {
     expect(words({ fresh: 0 })).toEqual({ title: 'All Repeats', sub: '', button: 'COLLECT ▶' });
     expect(words({ mini: true, fresh: 1 })).toMatchObject({
       title: 'You Get Both',
@@ -139,33 +168,64 @@ describe('56 §23.1: choosing among the new hikers', () => {
 /** Markup's text, tags taken out. */
 const textOf = (html: string): string => html.replace(/<[^>]+>/g, '');
 
-describe('56 §23.1: a repeat once it has turned', () => {
+describe('56 §23.1 and 59 §11: a repeat once it has turned', () => {
   const pool = packPool(newPass([]));
-  const own = (repeats: Record<string, number>, ids: string[]): TrailPass => {
-    const p = newPass([{ pack: 'randomHiker', draw: { cards: ids } }]);
+  const own = (repeats: Record<string, number>, ids: string[], pack = 'randomHiker'): TrailPass => {
+    const p = newPass([{ pack: pack as UnopenedPack['pack'], draw: { cards: ids } }]);
     return { ...p, repeats, record: { ...p.record, unlocked: ids } };
   };
 
-  it('shows COLLECTED · REPEAT n OF 3, its filled pip and what it paid', () => {
+  it('shows REPEAT n OF 3 · +5, its filled pip, and under it CASH IN: 20', () => {
     const id = pool.find((h) => rarityOf(h.id) === 'common')!.id;
     const out = collectRepeat(own({ [id]: 1 }, [id]), 0, id)!;
     const html = renderToStaticMarkup(
       createElement(RepeatFace, { card: { ...out.card, paid: true } }),
     );
-    expect(textOf(html)).toContain('COLLECTED · REPEAT 2 OF 3');
-    // Two set lines, each kept whole: on one, "3" was left alone on the next line.
-    expect(html).toMatch(
-      /data-collected=""><span class="[^"]*repLine[^"]*">COLLECTED<\/span><span class="[^"]*sep[^"]*"> · <\/span><span class="[^"]*repLine[^"]*">REPEAT 2 OF 3<\/span>/,
-    );
+    const turn = turnPayFor('common', 2).gold!;
+    const full = rewardFor('common', 2).gold!;
+    expect(textOf(html)).toContain(`REPEAT 2 OF 3 · +${turn}`);
+    expect(textOf(html)).toContain(`CASH IN: ${full}`);
+    // With its icon, and no plus sign.
+    expect(html).toMatch(/data-cash-in="">CASH IN: <b[^>]*><span><svg[^]*<\/svg>\d+<\/span>/);
+    expect(textOf(html)).not.toContain('COLLECTED');
+    // Set lines, each kept whole: on one it was wider than a card.
     expect(openingCss).toMatch(/\.repLine \{\s*white-space: nowrap;/);
     expect(openingCss).toMatch(/\.repStep\[data-collected\] \{[^}]*flex-direction: column;/);
+    expect(openingCss).toMatch(/\.cashIn \{[^}]*white-space: nowrap;/);
     expect(html).toContain('data-paid="true"');
     expect(html.match(/data-on="true"/g)).toHaveLength(2);
     expect(html.match(/data-new="true"/g)).toHaveLength(1);
     expect(html).not.toContain('data-next');
-    expect(html).toContain(`+${rewardFor('common', 2).gold}`);
     expect(html).not.toContain('LAST REPEAT');
     expect(html).not.toContain('is complete!');
+  });
+
+  it('cashed in (chosen, or a Mini Pack’s): REPEAT n OF 3 · CASHED IN +20, no CASH IN line', () => {
+    const id = pool.find((h) => rarityOf(h.id) === 'common')!.id;
+    const mini = collectRepeat(own({ [id]: 1 }, [id, pool[0]!.id], 'mini'), 0, id)!;
+    const html = renderToStaticMarkup(
+      createElement(RepeatFace, { card: { ...mini.card, paid: true } }),
+    );
+    expect(textOf(html)).toContain(`REPEAT 2 OF 3 · CASHED IN +${rewardFor('common', 2).gold}`);
+    expect(html).not.toContain('data-cash-in');
+    expect(html).toContain('data-cashed="true"');
+    // Chosen to cash in, in a pack that isn't the Mini Pack.
+    const p = own({ [id]: 1 }, [id]);
+    const turned = collectRepeat(p, 0, id)!.pass;
+    const kept = keepHikers(turned, 0, [id])!;
+    const face = renderToStaticMarkup(createElement(RepeatFace, { card: kept.cashed!.card }));
+    expect(textOf(face)).toContain(`REPEAT 2 OF 3 · CASHED IN +${rewardFor('common', 2).gold}`);
+  });
+
+  it('CASH IN ▶ has its tooltip, and a long-press doesn’t cash in', () => {
+    expect(packRipSource).toContain('useTooltip(CASH_IN_TIP');
+    expect(packRipSource).toContain('data-opening-button="cash-in"');
+    expect(packRipSource).toMatch(/BALANCE\.ui\.longPressMs/);
+    // Repeats can be chosen; one picked dims the rest.
+    expect(openingCss).toMatch(/\.card\[data-choosable\]:hover \.ring/);
+    expect(openingCss).toMatch(
+      /\.room\[data-picked\] \.card:not\(\[data-chosen\]\) \{[^}]*brightness/,
+    );
   });
 
   it('a last repeat: the gold edge, LAST REPEAT, and the hiker is complete', () => {
@@ -177,7 +237,7 @@ describe('56 §23.1: a repeat once it has turned', () => {
     expect(cardOf(out.pass, id)).toMatchObject({ step: 0, counted: 3 });
     expect(html).toMatch(/data-last="true"/);
     expect(html).toContain('LAST REPEAT');
-    expect(textOf(html)).toContain('COLLECTED · REPEAT 3 OF 3');
+    expect(textOf(html)).toContain(`REPEAT 3 OF 3 · +${turnPayFor('rare', 3).gold}`);
     expect(html).toContain(
       renderToStaticMarkup(createElement('i', null, completeLine(hikerName(id)))).slice(3, -4),
     );

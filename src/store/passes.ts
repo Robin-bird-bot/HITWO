@@ -66,11 +66,16 @@ const S = BALANCE.score;
  * trail starts fresh, so an older pass's record is rebuilt from its new-trail
  * tries (none yet). 4 (58-hikers-unlocks-and-crafters.md, section 23): unlocks
  * (`unlocks`, `unlocksNew`) and Tier V wins (`record.tierVWins`), from none;
- * a pass then earns what its Past Hikes already meet as it loads.
+ * a pass then earns what its Past Hikes already meet as it loads. 5
+ * (59-injuries-slots-and-black-diamond.md, sections 11 to 13 and 21): a
+ * ripped pack's cashed-in repeats (`draw.cashed`; an older one paid every
+ * repeat in full), the Nightmare card's step (`nightmareSteps`), the two new
+ * Black Diamond flags, and Past Hikes' areas (`area`; an older record works
+ * its area out from rows climbed).
  */
-export const PASS_VERSION = 4;
+export const PASS_VERSION = 5;
 /** The versions `readPasses` can read: older ones are filled in. */
-const READABLE_VERSIONS: readonly number[] = [1, 2, 3, 4];
+const READABLE_VERSIONS: readonly number[] = [1, 2, 3, 4, 5];
 export const PASSES_KEY = 'hike-in-the-woods/passes';
 
 export type PassColor = keyof typeof W.passColors;
@@ -281,6 +286,13 @@ export interface SavedDraw {
    * counted the same hiker still shows its own.
    */
   paidSteps?: Record<string, number>;
+  /**
+   * Of those, the ones paid their full reward (59-injuries-slots-and-black-
+   * diamond.md, section 11): a Mini Pack's, cashed in as they turned. They
+   * can't be cashed in again. A pack ripped before (pass version 4) paid
+   * every repeat in full as it turned: all of its counted ones.
+   */
+  cashed?: string[];
 }
 
 /**
@@ -589,14 +601,14 @@ function readStyle(v: unknown, cosmetics: readonly string[]): PassStyle {
   return style;
 }
 
-/** Packs bought and not opened yet, read leniently. */
-function readUnopened(v: unknown): UnopenedPack[] {
+/** Packs bought and not opened yet, read leniently (`from`: the pass list's version). */
+function readUnopened(v: unknown, from: number): UnopenedPack[] {
   if (!Array.isArray(v)) return [];
   return v.flatMap((u): UnopenedPack[] => {
     if (!isRecord(u) || !isPackId(u.pack)) return [];
     // A bundle's packs, repeats kept (a Booster Box can hold two of one).
     const inside = Array.isArray(u.inside) ? u.inside.filter(isPackId) : null;
-    const draw = readDraw(u.draw);
+    const draw = readDraw(u.draw, from);
     const done = Array.isArray(u.done)
       ? u.done.flatMap((d): { pack: PackId; kept: string[] }[] =>
           isRecord(d) && isPackId(d.pack) ? [{ pack: d.pack, kept: strings(d.kept) }] : [],
@@ -616,8 +628,11 @@ function readUnopened(v: unknown): UnopenedPack[] {
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string' && s !== '') : [];
 
-/** A ripped pack's cards, read leniently: none without any cards. */
-function readDraw(v: unknown): SavedDraw | null {
+/**
+ * A ripped pack's cards, read leniently: none without any cards. From before
+ * pass version 5, every counted repeat was paid in full: it's cashed in.
+ */
+function readDraw(v: unknown, from: number): SavedDraw | null {
   if (!isRecord(v)) return null;
   const cards = strings(v.cards);
   if (!cards.length) return null;
@@ -632,12 +647,15 @@ function readDraw(v: unknown): SavedDraw | null {
       paidSteps[id] = n;
     }
   }
+  const cashed =
+    from < 5 ? counted : [...new Set(strings(v.cashed).filter((id) => counted.includes(id)))];
   return {
     ...(isPackId(v.pack) ? { pack: v.pack } : {}),
     ...(type ? { type } : {}),
     cards,
     ...(counted.length ? { counted } : {}),
     ...(Object.keys(paidSteps).length ? { paidSteps } : {}),
+    ...(cashed.length ? { cashed } : {}),
   };
 }
 
@@ -653,7 +671,7 @@ export function retireChoicePacks(v: unknown): { unopened: unknown[]; gold: numb
   const unopened = v.flatMap((u): unknown[] => {
     const as = isRecord(u) && typeof u.pack === 'string' ? RETIRED_CHOICE_PACKS[u.pack] : undefined;
     if (!isRecord(u) || !as) return [u];
-    if (readDraw(u.draw)) return [{ ...u, pack: as }];
+    if (readDraw(u.draw, PASS_VERSION)) return [{ ...u, pack: as }];
     gold += BALANCE.packs.choiceRefund;
     return [];
   });
@@ -905,7 +923,7 @@ function readPass(v: unknown, from: number): TrailPass | null {
     cosmetics: rings.cosmetics,
     style: readStyle(v.style, rings.cosmetics),
     ...(notices.length ? { notices } : {}),
-    unopened: readUnopened(choice.unopened),
+    unopened: readUnopened(choice.unopened, from),
     repeats: readCounts(v.repeats),
     packsOpened: Math.max(0, Math.round(num(v.packsOpened))),
     // Passes from before the unlocks have none yet: they earn theirs below.

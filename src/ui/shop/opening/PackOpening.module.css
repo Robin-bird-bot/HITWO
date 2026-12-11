@@ -127,7 +127,7 @@
 
 .room[data-phase='fly'] .card,
 .room[data-phase='take'] .card,
-.room[data-phase='choose'] .card[data-repeat] {
+.room[data-phase='choose'] .card:not([data-choosable]) {
   cursor: default;
 }
 
@@ -167,15 +167,24 @@
   pointer-events: none;
 }
 
-/* Only a new hiker can be chosen (56, section 23.1): repeats stay dimmed, with no ring. */
-.room[data-phase='choose'] .card:not([data-repeat]):hover .ring,
-.room[data-phase='choose'] .card:not([data-repeat]):focus-visible .ring {
+/* A new hiker or a repeat to cash in can be chosen (59, section 11). */
+.room[data-phase='choose'] .card[data-choosable]:hover .ring,
+.room[data-phase='choose'] .card[data-choosable]:focus-visible .ring {
   opacity: 0.45;
 }
 
 .card[data-chosen] .ring,
 .room[data-phase='choose'] .card[data-chosen]:hover .ring {
   opacity: 1;
+}
+
+/*
+ * One picked: the rest dim, a new card like any other (59, section 11). On the
+ * card, not its flip: a filter there would flatten the turn.
+ */
+.room[data-picked] .card:not([data-chosen]) {
+  filter: brightness(0.55);
+  transition: filter 0.2s;
 }
 
 .room[data-phase='turn'] .card:focus-visible .face {
@@ -335,6 +344,44 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+/* Under a turned repeat: CASH IN: 20, smaller, with its icons (59, section 11). */
+.cashIn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(242, 201, 76, 0.16);
+  border: 2px solid rgba(242, 201, 76, 0.55);
+  color: #f2c94c;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.cashIn .reward {
+  gap: 10px;
+  font-size: 19px;
+  color: #fff6e4;
+}
+
+.cashIn .reward svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* CASH IN's tooltip: what cashing in does. */
+.tip {
+  z-index: 40;
+  max-width: 320px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 3px solid #2b2520;
+  background: #fff6e4;
+  color: #2b2520;
+  font: 400 15px/1.35 var(--font-body);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35);
 }
 
 /* A last repeat, as it turns: "{Name} is complete! …". */

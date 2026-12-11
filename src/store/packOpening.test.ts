@@ -1,8 +1,9 @@
 /**
  * Opening hiker packs (55-medium-fixes-caps-and-the-shop.md, sections 13,
  * 14 and 23's Packs list; 56-custom-black-diamond-and-shop.md, sections 22,
- * 23 and 27: no Choice packs, and repeats paying as they turn), with a fixed
- * seed.
+ * 23 and 27: no Choice packs, and repeats paying as they turn; 59-injuries-
+ * slots-and-black-diamond.md, section 11: a little as they turn, or cashed
+ * in), with a fixed seed.
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../config/balance';
@@ -11,7 +12,9 @@ import { PACKS, PACK_IDS, RANDOM_PACKS, packType, type PackId } from '../content
 import { nextFloat, seedRng } from '../engine/rng';
 import {
   bestRarity,
+  canCashIn,
   cardOf,
+  cashInRest,
   collectRepeat,
   drawHikers,
   drawnCards,
@@ -26,9 +29,13 @@ import {
   ripPack,
   rollRarity,
   shiftRarity,
+  turnPayFor,
+  type Reward,
 } from './packOpening';
 import { hasHiker, packPool, poolFor, soldOut, typeChoices } from './packs';
-import { emptyPassList, makePass, normalizePass, type TrailPass } from './passes';
+import { emptyPassList, makePass, normalizePass, PASS_VERSION, type TrailPass } from './passes';
+import { earnUnlocks } from './unlocks';
+import { cardUnlockId } from '../content/unlocks';
 
 const NOW = '2026-12-08T10:00:00.000Z';
 
@@ -303,7 +310,20 @@ describe('55 §13.1: bundles', () => {
   });
 });
 
-describe('55 §13.4 and 56 §23: repeats pay as they turn', () => {
+/** A reward as one sum of each currency. */
+const add = (a: Reward, b: Reward): Required<Reward> => ({
+  gold: (a.gold ?? 0) + (b.gold ?? 0),
+  keys: (a.keys ?? 0) + (b.keys ?? 0),
+  prism: (a.prism ?? 0) + (b.prism ?? 0),
+});
+/** What the pass gained between two moments. */
+const gained = (before: TrailPass, after: TrailPass): Required<Reward> => ({
+  gold: after.caps.gold - before.caps.gold,
+  keys: after.keys.gold - before.keys.gold,
+  prism: after.caps.prism - before.caps.prism,
+});
+
+describe('55 §13.4, 56 §23 and 59 §11: repeats pay a little as they turn', () => {
   /** A pass with a ripped pack (Random Hiker unless named) holding these hikers. */
   const rippedWith = (pass: TrailPass, ids: string[], pack: PackId = 'randomHiker'): TrailPass => ({
     ...pass,
@@ -319,7 +339,7 @@ describe('55 §13.4 and 56 §23: repeats pay as they turn', () => {
         .map((h) => h.id),
     ]);
 
-  it('turning a repeat counts it and pays its step’s reward at once (each rarity, each step)', () => {
+  it('turning a repeat counts it and pays its turn pay at once (each rarity, each step)', () => {
     for (const rarity of RARITIES) {
       const hiker = ofRarity(rarity)[0];
       if (!hiker) continue;
@@ -328,13 +348,18 @@ describe('55 §13.4 and 56 §23: repeats pay as they turn', () => {
           hiker.id,
         ]);
         const out = collectRepeat(ripped(before, hiker.id), 0, hiker.id)!;
-        const r = rewardFor(rarity, step);
+        const r = turnPayFor(rarity, step);
+        expect(r.gold).toBe(BALANCE.packs.turnPay[rarity][step - 1]);
         expect(out.pass.repeats[hiker.id]).toBe(step);
-        expect(out.pass.caps.gold - before.caps.gold).toBe(r.gold ?? 0);
-        expect(out.pass.caps.prism - before.caps.prism).toBe(r.prism ?? 0);
-        expect(out.pass.keys.gold - before.keys.gold).toBe(r.keys ?? 0);
-        expect(out.pass.capsEarned.gold - before.capsEarned.gold).toBe(r.gold ?? 0);
-        expect(out.card).toMatchObject({ step, reward: r, last: step === 3 });
+        expect(gained(before, out.pass)).toEqual({ gold: r.gold, keys: 0, prism: 0 });
+        expect(out.pass.capsEarned.gold - before.capsEarned.gold).toBe(r.gold);
+        expect(out.card).toMatchObject({
+          step,
+          reward: r,
+          cashIn: rewardFor(rarity, step),
+          last: step === 3,
+        });
+        expect(out.card.cashed).toBeUndefined();
         expect(out.pass.unopened[0]?.draw?.counted).toEqual([hiker.id]);
         // The pack is still open: turning isn't keeping.
         expect(out.pass.packsOpened).toBe(before.packsOpened);
@@ -342,7 +367,14 @@ describe('55 §13.4 and 56 §23: repeats pay as they turn', () => {
     }
   });
 
-  it('pays as the table says', () => {
+  it('pays as the tables say', () => {
+    expect(BALANCE.packs.turnPay).toEqual({
+      common: [3, 5, 8],
+      rare: [5, 7, 10],
+      epic: [7, 10, 12],
+      legendary: [8, 12, 15],
+    });
+    expect(turnPayFor('rare', 2)).toEqual({ gold: 7 });
     expect(rewardFor('common', 1)).toEqual({ gold: 10 });
     expect(rewardFor('rare', 3)).toEqual({ keys: 1 });
     expect(rewardFor('epic', 3)).toEqual({ keys: 1, prism: 1 });
@@ -366,7 +398,7 @@ describe('55 §13.4 and 56 §23: repeats pay as they turn', () => {
     const [card] = drawnCards(back, again.draw);
     expect(card).toMatchObject({ id, have: true, step: 1, counted: 0, paid: true });
     expect(drawnCards(back, again.draw)[1]?.paid).toBeUndefined();
-    expect(back.caps.gold - pass.caps.gold).toBe(rewardFor('common', 1).gold);
+    expect(back.caps.gold - pass.caps.gold).toBe(turnPayFor('common', 1).gold);
   });
 
   it('two ripped packs with the same repeat each show the step they paid', () => {
@@ -399,37 +431,88 @@ describe('55 §13.4 and 56 §23: repeats pay as they turn', () => {
     expect(collectRepeat(pass, 3, b!.id)).toBeNull();
   });
 
-  it('a pack of 3 repeats ends with COLLECT and pays all three', () => {
+  it('a pack of only repeats pays each a little as it turns, then cashes 1 in for its full pay', () => {
     const three = pool.slice(0, 3).map((h) => h.id);
     const start = rippedWith(owning(newPass(), three), three);
     let p = start;
     for (const id of three) p = collectRepeat(p, 0, id)!.pass;
-    const paid = three.reduce((n, id) => n + (rewardFor(rarityOf(id), 1).gold ?? 0), 0);
-    const keys = three.reduce((n, id) => n + (rewardFor(rarityOf(id), 1).keys ?? 0), 0);
-    expect(p.caps.gold - start.caps.gold).toBe(paid);
-    expect(p.keys.gold - start.keys.gold).toBe(keys);
+    const turned = three.reduce<Reward>((n, id) => add(n, turnPayFor(rarityOf(id), 1)), {});
+    expect(gained(start, p)).toEqual(add(turned, {}));
     for (const id of three) expect(p.repeats[id]).toBe(1);
-    // COLLECT (its words are in opening.test.ts): no hiker to choose; the pack goes, and keeping pays nothing more.
-    const out = keepHikers(p, 0, [])!;
+    // Every one can be cashed in: one must be picked (CASH IN; its words are in opening.test.ts).
+    expect(three.every((id) => canCashIn(p.unopened[0]!.draw!, id))).toBe(true);
+    expect(keepHikers(p, 0, [])).toBeNull();
+    const [cash] = three;
+    const out = keepHikers(p, 0, [cash!])!;
     expect(out.kept).toEqual([]);
+    expect(out.cashed?.card).toMatchObject({ id: cash, step: 1, cashed: true });
+    expect(out.cashed?.paid).toEqual(cashInRest(rarityOf(cash!), 1));
     expect(out.pass.unopened).toEqual([]);
     expect(out.pass.packsOpened).toBe(start.packsOpened + 1);
-    expect(out.pass.caps).toEqual(p.caps);
+    // The cashed-in one came to its full pay in all; the others kept their turn pay.
+    const full = rewardFor(rarityOf(cash!), 1);
+    const rest = three.slice(1).reduce<Reward>((n, id) => add(n, turnPayFor(rarityOf(id), 1)), {});
+    expect(gained(start, out.pass)).toEqual(add(full, rest));
+    // Cashing in doesn't count it again.
     expect(out.pass.repeats).toEqual(p.repeats);
   });
 
-  it('a repeat can’t be chosen, and keepHikers doesn’t pay repeats', () => {
+  it('a repeat can be cashed in instead of a new hiker, once it has turned', () => {
     const [a, b] = pool;
     const pass = rippedWith(owning(newPass({ repeats: { [a!.id]: 1 } }), [a!.id]), [a!.id, b!.id]);
     expect(newCards(pass, pass.unopened[0]!.draw!)).toEqual([b!.id]);
+    // Not turned yet: it can't be (and nothing chosen isn't enough).
     expect(keepHikers(pass, 0, [a!.id])).toBeNull();
     expect(keepHikers(pass, 0, [])).toBeNull();
-    const out = keepHikers(pass, 0, [a!.id, b!.id])!;
-    expect(out.kept.map((c) => c.id)).toEqual([b!.id]);
-    expect(out.pass.repeats[a!.id]).toBe(1);
-    expect(out.pass.caps).toEqual(pass.caps);
-    expect(out.pass.keys).toEqual(pass.keys);
-    expect(hasHiker(out.pass, b!.id)).toBe(true);
+    // [a, b] with a not turned: b is the first that can be chosen.
+    const took = keepHikers(pass, 0, [a!.id, b!.id])!;
+    expect(took.kept.map((c) => c.id)).toEqual([b!.id]);
+    expect(took.cashed).toBeNull();
+    expect(took.pass.caps).toEqual(pass.caps);
+    // Turned, then cashed in: no new hiker, the rest of its pay, and the step stays.
+    const turned = collectRepeat(pass, 0, a!.id)!.pass;
+    const out = keepHikers(turned, 0, [a!.id])!;
+    expect(out.kept).toEqual([]);
+    expect(hasHiker(out.pass, b!.id)).toBe(false);
+    expect(out.pass.repeats[a!.id]).toBe(2);
+    const r = rarityOf(a!.id);
+    expect(gained(pass, out.pass)).toEqual(add(rewardFor(r, 2), {}));
+    // Taking the new hiker instead keeps only the turn pay.
+    const kept = keepHikers(turned, 0, [b!.id])!;
+    expect(kept.cashed).toBeNull();
+    expect(gained(pass, kept.pass)).toEqual(add(turnPayFor(r, 2), {}));
+    expect(kept.pass.repeats[a!.id]).toBe(2);
+  });
+
+  it('cashing in comes to the full reward: keys and prismatic caps whole, golden caps less the turn pay', () => {
+    for (const rarity of RARITIES) {
+      for (let step = 1; step <= 3; step++) {
+        const full = rewardFor(rarity, step);
+        const rest = cashInRest(rarity, step);
+        const turn = turnPayFor(rarity, step);
+        expect(rest.keys ?? 0).toBe(full.keys ?? 0);
+        expect(rest.prism ?? 0).toBe(full.prism ?? 0);
+        expect((rest.gold ?? 0) + (turn.gold ?? 0)).toBe(Math.max(full.gold ?? 0, turn.gold ?? 0));
+      }
+    }
+    expect(cashInRest('common', 2)).toEqual({ gold: 10 });
+    // Rare's last: a golden key in full; the turn pay's golden caps are kept.
+    expect(cashInRest('rare', 3)).toEqual({ keys: 1 });
+  });
+
+  it('counts once toward the Prismatic card, cashed in or not; the next repeat pays at the next step', () => {
+    const hiker = ofRarity('common')[0]!;
+    const id = hiker.id;
+    let p = owning(newPass(), [id]);
+    for (let step = 1; step <= 3; step++) {
+      p = ripped(p, id);
+      p = collectRepeat(p, 0, id)!.pass;
+      // Cashed in the 1st and 3rd times, a new hiker taken the 2nd: it never counts again.
+      const pick = step === 2 ? p.unopened[0]!.draw!.cards[1]! : id;
+      p = keepHikers(p, 0, [pick])!.pass;
+      expect(p.repeats[id]).toBe(step);
+    }
+    expect(earnUnlocks(p).unlocks).toContain(cardUnlockId('prism', id));
   });
 
   it('a repeat at 2 of 3 turns to 3 of 3, pays the last reward and leaves the pool', () => {
@@ -437,11 +520,10 @@ describe('55 §13.4 and 56 §23: repeats pay as they turn', () => {
     const pass = ripped(owning(newPass({ repeats: { [hiker.id]: 2 } }), [hiker.id]), hiker.id);
     expect(packPool(pass).some((h) => h.id === hiker.id)).toBe(true);
     const out = collectRepeat(pass, 0, hiker.id)!;
-    const r = rewardFor('epic', 3);
+    const r = turnPayFor('epic', 3);
     expect(out.card).toMatchObject({ counted: 2, step: 3, last: true, reward: r });
     expect(out.pass.repeats[hiker.id]).toBe(3);
-    expect(out.pass.keys.gold - pass.keys.gold).toBe(r.keys ?? 0);
-    expect(out.pass.caps.prism - pass.caps.prism).toBe(r.prism ?? 0);
+    expect(gained(pass, out.pass)).toEqual({ gold: r.gold, keys: 0, prism: 0 });
     expect(packPool(out.pass).some((h) => h.id === hiker.id)).toBe(false);
     // Shown again (reopened), it's the last repeat, paid.
     expect(drawnCards(out.pass, out.pass.unopened[0]!.draw!)[0]).toMatchObject({
@@ -459,20 +541,53 @@ describe('55 §13.4 and 56 §23: repeats pay as they turn', () => {
     expect(out.pass.caps).toEqual(newPass().caps);
   });
 
-  it('the Mini Pack keeps every new one; its repeat paid as it turned, and two repeats are DONE', () => {
+  it('the Mini Pack keeps every new one, and cashes in each repeat in full as it turns', () => {
     const [a, b, c] = pool;
     const pass = rippedWith(owning(newPass(), [a!.id]), [a!.id, b!.id], 'mini');
-    const turned = collectRepeat(pass, 0, a!.id)!.pass;
+    const turning = collectRepeat(pass, 0, a!.id)!;
+    const full = rewardFor(rarityOf(a!.id), 1);
+    expect(turning.card).toMatchObject({ step: 1, reward: full, cashed: true });
+    expect(gained(pass, turning.pass)).toEqual(add(full, {}));
+    const turned = turning.pass;
+    expect(turned.unopened[0]!.draw!.cashed).toEqual([a!.id]);
+    expect(canCashIn(turned.unopened[0]!.draw!, a!.id)).toBe(false);
+    expect(drawnCards(turned, turned.unopened[0]!.draw!, true)[0]).toMatchObject({
+      paid: true,
+      cashed: true,
+      reward: full,
+    });
     const out = keepHikers(turned, 0, [])!;
     expect(out.kept.map((k) => k.id)).toEqual([b!.id]);
+    expect(out.cashed).toBeNull();
     expect(out.pass.repeats[a!.id]).toBe(1);
     expect(out.pass.caps).toEqual(turned.caps);
     expect(hasHiker(out.pass, b!.id)).toBe(true);
-    // Two repeats: nothing to keep (DONE).
-    const two = rippedWith(owning(newPass(), [a!.id, c!.id]), [a!.id, c!.id], 'mini');
+    // Two repeats: both cashed in as they turn, nothing to keep (DONE).
+    const twoStart = rippedWith(owning(newPass(), [a!.id, c!.id]), [a!.id, c!.id], 'mini');
+    let two = collectRepeat(twoStart, 0, a!.id)!.pass;
+    two = collectRepeat(two, 0, c!.id)!.pass;
+    expect(gained(twoStart, two)).toEqual(
+      add(rewardFor(rarityOf(a!.id), 1), rewardFor(rarityOf(c!.id), 1)),
+    );
     const done = keepHikers(two, 0, [])!;
     expect(done.kept).toEqual([]);
     expect(done.pass.unopened).toEqual([]);
+    expect(done.pass.caps).toEqual(two.caps);
+  });
+
+  it('a pack ripped before (pass version 4) paid its repeats in full: they can’t be cashed in', () => {
+    const [a, b] = pool;
+    const old = rippedWith(owning(newPass(), [a!.id]), [a!.id, b!.id]);
+    const v4 = JSON.parse(JSON.stringify(old)) as TrailPass;
+    v4.unopened[0]!.draw = { cards: [a!.id, b!.id], counted: [a!.id], paidSteps: { [a!.id]: 1 } };
+    const back = normalizePass(v4, 4)!;
+    expect(back.unopened[0]!.draw!.cashed).toEqual([a!.id]);
+    expect(canCashIn(back.unopened[0]!.draw!, a!.id)).toBe(false);
+    expect(drawnCards(back, back.unopened[0]!.draw!)[0]).toMatchObject({ cashed: true });
+    // This version keeps what was cashed in, and only that.
+    const now = normalizePass(JSON.parse(JSON.stringify(v4)), PASS_VERSION)!;
+    expect(now.unopened[0]!.draw!.cashed).toBeUndefined();
+    expect(canCashIn(now.unopened[0]!.draw!, a!.id)).toBe(true);
   });
 
   it('cards say what turning them does', () => {
@@ -622,7 +737,7 @@ describe('58 §14: the starters join the packs', () => {
     }
   });
 
-  it('a starter comes out of a pack as a repeat, and pays Common’s reward', () => {
+  it('a starter comes out of a pack as a repeat, and pays Common’s reward (a Mini Pack: in full)', () => {
     const pass = newPass({ unopened: [{ pack: 'mini', draw: { cards: ['wyatt', pool[0]!.id] } }] });
     expect(cardOf(pass, 'wyatt')).toMatchObject({ have: true, counted: 0, step: 1 });
     expect(newCards(pass, pass.unopened[0]!.draw!)).toEqual([pool[0]!.id]);
@@ -639,7 +754,7 @@ describe('58 §14: the starters join the packs', () => {
     });
     expect(packPool(two).some((h) => h.id === 'mom')).toBe(true);
     const out = collectRepeat(two, 0, 'mom')!;
-    expect(out.card).toMatchObject({ step: 3, last: true, reward: rewardFor('common', 3) });
+    expect(out.card).toMatchObject({ step: 3, last: true, reward: turnPayFor('common', 3) });
     expect(packPool(out.pass).some((h) => h.id === 'mom')).toBe(false);
   });
 
