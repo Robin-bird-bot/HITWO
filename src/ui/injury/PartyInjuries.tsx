@@ -84,7 +84,8 @@ export function PartyInjuries({
   // The slots stamp as the last chip lands.
   useEffect(() => {
     if (!group || !group.fills) return;
-    const t = window.setTimeout(() => setLanded(group.key), landSec(group, P) * 1000);
+    const at = landSec(group, { staggerSec: F.staggerSec, flySec: P.flySec });
+    const t = window.setTimeout(() => setLanded(group.key), at * 1000);
     return () => window.clearTimeout(t);
   }, [group]);
 
