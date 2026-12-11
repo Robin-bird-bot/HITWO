@@ -6,6 +6,7 @@
 import { useState, type CSSProperties } from 'react';
 import type { TrailPass } from '../../store/passes';
 import { CODE_ERRORS, readSaveCode, sameIdHere, type ImportMode } from '../../store/saveCode';
+import { useIsPhone } from '../app/device';
 import { passStore, usePasses } from '../app/gameStore';
 import { ParchConfirm, ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
@@ -24,6 +25,8 @@ export function SaveCodeWindow({
   onAdded(pass: TrailPass): void;
 }) {
   const { list } = usePasses();
+  // Phone mode: the passes are on this phone (60, section 12).
+  const phone = useIsPhone();
   const [text, setText] = useState('');
   const [asking, setAsking] = useState(false);
   const [full, setFull] = useState(false);
@@ -71,7 +74,9 @@ export function SaveCodeWindow({
         )}
         {full && (
           <p className={`${parch.body} ${styles.error}`}>
-            This computer already has 6 passes. Delete one in Manage passes first.
+            {phone
+              ? 'This phone already has 6 passes. Delete one in Manage passes first.'
+              : 'This computer already has 6 passes. Delete one in Manage passes first.'}
           </p>
         )}
         {ok && (
@@ -124,7 +129,7 @@ export function SaveCodeWindow({
       </ParchWindow>
       {asking && ok && here && (
         <ParchConfirm
-          title={`${possessive(ok.pass.name)} pass is already on this computer`}
+          title={`${possessive(ok.pass.name)} pass is already on this ${phone ? 'phone' : 'computer'}`}
           message="Replace it with the one in the code? Its hikes and record will be swapped for the code’s."
           confirmLabel="Replace it"
           more={{ label: 'Add as a new pass', onPick: () => addPass('new') }}
