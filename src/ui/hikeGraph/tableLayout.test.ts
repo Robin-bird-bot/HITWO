@@ -13,6 +13,7 @@ import { tipHikers, type GraphHiker } from './graphLayout';
 import { MAIN_STATS, MORE_STATS, STAT_LABEL, statName, turnTitle } from './graphWords';
 import { ResultsTable, TurnByTurn } from './ResultsTable';
 import { changeText, crownsOf, resultsOf, statValue, turnByTurn } from './tableLayout';
+import { triMarks } from '../../test/tri';
 
 const totals = (over: Partial<HikerTotals> = {}): HikerTotals => ({ ...freshTotals(), ...over });
 
@@ -112,7 +113,7 @@ describe('the results table (55, section 7.1)', () => {
     );
     for (const s of MAIN_STATS) expect(html).toContain(`<span>${STAT_LABEL[s]}</span>`);
     expect(html).not.toContain('ENERGY SPENT');
-    expect(html).toContain('aria-label="More columns"');
+    expect(triMarks(html)).toMatch(/aria-label="More columns"[^>]*>▶</);
     expect(html).toContain(
       'A crown marks the most in each column (the fewest for injuries). Click a number to see it turn by turn.',
     );
@@ -143,7 +144,7 @@ describe('the results table (55, section 7.1)', () => {
     );
     for (const s of MORE_STATS) expect(html).toContain(`<span>${STAT_LABEL[s]}</span>`);
     expect(html).not.toContain('CHALLENGES PASSED');
-    expect(html).toContain('aria-label="Back to the first columns"');
+    expect(triMarks(html)).toMatch(/aria-label="Back to the first columns"[^>]*>◀</);
   });
 });
 
@@ -194,7 +195,7 @@ describe('turn by turn (55, section 7.2)', () => {
       }),
     );
     expect(statName('caps')).toBe('Caps found');
-    expect(html).toContain('◀ All stats');
+    expect(triMarks(html)).toContain('◀ All stats');
     expect(html).toContain(`<h3>${turnTitle('Caps found')}</h3>`);
     expect(html).toContain('>TURN</th>');
     expect(html).toContain('WHAT MOM DID');

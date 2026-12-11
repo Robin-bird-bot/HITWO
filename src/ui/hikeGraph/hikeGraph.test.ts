@@ -49,7 +49,7 @@ describe('54 §9.2: the window', () => {
     for (const id of TAB_IDS) expect(html).toContain(`>${TAB_LABEL[id]}</button>`);
     expect(html).toContain('Open up to 4 to compare them. Click a hiker to hide or show them.');
     // 55, section 7: the switch at the top, on GRAPH.
-    expect(html).toContain('aria-pressed="true" data-graph-view="graph">📈 GRAPH</button>');
+    expect(html).toContain('aria-pressed="true" data-graph-view="graph">GRAPH</button>');
     expect(html).toContain('aria-pressed="false" data-graph-view="table">▦ TABLE</button>');
   });
 
@@ -97,7 +97,9 @@ describe('54 §9.2: the window', () => {
 describe('54 §9.2: where it opens', () => {
   const card = () => hikeScore(played());
 
-  it('the summit screen and the safe board show 📈 HOW THE HIKE WENT with a history', () => {
+  it('the summit screen and the safe board show HOW THE HIKE WENT with a history', () => {
+    // The words alone, without the chart emoji (63-game-text.md).
+    expect(GRAPH_WORDS.button).toBe('HOW THE HIKE WENT');
     const s = played();
     const graph = { history: s.history!, ended: ENDED };
     const screen = renderToStaticMarkup(

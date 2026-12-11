@@ -46,19 +46,20 @@ export const TAB_SHORT: Readonly<Record<TabId, string>> = {
 export const GRAPH_WORDS = {
   title: 'How the Hike Went',
   /** The button on the end screens and Past Hikes' board. */
-  button: '📈 HOW THE HIKE WENT',
+  button: 'HOW THE HIKE WENT',
   hint: 'Open up to 4 to compare them. Click a hiker to hide or show them.',
   /** CAPS' one line. */
   party: 'PARTY',
   /** The switch at the top (55-game-text.md). */
-  graph: '📈 GRAPH',
+  graph: 'GRAPH',
   table: '▦ TABLE',
   /** The hikers' boxes. */
   all: 'ALL',
   /** Under the results table. */
   crownNote:
     'A crown marks the most in each column (the fewest for injuries). Click a number to see it turn by turn.',
-  back: '◀ All stats',
+  /** After the game's left triangle. */
+  back: 'All stats',
   turn: 'TURN',
   more: 'More columns',
   less: 'Back to the first columns',

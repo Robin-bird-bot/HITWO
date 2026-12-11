@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom';
 import { BALANCE } from '../../../config/balance';
 import { GAME } from '../../../minigames/screen';
 import { useJoysticks, useStickSize, stickScale } from '../../app/device';
+import { TriText } from '../../icons/Tri';
 import { usePhoneChoice } from './choice';
 import { phoneLayout, type Strip } from './layout';
 import { PhoneButton } from './PhoneButton';
@@ -79,7 +80,7 @@ export function PhoneGameLayer({
     >
       {side === 'left' && hint && (
         <p className={styles.hint} style={{ fontSize: BALANCE.phone.hintPx }}>
-          {hint}
+          <TriText text={hint} />
         </p>
       )}
       {side === 'right' && onStop && (

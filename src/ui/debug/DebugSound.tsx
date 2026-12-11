@@ -8,6 +8,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { audio, sfx } from '../../audio/engine';
 import type { SoundStatus } from '../../audio/manifest';
+import { Tri } from '../icons/Tri';
 import styles from './DebugPanel.module.css';
 import own from './DebugSound.module.css';
 
@@ -125,7 +126,8 @@ export function DebugSound() {
                             } else sfx(id, { version: i });
                           }}
                         >
-                          ▶{e.files.length > 1 ? ` ${i + 1}` : ''}
+                          <Tri dir="right" />
+                          {e.files.length > 1 ? ` ${i + 1}` : ''}
                         </button>
                       ))}
                 </span>

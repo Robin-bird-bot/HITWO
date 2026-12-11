@@ -21,6 +21,7 @@ import {
 } from '../../engine';
 import { hashParams } from '../app/useHash';
 import { Icon } from '../icons/Icon';
+import { Tri } from '../icons/Tri';
 import { LINE_LOOK as MAP_LINE_LOOK, SPECIAL_LOOK } from '../map/looks';
 import styles from './DebugMap.module.css';
 import { BIOME_IDS, BIOMES } from '../../content/biomes';
@@ -101,10 +102,10 @@ export function DebugMap({ hash }: { hash: string }) {
           />
         </label>
         <button type="button" className={styles.button} onClick={() => set({ seed: seed - 1 })}>
-          ◀ Prev
+          <Tri dir="left" /> Prev
         </button>
         <button type="button" className={styles.button} onClick={() => set({ seed: seed + 1 })}>
-          Next ▶
+          Next <Tri dir="right" />
         </button>
         <button
           type="button"

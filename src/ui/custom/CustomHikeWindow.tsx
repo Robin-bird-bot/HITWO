@@ -22,6 +22,7 @@ import type { CustomPreset } from '../../store/passes';
 import { useFocusOnOpen } from '../app/useFocusOnOpen';
 import { ParchConfirm, ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
+import { Tri } from '../icons/Tri';
 import {
   BiomePlaces,
   HardnessMeter,
@@ -321,7 +322,7 @@ export function CustomHikeWindow({
             </div>
             <div className={styles.fbtns}>
               <button type="button" className={parch.btn} onClick={onBack}>
-                ◀ Back
+                <Tri dir="left" /> Back
               </button>
               <button
                 type="button"
@@ -334,7 +335,7 @@ export function CustomHikeWindow({
                   !blocked && onStart(rules, loadedPreset && !dirty ? loadedPreset.name : null)
                 }
               >
-                START ▶
+                START <Tri dir="right" />
               </button>
               {blocked && <span className={styles.blocked}>{blocked}</span>}
             </div>

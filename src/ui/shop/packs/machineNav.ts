@@ -5,6 +5,7 @@
  * And whether BUY can go yet.
  */
 import { ROW_LETTERS, type ItemId } from '../../../content/packs';
+import { CLEAR_KEY } from './machineWords';
 
 export interface Spot {
   row: number;
@@ -47,7 +48,7 @@ export interface Keypad {
  */
 export function press(grid: Grid, pad: Keypad, key: string): Keypad {
   const k = key.toUpperCase();
-  if (k === '◀' || k === 'BACKSPACE') return { ...pad, letter: null };
+  if (k === CLEAR_KEY || k === 'BACKSPACE') return { ...pad, letter: null };
   const row = ROW_LETTERS.indexOf(k as (typeof ROW_LETTERS)[number]);
   if (row >= 0 && row < grid.length) return { ...pad, letter: row };
   const n = Number(k);

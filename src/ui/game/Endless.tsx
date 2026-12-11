@@ -6,6 +6,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { blackDiamondScore } from '../../engine/score';
 import type { GameState } from '../../engine';
+import { Tri } from '../icons/Tri';
 import { endlessRowsWords } from '../map/areaLook';
 import screen from '../weather/WeatherScreen.module.css';
 import notice from '../weather/StormNotice.module.css';
@@ -32,7 +33,7 @@ export function TrailGoesOn({
         </p>
         <div className={styles.choice}>
           <button ref={button} type="button" className={screen.ready} onClick={onKeepGoing}>
-            KEEP GOING ▶
+            KEEP GOING <Tri dir="right" />
           </button>
           <button type="button" className={`${screen.ready} ${styles.end}`} onClick={onEndHike}>
             END THE HIKE

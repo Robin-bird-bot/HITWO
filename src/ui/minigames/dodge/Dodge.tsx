@@ -59,6 +59,7 @@ import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { TIER_LABELS, type MinigameHiker, type MinigameSettings } from '../../../minigames/types';
 import { useReducedMotion } from '../../app/useReducedMotion';
+import { PixelHeart } from '../../icons/PixelHeart';
 import { PixelScreen } from '../PixelScreen';
 import { pickOf, tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { toScene } from '../sceneCoords';
@@ -611,7 +612,7 @@ export function Dodge({ settings, hikers, seed, onDone, still = false }: PuzzleR
                 <span className={styles.hearts}>
                   {Array.from({ length: game.startLives[h.id] ?? game.maxLives }, (_, i) => (
                     <span key={i} data-lit={i < lives || undefined}>
-                      ♥
+                      <PixelHeart flat />
                     </span>
                   ))}
                 </span>

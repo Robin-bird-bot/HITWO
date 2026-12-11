@@ -16,6 +16,7 @@ import type { TrailPass } from '../../store/passes';
 import { MinigameFlow } from '../minigames/MinigameFlow';
 import { ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
+import { Tri } from '../icons/Tri';
 import { DodgePage } from './DodgePage';
 import { galleryHikers, type GridPlace } from './gallery';
 import { GamePage } from './GamePage';
@@ -95,7 +96,7 @@ export function MinigamesWindow({
       >
         <div className={styles.cornerButtons}>
           <button type="button" className={parch.btn} data-gallery-back onClick={back}>
-            ◀ BACK
+            <Tri dir="left" /> BACK
           </button>
           <button type="button" className={parch.btn} data-gallery-exit onClick={onExit}>
             EXIT

@@ -46,6 +46,7 @@ import {
   writePacks,
 } from '../minigames/testPlay';
 import parch from '../parchment/parchment.module.css';
+import { Tri, TriText } from '../icons/Tri';
 import { Poster } from '../reveal/Poster';
 import {
   changed,
@@ -151,7 +152,7 @@ export function GamePage({
     <div className={styles.page}>
       <div className={styles.left}>
         <button type="button" className={`${parch.btn} ${styles.back}`} onClick={onBack}>
-          ◀ All games
+          <Tri dir="left" /> All games
         </button>
         <div className={styles.media}>
           <div className={styles.bigStill} role="img" aria-label={`${tile.name} still`}>
@@ -188,7 +189,17 @@ export function GamePage({
       <div className={styles.right}>
         <h4 className={`${styles.pix} ${styles.h}`}>HOW TO PLAY</h4>
         <p className={styles.howto}>
-          {how.map((p, i) => (p.red ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}
+          {how.map((p, i) =>
+            p.red ? (
+              <b key={i}>
+                <TriText text={p.text} />
+              </b>
+            ) : (
+              <span key={i}>
+                <TriText text={p.text} />
+              </span>
+            ),
+          )}
         </p>
         {rules.length > 0 && (
           <ul className={styles.rules}>
@@ -281,7 +292,7 @@ export function GamePage({
               })
             }
           >
-            ▶ PLAY
+            <Tri dir="right" /> PLAY
           </button>
           <button
             type="button"

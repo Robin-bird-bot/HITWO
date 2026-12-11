@@ -51,9 +51,9 @@ export function pastSub(h: PastHike): string {
   return h.older ? date : `${h.peak.toUpperCase()} · DAY ${h.day} · ${date}`;
 }
 
-/** The button under the board. */
+/** The button under the board, after the game's right triangle. */
 export const watchLabel = (h: PastHike): string =>
-  h.summit ? '▶ WATCH THE SUMMIT AGAIN' : '▶ WATCH THE END AGAIN';
+  h.summit ? 'WATCH THE SUMMIT AGAIN' : 'WATCH THE END AGAIN';
 
 /** An older device record has no party or look to play: its board only (Claude's call). */
 export const canWatch = (h: PastHike): boolean => !h.older && h.party.length > 0;

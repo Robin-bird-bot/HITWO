@@ -8,6 +8,7 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import { ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
+import { Tri } from '../icons/Tri';
 import { MODES } from './menuFlow';
 import { MenuIcon } from './menuIcons';
 import styles from './menuWindows.module.css';
@@ -72,10 +73,10 @@ export function ModesWindow({
               <span className={`${styles.pix} ${styles.side}`}>
                 {isSoon ? (
                   <span className={styles.soon}>SOON</span>
-                ) : m.id === 'tutorial' ? (
-                  'PICK A LESSON ▶'
                 ) : (
-                  'PICK A SLOT ▶'
+                  <>
+                    {m.id === 'tutorial' ? 'PICK A LESSON' : 'PICK A SLOT'} <Tri dir="right" />
+                  </>
                 )}
               </span>
             </button>
@@ -89,7 +90,7 @@ export function ModesWindow({
       )}
       <div className={styles.foot}>
         <button type="button" className={parch.btn} onClick={onClose}>
-          ◀ Back
+          <Tri dir="left" /> Back
         </button>
       </div>
     </ParchWindow>

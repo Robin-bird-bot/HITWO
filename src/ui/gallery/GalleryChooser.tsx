@@ -7,6 +7,7 @@
 import type { CSSProperties } from 'react';
 import { ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
+import { Tri } from '../icons/Tri';
 import { GALLERY_CHOICES } from '../menu/menuFlow';
 import { MenuIcon } from '../menu/menuIcons';
 import menu from '../menu/menuWindows.module.css';
@@ -47,13 +48,15 @@ export function GalleryChooser({
               <b>{c.name}</b>
               <small>{c.line}</small>
             </span>
-            <span className={`${menu.pix} ${menu.side}`}>▶</span>
+            <span className={`${menu.pix} ${menu.side}`}>
+              <Tri dir="right" />
+            </span>
           </button>
         ))}
       </div>
       <div className={menu.foot}>
         <button type="button" className={parch.btn} onClick={onClose}>
-          ◀ Back
+          <Tri dir="left" /> Back
         </button>
       </div>
     </ParchWindow>

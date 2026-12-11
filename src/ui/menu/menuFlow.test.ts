@@ -32,6 +32,7 @@ import {
 import { MenuScreen } from './MenuScreen';
 import { ModesWindow } from './ModesWindow';
 import { SlotsWindow } from './SlotsWindow';
+import { triMarks } from '../../test/tri';
 
 const NOW = new Date(2026, 11, 3, 15);
 const ISO = NOW.toISOString();
@@ -146,7 +147,7 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
       }),
     );
     expect(html).toContain('NEW HIKE · STANDARD · WYATT’S SLOTS');
-    expect(html).toContain('Start Here ▶');
+    expect(triMarks(html)).toContain('Start Here ▶');
     expect(html).toContain('AN EMPTY SLOT');
     expect(html).toMatch(/aria-checked="true"[^>]*aria-label="Slot 2: empty"/);
   });
@@ -163,9 +164,9 @@ describe('46 test 18: Singleplayer → Standard → Pick a Trail Slot (new) → 
     );
     expect(html).toContain('SINGLEPLAYER · WYATT');
     expect(html).toContain('How Do You Hike?');
-    expect(html).toContain('PICK A SLOT ▶');
+    expect(triMarks(html)).toContain('PICK A SLOT ▶');
     // 49, section 9.1: the Tutorial stops saying COMING SOON.
-    expect(html).toContain('PICK A LESSON ▶');
+    expect(triMarks(html)).toContain('PICK A LESSON ▶');
     expect(html).toContain('Ranger Finn shows you how to hike, one lesson at a time.');
     // 56, How Do You Hike?: Custom stops saying SOON.
     expect(html.match(/>SOON</g)).toHaveLength(2);
@@ -236,7 +237,7 @@ describe('46 test 19: Continue → Pick a Trail Slot (continue)', () => {
       }),
     );
     expect(html).toContain('CONTINUE · WYATT’S HIKES');
-    expect(html).toContain('Continue Hike ▶');
+    expect(triMarks(html)).toContain('Continue Hike ▶');
     expect(html).toContain('LAST PLAYED');
     expect(html).toMatch(
       /aria-checked="false" aria-disabled="true"[^>]*aria-label="Slot 1: empty"/,

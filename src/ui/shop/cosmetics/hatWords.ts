@@ -31,8 +31,9 @@ export const hatThing = (hatName: string): string => `the ${hatName}`;
 // ------------------------------------------------------------ the Hat Fitter (debug)
 
 export const FITTER = {
-  prev: '◀',
-  next: '▶',
+  /** Said by screen readers: the buttons show the game's triangles. */
+  prev: 'Previous hiker',
+  next: 'Next hiker',
   head: 'HEAD',
   face: 'FACE',
   save: 'SAVE',

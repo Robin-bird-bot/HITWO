@@ -30,20 +30,21 @@ export const REVEAL_ALL = 'REVEAL ALL';
 export const FOOT =
   'REPEATS PAY A LITTLE AS THEY TURN, OR CASH ONE IN FOR MORE · EACH HIKER CAN REPEAT 3 TIMES';
 export const MINI_TITLE = 'You Get Both';
-export const TAKE_BOTH = 'TAKE BOTH ▶';
-export const take = (name: string): string => `TAKE ${name.toUpperCase()} ▶`;
+/** The pack's buttons (TAKE BOTH, TAKE …, CASH IN, COLLECT, DONE) end with the game's right triangle. */
+export const TAKE_BOTH = 'TAKE BOTH';
+export const take = (name: string): string => `TAKE ${name.toUpperCase()}`;
 /** No new card: pick a repeat to cash in (59, section 11). */
 export const ALL_REPEATS = 'All Repeats';
 export const PICK_REPEAT = 'PICK 1 REPEAT TO CASH IN';
 /** The pack's button with a repeat picked. */
-export const CASH_IN = 'CASH IN ▶';
+export const CASH_IN = 'CASH IN';
 /** Hover or long-press on CASH IN. */
 export const CASH_IN_TIP =
   'Take this repeat’s full pay instead of a new hiker. It counts toward their Prismatic card either way.';
 /** No new card and nothing to cash in (repeats paid in full before cashing in came). */
-export const COLLECT = 'COLLECT ▶';
+export const COLLECT = 'COLLECT';
 /** The Mini Pack with two repeats. */
-export const DONE = 'DONE ▶';
+export const DONE = 'DONE';
 
 /**
  * The title, the line under it and the button while the cards are out (56,

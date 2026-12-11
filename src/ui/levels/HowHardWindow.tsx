@@ -20,6 +20,7 @@ import { useReducedMotion } from '../app/useReducedMotion';
 import { BACK_COLORS } from '../reveal/revealTimeline';
 import { ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
+import { Tri } from '../icons/Tri';
 import {
   LENGTH_WORDS,
   LEVEL_LINES,
@@ -236,7 +237,7 @@ export function HowHardWindow({
 
           <div className={styles.foot}>
             <button type="button" className={parch.btn} onClick={onBack}>
-              ◀ Back
+              <Tri dir="left" /> Back
             </button>
             {dev && (
               <label className={styles.dev}>
@@ -252,7 +253,7 @@ export function HowHardWindow({
               data-sound="title.start"
               onClick={() => onStart(level, length)}
             >
-              START ▶
+              START <Tri dir="right" />
             </button>
           </div>
         </section>

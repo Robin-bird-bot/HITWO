@@ -25,6 +25,7 @@ import {
   type Thing,
 } from '../../../minigames/crossing/logic';
 import { TIER_LABELS } from '../../../minigames/types';
+import { PixelHeart } from '../../icons/PixelHeart';
 import { art as dodgeArt } from '../dodge/parts/drawTypes';
 import { useTinted } from '../dodge/tint';
 import { Bar } from '../Bar';
@@ -344,7 +345,7 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
                   <span className={styles.hearts}>
                     {Array.from({ length: game.startLives[id] ?? game.maxLives }, (_, i) => (
                       <span key={i} data-lit={i < (game.lives[id] ?? 0) || undefined}>
-                        ♥
+                        <PixelHeart flat />
                       </span>
                     ))}
                   </span>

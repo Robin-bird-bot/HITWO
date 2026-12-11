@@ -14,6 +14,7 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { HAT_BY_ID, HATS, type HatId } from '../../content/hats';
 import { ROSTER } from '../../content/roster';
 import { HikerPortrait } from '../hikers/HikerPortrait';
+import { Tri } from '../icons/Tri';
 import { FITTER } from '../shop/cosmetics/hatWords';
 import {
   allAnchors,
@@ -114,15 +115,25 @@ export function HatFitter() {
       <header className={styles.bar}>
         <h1 className={styles.title}>Hat Fitter</h1>
         <div className={styles.group}>
-          <button type="button" className={styles.button} onClick={() => step(-1)}>
-            {FITTER.prev}
+          <button
+            type="button"
+            className={styles.button}
+            aria-label={FITTER.prev}
+            onClick={() => step(-1)}
+          >
+            <Tri dir="left" />
           </button>
           <span className={styles.who} data-fitter-who={who.id}>
             {who.name}
             <small>{who.file}.png</small>
           </span>
-          <button type="button" className={styles.button} onClick={() => step(1)}>
-            {FITTER.next}
+          <button
+            type="button"
+            className={styles.button}
+            aria-label={FITTER.next}
+            onClick={() => step(1)}
+          >
+            <Tri dir="right" />
           </button>
         </div>
         <div className={styles.group}>

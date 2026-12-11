@@ -77,8 +77,8 @@ export const KEY_CARD: Readonly<Record<'gold' | 'prism', { title: string; foot: 
 /** More packs waiting than the tray shows: `+3`. */
 export const moreInTray = (n: number): string => `+${n}`;
 
-/** The keypad's clear key. */
-export const CLEAR_KEY = '◀';
+/** The keypad's clear key (shown as the game's left triangle). */
+export const CLEAR_KEY = 'CLEAR';
 
 /**
  * The thing in the confirm's question (10.4): "a Random Hiker pack", "a Mega

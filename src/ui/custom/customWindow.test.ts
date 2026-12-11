@@ -8,6 +8,7 @@ import { customReset, type CustomRules } from '../../engine/custom';
 import { GALLERY_TILES, WOODS_MONSTER_KEY } from '../../minigames/galleryTiles';
 import { CustomHikeWindow } from './CustomHikeWindow';
 import { RuleRow } from './CustomParts';
+import { triMarks } from '../../test/tri';
 import {
   CHALLENGE_TILES,
   CUSTOM_GAME_TILES,
@@ -37,18 +38,21 @@ const onlyGames = (n: number): CustomRules =>
     false,
   );
 
+/** The window's markup, its triangles read back as ◀ and ▶ (63, section 5.1). */
 function render(rules: CustomRules | null = null) {
-  return renderToStaticMarkup(
-    createElement(CustomHikeWindow, {
-      slot: 1,
-      record: { seenCards: [], metGames: [], lastCustom: rules, customPresets: [] },
-      dev: false,
-      nextName: 'Custom 1',
-      presets: { add: noop, save: noop, rename: noop, remove: noop },
-      onStart: noop,
-      onBack: noop,
-      onClose: noop,
-    }),
+  return triMarks(
+    renderToStaticMarkup(
+      createElement(CustomHikeWindow, {
+        slot: 1,
+        record: { seenCards: [], metGames: [], lastCustom: rules, customPresets: [] },
+        dev: false,
+        nextName: 'Custom 1',
+        presets: { add: noop, save: noop, rename: noop, remove: noop },
+        onStart: noop,
+        onBack: noop,
+        onClose: noop,
+      }),
+    ),
   );
 }
 

@@ -8,10 +8,10 @@ import type { PhoneScheme } from '../phone/scheme';
 
 export const FLY_BLOCK_PHONE: PhoneScheme = {
   game: 'flyBlock',
-  left: [{ kind: 'button', id: 'left', label: '◀', key: 'a' }],
-  right: [{ kind: 'button', id: 'right', label: '▶', key: 'd' }],
+  left: [{ kind: 'button', id: 'left', label: '◀\uFE0E', key: 'a' }],
+  right: [{ kind: 'button', id: 'right', label: '▶\uFE0E', key: 'd' }],
   onGame: [{ gesture: 'swipe', does: 'one panel that way' }],
-  hint: 'HOLD ◀ OR ▶ TO MOVE ROUND THE RING',
+  hint: 'HOLD ◀\uFE0E OR ▶\uFE0E TO MOVE ROUND THE RING',
 };
 
 /** A swipe's step: right is clockwise (1), left back (−1); up and down move nothing. */

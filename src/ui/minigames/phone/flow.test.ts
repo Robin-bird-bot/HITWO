@@ -29,7 +29,8 @@ describe('the kit in the minigame flow', () => {
     // Only the phone's rows (the computer's until a game has them), never both.
     expect(sheetSource).toContain('popup?.phoneControls');
     for (const tab of ['HOW TO PLAY', 'CONTROLS', 'PREPARE']) expect(sheetSource).toContain(tab);
-    expect(sheetSource).toContain('PLAY ▶');
+    // PLAY with the game's own triangle (63-phone-patch.md, section 5.1).
+    expect(sheetSource).toContain('PLAY <Tri dir="right" />');
     expect(sheetSource).toContain('`PREPARE · ${filled}`');
   });
 

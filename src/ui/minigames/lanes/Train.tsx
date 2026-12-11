@@ -28,6 +28,7 @@ import {
   type Train as TrainT,
 } from '../../../minigames/train/logic';
 import { TIER_LABELS } from '../../../minigames/types';
+import { PixelHeart } from '../../icons/PixelHeart';
 import { art as dodgeArt } from '../dodge/parts/drawTypes';
 import { useTinted } from '../dodge/tint';
 import { Bar } from '../Bar';
@@ -479,7 +480,7 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
                   <span className={styles.hearts}>
                     {Array.from({ length: game.startLives[id] ?? game.maxLives }, (_, i) => (
                       <span key={i} data-lit={i < lives || undefined}>
-                        ♥
+                        <PixelHeart flat />
                       </span>
                     ))}
                   </span>

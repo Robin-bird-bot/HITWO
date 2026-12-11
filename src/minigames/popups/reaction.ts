@@ -723,7 +723,7 @@ export const FLY_BLOCK_POPUP: GamePopup = {
     },
   ],
   phoneControls: [
-    { action: 'MOVE', inputs: [{ finger: 'Hold ◀ or ▶' }, 'or', { gesture: 'swipe' }] },
+    { action: 'MOVE', inputs: [{ finger: 'Hold ◀\uFE0E or ▶\uFE0E' }, 'or', { gesture: 'swipe' }] },
   ],
   chips: () => ['ONE AT A TIME'],
   ifFail: FAIL_ENERGY,

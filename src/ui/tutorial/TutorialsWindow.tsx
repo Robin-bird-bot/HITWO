@@ -6,6 +6,7 @@
 import type { CSSProperties } from 'react';
 import { LESSONS } from '../../content/tutorial';
 import { Icon } from '../icons/Icon';
+import { Tri } from '../icons/Tri';
 import { ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
 import { LESSON_ICONS, TUTORIAL_COLOR } from './look';
@@ -43,7 +44,9 @@ export function TutorialsWindow({
         >
           <b>FULL TUTORIAL</b>
           <small>Every lesson, in order.</small>
-          <span className={`${parch.pix} ${styles.go}`}>START ▶</span>
+          <span className={`${parch.pix} ${styles.go}`}>
+            START <Tri dir="right" />
+          </span>
         </button>
         <div className={styles.grid}>
           {LESSONS.map((l, i) => {
@@ -77,7 +80,7 @@ export function TutorialsWindow({
       </div>
       <div className={styles.foot}>
         <button type="button" className={parch.btn} onClick={onBack}>
-          ◀ Back
+          <Tri dir="left" /> Back
         </button>
       </div>
     </ParchWindow>

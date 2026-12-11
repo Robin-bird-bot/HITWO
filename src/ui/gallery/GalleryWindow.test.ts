@@ -24,6 +24,7 @@ import { GamePage } from './GamePage';
 import { MinigameGrid } from './MinigameGrid';
 import { MinigamesWindow } from './MinigamesWindow';
 import { PatchesTab } from './PatchesTab';
+import { triMarks } from '../../test/tri';
 
 const NOW = '2026-12-05T15:00:00.000Z';
 
@@ -55,14 +56,16 @@ describe('the Gallery window', () => {
   });
 
   it('opens on the tab the chooser picked, with BACK in its corner', () => {
-    const html = renderToStaticMarkup(
-      createElement(GalleryWindow, {
-        pass: pass(),
-        dev: false,
-        initialTab: 'art',
-        onBack: noop,
-        onClose: noop,
-      }),
+    const html = triMarks(
+      renderToStaticMarkup(
+        createElement(GalleryWindow, {
+          pass: pass(),
+          dev: false,
+          initialTab: 'art',
+          onBack: noop,
+          onClose: noop,
+        }),
+      ),
     );
     expect(html).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>ART</);
     expect(html).toContain('SEEN 0 / 80');
@@ -106,7 +109,11 @@ describe('the chooser (49, section 1.1)', () => {
 describe('the Minigame Gallery’s mode (50, section 1.1)', () => {
   const OPEN = ROSTER.filter((h) => lockOf(h.id, [], false) === 'open').map((h) => h.id);
   const mode = (p: TrailPass, dev = false) =>
-    renderToStaticMarkup(createElement(GalleryMode, { pass: p, dev, onPicks: noop, onExit: noop }));
+    triMarks(
+      renderToStaticMarkup(
+        createElement(GalleryMode, { pass: p, dev, onPicks: noop, onExit: noop }),
+      ),
+    );
 
   it('opens on Who’s Playing? (52, section 1.1): round faces of the open hikers, PLAY waits', () => {
     const html = mode(pass());
@@ -180,16 +187,18 @@ describe('the Minigame Gallery’s mode (50, section 1.1)', () => {
 
 describe('the minigames window', () => {
   const win = (p: TrailPass, dev = false, place = START_PLACE) =>
-    renderToStaticMarkup(
-      createElement(MinigamesWindow, {
-        pass: p,
-        dev,
-        hikerIds: ['mom', 'finn'],
-        place,
-        onPlace: noop,
-        onBack: noop,
-        onExit: noop,
-      }),
+    triMarks(
+      renderToStaticMarkup(
+        createElement(MinigamesWindow, {
+          pass: p,
+          dev,
+          hikerIds: ['mom', 'finn'],
+          place,
+          onPlace: noop,
+          onBack: noop,
+          onExit: noop,
+        }),
+      ),
     );
 
   it('its own thing: no tabs; BACK, EXIT, the chips and the tier mode', () => {
@@ -302,15 +311,17 @@ describe('the grid', () => {
 
 describe('a tile’s page', () => {
   const page = (key: string, dev: boolean, tier: 1 | 2 | 3 | 4 | 5 = 2) =>
-    renderToStaticMarkup(
-      createElement(GamePage, {
-        tile: TILE_BY_KEY.get(key)!,
-        hikerIds: ['mom', 'finn'],
-        dev,
-        tier,
-        onBack: noop,
-        onPlay: noop,
-      }),
+    triMarks(
+      renderToStaticMarkup(
+        createElement(GamePage, {
+          tile: TILE_BY_KEY.get(key)!,
+          hikerIds: ['mom', 'finn'],
+          dev,
+          tier,
+          onBack: noop,
+          onPlay: noop,
+        }),
+      ),
     );
 
   it('the still and the poster, the name, How to play, Controls, TIER, the sliders, PLAY and RESET', () => {
