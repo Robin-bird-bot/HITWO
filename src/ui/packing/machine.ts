@@ -8,6 +8,7 @@ import type { CSSProperties, ReactNode, Ref } from 'react';
 import type { Bonus, BonusKind, PackType, PackingState, ReelSymbol } from '../../packing/logic';
 import type { BurstOptions, ParticleKind } from './particles';
 import type { Sounds } from './synth';
+import type { PlateNote } from './words';
 
 export interface Rect {
   x: number;
@@ -151,6 +152,8 @@ export interface SkinProps {
   view: MachineView;
   /** The reel picked by a click, waiting for a hiker. */
   selected: number | null;
+  /** The plate's words about clicking: the hiker picked first, a full bag (59, section 8). */
+  plate: PlateNote;
   /** Can't spin: no respins left (or nothing owed). */
   leverOff: boolean;
   onPull(): void;

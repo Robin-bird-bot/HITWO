@@ -1,9 +1,11 @@
 /**
  * The packing screen (docs/design/27-packing-screen.md): between hiker select
  * and the hike, the party packs on a slot machine. The first spin is free;
- * drag a reel's item (or bundle) onto a hiker, or click it and then the
- * hiker; pull the lever, press the button or Space to respin. The look
- * (TrailMate or the cabinet) is a setting; the rules are the same.
+ * drag a reel's item (or bundle) onto a hiker, click it and then the hiker,
+ * or click a hiker and then the item; a click on a bundle takes it for the
+ * hiker whose turn it is (59-injuries-slots-and-black-diamond.md, section 8).
+ * Pull the lever, press the button or Space to respin. The look (TrailMate
+ * or the cabinet) is a setting; the rules are the same.
  *
  * Shared by both looks: the hiker cards, the drawers, the card preview
  * (the game's own ItemCard, unrolled), and the drag and click controls.
@@ -41,6 +43,7 @@ import { usePackingLook, type PackingLook } from './packingSettings';
 import { MUTE_SETTING, useMuted } from '../../audio/settings';
 import { Particles } from './particles';
 import { Drawers, Header, PartyRow } from './parts';
+import { clickHiker, clickReel, dropRefused, pickedHiker } from './claim';
 import { CABINET } from './cabinet/skin';
 import { TRAILMATE } from './trailmate/skin';
 import { useDirector } from './useDirector';
@@ -118,6 +121,9 @@ export function PackingScreen({
   const [forced, setForced] = useState<ForceSpin | null>(null);
   const [ghost, setGhost] = useState<{ value: ReelSymbol; from: Rect } | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
+  // The hiker clicked first, and a hiker whose bag is full (the plate says so for a moment).
+  const [hikerPick, setHikerPick] = useState<number | null>(null);
+  const [full, setFull] = useState<{ hiker: number; id: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [over, setOver] = useState<number | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -187,7 +193,32 @@ export function PackingScreen({
   }, [reduced]);
 
   const takeable = (reel: number) => !view.busy && canTake(state, reel);
+  const picked = pickedHiker(state, hikerPick);
   const glowing = dragging || selected !== null ? targets(state) : [];
+
+  // The full-bag words leave the plate after a moment.
+  useEffect(() => {
+    if (!full) return;
+    const t = window.setTimeout(
+      () => setFull((f) => (f?.id === full.id ? null : f)),
+      BALANCE.packing.claim.fullNoteMs,
+    );
+    return () => clearTimeout(t);
+  }, [full]);
+
+  /** A hiker with no room: their card shakes and the plate says their bag is full. */
+  const refuse = (hiker: number) => {
+    const el = find(`[data-hiker="${hiker}"]`);
+    const { shakePx: px, shakeMs } = BALANCE.packing.claim;
+    if (el && !reduced) {
+      el.animate(
+        [0, -px, px, -px * 0.7, px * 0.7, -px * 0.35, 0].map((x) => ({ translate: `${x}px 0` })),
+        { duration: shakeMs, easing: 'ease-out' },
+      );
+    }
+    fxRef.current?.sounds.sad();
+    setFull({ hiker, id: (full?.id ?? 0) + 1 });
+  };
   const leverOff =
     state.step === 'done' ||
     !state.reels.some((r) => r.lit) ||
@@ -211,9 +242,10 @@ export function PackingScreen({
     );
   };
 
-  /** Packs the reel for the hiker, the symbol flying from where it is. */
+  /** Packs the reel for the hiker, the symbol flying from where it is. Nothing stays picked. */
   const pack = async (reel: number, hiker: number, from: Rect) => {
     setSelected(null);
+    setHikerPick(null);
     setPreview(null);
     const ok = await director.takeTo(reel, hiker, ghostRef.current, from);
     if (ok) emitTut('pack');
@@ -228,6 +260,15 @@ export function PackingScreen({
       }
     }
     setGhost(null);
+  };
+
+  /** Packs a reel for a hiker after a click: the symbol flies from its reel. */
+  const give = (reel: number, hiker: number) => {
+    const from = symbolRect(reel);
+    const v = view.reels[reel]?.shown;
+    if (!from || !v || !takeable(reel)) return;
+    flushSync(() => setGhost({ value: v, from }));
+    void pack(reel, hiker, from);
   };
 
   // Dragging a symbol: lift it out of its reel, tilt it as it moves, drop it on a hiker.
@@ -272,16 +313,23 @@ export function PackingScreen({
       drag.current = null;
       if (d.longPress !== null) clearTimeout(d.longPress);
       if (!d.moved) {
-        // A tap or click picks it (again to put it back); a long-press only showed its card.
+        // A tap or click takes it (a bundle, or an item for the hiker picked first) or picks
+        // it (again to put it back); a long-press only showed its card.
         if (!d.previewed && takeable(d.reel)) {
-          setSelected((s) => (s === d.reel ? null : d.reel));
-          fxRef.current?.sounds.pop();
+          const c = clickReel(state, d.reel, { reel: selected, hiker: picked });
+          if (c.kind === 'take') give(c.reel, c.hiker);
+          else if (c.kind === 'pickReel') {
+            setSelected(c.reel);
+            setHikerPick(null);
+            fxRef.current?.sounds.pop();
+          }
         }
         return;
       }
       setDragging(false);
       setOver(null);
       const h = hikerAt(e);
+      if (h !== null && dropRefused(state, h)) refuse(h);
       void pack(d.reel, h ?? -1, d.from);
     };
     window.addEventListener('pointermove', onMove);
@@ -342,12 +390,14 @@ export function PackingScreen({
   });
 
   const onHiker = (hiker: number) => {
-    if (selected === null) return;
-    const from = symbolRect(selected);
-    const v = view.reels[selected]?.shown;
-    if (!from || !v || !targets(state).includes(hiker)) return;
-    flushSync(() => setGhost({ value: v, from }));
-    void pack(selected, hiker, from);
+    const c = clickHiker(state, hiker, { reel: selected, hiker: picked });
+    if (c.kind === 'full') refuse(hiker);
+    else if (c.kind === 'take') give(c.reel, c.hiker);
+    else if (c.kind === 'pickHiker') {
+      setHikerPick(c.hiker);
+      setSelected(null);
+      fxRef.current?.sounds.pop();
+    }
   };
 
   const pull = () => {
@@ -399,6 +449,7 @@ export function PackingScreen({
           state={state}
           view={view}
           selected={selected}
+          plate={{ picked, full: full?.hiker ?? null }}
           leverOff={leverOff}
           onPull={pull}
           reel={reel}
@@ -416,6 +467,7 @@ export function PackingScreen({
           view={view}
           glowing={glowing}
           over={over}
+          picked={picked}
           onHiker={onHiker}
           onSlotEnter={(el, itemId) => {
             if (!drag.current) setPreview({ kind: 'item', itemId, at: rectOf(el), hint: false });

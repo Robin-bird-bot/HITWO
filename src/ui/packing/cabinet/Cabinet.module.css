@@ -1249,6 +1249,15 @@
   border-color: #fff2b0;
   box-shadow: 0 0 22px 4px rgba(255, 214, 110, 0.6);
 }
+/* The hiker picked first (59, section 8): a gold ring until an item goes to them. */
+.hk.hkPicked {
+  border-color: #e9b44c;
+  transform: translateY(-6px);
+  box-shadow:
+    0 0 0 3px #e9b44c,
+    0 0 22px 4px rgba(233, 180, 76, 0.55);
+  cursor: pointer;
+}
 .hk.hkDim {
   opacity: 0.45;
 }

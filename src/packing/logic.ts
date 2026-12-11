@@ -8,8 +8,10 @@
  * - **Items (5 reels):** the party takes 2 items plus 1 per hiker. The first
  *   spin is free but waits for the player to press (29-core-loop.md,
  *   section 8); a respin spins every lit reel and costs 1. Taking an item
- *   puts it in a hiker's bag and darkens its reel for the rest of the step.
- *   Every reel dark with items still owed: Second Wind, all five light up
+ *   puts it in a hiker's bag and darkens its reel until the next spin, which
+ *   first lights dark reels again until as many are lit as items are still
+ *   owed, up to 5 (59-injuries-slots-and-black-diamond.md, section 9).
+ *   Every reel dark with items still owed: Second Wind, that many light up
  *   and spin for free.
  * - **Resources (3 reels):** in party order, each hiker takes 2 bundles, with
  *   a free spin and their own respins each turn.
@@ -69,7 +71,7 @@ export type ReelSymbol = ItemSymbol | BundleSymbol;
 export interface Reel {
   /** What it shows; null before its first spin. */
   value: ReelSymbol | null;
-  /** Lit: it spins and can be taken. Dark: taken from this step. */
+  /** Lit: it spins and can be taken. Dark: taken from (until a spin or Second Wind lights it again). */
   lit: boolean;
   /** After a jackpot, once one is taken the rest lock until the next spin. */
   locked: boolean;
@@ -116,6 +118,8 @@ export interface Bonus {
 export interface SpinReport {
   /** What each reel landed on before any bonus (null: dark). */
   landed: (ReelSymbol | null)[];
+  /** Dark reels this spin lit again first, left to right (59, section 9). */
+  relit: number[];
   bonus: Bonus | null;
   /** Caps the cap bonus paid: a cap on all 3 resource reels (0: none). */
   capBonus: number;
@@ -516,9 +520,36 @@ function applyForce(s: PackingState, force: ForceSpin): void {
 }
 
 /**
- * Pulls the lever: every lit reel spins (dark ones stay dark) and the
- * longest row pays. Free when due; otherwise it costs a respin, and with none
- * left it does nothing.
+ * Reels the items step keeps lit: as many as items still owed, up to every
+ * reel (59-injuries-slots-and-black-diamond.md, section 9).
+ */
+export const litMinimum = (s: PackingState): number =>
+  s.step === 'items' ? Math.max(0, Math.min(s.reels.length, s.picksLeft)) : 0;
+
+/**
+ * Lights dark reels again, left to right, until at least `n` are lit; their
+ * shutters lift (no taker). The reels it lit, in order.
+ */
+function relightTo(s: PackingState, n: number): number[] {
+  const relit: number[] = [];
+  let lit = s.reels.filter((r) => r.lit).length;
+  for (const [i, r] of s.reels.entries()) {
+    if (lit >= n) break;
+    if (r.lit) continue;
+    r.lit = true;
+    r.locked = false;
+    r.takenBy = null;
+    relit.push(i);
+    lit++;
+  }
+  return relit;
+}
+
+/**
+ * Pulls the lever: in the items step, dark reels light up again first until
+ * as many are lit as items are still owed (up to 5); then every lit reel
+ * spins (other dark ones stay dark) and the longest row pays. Free when due;
+ * otherwise it costs a respin, and with none left it does nothing.
  */
 export function spin(s0: PackingState, force?: ForceSpin): PackingState {
   if (!canSpin(s0)) return s0;
@@ -527,6 +558,7 @@ export function spin(s0: PackingState, force?: ForceSpin): PackingState {
   if (paid) s.respins -= 1;
   s.freeSpin = false;
   s.jackpotOpen = false;
+  const relit = relightTo(s, litMinimum(s));
   for (const r of s.reels) {
     r.locked = false;
     if (r.lit) {
@@ -537,20 +569,20 @@ export function spin(s0: PackingState, force?: ForceSpin): PackingState {
   const landed = s.reels.map((r) => (r.lit && r.value ? structuredClone(r.value) : null));
   const bonus = payBonus(s);
   const capBonus = payCapBonus(s, landed);
-  s.last = { landed, bonus, capBonus, paid };
+  s.last = { landed, relit, bonus, capBonus, paid };
   return s;
 }
 
 /**
- * All reels light up again, empty, with a free spin due: nothing old can be
- * taken before the player presses for it (29-core-loop.md, section 8).
+ * Second Wind: every reel is dark with items still owed. As many reels as
+ * items owed (up to 5) light up again, left to right and empty, with a free
+ * spin due: nothing old can be taken before the player presses for it
+ * (29-core-loop.md, section 8; 59, section 9). The rest stay dark.
  */
-function relight(s: PackingState): void {
-  for (const r of s.reels) {
-    r.lit = true;
-    r.locked = false;
-    r.takenBy = null;
-    r.value = null;
+function secondWind(s: PackingState): void {
+  for (const i of relightTo(s, litMinimum(s))) {
+    const r = s.reels[i];
+    if (r) r.value = null;
   }
   s.freeSpin = true;
   s.jackpotOpen = false;
@@ -589,21 +621,25 @@ export function take(s0: PackingState, reel: number, hiker: number): PackingStat
     for (const other of s.reels) if (other.lit) other.locked = true;
   }
   if (s.step === 'items') {
-    // Second Wind (Claude's idea): with 5 reels and up to 8 picks, the reels come back.
-    if (s.picksLeft > 0 && !s.reels.some((x) => x.lit)) relight(s);
+    // Second Wind (Claude's idea): every reel dark and items still owed, the reels come back.
+    if (s.picksLeft > 0 && !s.reels.some((x) => x.lit)) secondWind(s);
   } else if (pack.bundles.length >= P.bundlesEach && s.turn < s.seats.length - 1) {
     startTurn(s, s.turn + 1);
   }
   return s;
 }
 
-/** Second Wind just fired: every reel is back on and the free spin is due. */
+/**
+ * Second Wind just fired: its reels are back on, empty, and the free spin is
+ * due (only Second Wind leaves a lit reel empty after the first spin).
+ */
 export const secondWindDue = (s: PackingState): boolean =>
   s.step === 'items' &&
   s.picksLeft > 0 &&
   s.freeSpin &&
   s.last !== null &&
-  s.reels.every((r) => r.lit && r.takenBy === null);
+  s.reels.some((r) => r.lit) &&
+  s.reels.every((r) => !r.lit || (r.value === null && r.takenBy === null));
 
 /** NEXT: RESOURCES, once every item is taken. */
 export function toResources(s0: PackingState): PackingState {

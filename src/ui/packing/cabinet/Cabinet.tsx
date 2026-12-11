@@ -294,6 +294,7 @@ export function CabinetMachine({
   state,
   view,
   selected,
+  plate,
   leverOff,
   onPull,
   reel,
@@ -657,7 +658,7 @@ export function CabinetMachine({
   });
 
   const G = geom(view.reels.length);
-  const words = owedWords(state);
+  const words = owedWords(state, plate, 'REEL');
   const need = owed(state) && state.step !== 'done';
   const sockets = Math.max(state.step === 'items' ? P.itemRespins : P.bundleRespins, view.respins);
   const locked = view.reels.some((r) => r.lit && r.locked);

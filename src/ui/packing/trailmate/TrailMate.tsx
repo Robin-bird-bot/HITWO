@@ -369,6 +369,7 @@ export function TrailMateMachine({
   state,
   view,
   selected,
+  plate,
   leverOff,
   onPull,
   reel,
@@ -762,7 +763,7 @@ export function TrailMateMachine({
   });
 
   const G = geom(view.reels.length);
-  const words = owedWords(state);
+  const words = owedWords(state, plate, 'SCREEN');
   const need = owed(state) && state.step !== 'done';
   const cellsShown = Math.max(
     state.step === 'items' ? P.itemRespins : P.bundleRespins,

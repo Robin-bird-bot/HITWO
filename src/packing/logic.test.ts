@@ -399,10 +399,13 @@ describe('Second Wind', () => {
     expect(secondWindDue(s)).toBe(false);
     s = takeAny(s);
     expect(s.picksLeft).toBe(3);
-    expect(s.reels.every((r) => r.lit && r.takenBy === null)).toBe(true);
+    expect(secondWindDue(s)).toBe(true);
     expect(s.freeSpin).toBe(true);
-    // The reels come back empty: nothing can be taken before the free spin.
-    expect(s.reels.every((r) => r.value === null)).toBe(true);
+    // 3 owed: the first 3 reels come back, empty; nothing can be taken before the free spin.
+    expect(s.reels.map((r) => r.lit)).toEqual([true, true, true, false, false]);
+    expect(s.reels.filter((r) => r.lit).every((r) => r.value === null && r.takenBy === null)).toBe(
+      true,
+    );
     expect(s.reels.some((_, i) => canTake(s, i))).toBe(false);
 
     // Party of 3: the 5th item is the last one owed, so the reels stay dark.
@@ -411,6 +414,87 @@ describe('Second Wind', () => {
     expect(itemsDone(t)).toBe(true);
     expect(t.reels.every((r) => !r.lit)).toBe(true);
     expect(canSpin(t)).toBe(false);
+  });
+});
+
+describe('at least as many reels as items owed (59, section 9)', () => {
+  /** A party of 6 owes 8 items: spun once, the free spin used. */
+  const eight = () => spin(fresh(6));
+  const lit = (s: PackingState) => s.reels.filter((r) => r.lit).length;
+
+  it('owed 6 with one taken: the taken reel comes back, so the next spin has 5 lit', () => {
+    // A party of 4 owes 6 items.
+    let s = spin(fresh(4));
+    expect(s.picksLeft).toBe(6);
+    s = take(s, 2, 0);
+    expect(s.picksLeft).toBe(5);
+    expect(lit(s)).toBe(4);
+    const next = spin(s);
+    expect(lit(next)).toBe(5);
+    expect(next.last?.relit).toEqual([2]);
+    // Its shutter lifts and it spins with the rest.
+    expect(next.reels[2]?.takenBy).toBeNull();
+    expect(next.last?.landed[2]).not.toBeNull();
+  });
+
+  it('owed 4 with 1 lit: the leftmost dark reels come back until 4 are lit', () => {
+    let s = eight();
+    s = take(take(take(take(s, 1, 0), 3, 1), 0, 2), 4, 3);
+    expect(s.picksLeft).toBe(4);
+    expect(lit(s)).toBe(1);
+    const next = spin({ ...s, respins: 3 });
+    expect(next.last?.relit).toEqual([0, 1, 3]);
+    expect(lit(next)).toBe(4);
+    // The last stays dark, under its hiker's name.
+    expect(next.reels[4]).toMatchObject({ lit: false, takenBy: 3 });
+  });
+
+  it('owed 2 with 3 lit: nothing lights up again', () => {
+    let s = spin(fresh(1));
+    expect(s.picksLeft).toBe(3);
+    s = take(take(s, 0, 0), 1, 0);
+    expect(s.picksLeft).toBe(1);
+    s = { ...s, picksLeft: 2 };
+    const next = spin({ ...s, respins: 3 });
+    expect(next.last?.relit).toEqual([]);
+    expect(lit(next)).toBe(3);
+    expect(next.reels[0]?.lit).toBe(false);
+    expect(next.reels[1]?.lit).toBe(false);
+  });
+
+  it('all dark with 3 owed: a free spin with 3 lit', () => {
+    let s = eight();
+    for (let k = 0; k < 5; k++) s = takeAny(s);
+    expect(s.picksLeft).toBe(3);
+    expect(lit(s)).toBe(3);
+    expect(secondWindDue(s)).toBe(true);
+    const before = s.respins;
+    const next = spin(s);
+    expect(next.last?.paid).toBe(false);
+    expect(next.respins).toBe(before + (next.last?.bonus ? P.bonuses.respins : 0));
+    expect(lit(next)).toBe(3);
+    expect(next.last?.landed.filter(Boolean)).toHaveLength(3);
+    expect(next.last?.relit).toEqual([]);
+  });
+
+  it('a respin that lights reels again still costs a respin', () => {
+    let s = eight();
+    s = take(s, 0, 0);
+    expect(s.freeSpin).toBe(false);
+    const before = s.respins;
+    const next = spin(s);
+    expect(next.last?.relit).toEqual([0]);
+    expect(next.last?.paid).toBe(true);
+    expect(next.respins).toBe(before - 1 + (next.last?.bonus ? P.bonuses.respins : 0));
+  });
+
+  it('the resource step never lights a taken reel again', () => {
+    let s = toResources(packAllItems(spin(fresh(2))));
+    s = spin(s);
+    s = take(s, 1, s.turn);
+    const next = spin({ ...s, respins: 3 });
+    expect(next.last?.relit).toEqual([]);
+    expect(next.reels[1]?.lit).toBe(false);
   });
 });
 
