@@ -1092,3 +1092,331 @@
   white-space: nowrap;
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
 }
+
+/* Phone mode: a panel under its slot when there's no room above (60, section 7). */
+.inv[data-below]::after {
+  top: -9px;
+  bottom: auto;
+  transform: rotate(225deg);
+}
+
+/* ── Phone mode: the sheet (60-phone-controls.md, section 7; mock-up dec10/phone-pop.png) ──
+   Screen px at the phone's own size. Text at var(--text), labels at var(--label),
+   buttons at least var(--tap) tall. */
+
+.phoneBack {
+  position: fixed;
+  inset: 0;
+  z-index: 7000;
+  background: #2b2621;
+}
+
+.phoneSheet {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #f4e8cc;
+  color: #2a2420;
+  font-family: var(--font-body);
+  transition: filter 0.4s ease;
+}
+
+.phoneSheet[data-dimmed] {
+  filter: brightness(0.35);
+}
+
+.phoneBanner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 4px 0 12px;
+  background: #c8423a;
+  color: #fbf4e2;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+}
+
+.phoneBanner span {
+  flex: none;
+}
+
+.phoneBanner h2 {
+  overflow: hidden;
+  margin: 0;
+  font-family: var(--font-slab);
+  font-size: 22px;
+  font-weight: normal;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.phoneClose {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: #fbf4e2;
+  font-size: 20px;
+}
+
+.phoneBody {
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-height: 0;
+  padding: 10px 12px;
+}
+
+.phoneGps {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #2e3a2a;
+}
+
+.phoneScreen {
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #111a10;
+}
+
+/* Under the demo: the left strip's controls, the chips, the right strip's controls. */
+.phoneUnder {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.phoneMini {
+  display: flex;
+  min-width: 0;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.phoneChips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  align-self: center;
+}
+
+.phoneChips span {
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: #2a2420;
+  color: #fbf4e2;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.phoneCol {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.phoneTabs {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.phoneTabs button {
+  flex: 1;
+  min-height: var(--tap);
+  border: 2px solid #2a2420;
+  background: #fbf4e2;
+  color: #2a2420;
+  font-family: var(--font-pixel);
+  font-size: var(--label);
+  letter-spacing: 0.12em;
+}
+
+.phoneTabs button[data-on] {
+  background: #2a2420;
+  color: #fbf4e2;
+}
+
+/* The panel scrolls (a list on the phone: pan-y). */
+.phonePanel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 12px;
+  border: 2px solid #2a2420;
+  background: #fbf4e2;
+  font-size: var(--text);
+  line-height: 1.35;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+.phonePanel .howto {
+  margin: 0 0 6px;
+  font-size: var(--text);
+}
+
+.phonePanel .also li {
+  font-size: calc(var(--text) - 1px);
+}
+
+.phonePanel .h {
+  font-size: var(--label);
+}
+
+.phonePanel .sec {
+  margin-top: 8px;
+  padding: 8px 10px;
+}
+
+.phoneRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 7px 0;
+  border-bottom: 1px dashed #cdbf9f;
+}
+
+.phoneRow:last-child {
+  border-bottom: none;
+}
+
+.phoneRow .what {
+  width: 72px;
+  flex: none;
+  font-size: var(--label);
+}
+
+.phoneHow {
+  display: flex;
+  flex: 1 1 calc(100% - 92px);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  font-size: var(--text);
+}
+
+.touchButton {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border-radius: 17px;
+  background: #1d2918;
+  box-shadow: inset 0 0 0 2px #bac995;
+  color: #d3dfaf;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+/* The control switch: a pill on its row. */
+.phoneSwitch {
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  margin-left: 82px;
+  border: 2px solid #2a2420;
+  border-radius: 22px;
+}
+
+.phoneSwitch button {
+  min-height: calc(var(--tap) - 4px);
+  padding: 0 14px;
+  border: 0;
+  background: #fbf4e2;
+  color: #2a2420;
+  font-family: var(--font-pixel);
+  font-size: var(--label);
+  letter-spacing: 0.1em;
+}
+
+.phoneSwitch button[data-on] {
+  background: #2e7d6b;
+  color: #fbf4e2;
+}
+
+/* Prepare: the cost cards in a row that scrolls sideways. */
+.phoneCards {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  touch-action: pan-x;
+  overscroll-behavior: contain;
+}
+
+.phoneCards .card {
+  flex: none;
+  width: 210px;
+}
+
+.phonePlay {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.phoneGo,
+.phoneSecondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: 6px 10px;
+  border: 3px solid #2a2420;
+  box-shadow: 0 4px 0 #2a2420;
+  font-family: var(--font-slab);
+  white-space: nowrap;
+}
+
+.phoneGo {
+  flex: 2;
+  background: #2e7d6b;
+  color: #fbf4e2;
+  font-size: 22px;
+}
+
+.phoneSecondary {
+  flex: 1;
+  background: #fbf4e2;
+  color: #2a2420;
+  font-size: 17px;
+}
+
+.phoneSecondary[data-on] {
+  background: #2a2420;
+  color: #fbf4e2;
+}
+
+.phoneResult {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  margin: 0;
+  font-size: var(--label);
+}

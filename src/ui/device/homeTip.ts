@@ -11,7 +11,10 @@ import { debugEnabled } from '../debug/debugEnabled';
 export function isIosSafari(userAgent: string, platform: string, touchPoints: number): boolean {
   // iPadOS says it's a Mac; its touch points give it away.
   const ios = /iPhone|iPad|iPod/.test(userAgent) || (platform === 'MacIntel' && touchPoints > 1);
-  return ios && /Safari/.test(userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(userAgent);
+  // Chrome on a Mac with a touch screen (or touch emulation) isn't an iPad.
+  return (
+    ios && /Safari/.test(userAgent) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|Chrome/.test(userAgent)
+  );
 }
 
 /** Does the tip show: Phone mode, in Safari on iOS, not from the Home Screen, not turned off? */

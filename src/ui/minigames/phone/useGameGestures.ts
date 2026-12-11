@@ -1,0 +1,147 @@
+/**
+ * Taps, swipes, holds and drags on the game itself (60-phone-controls.md,
+ * section 6), in scene units: spread what it returns on the game's play
+ * area. Each finger is tracked on its own (`setPointerCapture`); a lifted
+ * or cancelled finger ends what it was doing. The thresholds are
+ * `BALANCE.phone.gesture` (`classifyGesture` and friends in gestures.ts).
+ */
+import {
+  useEffect,
+  useRef,
+  type DOMAttributes,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from 'react';
+import { BALANCE } from '../../../config/balance';
+import { SCENE } from '../../../minigames/screen';
+import { toScene } from '../sceneCoords';
+import { classifyGesture, holdNow, isDoubleTap, swipeNow, type Sample, type Way } from './gestures';
+
+export interface ScenePoint {
+  x: number;
+  y: number;
+}
+
+export interface GameGestures {
+  /** A quick touch (the first of a double tap too). */
+  onTap?(at: ScenePoint): void;
+  /** A second tap soon after and close to the first (instead of a second onTap). */
+  onDoubleTap?(at: ScenePoint): void;
+  /** As soon as a finger has swiped: once per finger, where it landed. */
+  onSwipe?(way: Way, at: ScenePoint): void;
+  /** Pressed past [150 ms] without moving. */
+  onHold?(at: ScenePoint): void;
+  /** A finger came down (before anything above is known). */
+  onDown?(at: ScenePoint): void;
+  /** Every move of a finger: how far it went since its last move, in scene units. */
+  onDrag?(by: ScenePoint, at: ScenePoint): void;
+  /** A finger lifted or was cancelled. */
+  onUp?(at: ScenePoint): void;
+}
+
+interface Finger {
+  samples: Sample[];
+  swiped: boolean;
+  held: boolean;
+  timer: ReturnType<typeof setTimeout> | null;
+}
+
+type Handlers = Required<
+  Pick<
+    DOMAttributes<HTMLElement>,
+    'onPointerDown' | 'onPointerMove' | 'onPointerUp' | 'onPointerCancel'
+  >
+>;
+
+/** Pointer handlers for the game's play area; `on` false (a computer, the demo) gives none. */
+export function useGameGestures(
+  sceneRef: RefObject<HTMLElement | null>,
+  gestures: GameGestures,
+  { on = true, ways = 4 }: { on?: boolean; ways?: 4 | 8 } = {},
+): Partial<Handlers> {
+  const fingers = useRef(new Map<number, Finger>());
+  const lastTap = useRef<Sample | null>(null);
+  const latest = useRef(gestures);
+  useEffect(() => {
+    latest.current = gestures;
+  });
+  useEffect(() => {
+    const all = fingers.current;
+    return () => {
+      for (const f of all.values()) if (f.timer) clearTimeout(f.timer);
+      all.clear();
+    };
+  }, []);
+  if (!on) return {};
+
+  const at = (x: number, y: number) => toScene(sceneRef.current, x, y);
+  const perPx = () => {
+    const r = sceneRef.current?.getBoundingClientRect();
+    return r && r.width ? SCENE.width / r.width : 1;
+  };
+  const end = (e: ReactPointerEvent, lifted: boolean) => {
+    const f = fingers.current.get(e.pointerId);
+    if (!f) return;
+    if (f.timer) clearTimeout(f.timer);
+    fingers.current.delete(e.pointerId);
+    const p = at(e.clientX, e.clientY);
+    const g = lifted ? classifyGesture([...f.samples, sampleOf(e)], ways) : null;
+    if (g?.kind === 'tap' && !f.held) {
+      const tap = f.samples[0]!;
+      if (lastTap.current && isDoubleTap(lastTap.current, tap)) {
+        lastTap.current = null;
+        latest.current.onDoubleTap?.(p);
+      } else {
+        lastTap.current = tap;
+        latest.current.onTap?.(p);
+      }
+    }
+    latest.current.onUp?.(p);
+  };
+
+  return {
+    onPointerDown(e) {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      const f: Finger = { samples: [sampleOf(e)], swiped: false, held: false, timer: null };
+      fingers.current.set(e.pointerId, f);
+      const p = at(e.clientX, e.clientY);
+      latest.current.onDown?.(p);
+      // A hold, once it's been pressed long enough without moving.
+      f.timer = setTimeout(() => {
+        f.timer = null;
+        if (fingers.current.get(e.pointerId) !== f) return;
+        if (holdNow(f.samples, performance.now())) {
+          f.held = true;
+          latest.current.onHold?.(p);
+        }
+      }, BALANCE.phone.gesture.holdMs + 1);
+    },
+    onPointerMove(e) {
+      const f = fingers.current.get(e.pointerId);
+      if (!f) return;
+      const last = f.samples[f.samples.length - 1]!;
+      const now = sampleOf(e);
+      f.samples.push(now);
+      const k = perPx();
+      latest.current.onDrag?.(
+        { x: (now.x - last.x) * k, y: (now.y - last.y) * k },
+        at(e.clientX, e.clientY),
+      );
+      if (!f.swiped) {
+        const way = swipeNow(f.samples, ways);
+        if (way) {
+          f.swiped = true;
+          latest.current.onSwipe?.(way, at(f.samples[0]!.x, f.samples[0]!.y));
+        }
+      }
+    },
+    onPointerUp: (e) => end(e, true),
+    onPointerCancel: (e) => end(e, false),
+  };
+}
+
+const sampleOf = (e: { clientX: number; clientY: number }): Sample => ({
+  x: e.clientX,
+  y: e.clientY,
+  t: performance.now(),
+});

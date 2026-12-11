@@ -3,7 +3,8 @@
  * the 320 × 240 pixel screen, the play area that takes the pointer, the
  * top HUD (name, a meter, the tier), the hint strip, the hand-off box
  * ("MOM, YOUR TURN") and the bottom bar of hikers. Each game draws its
- * scene as children, in scene units.
+ * scene as children, in scene units. On the phone layer the hint shows at
+ * the top of the left strip instead (60-phone-controls.md, section 5).
  */
 import { forwardRef, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { TIER_LABELS, type MinigameHiker, type Tier } from '../../../minigames/types';
@@ -14,6 +15,7 @@ import hud from '../hud.module.css';
 import q from '../quick/Quick.module.css';
 import { TurnBar } from '../quick/TurnBar';
 import { HikerSprites } from './HikerFigure';
+import { usePhoneHint } from '../phone/usePhoneInput';
 
 export interface ShellProps {
   still?: boolean;
@@ -60,6 +62,7 @@ export const GameShell = forwardRef<HTMLDivElement, ShellProps>(function GameShe
   },
   sceneRef,
 ) {
+  const hintInStrip = usePhoneHint(hint);
   return (
     <PixelScreen ref={sceneRef} measure={!still}>
       <div
@@ -72,7 +75,7 @@ export const GameShell = forwardRef<HTMLDivElement, ShellProps>(function GameShe
       >
         <HikerSprites hikers={hikers}>{children}</HikerSprites>
         {banner && <span className={`${ui.box} ${q.handoff}`}>{banner}</span>}
-        {hint && <p className={`${ui.muted} ${q.hint}`}>{hint}</p>}
+        {hint && !hintInStrip && <p className={`${ui.muted} ${q.hint}`}>{hint}</p>}
         <div className={`${ui.box} ${hud.name}`}>{name}</div>
         {meter && (
           <div className={`${ui.box} ${hud.meter}`}>

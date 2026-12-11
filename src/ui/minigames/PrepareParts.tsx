@@ -26,6 +26,7 @@ import {
 } from '../../minigames/prepare';
 import type { Bar } from '../../minigames/popups';
 import type { MinigameHiker } from '../../minigames/types';
+import { press, useIsPhone } from '../app/device';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { HikerPortrait } from '../hikers/HikerPortrait';
 import { clockText, ringOf, thingArt, tileLine } from './prepareLook';
@@ -171,6 +172,11 @@ export interface PanelAt {
   top: number;
   minX: number;
   maxX: number;
+  /**
+   * The slot's bottom: given (the phone's sheet, 60-phone-controls.md,
+   * section 7), the panel opens under the slot when there's no room above.
+   */
+  bottom?: number;
 }
 
 /** The panel's frame: above the slot, kept inside the window, with its pointer. */
@@ -202,17 +208,26 @@ function Panel({
   }, [mode]);
   const half = size.w / 2;
   const x = Math.min(Math.max(at.x, at.minX + half), at.maxX - half);
+  const above = at.top - size.h - 14;
+  const below = at.bottom !== undefined && above < 4;
   return (
     <div
       ref={panel}
       className={styles.inv}
       data-mode={mode}
+      data-below={below || undefined}
       role="dialog"
       aria-label={label}
       tabIndex={-1}
       onKeyDown={onKeyDown}
       onClick={(e) => e.stopPropagation()}
-      style={{ left: x, top: at.top - size.h - 14, '--arrow': `${at.x - x}px` } as CSSProperties}
+      style={
+        {
+          left: x,
+          top: below ? at.bottom! + 14 : above,
+          '--arrow': `${at.x - x}px`,
+        } as CSSProperties
+      }
     >
       {children}
     </div>
@@ -269,6 +284,7 @@ export function Inventory({
   onClose(): void;
 }) {
   const [hover, setHover] = useState<number | null>(null);
+  const phone = useIsPhone();
   const words =
     hover !== null && tiles[hover] ? tileLine(tiles[hover]!, slot.card.need, byId) : null;
   return (
@@ -282,7 +298,9 @@ export function Inventory({
         <span>
           <b>{costText(slot.card).replace(/^×\d+ /, '')}</b> ×{slot.card.need}
         </span>
-        <span>{mode === 'pick' ? 'PICK ONE' : 'CLICK THE SLOT TO PICK'}</span>
+        <span>
+          {mode === 'pick' ? 'PICK ONE' : `${press(false, phone).toUpperCase()} THE SLOT TO PICK`}
+        </span>
       </div>
       <div className={styles.invGrid} style={{ '--n': Math.min(tiles.length, 5) } as CSSProperties}>
         {tiles.map((t, i) => {
@@ -329,7 +347,7 @@ export function Inventory({
             {words.main} <i>{words.more}</i>
           </>
         ) : (
-          <i>{mode === 'pick' ? 'HOVER A TILE' : ''}</i>
+          <i>{mode === 'pick' && !phone ? 'HOVER A TILE' : ''}</i>
         )}
       </div>
     </Panel>

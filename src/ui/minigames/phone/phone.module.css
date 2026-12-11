@@ -1,0 +1,287 @@
+/*
+ * The phone layer and its controls (60-phone-controls.md, sections 5 and 6;
+ * docs/mockups/dec10/tools/zzPhone.tsx for the looks and sizes). Screen
+ * px, not scene units: the layer is drawn at the phone's own size.
+ */
+
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 8000;
+  overflow: hidden;
+  background: #0b100a;
+  font-family: var(--font-pixel);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The notch's safe areas: faint diagonal lines. */
+.safe {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.03) 0 6px,
+    transparent 6px 12px
+  );
+  pointer-events: none;
+}
+
+.scene {
+  position: absolute;
+  overflow: hidden;
+  background: #111a10;
+}
+
+/* The 1280 × 960 game screen, drawn to fill the scene. */
+.game {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.strip {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 10px 6px 0;
+}
+
+/* The game's hint, at the top of the left strip: Edit Undo, light green, wrapped. */
+.hint {
+  position: relative;
+  z-index: 2;
+  margin: 0;
+  max-width: 100%;
+  color: #a0b37d;
+  letter-spacing: 0.1em;
+  line-height: 1.35;
+  text-align: center;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+/* The controls sit at the bottom of the strip, a thumb's reach: Fixed is 18 px up. */
+.controls {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 18px;
+}
+
+.note {
+  margin: 0;
+  max-width: 100%;
+  color: #6a7e51;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  line-height: 1.35;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.stop {
+  position: relative;
+  z-index: 2;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid #e5624a;
+  border-radius: 10px;
+  background: #1d2918;
+  color: #f1eadb;
+  font-family: var(--font-pixel);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+
+/* --- The stick ---------------------------------------------------------- */
+
+.stickBox {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.stickBox[data-away] {
+  visibility: hidden;
+}
+
+/* Float: back home, it fades in. */
+.stickBox[data-home] .ring {
+  animation: home 0.25s ease-out;
+}
+
+@keyframes home {
+  from {
+    opacity: 0;
+  }
+}
+
+.label {
+  color: #a0b37d;
+  font-size: calc(11px * var(--s, 1));
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  text-align: center;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.label b {
+  display: block;
+  color: #d3dfaf;
+  font-weight: normal;
+}
+
+.ring {
+  position: relative;
+  flex: none;
+  border-radius: 50%;
+  background: rgba(211, 223, 175, 0.08);
+  box-shadow:
+    inset 0 0 0 2px rgba(211, 223, 175, 0.45),
+    inset 0 0 18px rgba(0, 0, 0, 0.5);
+  touch-action: none;
+}
+
+/* The faint cross. */
+.ring::before,
+.ring::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  background: rgba(211, 223, 175, 0.18);
+  pointer-events: none;
+}
+
+.ring::before {
+  width: 2px;
+  height: 70%;
+  transform: translate(-50%, -50%);
+}
+
+.ring::after {
+  width: 70%;
+  height: 2px;
+  transform: translate(-50%, -50%);
+}
+
+.knob {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  top: 50%;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px #d3dfaf,
+    0 3px 0 3px #111a10;
+  pointer-events: none;
+  /* Let go: it springs back. */
+  transition: transform var(--spring, 0.08s) ease-out;
+}
+
+.knob[data-held] {
+  transition: none;
+}
+
+/* Float: the whole strip takes the thumb (under its buttons). */
+.floatArea {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  touch-action: none;
+}
+
+.floating {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* --- Buttons and toggles --------------------------------------------------- */
+
+.button {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #1d2918;
+  box-shadow:
+    inset 0 0 0 2px #bac995,
+    0 3px 0 #000;
+  color: #d3dfaf;
+  font-family: var(--font-pixel);
+  font-size: calc(12px * var(--s, 1));
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  touch-action: none;
+}
+
+.button[data-tall] {
+  border-radius: 14px;
+}
+
+.button[data-lit] {
+  background: #d3dfaf;
+  box-shadow:
+    inset 0 0 0 2px #111a10,
+    0 3px 0 #000;
+  color: #1d2918;
+}
+
+.toggleBox {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.toggle {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 0 0 2px #bac995,
+    0 3px 0 #000;
+}
+
+.toggle button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(92px * var(--s, 1));
+  height: calc(40px * var(--s, 1));
+  padding: 0;
+  border: 0;
+  background: #1d2918;
+  color: #d3dfaf;
+  font-family: var(--font-pixel);
+  font-size: calc(12px * var(--s, 1));
+  letter-spacing: 0.08em;
+  touch-action: none;
+}
+
+.toggle button[data-on] {
+  background: #d3dfaf;
+  color: #1d2918;
+}

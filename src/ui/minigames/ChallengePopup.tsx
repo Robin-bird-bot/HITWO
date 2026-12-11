@@ -61,6 +61,8 @@ import {
   type PanelAt,
 } from './PrepareParts';
 import { Poster } from '../reveal/Poster';
+import { useIsPhone } from '../app/device';
+import { PhoneSheet } from './PhoneSheet';
 import { SPECIAL_LOOK } from '../map/looks';
 import styles from './ChallengePopup.module.css';
 
@@ -132,6 +134,7 @@ export function ChallengePopup({
   onBack,
   backLabel = 'BACK TO TESTING',
   onPlayAgain,
+  demo,
 }: {
   challenge: MinigameChallenge;
   info?: MinigameInfo | undefined;
@@ -159,8 +162,11 @@ export function ChallengePopup({
   /** Test mode: what the way back says (the Gallery's game page: BACK TO GALLERY). */
   backLabel?: string;
   onPlayAgain?(): void;
+  /** Phone mode: the bot's demo, drawn in the sheet's own GPS (60-phone-controls.md, section 7). */
+  demo?: ReactNode;
 }) {
   const win = useRef<HTMLElement>(null);
+  const phone = useIsPhone();
   const [open, setOpen] = useState<Open | null>(null);
   // A slot filled: the tutorial's "Prepare one slot" hears it (49, section 9.6).
   const onFill = (key: string, tile: Tile, effect: string, target?: string) => {
@@ -196,6 +202,8 @@ export function ChallengePopup({
       top: (r.top - wr.top) / k,
       minX: 12,
       maxX: w.offsetWidth - 12,
+      // The phone's sheet is short: a panel may open under its slot.
+      ...(phone ? { bottom: (r.bottom - wr.top) / k } : {}),
     };
   };
 
@@ -272,6 +280,168 @@ export function ChallengePopup({
   ].filter(Boolean);
   const shownCards = orderCards(cards, slots, fills, packs, order);
   const openSlot = open ? slots.find((s) => s.key === open.key) : undefined;
+
+  // The blocks both layouts show (the computer's columns, the phone's tabs: 60, section 7).
+  const failSec = ifFail.length > 0 && (
+    <div className={styles.sec} data-tut="popup-fail">
+      <h3 className={styles.h}>{opportunity ? 'WHAT YOU WIN' : 'IF YOU FAIL'}</h3>
+      <div className={styles.fail}>
+        {ifFail.map((f) => (
+          <span key={f.label} className={styles.failLine}>
+            <b>{f.label}</b> {f.value}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+  const barsSec = bars.length > 0 && (
+    <div className={styles.sec}>
+      <h3 className={styles.h}>THE CHALLENGE</h3>
+      {bars.map((b) => (
+        <BarRow key={b.id} bar={b} />
+      ))}
+    </div>
+  );
+  const hikersSec = (per || result) && (
+    <div className={styles.sec}>
+      <h3 className={styles.h}>{per?.label ?? 'HIKERS'}</h3>
+      <div className={styles.lives}>
+        {hikers.map((h) => {
+          const status = result ? hikerStatus(result, h.id) : undefined;
+          const start = per?.base ?? 0;
+          const extra = per ? prepFor(settings, per.param, h.id) * per.step : 0;
+          return (
+            <div key={h.id} className={styles.lrow}>
+              <HikerPortrait
+                hikerId={h.id}
+                className={styles.pfp}
+                style={{ borderColor: h.color } as CSSProperties}
+              />
+              <span className={styles.nm}>{h.name}</span>
+              <span className={styles.hearts}>
+                {per?.kind === 'hearts' &&
+                  Array.from({ length: start + extra }, (_, i) => (
+                    <Heart key={i} fresh={i >= start} />
+                  ))}
+                {per?.kind === 'pips' && (
+                  <span className={styles.pips}>
+                    {Array.from({ length: Math.round((start + extra) / per.step) }, (_, i) => (
+                      <span
+                        key={i}
+                        style={{ background: h.color }}
+                        data-new={i >= Math.round(start / per.step) || undefined}
+                      />
+                    ))}
+                    <span className={styles.pipValue}>
+                      {per.format ? per.format(start + extra) : start + extra}
+                    </span>
+                  </span>
+                )}
+                {status && (
+                  <span className={styles.status} data-hit={status.bad || undefined}>
+                    {status.text}
+                  </span>
+                )}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+  const cardList = shownCards.map((c) => (
+    <div key={c.id} className={styles.card} data-color={c.color}>
+      <div>
+        <div className={styles.cardTitle}>{c.title}</div>
+        <div className={styles.cost}>{costText(c)}</div>
+        <div className={styles.does}>
+          {c.effects.map((e, i) => (
+            <span key={e.id}>
+              {i > 0 && <i> or </i>}
+              {e.label.toLowerCase()} <i>({e.perHiker ? 'pick a hiker' : e.note})</i>
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className={styles.slots}>{slots.filter((s) => s.card.id === c.id).map(slotFor)}</div>
+    </div>
+  ));
+  const panels = (
+    <>
+      {open && openSlot && (open.mode === 'peek' || open.mode === 'pick') && (
+        <Inventory
+          key={`${open.key}:${open.mode}`}
+          slot={openSlot}
+          tiles={tilesFor(openSlot, slots, fills, packs, order)}
+          mode={open.mode}
+          current={fills[open.key]}
+          at={open.at}
+          byId={byId}
+          onPick={(tile) => afterTile(openSlot, open.at, tile)}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open && openSlot && open.mode === 'what' && (
+        <WhatPanel
+          effects={openSlot.card.effects}
+          open={(e) => effectOpen(e, fills, order, open.key)}
+          from={`${thingName(open.tile.thing).toUpperCase()} FROM ${(byId(open.tile.hiker ?? '')?.name ?? '').toUpperCase()}`}
+          at={open.at}
+          onPick={(e) => afterEffect(openSlot, open.at, open.tile, e)}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open && openSlot && open.mode === 'who' && (
+        <WhoPanel
+          effect={open.effect}
+          hikers={hikers}
+          open={(h) => targetOpen(open.effect, h, fills, open.key)}
+          at={open.at}
+          onPick={(h) => {
+            onFill(open.key, open.tile, open.effect.id, h);
+            setOpen(null);
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </>
+  );
+
+  if (phone) {
+    return (
+      <PhoneSheet
+        sheetRef={win}
+        gameId={challenge.minigame}
+        corner={`${opportunity ? 'OPPORTUNITY' : 'CHALLENGE'} · TIER ${TIER_LABELS[challenge.tier]}`}
+        name={challenge.name}
+        how={how}
+        rules={rules}
+        blocks={
+          <>
+            {failSec}
+            {barsSec}
+            {hikersSec}
+          </>
+        }
+        // The game's own chips after its name and category (the mock-up's ALL TOGETHER).
+        chips={popup?.chips(settings) ?? []}
+        popup={popup}
+        cards={cardList}
+        filled={Object.keys(fills).length}
+        demo={demo}
+        result={result}
+        testMode={testMode}
+        skip={skip}
+        dimmed={dimmed}
+        onStart={onStart}
+        onContinue={onContinue}
+        onBack={onBack}
+        backLabel={backLabel}
+        onPlayAgain={onPlayAgain}
+        panels={panels}
+      />
+    );
+  }
 
   return (
     <div className={styles.backdrop}>
@@ -429,140 +599,18 @@ export function ChallengePopup({
           data-dense={cards.length >= 4 || undefined}
           data-crowded={cards.length >= 6 || undefined}
         >
-          {ifFail.length > 0 && (
-            <div className={styles.sec} data-tut="popup-fail">
-              <h3 className={styles.h}>{opportunity ? 'WHAT YOU WIN' : 'IF YOU FAIL'}</h3>
-              <div className={styles.fail}>
-                {ifFail.map((f) => (
-                  <span key={f.label} className={styles.failLine}>
-                    <b>{f.label}</b> {f.value}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-          {bars.length > 0 && (
-            <div className={styles.sec}>
-              <h3 className={styles.h}>THE CHALLENGE</h3>
-              {bars.map((b) => (
-                <BarRow key={b.id} bar={b} />
-              ))}
-            </div>
-          )}
-          {(per || result) && (
-            <div className={styles.sec}>
-              <h3 className={styles.h}>{per?.label ?? 'HIKERS'}</h3>
-              <div className={styles.lives}>
-                {hikers.map((h) => {
-                  const status = result ? hikerStatus(result, h.id) : undefined;
-                  const start = per?.base ?? 0;
-                  const extra = per ? prepFor(settings, per.param, h.id) * per.step : 0;
-                  return (
-                    <div key={h.id} className={styles.lrow}>
-                      <HikerPortrait
-                        hikerId={h.id}
-                        className={styles.pfp}
-                        style={{ borderColor: h.color } as CSSProperties}
-                      />
-                      <span className={styles.nm}>{h.name}</span>
-                      <span className={styles.hearts}>
-                        {per?.kind === 'hearts' &&
-                          Array.from({ length: start + extra }, (_, i) => (
-                            <Heart key={i} fresh={i >= start} />
-                          ))}
-                        {per?.kind === 'pips' && (
-                          <span className={styles.pips}>
-                            {Array.from(
-                              { length: Math.round((start + extra) / per.step) },
-                              (_, i) => (
-                                <span
-                                  key={i}
-                                  style={{ background: h.color }}
-                                  data-new={i >= Math.round(start / per.step) || undefined}
-                                />
-                              ),
-                            )}
-                            <span className={styles.pipValue}>
-                              {per.format ? per.format(start + extra) : start + extra}
-                            </span>
-                          </span>
-                        )}
-                        {status && (
-                          <span className={styles.status} data-hit={status.bad || undefined}>
-                            {status.text}
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          {failSec}
+          {barsSec}
+          {hikersSec}
           {shownCards.length > 0 && !result && (
             <div className={styles.sec} data-tut="prepare">
               <h3 className={styles.h}>PREPARE</h3>
-              <div className={styles.cards}>
-                {shownCards.map((c) => (
-                  <div key={c.id} className={styles.card} data-color={c.color}>
-                    <div>
-                      <div className={styles.cardTitle}>{c.title}</div>
-                      <div className={styles.cost}>{costText(c)}</div>
-                      <div className={styles.does}>
-                        {c.effects.map((e, i) => (
-                          <span key={e.id}>
-                            {i > 0 && <i> or </i>}
-                            {e.label.toLowerCase()} <i>({e.perHiker ? 'pick a hiker' : e.note})</i>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                    <div className={styles.slots}>
-                      {slots.filter((s) => s.card.id === c.id).map(slotFor)}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <div className={styles.cards}>{cardList}</div>
             </div>
           )}
         </div>
 
-        {open && openSlot && (open.mode === 'peek' || open.mode === 'pick') && (
-          <Inventory
-            key={`${open.key}:${open.mode}`}
-            slot={openSlot}
-            tiles={tilesFor(openSlot, slots, fills, packs, order)}
-            mode={open.mode}
-            current={fills[open.key]}
-            at={open.at}
-            byId={byId}
-            onPick={(tile) => afterTile(openSlot, open.at, tile)}
-            onClose={() => setOpen(null)}
-          />
-        )}
-        {open && openSlot && open.mode === 'what' && (
-          <WhatPanel
-            effects={openSlot.card.effects}
-            open={(e) => effectOpen(e, fills, order, open.key)}
-            from={`${thingName(open.tile.thing).toUpperCase()} FROM ${(byId(open.tile.hiker ?? '')?.name ?? '').toUpperCase()}`}
-            at={open.at}
-            onPick={(e) => afterEffect(openSlot, open.at, open.tile, e)}
-            onClose={() => setOpen(null)}
-          />
-        )}
-        {open && openSlot && open.mode === 'who' && (
-          <WhoPanel
-            effect={open.effect}
-            hikers={hikers}
-            open={(h) => targetOpen(open.effect, h, fills, open.key)}
-            at={open.at}
-            onPick={(h) => {
-              onFill(open.key, open.tile, open.effect.id, h);
-              setOpen(null);
-            }}
-            onClose={() => setOpen(null)}
-          />
-        )}
+        {panels}
       </section>
     </div>
   );
