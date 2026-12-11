@@ -806,6 +806,11 @@ export const BALANCE = {
           [3, 3],
         ] as Marks,
       },
+      /**
+       * A day's Appetite drain counts as this share of a phase's (59, section
+       * 18: Custom's `1 a day`). TODO(wyatt): [1/3].
+       */
+      appetiteDayShare: 1 / 3,
       changes: {
         /** Each Appetite lost each phase. */
         appetite: 0.4,

@@ -118,10 +118,11 @@ export function outOfTimeTonight(state: GameState): boolean {
 }
 
 /**
- * Black Diamond (54-difficulty-storm-and-food.md, section 2): every hiker
- * loses the level's Appetite at the end of every phase, through the usual
- * stat change (0 gives an injury; a Plush hiker loses Stuffing). Passed-out
- * hikers follow the camp-drain rule.
+ * A level's Appetite each phase (54-difficulty-storm-and-food.md, section 2;
+ * Black Diamond's is once a day since 59, section 18: `dawnAppetite`): every
+ * hiker loses it at the end of every phase, through the usual stat change (0
+ * gives an injury; a Plush hiker loses Stuffing). Passed-out hikers follow
+ * the camp-drain rule. Custom's dial can still pick 1 or 2 a phase.
  */
 function levelAppetite(state: GameState): void {
   const d = difficultyOf(state);
@@ -135,6 +136,21 @@ function levelAppetite(state: GameState): void {
     // The cause is the level's name: the log reads "Black Diamond: −1 Appetite."
     if (d.appetitePerPhase > 0) changeStat(state, h, 'appetite', -d.appetitePerPhase, d.name);
     if (energy > 0) changeStat(state, h, 'energy', -energy, ENERGY_DRAIN_CAUSE);
+  }
+}
+
+/**
+ * Black Diamond's Appetite (59-injuries-slots-and-black-diamond.md, section
+ * 18): every hiker loses the level's daily Appetite once a day, at dawn after
+ * the night (Claude's call), through the usual stat change. Passed-out hikers
+ * follow the camp-drain rule, as the per-phase drain does.
+ */
+function dawnAppetite(state: GameState): void {
+  const d = difficultyOf(state);
+  if (d.appetitePerDay <= 0) return;
+  for (const h of state.hikers) {
+    // The log reads "Black Diamond: −1 Appetite.", as the per-phase drain's does.
+    if (takesCampDrains(h)) changeStat(state, h, 'appetite', -d.appetitePerDay, d.name);
   }
 }
 
@@ -202,6 +218,8 @@ export function startNewDay(state: GameState, wasSmog = false): void {
   }
   state.scavengedToday = [];
   pushEvent(state, { kind: 'phase', day: state.day, phase: state.phase });
+  // Dawn: Black Diamond's Appetite for the day (59, section 18).
+  dawnAppetite(state);
   smogPhaseStart(state, wasSmog);
   // What the morning's traits reveal is known again (56, section 14.3).
   const counts = smogWatch(state);

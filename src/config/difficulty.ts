@@ -72,6 +72,11 @@ export interface DifficultySettings {
   appetiteDrainMultiplier: number;
   /** Appetite every active hiker loses at the end of every phase. */
   appetitePerPhase: number;
+  /**
+   * Appetite every active hiker loses once a day, at dawn after the night
+   * (59-injuries-slots-and-black-diamond.md, section 18: Black Diamond's).
+   */
+  appetitePerDay: number;
   /** Scales each exposed hiker's night event chance. */
   nightEventChanceMultiplier: number;
   /** Every exposed hiker is hit every night (Black Diamond). Safe still works. */
@@ -136,6 +141,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     rarityMultiplier: 1.2,
     appetiteDrainMultiplier: 1,
     appetitePerPhase: 0,
+    appetitePerDay: 0,
     nightEventChanceMultiplier: 0.7,
     nightEventsCertain: false,
     woodsMonsterMultiplier: 0.5,
@@ -166,6 +172,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     rarityMultiplier: 1,
     appetiteDrainMultiplier: 1,
     appetitePerPhase: 0,
+    appetitePerDay: 0,
     nightEventChanceMultiplier: 1,
     nightEventsCertain: false,
     woodsMonsterMultiplier: 1,
@@ -199,6 +206,7 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     rarityMultiplier: 0.9,
     appetiteDrainMultiplier: 1,
     appetitePerPhase: 0,
+    appetitePerDay: 0,
     nightEventChanceMultiplier: 1.2,
     nightEventsCertain: false,
     woodsMonsterMultiplier: 1.5,
@@ -214,7 +222,8 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
   },
   /**
    * TODO(wyatt): Luck −[1], rarity ×[0.8], prices ×[1.15], packing at most
-   * [3], Appetite [1] a phase.
+   * [3], Appetite [1] a day at dawn, none each phase (59, section 18; was 1 a
+   * phase).
    *
    * The new Black Diamond (56, sections 11 to 13): one long Nightmare Lands
    * trail of [21] middle rows, tiers [3, 4, 5] by thirds (The Ashes, The
@@ -237,7 +246,8 @@ export const DIFFICULTY: Readonly<Record<DifficultyId, DifficultySettings>> = {
     luckBonus: -1,
     rarityMultiplier: 0.8,
     appetiteDrainMultiplier: 1,
-    appetitePerPhase: 1,
+    appetitePerPhase: 0,
+    appetitePerDay: 1,
     nightEventChanceMultiplier: 1,
     nightEventsCertain: true,
     woodsMonsterMultiplier: 1,

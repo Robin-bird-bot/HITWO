@@ -94,7 +94,7 @@ describe('the pane’s facts, from each level’s settings (section 5.2)', () =>
       'No Merchant you can count on',
       'Shop prices are higher',
       'Rare finds are much rarer',
-      'Hikers lose 1 Appetite every phase',
+      'Hikers lose 1 Appetite every day',
     ]);
   });
 
@@ -107,7 +107,9 @@ describe('the pane’s facts, from each level’s settings (section 5.2)', () =>
     expect(bd.merchantEachBiome).toBe(false);
     expect(bd.shopPriceMultiplier).toBeGreaterThan(1);
     expect(bd.rarityMultiplier).toBeLessThan(1);
-    expect(bd.appetitePerPhase).toBe(1);
+    // 59, section 18: once a day, not every phase.
+    expect(bd.appetitePerDay).toBe(1);
+    expect(bd.appetitePerPhase).toBe(0);
     // Hard's Woods Monster and night events are more than Medium's; its prices aren't.
     expect(DIFFICULTY.hard.woodsMonsterMultiplier).toBeGreaterThan(1);
     expect(addedChallenges('hard')).not.toContain('Shop prices are higher');
