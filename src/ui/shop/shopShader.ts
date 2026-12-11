@@ -8,7 +8,10 @@
  * - It opens resting on purple: its clock starts three quarters of the way
  *   round the cycle, where the shader's mix is all purple.
  * - Under reduced motion it holds on purple: both sets are purple.
- * - Opening a pack draws it dimmed (`dim`).
+ * - Drawn at its chunky size, like hiker select's (63-phone-patch.md,
+ *   section 2): `rows` is its `uPixels`.
+ * - A pack opening covers it with a dark layer (PackRip's `dim`), and it holds
+ *   still meanwhile (`cover.ts`). `dim` here darkens the paint itself.
  */
 import { BALANCE } from '../../config/balance';
 import SHOP_BODY from '../../shaders/shop-bg.frag?raw';
@@ -54,6 +57,7 @@ export function shopShader({
   return {
     fragment: SHOP_FRAGMENT_SOURCE,
     uniforms: SHOP_UNIFORMS,
+    rows: S.pixels,
     startTime: S.cycleSec * PURPLE_AT,
     constants(gl, at) {
       const set = (name: string, hex: string) => gl.uniform3fv(at[name] ?? null, hexToRgb(hex));

@@ -58,15 +58,25 @@ export function fakeCanvas(gl: unknown, size = { w: 1000, h: 600 }) {
   };
 }
 
-/** Frames run only when the test says so. */
-export function fakeEnv({ reducedMotion = false, pixelRatio = 1 } = {}) {
+/**
+ * Frames run only when the test says so; covers and the frame rate are set by
+ * the test (or `covered` reads the shared cover, cover.ts).
+ */
+export function fakeEnv({
+  reducedMotion = false,
+  pixelRatio = 1,
+  fps = null as number | null,
+  covered = null as (() => boolean) | null,
+} = {}) {
   const queue = new Map<number, (ms: number) => void>();
   let next = 1;
   let isHidden = false;
+  let isCovered = false;
   const env: BackgroundEnv & {
     queued(): number;
     run(ms: number): void;
     hide(h: boolean): void;
+    cover(c: boolean): void;
     asked: number;
   } = {
     reducedMotion,
@@ -79,6 +89,8 @@ export function fakeEnv({ reducedMotion = false, pixelRatio = 1 } = {}) {
     },
     cancelFrame: (id) => queue.delete(id),
     hidden: () => isHidden,
+    covered: () => covered?.() ?? isCovered,
+    fps: () => fps,
     queued: () => queue.size,
     run(ms) {
       const due = [...queue.values()];
@@ -87,6 +99,9 @@ export function fakeEnv({ reducedMotion = false, pixelRatio = 1 } = {}) {
     },
     hide(h) {
       isHidden = h;
+    },
+    cover(c) {
+      isCovered = c;
     },
   };
   return env;

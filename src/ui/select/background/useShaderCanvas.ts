@@ -1,14 +1,19 @@
 /**
  * Draws a shader on a canvas behind a screen (backgroundGl.ts): the pointer
  * leans it and it drifts when the pointer is away; it pauses in a hidden tab
- * and redraws when its size changes. `data-state` on the canvas says what
- * it's doing: running, still (reduced motion) or fallback (no WebGL2).
+ * or while something covers it (`cover.ts`), runs at [30] frames a second
+ * with Lighter effects on, and redraws when its size changes. `data-state`
+ * on the canvas says what it's doing: running, still (reduced motion) or
+ * fallback (no WebGL2).
  *
  * Hiker select's swirl and the Trading Post's rays both use it. The spec
  * must keep its identity between renders (useMemo), or it starts again.
  */
 import { useEffect, type RefObject } from 'react';
+import { BALANCE } from '../../../config/balance';
+import { lighter } from '../../app/device';
 import { startShader, type BackgroundEnv, type ShaderSpec } from './backgroundGl';
+import { backgroundCovered, onBackgroundCover } from './cover';
 
 export const browserEnv = (reducedMotion: boolean): BackgroundEnv => ({
   reducedMotion,
@@ -16,6 +21,8 @@ export const browserEnv = (reducedMotion: boolean): BackgroundEnv => ({
   requestFrame: (draw) => requestAnimationFrame(draw),
   cancelFrame: (id) => cancelAnimationFrame(id),
   hidden: () => document.visibilityState === 'hidden',
+  covered: backgroundCovered,
+  fps: () => (lighter() ? BALANCE.phone.lighter.fps : null),
 });
 
 export function useShaderCanvas(
@@ -46,9 +53,11 @@ export function useShaderCanvas(
     window.addEventListener('blur', onAway);
     root.addEventListener('pointerleave', onAway);
     document.addEventListener('visibilitychange', bg.refresh);
+    const offCover = onBackgroundCover(bg.refresh);
     const resize = new ResizeObserver(() => bg.refresh());
     resize.observe(canvas);
     return () => {
+      offCover();
       bg.stop();
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);

@@ -8,11 +8,14 @@
  */
 import type { CSSProperties } from 'react';
 import { BALANCE } from '../../config/balance';
+import { useCoverBackground } from '../select/background/cover';
 import { useHeldUpright } from './heldUpright';
 import styles from './TurnSideways.module.css';
 
 export function TurnSideways() {
   const upright = useHeldUpright();
+  // It hides everything: the swirl or the rays behind hold still (63-phone-patch.md, section 2).
+  useCoverBackground(upright);
   if (!upright) return null;
   return (
     <div

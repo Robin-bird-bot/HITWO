@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
-import { coverRadius, SIGN_NAME_BOX, signNameFit, spotlightMs, spotlightSteps } from './transition';
+import {
+  coverRadius,
+  SIGN_NAME_BOX,
+  signNameFit,
+  spotlightBlack,
+  spotlightMs,
+  spotlightSteps,
+  type SpotlightView,
+} from './transition';
 
 const S = BALANCE.ui.overhaul.spotlight;
 
@@ -77,5 +85,26 @@ describe('the spotlight (35-ui-overhaul.md, section 10)', () => {
     expect(coverRadius({ x: 800, y: 500 }, 1600, 1000)).toBeGreaterThanOrEqual(
       Math.hypot(800, 500),
     );
+  });
+});
+
+describe('63 §2: the backgrounds hold still while the window is black', () => {
+  const view = (v: Partial<SpotlightView>): SpotlightView => ({
+    active: true,
+    x: 0,
+    y: 0,
+    r: 0,
+    fade: null,
+    sign: null,
+    ...v,
+  });
+
+  it('black once the circle has closed, or a fade has gone all the way', () => {
+    expect(spotlightBlack(view({ r: 0 }))).toBe(true);
+    expect(spotlightBlack(view({ r: 90 }))).toBe(false);
+    expect(spotlightBlack(view({ fade: 1 }))).toBe(true);
+    expect(spotlightBlack(view({ fade: 0.6 }))).toBe(false);
+    // Idle: nothing over the screen.
+    expect(spotlightBlack(view({ active: false, r: 0 }))).toBe(false);
   });
 });
