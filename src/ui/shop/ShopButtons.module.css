@@ -46,11 +46,10 @@
   box-shadow: 0 2px 0 #1a1024;
 }
 
-/* Not enough caps. */
+/* Not enough caps: dimmed, still showing the price (59 §10). */
 .price[data-short] {
   background: #b7ae9f;
   color: #4a4036;
-  font-size: 17px;
   cursor: not-allowed;
 }
 

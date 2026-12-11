@@ -100,5 +100,3 @@ export const CANCEL = 'CANCEL';
 /** A two-price thing's button: `BUY WITH 80 GOLDEN CAPS`. */
 export const buyWith = (cost: Cost): string =>
   `BUY WITH ${cost.n} ${capsWord(cost.kind, cost.n).toUpperCase()}`;
-/** Not enough: `NEED 12 MORE`. */
-export const needMore = (n: number): string => `NEED ${n} MORE`;

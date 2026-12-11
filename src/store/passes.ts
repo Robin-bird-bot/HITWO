@@ -21,7 +21,13 @@ import { DEFAULT_PLAYER_COLORS, type PlayerColorId } from '../content/playerColo
 import { openHikerIds } from '../content/hikerLocks';
 import { isPackId, RETIRED_CHOICE_PACKS, type PackId } from '../content/packs';
 import { ROSTER } from '../content/roster';
-import { isUnlockId, type CardFoil, type UnlockId } from '../content/unlocks';
+import {
+  isNightmareStep,
+  isUnlockId,
+  type CardFoil,
+  type NightmareStep,
+  type UnlockId,
+} from '../content/unlocks';
 import {
   deserialize,
   isHikeOver,
@@ -66,11 +72,16 @@ const S = BALANCE.score;
  * trail starts fresh, so an older pass's record is rebuilt from its new-trail
  * tries (none yet). 4 (58-hikers-unlocks-and-crafters.md, section 23): unlocks
  * (`unlocks`, `unlocksNew`) and Tier V wins (`record.tierVWins`), from none;
- * a pass then earns what its Past Hikes already meet as it loads.
+ * a pass then earns what its Past Hikes already meet as it loads. 5
+ * (59-injuries-slots-and-black-diamond.md, sections 11 to 13 and 21): a
+ * ripped pack's cashed-in repeats (`draw.cashed`; an older one paid every
+ * repeat in full), the Nightmare card's step (`nightmareSteps`), the two new
+ * Black Diamond flags, and Past Hikes' areas (`area`; an older record works
+ * its area out from rows climbed).
  */
-export const PASS_VERSION = 4;
+export const PASS_VERSION = 5;
 /** The versions `readPasses` can read: older ones are filled in. */
-const READABLE_VERSIONS: readonly number[] = [1, 2, 3, 4];
+const READABLE_VERSIONS: readonly number[] = [1, 2, 3, 4, 5];
 export const PASSES_KEY = 'hike-in-the-woods/passes';
 
 export type PassColor = keyof typeof W.passColors;
@@ -256,9 +267,10 @@ export type PassNotice =
   | { kind: 'choicePacks'; gold: number }
   /**
    * Something the pass unlocked in the shop (58, section 13), and the level
-   * that did it where one did. The menu shows these too.
+   * that did it where one did; a Nightmare card's step (59, section 12). The
+   * menu shows these too.
    */
-  | { kind: 'unlock'; id: UnlockId; level?: DifficultyId };
+  | { kind: 'unlock'; id: UnlockId; level?: DifficultyId; step?: NightmareStep };
 
 /**
  * A pack's cards, drawn when it's ripped and kept on it until a hiker is
@@ -281,6 +293,13 @@ export interface SavedDraw {
    * counted the same hiker still shows its own.
    */
   paidSteps?: Record<string, number>;
+  /**
+   * Of those, the ones paid their full reward (59-injuries-slots-and-black-
+   * diamond.md, section 11): a Mini Pack's, cashed in as they turned. They
+   * can't be cashed in again. A pack ripped before (pass version 4) paid
+   * every repeat in full as it turned: all of its counted ones.
+   */
+  cashed?: string[];
 }
 
 /**
@@ -336,6 +355,13 @@ export interface TrailPass {
   unlocks: UnlockId[];
   /** Of those, the ones not looked at in the shop yet: their `NEW` tag. */
   unlocksNew: UnlockId[];
+  /**
+   * Each hiker's Nightmare card step (59-injuries-slots-and-black-diamond.md,
+   * section 12), by roster id: the furthest a Black Diamond hike with them
+   * went (The Embers, The Blaze, the summit), kept once earned. It sets the
+   * card's price; the summit gives it.
+   */
+  nightmareSteps: Record<string, NightmareStep>;
   unopened: UnopenedPack[];
   /** Each hiker's repeats from packs, 0 to 3 (55, section 13.4). */
   repeats: Record<string, number>;
@@ -589,14 +615,14 @@ function readStyle(v: unknown, cosmetics: readonly string[]): PassStyle {
   return style;
 }
 
-/** Packs bought and not opened yet, read leniently. */
-function readUnopened(v: unknown): UnopenedPack[] {
+/** Packs bought and not opened yet, read leniently (`from`: the pass list's version). */
+function readUnopened(v: unknown, from: number): UnopenedPack[] {
   if (!Array.isArray(v)) return [];
   return v.flatMap((u): UnopenedPack[] => {
     if (!isRecord(u) || !isPackId(u.pack)) return [];
     // A bundle's packs, repeats kept (a Booster Box can hold two of one).
     const inside = Array.isArray(u.inside) ? u.inside.filter(isPackId) : null;
-    const draw = readDraw(u.draw);
+    const draw = readDraw(u.draw, from);
     const done = Array.isArray(u.done)
       ? u.done.flatMap((d): { pack: PackId; kept: string[] }[] =>
           isRecord(d) && isPackId(d.pack) ? [{ pack: d.pack, kept: strings(d.kept) }] : [],
@@ -616,8 +642,11 @@ function readUnopened(v: unknown): UnopenedPack[] {
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string' && s !== '') : [];
 
-/** A ripped pack's cards, read leniently: none without any cards. */
-function readDraw(v: unknown): SavedDraw | null {
+/**
+ * A ripped pack's cards, read leniently: none without any cards. From before
+ * pass version 5, every counted repeat was paid in full: it's cashed in.
+ */
+function readDraw(v: unknown, from: number): SavedDraw | null {
   if (!isRecord(v)) return null;
   const cards = strings(v.cards);
   if (!cards.length) return null;
@@ -632,12 +661,15 @@ function readDraw(v: unknown): SavedDraw | null {
       paidSteps[id] = n;
     }
   }
+  const cashed =
+    from < 5 ? counted : [...new Set(strings(v.cashed).filter((id) => counted.includes(id)))];
   return {
     ...(isPackId(v.pack) ? { pack: v.pack } : {}),
     ...(type ? { type } : {}),
     cards,
     ...(counted.length ? { counted } : {}),
     ...(Object.keys(paidSteps).length ? { paidSteps } : {}),
+    ...(cashed.length ? { cashed } : {}),
   };
 }
 
@@ -653,7 +685,7 @@ export function retireChoicePacks(v: unknown): { unopened: unknown[]; gold: numb
   const unopened = v.flatMap((u): unknown[] => {
     const as = isRecord(u) && typeof u.pack === 'string' ? RETIRED_CHOICE_PACKS[u.pack] : undefined;
     if (!isRecord(u) || !as) return [u];
-    if (readDraw(u.draw)) return [{ ...u, pack: as }];
+    if (readDraw(u.draw, PASS_VERSION)) return [{ ...u, pack: as }];
     gold += BALANCE.packs.choiceRefund;
     return [];
   });
@@ -720,6 +752,7 @@ const freshShop = (): Pick<
   | 'packsOpened'
   | 'unlocks'
   | 'unlocksNew'
+  | 'nightmareSteps'
 > => ({
   capsEarned: { gold: 0, prism: 0 },
   keys: { gold: 0, prism: 0 },
@@ -731,6 +764,7 @@ const freshShop = (): Pick<
   packsOpened: 0,
   unlocks: [],
   unlocksNew: [],
+  nightmareSteps: {},
 });
 
 const isWhole = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
@@ -754,6 +788,7 @@ function readNotices(v: unknown): PassNotice[] {
                   (DIFFICULTY_IDS as readonly string[]).includes(n.level)
                     ? { level: n.level as DifficultyId }
                     : {}),
+                  ...(isNightmareStep(n.step) ? { step: n.step } : {}),
                 },
               ]
             : [],
@@ -905,7 +940,7 @@ function readPass(v: unknown, from: number): TrailPass | null {
     cosmetics: rings.cosmetics,
     style: readStyle(v.style, rings.cosmetics),
     ...(notices.length ? { notices } : {}),
-    unopened: readUnopened(choice.unopened),
+    unopened: readUnopened(choice.unopened, from),
     repeats: readCounts(v.repeats),
     packsOpened: Math.max(0, Math.round(num(v.packsOpened))),
     // Passes from before the unlocks have none yet: they earn theirs below.
@@ -913,10 +948,24 @@ function readPass(v: unknown, from: number): TrailPass | null {
   };
 }
 
-/** The unlocks kept, and which are still NEW (only ones kept). */
-function readUnlockLists(v: Record<string, unknown>): Pick<TrailPass, 'unlocks' | 'unlocksNew'> {
+/**
+ * The unlocks kept, which are still NEW (only ones kept), and the Nightmare
+ * cards' steps (59, section 12). A pass from before steps has none: its kept
+ * Nightmare cards came from summits, and `earnUnlocks` gives them as it loads.
+ */
+function readUnlockLists(
+  v: Record<string, unknown>,
+): Pick<TrailPass, 'unlocks' | 'unlocksNew' | 'nightmareSteps'> {
   const unlocks = readUnlocks(v.unlocks);
-  return { unlocks, unlocksNew: readUnlocks(v.unlocksNew).filter((id) => unlocks.includes(id)) };
+  const steps = isRecord(v.nightmareSteps) ? v.nightmareSteps : {};
+  const nightmareSteps: Record<string, NightmareStep> = {};
+  for (const [id, step] of Object.entries(steps))
+    if (isNightmareStep(step)) nightmareSteps[id] = step;
+  return {
+    unlocks,
+    unlocksNew: readUnlocks(v.unlocksNew).filter((id) => unlocks.includes(id)),
+    nightmareSteps,
+  };
 }
 
 export interface PassesRead {

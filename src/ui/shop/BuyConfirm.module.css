@@ -83,10 +83,9 @@
   box-shadow: 0 2px 0 #1a1024;
 }
 
-/* Not enough caps: greyed, and it says how many more. */
+/* Not enough caps: greyed, still showing the price (59 §10). */
 .buy:disabled {
   background: #8d8577;
   color: #3d3830;
   cursor: not-allowed;
-  font-size: 18px;
 }

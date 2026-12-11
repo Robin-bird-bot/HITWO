@@ -288,10 +288,24 @@ export const BALANCE = {
      */
     choiceRefund: 45,
     /**
-     * What choosing a repeat pays (13.4), by the hiker's rarity, for their
-     * 1st, 2nd and 3rd (last) repeat: golden caps (`gold`), golden keys
-     * (`keys`) and prismatic caps (`prism`). Paid like a hike's caps.
-     * TODO(wyatt): every number in the table.
+     * What a repeat pays as it turns (59-injuries-slots-and-black-diamond.md,
+     * section 11), in golden caps, by the hiker's rarity and the repeat (1st,
+     * 2nd, 3rd). Cashing it in pays the rest of its full reward (`rewards`).
+     * TODO(wyatt): Common [3, 5, 8], Rare [5, 7, 10], Epic [7, 10, 12],
+     * Legendary [8, 12, 15].
+     */
+    turnPay: {
+      common: [3, 5, 8],
+      rare: [5, 7, 10],
+      epic: [7, 10, 12],
+      legendary: [8, 12, 15],
+    } as Readonly<Record<'common' | 'rare' | 'epic' | 'legendary', readonly number[]>>,
+    /**
+     * A repeat's full reward (13.4; 59, section 11), by the hiker's rarity,
+     * for their 1st, 2nd and 3rd (last) repeat: golden caps (`gold`), golden
+     * keys (`keys`) and prismatic caps (`prism`). Cashing a repeat in (or the
+     * Mini Pack's, as they turn) comes to this, its turn pay counted. Paid like
+     * a hike's caps. TODO(wyatt): every number in the table.
      */
     rewards: {
       common: [{ gold: 10 }, { gold: 15 }, { gold: 25 }],
@@ -311,10 +325,14 @@ export const BALANCE = {
    * golden card for golden caps, the prismatic one for prismatic caps only,
    * and the Nightmare card (58-hikers-unlocks-and-crafters.md, section 14) for
    * prismatic caps. Each is bought once the pass has earned it (`unlocks`).
-   * TODO(wyatt): [120], [10]; the Nightmare card [12].
+   * The Nightmare card's price is by the furthest step a hike with the hiker
+   * earned (59-injuries-slots-and-black-diamond.md, section 12): reaching The
+   * Embers, then The Blaze; a summit gives it free. TODO(wyatt): [120], [10];
+   * the Nightmare card 20 at The Embers, 10 at The Blaze (Wyatt's).
    */
   cardArt: {
-    price: { gold: { gold: 120 }, prism: { prism: 10 }, nightmare: { prism: 12 } },
+    price: { gold: { gold: 120 }, prism: { prism: 10 } },
+    nightmarePrice: { embers: { prism: 20 }, blaze: { prism: 10 } },
     /**
      * The glare sweeps across once every this many seconds (15.1, "now and
      * then"), and the prismatic sheen drifts back and forth over this many.
@@ -408,17 +426,18 @@ export const BALANCE = {
    *
    * - **Tier V wins:** the Nightmare TrailMate takes `tierVWins.goal` Tier
    *   `tierVWins.tier` minigame challenges beaten, across hikes.
-   * - **The Nightmare card's fallback** (Wyatt's, 14): off (`null`). A number
-   *   here, and climbing that many rows of Black Diamond with a hiker also
-   *   earns their Nightmare card.
+   * - **Black Diamond's areas in an older record** (59-injuries-slots-and-
+   *   black-diamond.md, section 12): a Past Hike from before areas were kept
+   *   works its area out from rows climbed, The Embers from `areaRows[0]`
+   *   and The Blaze from `areaRows[1]`.
    * - **Starters in packs** (14): the ten open from the start come out of
    *   packs as this rarity (always repeats).
-   * TODO(wyatt): 20 Tier V wins (Wyatt's); the rows fallback `null` (Wyatt's);
+   * TODO(wyatt): 20 Tier V wins (Wyatt's); areas from rows [8] and [15];
    * starters [Common].
    */
   unlocks: {
     tierVWins: { tier: 5, goal: 20 },
-    nightmareCard: { rows: null as number | null },
+    areaRows: [8, 15] as readonly number[],
     starterRarity: 'common' as 'common' | 'rare' | 'epic' | 'legendary',
   },
 
@@ -479,6 +498,10 @@ export const BALANCE = {
         goldenFlag: { gold: 150 },
         diamondFlag: { prism: 6 },
         blackDiamondFlag: { prism: 8 },
+        // 59-injuries-slots-and-black-diamond.md, section 13.
+        // TODO(wyatt): Double Black Diamond [10], Nightmare Conqueror [12] prismatic.
+        doubleBlackDiamondFlag: { prism: 10 },
+        nightmareConquerorFlag: { prism: 12 },
         prismaticFlag: { prism: 10 },
       },
       /** TODO(wyatt): [0.3] s. */
@@ -514,6 +537,15 @@ export const BALANCE = {
         brown: { gold: 40 },
         white: { gold: 40 },
         charcoal: { gold: 40 },
+        // 59-injuries-slots-and-black-diamond.md, section 14. TODO(wyatt): [40] golden each.
+        cherry: { gold: 40 },
+        cobalt: { gold: 40 },
+        kelly: { gold: 40 },
+        hotPink: { gold: 40 },
+        tangerine: { gold: 40 },
+        sunflower: { gold: 40 },
+        violet: { gold: 40 },
+        aqua: { gold: 40 },
         fiery: { prism: 4 },
         frost: { prism: 4 },
         galaxy: { prism: 4 },
@@ -523,6 +555,11 @@ export const BALANCE = {
         neon: { prism: 4 },
         ocean: { prism: 4 },
         aurora: { prism: 4 },
+        // The weather colors (59, section 14). TODO(wyatt): [4] prismatic each.
+        rain: { prism: 4 },
+        heatWave: { prism: 4 },
+        snow: { prism: 4 },
+        wind: { prism: 4 },
         trippy: { prism: 5 },
         diamond: { prism: 6 },
         emerald: { prism: 6 },
@@ -543,7 +580,10 @@ export const BALANCE = {
        * [2.6], Holographic [3], Prismatic [3]. Galaxy's and Electric's aren't
        * given: Claude's [6] and [0.5], as the preview's. The gems (58, section
        * 18): a gleam every [2.8] s (`gem`, and Opal's `opal`); Opal's hues
-       * turn every [5] s (`opalHues`).
+       * turn every [5] s (`opalHues`). The weather colors (59-injuries-slots-
+       * and-black-diamond.md, section 14), as the preview's. TODO(wyatt): Rain
+       * [0.45], Heat Wave [1.1] and its haze [0.9] (`heatwaveHaze`), Snow
+       * [2.4], Wind [0.9].
        */
       loopSec: {
         fiery: 0.7,
@@ -555,6 +595,11 @@ export const BALANCE = {
         neon: 2.2,
         ocean: 1.6,
         aurora: 5,
+        rain: 0.45,
+        heatwave: 1.1,
+        heatwaveHaze: 0.9,
+        snow: 2.4,
+        wind: 0.9,
         trippy: 1.6,
         trippyHues: 2.4,
         gem: 2.8,

@@ -8,6 +8,11 @@
  *   section 16; the preview's `goldFlag`, `diamondFlag`, `prismFlag`): a
  *   gleam sweeping across the gold, the gem twinkling with a glint passing,
  *   and the rainbow flowing.
+ * - **Nightmare Conqueror** (59-injuries-slots-and-black-diamond.md, section
+ *   13; docs/mockups/dec10/tools/player-colors-preview): fire along the
+ *   bottom, embers rising through the black, the peak glowing white to red.
+ * - **The weather colors** (59, section 14): Rain, Heat Wave, Snow and Wind
+ *   on the Party Color flag.
  * - **The Party Color flag** in an animated player color: its `r` pixels take
  *   the color's look (flames rising, the rainbow turning, gold's gleam, a
  *   gem's facets by pixel, Opal's hues turning…), and the shine colors (the
@@ -76,6 +81,27 @@ export const FLAG_ANIM: Readonly<
   prismFlag(x, y, t) {
     return hsl(x * 24 + y * 24 - t * 140, 90, 62);
   },
+  /**
+   * Nightmare Conqueror (59 §13): fiery's flicker held low along the bottom,
+   * embers rising through the black, the peak's edge glowing white to red, and
+   * its red inside flickering.
+   */
+  nightmareFlag(x, y, t, ch) {
+    const f = Math.sin(x * 1.7 + t * 9) * 0.9 + Math.sin(x * 0.6 - t * 5.3) * 0.6;
+    const h = 7 - y + f;
+    if (h < 2.4) {
+      return ['#fff0a8', '#ffb23a', '#ff6a1f', '#d8283c', '#8e1626'][clampInt(h * 1.7, 0, 4)]!;
+    }
+    if (ch === 'K' && y < 6 && (((x * 5 + Math.floor(y + t * 4) * 3) % 23) + 23) % 23 === 0) {
+      return '#ff6a1f';
+    }
+    if (ch === 'W') {
+      const g = (Math.sin(t * 2.2 + x * 0.6) + 1) / 2;
+      return g > 0.6 ? '#ffffff' : g > 0.3 ? '#ffd0c0' : '#ff8a6a';
+    }
+    if (ch === 'a') return Math.sin(t * 3 + x + y) > 0.5 ? '#ff4a3a' : '#c21f2e';
+    return own(ch);
+  },
 };
 
 const FIERY_ROWS = [
@@ -98,6 +124,18 @@ const facetAt = (c: PlayerColor, x: number, y: number): string =>
 
 /** Opal's milky pastel at a pixel, its hues turned `turn` degrees. */
 const opalAt = (x: number, y: number, turn: number): string => hsl(x * 40 + y * 25 + turn, 80, 88);
+
+/** Heat Wave's bands, gold at the top to red at the bottom (59 §14). */
+const HEAT_ROWS = [
+  '#ffd27a',
+  '#ffb347',
+  '#ff8a3a',
+  '#f0642a',
+  '#d8481f',
+  '#b8301a',
+  '#b8301a',
+  '#b8301a',
+];
 
 /** A still look per pixel for each animated color (reduced motion). */
 function stillPixel(c: PlayerColor, x: number, y: number): string {
@@ -132,6 +170,15 @@ function stillPixel(c: PlayerColor, x: number, y: number): string {
       return y % 4 < 1 ? '#bfe9ff' : y % 4 < 2 ? '#3fa9e0' : y % 4 < 3 ? '#1a6fb8' : '#0b3d78';
     case 'aurora':
       return x < 3 ? '#19c48a' : x < 6 ? '#2be0c8' : x < 9 ? '#6a5cff' : '#d16bff';
+    // The weather colors (59 §14).
+    case 'rain':
+      return (x * 2 + y) % 7 === 0 ? '#cfe4ff' : y < 4 ? '#2f4a6a' : '#5b7fa6';
+    case 'heatwave':
+      return HEAT_ROWS[clampInt(y, 0, 7)]!;
+    case 'snow':
+      return (x * 7 + y * 5) % 13 === 0 ? '#ffffff' : y < 4 ? '#a9cde9' : '#cfe4f4';
+    case 'wind':
+      return (y === 2 || y === 5) && (x + y * 3) % 8 < 3 ? '#eefaf6' : '#5fa6a0';
     default:
       return c.shade;
   }
@@ -218,6 +265,29 @@ export function partyPixel(
       const s = Math.sin(t * 2 + x * 0.9 - y * 0.7);
       if ((x * 5 + y * 3 + Math.floor(t * 2)) % 17 === 0) return '#ffffff';
       return s > 0.5 ? '#c9f1ff' : s > -0.3 ? '#9edcf2' : '#6cbbe3';
+    }
+    // The weather colors (59 §14).
+    case 'rain': {
+      // Streaks falling on a slant.
+      if ((((x * 2 + Math.floor(y - t * 14)) % 7) + 7) % 7 === 0) return '#cfe4ff';
+      return y < 3 ? '#2f4a6a' : y < 6 ? '#41618a' : '#5b7fa6';
+    }
+    case 'heatwave': {
+      // Bands of heat wobbling upward.
+      const v = clampInt(Math.round(y + Math.sin(x * 0.9 + t * 6) * 0.9 - 1), 0, 5);
+      return HEAT_ROWS[v]!;
+    }
+    case 'snow': {
+      // Flakes drifting down.
+      if ((((x * 7 + Math.floor(y - t * 3) * 5) % 13) + 13) % 13 === 0) return '#ffffff';
+      return y < 4 ? '#a9cde9' : '#cfe4f4';
+    }
+    case 'wind': {
+      // Two gusts streaking left to right.
+      if ((y === 2 || y === 5) && (((x - Math.floor(t * 14) + y * 3) % 8) + 8) % 8 < 3) {
+        return '#eefaf6';
+      }
+      return y < 4 ? '#4f9690' : '#69b3aa';
     }
   }
 }

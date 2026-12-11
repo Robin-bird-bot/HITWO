@@ -6,7 +6,7 @@
  */
 import { BALANCE } from '../../../config/balance';
 import { openHikerIds } from '../../../content/hikerLocks';
-import { CARD_FOILS, cardUnlockId } from '../../../content/unlocks';
+import { CARD_FOILS, cardUnlockId, type NightmareStep } from '../../../content/unlocks';
 import { ROSTER_BY_ID } from '../../../content/roster';
 import type { Foil, TrailPass } from '../../../store/passes';
 import { ownArt, showArt, type Price } from '../../../store/shop';
@@ -51,8 +51,17 @@ export function versionState(
   return hasUnlock(pass, cardUnlockId(foil, hikerId)) ? 'buy' : 'locked';
 }
 
-/** A version's price (golden in golden caps, prismatic and nightmare in prismatic caps only). */
-export const artPrice = (foil: Foil): Price => BALANCE.cardArt.price[foil];
+/**
+ * A version's price (golden in golden caps, prismatic and nightmare in
+ * prismatic caps only). The Nightmare card's is by its step (59, section 12):
+ * The Embers' price, or The Blaze's once a hike with them reached it.
+ */
+export const artPrice = (foil: Foil, step?: NightmareStep | null): Price =>
+  foil === 'nightmare'
+    ? step === 'blaze' || step === 'summit'
+      ? BALANCE.cardArt.nightmarePrice.blaze
+      : BALANCE.cardArt.nightmarePrice.embers
+    : BALANCE.cardArt.price[foil];
 
 /** Buying a card: it's owned, dated for the postmark, and shows at once. */
 export const buyArt =

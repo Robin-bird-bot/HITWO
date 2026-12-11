@@ -1,14 +1,24 @@
 /**
  * Unlocks (58-hikers-unlocks-and-crafters.md, sections 13 to 17, tests in
  * section 25): what earns each, from Past Hikes at load and from a hike's
- * end, never from Custom, kept once earned, and the pass's version 4.
+ * end, never from Custom, kept once earned, and the pass's version 4. And
+ * 59-injuries-slots-and-black-diamond.md (sections 12, 13 and 21): the
+ * Nightmare card and the Black Diamond flags by area, and version 5.
  */
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../config/balance';
 import { readyHikerIds } from '../content/hikerLocks';
-import { cardUnlockId, earnedUnlocks, type UnlockHike } from '../content/unlocks';
+import {
+  areaFromRows,
+  cardUnlockId,
+  earnedUnlocks,
+  nightmareStepOf,
+  nightmareStepOn,
+  type UnlockHike,
+} from '../content/unlocks';
 import { createGame, type GameState } from '../engine';
 import { customReset } from '../engine/custom';
+import { abandonHike } from '../engine/health';
 import { freshScore } from '../engine/score';
 import { trailGame, trailHiker } from '../engine/test/fixtures';
 import { GALLERY_TILES, tileOpen } from '../minigames/galleryTiles';
@@ -52,9 +62,24 @@ function storedHike(
     custom?: boolean;
     minigameFails?: number;
     climbed?: number;
+    /** Black Diamond's area as kept (none: an older record). */
+    area?: number;
+    /** Each hiker's own area as kept. */
+    areas?: Record<string, number>;
+    /** Who left the hike. */
+    left?: string[];
   } = {},
 ) {
   const party = over.party ?? ['duke', 'finn'];
+  const hiker = (id: string) => ({
+    id,
+    name: id,
+    family: 'human',
+    color: '#fff',
+    characterId: id,
+    ...(over.left?.includes(id) ? { left: true } : {}),
+    ...(over.areas?.[id] !== undefined ? { area: over.areas[id] } : {}),
+  });
   return {
     seed,
     ended: NOW,
@@ -68,7 +93,8 @@ function storedHike(
     peak: 'Mount Hood',
     look: 'alpine',
     card: { rows: [], overall: over.overall ?? 'B', average: 80, partial: false },
-    party: party.map((id) => ({ id, name: id, family: 'human', color: '#fff', characterId: id })),
+    party: party.map(hiker),
+    ...(over.area !== undefined ? { area: over.area } : {}),
     ...(over.custom ? { custom: { hardness: 1.2 } } : {}),
     ...(over.minigameFails !== undefined ? { minigameFails: over.minigameFails } : {}),
     ...(over.level === 'blackDiamond'
@@ -176,39 +202,103 @@ describe('58 §14: card art you unlock', () => {
     expect(pass.notices).toContainEqual({ kind: 'unlock', id: cardUnlockId('prism', 'duke') });
   });
 
-  it('the Nightmare card: a Black Diamond summit with them; the rows fallback is off', () => {
-    expect(BALANCE.unlocks.nightmareCard.rows).toBeNull();
+  it('the Nightmare card (59 §12): The Embers earns it, The Blaze lowers it, a summit gives it', () => {
+    const at = (area: number) =>
+      loaded([storedHike(1, { level: 'blackDiamond', summit: false, area, party: ['duke'] })]);
+    const card = cardUnlockId('nightmare', 'duke');
+    expect(hasUnlock(at(0), card)).toBe(false);
+    expect(at(0).nightmareSteps).toEqual({});
+    expect(hasUnlock(at(1), card)).toBe(true);
+    expect(at(1).nightmareSteps).toEqual({ duke: 'embers' });
+    expect(at(1).art.owned.duke).toBeUndefined();
+    expect(at(2).nightmareSteps).toEqual({ duke: 'blaze' });
+    expect(at(2).art.owned.duke).toBeUndefined();
     const top = loaded([storedHike(1, { level: 'blackDiamond', party: ['duke'] })]);
-    expect(hasUnlock(top, cardUnlockId('nightmare', 'duke'))).toBe(true);
-    const short = loaded([
-      storedHike(1, { level: 'blackDiamond', summit: false, climbed: 20, party: ['duke'] }),
-    ]);
-    expect(hasUnlock(short, cardUnlockId('nightmare', 'duke'))).toBe(false);
+    expect(top.nightmareSteps).toEqual({ duke: 'summit' });
+    // Given: owned, dated by the summit, NEW, with its notice.
+    expect(top.art.owned.duke).toEqual(['nightmare']);
+    expect(top.art.bought.duke?.nightmare).toBe(NOW);
+    expect(top.unlocksNew).toContain(card);
+    expect(top.notices).toContainEqual({
+      kind: 'unlock',
+      id: card,
+      level: 'blackDiamond',
+      step: 'summit',
+    });
   });
 
-  it('with the rows fallback set, climbing that many rows also earns it', () => {
-    const hikes: UnlockHike[] = [
-      {
-        level: 'blackDiamond',
-        overall: 'F',
-        summit: false,
-        custom: false,
-        party: ['duke'],
-        climbed: 18,
+  it('the best step any hike earned counts, and a step is kept once earned', () => {
+    const p = loaded([
+      storedHike(1, { level: 'blackDiamond', summit: false, area: 2, party: ['duke'] }),
+      storedHike(2, { level: 'blackDiamond', summit: false, area: 1, party: ['duke'] }),
+    ]);
+    expect(p.nightmareSteps).toEqual({ duke: 'blaze' });
+    // Its hikes gone from Past Hikes: still The Blaze's price.
+    const gone = normalizePass({
+      ...JSON.parse(JSON.stringify(p)),
+      record: { ...p.record, pastHikes: [] },
+    })!;
+    expect(gone.nightmareSteps).toEqual({ duke: 'blaze' });
+    // A summit later gives it, NEW again with a notice, though it was earned before.
+    const seen = { ...p, unlocksNew: [] };
+    const summit = earnUnlocks({
+      ...seen,
+      record: {
+        ...seen.record,
+        pastHikes: [
+          ...seen.record.pastHikes,
+          ...loaded([storedHike(3, { level: 'blackDiamond', party: ['duke'] })]).record.pastHikes,
+        ],
       },
-    ];
-    const record = { ...unlockRecordOf(newPass()), hikes };
-    const was = BALANCE.unlocks.nightmareCard.rows;
-    try {
-      (BALANCE.unlocks.nightmareCard as { rows: number | null }).rows = 18;
-      expect(earnedUnlocks(record).map((u) => u.id)).toContain(cardUnlockId('nightmare', 'duke'));
-      (BALANCE.unlocks.nightmareCard as { rows: number | null }).rows = 19;
-      expect(earnedUnlocks(record).map((u) => u.id)).not.toContain(
-        cardUnlockId('nightmare', 'duke'),
-      );
-    } finally {
-      (BALANCE.unlocks.nightmareCard as { rows: number | null }).rows = was;
-    }
+    });
+    expect(summit.nightmareSteps).toEqual({ duke: 'summit' });
+    expect(summit.art.owned.duke).toEqual(['nightmare']);
+    expect(summit.unlocksNew).toEqual([
+      'nightmareConquerorFlag',
+      cardUnlockId('nightmare', 'duke'),
+    ]);
+    expect(summit.notices?.at(-1)).toEqual({
+      kind: 'unlock',
+      id: cardUnlockId('nightmare', 'duke'),
+      level: 'blackDiamond',
+      step: 'summit',
+    });
+    expect(earnUnlocks(summit)).toBe(summit);
+  });
+
+  it('a hiker who left counts only to the area where they left, and never shares the summit', () => {
+    const hike: UnlockHike = {
+      level: 'blackDiamond',
+      overall: 'F',
+      summit: true,
+      custom: false,
+      party: ['duke', 'finn', 'kai'],
+      area: 2,
+      areas: { duke: 1, finn: 2, kai: 0 },
+      left: ['duke', 'finn', 'kai'],
+    };
+    expect(nightmareStepOn(hike, 'duke')).toBe('embers');
+    expect(nightmareStepOn(hike, 'finn')).toBe('blaze');
+    expect(nightmareStepOn(hike, 'kai')).toBeNull();
+    expect(nightmareStepOn({ ...hike, left: [] }, 'kai')).toBe('summit');
+    // Not in the party, or Custom: nothing.
+    expect(nightmareStepOn(hike, 'wink')).toBeNull();
+    expect(nightmareStepOn({ ...hike, custom: true, left: [] }, 'duke')).toBeNull();
+    const record = { ...unlockRecordOf(newPass()), hikes: [hike] };
+    expect(nightmareStepOf(record, 'finn')).toBe('blaze');
+    expect(earnedUnlocks(record).map((u) => u.id)).not.toContain(cardUnlockId('nightmare', 'kai'));
+  });
+
+  it('an older record without areas works its area out from rows climbed (8 and 15)', () => {
+    expect(BALANCE.unlocks.areaRows).toEqual([8, 15]);
+    expect([0, 7, 8, 14, 15, 24].map(areaFromRows)).toEqual([0, 0, 1, 1, 2, 2]);
+    const rows = (climbed: number) =>
+      loaded([storedHike(1, { level: 'blackDiamond', summit: false, climbed, party: ['duke'] })]);
+    expect(rows(7).nightmareSteps).toEqual({});
+    expect(rows(8).nightmareSteps).toEqual({ duke: 'embers' });
+    expect(rows(15).nightmareSteps).toEqual({ duke: 'blaze' });
+    expect(rows(15).record.pastHikes[0]?.area).toBe(2);
+    expect(rows(15).record.pastHikes[0]?.party[0]?.area).toBe(2);
   });
 
   it('a bought card stays owned after the update even if not earned', () => {
@@ -246,13 +336,27 @@ describe('58 §16–17: flags and TrailMates open on their conditions, from Past
     expect(p.unlocks).not.toContain(cardUnlockId('gold', 'duke'));
   });
 
-  it('Black Diamond flag: a Black Diamond summit', () => {
+  it('the Black Diamond flags by area (59 §13): The Embers, The Blaze, the summit', () => {
+    const at = (area: number) =>
+      loaded([storedHike(1, { level: 'blackDiamond', summit: false, area })]).unlocks;
+    const flags = ['blackDiamondFlag', 'doubleBlackDiamondFlag', 'nightmareConquerorFlag'];
+    expect(at(0).filter((id) => flags.includes(id))).toEqual([]);
+    expect(at(1).filter((id) => flags.includes(id))).toEqual(['blackDiamondFlag']);
+    expect(at(2).filter((id) => flags.includes(id))).toEqual([
+      'blackDiamondFlag',
+      'doubleBlackDiamondFlag',
+    ]);
+    expect(
+      loaded([storedHike(1, { level: 'blackDiamond' })]).unlocks.filter((id) => flags.includes(id)),
+    ).toEqual(flags);
+    // Older records: from rows climbed. Custom: never.
     expect(
       loaded([storedHike(1, { level: 'blackDiamond', summit: false, climbed: 23 })]).unlocks,
-    ).not.toContain('blackDiamondFlag');
-    expect(loaded([storedHike(1, { level: 'blackDiamond' })]).unlocks).toContain(
-      'blackDiamondFlag',
-    );
+    ).toEqual(expect.arrayContaining(['blackDiamondFlag', 'doubleBlackDiamondFlag']));
+    expect(
+      loaded([storedHike(1, { level: 'blackDiamond', summit: false, area: 2, custom: true })])
+        .unlocks,
+    ).toEqual([]);
   });
 
   it('Prismatic flag: every hiker who isn’t WIP unlocked', () => {
@@ -349,7 +453,7 @@ describe('58 §13: from a hike’s end', () => {
     expect(pass.record.tierVWins).toBe(0);
   });
 
-  it('a Black Diamond summit earns the Black Diamond flag and its party’s Nightmare cards', () => {
+  it('a Black Diamond summit earns the three flags and gives its party’s Nightmare cards', () => {
     const start = createGame({
       seed: 4,
       hikers: [trailHiker('duke'), trailHiker('finn')],
@@ -360,10 +464,42 @@ describe('58 §13: from a hike’s end', () => {
     expect(pass.unlocks).toEqual(
       expect.arrayContaining([
         'blackDiamondFlag',
+        'doubleBlackDiamondFlag',
+        'nightmareConquerorFlag',
         cardUnlockId('nightmare', 'duke'),
         cardUnlockId('nightmare', 'finn'),
       ]),
     );
+    expect(pass.record.pastHikes[0]?.area).toBe(2);
+    expect(pass.nightmareSteps).toEqual({ duke: 'summit', finn: 'summit' });
+    expect(pass.art.owned).toEqual({ duke: ['nightmare'], finn: ['nightmare'] });
+  });
+
+  it('a hike that reached The Embers, with a hiker who left in The Ashes: only those who stayed', () => {
+    const start = createGame({
+      seed: 5,
+      hikers: [trailHiker('duke'), trailHiker('finn')],
+      difficulty: 'blackDiamond',
+    });
+    const end = structuredClone(start);
+    const [duke, finn] = end.hikers;
+    // Finn leaves in The Ashes; then the party reaches The Embers.
+    abandonHike(end, finn!, 'choice');
+    expect(finn!.leftAtStage).toBe(0);
+    end.stage = 1;
+    abandonHike(end, duke!, 'choice');
+    expect(duke!.leftAtStage).toBe(1);
+    const pass = ended(newPass(), start, end);
+    const hike = pass.record.pastHikes[0]!;
+    expect(hike.area).toBe(1);
+    expect(hike.party.map((h) => [h.characterId, h.area, h.left])).toEqual([
+      ['duke', 1, true],
+      ['finn', 0, true],
+    ]);
+    expect(pass.unlocks).toContain('blackDiamondFlag');
+    expect(pass.unlocks).not.toContain('doubleBlackDiamondFlag');
+    expect(pass.nightmareSteps).toEqual({ duke: 'embers' });
+    expect(hasUnlock(pass, cardUnlockId('nightmare', 'finn'))).toBe(false);
   });
 
   it('a summit on Medium with no minigame failed earns the Golden TrailMate; one failure doesn’t', () => {
@@ -439,7 +575,7 @@ describe('58 §23: the pass’s version 4', () => {
     const read = readPasses(storage, NOW);
     expect(read.broken).toBe(false);
     expect(read.list.passVersion).toBe(PASS_VERSION);
-    expect(PASS_VERSION).toBe(4);
+    expect(PASS_VERSION).toBe(5);
     const p = read.list.passes[0]!;
     expect(p.record.tierVWins).toBe(0);
     expect(p.unlocks).toEqual(['goldenFlag', 'diamondFlag', cardUnlockId('gold', 'duke')]);
@@ -466,5 +602,73 @@ describe('58 §23: the pass’s version 4', () => {
     )!;
     expect(p.unlocks).toEqual(['goldenFlag', 'card:gold:duke']);
     expect(p.unlocksNew).toEqual(['goldenFlag']);
+  });
+});
+
+describe('59 §21: the pass’s version 5', () => {
+  it('round-trips the Nightmare steps, the new flags, and the areas on Past Hikes', () => {
+    const p = loaded(
+      [
+        storedHike(1, {
+          level: 'blackDiamond',
+          summit: false,
+          area: 2,
+          areas: { finn: 1 },
+          left: ['finn'],
+          party: ['duke', 'finn'],
+        }),
+      ],
+      {},
+      PASS_VERSION,
+    );
+    expect(p.unlocks).toEqual(
+      expect.arrayContaining(['blackDiamondFlag', 'doubleBlackDiamondFlag']),
+    );
+    expect(p.nightmareSteps).toEqual({ duke: 'blaze', finn: 'embers' });
+    const hike = p.record.pastHikes[0]!;
+    expect(hike.area).toBe(2);
+    expect(hike.party.map((h) => h.area)).toEqual([2, 1]);
+    expect(normalizePass(JSON.parse(JSON.stringify(p)))).toEqual(p);
+    // Notices keep their step.
+    const notice = { kind: 'unlock', id: cardUnlockId('nightmare', 'duke'), step: 'blaze' };
+    expect(normalizePass(JSON.parse(JSON.stringify({ ...p, notices: [notice] })))?.notices).toEqual(
+      [notice],
+    );
+  });
+
+  it('reads steps leniently: unknown steps go, and a hiker’s area is never past the hike’s', () => {
+    const p = loaded(
+      [
+        storedHike(1, {
+          level: 'blackDiamond',
+          summit: false,
+          area: 1,
+          areas: { duke: 2 },
+          party: ['duke'],
+        }),
+      ],
+      { nightmareSteps: { finn: 'nope', wink: 3, duke: 'embers' } },
+      PASS_VERSION,
+    );
+    expect(p.nightmareSteps).toEqual({ duke: 'embers' });
+    expect(p.record.pastHikes[0]?.party[0]?.area).toBe(1);
+  });
+
+  it('a version 4 pass: a kept Nightmare card came from a summit, so it’s given', () => {
+    const id = cardUnlockId('nightmare', 'duke');
+    const v4 = storedPass([], { unlocks: [id], unlocksNew: [] });
+    const storage = memoryStorage({
+      [PASSES_KEY]: JSON.stringify({ passVersion: 4, passes: [v4], last: null }),
+    });
+    const p = readPasses(storage, NOW).list.passes[0]!;
+    expect(p.nightmareSteps).toEqual({ duke: 'summit' });
+    expect(p.art.owned.duke).toEqual(['nightmare']);
+    expect(p.unlocksNew).toEqual([id]);
+    expect(earnUnlocks(p)).toBe(p);
+    // Already bought: kept as it was, no second copy.
+    const bought = ownArt(storedPass([]) as unknown as TrailPass, 'duke', 'nightmare', NOW);
+    const both = normalizePass({ ...bought, unlocks: [id], unlocksNew: [] }, 4)!;
+    expect(both.art.owned.duke).toEqual(['nightmare']);
+    expect(both.art.bought.duke?.nightmare).toBe(NOW);
   });
 });

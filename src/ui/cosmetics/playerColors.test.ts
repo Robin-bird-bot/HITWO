@@ -2,7 +2,8 @@
  * Player colors, the new flags and the card art's portraits
  * (56-custom-black-diamond-and-shop.md, sections 19–21 and 27, "Shop"):
  *
- * - the 38 colors in order (with 58's gems), their prices, looks and shine;
+ * - the 50 colors in order (with 58's gems and 59's brighter solids and
+ *   weather colors), their prices, looks and shine;
  * - buying one, picking it for a spot in Hiker Select, and swapping;
  * - a new hike's hikers carry the shade and the `colorId`, and an old save
  *   without one loads;
@@ -94,7 +95,7 @@ function storeWith(pass: TrailPass) {
 
 // ── The colors ──────────────────────────────────────────────────────────────
 
-describe('56 §19.1 The 38 player colors', () => {
+describe('56 §19.1 The 50 player colors', () => {
   it('in order, the four defaults first and free, the solids at 40 golden', () => {
     expect(PLAYER_COLORS.map((c) => c.name)).toEqual([
       'Orange',
@@ -114,6 +115,14 @@ describe('56 §19.1 The 38 player colors', () => {
       'Brown',
       'White',
       'Charcoal',
+      'Cherry',
+      'Cobalt',
+      'Kelly Green',
+      'Hot Pink',
+      'Tangerine',
+      'Sunflower',
+      'Violet',
+      'Aqua',
       'Fiery',
       'Frost',
       'Galaxy',
@@ -123,6 +132,10 @@ describe('56 §19.1 The 38 player colors', () => {
       'Neon',
       'Ocean',
       'Aurora',
+      'Rain',
+      'Heat Wave',
+      'Snow',
+      'Wind',
       'Trippy',
       'Diamond',
       'Emerald',
@@ -155,7 +168,7 @@ describe('56 §19.1 The 38 player colors', () => {
       { gold?: number; prism?: number }
     >;
     const animated = PLAYER_COLORS.filter((c) => c.look);
-    expect(animated).toHaveLength(21);
+    expect(animated).toHaveLength(25);
     for (const c of animated) {
       expect(price[c.id]?.prism).toBeGreaterThan(0);
       expect(price[c.id]?.gold).toBeUndefined();
@@ -191,6 +204,8 @@ describe('56 §19.1 The 38 player colors', () => {
       'Lime',
       'Mint',
       'Opal',
+      'Snow',
+      'Sunflower',
       'Topaz',
       'White',
       'Yellow',
@@ -216,6 +231,75 @@ describe('56 §19.1 The 38 player colors', () => {
     expect(ring('gold', true)).not.toContain('data-spark');
     expect(ring('fiery')).not.toContain('data-glint');
     expect(ring('fiery')).not.toContain('data-spark');
+  });
+});
+
+describe('59 §14 Twelve new colors: eight brighter solids and four weather colors', () => {
+  const SOLIDS = {
+    cherry: '#E3192E',
+    cobalt: '#1E5BFF',
+    kelly: '#14A83A',
+    hotPink: '#FF2E93',
+    tangerine: '#FF7A00',
+    sunflower: '#FFC400',
+    violet: '#8A3CFF',
+    aqua: '#00C2DC',
+  } as const;
+  const WEATHER = { rain: 'rain', heatWave: 'heatwave', snow: 'snow', wind: 'wind' } as const;
+
+  it('the solids after Charcoal at 40 golden; the weather colors after Aurora at 4 prismatic', () => {
+    const price = BALANCE.cosmetics.colors.price as Record<string, unknown>;
+    const ids = PLAYER_COLORS.map((c) => c.id);
+    expect(ids.slice(ids.indexOf('charcoal') + 1, ids.indexOf('charcoal') + 9)).toEqual(
+      Object.keys(SOLIDS),
+    );
+    for (const [id, shade] of Object.entries(SOLIDS)) {
+      const c = playerColor(id as keyof typeof SOLIDS);
+      expect(c.shade).toBe(shade);
+      expect(c.look).toBeUndefined();
+      expect(price[id]).toEqual({ gold: 40 });
+    }
+    expect(ids.slice(ids.indexOf('aurora') + 1, ids.indexOf('trippy'))).toEqual(
+      Object.keys(WEATHER),
+    );
+    for (const [id, look] of Object.entries(WEATHER)) {
+      const c = playerColor(id as keyof typeof WEATHER);
+      expect(c.look).toBe(look);
+      expect(c.keys!.length).toBeGreaterThanOrEqual(4);
+      expect(price[id]).toEqual({ prism: 4 });
+    }
+    expect(playerColor('heatWave').shade).toBe('#F0642A');
+  });
+
+  it('each weather color moves on its loop from balance, and stands still under reduced motion', () => {
+    const loops = { rain: '0.45s', heatWave: '1.1s', snow: '2.4s', wind: '0.9s' } as const;
+    for (const [id, loop] of Object.entries(loops)) {
+      const bar = colorBar(id as keyof typeof loops);
+      expect(bar['data-look']).toBe(WEATHER[id as keyof typeof WEATHER]);
+      expect(bar.style).toMatchObject({ '--loop': loop });
+    }
+    for (const kf of ['rain', 'heat', 'haze', 'snow', 'wind'])
+      expect(colorCss).toContain(`@keyframes ${kf} {`);
+    expect(colorBar('heatWave').style).toMatchObject({ '--loop2': '0.9s' });
+    expect(colorBar('snow')['data-ink']).toBe('dark');
+    expect(colorBar('sunflower')['data-ink']).toBe('dark');
+    expect(colorBar('cherry')['data-ink']).toBeUndefined();
+  });
+
+  it('on the Party Color flag: a still look, and a moving one that changes', () => {
+    for (const id of Object.keys(WEATHER)) {
+      const c = playerColor(id as keyof typeof WEATHER);
+      const still = partyPixel(c, 3, 2, 0, true);
+      expect(still).toMatch(/^#[0-9a-f]{6}$/i);
+      const colors = flagColors(null, c.shade, c.id);
+      expect(clothOf('partyColor', colors)).toHaveLength(8);
+      expect(flagMoves('partyColor', colors)).toBe(true);
+      expect(clothAt('partyColor', colors, 0.1)).not.toEqual(clothAt('partyColor', colors, 0.35));
+    }
+    // Heat Wave's still look: gold at the top to red at the bottom.
+    const heat = playerColor('heatWave');
+    expect(partyPixel(heat, 0, 0, 0, true)).toBe('#ffd27a');
+    expect(partyPixel(heat, 0, 7, 0, true)).toBe('#b8301a');
   });
 });
 
@@ -448,7 +532,7 @@ describe('56 §19.5 Where the colors show', () => {
     expect(plain).not.toContain('data-moving-color');
   });
 
-  it('the shop’s PLAYER COLORS: 38 cards, ANIMATED and SHINE tags, OWNED or a price, and TRY IT', () => {
+  it('the shop’s PLAYER COLORS: 50 cards, ANIMATED and SHINE tags, OWNED or a price, and TRY IT', () => {
     const shop = (pass: TrailPass) =>
       renderToStaticMarkup(
         createElement(
@@ -460,8 +544,8 @@ describe('56 §19.5 Where the colors show', () => {
     const html = shop(newPass({ caps: { gold: 500, prism: 20 } }));
     expect(html).toContain('data-category="colors"');
     const cards = html.match(/data-look="color:\w+"/g) ?? [];
-    expect(cards).toHaveLength(38);
-    expect(html.match(/data-color-tag="animated"/g)).toHaveLength(21);
+    expect(cards).toHaveLength(50);
+    expect(html.match(/data-color-tag="animated"/g)).toHaveLength(25);
     expect(html.match(/data-color-tag="shine"/g)).toHaveLength(11);
     const cardOf = (id: string) => {
       const at = html.indexOf(`data-look="color:${id}"`);

@@ -10,13 +10,17 @@
  *   `OWNED · SHOW THIS`, its price (buying asks first, then the card shows
  *   at once), or, not earned yet, `LOCKED` and what earns it. A card earned
  *   and not looked at has a `NEW` tag, on its face too.
+ * - **The Nightmare card by area** (59-injuries-slots-and-black-diamond.md,
+ *   section 12): its price by the furthest step a hike with the hiker
+ *   reached, with the next steps under it; a summit gives it (owned, NEW,
+ *   `FREE: DUKE SUMMITED BLACK DIAMOND`).
  * - **Under them:** what the medallion and the postmark mean, and that
  *   Custom hikes and the Gallery don't count.
  */
 import { useMemo, useState, type CSSProperties } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { CARD_FOILS, cardUnlockId, type UnlockId } from '../../../content/unlocks';
-import { unlockRecordOf } from '../../../store/unlocks';
+import { nightmareGiven, nightmareStepFor, unlockRecordOf } from '../../../store/unlocks';
 import { passStore } from '../../app/gameStore';
 import { HikerCard } from '../../hikers/HikerCard';
 import { HikerLooksContext, looksOf } from '../../hikers/hikerLooks';
@@ -27,6 +31,7 @@ import { ShopPane } from '../ShopPane';
 import { useShop } from '../shopContext';
 import { CARD_ART, CARD_ART_LINE, SHOW_THIS, SHOWING } from '../shopWords';
 import { cardLock, useNewUnlocks } from '../unlockState';
+import { nightmareGivenLine, nightmareNext } from '../unlockWords';
 import { artHikers, artPrice, buyArt, versionState } from './cardArt';
 import styles from './CardArtPane.module.css';
 import { cardThing, DOTS_KEY, faceLabel, underCards, VERSIONS } from './cardArtWords';
@@ -49,9 +54,13 @@ export function CardArtPane() {
     [picked],
   );
   const isNew = useNewUnlocks(pass, onScreen);
-  /** A card earned, not looked at, and not owned. */
+  /** A card earned, not looked at, and not owned (or given by a summit, 59 section 12). */
   const newCard = (id: string, owned: readonly string[]) =>
-    CARD_FOILS.some((f) => !owned.includes(f) && isNew(cardUnlockId(f, id)));
+    CARD_FOILS.some(
+      (f) =>
+        (!owned.includes(f) || (f === 'nightmare' && nightmareGiven(pass, id))) &&
+        isNew(cardUnlockId(f, id)),
+    );
 
   return (
     <ShopPane heading={CARD_ART} line={CARD_ART_LINE} pane="art">
@@ -100,6 +109,10 @@ export function CardArtPane() {
                     state === 'locked' && foil
                       ? cardLock(pass, foil, picked.id, picked.name, record)
                       : null;
+                  // The Nightmare card's step (59, section 12): its price, the next steps, or given.
+                  const step = foil === 'nightmare' ? nightmareStepFor(pass, picked.id) : null;
+                  const given = step === 'summit' && state !== 'buy' && state !== 'locked';
+                  const price = foil ? artPrice(foil, step) : null;
                   return (
                     <div
                       key={v.name}
@@ -116,9 +129,9 @@ export function CardArtPane() {
                           scale={CARD_SCALE}
                         />
                       </div>
-                      {state === 'buy' && foil && isNew(cardUnlockId(foil, picked.id)) && (
-                        <NewTag />
-                      )}
+                      {(state === 'buy' || given) &&
+                        foil &&
+                        isNew(cardUnlockId(foil, picked.id)) && <NewTag />}
                       <b className={styles.vname}>{v.name}</b>
                       {state === 'showing' && <StateButton on>{SHOWING}</StateButton>}
                       {state === 'owned' && (
@@ -126,19 +139,29 @@ export function CardArtPane() {
                           {SHOW_THIS}
                         </StateButton>
                       )}
+                      {given && (
+                        <span className={styles.step} data-nightmare-given="">
+                          {nightmareGivenLine(picked.name)}
+                        </span>
+                      )}
                       {lock && <LockedBox lock={lock} />}
-                      {state === 'buy' && foil && (
+                      {state === 'buy' && foil && price && (
                         <PriceButton
-                          price={artPrice(foil)}
+                          price={price}
                           label={cardThing(foil, picked.name)}
                           onBuy={() =>
                             buy({
                               thing: cardThing(foil, picked.name),
-                              price: artPrice(foil),
+                              price,
                               give: buyArt(picked.id, foil),
                             })
                           }
                         />
+                      )}
+                      {state === 'buy' && step && nightmareNext(step, picked.name) && (
+                        <span className={styles.step} data-nightmare-next="">
+                          {nightmareNext(step, picked.name)}
+                        </span>
                       )}
                     </div>
                   );

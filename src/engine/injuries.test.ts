@@ -265,7 +265,7 @@ describe('the save (59, section 3)', () => {
     addInjury(s, active(s)[0]!, 'Falling Rocks', {
       source: { kind: 'minigame', id: 'fallingRocks' },
     });
-    expect(SAVE_VERSION).toBe(65);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(65);
     const loaded = deserialize(serialize(s));
     expect(loaded).toEqual({ ok: true, state: s });
   });

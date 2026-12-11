@@ -224,7 +224,7 @@ export function MenuScreen({
   const unlocked =
     introDone && !welcomed
       ? (pass.notices ?? []).flatMap((n) =>
-          n.kind === 'unlock' ? [unlockNotice(n.id, n.level)] : [],
+          n.kind === 'unlock' ? [unlockNotice(n.id, n.level, n.step)] : [],
         )
       : [];
 

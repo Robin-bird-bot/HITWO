@@ -15,6 +15,11 @@
  * - **In the party:** started the hike in it (a hiker who left counts).
  * - **The new counts** (minigame failures, Tier V wins) start with this
  *   update: an older hike has none, so it can't earn the Golden TrailMate.
+ * - **Black Diamond by area** (59-injuries-slots-and-black-diamond.md,
+ *   sections 12 and 13): the flags come from a hike reaching The Embers, The
+ *   Blaze and the summit; a hiker's Nightmare card from the furthest of those
+ *   they reached with the hike (one who left counts only to where they left,
+ *   and never shares the summit). The best step any hike earned is kept.
  *
  * Pure: the pass store builds the record (`store/unlocks.ts`). Their words
  * are in `ui/shop/unlockWords.ts`; their prices in `BALANCE`.
@@ -26,11 +31,13 @@ import type { DifficultyId } from '../config/difficulty';
 export type CardFoil = 'gold' | 'prism' | 'nightmare';
 export const CARD_FOILS: readonly CardFoil[] = ['gold', 'prism', 'nightmare'];
 
-/** The flags and TrailMates a pass earns (sections 16 and 17). */
+/** The flags and TrailMates a pass earns (sections 16 and 17; 59, section 13). */
 export type ShopUnlockId =
   | 'goldenFlag'
   | 'diamondFlag'
   | 'blackDiamondFlag'
+  | 'doubleBlackDiamondFlag'
+  | 'nightmareConquerorFlag'
   | 'prismaticFlag'
   | 'prismaticDevice'
   | 'goldenDevice'
@@ -50,6 +57,34 @@ export function cardOfUnlock(id: string): { foil: CardFoil; hikerId: string } | 
   return m ? { foil: m[1] as CardFoil, hikerId: m[2]! } : null;
 }
 
+/**
+ * How far a hike with a hiker went toward their Nightmare card (59, section
+ * 12): reaching The Embers, The Blaze, or the summit. Later is better.
+ */
+export type NightmareStep = 'embers' | 'blaze' | 'summit';
+export const NIGHTMARE_STEPS: readonly NightmareStep[] = ['embers', 'blaze', 'summit'];
+
+export const isNightmareStep = (v: unknown): v is NightmareStep =>
+  typeof v === 'string' && (NIGHTMARE_STEPS as readonly string[]).includes(v);
+
+/** The better (later) of two steps. */
+export const betterStep = (
+  a: NightmareStep | null | undefined,
+  b: NightmareStep | null | undefined,
+): NightmareStep | null =>
+  !a ? (b ?? null) : !b ? a : NIGHTMARE_STEPS.indexOf(a) >= NIGHTMARE_STEPS.indexOf(b) ? a : b;
+
+/** Black Diamond's areas (`content/areas.ts`): The Ashes 0, The Embers 1, The Blaze 2. */
+export const EMBERS = 1;
+export const BLAZE = 2;
+
+/**
+ * An older Black Diamond record's area, from its rows climbed (59, section
+ * 12): The Embers from `BALANCE.unlocks.areaRows[0]`, The Blaze from `[1]`.
+ */
+export const areaFromRows = (climbed: number): number =>
+  BALANCE.unlocks.areaRows.filter((row) => climbed >= row).length;
+
 /** A finished hike as unlocks read it (from Past Hikes). */
 export interface UnlockHike {
   level: DifficultyId;
@@ -64,6 +99,20 @@ export interface UnlockHike {
   minigameFails?: number | undefined;
   /** Black Diamond's rows climbed. */
   climbed?: number | undefined;
+  /**
+   * Black Diamond's highest area reached, 0 to 2 (59, section 12): from
+   * `PastHike.area`, or for an older record, from `climbed`.
+   */
+  area?: number | undefined;
+  /**
+   * Each hiker's own area by roster id (`PastHiker.area`): for one who left,
+   * the area when they left. Missing: the hike's.
+   */
+  areas?: Readonly<Record<string, number>> | undefined;
+  /** Who left before the end, by roster id: they don't share the summit. */
+  left?: readonly string[] | undefined;
+  /** When it ended (ISO): a Nightmare card given at a summit is dated by it. */
+  ended?: string | undefined;
 }
 
 /** A count and its goal: the shop's progress (`TIER V WINS 12 OF 20`). */
@@ -87,10 +136,11 @@ export interface UnlockRecord {
 
 /**
  * What earned it, for the notice ("You earned it: a P on Medium"): the
- * level that did, where a level did.
+ * level that did, where a level did, and a Nightmare card's step.
  */
 export interface Earned {
   level?: DifficultyId;
+  step?: NightmareStep;
 }
 
 const LEVELS: readonly DifficultyId[] = ['easy', 'medium', 'hard', 'blackDiamond'];
@@ -117,9 +167,45 @@ const pOn = (r: UnlockRecord, min: DifficultyId, hikerId?: string): Earned | nul
     ),
   );
 
-/** A Black Diamond summit (with this hiker in the party). */
-const blackDiamondSummit = (h: UnlockHike, hikerId?: string): boolean =>
-  !h.custom && h.summit && h.level === 'blackDiamond' && (!hikerId || h.party.includes(hikerId));
+/** A Black Diamond hike that counts (not Custom). */
+const blackDiamond = (h: UnlockHike): boolean => !h.custom && h.level === 'blackDiamond';
+
+/** A Black Diamond summit. */
+const blackDiamondSummit = (h: UnlockHike): boolean => blackDiamond(h) && h.summit;
+
+/** The hike's highest area: kept, or worked out from rows climbed (59, section 12). */
+const areaOf = (h: UnlockHike): number =>
+  h.summit ? BLAZE : (h.area ?? areaFromRows(h.climbed ?? 0));
+
+/** A Black Diamond hike that reached this area (59, section 13); a summit reached them all. */
+const reachedArea = (h: UnlockHike, area: number): boolean => blackDiamond(h) && areaOf(h) >= area;
+
+/**
+ * The step a hike earned toward a hiker's Nightmare card (59, section 12):
+ * the summit with them still in the party, else the area they reached with
+ * it (one who left: where they left). Null for none.
+ */
+export function nightmareStepOn(h: UnlockHike, hikerId: string): NightmareStep | null {
+  if (!blackDiamond(h) || !h.party.includes(hikerId)) return null;
+  const left = !!h.left?.includes(hikerId);
+  if (h.summit && !left) return 'summit';
+  const area = Math.min(areaOf(h), h.areas?.[hikerId] ?? areaOf(h));
+  return area >= BLAZE ? 'blaze' : area >= EMBERS ? 'embers' : null;
+}
+
+/** The best step any of these hikes earned toward a hiker's Nightmare card; null for none. */
+export const nightmareStepOf = (r: UnlockRecord, hikerId: string): NightmareStep | null =>
+  r.hikes.reduce<NightmareStep | null>(
+    (best, h) => betterStep(best, nightmareStepOn(h, hikerId)),
+    null,
+  );
+
+/** The first summit that gave a hiker their Nightmare card: when it ended (ISO), if it says. */
+export const nightmareGivenOn = (r: UnlockRecord, hikerId: string): string | undefined =>
+  r.hikes
+    .filter((h) => nightmareStepOn(h, hikerId) === 'summit' && h.ended)
+    .map((h) => h.ended!)
+    .sort()[0];
 
 const done = (p: Progress): boolean => p.of > 0 && p.n >= p.of;
 
@@ -142,8 +228,17 @@ export const SHOP_UNLOCKS: readonly ShopUnlock[] = [
     earned: (r) => pOn(r, 'hard'),
   },
   {
+    // From a hike reaching The Embers (59, section 13), not the summit.
     id: 'blackDiamondFlag',
-    earned: (r) => (r.hikes.some((h) => blackDiamondSummit(h)) ? { level: 'blackDiamond' } : null),
+    earned: (r) => (r.hikes.some((h) => reachedArea(h, EMBERS)) ? { level: 'blackDiamond' } : null),
+  },
+  {
+    id: 'doubleBlackDiamondFlag',
+    earned: (r) => (r.hikes.some((h) => reachedArea(h, BLAZE)) ? { level: 'blackDiamond' } : null),
+  },
+  {
+    id: 'nightmareConquerorFlag',
+    earned: (r) => (r.hikes.some(blackDiamondSummit) ? { level: 'blackDiamond' } : null),
   },
   {
     // Every hiker who isn't WIP, at the time.
@@ -196,21 +291,6 @@ const partiesOf = (hikes: readonly UnlockHike[]): string[] => [
   ...new Set(hikes.flatMap((h) => h.party)),
 ];
 
-/** The Nightmare card's fallback (14): this many rows of Black Diamond with them, when it's set. */
-const climbedWith = (r: UnlockRecord, hikerId: string): boolean => {
-  const rows = BALANCE.unlocks.nightmareCard.rows;
-  return (
-    rows !== null &&
-    r.hikes.some(
-      (h) =>
-        !h.custom &&
-        h.level === 'blackDiamond' &&
-        (h.climbed ?? 0) >= rows &&
-        h.party.includes(hikerId),
-    )
-  );
-};
-
 /** A hiker's three cards (section 14). */
 export const CARD_UNLOCKS: readonly CardUnlock[] = [
   {
@@ -230,13 +310,13 @@ export const CARD_UNLOCKS: readonly CardUnlock[] = [
     candidates: (r) => Object.keys(r.repeats),
   },
   {
-    // Summiting Black Diamond with them in the party (or the rows fallback).
+    // Reaching The Embers with them in the party; The Blaze and the summit lower the price (59, 12).
     foil: 'nightmare',
-    earned: (r, id) =>
-      r.hikes.some((h) => blackDiamondSummit(h, id)) || climbedWith(r, id)
-        ? { level: 'blackDiamond' }
-        : null,
-    candidates: (r) => partiesOf(r.hikes.filter((h) => !h.custom && h.level === 'blackDiamond')),
+    earned: (r, id) => {
+      const step = nightmareStepOf(r, id);
+      return step ? { level: 'blackDiamond', step } : null;
+    },
+    candidates: (r) => partiesOf(r.hikes.filter(blackDiamond)),
   },
 ];
 

@@ -6,9 +6,12 @@
  * tears, `passStore.collectRepeat` as each repeat turns, `passStore.keepHikers`
  * on TAKE or COLLECT).
  *
- * Repeats pay as they turn (56-custom-black-diamond-and-shop.md, section 23):
- * the card shows `COLLECTED · REPEAT n OF 3` and what it paid, which flies to
- * the wallet. Choosing is only among the new hikers; with none, `COLLECT`.
+ * Repeats pay a little as they turn (56-custom-black-diamond-and-shop.md,
+ * section 23; 59-injuries-slots-and-black-diamond.md, section 11): the card
+ * shows `REPEAT n OF 3 · +5` and, under it, `CASH IN: 20`; what it paid flies
+ * to the wallet. Choosing is a new hiker or a repeat to cash in (`CASH IN ▶`);
+ * a pack of only repeats cashes one in. The Mini Pack cashes in both as they
+ * turn (`CASHED IN`).
  */
 import {
   useEffect,
@@ -21,10 +24,11 @@ import {
 import { sfx } from '../../../audio/engine';
 import { BALANCE } from '../../../config/balance';
 import { PACKS, RARITY_COLORS, type PackId } from '../../../content/packs';
-import { drawnCards, type KeptPack, type PackCard } from '../../../store/packOpening';
+import { drawnCards, type KeptPack, type PackCard, type Reward } from '../../../store/packOpening';
 import { passStore } from '../../app/gameStore';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { CARD_W, HikerCard } from '../../hikers/HikerCard';
+import { useTooltip } from '../../layout/Tooltip';
 import { Cap } from '../../parchment/Cap';
 import { Key } from '../../parchment/Key';
 import { PackFront } from '../packs/PackArt';
@@ -33,7 +37,10 @@ import { CardBack } from './CardBack';
 import {
   BACK_TO_PACKS,
   BACK_TO_SHOP,
-  COLLECTED,
+  CASH_IN,
+  CASH_IN_LINE,
+  CASH_IN_TIP,
+  CASHED_IN,
   completeLine,
   FOOT,
   hikerName,
@@ -151,26 +158,27 @@ export function PackRip({
     const id = ids.current[i];
     const out = id ? passStore.collectRepeat(passId, index, id) : null;
     if (!out) return;
-    const r = out.card.reward ?? {};
+    setDrawn((d) =>
+      d ? { ...d, cards: d.cards.map((c, k) => (k === i ? { ...out.card, paid: true } : c)) } : d,
+    );
+    payOut(i, out.card.reward ?? {}, reduced ? 0 : O.turnSec);
+  };
+
+  /** A reward held back from the wallet, then flown there from card `i` after `sec`. */
+  const payOut = (i: number, r: Reward, sec: number) => {
     const paid = { gold: r.gold ?? 0, prism: r.prism ?? 0, keys: r.keys ?? 0 };
     const s = live.current.shop;
     s.hold('gold-caps', paid.gold);
     s.hold('prism-caps', paid.prism);
     s.hold('gold-keys', paid.keys);
-    setDrawn((d) =>
-      d ? { ...d, cards: d.cards.map((c, k) => (k === i ? { ...out.card, paid: true } : c)) } : d,
-    );
-    later(
-      () => {
-        const from = cardEls.current[i]?.box ?? room.current;
-        if (reduced) sfx('res.caps');
-        if (!from) return;
-        live.current.shop.fly('gold-caps', paid.gold, from);
-        live.current.shop.fly('prism-caps', paid.prism, from);
-        live.current.shop.fly('gold-keys', paid.keys, from);
-      },
-      reduced ? 0 : O.turnSec,
-    );
+    later(() => {
+      const from = cardEls.current[i]?.box ?? room.current;
+      if (reduced) sfx('res.caps');
+      if (!from) return;
+      live.current.shop.fly('gold-caps', paid.gold, from);
+      live.current.shop.fly('prism-caps', paid.prism, from);
+      live.current.shop.fly('gold-keys', paid.keys, from);
+    }, sec);
   };
 
   // What the scene asks of React, always the latest.
@@ -213,7 +221,7 @@ export function PackRip({
             return null;
           }
           // Repeats paid before the pack was closed come back turned and paid.
-          const cards = drawnCards(r.pass, r.draw);
+          const cards = drawnCards(r.pass, r.draw, !!PACKS[r.draw.pack ?? pack].keepAll);
           ids.current = r.draw.cards;
           setDrawn({
             pack: r.draw.pack ?? pack,
@@ -247,8 +255,15 @@ export function PackRip({
   }, []);
 
   const mini = !!drawn && !!PACKS[drawn.pack].keepAll;
-  /** The new hikers' places: only they can be chosen (56, section 23.1). */
+  /** The new hikers' places (56, section 23.1). */
   const fresh = drawn ? drawn.cards.flatMap((c, i) => (c.have ? [] : [i])) : [];
+  /**
+   * The repeats that can be cashed in instead (59, section 11): turned here
+   * and not cashed in yet. Never in the Mini Pack: it cashes in both as they turn.
+   */
+  const cashable =
+    drawn && !mini ? drawn.cards.flatMap((c, i) => (c.have && c.step && !c.cashed ? [i] : [])) : [];
+  const choosable = mini ? [] : [...fresh, ...cashable];
   // The Mini Pack has no choosing: both are kept once turned (with no new one, nothing is).
   const picked =
     mini && drawn && fresh.length && (phase === 'choose' || phase === 'take')
@@ -257,16 +272,19 @@ export function PackRip({
 
   const onCard = (i: number) => {
     if (phase === 'turn') scene.current?.flip(i);
-    else if (phase === 'choose' && !mini && fresh.includes(i)) {
+    else if (phase === 'choose' && choosable.includes(i)) {
       setChosen([i]);
       sfx('ui.click');
     }
   };
 
-  /** TAKE (the chosen new hiker; the Mini Pack's both), or COLLECT / DONE with no new one. */
+  /**
+   * TAKE (the chosen new hiker; the Mini Pack's both), CASH IN (the chosen
+   * repeat), or COLLECT / DONE with nothing to choose.
+   */
   const takeIt = () => {
     if (!drawn || phase !== 'choose') return;
-    const none = fresh.length === 0;
+    const none = choosable.length === 0 && !(mini && fresh.length);
     if (!none && !picked.length) return;
     // Every repeat has paid as it turned; one that somehow hasn't pays now.
     drawn.cards.forEach((c, i) => {
@@ -275,13 +293,22 @@ export function PackRip({
     const out = passStore.keepHikers(
       passId,
       index,
-      picked.filter((i) => fresh.includes(i)).map((i) => drawn.cards[i]!.id),
+      picked.filter((i) => mini || choosable.includes(i)).map((i) => drawn.cards[i]!.id),
     );
     if (!out) {
       onClose();
       return;
     }
     setKept(out);
+    // A repeat cashed in: the rest of its full pay flies from it, and it shows CASHED IN.
+    const cashedAt = out.cashed ? drawn.cards.findIndex((c) => c.id === out.cashed!.card.id) : -1;
+    if (out.cashed && cashedAt >= 0) {
+      const card = out.cashed.card;
+      setDrawn((d) =>
+        d ? { ...d, cards: d.cards.map((c, k) => (k === cashedAt ? card : c)) } : d,
+      );
+      payOut(cashedAt, out.cashed.paid, reduced ? 0 : 0.7);
+    }
     scene.current?.take(none ? [] : picked);
     later(
       () => {
@@ -311,9 +338,12 @@ export function PackRip({
           phase,
           mini,
           fresh: fresh.length,
+          cashable: cashable.length,
           chosen: chosenCard ? hikerName(chosenCard.id) : null,
+          chosenRepeat: !!chosenCard?.have,
         })
       : null;
+  const cashing = !!chosenCard?.have && !mini;
   const title = ripping ? PACKS[pack].name : refund !== null ? SOLD_OUT : (words?.title ?? '');
   const sub = ripping ? RIP_LINE : refund !== null ? SOLD_OUT_LINE : (words?.sub ?? '');
   const type = drawn ? typeBanner(drawn.pack, drawn.type) : null;
@@ -334,6 +364,7 @@ export function PackRip({
       className={styles.room}
       data-pack-opening={pack}
       data-phase={phase}
+      data-picked={(choosing && !mini && chosen.length > 0) || undefined}
       data-still={reduced || undefined}
     >
       <div ref={dim} className={styles.dim} />
@@ -398,11 +429,13 @@ export function PackRip({
               role="button"
               tabIndex={turning || choosing ? 0 : -1}
               aria-label={`${RARITY_TAGS[c.rarity]} card`}
-              aria-disabled={(choosing && !mini && c.have) || undefined}
+              aria-disabled={(choosing && !mini && !choosable.includes(i)) || undefined}
               data-hiker-card={c.id}
               data-rarity={c.rarity}
               data-repeat={c.have || undefined}
+              data-choosable={(!mini && choosable.includes(i)) || undefined}
               data-paid={c.paid || undefined}
+              data-cashed={c.cashed || undefined}
               data-last={c.last || undefined}
               data-chosen={picked.includes(i) || undefined}
               data-kept={keptThis || undefined}
@@ -486,7 +519,8 @@ export function PackRip({
               {REVEAL_ALL}
             </Btn>
           )}
-          {choosing && words?.button && (
+          {choosing && words?.button && cashing && <CashInBtn onClick={takeIt} />}
+          {choosing && words?.button && !cashing && (
             <Btn onClick={takeIt} data={fresh.length ? 'take' : 'collect'}>
               {words.button}
             </Btn>
@@ -532,25 +566,73 @@ function Btn({
   );
 }
 
-/** What a repeat pays, as icons and numbers. */
-export function RewardLine({ card }: { card: PackCard }) {
-  const r = card.reward;
+/**
+ * CASH IN ▶ (59, section 11), with its tooltip on hover or a long-press. The
+ * tap that ends a long-press doesn't cash in.
+ */
+function CashInBtn({ onClick }: { onClick(): void }) {
+  const t = useTooltip(CASH_IN_TIP, { className: styles.tip });
+  const timer = useRef<number | undefined>(undefined);
+  const long = useRef(false);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const stop = () => window.clearTimeout(timer.current);
+  return (
+    <>
+      <button
+        type="button"
+        className={styles.btn}
+        data-opening-button="cash-in"
+        {...(t.inline ? { title: CASH_IN_TIP } : t.anchor)}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          stop();
+          long.current = false;
+          if (e.pointerType === 'mouse') return;
+          timer.current = window.setTimeout(() => {
+            long.current = true;
+          }, BALANCE.ui.longPressMs);
+        }}
+        onPointerUp={stop}
+        onPointerCancel={stop}
+        onClick={() => {
+          const wasLong = long.current;
+          long.current = false;
+          if (!wasLong) onClick();
+        }}
+      >
+        {CASH_IN}
+      </button>
+      {t.tip}
+    </>
+  );
+}
+
+/** What a repeat pays, as icons and numbers: `+20`, or with `plus` off `20` (`CASH IN: 20`). */
+export function RewardLine({ reward, plus = true }: { reward: Reward | null; plus?: boolean }) {
+  const r = reward;
   if (!r) return null;
+  const sign = plus ? '+' : '';
   return (
     <b className={styles.reward}>
       {r.gold ? (
         <span>
-          <Cap kind="gold" size={26} />+{r.gold}
+          <Cap kind="gold" size={26} />
+          {sign}
+          {r.gold}
         </span>
       ) : null}
       {r.keys ? (
         <span>
-          <Key kind="gold" size={26} />+{r.keys}
+          <Key kind="gold" size={26} />
+          {sign}
+          {r.keys}
         </span>
       ) : null}
       {r.prism ? (
         <span>
-          <Cap kind="prism" size={26} />+{r.prism}
+          <Cap kind="prism" size={26} />
+          {sign}
+          {r.prism}
         </span>
       ) : null}
     </b>
@@ -558,15 +640,23 @@ export function RewardLine({ card }: { card: PackCard }) {
 }
 
 /**
- * A repeat, turned over: darkened, its pip filled, `COLLECTED · REPEAT n OF 3`
- * and what it paid (56, section 23.1). A last repeat keeps its gold edge and
- * `LAST REPEAT`, and says the hiker is complete.
+ * A repeat, turned over (56, section 23.1; 59, section 11): darkened, its pip
+ * filled, `REPEAT n OF 3 · +5` (its turn pay) and under it `CASH IN: 20` (its
+ * full pay); cashed in (the Mini Pack's, or the one chosen), `REPEAT n OF 3 ·
+ * CASHED IN +20`. A last repeat keeps its gold edge and `LAST REPEAT`, and
+ * says the hiker is complete.
  */
 export function RepeatFace({ card }: { card: PackCard }) {
   const name = hikerName(card.id);
   const paid = !!card.paid;
+  const cashed = !!card.cashed;
   return (
-    <div className={styles.rep} data-last={card.last || undefined} data-paid={paid || undefined}>
+    <div
+      className={styles.rep}
+      data-last={card.last || undefined}
+      data-paid={paid || undefined}
+      data-cashed={cashed || undefined}
+    >
       <span>{youHave(name)}</span>
       <span className={styles.pips}>
         {[1, 2, 3].map((k) => (
@@ -579,18 +669,25 @@ export function RepeatFace({ card }: { card: PackCard }) {
         ))}
       </span>
       {card.step > 0 && card.last && <span className={styles.repStep}>{LAST_REPEAT}</span>}
-      {card.step > 0 &&
-        (paid ? (
-          // `COLLECTED · REPEAT n OF 3` on two set lines: on one it wrapped and left "3" alone.
-          <span className={styles.repStep} data-collected="">
-            <span className={styles.repLine}>{COLLECTED}</span>
-            <span className={styles.sep}> · </span>
-            <span className={styles.repLine}>{repeatOf(card.step)}</span>
-          </span>
-        ) : (
-          <span className={styles.repStep}>{repeatOf(card.step)}</span>
-        ))}
-      <RewardLine card={card} />
+      {card.step > 0 && (
+        // On set lines, each kept whole (one line is wider than a card); the dots are read aloud.
+        <span className={styles.repStep} data-collected="">
+          <span className={styles.repLine}>{repeatOf(card.step)}</span>
+          {cashed && (
+            <>
+              <span className={styles.sep}> · </span>
+              <span className={styles.repLine}>{CASHED_IN}</span>
+            </>
+          )}
+        </span>
+      )}
+      {card.step > 0 && <span className={styles.sep}>{cashed ? ' ' : ' · '}</span>}
+      <RewardLine reward={card.reward} />
+      {paid && !cashed && card.cashIn && (
+        <span className={styles.cashIn} data-cash-in="">
+          {CASH_IN_LINE} <RewardLine reward={card.cashIn} plus={false} />
+        </span>
+      )}
       {card.last && paid && <span className={styles.completeCard}>{completeLine(name)}</span>}
     </div>
   );

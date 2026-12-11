@@ -34,7 +34,7 @@ import { SHOP_FRAGMENT_SOURCE, SHOP_UNIFORMS, shopShader } from './shopShader';
 import { PriceButton } from './ShopButtons';
 import { ShopContext } from './shopContext';
 import { shopApiFor } from './test/shopApi';
-import { buyQuestion, COSMETIC_CATEGORIES, needMore, SHOP_TABS } from './shopWords';
+import { buyQuestion, COSMETIC_CATEGORIES, SHOP_TABS } from './shopWords';
 import { TradingPost } from './TradingPost';
 import { yourHikers } from './yourHikers';
 
@@ -209,7 +209,7 @@ describe('55 §10.4: buying', () => {
     );
   });
 
-  it('a two-price thing asks with both, each greyed with NEED n MORE when short', () => {
+  it('a two-price thing asks with both, the short one greyed with its price (59 §10)', () => {
     const html = renderToStaticMarkup(
       createElement(BuyConfirm, {
         purchase: { thing: 'a Booster Box', price: { gold: 80, prism: 6 } },
@@ -220,8 +220,8 @@ describe('55 §10.4: buying', () => {
     );
     expect(html).toContain('Buy a Booster Box?');
     expect(html).toContain('BUY WITH 80 GOLDEN CAPS');
-    expect(html).toContain(needMore(4));
-    expect(html).toContain('NEED 4 MORE');
+    expect(html).toContain('BUY WITH 6 PRISMATIC CAPS');
+    expect(html).not.toContain('NEED');
     expect(html.match(/disabled=""/g)).toHaveLength(1);
     expect(html).toMatch(/>CANCEL<\/button>/);
   });
@@ -311,7 +311,7 @@ describe('the panes and their looks', () => {
     expect(html).toContain('data-category="hats"');
   });
 
-  it('a price shows its cap and number, or greys with NEED n MORE', () => {
+  it('a price shows its cap and number, greyed when short, never NEED (59 §10)', () => {
     const pass = newPass({ caps: { gold: 50, prism: 2 } });
     const tag = (price: Price) =>
       renderToStaticMarkup(
@@ -324,8 +324,21 @@ describe('the panes and their looks', () => {
     expect(tag({ gold: 40 })).toMatch(/<svg[^]*<\/svg>40<\/span>/);
     expect(tag({ gold: 40 })).not.toContain('disabled');
     expect(tag({ prism: 5 })).toContain('data-prism="true"');
-    expect(tag({ prism: 5 })).toContain('NEED 3 MORE');
+    expect(tag({ prism: 5 })).toMatch(/<svg[^]*<\/svg>5<\/span>/);
+    expect(tag({ prism: 5 })).not.toContain('NEED');
     expect(tag({ prism: 5 })).toContain('disabled');
+    expect(tag({ prism: 5 })).toContain('data-short=""');
+    // A short one-price confirm still says only the price.
+    const short = renderToStaticMarkup(
+      createElement(BuyConfirm, {
+        purchase: { thing: 'a Lucky Pack', price: { gold: 45 } },
+        caps: { gold: 10, prism: 0 },
+        onBuy: noop,
+        onCancel: noop,
+      }),
+    );
+    expect(short).toMatch(/<svg[^]*<\/svg>45<\/button>/);
+    expect(short).not.toContain('NEED');
   });
 
   it('owning a look, and a card’s art: owned once, dated, and shown only when owned', () => {

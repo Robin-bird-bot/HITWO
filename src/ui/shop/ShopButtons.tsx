@@ -3,8 +3,9 @@
  * section 10.4; shop-hats.png, shop-flags.png, shop-art.png):
  *
  * - **PriceButton:** the price with its cap, gold for golden caps and the
- *   pastel rainbow for prismatic. Without enough it greys and says
- *   `NEED {n} MORE`. Clicking it asks to buy (the confirm).
+ *   pastel rainbow for prismatic. Without enough it greys and can't be
+ *   pressed, still showing only the price (59 §10). Clicking it asks to buy
+ *   (the confirm).
  * - **StateButton:** `OWNED`, `EQUIP`, `EQUIPPED`, `SHOWING`,
  *   `OWNED · SHOW THIS`: cream with teal letters, or teal when it's on.
  */
@@ -13,7 +14,6 @@ import { costsOf, shortBy, type Price } from '../../store/shop';
 import { Cap } from '../parchment/Cap';
 import styles from './ShopButtons.module.css';
 import { useShop } from './shopContext';
-import { needMore } from './shopWords';
 
 export function PriceButton({
   price,
@@ -40,14 +40,12 @@ export function PriceButton({
       aria-label={label}
       onClick={onBuy}
     >
-      {can
-        ? costs.map((c) => (
-            <span key={c.kind} className={styles.cost}>
-              <Cap kind={c.kind} size={26} />
-              {c.n}
-            </span>
-          ))
-        : needMore(short[0] ?? 0)}
+      {costs.map((c) => (
+        <span key={c.kind} className={styles.cost}>
+          <Cap kind={c.kind} size={26} />
+          {c.n}
+        </span>
+      ))}
     </button>
   );
 }

@@ -12,13 +12,18 @@
  *   ones, preferring types with a hiker the pass doesn't have.
  * - **Bundles** (13.1): 2 or 3 of the four Random packs, each picked with an
  *   equal chance among those not sold out, when the bundle is first opened.
- * - **Repeats pay as they turn** (56-custom-black-diamond-and-shop.md,
- *   section 23): turning a repeat over counts it (1 to 3 of 3) and pays its
- *   step's reward at once (`collectRepeat`), saved on the draw (`counted`)
- *   so it never pays twice.
+ * - **Repeats pay a little as they turn** (59-injuries-slots-and-black-
+ *   diamond.md, section 11): turning a repeat over counts it (1 to 3 of 3,
+ *   toward the Prismatic card) and pays its turn pay at once
+ *   (`collectRepeat`), saved on the draw (`counted`) so it never pays twice.
+ * - **Collect or cash in** (59, section 11): a repeat can be chosen instead
+ *   of a new hiker. Cashing it in pays the rest of its full reward, so the two
+ *   come to the full reward (Claude's call); it was counted as it turned, so
+ *   it isn't counted again. A pack of only repeats cashes one in.
+ * - **The Mini Pack** keeps both its cards, so it cashes in both: each repeat
+ *   pays its full reward as it turns (`cashed`), with no choosing.
  * - **Keeping** (13.4): the chosen new hiker is unlocked (the Mini Pack:
- *   every new one); a pack of repeats only is collected. Repeats can't be
- *   chosen, and keeping doesn't pay them.
+ *   every new one), or the chosen repeat is cashed in.
  * - **Nothing is lost** (14): a ripped pack keeps its cards on the pass until
  *   a hiker is chosen, so closing it never draws again.
  */
@@ -36,7 +41,7 @@ export type Rand = () => number;
 /** Each rarity's chance, in % (any total). */
 export type Odds = Readonly<Record<Rarity, number>>;
 
-/** What a repeat pays as it turns: golden caps, golden keys, prismatic caps (13.4). */
+/** What a repeat pays: golden caps, golden keys, prismatic caps (13.4). */
 export interface Reward {
   gold?: number;
   keys?: number;
@@ -171,19 +176,53 @@ export interface PackCard {
   counted: number;
   /** The repeat turning it counts (1 to 3); 0 for a new hiker, or one already complete. */
   step: number;
-  /** What turning it pays. */
+  /**
+   * What turning it pays: its turn pay, or in a Mini Pack its full reward
+   * (it's cashed in as it turns; 59, section 11).
+   */
   reward: Reward | null;
+  /** Its full reward: what cashing it in comes to, its turn pay counted (`CASH IN: 20`). */
+  cashIn: Reward | null;
   /** Its last repeat: then the hiker leaves the packs. */
   last: boolean;
   /** Already counted and paid in this pack (turned before it was closed). */
   paid?: true;
+  /** Cashed in: a Mini Pack's as it turned, or the repeat chosen. */
+  cashed?: true;
 }
 
-/** A repeat's reward for its step (1 to 3), by rarity (13.4). */
+/** A repeat's full reward for its step (1 to 3), by rarity (13.4; 59, section 11). */
 export const rewardFor = (rarity: Rarity, step: number): Reward =>
   BALANCE.packs.rewards[rarity][step - 1] ?? {};
 
-export function cardOf(pass: PassLike, id: string): PackCard {
+/** What a repeat pays as it turns, for its step (1 to 3), by rarity (59, section 11). */
+export const turnPayFor = (rarity: Rarity, step: number): Reward => {
+  const gold = BALANCE.packs.turnPay[rarity][step - 1] ?? 0;
+  return gold > 0 ? { gold } : {};
+};
+
+/**
+ * What cashing a repeat in pays on top of its turn pay (59, section 11): the
+ * rest of its full reward. Its keys and prismatic caps come whole; its
+ * golden caps less what turning paid, never below none (Claude's call: a full
+ * reward with fewer golden caps than the turn pay keeps the turn pay).
+ */
+export function cashInRest(rarity: Rarity, step: number): Reward {
+  const full = rewardFor(rarity, step);
+  const gold = Math.max(0, (full.gold ?? 0) - (turnPayFor(rarity, step).gold ?? 0));
+  return {
+    ...(gold ? { gold } : {}),
+    ...(full.keys ? { keys: full.keys } : {}),
+    ...(full.prism ? { prism: full.prism } : {}),
+  };
+}
+
+/** A pack that keeps every card (the Mini Pack): its repeats are cashed in as they turn. */
+const keepsAll = (draw: SavedDraw, u: UnopenedPack): boolean =>
+  !!PACKS[draw.pack ?? u.pack].keepAll;
+
+/** A card as the pass sees it now; `mini`: in a pack that keeps every card. */
+export function cardOf(pass: PassLike, id: string, mini = false): PackCard {
   const have = hasHiker(pass, id);
   const counted = pass.repeats[id] ?? 0;
   const max = BALANCE.packs.repeats;
@@ -195,33 +234,47 @@ export function cardOf(pass: PassLike, id: string): PackCard {
     have,
     counted,
     step,
-    reward: step ? rewardFor(rarity, step) : null,
+    reward: step ? (mini ? rewardFor(rarity, step) : turnPayFor(rarity, step)) : null,
+    cashIn: step ? rewardFor(rarity, step) : null,
     last: step === max,
   };
 }
 
 /**
  * A ripped pack's cards as they were drawn: a repeat already paid in it
- * (`counted`) shows the step it paid, not the next one (56, section 23.2).
+ * (`counted`) shows the step it paid, not the next one (56, section 23.2),
+ * and whether it was cashed in (`cashed`, 59 section 11). `mini`: a pack
+ * that keeps every card.
  */
-export function drawnCards(pass: PassLike, draw: SavedDraw): PackCard[] {
+export function drawnCards(pass: PassLike, draw: SavedDraw, mini = false): PackCard[] {
   return draw.cards.map((id) => {
     // The step it paid here (a pack from before kept none: the hiker's count now).
     const step = draw.paidSteps?.[id] ?? pass.repeats[id] ?? 0;
-    if (!draw.counted?.includes(id) || step < 1) return cardOf(pass, id);
+    if (!draw.counted?.includes(id) || step < 1) return cardOf(pass, id, mini);
     const rarity = rarityOf(id);
+    const cashed = !!draw.cashed?.includes(id);
     return {
       id,
       rarity,
       have: true,
       counted: step - 1,
       step,
-      reward: rewardFor(rarity, step),
+      reward: cashed ? rewardFor(rarity, step) : turnPayFor(rarity, step),
+      cashIn: rewardFor(rarity, step),
       last: step === BALANCE.packs.repeats,
       paid: true,
+      ...(cashed ? { cashed: true as const } : {}),
     };
   });
 }
+
+/** A repeat in this draw that can still be cashed in: counted as it turned here, not cashed in. */
+export const canCashIn = (draw: SavedDraw, id: string): boolean =>
+  !!draw.counted?.includes(id) && !draw.cashed?.includes(id) && (draw.paidSteps?.[id] ?? 0) >= 1;
+
+/** The repeats in a draw that can be cashed in (59, section 11). */
+export const cashableCards = (draw: SavedDraw): string[] =>
+  draw.cards.filter((id) => canCashIn(draw, id));
 
 /** The rarest of these (the build's length and the rays' last color, 14.1). */
 export const bestRarity = (rarities: readonly Rarity[]): Rarity =>
@@ -298,31 +351,39 @@ export interface Collected {
   card: PackCard;
 }
 
+/** The pass paid a reward: caps like a hike's, keys to the pass. */
+function payReward(pass: TrailPass, r: Reward): TrailPass {
+  let p = earnCaps(pass, { gold: r.gold ?? 0, prism: r.prism ?? 0 }, 'repeat');
+  if (r.keys) p = { ...p, keys: { ...p.keys, gold: p.keys.gold + r.keys } };
+  return p;
+}
+
 /**
- * A repeat turned over in the ripped pack at `index` (56, section 23):
- * counts it and pays its step's reward at once, and saves it on the draw's
- * `counted`. Null when it isn't a repeat with a step to pay, or it was paid
- * already (turned before the pack was closed).
+ * A repeat turned over in the ripped pack at `index` (56, section 23; 59,
+ * section 11): counts it and pays its turn pay at once (a Mini Pack's: its
+ * full reward, cashed in), and saves it on the draw's `counted`. Null when
+ * it isn't a repeat with a step to pay, or it was paid already (turned
+ * before the pack was closed).
  */
 export function collectRepeat(pass: TrailPass, index: number, id: string): Collected | null {
   const u = pass.unopened[index];
   const draw = u?.draw;
   if (!u || !draw || !draw.cards.includes(id) || draw.counted?.includes(id)) return null;
-  const card = cardOf(pass, id);
+  const mini = keepsAll(draw, u);
+  const card = cardOf(pass, id, mini);
   if (!card.have || !card.step) return null;
-  const r = card.reward ?? {};
   let p: TrailPass = { ...pass, repeats: { ...pass.repeats, [id]: card.step } };
-  p = earnCaps(p, { gold: r.gold ?? 0, prism: r.prism ?? 0 }, 'repeat');
-  if (r.keys) p = { ...p, keys: { ...p.keys, gold: p.keys.gold + r.keys } };
+  p = payReward(p, card.reward ?? {});
   p = withEntry(p, index, {
     ...u,
     draw: {
       ...draw,
       counted: [...(draw.counted ?? []), id],
       paidSteps: { ...draw.paidSteps, [id]: card.step },
+      ...(mini ? { cashed: [...(draw.cashed ?? []), id] } : {}),
     },
   });
-  return { pass: p, card };
+  return { pass: p, card: mini ? { ...card, cashed: true } : card };
 }
 
 /** The new hikers in a draw: the ones that can be chosen (56, section 23.1). */
@@ -333,17 +394,26 @@ export interface KeptPack {
   pass: TrailPass;
   /** The chosen new cards, as they were before keeping them. */
   kept: PackCard[];
+  /**
+   * The repeat cashed in instead of a new hiker (59, section 11): its card
+   * (`cashed`), and what cashing it in paid now (the rest of its full reward).
+   */
+  cashed: { card: PackCard; paid: Reward } | null;
   /** A bundle's entry after this (still shown, even once it has left the tray). */
   bundle: UnopenedPack | null;
 }
 
 /**
- * Keeps the chosen new hiker (the Mini Pack: every new one) from the ripped
- * pack at `index`: they're unlocked, and the pack leaves the tray (a
- * bundle's, once its last pack is opened). Repeats can't be chosen, and
- * keeping doesn't pay them: they paid as they turned (56, section 23). A
- * pack of repeats only is just collected. Null when a new hiker could be
- * chosen and none that was drawn is.
+ * Keeps what was chosen from the ripped pack at `index`, and the pack leaves
+ * the tray (a bundle's, once its last pack is opened):
+ *
+ * - **A new hiker** is unlocked (the Mini Pack: every new one).
+ * - **A repeat** is cashed in (59, section 11): it pays the rest of its full
+ *   reward. It counted as it turned, so it isn't counted again.
+ *
+ * Every repeat paid as it turned (56, section 23). Null when something could
+ * be chosen and nothing drawn is. A pack with nothing to choose (a Mini Pack
+ * of two repeats, or repeats paid in full before cashing in) is collected.
  */
 export function keepHikers(
   pass: TrailPass,
@@ -354,9 +424,15 @@ export function keepHikers(
   const draw = u?.draw;
   if (!u || !draw) return null;
   const pack = draw.pack ?? u.pack;
+  const mini = !!PACKS[pack].keepAll;
   const fresh = newCards(pass, draw);
-  const ids = PACKS[pack].keepAll ? fresh : chosen.filter((id) => fresh.includes(id)).slice(0, 1);
-  if (!ids.length && fresh.length && !PACKS[pack].keepAll) return null;
+  // The first chosen card that can be: a new hiker, or a repeat to cash in.
+  const pick = mini ? undefined : chosen.find((id) => fresh.includes(id) || canCashIn(draw, id));
+  const cashing = pick && !fresh.includes(pick) ? pick : null;
+  const ids = mini ? fresh : pick && !cashing ? [pick] : [];
+  if (!mini && !ids.length && !cashing && (fresh.length || cashableCards(draw).length)) {
+    return null;
+  }
 
   let p = pass;
   const kept: PackCard[] = [];
@@ -365,15 +441,23 @@ export function keepHikers(
     if (!p.record.unlocked.includes(id))
       p = { ...p, record: { ...p.record, unlocked: [...p.record.unlocked, id] } };
   }
+  let cashed: KeptPack['cashed'] = null;
+  if (cashing) {
+    const card = drawnCards(p, draw).find((c) => c.id === cashing)!;
+    const paid = cashInRest(card.rarity, card.step);
+    p = payReward(p, paid);
+    cashed = { card: { ...card, reward: card.cashIn, cashed: true }, paid };
+  }
   p = { ...p, packsOpened: p.packsOpened + 1 };
 
-  if (!PACKS[u.pack].bundle) return { pass: withoutEntry(p, index), kept, bundle: null };
+  if (!PACKS[u.pack].bundle) return { pass: withoutEntry(p, index), kept, cashed, bundle: null };
   const bundle: UnopenedPack = { ...u, done: [...(u.done ?? []), { pack, kept: ids }] };
   delete bundle.draw;
   const left = bundle.inside?.length ?? 0;
   return {
     pass: left ? withEntry(p, index, bundle) : withoutEntry(p, index),
     kept,
+    cashed,
     bundle,
   };
 }
