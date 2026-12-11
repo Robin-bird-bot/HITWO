@@ -5,6 +5,7 @@
  * acorn-cap tray of respins, a brass plate and a hiking pole for a lever.
  */
 import {
+  memo,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -62,8 +63,12 @@ export function ItemArt({ itemId }: { itemId: string }) {
   return def ? <Icon name={TYPE_ICON[def.type]} size={26} color="#e4c9a0" /> : null;
 }
 
-/** A reel's symbol: the item on a plaque in its type's colors, or a bundle's resource icons. */
-export function CabinetSymbol({ value }: { value: ReelSymbol }) {
+/**
+ * A reel's symbol: the item on a plaque in its type's colors, or a bundle's resource icons.
+ * Kept between renders: a spinning strip re-renders at every stop, its symbols never
+ * change (59, section 7).
+ */
+export const CabinetSymbol = memo(function CabinetSymbol({ value }: { value: ReelSymbol }) {
   if (value.kind === 'bundle') {
     const parts = bundleParts(value);
     const n = parts.length;
@@ -96,7 +101,7 @@ export function CabinetSymbol({ value }: { value: ReelSymbol }) {
       {def?.art && <ThumbArt itemId={value.itemId} />}
     </div>
   );
-}
+});
 
 /** The sign's marquee bulbs, chasing slowly, and fast after a win. */
 function Bulbs({ fast }: { fast: boolean }) {

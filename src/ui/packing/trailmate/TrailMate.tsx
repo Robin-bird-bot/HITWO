@@ -7,6 +7,7 @@
  * Its background is hiker select's paint in the dark preset.
  */
 import {
+  memo,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -110,8 +111,12 @@ export function GreenCap({ className }: { className?: string }) {
   );
 }
 
-/** A reel's symbol: green art in bright type brackets, or a bundle's green resource icons. */
-export function TrailMateSymbol({ value }: { value: ReelSymbol }) {
+/**
+ * A reel's symbol: green art in bright type brackets, or a bundle's green resource icons.
+ * Kept between renders: a spinning strip re-renders at every stop, its symbols never
+ * change (59, section 7).
+ */
+export const TrailMateSymbol = memo(function TrailMateSymbol({ value }: { value: ReelSymbol }) {
   if (value.kind === 'bundle') {
     const parts = bundleParts(value);
     const n = parts.length;
@@ -163,7 +168,7 @@ export function TrailMateSymbol({ value }: { value: ReelSymbol }) {
       )}
     </div>
   );
-}
+});
 
 /** A reel: a little LCD screen with its strip, scanlines, reticle and offline cover. */
 function Reel({
