@@ -10,6 +10,7 @@ import {
   freshScore,
   hikeScore,
   scoreHike,
+  scoreTargets,
   trailRowsOf,
   type ScoreInputs,
   type ScoreOptions,
@@ -87,10 +88,11 @@ describe('43 test 11: the score', () => {
     const typical = scoreHike(RUNS.typical!, MEDIUM);
     expect(typical.rows.map((r) => r.letter)).toEqual(['C', 'C', 'C', 'B', 'B', 'B', 'P']);
     expect(typical.overall).toBe('B');
-    expect(Math.round(typical.average)).toBe(74);
+    // 59, section 19: P for the party's level is 3/5 of the rows now (Level 9 here).
+    expect(Math.round(typical.average)).toBe(75);
 
     const strong = scoreHike(RUNS.strong!, MEDIUM);
-    expect(strong.rows.map((r) => r.letter)).toEqual(['A+', 'P', 'A+', 'P', 'A+', 'P', 'P']);
+    expect(strong.rows.map((r) => r.letter)).toEqual(['A+', 'P', 'A+', 'P+', 'A+', 'P', 'P']);
     expect(strong.overall).toBe('A+');
     expect(Math.round(strong.average)).toBe(98);
 
@@ -113,7 +115,7 @@ describe('43 test 11: the score', () => {
       '41/48 ×1.9',
       '32 / 27',
       '9 / 10',
-      '11 / 10',
+      '11 / 9',
       '19 / 18',
       '−2',
       '0',
@@ -300,5 +302,22 @@ describe('55 §5: the caps and crafting targets', () => {
     // Caps: P 25, P+ 1.3 × 25 = 33. Items: P 9, P+ 1.4 × 9 = 13.
     expect(card.rows.find((r) => r.id === 'caps')!.letter).toBe('P+');
     expect(card.rows.find((r) => r.id === 'crafted')!.letter).toBe('P+');
+  });
+});
+
+describe('59 §19: perfect at a lower party level', () => {
+  const level = (partyLevel: number) =>
+    scoreHike({ ...RUNS.typical!, partyLevel }, MEDIUM).rows.find((r) => r.id === 'level')!;
+
+  it('a normal Medium (15 rows) needs Level 9 for a P, and 11 for a P+', () => {
+    expect(level(8).letter).not.toBe('P');
+    expect(level(9).letter).toBe('P');
+    expect(level(9).shown).toBe('9 / 9');
+    expect(level(10).letter).toBe('P');
+    expect(level(11).letter).toBe('P+');
+  });
+
+  it('the Perfection Tracker’s target agrees', () => {
+    expect(scoreTargets({ ...MEDIUM }).level).toEqual({ p: 9, plus: 11 });
   });
 });
