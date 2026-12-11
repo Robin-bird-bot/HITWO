@@ -18,7 +18,7 @@ import { cannedState, CANNED, type Canned } from './canned';
 import { PlayTogether } from './PlayTogether';
 import { PlayTogetherRow } from './PlayTogetherRow';
 import { paintHiker, paintTent, walkerOf } from './pixelArt';
-import { fitGame, PHONE_TEST } from './testLook';
+import { fitGame, isNumbersKey, PHONE_TEST } from './testLook';
 import { isTogetherHash, openAddress, togetherParams } from './togetherRoute';
 import { TogetherScreens } from './TogetherScreens';
 import { cardOf, PRETEND_COLORS, showsTest } from './togetherState';
@@ -300,6 +300,14 @@ describe('The test (§8)', () => {
   it('on a phone: Dodge’s MOVE stick, always, and LEAVE', () => {
     expect(PHONE_TEST.left).toEqual([{ kind: 'stick', id: 'move', label: 'MOVE' }]);
     expect(PHONE_TEST.right).toEqual([{ kind: 'button', id: 'leave', label: 'LEAVE' }]);
+  });
+
+  it('N opens and closes the numbers, once a press; D is only WASD’s right', () => {
+    expect(isNumbersKey({ key: 'n', repeat: false })).toBe(true);
+    expect(isNumbersKey({ key: 'N', repeat: false })).toBe(true);
+    expect(isNumbersKey({ key: 'n', repeat: true })).toBe(false);
+    expect(isNumbersKey({ key: 'd', repeat: false })).toBe(false);
+    expect(isNumbersKey({ key: 'D', repeat: false })).toBe(false);
   });
 
   it('scales the game screen to fit the window', () => {

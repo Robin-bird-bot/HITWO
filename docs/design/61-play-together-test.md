@@ -173,7 +173,7 @@ Mock-up: `together-test.png`.
 - **Esc or LEAVE:** the host's ends the test for both (`back`, both to the lobby); the joiner's leaves the room (`bye`; the host sees the lobby with the joiner's card empty and `WAITING FOR PLAYER 2...`).
 - **Sending:** each computer sends its hiker's `pos` [30] times a second while it moves, and [4] times a second while it stands still (so a lost message is soon made good).
 - **Smoothing** (`smooth.ts`): keep the other's last [10] positions with the time each **arrived** (this computer's clock, so no clock sync is needed); draw them [100 ms] behind, sliding between the two around that time. With nothing new for longer, hold the last place. Older `seq`s that arrive late are dropped.
-- **`D` shows the numbers** (a small box in a corner, for testing): sends and receives a second, the last message's age, the ping's lowest, average and highest, and the kind. `D` again hides it.
+- **`N` shows the numbers** (a small box in a corner, for testing): sends and receives a second, the last message's age, the ping's lowest, average and highest, and the kind. `N` again hides it. (It was `D` until Dec 11, when Wyatt moved it: `D` is also WASD's right.)
 
 ---
 
@@ -206,7 +206,7 @@ PeerJS itself isn't unit-tested (it needs real browsers); `peerLink.ts` stays sm
 2. After this merges, open `https://robin-bird-bot.github.io/HITWO/?debug` on both (no `?debug`, no Testing section).
 3. Menu → Settings → TESTING → Play Together. HOST on one, JOIN on the other with the code.
 4. In the lobby, check the chip: it should say `DIRECT ON YOUR WI-FI`. Note the ping.
-5. START TEST. Move on each computer and watch the other. Press `D` for the numbers.
+5. START TEST. Move on each computer and watch the other. Press `N` for the numbers.
 6. Try leaving, trying again, and closing a window, to see "Lost the connection".
 
 To try a branch before it merges: `npm run dev -- --host` on the Mac, then on the other computer open the **Network** address it prints, plus `/HITWO/#debug-together`. If macOS asks whether to accept incoming connections, click Allow.

@@ -15,6 +15,13 @@ export const PHONE_TEST: PhoneScheme = {
   right: [{ kind: 'button', id: 'leave', label: W.lobby.leave }],
 };
 
+/**
+ * `N` opens and closes the numbers: each press, not its repeats. Not `D`,
+ * which is also WASD's right (Wyatt's pick, Dec 11).
+ */
+export const isNumbersKey = (e: Pick<KeyboardEvent, 'key' | 'repeat'>): boolean =>
+  (e.key === 'n' || e.key === 'N') && !e.repeat;
+
 /** The 1280 × 960 game screen, as big as fits the window, centered. */
 export function fitGame(w: number, h: number): StageFit {
   if (!(w > 0) || !(h > 0)) return { scale: 1, left: 0, top: 0 };

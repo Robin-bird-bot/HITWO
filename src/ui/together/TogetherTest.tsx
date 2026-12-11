@@ -10,7 +10,7 @@
  *   where `smooth.ts` says from the places their computer sends.
  * - **Sending:** your place [30] times a second while you move, [4] while
  *   you stand still.
- * - **`D`** shows the numbers in a corner, and hides them again.
+ * - **`N`** shows the numbers in a corner, and hides them again.
  *
  * Esc (PlayTogether.tsx) or, on a phone, the strip's LEAVE: the host's ends
  * the test for both, the joiner's leaves the room.
@@ -44,7 +44,7 @@ import {
   TOGETHER_WORDS as W,
   youChip,
 } from './togetherWords';
-import { fitGame, PHONE_TEST } from './testLook';
+import { fitGame, isNumbersKey, PHONE_TEST } from './testLook';
 import { startPlace, walk } from './walk';
 import dodge from '../minigames/dodge/Dodge.module.css';
 import ui from '../minigames/gpsUi.module.css';
@@ -91,7 +91,7 @@ export interface TogetherTestProps {
   link: TestLink;
   /** Playing (false: frozen under Lost the connection). */
   live: boolean;
-  /** The `D` box is open to begin with (`numbers=1`). */
+  /** The `N` box is open to begin with (`numbers=1`). */
   numbersOpen?: boolean;
   /** The phone's LEAVE (Esc on a computer is PlayTogether's). */
   onLeave(): void;
@@ -169,11 +169,11 @@ function TestScene({
     [link, smooth],
   );
 
-  // The keyboard: Dodge's keys held down, and `D` for the numbers (each press, not its repeats).
+  // The keyboard: Dodge's keys held down, and `N` for the numbers.
   useEffect(() => {
     if (!live) return;
     const down = (e: KeyboardEvent) => {
-      if ((e.key === 'd' || e.key === 'D') && !e.repeat) onNumbers();
+      if (isNumbersKey(e)) onNumbers();
       if (!KEYS.has(e.key)) return;
       e.preventDefault();
       keys.current.add(e.key);
@@ -223,7 +223,7 @@ function TestScene({
     return () => cancelAnimationFrame(frame);
   }, [live, link, box, pos, smooth, speed]);
 
-  // `D`: the numbers, read again a few times a second.
+  // `N`: the numbers, read again a few times a second.
   const [nums, setNums] = useState<NetNumbers | null>(null);
   useEffect(() => {
     if (!numbers) return;

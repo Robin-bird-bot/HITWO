@@ -57,7 +57,7 @@ Every number goes in `balance.ts` with `TODO(wyatt)`. Saves: spec 61 saves nothi
 2. Open `https://robin-bird-bot.github.io/HITWO/?debug` on both. (The `?debug` turns on Settings → TESTING.)
 3. Menu → Settings → TESTING → **Play Together**. HOST on one computer, JOIN on the other, and type the code.
 4. In the lobby, the chip should say `DIRECT ON YOUR WI-FI`. Note the number after it (the ping).
-5. **START TEST.** Move on each computer and watch the other one's hiker. Press `D` for the numbers.
+5. **START TEST.** Move on each computer and watch the other one's hiker. Press `N` for the numbers.
 6. Try LEAVE, TRY AGAIN, and closing a window.
 
 Before it merges, on a branch: `npm run dev -- --host` on the Mac, then on the other computer open the **Network** address it prints, plus `/HITWO/#debug-together`. If macOS asks whether to accept incoming connections, click Allow. Two windows on one computer work too: `http://localhost:5173/HITWO/#debug-together` twice, side by side (click a window to move its hiker).
@@ -71,7 +71,7 @@ Put each next to its mock-up in the PR.
 - Hosting with a code (`together-host.png`).
 - Joining: typing, a wrong code, and connecting (`together-join.png`, `together-join-error.png`, `together-joining.png`).
 - The lobby on each side (`together-lobby-host.png`, `together-lobby-joiner.png`), here with the pretend player.
-- The test with the pretend player moving, and the `D` numbers open (`together-test.png`).
+- The test with the pretend player moving, and the `N` numbers open (`together-test.png`).
 - Lost the connection (`together-lost.png`).
 
 **Spec 62:**

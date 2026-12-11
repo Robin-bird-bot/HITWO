@@ -55,7 +55,7 @@ describe('Play Together’s words (61-62-game-text.md)', () => {
 
   it('every fixed word in the game text is in the list', () => {
     const chunks = [...SECTION.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
-    const fixed = chunks.filter((c) => !c.includes('{') && c !== 'D');
+    const fixed = chunks.filter((c) => !c.includes('{') && c !== 'N');
     expect(fixed.length).toBeGreaterThan(30);
     expect(fixed.filter((c) => !OURS.includes(c))).toEqual([]);
   });

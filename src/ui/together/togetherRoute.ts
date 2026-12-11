@@ -31,7 +31,7 @@ export function closeTogether(): void {
  * For testing and screenshots (§11), after `?`:
  * - `pretend=1` starts with the pretend player, straight to the lobby;
  * - `test=1` starts the test as soon as the lobby is up (with `pretend=1`);
- * - `numbers=1` opens the `D` box in the test;
+ * - `numbers=1` opens the `N` box in the test;
  * - `quiet=N` has the pretend player stop answering N seconds into the test
  *   (Lost the connection 5 seconds after);
  * - `show=…` shows one screen as it looks, with made-up players and no link
