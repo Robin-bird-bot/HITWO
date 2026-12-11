@@ -40,6 +40,7 @@ import {
   type TileRecord,
 } from '../../minigames/galleryTiles';
 import { TIERS, TIER_LABELS, type MinigameHiker, type Tier } from '../../minigames/types';
+import { isPhone } from '../app/device';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { DemoRunner } from '../minigames/DemoRunner';
 import { PREVIEWS } from '../minigames/runners';
@@ -265,7 +266,8 @@ function Tile({
       data-tile={tile.key}
       disabled={!unlocked}
       aria-label={unlocked ? tile.name : 'A game not met yet'}
-      onPointerEnter={(e) => e.pointerType === 'mouse' && onHover(true)}
+      // No hover demos in Phone mode: the game's page has its demo (60, section 10).
+      onPointerEnter={(e) => e.pointerType === 'mouse' && !isPhone() && onHover(true)}
       onPointerLeave={() => onHover(false)}
       onClick={onPick}
     >

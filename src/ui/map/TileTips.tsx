@@ -6,10 +6,17 @@
  *
  * One listener on the map finds the nearest tip; the popup renders in the
  * stage's top layer, so windows and panels never cut it off.
+ *
+ * In Phone mode every pointer is a finger, and a long-press shows the tip
+ * too (60-phone-controls.md, sections 9–10): it stays until the next press,
+ * and the tap that ends it doesn't walk or pick anything.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { BALANCE } from '../../config/balance';
+import { isPhone } from '../app/device';
 import { placePopup } from '../layout/placePopup';
+import { isTouch, stillHolding } from '../touch/touch';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
 import { useStage, useTopLayer } from '../stage/StageContext';
 import styles from './MapView.module.css';
@@ -47,8 +54,9 @@ export function TileTips({ root }: { root: RefObject<HTMLElement | null> }) {
         line2: t.dataset.tip2 || undefined,
         line3: t.dataset.tip3 || undefined,
       });
+    const touchOf = (e: PointerEvent) => isTouch(e.pointerType, isPhone());
     const over = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return;
+      if (touchOf(e)) return;
       const t = tipOf(e.target);
       window.clearTimeout(timer);
       if (!t) {
@@ -63,17 +71,59 @@ export function TileTips({ root }: { root: RefObject<HTMLElement | null> }) {
       window.clearTimeout(timer);
       setShown(null);
     };
+    // A finger "leaves" as it lifts: its tip stays (it fades, or the next press closes it).
+    const pleave = (e: PointerEvent) => {
+      if (!touchOf(e)) leave();
+    };
     // On touch, a tap shows it (a drag to pan doesn't), and it fades by itself.
     let down: { x: number; y: number } | null = null;
+    // Phone mode: a long-press shows it until the next press (`long`).
+    let hold = 0;
+    let long = false;
     const pdown = (e: PointerEvent) => {
+      window.clearTimeout(hold);
+      // A second finger is a pinch, not a tap.
+      if (!e.isPrimary) {
+        down = null;
+        return;
+      }
       down = { x: e.clientX, y: e.clientY };
-      if (e.pointerType !== 'touch') {
+      long = false;
+      if (!touchOf(e)) {
         window.clearTimeout(timer);
         setShown(null);
+        return;
+      }
+      const t = isPhone() ? tipOf(e.target) : null;
+      if (!t) return;
+      hold = window.setTimeout(() => {
+        long = true;
+        window.clearTimeout(timer);
+        show(t);
+      }, BALANCE.ui.longPressMs);
+    };
+    const pmove = (e: PointerEvent) => {
+      if (down && !long && !stillHolding(down, { x: e.clientX, y: e.clientY })) {
+        window.clearTimeout(hold);
       }
     };
+    // The next press anywhere closes a long-press's tip.
+    const anyDown = () => {
+      if (long) setShown(null);
+    };
+    // The tap that ends a long-press doesn't walk there or pick it.
+    const eatClick = (e: MouseEvent) => {
+      if (!long) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
     const pup = (e: PointerEvent) => {
-      if (e.pointerType !== 'touch' || !down) return;
+      window.clearTimeout(hold);
+      if (long) {
+        down = null;
+        return;
+      }
+      if (!touchOf(e) || !down) return;
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8;
       down = null;
       const t = tipOf(e.target);
@@ -86,14 +136,21 @@ export function TileTips({ root }: { root: RefObject<HTMLElement | null> }) {
       timer = window.setTimeout(() => setShown(null), TAP_MS);
     };
     el.addEventListener('pointerover', over);
-    el.addEventListener('pointerleave', leave);
+    el.addEventListener('pointerleave', pleave);
     el.addEventListener('pointerdown', pdown);
     el.addEventListener('pointerup', pup);
+    el.addEventListener('pointermove', pmove);
+    el.addEventListener('click', eatClick, true);
+    window.addEventListener('pointerdown', anyDown, true);
     el.addEventListener('wheel', leave, { passive: true });
     return () => {
       window.clearTimeout(timer);
+      window.clearTimeout(hold);
+      el.removeEventListener('pointermove', pmove);
+      el.removeEventListener('click', eatClick, true);
+      window.removeEventListener('pointerdown', anyDown, true);
       el.removeEventListener('pointerover', over);
-      el.removeEventListener('pointerleave', leave);
+      el.removeEventListener('pointerleave', pleave);
       el.removeEventListener('pointerdown', pdown);
       el.removeEventListener('pointerup', pup);
       el.removeEventListener('wheel', leave);

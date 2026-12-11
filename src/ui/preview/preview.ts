@@ -3,6 +3,7 @@
  * the full card opens large, with its text.
  * - On a desktop: hover for a moment (or reach it with the keyboard).
  * - On a phone: long-press. The tap that follows doesn't count as a click.
+ *   In Phone mode every pointer is a finger, the mouse too (60, section 9).
  * - By clicking, where a click does nothing else (`clickOpens`). Where a
  *   click already acts (flipping or picking a card, a pack item's menu,
  *   buying), only hover and long-press open it. TODO(wyatt): first guess.
@@ -20,7 +21,9 @@ import {
   type PointerEvent,
 } from 'react';
 import { BALANCE } from '../../config/balance';
+import { isPhone } from '../app/device';
 import { mergeHandlers } from '../app/mergeHandlers';
+import { isFinger } from '../touch/touch';
 import type { EffectiveNumbers, ItemId, ItemInstance, ScavengeCard } from '../../engine';
 import type { BadgeInfo } from '../traits/badges';
 
@@ -71,7 +74,7 @@ export interface PreviewHandlers {
 }
 
 /** How far (stage-agnostic CSS pixels) a finger can drift and still be a long-press. */
-const PRESS_SLOP = 10;
+const PRESS_SLOP = BALANCE.phone.trail.holdSlopPx;
 
 /** Handlers that open `content`'s preview; spread them on the card or name. */
 export function usePreview(
@@ -88,7 +91,7 @@ export function usePreview(
     'data-previewable': true,
     onPointerEnter: (e) => {
       // Nothing pops up over the spots while something is being dragged.
-      if (e.pointerType !== 'mouse' || document.body.dataset.dragging) return;
+      if (isFinger(e.pointerType, isPhone()) || document.body.dataset.dragging) return;
       clear();
       const el = e.currentTarget;
       timer.current = window.setTimeout(
@@ -98,11 +101,11 @@ export function usePreview(
     },
     onPointerLeave: (e) => {
       clear();
-      if (e.pointerType === 'mouse') api.hide(e.currentTarget);
+      if (!isFinger(e.pointerType, isPhone())) api.hide(e.currentTarget);
     },
     onPointerDown: (e) => {
       clear();
-      if (e.pointerType === 'mouse') {
+      if (!isFinger(e.pointerType, isPhone())) {
         api.hide(e.currentTarget);
         return;
       }

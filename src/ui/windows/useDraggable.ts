@@ -6,10 +6,14 @@
  *   any transform or animation the window already has.
  * - It stays on the stage, snaps to the edge gutter, and remembers where it
  *   was left. Double-clicking the title bar puts it back.
+ * - In Phone mode windows don't move (60-phone-controls.md, section 10):
+ *   no title-bar dragging, and each sits where the layout puts it.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useIsPhone } from '../app/device';
 import type { StageFit } from '../stage/fitStage';
 import { useStage } from '../stage/StageContext';
+import { windowOffset } from '../touch/touch';
 import { placeWindow, useWindowOffset, type Box, type Offset, type WindowId } from './windowLayout';
 
 interface DragState {
@@ -45,9 +49,11 @@ export interface DragOptions {
 }
 
 export function useDraggable<T extends HTMLElement>(
-  id: WindowId | undefined,
+  windowId: WindowId | undefined,
   { keepOnStage, remember = true }: DragOptions = {},
 ) {
+  const phone = useIsPhone();
+  const id = phone ? undefined : windowId;
   const ref = useRef<T>(null);
   const fit = useStage();
   const stored = useWindowOffset(remember ? id : undefined);
@@ -57,7 +63,7 @@ export function useDraggable<T extends HTMLElement>(
     : ([local[0], local[1], () => local[1]({ x: 0, y: 0 })] as const);
   const [live, setLive] = useState<Offset | null>(null);
   const drag = useRef<DragState | null>(null);
-  const offset = live ?? saved;
+  const offset = windowOffset(phone, live ?? saved);
 
   // Keep the window on the stage if it grows (a panel opening, more cards).
   useEffect(() => {

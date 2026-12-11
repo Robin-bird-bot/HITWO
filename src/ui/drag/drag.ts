@@ -10,6 +10,9 @@
  * - While dragging, each spot is marked `data-drop`: `ok` (it would take the
  *   thing: it glows), `hover` (the pointer's over it) or `no` (it dims).
  * - Dropping anywhere else, or Esc, cancels. The DragLayer draws the ghost.
+ * - In Phone mode (60-phone-controls.md, sections 9 and 11) a drag starts a
+ *   little later, spots reach a little further than they're drawn, and a
+ *   stack's handle takes the whole stack in place of Shift.
  */
 import {
   createContext,
@@ -23,6 +26,8 @@ import {
 } from 'react';
 import type { HikerId, ResourceId } from '../../engine';
 import type { ClassId } from '../../engine/types';
+import { deviceLine } from '../app/device';
+import { dragStartPx } from '../touch/touch';
 
 /**
  * What's being dragged: a hiker, a bag item or resource from a pack, a shop
@@ -44,7 +49,8 @@ export type DragPayload =
   | { kind: 'item'; hikerId: HikerId; itemUid: string }
   /**
    * A resource from a pack. `stack`: how many the pack holds; `all`: Shift was
-   * held as the drag started, so the whole stack goes (53-dec-7, section 4).
+   * held as the drag started (53-dec-7, section 4), or in Phone mode it
+   * started on the stack handle (60, section 11), so the whole stack goes.
    */
   | { kind: 'resource'; hikerId: HikerId; resource: ResourceId; stack?: number; all?: true }
   | { kind: 'offer'; offerId: string }
@@ -57,7 +63,8 @@ export type DragPayload =
 
 /**
  * Holding Shift as a resource drag starts takes the whole stack (53-dec-7,
- * section 4). A stack of 1 is just 1.
+ * section 4), as does the stack handle in Phone mode (`takesStack`). A
+ * stack of 1 is just 1.
  */
 export function withShift(payload: DragPayload, shift: boolean): DragPayload {
   if (payload.kind !== 'resource' || !shift || (payload.stack ?? 1) < 2) return payload;
@@ -71,14 +78,20 @@ export const stackBadge = (payload: DragPayload): string | null =>
 /** The tooltip on a resource stack in a pack. */
 export const DRAG_HINT = 'Drag to move 1. Hold Shift to move them all.';
 
+/** The tooltip on a resource stack: in Phone mode, the stack handle in place of Shift (60, section 11). */
+export const dragHint = (phone: boolean): string =>
+  deviceLine(DRAG_HINT, phone, 'Drag to move 1. Drag the corner tab to move them all.');
+
 /** How far (screen pixels) the pointer moves before a press becomes a drag. */
 export const DRAG_START = 6;
 
 /**
  * A press becomes a drag only once it has moved this far, so a plain click
- * (on a path tab, a mini stamp or the morale pill) still clicks.
+ * (on a path tab, a mini stamp or the morale pill) still clicks. A little
+ * further in Phone mode (`BALANCE.phone.trail.dragStartPx`).
  */
-export const startsDrag = (dx: number, dy: number): boolean => Math.hypot(dx, dy) >= DRAG_START;
+export const startsDrag = (dx: number, dy: number, phone = false): boolean =>
+  Math.hypot(dx, dy) >= dragStartPx(phone, DRAG_START);
 
 /** A spot under the pointer: a target's id, and which of its spots. */
 export interface DropSpot {

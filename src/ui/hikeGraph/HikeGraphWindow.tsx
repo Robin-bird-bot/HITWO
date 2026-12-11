@@ -36,6 +36,7 @@ import {
 } from 'react';
 import { BALANCE } from '../../config/balance';
 import { deviceLine, useIsPhone } from '../app/device';
+import { isTouch } from '../touch/touch';
 import { PHASES, type PhaseSnap } from '../../engine/types';
 import type { PastHiker } from '../../store/pastHikes';
 import { HikerPortrait } from '../hikers/HikerPortrait';
@@ -308,8 +309,13 @@ export function HikeGraphWindow({
       viewBox={`0 0 ${W} ${H}`}
       role="img"
       aria-label={`${GRAPH_WORDS.title}: ${open.map((t) => TAB_LABEL[t.id]).join(', ')}`}
+      // By touch: drag along it (60, section 10). A finger shows the phase at once, and it
+      // stays after the finger lifts; the mouse's hover leaves as it always has.
+      onPointerDown={onMove}
       onPointerMove={onMove}
-      onPointerLeave={() => setAt(null)}
+      onPointerLeave={(e) => {
+        if (!isTouch(e.pointerType, phone)) setAt(null);
+      }}
     >
       {nightColumns(columns).map((c) => (
         <rect

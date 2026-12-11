@@ -3278,6 +3278,24 @@ export const BALANCE = {
     minStripPx: 112,
     /** The scene's hint, at the top of the left strip (CSS px, §5). TODO(wyatt): [11], Wyatt's. */
     hintPx: 11,
+    /**
+     * The trail and the menus by touch (§9–§11). The long-press itself is
+     * `BALANCE.ui.longPressMs` ([0.45 s], today's card preview), and a double
+     * tap in Hiker Select is `gesture` below ([320 ms], [30] px).
+     */
+    trail: {
+      /** A press becomes a drag past this far (screen px, §9). The computer stays at 6. TODO(wyatt): [8], Wyatt's. */
+      dragStartPx: 8,
+      /** A drop spot takes a drop this far outside where it's drawn (screen px, §9). TODO(wyatt): [12], Wyatt's. */
+      dropSlopPx: 12,
+      /** A long-press: the finger may drift this far and still count (screen px). TODO(wyatt): [10], today's card preview. */
+      holdSlopPx: 10,
+      /** The stack handle (§11): drawn this big, and this big to touch (stage px). TODO(wyatt): [20] and [36], Wyatt's. */
+      handlePx: 20,
+      handleTouchPx: 36,
+      /** A pinch zooms only once the fingers are this far apart (screen px). TODO(wyatt): [24], Claude's guess. */
+      pinchMinPx: 24,
+    },
     /** The stick (§6). TODO(wyatt): every number here is in brackets in spec 60. */
     stick: {
       /** The ring and the knob across (px, before Stick size). */

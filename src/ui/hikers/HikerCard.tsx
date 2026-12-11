@@ -69,6 +69,8 @@ import type { Foil } from '../../store/passes';
 import { mergeHandlers } from '../app/mergeHandlers';
 import { HatLayer } from '../hats/HatLayer';
 import { deviceLine, useIsPhone } from '../app/device';
+import { stillHolding } from '../touch/touch';
+import { useTapAway } from '../touch/useLongPress';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { placePopup } from '../layout/placePopup';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
@@ -877,21 +879,60 @@ function PathTabs({
   const [hover, setHover] = useState<{ id: string; el: HTMLElement } | null>(null);
   const wait = useRef(0);
   const reading = hover ? data.paths.find((p) => p.id === hover.id) : undefined;
+  // Phone mode: press and hold a tab to read it; a tap anywhere else closes it,
+  // and the tap that ends the hold doesn't pick it (60, section 9).
+  const phone = useIsPhone();
+  const held = useRef<{ x: number; y: number; long: boolean } | null>(null);
+  useTapAway(
+    phone && !!hover,
+    () => setHover(null),
+    () => hover?.el ?? null,
+  );
+  const holdProps = (id: string) => ({
+    'data-own-press': '',
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      window.clearTimeout(wait.current);
+      const el = e.currentTarget;
+      held.current = { x: e.clientX, y: e.clientY, long: false };
+      wait.current = window.setTimeout(() => {
+        if (held.current) held.current.long = true;
+        setHover({ id, el });
+      }, BALANCE.ui.longPressMs);
+    },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => {
+      const h = held.current;
+      if (h && !h.long && !stillHolding(h, { x: e.clientX, y: e.clientY })) {
+        window.clearTimeout(wait.current);
+        held.current = null;
+      }
+    },
+    onPointerUp: () => window.clearTimeout(wait.current),
+    onPointerCancel: () => window.clearTimeout(wait.current),
+    onClickCapture: (e: MouseEvent<HTMLElement>) => {
+      if (held.current?.long) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      held.current = null;
+    },
+  });
   const tipProps = (id: string) =>
-    tips
-      ? {
-          onPointerEnter: (e: PointerEvent<HTMLElement>) => {
-            if (e.pointerType !== 'mouse') return;
-            const el = e.currentTarget;
-            window.clearTimeout(wait.current);
-            wait.current = window.setTimeout(() => setHover({ id, el }), TP.tip.delaySec * 1000);
-          },
-          onPointerLeave: () => {
-            window.clearTimeout(wait.current);
-            setHover(null);
-          },
-        }
-      : {};
+    tips && phone
+      ? holdProps(id)
+      : tips
+        ? {
+            onPointerEnter: (e: PointerEvent<HTMLElement>) => {
+              if (e.pointerType !== 'mouse') return;
+              const el = e.currentTarget;
+              window.clearTimeout(wait.current);
+              wait.current = window.setTimeout(() => setHover({ id, el }), TP.tip.delaySec * 1000);
+            },
+            onPointerLeave: () => {
+              window.clearTimeout(wait.current);
+              setHover(null);
+            },
+          }
+        : {};
   return (
     <div
       className={styles.tabs}

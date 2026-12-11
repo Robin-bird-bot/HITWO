@@ -30,8 +30,10 @@ import {
 import { Icon } from '../icons/Icon';
 import { ItemCard as CardFace } from '../items/ItemCard';
 import { usePreview } from '../preview/preview';
+import { useIsPhone } from '../app/device';
 import { mergeHandlers } from '../app/mergeHandlers';
-import { DRAG_HINT, useDrag, useDrop, type DropProps } from '../drag/drag';
+import { dragHint, useDrag, useDrop, type DropProps } from '../drag/drag';
+import { StackHandle } from '../touch/StackHandle';
 import { NO_DROP, useItemDrops } from '../drag/itemDrops';
 import { useStage } from '../stage/StageContext';
 import { FEATURE_LOOK, NODE_IMAGE, NODE_NAME, SPECIAL_LOOK } from '../map/looks';
@@ -182,8 +184,14 @@ function ActionGrid({
 }) {
   const actions = groupActionStates(state, hiker, group);
   const [explain, setExplain] = useState<ActionState | null>(null);
+  const phone = useIsPhone();
+  // Phone mode: nothing is pointed at, a greyed-out one says why when tapped (60, section 9).
   const message =
-    note ?? explain?.reason ?? 'Pick an action. Greyed-out ones say why when you point at them.';
+    note ??
+    explain?.reason ??
+    (phone
+      ? 'Pick an action. Greyed-out ones say why when you tap them.'
+      : 'Pick an action. Greyed-out ones say why when you point at them.');
 
   return (
     <div className={styles.block}>
@@ -1048,6 +1056,7 @@ export function Resources({
 }: { state: GameState; hiker: Hiker } & InventoryProps) {
   const held = RESOURCES.filter((r) => (hiker.inventory.resources[r.id] ?? 0) > 0);
   const stageTop = useStageTop();
+  const phone = useIsPhone();
   const dragFrom = useItemDrops().packs && hiker.status === 'active' ? hiker.id : undefined;
   return (
     <div
@@ -1087,7 +1096,7 @@ export function Resources({
                 hikerId={dragFrom}
                 resource={r.id}
                 stack={n}
-                title={n > 1 ? `${r.name} ×${n} · ${DRAG_HINT}` : `${r.name} ×${n}`}
+                title={n > 1 ? `${r.name} ×${n} · ${dragHint(phone)}` : `${r.name} ×${n}`}
                 aria-label={`${r.name} ×${n}: drag to a hiker to give it, or over the map to return it`}
                 onClick={(e) =>
                   onPick({ kind: 'resource', id: r.id, top: stageTop(e.currentTarget) })
@@ -1128,6 +1137,8 @@ function ResourceButton({
   return (
     <button type="button" className={styles.resource} {...rest} {...drag}>
       {children}
+      {/* Phone mode: drag from here for the whole stack (60, section 11). */}
+      {hikerId && <StackHandle stack={stack} />}
     </button>
   );
 }

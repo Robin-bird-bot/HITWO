@@ -13,6 +13,7 @@ import type { IconName } from '../icons/paths';
 import { setUiMode, useUiMode, type UiMode } from '../app/uiMode';
 import { resetWindowLayout } from '../windows/windowLayout';
 import { debugEnabled } from '../debug/debugEnabled';
+import { openDebugPanel, useDebugPanelHere } from '../debug/useBacktickToggle';
 import {
   AUTO_PASS_SETTING,
   SHOW_PLACED_SETTING,
@@ -300,6 +301,7 @@ export function SettingsBody({
 }) {
   const menu = list === 'all';
   const phone = useIsPhone();
+  const debugHere = useDebugPanelHere();
   const mode = useUiMode();
   const warnings = useTraitWarnings();
   const mapStyle = useMapStyle();
@@ -458,6 +460,12 @@ export function SettingsBody({
       {debugEnabled() && (
         <div className={styles.setting}>
           <span className={panel.label}>TESTING</span>
+          {/* No backtick on a phone (60-phone-controls.md, section 10). */}
+          {phone && debugHere && (
+            <button type="button" className={styles.codeGo} onClick={openDebugPanel}>
+              Open the debug panel
+            </button>
+          )}
           {testing && (
             <label className={styles.switchRow}>
               <input

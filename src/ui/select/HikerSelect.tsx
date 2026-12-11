@@ -74,6 +74,7 @@ import type { KeyKind } from '../../content/packs';
 import { ROSTER, ROSTER_BY_ID } from '../../content/roster';
 import { useDeviceSetting } from '../app/deviceSetting';
 import { deviceLine, useIsPhone } from '../app/device';
+import { liftWaitMs, nextTap, type Tap } from '../touch/touch';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { useShowDifficulty } from '../debug/debugFlags';
 import type { HikerSetup } from '../../engine/newGame';
@@ -1461,13 +1462,23 @@ function ListCard({
   // A click lifts the card a moment later, unless it's the first of a double-click (add).
   const wait = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(wait.current), []);
+  // Phone mode: a double tap, told by the taps' timing, not the browser's dblclick (60, section 10).
+  const phone = useIsPhone();
+  const lastTap = useRef<Tap | null>(null);
   const press = (e?: MouseEvent<HTMLDivElement>) => {
     window.clearTimeout(wait.current);
-    if (e && e.detail > 1) return;
     if (!e) {
       onLift();
       return;
     }
+    if (phone) {
+      const tap = nextTap(lastTap.current, { x: e.clientX, y: e.clientY, t: e.timeStamp });
+      lastTap.current = tap.last;
+      if (tap.double) addNow();
+      else wait.current = window.setTimeout(onLift, liftWaitMs(true, BALANCE.ui.cardLift.waitMs));
+      return;
+    }
+    if (e.detail > 1) return;
     wait.current = window.setTimeout(onLift, BALANCE.ui.cardLift.waitMs);
   };
   const addNow = () => {
@@ -1547,7 +1558,7 @@ function ListCard({
           pick={{ start: starts[hikerId], onPick: onPickStart }}
           onEnter={addNow}
           onPress={press}
-          rootProps={{ ...drag, onDoubleClick: addNow }}
+          rootProps={{ ...drag, ...(phone ? {} : { onDoubleClick: addNow }) }}
         />
       </div>
       {startTree && !up && (

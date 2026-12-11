@@ -35,7 +35,7 @@ const P = BALANCE.injuries.plate;
 
 /** The plate's tooltip: on hover, or a long-press (focus). None outside a stage. */
 function usePlateTip(text: string) {
-  const t = useTooltip(text, { prefer: 'below', className: styles.tip });
+  const t = useTooltip(text, { prefer: 'below', className: styles.tip, tap: true });
   return { anchorProps: t.inline ? {} : t.anchor, floating: t.inline ? null : t.tip };
 }
 

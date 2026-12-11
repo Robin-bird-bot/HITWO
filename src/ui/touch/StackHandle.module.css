@@ -1,0 +1,37 @@
+/*
+ * The stack handle (60-phone-controls.md, section 11): a small dark tab on a
+ * stack's top-right corner, bigger to touch than it's drawn. Stage px.
+ */
+.handle {
+  --in: 4px;
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+  /* The tab's middle sits just inside the chip's corner. */
+  transform: translate(calc(50% - var(--in)), calc(-50% + var(--in)));
+  touch-action: none;
+  cursor: grab;
+}
+
+.tab {
+  display: grid;
+  place-items: center;
+  width: var(--tab);
+  height: var(--tab);
+  border-radius: 5px;
+  background: #2b2520;
+  color: #f1eadb;
+  box-shadow:
+    0 0 0 1.5px rgba(241, 234, 219, 0.55),
+    0 2px 3px rgba(0, 0, 0, 0.4);
+}
+
+.tab svg {
+  width: 64%;
+  height: 64%;
+}

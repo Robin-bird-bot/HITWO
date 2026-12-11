@@ -1,6 +1,8 @@
 /**
  * The trail map: tiles, lines, cost badges and hiker tokens on a camera you
  * can scroll (wheel or drag) and zoom (ctrl/pinch + wheel, or the buttons).
+ * On a touch screen one finger drags it and two fingers pinch it, zooming
+ * around their middle (60-phone-controls.md, section 10).
  */
 import {
   useEffect,
@@ -14,6 +16,7 @@ import {
 import type { Hiker, HikerId, Section, Tile } from '../../engine';
 import { hikerColor } from '../../content/characters';
 import { useStage } from '../stage/StageContext';
+import { pinchStep, type Pt } from '../touch/touch';
 import { useDragPointer, useDragState, useDrop, type DropTarget } from '../drag/drag';
 import { NO_DROP } from '../drag/itemDrops';
 import { HikerTokens } from './HikerTokens';
@@ -286,6 +289,10 @@ export function MapView({
   const mapDrop = useDrop('map', itemDrag?.map ?? NO_DROP);
   const viewportRef = useRef<HTMLDivElement>(null);
   const draggedRef = useRef(false);
+  // The fingers (or the mouse) on the map now, by pointer: two pinch it.
+  const fingers = useRef(new Map<number, Pt>());
+  const stopFingers = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopFingers.current?.(), []);
   // A click on the map folds the Trail Signs' banners; hovering a sign brings its banner back.
   const [signFold, setSignFold] = useState(0);
   const [signHover, setSignHover] = useState<string | null>(null);
@@ -320,24 +327,55 @@ export function MapView({
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     if (signs.length) setSignFold((n) => n + 1);
-    draggedRef.current = false;
-    let last = { x: e.clientX, y: e.clientY };
-    const start = last;
+    const on = fingers.current;
+    // The first finger (or the mouse) starts afresh, whatever a lost pointerup left behind.
+    if (e.isPrimary || !on.size) {
+      stopFingers.current?.();
+      on.clear();
+      draggedRef.current = false;
+    }
+    on.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // A second finger: a pinch is never a tap on what's under it.
+    if (on.size > 1) {
+      draggedRef.current = true;
+      return;
+    }
+    const start = { x: e.clientX, y: e.clientY };
     const move = (ev: PointerEvent) => {
-      const dist = Math.hypot(ev.clientX - start.x, ev.clientY - start.y);
+      const last = on.get(ev.pointerId);
+      if (!last) return;
+      const now = { x: ev.clientX, y: ev.clientY };
+      const { fit: f, bounds: b } = live.current;
+      const [one, two] = [...on.entries()];
+      if (one && two) {
+        // Two fingers: zoom by how far apart they are, around their middle, and pan with it.
+        const before = [one[1], two[1]] as const;
+        on.set(ev.pointerId, now);
+        const after = [on.get(one[0])!, on.get(two[0])!] as const;
+        const step = pinchStep(before, after);
+        const at = { x: (step.at.x - f.left) / f.scale, y: (step.at.y - f.top) / f.scale };
+        setCamera((c) =>
+          panBy(zoomAt(c, step.factor, at, b), step.dx / f.scale, step.dy / f.scale, b),
+        );
+        return;
+      }
+      const dist = Math.hypot(now.x - start.x, now.y - start.y);
       if (!draggedRef.current && dist < DRAG_THRESHOLD) return;
       draggedRef.current = true;
-      const { fit: f, bounds: b } = live.current;
-      const dx = (ev.clientX - last.x) / f.scale;
-      const dy = (ev.clientY - last.y) / f.scale;
-      last = { x: ev.clientX, y: ev.clientY };
-      setCamera((c) => panBy(c, dx, dy, b));
+      on.set(ev.pointerId, now);
+      setCamera((c) => panBy(c, (now.x - last.x) / f.scale, (now.y - last.y) / f.scale, b));
     };
-    const up = () => {
+    const up = (ev: PointerEvent) => {
+      on.delete(ev.pointerId);
+      if (!on.size) stop();
+    };
+    const stop = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
+      stopFingers.current = null;
     };
+    stopFingers.current = stop;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);

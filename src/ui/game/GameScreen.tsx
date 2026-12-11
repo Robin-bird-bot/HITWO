@@ -246,7 +246,8 @@ import { atTrailhead } from '../../engine/challenges/infoboard';
 import { gogglesOn } from '../../engine/items/phoneApps';
 import { signsShowing } from '../../engine/challenges/trailSign';
 import { debugEnabled } from '../debug/debugEnabled';
-import { deviceLine, isPhone } from '../app/device';
+import { deviceLine, isPhone, useIsPhone } from '../app/device';
+import { CancelButton } from '../touch/CancelButton';
 import { useAutoPass, useShowPlaced } from '../debug/testingSettings';
 import { InfoboardWindow } from '../infoboard/InfoboardWindow';
 import { InjuryDiamonds } from '../hikers/InjuryDiamonds';
@@ -1227,7 +1228,14 @@ export function GameScreen({
     setStash(null);
     setPendingTile(null);
     setMode({ kind: 'tool', itemUid });
-    setNote(`Click a tile with a gold ring to use the ${name ?? 'tool'}. Esc to stop.`);
+    // Phone mode: the ✕ CANCEL button stops it (60, section 10).
+    setNote(
+      deviceLine(
+        `Click a tile with a gold ring to use the ${name ?? 'tool'}. Esc to stop.`,
+        isPhone(),
+        `Tap a tile with a gold ring to use the ${name ?? 'tool'}. Tap ✕ to stop.`,
+      ),
+    );
   };
   /** What a pack click (or the drop menu's use) does: at once, or its choice first. */
   const runClick = (h: Hiker, pick: StashPick & { kind: 'item' }, click: PackClick) => {
@@ -1386,8 +1394,12 @@ export function GameScreen({
       setMode({ kind: wheelLook ? 'walk' : 'idle' });
       setNote(
         wheelLook
-          ? // Phone mode's `Tap ✕ to cancel` comes with the ✕ CANCEL button (60, section 10).
-            'Click a glowing tile to walk there. Esc cancels.'
+          ? // Phone mode: the ✕ CANCEL button cancels it (60, section 10).
+            deviceLine(
+              'Click a glowing tile to walk there. Esc cancels.',
+              isPhone(),
+              'Tap a glowing tile to walk there. Tap ✕ to cancel.',
+            )
           : deviceLine('Click a tile with a gold ring to move there.', isPhone()),
       );
     } else if (id === 'moveAll') {
@@ -1487,6 +1499,33 @@ export function GameScreen({
 
   // Who a group action skipped stays up beside any newer message.
   const turnNote = [skipNote, note].filter(Boolean).join(' ') || undefined;
+  /**
+   * Phone mode's ✕ CANCEL (60, section 10): what Esc does on a computer, for
+   * a mode waiting on the map (walking, a tool, Move All, a trait's tile), or
+   * else a group being picked.
+   */
+  const phone = useIsPhone();
+  const cancelMode =
+    mode.kind === 'walk' ||
+    mode.kind === 'moveAll' ||
+    mode.kind === 'tool' ||
+    mode.kind === 'abilityTile';
+  const cancelGroup = (group.length > 0 || picking) && !pendingTile && !groupAsk;
+  const onCancelMode = !phone
+    ? undefined
+    : cancelMode
+      ? () => {
+          setMode({ kind: 'idle' });
+          setNote(undefined);
+          setAbilityTileId(null);
+        }
+      : cancelGroup
+        ? () => {
+            setGroup([]);
+            setPicking(false);
+            setNote(undefined);
+          }
+        : undefined;
   // A window over the map hides the wheel and its card.
   const windowOpen =
     !!state.scavenge ||
@@ -2365,10 +2404,18 @@ export function GameScreen({
                 </WheelCard>
               )}
               {/* With the wheel, notes ("Click a glowing tile…") are a toast at the bottom. */}
-              {wheelLook && turnNote && !wheelCard && !windowOpen && (
+              {wheelLook && turnNote && !wheelCard && !windowOpen ? (
                 <p className={wheelStyles.toast} role="status">
                   {turnNote}
+                  {onCancelMode && <CancelButton onCancel={onCancelMode} />}
                 </p>
+              ) : (
+                onCancelMode &&
+                !windowOpen && (
+                  <div className={wheelStyles.toast}>
+                    <CancelButton onCancel={onCancelMode} />
+                  </div>
+                )
               )}
               {selected && pendingTile && pendingCenter && (
                 <MovePopover

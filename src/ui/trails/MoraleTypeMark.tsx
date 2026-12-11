@@ -17,7 +17,8 @@ export function MoraleTypeMark({ type, size = 14 }: { type: MoraleTypeId; size?:
       <span className={styles.tipName}>{def.name.toUpperCase()}</span>
       <span className={styles.tipText}>{moraleRule(def)}</span>
     </>,
-    { className: styles.tip },
+    // Phone mode: a tap opens it (60, section 9).
+    { className: styles.tip, tap: true },
   );
   return (
     <>

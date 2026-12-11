@@ -39,8 +39,9 @@ function Tip({ look }: { look: ConditionLook }) {
  * The badge's tip (Phase 10.6): in the stage's top layer, placed so it's
  * never cut off; in place only where there's no stage (mockups).
  */
-function useConditionTip(look: ConditionLook, open?: boolean) {
-  const t = useTooltip(<TipBody look={look} />, { className: styles.floatTip });
+function useConditionTip(look: ConditionLook, open?: boolean, tap = true) {
+  // Phone mode: a tap opens it, unless it sits inside another control (60, section 9).
+  const t = useTooltip(<TipBody look={look} />, { className: styles.floatTip, tap });
   const inline = t.inline || !!open;
   return {
     anchorProps: inline ? {} : t.anchor,
@@ -90,7 +91,7 @@ export function ConditionDot({
 }) {
   const tone = TONE_LOOK[look.tone];
   const corner = look.stacks !== undefined ? `×${look.stacks}` : look.short;
-  const tip = useConditionTip(look, open);
+  const tip = useConditionTip(look, open, focusable);
   return (
     <span
       {...tip.anchorProps}

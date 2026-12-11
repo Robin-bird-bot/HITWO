@@ -5,6 +5,7 @@
  */
 import { useState, type CSSProperties } from 'react';
 import type { TrailPass } from '../../store/passes';
+import { deviceLine, useIsPhone } from '../app/device';
 import { passStore, usePasses } from '../app/gameStore';
 import { ParchConfirm, ParchWindow } from '../parchment/ParchWindow';
 import parch from '../parchment/parchment.module.css';
@@ -24,13 +25,15 @@ export function ManagePasses({
   onCopied(): void;
 }) {
   const { list } = usePasses();
+  // Phone mode: the passes are on this phone (60, section 12).
+  const phone = useIsPhone();
   const [editing, setEditing] = useState<TrailPass | null>(null);
   const [deleting, setDeleting] = useState<TrailPass | null>(null);
 
   return (
     <>
       <ParchWindow
-        kicker="ON THIS COMPUTER"
+        kicker={deviceLine('ON THIS COMPUTER', phone, 'ON THIS PHONE')}
         title={editing ? `Edit ${possessive(editing.name)} Pass` : 'Manage Passes'}
         box={{ left: (1600 - WIDTH) / 2, top: editing ? 40 : 110, width: WIDTH }}
         onClose={() => (editing ? setEditing(null) : onClose())}
@@ -50,7 +53,9 @@ export function ManagePasses({
             />
           </div>
         ) : list.passes.length === 0 ? (
-          <p className={`${parch.body} ${styles.empty}`}>No passes on this computer yet.</p>
+          <p className={`${parch.body} ${styles.empty}`}>
+            {deviceLine('No passes on this computer yet.', phone, 'No passes on this phone yet.')}
+          </p>
         ) : (
           <div className={styles.list}>
             {list.passes.map((p) => (
@@ -98,7 +103,11 @@ export function ManagePasses({
       {deleting && (
         <ParchConfirm
           title={`Delete ${possessive(deleting.name)} pass?`}
-          message="Its 3 hike slots and record will be gone from this computer. Copy its save code first if you want a backup. This can’t be undone."
+          message={deviceLine(
+            'Its 3 hike slots and record will be gone from this computer. Copy its save code first if you want a backup. This can’t be undone.',
+            phone,
+            'Its 3 hike slots and record will be gone from this phone. Copy its save code first if you want a backup. This can’t be undone.',
+          )}
           confirmLabel="Delete pass"
           cancelLabel="Keep it"
           onConfirm={() => {

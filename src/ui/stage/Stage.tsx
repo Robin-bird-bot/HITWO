@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { fitStage, STAGE_HEIGHT, STAGE_WIDTH, type StageFit } from './fitStage';
+import { TitleTips } from '../touch/TitleTips';
 import { StageContext, TopLayerContext } from './StageContext';
 import styles from './Stage.module.css';
 
@@ -37,7 +38,11 @@ export function Stage({ children, backdrop }: { children: ReactNode; backdrop?: 
         }}
       >
         <StageContext.Provider value={fit}>
-          <TopLayerContext.Provider value={topLayer}>{children}</TopLayerContext.Provider>
+          <TopLayerContext.Provider value={topLayer}>
+            {children}
+            {/* Phone mode: a long-press shows a title's words (60, section 9). */}
+            <TitleTips />
+          </TopLayerContext.Provider>
         </StageContext.Provider>
         <div ref={setTopLayer} className={styles.topLayer} />
       </div>

@@ -15,6 +15,7 @@ import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
 import { readyHikerIds } from '../../content/hikerLocks';
 import { freeColor, nextNo, type PassInput, type TrailPass } from '../../store/passes';
+import { deviceLine, useIsPhone } from '../app/device';
 import { passStore, usePasses } from '../app/gameStore';
 import { useReducedMotion } from '../app/useReducedMotion';
 import parch from '../parchment/parchment.module.css';
@@ -45,6 +46,8 @@ const transformOf = (m: Move) =>
 
 export function WhosHiking({ fadeIn, onPicked }: WhosHikingProps) {
   const reduced = useReducedMotion();
+  // Phone mode: the passes are on this phone (60, section 12).
+  const phone = useIsPhone();
   const { list, broken, waiting } = usePasses();
   const passes = list.passes;
   const [now] = useState(() => new Date());
@@ -176,12 +179,18 @@ export function WhosHiking({ fadeIn, onPicked }: WhosHikingProps) {
   return (
     <main className={styles.screen} aria-label="Who’s Hiking?">
       <div ref={bannerRef} className={`${parch.parch} ${styles.banner}`}>
-        <div className={`${parch.pix} ${styles.k}`}>ON THIS COMPUTER</div>
+        <div className={`${parch.pix} ${styles.k}`}>
+          {deviceLine('ON THIS COMPUTER', phone, 'ON THIS PHONE')}
+        </div>
         <h1>Who’s Hiking?</h1>
       </div>
       {broken && (
         <p className={styles.broken} role="status">
-          Your passes couldn’t be read. Their hikes are still on this computer.
+          {deviceLine(
+            'Your passes couldn’t be read. Their hikes are still on this computer.',
+            phone,
+            'Your passes couldn’t be read. Their hikes are still on this phone.',
+          )}
         </p>
       )}
 
