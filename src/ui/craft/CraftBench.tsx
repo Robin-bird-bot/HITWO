@@ -20,6 +20,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { sfx } from '../../audio/engine';
 import { ASSETS } from '../../config/assets';
 import { BALANCE } from '../../config/balance';
+import { deviceLine, useIsPhone } from '../app/device';
 import { ITEMS } from '../../content';
 import {
   autoPay,
@@ -95,6 +96,7 @@ export function CraftBench({
   onDispatch(action: Action): void;
 }) {
   const reduced = useReducedMotion();
+  const phone = useIsPhone();
   // The equipped table skin (55, section 19). The TrailMate look keeps its own screen.
   const tableSkin = useTableSkin();
   const skin =
@@ -348,7 +350,7 @@ export function CraftBench({
                 disabled={!inBench || !s || !!busy}
                 aria-label={
                   inBench && s
-                    ? `${resourceName(s.resource)} (click to take it back)`
+                    ? `${resourceName(s.resource)} ${deviceLine('(click to take it back)', phone)}`
                     : ghost
                       ? `Missing: ${
                           ghostPart?.ids?.length
@@ -436,7 +438,10 @@ export function CraftBench({
           ) : bench.length ? (
             'No recipe matches yet. Keep adding, or pick a recipe below.'
           ) : (
-            'Pick a recipe in the book, or click resources to fill the bench yourself.'
+            deviceLine(
+              'Pick a recipe in the book, or click resources to fill the bench yourself.',
+              phone,
+            )
           )}
         </p>
         {needsNode && (
@@ -489,6 +494,7 @@ function Tray({
   onAdd(from: string, id: ResourceId): void;
   onDispatch(action: Action): void;
 }) {
+  const phone = useIsPhone();
   const pool = craftPool(state, hiker);
   const starred = state.starred?.resources ?? [];
   const chips = (h: Hiker, own: boolean) =>
@@ -550,8 +556,10 @@ function Tray({
       <div className={styles.group} data-tip>
         <span className={styles.label}>TIP</span>
         <span className={styles.hint}>
-          Click a recipe to fill the bench, or click resources to fill it yourself. ★ marks what to
-          save and look for.
+          {deviceLine(
+            'Click a recipe to fill the bench, or click resources to fill it yourself. ★ marks what to save and look for.',
+            phone,
+          )}
         </span>
       </div>
     </div>

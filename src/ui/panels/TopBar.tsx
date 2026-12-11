@@ -34,10 +34,12 @@ import { SKIP_CRAFT_REVEAL_SETTING, useSkipCraftReveal } from '../craft/craftSet
 import { Panel } from './Panel';
 import { Popout } from './Popout';
 import { SoundSettings } from './SoundSettings';
+import { ControlsSettings } from './ControlsSettings';
 import { MOVE_ON_SETTING, useMoveOn } from '../game/nextStep';
 import { LOOK_SETTINGS, type LookSetting } from '../app/lookSettings';
 import { MAP_TOOLS_LAYOUT, readLayout, withStripOff, writeLayout } from '../map/mapTools';
 import { useDeviceSetting } from '../app/deviceSetting';
+import { deviceLine, useIsPhone } from '../app/device';
 import { usePanelCollapsed } from './panelState';
 import panel from './Panel.module.css';
 import styles from './TopBar.module.css';
@@ -297,6 +299,7 @@ export function SettingsBody({
   moreTesting?: ReactNode;
 }) {
   const menu = list === 'all';
+  const phone = useIsPhone();
   const mode = useUiMode();
   const warnings = useTraitWarnings();
   const mapStyle = useMapStyle();
@@ -310,6 +313,8 @@ export function SettingsBody({
   return (
     <>
       <SoundSettings />
+      {/* Phone mode's switches (60-phone-controls.md, section 2), in both lists. */}
+      <ControlsSettings />
       <div className={styles.setting}>
         <span className={styles.settingName}>Screen</span>
         <div className={styles.segmented} role="radiogroup" aria-label="Screen">
@@ -326,7 +331,9 @@ export function SettingsBody({
             </button>
           ))}
         </div>
-        <span className={styles.small}>{MODES.find((m) => m.id === mode)?.text}</span>
+        <span className={styles.small}>
+          {deviceLine(MODES.find((m) => m.id === mode)?.text ?? '', phone)}
+        </span>
       </div>
       <div className={styles.setting}>
         <span className={styles.settingName}>Trait warnings</span>

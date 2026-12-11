@@ -246,6 +246,7 @@ import { atTrailhead } from '../../engine/challenges/infoboard';
 import { gogglesOn } from '../../engine/items/phoneApps';
 import { signsShowing } from '../../engine/challenges/trailSign';
 import { debugEnabled } from '../debug/debugEnabled';
+import { deviceLine, isPhone } from '../app/device';
 import { useAutoPass, useShowPlaced } from '../debug/testingSettings';
 import { InfoboardWindow } from '../infoboard/InfoboardWindow';
 import { InjuryDiamonds } from '../hikers/InjuryDiamonds';
@@ -1385,13 +1386,14 @@ export function GameScreen({
       setMode({ kind: wheelLook ? 'walk' : 'idle' });
       setNote(
         wheelLook
-          ? 'Click a glowing tile to walk there. Esc cancels.'
-          : 'Click a tile with a gold ring to move there.',
+          ? // Phone mode's `Tap ✕ to cancel` comes with the ✕ CANCEL button (60, section 10).
+            'Click a glowing tile to walk there. Esc cancels.'
+          : deviceLine('Click a tile with a gold ring to move there.', isPhone()),
       );
     } else if (id === 'moveAll') {
       const ready = bringOptions(state, selected).filter((o) => o.reason === null);
       setMode({ kind: 'moveAll', bring: ready.map((o) => o.hiker.id) });
-      setNote('Click a tile with a gold ring, then check who comes along.');
+      setNote(deviceLine('Click a tile with a gold ring, then check who comes along.', isPhone()));
     } else if (id === 'sleep') {
       setMode({ kind: 'sleep' });
       setNote(undefined);

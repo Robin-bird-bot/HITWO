@@ -1,0 +1,15 @@
+/* Settings → Controls (60-phone-controls.md, section 2): three rows under one heading. */
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.row + .row {
+  margin-top: 6px;
+}
+
+.name {
+  font-size: 13px;
+  color: var(--text-muted);
+}

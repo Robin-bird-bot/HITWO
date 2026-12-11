@@ -6,6 +6,8 @@
  * counts in (59-injuries-slots-and-black-diamond.md, section 4) the speed is
  * 0: the game sits still and no clock runs.
  *
+ * - **Stopped:** a speed of 0 (Phone mode held upright: the turn screen
+ *   covers the game) stops every frame loop until it turns back.
  * - **Frame loops** multiply each frame's seconds by the speed
  *   (`useGameSpeedRef`, or the shared `useFixedLoop` and `useCountdown`).
  * - **Waits that are part of play** (a preview, the ranger's steps, a swap)

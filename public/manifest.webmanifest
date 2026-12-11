@@ -1,0 +1,14 @@
+{
+  "name": "Hike in the Woods",
+  "short_name": "Hike in the Woods",
+  "start_url": "/HITWO/",
+  "scope": "/HITWO/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#1D2220",
+  "theme_color": "#1D2220",
+  "icons": [
+    { "src": "/HITWO/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/HITWO/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -17,6 +17,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
+import { useIsPhone } from '../app/device';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { Icon } from '../icons/Icon';
 import { actionForKey, ringPlace, type WheelAction } from './wheel';
@@ -48,6 +49,7 @@ export function ActionWheel({
   onClose,
 }: ActionWheelProps) {
   const reduced = useReducedMotion();
+  const phone = useIsPhone();
   const [out, setOut] = useState(reduced);
   const [hint, setHint] = useState<WheelAction | null>(null);
   const [shake, setShake] = useState<{ id: string; n: number } | null>(null);
@@ -150,7 +152,8 @@ export function ActionWheel({
         ) : (
           <>
             <b>{title}</b>
-            <span>Pick an action, or press 1 to {n}.</span>
+            {/* Phone mode has no number keys (60, section 12). */}
+            <span>{phone ? 'Pick an action.' : `Pick an action, or press 1 to ${n}.`}</span>
           </>
         )}
       </Bubble>

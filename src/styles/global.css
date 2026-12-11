@@ -89,3 +89,32 @@ img {
 [data-dragging='true'] [data-drag-handle] {
   cursor: grabbing;
 }
+
+/*
+ * Phone mode (60-phone-controls.md, section 4): App sets data-device on <html>.
+ * - No scrolling or zooming the page: touch-action none on the stage and the
+ *   phone layer. A list that scrolls is a scroll box of its own, so the
+ *   stage's none stops there; inside the stage everything pans by default
+ *   (pan-x pan-y: scrolling, never zooming), and a component's own rule wins
+ *   (`:where` has no weight).
+ * - No double-tap zoom on a button (manipulation), no text selection, no
+ *   magnifier, no long-press menu.
+ */
+html[data-device='phone'] [data-stage],
+html[data-device='phone'] [data-phone-layer] {
+  touch-action: none;
+}
+
+:where(html[data-device='phone'] [data-stage] *) {
+  touch-action: pan-x pan-y;
+}
+
+:where(html[data-device='phone'] button) {
+  touch-action: manipulation;
+}
+
+html[data-device='phone'] body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}

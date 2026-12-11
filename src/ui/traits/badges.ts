@@ -25,6 +25,7 @@ import {
   workingNow,
 } from '../../engine';
 import type { ForecastView } from './forecastView';
+import { deviceLine, isPhone } from '../app/device';
 import { atLevel, levelsOf, stepFor, stepLevelOf } from '../../content/trails/trees';
 import { stepText } from '../../content/trails/traits';
 import { shade, stepBadge } from '../trails/stepLook';
@@ -287,7 +288,10 @@ function trailBase(state: GameState, hiker: Hiker, traitId: string, slot: number
     ...base,
     toggle: { on, canSwitch },
     status: {
-      text: on ? 'On now. Click to switch it off.' : 'Off now. Click to switch it on.',
+      text: deviceLine(
+        on ? 'On now. Click to switch it off.' : 'Off now. Click to switch it on.',
+        isPhone(),
+      ),
       tone: 'info',
     },
   };

@@ -39,7 +39,7 @@ import { toScene } from '../sceneCoords';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
-import { coarsePointer } from '../shell/coarse';
+import { isPhone } from '../../app/device';
 import { GameShell, Scene } from '../shell/GameShell';
 import { MagmaPattern } from '../shell/MagmaPattern';
 import { Pad } from '../shell/Pad';
@@ -178,7 +178,7 @@ function onScenePicture(target: EventTarget): boolean {
 
 export function FloorIsLava({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [phone] = useState(coarsePointer);
+  const [phone] = useState(isPhone);
   const [game, setGame] = useState(() =>
     newFloorIsLava(
       { tier, ...(typeof settings.height === 'number' ? { height: settings.height } : {}) },

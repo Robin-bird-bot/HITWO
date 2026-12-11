@@ -1,0 +1,148 @@
+/*
+ * How are you playing? (60-phone-controls.md, section 1). Window pixels, not
+ * stage pixels: it sizes to the window (vw / vh), so it reads on a phone.
+ */
+.screen {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #0a110e;
+  touch-action: none;
+}
+
+.content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4vh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+/* The paper plate: BEFORE WE START over the question. */
+.plate {
+  position: relative;
+  padding: 1.2vh 4vw 1.6vh;
+  text-align: center;
+  color: #2a2420;
+  background: #f4ecd9;
+  border: 3px solid #2a2420;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45);
+}
+
+.plate small {
+  display: block;
+  font-family: var(--font-pixel);
+  font-size: max(11px, 1.5vh);
+  letter-spacing: 0.14em;
+  color: #c8423a;
+}
+
+.plate h1 {
+  margin: 0;
+  font: 400 max(28px, 7vh) / 1.05 var(--font-slab);
+}
+
+.row {
+  display: flex;
+  gap: 6vw;
+}
+
+/* A big paper button. */
+.choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.6vh;
+  width: min(34vw, 52vh);
+  aspect-ratio: 1 / 0.82;
+  padding: 0;
+  color: #2a2420;
+  background: #f4ecd9;
+  border: 4px solid #2a2420;
+  border-radius: 6px;
+  box-shadow:
+    0 8px 0 #2a2420,
+    0 14px 24px rgba(0, 0, 0, 0.45);
+  touch-action: manipulation;
+}
+
+.choice:hover,
+.choice:focus-visible {
+  background: #fbf4e2;
+}
+
+.choice:active {
+  transform: translateY(4px);
+  box-shadow:
+    0 4px 0 #2a2420,
+    0 8px 16px rgba(0, 0, 0, 0.45);
+}
+
+/* The last pick: a gold outline. */
+.choice[data-last] {
+  outline: 5px solid #e9b44c;
+  outline-offset: 5px;
+}
+
+.icon {
+  width: 38%;
+  height: auto;
+  color: #2a2420;
+}
+
+.choice b {
+  font: 400 max(22px, 5.2vh) / 1 var(--font-slab);
+}
+
+.sub {
+  font-family: var(--font-pixel);
+  font-size: max(10px, 1.6vh);
+  letter-spacing: 0.12em;
+  color: #6a5844;
+}
+
+/* LAST TIME: a gold tag, tipped, on the top-right corner. */
+.lastTag {
+  position: absolute;
+  top: -1.6vh;
+  right: -1.2vw;
+  padding: 0.6vh 0.8vw;
+  font-family: var(--font-pixel);
+  font-size: max(10px, 1.4vh);
+  letter-spacing: 0.12em;
+  color: #2a2420;
+  background: #e9b44c;
+  border: 2px solid #2a2420;
+  transform: rotate(4deg);
+}
+
+.foot {
+  font-family: var(--font-pixel);
+  font-size: max(10px, 1.5vh);
+  letter-spacing: 0.1em;
+  color: #d3dfaf;
+  opacity: 0.8;
+  text-align: center;
+}
+
+/* Held upright, the two buttons stack. */
+@media (orientation: portrait) {
+  .row {
+    flex-direction: column;
+    gap: 3vh;
+  }
+
+  .choice {
+    width: min(70vw, 30vh);
+  }
+
+  .plate h1 {
+    font-size: max(26px, 7vw);
+  }
+}

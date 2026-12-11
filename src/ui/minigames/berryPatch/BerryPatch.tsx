@@ -52,7 +52,7 @@ import { useDemoBot, useDemoMode } from '../demo';
 import type { PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
-import { coarsePointer } from '../shell/coarse';
+import { isPhone } from '../../app/device';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
 import { Pad } from '../shell/Pad';
@@ -113,7 +113,7 @@ const hash = (k: number, salt = 0): number =>
   (((k + 1) * 2654435761 + salt * 40503) >>> 0) / 4294967296;
 
 export function BerryPatch({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
-  const [phone] = useState(coarsePointer);
+  const [phone] = useState(isPhone);
   const [game, setGame] = useState(() =>
     newBerryPatch(
       optionsFrom(settings),

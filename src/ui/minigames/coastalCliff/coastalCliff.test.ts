@@ -6,11 +6,12 @@
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { COASTAL_CLIFF, defaultSettings } from '../../../minigames/catalog';
 import { minigameHiker } from '../../../minigames/hikers';
 import { COASTAL_CLIFF_POPUP } from '../../../minigames/popups/dec4';
 import type { Input } from '../../../minigames/popups/types';
+import { setDevice } from '../../app/device';
 import { CoastalCliff } from './CoastalCliff';
 
 const HIKERS = ['finn', 'mom'].map((id) => minigameHiker(id));
@@ -28,7 +29,7 @@ const words = (inputs: readonly Input[]) =>
   inputs.map((i) => (i === 'or' ? 'or' : 'key' in i ? i.key : 'mouse' in i ? i.mouse : i.finger));
 
 describe('Coastal Cliff’s controls (50, section 8)', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => setDevice('computer'));
 
   it('the hint is the words doc’s, and there are no on-screen buttons on a computer', () => {
     const html = render(true);
@@ -39,8 +40,9 @@ describe('Coastal Cliff’s controls (50, section 8)', () => {
     expect(render(false)).not.toContain('<button');
   });
 
-  it('on a phone: ◀ ▶ to run and JUMP, with the phone’s hint', () => {
-    vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) });
+  it('in Phone mode: ◀ ▶ to run and JUMP, with the phone’s hint', () => {
+    // Phone mode, not a touch guess (60-phone-controls.md, section 2).
+    setDevice('phone');
     const html = render(false);
     expect(
       html.match(/<button[^>]*>([^<]*)<\/button>/g)?.map((b) => b.replace(/<[^>]+>/g, '')),

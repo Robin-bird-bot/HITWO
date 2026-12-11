@@ -26,6 +26,7 @@ import { BALANCE } from '../../../config/balance';
 import { PACKS, RARITY_COLORS, type PackId } from '../../../content/packs';
 import { drawnCards, type KeptPack, type PackCard, type Reward } from '../../../store/packOpening';
 import { passStore } from '../../app/gameStore';
+import { deviceLine, useIsPhone } from '../../app/device';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { CARD_W, HikerCard } from '../../hikers/HikerCard';
 import { useTooltip } from '../../layout/Tooltip';
@@ -121,6 +122,7 @@ export function PackRip({
 }) {
   const shop = useShop();
   const reduced = useReducedMotion();
+  const phone = useIsPhone();
   const [phase, setPhase] = useState<ScenePhase>('idle');
   const [drawn, setDrawn] = useState<Drawn | null>(null);
   const [chosen, setChosen] = useState<number[]>([]);
@@ -345,7 +347,11 @@ export function PackRip({
       : null;
   const cashing = !!chosenCard?.have && !mini;
   const title = ripping ? PACKS[pack].name : refund !== null ? SOLD_OUT : (words?.title ?? '');
-  const sub = ripping ? RIP_LINE : refund !== null ? SOLD_OUT_LINE : (words?.sub ?? '');
+  const sub = ripping
+    ? RIP_LINE
+    : refund !== null
+      ? SOLD_OUT_LINE
+      : deviceLine(words?.sub ?? '', phone);
   const type = drawn ? typeBanner(drawn.pack, drawn.type) : null;
   const showLine = !!drawn && !ripping && phase !== 'rays' && phase !== 'take';
 
@@ -534,7 +540,7 @@ export function PackRip({
             </Btn>
           )}
         </div>
-        {ripping && <p className={styles.foot}>{RIP_OR}</p>}
+        {ripping && <p className={styles.foot}>{deviceLine(RIP_OR, phone)}</p>}
         {(turning || choosing) && drawn && <p className={styles.foot}>{FOOT}</p>}
       </div>
     </div>

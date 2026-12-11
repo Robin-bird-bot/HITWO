@@ -8,6 +8,7 @@ import { nameFor } from '../../engine/challenges/minigame';
 import { CARDS, ITEMS } from '../../content';
 import { WONDER_BY_ID } from '../../content/wonders';
 import { Icon } from '../icons/Icon';
+import { deviceLine, isPhone } from '../app/device';
 import { MAP_STYLE, u } from '../../config/mapStyle';
 import { CHECKPOINT_HEX, HEX, type Point } from './mapLayout';
 import type { DropProps } from '../drag/drag';
@@ -378,7 +379,9 @@ export function MapTile({
         <button
           type="button"
           className={styles.guessMark}
-          {...tipProps(`Binoculars: one of ${tile.guess.length} challenges. Click to see them.`)}
+          {...tipProps(
+            `Binoculars: one of ${tile.guess.length} challenges. ${deviceLine('Click to see them.', isPhone())}`,
+          )}
           aria-label="See what Binoculars saw here"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => {

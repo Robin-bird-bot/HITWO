@@ -52,7 +52,7 @@ import { toScene } from '../sceneCoords';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { Squares } from '../quick/TurnBar';
-import { coarsePointer } from '../shell/coarse';
+import { isPhone } from '../../app/device';
 import { GameShell, Scene } from '../shell/GameShell';
 import { Pad } from '../shell/Pad';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
@@ -478,7 +478,7 @@ export function CocoaCounter({ settings, hikers, seed, onDone, still = false }: 
   const running = !still && !game.over;
   const demo = useDemoMode();
   const reduced = useReducedMotion();
-  const [phone] = useState(coarsePointer);
+  const [phone] = useState(isPhone);
   useFixedLoop(running, setGame, tick);
   useReportOnce(game, still, onDone, result);
   const colorOf = (id: string) => hikers.find((h) => h.id === id)?.color ?? g(5);

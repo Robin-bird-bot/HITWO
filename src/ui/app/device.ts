@@ -1,0 +1,171 @@
+/**
+ * Phone mode (60-phone-controls.md, sections 1, 2 and 12): how the game is
+ * played on this browser, Computer or Phone. It belongs to the browser, not
+ * to a pass (`hitwo.device` in localStorage), and is asked every launch on
+ * How are you playing?. `?device=phone` (or `computer`) in the URL wins, for
+ * testing, until the player switches in Settings → Controls.
+ *
+ * It replaces every touch guess (`pointer: coarse`): this is the only file
+ * that may still ask the browser about its pointer.
+ *
+ * Also here: the Controls settings (joysticks fixed or floating, the stick
+ * size), the Safari tip's DON'T SHOW AGAIN, and the words that change with
+ * the device (`press()`, `tapWords()`, `deviceLine()`: section 12).
+ */
+import { useSyncExternalStore } from 'react';
+import { BALANCE } from '../../config/balance';
+import { deviceSetting, useDeviceSetting } from './deviceSetting';
+
+export type Device = 'computer' | 'phone';
+export const DEVICES: readonly Device[] = ['computer', 'phone'];
+
+/** What's stored: a pick, or nothing yet (the very first launch lights neither choice). */
+type StoredDevice = Device | 'unset';
+
+export const DEVICE_SETTING = deviceSetting<StoredDevice>(
+  'hitwo.device',
+  ['computer', 'phone', 'unset'],
+  'unset',
+);
+
+/** `?device=phone` or `?device=computer` in the page's query, or null. */
+export function deviceFromUrl(search: string): Device | null {
+  const named = new URLSearchParams(search).get('device');
+  return named === 'phone' || named === 'computer' ? named : null;
+}
+
+/** The device in play: the URL's when it names one, else the stored pick, else Computer. */
+export function resolveDevice(fromUrl: Device | null, stored: StoredDevice): Device {
+  return fromUrl ?? (stored === 'phone' ? 'phone' : 'computer');
+}
+
+/** The URL's device, read once (null after the player switches in Settings). */
+let urlDevice: Device | null | undefined;
+const fromUrl = (): Device | null => {
+  if (urlDevice === undefined) {
+    urlDevice = typeof window === 'undefined' ? null : deviceFromUrl(window.location.search);
+  }
+  return urlDevice;
+};
+
+/** The device in play now. */
+export const currentDevice = (): Device => resolveDevice(fromUrl(), DEVICE_SETTING.get());
+
+/** Is Phone mode on? (For code outside React's renders; components use `useDevice`.) */
+export const isPhone = (): boolean => currentDevice() === 'phone';
+
+/** Did the URL already say how this launch plays? Then How are you playing? doesn't ask. */
+export const deviceFromThisUrl = (): Device | null => fromUrl();
+
+/** The last pick on this browser, or null the very first time (How are you playing?'s gold outline). */
+export function lastPick(): Device | null {
+  const stored = DEVICE_SETTING.get();
+  return stored === 'unset' ? null : stored;
+}
+
+/** Phone mode on or off: remembered on this browser, and it beats the URL from now on. */
+export function setDevice(device: Device): void {
+  urlDevice = null;
+  DEVICE_SETTING.set(device);
+}
+
+/** The device in play, re-rendering when it changes. */
+export function useDevice(): Device {
+  return useSyncExternalStore(DEVICE_SETTING.subscribe, currentDevice, currentDevice);
+}
+
+/** Is Phone mode on? Re-renders when it changes. */
+export const useIsPhone = (): boolean => useDevice() === 'phone';
+
+// --- Settings → Controls (section 2) -------------------------------------
+
+/** Joysticks: Fixed (in the corners, the default) or Float (where the thumb lands). */
+export type Joysticks = 'fixed' | 'float';
+export const JOYSTICKS_SETTING = deviceSetting<Joysticks>(
+  'hitwo.joysticks',
+  ['fixed', 'float'],
+  'fixed',
+);
+export const useJoysticks = (): Joysticks => useDeviceSetting(JOYSTICKS_SETTING);
+
+/** Stick size: Normal or Big (Claude's call; Big is `BALANCE.phone.bigStick`×). */
+export type StickSize = 'normal' | 'big';
+export const STICK_SIZE_SETTING = deviceSetting<StickSize>(
+  'hitwo.stickSize',
+  ['normal', 'big'],
+  'normal',
+);
+export const useStickSize = (): StickSize => useDeviceSetting(STICK_SIZE_SETTING);
+
+/** How much bigger the sticks are drawn at this size. */
+export const stickScale = (size: StickSize): number =>
+  size === 'big' ? BALANCE.phone.bigStick : 1;
+
+/** The Safari tip's DON'T SHOW AGAIN (section 4). */
+export const HOME_TIP_SETTING = deviceSetting<'show' | 'never'>(
+  'hitwo.homeTip',
+  ['show', 'never'],
+  'show',
+);
+
+// --- The words (section 12) ----------------------------------------------
+
+/** `Click` or `Tap` (or `click` / `tap`). */
+export function press(lower = false, phone: boolean = isPhone()): string {
+  const word = phone ? 'Tap' : 'Click';
+  return lower ? word.toLowerCase() : word;
+}
+
+/** A mouse word and its touch word, in the three cases the game writes them in. */
+const SWAPS: readonly (readonly [RegExp, string])[] = [
+  [/\bRight-click\b/g, 'Long-press'],
+  [/\bright-click\b/g, 'long-press'],
+  [/\bRIGHT-CLICK\b/g, 'LONG-PRESS'],
+  [/\bDouble-click\b/g, 'Double tap'],
+  [/\bdouble-click\b/g, 'double tap'],
+  [/\bDOUBLE-CLICK\b/g, 'DOUBLE TAP'],
+  [/\bClicks\b/g, 'Taps'],
+  [/\bclicks\b/g, 'taps'],
+  [/\bClicking\b/g, 'Tapping'],
+  [/\bclicking\b/g, 'tapping'],
+  [/\bClicked\b/g, 'Tapped'],
+  [/\bclicked\b/g, 'tapped'],
+  [/\bClick\b/g, 'Tap'],
+  [/\bclick\b/g, 'tap'],
+  [/\bCLICK\b/g, 'TAP'],
+];
+
+/** A line with Click made Tap (and right-click a long-press, double-click a double tap). */
+export function tapWords(line: string): string {
+  return SWAPS.reduce((text, [from, to]) => text.replace(from, to), line);
+}
+
+/**
+ * A line in Phone mode's words: its own phone version when it has one
+ * (lines that drop a key or a hover), else Click made Tap. On a computer,
+ * the line as written.
+ */
+export function deviceLine(line: string, phone: boolean, phoneVersion?: string): string {
+  if (!phone) return line;
+  return phoneVersion ?? tapWords(line);
+}
+
+/**
+ * What Phone mode must never say (section 12's test): a click, a hover, the
+ * mouse, or a key (Esc, Shift, Ctrl, Space, Enter, Tab, E, a number). Game
+ * words that look like keys (a challenge SPACE, Character Keys, a card's
+ * tabs) don't count.
+ */
+export function computerWords(line: string): string[] {
+  const found = [
+    ...line.matchAll(
+      /\b(click|clicks|clicking|clicked|right-click|double-click|hover|hovers|hovering|mouse|backtick)\b/gi,
+    ),
+    ...line.matchAll(/\b(Esc|ESC|Shift|SHIFT|Ctrl|CTRL)\b/g),
+    ...line.matchAll(
+      /\b(press|hold|PRESS|HOLD|Press|Hold) (space|Space|SPACE|enter|Enter|ENTER|tab|Tab|TAB|E)\b/g,
+    ),
+    ...line.matchAll(/\bor press \d/gi),
+  ];
+  return found.map((m) => m[0]);
+}

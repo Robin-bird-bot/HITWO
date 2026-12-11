@@ -73,6 +73,7 @@ import { keyCost, lockOf, type HikerLock } from '../../content/hikerLocks';
 import type { KeyKind } from '../../content/packs';
 import { ROSTER, ROSTER_BY_ID } from '../../content/roster';
 import { useDeviceSetting } from '../app/deviceSetting';
+import { deviceLine, useIsPhone } from '../app/device';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { useShowDifficulty } from '../debug/debugFlags';
 import type { HikerSetup } from '../../engine/newGame';
@@ -350,6 +351,7 @@ function SelectScreen({
   onBack(): void;
 }) {
   const { unlocked, dev, wallet, onUnlock, onShop } = keys;
+  const phone = useIsPhone();
   const lock = useCallback((id: string) => lockOf(id, unlocked, dev), [unlocked, dev]);
   const isOpen = useCallback((id: string) => lock(id) === 'open', [lock]);
   // A remembered party (TRY AGAIN) keeps only hikers this pass can pick.
@@ -620,8 +622,9 @@ function SelectScreen({
           <header className={styles.top}>
             <h1 className={styles.heading}>CHOOSE YOUR HIKERS</h1>
             <p className={styles.help}>
-              Drag a card into a spot. Hover a trait to read it, click it to pick it. Click anywhere
-              else on a card to lift it up. Start with 1 to 4 hikers.
+              {phone
+                ? 'Drag a card into a spot. Press and hold a trait to read it, tap it to pick it. Tap anywhere else on a card to lift it up. Start with 1 to 4 hikers.'
+                : 'Drag a card into a spot. Hover a trait to read it, click it to pick it. Click anywhere else on a card to lift it up. Start with 1 to 4 hikers.'}
             </p>
           </header>
           <div className={styles.actions}>
@@ -805,7 +808,10 @@ function SelectScreen({
                   />
                 ))}
                 <p className={styles.stripNote}>
-                  Click a category to go to its row. Press × to hide a row, + to bring it back.
+                  {deviceLine(
+                    'Click a category to go to its row. Press × to hide a row, + to bring it back.',
+                    phone,
+                  )}
                 </p>
               </div>
             )}
@@ -1068,6 +1074,7 @@ function CategoryChip({
   onGo(): void;
 }) {
   const name = category.name.toUpperCase();
+  const phone = useIsPhone();
   return (
     <span
       className={styles.cat}
@@ -1078,8 +1085,12 @@ function CategoryChip({
       <button
         type="button"
         className={styles.catButton}
-        aria-label={`${category.name}: ${cardCount(category.cards)}. ${hidden ? 'Hidden: click to show it and go there.' : 'Click to go there.'}`}
-        title={hidden ? `${category.name}: hidden. Click to show it.` : `Go to ${category.name}`}
+        aria-label={`${category.name}: ${cardCount(category.cards)}. ${deviceLine(hidden ? 'Hidden: click to show it and go there.' : 'Click to go there.', phone)}`}
+        title={
+          hidden
+            ? `${category.name}: hidden. ${deviceLine('Click to show it.', phone)}`
+            : `Go to ${category.name}`
+        }
         onClick={onGo}
       >
         <span className={styles.catCount}>{category.cards}</span>
@@ -1601,6 +1612,7 @@ function LiftedCard({
 }) {
   const L = BALANCE.ui.cardLift;
   const reduced = useReducedMotion();
+  const phone = useIsPhone();
   const boxRef = useRef<HTMLDivElement>(null);
   const [turn, setTurn] = useState(0);
   const [leaving, setLeaving] = useState(false);
@@ -1677,7 +1689,10 @@ function LiftedCard({
     <>
       <div className={styles.veil} data-leaving={leaving || undefined} onClick={putBack} />
       <p className={styles.liftHint} data-leaving={leaving || undefined}>
-        Click the card’s left or right side to turn it over · click outside it to put it back
+        {deviceLine(
+          'Click the card’s left or right side to turn it over · click outside it to put it back',
+          phone,
+        )}
       </p>
       <div
         ref={boxRef}

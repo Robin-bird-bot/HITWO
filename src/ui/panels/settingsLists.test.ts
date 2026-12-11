@@ -27,6 +27,7 @@ const render = (list: 'hike' | 'all') =>
 const at = (html: string, name: string) => html.indexOf(`>${name}<`);
 
 const IN_A_HIKE = [
+  'Controls',
   'Screen',
   'Trait warnings',
   'Map style',
@@ -80,4 +81,20 @@ describe('the main menu’s Settings', () => {
     const menu = packingSource.indexOf('<MenuButton');
     expect(packingSource.slice(menu, menu + 120)).toContain('list="all"');
   });
+});
+
+describe('Settings → Controls (60-phone-controls.md, section 2)', () => {
+  it.each(['hike', 'all'] as const)(
+    'the %s list has Playing on, Joysticks and Stick size',
+    (list) => {
+      const html = render(list);
+      expect(html).toMatch(
+        /aria-label="Playing on".*>Computer<\/button>.*>Phone<\/button>.*Phone: touch controls, held sideways\./s,
+      );
+      expect(html).toMatch(
+        /aria-label="Joysticks".*>Fixed<\/button>.*>Float<\/button>.*Fixed: always in the corners\. Float: where your thumb lands\./s,
+      );
+      expect(html).toMatch(/aria-label="Stick size".*>Normal<\/button>.*>Big<\/button>/s);
+    },
+  );
 });

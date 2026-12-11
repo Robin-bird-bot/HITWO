@@ -46,7 +46,7 @@ import { leafPaths } from '../leafSearch/art';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { toScene } from '../sceneCoords';
-import { coarsePointer } from '../shell/coarse';
+import { isPhone } from '../../app/device';
 import { GameShell, Scene } from '../shell/GameShell';
 import { Pad } from '../shell/Pad';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
@@ -190,7 +190,7 @@ function Rake({ game, hand }: { game: LeafRakerState; hand: { x: number; y: numb
 
 export function LeafRaker({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [phone] = useState(coarsePointer);
+  const [phone] = useState(isPhone);
   const [game, setGame] = useState(() => {
     const s = newLeafRaker(
       leafRakerOptions(settings),

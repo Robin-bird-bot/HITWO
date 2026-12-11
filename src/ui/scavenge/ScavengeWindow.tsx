@@ -25,6 +25,7 @@ import {
 } from 'react';
 import { RESOURCES } from '../../content/resources';
 import { useScavengeReveal } from '../app/lookSettings';
+import { deviceLine, useIsPhone } from '../app/device';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { PosterScene } from './PosterScene';
 import { brushBits, burst, clearedShare, paintCover, seedOf, uncovers } from './brush';
@@ -122,6 +123,7 @@ export function ScavengeWindow({
   // The brush reveal (35-ui-overhaul.md, section 5), a setting: covers to brush away.
   const brush = useScavengeReveal() === 'brush';
   const reduced = useReducedMotion();
+  const phone = useIsPhone();
   const groundRef = useRef<HTMLDivElement>(null);
   const covers = useRef(new Map<number, CoverHandle>());
   // Looking for's recipe book, read only (35-ui-overhaul.md, section 5).
@@ -197,12 +199,12 @@ export function ScavengeWindow({
       ? 'Take it, or pick another card.'
       : anyUp
         ? anyDown
-          ? 'Click a face-up card to pick it, or flip another.'
-          : 'Click a card to pick it.'
+          ? deviceLine('Click a face-up card to pick it, or flip another.', phone)
+          : deviceLine('Click a card to pick it.', phone)
         : anyDown
           ? brush
             ? 'Drag across a card to brush it clear.'
-            : 'Click a card to flip it.'
+            : deviceLine('Click a card to flip it.', phone)
           : 'Pick one card to keep.';
   const flipAll = async () => {
     if (!open) return;

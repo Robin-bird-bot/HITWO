@@ -4,15 +4,21 @@
  * the numbered turn-order badge on a portrait.
  */
 import type { ReactNode } from 'react';
+import { useIsPhone } from '../app/device';
 import styles from './GroupBits.module.css';
 
 export function SelectToggle({ on, onChange }: { on: boolean; onChange(on: boolean): void }) {
+  const phone = useIsPhone();
   return (
     <button
       type="button"
       className={styles.toggle}
       aria-pressed={on}
-      title="Pick several hikers to act one after another (or Shift-click them)"
+      title={
+        phone
+          ? 'Pick several hikers to act one after another'
+          : 'Pick several hikers to act one after another (or Shift-click them)'
+      }
       onClick={(e) => {
         e.stopPropagation();
         onChange(!on);

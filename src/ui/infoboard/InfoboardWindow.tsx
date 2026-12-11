@@ -18,6 +18,7 @@
 import { CARDS } from '../../content/challenges';
 import { useOpenSound } from '../../audio/uiSounds';
 import { sfx } from '../../audio/engine';
+import { useIsPhone } from '../app/device';
 import {
   useEffect,
   useRef,
@@ -118,6 +119,7 @@ interface Props {
 export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
   useOpenSound('infoboard.open');
   const reduced = useReducedMotion();
+  const phone = useIsPhone();
   const board = boardOf(state);
   const pool = posterIds(state);
   const posters = pool.map((id) => posterOf(state, id)).filter((p): p is Poster => !!p);
@@ -408,8 +410,9 @@ export function InfoboardWindow({ state, dispatch, onClose, onShow }: Props) {
         <span className={styles.purseCount}>{state.caps - owed}</span>
       </div>
       <div className={styles.help}>
-        <b>HOVER A POSTER</b> to read it. Drop {IB.pinCaps} cap{IB.pinCaps === 1 ? '' : 's'} to pin
-        up another, or {IB.findCaps} to find one on the map.
+        {/* A phone has no hover: a long-press reads it (60, sections 9 and 12). */}
+        <b>{phone ? 'PRESS AND HOLD A POSTER' : 'HOVER A POSTER'}</b> to read it. Drop {IB.pinCaps}{' '}
+        cap{IB.pinCaps === 1 ? '' : 's'} to pin up another, or {IB.findCaps} to find one on the map.
       </div>
       <button
         type="button"

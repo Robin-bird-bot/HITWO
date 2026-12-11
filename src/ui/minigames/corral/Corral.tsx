@@ -25,6 +25,7 @@ import {
 } from '../../../minigames/corral/logic';
 import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
+import { isPhone } from '../../app/device';
 import { useDemoBot, useDemoMode } from '../demo';
 import ui from '../gpsUi.module.css';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
@@ -62,12 +63,10 @@ const KEY_DIR: Readonly<Record<string, Dir>> = {
   ArrowLeft: 3,
   a: 3,
 };
-const coarse = () =>
-  typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
 
 export function Corral({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [phone] = useState(coarse);
+  const [phone] = useState(isPhone);
   const [game, setGame] = useState(() =>
     newCorral(
       { tier },

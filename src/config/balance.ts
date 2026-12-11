@@ -3260,6 +3260,18 @@ export const BALANCE = {
   },
 
   /**
+   * Phone mode (60-phone-controls.md). Sizes are CSS px unless they say
+   * otherwise.
+   */
+  phone: {
+    /** Settings → Controls' Stick size: Big draws the sticks this much bigger (§2). TODO(wyatt): [1.25], Claude's call. */
+    bigStick: 1.25,
+    /** Turn your phone sideways: the phone outline turns once per this long (s, §3). TODO(wyatt): 2.4, Wyatt's. */
+    turnLoopSec: 2.4,
+    /** Typing: the focused field scrolls into view once the keyboard is up, this long after (ms, §4). TODO(wyatt): [300], Claude's guess. */
+    keyboardWaitMs: 300,
+  },
+  /**
    * Morale types (09-hikers.md; Phase 10.7): checked at the end of every
    * phase for +1, −1 or nothing. Counts include the hiker. TODO(wyatt).
    */

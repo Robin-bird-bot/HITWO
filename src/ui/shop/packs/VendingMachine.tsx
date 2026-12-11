@@ -33,6 +33,7 @@ import {
 import { addKey, addUnopened, machinePrice, soldOut } from '../../../store/packs';
 import type { UnopenedPack } from '../../../store/passes';
 import { costsOf } from '../../../store/shop';
+import { deviceLine, useIsPhone } from '../../app/device';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { Cap } from '../../parchment/Cap';
 import { useShop } from '../shopContext';
@@ -73,6 +74,7 @@ interface Drop {
 export function VendingMachine({ onOpen }: { onOpen?(index: number): void }) {
   const { pass, buy, asking, flyKey, opening } = useShop();
   const reduced = useReducedMotion();
+  const phone = useIsPhone();
   const [pad, setPad] = useState<Keypad>({ pick: { row: 0, col: 0 }, letter: null });
   const [drop, setDrop] = useState<Drop | null>(null);
   /** The slot that last dropped an item: its art fades back in (`n` replays it). */
@@ -322,7 +324,7 @@ export function VendingMachine({ onOpen }: { onOpen?(index: number): void }) {
           </div>
           <div className={styles.sticker}>
             <b>{STICKER_HEAD}</b>
-            {STICKER}
+            {deviceLine(STICKER, phone)}
           </div>
         </div>
 
@@ -476,6 +478,7 @@ function Tray({
   keyRef: RefObject<HTMLSpanElement>;
   onOpen?(index: number): void;
 }) {
+  const phone = useIsPhone();
   const shown = packs.slice(0, TRAY_MAX);
   const extra = packs.length - shown.length;
   const full = packs.length > 0;
@@ -492,7 +495,7 @@ function Tray({
                   className={styles.trayPack}
                   data-tray-pack={u.pack}
                   disabled={!onOpen}
-                  aria-label={`${CLICK_TO_OPEN}: ${PACKS[u.pack].name}`}
+                  aria-label={`${deviceLine(CLICK_TO_OPEN, phone)}: ${PACKS[u.pack].name}`}
                   style={{ '--tilt': `${TILTS[i % TILTS.length]}deg` } as CSSProperties}
                   onClick={() => onOpen?.(i)}
                 >
@@ -506,7 +509,7 @@ function Tray({
                 </span>
               )}
             </span>
-            {full && <span className={styles.open}>{CLICK_TO_OPEN}</span>}
+            {full && <span className={styles.open}>{deviceLine(CLICK_TO_OPEN, phone)}</span>}
           </>
         ) : (
           <span className={styles.push}>{PUSH}</span>

@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { useIsPhone } from '../app/device';
 import { useDraggable } from '../windows/useDraggable';
 import type { WindowId } from '../windows/windowLayout';
 import { usePanelCollapsed, type PanelId } from './panelState';
@@ -37,6 +38,7 @@ export function Panel({
   children,
 }: PanelProps) {
   const [collapsed, toggle] = usePanelCollapsed(id);
+  const phone = useIsPhone();
   const { ref, windowProps, translate } = useDraggable<HTMLElement>(
     movable ? (id as WindowId) : undefined,
   );
@@ -55,7 +57,8 @@ export function Panel({
       <header
         className={styles.header}
         data-drag-handle={movable ? '' : undefined}
-        title={movable ? 'Drag to move. Double-click to put it back.' : undefined}
+        // Not on a phone: windows don't move there (60, section 10).
+        title={movable && !phone ? 'Drag to move. Double-click to put it back.' : undefined}
       >
         <div className={styles.title}>{title}</div>
         {aside && <div className={styles.aside}>{aside}</div>}
