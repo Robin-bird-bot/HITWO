@@ -31,11 +31,10 @@ import {
   rulesOf,
   slowerOpt,
   slowerShare,
-  tapRow,
   tierIn,
   timeBar,
 } from './common';
-import type { GamePopup } from './types';
+import type { GamePopup, PhoneSwitch } from './types';
 
 const MG = BALANCE.minigames;
 
@@ -66,9 +65,14 @@ export const TRAILDLE_POPUP: GamePopup = {
       odd(s) && line('The last hiker plays alone.'),
     ),
   controls: [
-    { action: 'SET', inputs: [mouse('Click or scroll'), OR, finger('Tap'), OR, ...key('↑', '↓')] },
+    { action: 'SET', inputs: [mouse('Click or scroll'), OR, ...key('↑', '↓')] },
     { action: 'MOVE', inputs: [...key('←', '→')] },
-    { action: 'GUESS', inputs: [...key('ENTER'), OR, mouse('Click GO'), OR, finger('Tap GO')] },
+    { action: 'GUESS', inputs: [...key('ENTER'), OR, mouse('Click GO')] },
+  ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'SET', inputs: [{ finger: 'Tap ▲ ▼' }] },
+    { action: 'GUESS', inputs: [{ finger: 'Tap GO' }] },
   ],
   chips: () => ['IN PAIRS'],
   ifFail: [],
@@ -138,7 +142,9 @@ export const FIND_PATH_POPUP: GamePopup = {
         prepNumber(s, P_('lantern')) === 0 &&
         line(`Fog: only your last ${FP.fogPicks} picks stay visible.`),
     ),
-  controls: [{ action: 'STEP', inputs: [mouse('Click a tile'), OR, finger('Tap a tile')] }],
+  controls: [{ action: 'STEP', inputs: [mouse('Click a tile')] }],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'STEP', inputs: [{ finger: 'Tap a tile' }] }],
   chips: (s) => [
     'TAKE TURNS',
     ...(findPathFog(s) && prepNumber(s, P_('lantern')) === 0 ? ['FOG'] : []),
@@ -219,8 +225,13 @@ export const TRAIL_MAP_POPUP: GamePopup = {
         line('Locked tiles are already turned the right way.', fromTier(2)),
     ),
   controls: [
-    { action: 'TURN', inputs: [mouse('Click'), OR, finger('Tap')] },
+    { action: 'TURN', inputs: [mouse('Click')] },
     { action: 'TURN BACK', inputs: [mouse('Right-click')] },
+  ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'TURN', inputs: [{ finger: 'Tap a tile' }] },
+    { action: 'TURN BACK', inputs: [{ finger: 'Set TURN BACK, then tap' }] },
   ],
   chips: () => ['ALL TOGETHER'],
   ifFail: [],
@@ -275,7 +286,9 @@ export const PICTURE_PUZZLE_POPUP: GamePopup = {
       tierIn(s) === 1 && line('A piece in its right spot locks.', 'TIER I'),
       odd(s) && line('The last hiker plays alone.'),
     ),
-  controls: [{ action: 'MOVE', inputs: [mouse('Drag a piece'), OR, finger('Drag a piece')] }],
+  controls: [{ action: 'MOVE', inputs: [mouse('Drag a piece')] }],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'MOVE', inputs: [{ finger: 'Drag a piece' }] }],
   chips: () => ['IN PAIRS'],
   ifFail: [],
   bars(s) {
@@ -337,7 +350,9 @@ export const CRACKED_POTS_POPUP: GamePopup = {
       odd(s) && line('The last hiker plays alone.'),
     );
   },
-  controls: [{ action: 'MOVE', inputs: [mouse('Drag a shard'), OR, finger('Drag a shard')] }],
+  controls: [{ action: 'MOVE', inputs: [mouse('Drag a shard')] }],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'MOVE', inputs: [{ finger: 'Drag a shard' }] }],
   chips: () => ['IN PAIRS'],
   ifFail: FAIL_ENERGY,
   bars(s) {
@@ -412,11 +427,13 @@ export const MINEFIELD_POPUP: GamePopup = {
         line('There’s a clock: when it runs out, everyone still in fails.', fromTier(2)),
     ),
   controls: [
-    { action: 'MOW', inputs: [mouse('Click'), OR, finger('Tap')] },
-    {
-      action: 'BAG IT',
-      inputs: [mouse('Right-click'), OR, finger('Long-press'), OR, ...key('F')],
-    },
+    { action: 'MOW', inputs: [mouse('Click')] },
+    { action: 'BAG IT', inputs: [mouse('Right-click'), OR, ...key('F')] },
+  ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'MOW', inputs: [{ finger: 'Tap' }] },
+    { action: 'BAG IT', inputs: [{ finger: 'Set BAG IT, then tap' }] },
   ],
   chips: () => ['TAKE TURNS'],
   ifFail: [],
@@ -494,9 +511,15 @@ export const THIN_ICE_POPUP: GamePopup = {
     );
   },
   controls: [
-    { action: 'STEP', inputs: [mouse('Click next to you'), OR, finger('Tap')] },
-    { action: 'PICK', inputs: [mouse('Click 2 away'), OR, finger('Tap')] },
-    { action: 'FLAG', inputs: [mouse('Right-click'), OR, finger('Long-press')] },
+    { action: 'STEP', inputs: [mouse('Click next to you')] },
+    { action: 'PICK', inputs: [mouse('Click 2 away')] },
+    { action: 'FLAG', inputs: [mouse('Right-click')] },
+  ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'STEP', inputs: [{ finger: 'Tap next to you' }] },
+    { action: 'PICK', inputs: [{ finger: 'Tap 2 away' }] },
+    { action: 'FLAG', inputs: [{ finger: 'Set FLAG, then tap' }] },
   ],
   chips: () => ['ONE AT A TIME'],
   ifFail: [{ who: 'each', label: 'Each hiker who falls in:', value: 'Soaked' }],
@@ -575,8 +598,13 @@ export const FAKE_SIGNS_POPUP: GamePopup = {
       hidesOld(s) && line('Only the newest rule is shown. Remember the rest!', fromTier(4)),
     ),
   controls: [
-    { action: 'REAL', inputs: [mouse('Click REAL'), OR, finger('Tap REAL'), OR, ...key('R')] },
-    { action: 'FAKE', inputs: [mouse('Click FAKE'), OR, finger('Tap FAKE'), OR, ...key('F')] },
+    { action: 'REAL', inputs: [mouse('Click REAL'), OR, ...key('R')] },
+    { action: 'FAKE', inputs: [mouse('Click FAKE'), OR, ...key('F')] },
+  ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'REAL', inputs: [{ button: 'REAL' }] },
+    { action: 'FAKE', inputs: [{ button: 'FAKE' }] },
   ],
   chips: () => ['ONE AT A TIME'],
   ifFail: [],
@@ -904,6 +932,18 @@ const findMode = (s: MinigameSettings): Mode => {
 /** "snack", or Fossil Dig's "fossil" (47, section 9.1). */
 const findWord = (s: MinigameSettings) => (s.skin === 'fossils' ? 'fossil' : 'snack');
 
+/**
+ * The flashlights' switch on a phone (60-phone-controls.md, sections 7 and
+ * 8.1; words from 59-60-game-text.md): FINGER first (Claude's call).
+ */
+export const LIGHT_SWITCH: PhoneSwitch = {
+  action: 'LIGHT',
+  picks: [
+    { id: 'finger', word: 'FINGER', line: 'Drag: the light sits just above your finger.' },
+    { id: 'stick', word: 'STICK', line: 'The right stick moves the light.' },
+  ],
+};
+
 export const FIND_OBJECT_POPUP: GamePopup = {
   howToPlay: (s) =>
     phrases(
@@ -917,7 +957,25 @@ export const FIND_OBJECT_POPUP: GamePopup = {
       isWindy(findMode(s)) && line('Wind: everything drifts across the screen.', fromTier(2)),
       isDark(findMode(s)) && line('Dark: only what’s under your flashlight can be seen.'),
     ),
-  controls: [tapRow('FIND')],
+  controls: [{ action: 'FIND', inputs: [mouse('Click')] }],
+  // Phone mode (60-phone-controls.md, sections 8 and 8.1; words from 59-60-game-text.md):
+  // the dark modes' light is the switch's FINGER or STICK.
+  phoneControls: [
+    { action: 'FIND', inputs: [{ finger: 'Tap' }] },
+    {
+      action: 'LIGHT',
+      inputs: [{ finger: 'Drag' }],
+      when: 'finger',
+      onlyIf: (s) => isDark(findMode(s)),
+    },
+    {
+      action: 'LIGHT',
+      inputs: [{ stick: 'RIGHT' }],
+      when: 'stick',
+      onlyIf: (s) => isDark(findMode(s)),
+    },
+  ],
+  phoneSwitch: LIGHT_SWITCH,
   chips: () => ['ALL TOGETHER'],
   ifFail: [],
   bars(s) {
@@ -984,9 +1042,16 @@ export const SPOOKY_GHOST_POPUP: GamePopup = {
         line('Some ghosts drift toward your light.', fromTier(SG.chaseFrom as Tier)),
     ),
   controls: [
-    { action: 'LIGHT', inputs: [mouse('Move the mouse'), OR, finger('Drag')] },
-    tapRow('FIND'),
+    { action: 'LIGHT', inputs: [mouse('Move the mouse')] },
+    { action: 'FIND', inputs: [mouse('Click')] },
   ],
+  // Phone mode (60-phone-controls.md, sections 8 and 8.1; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'LIGHT', inputs: [{ finger: 'Drag' }], when: 'finger' },
+    { action: 'LIGHT', inputs: [{ stick: 'RIGHT' }], when: 'stick' },
+    { action: 'FIND', inputs: [{ finger: 'Tap a mitten in the light' }] },
+  ],
+  phoneSwitch: LIGHT_SWITCH,
   chips: () => ['ALL TOGETHER'],
   ifFail: FAIL_ENERGY,
   bars(s) {
@@ -1196,11 +1261,13 @@ export const PACK_IT_UP_POPUP: GamePopup = {
     );
   },
   controls: [
-    { action: 'MOVE', inputs: [mouse('Drag a piece'), OR, finger('Drag')] },
-    {
-      action: 'TURN',
-      inputs: [...key('R'), OR, mouse('Right-click'), OR, finger('The turn button')],
-    },
+    { action: 'MOVE', inputs: [mouse('Drag a piece')] },
+    { action: 'TURN', inputs: [...key('R'), OR, mouse('Right-click')] },
+  ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'MOVE', inputs: [{ finger: 'Drag a piece' }] },
+    { action: 'TURN', inputs: [{ button: 'TURN' }, 'or', { finger: 'tap a placed piece' }] },
   ],
   chips: () => ['ONE AT A TIME'],
   ifFail: [{ who: 'each', label: 'Each hiker who doesn’t finish:', value: '−1 Energy' }],

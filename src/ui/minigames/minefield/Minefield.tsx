@@ -10,6 +10,9 @@
  *   F bags.
  * - Stepping in a pile: "EW!", the hiker at the front of the line is out,
  *   and the next one steps up.
+ * - Phone mode (60-phone-controls.md, section 8.6): the BAG IT button moves
+ *   to the right strip as a toggle, MOW / BAG IT, that springs back after a
+ *   tap; a long press still bags.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
@@ -35,6 +38,9 @@ import panel from '../panel.module.css';
 import styles from './Minefield.module.css';
 import { useDemoMode } from '../demo';
 import { prepNumber } from '../../../minigames/prepare';
+import { PHONE } from './phoneMinefield';
+import { readToggleTap } from '../phone/toggleTap';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const MF = BALANCE.minigames.minefield;
 const art = (f: string) => asset(`minigames/minefield/${f}`);
@@ -70,6 +76,9 @@ export function Minefield({ settings, hikers, seed, onDone, still = false }: Puz
   const [message, setMessage] = useState<string | null>(null);
   const press = useRef<{ cell: number; timer: number; flagged: boolean } | null>(null);
   const reported = useRef(false);
+  // Phone mode: the strip's toggle says what a tap does.
+  const phone = usePhoneInput(PHONE);
+  const toggleTaps = useRef(0);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
 
   // Room for the picket fence above and below the field.
@@ -137,7 +146,8 @@ export function Minefield({ settings, hikers, seed, onDone, still = false }: Puz
     window.clearTimeout(p.timer);
     if (p.flagged) return;
     setCursor(null);
-    if (flagMode) doFlag(c);
+    const bag = phone.on ? readToggleTap(phone, 'tap', toggleTaps) === 1 : flagMode;
+    if (bag) doFlag(c);
     else doCheck(c);
   };
   const cancel = () => {
@@ -224,17 +234,22 @@ export function Minefield({ settings, hikers, seed, onDone, still = false }: Puz
           {message}
         </div>
       )}
-      <button
-        type="button"
-        className={`${ui.button} ${styles.flag}`}
-        data-on={flagMode || undefined}
-        aria-pressed={flagMode}
-        onClick={() => setFlagMode((f) => !f)}
-        disabled={!running}
-      >
-        {flagMode ? 'BAGGING' : 'BAG IT'}
-      </button>
-      <p className={`${ui.muted} ${styles.flagHint}`}>Or right-click / long-press</p>
+      {/* On a phone BAG IT is the strip's toggle. */}
+      {!phone.on && (
+        <>
+          <button
+            type="button"
+            className={`${ui.button} ${styles.flag}`}
+            data-on={flagMode || undefined}
+            aria-pressed={flagMode}
+            onClick={() => setFlagMode((f) => !f)}
+            disabled={!running}
+          >
+            {flagMode ? 'BAGGING' : 'BAG IT'}
+          </button>
+          <p className={`${ui.muted} ${styles.flagHint}`}>Or right-click / long-press</p>
+        </>
+      )}
 
       {/* The picket fence above and below the field. */}
       {[gridTop - fenceH, gridTop + game.rows * cell].map((top) => (
@@ -289,6 +304,8 @@ export function Minefield({ settings, hikers, seed, onDone, still = false }: Puz
               onPointerUp={() => onUp(c)}
               onContextMenu={(e) => {
                 e.preventDefault();
+                // On a phone a long press bags (the timer): no second bag from the menu's press.
+                if (phone.on) return;
                 cancel();
                 doFlag(c);
               }}

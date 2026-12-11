@@ -40,6 +40,8 @@ import q from '../quick/Quick.module.css';
 import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useReportOnce } from '../quick/useQuick';
 import styles from './CrackedPots.module.css';
+import { PHONE } from './phoneCrackedPots';
+import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
 
 const C = BALANCE.minigames.crackedPots;
 const potFile = (k: number) => `minigames/cracked-pots/${POT_MASKS[k]!.file}`;
@@ -150,7 +152,11 @@ async function makeArt(
   return out;
 }
 
+const HINT = 'PUT EACH SHARD BACK WHERE IT BROKE OFF. NO TURNING: THE SHAPES ARE THE PUZZLE.';
+
 export function CrackedPots({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  usePhoneInput(PHONE);
+  const hintInStrip = usePhoneHint(HINT);
   const tier = tierOf(settings);
   const cracks = pickOf(settings, 'cracks');
   const [game, setGame] = useState(() =>
@@ -381,9 +387,7 @@ export function CrackedPots({ settings, hikers, seed, onDone, still = false }: P
           </span>
         )}
 
-        <p className={`${ui.muted} ${q.hint}`}>
-          PUT EACH SHARD BACK WHERE IT BROKE OFF. NO TURNING: THE SHAPES ARE THE PUZZLE.
-        </p>
+        {!hintInStrip && <p className={`${ui.muted} ${q.hint}`}>{HINT}</p>}
 
         {/* The top HUD. */}
         <div className={`${ui.box} ${hud.name}`}>CRACKED POTS</div>

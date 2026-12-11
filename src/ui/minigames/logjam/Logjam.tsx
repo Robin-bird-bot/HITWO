@@ -25,6 +25,8 @@ import { toScene } from '../sceneCoords';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
+import { PHONE } from './phoneLogjam';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const LJ = BALANCE.minigames.logjam;
 const CELL = 24;
@@ -135,6 +137,7 @@ function LogShape({
 }
 
 export function Logjam({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newLogjam(

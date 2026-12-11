@@ -3327,6 +3327,22 @@ export const BALANCE = {
       /** The demo's controls under it, drawn this much smaller (Claude's call). */
       demoControls: 0.45,
     },
+    /** The Search and Puzzle games on a phone (§8, §8.1, §8.2, §8.6). */
+    search: {
+      /** The flashlight games (§8.1): Spooky Ghost!, Find the Object, Resource Memory, Safari. */
+      light: {
+        /** FINGER: the light's middle sits this far above the finger (scene px). TODO(wyatt): [28], Claude's call. */
+        abovePx: 28,
+        /** FINGER: the light glides there in about this long (s; 95% of the way). TODO(wyatt): [0.06], Claude's call. */
+        glideSec: 0.06,
+        /** STICK: all the way moves the light this fast (scene px a second; the field in about 2 s). TODO(wyatt): [140], Claude's call. */
+        stickSpeed: 140,
+      },
+      /** Minefield, Thin Ice and Trail Map (§8.6): the toggle springs back to its first half after this many taps. TODO(wyatt): [1], Claude's call. */
+      toggleTaps: 1,
+      /** Trail Map: a press held this long turns a tile back (s; Minefield and Thin Ice have their own). TODO(wyatt): [0.4], Claude's guess (as theirs). */
+      longPressSec: 0.4,
+    },
     /** Dodge on a phone (§8.3). */
     dodge: {
       /** DRAG: the heart moves this much more than the finger (like a trackpad). TODO(wyatt): [1.2], Claude's call. */

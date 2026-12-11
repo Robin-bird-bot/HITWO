@@ -661,9 +661,16 @@ export const CREEPY_STATION_POPUP: GamePopup = {
     );
   },
   controls: [
-    { action: 'WALK', inputs: [mouse('Click'), OR, finger('Tap'), OR, ...WASD] },
+    { action: 'WALK', inputs: [mouse('Click'), OR, ...WASD] },
     { action: 'RUN', inputs: [mouse('Double-click'), OR, ...key('SHIFT')] },
-    tapRow('SEARCH, HIDE', 'E'),
+    { action: 'SEARCH, HIDE', inputs: [mouse('Click'), OR, ...key('E')] },
+  ],
+  // Phone mode (60-phone-controls.md, section 8.2; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
+    { action: 'RUN', inputs: [{ finger: 'Left stick all the way' }] },
+    { action: 'LOOK', inputs: [{ stick: 'RIGHT' }] },
+    { action: 'SEARCH, HIDE', inputs: [{ button: 'SEARCH' }, 'or', { finger: 'tap it' }] },
   ],
   chips: (s) => ['ONE AT A TIME', `${CRS.tiers[tierIn(s)].keysNeeded} KEYS`],
   ifFail: [{ who: 'each', label: 'Each hiker caught:', value: 'Bleeding' }],

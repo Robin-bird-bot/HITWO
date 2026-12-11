@@ -17,6 +17,7 @@ import { DEFAULT_PLAYER_COLORS, type PlayerColorId } from '../../content/playerC
 import { WOODS_MONSTER_KEY, type GalleryTile } from '../../minigames/galleryTiles';
 import type { TestPacks } from '../../minigames/hikers';
 import { POPUPS } from '../../minigames/popups';
+import { phoneRowsFor } from '../../minigames/popups/types';
 import {
   TIER_LABELS,
   type MinigameSetting,
@@ -129,9 +130,7 @@ export function GamePage({
   const phone = useIsPhone();
   const [choice] = usePhoneChoice(info.id);
   const touchRows =
-    phone && popup?.phoneControls
-      ? popup.phoneControls.filter((r) => !r.when || r.when === choice)
-      : null;
+    phone && popup?.phoneControls ? phoneRowsFor(popup.phoneControls, choice, settings) : null;
   const rows = sliders(info, settings);
   const ids = hikerIds.slice(0, 4);
   // The picked hikers play in their spots' colors, as in a run.

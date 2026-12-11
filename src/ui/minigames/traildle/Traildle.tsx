@@ -39,6 +39,8 @@ import styles from './Traildle.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
 import { frameSec, useGameSpeedRef } from '../gameClock';
+import { PHONE } from './phoneTraildle';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const art = (f: string) => asset(`minigames/traildle/${f}`);
 
@@ -52,6 +54,7 @@ const KEY_FILL: Record<Knowledge, string> = {
 const possessive = (name: string) => `${name.toUpperCase()}${name.endsWith('s') ? '’' : '’S'} CODE`;
 
 export function Traildle({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  usePhoneInput(PHONE);
   const demo = useDemoMode();
   const signsSetting = pickOf(settings, 'signs');
   const timer = pickOf(settings, 'timer');

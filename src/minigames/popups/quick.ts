@@ -13,7 +13,6 @@ import {
   countBar,
   FAIL_ENERGY,
   FAIL_PASSING,
-  finger,
   fromTier,
   hikerCount,
   key,
@@ -405,8 +404,13 @@ export const SNAGGED_PACK_POPUP: GamePopup = {
     );
   },
   controls: [
-    { action: 'DRAG', inputs: [mouse('Drag'), OR, finger('Drag')] },
-    { action: 'CLEAR', inputs: [mouse('Click a rope'), OR, finger('Tap a rope')] },
+    { action: 'DRAG', inputs: [mouse('Drag')] },
+    { action: 'CLEAR', inputs: [mouse('Click a rope')] },
+  ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'DRAG', inputs: [{ finger: 'Drag' }] },
+    { action: 'CLEAR', inputs: [{ finger: 'Tap a rope' }] },
   ],
   chips: (s) => [seconds(numOr(s, 'clock', SNP.tiers[tierIn(s)].clockSec)), 'ONE AT A TIME'],
   ifFail: FAIL_ENERGY,
