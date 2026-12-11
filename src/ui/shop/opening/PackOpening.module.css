@@ -637,6 +637,112 @@
   }
 }
 
+/*
+ * ── Lighter effects (63-phone-patch.md, section 3): no moving filters ──
+ *
+ * The packs' shadows are a soft dark ellipse under each, and their colored
+ * glow a gradient behind them, drawn once and moving with them. The cards
+ * lose their rims and their glow's blur (a softer gradient that only changes
+ * opacity), and the ones not chosen dim under a dark layer. (The dust and
+ * light canvases are half size, scaled up by `.dust` and `.fx` above.)
+ */
+
+.room[data-lighter] .pack {
+  filter: none;
+  isolation: isolate;
+  will-change: transform;
+}
+
+.room[data-lighter] .pack:focus-visible {
+  filter: none;
+  outline: 4px solid #fff6e4;
+  outline-offset: 8px;
+  border-radius: 14px;
+}
+
+.room[data-lighter] .half[data-lid] {
+  will-change: transform, opacity;
+}
+
+.room[data-lighter] .tearLine {
+  filter: none;
+  box-shadow: 0 0 6px rgba(43, 37, 32, 0.7);
+}
+
+/* The pack's colored glow, behind it. */
+.packGlow {
+  position: absolute;
+  z-index: -1;
+  inset: -40px;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--c) 55%, transparent) 72%,
+    transparent
+  );
+}
+
+/* The pack's shadow: a soft dark ellipse under it. */
+.packShadow {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -40px;
+  z-index: -1;
+  height: 64px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), transparent);
+}
+
+.room[data-lighter] .glow {
+  background: radial-gradient(closest-side, var(--glow) 55%, transparent);
+  will-change: opacity;
+}
+
+/* A card not chosen: a dark layer fades over it (brightness 0.55 on a computer). */
+.shade {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: 4px;
+  background: #000;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+
+.room[data-lighter][data-picked] .card:not([data-chosen]) {
+  filter: none;
+}
+
+.room[data-lighter][data-picked] .card:not([data-chosen]) .shade {
+  opacity: 0.45;
+}
+
+.room[data-lighter][data-picked] .card:not([data-chosen]) .tag,
+.room[data-lighter][data-picked] .card:not([data-chosen]) .newTab {
+  opacity: 0.55;
+  transition: opacity 0.2s;
+}
+
+/* A bundle's packs float without filters; an opened one holds still, greyed. */
+.room[data-lighter] .bundleArt {
+  position: relative;
+  isolation: isolate;
+  filter: none;
+  will-change: translate;
+}
+
+.room[data-lighter] .bundlePack[data-opened] .bundleArt {
+  filter: grayscale(0.7) brightness(0.45);
+  animation: none;
+  will-change: auto;
+}
+
+.room[data-lighter] .bundlePack[data-opened] .packGlow {
+  display: none;
+}
+
 /* ── Reduced motion: no bobbing, flying or tearing; the cards fade in and turn with a fade ── */
 
 .room[data-still] .card {
