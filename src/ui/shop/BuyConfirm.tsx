@@ -4,7 +4,8 @@
  *
  * - One price: "Buy a Random Hiker pack for 30 golden caps?" `BUY` / `CANCEL`.
  * - Two prices: `BUY WITH 80 GOLDEN CAPS` / `BUY WITH 6 PRISMATIC CAPS` / `CANCEL`.
- * - Not enough: that button greys and says `NEED {n} MORE`.
+ * - Not enough: that button greys and can't be pressed, still showing only
+ *   its price (59 §10).
  *
  * Every price shows its cap. Esc is CANCEL (the Trading Post's key handler).
  */
@@ -14,7 +15,7 @@ import { costsOf, shortBy, type Cost } from '../../store/shop';
 import { Cap } from '../parchment/Cap';
 import styles from './BuyConfirm.module.css';
 import type { Purchase } from './shopContext';
-import { BUY, buyQuestion, buyWith, CANCEL, needMore } from './shopWords';
+import { BUY, buyQuestion, buyWith, CANCEL } from './shopWords';
 
 export function BuyConfirm({
   purchase,
@@ -60,8 +61,8 @@ export function BuyConfirm({
               data-sound="none"
               onClick={() => onBuy(cost)}
             >
-              {two && <Cap kind={cost.kind} size={22} />}
-              {short > 0 ? needMore(short) : two ? buyWith(cost) : BUY}
+              {(two || short > 0) && <Cap kind={cost.kind} size={22} />}
+              {two ? buyWith(cost) : short > 0 ? cost.n : BUY}
             </button>
           );
         })}

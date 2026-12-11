@@ -215,7 +215,7 @@ describe('55 §10.4 and §11.3: the confirm', () => {
     expect(thingName('prismKey')).toBe('a Prismatic Key');
   });
 
-  it('asks with one price, or both for the two-price items, and NEED n MORE when short', () => {
+  it('asks with one price, or both for the two-price items, greyed (never NEED) when short', () => {
     const one = renderToStaticMarkup(
       createElement(BuyConfirm, {
         purchase: { thing: thingName('lucky'), price: machinePrice('lucky') },
@@ -235,8 +235,10 @@ describe('55 §10.4 and §11.3: the confirm', () => {
       }),
     );
     expect(two).toContain('Buy a Booster Box?');
-    expect(two).toContain('NEED 18 MORE');
+    expect(two).not.toContain('NEED');
+    expect(two).toContain('BUY WITH 80 GOLDEN CAPS');
     expect(two).toContain('BUY WITH 6 PRISMATIC CAPS');
+    expect(two.match(/disabled=""/g)).toHaveLength(1);
   });
 
   it('asks on the machine’s screen, not over the whole Trading Post', () => {
