@@ -11,6 +11,8 @@
  *   or Red headlamps.
  * - **Trail map look** (54-difficulty-storm-and-food.md, section 5.3): How
  *   Hard?'s map, Painted (the default), Bold or Bold color.
+ * - **Injury flash** (59-injuries-slots-and-black-diamond.md, section 1): On
+ *   (the default) or Off.
  */
 import { deviceSetting, useDeviceSetting, type DeviceSetting } from './deviceSetting';
 
@@ -61,6 +63,18 @@ export const JUMP_SCARES_SETTING = deviceSetting<JumpScares>(
   'on',
 );
 export const useJumpScares = (): boolean => useDeviceSetting(JUMP_SCARES_SETTING) === 'on';
+
+/**
+ * The injury flash (59-injuries-slots-and-black-diamond.md, section 1): a red
+ * flash and a strip when a hiker is hurt. On by default.
+ */
+export type InjuryFlash = 'on' | 'off';
+export const INJURY_FLASH_SETTING = deviceSetting<InjuryFlash>(
+  'hike-in-the-woods/injury-flash',
+  ['on', 'off'],
+  'on',
+);
+export const useInjuryFlash = (): boolean => useDeviceSetting(INJURY_FLASH_SETTING) === 'on';
 
 /** Weather on the map (41-phase-12d.md, section 6): Full by default. */
 export const WEATHER_EFFECTS_SETTING = deviceSetting<WeatherEffects>(
@@ -157,4 +171,12 @@ export const LOOK_SETTINGS = [
       { id: 'boldColor', label: 'Bold color', text: 'The same flat shapes, in color.' },
     ],
   } satisfies LookSetting<TrailMapLook>,
+  {
+    name: 'Injury flash',
+    setting: INJURY_FLASH_SETTING,
+    choices: [
+      { id: 'on', label: 'On', text: 'A red flash and a strip when a hiker is hurt.' },
+      { id: 'off', label: 'Off', text: 'A red flash and a strip when a hiker is hurt.' },
+    ],
+  } satisfies LookSetting<InjuryFlash>,
 ] as const;

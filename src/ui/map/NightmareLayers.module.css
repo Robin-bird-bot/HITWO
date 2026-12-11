@@ -136,6 +136,12 @@
   font: 400 17px var(--font-body);
   color: #f1eadb;
 }
+/* Black Diamond's party injuries: a slot came back (59, section 3). */
+.bannerHeal {
+  margin-top: 6px;
+  font: 400 17px var(--font-body);
+  color: #a6ddbc;
+}
 @keyframes bannerIn {
   from {
     opacity: 0;

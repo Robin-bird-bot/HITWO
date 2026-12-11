@@ -139,7 +139,7 @@ describe('working now', () => {
     const s = party({ ash: ['shrugOff', 'leader'] });
     expect(workingNow(s, hiker(s, 'ash'), 0)).toBe(true);
     // The first injury is shrugged off: used for this biome.
-    addInjury(s, hiker(s, 'ash'), 'test');
+    addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });
     expect(hiker(s, 'ash').injuries).toBe(0);
     expect(workingNow(s, hiker(s, 'ash'), 0)).toBe(false);
     expect(workingNow(s, hiker(s, 'ash'), 1)).toBeUndefined();

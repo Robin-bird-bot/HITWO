@@ -220,6 +220,8 @@ describe('the storm: Lost (6.3)', () => {
 
   it('reaching 0 Energy gives an injury as always', () => {
     const { s, h } = caught();
+    // The party's injury slots are full, so it reaches the hiker (59, section 3).
+    s.partyInjuries = { filled: BALANCE.injuries.party.slots };
     h.stats.energy = 2;
     stormCatch(s);
     expect(h.injuries).toBe(1);

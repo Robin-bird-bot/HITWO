@@ -20,6 +20,7 @@
  * Kinds are data (ButtonDef); nothing here names a card.
  */
 import { resourceCount, resourceLimit } from '../inventory';
+import { cardSource } from '../injuries';
 import { pushEvent } from '../log';
 import { adjacentTileIds } from '../map';
 import { pick, roll, weightedPick } from '../rng';
@@ -159,8 +160,13 @@ export function applyPress(state: GameState, action: PressAction): void {
       note,
       ...extra,
     });
+  const source = cardSource(card);
   const give = (to: Hiker[], effects: ChallengeDef['penalty'], rolls = open.rolls) =>
-    applyEffects(state, { card, tileId: open.tileId, targets: to, onTile: here, rolls }, effects);
+    applyEffects(
+      state,
+      { card, source, tileId: open.tileId, targets: to, onTile: here, rolls },
+      effects,
+    );
 
   switch (button.kind) {
     case 'buy': {
@@ -227,7 +233,7 @@ export function applyPress(state: GameState, action: PressAction): void {
       if (!hiker || !action.choice) return;
       revealCardOn(state, action.choice, card.name);
       const injured = roll(state.rng, chanceOf(button.injury, { rolls: open.rolls, onTile: here }));
-      if (injured) addInjury(state, hiker, card.name);
+      if (injured) addInjury(state, hiker, card.name, { source });
       log(injured ? 'revealed a tile, and slipped' : 'revealed a tile');
       return;
     }

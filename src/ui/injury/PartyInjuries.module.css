@@ -1,0 +1,252 @@
+/*
+ * Black Diamond's party injuries plate (59-injuries-slots-and-black-diamond.md,
+ * section 3; mock-up party-injuries.png). Timings come from
+ * BALANCE.injuries.plate as CSS variables.
+ */
+.plate {
+  position: absolute;
+  z-index: var(--layer-map-ui);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 64px;
+  padding: 0 10px 0 14px;
+  border-radius: 6px;
+  background: rgba(29, 34, 32, 0.94);
+  border: 2px solid rgba(241, 234, 219, 0.12);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  outline: none;
+}
+.plate:focus-visible {
+  border-color: #e9b44c;
+}
+/* Full: the border pulses red, slowly. */
+.plate[data-full] {
+  animation: pulse var(--pulse) ease-in-out infinite;
+}
+@keyframes pulse {
+  0%,
+  100% {
+    border-color: rgba(229, 98, 74, 0.35);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  }
+  50% {
+    border-color: #e5624a;
+    box-shadow:
+      0 6px 16px rgba(0, 0, 0, 0.35),
+      0 0 14px rgba(229, 98, 74, 0.55);
+  }
+}
+
+.label {
+  margin-right: 6px;
+  font: 400 12px/1.35 var(--font-pixel);
+  letter-spacing: 0.12em;
+  color: #e9b44c;
+}
+
+/* A slot: a dark recess when empty, red with a white cross when filled. */
+.slot {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border-radius: 6px;
+  background: #23201d;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
+  border: 2px solid rgba(241, 234, 219, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.slot[data-on] {
+  background: #d23a2e;
+  border-color: #8e2219;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2);
+}
+/* Just filled: it stamps in, edged in gold. */
+.slot[data-stamp] {
+  border-color: #e9b44c;
+  animation: stamp 0.35s ease-out both;
+}
+@keyframes stamp {
+  0% {
+    transform: scale(1.5);
+    opacity: 0.4;
+  }
+  60% {
+    transform: scale(0.92);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+.cross {
+  width: 26px;
+  height: 26px;
+  fill: #fff;
+}
+
+/* A slot back: it sparkles and says +1. */
+.heal {
+  position: absolute;
+  inset: -2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font: 400 18px var(--font-callout);
+  color: #7fc29b;
+  box-shadow: 0 0 0 2px #7fc29b;
+  animation: heal var(--heal) ease-out both;
+}
+@keyframes heal {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+    box-shadow:
+      0 0 0 2px #7fc29b,
+      0 0 0 rgba(127, 194, 155, 0.9);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.1);
+    box-shadow:
+      0 0 0 2px #7fc29b,
+      0 0 18px rgba(127, 194, 155, 0.9);
+  }
+  75% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+/* The gold tag under the plate: `{NAME} HURT · 1 SLOT LEFT`. */
+.tag {
+  position: absolute;
+  left: 45%;
+  top: calc(100% + 10px);
+  padding: 7px 12px;
+  background: #e9b44c;
+  color: #2a2420;
+  border: 2px solid #2a2420;
+  font: 400 13px var(--font-pixel);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+  animation: tagIn 0.25s ease-out both;
+}
+@keyframes tagIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.tip {
+  z-index: 1;
+  width: 260px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(22, 27, 25, 0.97);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+  color: #f1eadb;
+  font: 400 14px/1.4 var(--font-body);
+}
+
+/* A chip flying from the hiker's frame to the slot, on a dashed red line. */
+.flight {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-toasts);
+  pointer-events: none;
+}
+.trail {
+  position: absolute;
+  height: 0;
+  border-top: 3px dashed #e5624a;
+  transform-origin: 0 50%;
+  opacity: 0;
+}
+.trail[data-go] {
+  animation: trail var(--fly) ease-out calc(var(--i) * var(--stagger)) both;
+}
+@keyframes trail {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.chip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #e5624a;
+  background: #1d2220;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+}
+.chip > * {
+  width: 100%;
+  height: 100%;
+}
+.chip[data-go] {
+  animation: fly var(--fly) cubic-bezier(0.45, 0, 0.3, 1) calc(var(--i) * var(--stagger)) both;
+}
+@keyframes fly {
+  0% {
+    opacity: 1;
+    translate: calc(var(--fx) - 22px) calc(var(--fy) - 22px);
+    scale: 1;
+  }
+  85% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: calc(var(--tx) - 22px) calc(var(--ty) - 22px);
+    scale: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plate[data-full] {
+    animation: none;
+    border-color: #e5624a;
+  }
+  .slot[data-stamp],
+  .tag {
+    animation: none;
+  }
+  .heal {
+    animation: healFade var(--heal) linear both;
+  }
+}
+@keyframes healFade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+}

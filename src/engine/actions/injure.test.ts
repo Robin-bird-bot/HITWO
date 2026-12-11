@@ -59,7 +59,7 @@ describe('submit to injury (Wyatt, Nov 14)', () => {
     });
     // The Star stops an injury from anything else…
     const other = structuredClone(lit);
-    addInjury(other, hiker(other, 'ash'), 'a fall');
+    addInjury(other, hiker(other, 'ash'), 'a fall', { source: { kind: 'other' } });
     expect(hiker(other, 'ash').injuries).toBe(0);
     // …but not one the hiker chose.
     const after = run(lit, injure('ash'));

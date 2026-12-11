@@ -26,6 +26,7 @@ import { RESOURCES } from '../../content/resources';
 import { addCondition } from '../conditions';
 import { gainCaps } from '../effects';
 import { resourceCount, resourceLimit } from '../inventory';
+import { cardSource } from '../injuries';
 import { pushEvent } from '../log';
 import { changeStat } from '../stats';
 import { gainXp } from '../xp';
@@ -227,7 +228,14 @@ export function giveWin(
   if (items.length) {
     applyEffects(
       state,
-      { card, tileId: open.tileId, targets: [h], onTile: [h], rolls: open.rolls },
+      {
+        card,
+        source: cardSource(card),
+        tileId: open.tileId,
+        targets: [h],
+        onTile: [h],
+        rolls: open.rolls,
+      },
       items,
     );
   }
@@ -303,7 +311,14 @@ export function applyCloseOpportunity(state: GameState): void {
   const entered = going.length
     ? applyEffects(
         state,
-        { card, tileId: open.tileId, targets: going, onTile: here, rolls: open.rolls },
+        {
+          card,
+          source: cardSource(card),
+          tileId: open.tileId,
+          targets: going,
+          onTile: here,
+          rolls: open.rolls,
+        },
         card.reward ?? [],
       ).entered
     : [];
@@ -351,7 +366,14 @@ export function applySoak(state: GameState, action: SoakAction): void {
   const rolls = open?.rolls ?? { x: {}, y: {}, includes: {}, luck: 0 };
   applyEffects(
     state,
-    { card: spring.card, tileId: h.tileId, targets: [h], onTile: [h], rolls },
+    {
+      card: spring.card,
+      source: cardSource(spring.card),
+      tileId: h.tileId,
+      targets: [h],
+      onTile: [h],
+      rolls,
+    },
     spring.card.reward ?? [],
   );
   spendAction(state, h);

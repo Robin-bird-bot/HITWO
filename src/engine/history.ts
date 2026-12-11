@@ -117,6 +117,12 @@ export function fitNotes(lines: readonly string[]): string[] {
   return [...kept, `…and ${short.length - kept.length} more.`];
 }
 
+/** An injury, or Black Diamond's party injury (59, section 3). */
+const isHurt = (
+  e: GameEvent,
+): e is Extract<GameEvent, { kind: 'injury' } | { kind: 'partyInjury' }> =>
+  e.kind === 'injury' || e.kind === 'partyInjury';
+
 /** Events another line already says: what a challenge or a night event did. */
 function foldedIds(state: GameState, events: readonly GameEvent[]): Set<number> {
   const folded = new Set<number>();
@@ -124,12 +130,12 @@ function foldedIds(state: GameState, events: readonly GameEvent[]): Set<number> 
     if (e.kind === 'challenge') {
       const names = challengeNames(e.cardId, e.version);
       for (const d of afterChallenge(state, e)) {
-        if (d.kind === 'injury' && causedBy(d.cause, names)) folded.add(d.id);
+        if (isHurt(d) && causedBy(d.cause, names)) folded.add(d.id);
       }
     } else if (e.kind === 'nightEvent') {
       const cause = NIGHT_CREATURE_BY_ID[e.creatureId]?.name;
       for (const d of events) {
-        if (d.id >= e.from && d.id < e.id && d.kind === 'injury' && d.cause === cause) {
+        if (d.id >= e.from && d.id < e.id && isHurt(d) && d.cause === cause) {
           folded.add(d.id);
         }
       }
@@ -201,7 +207,9 @@ export function noteOf(state: GameState, e: GameEvent): HikerNote[] {
       const where = stationName(state);
       return e.hikerIds.map((id) => ({ hikerId: id, text: `Checked in at ${where}.` }));
     }
+    // Black Diamond's party injury is the hiker's injury in the notes (59, section 3).
     case 'injury':
+    case 'partyInjury':
       return one(e.hikerId, 'Took an injury.');
     case 'passedOut':
       return one(e.hikerId, 'Passed out.');
@@ -338,7 +346,7 @@ function challengeNotes(state: GameState, e: ChallengeEvent): HikerNote[] {
     }
     for (const d of after) {
       if (d.kind === 'stat' && d.hikerId === id) c.stats[d.stat] += d.to - d.from;
-      else if (d.kind === 'injury' && d.hikerId === id) c.injuries += 1;
+      else if (isHurt(d) && d.hikerId === id) c.injuries += 1;
       else if (d.kind === 'lost' && d.hikerId === id) {
         c.caps -= d.caps ?? 0;
         for (const res of d.resources) add(c.resources, res, -1);

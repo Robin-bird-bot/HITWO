@@ -37,6 +37,7 @@ import { earnFreeMove } from '../items/freeMoves';
 import { resourceCount, resourceLimit } from '../inventory';
 import { usesLeftOf } from '../items/make';
 import { loseUses } from '../items/wear';
+import { cardSource } from '../injuries';
 import { pushEvent } from '../log';
 import { changeStat } from '../stats';
 import { gainXp } from '../xp';
@@ -352,6 +353,7 @@ export function applyResolveMinigame(state: GameState, action: ResolveMinigameAc
   const entered: EffectResult['entered'] = [];
   const runFor = (h: Hiker) => ({
     card: named,
+    source: cardSource(card),
     tileId: open.tileId,
     targets: [h],
     onTile: here,

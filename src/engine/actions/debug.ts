@@ -30,6 +30,7 @@ import { NIGHT_CREATURE_BY_ID } from '../../content/nightEvents';
 import { runNightEvent } from '../night/nightEvents';
 import { enterTile } from './common';
 import { passOut, wakeUp } from '../health';
+import { addInjury } from '../stats';
 import { resourceCount, resourceLimit } from '../inventory';
 import { pushEvent } from '../log';
 import { adjacentTileIds } from '../map';
@@ -82,10 +83,24 @@ export function applyDebug(state: GameState, op: DebugOp): void {
       if (op.injuries !== undefined) {
         hiker.injuries = Math.min(injuryLimit(state), Math.max(0, op.injuries));
         const out = hiker.injuries >= injuryLimit(state);
-        if (out) passOut(state, hiker);
+        if (out) passOut(state, hiker, { cause: 'debug', source: { kind: 'other' } });
         else wakeUp(state, hiker, 'debug');
       }
       pushEvent(state, { kind: 'debug', note: `Set ${hiker.name}'s stats` });
+      break;
+    }
+    case 'hurt': {
+      const hiker = state.hikers.find((h) => h.id === op.hikerId);
+      if (!hiker) return;
+      pushEvent(state, { kind: 'debug', note: `Hurt ${hiker.name} (${op.cause})` });
+      addInjury(state, hiker, op.cause, { source: op.source });
+      break;
+    }
+    case 'hurtAll': {
+      pushEvent(state, { kind: 'debug', note: `Hurt everyone (${op.cause})` });
+      for (const hiker of state.hikers) {
+        if (hiker.status === 'active') addInjury(state, hiker, op.cause, { source: op.source });
+      }
       break;
     }
     case 'setTrait': {

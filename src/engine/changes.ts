@@ -115,8 +115,9 @@ export function hikerChanges(
     });
   }
 
-  // Injuries gained.
-  const injuries = after.injuries - before.injuries;
+  // Injuries gained, Black Diamond's party injuries too (59, section 3).
+  const party = mine.filter((e) => e.kind === 'partyInjury').length;
+  const injuries = after.injuries - before.injuries + party;
   if (injuries > 0) {
     out.push({
       kind: 'injury',

@@ -1,6 +1,6 @@
 # Sound
 
-Every sound the game needs: where it plays, what it sounds like, and whether it's made. **429 sounds** (520 files, counting variations): **391 made**, **10 placeholders** (made, but a real recording would be better), **23 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
+Every sound the game needs: where it plays, what it sounds like, and whether it's made. **432 sounds** (554 files, counting variations): **394 made**, **10 placeholders** (made, but a real recording would be better), **23 that need a recording**, and **5 already in the game's code** (the packing machines). Listen to all of them on the sound board: https://claude.ai/artifact/RyKcF15ft8Yyi49ZudQVLH
 
 ## How the sound works
 - **Two families, like the art.** The trail side (menus, cards, the map) sounds organic: wood clicks, marimba, kalimba, paper, cloth. The TrailMate side (items, the packing machine, minigames) uses soft device bleeps.
@@ -145,9 +145,12 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `cond.good` | Getting a good condition (Lucky, Energized, Refreshed). | A short sparkle. | Made |
 | `cond.bad` | Getting a bad condition (Unlucky, Bleeding, Crippled, Buzzed). | A muffled, slightly sour low chord. | Made |
 | `cond.cured` | A bad condition goes away. | A gentle chime, like something let go. | Made |
-| `injury` | A hiker is hurt (an injury). | A dull thud and a low "dum". | Made |
+| `injury` | Not played since Dec 10: `hurt.crack` and a voice took its place (59, section 1). | A dull thud and a low "dum". | Made |
 | `healed` | An injury heals. | A warm, soft major chord. | Made |
-| `passedOut` | A hiker passes out. | A slow whoosh going down and a body falling on grass. | Made |
+| `passedOut` | A hiker passes out: [0.3 s] after the crack and the groan or oof (59, section 1). | A slow whoosh going down and a body falling on grass. | Made |
+| `hurt.crack` | A hiker is hurt, passes out, or fills a party injury slot (Black Diamond): with the injury flash's strip, or at once with the flash off (59, section 1). | A bone crack (Wyatt's recording, cut and leveled near −21 LUFS). | Made |
+| `hurt.grunt` (29 versions) | A person (man or woman) is hurt: [0.05 s] after the crack. Dogs, cats and plush keep their `voice.*.oof`. | A short hurt grunt (Wyatt's recording, cut and leveled near −24 LUFS like the oofs). | Made |
+| `hurt.groan` (4 versions) | A person passes out or is knocked out: [0.05 s] after the crack, before the `passedOut` sting. | A long, falling groan (Wyatt's recording, cut and leveled near −24 LUFS). | Made |
 | `xp.gain` | XP is added (it counts up). | Tiny TrailMate bleeps, one per point. | Made |
 | `levelUp` | The party levels up. | A short jingle: marimba and glockenspiel climbing to a bright chord, with a soft cymbal swell. | Made |
 | `trait.learn` | Learning a step on a skill trail. | A rubber stamp and a chime. | Made |
@@ -486,8 +489,8 @@ Already in: the bear growl, leopard, eagle, chant, beer, laugh and hiccup, and n
 | `voice.cat.cheer` | Any cat hiker: a level up, a passed challenge, a Wonder. | A happy meow. A generic stock sound. | **Needs a recording** |
 | `voice.cat.oof` | Any cat hiker: an injury, a failed part, passing out. | A hiss or yowl. A generic stock sound. | **Needs a recording** |
 | `voice.cat.yawn` | Any cat hiker: Sleep. | A purr. A generic stock sound. | **Needs a recording** |
-| `voice.man.oof` (4 versions) | Any man hiker: an injury, a failed part, passing out. | A short hurt grunt (Wyatt's recordings: one hurt sound and three grunts). From Pixabay (freesound_community), Pixabay Content License. | Made |
-| `voice.woman.oof` (4 versions) | Any woman hiker: an injury, a failed part, passing out. | A short hurt cry (the quick, falling cries from Wyatt's battle-cries recording). From Pixabay (freesound_community), Pixabay Content License. | Made |
+| `voice.man.oof` (4 versions) | Any man hiker: a failed part (an injury grunts and passing out groans since Dec 10: `hurt.grunt`, `hurt.groan`). | A short hurt grunt (Wyatt's recordings: one hurt sound and three grunts). From Pixabay (freesound_community), Pixabay Content License. | Made |
+| `voice.woman.oof` (4 versions) | Any woman hiker: a failed part (an injury grunts and passing out groans since Dec 10: `hurt.grunt`, `hurt.groan`). | A short hurt cry (the quick, falling cries from Wyatt's battle-cries recording). From Pixabay (freesound_community), Pixabay Content License. | Made |
 | `voice.man.yawn` | Any man hiker: Sleep. | A big, deep yawn (Wyatt's recording). From Pixabay (dragon-studio), Pixabay Content License. | Made |
 | `voice.woman.yawn` | Any woman hiker: Sleep. | A yawn (Wyatt's recording). From Pixabay (freesound_community), Pixabay Content License. | Made |
 | `voice.plush.cheer` | Any plush hiker: a level up, a passed challenge, a Wonder. | Two happy squeaks of a squeaky toy, going up. | Made |

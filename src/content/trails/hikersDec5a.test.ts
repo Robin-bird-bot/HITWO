@@ -209,6 +209,7 @@ describe('Kai: Carrier Dog', () => {
         s,
         {
           card: { name: 'Bear' },
+          source: { kind: 'other' },
           tileId: 'T',
           targets: [kai, finn],
           onTile: [kai, finn],

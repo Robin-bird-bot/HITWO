@@ -21,6 +21,7 @@ import { ITEMS } from '../../content';
 import { CARDS } from '../../content/challenges';
 import { categoriesOf, RESOURCES, type CategoryId } from '../../content/resources';
 import { resourceCount } from '../inventory';
+import { cardSource } from '../injuries';
 import { pushEvent } from '../log';
 import { changeStat } from '../stats';
 import type {
@@ -614,6 +615,7 @@ export function applyResolve(state: GameState, action: ResolveAction): void {
   const shortfall = shortfallFor(card, open);
   const run = (targets: Hiker[], risk?: number) => ({
     card,
+    source: cardSource(card),
     tileId: open.tileId,
     targets,
     onTile: here,
@@ -804,6 +806,7 @@ function spendAnyOutcome(
   if (!spend) return;
   const run = (h: Hiker) => ({
     card,
+    source: cardSource(card),
     tileId: open.tileId,
     targets: [h],
     onTile: here,

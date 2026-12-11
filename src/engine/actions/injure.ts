@@ -24,5 +24,9 @@ export function validateSubmitToInjury(state: GameState, action: InjureAction): 
 }
 
 export function applySubmitToInjury(state: GameState, action: InjureAction): void {
-  addInjury(state, mustFindHiker(state, action.hikerId), 'their choice', { chosen: true });
+  // On Black Diamond it fills a party slot too (59-injuries-slots-and-black-diamond.md, section 3).
+  addInjury(state, mustFindHiker(state, action.hikerId), 'their choice', {
+    chosen: true,
+    source: { kind: 'choice' },
+  });
 }

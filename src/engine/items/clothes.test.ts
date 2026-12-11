@@ -277,11 +277,11 @@ describe('protection', () => {
   it('Hardhat blocks the next injury, then breaks', () => {
     const s = fixtureGame();
     wear(s, 'ash', 'hardhat');
-    addInjury(s, hiker(s, 'ash'), 'test');
+    addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });
     expect(hiker(s, 'ash').injuries).toBe(0);
     expect(worn(s, 'ash', 'gear')).toBeUndefined();
     expect(s.log.at(-1)).toMatchObject({ kind: 'itemGone', why: 'broke' });
-    addInjury(s, hiker(s, 'ash'), 'test');
+    addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });
     expect(hiker(s, 'ash').injuries).toBe(1);
   });
 

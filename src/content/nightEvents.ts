@@ -29,6 +29,8 @@ export interface NightCreature {
   called: string;
   /** Lines of its own, by outcome id, or "outcome:condition" for one condition. */
   lines?: Readonly<Record<string, string>>;
+  /** People, not animals: the injury flash shows a moon for them, not a paw (59, section 1). */
+  people?: true;
   placeholder?: true;
 }
 
@@ -370,6 +372,7 @@ export const NIGHT_CREATURES: readonly NightCreature[] = [
       swapItemFar:
         'A drunk hiker wandered through camp and mixed up {hiker}’s {item} with {other}’s {item2}.',
     },
+    people: true,
     placeholder: true,
   },
   {
@@ -402,6 +405,7 @@ export const NIGHT_CREATURES: readonly NightCreature[] = [
     name: 'Robbers',
     called: 'the robbers',
     lines: { stealItem: 'The robbers snuck into camp and took {hiker}’s {item}.' },
+    people: true,
     placeholder: true,
   },
   {
@@ -448,6 +452,7 @@ export const NIGHT_CREATURES: readonly NightCreature[] = [
       'condition:nightmares':
         'The cultists chanted around {hiker} all night. They’re having Nightmares.',
     },
+    people: true,
     placeholder: true,
   },
   {

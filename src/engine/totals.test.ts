@@ -70,7 +70,13 @@ describe('the results table’s running totals (55, section 7.3)', () => {
     const s = game();
     pushEvent(s, { kind: 'ate', hikerId: 'cedar', itemId: food.id, bitesLeft: 1 });
     pushEvent(s, { kind: 'ate', hikerId: 'cedar', itemId: food.id, bitesLeft: 0 });
-    pushEvent(s, { kind: 'injury', hikerId: 'cedar', injuries: 1, cause: 'Bees' });
+    pushEvent(s, {
+      kind: 'injury',
+      hikerId: 'cedar',
+      injuries: 1,
+      cause: 'Bees',
+      source: { kind: 'other' },
+    });
     pushEvent(s, { kind: 'healed', hikerId: 'cedar', healed: 1, injuries: 0, cause: 'Bandage' });
     pushEvent(s, { kind: 'stormCaught', hikerId: 'cedar', lost: 1 });
     pushEvent(s, { kind: 'stormCaught', hikerId: 'cedar', lost: 2 });

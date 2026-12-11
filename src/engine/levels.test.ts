@@ -255,6 +255,13 @@ describe('levels: Black Diamond’s Appetite every phase (54, section 2)', () =>
     s.difficulty = 'blackDiamond';
     hiker(s, 'ash').stats.appetite = 1;
     s = run(s, END);
+    // It fills one of the party's injury slots first (59, section 3)…
+    expect(s.partyInjuries?.filled).toBe(1);
+    expect(hiker(s, 'ash').injuries).toBe(0);
+    // …and with them full, it reaches the hiker.
+    s.partyInjuries = { filled: BALANCE.injuries.party.slots };
+    hiker(s, 'ash').stats.appetite = 1;
+    s = run(s, END);
     expect(hiker(s, 'ash').injuries).toBe(1);
   });
 
@@ -300,16 +307,18 @@ describe('levels: injuries (54, section 4)', () => {
   ] as const)('%s: the injury that passes them out is number %i', (level, limit) => {
     const s = fixtureGame();
     s.difficulty = level;
+    // Black Diamond's party slots are full, so injuries reach the hiker (59, section 3).
+    if (level === 'blackDiamond') s.partyInjuries = { filled: BALANCE.injuries.party.slots };
     expect(injuryLimit(s)).toBe(limit);
     const ash = hiker(s, 'ash');
     for (let n = 1; n < limit; n++) {
-      addInjury(s, ash, 'test');
+      addInjury(s, ash, 'test', { source: { kind: 'other' } });
       expect(ash.status, `injury ${n}`).toBe('active');
     }
-    addInjury(s, ash, 'test');
+    addInjury(s, ash, 'test', { source: { kind: 'other' } });
     expect(ash.status).toBe('passedOut');
     // Injuries stop there.
-    addInjury(s, ash, 'test');
+    addInjury(s, ash, 'test', { source: { kind: 'other' } });
     expect(ash.injuries).toBe(limit);
     // Curing below the limit wakes them.
     cureInjuries(s, ash, 1, 'test');

@@ -12,7 +12,7 @@ import { BALANCE } from '../config/balance';
 import { customTwist } from './custom';
 import { pushEvent } from './log';
 import { hikersOnTile } from './map';
-import type { GameState, Hiker } from './types';
+import type { GameState, Hiker, InjurySource } from './types';
 
 /**
  * Ends any carry this hiker is part of, as carrier or carried. `dropped` logs
@@ -27,14 +27,28 @@ export function endCarry(state: GameState, hiker: Hiker, how?: 'dropped'): void 
   if (how) pushEvent(state, { kind: 'carry', carrierId: carrier.id, hikerId: carriedId, how });
 }
 
-/** The hiker passes out: they can't act, and their countdown starts full. */
-export function passOut(state: GameState, hiker: Hiker): void {
+/**
+ * The hiker passes out: they can't act, and their countdown starts full.
+ * `why` is the injury that did it (its words and source), for the log and
+ * the injury flash.
+ */
+export function passOut(
+  state: GameState,
+  hiker: Hiker,
+  why: { cause: string; source: InjurySource },
+): void {
   if (hiker.status !== 'active') return;
   // A carrier who passes out drops whoever they were carrying.
   if (hiker.carrying) endCarry(state, hiker, 'dropped');
   hiker.status = 'passedOut';
   hiker.countdown = BALANCE.passOut.countdownNights;
-  pushEvent(state, { kind: 'passedOut', hikerId: hiker.id, countdown: hiker.countdown });
+  pushEvent(state, {
+    kind: 'passedOut',
+    hikerId: hiker.id,
+    countdown: hiker.countdown,
+    cause: why.cause,
+    source: why.source,
+  });
   // Custom's One Life (56-custom-black-diamond-and-shop.md, section 9.7): left
   // behind at once, as at a checkpoint.
   if (customTwist(state, 'oneLife')) abandonHike(state, hiker, 'oneLife');

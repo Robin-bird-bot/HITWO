@@ -23,8 +23,9 @@ import {
   statMaxModifiers,
 } from './effects';
 import { passOut, wakeUp } from './health';
+import { fillPartySlot, partyInjuriesFull } from './injuries';
 import { pushEvent } from './log';
-import { STAT_NAMES, type GameState, type Hiker, type StatName } from './types';
+import { STAT_NAMES, type GameState, type Hiker, type InjurySource, type StatName } from './types';
 
 /**
  * A stat's maximum for this hiker right now: 10, plus any permanent raise
@@ -117,7 +118,9 @@ export function changeStat(
   if (stat === 'morale') fireMoraleChange(state, hiker, to - from, cause);
   fireStatChange(state, hiker, { stat, from, to, cause });
   const injures = BALANCE.injuries.fromStats.includes(stat);
-  if (injures && to === BALANCE.stats.min && change < 0) addInjury(state, hiker, `${stat} hit 0`);
+  if (injures && to === BALANCE.stats.min && change < 0) {
+    addInjury(state, hiker, `${stat} hit 0`, { source: { kind: 'stat', id: stat } });
+  }
   // Hangry's Morale cap moves with Appetite.
   clampToCaps(state, hiker);
   return stat;
@@ -155,23 +158,48 @@ export function shiftStat(
   pushEvent(state, { kind: 'stat', hikerId: hiker.id, stat, from, to, cause });
 }
 
+/** How an injury is given: where it came from, and whether the hiker chose it. */
+export interface InjuryOptions {
+  /** Where it came from, for the injury flash (59-injuries-slots-and-black-diamond.md, section 1). */
+  source: InjurySource;
+  /** The hiker chose it (Submit to injury): nothing blocks it. */
+  chosen?: boolean;
+}
+
 export function addInjury(
   state: GameState,
   hiker: Hiker,
   cause: string,
-  { chosen = false }: { chosen?: boolean } = {},
+  { source, chosen = false }: InjuryOptions,
 ): void {
   // Injuries stop at the one that passes a hiker out.
   if (hiker.status === 'abandoned' || hiker.injuries >= injuryLimit(state)) return;
   // Something blocks it (a Star; the Hardhat), unless the hiker chose it.
   if (!chosen && blocksInjury(state, hiker, cause)) return;
-  hiker.injuries += 1;
   scoreInjury(state);
-  pushEvent(state, { kind: 'injury', hikerId: hiker.id, injuries: hiker.injuries, cause });
+  // Black Diamond (59, section 3): an empty party slot takes it instead, and
+  // the hiker's injuries don't change. Their low stats still come up.
+  if (fillPartySlot(state, hiker, cause, source)) {
+    raiseLowStats(state, hiker);
+    return;
+  }
+  hiker.injuries += 1;
+  pushEvent(state, {
+    kind: 'injury',
+    hikerId: hiker.id,
+    injuries: hiker.injuries,
+    cause,
+    source,
+    ...(partyInjuriesFull(state) ? { partyFull: true as const } : {}),
+  });
 
   // The level's injury passes them out (54, section 4); injuries stop there.
-  if (hiker.injuries >= injuryLimit(state)) passOut(state, hiker);
+  if (hiker.injuries >= injuryLimit(state)) passOut(state, hiker, { cause, source });
+  raiseLowStats(state, hiker);
+}
 
+/** An injury raises every stat below the line back up to it. */
+function raiseLowStats(state: GameState, hiker: Hiker): void {
   const floor = BALANCE.injuries.raiseStatsBelowTo;
   for (const stat of STAT_NAMES) {
     const from = hiker.stats[stat];

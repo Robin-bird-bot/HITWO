@@ -12,7 +12,7 @@ const N = BALANCE.passOut.countdownNights;
 
 /** Passes a hiker out with 3 injuries. */
 function knockOut(s: GameState, id: string) {
-  for (let i = 0; i < 3; i++) addInjury(s, hiker(s, id), 'test');
+  for (let i = 0; i < 3; i++) addInjury(s, hiker(s, id), 'test', { source: { kind: 'other' } });
   return hiker(s, id);
 }
 
@@ -32,11 +32,11 @@ describe('injuries and passing out', () => {
   it('injuries stop at 3, and gaining one raises stats below 5', () => {
     const s = fixtureGame();
     place(s, 'ash', 'T', { energy: 2, appetite: 7, morale: 1 });
-    addInjury(s, hiker(s, 'ash'), 'test');
+    addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });
     expect(hiker(s, 'ash').stats).toEqual({ energy: 5, appetite: 7, morale: 5 });
     knockOut(s, 'ash');
     const before = s.log.length;
-    addInjury(s, hiker(s, 'ash'), 'one too many');
+    addInjury(s, hiker(s, 'ash'), 'one too many', { source: { kind: 'other' } });
     expect(hiker(s, 'ash').injuries).toBe(3);
     expect(s.log.length).toBe(before);
   });
@@ -86,7 +86,7 @@ describe('the countdown', () => {
     for (const id of ['birch', 'cedar', 'dot']) place(s, id, 'L');
     s = throughCamp(s);
     cureInjuries(s, hiker(s, 'ash'), 1, 'test');
-    addInjury(s, hiker(s, 'ash'), 'test');
+    addInjury(s, hiker(s, 'ash'), 'test', { source: { kind: 'other' } });
     expect(hiker(s, 'ash').countdown).toBe(N);
   });
 });

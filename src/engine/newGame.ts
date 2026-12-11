@@ -265,6 +265,8 @@ export function createGame({
     party: startingParty(difficulty, custom),
     // A one-biome hike starts in its first area (56, section 18.2).
     ...(runBiomes.length === 1 ? { stage: 0 } : {}),
+    // Black Diamond's party injuries start empty (59-injuries-slots-and-black-diamond.md, section 3).
+    ...(difficultyOf({ difficulty, custom }).partyInjuries ? { partyInjuries: { filled: 0 } } : {}),
     nextEventId: 1,
     log: [],
   };

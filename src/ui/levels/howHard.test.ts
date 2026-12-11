@@ -87,6 +87,7 @@ describe('the pane’s facts, from each level’s settings (section 5.2)', () =>
       'Scavenging drains Abundance twice as fast',
       'No ranger station until the summit',
       'Smog every afternoon and night in the last area: you only see the tiles next to you',
+      'The party shares 3 injuries. When they’re full, an injury knocks a hiker out.',
       'At most 3 items to start',
       '−1 Luck for every hiker',
       'A night event every night without a watch',

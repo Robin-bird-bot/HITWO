@@ -395,7 +395,7 @@ describe('twists and helpers (56, sections 2.6 and 9.7)', () => {
   it('One Life: a hiker who passes out is left behind at once', () => {
     const s = fixtureGame();
     s.custom = rules({ twists: { oneLife: 1 } });
-    passOut(s, hiker(s, 'ash'));
+    passOut(s, hiker(s, 'ash'), { cause: 'test', source: { kind: 'other' } });
     expect(hiker(s, 'ash').status).toBe('abandoned');
     expect(s.log.at(-1)).toMatchObject({ kind: 'abandoned', hikerId: 'ash', why: 'oneLife' });
   });

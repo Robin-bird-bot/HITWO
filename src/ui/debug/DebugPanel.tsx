@@ -38,6 +38,8 @@ import {
   SPECIAL_SPACES,
   type Action,
   type BiomeId,
+  type HikerId,
+  type InjurySource,
   type CardDef,
   type GameState,
   type StationThemeId,
@@ -334,6 +336,11 @@ export function DebugPanel({ state, onQuit, onNewGame, onNewTestHike }: DebugPan
       <section className={styles.group}>
         <h3 className={styles.heading}>Passing out</h3>
         <PassOutTools state={state} onApply={run} />
+      </section>
+
+      <section className={styles.group}>
+        <h3 className={styles.heading}>Injuries</h3>
+        <HurtTools state={state} onApply={run} />
       </section>
 
       <section className={styles.group}>
@@ -757,6 +764,75 @@ function NightTools({ state, onApply }: { state: GameState; onApply(action: Acti
  * Pass a hiker out (the level's injury limit) or wake them (one below it),
  * and set how many nights alone they have left before they abandon the hike.
  */
+/** The debug panel's causes for Hurt hiker: one of each injury source (59, section 1). */
+const HURT_CAUSES: readonly { label: string; cause: string; source: InjurySource }[] = [
+  {
+    label: 'Falling Rocks',
+    cause: 'Falling Rocks',
+    source: { kind: 'minigame', id: 'fallingRocks' },
+  },
+  { label: 'A card', cause: 'Wrong Turn', source: { kind: 'card', id: 'debug' } },
+  { label: 'The Bears (night)', cause: 'bears', source: { kind: 'night', id: 'bears' } },
+  { label: 'Robber (night)', cause: 'robber', source: { kind: 'night', id: 'robber' } },
+  { label: 'Appetite hit 0', cause: 'appetite hit 0', source: { kind: 'stat', id: 'appetite' } },
+  { label: 'Bleeding', cause: 'Bleeding', source: { kind: 'condition', id: 'bleeding' } },
+  { label: 'Their choice', cause: 'Submit to injury', source: { kind: 'choice' } },
+];
+
+/** Hurt a hiker (or everyone at once) through addInjury, to see the flash and the party's slots. */
+function HurtTools({ state, onApply }: { state: GameState; onApply(action: Action): void }) {
+  const [hikerId, setHikerId] = useState(state.hikers[0]?.id ?? '');
+  const [pick, setPick] = useState(0);
+  const { cause, source } = HURT_CAUSES[pick] ?? HURT_CAUSES[0]!;
+  const hurt = (id: HikerId) =>
+    onApply({ type: 'debug', op: { kind: 'hurt', hikerId: id, cause, source } });
+  const party = state.partyInjuries;
+  return (
+    <div className={styles.row}>
+      <select
+        className={styles.button}
+        value={hikerId}
+        onChange={(e) => setHikerId(e.target.value)}
+        aria-label="Hiker to hurt"
+      >
+        {state.hikers.map((x) => (
+          <option key={x.id} value={x.id}>
+            {x.name}
+          </option>
+        ))}
+      </select>
+      <select
+        className={styles.button}
+        value={pick}
+        onChange={(e) => setPick(Number(e.target.value))}
+        aria-label="What hurt them"
+      >
+        {HURT_CAUSES.map((c, i) => (
+          <option key={c.label} value={i}>
+            {c.label}
+          </option>
+        ))}
+      </select>
+      <button type="button" className={styles.button} onClick={() => hurt(hikerId)}>
+        Hurt hiker
+      </button>
+      <button
+        type="button"
+        className={styles.button}
+        onClick={() =>
+          onApply({
+            type: 'debug',
+            op: { kind: 'hurtAll', cause, source },
+          })
+        }
+      >
+        Hurt everyone
+      </button>
+      {party && <span className={styles.note}>Party slots: {party.filled}</span>}
+    </div>
+  );
+}
+
 function PassOutTools({ state, onApply }: { state: GameState; onApply(action: Action): void }) {
   const [hikerId, setHikerId] = useState(state.hikers[0]?.id ?? '');
   const [nights, setNights] = useState(1);

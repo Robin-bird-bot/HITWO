@@ -910,6 +910,56 @@ export const BALANCE = {
     fromStats: ['energy', 'appetite'] as StatName[],
     /** Gaining an injury raises each stat below this back up to it. */
     raiseStatsBelowTo: 5,
+    /**
+     * Black Diamond's party injuries (59-injuries-slots-and-black-diamond.md,
+     * section 3): the party's slots, and how many each new area (or Endless
+     * loop) empties. The level knob is `partyInjuries` in config/difficulty.ts.
+     * TODO(wyatt): [3] slots, [1] back each area.
+     */
+    party: { slots: 3, backEachArea: 1 },
+    /**
+     * The injury flash (59, section 1). TODO(wyatt): the spec's [bracketed]
+     * numbers, and Claude's own (marked).
+     */
+    flash: {
+      /** The red edge comes in over this long, then fades over this long (s): [0.15], [0.8]. */
+      glowInSec: 0.15,
+      glowOutSec: 0.8,
+      /** Passing out: the screen dims for [1] s, this dark (Claude's: 0.22). */
+      dimSec: 1,
+      dim: 0.22,
+      /** The icon's red circle [54] px across; the name line in Alfa Slab at [27] px. */
+      iconPx: 54,
+      namePx: 27,
+      /** The strip drops in over [0.2] s; with several, each [0.15] s after the last. */
+      dropSec: 0.2,
+      staggerSec: 0.15,
+      /** The icon thumps to [1.15]×, tipping [8]°; the strip shakes [3] px once. */
+      thumpScale: 1.15,
+      thumpDeg: 8,
+      shakePx: 3,
+      /** Several strips stack [10] px apart. */
+      gapPx: 10,
+      /** A strip stays [1.8] s (passing out or knocked out: [2.6] s), then slides back up. */
+      holdSec: 1.8,
+      outHoldSec: 2.6,
+      /**
+       * Claude's: it slides back up over 0.3 s; the first strip's top (stage
+       * px, the mock-up's); and it starts once the trail has been free 0.15 s.
+       */
+      upSec: 0.3,
+      topPx: 92,
+      settleSec: 0.15,
+    },
+    /** The hurt sounds (59, sections 1 and 2): the voice [0.05] s after the crack, the old sting [0.3] s after that. TODO(wyatt). */
+    sounds: { voiceDelaySec: 0.05, stingDelaySec: 0.3 },
+    /**
+     * The party injuries' plate (59, section 3): the chip flies [0.7] s from
+     * the party frame to its slot. Claude's (TODO(wyatt)): the gold tag's and
+     * the +1's time (s), the full plate's pulse (s), and where the plate sits
+     * (stage px; the mock-up's, right of the day strip).
+     */
+    plate: { flySec: 0.7, tagSec: 2.2, healSec: 1.8, pulseSec: 1.8, left: 908, top: 16 },
   },
 
   /** Items (docs/design/03-items.md). */

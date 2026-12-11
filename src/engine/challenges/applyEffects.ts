@@ -37,6 +37,7 @@ import type {
   GameState,
   Hiker,
   HikerId,
+  InjurySource,
   ItemId,
   ItemInstance,
   NodeType,
@@ -50,6 +51,12 @@ import type { Effect, EffectOp, ResourceFilter, Tier } from './types';
 export interface EffectRun {
   /** Where the effects come from (a challenge card, a night event's creature), for the log. */
   card: { name: string };
+  /**
+   * Where an injury from these effects comes from, as data (the card's
+   * minigame, the card, the night event): the injury flash's icon and words
+   * (59-injuries-slots-and-black-diamond.md, section 1).
+   */
+  source: InjurySource;
   tileId: TileId;
   /** The hikers these effects are for. */
   targets: readonly Hiker[];
@@ -172,7 +179,7 @@ function loseEnergy(state: GameState, run: EffectRun, h: Hiker, n: number, cause
     }
     floor.injured.add(h.id);
     if (h.stats.energy > 0) changeStat(state, h, 'energy', -h.stats.energy, cause);
-    else addInjury(state, h, cause);
+    else addInjury(state, h, cause, { source: run.source });
     return;
   }
   changeStat(state, h, 'energy', -n, cause);
@@ -217,7 +224,7 @@ function short(
     cause,
   });
   for (let i = 0; i < (p.injuries ?? 0); i++) {
-    addInjury(state, h, cause);
+    addInjury(state, h, cause, { source: run.source });
     result.injured.add(h.id);
   }
   if (p.energy) loseEnergy(state, run, h, p.energy, cause);
@@ -444,7 +451,7 @@ function applyToHiker(
       return;
     }
     case 'injury':
-      addInjury(state, h, cause);
+      addInjury(state, h, cause, { source: run.source });
       result.injured.add(h.id);
       return;
     case 'stat': {

@@ -18,6 +18,7 @@ import { RESOURCES } from '../../content/resources';
 import { CRAFT_TYPES } from '../items/craft';
 import { isSheltered } from '../actions/sleep';
 import { fireChallengeBeaten, gainCaps } from '../effects';
+import { cardSource } from '../injuries';
 import { pushEvent } from '../log';
 import { adjacentTileIds } from '../map';
 import { pick } from '../rng';
@@ -274,7 +275,14 @@ function apply(
   if (!targets.length) return undefined;
   return applyEffects(
     state,
-    { card, tileId: trial.tileId, targets, onTile: targets, rolls: trial.rolls },
+    {
+      card,
+      source: cardSource(card),
+      tileId: trial.tileId,
+      targets,
+      onTile: targets,
+      rolls: trial.rolls,
+    },
     effects,
   );
 }

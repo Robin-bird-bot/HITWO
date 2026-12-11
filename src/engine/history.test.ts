@@ -177,7 +177,13 @@ describe('noteOf', () => {
       ],
     });
     logged(s, { kind: 'stat', hikerId: 'birch', stat: 'energy', from: 7, to: 5, cause: card.name });
-    logged(s, { kind: 'injury', hikerId: 'birch', injuries: 1, cause: card.name });
+    logged(s, {
+      kind: 'injury',
+      hikerId: 'birch',
+      injuries: 1,
+      cause: card.name,
+      source: { kind: 'other' },
+    });
     logged(s, {
       kind: 'gained',
       resources: [],
@@ -276,11 +282,29 @@ describe('noteOf', () => {
     s.station = { themeId } as StationVisit;
     expect(texts(s, checked)[0]).toBe(`ash: Checked in at ${theme.name}.`);
     expect(
-      texts(s, logged(s, { kind: 'injury', hikerId: 'cedar', injuries: 1, cause: 'x' })),
+      texts(
+        s,
+        logged(s, {
+          kind: 'injury',
+          hikerId: 'cedar',
+          injuries: 1,
+          cause: 'x',
+          source: { kind: 'other' },
+        }),
+      ),
     ).toEqual(['cedar: Took an injury.']);
-    expect(texts(s, logged(s, { kind: 'passedOut', hikerId: 'cedar', countdown: 2 }))).toEqual([
-      'cedar: Passed out.',
-    ]);
+    expect(
+      texts(
+        s,
+        logged(s, {
+          kind: 'passedOut',
+          hikerId: 'cedar',
+          countdown: 2,
+          cause: 'x',
+          source: { kind: 'other' },
+        }),
+      ),
+    ).toEqual(['cedar: Passed out.']);
     expect(texts(s, logged(s, { kind: 'woke', hikerId: 'cedar', cause: 'x' }))).toEqual([
       'cedar: Woke up.',
     ]);
@@ -351,9 +375,21 @@ describe('a phase’s notes', () => {
       party: false,
       results: [{ hikerId: 'ash', passed: false }],
     });
-    logged(s, { kind: 'injury', hikerId: 'ash', injuries: 1, cause: card.name });
+    logged(s, {
+      kind: 'injury',
+      hikerId: 'ash',
+      injuries: 1,
+      cause: card.name,
+      source: { kind: 'other' },
+    });
     const from = s.nextEventId;
-    logged(s, { kind: 'injury', hikerId: 'birch', injuries: 1, cause: 'Raccoons' });
+    logged(s, {
+      kind: 'injury',
+      hikerId: 'birch',
+      injuries: 1,
+      cause: 'Raccoons',
+      source: { kind: 'other' },
+    });
     logged(s, {
       kind: 'nightEvent',
       tier: 1,
@@ -362,7 +398,13 @@ describe('a phase’s notes', () => {
       safe: [],
       from,
     });
-    logged(s, { kind: 'injury', hikerId: 'cedar', injuries: 1, cause: 'energy hit 0' });
+    logged(s, {
+      kind: 'injury',
+      hikerId: 'cedar',
+      injuries: 1,
+      cause: 'energy hit 0',
+      source: { kind: 'other' },
+    });
     for (let i = 0; i < 6; i++) logged(s, { kind: 'woke', hikerId: 'dot', cause: 'x' });
     const notes = phaseNotes(s, 1, 'morning');
     expect(notes.ash).toEqual(['Failed Bobcat Attack: 1 injury.']);

@@ -1,0 +1,268 @@
+// Dec 10 colors and flags (59 §13, §14): ready to paste, in the game's own shapes.
+// The same looks run in tools/player-colors-preview/index.html (open it in a browser:
+// the twelve new colors are tagged NEW, and the flags you unlock are at the bottom).
+// Every price is a TODO(wyatt).
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 1. src/content/playerColors.ts
+// ─────────────────────────────────────────────────────────────────────────────
+
+// PlayerColorId: add
+//   | 'cherry' | 'cobalt' | 'kelly' | 'hotPink' | 'tangerine' | 'sunflower' | 'violet' | 'aqua'
+//   | 'rain' | 'heatWave' | 'snow' | 'wind'
+
+// ColorLook: add
+//   | 'rain' | 'heatwave' | 'snow' | 'wind'
+
+// PLAYER_COLORS: the eight solids go right after Charcoal …
+  { id: 'cherry', name: 'Cherry', shade: '#E3192E' },
+  { id: 'cobalt', name: 'Cobalt', shade: '#1E5BFF' },
+  { id: 'kelly', name: 'Kelly Green', shade: '#14A83A' },
+  { id: 'hotPink', name: 'Hot Pink', shade: '#FF2E93' },
+  { id: 'tangerine', name: 'Tangerine', shade: '#FF7A00' },
+  { id: 'sunflower', name: 'Sunflower', shade: '#FFC400', light: true },
+  { id: 'violet', name: 'Violet', shade: '#8A3CFF' },
+  { id: 'aqua', name: 'Aqua', shade: '#00C2DC' },
+
+// … and the four weather colors right after Aurora (before Trippy).
+// `keys` are what a hiker in the color steps through in a minigame (58 §19).
+  {
+    id: 'rain',
+    name: 'Rain',
+    shade: '#4E6E91',
+    look: 'rain',
+    keys: ['#2f4a6a', '#4E6E91', '#cfe4ff', '#5b7fa6'],
+  },
+  {
+    id: 'heatWave',
+    name: 'Heat Wave',
+    shade: '#F0642A',
+    look: 'heatwave',
+    keys: ['#b8301a', '#f0642a', '#ffb347', '#ffd27a', '#f0642a'],
+  },
+  {
+    id: 'snow',
+    name: 'Snow',
+    shade: '#BBD9EF',
+    look: 'snow',
+    light: true,
+    keys: ['#8fbadc', '#d9ecf8', '#ffffff', '#bbd9ef'],
+  },
+  {
+    id: 'wind',
+    name: 'Wind',
+    shade: '#5FA6A0',
+    look: 'wind',
+    keys: ['#3f8580', '#69b3aa', '#eefaf6', '#5fa6a0'],
+  },
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 2. src/config/balance.ts → cosmetics.colors.price (TODO(wyatt): [40] golden, [4] prismatic)
+// ─────────────────────────────────────────────────────────────────────────────
+        cherry: { gold: 40 },
+        cobalt: { gold: 40 },
+        kelly: { gold: 40 },
+        hotPink: { gold: 40 },
+        tangerine: { gold: 40 },
+        sunflower: { gold: 40 },
+        violet: { gold: 40 },
+        aqua: { gold: 40 },
+        rain: { prism: 4 },
+        heatWave: { prism: 4 },
+        snow: { prism: 4 },
+        wind: { prism: 4 },
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 3. src/ui/cosmetics/PlayerColor.module.css: where an animated color shows big
+//    (rings, party frames, Hiker Select tags). Under reduced motion the file's
+//    existing rule already stops every .fill animation.
+// ─────────────────────────────────────────────────────────────────────────────
+/*
+.fill[data-look='rain'] {
+  background:
+    repeating-linear-gradient(100deg, transparent 0 9px, rgba(205, 228, 255, 0.85) 9px 10.5px, transparent 10.5px 19px),
+    linear-gradient(180deg, #2f4a6a, #5b7fa6);
+  background-size: 38px 38px, 100% 100%;
+  animation: rain var(--loop, 0.45s) linear infinite;
+}
+@keyframes rain {
+  to { background-position: -7px 38px, 0 0; }
+}
+
+.fill[data-look='heatwave'] {
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 235, 150, 0) 0 6px, rgba(255, 235, 150, 0.6) 6px 8px, rgba(255, 235, 150, 0) 8px 14px),
+    linear-gradient(0deg, #b8301a, #f0642a 45%, #ffb347);
+  background-size: 100% 28px, 100% 100%;
+  animation:
+    heat var(--loop, 1.1s) linear infinite,
+    haze 0.9s ease-in-out infinite alternate;
+}
+@keyframes heat {
+  to { background-position: 0 -28px, 0 0; }
+}
+@keyframes haze {
+  from { filter: saturate(1) brightness(1); }
+  to { filter: saturate(1.3) brightness(1.1) blur(0.3px); }
+}
+
+.fill[data-look='snow'] {
+  background:
+    radial-gradient(2.2px 2.2px at 20% 30%, #fff 98%, transparent),
+    radial-gradient(1.8px 1.8px at 65% 15%, #fff 98%, transparent),
+    radial-gradient(2.4px 2.4px at 80% 60%, #fff 98%, transparent),
+    radial-gradient(1.6px 1.6px at 40% 75%, #fff 98%, transparent),
+    linear-gradient(180deg, #8fbadc, #d9ecf8);
+  background-size: 34px 34px, 26px 26px, 40px 40px, 30px 30px, 100% 100%;
+  animation: snow var(--loop, 2.4s) linear infinite;
+}
+@keyframes snow {
+  to { background-position: 6px 34px, -5px 26px, 4px 40px, -3px 30px, 0 0; }
+}
+
+.fill[data-look='wind'] {
+  background:
+    linear-gradient(90deg, transparent 0 30%, rgba(236, 252, 246, 0.95) 30% 62%, transparent 62%) 0 22% / 60px 2px repeat-x,
+    linear-gradient(90deg, transparent 0 10%, rgba(236, 252, 246, 0.8) 10% 45%, transparent 45%) 0 58% / 84px 2px repeat-x,
+    linear-gradient(90deg, transparent 0 50%, rgba(236, 252, 246, 0.85) 50% 80%, transparent 80%) 0 82% / 70px 2px repeat-x,
+    linear-gradient(160deg, #3f8580, #69b3aa 60%, #a7d8cf);
+  animation: wind var(--loop, 0.9s) linear infinite;
+}
+@keyframes wind {
+  to { background-position: 60px 22%, 84px 58%, 70px 82%, 0 0; }
+}
+*/
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 4. src/ui/cosmetics/flagMotion.ts: the Party Color flag in these colors
+// ─────────────────────────────────────────────────────────────────────────────
+
+// stillPixel(c, x, y): add these cases (reduced motion, the shop's small cards)
+    case 'rain':
+      return (x * 2 + y) % 7 === 0 ? '#cfe4ff' : y < 4 ? '#2f4a6a' : '#5b7fa6';
+    case 'heatwave':
+      return ['#ffd27a', '#ffb347', '#ff8a3a', '#f0642a', '#d8481f', '#b8301a', '#b8301a', '#b8301a'][clampInt(y, 0, 7)]!;
+    case 'snow':
+      return (x * 7 + y * 5) % 13 === 0 ? '#ffffff' : y < 4 ? '#a9cde9' : '#cfe4f4';
+    case 'wind':
+      return (y === 2 || y === 5) && (x + y * 3) % 8 < 3 ? '#eefaf6' : '#5fa6a0';
+
+// partyPixel(c, x, y, t, still): add these cases (moving)
+    case 'rain': {
+      // Streaks falling on a slant.
+      if ((((x * 2 + Math.floor(y - t * 14)) % 7) + 7) % 7 === 0) return '#cfe4ff';
+      return y < 3 ? '#2f4a6a' : y < 6 ? '#41618a' : '#5b7fa6';
+    }
+    case 'heatwave': {
+      // Bands of heat wobbling upward.
+      const v = clampInt(Math.round(y + Math.sin(x * 0.9 + t * 6) * 0.9 - 1), 0, 5);
+      return ['#ffd27a', '#ffb347', '#ff8a3a', '#f0642a', '#d8481f', '#b8301a'][v]!;
+    }
+    case 'snow': {
+      // Flakes drifting down.
+      if ((((x * 7 + Math.floor(y - t * 3) * 5) % 13) + 13) % 13 === 0) return '#ffffff';
+      return y < 4 ? '#a9cde9' : '#cfe4f4';
+    }
+    case 'wind': {
+      // Two gusts streaking left to right.
+      if ((y === 2 || y === 5) && (((x - Math.floor(t * 14) + y * 3) % 8) + 8) % 8 < 3) return '#eefaf6';
+      return y < 4 ? '#4f9690' : '#69b3aa';
+    }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 5. src/content/flags.ts: two new flags you unlock (after Black Diamond)
+// ─────────────────────────────────────────────────────────────────────────────
+
+// FlagId: add | 'doubleBlackDiamondFlag' | 'nightmareConquerorFlag'
+// FlagAnim: add | 'nightmareFlag'
+// Letters used are already in FLAG_PALETTE: K #1d1a22, W #fff6e4, a #D8283C, c #8E1626, t #E2452B, u #FF9B2F.
+
+  {
+    id: 'doubleBlackDiamondFlag',
+    name: 'Double Black Diamond',
+    unlock: 'doubleBlackDiamondFlag',
+    px: [
+      'WWWWWWWWWWWW',
+      'WWWWWWWWWWWW',
+      'WWKWWWWWWKWW',
+      'WKKKWWWWKKKW',
+      'KKKKKWWKKKKK',
+      'WKKKWWWWKKKW',
+      'WWKWWWWWWKWW',
+      'WWWWWWWWWWWW',
+    ],
+  },
+  {
+    id: 'nightmareConquerorFlag',
+    name: 'Nightmare Conqueror',
+    unlock: 'nightmareConquerorFlag',
+    anim: 'nightmareFlag',
+    // The still look: a black cloth, a white peak with a red inside, fire along the bottom.
+    px: [
+      'KKKKKKKKKKKK',
+      'KKKKKWKKKKKK',
+      'KKKKWaWKKKKK',
+      'KKKWaaaWKKKK',
+      'KKWaaaaaWKKK',
+      'KWaaaaaaaWKK',
+      'auttauttautt',
+      'ccaacccaacca',
+    ],
+  },
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 6. src/ui/cosmetics/flagMotion.ts → FLAG_ANIM: the Nightmare Conqueror
+// ─────────────────────────────────────────────────────────────────────────────
+  /**
+   * Nightmare Conqueror (59 §13): fiery's flicker held low along the bottom,
+   * embers rising through the black, the peak's edge glowing white to red, and
+   * its red inside flickering.
+   */
+  nightmareFlag(x, y, t, ch) {
+    const f = Math.sin(x * 1.7 + t * 9) * 0.9 + Math.sin(x * 0.6 - t * 5.3) * 0.6;
+    const h = 7 - y + f;
+    if (h < 2.4) {
+      return ['#fff0a8', '#ffb23a', '#ff6a1f', '#d8283c', '#8e1626'][clampInt(h * 1.7, 0, 4)]!;
+    }
+    if (ch === 'K' && y < 6 && (((x * 5 + Math.floor(y + t * 4) * 3) % 23) + 23) % 23 === 0) {
+      return '#ff6a1f';
+    }
+    if (ch === 'W') {
+      const g = (Math.sin(t * 2.2 + x * 0.6) + 1) / 2;
+      return g > 0.6 ? '#ffffff' : g > 0.3 ? '#ffd0c0' : '#ff8a6a';
+    }
+    if (ch === 'a') return Math.sin(t * 3 + x + y) > 0.5 ? '#ff4a3a' : '#c21f2e';
+    return own(ch);
+  },
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 7. src/content/unlocks.ts: the Black Diamond flags by area (59 §12, §13)
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ShopUnlockId: add | 'doubleBlackDiamondFlag' | 'nightmareConquerorFlag'
+// UnlockHike gets `area?: number` (0 The Ashes, 1 The Embers, 2 The Blaze), from
+// PastHike.area; an older record works it out from `climbed` (rows 8 and 15).
+
+/** A Black Diamond hike (not Custom) that reached this area or the summit. */
+const reachedArea = (h: UnlockHike, area: number, hikerId?: string): boolean =>
+  !h.custom &&
+  h.level === 'blackDiamond' &&
+  (h.summit || (h.area ?? 0) >= area) &&
+  (!hikerId || h.party.includes(hikerId));
+
+  {
+    // Now from reaching The Embers, not the summit.
+    id: 'blackDiamondFlag',
+    earned: (r) => (r.hikes.some((h) => reachedArea(h, 1)) ? { level: 'blackDiamond' } : null),
+  },
+  {
+    id: 'doubleBlackDiamondFlag',
+    earned: (r) => (r.hikes.some((h) => reachedArea(h, 2)) ? { level: 'blackDiamond' } : null),
+  },
+  {
+    id: 'nightmareConquerorFlag',
+    earned: (r) => (r.hikes.some((h) => blackDiamondSummit(h)) ? { level: 'blackDiamond' } : null),
+  },
+
+// Prices (balance.ts, with the other unlockable flags; TODO(wyatt)):
+//   doubleBlackDiamondFlag: { prism: 10 }, nightmareConquerorFlag: { prism: 12 }

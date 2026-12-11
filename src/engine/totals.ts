@@ -73,6 +73,7 @@ export function countEvents(state: GameState): void {
         for (const id of [e.hikerId, ...e.brought]) of(id).tiles += 1;
         break;
       case 'injury':
+      case 'partyInjury':
         of(e.hikerId).injuries += 1;
         break;
       case 'watch':

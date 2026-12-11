@@ -202,7 +202,7 @@ export function addStacks(
   });
   if (after >= def.stacking.injuryAt) {
     removeCondition(state, hiker, id);
-    addInjury(state, hiker, def.name);
+    addInjury(state, hiker, def.name, { source: { kind: 'condition', id } });
   }
   clampToCaps(state, hiker);
 }
@@ -279,7 +279,9 @@ function runOut(state: GameState, hiker: Hiker, c: ConditionInstance): void {
   removeCondition(state, hiker, c.id);
   // Bleeding and a Splint give an injury when they run out (not when cured).
   const def = CONDITIONS[c.id];
-  if (def?.onRunOut === 'injury') addInjury(state, hiker, `${def.name} ran out`);
+  if (def?.onRunOut === 'injury') {
+    addInjury(state, hiker, `${def.name} ran out`, { source: { kind: 'condition', id: c.id } });
+  }
   if (c.then) addCondition(state, hiker, c.then.id, c.then.remaining, c.then.unit, 'follow-on');
 }
 

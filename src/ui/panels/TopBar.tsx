@@ -402,6 +402,8 @@ export function SettingsBody({
       )}
       <LookRow look={LOOK_SETTINGS[4]} />
       <LookRow look={LOOK_SETTINGS[5]} />
+      {/* The injury flash (59, section 1): in the hike's Settings too. */}
+      <LookRow look={LOOK_SETTINGS[7]} />
       {menu && <LookRow look={LOOK_SETTINGS[6]} />}
       {menu && (
         <div className={styles.setting}>

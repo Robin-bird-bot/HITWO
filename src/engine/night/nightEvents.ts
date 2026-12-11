@@ -221,6 +221,7 @@ function applyOutcome(
     state,
     {
       card: { name: creature.name },
+      source: { kind: 'night', id: creature.id },
       tileId: h.tileId,
       targets: [h],
       onTile: hikersOnTile(state, h.tileId),
@@ -260,7 +261,11 @@ function applyOutcome(
     }
     return d > 0 ? [`−${d} ${STAT_WORD[stat]}`] : [];
   });
-  const hurt = h.injuries - injuriesBefore;
+  // A party injury (Black Diamond) is an injury too, though the hiker's own count stays.
+  const partyHurt = state.log.filter(
+    (e) => e.id >= since && e.kind === 'partyInjury' && e.hikerId === h.id,
+  ).length;
+  const hurt = h.injuries - injuriesBefore + partyHurt;
   if (hurt > 0) lost.push(`+${hurt} injur${hurt === 1 ? 'y' : 'ies'}`);
   const words: Record<string, string> = {
     Creature: capitalize(creature.called),

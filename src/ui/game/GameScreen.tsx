@@ -19,7 +19,14 @@ import { dbToGain } from '../../audio/music';
 import { NIGHT_GROUP } from '../../audio/gameSounds';
 import { MAP_STYLE, u } from '../../config/mapStyle';
 import { landRect } from '../map/illustrated/land/model';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from 'react';
 import { BALANCE } from '../../config/balance';
 import { injuryLimit } from '../../config/difficulty';
 import { ordinalWord } from '../app/ordinal';
@@ -242,6 +249,9 @@ import { debugEnabled } from '../debug/debugEnabled';
 import { useAutoPass, useShowPlaced } from '../debug/testingSettings';
 import { InfoboardWindow } from '../infoboard/InfoboardWindow';
 import { InjuryDiamonds } from '../hikers/InjuryDiamonds';
+import { InjuryFlash } from '../injury/InjuryFlash';
+import { PartyInjuries } from '../injury/PartyInjuries';
+import { useInjuryFlashQueue } from '../injury/useInjuryFlash';
 import { minigameModsOf } from '../../minigames/customMods';
 import { biome } from '../../content/biomes';
 import { rulesLines } from '../custom/customWindow';
@@ -1867,6 +1877,25 @@ export function GameScreen({
     !!weatherShown ||
     !!wonderOpen ||
     !!trialOpen;
+  // The injury flash waits for the trail: no window, minigame or big screen over it (59, section 1).
+  const injuryHold =
+    mainWindow ||
+    revealShows ||
+    !!passed ||
+    !bigOk ||
+    stormNoticeUp ||
+    smogNoticeUp ||
+    !!state.summitChoice;
+  const injuryFlash = useInjuryFlashQueue(state, injuryHold);
+  const partyPlate = (style: CSSProperties) => (
+    <PartyInjuries
+      state={state}
+      group={injuryFlash.group}
+      queuedFills={injuryFlash.queuedFills}
+      hold={injuryHold}
+      style={style}
+    />
+  );
   // Flags on beaten challenges (55, section 18.2): a new one drops once the windows are gone.
   const leaderColor = hikerColor(hikers[0]);
   // The leader's player color: an animated one moves on the Party Color flag (56, section 19.5).
@@ -2102,6 +2131,11 @@ export function GameScreen({
                   <>
                     {/* The biome pill went: the map's plaque already says it (35, section 2). */}
                     <DayPill state={state} />
+                    {/* Black Diamond's party injuries, right of the day strip (59, section 3). */}
+                    {partyPlate({
+                      left: BALANCE.injuries.plate.left,
+                      top: BALANCE.injuries.plate.top,
+                    })}
                     <EndlessRows
                       state={state}
                       best={pass?.record.bestBlackDiamond?.climbed}
@@ -2178,6 +2212,11 @@ export function GameScreen({
                   <>
                     <BiomeCard state={state} />
                     <DayBar state={state} />
+                    {partyPlate({
+                      left: 1050,
+                      top: state.endless ? 128 : 86,
+                      transform: 'translateX(-100%)',
+                    })}
                     <EndlessRows
                       state={state}
                       best={pass?.record.bestBlackDiamond?.climbed}
@@ -2806,6 +2845,8 @@ export function GameScreen({
                 />
               )}
               {ask && <DropAsk {...ask} onCancel={() => setAsk(null)} />}
+              {/* A hiker hurt: the red flash and a strip each (59, section 1). */}
+              <InjuryFlash state={state} group={injuryFlash.group} onEnd={injuryFlash.end} />
             </ItemDropsContext.Provider>
           </DragLayer>
         </PreviewLayer>

@@ -206,6 +206,7 @@ describe('the punishments and the shortfall penalty (24, section 2; 47, section 
       s,
       {
         card,
+        source: { kind: 'other' },
         tileId: ash.tileId,
         targets: [ash],
         onTile: [ash],
