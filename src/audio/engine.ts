@@ -13,6 +13,10 @@
  * Files are fetched once and decoded into `AudioBuffer`s; `preload` fetches
  * ahead (the common sounds at the title, a biome's ambience on its loading
  * screen, a game's sounds when its challenge opens).
+ *
+ * A gate (`setGate(name, patterns)`, 59-injuries-slots-and-black-diamond.md,
+ * section 5) refuses every sound it names until it's cleared, and logs each
+ * refusal: the Minigame Gallery keeps out `night.*`, `amb.*` and `weather.*`.
  */
 import { BALANCE } from '../config/balance';
 import {
@@ -74,6 +78,10 @@ export interface Levels {
 }
 
 const NONE: SoundHandle = { stop() {} };
+
+/** A gate's pattern: an id, or ids starting with a prefix (`night.*`). */
+export const gateMatches = (id: string, pattern: string): boolean =>
+  pattern.endsWith('*') ? id.startsWith(pattern.slice(0, -1)) : id === pattern;
 
 const now = () => (typeof performance === 'undefined' ? Date.now() : performance.now());
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
@@ -178,6 +186,8 @@ class AudioEngine {
   private listeners = new Set<() => void>();
   private info = new Map<string, string>();
   private loading: Promise<Manifest | null> | null = null;
+  /** The gates up now, by name: the sounds each refuses. */
+  private gates = new Map<string, readonly string[]>();
 
   /** Loads the manifest and waits for the first click or key to make the context. */
   start(siteBase: string): Promise<Manifest | null> {
@@ -270,8 +280,38 @@ class AudioEngine {
     this.applyDuck(bus, seconds);
   }
 
+  /**
+   * Refuses the sounds `patterns` name (ids, or prefixes like `night.*`) until
+   * `clearGate(name)`. Several gates can be up at once.
+   */
+  setGate(name: string, patterns: readonly string[]): void {
+    this.gates.set(name, [...patterns]);
+    this.changed();
+  }
+
+  clearGate(name: string): void {
+    if (this.gates.delete(name)) this.changed();
+  }
+
+  /** The gate that refuses this sound now, or null. */
+  gatedBy(id: string): string | null {
+    for (const [name, patterns] of this.gates) {
+      if (patterns.some((p) => gateMatches(id, p))) return name;
+    }
+    return null;
+  }
+
+  /** A gate refuses this sound: said in dev builds (and with the call log on). */
+  private refused(id: string): boolean {
+    const gate = this.gatedBy(id);
+    if (gate === null) return false;
+    if (import.meta.env.DEV || this.logCalls) console.info(`[sound] ${id}: refused (${gate})`);
+    return true;
+  }
+
   sfx(id: string, options: SfxOptions = {}): SoundHandle {
     if (this.logCalls) console.log('[sfx]', id, options);
+    if (this.refused(id)) return NONE;
     const entry = this.playable(id);
     const context = this.context;
     if (!entry || !context || context.state !== 'running') return NONE;
@@ -350,6 +390,8 @@ class AudioEngine {
   loop(id: string, options: LoopOptions = {}): LoopHandle {
     if (this.logCalls) console.log('[loop]', id, options);
     const l = new Loop(this, id, options);
+    // A gate's loop never starts (its handle does nothing).
+    if (this.refused(id)) return l;
     // Before the manifest is in (the title's ambience), the loop waits for it.
     if (this.manifest && !this.playable(id)) return l;
     this.loops.add(l);

@@ -2,6 +2,7 @@
  * A minigame's loop (32-audio-system.md, section 6): a new volume glides the
  * playing loop there instead of starting it over (Abandoned Ranger Station's
  * heartbeat, louder while a bear sniffs at the hiding spot: 55, section 2.3).
+ * And a demo's loops are silent from its first frame (59, section 5).
  *
  * React's hooks are stood in for by a small runner: effects run after each
  * "render" when their deps change, cleanups first.
@@ -14,9 +15,13 @@ const r = vi.hoisted(() => ({
   ref: 0,
   effect: 0,
   queue: [] as { k: number; run: () => void | (() => void); deps: readonly unknown[] }[],
+  /** What `useContext` gives: the demo's flag. */
+  demo: false,
 }));
 
 vi.mock('react', () => ({
+  createContext: (v: unknown) => ({ default: v }),
+  useContext: () => r.demo,
   useRef: (v: unknown) => (r.refs[r.ref++] ??= { current: v }),
   useEffect: (run: () => void | (() => void), deps: readonly unknown[]) => {
     const k = r.effect++;
@@ -44,7 +49,8 @@ vi.mock('../../audio/engine', () => ({
   sfx: () => ({ stop() {} }),
 }));
 
-const { useMgLoop } = await import('./sound');
+const { muteSounds, useMgLoop } = await import('./sound');
+const DEMO_RUNNER = (await import('./DemoRunner.tsx?raw')).default;
 
 /** The hook as a component would call it. */
 function Heartbeat({ on, volume }: { on: boolean; volume: number }) {
@@ -69,6 +75,7 @@ describe('useMgLoop', () => {
   beforeEach(() => {
     r.refs = [];
     r.effects = [];
+    r.demo = false;
     handles.length = 0;
   });
 
@@ -90,5 +97,31 @@ describe('useMgLoop', () => {
     expect(handles[0]!.fadeOut).toHaveBeenCalledTimes(1);
     render(true, 1);
     expect(handles.map((h) => h.volume)).toEqual([0.7, 1]);
+  });
+
+  // 59, section 5: Dodge's bees, Sleeping Bear's snore, Spooky Ghost's
+  // heartbeat… are on from a game's first frame. React runs a child's effects
+  // before its parent's, so the demo's mute must come first.
+  it('a loop on from a demo game’s first frame stays silent', () => {
+    // The demo mutes in a layout effect: before any of the game's effects run.
+    expect(DEMO_RUNNER).toMatch(/useLayoutEffect\(\(\) => muteSounds\(\), \[\]\)/);
+    expect(DEMO_RUNNER).not.toMatch(/useEffect\(\(\) => muteSounds\(\)/);
+    // So the game's first frame finds the sound muted: no loop.
+    const unmute = muteSounds();
+    render(true, 1);
+    expect(handles).toHaveLength(0);
+    unmute();
+    // And the loop checks the demo itself too (a demo without the mute).
+    r.refs = [];
+    r.effects = [];
+    r.demo = true;
+    render(true, 1);
+    expect(handles).toHaveLength(0);
+    // Out of the demo, the same loop plays.
+    r.refs = [];
+    r.effects = [];
+    r.demo = false;
+    render(true, 1);
+    expect(handles).toHaveLength(1);
   });
 });
