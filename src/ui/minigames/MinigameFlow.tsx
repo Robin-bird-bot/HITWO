@@ -17,7 +17,9 @@
  * In Phone mode (60-phone-controls.md, sections 5 and 7) there's no GPS:
  * the pop-up is the phone's sheet, with the demo in its own screen, and the
  * game plays on the phone layer at the screen's size, with its controls in
- * the strips.
+ * the strips. With no TrailMate to turn, PLAY goes straight to playing and
+ * the end straight back to the sheet, and the layer fades in
+ * (63-phone-patch.md, section 8).
  *
  * In test mode (the Minigame testing tab) the pop-up then offers Back to
  * testing and Play again, and nothing is saved anywhere but the tab's own
@@ -50,7 +52,7 @@ import { useStage } from '../stage/StageContext';
 import { ChallengePopup } from './ChallengePopup';
 import { DemoRunner } from './DemoRunner';
 import { gpsTurned, type Rect } from './gpsLayout';
-import { stopFor, type FlowStage } from './gpsStop';
+import { flowSteps, stopFor, type FlowStage } from './gpsStop';
 import { PartyGps } from './PartyGps';
 import type { ChangesByHiker } from './EndScreen';
 import { PlayStage } from './PlayStage';
@@ -187,19 +189,26 @@ export function MinigameFlow({
     }
     setResult(undefined);
     setMoved(true);
-    setStage('turning');
+    // A computer turns the TrailMate first; a phone goes straight to playing (63, section 8).
+    const steps = flowSteps(phone);
+    setStage(steps.play);
     // The party GPS powers on (the game counts itself in as it starts: PlayStage).
     sfx('chal.start');
-    later(G.turnMs, () => setStage('playing'));
+    if (steps.playingAfterMs > 0) later(steps.playingAfterMs, () => setStage('playing'));
   };
   const done = (r: MinigameResult) => {
     setResult(r);
-    setStage('returning');
-    later(G.returnMs, () => {
+    const steps = flowSteps(phone);
+    const back = () => {
       setStage('popup');
       // The next play is a new run: a new seed (and version).
       setSeed(newSeed());
-    });
+    };
+    // A computer turns the TrailMate back first; a phone is back at once (63, section 8).
+    if (steps.popupAfterMs > 0) {
+      setStage(steps.end);
+      later(steps.popupAfterMs, back);
+    } else back();
   };
   const playAgain = () => {
     setResult(undefined);
@@ -291,7 +300,8 @@ export function MinigameFlow({
         onContinue={() => result && onFinish?.(result, spentRef.current, skip)}
         {...(phone ? { demo: stage === 'popup' ? demo : null } : {})}
       />
-      {/* Phone mode: the game on the phone layer, no GPS (60, section 5). */}
+      {/* Phone mode: the game on the phone layer, no GPS (60, section 5). PLAY goes
+          straight to playing there, so the layer opens with the game in it (63, section 8). */}
       {phone && turned && (
         <PhoneGameLayer {...stopFor(testMode, stage, onStop)}>{playStage}</PhoneGameLayer>
       )}

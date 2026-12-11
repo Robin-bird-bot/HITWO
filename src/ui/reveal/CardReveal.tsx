@@ -23,6 +23,11 @@
  *   Trouble. Reduced motion: a plain swap.
  *
  * Its timing is `revealTimeline.ts`.
+ *
+ * It fades in as it mounts, and its backs and posters start loading at once,
+ * a second or more before they show; if they still aren't in after [0.4 s],
+ * the loading mark shows in the middle (63-phone-patch.md, section 8).
+ * Nothing waits for them.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { sfx } from '../../audio/engine';
@@ -33,6 +38,9 @@ import { BALANCE } from '../../config/balance';
 import { tierLabel } from '../../minigames/types';
 import { WOODS_MONSTER_REVEAL } from '../../content/minigameChallenges';
 import { isPhone } from '../app/device';
+import { loadImages } from '../loading/decode';
+import { FADE_IN, fadeStyle, useLate } from '../loading/fade';
+import { LoadingMark } from '../loading/FadeIn';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { useStage } from '../stage/StageContext';
 import { Poster } from './Poster';
@@ -232,6 +240,20 @@ export function CardReveal({
   const [lift, setLift] = useState<{ p: number; target: Box | null } | null>(null);
   const [touch] = useState(isPhone);
   useMusic(music, MUSIC_LAYER.window);
+  // The backs and posters, loaded ahead: the mark if they're late (63, section 8).
+  const [artIn, setArtIn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const srcs = cards.flatMap((c) => [
+      asset(backFile(c.kind, dealTier(c))),
+      ...(c.poster ? [c.poster] : []),
+    ]);
+    void loadImages(srcs).then(() => live && setArtIn(true));
+    return () => {
+      live = false;
+    };
+  }, [cards]);
+  const artLate = useLate(artIn);
 
   // The clock and cues live in refs, run by requestAnimationFrame.
   const start = useRef<number | null>(null);
@@ -430,7 +452,8 @@ export function CardReveal({
   return (
     <div
       ref={rootRef}
-      className={styles.root}
+      className={`${styles.root} ${FADE_IN}`}
+      style={fadeStyle()}
       role="dialog"
       aria-modal="true"
       aria-label={label}
@@ -541,6 +564,7 @@ export function CardReveal({
           <span data-tut="card-reveal">{touch ? 'TAP TO OPEN' : 'CLICK TO OPEN'}</span>
         </p>
       )}
+      {artLate && !lift && <LoadingMark />}
     </div>
   );
 }

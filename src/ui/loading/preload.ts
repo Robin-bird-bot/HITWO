@@ -10,6 +10,7 @@ import { ASSETS } from '../../config/assets';
 import type { BiomeId } from '../../engine';
 import { BIOME_LAND } from '../backdrop/land';
 import { loadStamps } from '../map/illustrated/generate';
+import { loadImage } from './decode';
 
 export interface PreloadPlan {
   images: string[];
@@ -36,16 +37,15 @@ export function preloadPlan(biome: BiomeId): PreloadPlan {
   return { images: [...new Set(images)], sounds: [...new Set(sounds)] };
 }
 
-/** Loads and decodes an image (decoded, it draws at once). */
-function loadImage(src: string): Promise<void> {
-  return new Promise((done) => {
-    const img = new Image();
-    img.onload = () => {
-      img.decode().then(done, done);
-    };
-    img.onerror = () => done();
-    img.src = src;
-  });
+/**
+ * The callout font (Game Quotes: the card reveal's "!", the ×2 badges). It
+ * draws nothing until it has loaded (`font-display: block`), so the trail's
+ * first "!" could be blank for a moment on a slow phone: it loads with the
+ * biome (63-phone-patch.md, section 8).
+ */
+function loadCalloutFont(): Promise<unknown> {
+  if (typeof document === 'undefined' || !document.fonts) return Promise.resolve();
+  return document.fonts.load('16px GameQuotes');
 }
 
 /** Loads the biome, telling how far along it is (0–1). A part that fails still counts as done. */
@@ -58,7 +58,7 @@ export async function preloadBiome(
   let soundFiles = 0;
   let soundsDone = 0;
   let partsDone = 0;
-  const parts = plan.images.length + 1;
+  const parts = plan.images.length + 2;
   const report = () => {
     const total = parts + soundFiles;
     onProgress(total ? (partsDone + soundsDone) / total : 1);
@@ -72,6 +72,7 @@ export async function preloadBiome(
   await Promise.all([
     ...plan.images.map((src) => part(loadImage(src))),
     part(loadStamps()),
+    part(loadCalloutFont()),
     audio
       .preload(plan.sounds, (done, total) => {
         soundFiles = total;

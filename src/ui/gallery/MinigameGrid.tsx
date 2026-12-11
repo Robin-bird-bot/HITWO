@@ -45,6 +45,7 @@ import { useReducedMotion } from '../app/useReducedMotion';
 import { DemoRunner } from '../minigames/DemoRunner';
 import { PREVIEWS } from '../minigames/runners';
 import { ScaledScreen } from '../minigames/ScaledScreen';
+import { FADE_IN, fadeStyle } from '../loading/fade';
 import { Poster } from '../reveal/Poster';
 import { CreatureHead } from './CreatureHead';
 import { chips, gridSections, tilePoster, type Chip, type GridTile } from './gallery';
@@ -272,8 +273,9 @@ function Tile({
       onClick={onPick}
     >
       <span className={styles.still} ref={inertRef} aria-hidden="true">
+        {/* Drawn as it scrolls into view: it fades in, not pops (63-phone-patch.md, section 8). */}
         {seen && (
-          <ScaledScreen width={innerPx}>
+          <ScaledScreen width={innerPx} className={FADE_IN} style={fadeStyle()}>
             {demo ? (
               <DemoRunner gameId={tile.game} settings={settings} hikers={hikers} />
             ) : (

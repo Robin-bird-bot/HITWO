@@ -48,6 +48,7 @@ import { CABINET } from './cabinet/skin';
 import { TRAILMATE } from './trailmate/skin';
 import { useDirector } from './useDirector';
 import { emitTut } from '../tutorial/bus';
+import { FADE_IN, fadeStyle } from '../loading/fade';
 import styles from './PackingScreen.module.css';
 
 const SKINS: Readonly<Record<PackingLook, Skin>> = {
@@ -420,9 +421,11 @@ export function PackingScreen({
 
   return (
     // The machines make their own sounds (in code), so its buttons don't click.
+    // It fades in as it opens (63-phone-patch.md, section 8): the device boots on its own clock.
     <div
       ref={root}
-      className={`${styles.screen} ${cx.screen ?? ''}`}
+      className={`${styles.screen} ${cx.screen ?? ''} ${FADE_IN}`}
+      style={fadeStyle()}
       data-look={look}
       data-sound="none"
     >

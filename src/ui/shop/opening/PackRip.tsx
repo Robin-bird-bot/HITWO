@@ -36,6 +36,11 @@ import { passStore } from '../../app/gameStore';
 import { deviceLine, lighter, useIsPhone } from '../../app/device';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { CARD_W, HikerCard } from '../../hikers/HikerCard';
+import { cardArtFor } from '../../hikers/cardData';
+import { portraitArt } from '../../hikers/portraitArt';
+import { loadImages } from '../../loading/decode';
+import { FADE_IN, fadeStyle, useLate } from '../../loading/fade';
+import { LoadingMark } from '../../loading/FadeIn';
 import { useTooltip } from '../../layout/Tooltip';
 import { Cap } from '../../parchment/Cap';
 import { Key } from '../../parchment/Key';
@@ -141,6 +146,20 @@ export function PackRip({
   const [refund, setRefund] = useState<number | null>(null);
   const [banner, setBanner] = useState(false);
   const [done, setDone] = useState(false);
+
+  // The drawn hikers' card art loads as the pack rips: the mark if it's late (63, section 8).
+  const [artIn, setArtIn] = useState<PackCard[] | null>(null);
+  useEffect(() => {
+    if (!drawn) return;
+    let live = true;
+    void loadImages(drawn.cards.flatMap((c) => hikerCardArt(c.id))).then(
+      () => live && setArtIn(drawn.cards),
+    );
+    return () => {
+      live = false;
+    };
+  }, [drawn]);
+  const artLate = useLate(!drawn || artIn === drawn.cards);
 
   const room = useRef<HTMLDivElement>(null);
   const world = useRef<HTMLDivElement>(null);
@@ -379,7 +398,8 @@ export function PackRip({
   return (
     <div
       ref={room}
-      className={styles.room}
+      className={`${styles.room} ${FADE_IN}`}
+      style={fadeStyle()}
       data-pack-opening={pack}
       data-phase={phase}
       data-picked={(choosing && !mini && chosen.length > 0) || undefined}
@@ -546,9 +566,16 @@ export function PackRip({
         {ripping && <p className={styles.foot}>{deviceLine(RIP_OR, phone)}</p>}
         {(turning || choosing) && drawn && <p className={styles.foot}>{FOOT}</p>}
       </div>
+      {artLate && <LoadingMark />}
     </div>
   );
 }
+
+/** A hiker card's pictures: its art and its portrait. */
+const hikerCardArt = (id: string): string[] => {
+  const p = portraitArt(id);
+  return [cardArtFor(id).src, ...(p.kind === 'icon' ? [] : [p.src])];
+};
 
 /**
  * Lighter effects: a pack's shadow and colored glow drawn once, in place of

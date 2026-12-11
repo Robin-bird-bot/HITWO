@@ -14,6 +14,7 @@ import { BALANCE } from '../../../config/balance';
 import { GAME } from '../../../minigames/screen';
 import { useJoysticks, useStickSize, stickScale } from '../../app/device';
 import { TriText } from '../../icons/Tri';
+import { FadeIn } from '../../loading/FadeIn';
 import { usePhoneChoice } from './choice';
 import { phoneLayout, type Strip } from './layout';
 import { PhoneButton } from './PhoneButton';
@@ -98,9 +99,17 @@ export function PhoneGameLayer({
     </div>
   );
 
+  // It fades in over [0.18 s] (63-phone-patch.md, section 8); the game is
+  // ready as soon as it's handed over, so the mark shows only if it isn't.
   return createPortal(
     <PhoneStoreContext.Provider value={store}>
-      <div className={styles.layer} data-phone-layer="">
+      <FadeIn
+        className={styles.layer}
+        data-phone-layer=""
+        sec={BALANCE.phone.screens.layerFadeSec}
+        scale={1}
+        ready={children != null && children !== false}
+      >
         <span className={styles.safe} style={{ left: 0, width: screen.safe.left }} />
         <span className={styles.safe} style={{ right: 0, width: screen.safe.right }} />
         <div
@@ -122,7 +131,7 @@ export function PhoneGameLayer({
         </div>
         {strip('left', L.left)}
         {strip('right', L.right)}
-      </div>
+      </FadeIn>
     </PhoneStoreContext.Provider>,
     document.body,
   );
