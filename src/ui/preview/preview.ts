@@ -21,7 +21,7 @@ import {
 } from 'react';
 import { BALANCE } from '../../config/balance';
 import { mergeHandlers } from '../app/mergeHandlers';
-import type { ItemId, ItemInstance, ScavengeCard } from '../../engine';
+import type { EffectiveNumbers, ItemId, ItemInstance, ScavengeCard } from '../../engine';
 import type { BadgeInfo } from '../traits/badges';
 
 export type PreviewContent =
@@ -34,6 +34,11 @@ export type PreviewContent =
       unrolled?: boolean;
       /** A line under the card ("Sells for 3 caps"). */
       note?: string;
+      /**
+       * The numbers its holder would really get (59, section 16): changed
+       * ones show colored on the card, and why under it.
+       */
+      numbers?: EffectiveNumbers;
     }
   | { kind: 'scavenge'; card: ScavengeCard }
   /** A trait badge's window: what it does and its status now. */

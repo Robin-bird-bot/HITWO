@@ -17,6 +17,10 @@
  * - **Tiers** (section 5): a silver trim and II chip at Tier II, gold at III,
  *   a shifting rainbow at IV.
  * - **Compact** (the bag, section 6): a small screen with the art and its LEDs.
+ * - **Changed numbers** (59-injuries-slots-and-black-diamond.md, section 16):
+ *   a card in a hiker's bag gets the numbers that hiker would really get
+ *   (`effectiveNumbers`). A raised one is green, a lowered one red, each with
+ *   a faint light glow; hovering it says why ("+1 from Meatball Soup").
  *
  * Every size comes from the card's width (the mock is 220 wide). A Present
  * keeps its wrapping: its picture in full color, its grade in the strip.
@@ -31,10 +35,13 @@ import {
   hasMana,
   hasQuality,
   itemRangeText,
+  itemTextParts,
   nodeOfItem,
-  itemText,
+  numberChanges,
   qualityOf,
   rangeWords,
+  whyLine,
+  type EffectiveNumbers,
   type Quality,
 } from '../../engine';
 import { useGreenArt } from '../packing/greenify';
@@ -54,6 +61,11 @@ export interface ItemCardProps {
   compact?: boolean;
   /** Quality not rolled yet: values as ranges across Qualities 1–5. */
   unrolled?: boolean;
+  /**
+   * The numbers its holder would really get (59, section 16): changed ones
+   * show colored, with why. Cards with no holder leave it out: plain numbers.
+   */
+  numbers?: EffectiveNumbers;
   className?: string;
   style?: CSSProperties;
 }
@@ -107,6 +119,7 @@ export function ItemCard({
   width: W,
   compact = false,
   unrolled: unrolledProp = false,
+  numbers,
   className,
   style,
 }: ItemCardProps) {
@@ -145,9 +158,10 @@ export function ItemCard({
   }
 
   if (!def || !look) return null;
-  const effect = unrolled
-    ? itemRangeText(def, nodeOfItem(item))
-    : itemText(def, quality, nodeOfItem(item));
+  const parts = unrolled
+    ? [itemRangeText(def, nodeOfItem(item))]
+    : itemTextParts(def, quality, nodeOfItem(item), numbers && numberChanges(numbers));
+  const effect = parts.map((p) => (typeof p === 'string' ? p : p.text)).join('');
   const H = Math.round(W * 1.4);
   const tier = isPresent ? null : TIER_LOOK[def.tier];
   const gradeTag = isPresent ? GRADE_TAG[item?.grade ?? 'plain'] : null;
@@ -355,7 +369,20 @@ export function ItemCard({
               fontSize: fit.textSize * k,
             }}
           >
-            {effect}
+            {parts.map((p, i) =>
+              typeof p === 'string' ? (
+                p
+              ) : (
+                <span
+                  key={i}
+                  className={styles.changed}
+                  data-up={p.value > p.base || undefined}
+                  title={numbers?.[p.key]?.why.map(whyLine).join('\n')}
+                >
+                  {p.text}
+                </span>
+              ),
+            )}
           </div>
           <div
             className={styles.bottom}

@@ -239,21 +239,33 @@ describe('levels: Luck, rare finds, night events and the Woods Monster (54, sect
   });
 });
 
-describe('levels: Black Diamond’s Appetite every phase (54, section 2)', () => {
-  it('every active hiker loses 1 at the end of each phase: 3 a day', () => {
+describe('levels: Black Diamond’s Appetite once a day (54, section 2; 59, section 18)', () => {
+  it('every active hiker loses 1 once a day, at dawn after the night', () => {
     let s = fixtureGame();
     s.difficulty = 'blackDiamond';
     for (const h of s.hikers) h.stats.appetite = 10;
-    s = run(s, END, END, END);
+    // Nothing at the end of the Morning or the Afternoon.
+    s = run(s, END, END);
+    for (const h of s.hikers) expect(h.stats.appetite).toBe(10);
+    s = run(s, END);
     expect(s.day).toBe(2);
-    for (const h of s.hikers) expect(h.stats.appetite).toBe(7);
-    expect(s.log.filter((e) => e.kind === 'stat' && e.cause === 'Black Diamond')).toHaveLength(12);
+    expect(s.phase).toBe('morning');
+    for (const h of s.hikers) expect(h.stats.appetite).toBe(9);
+    const drains = s.log.filter((e) => e.kind === 'stat' && e.cause === 'Black Diamond');
+    expect(drains).toHaveLength(s.hikers.length);
+    // Logged in the new day's Morning.
+    expect(drains.every((e) => e.day === 2 && e.phase === 'morning')).toBe(true);
+    // A second day: one more.
+    s = run(s, END, END, END);
+    for (const h of s.hikers) expect(h.stats.appetite).toBe(8);
   });
 
   it('reaching 0 gives an injury, as always', () => {
     let s = fixtureGame();
     s.difficulty = 'blackDiamond';
     hiker(s, 'ash').stats.appetite = 1;
+    s = run(s, END, END);
+    expect(hiker(s, 'ash').injuries).toBe(0);
     s = run(s, END);
     // It fills one of the party's injury slots first (59, section 3)…
     expect(s.partyInjuries?.filled).toBe(1);
@@ -261,7 +273,8 @@ describe('levels: Black Diamond’s Appetite every phase (54, section 2)', () =>
     // …and with them full, it reaches the hiker.
     s.partyInjuries = { filled: BALANCE.injuries.party.slots };
     hiker(s, 'ash').stats.appetite = 1;
-    s = run(s, END);
+    // The next dawn (the drain is once a day, 59 section 18).
+    s = run(s, END, END, END);
     expect(hiker(s, 'ash').injuries).toBe(1);
   });
 

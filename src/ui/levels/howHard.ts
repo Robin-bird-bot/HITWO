@@ -158,6 +158,8 @@ export function addedChallenges(id: DifficultyId): string[] {
   if (d.appetitePerPhase > 0) {
     out.push(`Hikers lose ${d.appetitePerPhase} Appetite every phase`);
   }
+  // Black Diamond's, once a day (59, section 18).
+  if (d.appetitePerDay > 0) out.push(`Hikers lose ${d.appetitePerDay} Appetite every day`);
   return out;
 }
 

@@ -11,6 +11,7 @@ import {
   abilitiesFor,
   atLastSection,
   bagSlots,
+  effectiveNumbers,
   hikersOnTile,
   hikersWhoHaventActed,
   sleepAllHikers,
@@ -18,6 +19,7 @@ import {
   resourceLimit,
   validateAction,
   type Action,
+  type EffectiveNumbers,
   type EquipSlot,
   type GameState,
   type Hiker,
@@ -896,6 +898,7 @@ export function Equipped({ hiker, compact, onPick }: { hiker: Hiker } & Inventor
 function ItemCard({
   item,
   size,
+  numbers,
   worn = false,
   dragFrom,
   drop,
@@ -903,6 +906,8 @@ function ItemCard({
 }: {
   item: ItemInstance;
   size: 'large' | 'small';
+  /** The numbers its holder would really get (59, section 16). */
+  numbers?: EffectiveNumbers;
   /** Clothes being worn: the menu takes them off. */
   worn?: boolean;
   /** Whose bag it's in, when it can be dragged (Nov 14 update). */
@@ -914,10 +919,21 @@ function ItemCard({
   const def = ITEMS[item.itemId];
   const name = def?.name ?? item.itemId;
   const what = worn ? 'take off' : itemVerbs(item.itemId);
-  // Hover or long-press: the full card (Nov 14 update).
-  const preview = usePreview({ kind: 'item', itemId: item.itemId, item });
+  // Hover or long-press: the full card (Nov 14 update), with its holder's numbers.
+  const preview = usePreview({
+    kind: 'item',
+    itemId: item.itemId,
+    item,
+    ...(numbers ? { numbers } : {}),
+  });
   const face = (
-    <CardFace itemId={item.itemId} item={item} width={size === 'large' ? 64 : 46} compact />
+    <CardFace
+      itemId={item.itemId}
+      item={item}
+      width={size === 'large' ? 64 : 46}
+      compact
+      {...(numbers ? { numbers } : {})}
+    />
   );
   const drag = useDrag(
     dragFrom ? { kind: 'item', hikerId: dragFrom, itemUid: item.uid } : null,
@@ -992,6 +1008,7 @@ export function Bag({
                 key={i}
                 item={item}
                 size={size}
+                numbers={effectiveNumbers(state, hiker, item)}
                 {...(dragFrom ? { dragFrom } : {})}
                 {...(onPick
                   ? {

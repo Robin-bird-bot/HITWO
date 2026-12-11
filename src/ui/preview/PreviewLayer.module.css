@@ -35,6 +35,18 @@
   font-size: 12px;
 }
 
+/* Why a number on the card changed (59, section 16): a line each, in the condition colors. */
+.why {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #e5624a;
+}
+
+.why [data-up] {
+  color: #7fc29b;
+}
+
 @keyframes rise {
   from {
     opacity: 0;

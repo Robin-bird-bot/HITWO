@@ -4,7 +4,11 @@
  *
  * - The food's Appetite comes with any change recorded on the card (a
  *   challenge's −1, Meatball Soup's +1), less Food Poisoning's 2. Jerky never
- *   loses Appetite value, so a recorded loss doesn't count for it.
+ *   loses Appetite value, so a recorded loss doesn't count for it. The
+ *   eater's bonuses (Food Fiend) join the first bite's Appetite, and the last
+ *   bite's join the last bite's, before Food Poisoning and the like: all
+ *   through `biteAppetiteFor` (items/effective.ts), which the card reads too
+ *   (59, section 16).
  * - Then the food's own effect (ItemDef.onEat): conditions, Morale, rolls.
  * - A bite is used up (Costco Sample can keep it). The last bite finishes it.
  * - Advent Calendar: only 1 bite a day.
@@ -26,9 +30,10 @@ import {
   fireAction,
   hikerHas,
   bitesAtOnce,
-  eatBonus,
-  lastBiteBonus,
+  eatBonusParts,
+  lastBiteParts,
 } from '../effects';
+import { biteAppetiteFor, type NumberWhy } from '../items/effective';
 import type { EatContext } from '../effects';
 import { hikersOnTile } from '../map';
 import { pushEvent } from '../log';
@@ -96,6 +101,14 @@ export function applyEat(state: GameState, action: EatAction): void {
   // its card, before the eater's own sources (Food Finished hears of it).
   const biteAppetites: number[] = [];
   let counting = false;
+  // The eater's bonuses, each added once to the next Appetite this eat gives:
+  // Food Fiend's each time, and the last bite's (59, section 16).
+  let extras: NumberWhy[] = eatBonusParts(state, hiker);
+  const takeExtras = () => {
+    const now = extras;
+    extras = [];
+    return now;
+  };
 
   pushEvent(state, {
     kind: 'ate',
@@ -119,22 +132,10 @@ export function applyEat(state: GameState, action: EatAction): void {
     night: state.phase === 'night',
     appetite: (n) => {
       ateAppetite = true;
-      const base = Math.max(0, biteAppetite(item, n));
+      const bite = biteAppetiteFor(state, hiker, item, n, takeExtras());
       const at = biteAppetites.length - 1;
-      if (counting && at >= 0) biteAppetites[at] = (biteAppetites[at] ?? 0) + base;
-      const gain = computeGain(
-        state,
-        [hiker],
-        {
-          key: 'eat.appetite',
-          actorId: hiker.id,
-          subjectId: hiker.id,
-          role: 'actor',
-          phase: state.phase,
-        },
-        base,
-      );
-      changeStat(state, hiker, 'appetite', gain, def.name);
+      if (counting && at >= 0) biteAppetites[at] = (biteAppetites[at] ?? 0) + bite.own;
+      changeStat(state, hiker, 'appetite', bite.value, def.name);
     },
     stat: (stat, n) => changeStat(state, hiker, stat, n, def.name),
     condition: (id, n, unit, extra = {}) => {
@@ -194,6 +195,8 @@ export function applyEat(state: GameState, action: EatAction): void {
   };
   /** A bite: the food's own effect, with the Appetite it gives counted. */
   const eatBite = (bite: EatContext) => {
+    // Food Fiend level 3: more from a food's last bite.
+    if (bite.bitesLeft <= 1) extras = [...extras, ...lastBiteParts(state, hiker)];
     biteAppetites.push(0);
     counting = true;
     def.onEat?.(bite);
@@ -218,16 +221,11 @@ export function applyEat(state: GameState, action: EatAction): void {
   }
   // The card remembers who has eaten from it (54, section 1).
   if (def.remembersEaters && !eaters.includes(hiker.id)) item.eatenBy = [...eaters, hiker.id];
-  const bonus = eatBonus(state, hiker);
-  if (bonus) e.appetite(bonus);
-  // Food Fiend level 3: more from a food's last bite.
-  if (bitesLeft - extra <= 1) {
-    const last = lastBiteBonus(state, hiker);
-    if (last) e.appetite(last);
-  }
-  // Food with no Appetite of its own still gives what's been added to the card.
-  if (!ateAppetite && (item.appetiteMod ?? 0) > 0) {
-    counting = true;
+  // Food with no Appetite of its own still gives what's been added to the
+  // card, and the eater's bonuses no bite took (a drink).
+  const raised = !ateAppetite && (item.appetiteMod ?? 0) > 0;
+  if (raised || extras.length) {
+    counting = raised;
     e.appetite(0);
     counting = false;
   }

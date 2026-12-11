@@ -277,14 +277,16 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
       case 'stat': {
         if (e.cause === 'injury') break; // Folded into the injury line.
         if (e.cause === STORM_CAUSE) break; // Folded into the storm's line.
-        // A level's Appetite each phase (Black Diamond; 54, section 2): one line for the party.
+        // A level's Appetite (54, section 2; Black Diamond's once a day since 59,
+        // section 18): one line for the party.
         if (LEVEL_NAMES.has(e.cause)) {
           while (i < events.length) {
             const next = events[i];
             if (next?.kind !== 'stat' || next.cause !== e.cause) break;
             i += 1;
           }
-          const n = Math.max(1, difficultyOf(state).appetitePerPhase);
+          const d = difficultyOf(state);
+          const n = Math.max(1, d.appetitePerPhase || d.appetitePerDay);
           lines.push({ id: e.id, text: `${e.cause}: −${n} Appetite.`, tone: 'drain' });
           break;
         }
@@ -379,6 +381,20 @@ export function describeLog(state: GameState, limit = 10): LogLine[] {
               ? `${name(e.hikerId)} got no XP (${e.cause}): crafting and finds give XP only on a hiker’s first day on a row.`
               : `${name(e.hikerId)} gained ${e.xp} XP (${e.cause}).`,
           tone: e.none ? 'drain' : 'rest',
+        });
+        break;
+      // A challenge gone without being played: the whole party's XP (59, section 20).
+      case 'partyXp':
+        lines.push({
+          id: e.id,
+          text: `${
+            e.how === 'burned'
+              ? `${e.hikerId ? name(e.hikerId) : 'Someone'} burned away the challenge`
+              : e.how === 'skipped'
+                ? 'Skipped it'
+                : 'Minigame Master'
+          }: everyone gains ${e.xp} XP.`,
+          tone: 'rest',
         });
         break;
       case 'levelReached':

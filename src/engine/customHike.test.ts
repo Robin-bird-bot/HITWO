@@ -580,3 +580,46 @@ describe('saves (56, sections 9.8 and 25)', () => {
     }
   });
 });
+
+describe('Appetite lost once a day (59, sections 18 and 21)', () => {
+  const dials = (over: Partial<CustomRules['dials']>) => ({
+    dials: { ...customReset().dials, ...over },
+  });
+
+  it('1 a day: every active hiker loses 1 at dawn, nothing at the end of a phase', () => {
+    let s = customGame(dials({ appetitePerDay: 1 }));
+    for (const h of s.hikers) h.stats.appetite = 10;
+    expect(difficultyOf(s)).toMatchObject({ appetitePerDay: 1, appetitePerPhase: 0 });
+    endPhase(s);
+    endPhase(s);
+    for (const h of s.hikers) expect(h.stats.appetite).toBe(10);
+    endPhase(s);
+    expect(s.day).toBe(2);
+    for (const h of s.hikers) if (h.status === 'active') expect(h.stats.appetite).toBe(9);
+    // 1 a phase still drains each phase.
+    s = customGame(dials({ appetitePerPhase: 1 }));
+    for (const h of s.hikers) h.stats.appetite = 10;
+    endPhase(s);
+    for (const h of s.hikers) if (h.status === 'active') expect(h.stats.appetite).toBe(9);
+  });
+
+  it('a Custom save round-trips its daily drain; an older one keeps its per-phase value', () => {
+    const s = customGame(dials({ appetitePerDay: 1 }));
+    const back = deserialize(serialize(s));
+    expect(back.ok && back.state.custom?.dials.appetitePerDay).toBe(1);
+
+    const before = customGame(dials({ appetitePerPhase: 2 }));
+    const raw = JSON.parse(serialize(before)) as Record<string, unknown> & {
+      custom: { dials: Record<string, unknown> };
+    };
+    // A save from before 59 (version 64): no appetitePerDay.
+    raw.saveVersion = 64;
+    delete raw.custom.dials.appetitePerDay;
+    const read = deserialize(JSON.stringify(raw));
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.state.custom?.dials.appetitePerPhase).toBe(2);
+    expect(read.state.custom?.dials.appetitePerDay).toBe(0);
+    expect(difficultyOf(read.state)).toMatchObject({ appetitePerPhase: 2, appetitePerDay: 0 });
+  });
+});

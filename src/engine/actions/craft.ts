@@ -18,6 +18,7 @@ import { ITEMS } from '../../content/items';
 import { countCrafted, countFoodCrafted } from '../counters';
 import { countCraftedTier } from '../items/learnTier';
 import { foodAppetiteEstimate } from '../items/foodValue';
+import { changeFoodAppetite } from '../items/foodChange';
 import {
   computeCost,
   craftsAnyTier,
@@ -394,7 +395,8 @@ function finishCraft(
     item.durability += how.durability;
     item.maxDurability = item.durability;
   }
-  if (def.type === 'food' && how.biteMod) item.appetiteMod = (item.appetiteMod ?? 0) + how.biteMod;
+  if (def.type === 'food' && how.biteMod)
+    changeFoodAppetite(item, how.biteMod, 'Garbage Connoisseur');
   hiker.inventory.bag.push(item);
   // Only items with their own recipe have a blueprint to learn (not trinkets).
   const learned = how.learns !== false && !!def.recipe && !knowsBlueprint(hiker, itemId);

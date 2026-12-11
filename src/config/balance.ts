@@ -806,6 +806,11 @@ export const BALANCE = {
           [3, 3],
         ] as Marks,
       },
+      /**
+       * A day's Appetite drain counts as this share of a phase's (59, section
+       * 18: Custom's `1 a day`). TODO(wyatt): [1/3].
+       */
+      appetiteDayShare: 1 / 3,
       changes: {
         /** Each Appetite lost each phase. */
         appetite: 0.4,
@@ -3743,8 +3748,12 @@ export const BALANCE = {
      * 12, Medium full 14; P+ is `plus` × P. TODO(wyatt): [0.65], [1.4].
      */
     crafted: { perfect: 0.65, plus: 1.4 },
-    /** Party level: perfect at 2/3 of the rows, P+ two levels past it. */
-    level: { perfect: 2 / 3, plusExtra: 2 },
+    /**
+     * Party level: perfect at 3/5 of the rows (was 2/3; 59, section 19: a
+     * normal Medium's 15 rows need Level 9), P+ two levels past it.
+     * TODO(wyatt): [3/5]; Wyatt will send what level his XP-hiker runs reach.
+     */
+    level: { perfect: 3 / 5, plusExtra: 2 },
     /** Days, fewer better: perfect within 1.2 a row, P+ within 1. */
     days: { perfect: 1.2, plus: 1.0 },
     /** Injuries per hiker: at most this many for each letter (more is F). */

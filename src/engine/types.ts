@@ -439,6 +439,9 @@ export interface TraitSlot {
  * trait gives (Storyteller); `shared` is XP passed on (Wise, VR Headset),
  * which nothing adds to or passes on again.
  */
+/** How a challenge went without being played (59, section 20). */
+export type RemovedHow = 'burned' | 'skipped' | 'mastered';
+
 export type XpSource =
   | 'checkpoint'
   | 'objective'
@@ -556,6 +559,13 @@ export interface ItemInstance {
   lastBiteDay?: number;
   /** Food: gives this much more (or less) Appetite (a challenge's −1, Meatball Soup's +1). */
   appetiteMod?: number;
+  /**
+   * Food: why `appetiteMod` is what it is, by source words ("Meatball Soup":
+   * 1, "a challenge": −1), for the card (59-injuries-slots-and-black-diamond.md,
+   * section 16). Changed only through `changeFoodAppetite`. Missing on a card
+   * from before: its change reads by its sign.
+   */
+  appetiteFrom?: Record<string, number>;
   /**
    * Food that remembers who has eaten from it (54-difficulty-storm-and-food.md,
    * section 1): the Old Spaghetti Factory's Happy once per hiker, Meatball
@@ -2084,6 +2094,13 @@ export type GameEventBody =
       quiet?: true;
       none?: 'row';
     }
+  /**
+   * A challenge gone without being played (59-injuries-slots-and-black-diamond.md,
+   * section 20): every active hiker gained its pass XP (`xp`, before their
+   * bonuses). `burned`: a Fire Flower (`hikerId` used it); `skipped`: SKIP IT;
+   * `mastered`: Minigame Master.
+   */
+  | { kind: 'partyXp'; how: RemovedHow; xp: number; hikerId?: HikerId }
   /** A hiker reached a level: it waits for the camp step. */
   | { kind: 'levelReached'; hikerId: HikerId; level: number }
   /**

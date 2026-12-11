@@ -1682,6 +1682,12 @@ export interface ItemDef {
   onEat?: (e: EatContext) => void;
   /** Food that never loses Appetite value (Jerky). */
   keepsValue?: true;
+  /**
+   * Food: which value is the Appetite a bite gives this eater, when it isn't
+   * `appetite` (Dog Food: `dogs` or `others`). The card colors that number
+   * when something changes it (59, section 16).
+   */
+  appetiteKey?: (eater: Pick<Hiker, 'family'>) => string;
   /** Food that remembers who has eaten from it (`ItemInstance.eatenBy`). */
   remembersEaters?: true;
   /**
@@ -2522,6 +2528,18 @@ export function computeGain(
   q: GainQuery,
   base: number,
 ): number {
+  return applyModifiers(base, gainModifiers(state, owners, q), 'gain');
+}
+
+/**
+ * Every modifier on a gain, each with its source: what `computeGain` adds up,
+ * and what an item card says changed its numbers (59, section 16).
+ */
+export function gainModifiers(
+  state: GameState,
+  owners: readonly Hiker[],
+  q: GainQuery,
+): Modifier[] {
   const mods: Modifier[] = [];
   for (const owner of owners) {
     const ctx = queryContext(state, owner);
@@ -2539,7 +2557,7 @@ export function computeGain(
       }
     }
   }
-  return applyModifiers(base, mods, 'gain');
+  return mods;
 }
 
 /** Every change the hiker's sources make to crafting this type here. */
@@ -3199,20 +3217,41 @@ export function bitesAtOnce(state: GameState, hiker: Hiker): number {
   );
 }
 
-/** More Appetite each time this hiker eats (Food Fiend). */
-export function eatBonus(state: GameState, hiker: Hiker): number {
-  const ctx = queryContext(state, hiker);
-  return effectSourcesFor(state, hiker).reduce((n, s) => n + (s.hooks.eatBonus?.(ctx) ?? 0), 0);
+/** An amount a source adds, and whose ("+1 from Food Fiend"; 59, section 16). */
+export interface SourcedAmount {
+  n: number;
+  source: string;
 }
 
-/** More Appetite from a food's last bite (Food Fiend level 3). */
-export function lastBiteBonus(state: GameState, hiker: Hiker): number {
+/** Each source's amount from one hook, the ones that add something. */
+function sourcedAmounts(
+  state: GameState,
+  hiker: Hiker,
+  ask: (hooks: Hooks, ctx: QueryContext) => number | undefined,
+): SourcedAmount[] {
   const ctx = queryContext(state, hiker);
-  return effectSourcesFor(state, hiker).reduce(
-    (n, s) => n + (s.hooks.lastBiteBonus?.(ctx) ?? 0),
-    0,
-  );
+  return effectSourcesFor(state, hiker)
+    .map((s) => ({ n: ask(s.hooks, ctx) ?? 0, source: s.name }))
+    .filter((a) => a.n !== 0);
 }
+
+const sum = (parts: readonly SourcedAmount[]) => parts.reduce((n, p) => n + p.n, 0);
+
+/** More Appetite each time this hiker eats (Food Fiend), by source. */
+export const eatBonusParts = (state: GameState, hiker: Hiker): SourcedAmount[] =>
+  sourcedAmounts(state, hiker, (hooks, ctx) => hooks.eatBonus?.(ctx));
+
+/** More Appetite from a food's last bite (Food Fiend level 3, Garfield III), by source. */
+export const lastBiteParts = (state: GameState, hiker: Hiker): SourcedAmount[] =>
+  sourcedAmounts(state, hiker, (hooks, ctx) => hooks.lastBiteBonus?.(ctx));
+
+/** More Appetite each time this hiker eats (Food Fiend). */
+export const eatBonus = (state: GameState, hiker: Hiker): number =>
+  sum(eatBonusParts(state, hiker));
+
+/** More Appetite from a food's last bite (Food Fiend level 3). */
+export const lastBiteBonus = (state: GameState, hiker: Hiker): number =>
+  sum(lastBiteParts(state, hiker));
 
 /** Energy from a nap in the day (Day Napper), or undefined for the usual sleep Energy. */
 export function dayNapEnergy(state: GameState, hiker: Hiker): number | undefined {

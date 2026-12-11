@@ -84,6 +84,11 @@ export interface CustomDials {
   injuryLimit: number;
   /** Appetite every active hiker loses at the end of every phase (0 to 2). */
   appetitePerPhase: number;
+  /**
+   * Appetite every active hiker loses once a day, at dawn (0 or 1; 59,
+   * section 18). The dial sets this or `appetitePerPhase`, not both.
+   */
+  appetitePerDay: number;
   /** Added to every hiker's Luck for scavenging and crafting (−2 to +2). */
   luckBonus: number;
   /** Scales the odds of every rarity above Common when scavenging. */
@@ -140,6 +145,7 @@ function mediumDials(): CustomDials {
     opportunitiesPerSection: d.opportunitiesPerSection,
     injuryLimit: d.injuryLimit,
     appetitePerPhase: d.appetitePerPhase,
+    appetitePerDay: d.appetitePerDay,
     luckBonus: d.luckBonus,
     rarityMultiplier: d.rarityMultiplier,
     kitPicks: { add: d.kitPicks.add, max: d.kitPicks.max },
@@ -305,7 +311,8 @@ export function customHardness(rules: CustomRules): number {
   let h = keys.reduce((s, k) => s + H.weights[k] * pts[k], 0) / total;
   const d = rules.dials;
   const nightmare = rules.biomes.filter((b) => b === NIGHTMARE_LANDS).length;
-  h += H.changes.appetite * d.appetitePerPhase;
+  // A day's drain counts as a share of a phase's (59, section 18).
+  h += H.changes.appetite * (d.appetitePerPhase + d.appetitePerDay * C.hardness.appetiteDayShare);
   h += d.merchantEachBiome ? 0 : H.changes.merchantNowAndThen;
   h += H.changes.opportunity * d.opportunitiesPerSection;
   h += H.changes.startLevel * d.startLevel;
@@ -427,6 +434,8 @@ export function readCustomRules(v: unknown): CustomRules | null {
       ),
       injuryLimit: wholeWithin(d.injuryLimit, 1, 4, md.injuryLimit),
       appetitePerPhase: wholeWithin(d.appetitePerPhase, 0, 2, md.appetitePerPhase),
+      // Missing in rules kept before 59, section 18: none a day, as they played.
+      appetitePerDay: wholeWithin(d.appetitePerDay, 0, 1, md.appetitePerDay),
       luckBonus: wholeWithin(d.luckBonus, -2, 2, md.luckBonus),
       rarityMultiplier: within(d.rarityMultiplier, 0.5, 2, md.rarityMultiplier),
       kitPicks: {
@@ -470,6 +479,7 @@ export function customKey(rules: CustomRules): string {
       d.opportunitiesPerSection,
       d.injuryLimit,
       d.appetitePerPhase,
+      d.appetitePerDay,
       d.luckBonus,
       d.rarityMultiplier,
       d.kitPicks.add,

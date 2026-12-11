@@ -14,7 +14,8 @@
  * - Camera, Drone Camera: Reveal it, and the tile's nodes too.
  * - Paver: a line from this tile one step better.
  * - Trampoline: hop to a tile beside this one, line or not, for no Appetite.
- * - Fire Flower: the card on an adjacent tile is gone.
+ * - Fire Flower: the card on an adjacent tile is gone, and the whole party
+ *   gains its pass XP (59-injuries-slots-and-black-diamond.md, section 20).
  * - Poo Bag: the card on an adjacent tile drops a tier.
  * - Fib Social: a tile beside this one becomes a Challenge space.
  */
@@ -25,6 +26,7 @@ import { enterTile, tileEntryReason } from '../actions/common';
 import { noteArrival } from '../challenges/trials';
 import { peekTile, revealCardOn, revealTile, triggers } from '../challenges/reveal';
 import { decoyChallenges, pickForTile, spaceTier } from '../challenges/pick';
+import { burnedTier, everyonePassXp } from '../challenges/removedXp';
 import { CARDS } from '../../content/challenges';
 import { valueAt, type Quality } from './quality';
 import { pick } from '../rng';
@@ -352,9 +354,13 @@ export function applyMapUse(
     }
     case 'remove': {
       if (!tile) return undefined;
+      // Full XP for the challenge it burned away, for the whole party (59, section 20).
+      const tier = burnedTier(state, tile);
       tile.quiet = true;
       delete tile.revealedCard;
       tile.scan = { has: false };
+      if (tier)
+        everyonePassXp(state, tier, 'burned', ITEMS[itemId]?.name ?? 'Fire Flower', hiker.id);
       return 'the challenge there is gone';
     }
     case 'lower': {

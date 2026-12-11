@@ -9,6 +9,7 @@
  * Each food's `onEat` is what a bite does (src/engine/actions/eat.ts).
  */
 import type { EatContext, ItemDef } from '../../engine/effects';
+import { changeFoodAppetite } from '../../engine/items/foodChange';
 import { NUM, each, item, q, qn, qnCost } from './build';
 
 /**
@@ -71,6 +72,12 @@ const drink = (def: Omit<Parameters<typeof item>[0], 'type'>): ItemDef => ({
   drink: true,
 });
 
+/**
+ * The same number at every Quality: a food's printed Appetite, as a value so
+ * the card can show it changed (59, section 16).
+ */
+const same = (n: number) => q(n, n, n, n, n);
+
 /** A chance of Food Poisoning at Quality 1 only. */
 const poisonAtQ1 = (pct: number) => q(pct, 0, 0, 0, 0);
 const POISON = '[ A {poison}% chance of Food Poisoning.]';
@@ -106,13 +113,13 @@ export const FOOD: readonly ItemDef[] = [
     id: 'pelmeni',
     name: 'Pelmeni',
     onEat: (e) => {
-      e.appetite(1);
+      e.appetite(e.v('appetite'));
       poison(e);
     },
     tier: 1,
     bites: qn(NUM.pelmeni?.bites),
-    values: { poison: poisonAtQ1(25) },
-    text: `+1 Appetite.${POISON}`,
+    values: { appetite: same(1), poison: poisonAtQ1(25) },
+    text: `+{appetite} Appetite.${POISON}`,
     recipe: 'Meat 2, Grass 1, Salt 1',
   }),
   food({
@@ -145,28 +152,28 @@ export const FOOD: readonly ItemDef[] = [
     id: 'popcorn',
     name: 'Popcorn',
     onEat: (e) => {
-      e.appetite(1);
+      e.appetite(e.v('appetite'));
       e.stat('morale', e.v('morale'));
     },
     tier: 2,
     bites: qn(NUM.popcorn?.bites),
-    values: { morale: q(0, 1, 1, 1, 1) },
-    text: '+1 Appetite[, +{morale} Morale].',
+    values: { appetite: same(1), morale: q(0, 1, 1, 1, 1) },
+    text: '+{appetite} Appetite[, +{morale} Morale].',
     recipe: 'Grass 2, Oil 1, Salt 1',
   }),
   food({
     id: 'stinkyFeetPopcorn',
     name: 'Stinky Feet Popcorn',
     onEat: (e) => {
-      e.appetite(1);
+      e.appetite(e.v('appetite'));
       e.stat('morale', e.v('morale'));
       // TODO(wyatt): how long Nauseous lasts (1 day for now).
       if (e.chance(e.v('nauseous'))) e.condition('nauseous', 1, 'days');
     },
     tier: 2,
     bites: 1,
-    values: { morale: q(0, 2, 2, 2, 3), nauseous: q(25, 0, 0, 0, 0) },
-    text: '+1 Appetite[, +{morale} Morale].[ A {nauseous}% chance of Nauseous.]',
+    values: { appetite: same(1), morale: q(0, 2, 2, 2, 3), nauseous: q(25, 0, 0, 0, 0) },
+    text: '+{appetite} Appetite[, +{morale} Morale].[ A {nauseous}% chance of Nauseous.]',
     recipe: 'Grass 2, Oil 1, Salt 1, Mushroom 1',
   }),
   drink({
@@ -261,7 +268,7 @@ export const FOOD: readonly ItemDef[] = [
     id: 'costcoSample',
     name: 'Costco Sample',
     onEat: (e) => {
-      e.appetite(1);
+      e.appetite(e.v('appetite'));
       if (e.chance(e.v('keep'))) e.keepBite();
       if (e.chance(e.v('positive'))) e.randomPositive(1, 1, 'phases');
       poison(e);
@@ -269,11 +276,12 @@ export const FOOD: readonly ItemDef[] = [
     tier: 1,
     bites: qn(NUM.costcoSample?.bites),
     values: {
+      appetite: same(1),
       keep: qn(NUM.costcoSample?.keep),
       positive: q(0, 15, 15, 15, 15),
       poison: poisonAtQ1(20),
     },
-    text: `+1 Appetite. A {keep}% chance not to use up the bite[, and a {positive}% chance of a random positive condition for 1 phase].${POISON}`,
+    text: `+{appetite} Appetite. A {keep}% chance not to use up the bite[, and a {positive}% chance of a random positive condition for 1 phase].${POISON}`,
     recipe: 'Meat 1, Salt 1, any 2',
   }),
   food({
@@ -333,13 +341,13 @@ export const FOOD: readonly ItemDef[] = [
     id: 'trailMix',
     name: 'Trail Mix',
     onEat: (e) => {
-      e.appetite(2);
+      e.appetite(e.v('appetite'));
       if (e.v('lucky')) e.condition('lucky', 1, 'phases', { thisPhase: true });
     },
     tier: 1,
     bites: qn(NUM.trailMix?.bites),
-    values: { lucky: q(0, 1, 1, 1, 1) },
-    text: '+2 Appetite[lucky?, and Lucky this phase].',
+    values: { appetite: same(2), lucky: q(0, 1, 1, 1, 1) },
+    text: '+{appetite} Appetite[lucky?, and Lucky this phase].',
     recipe: 'Grass 1, Salt 1, Mushroom 1, any 1',
   }),
   food({
@@ -363,31 +371,33 @@ export const FOOD: readonly ItemDef[] = [
     id: 'dillRolls',
     name: 'Dill Rolls',
     onEat: (e) => {
-      e.appetite(2);
+      e.appetite(e.v('appetite'));
       e.condition('full', e.v('full'), 'phases');
     },
     tier: 2,
     bites: qn(NUM.dillRolls?.bites),
-    values: { full: lose1(qn(NUM.dillRolls?.full)) },
-    text: '+2 Appetite[ and Full for {full} phase{full:s}].',
+    values: { appetite: same(2), full: lose1(qn(NUM.dillRolls?.full)) },
+    text: '+{appetite} Appetite[ and Full for {full} phase{full:s}].',
     recipe: 'Grass 3, Oil 1, Salt 1',
   }),
   food({
     id: 'chocolateRose',
     name: 'Chocolate Rose',
     onEat: (e) => {
-      e.appetite(1);
+      e.appetite(e.v('appetite'));
       e.randomPositive(e.v('positive'), POSITIVE_DAYS, 'days');
     },
     tier: 3,
     bites: 1,
-    values: { positive: q(0, 2, 2, 2, 3) },
-    text: '+1 Appetite[ and {positive} random positive conditions].',
+    values: { appetite: same(1), positive: q(0, 2, 2, 2, 3) },
+    text: '+{appetite} Appetite[ and {positive} random positive conditions].',
     recipe: 'Grass 2, Oil 1, any 4',
   }),
   food({
     id: 'dogFood',
     name: 'Dog Food',
+    // The number a bite gives this eater (59, section 16: the card colors it).
+    appetiteKey: (eater) => (eater.family === 'dog' ? 'dogs' : 'others'),
     onEat: (e) => {
       const dog = e.hiker.family === 'dog';
       e.appetite(dog ? e.v('dogs') : e.v('others'));
@@ -408,11 +418,12 @@ export const FOOD: readonly ItemDef[] = [
   food({
     id: 'pukedNuggets',
     name: 'Puked Nuggets',
-    onEat: (e) => e.appetite(1),
+    onEat: (e) => e.appetite(e.v('appetite')),
     tier: 1,
     bites: 1,
     fixedQuality: 1,
-    text: '+1 Appetite.',
+    values: { appetite: same(1) },
+    text: '+{appetite} Appetite.',
     notCrafted: true,
     // Only from the Nugget Puker.
     notFound: true,
@@ -564,7 +575,7 @@ export const FOOD: readonly ItemDef[] = [
       // The first bite only (54, section 1): the card remembers it has given it.
       if (!e.firstOfCard) return;
       for (const other of e.otherFood(e.v('others') ? 'tile' : 'own')) {
-        other.appetiteMod = (other.appetiteMod ?? 0) + 1;
+        changeFoodAppetite(other, 1, 'Meatball Soup');
       }
     },
     tier: 3,
@@ -596,26 +607,26 @@ export const FOOD: readonly ItemDef[] = [
     name: 'Jerky',
     keepsValue: true,
     onEat: (e) => {
-      e.appetite(2);
+      e.appetite(e.v('appetite'));
       poison(e);
     },
     tier: 2,
     bites: qn(NUM.jerky?.bites),
-    values: { poison: poisonAtQ1(20) },
-    text: `+2 Appetite. Never loses Appetite value (Flies, night events).${POISON}`,
+    values: { appetite: same(2), poison: poisonAtQ1(20) },
+    text: `+{appetite} Appetite. Never loses Appetite value (Flies, night events).${POISON}`,
     recipe: 'Meat 2, Salt 2, any 1',
   }),
   food({
     id: 'smores',
     name: 'S’mores',
     onEat: (e) => {
-      e.appetite(2 + (e.night ? e.v('night') : 0));
+      e.appetite(e.v('appetite') + (e.night ? e.v('night') : 0));
       if (e.night) e.stat('morale', e.v('morale'));
     },
     tier: 2,
     bites: 2,
-    values: { night: q(0, 2, 2, 2, 2), morale: q(0, 2, 2, 2, 2) },
-    text: '+2 Appetite.[ At night: +{night} more Appetite and +{morale} Morale.]',
+    values: { appetite: same(2), night: q(0, 2, 2, 2, 2), morale: q(0, 2, 2, 2, 2) },
+    text: '+{appetite} Appetite.[ At night: +{night} more Appetite and +{morale} Morale.]',
     recipe: 'Grass 2, Wood 1, any 1',
   }),
   food({

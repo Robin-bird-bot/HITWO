@@ -49,7 +49,7 @@ import {
 } from '../config/difficulty';
 import { readCustomRules } from './custom';
 
-export const SAVE_VERSION = 66;
+export const SAVE_VERSION = 67;
 
 export type LoadFailure = 'empty' | 'corrupt' | 'tooNew' | 'unsupported';
 export type LoadResult = { ok: true; state: GameState } | { ok: false; reason: LoadFailure };
@@ -357,6 +357,13 @@ const MIGRATIONS: Record<number, (save: SaveData) => SaveData> = {
   // before has none: on a hike with areas, they're given the area reached
   // now, the most they could have seen (Claude's call).
   65: (save) => leftAtStageFromHere(save),
+  // Dec 10 (59-injuries-slots-and-black-diamond.md, sections 16 and 18): a
+  // Custom hike's dials gain `appetitePerDay` (Appetite lost once a day): an
+  // older hike's rules are read again and get none a day, keeping their
+  // per-phase value. A food card's `appetiteFrom` (why its Appetite changed)
+  // is new and optional: an older card's change reads as a challenge's (a
+  // loss) or Meatball Soup's (a gain).
+  66: (save) => readCustomSave(save),
 };
 
 /** Hikers who already left, on a hike with areas: the area reached now (59, section 21). */

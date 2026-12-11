@@ -20,6 +20,7 @@ import {
   customReset,
   customSummitCaps,
   helpersMultiplier,
+  readCustomRules,
   shownHardness,
   twistsMultiplier,
   type CustomBiome,
@@ -46,6 +47,7 @@ function levelRules(id: DifficultyId): CustomRules {
       opportunitiesPerSection: d.opportunitiesPerSection,
       injuryLimit: d.injuryLimit,
       appetitePerPhase: d.appetitePerPhase,
+      appetitePerDay: d.appetitePerDay,
       luckBonus: d.luckBonus,
       rarityMultiplier: d.rarityMultiplier,
       kitPicks: { ...d.kitPicks },
@@ -151,11 +153,12 @@ describe('Custom: hardness (section 4)', () => {
     expect(Math.abs(customHardness(levelRules('medium')) - 1)).toBeLessThanOrEqual(0.15);
     expect(Math.abs(customHardness(levelRules('hard')) - 2)).toBeLessThanOrEqual(0.15);
     expect(customHardness(levelRules('blackDiamond'))).toBeGreaterThanOrEqual(3);
-    // The spec's own figures: about 0.05, 1.03, 1.92 and 3.4.
+    // The spec's own figures: about 0.05, 1.03, 1.92 and 3.4. Black Diamond's
+    // Appetite is once a day now (59, section 18): a third of a phase's 0.4.
     expect(customHardness(levelRules('easy'))).toBeCloseTo(0.05, 2);
     expect(customHardness(levelRules('medium'))).toBeCloseTo(1.03, 2);
     expect(customHardness(levelRules('hard'))).toBeCloseTo(1.92, 2);
-    expect(customHardness(levelRules('blackDiamond'))).toBeCloseTo(3.4, 2);
+    expect(customHardness(levelRules('blackDiamond'))).toBeCloseTo(3.4 - (0.4 * 2) / 3, 2);
     expect(customHardness(customReset())).toBeCloseTo(customHardness(levelRules('medium')), 9);
   });
 
@@ -279,5 +282,48 @@ describe('Custom: golden caps (sections 2.6 and 5)', () => {
 
   it('reads Medium as the base for comparisons', () => {
     expect(CUSTOM_MEDIUM.tilesPerBiome).toBe(7);
+  });
+});
+
+describe('Custom: Appetite lost, once a day (59, section 18)', () => {
+  const appetite = CUSTOM_RULES.find((r) => r.id === 'appetite')!;
+  const at = (label: string) =>
+    appetite.pick(
+      customReset(),
+      appetite.choices.findIndex((c) => c.label === label),
+    );
+
+  it('the dial: its name, its line and 1 a day between none and 1 a phase', () => {
+    expect(appetite.name).toBe('Appetite lost');
+    expect(appetite.line).toBe(
+      'Appetite every hiker loses at the end of each phase, or once a day.',
+    );
+    expect(appetite.choices.map((c) => c.label)).toEqual([
+      'None',
+      '1 a day',
+      '1 a phase',
+      '2 a phase',
+    ]);
+    expect(at('1 a day').dials).toMatchObject({ appetitePerDay: 1, appetitePerPhase: 0 });
+    expect(at('2 a phase').dials).toMatchObject({ appetitePerDay: 0, appetitePerPhase: 2 });
+    expect(appetite.index(customReset())).toBe(0);
+  });
+
+  it('a day’s drain counts as a third of a phase’s in the hardness', () => {
+    const none = customHardness(at('None'));
+    const phase = customHardness(at('1 a phase')) - none;
+    const day = customHardness(at('1 a day')) - none;
+    expect(phase).toBeCloseTo(BALANCE.custom.hardness.changes.appetite, 9);
+    expect(day).toBeCloseTo(phase * BALANCE.custom.hardness.appetiteDayShare, 9);
+    expect(BALANCE.custom.hardness.appetiteDayShare).toBeCloseTo(1 / 3, 9);
+  });
+
+  it('rules kept before it read as none a day, keeping their per-phase value', () => {
+    const old = JSON.parse(JSON.stringify(at('2 a phase'))) as CustomRules;
+    delete (old.dials as Partial<CustomRules['dials']>).appetitePerDay;
+    const read = readCustomRules(old)!;
+    expect(read.dials.appetitePerPhase).toBe(2);
+    expect(read.dials.appetitePerDay).toBe(0);
+    expect(readCustomRules(at('1 a day'))!.dials.appetitePerDay).toBe(1);
   });
 });

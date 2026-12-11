@@ -192,6 +192,14 @@ const WEATHER: readonly (CustomChoice & { value: CustomRules['weather'] })[] = [
   { label: 'Changes every day', value: 'daily' },
 ];
 
+/** Appetite lost (59, section 18): none, once a day, or each phase. */
+const APPETITE: readonly (CustomChoice & { perPhase: number; perDay: number })[] = [
+  { label: 'None', perPhase: 0, perDay: 0 },
+  { label: '1 a day', perPhase: 0, perDay: 1 },
+  { label: '1 a phase', perPhase: 1, perDay: 0 },
+  { label: '2 a phase', perPhase: 2, perDay: 0 },
+];
+
 const NIGHTS: readonly (CustomChoice & { mult: number; certain: boolean })[] = [
   { label: 'Fewer', mult: 0.5, certain: false },
   { label: 'A few less', mult: 0.7, certain: false },
@@ -289,16 +297,22 @@ export const CUSTOM_RULES: readonly CustomRuleDef[] = [
       value: n,
     })),
   ),
-  dialRule(
-    {
-      id: 'appetite',
-      tab: 'survival',
-      name: 'Appetite each phase',
-      line: 'Appetite every hiker loses at the end of each phase.',
+  {
+    // 59, section 18: once a day (Black Diamond's) between none and 1 a phase.
+    id: 'appetite',
+    tab: 'survival',
+    name: 'Appetite lost',
+    line: 'Appetite every hiker loses at the end of each phase, or once a day.',
+    choices: APPETITE,
+    index: (r) =>
+      APPETITE.findIndex(
+        (c) => c.perPhase === r.dials.appetitePerPhase && c.perDay === r.dials.appetitePerDay,
+      ),
+    pick: (r, i) => {
+      const c = APPETITE[i];
+      return c ? dial(r, { appetitePerPhase: c.perPhase, appetitePerDay: c.perDay }) : r;
     },
-    'appetitePerPhase',
-    counts(0, 2),
-  ),
+  },
   dialRule(
     {
       id: 'luck',

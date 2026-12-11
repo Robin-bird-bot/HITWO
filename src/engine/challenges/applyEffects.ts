@@ -15,6 +15,7 @@ import { durabilityLeft, makeItem, qualityOf } from '../items/make';
 import { valueAt, type Quality } from '../items/quality';
 import { loseDurability, loseUses, removeItem } from '../items/wear';
 import { noteGone } from '../items/gone';
+import { changeFoodAppetite, FROM_A_CHALLENGE } from '../items/foodChange';
 import { setUpShelterOn, shelterDeployments, shelterOn } from '../items/shelters';
 import { ITEMS, findableItems, tier3Items } from '../../content';
 import { craftableItems } from '../../content/items';
@@ -81,6 +82,8 @@ export interface EffectRun {
    * Behind; 58-hikers-unlocks-and-crafters.md, section 4).
    */
   less?: { energy?: number; appetite?: number; resources?: number };
+  /** A night event's (its creature is the card): what it does to a food card says so. */
+  night?: true;
 }
 
 /** A loss made smaller by No One Left Behind, never below 0. */
@@ -669,7 +672,9 @@ function applyToHiker(
         (i) => isFood(i.itemId) && !(change < 0 && ITEMS[i.itemId]?.keepsValue),
       );
       const hit = e.which === 'one' ? (food.length ? [pick(state.rng, food)] : []) : food;
-      for (const item of hit) item.appetiteMod = (item.appetiteMod ?? 0) + change;
+      // The card says why (59, section 16): a challenge's, or the night event's creature's.
+      const why = run.night ? run.card.name : FROM_A_CHALLENGE;
+      for (const item of hit) changeFoodAppetite(item, change, why);
       result.touched.items.push(...hit.map((i) => i.itemId));
       return;
     }

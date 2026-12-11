@@ -226,6 +226,7 @@ function applyOutcome(
       targets: [h],
       onTile: hikersOnTile(state, h.tileId),
       rolls,
+      night: true,
     },
     effects,
   );
