@@ -6,9 +6,10 @@
  * Colored ones glow and carry a resource; the golden one glows gold and soon
  * flies off. The ring drifts toward the pointer (or moves with the arrows);
  * a tap catches what's in it, and the catch flies down into the hiker's jar
- * in the bottom bar.
+ * in the bottom bar. In Phone mode (60-phone-controls.md, section 8) the
+ * left stick moves the ring and CATCH catches.
  */
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { fireflyBot } from '../../../minigames/fireflyCatch/bot';
@@ -38,6 +39,8 @@ import styles from './FireflyCatch.module.css';
 import q from './Quick.module.css';
 import { TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
+import { PHONE } from './phoneFireflyCatch';
+import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
 
 const F = BALANCE.minigames.fireflyCatch;
 const BOX = F.box;
@@ -87,6 +90,9 @@ export function FireflyCatch({ settings, hikers, seed, onDone, still = false }: 
   const who = current(game.turns);
   const onTurn = playing(game.turns);
   const color = who ? byId(who).color : '#d3dfaf';
+  // Phone mode (60, section 8): the stick holds the arrows, CATCH is Space.
+  const phone = usePhoneInput(PHONE, { active: who ? byId(who) : undefined });
+  const touchPlay = !phone.on;
 
   const press = () => {
     const out = tap(game);
@@ -143,6 +149,23 @@ export function FireflyCatch({ settings, hikers, seed, onDone, still = false }: 
   const missFresh = game.lastMiss && game.time - game.lastMiss.at < 0.6;
   const missSec = F.tiers[tier].missSec;
 
+  // The pop-up's demo on a phone: the knob leans the way the ring goes, CATCH lights on a tap.
+  const shownRing = useRef(game.ringAt);
+  useEffect(() => {
+    if (!demo || !phone.on) return;
+    const dx = game.ringAt.x - shownRing.current.x;
+    const dy = game.ringAt.y - shownRing.current.y;
+    shownRing.current = game.ringAt;
+    const len = Math.hypot(dx, dy);
+    phone.mirror('move', len > 1e-3 ? { x: dx / len, y: dy / len } : { x: 0, y: 0 });
+  }, [demo, phone, game.ringAt]);
+  const tappedAt = Math.max(game.lastCatch?.at ?? -1, game.lastMiss?.at ?? -1);
+  const tapped = tappedAt >= 0 && game.time - tappedAt < 0.25;
+  useEffect(() => {
+    phone.mirror('catch', tapped);
+  }, [phone, tapped]);
+  const hintInStrip = usePhoneHint(PHONE.hint);
+
   // The pop-up's demo: the bot drifts the ring and taps through the same handlers.
   useDemoBot(demo && running, game, fireflyBot, (a) =>
     a === 'tap' ? press() : setGame((s) => aimAt(s, a.aim.x, a.aim.y)),
@@ -151,9 +174,10 @@ export function FireflyCatch({ settings, hikers, seed, onDone, still = false }: 
     <PixelScreen ref={sceneRef} measure={!still}>
       <div
         className={q.play}
-        onPointerMove={(e) => running && !demo && aim(e)}
+        onPointerMove={(e) => running && !demo && touchPlay && aim(e)}
         onPointerDown={(e) => {
-          if (!running || demo) return;
+          // On a phone the stick and CATCH play: a stray tap doesn't miss.
+          if (!running || demo || !touchPlay) return;
           e.preventDefault();
           aim(e);
           press();
@@ -275,9 +299,13 @@ export function FireflyCatch({ settings, hikers, seed, onDone, still = false }: 
             {byId(who).name.toUpperCase()}, YOUR TURN
           </span>
         )}
-        <p className={`${ui.muted} ${q.hint}`}>
-          MOVE THE RING ONTO A FIREFLY AND TAP. GOLDEN ONES DON’T STAY LONG.
-        </p>
+        {!hintInStrip && (
+          <p className={`${ui.muted} ${q.hint}`}>
+            {phone.on
+              ? PHONE.hint
+              : 'MOVE THE RING ONTO A FIREFLY AND TAP. GOLDEN ONES DON’T STAY LONG.'}
+          </p>
+        )}
 
         {/* The top HUD: the hiker up and their time. */}
         <div className={`${ui.box} ${hud.name}`}>FIREFLY CATCH</div>

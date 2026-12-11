@@ -36,6 +36,8 @@ import { mgSfx } from '../sound';
 import { Squares } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
+import { PHONE } from './phonePineconePlinko';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const PP = BALANCE.minigames.pineconePlinko;
 const colX = (c: number) => 160 + (c - (PP.slots - 1) / 2) * PP.pegGap;
@@ -127,6 +129,7 @@ function Cone({ x, y }: { x: number; y: number }) {
 }
 
 export function PineconePlinko({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  const phone = usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newPlinko(
@@ -211,7 +214,7 @@ export function PineconePlinko({ settings, hikers, seed, onDone, still = false }
         label: `DROPS ${game.drops - game.dropsLeft}/${game.drops}`,
         value: (game.drops - game.dropsLeft) / game.drops,
       }}
-      hint="SLIDE THE PINECONE, THEN DROP IT. EACH SLOT SHOWS ITS PRIZE."
+      hint={phone.on ? PHONE.hint : 'SLIDE THE PINECONE, THEN DROP IT. EACH SLOT SHOWS ITS PRIZE.'}
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
       hikers={hikers}
       word={(id) => (turnWord(game.turns, id) === 'PASSED' ? 'DONE' : turnWord(game.turns, id))}

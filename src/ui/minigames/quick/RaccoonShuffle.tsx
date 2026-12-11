@@ -58,6 +58,9 @@ import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
 import { prepNumber } from '../../../minigames/prepare';
 import { Rocco } from '../roccoShellGame/Rocco';
 import { Scene } from '../shell/GameShell';
+import { PHONE } from './phoneRaccoonShuffle';
+import { PHONE as PHONE_ROCCO } from '../roccoShellGame/phoneRoccoShellGame';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const RS = BALANCE.minigames.raccoonShuffle;
 const art = (f: string) => asset(`minigames/raccoon-shuffle/${f}`);
@@ -89,6 +92,8 @@ export function RaccoonShuffle({
   /** Rocco's Shell Game: the raccoons hold prizes to win. */
   giving?: boolean;
 }) {
+  // Phone mode (60, section 8): tap a bin (Rocco's Shell Game has its own scheme).
+  usePhoneInput(giving ? PHONE_ROCCO : PHONE);
   const tier = tierOf(settings);
   const nightPick = pickOf(settings, 'night');
   const night = nightPick === 'on' || nightPick === 'off' ? nightPick : 'auto';

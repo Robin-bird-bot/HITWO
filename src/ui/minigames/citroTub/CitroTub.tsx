@@ -31,6 +31,8 @@ import { toScene } from '../sceneCoords';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
+import { PHONE } from './phoneCitroTub';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const CT = BALANCE.minigames.citroTub;
 /** A bottle cap's radius (scene units). */
@@ -54,6 +56,7 @@ function Cap({ b, lit }: { b: Bottle; lit: boolean }) {
 }
 
 export function CitroTub({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newCitroTub(

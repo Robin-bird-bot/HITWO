@@ -4,7 +4,9 @@
  * from above. The headlamp points at the pointer (on a phone, the way the
  * hiker walks); click or tap to walk somewhere, or to search a piece of
  * furniture once next to it. WASD or the arrows walk too; E searches what's
- * in reach. Search before time runs out.
+ * in reach. Search before time runs out. In Phone mode
+ * (60-phone-controls.md, section 8.2) the left stick walks, the right one
+ * points the headlamp, and SEARCH searches what's in reach, as E does.
  *
  * Rangers carry flashlights: their beams light the dark like the headlamp,
  * wherever the hiker has a line of sight to them (53, section 10), even
@@ -45,6 +47,13 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { sx, sy, toCell } from '../station/coords';
 import { StationScene } from '../station/StationScene';
+import {
+  BOUNTIFUL_HINT,
+  bountifulButton,
+  bountifulSticks,
+  PHONE_BOUNTIFUL,
+} from '../station/phoneStation';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const AS = BALANCE.minigames.abandonedStation;
 const ST = BALANCE.minigames.station;
@@ -95,10 +104,40 @@ export function AbandonedStation({
   const running = !still && !game.over;
   const demo = useDemoMode();
   const reduced = useReducedMotion();
-  useFixedLoop(running, setGame, tick);
-  useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
+  // Phone mode (60, section 8.2): the WALK and LOOK sticks, read every step, and SEARCH.
+  const phone = usePhoneInput(PHONE_BOUNTIFUL, { active: who ? byId(who) : undefined });
+  const phoneRef = useRef(phone);
+  useEffect(() => {
+    phoneRef.current = phone;
+  });
+  const sticks = phone.on && !demo;
+  useFixedLoop(
+    running,
+    setGame,
+    sticks
+      ? (s, dt) => {
+          const ph = phoneRef.current;
+          return tick(bountifulSticks(s, ph.stick('walk'), ph.stick('look')), dt);
+        }
+      : tick,
+  );
+  useReportOnce(game, still, onDone, result);
+  const button = bountifulButton(game);
+  useEffect(() => {
+    phone.show('search', { lit: button.lit, label: button.word });
+  }, [phone, button.lit, button.word]);
+  // The pop-up's demo on a phone: the WALK knob leans the way the bot walks.
+  const shownPos = useRef(game.pos);
+  useEffect(() => {
+    if (!demo || !phone.on) return;
+    const dx = game.pos.x - shownPos.current.x;
+    const dy = game.pos.y - shownPos.current.y;
+    shownPos.current = game.pos;
+    const len = Math.hypot(dx, dy);
+    phone.mirror('walk', len > 1e-4 ? { x: dx / len, y: dy / len } : { x: 0, y: 0 });
+  }, [demo, phone, game.pos]);
 
   // A ranger spots you; kicked out; a ghost takes time; a haunted box rattles, or says BOO!
   const last = game.events.at(-1);
@@ -198,7 +237,11 @@ export function AbandonedStation({
         value: Math.max(0, game.left) / secs,
         live: true,
       }}
-      hint="CLICK TO WALK. NEXT TO SOMETHING, CLICK IT (OR PRESS E) TO SEARCH IT. KEEP AWAY FROM RANGERS. LOOK AWAY FROM GHOSTS."
+      hint={
+        phone.on
+          ? BOUNTIFUL_HINT
+          : 'CLICK TO WALK. NEXT TO SOMETHING, CLICK IT (OR PRESS E) TO SEARCH IT. KEEP AWAY FROM RANGERS. LOOK AWAY FROM GHOSTS.'
+      }
       banner={
         game.over || !who
           ? null

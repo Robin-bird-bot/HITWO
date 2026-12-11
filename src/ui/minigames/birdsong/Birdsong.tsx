@@ -45,6 +45,8 @@ import q from '../quick/Quick.module.css';
 import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import styles from './Birdsong.module.css';
+import { PHONE } from './phoneBirdsong';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const BS = BALANCE.minigames.birdsong;
 const file = (f: string) => `minigames/birdsong/${f}`;
@@ -54,6 +56,7 @@ const NOTE_Y = 120;
 const PLAIN = '#e9eecb';
 
 export function Birdsong({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const songsPick = pickOf(settings, 'songs');
   const [game, setGame] = useState(() =>

@@ -44,10 +44,13 @@ import {
   ThisTurn,
 } from './RaccoonCardsArt';
 import { BUTTONS, CARD, potLines, roccoSays } from './raccoonCardsLook';
+import { PHONE } from './phoneRaccoonCards';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const RC = BALANCE.minigames.raccoonCards;
 
 export function RaccoonCards({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newRaccoonCards(

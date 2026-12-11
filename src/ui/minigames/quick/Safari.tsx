@@ -8,7 +8,9 @@
  * - **Night:** everything outside the flashlight's cone is dark; the cone
  *   comes up from the bottom middle and points straight at the mouse (or
  *   the finger; Left and Right or A and D swing it). Animals in the dark
- *   show only their eyes.
+ *   show only their eyes. In Phone mode (60-phone-controls.md, section 8.1)
+ *   it swings left and right with the right stick (STICK) or the finger's
+ *   x (FINGER).
  * - **Fog:** patches drift across and hide most of what's behind them.
  */
 import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
@@ -42,10 +44,22 @@ import { TurnBar } from './TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from './useQuick';
 import { prepNumber } from '../../../minigames/prepare';
 import { frameSec, useGameSpeedRef } from '../gameClock';
+import { useDemoMode } from '../demo';
+import { PHONE, PHONE_NIGHT } from './phoneSafari';
+import { useFlashlight } from '../phone/useFlashlight';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const S = BALANCE.minigames.safari;
 const art = (f: string) => asset(`minigames/safari/${f}`);
 const HILL_H = S.bottom - S.top;
+/** The beam's swing: never quite flat. */
+const clampAim = (a: number) => Math.min(-0.05, Math.max(-Math.PI + 0.05, a));
+/** On a phone the light is a point across the hillside's middle, where the beam points. */
+const LIGHT_Y = (S.top + S.bottom) / 2;
+const beamPoint = (aim: number) => ({
+  x: BEAM_FROM.x + ((LIGHT_Y - BEAM_FROM.y) / Math.sin(aim)) * Math.cos(aim),
+  y: LIGHT_Y,
+});
 
 export function Safari({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
@@ -84,6 +98,23 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
   const now = Math.min(game.time, run.watchSec);
   const cur = question(game);
   const who = guesser(game);
+  // Phone mode at night (60, section 8.1): the light only moves left and right.
+  const demo = useDemoMode();
+  const phone = usePhoneInput(run.night ? PHONE_NIGHT : PHONE);
+  const lightHandlers = useFlashlight({
+    phone,
+    sceneRef,
+    on: phone.on && !demo && run.night && running && watching,
+    demo: phone.on && demo && run.night,
+    light: beamPoint(aim),
+    radius: 0,
+    axis: 'x',
+    clamp: (p) => ({ x: Math.min(320, Math.max(0, p.x)), y: p.y }),
+    move: (p) => setAim(clampAim(beamAngle(p))),
+    // Nothing in the light is picked: the signs are their own buttons.
+    pick: () => undefined,
+  });
+  const phoneLight = phone.on && !demo && run.night;
 
   const pick = (k: number) => {
     const out = guess(game, k);
@@ -126,12 +157,7 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
       last = t;
       const dir = (held.current.right ? 1 : 0) - (held.current.left ? 1 : 0);
       if (dir) {
-        setAim((a) =>
-          Math.min(
-            -0.05,
-            Math.max(-Math.PI + 0.05, a + (dir * S.keyDegPerSec * Math.PI * dt) / 180),
-          ),
-        );
+        setAim((a) => clampAim(a + (dir * S.keyDegPerSec * Math.PI * dt) / 180));
       }
       frame = requestAnimationFrame(loop);
     });
@@ -267,10 +293,14 @@ export function Safari({ settings, hikers, seed, onDone, still = false }: Puzzle
     <PixelScreen ref={sceneRef} measure={!still}>
       <div
         className={q.play}
-        onPointerDown={aimAt}
-        onPointerMove={(e) => {
-          if (e.pointerType === 'mouse' || e.buttons) aimAt(e);
-        }}
+        {...(phoneLight
+          ? lightHandlers
+          : {
+              onPointerDown: aimAt,
+              onPointerMove: (e: ReactPointerEvent) => {
+                if (e.pointerType === 'mouse' || e.buttons) aimAt(e);
+              },
+            })}
         onContextMenu={(e) => e.preventDefault()}
       >
         {/* The hillside: the meadow, bushes and animals, then fog or the dark. */}

@@ -36,6 +36,8 @@ import styles from './MemoryPuzzle.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
 import { frameSec, gameMs, useGameSpeed, useGameSpeedRef } from '../gameClock';
+import { PHONE } from './phoneMemory';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const ME = BALANCE.minigames.memory;
 const CARD = { w: 33, h: 39, gap: 5 } as const;
@@ -45,6 +47,7 @@ const num = (v: unknown): 'auto' | number => (typeof v === 'number' ? v : 'auto'
 
 export function MemoryPuzzle({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const demo = useDemoMode();
+  usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const match = pickOf(settings, 'match');
   const swaps = pickOf(settings, 'swaps');

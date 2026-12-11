@@ -7,8 +7,9 @@
  *
  * - From Tier III, after the preview the cards slide over each other to
  *   swap places, one swap at a time.
- * - From Tier IV, it's dark: a flashlight follows the pointer (on a phone,
- *   the last tap; in the demo, the bot's flips).
+ * - From Tier IV, it's dark: a flashlight follows the pointer (in the demo,
+ *   the bot's flips). In Phone mode (60-phone-controls.md, section 8.1) it's
+ *   the FINGER or STICK light, and a tap flips a card in the light.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
@@ -36,6 +37,9 @@ import { Squares } from '../quick/TurnBar';
 import { useFixedLoop, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { Flashlight } from '../station/Flashlight';
+import { PHONE, PHONE_DARK } from './phoneResourceMemory';
+import { useFlashlight } from '../phone/useFlashlight';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const RM = BALANCE.minigames.resourceMemory;
 const AREA = { left: 14, right: 306, top: 26, bottom: 192 };
@@ -120,6 +124,26 @@ export function ResourceMemory({ settings, hikers, seed, onDone, still = false }
     if (e.pointerType !== 'mouse' && e.buttons === 0) return;
     setLight(toScene(sceneRef.current, e.clientX, e.clientY));
   };
+  // Phone mode in the dark (60, section 8.1): the FINGER or STICK light; a tap in it flips.
+  const phone = usePhoneInput(game.dark ? PHONE_DARK : PHONE);
+  const phoneLight = phone.on && !demo && game.dark;
+  const lightHandlers = useFlashlight({
+    phone,
+    sceneRef,
+    on: phoneLight && running,
+    demo: phone.on && demo && game.dark,
+    light,
+    radius: RM.lightR,
+    clamp: (p) => ({
+      x: Math.min(AREA.right, Math.max(AREA.left, p.x)),
+      y: Math.min(AREA.bottom, Math.max(AREA.top, p.y)),
+    }),
+    move: setLight,
+    pick: (p) => {
+      const pos = cardAt(p);
+      if (pos >= 0) doFlip(pos);
+    },
+  });
   // In the demo the flashlight follows the bot's flips.
   useDemoBot(demo && running, game, resourceMemoryBot, (pos: number) => {
     const c = at(pos);
@@ -196,8 +220,13 @@ export function ResourceMemory({ settings, hikers, seed, onDone, still = false }
           />
         ) : null
       }
-      onPointerDown={onDown}
-      onPointerMove={onMove}
+      {...(phoneLight
+        ? {
+            onPointerDown: lightHandlers.onPointerDown,
+            onPointerMove: lightHandlers.onPointerMove,
+            onPointerUp: lightHandlers.onPointerUp,
+          }
+        : { onPointerDown: onDown, onPointerMove: onMove })}
     >
       <Scene>
         <rect x={0} y={0} width={320} height={240} fill={g(8)} />

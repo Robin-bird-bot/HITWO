@@ -39,6 +39,8 @@ import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import styles from './Crossroads.module.css';
 import { prepNumber } from '../../../minigames/prepare';
+import { PHONE, PHONE_HINT } from './phoneCrossroads';
+import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
 
 const C = BALANCE.minigames.crossroads;
 const file = (f: string) => `minigames/crossroads/${f}`;
@@ -55,6 +57,7 @@ const STEP: Readonly<Record<Dir, { x: number; y: number }>> = {
 const MID = { x: 160, y: 100 };
 
 export function Crossroads({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  const phone = usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newCrossroads(
@@ -109,6 +112,13 @@ export function Crossroads({ settings, hikers, seed, onDone, still = false }: Pu
   const color = who ? byId(who).color : '#d3dfaf';
   const since = game.time - game.phaseAt;
   const studying = game.phase === 'study';
+  // The hint; walking on a phone, without the keys (in the left strip, section 5).
+  const hint = studying
+    ? 'REMEMBER THE ARROWS, THEN WALK THEM.'
+    : phone.on
+      ? PHONE_HINT
+      : 'ARROWS OR WASD · TAP THE TRAIL OR SWIPE THE WAY TO GO';
+  const hintInStrip = usePhoneHint(hint);
   // Each arrow of the row shows with a blip, higher for each.
   const studyFor = studying && !still ? game.at : null;
   const rowLength = Math.min(game.arrows.length, game.count);
@@ -264,11 +274,7 @@ export function Crossroads({ settings, hikers, seed, onDone, still = false }: Pu
           </>
         )}
 
-        <p className={`${ui.muted} ${q.hint}`}>
-          {studying
-            ? 'REMEMBER THE ARROWS, THEN WALK THEM.'
-            : 'ARROWS OR WASD · TAP THE TRAIL OR SWIPE THE WAY TO GO'}
-        </p>
+        {!hintInStrip && <p className={`${ui.muted} ${q.hint}`}>{hint}</p>}
 
         {/* The top HUD. */}
         <div className={`${ui.box} ${hud.name}`}>CROSSROADS</div>

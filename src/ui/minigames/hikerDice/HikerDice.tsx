@@ -44,11 +44,14 @@ import {
   Shockwave,
 } from './HikerDiceArt';
 import { HIKER_AT, riskCount, riskWord, wipeSpread, wonFaces } from './hikerDiceLook';
+import { PHONE } from './phoneHikerDice';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 /** The buttons, under the table (scene units). */
 const BUTTONS = { y: 187.5, w: 69, roll: 86.5, stop: 162.5 };
 
 export function HikerDice({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newHikerDice(
