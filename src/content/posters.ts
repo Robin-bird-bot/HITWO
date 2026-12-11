@@ -78,6 +78,21 @@ export const POSTER_KEYS: readonly string[] = [
   'trail-blocked',
   'train',
   'whackoon',
+  // Dec 11 (62-posters-covers-and-colors.md, section 1), in the spec's order.
+  // Each is its card's own id: Rattlesnake is Sleeping Bear's game in its
+  // rattlesnake look, Cliff Dive is Pile Dive's game in its coast look, and
+  // Fossil Dig is Find the Object's; each is a card of its own, so its poster
+  // needs no version key. Pile Dive keeps the id `pile-jump` (section 2).
+  'rattlesnake',
+  'berry-patch',
+  'hailstorm',
+  'corral',
+  'pile-jump',
+  'cliff-dive',
+  'leaf-raker',
+  'snagged-pack',
+  'logjam',
+  'fossil-dig',
 ];
 
 const HAS_POSTER = new Set(POSTER_KEYS);

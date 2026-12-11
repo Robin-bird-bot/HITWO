@@ -15,8 +15,8 @@ const card = (id: string) => CARDS[id] as ChallengeDef;
 
 describe('49 section 8.1: the posters', () => {
   it('lists every file in posters/, and only those', () => {
-    // 55 on Dec 5 (49), 15 more on Dec 6 (50, section 11).
-    expect(onDisk).toHaveLength(70);
+    // 55 on Dec 5 (49), 15 more on Dec 6 (50, section 11), 10 more on Dec 11 (62, section 1).
+    expect(onDisk).toHaveLength(80);
     expect([...POSTER_KEYS].sort()).toEqual(onDisk);
   });
 
@@ -63,6 +63,42 @@ describe('49 section 8.1: the posters', () => {
     expect(posterKeyOf(card('honey-beekout'))).toBe('honey-beekout');
     // Bear Attack! has versions but one poster for all of them.
     expect(posterKeyOf(card('bear-attack'), 1)).toBe('bear-attack');
-    expect(posterKeyOf(card('hailstorm'))).toBeUndefined();
+    expect(posterKeyOf(card('ember-watch'))).toBeUndefined();
+  });
+});
+
+describe('62 section 1: the ten Dec 11 posters', () => {
+  const DEC11 = [
+    'rattlesnake',
+    'berry-patch',
+    'hailstorm',
+    'corral',
+    'pile-jump',
+    'cliff-dive',
+    'leaf-raker',
+    'snagged-pack',
+    'logjam',
+    'fossil-dig',
+  ];
+
+  it('are listed last, in the spec’s order, each with its file', () => {
+    expect(POSTER_KEYS.slice(-10)).toEqual(DEC11);
+    for (const key of DEC11) expect(onDisk, key).toContain(key);
+  });
+
+  it('each shows on its own card', () => {
+    for (const key of DEC11) expect(posterKeyOf(card(key)), key).toBe(key);
+    // Rattlesnake is Sleeping Bear's game in its rattlesnake look, with a poster of its own.
+    expect(card('rattlesnake').minigame?.settings).toEqual({ skin: 'rattlesnake' });
+    expect(posterKeyOf(card('sleeping-bear'))).toBe('sleeping-bear');
+    // Cliff Dive is Pile Dive's game in its coast look; each card has its own poster.
+    expect(card('cliff-dive').minigame?.game).toBe(card('pile-jump').minigame?.game);
+    expect(posterKeyOf(card('cliff-dive'))).toBe('cliff-dive');
+    // Fossil Dig is Find the Object in its fossil look.
+    expect(card('fossil-dig').minigame?.settings).toEqual({ skin: 'fossils' });
+  });
+
+  it('Pile Dive’s poster is pile-jump, its kept id', () => {
+    expect(posterKeyOf(card('pile-jump'))).toBe('pile-jump');
   });
 });
