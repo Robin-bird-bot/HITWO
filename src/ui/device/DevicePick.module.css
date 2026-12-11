@@ -1,148 +1,216 @@
 /*
- * How are you playing? (60-phone-controls.md, section 1). Window pixels, not
- * stage pixels: it sizes to the window (vw / vh), so it reads on a phone.
+ * How are you playing? in the split look (62-posters-covers-and-colors.md,
+ * section 3; the prototype's sizes, docs/mockups/dec11/tools/zzPick.tsx).
+ * Window pixels, not stage pixels: it sizes to the window (vw / vh), so it
+ * reads on a phone. The numbers Wyatt gave (the line's ends, the dim, the
+ * lift) come from BALANCE.phone.pick as custom properties on `.screen`.
  */
 .screen {
   position: fixed;
   inset: 0;
   overflow: hidden;
   background: #0a110e;
+  font-family: var(--font-pixel);
+  color: #fff;
   touch-action: none;
 }
 
-.content {
+/* A soft dark tint over the swirl, darker at the sides. */
+.tint {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(6, 12, 10, 0.42),
+    rgba(6, 12, 10, 0.18) 50%,
+    rgba(6, 12, 10, 0.42)
+  );
+}
+
+/* The two halves, side by side; the line and the OR sit between them. */
+.halves {
   position: absolute;
   inset: 0;
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4vh;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
 }
 
-/* The paper plate: BEFORE WE START over the question. */
-.plate {
+/* A half: one big button, anywhere in it picks. */
+.half {
   position: relative;
-  padding: 1.2vh 4vw 1.6vh;
-  text-align: center;
-  color: #2a2420;
-  background: #f4ecd9;
-  border: 3px solid #2a2420;
-  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45);
-}
-
-.plate small {
-  display: block;
-  font-family: var(--font-pixel);
-  font-size: max(11px, 1.5vh);
-  letter-spacing: 0.14em;
-  color: #c8423a;
-}
-
-.plate h1 {
-  margin: 0;
-  font: 400 max(28px, 7vh) / 1.05 var(--font-slab);
-}
-
-.row {
-  display: flex;
-  gap: 6vw;
-}
-
-/* A big paper button. */
-.choice {
-  position: relative;
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1.6vh;
-  width: min(34vw, 52vh);
-  aspect-ratio: 1 / 0.82;
+  gap: 2.6vh;
+  margin: 0;
   padding: 0;
-  color: #2a2420;
-  background: #f4ecd9;
-  border: 4px solid #2a2420;
-  border-radius: 6px;
-  box-shadow:
-    0 8px 0 #2a2420,
-    0 14px 24px rgba(0, 0, 0, 0.45);
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
   touch-action: manipulation;
+  transition: opacity 0.2s;
 }
 
-.choice:hover,
-.choice:focus-visible {
-  background: #fbf4e2;
+.half:focus-visible {
+  /* Lit is its focus look. */
+  outline: none;
 }
 
-.choice:active {
-  transform: translateY(4px);
-  box-shadow:
-    0 4px 0 #2a2420,
-    0 8px 16px rgba(0, 0, 0, 0.45);
+/* The soft light behind a lit half. */
+.half::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 46% 52% at 50% 47%,
+    rgba(255, 255, 255, 0.13),
+    rgba(255, 255, 255, 0) 70%
+  );
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
 }
 
-/* The last pick: a gold outline. */
-.choice[data-last] {
-  outline: 5px solid #e9b44c;
-  outline-offset: 5px;
+.half[data-lit]::before {
+  opacity: 1;
+}
+
+/* One half lit: the other dims. */
+.halves[data-lit] .half:not([data-lit]) {
+  opacity: var(--dim);
 }
 
 .icon {
-  width: 38%;
-  height: auto;
-  color: #2a2420;
+  position: relative;
+  height: min(24vh, 15vw);
+  width: auto;
+  max-width: 36vw;
+  filter: drop-shadow(0 8px 0 rgba(0, 0, 0, 0.4));
+  transition: transform 0.2s;
 }
 
-.choice b {
-  font: 400 max(22px, 5.2vh) / 1 var(--font-slab);
+/* Lit: the icon grows a little and lifts. */
+.half[data-lit] .icon {
+  transform: scale(var(--grow)) translateY(calc(-1 * var(--lift)));
+}
+
+.name {
+  position: relative;
+  font-family: var(--font-pixel);
+  font-weight: normal;
+  font-size: max(30px, 8vh);
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-shadow: 0 5px 0 rgba(0, 0, 0, 0.5);
 }
 
 .sub {
-  font-family: var(--font-pixel);
-  font-size: max(10px, 1.6vh);
-  letter-spacing: 0.12em;
-  color: #6a5844;
+  position: relative;
+  font-size: max(10px, 1.7vh);
+  letter-spacing: 0.18em;
+  color: rgba(255, 255, 255, 0.7);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
 }
 
-/* LAST TIME: a gold tag, tipped, on the top-right corner. */
+/* LAST TIME: a gold pill under the last pick's line. */
 .lastTag {
-  position: absolute;
-  top: -1.6vh;
-  right: -1.2vw;
-  padding: 0.6vh 0.8vw;
-  font-family: var(--font-pixel);
-  font-size: max(10px, 1.4vh);
-  letter-spacing: 0.12em;
+  position: relative;
+  font-style: normal;
+  font-size: max(10px, 1.5vh);
+  letter-spacing: 0.16em;
   color: #2a2420;
   background: #e9b44c;
-  border: 2px solid #2a2420;
-  transform: rotate(4deg);
+  padding: 0.5vh 0.9vw;
+  border-radius: 99px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* The other half's, kept in place so the names line up. */
+.lastTag[data-hidden] {
+  visibility: hidden;
+}
+
+/* The dashed line down the middle. */
+.line {
+  position: absolute;
+  left: 50%;
+  top: var(--line-start);
+  bottom: var(--line-end);
+  width: 0;
+  border-left: 2px dashed rgba(255, 255, 255, 0.32);
+  pointer-events: none;
+}
+
+/* The round OR in the center. */
+.or {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: max(34px, 6vh);
+  height: max(34px, 6vh);
+  font-size: max(12px, 2vh);
+  letter-spacing: 0.08em;
+  color: #fff;
+  background: rgba(6, 12, 10, 0.7);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50%;
+  pointer-events: none;
 }
 
 .foot {
-  font-family: var(--font-pixel);
-  font-size: max(10px, 1.5vh);
-  letter-spacing: 0.1em;
-  color: #d3dfaf;
-  opacity: 0.8;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(4.5vh + env(safe-area-inset-bottom));
+  margin: 0;
+  padding: 0 4vw;
   text-align: center;
+  font-size: max(10px, 1.5vh);
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.62);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+  pointer-events: none;
 }
 
-/* Held upright, the two buttons stack. */
-@media (orientation: portrait) {
-  .row {
-    flex-direction: column;
-    gap: 3vh;
-  }
+/* Held upright: the halves stack, top and bottom, with the line across. */
+.screen[data-upright] .halves {
+  flex-direction: column;
+  bottom: var(--up-foot);
+}
 
-  .choice {
-    width: min(70vw, 30vh);
-  }
+.screen[data-upright] .icon {
+  height: min(var(--up-icon-h), var(--up-icon-w));
+  max-width: 80vw;
+}
 
-  .plate h1 {
-    font-size: max(26px, 7vw);
+.screen[data-upright] .name {
+  font-size: max(24px, min(8vh, var(--up-name)));
+}
+
+.screen[data-upright] .line {
+  left: var(--line-start);
+  right: var(--line-end);
+  top: 50%;
+  bottom: auto;
+  width: auto;
+  height: 0;
+  border-left: 0;
+  border-top: 2px dashed rgba(255, 255, 255, 0.32);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .half,
+  .half::before,
+  .icon {
+    transition: none;
   }
 }

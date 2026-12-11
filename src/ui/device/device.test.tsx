@@ -11,7 +11,11 @@ import manifest from '../../../public/manifest.webmanifest?raw';
 import playStage from '../minigames/PlayStage.tsx?raw';
 import { frameSec } from '../minigames/gameClock';
 import { setDevice } from '../app/device';
+import { BALANCE } from '../../config/balance';
+import pickCss from './DevicePick.module.css?raw';
 import { DevicePick } from './DevicePick';
+import { PICK_CHOICES, PICK_FOOT, pickKey } from './pickHalves';
+import { paintLaptop, paintPhone } from './deviceIcons';
 import { HomeScreenTip } from './HomeScreenTip';
 import { isIosSafari, showsHomeTip } from './homeTip';
 import { isUpright, stopsForTurn } from './heldUpright';
@@ -31,34 +35,96 @@ vi.mock('react', async (original) => {
 
 const pickHtml = () => renderToStaticMarkup(createElement(DevicePick, { onPicked: () => {} }));
 
-describe('How are you playing? (section 1)', () => {
-  it('says the game text’s words, with the two choices and their icons', () => {
+/** Each half's button, in order. */
+const halvesOf = (html: string) =>
+  [...html.matchAll(/<button[^>]*>.*?<\/button>/g)].map((m) => m[0]);
+
+describe('How are you playing? (60 section 1, in 62 section 3’s split look)', () => {
+  it('says the game text’s words: two halves, OR between, the bottom line; no plate', () => {
     const html = pickHtml();
     for (const words of [
-      'BEFORE WE START',
-      'How are you playing?',
-      'Computer',
-      'MOUSE AND KEYBOARD',
-      'Phone',
-      'TOUCH, HELD SIDEWAYS',
-      'YOU CAN SWITCH ANY TIME IN SETTINGS · CONTROLS',
+      '>COMPUTER<',
+      '>MOUSE AND KEYBOARD<',
+      '>PHONE<',
+      '>TOUCH, HELD SIDEWAYS<',
+      '>OR<',
+      '>CLICK OR TAP A SIDE · YOU CAN SWITCH ANY TIME IN SETTINGS<',
     ]) {
       expect(html).toContain(words);
     }
-    expect(html.match(/<svg/g)?.length).toBe(2);
+    expect(PICK_FOOT).toBe('CLICK OR TAP A SIDE · YOU CAN SWITCH ANY TIME IN SETTINGS');
+    // The plate is gone.
+    expect(html).not.toContain('BEFORE WE START');
+    expect(html).not.toContain('How are you playing?');
+  });
+
+  it('each half is a button for screen readers, with its pixel icon, name and line', () => {
+    const [computer, phone] = halvesOf(pickHtml());
+    expect(halvesOf(pickHtml())).toHaveLength(2);
+    expect(computer).toContain('aria-label="Computer: mouse and keyboard"');
+    expect(phone).toContain('aria-label="Phone: touch, held sideways"');
+    expect(computer).toMatch(/COMPUTER.*MOUSE AND KEYBOARD/);
+    expect(phone).toMatch(/PHONE.*TOUCH, HELD SIDEWAYS/);
+    // The pixel laptop and phone: crisp squares, hidden from screen readers.
+    for (const half of [computer!, phone!]) {
+      expect(half.match(/<svg/g)).toHaveLength(1);
+      expect(half).toContain('shape-rendering="crispEdges"');
+      expect(half).toContain('aria-hidden="true"');
+    }
+    expect(PICK_CHOICES.map((c) => c.pixels)).toEqual([paintLaptop(), paintPhone()]);
   });
 
   it('lights neither the very first time, then the last pick with LAST TIME', () => {
-    expect(pickHtml()).not.toContain('LAST TIME');
-    expect(pickHtml()).not.toContain('data-last');
+    // Both pills are kept in place, hidden, so the names line up.
+    const first = pickHtml();
+    expect(first).not.toContain('data-last');
+    expect(first.match(/>LAST TIME</g)).toHaveLength(2);
+    expect(first.match(/data-hidden="true"/g)).toHaveLength(2);
     setDevice('phone');
-    const html = pickHtml();
-    expect(html.match(/LAST TIME/g)?.length).toBe(1);
-    // The tag sits on the Phone button.
-    expect(html.indexOf('LAST TIME')).toBeGreaterThan(html.indexOf('MOUSE AND KEYBOARD'));
+    const [computer, phone] = halvesOf(pickHtml());
+    expect(phone).toContain('data-last="true"');
+    expect(phone).toMatch(/<i [^>]*>LAST TIME<\/i>/);
+    expect(phone).not.toContain('data-hidden');
+    expect(computer).not.toContain('data-last');
+    expect(computer).toMatch(/<i [^>]*data-hidden="true"[^>]*>LAST TIME<\/i>/);
     setDevice('computer');
-    const again = pickHtml();
-    expect(again.indexOf('LAST TIME')).toBeLessThan(again.indexOf('MOUSE AND KEYBOARD'));
+    const [c2, p2] = halvesOf(pickHtml());
+    expect(c2).toContain('data-last="true"');
+    expect(c2).not.toContain('data-hidden');
+    expect(p2).toContain('data-hidden="true"');
+  });
+
+  it('the arrows light a half; Enter or Space picks the last pick unless a half has the focus', () => {
+    expect(pickKey('ArrowLeft', null, false)).toEqual({ light: 'computer' });
+    expect(pickKey('ArrowUp', 'phone', true)).toEqual({ light: 'computer' });
+    expect(pickKey('ArrowRight', null, false)).toEqual({ light: 'phone' });
+    expect(pickKey('ArrowDown', 'computer', false)).toEqual({ light: 'phone' });
+    expect(pickKey('Enter', 'phone', false)).toEqual({ pick: 'phone' });
+    expect(pickKey(' ', 'computer', false)).toEqual({ pick: 'computer' });
+    // The very first time there's no last pick; a focused half takes its own key.
+    expect(pickKey('Enter', null, false)).toBeNull();
+    expect(pickKey('Enter', 'phone', true)).toBeNull();
+    expect(pickKey('a', 'phone', false)).toBeNull();
+  });
+
+  it('the line runs from [16%] to [84%], and the other half dims to [50%] (balance)', () => {
+    const html = pickHtml();
+    expect(BALANCE.phone.pick).toMatchObject({ lineFrom: 0.16, lineTo: 0.84, dim: 0.5 });
+    expect(html).toContain('--line-start:16%');
+    expect(html).toContain('--line-end:16%');
+    expect(html).toContain('--dim:0.5');
+    expect(pickCss).toMatch(
+      /\.halves\[data-lit\] \.half:not\(\[data-lit\]\) \{\s*opacity: var\(--dim\)/,
+    );
+    expect(pickCss).toMatch(/top: var\(--line-start\);\s*bottom: var\(--line-end\)/);
+  });
+
+  it('held upright, the halves stack with the line across', () => {
+    expect(pickCss).toMatch(/\.screen\[data-upright\] \.halves \{\s*flex-direction: column/);
+    expect(pickCss).toMatch(
+      /\.screen\[data-upright\] \.line \{\s*left: var\(--line-start\);\s*right: var\(--line-end\)/,
+    );
+    expect(DevicePick.toString()).toMatch(/data-upright/);
   });
 
   it('comes first every launch, before Who’s Hiking, unless the URL says the device', () => {

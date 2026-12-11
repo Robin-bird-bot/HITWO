@@ -43,9 +43,18 @@ const SWEPT = Object.keys(SOURCES).filter(
  */
 const WAITING: readonly { file: string; text: string; why: string }[] = [];
 
-/** Lines for both devices: How are you playing? names how each one plays. */
+/**
+ * Lines for both devices: How are you playing? comes before either is
+ * picked, names how each one plays, and says to click or tap
+ * (62-posters-covers-and-colors.md, section 3).
+ */
 const BOTH: readonly { file: string; text: string }[] = [
-  { file: '/src/ui/device/DevicePick.tsx', text: 'MOUSE AND KEYBOARD' },
+  { file: '/src/ui/device/pickHalves.ts', text: 'MOUSE AND KEYBOARD' },
+  { file: '/src/ui/device/pickHalves.ts', text: 'Computer: mouse and keyboard' },
+  {
+    file: '/src/ui/device/pickHalves.ts',
+    text: 'CLICK OR TAP A SIDE · YOU CAN SWITCH ANY TIME IN SETTINGS',
+  },
 ];
 
 /** Constants in word files, and where each is shown switched by device. */
@@ -220,6 +229,10 @@ describe('no computer words in Phone mode (60-phone-controls.md, section 12)', (
 
   it('the lines that wait for their phone words are still where they were', () => {
     for (const w of WAITING) expect(SOURCES[w.file], w.why).toContain(w.text);
+  });
+
+  it('the lines for both devices are still where they were', () => {
+    for (const w of BOTH) expect(SOURCES[w.file], w.text).toContain(w.text);
   });
 
   it('the trail’s modes say Tap ✕, and the bag’s stacks the corner tab (60, sections 10–11)', () => {
