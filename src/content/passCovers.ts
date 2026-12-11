@@ -96,9 +96,9 @@ export const PASS_COVERS: readonly PassCover[] = [
   { id: 'campfire', name: 'Campfire', animated: true },
   { id: 'snowfall', name: 'Snowfall', animated: true },
   { id: 'lavaLamp', name: 'Lava Lamp', animated: true },
-  { id: 'golden', name: 'Golden', animated: true },
-  { id: 'prismatic', name: 'Prismatic', animated: true },
-  { id: 'nightmare', name: 'Nightmare', animated: true },
+  { id: 'golden', name: 'Golden', animated: true, unlock: 'goldenCover' },
+  { id: 'prismatic', name: 'Prismatic', animated: true, unlock: 'prismaticCover' },
+  { id: 'nightmare', name: 'Nightmare', animated: true, unlock: 'nightmareCover' },
 ];
 
 export const PASS_COVER_BY_ID: Readonly<Record<PassCoverId, PassCover>> = Object.fromEntries(
@@ -110,3 +110,7 @@ export const isPassCoverId = (id: string): id is PassCoverId => Object.hasOwn(PA
 
 /** Does this cover move (62, section 4.2)? */
 export const isAnimatedCover = (c: PassCover): c is AnimatedCover => 'animated' in c;
+
+/** The cover a shop unlock opens, if it's one (62, section 4.3). */
+export const coverOfUnlock = (id: string): AnimatedCover | undefined =>
+  PASS_COVERS.find((c): c is AnimatedCover => isAnimatedCover(c) && c.unlock === id);

@@ -2,12 +2,15 @@
  * The nine pass covers that move (62-posters-covers-and-colors.md, section
  * 4; tests in section 7): listed after Sunset with their prices, each drawn
  * as a box of layers and a strip behind the words of the trail pass's top,
- * the menu's pass chip and the shop's previews, still under reduced motion.
+ * the menu's pass chip and the shop's previews, still under reduced motion;
+ * and the three earned first, locked on the shelf with their goal and
+ * progress until earned (their rules: `store/coverUnlocks.test.ts`).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
+import { BIOME_IDS } from '../../content/biomes';
 import {
   isAnimatedCover,
   isPassCoverId,
@@ -15,9 +18,22 @@ import {
   PASS_COVERS,
   type AnimatedCoverId,
 } from '../../content/passCovers';
-import { emptyPassList, makePass, type TrailPass } from '../../store/passes';
+import { emptyPassList, makePass, normalizePass, type TrailPass } from '../../store/passes';
+import { ownLook } from '../../store/shop';
 import { MenuScreen } from '../menu/MenuScreen';
 import menuCss from '../menu/MenuScreen.module.css?raw';
+import { PassCoversCategory } from '../shop/cosmetics/PassCoversCategory';
+import { ShopContext } from '../shop/shopContext';
+import { EQUIP } from '../shop/shopWords';
+import { shopApiFor } from '../shop/test/shopApi';
+import {
+  DONT_COUNT,
+  LOCKED,
+  NEW_TAG,
+  SHOP_UNLOCK_HOW,
+  shopProgress,
+  unlockNotice,
+} from '../shop/unlockWords';
 import passCss from '../who/TrailPass.module.css?raw';
 import { TrailPassCard } from '../who/TrailPassCard';
 import { CoverArt } from './CoverArt';
@@ -187,5 +203,118 @@ describe('62 §4.2 Where: the trail pass and the menu’s pass chip', () => {
     expect(card(wearing(newPass(), 'cover', 'sunset'))).not.toContain('cvArt');
     expect(card(newPass())).not.toContain('cvArt');
     expect(chip(menu(newPass()))).not.toContain('cvArt');
+  });
+});
+
+describe('62 §4.3 Golden, Prismatic and Nightmare: earned, then bought', () => {
+  const shop = (pass: TrailPass) =>
+    renderToStaticMarkup(
+      createElement(
+        ShopContext.Provider,
+        { value: shopApiFor(pass, { buy: noop }) },
+        createElement(PassCoversCategory),
+      ),
+    );
+  const cardOf = (html: string, id: string) => {
+    const at = html.indexOf(`data-look="cover:${id}"`);
+    expect(at).toBeGreaterThan(-1);
+    const next = html.indexOf('data-look="', at + 1);
+    return html.slice(at, next < 0 ? undefined : next);
+  };
+  /** A Past Hike as a stored pass keeps it. */
+  const hike = (seed: number, biome: string, over: { level?: string; summit?: boolean } = {}) => ({
+    seed,
+    ended: NOW,
+    level: over.level ?? 'medium',
+    biomes: [biome],
+    reached: 1,
+    summit: over.summit ?? true,
+    card: { rows: [], overall: 'B', average: 80, partial: false },
+    party: [{ id: 'finn', name: 'Finn', family: 'human', color: '#fff', characterId: 'finn' }],
+    ...(over.level === 'blackDiamond'
+      ? { blackDiamond: { climbed: 24, beaten: 0, crafted: 0, of: 24 }, trail: 2 }
+      : {}),
+  });
+  /**
+   * 7 summits (one on Black Diamond) and 9 biomes: six summits, two hikes
+   * that stopped short, and the Black Diamond summit in the Nightmare Lands.
+   */
+  const partWay = (): TrailPass => {
+    const p = JSON.parse(JSON.stringify(newPass({ caps: { gold: 500, prism: 20 } })));
+    p.record.pastHikes = [
+      ...BIOME_IDS.slice(0, 6).map((b, i) => hike(i + 1, b)),
+      hike(7, BIOME_IDS[6]!, { summit: false }),
+      hike(8, BIOME_IDS[7]!, { summit: false }),
+      hike(9, 'nightmareLands', { level: 'blackDiamond' }),
+    ];
+    return normalizePass(p)!;
+  };
+
+  it('the words: what earns each, its progress, and the notice', () => {
+    expect(SHOP_UNLOCK_HOW.goldenCover).toBe('Reach 10 summits');
+    expect(SHOP_UNLOCK_HOW.prismaticCover).toBe('Visit every biome');
+    expect(SHOP_UNLOCK_HOW.nightmareCover).toBe('Summit Black Diamond 3 times');
+    expect(shopProgress('goldenCover', { n: 7, of: 10 })).toBe('SUMMITS 7 OF 10');
+    expect(shopProgress('prismaticCover', { n: 9, of: 12 })).toBe('BIOMES 9 OF 12');
+    expect(shopProgress('nightmareCover', { n: 1, of: 3 })).toBe('BLACK DIAMOND SUMMITS 1 OF 3');
+    expect(unlockNotice('goldenCover')).toBe(
+      'Unlocked in the shop: the Golden pass cover. You earned it: 10 summits.',
+    );
+    expect(unlockNotice('prismaticCover')).toBe(
+      'Unlocked in the shop: the Prismatic pass cover. You earned it: every biome visited.',
+    );
+    expect(unlockNotice('nightmareCover', 'blackDiamond')).toBe(
+      'Unlocked in the shop: the Nightmare pass cover. You earned it: 3 Black Diamond summits.',
+    );
+    expect(PASS_COVER_BY_ID.golden).toMatchObject({ unlock: 'goldenCover' });
+    expect(PASS_COVER_BY_ID.prismatic).toMatchObject({ unlock: 'prismaticCover' });
+    expect(PASS_COVER_BY_ID.nightmare).toMatchObject({ unlock: 'nightmareCover' });
+    expect(NINE.slice(0, 6).every((id) => !('unlock' in PASS_COVER_BY_ID[id]))).toBe(true);
+  });
+
+  it('locked on the shelf: LOCKED, what earns it and the progress, no price, and the line under them', () => {
+    const p = partWay();
+    expect(p.unlocks).not.toContain('goldenCover');
+    const html = shop(p);
+    const golden = cardOf(html, 'golden');
+    expect(golden).toContain('data-locked="true"');
+    expect(golden).toContain(LOCKED);
+    expect(golden).toContain('Reach 10 summits');
+    expect(golden).toContain('SUMMITS 7 OF 10');
+    expect(golden).not.toContain('>150<');
+    const prismatic = cardOf(html, 'prismatic');
+    expect(prismatic).toContain('Visit every biome');
+    expect(prismatic).toContain('BIOMES 9 OF 12');
+    const nightmare = cardOf(html, 'nightmare');
+    expect(nightmare).toContain('Summit Black Diamond 3 times');
+    expect(nightmare).toContain('BLACK DIAMOND SUMMITS 1 OF 3');
+    expect(html).toContain(DONT_COUNT);
+    // The six to buy aren't locked, and each card shows its pass moving.
+    for (const id of NINE.slice(0, 6)) {
+      expect(cardOf(html, id)).not.toContain(LOCKED);
+      expect(cardOf(html, id)).toContain('>4<');
+    }
+    for (const id of NINE) expect(cardOf(html, id)).toContain(`data-cv="${id}"`);
+  });
+
+  it('earned: its price and NEW until looked at; bought: owned, locked or not', () => {
+    const fresh = shop({ ...partWay(), unlocks: ['goldenCover'], unlocksNew: ['goldenCover'] });
+    const golden = cardOf(fresh, 'golden');
+    expect(golden).not.toContain(LOCKED);
+    expect(golden).toContain('>150<');
+    expect(golden).toContain(`>${NEW_TAG}<`);
+    expect(cardOf(fresh, 'nightmare')).toContain(LOCKED);
+    const seen = shop({ ...partWay(), unlocks: ['goldenCover'], unlocksNew: [] });
+    expect(cardOf(seen, 'golden')).not.toContain(`>${NEW_TAG}<`);
+    const bought = shop(ownLook(partWay(), 'cover:nightmare'));
+    expect(cardOf(bought, 'nightmare')).toContain(EQUIP);
+    expect(cardOf(bought, 'nightmare')).not.toContain(LOCKED);
+    // All earned or bought: no line under them.
+    const all = shop({
+      ...partWay(),
+      unlocks: ['goldenCover', 'prismaticCover', 'nightmareCover'],
+      unlocksNew: [],
+    });
+    expect(all).not.toContain(DONT_COUNT);
   });
 });

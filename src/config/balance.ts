@@ -432,13 +432,18 @@ export const BALANCE = {
    *   and The Blaze from `areaRows[1]`.
    * - **Starters in packs** (14): the ten open from the start come out of
    *   packs as this rarity (always repeats).
+   * - **The covers you earn** (62-posters-covers-and-colors.md, section
+   *   4.3): Golden at `covers.summits` summits, Nightmare at
+   *   `covers.blackDiamondSummits` Black Diamond summits (Prismatic is every
+   *   biome: no number), from Past Hikes that aren't Custom.
    * TODO(wyatt): 20 Tier V wins (Wyatt's); areas from rows [8] and [15];
-   * starters [Common].
+   * starters [Common]; the covers' [10] summits and [3] Black Diamond summits.
    */
   unlocks: {
     tierVWins: { tier: 5, goal: 20 },
     areaRows: [8, 15] as readonly number[],
     starterRarity: 'common' as 'common' | 'rare' | 'epic' | 'legendary',
+    covers: { summits: 10, blackDiamondSummits: 3 },
   },
 
   /**
