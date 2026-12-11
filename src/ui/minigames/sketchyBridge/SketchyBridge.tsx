@@ -7,9 +7,10 @@
  * weakens. The balance bar is on the right.
  *
  * Hold (Space, the mouse button, or a finger anywhere) to raise the zone;
- * let go and it falls.
+ * let go and it falls. On a phone (60-phone-controls.md, section 8.9) a
+ * finger anywhere on the game or the strip's HOLD is the same hold.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useFrameSounds, type FrameSound } from '../sound';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
@@ -39,6 +40,9 @@ import hud from '../hud.module.css';
 import q from '../quick/Quick.module.css';
 import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
+import { usePhoneInput } from '../phone';
+import { useHoldAnywhere, usePhoneHintLine } from '../phone/playTouch';
+import { SKETCHY_BRIDGE_PHONE } from './phoneSketchyBridge';
 import styles from './SketchyBridge.module.css';
 
 const B = BALANCE.minigames.sketchyBridge;
@@ -122,6 +126,13 @@ export function SketchyBridge({ settings, hikers, seed, onDone, still = false }:
     (key) => key === ' ' && hold(false),
   );
   useDemoBot(demo && running, game, sketchyBridgeBot, (on) => setGame((s) => setHolding(s, on)));
+  // Phone mode (section 8.9): a finger anywhere or HOLD; the demo lights HOLD as the bot holds.
+  const phone = usePhoneInput(SKETCHY_BRIDGE_PHONE);
+  const holdAnywhere = useHoldAnywhere(phone, 'hold', running, (on) => hold(on));
+  const botHolding = demo && game.holding;
+  useEffect(() => {
+    phone.mirror('hold', botHolding);
+  }, [phone, botHolding]);
 
   const who = onBridge(game);
   const inside = inZone(game);
@@ -142,6 +153,11 @@ export function SketchyBridge({ settings, hikers, seed, onDone, still = false }:
   const walkerY = deckY(walkX + 5) - 13 + sway;
 
   const barBottom = BAR.top + B.barH;
+  // The hint names no key: the same words on a phone, in the left strip.
+  const hintText = `HOLD TO RAISE THE ZONE. ${
+    who ? `${(byId(who)?.name ?? '').toUpperCase()} WALKS` : 'YOU WALK'
+  } WHILE IN IT. OUTSIDE IT, THE BRIDGE WEAKENS.`;
+  const hint = usePhoneHintLine(phone, hintText, hintText);
   const word = (id: string) => {
     if (id === game.brokeOn) return 'FELL';
     if (broke && game.turns.done[id] === undefined) return 'STAYED BACK';
@@ -154,14 +170,18 @@ export function SketchyBridge({ settings, hikers, seed, onDone, still = false }:
     <PixelScreen measure={!still}>
       <div
         className={`${q.play} ${styles.play}`}
-        onPointerDown={(e) => {
-          if (demo || !running) return;
-          e.preventDefault();
-          hold(true);
-        }}
-        onPointerUp={() => !demo && hold(false)}
-        onPointerCancel={() => !demo && hold(false)}
-        onPointerLeave={() => !demo && hold(false)}
+        {...(phone.on
+          ? holdAnywhere
+          : {
+              onPointerDown: (e: ReactPointerEvent) => {
+                if (demo || !running) return;
+                e.preventDefault();
+                hold(true);
+              },
+              onPointerUp: () => !demo && hold(false),
+              onPointerCancel: () => !demo && hold(false),
+              onPointerLeave: () => !demo && hold(false),
+            })}
         onContextMenu={(e) => e.preventDefault()}
       >
         <img
@@ -307,11 +327,7 @@ export function SketchyBridge({ settings, hikers, seed, onDone, still = false }:
           HOLD
         </span>
 
-        <p className={`${ui.muted} ${q.hint}`}>
-          HOLD TO RAISE THE ZONE.{' '}
-          {who ? `${(byId(who)?.name ?? '').toUpperCase()} WALKS` : 'YOU WALK'} WHILE IN IT. OUTSIDE
-          IT, THE BRIDGE WEAKENS.
-        </p>
+        {hint.inScene && <p className={`${ui.muted} ${q.hint}`}>{hint.text}</p>}
 
         {/* The top HUD. */}
         <div className={`${ui.box} ${hud.name}`}>SKETCHY BRIDGE</div>

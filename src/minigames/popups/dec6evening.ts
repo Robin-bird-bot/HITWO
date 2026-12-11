@@ -135,12 +135,9 @@ export const PILE_JUMP_POPUP: GamePopup = {
       kinds.includes('eight') && line(`Some ${birds} fly figure eights.`, fromTier(4)),
     );
   },
-  controls: [
-    {
-      action: 'STEER',
-      inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, finger('Tap ◀ ▶')],
-    },
-  ],
+  controls: [{ action: 'STEER', inputs: [...key('A', 'D'), OR, ...key('←', '→')] }],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'STEER', inputs: [{ stick: 'LEFT' }] }],
   chips: (s) => {
     const hearts = numOr(s, 'hearts', PJ.hearts) + extraLivesOf(s);
     return ['ONE AT A TIME', `${hearts} HEART${hearts === 1 ? '' : 'S'}`];
@@ -208,7 +205,12 @@ export const LEAF_RAKER_POPUP: GamePopup = {
   },
   controls: [
     { action: 'MOVE', inputs: [...WASD, OR, ...key('←', '↑', '→', '↓')] },
-    { action: 'AIM THE RAKE', inputs: [mouse('Point'), OR, finger('Drag')] },
+    { action: 'AIM THE RAKE', inputs: [mouse('Point')] },
+  ],
+  // Phone mode (60, section 8).
+  phoneControls: [
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
+    { action: 'AIM THE RAKE', inputs: [{ stick: 'RIGHT' }, 'or', { finger: 'Drag' }] },
   ],
   chips: () => ['ALL TOGETHER'],
   // Claude's label.

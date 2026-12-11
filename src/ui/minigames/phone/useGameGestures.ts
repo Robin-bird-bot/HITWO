@@ -107,6 +107,7 @@ export function useGameGestures(
       const p = at(e.clientX, e.clientY);
       latest.current.onDown?.(p);
       // A hold, once it's been pressed long enough without moving.
+      // real time: a finger's timing, whatever the game's speed.
       f.timer = setTimeout(() => {
         f.timer = null;
         if (fingers.current.get(e.pointerId) !== f) return;
@@ -140,6 +141,7 @@ export function useGameGestures(
   };
 }
 
+// real time: when a finger moved (taps, swipes and holds are in real time).
 const sampleOf = (e: { clientX: number; clientY: number }): Sample => ({
   x: e.clientX,
   y: e.clientY,

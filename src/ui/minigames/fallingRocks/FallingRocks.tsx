@@ -6,7 +6,8 @@
  * lands. Boulders rumble at an edge ("<<<"), then roll the whole trail.
  *
  * Hold → or D (or the right half of the screen) to walk; ← or A (or the
- * left half) to back up; let go to stop.
+ * left half) to back up; let go to stop. On a phone (60-phone-controls.md,
+ * section 8) the WALK stick holds → and ←.
  */
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useFrameSounds, type FrameSound } from '../sound';
@@ -40,7 +41,14 @@ import hud from '../hud.module.css';
 import q from '../quick/Quick.module.css';
 import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
+import { usePhoneInput } from '../phone';
+import { usePhoneHintLine } from '../phone/playTouch';
+import { FALLING_ROCKS_PHONE } from './phoneFallingRocks';
 import styles from './FallingRocks.module.css';
+
+/** The hint (it names no key: the same on a phone, in the left strip). */
+const HINT =
+  'WALK OR STOP UNDER THE SHADOWS. OVERHANGS ARE SAFE FROM EVERYTHING, EVEN THE BOULDERS.';
 
 const F = BALANCE.minigames.fallingRocks;
 const art = (f: string) => asset(`minigames/falling-rocks/${f}`);
@@ -112,7 +120,14 @@ export function FallingRocks({ settings, hikers, seed, onDone, still = false }: 
       if (key === 'ArrowRight' || key === 'd' || key === 'ArrowLeft' || key === 'a') walk(0);
     },
   );
-  useDemoBot(demo && running, game, fallingRocksBot, (d) => setGame((s) => setDir(s, d)));
+  // Phone mode: the WALK stick's keys; the demo moves its knob as the bot walks.
+  const who = walker(game);
+  const phone = usePhoneInput(FALLING_ROCKS_PHONE, who ? { active: byId(who) } : {});
+  useDemoBot(demo && running, game, fallingRocksBot, (d) => {
+    phone.mirror('walk', { x: d, y: 0 });
+    setGame((s) => setDir(s, d));
+  });
+  const hint = usePhoneHintLine(phone, HINT, HINT);
   const onDown = (e: ReactPointerEvent) => {
     if (!running || demo) return;
     e.preventDefault();
@@ -120,7 +135,6 @@ export function FallingRocks({ settings, hikers, seed, onDone, still = false }: 
     walk(p.x >= 160 ? 1 : -1);
   };
 
-  const who = walker(game);
   const color = who ? (byId(who)?.color ?? '#d3dfaf') : '#d3dfaf';
   const hx = TRAIL_X + game.x;
   const blinking = game.time < game.safeUntil && Math.floor(game.time * 10) % 2 === 0;
@@ -186,10 +200,14 @@ export function FallingRocks({ settings, hikers, seed, onDone, still = false }: 
     <PixelScreen ref={sceneRef} measure={!still}>
       <div
         className={q.play}
-        onPointerDown={onDown}
-        onPointerUp={() => !demo && walk(0)}
-        onPointerCancel={() => !demo && walk(0)}
-        onPointerLeave={() => !demo && walk(0)}
+        {...(phone.on
+          ? {}
+          : {
+              onPointerDown: onDown,
+              onPointerUp: () => !demo && walk(0),
+              onPointerCancel: () => !demo && walk(0),
+              onPointerLeave: () => !demo && walk(0),
+            })}
         onContextMenu={(e) => e.preventDefault()}
       >
         <img
@@ -252,9 +270,7 @@ export function FallingRocks({ settings, hikers, seed, onDone, still = false }: 
           </span>
         )}
 
-        <p className={`${ui.muted} ${q.hint}`}>
-          WALK OR STOP UNDER THE SHADOWS. OVERHANGS ARE SAFE FROM EVERYTHING, EVEN THE BOULDERS.
-        </p>
+        {hint.inScene && <p className={`${ui.muted} ${q.hint}`}>{hint.text}</p>}
 
         {/* The top HUD. */}
         <div className={`${ui.box} ${hud.name}`}>FALLING ROCKS</div>

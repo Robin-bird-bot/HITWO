@@ -7,7 +7,9 @@
  * grab, and trains warned by a flashing headlight and a "!" at the edge they
  * come from. With fog (Tiers IV and V), the far side is hidden: the warnings
  * show through, dimmed, and trains only appear as they come out of it. On a
- * phone, the Pad runs and hops (a tap or a swipe still hops too).
+ * phone (60-phone-controls.md, section 8): the RUN stick runs, and pushed up
+ * or down it hops a track, once per push; a swipe up or down hops too
+ * (phoneLanes.ts).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { asset } from '../../../config/assets';
@@ -42,17 +44,13 @@ import { trainBot } from '../../../minigames/train/bot';
 import { useDemoBot, useDemoMode } from '../demo';
 import { stripIds } from '../quick/strip';
 import { useKeys } from '../quick/useQuick';
-import { isPhone } from '../../app/device';
-import { Pad } from '../shell/Pad';
-import { frameSec, useGameSpeedRef } from '../gameClock';
+import { usePhoneInput } from '../phone';
+import { usePhoneHintLine, usePlayerTouch } from '../phone/playTouch';
+import { stickHop, TRAIN_PHONE } from './phoneLanes';
+import { frameSec, useCountingIn, useGameSpeedRef } from '../gameClock';
 
 const T = BALANCE.minigames.train;
 const FIXED = 1 / 120;
-/**
- * The phone Pad's top (scene units): just under the bottom track's trains at
- * five tracks (they end at 190), where the keys' hint was.
- */
-const PAD_Y = 190;
 const art = (f: string) => asset(`minigames/train/${f}`);
 const num = (v: unknown): 'auto' | number => (typeof v === 'number' ? v : 'auto');
 
@@ -167,7 +165,15 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
 
   const running = !still && !game.over;
   const demo = useDemoMode();
-  const [phone] = useState(isPhone);
+  // Phone mode (60, section 8): the RUN stick (its keys run), its push up or down hops.
+  const phone = usePhoneInput(TRAIN_PHONE, { active: byId(game.active) });
+  const phoneRef = useRef(phone);
+  useEffect(() => {
+    phoneRef.current = phone;
+  });
+  const hopArmed = useRef(true);
+  const botStick = useRef({ x: 0, y: 0 });
+  const counting = useCountingIn();
   // The game's clock: Slower Minigames slows it (56, section 9.7).
   const speed = useGameSpeedRef();
   useEffect(() => {
@@ -179,6 +185,16 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
       last = now;
       const steps = Math.floor(spare / FIXED);
       spare -= steps * FIXED;
+      // The RUN stick pushed up or down hops a track, once per push.
+      const ph = phoneRef.current;
+      if (ph.on && !demo && !counting) {
+        const pushed = stickHop(hopArmed.current, ph.stick('run').y);
+        hopArmed.current = pushed.armed;
+        if (pushed.hop) {
+          const dir = pushed.hop;
+          setGame((s) => hop(s, dir));
+        }
+      }
       if (steps > 0) {
         setGame((s) => {
           let out = s;
@@ -189,7 +205,7 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
       frame = requestAnimationFrame(loop);
     });
     return () => cancelAnimationFrame(frame);
-  }, [running, speed]);
+  }, [running, speed, demo, counting]);
 
   const hitAt = game.lastHit?.at;
   useEffect(() => {
@@ -231,8 +247,15 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
     anchor: () => ({ x: 160, y: trackY(at) }),
     onDir: (d) => setGame((s) => hop(s, d === 'up' ? -1 : 1)),
   });
+  // On a phone a swipe up or down hops too (a tap does nothing there).
+  const touch = usePlayerTouch(sceneRef, phone, running, {
+    onSwipe: (way) => {
+      if (way === 'up' || way === 'down') setGame((s) => hop(s, way === 'up' ? -1 : 1));
+    },
+  });
+  const hint = usePhoneHintLine(phone, WORDS.hint, TRAIN_PHONE.hint!);
 
-  // Running: A D or the arrows held (or the Pad's ◀ ▶), the last one pressed winning.
+  // Running: A D or the arrows held (or the RUN stick's), the last one pressed winning.
   const held = useRef<(-1 | 1)[]>([]);
   const steer = () => setGame((s) => run(s, held.current.at(-1) ?? 0));
   const hold = (dir: -1 | 1, on: boolean) => {
@@ -296,15 +319,19 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
   const grab = game.lastGrab && game.time - game.lastGrab.at < 0.5 ? game.lastGrab : null;
 
   // The pop-up's demo: the bot runs and hops through the same handlers.
-  useDemoBot(demo && running, game, trainBot, (a) =>
-    setGame((s) => ('hop' in a ? hop(s, a.hop) : run(s, a.run))),
-  );
+  useDemoBot(demo && running, game, trainBot, (a) => {
+    // On a phone, the demo moves the RUN stick's knob as the bot runs and hops.
+    botStick.current = 'hop' in a ? { ...botStick.current, y: a.hop } : { x: a.run, y: 0 };
+    phone.mirror('run', botStick.current);
+    setGame((s) => ('hop' in a ? hop(s, a.hop) : run(s, a.run)));
+  });
   return (
     <PixelScreen ref={sceneRef} measure={!still}>
       <div
         className={styles.play}
-        onPointerDown={input.onPointerDown}
-        onPointerUp={input.onPointerUp}
+        {...(phone.on
+          ? touch
+          : { onPointerDown: input.onPointerDown, onPointerUp: input.onPointerUp })}
         onContextMenu={(e) => e.preventDefault()}
       >
         {/* The tracks. */}
@@ -408,10 +435,12 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
           );
         })}
 
-        <p className={`${ui.muted} ${styles.hint}`} hidden={phone || undefined}>
-          {WORDS.hint}
-          {game.fog ? ' · FOG: TRAINS APPEAR LATE' : ''}
-        </p>
+        {hint.inScene && (
+          <p className={`${ui.muted} ${styles.hint}`}>
+            {hint.text}
+            {game.fog ? ' · FOG: TRAINS APPEAR LATE' : ''}
+          </p>
+        )}
 
         {/* The top HUD: the active hiker's grabs, and the clock under it. */}
         <div className={`${ui.box} ${hud.name}`}>TRAIN!</div>
@@ -459,29 +488,6 @@ export function Train({ settings, hikers, seed, onDone, still = false }: PuzzleR
             })}
           </span>
         </div>
-
-        {/* On a phone, the Pad: ◀ ▶ run, ▲ ▼ hop. It sits below the tracks (over the
-            keys' hint), so it never hides the bottom track's trains or warnings. */}
-        {phone && running && !demo && (
-          <>
-            <Pad
-              label="◀"
-              x={8}
-              y={PAD_Y}
-              onDown={() => hold(-1, true)}
-              onUp={() => hold(-1, false)}
-            />
-            <Pad
-              label="▶"
-              x={46}
-              y={PAD_Y}
-              onDown={() => hold(1, true)}
-              onUp={() => hold(1, false)}
-            />
-            <Pad label="▲" x={240} y={PAD_Y} onDown={() => setGame((s) => hop(s, -1))} />
-            <Pad label="▼" x={278} y={PAD_Y} onDown={() => setGame((s) => hop(s, 1))} />
-          </>
-        )}
       </div>
     </PixelScreen>
   );

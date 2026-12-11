@@ -25,7 +25,6 @@ import {
   bandages,
   countBar,
   FAIL_ENERGY,
-  finger,
   fromTier,
   key,
   levelBar,
@@ -389,12 +388,9 @@ export const CAMP_CLEANUP_POPUP: GamePopup = {
       line('You can’t turn straight back, but quick turns queue up.'),
       campObstacles(s) && line('Rocks, stumps, logs and tents are in the way.', fromTier(2)),
     ),
-  controls: [
-    {
-      action: 'STEER',
-      inputs: [...WASD, OR, ...ARROWS, OR, finger('Swipe'), OR, mouse('Click a side')],
-    },
-  ],
+  controls: [{ action: 'STEER', inputs: [...WASD, OR, ...ARROWS, OR, mouse('Click a side')] }],
+  // Phone mode (60, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'STEER', inputs: [{ gesture: 'Swipe' }] }],
   chips: (s) => [
     seconds(numOr(s, 'time', CC.tiers[tierIn(s)].timeSec) + prepNumber(s, P_('extraSec'))),
     'ALL TOGETHER',
@@ -468,8 +464,10 @@ export const CROSSING_POPUP: GamePopup = {
         tierIn(s) >= CR.critter.stopFrom &&
         line('Some critters stop, then go on.', fromTier(CR.critter.stopFrom as Tier)),
     ),
-  controls: [
-    { action: 'HOP', inputs: [...WASD, OR, ...ARROWS, OR, finger('Swipe'), OR, mouse('Click')] },
+  controls: [{ action: 'HOP', inputs: [...WASD, OR, ...ARROWS, OR, mouse('Click')] }],
+  phoneControls: [
+    { action: 'HOP', inputs: [{ swipe: 'that way' }] },
+    { action: 'HOP FORWARD', inputs: [{ gesture: 'Tap' }] },
   ],
   chips: (s) => ['ONE AT A TIME', crossingVersion(s).name.toUpperCase()],
   ifFail: FAIL_ENERGY,
@@ -523,11 +521,12 @@ export const TRAIN_POPUP: GamePopup = {
     ),
   // RUN: A D or ← → · HOP TRACKS: W S or ↑ ↓ · on a phone: the Pad (53-game-text.md).
   controls: [
-    { action: 'RUN', inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, finger('The Pad')] },
-    {
-      action: 'HOP TRACKS',
-      inputs: [...key('W', 'S'), OR, ...key('↑', '↓'), OR, finger('The Pad')],
-    },
+    { action: 'RUN', inputs: [...key('A', 'D'), OR, ...key('←', '→')] },
+    { action: 'HOP TRACKS', inputs: [...key('W', 'S'), OR, ...key('↑', '↓')] },
+  ],
+  phoneControls: [
+    { action: 'RUN', inputs: [{ stick: 'LEFT' }] },
+    { action: 'HOP TRACKS', inputs: [{ finger: 'Push up or down' }, 'or', { gesture: 'Swipe' }] },
   ],
   chips: (s) => [
     seconds(numOr(s, 'time', TR.tiers[tierIn(s)].sec)),
@@ -635,7 +634,19 @@ export const RAFTING_POPUP: GamePopup = {
   controls: [
     {
       action: 'PADDLE',
-      inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, finger('Tap a side of the screen')],
+      inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, mouse('Click a side of the screen')],
+    },
+  ],
+  phoneControls: [
+    {
+      action: 'PADDLE',
+      inputs: [
+        { button: '◀ PADDLE' },
+        'or',
+        { button: 'PADDLE ▶' },
+        'or',
+        { gesture: 'Tap a side' },
+      ],
     },
   ],
   chips: () => ['WHOLE PARTY'],
@@ -690,11 +701,9 @@ export const TRAILS_POPUP: GamePopup = {
         ),
     ),
   controls: [
-    {
-      action: 'STEER',
-      inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, mouse('Point'), OR, finger('Drag')],
-    },
+    { action: 'STEER', inputs: [...key('A', 'D'), OR, ...key('←', '→'), OR, mouse('Point')] },
   ],
+  phoneControls: [{ action: 'STEER', inputs: [{ stick: 'LEFT' }] }],
   chips: (s) => ['TAKE TURNS', trailType(s).name.toUpperCase()],
   ifFail: FAIL_ENERGY,
   bars(s) {
@@ -759,12 +768,14 @@ export const ROCK_CLIMB_POPUP: GamePopup = {
     );
   },
   controls: [
-    { action: 'AIM', inputs: [mouse('Point'), OR, finger('Drag')] },
-    {
-      action: 'JUMP',
-      inputs: [mouse('Hold, let go'), OR, finger('Hold, let go'), OR, ...key('SPACE')],
-    },
-    { action: 'GRAB', inputs: [mouse('Click a hold'), OR, finger('Tap'), OR, ...key('SPACE')] },
+    { action: 'AIM', inputs: [mouse('Point')] },
+    { action: 'JUMP', inputs: [mouse('Hold, let go'), OR, ...key('SPACE')] },
+    { action: 'GRAB', inputs: [mouse('Click a hold'), OR, ...key('SPACE')] },
+  ],
+  phoneControls: [
+    { action: 'STOP THE ARROW', inputs: [{ gesture: 'Hold' }] },
+    { action: 'JUMP', inputs: [{ gesture: 'Let go' }] },
+    { action: 'GRAB', inputs: [{ gesture: 'Tap a hold' }] },
   ],
   chips: () => ['TAKE TURNS'],
   ifFail: [
@@ -846,11 +857,9 @@ export const SKETCHY_BRIDGE_POPUP: GamePopup = {
         line('Your hiker sometimes darts.', fromTier(SB.dartFrom as Tier)),
       SB.tiers[tierIn(s)].gusts && line('Wind gusts push your hiker.', fromTier(4)),
     ),
-  controls: [
-    {
-      action: 'HOLD',
-      inputs: [...key('SPACE'), OR, mouse('The button'), OR, finger('Anywhere')],
-    },
+  controls: [{ action: 'HOLD', inputs: [...key('SPACE'), OR, mouse('The button')] }],
+  phoneControls: [
+    { action: 'HOLD', inputs: [{ gesture: 'Hold anywhere' }, 'or', { button: 'HOLD' }] },
   ],
   chips: () => ['ONE AT A TIME'],
   ifFail: [
@@ -945,9 +954,10 @@ export const FALLING_ROCKS_POPUP: GamePopup = {
         ),
     ),
   controls: [
-    { action: 'WALK', inputs: [...key('→'), OR, ...key('D'), OR, finger('Right half')] },
-    { action: 'BACK UP', inputs: [...key('←'), OR, ...key('A'), OR, finger('Left half')] },
+    { action: 'WALK', inputs: [...key('→'), OR, ...key('D')] },
+    { action: 'BACK UP', inputs: [...key('←'), OR, ...key('A')] },
   ],
+  phoneControls: [{ action: 'WALK, BACK UP', inputs: [{ stick: 'LEFT' }] }],
   chips: () => ['ONE AT A TIME'],
   ifFail: [{ who: 'each', label: 'Each hiker out of lives:', value: 'hurt' }],
   bars(s) {

@@ -3334,6 +3334,22 @@ export const BALANCE = {
       /** DRAG: at most this many seconds of movement wait to catch up with a quick finger. TODO(wyatt): 0.25, Claude's guess. */
       dragCatchUpSec: 0.25,
     },
+    /** The Move games on a phone (§8, "Move"; §8.7, §8.9). */
+    move: {
+      /** Train!: the RUN stick pushed up or down past this hops a track, once per push (§8). TODO(wyatt): [0.6], Wyatt's. */
+      train: {
+        hopPush: 0.6,
+        /** It can hop again once the stick comes back under this. TODO(wyatt): [0.3], Claude's call. */
+        rearm: 0.3,
+      },
+      /** Hailstorm: after a tap's throw, the aim line flashes this long (s, §8.7). TODO(wyatt): [0.2], Claude's call. */
+      hailstorm: { flashSec: 0.2 },
+      /**
+       * Leaf Raker: the RAKE stick aims the rake as a pointer this far from the
+       * screen's middle (scene units; past the aim's dead middle). TODO(wyatt): [60], Claude's call.
+       */
+      leafRaker: { rakeFar: 60 },
+    },
   },
   /**
    * Morale types (09-hikers.md; Phase 10.7): checked at the end of every

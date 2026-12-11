@@ -13,7 +13,7 @@
  * narrow gap takes quick strokes back and forth. Each stroke dips the paddle
  * on the side it pushes from, with a small splash.
  */
-import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { asset } from '../../../config/assets';
 import { BALANCE } from '../../../config/balance';
 import { hikerColor } from '../../../content/characters';
@@ -45,6 +45,9 @@ import { useFrameSounds, type FrameSound } from '../sound';
 import styles from './Lanes.module.css';
 import { drawRiver, H, Pixels, W } from './raftingArt';
 import { useMinigameColors } from '../useMinigameColor';
+import { usePhoneInput } from '../phone';
+import { usePhoneHintLine } from '../phone/playTouch';
+import { RAFTING_PHONE } from './phoneLanes';
 
 const R = BALANCE.minigames.rafting;
 const art = (f: string) => asset(`minigames/rafting/${f}`);
@@ -118,6 +121,20 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
 
   // The pop-up's demo: the bot paddles, a stroke at a time.
   useDemoBot(demo && running, game, raftingBot, paddle);
+
+  // Phone mode (60, section 8): ◀ PADDLE and PADDLE ▶ in the strips hold the
+  // arrow keys (a stroke a press); a tap on a side still paddles. In the demo
+  // the bot's stroke lights its paddle for a moment.
+  const phone = usePhoneInput(RAFTING_PHONE);
+  const hint = usePhoneHintLine(phone, WORDS.hint, RAFTING_PHONE.hint!);
+  const botLit =
+    demo && game.lastStroke && game.time - game.lastStroke.at < R.stroke.dipSec
+      ? game.lastStroke.dir
+      : 0;
+  useEffect(() => {
+    phone.mirror('left', botLit === -1);
+    phone.mirror('right', botLit === 1);
+  }, [phone, botLit]);
 
   // The river, drawn each frame.
   const colors = livesLeft(game).map((id) => colorNow[id] ?? hikerColor(byId(id)));
@@ -207,7 +224,7 @@ export function Rafting({ settings, hikers, seed, onDone, still = false }: Puzzl
             SPEED ×{speedUp(game).toFixed(2)}
             {speedUp(game) > 1 ? ' · RAPIDS: FASTER FOR THE REST' : ''}
           </span>
-          <p className={styles.panelHint}>{WORDS.hint}</p>
+          {hint.inScene && <p className={styles.panelHint}>{hint.text}</p>}
         </div>
       </div>
     </PixelScreen>

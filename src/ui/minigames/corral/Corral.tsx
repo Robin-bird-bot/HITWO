@@ -1,7 +1,8 @@
 /**
  * Corral on the GPS (48-hikers-games-and-gallery.md, section 9.8): a meadow
  * from above. Roped-off ground turns to pasture; the rope being laid is a
- * dark line; the elk bounds about the open meadow. A d-pad on a phone.
+ * dark line; the elk bounds about the open meadow. On a phone
+ * (60-phone-controls.md, section 8), the WALK stick, four ways.
  *
  * The look (50-gallery-mode-fixes-and-new-looks.md, section 10): a fenced
  * meadow in the pines, trampled grass for the roped-off ground, the rope
@@ -25,9 +26,10 @@ import {
 } from '../../../minigames/corral/logic';
 import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
-import { isPhone } from '../../app/device';
+import { usePhoneInput } from '../phone';
+import { DIR_VECTOR } from '../berryPatch/phoneBerryPatch';
+import { CORRAL_PHONE } from './phoneCorral';
 import { useDemoBot, useDemoMode } from '../demo';
-import ui from '../gpsUi.module.css';
 import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
@@ -66,7 +68,6 @@ const KEY_DIR: Readonly<Record<string, Dir>> = {
 
 export function Corral({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [phone] = useState(isPhone);
   const [game, setGame] = useState(() =>
     newCorral(
       { tier },
@@ -94,7 +95,12 @@ export function Corral({ settings, hikers, seed, onDone, still = false }: Puzzle
       if (KEY_DIR[k] !== undefined) setGame((s) => (s.held === KEY_DIR[k] ? hold(s, null) : s));
     },
   );
-  useDemoBot(demo && running, game, corralBot, (d) => setGame((s) => hold(s, d)));
+  // Phone mode: the WALK stick holds the arrows; the demo moves its knob as the bot walks.
+  const phone = usePhoneInput(CORRAL_PHONE, who ? { active: byId(who) } : {});
+  useDemoBot(demo && running, game, corralBot, (d) => {
+    phone.mirror('walk', d === null ? { x: 0, y: 0 } : DIR_VECTOR[d]!);
+    setGame((s) => hold(s, d));
+  });
 
   const caught = game.caught.length;
   useEffect(() => {
@@ -105,22 +111,6 @@ export function Corral({ settings, hikers, seed, onDone, still = false }: Puzzle
     if (claimed > 0) mgSfx('rope.join');
   }, [claimed]);
 
-  const pad = (label: string, d: Dir, x: number, y: number) => (
-    <button
-      type="button"
-      className={ui.button}
-      disabled={demo || !running}
-      onPointerDown={(e) => {
-        e.stopPropagation();
-        setGame((s) => hold(s, d));
-      }}
-      onPointerUp={() => setGame((s) => hold(s, null))}
-      onPointerLeave={() => setGame((s) => (s.held === d ? hold(s, null) : s))}
-      style={{ position: 'absolute', left: x, top: y, width: 18, height: 16, fontSize: 7 }}
-    >
-      {label}
-    </button>
-  );
   const name = who ? byId(who).name.toUpperCase() : '';
   const snapped = game.time - game.snapAt < 1.2;
   const pct = Math.round(share(game) * 100);
@@ -148,7 +138,11 @@ export function Corral({ settings, hikers, seed, onDone, still = false }: Puzzle
         label: `ROPED OFF ${pct}% / ${Math.round(CR.tiers[tier].need * 100)}%`,
         value: Math.min(1, share(game) / CR.tiers[tier].need),
       }}
-      hint="WALK THE FENCE, STEP OFF TO LAY ROPE, AND MEET THE FENCE AGAIN. KEEP IT FROM THE ELK."
+      hint={
+        phone.on
+          ? CORRAL_PHONE.hint
+          : 'WALK THE FENCE, STEP OFF TO LAY ROPE, AND MEET THE FENCE AGAIN. KEEP IT FROM THE ELK.'
+      }
       banner={
         snapped && !game.over
           ? 'THE ROPE SNAPPED!'
@@ -159,16 +153,6 @@ export function Corral({ settings, hikers, seed, onDone, still = false }: Puzzle
       hikers={hikers}
       word={(id) => turnWord(game.turns, id)}
       active={game.over ? undefined : who}
-      overlay={
-        phone && running ? (
-          <>
-            {pad('↑', 0, 284, 150)}
-            {pad('←', 3, 264, 168)}
-            {pad('→', 1, 304, 168)}
-            {pad('↓', 2, 284, 186)}
-          </>
-        ) : null
-      }
     >
       <Scene>
         <defs>

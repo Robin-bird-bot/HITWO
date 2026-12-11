@@ -14,9 +14,13 @@
  * last hold: the last jump has to carry the hand over it.
  *
  * Hold (click, tap or Space) to stop the arrow, let go to jump; during the
- * jump, tap a hold in the active hand's color.
+ * jump, tap a hold in the active hand's color. On a phone
+ * (60-phone-controls.md, section 8.9) holding anywhere on the game or the
+ * strip's HOLD is the same hold; HOLD during the jump grabs the closest
+ * hold, as Space does.
  */
 import {
+  useEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -59,6 +63,9 @@ import q from '../quick/Quick.module.css';
 import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import styles from './RockClimb.module.css';
+import { usePhoneInput } from '../phone';
+import { useHoldAnywhere, usePhoneHintLine } from '../phone/playTouch';
+import { ROCK_CLIMB_PHONE } from './phoneTrailsClimb';
 
 const R = BALANCE.minigames.rockClimb;
 const L = R.look;
@@ -195,17 +202,20 @@ export function RockClimb({ settings, hikers, seed, onDone, still = false }: Puz
     if (out === game) return;
     setGame(out);
   };
-  const onDown = (e: ReactPointerEvent) => {
-    if (!running || demo) return;
-    e.preventDefault();
-    if (game.phase !== 'jump') return press();
-    // A tap during the jump: the hold under it (within [16] units), else the closest the jump passes.
+  /** A tap during the jump: the hold under it (within [16] units), else the closest the jump passes. */
+  const tapGrab = (e: ReactPointerEvent) => {
     const p = toScene(sceneRef.current, e.clientX, e.clientY);
     const target = game.holds
       .map((h) => ({ h, d: Math.hypot(h.x - p.x, screenY(h.h) - p.y) }))
       .filter((x) => x.d <= R.tapTolerance)
       .sort((a, b) => a.d - b.d)[0];
     queue(target ? grab(game, target.h.id) : grabClosest(game));
+  };
+  const onDown = (e: ReactPointerEvent) => {
+    if (!running || demo) return;
+    e.preventDefault();
+    if (game.phase !== 'jump') return press();
+    tapGrab(e);
   };
   useKeys(
     running,
@@ -223,6 +233,27 @@ export function RockClimb({ settings, hikers, seed, onDone, still = false }: Puz
     else if (a.kind === 'release') release();
     else queue(grab(game, a.hold));
   });
+
+  // Phone mode (section 8.9): a finger anywhere on the game or the strip's HOLD is one hold.
+  const phone = usePhoneInput(ROCK_CLIMB_PHONE);
+  const holdAnywhere = useHoldAnywhere(
+    phone,
+    'hold',
+    running,
+    (held, from) => {
+      if (!held) return setGame((s) => (s.phase === 'power' ? letGo(s) : s));
+      // HOLD during the jump grabs the closest hold (a finger's tap picks its own).
+      setGame((s) =>
+        s.phase === 'aim' ? hold(s) : s.phase === 'jump' && from === 'button' ? grabClosest(s) : s,
+      );
+    },
+    (e) => game.phase === 'jump' && tapGrab(e),
+  );
+  // The demo lights HOLD while the bot holds.
+  const botHolding = demo && game.phase === 'power';
+  useEffect(() => {
+    phone.mirror('hold', botHolding);
+  }, [phone, botHolding]);
 
   const active = activeColor(game);
   const activeC = colorOf(active);
@@ -359,6 +390,15 @@ export function RockClimb({ settings, hikers, seed, onDone, still = false }: Puz
             }
       : null;
 
+  // The hint names no key: the same words on a phone, in the left strip.
+  const hintText =
+    onLastMove(game) && game.phase !== 'top' && aiming
+      ? 'LAST JUMP: FLY UP PAST THE TOP LINE'
+      : leaping && !onLastMove(game)
+        ? `GRAB A HOLD IN ${active ? nameOf(active) : ''}’S COLOR`
+        : 'HOLD TO STOP THE ARROW, LET GO AT THE RIGHT POWER';
+  const hint = usePhoneHintLine(phone, hintText, hintText);
+
   const topY = screenY(game.topH);
   const lastMove = onLastMove(game) && game.phase !== 'top';
   const handOwner = falling && fall ? fall.by : active;
@@ -371,9 +411,13 @@ export function RockClimb({ settings, hikers, seed, onDone, still = false }: Puz
     <PixelScreen ref={sceneRef} measure={!still}>
       <div
         className={`${q.play} ${styles.play}`}
-        onPointerDown={onDown}
-        onPointerUp={() => !demo && release()}
-        onPointerCancel={() => !demo && release()}
+        {...(phone.on
+          ? holdAnywhere
+          : {
+              onPointerDown: onDown,
+              onPointerUp: () => !demo && release(),
+              onPointerCancel: () => !demo && release(),
+            })}
         onContextMenu={(e) => e.preventDefault()}
       >
         {/* The wall, scrolling down as the climber goes up. */}
@@ -595,13 +639,7 @@ export function RockClimb({ settings, hikers, seed, onDone, still = false }: Puz
         </span>
         <span className={`${ui.text} ${styles.meterLabel}`}>POWER</span>
 
-        <p className={`${ui.muted} ${q.hint}`}>
-          {lastMove && aiming
-            ? 'LAST JUMP: FLY UP PAST THE TOP LINE'
-            : leaping && !onLastMove(game)
-              ? `GRAB A HOLD IN ${active ? nameOf(active) : ''}’S COLOR`
-              : 'HOLD TO STOP THE ARROW, LET GO AT THE RIGHT POWER'}
-        </p>
+        {hint.inScene && <p className={`${ui.muted} ${q.hint}`}>{hint.text}</p>}
 
         {/* The top HUD. */}
         <div className={`${ui.box} ${hud.name}`}>ROCK CLIMB</div>

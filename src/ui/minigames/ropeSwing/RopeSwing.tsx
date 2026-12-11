@@ -10,14 +10,15 @@
  *
  * The longer course (52-gallery-dodge-biome-games-and-muffin.md, section 5):
  * the camera follows the hiker across it, a strip under the HUD shows the
- * ropes and the hiker's spot, and holding (Space, a click, or the button on a
- * phone) powers up a jump on the bar beside the hiker; letting go jumps.
+ * ropes and the hiker's spot, and holding (Space, a click, or on a phone a
+ * finger anywhere or the strip's HOLD: 60-phone-controls.md, section 8.9)
+ * powers up a jump on the bar beside the hiker; letting go jumps.
  *
  * Grab anywhere, red tops (57-minigame-changes.md, section 3): a grab above
  * the knot slides down to it with a zip; from Tier III the ropes' tops are
  * red, and grabbing there jerks the rope and drops the hiker (SLIPPED!).
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { BALANCE } from '../../../config/balance';
 import { g, RED } from '../../../minigames/greens';
 import { current, playing, turnWord } from '../../../minigames/quick/turns';
@@ -42,9 +43,10 @@ import { tierOf, type PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { useReducedMotion } from '../../app/useReducedMotion';
-import { isPhone } from '../../app/device';
+import { usePhoneInput } from '../phone';
+import { useHoldAnywhere } from '../phone/playTouch';
+import { ROPE_SWING_PHONE } from './phoneRopeSwing';
 import { GameShell, Scene } from '../shell/GameShell';
-import { Pad } from '../shell/Pad';
 import { PixelLayer } from '../shell/PixelLayer';
 import { PixelHiker, PixelSprite } from '../shell/PixelSprite';
 import { chunkyByFeet, chunkyByHand, pxPath, type Px } from '../shell/pixelPlacement';
@@ -112,7 +114,6 @@ function PowerBar({ x, y, value }: { x: number; y: number; value: number }) {
 
 export function RopeSwing({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
-  const [phone] = useState(isPhone);
   const [game, setGame] = useState(() =>
     newRopeSwing(
       { tier, ...(typeof settings.ropes === 'number' ? { ropes: settings.ropes } : {}) },
@@ -160,6 +161,9 @@ export function RopeSwing({ settings, hikers, seed, onDone, still = false }: Puz
     },
   );
   useDemoBot(demo && running, game, (s, mem, rng) => ropeSwingBot(s, mem, rng), act);
+  // Phone mode (section 8.9): a finger anywhere or HOLD is the same hold.
+  const phone = usePhoneInput(ROPE_SWING_PHONE);
+  const holdAnywhere = useHoldAnywhere(phone, 'hold', running, (on) => (on ? down() : up()));
 
   const reduced = useReducedMotion();
   const land = Math.round(landX(game));
@@ -213,6 +217,11 @@ export function RopeSwing({ settings, hikers, seed, onDone, still = false }: Puz
       }));
   const swinging = who !== undefined && playing(game.turns);
   const charging = swinging && game.chargeAt !== null;
+  // The demo lights HOLD while the bot powers up.
+  const botHolding = demo && charging;
+  useEffect(() => {
+    phone.mirror('hold', botHolding);
+  }, [phone, botHolding]);
 
   return (
     <GameShell
@@ -226,25 +235,26 @@ export function RopeSwing({ settings, hikers, seed, onDone, still = false }: Puz
           Object.values(game.outcomes).filter((o) => o === 'across').length /
           Math.max(1, order.length),
       }}
-      hint="HOLD SPACE TO POWER UP · LET GO TO JUMP"
+      hint={phone.on ? ROPE_SWING_PHONE.hint : 'HOLD SPACE TO POWER UP · LET GO TO JUMP'}
       banner={!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null}
       hikers={hikers}
       word={(id) => turnWord(game.turns, id)}
       active={game.over ? undefined : who}
-      onPointerDown={(e) => {
-        if (!running || demo) return;
-        e.preventDefault();
-        // Letting go anywhere jumps, even off the screen.
-        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-        down();
-      }}
-      onPointerUp={() => {
-        if (!running || demo) return;
-        up();
-      }}
-      overlay={
-        phone && running && !demo ? <Pad label="JUMP" x={278} onDown={down} onUp={up} /> : null
-      }
+      {...(phone.on
+        ? holdAnywhere
+        : {
+            onPointerDown: (e: ReactPointerEvent) => {
+              if (!running || demo) return;
+              e.preventDefault();
+              // Letting go anywhere jumps, even off the screen.
+              (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+              down();
+            },
+            onPointerUp: () => {
+              if (!running || demo) return;
+              up();
+            },
+          })}
     >
       <Scene>
         {/* The sky, the mountains and the pines, tiling with a slow parallax. */}

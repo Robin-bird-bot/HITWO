@@ -68,7 +68,7 @@ describe('Rafting’s pop-up (Part E)', () => {
       ]);
   });
 
-  it('the PADDLE row: A D, or ← →, or tap a side of the screen', () => {
+  it('the PADDLE row: A D, or ← →, or click a side of the screen (a phone has its own)', () => {
     expect(popup.controls).toEqual([
       {
         action: 'PADDLE',
@@ -79,7 +79,7 @@ describe('Rafting’s pop-up (Part E)', () => {
           { key: '←' },
           { key: '→' },
           'or',
-          { finger: 'Tap a side of the screen' },
+          { mouse: 'Click a side of the screen' },
         ],
       },
     ]);

@@ -244,6 +244,11 @@ export const BERRY_PATCH_POPUP: GamePopup = {
     { action: 'MOVE', inputs: [...ARROWS, OR, ...WASD] },
     { action: 'DROP HONEY', inputs: [...key('E'), OR, ...key('SPACE')] },
   ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [
+    { action: 'WALK', inputs: [{ stick: 'LEFT' }] },
+    { action: 'DROP HONEY', inputs: [{ button: 'HONEY' }] },
+  ],
   chips: (s) => {
     const o = berryOptions(s);
     const n = bearsIn(o).length;
@@ -342,6 +347,8 @@ export const HAILSTORM_POPUP: GamePopup = {
     { action: 'AIM', inputs: [mouse('Point'), OR, ...key('←', '→')] },
     tapRow('THROW', 'SPACE'),
   ],
+  // Phone mode (60, section 8.7): a tap aims and throws at once.
+  phoneControls: [{ action: 'THROW', inputs: [{ gesture: 'Tap where' }] }],
   chips: (s) => {
     const hearts = HS.tiers[tierIn(s)].hearts + extraLivesOf(s);
     return ['ONE AT A TIME', `${hearts} HEART${hearts === 1 ? '' : 'S'}`];
@@ -377,6 +384,8 @@ export const CORRAL_POPUP: GamePopup = {
         line('A fox runs the fence. It catches you on the fence.', fromTier(3)),
     ),
   controls: [{ action: 'WALK', inputs: [...ARROWS, OR, ...WASD] }],
+  // Phone mode (60, section 8).
+  phoneControls: [{ action: 'WALK', inputs: [{ stick: 'LEFT' }] }],
   chips: () => ['ONE AT A TIME', 'SHARED MEADOW'],
   ifFail: [{ who: 'each', label: 'Rope snapped:', value: 'fails' }],
   bars: (s) => {

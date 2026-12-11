@@ -16,8 +16,9 @@
  * pass chime); berries whose hiker left the pool blink into their new
  * colors.
  *
- * Arrows or WASD walk (held); E or Space drops the honey. On a phone: the
- * pad and an E button.
+ * Arrows or WASD walk (held); E or Space drops the honey. On a phone
+ * (60-phone-controls.md, section 8): the WALK stick (four ways) and HONEY
+ * in the strips.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { berryPatchBot, type BerryMove } from '../../../minigames/berryPatch/bot';
@@ -52,21 +53,14 @@ import { useDemoBot, useDemoMode } from '../demo';
 import type { PuzzleRunProps } from '../puzzleProps';
 import { mgSfx } from '../sound';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
-import { isPhone } from '../../app/device';
 import { GameShell, Scene } from '../shell/GameShell';
 import { HikerFigure } from '../shell/HikerFigure';
-import { Pad } from '../shell/Pad';
+import { usePhoneInput } from '../phone';
+import { BERRY_PATCH_PHONE, DIR_VECTOR } from './phoneBerryPatch';
 import { useMinigameColors } from '../useMinigameColor';
 
 const CELL = 12;
 const Y0 = 30;
-/**
- * On a phone the maze is drawn smaller and to the right, so the Pad (left)
- * and the E button (under it, right) cover none of it: the 300 × 156 maze
- * becomes 246 × 128, from x 70 and y 30.
- */
-const PHONE_FIT = 'translate(61.8 5.4) scale(0.82)';
-
 /** 53-game-text.md, "Berry Patch"; Dec 8: 56-game-text.md, Part E; Dec 9: 58-game-text.md. */
 const WORDS = {
   name: 'BERRY PATCH',
@@ -113,7 +107,6 @@ const hash = (k: number, salt = 0): number =>
   (((k + 1) * 2654435761 + salt * 40503) >>> 0) / 4294967296;
 
 export function BerryPatch({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
-  const [phone] = useState(isPhone);
   const [game, setGame] = useState(() =>
     newBerryPatch(
       optionsFrom(settings),
@@ -128,6 +121,8 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
+  // Phone mode: the WALK stick and HONEY hold this game's keys.
+  const phone = usePhoneInput(BERRY_PATCH_PHONE, who ? { active: byId(who) } : {});
 
   // The ways held, the last pressed last: the hiker walks the last one.
   const held = useRef<Dir[]>([]);
@@ -168,6 +163,8 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
   useDemoBot(demo && running, game, berryPatchBot, (a: BerryMove) => {
     if (a === 'drop') drop();
     else setGame((s) => steer(s, a === 'stop' ? null : a));
+    // On a phone the demo moves the WALK stick's knob as the bot walks.
+    if (a !== 'drop') phone.mirror('walk', a === 'stop' ? { x: 0, y: 0 } : DIR_VECTOR[a]!);
   });
 
   const pickedNow = Object.values(game.picked).reduce((a, b) => a + b, 0);
@@ -254,17 +251,6 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
       : game.over && game.passed.length === 0
         ? WORDS.lost
         : (justEnded ?? (!game.over && who && !playing(game.turns) ? `${name}, YOUR TURN` : null));
-  const pad = (label: string, d: Dir, x: number, y: number) => (
-    <Pad
-      key={label}
-      label={label}
-      x={x}
-      y={y}
-      width={18}
-      onDown={() => hold(d, true)}
-      onUp={() => hold(d, false)}
-    />
-  );
 
   return (
     <GameShell
@@ -276,27 +262,16 @@ export function BerryPatch({ settings, hikers, seed, onDone, still = false }: Pu
         value: game.clock / Math.max(1, startClock),
         live: running,
       }}
-      hint={WORDS.hint}
+      hint={phone.on ? BERRY_PATCH_PHONE.hint : WORDS.hint}
       banner={banner}
       hikers={hikers}
       word={word}
       active={game.over ? undefined : who}
       extra={popped}
-      overlay={
-        phone && running && !demo ? (
-          <>
-            {pad('↑', 0, 26, 118)}
-            {pad('←', 3, 6, 138)}
-            {pad('→', 1, 46, 138)}
-            {pad('↓', 2, 26, 158)}
-            <Pad label="E" x={278} y={164} onDown={drop} />
-          </>
-        ) : null
-      }
     >
       <Scene>
         <rect width={320} height={240} fill={g(6)} />
-        <g transform={phone && !still && !demo ? PHONE_FIT : undefined}>
+        <g>
           {field}
           <Creek maze={m} x0={X0} time={reduced ? 0 : game.time} />
           {[...game.berries].map((k) => (

@@ -4,7 +4,9 @@
  * 3-critter-crossing.png), in scene units (320 × 240): Frogger, top-down.
  * The start (grass) at the bottom with the hikers waiting, the lanes, and
  * the goal (grass) at the top with a TRAIL sign. One hiker crosses at a
- * time; each press, tap or swipe hops one tile.
+ * time; each press, tap or swipe hops one tile. On a phone
+ * (60-phone-controls.md, section 8): a swipe hops that way, a tap hops
+ * forward (phoneLanes.ts).
  */
 import { useEffect, useRef, useState } from 'react';
 import { asset } from '../../../config/assets';
@@ -33,6 +35,9 @@ import ui from '../gpsUi.module.css';
 import hud from '../hud.module.css';
 import styles from './Lanes.module.css';
 import { useLaneInput } from './useLaneInput';
+import { usePhoneInput } from '../phone';
+import { usePhoneHintLine, usePlayerTouch } from '../phone/playTouch';
+import { CROSSING_PHONE, crossingHop } from './phoneLanes';
 import { slowerShare } from '../../../minigames/popups/common';
 import { perHikerCounts, prepNumber } from '../../../minigames/prepare';
 import { stripIds } from '../quick/strip';
@@ -164,6 +169,17 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
     anchor: () => ({ x: at.x, y: rowY(at.row) + 8 }),
     onDir: (d) => setGame((s) => hop(s, d)),
   });
+  // Phone mode (60, section 8): a swipe hops that way, a tap hops forward.
+  const phone = usePhoneInput(CROSSING_PHONE);
+  const touch = usePlayerTouch(sceneRef, phone, running, {
+    onSwipe: (way) => setGame((s) => hop(s, crossingHop({ kind: 'swipe', way }))),
+    onTap: () => setGame((s) => hop(s, crossingHop({ kind: 'tap' }))),
+  });
+  const hint = usePhoneHintLine(
+    phone,
+    'ARROWS OR WASD TO HOP · TAP OR SWIPE THE WAY TO GO',
+    CROSSING_PHONE.hint!,
+  );
 
   const water = Math.floor(game.time / 0.5) % 2 === 0 ? 'tile-water-1.png' : 'tile-water-2.png';
   const rowTile = (lane: Lane | undefined, k: number) => {
@@ -226,8 +242,9 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
     <PixelScreen ref={sceneRef} measure={!still}>
       <div
         className={styles.play}
-        onPointerDown={input.onPointerDown}
-        onPointerUp={input.onPointerUp}
+        {...(phone.on
+          ? touch
+          : { onPointerDown: input.onPointerDown, onPointerUp: input.onPointerUp })}
         onContextMenu={(e) => e.preventDefault()}
       >
         {/* The rows: the start, the lanes, the goal. */}
@@ -293,9 +310,7 @@ export function Crossing({ settings, hikers, seed, onDone, still = false }: Puzz
                 : 'OUCH!'}
           </span>
         )}
-        <p className={`${ui.muted} ${styles.hint}`}>
-          ARROWS OR WASD TO HOP · TAP OR SWIPE THE WAY TO GO
-        </p>
+        {hint.inScene && <p className={`${ui.muted} ${styles.hint}`}>{hint.text}</p>}
 
         {/* The top HUD: who's crossing, and their time. */}
         <div className={`${ui.box} ${hud.name}`}>{info.hud}</div>
