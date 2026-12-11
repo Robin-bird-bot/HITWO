@@ -8,6 +8,9 @@
  *   turns it back. The arrow keys move a cursor, and Space turns its tile.
  * - Tiles connected to a trailhead light up; a trail that reaches the exit
  *   gets footprints.
+ * - Phone mode (60-phone-controls.md, section 8.6): the right strip's
+ *   toggle, TURN / TURN BACK, says which way a tap turns; it springs back
+ *   after a tap, and a long press turns back too.
  * - A sign's post lights up when its tile is lit. Once every trailhead and
  *   every sign are connected at the same moment, everyone walks out
  *   together. The side panel counts the signs and hikers connected now.
@@ -35,6 +38,9 @@ import panel from '../panel.module.css';
 import styles from './TrailMap.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
+import { PHONE } from './phoneTrailMap';
+import { readToggleTap } from '../phone/toggleTap';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const T = BALANCE.minigames.trailMap;
 const art = (f: string) => asset(`minigames/trail-map/${f}`);
@@ -136,10 +142,41 @@ export function TrailMap({ settings, hikers, seed, onDone, still = false }: Puzz
     setGame(next);
   };
 
+  // Phone mode: the strip's toggle says which way a tap turns; a long press turns back.
+  const phone = usePhoneInput(PHONE);
+  const toggleTaps = useRef(0);
+  const held = useRef<{ cell: number; timer: number; done: boolean } | null>(null);
   const onTile = (e: ReactMouseEvent, cell: number) => {
     e.preventDefault();
     setCursor(null);
+    if (phone.on) {
+      const h = held.current;
+      held.current = null;
+      if (h) window.clearTimeout(h.timer);
+      if (h?.done) return;
+      turnTile(cell, readToggleTap(phone, 'tap', toggleTaps) === 1 ? -1 : 1);
+      return;
+    }
     turnTile(cell, e.shiftKey ? -1 : 1);
+  };
+  const onHoldStart = (cell: number) => {
+    if (!phone.on || !running) return;
+    if (held.current) window.clearTimeout(held.current.timer);
+    // real time: a long press turns a tile back (input).
+    const timer = window.setTimeout(() => {
+      if (held.current?.cell !== cell) return;
+      held.current.done = true;
+      setCursor(null);
+      turnTile(cell, -1);
+    }, BALANCE.phone.search.longPressSec * 1000);
+    held.current = { cell, timer, done: false };
+  };
+  const onHoldEnd = () => {
+    const h = held.current;
+    if (h && !h.done) {
+      window.clearTimeout(h.timer);
+      held.current = null;
+    }
   };
 
   // The arrow keys move a cursor; Space (or Enter) turns its tile, Shift turns it back.
@@ -258,8 +295,13 @@ export function TrailMap({ settings, hikers, seed, onDone, still = false }: Puzz
               height: tile,
             }}
             onClick={(e) => onTile(e, cell)}
+            onPointerDown={() => onHoldStart(cell)}
+            onPointerLeave={onHoldEnd}
+            onPointerCancel={onHoldEnd}
             onContextMenu={(e) => {
               e.preventDefault();
+              // On a phone the long press turns back (the timer), not the menu's press.
+              if (phone.on) return;
               setCursor(null);
               turnTile(cell, -1);
             }}

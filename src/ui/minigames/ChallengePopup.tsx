@@ -428,6 +428,7 @@ export function ChallengePopup({
         // The game's own chips after its name and category (the mock-up's ALL TOGETHER).
         chips={popup?.chips(settings) ?? []}
         popup={popup}
+        settings={settings}
         cards={cardList}
         filled={Object.keys(fills).length}
         demo={demo}

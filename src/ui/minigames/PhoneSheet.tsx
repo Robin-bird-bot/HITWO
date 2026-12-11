@@ -16,6 +16,8 @@ import { useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { BALANCE } from '../../config/balance';
 import type { GamePopup, Phrase, PhoneRow, TouchInput } from '../../minigames/popups';
+import { phoneRowsFor } from '../../minigames/popups/types';
+import type { MinigameSettings } from '../../minigames/types';
 import type { RuleLine } from '../../minigames/popups/types';
 import { GAME } from '../../minigames/screen';
 import { resultLine } from '../../minigames/results';
@@ -96,6 +98,7 @@ export function PhoneSheet({
   blocks,
   chips,
   popup,
+  settings,
   cards,
   filled,
   demo,
@@ -121,6 +124,8 @@ export function PhoneSheet({
   blocks: ReactNode;
   chips: readonly string[];
   popup: GamePopup | undefined;
+  /** This run's settings: rows only some versions have (a dark Find the Object). */
+  settings?: MinigameSettings | undefined;
   /** The cost cards (empty: no PREPARE). */
   cards: ReactNode[];
   /** How many slots are filled: PREPARE · 2. */
@@ -155,7 +160,7 @@ export function PhoneSheet({
 
   // Phone rows when the game has them (else the computer's, until it does: section 8).
   const phoneRows: readonly PhoneRow[] | null = popup?.phoneControls
-    ? popup.phoneControls.filter((r) => !r.when || r.when === choice)
+    ? phoneRowsFor(popup.phoneControls, choice, settings)
     : null;
   const sw = popup?.phoneSwitch;
 

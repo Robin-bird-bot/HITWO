@@ -10,6 +10,8 @@
  * - Tap a square next to you to step onto it, or one 2 away to test it with
  *   the ice pick. From the first ice row, tap the far shore to cross.
  * - Right-click or long-press flags a square (free).
+ * - Phone mode (60-phone-controls.md, section 8.6): the right strip's
+ *   toggle, STEP / FLAG, says what a tap does; it springs back after a tap.
  */
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
@@ -46,8 +48,14 @@ import q from '../quick/Quick.module.css';
 import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useReportOnce } from '../quick/useQuick';
 import styles from './ThinIce.module.css';
+import { PHONE } from './phoneThinIce';
+import { readToggleTap } from '../phone/toggleTap';
+import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
 
 const T = BALANCE.minigames.thinIce;
+
+/** The strip's hint once the hiker is on the ice (before: the game's own line, which names no key). */
+const PHONE_HINT = 'TAP NEXT TO YOU TO STEP · SET FLAG TO MARK THIN ICE';
 const art = (f: string) => asset(`minigames/thin-ice/${f}`);
 
 export function ThinIce({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
@@ -77,6 +85,15 @@ export function ThinIce({ settings, hikers, seed, onDone, still = false }: Puzzl
   const colorOf = (id: string) => byId(id)?.color ?? '#d3dfaf';
   const who = crossing(game);
   const showHoles = pickOf(settings, 'showHoles') === 'on';
+  // Phone mode: the strip's toggle says what a tap does; the hint goes to the strip.
+  const phone = usePhoneInput(PHONE);
+  const toggleTaps = useRef(0);
+  const sceneHint = !game.at
+    ? 'TAP THE NEAR SHORE TO STAND THERE. ITS NUMBER COUNTS THE HOLES AHEAD.'
+    : game.at.row === 0
+      ? 'TAP THE FAR SHORE TO CROSS.'
+      : 'STEP NEXT TO YOU, OR USE A PICK TO TEST A SQUARE 2 AWAY.';
+  const hintInStrip = usePhoneHint(game.at && game.at.row > 0 ? PHONE_HINT : sceneHint);
 
   // The board: shores above and below the ice, on the left; the picks panel on the right.
   const cell = Math.min(16, Math.floor(156 / (game.rows + 2)), Math.floor(170 / game.cols));
@@ -133,7 +150,9 @@ export function ThinIce({ settings, hikers, seed, onDone, still = false }: Puzzl
     press.current = null;
     if (!p || p.cell !== c) return;
     window.clearTimeout(p.timer);
-    if (!p.flagged) tapCell(c);
+    if (p.flagged) return;
+    if (phone.on && readToggleTap(phone, 'tap', toggleTaps) === 1) flag(c);
+    else tapCell(c);
   };
 
   const last = game.last && game.time - game.last.at < 1.4 ? game.last : null;
@@ -201,7 +220,8 @@ export function ThinIce({ settings, hikers, seed, onDone, still = false }: Puzzl
               }}
               onContextMenu={(e) => {
                 e.preventDefault();
-                if (!demo) flag(c);
+                // On a phone the long press flags (the timer), not the menu's press.
+                if (!demo && !phone.on) flag(c);
               }}
               disabled={still}
               aria-label={
@@ -330,13 +350,7 @@ export function ThinIce({ settings, hikers, seed, onDone, still = false }: Puzzl
           <span className={styles.keyText}>CAN’T BE USED</span>
         </div>
 
-        <p className={`${ui.muted} ${q.hint}`}>
-          {!game.at
-            ? 'TAP THE NEAR SHORE TO STAND THERE. ITS NUMBER COUNTS THE HOLES AHEAD.'
-            : game.at.row === 0
-              ? 'TAP THE FAR SHORE TO CROSS.'
-              : 'STEP NEXT TO YOU, OR USE A PICK TO TEST A SQUARE 2 AWAY.'}
-        </p>
+        {!hintInStrip && <p className={`${ui.muted} ${q.hint}`}>{sceneHint}</p>}
 
         {/* The top HUD. */}
         <div className={`${ui.box} ${hud.name}`}>THIN ICE</div>

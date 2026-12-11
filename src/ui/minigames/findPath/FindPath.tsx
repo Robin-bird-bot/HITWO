@@ -37,6 +37,8 @@ import ui from '../gpsUi.module.css';
 import styles from './FindPath.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { useDemoMode } from '../demo';
+import { PHONE } from './phoneFindPath';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const P = BALANCE.minigames.findPath;
 const TILE = 32;
@@ -44,6 +46,7 @@ const tileArt = (f: string) => asset(`minigames/forest-tiles/${f}`);
 const same = (a: Tile, b: Tile) => a.c === b.c && a.r === b.r;
 
 export function FindPath({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  usePhoneInput(PHONE);
   const demo = useDemoMode();
   const reduced = useReducedMotion();
   const sceneRef = useRef<HTMLDivElement>(null);

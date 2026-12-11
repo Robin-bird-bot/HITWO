@@ -55,6 +55,8 @@ import {
   stonePaths,
   stoneSpecks,
 } from './art';
+import { PHONE } from './phoneLeafSearch';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const LS = BALANCE.minigames.leafSearch;
 
@@ -237,6 +239,7 @@ function FoundStrip({
 }
 
 export function LeafSearch({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const [game, setGame] = useState(() => {
     const s = newLeafSearch(

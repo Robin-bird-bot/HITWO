@@ -6,8 +6,10 @@
  * and the ghosts, fading in and out, with a BOO wobble when the light finds
  * one. The screen's edges pulse red while sanity drains fast.
  *
- * Mouse: the light follows the pointer and a click taps. Touch: drag to
- * move the light; a tap picks.
+ * Mouse: the light follows the pointer and a click taps. In Phone mode
+ * (60-phone-controls.md, section 8.1) the pop-up's switch picks the light:
+ * FINGER (it sits above the finger) or STICK (the right stick moves it);
+ * either way a tap on a mitten in the light finds it.
  */
 import {
   useRef,
@@ -21,6 +23,7 @@ import { prepNumber } from '../../../minigames/prepare';
 import { spookyGhostBot, type SpookyAction } from '../../../minigames/spookyGhost/bot';
 import {
   ghostOpacity,
+  inField,
   isDone,
   lit,
   moveLight,
@@ -42,6 +45,9 @@ import hud from '../hud.module.css';
 import q from '../quick/Quick.module.css';
 import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useReportOnce } from '../quick/useQuick';
+import { PHONE } from './phoneSpookyGhost';
+import { useFlashlight } from '../phone/useFlashlight';
+import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
 import styles from './SpookyGhost.module.css';
 
 const G = BALANCE.minigames.spookyGhost;
@@ -52,6 +58,11 @@ const num = (v: unknown): number | 'auto' => (typeof v === 'number' ? v : 'auto'
 const TAP_PX = 8;
 /** The light's soft edge (scene units). */
 const SOFT = 3;
+
+const PHONE_HINT = {
+  finger: 'THE LIGHT SITS ABOVE YOUR FINGER · KEEP IT OFF THE GHOSTS',
+  stick: 'THE RIGHT STICK MOVES THE LIGHT · KEEP IT OFF THE GHOSTS',
+};
 
 export function SpookyGhost({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
@@ -100,6 +111,21 @@ export function SpookyGhost({ settings, hikers, seed, onDone, still = false }: P
     a.kind === 'tap' ? doTap(a.at) : setGame((s) => moveLight(s, a.to));
   useDemoBot(demo && running, game, spookyGhostBot, act);
 
+  // Phone mode (section 8.1): the FINGER or STICK light, a tap in it finds.
+  const phone = usePhoneInput(PHONE);
+  const hintInStrip = usePhoneHint(PHONE_HINT[phone.choice === 'stick' ? 'stick' : 'finger']);
+  const lightHandlers = useFlashlight({
+    phone,
+    sceneRef,
+    on: phone.on && !demo && running,
+    demo: phone.on && demo && running,
+    light: game.light,
+    radius: game.lightR,
+    clamp: inField,
+    move: (p) => setGame((s) => moveLight(s, p)),
+    pick: doTap,
+  });
+
   const scene = (e: ReactPointerEvent) => toScene(sceneRef.current, e.clientX, e.clientY);
   const onDown = (e: ReactPointerEvent) => {
     if (!running || demo) return;
@@ -130,9 +156,9 @@ export function SpookyGhost({ settings, hikers, seed, onDone, still = false }: P
       <div
         className={`${q.play} ${styles.play}`}
         data-demo={demo || undefined}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
+        {...(phone.on && !demo
+          ? lightHandlers
+          : { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp })}
         onContextMenu={(e) => e.preventDefault()}
       >
         {/* Only what's in the light shows. */}
@@ -207,9 +233,11 @@ export function SpookyGhost({ settings, hikers, seed, onDone, still = false }: P
         {/* Sanity draining fast: the edges pulse red. */}
         {game.draining && !game.over && <span className={styles.pulse} aria-hidden="true" />}
 
-        <p className={`${ui.muted} ${q.hint}`}>
-          ONLY YOUR LIGHT SHOWS ANYTHING. KEEP IT OFF THE GHOSTS: THEY DRAIN YOUR SANITY.
-        </p>
+        {!hintInStrip && (
+          <p className={`${ui.muted} ${q.hint}`}>
+            ONLY YOUR LIGHT SHOWS ANYTHING. KEEP IT OFF THE GHOSTS: THEY DRAIN YOUR SANITY.
+          </p>
+        )}
 
         {/* The top HUD: the party's sanity. */}
         <div className={`${ui.box} ${hud.name}`}>SPOOKY GHOST!</div>

@@ -12,7 +12,9 @@
  *
  * Still, Windy (everything drifts and wraps around, with wind streaks), Dark
  * (a flashlight follows the pointer; on touch it follows the finger and a
- * tap picks what's under it), or Dark + windy.
+ * tap picks what's under it), or Dark + windy. In Phone mode the dark
+ * modes' light is the pop-up's pick (60-phone-controls.md, section 8.1):
+ * FINGER (above the finger) or STICK (the right stick).
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useClockTicks } from '../sound';
@@ -43,6 +45,9 @@ import ui from '../gpsUi.module.css';
 import styles from './FindObject.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { frameSec, gameMs, useGameSpeed, useGameSpeedRef } from '../gameClock';
+import { PHONE, PHONE_DARK } from './phoneFindObject';
+import { useFlashlight } from '../phone/useFlashlight';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const F = BALANCE.minigames.findObject;
 /** A snack's sprite, or Fossil Dig's fossil (47, section 9.1). */
@@ -55,6 +60,16 @@ const MODE_LINE: Record<Mode, string> = {
   darkWindy: 'Dark + windy',
 };
 const MODES: readonly Mode[] = ['still', 'windy', 'dark', 'darkWindy'];
+
+/** The dark line in Phone mode, by the switch's pick (Claude's words: the pointer is gone). */
+const PHONE_DARK_LINE = {
+  finger: 'Dark: a flashlight above your finger',
+  stick: 'Dark: the right stick moves a flashlight',
+};
+const inScene = (p: { x: number; y: number }) => ({
+  x: Math.max(0, Math.min(320, p.x)),
+  y: Math.max(0, Math.min(240, p.y)),
+});
 
 /** A number setting, or "auto". */
 const numberOr = (settings: MinigameSettings, id: string): 'auto' | number => {
@@ -152,9 +167,10 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
     return () => window.clearTimeout(id);
   }, [game, still, onDone]);
 
-  const pickAt = (clientX: number, clientY: number) => {
+  const pickAt = (clientX: number, clientY: number) =>
+    pickScene(toScene(sceneRef.current, clientX, clientY));
+  const pickScene = (p: { x: number; y: number }) => {
     if (!running) return;
-    const p = toScene(sceneRef.current, clientX, clientY);
     const out = click(game, p, t, isDark(game.mode) ? p : undefined);
     setGame(out.state);
     if (out.outcome === 'found' && out.index !== null) setPopped((list) => [...list, out.index!]);
@@ -182,6 +198,19 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
 
   const dark = isDark(game.mode);
   const radius = lightDiameter(game) / 2;
+  // Phone mode: the dark modes' FINGER or STICK light (section 8.1).
+  const phone = usePhoneInput(dark ? PHONE_DARK : PHONE);
+  const phoneLight = phone.on && dark;
+  const lightHandlers = useFlashlight({
+    phone,
+    sceneRef,
+    on: phoneLight && running,
+    light,
+    radius,
+    clamp: inScene,
+    move: setLight,
+    pick: pickScene,
+  });
   const left = leftToFind(game);
   const risk = game.phase === 'playing' ? atRisk(game) : [];
   const inGame = game.line.length;
@@ -197,9 +226,9 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
         className={styles.field}
         data-mode={game.mode}
         data-dark={dark || undefined}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
+        {...(phoneLight
+          ? lightHandlers
+          : { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp })}
       >
         {isWindy(game.mode) && showField && (
           <div className={styles.streaks} data-wind={game.wind} aria-hidden="true">
@@ -296,7 +325,10 @@ export function FindObject({ settings, hikers, seed, onDone, still = false }: Pu
         Each target left at the end puts one hiker out, from the back
       </p>
       <p className={`${ui.muted} ${styles.tier}`}>
-        Tier {TIER_LABELS[game.tier]} · {MODE_LINE[game.mode]}
+        Tier {TIER_LABELS[game.tier]} ·{' '}
+        {phoneLight
+          ? PHONE_DARK_LINE[phone.choice === 'stick' ? 'stick' : 'finger']
+          : MODE_LINE[game.mode]}
       </p>
 
       {intro && game.phase === 'playing' && (

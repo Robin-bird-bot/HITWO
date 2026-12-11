@@ -40,6 +40,19 @@ export interface PhoneRow {
   inputs: readonly TouchInput[];
   /** Only with this pick of the pop-up's switch. */
   when?: string;
+  /** Only in some versions of the game (Find the Object's dark modes, Safari at night). */
+  onlyIf?(settings: MinigameSettings): boolean;
+}
+
+/** A game's phone rows for the switch's pick and this version of the game (all versions without settings). */
+export function phoneRowsFor(
+  rows: readonly PhoneRow[],
+  choice: string,
+  settings?: MinigameSettings,
+): PhoneRow[] {
+  return rows.filter(
+    (r) => (!r.when || r.when === choice) && (!r.onlyIf || !settings || r.onlyIf(settings)),
+  );
 }
 
 /**

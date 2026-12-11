@@ -414,9 +414,11 @@ export const LOGJAM_POPUP: GamePopup = {
     ),
   rules: () => rulesOf(line('Higher tiers take more moves to free.')),
   controls: [
-    { action: 'SLIDE A LOG', inputs: [mouse('Drag'), OR, finger('Drag')] },
+    { action: 'SLIDE A LOG', inputs: [mouse('Drag')] },
     { action: 'PICK, THEN SLIDE', inputs: [...key('TAB'), OR, ...ARROWS] },
   ],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'SLIDE A LOG', inputs: [{ finger: 'Drag' }] }],
   chips: () => ['ONE AT A TIME'],
   ifFail: [{ who: 'each', label: 'Still jammed:', value: 'fails' }],
   bars: (s) => {

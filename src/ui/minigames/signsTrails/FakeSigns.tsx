@@ -31,10 +31,16 @@ import q from '../quick/Quick.module.css';
 import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import styles from './FakeSigns.module.css';
+import { PHONE } from './phoneFakeSigns';
+import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
 import { prepNumber } from '../../../minigames/prepare';
 
 const F = BALANCE.minigames.fakeSigns;
 const art = (f: string) => asset(`minigames/fake-signs/${f}`);
+
+/** The signs' hint names keys: on a phone, the buttons (Claude's words). */
+const PHONE_SIGNS_HINT = 'TAP REAL OR FAKE';
+const RULES_HINT = 'LEARN THE RULES. EVERY SIGN MUST FOLLOW ALL OF THEM.';
 
 export function FakeSigns({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
   const tier = tierOf(settings);
@@ -80,6 +86,9 @@ export function FakeSigns({ settings, hikers, seed, onDone, still = false }: Puz
     setGame(out);
   };
   const ok = () => setGame(understand);
+  // Phone mode: REAL and FAKE in the strips; the hint goes to the left one.
+  usePhoneInput(PHONE);
+  const hintInStrip = usePhoneHint(game.phase === 'rules' ? RULES_HINT : PHONE_SIGNS_HINT);
   useKeys(running, (key) => {
     if (game.phase === 'rules' && (key === ' ' || key === 'Enter')) ok();
     else if (game.phase === 'signs' && (key === 'ArrowLeft' || key === 'r')) say('real');
@@ -219,11 +228,11 @@ export function FakeSigns({ settings, hikers, seed, onDone, still = false }: Puz
           </>
         )}
 
-        <p className={`${ui.muted} ${q.hint}`}>
-          {game.phase === 'rules'
-            ? 'LEARN THE RULES. EVERY SIGN MUST FOLLOW ALL OF THEM.'
-            : 'REAL: LEFT OR R. FAKE: RIGHT OR F.'}
-        </p>
+        {!hintInStrip && (
+          <p className={`${ui.muted} ${q.hint}`}>
+            {game.phase === 'rules' ? RULES_HINT : 'REAL: LEFT OR R. FAKE: RIGHT OR F.'}
+          </p>
+        )}
 
         {/* The top HUD. */}
         <div className={`${ui.box} ${hud.name}`}>FAKE TRAIL SIGNS</div>

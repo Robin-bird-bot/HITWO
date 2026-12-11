@@ -61,6 +61,8 @@ import q from './Quick.module.css';
 import styles from './SnaggedPack.module.css';
 import { Squares, TurnBar } from './TurnBar';
 import { useFixedLoop, useReportOnce } from './useQuick';
+import { PHONE } from './phoneSnaggedPack';
+import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
 
 /** The rope colors: the party's four, then four more, all easy to tell apart. */
 const ROPES: readonly { color: string; name: string }[] = [
@@ -219,7 +221,12 @@ function Tag({ s, pair, cell }: { s: SnaggedState; pair: Pair; cell: number }) {
   );
 }
 
+const HINT =
+  'DRAG A ROPE FROM A SOCKET TO ITS MATCH. ROPES CAN’T CROSS. EACH HIKER UNTANGLES THEIR OWN PACK.';
+
 export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  usePhoneInput(PHONE);
+  const hintInStrip = usePhoneHint(HINT);
   const tier = tierOf(settings);
   const [game, setGame] = useState(() =>
     newSnaggedPack(
@@ -463,10 +470,7 @@ export function SnaggedPack({ settings, hikers, seed, onDone, still = false }: P
             {byId(who).name.toUpperCase()}, YOUR TURN
           </span>
         )}
-        <p className={`${ui.muted} ${q.hint}`}>
-          DRAG A ROPE FROM A SOCKET TO ITS MATCH. ROPES CAN’T CROSS. EACH HIKER UNTANGLES THEIR OWN
-          PACK.
-        </p>
+        {!hintInStrip && <p className={`${ui.muted} ${q.hint}`}>{HINT}</p>}
 
         <div className={`${ui.box} ${hud.name}`}>SNAGGED PACK</div>
         <div className={`${ui.box} ${hud.meter}`}>

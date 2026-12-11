@@ -18,7 +18,9 @@
  * Click or tap to walk (double-click, or hold Shift, to run); next to
  * furniture, click it or press E to search it, or to hide in a locker or
  * barrel (E or a click again gets out); click a door or walk into it to go
- * through.
+ * through. In Phone mode (60-phone-controls.md, section 8.2) the left
+ * stick walks (all the way runs), the right one points the headlamp, and
+ * SEARCH does what E does there (HIDE, GET OUT, or OPEN at a door).
  *
  * Every bear's steps are heard (57-minigame-changes.md, section 1.1), louder
  * as it comes closer along the way through the station and from its side;
@@ -60,6 +62,8 @@ import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
 import { GameShell, Scene } from '../shell/GameShell';
 import { cameraShift, sx, sy, toCellAt } from '../station/coords';
 import { StationScene } from '../station/StationScene';
+import { creepyButton, creepyPress, creepySticks, PHONE_CREEPY } from '../station/phoneStation';
+import { usePhoneInput } from '../phone/usePhoneInput';
 import { useJumpScares } from '../../app/lookSettings';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { Jumpscare } from './Jumpscare';
@@ -109,10 +113,30 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
   const shift = useRef(false);
   const lastTap = useRef({ at: 0, x: -1, y: -1 });
   const running = !still && !game.over;
-  useFixedLoop(running, setGame, tick);
-  useReportOnce(game, still, onDone, result);
   const who = current(game.turns);
   const byId = (id: string) => hikers.find((h) => h.id === id)!;
+  // Phone mode (60, section 8.2): the WALK and LOOK sticks, read every step, and SEARCH.
+  const phone = usePhoneInput(PHONE_CREEPY, { active: who ? byId(who) : undefined });
+  const phoneRef = useRef(phone);
+  useEffect(() => {
+    phoneRef.current = phone;
+  });
+  const sticks = phone.on && !demo;
+  useFixedLoop(
+    running,
+    setGame,
+    sticks
+      ? (s, dt) => {
+          const ph = phoneRef.current;
+          return tick(creepySticks(s, ph.stick('walk'), ph.stick('look')), dt);
+        }
+      : tick,
+  );
+  useReportOnce(game, still, onDone, result);
+  const button = creepyButton(game);
+  useEffect(() => {
+    phone.show('search', { lit: button.lit, label: button.word });
+  }, [phone, button.lit, button.word]);
 
   // The area the hiker's in, shown whole, and its bears.
   const area = areaOf(game, game.pos);
@@ -185,7 +209,8 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
         return true;
       }
       if (k === 'e' || k === ' ') {
-        setGame((s) => pressE(s));
+        // On a phone SEARCH is E, and OPEN at a door too.
+        setGame((s) => (sticks ? creepyPress(s) : pressE(s)));
         return true;
       }
       return false;
@@ -221,6 +246,16 @@ export function CreepyStation({ settings, hikers, seed, onDone, still = false }:
     lastTap.current = { at: t, ...cell };
     setGame((s) => walkTo(s, cell, twice || shift.current));
   };
+  // The pop-up's demo on a phone: the WALK knob leans the way the bot walks.
+  const shownPos = useRef(game.pos);
+  useEffect(() => {
+    if (!demo || !phone.on) return;
+    const dx = game.pos.x - shownPos.current.x;
+    const dy = game.pos.y - shownPos.current.y;
+    shownPos.current = game.pos;
+    const len = Math.hypot(dx, dy);
+    phone.mirror('walk', len > 1e-4 ? { x: dx / len, y: dy / len } : { x: 0, y: 0 });
+  }, [demo, phone, game.pos]);
   useDemoBot(demo && running, game, creepyBot, (a) => {
     if (a === 'unhide') setGame((s) => unhide(s));
     else if ('walk' in a) setGame((s) => walkTo(s, a.walk, a.run));

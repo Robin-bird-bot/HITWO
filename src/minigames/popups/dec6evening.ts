@@ -13,7 +13,6 @@ import { item, prepNumber } from '../prepare';
 import type { MinigameSettings } from '../types';
 import {
   countBar,
-  finger,
   fromTier,
   hikerCount,
   key,
@@ -66,7 +65,9 @@ export const LEAF_SEARCH_POPUP: GamePopup = {
         ),
     );
   },
-  controls: [{ action: 'DRAG', inputs: [mouse('Drag'), OR, finger('Drag')] }],
+  controls: [{ action: 'DRAG', inputs: [mouse('Drag')] }],
+  // Phone mode (60-phone-controls.md, section 8; words from 59-60-game-text.md).
+  phoneControls: [{ action: 'CLEAR', inputs: [{ finger: 'Drag' }] }],
   chips: () => ['ALL TOGETHER'],
   ifFail: [],
   bars(s) {

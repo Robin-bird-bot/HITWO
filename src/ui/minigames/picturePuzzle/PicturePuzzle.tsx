@@ -38,6 +38,8 @@ import ui from '../gpsUi.module.css';
 import styles from './PicturePuzzle.module.css';
 import { prepNumber } from '../../../minigames/prepare';
 import { frameSec, useGameSpeedRef } from '../gameClock';
+import { PHONE } from './phonePicturePuzzle';
+import { usePhoneInput } from '../phone/usePhoneInput';
 
 const PP = BALANCE.minigames.picturePuzzle;
 const PICTURE = 120;
@@ -64,6 +66,7 @@ function layout(s: PicturePuzzleState) {
 }
 
 export function PicturePuzzle({ settings, hikers, seed, onDone, still = false }: PuzzleRunProps) {
+  usePhoneInput(PHONE);
   const tier = tierOf(settings);
   const gridPick = pickOf(settings, 'grid');
   const thumbPick = pickOf(settings, 'thumbnail');

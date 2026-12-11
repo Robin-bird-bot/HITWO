@@ -7,7 +7,9 @@
  *
  * Drag a piece into the pack (it snaps to the grid); drag it back out to
  * take it back. Turn it with R, a right-click, or the TURN button (it
- * turns the piece picked last).
+ * turns the piece picked last). In Phone mode (60-phone-controls.md,
+ * section 8) TURN is in the right strip, and a tap on a placed piece turns
+ * it too.
  */
 import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { asset } from '../../../config/assets';
@@ -39,10 +41,15 @@ import hud from '../hud.module.css';
 import q from '../quick/Quick.module.css';
 import { TurnBar } from '../quick/TurnBar';
 import { useFixedLoop, useKeys, useReportOnce } from '../quick/useQuick';
+import { classifyGesture, type Sample } from '../phone/gestures';
+import { PHONE } from './phonePackItUp';
+import { usePhoneHint, usePhoneInput } from '../phone/usePhoneInput';
 import styles from './PackItUp.module.css';
 
 const art = (f: string) => asset(`minigames/pack-it-up/${f}.png`);
 const PU = BALANCE.minigames.packItUp;
+
+const PHONE_HINT = 'DRAG THE GEAR IN · TAP A PIECE OR TURN TO TURN IT';
 /** The tray on the right, and a tray cell's size. */
 const TRAY = { x: 172, y: 30, w: 140, h: 158 };
 /** A tray cell's size: bigger when there are fewer pieces left (three to a row). */
@@ -92,8 +99,14 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
   const gridX = 18 + Math.floor((140 - gridW) / 2);
   const gridY = 30 + Math.floor((150 - gridH) / 2);
 
+  // Phone mode: TURN in the strip (it's R); the demo lights it as the bot turns.
+  const phone = usePhoneInput(PHONE);
+  const hintInStrip = usePhoneHint(PHONE_HINT);
   const act = (a: PackAction) => {
     if (a.kind === 'turn') {
+      phone.mirror('turn', true);
+      // real time: the demo's TURN stays lit a moment.
+      window.setTimeout(() => phone.mirror('turn', false), 250);
       mgSfx('pack.rotate');
       setGame((s) => turn(s, a.id));
     } else
@@ -123,6 +136,11 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
     y: TRAY.y + 14 + Math.floor(k / 3) * (trayCell(out.length) * 4 + 6),
   });
 
+  // Phone mode: a tap on a placed piece turns it.
+  const touch = useRef<{ samples: Sample[]; placed: boolean } | null>(null);
+  // A tap is told from a drag by the finger's own timing (the event's time stamp).
+  const sample = (e: ReactPointerEvent): Sample => ({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+
   const scene = (e: ReactPointerEvent) => toScene(sceneRef.current, e.clientX, e.clientY);
   const startDrag = (e: ReactPointerEvent, p: Piece, grabCol: number, grabRow: number) => {
     if (!running || demo) return;
@@ -132,16 +150,24 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
     const pt = scene(e);
     setPicked(p.id);
     setDrag({ id: p.id, dx: grabCol, dy: grabRow, x: pt.x, y: pt.y });
+    touch.current = { samples: [sample(e)], placed: p.at !== null };
   };
   const onMove = (e: ReactPointerEvent) => {
     if (!drag) return;
     const pt = scene(e);
     setDrag({ ...drag, x: pt.x, y: pt.y });
+    touch.current?.samples.push(sample(e));
   };
-  const onUp = () => {
+  const onUp = (e: ReactPointerEvent) => {
     if (!drag) return;
     const d = drag;
     setDrag(null);
+    const t = touch.current;
+    touch.current = null;
+    if (phone.on && t?.placed && classifyGesture([...t.samples, sample(e)])?.kind === 'tap') {
+      turnPiece(d.id);
+      return;
+    }
     const at = {
       col: Math.round((d.x - gridX) / cell - d.dx - 0.5),
       row: Math.round((d.y - gridY) / cell - d.dy - 0.5),
@@ -260,14 +286,17 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
         {out
           .filter((p) => p.id !== drag?.id)
           .map((p, k) => drawPiece(p, slotOf(k).x, slotOf(k).y, trayCell(out.length), true))}
-        <button
-          type="button"
-          className={`${ui.button} ${styles.turn}`}
-          onClick={() => turnPiece(picked)}
-          disabled={!running || demo || picked === null}
-        >
-          TURN (R)
-        </button>
+        {/* On a phone TURN is in the strip. */}
+        {!phone.on && (
+          <button
+            type="button"
+            className={`${ui.button} ${styles.turn}`}
+            onClick={() => turnPiece(picked)}
+            disabled={!running || demo || picked === null}
+          >
+            TURN (R)
+          </button>
+        )}
         {game.sacked !== null && (
           <span className={`${ui.muted} ${styles.sack}`}>THE BIGGEST PIECE IS IN THE SACK</span>
         )}
@@ -286,9 +315,11 @@ export function PackItUp({ settings, hikers, seed, onDone, still = false }: Puzz
             );
           })()}
 
-        <p className={`${ui.muted} ${q.hint}`}>
-          DRAG GEAR INTO THE PACK. EVERYTHING HAS TO FIT BEFORE TIME RUNS OUT.
-        </p>
+        {!hintInStrip && (
+          <p className={`${ui.muted} ${q.hint}`}>
+            DRAG GEAR INTO THE PACK. EVERYTHING HAS TO FIT BEFORE TIME RUNS OUT.
+          </p>
+        )}
 
         {/* The top HUD. */}
         <div className={`${ui.box} ${hud.name}`}>PACK IT UP</div>
