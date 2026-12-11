@@ -17,14 +17,27 @@ import styles from './PlayerColor.module.css';
 const C = BALANCE.cosmetics.colors;
 const LOOP: Readonly<Record<ColorLook, number>> = C.loopSec;
 
+/**
+ * A weather color's second and third loops (62-posters-covers-and-colors.md,
+ * section 5.4): Rain's clouds; Thunderstorm's clouds and bolt; Heat Wave's
+ * haze and glare.
+ */
+const WEATHER_LOOPS: Partial<Record<ColorLook, { loop2: number; loop3?: number }>> = {
+  rain: { loop2: C.loopSec.rainClouds },
+  thunderstorm: { loop2: C.loopSec.thunderClouds, loop3: C.loopSec.thunderBolt },
+  heatwave: { loop2: C.loopSec.heatwaveHaze, loop3: C.loopSec.heatwaveGlare },
+};
+
 /** An animated color's timings (and a gem's five facets), as CSS variables (none for a solid one). */
 export function colorVars(c: PlayerColor): CSSProperties {
   if (!c.look) return {};
+  const weather = WEATHER_LOOPS[c.look];
   return {
     '--loop': `${LOOP[c.look]}s`,
     ...(c.look === 'trippy' ? { '--loop2': `${C.loopSec.trippyHues}s` } : {}),
     ...(c.look === 'opal' ? { '--loop2': `${C.loopSec.opalHues}s` } : {}),
-    ...(c.look === 'heatwave' ? { '--loop2': `${C.loopSec.heatwaveHaze}s` } : {}),
+    ...(weather ? { '--loop2': `${weather.loop2}s` } : {}),
+    ...(weather?.loop3 ? { '--loop3': `${weather.loop3}s` } : {}),
     ...(c.facets ? Object.fromEntries(c.facets.map((f, i) => [`--g${i + 1}`, f])) : {}),
     ...(c.shine
       ? {

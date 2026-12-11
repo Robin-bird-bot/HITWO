@@ -1,14 +1,15 @@
 /**
  * The unlocks' words (58-game-text.md, "Unlocks"; 59-60-game-text.md,
- * "Nightmare card (59 §12)" and "Flags (59 §13)"): `LOCKED`, what earns each,
- * their progress, the line under them all, the `NEW` tag, the Nightmare
- * card's steps, and the pass notice. The things' names come from their
- * content files.
+ * "Nightmare card (59 §12)" and "Flags (59 §13)"; 61-62-game-text.md, "Pass
+ * covers"): `LOCKED`, what earns each, their progress, the line under them
+ * all, the `NEW` tag, the Nightmare card's steps, and the pass notice. The
+ * things' names come from their content files.
  */
 import { BALANCE } from '../../config/balance';
 import { DIFFICULTY, type DifficultyId } from '../../config/difficulty';
 import { deviceOfUnlock } from '../../content/deviceColors';
 import { flagOfUnlock } from '../../content/flags';
+import { coverOfUnlock } from '../../content/passCovers';
 import { ROSTER_BY_ID } from '../../content/roster';
 import {
   cardOfUnlock,
@@ -19,6 +20,8 @@ import {
   type UnlockId,
 } from '../../content/unlocks';
 
+const COVERS = BALANCE.unlocks.covers;
+
 /** A locked item's tag. */
 export const LOCKED = 'LOCKED';
 /** Earned, and not looked at yet. */
@@ -26,7 +29,7 @@ export const NEW_TAG = 'NEW';
 /** Under all of them, small. */
 export const DONT_COUNT = 'Custom hikes and the Gallery don’t count.';
 
-/** What earns each flag and TrailMate (58-game-text.md, "What earns each"). */
+/** What earns each flag, TrailMate and cover (58-game-text.md, "What earns each"; 62's "Pass covers"). */
 export const SHOP_UNLOCK_HOW: Readonly<Record<ShopUnlockId, string>> = {
   goldenFlag: 'A P on Medium or harder',
   diamondFlag: 'A P on Hard or harder',
@@ -37,6 +40,9 @@ export const SHOP_UNLOCK_HOW: Readonly<Record<ShopUnlockId, string>> = {
   prismaticDevice: 'See every minigame',
   goldenDevice: 'Summit Medium or harder without failing a minigame',
   nightmareDevice: `Beat ${BALANCE.unlocks.tierVWins.goal} Tier V minigames`,
+  goldenCover: `Reach ${COVERS.summits} summits`,
+  prismaticCover: 'Visit every biome',
+  nightmareCover: `Summit Black Diamond ${COVERS.blackDiamondSummits} times`,
 };
 
 /** What earns a hiker's card (the Nightmare card: its first step, 59 §12). */
@@ -68,6 +74,9 @@ export function shopProgress(id: ShopUnlockId, p: Progress): string | null {
   if (id === 'prismaticFlag') return `HIKERS ${p.n} OF ${p.of}`;
   if (id === 'prismaticDevice') return `MINIGAMES ${p.n} OF ${p.of}`;
   if (id === 'nightmareDevice') return `TIER V WINS ${p.n} OF ${p.of}`;
+  if (id === 'goldenCover') return `SUMMITS ${p.n} OF ${p.of}`;
+  if (id === 'prismaticCover') return `BIOMES ${p.n} OF ${p.of}`;
+  if (id === 'nightmareCover') return `BLACK DIAMOND SUMMITS ${p.n} OF ${p.of}`;
   return null;
 }
 
@@ -86,12 +95,17 @@ const nameOf = (hikerId: string): string => ROSTER_BY_ID.get(hikerId)?.name ?? h
 const levelName = (level: DifficultyId | undefined, or: DifficultyId): string =>
   DIFFICULTY[level ?? or].name;
 
-/** The thing, as the notice says it: "the Golden flag", "Duke’s Nightmare card". */
+/**
+ * The thing, as the notice says it: "the Golden flag", "Duke’s Nightmare
+ * card", "the Golden pass cover".
+ */
 export function unlockThing(id: UnlockId): string {
   const card = cardOfUnlock(id);
   if (card) return `${nameOf(card.hikerId)}’s ${FOIL_NAME[card.foil]} card`;
   const flag = flagOfUnlock(id);
   if (flag) return `the ${flag.name} flag`;
+  const cover = coverOfUnlock(id);
+  if (cover) return `the ${cover.name} pass cover`;
   const device = deviceOfUnlock(id);
   return device ? `the ${device.name} TrailMate` : id;
 }
@@ -129,6 +143,12 @@ export function unlockEarnedBy(id: UnlockId, level?: DifficultyId, step?: Nightm
       return `a summit on ${levelName(level, 'medium')} without failing a minigame`;
     case 'nightmareDevice':
       return `${BALANCE.unlocks.tierVWins.goal} Tier V wins`;
+    case 'goldenCover':
+      return `${COVERS.summits} summits`;
+    case 'prismaticCover':
+      return 'every biome visited';
+    case 'nightmareCover':
+      return `${COVERS.blackDiamondSummits} Black Diamond summits`;
   }
 }
 

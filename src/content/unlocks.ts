@@ -20,6 +20,11 @@
  *   Blaze and the summit; a hiker's Nightmare card from the furthest of those
  *   they reached with the hike (one who left counts only to where they left,
  *   and never shares the summit). The best step any hike earned is kept.
+ * - **The covers you earn** (62-posters-covers-and-colors.md, section 4.3):
+ *   Golden from summits, Prismatic from every biome on the pass's BIOMES
+ *   VISITED list, Nightmare from Black Diamond summits, all from Past Hikes
+ *   that aren't Custom. The biomes' count is the record's (`biomes`), built
+ *   by the pass store from each hike's biomes, like `hikers` and `minigames`.
  *
  * Pure: the pass store builds the record (`store/unlocks.ts`). Their words
  * are in `ui/shop/unlockWords.ts`; their prices in `BALANCE`.
@@ -31,7 +36,7 @@ import type { DifficultyId } from '../config/difficulty';
 export type CardFoil = 'gold' | 'prism' | 'nightmare';
 export const CARD_FOILS: readonly CardFoil[] = ['gold', 'prism', 'nightmare'];
 
-/** The flags and TrailMates a pass earns (sections 16 and 17; 59, section 13). */
+/** The flags, TrailMates and covers a pass earns (sections 16 and 17; 59, section 13; 62, 4.3). */
 export type ShopUnlockId =
   | 'goldenFlag'
   | 'diamondFlag'
@@ -41,7 +46,10 @@ export type ShopUnlockId =
   | 'prismaticFlag'
   | 'prismaticDevice'
   | 'goldenDevice'
-  | 'nightmareDevice';
+  | 'nightmareDevice'
+  | 'goldenCover'
+  | 'prismaticCover'
+  | 'nightmareCover';
 
 /** A hiker's card (section 14): `card:{foil}:{hiker id}`. */
 export type CardUnlockId = `card:${CardFoil}:${string}`;
@@ -113,6 +121,11 @@ export interface UnlockHike {
   left?: readonly string[] | undefined;
   /** When it ended (ISO): a Nightmare card given at a summit is dated by it. */
   ended?: string | undefined;
+  /**
+   * The biomes the party reached (62, section 4.3): `PastHike.biomes` up to
+   * `reached`, as the pass's BIOMES VISITED counts them.
+   */
+  biomes?: readonly string[] | undefined;
 }
 
 /** A count and its goal: the shop's progress (`TIER V WINS 12 OF 20`). */
@@ -132,6 +145,11 @@ export interface UnlockRecord {
   hikers: Progress;
   /** The Gallery's minigame tiles open, of all of them. */
   minigames: Progress;
+  /**
+   * Biomes reached on hikes that aren't Custom, of every biome on the pass's
+   * BIOMES VISITED list (62, section 4.3).
+   */
+  biomes: Progress;
 }
 
 /**
@@ -209,6 +227,17 @@ export const nightmareGivenOn = (r: UnlockRecord, hikerId: string): string | und
 
 const done = (p: Progress): boolean => p.of > 0 && p.n >= p.of;
 
+/** A count toward a goal, held at the goal: the shop's progress. */
+const toward = (n: number, goal: number): Progress => ({ n: Math.min(n, goal), of: goal });
+
+/** Summits that count (not Custom), of any level (62, section 4.3). */
+const summits = (r: UnlockRecord): number => r.hikes.filter((h) => !h.custom && h.summit).length;
+
+/** Black Diamond summits that count (not Custom). */
+const blackDiamondSummits = (r: UnlockRecord): number => r.hikes.filter(blackDiamondSummit).length;
+
+const COVERS = BALANCE.unlocks.covers;
+
 export interface ShopUnlock {
   id: ShopUnlockId;
   /** Earned, and how (a level where one did); null when not yet. */
@@ -269,6 +298,23 @@ export const SHOP_UNLOCKS: readonly ShopUnlock[] = [
       n: Math.min(r.tierVWins, BALANCE.unlocks.tierVWins.goal),
       of: BALANCE.unlocks.tierVWins.goal,
     }),
+  },
+  // The covers (62, section 4.3).
+  {
+    id: 'goldenCover',
+    earned: (r) => (summits(r) >= COVERS.summits ? {} : null),
+    progress: (r) => toward(summits(r), COVERS.summits),
+  },
+  {
+    id: 'prismaticCover',
+    earned: (r) => (done(r.biomes) ? {} : null),
+    progress: (r) => r.biomes,
+  },
+  {
+    id: 'nightmareCover',
+    earned: (r) =>
+      blackDiamondSummits(r) >= COVERS.blackDiamondSummits ? { level: 'blackDiamond' } : null,
+    progress: (r) => toward(blackDiamondSummits(r), COVERS.blackDiamondSummits),
   },
 ];
 

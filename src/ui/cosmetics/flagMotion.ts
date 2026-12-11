@@ -12,7 +12,11 @@
  *   13; docs/mockups/dec10/tools/player-colors-preview): fire along the
  *   bottom, embers rising through the black, the peak glowing white to red.
  * - **The weather colors** (59, section 14): Rain, Heat Wave, Snow and Wind
- *   on the Party Color flag.
+ *   on the Party Color flag. Dec 11 (62-posters-covers-and-colors.md,
+ *   section 5.5): Rain's streaks of two or three pixels at two speeds over a
+ *   darker top; Thunderstorm's darker, slanted rain, every pixel brightening
+ *   for `flagBoltFrames` frames at the bolt; Heat Wave's bands wobbling up
+ *   and broken into dashes.
  * - **The Party Color flag** in an animated player color: its `r` pixels take
  *   the color's look (flames rising, the rainbow turning, gold's gleam, a
  *   gem's facets by pixel, Opal's hues turning…), and the shine colors (the
@@ -125,6 +129,97 @@ const facetAt = (c: PlayerColor, x: number, y: number): string =>
 /** Opal's milky pastel at a pixel, its hues turned `turn` degrees. */
 const opalAt = (x: number, y: number, turn: number): string => hsl(x * 40 + y * 25 + turn, 80, 88);
 
+/** A moving flag's frames a second (`MovingFlag`'s clock; the wave keeps its own 7). */
+export const MOVING_FLAG_FPS = 24;
+
+/** A hex color `k` of the way to white: the lightning's flash. */
+function toWhite(hex: string, k: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (c: number) => c + (255 - c) * k;
+  return rgb(mix((n >> 16) & 255), mix((n >> 8) & 255), mix(n & 255));
+}
+
+/** One depth of falling streaks: how fast (px a second), how long, and its color. */
+interface RainDepth {
+  speed: number;
+  /** Pixels between one streak's start and the next's in a column. */
+  gap: number;
+  long: number;
+  color: string;
+}
+
+/**
+ * The rain at a pixel (62 §5.5), or null between streaks: each column is near
+ * (fast, bright, three pixels) or far (slower, dimmer, two or three), started
+ * at its own place; `slant` columns to the left for each pixel down.
+ */
+function streakAt(
+  x: number,
+  y: number,
+  t: number,
+  near: RainDepth,
+  far: RainDepth,
+  slant: number,
+): string | null {
+  const col = x + Math.floor(y * slant) + 12;
+  const isNear = (col * 7 + 3) % 5 < 2;
+  const d = isNear ? near : far;
+  const long = isNear ? d.long : d.long - ((col * 5) % 3 === 0 ? 0 : 1);
+  const head = ((col * 37) % d.gap) + t * d.speed;
+  const behind = (((head - y) % d.gap) + d.gap) % d.gap;
+  return behind < long ? d.color : null;
+}
+
+/** Downpour on the flag (62 §5.1): a darker top under the cloud, then the rain's blues. */
+const RAIN_ROWS = [
+  '#1d2e42',
+  '#24384f',
+  '#2f4966',
+  '#3c5a7c',
+  '#3c5a7c',
+  '#4a6b8f',
+  '#587da3',
+  '#587da3',
+];
+const RAIN_NEAR: RainDepth = { speed: 16, gap: 11, long: 3, color: '#e4f0ff' };
+const RAIN_FAR: RainDepth = { speed: 9, gap: 13, long: 3, color: '#9fbfe0' };
+const rainPixel = (x: number, y: number, t: number): string =>
+  streakAt(x, y, t, RAIN_NEAR, RAIN_FAR, 0) ?? RAIN_ROWS[clampInt(y, 0, 7)]!;
+
+/** Thunderstorm on the flag (62 §5.2): darker still, the rain heavier and slanted. */
+const STORM_ROWS = [
+  '#111b28',
+  '#16233a',
+  '#1b2a3c',
+  '#243b54',
+  '#31506f',
+  '#31506f',
+  '#3e5f82',
+  '#4c7096',
+];
+const STORM_NEAR: RainDepth = { speed: 20, gap: 9, long: 3, color: '#e4f0ff' };
+const STORM_FAR: RainDepth = { speed: 12, gap: 10, long: 3, color: '#a9c2de' };
+function stormPixel(x: number, y: number, t: number, flash: boolean): string {
+  const c = streakAt(x, y, t, STORM_NEAR, STORM_FAR, 0.5) ?? STORM_ROWS[clampInt(y, 0, 7)]!;
+  return flash ? toWhite(c, 0.55) : c;
+}
+
+/**
+ * The bolt's moment (62 §5.2): the last `flagBoltFrames` frames of each
+ * `thunderBolt` loop.
+ */
+const boltAt = (t: number): boolean => {
+  const C = BALANCE.cosmetics.colors;
+  const loop = C.loopSec.thunderBolt;
+  return ((t % loop) + loop) % loop >= loop - C.flagBoltFrames / MOVING_FLAG_FPS;
+};
+
+/** Heat Wave's two depths of hot air (62 §5.3): rising, sliding sideways, in dashes. */
+const HEAT_DEPTHS = [
+  { gap: 4, rise: 3, slide: 4, dash: 6, off: 2, color: '#fff3c4' },
+  { gap: 5, rise: 2, slide: -3, dash: 5, off: 2, color: '#ffe08a' },
+] as const;
+
 /** Heat Wave's bands, gold at the top to red at the bottom (59 §14). */
 const HEAT_ROWS = [
   '#ffd27a',
@@ -136,6 +231,18 @@ const HEAT_ROWS = [
   '#b8301a',
   '#b8301a',
 ];
+
+/** Heat Wave at a pixel: its bands' rows, and over them the hot air's dashes. */
+function heatPixel(x: number, y: number, t: number): string {
+  for (const [i, d] of HEAT_DEPTHS.entries()) {
+    const wobble = Math.sin(x * 0.9 + t * 5 + i * 2) * 0.6;
+    const at = (((y + t * d.rise + wobble + i * 2) % d.gap) + d.gap) % d.gap;
+    if (at >= 0.75) continue;
+    const along = (((Math.floor(x + t * d.slide) + i * 3) % d.dash) + d.dash) % d.dash;
+    if (along < d.dash - d.off) return d.color;
+  }
+  return HEAT_ROWS[clampInt(y, 0, 7)]!;
+}
 
 /** A still look per pixel for each animated color (reduced motion). */
 function stillPixel(c: PlayerColor, x: number, y: number): string {
@@ -172,9 +279,11 @@ function stillPixel(c: PlayerColor, x: number, y: number): string {
       return x < 3 ? '#19c48a' : x < 6 ? '#2be0c8' : x < 9 ? '#6a5cff' : '#d16bff';
     // The weather colors (59 §14).
     case 'rain':
-      return (x * 2 + y) % 7 === 0 ? '#cfe4ff' : y < 4 ? '#2f4a6a' : '#5b7fa6';
+      return rainPixel(x, y, 0);
+    case 'thunderstorm':
+      return stormPixel(x, y, 0, false);
     case 'heatwave':
-      return HEAT_ROWS[clampInt(y, 0, 7)]!;
+      return heatPixel(x, y, 0);
     case 'snow':
       return (x * 7 + y * 5) % 13 === 0 ? '#ffffff' : y < 4 ? '#a9cde9' : '#cfe4f4';
     case 'wind':
@@ -267,16 +376,12 @@ export function partyPixel(
       return s > 0.5 ? '#c9f1ff' : s > -0.3 ? '#9edcf2' : '#6cbbe3';
     }
     // The weather colors (59 §14).
-    case 'rain': {
-      // Streaks falling on a slant.
-      if ((((x * 2 + Math.floor(y - t * 14)) % 7) + 7) % 7 === 0) return '#cfe4ff';
-      return y < 3 ? '#2f4a6a' : y < 6 ? '#41618a' : '#5b7fa6';
-    }
-    case 'heatwave': {
-      // Bands of heat wobbling upward.
-      const v = clampInt(Math.round(y + Math.sin(x * 0.9 + t * 6) * 0.9 - 1), 0, 5);
-      return HEAT_ROWS[v]!;
-    }
+    case 'rain':
+      return rainPixel(x, y, t);
+    case 'thunderstorm':
+      return stormPixel(x, y, t, boltAt(t));
+    case 'heatwave':
+      return heatPixel(x, y, t);
     case 'snow': {
       // Flakes drifting down.
       if ((((x * 7 + Math.floor(y - t * 3) * 5) % 13) + 13) % 13 === 0) return '#ffffff';

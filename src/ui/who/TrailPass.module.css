@@ -26,6 +26,8 @@
 
 .hd {
   position: relative;
+  /* An animated cover's box (62, section 4.2) stays inside, behind the words. */
+  isolation: isolate;
   height: 86px;
   padding: 14px 18px;
   overflow: hidden;

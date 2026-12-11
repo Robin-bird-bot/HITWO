@@ -14,7 +14,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance';
 import { DEFAULT_DEVICE, DEVICE_COLOR_BY_ID, DEVICE_COLORS } from '../../content/deviceColors';
-import { PASS_COVERS } from '../../content/passCovers';
+import { isAnimatedCover, PASS_COVERS } from '../../content/passCovers';
 import { emptyPassList, makePass, type TrailPass } from '../../store/passes';
 import { ownLook } from '../../store/shop';
 import { passStore } from '../app/gameStore';
@@ -177,14 +177,14 @@ describe('55 §16.1 Pass covers: the trail pass on Who’s Hiking? and the menu�
     return html.slice(html.lastIndexOf('<button', at), html.indexOf('</button>', at));
   };
 
-  it('the four covers, with their prices', () => {
-    expect(PASS_COVERS.map((c) => c.name)).toEqual([
+  it('the four drawn covers first, with their prices (the nine that move: animatedCovers.test.ts)', () => {
+    expect(PASS_COVERS.slice(0, 4).map((c) => c.name)).toEqual([
       'Ranger Stripes',
       'Topo Map',
       'Night Sky',
       'Sunset',
     ]);
-    expect(BALANCE.cosmetics.covers.price).toEqual({
+    expect(BALANCE.cosmetics.covers.price).toMatchObject({
       rangerStripes: { gold: 80 },
       topoMap: { gold: 80 },
       nightSky: { gold: 100 },
@@ -226,6 +226,7 @@ describe('55 §16.1 Pass covers: the trail pass on Who’s Hiking? and the menu�
 
   it('each cover is drawn: stripes in code, the others as pictures, the pass color kept', () => {
     for (const cover of PASS_COVERS) {
+      if (isAnimatedCover(cover)) continue;
       const bg = coverBackground(cover);
       if (cover.id === 'rangerStripes') {
         expect(bg).toContain('repeating-linear-gradient(-55deg');

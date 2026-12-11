@@ -14,6 +14,7 @@
  *   setting its price. A summit gives the card: it's owned, dated by the
  *   summit, and NEW in Card Art.
  */
+import { BIOME_IDS } from '../content/biomes';
 import { openHikerIds, readyHikerIds } from '../content/hikerLocks';
 import {
   betterStep,
@@ -34,7 +35,8 @@ import { ownArt } from './shop';
 
 /**
  * A past hike as the rules read it: its party by roster id, who left too,
- * and on Black Diamond, the areas reached (59, section 12).
+ * on Black Diamond, the areas reached (59, section 12), and the biomes it
+ * reached (62, section 4.3).
  */
 export function unlockHikeOf(h: PastHike): UnlockHike {
   const rosterId = (p: PastHike['party'][number]) => p.characterId ?? p.id;
@@ -54,6 +56,7 @@ export function unlockHikeOf(h: PastHike): UnlockHike {
     ...(Object.keys(areas).length ? { areas } : {}),
     ...(left.length ? { left } : {}),
     ended: h.ended,
+    biomes: h.biomes.slice(0, h.reached),
   };
 }
 
@@ -76,17 +79,31 @@ export const minigamesProgress = (
   of: GALLERY_TILES.length,
 });
 
+/**
+ * BIOMES n OF m (the Prismatic cover, 62 section 4.3): the biomes reached on
+ * hikes that aren't Custom, of every biome on the pass's BIOMES VISITED list
+ * (`BIOME_IDS`, as the trail pass's hexes).
+ */
+export function biomesProgress(hikes: readonly UnlockHike[]): Progress {
+  const seen = new Set(hikes.filter((h) => !h.custom).flatMap((h) => h.biomes ?? []));
+  return { n: BIOME_IDS.filter((id) => seen.has(id)).length, of: BIOME_IDS.length };
+}
+
 /** What the rules look at on this pass. */
-export const unlockRecordOf = (pass: {
+export function unlockRecordOf(pass: {
   record: RecordPart;
   repeats: TrailPass['repeats'];
-}): UnlockRecord => ({
-  hikes: pass.record.pastHikes.filter((h) => !h.older).map(unlockHikeOf),
-  repeats: pass.repeats,
-  tierVWins: pass.record.tierVWins,
-  hikers: hikersProgress(pass.record),
-  minigames: minigamesProgress(pass.record),
-});
+}): UnlockRecord {
+  const hikes = pass.record.pastHikes.filter((h) => !h.older).map(unlockHikeOf);
+  return {
+    hikes,
+    repeats: pass.repeats,
+    tierVWins: pass.record.tierVWins,
+    hikers: hikersProgress(pass.record),
+    minigames: minigamesProgress(pass.record),
+    biomes: biomesProgress(hikes),
+  };
+}
 
 type UnlockPass = Pick<
   TrailPass,

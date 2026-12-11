@@ -133,6 +133,7 @@ describe('56 §19.1 The 50 player colors', () => {
       'Ocean',
       'Aurora',
       'Rain',
+      'Thunderstorm',
       'Heat Wave',
       'Snow',
       'Wind',
@@ -168,7 +169,8 @@ describe('56 §19.1 The 50 player colors', () => {
       { gold?: number; prism?: number }
     >;
     const animated = PLAYER_COLORS.filter((c) => c.look);
-    expect(animated).toHaveLength(25);
+    // 25, and Thunderstorm (62 §5.2).
+    expect(animated).toHaveLength(26);
     for (const c of animated) {
       expect(price[c.id]?.prism).toBeGreaterThan(0);
       expect(price[c.id]?.gold).toBeUndefined();
@@ -245,7 +247,14 @@ describe('59 §14 Twelve new colors: eight brighter solids and four weather colo
     violet: '#8A3CFF',
     aqua: '#00C2DC',
   } as const;
-  const WEATHER = { rain: 'rain', heatWave: 'heatwave', snow: 'snow', wind: 'wind' } as const;
+  // With Thunderstorm after Rain (62 §5.2; its own tests in weatherColors.test.ts).
+  const WEATHER = {
+    rain: 'rain',
+    thunderstorm: 'thunderstorm',
+    heatWave: 'heatwave',
+    snow: 'snow',
+    wind: 'wind',
+  } as const;
 
   it('the solids after Charcoal at 40 golden; the weather colors after Aurora at 4 prismatic', () => {
     const price = BALANCE.cosmetics.colors.price as Record<string, unknown>;
@@ -272,15 +281,22 @@ describe('59 §14 Twelve new colors: eight brighter solids and four weather colo
   });
 
   it('each weather color moves on its loop from balance, and stands still under reduced motion', () => {
-    const loops = { rain: '0.45s', heatWave: '1.1s', snow: '2.4s', wind: '0.9s' } as const;
+    // Rain's, Thunderstorm's and Heat Wave's are Dec 11's (62 §5.4).
+    const loops = {
+      rain: '0.62s',
+      thunderstorm: '0.5s',
+      heatWave: '1.6s',
+      snow: '2.4s',
+      wind: '0.9s',
+    } as const;
     for (const [id, loop] of Object.entries(loops)) {
       const bar = colorBar(id as keyof typeof loops);
       expect(bar['data-look']).toBe(WEATHER[id as keyof typeof WEATHER]);
       expect(bar.style).toMatchObject({ '--loop': loop });
     }
-    for (const kf of ['rain', 'heat', 'haze', 'snow', 'wind'])
+    for (const kf of ['rain', 'thunder', 'heat', 'haze', 'snow', 'wind'])
       expect(colorCss).toContain(`@keyframes ${kf} {`);
-    expect(colorBar('heatWave').style).toMatchObject({ '--loop2': '0.9s' });
+    expect(colorBar('heatWave').style).toMatchObject({ '--loop2': '1.3s' });
     expect(colorBar('snow')['data-ink']).toBe('dark');
     expect(colorBar('sunflower')['data-ink']).toBe('dark');
     expect(colorBar('cherry')['data-ink']).toBeUndefined();
@@ -296,10 +312,12 @@ describe('59 §14 Twelve new colors: eight brighter solids and four weather colo
       expect(flagMoves('partyColor', colors)).toBe(true);
       expect(clothAt('partyColor', colors, 0.1)).not.toEqual(clothAt('partyColor', colors, 0.35));
     }
-    // Heat Wave's still look: gold at the top to red at the bottom.
+    // Heat Wave's still look: gold at the top to red at the bottom, under its dashes (62 §5.5).
     const heat = playerColor('heatWave');
-    expect(partyPixel(heat, 0, 0, 0, true)).toBe('#ffd27a');
-    expect(partyPixel(heat, 0, 7, 0, true)).toBe('#b8301a');
+    const row = (y: number) =>
+      Array.from({ length: 12 }, (_, x) => partyPixel(heat, x, y, 0, true));
+    expect(row(0)).toContain('#ffd27a');
+    expect(row(7)).toContain('#b8301a');
   });
 });
 
@@ -544,8 +562,9 @@ describe('56 §19.5 Where the colors show', () => {
     const html = shop(newPass({ caps: { gold: 500, prism: 20 } }));
     expect(html).toContain('data-category="colors"');
     const cards = html.match(/data-look="color:\w+"/g) ?? [];
-    expect(cards).toHaveLength(50);
-    expect(html.match(/data-color-tag="animated"/g)).toHaveLength(25);
+    // 50, and Thunderstorm (62 §5.2).
+    expect(cards).toHaveLength(51);
+    expect(html.match(/data-color-tag="animated"/g)).toHaveLength(26);
     expect(html.match(/data-color-tag="shine"/g)).toHaveLength(11);
     const cardOf = (id: string) => {
       const at = html.indexOf(`data-look="color:${id}"`);

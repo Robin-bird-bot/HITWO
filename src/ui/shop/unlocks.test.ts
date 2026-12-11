@@ -92,6 +92,10 @@ describe('58 §13: the words', () => {
       prismaticDevice: 'See every minigame',
       goldenDevice: 'Summit Medium or harder without failing a minigame',
       nightmareDevice: 'Beat 20 Tier V minigames',
+      // The covers you earn (62 §4.3; tests in animatedCovers.test.ts).
+      goldenCover: 'Reach 10 summits',
+      prismaticCover: 'Visit every biome',
+      nightmareCover: 'Summit Black Diamond 3 times',
     });
     expect(DONT_COUNT).toBe('Custom hikes and the Gallery don’t count.');
   });

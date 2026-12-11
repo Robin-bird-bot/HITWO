@@ -345,8 +345,14 @@
   color: #6b5b49;
 }
 
-/* A cover (55, section 16.1): the chip wears it, with light words. */
+/*
+ * A cover (55, section 16.1): the chip wears it, with light words. An animated cover's box (62,
+ * section 4.2) stays inside it, behind the words.
+ */
 .passChip[data-cover] {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   color: #fff6e4;
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
 }

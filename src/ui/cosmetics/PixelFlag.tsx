@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { FLAG_H, FLAG_W } from '../../content/flags';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { flagWave, WAVE_FPS, WAVE_FRAMES, type Cloth } from './flagLook';
+import { MOVING_FLAG_FPS } from './flagMotion';
 import styles from './PixelFlag.module.css';
 
 /** The pole's color, as at the summit. */
@@ -144,7 +145,7 @@ function StillFlag({
 }
 
 /** A moving flag's frames a second (its pixels change; the wave keeps its own 7). */
-const MOVING_FPS = 24;
+const MOVING_FPS = MOVING_FLAG_FPS;
 
 /** Every moving flag on screen redraws on one shared clock. */
 const drawers = new Set<(t: number) => void>();
