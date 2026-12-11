@@ -12,12 +12,23 @@
  * ChallengePopup keeps the state (the slots, the open panel) and hands the
  * blocks over; this only lays them out.
  */
-import { useState, type CSSProperties, type ReactNode, type Ref } from 'react';
+import {
+  Children,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { BALANCE } from '../../config/balance';
 import type { GamePopup, Phrase, PhoneRow, TouchInput } from '../../minigames/popups';
 import { phoneRowsFor } from '../../minigames/popups/types';
 import { Tri, TriText } from '../icons/Tri';
+import { moreBelow } from '../layout/moreBelow';
+import { FADE_IN, fadeStyle } from '../loading/fade';
 import type { MinigameSettings } from '../../minigames/types';
 import type { RuleLine } from '../../minigames/popups/types';
 import { GAME } from '../../minigames/screen';
@@ -88,6 +99,43 @@ export function TouchInputPic({ input }: { input: TouchInput }): ReactNode {
       </svg>
       <TriText text={words} />
     </span>
+  );
+}
+
+/**
+ * Prepare on a phone (63-phone-patch.md, section 6): one card per row across
+ * the panel, the name, cost and what it does on the left (a line each), the
+ * slots on the right. The list scrolls up and down, and fades out at the
+ * bottom while there's more below.
+ */
+export function PhoneCards({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const check = useCallback(() => {
+    const el = ref.current;
+    if (el) setMore(moreBelow(el.scrollTop, el.clientHeight, el.scrollHeight));
+  }, []);
+  const count = Children.count(children);
+  useEffect(() => {
+    check();
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    // The sheet changes size (a turn, the browser's bars), and the cards change height.
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    for (const card of Array.from(el.children)) observer.observe(card);
+    return () => observer.disconnect();
+  }, [check, count]);
+  return (
+    <div
+      ref={ref}
+      className={styles.phoneCards}
+      data-more={more || undefined}
+      style={{ '--fade': `${BALANCE.phone.screens.prepareFadePx}px` } as CSSProperties}
+      onScroll={check}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -180,8 +228,9 @@ export function PhoneSheet({
     : null;
   const sw = popup?.phoneSwitch;
 
+  // It fades in as it opens, over the card that lifts into it (63-phone-patch.md, section 8).
   return createPortal(
-    <div className={styles.phoneBack}>
+    <div className={`${styles.phoneBack} ${FADE_IN}`} style={fadeStyle()}>
       <section
         ref={sheetRef}
         className={styles.phoneSheet}
@@ -330,7 +379,7 @@ export function PhoneSheet({
                         </span>
                       </div>
                     )))}
-              {shown === 'prepare' && <div className={styles.phoneCards}>{cards}</div>}
+              {shown === 'prepare' && <PhoneCards>{cards}</PhoneCards>}
             </div>
             <div className={styles.phonePlay}>
               {result ? (
