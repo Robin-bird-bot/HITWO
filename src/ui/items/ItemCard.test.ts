@@ -187,3 +187,61 @@ describe('the back: a walkie-talkie', () => {
     expect(html).toContain('type-icons/food.png');
   });
 });
+
+describe('59 §16: changed numbers on the card', () => {
+  const k = ITEMS.khachapuri!;
+  const base = Number(itemText(k, 3).match(/\d+/)?.[0]);
+  const numbers = (value: number, why: { n: number; source: string }[]) => ({
+    appetite: { value, base, why },
+  });
+  const withNumbers = (n: ReturnType<typeof numbers>) =>
+    renderToStaticMarkup(
+      createElement(ItemCard, {
+        itemId: 'khachapuri',
+        item: { quality: 3 },
+        width: 220,
+        numbers: n,
+      }),
+    );
+  const changed = (html: string) =>
+    html.match(/<span class="[^"]*_changed_[^"]*"[^>]*>[^<]*<\/span>/g);
+
+  it('a raised number is green (data-up) and says why on hover', () => {
+    const html = withNumbers(numbers(base + 1, [{ n: 1, source: 'Meatball Soup' }]));
+    const spans = changed(html) ?? [];
+    expect(spans).toHaveLength(1);
+    expect(spans[0]).toContain('data-up="true"');
+    expect(spans[0]).toContain('title="+1 from Meatball Soup"');
+    expect(spans[0]).toContain(`>${base + 1}</span>`);
+  });
+
+  it('a lowered one is red (no data-up), with every reason', () => {
+    const html = withNumbers(
+      numbers(base - 2, [
+        { n: 1, source: 'Meatball Soup' },
+        { n: -1, source: 'a challenge' },
+        { n: -2, source: 'Food Poisoning' },
+      ]),
+    );
+    const spans = changed(html) ?? [];
+    expect(spans).toHaveLength(1);
+    expect(spans[0]).not.toContain('data-up');
+    expect(spans[0]).toContain(
+      '+1 from Meatball Soup\n−1 from a challenge\n−2 from Food Poisoning',
+    );
+  });
+
+  it('no holder, or nothing changed: plain numbers', () => {
+    expect(changed(card('khachapuri', { item: { quality: 3 } }))).toBeNull();
+    expect(changed(withNumbers(numbers(base, [])))).toBeNull();
+  });
+
+  it('the colors: green #0b7a2a raised, red #b3261e lowered, with a glow', async () => {
+    const css = (await import('./ItemCard.module.css?raw')).default;
+    const rule = (sel: string) =>
+      css.slice(css.indexOf(`${sel} {`), css.indexOf('}', css.indexOf(`${sel} {`)));
+    expect(rule('.changed')).toContain('#b3261e');
+    expect(rule('.changed')).toContain('text-shadow');
+    expect(rule('.changed[data-up]')).toContain('#0b7a2a');
+  });
+});

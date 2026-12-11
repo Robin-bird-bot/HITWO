@@ -160,7 +160,8 @@ describe('the effect engine', () => {
       { op: 'toolUses', delta: 2 },
     ]);
     expect(hiker(s, 'ash').inventory.bag).toEqual([
-      { uid: 'f', itemId: 'energyDrink', appetiteMod: -1 },
+      // The card remembers why (59, section 16).
+      { uid: 'f', itemId: 'energyDrink', appetiteMod: -1, appetiteFrom: { 'a challenge': -1 } },
       { uid: 't', itemId: 'scanner', quality: 3, usesLeft: 1 },
     ]);
     expect(s.log.some((e) => e.kind === 'itemGone' && e.itemId === 'binoculars')).toBe(true);

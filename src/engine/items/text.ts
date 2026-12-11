@@ -7,17 +7,41 @@
  * - [key? ... ] drops out when that value is 0, without showing it
  *   ("+1 Appetite[lucky? and Lucky for this phase].");
  * - at Quality 1, food adds its downside (atQuality1).
+ *
+ * With a holder's changes (59-injuries-slots-and-black-diamond.md, section
+ * 16: `effectiveNumbers`), each changed number shows what the holder really
+ * gets, and `itemTextParts` marks it with its `{ value, base }` so the card
+ * can color it.
  */
 import type { ItemDef } from '../effects';
 import type { NodeType } from '../types';
 import { fullCounters } from './make';
 import { hasQuality, QUALITIES, valueAt, type Quality } from './quality';
 
-function fill(text: string, value: (key: string) => number | undefined): string {
+/** A number something changed for the card's holder: what they get, and what the card says. */
+export interface NumberChange {
+  value: number;
+  base: number;
+}
+export type NumberChanges = Readonly<Record<string, NumberChange>>;
+
+/** A piece of a card's words: plain text, or a number something changed (`key`: its value). */
+export type ItemTextPart = string | ({ key: string; text: string } & NumberChange);
+
+/** Wraps a changed number's key in the filled text, to split it out after. */
+const MARK = '\u0000';
+
+function fill(
+  text: string,
+  value: (key: string) => number | undefined,
+  changes?: NumberChanges,
+): string {
   return text.replace(/\{(\w+)(:s)?\}/g, (all, key: string, plural?: string) => {
     const v = value(key);
     if (v === undefined) return all;
-    return plural ? (v === 1 ? '' : 's') : String(v);
+    if (plural) return v === 1 ? '' : 's';
+    const c = changes?.[key];
+    return c && c.value !== c.base ? `${MARK}${key}${MARK}` : String(v);
   });
 }
 
@@ -53,11 +77,29 @@ export const nodeOfItem = (item: { node?: NodeType; everyNode?: true } | undefin
  * the item was made with (Birkenstocks), or "its node" on a blank card;
  * {packNode} is the node a Resource Pack rolled.
  */
-export function itemText(def: ItemDef, quality?: Quality, node?: ItemNode): string {
+export function itemText(
+  def: ItemDef,
+  quality?: Quality,
+  node?: ItemNode,
+  changes?: NumberChanges,
+): string {
+  return itemTextParts(def, quality, node, changes)
+    .map((p) => (typeof p === 'string' ? p : p.text))
+    .join('');
+}
+
+/** `itemText` in pieces: each number a change touched on its own, with its `{ value, base }`. */
+export function itemTextParts(
+  def: ItemDef,
+  quality?: Quality,
+  node?: ItemNode,
+  changes?: NumberChanges,
+): ItemTextPart[] {
   // A trinket that gave or swapped traits (Phase 10.7).
-  if (def.retired) return 'Retired.';
+  if (def.retired) return ['Retired.'];
   const value = (key: string) =>
-    def.values?.[key] !== undefined ? valueAt(def.values[key], quality) : undefined;
+    changes?.[key]?.value ??
+    (def.values?.[key] !== undefined ? valueAt(def.values[key], quality) : undefined);
   const text = withNode(def.text, node);
   // Optional parts: dropped when their value (or any value inside) is 0.
   const kept = text.replace(
@@ -68,8 +110,15 @@ export function itemText(def: ItemDef, quality?: Quality, node?: ItemNode): stri
       return keys.some((k) => value(k) === 0) ? '' : inner;
     },
   );
-  const main = fill(kept, value);
-  return quality === 1 && def.atQuality1 ? `${main} At Quality 1: ${def.atQuality1}` : main;
+  const main = fill(kept, value, changes);
+  const all = quality === 1 && def.atQuality1 ? `${main} At Quality 1: ${def.atQuality1}` : main;
+  return all
+    .split(MARK)
+    .map((piece, i): ItemTextPart => {
+      const c = i % 2 ? changes?.[piece] : undefined;
+      return c ? { key: piece, text: String(c.value), value: c.value, base: c.base } : piece;
+    })
+    .filter((p) => p !== '');
 }
 
 /** The lowest and highest of a value across Qualities 1–5 (or the given ones). */

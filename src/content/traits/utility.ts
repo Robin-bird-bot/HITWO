@@ -5,6 +5,7 @@
  */
 import { BALANCE } from '../../config/balance';
 import type { Hooks, ItemType, QueryContext, TraitDef } from '../../engine/effects';
+import { changeFoodAppetite } from '../../engine/items/foodChange';
 import type {
   Hiker,
   NodeType,
@@ -363,7 +364,7 @@ export const UTILITY_TRAITS: readonly TraitDef[] = [
     hooks: {
       onCraft(e, ctx) {
         if (e.type !== 'food' || !e.item || !ctx.roll(N.chef.chance)) return;
-        e.item.appetiteMod = (e.item.appetiteMod ?? 0) + N.chef.appetite;
+        changeFoodAppetite(e.item, N.chef.appetite, 'Chef');
         ctx.note(
           ctx.self,
           'Chef',
@@ -659,7 +660,7 @@ export const UTILITY_TRAITS: readonly TraitDef[] = [
           const item = e.item;
           if (!item) return;
           const n = N.talented.bonus;
-          if (e.type === 'food') item.appetiteMod = (item.appetiteMod ?? 0) + n;
+          if (e.type === 'food') changeFoodAppetite(item, n, 'Talented');
           if (e.type === 'tool' && item.usesLeft !== undefined) item.usesLeft += n;
           if (e.type === 'clothes' && item.durability !== undefined) {
             item.durability += n;

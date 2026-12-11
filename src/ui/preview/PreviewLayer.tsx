@@ -13,6 +13,7 @@ import { BALANCE } from '../../config/balance';
 import { CARD_H, CARD_W, HikerCard } from '../hikers/HikerCard';
 import { TraitHover } from '../traits/TraitHover';
 import { PreviewContext, type PreviewApi, type PreviewContent } from './preview';
+import { whyLine, type EffectiveNumbers, type NumberWhy } from '../../engine';
 import { placePopup } from '../layout/placePopup';
 import styles from './PreviewLayer.module.css';
 
@@ -31,6 +32,12 @@ const SIZE = {
   hiker: { w: CARD_W * BALANCE.ui.cardLiftScale, h: CARD_H * BALANCE.ui.cardLiftScale },
 } as const;
 const GAP = 16;
+
+/** The reasons for each number that changed, in the card's order. */
+const changedWhy = (numbers: EffectiveNumbers | undefined): NumberWhy[] =>
+  Object.values(numbers ?? {})
+    .filter((n) => n.value !== n.base)
+    .flatMap((n) => n.why);
 
 interface Shown {
   content: PreviewContent;
@@ -119,10 +126,27 @@ export function PreviewLayer({ children }: { children: ReactNode }) {
     if (c.kind === 'hiker') {
       place = { left: (STAGE_WIDTH - size.w) / 2, top: (STAGE_HEIGHT - size.h) / 2 };
     }
+    // Why its holder's numbers changed (59, section 16): "+1 from Meatball Soup".
+    const why = c.kind === 'item' ? changedWhy(c.numbers) : [];
     card =
       c.kind === 'item' ? (
         <>
-          <ItemCard itemId={c.itemId} item={c.item} unrolled={c.unrolled} width={size.w} />
+          <ItemCard
+            itemId={c.itemId}
+            item={c.item}
+            unrolled={c.unrolled}
+            width={size.w}
+            {...(c.numbers ? { numbers: c.numbers } : {})}
+          />
+          {why.length > 0 && (
+            <span className={`${styles.note} ${styles.why}`}>
+              {why.map((w, i) => (
+                <span key={i} data-up={w.n > 0 || undefined}>
+                  {whyLine(w)}
+                </span>
+              ))}
+            </span>
+          )}
           {(c.note || c.unrolled) && (
             <span className={styles.note}>
               {c.note ?? 'Quality not rolled yet: the ranges cover Qualities 1 to 5.'}

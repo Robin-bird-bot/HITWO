@@ -557,6 +557,13 @@ export interface ItemInstance {
   /** Food: gives this much more (or less) Appetite (a challenge's −1, Meatball Soup's +1). */
   appetiteMod?: number;
   /**
+   * Food: why `appetiteMod` is what it is, by source words ("Meatball Soup":
+   * 1, "a challenge": −1), for the card (59-injuries-slots-and-black-diamond.md,
+   * section 16). Changed only through `changeFoodAppetite`. Missing on a card
+   * from before: its change reads by its sign.
+   */
+  appetiteFrom?: Record<string, number>;
+  /**
    * Food that remembers who has eaten from it (54-difficulty-storm-and-food.md,
    * section 1): the Old Spaghetti Factory's Happy once per hiker, Meatball
    * Soup's and Butterfinger's first bite. Empty or missing: nobody yet.

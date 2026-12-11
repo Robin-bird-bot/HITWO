@@ -146,10 +146,22 @@ export {
   counterRange,
   itemRangeText,
   itemText,
+  itemTextParts,
   nodeOfItem,
   rangeWords,
   valueRange,
+  type NumberChange,
+  type NumberChanges,
+  type ItemTextPart,
 } from './items/text';
+export {
+  effectiveNumbers,
+  numberChanges,
+  whyLine,
+  type EffectiveNumber,
+  type EffectiveNumbers,
+  type NumberWhy,
+} from './items/effective';
 export { recipeSize, type Recipe, type RecipePart } from './items/recipe';
 export {
   durabilityLeft,
