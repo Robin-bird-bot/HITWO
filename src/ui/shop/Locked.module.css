@@ -32,6 +32,8 @@
   font: 700 10px var(--font-lcd);
   letter-spacing: 0.14em;
   color: #2e7d6b;
+  /* A long one (BLACK DIAMOND SUMMITS 1 OF 3) breaks into even lines, not one word alone. */
+  text-wrap: balance;
 }
 
 /* Earned, not looked at yet: a gold tag in the corner. */
