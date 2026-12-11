@@ -11,17 +11,22 @@
  *   back here, dimmed with who was kept. Leaving keeps the rest in the tray.
  * - **Nothing is lost:** closed halfway (Esc), a pack stays in the tray with
  *   the cards it drew, and so do a bundle's unopened packs.
+ * - **Lighter effects** (63-phone-patch.md, section 3): a bundle's packs
+ *   float without filters (a gradient glow and an ellipse shadow), and an
+ *   opened one holds still.
  */
 import { useEffect, useState, type CSSProperties } from 'react';
 import { PACKS, type PackId } from '../../../content/packs';
 import type { KeptPack } from '../../../store/packOpening';
 import type { TrailPass, UnopenedPack } from '../../../store/passes';
+import { lighter } from '../../app/device';
 import { passStore } from '../../app/gameStore';
 import { useReducedMotion } from '../../app/useReducedMotion';
+import { useCoverBackground } from '../../select/background/cover';
 import { PackFront } from '../packs/PackArt';
 import { BACK_TO_SHOP, bundleLine, hikerName, LEAVE, OPEN, OPENED, youKept } from './openingWords';
 import styles from './PackOpening.module.css';
-import { PackRip, type RipStage } from './PackRip';
+import { PackLight, PackRip, type RipStage } from './PackRip';
 
 /** How far along a pack is, for the Trading Post (the wallet comes back for the end). */
 export type OpeningPhase = RipStage;
@@ -40,6 +45,8 @@ export function PackOpening({
 }) {
   // What was in the tray at this place when it opened: the tray shifts once a pack leaves it.
   const [first] = useState<UnopenedPack | undefined>(() => pass.unopened[index]);
+  // The Trading Post's rays hold one still frame behind it (63-phone-patch.md, section 2).
+  useCoverBackground(!!first);
   const bundle = !!first && !!PACKS[first.pack].bundle;
   /** A bundle's pack being opened: its place in `inside` (or `ripped`, the one ripped before), and which. */
   const [open, setOpen] = useState<{ inner: number | 'ripped'; pack: PackId } | null>(null);
@@ -107,6 +114,7 @@ function BundleView({
   onClose(): void;
 }) {
   const reduced = useReducedMotion();
+  const [light] = useState(lighter);
   // Its packs are picked as it opens (a moment after this first draw).
   const picked = !!entry.inside || !!entry.draw || !!entry.done?.length;
   const def = PACKS[entry.pack];
@@ -123,7 +131,12 @@ function BundleView({
     ...waiting.map((w) => ({ pack: w.pack, kept: null, inner: w.inner })),
   ];
   return (
-    <div className={styles.room} data-bundle={entry.pack} data-still={reduced || undefined}>
+    <div
+      className={styles.room}
+      data-bundle={entry.pack}
+      data-still={reduced || undefined}
+      data-lighter={light || undefined}
+    >
       <div className={styles.dim} style={{ opacity: 0.45 }} />
       <div className={styles.ui}>
         <h2 className={styles.title}>{def.name}</h2>
@@ -147,6 +160,7 @@ function BundleView({
               }
             >
               <span className={styles.bundleArt}>
+                {light && <PackLight />}
                 <PackFront pack={s.pack} height={340} />
               </span>
               {s.kept ? (

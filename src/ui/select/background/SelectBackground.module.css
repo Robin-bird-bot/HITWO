@@ -5,10 +5,15 @@
   pointer-events: none;
 }
 
+/*
+ * Drawn at its chunky size (63-phone-patch.md, section 2): one canvas pixel a
+ * chunk, scaled up here without smoothing.
+ */
 .canvas {
   display: block;
   width: 100%;
   height: 100%;
+  image-rendering: pixelated;
 }
 
 /* The packing screen's dark preset: a soft vignette over the paint. */

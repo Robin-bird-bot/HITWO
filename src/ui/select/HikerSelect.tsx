@@ -95,6 +95,7 @@ import { PathsWindow } from './PathsWindow';
 import { emitTut } from '../tutorial/bus';
 import { EMPTY_BUILDS, noneFit, pickTeam, type Lineup, type TeamBuilds } from './teamBuilder';
 import { TeamBuilderWindow } from './TeamBuilderWindow';
+import { useCoverBackground } from './background/cover';
 import styles from './HikerSelect.module.css';
 import {
   CANCEL,
@@ -1627,6 +1628,8 @@ function LiftedCard({
   const boxRef = useRef<HTMLDivElement>(null);
   const [turn, setTurn] = useState(0);
   const [leaving, setLeaving] = useState(false);
+  // The swirl holds still behind the veil (63-phone-patch.md, section 2), until the card goes back.
+  useCoverBackground(!leaving);
   const [side, setSide] = useState<TurnSide | null>(null);
   const w = (1000 * L.height * CARD_W) / CARD_H;
   const middle: Rect = { x: (1600 - w) / 2, y: (1000 - 1000 * L.height) / 2 - 10, w };

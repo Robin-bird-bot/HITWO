@@ -21,6 +21,11 @@
  *
  * Under reduced motion nothing bobs, flies or tears: the cards fade in face
  * down where they float, and turn with a fade.
+ *
+ * Lighter effects (63-phone-patch.md, section 3): the dust and light canvases
+ * are half size (scaled once here, so the drawing is the same), with half the
+ * motes and sparks and two fewer ribbons. The sounds, steps and timing don't
+ * change.
  */
 import { sfx, type SoundHandle } from '../../../audio/engine';
 import { BALANCE } from '../../../config/balance';
@@ -32,6 +37,7 @@ import {
   drawRays,
   drawSparks,
   makeMotes,
+  moteCount,
   rank,
   rarityRgb,
   rayColor,
@@ -51,6 +57,19 @@ export const PACK = {
   x: Math.round(800 - O.packW / 2),
   y: 175,
 };
+/**
+ * The dust and light canvases' share of the stage: whole, or with Lighter
+ * effects half (800 × 500, scaled up by CSS; 63-phone-patch.md, section 3).
+ */
+export const canvasScale = (lighter: boolean): number =>
+  lighter ? BALANCE.phone.lighter.canvasScale : 1;
+
+/** A dust or light canvas's size in its own pixels. */
+export const canvasSize = (lighter: boolean): { w: number; h: number } => ({
+  w: Math.round(STAGE.w * canvasScale(lighter)),
+  h: Math.round(STAGE.h * canvasScale(lighter)),
+});
+
 /** The tear line, as a share of the pack's height: just under the crimp. */
 export const TEAR = 0.086;
 /** How far the camera rises to the cards. */
@@ -161,9 +180,10 @@ export class Scene {
   private readonly hooks: SceneHooks;
   private readonly packRgb: Rgb;
   private readonly reduced: boolean;
+  private readonly lighter: boolean;
   private readonly fx: CanvasRenderingContext2D | null;
   private readonly dust: CanvasRenderingContext2D | null;
-  private readonly motes = makeMotes();
+  private readonly motes: ReturnType<typeof makeMotes>;
   private raf = 0;
   private stopped = false;
   private last = clock();
@@ -196,14 +216,26 @@ export class Scene {
   constructor(
     els: SceneEls,
     hooks: SceneHooks,
-    { packColor, reduced }: { packColor: Rgb; reduced: boolean },
+    {
+      packColor,
+      reduced,
+      lighter = false,
+    }: { packColor: Rgb; reduced: boolean; lighter?: boolean },
   ) {
     this.els = els;
     this.hooks = hooks;
     this.packRgb = packColor;
     this.reduced = reduced;
+    this.lighter = lighter;
+    this.motes = makeMotes(moteCount(lighter));
     this.fx = els.fx.getContext('2d');
     this.dust = els.dust.getContext('2d');
+    // Lighter: the canvases are smaller (PackRip sizes them); everything is still drawn in stage px.
+    // Set, not multiplied: a second Scene on the same canvas (React's StrictMode builds it twice
+    // in dev) must not scale it again.
+    const k = canvasScale(lighter);
+    this.fx?.setTransform(k, 0, 0, k, 0, 0);
+    this.dust?.setTransform(k, 0, 0, k, 0, 0);
     els.room.addEventListener('pointerdown', this.down);
     els.room.addEventListener('pointermove', this.move);
     els.room.addEventListener('pointerup', this.up);
@@ -393,7 +425,7 @@ export class Scene {
     sfx('card.flip');
     CHIMES[c.rarity].forEach((id, k) => sfx(id, { delay: 0.16 + k * 0.16, volume: 0.7 }));
     if (!this.reduced) {
-      burst(this.sparks, c.pos.x + c.L.w / 2, c.pos.y + c.L.h / 2, c.rarity);
+      burst(this.sparks, c.pos.x + c.L.w / 2, c.pos.y + c.L.h / 2, c.rarity, 1, this.lighter);
       const s = O.build[c.rarity].shake;
       if (s) this.shake = Math.max(this.shake, s * 0.6);
     }
@@ -548,9 +580,10 @@ export class Scene {
           color,
           fade: this.phase === 'rays' ? 1 : Math.max(0, 1 - (T - this.flyAt) / 0.9),
           flare: this.flareAt ? Math.exp(-(T - this.flareAt) * 3.5) : 0,
+          lighter: this.lighter,
         });
         if (this.phase === 'rays' && Math.random() < 0.9)
-          rise(this.sparks, mouth.x - sx, mouth.y - sy - this.cam, this.best, color);
+          rise(this.sparks, mouth.x - sx, mouth.y - sy - this.cam, this.best, color, this.lighter);
         if (this.flareAt) drawFlash(fx, this.best, T - this.flareAt, STAGE.w, STAGE.h);
       }
       this.sparks = drawSparks(fx, this.sparks, dt, sx, this.cam + sy);
@@ -657,6 +690,7 @@ export class Scene {
               c.to.y + (c.L.h * 1.25) / 2,
               c.rarity,
               2,
+              this.lighter,
             );
         });
     }

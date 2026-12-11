@@ -7,12 +7,16 @@
  * - **Color:** the pack's own for the first [45] % of the build, then turning
  *   to the best card's rarity, done at the climax.
  * - **Size** grows with the rarity (1, 1.22, 1.44, 1.66).
+ * - **Lighter effects** (63-phone-patch.md, section 3): half the motes and
+ *   sparks, and two fewer ribbons (`BALANCE.phone.lighter`).
  */
 import { BALANCE } from '../../../config/balance';
 import { RARITIES, type Rarity } from '../../../content/hikerLocks';
 import { RARITY_COLORS } from '../../../content/packs';
 
 const O = BALANCE.ui.shop.opening;
+const BITS = O.bits;
+const LIGHT = BALANCE.phone.lighter;
 
 export type Rgb = readonly [number, number, number];
 
@@ -42,6 +46,35 @@ export function rayColor(pack: Rgb, rarity: Rgb, t: number, sec: number): Rgb {
   return pack.map((v, i) => Math.round(v + (rarity[i]! - v) * k)) as unknown as Rgb;
 }
 
+/**
+ * `part` of `n` bits: the whole ones, and the one left over by chance (`roll`,
+ * 0 to 1), so over many frames it comes out at exactly that share.
+ */
+export function shareOf(n: number, part: number, roll: number): number {
+  const x = n * part;
+  const whole = Math.floor(x);
+  return whole + (roll < x - whole ? 1 : 0);
+}
+
+/** How many dust motes float in the room. */
+export const moteCount = (lighter: boolean): number =>
+  lighter ? Math.round(BITS.motes * LIGHT.motes) : BITS.motes;
+
+/** How many sparks burst from a card turning (`big` for the kept cards' burst). */
+export const burstCount = (r: Rarity, big: number, lighter: boolean, roll: number): number =>
+  shareOf((rank(r) + 1) * BITS.burstPerRank * big, lighter ? LIGHT.sparks : 1, roll);
+
+/** How many sparks rise from the pack's mouth this frame. */
+export const riseCount = (r: Rarity, lighter: boolean, roll: number): number =>
+  shareOf(BITS.rise + rank(r), lighter ? LIGHT.sparks : 1, roll);
+
+/** How many white ribbons spiral up (with Lighter effects, Common has none). */
+export const ribbonCount = (best: Rarity, lighter: boolean): number =>
+  Math.max(
+    0,
+    BITS.ribbons + Math.min(BITS.ribbonsMore, rank(best)) - (lighter ? LIGHT.ribbonsFewer : 0),
+  );
+
 export interface Spark {
   x: number;
   y: number;
@@ -56,8 +89,15 @@ export interface Spark {
 const WHITE: Rgb = [255, 255, 255];
 
 /** A burst of sparks from a card turning (more for rarer). */
-export function burst(sparks: Spark[], x: number, y: number, r: Rarity, big = 1): void {
-  const n = (rank(r) + 1) * 14 * big;
+export function burst(
+  sparks: Spark[],
+  x: number,
+  y: number,
+  r: Rarity,
+  big = 1,
+  lighter = false,
+): void {
+  const n = burstCount(r, big, lighter, Math.random());
   const c = rarityRgb(r);
   for (let k = 0; k < n; k++) {
     const a = Math.random() * Math.PI * 2;
@@ -76,8 +116,16 @@ export function burst(sparks: Spark[], x: number, y: number, r: Rarity, big = 1)
 }
 
 /** Sparks rising from the pack's mouth while the rays build. */
-export function rise(sparks: Spark[], x: number, y: number, r: Rarity, color: Rgb): void {
-  for (let k = 0; k < 2 + rank(r); k++)
+export function rise(
+  sparks: Spark[],
+  x: number,
+  y: number,
+  r: Rarity,
+  color: Rgb,
+  lighter = false,
+): void {
+  const n = riseCount(r, lighter, Math.random());
+  for (let k = 0; k < n; k++)
     sparks.push({
       x: x + (Math.random() - 0.5) * 60,
       y,
@@ -124,6 +172,8 @@ export interface RaysFrame {
   fade: number;
   /** The climax's flare (1 at the climax, dying away). */
   flare: number;
+  /** Lighter effects: fewer ribbons. */
+  lighter?: boolean;
 }
 
 /** The core glow, the beams and the ribbons. */
@@ -176,7 +226,7 @@ export function drawRays(ctx: CanvasRenderingContext2D, f: RaysFrame): void {
   }
 
   // White ribbons spiralling up.
-  const ribbons = 2 + Math.min(2, rank(f.best));
+  const ribbons = ribbonCount(f.best, !!f.lighter);
   ctx.lineCap = 'round';
   for (let k = 0; k < ribbons; k++) {
     const ph = (k * Math.PI * 2) / ribbons;
@@ -228,7 +278,7 @@ export interface Mote {
 }
 
 /** Dust in the room, drifting up slowly (and down as the camera rises). */
-export const makeMotes = (n = 70): Mote[] =>
+export const makeMotes = (n: number = BITS.motes): Mote[] =>
   Array.from({ length: n }, () => ({
     x: Math.random() * 1600,
     y: Math.random() * 2600 - 1300,

@@ -1,11 +1,14 @@
 /**
  * Settings → Controls (60-phone-controls.md, section 2), in the main menu's
  * Settings and the ☰ menu in a hike: Playing on (switches at once), the
- * joysticks fixed in the corners or floating where the thumb lands, and the
- * stick size (Claude's call). All three belong to this browser, not a pass.
+ * joysticks fixed in the corners or floating where the thumb lands, the
+ * stick size (Claude's call), and Lighter effects (63-phone-patch.md,
+ * section 1). All four belong to this browser, not a pass.
  */
+import { useDeviceSetting } from '../app/deviceSetting';
 import {
   JOYSTICKS_SETTING,
+  LIGHTER_SETTING,
   STICK_SIZE_SETTING,
   setDevice,
   useDevice,
@@ -54,6 +57,7 @@ export function ControlsSettings() {
   const device = useDevice();
   const joysticks = useJoysticks();
   const stickSize = useStickSize();
+  const lighter = useDeviceSetting(LIGHTER_SETTING);
   return (
     <div className={top.setting}>
       <span className={top.settingName}>Controls</span>
@@ -85,6 +89,17 @@ export function ControlsSettings() {
           { id: 'big', label: 'Big' },
         ]}
         onPick={(id) => STICK_SIZE_SETTING.set(id)}
+      />
+      <Row
+        name="Lighter effects"
+        value={lighter}
+        choices={[
+          { id: 'auto', label: 'AUTO' },
+          { id: 'on', label: 'ON' },
+          { id: 'off', label: 'OFF' },
+        ]}
+        line="· Smoother on phones. AUTO turns it on in Phone mode."
+        onPick={(id) => LIGHTER_SETTING.set(id)}
       />
     </div>
   );

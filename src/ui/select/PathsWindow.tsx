@@ -14,6 +14,7 @@ import { cardFor } from '../hikers/cardData';
 import { HikerCard } from '../hikers/HikerCard';
 import { TrailsBody } from '../trails/SkillTrails';
 import { previewView } from '../trails/trailsView';
+import { useCoverBackground } from './background/cover';
 import styles from './PathsWindow.module.css';
 
 const WIN = { width: 1500, height: 860 };
@@ -34,6 +35,8 @@ export function PathsWindow({
   onClose(): void;
 }) {
   useOpenSound('trails.open');
+  // The swirl holds still behind the window (63-phone-patch.md, section 2).
+  useCoverBackground(true);
   const data = cardFor(hikerId);
   const at = order.indexOf(hikerId);
   const prev = order.length > 1 ? order[(at - 1 + order.length) % order.length] : undefined;

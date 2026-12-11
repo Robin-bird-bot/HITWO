@@ -12,6 +12,13 @@
  * to the wallet. Choosing is a new hiker or a repeat to cash in (`CASH IN ▶`);
  * a pack of only repeats cashes one in. The Mini Pack cashes in both as they
  * turn (`CASHED IN`).
+ *
+ * Lighter effects (63-phone-patch.md, section 3; `data-lighter` on the room,
+ * read once as the pack opens): the dust and light canvases at half size, and
+ * no moving filters. The pack's shadow is a soft ellipse under it and its
+ * colored glow a gradient behind it; the cards lose their rims and their
+ * glow's blur (a gradient that only changes opacity); the cards not chosen
+ * dim under a dark layer. With it off, the look is today's.
  */
 import {
   useEffect,
@@ -26,7 +33,7 @@ import { BALANCE } from '../../../config/balance';
 import { PACKS, RARITY_COLORS, type PackId } from '../../../content/packs';
 import { drawnCards, type KeptPack, type PackCard, type Reward } from '../../../store/packOpening';
 import { passStore } from '../../app/gameStore';
-import { deviceLine, useIsPhone } from '../../app/device';
+import { deviceLine, lighter, useIsPhone } from '../../app/device';
 import { useReducedMotion } from '../../app/useReducedMotion';
 import { CARD_W, HikerCard } from '../../hikers/HikerCard';
 import { useTooltip } from '../../layout/Tooltip';
@@ -61,8 +68,18 @@ import {
   youHave,
 } from './openingWords';
 import styles from './PackOpening.module.css';
+import { cardLook } from './cardLook';
 import { hexRgb } from './rays';
-import { cardLayout, PACK, Scene, TEAR, zigzag, type CardEls, type ScenePhase } from './scene';
+import {
+  canvasSize,
+  cardLayout,
+  PACK,
+  Scene,
+  TEAR,
+  zigzag,
+  type CardEls,
+  type ScenePhase,
+} from './scene';
 
 const O = BALANCE.ui.shop.opening;
 
@@ -87,15 +104,6 @@ const stageOf = (p: ScenePhase): RipStage =>
       : p === 'turn' || p === 'choose'
         ? 'turn'
         : 'cards';
-
-/** A rarity's edge glow on the card's outline (14.1): none for Common. */
-function rimOf(rarity: PackCard['rarity']): string {
-  const g = O.glow[rarity];
-  if (!g) return 'none';
-  const c = RARITY_COLORS[rarity];
-  const rim = `drop-shadow(0 0 ${g.rim * 0.5}px ${c}) drop-shadow(0 0 ${g.rim}px ${c})`;
-  return rarity === 'legendary' ? `${rim} drop-shadow(0 0 ${g.rim * 1.6}px ${c})` : rim;
-}
 
 export function PackRip({
   passId,
@@ -123,6 +131,8 @@ export function PackRip({
   const shop = useShop();
   const reduced = useReducedMotion();
   const phone = useIsPhone();
+  // Lighter effects, as the pack opens: the canvases keep their size for the whole pack.
+  const [light] = useState(lighter);
   const [phase, setPhase] = useState<ScenePhase>('idle');
   const [drawn, setDrawn] = useState<Drawn | null>(null);
   const [chosen, setChosen] = useState<number[]>([]);
@@ -242,7 +252,7 @@ export function PackRip({
         },
         turned: (i) => live.current.collect(i),
       },
-      { packColor: hexRgb(PACKS[pack].color), reduced },
+      { packColor: hexRgb(PACKS[pack].color), reduced, lighter: light },
     );
     scene.current = s;
     packEl.current?.focus({ preventScroll: true });
@@ -356,6 +366,7 @@ export function PackRip({
   const showLine = !!drawn && !ripping && phase !== 'rays' && phase !== 'take';
 
   const layout = drawn ? cardLayout(drawn.cards.length) : [];
+  const canvas = canvasSize(light);
   const packStyle = {
     left: PACK.x,
     top: PACK.y,
@@ -372,9 +383,10 @@ export function PackRip({
       data-phase={phase}
       data-picked={(choosing && !mini && chosen.length > 0) || undefined}
       data-still={reduced || undefined}
+      data-lighter={light || undefined}
     >
       <div ref={dim} className={styles.dim} />
-      <canvas ref={dust} className={styles.dust} width={1600} height={1000} />
+      <canvas ref={dust} className={styles.dust} width={canvas.w} height={canvas.h} />
       <div ref={world} className={styles.world}>
         <div
           ref={halo}
@@ -397,6 +409,7 @@ export function PackRip({
           data-pack={pack}
           onKeyDown={onPackKey}
         >
+          {light && <PackLight />}
           <div className={styles.half} style={{ clipPath: zigzag(false, TEAR * 100) }}>
             <PackFront pack={pack} height={PACK.h} />
           </div>
@@ -423,7 +436,7 @@ export function PackRip({
 
         {drawn?.cards.map((c, i) => {
           const L = layout[i]!;
-          const g = O.glow[c.rarity];
+          const look = cardLook(c.rarity, light);
           const keptThis = !!kept && picked.includes(i);
           return (
             <div
@@ -457,20 +470,13 @@ export function PackRip({
                 onCard(i);
               }}
             >
-              {g && (
+              {look.glow && (
                 <div
                   ref={(el) => {
                     cardEls.current[i] = { ...cardEls.current[i], glow: el ?? undefined };
                   }}
                   className={styles.glow}
-                  style={{
-                    left: `${-30 * g.spread}%`,
-                    top: `${-22 * g.spread}%`,
-                    width: `${100 + 60 * g.spread}%`,
-                    height: `${100 + 44 * g.spread}%`,
-                    filter: `blur(${g.blur}px)`,
-                    background: `radial-gradient(circle, ${RARITY_COLORS[c.rarity]}, transparent 65%)`,
-                  }}
+                  style={look.glow}
                 />
               )}
               <div className={styles.ring} />
@@ -480,21 +486,17 @@ export function PackRip({
                 }}
                 className={styles.flip}
               >
-                <div
-                  className={`${styles.face} ${styles.back}`}
-                  style={{ filter: O.glowBeforeTurn ? rimOf(c.rarity) : 'none' }}
-                >
+                <div className={`${styles.face} ${styles.back}`} style={look.back}>
                   <CardBack scale={L.w / CARD_W} />
                 </div>
-                <div
-                  className={`${styles.face} ${styles.front}`}
-                  style={{ filter: rimOf(c.rarity) }}
-                >
+                <div className={`${styles.face} ${styles.front}`} style={look.front}>
                   {/* Card art shows for a hiker the pass had; hats never here (55, 15.4 and 17.2). */}
                   <HikerCard hikerId={c.id} scale={L.w / CARD_W} side="front" hat={null} />
                   {c.have && <RepeatFace card={c} />}
                 </div>
               </div>
+              {/* Lighter: a card not chosen dims under this, not a brightness filter. */}
+              {light && <div className={styles.shade} />}
               {!c.have && <span className={styles.newTab}>{NEW}</span>}
               <span
                 className={styles.tag}
@@ -507,7 +509,7 @@ export function PackRip({
           );
         })}
       </div>
-      <canvas ref={fx} className={styles.fx} width={1600} height={1000} />
+      <canvas ref={fx} className={styles.fx} width={canvas.w} height={canvas.h} />
 
       <div className={styles.ui}>
         <h2 className={styles.title} data-off={!title || undefined}>
@@ -544,6 +546,20 @@ export function PackRip({
         {(turning || choosing) && drawn && <p className={styles.foot}>{FOOT}</p>}
       </div>
     </div>
+  );
+}
+
+/**
+ * Lighter effects: a pack's shadow and colored glow drawn once, in place of
+ * its moving drop-shadow filters (63, section 3): a gradient in the pack's
+ * color behind it, and a soft dark ellipse under it. They move with the pack.
+ */
+export function PackLight() {
+  return (
+    <>
+      <span className={styles.packGlow} aria-hidden="true" data-pack-light="glow" />
+      <span className={styles.packShadow} aria-hidden="true" data-pack-light="shadow" />
+    </>
   );
 }
 

@@ -3323,6 +3323,26 @@ export const BALANCE = {
     },
     /** Settings → Controls' Stick size: Big draws the sticks this much bigger (§2). TODO(wyatt): [1.25], Claude's call. */
     bigStick: 1.25,
+    /**
+     * Lighter effects (63-phone-patch.md, sections 1–3): Settings → Controls,
+     * AUTO on in Phone mode.
+     */
+    lighter: {
+      /** The swirl and the Trading Post's rays draw at most this many frames a second (every other frame). TODO(wyatt): [30]. */
+      fps: 30,
+      /**
+       * A frame comes due this share of a frame's time early, so a 60 Hz
+       * screen draws every other frame however its frames jitter. TODO(wyatt): 0.2, Claude's call.
+       */
+      frameSlack: 0.2,
+      /** Opening a pack: the dust and light canvases at this share of their size (800 × 500), scaled up by CSS. TODO(wyatt): ½, the spec's. */
+      canvasScale: 0.5,
+      /** Opening a pack: this share of the dust motes, and of the sparks. TODO(wyatt): [½] and [½]. */
+      motes: 0.5,
+      sparks: 0.5,
+      /** Opening a pack: this many fewer ribbons (Common then has none). TODO(wyatt): [2]. */
+      ribbonsFewer: 2,
+    },
     /** Turn your phone sideways: the phone outline turns once per this long (s, §3). TODO(wyatt): 2.4, Wyatt's. */
     turnLoopSec: 2.4,
     /** Typing: the focused field scrolls into view once the keyboard is up, this long after (ms, §4). TODO(wyatt): [300], Claude's guess. */
@@ -10657,6 +10677,12 @@ export const BALANCE = {
     /** A hiker card turns over in this long (ms). TODO(wyatt): [0.35 s]. */
     cardFlipMs: 350,
     /**
+     * A hiker card this far outside the window (px) counts as out of view, and
+     * its moving colors and shine hold still (awayCards.ts; 63's Hiker Select
+     * measuring). TODO(wyatt): 100, Claude's call.
+     */
+    cardAwayMarginPx: 100,
+    /**
      * The trading card's hover (41-phase-12d.md, section 1): it tilts toward
      * the pointer, `tiltUpDown` degrees up and down and `tiltSideways` side
      * to side, and rises `liftPx` (card pixels), with a holo shine.
@@ -10863,7 +10889,7 @@ export const BALANCE = {
     /**
      * The Trading Post (55-medium-fixes-caps-and-the-shop.md, section 10).
      * Its background (10.2) runs on hiker select's loop (`selectBackground`'s
-     * pixel ratio, drift and ease): [150] pixel rows, [10] rays, the purple
+     * drift and ease, drawn at its chunky size): [150] pixel rows, [10] rays, the purple
      * and red sets crossing once each way every [16] s, the rays' center
      * leaning `pull` toward the pointer (Claude's, like hiker select's). A
      * pack opens over it dimmed to [0.55]. TODO(wyatt): [150], [10], [16],
@@ -10967,17 +10993,28 @@ export const BALANCE = {
         >,
         glowBeforeTurn: true,
         skipFadeSec: 0.2,
+        /**
+         * The light's bits (rays.ts), from the preview: dust motes in the
+         * room; sparks as a card turns, this many per rarity step (Common
+         * 1×, Legendary 4×); sparks rising from the pack's mouth each frame
+         * of the rays, Common's and one more per step; and white ribbons,
+         * Common's and one more per step, up to this many more. Lighter
+         * effects draws fewer (`BALANCE.phone.lighter`).
+         * TODO(wyatt): 70, 14, 2, 2 and 2, the preview's (moved here in 63).
+         */
+        bits: { motes: 70, burstPerRank: 14, rise: 2, ribbons: 2, ribbonsMore: 2 },
       },
     },
     selectBackground: {
       /** How much the paint twists toward the edges. */
       swirl: 1.2,
-      /** How many pixel rows tall the screen is (chunkier when lower). */
+      /**
+       * How many pixel rows tall the screen is (chunkier when lower). The
+       * canvas is drawn this many pixels tall and scaled up (63, section 2).
+       */
       pixels: 150,
       /** How much the paint bends toward the pointer. */
       pull: 0.5,
-      /** Never drawn at more than this many device pixels per screen pixel. */
-      maxPixelRatio: 1.5,
       /** With the pointer away, the bend drifts in a loop this long (s)... */
       driftSeconds: 40,
       /** ...this far from the middle (0 to 0.5 of the screen). */

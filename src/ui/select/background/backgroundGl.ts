@@ -5,14 +5,21 @@
  * 10.2) run on the same loop with their own shader (`startShader`).
  *
  * - One WebGL2 fragment shader on one full-screen triangle.
- * - Drawn at no more than 1.5× device pixels; paused while the tab is hidden.
+ * - Drawn at its chunky size (63-phone-patch.md, section 2): the canvas is
+ *   as many pixels tall as the picture has chunky rows (`uPixels`), as wide
+ *   as the box's shape needs, and CSS scales it up with
+ *   `image-rendering: pixelated`. The shader's rounding then lands one chunk
+ *   on each canvas pixel: the same look, a small share of the work.
+ * - Paused while the tab is hidden, and on one still frame while something
+ *   covers it (`cover.ts`).
+ * - Lighter effects: at most [30] frames a second (every other frame).
  * - Under reduced motion: one still frame (drawn again only when the size
  *   changes).
  * - No WebGL2, or a shader that won't compile: nothing is drawn and the
  *   plain fallback color behind the canvas shows.
  *
- * The browser bits (frames, visibility, pixel ratio) come in through
- * `BackgroundEnv`, so tests can drive it with a fake GL context.
+ * The browser bits (frames, visibility, pixel ratio, covers, Lighter) come in
+ * through `BackgroundEnv`, so tests can drive it with a fake GL context.
  */
 import { BALANCE } from '../../../config/balance';
 import FRAGMENT_BODY from '../../../shaders/hiker-select-bg.frag?raw';
@@ -103,6 +110,8 @@ export interface ShaderSpec {
   constants(gl: WebGL2RenderingContext, at: UniformSpots): void;
   /** Where its clock starts (s): 0 unless it says. */
   startTime?: number;
+  /** How many chunky pixel rows tall its picture is (its `uPixels`): the canvas's height. */
+  rows: number;
 }
 
 /** A frame after a long gap (a hidden tab) moves time on by at most this (s). */
@@ -122,6 +131,37 @@ export interface BackgroundEnv {
   cancelFrame(id: number): void;
   /** The tab isn't visible. */
   hidden(): boolean;
+  /** Something covers the background (`cover.ts`): it holds one still frame. */
+  covered(): boolean;
+  /** At most this many frames a second (Lighter effects), or null for every frame. */
+  fps(): number | null;
+}
+
+/**
+ * The canvas's size (63, section 2): `rows` pixels tall (or the box's own
+ * device pixels, when it's shorter than that), and as wide as the box's shape
+ * needs at that height.
+ */
+export function chunkCanvasSize(
+  boxW: number,
+  boxH: number,
+  pixelRatio: number,
+  rows: number,
+): { w: number; h: number } {
+  if (boxW <= 0 || boxH <= 0) return { w: 1, h: 1 };
+  const h = Math.max(1, Math.min(Math.round(rows), Math.round(boxH * (pixelRatio || 1))));
+  return { w: Math.max(1, Math.round((boxW / boxH) * h)), h };
+}
+
+/**
+ * Is a frame due at `now` (ms), the last drawn at `last`, at most `fps` a
+ * second? A frame comes due a little early (`frameSlack` of a frame's time),
+ * so a 60 Hz screen draws every other frame however its frames jitter.
+ */
+export function frameDue(now: number, last: number | null, fps: number | null): boolean {
+  if (last === null || !fps || fps <= 0) return true;
+  const gap = 1000 / fps;
+  return now - last >= gap * (1 - BALANCE.phone.lighter.frameSlack);
 }
 
 export interface Background {
@@ -156,6 +196,7 @@ export function selectShader(preset: BackgroundPreset = BG_PRESETS.select): Shad
   return {
     fragment: FRAGMENT_SOURCE,
     uniforms: UNIFORMS,
+    rows: BALANCE.ui.selectBackground.pixels,
     constants(gl, at) {
       const tune = BALANCE.ui.selectBackground;
       gl.uniform3fv(at.uDeep ?? null, hexToRgb(preset.deep));
@@ -212,9 +253,9 @@ export function startBackground(
 }
 
 /**
- * Starts drawing a shader on `canvas`: the frame loop, the pixel ratio cap,
- * the pause in a hidden tab and the still frame under reduced motion. Null
- * without WebGL2 or when it won't build.
+ * Starts drawing a shader on `canvas`: the frame loop, the chunky size, the
+ * pause in a hidden tab or under a cover, Lighter's frame rate and the still
+ * frame under reduced motion. Null without WebGL2 or when it won't build.
  */
 export function startShader(
   canvas: HTMLCanvasElement,
@@ -235,17 +276,19 @@ export function startShader(
   const tune = BALANCE.ui.selectBackground;
   let time = spec.startTime ?? 0;
   let last: number | null = null;
+  /** When the last frame was drawn (ms), for Lighter's frame rate. */
+  let lastDrawn: number | null = null;
   let frame: number | null = null;
   let drawn = 0;
   let stopped = false;
   let target: { x: number; y: number } | null = null;
   const mouse = { x: 0.5, y: 0.5 };
 
+  const size = () =>
+    chunkCanvasSize(canvas.clientWidth, canvas.clientHeight, env.pixelRatio(), spec.rows);
   const draw = () => {
     if (!gfx) return;
-    const ratio = Math.min(env.pixelRatio() || 1, tune.maxPixelRatio);
-    const w = Math.max(1, Math.round(canvas.clientWidth * ratio));
-    const h = Math.max(1, Math.round(canvas.clientHeight * ratio));
+    const { w, h } = size();
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     gl.viewport(0, 0, w, h);
@@ -270,15 +313,20 @@ export function startShader(
 
   const tick = (ms: number) => {
     frame = null;
-    if (stopped || env.hidden()) {
+    if (stopped || env.hidden() || env.covered()) {
       last = null;
+      lastDrawn = null;
       return;
     }
     const dt = last === null ? 0 : Math.min(Math.max(ms - last, 0) / 1000, MAX_STEP_S);
     last = ms;
     time += dt;
     follow(dt);
-    draw();
+    // Lighter: the clock runs every frame, the picture is drawn every other one.
+    if (frameDue(ms, lastDrawn, env.fps())) {
+      draw();
+      lastDrawn = ms;
+    }
     frame = env.requestFrame(tick);
   };
 
@@ -286,6 +334,7 @@ export function startShader(
     if (frame !== null) env.cancelFrame(frame);
     frame = null;
     last = null;
+    lastDrawn = null;
   };
 
   const refresh = () => {
@@ -295,7 +344,12 @@ export function startShader(
       return;
     }
     if (env.hidden()) pause();
-    else if (frame === null) frame = env.requestFrame(tick);
+    else if (env.covered()) {
+      // One still frame: drawn again only when the size changes under the cover.
+      pause();
+      const { w, h } = size();
+      if (canvas.width !== w || canvas.height !== h) draw();
+    } else if (frame === null) frame = env.requestFrame(tick);
   };
 
   // A lost context (the GPU reset) pauses; a restored one builds again.

@@ -73,6 +73,7 @@ import { stillHolding } from '../touch/touch';
 import { useTapAway } from '../touch/useLongPress';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { placePopup } from '../layout/placePopup';
+import { useAwayPause } from './awayCards';
 import { STAGE_HEIGHT, STAGE_WIDTH } from '../stage/fitStage';
 import { useStage, useTopLayer } from '../stage/StageContext';
 import { traitIconUrl } from '../traits/traitIcons';
@@ -256,6 +257,7 @@ export function HikerCard({
   const phone = useIsPhone();
   const paths = usePaths();
   const looks = useHikerLooks();
+  const away = useAwayPause();
   if (!data) return null;
   const look: CardLook | null =
     data.locked || foil === null
@@ -318,6 +320,7 @@ export function HikerCard({
   if (side || (data.locked && !onPress && !turning)) {
     return (
       <div
+        ref={away}
         className={className ? `${styles.card} ${className}` : styles.card}
         style={box}
         {...(data.locked ? { 'aria-label': 'Locked hiker', 'data-locked': true } : {})}
@@ -391,6 +394,7 @@ export function HikerCard({
         : `${data.label} ${flipped ? 'Showing the back.' : deviceLine('Click to turn it over.', phone)}`;
   return (
     <div
+      ref={away}
       role={noFlip && !onPress ? 'group' : 'button'}
       tabIndex={0}
       {...(noFlip || onPress || turning ? {} : { 'aria-pressed': flipped })}

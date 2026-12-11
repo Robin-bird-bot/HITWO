@@ -12,6 +12,7 @@
  */
 import { sfx } from '../../audio/engine';
 import { BALANCE } from '../../config/balance';
+import { coverBackground } from '../select/background/cover';
 import { STAGE_WIDTH } from '../stage/fitStage';
 
 const S = BALANCE.ui.overhaul.spotlight;
@@ -139,10 +140,23 @@ export interface SpotlightView {
 }
 
 const IDLE: SpotlightView = { active: false, x: 0, y: 0, r: 0, fade: null, sign: null };
+
+/** Is the window all black (closed to nothing, or faded all the way)? */
+export const spotlightBlack = (v: SpotlightView): boolean =>
+  v.active && (v.fade !== null ? v.fade >= 1 : v.r <= 0);
+
 let view = IDLE;
+/** While it's black, the swirl and the rays behind hold still (63-phone-patch.md, section 2). */
+let uncover: (() => void) | null = null;
 const listeners = new Set<() => void>();
 const set = (next: Partial<SpotlightView>) => {
   view = { ...view, ...next };
+  const black = spotlightBlack(view);
+  if (black && !uncover) uncover = coverBackground();
+  else if (!black && uncover) {
+    uncover();
+    uncover = null;
+  }
   listeners.forEach((l) => l());
 };
 

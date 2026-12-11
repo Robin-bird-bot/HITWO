@@ -1852,3 +1852,14 @@ button.tab:hover {
   top: 35px;
   width: 251.61px;
 }
+
+/*
+ * Out of view (awayCards.ts): the moving colors, shine and foil hold still, so the browser doesn't
+ * restyle and repaint them every frame. Last, and !important, to win over each animation's own rule.
+ */
+.card[data-away],
+.card[data-away] *,
+.card[data-away] *::before,
+.card[data-away] *::after {
+  animation-play-state: paused !important;
+}
