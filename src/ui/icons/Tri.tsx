@@ -1,22 +1,22 @@
 /**
  * The game's own triangle (63-phone-patch.md, section 5.1), in place of the
- * ▶ and ◀ characters, which an iPhone can draw as color emoji. A pixel
- * triangle (8 × 7 pixels) as tall as the text (1em), in the text's color
- * (`currentColor`), with crisp edges, lined up with the capitals. Decorative:
+ * ▶ and ◀ characters, which an iPhone can draw as color emoji. A small
+ * triangle (8 × 7 on an 11-tall grid) as tall as the text (1em), in the text's color
+ * (`currentColor`), lined up with the capitals. Decorative:
  * its button or parent carries the words.
  */
 import type { CSSProperties, ReactNode } from 'react';
 
 /**
- * The grid: 8 wide, 11 tall, the triangle in rows 2 to 8 so it sits in the
- * middle. Its rows grow 2 pixels at a time, so it's as wide as the fonts' own
- * ▶ (a little wider than tall), not a thin ▸.
+ * The grid: 8 wide, 11 tall, the triangle in rows 2 to 9 so it sits in the
+ * middle. A plain triangle, a little wider than tall, drawn smooth like the
+ * ▶ the fonts drew before (pixel steps look jagged at button size).
  */
 const W = 8;
 const H = 11;
 const PATHS = {
-  right: 'M0 2h2v1h2v1h2v1h2v1H6v1H4v1H2v1H0z',
-  left: 'M8 2H6v1H4v1H2v1H0v1h2v1h2v1h2v1h2z',
+  right: 'M0 2L8 5.5L0 9z',
+  left: 'M8 2L0 5.5L8 9z',
 } as const;
 
 /**
@@ -35,7 +35,6 @@ export function Tri({ dir, className }: { dir: 'left' | 'right'; className?: str
       height="1em"
       viewBox={`0 0 ${W} ${H}`}
       fill="currentColor"
-      shapeRendering="crispEdges"
       aria-hidden="true"
       focusable="false"
       style={STYLE}

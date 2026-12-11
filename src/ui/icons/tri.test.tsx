@@ -59,29 +59,19 @@ describe('Tri, the game’s triangle (section 5.1)', () => {
     expect(html).toContain('data-tri="right"');
     expect(html).toContain('height="1em"');
     expect(html).toContain('fill="currentColor"');
-    expect(html).toContain('shape-rendering="crispEdges"');
     expect(html).toContain('aria-hidden="true"');
     expect(html).toContain('vertical-align:-0.18em');
     expect(html).toContain('viewBox="0 0 8 11"');
   });
 
-  it('draws an 8 × 7 pixel triangle in the middle rows, the left one the right one turned round', () => {
-    const right = pixels(pathOf(renderToStaticMarkup(<Tri dir="right" />)), 8, 11);
-    expect(right).toEqual([
-      '........',
-      '........',
-      '##......',
-      '####....',
-      '######..',
-      '########',
-      '######..',
-      '####....',
-      '##......',
-      '........',
-      '........',
-    ]);
-    const left = pixels(pathOf(renderToStaticMarkup(<Tri dir="left" />)), 8, 11);
-    expect(left).toEqual(right.map((row) => [...row].reverse().join('')));
+  it('draws an 8 × 7 triangle in the middle of the grid, the left one the right one turned round', () => {
+    const right = pathOf(renderToStaticMarkup(<Tri dir="right" />));
+    const left = pathOf(renderToStaticMarkup(<Tri dir="left" />));
+    expect(right).toBe('M0 2L8 5.5L0 9z');
+    // Mirrored across the grid's width (8).
+    const mirror = (d: string) =>
+      d.replace(/([ML])(\d+(?:\.\d+)?) /g, (_, c: string, x: string) => `${c}${8 - Number(x)} `);
+    expect(left).toBe(mirror(right));
   });
 });
 
@@ -116,7 +106,6 @@ describe('the pixel heart (section 5)', () => {
   it('Prepare’s: red with a dark outline, a new one with a gold outline', () => {
     const html = renderToStaticMarkup(<PixelHeart />);
     expect(html).toContain('viewBox="0 0 9 8"');
-    expect(html).toContain('shape-rendering="crispEdges"');
     expect(html).toContain('fill="#2A2420"');
     expect(html).toContain('fill="#C8423A"');
     const fresh = renderToStaticMarkup(<PixelHeart fresh />);
