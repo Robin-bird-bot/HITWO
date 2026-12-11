@@ -50,6 +50,8 @@ import { debugEnabled } from './ui/debug/debugEnabled';
 import { GameScreen } from './ui/game/GameScreen';
 import { Stage } from './ui/stage/Stage';
 import { DebugMinigame } from './ui/debug/DebugMinigame';
+import { PlayTogether } from './ui/together/PlayTogether';
+import { closeTogether, isTogetherHash } from './ui/together/togetherRoute';
 import { ShopBackground } from './ui/shop/ShopBackground';
 import { TradingPost } from './ui/shop/TradingPost';
 import type { CosmeticCategory } from './ui/shop/shopWords';
@@ -195,6 +197,9 @@ function Screens({
   if (hash.startsWith('#debug-green-sheet') && debugEnabled()) return <GreenSheet />;
   if (hash.startsWith('#debug-challenges') && debugEnabled()) return <DebugChallenges />;
   if (hash.startsWith('#debug-minigame') && debugEnabled()) return <DebugMinigame hash={hash} />;
+  // Play Together (61-play-together-test.md, section 6.1): from the menu's Settings → TESTING.
+  if (isTogetherHash(hash) && debugEnabled())
+    return <PlayTogether hash={hash} onClose={closeTogether} />;
   if (hash.startsWith('#mockup-conditions') && debugEnabled()) return <ConditionsMockup />;
   if (hash.startsWith('#mockup-jumpscare') && debugEnabled()) return <JumpscareMockup />;
   if (hash.startsWith('#mockup-crafting') && debugEnabled()) return <CraftingMockup />;

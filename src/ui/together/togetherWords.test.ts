@@ -1,0 +1,122 @@
+/**
+ * Play Together's words (61-play-together-test.md, section 7): every one
+ * from 61-62-game-text.md, "Play Together", used exactly.
+ */
+import { describe, expect, it } from 'vitest';
+import gameText from '../../../docs/design/61-62-game-text.md?raw';
+import { PRETEND_NAME } from '../../net/pretend';
+import { computerWords } from '../app/device';
+import {
+  hostLeftWhy,
+  joinErrorLine,
+  joiningHeading,
+  KIND_WORDS,
+  linkLine,
+  lostWhy,
+  moveLine,
+  noPassName,
+  numbersLines,
+  openLine,
+  playerName,
+  ribbonWords,
+  roomLine,
+  TOGETHER_WORDS,
+  waitingFor,
+  youChip,
+} from './togetherWords';
+
+/** The game text's Play Together section, its apostrophes as the game writes them (’). */
+const SECTION = (() => {
+  const from = gameText.indexOf('## Play Together');
+  const to = gameText.indexOf('\n---', from);
+  return gameText.slice(from, to).replace(/'/g, '’');
+})();
+
+/** Every string in the word list. */
+const flat = (v: unknown): string[] =>
+  typeof v === 'string' ? [v] : typeof v === 'object' && v ? Object.values(v).flatMap(flat) : [];
+
+const OURS = [
+  ...flat(TOGETHER_WORDS),
+  ...Object.values(KIND_WORDS),
+  ...[1, 2].flatMap((n) => [...Object.values(ribbonWords(n as 1 | 2)), noPassName(n as 1 | 2)]),
+  PRETEND_NAME,
+  youChip(true),
+  youChip(false),
+  moveLine(true),
+  moveLine(false),
+  `${TOGETHER_WORDS.hosting.waiting}${TOGETHER_WORDS.hosting.dots}`,
+];
+
+describe('Play Together’s words (61-62-game-text.md)', () => {
+  it('every word in the list is in the game text', () => {
+    for (const words of OURS) expect(SECTION, words).toContain(words);
+  });
+
+  it('every fixed word in the game text is in the list', () => {
+    const chunks = [...SECTION.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
+    const fixed = chunks.filter((c) => !c.includes('{') && c !== 'D');
+    expect(fixed.length).toBeGreaterThan(30);
+    expect(fixed.filter((c) => !OURS.includes(c))).toEqual([]);
+  });
+
+  it('fills in the names, codes and numbers as the game text has them', () => {
+    expect(SECTION).toContain(`\`${openLine('{address}')}\``);
+    expect(SECTION).toContain(`**${joiningHeading('{CODE}')}**`);
+    expect(SECTION).toContain(`\`${roomLine('{CODE}')}\``);
+    expect(waitingFor('Wyatt')).toBe('WAITING FOR WYATT TO START');
+    expect(SECTION).toContain('`WAITING FOR {HOST} TO START`');
+    for (const why of ['noRoom', 'unreachable', 'full', 'version'] as const) {
+      expect(SECTION).toContain(joinErrorLine(why, '{CODE}'));
+    }
+    expect(joinErrorLine('noRoom', 'MAPLE 24')).toBe(
+      'No room called MAPLE 24. Check the code on the host’s screen, and that the host is still waiting.',
+    );
+    expect(SECTION).toContain(lostWhy('{Name}'));
+    expect(SECTION).toContain(hostLeftWhy('{Name}'));
+    // The steps: DM Sans around the path in Edit Undo.
+    const H = TOGETHER_WORDS.hosting;
+    expect(SECTION).toContain(`${H.stepsBefore}**${H.stepsPath}**${H.stepsAfter}`);
+  });
+
+  it('the link chip: the kind, then the ping', () => {
+    expect(linkLine('lan', 9)).toBe('DIRECT ON YOUR WI-FI · 9 MS');
+    expect(linkLine('relay', 120)).toBe('THROUGH A RELAY · 120 MS');
+    expect(linkLine('local', null)).toBe('SAME COMPUTER');
+    expect(linkLine(null, null)).toBe('');
+  });
+
+  it('the D box’s lines', () => {
+    expect(
+      numbersLines({
+        sentPerSec: 30,
+        gotPerSec: 29,
+        lastAgoMs: 12,
+        pingLow: 6,
+        pingAvg: 9,
+        pingHigh: 14,
+        kind: 'internet',
+      }),
+    ).toEqual([
+      'SENT 30/S',
+      'GOT 29/S',
+      'LAST 12 MS AGO',
+      'PING 6–14 MS, 9 AVERAGE',
+      'DIRECT OVER THE INTERNET',
+    ]);
+    expect(SECTION).toContain(
+      '`SENT {n}/S` · `GOT {n}/S` · `LAST {n} MS AGO` · `PING {low}–{high} MS, {avg} AVERAGE` · the kind',
+    );
+  });
+
+  it('no pass: Player 1 or Player 2', () => {
+    expect(playerName({ name: '' }, 1)).toBe('Player 1');
+    expect(playerName({ name: '' }, 2)).toBe('Player 2');
+    expect(playerName({ name: 'Mom' }, 2)).toBe('Mom');
+  });
+
+  it('on a phone, the test’s bottom line has no keys', () => {
+    expect(computerWords(moveLine(true))).toEqual([]);
+    expect(moveLine(false)).toBe('MOVE WITH WASD OR THE ARROWS · ESC TO LEAVE');
+  });
+});

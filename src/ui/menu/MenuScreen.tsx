@@ -30,6 +30,8 @@ import { GalleryWindow } from '../gallery/GalleryWindow';
 import { PastHikesWindow } from '../gallery/PastHikesWindow';
 import { useReducedMotion } from '../app/useReducedMotion';
 import { PassSettings, SettingsWindow } from '../panels/TopBar';
+import { PlayTogetherRow } from '../together/PlayTogetherRow';
+import { openTogether } from '../together/togetherRoute';
 import { Cap } from '../parchment/Cap';
 import parch from '../parchment/parchment.module.css';
 import { ManagePasses } from '../who/ManagePasses';
@@ -512,6 +514,8 @@ export function MenuScreen({
       {win === 'settings' && (
         <SettingsWindow
           onClose={() => step('close')}
+          // Play Together (61, section 6.1): the main menu's Settings only.
+          moreTesting={<PlayTogetherRow onOpen={openTogether} />}
           top={
             <PassSettings
               name={pass.name}

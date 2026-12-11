@@ -1,0 +1,106 @@
+/*
+ * The test: Dodge with nothing to dodge (61-play-together-test.md, section 8;
+ * mock-up docs/mockups/dec11/together-test.png). Inside PixelScreen, 1px is
+ * one scene unit (320 × 240); Dodge's own box and sprite classes draw the rest.
+ */
+
+/* On a computer: the 1280 × 960 game screen, scaled to fit the window. */
+.window {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.game {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1280px;
+  height: 960px;
+  transform-origin: 0 0;
+}
+
+.play {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+/* The three chips, in Dodge's HUD places (Dodge.module.css: .name, .survive, .tier). */
+.chip {
+  position: absolute;
+  top: 5px;
+  height: 14px;
+  gap: 2.5px;
+  font-size: 4.5px;
+}
+
+.title {
+  left: 5px;
+  width: 86px;
+}
+
+.link {
+  left: 100px;
+  width: 151px;
+}
+
+.you {
+  right: 5px;
+  width: 54px;
+}
+
+.bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 0.6px;
+  height: 4.5px;
+}
+
+.bars i {
+  width: 0.9px;
+  background: #8fe3a8;
+  border-radius: 0.2px;
+}
+
+.bars i:not([data-lit]) {
+  opacity: 0.25;
+}
+
+/* A name tag over each hiker, in its color. */
+.tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 0.9px 1.5px 0.7px;
+  border-radius: 1px;
+  font-family: var(--font-pixel);
+  font-size: 3.5px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 218px;
+  text-align: center;
+  font-size: 4.5px;
+  letter-spacing: 0.12em;
+}
+
+/* `D`: the numbers, small in a corner. */
+.numbers {
+  position: absolute;
+  left: 5px;
+  top: 24px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.2px;
+  padding: 2.5px 3px;
+  font-size: 3.4px;
+  letter-spacing: 0.04em;
+}

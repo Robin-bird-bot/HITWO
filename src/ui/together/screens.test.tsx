@@ -1,0 +1,383 @@
+/**
+ * Play Together's screens (61-play-together-test.md, sections 6 and 8),
+ * one per session state (canned.ts), and where it lives: the main menu's
+ * Settings → TESTING and `#debug-together`.
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import appSource from '../../App.tsx?raw';
+import menuSource from '../menu/MenuScreen.tsx?raw';
+import topBarSource from '../panels/TopBar.tsx?raw';
+import type { PlayerCard } from '../../net/protocol';
+import { PRETEND_NAME } from '../../net/pretend';
+import type { SessionState } from '../../net/session';
+import type { TrailPass } from '../../store/passes';
+import { SettingsBody } from '../panels/TopBar';
+import { cannedState, CANNED, type Canned } from './canned';
+import { PlayTogether } from './PlayTogether';
+import { PlayTogetherRow } from './PlayTogetherRow';
+import { paintHiker, paintTent, walkerOf } from './pixelArt';
+import { fitGame, PHONE_TEST } from './testLook';
+import { isTogetherHash, openAddress, togetherParams } from './togetherRoute';
+import { TogetherScreens } from './TogetherScreens';
+import { cardOf, PRETEND_COLORS, showsTest } from './togetherState';
+import { startPlace, walk } from './walk';
+import { testBox } from '../../net/testBox';
+import { BALANCE } from '../../config/balance';
+
+// The settings read device stores; rendered here they use the same snapshot on the "server".
+vi.mock('react', async (original) => {
+  const react = await original<typeof import('react')>();
+  return {
+    ...react,
+    useSyncExternalStore: <T,>(
+      sub: (l: () => void) => () => void,
+      get: () => T,
+      server?: () => T,
+    ) => react.useSyncExternalStore(sub, get, server ?? get),
+  };
+});
+
+const WYATT: PlayerCard = { name: 'Wyatt', portrait: 'finn', colorId: 'orange' };
+const COLORS = ['orange', 'blue', 'yellow', 'purple'];
+
+const render = (
+  state: SessionState,
+  extra: Partial<Parameters<typeof TogetherScreens>[0]> = {},
+): string =>
+  renderToStaticMarkup(
+    createElement(TogetherScreens, {
+      state,
+      debug: false,
+      address: null,
+      act: () => undefined,
+      type: () => undefined,
+      onClose: () => undefined,
+      ...extra,
+    }),
+  );
+
+const show = (s: Canned, card = WYATT, extra = {}) => render(cannedState(s, card, COLORS), extra);
+
+/** The text with tags dropped, entities read. */
+const text = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&#x27;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ');
+
+describe('HOST or JOIN (§6.2)', () => {
+  it('two halves with their icons and words, OR, the chip, BACK and the bottom line', () => {
+    const html = show('pick');
+    for (const w of [
+      'HOST',
+      'START A ROOM ON THIS COMPUTER',
+      'JOIN',
+      'TYPE IN A FRIEND’S ROOM CODE',
+      '>OR<',
+      'PLAY TOGETHER · TEST',
+      '‹ BACK',
+      'BOTH COMPUTERS NEED THE INTERNET · THE SAME WI-FI IS BEST',
+    ]) {
+      expect(html).toContain(w);
+    }
+    expect(html.match(/<svg/g)?.length).toBe(2);
+    expect(html).not.toContain('data-has-hover');
+    expect(html).not.toContain('PRETEND');
+  });
+
+  it('a lit half dims the other', () => {
+    const html = show('pick', WYATT, { hover: 'join' });
+    expect(html).toContain('data-has-hover');
+    expect(html.match(/data-hover=""/g)?.length).toBe(1);
+    expect(html.indexOf('data-hover=""')).toBeGreaterThan(html.indexOf('>HOST<'));
+  });
+
+  it('where debug is on: TRY IT WITH A PRETEND PLAYER, under the bottom line', () => {
+    const html = show('pick', WYATT, { debug: true });
+    expect(html).toContain('TRY IT WITH A PRETEND PLAYER');
+    expect(html.indexOf('TRY IT WITH')).toBeGreaterThan(html.indexOf('THE SAME WI-FI IS BEST'));
+  });
+
+  it('the tent and the hiker are painted on a grid, the walker from the hiker', () => {
+    const tent = paintTent();
+    const hiker = paintHiker();
+    expect(tent.length).toBe(30);
+    expect(tent.every((r) => r.length === 60)).toBe(true);
+    expect(hiker.join('')).toMatch(/#/);
+    expect(walkerOf(hiker).every((r) => r.length === 24)).toBe(true);
+  });
+});
+
+describe('Hosting (§6.3)', () => {
+  it('the code in tiles with a gap, the steps, waiting, CANCEL and the note', () => {
+    const html = show('hosting');
+    expect(html).toContain('PLAY TOGETHER · YOU’RE HOSTING');
+    expect(html).toContain('Your room code');
+    const tiles = [...html.matchAll(/<i( data-gap="")?>([^<]*)<\/i>/g)].map((m) =>
+      m[1] ? ' ' : m[2],
+    );
+    expect(tiles.join('')).toContain('MAPLE 42');
+    expect(html).toContain('<b>SETTINGS → TESTING → PLAY TOGETHER → JOIN</b>');
+    expect(text(html)).toContain('WAITING FOR PLAYER 2 . . .');
+    expect(html).toContain('CANCEL');
+    expect(html).toContain('TWO WINDOWS ON THIS COMPUTER WORK TOO');
+    expect(html).not.toContain('OPEN ');
+  });
+
+  it('off localhost, where the other computer opens it', () => {
+    const address = openAddress({
+      hostname: 'robin-bird-bot.github.io',
+      host: 'robin-bird-bot.github.io',
+      pathname: '/HITWO/',
+    });
+    expect(address).toBe('robin-bird-bot.github.io/HITWO/?debug');
+    expect(show('hosting', WYATT, { address })).toContain(
+      'OPEN robin-bird-bot.github.io/HITWO/?debug',
+    );
+    for (const hostname of ['localhost', '127.0.0.1']) {
+      expect(openAddress({ hostname, host: `${hostname}:5173`, pathname: '/HITWO/' })).toBeNull();
+    }
+  });
+});
+
+describe('Joining (§6.4)', () => {
+  it('the box, BACK and a dim JOIN until it reads as a code', () => {
+    const html = show('joining');
+    expect(html).toContain('PLAY TOGETHER · JOIN A ROOM');
+    expect(html).toContain('Type the room code');
+    expect(html).toContain('It’s on the host’s screen: a word and a number.');
+    expect(html).toContain('<input');
+    expect(html).toMatch(/<button type="submit"[^>]*disabled=""/);
+    expect(show('joinTyped')).toMatch(/<button type="submit"[^>]*disabled=""/);
+    const ready = render({ ...cannedState('joining', WYATT, COLORS), typed: 'maple-42' });
+    expect(ready).not.toMatch(/<button type="submit"[^>]*disabled=""/);
+  });
+
+  it('a wrong code: the box red, and why after a red !', () => {
+    const html = show('joinError');
+    expect(html).toContain('data-bad=""');
+    expect(html).toContain('<b>!</b>');
+    expect(html).toContain(
+      'No room called MAPLE 24. Check the code on the host’s screen, and that the host is still waiting.',
+    );
+    expect(html).toContain('value="MAPLE 24"');
+  });
+
+  it('joining: the code, a spinner, a line and CANCEL', () => {
+    const html = show('connecting');
+    expect(html).toContain('Joining MAPLE 42');
+    expect(html).toContain('Finding the host’s computer. This takes a few seconds.');
+    expect(html).toContain('role="status"');
+    expect(html).toContain('CANCEL');
+    expect(html).not.toContain('<input');
+  });
+});
+
+describe('The lobby (§6.5)', () => {
+  it('the host’s: both cards, the link chip and START TEST', () => {
+    const html = show('lobby');
+    expect(html).toContain('PLAY TOGETHER · ROOM MAPLE 42');
+    expect(html).toContain('You’re connected!');
+    const t = text(html);
+    expect(t).toContain('PLAYER 1 P1 Wyatt THIS COMPUTER · HOST');
+    expect(t).toContain(`PLAYER 2 P2 ${PRETEND_NAME} JOINED`);
+    expect(t).toContain('DIRECT ON YOUR WI-FI · 9 MS');
+    expect(html).toContain('In the test, you each move your own hiker in Dodge’s box');
+    expect(html).toContain('LEAVE');
+    expect(html).toMatch(/data-go=""[^>]*>START TEST</);
+    expect(html).not.toMatch(/disabled=""[^>]*>START TEST/);
+  });
+
+  it('the joiner’s: the host first, and a dim WAITING FOR {HOST} TO START', () => {
+    const t = text(show('lobbyJoiner'));
+    expect(t).toContain(`PLAYER 1 P1 ${PRETEND_NAME} HOST`);
+    expect(t).toContain('PLAYER 2 P2 Wyatt THIS COMPUTER');
+    expect(show('lobbyJoiner')).toMatch(/disabled="">WAITING FOR PRETEND TO START</);
+    expect(t).not.toContain('START TEST');
+  });
+
+  it('the ribbons in each player’s color (colorBar), the portraits of their favorites', () => {
+    const html = show('lobby');
+    expect(html).toContain('data-player-color="orange"');
+    expect(html).toContain('data-player-color="blue"');
+    expect(html).toMatch(/portraits\/finn\.png/);
+    // An animated color moves (its look), with no solid background over it.
+    const lava = show('lobby', { ...WYATT, colorId: 'lavaLamp' });
+    expect(lava).toContain('data-player-color="lavaLamp"');
+    expect(lava).toContain('data-look="lavaLamp"');
+    expect(lava).not.toContain('background:#E0457A');
+  });
+
+  it('the joiner left: their spot empty, waiting, and no START TEST yet', () => {
+    const html = show('lobbyEmpty');
+    expect(html).toContain('WAITING FOR PLAYER 2...');
+    expect(html).toMatch(/disabled=""[^>]*>START TEST/);
+    expect(html).not.toContain('DIRECT ON');
+  });
+
+  it('no pass: Player 1 and Player 2, Finn and the first default color', () => {
+    const { card, colors } = cardOf(null);
+    expect(card).toEqual({ name: '', portrait: 'finn', colorId: 'orange' });
+    expect(colors).toEqual(COLORS);
+    const html = show('lobby', card);
+    expect(text(html)).toContain('PLAYER 1 P1 Player 1 THIS COMPUTER · HOST');
+    const pass = {
+      name: 'Mom',
+      favorite: 'coco',
+      style: { colors: ['purple', 'blue', 'yellow', 'orange'] },
+    } as unknown as TrailPass;
+    expect(cardOf(pass).card).toEqual({ name: 'Mom', portrait: 'coco', colorId: 'purple' });
+  });
+
+  it('the pretend player brings the next free color', () => {
+    expect(PRETEND_COLORS[0]).toBe('blue');
+    expect(PRETEND_COLORS).toHaveLength(4);
+  });
+});
+
+describe('Lost the connection, The host left (§6.6)', () => {
+  it('Lost: their name, TRY AGAIN and LEAVE', () => {
+    const html = show('lost');
+    expect(html).toContain('Lost the connection');
+    expect(html).toContain(
+      `${PRETEND_NAME}’s computer stopped answering. It may have gone to sleep, closed the game or lost the Wi-Fi.`,
+    );
+    expect(html).toMatch(/data-go=""[^>]*>TRY AGAIN</);
+    expect(html).toContain('>LEAVE<');
+  });
+
+  it('The host left: who closed it, and OK', () => {
+    const html = show('hostLeft');
+    expect(html).toContain('The host left');
+    expect(html).toContain(`${PRETEND_NAME} closed the room.`);
+    expect(html).toContain('>OK<');
+  });
+
+  it('over the test when it was lost there; the test alone while it plays', () => {
+    const lostInTest: SessionState = {
+      ...cannedState('lost', WYATT, COLORS),
+      lostOver: 'test',
+    };
+    expect(showsTest(lostInTest)).toBe(true);
+    const html = render(lostInTest, { test: createElement('i', { 'data-the-test': '' }) });
+    expect(html).toContain('data-the-test');
+    expect(html).toContain('Lost the connection');
+    const playing = render(
+      { ...cannedState('lobby', WYATT, COLORS), screen: 'test' },
+      { test: createElement('i', { 'data-the-test': '' }) },
+    );
+    expect(playing).toContain('data-the-test');
+    expect(playing).not.toContain('You’re connected!');
+    expect(showsTest(cannedState('lostLobby', WYATT, COLORS))).toBe(false);
+  });
+
+  it('every canned screen renders', () => {
+    for (const s of CANNED) expect(show(s), s).toContain(`data-together="`);
+  });
+});
+
+describe('The test (§8)', () => {
+  const box = testBox();
+
+  it('moves like Dodge: its speed, kept inside the box', () => {
+    const D = BALANCE.minigames.dodge;
+    const from = { x: box.cx, y: box.cy };
+    expect(walk(from, { x: 1, y: 0 }, 0.1, box).x).toBeCloseTo(box.cx + D.moveSpeed * 0.1);
+    const far = walk(from, { x: 1, y: 1 }, 100, box);
+    expect(far.x).toBe(box.cx + box.w / 2 - 5);
+    expect(far.y).toBe(box.cy + box.h / 2 - 6);
+    expect(walk(from, { x: 0, y: 0 }, 1, box)).toEqual(from);
+  });
+
+  it('the host starts left of the middle, the joiner right', () => {
+    expect(startPlace('host', box).x).toBeLessThan(box.cx);
+    expect(startPlace('joiner', box).x).toBeGreaterThan(box.cx);
+  });
+
+  it('on a phone: Dodge’s MOVE stick, always, and LEAVE', () => {
+    expect(PHONE_TEST.left).toEqual([{ kind: 'stick', id: 'move', label: 'MOVE' }]);
+    expect(PHONE_TEST.right).toEqual([{ kind: 'button', id: 'leave', label: 'LEAVE' }]);
+  });
+
+  it('scales the game screen to fit the window', () => {
+    expect(fitGame(1280, 960)).toEqual({ scale: 1, left: 0, top: 0 });
+    expect(fitGame(1440, 900)).toEqual({ scale: 900 / 960, left: 120, top: 0 });
+  });
+});
+
+describe('Where it lives (§6.1)', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  const settings = () =>
+    renderToStaticMarkup(
+      createElement(SettingsBody, {
+        list: 'all',
+        moreTesting: createElement(PlayTogetherRow, { onOpen: () => undefined }),
+      }),
+    );
+
+  it('Settings → TESTING: Play Together and its small line, where debug is on', () => {
+    const html = settings();
+    expect(html).toContain('>Play Together<');
+    expect(html).toContain('· Test the connection between two computers.');
+    expect(html.indexOf('Play Together')).toBeGreaterThan(html.indexOf('TESTING'));
+    vi.stubEnv('DEV', false);
+    expect(settings()).not.toContain('Play Together');
+  });
+
+  it('only in the main menu’s Settings, not a hike’s', () => {
+    expect(menuSource).toMatch(/<SettingsWindow[^]*?moreTesting=\{<PlayTogetherRow/);
+    expect(topBarSource).toMatch(/<SettingsBody moreTesting=\{moreTesting\} \/>/);
+    const sources = import.meta.glob<string>('/src/**/*.tsx', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    });
+    const using = Object.entries(sources)
+      .filter(([path, src]) => !path.includes('.test.') && /<PlayTogetherRow\b/.test(src))
+      .map(([path]) => path);
+    expect(using).toEqual(['/src/ui/menu/MenuScreen.tsx']);
+  });
+
+  it('#debug-together, where debug is on, with the other debug routes', () => {
+    expect(isTogetherHash('#debug-together')).toBe(true);
+    expect(isTogetherHash('#debug-together?pretend=1')).toBe(true);
+    expect(isTogetherHash('#debug-togetherness')).toBe(false);
+    expect(isTogetherHash('#debug-minigame')).toBe(false);
+    expect(appSource).toMatch(/if \(isTogetherHash\(hash\) && debugEnabled\(\)\)/);
+    expect(appSource.indexOf('isTogetherHash(hash)')).toBeLessThan(
+      appSource.indexOf('if (!devicePicked)'),
+    );
+  });
+
+  it('#debug-together opens on HOST or JOIN; show=… shows one screen as it looks', () => {
+    const open = (hash: string) =>
+      renderToStaticMarkup(createElement(PlayTogether, { hash, onClose: () => undefined }));
+    const pick = open('#debug-together');
+    expect(pick).toContain('data-together="pick"');
+    // npm run dev (and the tests) have the debug tools on: the pretend player is there.
+    expect(pick).toContain('TRY IT WITH A PRETEND PLAYER');
+    expect(open('#debug-together?show=lobbyJoiner')).toContain('data-together="lobby"');
+    expect(open('#debug-together?show=hostLeft')).toContain('The host left');
+  });
+
+  it('the testing switches in the address', () => {
+    expect(togetherParams('#debug-together?pretend=1&test=1&numbers=1&quiet=3')).toEqual({
+      pretend: true,
+      test: true,
+      numbers: true,
+      quiet: 3,
+      show: null,
+      hover: null,
+    });
+    expect(togetherParams('#debug-together?show=lobbyJoiner&hover=host')).toMatchObject({
+      pretend: false,
+      quiet: null,
+      show: 'lobbyJoiner',
+      hover: 'host',
+    });
+  });
+});
